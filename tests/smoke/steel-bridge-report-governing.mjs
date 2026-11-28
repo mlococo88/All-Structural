@@ -6,7 +6,7 @@
 //      links, 0 KaTeX errors; the output tabs still show the design line G2 (not changed by this PR)
 //   2. "Work the line chosen above the tab (report of before)": the report of the design line G2, no table, 0 unresolved; the choice kept in
 //      sbd2.ui (rpt.full); the project is not changed; both printed (page counts shown); 0 console errors
-//   3. SBGN (2026-11-28): "Girder checked: G9 (Type: Interior), the governing line …" at the top of the girder's sections ("G2 …, the line chosen
+//   3. SBGN (2026-11-28): "Girder checked: G9 (type Interior), this type's governing line …" under the girder sections' headings ("G2 …, the line chosen
 //      above the tab" in the report of before); its link opens the section's tab with that line chosen above it
 //   node tests/smoke/steel-bridge-report-governing.mjs [--shots <dir>]
 import fs from 'fs';
@@ -39,7 +39,7 @@ try {
   const rep = async () => { await p.click('[data-rpact="exp"]'); return p.evaluate(() => ({ bad: document.querySelectorAll('.rp-doc .rp-bad').length, kErr: document.querySelectorAll('.rp-doc .katex-error').length, txt: document.querySelector('.rp-doc').textContent })); };   // textContent: the sections off screen are not laid out (content-visibility)
   let r = await rep();
   assert.equal(r.bad, 0, 'unresolved § links (governing line)'); assert.equal(r.kErr, 0);
-  assert.match(r.txt, /Type: Interior on line G9 \(governing line\)/); assert.match(r.txt, /Girder checked: G9 \(Type: Interior\), the governing line of the type's 8 lines/);   // SBGN assert.match(r.txt, /Lines of Type: Interior: the governing line worked in full/); assert.match(r.txt, /G9 \(worked\)/);
+  assert.match(r.txt, /Type: Interior on line G9 \(governing line\)/); assert.match(r.txt, /Girder checked: G9 \(type Interior\), this type's governing line \(ratio [0-9.]+\)\./);   // SBGN assert.match(r.txt, /Lines of Type: Interior: the governing line worked in full/); assert.match(r.txt, /G9 \(worked\)/);
   if (shots) { await p.setViewportSize({ width: 2000, height: 1200 }); await p.evaluate(() => { const st = document.createElement('style'); st.id = 'shotCss'; st.textContent = '#hdr,#tabBar,#gBar,.rp-bar,.rp-side,#appFoot,#sbDashCol{display:none!important} .rp-doc table td{vertical-align:top}'; document.head.appendChild(st); });
     const el = p.locator('.rp-doc .rp-sub', { hasText: 'Lines of Type: Interior' }).first(); await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await el.screenshot({ path: path.join(shots, 'sb-report-governing.png') });
     await p.evaluate(() => document.getElementById('shotCss').remove()); await p.setViewportSize({ width: 1400, height: 1000 }); }
@@ -52,7 +52,7 @@ try {
   await p.waitForFunction(() => document.querySelector('.rp-doc .rp-h1') && !/governing line\)/.test(document.querySelector('.rp-doc').innerText.slice(0, 400)), null, { timeout: 900000 });
   r = await rep();
   assert.equal(r.bad, 0, 'unresolved § links (report of before)'); assert.ok(!/Lines of Type: Interior/.test(r.txt)); assert.match(r.txt, /Type: Interior on line G2/);
-  assert.match(r.txt, /Girder checked: G2 \(Type: Interior\), the line chosen above the tab; the type's other lines \(G3, G4, G5, G6, G7, G8, G9\) are not checked in this report\./);   // SBGN
+  assert.match(r.txt, /Girder checked: G2 \(type Interior\), the line chosen above the tab; the type's other lines \(G3, G4, G5, G6, G7, G8, G9\) are not checked in this report\./);   // SBGN
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('sbd2.ui')).rpt.full), true, 'the choice kept in sbd2.ui');
   assert.equal(JSON.stringify(await saved()), s0, 'the project not changed');
   const pg2 = await pdf();
