@@ -141,6 +141,7 @@
       onGoto: t => { if (/^in:/.test(t)) { if (ctx.goin) ctx.goin(t.slice(3)); } else if (ctx.goto) ctx.goto(t); } });
     S.V = V;   // ADB: the viewer, for a link that jumps to a key (index.html, href "#rp:<key>")
     if (REVIEW) REVIEW.attach(box, ctx);   // 2026-11-23: the review tools (shared/report-review.js): contents sidebar, markup comments, reviewed copy, comments appendix in print
+    if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28): "Add bookmarks to a saved PDF…" (display only)
     box.querySelectorAll('[data-rpdetail]').forEach(el => el.addEventListener('change', () => { if (!el.checked) return; o.detail = el.dataset.rpdetail; if (ctx.save) ctx.save(); render(host, ctx); }));
     box.querySelectorAll('[data-rpworked]').forEach(el => el.addEventListener('change', () => { o.worked = el.checked ? 'all' : 'gov'; if (ctx.save) ctx.save(); render(host, ctx); }));
     box.querySelectorAll('[data-rprtapp]').forEach(el => el.addEventListener('change', () => { o.rtApp = el.checked; if (ctx.save) ctx.save(); render(host, ctx); }));

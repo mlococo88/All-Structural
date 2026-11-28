@@ -10174,3 +10174,10 @@ None.
 ### How verified
 - Report text, HTML (notes stripped) and model.vals hashed on origin/main and on the branch for the 19 tab cases, the 38 recorded old designs (converted as tests/psbridge-oldnew.mjs does) and three made-up multi-line bridges, modes 'gov' and 'all', options default / rtApp + every / §1 left out: 360 reports, all identical.
 - `tests/engine/psbridge-report-girdernote.test.mjs` (new, 5 tests); smokes ps-bridge-report-governing, -report-pkg, -report-review.
+
+## 2026-11-28 — PR: claude/pdf-bookmarks (PDFBM) — Report: "Add bookmarks to a saved PDF…" (shared/pdf-bookmarks.js)   [display only]
+- **Request (engineer, 2026-11-28):** bookmarks in the saved PDF of the report. See `fixlog/shared-pdf-bookmarks.md` (shared file, libraries pdf.js 3.11.174 / pdf-lib 1.17.1 approved 2026-11-28 and loaded on first use, check case).
+- **Where:** `index.html` script list. Anchor: `'../../shared/report-review.js', // 2026-11-23: the Report review tools`. **After** it: `'../../shared/pdf-bookmarks.js', // PDFBM (2026-11-28): …`. (No other line of index.html; report/builders.js, ui/dash.js, engine/legacy.js not touched.)
+- `ui/report.js` `render()`. Anchor: `if (REVIEW) REVIEW.attach(box, ctx);`. **After** it: `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);`. Before: nothing.
+- **Effect:** the Report bar gets the button after "Print report", a help line under the bar, drag-and-drop of a PDF on the report. No computed value; no saved data (no key).
+- **Governing provision:** none (display only). **Check case / How verified:** `node tests/smoke/pdf-bookmarks.mjs --app ps`: built-in project, 144 printed pages, 30 sections / 212 bookmarks, 0 unplaced, targets checked; worker refused: same outline.
