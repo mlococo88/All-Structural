@@ -63,7 +63,8 @@ node tests/smoke/steel-bridge-report-fixes.mjs
 
 # Steel Bridge Report, governing line (SBGL, 2026-11-26): the made-up 10-girder sidewalk bridge; the Interior type worked on its governing
 # line G9 with the table of its lines, then "Work the line chosen above the tab (report of before)" (G2, no table); 0 unresolved § links,
-# both printed (page counts). Engine test: node tests/engine/run.mjs sb-report-governing
+# both printed (page counts); SBGN (2026-11-28): the "Girder checked" note in both, its link opens the Flexure tab on G9 (engine test 4: each
+# girder section names its line, each check the line that governs it). Engine test: node tests/engine/run.mjs sb-report-governing
 node tests/smoke/steel-bridge-report-governing.mjs
 
 # shared/report.js: a § link ends with its target at the top of the reading area although the report above it is still being laid out
