@@ -10072,7 +10072,7 @@ None.
 - SWO-D1. The offer is a notice above the output tabs (every tab), shown once per browser, with the card's list opened by "Show them"; the import itself is unchanged (the card, its confirm).
 - SWO-D2. The footer version becomes `v3.0` (was `v3.0-dev`).
 
-## 2026-11-28 — PR: claude/ps-report-girder-notes (GN) — Report: a "Girder checked:" note at the top of each worked section, naming the girder line and each check's worst line   [display only; no computed value changed]
+## 2026-11-28 — PR #1751: ps-report-girder-notes (GN) — Report: a "Girder checked:" note at the top of each worked section, naming the girder line and each check's worst line   [display only; no computed value changed]
 ### Request
 - Engineer, 2026-11-28 (on the steel report, then "review the PS app for the same thing"): it is hard to tell which girder line governs each check; add a note at each section saying which girder is being checked.
 ### What changed
