@@ -10211,3 +10211,32 @@ None.
 - **Saved data (§5):** none. **Governing provision:** none (test only; no formula, factor, unit or reference).
 - **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/owner-geometry-warn (OGW) — owner geometry WARNINGS (shared/owner-geometry.js), display only
+### Where / Before / After
+- New `engine/ownergeo.js` (window.PSBOwnerGeo): this project's geometry G (`kindOf(inp, S)`, `geometry(P)`, `check(P)`): every girder type ×
+  line cell (PSBDesign.cellInputs, girderGross); the beam kind from the library (MassDOT families of PSBSections.MD; CTDOT boxes butted when
+  12 S − w ≤ 6 in, Decision pending engineer review); the fascia beam d = the beam depth h only (CTDOT "member depth", Decision pending engineer
+  review); deck t_s, t_deck, t_h the least over the types; roadway W = PSBBridgeDL.deckWidth, c = max(edgeFace, sidewalk), N_L = AASHTO 3.6.1.1.1
+  on the roadway between PSBBridgeDL.llFace (SharedOwnerGeometry.lanes). The frozen engine (pbd-*.js) and its OWN_RULES are not touched.
+- `index.html`: after `'engine/bridge-dl.js',` the lines `'../../shared/owner-geometry.js',` and `'engine/ownergeo.js',`; the Cross-section pane
+  `+ DLUI.card(P),` → `+ DLUI.card(P)` `+ DLUI.geoCard(P),`.
+- `ui/bridgedl.js`: before `h += opt(P, 'xs.dl.wcA', …)` the inputs `xs.dl.curbW`, `xs.dl.curbH` (blank = 6 in); the new `geoCard(P)` (card
+  `#card-ogw`, CTDOT: the select `xs.dl.ctState`); exported in `window.PSBBridgeDLUI`.
+- `ui/inputs.js` `ownerCard()`: after the rules table, `${geoRules(P, o)}`: the geometry rules (rows `own-rule-og-<id>`, kind "Warning
+  (geometry)", this project's items). The check summary's chips and counts are not changed.
+- `ui/summary.js` `notes()`: after "Design warnings of the engine" the paragraph `#sum-ogw`.
+- `report/builders.js`: `ogwSub(B)` after the §2 sub "Owner rules in effect" (items with [[step]] links, notes, rule table, steps).
+- `ui/settings.js`: group own, card "Owner geometry warnings" (tab xsec): `xs.dl.curbW`, `xs.dl.curbH`, `xs.dl.ctState`.
+- `engine/model.js` `validate()`: after `nn(x.ohL, …); nn(x.ohR, …);` input errors for xs.dl.curbW / curbH / ctState; the schema comment lists
+  them (optional within version 1; absent = 6 in, 6 in, yes; CLAUDE.md §5: no migration, old files unchanged).
+### Governing provisions
+As fixlog/shared-owner-geometry.md (RIDOT BDM April 2026 9.4.1.4, 2.2.1.7; CTDOT BRSDM R1 2024 V2; MassDOT Bridge Manual Part I and Part II).
+### Check case (the new project: 5 PCI BT-72 at 9 ft, 3 ft overhangs, barriers 1.5 ft; owner RIDOT)
+Before: no warning. After: "Shoulder width (W_cc − N_L × 12 ft)/2 = (39.00 − 3 × 12)/2 = 1.50 ft is less than the RIDOT minimum 4 ft (5 ft
+preferred for a bicycle lane) (RIDOT BDM 2.2.1.7). Derived from 3 design lanes of 12 ft, which may differ from the actual striping."
+Overhang: d = 72 in = 6 ft, o_lim = min(6, 9/2, 4) = 4 ft ≥ 3 ft (no warning; no o/d rule for concrete). W = 3 + 36 + 3 = 42 ft, W_cc = 42 − 1.5 −
+1.5 = 39 ft, N_L = INT(39/12) = 3. No computed result or verdict changes (every engine result of the new, default, tab and 38 recorded designs
+hashed, main vs branch).
+### How verified
+`node tests/engine/run.mjs psbridge-owner-geo owner-geometry`, the gated run, smoke `tests/smoke/ps-bridge-owner-geo.mjs`.
