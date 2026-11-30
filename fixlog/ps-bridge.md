@@ -10202,7 +10202,7 @@ None.
 - **Check case:** built-in project 141 pages, 1.5 MB, about 5 s, 30 sections / 212 bookmarks; recorded design `tests/projects/ps/owner_MassDOT_cont.json` (imported with "From the old app"): see the PR; every number of the report's text and figures in the PDF text (0 missing). Smokes: `tests/smoke/report-pdf.mjs --app ps`; the PS report smokes now print through `SharedReport.printLive()` (`ps-bridge-report-governing`, `-report-review`, `-skeleton`, `-types`).
 - **Other copies:** none. **Open items:** none.
 
-## 2026-11-30 — PR: claude/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
 Engineer's decision (2026-11-30), as Steel Bridge (fixlog/steel-bridge.md DIM16; shared part fixlog/shared-dxf.md DIM16).
 - **Where:** `ui/sheets.js` `build`: `X_().drawing({ prefix: 'S-' })` → `X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true })`; `blockBox` the same.
   `section`: `D.chainH(lD, xs, yDim, yLow);` → `D.chainH(lD, xs, yDim, yLow, { name: (a, b) => the run from G1 to G_nb ? 'W_cc' : '' });`.

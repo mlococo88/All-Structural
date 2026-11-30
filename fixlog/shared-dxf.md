@@ -151,7 +151,7 @@ No engineering value changes. The drawing geometry and the plot scales are uncha
 ### Other copies
 - None.
 
-## 2026-11-30 — PR: claude/drawing-dims-1-16 (DIM16) — feet-inches to 1/16 in (`fmtFtIn16`) and closing repeated dimensions (`runText`, `drawing({ close })`) for the Steel Bridge and PS Bridge drawings   [display only]
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — feet-inches to 1/16 in (`fmtFtIn16`) and closing repeated dimensions (`runText`, `drawing({ close })`) for the Steel Bridge and PS Bridge drawings   [display only]
 No engineering value changes. Engineer's decision (2026-11-30): the bridge drawings label the girder spacing "10@4'-7 1/4"" for S = 46.000 / 10 = 4.600 ft = 4'-7.2"; 10 × 4'-7 1/4" = 46'-2 1/2", not the 46'-0" W_cc, so the string does not close. Show feet-inch dimensions to the nearest 1/16 in; where n × the shown space still is not the total, show the sum and a small note with the total and the exact space.
 ### Where
 - New `fmtFtIn16(inch)` after `fmtFtIn` (anchor `function fmtFtIn16(inch) {`):

@@ -12173,7 +12173,7 @@ None.
 - **Check case:** built-in project (seed), `node tests/smoke/steel-bridge-dash-auto.mjs`: "a change during the run (after its module 2 of 8): no module of it after the change …", all passed. Before: `3 !== 2`.
 - **How verified:** the smoke 3 / 3 passed on the branch; before, it failed 2 / 2 at main (26b6f6ff), 2 / 2 at 3f653278 and 2 / 2 at adb631fc (#1691).
 
-## 2026-11-30 — PR: claude/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
 Engineer's decision (2026-11-30). Sheet "TYPICAL SECTION AND NOTES": 11 girders on W_cc = 46 ft labelled `10@4'-7 1/4"` (10 × 4'-7 1/4" = 46'-2 1/2" ≠ 46'-0"). Shared part: fixlog/shared-dxf.md DIM16.
 ### Where
 - `engine/drawings.js` top: `dFI = v => X_().fmtFtIn(v);` → `dFI = v => X_().fmtFtIn16(v);` (plate schedule, appurtenance callouts, plan tables).
