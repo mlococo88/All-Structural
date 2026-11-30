@@ -12154,3 +12154,11 @@ None.
 - **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
 - **Check case / how verified:** see `fixlog/shared-report-pdf.md` (samples: built-in project 340 pages 3.1 MB; recorded util_RIDOT design 392 pages 3.7 MB; text check 0 numbers missing); `tests/smoke/report-pdf.mjs`, `tests/smoke/steel-bridge-report.mjs`, `tests/smoke/pdf-bookmarks.mjs`.
 - **Other copies:** none. **Open items:** Print report and the #1750 button stay until the engineer accepts the sample.
+
+## 2026-11-30 — PR #1753 (PDFX, follow-up) — Report: "Save PDF" in Print report's place; "Add bookmarks to a saved PDF…" removed   [display only]
+- **Request (engineer, 2026-11-30):** the sample reviewed in Bluebeam (bookmarks correct): "Save PDF" replaces Print report; the two-step bookmarks button goes.
+- **Where:** `apps/steel-bridge/index.html`: the `'../../shared/pdf-bookmarks.js'` line removed (the `report-pdf.js` line stays). `apps/steel-bridge/ui/report.js` `render` and `renderAll`: both `SharedReport.mount(box, M, { … stick: tb ? tb.offsetHeight : 0, onGoto … })` calls get `print: false`; both `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);` lines removed. The button is now "Save PDF" (primary, the bar's last button; shared/report-pdf.js).
+  - Before: Print report, "Add bookmarks to a saved PDF…", "Save PDF (preview)". After: "Save PDF" only (Ctrl+P still prints).
+- **Saved data (§5):** none. **Governing provision:** none (display only).
+- **Check case / how verified:** built-in project 341 pages, 3.1 MB, about 15 s; recorded util_RIDOT design 392 pages; 0 numbers missing. The steel report smokes now print through `SharedReport.printLive()` (`steel-bridge-report`, `-report-fixes`, `-report-governing`, `-report-review`) with the same assertions.
+- **Other copies:** none. **Open items:** none.
