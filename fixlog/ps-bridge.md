@@ -10201,3 +10201,13 @@ None.
 - **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
 - **Check case:** built-in project 141 pages, 1.5 MB, about 5 s, 30 sections / 212 bookmarks; recorded design `tests/projects/ps/owner_MassDOT_cont.json` (imported with "From the old app"): see the PR; every number of the report's text and figures in the PDF text (0 missing). Smokes: `tests/smoke/report-pdf.mjs --app ps`; the PS report smokes now print through `SharedReport.printLive()` (`ps-bridge-report-governing`, `-report-review`, `-skeleton`, `-types`).
 - **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/ps-types-smoke-settings (TYS-T) — smoke ps-bridge-types: "DC2 and DW per girder" set in the Settings window (moved there by SET, #1734)   [tests only; no app file changed]
+- **Cause:** `tests/smoke/ps-bridge-types.mjs` part 3a-3 timed out at `selectOption('#i_xs\\.dl\\.mode', 'entered')`: SET (#1734) lists `xs.dl.mode` in Settings › Superimposed dead load › "Sharing dead load between girders" as a **moved** input (no borderline flag; the PR's "Moved" list, not "Borderline (both places)"), so its row is hidden on the Cross-section tab (`pss-hide`) and the select is not visible. The app is as designed; the smoke was not updated by #1734.
+- **Where:** `tests/smoke/ps-bridge-types.mjs`, part 3a-3, anchor `/* SET (#1734): "DC2 and DW per girder" (xs.dl.mode) moved`.
+  - Before: `await p.click('#inTabs [data-itab="xsec"]'); await p.selectOption('#i_xs\\.dl\\.mode', 'entered'); …` and later `await p.selectOption('#i_xs\\.dl\\.mode', 'distributed'); await p.waitForTimeout(200);`
+  - After: `const dlMode = '#psSet [data-path="xs.dl.mode"]';` `await p.click('#inTabs [data-itab="xsec"]'); await p.click('#psGear'); await p.click('[data-pssg="sdl"]'); await p.selectOption(dlMode, 'entered'); …` and later `await p.selectOption(dlMode, 'distributed'); await p.waitForTimeout(200); await p.click('#psSetSave'); await p.waitForTimeout(200);` (the window's copy hands the value to the original input, as ps-bridge-pl / ps-bridge-lldfopt do).
+- **Assertions:** all kept, unchanged (entered: DC2 0.300; then distributed and the negative left-barrier weight error on the Cross-section tab).
+- **Saved data (§5):** none. **Governing provision:** none (test only; no formula, factor, unit or reference).
+- **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
