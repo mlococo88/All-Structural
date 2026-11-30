@@ -400,7 +400,7 @@
     const hp0 = b0.harp || {}, d0 = { N: countOf(b0), nh: +hp0.n || 0, yEnd: +hp0.yEnd, frac: +hp0.frac, fc: +b0.mat.fc, fci: +b0.mat.fci };
     /* MassDOT 3.7.2.2 (noDrape, 2026-11-30): no draped strand proposed. Draped strands entered: the straight design of the New design search
        on this section (searchStraight) is the one listed (the entered design is not a Refine result there); none entered: n_h = 0 only.
-       Decision PSAD-D16 (pending engineer review). */
+       Decision PSAD-D20 (pending engineer review). */
     const md = noDrape(P, k, girder);
     if (md && d0.nh > 0) {
       const r = yield* searchStraight(P, k, girder, o, ctx, log); r.md = md; r.mdRefine = d0.nh;
@@ -666,7 +666,7 @@
      NEXT D beams the manual allows no draped strands (their detailing). For owner MassDOT, Auto design searches those sections with
      straight strands only (debonding as searchStraight, the 5.9.4.3.3 limits above), whatever the pattern setting; Refine too (refine()).
      The sections: the families 'slab' (deck beams, voided or solid), 'next' (NEXT F) and 'nextd' (NEXT D) of family(), the MassDOT
-     library's and the other libraries' (Decision PSAD-D15, pending engineer review). noDrape(P, k, girder): the note ('' when not) */
+     library's and the other libraries' (Decision PSAD-D19, pending engineer review). noDrape(P, k, girder): the note ('' when not) */
   const ND_FAM = { slab: 'deck beams', next: 'NEXT F beams', nextd: 'NEXT D beams' };
   function noDrape(P, k, girder) {
     const b = window.PSBBridge.effBase(P, k), own = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(b) : 'AASHTO';
