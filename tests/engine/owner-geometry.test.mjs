@@ -63,7 +63,9 @@ test('CTDOT by hand: overhang min(4, d), sidewalk 5 ft, deck 8.5 in, haunch 1 / 
   R = S.check('CTDOT', geo(G => { G.side.L.oh = 4.5; G.deck.tTot = 8; G.deck.haunch = 0.75; G.nb = 3; G.bays = [8.75, 9]; G.sw.L = { w: 5.25, t: 7 }; }));
   assert.deepEqual(ids(R), ['ct.oh.L', 'ct.sw.L', 'ct.deck', 'ct.haunch', 'ct.nb', 'ct.sp', 'ct.curb.L']);
   assert.deepEqual([...R.items.map(q => q.level)], ['warning', 'warning', 'warning', 'warning', 'warning', 'advisory', 'advisory']);
-  assert.match(item(R, 'ct.sw.L').text, /Decision pending engineer review/); assert.match(item(R, 'ct.oh.L').text, /special forming requirements/);
+  assert.equal(item(R, 'ct.sw.L').text, 'Left sidewalk clear width 5.25 ft − 6.00 in curb = 4.75 ft is less than the CTDOT minimum 5 ft, not counting the curb (CTDOT BRSDM V2 13.11.2).');   // decided 2026-11-30: clear of the curb
+  assert.equal(item(R, 'ct.curb.L').text, 'Left bridge curb height 7.00 in (the sidewalk thickness) differs from the approach curb reveal 6.00 in (CTDOT setting; 6 in where the approaches have no curb): the curb on the structure should match the approach curbing (CTDOT BRSDM V2 13.11.2).');
+  ['deck.oh', 'sw.min', 'road.28', 'curb.h'].forEach(id => assert.match(S.ruleNote(S.rule('CTDOT', id)), /^ \(Decided by the engineer 2026-11-30: /, id)); assert.match(item(R, 'ct.oh.L').text, /special forming requirements/);
   R = S.check('CTDOT', geo(G => { G.kinds = ['ps-bt']; G.app = 'ps'; G.deck.haunch = 1.5; ['L', 'R'].forEach(sd => { G.side[sd].fascia = fas('ps-bt', 72); }); G.depth = []; }));
   assert.equal(item(R, 'ct.haunch').text, 'Haunch 1.50 in is less than the CTDOT minimum 2 in (prestressed bulb tee) (CTDOT BRSDM V2 9.7.1.1.1CT).');
   assert.equal(item(R, 'ct.oh.L'), undefined, '3.25 ≤ min(4, 72/12)');
@@ -78,7 +80,8 @@ test('CTDOT by hand: overhang min(4, d), sidewalk 5 ft, deck 8.5 in, haunch 1 / 
 });
 
 test('MassDOT by hand: skew 40 (advisory) / 50 (warning) / 45 for adjacent and spread boxes and NEBT; 3.6.1.3; Part II deck tables; UBIU; Part II overhangs; sidewalk slab; 3.5.3.11 steel only', () => {
-  let R = S.check('MassDOT', geo()); assert.deepEqual(ids(R), ['md.oh.L', 'md.oh.R']);   // L/d_o = 1440/69.875 = 20.6 (≤ 21: no item); o = 3.25 > 3.0 ft
+  let R = S.check('MassDOT', geo()); assert.deepEqual(ids(R), ['md.oh.L', 'md.oh.R']);
+  assert.equal(item(R, 'md.oh.L').text, 'Left overhang 3.25 ft (from the fascia stringer centerline) is outside the MassDOT Part II deck tables (max 3.0 ft for steel stringers): design the overhang to AASHTO Section 13 (Part II Dwg 7.3.6).');   // L/d_o = 1440/69.875 = 20.6 (≤ 21: no item); o = 3.25 > 3.0 ft
   R = S.check('MassDOT', geo({ depth: [{ label: 'G1', kind: 'steel-i', L: 125, cont: false, d: 61.875, dO: 72.375, dSlab: 69.875 }] })); assert.equal(item(R, 'md.sd.0.o').level, 'advisory');   // 1500/69.875 = 21.5
   R = S.check('MassDOT', geo({ skewMax: 42 })); assert.equal(item(R, 'md.skew').level, 'advisory'); R = S.check('MassDOT', geo({ skewMax: 51 })); assert.equal(item(R, 'md.skew').level, 'warning');
   // Part II tables: 7.2.1 steel at S = 12.2 ft -> the 12.5 ft row 10.5 in; 7.2.2 at 12.2 -> 8.5 in; outside 5–15 ft: an advisory

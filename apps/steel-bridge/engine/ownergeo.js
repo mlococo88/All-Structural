@@ -12,7 +12,7 @@
                     SBDAutoDesign.depthFlag when loaded, else the same expressions here (D + t_ft + t_fb; + haunch + t_deck when composite);
                     dSlab = d_s + t_s (MassDOT 3.6.1.3: the beam plus the design slab).
      sidewalks      xs.sidewalks.<L|R>.w (deck edge to the curb face, so the curb is in it) and .t; curb width xs.sidewalks.curbW (in, OPTIONAL:
-                    absent or blank = 6 in), approach curb height xs.sidewalks.curbH (in, OPTIONAL: blank = 6 in), CTDOT state highway
+                    absent or blank = 6 in), approach curb reveal xs.sidewalks.curbH (in, OPTIONAL: blank = 6 in), CTDOT state highway
                     xs.ctState ('yes' | 'no', OPTIONAL: absent = yes). Settings › Owner and load modifiers, and the Sidewalks card.
      roadway        SBDLoads (fromModel + compute): deck width W, each side's edge traffic face f and sidewalk curb face (c = max(f, w_sw)),
                     the raised median, N_L and the live-load roadway of the loads module (AASHTO 3.6.1.1.1).

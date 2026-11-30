@@ -10216,8 +10216,8 @@ None.
 ### Where / Before / After
 - New `engine/ownergeo.js` (window.PSBOwnerGeo): this project's geometry G (`kindOf(inp, S)`, `geometry(P)`, `check(P)`): every girder type ×
   line cell (PSBDesign.cellInputs, girderGross); the beam kind from the library (MassDOT families of PSBSections.MD; CTDOT boxes butted when
-  12 S − w ≤ 6 in, Decision pending engineer review); the fascia beam d = the beam depth h only (CTDOT "member depth", Decision pending engineer
-  review); deck t_s, t_deck, t_h the least over the types; roadway W = PSBBridgeDL.deckWidth, c = max(edgeFace, sidewalk), N_L = AASHTO 3.6.1.1.1
+  12 S − w ≤ 6 in, Decision pending engineer review); the fascia beam d = the beam depth h only (CTDOT "member depth": decided by the engineer
+  2026-11-30); deck t_s, t_deck, t_h the least over the types; roadway W = PSBBridgeDL.deckWidth, c = max(edgeFace, sidewalk), N_L = AASHTO 3.6.1.1.1
   on the roadway between PSBBridgeDL.llFace (SharedOwnerGeometry.lanes). The frozen engine (pbd-*.js) and its OWN_RULES are not touched.
 - `index.html`: after `'engine/bridge-dl.js',` the lines `'../../shared/owner-geometry.js',` and `'engine/ownergeo.js',`; the Cross-section pane
   `+ DLUI.card(P),` → `+ DLUI.card(P)` `+ DLUI.geoCard(P),`.

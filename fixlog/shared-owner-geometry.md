@@ -14,22 +14,22 @@ The limits (verified 2026-11-30 against the text copies of the manuals; articles
 | RIDOT | deck.oh | BDM (April 2026) 9.4.1.4 | o ≤ min(d, S/2, 4 ft; 3 ft for a steel fascia I-girder with d < 5 ft) | every beam type |
 | RIDOT | deck.oh06 | 9.4.1.4 | o/d ≤ 0.6 | steel fascia I-girders |
 | RIDOT | br.width | 2.2.1.7 | sidewalk ≥ 5 ft clear of the curb; shoulder (W_cc − 12 N_L)/2 ≥ 4 ft (5 ft preferred, a note); lanes 12 ft preferred (a note: not an input) | all |
-| CTDOT | deck.oh | BRSDM R1 (2024) V2 9.7.1.5 | o ≤ min(4 ft, member depth); over 4 ft: special forming note | all |
-| CTDOT | sw.min | V2 13.11.2 | sidewalk ≥ 5 ft (clear of the curb: pending) | all |
+| CTDOT | deck.oh | BRSDM R1 (2024) V2 9.7.1.5 | o ≤ min(4 ft, member depth; a prestressed beam: the beam depth only, decided 2026-11-30); over 4 ft: special forming note | all |
+| CTDOT | sw.min | V2 13.11.2 | sidewalk ≥ 5 ft clear of the curb (the curb width setting, 6 in; decided 2026-11-30) | all |
 | CTDOT | deck.min | V2 9.7.1.1 | CIP deck ≥ 8.5 in (top 0.5 in dead load only) | with a CIP deck |
 | CTDOT | deck.hmin | V2 9.7.1.1.1CT | haunch ≥ 1 in (2 in prestressed bulb tees); 4–6 in reinforced, > 6 in designer-detailed (advisories) | with a CIP deck |
 | CTDOT | nb.min | V2 2.5.4.1 | ≥ 4 stringer lines | all |
 | CTDOT | sp.min | V2 C2.5.4.1 (commentary) | plate girder spacing ≥ 9 ft (advisory) | steel plate girders |
 | CTDOT | skew.butt | V2 5.12.2.3.1 | butted deck units skew ≤ 45° | adjacent boxes and deck units |
 | CTDOT | sd.mand | V2 2.5.2.6.3 | AASHTO Table 2.5.2.6.3-1 depths mandatory | all (the rows below) |
-| CTDOT | road.28 | V2 2.3.3.3 | clear roadway ≥ 28 ft, sidewalks not counted, behind the setting "State-maintained highway, 2 or more lanes" (default on; pending) | all |
-| CTDOT | curb.h | V2 13.11.2 | sidewalk curb height = the approach curb height (setting, default 6 in; advisory; pending) | all |
+| CTDOT | road.28 | V2 2.3.3.3 | clear roadway ≥ 28 ft, sidewalks not counted, behind the CTDOT setting "State-maintained highway, 2 or more lanes" (default on; decided 2026-11-30) | all |
+| CTDOT | curb.h | V2 13.11.2 | bridge curb height = the approach curb reveal (CTDOT setting "Approach curb reveal", default 6 in; an advisory; decided 2026-11-30; the bridge curb height = the sidewalk thickness: pending) | all |
 | MassDOT | skew.std | Part I 2.3.4.1 | > 40° advisory (standard details may need modification), > 50° warning | all |
 | MassDOT | skew.ps45 | 2.3.6.2, 2.3.6.4 | > 45° not recommended | adjacent deck / box beams, spread box, NEBT, NEDBT |
 | MassDOT | sd.ratio | 3.6.1.3 | L/(beam + design slab) ≤ 21 preferred (advisory), ≤ 25; L/d_steel ≤ 30 | steel |
 | MassDOT | deck.tab | 3.5.2.1; Part II Dwg. 7.2.1, 7.2.2 | t_s ≥ the table (by the next 0.5 ft spacing row); spacing outside 5–15 ft: advisory (AASHTO 9.7.3) | steel; NEBT and 36 / 48 in box beams |
 | MassDOT | sw.ubiu | 2.3.3.4 | sidewalk > 12 ft (advisory, inspection reach) | all |
-| MassDOT | oh.tab | Part II Dwg. 7.3.6, 12.0.2 notes 4, 9 | steel 3'-0" from the ℄; box 2'-6" from the outside face; NEBT 2'-0" from the top flange edge; NEXT 3'-6" ("outside the Part II tables: design to AASHTO Section 13"; pending) | those beams |
+| MassDOT | oh.tab | Part II Dwg. 7.3.6, 12.0.2 notes 4, 9 | steel 3'-0" from the ℄; box 2'-6" from the outside face; NEBT 2'-0" from the top flange edge; NEXT 3'-6" ("outside the MassDOT Part II deck tables (max … for <type>): design the overhang to AASHTO Section 13 (Part II Dwg 7.3.6)", box / NEBT from the beam face / top flange edge with the section width: decided 2026-11-30; NEXT from the ℄: pending) | those beams |
 | MassDOT | sw.slab | Part II Dwg. 12.0.2 note 7 | overhanging sidewalk slab ≥ 11 in | all |
 | MassDOT | sw.ext | Part I 3.5.3.11 | exterior beam under a sidewalk: the cases not implemented (a warning) | the Steel Bridge app |
 MassDOT Part II deck tables (design deck thickness, in, for the maximum beam spacing 5.0, 5.5, … 15.0 ft): Dwg. 7.2.1 steel stringers
@@ -55,9 +55,15 @@ engineer review).
 `tests/smoke/steel-bridge-owner-geo.mjs`, `tests/smoke/ps-bridge-owner-geo.mjs`.
 ### Tools that load it
 Steel Bridge Design (`apps/steel-bridge/index.html`) and PS Bridge (`apps/ps-bridge/index.html`).
+### Decided by the engineer 2026-11-30
+CTDOT sidewalk ≥ 5 ft measured clear of the curb, with the same curb width setting (default 6 in) as RIDOT; CTDOT 28 ft clear roadway (V2 2.3.3.3)
+a warning behind the CTDOT setting "State-maintained highway, 2 or more lanes", default on; CTDOT curb height (V2 13.11.2) an advisory with the
+CTDOT setting "Approach curb reveal", default 6 in, a note when the bridge curb height differs; CTDOT overhang "member depth" of a prestressed beam
+= the beam depth only; MassDOT overhang wording "outside the MassDOT Part II deck tables (max … for <type>): design the overhang to AASHTO
+Section 13 (Part II Dwg 7.3.6)", box and NEBT measured from the beam face / top flange edge with the section width; MassDOT widths: none for now;
+the steel table citations: the four-girder rule V2 2.5.4.1, the 9 ft spacing C2.5.4.1.
 ### Decisions (pending engineer review)
-CTDOT sidewalk measured clear of the curb (the curb width setting, 6 in); CTDOT 28 ft behind the "State-maintained highway, 2 or more lanes"
-setting (default on); CTDOT curb height: the sidewalk thickness taken as its exposed curb height, the approach curb height a setting (6 in);
-CTDOT member depth of a prestressed beam = the beam depth only; MassDOT widths: none (no values in the manual); MassDOT Part II overhangs worded
-"outside the Part II tables", the NEXT overhang from the fascia beam ℄; MassDOT overhanging sidewalk slab = total deck + sidewalk thickness;
-MassDOT 3.6.1.3 L of a continuous span = the span length (conservative); AASHTO table row of a spread box beam and a NEXT = precast I-beams.
+The steel fascia depth d = D + t_ft + t_fb (fixlog/steel-bridge.md); the bridge curb height taken as the sidewalk thickness; the NEXT overhang
+from the fascia beam ℄; the MassDOT overhanging sidewalk slab = total deck + sidewalk thickness; the MassDOT 3.6.1.3 L of a continuous span = the
+span length (conservative); the AASHTO table row of a spread box beam and a NEXT = precast I-beams; PS beam kinds (a CTDOT box butted when
+12 S − w ≤ 6 in); each number once (the steel owner-rules rows pinned equal by a test, above).

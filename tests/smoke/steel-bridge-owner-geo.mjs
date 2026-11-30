@@ -2,7 +2,7 @@
 // Steel Bridge Design (apps/steel-bridge/index.html), OGW (2026-11-30, engineer's decisions 2026-11-30): the owner geometry WARNINGS
 // (shared/owner-geometry.js, engine/ownergeo.js), display only. Headless Chromium, file://, a new project:
 //   1. AASHTO: no "Owner geometry warnings" card; RIDOT: the card on the Cross-section tab lists the warnings with a "worked" link to each
-//      step (KaTeX, no error); the sidewalk curb width and approach curb height inputs on the Sidewalks card, saved in the project;
+//      step (KaTeX, no error); the sidewalk curb width and approach curb reveal inputs on the Sidewalks card, saved in the project;
 //   2. CTDOT: the "State-maintained highway, 2 or more lanes" choice on the card; "No" saves xs.ctState 'no';
 //   3. Settings window: the three settings in "Owner and load modifiers";
 //   4. Summary tab: the warnings listed apart from the verdict (the verdict itself: tests/engine hashes, PR description);
@@ -44,9 +44,9 @@ try {
   // 3. Settings
   await p.evaluate(() => window.SBDSettings.open('own')); await p.waitForTimeout(400);
   const st = await p.evaluate(() => { const d = document.getElementById('sbSetPane'); return d ? d.innerText : ''; });
-  assert.match(st, /Sidewalk curb width \(owner width checks\)/); assert.match(st, /Approach curb height \(CTDOT curb check\)/);
+  assert.match(st, /Sidewalk curb width \(owner width checks\)/); assert.match(st, /Approach curb reveal \(CTDOT curb check\)/);
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-  ok('Settings › Owner and load modifiers: the curb width, approach curb height and state-highway settings');
+  ok('Settings › Owner and load modifiers: the curb width, approach curb reveal and state-highway settings');
 
   // 4. Summary (RIDOT)
   await itab('proj'); await setIn('i_ownerRules.owner', 'RIDOT');

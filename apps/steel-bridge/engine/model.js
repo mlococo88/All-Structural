@@ -511,7 +511,7 @@
       nn(x.sip, `${xp}.sip`, 'SIP form weight'); nn(x.allow, `${xp}.allow`, 'Steel detail allowance');
       { const sw = x.sidewalks || {}, cw = sw.curbW, ch = sw.curbH;   // OGW (2026-11-30): optional owner geometry settings
         if (cw != null && cw !== '' && !(isNum(cw) && cw >= 0)) E(`${xp}.sidewalks.curbW`, 'Sidewalk curb width (owner width checks) must be zero or positive, or blank (6 in).');
-        if (ch != null && ch !== '' && !(isNum(ch) && ch > 0)) E(`${xp}.sidewalks.curbH`, 'Approach curb height (CTDOT curb check) must be positive, or blank (6 in).');
+        if (ch != null && ch !== '' && !(isNum(ch) && ch > 0)) E(`${xp}.sidewalks.curbH`, 'Approach curb reveal (CTDOT curb check) must be positive, or blank (6 in).');
         if (x.ctState != null && !['yes', 'no'].includes(x.ctState)) E(`${xp}.ctState`, 'State-maintained highway, 2 or more lanes: yes or no.'); }
       if (!['massdot', 'aashto', 'ridot'].includes(x.dlMethod)) E(`${xp}.dlMethod`, 'Choose a dead load distribution method.');
       const ll = x.lldf || {}; if (!(isNum(ll.gap) && ll.gap >= 4)) E(`${xp}.lldf.gap`, 'Gap between adjacent trucks must be at least 4 ft.');

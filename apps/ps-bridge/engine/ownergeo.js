@@ -9,7 +9,7 @@
                     (Decision pending engineer review); voided / solid deck slabs: adjacent deck units; NEBT, NEDBT and the PCI / other bulb
                     tees (a name with "BT"): bulb tees; every other shape: prestressed I-beam. Custom: by its own box / deck / next flags.
      fascia         each deck edge's line (1 and N_b), every span: the girder of the type on it; the shallowest one over the spans governs
-                    (d = the beam depth h only: CTDOT "member depth" for a prestressed beam, Decision pending engineer review; the same d for
+                    (d = the beam depth h only: CTDOT "member depth" for a prestressed beam, decided by the engineer 2026-11-30; the same d for
                     RIDOT 9.4.1.4); bTop = its top flange width, w = its width (box beams).
      spacing        S: the bay next to the fascia line; bays: xs.bays.
      deck           cip when a type has t_s > 0; ts, tTot (t_s, or the dead-load thickness when entered separately) and the haunch t_h

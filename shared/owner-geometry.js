@@ -16,13 +16,16 @@
      MassDOT  MassDOT LRFD Bridge Manual Part I (Hundredth Anniversary Ed.): 2.3.4.1, 2.3.6.2, 2.3.6.4, 3.6.1.3, 3.5.2.1, 2.3.3.4, 3.5.3.11;
               Part II (April 2024): Dwg. 7.2.1, 7.2.2 (deck thickness by beam spacing), 7.3.6 and 12.0.2 notes 4, 7, 9 (the overhangs and the
               overhanging sidewalk slab the standard details assume).
-   Decision (pending engineer review), each marked "pending" in its rule: the CTDOT sidewalk measured clear of the curb (the curb width
-   setting); the CTDOT 28 ft roadway behind the setting "state-maintained highway, 2 or more lanes" (default on); the CTDOT curb height
-   against the approach curb setting (default 6 in), the sidewalk thickness taken as the exposed curb height; the CTDOT member depth of a
-   prestressed beam = the beam depth only; MassDOT has no width values; the MassDOT Part II overhang assumptions worded "outside the Part II
-   tables"; the MassDOT overhanging sidewalk slab depth = total deck + sidewalk thickness; the MassDOT span-to-depth L of a continuous span
-   = the span length (the manual: between the dead load contraflexure points; the span is longer: conservative); the AASHTO table row of a
-   spread box beam and of a NEXT beam = Precast I-Beams.
+   Decided by the engineer 2026-11-30 (each rule's `decided`): the CTDOT sidewalk 5 ft measured clear of the curb with the same curb width
+   setting (default 6 in) as RIDOT; the CTDOT 28 ft roadway a warning behind the CTDOT setting "State-maintained highway, 2 or more lanes"
+   (default on); the CTDOT curb height an advisory with the CTDOT setting "Approach curb reveal" (default 6 in); the CTDOT member depth of a
+   prestressed beam = the beam depth only; the MassDOT overhang wording "outside the MassDOT Part II deck tables (max … for <type>): design the
+   overhang to AASHTO Section 13 (Part II Dwg 7.3.6)", box and NEBT beams measured from the beam face / top flange edge with the section
+   width; MassDOT widths: none.
+   Decision (pending engineer review), each rule's `pending`: the bridge curb height taken as the sidewalk thickness; the NEXT overhang from the
+   fascia beam centerline; the MassDOT overhanging sidewalk slab depth = total deck + sidewalk thickness; the MassDOT span-to-depth L of a
+   continuous span = the span length (the manual: between the dead load contraflexure points; the span is longer: conservative); the AASHTO
+   table row of a spread box beam and of a NEXT beam = Precast I-Beams (sdRows).
 
    G (the app's geometry; lengths ft unless named, thicknesses in):
      { app: 'steel' | 'ps', nb, bays: [S], skewMax (deg, the largest |support skew|),
@@ -34,17 +37,17 @@
        deck: { cip (a cast-in-place deck), ts (structural), tTot (total), haunch },
        depth: [{ label, kind, L, cont, d (beam / steel depth, in), dO (overall depth with the haunch and the total deck, in, or null; AASHTO
                2.5.2.6.3), dSlab (beam plus the design slab, in; MassDOT 3.6.1.3) }],   span-to-depth items
-       sw: { L, R: { w (from the deck edge to the curb face), t } }, curbW (sidewalk curb width), curbH (approach curb height),
+       sw: { L, R: { w (from the deck edge to the curb face), t } }, curbW (sidewalk curb width), curbH (approach curb reveal),
        ctState (CTDOT: state-maintained highway with 2 or more lanes), road: { Wd, cL, cR, med, NL, roadway, how } | { err } }
 
    check(owner, G) -> null (no rule of that owner) | { owner, items: [{ id, rule, level: 'warning' | 'advisory', text, step }], warns (the
      items of level warning), notes: [text], steps (ids og.<rule>.<…>) }
-   RULES, rules(owner), rule(owner, id), cite(r), EDITION, CURB_W, CURB_H, lanes(w) (N_L of AASHTO LRFD 10th Ed. Art. 3.6.1.1.1, the rule of
+   RULES, rules(owner), rule(owner, id), cite(r), ruleNote(r) (its decisions, for the rule tables), EDITION, CURB_W, CURB_H, lanes(w) (N_L of AASHTO LRFD 10th Ed. Art. 3.6.1.1.1, the rule of
    shared/lldf.js geometry), mdDeck(table, S), SD (the rows of AASHTO Table 2.5.2.6.3-1 used here). */
 (function () {
   'use strict';
   const St = () => window.SharedSteps;
-  const CURB_W = 6, CURB_H = 6;   // in: the sidewalk curb width and the approach curb height when none is entered (engineer 2026-11-30)
+  const CURB_W = 6, CURB_H = 6;   // in: the sidewalk curb width and the approach curb reveal when none is entered (engineer 2026-11-30)
   const EDITION = { RIDOT: 'RIDOT BDM (April 2026)', CTDOT: 'CTDOT BRSDM Release 1 (2024), Vol. 2', MassDOT: 'MassDOT Bridge Manual (Part I Hundredth Anniversary Ed.; Part II April 2024)' };
   const SHORT = { RIDOT: 'RIDOT BDM', CTDOT: 'CTDOT BRSDM', MassDOT: 'MassDOT Bridge Manual' };
   const KIND = { 'steel-i': 'steel I-girder', 'ps-i': 'prestressed I-beam', 'ps-bt': 'prestressed bulb tee', 'ps-box-spread': 'spread box beam', 'ps-box-adj': 'adjacent box beam',
@@ -77,9 +80,9 @@
     { owner: 'RIDOT', id: 'br.width', sec: '2.2.1.7', applies: ALL, value: { sw: 5, sh: 4, shBike: 5, lane: 12 },
       text: 'Lanes preferably 12 ft (narrower lanes need State Bridge Engineer approval); shoulders at least 4 ft, 5 ft preferred for a bicycle lane; sidewalks at least 5 ft wide, not counting the curb; a smaller width needs State Bridge Engineer approval', run: widthRidot },
     // ---- CTDOT BRSDM Release 1 (2024), Volume 2 ----
-    { owner: 'CTDOT', id: 'deck.oh', sec: 'V2 9.7.1.5', applies: ALL, value: { max: 4 }, pending: 'the member depth of a prestressed beam = the beam depth only', pendingFor: 'ps',
+    { owner: 'CTDOT', id: 'deck.oh', sec: 'V2 9.7.1.5', applies: ALL, value: { max: 4 }, decided: 'the member depth of a prestressed beam = the beam depth only',
       text: 'Deck overhang (centerline of the fascia member to the deck edge) should be limited to 4 ft or the depth of the member, whichever is less; over 4 ft needs special forming requirements in the contract documents', run: ohCtdot },
-    { owner: 'CTDOT', id: 'sw.min', sec: 'V2 13.11.2', applies: ALL, value: 5, pending: 'the 5 ft measured clear of the curb (the sidewalk curb width setting)',
+    { owner: 'CTDOT', id: 'sw.min', sec: 'V2 13.11.2', applies: ALL, value: 5, decided: 'the 5 ft measured clear of the curb, with the sidewalk curb width setting (default 6 in) the RIDOT rule uses',
       text: 'Minimum sidewalk width 5 ft', run: swCtdot },
     { owner: 'CTDOT', id: 'deck.min', sec: 'V2 9.7.1.1', applies: ALL, value: { t: 8.5, sac: 0.5 },
       text: 'Minimum cast-in-place deck thickness 8.5 in, the top 0.5 in dead load only', run: deckMinCtdot },
@@ -93,9 +96,9 @@
       text: 'Butted deck units: maximum skew 45°', run: skewButt },
     { owner: 'CTDOT', id: 'sd.mand', sec: 'V2 2.5.2.6.3', applies: ALL, value: {},
       text: 'The span-to-depth criteria of AASHTO 2.5.2.6.3 are mandatory for highway and pedestrian bridges (waived only with CTDOT written approval)', run: sdCtdot },
-    { owner: 'CTDOT', id: 'road.28', sec: 'V2 2.3.3.3', applies: ALL, value: 28, pending: 'applied behind the setting "State-maintained highway, 2 or more lanes" (default on)',
+    { owner: 'CTDOT', id: 'road.28', sec: 'V2 2.3.3.3', applies: ALL, value: 28, decided: 'a warning behind the CTDOT setting "State-maintained highway, 2 or more lanes", default on',
       text: 'A bridge on a State-maintained highway with two or more lanes: clear roadway not less than 28 ft, sidewalks not counted (unless the Commissioner judges less warranted)', run: road28 },
-    { owner: 'CTDOT', id: 'curb.h', sec: 'V2 13.11.2', applies: ALL, value: {}, pending: 'the sidewalk thickness taken as its exposed curb height; the approach curb height a setting (default 6 in)',
+    { owner: 'CTDOT', id: 'curb.h', sec: 'V2 13.11.2', applies: ALL, value: {}, decided: 'an advisory, with the CTDOT setting "Approach curb reveal" (default 6 in): a note when the bridge curb height differs', pending: 'the bridge curb height taken as the sidewalk thickness',
       text: 'Sidewalk curb height on the structure to match the exposed height of the approach curbing; 6 in where the approaches have no curb', run: curbCtdot },
     // ---- MassDOT Bridge Manual ----
     { owner: 'MassDOT', id: 'skew.std', sec: '2.3.4.1', applies: ALL, value: { std: 40, big: 50 },
@@ -109,7 +112,7 @@
     { owner: 'MassDOT', id: 'sw.ubiu', sec: '2.3.3.4', applies: ALL, value: 12,
       text: 'The under bridge inspection unit reaches over a sidewalk at most 12 ft wide from the curb', run: ubiu },
     { owner: 'MassDOT', id: 'oh.tab', sec: 'Part II Dwg. 7.3.6, 12.0.2', applies: ['steel-i', 'ps-box-spread', 'ps-bt', 'ps-next-f', 'ps-next-d'], value: { steel: 3, box: 2.5, nebt: 2, next: 3.5 },
-      pending: 'worded "outside the Part II tables"; the NEXT overhang taken from the fascia beam centerline',
+      decided: 'the wording "outside the MassDOT Part II deck tables … design the overhang to AASHTO Section 13 (Part II Dwg 7.3.6)"; box and NEBT measured from the beam face / top flange edge with the section width', pendingNote: 'the NEXT overhang taken from the fascia beam centerline (said in its text)',
       text: 'The standard overhang reinforcement assumes overhangs up to 3\'-0" (steel stringers, from the fascia centerline), 2\'-6" (box beams, from the outside face), 2\'-0" (NEBT, from the top flange edge) and 3\'-6" (NEXT); beyond them the overhang is designed to AASHTO Section 13', run: ohMass },
     { owner: 'MassDOT', id: 'sw.slab', sec: 'Part II Dwg. 12.0.2', applies: ALL, value: 11, pending: 'the sidewalk slab depth taken as the total deck plus the sidewalk thickness',
       text: 'Minimum depth of the overhanging sidewalk slab 11 in', run: swSlab },
@@ -168,11 +171,11 @@
     const n = C.n, mx = r.value.max;
     ['L', 'R'].forEach(sd => { const q = fascia(G, sd); if (!q) { C.note(`${SIDE[sd]} overhang: not checked (no fascia member depth).`); return; }
       const F = q.fascia, d = F.d / 12, o = +q.oh, lim = Math.min(mx, d), warn = o > lim + 1e-9, nm = SIDE[sd], id = `ct.oh.${sd}`;
-      C.w.add({ id, label: `${nm} overhang against the lesser of 4 ft and the depth of the fascia member (${F.label}, d = ${n(F.d, 3)} in${F.kind === 'steel-i' ? ', steel depth' : ', beam depth only: pending'}): ${warn ? 'WARNING' : 'within the limit'}`, sym: 'o', eq: `${warn ? '\\gt' : '\\le'} \\min(4, d)`, sub: `${n(o, 3)} ${warn ? '\\gt' : '\\le'} \\min(4, ${n(d, 3)}) = ${n(lim, 3)}`, value: warn ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !warn,
+      C.w.add({ id, label: `${nm} overhang against the lesser of 4 ft and the depth of the fascia member (${F.label}, d = ${n(F.d, 3)} in${F.kind === 'steel-i' ? ', steel depth' : ', the beam depth only (decided by the engineer 2026-11-30)'}): ${warn ? 'WARNING' : 'within the limit'}`, sym: 'o', eq: `${warn ? '\\gt' : '\\le'} \\min(4, d)`, sub: `${n(o, 3)} ${warn ? '\\gt' : '\\le'} \\min(4, ${n(d, 3)}) = ${n(lim, 3)}`, value: warn ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !warn,
         note: 'Overhang from the centerline of the fascia member to the deck edge. A warning only ("should").' });
       if (warn) C.warn(id, `${nm} deck overhang ${n(o, 2)} ft is more than the CTDOT limit min(4 ft, member depth ${n(d, 2)} ft) = ${n(lim, 2)} ft (${C.cite})${o > mx + 1e-9 ? '; over 4 ft the contract documents need special forming requirements against fascia rotation during the deck placement' : ''}.`, C.pre + id); });
   }
-  function swCtdot(r, G, C) { ['L', 'R'].forEach(sd => swClear(G, sd, C, `ct.sw.${sd}`, r.value, 'CTDOT', ' (measured clear of the curb: Decision pending engineer review).')); }
+  function swCtdot(r, G, C) { ['L', 'R'].forEach(sd => swClear(G, sd, C, `ct.sw.${sd}`, r.value, 'CTDOT', '.')); }
   function deckMinCtdot(r, G, C) {
     const D = G.deck || {}; if (!D.cip || !(+D.tTot > 0)) { C.note(`Deck thickness (${C.cite}): not applicable (no cast-in-place deck).`); return; }
     const n = C.n, t = +D.tTot, warn = t < r.value.t - 1e-9;
@@ -235,14 +238,14 @@
   function road28(r, G, C) {
     if (G.ctState === false) { C.note(`Roadway width (${C.cite}): not applied (setting: not a State-maintained highway with 2 or more lanes).`); return; }
     const n = C.n, Wcc = road(G, C, 'ct.wcc'); if (Wcc == null) return; const warn = Wcc < r.value - 1e-9;
-    C.w.add({ id: 'ct.road', label: `Clear roadway width (sidewalks not counted) against ${r.value} ft (State-maintained highway, 2 or more lanes: setting): ${warn ? 'WARNING' : 'at least the minimum'}`, sym: 'W_{cc}', eq: `${warn ? '\\lt' : '\\ge'} ${r.value}`, sub: `${n(Wcc, 3)} ${warn ? '\\lt' : '\\ge'} ${r.value}`, value: warn ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !warn, note: 'Decision pending engineer review: applied behind the setting (default on). A warning only.' });
+    C.w.add({ id: 'ct.road', label: `Clear roadway width (sidewalks not counted) against ${r.value} ft (State-maintained highway, 2 or more lanes: setting): ${warn ? 'WARNING' : 'at least the minimum'}`, sym: 'W_{cc}', eq: `${warn ? '\\lt' : '\\ge'} ${r.value}`, sub: `${n(Wcc, 3)} ${warn ? '\\lt' : '\\ge'} ${r.value}`, value: warn ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !warn, note: 'Decided by the engineer 2026-11-30: a warning behind the CTDOT setting "State-maintained highway, 2 or more lanes" (default on).' });
     if (warn) C.warn('ct.road', `Clear roadway ${n(Wcc, 2)} ft is less than the ${r.value} ft CTDOT requires on a State-maintained highway with 2 or more lanes, sidewalks not counted (${C.cite}; the setting "State-maintained highway, 2 or more lanes" is on).`, C.pre + 'ct.road');
   }
   function curbCtdot(r, G, C) {
     const n = C.n, ch = fin(G.curbH) && G.curbH > 0 ? G.curbH : CURB_H;
     ['L', 'R'].forEach(sd => { const s = (G.sw || {})[sd]; if (!s || !(+s.w > 0) || !fin(+s.t)) return; const t = +s.t, diff = Math.abs(t - ch) > 1e-6, id = `ct.curb.${sd}`;
-      C.w.add({ id, label: `${SIDE[sd]} sidewalk curb height (the sidewalk thickness) against the approach curb height (setting): ${diff ? 'ADVISORY' : 'matches'}`, sym: 'h_{c}', eq: `${diff ? '\\ne' : '='} h_{app}`, sub: `${n(t, 2)} ${diff ? '\\ne' : '='} ${n(ch, 2)}`, value: diff ? 'ADVISORY' : 'OK', unit: '', ref: C.ref, ok: !diff, note: 'Decision pending engineer review: the sidewalk thickness taken as its exposed curb height. Advisory only.' });
-      if (diff) C.adv(id, `${SIDE[sd]} sidewalk curb height ${n(t, 2)} in (its thickness) differs from the approach curb height ${n(ch, 2)} in (setting; 6 in where the approaches have no curb) (${C.cite}).`, C.pre + id); });
+      C.w.add({ id, label: `${SIDE[sd]} bridge curb height (the sidewalk thickness) against the approach curb reveal (CTDOT setting): ${diff ? 'ADVISORY' : 'matches'}`, sym: 'h_{c}', eq: `${diff ? '\\ne' : '='} h_{app}`, sub: `${n(t, 2)} ${diff ? '\\ne' : '='} ${n(ch, 2)}`, value: diff ? 'ADVISORY' : 'OK', unit: '', ref: C.ref, ok: !diff, note: 'Decided by the engineer 2026-11-30: an advisory with the setting "Approach curb reveal" (default 6 in). Decision pending engineer review: the bridge curb height taken as the sidewalk thickness.' });
+      if (diff) C.adv(id, `${SIDE[sd]} bridge curb height ${n(t, 2)} in (the sidewalk thickness) differs from the approach curb reveal ${n(ch, 2)} in (CTDOT setting; 6 in where the approaches have no curb): the curb on the structure should match the approach curbing (${C.cite}).`, C.pre + id); });
   }
   function sdMass(r, G, C) {
     const n = C.n, v = r.value; (G.depth || []).forEach((q, i) => { if (q.kind !== 'steel-i' || !(q.L > 0) || !fin(q.d)) return; const id = `md.sd.${i}`, Lin = q.L * 12;
@@ -271,15 +274,15 @@
   }
   function ohMass(r, G, C) {
     const n = C.n, v = r.value;
-    ['L', 'R'].forEach(sd => { const q = fascia(G, sd); if (!q) return; const F = q.fascia, o = +q.oh, nm = SIDE[sd], id = `md.oh.${sd}`; let x, lim, how;
-      if (F.kind === 'steel-i') { x = o; lim = v.steel; how = 'from the fascia stringer centerline'; }
-      else if (F.kind === 'ps-box-spread' && fin(F.w)) { x = o - F.w / 24; lim = v.box; how = `from the outside face of the box (o − w/2, w = ${n(F.w, 2)} in)`; }
-      else if (F.fam === 'nebt' && fin(F.bTop)) { x = o - F.bTop / 24; lim = v.nebt; how = `from the outside edge of the top flange (o − b_f/2, b_f = ${n(F.bTop, 2)} in)`; }
-      else if (F.kind === 'ps-next-f' || F.kind === 'ps-next-d') { x = o; lim = v.next; how = 'from the fascia beam centerline (Decision pending engineer review)'; }
+    ['L', 'R'].forEach(sd => { const q = fascia(G, sd); if (!q) return; const F = q.fascia, o = +q.oh, nm = SIDE[sd], id = `md.oh.${sd}`; let x, lim, how, ty;
+      if (F.kind === 'steel-i') { x = o; lim = v.steel; how = 'from the fascia stringer centerline'; ty = 'steel stringers'; }
+      else if (F.kind === 'ps-box-spread' && fin(F.w)) { x = o - F.w / 24; lim = v.box; how = `from the outside face of the box (o − w/2, w = ${n(F.w, 2)} in)`; ty = 'box beams'; }
+      else if (F.fam === 'nebt' && fin(F.bTop)) { x = o - F.bTop / 24; lim = v.nebt; how = `from the outside edge of the top flange (o − b_f/2, b_f = ${n(F.bTop, 2)} in)`; ty = 'NEBT beams'; }
+      else if (F.kind === 'ps-next-f' || F.kind === 'ps-next-d') { x = o; lim = v.next; how = 'from the fascia beam centerline (Decision pending engineer review)'; ty = 'NEXT beams'; }
       else return;
       const over = x > lim + 1e-9;
-      C.w.add({ id, label: `${nm} overhang ${how} against the ${n(lim, 1)} ft the Part II overhang tables assume: ${over ? 'outside the tables' : 'within'}`, sym: 'o_{t}', eq: `${over ? '\\gt' : '\\le'} ${n(lim, 1)}`, sub: `${n(x, 3)} ${over ? '\\gt' : '\\le'} ${n(lim, 1)}`, value: over ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !over, note: 'Decision pending engineer review: worded "outside the Part II tables". A warning only.' });
-      if (over) C.warn(id, `${nm} overhang ${n(x, 2)} ft (${how}) is outside the MassDOT Part II tables (${n(lim, 1)} ft): design the overhang to AASHTO Section 13 for the railing (${C.cite}).`, C.pre + id); });
+      C.w.add({ id, label: `${nm} overhang ${how} against the ${n(lim, 1)} ft the Part II overhang tables assume: ${over ? 'outside the tables' : 'within'}`, sym: 'o_{t}', eq: `${over ? '\\gt' : '\\le'} ${n(lim, 1)}`, sub: `${n(x, 3)} ${over ? '\\gt' : '\\le'} ${n(lim, 1)}`, value: over ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !over, note: 'Decided by the engineer 2026-11-30: the wording and, for box and NEBT beams, the measure from the beam face / top flange edge with the section width. A warning only.' });
+      if (over) C.warn(id, `${nm} overhang ${n(x, 2)} ft (${how}) is outside the MassDOT Part II deck tables (max ${n(lim, 1)} ft for ${ty}): design the overhang to AASHTO Section 13 (Part II Dwg 7.3.6).`, C.pre + id); });
   }
   function swSlab(r, G, C) {
     const n = C.n, D = G.deck || {};
@@ -297,6 +300,8 @@
   const rules = o => RULES.filter(r => r.owner === o);
   const rule = (o, id) => RULES.find(r => r.owner === o && r.id === id) || null;
   const cite = r => (r ? `${SHORT[r.owner]} ${r.sec}` : '');
+  /* ruleNote(r): the rule's decisions, for the rule tables: " (Decided by the engineer 2026-11-30: ….) (Decision pending engineer review: ….)" */
+  const ruleNote = r => (r.decided ? ` (Decided by the engineer 2026-11-30: ${r.decided}.)` : '') + (r.pending || r.pendingNote ? ` (Decision pending engineer review: ${r.pending || r.pendingNote}.)` : '');
   function check(owner, G) {
     const list = rules(owner); if (!list.length || !G) return null;
     const S = St(), w = S.work('og'), items = [], notes = [], n = (x, d) => S.n(x, d);
@@ -304,7 +309,7 @@
       if (r.steelOnly && G.app !== 'steel') return;
       if (r.applies !== ALL && !has(G, r.applies) && !['L', 'R'].some(sd => sideKind(G, sd, r.applies))) return;
       const C = { w, n, pre: 'og.', cite: cite(r), ref: `${cite(r)} (${EDITION[owner]})`,
-        warn: (id, text, step) => items.push({ id, rule: r.id, level: 'warning', text: text + (r.pending && (!r.pendingFor || r.pendingFor === G.app) && !/pending engineer review/.test(text) ? ' Decision pending engineer review.' : ''), step }),
+        warn: (id, text, step) => items.push({ id, rule: r.id, level: 'warning', text: text + (r.pending && !/pending engineer review/.test(text) ? ' Decision pending engineer review.' : ''), step }),
         adv: (id, text, step) => items.push({ id, rule: r.id, level: 'advisory', text, step }),
         note: t => notes.push(t) };
       r.run(r, G, C);
@@ -312,5 +317,5 @@
     return { owner, edition: EDITION[owner], items, warns: items.filter(q => q.level === 'warning'), notes, steps: w.steps };
   }
 
-  window.SharedOwnerGeometry = { RULES, rules, rule, cite, check, EDITION, SHORT, KIND, CURB_W, CURB_H, SD, MD_DECK, mdDeck, lanes, sdRows };
+  window.SharedOwnerGeometry = { RULES, rules, rule, cite, ruleNote, check, EDITION, SHORT, KIND, CURB_W, CURB_H, SD, MD_DECK, mdDeck, lanes, sdRows };
 })();
