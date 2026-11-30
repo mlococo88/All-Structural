@@ -8,6 +8,8 @@ The tools stay single, self-contained HTML files with no build step and no npm (
 
 **Steel Bridge Design (2026-11-19, SBDA):** the old single-file app is archived as `archive/Steel Bridge Design (archived 2026-11-19).html`; the GirderDetail / Preliminary sizing / ST-Girder tests and scripts below read that file (constant `SBD_ARCHIVE_FILE` in `tests/engine/harness.mjs`, re-exported by `tests/lib.mjs`), and a git ref older than the archiving is read under its old name. `Steel Bridge Design.html` is now a redirect page to `apps/steel-bridge/index.html`.
 
+**PS Bridge switch-over comparison (2026-11-28):** `node tests/psbridge-oldnew.mjs [--out <json>] [--md <table>]` computes every harness A case and harness B design in the old app (its own engine from the pinned page) and in the new app (imported through "From the old app"), and places each difference on its cause; its output is the table of `docs/ps-bridge-comparison.md`.
+
 ## Requirements
 
 - Node 18 or later (tested on Node 22).
@@ -54,6 +56,10 @@ node tests/compare.mjs --tool st --a a8bf5e7:stgirder.html --payload all      # 
 # Steel Bridge (apps/steel-bridge) Report tab: browser smoke test with print emulation (0 console errors, 0 KaTeX errors, links, print)
 node tests/smoke/steel-bridge-report.mjs
 
+# "Add bookmarks to a saved PDF…" on the Steel Bridge and PS Bridge Report tabs (shared/pdf-bookmarks.js): print, page.pdf(), the button's code on that PDF,
+# the outline checked with pdf.js (top level = the § sections, targets); worker refused on file:// -> main-thread fake worker. Node test: node tests/engine/run.mjs pdf-bookmarks
+node tests/smoke/pdf-bookmarks.mjs [--app steel|ps] [--keep <dir>]
+
 # Steel Bridge Report fixes (SBRF, 2026-11-25): a made-up 10-girder bridge with a mountable sidewalk and two girder types; the girder-type
 # bar on the screen and not printed, "Type: <label> on line G6", the b_eff note, bracketed substitutions, Z_r once; 0 console / KaTeX
 # errors, 0 unresolved § links. Engine test: node tests/engine/run.mjs sb-report-fixes (every worked step's substitution scanned)
@@ -61,7 +67,8 @@ node tests/smoke/steel-bridge-report-fixes.mjs
 
 # Steel Bridge Report, governing line (SBGL, 2026-11-26): the made-up 10-girder sidewalk bridge; the Interior type worked on its governing
 # line G9 with the table of its lines, then "Work the line chosen above the tab (report of before)" (G2, no table); 0 unresolved § links,
-# both printed (page counts). Engine test: node tests/engine/run.mjs sb-report-governing
+# both printed (page counts); SBGN (2026-11-28): the "Girder checked" note in both, its link opens the Flexure tab on G9 (engine test 4: each
+# girder section names its line, each check the line that governs it). Engine test: node tests/engine/run.mjs sb-report-governing
 node tests/smoke/steel-bridge-report-governing.mjs
 
 # shared/report.js: a § link ends with its target at the top of the reading area although the report above it is still being laid out
