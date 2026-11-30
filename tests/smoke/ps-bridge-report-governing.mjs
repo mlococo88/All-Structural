@@ -42,7 +42,7 @@ try {
   // the printed report: page count, links and § targets, KaTeX errors
   const printed = async tag => {
     await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-    await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 120000 }); await p.emulateMedia({ media: 'print' });
+    await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 120000 }); await p.emulateMedia({ media: 'print' });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
     const L = await p.evaluate(() => { const box = document.getElementById('rp-print'), as = [...box.querySelectorAll('a[href^="#"]')].filter(a => a.getAttribute('href').length > 1);
       const dead = as.filter(a => !box.querySelector('#' + CSS.escape(a.getAttribute('href').slice(1)))).map(a => a.getAttribute('href') + ' ' + a.textContent);
       const ids = new Set([...box.querySelectorAll('.rp-sec[id], .rp-sub[id], [id^="rp-s"]')].map(e => e.id)), nums = new Set([...box.querySelectorAll('.rp-h1, .rp-h2')].map(h => (/^(\d+(?:\.\d+)*)/.exec(h.textContent.trim()) || [])[1]).filter(Boolean));
