@@ -10,6 +10,8 @@
 //   3. ticking the override saves beffOv true and the worked lines read the entered value; unticking returns to the widths;
 //   4. Cross-section tab: the tributary width of G5 links to its worked b_eff (Girders & plates tab, #beff-G5);
 //   5. Section properties: b_eff (G1) 96.00 in with its link; 0 console errors.
+//   6. BEFF-2 (engineer's decision 2026-11-30), a second page: bays 9.5 / 7.0 / 7.0 / 9.5 ft, Interior on G2 and G4 only: the Interior card
+//      works G3 (no type, its plates) at its own 84.00 in; the Deflection tab's G3 note says b_eff 84.0 in, its own, and links to #beff-G3.
 //   node tests/smoke/steel-bridge-beff.mjs [shotDir]
 import fs from 'fs';
 import path from 'path';
@@ -53,5 +55,19 @@ try {
   await p.click('#tabBar [data-otab="sec"]'); await p.waitForSelector('#out [data-beffgo]', { timeout: 120000 });
   const t = await p.innerText('#out'); assert.match(t, /beff \(G1\)\s*96\.00 in/);
   assert.deepEqual(A.errs, [], 'console errors');
-  console.log('steel-bridge-beff: all checks pass');
 } finally { await A.b.close(); }
+// 6. BEFF-2: a line with no girder type takes its own b_eff
+const P2 = ctx.SBDModel.newProject(); P2.xs.bays = [9.5, 7.0, 7.0, 9.5]; P2.girders[0].lines = [1, 3]; P2.project.name = 'BEFF-2 smoke';
+const B2 = await openPage(FILE, { vw: 1440, vh: 1000, ls: { 'sbd2.project.current': ctx.SBDModel.exportJSON(P2) } });
+try {
+  const p = B2.p;
+  await p.waitForSelector('#tabBar [data-otab="loads"]');
+  await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(300); await p.click('#inPanes [data-gsel="0"]'); await p.waitForTimeout(300);
+  assert.match(await p.innerText('#beff-G2'), /99\.00/); const g3 = await p.innerText('#beff-G3'); assert.match(g3, /84\.00/); assert.match(g3, /7\.000\s*\+\s*7\.000/);
+  assert.match(await p.innerText('#beffWork'), /no girder type that takes the plates of Interior/);
+  await p.click('#tabBar [data-otab="defl"]'); await p.waitForSelector('#df_line'); await p.selectOption('#df_line', '2'); await p.waitForTimeout(400);
+  const t = await p.innerText('#out'); assert.match(t, /no plate girder of its own/); assert.match(t, /beff = 84\.0 in \(its own tributary width/);
+  await p.click('#out [data-beffgo="0:2"]'); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => !document.querySelector('#inPanes [data-pane="gird"]').hidden), true); assert.ok(await p.$('#beff-G3'));
+  assert.deepEqual(B2.errs, [], 'console errors');
+} finally { await B2.b.close(); }
+console.log('steel-bridge-beff: all checks pass');
