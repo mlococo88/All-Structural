@@ -112,14 +112,14 @@
         if (T.rf) trs.push([plain(T.label), String(T.span), 'Rating (RF, not a check)', plain(T.rf.n), `G${T.rf.g}`, { t: fx(T.rf.v, 3), n: true, cls: T.rf.v < 1 ? 'ng' : 'ok' }, T.rf.v >= 1 ? 'RF ≥ 1' : 'RF < 1', `see [[${sk('rt', T.k, T.rf.g)}]]`]); });
       const wrs = SM.types.map(T => [plain(T.label), String(T.span), T.lines.map(z => `G${z.c.g} ${fx(z.c.W, 1)}`).join(', '), { t: fx(T.W, 1), n: true }]);
       wrs.push({ cells: ['Bridge total', '', `${SM.n} lines`, { t: fx(SM.W, 1), n: true }], cls: '' });
-      return sub('all', 'Every girder type and line', [
+      return { ...sub('all', 'Every girder type and line', [
         note(`${B.all.types.length} girder types on ${B.all.n} girder lines (every span): ${SM.nF ? `FAIL: ${SM.nF} check${SM.nF > 1 ? 's' : ''} of the girder types do not pass` : 'PASS: every check of every girder type passes'} (counted once per girder type and check, its worst line, SB-5; ${SM.nP} PASS). Each type is checked on every line assigned to it with that line's span, spacing, position, overhang and skew; the worst line governs. ${M ? M.works : `This report works ${shown} (the summary above and every section below); the other types and lines are worked the same way on the result tabs (choose the type and line above them) and listed on the [[tab:sum|Summary tab]].`}`, SM.nF > 0),
         tbl(['Line', ...B.P.spans.lengths.map((L, j) => `Span ${j + 1} (L = ${fx(+L, 2)} ft)`)], gRows, { wide: true }),
         note('Girder × span grid: each cell the girder type on that line, its governing ratio (the largest of its checks, demand / limit, the engine\'s), PASS or FAIL (the number of its checks over 1.0) and the check group, with the section that works it.'),
         tbl(['Girder type', 'Span', 'Check group', 'Governing check', 'Line', 'Ratio', 'Status', 'Worked'], trs, { wide: true }),
         note(`Each check group: the check with the largest ratio over the girder type's lines, the line named (SB-5). ${M ? M.worked : `Worked: the section of this report that works the group, for ${shown}; for another type or line the same steps are on the result tab with that type and line chosen.`} Rating: the lowest HL-93 inventory rating factor (not a check, not counted).`),
         tbl(['Girder type', 'Span', 'Weight per line (kip)', 'Weight (kip)'], wrs),
-        note(`Weight: w$_{sw}$ (L + 2 e$_{end}$/12) per line, the weight W of the hold-down check (see [[${sk('end', null, null)}]]); a girder type\'s weight the sum over its lines, the bridge total the sum over every checked line (SB-6).`)]);
+        note(`Weight: w$_{sw}$ (L + 2 e$_{end}$/12) per line, the weight W of the hold-down check (see [[${sk('end', null, null)}]]); a girder type\'s weight the sum over its lines, the bridge total the sum over every checked line (SB-6).`)]), key: GN_TYPES };   // key: GN (2026-11-28), the girder-line notes link here
       }
 
   /* linesSub(B, X, M): RG (2026-11-25, the engineer's request; display only): the girder lines this report does not work in full (each
@@ -149,10 +149,10 @@
           me ? `worked in full: ${w.range}` : `see ${w.range} (G${w.g})`, me ? 'the governing line of the type' : diff.length ? { t: `differs from G${w.g}: see values (${diff.join('; ')})`, cls: 'hi' } : `as G${w.g}: the same verdicts and governing check`], cls: me ? '' : diff.length ? 'gov' : '' }); });
     });
     if (!nOther) return null;
-    return sub('ln', 'Girder lines not worked in full', [
+    return { ...sub('ln', 'Girder lines not worked in full', [
       note(`This report works each girder type in full on its governing line: the line with the highest controlling D/C (the largest demand / limit ratio of the type's checks; on a tie the next largest, and so on; a full tie: the first line). The ${nOther} other line${nOther > 1 ? 's are' : ' is'} summarised here, each type's worked line first: the governing ratio and verdict of each check group (the Summary tab's values, the engine's), the governing check and the verdict, and a link to the worked sections of the type's governing line, whose steps are those of every line of the type with that line's own values. Each line's own steps are on the result tabs with that type and line chosen, and the report works every line with the choice "Work every girder line in full".`),
       tbl(['Line', 'Girder type', ...SM.used.map(gp => gp.name), 'Governing check', 'Status', 'Worked', 'Compared with the worked line'], rows, { wide: true, caption: 'Each girder line of each type: the governing ratio and verdict of each check group, the governing check and the line\'s verdict' }),
-      flagged.length ? note(`Lines that differ from their type's worked line (check their values in the table; the worked steps of that line are on the result tabs): ${flagged.join('. ')}.`, true) : note('Every line not worked in full has the verdicts and the governing check of its type\'s worked line.')]);
+      flagged.length ? note(`Lines that differ from their type's worked line (check their values in the table; the worked steps of that line are on the result tabs): ${flagged.join('. ')}.`, true) : note('Every line not worked in full has the verdicts and the governing check of its type\'s worked line.')]), key: GN_LINES };   // key: GN (2026-11-28), the girder-line notes link here
   }
 
   /* ---------- 2. project, basis and assumptions ---------- */
@@ -234,6 +234,7 @@
       ...(o.maxRatio < 1 ? [['Target ratio', `${fx(o.maxRatio, 2)}: every check that is a ratio of demand to capacity at most this; the rules of fact (confinement detailing, LLDF range of applicability, hold-down force limit, owner f′c, f′ci, age and debonded-share rules) must pass (PSAD-A)`]] : []),
       ...(o.uniform && o.uniform !== 'none' ? [['Uniformity', `${o.uniform === 'types' ? 'one design for the girder types of each span' : 'one section and strand pattern for the bridge'}${R.uni && R.uni.why ? ` (${plain(R.uni.why)})` : ''}: judged on every line of every type it covers; ${R.cost ? Object.keys(R.cost).map(s => { const c = R.cost[s]; return c.dW != null ? `span ${s}: ${fx(c.dW, 1)} kip, ${c.dN} strands more than a design per type` : `span ${s}: —`; }).join('; ') : ''} (PSAD-D)`]] : []),
       ...(o.pattern && o.pattern !== 'draped' ? [['Strand pattern', `${o.pattern === 'straight' ? 'straight strands with debonding' : 'draped and straight with debonding, ranked together (fewer strands, then fewer draped or debonded strands, then draped; MassDOT 3.7.2.2: straight first for box beams, NEBT and NEDBT)'}; the debonding limits of AASHTO LRFD 10th Ed. Art. 5.9.4.3.3 (A)–(D), (G), (I)–(K) and CTDOT V2 5.9.4.3.3 applied to the patterns proposed; (E) alternate positions not checked (PSAD-C)`]] : []),
+      ...((ms => ms.length ? [['MassDOT 3.7.2.2', `MassDOT Bridge Manual Part I 3.7.2.2: no draped strands in deck beams or NEXT F / NEXT D beams (their detailing); searched with straight strands and debonding only, whatever the strand pattern: ${ms.join(', ')} (engineer's decision 2026-11-30)`]] : [])([...new Set(R.spans.flatMap(sp => sp.sections.filter(e => e.types.some(q => q.res.md)).map(e => e.name)))])),
       ...(o.vars.nb && o.vars.nb !== 'lock' ? [['Girder count N_b', `${o.vars.nb === 'range' ? 'Range' : 'Auto'}: ${plain(R.nb ? R.nb.why : '')}; each count laid out with equal bays over the exterior girder spacing W_cc, the overhangs kept, the girder types re-assigned (the outer lines keep the exterior types), an entered b_eff back to the calculated width; the distribution factors and line loads of each layout from this app's own engine inputs (PSAD-B)`]] : []),
       ['Variables', Object.keys(VN).map(v => `${VN[v]}: ${o.vars[v] === 'lock' ? 'Lock (as entered)' : 'Auto'}`).join('; ')]]), topic: { title: 'Objective and variables' } });
     items.push({ ...note(`Order of preference (the first is the most important): the ${o.objective === 'depth' ? 'shallower section (h, then A)' : 'lighter section (A, then h)'}; then fewer strands N; then fewer draped strands n$_{h}$; then the lower hold-down force (the flatter drape, (y$_{end}$ − y$_{mid}$) / frac); then the hold-down point nearest 0.40 L; then the lower f′c; then the lower f′ci. Ties keep the first in the search order (no random step). Per girder type and section: (1) the fewest straight strands that pass Strength I flexure and Service III tension with no draped strand (a lower bound); (2) from there, in pairs, n$_{h}$ = 0, 2, … with the flattest drape that passes every check; (3) the lowest f′c (with the highest f′ci it allows), then the lowest f′ci, with that pattern.`), topic: { title: 'Order of preference' } });
@@ -796,6 +797,41 @@
     for (let j = vals.length - 1; j >= 0; j--) if (gone.includes(vals[j])) vals.splice(j, 1);
   }
 
+  /* ---------- GN (2026-11-28, the engineer's request; display only): the girder-line note of each worked section ----------
+     At the top of each result section (the section's note, under its heading): the girder line the section works, its girder type and
+     span, why it is that line (the type's governing line, report/data.js units: the line with the highest controlling D/C, the ratio of
+     the line's governing check as in §1's lines table; or the type's only line), and for each check group of the section (ui/dash.js
+     GROUPS, gp.tab = the section) the type's worst line for that group (ui/summary.js model T.groups: the worst over the engine's per-check
+     worst lines, engine/bridge.js t.gov, SB-5), with a link to §1's lines table when it is another line; Rating: the type's lowest
+     inventory RF (T.rf), with a link to §1's girder type table. "Every girder line" (B.mode 'all'): the line worked only. Sections that
+     are not per girder (exec, sum, proj, basis, bom, sign, the appendix) get none. Text only: no value is computed or recorded (the
+     ratios are the Summary tab's, the engine's, as in §1's tables). */
+  const GN_LINES = 'rs.lines', GN_TYPES = 'rs.types';
+  function gnNote(B, SM, tab, w, keys) {
+    const fx = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toFixed(d) : '—');
+    if (!w || w.g == null) return `Girder checked: the design girder ${plain(B.inp.proj && B.inp.proj.girderId)}, span ${B.sel.s}.`;
+    const head = `Girder checked: G${w.g} (type ${plain(w.label)}, span ${w.s})`;
+    const T = SM && SM.types.find(t => t.k === w.k), z = T && T.lines.find(q => q.c.g === w.g);
+    if (B.mode === 'all' || !T || !z) return head + '.';
+    const out = [`${head}, ${T.lines.length > 1 ? 'this type\'s governing line' : 'this type\'s only line'}${z.gov ? ` (ratio ${fx(z.gov.q.r, 3)})` : ''}.`];
+    if (T.lines.length < 2) return out[0];
+    const see = (key, what) => (keys.has(key) ? `see [[${key}]] ${what}` : `see the ${what} of the Summary of checks (section not included)`);
+    SM.used.filter(gp => gp.tab === tab && T.groups[gp.id]).forEach(gp => { const q = T.groups[gp.id], my = z.groups[gp.id], tie = q.g !== w.g && my && my.q.r === q.q.r;   // tie: the engine names the first line of the largest ratio
+      out.push(q.g === w.g || tie ? `${gp.name}: G${w.g} is also the worst line for this check (ratio ${fx(q.q.r, 3)}${tie ? `; the same ratio on G${q.g}, the line the engine names` : ''}).`
+        : `${gp.name}: worst line for this check: G${q.g}, ratio ${fx(q.q.r, 3)} (${plain(q.q.n)}); ${see(GN_LINES, 'lines table')}.`); });
+    const rtie = tab === 'rt' && T.rf && T.rf.g !== w.g && z.rf && z.rf.v === T.rf.v;
+    if (tab === 'rt' && T.rf) out.push(T.rf.g === w.g || rtie ? `Rating: G${w.g} also has this type's lowest inventory rating factor (RF ${fx(T.rf.v, 3)}${rtie ? `; the same on G${T.rf.g}, the line named in §1` : ''}).`
+      : `Rating: this type's lowest inventory rating factor is on G${T.rf.g}, RF ${fx(T.rf.v, 3)} (${plain(T.rf.n)}); ${see(GN_TYPES, 'girder type table')}.`);
+    return out.join(' ');
+  }
+  function gnNotes(B, secs) {
+    const keys = new Set(); secs.forEach(s => s.subs.forEach(q => { if (q.key) keys.add(q.key); }));
+    let SM = null; try { SM = B.all && window.PSBSummaryUI ? window.PSBSummaryUI.model(B.P, B.all) : null; } catch (e) { SM = null; }
+    secs.forEach(s => { const m = /^([a-z]+)(?:-u(\d+))?$/.exec(s.id || ''); if (!m || !TABS[m[1]]) return;
+      const u = m[2] != null ? B.units[+m[2]] : B.cell ? { k: B.cell.k, g: B.cell.g, s: B.cell.s, label: B.P.types[B.cell.k].label } : null;
+      try { s.note = gnNote(B, SM, m[1], u, keys); } catch (e) { s.note = null; } });
+  }
+
   function model(B, opt) {
     opt = opt || {};
     const inc = opt.include || null, on = k => !inc || inc[k] !== false, P = B.P, p = P.project || {}, R = B.R;
@@ -841,6 +877,7 @@
       if (on('sign')) secs.push({ id: 'sign', key: 'rs.sign', ...sign(B) });
       const se = pack('exec', () => exec(B, X, secs)); if (se) secs.unshift(se); }
     { const ap = appSec(B, secs); if (ap) secs.push(ap); }   // RG (2026-11-25): the appendix, last (after the sign-off)
+    gnNotes(B, secs);   // GN (2026-11-28): the girder-line note of each worked section
     // the figures (each tab's own graphics, opt.figures from ui/report.js; none in Node): numbered "Figure n.m" by section n (the numbers of
     // the shared viewer: the sections shown, in order) and their order m in it, as the caption's lead
     secs.forEach((s, i) => { let m = 0; s.subs.forEach(q => q.items.forEach(it => { if (it.type === 'figure') { m++; it.no = `${i + 1}.${m}`; it.caption = `Figure ${i + 1}.${m}: ${it.caption || ''}`; } })); });
@@ -850,13 +887,13 @@
       return { title: 'Prestressed Bridge Design', subtitle: `Calculation report: ${what}${p.name ? ', ' + p.name : ''}`,
         code: `${ED}; MBE (LRFR load rating). Each girder type's results on ${B.mode === 'all' ? 'each of its lines' : 'its governing line'}, as on the result tabs.`,
         info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Girders', what]],
-        head: { left: `${p.name || 'Prestressed Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\nWorked: ${what}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Prestressed Bridge Design (new, in development), ${ED}` },
+        head: { left: `${p.name || 'Prestressed Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\nWorked: ${what}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Prestressed Bridge Design, ${ED}` },
         refs: refsOf(B), sections: secs, vals };
     }
     return { title: 'Prestressed Bridge Design', subtitle: `Calculation report: design girder ${gid}, span ${d.s}${p.name ? ', ' + p.name : ''}`,
       code: `${ED}; MBE (LRFR load rating). The design girder's results, as on the result tabs.`,
       info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Girder', `${gid}, span ${d.s}`]],
-      head: { left: `${p.name || 'Prestressed Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\nDesign girder ${gid}, span ${d.s}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Prestressed Bridge Design (new, in development), ${ED}` },
+      head: { left: `${p.name || 'Prestressed Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\nDesign girder ${gid}, span ${d.s}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Prestressed Bridge Design, ${ED}` },
       refs: refsOf(B),
       sections: secs, vals };
   }

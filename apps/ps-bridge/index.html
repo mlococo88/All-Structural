@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CBUST: ask browsers to revalidate this page (best effort; as apps/steel-bridge/index.html). The ?v= stamp below makes the scripts follow it. -->
 <meta http-equiv="Cache-Control" content="no-cache">
-<title>Prestressed Bridge Design (new, in development)</title>
+<title>Prestressed Bridge Design</title>
 <!-- PS Bridge, the Prestressed Bridge Design rebuild (docs/ps-bridge-plan.md; engineer decisions PS-1 to PS-14, 2026-11-12). Built like the
      Steel Bridge app (apps/steel-bridge/): plain HTML/JS/CSS, classic scripts, opens from file://, relative paths only.
      Engine: engine/*.js (no DOM). Report: report/*.js. UI: ui/*.js. Saved data: localStorage keys psb2.* only (engine/model.js).
@@ -82,6 +82,7 @@
     '../../shared/steps.js', // the worked-step format and renderer (shared; also used by the steel app)
     '../../shared/report.js', // PR 2e: the calculation report viewer (shared; also used by the steel app)
     '../../shared/report-review.js', // 2026-11-23: the Report review tools (contents sidebar, markup comments, reviewed copy; shared with the steel app)
+    '../../shared/pdf-bookmarks.js', // PDFBM (2026-11-28): "Add bookmarks to a saved PDF…" on the Report tab (pdf.js and pdf-lib loaded on first use)
     '../../shared/list-input.js', // 2026-11-14: the list inputs as tables (shared; also used by the steel app)
     'engine/library.js',     // PR 5: the saved-project list in this browser (psb2.lib.*; adapted copy of apps/steel-bridge/engine/library.js)
     '../../shared/projects.js',    // PR 5: the standard save (shared, unchanged; as the steel app)
@@ -98,7 +99,8 @@
     'ui/girdsubs.js',    // GSUB (2026-11-25): the sub-tabs of the Girders & strands input tab (Girder types, Section, Strands, Reinforcement)
     'ui/demands.js',     // batch D1 (2026-11-15): the Loads tab's Demands card and the output tabs' demand source line
     'ui/legacy.js',      // PR 2f: the Project tab's "From the old app" card and the import summary
-    'ui/bridgexfer.js',  // 2026-11-14 (item 12): BridgeXfer v1 (HANDOFF.md §5, verbatim)
+    '../../shared/bridge-suite-boot.js',  // BSB (2026-11-28): the Bridge Suite bootstrap, one copy (only its xfer() part is used here)
+    'ui/bridgexfer.js',  // 2026-11-14 (item 12): BridgeXfer v1 (HANDOFF.md §5): SharedBridgeBoot.xfer()
     'ui/handoffs.js',    // 2026-11-14 (item 12): the Project tab's Hand-offs card (the old app's channels, keys and formats)
     'ui/inputcheck.js',  // PR 2b: the input errors on the page (copy of apps/steel-bridge/ui/inputcheck.js)
     'ui/vizkit.js',      // PR 2b-2: the steel graphic style (copy of apps/steel-bridge/ui/vizkit.js)
@@ -392,7 +394,7 @@
   <header id="hdr">
     <div class="titleRow">
       <div>
-        <h1>Prestressed Bridge Design <span style="font-weight:400;font-size:11pt">(new, in development)</span></h1>
+        <h1>Prestressed Bridge Design</h1>
         <div class="byline">AASHTO LRFD 10th Ed. (2024) <span id="saveState" aria-live="polite"></span></div>
         <a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a>
       </div>
@@ -418,7 +420,7 @@
       <div id="out"></div>
     </main>
   </div>
-  <footer id="appFoot"><span>Prestressed Bridge Design v3.0-dev (new, in development) · AASHTO LRFD 10th Ed. (2024) · units: kip, in, ksi</span><span>Design aid — independent verification by a licensed engineer required</span></footer>
+  <footer id="appFoot"><span>Prestressed Bridge Design v3.0 · AASHTO LRFD 10th Ed. (2024) · units: kip, in, ksi</span><span>Design aid — independent verification by a licensed engineer required</span></footer>
 </div>
 <script>
 (function () {
@@ -567,9 +569,10 @@
   const SET = () => window.PSBSettings, tabOfS = p => (SET() && SET().has(p) ? 'Settings' : tabOf(p));
   const icO = () => ({ P, ui, tabOf: tabOfS });
   function markErrors() {
-    errs = window.PSBInputCheck.collect(P).errors;
+    const icR = window.PSBInputCheck.collect(P); errs = icR.errors;
     const sc = (scopeK() >= 0 && P.types[scopeK()].id) || '';   // PR 3a-1: a girder type's own errors are marked in its scope only
     window.PSBInputCheckUI.mark(errs.filter(e => !e.scope || e.scope === sc), icO());
+    window.PSBInputCheckUI.warn(icR.warnings.filter(w => w.src === 'owner' && (!w.scope || w.scope === sc)), icO());   // PSAD-C: MassDOT 3.7.2.2
     const cnt = {};
     errs.forEach(e => { const t = tabOfS(e.path); cnt[t] = (cnt[t] || 0) + 1; });
     document.querySelectorAll('#inTabs [data-itab]').forEach(b => { const n = cnt[b.dataset.itab] || 0, d = b.querySelector('.inDot');
@@ -786,10 +789,11 @@
     let h = '';
     if (L.note) h += `<div class="alert err">${esc(L.note)}</div>`;
     h += secNotice();   // PS-31: the old box / voided slab section corrected (or removed)
+    h += LGUI.offerBar(LS);   // switch-over (2026-11-28): the old app's saved designs offered once (read only; ui/legacy.js)
     h += HOUI.staleBar(hoCtx);   // HO-D2 (2026-11-21): the hand-offs out of date since this project sent / loaded them (click only)
     h += HOUI.beamChip(P);    // batch F3: the old app's Design beam chip (LL & DL's design beam; read only, Show G<i> by click)
     if (errs.length) h += window.PSBInputCheckUI.blocked(errs, icO());
-    h += `<div class="alert">In development: Section properties, Loads &amp; LLDF, Analysis, Losses, Stresses, Flexure, Shear, End zone &amp; hold-down, Camber &amp; deflection, Handling, Deck and Rating show the results of the girder type and line chosen above them; the Summary, the check summary column and the Report cover every girder type on every line. Use the old <a href="../../Prestressed%20Bridge%20Design.html">Prestressed Bridge Design</a> for design work.</div>`;
+    h += `<p class="note">Section properties, Loads &amp; LLDF, Analysis, Losses, Stresses, Flexure, Shear, End zone &amp; hold-down, Camber &amp; deflection, Handling, Deck and Rating show the results of the girder type and line chosen above them; the Summary, the check summary column and the Report cover every girder type on every line.</p>`;   // switch-over (2026-11-28): the "In development … use the old app" note removed
     const name = (OTABS.find(t => t[0] === ui.otab) || [, ''])[1];
     let rc = null; ctxOut = null;
     if (!errs.length) { rc = result(); if (rc.R.error) h += `<div class="alert err" role="alert"><b>The engine could not compute this design:</b> ${esc(rc.R.error)}. Results not shown.</div>`; }
@@ -842,6 +846,7 @@
   const gotoStep = (t, id) => { gotoOut(t); if (id) { const el = window.SharedSteps.reveal($('out'), id); if (el) el.scrollIntoView({ block: 'center' }); } };
   $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-otab]'); if (b) gotoOut(b.dataset.otab); });
   $('out').addEventListener('click', e => {
+    if (LGUI.onOffer(e, LS, () => { goIn('proj'); const c = $('lgCard'); if (c) c.scrollIntoView({ block: 'start' }); })) { drawOut(); return; }   // switch-over (2026-11-28): the old app's designs offered
     if (HOUI.onBar(e, hoCtx)) return;   // the stale banner and the design beam chip above the output tabs (NOMCT: the MCT banners removed)
     if (e.target.closest('[data-secdismiss]')) { P.notices = Object.assign({}, P.notices, { sec: window.PSBSections.sig(P) }); changed(); return; }   // PS-31: closed for this project (shown again if another section is corrected)
     if (e.target.closest('[data-dedismiss]')) { const D = window.PSBDesign.deDiff(P); P.notices = Object.assign({}, P.notices, { de: D.sig }); changed(); return; }   // PS-23: dismissed for this project

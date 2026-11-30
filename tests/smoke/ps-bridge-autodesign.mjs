@@ -9,6 +9,8 @@
 //   3. Apply: one undo step; each type's own inputs are the candidate's; the Summary then shows PASS for every check; the notice's Undo puts
 //      back the project text exactly; Redo; Ctrl+Z / Ctrl+Y;
 //   4. the run on a copy: a change during / after the run marks the result out of date and disables Apply;
+//   4e. MassDOT 3.7.2.2 (2026-11-30): a MassDOT deck beam with draped strands: the input check's warning (not blocking); Auto design
+//      proposes straight strands only, with the note;
 //   5. 390 px: no sideways scroll; every key written is psb2.*; 0 console errors.
 //   SHOTS=<dir> node tests/smoke/ps-bridge-autodesign.mjs   (screenshots auto-*.png when SHOTS is set)
 import path from 'path';
@@ -134,6 +136,26 @@ try {
   assert.equal(JSON.parse(await proj()).autodesign.uniform, 'types'); assert.ok(await p.evaluate(() => /Uniformity/.test(document.getElementById('inPanes').innerText)));
   await p.selectOption('#ad_uniform', 'none'); await p.waitForTimeout(150); assert.equal(JSON.parse(await proj()).autodesign.uniform, undefined);
   ok('uniformity: One design for the types of a span saved in P.autodesign; None = the default (absent)');
+
+  // 4e. MassDOT 3.7.2.2 (engineer's decision 2026-11-30): a MassDOT deck beam (S36-18, 40 ft) with 2 draped strands entered: the input
+  //     check's warning beside the draped strand count (amber, not blocking: no input-error banner, results shown); Auto design (pattern
+  //     Draped) proposes straight strands with debonding and its output notes 3.7.2.2
+  await p.evaluate(() => { const P = PSBModel.defaultProject(); P.base.owner = 'MassDOT'; P.base.girder = 'MassDOT S36-18'; P.base.ts = 5; P.base.mat.fc = 8; P.base.mat.fci = 6;
+    P.base.rows = [{ n: 8, y: 2.25, nd: 0, dbnd: 0 }]; P.base.harp = Object.assign(P.base.harp, { n: 2, yEnd: 6.25, yMid: 4.25, frac: 0.45 }); P.xs.nb = 6; P.xs.bays = [4, 4, 4, 4, 4]; P.xs.ohL = 2; P.xs.ohR = 2;
+    P.design = { g: 3, s: 1 }; P.spans.lengths = [40]; P.base.loads.wNC = 0; P.base.loads.wBar = 0.15; P.base.loads.wDW = 0.1; P.autodesign = { vars: { section: 'lock' } };
+    localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
+  await p.reload(); await p.waitForSelector('#tabBar [data-otab]'); await p.waitForTimeout(400);
+  await itab('gird'); await p.click('#gSubs [data-gsub="str"]'); await p.waitForTimeout(300);
+  r = await p.evaluate(() => ({ w: [...document.querySelectorAll('#inPanes .ic-wmsg')].map(e => e.innerText), banner: !!document.getElementById('icBanner'), bad: !!document.querySelector('#inPanes [data-path="base.harp.n"].bad') }));
+  assert.equal(r.w.length, 1, 'one warning'); assert.ok(/MassDOT Bridge Manual Part I 3\.7\.2\.2/.test(r.w[0]) && /2 draped strands/.test(r.w[0]), r.w[0]);
+  assert.equal(r.banner, false, 'not blocking'); assert.equal(r.bad, false, 'the field not marked as an error');
+  await shot('auto-md-warn');
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the MassDOT results');
+  r = await p.evaluate(() => ({ note: (document.getElementById('ad-md-1') || {}).innerText || '', rows: [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')) }));
+  assert.ok(/3\.7\.2\.2/.test(r.note) && /MassDOT S36-18/.test(r.note), r.note);
+  assert.ok(r.rows.length && r.rows.every(t => /straight, \d+ debonded/.test(t) && !/\d+ draped/.test(t)), r.rows.join(' / '));
+  ok(`MassDOT deck beam with 2 draped strands: the input check's 3.7.2.2 warning beside the field (not blocking); Auto design proposes ${r.rows[0].match(/\d+ \(straight, \d+ debonded\)/)} with the 3.7.2.2 note`);
+  await shot('auto-md-note');
 
   // 5. phone width, keys, errors
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
