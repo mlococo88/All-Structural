@@ -7,6 +7,8 @@
      path: the project field (e.g. base.mat.fc, base.rows.2.y); the page finds the input tab (PSBFields.tabOf) and the field from it.
      src:  'model' (engine/model.js validate), 'design' (engine/design.js checks: the design girder and the PR 2b limits), 'field' (the rule
            of a field of engine/fields.js), 'table' (a row of a table input), 'geometry' (a value against the girder depth or the span).
+     warnings (not blocking) also hold src 'owner' (2026-11-30): MassDOT 3.7.2.2, draped strands on a deck beam or NEXT beam (mdDrape); the
+     page shows those beside their field (ui/inputcheck.js warn).
    Only inputs are read; nothing is computed for a result and no project field is written. The rules are those a calculation needs to be
    meaningful (a number, its sign, a whole count, a location inside the girder or the span); a design limit of the specification is a
    check of the engine, not an input error. */
@@ -62,7 +64,22 @@
           const e = { path, msg: `Girder type ${T.label}: ${msg}`, src, scope: T.id }; if (cell != null) e.cell = cell; errors.push(e); seen.add(path + '|' + msg); }, lS(tl[0]));
       });
     }
+    // PSAD-C (engineer's decision 2026-11-30): MassDOT 3.7.2.2, draped strands entered on a deck beam or a NEXT F / NEXT D beam: a warning
+    const m0 = mdDrape(P.base); if (m0) warnings.push({ path: 'base.harp.n', msg: m0, src: 'owner' });
+    if (BR && BR.hasTypes(P)) P.types.forEach((T, k) => { if (!BR.typeLines(P, k).length) return;
+      const m = mdDrape(BR.effBase(P, k)); if (m && m !== m0) warnings.push({ path: 'base.harp.n', msg: `Girder type ${T.label}: ${m}`, src: 'owner', scope: T.id }); });
     return { errors, warnings };
+  }
+  /* mdDrape(b): MassDOT Bridge Manual Part I (Hundredth Anniversary Ed.) 3.7.2.2 allows no draped strands in deck beams or NEXT F / NEXT D
+     beams (their detailing). The message when the inputs b (owner MassDOT) have draped strands on such a section, else ''. Not blocking:
+     the engine still works the entered design (engineer's decision 2026-11-30: a warning; Auto design proposes straight strands there). The
+     sections are those of Auto design's noDrape (engine/autodesign.js family(): NEXT beams; deck beams, voided or solid, not box beams). */
+  function mdDrape(b) {
+    const n = +((b && b.harp) || {}).n; if (!(n > 0) || !window.PBD || !window.PBD.ownerOf || window.PBD.ownerOf(b) !== 'MassDOT') return '';
+    const G = typeof GIRDERS !== 'undefined' ? GIRDERS[b.girder] : null; if (!G || G.custom) return '';
+    const SC = window.PSBSections, fam = SC && Object.prototype.hasOwnProperty.call(SC.MD, b.girder) ? SC.MD[b.girder].src.fam : '';
+    const what = G.next ? 'a NEXT beam' : (fam !== 'spread' && !G.box && G.deck) ? 'a deck beam' : ''; if (!what) return '';
+    return `Draped strands: ${n} draped strands are entered on the ${b.girder}, ${what}. MassDOT Bridge Manual Part I 3.7.2.2 does not allow draped strands in deck beams or NEXT F / NEXT D beams (their detailing): use straight strands, debonded where needed (Auto design proposes only these for MassDOT).`;
   }
   /* inputsOf(P, b, L, E, S): the field, table and location rules on the inputs object b (P.base, or a girder type's effective inputs), with the
      span length L of the design (PR 2b; moved into a function in PR 3a-1, the rules unchanged); S: the girder spacing of a line of these
@@ -179,5 +196,5 @@
       } catch (e) { /* as above */ }
     });
   }
-  window.PSBInputCheck = { collect, ruleMsg, depthOf, COVER, VOID, misfit };
+  window.PSBInputCheck = { collect, ruleMsg, depthOf, COVER, VOID, misfit, mdDrape };
 })();

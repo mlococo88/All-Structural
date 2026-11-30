@@ -121,6 +121,11 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
   const drapeTxt = b => b.nh ? `${b.nh} draped: y<sub>end</sub> ${fx(+b.harp.yEnd, 2)} in, y<sub>mid</sub> ${fx(+b.harp.yMid, 2)} in, hold-down at ${fx(+b.harp.frac, 2)} L${b.hd ? `, F<sub>hd</sub> / limit ${fx(b.hd.r, 3)}` : ''}` : 'none';
   const curTxt = (P, k, R) => { const c = R.cur[k]; if (!c) return ''; const e = c.eff;
     return `${esc(e.girder)}, ${AD().countOf(e)} strands (${+e.harp.n || 0} draped), f′c ${fx(+e.mat.fc, 2)} / f′ci ${fx(+e.mat.fci, 2)} ksi: ${c.ev.pass ? '<span class="ad-pass">PASS</span>' : `<span class="ad-fail">FAIL</span> ${c.ev.fails.map(n => link(n)).join(', ')}`}`; };
+  /* mdNote(sp): PSAD-C, MassDOT Bridge Manual Part I 3.7.2.2 (engineer's decision 2026-11-30): the sections of the span searched with straight
+     strands only (engine noDrape), whatever the Strand pattern setting */
+  const mdNote = sp => { const ms = [], rf = [];
+    sp.sections.forEach(e => e.types.forEach(q => { if (q.res.md && !ms.includes(e.name)) ms.push(e.name); if (q.res.mdRefine && !rf.includes(e.name)) rf.push(e.name); }));
+    return ms.length ? `<p class="note ad-md" id="ad-md-${sp.s}"><b>${esc(AD().MD_NOTE)}</b> (their detailing does not allow them). Searched with straight strands and debonding only, whatever the Strand pattern setting: ${esc(ms.join(', '))}.${rf.length ? ` Refine: the entered design has draped strands, so the straight design of the New design search is listed (${esc(rf.join(', '))}).` : ''}</p>` : ''; };
   function render(host, ctx) {
     css(); const P = ctx.P, R = S.R;
     let h = `<p class="note"><a href="#" data-goin="ad">Settings and Run: Auto design input tab</a>. <a href="#rp:rs.adb" data-gotab="rpt">The basis of the run shown or applied: Report, §2 Project, basis and assumptions, Auto design basis</a>.</p>`;
@@ -138,7 +143,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
     R.spans.forEach(sp => {
       const ks = sp.types, sel = S.sel[sp.s] || 0; labs = sp.labels || {}; if (sp.cands.length) anyC = true;
       h += `<section class="sec" id="ad-span-${sp.s}"><div class="secHead">Span ${sp.s}: candidates (${esc(ks.map(lab).join(', '))})</div><div class="secBody">
-        <p class="note">Sections searched: ${esc(sp.why)}, ${R.o.objective === 'depth' ? 'shallowest' : 'lightest'} first. Current design: ${ks.map(k => `${lab(k)}: ${curTxt(Q, k, R)}`).join('; ')}.</p>
+        <p class="note">Sections searched: ${esc(sp.why)}, ${R.o.objective === 'depth' ? 'shallowest' : 'lightest'} first. Current design: ${ks.map(k => `${lab(k)}: ${curTxt(Q, k, R)}`).join('; ')}.</p>${mdNote(sp)}
         <div class="tscroll"><table class="tbl ad-tbl"><thead><tr><th></th><th class="lft">Section</th>${multi ? '<th>N<sub>b</sub> (S, ft)</th>' : ''}<th>h (in)</th><th>A (in²)</th>${ks.map(k => `<th class="lft">${lab(k)}: strands, f′c / f′ci (ksi), governing check (ratio, line${R.o.maxRatio < 1 ? `; target ${fx(R.o.maxRatio, 2)}` : ''})${R.o.mode === 'refine' ? ', change from the entered design' : ''}</th>`).join('')}<th>Weight (kip, the span's lines${multi ? ', every girder' : ''})</th></tr></thead><tbody>
         ${sp.sections.map(e => { const ci = sp.cands.indexOf(e), cls = ci >= 0 ? (ci === sel ? 'ad-sel' : 'ad-ok') : 'ad-ng';
           return `<tr class="${cls}"><td>${ci >= 0 ? `<input type="radio" name="adsel${sp.s}" data-adsel="${sp.s}|${ci}"${ci === sel ? ' checked' : ''} aria-label="candidate ${ci + 1} of span ${sp.s}">#${ci + 1}` : ''}</td><td class="lft">${esc(e.name)}</td>${multi ? `<td>${e.nb} (${fx(e.S, 2)})</td>` : ''}<td>${fx(e.h, 2)}</td><td>${fx(e.A, 1)}</td>

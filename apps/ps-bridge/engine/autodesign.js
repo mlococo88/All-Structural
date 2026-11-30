@@ -54,6 +54,9 @@
                         applicability, the hold-down force limit, the owners' f′c / f′ci / age / debonded-share rules), which must pass
                         (their own pass, as before); evalCand's govT is the governing check the target applies to.
 
+   Added 2026-11-30 (engineer's decision on MassDOT Bridge Manual Part I 3.7.2.2, on PSAD-C): owner MassDOT, deck beams and NEXT F / NEXT D
+   beams: straight strands with debonding only (searchStraight), whatever settings.pattern, in both modes (noDrape, searchFor; refine()).
+
    API
      DEF, FRACS, GROW, RULE, settings(P), family(name), sections(P, s, o), owners(P, k), conc(P, k, o)
      evalCand(P, k, eff, ctx, full)  -> { pass, fails: [names], gov: { n, r, g, loc }, govT (target < 1), lines: [{ g, R }] | null, err }
@@ -395,6 +398,16 @@
     const upper = r => isNum(+r.y) && +r.y > h0 / 2, ent = (Array.isArray(b0.rows) ? b0.rows : []).filter(r => r && typeof r === 'object');
     const tops = ent.filter(upper), low = ent.filter(r => !upper(r)), nTop = tops.reduce((a, r) => a + (+r.n || 0), 0);
     const hp0 = b0.harp || {}, d0 = { N: countOf(b0), nh: +hp0.n || 0, yEnd: +hp0.yEnd, frac: +hp0.frac, fc: +b0.mat.fc, fci: +b0.mat.fci };
+    /* MassDOT 3.7.2.2 (noDrape, 2026-11-30): no draped strand proposed. Draped strands entered: the straight design of the New design search
+       on this section (searchStraight) is the one listed (the entered design is not a Refine result there); none entered: n_h = 0 only.
+       Decision PSAD-D16 (pending engineer review). */
+    const md = noDrape(P, k, girder);
+    if (md && d0.nh > 0) {
+      const r = yield* searchStraight(P, k, girder, o, ctx, log); r.md = md; r.mdRefine = d0.nh;
+      if (r.best) { const b = r.best; b.dist = distance(d0, b); b.delta = { N: b.N - d0.N, nh: -d0.nh, yEnd: null, frac: null, fc: R2(b.fc - d0.fc), fci: R2(b.fci - d0.fci) }; b.fewest = true; b.entered = false; r.list = [b]; } else r.list = [];
+      return r;
+    }
+    res.md = md;
     /* mk: the candidate's inputs; rows null = the entered rows exactly (the entered design, in its own row order) */
     const mk = (rows, harp, fc, fci) => { const e = J(base); e.rows = rows === null ? J(b0.rows) : J(rows).concat(lockS ? [] : J(tops)); e.harp = Object.assign({}, b0.harp, harp); e.mat = Object.assign({}, e.mat, { fc, fci }); return e; };
     const note = (what, r) => { res.trials++;
@@ -438,7 +451,7 @@
          checks alone, or on none that a pattern changes) */
       const patternAt = function* (N) {
         const Nl = N - nTop; let grow = true, anyT = false, stiff = false, nhFitMax = Infinity;
-        const nhs = lockD ? [d0.nh] : Array.from({ length: Math.max(0, Math.floor((Nl - 2) / 2) + 1) }, (_, i) => 2 * i).sort((a, c) => Math.abs(a - d0.nh) - Math.abs(c - d0.nh) || a - c);
+        const nhs = md ? [0] : lockD ? [d0.nh] : Array.from({ length: Math.max(0, Math.floor((Nl - 2) / 2) + 1) }, (_, i) => 2 * i).sort((a, c) => Math.abs(a - d0.nh) - Math.abs(c - d0.nh) || a - c);
         for (const nh of nhs) {
           if (stiff) return { stiff };
           if (nh > nhFitMax || Nl - nh < 2) continue;
@@ -649,6 +662,26 @@
     pick.trials = a.trials + b.trials; if (mdPref) pick.why = 'MassDOT 3.7.2.2: straight debonded strands preferred'; return pick;
   }
 
+  /* PSAD-C, MassDOT Bridge Manual Part I (Hundredth Anniversary Ed.) 3.7.2.2 (engineer's decision 2026-11-30): for deck beams and NEXT F and
+     NEXT D beams the manual allows no draped strands (their detailing). For owner MassDOT, Auto design searches those sections with
+     straight strands only (debonding as searchStraight, the 5.9.4.3.3 limits above), whatever the pattern setting; Refine too (refine()).
+     The sections: the families 'slab' (deck beams, voided or solid), 'next' (NEXT F) and 'nextd' (NEXT D) of family(), the MassDOT
+     library's and the other libraries' (Decision PSAD-D15, pending engineer review). noDrape(P, k, girder): the note ('' when not) */
+  const ND_FAM = { slab: 'deck beams', next: 'NEXT F beams', nextd: 'NEXT D beams' };
+  function noDrape(P, k, girder) {
+    const b = window.PSBBridge.effBase(P, k), own = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(b) : 'AASHTO';
+    const f = family(girder || b.girder).fam;
+    return own === 'MassDOT' && ND_FAM[f] ? `the ${girder || b.girder} (${ND_FAM[f]}): straight strands with debonding only (${MD_NOTE})` : '';
+  }
+  const MD_NOTE = 'MassDOT Bridge Manual Part I 3.7.2.2: no draped strands in deck beams or NEXT F / NEXT D beams';
+  /* searchFor(P, k, girder, o, ctx, log): the design of type k on the section in 'new' mode: straight only where noDrape() applies (res.md =
+     its note), else the pattern setting (search(), as before, for 'draped'; searchPat() otherwise) */
+  function* searchFor(P, k, girder, o, ctx, log) {
+    const md = noDrape(P, k, girder);
+    if (md) { const r = yield* searchStraight(P, k, girder, o, ctx, log); r.md = md; return r; }
+    return o.pattern === 'draped' ? yield* search(P, k, girder, o, ctx, log) : yield* searchPat(P, k, girder, o, ctx, log);
+  }
+
   /* hdOf(ev): the hold-down check of the worst line (F_hd / limit), or null */
   const hdOf = ev => { let q = null; (ev.lines || []).forEach(l => l.R.checks.forEach(c => { if (HD.test(c.n) && (!q || c.r > q.r)) q = { n: c.n, r: c.r, g: l.g }; })); return q; };
 
@@ -740,7 +773,7 @@
           ksn.forEach(k => { kAll.add(k); if (sp.labels[k] == null) sp.labels[k] = BR.types(Q)[k].label; });
           const ent = { name: j.sec.name, A: j.sec.A, h: j.sec.h, pass: true, types: [], nb: j.n, S: Q.xs.bays[0] };
           sp.sections.push(ent);
-          for (const k of ksn) { const res = o.pattern === 'draped' ? yield* search(Q, k, j.sec.name, o, ctx, log) : yield* searchPat(Q, k, j.sec.name, o, ctx, log); ent.types.push({ k, res }); if (!res.best) { ent.pass = false; break; } if (ctx.stopped) break; }
+          for (const k of ksn) { const res = yield* searchFor(Q, k, j.sec.name, o, ctx, log); ent.types.push({ k, res }); if (!res.best) { ent.pass = false; break; } if (ctx.stopped) break; }
           if (ctx.stopped) { ent.pass = ent.pass && ent.types.length === ksn.length; break; }
           if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= o.topN) break; }
         }
@@ -755,7 +788,7 @@
         const ent = { name: sec.name, A: sec.A, h: sec.h, pass: true, types: [] };
         sp.sections.push(ent);
         for (const k of ks) {
-          const res = o.pattern === 'draped' ? yield* search(P, k, sec.name, o, ctx, log) : yield* searchPat(P, k, sec.name, o, ctx, log);
+          const res = yield* searchFor(P, k, sec.name, o, ctx, log);
           ent.types.push({ k, res });
           if (!res.best) { ent.pass = false; break; }   // the other types of the span need not be run on this section
           if (ctx.stopped) break;
@@ -800,5 +833,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
 })();

@@ -7,6 +7,9 @@
 //      after Apply; the fewest debonded strands (two fewer fail the release checks at the longest lengths) and the shortest lengths (1 ft
 //      shorter fails a release check);
 //   4. 'both': the fewer strands, then the fewer special strands, then draped; MassDOT 3.7.2.2: a box beam takes the straight design.
+//   5. (2026-11-30, the engineer's decision on MassDOT Bridge Manual Part I 3.7.2.2) owner MassDOT, deck beams and NEXT F / NEXT D: straight
+//      strands with debonding only, whatever the pattern setting, with the note; Refine with drapes entered lists the straight design; the
+//      same project with another owner keeps its draped design; the input check warns (not an error) on drapes entered there.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
@@ -69,4 +72,37 @@ test('Auto design, both: fewer strands, then fewer special strands, then draped;
   const RX = AD.runSync(X), cx = RX.spans[0].cands[0];
   if (cx) assert.equal(cx.types[0].res.best.pattern, 'straight', 'MassDOT box: straight');
   console.log(`       (both, BT-72: ${best.pattern || 'draped'} N ${best.N} (draped ${dr.N}/${dr.nh}, straight ${sd.N}/${sd.nDeb} debonded); MassDOT box: ${cx ? cx.types[0].res.best.pattern + ' N ' + cx.types[0].res.best.N : 'none: ' + RX.spans[0].sections.map(e => e.types.map(z => z.res.why).join()).join()})`);
+});
+
+test('Auto design, MassDOT 3.7.2.2: deck beams and NEXT F / D straight only, whatever the pattern; the note; Refine; other owners unchanged; the input check warns', () => {
+  // the built-in tab case of a solid deck slab, on the MassDOT S36-18 deck beam, 40 ft (draped before this rule: 8 strands, 2 draped)
+  const mk = (own, more) => { const P = load(CASES.find(c => c[0].startsWith('solid deck slab 18'))[1]); P.base.owner = own; P.base.girder = 'MassDOT S36-18';
+    P.base.mat.fc = 8; P.base.mat.fci = 6; P.autodesign = Object.assign({ vars: { section: 'lock' } }, more || {}); return P; };
+  ['MassDOT NEXT 32F', 'MassDOT NEXT 32D', 'NEXT 36F', 'MassDOT S36-12', 'MassDOT S48-15', 'Deck slab 18×48 (solid)'].forEach(g => assert.match(AD.noDrape(mk('MassDOT'), 0, g), /3\.7\.2\.2/, g));
+  ['MassDOT B36-33 adj.', 'MassDOT B36-33 spread', 'MassDOT NEBT 1600', 'MassDOT NEDBT 48', 'PCI BT-72'].forEach(g => assert.equal(AD.noDrape(mk('MassDOT'), 0, g), '', g));
+  ['AASHTO', 'RIDOT', 'CTDOT'].forEach(o => assert.equal(AD.noDrape(mk(o), 0, 'MassDOT S36-18'), '', o));
+  const A = AD.runSync(mk('AASHTO')).spans[0].cands[0].types[0].res; assert.ok(A.best.nh > 0 && !A.md, 'another owner: the draped design, no note');
+  const seen = [];
+  for (const pat of [undefined, 'draped', 'both', 'straight']) {
+    const P = mk('MassDOT', pat ? { pattern: pat } : {}), R = AD.runSync(P), q = R.spans[0].cands[0].types[0].res, b = q.best;
+    assert.equal(b.pattern, 'straight', `${pat || 'absent'}: straight`); assert.equal(b.nh, 0); assert.ok(!q.alt, 'no draped search'); assert.match(q.md, /MassDOT Bridge Manual Part I 3\.7\.2\.2/);
+    assert.ok(R.log.every(t => !/draped/.test(t.what) || /0 draped/.test(t.what)), 'no draped trial');
+    seen.push(JSON.stringify(J([b.N, b.rows, b.fc, b.fci])));
+    if (!pat) { const d = AD.debCaps(P, 0, b.eff, b.rows); b.rows.forEach((r, i) => assert.ok(r.nd % 2 === 0 && r.nd <= d.caps[i]), 'within the 5.9.4.3.3 limits');
+      const Q = J(P); AD.apply(Q, R, {}); assert.equal(B.effBase(Q, 0).harp.n, 0);
+      B.results(Q, inp => W.PSBHoldDown.compute(J(inp))).cells.forEach(z => { assert.ok(!z.R.warns.some(w => AD.DEB_W.test(w)), 'no 5.9.4.3.3 warning'); z.R.checks.forEach(c => assert.ok(c.pass, `${z.label} G${z.g}: ${c.n} ${c.r}`)); });
+      assert.deepEqual(J(W.PSBInputCheck.collect(Q).warnings.filter(w => w.src === 'owner')), [], 'applied: no 3.7.2.2 warning');
+      console.log(`       (MassDOT S36-18, 40 ft: other owner ${A.best.N} strands, ${A.best.nh} draped; MassDOT ${b.N} straight, ${b.nDeb} debonded: ${b.rows.filter(r => r.nd > 0).map(r => `${r.nd} of ${r.n} at y ${r.y} in for ${r.dbnd} ft`).join(', ')}; f′c ${b.fc} / f′ci ${b.fci}; governing ${b.ev.gov.n} ${b.ev.gov.r.toFixed(3)})`); }
+  }
+  assert.equal(new Set(seen).size, 1, 'the same straight design whatever the pattern setting');
+  // Refine: drapes entered: the straight design of the New design search listed (flag mdRefine); none entered: n_h = 0 only
+  const Pr = mk('MassDOT', { mode: 'refine' }); Pr.base.rows = [{ n: 8, y: 2.25, nd: 0, dbnd: 0 }]; Pr.base.harp = { n: 2, yEnd: 6.25, yMid: 4.25, frac: 0.45 };
+  const ic = W.PSBInputCheck.collect(Pr), wq = ic.warnings.filter(w => w.src === 'owner');
+  assert.equal(wq.length, 1); assert.equal(wq[0].path, 'base.harp.n'); assert.match(wq[0].msg, /2 draped strands .* MassDOT S36-18, a deck beam\. MassDOT Bridge Manual Part I 3\.7\.2\.2/);
+  assert.ok(!ic.errors.some(e => /3\.7\.2\.2/.test(e.msg)), 'a warning, not an error');
+  const rr = AD.runSync(Pr).spans[0].cands[0].types[0].res; assert.equal(rr.best.pattern, 'straight'); assert.equal(rr.mdRefine, 2); assert.equal(rr.list.length, 1); assert.equal(rr.best.delta.nh, -2);
+  const Pn = mk('MassDOT', { mode: 'refine' }); Pn.base.rows = [{ n: 8, y: 2.25, nd: 2, dbnd: 2 }]; const rn = AD.runSync(Pn).spans[0].cands[0].types[0].res; assert.ok(rn.md && !rn.mdRefine); assert.ok(rn.list.length && rn.list.every(q => q.nh === 0), 'Refine: n_h = 0 only'); assert.ok(rn.best.entered, 'the entered straight design passes: listed first');
+  // a girder type with drapes of its own: the warning in the type's scope
+  const Pt = mk('MassDOT'); if (B.hasTypes(Pt)) { const e = B.effBase(Pt, 0); e.harp = { n: 2, yEnd: 6.25, yMid: 4.25, frac: 0.45 }; B.setOvr(Pt, 0, e);
+    const w = W.PSBInputCheck.collect(Pt).warnings.filter(x => x.src === 'owner'); assert.equal(w.length, 1); assert.equal(w[0].scope, Pt.types[0].id); assert.match(w[0].msg, /^Girder type /); }
 });
