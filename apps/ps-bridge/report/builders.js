@@ -611,7 +611,7 @@
         rules.length ? tbl(['Manual article', 'Rule', 'Kind'], rules.map(r => [plain(r.sec), plain(r.lbl || r.nm || r.where || r.id), KIND[r.kind] || plain(r.kind)]), { wide: true }) : note('No owner rule: AASHTO LRFD only.'),
         rules.length ? note(X.ownKey && keys.has(X.ownKey) ? 'Each rule with the value applied, the engine\'s value, its limit and ratio: see [[rs.own]].' : 'Each rule with the value applied: the [[tab:in:own|Owner rules tab]].') : null]),
       ogwSub(B),   // OGW (2026-11-30): the owner geometry warnings (warnings only, not in the verdict)
-      sub('asm', 'Assumptions', [note(`The assumptions of this report (handling, deck strip method, rating, hold-down force, continuity, and the notes of the sections used) are listed in the project section: ${asm}.`)])] };
+      sub('asm', 'Assumptions', [note(`The assumptions of this report (handling, deck strip method, rating, hold-down force, continuity, and the notes of the sections used) are listed in the project section: ${asm}.`)])].filter(Boolean) };   // OGW: ogwSub is null for AASHTO
   }
   /* ogwSub(B) (OGW, 2026-11-30; engineer's decisions 2026-11-30): the owner geometry warnings of the project (engine/ownergeo.js on
      shared/owner-geometry.js), their rules and worked steps; null for AASHTO. Warnings only: not in any ratio, status, count or verdict. */
