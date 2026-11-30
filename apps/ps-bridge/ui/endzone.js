@@ -28,7 +28,7 @@
   const HD_RE = /Hold-down|Harp slope|Harped CG/, DB_RE = /debond|5\.9\.4\.3\.3/i;
   /* EZNI (2026-11-25): the concrete tensile force by parts (engine/worked-end.js tensionParts: the tension zone of the linear release stresses
      cut at the outline's corners; F_i = A_i f_i at the part's centroid), one table per tension case, each row linked to its worked step. The
-     result T is the engine's (240 strips), shown under the sum. Display only. */
+     total T = ΣF_i is the engine's R.relSteel value (EZX, 2026-11-25: engine/reltension.js sums the same parts). Display only. */
   function partsTbl(R, k, rp) {
     if (!rp) return '';
     const rs = R.relSteel;
@@ -36,8 +36,7 @@
       if (!tp || !tp.parts.length) return '';
       return `<p class="note"><b>Tensile force by parts, ${lbl}</b>: tension zone c = ${k.fx(tp.c, 2)} in ${w} ${k.wk(`ez.rel.${id}.c`)}; depths ${w}.</p><div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Part</th><th>Depth<br>in</th><th>A<sub>i</sub><br>in²</th><th>Centroid depth<br>in</th><th>f<sub>i</sub> at the centroid<br>ksi</th><th>F<sub>i</sub> = A<sub>i</sub> f<sub>i</sub><br>kip</th><th></th></tr></thead><tbody>
         ${tp.parts.map((q, i) => `<tr><td class="lft">${i + 1}. ${k.esc(q.name)}</td><td>${k.fx(q.da, 2)} to ${k.fx(q.db, 2)}</td><td>${k.fx(q.A, 2)}</td><td>${k.fx(q.dbar, 3)}</td><td>${k.fx(q.f, 4)}</td><td>${k.fx(q.F, 2)}</td><td>${k.wk(`ez.rel.${id}.p${i + 1}`)}</td></tr>`).join('')}
-        <tr><td class="lft"><b>Sum ΣF<sub>i</sub></b></td><td></td><td></td><td></td><td></td><td><b>${k.fx(tp.T, 2)}</b></td><td></td></tr>
-        <tr><td class="lft">T used (the engine's, 240 strips)</td><td></td><td></td><td></td><td></td><td>${k.fx(rs[id], 2)}</td><td>${k.wk(`ez.rel.${id}`)}</td></tr></tbody></table></div>`; }).join('');
+        <tr><td class="lft"><b>T = ΣF<sub>i</sub></b></td><td></td><td></td><td></td><td></td><td><b>${k.fx(rs[id], 2)}</b></td><td>${k.wk(`ez.rel.${id}`)}</td></tr></tbody></table></div>`; }).join('');
   }
   function output(ctx) {
     const { R, inp } = ctx, k = K(), ev = (p, d, u, div) => k.ev(R, p, d, u, div), wk = k.wk, o = inp.opt, G = R.g, ss = R.ss, cf = R.conf, rs = R.relSteel;
@@ -70,9 +69,9 @@
       if (hd) hb += k.kv([['α', `${ev(H + '.alpha', 5, 'rad')} ${wk('ez.hd.alpha')}`], ['Force per strand and point F<sub>str</sub> = f<sub>pbt</sub> A<sub>b</sub> sin α', `${ev(H + '.Fstr', 3, 'kip')} ${wk('ez.hd.Fstr')}`],
         ['Hold-down force F<sub>hd</sub> = 2 n<sub>h</sub> F<sub>str</sub>', `<b>${ev(H + '.Ftot', 1, 'kip')}</b> ${wk('ez.hd.F')}`], ['Girder length L<sub>g</sub>', `${ev(H + '.Lg', 2, 'ft')} ${wk('ez.hd.Lg')}`], ['Beam weight W = w<sub>sw</sub> L<sub>g</sub>', `${ev(H + '.W', 1, 'kip')} ${wk('ez.hd.W')}`],
         [`Limit ${ev(H + '.frac', 2)} W`, `${ev(H + '.lim', 1, 'kip')} ${wk('ez.hd.lim')}`], [`Ratio (${k.esc(qH.c.n.replace(/^Hold-down force \(|\)$/g, ''))})`, `<b>${ev(`checks.${qH.i}.r`, 3)}</b> ${pf(qH.c.pass)} ${wk('ez.hd.r')}`]])
-        + (H === 'ps10' ? `<p class="note">${k.esc(owner)}: AASHTO LRFD sets no limit on the hold-down force. PS-10 (engineer, 2026-11-12): the MassDOT 3.7.2.2 / CTDOT V2 5.9.1.6 rule is checked as an option, on by default, limit ${k.fx(hd.frac, 2)} × the beam weight (<a href="#" data-goin="own">Owner rules tab</a>). Each strand bends at two hold-down points, F<sub>str</sub> at each.</p>`
+        + (H === 'ps10' ? `<p class="note">${k.esc(owner)}: AASHTO LRFD sets no limit on the hold-down force. PS-10 (engineer, 2026-11-12): the MassDOT 3.7.2.2 / CTDOT V2 5.9.1.6 rule is checked as an option, on by default, limit ${k.fx(hd.frac, 2)} × the beam weight (<a href="#" data-goin="own" data-psset="base.opt.hdFrac">Settings › Owner and load modifiers</a>). Each strand bends at two hold-down points, F<sub>str</sub> at each.</p>`
           : `<p class="note">${k.esc(owner)}: the total hold-down force of all draped strands of a beam, at jacking (f<sub>pbt</sub>), shall not exceed 75 % of the beam weight (the owner rule of the moved engine). Each strand bends at two hold-down points, F<sub>str</sub> at each.</p>`);
-      else hb += `<p class="note"><b>Hold-down limit: not checked for ${k.esc(owner)}</b> (the PS-10 box is off on the <a href="#" data-goin="own">Owner rules tab</a>). AASHTO LRFD sets no limit on the hold-down force; MassDOT 3.7.2.2 and CTDOT V2 5.9.1.6 limit it to 75 % of the beam weight.</p>`;
+      else hb += `<p class="note"><b>Hold-down limit: not checked for ${k.esc(owner)}</b> (the PS-10 box is off in <a href="#" data-goin="own" data-psset="base.opt.hdCheck">Settings › Owner and load modifiers</a>). AASHTO LRFD sets no limit on the hold-down force; MassDOT 3.7.2.2 and CTDOT V2 5.9.1.6 limit it to 75 % of the beam weight.</p>`;
       hb += '<div id="gfx_ezhd"></div>';
     } else hb += '<p class="note">No draped strands: no hold-down force (straight strands only).</p>';
     if (wH.length) hb += `<div class="alert"><b>Engine warnings (draped strands)</b><ul>${wH.map(w => `<li>${k.esc(w)}</li>`).join('')}</ul></div>`;

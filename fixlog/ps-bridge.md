@@ -9931,6 +9931,40 @@ Before (main, src midas) and after (converted table): every engine result, worke
 ### Other tools with MCT / MIDAS links (not changed, one tool per PR)
 lldf.html ("Send DL to MCT Loads" and its MCT links), apps/steel-bridge ("Import MIDAS (.lga)" / "Export to MIDAS (.lga)", demand-file notes), apps/midas-model-inspector, tools.html, the old "Prestressed Bridge Design.html" (frozen), the root index.html (the MCT Generator).
 
+## 2026-11-25 — PR: claude/ps-ez-exact (PR #1720: https://github.com/mlococo88/All-Structural/pull/1720) (EZX) — the concrete tensile force of 5.9.2.3.1b summed exactly by parts instead of 240 strips (§4 calculation change; approved by the engineer 2026-11-25)
+### Request (engineer, 2026-11-25: "Merge, then exact")
+After PR #1714 (EZNI) showed the by-parts sum beside the engine's 240-strip value, make the exact by-parts sum the value the engine uses: the tension force at release, top and bottom (bonded release-tension steel), and the tension force in the girder top near an interior support.
+### Where
+- New `apps/ps-bridge/engine/reltension.js` (`window.PSBRelTension`): `parts(G, fTop, fBot)` (moved unchanged from `engine/worked-end.js` `tensionParts`, PR #1714) and `apply(inp, R)`.
+- `apps/ps-bridge/engine/holddown.js`, anchor `const compute0 = inp =>`: before: `apply(inp, window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp))`; after: `apply(inp, relT(inp, window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp)))` with `relT = (inp, R) => (window.PSBRelTension ? window.PSBRelTension.apply(inp, R) : R)`: on each engine result, before the PS-10 check and before the stages that run the chain more than once (UT-N `engine/ut.js` and PL-A `engine/pl.js` compare their present / absent states on the same values).
+- `apps/ps-bridge/index.html`: `'engine/reltension.js'` loaded before `'engine/holddown.js'`.
+- The frozen `engine/pbd-section.js` `releaseTensionForce` and `engine/pbd-compute.js` (`relSteel`, `cont.svc`) are unchanged byte for byte; the exact value replaces the strip value in R after `computeAll`, in the app's engine call (`PSBHoldDown.compute`). The frozen optimizer `pbd-optimize.js` (it calls `computeAll` directly) still uses the strip sum.
+- `engine/worked-end.js`: `tensionParts` now calls `PSBRelTension.parts`; the T step's note "Sum of the parts X kip; the result used is the engine's value Y kip (… 240 horizontal strips …)" is replaced by "The sum of the parts is the engine's value (EZX …). Gross outline: voids ignored, which over-states T.", and the step's shown value is the parts' sum (pair-tested = the engine to 1e-9). `ui/endzone.js` `partsTbl`: the rows "Sum ΣF_i" and "T used (the engine's, 240 strips)" replaced by one row "T = ΣF_i" (the engine's value, §).
+### Before / After (expressions)
+- Before (`pbd-section.js` `releaseTensionForce`, unchanged and still in R as `R.relT.strip`): `T = Σ_{i=1..240} max(0, −f(y_i)) · b(y_i) · h/240`, y_i = (i − ½)h/240, f(y) = f_bot + (f_top − f_bot) y/h, b(y) = `sectionWidthAt`.
+- After (`reltension.js` `parts`): `c = h|f_t| / (|f_t| + |f_c|)` (c = h when both fibres are in tension); the outline cut at its corners and at c into trapezoids; per part `A = (b_a + b_b)/2 · t`, `ȳ = d_a + t(b_a + 2b_b)/(3(b_a + b_b))`, `f = |f_t|(1 − ȳ/c)` (full depth: `|f_t| + (|f_o| − |f_t|) ȳ/h`), `F = A f`; `T = ΣF`. Then, as the engine: `T = T_top if T_top ≥ T_bot else T_bot`, `A_s,req = T / f_s`, `D/C = A_s,req / A_s,prov` (99 with none), PASS at D/C ≤ 1.0001; near an interior support `A_s,req = T / f_s` and its check where the engine has it.
+### Governing provision
+AASHTO LRFD 10th Ed. Art. 5.9.2.3.1b, Table 5.9.2.3.1b-1 (bonded reinforcement for the tensile force in the concrete of an uncracked section, at f_s = 0.5 f_y ≤ 30 ksi); near an interior support Art. 5.12.3.3.5 with the same table. Unchanged; only the summation of that force changes.
+### Check case (by hand)
+MassDOT NEDBT 48 (h = 48 in, top flange 60 × 8 in), f_top = −0.631 ksi, f_bot = 4.696 ksi: c = 48(0.631)/5.327 = 5.686 in; A = 60 × 5.686 = 341.15 in²; ȳ = 2.843 in; f = 0.631(1 − 2.843/5.686) = 0.3155 ksi; T = 341.15 × 0.3155 = 107.63 kip. Before (240 strips): 107.61 kip; after: 107.63 kip. A_s,req = T/30: 3.587 → 3.588 in².
+Reproducible project (the smoke test): MassDOT NEDBT 48, 12 draped strands at y_end = 12 in, third row 12 strands, A_s,prov 0.62 in²: f_top = −0.626, f_bot = 4.732 ksi at x = 3.00 ft; T_top 105.38 kip both (to 0.01), D/C 5.665 both.
+### Changes at displayed precision (T 0.1 kip, A_s,req 0.01 in², D/C 0.001; before → after)
+See the PR description (58 designs + the library sweep of 92 girder types). No verdict changes; no check added or removed; the pier T values change by ≤ 0.005 kip (none at 0.1 kip).
+### How verified
+Node, the branch before vs after on 58 designs (19 tab designs, 10 girder variants, each with the bonded steel off and on) and 184 library designs: every field of R other than `relSteel`, `cont.svc.Ttop / AsTop`, the two checks and the new `R.relT` identical. `tests/engine/psbridge-ez-noint.test.mjs` (T = the parts to 1e-9; the strip value kept in R.relT.strip within 0.05 kip + 0.1 %; the 200,000-strip check; the hand check; R.relSteel and the check carry the exact value); `tests/engine/psbridge-tabs.test.mjs` (the PS-10 test compares with computeAll + PSBRelTension.apply); the psbridge tests, check-syntax, the full engine suite, `tests/smoke/ps-bridge-ez-noint.mjs`.
+### Saved data
+None (no key, no format; R.relT is a computed result only).
+### Other copies
+Engine test file lists: `'reltension'` added next to `'holddown'` in every test that loads it (61 files), so the tests run the app's chain.
+Merge of main with PR #1725 (2026-11-26): its new `tests/engine/psbridge-report-governing.test.mjs` loads `holddown` and `worked-end` without `reltension`, so the End zone steps threw "Cannot read properties of undefined (reading 'parts')" in that test only (the app loads `engine/reltension.js` in index.html). `'reltension'` added after `'lldf-fg'` in its list, as in the other 61 files; RG 1–6 pass. Before: `['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', …]`; after: `['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', …]`. No computed result of the app changes.
+### Decisions
+- EZX-a (approved by the engineer 2026-11-25): the exact sum applies to every engine result inside the app's engine call (`holddown.js` `compute0`), after `computeAll`; the frozen engine keeps its strip function, and its strip values stay in `R.relT.strip`.
+- EZX-b (approved by the engineer 2026-11-25): the frozen optimizer (`pbd-optimize.js`) stays on the strip sum; the app does not call it.
+- The change table of PR #1720 (no verdict changes; last-digit changes only) approved by the engineer 2026-11-25 with the merge.
+### Open items
+- EZNI-2 (NEXT: the gap between the stems counted as concrete) is not touched here.
+- The frozen optimizer (pbd-optimize.js `optimizeStrands`, `sweepDesign`) still uses the strip sum; the app's Compare tab uses the app's engine call (engine/compare.js).
+
 ## 2026-11-25 — PR: claude/ps-report-governing (PR #1725: https://github.com/mlococo88/All-Structural/pull/1725) (RG) — Report: each girder type's governing line with a summary of the other lines; the rating's governing stations; the full rating table as an appendix (display only; no value or verdict changed)
 ### Request (engineer, 2026-11-25, approved)
 A 4-line NEXT project printed 289 pages: every girder line worked in full (G3 = G2, G4 = G1) and a 179-row rating table per line. Work each girder type's governing line in full (state the rule), summarise every other line in a compact linked table (flag a line that differs), add "Work every girder line in full" to restore the long report; show the rating's governing stations and critical sections only (state how many were evaluated), with "Full rating table (appendix)"; every link must resolve; the contents and numbering stay consistent.
@@ -9962,3 +9996,200 @@ No key or format changed. The existing `psb2.ui` → `rpt.worked` ('gov' | 'all'
 - RG-e. In the default mode the governing-stations table replaces the table of every location whatever the Detail choice; with every line in full the tables are as before and the appendix box is greyed.
 ### Open items
 - None (no calculation issue found).
+
+## 2026-11-25 — PR: claude/ps-ez-next-stems (PR #1721: https://github.com/mlococo88/All-Structural/pull/1721) (EZN) — NEXT beams: the concrete tensile force of 5.9.2.3.1b counts the two stems only, not the gap between them (§4 calculation change; approved by the engineer 2026-11-25)
+### Request (engineer, 2026-11-25: "Fix NEXT stems only")
+EZNI open item 2: for a NEXT beam below the flange the engine's width (`sectionWidthAt`, the outermost edge of the outline at y) counts the gap between the two stems as concrete (NEXT 36F: 73 in instead of 2 × 13 = 26 in), over-stating the tension force there. NEXT shapes only; box beams and voided slabs keep their voids-ignored (conservative) basis.
+### Where
+- `apps/ps-bridge/engine/reltension.js` (EZX): new `chordWidth(G, y)` (the length of the horizontal line at y inside the closed outline `halfPolygon(G)`, × 2) and `widthAt(G, y) = G.isNext ? chordWidth(G, y) : sectionWidthAt(G, y)`; `parts()` reads `widthAt` instead of `sectionWidthAt`; the NEXT part below the flange is named "stems (the two stems; the gap between them not counted)" (was "stems (outline to the outer stem faces, as the engine)").
+- NEXT = `G.isNext`: the library's NEXT 24F–36F and MassDOT's NEXT F (24–36) and D (28–40) (sections.js gives both the engine's NEXT object; MassDOT's outline has tapered stems and fillets, read as drawn).
+- Frozen `engine/pbd-*.js` unchanged byte for byte. `sectionWidthAt` is read only by the engine's `releaseTensionForce` (release T top / bottom and the pier T, now replaced in R by reltension.js); `halfPolygon` (the outline) also feeds the drawings, the strand / input checks and the 3D view, which are not changed. Section properties (A, I, y_b) come from the shape tables, not from the outline width.
+### Before / After
+- Before (EZX): width b(y) = `sectionWidthAt(G, y)` = 2 × (the largest x of the half outline at y). NEXT below the flange: 2 × (outer stem face) = 2(stemCC/2 + B/2) (NEXT 36F: 2(30 + 6.5) = 73 in).
+- After: NEXT: b(y) = 2 × Σ(x_out − x_in) over the outline's crossings at y = the two stems (NEXT 36F: 2 × 13 = 26 in); every other shape as before. The sum T = Σ A_i f_i (EZX) is otherwise unchanged.
+### Governing provision
+AASHTO LRFD 10th Ed. Art. 5.9.2.3.1b, Table 5.9.2.3.1b-1 (the tensile force in the concrete computed on the uncracked section, carried by bonded reinforcement at 0.5 f_y ≤ 30 ksi); near an interior support Art. 5.12.3.3.5 with the same table. Unchanged; the section's concrete width is corrected for NEXT.
+### Check case (by hand): NEXT 36F, bottom tension at midspan (default project with this girder, 10 strands at y = 2 in, no draped strands)
+f_top = 2.158 ksi, f_bot = −2.542 ksi at x = 60 ft. c = 36(2.542)/(2.542 + 2.158) = 19.474 in (below the 28 in stems' top: one part, the stems).
+- Before: b = 73 in; A = 73 × 19.474 = 1421.6 in²; ȳ = 9.737 in; f = 2.542(1 − 9.737/19.474) = 1.2712 ksi; T = 1421.6 × 1.2712 = 1807.1 kip; A_s,req = 1807.1/30 = 60.24 in².
+- After: b = 26 in; A = 26 × 19.474 = 506.32 in²; same ȳ and f; T = 506.32 × 1.2712 = 643.6 kip; A_s,req = 643.6/30 = 21.45 in².
+### Changes at displayed precision
+See the PR description: every NEXT design tried (library and MassDOT NEXT F and D, simple and 2 × 80 ft continuous, the tab design NEXT 36F with a topping). With A_s,prov = 0.62 in² no verdict changes (D/C stays above 1); a verdict can change NG → OK where A_s,prov lies between the new and old A_s,req (test: NEXT 36F with 25 in²).
+### How verified
+`tests/engine/psbridge-ez-next-stems.test.mjs` (the widths; NEXT only; the hand check; other shapes unchanged; the NG → OK case); `tests/engine/psbridge-ez-noint.test.mjs` (the fine strip check on `widthAt`); before / after in Node: only R.relSteel, R.cont.svc.Ttop / AsTop, their checks and R.relT differ, on NEXT designs only; psbridge tests, check-syntax, the full engine suite, `tests/smoke/ps-bridge-ez-noint.mjs`.
+### Decisions
+- EZN-a (approved by the engineer 2026-11-25): "NEXT" is `G.isNext` (the library NEXT and MassDOT NEXT F and D); the MassDOT stems are read from the drawn outline (tapered, with fillets and the 0.75 in bottom chamfers).
+- The change table of PR #1721 (the NEXT reductions; a NEXT verdict can change NG → OK) approved by the engineer 2026-11-25 with the merge.
+### Saved data
+None.
+
+
+## 2026-11-26 — PR: claude/ps-settings (SET) — a gear-icon Settings window: the settings that hold from bridge to bridge in one window, eight groups   [display and layout only]
+- **Request (engineer, 2026-11-26):** as the Steel Bridge app (PR #1733): a gear button in the header opens a Settings window (approved mockup): the owner (DOT) at the top, the groups as left tabs (top tabs at ≤ 700 px), footer Reset to owner defaults / Cancel / Save; the inputs of the engineer's list move there; "Borderline" items stay on their tab and also show in the window. Detailing standards is a steel-only group: not here.
+- **Where:** new `apps/ps-bridge/ui/settings.js` (`window.PSBSettings`; loaded after `ui/splitter.js`; the mechanics of apps/steel-bridge/ui/settings.js, this app's registry). `index.html`: anchor `/* SET (2026-11-26): an input moved to the Settings window` (helpers `SET`, `tabOfS`; `icO` passes `tabOf: tabOfS`); `markErrors()` counts with `tabOfS` and ends `if (SET()) SET().sync(errs);`; `gotoErr(i)` starts `if (SET() && SET().goErr(e)) return;`; before the first `drawInputs(); drawOut(); syncBar();` the `SET().init({ redraw, scopeOf, mark, revert })` block.
+- **How it works:** nothing is stored, computed or converted in the new file. After each draw of the input tabs the row of each moved input is hidden on its tab (class `pss-hide`) and its card gets one line "In Settings › <group>: <fields>" (a link). The window shows a copy of each row; a change to a copy sets the original input's value and fires `change` on it: the app's own handler makes the edit (same path, kind, girder-type scope, Undo / Redo step, dirty state, autosave). **Per girder type:** the rows from the Girders & strands, Materials and Loads tabs sit under a copy of the app's "Entered values for" selector (`#tyScope_mat`), which sets the same `ui.scope` as the tabs; an edit with a type chosen becomes that type's own value (its "● type reset" mark and link copied too). Save closes; Cancel, × and Esc put back the project as it was when the window opened.
+- **Links changed (data-psset, open the window at the group / field):** `ui/losses.js` loss method; `ui/endzone.js` hold-down limit and the PS-10 box; `ui/stresses.js` the f_y of the release steel (the bonded-reinforcement setting now links to its own tab, Girders & strands); `ui/flexure.js` restraint moments; `ui/handling.js` sweep, roll centre, cross slope; `ui/deck.js` deck design settings; `ui/section.js` b_eff and haunch in the properties. The error banner names "Settings › <field>" and opens the window at it (a girder type's own error shows that type first); the gear counts errors on moved inputs.
+- **Moved (53, per the engineer's list):** Owner and load modifiers 5, Concrete and reinforcement 10, Superimposed dead load 5, Live-load distribution 2, Composite section 2, Deck design 5, Analysis and limit states 19, Auto design 5. **Borderline (both places):** owner; η questions; sidewalks (owner rule); deck f′c; strand size; splitting / confinement steel (5); FWS (Cross-section); separate deck thickness for DL; LL and DFs computed / entered; deck design on/off; rating φ_c, φ_s; girder end past the bearing; bearing pad length; handling checks on/off, lift point, haul support.
+- **Saved data:** no project key added, renamed or moved; the export is byte-identical. New UI key `psb2.settingsGroup_v1` (the last group shown).
+- **Governing provision:** none changed (no formula, factor, unit or reference).
+- **Check case:** built-in project; Settings › Owner and load modifiers, release compression limit blank → 0.62 × f′ci: `base.opt.relCfac` = 0.62 in the autosave; Undo → blank. With a girder type chosen in "Entered values for", γ_LL Service III 0.8 → 0.95: the type's effective value 0.95, `base.opt.gLLs3` unchanged.
+- **How verified:** 27 designs (the result-tab test cases and the built-in default / new project × 4 owners), origin/main vs this branch in Node: export text and engine result identical; the report text differs only in the seven link texts above (listed in the PR). Smoke `tests/smoke/ps-bridge-settings.mjs`; smokes updated for moved inputs: ps-bridge-lldfopt, ps-bridge-pl.
+- **Open items / decisions (pending engineer review):** SET-P1 Reset to owner defaults is off: this app has no "apply the owner's defaults" action (a new owner already resets each input still at the previous owner's default). SET-P2 the Camber tab's "PCI multipliers (Materials tab)" link and the Continuity card note "age t_d (Materials tab)" are not changed: open PRs #1722-#1724 change those lines; the tab's card line says where the inputs went. SET-P3 Esc and × act as Cancel. SET-P4 the window's mechanics are a copy of the steel app's file (brief: one new file per app); moving them into shared/ is a later step. SET-P5 the printed report quotes these link texts (report/fromtab.js reads the tab cards), so its text changes in those notes only.
+
+## 2026-11-28 — PR: claude/ps-comparison (CMP) — docs/ps-bridge-comparison.md: the old app vs the new app on every built-in and test case (plan §5 row 10, the switch-over's evidence)   [documentation and test tooling only; no app file changed]
+- **What:** new `docs/ps-bridge-comparison.md` and the script that makes its numbers, `tests/psbridge-oldnew.mjs` (Node only; nothing loaded by a tool). 677 cases (38 recorded, 19 harness B designs, 600 seeded and 20 edge cases of harness A), each imported through "From the old app" and computed as the page computes it; four stages (old app → moved engine → this app's library on the imported inputs → the app's engine additions), each difference placed on the stage and app module that makes it.
+- **Findings:** 78 cases identical; the other 599 differ only through PS-30 / PS-31 / PS-38 (library corrections), PS-35 (type (f) / (g) LLDF), EZX / EZN (release tension steel by parts), PS-10 (hold-down check), E1-D4 / E1-D5 (rating along the girder) and AP-B (LLDF ranges); the moved engine itself: no difference. 57 overall verdicts change (17 PASS → FAIL by PS-10, the old app's default design among them; 18 by a section correction; 19 input errors for the removed 27×48 voided slab; 3 designs the old app cannot compute). Worked check cases in the document §4.
+- **The engineer's projects:** none saved in the old app (engineer, 2026-11-28), so none compared.
+- **Provisions / saved data:** none changed. `docs/ps-bridge-plan.md` §5 row 10 notes the document.
+
+## 2026-11-28 — PR: claude/ps-bootstrap-shared (BSB) — ui/bridgexfer.js: BridgeXfer v1 from shared/bridge-suite-boot.js (plan §5 row 8)   [pure refactor: no key, payload, behaviour or computed result changed]
+- **Where:** `apps/ps-bridge/ui/bridgexfer.js` (whole file) and the script list of `apps/ps-bridge/index.html` (anchor `'ui/bridgexfer.js',  // 2026-11-14 (item 12)`).
+- **Before:** ui/bridgexfer.js = a two-line header + the BridgeXfer v1 block of HANDOFF.md §5, verbatim. **After:** a header + `window.SharedBridgeBoot.xfer();` (the same text, now one copy in `shared/bridge-suite-boot.js`); the list loads `'../../shared/bridge-suite-boot.js'` just before `'ui/bridgexfer.js'`. Only `xfer()` is called: the app installs `window.BridgeXfer` as before and no other bootstrap global (the registry, BridgeApps, locks parts are not run here).
+- **Tests:** `tests/engine/psbridge-handoffs.test.mjs` (the HANDOFF.md §5 reference is now looked for in the shared file; the BridgeXfer stamp test loads the shared file + ui/bridgexfer.js); `tests/engine/psbridge-model.test.mjs` (the page's script list; the shared file is left out of the app's key check like the other shared files, its parts other than `xfer()` never run here, checked in `tests/engine/shared-bridge-suite-boot.test.mjs`).
+- **Provisions / saved data:** none. **How verified:** fixlog/shared-bridge-suite-boot.md; smokes ps-bridge-handoffs, -hostale, -subloads, -bearing, -designbeam, -skeleton.
+
+## 2026-11-28 — PR: claude/ps-switch-over (SWO) — the switch-over: the "in development" notes removed, the old app's designs offered once, every link to the old file moved (plan §5 rows 9, 10)   [display, navigation and an import offer; the app's calculation unchanged; the design calculation of the suite moves from the old file to this app: docs/ps-bridge-comparison.md]
+### Request
+- Engineer, 2026-11-28: finish the switch-over and remove the "In development" notes; the old "Prestressed Bridge Design.html" becomes a redirect page to this app; the old app's designs are offered for import, its saved data kept untouched; the offer only when the old app's keys actually hold designs (the engineer has none); 4b (per-row strand positions) and the MBE 4th Ed. labels of the engine's rating cards come afterwards, each in its own PR.
+### What changed (before → after)
+- `index.html` `<title>`: `Prestressed Bridge Design (new, in development)` → `Prestressed Bridge Design`; header `<h1>`: the span `(new, in development)` removed; footer `Prestressed Bridge Design v3.0-dev (new, in development) · …` → `Prestressed Bridge Design v3.0 · …`.
+- `index.html` `drawOut()`: `<div class="alert">In development: Section properties, … cover every girder type on every line. Use the old <a href="../../Prestressed%20Bridge%20Design.html">Prestressed Bridge Design</a> for design work.</div>` → `<p class="note">Section properties, … cover every girder type on every line.</p>` (the old-app sentence removed).
+- `ui/dash.js` `runTxt()`: `'In development: the checks of the design girder only.'` → `'The checks of the girder type and line shown.'`.
+- `report/builders.js` (two print footers): `` `Prestressed Bridge Design (new, in development), ${ED}` `` → `` `Prestressed Bridge Design, ${ED}` ``.
+- `engine/legacy.js` `summarize` ('not' item): `… this app sends and receives no hand-offs before the switch-over (PS-14 c).` → `… this app keeps its own record of what it sent and loaded (Project tab, Hand-offs card).`; `ui/rating.js` header comment.
+- `ui/legacy.js` `card()`: the link to the old file → plain text ("the single-file app this one replaced on 2026-11-28; its file name now opens this app"; "never changed or deleted").
+- **Data offer** (new, `ui/legacy.js` `offerBar(st)` / `onOffer(e, st, show)`, `OFFER_KEY = 'psb2.legacyOffer.v1'`; `index.html` `drawOut` `h += LGUI.offerBar(LS);` after `secNotice()`, and the output click handler's first line): on a page load where `psb2.legacyOffer.v1` is not set and `PSBLegacy.scan(localStorage)` finds the old app's designs (the design on screen `psbeam.inputs.v1`, the shared Bridge Suite projects with a `psbeam` / `psbeamBridge` slice, `psbeam.projects.v1`), a notice above the output tabs names how many and offers **Show them** (the Project tab's "From the old app" card with the list) or **Not now**; either writes `psb2.legacyOffer.v1` (the time). Nothing is imported without the card's Import and its confirm. With no old design (the engineer's case) nothing is shown.
+- Hand-offs (plan row 9): already in place (item 12, batch F every-girder superReactions with `.by.psbeam`, BRG-HO bearingLoads); `shared/bridge-suite-boot.js` BridgeApps default of the app id `psbeam` → this app (fixlog/shared-bridge-suite-boot.md).
+### Saved data (CLAUDE.md §5)
+- New key `psb2.legacyOffer.v1` only. Every `psbeam.*` and `bridgeSuite.v1.*` key is read, never written or removed (test).
+### Governing provisions (CLAUDE.md §4)
+- No formula, factor or reference of this app changed. The switch-over moves the engineer's design calculation from the old file to this app: the differences are listed, with their causes and decisions, in docs/ps-bridge-comparison.md and the PR body.
+### Check case
+- Storage with `psbeam.inputs.v1` (a BT-72 design), one shared project with a `psbeam` slice and one `psbeam.projects.v1` entry: the notice says "3 designs"; Show them → Project tab, the card lists 3; storage after = before + `psb2.legacyOffer.v1`; reload: no notice. Empty storage, or only `psbeam.ui.v1`: no notice.
+### How verified
+- `tests/engine/psbridge-switchover.test.mjs` (new, 4 tests); the PS smokes and harness B in the PR.
+### Decisions (pending engineer review)
+- SWO-D1. The offer is a notice above the output tabs (every tab), shown once per browser, with the card's list opened by "Show them"; the import itself is unchanged (the card, its confirm).
+- SWO-D2. The footer version becomes `v3.0` (was `v3.0-dev`).
+
+## 2026-11-28 — PR #1751: ps-report-girder-notes (GN) — Report: a "Girder checked:" note at the top of each worked section, naming the girder line and each check's worst line   [display only; no computed value changed]
+### Request
+- Engineer, 2026-11-28 (on the steel report, then "review the PS app for the same thing"): it is hard to tell which girder line governs each check; add a note at each section saying which girder is being checked.
+### What changed
+- `report/builders.js`: new `gnNote(B, SM, tab, w, keys)` and `gnNotes(B, secs)` (anchor `GN (2026-11-28, the engineer's request; display only)`, just before `function model(B, opt)`), called once in `model()` after the appendix (anchor `gnNotes(B, secs);   // GN (2026-11-28)`). Each result section (the twelve tab sections; in a report of several worked girders each `<tab>-u<i>` section) gets a section note (`s.note`, shared/report.js prints it under the section heading; no subsection is added, so no § number changes):
+  - `Girder checked: G<g> (type <label>, span <s>), this type's governing line (ratio <r>).` — r = the line's governing check ratio (ui/summary.js model, the value in §1's lines table); "this type's only line" for a type on one line; "every girder line in full" (mode 'all'): `Girder checked: G<g> (type <label>, span <s>).` only; no girder types: `Girder checked: the design girder <id>, span <s>.`
+  - for each check group of the section (ui/dash.js GROUPS, `gp.tab` = the section): the type's worst line for the group (ui/summary.js `T.groups`, from engine/bridge.js `types[].gov`, SB-5): another line → `<group>: worst line for this check: G<n>, ratio <r> (<check>); see [[rs.lines]] lines table.`; the same line → `<group>: G<g> is also the worst line for this check (ratio <r>).`; a tie (the worked line has the same ratio; the engine names the first line) → `… (ratio <r>; the same ratio on G<n>, the line the engine names).`
+  - Rating section: the type's lowest inventory RF (`T.rf`), linked to §1's girder type table (`[[rs.types]]`) when on another line.
+  - §1 left out of the report: `see the lines table of the Summary of checks (section not included)` (no link).
+- `allSub()` returns `{ ...sub('all', …), key: GN_TYPES }` (was `sub('all', …)`); `linesSub()` returns `{ ...sub('ln', …), key: GN_LINES }` (was `sub('ln', …)`): anchors for the links (`GN_LINES = 'rs.lines'`, `GN_TYPES = 'rs.types'`). No text of either changed.
+- The exact code (the PR's diff of report/builders.js):
+```diff
+@@ -112,14 +112,14 @@
+         if (T.rf) trs.push([plain(T.label), String(T.span), 'Rating (RF, not a check)', plain(T.rf.n), `G${T.rf.g}`, { t: fx(T.rf.v, 3), n: true, cls: T.rf.v < 1 ? 'ng' : 'ok' }, T.rf.v >= 1 ? 'RF ≥ 1' : 'RF < 1', `see [[${sk('rt', T.k, T.rf.g)}]]`]); });
+       const wrs = SM.types.map(T => [plain(T.label), String(T.span), T.lines.map(z => `G${z.c.g} ${fx(z.c.W, 1)}`).join(', '), { t: fx(T.W, 1), n: true }]);
+       wrs.push({ cells: ['Bridge total', '', `${SM.n} lines`, { t: fx(SM.W, 1), n: true }], cls: '' });
+-      return sub('all', 'Every girder type and line', [
++      return { ...sub('all', 'Every girder type and line', [
+         note(`${B.all.types.length} girder types on ${B.all.n} girder lines (every span): ${SM.nF ? `FAIL: ${SM.nF} check${SM.nF > 1 ? 's' : ''} of the girder types do not pass` : 'PASS: every check of every girder type passes'} (counted once per girder type and check, its worst line, SB-5; ${SM.nP} PASS). Each type is checked on every line assigned to it with that line's span, spacing, position, overhang and skew; the worst line governs. ${M ? M.works : `This report works ${shown} (the summary above and every section below); the other types and lines are worked the same way on the result tabs (choose the type and line above them) and listed on the [[tab:sum|Summary tab]].`}`, SM.nF > 0),
+         tbl(['Line', ...B.P.spans.lengths.map((L, j) => `Span ${j + 1} (L = ${fx(+L, 2)} ft)`)], gRows, { wide: true }),
+         note('Girder × span grid: each cell the girder type on that line, its governing ratio (the largest of its checks, demand / limit, the engine\'s), PASS or FAIL (the number of its checks over 1.0) and the check group, with the section that works it.'),
+         tbl(['Girder type', 'Span', 'Check group', 'Governing check', 'Line', 'Ratio', 'Status', 'Worked'], trs, { wide: true }),
+         note(`Each check group: the check with the largest ratio over the girder type's lines, the line named (SB-5). ${M ? M.worked : `Worked: the section of this report that works the group, for ${shown}; for another type or line the same steps are on the result tab with that type and line chosen.`} Rating: the lowest HL-93 inventory rating factor (not a check, not counted).`),
+         tbl(['Girder type', 'Span', 'Weight per line (kip)', 'Weight (kip)'], wrs),
+-        note(`Weight: w$_{sw}$ (L + 2 e$_{end}$/12) per line, the weight W of the hold-down check (see [[${sk('end', null, null)}]]); a girder type\'s weight the sum over its lines, the bridge total the sum over every checked line (SB-6).`)]);
++        note(`Weight: w$_{sw}$ (L + 2 e$_{end}$/12) per line, the weight W of the hold-down check (see [[${sk('end', null, null)}]]); a girder type\'s weight the sum over its lines, the bridge total the sum over every checked line (SB-6).`)]), key: GN_TYPES };   // key: GN (2026-11-28), the girder-line notes link here
+       }
+
+   /* linesSub(B, X, M): RG (2026-11-25, the engineer's request; display only): the girder lines this report does not work in full (each
+@@ -149,10 +149,10 @@
+           me ? `worked in full: ${w.range}` : `see ${w.range} (G${w.g})`, me ? 'the governing line of the type' : diff.length ? { t: `differs from G${w.g}: see values (${diff.join('; ')})`, cls: 'hi' } : `as G${w.g}: the same verdicts and governing check`], cls: me ? '' : diff.length ? 'gov' : '' }); });
+     });
+     if (!nOther) return null;
+-    return sub('ln', 'Girder lines not worked in full', [
++    return { ...sub('ln', 'Girder lines not worked in full', [
+       note(`This report works each girder type in full on its governing line: the line with the highest controlling D/C (the largest demand / limit ratio of the type's checks; on a tie the next largest, and so on; a full tie: the first line). The ${nOther} other line${nOther > 1 ? 's are' : ' is'} summarised here, each type's worked line first: the governing ratio and verdict of each check group (the Summary tab's values, the engine's), the governing check and the verdict, and a link to the worked sections of the type's governing line, whose steps are those of every line of the type with that line's own values. Each line's own steps are on the result tabs with that type and line chosen, and the report works every line with the choice "Work every girder line in full".`),
+       tbl(['Line', 'Girder type', ...SM.used.map(gp => gp.name), 'Governing check', 'Status', 'Worked', 'Compared with the worked line'], rows, { wide: true, caption: 'Each girder line of each type: the governing ratio and verdict of each check group, the governing check and the line\'s verdict' }),
+-      flagged.length ? note(`Lines that differ from their type's worked line (check their values in the table; the worked steps of that line are on the result tabs): ${flagged.join('. ')}.`, true) : note('Every line not worked in full has the verdicts and the governing check of its type\'s worked line.')]);
++      flagged.length ? note(`Lines that differ from their type's worked line (check their values in the table; the worked steps of that line are on the result tabs): ${flagged.join('. ')}.`, true) : note('Every line not worked in full has the verdicts and the governing check of its type\'s worked line.')]), key: GN_LINES };   // key: GN (2026-11-28), the girder-line notes link here
+   }
+
+   /* ---------- 2. project, basis and assumptions ---------- */
+@@ -790,6 +790,41 @@
+     for (let j = vals.length - 1; j >= 0; j--) if (gone.includes(vals[j])) vals.splice(j, 1);
+   }
+
++  /* ---------- GN (2026-11-28, the engineer's request; display only): the girder-line note of each worked section ----------
++     At the top of each result section (the section's note, under its heading): the girder line the section works, its girder type and
++     span, why it is that line (the type's governing line, report/data.js units: the line with the highest controlling D/C, the ratio of
++     the line's governing check as in §1's lines table; or the type's only line), and for each check group of the section (ui/dash.js
++     GROUPS, gp.tab = the section) the type's worst line for that group (ui/summary.js model T.groups: the worst over the engine's per-check
++     worst lines, engine/bridge.js t.gov, SB-5), with a link to §1's lines table when it is another line; Rating: the type's lowest
++     inventory RF (T.rf), with a link to §1's girder type table. "Every girder line" (B.mode 'all'): the line worked only. Sections that
++     are not per girder (exec, sum, proj, basis, bom, sign, the appendix) get none. Text only: no value is computed or recorded (the
++     ratios are the Summary tab's, the engine's, as in §1's tables). */
++  const GN_LINES = 'rs.lines', GN_TYPES = 'rs.types';
++  function gnNote(B, SM, tab, w, keys) {
++    const fx = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toFixed(d) : '—');
++    if (!w || w.g == null) return `Girder checked: the design girder ${plain(B.inp.proj && B.inp.proj.girderId)}, span ${B.sel.s}.`;
++    const head = `Girder checked: G${w.g} (type ${plain(w.label)}, span ${w.s})`;
++    const T = SM && SM.types.find(t => t.k === w.k), z = T && T.lines.find(q => q.c.g === w.g);
++    if (B.mode === 'all' || !T || !z) return head + '.';
++    const out = [`${head}, ${T.lines.length > 1 ? 'this type\'s governing line' : 'this type\'s only line'}${z.gov ? ` (ratio ${fx(z.gov.q.r, 3)})` : ''}.`];
++    if (T.lines.length < 2) return out[0];
++    const see = (key, what) => (keys.has(key) ? `see [[${key}]] ${what}` : `see the ${what} of the Summary of checks (section not included)`);
++    SM.used.filter(gp => gp.tab === tab && T.groups[gp.id]).forEach(gp => { const q = T.groups[gp.id], my = z.groups[gp.id], tie = q.g !== w.g && my && my.q.r === q.q.r;   // tie: the engine names the first line of the largest ratio
++      out.push(q.g === w.g || tie ? `${gp.name}: G${w.g} is also the worst line for this check (ratio ${fx(q.q.r, 3)}${tie ? `; the same ratio on G${q.g}, the line the engine names` : ''}).`
++        : `${gp.name}: worst line for this check: G${q.g}, ratio ${fx(q.q.r, 3)} (${plain(q.q.n)}); ${see(GN_LINES, 'lines table')}.`); });
++    const rtie = tab === 'rt' && T.rf && T.rf.g !== w.g && z.rf && z.rf.v === T.rf.v;
++    if (tab === 'rt' && T.rf) out.push(T.rf.g === w.g || rtie ? `Rating: G${w.g} also has this type's lowest inventory rating factor (RF ${fx(T.rf.v, 3)}${rtie ? `; the same on G${T.rf.g}, the line named in §1` : ''}).`
++      : `Rating: this type's lowest inventory rating factor is on G${T.rf.g}, RF ${fx(T.rf.v, 3)} (${plain(T.rf.n)}); ${see(GN_TYPES, 'girder type table')}.`);
++    return out.join(' ');
++  }
++  function gnNotes(B, secs) {
++    const keys = new Set(); secs.forEach(s => s.subs.forEach(q => { if (q.key) keys.add(q.key); }));
++    let SM = null; try { SM = B.all && window.PSBSummaryUI ? window.PSBSummaryUI.model(B.P, B.all) : null; } catch (e) { SM = null; }
++    secs.forEach(s => { const m = /^([a-z]+)(?:-u(\d+))?$/.exec(s.id || ''); if (!m || !TABS[m[1]]) return;
++      const u = m[2] != null ? B.units[+m[2]] : B.cell ? { k: B.cell.k, g: B.cell.g, s: B.cell.s, label: B.P.types[B.cell.k].label } : null;
++      try { s.note = gnNote(B, SM, m[1], u, keys); } catch (e) { s.note = null; } });
++  }
++
+   function model(B, opt) {
+     opt = opt || {};
+     const inc = opt.include || null, on = k => !inc || inc[k] !== false, P = B.P, p = P.project || {}, R = B.R;
+@@ -835,6 +870,7 @@
+       if (on('sign')) secs.push({ id: 'sign', key: 'rs.sign', ...sign(B) });
+       const se = pack('exec', () => exec(B, X, secs)); if (se) secs.unshift(se); }
+     { const ap = appSec(B, secs); if (ap) secs.push(ap); }   // RG (2026-11-25): the appendix, last (after the sign-off)
++    gnNotes(B, secs);   // GN (2026-11-28): the girder-line note of each worked section
+     // the figures (each tab's own graphics, opt.figures from ui/report.js; none in Node): numbered "Figure n.m" by section n (the numbers of
+     // the shared viewer: the sections shown, in order) and their order m in it, as the caption's lead
+     secs.forEach((s, i) => { let m = 0; s.subs.forEach(q => q.items.forEach(it => { if (it.type === 'figure') { m++; it.no = `${i + 1}.${m}`; it.caption = `Figure ${i + 1}.${m}: ${it.caption || ''}`; } })); });
+```
+### Governing provisions (CLAUDE.md §4)
+- None: no formula, factor, unit or reference changed. The note's ratios are the Summary tab's values (engine R.checks), as §1's tables show them; nothing is computed or recorded in model.vals.
+### Saved data
+- None: no key or format changed.
+### Check case
+- Made-up NEXT 24F bridge (tests/engine/psbridge-report-girdernote.test.mjs `next4()`: 50 ft, bays 7.5 / 8 / 9 ft, Interior S1 on G2–G3, Exterior S1 on G1, G4), mode 'gov': Interior S1 worked on G3; its Stresses section reads `Girder checked: G3 (type Interior S1, span 1), this type's governing line (ratio 1.000). Release stresses: worst line for this check: G2, ratio 0.782 (Release comp); see §2.2 lines table. …`; its Flexure section `… Flexure: G3 is also the worst line for this check (ratio 0.834).`; its End zone section `… End zone & hold-down: G3 is also the worst line for this check (ratio 1.000; the same ratio on G2, the line the engine names).`
+### How verified
+- Report text, HTML (notes stripped) and model.vals hashed on origin/main and on the branch for the 19 tab cases, the 38 recorded old designs (converted as tests/psbridge-oldnew.mjs does) and three made-up multi-line bridges, modes 'gov' and 'all', options default / rtApp + every / §1 left out: 360 reports, all identical.
+- `tests/engine/psbridge-report-girdernote.test.mjs` (new, 5 tests); smokes ps-bridge-report-governing, -report-pkg, -report-review.
+
+## 2026-11-28 — PR: claude/pdf-bookmarks (PDFBM) — Report: "Add bookmarks to a saved PDF…" (shared/pdf-bookmarks.js)   [display only]
+- **Request (engineer, 2026-11-28):** bookmarks in the saved PDF of the report. See `fixlog/shared-pdf-bookmarks.md` (shared file, libraries pdf.js 3.11.174 / pdf-lib 1.17.1 approved 2026-11-28 and loaded on first use, check case).
+- **Where:** `index.html` script list. Anchor: `'../../shared/report-review.js', // 2026-11-23: the Report review tools`. **After** it: `'../../shared/pdf-bookmarks.js', // PDFBM (2026-11-28): …`. (No other line of index.html; report/builders.js, ui/dash.js, engine/legacy.js not touched.)
+- `ui/report.js` `render()`. Anchor: `if (REVIEW) REVIEW.attach(box, ctx);`. **After** it: `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);`. Before: nothing.
+- **Effect:** the Report bar gets the button after "Print report", a help line under the bar, drag-and-drop of a PDF on the report. No computed value; no saved data (no key).
+- **Governing provision:** none (display only). **Check case / How verified:** `node tests/smoke/pdf-bookmarks.mjs --app ps`: built-in project, 144 printed pages, 30 sections / 212 bookmarks, 0 unplaced, targets checked; worker refused: same outline.
+
+
+## 2026-11-28 — PR: claude/ps-strand-debond-draw (PSDB) — the strand pattern drawings: debonded strands inside the outermost ones, in symmetric pairs (was: the outermost first)   [display only: no input, path, key, value or result changed]
+- **Request (engineer's answer of 2026-11-28 (b), raised by the Auto design PR C, PSAD-C):** "inner strands are debonded first, symmetric about the centreline, and the outermost stay bonded, in the drawing and the DXF"; AASHTO LRFD 10th Ed. Art. 5.9.4.3.3 (D) symmetric, (I) bond the outermost strands of every row, the debonded strands away from the centreline, (J)/(K) bond the outermost.
+- **Where:** `apps/ps-bridge/ui/strands.js`: new `debOrder(pts, c, sgn)` before `xy()`; `xy()` (both branches: anchors `// PSDB: the stem's outermost bonded, mirrored stems` and `// PSDB: the outermost bonded, symmetric pairs`); its header comment. Every strand graphic, the Drawings tab sheets and the DXF take the debonded positions from `xy()` / `pattern()` (the end sections' hollow strands, the DXF S-STRD-DEBOND crosses, the strand editor), so they all follow. `ui/strandedit.js`: the note under the editor.
+- **Before / after:**
+  - Before: `const order = xs.map((x, i) => ({ x, i })).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));   // outermost strands debonded first` (NEXT: the outermost columns of each stem first, the old app's strandXY).
+  - After: `debOrder(…)`: sorted by the distance from the centre (furthest first, the pair members together, mirrored for the right stem of a NEXT beam), the outermost pair moved to the end: the strands inside the outermost ones are drawn debonded first, furthest from the centreline first, in symmetric pairs; the outermost only when more strands are debonded than the row has inner strands.
+- **Check case:** a row of 12 strands at y = 2 in (x = ±1, ±3, …, ±11 in) with 4 debonded: before ±11, ±9 (hollow); after ±9, ±7 (±11 stay bonded). The PS-27 NEXT 36F case, top row of 6 (3 per stem at 30 ± 2 in) with 2 debonded: before x = −32 and +28; after −30 and +30 (each stem's outer columns bonded, mirrored).
+- **Saved data:** none. **Governing provision:** none changed (display); the drawing now shows AASHTO LRFD 10th Ed. 5.9.4.3.3 (D), (I)–(K) positions.
+- **How verified:** `tests/engine/psbridge-strandgfx.test.mjs` (the debonded strands: count per row, the outermost bonded, symmetric, furthest from the ℄ first; the NEXT case); the engine never reads `xy()` but for the strand fit, which draws with no debonding (`nd: 0`): the Auto design hash of 59 designs and the result tests are unchanged (see the PR).
+- **Decision (pending engineer review):** PSDB-D1. "Inner strands first" is read as the strands inside the outermost ones, furthest from the centreline first (5.9.4.3.3(I): "position debonded strands furthest from the vertical centerline"), not the strands nearest the centreline (which (I) keeps bonded within the web).
