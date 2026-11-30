@@ -277,12 +277,16 @@
 
   /* plateOfLine(P, j, nb): the plate girder (index in P.girders) of cross-section girder line j of nb: the girder type assigned to the line
      (girders[i].lines), else the one whose line it is, else the first one of the line's position (exterior / interior), else the first. The
-     same rule as the Drawings and the Deflection tab (engine/drawings.js plateGirderOf), here so that the analysis needs no other engine. */
+     same rule as the Drawings and the Deflection tab (engine/drawings.js plateGirderOf), here so that the analysis needs no other engine; the
+     hand-offs (ui/handoffs.js lines) call it for a line with no plate girder of its own.
+     SBPR (2026-11-30, engineer decision: option A): "the first one of the line's position" is the first of every plate girder of that
+     position, also one with a set line (before: only among those without a set line, so in a project saved before girder types with the
+     exterior plate girder on G1, G5 took the first plate girder, the interior one). */
   function plateOfLine(P, j, nb) {
     const G = P.girders || [], ext = j === 0 || j === nb - 1;
     let k = G.findIndex(g => Array.isArray(g.lines) && g.lines.includes(j)); if (k >= 0) return k;
     k = G.findIndex(g => Number.isInteger(g.line) && g.line === j); if (k >= 0) return k;
-    k = G.findIndex(g => !Number.isInteger(g.line) && (g.position === 'exterior') === ext); return k >= 0 ? k : 0;
+    k = G.findIndex(g => (g.position === 'exterior') === ext); return k >= 0 ? k : 0;   // SBPR: every plate girder of the position (was: those without a set line)
   }
   /* skewTaper(c, x, a, L): N3 (2026-11-23), AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c: the ratio of the shear skew correction at station x of the
      span from a to a + L (ft) to the correction c at its supports, the correction decreasing linearly from c at each support to 1.0 at
