@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CBUST: ask browsers to revalidate this page (best effort; as apps/steel-bridge/index.html). The ?v= stamp below makes the scripts follow it. -->
 <meta http-equiv="Cache-Control" content="no-cache">
-<title>Prestressed Bridge Design (new, in development)</title>
+<title>Prestressed Bridge Design</title>
 <!-- PS Bridge, the Prestressed Bridge Design rebuild (docs/ps-bridge-plan.md; engineer decisions PS-1 to PS-14, 2026-11-12). Built like the
      Steel Bridge app (apps/steel-bridge/): plain HTML/JS/CSS, classic scripts, opens from file://, relative paths only.
      Engine: engine/*.js (no DOM). Report: report/*.js. UI: ui/*.js. Saved data: localStorage keys psb2.* only (engine/model.js).
@@ -83,6 +83,7 @@
     '../../shared/steps.js', // the worked-step format and renderer (shared; also used by the steel app)
     '../../shared/report.js', // PR 2e: the calculation report viewer (shared; also used by the steel app)
     '../../shared/report-review.js', // 2026-11-23: the Report review tools (contents sidebar, markup comments, reviewed copy; shared with the steel app)
+    '../../shared/pdf-bookmarks.js', // PDFBM (2026-11-28): "Add bookmarks to a saved PDF…" on the Report tab (pdf.js and pdf-lib loaded on first use)
     '../../shared/list-input.js', // 2026-11-14: the list inputs as tables (shared; also used by the steel app)
     'engine/library.js',     // PR 5: the saved-project list in this browser (psb2.lib.*; adapted copy of apps/steel-bridge/engine/library.js)
     '../../shared/projects.js',    // PR 5: the standard save (shared, unchanged; as the steel app)
@@ -99,7 +100,8 @@
     'ui/girdsubs.js',    // GSUB (2026-11-25): the sub-tabs of the Girders & strands input tab (Girder types, Section, Strands, Reinforcement)
     'ui/demands.js',     // batch D1 (2026-11-15): the Loads tab's Demands card and the output tabs' demand source line
     'ui/legacy.js',      // PR 2f: the Project tab's "From the old app" card and the import summary
-    'ui/bridgexfer.js',  // 2026-11-14 (item 12): BridgeXfer v1 (HANDOFF.md §5, verbatim)
+    '../../shared/bridge-suite-boot.js',  // BSB (2026-11-28): the Bridge Suite bootstrap, one copy (only its xfer() part is used here)
+    'ui/bridgexfer.js',  // 2026-11-14 (item 12): BridgeXfer v1 (HANDOFF.md §5): SharedBridgeBoot.xfer()
     'ui/handoffs.js',    // 2026-11-14 (item 12): the Project tab's Hand-offs card (the old app's channels, keys and formats)
     'ui/inputcheck.js',  // PR 2b: the input errors on the page (copy of apps/steel-bridge/ui/inputcheck.js)
     'ui/vizkit.js',      // PR 2b-2: the steel graphic style (copy of apps/steel-bridge/ui/vizkit.js)
@@ -135,7 +137,8 @@
     'ui/compare.js',  // batch G4 (2026-11-15): the Compare output tab (the old app's design sweep; table and bar graphic)
     'ui/autodesign.js', // item A (2026-11-14): the Auto design input tab (settings, Run) and output tab (candidates, Apply as one Undo step)
     'ui/summary.js',  // PR 3b: the Summary tab (adapted copy of apps/steel-bridge/ui/summary.js): verdict, girder × span grid, type × check table
-    'ui/splitter.js'  // the splitter between the input and output panels (copy of apps/steel-bridge/ui/splitter.js)
+    'ui/splitter.js',  // the splitter between the input and output panels (copy of apps/steel-bridge/ui/splitter.js)
+    'ui/settings.js'  // SET (2026-11-26): the Settings window (gear button): the moved inputs' rows, copied from their tabs (display and layout only)
   ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
 })();
 </script>
@@ -392,7 +395,7 @@
   <header id="hdr">
     <div class="titleRow">
       <div>
-        <h1>Prestressed Bridge Design <span style="font-weight:400;font-size:11pt">(new, in development)</span></h1>
+        <h1>Prestressed Bridge Design</h1>
         <div class="byline">AASHTO LRFD 10th Ed. (2024) <span id="saveState" aria-live="polite"></span></div>
         <a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a>
       </div>
@@ -418,7 +421,7 @@
       <div id="out"></div>
     </main>
   </div>
-  <footer id="appFoot"><span>Prestressed Bridge Design v3.0-dev (new, in development) · AASHTO LRFD 10th Ed. (2024) · units: kip, in, ksi</span><span>Design aid — independent verification by a licensed engineer required</span></footer>
+  <footer id="appFoot"><span>Prestressed Bridge Design v3.0 · AASHTO LRFD 10th Ed. (2024) · units: kip, in, ksi</span><span>Design aid — independent verification by a licensed engineer required</span></footer>
 </div>
 <script>
 (function () {
@@ -563,21 +566,25 @@
   /* the blocking input errors (engine/inputcheck.js collect: the model, the design girder, every field of the input cards): their fields
      marked with their message (ui/inputcheck.js, the steel app's pattern), counted on their input tab; no results while one exists */
   const tabOf = p => window.PSBFields.tabOf(p) || 'proj';
-  const icO = () => ({ P, ui, tabOf });
+  /* SET (2026-11-26): an input moved to the Settings window (ui/settings.js has) is counted and named there, not on the tab it was drawn on */
+  const SET = () => window.PSBSettings, tabOfS = p => (SET() && SET().has(p) ? 'Settings' : tabOf(p));
+  const icO = () => ({ P, ui, tabOf: tabOfS });
   function markErrors() {
     errs = window.PSBInputCheck.collect(P).errors;
     const sc = (scopeK() >= 0 && P.types[scopeK()].id) || '';   // PR 3a-1: a girder type's own errors are marked in its scope only
     window.PSBInputCheckUI.mark(errs.filter(e => !e.scope || e.scope === sc), icO());
     const cnt = {};
-    errs.forEach(e => { const t = tabOf(e.path); cnt[t] = (cnt[t] || 0) + 1; });
+    errs.forEach(e => { const t = tabOfS(e.path); cnt[t] = (cnt[t] || 0) + 1; });
     document.querySelectorAll('#inTabs [data-itab]').forEach(b => { const n = cnt[b.dataset.itab] || 0, d = b.querySelector('.inDot');
       b.classList.toggle('has-err', n > 0); if (d) d.textContent = n ? String(n) : ''; if (n) b.title = `${n} input${n > 1 ? 's' : ''} to fix on this tab`; else b.removeAttribute('title'); });
     // GSUB (2026-11-25): the same dot on the Girders & strands sub-tab that holds the field
     const sc2 = GS.count(errs, tabOf);
     document.querySelectorAll('#gSubs [data-gsub]').forEach(b => { const n = sc2[b.dataset.gsub] || 0, d = b.querySelector('.inDot');
       b.classList.toggle('has-err', n > 0); if (d) d.textContent = n ? String(n) : ''; if (n) b.title = `${n} input${n > 1 ? 's' : ''} to fix on this sub-tab`; else b.removeAttribute('title'); });
+    if (SET()) SET().sync(errs);   // SET: the moved rows hidden on their tabs, copied into the open window
   }
-  function gotoErr(i) { const e = errs[i]; if (!e) return; ui.itab = tabOf(e.path); if (ui.itab === 'gird') ui.gsub = GS.subOf(e.path) || ui.gsub; if (/^base\./.test(e.path) && TY.SCOPED.includes(ui.itab)) ui.scope = e.scope || ''; saveUi(); drawInputs(); window.PSBInputCheckUI.focus(e, icO()); }
+  function gotoErr(i) { const e = errs[i]; if (!e) return; if (SET() && SET().goErr(e)) return;   // SET: a moved input: the Settings window at its row
+    ui.itab = tabOf(e.path); if (ui.itab === 'gird') ui.gsub = GS.subOf(e.path) || ui.gsub; if (/^base\./.test(e.path) && TY.SCOPED.includes(ui.itab)) ui.scope = e.scope || ''; saveUi(); drawInputs(); window.PSBInputCheckUI.focus(e, icO()); }
   /* GSUB (2026-11-25): goIn(spec, top): a link to an input tab, spec = data-goin 'tab' or 'tab@target' (a card id or a project path, ui/girdsubs.js):
      the tab (and on Girders & strands the sub-tab that holds the target), then the target scrolled to (a field also focused); top() = the
      link's earlier scroll when there is no target */
@@ -782,10 +789,11 @@
     let h = '';
     if (L.note) h += `<div class="alert err">${esc(L.note)}</div>`;
     h += secNotice();   // PS-31: the old box / voided slab section corrected (or removed)
+    h += LGUI.offerBar(LS);   // switch-over (2026-11-28): the old app's saved designs offered once (read only; ui/legacy.js)
     h += HOUI.staleBar(hoCtx);   // HO-D2 (2026-11-21): the hand-offs out of date since this project sent / loaded them (click only)
     h += HOUI.beamChip(P);    // batch F3: the old app's Design beam chip (LL & DL's design beam; read only, Show G<i> by click)
     if (errs.length) h += window.PSBInputCheckUI.blocked(errs, icO());
-    h += `<div class="alert">In development: Section properties, Loads &amp; LLDF, Analysis, Losses, Stresses, Flexure, Shear, End zone &amp; hold-down, Camber &amp; deflection, Handling, Deck and Rating show the results of the girder type and line chosen above them; the Summary, the check summary column and the Report cover every girder type on every line. Use the old <a href="../../Prestressed%20Bridge%20Design.html">Prestressed Bridge Design</a> for design work.</div>`;
+    h += `<p class="note">Section properties, Loads &amp; LLDF, Analysis, Losses, Stresses, Flexure, Shear, End zone &amp; hold-down, Camber &amp; deflection, Handling, Deck and Rating show the results of the girder type and line chosen above them; the Summary, the check summary column and the Report cover every girder type on every line.</p>`;   // switch-over (2026-11-28): the "In development … use the old app" note removed
     const name = (OTABS.find(t => t[0] === ui.otab) || [, ''])[1];
     let rc = null; ctxOut = null;
     if (!errs.length) { rc = result(); if (rc.R.error) h += `<div class="alert err" role="alert"><b>The engine could not compute this design:</b> ${esc(rc.R.error)}. Results not shown.</div>`; }
@@ -839,6 +847,7 @@
   const gotoStep = (t, id) => { gotoOut(t); if (id) { const el = window.SharedSteps.reveal($('out'), id); if (el) el.scrollIntoView({ block: 'center' }); } };
   $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-otab]'); if (b) gotoOut(b.dataset.otab); });
   $('out').addEventListener('click', e => {
+    if (LGUI.onOffer(e, LS, () => { goIn('proj'); const c = $('lgCard'); if (c) c.scrollIntoView({ block: 'start' }); })) { drawOut(); return; }   // switch-over (2026-11-28): the old app's designs offered
     if (HOUI.onBar(e, hoCtx)) return;   // the stale banner and the design beam chip above the output tabs (NOMCT: the MCT banners removed)
     if (e.target.closest('[data-secdismiss]')) { P.notices = Object.assign({}, P.notices, { sec: window.PSBSections.sig(P) }); changed(); return; }   // PS-31: closed for this project (shown again if another section is corrected)
     if (e.target.closest('[data-dedismiss]')) { const D = window.PSBDesign.deDiff(P); P.notices = Object.assign({}, P.notices, { de: D.sig }); changed(); return; }   // PS-23: dismissed for this project
@@ -1030,6 +1039,15 @@
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
   snap = JSON.stringify(P);   // PR 6: the project as opened is the start of the history
+  /* SET (2026-11-26): the Settings window. mark(): the undo state when it opens; revert(m): Cancel puts the project back to it (the undo steps
+     made since then dropped, as if never made; if Undo went further back meanwhile, one undoable step instead) */
+  if (SET()) SET().init({ redraw: () => drawInputs(),
+    editOn: (t, fire) => { const t0 = ui.itab; if (!t || t === t0) { fire(); return; } ui.itab = t; try { fire(); } finally { ui.itab = t0; saveUi(); drawInputs(); } },   // an edit as on the input's own tab (the per-type scope follows ui.itab)
+    scopeOf: e => { if (/^base\./.test(e.path) && TY.SCOPED.includes(tabOf(e.path)) && (e.scope || '') !== (ui.scope || '')) { ui.scope = e.scope || ''; saveUi(); drawInputs(); } },   // a girder type's own error: its values shown
+    mark: () => ({ n: undoS.length, snap, redo: redoS.slice() }),
+    revert: m => { if (JSON.stringify(P) === m.snap) return; const exact = undoS.length > m.n && undoS[m.n] === m.snap;
+      P = window.PSBHoStale.carrySent(P, JSON.parse(m.snap));
+      if (exact) { undoS.length = m.n; redoS = m.redo; snap = JSON.stringify(P); document.querySelectorAll('#notices .nUndo').forEach(u => u.remove()); changed(true); } else changed(); } });
 
   drawInputs(); drawOut(); syncBar();
   WI.init({ changed: on => { drawInputs(); if (!on) drawOut(); } });   // WIDE (2026-11-25): "Widen inputs"; the figures redrawn at the new width
