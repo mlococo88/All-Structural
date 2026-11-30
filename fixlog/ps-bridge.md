@@ -10201,3 +10201,15 @@ None.
 - **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
 - **Check case:** built-in project 141 pages, 1.5 MB, about 5 s, 30 sections / 212 bookmarks; recorded design `tests/projects/ps/owner_MassDOT_cont.json` (imported with "From the old app"): see the PR; every number of the report's text and figures in the PDF text (0 missing). Smokes: `tests/smoke/report-pdf.mjs --app ps`; the PS report smokes now print through `SharedReport.printLive()` (`ps-bridge-report-governing`, `-report-review`, `-skeleton`, `-types`).
 - **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
+Engineer's decision (2026-11-30), as Steel Bridge (fixlog/steel-bridge.md DIM16; shared part fixlog/shared-dxf.md DIM16).
+- **Where:** `ui/sheets.js` `build`: `X_().drawing({ prefix: 'S-' })` → `X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true })`; `blockBox` the same.
+  `section`: `D.chainH(lD, xs, yDim, yLow);` → `D.chainH(lD, xs, yDim, yLow, { name: (a, b) => the run from G1 to G_nb ? 'W_cc' : '' });`.
+  `plan`: `D.chainV(lD, [...], xR + 5 * h, xR);` → the same call with `{ name: ... 'W_cc' }` for the run from G1 to G_nb. Engine files (pbd-*.js) untouched.
+- **Saved data (§5):** none. **Governing provision:** none (display only).
+- **Check case:** engineer's case (new project, 11 girders, bays 10 × 4.6 ft, overhangs 0.875 ft): before section and plan `10 1/2"`, `10@4'-7 1/4"`, `10 1/2"`, `DECK 47'-9"`;
+  after `10 1/2"`, `10@4'-7 3/16" = 45'-11 7/8"` + note `(W_cc 46'-0": SPACING EXACT 4.600 FT)` (0.7 h under the line; on the plan right of the vertical line), `10 1/2"`, `DECK 47'-9"`.
+  New project unchanged: `3'-0"`, `4@9'-0"`, `3'-0"`, `DECK 42'-0"`.
+- **How verified:** engine results (PSBBridge.results of new, default, engineer's case and every recorded design) hashed main vs branch: identical; `tests/engine/dims16.test.mjs`; smokes `ps-bridge-drawings`, `-drawings2`, `-drawings3`.
+- **Other copies:** Steel Bridge sheets. **Open items:** none.

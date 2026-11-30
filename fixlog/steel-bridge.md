@@ -12172,3 +12172,34 @@ None.
 - **Governing provision:** none (no tool code changed; no computed result can change).
 - **Check case:** built-in project (seed), `node tests/smoke/steel-bridge-dash-auto.mjs`: "a change during the run (after its module 2 of 8): no module of it after the change …", all passed. Before: `3 !== 2`.
 - **How verified:** the smoke 3 / 3 passed on the branch; before, it failed 2 / 2 at main (26b6f6ff), 2 / 2 at 3f653278 and 2 / 2 at adb631fc (#1691).
+
+## 2026-11-30 — PR: claude/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
+Engineer's decision (2026-11-30). Sheet "TYPICAL SECTION AND NOTES": 11 girders on W_cc = 46 ft labelled `10@4'-7 1/4"` (10 × 4'-7 1/4" = 46'-2 1/2" ≠ 46'-0"). Shared part: fixlog/shared-dxf.md DIM16.
+### Where
+- `engine/drawings.js` top: `dFI = v => X_().fmtFtIn(v);` → `dFI = v => X_().fmtFtIn16(v);` (plate schedule, appurtenance callouts, plan tables).
+- `engine/drawings.js` `all`: `X_().drawing({ prefix: ... })` → `X_().drawing({ prefix: ..., fmt: X_().fmtFtIn16, close: true })`.
+- `engine/sheets.js`: `dFI` as above; `build` and `blockBox`: `drawing({ prefix: ... })` → `drawing({ prefix: ..., fmt: X_().fmtFtIn16, close: true })`.
+- `ui/summary.js` `xsSvg` (the Summary tab's copy of the typical section): `X.drawing({ prefix: 'S-' })` → `X.drawing({ prefix: 'S-', fmt: X.fmtFtIn16, close: true })`.
+- `engine/drawings.js` `chainFit` (anchor `function chainFit(D, l, pts, y, dir, o) {`): for a run of n > 1 with `D.close` and no `o.txt`, the text is `SharedDxf.runText(n, d, D.fmt, { total: b - a, name: o.name(a, b, n) })`.t;
+  its note (0.7 h) is written under the dimension line, centred on the run, when the chain is below (dir −1), the text fits inside the run and the note fits clear of `o.obst`;
+  else it is appended to the text (placed by the usual row logic). On the framing plan's chains (`o.strict`) the note is not written: the text is `n@s = sum` only.
+- `section`: `chainFit(..., yS, -1, { obst, name: (a, b) => a = G1 and b = G_nb ? 'W_cc' : '' })`. `plan`: `D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'W_cc' : '' })`.
+- `plateGirderOf` not touched. `ui/drawings.js`: nothing formats feet-inches there (the "Spacing (ft)" line is decimal feet); unchanged.
+### Decisions (pending engineer review)
+- The note's name is `W_cc` (the engineer's wording; the app's input name), the rest upper case as the drawings: `(W_cc 46'-0": SPACING EXACT 4.600 FT)`; other runs say `TOTAL`.
+- Framing plan cross-frame chains along G1 / G_nb: with the note the paper-B plans of skewed bridges no longer fit at their scale (1" = 40'-0" → 1" = 100'-0"), so there the label carries the sum (`2@24'-11 1/2" = 49'-11"`) without the note.
+- All feet-inch texts of the drawing set (not only the spacing) are to 1/16 in; plate sizes (`dIn`, 1/8 in) are inches, unchanged.
+### Governing provision
+- None (drawing labels; no computed value changes).
+### Check case
+- Engineer's case: 11 girders, bays 10 × 4.6 ft (W_cc 46 ft), overhangs 0.875 ft (10 1/2"), 47'-9" out to out.
+  Before: section `10@4'-7 1/4"`, `47'-9" OUT-TO-OUT OF DECK`; plan `10@4'-7 1/4"`, `46'-0" CL-CL EXT. GIRDERS`.
+  After: section `10@4'-7 3/16" = 45'-11 7/8"` with note `(W_cc 46'-0": SPACING EXACT 4.600 FT)`, `47'-9" OUT-TO-OUT OF DECK`; plan the same run text and note, `46'-0" CL-CL EXT. GIRDERS`.
+  Hand: 4.6 × 12 = 55.2 in → 883/16 = 55.1875 = 4'-7 3/16"; × 10 = 551.875 = 45'-11 7/8".
+- Built-in project: unchanged (`4@9'-6"`, `44'-6" OUT-TO-OUT OF DECK`, `38'-0" CL-CL EXT. GIRDERS`).
+- `tests/baselines/dxf-sheets.json` re-recorded (RECORD_DXF=1): 25 of 338 entries changed, no plot scale changed: cf (10: 1/16 in texts), plan / plan2 / plan3 (skewed runs `= sum`), elev, gelev1, gelev3 (xsA plate schedule stations at 1/16). Typical sections of the test projects unchanged (their spacings are exact).
+### How verified
+- Engine results hashed main vs branch (SBDSheets.results of built-in, built-in with a splice, the engineer's case, recorded st payloads): identical (PR).
+- `tests/engine/dims16.test.mjs`; `dxf-sheets` (no text overlap or line through text, every sheet fits); `tests/smoke/steel-bridge-drawings.mjs`.
+### Other copies
+- PS Bridge sheets (fixlog/ps-bridge.md DIM16).
