@@ -826,6 +826,54 @@
       tbl(['Line', ...COLS.map(c => (SM.label ? SM.label(c, P).short : c.short) || lbl(c)), 'Governing check', 'Status', 'Worked', 'Compared with the worked line'], rows, { wide: true, caption: 'Each line of the girder type: the governing ratio (or RF) and status of each Summary column, the governing check, the line\'s status' }),
       flagged.length ? note(`Lines that differ from the worked line (check their values in the table; their worked steps are on the output tabs with that line chosen): ${flagged.join('. ')}.`, true) : note('Every other line has the statuses and the governing check of the worked line.')]) };
   }
+  /* SBGN (2026-11-28, engineer's request; display only; the sentence forms of the PS Bridge report's gnNote, #1751): "Girder checked: …",
+     the note under the heading of each section that works this girder's results (the section's note field; a section that already has a
+     note gets it in front, s.gl keeps the text added). It names the girder line worked, linked in the app to the section's output tab with
+     that line chosen ([[tab:<tab>@<j>|G<j+1>]], index.html; the name in print), and why it is that line: the type's governing line (X.lines,
+     report/summary.js govLine, with its controlling ratio), the type's only line, or the line chosen above the tab (the report of before,
+     a hand-off file, Custom demands: the other lines are not run). In the governing-line report, for each Summary column of the section,
+     the type's worst line for that check (report/summary.js merge(): the Summary tab's rule per column; every line of that value named)
+     with "see §" to the lines table (sum.ln), or that the worked line is also the worst. Rating factors: the lowest RF. Not in the
+     Executive summary, the Summary, the sections common to the bridge or the every-girder report. Nothing is computed: every value is a
+     Summary cell of report/summary.js cells(). GL_SEC: section → its output tab and its Summary columns. */
+  const GL_LEAD = 'Girder checked: ';
+  const GL_SEC = { loads: { tab: 'loads' }, an: { tab: 'an' }, defl: { tab: 'defl', cols: ['defl'] }, sec: { tab: 'sec' },
+    flex: { tab: 'flex', cols: ['flexStr', 'flexSvc', 'flexProp'] }, shear: { tab: 'shear', cols: ['shear', 'stiff'] }, fat: { tab: 'fat', cols: ['fat', 'studs'] },
+    cn: { tab: 'cn', cols: ['cn'] }, frm: { tab: 'cf', cols: ['cf'] }, spl: { tab: 'spl', cols: ['spl'] }, wd: { tab: 'wt', cols: ['wd'] }, rt: { tab: 'rt', cols: ['rtInv', 'rtOpr', 'rtVeh'] } };
+  function glText(B, X, tab, cols) {
+    const Mo = window.SBDModel, SM = window.SBDSummary, j = lnOf(B), g0 = B.girder; if (!Number.isInteger(j) || !g0) return null;
+    const P = B.P, L = Mo && Mo.typeLines ? Mo.typeLines(P, B.g) : [j], head = `${GL_LEAD}[[tab:${tab}@${j}|G${j + 1}]] (type ${g0.label || g0.id})`;
+    const Ls = X.lines && X.lines.list && X.lines.list.length > 1 && X.lines.j === j && SM && SM.merge ? X.lines : null;
+    if (!Ls) {
+      const oth = L.filter(q => q !== j).map(q => 'G' + (q + 1));
+      if (!oth.length) return `${head}, this type's only line.`;
+      return `${head}, the line chosen above the tab; the type's other line${oth.length > 1 ? 's' : ''} (${oth.join(', ')}) ${oth.length > 1 ? 'are' : 'is'} not checked in this report.`;
+    }
+    const fr = r => (isFinite(r) ? f(r, 3) : 'not a number'), out = [`${head}, ${Ls.auto ? `this type's governing line (ratio ${fr(Ls.gv.r)})` : 'this type\'s design line (the governing line could not be found)'}.`];
+    const see = !X.on || X.on('sum') ? 'see [[sum.ln]] lines table' : 'see the lines table of the Summary (section not included)';
+    const w = Ls.list.find(q => q.j === j), us = Ls.list.filter(q => q.sum).map(q => ({ j: q.j, G: q.sum })), Mg = us.length > 1 ? SM.merge(P, B.g, us) : null, all = SM.cols ? SM.cols(P) : SM.COLS;
+    const run = q => !!q && q.st !== 'na' && q.st !== 'notrun';
+    (cols || []).map(id => all.find(c => c.id === id)).filter(Boolean).forEach(c => {
+      const nm = SM.label ? SM.label(c, P).head : c.head, x = w && w.sum ? w.sum.cells[c.id] : null, g = Mg ? Mg.cells[c.id] : null;
+      const same = (a, b) => (c.rf ? a.rf === b.rf : grv(a.r) === grv(b.r)), v = q => (c.rf ? `RF ${isFinite(q.rf) ? f(q.rf, 2) : '—'}` : `ratio ${fr(q.r)}`);
+      if (!run(x) && !run(g)) return;   // not applicable on any line of the type
+      const tie = run(g) ? us.filter(q => run(q.G.cells[c.id]) && same(q.G.cells[c.id], g)).map(q => q.j) : [];
+      if (run(x) && (!run(g) || tie.includes(j))) {
+        const oth = tie.filter(q => q !== j);   // the same value on other lines: the Summary tab names the first of them
+        out.push(c.rf ? `${nm}: G${j + 1} also has this type's lowest rating factor (${v(x)}${oth.length ? `; the same on ${oth.map(q => 'G' + (q + 1)).join(', ')}` : ''}).`
+          : `${nm}: G${j + 1} is also the worst line for this check (${v(x)}${oth.length ? `; the same ratio on ${oth.map(q => 'G' + (q + 1)).join(', ')}` : ''}).`);
+        return; }
+      const who = tie.map(q => 'G' + (q + 1)).join(', '), ck = g.check ? ` (${/\$/.test(g.check) ? g.check : tt(g.check)})` : ''   /* the report's rows are in notation already, a flexure cell not */, na = run(x) ? '' : ` not applicable on G${j + 1};`;
+      out.push(c.rf ? `${nm}:${na} this type's lowest rating factor is on ${who}, ${v(g)}${ck}; ${see}.` : `${nm}:${na} worst line for this check: ${who}, ${v(g)}${ck}; ${see}.`);
+    });
+    return out.join(' ');
+  }
+  /* glNotes(B, X, secs): the note of each section of GL_SEC written (not a "Not available" section) */
+  function glNotes(B, X, secs) {
+    secs.forEach(s => { const D = GL_SEC[s.id]; if (!D || !s.subs || !s.subs.length || /^Not (available|in this report)$/.test(s.subs[0].title)) return;
+      let t = null; try { t = glText(B, X, D.tab, D.cols); } catch (e) { t = null; } if (!t) return;
+      s.gl = t; s.note = s.note ? `${t} ${s.note}` : t; });
+  }
 
 
   /* ---------- PR3 (2026-11-19, engineer's request; report and presentation only: every value below is a value a module computes, shown again
@@ -1097,6 +1145,7 @@
         : it.type === 'table' ? { ...it, rows: it.rows.map(r => (Array.isArray(r) ? r.map(cell) : { ...r, cells: r.cells.map(cell) })) }
         : it.type === 'kv' ? { ...it, rows: it.rows.map(r => (r[2] && !have.has(r[2]) ? [r[0], r[1], null] : r)) } : it); }); } });   // exec and basis (PR3)
     const girder = B.girder;
+    glNotes(B, X, secs);   // SBGN: "Girder checked: …" under each girder section's heading
     numberFigs(secs);   // RPX: Figure n.m
     return { refs: refsOf(secs, P), title: 'Steel Bridge Design', subtitle: `Calculation report: ${gLn(B)}${X.lines && X.lines.auto && X.lines.list.length > 1 ? ' (governing line)' : ''}${p.name ? ', ' + p.name : ''}`, code: `${ED}; MBE 4th Ed. (2026) (load rating). ${X.detail === 'all' ? 'Every station worked.' : 'Governing location of each check worked.'}`,
       info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Owner', window.SBDModel.clientName(P)]],
