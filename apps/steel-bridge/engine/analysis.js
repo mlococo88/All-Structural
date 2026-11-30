@@ -358,15 +358,16 @@
     }
     const sb3 = sbOf(segs, 'I3u', crack), sbN = sbOf(segs, 'Inu', crack);
     /* bridgeEI(): N4 (2026-11-23), the bridge's live-load stiffness shared equally (2.5.2.6.2). Each cross-section girder line j takes the
-       plate girder of plateOfLine (its segments and b_eff; the same deck, n and haunch rule; this girder's cracked zones). Returns null without
+       plate girder of plateOfLine (its segments; b_eff of line j, beffOf; the same deck, n and haunch rule; this girder's cracked zones). Returns null without
        a cross-section, else { nb, E, types: [{ gi, label, lines, sb }], same (every line on this girder: I_avg = I_n), sb: [[x0, x1, I_avg]],
        at(x): { x, nb, E, parts: [{ label, n (lines), I }], sumI, Iavg, Iown } }. A type whose plates do not reach a station: this girder's I there. */
     const bridgeEI = () => {
       const x0 = P.xs || (window.SBDModel && window.SBDModel.defaultXs ? window.SBDModel.defaultXs(P) : null), nb = x0 ? Math.round(x0.nb) : 0; if (!(nb > 0)) return null;
-      // BEFF (2026-11-25): the lines grouped by plate girder and b_eff: a line of the type its own b_eff (calculated: its tributary width), a
-      // line with no type of its own (it borrows a type's plates, plateOfLine) the type's b_eff on the type's line, as before; one group per type when equal
-      const tl = k => (MD && MD.typeLines ? MD.typeLines(P, k) : []);
-      const by = new Map(), bk = new Map(); for (let j = 0; j < nb; j++) { const k = plateOfLine(P, j, nb), b = tl(k).includes(j) ? bOf(P.girders[k], j) : bOf(P.girders[k]), key = k + '|' + b; if (!by.has(key)) { by.set(key, []); bk.set(key, { k, b }); } by.get(key).push(j); }
+      // BEFF (2026-11-25): the lines grouped by plate girder and b_eff: a line of the type its own b_eff (calculated: its tributary width);
+      // one group per type when equal. BEFF-2 (engineer's decision 2026-11-30; CLAUDE.md §4): a line with no type of its own (it borrows a
+      // type's plates, plateOfLine) takes its OWN b_eff too, beffOf(P, type, j): its tributary width, or the type's entered value when the
+      // type has Override b_eff ticked. Before: the type's b_eff on the type's design line, bOf(P.girders[k]).
+      const by = new Map(), bk = new Map(); for (let j = 0; j < nb; j++) { const k = plateOfLine(P, j, nb), b = bOf(P.girders[k], j), key = k + '|' + b; if (!by.has(key)) { by.set(key, []); bk.set(key, { k, b }); } by.get(key).push(j); }
       const IAt = (sb, x) => { const q = sb.find(r => x >= r[0] - 1e-9 && x <= r[1] + 1e-9); return q ? q[2] : null; };
       const split = new Set([...bk.values()].map(q => q.k).filter((k, i, a) => a.indexOf(k) !== i));   // types on lines of different b_eff
       const types = [...by.entries()].map(([key, lines]) => { const { k, b } = bk.get(key), gg = P.girders[k], own = k === gi && b === deckS.beff;

@@ -10,6 +10,8 @@
 // 5. Studs, beffMode 'bridge' (as GirderDetail): one b_eff for every girder, the smallest b_eff of the girder lines (BEFF-1, engineer's
 //    decision 2026-11-26; before: the first exterior type's on G1).
 // 7. BEFF-3 (engineer's decision 2026-11-26): Auto design changing the girder count turns "Override b_eff" off, with a note.
+// 8. BEFF-2 (engineer's decision 2026-11-30): a line with no girder type takes the plates of a type but its OWN b_eff (tributary width; the
+//    type's entered value when Override b_eff is ticked): the 2.5.2.6.2 average stiffness and the Deflection tab's run of that line.
 // 6. Hash proof: a project whose stored b_eff equals the tributary width of each of its lines gives the same results calculated as with
 //    the override ticked (= the rule before this change), module by module (SBDSummary.run).
 import assert from 'node:assert/strict';
@@ -23,7 +25,7 @@ const E = f => path.join(ROOT, 'apps/steel-bridge', f);
 const FILES = ['units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', 'report.js'].concat(['engine/model.js', 'engine/sections.js', 'engine/proportions.js', 'engine/flexure.js', 'engine/owners.js',
   'engine/lldf.js', 'engine/loads.js', 'engine/shear.js', 'engine/stiffeners.js', 'engine/analysis.js', 'engine/fatigue.js', 'engine/studs.js', 'engine/framing.js', 'engine/crossframes.js',
   'engine/constructibility.js', 'engine/splices.js', 'engine/rating.js', 'ui/flexure.js', 'ui/loads.js', 'ui/shear.js', 'ui/fatigue.js', 'ui/framing.js', 'ui/rating.js', 'ui/splices.js', 'ui/constructibility.js', 'engine/welds.js', 'ui/welds.js',
-  'report/data.js', 'report/builders.js', 'report/summary.js', 'engine/autodesign.js'].map(E));
+  'report/data.js', 'report/builders.js', 'report/summary.js', 'engine/autodesign.js', 'engine/drawings.js', 'ui/deflection.js'].map(E));
 const W = loadShared(...FILES);
 W.SBDReportData.install();
 const M = W.SBDModel, SEC = W.SBDSections, J = o => JSON.parse(JSON.stringify(o));
@@ -153,7 +155,9 @@ function hashAll(P) {
   return out;
 }
 test('hash proof: stored b_eff = the tributary width of each line -> the same results calculated as with the override (the rule before)', () => {
-  const cases = [['defaultProject', M.defaultProject()], ['newProject', M.newProject()]];
+  // BEFF-2 (2026-11-30): defaultProject is no longer such a case: its one type is on G2 only and G1, G5 (no type) take their own 96 in,
+  // where the override gives them the type's 114 in (the BEFF-2 test below); newProject has a type on every line.
+  const cases = [['newProject', M.newProject()]];
   cases.forEach(([nm, P]) => {
     P.girders.forEach((g, gi) => M.typeLines(P, gi).forEach(j => assert.equal(M.tribBeff(P.xs, j), g.beff, `${nm}: ${g.label} on G${j + 1}`)));
     const Q = J(P); Q.girders.forEach(g => { g.beffOv = true; });
@@ -193,4 +197,34 @@ test('BEFF-3 (2026-11-26): Auto design changing the girder count turns Override 
   assert.equal(AD.apply(P, { L: L5, cost: { w: 0 } }).notes, undefined);
   // a calculated type: stays calculated, no note
   const C = M.defaultProject(); C.girders[0].beffOv = false; assert.equal(AD.beffResetNote(C, { ...AD.layoutOf(C), nb: 6 }), null); assert.equal(AD.projectWith(C, { ...AD.layoutOf(C), nb: 6 }).girders[0].beffOv, false);
+});
+
+test('BEFF-2 (2026-11-30): a line with no girder type takes its own b_eff (G3 84 in, not the interior type\'s 99 in on G2); Override keeps the entered value', () => {
+  // newProject, bays 9.5 / 7.0 / 7.0 / 9.5 ft, overhangs 3.25 ft; the interior type on G2 and G4 only, so G3 has no type and takes the
+  // interior plates (plateOfLine). G2: 12(9.5 + 7.0)/2 = 99 in; G3: 12(7.0 + 7.0)/2 = 84 in. Before: G3 at 99 in (the type on G2).
+  const AN = W.SBDAnalysis, DF = W.SBDDeflectionUI, P = M.newProject(); P.xs.bays = [9.5, 7.0, 7.0, 9.5]; P.girders[0].lines = [1, 3];
+  assert.deepEqual(J(M.unassigned(P)), [2]); assert.equal(AN.plateOfLine(P, 2, 5), 0, 'G3 takes the interior plates');
+  assert.equal(M.beffOf(P, P.girders[0]), 99); assert.equal(M.beffOf(P, P.girders[0], 2), 84);
+  // the composite section of G3, positive region at x = 180 ft (60 x 9/16 web, 16 x 3/4 top, 16 x 1 1/8 bottom; t_s 8, haunch 2 in; n = 6.798)
+  const R = AN.analyzeGirder(P, 0), g = P.girders[0], s = g.segments.find(t => 180 >= t.x0 && 180 <= t.x1), pl = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
+  const In = b => SEC.composite(pl, { ts: 8, haunch: 2, beff: b, rebar: P.deck.rebar }, R.n, 1).I;
+  assert.equal(+In(99).toFixed(1), 102910.5); assert.equal(+In(84).toFixed(1), 98966.2);
+  // 2.5.2.6.2 average stiffness: the interior type splits into G2, G4 (99 in) and G3 (84 in); I_avg = (2 I_ext + 2 I_99 + I_84) / 5
+  assert.deepEqual(J(R.bEI.types.map(t => [t.gi, t.lines])), [[1, [0, 4]], [0, [1, 3]], [0, [2]]]);
+  const q = R.lld[1], parts = q.EI.parts, Ie = parts[0].I;
+  assert.equal(+Ie.toFixed(1), 102183.2); assert.ok(Math.abs(q.EI.Iavg - (2 * Ie + 2 * In(99) + In(84)) / 5) < 1e-6);
+  assert.equal(+q.EI.Iavg.toFixed(1), 101830.7); assert.equal(+q.d.toFixed(4), 0.7311); assert.equal(+(q.d / q.lim).toFixed(4), 0.3481, 'SA3 span 2: 0.7311 / 2.100');
+  // the Deflection tab's run of G3: the same bridge stiffness, and its own composite section (84 in) for its dead-load deflections
+  const r3 = DF.lineRun(P, 2, {}); assert.equal(r3.own, false); assert.equal(r3.pg, 0);
+  assert.equal(r3.R.lld[1].EI.Iavg, q.EI.Iavg, 'every line the same deflection');
+  const i = r3.R.x.findIndex(x => Math.abs(x - 180) < 1e-6); assert.equal(+r3.R.st.DC2.defl[i].toFixed(4), 0.1096); assert.equal(+r3.R.st.DW.defl[i].toFixed(4), 0.1251);
+  // Override ticked (an explicit engineer input): the entered value on G3 as on the type's lines; at 99 in this is the result of before
+  const O = J(P); O.girders[0].beffOv = true; O.girders[0].beff = 99; const RO = AN.analyzeGirder(O, 0), qo = RO.lld[1];
+  assert.deepEqual(J(RO.bEI.types.map(t => [t.gi, t.lines])), [[1, [0, 4]], [0, [1, 2, 3]]]);
+  assert.equal(+qo.EI.Iavg.toFixed(1), 102619.6); assert.equal(+qo.d.toFixed(4), 0.7254); assert.equal(+(qo.d / qo.lim).toFixed(4), 0.3454);
+  const ro = DF.lineRun(O, 2, {}); assert.equal(+ro.R.st.DC2.defl[i].toFixed(4), 0.1045); assert.equal(+ro.R.st.DW.defl[i].toFixed(4), 0.1192);
+  // the built-in project (one type, on G2): G1 and G5 have no type and now take their own 96 in (before: the type's 114 in)
+  const D = M.defaultProject(), RD = AN.analyzeGirder(D, 0);
+  assert.deepEqual(J(RD.bEI.types.map(t => [t.gi, t.lines])), [[0, [0, 4]], [0, [1, 2, 3]]]); assert.equal(RD.bEI.same, false);
+  assert.deepEqual([0, 4].map(j => M.beffOf(D, D.girders[0], j)), [96, 96]);
 });

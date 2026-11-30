@@ -497,9 +497,12 @@
   function beffCard(gi) {
     const g = P.girders[gi], ov = M.beffOvOf(P, g), L = M.typeLines(P, gi), Ls = L.length ? L : [M.designLine(P, g)];
     const li = j => { const st = M.beffStep(P, g, j); return `<li id="beff-G${j + 1}"><div class="lbl">${window.SBDSub ? window.SBDSub.html(st.label) : esc(st.label)}<span class="ref">${esc(st.ref)}</span></div><div>${ST.line(st, true)}</div>${st.note ? `<div class="nt">${esc(st.note)}</div>` : ''}</li>`; };
+    // BEFF-2 (engineer's decision 2026-11-30): the lines with no girder type that take this type's plates (engine/drawings.js plateGirderOf, the
+    // rule of the analysis and the Deflection tab), each with its own b_eff, worked here too (the Deflection tab links to it)
+    const D = window.SBDDrawings, nbL = P.xs ? M.lineTypes(P).length : 0, Bw = D && D.plateGirderOf && M.unassigned && nbL ? M.unassigned(P).filter(j => D.plateGirderOf(P, j, nbL) === gi) : [];
     return `<div class="fRow"><label for="i_beffOv">Override b<sub>eff</sub></label><input type="checkbox" id="i_beffOv" data-beffov="${gi}"${ov ? ' checked' : ''}><span class="unit">${ov ? 'the value below on every line of the type' : 'off: each line its own tributary width (4.6.2.6.1), worked below'}</span></div>
       <div class="fRow"><label for="i_girders.${gi}.beff">Effective flange width b<sub>eff</sub> (override)</label><input type="number" step="any" id="i_girders.${gi}.beff" data-path="girders.${gi}.beff" data-kind="num" value="${esc(g.beff)}"${ov ? '' : ' disabled title="Tick Override b_eff to use an entered value"'}><span class="unit">in</span></div>
-      <div id="beffWork"><div class="note"><b>b<sub>eff</sub> on each line of ${esc(tyName(gi))}</b>${ov ? ' (entered value)' : ''}:</div><ul class="steps">${Ls.map(li).join('')}</ul></div>`;
+      <div id="beffWork"><div class="note"><b>b<sub>eff</sub> on each line of ${esc(tyName(gi))}</b>${ov ? ' (entered value)' : ''}:</div><ul class="steps">${Ls.map(li).join('')}</ul>${Bw.length ? `<div class="note"><b>Line${Bw.length > 1 ? 's' : ''} with no girder type that take${Bw.length > 1 ? '' : 's'} the plates of ${esc(tyName(gi))}</b> (live-load stiffness, Deflection tab): ${Bw.length > 1 ? 'each its' : 'its'} own b<sub>eff</sub>${ov ? ' (here the entered value, Override b<sub>eff</sub>)' : ''} (engineer's decision BEFF-2, 2026-11-30):</div><ul class="steps">${Bw.map(li).join('')}</ul>` : ''}</div>`;
   }
   function typesCard() {
     const nb = P.xs ? M.lineTypes(P).length : 0, gi0 = Math.min(ui.g, P.girders.length - 1), g = P.girders[gi0], L = M.typeLines(P, gi0);
