@@ -139,12 +139,11 @@
     if (S.figB !== S.B) { S.figs = {}; try { S.figs = figures(S.B); } catch (e) { console.warn(e); } S.figB = S.B; }   // RPX: the tabs' graphics, drawn once per built report
     const M = window.SBDReportBuild.model(S.B, { detail: o.detail, include: incOf(o, ctx.base || ctx.P), figures: S.figs, snap3d: snap3d(ctx), lines: S.lines || null });   // SBGL: S.lines in the governing-line mode
     const tb = document.getElementById('tabBar');
-    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, onGoto: t => { if (ctx.goto) ctx.goto(t); } });
+    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, print: false, onGoto: t => { if (ctx.goto) ctx.goto(t); } });   // PDFX: no Print report ("Save PDF" below)
     if (bar) box.insertAdjacentHTML('afterbegin', bar);
     wire();
     if (window.SBDReportReview) window.SBDReportReview.attach(box, ctx);   // review tools (ui/rpreview.js, 2026-11-19): contents sidebar, markup, reviewed copy
-    if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28): "Add bookmarks to a saved PDF…" (display only)
-    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30, PROTOTYPE): "Save PDF (preview)" (display only)
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30): "Save PDF", in Print report's place (display only)
   }
 
   /* ---------- every girder ---------- */
@@ -166,11 +165,10 @@
     }
     const M = window.SBDReportBuild.allModel(P, S.A);
     const tb = document.getElementById('tabBar');
-    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, onGoto: t => { if (ctx.goto) ctx.goto(t); } });
+    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, print: false, onGoto: t => { if (ctx.goto) ctx.goto(t); } });   // PDFX
     wire();
     if (window.SBDReportReview) window.SBDReportReview.attach(box, ctx);   // review tools (ui/rpreview.js)
-    if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28)
-    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30, PROTOTYPE)
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30): "Save PDF"
   }
   /* one girder after the other, one per timer tick (the page stays responsive and shows the progress); a girder whose rows are kept
      for this project state is not run again */

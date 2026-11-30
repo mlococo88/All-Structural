@@ -15,7 +15,7 @@
    U+2070–209F, €, letterlike U+2100–214F, arrows U+2190–21FF, math operators U+2200–22FF, U+2300–23FF, geometric shapes
    U+25A0–25FF, U+2600–26FF, ﬁ ﬂ; hinting and the GSUB / GPOS / GDEF / kern tables dropped. Because the Reserved Font Name "Liberation" (nor Arimo, Tinos, Cousine)
    may not be used by a modified version, the subsets are renamed ASReportSerif and ASReportSans.
-   Not in these fonts (shared/report-pdf.js writes a stand-in): ✓ ✗ ≅ ⌊ ⌋ ⌈ ⌉.
+   Not in these fonts (shared/report-pdf.js writes a stand-in): ✓ ✗ ≅ ⌊ ⌋ ⌈ ⌉ ℄ ⁻ ⅓ ⅔.
 
    files: { 'serif-normal', 'serif-bold', 'serif-italic', 'serif-bolditalic', 'sans-normal', 'sans-bold' } -> base64 of the .ttf
 

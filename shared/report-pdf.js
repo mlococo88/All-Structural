@@ -1,7 +1,8 @@
 /* shared/report-pdf.js — the calculation report written as a PDF by the app itself (window.SharedReportPdf). Classic script, no modules.
-   Created 2026-11-30 (PDFX, PROTOTYPE; engineer's decision 2026-11-30: one step to a bookmarked PDF, "the app builds the PDF itself").
-   Display only: no computed value, no saved data, no localStorage key. Print report and "Add bookmarks to a saved PDF…"
-   (shared/pdf-bookmarks.js) are unchanged and stay; this is a preview the engineer reviews before anything replaces Print report.
+   Created 2026-11-30 (PDFX; engineer's decision 2026-11-30: one step to a bookmarked PDF, "the app builds the PDF itself"; the sample
+   reviewed in Bluebeam the same day). Display only: no computed value, no saved data, no localStorage key. In Steel Bridge and PS Bridge
+   "Save PDF" takes the place of Print report (shared/report.js mount opt.print false) and of the two-step "Add bookmarks to a saved
+   PDF…" (shared/pdf-bookmarks.js, removed).
 
    What it writes: the report MODEL of shared/report.js (the same model the Report tab shows; numbering, anchors and § references from
    SharedReport.build) as a vector PDF, Letter, without the print dialog:
@@ -12,7 +13,8 @@
      - real, selectable text in an embedded font (shared/report-pdf-fonts.js: Liberation Serif / Sans subsets, renamed; SIL OFL 1.1);
      - worked steps: label and reference, the equation (sym = eq = sub, as on screen: SharedSteps.line) set by MathJax as SVG and drawn
        by svg2pdf as vector paths, with the same line written as invisible text over it (search and copy find the values), and the
-       result (value, unit, OK / NG) as text on the right; a step is never split over two pages;
+       result (value, unit, OK / NG) as text on the right; a step is never split over two pages; a line too long for the page wraps at its
+       " = " parts and, inside a part, before an operator at brace depth 0 (splitTex); only a part with no such place is scaled down;
      - tables: column widths from their content (min / max content widths, wrapped to the page), the header row repeated on every page,
        a row never split; the cell colours of the screen;
      - figures: the report's SVG (the figure HTML is laid out off screen with the page's styles, the computed styles written onto a copy of
@@ -37,9 +39,10 @@
      build(model, opt)         -> Promise<{ bytes: Uint8Array, pages, outline: [{ title, page, items }], ms, warnings: [string] }>
                                   opt: { onProgress({ phase, done, total, text }), signal: { cancelled } }
      save(model, name, opt)    -> build + download as name (the anchor click); returns build's result and { url, name }
-     attach(box, model, opt)   -> the Report tab's "Save PDF (preview)" button next to Print report, with a progress line (always shown
-                                  while working, errors in red); opt.file: the PDF's file name (default "report.pdf"). Call after each
-                                  SharedReport.mount.
+     attach(box, model, opt)   -> the Report tab's "Save PDF" button, last in the viewer's bar (after Print report where a page keeps it),
+                                  with a progress line inside the sticky bar (errors in red; when the libraries cannot be loaded, what to
+                                  do: the internet connection, or the firewall for cdnjs.cloudflare.com / cdn.jsdelivr.net);
+                                  opt.file: the PDF's file name (default "report.pdf"). Call after each SharedReport.mount.
      layout                    -> the pure pieces (no DOM, no library; tests/engine/report-pdf.test.mjs):
                                   tokens(text), atomize(runs, measure), breakLines(atoms, width, measure), colWidths(min, max, avail, wide),
                                   paginate(blocks, bodyH), fileName(s), utf16(s) */
@@ -192,7 +195,7 @@
       if (!window.SharedReportPdfFonts) await first([BASE + 'report-pdf-fonts.js'], () => !!window.SharedReportPdfFonts, TIMEOUT);
       await faces();
       return { jsPDF: window.jspdf.jsPDF, svg2pdf: window.svg2pdf.svg2pdf, MathJax: window.MathJax, fonts: window.SharedReportPdfFonts, from: { ...loaded } };
-    })().catch(e => { loading = null; throw e; });
+    })().catch(e => { loading = null; if (e && /could not load|no answer|missing/.test(e.message) && !/report-pdf-fonts/.test(e.message)) e.cdn = true; throw e; });
     return loading;
   }
   /* the same fonts for the browser (FontFace from the base64 data; no fetch): svg2pdf measures the figures' text in the page */
@@ -207,7 +210,7 @@
   /* ---------- one build ---------- */
   const tick = () => new Promise(r => { if (typeof MessageChannel === 'undefined') { setTimeout(r, 0); return; } const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   const hex = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || '#000000'); const v = parseInt(m ? m[1] : '000000', 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
-  const STANDIN = { '✓': '√', '✔': '√', '✗': '×', '✘': '×', '≅': '≈', '⌊': 'floor(', '⌋': ')', '⌈': 'ceil(', '⌉': ')', '\u2009': ' ', '\u202f': '\u00a0', '\u2002': ' ', '\u2003': ' ', '\u00ad': '' };
+  const STANDIN = { '✓': '√', '✔': '√', '✗': '×', '✘': '×', '≅': '≈', '℄': 'CL', '⁻': '-', '⅓': '1/3', '⅔': '2/3', '⌊': 'floor(', '⌋': ')', '⌈': 'ceil(', '⌉': ')', '\u2009': ' ', '\u202f': '\u00a0', '\u2002': ' ', '\u2003': ' ', '\u00ad': '' };
 
   async function build(model, opt) {
     opt = opt || {};
@@ -273,9 +276,13 @@
     const lite = t => { let h = LITE.get(t); if (h == null) { h = noKx(() => ST.toHTML(t)); LITE.set(t, h); } return h; };
     /* rich text of the model -> runs (the "see" rule of print, SEE1, as shared/report.js) */
     const SEE_BEFORE = /\bsee(?:\s+also)?\s*$/i, SEE_RUN = /^\s*(?:,|;|\/|&|and|or|to|–|-)\s*$/i;
+    /* "φ_fF_nc" reaches the model as φ${}_{fF}$${}_{nc}$ (the app's text took each "_word" whole): a capital that ends a subscript and
+       is followed by another subscript is set on the line, as meant (φ_f F_nc, φ_f R_h F_yf, φ_v V_n). In the PDF only; the model's text
+       and the screen are not changed. */
+    const subFix = t => String(t == null ? '' : t).replace(/\$\{\}_\{([a-z]+)([A-Z])\}\$(?=\$\{\}_\{)/g, (m, a, b) => '${}_{' + a + '}$' + b);
     function rich(text, base) {
       const out = []; let prev = '', seen = false;
-      tokens(text).forEach(tk => {
+      tokens(subFix(text)).forEach(tk => {
         if (tk.k === 'text') { out.push({ ...base, t: clean(tk.t) }); prev = tk.t; return; }
         if (tk.k === 'tab') { out.push({ ...base, t: clean(tk.t) }); prev = ''; seen = false; return; }
         if (tk.k === 'tex') { out.push(...htmlRuns(lite(tk.t), base)); prev = ''; seen = false; return; }
@@ -327,9 +334,30 @@
       let h; try { h = ST.line({ ...s, value: null, unit: '' }, true); } finally { window.katex = K; }
       return String(h).split(/\u0001(\d+)\u0002/).map((x, i) => (i % 2 ? { tex: parts[+x] } : { html: x })).filter(p => p.tex != null || p.html);
     }
-    const eqRuns = (s, base) => { const out = [];
+    /* a TeX part split before its operators at brace depth 0 (+, −, =, ≤, ≥, <, >, ×, ·; never inside { } or \left … \right), so a long
+       substituted line wraps at an operator, the operator starting the next line; [t] when it has no such place */
+    function splitTex(t) {
+      const out = []; let d = 0, a = 0;
+      for (let i = 0; i < t.length; i++) {
+        const c = t[i];
+        if (c === '\\') { const m = /^\\([A-Za-z]+|.)/.exec(t.slice(i)); const w = m ? m[1] : '';
+          if (w === 'left') d++; else if (w === 'right') d--;
+          else if (d === 0 && /^(le|ge|leq|geq|lt|gt|ne|times|cdot|minus)$/.test(w) && i > a && t.slice(a, i).trim()) { out.push(t.slice(a, i)); a = i; }
+          i += m ? m[0].length - 1 : 0; continue; }
+        if (c === '{') { d++; continue; } if (c === '}') { d--; continue; }
+        if (d === 0 && /[+\-=<>]/.test(c) && i > a) { const before = t.slice(a, i).trim(); if (before && !/[+\-=(\[{^_,<>]$/.test(before)) { out.push(t.slice(a, i)); a = i; } }
+      }
+      out.push(t.slice(a));
+      return out.map(x => x.trim()).filter(Boolean);
+    }
+    let eqSplit = 0, eqScaled = 0, eqMinK = 1;
+    const fit = (b, avail) => { if (b.w <= avail) return b; const k = avail / b.w; eqScaled++; eqMinK = Math.min(eqMinK, k); return { ...b, w: b.w * k, asc: b.asc * k, desc: b.desc * k }; };
+    const eqRuns = (s, base, avail) => { const out = [];
       lineParts(s).forEach(p => { if (p.html != null) { out.push(...htmlRuns(p.html, base)); return; }
-        const b = eqBox(p.tex, Z.eq); if (b) out.push({ ...base, box: b }); else out.push(...htmlRuns(lite(p.tex), base)); });
+        let b = eqBox(p.tex, Z.eq); if (!b) { out.push(...htmlRuns(lite(p.tex), base)); return; }
+        if (b.w > avail) { const P = splitTex(p.tex), B = P.length > 1 ? P.map(x => eqBox(x, Z.eq)) : null;
+          if (B && B.every(Boolean)) { eqSplit++; B.forEach((q, i) => { if (i) out.push({ ...base, t: '\u200b' }); out.push({ ...base, box: fit(q, avail) }); }); return; } }
+        out.push({ ...base, box: fit(b, avail) }); });
       return out; };
 
     /* ---------- figures: the figure HTML laid out off screen with the page's styles ---------- */
@@ -341,7 +369,7 @@
     const famOf = cs => (/serif/i.test(cs.fontFamily) && !/sans/i.test(cs.fontFamily) ? FAM.serif : FAM.sans);
     /* a copy of a laid-out SVG with every computed style written as attributes (svg2pdf reads attributes, not the page's style sheets) */
     function inlined(src) {
-      const cp = src.cloneNode(true), A = [src, ...src.querySelectorAll('*')], B = [cp, ...cp.querySelectorAll('*')], drop = [], halo = [];
+      const cp = src.cloneNode(true), A = [src, ...src.querySelectorAll('*')], B = [cp, ...cp.querySelectorAll('*')], drop = [], halo = [], texts = [];
       A.forEach((el, i) => {
         const d = B[i], cs = getComputedStyle(el);
         if (cs.display === 'none' || (cs.visibility === 'hidden' && el !== src) || /^(foreignObject|title|desc|script|style)$/i.test(el.tagName)) { drop.push(d); return; }
@@ -352,9 +380,27 @@
         d.setAttribute('font-family', famOf(cs));
         d.removeAttribute('class'); d.removeAttribute('style');
         if (/^(text|tspan)$/i.test(el.tagName)) { d.setAttribute('font-family', famOf(cs));
-          if (el.tagName.toLowerCase() === 'text' && /^stroke/.test(cs.paintOrder || '') && cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) halo.push(d); }
+          if (el.tagName.toLowerCase() === 'text') { texts.push([el, d]); if (/^stroke/.test(cs.paintOrder || '') && cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) halo.push(d); } }
       });
       drop.forEach(d => d.remove());
+      /* a <text> with <tspan>s (a subscript by baseline-shift, a smaller size): svg2pdf neither shifts the baseline nor always advances past
+         the text before a tspan; each piece becomes its own <text> where the browser laid it out (getStartPositionOfChar) */
+      texts.forEach(([el, d]) => {
+        if (!d.parentNode) return;
+        if (!el.querySelector('tspan')) { d.textContent = clean(d.textContent); return; }
+        const segs = []; let i = 0;
+        const walk = n => { n.childNodes.forEach(c => { if (c.nodeType === 3) { const t = c.nodeValue; if (t.length) segs.push({ t, i, el: c.parentNode }); i += t.length; } else if (c.nodeType === 1 && c.tagName.toLowerCase() === 'tspan') walk(c); }); };
+        walk(el);
+        let pos; try { pos = segs.map(g => el.getStartPositionOfChar(g.i)); } catch (e) { d.textContent = clean(d.textContent); return; }
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); if (d.getAttribute('transform')) g.setAttribute('transform', d.getAttribute('transform'));
+        segs.forEach((sg, k) => { if (!sg.t.trim()) return; const t = d.cloneNode(false), cs = getComputedStyle(sg.el);
+          ['transform', 'x', 'y', 'dx', 'dy', 'text-anchor'].forEach(a => t.removeAttribute(a));
+          t.setAttribute('x', String(pos[k].x)); t.setAttribute('y', String(pos[k].y)); t.setAttribute('text-anchor', 'start'); t.setAttribute('font-size', String(parseFloat(cs.fontSize)));
+          if (sg.el !== el) { t.setAttribute('fill', cs.fill); t.setAttribute('font-weight', parseInt(cs.fontWeight, 10) >= 600 ? 'bold' : 'normal'); }
+          t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = clean(sg.t); g.appendChild(t); });
+        d.parentNode.replaceChild(g, d);
+        const hi = halo.indexOf(d); if (hi >= 0) halo.splice(hi, 1, ...g.children);
+      });
       halo.forEach(d => { const h = d.cloneNode(true); h.setAttribute('fill', d.getAttribute('stroke')); h.setAttribute('stroke-linejoin', 'round'); d.parentNode.insertBefore(h, d); d.setAttribute('stroke', 'none'); });
       const r = src.getBoundingClientRect();
       if (!cp.getAttribute('viewBox')) cp.setAttribute('viewBox', `0 0 ${r.width || 100} ${r.height || 100}`);
@@ -433,9 +479,7 @@
       let rw = runsW(vr); const rmax = W * 0.42; const res = vr.length ? para(vr, Math.min(rw, rmax) + 0.5, 'right') : null; if (res) rw = Math.max(...res.lines.map(l => l.w));
       const lw = W - (res ? rw + RES_GAP : 0);
       const pl = para(lab, lw);
-      const er = eqRuns(s, R('', { z: Z.eq }));
-      // a part wider than the line: scaled to fit
-      er.forEach(r => { if (r.box && r.box.w > lw - IND) { const k = (lw - IND) / r.box.w; r.box = { ...r.box, w: r.box.w * k, asc: r.box.asc * k, desc: r.box.desc * k }; } });
+      const er = eqRuns(s, R('', { z: Z.eq }), lw - IND);   // a part wider than the line: split at its operators, else scaled to fit
       const pe = er.length ? para(er, lw - IND) : null;
       let pn = null;
       if (s.note) { const P = ST.noteParts ? ST.noteParts(s.note) : null, base = R('', { z: 9, s: 'italic', c: C.note });
@@ -458,9 +502,9 @@
       if (anchorId) anchor(b, anchorId, 0);
       return b;
     }
-    const cellObj = c => (c && typeof c === 'object' ? c : { t: c });
-    function tableBlocks(it) {
-      const fz = Z.tbl, PADX = 5, PADY = 2;
+    const cellObj = c => (c && typeof c === 'object' ? c : { t: c }), tableSmall = [];
+    function tableBlocks(it, fz0) {   // fz0: a smaller type, for a table whose longest words do not fit the page at 9.5 pt
+      const fz = fz0 || Z.tbl, PADX = 5 * fz / Z.tbl, PADY = 2;
       const rowsOf = [it.head || [], ...(it.rows || []).map(r => (Array.isArray(r) ? r : r.cells))], cls = [null, ...(it.rows || []).map(r => (Array.isArray(r) ? '' : r.cls || ''))];
       const spanOf = o => Math.max(1, Math.round(+o.span) || 1);
       const ncol = Math.max(1, ...rowsOf.map(r => r.reduce((s, c) => s + spanOf(cellObj(c)), 0)));
@@ -473,7 +517,9 @@
       cells.forEach(r => r.forEach(q => { if (q.sp === 1) { mn[q.col] = Math.max(mn[q.col], q.mn); mx[q.col] = Math.max(mx[q.col], q.mx); } }));
       cells.forEach(r => r.forEach(q => { if (q.sp > 1) { const s0 = mx.slice(q.col, q.col + q.sp).reduce((a, b) => a + b, 0); if (s0 < q.mx) { const k = q.mx / s0; for (let j = q.col; j < q.col + q.sp; j++) mx[j] *= k; } } }));
       const cw = colWidths(mn, mx, W, !!it.wide);
-      if (cw.scale < 1) warnings.push(`a table of ${ncol} columns is narrower than its longest words (${(it.caption || it.title || '').slice(0, 60)}): words broken`);
+      if (cw.scale < 1 && !fz0) return tableBlocks(it, Z.tbl * Math.max(0.65, cw.scale * 0.98));   // the type made smaller (not below 0.65 × 9.5 = 6.2 pt) so the words fit
+      if (cw.scale < 1) warnings.push(`a table of ${ncol} columns does not fit the page even at ${fz.toFixed(1)} pt (${String(it.caption || it.title || (it.head || []).map(c => cellObj(c).t).join(' | ')).slice(0, 90)}): words broken`);
+      if (fz0) tableSmall.push(+fz.toFixed(1));
       const xs = [0]; cw.w.forEach((w, j) => xs.push(xs[j] + w));
       const rowB = (r, ri) => { const L = r.map(q => { const w = xs[q.col + q.sp] - xs[q.col]; const lines = breakLines(q.at, w - 2 * PADX, measure); return { q, w, lines, h: lines.reduce((s, l) => s + l.h, 0) }; });
         return { kind: 'trow', th: ri === 0, cells: L, h: Math.max(...L.map(c => c.h), fz * 1.2) + 2 * PADY, xs, PADX, PADY, cls: cls[ri] }; };
@@ -756,7 +802,7 @@
     prog('save', 1, 1, 'Writing the file…'); await tick();
     const bytes = new Uint8Array(doc.output('arraybuffer'));
     if (miss.size) warnings.push('characters not in the embedded fonts (written as ?): ' + [...miss].join(' '));
-    return { bytes, pages: NP, outline: OL, ms: Date.now() - t0, warnings, equations: nEq, eqErrors: eqErr, eqWhole, glyphs: GLYPHS.size, from: L.from };
+    return { bytes, pages: NP, outline: OL, ms: Date.now() - t0, warnings, equations: nEq, eqErrors: eqErr, eqWhole, glyphs: GLYPHS.size, eqSplit, eqScaled, eqMinK, tableSmall, from: L.from };
   }
   /* jsPDF 2.5.1's outline writes each bookmark to the top of its page and its title as PDFDocEncoding: here (this document only) the
      destination is the heading's place (/XYZ 0 top 0) and the title is UTF-16BE */
@@ -807,9 +853,9 @@
     const bar = box.querySelector('.rp-bar'); if (!bar || bar.querySelector('[data-rpdf="go"]')) return null;
     css();
     const pr = bar.querySelector('[data-rpact="print"]');
-    const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.rpdf = 'go'; btn.textContent = 'Save PDF (preview)';
-    btn.title = 'PROTOTYPE for review: the app writes the report as a PDF itself (bookmarks, contents with page numbers, links), no print dialog. Print report is unchanged.';
-    if (pr) pr.insertAdjacentElement('afterend', btn); else bar.appendChild(btn);
+    const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.rpdf = 'go'; btn.textContent = 'Save PDF'; btn.className = 'primary';
+    btn.title = 'Writes the whole report as a PDF (bookmarks of the sections and subsections, contents with page numbers, "see §" links) and downloads it; no print dialog. Needs an internet connection the first time in a page session (the PDF tools come from cdnjs.cloudflare.com, else cdn.jsdelivr.net).';
+    if (pr) pr.insertAdjacentElement('afterend', btn); else bar.appendChild(btn);   // the bar's last button: where Print report was
     const line = document.createElement('div'); line.className = 'rp-pdfx'; line.hidden = true; line.setAttribute('role', 'status'); line.setAttribute('aria-live', 'polite');
     line.innerHTML = '<span class="rp-pdfx-msg"></span><progress max="1" value="0" hidden></progress><span class="rp-pdfx-dl"></span>';
     bar.appendChild(line);   // inside the sticky bar, on a row of its own: seen wherever the report is scrolled (the #1750 line under the bar scrolls away)
@@ -827,12 +873,13 @@
         say(`PDF written: ${r.pages} pages, ${(r.bytes.length / 1048576).toFixed(1)} MB, ${(r.ms / 1000).toFixed(0)} s. If the download did not start: `);
         dl.innerHTML = `<a href="${r.url}" download="${esc(name)}" data-rpdf="save">Save ${esc(name)}</a>`;
         if (r.warnings.length) line.insertAdjacentHTML('beforeend', `<ul>${r.warnings.slice(0, 12).map(w => `<li>${esc(w)}</li>`).join('')}${r.warnings.length > 12 ? `<li>… and ${r.warnings.length - 12} more</li>` : ''}</ul>`);
-        line.dataset.result = JSON.stringify({ pages: r.pages, bytes: r.bytes.length, ms: r.ms, warnings: r.warnings.length, equations: r.equations, eqErrors: r.eqErrors, from: r.from, name });
+        line.dataset.result = JSON.stringify({ tableSmall: r.tableSmall, pages: r.pages, bytes: r.bytes.length, ms: r.ms, warnings: r.warnings.length, equations: r.equations, eqErrors: r.eqErrors, eqSplit: r.eqSplit, eqScaled: r.eqScaled, eqMinK: r.eqMinK, from: r.from, name });
       } catch (e) {
         bar2.hidden = true;
         const m = String(e && e.message || e);
-        say(`PDF not written: ${esc(m)}.${/load|answer/.test(m) ? ' The PDF libraries come from cdnjs.cloudflare.com (else cdn.jsdelivr.net): this needs an internet connection, and those sites must not be blocked.' : ''}`, true);
-        if (window.console) console.warn('Save PDF (preview)', e);
+        if (e && e.cdn) say(`<div>PDF not written: the PDF tools could not be loaded from the internet (${esc(m)}).</div><div style="font-weight:700">What to do: check the internet connection, or ask IT to let cdnjs.cloudflare.com and cdn.jsdelivr.net through the firewall / web filter. Then click Save PDF again.</div>`, true);
+        else say(`PDF not written: ${esc(m)}.`, true);
+        if (window.console) console.warn('Save PDF', e);
       } finally { busy = false; btn.disabled = false; }
     }
     btn.addEventListener('click', () => { run().catch(e => say('PDF not written: ' + esc(e && e.message || e), true)); });

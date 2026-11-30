@@ -34,7 +34,6 @@
     "cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js": "pdfjs-dist@3.11.174/build/pdf.worker.min.js",
     "cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js": "pdfjs-dist@3.11.174/build/pdf.min.js",
     "cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js": "pdfjs-dist@3.11.174/build/pdf.worker.min.js",
-    "unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js": "pdf-lib@1.17.1/dist/pdf-lib.min.js",
     "cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js": "xlsx@0.18.5/dist/xlsx.full.min.js",
     "cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js": "mathjax@3.2.2/es5/tex-chtml.js",
     "cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js": "mathjax@3.2.2/es5/tex-svg.js",
@@ -72,9 +71,8 @@
     "leaflet@1.9.4": { "npm": "leaflet@1.9.4", "license": "BSD-2-Clause", "used_by": ["Bridge Geometry.html", "apps/crane-pick/index.html (unpkg, the same URLs)"], "note": "dist/leaflet.js, leaflet.css, images/" },
     "proj4@2.11.0": { "npm": "proj4@2.11.0", "license": "MIT", "used_by": ["Bridge Geometry.html", "apps/crane-pick/index.html (cdnjs, the same URL)"], "note": "dist/proj4.js (cdnjs proj4js/2.11.0/proj4.js)" },
     "exceljs@4.4.0": { "npm": "exceljs@4.4.0", "license": "MIT", "used_by": ["ASCE7-16 Load Generator.html", "Steel Beam Design - AISC 15th.html"] },
-    "pdfjs-dist@3.11.174": { "npm": "pdfjs-dist@3.11.174", "license": "Apache-2.0", "used_by": ["BasePlateAnchorDesigner.html (jsDelivr)", "Pile Designer.html (cdnjs pdf.js)", "apps/crane-pick/index.html (jsDelivr, loaded on the first PDF)", "shared/pdf-bookmarks.js (cdnjs pdf.js, loaded on first use: Steel Bridge and PS Bridge Report tabs)"], "note": "build/pdf.min.js and pdf.worker.min.js" },
-    "pdf-lib@1.17.1": { "npm": "pdf-lib@1.17.1", "license": "MIT", "used_by": ["shared/pdf-bookmarks.js (unpkg, loaded on first use: Steel Bridge and PS Bridge Report tabs)"], "note": "dist/pdf-lib.min.js (sha256 0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f) and LICENSE.md" },
-    "jspdf@2.5.1": { "npm": "jspdf@2.5.1", "license": "MIT", "used_by": ["shared/report-pdf.js (cdnjs, else jsDelivr; loaded on the first Save PDF (preview): Steel Bridge Report tab)"], "note": "dist/jspdf.umd.min.js and LICENSE" },
+    "pdfjs-dist@3.11.174": { "npm": "pdfjs-dist@3.11.174", "license": "Apache-2.0", "used_by": ["BasePlateAnchorDesigner.html (jsDelivr)", "Pile Designer.html (cdnjs pdf.js)", "apps/crane-pick/index.html (jsDelivr, loaded on the first PDF)"], "note": "build/pdf.min.js and pdf.worker.min.js" },
+    "jspdf@2.5.1": { "npm": "jspdf@2.5.1", "license": "MIT", "used_by": ["shared/report-pdf.js (cdnjs, else jsDelivr; loaded on the first Save PDF: Steel Bridge and PS Bridge Report tabs)"], "note": "dist/jspdf.umd.min.js and LICENSE" },
     "svg2pdf.js@2.2.3": { "npm": "svg2pdf.js@2.2.3", "license": "MIT", "used_by": ["shared/report-pdf.js (cdnjs, else jsDelivr; loaded on first use)"], "note": "dist/svg2pdf.umd.min.js and LICENSE" },
     "xlsx@0.18.5": { "npm": "xlsx@0.18.5", "license": "Apache-2.0", "used_by": ["Bridge Substructure Loading.html / Gusset Plate Rating.html (cdnjs xlsx.full.min.js)"] }
   }
