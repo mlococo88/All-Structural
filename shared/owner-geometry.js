@@ -256,7 +256,8 @@
   }
   function deckMass(r, G, C) {
     const D = G.deck || {}; if (!D.cip || !(+D.ts > 0)) return; const n = C.n, B = (G.bays || []).filter(fin); if (!B.length) return;
-    const tab = has(G, ['steel-i']) ? 'steel' : 'nebt', S = Math.max(...B), T = mdDeck(tab, S);
+    const steel = has(G, ['steel-i']); if (!steel && !has(G, ['ps-box-spread']) && !(G.fams || []).includes('nebt')) return;   // Dwg. 7.2.2: NEBT and the 36 / 48 in box beams only
+    const tab = steel ? 'steel' : 'nebt', S = Math.max(...B), T = mdDeck(tab, S);
     if (!T) { C.w.add({ id: 'md.deck', label: `Largest beam spacing S = ${n(S, 2)} ft is outside the Part II deck tables (5 ft to 15 ft)`, sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 2, ref: C.ref, note: 'The deck is designed by AASHTO LRFD 9.7.3 (Table A4-1 moments), not by the tables (3.5.2.1).' });
       C.adv('md.deck', `Largest beam spacing ${n(S, 2)} ft is outside the Part II deck tables (5 ft to 15 ft): design the deck slab by AASHTO 9.7.3 (${C.cite}).`, C.pre + 'md.deck'); return; }
     const t = +D.ts, warn = t < T.t - 1e-9;

@@ -48,6 +48,9 @@
                       2026-11-23 (PL-A), optional within it: ped (psf, the pedestrian live load of AASHTO LRFD 10th Ed. 3.6.1.6 on the
                       sidewalks wider than 2.0 ft; absent, blank or 0 = none: no result changes) and extra[i].cat 'UT' (a utility line
                       load, DW) (engine/bridge-dl.js, engine/pl.js).
+                      2026-11-30 (OGW), optional within it: curbW, curbH (in; absent or blank = 6 in: the sidewalk curb width of the owner
+                      sidewalk width warnings and the approach curb height of the CTDOT curb advisory) and ctState ('yes' | 'no'; absent = yes:
+                      CTDOT State-maintained highway with 2 or more lanes) (engine/ownergeo.js, shared/owner-geometry.js; warnings only).
                       2026-11-23 (UT-N), optional within it: extra[i].cat 'UTN' (a utility on the noncomposite section, DW load factors)
                       and 'UF' (the future utility allowance, noncomposite, γ 1.25 / 0), the Steel Bridge app's UT and UF
                       (engine/bridge-dl.js, engine/ut.js). 'UT' stays the composite utility of PL-A. Absent = as before.
@@ -157,6 +160,10 @@
     if (Number.isInteger(x.nb) && x.nb >= 1 && B.length !== x.nb - 1) E('xs.bays', `Enter ${x.nb - 1} girder spacing${x.nb - 1 === 1 ? '' : 's'} (one per bay) for ${x.nb} girders.`);
     B.forEach((v, i) => pos(v, `xs.bays.${i}`, `Bay ${i + 1} spacing`));
     nn(x.ohL, 'xs.ohL', 'Left overhang'); nn(x.ohR, 'xs.ohR', 'Right overhang');
+    { const q = x.dl && typeof x.dl === 'object' ? x.dl : {}, blank = v => v == null || v === '';   // OGW (2026-11-30): optional owner geometry settings
+      if (!blank(q.curbW) && !(isNum(q.curbW) && q.curbW >= 0)) E('xs.dl.curbW', 'Sidewalk curb width (owner width checks) must be zero or positive, or blank (6 in).');
+      if (!blank(q.curbH) && !(isNum(q.curbH) && q.curbH > 0)) E('xs.dl.curbH', 'Approach curb height (CTDOT curb check) must be positive, or blank (6 in).');
+      if (q.ctState != null && !['yes', 'no'].includes(q.ctState)) E('xs.dl.ctState', 'State-maintained highway, 2 or more lanes: yes or no.'); }
     // 2026-11-14 (equal spacing, the Steel Bridge app's EQSP): optional xs.spMode / xs.Wcc; absent = individual bays (as before)
     if (x.spMode != null && !['individual', 'equal'].includes(x.spMode)) E('xs.spMode', 'Girder spacing: choose individual spacings or equal spacing.');
     if (x.spMode === 'equal') { pos(x.Wcc, 'xs.Wcc', 'Exterior girder spacing W_cc (℄ to ℄ of the exterior girders)'); if (Number.isInteger(x.nb) && x.nb < 2) E('xs.spMode', 'Equal spacing needs 2 girders or more.'); }

@@ -85,6 +85,15 @@
     const isMin = age || (Object.is(c.r, c.lim / c.v) && !Object.is(c.r, c.v / c.lim));   // the engine's ratio for a minimum is limit / value (the age: a minimum, r = 90 / t_d)
     return `<br>${sym} = ${ev('v', dv)} ${u}; governing ${isMin ? 'minimum' : 'maximum'} ${ev('lim', dv)} ${u}; ratio = ${isMin ? `${ev('lim', dv)} / ${ev('v', dv)}` : `${ev('v', dv)} / ${ev('lim', dv)}`} = <b>${ev('r', 3)}</b> ${c.pass ? 'PASS' : '<b style="color:var(--fail)">FAIL</b>'} (check summary: Owner limits)`;
   }
+  /* geoRules(P, o) (OGW, 2026-11-30): the owner's geometry rules (shared/owner-geometry.js; the frozen engine's own table is not touched), one row
+     each with what this project gets (engine/ownergeo.js check): Warning (geometry), never a check; rows own-rule-og-<id>. '' for AASHTO. */
+  function geoRules(P, o) {
+    const SGm = window.SharedOwnerGeometry, G = window.PSBOwnerGeo; if (!SGm || !G || !SGm.rules(o).length) return '';
+    let R = null; try { R = G.check(P); } catch (e) { R = null; }
+    const cell = r => { const it = R ? R.items.filter(q => q.rule === r.id) : []; return it.length ? it.map(q => `<b>${q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}`).join('<br>') : R ? 'No warning for this project' : '—'; };
+    return `<p class="note"><b>Geometry rules</b> (${esc(SGm.EDITION[o])}): warnings only, never a check, not in the check summary (shared with the Steel Bridge app; worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a>, card "Owner geometry warnings").</p>
+      <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">This project</th></tr></thead><tbody>${SGm.rules(o).map(r => `<tr id="own-rule-og-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}${r.pending ? ` <i>(Decision pending engineer review: ${esc(r.pending)}.)</i>` : ''}</td><td class="lft">Warning (geometry)</td><td class="lft">${cell(r)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
   function ownerCard(P, R) {
     const P_ = PB(), b = P.base, o = P_.ownerOf(b), ow = P_.OWN_RULES.owners[o] || {}, rules = P_.ownRules(o);
     let inp = null; try { inp = D().inputs(P); } catch (e) { inp = b; }
@@ -107,7 +116,7 @@
     const own = card('owner', 'Owner (DOT)', 'load modifiers and owner rules', `<div class="fRow"><label for="i_base.owner" title="The bridge owner's rules on top of AASHTO LRFD 10th Ed. Changing the owner sets each input still at its default to the new owner's default; values you entered are kept.">Owner</label>
       <select id="i_base.owner" data-path="base.owner" data-kind="owner">${P_.OWN_LIST.slice().reverse().map(k => `<option value="${k}"${k === o ? ' selected' : ''}>${k === 'AASHTO' ? 'AASHTO (no owner rules)' : `${k} (${esc(P_.OWN_RULES.owners[k].short)})`}</option>`).join('')}</select></div>
       ${rows}<p class="note">${esc(ow.manual || o)}${o !== 'AASHTO' ? ` (AASHTO LRFD ${esc(ow.aashto || '')} basis). ${esc(P_.OWN_RULES.note)}` : ': every input, factor and check is the tool\'s own.'} Strength I load modifier η = η<sub>D</sub>·η<sub>R</sub>·η<sub>I</sub> = ${fmt(OL.etaD, 2)} × ${fmt(OL.etaR, 2)} × ${fmt(OL.etaI, 2)} = <b>${fmt(OL.eta, 4)}</b>${rM ? `; LL+IM × <b>${fmt(OL.mLL, 2)}</b>` : ''} (worked on the Loads &amp; LLDF output tab).</p>
-      ${rules.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">Applied here</th></tr></thead><tbody>${rules.map(r => `<tr id="own-rule-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}</td><td class="lft">${esc(K[r.kind] || r.kind)}</td><td class="lft">${applied(r)}</td></tr>`).join('')}</tbody></table></div>` : ''}`);
+      ${rules.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">Applied here</th></tr></thead><tbody>${rules.map(r => `<tr id="own-rule-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}</td><td class="lft">${esc(K[r.kind] || r.kind)}</td><td class="lft">${applied(r)}</td></tr>`).join('')}</tbody></table></div>` : ''}${geoRules(P, o)}`);
     return own;
   }
   /* the Project tab's assumptions (engineer rule: every assumption is a note in its tab and in the Report) */
