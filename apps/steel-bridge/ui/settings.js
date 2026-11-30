@@ -47,8 +47,10 @@
     { k: 'ownerRules.eta.D', l: 'Nonductile components (η<sub>D</sub>)', w: 'when the owner asks it', b: 'The answer describes this bridge.' },
     { k: 'ownerRules.eta.R', l: 'Nonredundant (η<sub>R</sub>)', w: 'when the owner asks it', b: 'The answer describes this bridge.' },
     { k: 'ownerRules.eta.I', l: 'Operational importance (η<sub>I</sub>)', w: 'when the owner asks it', b: 'The answer describes this bridge.' }]);
-  add('own', 'Owner geometry warnings', 'xsec', [   // OGW (2026-11-30, engineer): the curb width of the RIDOT 2.2.1.7 sidewalk width warning
-    { k: 'xs.sidewalks.curbW', l: 'Sidewalk curb width (owner width check)', b: 'Also on the Cross-section tab with the sidewalks.' }]);
+  add('own', 'Owner geometry warnings', 'xsec', [   // OGW (2026-11-30, engineer): the settings of the owner geometry warnings (shared/owner-geometry.js)
+    { k: 'xs.sidewalks.curbW', l: 'Sidewalk curb width (owner width checks)', b: 'Also on the Cross-section tab with the sidewalks.' },
+    { k: 'xs.sidewalks.curbH', l: 'Approach curb height (CTDOT curb check)', b: 'Also on the Cross-section tab with the sidewalks.' },
+    { k: 'xs.ctState', l: 'State-maintained highway, 2 or more lanes (CTDOT 28 ft roadway)', w: 'when the owner is CTDOT', b: 'Describes this bridge; also on the Cross-section tab (Owner geometry warnings card).' }]);
   add('mat', 'Deck concrete', 'mat', [
     { k: 'materials.concrete.fc', l: 'f′<sub>c</sub>', b: 'An office standard, but one bridge can call for a different strength.' },
     { k: 'materials.concrete.wc', l: 'w<sub>c</sub>' }, { k: 'materials.concrete.wcE', l: 'w<sub>c</sub> for E<sub>c</sub> only' },

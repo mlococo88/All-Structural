@@ -787,13 +787,15 @@
     const dfNote = DF ? note(`Note (informational, not in the verdict): ${DF.flagged ? 'below optional AASHTO depth guidance' : 'meets the optional AASHTO depth guidance'} (Art. 2.5.2.6.3, Table 2.5.2.6.3-1; optional criteria, e.g. clearance-limited structures may be shallower) [[dg.${DF.comp ? 'O' : 'I'}]].`) : null;
     const dfSub = DF ? sub('depth', 'Span-to-depth guidance (informational; Art. 2.5.2.6.3, optional criteria)', [note(DF.text.replace(/≤/g, '$\\le$').replace(/ > /g, ' $>$ ')),
       note('Optional criteria: they apply where the owner invokes span-to-depth controls (2.5.2.6.3); a structure may be shallower, e.g. where clearance limits the depth. Shown for information: not a check, not counted in any ratio, status or verdict.'), steps('', DF.steps)]) : null;
-    // OGW (2026-11-30): the owner's geometry warnings (RIDOT BDM 9.4.1.4, 2.2.1.7; engine/ownergeo.js): warnings only, not in any ratio, status or verdict
+    // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js through engine/ownergeo.js): warnings only, not in any ratio, status or verdict
     let OG = null; try { OG = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(B.P) : null; } catch (e) { OG = null; }
-    const ogNote = OG && OG.warns.length ? note(`Owner geometry warnings (RIDOT BDM, April 2026; warnings only, not in the verdict): ${OG.warns.map(q => `${q.text} [[${q.step}]]`).join(' ')}`, true) : null;
-    const ogSub = OG ? sub('og', 'Owner geometry warnings (RIDOT BDM, April 2026, 9.4.1.4 and 2.2.1.7; warnings only)', [
-      note(OG.warns.length ? `${OG.warns.length} warning${OG.warns.length > 1 ? 's' : ''}: ${OG.warns.map(q => `${q.text} [[${q.step}]]`).join(' ')}` : 'No owner geometry warning.', !!OG.warns.length),
+    const ogTxt = q => `${q.level === 'warning' ? 'Warning' : 'Advisory'}: ${q.text}${q.step ? ` [[${q.step}]]` : ''}`;
+    const ogNote = OG && OG.items.length ? note(`Owner geometry warnings (${OG.edition}; not in the verdict): ${OG.items.map(ogTxt).join(' ')}`, !!OG.warns.length) : null;
+    const ogSub = OG ? sub('og', `Owner geometry warnings (${OG.edition}; warnings only)`, [
+      note(OG.items.length ? OG.items.map(ogTxt).join(' ') : 'No owner geometry warning.', !!OG.warns.length),
       ...OG.notes.map(t => note(t)),
-      note('Warnings only (engineer\'s decision 2026-11-30): not a check, not counted in any ratio, status or verdict. Overhang (9.4.1.4): against the least of the fascia girder depth d (steel depth D + t_ft + t_fb of the plate girder on the edge line, its shallowest segment), half the next girder spacing and 4 ft (3 ft where d < 5 ft), and o/d against 0.6. Widths (2.2.1.7): the sidewalk clear width without the curb, and the shoulder derived from N_L design lanes of 12 ft (which may differ from the striping). Entered and shown on the Cross-section input tab (card "Owner geometry warnings").'),
+      tbl(['Article', 'Rule (paraphrase)'], window.SharedOwnerGeometry.rules(OG.owner).map(r => [window.SharedOwnerGeometry.cite(r), r.text + (r.pending ? ` (Decision pending engineer review: ${r.pending}.)` : '')])),
+      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status or verdict. The fascia girder depth d = D + t_ft + t_fb of the plate girder on the edge line (its shallowest segment). Entered and shown on the Cross-section input tab (card "Owner geometry warnings").'),
       steps('', OG.steps)]) : null;
     return { title: 'Summary of governing ratios', subs: [{ key: 'sum.gov', ...sub('gov', `${gLn(B)}: governing demand / capacity of each check group`, [ 
       apNote,
