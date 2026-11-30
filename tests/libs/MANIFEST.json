@@ -36,7 +36,12 @@
     "cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js": "pdfjs-dist@3.11.174/build/pdf.worker.min.js",
     "unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js": "pdf-lib@1.17.1/dist/pdf-lib.min.js",
     "cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js": "xlsx@0.18.5/dist/xlsx.full.min.js",
-    "cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js": "mathjax@3.2.2/es5/tex-chtml.js"
+    "cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js": "mathjax@3.2.2/es5/tex-chtml.js",
+    "cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js": "mathjax@3.2.2/es5/tex-svg.js",
+    "cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js": "jspdf@2.5.1/dist/jspdf.umd.min.js",
+    "cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js": "jspdf@2.5.1/dist/jspdf.umd.min.js",
+    "cdnjs.cloudflare.com/ajax/libs/svg2pdf.js/2.2.3/svg2pdf.umd.min.js": "svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js",
+    "cdn.jsdelivr.net/npm/svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js": "svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js"
   },
   "prefixes": {
     "cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/fonts/": "katex@0.16.9/dist/fonts/",
@@ -52,7 +57,7 @@
     "plotly.js@2.26.0": { "npm": "plotly.js-dist-min@2.26.0", "license": "MIT", "used_by": ["index.html"] },
     "plotly.js@2.27.0": { "npm": "plotly.js-dist-min@2.27.0", "license": "MIT", "used_by": ["psbeam.html", "stgirder.html", "archive/Steel Bridge Design (archived 2026-11-19).html (was Steel Bridge Beam Modules.html) (and its Preliminary sizing page)", "Stone Masonry Arch Load Rating.html (cdn.plot.ly)", "ACI Rebar Development Length.html, Concrete Beam Capacity.html (jsDelivr plotly.js-dist-min)"] },
     "three@0.128.0": { "npm": "three@0.128.0", "license": "MIT", "used_by": ["index.html (r128)", "archive/Steel Bridge Design (archived 2026-11-19).html (was Steel Bridge Beam Modules.html) (r128 + OrbitControls)", "apps/steel-bridge/index.html (r128 + OrbitControls, 3D view)", "Light Pole and Sign Post.html (r128 via cdnjs, sign 3D view)", "abutment_calculator.html (unpkg, with CSS2DRenderer)", "apps/crane-pick (r128 via cdnjs + OrbitControls via jsDelivr, loaded by ui/view3d.js when the 3D view opens)"], "note": "build/three.min.js, examples/js/controls/OrbitControls.js, examples/js/renderers/CSS2DRenderer.js; also served for the jsDelivr build URL and the unpkg URLs (abutment_calculator.html)" },
-    "mathjax@3.2.2": { "npm": "mathjax@3.2.2", "license": "Apache-2.0", "used_by": ["archive/Steel Bridge Design (archived 2026-11-19).html (was Steel Bridge Beam Modules.html) (and its Preliminary sizing page)", "Retaining Wall Designer.html (es5/tex-chtml.js with its woff-v2 fonts)"] },
+    "mathjax@3.2.2": { "npm": "mathjax@3.2.2", "license": "Apache-2.0", "used_by": ["archive/Steel Bridge Design (archived 2026-11-19).html (was Steel Bridge Beam Modules.html) (and its Preliminary sizing page)", "Retaining Wall Designer.html (es5/tex-chtml.js with its woff-v2 fonts)", "shared/report-pdf.js (es5/tex-svg.js via cdnjs, else jsDelivr; the PDF's equations, loaded on first use)"] },
     "katex@0.16.9": { "npm": "katex@0.16.9", "license": "MIT", "used_by": ["index.html", "psbeam.html", "stgirder.html", "Light Pole and Sign Post.html (jsDelivr URLs)"], "note": "woff2 fonts only; dist/contrib/auto-render.min.js from the same npm package" },
     "chart.js@4.4.1": { "npm": "chart.js@4.4.1", "license": "MIT", "used_by": ["index.html"] },
     "plotly.js@2.35.2": { "npm": "plotly.js-dist-min@2.35.2", "license": "MIT", "used_by": ["Spread Footing.html", "abutment_calculator.html", "elastomeric_design_module.html", "ASCE7-16 Load Generator.html", "Retaining Wall Designer.html (incl. its cdnjs / jsDelivr fallbacks)"] },
@@ -69,6 +74,8 @@
     "exceljs@4.4.0": { "npm": "exceljs@4.4.0", "license": "MIT", "used_by": ["ASCE7-16 Load Generator.html", "Steel Beam Design - AISC 15th.html"] },
     "pdfjs-dist@3.11.174": { "npm": "pdfjs-dist@3.11.174", "license": "Apache-2.0", "used_by": ["BasePlateAnchorDesigner.html (jsDelivr)", "Pile Designer.html (cdnjs pdf.js)", "apps/crane-pick/index.html (jsDelivr, loaded on the first PDF)", "shared/pdf-bookmarks.js (cdnjs pdf.js, loaded on first use: Steel Bridge and PS Bridge Report tabs)"], "note": "build/pdf.min.js and pdf.worker.min.js" },
     "pdf-lib@1.17.1": { "npm": "pdf-lib@1.17.1", "license": "MIT", "used_by": ["shared/pdf-bookmarks.js (unpkg, loaded on first use: Steel Bridge and PS Bridge Report tabs)"], "note": "dist/pdf-lib.min.js (sha256 0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f) and LICENSE.md" },
+    "jspdf@2.5.1": { "npm": "jspdf@2.5.1", "license": "MIT", "used_by": ["shared/report-pdf.js (cdnjs, else jsDelivr; loaded on the first Save PDF (preview): Steel Bridge Report tab)"], "note": "dist/jspdf.umd.min.js and LICENSE" },
+    "svg2pdf.js@2.2.3": { "npm": "svg2pdf.js@2.2.3", "license": "MIT", "used_by": ["shared/report-pdf.js (cdnjs, else jsDelivr; loaded on first use)"], "note": "dist/svg2pdf.umd.min.js and LICENSE" },
     "xlsx@0.18.5": { "npm": "xlsx@0.18.5", "license": "Apache-2.0", "used_by": ["Bridge Substructure Loading.html / Gusset Plate Rating.html (cdnjs xlsx.full.min.js)"] }
   }
 }

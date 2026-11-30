@@ -60,6 +60,11 @@ node tests/smoke/steel-bridge-report.mjs
 # the outline checked with pdf.js (top level = the § sections, targets); worker refused on file:// -> main-thread fake worker. Node test: node tests/engine/run.mjs pdf-bookmarks
 node tests/smoke/pdf-bookmarks.mjs [--app steel|ps] [--keep <dir>]
 
+# "Save PDF (preview)" on the Steel Bridge Report tab (shared/report-pdf.js, PROTOTYPE 2026-11-30): CDNs refused -> red message in the sticky bar;
+# the PDF written (download "<project>-report.pdf"): outline = the § sections, Contents page numbers, internal links, embedded fonts, every number
+# of the report's text and figures in the PDF's text. Node test: node tests/engine/run.mjs report-pdf
+node tests/smoke/report-pdf.mjs [--keep <dir>]
+
 # Steel Bridge Report fixes (SBRF, 2026-11-25): a made-up 10-girder bridge with a mountable sidewalk and two girder types; the girder-type
 # bar on the screen and not printed, "Type: <label> on line G6", the b_eff note, bracketed substitutions, Z_r once; 0 console / KaTeX
 # errors, 0 unresolved § links. Engine test: node tests/engine/run.mjs sb-report-fixes (every worked step's substitution scanned)

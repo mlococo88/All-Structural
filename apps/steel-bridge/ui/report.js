@@ -106,6 +106,7 @@
       <button type="button" id="rp_build"${built ? '' : ' class="primary"'}>${built ? 'Rebuild' : 'Build report'}</button>`;
   }
 
+  const pdfName = ctx => `${((ctx.base || ctx.P).project || {}).name || 'steel-bridge'}-report`;   // PDFX: "<project>-report.pdf"
   function render(host, ctx) {
     const o = ctx.opts || {}; if (o.detail !== 'all') o.detail = 'gov'; if (o.scope !== 'all') o.scope = 'girder';
     if (o.scope === 'all') return renderAll(host, ctx);
@@ -143,6 +144,7 @@
     wire();
     if (window.SBDReportReview) window.SBDReportReview.attach(box, ctx);   // review tools (ui/rpreview.js, 2026-11-19): contents sidebar, markup, reviewed copy
     if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28): "Add bookmarks to a saved PDF…" (display only)
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30, PROTOTYPE): "Save PDF (preview)" (display only)
   }
 
   /* ---------- every girder ---------- */
@@ -168,6 +170,7 @@
     wire();
     if (window.SBDReportReview) window.SBDReportReview.attach(box, ctx);   // review tools (ui/rpreview.js)
     if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28)
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30, PROTOTYPE)
   }
   /* one girder after the other, one per timer tick (the page stays responsive and shows the progress); a girder whose rows are kept
      for this project state is not run again */
