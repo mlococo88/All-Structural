@@ -224,5 +224,7 @@ test('Display only: the governing rows and ratios of the report are not changed 
   assert.equal(JSON.stringify(B.flex.rows.map(q => q.checks.map(c => [c.id, c.ratio]))), before);
   // the built-in example's governing values (recorded before this change): GS7 1.229 at the pier, Inventory RF 0.61, LL deflection 0.334
   const top = Math.max(...Md.gov.filter(q => q.rf == null && isFinite(q.r)).map(q => q.r)), low = Math.min(...Md.gov.filter(q => q.rf != null).map(q => q.rf));
-  near(top, 1.229, 0.0005); near(low, 0.61, 0.005); near(Md.gov.find(q => /SA3/.test(q.check)).r, 0.334, 0.0005);
+  // LL deflection: 0.334 before BEFF-2 (engineer's decision 2026-11-30): G1 and G5 have no girder type and take their own 96 in (not 114 in)
+  // in the 2.5.2.6.2 bridge stiffness, 0.3336 -> 0.3388 (sb-beff.test.mjs BEFF-2)
+  near(top, 1.229, 0.0005); near(low, 0.61, 0.005); near(Md.gov.find(q => /SA3/.test(q.check)).r, 0.3388, 0.0005);
 });

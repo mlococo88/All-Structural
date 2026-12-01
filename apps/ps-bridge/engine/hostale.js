@@ -15,6 +15,8 @@
    NOMCT (2026-11-25, engineer's request "no MCT input or output"): the capacity send, the MCT demands received and the MCT geometry changes
    are removed (their channels, the capacity sig, mctState, geoState). A record P.handoffs.sent.capacity saved before is kept in the
    project as it is, and no longer shown.
+   PSX (2026-12-01, engineer: remove the section-properties send, consistent with NOMCT; LL & DL Distribution no longer reads it): the
+   psSection channel removed the same way: a record P.handoffs.sent.psSection saved before is kept in the project and no longer shown.
    A project without the record (every project saved before) is "unknown" on that channel: no banner (the card says nothing was sent /
    loaded from this project yet, or before the record was kept). */
 (function () {
@@ -28,7 +30,6 @@
 
   /* the channels: id -> { ch (the bridgeSuite.v1 channel), dir, label, to / from (the banner text), cell (per girder type and line) } */
   const CH = {
-    psSection: { ch: 'psSection', dir: 'out', label: 'Girder section', to: 'LL & DL', cell: true },
     lldfGeom: { ch: 'lldfGeom', dir: 'out', label: 'Girder geometry', to: 'LL & DL', cell: true },
     superReactions: { ch: 'superReactions', dir: 'out', label: 'Reactions of the girder line', to: 'Substructure Loading', cell: true },
     superReactionsAll: { ch: 'superReactions', dir: 'out', label: 'Reactions of every girder line', to: 'Substructure Loading' },
@@ -39,7 +40,7 @@
     dlLoads: { ch: 'dlLoads', dir: 'in', label: 'Dead loads DC2 / DW', from: 'the LLDF tool' },
     projectMetaIn: { ch: 'projectMeta', dir: 'in', label: 'Shared project info', from: 'another tool', rec: 'projectMeta' }
   };
-  const OUT_IDS = ['psSection', 'lldfGeom', 'superReactions', 'superReactionsAll', 'superGeometry', 'bearingLoads', 'projectMeta'];
+  const OUT_IDS = ['lldfGeom', 'superReactions', 'superReactionsAll', 'superGeometry', 'bearingLoads', 'projectMeta'];
   const IN_IDS = ['lldf', 'dlLoads', 'projectMetaIn'];
 
   const { sentOf, loadedOf, setSent, setLoaded, carrySent, outState, inState } = W.SharedHandoffStale;
@@ -64,7 +65,6 @@
   function cellSig(H, id, inp, R) {
     try {
       if (!inp || !R || R.error) return null;
-      if (id === 'psSection') return sig(H.psSection(inp, R, ''));
       if (id === 'lldfGeom') { const b = H.lldfGeom(inp, R, ''); return b.error ? null : sig(b.payload); }
       if (id === 'superReactions') { const b = H.srPayload(inp, R); return !b || b.error || !b.payload ? null : sig(b.payload); }
     } catch (e) { return null; }

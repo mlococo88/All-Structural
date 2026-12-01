@@ -163,7 +163,7 @@ test('removed: the MCT demands / geometry-change receivers, the capacity send, "
   ['capacity', 'CAP_BASIS', 'mctPending', 'mctDescribe', 'mctPlan', 'geomPending', 'MCT_K', 'MCT_VERSION'].forEach(k => assert.equal(H[k], undefined, k));
   ['mctState', 'geoState', 'capSig'].forEach(k => assert.equal(S[k], undefined, k));
   ['capacity', 'mct', 'geometryChanges'].forEach(k => { assert.equal(S.CH[k], undefined, k); assert.ok(!S.OUT_IDS.includes(k) && !S.IN_IDS.includes(k), k); });
-  assert.equal(S.CH.psSection.to, 'LL & DL');
+  assert.equal(S.CH.psSection, undefined, 'PSX (2026-12-01): the psSection send removed'); assert.ok(!S.OUT_IDS.includes('psSection'));
   const U = W.PSBHandoffUI; ['mctBanner', 'onMct', 'mctLoad'].forEach(k => assert.equal(U[k], undefined, k)); assert.equal(typeof U.onBar, 'function');
   assert.equal(fs.existsSync(path.join(APP, 'ui/mctnav.js')), false, 'ui/mctnav.js deleted');
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
@@ -198,5 +198,5 @@ test('no user-visible MCT / MIDAS text: the Report, the input checks, the Demand
   }
   assert.ok(nRep >= 10, 'reports built: ' + nRep);
   const hc = W.PSBHandoffUI.card(M.newProject(), null);
-  assert.ok(/Send section properties to LL &amp; DL/.test(hc) && !/data-ho="capSend"/.test(hc), 'psSection kept and named for LL & DL only; no capacity send');
+  assert.ok(!/Send section properties|data-ho="secSend"|data-ho="secExport"/.test(hc) && !/data-ho="capSend"/.test(hc), 'PSX: no section-properties send; no capacity send');
 });
