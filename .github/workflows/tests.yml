@@ -118,9 +118,7 @@ jobs:
           for f in $FILES; do
             t0=$(date +%s)
             echo "::group::$f"
-            a=$(node .github/ci/shards.mjs args "$f")   # usually none
-            [ -n "$a" ] && echo "arguments: $a"
-            timeout 1500 node "tests/smoke/$f" $a 2>&1; e=$?
+            timeout 1500 node "tests/smoke/$f" 2>&1; e=$?
             echo "::endgroup::"
             dt=$(( $(date +%s) - t0 ))
             if [ $e -eq 0 ]; then r=OK; else r=BAD; bad=$((bad + 1)); echo "::error title=smoke failed::$f exit $e"; fi
