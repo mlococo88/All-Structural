@@ -2447,7 +2447,7 @@ function IxHoLLDF({cfg,set}) {
   const dfShear  = R.dfShear!=null ? +R.dfShear : null;
   const lldfFeed = useMemo(()=>lldfResolveMCT(),
     [appLockTick, lldfTick, R.llFactors, R.dfShear, R.dfNeg]);
-  const lldfChanLocked = !!(BL&&BL.isLocked('lldf'));
+  const lldfChanLocked = false;   // MCNL (2026-12-01): LL & DL Distribution is disconnected; its lock is not followed here (the stored lock key is left as it is)
   // Locked means the numbers below are already the published ones. Unlocked and
   // matching means the engineer typed the same thing. Unlocked and different is
   // the case worth shouting about: two g values for one girder, no warning.
@@ -2510,9 +2510,7 @@ function IxHoLLDF({cfg,set}) {
               {lldfFeed.src}{lldfFeed.at?' · '+String(lldfFeed.at).slice(0,16).replace('T',' '):''}
             </span>
           )}
-          {!lldfFeed.why&&BLU.LockToggle&&(
-            <span style={{marginLeft:'auto'}}><BLU.LockToggle ch="lldf" onToggle={onToggleLLDFLock}/></span>
-          )}
+          {/* MCNL (2026-12-01): no padlock for the LL & DL factors (the one-shot Apply stays) */}
         </div>
         {lldfFeed.why
           ? <div style={{fontSize:'10px',fontFamily:'monospace',color:'#9ca3af',whiteSpace:'pre-line',marginTop:'4px'}}>{lldfFeed.why}</div>
@@ -5285,14 +5283,14 @@ function StepSections({cfg,set}) {
             const readPS=()=>readPSSectionChecked().d;
             const autofill=()=>{ const chk=readPSSectionChecked(); const d=chk.d;
               if(chk.why){ alert(chk.why); return; }
-              if(!d||!d.Ic){ alert('No composite section is available yet.\n\nOpen Prestressed Bridge Design, show the girder you want, and on the Project tab’s Hand-offs card click “Send section properties to LL & DL” — it publishes the composite section here too. Then click “Auto-fill from Prestressed Bridge Design” again.'); return; }
+              if(!d||!d.Ic){ alert('No composite section is available yet.\n\nPrestressed Bridge Design no longer sends section properties, so enter them by hand below (A, Ix, weak-axis I, J, E). A section sent earlier and still stored in this browser is used when present.'); return; }
               setP({A:+d.Ac, Ix:+d.Ic, Iweak:(d.Iweak!=null?+d.Iweak:P.Iweak), J:(d.J!=null?+d.J:P.J), E:+d.Ecg, wsw:+d.wsw||0, wdk:+d.wdk||0, srcMember:d.memberKey||'', srcAt:d.producedAt||''}); };
             const av=readPS();
             return (<div style={{marginTop:'10px'}}>
               <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from Prestressed Bridge Design</button>
               {av&&av.Ic
                 ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>Prestressed Bridge Design member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>
-                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No Prestressed Bridge Design section published yet — open Prestressed Bridge Design and send the section properties (Project tab, Hand-offs).</div>}
+                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No Prestressed Bridge Design section stored — that app no longer sends section properties, so enter them by hand below.</div>}
               <Field label="Area A (in²)"><IxNumIn style={INP} type="number" value={P.A??''} onChange={e=>setP({A:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Ix — strong axis (in⁴)"><IxNumIn style={INP} type="number" value={P.Ix??''} onChange={e=>setP({Ix:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Weak-axis I (in⁴)"><IxNumIn style={INP} type="number" placeholder="blank ⇒ 0.15·Ix" value={P.Iweak??''} onChange={e=>setP({Iweak:parseFloat(e.target.value)||0})}/></Field>
@@ -5320,7 +5318,7 @@ function StepSections({cfg,set}) {
                     <option value="none">Don’t draw a section (line only)</option>
                   </select>
                   {src==='psbeam'&&!pub&&<div style={{fontSize:'10.5px',color:'#b45309',marginTop:'5px'}}>
-                    Prestressed Bridge Design hasn’t published a shape yet — open it and send the section properties (Project tab, Hand-offs), or pick a standard shape above.
+                    No Prestressed Bridge Design shape stored — that app no longer sends section properties; pick a standard shape above.
                   </div>}
                   {(src.indexOf('NEXT')===0)&&<Field label="Flange (beam) width — in"><IxNumIn style={INP} type="number"
                     placeholder="96–144" value={P.shapeW??''} onChange={e=>setP({shapeW:parseFloat(e.target.value)||0})}/></Field>}
@@ -5621,7 +5619,7 @@ function LLDFDeadLoads({deadLoads,setLoads,dlLocked,onToggleLock,empty}) {   // 
                   :'Create or update the DC1 / DC2 / DW load cases from this beam’s distributed dead load.'}>
                 {inSync?'✓ In sync':'Import into load cases'}
               </button>}
-          {BLU.LockToggle&&onToggleLock&&<BLU.LockToggle ch="dlLoads" onToggle={onToggleLock}/>}
+          {/* MCNL (2026-12-01): no padlock for the LL & DL dead load (the one-shot import stays) */}
         </span>
       </div>
 
@@ -20525,7 +20523,7 @@ function App() {
     if(!w) alert('Pop-up blocked — please allow pop-ups for this page, or open '+file+' from the same folder.'); return !!w; };
   const openEmbed=(app)=>{ if(!app){ setEmbedApp(null); return; }
     if(app==='psbeam'){ openPBD(); return; }                     // a framed sibling asking for it (e.g. LL & DL's button) gets a tab
-    if(app==='lldf'){ try{ publishLLDFGeom(false); }catch(e){} }   // auto-push geometry when LLDF opens
+    if(app==='lldf') return;   // MCNL (2026-12-01): LL & DL Distribution is no longer framed here (a stand-alone tool)
     const file=appPath(app);
     setOpenedEmbeds(o=>o[app]===file?o:{...o,[app]:file}); setEmbedApp(app); };
   // Pointing an app at a different file pins it and remounts that frame.
@@ -20840,7 +20838,7 @@ function App() {
   useEffect(()=>{
     // MCT and PS-Beam can both publish geometry. Only the app
     // that owns the lock republishes on it.
-    if(!BL||!BL.drives('geometry',LOCK_APP,'MCT Generator')) return;
+    return;   // MCNL (2026-12-01): no geometry auto-send to LL & DL Distribution (it no longer accepts the MCT's layout)
     clearTimeout(geomTimer.current);
     geomTimer.current=setTimeout(()=>{
       const r=publishLLDFGeom(false,true);
@@ -21126,7 +21124,7 @@ function App() {
      This lives at the root rather than in the card because the card unmounts
      with its step, and a lock that only works on the page you are looking at is
      not a lock. */
-  const dlLocked=!!(BL&&BL.isLocked('dlLoads'));
+  const dlLocked=false;   // MCNL (2026-12-01): the LL & DL dead-load lock is not followed (the stored lock key is left as it is)
   const dlMineMCT=()=>{
     const out={}; (cfg.deadLoads||[]).forEach(d=>{
       if(/^lldf-/.test(d.id)) out[String(d.type||'').toUpperCase()]=+d.value||0; });
@@ -21136,7 +21134,7 @@ function App() {
   const dlSyncRef=useRef(null);
   const dlAppliedRef=useRef('');
   dlSyncRef.current=()=>{
-    if(!BL||!BL.isLocked('dlLoads')) return;
+    return;   // MCNL (2026-12-01): no auto-adopt of LL & DL's dead load (was: while the dlLoads lock was on)
     const r=dlResolveMCT();
     if(r.why) return;
     // Published for a different girder than the shared chip: the numbers are
@@ -21220,7 +21218,7 @@ function App() {
   const lldfTheirsMCT=(r)=>({g:r.gM, gNeg:r.gMneg, gV:r.gV});
   const lldfSyncRef=useRef(null);
   lldfSyncRef.current=()=>{
-    if(!BL||!BL.isLocked('lldf')) return;
+    return;   // MCNL (2026-12-01): no auto-adopt of LL & DL's factors (was: while the lldf lock was on)
     const r=lldfResolveMCT();
     if(r.why) return;
     const after=lldfTheirsMCT(r);
@@ -21344,25 +21342,8 @@ function App() {
       {BLU.LockToggle&&<div style={{display:'flex',justifyContent:'flex-end',paddingRight:'4px'}}>
         <BLU.LockToggle ch="demands" onToggle={toggleDemandsLock}/></div>}
       </div></div>
-    <div style={IXHO_ROW}><b>Geometry</b> <span style={IXHO_FROM}>to LL &amp; DL Distribution</span>
-      <div style={{maxWidth:'420px',marginTop:'4px'}}>
-      <button onClick={()=>{ if(geomLocked) toggleGeomLock(false); else publishLLDFGeom(true); }}
-        title={geomLocked
-          ? "Locked: every change to spans, girder count, spacing or skew is sent to the LL & DL Distribution app automatically and applied there without prompting. Click to stop."
-          : "Push this model's layout (span lengths, and in GFS mode the girder count, spacing and skew) to the LL & DL Distribution app. It shows a prefill banner; your section stiffness there is left untouched."}
-        style={{background:geomLocked?'#ea580c':'transparent',
-          border:geomLocked?'1px solid #ea580c':'1px dashed #e5e7eb',borderRadius:'6px',
-          color:geomLocked?'#fff':'#7c3aed',
-          padding:'6px 10px',textAlign:'left',cursor:'pointer',fontSize:'11px',marginTop:'2px',
-          fontFamily:"'IBM Plex Sans',sans-serif",display:'flex',alignItems:'center',gap:'9px',width:'100%'}}>
-        <span style={{width:'20px',textAlign:'center',flexShrink:0}}>{geomLocked?'\ud83d\udd12':'⤳'}</span>
-        <span style={{lineHeight:1.2}}>{geomLocked?'Auto-sending geometry to LL & DL':'Send geometry to LL & DL'}</span>
-      </button>
-      {BLU.LockToggle&&<div style={{display:'flex',justifyContent:'flex-end'}}>
-        <BLU.LockToggle ch="geometry" onToggle={toggleGeomLock}/></div>}
-      {lldfGeomMsg&&<div style={{fontSize:'10px',fontFamily:'monospace',color:'#5b21b6',background:'#f5f3ff',
-        border:'1px solid #ddd6fe',borderRadius:'5px',padding:'5px 8px',lineHeight:1.45,marginTop:'2px'}}>{lldfGeomMsg}</div>}
-      </div></div>
+    {/* MCNL (2026-12-01, engineer: LL & DL Distribution completely disconnected from the MCT): the "Send geometry to LL & DL" button and
+        its geometry padlock are removed; LL & DL refuses a layout sent by the MCT. */}
   </>);
   const steps=[<StepProject cfg={cfg} set={set} dlLocked={dlLocked} onToggleDLLock={onToggleDLLock} hoSends={hoSends}/>,<StepGeometry cfg={cfg} set={set}/>,
     <StepSections cfg={cfg} set={set}/>,<StepLoads cfg={cfg} set={set} dlLocked={dlLocked} onToggleDLLock={onToggleDLLock} setStep={setStep}/>,
@@ -21477,19 +21458,7 @@ function App() {
           <div style={{fontSize:'9.5px',fontFamily:'monospace',color:'#9ca3af',textTransform:'uppercase',
             letterSpacing:'0.1em',margin:'10px 0 4px',paddingLeft:'8px',borderTop:'1px solid #f3f4f6',paddingTop:'10px'}}>Design Hand-off</div>
           <div style={{fontSize:'11px',color:'#6b7280',padding:'0 8px 4px',lineHeight:1.4}}>Send/receive data: <a href="#" onClick={e=>{e.preventDefault();ixGoHandoffs(setStep);}} style={{color:'#1d4ed8'}}>Project → Hand-offs</a></div>
-          {/* ── LL & DL Distribution — embedded AASHTO 4.6.2.2 + MassDOT §3.5.3 calculator ── */}
-          <button onClick={()=>openEmbed(embedApp==='lldf'?null:'lldf')} title="Live-load distribution factors (AASHTO LRFD 4.6.2.2) and dead-load distribution to each beam (MassDOT §3.5.3) — computes both and sends them to the design apps."
-            style={{background:embedApp==='lldf'?'#fdf4ff':'transparent',border:`1px solid ${embedApp==='lldf'?'#f0abfc':'transparent'}`,
-              borderRadius:'6px',color:embedApp==='lldf'?'#a21caf':'#6b7280',
-              padding:'8px 10px',textAlign:'left',cursor:'pointer',fontSize:'12px',
-              fontFamily:"'IBM Plex Sans',sans-serif",fontWeight:embedApp==='lldf'?'600':'400',
-              display:'flex',alignItems:'center',gap:'9px',width:'100%',transition:'all 0.12s'}}>
-            <span style={{width:'20px',height:'20px',borderRadius:'50%',flexShrink:0,
-              background:embedApp==='lldf'?'#a21caf':'#f3f4f6',border:`1px solid ${embedApp==='lldf'?'#a21caf':'#e5e7eb'}`,
-              display:'flex',alignItems:'center',justifyContent:'center',
-              fontSize:'10px',color:embedApp==='lldf'?'#fff':'#a21caf'}}>Ⓛ</span>
-            <span style={{lineHeight:1.2}}>LL &amp; DL Distribution</span>
-          </button>
+          {/* MCNL (2026-12-01): the "LL & DL Distribution" button (the framed calculator) is removed; open lldf.html on its own. */}
           <div style={{marginTop:'auto',paddingTop:'12px',borderTop:'1px solid #f3f4f6',display:'flex',flexDirection:'column',gap:'5px'}}>
             <div style={{fontSize:'10px',fontFamily:'monospace',color:'#9ca3af',marginBottom:'4px',paddingLeft:'2px'}}>
               {cfg.selectedVehicles.length} vehicle{cfg.selectedVehicles.length!==1?'s':''}&nbsp;·&nbsp;{mctOutput.split('\n').length} lines
