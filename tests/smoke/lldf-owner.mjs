@@ -37,6 +37,13 @@ try {
   await ev('sipPsf', 15); await ev('sipBf', 16);
   const d1 = await p.evaluate(() => window.MD.distribute(readInputs(), window.lldfLast.R.geo).rows[1].dc1);
   check(Math.abs(d1 - d0 - 0.015 * (9.75 - 16 / 12)) < 1e-9, `5. SIP: B2 DC1 ${d0.toFixed(4)} → ${d1.toFixed(4)}`);
+  // item 21: the pedestrian load on the walkable width (6 ft sidewalk, 18 in curb at the edge, 75 psf): 0.075 × 4.5 = 0.3375 klf at 3.75 ft
+  await ev('swThkL', 8); await ev('pedPsf', 75);
+  const pl = await p.evaluate(() => window.MD.allLoads(readInputs(), window.lldfLast.R.geo).find(L => L.id === 'pedL'));
+  check(pl && Math.abs(pl.plf - 0.3375) < 1e-9 && Math.abs(pl.x - 3.75) < 1e-9, `item 21: pedestrian ${pl && pl.plf} klf at ${pl && pl.x} ft`);
+  // item 20: a W pick in the entered basis takes n = 29,000 / E_c(4 ksi) = 7.27
+  await ev('kgMode', 'entered'); await ev('fcDeck', 4); await ev('stdSection', 'w36x150');
+  check(await p.evaluate(() => $('n').value === '7.27'), 'item 20: W pick n = 7.27');
   await ev('owner', 'CTDOT'); check(await p.evaluate(() => $('uwConc').value === '0.155' && $('uwWS').value === '0.155' && $('mdMethod').value === 'aashto'), '6. CTDOT defaults');
   check(!errs.length, 'no console errors ' + errs.join(' | '));
 } finally { await b.close(); }
