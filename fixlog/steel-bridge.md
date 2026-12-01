@@ -12534,3 +12534,14 @@ Basis: AASHTO LRFD 10th Ed. (2024) Art. 2.5.2.6.2 (live-load deflection, all gir
 - **Tests:** `tests/engine/sb-duct-gov.test.mjs` (the hand check, rowCmp, report and Summary), `tests/smoke/steel-bridge-duct-gov.mjs` (Flexure tab and Summary); both fail on main.
 - **Saved data (§5):** none. **Other copies:** none.
 - **Open items (asked, not changed):** whether GS6 (M_n by Eq. 6.10.7.1.2-2) should still be reported as a resistance check where GS5 fails (C6.10.7.1.2 calibrates Eq. -2 only up to the D_p limit); whether D_t for GS5 should neglect the haunch (C6.10.7.3).
+
+## 2026-12-01 — PR: tests/sb-analysis-click-race (SBCLK) — steel-bridge smokes click Calculate / Run analysis inside the page, checked and clicked in one step (test only; no app change)
+- **Problem:** CI job 142894760360 (PR #1796, a CI-only change): `tests/smoke/steel-bridge-factored.mjs` `openAn` failed with a 30 s `page.click` timeout on `#anCalc` ("Run analysis"). The element was detached when the Analysis tab redrew, then "not visible". The same check-then-click pattern as SBRVR (#1785).
+- **Changes (tests only; no assertion changed):**
+  - `tests/smoke/steel-bridge-factored.mjs`, `openAn`. Before: `if (await p.$('#out .alert.stale:not([hidden]) #anCalc')) await p.click('#anCalc');`. After: a `p.waitForFunction` (polling 500 ms, 120 s) that clicks `#anCalc` inside the page while the out-of-date alert shows it, and resolves once it is not shown; then `settle` as before.
+  - `tests/smoke/steel-bridge-fatlife.mjs`, `calc`. Before: `if (await p.$eval('#fa_calc', e => !!e.offsetParent).catch(() => false)) await p.click('#fa_calc');` then wait for `#fa-ev` and no out-of-date alert. After: one `p.waitForFunction` that clicks `#fa_calc` inside the page while it is shown and resolves on the same condition (`#fa-ev` present, no out-of-date alert).
+  - `tests/smoke/steel-bridge-red-ng.mjs`, the per-tab loop. Before: `await p.click('#out ' + BTN[tab]).catch(() => {})`. After: `p.evaluate` that clicks the button inside the page if it is shown (the loop already re-checks every second).
+  - No other smoke uses a separate check and click on these buttons (grep of `tests/smoke/*.mjs` for `#anCalc`, `#fx_calc`, `#sh_calc`, `#df_calc`, `#fa_calc`, `#cn_calc`, `#sp_calc`, `#rt_calc`, `#wt_calc`; `#rt_calc` was SBRVR).
+- **Governing provision:** none (test only). **Saved data (§5):** none.
+- **How verified:** each of the three smokes run 3 times on the branch in the container: all passed every time; CI on the PR.
+- **Open items:** none.
