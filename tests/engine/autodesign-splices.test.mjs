@@ -141,6 +141,7 @@ test('Range and Auto layouts: counts per span, station windows, a span locked, t
 let RUN = null;
 const runAuto = () => RUN || (RUN = (() => { const it = AD.run(M.defaultProject(), { settings: { mode: 'new', topN: 1, vars: { spl: { mode: 'auto' }, nb: { mode: 'lock' }, oh: { mode: 'lock' }, D: { mode: 'lock' } } }, maxIt: 4, trimTries: 2 }); let s; while (!(s = it.next()).done); return s.value; })());
 
+// QUICK=1 (run.mjs quick mode): skipped (the Auto splice run, ~190 s); full mode runs it.
 test('Auto run: candidates on rule-abiding layouts pass every module from scratch; Apply moves the stations for every tab', () => {
   const R = runAuto(), P0 = M.defaultProject();
   assert.ok(R.spl && R.spl.lays.length >= 1, 'splice layouts'); assert.ok(R.cands.length >= 1, `no candidate: ${R.note}`);
@@ -164,4 +165,4 @@ test('Auto run: candidates on rule-abiding layouts pass every module from scratc
   const G = DWW.SBDDrawings.model(J(A)); assert.equal(JSON.stringify(plain(G.splices)), JSON.stringify(c.L.spl));
   // Undo puts the stations back
   assert.equal(JSON.stringify(AD.undo(A).framing.splices), JSON.stringify(P0.framing.splices));
-});
+}, { quick: 'skip' });
