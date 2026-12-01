@@ -732,6 +732,7 @@
 
 /* ---------- formatting helpers ---------- */
 const f1=x=>(+x).toFixed(1), f2=x=>(+x).toFixed(2), f3=x=>(+x).toFixed(3);
+const fT=x=>String(Math.round(+x*100)/100);   // LLWD (2026-12-01): t_s as entered (8.5 printed 9 with f0 in the stiffness-term substitution)
 const commas=n=>Number(n).toLocaleString("en-US");
 const tnum=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"{,}"); // thousands sep for LaTeX
 const V=(s,d,v,u)=>({s,d,v:String(v),u:u||""}); // variable definition: symbol, description, value, unit
@@ -1068,10 +1069,10 @@ function memberSteps(p,geo,Kg,skew,md){
       "Table 4.6.2.2.1-3","K_g basis: simplified (used with the Owner's concurrence, Art. 4.6.2.2.1). The calculated value is shown for comparison only.",
       [V("L","span length",f0(p.L),"ft"),V("t_s","slab thickness",f1(p.ts),"in")]);
     else add("Deck stiffness term",
-      `\\left(\\frac{K_g}{12Lt_s^3}\\right)^{0.1}=\\left(\\frac{${tnum(Kg)}}{12\\times${f0(p.L)}\\times${f0(p.ts)}^3}\\right)^{0.1}=\\boxed{${f3(emp.kterm)}}`+((typeof kgMode==="function"&&kgMode()==="calc"&&SharedLLDF.KG_SIMPLE_BY[p.type])?`\\qquad\\text{simplified (Table 4.6.2.2.1-3): }${SharedLLDF.KG_SIMPLE_BY[p.type].m}`:""),
+      `\\left(\\frac{K_g}{12Lt_s^3}\\right)^{0.1}=\\left(\\frac{${tnum(Kg)}}{12\\times${f0(p.L)}\\times${fT(p.ts)}^3}\\right)^{0.1}=\\boxed{${f3(emp.kterm)}}`+((typeof kgMode==="function"&&kgMode()==="calc"&&SharedLLDF.KG_SIMPLE_BY[p.type])?`\\qquad\\text{simplified (Table 4.6.2.2.1-3): }${SharedLLDF.KG_SIMPLE_BY[p.type].m}`:""),
       "Table 4.6.2.2.2b-1","",
-      [V("K_g","stiffness parameter",commas(Math.round(Kg)),"in⁴"),V("L","span length",f0(p.L),"ft"),V("t_s","slab thickness",f0(p.ts),"in")]);
-    const vM=[V("S","girder spacing",f2(S0),"ft"),V("L","span length",f0(p.L),"ft"),V("t_s","slab thickness",f0(p.ts),"in"),V("K_g","stiffness parameter",commas(Math.round(Kg)),"in⁴")];
+      [V("K_g","stiffness parameter",commas(Math.round(Kg)),"in⁴"),V("L","span length",f0(p.L),"ft"),V("t_s","slab thickness",fT(p.ts),"in")]);
+    const vM=[V("S","girder spacing",f2(S0),"ft"),V("L","span length",f0(p.L),"ft"),V("t_s","slab thickness",fT(p.ts),"in"),V("K_g","stiffness parameter",commas(Math.round(Kg)),"in⁴")];
     const vS=[V("S","girder spacing",f2(S0),"ft")];
     if(md.tooWide){
       const lv1=md.lvUsed&&md.lvUsed.lv1, lv2=md.lvUsed&&md.lvUsed.lv2;
