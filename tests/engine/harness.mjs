@@ -57,4 +57,10 @@ export function plain(v) {
 }
 
 export const tests = [];
-export function test(name, fn) { tests.push({ name, fn }); }
+// test(name, fn[, { quick }]): `quick` says what quick mode (QUICK=1, see run.mjs) does with a heavy test. Full mode (the default)
+// always runs fn, every assertion.
+//   quick: 'skip'       quick mode skips the test; run.mjs prints "skip ... :: <name>  skipped (quick)"
+//   quick: <function>   quick mode runs this smaller version instead of fn (its assertions are a subset of fn's, on fewer cases)
+// A test file can also read QUICK itself, to build a smaller case list at load time (say so in the test's name).
+export const QUICK = process.env.QUICK === '1';
+export function test(name, fn, opts) { tests.push({ name, fn, quick: opts && opts.quick }); }

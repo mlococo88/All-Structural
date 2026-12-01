@@ -28,6 +28,7 @@
   const flEntered = P => { const v = +((P && P.flexure) || {}).fl; return isFinite(v) && v > 0 ? v : 0; };
   /* the sentence that states f_ℓ and where it comes from (equation, values, result: C6.10.1, engine/framing.js flSkew) */
   const flText = D => D.flSrc === 'entered' ? `f<sub>ℓ</sub> = ${fmt(D.fl, 2)} ksi as entered on the Flexure tab (Strength I and Service II)`
+    : D.flS && D.flS.off ? `f<sub>ℓ</sub> = 0 (Strength I and Service II): ${esc(window.SBDFraming.flWhy(D.flS))} (<a href="#" data-sbset="framing.flSkOn">Settings</a>; the estimate is worked on the <a href="#" data-gotab="cf">Cross-frames tab</a>)`   // SKOFF (2026-12-01)
     : `f<sub>ℓ</sub> from skew (C6.10.1, p. 6-160, in lieu of a refined analysis): ${esc(window.SBDFraming.flWhy(D.flS))}. The unfactored f<sub>ℓ,skew</sub> is split at each location between dead and live load in the proportion of their unfactored stresses, each part with its load factor: Strength I f<sub>ℓ</sub> and Service II f<sub>ℓ,SII</sub> (GS12), steps fx.flp at each location (worked on the <a href="#" data-gotab="cf">Cross-frames tab</a>)`;
   const fmt = (x, d) => window.SharedUnits.fmt(x, d);
   /* the demand source: the one chosen (S.src), else the default: this project's analysis when the project is complete, else the example */
@@ -183,7 +184,8 @@
     const segAt = x => g.segments.find(s => x >= s.x0 && x < s.x1) || g.segments[g.segments.length - 1];
     const DX = window.SBDFraming.design(P, ctx.g, { fl: flIn });   // f_ℓ entered, else from the project's skews (SB2-W1); L_b, C_b as entered here
     const cont = P.spans.continuity === 'continuous' && P.spans.lengths.length > 1;
-    const locs = EX.filter(e => cont || e.region === 'pos').map(e => { const s = segAt(e.x); return { name: e.name, x: e.x, region: e.region, cont, plates: { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, beff: g.beff, Lb: S.Lb, Cb: S.Cb, fl: DX.fl, ...DX.locFl(e.x), flT: nc ? S.flT : 0, M: e.M }; });
+    const bOf = (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff);   // BEFF (2026-11-25): this line's b_eff (calculated, or the type's override)
+    const locs = EX.filter(e => cont || e.region === 'pos').map(e => { const s = segAt(e.x); return { name: e.name, x: e.x, region: e.region, cont, plates: { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, beff: bOf, Lb: S.Lb, Cb: S.Cb, fl: DX.fl, ...DX.locFl(e.x), flT: nc ? S.flT : 0, M: e.M }; });
     return { prj, locs, supports: null, fl: DX.fl, flS: DX.flS, frB: null, D: DX, what: `Example demands: GirderDetail's built-in Girder section moments, on ${esc(g.label || g.id)} (its plates at x = 44 and 109.99 ft). L<sub>b</sub> = ${fmt(S.Lb, 2)} ft, C<sub>b</sub> = ${fmt(S.Cb, 2)} as entered; ${flText(DX)}.`
       + (lf && lf.h0 && !nc ? ` Haunch taken as 0 in the section properties (${esc(lf.cite.h)}; owner rule OWN8), as on the Section properties tab.` : '')
       + (nc ? ' <b>Noncomposite girder:</b> every load on the steel section alone, no deck rebar; 6.10.8 or App. A6 (6.10.6.2.3) in both regions, top flange in compression in positive flexure; Service II Eq. 6.10.4.2.2-3.' : '') };
@@ -220,18 +222,20 @@
         : src === 'analysis' || src === 'custom' ? '' : `<div class="fRow"><label for="fx_Lb">L<sub>b</sub>, ${nc ? 'both flanges' : 'bottom flange'}</label><input type="number" step="any" id="fx_Lb" value="${S.Lb}"><span class="unit">ft</span></div>
            <div class="fRow"><label for="fx_Cb">C<sub>b</sub></label><input type="number" step="any" id="fx_Cb" value="${S.Cb}"><span class="unit"></span></div>
            <div class="fRow"><label for="fx_skew">Largest support skew</label><input type="number" step="any" id="fx_skew" value="${S.skew}"><span class="unit">° (6.10.6.2.3)</span></div>`}
-      <div class="fRow"><label for="fx_fl">f<sub>ℓ</sub>, discretely braced flange (first order; blank or 0: from skew, C6.10.1; also used by the Rating tab; saved)</label><input type="number" step="any" min="0" id="fx_fl" value="${flEntered(ctx.P) || ''}" placeholder="${fmt(window.SBDFraming.design(ctx.P, ctx.g).fl, 2)} (skew)"><span class="unit">ksi</span></div>
+      ${(() => { const skOn = window.SBDFraming.skOn((ctx.P || {}).framing);   // SKOFF (2026-12-01): the note of the input says what blank or 0 means with the setting on and off
+        return `<div class="fRow"><label for="fx_fl">f<sub>ℓ</sub>, discretely braced flange (first order; blank or 0: ${skOn ? 'from skew, C6.10.1' : 'none, the C6.10.1 skew estimate is off in <a href="#" data-sbset="framing.flSkOn">Settings</a>'}; also used by the Rating tab; saved)</label><input type="number" step="any" min="0" id="fx_fl" value="${flEntered(ctx.P) || ''}" placeholder="${skOn ? `${fmt(window.SBDFraming.design(ctx.P, ctx.g).fl, 2)} (skew)` : '0 (off)'}"><span class="unit">ksi</span></div>`; })()}
       ${nc ? `<div class="fRow"><label for="fx_flT">f<sub>ℓ</sub>, top flange (first order)</label><input type="number" step="any" id="fx_flT" value="${S.flT}"><span class="unit">ksi (noncomposite)</span></div>` : ''}
       <div class="fRow"><label for="fx_m">${nc ? 'Flexure (noncomposite)' : 'Negative flexure'}</label><select id="fx_m">${opt('auto', 'Appendix A6 where permitted, else 6.10.8', S.method)}${opt('6108', '6.10.8 only', S.method)}</select></div>
       <p class="note">Load factors AASHTO LRFD 10th Ed. Tables 3.4.1-1, -2: Strength I γ<sub>DC</sub> 1.25/0.90, γ<sub>DW</sub> 1.50/0.65 by the sign of each moment, LL+IM 1.75; Service II 1.30; Fatigue I ${fmt(fatI(ctx.P), 2)} (<a href="#" data-goto="fs" data-sbset="fatigue.gam.fI">Settings › Analysis and limit states</a>; a factored Custom table: as entered). φ<sub>f</sub> = 1.0. Owner load rules (<a href="#" data-gotab="loads">Loads &amp; LLDF</a>; a file: its ownerRules): η on the Strength I factors (1/η on the minimum ones), m on HL-93 LL+IM at Strength I and Service II, not on the pedestrian load; worked in each location's steps. The demand source and f<sub>ℓ</sub> are saved with the project (a hand-off file is not), the other choices here are not.</p>
       <p class="note">Constructibility (deck placement, 6.10.3: GS14–GS16, overhang brackets OH1–OH5) is checked with the construction-stage loads on the <a href="#" data-gotab="cn">Constructibility tab</a>.</p></div></section>`;
+    if (window.SBDFramingUI && window.SBDFramingUI.skewOffHtml) h += window.SBDFramingUI.skewOffHtml(ctx.P, { id: 'fx-skoff', fl: flEntered(ctx.P), what: 'Flexure' });   // SKOFF (2026-12-01): '' with the setting on
     if (src === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(ctx.P, 'flex', ctx.g);   // the entered rows (ui/demands.js)
     h += `<div class="alert stale"${stale ? '' : ' hidden'}><span>Flexure results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="fx_calc">Calculate</button></div>`;
     if (S.err && !stale) h += `<div class="alert err">${esc(S.err)}</div>`;
     else if (S.R && !stale) {
       const R = S.R, rows = R.rows, gv = R.gov;
       h += '<div id="gfx_fx"></div>';   // graphics (ui/gfxa.js)
-      h += `<section class="sec"><div class="secHead">Flexure results by location</div><div class="secBody"><p class="note">${R.what}</p>
+      h += `<section class="sec"><div class="secHead">Flexure results by location</div><div class="secBody"><p class="note">${R.what}</p>${window.SBDSub && window.SBDSub.beffNote ? window.SBDSub.beffNote(ctx.P, ctx.g || 0) : ''}
         ${gv ? `<p>Governing: <b>${esc(gv.name)}</b>${gv.x != null && !/x = /.test(gv.name) ? ` (x = ${fmt(gv.x, 2)} ft)` : ''}, ${esc(gv.gov.id)} ${tt(gv.gov.title)}: ratio <b>${rtx(gv.gov)}</b>.</p>` : ''}
         ${propHtml(rows)}
         ${R.oos ? '<div class="alert">A positive-flexure location has its plastic neutral axis below the web (outside Table D6.1-1): GS5 and GS6 are not reported for that span.</div>' : ''}

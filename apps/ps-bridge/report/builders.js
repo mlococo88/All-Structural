@@ -60,6 +60,8 @@
     const items = [
       note(`${nF ? `FAIL: ${nF} of ${R.checks.length} checks do not pass.` : `PASS: all ${R.checks.length} checks pass.`}${top ? ` Largest ratio ${V(`checks.${top.i}.r`, 3)} (${plain(top.c.n)}, x = ${V(`checks.${top.i}.loc`, 2)} ft)${tw && tw.st ? `, see [[${tw.st}]]` : ''}.` : ''}`, nF > 0),
       note(`Each check at its governing station, as the engine reports it (the design girder only; every girder × span comes with the bridge level). Ratio = demand / limit, OK ≤ 1.0 (PASS when the ratio ≤ 1.0001, the engine\'s rule); stresses + compression, − tension. Each row links to the step that works it; the owner\'s limits (group Owner limits: the material limits and, RIDOT with continuity, the girder age at continuity) link to the Owner rules table of §2. The groups are those of the check summary column of the app, whose PASS / FAIL totals count the same checks${outCol.length ? ' except those named below' : ''}.`),
+      // SH-SP (2026-11-25): a failing check that says why (the stirrup spacing check: the spacing, not the strength ratio)
+      ...R.checks.map((c, i) => (!c.pass && c.why ? note(`${plain(c.n)}: ${plain(c.why)}${where.get(c.n) && where.get(c.n).st ? `, see [[${where.get(c.n).st}]]` : ''}.`, true) : null)).filter(Boolean),
       ...(outCol.length ? [note(`Not in the check summary column and not counted in its totals: ${outCol.map(c => plain(c.n)).join('; ')} (listed here, with a link to the Owner rules table).`, true)] : []),
       tbl(['Group', 'Check', 'x (ft)', 'Demand', 'Limit', 'Unit', 'Ratio', 'Status', 'Worked'], rows, { wide: true })];
     if (RT && R.rating && RT.rf === RT.ENG) {
@@ -159,7 +161,7 @@
   const ASSUME = [
     'Handling: the release-stage stresses are checked at the lifting points; the hauling stresses are shown for comparison and not checked (the old app has no hauling-stress check); impact during transport is not included; no compression check in handling (the limit is shown); the stresses are found on the span L, not on the girder length with its ends past the bearings; the lateral stability is a screening, not the full PCI / Mast method (see [[rs.hand]]).',
     'Deck: the strip method of the old app (PS-14 a): dead-load moments wS²/11 (positive) and wS²/10 (negative), live-load moments from Table A4-1, the overhang by the old app\'s equivalent-strip expression, distribution reinforcement min(220/√S, 67 %) with S the effective span length of 9.7.2.3 (flange tips plus one flange overhang; NEXT beams, box beams and deck slabs: 67 %; DD, 2026-11-24) (see [[rs.deck]]).',
-    'Rating: LRFR design-load rating (HL-93) at every analysis station of the girder (MBE 4th Ed. (2026) Art. 6A.4.2.1, the lowest rating factor governs): flexure in positive moment (a dead-load part that relieves the positive moment, near an interior support, with the LRFD minimum load factor DC 0.90 / DW 0.65, AASHTO LRFD 10th Ed. Table 3.4.1-2: engineer decision E1-D5, 2026-11-21), flexure in negative moment over an interior support (continuity on: the pier section of the continuity check, deck bars in tension, over the half span next to the support; a dead load that relieves the negative moment with the LRFD minimum load factor), shear from the critical section (C = φ_c φV_n: φ_s = 1.0 for shear, MBE 4th Ed. Art. 6A.4.2.4, engineer decision E1-D4, 2026-11-21; flexure keeps φ_c φ_s), and Service III bottom tension (inventory only, MBE 4th Ed. C6A.5.4.1). No restraint moments in the rating (MBE 4th Ed. Art. 6A.5.10). The engine\'s own rating at its governing sections is kept beside it; its MBE citations are the article numbers the old app uses (the MBE 4th Ed. labels of those cards are a separate change, plan PR 6, PS-14 e) (see [[rs.rt]]).',
+    'Rating: LRFR design-load rating (HL-93) at every analysis station of the girder (MBE 4th Ed. (2026) Art. 6A.4.2.1, the lowest rating factor governs): flexure in positive moment (a dead-load part that relieves the positive moment, near an interior support, with the LRFD minimum load factor DC 0.90 / DW 0.65, AASHTO LRFD 10th Ed. Table 3.4.1-2: engineer decision E1-D5, 2026-11-21), flexure in negative moment over an interior support (continuity on: the pier section of the continuity check, deck bars in tension, over the half span next to the support; a dead load that relieves the negative moment with the LRFD minimum load factor), shear from the critical section (C = φ_c φV_n: φ_s = 1.0 for shear, MBE 4th Ed. Art. 6A.4.2.4, engineer decision E1-D4, 2026-11-21; flexure keeps φ_c φ_s), and Service III bottom tension (inventory only, MBE 4th Ed. C6A.5.4.1). No restraint moments in the rating (MBE 4th Ed. Art. 6A.5.10). The engine\'s own rating at its governing sections is kept beside it, with the same MBE 4th Ed. citations (see [[rs.rt]]).',
     'Hold-down force (PS-10): for AASHTO and RIDOT projects 2 n$_{h}$ f$_{pbt}$ A$_{b}$ sin α ≤ f W when the box on the Owner rules tab is on (default on, f = 0.75 editable); AASHTO LRFD itself sets no limit; MassDOT and CTDOT keep their own rule (see [[rs.end]]).',
     'Continuity (PS-7): girder and DC1 on the simple span; DC2, DW and live load on the continuous unit where the spans are made continuous for composite loads (5.12.3.3); restraint moments as switched on the Bridge layout tab (see [[rs.an]]).',
     'Every value of this report is the engine\'s (the old Prestressed Bridge Design engine, moved unchanged, plus the PS-10 check); each section shows the result tab of the same name, its cards and its worked steps.'];
@@ -177,9 +179,9 @@
         ['Girders', `${P.xs.nb}; bays ${(P.xs.bays || []).map(x => OK().fx(+x, 2)).join(', ')} ft; overhangs ${OK().fx(+P.xs.ohL, 2)} / ${OK().fx(+P.xs.ohR, 2)} ft`], ['Support skews', `${(P.xs.skews || []).map(x => OK().fx(+x, 1)).join(', ')}°`],
         ['Design girder', `${plain(inp.proj && inp.proj.girderId)} in span ${sel.s}: ${plain(inp.girder)}, L = ${V0(X, 'L', 2)} ft, S = ${OK().fx(+inp.S, 3)} ft, ${inp.loads.pos === 'exterior' ? 'exterior' : 'interior'} girder`],
         ['Owner', ownR ? `${own} (${ownR.manual})` : own]]), note('Entered values (Project, Bridge layout, Cross-section and Girders & strands tabs); the engine inputs of the design girder are those of the [[tab:in:gird@types|Girders & strands tab]].'), ...planFig(P, X), ...snapFig(P, X)]),
-      sub('c', 'Basis', [kv([['Design specification', ED], ['Load rating', 'AASHTO Manual for Bridge Evaluation (MBE), LRFR; article numbers as the old app'], ['Owner manual', ownR && !ownR.none ? `${ownR.manual} (AASHTO LRFD ${ownR.aashto} basis); its rules as listed below` : 'none (AASHTO only)'],
+      sub('c', 'Basis', [kv([['Design specification', ED], ['Load rating', 'AASHTO Manual for Bridge Evaluation (MBE), 4th Ed. (2026), LRFR'], ['Owner manual', ownR && !ownR.none ? `${ownR.manual} (AASHTO LRFD ${ownR.aashto} basis); its rules as listed below` : 'none (AASHTO only)'],
         ['Units', 'in, kip, ksi, ft, klf, kip-ft'], ['Sign convention', 'stresses + compression, − tension; moments + sagging']])]),
-      { ...sub('a', 'Assumptions', [...(asm ? asm.items : []), ...ASSUME.map(t => note('• ' + t)), ...deNote(P), ...loNotes(P), ...impNotes(P), ...voidNotes(B), ...tbcNotes(B), ...rowNotes(B), ...fgNotes(B), ...secNotes(B)]), key: 'rs.asm' }];   // rs.asm (2026-11-23): the Basis of design section links here
+      { ...sub('a', 'Assumptions', [...(asm ? asm.items : []), ...ASSUME.map(t => note('• ' + t)), ...deNote(P), ...loNotes(P), ...impNotes(P), ...voidNotes(B), ...tbcNotes(B), ...rowNotes(B), ...fgNotes(B), ...nxNotes(B), ...secNotes(B)]), key: 'rs.asm' }];   // rs.asm (2026-11-23): the Basis of design section links here
     ownSubs.forEach((s, j) => subs.push({ ...sub('o' + j, `Owner rules: ${s.title}`, s.items), ...(j === 0 ? { key: X.ownKey } : {}) }));
     return { title: 'Project, basis and assumptions', subs };
   }
@@ -424,12 +426,21 @@
     return [note(`• Live-load distribution (PS-35${B.R.g.box && B.R.g.box.solid ? ', PS-36' : ''}): ${window.PSBLldfFG ? window.PSBLldfFG.kindOf(B.R.g) : 'box beam'}, AASHTO LRFD 10th Ed. cross-section type (${f.type}) of Table 4.6.2.2.1-1 (Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c), not the I-girder type (k) of the old app; I = ${fx(f.I, 0)} in⁴ (${f.Isrc === 'composite' ? 'composite section' : 'girder'}), J = ${fx(f.J, 0)} in⁴ (${src}).${f.out.length ? ` Outside the range of applicability: ${f.out.map(o => o.text).join('; ')}.` : ''} (see [[rs.lds]])`, !!f.out.length)];
   }
 
+  /* nxNotes(B): NX-1 (2026-11-25): a NEXT F design: its live-load distribution per stem as type (k), the beam's factor the sum of its stems',
+     and the interpretations it rests on (fix log NX-1; the Loads & LLDF section works it) */
+  function nxNotes(B) {
+    const q = B.R && B.R.df && B.R.df.nx; if (!q) return [];
+    return [note(`• Live-load distribution (NX-1): NEXT F, each stem a type (k) stringer of AASHTO LRFD 10th Ed. Table 4.6.2.2.1-1 at the stem spacing S = S$_{b}$ / 2 (Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c), not the whole beam as types (i)/(j) of the old app; the beam's factor = the sum of its two stems' (an exterior beam: its exterior stem, the largest of the lever rule, e × g and the rigid cross-section, plus its interior stem). Interpretations (fix log NX-1): the sum of the stems (NX-D1), K$_{g}$ of one stem = half the beam's (NX-D2), the rigid-section check on the stems (NX-D3), d$_{e}$ of the exterior stem = the beam's d$_{e}$ − the stem offset (NX-D4). MassDOT LRFD Bridge Manual 3.5.4.3 as context. (see [[rs.lds]])`)];
+  }
+
   /* ---------- 3–14. the result tabs ---------- */
   function tabSec(B, k, X) {
     const [ui, wk] = TABS[k], U = window[ui], FT = window.PSBReportTab;
     const html = U.output({ P: B.P, inp: B.inp, R: B.R, W: B.W, ui: Object.assign(X.every ? { every: true } : {}, k === 'rt' && !X.full ? { rtGov: true } : {}) });   // rtGov (RG, 2026-11-25): the governing stations of the rating   // ui.every (2026-11-15, batch C): the Report's "every station" detail   // ui {}: each chooser at its default (the governing / midspan station)
     const C = FT.cards(html, { tab: k, X, sec: k, inReport: X.inReport, figs: X.figs && X.figs[k] });   // figs: the tab's own graphics at their slots (ui/report.js)
-    const subs = [], gTop = C.top.filter(i => i.type === 'figure'), nTop = C.top.filter(i => i.type !== 'figure');
+    // INCL (2026-12-01): a graphic's "Includes:" line (ui/analysis.js incl) goes with its figures, above them; without the figures (none in Node) it is left out
+    const isIn = i => i.type === 'note' && /^Includes:/.test(i.text || ''), anyF = C.top.some(i => i.type === 'figure');
+    const subs = [], gTop = C.top.filter(i => i.type === 'figure' || (anyF && isIn(i))), nTop = C.top.filter(i => i.type !== 'figure' && !isIn(i));
     if (gTop.length) subs.push(sub('g', 'Graphics', gTop));
     if (nTop.length) subs.push(sub('n', 'Notes', nTop));
     C.subs.forEach((s, j) => {
@@ -477,7 +488,7 @@
   }
   const refsOf = B => { const hn = ((B.W && B.W.handling && B.W.handling.steps) || []).length > 0, aa = citedArts(B, /^AASHTO LRFD 10th Ed\.?|^AASHTO LRFD 10th Ed\. \(2024\)( Art\.)?/), mb = citedArts(B, /^MBE( Eq\.)?/), cam = Object.values(B.W || {}).some(w => ((w && w.steps) || []).some(s => /PCI Design Handbook/.test(s.ref || '')));
     return [['AASHTO LRFD', `AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024). Articles cited in the worked steps${aa.length ? ': ' + aa.join('; ') : ''} (each step names its article, equation or table).`],
-      ['MBE', `AASHTO Manual for Bridge Evaluation, LRFR (Section 6, Part A)${mb.length ? ': ' + mb.join('; ') : ''}. The rating at every station cites the MBE 4th Ed. (2026); the engine's own rating cards keep the old app's article labels (their MBE 4th Ed. labels come in their own change).`],
+      ['MBE', `AASHTO Manual for Bridge Evaluation, 4th Ed. (2026), LRFR (Section 6, Part A)${mb.length ? ': ' + mb.join('; ') : ''}.`],
       ...(cam ? [['PCI', 'PCI Design Handbook: the long-term camber multipliers (Camber & deflection; the multipliers entered on the Materials tab). Edition not stated by the old app: verify.']] : []),
       ...(hn ? [['Handling', 'Lateral stability by a simplified screening of the old app: the lateral deflection z_o uses the Mast expression; the factors of safety are not the PCI (2016) / Mast method (Handling tab).']] : []),
       ...(B.inp.owner && B.inp.owner !== 'AASHTO' && window.PBD ? [[B.inp.owner, window.PBD.OWN_RULES.owners[B.inp.owner].manual]] : [])]; };
@@ -597,11 +608,11 @@
     if (R.cont && typeof R.cont.phiN === 'number') phi.push(['Flexure, reinforced section over the interior support (deck bars)', V('cont.phiN', 2), '0.75 ≤ φ ≤ 0.90 by the net tensile strain (Eq. 5.5.4.2-1)', lk(k('fx.pier.phi'))]);
     phi.push(['Shear', V('phiV', 2), 'Art. 5.5.4.2', lk(k('sh.dc'))]);
     if (R.deck && R.deck.pos) phi.push(['Deck slab flexure, positive / negative', `${V('deck.pos.phi', 2)} / ${V('deck.neg.phi', 2)}`, '0.75 ≤ φ ≤ 0.90 by the net tensile strain (Eq. 5.5.4.2-1)', lk(k('dk.pos.r'))]);
-    { const q = stp('rt.phiCS'); if (q && fin(q.value)) phi.push(['Load rating: condition × system factor $\\phi_{c}\\phi_{s}$ (flexure)', fx(q.value, 3), 'MBE Eq. 6A.4.2.1-3; shear takes $\\phi_{s}$ = 1.0', lk(k('rt.phiCS'))]); }
+    { const q = stp('rt.phiCS'); if (q && fin(q.value)) phi.push(['Load rating: condition × system factor $\\phi_{c}\\phi_{s}$ (flexure)', fx(q.value, 3), 'MBE 4th Ed. Eq. 6A.4.2.1-3; shear takes $\\phi_{s}$ = 1.0', lk(k('rt.phiCS'))]); }
     const rules = OR && ownR && !ownR.none ? OR.rules.filter(r => r.owner === own) : [], KIND = { default: 'input default', load: 'load factor', 'shall-check': 'check (counted in the verdict)', 'should-warning': 'warning', report: 'reported' };
     const asm = keys.has('rs.asm') ? 'see [[rs.asm]]' : '(section not included)';
     return { title: 'Basis of design', subs: [
-      sub('spec', 'Specification and owner', [kv([['Design specification', ED], ['Load rating', 'AASHTO Manual for Bridge Evaluation (MBE), LRFR; the rating along the girder cites the MBE 4th Ed. (2026)'],
+      sub('spec', 'Specification and owner', [kv([['Design specification', ED], ['Load rating', 'AASHTO Manual for Bridge Evaluation (MBE), 4th Ed. (2026), LRFR'],
         ['Owner', ownR ? `${own} (${ownR.manual})` : own], ['Units', 'in, kip, ksi, ft, klf, kip-ft'], ['Sign convention', 'stresses + compression, − tension; moments + sagging'],
         ['Values listed here', u0 ? `${uTitle(u0)} (the first worked girder; each girder type's own values are in its sections)` : `the design girder ${plain(inp.proj && inp.proj.girderId)}`]])]),
       sub('mat', 'Materials', [kv([["Girder concrete $f'_{c}$ / $f'_{ci}$", `${fx(+m.fc, 2)} / ${fx(+m.fci, 2)} ksi`],
@@ -620,12 +631,12 @@
           ['Service I', '1.00', '1.00', '1.00', `1.00${mTxt}`, 'compression stresses of the girder and the deck', lk(k('an.MsI'))],
           ['Service III', '1.00', '1.00', '1.00', `${fx(+o.gLLs3, 2)}${mTxt}`, 'tension in the precompressed tensile zone', lk(k('an.MsIII'))],
           ['Fatigue I', '—', '—', '—', '1.75', 'fatigue truck with IM 15 %: strand stress range, concrete compression', lk(k('st.fat.M1'))],
-          ['Design-load rating, inventory (MBE Table 6A.4.2.2-1)', '—', '1.25', '1.50', '1.75', 'HL-93 rating factors; Service III rating with $\\gamma_{LL}$ = 0.80', lk(k('rt.RFinv'))]], { wide: true, caption: 'The factors the engine applies; each row links to a step that applies them' }),
+          ['Design-load rating, inventory (MBE 4th Ed. Table 6A.4.2.2-1)', '—', '1.25', '1.50', '1.75', 'HL-93 rating factors; Service III rating with $\\gamma_{LL}$ = 0.80', lk(k('rt.RFinv'))]], { wide: true, caption: 'The factors the engine applies; each row links to a step that applies them' }),
         kv([['Load modifier η = $\\eta_{D}\\,\\eta_{R}\\,\\eta_{I}$ (Strength I, Art. 1.3.2.1)', `${fx(OL.etaD, 2)} × ${fx(OL.etaR, 2)} × ${fx(OL.etaI, 2)} = ${fx(OL.eta, 3)}`, k('ld.eta')],
           ['Design load multiplier m on HL-93 (LL+IM)', `${fx(OL.mLL, 2)} (Strength I, Service I and Service III; not on the live-load deflection, fatigue or the load rating)`, k('ld.mLL')]])]),
       sub('ll', 'Live load', [kv([['Design live load', ld.llAuto === false ? 'entered $M_{LL}$ and $V_{LL}$ per lane (Loads tab)' : 'HL-93: the design truck or the design tandem, with the design lane load (3.6.1.2)', k('ld.M')],
         ['Dynamic load allowance IM', '33 % on the truck and the tandem, not on the lane load; 15 % on the fatigue truck (Table 3.6.2.1-1)', k('ld.M')],
-        ['Distribution factors $DF_{M}$ / $DF_{V}$', `${V('dfm', 3)} / ${V('dfv', 3)} (${ld.dfAuto === false ? 'entered' : `computed, Art. 4.6.2.2${R.df && R.df.fg ? `, cross-section type (${plain(R.df.fg.type)})` : ''}`}; ${ld.pos === 'exterior' ? 'exterior' : 'interior'} girder)`, k('ld.dfm')],
+        ['Distribution factors $DF_{M}$ / $DF_{V}$', `${V('dfm', 3)} / ${V('dfv', 3)} (${ld.dfAuto === false ? 'entered' : `computed, Art. 4.6.2.2${R.df && R.df.fg ? `, cross-section type (${plain(R.df.fg.type)})` : R.df && R.df.nx ? ', NEXT F per stem as type (k), two stems per beam' : ''}`}; ${ld.pos === 'exterior' ? 'exterior' : 'interior'} girder)`, k('ld.dfm')],
         ['Design lanes $N_{L}$, skew', `${fx(+ld.NL, 0)}, ${fx(+ld.skew, 1)}°`]])]),
       sub('an', 'Analysis method', [kv([['Method', 'Line-girder analysis of each girder type on its line, at the analysis stations along the span: the girder and DC1 on the bare girder, DC2, DW and LL+IM on the composite section; the live load per girder by the distribution factors'],
         ['Spans', cont ? 'made continuous for composite loads (5.12.3.3): the girder and DC1 on the simple span; DC2, DW and live load on the continuous unit; restraint moments as switched on the Bridge layout tab' : 'simple spans', k(cont ? 'an.pier.Mu' : 'an.MuS')],
@@ -907,13 +918,13 @@
     if (B.multi) {   // PS-25: every girder type (its governing line) or every girder line
       const what = B.mode === 'all' ? `every girder line (${B.units.length})` : `every girder type on its governing line (${B.units.length})`;
       return { title: 'Prestressed Bridge Design', subtitle: `Calculation report: ${what}${p.name ? ', ' + p.name : ''}`,
-        code: `${ED}; MBE (LRFR load rating). Each girder type's results on ${B.mode === 'all' ? 'each of its lines' : 'its governing line'}, as on the result tabs.`,
+        code: `${ED}; MBE 4th Ed. (2026) (LRFR load rating). Each girder type's results on ${B.mode === 'all' ? 'each of its lines' : 'its governing line'}, as on the result tabs.`,
         info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Girders', what]],
         head: { left: `${p.name || 'Prestressed Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\nWorked: ${what}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Prestressed Bridge Design, ${ED}` },
         refs: refsOf(B), sections: secs, vals };
     }
     return { title: 'Prestressed Bridge Design', subtitle: `Calculation report: design girder ${gid}, span ${d.s}${p.name ? ', ' + p.name : ''}`,
-      code: `${ED}; MBE (LRFR load rating). The design girder's results, as on the result tabs.`,
+      code: `${ED}; MBE 4th Ed. (2026) (LRFR load rating). The design girder's results, as on the result tabs.`,
       info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Girder', `${gid}, span ${d.s}`]],
       head: { left: `${p.name || 'Prestressed Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\nDesign girder ${gid}, span ${d.s}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Prestressed Bridge Design, ${ED}` },
       refs: refsOf(B),
