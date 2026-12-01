@@ -60,8 +60,16 @@ test('4b (2): the input check: the CTDOT box pattern with web columns fits; plac
   assert.match(errs(cont)[0].msg, /row 2: 2 strands at y = 10 in do not fit the AASHTO BIII-36 \(39in\): the strand at x = -1 in is inside a void/);
   const odd = project('AASHTO BIII-36 (39in)', [{ n: 16, y: 2 }, { n: 3, y: 10, pos: 'webs' }]);
   assert.deepEqual(errs(odd).map(e => [e.path, e.msg]), [['base.rows.1.pos', 'Straight strand rows, row 2: 3 strands at y = 10 in cannot be placed in the webs of the AASHTO BIII-36 (39in): n must be even: half in each web (3 entered).']]);
-  const slab = project('AASHTO SIII-48 (18in)', [{ n: 22, y: 2 }, { n: 10, y: 4, pos: 'gaps' }, { n: 12, y: 4.5, pos: 'gaps' }]);
-  assert.deepEqual(errs(slab).map(e => e.path), ['base.rows.2.pos']); assert.match(errs(slab)[0].msg, /only \d+ strands fit between and outside the voids at y = 4.5 in/);
+  // (row 3 at 6 in, 2 in above row 2: rows closer than the strand spacing are an error of their own, RSP / AASHTO 5.9.4.1)
+  const slab = project('AASHTO SIII-48 (18in)', [{ n: 22, y: 2 }, { n: 10, y: 4, pos: 'gaps' }, { n: 12, y: 6, pos: 'gaps' }]);
+  assert.deepEqual(errs(slab).map(e => e.path), ['base.rows.2.pos']); assert.match(errs(slab)[0].msg, /only \d+ strands fit between and outside the voids at y = 6 in/);
+  // a row that cannot be placed: no spacing error on its fallback drawing (RSP skips the design; the placement error is the one to fix)
+  const close = project('AASHTO SIII-48 (18in)', [{ n: 22, y: 2 }, { n: 10, y: 4, pos: 'gaps' }, { n: 12, y: 4.5, pos: 'gaps' }]);
+  assert.deepEqual(errs(close).map(e => e.path), ['base.rows.2.pos'], 'only the placement error');
+  // a placed row 1 in above another placed row: the spacing error (both drawn at their placed positions)
+  const near1 = project('AASHTO SIII-48 (18in)', [{ n: 22, y: 2 }, { n: 4, y: 4, pos: 'gaps' }, { n: 4, y: 5, pos: 'gaps' }]);
+  assert.ok(errs(near1).some(e => e.path === 'base.rows.2.y' && /Table 5\.9\.4\.1-1/.test(e.msg)), JSON.stringify(errs(near1).map(e => e.path)));
+  // web columns 2 in apart vertically (the CTDOT box pattern above): no spacing error (checked on the drawn positions)
   const wrong = project('PCI BT-72', [{ n: 10, y: 2, pos: 'gaps' }]), bad = project('AASHTO SIII-48 (18in)', [{ n: 22, y: 2, pos: 'x' }]);
   assert.match(errs(wrong)[0].msg, /placement "between the voids" needs a section with voids/); assert.equal(errs(wrong)[0].path, 'base.rows.0.pos');
   assert.match(errs(bad)[0].msg, /placement "x" is not one of the options/);
