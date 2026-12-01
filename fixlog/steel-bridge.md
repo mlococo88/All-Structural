@@ -12313,7 +12313,7 @@ None.
   compute), c = max(f, w_sw) each side, N_L = the loads module's `geo.NL`.
 - `index.html`: after `'engine/analysis.js',` the lines `'../../shared/owner-geometry.js',` and `'engine/ownergeo.js',`; the Cross-section pane
   `+ xsp.edges + xsp.sidewalks,` → `+ xsp.edges + xsp.sidewalks + xsp.geom,`.
-- `ui/loads.js` `parts()`: after `${h.num('xs.sidewalks.ped', 'Pedestrian load', 'psf')}` the two inputs
+- `ui/loads.js` `parts()`: after `${opt('xs.sidewalks.mountH', 'Mountable sidewalk curb height (RIDOT)', …)}` (#1730; before it, after the pedestrian load) the two inputs
   `${opt('xs.sidewalks.curbW', 'Sidewalk curb width (owner width checks)', 'in', 'blank = 6 in')}${opt('xs.sidewalks.curbH', 'Approach curb reveal (CTDOT curb check)', 'in', 'blank = 6 in')}`;
   `geom: geoCard(P, h),` and the new `geoCard(P, h)` (the card "Owner geometry warnings": the warnings and advisories, each linked to its
   worked step, the notes, the steps; CTDOT: the select `xs.ctState`).
