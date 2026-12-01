@@ -21,12 +21,14 @@ const FILE = path.join(REPO, 'apps/steel-bridge/index.html'), t0 = Date.now();
 const ridot = () => { const P = JSON.parse(JSON.stringify(SBD_DEFAULT)); P.ownerRules = { ...(P.ownerRules || {}), owner: 'RIDOT', eta: { I: 'yes' } };
   P.xs.sidewalks.L = { w: 6, t: 8, fence: null, fenceX: null }; P.xs.sidewalks.ped = 75; P.xs.skews = P.xs.skews.map(() => 30); P.girders[0].line = 0; return P; };
 const PROJ = { builtin: JSON.parse(JSON.stringify(SBD_DEFAULT)), ridot: ridot() };
+// tap(p, sel): a click dispatched in the page (as the other steel smokes do), so that a toast (#toast) over the tab bar cannot take it
+const tap = (p, sel) => p.$eval(sel, el => el.click());
 const settle = (p, t = 240000) => p.waitForFunction(() => !document.querySelector('#out .alert.stale:not([hidden])') && !/Calculating/.test((document.querySelector('#out') || {}).textContent || ''), null, { timeout: t });
 async function openAn(p) {
   await p.waitForSelector('#tabBar [data-otab="an"]');
-  await p.click('#tabBar [data-otab="an"]');
+  await tap(p, '#tabBar [data-otab="an"]');
   await p.waitForFunction(() => document.querySelector('#anCalc') || document.querySelector('#an-diag'), null, { timeout: 120000 });
-  if (await p.$('#out .alert.stale:not([hidden]) #anCalc')) await p.click('#anCalc');
+  if (await p.$('#out .alert.stale:not([hidden]) #anCalc')) await tap(p, '#anCalc');
   await settle(p);
   await p.waitForSelector('#an-fac svg', { timeout: 240000 });
 }
@@ -63,9 +65,9 @@ for (const [name, P] of Object.entries(PROJ)) {
     for (const v of ['fatI', 'cn']) { await p.selectOption('#an_fac', v); await p.waitForFunction(v => document.querySelector('#an_fac').value === v, v);
       const q = await p.evaluate(audit); assert.deepEqual(q.miss, [], `${name} ${v}`); assert.ok(q.keys.includes(v === 'fatI' ? 'fac.fatM' : 'fac.cn'), `${name} ${v}`); assert.ok(!/NaN|undefined/.test(q.text)); }
     await p.selectOption('#an_fac', 'strI');
-    await p.click('#out .an-incl[data-incl="M"] a[data-gotab="loads"]'); await p.waitForTimeout(300);
+    await tap(p, '#out .an-incl[data-incl="M"] a[data-gotab="loads"]'); await p.waitForTimeout(300);
     assert.equal(await p.evaluate(() => document.querySelector('#tabBar [aria-selected="true"]').dataset.otab), 'loads');
-    await p.click('#tabBar [data-otab="rpt"]'); await p.click('#rp_build'); await p.waitForSelector('.rp-doc .rp-h1', { timeout: 300000 });
+    await tap(p, '#tabBar [data-otab="rpt"]'); await tap(p, '#rp_build'); await p.waitForSelector('.rp-doc .rp-h1', { timeout: 300000 });
     const rp = await p.evaluate(() => { const doc = document.querySelector('.rp-doc'), t = doc.textContent;
       return { n: (t.match(/Includes: per girder/g) || []).length, kErr: doc.querySelectorAll('.katex-error').length, bad: /§\?/.test(t) }; });
     assert.ok(rp.n >= 11, `${name}: Report "Includes:" lines ${rp.n}`); assert.equal(rp.kErr, 0); assert.ok(!rp.bad, 'unresolved § reference');
