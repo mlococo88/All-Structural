@@ -91,7 +91,7 @@ test('Deflection tab: every girder line, its own dead loads; the plate girder\'s
     const mid = [];
     for (let j = 0; j < nb; j++) {
       const r = DU.lineRun(P, j), pg = DU.plateOf(P, j), g = P.girders[pg]; assert.equal(r.pg, pg);
-      const Q = J(P); if (!r.own) Q.girders[pg].line = j;
+      const Q = J(P); if (!r.own) { Q.girders[pg].line = j; if (!M.typeLines(P, pg).includes(j)) Q.girders[pg].beffOv = M.beffOvOf(P, g); }   // BEFF-2 (2026-11-30): the line's own b_eff, the flag as P reads it (ui/deflection.js lineRun)
       const R = AN.analyzeGirder(r.own ? P : Q, pg), mod = AN.moduleOf(r.own ? P : Q, pg);
       assert.equal(js(r.R.camber), js(R.camber), `${nm} G${j + 1}: the engine call`);
       assert.equal(mod.j, j, `${nm} G${j + 1}: loads module line`);
