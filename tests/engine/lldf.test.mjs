@@ -119,3 +119,18 @@ test('LLDF-D (2026-11-01): type (d) exterior web fatigue moment factor = W_e/14 
   c(e.We, 7.0, 'W_e'); c(e.gWe, 0.5, 'W_e/14'); c(e.fatM, 0.5 / 1.2, 'fatigue moment, exterior web', 1e-9);
   c(i.fatM, i.r.mom1 / 1.2, 'fatigue moment, interior web', 1e-12);
 });
+
+test('LLKG (2026-12-01): K_g of a steel W36X150 (8.5 in deck, 2 in haunch, f\'c 4 ksi) and Table 4.6.2.2.1-3 by type', () => {
+  // E_D = 120,000(1.0)(0.145)²(4.0)^0.33 = 3,986.5 ksi; n = 29,000/3,986.5 = 7.274 -> 7.27; e_g = (35.9 − 17.95) + 2 + 8.5/2 = 24.20 in
+  // K_g = 7.27(9,040 + 44.3 × 24.20²) = 7.27(9,040 + 25,943.9) = 254,333 in⁴; (K_g/12Lt_s³)^0.1 = (254,333/736,950)^0.1 = 0.89908
+  // g_M,2 = 0.075 + (9/9.5)^0.6 (9/100)^0.2 (0.8991) = 0.075 + 0.96808 × 0.61780 × 0.8991 = 0.6127 (before: n 8, e_g d/2 + t_s/2, A 44.2: 0.6110)
+  const p = { type: 'a', L: 100, spans: [100], ts: 8.5, depth: 35.9, skew: 0, skewV: null, OL: 3.5, OR: 3.5, rL: 1.5, rR: 1.5, Nb: 5, spacings: [9, 9, 9, 9], boxB: 0, boxI: 0, boxJ: 0, truckGaps: [4, 4, 4, 4], I: 9040, A: 44.3, eg: 24.2, n: 7.27 };
+  const R = SL.computeBridge(p); c(R.Kg, 254332.6, 'K_g', 0.5); c(R.members[1].emp.kterm, 0.89908, 'k term', 2e-5); c(R.members[1].gM, 0.6127, 'g_M', 1e-4);
+  const before = SL.computeBridge({ ...p, A: 44.2, eg: 35.85 / 2 + 4.25, n: 8 }); c(before.members[1].gM, 0.6110, 'before', 1e-4);
+  // simplified: type (a) 1.02 (the steel app's constant, unchanged), (e) 1.05, (k) 1.09; with kgSimpleType no section is needed
+  c(SL.computeBridge({ ...p, kgSimple: true }).members[1].emp.kterm, 1.02, 'a, steel app form');
+  for (const [t, m, c1, v] of [['a', 1.02, 1.03, 0.97], ['e', 1.05, 1.07, 0.93], ['k', 1.09, 1.15, 0.85]]) {
+    const q = { ...p, type: t, I: 0, A: 0, eg: 0, n: 0, skew: 45, kgSimple: true, kgSimpleType: t }, Rs = SL.computeBridge(q);
+    c(Rs.members[1].emp.kterm, m, t + ' m'); c(Rs.skew.c1, 0.25 * c1 * Math.sqrt(9 / 100), t + ' c1'); c(Rs.skew.scfV, 1 + 0.20 * v * 1, t + ' v');
+  }
+});
