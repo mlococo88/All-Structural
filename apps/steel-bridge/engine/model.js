@@ -23,7 +23,8 @@
      -- changed 2026-12-01 (SBLB, engineer decision: ONE input for the deck's longitudinal bars) --
      The longitudinal deck bars are deckDesign.barLongTop / sLongTop / barLongBot / sLongBot (area of one bar in^2, spacing in; the pickers of
      the Cross-section tab's Deck card) and nothing else: A_r = A_b b_eff / s on each girder line's own b_eff, the centroid from t_s, the clear
-     cover and the bar diameters (deckRebar / rebarAt below). deck.rebar is no longer an input and no longer in a new project. A project saved
+     cover and the bar diameters (deckRebar / rebarAt below). deck.rebar is no longer an input; a new project keeps the former template's
+     areas there with deck.longBars = true (not used by this app; an older copy of the app reads them, so it still opens the file). A project saved
      before keeps it: a layer whose bars are not entered uses its saved per-girder area and centroid exactly ('as saved (legacy)', flagged),
      until bars are picked on the card (deck.longBars = true, written then: the saved areas are not used any more; never deleted).
      girders:   [ { id, label, position: 'interior' | 'exterior', beff (in),
@@ -251,8 +252,10 @@
       project: { name: 'New steel bridge', number: '', owner: '', designer: '', checker: '', date: '', notes: '' },
       spans: { lengths: [110, 140, 110], continuity: 'continuous' },
       materials: { steel: { top: '50W', bot: '50W', web: '50W' }, Es: 29000, concrete: { fc: 4, wc: 0.150, K1: 1.0, nRule: 'exact' }, rebar: { Fyr: 60 } },
-      deck: { composite: true, ts: 8, tdeck: 8.5, haunch: 2, rebarInPositiveMp: false },
-      deckDesign: { on: false, ...LB_NEW },   // SBLB (2026-12-01): the longitudinal deck bars of a new project (was deck.rebar A 6.6 / 3.2 in^2, c 2.5 / 1.75 in)
+      // SBLB (2026-12-01): the longitudinal deck bars of a new project are deckDesign's (LB_NEW); deck.longBars: the saved areas deck.rebar
+      // (the former template, 6.6 / 3.2 in^2) are not used by this app; they are kept so that an older copy of the app still opens the file
+      deck: { composite: true, ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }, longBars: true, rebarInPositiveMp: false },
+      deckDesign: { on: false, ...LB_NEW },
       girders: [{ id: 'G1', label: 'G1', position: 'interior', beff: 114, segments: [
         { x0: 0, x1: 88, ...pos }, { x0: 88, x1: 128, ...neg }, { x0: 128, x1: 232, ...pos }, { x0: 232, x1: 272, ...neg }, { x0: 272, x1: 360, ...pos }] }],
       ownerRules: { owner: 'AASHTO', eta: { D: 'no', R: 'auto', I: 'no', eD: 1, eR: 1, eI: 1 } },

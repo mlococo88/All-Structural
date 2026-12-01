@@ -29,7 +29,7 @@ test('saved data: the longitudinal keys are optional (not in DEF), stored in P.d
 });
 
 test('a project without longitudinal bars (saved before DKL): DK1 to DK3 as before, no DK4, no new step, no warning', () => {
-  const nb0 = M.newProject(); delete nb0.deckDesign;   // SBLB: a project saved before (a new project now holds the template's longitudinal bars)
+  const nb0 = M.newProject(); delete nb0.deckDesign; delete nb0.deck.longBars;   // SBLB: a project saved before (a new project now holds the template's longitudinal bars)
   [nb0, bridge()].forEach(P0 => { P0.deckDesign = P0.deckDesign || { on: true, sBot: 8 };
     const R = DK.calc(P0); assert.deepEqual([...R.checks.map(c => c.id)], ['DK1', 'DK2', 'DK3', 'DK5', 'DK6']);   // DK5, DK6: DKTS / DKCR (2026-11-24), always
     assert.equal(R.long.top, null); assert.equal(R.long.bot, null); assert.equal(R.long.topPart, false); assert.equal(R.long.botPart, false);

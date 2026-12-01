@@ -43,7 +43,7 @@ function secResult(P, gi, seg, region) {
 const PAY = [['gd_builtin28_AASHTO_G1.json', { nb: 5, bays: [9.5, 9.5, 9.5, 9.5], skews: [28, 28, 28, 28], spl: [82, 145, 215, 278] }], ['gd_builtin_CTDOT_G3.json', { nb: 4, bays: [10, 10.5, 10], skews: [0, 0, 0, 0], spl: [90, 270] }],
   ['gd_curb_MassDOT_G2.json', { nb: 6, bays: [8, 8, 8.5, 8, 8], skews: [15, 15, 15, 15], spl: [] }], ['gd_util_RIDOT_G4.json', { nb: 7, bays: [7.5, 7.5, 7.5, 7.5, 7.5, 7.5], skews: [35, 35, 35, 35], spl: [85, 275] }],
   ['gd_xsA_AASHTO_G5.json', { nb: 3, bays: [11, 11], skews: [10, 30, 40, 25], spl: [100, 260] }]];
-const legacyDeck = P => { delete P.deckDesign; P.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }; return P; };   // SBLB (2026-12-01): the built-in project as saved before (its hand check below)
+const legacyDeck = P => { delete P.deckDesign; delete P.deck.longBars; P.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }; return P; };   // SBLB (2026-12-01): the built-in project as saved before (its hand check below)
 const projects = () => [['built-in', legacyDeck(J(M.defaultProject()))], ['built-in, bars', J(M.defaultProject())], ...PAY.map(([f, o]) => { const P = projectFromPayload(readPayload(f)); P.xs = M.defaultXs(P); Object.assign(P.xs, { nb: o.nb, bays: o.bays, skews: o.skews });
   P.framing = { ...M.defaultFraming(), splices: o.spl }; P.stiffeners = M.defaultStiffeners(); P.crossframes = M.defaultCrossframes(); P.ownerRules = P.ownerRules || { owner: 'AASHTO', eta: { D: 'no', R: 'auto', I: 'no', eD: 1, eR: 1, eI: 1 } }; return [f, P]; })];
 

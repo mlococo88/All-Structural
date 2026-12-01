@@ -41,7 +41,7 @@ test('App. D6.1 positive M_p with the bars (#5 at 6 in, b_eff 45 in, include on)
 });
 
 test('not entered: simple spans A_r = 0 (no error; "include" adds nothing); continuous: an input error on deckDesign.barLongTop', () => {
-  const P = M.defaultProject(); delete P.deckDesign; const R = M.deckRebar(P);
+  const P = M.defaultProject(); delete P.deckDesign; const R = M.deckRebar(P);   // a new project (deck.longBars) with its bars cleared: the template areas kept for older copies are not used
   assert.equal(R.top.src, 'none'); assert.equal(R.bot.src, 'none'); assert.equal(R.none, true); assert.equal(R.cont, true);
   const e = M.validate(P).errors; assert.ok(e.some(q => q.path === 'deckDesign.barLongTop' && /Continuous girder: enter the longitudinal deck bars/.test(q.msg)), JSON.stringify(e));
   const Q = J(P); Q.spans = { lengths: [120], continuity: 'simple' }; Q.girders[0].segments = [{ ...pos, x0: 0, x1: 120 }]; Q.xs.skews = [0, 0]; Q.framing.splices = [];
@@ -53,12 +53,13 @@ test('not entered: simple spans A_r = 0 (no error; "include" adds nothing); cont
 });
 
 test('a project saved before (deck.rebar, no bars): the areas and centroids as saved, results as the same areas given directly; picked bars replace them', () => {
-  const P = M.defaultProject(); delete P.deckDesign; P.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }; const t = JSON.stringify(P);
+  const P = M.defaultProject(); delete P.deckDesign; delete P.deck.longBars; P.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }; const t = JSON.stringify(P);
   const R = M.deckRebar(P); assert.deepEqual([R.top.src, R.top.A, R.top.c, R.bot.src, R.bot.A, R.bot.c], ['legacy', 6.6, 2.5, 'legacy', 3.2, 1.75]); assert.equal(R.legacy, true);
   assert.deepEqual(J(M.validate(P).errors), []); assert.equal(JSON.stringify(P), t, 'nothing written');
   for (const [p, be, rg] of [[pos, 114, 'pos'], [neg, 114, 'neg'], [neg, 45, 'neg'], [pos, 96, 'pos']]) for (const inc of [false, true]) {
     const a = card(P, p, be, rg, inc), b = S.card(p, { ts: 8, haunch: 2, beff: be, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } } }, mat, 7, { region: rg, rebarInPositive: inc });
-    assert.equal(JSON.stringify([a.Mp, a.cr, a.c3, a.cn, a.Dc, a.Dcp, a.Rh]), JSON.stringify([b.Mp, b.cr, b.c3, b.cn, b.Dc, b.Dcp, b.Rh]), `${rg} ${be} ${inc}`); }
+    const v = x => JSON.stringify([x.Mp, x.cr, x.c3, x.cn, x.Dc, x.Dcp, x.Rh, x.pl], (k, y) => (k === 'steps' ? undefined : y));   // the values (the legacy layer adds a flagged step)
+    assert.equal(v(a), v(b), `${rg} ${be} ${inc}`); }
   // one layer picked (a project saved with DKL bars): that layer from its bars, the other as saved
   const Q = J(P); Q.deckDesign = { on: false, barLongBot: 0.31, sLongBot: 8 }; const RQ = M.deckRebar(Q); assert.deepEqual([RQ.top.src, RQ.bot.src], ['legacy', 'bars']);
   // the card's pickers were used (deck.longBars): the saved areas are not used any more, and are kept
@@ -66,8 +67,9 @@ test('a project saved before (deck.rebar, no bars): the areas and centroids as s
   const back = M.importJSON(M.exportJSON(P)); assert.equal(back.ok, true); assert.deepEqual(J(back.project.deck.rebar), J(P.deck.rebar)); assert.equal(M.deckRebar(back.project).top.src, 'legacy');
 });
 
-test('the new template: top #6 at 7.5 in, bottom #5 at 8 in; no deck.rebar; LB_DEF is SBDDeck.DEF; rebarIn leaves an area layer as it is', () => {
-  [M.defaultProject(), M.newProject()].forEach(P => { assert.equal('rebar' in P.deck, false); assert.deepEqual(J(P.deckDesign), { on: false, barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 });
+test('the new template: top #6 at 7.5 in, bottom #5 at 8 in, deck.longBars; deck.rebar kept for an older copy only; LB_DEF is SBDDeck.DEF; rebarIn leaves an area layer as it is', () => {
+  [M.defaultProject(), M.newProject()].forEach(P => { assert.equal(P.deck.longBars, true); assert.deepEqual(J(P.deck.rebar), { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } });
+    assert.deepEqual(J(P.deckDesign), { on: false, barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 });
     assert.deepEqual(J(M.validate(P).errors), []); });
   const P = M.newProject(); near(M.rebarAt(P, 114).top.A, 6.688, 1e-12, 'top 114'); near(M.rebarAt(P, 114).bot.A, 4.4175, 1e-12, 'bottom 114'); near(M.rebarAt(P, 96).top.A, 5.632, 1e-12, 'top 96');
   near(M.deckRebar(P).top.c, 2.5 + Math.sqrt(4 * 0.31 / Math.PI) + Math.sqrt(4 * 0.44 / Math.PI) / 2, 1e-12, 'c_rt');

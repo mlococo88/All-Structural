@@ -30,7 +30,7 @@ test('off by default: the default and a new project hold only the longitudinal b
 test('saved data: P.deckDesign survives export / import; an old project file (no field) imports without it', () => {
   const P = on(M.newProject(), { sTop: 5, barTop: 0.44 }), back = M.importJSON(M.exportJSON(P));
   assert.equal(back.ok, true); assert.deepEqual(JSON.parse(JSON.stringify(back.project.deckDesign)), { on: true, sTop: 5, barTop: 0.44 });
-  const o0 = M.newProject(); delete o0.deckDesign;   // a project saved before 2026-11-23 (SBLB: a new project now holds the longitudinal bars there)
+  const o0 = M.newProject(); delete o0.deckDesign; delete o0.deck.longBars;   // a project saved before 2026-11-23 (SBLB: a new project now holds the longitudinal bars there)
   const old = M.importJSON(M.exportJSON(o0)); assert.equal(old.ok, true); assert.equal('deckDesign' in old.project, false);
 });
 
