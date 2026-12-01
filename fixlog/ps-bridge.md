@@ -10123,6 +10123,7 @@ None needed: no value changes (the SH-SP check case above is unchanged; the spli
 
 ### Merge with #1724 (2026-12-01, tests only)
 #1724 (HDC, DC1 from the average haunch, two passes) raises the smoke design's haunch weight w_h 0.2000 -> 0.2573 klf (NEXT 24F, 45 ft, t_s 6 in). Shear (strength) 0.531 -> 0.549 at x = 13.50 ft, and the stations where 18 in exceeds s_max = 9.47 in grow from 11.3–18.0 and 27.0–33.7 ft to 11.3–33.7 ft; the spacing ratio 1.900 is unchanged. Checked in Node with the app's engine list, with and without PSBHaunch.run: without it the old values come back exactly. Pins moved in `tests/smoke/ps-bridge-shearsp.mjs` (WHY, 'Shear: 0.531' -> 0.549, the card's '0.531 at x = 13.50 ft' -> 0.549). `psbridge-shearsp.test.mjs` loads no haunch.js (it isolates SH-SP) and is unchanged. No app code change.
+After #1726 (NX-1, merged 2026-12-01): the same smoke design is a NEXT 24F, so its shear now takes the per-stem type (k) factors: Shear 0.549 -> 0.899 at x = 13.50 ft (0.878 without HDC; checked in Node with and without engine/lldf-next.js: 0.549 / 0.531 without it). The spacing ratio 1.900 and the NG stations are unchanged. Pins: 'Shear: 0.549' and the card's '0.549 at x = 13.50 ft' -> 0.899.
 
 ## 2026-11-25 — PR: claude/ps-next-lldf (PR #1726: https://github.com/mlococo88/All-Structural/pull/1726) (NX-1) — NEXT F beams: live-load distribution per stem as type (k), exterior beams with the lever rule, e and the rigid section (CALCULATION CHANGE, §4; engineer-approved)
 ### Request (engineer, 2026-11-25; §4 change approved)
@@ -10829,14 +10830,6 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
 - **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
-
-## 2026-12-01 — PR: claude/ps-settings-camtol (HCT-S) — the camber tolerance in the Settings window (display only)
-- **Request (engineer, 2026-11-26, with #1739):** "camber tolerance: YES, as a Settings input". #1739 (merged 2026-12-01) drew `base.opt.camTol` on the Cross-section tab, card Deck and haunch, and left it for the Settings window.
-- **Where:** `apps/ps-bridge/ui/settings.js`, the registry, after anchor `add('comp', 'Section properties', 'xsec', [{ k: 'base.beffAuto'`.
-  - Before: no entry for `base.opt.camTol`.
-  - After: `add('comp', 'Camber and haunch', 'xsec', [{ k: 'base.opt.camTol', l: 'Camber tolerance (± % of the predicted camber)' }]);` — group Composite section, card "Camber and haunch". Like `base.beffAuto` and `base.haunchInProps` (the same tab, base.* paths, per girder type through the app's type overrides), the input moves to the window and its Cross-section row is hidden with the "In Settings › Composite section" line.
-- **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
-- **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
 
 ## 2026-12-01 — PR: claude/ps-remove-pssection-send (PSX) — Hand-offs: "Send section properties to LL & DL" and its psSection publish removed   [feature removal; no input, key or computed value changed]
 - **Request:** engineer 2026-12-01: LL & DL Distribution (lldf.html) no longer receives section properties (LLNM, #1762); remove the PS app's now-orphan button and its psSection publish. Asked first because the MCT Generator (index.html, `readPSSectionChecked`) also reads `bridgeSuite.v1.psSection` for a concrete girder's outline; the engineer chose to remove it anyway, consistent with NOMCT (2026-11-25, no MCT output): the MCT Generator falls back to its own library outline.
