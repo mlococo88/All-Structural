@@ -311,6 +311,11 @@
     for (let y = R2(h - 2); y > h / 2 + 1e-9; y = R2(y - 0.25)) if (fits(y)) return y;
     return null;
   }
+  /* belowTops(rows, o, eff): with top strands searched (o._tops, vars.top Auto), the bottom rows at least the minimum strand spacing below the
+     top row (AASHTO LRFD 10th Ed. Art. 5.9.4.1, Table 5.9.4.1-1: 2.00 in, 1.75 in for 0.5 in strand; the input check's RSP rule): rows closer
+     are not filled. Without o._tops: the rows as they are. */
+  const belowTops = (rows, o, eff) => { const t = o && o._tops && o._tops.length ? Math.min(...o._tops.map(q => +q.y)) : null; if (t == null) return rows;
+    const sp = eff && eff.str && eff.str.size === '0.5 in' ? 1.75 : 2.0; return rows.filter(q => q.y <= t - sp + 1e-9); };
   /* bundleFits(P, k, eff, nh, y): n_h draped strands about the height y fit the section (the input check's strand fit of a drape at y at
      both its ends) */
   const bundleFits = (P, k, eff, nh, y, ctx) => !fitErrors(P, k, Object.assign({}, eff, { rows: [], harp: { n: nh, yEnd: y, yMid: y, frac: 0.4 } }), ctx).length;
@@ -370,7 +375,7 @@
       for (const lv of levels) { const r = yield* trial(b0.rows, b0.harp, lv.fc, lv.fci, `entered strands, ${lv.lab}`);
         if (r.pass) { pat = { rows: J(b0.rows), harp: J(b0.harp), N: countOf(b0), nh: +b0.harp.n || 0, lv }; break; } }
     } else {
-      const rows = rowsOf(P, k, base, ctx), capS = rows.reduce((a, q) => a + q.cap, 0) - (rows.reduce((a, q) => a + q.cap, 0) % 2);
+      const rows = belowTops(rowsOf(P, k, base, ctx), o, base), capS = rows.reduce((a, q) => a + q.cap, 0) - (rows.reduce((a, q) => a + q.cap, 0) % 2);   // PSAD-E: belowTops
       if (!rows.length) { res.why = 'no strand row fits the section'; return res; }
       const nh0 = +b0.harp.n || 0;
       { // quick reject at the highest strengths, every row full (the most capacity the section can have)
@@ -681,7 +686,7 @@
       if (C.fc.includes(R2(fc0))) addL(R2(fc0), hiFci(R2(fc0)), 'the entered f′c, the highest f′ci');
       addL(top, top != null ? hiFci(top) : null, 'the highest f′c and f′ci'); }
     if (!levels.length) { res.why = 'no f′c / f′ci in the ranges searched'; return res; }
-    const rows = rowsOf(P, k, base, ctx), capS = rows.reduce((a, q) => a + q.cap, 0) - (rows.reduce((a, q) => a + q.cap, 0) % 2);
+    const rows = belowTops(rowsOf(P, k, base, ctx), o, base), capS = rows.reduce((a, q) => a + q.cap, 0) - (rows.reduce((a, q) => a + q.cap, 0) % 2);   // PSAD-E: belowTops
     if (!rows.length) { res.why = 'no strand row fits the section'; return res; }
     const owner = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(base) : 'AASHTO', rDb = rule(owner, 'db.max');
     { const LT = levels[levels.length - 1], r = yield* trial(fill(rows, capS, []), LT.fc, LT.fci, `straight: every row full (${capS} straight), ${LT.lab}`, true);   // the quick reject of search()
@@ -700,7 +705,7 @@
         const r0 = yield* trial(rw, lv.fc, lv.fci, `straight: N ${Ns + nTop}, no debonding, ${lv.lab}`); if (ctx.stopped) break outer;
         if (r0.pass) { pat = { rows: rw, N: Ns + nTop, D: 0, lv }; break; }
         const rel = r0.fails.filter(n => !GROW.includes(n) && !RELEASE.includes(n));
-        if (rel.length) { res.why = `no straight pattern passes at N = ${Ns + nTop}: ${rel.join(', ')} fails and is not changed by more strands or debonding`; break; }
+        if (rel.length) { res.why = `no straight pattern passes at N = ${Ns + nTop}: ${rel.join(', ')} fails and is not changed by auto design`; res.fixIn = rel; break; }   // ADFIX (2026-12-01, display): the input to revise, named and linked by ui/autodesign.js (res.fixIn); before: "… fails and is not changed by more strands or debonding"
         const dc = debCaps(P, k, base, rw), Dcap = dc.caps.reduce((a, c) => a + c, 0), Dmax = rDb ? Math.min(Dcap, 2 * Math.floor(rDb.value * (Ns + nTop) / 2 + 1e-9)) : Dcap;
         if (r0.fails.some(n => RELEASE.includes(n))) for (let D = 2; D <= Dmax; D += 2) {
           const nd = debRows(rw, dc.caps, D, dc.nTerm(D)); if (!nd) break;
