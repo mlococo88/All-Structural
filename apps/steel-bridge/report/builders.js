@@ -174,6 +174,13 @@
         note('Span regions: positive moment and shear (L = span); pier regions: negative moment and interior reactions (L = average of the adjacent spans). Support skews enter as their size |θ| (the sign gives only the direction). Moment skew reduction judged per span: none in a span whose two support lines differ by more than 10°, and none in a pier region where either adjacent span\'s two support lines do (4.6.2.2.2e). Fatigue: one lane, multiple presence 1.2 removed (3.6.1.4.3b); the exterior girder\'s factor not less than the rigid cross-section value (4.6.2.2.2d).'),
         R.ranges.filter(q => !q.ok).length ? note(`Outside the range of applicability (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${R.ranges.filter(q => !q.ok).map(q => `${q.region} ${q.name} = ${f(q.value, q.key === 'Kg' ? 0 : 2)}`).join('; ')}.`, true) : null]),
       ...(() => { const F = dfFigs(B); return F.length ? [sub('dfsk', 'Distribution factor sketches (wheel positions of each case)', F)] : []; })(),   // PR3 (2026-11-19)
+      // RCURB (sb-ridot-curb PR, 2026-11-25): RIDOT BDM 3.4.1.1.1, a mountable sidewalk: the two live-load cases (engine/loads.js cases); which governs
+      // at each station and effect: the Analysis section (steps an.case.*)
+      ...(R.cases ? [(() => { const C = R.cases, c2 = C.c2, sp = (RR, j) => RR.regions.find(q => q.id === 's0').members[j], gD = RR => RR.regions.find(q => q.id === 's0').gDef;
+        return sub('case', `${C.cite}: two live-load cases (mountable sidewalk)`, [note(`With a sidewalk the more severe of two cases governs (RIDOT BDM 3.4.1.1.1): case 1, the design lanes on the whole roadway between the barriers (the mountable sidewalk part of it; a railing or fence on the sidewalk ignored), no pedestrian load; case 2, the lanes on the curb-to-curb roadway, the pedestrian load on the sidewalks, counted as one loaded lane for the multiple presence factor on the girders that take it (RIDOT BDM 3.4.1.1.2; AASHTO 3.6.1.1.2), in the lever rule and the rigid cross-section (AASHTO LRFD 10th Ed. Art. 3.6.1.6: vehicles can mount the sidewalk, so the pedestrian load does not act with them). ${C.c1fence ? 'The rest of this section works the lanes with the fence as a traffic face (the Loads tables); case 1 without it is worked in the steps below (c1.*)' : 'The rest of this section works case 1'}; the Analysis section takes, at every station and for each effect, the case with the larger factored live load.`),
+          tbl(['Case', 'Girder', 'Faces L / R (ft)', 'Roadway (ft)', '$N_{L}$', '$g_{M}$', '$g_{V}$', '$g_{fat,M}$', '$g_{\\Delta}$', '$w_{PL}$ (klf)'], [1, 2].flatMap(n => gs.map(j => { const RR = n === 1 ? (C.c1fence ? C.c1 : R) : c2, m = sp(RR, j);   // Q2: case 1's own faces when the fence is ignored
+            return [`Case ${n}`, `G${j + 1}`, `${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}`, { ...N(RR.regions[0].geo.roadway, 2), key: `xs.case.w${n}` }, { t: String(RR.regions[0].geo.NL), key: `xs.case.NL${n}` }, { ...N(m.gM, 4), key: n === 1 ? `${C.c1fence ? 'c1.' : ''}df.s0.G${j + 1}.gM` : `c2.df.s0.G${j + 1}.gM` }, N(m.gV, 4), N(m.fatM, 4), N(gD(RR), 4), N(n === 1 ? 0 : c2.dead.pl[j] || 0, 4)]; }))),
+          steps('', window.SBDLoads.caseSteps(R, gs), { title: `Worked steps of the two cases (lanes; ${C.c1fence ? 'case 1: faces, geometry, factors; ' : ''}case 2: faces, geometry, factors, pedestrian load)` })]); })()] : []),
       sub('w', 'Worked steps', [gsteps('SBDUiLoads:x', '', [...R.steps, ...dead, ...R.steel.steps, ...regSteps])])] };
   }
 
@@ -397,6 +404,8 @@
     const R = B.shear, SB = window.SBDStiffeners, all = X.detail === 'all', subs = [], gl = [];
     const pk = i => 'sh.pan@' + i, sk = i => 'sh.st@' + i, tk = i => 'sh.ts@' + i, bk = i => 'sh.bs@' + i;
     const stS = (k, o) => window.SBDShearUI.stepsOf(R, k, o);   // the worked steps (with custom demands the step that names them first; ui/shear.js)
+    // sb-panel-eta PR (CLAUDE.md §6): the γ of the panel and station V_u steps carry the owner's η and m, worked in Project and owner (Owner load rules)
+    const ownN = on => (on && X.on('proj') ? note('Strength I load factors in the $V_{u}$ steps below: $\\gamma_{DC}$ = 1.25η, $\\gamma_{DW}$ = 1.50η, $\\gamma_{LL}$ = 1.75ηm (minimum 0.90/η, 0.65/η where a permanent load relieves the extreme), with η (see [[own.eta]]) and m (see [[own.m]]) of the owner load rules.') : null);
     if (R.panels.gov && R.gm.dem) gl.push({ g: 'Web panels', it: `Panel ${f(R.panels.gov.p, 2)}–${f(R.panels.gov.q, 2)} ft${R.panels.gov.end ? ' (end panel)' : ''}: $V_{u}$ ≤ $\\phi_{v}V_{n}$ (6.10.9)`, r: R.panels.gov.r, key: K(pk(R.panels.gov.i), 'pn.ok') });
     if (R.stGov) gl.push({ g: 'Stations', it: `${R.stGov.name}: ${R.stGov.gov.id} ${tt(R.stGov.gov.title)}`, r: R.stGov.gov.ratio, key: K(sk(R.stations.indexOf(R.stGov)), R.stGov.gov.step) });
     if (R.tsGov) gl.push({ g: 'Transverse stiffeners', it: `${R.tsGov.it.loc}: ${R.tsGov.c.id} ${tt(R.tsGov.c.title)}`, r: R.tsGov.it.r, key: K(tk(R.tsGov.i), R.tsGov.it.step) });
@@ -411,12 +420,14 @@
     subs.push(sub('pan', `Web panels (D = ${f(R.D, 2)} in, $F_{yw}$ = ${f(R.Fyw, 0)} ksi)`, [
       tbl(['Panel (ft)', '$d_{o}$ (in)', 'Type', 'k', 'C', '$\\phi V_{n}$ (kip)', '$V_{u}$ (kip)', 'Ratio'], (all ? pans : pSel).map(q => ({ cells: [`${f(q.p, 2)}–${f(q.q, 2)}`, N(q.d, 2), q.end ? 'end' : q.stiff ? 'interior' : 'unstiffened', N(q.k, 3), N(q.C, 4), N(q.phVn, 1),
         R.gm.dem ? N(q.Vu, 1) : '—', R.gm.dem ? R3(q.r, K(pk(q.i), 'pn.ok')) : '—'], cls: q === R.panels.gov ? 'gov' : '' }))),
+      ownN(pSel.length && R.gm.dem),   // sb-panel-eta PR
       ...pSel.map(q => gsteps('pan', pk(q.i), stS('pan', q), { lazy: all && q !== R.panels.gov, title: `Panel ${f(q.p, 2)}–${f(q.q, 2)} ft${q === R.panels.gov ? ' (governing)' : ''}` }))]));
     // stations
     const st = R.stations, sSel = all ? st : R.stGov ? [R.stGov] : [];
     const cell = (r, id) => { const q = r.checks.find(c => c.id === id); return q && q.inUse ? R3(q.ratio, sSel.includes(r) ? K(sk(st.indexOf(r)), q.step) : null) : { t: 'n/a', cls: 'na' }; };
     subs.push(sub('st', 'Shear at the stations (GS11, GS16, GS18)', [
       tbl(['Station', '$d_{o}$ (in)', '$V_{u}$ (kip)', '$\\phi V_{n}$ (kip)', 'GS11', 'GS16', 'GS18'], sSel.map(r => ({ cells: [`${r.name}${r.end ? ' (end panel)' : ''}`, r.do > 0 ? N(r.do, 2) : '—', N(r.VuP != null ? r.VuP : r.Vu, 1), N(r.sh.Vn, 1), cell(r, 'GS11'), cell(r, 'GS16'), cell(r, 'GS18')], cls: r === R.stGov ? 'gov' : '' }))),
+      ownN(sSel.length),   // sb-panel-eta PR
       ...sSel.map(r => gsteps('loc', sk(st.indexOf(r)), stS('loc', r), { lazy: all && r !== R.stGov, title: `${r.name}${r === R.stGov ? ' (governing)' : ''}` }))]));
     // transverse stiffeners
     if (R.TS && !R.TS.errors.length) { const T = R.TS.rows, tSel = all ? T.map((r, i) => i) : R.tsGov ? [R.tsGov.i] : [];
@@ -714,7 +725,7 @@
   function rt(B, X) {
     const R = B.rating, s = R.sum, all = X.detail === 'all', subs = [], rk = q => 'rt@' + R.rows.indexOf(q), rfStep = q => (q.steps.find(t => /(^|\.)inv$/.test(t.id)) || q.steps[q.steps.length - 1] || {}).id;
     let nCap = 0; const capOf = q => { const r = R.cap.get(q); if (!r) return { sc: null, item: null }; let sc = X.have.get(r), item = null;
-      if (!sc) { sc = 'rtcap@' + (nCap++); X.have.set(r, sc); item = gsteps(q.kind === 'shear' ? 'SBDShearUI:loc' : 'SBDFlexureUI:x', sc, (q.kind === 'shear' ? window.SBDShearUI.stepsOf(R.shear, 'loc', r) : window.SBDFlexureUI.stepsOf(R.flex, r)) || [], { lazy: true, title: `Capacity: ${q.kind === 'shear' ? 'shear' : 'flexure'} at ${r.name}` }); }
+      if (!sc) { sc = 'rtcap@' + (nCap++); X.have.set(r, sc); item = gsteps(q.kind === 'shear' ? 'SBDShearUI:loc' : 'SBDFlexureUI:x', sc, (q.kind === 'shear' ? window.SBDShearUI.stepsOf(R.shearRt || R.shear, 'loc', r) : window.SBDFlexureUI.stepsOf(R.flexRt || R.flex, r)) || [], { lazy: true, title: `Capacity: ${q.kind === 'shear' ? 'shear' : 'flexure'} at ${r.name}` }); }
       return { sc, item }; };
     const gi = s.gov.inv, go = s.gov.opr, rf = v => !isFinite(v) ? '—' : f(v, 2), rcls = v => !isFinite(v) ? '' : v < 1 - 1e-9 ? 'ng' : v < 1.1 ? 'hi' : 'ok';
     if (gi) X.gov.push({ mod: 'Rating', grp: 'Rating: Inventory RF', check: `Inventory RF, ${tt(gi.title)}`, loc: gi.name, rf: gi.inv, key: K(rk(gi), rfStep(gi)) });

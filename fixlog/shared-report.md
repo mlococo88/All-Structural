@@ -398,3 +398,16 @@ Loaded by: `apps/steel-bridge/index.html` (Report tab, `ui/report.js`). Tests: `
   `node tests/engine/run.mjs report`; the smoke tests of the tools that load this file (see the PR).
 - **Other copies:** none (the search's own second scroll in `step` is unchanged).
 - **Open items:** none.
+
+## 2026-11-30 — PR #1753: claude/report-pdf-proto (PDFX) — mount option `print: false` and `printLive()`   [display only]
+- **Request (engineer, 2026-11-30):** after the Bluebeam review of the app-built PDF, "Save PDF" replaces Print report in Steel Bridge and PS Bridge; every other tool's print stays as it is.
+- **Where:** `mount(host, model, opt)`, the bar's HTML; and the export line at the end of the file.
+  - Before: `<button type="button" data-rpact="exp">Expand all</button><button type="button" data-rpact="col">Collapse all</button><button type="button" class="primary" data-rpact="print">Print report</button></div>`
+  - After: `<button type="button" data-rpact="exp">Expand all</button><button type="button" data-rpact="col">Collapse all</button>${opt.print === false ? '' : '<button type="button" class="primary" data-rpact="print">Print report</button>'}</div>`
+  - Before: `window.SharedReport = { build, html, text, mount, print, ref, keyOf, css };`
+  - After: `const printLive = () => { if (!LIVE || !LIVE.doc) return false; print(LIVE.doc); return true; };` and `window.SharedReport = { build, html, text, mount, print, printLive, ref, keyOf, css };`
+  - Header comment: `opt.print` and `printLive()` documented.
+- **Behaviour:** without the option (every tool but the two bridge apps) the bar, the button and print are exactly as before. With `print: false` the bar has no Print report; Ctrl+P on the tab and `print(doc)` work as before; `printLive()` prints the viewer mounted last (used by the bridge apps' smoke tests of the print layout).
+- **Governing provision:** none (display only). No value, key or saved format.
+- **Check case:** `tests/smoke/report-print-default.mjs` (new): each of the 22 pages that load this file (19 root tools, crane-pick, steel-bridge, ps-bridge) mounts a small report with its own copy: Print report present (primary, last), its click prints the report alone (1 step in #rp-print, window.print called once); with `print: false` no button and `printLive()` prints the same. Plus the report smokes of the tools listed in the PR.
+- **Other copies:** none.
