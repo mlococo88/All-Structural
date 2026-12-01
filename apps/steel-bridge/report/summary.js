@@ -143,7 +143,7 @@
   function flexCell(B, c) {
     const F = B.flex; if (!F || F.err) return { st: 'na', tab: 'flex', why: (F && F.err) || B.err.flex || B.err.rt || B.err.an || 'Not calculated.' };
     let best = null;
-    F.rows.forEach((r, i) => r.checks.forEach(k => { if (!(k.inUse && k.na == null && k.ratio !== undefined) || FLEX_CLS(k.id) !== c.id) return; if (!best || gr(k.ratio) > gr(best.k.ratio)) best = { r, i, k }; }));
+    F.rows.forEach((r, i) => r.checks.forEach(k => { if (!(k.inUse && k.na == null && k.ratio !== undefined) || FLEX_CLS(k.id) !== c.id) return; if (!best || gr(k.ratio) > gr(best.k.ratio) || (gr(k.ratio) === gr(best.k.ratio) && W().SBDFlexure.rowCmp(r, best.r, q => FLEX_CLS(q.id) === c.id) > 0)) best = { r, i, k }; }));   // DUCT: a tie, the next ratio
     if (!best) return { st: 'na', tab: 'flex', why: c.id === 'flexSvc' ? 'No Service II check in use.' : 'No check in use.' };
     const f = (x, d) => W().SharedUnits.fmt(x, d);
     return { st: stOf(best.k.ratio, false, false), r: best.k.ratio, mod: 'Flexure', check: `${best.k.id} ${best.k.title}`, loc: `${best.r.name}${best.r.x != null && !/x = /.test(best.r.name) ? `, x = ${f(best.r.x, 2)} ft` : ''}`,
