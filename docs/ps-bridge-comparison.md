@@ -56,6 +56,17 @@ Reproduce: `node tests/psbridge-oldnew.mjs --out <json> --md <table>` (Node only
 | FAIL → input error | 19 | the old "Deck slab 27×48 (voided)": removed from the library (PS-31, its published values are not possible for its shape); the new app shows an input error naming it until another section is chosen |
 | error → FAIL / PASS | 3 | tab designs using a section the old library does not have (the old app throws; not old designs) |
 
+**Note (2026-12-01): designs that stop on an input error in the page.** The table compares engine results (stage D runs `PSBHoldDown.compute` whatever the input check says). The page itself shows no results, on any output tab including the Report, while the input check (`engine/inputcheck.js` `collect`) finds a blocking error ("1 input needs fixing before results can be shown"). Of the 658 recorded, seeded and edge cases, 160 have one once imported (`PSBLegacy.convert`, then the page's migrations):
+
+| Set | Cases | Blocking error |
+|---|---|---|
+| recorded | 2 (`shape_AASHTO_Type_I`, `shape_AASHTO_Type_II`) | a straight row does not fit the section (strand fit check: centre at least 2 in from the concrete) |
+| recorded | 1 (`shape_Deck_slab_27_48_voided`) | the section was removed from the library (PS-31, above) |
+| seeded | 124 / 18 / 4 | strand fit (straight rows or draped bundle, or y_end outside the girder) / the removed 27×48 voided slab / a debond length reaching midspan |
+| edge | 11 | the blank or out-of-range inputs of the edge set (as intended), one of them also a debond length |
+
+The `shape_*` designs are synthetic patterns (every shape with the same three rows), not standard patterns. Hand check, `shape_AASHTO_Type_I` row 3 (6 strands at 2 in spacing, y = 6 in): the AASHTO Type I bottom flange is 16 in wide and 5 in thick, then tapers at 45° over 5 in to the 6 in web. So the sloped face runs from (8, 5) to (3, 10) in. The outer strand at (5, 6) is |(−3)(5) − (1)(−5)| / √(5² + 5²) = 10 / 7.07 = **1.41 in** from that face, less than the 2 in the check requires, so the page is right to refuse it. `shape_AASHTO_Type_II` is the same, with 8 strands at y = 6 in. These designs need their rows changed, or a section chosen, before the new app shows results. Found while checking a report reported as failing to build for these three recorded designs: the Report tab shows the same input-error notice as every other tab, so there is no report bug.
+
 The old app's `defaults` design (PCI BT-72, 120 ft, 12 draped strands) is one of the 17: it passes in the old app and fails the PS-10 hold-down check in the new one (worked in §4.1).
 
 ---
