@@ -10410,3 +10410,17 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
 - **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: tests/ps-bridge-skeleton-hdc (SKHDC) — tests/smoke/ps-bridge-skeleton.mjs: the "From the old app" Flexure check accounts for HDC (#1724) (test only; no app or engine change)
+- **Problem:** since #1724 (HDC: DC1 carries the average haunch t̄_h = max(t_h + Δ_deck/3, t_h), two passes; CLAUDE.md §4, approved and merged) the check "Flexure tab of the imported design = the old inputs computed" failed: the tab shows the app's result (with HDC), the smoke compared it with `computeAll(OLD)` (the moved engine alone, without HDC). 27 of 113 shown values differed (flexGov.Mu, MuMid, checks 8 and 9, fcpe, Mcr, minMr, the flexFull rows).
+- **How the cause was confirmed:** a probe repeating the smoke's import (AASHTO Type IV, 85 ft, 4 girders at 8.5 ft, skew 10°, t_h = 2 in) on origin/main 6a11c8e3:
+  - app as on main: shown vs `computeAll(OLD)` 27 differ; shown vs `PSBHaunch.run(OLD, computeAll)` **0 of 113** differ.
+  - the same tree with HDC off (`engine/holddown.js` `compute = inp => compute7(inp)`, probe only, not committed): shown vs `computeAll(OLD)` **0 of 113** differ.
+  - so every difference is HDC's DC1 and nothing else.
+- **Hand check (midspan Mu):** HDC gives t̄_h = 2 + 2.8687/3 = 2.956 in (Δ_deck 2.886 → 2.869 in), b = 20 in, w_c = 0.150 kcf: w_h = 20 × 2.956 / 144 × 0.150 = 0.06159 klf (was 20 × 2 / 144 × 0.150 = 0.04167 klf); Δw_DC1 = 0.01992 klf. Strength I, γ_DC = 1.25: ΔM_u = 1.25 × 0.01992 × 85² / 8 = 22.5 kip-ft. Shown MuMid 5,681 vs 5,659 before (+22) ✓.
+- **Change (`tests/smoke/ps-bridge-skeleton.mjs`, block 3m):** anchor `const fv = await p.evaluate(OLD => {`.
+  - Before: `const R = computeAll(JSON.parse(JSON.stringify(OLD)))`
+  - After: `const R = window.PSBHaunch.run(JSON.parse(JSON.stringify(OLD)), i => computeAll(i))` (the app's HDC on the moved engine), with a comment. The comparison itself (every shown `data-ev` value exactly equal as formatted) is unchanged; no tolerance.
+- **Governing provision:** none changed (test only). HDC's own provision and approval: #1724's entry above.
+- **How verified:** `node tests/smoke/ps-bridge-skeleton.mjs` on the branch: all checks pass.
+- **Open items:** none.
