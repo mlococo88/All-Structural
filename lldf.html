@@ -893,11 +893,18 @@ function computeBridge(p){
      cases. The pedestrian load stays in the dead / pedestrian load tables (case 2), so the envelope is conservative; case 2's pedestrian
      load is not counted as a loaded lane for m here (the steel app's Q3 lowers case 2's g; not applying it is conservative). */
   if(p.ridotCase){
+    /* RIDOT BDM 3.4.1.1.2 (as the steel app, #1730 Q3, engineer 2026-11-26 "Count it as a lane"): in case 2 the pedestrian load counts as one
+       loaded lane for m in the lever rule and the rigid cross-section (shared/lldf.js p.pedLane, ported from #1730) on the girders that take
+       the pedestrian load (their PL share > 0 in the dead / pedestrian load distribution); the approximate equations and fatigue unchanged. */
+    let pedJ=null;
+    try{ if(typeof window!=="undefined"&&window.MD){ const D=window.MD.distribute(p,R.geo); pedJ=D.rows.map(r=>r.pl>1e-12); } }catch(e){}
+    if(pedJ&&pedJ.some(Boolean)){ const Rp=SharedLLDF.computeBridge(Object.assign({},p,{pedLane:true}));
+      pedJ.forEach((on,j)=>{ if(on){ const m0=R.members[j]; R.members[j]=Object.assign(Rp.members[j],{pedBefore:{gM:m0.gM,gV:m0.gV}}); } }); }
     const p1=Object.assign({},p,{rL:p.ridotCase.rL,rR:p.ridotCase.rR}), R1=SharedLLDF.computeBridge(p1), rows=[];
     R.members.forEach((m,j)=>{ const c1=R1.members[j], row={j,label:m.label,c1:{gM:c1.gM,gV:c1.gV,fatM:c1.fatM,fatV:c1.fatV,method:c1.method},c2:{gM:m.gM,gV:m.gV,fatM:m.fatM,fatV:m.fatV,method:m.method}};
       ["gM","gV","fatM","fatV"].forEach(k=>{ if(c1[k]!=null&&m[k]!=null&&c1[k]>m[k]+1e-12){ m[k]=c1[k]; (m.case1||(m.case1=[])).push(k); } });
       if(m.case1) m.method=m.method+" · RIDOT case 1"; row.gov=m.case1||[]; rows.push(row); });
-    R.ridot={geo1:R1.geo,rows,sides:p.ridotCase.sides,mountH:p.ridotCase.mountH};
+    R.ridot={geo1:R1.geo,rows,sides:p.ridotCase.sides,mountH:p.ridotCase.mountH,pedJ};
   }
   /* LLMD (2026-12-01, I6): MassDOT Bridge Manual Part I (Hundredth Ed.) 3.5.3.11, exterior sidewalk beam (owner MassDOT, a beam classed
      "Exterior Sidewalk Beam"; window.MD only, so never in the Node engine harness):
@@ -1572,6 +1579,7 @@ function renderRidotCases(p,R){
     +`case 1, the lanes over the whole roadway (faces ${f2(p.ridotCase.rL)} / ${f2(p.ridotCase.rR)} ft from the deck edges, w = ${f2(g1.roadway)} ft, N<sub>L</sub> = ${g1.NL}), no pedestrian load; `
     +`case 2, curb to curb (faces ${f2(p.rL)} / ${f2(p.rR)} ft, w = ${f2(g2.roadway)} ft, N<sub>L</sub> = ${g2.NL}) with the pedestrian load. The design factors above are the larger of the two (bold); the pedestrian load stays in the dead-load tables, so the envelope is conservative.`
     +`<table class="tbl" style="margin-top:6px"><thead><tr><th>Girder</th><th>g<sub>M</sub> case 1</th><th>g<sub>M</sub> case 2</th><th>g<sub>V</sub> case 1</th><th>g<sub>V</sub> case 2</th><th>fatigue g<sub>M</sub> 1 / 2</th></tr></thead><tbody>`
+    +(r.pedJ&&r.pedJ.some(Boolean)?`<div>Case 2: the pedestrian load counts as one loaded lane for m (lever rule and rigid cross-section; RIDOT BDM 3.4.1.1.2, the steel app's #1730) on ${r.pedJ.map((v,j)=>v?R.members[j].label:null).filter(Boolean).join(", ")}${r.rows.filter(x=>R.members[x.j].pedBefore).map(x=>` (${escHtml(x.label)} case 2 g<sub>M</sub> ${f3(R.members[x.j].pedBefore.gM)} → ${f3(x.c2.gM)})`).join("")}.</div>`:"")
     +r.rows.map(x=>`<tr><td>${escHtml(x.label)}</td><td>${c(x.c1.gM,x.c2.gM)}</td><td>${c(x.c2.gM,x.c1.gM)}</td><td>${c(x.c1.gV,x.c2.gV)}</td><td>${c(x.c2.gV,x.c1.gV)}</td><td>${f3(x.c1.fatM)} / ${f3(x.c2.fatM)}</td></tr>`).join("")+`</tbody></table>`;
 }
 /* LLMD (2026-12-01): MassDOT 3.5.3.11 Cases I and II under the summary table (§6: every trial with its m and the governing one). */
