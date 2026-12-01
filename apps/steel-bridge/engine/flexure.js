@@ -324,6 +324,7 @@
     const yp = r.pl.yp;
     if (r.p7) {
       r.Dp = r.Dt - yp; r.My = Math.min(r.yT.My, r.yB.My); r.Sxt = r.yB.My * 12 / Fyb;
+      r.DtD = d + ts; r.ductNG = r.Dp > 0.42 * r.DtD + 1e-9;   // DUCT-Q2 (engineer 2026-12-01): D_t of the ductility check GS5 with the haunch neglected (C6.10.7.3); M_n keeps r.Dt
       r.cmp = { Fy: Fyt <= 70 && Fyb <= 70, Dtw: r.D / r.tw <= 150, web: 2 * r.Dcp / r.tw <= 3.76 * Math.sqrt(ES / Fyt), lim: 3.76 * Math.sqrt(ES / Fyt) };
       r.compact = r.cmp.Fy && r.cmp.Dtw && r.cmp.web;
       r.Mn0 = r.Dp <= 0.1 * r.Dt ? r.pl.Mp : r.pl.Mp * (1.07 - 0.7 * r.Dp / r.Dt); r.cap13 = r.cont ? 1.3 * r.Rh * r.My : Infinity; r.Mn = Math.min(r.Mn0, r.cap13);
@@ -412,6 +413,8 @@
     return [r.pos ? t : c, r.pos ? c : t].map((q, k) => ({ ...q, key: k ? 'flT' : 'fl', st: k ? 'flimT' : 'flim' }));   // bottom flange first (key fl), then top (flT)
   }
   /* ---------- checks: value, capacity, ratio, reference ---------- */
+  /* DUCT-Q1 (engineer 2026-12-01): GS6 stays shown where GS5 fails, with this note on its check row and steps (fx.Mn0, fx.mn.ok) */
+  const DUCT_NOTE = 'Eq. 6.10.7.1.2-2 is calibrated only up to the ductility limit of Art. 6.10.7.3 (C6.10.7.1.2); ductility is NG, so this M_n is for information.';
   const ck = (o) => ({ ratio: o.demand / o.capacity, ok: o.capacity >= o.demand - 1e-9, inUse: true, ...o });
   function checksOf(r, prj) {
     const out = [], Fyt = prj.mat.Fyt, Fyb = prj.mat.Fyb, nc = r.nc;
@@ -420,9 +423,9 @@
         out.push({ id: 'GS5', key: 'duct', title: 'Ductility', ref: `${ED} Art. 6.10.7.3`, na: 'The plastic neutral axis falls below the web: outside Table D6.1-1; M_p, D_p, D_cp and compactness are not reported.', inUse: false, ratio: NaN, step: 'pl.pos.yp' });
         out.push({ id: 'GS6', key: 'mn', title: 'Positive flexure resistance', ref: `${ED} Art. 6.10.7.1, 6.10.7.2`, na: 'Out of scope (PNA below the web).', inUse: false, ratio: NaN, step: 'pl.pos.yp' });
       } else {
-        out.push(ck({ id: 'GS5', key: 'duct', title: 'Ductility, D_p ≤ 0.42D_t', ref: `${ED} Eq. 6.10.7.3-1`, demand: r.Dp, capacity: 0.42 * r.Dt, unit: 'in', step: 'fx.duct.ok' }));
+        out.push(ck({ id: 'GS5', key: 'duct', title: 'Ductility, D_p ≤ 0.42D_t', ref: `${ED} Eq. 6.10.7.3-1`, demand: r.Dp, capacity: 0.42 * r.DtD, unit: 'in', step: 'fx.duct.ok' }));
         if (r.compact) { const dem = Math.abs(r.Mu) + r.fl * r.Sxt / 3 / 12;
-          out.push(ck({ id: 'GS6', key: 'mn', title: 'Compact section, M_u + f_ℓS_xt/3 ≤ φ_fM_n', ref: `${ED} Eq. 6.10.7.1.1-1, 6.10.7.1.2`, demand: dem, capacity: r.Mn, unit: 'kip-ft', step: 'fx.mn.ok' })); }
+          out.push(ck({ id: 'GS6', key: 'mn', title: 'Compact section, M_u + f_ℓS_xt/3 ≤ φ_fM_n', ref: `${ED} Eq. 6.10.7.1.1-1, 6.10.7.1.2`, demand: dem, capacity: r.Mn, unit: 'kip-ft', step: 'fx.mn.ok', ...(r.ductNG ? { note: DUCT_NOTE } : {}) })); }
         else { const fc = Math.max(r.cF.f, 0), ft = Math.max(r.tF.f, 0) + r.fl / 3, capT = r.Rh * Fyb;
           out.push(ck({ id: 'GS6', key: 'ncC', title: 'Noncompact, compression flange, f_bu ≤ φ_fF_nc', ref: `${ED} Eq. 6.10.7.2.1-1, 6.10.7.2.2`, demand: fc, capacity: r.FncP, unit: 'ksi', step: 'fx.ncC.ok' }));
           out.push(ck({ id: 'GS6', key: 'ncT', title: 'Noncompact, tension flange, f_bu + f_ℓ/3 ≤ φ_fR_hF_yt', ref: `${ED} Eq. 6.10.7.2.1-2`, demand: ft, capacity: capT, unit: 'ksi', step: 'fx.ncT.ok' })); }
@@ -521,17 +524,19 @@
     if (r.p7) {
       if (!r.below) {
         w.add({ id: 'Dp', label: 'Distance from the top of the deck to the PNA', sym: 'D_{p}', eq: 'D_{t} - y_{p}', sub: `${n3(r.Dt)} - ${n3(r.pl.yp)}`, value: r.Dp, unit: 'in', d: 3, ref: `${ED} Art. 6.10.7.1.2` });
-        w.add({ id: 'duct.ok', label: 'Ductility', sym: 'D_{p}', eq: '\\le 0.42D_{t}', sub: `${n3(r.Dp)} \\le 0.42(${n3(r.Dt)}) = ${n3(0.42 * r.Dt)}`, value: okv(r.Dp, 0.42 * r.Dt), unit: '', ref: `${ED} Eq. 6.10.7.3-1`, ok: r.Dp <= 0.42 * r.Dt + 1e-9 });
+        w.add({ id: 'DtD', label: 'Total depth of the composite section for the ductility check, haunch neglected', sym: 'D_{t}', eq: 'd + t_{s}', sub: `${n3(r.d)} + ${n3(prj.deck.ts)}`, value: r.DtD, unit: 'in', d: 3, ref: `${ED} Art. 6.10.7.3, C6.10.7.3`,
+          note: `C6.10.7.3 permits D_t to be found conservatively by neglecting the haunch (h_h = ${n3(prj.deck.haunch)} in in the section properties). D_p is measured on the section with its haunch (fx.Dp); M_n (Eqs. 6.10.7.1.2-1, -2) uses D_t = ${n3(r.Dt)} in with the haunch (pl.pos.Dt).` });
+        w.add({ id: 'duct.ok', label: 'Ductility', sym: 'D_{p}', eq: '\\le 0.42D_{t}', sub: `${n3(r.Dp)} \\le 0.42(${n3(r.DtD)}) = ${n3(0.42 * r.DtD)}`, value: okv(r.Dp, 0.42 * r.DtD), unit: '', ref: `${ED} Eq. 6.10.7.3-1`, ok: !r.ductNG, note: 'D_t: fx.DtD (haunch neglected, C6.10.7.3).' });
         w.add({ id: 'cmp', label: 'Compact section: F_y ≤ 70 ksi, D/t_w ≤ 150, 2D_cp/t_w ≤ 3.76√(E/F_yc)', sym: '\\frac{2D_{cp}}{t_{w}}', eq: '\\le 3.76\\sqrt{\\frac{E}{F_{yc}}}', sub: `\\frac{2(${n3(r.Dcp)})}{${n4(r.tw)}} = ${n2(2 * r.Dcp / r.tw)} \\le ${n2(r.cmp.lim)};\\ \\frac{D}{t_{w}} = ${n2(r.D / r.tw)}`,
           value: r.compact ? 'compact' : 'noncompact', unit: '', ref: `${ED} Art. 6.10.6.2.2, Eq. 6.10.6.2.2-1`, note: `F_y ≤ 70: ${r.cmp.Fy ? 'yes' : 'no'}; D/t_w ≤ 150: ${r.cmp.Dtw ? 'yes' : 'no'}; web: ${r.cmp.web ? 'yes' : 'no'}. D_cp: see pl.pos.Dcp.` });
         if (r.compact) {
           w.add({ id: 'My', label: 'Yield moment, the lesser of the two flanges', sym: 'M_{y}', eq: '\\min(M_{y,top}, M_{y,bottom})', sub: `\\min(${n2(r.yT.My)}, ${n2(r.yB.My)})`, value: r.My, unit: 'kip-ft', d: 1, ref: `${ED} App. D6.2.2` });
           w.add({ id: 'Mn0', label: 'Nominal flexural resistance, compact', sym: 'M_{n}', eq: r.Dp <= 0.1 * r.Dt ? 'M_{p}\\ (D_{p} \\le 0.1D_{t})' : 'M_{p}(1.07 - 0.7\\frac{D_{p}}{D_{t}})',
-            sub: r.Dp <= 0.1 * r.Dt ? g1(r.pl.Mp) : `${g1(r.pl.Mp)}(1.07 - 0.7\\frac{${n3(r.Dp)}}{${n3(r.Dt)}})`, value: r.Mn0, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. 6.10.7.1.2-1, -2` });
+            sub: r.Dp <= 0.1 * r.Dt ? g1(r.pl.Mp) : `${g1(r.pl.Mp)}(1.07 - 0.7\\frac{${n3(r.Dp)}}{${n3(r.Dt)}})`, value: r.Mn0, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. 6.10.7.1.2-1, -2`, ...(r.ductNG ? { note: DUCT_NOTE } : {}) });
           if (r.cont) w.add({ id: 'cap13', label: 'Continuous span limit', sym: '1.3R_{h}M_{y}', eq: '', sub: `1.3(${n3(r.Rh)})(${n2(r.My)})`, value: r.cap13, unit: 'kip-ft', d: 1, ref: `${ED} Eq. 6.10.7.1.2-3` });
           w.add({ id: 'Sxt', label: 'Elastic section modulus to the tension flange', sym: 'S_{xt}', eq: '\\frac{M_{yt}}{F_{yt}}', sub: `\\frac{${n2(r.yB.My)}(12)}{${n2(Fyb)}}`, value: r.Sxt, unit: 'in^{3}', d: 0, ref: `${ED} Art. 6.10.7.1.1` });
           const dem = Math.abs(r.Mu) + r.fl * r.Sxt / 3 / 12;
-          w.add({ id: 'mn.ok', label: 'Strength I, compact positive flexure', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}M_{n}', sub: `${n2(Math.abs(r.Mu))} + \\frac{1}{3}(${n2(r.fl)})\\frac{${g0(r.Sxt)}}{12} = ${n2(dem)} \\le ${n2(r.Mn)}`, value: okv(dem, r.Mn), unit: '', ref: `${ED} Eq. 6.10.7.1.1-1`, ok: dem <= r.Mn + 1e-9 });
+          w.add({ id: 'mn.ok', label: 'Strength I, compact positive flexure', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}M_{n}', sub: `${n2(Math.abs(r.Mu))} + \\frac{1}{3}(${n2(r.fl)})\\frac{${g0(r.Sxt)}}{12} = ${n2(dem)} \\le ${n2(r.Mn)}`, value: okv(dem, r.Mn), unit: '', ref: `${ED} Eq. 6.10.7.1.1-1`, ok: dem <= r.Mn + 1e-9, ...(r.ductNG ? { note: DUCT_NOTE } : {}) });
         } else {
           const fc = Math.max(r.cF.f, 0), ft = Math.max(r.tF.f, 0) + r.fl / 3, capT = r.Rh * Fyb;
           w.add({ id: 'Fnc', label: 'Noncompact: compression-flange resistance (R_b = 1.0)', sym: 'F_{nc}', eq: 'R_{b}R_{h}F_{yc}', sub: `1.0(${n3(r.Rh)})(${n2(Fyt)})`, value: r.FncP, unit: 'ksi', d: 2, ref: `${ED} Eq. 6.10.7.2.2-1` });
