@@ -133,3 +133,20 @@ test('RSW (7): a RIDOT NEXT F bridge (NX-1 per-stem factors): the exterior beam 
   Object.values(B.W).forEach(w => (w.pairs || []).forEach(z => assert.ok(Math.abs(z.shown - z.engine) <= 1e-6 * Math.max(1, Math.abs(z.engine)), `${z.id}: ${z.shown} vs ${z.engine}`)));
   const ids = Object.values(B.W).flatMap(w => (w.steps || []).map(s => s.id)); ['ld.sw.lev', 'ld.sw.rig', 'ld.sw.gMe', 'ld.sw.gM2', 'ld.sw.dfm2'].forEach(id => assert.ok(ids.includes(id), id));
 });
+
+test('RSW (8): with LV-3 (N_b = 3): each case\'s faces in the lever rule, the pedestrian lane in case 2 (check bridge, pinned)', () => {
+  // RIDOT, 3 girders at 10 ft, 3 ft overhangs, 6 ft x 8 in sidewalks both sides, 80 ft, 75 psf
+  const P = W.PSBModel.newProject(); P.base.owner = 'RIDOT'; P.xs.nb = 3; P.xs.bays = [10, 10]; P.xs.ohL = 3; P.xs.ohR = 3;
+  P.xs.dl.swL = { w: 6, t: 8 }; P.xs.dl.swR = { w: 6, t: 8 }; P.xs.dl.ped = 75; P.xs.dl.method = 'ridot'; P.spans.lengths = [80]; W.PSBBridge.fill(P);
+  const c = g => { P.design = { g, s: 1 }; const k = W.PSBBridge.cells(P).find(z => z.g === g), inp = W.PSBDesign.cellInputs(P, k.k, g); return { inp, R: W.PSBHoldDown.compute(J(inp)) }; };
+  const a = c(1), b = c(2), A = a.R.swCases, B = b.R.swCases;
+  assert.ok(a.inp.lever && a.R.df.lv && A, 'LV-3 and the two cases'); assert.deepEqual(J([a.inp.lever.rL, a.inp.lever.rR]), [1.5, 1.5], 'case 1 faces in the lever rule');
+  assert.deepEqual(J(A.w), [23, 14]); assert.deepEqual(J(A.NL), [2, 1]); near(A.de[1], -3, 1e-12, 'd_e,2');
+  near(a.R.dfm, 0.79, 1e-9, 'G1 case 1: rigid 1.2(1/3 + 10(6.5)/200)');
+  const p = A.d2.ped; near(p.lever, 0.25, 1e-12, 'lever with the pedestrian lane: 1.00 × 0.5(13 − 8)/10'); near(p.tM, 0.44033 * 0.86643, 1e-4, 'LV-3 term = e_M g_M2 (N_L,2 = 1)'); near(p.tM, 0.3815, 1e-4, 'LV-3 term');
+  near(p.rigid, 1 / 3 + 10 * 2 / 200, 1e-12, 'rigid, 1 lane + PL (m 1.00)'); near(A.dfm2, 0.43333, 1e-5, 'G1 case 2 = rigid');
+  assert.equal(A.at('Mpos', 40).case, 1); assert.equal(A.at('Vx', 0).case, 1);
+  near(b.R.dfm, 0.86643, 1e-5, 'G2 DF_M'); near(B.dfm2, b.R.dfm, 1e-12, 'G2 moment: the same in both cases (r_M = 1)'); assert.equal(B.at('Mpos', 40).case, 2, 'G2: case 2 at midspan (+ PL)');
+  for (const g of [1, 2]) { P.design = { g, s: 1 }; const X = W.PSBReportData.compute(P, null); assert.equal(X.err, '');
+    Object.values(X.W).forEach(w => (w.pairs || []).forEach(z => assert.ok(Math.abs(z.shown - z.engine) <= 1e-6 * Math.max(1, Math.abs(z.engine)), `G${g} ${z.id}: ${z.shown} vs ${z.engine}`))); }
+});
