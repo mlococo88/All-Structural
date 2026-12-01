@@ -10998,3 +10998,15 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Governing provision:** none changed (test only; #1777's AASHTO / RIDOT BDM 3.4.1.2 rule and #1728's 5.7.2.5 / 5.7.2.6 / Eq. 5.7.3.4.2-2 as merged).
 - **How verified:** `node tests/engine/run.mjs psbridge-plm psbridge-pl psbridge-ut.test.mjs psbridge-shearsp`: 27 passed, 0 failed; `node tests/check-syntax.mjs`: pass.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-ad-debond (PR #1747) (ADFIX) — Auto design: a check it cannot change names the input to revise, linked (display only); the MassDOT smoke's stirrups (tests only)
+- **Problem:** after #1728 (SH-SP: the stirrup spacing counts in the verdict) the smoke's MassDOT case 4e (S36-18, 18 in deep, 40 ft, the default stirrups 0.40 in² at 18 in between the end zones) has no design: s = 18 in > s_max,gov 15.14–15.87 in (5.7.2.6, d_v ≈ 19.8 in; ratio 1.189, NG at x = 10–30 ft), and auto design does not change stirrups. The result is right; the reason did not say what to do.
+- **Change (display only):**
+  - `engine/autodesign.js`, the straight search (anchor `no straight pattern passes at N =`): before `… ${rel.join(', ')} fails and is not changed by more strands or debonding`; after `… ${rel.join(', ')} fails and is not changed by auto design`, and `res.fixIn = rel`.
+  - `ui/autodesign.js`: new `fixTxt(L)` after `tabName`; the "none" cell adds it: the stirrup spacing → ": revise the stirrup input on the Shear tab", "Shear tab" a link to the worked check (`#st-sh.spr`, Shear tab); any other such check → ": revise the input that sets <check>" linked to its step.
+  - Before: "none: no straight pattern passes at N = 8: Stirrup spacing (5.7.2.5, 5.7.2.6) fails and is not changed by more strands or debonding".
+  - After: "none: no straight pattern passes at N = 8: Stirrup spacing (5.7.2.5, 5.7.2.6) fails and is not changed by auto design: revise the stirrup input on the Shear tab" (§ sh.spr).
+- **Change (tests only):** `tests/smoke/ps-bridge-autodesign.mjs` 4e: `P.base.opt.sInt = 12` (within s_max; 12 / 9 / 6 in give 0.79 / 0.60 / 0.40), so it still tests MassDOT 3.7.2.2 (proposes 8 straight, 2 debonded); new 4f: the same beam at 18 in: the "none" row above and its link `#st-sh.spr` on the Shear tab.
+- **Governing provision:** none changed (display; the checks are #1728's AASHTO LRFD 10th Ed. 5.7.2.5 / 5.7.2.6 as merged). **Saved data:** none.
+- **How verified:** `node tests/engine/run.mjs psbridge-autodesign` 19 passed; smoke ps-bridge-autodesign 12 checks ok, 0 console errors; check-syntax pass.
+- **Other copies:** the stacked branches built on this one (#1748, #1761 and the ps-ad-* extras) carry case 4e and take this fix when they are re-merged.

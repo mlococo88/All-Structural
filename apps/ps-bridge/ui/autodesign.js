@@ -110,6 +110,9 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
   const link = (n, txt) => { const w = where(n); if (!w) return esc(txt || n);
     return w.gp.input ? `<a href="#" data-goin="${w.gp.tab}">${esc(txt || n)}</a>` : `<a href="#st-${esc(w.st)}" data-gotab="${w.gp.tab}">${esc(txt || n)}</a>`; };
   const tabName = n => { const w = where(n); return w ? w.gp.name : ''; };
+  /* ADFIX (2026-12-01, display only): a check auto design cannot change (res.fixIn, engine/autodesign.js): the input to revise, linked to its
+     worked step; the stirrup spacing: ": revise the stirrup input on the Shear tab" (§ sh.spr) */
+  const fixTxt = L => (L && L.length ? ': ' + L.map(n => /^Stirrup spacing/.test(n) ? `revise the stirrup input on the ${link(n, 'Shear tab')}` : `revise the input that sets ${link(n)}`).join('; ') : '');
   const govTxt = (g, ev, o) => !g ? '—' : `${link(g.n)} ${fx(g.r, 3)} (G${g.g})${o && o.maxRatio < 1 && ev && ev.govT ? `; target ${fx(o.maxRatio, 2)}: ${link(ev.govT.n)} ${fx(ev.govT.r, 3)} (G${ev.govT.g})` : ''}`;
   /* distTxt(b): a Refine design's change from the entered design (PSAD-A) */
   const sg = (v, d) => `${v > 0 ? '+' : '−'}${fx(Math.abs(v), d)}`;
@@ -148,7 +151,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
         ${sp.sections.map(e => { const ci = sp.cands.indexOf(e), cls = ci >= 0 ? (ci === sel ? 'ad-sel' : 'ad-ok') : 'ad-ng';
           return `<tr class="${cls}"><td>${ci >= 0 ? `<input type="radio" name="adsel${sp.s}" data-adsel="${sp.s}|${ci}"${ci === sel ? ' checked' : ''} aria-label="candidate ${ci + 1} of span ${sp.s}">#${ci + 1}` : ''}</td><td class="lft">${esc(e.name)}</td>${multi ? `<td>${e.nb} (${fx(e.S, 2)})</td>` : ''}<td>${fx(e.h, 2)}</td><td>${fx(e.A, 1)}</td>
             ${ks.map(k => { const q = e.types.find(z => z.k === k); if (!q) return '<td class="lft" title="another girder type of the span has no design on this section">not run</td>';
-              const b = q.res.best; return b ? `<td class="lft">${b.N} (${b.pattern === 'straight' ? `straight, ${b.nDeb} debonded` : `${b.nh} draped`}), ${fx(b.fc, 1)} / ${fx(b.fci, 1)}, ${govTxt(b.ev.gov, b.ev, R.o)}${R.o.mode === 'refine' ? `; ${esc(distTxt(b))}` : ''}</td>` : `<td class="lft wrap">none: ${esc(q.res.why)}${q.res.closest ? `; closest trial: ${esc(q.res.closest.what)}, fails ${q.res.closest.fails.slice(0, 3).map(n => link(n)).join(', ')}${q.res.closest.fails.length > 3 ? ` and ${q.res.closest.fails.length - 3} more` : ''}` : ''}</td>`; }).join('')}
+              const b = q.res.best; return b ? `<td class="lft">${b.N} (${b.pattern === 'straight' ? `straight, ${b.nDeb} debonded` : `${b.nh} draped`}), ${fx(b.fc, 1)} / ${fx(b.fci, 1)}, ${govTxt(b.ev.gov, b.ev, R.o)}${R.o.mode === 'refine' ? `; ${esc(distTxt(b))}` : ''}</td>` : `<td class="lft wrap">none: ${esc(q.res.why)}${fixTxt(q.res.fixIn)}${q.res.closest ? `; closest trial: ${esc(q.res.closest.what)}, fails ${q.res.closest.fails.slice(0, 3).map(n => link(n)).join(', ')}${q.res.closest.fails.length > 3 ? ` and ${q.res.closest.fails.length - 3} more` : ''}` : ''}</td>`; }).join('')}
             <td>${ci >= 0 ? fx(e.W, 1) : '—'}</td></tr>`; }).join('')}
         </tbody></table></div>
         ${sp.cands.length ? detail(Q, sp, sp.cands[sel], lab) : `<div class="alert err">No section passes every check for every girder type of span ${sp.s}.${sp.blocked && sp.blocked.length ? ` Failing on the current design and on the closest trial of every section: ${sp.blocked.map(n => link(n)).join(', ')} (not changed by the variables searched: check those inputs).` : ''}</div>`}
