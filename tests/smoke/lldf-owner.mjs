@@ -41,7 +41,9 @@ try {
   const d0 = await p.evaluate(() => window.MD.distribute(readInputs(), window.lldfLast.R.geo).rows[1].dc1);
   await ev('sipPsf', 15); await ev('sipBf', 16);
   const d1 = await p.evaluate(() => window.MD.distribute(readInputs(), window.lldfLast.R.geo).rows[1].dc1);
-  check(Math.abs(d1 - d0 - 0.015 * (9.75 - 16 / 12)) < 1e-9, `5. SIP: B2 DC1 ${d0.toFixed(4)} → ${d1.toFixed(4)}`);
+  // LLMD (2026-12-01): b_f also weighs the haunch into DC1 (MassDOT 3.5.3.3): + t_h/12 × b_f/12 × γ_c (fresh page t_h 2 in: +0.03333 klf)
+  const th = await p.evaluate(() => +$('th').value || 0);
+  check(Math.abs(d1 - d0 - 0.015 * (9.75 - 16 / 12) - th / 12 * 16 / 12 * 0.15) < 1e-9, `5. SIP (+ the haunch, LLMD): B2 DC1 ${d0.toFixed(4)} → ${d1.toFixed(4)}`);
   // item 21: the pedestrian load on the walkable width (6 ft sidewalk, 18 in curb at the edge, 75 psf): 0.075 × 4.5 = 0.3375 klf at 3.75 ft
   await ev('swThkL', 8); await ev('pedPsf', 75);
   const pl = await p.evaluate(() => window.MD.allLoads(readInputs(), window.lldfLast.R.geo).find(L => L.id === 'pedL'));
