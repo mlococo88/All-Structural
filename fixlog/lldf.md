@@ -2223,3 +2223,10 @@ Engineer (2026-12-01): picked items 11–14.
 - **4.6.2.2.1 warning (item 12):** owner CTDOT: non-uniform spacing → warning (LLDF equations not to be used); always an info note that the members are assumed parallel and alike.
 - **Saved data:** `inputs.ctBoxI` optional; absent = as before.
 - **How verified:** check-syntax; tests/smoke/lldf-ctdot.mjs (new); the other lldf smokes; gated run.
+
+## 2026-12-01 — PR: claude/lldf-warn-display (LLWD) — skew shear range warnings (I7); t_s printed as entered; AISC v16 values of the library W shapes; no dead K_g link   [warnings and display; item 17 changes a library pick's A / d] (built on claude/lldf-ctdot)
+- **I7 (`bridgeWarnings`):** (b/c) with a skew: S outside 6.0–11.5 ft of the Table 4.6.2.2.3c-1 shear correction → warning (extrapolated); (f/g) with a skew: d outside 17–60 in → warning. AASHTO LRFD 10th Ed. Table 4.6.2.2.3c-1 (ranges of applicability). No value changes. tests/engine/lldf-hash.mjs leaves those two notes out on both sides.
+- **Display (`memberSteps`):** the stiffness-term substitution and the t_s variable print t_s as entered (`fT`; 8.5 was printed 9 by `f0`); the hash harness compares t_s there as the case's value.
+- **Item 17 (`SECTIONS`):** W36x150 d 35.85 → 35.9, A 44.2 → 44.3; W36x194 d 36.49 → 36.5; W40x199 d 38.67 → 38.7; W44x230 d 42.91 → 42.9 (AISC Shapes Database v16.0, shared/aisc-w.js). Only a NEW library pick changes (saved projects keep their values). Check: W36x150, 8.5 in deck, t_h 0, n 8, 5 at 9 ft, L 100: e_g 22.175 → 22.20 in, K_g 246,196 → 246,982, interior g_M 0.6110 → 0.6111.
+- **Item 19 (Report):** with the simplified basis and no section, the K_g link points at the simplified step and the applicability table has no K_g row.
+- **How verified:** check-syntax; engine lldf (hash 0 differ with the two notes left out); tests/smoke/lldf-warn.mjs (new); gated run.

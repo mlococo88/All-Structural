@@ -88,6 +88,8 @@ function runAll(ctx, C) {
     const o = { name: c.name };
     try {
       const R = E.computeBridge(p); o.R = R;
+      // LLWD (2026-12-01, I7): two warnings added on purpose (the skew shear correction's S and d ranges, Table 4.6.2.2.3c-1); left out on both sides
+      if (R.warnings) R.warnings = R.warnings.filter(w => !/of the skew shear correction for (spread boxes|adjacent boxes)/.test(w.msg));
       o.lever = R.members.map(m => E.leverAll(p, R.geo, m.j)); o.multi = R.members.map(m => E.leverMulti(p, R.geo, m.j));
       o.rig = ['L', 'R'].map(s => E.rigidMethod(p, R.geo, s));
       o.steps = normTs(R.members.map(m => E.memberSteps(p, R.geo, R.Kg, R.skew, m)), p.ts);

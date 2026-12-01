@@ -816,6 +816,9 @@ function bridgeWarnings(p,geo,Kg){
       [`Type (${p.type}): adjacent precast box beams in multibeam decks`,[["Tables:","AASHTO Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1."],["Deck:",p.type==="f"?"with composite structural deck.":"integral (no structural deck)."],
         ["Interior factors:","depend on b, I, J, L, N_b (not spacing)."],["Exterior girders:","use e-factors (not the lever rule or rigid method)."]]]);
     if(p.skew>0) warn(`Skew θ=${f0(p.skew)}° applied: moment ×(1.05−0.25 tanθ)≤1.0 and shear ×[1+(12L/90d)√tanθ] per Tables 4.6.2.2.2e-1 / 4.6.2.2.3c-1.`,"info");
+    /* LLWD (2026-12-01, I7): the shear skew correction of Table 4.6.2.2.3c-1 (f, g) applies for 17 ≤ d ≤ 60 in (AASHTO LRFD 10th Ed.) */
+    if(Math.max(p.skew||0,p.skewV||0)>0&&(p.depth<17||p.depth>60)) warn(`Beam depth d = ${f1(p.depth)} in is outside the range 17 ≤ d ≤ 60 in of the skew shear correction for adjacent boxes (Table 4.6.2.2.3c-1). The correction is extrapolated.`,undefined,
+      [`d = ${f1(p.depth)} in outside 17–60 in for the skew shear correction (Table 4.6.2.2.3c-1)`,[["Used:","the correction is extrapolated."]]]);
     warn("Verify J (St. Venant torsional constant) and confirm the beams are adequately connected with shear keys to act as a unit.","info");
   } else if(p.type==="bc"){
     const chk=(key,val)=>{const r=SPREADR[key]; if(val<r.min||val>r.max){const hi=r.max===Infinity?"∞":r.max;
@@ -823,6 +826,9 @@ function bridgeWarnings(p,geo,Kg){
     chk("S",geo.Savg);chk("L",p.L);chk("d",p.depth);chk("Nb",p.Nb);
     warn("Type (b/c): concrete deck on spread box beams (Tables 4.6.2.2.2b/3a-1). Where S > 18 ft the lever rule is used automatically.","info");
     if(p.skew>0) warn("Skew: moment ×(1.05−0.25 tanθ)≤1.0; shear ×[1+(√(Ld/12)/6S)·tanθ] (Table 4.6.2.2.3c-1 range 6≤S≤11.5).","info");
+    /* LLWD (2026-12-01, I7): the shear skew correction of Table 4.6.2.2.3c-1 (b, c) applies for 6.0 ≤ S ≤ 11.5 ft (AASHTO LRFD 10th Ed.) */
+    if(Math.max(p.skew||0,p.skewV||0)>0&&(geo.Savg<6.0||geo.Savg>11.5)) warn(`Spacing S = ${f2(geo.Savg)} ft is outside the range 6.0 ≤ S ≤ 11.5 ft of the skew shear correction for spread boxes (Table 4.6.2.2.3c-1). The correction is extrapolated.`,undefined,
+      [`S = ${f2(geo.Savg)} ft outside 6.0–11.5 ft for the skew shear correction (Table 4.6.2.2.3c-1)`,[["Used:","the correction is extrapolated."]]]);
   } else if(p.type==="d"){
     const Nc=Math.max(1,p.Nb-1);
     const chk=(key,val)=>{const r=CELLR[key]; if(val<r.min||val>r.max){const hi=r.max===Infinity?"∞":r.max;
@@ -1298,10 +1304,11 @@ const SECTIONS={
   biii48:{fam:"boxb",shape:"box",d:39,b:48,A:812.5,I:168367,yb:19.29},
   biv36:{fam:"boxb",shape:"box",d:42,b:36,A:710.5,I:158644,yb:20.73},
   biv48:{fam:"boxb",shape:"box",d:42,b:48,A:842.5,I:203088,yb:20.78},
-  w36x150:{fam:"steel",shape:"steel-i",d:35.85,A:44.2,I:9040},
-  w36x194:{fam:"steel",shape:"steel-i",d:36.49,A:57.0,I:12100},
-  w40x199:{fam:"steel",shape:"steel-i",d:38.67,A:58.8,I:14900},
-  w44x230:{fam:"steel",shape:"steel-i",d:42.91,A:67.8,I:20800},
+  // LLWD (2026-12-01, item 17): AISC Shapes Database v16.0 values (shared/aisc-w.js); was W36x150 d 35.85, A 44.2
+  w36x150:{fam:"steel",shape:"steel-i",d:35.9,A:44.3,I:9040},
+  w36x194:{fam:"steel",shape:"steel-i",d:36.5,A:57.0,I:12100},   // was d 36.49
+  w40x199:{fam:"steel",shape:"steel-i",d:38.7,A:58.8,I:14900},   // was d 38.67
+  w44x230:{fam:"steel",shape:"steel-i",d:42.9,A:67.8,I:20800},   // was d 42.91
   // MassDOT adjacent prestressed deck beams — Bridge Manual Part II, Dwg 10.1.5 (48″ wide)
   // A, I, y_b from the standard table; J is the gross-rectangle torsion estimate (voids ignored — verify).
   s4812:{fam:"deck",shape:"deck-solid",d:12,b:47.5,A:561,I:6761,yb:5.98},
@@ -3811,7 +3818,7 @@ function model(){
       var w=SharedSteps.work(""), sc="B"+(md.j+1);
       if(beam) SS.member(p,geo,Kg,skB,md.j,w,{prefix:"B"}); else SS.other(p,geo,R.skew,md,w);
       var items=[topics(sc,w.steps,LL_TOPICS)];
-      if(beam) items.push({type:"note",text:"Skew factors r_M, r_V: [[sk/scfM]], [[sk/scfV]]. Girder spacing S and K_g: [[kg/Kg]]."});
+      if(beam) items.push({type:"note",text:"Skew factors r_M, r_V: [[sk/scfM]], [[sk/scfV]]. Girder spacing S and K_g: "+((p.kgSimple&&!(Kg>0))?"[[kg/kt]] (simplified)":"[[kg/Kg]]")+"."});   // LLWD: no dead link with the simplified basis
       if(md.n3info&&md.type==="ext"&&md.n3info.lv2){ var n3=md.n3info, n3g=Math.min(n3.eqM,n3.lv2.df);   /* LXM: the N_b = 3 rule as the Calc sheet worked it (memberDF's n3info) */
         items.push({type:"kv",rows:[["N_b = 3, exterior moment, two or more lanes: the lesser of e·g_int,2 and the lever rule ("+n3.lv2.N+" trucks), Table 4.6.2.2.2d-1","min("+N(n3.eqM,3)+", "+N(n3.lv2.df,3)+") = "+N(n3g,3)]]}); }
       if(box&&md.type==="ext"&&md.bx){ var bq=md.bx;   /* LXM: the exterior factors before the skew factor, as the LL worked steps tab (memberSteps) shows them: g / r */
@@ -3915,7 +3922,7 @@ function model(){
   /* ---------- 6. Range of applicability ---------- */
   {
     var tb=null, ref="";
-    if(beam){ tb=[["S",geo.Savg,RANGES.S,"geo/Savg"],["L",p.L,RANGES.L,null],["ts",p.ts,RANGES.ts,null],["Nb",p.Nb,RANGES.Nb,null],["Kg",Kg,RANGES.Kg,"kg/Kg"]]; ref="Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1"; }
+    if(beam){ tb=[["S",geo.Savg,RANGES.S,"geo/Savg"],["L",p.L,RANGES.L,null],["ts",p.ts,RANGES.ts,null],["Nb",p.Nb,RANGES.Nb,null],].concat(p.kgSimple?[]:[["Kg",Kg,RANGES.Kg,"kg/Kg"]]); ref="Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1"; }
     else if(box){ tb=[["b",p.boxB,BOXR.b],["L",p.L,BOXR.L],["Nb",p.Nb,BOXR.Nb],["I",p.boxI,BOXR.I],["J",p.boxJ,BOXR.J]]; ref="Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1"; }
     if(tb){ var rr=tb.map(function(x){ var r=x[2], v=x[1], ok=v>=r.min&&v<=r.max, hi=r.max===Infinity?"∞":String(r.max);
       return [plain(r.name),{t:N(v,v>100?0:2)+" "+(r.unit||"").replace("^4","⁴"),n:true,key:x[3]||undefined},r.min+" – "+hi+" "+(r.unit||"").replace("^4","⁴"),{t:ok?"OK":"OUT OF RANGE",cls:ok?"ok":"ng"}]; });
