@@ -19,7 +19,7 @@ export const BASE_REV = 'de72d9e';   // origin/main before the move (lldf.html w
 
 const between = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('marker not found: ' + a.slice(0, 40)); return src.slice(i, j); };
 const START = '/* ---------- formatting helpers ---------- */', END = '/* ==================================================================\n   Presentation layer';
-const nFromFc = html => between(html, 'function nFromFc(fcB,fcD){', 'function readInputs(){');
+const nFromFc = html => between(html, 'function nFromFc(fcB,fcD', 'function readInputs(){');   // (fcB,fcD){ before LLCT, (fcB,fcD,ct){ after
 const presets = html => between(html, 'const SECTIONS={', 'function applySection(key){');
 
 function context(html, shared) {

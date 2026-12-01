@@ -101,9 +101,14 @@ const everyLine = quick => () => {
       if (!quick) assert.equal(js(A[j].camber), js(r.R.camber), `${nm} G${j + 1}: overview camber = the line's analysis`);
       const Mo = DU.model(r.R); mid.push(Mo.pts.find(t => t.k === 1 && t.q === 5).v.total);
       if (nm === 'two plate girders' && j === 0) { assert.equal(pg, 1); assert.equal(r.own, true); assert.equal(r.R.girder.beff, 96); }
+      if (nm === 'two plate girders' && j === nb - 1) { assert.equal(pg, 1, 'SBPR: G5 takes GE, the first exterior plate girder (was G1)'); assert.equal(r.own, false); assert.equal(r.R.girder.beff, 96); }
     }
     assert.ok(Math.abs(mid[0] - mid[1]) > 1e-3, `${nm}: exterior and interior cambers differ`);
     console.log(`  ${nm}: camber span 2 at 0.5L, G1…G${mid.length}: ${mid.map(v => v.toFixed(3)).join(', ')} in`);
+    // SBPR (2026-11-30, engineer decision A): two plate girders, G5 on GE's plates and b_eff 96 in: 1.709 in (was 1.691 in, on G1's b_eff 114 in)
+    // BEFF-2 (#1731, merged 2026-12-01): the built-in project's G1 and G5 (no girder type) take their own b_eff 96 in, so 1.709 in there too
+    // (1.691 in with the type's 114 in, Override b_eff ticked); quick mode works G1 and G2 only: their two values
+    assert.equal(mid.map(v => v.toFixed(3)).join(', '), ['1.709', '1.899', '1.842', '1.899', '1.709'].slice(0, mid.length).join(', '), `${nm}: camber span 2 at 0.5L`);
     if (quick) continue;
     // the report: the camber of every girder
     const B = W.SBDReportData.compute(P, 0, { src: 'analysis' }), Mr = W.SBDReportBuild.model(B, { detail: 'gov' }), D = Mr.sections.find(s => s.id === 'defl');

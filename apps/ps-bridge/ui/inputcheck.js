@@ -19,7 +19,7 @@
     if (document.getElementById('ic-css')) return;
     const st = document.createElement('style'); st.id = 'ic-css';
     st.textContent = `select.bad,input.bad{border-color:var(--fail)!important;background:#FEF2F2;outline:2px solid var(--fail);outline-offset:1px;}
-      .alert.err.ic-msg{margin:2px 0 6px;padding:3px 8px;}
+      .alert.err.ic-msg{margin:2px 0 6px;padding:3px 8px;} .alert.ic-wmsg{margin:2px 0 6px;padding:3px 8px;}
       .sli input.sli-in.ic-cell{border-color:#dc2626;background:rgba(220,38,38,.08);outline:2px solid #dc2626;outline-offset:0;}
       .inTabs button.has-err{border-color:var(--fail);color:#991B1B;}
       .inTabs button.has-err .inDot{display:inline-block;width:auto;height:auto;min-width:15px;padding:0 4px;border-radius:8px;color:#fff;font-size:7.5pt;font-weight:700;line-height:14px;text-align:center;vertical-align:1px;}
@@ -72,6 +72,16 @@
     after.forEach((msgs, at) => { const d = document.createElement('div'); d.className = 'alert err ic-msg'; d.setAttribute('role', 'alert');
       d.innerHTML = [...new Set(msgs)].map(esc).join('<br>'); at.insertAdjacentElement('afterend', d); });
   }
+  /* warn(warns, o): 2026-11-30 (PSAD-C): the input check's owner warnings (engine/inputcheck.js src 'owner': MassDOT 3.7.2.2 draped strands
+     on a deck beam or NEXT beam) beside their field, amber; not blocking, the field not marked bad and not counted on the tab */
+  function warn(warns, o) {
+    css(); q(document, '.ic-wmsg').forEach(n => n.remove());
+    const after = new Map();
+    warns.forEach(e => { const el = fieldsOf(e.path, o)[0]; if (!el) return; const at = el.closest('.fRow') || el;
+      if (!after.has(at)) after.set(at, []); after.get(at).push(e.msg); });
+    after.forEach((msgs, at) => { const d = document.createElement('div'); d.className = 'alert ic-wmsg'; d.setAttribute('role', 'status');
+      d.innerHTML = [...new Set(msgs)].map(esc).join('<br>'); at.insertAdjacentElement('afterend', d); });
+  }
   /* where(e, o): "Tab › Field" for the banner */
   function where(e, o) {
     const tabName = t => { const b = document.querySelector(`#inTabs [data-itab="${t}"]`); return b ? b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent.trim() : b.textContent.trim() : t; };
@@ -98,5 +108,5 @@
     if (isList(el) || el.type === 'hidden' || el.offsetParent === null) { setTimeout(() => { const i = cellOf(e.path), c = (i != null && cellIn(el, i)) || (el.nextElementSibling && el.nextElementSibling.querySelector && el.nextElementSibling.querySelector('input.sli-in')) || el; go(c); }, 0); return true; }
     go(el); return true;
   }
-  window.PSBInputCheckUI = { css, mark, banner, blocked, dash, fieldsOf, focus, labelOf, where };
+  window.PSBInputCheckUI = { css, mark, warn, banner, blocked, dash, fieldsOf, focus, labelOf, where };
 })();
