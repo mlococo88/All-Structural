@@ -356,8 +356,8 @@
 <!-- ═══════════════════════════════════════════════════════════════════════════
      Bridge Suite — shared DESIGN BEAM channel (v1)
      One beam selection shared by every app in the suite. Pick "B2" anywhere and
-     the LLDF, the dead-load distribution, the MCT loads and the girder design
-     all follow the same beam.
+     the LLDF and the dead-load distribution here, and Prestressed Bridge Design's
+     Design beam chip, follow the same beam.
        bridgeSuite.v1.beamRoster — beam layout, MassDOT classification and the
            per-beam distributed dead load. Published by the LL & DL Distribution
            app, which is the only app that knows the whole cross-section.
@@ -379,7 +379,6 @@
       <div class="actions">
         <a id="hdrProj" href="#" hidden title="Project and structure number: edit them in the Project input tab">Project: <span id="hdrProjTxt"></span></a><!-- LDHD (2026-11-05); BSS (2026-11-06): hidden, the project chip names the open project (the title block is in the Project tab) -->
         <label><input type="checkbox" id="liveUpdate" checked /> Live recalc</label>
-        <button class="btn" id="mctBackBtn" title="Back to the MCT analysis app">↩ MCT</button>
         <span class="pb-status" id="saveStatus"></span><!-- LDHD (2026-11-05): from the retired project bar; its buttons are in the Project input tab (#lxProjHold) -->
         <button class="btn" id="calcBtn">Recalculate</button>
         <button class="btn primary" id="printBtn">Print / PDF</button>
@@ -420,13 +419,13 @@
         <div class="lx-hoGrp">Send to other tools</div>
         <div class="lx-grp"><b>Shared project info</b> <span class="lx-hoFrom">to every tool</span><div class="lx-btns">
         <button class="btn sm" id="bxProjShare" title="Share this calculation's project info with the other tools">Share project info</button></div></div>
-        <div class="lx-grp"><b>Distribution factors</b> <span class="lx-hoFrom">to the MCT Generator, PS-Beam and the other DF receivers</span><div class="lx-note">To the MCT Generator and the prestressed app (or as a file); the padlock sends on every recalculation.</div><div class="lx-btns">
-        <button class="btn" id="sendDFBtn" title="Publish the computed distribution factors to shared storage so the MCT Generator and PS-Beam can pull them">⇄ Send DFs to Design Apps</button>
+        <div class="lx-grp"><b>Distribution factors</b> <span class="lx-hoFrom">to the design apps and the other DF receivers</span><div class="lx-note">To Steel Bridge Design, Prestressed Bridge Design and the Moving Load Generator (or as a file); each send is a click.</div><div class="lx-btns">
+        <button class="btn" id="sendDFBtn" title="Publish the computed distribution factors to shared storage so the design apps can pull them">⇄ Send DFs to Design Apps</button>
         <button class="btn" id="exportDFBtn" title="Download the DF hand-off (the same data as Send DFs) as a JSON file, for 'Import hand-off (JSON)' in another tool or a calc package">⇩ Export DF hand-off (JSON)</button>
-        <button class="btn" id="openPSBtn" title="Open the prestressed concrete design app (pull the DFs there with 'Pull from LL &amp; DL Distribution')">PS ↗</button></div>
+</div>
         <div class="lx-note"><b>Last sent:</b> <span id="lxHoDF"></span></div></div>
-        <div class="lx-grp"><b>Dead load</b> <span class="lx-hoFrom">to the MCT Generator (Loads tab) and PS-Beam</span><div class="lx-note">The design beam's distributed dead load to the MCT Loads tab.</div><div class="lx-btns">
-        <button class="btn" id="sendDLBtn" title="Publish the selected design beam's distributed dead load (DC1 / DC2 / DW, and pedestrian LL if any) so the MCT Generator's Loads tab can import it as beam UDLs">⇄ Send DL to MCT Loads</button></div>
+        <div class="lx-grp"><b>Dead load</b> <span class="lx-hoFrom">to Prestressed Bridge Design</span><div class="lx-note">The design beam's distributed dead load (DC1 / DC2 / DW, PL), pulled with "Load" in Prestressed Bridge Design.</div><div class="lx-btns">
+        <button class="btn" id="sendDLBtn" title="Publish the selected design beam's distributed dead load (DC1 / DC2 / DW, and pedestrian LL if any) so the design apps can pull it">⇄ Send DL to Design Apps</button></div>
         <div class="lx-note"><b>Last sent:</b> <span id="lxHoDL"></span></div></div>
       </div>
     </div>
@@ -725,7 +724,7 @@ const LLASM={
   n:()=>["Modular ratio n = E<sub>B</sub>/E<sub>D</sub> (AASHTO LRFD 10th Ed. Eq. 4.6.2.2.1-2)",[
     ["Concrete girder:","n = E<sub>c,girder</sub>/E<sub>c,deck</sub> from the two f′c, E<sub>c</sub> by Eq. 5.4.2.4-1 with K<sub>1</sub> = 1 and w<sub>c</sub> by Table 3.5.1-1, rounded to two decimals; set when a library section is picked or an f′c is edited. With an f′c blank, a library pick sets n = 1."],
     ["Steel girder:","a library pick sets n = 8; the f′c are not used."],
-    ["n used:","K<sub>g</sub> = n(I + A·e<sub>g</sub><sup>2</sup>) uses the n shown. A typed n is kept (a note compares it with the f′c value); a section sent by a design app under its lock keeps the sent n; a project saved without f′c keeps its own n."]]],
+    ["n used:","K<sub>g</sub> = n(I + A·e<sub>g</sub><sup>2</sup>) uses the n shown. A typed n is kept (a note compares it with the f′c value); a project saved without f′c keeps its own n."]]],
   ll:p=>{ const t=p.type, beam=BEAM_SLAB.has(t), it=[];
     if(beam){
       it.push(["Exterior girder, rigid cross-section:","the factor is not less than the rigid cross-section value (Art. 4.6.2.2.2d, Eq. C4.6.2.2.2d-1) for every exterior girder: moment and shear with two or more lanes, and fatigue with one lane. It is applied whether or not cross-frames or diaphragms are present (conservative where there are none)."]);
@@ -822,8 +821,8 @@ function bridgeWarnings(p,geo,Kg){
   if(BEAM_SLAB.has(p.type)&&p.beamShape!=="steel-i"){
     // n = E_B/E_D (Eq. 4.6.2.2.1-2). For a concrete girder, compare with E_c from the two f'c (Eq. 5.4.2.4-1).
     const nc=nFromFc(p.fcGirder,p.fcDeck);
-    const locked=!!(window.BridgeLocks&&BridgeLocks.ok&&BridgeLocks.ok()&&(BridgeLocks.isLocked('geometry')||BridgeLocks.isLocked('psSection')));
-    if(nc!=null&&!locked&&Math.abs(p.n-nc)>0.006)
+    /* LLNM (2026-12-01): the input locks are retired; the note is no longer hidden while a lock was on (text only). */
+    if(nc!=null&&Math.abs(p.n-nc)>0.006)
       warn(`Modular ratio n = ${f2(p.n)} differs from E_c,girder / E_c,deck = ${f2(nc)} computed from f′c = ${f1(p.fcGirder)} / ${f1(p.fcDeck)} ksi (Eq. 5.4.2.4-1, w_c per Table 3.5.1-1). K_g = n(I + A·e_g²) uses the n entered; check it.`,undefined,
         [`Modular ratio n = ${f2(p.n)} differs from E_c,girder / E_c,deck = ${f2(nc)}`,[["Computed from:",`f′c = ${f1(p.fcGirder)} / ${f1(p.fcDeck)} ksi (Eq. 5.4.2.4-1, w_c per Table 3.5.1-1).`],["Entered n:","K_g = n(I + A·e_g²) uses the n entered; check it."]]]);
     else if(nc==null&&p.n<=1+1e-9)
@@ -1185,10 +1184,8 @@ function rectJ(b,d){ const a=Math.max(b,d),t=Math.min(b,d);
   return Math.round(a*Math.pow(t,3)*(1/3-0.21*(t/a)*(1-Math.pow(t,4)/(12*Math.pow(a,4))))); }
 function applySection(key){
   const s=SECTIONS[key]; if(!s) return;
-  // When a design app is driving the section (geometry lock on), the properties pulled
-  // from it -- including the COMPOSITE moment of inertia -- are authoritative. The standard
-  // library holds only bare (non-composite) values, so it must not overwrite them here.
-  if(window.BridgeLocks&&BridgeLocks.ok&&BridgeLocks.ok()&&(BridgeLocks.isLocked('geometry')||BridgeLocks.isLocked('psSection'))) return;
+  // LLNM (2026-12-01): the input locks are retired, so a library pick always fills the section (it used to be refused while
+  // a geometry or section-properties lock was on).
   const ts=+$("ts").value||8;
   $("depth").value=s.d;
   if(s.shape&&$("beamShape")) $("beamShape").value=s.shape;
@@ -1473,8 +1470,8 @@ function renderMembers(p,R){
   $("summaryTable").querySelectorAll("tr.mrow").forEach(tr=>tr.addEventListener("click",()=>{ selectedMember=+tr.dataset.j; pushDesignBeam(); run(); }));
 }
 
-// Push the locally-chosen member out to the suite-wide design-beam channel so the MCT
-// app and PS-Beam switch to the same beam. See BridgeBeam (in the head).
+// Push the locally-chosen member out to the suite-wide design-beam channel (bridgeSuite.v1.designBeam), read by the
+// Design beam chip of Prestressed Bridge Design (apps/ps-bridge). See BridgeBeam (in the head).
 function pushDesignBeam(){
   try{ if(window.BridgeBeam) window.BridgeBeam.set(selectedMember+1,null,"LL & DL Distribution"); }catch(e){}
 }
@@ -1968,8 +1965,7 @@ function lldfStdInit(undoBtn){
 /* -------------------- wiring -------------------- */
 function toggleSectional(){ const t=$("bridgeType").value;
   $("sectRow").style.display=BEAM_SLAB.has(t)?"":"none";
-  $("boxRow").style.display=BOX.has(t)?"":"none";
-  try{ reflectGeom(); }catch(e){} }
+  $("boxRow").style.display=BOX.has(t)?"":"none"; }
 function todayStr(){ try{return new Date().toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});}catch(e){return "";} }
 
 simpleIds.forEach(id=>$(id).addEventListener("input",()=>{if($("liveUpdate").checked) run(); scheduleAutosave();}));
@@ -1982,11 +1978,10 @@ $("memberSelect").addEventListener("change",()=>{ selectedMember=+$("memberSelec
 $("nSpans").addEventListener("change",()=>setNSpans(+$("nSpans").value));
 $("regionSel").addEventListener("change",()=>{ state.region=$("regionSel").value; run(); scheduleAutosave(); });
 $("stdSection").addEventListener("change",()=>{ applySection($("stdSection").value); run(); scheduleAutosave(); });
-// Girder / deck f'c: for a concrete girder, recompute n = E_B/E_D (not while a design app drives the section).
+// Girder / deck f'c: for a concrete girder, recompute n = E_B/E_D (LLNM 2026-12-01: also when a lock was on; locks retired).
 ["fcGirder","fcDeck"].forEach(id=>$(id).addEventListener("input",()=>{
-  const locked=!!(window.BridgeLocks&&BridgeLocks.ok&&BridgeLocks.ok()&&(BridgeLocks.isLocked('geometry')||BridgeLocks.isLocked('psSection')));
   const nc=nFromFc(fcInput("fcGirder"),fcInput("fcDeck"));
-  if(!locked&&nc!=null&&$("beamShape").value!=="steel-i") $("n").value=nc;
+  if(nc!=null&&$("beamShape").value!=="steel-i") $("n").value=nc;
   if($("liveUpdate").checked) run(); scheduleAutosave(); }));
 function updatePrintHead(){
   $("printHead").innerHTML=`<span>${escHtml($("mProject").value||"—")} · Str. ${escHtml($("mStruct").value||"—")}</span>
@@ -2053,9 +2048,10 @@ function initApp(){
 window.addEventListener("load",initApp);
 </script>
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     Bridge Suite integration (v1) — two-way link with the MCT / PS-Beam apps
-     via shared localStorage (same origin, same folder). ST-Girder is not linked
-     (connected to GirderDetail only since 2026-10-19).
+     Bridge Suite integration (v1) — hand-offs with the design apps via shared
+     localStorage (same origin, same folder), every one a click (LLNM 2026-12-01:
+     the input locks, the MCT links, the old PS-Beam link and the section-properties
+     pull are removed).
        OUT: 'bridgeSuite.v1.lldf'      — computed DFs, pulled by the design apps
        IN : 'bridgeSuite.v1.lldfGeom'  — girder geometry pushed by a design app,
                                           offered here as a prefill banner.
@@ -2155,7 +2151,7 @@ function buildDFPayload(silent){
 }
 function writeDF(payload,silent){
   try{
-    // Skip a no-op republish so a locked consumer is not woken by an identical payload.
+    // Skip a no-op republish so a receiver is not shown new data for an identical payload.
     var prevRaw=null; try{ prevRaw=localStorage.getItem(K_DF); }catch(e){}
     if(prevRaw){
       try{
@@ -2166,13 +2162,13 @@ function writeDF(payload,silent){
     }
     localStorage.setItem(K_DF,JSON.stringify(payload));
     localStorage.setItem(K_DF_AT,payload.producedAt);
-    if(!silent) flash('✓ DFs published — use "Pull from LL & DL Distribution" in PS-Beam (or pull them in the MCT Generator).');
+    if(!silent) flash('✓ DFs published — pull them in the design app ("Load" on its Hand-offs card).');
     paintLinkBtns();
     return true;
   }catch(e){ if(!silent) alert('Could not publish: '+(e&&e.message||e)); return false; }
 }
 
-/* ---------- OUT: publish the design beam's dead load for the MCT Loads tab ----------
+/* ---------- OUT: publish the design beam's dead load (bridgeSuite.v1.dlLoads; read by Prestressed Bridge Design) ----------
    One UDL per load case, in klf, for the beam currently selected in the shared
    design-beam channel. The girder's own weight is deliberately NOT in DC1 — MIDAS
    applies it from the section through *SELFWEIGHT, so folding it in here would
@@ -2215,7 +2211,7 @@ function publishDL(silent){
       }catch(e){}
     }
     localStorage.setItem(K_DL,JSON.stringify(payload));
-    if(!silent) flash('✓ Dead load for '+b.label+' published — import it on the MCT app’s Loads tab.');
+    if(!silent) flash('✓ Dead load for '+b.label+' published — pull it in Prestressed Bridge Design ("Load" on its Hand-offs card).');
     paintLinkBtns();
     return true;
   }catch(e){ if(!silent) alert('Could not publish: '+(e&&e.message||e)); return false; }
@@ -2226,17 +2222,22 @@ var bannerEl=null;
 function hideBanner(){ if(bannerEl){ bannerEl.remove(); bannerEl=null; } }
 function geomToken(g){ return (g&&((g.producedAt||'')+'@'+(g.producer||'')))||''; }
 /* ---- hand-off helpers (HANDOFF.md §3, §4.2) ----
-   `project` is a plain string from MCT / PS-Beam and the envelope's
+   `project` is a plain string from the older senders and the envelope's
    {name, bridgeId} object from Bridge Geometry; accept both. */
 function projName(g){ var p=g&&g.project; if(!p) return '';
   if(typeof p==='string') return p;
   if(typeof p==='object') return [p.name||'',p.bridgeId?('Bridge '+p.bridgeId):''].filter(Boolean).join(' · ');
   return ''; }
 function isBG(g){ return !!g&&(g.producer==='Bridge Geometry'||g.producerFile==='Bridge Geometry.html'); }
-/* ST-Girder no longer sends geometry here (2026-10-19): an old payload from it is not offered or applied. */
-// SBD1 (2026-10-22): ST-Girder also runs inside Steel Bridge Design.html (Design & Rating view), whose GirderDetail payloads carry the same producerFile:
-// recognized by its producer ('ST-Girder', or a default producer from ST-Girder's page title), never by that file name alone
+/* A layout from a sender that is no longer connected is not offered or applied (2026-10-19; recognized by its producer, never by
+   a file name alone, as before). */
 function isST(g){ return !!g&&(g.producer==='ST-Girder'||g.producerFile==='stgirder.html'||/^ST-Girder\b/.test(String(g.producer||''))); }
+/* LLNM (2026-12-01, engineer: a complete disconnect from the MCT app): a layout sent by the MCT Generator is not offered, applied
+   or imported any more; the stored key is left as it is. Bridge Geometry and Prestressed Bridge Design stay accepted. */
+function isMCT(g){ return !!g&&(g.producer==='MCT Generator'||/^MCT\b/.test(String(g.producer||''))); }
+var MCT_REFUSED='the MCT Generator is no longer connected to LL & DL Distribution (engineer decision 2026-12-01); use Bridge Geometry or Prestressed Bridge Design';
+/* The name shown for a sender: Prestressed Bridge Design (apps/ps-bridge) still sends producer "PS-Beam", the old app's id (HANDOFF.md §4.16). */
+function prodName(g){ var p=String((g&&g.producer)||''); return p==='PS-Beam'?'Prestressed Bridge Design':p; }
 function fmtWhen(iso){ var d=new Date(iso); if(!iso||isNaN(d)) return '—';
   var z=function(n){ return (n<10?'0':'')+n; };
   return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes()); }
@@ -2246,7 +2247,8 @@ function escH(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ ret
 function validateGeom(g){
   var e=[], i=(g&&g.inputs);
   if(!g||typeof g!=='object') return ['not a geometry hand-off'];
-  if(isST(g)) return ['ST-Girder no longer sends geometry to LL & DL Distribution (it is connected to GirderDetail only, engineer decision 2026-10-19); use Bridge Geometry, the MCT Generator or PS-Beam'];
+  if(isMCT(g)) return [MCT_REFUSED];
+  if(isST(g)) return ['this sender ('+String(g.producer||g.producerFile||'')+') is no longer connected to LL & DL Distribution (engineer decision 2026-10-19); use Bridge Geometry or Prestressed Bridge Design'];
   if(!i||typeof i!=='object') return ['the hand-off has no inputs block'];
   var fin=function(v){ return typeof v==='number'&&isFinite(v); };
   if(g.units&&typeof g.units==='object'){
@@ -2312,34 +2314,9 @@ function renderGeomSource(){
   var LBL={spans:'spans',spacings:'girder spacing',skew:'skew',skewV:'shear skew',OL:'left overhang',OR:'right overhang',ts:'slab thickness',depth:'beam depth'};
   var fl=(Array.isArray(gs.fields)&&gs.fields.length)?gs.fields.map(function(k){ return LBL[k]||k; }).join(', '):'layout';
   el.innerHTML='<b>Layout geometry source:</b> '+escH(fl)
-    +' prefilled from <b>'+escH(gs.producer)+'</b>, '+escH(fmtWhen(gs.producedAt))
+    +' prefilled from <b>'+escH(prodName(gs))+'</b>, '+escH(fmtWhen(gs.producedAt))
     +(gs.project?' · project '+escH(gs.project):'')
     +' <span style="color:#46586b">(inputs may have been edited since)</span>';
-}
-/* One line naming what moved, for the change log and the toast. Compares the
-   incoming layout against what is on screen right now, not against the last
-   payload -- the engineer may have edited these fields by hand since. */
-function geomDelta(g){
-  var i=(g&&g.inputs)||{}, out=[];
-  var sp=(i.spans||[]).join(' / ');
-  var curSp=(state.spans||[]).join(' / ');
-  if(sp&&sp!==curSp) out.push('spans '+(curSp||'\u2014')+' \u2192 '+sp+' ft');
-  if(i.spacings&&i.spacings.length){
-    var S=+i.spacings[0], curS=+((state.spacings||[])[0]);
-    if(isFinite(curS)&&Math.abs(curS-S)>1e-6)
-      out.push('S '+(+curS).toFixed(3)+' \u2192 '+(+S).toFixed(3)+' ft');
-    var nb=i.spacings.length+1, curNb=(state.spacings||[]).length+1;
-    if(curNb!==nb) out.push('beams '+curNb+' \u2192 '+nb);
-  }
-  var gsk=geomSkews(g);
-  if(gsk&&$('skew')){ var sk=gsk.skew, curSk=+$('skew').value;
-    if(isFinite(curSk)&&Math.abs(curSk-sk)>1e-6)
-      out.push('skew '+curSk+'\u00b0 \u2192 '+sk+'\u00b0');
-    if($('skewV')&&String($('skewV').value)!==String(gsk.skewV))
-      out.push('shear skew '+($('skewV').value===''?'=\u03b8':$('skewV').value+'\u00b0')+' \u2192 '+(gsk.skewV===''?'=\u03b8':gsk.skewV+'\u00b0')); }
-  var moved=function(id,key,lbl){ if(i[key]==null||!$(id)) return; var nv=+i[key], cv=+$(id).value;
-    if(isFinite(cv)&&Math.abs(cv-nv)>Math.max(0.5,Math.abs(nv)*1e-4)) out.push(lbl+' '+commas(cv)+' \u2192 '+commas(nv)); };
-  return out.length?out.join(', '):'layout refreshed';
 }
 function showBanner(g,token){
   hideBanner();
@@ -2349,7 +2326,7 @@ function showBanner(g,token){
   var spans=(g.inputs&&g.inputs.spans)||[];
   var txt=document.createElement('div'); txt.style.flex='1 1 320px';
   var pn=projName(g);
-  txt.innerHTML='<b>Geometry received from '+escH(g.producer||'a design app')+'</b>'
+  txt.innerHTML='<b>Geometry received from '+escH(prodName(g)||'a design app')+'</b>'
     +' · '+escH(fmtWhen(g.producedAt))
     +(pn?' · '+escH(pn):'')+(g.memberLabel?' · '+escH(g.memberLabel):'')
     +'<br><span style="font-size:12px;color:#46586b">'
@@ -2362,28 +2339,14 @@ function showBanner(g,token){
     +geomOverwriteList(g).map(function(t){ return '<li>'+escH(t)+'</li>'; }).join('')+'</ul></div>'
     +((Array.isArray(g.notes)&&g.notes.length)?'<div style="font-size:12px;margin-top:4px"><b>Notes from '+escH(g.producer||'the sender')+':</b><ul style="margin:2px 0 0 18px;padding:0">'
       +g.notes.map(function(t){ return '<li>'+escH(t)+'</li>'; }).join('')+'</ul></div>':'');
-  var yes=document.createElement('button'); yes.className='btn'; yes.textContent='Prefill from '+(g.producer||'design app');
+  var yes=document.createElement('button'); yes.className='btn'; yes.textContent='Prefill from '+(prodName(g)||'design app');
   yes.style.cssText='background:#1c4fc4;color:#fff;border:1.5px solid #1c4fc4;padding:5px 12px;cursor:pointer;font-weight:600';
   var no=document.createElement('button'); no.className='btn'; no.textContent='Not now';
   no.style.cssText='background:#fff;border:1.5px solid #c7d1db;padding:5px 12px;cursor:pointer;color:#46586b';
   yes.onclick=function(){ applyGeom(g,token); };
   no.onclick=function(){ try{localStorage.setItem(K_GEOM_SEEN,token);}catch(e){} hideBanner(); paintGeomPull(); };
   bannerEl.appendChild(txt); bannerEl.appendChild(yes);
-  // Locking from the banner does both halves at once: MCT starts republishing
-  // on every layout change, and this app stops asking.
-  // Bridge Geometry hand-offs are never auto-followed (HANDOFF.md §3.5), so no Lock for them.
-  if(window.BridgeLocks&&BridgeLocks.ok()&&!isBG(g)){
-    var lk=document.createElement('button'); lk.className='btn'; lk.textContent='\ud83d\udd13 Lock';
-    lk.title='Follow this model\u2019s layout automatically. Spans, girder count, spacing and skew will update here whenever they change in MCT, without asking again.';
-    lk.style.cssText='background:#fff7ed;border:1.5px solid #ea580c;padding:5px 12px;cursor:pointer;color:#9a3412;font-weight:600';
-    lk.onclick=function(){
-      applyGeom(g,token,true);
-      BridgeLocks.lock('geometry','lldf');
-      BridgeLocks.log({channel:'geometry', app:'lldf', source:'',
-        text:'now following the MCT layout automatically'});
-    };
-    bannerEl.appendChild(lk);
-  }
+  // LLNM (2026-12-01): no "Lock" (auto-follow) button any more; every prefill is a click here.
   bannerEl.appendChild(no);
   var sheet=document.getElementById('sheet');
   sheet.parentNode.insertBefore(bannerEl,sheet);
@@ -2395,11 +2358,10 @@ function applyGeom(g,token,silent){
       if(!silent) alert('Geometry from '+(g&&g.producer||'the sender')+' was refused — nothing was changed:\n\n• '+bad.join('\n• '));
       else flash('⚠ Geometry from '+(g&&g.producer||'the sender')+' refused: '+bad[0],true);
       return false; }
-    var what=silent?geomDelta(g):'';
     var inp=Object.assign({},g.inputs||{});
     // The geometry channel is LAYOUT ONLY: spans, spacing, skew, overhang, deck thickness.
-    //  * Section properties (I/A/e_g/n, box b/I/J) belong to the PS-Beam section channel, which
-    //    carries the COMPOSITE values -- MCT's bare section must not overwrite a composite pull.
+    //  * Section properties (I/A/e_g/n, box b/I/J) are this tool's own inputs (LLNM 2026-12-01: no section is taken from
+    //    another tool any more); a layout push never sets them.
     //  * The bridge type and beam shape are the engineer's CLASSIFICATION here, not something a
     //    layout push should reset. MCT hard-codes type:'a' (it builds steel), so adopting it was
     //    flipping "(f) Adjacent boxes" back to "(a) steel" on every locked refresh, and autosave
@@ -2430,133 +2392,25 @@ function applyGeom(g,token,silent){
     renderGeomSource(); paintGeomPull();
     if(typeof scheduleAutosave==='function') scheduleAutosave();
     hideBanner();
-    if(silent){
-      // Locked: no banner and no modal flash. The change log and the toast are
-      // the record, so an unattended update is still auditable afterwards.
-      if(window.BridgeLocks&&BridgeLocks.ok()){
-        BridgeLocks.log({channel:'geometry', app:'lldf', source:g.producer||'MCT',
-          text:what});
-        BridgeLocks.toast('Geometry updated \u2014 '+(g.producer||'MCT'), what);
-      }
-    } else {
-      flash('✓ Prefilled from '+(g.producer||'design app')+' — review inputs, then Send DFs back.');
-    }
-    try{ reflectGeom(); if(_sectLockOn()){ _applySectFrom(_sectAvail()); run(); } }catch(e){}
+    flash('✓ Prefilled from '+(prodName(g)||'design app')+' — review inputs, then Send DFs back.');
     return true;
   }catch(e){ if(!silent) alert('Prefill failed: '+(e&&e.message||e)); return false; }
 }
 
-/* ---- geometry lock reflected onto the section-property fields ----
-   The layout channel (`geometry`) already carries the section properties and is
-   already lockable; what was missing was any sign of it here. When it is locked,
-   the section fields it drives -- b / I / J for a box, I / A / e_g / n for a beam,
-   plus t_s, depth and skew -- are shown read-only in the shared "driven" orange and
-   a strip names the producer. When it is not locked but a design app has published,
-   the strip offers a one-click lock. The box I is stated to be the COMPOSITE I_x,
-   because that is what PS-Beam sends and it differs from the bare-girder value the
-   AASHTO table assumes -- the engineer should see which one is in play. */
-var GEOM_DRIVEN_IDS=['ts','depth','skew','skewV'];   // the LAYOUT geometry channel drives only these
-var SECT_IDS_BEAM=['I','A','eg','n'], SECT_IDS_BOX=['boxB','boxI','boxJ'];
-function _geomAvail(){ try{ var r=localStorage.getItem(K_GEOM); if(!r) return null;
-  var g=JSON.parse(r); return (g&&g._schema==='bridge-lldf-geometry'&&!isST(g))?g:null; }catch(e){ return null; } }
-function _geomLockOn(){ return !!(window.BridgeLocks&&BridgeLocks.ok()&&BridgeLocks.isLocked('geometry')); }
-/* SECTION PROPERTIES come from PS-Beam on its OWN key (bridgeSuite.v1.psSection), separate from
-   the layout geometry channel. MCT and PS-Beam both write lldfGeom (layout), so whoever published
-   last owns it -- but only PS-Beam writes psSection, and only it carries the COMPOSITE moment of
-   inertia. So LL & DL can follow the girder tool's composite section here even while MCT drives
-   spans and spacing. */
-function _sectAvail(){ try{ var r=localStorage.getItem('bridgeSuite.v1.psSection'); if(!r) return null;
-  var g=JSON.parse(r); return (g&&g._schema==='bridge-ps-section')?g:null; }catch(e){ return null; } }
-function _sectLockOn(){ return !!(window.BridgeLocks&&BridgeLocks.ok()&&BridgeLocks.isLocked('psSection')); }
-function _isBoxType(){ var t=$('bridgeType')&&$('bridgeType').value; return t==='f'||t==='g'; }
-function _applySectFrom(g){ if(!g) return;
-  var setV=function(id,v){ var e=$(id); if(e&&v!=null&&v!==''&&isFinite(+v)) e.value=v; };
-  // The publisher's shape (PS-Beam's standing psSection channel): Ic = COMPOSITE strong-axis
-  // Ix, Ag/Ig = bare girder, J = St. Venant, boxB = beam width, plus eg and n for Kg.
-  // The composite Ic is what lands in the I field on BOTH rows -- that is the point.
-  var Icomp=(g.Ic!=null)?Math.round(+g.Ic):(g.Icomp!=null?Math.round(+g.Icomp):(g.boxI!=null?+g.boxI:(g.I!=null?+g.I:null)));
-  if(_isBoxType()){ setV('boxB',g.boxB); setV('boxI',Icomp); setV('boxJ',(g.J!=null?Math.round(+g.J):g.boxJ)); }
-  else { setV('I',Icomp); setV('A',(g.Ag!=null?Math.round(+g.Ag):g.A)); setV('eg',g.eg); setV('n',g.n); } }
-function _ensureGeomStrip(rowId){
-  var row=$(rowId); if(!row) return null;
-  var id=rowId+'_geomstrip', el=document.getElementById(id);
-  if(!el){ el=document.createElement('div'); el.id=id; el.className='noprint';
-    el.style.cssText='margin:4px 0 8px;padding:6px 10px;border-radius:5px;font:12px/1.5 system-ui,sans-serif;display:none;align-items:center;gap:10px;flex-wrap:wrap';
-    var grp=row.querySelector('.igroup');
-    if(grp&&grp.nextSibling) row.insertBefore(el,grp.nextSibling);
-    else row.insertBefore(el,row.firstChild);
-  }
-  return el;
-}
-function reflectGeom(){
-  var on=_geomLockOn();
-  GEOM_DRIVEN_IDS.forEach(function(k){ var e=$(k); if(!e) return;
-    if(on){ e.classList.add('bl-driven'); e.readOnly=true; } else { e.classList.remove('bl-driven'); e.readOnly=false; } });
-  reflectSection();
-}
-/* The section-property lock, shown on the section rows. Reads PS-Beam's psSection channel and,
-   when locked, keeps those fields following it -- re-applying after any change so a layout adopt
-   from MCT cannot overwrite the composite values. */
-function reflectSection(){
-  var on=_sectLockOn(), g=_sectAvail(), producer=(g&&g.producer)||'PS-Beam';
-  var box=_isBoxType(), ids=box?SECT_IDS_BOX:SECT_IDS_BEAM;
-  ['I','A','eg','n','boxB','boxI','boxJ'].forEach(function(k){ var e=$(k); if(!e) return;
-    if(on&&ids.indexOf(k)>=0){ e.classList.add('bl-driven'); e.readOnly=true; }
-    else { e.classList.remove('bl-driven'); e.readOnly=false; } });
-  var _ss=$('stdSection'); if(_ss){ _ss.disabled=on; _ss.title=on?('Section is following '+producer+' (composite). Unlock to use the standard library.'):''; }
-  if(on&&g){ _applySectFrom(g); }
-  [['boxRow',true],['sectRow',false]].forEach(function(pair){
-    var el=_ensureGeomStrip(pair[0]); if(!el) return; var isBox=pair[1];
-    el.innerHTML='';
-    if(on&&!g){
-      el.style.display='flex'; el.style.background='#fef2f2'; el.style.border='1.4px solid #dc2626';
-      var wtxt=document.createElement('span'); wtxt.style.color='#991b1b';
-      wtxt.innerHTML='<b>🔒 Locked to PS-Beam, but no section has been published yet.</b> Open the PS-Beam app in this browser and let it compute — it publishes its section automatically — then these fields will fill in.';
-      el.appendChild(wtxt);
-      var ub0=document.createElement('button'); ub0.type='button'; ub0.textContent='🔓 Unlock';
-      ub0.style.cssText='margin-left:auto;cursor:pointer;background:#fff;border:1.3px solid #c7d1db;border-radius:4px;padding:3px 10px;color:#46586b;font-weight:600';
-      ub0.onclick=function(){ if(window.BridgeLocks) BridgeLocks.unlock('psSection','lldf'); reflectSection(); };
-      el.appendChild(ub0);
-    } else if(on){
-      el.style.display='flex'; el.style.background='#fff7ed'; el.style.border='1.4px solid #f59e0b';
-      var txt=document.createElement('span'); txt.style.color='#7c2d12';
-      txt.innerHTML='<b>🔒 Following '+escHtml(producer)+'</b> — '
-        +(isBox?'b, I and J update automatically. <b>I is the composite I<sub>x</sub></b>, not the bare-girder value.'
-               :'I, A, e<sub>g</sub> and n follow the girder design. <b>I is the composite I<sub>x</sub></b>, not the bare beam value.');
-      el.appendChild(txt);
-      var ub=document.createElement('button'); ub.type='button'; ub.textContent='🔓 Unlock';
-      ub.style.cssText='margin-left:auto;cursor:pointer;background:#fff;border:1.3px solid #c7d1db;border-radius:4px;padding:3px 10px;color:#46586b;font-weight:600';
-      ub.onclick=function(){ if(window.BridgeLocks){ BridgeLocks.unlock('psSection','lldf');
-        try{ BridgeLocks.log({channel:'geometry',app:'lldf',source:'',text:'section properties unlocked — editable again'}); }catch(e){}
-        try{ BridgeLocks.toast('Section unlocked','These fields are editable again.'); }catch(e){} }
-        reflectSection(); };
-      el.appendChild(ub);
-    } else if(g){
-      el.style.display='flex'; el.style.background='#f8fafc'; el.style.border='1.3px dashed #c7d1db';
-      var t2=document.createElement('span'); t2.style.color='#46586b';
-      t2.innerHTML='<b>'+escHtml(producer)+'</b> section available — '
-        +(isBox?'b, I (composite I<sub>x</sub>) and J':'I, A, e<sub>g</sub> and n')
-        +' can follow the girder design.';
-      el.appendChild(t2);
-      var lb=document.createElement('button'); lb.type='button'; lb.textContent='🔒 Lock to '+escHtml(producer);
-      lb.style.cssText='margin-left:auto;cursor:pointer;background:#fff7ed;border:1.4px solid #ea580c;border-radius:4px;padding:3px 10px;color:#9a3412;font-weight:600';
-      lb.onclick=function(){ var gg=_sectAvail(); if(!gg||!window.BridgeLocks) return;
-        _applySectFrom(gg); try{ run(); }catch(e){}
-        BridgeLocks.lock('psSection','lldf');
-        try{ BridgeLocks.log({channel:'geometry',app:'lldf',source:gg.producer||'',text:'now following '+(gg.producer||'PS-Beam')+' — composite section properties'}); }catch(e){}
-        try{ BridgeLocks.toast('Section locked','Following '+(gg.producer||'PS-Beam')+' — composite section properties.'); }catch(e){}
-        reflectSection(); };
-      el.appendChild(lb);
-    } else { el.style.display='none'; }
-  });
-}
+/* LLNM (2026-12-01, engineer): the geometry and section-properties locks are retired, the layout fields are never read-only,
+   and the section-properties pull (bridgeSuite.v1.psSection, sent by the old PS-Beam app) is removed: I, A, e_g, n and box
+   b / I / J are this tool's own inputs. The psSection key is not read, written or deleted. */
+var K_GEOM_AVAIL=K_GEOM;
+function _geomAvail(){ try{ var r=localStorage.getItem(K_GEOM_AVAIL); if(!r) return null;
+  var g=JSON.parse(r); return (g&&g._schema==='bridge-lldf-geometry'&&!isST(g)&&!isMCT(g))?g:null; }catch(e){ return null; } }
+function _geomFromMCT(){ try{ var g=JSON.parse(localStorage.getItem(K_GEOM)||'null'); return !!(g&&g._schema==='bridge-lldf-geometry'&&isMCT(g)); }catch(e){ return false; } }
 function checkGeom(){
   if(!lsOK()) return;
   var raw=null; try{raw=localStorage.getItem(K_GEOM);}catch(e){}
   if(!raw){ hideBanner(); return; }
   var g=null; try{g=JSON.parse(raw);}catch(e){ return; }
   if(!g||g._schema!=='bridge-lldf-geometry') return;
-  if(isST(g)){ hideBanner(); return; }   // ST-Girder geometry is no longer used (2026-10-19)
+  if(isST(g)||isMCT(g)){ hideBanner(); paintGeomPull(); return; }   // senders no longer connected (2026-10-19; MCT: LLNM 2026-12-01)
   if((g.schemaVersion||1)>GEOM_SUPPORTED_VERSION){
     flash('⚠ Incoming geometry is v'+g.schemaVersion+'; this LL & DL build supports v'+GEOM_SUPPORTED_VERSION+'. Update the LL & DL Distribution app.',true); return; }
   var token=geomToken(g);
@@ -2564,13 +2418,7 @@ function checkGeom(){
   if(seen===token) return;
   var bad=validateGeom(g);
   if(bad.length){ flash('⚠ Geometry from '+(g.producer||'a design app')+' refused: '+bad[0],true); return; }
-  // Locked = standing consent. Adopt straight away and never raise the banner.
-  // The version guard above still gets the last word: a payload this build
-  // cannot read is reported, not silently swallowed.
-  // Bridge Geometry is never auto-applied, even when locked: it always asks (HANDOFF.md §3.5).
-  if(!isBG(g)&&window.BridgeLocks&&BridgeLocks.ok()&&BridgeLocks.isLocked('geometry')){
-    if(applyGeom(g,token,true)) return;
-  }
+  // LLNM (2026-12-01): never auto-applied (the geometry lock is retired); the banner always asks.
   showBanner(g,token);
 }
 
@@ -2579,7 +2427,7 @@ function checkGeom(){
 function _geomNewFlag(g){
   if(!g) return false;
   var at=null, seen=null; try{ at=localStorage.getItem(K_GEOM+'.updatedAt'); seen=localStorage.getItem(K_GEOM_SEEN); }catch(e){}
-  // Senders that use BridgeXfer stamp .updatedAt; the older senders (MCT / PS-Beam) do not,
+  // Senders that use BridgeXfer stamp .updatedAt; the older senders do not,
   // so fall back to the banner's own "seen" token when .updatedAt does not belong to this payload.
   if(window.BridgeXfer&&at&&at===g.producedAt) return BridgeXfer.isNew('lldfGeom','lldf');
   return seen!==geomToken(g);
@@ -2587,8 +2435,8 @@ function _geomNewFlag(g){
 function paintGeomPull(){
   var b=$('bxGeomPull'); if(!b) return;
   var g=_geomAvail();
-  b.textContent=(g?'Pull from '+(g.producer||'design app'):'Pull geometry')+(_geomNewFlag(g)?' ●':'');
-  b.title=g?('Geometry sent by '+(g.producer||'a design app')+' at '+fmtWhen(g.producedAt)+(_geomNewFlag(g)?' — new data available, not yet adopted here':' — already adopted or dismissed')+'. Click to review it before applying.')
+  b.textContent=(g?'Pull from '+(prodName(g)||'design app'):'Pull geometry')+(_geomNewFlag(g)?' ●':'');
+  b.title=g?('Geometry sent by '+(prodName(g)||'a design app')+' at '+fmtWhen(g.producedAt)+(_geomNewFlag(g)?' — new data available, not yet adopted here':' — already adopted or dismissed')+'. Click to review it before applying.')
            :'Nothing has been sent on the geometry channel yet. Use "Send to LL & DL" in Bridge Geometry (or a design app).';
   b.style.fontWeight=_geomNewFlag(g)?'700':'';
   try{ lxHoLines(); }catch(e){}   // HOC
@@ -2613,85 +2461,24 @@ function importGeomFile(file){
 }
 
 /* ---------- wire up ---------- */
-// Navigate between suite apps: post to the parent MCT when embedded (stay in one window), else open/return.
-function bridgeNav(app){
-  try{ if(window.self!==window.top){ window.parent.postMessage({source:'bridge-suite',embed:app||null},'*'); return; } }catch(e){}
-  // Standalone: go to the file where that app was last seen, not to a guessed
-  // name -- these links break the moment a file is called anything else.
-  var A=window.BridgeApps;
-  var file=A?A.href(app||'mct'):(app?(app==='lldf'?'lldf.html':app+'.html'):'index.html');
-  var url=encodeURI(file);
-  if(!app){ window.location.href=url; } else { window.open(url,'_blank'); }
-}
-/* ---------- channel locks (see the BridgeLocks block at the top) ----------
-   Locking a channel here turns this app into a live source: every recalculation
-   republishes automatically, and PS-Beam / the MCT Generator adopt
-   the new numbers the moment they land. The buttons carry the state:
-   grey = nothing to send, ORANGE = published data waiting, SOLID ORANGE = live. */
-var BLK=window.BridgeLocks||null;
-
-/* Repaint the two send buttons to the shared four-state language. */
-function paintLinkBtns(){
-  if(!BLK) return;
-  [['sendDFBtn','lldf','DFs to Design Apps','Publish the computed distribution factors to shared storage so the MCT Generator and PS-Beam can pull them'],
-   ['sendDLBtn','dlLoads','DL to MCT Loads','Publish the selected design beam’s distributed dead load (DC1 / DC2 / DW, and pedestrian LL if any) so the MCT Generator’s Loads tab can import it as beam UDLs']
-  ].forEach(function(row){
-    var el=$(row[0]); if(!el) return;
-    var ch=row[1], locked=BLK.isLocked(ch), has=BLK.hasData(ch);
-    var s=locked?'live':(has?'avail':'none');
-    el.className='btn xlink '+s;
-    el.textContent=locked?('🔒 Auto-sending '+row[2]):('⇄ Send '+row[2]);
-    var when=BLK.ago(BLK.producedAt(ch));
-    el.title=locked
-      ? ('LOCKED — every recalculation republishes automatically and the design apps adopt it immediately. Last sent '+(when||'—')+'. Click the padlock to unlock.')
-      : (row[3]+(has?('  ·  last sent '+when):''));
-  });
-  try{ lxHoLines(); }catch(e){}   // HOC
-}
+// LLNM (2026-12-01): bridgeNav (the "↩ MCT" and "PS ↗" buttons) removed with them.
+/* LLNM (2026-12-01): the channel locks (auto-send on every recalculation) are retired: "Send DFs" and "Send DL" publish on a
+   click only. paintLinkBtns keeps its name for its callers and only refreshes the status lines. */
+function paintLinkBtns(){ try{ lxHoLines(); }catch(e){} }
 
 /* HOC (2026-11-10): the Hand-offs card's status lines (read only: the adopted geomSource in the saved state, and the channel keys
    this tool writes, in this browser; nothing stored) */
 function lxHoLines(){
   var gs=state&&state.geomSource, e=$('lxHoGeom');
   if(e){ var g=null; try{ g=_geomAvail(); }catch(x){}
-    e.textContent=(gs&&gs.producer?'adopted from '+gs.producer+', '+fmtWhen(gs.producedAt)+(gs.project?' ('+gs.project+')':'')+'.':'nothing adopted yet.')
-      +(g&&_geomNewFlag(g)?' New data from '+(g.producer||'a design app')+', '+fmtWhen(g.producedAt)+', not yet adopted.':''); }
+    e.textContent=(gs&&gs.producer?'adopted from '+prodName(gs)+', '+fmtWhen(gs.producedAt)+(gs.project?' ('+gs.project+')':'')+'.':'nothing adopted yet.')
+      +(g&&_geomNewFlag(g)?' New data from '+(prodName(g)||'a design app')+', '+fmtWhen(g.producedAt)+', not yet adopted.':'')
+      +(_geomFromMCT()?' The layout stored in this browser was sent by the MCT Generator and is not used: '+MCT_REFUSED+'.':''); }
   [['lxHoDF','lldf'],['lxHoDL','dlLoads']].forEach(function(r){ var el=$(r[0]); if(!el) return; var p=null;
     try{ p=JSON.parse(localStorage.getItem('bridgeSuite.v1.'+r[1])||'null'); }catch(x){}
     var mine=p&&p.producedAt&&/^LL & DL/.test(String(p.producer||''));
     el.textContent=(mine?fmtWhen(p.producedAt)+(p.project?' ('+(typeof p.project==='string'?p.project:(p.project.name||''))+')':'')+', from this browser.':'nothing sent from this browser yet.')
-      +(BLK&&BLK.isLocked(r[1])?' Locked: sends on every recalculation.':''); });
-}
-
-/* Auto-republish, debounced, whenever a locked channel's inputs change. */
-var _autoPubT=null;
-function autoPublish(){
-  if(!BLK) return;
-  if(!BLK.isLocked('lldf')&&!BLK.isLocked('dlLoads')){ paintLinkBtns(); return; }
-  clearTimeout(_autoPubT);
-  _autoPubT=setTimeout(function(){
-    try{ if(BLK.isLocked('lldf')) publishDF(true); }catch(e){}
-    try{ if(BLK.isLocked('dlLoads')) publishDL(true); }catch(e){}
-    paintLinkBtns();
-  },450);
-}
-
-/* Build the padlock that sits beside each send button. */
-function mountLockToggle(btnId,ch){
-  var el=$(btnId); if(!el||!BLK) return;
-  var t=BLK.makeToggle({ch:ch, app:'lldf', onToggle:function(on){
-    if(on){
-      var ok=(ch==='lldf')?publishDF(false):publishDL(false);
-      if(!ok){ BLK.unlock(ch,'lldf'); paintLinkBtns(); return; }
-      BLK.toast((BLK.CHANNELS[ch].label)+' locked',
-        'Every recalculation now publishes automatically and the design apps adopt it.');
-    }else{
-      BLK.toast((BLK.CHANNELS[ch].label)+' unlocked','Auto-send is off — use the send button when you want to publish.');
-    }
-    paintLinkBtns();
-  }});
-  t.style.marginLeft='-4px';
-  if(el.parentNode) el.parentNode.insertBefore(t,el.nextSibling);
+; });
 }
 
 window.addEventListener('load',function(){
@@ -2701,24 +2488,8 @@ window.addEventListener('load',function(){
     if(!window.BridgeXfer){ alert('Export is not available in this browser.'); return; }
     var r=BridgeXfer.exportFile('lldf',pl); if(r&&r.error) alert(r.error); });
   var dlb=$('sendDLBtn'); if(dlb) dlb.addEventListener('click',function(){ publishDL(false); });
-  var ps=$('openPSBtn'); if(ps) ps.addEventListener('click',function(){ bridgeNav('psbeam'); });
-  var back=$('mctBackBtn'); if(back) back.addEventListener('click',function(){ bridgeNav(null); });
-  mountLockToggle('sendDFBtn','lldf');
-  mountLockToggle('sendDLBtn','dlLoads');
   paintLinkBtns();
-  try{ reflectGeom(); }catch(e){}
-  if(BLK) BLK.onChange(paintLinkBtns);
-  if(BLK) BLK.onChange(function(){ try{ reflectGeom(); }catch(e){} });
-  // a design app republishing while we are locked repaints the strip too
-  window.addEventListener('storage',function(e){ if(!e.key||e.key===K_GEOM){ try{ reflectGeom(); }catch(e2){} } });
-  window.addEventListener('storage',function(e){ if(!e.key||e.key==='bridgeSuite.v1.psSection'){
-    try{ if(_sectLockOn()){ _applySectFrom(_sectAvail()); run(); } reflectSection(); }catch(e2){} } });
-  // Every recalculation is a publish opportunity while a channel is locked.
-  if(typeof window.run==='function'){
-    var _run=window.run;
-    window.run=function(){ var r=_run.apply(this,arguments); try{ autoPublish(); }catch(e){} return r; };
-  }
-  autoPublish();
+  lockNotice();
   var gp=$('bxGeomPull'); if(gp) gp.addEventListener('click',pullGeom);
   var gi=$('bxGeomImport'), gf=$('bxGeomFile');
   if(gi&&gf){ gi.addEventListener('click',function(){ gf.value=''; gf.click(); });
@@ -2730,10 +2501,30 @@ window.addEventListener('load',function(){
   checkGeom();
   window.addEventListener('storage',function(e){ if(!e.key||e.key===K_GEOM) checkGeom(); });
   window.addEventListener('storage',function(e){ if(!e.key||e.key.indexOf(K_GEOM)===0) paintGeomPull(); });
-  // Locking from any app has to pull the pending layout in immediately rather
-  // than waiting for MCT's next publish.
-  if(window.BridgeLocks&&BridgeLocks.ok()) BridgeLocks.onChange(function(){ checkGeom(); });
 });
+/* LLNM migration (2026-12-01). The lock state lives in the suite-wide key bridgeSuite.v1.locks (shared with the MCT Generator;
+   not in this tool's saved projects), so nothing saved here changes: a project saved while a lock was on opens with its saved
+   inputs as plain, editable values (before, an on psSection lock overwrote I / A / e_g / n from the latest psSection payload at
+   every open, with the COMPOSITE I). That key and syncLog / lockSnap are not read for anything else, written or deleted. If this browser had a lock on
+   one of the channels this tool used, a one-time note says so (marker lldf_lockRetiredNote_v1). */
+var K_LOCK_NOTE='lldf_lockRetiredNote_v1', LOCK_CHANNELS=['geometry','psSection','lldf','dlLoads'];
+function lockedBefore(){ try{ var r=JSON.parse(localStorage.getItem('bridgeSuite.v1.locks')||'null'), c=(r&&r.channels)||{};
+  return LOCK_CHANNELS.filter(function(ch){ return c[ch]&&c[ch].locked; }); }catch(e){ return []; } }
+function lockNotice(){
+  var on=lockedBefore(), seen=null; try{ seen=localStorage.getItem(K_LOCK_NOTE); }catch(e){}
+  if(!on.length||seen) return;
+  var NM={geometry:'girder layout (auto-follow)',psSection:'section properties (followed another tool)',lldf:'distribution factors (auto-send)',dlLoads:'dead load (auto-send)'};
+  var el=document.createElement('div'); el.className='noprint'; el.id='lldfLockNote';
+  el.style.cssText='max-width:1180px;margin:10px auto 0;padding:10px 14px;border:1.5px solid #c7d1db;border-left:5px solid #1c4fc4;background:#f8fafc;font:13px/1.55 system-ui,sans-serif;color:#16212e;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
+  var t=document.createElement('div'); t.style.flex='1 1 320px';
+  t.innerHTML='<b>Hand-off locks are retired in this tool.</b> This browser had a lock on: '+escH(on.map(function(c){ return NM[c]; }).join(', '))
+    +'. The inputs on screen are this calculation’s own saved values, now plain and editable; nothing follows another tool or sends on its own any more. Use Pull / Send on the Project tab’s Hand-offs card when you want a hand-off.';
+  var ok=document.createElement('button'); ok.className='btn'; ok.textContent='OK';
+  ok.onclick=function(){ try{ localStorage.setItem(K_LOCK_NOTE,new Date().toISOString()); }catch(e){} el.remove(); };
+  el.appendChild(t); el.appendChild(ok);
+  var sheet=document.getElementById('sheet'); if(sheet&&sheet.parentNode) sheet.parentNode.insertBefore(el,sheet);
+}
+window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
 })();
 </script>
 
@@ -2951,7 +2742,7 @@ window.addEventListener('load',function(){
     // tributary deck widths
     const trib=ub.map((x,i)=>{ const lo=i===0?0:(ub[i-1]+x)/2, hi=i===N-1?Wd:(ub[i+1]+x)/2; return hi-lo; });
     // DC1 base: deck slab by tributary area ONLY. Beam self-weight is deliberately EXCLUDED —
-    // PS-Beam applies the girder's own weight directly from its section, so including it
+    // the design app applies the girder's own weight directly from its section, so including it
     // here would double-count it on handoff. selfWt is still reported for reference.
     const tsFt=p.ts/12, steel=(p.beamShape==="steel-i"), selfUW=steel?0.490:concUW(), selfWt=(p.A||0)/144*selfUW;
     const deckDC1=ub.map((x,i)=>trib[i]*tsFt*concUW());
@@ -3098,7 +2889,7 @@ window.addEventListener('load',function(){
       ["Equal:","Σ/N to all beams."],["MassDOT pile-cap:","A=1, no uplift relief → each beam ≥ P/N."],
       ["Two adjacent beams:","split by position to the beams either side; a load on an overhang is levered about the first interior beam: P(1+a/S) to the exterior beam and −P·a/S to the next."],
       ["Deck slab:",`<b>DC1 shown here = deck slab by tributary area only</b> (t<sub>s</sub>=${p.ts}″ × ${f3(concUW())} kcf) <i>plus</i> any DC1-category loads you add.`],
-      ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app (PS-Beam), so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
+      ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app, so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
       ["Not auto-included:","diaphragms/haunch/soffit — add them as DC1 rows if required."],
       ["Adjacent box/deck:","the further MassDOT §3.8.2 modifications are not applied: these loads are distributed by the methods above, with the beam classes of Fig. 3.8.1-1."],
       ["Worked steps:","step-by-step arithmetic for every load is in <b>§4D Dead Load Distribution</b> below."]],{x:[7]});
@@ -3163,7 +2954,7 @@ window.addEventListener('load',function(){
             {s:"\\sum w_{DC1}",d:"total deck slab weight per foot of bridge",v:f3(rows.reduce((s,r)=>s+r.deckDC1,0)),u:" klf"}],
       extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,
         `<tr>${L1}w<sub>DC1,i</sub> — deck slab (klf)</td>${rows.map(r=>`<td>${f3(r.deckDC1)}</td>`).join("")}</tr>`),
-      note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app (PS-Beam) applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
+      note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
         ["For reference only:",`the current section (A = ${f2(p.A||0)} in², ${D.steel?"steel 0.490":("concrete "+f3(concUW()))} kcf) would weigh ${f3(D.selfWt)} klf per beam.`],
         ["Also not auto-generated:","haunch, diaphragms and stay-in-place forms — add them as DC1 rows in the loads table if they govern."]])});
 
@@ -3229,7 +3020,7 @@ window.addEventListener('load',function(){
 
     /* --- 4D.7 per-beam summary --- */
     const sum=k=>rows.reduce((s,r)=>s+r[k],0);
-    st.push({title:"Per-beam dead & pedestrian load summary",ref:"→ PS-Beam",
+    st.push({title:"Per-beam dead & pedestrian load summary",ref:"→ design apps",
       tex:`w_{i}=\\underbrace{w_{DC1,i}}_{\\text{deck slab}}+\\underbrace{w_{DC2,i}}_{\\text{curbs, rails, s/w, median}}
            +\\underbrace{w_{DW,i}}_{\\text{wearing surface}}+\\underbrace{w_{PL,i}}_{\\text{pedestrian}}`,
       extra:tbl(`<th style="text-align:left">Component</th>${bh}<th>Σ</th>`,
@@ -3239,7 +3030,7 @@ window.addEventListener('load',function(){
          <tr>${L1}PL — pedestrian LL (klf)</td>${rows.map(r=>`<td>${f3(r.pl)}</td>`).join("")}<td>${f3(sum('pl'))}</td></tr>
          <tr>${L1}<b>Total (klf)</b></td>${rows.map(r=>`<td><b>${f3(r.total)}</b></td>`).join("")}<td><b>${f3(sum('total'))}</b></td></tr>
          <tr>${L1}Beam self-weight <i>(not included above)</i></td>${rows.map(()=>`<td style="color:var(--muted)">${f3(D.selfWt)}</td>`).join("")}<td style="color:var(--muted)">${f3(D.selfWt*N)}</td></tr>`),
-      note:llNL("These are the per-foot loads to apply to each beam line.",[["Girder self-weight:","<b>add it separately</b> — PS-Beam generates it from the section, so it is shown greyed above for reference only."],   // LLNL
+      note:llNL("These are the per-foot loads to apply to each beam line.",[["Girder self-weight:","<b>add it separately</b> — the design app generates it from the section, so it is shown greyed above for reference only."],   // LLNL
         ["Non-composite section:","DC1 is applied to it."],["Composite (long-term) section:","DC2, DW and PL are applied to it."]])});
 
     dlRenderSteps(st);
@@ -3248,8 +3039,8 @@ window.addEventListener('load',function(){
 
   /* ═══ shared design-beam channel ══════════════════════════════════════════
      This app owns the beam layout and the MassDOT classification, so it is the
-     one that publishes the roster. Everything else in the suite — the MCT loads,
-     PS-Beam — reads the roster and follows the selected beam.
+     one that publishes the roster. Prestressed Bridge Design's Design beam chip reads it
+     (and the MCT Generator, which this tool no longer links to, still may).
      ═══════════════════════════════════════════════════════════════════════ */
   const BB=window.BridgeBeam||null;
   // MassDOT class → interior/exterior for load-distribution purposes. AASHTO's DF
@@ -3286,8 +3077,8 @@ window.addEventListener('load',function(){
     const bar=document.querySelector("header.apphead .actions"); if(!bar) return;
     chipEl=document.createElement("span");
     chipEl.className="beamchip"; chipEl.id="beamChip";
-    chipEl.title="Design beam — shared by every app in the suite. The detailed LLDF calculations, "
-      +"the dead-load distribution, the MCT loads and the girder design all follow this beam.";
+    chipEl.title="Design beam — shared with the prestressed design app (its Design beam chip). The detailed LLDF calculations "
+      +"and the dead-load distribution here follow this beam.";
     bar.insertBefore(chipEl,bar.firstChild);
     chipEl.addEventListener("change",e=>{
       if(e.target.tagName!=="SELECT") return;
@@ -3771,13 +3562,7 @@ window.addEventListener("beforeprint",function(){
 window.addEventListener("afterprint",function(){ if(backTo&&window.LXL){ var k=backTo; backTo=null; LXL.showOut(k,false); } });
 })();
 </script>
-<script>
-/* Floating cross-app sync drawer — shows every shared channel, which of them
-   this browser is following, and the running log of automatic updates. It is
-   deliberately outside the app's own layout because the state it reports is
-   the suite's, not this page's. */
-try{ if(window.BridgeLocks&&BridgeLocks.ok()) BridgeLocks.drawer({app:'lldf'}); }catch(e){}
-</script>
+<!-- LLNM (2026-12-01): the floating "Hand-off locks" drawer (BridgeLocks.drawer) is no longer mounted here; the locks are retired. -->
 <script>
 /* AASHTO reference tables, opened in a window of their own.
 
