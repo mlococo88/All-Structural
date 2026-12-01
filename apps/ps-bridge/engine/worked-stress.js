@@ -18,6 +18,11 @@
   const A10 = 'AASHTO LRFD 10th Ed. ';
   const near = (rows, x) => rows.reduce((b, r, i) => Math.abs(r.x - x) < Math.abs(rows[b].x - x) ? i : b, 0);
   const ownOf = R => { const o = R.own || {}; return { eta: o.eta === undefined ? 1 : o.eta, mLL: o.mLL === undefined ? 1 : o.mLL }; };
+  // PLM (2026-12-01): RIDOT's m multiplies HL-93 (LL+IM) only: m M_LL+IM + M_PL (engine/pl.js mPart, kip-in); 0: the steps as before
+  const PLp = (R, k, x) => (window.PSBPL && window.PSBPL.mPart ? window.PSBPL.mPart(R, k, x) : 0);
+  const PN = ' m multiplies HL-93 (LL+IM) only, not the pedestrian load (RIDOT BDM 3.4.1.2; §ld.pl.MLLPL).';
+  // mL(p, sym, gam): the live-load term of an equation; mS(p, v, gamS): its substitution; mV(p, v): its value (as the engine)
+  const mL = (p, sym) => (p ? `(m\\,${sym.replace('}', '+IM}')} + ${sym.replace('LL', 'PL')})` : `m\\,${sym}`);
   const ckIx = (R, name) => R.checks.findIndex(c => c.n === name);
 
   /* ---------- Losses (5.9.3): elastic shortening, approximate and refined long-term losses, elastic gains, stages per strand row ---------- */
@@ -180,17 +185,18 @@
     const mrS = r => (r.mrp != null && r.mrp !== 0 ? r.mrp : 0);
     const srv = (id, ck, kind) => {
       const k = ckIx(R, ck); if (k < 0) return; const c = R.checks[k], i = near(R.grid, c.loc), r = R.grid[i], x = n(r.x, 2), Pe = r.Aps * R.fpe, mr = mrS(r), hasR = r.mrp != null;
-      const pre = `Effective prestress P_e = A_ps(x) f_pe = ${n(r.Aps, 3)}(${n(R.fpe, 2)}) (Losses tab); moments in kip-in at x (Analysis tab): M_g, M_dk = DC1, M_sd = DC2 + DW${hasR ? ', M_r = the positive restraint moment where it increases the effect (5.12.3.3.2)' : ''}, M_LL = the positive LL+IM envelope; m = ${n(mLL, 2)} (owner LL multiplier). + compression.`;
+      const p = PLp(R, 'Mpos', r.x), mll = p ? `${n(mLL, 2)}(${g(r.Mll - p, 0)}) + ${g(p, 0)}` : null, mllV = p ? mLL * (r.Mll - p) + p : null;   // PLM
+      const pre = `Effective prestress P_e = A_ps(x) f_pe = ${n(r.Aps, 3)}(${n(R.fpe, 2)}) (Losses tab); moments in kip-in at x (Analysis tab): M_g, M_dk = DC1, M_sd = DC2 + DW${hasR ? ', M_r = the positive restraint moment where it increases the effect (5.12.3.3.2)' : ''}, M_LL = the positive LL+IM envelope; m = ${n(mLL, 2)} (owner LL multiplier). + compression.${p ? ' M_LL+IM + M_PL = M_LL; M_PL the pedestrian part.' + PN : ''}`;
       const top = `\\frac{P_{e}}{A_{g}} - \\frac{P_{e}e}{S_{t}} + \\frac{M_{g} + M_{dk}}{S_{t}} + \\frac{M_{sd}${hasR ? ' + M_{r}' : ''}}{S_{tg}}`;
       const topS = `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} - \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.St, 0)}} + \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.St, 0)}} + \\frac{${g(r.Msd, 0)}${hasR ? ` + ${g(mr, 0)}` : ''}}{${g(cp.Stg, 0)}}`;
       const s1 = Pe / G.A - Pe * r.e / G.St + (r.Mg + r.Mdk) / G.St + r.Msd / cp.Stg + mr / cp.Stg;
       if (kind === 's1') add({ id, label: `Top of the girder, effective prestress + permanent loads, x = ${x} ft`, sym: 'f_{top}', eq: top, sub: topS, value: r.s1Top, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2a', note: pre }, s1, `grid.${i}.s1Top`);
-      if (kind === 's2') add({ id, label: `Top of the girder, permanent + live loads (Service I), x = ${x} ft`, sym: 'f_{top}', eq: `${top} + \\frac{m\\,M_{LL}}{S_{tg}}`, sub: `${topS} + \\frac{${n(mLL, 2)}(${g(r.Mll, 0)})}{${g(cp.Stg, 0)}}`, value: r.s2Top, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2a', note: pre }, s1 + mLL * r.Mll / cp.Stg, `grid.${i}.s2Top`);
-      if (kind === 's3') add({ id, label: `Bottom of the girder, Service III (γ_LL = ${n(gl, 2)}), x = ${x} ft`, sym: 'f_{bot}', eq: `\\frac{P_{e}}{A_{g}} + \\frac{P_{e}e}{S_{b}} - \\frac{M_{g} + M_{dk}}{S_{b}} - \\frac{M_{sd}${hasR ? ' + M_{r}' : ''} + \\gamma_{LL}\\,m\\,M_{LL}}{S_{bc}}`,
-        sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} + \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.Sb, 0)}} - \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.Sb, 0)}} - \\frac{${g(r.Msd, 0)}${hasR ? ` + ${g(mr, 0)}` : ''} + ${n(gl, 2)}(${n(mLL, 2)})(${g(r.Mll, 0)})}{${g(cp.Sbc, 0)}}`, value: r.s3Bot, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2b, Table 3.4.1-4', note: pre },
-        Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - (r.Msd + mr + gl * (mLL * r.Mll)) / cp.Sbc, `grid.${i}.s3Bot`);
-      if (kind === 'dk') add({ id, label: `Top of the deck, permanent + live loads on the composite section, x = ${x} ft`, sym: 'f_{deck}', eq: `\\frac{M_{sd}${hasR ? ' + M_{r}' : ''} + m\\,M_{LL}}{S_{td}}`, sub: `\\frac{${g(r.Msd, 0)}${hasR ? ` + ${g(mr, 0)}` : ''} + ${n(mLL, 2)}(${g(r.Mll, 0)})}{${g(cp.Std, 0)}}`, value: r.dkC, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2a', note: 'S_td in deck stress units (÷ n, Section properties tab). Moments in kip-in.' },
-        r.Msd / cp.Std + (mLL * r.Mll) / cp.Std + mr / cp.Std, `grid.${i}.dkC`);
+      if (kind === 's2') add({ id, label: `Top of the girder, permanent + live loads (Service I), x = ${x} ft`, sym: 'f_{top}', eq: `${top} + \\frac{${mL(p, 'M_{LL}')}}{S_{tg}}`, sub: `${topS} + \\frac{${p ? mll : `${n(mLL, 2)}(${g(r.Mll, 0)})`}}{${g(cp.Stg, 0)}}`, value: r.s2Top, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2a', note: pre }, p ? s1 + mllV / cp.Stg : s1 + mLL * r.Mll / cp.Stg, `grid.${i}.s2Top`);
+      if (kind === 's3') add({ id, label: `Bottom of the girder, Service III (γ_LL = ${n(gl, 2)}), x = ${x} ft`, sym: 'f_{bot}', eq: `\\frac{P_{e}}{A_{g}} + \\frac{P_{e}e}{S_{b}} - \\frac{M_{g} + M_{dk}}{S_{b}} - \\frac{M_{sd}${hasR ? ' + M_{r}' : ''} + \\gamma_{LL}${p ? mL(p, 'M_{LL}') : '\\,m\\,M_{LL}'}}{S_{bc}}`,
+        sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} + \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.Sb, 0)}} - \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.Sb, 0)}} - \\frac{${g(r.Msd, 0)}${hasR ? ` + ${g(mr, 0)}` : ''} + ${p ? `${n(gl, 2)}(${mll})` : `${n(gl, 2)}(${n(mLL, 2)})(${g(r.Mll, 0)})`}}{${g(cp.Sbc, 0)}}`, value: r.s3Bot, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2b, Table 3.4.1-4', note: pre },
+        p ? Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - (r.Msd + mr + gl * mllV) / cp.Sbc : Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - (r.Msd + mr + gl * (mLL * r.Mll)) / cp.Sbc, `grid.${i}.s3Bot`);
+      if (kind === 'dk') add({ id, label: `Top of the deck, permanent + live loads on the composite section, x = ${x} ft`, sym: 'f_{deck}', eq: `\\frac{M_{sd}${hasR ? ' + M_{r}' : ''} + ${mL(p, 'M_{LL}')}}{S_{td}}`, sub: `\\frac{${g(r.Msd, 0)}${hasR ? ` + ${g(mr, 0)}` : ''} + ${p ? mll : `${n(mLL, 2)}(${g(r.Mll, 0)})`}}{${g(cp.Std, 0)}}`, value: r.dkC, unit: 'ksi', d: 3, ref: A10 + '5.9.2.3.2a', note: 'S_td in deck stress units (÷ n, Section properties tab). Moments in kip-in.' + (p ? PN : '') },
+        p ? r.Msd / cp.Std + mllV / cp.Std + mr / cp.Std : r.Msd / cp.Std + (mLL * r.Mll) / cp.Std + mr / cp.Std, `grid.${i}.dkC`);
       ratio(id, k);
     };
     srv('s1', 'Srv comp (perm)', 's1');
@@ -204,26 +210,26 @@
       const pre = r => `Station of the half span next to the interior support; P_e = ${n(r.Aps, 3)}(${n(R.fpe, 2)}); M_LL− = the negative LL+IM envelope, M_r,n = a negative restraint moment where it adds. Moments in kip-in. + compression.`;
       if (!v.topRC) {
         add({ id: 'pier.topLim', label: 'Tension limit at the top of the girder near the interior support (f′c for f′ci)', sym: 'f_{t,lim}', eq: v.bonded ? '0.24\\sqrt{f^{\\prime}_{c}}' : '\\min(0.0948\\sqrt{f^{\\prime}_{c}},\\,0.2)', sub: v.bonded ? `0.24\\sqrt{${n(fc, 2)}}` : `\\min(0.0948\\sqrt{${n(fc, 2)}},\\,0.2)`, value: v.topLim, unit: 'ksi', d: 3, ref: A10 + '5.12.3.3.5, Table 5.9.2.3.1b-1' }, v.bonded ? 0.24 * sq(fc) : Math.min(0.0948 * sq(fc), 0.2), 'cont.svc.topLim');
-        const r = v.wT, Pe = r.Aps * R.fpe;
-        add({ id: 'pier.s3TopN', label: `Top of the girder, Service III with the negative live load, x = ${n(r.x, 2)} ft`, sym: 'f_{top}', eq: '\\frac{P_{e}}{A_{g}} - \\frac{P_{e}e}{S_{t}} + \\frac{M_{g} + M_{dk}}{S_{t}} + \\frac{M_{sd} + M_{r,n} + \\gamma_{LL}\\,m\\,M_{LL-}}{S_{tg}}',
-          sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} - \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.St, 0)}} + \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.St, 0)}} + \\frac{${g(r.Msd, 0)} + ${par(r.mrn, 0)} + ${n(gl, 2)}(${n(mLL, 2)})(${par(r.Mlln, 0)})}{${g(cp.Stg, 0)}}`, value: r.s3TopN, unit: 'ksi', d: 3, ref: A10 + '5.12.3.3.5', note: pre(r) },
-          Pe / G.A - Pe * r.e / G.St + (r.Mg + r.Mdk) / G.St + (r.Msd + r.mrn + gl * (mLL * r.Mlln)) / cp.Stg, 'cont.svc.wT.s3TopN');
+        const r = v.wT, Pe = r.Aps * R.fpe, pn = PLp(R, 'Mneg', r.x), mlN = pn ? `${n(mLL, 2)}(${par(r.Mlln - pn, 0)}) + ${par(pn, 0)}` : null, mlNV = pn ? mLL * (r.Mlln - pn) + pn : null;   // PLM
+        add({ id: 'pier.s3TopN', label: `Top of the girder, Service III with the negative live load, x = ${n(r.x, 2)} ft`, sym: 'f_{top}', eq: '\\frac{P_{e}}{A_{g}} - \\frac{P_{e}e}{S_{t}} + \\frac{M_{g} + M_{dk}}{S_{t}} + \\frac{M_{sd} + M_{r,n} + \\gamma_{LL}' + (pn ? '(m\\,M_{LL+IM,-} + M_{PL,-})' : '\\,m\\,M_{LL-}') + '}{S_{tg}}',
+          sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} - \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.St, 0)}} + \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.St, 0)}} + \\frac{${g(r.Msd, 0)} + ${par(r.mrn, 0)} + ${pn ? `${n(gl, 2)}(${mlN})` : `${n(gl, 2)}(${n(mLL, 2)})(${par(r.Mlln, 0)})`}}{${g(cp.Stg, 0)}}`, value: r.s3TopN, unit: 'ksi', d: 3, ref: A10 + '5.12.3.3.5', note: pre(r) + (pn ? PN : '') },
+          pn ? Pe / G.A - Pe * r.e / G.St + (r.Mg + r.Mdk) / G.St + (r.Msd + r.mrn + gl * mlNV) / cp.Stg : Pe / G.A - Pe * r.e / G.St + (r.Mg + r.Mdk) / G.St + (r.Msd + r.mrn + gl * (mLL * r.Mlln)) / cp.Stg, 'cont.svc.wT.s3TopN');
         const k = ckIx(R, 'Srv III top tens (pier, 5.12.3.3.5)'); if (k >= 0) ratio('pier.s3TopN', k);
         if (v.Ttop > 0) {
           // EZNI (2026-11-25): T worked by parts, no integral (PSBWorkedEnd.tensionSteps); the bottom fibre of the same case (the engine's s3BotN) worked first
-          const Mb = r.Msd + r.mrn + gl * (mLL * r.Mlln);
-          add({ id: 'pier.s3BotN', label: `Bottom of the girder, Service III with the negative live load, x = ${n(r.x, 2)} ft (for the tension force)`, sym: 'f_{bot}', eq: '\\frac{P_{e}}{A_{g}} + \\frac{P_{e}e}{S_{b}} - \\frac{M_{g} + M_{dk}}{S_{b}} - \\frac{M_{sd} + M_{r,n} + \\gamma_{LL}\\,m\\,M_{LL-}}{S_{bc}}',
-            sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} + \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.Sb, 0)}} - \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.Sb, 0)}} - \\frac{${g(r.Msd, 0)} + ${par(r.mrn, 0)} + ${n(gl, 2)}(${n(mLL, 2)})(${par(r.Mlln, 0)})}{${g(cp.Sbc, 0)}}`, value: r.s3BotN, unit: 'ksi', d: 3, note: pre(r) },
+          const Mb = pn ? r.Msd + r.mrn + gl * mlNV : r.Msd + r.mrn + gl * (mLL * r.Mlln);
+          add({ id: 'pier.s3BotN', label: `Bottom of the girder, Service III with the negative live load, x = ${n(r.x, 2)} ft (for the tension force)`, sym: 'f_{bot}', eq: '\\frac{P_{e}}{A_{g}} + \\frac{P_{e}e}{S_{b}} - \\frac{M_{g} + M_{dk}}{S_{b}} - \\frac{M_{sd} + M_{r,n} + \\gamma_{LL}' + (pn ? '(m\\,M_{LL+IM,-} + M_{PL,-})' : '\\,m\\,M_{LL-}') + '}{S_{bc}}',
+            sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} + \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.Sb, 0)}} - \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.Sb, 0)}} - \\frac{${g(r.Msd, 0)} + ${par(r.mrn, 0)} + ${pn ? `${n(gl, 2)}(${mlN})` : `${n(gl, 2)}(${n(mLL, 2)})(${par(r.Mlln, 0)})`}}{${g(cp.Sbc, 0)}}`, value: r.s3BotN, unit: 'ksi', d: 3, note: pre(r) + (pn ? PN : '') },
             Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - Mb / cp.Sbc, 'cont.svc.wT.s3BotN');
           window.PSBWorkedEnd.tensionSteps(add, { P: 'pier.Ttop', G, fTop: r.s3TopN, fBot: r.s3BotN, T: v.Ttop, sym: 'T', x: r.x, ref: A10 + 'Table 5.9.2.3.1b-1', path: 'cont.svc.Ttop',
             what: 'Service III fibre stresses (negative live load)', src: 'this tab, §st.pier.s3TopN and §st.pier.s3BotN.', label: 'Tension force in the girder top near the interior support (uncracked section)' });
           add({ id: 'pier.AsTop', label: 'Bonded steel needed for the 0.24√f′c limit', sym: 'A_{s,req}', eq: '\\frac{T}{\\min(0.5\\,f_{y},\\,30)}', sub: `\\frac{${n(v.Ttop, 1)}}{${n(v.fsT, 1)}}`, value: v.AsTop, unit: 'in^{2}', d: 2 }, v.Ttop / v.fsT, 'cont.svc.AsTop');
         }
       }
-      const r = v.wB, Pe = r.Aps * R.fpe, perm = v.bPerm;
-      add({ id: 'pier.fBot', label: `Bottom of the girder, Service I with the negative live load${perm ? ' (permanent loads govern)' : ''}, x = ${n(r.x, 2)} ft`, sym: 'f_{bot}', eq: `\\frac{P_{e}}{A_{g}} + \\frac{P_{e}e}{S_{b}} - \\frac{M_{g} + M_{dk}}{S_{b}} - \\frac{M_{sd} + M_{r,n}${perm ? '' : ' + m\\,M_{LL-}'}}{S_{bc}}`,
-        sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} + \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.Sb, 0)}} - \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.Sb, 0)}} - \\frac{${g(r.Msd, 0)} + ${par(r.mrn, 0)}${perm ? '' : ` + ${n(mLL, 2)}(${par(r.Mlln, 0)})`}}{${g(cp.Sbc, 0)}}`, value: v.fBot, unit: 'ksi', d: 3, ref: A10 + '5.12.3.3.5, 5.9.2.3.2a', note: pre(r) + ` Limit ${perm ? '0.45' : '0.60'} f′c.` },
-        Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - (r.Msd + r.mrn) / cp.Sbc - (perm ? 0 : mLL * r.Mlln / cp.Sbc), 'cont.svc.fBot');
+      const r = v.wB, Pe = r.Aps * R.fpe, perm = v.bPerm, pb = perm ? 0 : PLp(R, 'Mneg', r.x);   // PLM
+      add({ id: 'pier.fBot', label: `Bottom of the girder, Service I with the negative live load${perm ? ' (permanent loads govern)' : ''}, x = ${n(r.x, 2)} ft`, sym: 'f_{bot}', eq: `\\frac{P_{e}}{A_{g}} + \\frac{P_{e}e}{S_{b}} - \\frac{M_{g} + M_{dk}}{S_{b}} - \\frac{M_{sd} + M_{r,n}${perm ? '' : pb ? ' + m\\,M_{LL+IM,-} + M_{PL,-}' : ' + m\\,M_{LL-}'}}{S_{bc}}`,
+        sub: `\\frac{${n(Pe, 1)}}{${n(G.A, 1)}} + \\frac{${n(Pe, 1)}(${n(r.e, 3)})}{${g(G.Sb, 0)}} - \\frac{${g(r.Mg, 0)} + ${g(r.Mdk, 0)}}{${g(G.Sb, 0)}} - \\frac{${g(r.Msd, 0)} + ${par(r.mrn, 0)}${perm ? '' : pb ? ` + ${n(mLL, 2)}(${par(r.Mlln - pb, 0)}) + ${par(pb, 0)}` : ` + ${n(mLL, 2)}(${par(r.Mlln, 0)})`}}{${g(cp.Sbc, 0)}}`, value: v.fBot, unit: 'ksi', d: 3, ref: A10 + '5.12.3.3.5, 5.9.2.3.2a', note: pre(r) + ` Limit ${perm ? '0.45' : '0.60'} f′c.` + (pb ? PN : '') },
+        pb ? Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - (r.Msd + r.mrn) / cp.Sbc - (mLL * (r.Mlln - pb) + pb) / cp.Sbc : Pe / G.A + Pe * r.e / G.Sb - (r.Mg + r.Mdk) / G.Sb - (r.Msd + r.mrn) / cp.Sbc - (perm ? 0 : mLL * r.Mlln / cp.Sbc), 'cont.svc.fBot');
       const k = ckIx(R, 'Srv comp (bot, −M, 5.12.3.3.5)');
       if (k >= 0) add({ id: 'pier.fBot.r', label: 'Ratio, bottom compression near the interior support', sym: 'D/C', eq: '\\max\\left(\\frac{f_{perm}}{0.45f^{\\prime}_{c}},\\,\\frac{f_{full}}{0.60f^{\\prime}_{c}}\\right)', sub: `\\max\\left(\\frac{${n(r.s1BotN, 3)}}{${n(lim.srvC1, 3)}},\\,\\frac{${n(r.s2BotN, 3)}}{${n(lim.srvC2, 3)}}\\right)`, value: R.checks[k].r, unit: '', d: 3, ok: R.checks[k].pass },
         Math.max(r.s1BotN / lim.srvC1, r.s2BotN / lim.srvC2), `checks.${k}.r`);
