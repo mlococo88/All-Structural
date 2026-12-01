@@ -10308,6 +10308,9 @@ The NX test project with AASHTO (equally; its default method) at 5 ft overhangs:
 ### How verified
 `tests/engine/psbridge-lldf-next.test.mjs` (two new tests: the RIDOT, MassDOT and AASHTO shares by hand, the fold, M_DC2, the steps; the deck per stem, the section unchanged); the comparison above; `node tests/engine/run.mjs psbridge`; smoke `tests/smoke/ps-bridge-nextlldf.mjs`.
 
+### Smoke expectation (2026-12-01, tests only)
+`tests/smoke/ps-bridge-report-governing.mjs` (a NEXT 24F four-line bridge) pinned 179 rated rows on both girder types. With NX-1 the exterior type (Exterior S1 on G1: lever rule / rigid section, DL per stem) rates one more row: a shear row at the debond point x = 12.500 ft beside the station at 12.510 ft, so 180 (checked in Node with and without engine/lldf-next.js: interior 179 / 179, exterior 179 -> 180, the only added row shear@12.500). The PR's own change, not the merge with main (the smoke fails the same way on the pre-merge head 792a05c1 and passes on main). Pins: the governing-stations title 'of 179' -> 179 (G2) and 180 (G1); the appendix rows 179 -> [179, 180]. No app code change.
+
 ## 2026-11-25 — PR: claude/ps-haunch-profile (PR #1722: https://github.com/mlococo88/All-Structural/pull/1722) (HP) — the haunch along the girder with t_h the minimum at midspan (§4; a reported value only, no check, load or ratio changes) — NOT MERGED, engineer review
 ### Request (engineer, 2026-11-25)
 A 45 ft NEXT 24F with about 3.39 in of camber at deck placement and t_h = 2.0 in showed "Haunch build-up at midspan 5.39 in" and 2.00 in at the bearings. On a straight grade the haunch is thinnest at midspan. Decision: t_h is the MINIMUM haunch, at midspan, at the girder centreline; the profile is fixed in a new non-frozen engine file (the frozen `engine/pbd-*.js` and the old root page are not edited).
