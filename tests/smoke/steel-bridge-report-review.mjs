@@ -47,7 +47,7 @@ for (const [vw, vh] of [[1400, 1000], [390, 844]]) {
     // 4. print: the markup UI hidden; the appendix when chosen
     await p.check('[data-sbrc="print"]');
     await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; window.dispatchEvent(new Event('beforeprint')); }; });
-    await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0);
+    await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0);   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
     await p.emulateMedia({ media: 'print' });
     const pr = await p.evaluate(() => ({ apx: !!document.querySelector('#rp-print .sbr-apx'), ui: [...document.querySelectorAll('.sbr-panel,.sbr-strip,.sbr-grip,.sbr-bar')].some(e => getComputedStyle(e).display !== 'none') }));
     assert.ok(pr.apx && !pr.ui, JSON.stringify(pr)); await p.emulateMedia({ media: 'screen' }); await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
