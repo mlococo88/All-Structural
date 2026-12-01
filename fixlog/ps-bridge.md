@@ -10402,6 +10402,14 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
 
+## 2026-12-01 — PR: claude/ps-settings-camtol (HCT-S) — the camber tolerance in the Settings window (display only)
+- **Request (engineer, 2026-11-26, with #1739):** "camber tolerance: YES, as a Settings input". #1739 (merged 2026-12-01) drew `base.opt.camTol` on the Cross-section tab, card Deck and haunch, and left it for the Settings window.
+- **Where:** `apps/ps-bridge/ui/settings.js`, the registry, after anchor `add('comp', 'Section properties', 'xsec', [{ k: 'base.beffAuto'`.
+  - Before: no entry for `base.opt.camTol`.
+  - After: `add('comp', 'Camber and haunch', 'xsec', [{ k: 'base.opt.camTol', l: 'Camber tolerance (± % of the predicted camber)' }]);` — group Composite section, card "Camber and haunch". Like `base.beffAuto` and `base.haunchInProps` (the same tab, base.* paths, per girder type through the app's type overrides), the input moves to the window and its Cross-section row is hidden with the "In Settings › Composite section" line.
+- **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
+- **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
 ## 2026-12-01 — PR: claude/ps-next-row-width (NXW) — input check: a NEXT straight row with more strands than its two stems hold side by side   [input check only; no computed value changes for valid inputs]
 - **Request:** engineer 2026-12-01 (answer (a), which replaces an earlier (b) given on a misread drawing): flag a NEXT row whose n exceeds 2 × (floor((B − 4)/2) + 1), B = the stem's bottom width: the columns the strand drawing (PSBStrandGfx.xy, PS-27) puts in a stem on the 2 in grid with 2 in cover; more strands were drawn on the same positions and the strand-by-strand fit passed them. The same rule as engine/autodesign.js `stacked()` (PSAD-NX, #1761, unchanged). The drawing is unchanged.
 - **Where:** `engine/inputcheck.js` `fitOf`, a new block before the draped-strand check, anchor `/* NXW (2026-12-01): a NEXT row wider than its two stems.`:
