@@ -8,6 +8,8 @@ The tools stay single, self-contained HTML files with no build step and no npm (
 
 **Steel Bridge Design (2026-11-19, SBDA):** the old single-file app is archived as `archive/Steel Bridge Design (archived 2026-11-19).html`; the GirderDetail / Preliminary sizing / ST-Girder tests and scripts below read that file (constant `SBD_ARCHIVE_FILE` in `tests/engine/harness.mjs`, re-exported by `tests/lib.mjs`), and a git ref older than the archiving is read under its old name. `Steel Bridge Design.html` is now a redirect page to `apps/steel-bridge/index.html`.
 
+**PS Bridge switch-over comparison (2026-11-28):** `node tests/psbridge-oldnew.mjs [--out <json>] [--md <table>]` computes every harness A case and harness B design in the old app (its own engine from the pinned page) and in the new app (imported through "From the old app"), and places each difference on its cause; its output is the table of `docs/ps-bridge-comparison.md`.
+
 ## Requirements
 
 - Node 18 or later (tested on Node 22).
@@ -54,10 +56,23 @@ node tests/compare.mjs --tool st --a a8bf5e7:stgirder.html --payload all      # 
 # Steel Bridge (apps/steel-bridge) Report tab: browser smoke test with print emulation (0 console errors, 0 KaTeX errors, links, print)
 node tests/smoke/steel-bridge-report.mjs
 
+# "Save PDF" on the Steel Bridge and PS Bridge Report tabs (shared/report-pdf.js, 2026-11-30; in Print report's place there): no Print report,
+# CDNs refused -> red message with what to do in the sticky bar; the PDF written ("<project>-report.pdf"): outline = the § sections, Contents page
+# numbers, internal links, embedded fonts, every number of the report's text and figures in the PDF's text. Node test: node tests/engine/run.mjs report-pdf
+node tests/smoke/report-pdf.mjs [--app steel|ps] [--keep <dir>]
+# Print report unchanged in every other tool page that loads shared/report.js (and print: false / printLive() of the two bridge apps)
+node tests/smoke/report-print-default.mjs
+
 # Steel Bridge Report fixes (SBRF, 2026-11-25): a made-up 10-girder bridge with a mountable sidewalk and two girder types; the girder-type
 # bar on the screen and not printed, "Type: <label> on line G6", the b_eff note, bracketed substitutions, Z_r once; 0 console / KaTeX
 # errors, 0 unresolved § links. Engine test: node tests/engine/run.mjs sb-report-fixes (every worked step's substitution scanned)
 node tests/smoke/steel-bridge-report-fixes.mjs
+
+# Steel Bridge Report, governing line (SBGL, 2026-11-26): the made-up 10-girder sidewalk bridge; the Interior type worked on its governing
+# line G9 with the table of its lines, then "Work the line chosen above the tab (report of before)" (G2, no table); 0 unresolved § links,
+# both printed (page counts); SBGN (2026-11-28): the "Girder checked" note in both, its link opens the Flexure tab on G9 (engine test 4: each
+# girder section names its line, each check the line that governs it). Engine test: node tests/engine/run.mjs sb-report-governing
+node tests/smoke/steel-bridge-report-governing.mjs
 
 # shared/report.js: a § link ends with its target at the top of the reading area although the report above it is still being laid out
 # (content-visibility, a figure that grows late), in the window and in a scroll container; a key pressed meanwhile stops it (RGS)
@@ -74,6 +89,10 @@ node tests/smoke/steel-bridge-rating-vehicles.mjs [--shots <dir>]
 # Steel Bridge, decisions of 2026-11-23: the "Shear skew correction along the girder" drop-down (whole length / tapered, 4.6.2.2.3c), its notes
 # and steps, the stud edition note, the live load deflection on the bridge stiffness (2.5.2.6.2); 0 console errors
 node tests/smoke/steel-bridge-skewv-defl.mjs
+
+# Steel Bridge Settings window (SET, 2026-11-26): the gear button, moved rows hidden on their tabs, edit / Save / Undo / Redo / Cancel / Esc,
+# focus trap, Auto design and owner fields, links from the output tabs and the error banner to the window, phone width, 0 console errors
+node tests/smoke/steel-bridge-settings.mjs [<dir for sb-settings.png, sb-settings-phone.png>]
 
 # Steel Bridge rolled-beam (AISC W-shape) girder segments (ROLL, 2026-11-23): the "Section type" card (search, grouped list, read-only plate
 # fields, Undo, back to Plate girder), a 60 ft simple span of W36X135 (Section properties names the shape and works the three plates; Welds
@@ -608,3 +627,7 @@ Each folder has the package's `LICENSE`. Not included: Pyodide and ezdxf (Girder
 - Results are compared exactly (no rounding). A pure refactor must give `all sections identical`. A deliberate result change shows up as the listed values. Put those in the PR's §4 callout with a hand check.
 - Running A and B in parallel roughly doubles CPU load. GirderDetail cases take about 2 min each; with `--jobs` (default: one case per CPU) a matrix takes about as long as its slowest cases. Use `--jobs 1` on a slow machine if idle waits time out.
 - Never commit licensed references (owner manuals, AASHTO text) here or anywhere in the repo.
+
+# PS Bridge Settings window (SET, 2026-11-26): the gear button, moved rows hidden on their tabs, edit / Save / Undo / Redo / Cancel / Esc, focus
+# trap, per-girder-type values under the "Entered values for" selector, owner and Auto design fields, links and the error banner, phone width
+node tests/smoke/ps-bridge-settings.mjs [<dir for ps-settings.png, ps-settings-phone.png>]
