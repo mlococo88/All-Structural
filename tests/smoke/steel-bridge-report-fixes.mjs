@@ -24,7 +24,7 @@ M.setLines(P, 0, [1, 2, 3, 4, 5, 6, 7, 8]); M.setLines(P, 1, [0, 9]); P.girders[
 
 const t0 = Date.now();
 const { b, p, errs, blocked } = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1400, vh: 1000, timeout: 120000,
-  ls: { 'sbd2.project.current': JSON.stringify(J(P)), 'sbd2.ui': JSON.stringify({ otab: 'rpt', g: 0, rpt: { scope: 'girder' } }) } });
+  ls: { 'sbd2.project.current': JSON.stringify(J(P)), 'sbd2.ui': JSON.stringify({ otab: 'rpt', g: 0, rpt: { scope: 'girder', full: true } }) } });   // full: SBGL (2026-11-26), the report of the design line G6 (the box "Work the line chosen above the tab")
 try {
   await p.waitForSelector('#rp_build', { timeout: 120000 });
   const bar = await p.evaluate(() => { const g = document.getElementById('gBar'); return g && !g.hidden && getComputedStyle(g).display !== 'none' ? g.innerText.replace(/\s+/g, ' ') : ''; });
@@ -40,7 +40,7 @@ try {
   assert.match(s.text, /The same as the first zone with this limit state: see §\d+\.\d+/);
   // print: the report alone, the girder-type bar hidden
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 300000 });
+  await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 300000 });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
   await p.emulateMedia({ media: 'print' });
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0;
     return { gBar: vis(document.getElementById('gBar')), box: vis(document.getElementById('rp-print')), kErr: document.querySelectorAll('#rp-print .katex-error').length }; });
