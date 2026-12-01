@@ -113,6 +113,23 @@ test('5. b_eff against the tributary width of the line worked: a note where they
   assert.ok(!/and the tributary width/.test(tx(BUNDLES.builtin[0].B)), 'built-in: b_eff 114 in = the tributary width of G2 (9.5 ft)');
 });
 
+/* BEFF merge (2026-11-26, coordinator decision, display only): with the BEFF PR's calculated b_eff, the SBRF-5 note is for an entered
+   (Override) b_eff only; with Override off the b_eff row already says "calculated, the tributary width" and no note is shown */
+test('5b. the b_eff note only with Override on (entered b_eff); none with it off; no unresolved links either way', () => {
+  const { B } = BUNDLES.walk10[0], g = B.girder, M = W.SBDModel, had = Object.prototype.hasOwnProperty.call(g, 'beffOv'), keep = g.beffOv;
+  const doc = () => SR.build(RB.model(B, { detail: 'gov' }));
+  try {
+    g.beffOv = true; assert.equal(M.beffOvOf(B.P, g), true);
+    const d1 = doc(), t1 = SR.text(d1); assert.equal(d1.unresolved.length, 0, JSON.stringify(d1.unresolved.slice(0, 3)));
+    assert.match(t1, /b_\(eff\) and the tributary width: b_\(eff\) = 54\.00 in is used for Type: Interior \(the value entered for the type\)/);
+    assert.match(t1, /entered, Override b_eff/);
+    g.beffOv = false; assert.equal(M.beffOvOf(B.P, g), false);
+    const d0 = doc(), t0 = SR.text(d0); assert.equal(d0.unresolved.length, 0, JSON.stringify(d0.unresolved.slice(0, 3)));
+    assert.ok(!/and the tributary width:/.test(t0) && !/the value entered for the type/.test(t0), 'Override off: no b_eff note');
+    assert.match(t0, /calculated, the tributary width/);
+  } finally { if (had) g.beffOv = keep; else delete g.beffOv; }
+});
+
 test('6. a girder type is "Type: <label>" in the stiffener and bearing rows and the Report headings (its id is not shown as a line name)', () => {
   const { B } = BUNDLES.walk10[0];
   // the module's rows keep their names (a check reads them: engine/stiffeners.js TS8); the Report names the type

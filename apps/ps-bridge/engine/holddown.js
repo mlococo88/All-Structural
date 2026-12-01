@@ -61,8 +61,10 @@
   // live load + PL (engine/pl.js); every other girder: compute2 itself
   // UT-N (2026-11-23): a girder with a utility on the noncomposite section or a future utility allowance (inputs.ut; engine/ut.js): the same
   // chain with UT at the DW load factors and the allowance present or absent, whichever governs; every other girder: compute2 itself
-  const compute2u = inp => (window.PSBUT && inp && inp.ut ? window.PSBUT.run(inp, compute2) : compute2(inp));
-  const compute3 = inp => (window.PSBPL && inp && inp.pl ? window.PSBPL.run(inp, compute2u) : compute2u(inp));
+  // PLM (2026-12-01): the UT copy is made first and engine/pl.js edits it (its short anchors stay inside engine/ut.js's wrappers; before,
+  // PL ran outside UT). The two sets of edits are disjoint, so the order gives the same arithmetic.
+  const compute2p = inp => (window.PSBPL && inp && inp.pl ? window.PSBPL.run(inp, compute2) : compute2(inp));
+  const compute3 = inp => (window.PSBUT && inp && inp.ut ? window.PSBUT.run(inp, compute2p) : compute2p(inp));
   // AP-B (2026-11-23): the ranges of applicability of the distribution factor equations (engine/applicability.js): R.ap, and a failing check
   // and a warning only when a computed factor is outside its range (a girder inside every range: the result as before)
   const compute4 = inp => { const R = compute3(inp); return window.PSBApplic ? window.PSBApplic.apply(inp, R) : R; };
