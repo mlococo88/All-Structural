@@ -1777,3 +1777,35 @@ Engineer's decision 2026-11-10.
 - **Before:** the Live load choice was always the module's basis (`tog.includeIM`, without IM); a Steel Bridge payload (LL+IM only) then filled no P_LL. **After:** when no girder of the line has `LL.max` and some have `LL.maxIM`, LL+IM is selected and the dialog says so, until the user chooses.
 - **Check case:** default steel bridge with the sidewalk and utilities (fixlog/steel-bridge.md BRG-HO PR 2), Pier 1, G2: P_LL = 215.258 + 20.060 = 235.318 kip (LL+IM + PL); P_DL 328.225, P_min 273.966 kip.
 - **Decision (pending engineer review): BRG-D14.** LL+IM (larger, conservative) when the sender has no LL without IM. **Saved data:** none new (`S.brgSrc.opts.im` records the choice as before). **Other copies:** none.
+
+## 2026-12-01 — PR: claude/edm-method-a-s2n22 (EDM-S2N) — Method A applicability: pass/fail S_i²/n < 22 (Art. 14.7.6.1); the C14.7.6.1 values 16 / 20 an advisory warning; n + ½ per qualifying cover layer in this check   [calc change]
+- **Request:** engineer decision 2026-12-01 ("Don't make it a hard limit"): the check is the specification limit 22; the commentary values become an advisory; n of this check takes the ½-per-exterior-layer increase of Art. 14.7.6.1. Supersedes the M1 decision (2026-11-07, PR #1085) that used 16 / 20 as the pass/fail.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 14.7.6.1 (Method A covers steel-reinforced bearings with S_i²/n < 22; n = interior layers, increased by ½ for each exterior layer at least half as thick as an interior layer) and C14.7.6.1 (consider 20 when n ≥ 3, 16 for circular or nearly square pads).
+- **Where (to re-apply by hand):**
+  1. `computeEDM()`, anchor `// M1 (2026-11-07): Method A applies to steel-reinforced bearings with S_i²/n < 22`.
+     Before:
+     ```
+     if(S.method==="A"&&!isPlain()){ const S2n=Sf*Sf/n, sq=!isCirc()&&Math.max(planL,planW)/Math.min(planL,planW)<=1.1, lim=(isCirc()||sq)?16:(n>=3?20:22);
+       R.appA={S2n,lim,sq,dc:S2n/lim,why:isCirc()?"circular":sq?"nearly square (L/W ≤ 1.1)":n>=3?"rectangular, n ≥ 3":"rectangular, n < 3"}; } else R.appA=null;
+     ```
+     After:
+     ```
+     if(S.method==="A"&&!isPlain()){ const cv=+g.cover, half=hri/2, cq=(cv>0&&cv>=half-1e-9), nA=n+(cq?1:0), S2n=Sf*Sf/nA, lim=22,
+         sq=!isCirc()&&Math.max(planL,planW)/Math.min(planL,planW)<=1.1, adv=(isCirc()||sq)?16:(nA>=3?20:22), advOn=adv<lim&&S2n>=adv;
+       R.appA={S2n,lim,sq,dc:S2n/lim,nInt:n,nA,cover:cv,half,cq,adv,advOn,advR:S2n/adv,
+         why:isCirc()?"circular":sq?"nearly square (L/W ≤ 1.1)":nA>=3?"rectangular, n ≥ 3":"rectangular, n < 3"}; } else R.appA=null;
+     ```
+     (the app has one cover thickness `geom.cover` for the top and bottom covers, so both qualify or neither: n + 1 or n + 0.)
+  2. `computeEDM()`, before `if(S.method==="A"&&!isPlain()&&thTrans>0) warn(`: new `if(R.appA&&R.appA.advOn) warn("Advisory, C14.7.6.1 commentary guidance (not a pass/fail check): S<sub>i</sub>²/n = … ≥ 16|20, … ratio …. The check is the specification limit S<sub>i</sub>²/n &lt; 22 [Art. 14.7.6.1]: satisfied|not satisfied, design by Method B (D/C …).")` (class "", an advisory: not in `R.dash`, `nFail` or the governing D/C).
+  3. The dashboard item `appA` is unchanged code (`"Method A applicability S²/n < "+fmt(ap.lim,0)+…`); it now reads "< 22".
+  4. `appAEq(R)` (Design Checks worked block): three lines, c_top = c_bot vs h_ri/2; n = n_int + ½ N_cov; S_i²/n = S²/n vs 22; the list: pass/fail = 22, "n:" (n_int, the covers against h_ri/2, the n used, used in this check only), "Commentary (advisory):" (20 / 16 and the nearly-square rule; not in the verdict or the governing D/C), "When this fails: design by Method B"; after the PASS/FAIL line an ADVISORY line (amber) when S²/n ≥ the commentary value, else an INFO line "… no advisory" (none when the commentary value is 22).
+  5. `edrModel()` Report topic `appA` (anchor `SUB="Method A applicability"`): steps n_int, h_ri/2 (with the cover against it), n, S_i²/n, the D/C step "S_i²/n < 22 (Art. 14.7.6.1)", and a step "Commentary value, advisory" (S²/n over 16 or 20, no pass/fail chip) when the commentary value is below 22.
+- **Check cases (made up):**
+  - Circular D = 13 in, h_ri = 0.375 in, 4 interior layers, covers 0.25 in (≥ 0.1875): S = 13/(4 × 0.375) = 8.667, S² = 75.11. Before: n = 4, 18.78 / 16 = **1.174 FAIL**. After: n = 4 + ½ + ½ = 5, 15.02 / 22 = **0.683 PASS**; 15.02 < 16: no advisory.
+  - Rectangular 14 × 22 in, h_ri = 0.375 in, 5 interior layers, covers 0.25 in: S = 308 / (2 × 0.375 × 36) = 11.407, S² = 130.13. Before: n = 5, 26.03 / 20 = **1.301 FAIL**. After: n = 6, 21.69 / 22 = **0.986 PASS**; 21.69 ≥ 20: advisory, ratio 1.084.
+  - Same circular pad, covers 0.15 in (< 0.1875): n = 4, 18.78 / 22 = 0.854 PASS; advisory ≥ 16, ratio 1.174.
+  - Default pad with Method A (D 16, h_ri 0.5, n 6, c 0.25): before 10.67 / 16 = 0.667 PASS; after n = 7, 9.14 / 22 = 0.416 PASS, no advisory.
+- **Every other result unchanged:** headless probe, origin/main vs branch, 43 cases (the default project; circular / rectangular / plain × Method A / B × 7 made-up geometries): `computeEDM()` result JSON without `appA`, the `appA` dashboard item, `nFail` and the advisory warning: SHA-256 identical in 43 of 43. n of every other check (Method B γ_r and restraint θ_s/n, hydrostatic α, the pre-2009 informational uplift, h_rt, deflection, stability h_total) is unchanged.
+- **Tests:** new `tests/smoke/edm-method-a-s2n.mjs` (the three check cases above: dashboard, warning, worked block, Report model, 0 KaTeX / console errors). No existing test pinned the 16 / 20 limits.
+- **Saved data (§5):** none (no key or format changed; `R.appA` is computed, not saved).
+- **Other copies:** none. **Open items (to the engineer):** (a) the same ½ increase of n is defined for Method B's rotation strain (Art. 14.7.5.3.3) and restraint test (Art. 14.7.5.4) — not applied there (conservative; "may"); (b) the n ≥ 3 test of C14.7.6.1 uses the increased n (a pad with 2 interior layers and qualifying covers gets the 20 advisory); (c) with bonded external plates the covers are bonded on both faces and may not count as exterior layers — the toggle is Method B only, not considered here; (d) MassDOT Bridge Manual Part II elastomeric bearing drawing notes (e.g. Dwg 14.1.3, note 6) set the cover ≥ 0.25 in and not thicker than 70 % of an internal layer, with internal layers ≥ 0.375 in, while `EDM_COVER_NOTE` says MassDOT sets no cover limit; not changed.
