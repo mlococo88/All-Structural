@@ -7,13 +7,14 @@
               and line chosen above the output tabs: its overrides, as an edit of that type) and the adoption marker
               bridgeSuite.v1.<channel>.adopted.psbridge (receiver id 'psbridge', this app's own).
      send     projectMeta ("Share project info"), superReactions + superReactions.by.psbeam ("Send reactions to Substructure Loading"),
-              lldfGeom ("Send geometry to LL & DL"), psSection ("Send section properties to LL & DL"), each with "Export hand-off
+              lldfGeom ("Send geometry to LL & DL"), each with "Export hand-off
               (JSON)": click only (the old app re-published psSection, and lldfGeom when locked, by itself; here nothing is sent without a
               click; Decision pending engineer review, fixlog/ps-bridge.md HO-D2).
    NOMCT (2026-11-25, engineer's request "no MCT input or output"): removed here: the MCT demands hand-off received (handoffs / latestId:
    the "New analysis data available" banner, Load), the MCT geometry changes (geometryChanges: banner, review window), the capacity send
    (bridgeSuite.v1.capacity, "Send capacity to the MCT rating") and their rows of the status list. Those keys belong to other tools: this
-   app no longer reads or writes them (nothing is deleted). psSection stays (LL & DL Distribution reads it); its payload and key unchanged.
+   app no longer reads or writes them (nothing is deleted). PSX (2026-12-01): psSection ("Send section properties to LL & DL") removed
+   the same way (LL & DL Distribution no longer reads it; the MCT Generator falls back to its own library outline); its keys are kept.
    Batch F (2026-11-15): "Send to Substructure Loading" with the boxes Geometry and Reactions of every girder line, and "Export hand-off
    (JSON)", the Steel Bridge app's row (apps/steel-bridge/ui/handoffs.js subSend): superGeometry (engine sgPayload, HANDOFF.md §4.14) and
    superReactions with allGirders (engine srAll, §4.4), each published (channel key, .updatedAt), its .by copy (superGeometry.by.psbridge;
@@ -53,6 +54,10 @@
     const n = ch => `<span class="note" data-ho-new="${ch}"${isNew(ch) ? '' : ' hidden'}> · <b>new data</b></span>`;
     const st = ch => has(ch) ? '' : ' <span class="note">(nothing sent yet)</span>';
     const btn = (a, t, tip) => `<button type="button" data-ho="${a}" title="${esc(tip)}">${t}</button>`;
+    // HHO (2026-11-25): the haunch the Geometry hand-off sends (engine/handoffs.js haunchSent; the page's cached results only)
+    const hS = (() => { try { const A = CTX && CTX.allNow ? CTX.allNow() : null; return A && A.cells && H() && H().haunchSent ? H().haunchSent(A.cells) : null; } catch (e) { return null; } })();
+    const f2h = v => (+v).toFixed(2), shown = hS && c && hS.at.k === c.k && hS.at.g === c.g && hS.at.s === c.s;
+    const hLine = hS ? `<p class="note" id="hoHaunch"><b>Haunch sent with the Geometry</b>: haunch at the CL bearings (deck.haunchBrg) ${hS.d >= 0 ? `= t<sub>h</sub> + Δ<sub>deck</sub> = ${f2h(hS.th)} + ${f2h(hS.d)} = <b>${f2h(hS.brg)} in</b>` : `= max(t<sub>h</sub> + Δ<sub>deck</sub>, 0.5) = max(${f2h(hS.th)} + (${f2h(hS.d)}), 0.5) = <b>${f2h(hS.brg)} in</b>, thinner than t<sub>h</sub>: the girder sags at deck placement (t<sub>h</sub> stays at midspan)`}, from ${esc(hS.at.label || hS.at.inp.girder)} on G${hS.at.g}, span ${hS.at.s} (the largest over every girder type and line)${shown ? ` <a class="wk" href="#st-cb.haunchBrg" data-gotab="camb" title="Worked step">§</a>` : ' (worked on the Camber &amp; deflection tab with that girder type and line shown)'}; at midspan (deck.haunchMid) ${f2h(hS.mid)} in; deck.haunch = t<sub>h</sub> = ${f2h(hS.th)} in, the entered minimum, as before. Bridge Substructure Loading takes the haunch at the bearings (superstructure depth at the supports: bearing seats, wind).${hS.sag && hS.sag.length ? ` <b style="color:var(--fail)" id="hoSag">⚠ ${hS.sag.length === 1 ? 'A girder line sags' : `${hS.sag.length} girder lines sag`} at deck placement (${hS.sag.map(c => `${esc(c.label || c.inp.girder)} on G${c.g}, span ${c.s}`).join('; ')}): the haunch at the bearings sent is thinner than t<sub>h</sub> where it sags.</b>` : ''}</p>` : '';
     return `<section class="sec" id="psbHo"><div class="secHead">Hand-offs</div><div class="secBody">
       <div id="hoStale">${cardHtml}</div>
       <p class="note">The same hand-offs as the old Prestressed Bridge Design (same keys and formats; the other tools read them as before). Nothing is applied or sent until you click: each pull shows what changes and asks first. The girder hand-offs are for the girder type and line shown on the output tabs: <b id="hoCell">${shownText(c)}</b>. Opened as files, the tools share data in Chrome or Edge only (one folder); otherwise use the JSON files.</p>
@@ -66,10 +71,10 @@
       <div class="fRow">${btn('srSend', 'Send reactions to Substructure Loading', 'The unfactored DC1, DC2 and DW end reactions of this girder line (kip): bridgeSuite.v1.superReactions and its copy superReactions.by.psbeam')}${btn('srExport', 'Export hand-off (JSON)', 'The same reactions hand-off as a JSON file')}</div>
       <div class="fRow">${btn('subSend', 'Send to Substructure Loading', 'Every girder line: the bridge geometry (bridgeSuite.v1.superGeometry) and the reactions of every girder line G1 to Gn (bridgeSuite.v1.superReactions, allGirders), as the Steel Bridge app sends them')} <label><input type="checkbox" data-ho-opt="geo"${SEND.geo ? ' checked' : ''}> Geometry</label> <label><input type="checkbox" data-ho-opt="rx"${SEND.rx ? ' checked' : ''}> Reactions of every girder line</label> ${btn('subFile', 'Export hand-off (JSON)', 'The same hand-offs as JSON files (one per ticked box)')}</div>
       <p class="note">The row above sends the girder line shown only (the old app's hand-off). This row, as the Steel Bridge app: <b>Geometry</b>: spans, support skews and joints, girder count, spacings and overhangs, the deck edges (traffic faces), the deck and haunch, and the girder sections (largest depth, flange and web; the depth at each support and the deepest in each span), for Bridge Substructure Loading's "Pull geometry". <b>Reactions</b>: each girder line's unfactored DC1, DC2 and DW at every support (kip) from every girder type on its lines — each span's end reactions are the Analysis tab's (choose the type and line above the output tabs), a pier's the sum of its two spans' (each span's share in the hand-off notes) — for its "Pull from PS-Beam / GirderDetail". Each send is also kept for this project (${pname ? `"${esc(pname)}"` : 'enter a project name on this tab first'}). <b>Last sent:</b> ${sent}.</p>
+      ${hLine}
       <div class="fRow">${btn('brgSend', 'Send bearing loads to the Elastomeric Bearing module', 'Every girder line at every bearing line (girder end): the unfactored DC1, DC2, DW, the live load without and with IM, the pedestrian and utility items and the service totals, for the bearing module\'s "Pull bearing loads" (bridgeSuite.v1.bearingLoads)')}${btn('brgFile', 'Export hand-off (JSON)', 'The same bearing loads hand-off as a JSON file')}</div>
       <p class="note"><b>Bearing loads</b> (to elastomeric_design_module.html): one bearing line per girder end (a pier has a back and an ahead line; the two spans are not added), per girder: DC1, DC2, DW and the separate items as the Analysis tab's reactions, the HL-93 live load reaction × DF<sub>v</sub> without and with IM, and P<sub>DL</sub>, P<sub>LL</sub>, P<sub>min</sub> (service). No end rotations (not computed here) and no thermal movement (bearing fixity and the coefficient of thermal expansion are not inputs here): enter them in the bearing module. Kept for this project as the other sends. <b>Last sent:</b> ${(() => { const bl = lastSent(P, 'bearingLoads'); return !pname ? 'not kept per project until the project has a name' : bl ? `${esc(whenL(bl.producedAt))} (project "${esc(pname)}", from this browser)` : `nothing sent yet for project "${esc(pname)}" from this browser`; })()}.</p>
       <div class="fRow">${btn('geoSend', 'Send geometry to LL &amp; DL', 'Spans, girder count and spacing, deck, skew and girder section properties for LL & DL Distribution (bridgeSuite.v1.lldfGeom)')}${btn('geoExport', 'Export (JSON)', 'The same geometry hand-off as a JSON file')}</div>
-      <div class="fRow">${btn('secSend', 'Send section properties to LL &amp; DL', 'The composite section properties and outline for LL & DL Distribution (bridgeSuite.v1.psSection)')}${btn('secExport', 'Export (JSON)', 'The same section hand-off as a JSON file')}</div>
       <p class="note">Each send replaces what the old app (or another copy of this app) last sent on the same channel, as two copies of the old app would. The shared design beam is shown above the output tabs (read only; it is chosen in LL &amp; DL). Every hand-off is a click (the old app's channel locks are not used): when a channel's data changes after this project sent or loaded it, a banner names it (here and above the output tabs) with Send / Load, which is the same click as the button here.</p>
     </div></section>`;
   }
@@ -165,14 +170,9 @@
     p.producedAt = new Date().toISOString(); if (!p.project) p.project = BX().sharedProject() || { name: '', bridgeId: '' }; if (!p.notes) p.notes = [];
     exportP('superReactions', p);
   }
-  /* psSection, lldfGeom: the old app's payloads, written as the old app wrote them (the key and .updatedAt; lldfGeom the key only) */
-  function secSend(ctx, exp) {
-    const r = needR(ctx); if (!r) return; const p = H().psSection(r.inp, r.R, new Date().toISOString()); if (!p) { say('No section properties (input error).'); return; }
-    if (exp) { exportP('psSection', p); return; }
-    if (write('bridgeSuite.v1.psSection', JSON.stringify(p)) && write('bridgeSuite.v1.psSection.updatedAt', p.producedAt)) {
-      HSt().setSent(ctx.P(), 'psSection', { sig: HSt().sig(p), at: p.producedAt, cell: cellRef(ctx) });   // HO-D2
-      say('Section properties sent (composite I = ' + Math.round(p.Ic) + ' in⁴, ' + (p.memberKey || 'this girder') + '). LL & DL Distribution can use them.'); ctx.changed(); }
-  }
+  /* lldfGeom: the old app's payload, written as the old app wrote it (the key only). PSX (2026-12-01): the psSection send (secSend,
+     "Send section properties to LL & DL", the key and .updatedAt) removed: LL & DL Distribution no longer reads it, and NOMCT (no MCT
+     output) covers the MCT Generator, which falls back to its own library outline. The keys are not written or deleted (§5). */
   function geoSend(ctx, exp) {
     const r = needR(ctx); if (!r) return; const b = H().lldfGeom(r.inp, r.R, new Date().toISOString()); if (b.error) { say(b.error); return; }
     if (exp) { exportP('lldfGeom', b.payload); return; }
@@ -239,7 +239,7 @@
     if (a === 'brgSend' || a === 'brgFile') { brgSend(ctx, a === 'brgFile'); return true; }   // BRG-HO
     if (a === 'lldfFile') { const f = b.parentNode.querySelector('[data-ho-file="lldf"]'); if (f) { f.value = ''; f.onchange = () => { const file = f.files && f.files[0]; if (!file) return;   // batch F4
       BX().importFile(file, 'bridge-lldf-factors', 1, r => { if (r.error) { say('Cannot import the hand-off file: ' + r.error); return; } lldfPull(ctx, JSON.stringify(r.payload), 'file ' + file.name); refresh(); }); }; f.click(); } return true; }   // batch F (async: the per-project copy)
-    ({ pmUse, pmShare, lldfPull, dlPull, srSend, srExport, secSend: c => secSend(c, false), secExport: c => secSend(c, true),
+    ({ pmUse, pmShare, lldfPull, dlPull, srSend, srExport,
       geoSend: c => geoSend(c, false), geoExport: c => geoSend(c, true) })[a](ctx);
     refresh();
     return true;
@@ -263,7 +263,7 @@
     return ctx.resultOf ? ctx.resultOf(k, cell.g) : null;
   }
   const atOf = raw => { try { const p = raw ? JSON.parse(raw) : null; return (p && p.producedAt) || ''; } catch (e) { return ''; } };
-  const WATCH = ['psSection', 'lldfGeom', 'superReactions', 'superGeometry', 'bearingLoads', 'projectMeta', 'lldf', 'dlLoads'];
+  const WATCH = ['lldfGeom', 'superReactions', 'superGeometry', 'bearingLoads', 'projectMeta', 'lldf', 'dlLoads'];
   function staleItems(ctx) {
     const S = HSt(), h = H(), B = window.PSBBridge; if (!S || !h || !ctx || !BX()) return [];
     const P = ctx.P(); if (!P || !P.handoffs) return [];   // nothing recorded (every project saved before): no banner
@@ -317,7 +317,7 @@
     const id = b.dataset.hos, P = ctx.P(), S = HSt(), C = S.CH[id] || {}, rec = C.dir === 'out' ? S.sentOf(P, id) : S.loadedOf(P, C.rec || id);
     const show = cell => { if (!cell || !ctx.pick) return; const k = (P.types || []).findIndex(t => t.id === cell.id), sh = ctx.cell(); if (k >= 0 && (!sh || sh.k !== k || sh.g !== cell.g)) ctx.pick(k, cell.g); };
     const run = {
-      psSection: c => secSend(c, false), lldfGeom: c => geoSend(c, false), superReactions: srSend,
+      lldfGeom: c => geoSend(c, false), superReactions: srSend,
       superReactionsAll: c => subSend(c, false, ['rx']), superGeometry: c => subSend(c, false, ['geo']), bearingLoads: c => brgSend(c, false), projectMeta: pmShare,
       lldf: c => lldfPull(c), dlLoads: dlPull, projectMetaIn: pmUse }[id];
     if (!run) return true;
@@ -354,6 +354,6 @@
   }
   function init(onChange, ctx) { if (ctx) CTX = ctx; document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.hoOpt) SEND[t.dataset.hoOpt] = !!t.checked; });   // batch F
     window.addEventListener('storage', e => { if (!e.key || /^bridgeSuite\.v1\.(lldf|dlLoads)/.test(e.key)) refresh();
-    if (onChange && (!e.key || /^bridgeSuite\.v1\.(designBeam|beamRoster|lldf|dlLoads|projectMeta|psSection|superReactions|superGeometry|bearingLoads)/.test(e.key))) onChange(); }); }   // HO-D2: + every channel of the stale banners   // batch F3: + the design beam chip   // NOMCT: the MCT keys no longer read
+    if (onChange && (!e.key || /^bridgeSuite\.v1\.(designBeam|beamRoster|lldf|dlLoads|projectMeta|superReactions|superGeometry|bearingLoads)/.test(e.key))) onChange(); }); }   // HO-D2: + every channel of the stale banners   // batch F3: + the design beam chip   // NOMCT: the MCT keys no longer read
   window.PSBHandoffUI = { card, onClick, refresh, init, onBar, beamChip, staleBar, staleItems };
 })();

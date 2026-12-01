@@ -130,6 +130,7 @@ Tests: `node tests/engine/run.mjs sections model`. The old `Steel Bridge Design.
   uses each girder's own framing (skew stagger). The bracing logic is ported; its input comes with the framing/cross-frames module.
 - Not ported here (other modules): GS1–GS4 proportions, GS11 shear, GS14–GS16 constructibility, GS17/GS18 fatigue resistance,
   GS20 design load rating (owner rules), owner load rules and the m multiplier.
+
 ## 2026-10-29 — PR: sbd2-loads-lldf — cross-section, dead loads per girder, live-load distribution factors, owner rules
 ### Where
 - `engine/owners.js` (new, `window.SBDOwners`): GirderDetail's owner rules table `OWN_RULES` copied as data, unchanged
@@ -766,6 +767,7 @@ Tests: `node tests/engine/run.mjs sections model`. The old `Steel Bridge Design.
 - None.
 ### Open items
 - None.
+
 ## 2026-10-29 — PR: sbd2-crossframes — framing layout and cross-frames (engine/framing.js, engine/crossframes.js, Framing and Cross-frames tabs; new files)
 ### Where
 - `engine/framing.js` (new, `window.SBDFraming`): Preliminary sizing's `framingLayout(P, m)` copied line for line from the page text
@@ -1623,6 +1625,7 @@ Display and export only: no engineering formula, factor, unit or reference chang
   compare. Without them the Flexure ratios of RIDOT projects (m = 1.2) are lower than GirderDetail's.
 - Cross-frame weight in DC1: map Preliminary sizing's suggested frame (`analysis.xf`, K-frame areas) into the cross-frame members on
   import, or keep the Cross-frames module's members (now)?
+
 ## 2026-10-30 — PR: sb2-dw5-sheets — the drawing set (every GirderDetail sheet, border and title block), splice plates, moment envelope and camber, weld symbols and quantities; 3D diagrams, splice plates and single-girder close-up (SB2-DW5)
 Display and export only: no engineering formula, factor, unit or reference changed; no computed result changes (the engines are only read).
 ### Where
@@ -1833,6 +1836,7 @@ Display only: no computed value changes.
 - `tests/smoke/steel-bridge-drawings.mjs`: wheel zoom to about 400 %, the page not scrolled, the point under the cursor fixed, drag, +, the 200 % drop-down entry and double-click fit back to the original viewBox; 0 console errors.
 ### Saved data
 - No change (`sbd2.ui` `dwg.z` as before).
+
 ## 2026-10-30 — PR: sbd2-autodesign-1 — Auto design: engine and basic tab (engine/autodesign.js, Auto design tab; new files)
 ### Where
 - New `apps/steel-bridge/engine/autodesign.js` (`window.SBDAutoDesign`): Auto design, which replaces Preliminary sizing's Suggest
@@ -1926,6 +1930,7 @@ Display only: no computed value changes.
   the splice auto-design should set the end distances to the owner's edge distance.
 - PR 2: side-by-side compare, locks, the full price-list editor, links from the governing check into the module's steps; the 15 pending
   parity projects; the Rating and Welds modules (merged meanwhile) in the full check.
+
 ## 2026-10-30 — PR: sb2-paths-consistent — every demand path takes the same brace points and f_ℓ (SB2-W1, SB2-W2 closed); one analysis cache for every tab; Welds demand source and report section
 ### Decisions (engineer, 2026-10-30; recorded with the reasoning)
 - SB2-W1 (f_ℓ). The skew f_ℓ of C6.10.1 is the default on every path (this project's analysis and a hand-off file) for Flexure,
@@ -2203,6 +2208,7 @@ Display only: no engineering formula, load or resistance factor, unit, code refe
 - Screenshots at 1280 (screen, print) and 390 px of Loads, Analysis, Flexure, Constructibility, Shear.
 - Built-in project, Shear (browser): the panels and the station strip of the green class draw as a few rectangles (runs) instead of 442 outlined cells; 486 panels and 2178 stations of 6 projects are still checked against the results by `tabgraphics-b.test.mjs`.
 - Tests run (graphics files only, not the full suite): `graphics`, `gfxa`, `tabgraphics-b`, `graphics-overlap` (413 graphics, 10,153 texts, no overlap); smoke `steel-bridge-graphics.mjs` (Constructibility now expects 2 selected-location segments: elevation and plot), `steel-bridge-tabgraphics-b.mjs`.
+
 ## 2026-10-30 — PR: sb2-pour-sign — deck placement sequence: the sign of M_DC1 with a round-off tolerance (no sliver pour at an abutment)
 Calculation change (CLAUDE.md §4): the pour limits and order of the deck placement sequence, and through them M_DCc and the GS14/GS15 constructibility ratios. No formula, factor, unit, code reference or saved-data format changes. Closes the open item of sb2-gfx-polish ("pour 4" 0.0 to 1.0 ft).
 ### Where
@@ -2243,6 +2249,7 @@ AASHTO LRFD 10th Ed. Art. 6.10.3.4.1 (deck placement: the moments of the sequenc
 - Tests: `tests/engine/analysis.test.mjs` "sb2-pour-sign" (−1e-11 and −1.6e-11 at the ends: no sliver; exact 0 and +1e-11 the same; −1e-3 at an end still splits; a real contraflexure node within the tolerance joins the positive side like an exact 0). `tests/smoke/steel-bridge-report.mjs`: 13 report sections (load rating added earlier), test only.
 ### Open items
 - GirderDetail `saSeq` keeps the sliver pour (see Decision); its hand-off M_DCc includes it (≤ 0.023 % of max).
+
 ## 2026-10-31 — PR: sbd-stiffener-tab — Shear & stiffeners tab: solid ratio fills, to-scale stiffener details, grouped worked steps (trial of presentation spec A)
 Presentation only: no engineering formula, load or resistance factor, unit, code reference, computed result or saved-data format changes (CLAUDE.md §4, §5). The steps, their ids and values are the engines' own; grouping only sorts them into topics.
 ### Where
@@ -2266,6 +2273,7 @@ Presentation only: no engineering formula, load or resistance factor, unit, code
 ### Open items
 - Other tabs: apply the topics (spec A) tab by tab.
 - The layout elevation keeps its vertical exaggeration (a 360 ft girder at true scale is a thin line at fit); the details are to scale.
+
 ## 2026-10-31 — PR: sbd-grouping-rest — grouped worked steps (topics) on the remaining output tabs (presentation spec A)
 Presentation only: no engineering formula, load or resistance factor, unit, code reference, computed result or saved-data format changes (CLAUDE.md §4, §5). The steps, their ids and values are the engines' own; grouping only sorts them into topics, as the Shear & stiffeners tab (#504).
 ### Where
@@ -2561,6 +2569,7 @@ No calculation change: display and inputs only (the engine is the sbd-autodesign
 - None (the pattern follows the project lists of Spread Footing, Base Plate and Pile Designer, which each keep their own copy).
 ### Open items
 - A saved project is stored in addition to the autosave, so each project uses about twice its size in the shared ~5 MB; the dialog shows the use. Duplicate names are not allowed on Save as (the engineer is asked to replace); Rename and Duplicate allow them.
+
 ## 2026-11-01 — PR: sbd-custom-demands (1 of n) — "Custom (entered)" demand source: the shared table, Flexure, Shear & stiffeners
 Engineer's request: "Each module should allow me to enter forces directly ... I may want to check flexural against manually entered moments."
 ### What changed (a new demand source only: no formula, factor, unit or reference changed; every other source computes as before)
@@ -2850,6 +2859,7 @@ Engineer's request: "Each module should allow me to enter forces directly ... I 
 ### Check case / How verified
 - 1,920 LLDF cases (every sbd2-loads fixture × geometry variants × options), 2,227,456 steps: full outputs hash identically before and
   after; `node tests/engine/run.mjs lldf loads report steps tex static paths girderdetail` pass.
+
 ## 2026-11-01 — PR: claude/sbd-scroll — scroll check: the Spread Footing "won't let me scroll up" bug (SFSC) is not present here; regression test added (SBSC; test only, no change to the app)
 
 ### What was checked
@@ -2871,6 +2881,7 @@ Engineer's request: "Each module should allow me to enter forces directly ... I 
   contents links), `scrollIntoView` of the panel bottom and of the last report step, `focus()` on the last input, `window.scrollTo(0,400)`, a 3D canvas
   drag, touch swipes; the document stays at 0, the panels wheel back to 0 with the header on screen; below 900 px the page still scrolls.
 - Saved data: none. Calculations: none.
+
 ## 2026-11-01 — PR: claude/sbd-cf-replace — Cross-frames: entered member forces "Add to computed" (default) or "Replace computed", per group (CFRM; calculation change only when "Replace" is chosen; old projects identical)
 
 Line numbers are approximate; search for the anchor text. Every code site is tagged `CFRM`.
@@ -3995,6 +4006,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **Check case:** the app opens with 0 console errors; Save as, Saved projects… (Open / Rename / Duplicate / Delete) work as before (steel-bridge-library smoke).
 - **How verified:** `node tests/check-syntax.mjs` (94 files): pass. `node tests/engine/run.mjs` parts library, project-registry, model, report-wiring, legacy, handoffs, paths, demandfile. `node tests/smoke/steel-bridge-library.mjs`, `node tests/smoke/steel-bridge-wiring.mjs` (results in the PR).
 - **Other copies:** none.
+
 ## 2026-11-06 — PR: claude/hdrs-sbapp (PR #905: https://github.com/mlococo88/All-Structural/pull/905) (HDRS) — header: Save and Saved projects… removed (in the "Save and open" card only); the chip opens the Project tab   [display only; no result change]
 - **Why:** engineer 2026-11-06: every app's header as in Spread Footing (#884): no Save (Ctrl+S) and Saved projects… buttons in the header; they stay in the "Save and open" card. The header keeps the project chip (click = the Project tab), Undo, Redo, the app's other global actions and Print. Ctrl+S and Ctrl+Shift+S work from anywhere. No "Recent projects" start strip (Spread Footing only).
 - **Where:** the `SharedProjectsUI.projectBar({...})` call, right after the line `header: $('hdrBtns'), chipBefore: $('bUndo'), card: true,` (a comment `/* HDRS (2026-11-06, …) */` and one line).
@@ -4089,6 +4101,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **Decision (pending engineer review):** (1) with the span-to-depth guidance a warning only (the default), the depth search is no longer floored by it (else a warned candidate could hardly arise); in New design on the built-in continuous project L/36 = 46.67 in already exceeds the guidance's floor, so its runs are unchanged; on simple spans shallower depths are now searched and may rank first with the WARNING; (2) a warned candidate's governing ratio is that of the enforced checks, and the flag beside it shows the largest warned ratio; (3) settings stored under `P.autodesign.limits` (the Auto design settings object's limits).
 - **How verified:** `node tests/engine/run.mjs autodesign-warn` (new: defaults and old saves, proportions hand checks, evaluate with and without propWarn, the D = 40 in before/after run): 4 passed; `node tests/engine/run.mjs autodesign` (the existing autodesign tests, including the recorded parity summary and the built-in New design / Refine runs: 27 passed, results as before); `node tests/check-syntax.mjs`; headless page: checkboxes default on/off, saved on change, a Check one change D = 40 in run shows the WARNING flag (1.077) in the row and the details, 0 console errors.
 - **Open items:** none.
+
 ## 2026-11-09 — PR: claude/sb-analysis-inputs (PR #1258: https://github.com/mlococo88/All-Structural/pull/1258) (AIN) — analysis inputs moved from the Analysis output tab to the Loads input tab; "Override calculated value" per group; loads and factors used shown read-only on the Analysis tab   [no result change]
 - **Engineer:** 2026-11-09: "The Analysis output tab has a lot of inputs that should be moved to an input tab." Decisions A, B, D of the request.
 - **Where (UI):** `ui/analysis.js`: `settingsHtml()` (anchor `/* ---------- settings ---------- */`) replaced by `inputs(P, gi)` (Loads input tab cards: Analysis settings `#an-settings`, Dead loads `#an-dead`, Construction live load `#an-cl`, Distribution factors `#an-df`), `onInputChange(el, P, gi)` and `usedHtml(P, gi)` (Analysis tab: girder-line selector `#an_g_line` and the read-only card `#an-used`, each load linked to where it is worked: Loads &amp; LLDF tab (`data-gotab="loads"`), Cross-frames tab, the Analysis steps `an.wst0`, or the Loads input tab). `draw()`: `h += settingsHtml(P, gi);` → `h += usedHtml(P, gi);`; links `[data-gotab]` wired. Input ids and `data-an` / `data-k` attributes are the same as before (ui/lists.js still finds `#an_l_xf`, `#an_a_seqCustom`).
@@ -4173,6 +4186,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - Back to Flexure: nothing runs (one analysis in the cache).
   - Change f′c to 4.5 on Materials: "Inputs changed — updating…", then Flexure runs again (6.2 s).
   - Re-run: runs again.
+
 ## 2026-11-09 — PR: claude/sb-advars-dialog (PR #1262: https://github.com/mlococo88/All-Structural/pull/1262) (ADVD) — Auto design input tab: the design variables (and the field splice placement rules) open in a dialog; the panel shows a summary   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "Can the auto design design variables open in a pop-up window? It currently doesn't fit in the available width of the input panel."
 - **Where:** `ui/autodesign.js`.
@@ -4188,6 +4202,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - At 390 px the dialog is full screen (390 × 844) with no page horizontal scroll; at 1440 px it is 1100 px wide.
 - **Formulas, results, saved data:** none changed (§4, §5).
 - **How verified:** `node tests/check-syntax.mjs`; smoke `phone-layout` (input tabs at 390 px), `steel-bridge-*`; screenshots in the PR.
+
 ## 2026-11-09 — PR: claude/geomxfer-sender (GXF-2) — "Send to Substructure Loading" with Geometry and Reactions: the new superGeometry hand-off and per-project copies of both channels   [no result change; saved data: new hand-off keys only]
 - **Why:** engineer decisions 2026-11-09 (new channel `superGeometry`, Steel Bridge app → Substructure Loading; "All hand-offs should be per
   project"; sent copies through GitHub when Cloud sync is on). Spec: HANDOFF.md §4.14 and §5.1 (PR GXF-1, `shared/handoff-store.js`).
@@ -4314,6 +4329,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **How verified:** new `tests/smoke/steel-bridge-taberrors.mjs` (each tab: default results, empty Custom table → message shown, not out of date, status not "Calculating…", back to results; 0 console errors). On main it fails at the first tab (Flexure stays out of date); with the fix it passes. Also `tests/check-syntax.mjs`; engine tests `flexure`, `shear`, `fatigue`, `rating`, `welds`, `constructibility`, `splices`, `custom-demands`, `handoffs`, `report`, `paths`, `gfxa`, `tabgraphics-b`; smoke `steel-bridge-splices`, `-paths`, `-tabgraphics-b`, `-wiring`, `-report`.
 - **Other copies:** none left in `apps/steel-bridge/ui/` (`ui/splices.js` was fixed in SPERR).
 - **Open items:** SPERR open items 2 and 4 stand (open item 3 was fixed in SPADD, PR #1269).
+
 ## 2026-11-09 — PR: claude/sb-summary-tab (PR #1271: https://github.com/mlococo88/All-Structural/pull/1271) (SUMT) — Summary output tab, first in the output tab bar   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "There is no Summary output tab, we need to add one."
 - **Where:**
@@ -4337,6 +4353,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **Check case:** default project, Summary tab: 7–9 s to "Up to date"; FAIL; 3 FAIL, 1 REVIEW, 10 PASS; governing Flexure Strength I, G1, x = 249.99 ft, GS7 1.229 (the Flexure tab's governing ratio); Inventory RF 0.61, Operating RF 0.79 (Rating tab). Cell "Shear" 0.437 → Shear & stiffeners tab, station x = 110.01 ft selected, step `sh.ok` flashed.
 - **How verified:** `tests/engine/sb-summary.test.mjs` (default project and a skewed three-span two-girder project: every cell `Object.is` the module's own value from each tab's `build()`); `tests/smoke/steel-bridge-summary.mjs` (links, cache, re-run, the Report link, old `ui.otab`, 390 px, 0 console errors); `node tests/check-syntax.mjs`; smoke `steel-bridge-*`, `phone-layout`, `project-library`.
 - **Other copies:** none.
+
 ## 2026-11-09 — PR: claude/sb-deflection-tab (PR #1274: https://github.com/mlococo88/All-Structural/pull/1274) (DEFL) — Deflection output tab: the live-load deflection check and the dead-load deflections and camber gathered on one tab after Analysis; Report "Deflection" section; Analysis keeps a one-line summary   [display only; no result, saved key or format change]
 - **Engineer:** 2026-11-09: "The Steel Bridge Design app should have an output tab for deflection."
 - **Where:**
@@ -4380,6 +4397,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - `tests/engine/report.test.mjs`, `report-wiring.test.mjs`: the files list gets `engine/sheets.js`, `ui/deflection.js`; section count 13 → 14 (and 10 → 11 with three left out).
   - Also `tests/check-syntax.mjs`; engine tests `deflection-tab`, `report`, `report-wiring`, `steps-groups-tabs`, `tex`, `gfxa`, `drawings`, `sheets`, `paths`, `analysis-overrides`, `ped-owner`, `sidewalk-override`, `simple-span`; smoke `steel-bridge-deflection`, `-paths`, `-tabgraphics-b`, `-wiring`, `-graphics`, `-drawings`, `-report` (its section count 13 → 14), `-library`, `-scroll --quick` (16 output tabs), `-taberrors`, `-splice-addrow`, `phone-layout`, `project-library`: all pass, 0 console errors. After merging the Summary tab (#1271): `sb-summary`, `deflection-tab`, `report`, `steps-groups-tabs`; smoke `steel-bridge-summary`, `-deflection`, `-report`, `phone-layout` pass. `steel-bridge-wiring` fails at the Constructibility f_ℓ step (`{"shown":""}`, `undefined !== 1.5`) on origin/main 1d9670b as well (not this change; it passed here before that merge): open item for the Summary tab PR.
 - **Open items:** decisions 1–3 above.
+
 ## 2026-11-09 — PR: claude/sb-summary-dash (PR #1272: https://github.com/mlococo88/All-Structural/pull/1272) (DASH) — left check summary column, from 1200 px   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "Maybe it's a left-justified summary panel with links to the sections each card is summarizing." Built after the Summary tab (SUMT), with the same data.
 - **Where:**
@@ -4429,6 +4447,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - `tests/check-syntax.mjs`; steel-bridge engine and smoke suites (see the PR).
 - **Other copies:** none.
 - **Open items:** none.
+
 ## 2026-11-09 — PR: claude/sb-summary-gfx (PR #1275: https://github.com/mlococo88/All-Structural/pull/1275) (GFXS) — Summary tab: cross-section and framing plan graphics   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "the Summary output tab must also show the cross-section graphic and the framing plan graphic", reusing the app's own drawing functions, near the top, side by side from about 1200 px and stacked on a phone, each with a link to the tab where it is drawn and edited. This is a follow-up to #1271.
 - **Where:** `ui/summary.js`:
@@ -4549,6 +4568,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   Report are identical (default project); before/after screenshots; `node tests/check-syntax.mjs`; steel-bridge smoke tests; phone-layout
   `sbapp`; project-library.
 - **Other copies:** none.
+
 ## 2026-11-09 — PR: claude/sb-defl-per-girder (PR #1279: https://github.com/mlococo88/All-Structural/pull/1279) (DFG) — Deflection tab: every cross-section girder G1…Gn selectable, each with its own dead loads; camber of every girder (tenth points) on the tab and in the Report   [display only; no formula change; no saved-data change]
 - **Engineer:** 2026-11-09 (follow-up on #1274): "Deflections should also include camber; the camber is inclusive of DL deflections, so we need to be able to look at each girder individually. Right now it only allows me to look at G1."
 - **Root cause (reproduced):**
@@ -4807,6 +4827,7 @@ format changed. Anchor text `QA2` marks each change. New file `ui/sub.js` (in th
   `node tests/check-syntax.mjs`; the steel-bridge smoke tests; phone-layout `sbapp`; project-library `sbapp`; 0 console errors.
 - **Saved data:** no key or format changed; a saved project with an invalid field loads unchanged and shows its errors.
 - **Other copies:** none.
+
 ## 2026-11-10 — PR: claude/sb-assume-notes (PR #1285: https://github.com/mlococo88/All-Structural/pull/1285) (SBASM) — assumptions and decisions stated as notes on the tabs and in the Report (CLAUDE.md §6, engineer's rule 2026-11-10)   [display / text only; no result, saved key or format change]
 - **Engineer (2026-11-10, #1284):** every assumption or decision is stated in the tool where it applies (the tab card and the matching Report section), saying what the code does and citing the provision, without "pending engineer review".
 - **Audit:** every "Decision (pending engineer review)" and engineer's decision / definition of the entries #1254–#1281 above, and the PR bodies of #1254 onward, checked against the app's notes and the code. The table is in the PR. Items already stated were left as they are; UI-only items (storage keys, splitter, tab order, which tab opens) need no note.
@@ -5599,6 +5620,7 @@ index 2650570..15de47e 100644
 - **Saved data (§5):** none (the exaggeration toggle is not stored).
 - **Decisions (pending engineer review):** the girder spacing and out-to-out dimensions below the girders; the deck dimension on the left; a scrolling plan box; the exaggerated view offered only when L/W > 5.
 - **Open items:** (a) the DXF framing plan has G1 at the bottom (y up), the mirror of the SVG plan, 3D view and section; the skew angle itself is right; not changed. (b) On paper B the section sheet does not fit at any scale (k = 1200, on main too).
+
 ## 2026-11-10 — PR: claude/handoffs-card-steel-bridge (PR #1346: https://github.com/mlococo88/All-Structural/pull/1346) — Project tab: the hand-off card becomes "Hand-offs" with "Receive from other tools" and "Send to other tools" (HOC; engineer request 2026-11-10 "the push/pull should probably all be in the Project tab")   [display only; no computed value, payload, storage key or saved-data format change]
 - **Where:** `apps/steel-bridge/ui/handoffs.js` `function card(P, ui)` (anchor `/* ---------- UI: one card on the Project tab ---------- */`): rewritten. Same buttons and `data-ho` actions (`pmUse`, `pmShare`, `lldfPull`, `lldfFile`, `lldfInput`, `lldfDrop`, `subSend`, `subFile`, `goAn`), same `data-ho-opt` boxes, same `onClick`, confirms and the LL & DL review dialog; `id="sbdHo"` kept. Card title "Other tools (hand-offs)" → "Hand-offs". Rows: Receive — Shared project info (from any tool), Live load distribution factors (from LL & DL Distribution); Send — Shared project info (to every tool), Geometry and reactions (to Bridge Substructure Loading). New helpers `lastSent(P, ch)` (reads this browser's per-project copy `SharedHandoffStore.copyKey(ch, 'steelbridge', pid)`, read only) and `lldfAt()` (reads `bridgeSuite.v1.lldf.updatedAt`, read only).
   - LL & DL row: a plate-girder select `id="i__gHo"` (shown when the project has more than one plate girder) next to the button; it sets the same `ui.g` as the Girders & plates tab's `i__g`. `apps/steel-bridge/index.html`: `if (el.id === 'i__g') {` → `if (el.id === 'i__g' || el.id === 'i__gHo') {`.
@@ -10213,6 +10235,7 @@ index 58d25a5..b6463e8 100644
   8. MIDAS deck / haunch / self-weight / barrier / FWS overrides are not imported as inputs (reported); the export writes the deck override (when there is an integral wearing surface) and the barrier / FWS overrides (when the app's per-girder DC2 / DW adds up to other than MIDAS's computed total), read as bridge totals like deck_override_klf (assumed).
   9. Multi-span field structures (above) inferred, unverified.
 - **Other copies:** none.
+
 ## 2026-11-19 — PR: steel-f1-f2-f6 (PR #1642: https://github.com/mlococo88/All-Structural/pull/1642) — F1 n from w_c for E_c on Fatigue & studs; F2/F3 skew f_ℓ by the cross-frame layout, split between dead and live load per load combination; F6 span-to-depth note; SA4 applicability of the line-girder analysis (engineer's approvals 2026-11-19)
 Basis: AASHTO LRFD 10th Ed. (2024). Every calculation change below is a §4 change; the full diff is in the PR.
 
@@ -12018,6 +12041,7 @@ None.
 - **Governing provision:** none (display only; no value, ok flag, verdict, step, saved key or saved-data format change).
 - **Check case:** made-up failing deck (the built-in project, deck design on, #4 bars at 18 in top and bottom, #3 bottom longitudinal bars at 18 in, #3 top longitudinal at 24 in): DK1 3.241, DK2 3.911, DK3 3.130, DK4 1.218, DK5 2.000, DK6 NG (s_max not positive): red steps `dk.pos.r`, `dk.neg.r`, `dk.ohL.cap.r`, `dk.ohR.cap.r`, `dk.distR`, `dk.ts.tl.rA`, `dk.ts.tl.rs`, `dk.ts.bl.rA`, `dk.cr{p1,n1,ohL,ohR}.{fl,s}`; not `dk.ts.bl.rs` (that set's spacing passes) nor the top transverse sets. The built-in deck (bottom bars at 8 in): nothing marked; its DK4 "Not checked" row unchanged.
 - **How verified:** `tests/engine/sb-red-ng.test.mjs` (new test SBNG-DK: the marks above, every NG check row's step marked and shown, the rendered `<li>` differing from before only by the class and the tag); `tests/smoke/steel-bridge-red-ng.mjs` (Deck tab added, a failing deck: the marked steps exist, one tag each, 0 console / KaTeX errors); headless main vs branch, Deck tab (failing deck and built-in deck, every topic opened): the step text identical once the "NG" tag is removed, only the classes `no` → `no ng` on the steps above. Node: the deck results (`SBDDeck.calc`) unchanged (ui/deck.js only).
+
 ## 2026-11-24 — PR: claude/sb-step-links (PR #1711: https://github.com/mlococo88/All-Structural/pull/1711) (SBLK) — the "§" of FA4's detailing items and of CF10 lead to a worked step (open items SBNG-2, SBNG-3)   [display / linking only]
 - **Request (engineer, approved follow-ups of #1709):** FA4's detailing items link to `faD.cp`, `faD.lat`, `faD.skew`, which no engine wrote; CF10 links to `cf.type`, which was not in the Cross-frames worked-step list (the tab sent its § to `cf.dg`); add the steps (symbolic → values → result, the articles the items cite) without changing the checks; scan every check item for other dead links.
 - **Where / Before / After:**
@@ -12031,6 +12055,7 @@ None.
 - **Audit (all Steel check items):** made-up bridges built-in, thin, thin + FA4 detailing above, shallow + lateral plate on the flange, shallow + diaphragms, thin + failing deck: every item / row of Flexure, Shear & stiffeners, Fatigue & studs, Constructibility, Cross-frames, Field splices, Welds, Deck, Rating and Deflection with a step link (≈ 116,000 links) names a step that the engines or tabs write; before this PR the only dead ones were `faD.cp`, `faD.lat`, `faD.skew` and `cf.type` (tests/engine/sb-step-links.test.mjs).
 - **How verified:** Node, origin/main vs this branch, 6 made-up bridges × G1, G2: every step of main present with identical id, value, ok, unit, sub, eq; the only added steps `cf.type` and `faD.*`; every check item (id, st, r, step, demand, capacity) identical. `tests/engine/sb-step-links.test.mjs` (new), `tests/engine/sb-cf10-nearest.test.mjs` (updated: where nothing is named nearest, `cf.type` is now CF10's comparison step, not absent), `tests/smoke/steel-bridge-step-links.mjs` (new: FA4 §s, the red / amber steps, CF10 § → `cf.type`; 0 console / KaTeX errors); crossframes, fatigue, sb-red-ng, sb-dia, report, tex tests; `tests/check-syntax.mjs`.
 - **Decisions (pending engineer review):** SBLK-1: `faD.*` are input steps (yes / no) except the lateral plate distance; `faD.skew` carries no ok (a warning). SBLK-2: `cf.type` carries no ok flag (its colour comes from CF10's item, so the status logic is not duplicated). SBLK-3: FA4 and its steps are not added to the Report (it never listed FA4).
+
 ## 2026-11-24 — PR: claude/sb-ng-relation (PR #1712: https://github.com/mlococo88/All-Structural/pull/1712) (NGREL) — a failing comparison step prints the relation that holds: "… = 35.05 > 19.09, NG" (not "≤")   [display only]
 - **Request (engineer, approved follow-up):** failing steps printed the satisfied-form relation with numbers that violate it (Constructibility GS14 "33.75 ≤ 17.75, NG", Flexure Service II "50.67 ≤ … = 47.50, NG"); print ">" (or "<" for an unmet "≥") on the numeric line, on every Steel step of this kind; the symbolic requirement stays.
 - **Where / Before / After:** one generic mechanism, `shared/steps.js` `line()` (fixlog/shared-steps.md NGREL; off by default), switched on for this app in `ui/sub.js`, anchor `/* NGREL (2026-11-24;`: new `if (window.SharedSteps && window.SharedSteps.opt) window.SharedSteps.opt.ngRel = true;` before `window.SBDSub = { … }` (ui/sub.js loads right after shared/steps.js, so the tabs, the Report and its plain text all render through it). No engine sub string changed.
@@ -12207,6 +12232,82 @@ None.
 - **Not changed:** every test that asserts "every candidate passes every module" or a recorded parity (autodesign.test.mjs, autodesign-splices, autodesign-types Refine, autodesign-vars Locks / Apply / recorded projects, psbridge-autodesign) keeps its search as it was.
 - **Governing provision:** none (no tool code changed).
 
+## 2026-11-25 — PR: claude/sb-beff-calc (PR #1731: https://github.com/mlococo88/All-Structural/pull/1731) (BEFF) — b_eff calculated on each girder line (AASHTO LRFD 10th Ed. Art. 4.6.2.6.1), optional override per girder type   [§4 change, approved by the engineer: "Calculated, optional override"]
+- **Request (engineer):** each girder type had one entered `girders[i].beff` used on every line of the type; `SBDModel.tribBeff(xs, j)` was used only when a project was created, by the legacy / LGA import, by Auto design on an N_b change and in a note. Now b_eff = tribBeff(xs, j) of the line being checked, unless the new per-type check box "Override b_eff" is ticked (then the entered value on every line, as before).
+- **§4 callout — before / after:**
+  - Before: `b_eff(type, line j) = girders[i].beff` (the entered value, the same on every line j of the type).
+  - After: `b_eff(type, line j) = girders[i].beffOv ? girders[i].beff : tribBeff(xs, j)`, with tribBeff (in) = 12 (S_1 / 2 + oh_L) on G1, 12 (S_{n−1} / 2 + oh_R) on G_n, 12 (S_{j} + S_{j+1}) / 2 on an interior line (S and the overhangs in ft; unchanged function). A line with no type of its own (it borrows a type's plates: the live-load stiffness of 2.5.2.6.2, a Deflection-tab line) takes the type's b_eff on the type's design line, as before.
+  - Governing provision: AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.6.1 (tributary width: one-half the distance to the adjacent girder each side, or one-half the distance to the adjacent girder plus the full overhang), for section stiffness and flexural resistance.
+- **Where / Before / After (anchor text in each file; search "BEFF"):**
+  - `engine/model.js`: new block after `function tribBeff(xs, j)`, anchor `/* ---------- BEFF (2026-11-25;`: `BEFF_TOL = 0.5`, `giOf`, `beffAuto(P, gi)`, `beffOvOf(P, g)`, `beffOf(P, g, j)`, `beffBridge(P, g)`, `beffStep(P, g, j)` (step id `beff.G<j+1>`), `migrateBeff(P)`; exported in `window.SBDModel` after `tribBeff`. `addType`: copies `beffOv`. `newProject`: both types `beffOv: false`. `validate`: was `if (d.composite) pos(g.beff, …)` → the entered value checked only when overridden, else each line's tribBeff must be a positive number; `beffOv` must be boolean. `importJSON`: `migrateBeff(p)` added to the notes list; `importLegacy`: `migrateBeff` on the imported project (its notice in notes / summary.notes). Header: field `girders[i].beffOv` documented.
+  - `engine/analysis.js` `analyzeGirder`: `deckS.beff: g.beff` → `bOf(g)` (= `SBDModel.beffOf(P, g)`); `bridgeEI`: lines grouped by (plate girder, b_eff) instead of plate girder (a type split by width is labelled "… (b_eff x in)"; `dk.beff: gg.beff` → that group's b_eff).
+  - `engine/splices.js` `inputsAt`: `beff: g.beff` → `SBDModel.beffOf(P, g)`. `ui/welds.js`, `ui/rating.js`, `ui/demands.js`, `ui/flexure.js` (example demands), `report/data.js` `sections`: the same replacement. `index.html` `calc()`: `beff: g.beff` → `M.beffOf(PV, PV.girders[ui.g], bj)` (the Loads tab's line, default the design line), kept in `R.beff`, `R.bj`; `ui/gfxa.js` and `ui/report.js` figures draw `R.beff`.
+  - `ui/fatigue.js` (`fromAnalysis`, `studsOf`, `build`) and `engine/autodesign.js` (the same payload code): `beffB = (ext || g).beff` → `SBDModel.beffBridge(P, g)`; `deck.beff: g.beff`, `beff: … G.beff`, `beffG: G.beff` → `beffOf`; the example path's bridge-wide `Math.max(...P.girders.map(q => +q.beff || 0))` → the same max of each type's `beffOf`.
+  - `ui/deflection.js` `lineRun`: a line that is not one of the type's lines gets the type's b_eff (design line) as an override in its temporary copy; the notes reworded.
+  - `engine/lga.js` import: the types get `beffOv: false` (the stored beff still the first line's tributary width).
+  - Display: `index.html` `beffCard(gi)` (Girders & plates, Selected type: "Override b_eff" box `#i_beffOv`, the value box disabled when off, the worked b_eff of each line `#beff-G<j>`), `beffGo` (links `data-beffgo="gi:j"` from the Cross-section tab's tributary-width column and every output tab); `typeNotes`: the tributary-width note removed (replaced by the worked b_eff). `ui/sub.js` `beffLink`, `beffNote`: "b_eff = … in on line Gj (calculated / entered) worked" on the Flexure, Fatigue & studs, Rating, Field splices tabs; links on Welds, Studs, Section properties (`b_eff (Gj)` row), Deflection. `report/builders.js`: new subsection "Effective flange width (4.6.2.6.1)" of Project and owner (`beffSub`, steps `beff.G<j>` of every line with a type); the "$b_{eff}$" rows of Project and owner and of the Shear connectors link to it.
+- **Saved data (§5):** no key or version change (still `sbd2.project` version 1; a version 2 would not open in the previous copy of the app). New optional field `girders[i].beffOv`. `migrateBeff` on every load (importJSON, library, legacy import): a type without `beffOv` gets `false` when its stored `beff` is within 0.5 in of the tributary width of every one of its lines (`typeLines`), else `true`, with a one-time notice "b_eff is now calculated on each girder line (…). Girder type(s) that keep the entered b_eff …: <type> <beff> in (calculated: G1 …, G5 … in)". A project whose cross-section is not valid (`xsOk`: N_b ≥ 2, N_b − 1 bays all > 0, overhangs ≥ 0) is not migrated on that load (nothing written, no notice; the entered value is used, as before) and is decided on the first load with a valid cross-section (found by `tests/smoke/steel-bridge-invalid.mjs`: a saved project with invalid input must stay unchanged). `girders[i].beff` is never changed or deleted; the previous version reads the file and uses it on every line (test). Exact behaviour of a migrated type within the tolerance: it now uses the tributary width of each line, which differs from the stored value by at most 0.5 in (identical results when equal, as in every built-in and test project: hash proof below).
+- **Check case (hand check, built from scratch):** 3 spans 110-140-110 ft, the default plates (positive region 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom), t_s 8 in, haunch 2 in, f′c 4 ksi, w_c 0.150 kcf → E_c = 120,000(1.0)(0.150)²(4.0)^0.33 = 4266 ksi, n = 29,000 / 4266 = 6.798. N_b = 4, bays 9.0, 9.0, 9.0 ft, overhangs 3.00 ft (left) and 3.75 ft (right). Types: Interior on G2, G3 (entered 108 in), Exterior on G1, G4 (entered 90 in = G1's width, as a user would enter it before).
+  - b_eff per line, after: G1 = 12(9.0/2 + 3.00) = 90.0 in; G2 = 12(9.0 + 9.0)/2 = 108.0 in; G3 = 108.0 in; G4 = 12(9.0/2 + 3.75) = 99.0 in. Before: 90, 108, 108, 90 in. Only G4 changes.
+  - G4, positive region, before → after: A_d,n = b_eff t_s / n = 90(8)/6.798 = 105.92 → 99(8)/6.798 = 116.51 in²; short-term ȳ = 52.973 → 53.849 in, I_n = 100,640 → 102,911 in⁴, S_b = 1,899.8 → 1,911.1 in³; long-term (3n) A_d = 35.31 → 38.84 in², I_3n = 73,404 → 75,644 in⁴; P_s = 0.85 f′c b_eff t_s = 0.85(4)(90)(8) = 2,448 → 0.85(4)(99)(8) = 2,692.8 kip; P_c 600, P_w 1,687.5, P_t 900 kip: Case II (PNA in the top flange), Ȳ = (0.75/2)((1,687.5 + 900 − P_s)/600 + 1) = 0.462 → 0.309 in; M_p = 10,151.2 → 10,281.4 kip-ft; D_p = 10.462 → 10.309 in, D_t = 71.875 in, M_n by 6.10.7.1.2-2 = M_p(1.07 − 0.7 D_p/D_t) = 9,827.4 → 9,968.9 kip-ft, capped at 1.3 R_h M_y (continuous span) = 9,585.9 → 9,637.8 kip-ft = M_n. Governing positive location of G4 (x = 316 ft): M_u = 5,523.0 → 5,522.9 kip-ft.
+  - G1, G2, G3: unchanged (the same values on main, override, and after).
+  - Every Summary cell of the hand-check project that changes, main → this branch with Override off (no verdict flips): SA3 LL deflection (all lines, the 2.5.2.6.2 average stiffness) 0.3381 → 0.3362; G4 Fatigue (span 3 connection plate, bottom flange) 1.2239 → 1.2198 (fail → fail); G4 Flexure Strength I (GS7) 1.2980 → 1.2983 (fail → fail); G4 Flexure Service II (GS12) 0.6918 → 0.6919; G4 Shear (GS11) 0.4089 → 0.4089 (last digits). With the stored values migrated (G4 entered 90 ≠ 99: Override ticked) every result is the same as main.
+- **Studs, beffMode 'bridge' ("Bridge-wide, as GirderDetail"):** Decision BEFF-1 (as first built; replaced by the engineer's decision of 2026-11-26, the smallest line b_eff: see the 2026-11-26 entry below): one b_eff for every girder = the first girder type of position exterior (as before) on line G1 when that type is on G1, else on its design line: calculated → G1's tributary width; override → the entered value (as before). Hand check: newProject with overhangs 3.25 / 4.00 ft: bridge-wide 96 in on every line (G5's own 105 in is the comparison line).
+- **How verified:** `node tests/engine/run.mjs sb-beff` (new, 9 tests: per-line widths with unequal overhangs, the payload / flexure / live-load stiffness per line, an interior type on unequal bays 114 / 126 / 123 in, the override and its validation, migration both cases with the notice text and the one-time rule, the round trip read by the previous `engine/model.js` (git `a598ce5`), studs bridge mode, hash proof calculated vs override on defaultProject and newProject, every SBDSummary module of every line); main vs this branch, every module of every unit of defaultProject, newProject and the recorded builtin_AASHTO, xsA_RIDOT, curb_CTDOT projects (96 unit × module hashes): identical. Every built-in and recorded test project (defaultProject, newProject, the 20 sbd2FromPL fixtures) has stored b_eff = the tributary width exactly. Browser: `tests/smoke/steel-bridge-beff.mjs` (new).
+- **Test expectation changed:** `tests/engine/girder-types.test.mjs` newProject test: also `delete g.beffOv` before comparing the Interior type with defaultProject's girder (newProject now writes `beffOv: false`).
+- **Follow-up (2026-11-26), found by the steel engine tests after the merge of main:**
+  - `report/builders.js` `fat()`, Shear connectors row `$b_{eff}$` (anchor `window.SBDModel && window.SBDModel.beffStep && B.P.xs`): the link to `beff.G<j>` dangled when the report leaves out Project and owner (where the worked b_eff is). Before: `window.SBDModel && window.SBDModel.beffStep && B.P.xs ? K('', `beff.G…`) : K('sc', 'sc.beff')`. After: `window.SBDModel && window.SBDModel.beffStep && B.P.xs && (!X.on || X.on('proj')) ? K('', `beff.G…`) : K('sc', 'sc.beff')` (without that section the row links to the studs' own step sc.beff, as before BEFF). Display only: no value changes. Test: `sb-beff.test.mjs` "report: the b_eff rows link …" (unresolved links [] with and without Project and owner; it was [{ key: 'beff.G1' }] without).
+  - Test fixtures (no tool code): `sb-barrier.test.mjs` (two round-trip tests), `model.test.mjs` ("save / load round trip", "JSON export / import"), `autodesign-vars.test.mjs` and `autodesign-splices.test.mjs` ("Saved data" round trips), all on `defaultProject()`, now set `beffOv: false` on each type before the export, and `sb-rolled.test.mjs` `simple()` sets `beffOv: true` (its 96 in type on lines of 84 / 96 in: the rule before BEFF). These tests check that an import writes nothing for their own fields; the load now writes `beffOv` on a project saved without it (the §5 migration of this PR), so their fixtures are written as the app now saves them. Results unchanged (the same rule as `beffOvOf` reads for the flagless project).
+  - **BEFF-4, decided by the engineer 2026-11-26 (as built):** the load keeps writing `beffOv` on every type saved without it (so the one-time notice stays one-time and a calculated type stays calculated if the spacing later changes); old files therefore no longer round-trip byte for byte, which is why the fixtures above set the flag. Alternative not taken: write the flag only when the override is ticked.
+- **Open items (raised, not implemented):** (1) Eq. 4.6.2.6.1-1: where a structurally continuous concrete barrier is included in the analysis, the overhang width may be extended by Δw = A_b / (2 t_s); not applied. (2) The commentary C4.6.2.6.1 limits of the tributary-width rule (skew ≤ 75°, L/S ≥ 2.0, overhang ≤ 0.5 S; else a refined analysis): not checked or warned. (3) Live-load deflection: 4.6.2.6.1 points to 2.5.2.6.2; the app's bridge stiffness (N4) now averages each line's own composite I. (4) C4.6.2.6.1: the tributary width may underestimate shear connector demand (studs). (5) Auto design still rewrites the stored b_eff of every type when it changes N_b (as before; with the override on that overwrites the entered value). Decided by the engineer 2026-11-26 (BEFF-3): the override goes back to calculated, with a note; see the 2026-11-26 entry below. (6) The deck rebar A_r is one value per girder (not per b_eff).
+
+## 2026-11-26 — PR: claude/sb-beff-calc (PR #1731: https://github.com/mlococo88/All-Structural/pull/1731) (BEFF, engineer's answers) — studs bridge-wide b_eff = the smallest line b_eff (BEFF-1); Auto design turns Override b_eff off when it changes the girder count (BEFF-3); BEFF-4 as built; BEFF-2 pending   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Engineer's answers (2026-11-26):** BEFF-1: the studs' "Bridge-wide, as GirderDetail" mode uses the SMALLEST line b_eff (not G1's). BEFF-3: when Auto design changes the girder count, overridden types go back to the calculated width (override off), with a note. BEFF-4: always write the beffOv flag on load (as built; no change). BEFF-2 (a line with no type of its own keeps the borrowed type's design-line b_eff): not answered, still pending engineer review.
+- **BEFF-1, where:** `apps/steel-bridge/engine/model.js`, anchor `function beffBridge(P, g)`.
+  - Before:
+    ```js
+    function beffBridge(P, g) {
+      const q = ((P && P.girders) || []).find(t => t && t.position === 'exterior') || g, k = giOf(P, q), L = k >= 0 ? typeLines(P, k) : [];
+      return beffOf(P, q, L.includes(0) ? 0 : undefined);
+    }
+    ```
+  - After:
+    ```js
+    function beffBridgeOf(P, g) {
+      const LT = P && P.xs ? lineTypes(P) : [], list = LT.map((t, j) => (t.length ? { j, gi: t[0], v: beffOf(P, P.girders[t[0]], j) } : null)).filter(q => q && isNum(q.v));
+      if (list.length) { const m = list.reduce((a, q) => (q.v < a.v - 1e-9 ? q : a)); return { v: m.v, j: m.j, gi: m.gi, list }; }
+      const q = ((P && P.girders) || []).find(t => t && t.position === 'exterior') || g, k = giOf(P, q), L = k >= 0 ? typeLines(P, k) : [];
+      return { v: beffOf(P, q, L.includes(0) ? 0 : undefined), j: null, gi: k, list: [] };
+    }
+    function beffBridge(P, g) { return beffBridgeOf(P, g).v; }
+    ```
+    plus `beffBridgeStep(P, g)` (step `beff.bridge`: b_eff = min_j b_eff,j, the values of every line substituted). Both exported on `window.SBDModel`.
+  - Callers unchanged (they read `beffBridge`): `ui/fatigue.js` `fromAnalysis` / `build` and `engine/autodesign.js` `payloadOf` (the studs' composite section and `studs.results.beff`).
+  - Display: `ui/fatigue.js` `results()` (anchor `const BB = Sr.beffMode !== 'girder'`): the note names the minimum and its line and links to that line's worked b_eff; `report/builders.js` `beffSub()` adds step `beff.bridge` when `studs.beffMode` is 'bridge', and the Shear connectors `$b_{eff}$` row links to it (anchor `K('', 'beff.bridge')`); `engine/studs.js` step `sc.beff` label.
+  - Governing provision: AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.6.1 (each line's b_eff, the tributary width); Art. 6.10.10.1.2 (pitch, V_sr = V_f Q / I_n) and 6.10.10.4.2 (P = 0.85 f′c b_eff t_s) use it. The choice of one width for the bridge is the engineer's (GirderDetail parity option); C4.6.2.6.1 notes that the tributary width may underestimate the stud demand, and a smaller width lowers P.
+  - Check case (`tests/engine/sb-beff.test.mjs`, BEFF-1): newProject (5 girders, the default plates), bays 9.5 / 7.0 / 7.0 / 9.5 ft, overhangs 3.25 ft, studs bridge-wide. Line b_eff: G1 12(9.5/2 + 3.25) = 96, G2 12(9.5 + 7.0)/2 = 99, G3 12(7.0 + 7.0)/2 = 84, G4 99, G5 96 in. Before: 96 in (the exterior type on G1). After: min(96, 99, 84, 99, 96) = **84 in** (G3).
+    - Strength region "Abut. 1 to max. positive, Span 1": P = 0.85 f′c b_eff t_s = 0.85(4)(96)(8) = 2,611.2 → 0.85(4)(84)(8) = 2,284.8 kip; n_req = P/Q_r (Q_r = 25.256 kip) = 103.39 → 90.47 studs.
+    - G1 (exterior): SC1 (pitch) max 0.7418 → 0.7390; SC2 (number) max 0.7751 → 0.7059. G3 (interior): SC1 0.7362 → 0.7355; SC2 0.9941 → 0.8869. Zone "Span 1, 0L to 0.1L" of G1: V_sr 0.6264 → 0.6151 kip/in, p_max 17.954 → 18.284 in. No verdict changes. Less conservative than before (a smaller b_eff).
+    - A symmetric project (equal bays, the exterior lines the narrowest, e.g. newProject: 96 / 114 / 114 / 114 / 96 in) gives the same 96 in as before; every recorded test project uses the default per-girder mode ("Each girder its own"), so none changes.
+- **BEFF-3, where:** `apps/steel-bridge/engine/autodesign.js` `projectWith()` (anchor `const ovs = Q.girders.map((g, i) =>`), new `beffResetNote(P, L)`, `apply()` returns `notes`; `ui/autodesign.js` shows the note after Apply (`#ad-beffnote`, cleared by the next run or Undo).
+  - Before: `Q.girders.forEach(g => { …; g.beff = r4(12 * (…)); … });` (the override stayed ticked, and the rewritten value was used on every line of the type).
+  - After: the same rewrite, and `if (ovs[i]) g.beffOv = false;` for every type whose override was on (`beffOvOf(P, P.girders[i])`), so each line takes its own tributary width; note: "b_eff: Auto design changed the girder count (5 → 6), so "Override b_eff" is turned off for … (entered 120.0 in): it takes the calculated width of each line (AASHTO LRFD 10th Ed. Art. 4.6.2.6.1; Girders & plates tab). Tick it again to enter a value." Undo puts the override back (girders are in APPLY_KEYS).
+  - Decision (pending engineer review): the same reset when Auto design changes the overhangs (the same code path rewrites b_eff then; the engineer's answer names the girder count). In girder-type mode the girder count and overhangs are locked (TYPE_LOCK), so only the one-design mode reaches it.
+  - Check case (`sb-beff.test.mjs`, BEFF-3): defaultProject (5 girders, Σ bays 38 ft, one interior type), the type overridden at 120 in, a layout with 6 girders: S = 38/5 = 7.6 ft. Before: the stored b_eff rewritten to 12(7.6) = 91.2 in and used as an override on every line of the type. After: the same stored 91.2 in, the override off, each line its tributary width (the design line, interior: 12(7.6) = 91.2 in, the same number here). The two differ where a type's lines differ in width: an exterior type with unequal overhangs takes 12(S/2 + max(oh_L, oh_R)) on both exterior lines before, and each line's own 12(S/2 + oh) after.
+- **How verified:** `node tests/engine/run.mjs sb-beff` 12 / 12 (two new tests: BEFF-1 hand check, worked step and report link; BEFF-3 reset, note, Undo, the unchanged cases). Steel engine and round-trip tests, the steel smokes: see the PR.
+- **Saved data (§5):** no key or format change. BEFF-3 writes `beffOv: false` (an existing field) on Apply only.
+- **Other copies:** none (ST-Girder `st-src` does not read the type's b_eff).
+
+## 2026-11-26 — PR: claude/sb-beff-calc (PR #1731: https://github.com/mlococo88/All-Structural/pull/1731) (BEFF merge) — merge of main (#1727 SBRF) resolved in `report/builders.js`   [display only; coordinator decision 2026-11-26; no computed value changed]
+- Conflict 1, `projSec` "Girder reported" kv (anchor `['Girder reported', `): kept this PR's b_eff row (`M.beffOf(P, g, line)`, "entered, Override b_eff" / "calculated, the tributary width", link `beff.G<line>`) and `beffSub(P)`, plus main's row `beffNote(B) ? ['$b_{eff}$ and the tributary width', beffNote(B)] : null` and its `.filter(Boolean)`.
+- Conflict 2, the studs kv (anchor `['Studs', `): kept main's `secLk(X),` line before it and this PR's b_eff link (`beff.G<line>` / `beff.bridge`, else main's `K('sc', 'sc.beff')`).
+- `beffNote(B)` (SBRF-5), before:
+  `const t = M.tribBeff(P.xs, j), b = M.beffOf ? +M.beffOf(P, g) : +g.beff; if (...`
+  after:
+  `if (!M.beffOvOf || !M.beffOvOf(P, g)) return null;` then `const t = M.tribBeff(P.xs, j), b = M.beffOf ? +M.beffOf(P, g, j) : +g.beff; if (...`
+  The note is shown only for an entered (Override) b_eff, compared with the tributary width of the line worked (beffOf with the line); with Override off the b_eff row already says "calculated, the tributary width". The same function feeds the note at the top of Section properties (SBRF-5, `subs[0].items.unshift`), so that use follows the same rule. Wording unchanged.
+- Test: `tests/engine/sb-report-fixes.test.mjs` 5b: walk10 G6 Interior, Override on: the note (54.00 in against 48.00 in) and "entered, Override b_eff"; Override off: no note, "calculated, the tributary width"; no unresolved links in either Report.
+
 ## 2026-11-26 — PR: claude/sb-settings (SET) — a gear-icon Settings window: the settings that hold from bridge to bridge in one window, nine groups   [display and layout only]
 - **Request (engineer, 2026-11-26):** a gear button in the header opens a Settings window (approved mockup): the owner (DOT) at the top, nine groups as left tabs (top tabs at ≤ 700 px), footer Reset to owner defaults / Cancel / Save; the inputs of the engineer's list move there; "Borderline" items stay on their tab and also show in the window.
 - **Where:** new `apps/steel-bridge/ui/settings.js` (`window.SBDSettings`; loaded after `ui/tips.js`). `index.html`: anchor `/* SET (2026-11-26): an input moved to the Settings window` (helpers `SET`, `setOpen`, `tabOfS`; `icO` passes `tabOf: tabOfS`); `markErrors()` counts with `tabOfS` and ends `if (SET()) SET().sync(v.errors);`; `gotoErr()` starts `if (SET() && SET().goErr(e)) return;`; `panes()` `ad:` and `drawInputs()` wire: `ui.itab === 'ad'` → `ui.itab === 'ad' || setOpen()`; before `drawInputs(); calc();` the `SET().init({ redraw, mark, revert })` block.
@@ -12245,6 +12346,27 @@ None.
 - **How verified:** `tests/engine/sb-report-governing.test.mjs` (new, 3 tests: the rule; the report in both modes with 0 unresolved links; the governing line's bundle equal to the line computed on its own), `tests/smoke/steel-bridge-report-governing.mjs` (new), engine hashes on main and on this branch (see the PR), the steel engine tests and smokes, the engine suite.
 - **Decisions (pending engineer review):** SBGL-D1: the Report only; the output tabs keep showing the design line (an "Automatic = governing line" choice for the tabs would add a saved field and change what old projects show, so it is left for the engineer). SBGL-D2: the governing line is chosen on the D/C columns of the Summary (rating factors left out), the same rule as the PS app's. SBGL-D3: the setting is a new field `full` in the existing `sbd2.ui` report object (no existing setting had this meaning). SBGL-D4: the report stays one girder type per report (the Report tab's "Selected girder"); each type is printed on its own governing line.
 
+## 2026-11-27 — PR: claude/sb-ss-statics (PR #1741: https://github.com/mlococo88/All-Structural/pull/1741) (SSIL) — simple spans: live-load influence lines by statics, and one vehicle sweep for every stiffness of the same spans   [§4: results move ≤ 7.5e-9 relative; some governing stations move to their mirror station]
+- **Request (engineer, 2026-11-26, "Yes, build it for review"; §4: not merged without the engineer's approval).** Speed of simple-span analyses and Auto design runs.
+- **Where / Before / After:**
+  - `engine/analysis.js` `analyzeGirder()`: the finishing-machine model `mFM` and the live-load base model `base`. Anchor `simple: !cont, ilStatics: !cont,`. Before: `…, hStep: 2, simple: !cont,`; after: `…, hStep: 2, simple: !cont, ilStatics: !cont,` (both models). Simple spans now ask shared/moving-load.js for statics influence lines (shared-moving-load SSIL); continuous girders are unchanged.
+  - `engine/autodesign.js` `liveLoad()`, anchor `/* SSIL (2026-11-26): a simple-span model with statics influence lines`. Before: `analyze: (m, o) => { if (approx) { … if (!cache.has(k)) { const ek = key(m); if (!X.has(ek)) X.set(ek, ML0.analyze(m, o)); cache.set(k, X.get(ek)); } return cache.get(k); } const k = key(m); if (!X.has(k)) X.set(k, ML0.analyze(m, o)); return X.get(k); }`. After: both paths go through `exact(m, o)`: the run kept under its exact key as before; for `m.simple && m.ilStatics` the first run of a model is also kept under `ssKey(m)` (the model with every `segs[].I` set to null) and handed to the next model with the same key as `opt.reuse`, so the vehicle sweep runs once per span layout and mesh.
+  - `lruRuns()`: `big = k => k.charAt(0) === '{' || k.startsWith('ss|')` (the kept 'ss|' runs count against the store's limit like the other runs).
+- **Problem:** in a simple span the influence lines do not depend on EI, but every stiffness tried by Auto design re-ran the stiffness solve and the whole vehicle sweep.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 4.4 (classical statics of a statically determinate simple span is an acceptable method of analysis); loads unchanged: Arts. 3.6.1.2, 3.6.1.3, 3.6.2.1, 3.6.1.4 (fatigue truck).
+- **Check case (hand):** one simple span L = 120 ft, HL-93 per lane, IM 1.33 on the truck, DF 1. M at 60 ft: ordinates x/2 for x ≤ 60 ft: truck 32 kip at 60 ft (30.0), 32 kip at 74 ft (23.0), 8 kip at 46 ft (23.0): 32(30) + 32(23) + 8(23) = 1,880 kip-ft × 1.33 = 2,500.4; lane 0.64(120)²/8 = 1,152 → 3,652.4 kip-ft. Before 3,652.3999986625, after 3,652.4000000000. V at 0+: 32(1.000) + 32(106/120) + 8(92/120) = 66.400 kip × 1.33 = 88.312; lane 0.64(120)/2 = 38.4 → 126.712 kip. Before 126.7119999331, after 126.7120000000. Influence ordinate of M at 60 ft for a load at 74 ft: (120 − 74)(60)/120 = 23.0; before 22.999999993322, after 23.000000000000.
+- **How verified:**
+  - Steel hash script (sha-256 of the full results, numbers to 17 digits, −0, NaN, ±Infinity distinct), main + MLSP vs this branch: 69 cases; 60 byte-identical (every continuous girder, newProject, the recorded parity designs, the Refine / New / Check / type Auto design runs, jointRun, 13 continuous moving-load runs); the 9 simple-span cases differ (analyzeGirder of the simple built-in and seed 3, evaluate screen and full of both, the HL-93 and fatigue simple moving-load runs, the Refine run on the simple built-in).
+  - Full-result comparison of the simple-span cases (built-in 110/140/110 ft set to simple, seed 3, one span 120 ft; analyzeGirder, evaluate full, one Refine run): 1,145 numeric quantities differ. Every computed force, stress and ratio moves by at most 7.45e-9 relative (moving-load envelopes, e.g. one span 120 ft, fatigue V⁻ at node 35 −7.611722278894 → −7.611722222222 kip; check ratios ≤ 2.6e-9, e.g. flexure gov ratio 0.8901845156 → 0.8901845166).
+  - Where two stations tie by symmetry within a span, the round-off decides which is reported, so some governing stations move to their mirror station: the Fatigue details' rows at x = 61 → 49 ft (span 1, centre 55 ft) and 186 → 174 ft (span 2, centre 180 ft), with the permanent-load values at that station (built-in: M_DC1 2,133.2 → 2,130.5 kip-ft, f_DC1 16.968 → 16.946 ksi; seed 3: M_DC1 2,161.9 → 2,165.6 kip-ft); the GS17 fatigue governing location x = 186 → 174 ft; the weld FW3 governing location Abut. 2 → Abut. 1 (top); the "Largest LL+IM moment" step at 303 ↔ 307 ft (span 3), 53 ↔ 57 ft, 62 → 58 ft. The fatigue stress ranges and their ratios at those details move by ≤ 1e-8 relative only.
+  - `node tests/engine/run.mjs simple-span` (2 new tests: statics lines = stiffness lines to 1e-8 on 1 and 3 simple spans, the hand check to 1e-12, the flag ignored on continuous spans; opt.reuse = a fresh run for another stiffness, bit for bit, and not taken for other spans, without the flag or for continuous spans); `node tests/engine/run.mjs moving-load` (the 35 recorded cases do not set the flag: identical); the gated full engine suite.
+  - `tests/engine/steel-skewv-defl.test.mjs` pinned the stiffness-solve values of a made-up 120 ft simple span (30° skew) to 1e-12; re-pinned to the statics values (before → after): V_LL+IM at the support 128.72492408473096 → 128.72492405824866, at L/4 87.33773569514163 → 87.3377357403857, at L/2 50.82679943643287 → 50.82679935982619 kip; fatigue range at L/4 40.913745897091026 → 40.91374590246844; tapered V at L/4 83.12972340536 → 83.12972344842416, tapered fatigue range at L/4 38.942484057227006 → 38.94248406234533 (≤ 1.6e-9 relative).
+  - Time, one Refine run of the built-in project set to simple spans (CPU, 2 runs each, machine under load): 33.0 / 31.2 s → 28.8 / 28.4 s (about −9 to −13 %).
+- **Other copies:** none.
+
+### Merge with #1730 (2026-12-01, tests only)
+`tests/engine/sb-ridot-curb.test.mjs` (#1730, merged before this PR), the hand check of the exterior line G1 on a 56 ft simple span: the governing positive moment station `close(Rx.x[ix], 30, 'x')` -> 30 ft or its mirror 26 ft (56 − 30). With the influence lines by statics the two stations tie exactly, and the stiffness solve's round-off had picked 30 (the mirror-station effect listed in this PR). Every other value of the check (M_HL93 per lane 1,226.96 kip-ft, M_LL+IM 546.874, case 2 469.154, M_u 1,735.13 and 1,892.35 kip-ft) passes unchanged at the station picked. No app code change.
+
 ## 2026-11-28 — PR: claude/pdf-bookmarks (PDFBM) — Report: "Add bookmarks to a saved PDF…" (shared/pdf-bookmarks.js)   [display only]
 - **Request (engineer, 2026-11-28):** bookmarks in the saved PDF of the report (the Chrome / Edge "Save as PDF" has none in Bluebeam). See `fixlog/shared-pdf-bookmarks.md` for the shared file, the two libraries (pdf.js 3.11.174 cdnjs, pdf-lib 1.17.1 unpkg; approved 2026-11-28, loaded on first use) and the check case.
 - **Where:** `index.html` script list. Anchor: `'../../shared/report-review.js',   // 2026-11-23: the Report review tools`. **After** it: `'../../shared/pdf-bookmarks.js',   // PDFBM (2026-11-28): …`.
@@ -12270,6 +12392,85 @@ None.
 - **Differences from the PS note (#1751):** no span in the head (a steel girder line is worked over every span in each section); the line name links to the tab with that line chosen; every line with the worst value is named ("G2, G4"); the ratio of a type on one line is not given (its governing ratio is in the Summary section); the report of before names the line chosen above the tab and the lines not checked (PS: the line only).
 - **Decisions (pending engineer review):** SBGN-D1: in the report of before (the box ticked) the note names the line worked and says the type's other lines are not checked (the governing line is not known there: the other lines are not run). SBGN-D2: the every-girder report (scope "Every girder") gets no note: each of its columns and subsections already names its girder line. SBGN-D3: one note per section, under its heading (as the PS report); the check subsections get none (the section note has one clause per check). SBGN-D4: the line link changes the line chosen above the tab (as the Summary tab's links do).
 - **Other copies:** the PS Bridge report's `gnNote` (apps/ps-bridge/report/builders.js, #1751) has the same sentence forms.
+
+## 2026-11-30 — PR: claude/sb-plate-rule (SBPR) — one plate-girder rule for a girder line with no plate girder of its own (engineer decision 2026-11-30, option A)   [CALCULATION CHANGE: the LL deflection (N4 bridge stiffness) of projects saved before girder types whose exterior plate girder has a set line; the camber of such a line; the Drawings / 3D plates of it]
+Basis: AASHTO LRFD 10th Ed. (2024) Art. 2.5.2.6.2 (live-load deflection, all girders deflecting equally: the bridge stiffness is the sum over the girder lines, each with its own section; N4, 2026-11-23). The rule below decides which section a line with no plate girder of its own contributes. No formula, factor, unit or code reference changed.
+
+- **Problem (investigation 2026-11-30, raised on PR #1731 BEFF-2):** a line with no plate girder of its own (every line but the girders' own in a project saved before girder types, `girders[i].lines` absent) took its plates from two different rules:
+  - `engine/analysis.js plateOfLine` / `engine/drawings.js plateGirderOf` (N4 bridge stiffness, Deflection tab and Report camber of every girder, Drawings, sheets, DXF, 3D view): step 3 "the first plate girder of the line's position" looked only at plate girders **without a set line**. When the exterior plate girder had a set line (G1), G5 fell through to step 4, the first plate girder (the interior one); with the exterior plate girder listed first, the interior lines G3 and G4 took the **exterior** plates.
+  - `ui/handoffs.js lines()` (superReactions): the first plate girder of the line's position, set line or not (G5: the exterior plate girder).
+  - The written rules (SB2-DW1 2026-10-30, sbd-handoffs 2026-11-01, N4 simplification 3, the plateOfLine comment) and the engineer's N4 check case 1 (Exterior type on G1 and G5) all say "the first of the line's position". Only the DFG entry (2026-11-09) described the narrower code.
+- **Engineer decision 2026-11-30 (option A):** an unassigned girder line takes the FIRST plate girder of its position (exterior for G1 and G_n, interior otherwise), everywhere, with one rule in the code.
+- **Where / before / after:**
+  - `apps/steel-bridge/engine/analysis.js`, `function plateOfLine(P, j, nb)`, anchor `k = G.findIndex(g =>`:
+    - Before: `k = G.findIndex(g => !Number.isInteger(g.line) && (g.position === 'exterior') === ext); return k >= 0 ? k : 0;`
+    - After: `k = G.findIndex(g => (g.position === 'exterior') === ext); return k >= 0 ? k : 0;` (comment above the function extended).
+  - `apps/steel-bridge/engine/drawings.js`, `function plateGirderOf(P, i, nb)`, anchor `j = G.findIndex(g => !Number.isInteger(g.line)`:
+    - Before: `j = G.findIndex(g => !Number.isInteger(g.line) && (g.position === 'exterior') === ext); if (j >= 0) return j;`
+    - After: `j = G.findIndex(g => (g.position === 'exterior') === ext); if (j >= 0) return j;`
+  - `apps/steel-bridge/ui/handoffs.js`, `function lines(P)`, anchor `const pos = ext0(j, nb) ? 'exterior' : 'interior'`:
+    - Before: `const pos = ext0(j, nb) ? 'exterior' : 'interior', src = P.girders.findIndex(g => (g.position || 'interior') === pos), si = src >= 0 ? src : 0;` … `samePos: src >= 0`
+    - After: `const pos = ext0(j, nb) ? 'exterior' : 'interior', si = AN().plateOfLine(P, j, nb), samePos = (P.girders[si].position === 'exterior') === (pos === 'exterior');` … `samePos`
+    - The same girder as before in every case (in the fallback, plateOfLine's steps 1 and 2 cannot match: a line in a type's `lines` or a girder's own line is handled earlier in lines()), so the hand-off payloads are unchanged.
+- **Check case (hand), recorded project "builtin" (AASHTO; tests/engine/ad-fixture.mjs sbd2FromPL): 3 spans 110-140-110 ft, 5 girders at 9.5 ft, plate girders G2 interior (line G2, b_eff 114 in) and G1 exterior (line G1, b_eff 96 in), the same plates; no girder types assigned.** Span 2, x = 180 ft, short-term composite I_n: G2 112,193 in⁴, G1 107,871 in⁴.
+  - Before: G5 on G2: I_avg = (1 × 107,871 + 4 × 112,193)/5 = 111,329 in⁴; Δ_LL span 2 = **0.6968 in** (L/800 = 2.100 in, ratio 0.3318).
+  - After: G5 on G1: I_avg = (2 × 107,871 + 3 × 112,193)/5 = 110,464 in⁴; Δ_LL = 0.6968 × 111,329/110,464 = **0.7023 in** (ratio 0.3344). Spans 1 and 3: 0.5114 → 0.5154 in. The same for G1 and G2 (one bridge stiffness). Moments, shears and reactions unchanged.
+  - G5's camber (Deflection tab, Report "Camber of every girder"), midspans: 1.3465 / 1.7264 / 1.3465 → 1.3607 / 1.7447 / 1.3607 in (G5 with G1's b_eff 96 in instead of G2's 114 in; the wet deck part 1.0533 in at span 2 unchanged).
+- **Reversed order (made-up, old format):** GE exterior on G1 listed first, G1 interior on G2: before G3 and G4 took GE's plates (I_avg 4 × GE + 1 × G1), Δ_LL span 2 0.7227 in; after G3 and G4 take G1 (2 × GE + 3 × G1), 0.7114 in. Camber at span 2 midspan G3 1.8537 → 1.8418 in, G4 1.9134 → 1.8986 in.
+- **Recorded projects that change** (all 20 of tests/projects/sbd2-*, as sbd2FromPL builds them; G5 G2 → G1; Δ_LL span 2 of G1/G2 before → after; G5 camber at span 2 midspan before → after): builtin and builtin28 AASHTO / CTDOT 0.6968 → 0.7023 in; RIDOT / MassDOT 0.7419 → 0.7476 in; curb as builtin; util AASHTO / CTDOT 0.6856 → 0.6908, RIDOT / MassDOT 0.7304 → 0.7358 in; xsA AASHTO / CTDOT 0.5465 → 0.5508, RIDOT / MassDOT 0.5819 → 0.5863 in. G5 camber e.g. builtin AASHTO 1.7264 → 1.7447, xsA AASHTO 2.1208 → 2.1598 in. Unchanged: the built-in `defaultProject()` (one plate girder), `newProject()` and every project whose lines all have a girder type.
+- **With PR #1731 (BEFF-2) merged too:** BEFF-2 gives a line with no type its own tributary b_eff; the remaining effect of this change is the plates only. In the recorded projects both plate girders have the same plates, so this change alone then changes no LL deflection or camber (measured on #1731 + this branch: identical); a project with different exterior plates still changes (N4 stepped test case: Δ_LL span 2 0.7804 → 0.7525 in).
+- **Tests updated deliberately:**
+  - tests/engine/steel-skewv-defl.test.mjs (N4 stepped plates): types `[[1, [0]], [0, [1, 2, 3, 4]]]` → `[[1, [0, 4]], [0, [1, 2, 3]]]`; I_avg = (1 × I_GE + 4 × I_G1)/5 → (2 × I_GE + 3 × I_G1)/5; Δ_LL `[0.532611, 0.776007, 0.533607]` → `[0.515256, 0.752547, 0.517091]` in; plateOfLine = plateGirderOf = lines() pinned per line.
+  - tests/engine/deflection-tab.test.mjs (DFG): "two plate girders" camber at span 2 midspan G1…G5 pinned: 1.709, 1.899, 1.842, 1.899, **1.709** in (G5 was 1.691 in); G5 takes GE (b_eff 96 in). Built-in unchanged 1.691, 1.899, 1.842, 1.899, 1.691 in.
+  - tests/engine/handoffs.test.mjs: new test, lines() borrows plateOfLine and it is the girder of the search before (four layouts).
+- **How verified:** every recorded project, the built-in, newProject and three made-up layouts run on main and on this branch (Node, tests' harness): `lines()` output and the superReactions payload (SHA-256 without timestamps) identical in all 25; the changes above are the only ones in Δ_LL and camber.
+- **Other copies:** `plateOfLine` and `plateGirderOf` are the same rule (keep in step); `ui/deflection.js plateOf` calls `plateGirderOf`.
+- **Open items:** `engine/lga.js exportCalc` `typeOfLine` gives a line with no girder type the FIRST type (index 0), with a notice ("the plates of the first type are written for them"): a fourth rule, left as it is (raised in the PR, for the engineer).
+
+### Merge with #1731 and #1741 (2026-12-01, tests only)
+- `deflection-tab.test.mjs`, the built-in project (one type on G2; G1 and G5 have none): camber span 2 at 0.5L on G1 / G5 1.691 -> 1.709 in. Cause: #1731's BEFF-2, an untyped line takes its own b_eff (96 in, not the type's 114 in). Checked: with the type's Override b_eff ticked (114 in on every line) the merged tree gives 1.691 again. Both cases of the test now read '1.709, 1.899, 1.842, 1.899, 1.709'.
+- `steel-skewv-defl.test.mjs`, stepped plates: this PR's expectations hold on the combined tree (G5 on GE's plates, and its own b_eff 96 in = GE's on G1): types [[1, [0, 4]], [0, [1, 2, 3]]], Δ_LL [0.515256, 0.752547, 0.517091]. #1731's `STEPPED_LLD` (G5 on G1's plates at 96 in: [0.53606, 0.780437, 0.537066]) is set to these values and used in the assertion.
+- `handoffs.test.mjs`, `sb-beff.test.mjs`: pass unchanged. No app code change.
+
+## 2026-11-30 — PR: claude/sb-beff-calc (PR #1731: https://github.com/mlococo88/All-Structural/pull/1731) (BEFF-2, engineer's answer) — a girder line with no girder type takes its OWN b_eff, not the borrowed type's design-line b_eff   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Engineer's answer (2026-11-30):** BEFF-2: a girder line with no girder type of its own uses its own tributary-width b_eff, not the b_eff of the type whose plates it borrows (on that type's design line). The borrowed plates are unchanged.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.6.1 (checked in the 10th Ed. PDF; paraphrased): for section stiffness in the analysis and for flexural resistance the effective flange width may be taken as the tributary width across the member, i.e. half the distance to the adjacent girder on each side, or half that distance plus the full overhang; for live-load deflection Art. 2.5.2.6.2 applies (the app's average bridge stiffness, N4).
+- **Where a line borrows a type** (plateOfLine / SBDDrawings.plateGirderOf: the type assigned to the line, else the girder whose line it is, else the first girder of the line's position without a set line, else the first girder): the 2.5.2.6.2 average live-load stiffness of every analysis, and the Deflection tab's run of that line (LL deflection and the dead-load deflections / camber of the line). The Summary, the Report and the check tabs do not check a line with no type (unchanged).
+- **1. `apps/steel-bridge/engine/analysis.js`, `bridgeEI()`** (anchor `const by = new Map(), bk = new Map(); for (let j = 0; j < nb; j++)`):
+  - Before:
+    ```js
+    const tl = k => (MD && MD.typeLines ? MD.typeLines(P, k) : []);
+    const by = new Map(), bk = new Map(); for (let j = 0; j < nb; j++) { const k = plateOfLine(P, j, nb), b = tl(k).includes(j) ? bOf(P.girders[k], j) : bOf(P.girders[k]), key = k + '|' + b;
+    ```
+  - After:
+    ```js
+    const by = new Map(), bk = new Map(); for (let j = 0; j < nb; j++) { const k = plateOfLine(P, j, nb), b = bOf(P.girders[k], j), key = k + '|' + b;
+    ```
+    (`bOf(q, j)` = `SBDModel.beffOf(P, q, j)`: line j's tributary width, or the type's entered value when Override b_eff is ticked.)
+- **2. `apps/steel-bridge/ui/deflection.js`, `lineRun()`** (anchor `const Q = JSON.parse(JSON.stringify(P)), MD = window.SBDModel;`):
+  - Before: `if (MD && MD.beffOf && !MD.typeLines(P, pg).includes(j)) { Q.girders[pg].beff = MD.beffOf(P, g); Q.girders[pg].beffOv = true; }`
+  - After: `if (MD && MD.beffOvOf && !MD.typeLines(P, pg).includes(j)) Q.girders[pg].beffOv = MD.beffOvOf(P, g);` In the copy the type's line is j, so `beffOf` gives line j's own width (or the entered value with Override). The flag is written as P reads it so that the copy judges it as P does; pinning line j's width on the copied type (the alternative) would also have put that width on the type's own lines in the copy's 2.5.2.6.2 average. Checked: the Deflection tab's run of G3 has the same I_avg as the type's own analysis.
+  - The note above the tab (anchor `has no plate girder of its own`): b_eff = `beffOf(P, g, j)`, "(its own tributary width, 4.6.2.6.1: Gj is not a line of the type, so it takes the type's plates but its own b_eff, engineer's decision BEFF-2, 2026-11-30)", link to the worked b_eff of line j; the closing sentence now says the plates may differ (was: the b_eff differs).
+- **3. Show the work (§6), `apps/steel-bridge/index.html` `beffCard(gi)`:** the Selected type card also works the b_eff of each line with no type that takes the type's plates (`M.unassigned(P)` filtered by `SBDDrawings.plateGirderOf(P, j, nb) === gi`), list items `beff-G<j>` (the target of the Deflection tab's link), under "Line(s) with no girder type that take(s) the plates of …".
+- **Decision (pending engineer review):** when the borrowed type has Override b_eff ticked, the line takes the type's entered value (an explicit engineer input), not its tributary width — `beffOf` returns the entered value for every line of an overridden type, borrowed lines included.
+- **Hand check (`tests/engine/sb-beff.test.mjs`, BEFF-2):** newProject (3 spans 110-140-110 ft, the default plates), bays 9.5 / 7.0 / 7.0 / 9.5 ft, overhangs 3.25 ft; the interior type on G2 and G4 only, so G3 has no type and takes the interior plates.
+  - b_eff of G3: before 12(9.5 + 7.0)/2 = 99 in (the interior type on G2); after 12(7.0 + 7.0)/2 = **84 in**.
+  - G3 composite section, positive region x = 180 ft (16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom; A_s = 63.75 in², ȳ_s = 28.213 in, I_s = 37,471.8 in⁴; t_s = 8 in, haunch 2 in, deck centroid 67.875 in above the bottom; n = 6.798): A_d = b_eff t_s / n = 116.51 → 98.86 in²; ȳ = 53.849 → 52.326 in; I_n = 102,910.5 → 98,966.2 in⁴.
+  - SA3 LL deflection (2.5.2.6.2, all lines the same), span 2: I_avg = (2 I_ext + 3 I_int)/5 = (2(102,183.2) + 3(102,910.5))/5 = 102,619.6 → (2(102,183.2) + 2(102,910.5) + 98,966.2)/5 = 101,830.7 in⁴; Δ_LL = 0.7254 → 0.7311 in (∝ 1/I_avg: 0.7254 × 102,619.6/101,830.7 = 0.7310); limit L/800 = 140(12)/800 = 2.100 in; D/C 0.3454 → **0.3481** (pass → pass). The same on every line.
+  - G3 dead-load deflections at x = 180 ft (Deflection tab, 3n section): DC2 0.1045 → 0.1096 in, DW 0.1192 → 0.1251 in.
+  - Override ticked on the interior type at 99 in: G3 takes 99 in, giving exactly the "before" values above (the test pins them).
+- **Designs that change** (SA3 LL deflection D/C, max per span; no verdict changes; every other check unchanged because a line with no type is not checked):
+  - defaultProject (the built-in; one type, on G2): G1 and G5 have no type, 114 → 96 in each; D/C 0.3102 / 0.3336 / 0.3102 → 0.3150 / 0.3388 / 0.3150.
+  - The 20 recorded projects (builtin, builtin28, curb, util, xsA × AASHTO, RIDOT, MassDOT, CTDOT; two plate girders with set lines and no type lines): G3 and G4 take the interior plates at 114 in both before and after (no change); G5 takes the interior plates (the plateOfLine fallback: both girders have a set line) at 114 → 96 in. D/C span 2: builtin/builtin28/curb AASHTO & CTDOT 0.3318 → 0.3344; RIDOT & MassDOT 0.3533 → 0.3560; util AASHTO & CTDOT 0.3265 → 0.3290, RIDOT & MassDOT 0.3478 → 0.3504; xsA AASHTO & CTDOT 0.2603 → 0.2623, RIDOT & MassDOT 0.3464 → 0.3490 (spans 1 and 3 likewise, +0.002 to +0.003).
+  - newProject (a type on every line) and any project with a type on every line: no change.
+- **Raised, not changed:** in the 20 recorded projects G5 (an exterior line) borrows the INTERIOR plates, because plateOfLine's position rule only looks at girders without a set line; the Bridge Suite hand-off (`ui/handoffs.js` `lines()`) matches the position regardless. Not touched here (a plate rule, not b_eff).
+- **Tests:** `sb-beff.test.mjs` new test "BEFF-2 (2026-11-30)" (the hand check, the Deflection tab run, Override, defaultProject); the hash proof keeps newProject only (defaultProject now has borrowed lines whose width differs from the override). `steel-skewv-defl.test.mjs`: the one-plate-girder fixture `simple()` ticks Override (114 in on every line, the equal-girder case these tests are about); the built-in project is pinned both ways (Override: the values of before, 0.5118 / 0.7005 / 0.5118 in; calculated: 0.5197 / 0.7114 / 0.5197 in); the stepped-plates project (G5 has no type) 0.532611 / 0.776007 / 0.533607 → 0.53606 / 0.780437 / 0.537066 in, I_avg = (I_GE + 3 I_G1 + I_G1 at 96 in)/5. `deflection-tab.test.mjs`: its reference copy of a borrowed line writes the flag as `lineRun` does. `analysis.test.mjs` "parity with GirderDetail's functions: the built-in project": Override ticked (GirderDetail's one b_eff, 114 in, on every line; calculated, the LL deflection differs from GirderDetail's by 1.6 %). `sb-report-allgirder.test.mjs` "Display only…": the built-in example's SA3 ratio 0.334 → 0.3388. Smoke `steel-bridge-beff.mjs` part 6: the Interior card works G3 at 84.00 in; the Deflection tab's G3 note (84.0 in, its own) links to it.
+- **Saved data (§5):** no key or format change.
+- **Other copies:** none.
+
+### Tests added 2026-12-01 (merge of the calculation PRs)
+- `tests/engine/sb-beff.test.mjs`, new test "unequal bays 9 / 9.5 ft …" (the list-input smoke's custom bridge: newProject, spans 110 / 140 / 110 ft, bays 9 / 9.5 / 9 / 9.5 ft, skews 10°): G2 b_eff 12 (9 + 9.5) / 2 = 111 in calculated vs the stored 114 in with Override; Interior segment 1 plastic NA y_p 61.821 (Override = before) → 61.770 in; live-load deflection span 2 0.7114 → 0.7150 in, Δ_LL / Δ_lim (L/800 = 2.100 in) 0.339 → 0.340.
+- `tests/smoke/list-input.mjs` sbridge: the custom case ticks Override b_eff so it compares with its base; this PR's saved field and display text are left out of the comparison (fixlog/shared-list-input.md, RLI-BEFF).
 
 ## 2026-11-30 — PR: claude/report-pdf-proto (PDFX) — Report: "Save PDF (preview)" (shared/report-pdf.js; PROTOTYPE)   [display only]
 - **Request (engineer, 2026-11-30):** one step to a bookmarked PDF; prototype first, reviewed in Bluebeam before anything replaces Print report.
@@ -12305,6 +12506,34 @@ None.
 - **Saved data (§5):** none (the same path; no key added). **Governing provision:** none changed (display; the input and its use are #1730's, RIDOT BDM 3.4.1.1.1).
 - **Check case:** smokes steel-bridge-settings, -tips, -loads-segdc1, -wiring; `node tests/engine/run.mjs sb-ridot-curb`; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: tests/sb-rating-vehicles-race (SBRVR) — tests/smoke/steel-bridge-rating-vehicles.mjs: the Calculate click is checked and made in one step (test only; no app change)
+- **Problem:** on a GitHub Actions runner (main push run 46639580837, eacb9f92) the smoke failed with `page.click: Timeout 30000ms exceeded ... #rt_calc ... element is not visible`. In `calc`, `if (await p.locator('#rt_calc').isVisible()) await p.click('#rt_calc')` checks and clicks in two steps. The Rating tab can redraw between them (`host.innerHTML`), and the new button sits in the "out of date" alert, which is hidden once the results are current. Playwright then waits for a button that stays hidden. It passes in the container (no redraw in between).
+- **Change (`tests/smoke/steel-bridge-rating-vehicles.mjs`, `calc`):** anchor `const calc = async p => {`.
+  - Before: `if (await p.locator('#rt_calc').isVisible()) await p.click('#rt_calc');`
+  - After: `await p.evaluate(() => { const b = document.getElementById('rt_calc'); if (b && b.offsetParent) b.click(); });` (the same "click Calculate when it is shown", made atomically in the page; the button's own click handler runs). Everything the smoke checks is unchanged.
+- **Governing provision:** none (test only). **Saved data (§5):** none.
+- **How verified:** `node tests/smoke/steel-bridge-rating-vehicles.mjs` on the branch: all passed; CI on the PR.
+- **Open items:** none.
+
+## 2026-12-01 — PR: steel-ductility-mu (DUCT) — Flexure: where the ductility check GS5 governs, the location shown is the largest moment check, not the first station of the span (display only)
+- **Report (engineer, 2026-12-01):** "When there is a ductility check failure (Art. 6.10.7.3, D_p ≤ 0.42 D_t), the moment check isn't complete; the M_u shown is not correct."
+- **Cause:** GS5's ratio D_p/0.42D_t depends on the plates and deck only, so it is the same number at every location of a prismatic segment. When it governs, every "governing location" choice kept the FIRST of the equal ratios: the first station of the span (x = 0.01 ft at a bearing, M_u ≈ 0) or of the segment. The Flexure tab opens that location, so its checks and worked steps show GS6 with M_u = 2.5 kip-ft (ratio 0.0002) instead of the midspan moment. The engine's values are right; only the location chosen to show them was wrong.
+- **Change:**
+  - `apps/steel-bridge/engine/flexure.js`, after anchor `function govern(checks) {`: new `lsOf(id)` and `rowCmp(a, b, pick)` (exported on `window.SBDFlexure`): the two locations' ratios in use, sorted from the largest and compared item by item; without `pick`, first the checks of the governing check's limit state (Strength I GS5–GS10, Service II GS12–GS13, proportions GS1–GS4/GS22, as `FLEX_CLS`), then every check. A tie at a ratio that is not finite (NaN or ∞, SB2-R2) returns 0 (left as before: the first location).
+  - `girder()`, before: `const gov = rows.reduce((b, r) => (r.gov && (!b || gr(r.gov) > gr(b.gov)) ? r : b), null);` after: `... (!b || gr(r.gov) > gr(b.gov) || (gr(r.gov) === gr(b.gov) && rowCmp(r, b) > 0)) ...` (the Flexure tab selects this location).
+  - `apps/steel-bridge/report/builders.js` `flex()`, governing location of each span and region, before: `if (!b || r.gov.ratio > b.gov.ratio) best.set(k, r);` after: `if (!b || r.gov.ratio > b.gov.ratio || (r.gov.ratio === b.gov.ratio && window.SBDFlexure.rowCmp(r, b) > 0)) best.set(k, r);`. `flexCats()` (Executive summary categories): new `inC(k, c)`; a tie that is not the Flexure section's governing location goes to `rowCmp(r, b.r, q => inC(k, q)) > 0`.
+  - `apps/steel-bridge/report/summary.js` `flexCell()`, before: `if (!best || gr(k.ratio) > gr(best.k.ratio)) best = { r, i, k };` after: `... || (gr(k.ratio) === gr(best.k.ratio) && W().SBDFlexure.rowCmp(r, best.r, q => FLEX_CLS(q.id) === c.id) > 0)) ...`.
+- **Governing provision:** none changed. AASHTO LRFD 10th Ed. Eq. 6.10.7.3-1 (GS5), Eqs. 6.10.7.1.1-2, 6.10.7.1.2-1/-2 (GS6) as before; no formula, factor, ratio, demand or capacity changes, only which of several locations with the same governing ratio is shown and linked.
+- **Check case (made-up bridge: the built-in example with its positive-moment segments 0–88, 128–232, 272–360 ft given D = 42 in and a 22 × 3 in bottom flange; compact):**
+  D_t = 8 + 2 + 0.75 + 42 + 3 = 55.75 in; D_p = 24.625 in; GS5: 24.625 ≤ 0.42(55.75) = 23.415 in, NG, ratio 1.052 at every positive-moment location.
+  At x = 43.00 ft: M_u = 1.25(1112.25) + 1.25(191.35) + 1.50(158.49) + 1.75(1894.12) = 5181.94 kip-ft (the Analysis tab's factored Strength I M_u,max there: 5181.94);
+  M_n = M_p(1.07 − 0.7D_p/D_t) = 15341.45(1.07 − 0.7(24.625/55.75)) = 11671.95 kip-ft; GS6 5181.94/11671.95 = 0.444.
+  Before: span 1 governing location x = 0.01 ft (M_u = 2.45 kip-ft, GS6 0.0002); spans 2, 3: x = 142.00, 282.00 ft (M_u 1662.1, 2127.9); girder, Executive summary and Summary cell: x = 0.01 ft.
+  After: spans 1, 2, 3: x = 43.00, 180.00, 317.00 ft (M_u 5181.9, 4781.8, 5182.9; GS6 0.444, 0.410, 0.444); girder, Executive summary and Summary cell: x = 317.00 ft (GS5 1.052 unchanged).
+- **Tests:** `tests/engine/sb-duct-gov.test.mjs` (the hand check, rowCmp, report and Summary), `tests/smoke/steel-bridge-duct-gov.mjs` (Flexure tab and Summary); both fail on main.
+- **Saved data (§5):** none. **Other copies:** none.
+- **Open items (asked, not changed):** whether GS6 (M_n by Eq. 6.10.7.1.2-2) should still be reported as a resistance check where GS5 fails (C6.10.7.1.2 calibrates Eq. -2 only up to the D_p limit); whether D_t for GS5 should neglect the haunch (C6.10.7.3).
 
 ## 2026-12-01 — PR: claude/lga-unassigned-rule (LGAU) — LGA export: a girder line with no girder type takes the first plate girder of its position (the one rule, SBDAnalysis.plateOfLine)   [CALCULATION CHANGE: the exported .lga file of a project with unassigned lines]
 Basis: engineer decision 2026-11-30 (option A, PR #1755 SBPR): an unassigned girder line takes the FIRST plate girder of its position (exterior for G1 and G_n, interior otherwise), everywhere, with one rule in the code. #1755 left the LGA export as an open item. No formula, factor, unit or code reference changed: the rule decides which girder type's plates, stiffener stations and cross-frame weight the .lga file carries for such a line.

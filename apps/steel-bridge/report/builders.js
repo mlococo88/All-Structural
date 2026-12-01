@@ -64,7 +64,8 @@
      a note where they differ by more than 0.5 in (the Girders & plates tab's typeNotes rule); SBDModel.beffOf where the app has it */
   function beffNote(B) {
     const M = window.SBDModel, P = B.P, g = B.girder, j = lnOf(B); if (!M || !M.tribBeff || !P.xs || !g || !Number.isInteger(j)) return null;
-    const t = M.tribBeff(P.xs, j), b = M.beffOf ? +M.beffOf(P, g) : +g.beff; if (!isFinite(t) || !isFinite(b) || Math.abs(t - b) <= 0.5) return null;
+    if (!M.beffOvOf || !M.beffOvOf(P, g)) return null;   // BEFF merge (2026-11-26): only an entered (Override) b_eff gets the note; calculated, the row says so
+    const t = M.tribBeff(P.xs, j), b = M.beffOf ? +M.beffOf(P, g, j) : +g.beff; if (!isFinite(t) || !isFinite(b) || Math.abs(t - b) <= 0.5) return null;
     return `$b_{eff}$ = ${f(b, 2)} in is used for ${gName(g)} (the value entered for the type); the tributary width of line G${j + 1} is ${f(t, 2)} in (Art. 4.6.2.6.1). The $b_{eff}$ used is ${f(Math.abs(b / t - 1) * 100, 1)} % ${b > t ? 'larger' : 'smaller'} than the tributary width.`;
   }
   /* f_ℓ of a module and where it comes from (engine/framing.js design: entered, else from skew, C6.10.1; paths PR 2026-10-30); the skew
@@ -119,6 +120,16 @@
       ...(c.other.length ? [['Other', `Also named by a worked step: ${c.other.join('; ')}.`]] : [])];
   }
 
+  /* BEFF (2026-11-25): the subsection "Effective flange width" of Project and owner: the b_eff of each cross-section girder line with a
+     type (SBDModel.beffStep, steps beff.G<j>: the tributary width of 4.6.2.6.1, or the type's entered value when Override b_eff is ticked) */
+  function beffSub(P) {
+    const M = window.SBDModel; if (!M || !M.beffStep || !P.xs) return null;
+    const LT = M.lineTypes(P), list = LT.map((t, j) => (t.length ? { ...M.beffStep(P, P.girders[t[0]], j), label: `${gName(P.girders[t[0]])} on line G${j + 1}: ${M.beffStep(P, P.girders[t[0]], j).label.replace(/^Effective flange width b_eff, line G\d+:? ?/, '')}` } : null)).filter(Boolean);
+    if (!list.length) return null;
+    return sub('beff', 'Effective flange width (4.6.2.6.1)', [note(`${ED} Art. 4.6.2.6.1: the tributary width of each girder line (exterior: one-half the spacing to the adjacent girder plus the full overhang; interior: one-half the spacing to the adjacent girder on each side), unless "Override b_eff" is ticked for the girder type (the entered value on every line of the type). Every section that uses $b_{eff}$ takes the value of its girder line from here.`),
+      steps('', [...list, ...(P.studs && P.studs.beffMode === 'bridge' && M.beffBridgeStep ? [M.beffBridgeStep(P, P.girders[0])] : [])])]);   // BEFF-1 (2026-11-26): the studs' bridge-wide b_eff, worked
+  }
+
   /* ---------- 2. project and owner ---------- */
   function proj(B, X) {
     const P = B.P, p = P.project || {}, g = B.girder, M = window.SBDModel, G = M.GRADES, m = P.materials, d = P.deck, AN = window.SBDAnalysis;
@@ -129,8 +140,9 @@
         p.notes ? note(p.notes) : null,
         window.SBDInputCheck ? note(window.SBDInputCheck.NOTE) : null,   // SBINV (engineer rule 2026-11-10: decisions noted in the app and the report)
         kv([['Spans', `${P.spans.lengths.map(L => f(+L, 2)).join(' + ')} ft (${P.spans.continuity === 'simple' || P.spans.lengths.length < 2 ? 'simple spans' : 'continuous'})`],
-          ['Girder reported', `${gName(g)}, ${g.position}; cross-section girder G${line + 1} (dead loads and distribution factors)`], ['$b_{eff}$', `${f(g.beff, 2)} in`], beffNote(B) ? ['$b_{eff}$ and the tributary width', beffNote(B)] : null,
+          ['Girder reported', `${gName(g)}, ${g.position}; cross-section girder G${line + 1} (dead loads and distribution factors)`], ['$b_{eff}$', `${f(M.beffOf ? M.beffOf(P, g, line) : g.beff, 2)} in (line G${line + 1}; ${M.beffOvOf && M.beffOvOf(P, g) ? 'entered, Override b_eff' : 'calculated, the tributary width'})`, M.beffStep ? K('', `beff.G${line + 1}`) : undefined], beffNote(B) ? ['$b_{eff}$ and the tributary width', beffNote(B)] : null,
           ['Design specification', ED], ['Demands', B.src === 'file' ? `hand-off file ${B.plName || ''} (GirderDetail → ST-Girder), where a module takes it (see each section)` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)} (see each section); this project's analysis (Analysis tab) for the rest` : "this project's analysis (Analysis tab)"]].filter(Boolean))]),
+      beffSub(P),   // BEFF (2026-11-25): the b_eff of every girder line, worked; the other sections link here
       sub('m', 'Materials and deck', [kv([['Steel, top / bottom flange, web', `${m.steel.top} / ${m.steel.bot} / ${m.steel.web} ($F_{y}$ = ${G[m.steel.top].Fy} / ${G[m.steel.bot].Fy} / ${G[m.steel.web].Fy} ksi)`], ['$E_{s}$', `${f(m.Es, 0)} ksi`],
         ["$f'_{c}$, $w_{c}$, $K_{1}$", `${f(m.concrete.fc, 2)} ksi, ${f(m.concrete.wc, 3)} kcf, ${f(m.concrete.K1, 2)}`], ['Deck', `${d.composite === false ? 'noncomposite' : 'composite'}; $t_{s}$ = ${f(d.ts, 2)} in, total ${f(d.tdeck, 2)} in, haunch ${f(d.haunch, 2)} in`],
         ['Deck rebar', `top ${f(d.rebar.top.A, 2)} in² at ${f(d.rebar.top.c, 2)} in, bottom ${f(d.rebar.bot.A, 2)} in² at ${f(d.rebar.bot.c, 2)} in; $F_{yr}$ = ${f(m.rebar.Fyr, 0)} ksi`]])]),
@@ -340,8 +352,9 @@
      the Executive summary quoted its ratio without a link) */
   function flexCats(Gr) {
     const out = []; if (!Gr || Gr.err || !Gr.rows) return out;
+    const inC = (k, c) => { const cl = FXC(c.id); return (k === 'strP' || k === 'strN') ? cl === 'str' : cl === k; };   // DUCT: a check of category k
     const cats = [['strP', 'Flexure, Strength I, positive moment (M+)', r => r.pos], ['strN', 'Flexure, Strength I, negative moment (M−)', r => !r.pos], ['svc', 'Flexure, Service II (GS12, GS13)', () => true], ['prop', 'Cross-section proportions (GS1–GS4)', () => true]];
-    cats.forEach(([k, t, inR]) => { let b = null; Gr.rows.forEach(r => { if (!inR(r)) return; r.checks.forEach(c => { if (!(c.inUse && c.na == null && c.ratio !== undefined)) return; const cl = FXC(c.id); if ((k === 'strP' || k === 'strN') ? cl !== 'str' : cl !== k) return; if (!b || grv(c.ratio) > grv(b.c.ratio) || (grv(c.ratio) === grv(b.c.ratio) && r === Gr.gov && c === Gr.gov.gov)) b = { r, c }; }); });   // a tie: the Flexure section's governing location
+    cats.forEach(([k, t, inR]) => { let b = null; Gr.rows.forEach(r => { if (!inR(r)) return; r.checks.forEach(c => { if (!(c.inUse && c.na == null && c.ratio !== undefined)) return; const cl = FXC(c.id); if ((k === 'strP' || k === 'strN') ? cl !== 'str' : cl !== k) return; if (!b || grv(c.ratio) > grv(b.c.ratio) || (grv(c.ratio) === grv(b.c.ratio) && ((r === Gr.gov && c === Gr.gov.gov) || (b.r !== Gr.gov && window.SBDFlexure.rowCmp(r, b.r, q => inC(k, q)) > 0)))) b = { r, c }; }); });   // a tie: the Flexure section's governing location, else (DUCT) the next ratio of the category
       if (b) out.push({ k, t, b }); });
     return out;
   }
@@ -354,7 +367,7 @@
   function flex(B, X) {
     const Gr = B.flex, rows = Gr.rows, sup = B.sup, all = X.detail === 'all', subs = [];
     const grp = r => `${r.pos ? 'pos' : 'neg'}${spanOf(sup, r.x)}`, best = new Map();
-    rows.forEach(r => { if (!r.gov) return; const k = grp(r), b = best.get(k); if (!b || r.gov.ratio > b.gov.ratio) best.set(k, r); });
+    rows.forEach(r => { if (!r.gov) return; const k = grp(r), b = best.get(k); if (!b || r.gov.ratio > b.gov.ratio || (r.gov.ratio === b.gov.ratio && window.SBDFlexure.rowCmp(r, b) > 0)) best.set(k, r); });   // DUCT: a tie, the next ratio
     const govRows = [...best.values()].sort((a, b) => a.x - b.x), scOf = r => 'flex@' + rows.indexOf(r);
     const shown = all ? rows : govRows;
     shown.forEach(r => X.have.set(r, scOf(r)));
@@ -485,7 +498,7 @@
       subs.push(sub('sc', `Shear connectors (6.10.10): ${Sr.zones.length} pitch zones, ${Sr.regions.length} strength regions`, [
         note(window.SBDFatigueUI.SC_ED_TXT),   // F5 (2026-11-23): the stud checks follow the 10th Ed. only
         secLk(X),
-        kv([['Studs', `${f(Sr.d, 3)} × ${f(Sr.h, 2)} in`], ['$Q_{r}$', `${f(Sr.Qr, 2)} kip`, K('sc', 'sc.Qr')], ['$Z_{r}$ (Fatigue I)', `${f(Sr.Zr, 3)} kip`, K('sc', 'sc.ZrI')], ['$b_{eff}$', `${f(Sr.dk.beff, 2)} in (${Sr.beffMode === 'girder' ? "this girder's own" : 'bridge-wide'})`, K('sc', 'sc.beff')]]),
+        kv([['Studs', `${f(Sr.d, 3)} × ${f(Sr.h, 2)} in`], ['$Q_{r}$', `${f(Sr.Qr, 2)} kip`, K('sc', 'sc.Qr')], ['$Z_{r}$ (Fatigue I)', `${f(Sr.Zr, 3)} kip`, K('sc', 'sc.ZrI')], ['$b_{eff}$', `${f(Sr.dk.beff, 2)} in (${Sr.beffMode === 'girder' ? "this girder's own" : 'bridge-wide'})`, window.SBDModel && window.SBDModel.beffStep && B.P.xs && (!X.on || X.on('proj')) ? (Sr.beffMode === 'girder' ? K('', `beff.G${(window.SBDAnalysis ? window.SBDAnalysis.lineOf(B.P, B.girder) : 0) + 1}`) : K('', 'beff.bridge')) : K('sc', 'sc.beff')]]),
         tbl(['Zone', 'Studs', '$V_{f}$ (kip)', 'Limit state', '$V_{sr}$ (kip/in)', '$p_{max}$ (in)', 'SC1'], Sr.zones.map((z, i) => { const a = cc('SC1').items[i] || {}; return [z.name, `${z.nr} @ ${f(z.p, 2)} in`, N(z.Vfr, 1), `Fatigue ${z.fat.lim}`, N(z.Vsr, 3), N(z.preq, 2), R3(a.r, K('sc', `scz${z.i}.ok`))]; })),
         tbl(['Region', 'P (kip)', 'n required', 'n provided', 'SC2'], Sr.regions.map((r, i) => { const a = cc('SC2').items[i] || {}; return [r.name, N(r.P, 1), N(r.nreq, 2), `${r.nprov}${r.lost ? ` − ${r.lost}` : ''}`, R3(a.r, K('sc', `scr${r.i}.ok`))]; })),
         gsteps('SBDFatigueUI:x', 'sc', zrOnce(window.SBDFatigueUI.stepsOf(R, 'sc')), { lazy: all, title: 'Worked steps, shear connectors' })])); }
