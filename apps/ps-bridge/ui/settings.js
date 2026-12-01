@@ -75,6 +75,8 @@
     { k: 'base.loads.llAuto', l: 'Live load moment and shear', b: 'Usually computed, but a bridge with demands from the owner needs them entered.' },
     { k: 'base.loads.dfAuto', l: 'Distribution factors', w: 'with the live load computed', b: 'Usually computed, but a bridge with factors from the owner needs them entered.' }]);
   add('comp', 'Section properties', 'xsec', [{ k: 'base.beffAuto', l: 'Effective flange width b<sub>eff</sub>' }, { k: 'base.haunchInProps', l: 'Haunch in the composite section properties' }]);
+  // HCT (#1739, engineer 2026-11-26: camber tolerance as a Settings input; display only): drawn on the Cross-section tab, card Deck and haunch
+  add('comp', 'Camber and haunch', 'xsec', [{ k: 'base.opt.camTol', l: 'Camber tolerance (± % of the predicted camber)' }]);
   add('deck', 'Deck slab', 'dd', [
     { k: 'base.deck.on', l: 'Deck design', b: 'Some bridges reuse a standard deck, so this may be a switch on each bridge.' },
     { k: 'base.deck.wsFut', l: 'Future wearing surface (deck design)', w: DD }, { k: 'base.deck.xnegAuto', l: 'Negative-moment design section', w: DD },
