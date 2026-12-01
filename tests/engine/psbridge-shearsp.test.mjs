@@ -135,9 +135,23 @@ test('worked steps: the engine\'s values; A_v,min, s_x, s_xe and Eq. 5.7.3.4.2-2
   }
 });
 
+test('PLM (#1777) kept under this copy: RIDOT, a pedestrian load and a utility: every flexure and stress value equals the chain without engine/shear-sp.js', () => {
+  // the copy edits the text of PL's copy of UT's copy; an anchor not found throws, and an edit never touches the PLM terms (mLL X − (mLL − 1) X_PL):
+  // so with SH-SP loaded the RIDOT 1.2 multiplier still applies to HL-93 only (psbridge-plm.test.mjs: M_u 11,179.150 kip-ft, loaded with the app's list)
+  // the PLM test's RIDOT bridge (psbridge-plm.test.mjs bridge('RIDOT', false, true)): a 6 ft sidewalk, PL 75 psf, a 0.10 klf utility, line G2
+  const P = W.PSBModel.newProject(); P.base.owner = 'RIDOT'; P.xs.dl.swL = { w: 6, t: 9 }; P.xs.dl.ped = 75; P.xs.dl.extra = [{ name: 'Gas main', cat: 'UTN', x: 16.5, plf: 0.10 }]; P.design = { g: 2, s: 1 };
+  const inp = W.PSBDesign.inputs(P); assert.ok(inp.pl && inp.pl.w > 0, 'pedestrian load on the line'); assert.ok(inp.ut, 'the utility on the line');
+  const A = W.PSBHoldDown.compute(J(inp)); const sp = W.PSBShearSp; W.PSBShearSp = undefined; let B; try { B = W.PSBHoldDown.compute(J(inp)); } finally { W.PSBShearSp = sp; }
+  assert.ok(A.pl && B.pl, 'the pedestrian load in both'); assert.ok(ck(A, NAME) && !ck(B, NAME), 'the spacing check only with SH-SP');
+  assert.equal(A.MuMid, B.MuMid, 'M_u at midspan'); assert.equal(JSON.stringify(A.grid.map(r => [r.x, r.Mu])), JSON.stringify(B.grid.map(r => [r.x, r.Mu])), 'M_u along the girder');
+  ['Flexure', 'Srv III tens'].forEach(n => { const a = A.checks.find(c => c.n.startsWith(n)), b = B.checks.find(c => c.n.startsWith(n)); if (a || b) assert.equal(a && a.r, b && b.r, n); });
+});
+
 test('with the copies of engine/pl.js and engine/ut.js (a pedestrian load, a utility allowance): the anchors are found and the check is made', () => {
   const fPL = W.PSBPL.engine(), fSP = SP.engine(fPL); assert.notEqual(fSP, fPL); assert.equal(SP.engine(fSP), fSP, 'a copy is not copied again');
-  const fUT = W.PSBUT.engine(fPL); assert.equal(typeof SP.engine(fUT), 'function');
+  // PLM (#1777, 2026-12-01): the app makes the UT copy first and engine/pl.js edits it (PSBHoldDown.compute: PSBUT.run outside PSBPL.run), and
+  // this copy is made of that one (PSBShearSp.run in compute0, inside both); before, this test built UT on PL's copy, the order #1777 reversed
+  const fUP = W.PSBPL.engine(W.PSBUT.engine(W.computeAll)); assert.equal(typeof SP.engine(fUP), 'function');
   const P = next24(W.PSBModel); if (!P.xs.dl) P.xs.dl = W.PSBBridgeDL.defaults(P); P.xs.dl.swL = { w: 6, t: 9 }; P.xs.dl.ped = 75;
   const { i, R } = run(W, P); assert.ok(i.pl && i.pl.w > 0, 'pedestrian load on the line'); assert.ok(R.pl); assert.ok(ck(R, NAME), 'the spacing check with the pedestrian load');
   assert.ok(R.shear.some(r => r.bq.eq === 2));
