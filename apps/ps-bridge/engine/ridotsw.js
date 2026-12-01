@@ -83,12 +83,24 @@
   }
   /* pedAdjust(df, inp): see the header; only an exterior I-girder / bulb tee (not NEXT, not types f / g) with computed factors */
   function pedAdjust(df, inp) {
+    if (df && df.ext && df.nx && df.nx.ext) return pedNext(df);   // NX-1: a NEXT F's exterior stem (lever rule, rigid section: m explicit)
     if (!df || !df.ext || df.isNext || df.fg) return df;
     const de = +inp.loads.de || 0, R1 = df.lever / 1.2, lev = 1.0 * R1, L = lines(inp), rg = rigidPed(L.x, L.g, de, inp.loads.NL);
     const dfmRaw = Math.max(df.eM * df.m2, lev, rg.R), dfvRaw = Math.max(df.eV * df.v2, lev, rg.R);
     let dfm = dfmRaw * df.skM, dfv = dfvRaw * df.skV; const o = df.opt, pol = {};
     if (o && o.extMin && o.int) { if (o.int.dfm > dfm) { dfm = o.int.dfm; pol.M = true; } if (o.int.dfv > dfv) { dfv = o.int.dfv; pol.V = true; } }   // LL-O (a): not less than the interior girder
     return Object.assign({}, df, { dfmRaw, dfvRaw, dfm, dfv, ped: { R1, lever: lev, rigid: rg.R, rigidNL: rg.NL, trials: rg.trials, Xext: rg.Xext, sumX2: rg.sumX2, Nb: rg.Nb, pol, base: { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv } } });
+  }
+  /* pedNext(df) (a NEXT F exterior beam, engine/lldf-next.js NX-1: g_beam = g_ext,stem + g_int,stem): the exterior stem's lever rule (one lane
+     + PL: m = 1.00, R0 the stem's reaction) and rigid section over the 2 N_b stems (n lanes + PL: m of n + 1, NX-1's e and Σx²) with the
+     pedestrian lane; e_M g_M2 (NX-O1's limited d_e,st) and the interior stem unchanged; the beam's lever / rigid1 (fatigue) unchanged */
+  function pedNext(df) {
+    const q = df.nx, lev = 1.0 * q.R0, trials = q.trials.map(t => { const m = mpf(t.NL + 1); return { n: t.NL, m, sumE: t.sumE, r: m * (t.NL / q.Nst + q.Xext * t.sumE / q.sumX2) }; });
+    let rig = 0, rigNL = 0; trials.forEach(t => { if (t.r > rig) { rig = t.r; rigNL = t.n; } });
+    const gMe = Math.max(q.eMg, lev, rig), gVe = Math.max(q.eVg, lev, rig), dfmRaw = gMe + q.gMi, dfvRaw = gVe + q.gVi;
+    let dfm = dfmRaw * df.skM, dfv = dfvRaw * df.skV; const o = df.opt, pol = {};
+    if (o && o.extMin && o.int) { if (o.int.dfm > dfm) { dfm = o.int.dfm; pol.M = true; } if (o.int.dfv > dfv) { dfv = o.int.dfv; pol.V = true; } }
+    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm, dfv, ped: { nx: { eMg: q.eMg, eVg: q.eVg, gMi: q.gMi, gVi: q.gVi, gMe, gVe, deSt: q.deSt, Slev: q.Slev, lever12: q.lever }, R1: q.R0, lever: lev, rigid: rig, rigidNL: rigNL, trials, Xext: q.Xext, sumX2: q.sumX2, Nb: q.Nst, pol, base: { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv } } });
   }
   const fatOf = d => (d.ext ? Math.max(d.lever, d.rigid1 || 0) : d.m1);   // the engine's dfFatAuto (pbd-compute.js), before ÷ 1.2
   /* cases(c, sw): engine/pl.js channels(): the factors of case 2 for the run's computeAll (c: { inp, g, cp, dfm, dfv }) */
@@ -152,7 +164,21 @@
         note: k === 1 ? 'Ignored in case 1: vehicles can mount the sidewalk, so the pedestrian load does not act with them (3.6.1.6).' : 'The line\'s share of the sidewalk load (§ld.pl.w).' });
     });
     const d = C.d2;
-    if (d.ext && !d.isNext && !d.fg) {
+    if (d.ped && d.ped.nx) {   // NX-1: a NEXT F exterior beam, per stem (engine/lldf-next.js): the exterior stem with the pedestrian lane + the interior stem
+      const p = d.ped, x = p.nx, t = p.trials.find(z => z.n === p.rigidNL) || p.trials[0], ref2 = `${A10}Art. 3.6.1.1.2, C3.6.1.1.2; RIDOT BDM 3.4.1.1.2`;
+      add({ id: 'sw.lev1', label: 'Case 2, NEXT F exterior stem: lever rule reaction, one lane (hinge at the first interior stem)', sym: 'R_{lever,st}', eq: '\\frac{g_{lever,st}}{1.2}', sub: `\\frac{${f4(x.lever12)}}{1.2}`, value: p.R1, unit: 'lanes/stem', d: 4, ref: `${A10}Art. 4.6.2.2.2d`,
+        note: `The stem lever rule of NX-1 at d_e,st,2 = d_e,2 − c = ${f3(x.deSt)} ft, S_lev = ${f3(x.Slev)} ft (§ld.nx.lever for case 1).` }, x.lever12 / 1.2);
+      add({ id: 'sw.lev', label: 'Case 2, NEXT F exterior stem: lever rule with the pedestrian load as a second loaded lane', sym: 'g_{lever,2}', eq: 'm_{2}\\,R_{lever,st}', sub: `1.00(${f4(p.R1)})`, value: p.lever, unit: 'lanes/stem', d: 4, ref: ref2,
+        note: 'One vehicle lane and the pedestrian load: two loaded lanes, m = 1.00 (in place of 1.20). The pedestrian load itself is added as w_PL (no m).' }, p.R1);
+      add({ id: 'sw.rig', label: `Case 2, NEXT F exterior stem: rigid section over the 2 N_b stems with the pedestrian load as one more loaded lane (governing: ${p.rigidNL} vehicle lane${p.rigidNL > 1 ? 's' : ''})`, sym: 'g_{rigid,2}', eq: 'm(n + 1)\\left(\\frac{n}{N_{st}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)', sub: `${n(t.m, 2)}\\left(\\frac{${t.n}}{${p.Nb}} + \\frac{${f3(p.Xext)}(${f3(t.sumE)})}{${f2(p.sumX2)}}\\right)`, value: p.rigid, unit: 'lanes/stem', d: 4, ref: `${A10}Eq. C4.6.2.2.2d-1; RIDOT BDM 3.4.1.1.2`,
+        note: `Trials n = 1 to N_L,2 = ${C.NL[1]}: ${p.trials.map(z => `n = ${z.n}: m = ${n(z.m, 2)}, g = ${f4(z.r)}`).join('; ')}. e = X_ext + d_e,st,2 − 5 − 12 j ft (NX-1's stems).` }, t.m * (t.n / p.Nb + p.Xext * t.sumE / p.sumX2));
+      add({ id: 'sw.gMe', label: 'Case 2, NEXT F exterior stem: moment factor', sym: 'g_{M,ext,2}', eq: '\\max(e_{M}g_{M2},\\ g_{lever,2},\\ g_{rigid,2})', sub: `\\max(${f4(x.eMg)}, ${f4(p.lever)}, ${f4(p.rigid)})`, value: x.gMe, unit: 'lanes/stem', d: 4, ref: `${A10}Table 4.6.2.2.2d-1`, note: 'e_M g_M2: NX-1 (m built in), d_e,st limited to −1.0 ft (NX-O1).' }, Math.max(x.eMg, p.lever, p.rigid));
+      add({ id: 'sw.gM2', label: 'Case 2: NEXT F exterior beam moment factor before skew (exterior stem + interior stem)', sym: 'g_{M,2}', eq: 'g_{M,ext,2} + g_{M,int,st}', sub: `${f4(x.gMe)} + ${f4(x.gMi)}`, value: d.dfmRaw, unit: 'lanes', d: 4, ref: `${A10}Table 4.6.2.2.1-1 type (k), per stem (NX-1)` }, x.gMe + x.gMi);
+      add({ id: 'sw.gVe', label: 'Case 2, NEXT F exterior stem: shear factor', sym: 'g_{V,ext,2}', eq: '\\max(e_{V}g_{V2},\\ g_{lever,2},\\ g_{rigid,2})', sub: `\\max(${f4(x.eVg)}, ${f4(p.lever)}, ${f4(p.rigid)})`, value: x.gVe, unit: 'lanes/stem', d: 4, ref: `${A10}Table 4.6.2.2.3b-1` }, Math.max(x.eVg, p.lever, p.rigid));
+      add({ id: 'sw.gV2', label: 'Case 2: NEXT F exterior beam shear factor before skew (exterior stem + interior stem)', sym: 'g_{V,2}', eq: 'g_{V,ext,2} + g_{V,int,st}', sub: `${f4(x.gVe)} + ${f4(x.gVi)}`, value: d.dfvRaw, unit: 'lanes', d: 4 }, x.gVe + x.gVi);
+      add({ id: 'sw.dfm2', label: 'Case 2: moment distribution factor', sym: 'DF_{M,2}', eq: d.int && d.int.dfm > d.skM * d.dfmRaw + 1e-12 ? '\\max(r_{M}g_{M,2},\\ DF_{M,int})' : 'r_{M}\\,g_{M,2}', sub: d.int && d.int.dfm > d.skM * d.dfmRaw + 1e-12 ? `\\max(${f4(d.skM * d.dfmRaw)}, ${f4(d.int.dfm)})` : `${f4(d.skM)}(${f4(d.dfmRaw)})`, value: C.dfm2, unit: 'lanes', d: 4, ref: `${A10}Art. 4.6.2.2.2e` }, d.int ? Math.max(d.skM * d.dfmRaw, d.int.dfm) : d.skM * d.dfmRaw);
+      add({ id: 'sw.dfv2', label: 'Case 2: shear distribution factor', sym: 'DF_{V,2}', eq: d.int && d.int.dfv > d.skV * d.dfvRaw + 1e-12 ? '\\max(c_{V}g_{V,2},\\ DF_{V,int})' : 'c_{V}\\,g_{V,2}', sub: d.int && d.int.dfv > d.skV * d.dfvRaw + 1e-12 ? `\\max(${f4(d.skV * d.dfvRaw)}, ${f4(d.int.dfv)})` : `${f4(d.skV)}(${f4(d.dfvRaw)})`, value: C.dfv2, unit: 'lanes', d: 4, ref: `${A10}Art. 4.6.2.2.3c` }, d.int ? Math.max(d.skV * d.dfvRaw, d.int.dfv) : d.skV * d.dfvRaw);
+    } else if (d.ext && !d.isNext && !d.fg) {
       add({ id: 'sw.eM2', label: 'Case 2: exterior moment factor from the interior two-lane equation (m built in, not changed)', sym: 'e_{M,2}\\,g_{M2}', eq: '\\left(0.77 + \\frac{d_{e,2}}{9.1}\\right)g_{M2}', sub: `\\left(0.77 + \\frac{${f3(C.de[1])}}{9.1}\\right)(${f4(d.m2)})`, value: d.eM * d.m2, unit: '', d: 4, ref: `${A10}Table 4.6.2.2.2d-1; RIDOT BDM 3.4.1.1.2` }, (0.77 + C.de[1] / 9.1) * d.m2);
       if (d.ped) {
         const p = d.ped, t = p.trials.find(z => z.n === p.rigidNL) || p.trials[0];

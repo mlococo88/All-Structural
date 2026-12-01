@@ -111,3 +111,25 @@ test('RSW (6): the mountable curb height: RIDOT only, blank = 8 in, validated; s
   const P = bridge(W); P.xs.dl.mountH = -1; assert.ok(DL.checks(P).some(e => e.path === 'xs.dl.mountH'));
   const a = bridge(W); assert.ok(!('mountH' in a.xs.dl), 'absent stays absent'); const b = bridge(W, { mountH: 10 }); assert.equal(M.importJSON(M.exportJSON(b)).project.xs.dl.mountH, 10);
 });
+
+test('RSW (7): a RIDOT NEXT F bridge (NX-1 per-stem factors): the exterior beam gets the two cases and the pedestrian lane on its exterior stem', () => {
+  // 4 NEXT 24F at 10 ft, 5 ft overhangs, 14 in barriers, 5 ft x 8 in sidewalks both sides, 8 in CIP deck, 45 ft, 75 psf, RIDOT (the NX-1 test bridge)
+  const P = W.PSBModel.newProject();
+  P.spans.lengths = [45]; P.xs.nb = 4; P.xs.bays = [10, 10, 10]; P.xs.ohL = 5; P.xs.ohR = 5; P.xs.skews = [0, 0];
+  P.base.girder = 'NEXT 24F'; P.base.ts = 8; P.base.harp.n = 0; P.base.loads.NL = 3; P.base.owner = 'RIDOT';
+  P.base.rows = [{ n: 12, y: 2.875, nd: 2, dbnd: 5 }, { n: 12, y: 4.875, nd: 2, dbnd: 5 }]; P.base.opt.stirAv = 0.4; P.base.opt.sEnd = 9; P.base.opt.sInt = 9; P.base.opt.relAs = 4;
+  P.xs.dl.barL.bw = 14 / 12; P.xs.dl.barR.bw = 14 / 12; P.xs.dl.swL = { w: 5, t: 8 }; P.xs.dl.swR = { w: 5, t: 8 }; P.xs.dl.ped = 75; P.xs.dl.method = 'ridot';
+  P.types[0].lines = [2, 3]; P.types[1].lines = [1, 4]; P.design = { g: 1, s: 1 };
+  const c = g => { const k = P.types.findIndex(t => t.lines.includes(g)), inp = W.PSBDesign.cellInputs(P, k, g); return { inp, R: W.PSBHoldDown.compute(J(inp)) }; };
+  const a = c(1), b = c(2), q = a.inp.ridotSW, C = a.R.swCases;
+  assert.ok(q && C && a.R.df.nx, 'G1: two cases on the NX-1 factors'); assert.ok(!b.inp.ridotSW, 'G2: no pedestrian load, no two cases');
+  near(q.w1, 40 - 28 / 12, 1e-9, 'w1'); near(q.w2, 30, 1e-9, 'w2'); assert.equal(q.NL1, 3); assert.equal(q.NL2, 2); near(q.de2, 0, 1e-12, 'd_e,2');
+  const p = C.d2.ped; assert.ok(p && p.nx, 'the pedestrian lane on the exterior stem');
+  near(p.R1, 0.5 * (5 - 4.5) / 5, 1e-12, 'stem lever reaction (d_e,st = −2.5, S_lev = 5)'); near(p.lever, 0.05, 1e-12, 'g_lever,2 = 1.00 R (was 1.2 R = 0.06)');
+  near(p.rigid, 0.85 * (2 / 8 + 17.5 * 8 / 1050), 1e-12, 'rigid, 2 lanes + PL over 8 stems (was 1.00(…) = 0.3833)');
+  near(C.dfm2, p.rigid + p.nx.gMi, 1e-12, 'DF_M,2 = g_ext,stem + g_int,stem'); near(C.dfm2, 0.8179, 1e-4, 'DF_M,2 (0.8754 without the pedestrian lane)');
+  assert.equal(C.at('Mpos', 22.5).case, 1, 'case 1 governs at midspan');
+  const B = W.PSBReportData.compute(P, null); assert.equal(B.err, '');
+  Object.values(B.W).forEach(w => (w.pairs || []).forEach(z => assert.ok(Math.abs(z.shown - z.engine) <= 1e-6 * Math.max(1, Math.abs(z.engine)), `${z.id}: ${z.shown} vs ${z.engine}`)));
+  const ids = Object.values(B.W).flatMap(w => (w.steps || []).map(s => s.id)); ['ld.sw.lev', 'ld.sw.rig', 'ld.sw.gMe', 'ld.sw.gM2', 'ld.sw.dfm2'].forEach(id => assert.ok(ids.includes(id), id));
+});
