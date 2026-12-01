@@ -137,10 +137,11 @@
     if (S.key !== key || !S.M) { let figs = {}; try { figs = B.multi ? B.units.map(u => figures({ P: u.P, inp: u.inp, R: u.R, W: u.W }, inc, narrow ? wScr : 0)) : figures(B, inc, narrow ? wScr : 0); } catch (e) { console.warn(e); }
       S.M = window.PSBReportBuild.model(B, { include: inc, figures: figs, planFig: inc.proj === false ? null : planFig(B.P, narrow ? wScr : 0), sumFig: inc.sum === false ? null : sumFig(B, narrow ? wScr : 0), every: o.detail === 'all', full: fullOf(o, B), rtApp: !!o.rtApp, autodesign: adb, snap3d: inc.proj === false ? null : snap }); S.key = key; }
     const tb = document.getElementById('tabBar');
-    const V = window.SharedReport.mount(box, S.M, { controls: controls(o, B), closed: S.closed, stick: tb ? tb.offsetHeight : 0, spy: true,
+    const V = window.SharedReport.mount(box, S.M, { controls: controls(o, B), closed: S.closed, stick: tb ? tb.offsetHeight : 0, spy: true, print: false,   // PDFX: no Print report ("Save PDF" below)
       onGoto: t => { if (/^in:/.test(t)) { if (ctx.goin) ctx.goin(t.slice(3)); } else if (ctx.goto) ctx.goto(t); } });
     S.V = V;   // ADB: the viewer, for a link that jumps to a key (index.html, href "#rp:<key>")
     if (REVIEW) REVIEW.attach(box, ctx);   // 2026-11-23: the review tools (shared/report-review.js): contents sidebar, markup comments, reviewed copy, comments appendix in print
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, S.M, { file: `${(ctx.P.project || {}).name || 'ps-bridge'}-report` });   // PDFX (2026-11-30): "Save PDF", in Print report's place (display only)
     box.querySelectorAll('[data-rpdetail]').forEach(el => el.addEventListener('change', () => { if (!el.checked) return; o.detail = el.dataset.rpdetail; if (ctx.save) ctx.save(); render(host, ctx); }));
     box.querySelectorAll('[data-rpworked]').forEach(el => el.addEventListener('change', () => { o.worked = el.checked ? 'all' : 'gov'; if (ctx.save) ctx.save(); render(host, ctx); }));
     box.querySelectorAll('[data-rprtapp]').forEach(el => el.addEventListener('change', () => { o.rtApp = el.checked; if (ctx.save) ctx.save(); render(host, ctx); }));
