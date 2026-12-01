@@ -35,7 +35,7 @@ try {
   await itab('ad');
   let r = await p.evaluate(() => ({ vars: [...document.querySelectorAll('[data-ad^="vars."]')].map(s => s.dataset.ad + '=' + s.value), obj: document.getElementById('ad_objective').value,
     ph: document.getElementById('ad_fcHi').placeholder, run: !!document.getElementById('ad_run') }));
-  assert.deepEqual(r.vars, ['vars.section=auto', 'vars.strands=auto', 'vars.drape=auto', 'vars.conc=auto', 'vars.nb=lock']);   // PSAD-B: the girder count, Lock by default assert.equal(r.obj, 'weight'); assert.equal(r.ph, '10.0'); assert.ok(r.run);
+  assert.deepEqual(r.vars, ['vars.section=auto', 'vars.strands=auto', 'vars.drape=auto', 'vars.conc=auto', 'vars.top=lock', 'vars.relAs=lock', 'vars.nb=lock']);   // PSAD-E: top strands, release steel, Lock by default   // PSAD-B: the girder count, Lock by default assert.equal(r.obj, 'weight'); assert.equal(r.ph, '10.0'); assert.ok(r.run);
   await p.selectOption('#ad_objective', 'depth'); await p.waitForTimeout(150);
   assert.equal(JSON.parse(await proj()).autodesign.objective, 'depth');
   assert.equal(await p.$eval('#bUndo', e => e.disabled), false); await p.click('#bUndo'); await p.waitForTimeout(200);
@@ -156,6 +156,23 @@ try {
   assert.ok(r.rows.length && r.rows.every(t => /straight, \d+ debonded/.test(t) && !/\d+ draped/.test(t)), r.rows.join(' / '));
   ok(`MassDOT deck beam with 2 draped strands: the input check's 3.7.2.2 warning beside the field (not blocking); Auto design proposes ${r.rows[0].match(/\d+ \(straight, \d+ debonded\)/)} with the 3.7.2.2 note`);
   await shot('auto-md-note');
+
+  // 4f. PSAD-E (2026-12-01): top strands, release steel and the MassDOT standard pattern on the input tab (saved; Lock / off = absent); the
+  //     MassDOT S36-18 case above at 25 ft with all three: a design, its cell naming the release A_s
+  await itab('ad'); await p.selectOption('[data-ad="vars.top"]', 'auto'); await p.waitForTimeout(150); await p.selectOption('[data-ad="vars.relAs"]', 'auto'); await p.waitForTimeout(150);
+  await p.selectOption('#ad_mdStd', 'on'); await p.waitForTimeout(150);
+  r = await p.evaluate(() => ({ a: JSON.parse(localStorage.getItem('psb2.project.current')).autodesign, txt: document.getElementById('inPanes').innerText, mx: !!document.getElementById('ad_relAsMax') }));
+  assert.equal(r.a.vars.top, 'auto'); assert.equal(r.a.vars.relAs, 'auto'); assert.equal(r.a.mdStd, true); assert.ok(r.mx, 'the most A_s field with Auto');
+  assert.ok(/MassDOT Part II standard pattern/.test(r.txt) && /10\.1\.7/.test(r.txt) && /placeholder/.test(r.txt), 'the notes');
+  await p.evaluate(() => { const P = PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project; P.spans.lengths = [25]; P.base.harp.n = 0; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
+  await p.reload(); await p.waitForSelector('#tabBar [data-otab]'); await p.waitForTimeout(400);
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the PSAD-E results');
+  r = await p.evaluate(() => [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody tr.ad-ok, tbody tr.ad-sel')].map(t => t.innerText.replace(/\s+/g, ' ')));
+  assert.ok(r.length && /release As [0-9.]+ in²/.test(r[0]), r.join(' / '));
+  await itab('ad'); await p.selectOption('[data-ad="vars.top"]', 'lock'); await p.waitForTimeout(150); await p.selectOption('[data-ad="vars.relAs"]', 'lock'); await p.waitForTimeout(150); await p.selectOption('#ad_mdStd', 'off'); await p.waitForTimeout(150);
+  r = await p.evaluate(() => JSON.parse(localStorage.getItem('psb2.project.current')).autodesign);
+  assert.equal(r.vars.top, undefined); assert.equal(r.vars.relAs, undefined); assert.equal(r.mdStd, undefined);
+  ok('top strands, release steel Auto and the MassDOT standard pattern saved; S36-18 at 25 ft: a design with its release A_s; Lock / off = absent');
 
   // 5. phone width, keys, errors
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
