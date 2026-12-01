@@ -34,19 +34,21 @@ try {
   const D = await p.$eval(D0, e => +e.value);
   // counts the module runs (the result is the engine's own); __at(n, f): f once the n-th module of the run has returned (before the next tick)
   await p.evaluate(() => { window.__calls = []; const S = window.SBDSummary, r0 = S.run; S.run = function () { try { return r0.apply(this, arguments); } finally { window.__calls.push(Date.now()); const h = window.__hook; if (h && window.__calls.length === h.n) { window.__hook = null; setTimeout(h.f, 0); } } };
-    window.__bs = 0; window.SBDSummaryUI.subscribe(s => { if (s.busy && !window.__bs) window.__bs = Date.now(); }); });
+    window.__bs = 0; window.__bs1 = 0; window.SBDSummaryUI.subscribe(s => { if (s.busy && !window.__bs) window.__bs = Date.now(); if (s.busy && !window.__bs1) window.__bs1 = Date.now(); }); });
+  // 2's change, made from the page once the 2nd module of the auto run has returned (between its 2nd and 3rd module, so that the run is in
+  // progress): the hook is set before the run, so that the count is the run's own (the analysis, module 1, can return before a call from here)
+  await p.evaluate(([D0, v]) => { window.__chg = 0; window.__hook = { n: 2, f: () => { const e = document.querySelector(D0); e.value = String(v); window.__busyAtChg = window.SBDSummaryUI.state().busy; window.__chg = Date.now(); window.__bs = 0; e.dispatchEvent(new Event('change', { bubbles: true })); } }; }, [D0, D + 4]);
   await setD(D + 2);
   const tC = Date.now();
   await p.waitForFunction(() => /Inputs changed — updating…/.test(document.getElementById('sbDashCol').innerText), null, { timeout: 2000 });
   assert.equal((await st()).busy, false, 'nothing runs during the wait');
   await p.waitForFunction(() => window.SBDSummaryUI.state().busy, null, { timeout: 70000, polling: 50 });
-  const tStart = await busyAt() - tC;   // the page's own time of the start (the wait above can end after the analysis' block)
+  const b1 = await p.evaluate(() => window.__bs1);   // the page's own time of the start (the wait above can end after the analysis' block)
+  const tStart = b1 - tC;
   assert.ok(tStart >= 900, `the run starts after ~1 s of quiet (${tStart} ms)`);
   console.log(`  ok   an input change: "Inputs changed — updating…" at once; the run started by itself after ${tStart} ms (open tab first)`);
   // 2: a change during the run stops it; typing holds the next run off (keys answered at once); the run starts in the pause after
-  // (the change is made from the page between the run's 2nd and 3rd module, so that the run is in progress)
-  await p.evaluate(([D0, v]) => { window.__chg = 0; window.__hook = { n: window.__calls.length + 2, f: () => { const e = document.querySelector(D0); e.value = String(v); window.__busyAtChg = window.SBDSummaryUI.state().busy; window.__chg = Date.now(); window.__bs = 0; e.dispatchEvent(new Event('change', { bubbles: true })); } }; }, [D0, D + 4]);
-  const b1 = await busyAt();
+  // (the change is made by the hook set above, between the run's 2nd and 3rd module)
   await p.waitForFunction(() => window.__chg && /updating/.test(document.getElementById('sbDashCol').innerText) && !window.SBDSummaryUI.state().busy, null, { timeout: 120000, polling: 20 });
   const t1 = await p.evaluate(() => window.__chg), busy1 = await p.evaluate(() => window.__busyAtChg);
   assert.ok(busy1, 'the change was made during the run');
