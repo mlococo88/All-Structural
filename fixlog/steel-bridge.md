@@ -12054,6 +12054,38 @@ None.
 - **Check case:** built-in project, G1: CF10 Item cell "Intermediate bracing. Recommended: K (bottom)-frame (S/h = 2.19). In use: X-frame. [[cf.type]]".
 - **How verified:** `node tests/engine/run.mjs xf-cf10-depth.test.mjs xf-cf10-notes.test.mjs`: 7 / 7 pass (3 failed on main before).
 
+## 2026-11-25 — PR: claude/sb-panel-eta (PR #1729: https://github.com/mlococo88/All-Structural/pull/1729) (SBPETA) — "Web panels" shear check: V_u with the owner's η and m, as the station checks   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Problem:** the Shear & stiffeners tab's "Web panels" rows (and the Report's §"Web panels") took each panel's V_u with the plain AASHTO Strength I factors 1.25 / 1.50 / 1.75, without the owner's load modifier η (η_D η_R η_I, AASHTO 1.3.2.1) and design load multiplier m (RIDOT BDM 3.4.1.2: 1.2). The station checks (GS11) on the same tab take them. Unconservative for an owner with η or m ≠ 1 (RIDOT always: m = 1.2; MassDOT / CTDOT / RIDOT where η ≠ 1); the panel row under-stated V_u by up to 1/(1.05 × 1.2) on the LL+IM part. No verdict changed in the test designs, because the stations (GS11) check the same panel with the right factors and govern or tie.
+- **Where:** `apps/steel-bridge/ui/shear.js` `geom(P, g, pl, GF)` (anchor `dem = window.SBDShear.demands(pl, GF)`) and `build()` (anchor `const gm = geom(P, g, pl, G), D = gm.D;`, `vuAt: gm.dem ? gm.dem.vuAt : null`); `apps/steel-bridge/engine/shear.js` `demands()` (new `vuTerms`, `vuAt`, display only) and `panels()` (the worked step `pn.Vu`, new `pn.pl`); `worked()` (the station steps print 1.3125 / 1.5750, not 1.31 / 1.58; display only); `apps/steel-bridge/report/builders.js` `shear()` (anchor `const ownN = on =>`: a note with the links to η and m before the panel and station steps).
+- **Before:**
+  ```js
+  function geom(P, g, pl) {
+    ...
+    if (pl) { const sup = ..., dem = window.SBDShear.demands(pl);
+  ...
+  const gm = geom(P, g, pl), D = gm.D;
+  const panels = SH.panels(pans, { D, Fyw, twAt, rat, vu: gm.dem ? gm.dem.vu : null });
+  ```
+  and the step `w.add({ id: 'Vu', label: 'Largest Strength I shear in the panel', sym: 'V_{u}', eq: '', sub: '', value: Vu, ... })` (a value with no equation).
+- **After:**
+  ```js
+  function geom(P, g, pl, GF) {
+    ...
+    if (pl) { const sup = ..., dem = window.SBDShear.demands(pl, GF);
+  ...
+  const gm = geom(P, g, pl, G), D = gm.D;   // G = SH.factorsOwner(lf, { fat: fatI(P) }), the station checks' factors
+  const panels = SH.panels(pans, { D, Fyw, twAt, rat, vu: gm.dem ? gm.dem.vu : null, vuAt: gm.dem ? gm.dem.vuAt : null });
+  ```
+  and the step `pn.Vu`: V_u = |γ_DC(V_DC1 + V_DC2) + γ_DW V_DW + γ_LL V_LL+IM (+ γ_DW V_UT + γ_DC V_UF)| with the station, the envelope and each γ substituted (maximum γ_DC = 1.25η, γ_DW = 1.50η, γ_LL = 1.75ηm; minimum 0.90/η, 0.65/η where a permanent load relieves the extreme); `pn.pl` (V_LL+IM − V_PL + V_PL/m) where the panel's V_LL+IM carries a pedestrian part and m ≠ 1. On screen the panel and station "Demands" topics link to the Loads & LLDF tab (Owner load rules, steps own.eta, own.m); in the Report a note before the steps links to [[own.eta]] and [[own.m]] (Project and owner, Owner load rules).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 1.3.2.1 (Eqs. 1.3.2.1-2, -3: η on the maximum and minimum load factors), Art. 3.4.1 (Tables 3.4.1-1, 3.4.1-2), Art. 6.10.9 (6.10.9.1, 6.10.9.3.1: the largest shear in the panel); the owner's η and m as the app's owner rules cite them (RIDOT BDM 1.3.1 η_D, 1.3.2 η_R, 1.3.3 η_I; RIDOT BDM 3.4.1.2 design load multiplier 1.2).
+- **Check case** (a made-up RIDOT bridge built in `tests/engine/sb-panel-eta.test.mjs`: 80 ft simple span, 5 girders at 8 ft, web 42 × 7/16 in, flanges 14 × 3/4 and 16 × 1 in, stiffened at d_o/D = 1.5, η_I = 1.05 entered: η = 1.05, m = 1.2), girder type Interior, end panel 0–5 ft (d_o = 60 in ≤ 1.5D = 63 in): V_DC1 = 46.35, V_DC2 = 10.05, V_DW = 7.00, V_LL+IM = 89.74 kip (Analysis tab, at the bearing). φV_n = V_cr = CV_p = 0.7361 × 532.88 = 392.25 kip (k = 7.45, D/t_w = 96).
+  - Before: V_u = 1.25(56.40) + 1.50(7.00) + 1.75(89.74) = 70.50 + 10.50 + 157.05 = **238.04 kip**, ratio 0.607.
+  - After: V_u = 1.3125(56.40) + 1.575(7.00) + 2.205(89.74) = 74.02 + 11.03 + 197.88 = **282.92 kip**, ratio **0.721** = the station GS11 at x = 0.01 ft (0.721).
+  - Owner AASHTO (η = m = 1), the same bridge: 238.04 kip before and after.
+- **How verified:** `node tests/engine/run.mjs sb-panel-eta` (new: the hand check, the step, AASHTO unchanged exactly, the pedestrian part, the stiffener and bearing rows unchanged, the report links); the 20 recorded steel test designs (5 projects × AASHTO / RIDOT / MassDOT / CTDOT) and the app's built-in and new projects: every panel, station, stiffener and bearing result hashed on main and on this branch; only the RIDOT designs' panel V_u change (m = 1.2), every station, stiffener and bearing result and every verdict is unchanged, every design with η = m = 1 is identical (table in the PR).
+- **Test fixture (2026-11-26):** the pedestrian-load test's sidewalk is 12 in thick (was 8 in), so it is not mountable by the app's 12 in rule and the pedestrian load acts with the vehicles both here and with claude/sb-ridot-curb (#1730), where an 8 in RIDOT sidewalk takes RIDOT BDM 3.4.1.1.1 case 1 (no pedestrian load) at the end panel and the test found no pedestrian part. Test only; no tool code changed.
+- **Other copies:** none (the panel V_u is computed only here).
+- **Open items (reported, not changed):** none in the shear path. Checked and found to apply η and m already: the transverse stiffener and connection plate rows and the bearing stiffener rows (engine/stiffeners.js, OWN_K.ts / OWN_K.bstf, on the unfactored shears and reactions of `demands()`), the welds (engine/welds.js, OWN_K.wt), the field splices (engine/splices.js ownM), the flexure (factorsOwner), deck placement (SBDConstr.factorsOwner, η only), the Factored demands tab (factorsOwner); ui/fatigue.js takes only `demands(pl).zAt`.
 ## 2026-11-25 — PR: claude/sb-report-fixes (PR #1727: https://github.com/mlococo88/All-Structural/pull/1727) (SBRF) — Report and worked-step fixes: garbled substitutions, γ_LL in the moment equations, Z_r once, b_eff note, "Type: <label>", "see §" links, construction-LL warning, girder-type bar not printed   [display only]
 - **Request (engineer, from a project review):** nine Report / worked-step defects (R1–R8 of the review): positive numbers printed without brackets after a factor ("0.86(0.19)" as "0.860.19", 12 × 0.00 as "120.00"); the M_u and M_s equations showing 1.75 / 1.30 while substituting 2.205 / 1.56; the Fatigue II Z_r step printed once per pitch zone; no note where b_eff differs from the tributary width; girder type ids (G1, G2) read as line names; values quoted without a "see §" link (CLAUDE.md §6); the construction live load warning naming a wrong save date; the girder-type selector bar printed on page 1. Item 3 (the panel V_u equation) is left to claude/sb-panel-eta (another PR adds it).
 - **Where / Before / After:**
@@ -12146,3 +12178,29 @@ None.
 - **Differences from the PS note (#1751):** no span in the head (a steel girder line is worked over every span in each section); the line name links to the tab with that line chosen; every line with the worst value is named ("G2, G4"); the ratio of a type on one line is not given (its governing ratio is in the Summary section); the report of before names the line chosen above the tab and the lines not checked (PS: the line only).
 - **Decisions (pending engineer review):** SBGN-D1: in the report of before (the box ticked) the note names the line worked and says the type's other lines are not checked (the governing line is not known there: the other lines are not run). SBGN-D2: the every-girder report (scope "Every girder") gets no note: each of its columns and subsections already names its girder line. SBGN-D3: one note per section, under its heading (as the PS report); the check subsections get none (the section note has one clause per check). SBGN-D4: the line link changes the line chosen above the tab (as the Summary tab's links do).
 - **Other copies:** the PS Bridge report's `gnNote` (apps/ps-bridge/report/builders.js, #1751) has the same sentence forms.
+
+## 2026-11-30 — PR: claude/report-pdf-proto (PDFX) — Report: "Save PDF (preview)" (shared/report-pdf.js; PROTOTYPE)   [display only]
+- **Request (engineer, 2026-11-30):** one step to a bookmarked PDF; prototype first, reviewed in Bluebeam before anything replaces Print report.
+- **Where:** `apps/steel-bridge/index.html`, the shared-script list: after `'../../shared/pdf-bookmarks.js',` added `'../../shared/report-pdf.js',`. `apps/steel-bridge/ui/report.js`: before `function render(host, ctx) {` added `const pdfName = ctx => \`${((ctx.base || ctx.P).project || {}).name || 'steel-bridge'}-report\`;`; after each `window.SharedPdfBookmarks.attach(box);` (render and renderAll) added `if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });`.
+  - Before: Print report and "Add bookmarks to a saved PDF…" only. After: also "Save PDF (preview)" right after Print report; it writes `<project>-report.pdf` from the report model shown (selected-girder and every-girder scopes), progress and errors in the sticky bar.
+- **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
+- **Check case / how verified:** see `fixlog/shared-report-pdf.md` (samples: built-in project 340 pages 3.1 MB; recorded util_RIDOT design 392 pages 3.7 MB; text check 0 numbers missing); `tests/smoke/report-pdf.mjs`, `tests/smoke/steel-bridge-report.mjs`, `tests/smoke/pdf-bookmarks.mjs`.
+- **Other copies:** none. **Open items:** Print report and the #1750 button stay until the engineer accepts the sample.
+
+## 2026-11-30 — PR #1753 (PDFX, follow-up) — Report: "Save PDF" in Print report's place; "Add bookmarks to a saved PDF…" removed   [display only]
+- **Request (engineer, 2026-11-30):** the sample reviewed in Bluebeam (bookmarks correct): "Save PDF" replaces Print report; the two-step bookmarks button goes.
+- **Where:** `apps/steel-bridge/index.html`: the `'../../shared/pdf-bookmarks.js'` line removed (the `report-pdf.js` line stays). `apps/steel-bridge/ui/report.js` `render` and `renderAll`: both `SharedReport.mount(box, M, { … stick: tb ? tb.offsetHeight : 0, onGoto … })` calls get `print: false`; both `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);` lines removed. The button is now "Save PDF" (primary, the bar's last button; shared/report-pdf.js).
+  - Before: Print report, "Add bookmarks to a saved PDF…", "Save PDF (preview)". After: "Save PDF" only (Ctrl+P still prints).
+- **Saved data (§5):** none. **Governing provision:** none (display only).
+- **Check case / how verified:** built-in project 341 pages, 3.1 MB, about 15 s; recorded util_RIDOT design 392 pages; 0 numbers missing. The steel report smokes now print through `SharedReport.printLive()` (`steel-bridge-report`, `-report-fixes`, `-report-governing`, `-report-review`) with the same assertions.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/sb-dash-auto-smoke-race (PR #1754: https://github.com/mlococo88/All-Structural/pull/1754) (SBAR-T) — `steel-bridge-dash-auto` smoke: the "change during the run" hook counted from the run's start   [tests only; no tool code changed]
+- **Problem:** `tests/smoke/steel-bridge-dash-auto.mjs` failed on main with `3 !== 2` (or `4 !== 2`) at `assert.equal(cl.first, 2)`. It fails the same way at #1691 (adb631fc), the PR that added it, so no later PR caused it: it is a timing race in the test. Part 2 set its hook, "make the change once the 2nd module of the run has returned", only after part 1 had seen the auto run start, as `n: window.__calls.length + 2`. The run's 1st module, the girder analysis, holds the page for ~6 s in one task, so the test's call that set the hook usually lands after that module has returned (or after the 2nd): the hook then fired after the run's 3rd (or 4th) module, and the count of the run's modules before the change was 3 (or 4). The app behaves as #1691 intends: no module of the stopped run runs after the change (`cl.gap` = 0 in every run).
+- **Where / Before / After (`tests/smoke/steel-bridge-dash-auto.mjs` only):**
+  - the hook is set before the input change that starts the run, with `n: 2` (the run's own count: `window.__calls` is emptied at the same point); before, it was set after the run had started, `n: window.__calls.length + 2`.
+  - the start time of that run is kept in a new page variable `window.__bs1` (set once by the same `SBDSummaryUI.subscribe` callback; the hook still clears `window.__bs`, which then marks the next run's start). Part 1's `tStart` and part 2's `b1` read `__bs1` (before: `busyAt()` = `window.__bs`, which the hook may already have cleared once it fires at a fixed module).
+  - Unchanged: every assertion (`tStart >= 900`, the change made while busy, `cl.first === 2`, `cl.gap === 0`, keys < 250 ms, no run while typing, auto = Run all values, the off / on and input-error checks, 0 console errors).
+- **Governing provision:** none (no tool code changed; no computed result can change).
+- **Check case:** built-in project (seed), `node tests/smoke/steel-bridge-dash-auto.mjs`: "a change during the run (after its module 2 of 8): no module of it after the change …", all passed. Before: `3 !== 2`.
+- **How verified:** the smoke 3 / 3 passed on the branch; before, it failed 2 / 2 at main (26b6f6ff), 2 / 2 at 3f653278 and 2 / 2 at adb631fc (#1691).
