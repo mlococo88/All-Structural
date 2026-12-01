@@ -166,10 +166,10 @@
     { tab: 'loads', id: 'stress', title: 'Service stress analysis', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3, Table 3.4.1-1', fields: [
       F('base.opt.useTrans', 'Release stress section', '', 'Gross girder section, or transformed for the strands, at release.', 'bool', { o: [['false', 'Gross'], ['true', 'Transformed']] }),
       F('base.opt.gLLs3', 'γ<sub>LL</sub> for Service III', '', '1.0 only with refined losses taking the elastic gains; 0.8 otherwise (Table 3.4.1-4).')] },
-    { tab: 'loads', id: 'rate', title: 'Load rating factors', ref: 'MBE 6A.4.2.3, 6A.4.2.4', fields: [
-      F('base.opt.rtPhiC', 'Condition factor φ<sub>c</sub>', '', '1.00 good or satisfactory, 0.95 fair, 0.85 poor (MBE Table 6A.4.2.3-1).'),
-      F('base.opt.rtPhiS', 'System factor φ<sub>s</sub>', '', '1.00 multi-girder (MBE Table 6A.4.2.4-1).')],
-      note: () => 'φ<sub>c</sub>·φ<sub>s</sub> ≥ 0.85 (MBE Eq. 6A.4.2.1-3). Legal and permit vehicles: the table below.' },
+    { tab: 'loads', id: 'rate', title: 'Load rating factors', ref: 'MBE 4th Ed. (2026) 6A.4.2.3, 6A.4.2.4', fields: [
+      F('base.opt.rtPhiC', 'Condition factor φ<sub>c</sub>', '', '1.00 good or satisfactory, 0.95 fair, 0.85 poor (MBE 4th Ed. Table 6A.4.2.3-1).'),
+      F('base.opt.rtPhiS', 'System factor φ<sub>s</sub>', '', '1.00 multi-girder (MBE 4th Ed. Table 6A.4.2.4-1).')],
+      note: () => 'φ<sub>c</sub>·φ<sub>s</sub> ≥ 0.85 (MBE 4th Ed. Eq. 6A.4.2.1-3). Legal and permit vehicles: the table below.' },
     { tab: 'loads', id: 'hand', title: 'Handling (lifting and hauling)', ref: 'release stage; stability screening only (not PCI 2016 / Mast)', fields: [
       F('base.handling.on', 'Handling checks', '', 'Stresses at the lifting and hauling support points and a simplified lateral-stability screening (not the PCI / Mast method).', 'bool', { o: [['false', 'Off'], ['true', 'On']] }),
       F('base.handling.aLift', 'Lift point from the girder end', 'ft', 'Distance of the lifting loops from each end.', 'num', { v: 'nn', when: b => !!b.handling.on }),
