@@ -4241,6 +4241,7 @@ c=card(P.project,"Title block"); move(HOME.querySelector(".titleblock .tb-meta")
 c.appendChild(mk("p","lx-note","Printed on the Report and the calculation sheet."));
 var projCard=c;
 c=card(P.project,"Hand-offs"); c.id="lxHoCard"; move($("lxProjXfer"),c);   /* HOC (2026-11-10): was "Shared project info and hand-offs" */
+c=card(P.bridge,"Bridge owner (DOT) rules"); move($("owner").closest(".typerow"),c); move($("ownerNote"),c);   /* LLOW (2026-12-01): the owner row and its note */
 c=card(P.bridge,"Cross-section type"); move($("bridgeType").closest(".typerow"),c); move(given.querySelector(":scope > .tblctl"),c);
 c=card(P.bridge,"Spans & skew"); [row("nSpans"),$("spanRows"),$("regionRow"),row("skew"),row("skewV")].forEach(function(n){ move(n,c); });
 c.appendChild(mk("div","lx-note llNL",llNL.apply(null,LLASM.skew())));   // LLASM (2026-11-10): the skew and span basis, stated (text only)
