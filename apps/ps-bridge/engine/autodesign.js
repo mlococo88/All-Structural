@@ -74,7 +74,7 @@
   const GROW = ['Flexure', 'Srv III tens', 'Min reinf', 'Shear', 'Long. reinf (5.7.3.5)', 'Fatigue I (strand)'];
   const HD = /^Hold-down force/;
   const DEF = { mode: 'new', objective: 'weight', topN: 3, maxRatio: 1.00, vars: { section: 'auto', strands: 'auto', drape: 'auto', conc: 'auto', nb: 'lock', top: 'lock', relAs: 'lock' },
-    fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none', mdStd: false, relAsMax: 2.0 };
+    fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', shipW: '', shipL: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none', mdStd: false, relAsMax: 2.0 };
   /* PSAD-E (2026-12-01, the engineer's "Do all your recommendations": short MassDOT deck beams; fixlog/ps-bridge.md PSAD-E):
        vars.top    'lock' (the default: entered top strands kept, as before) or 'auto': n_top = 0, 2, 4 straight top strands in one row at the
                    top (topRow(): the highest height on a 0.25 in grid from 2 in below the top surface down to mid-depth at which they fit,
@@ -142,6 +142,7 @@
       objective: a.objective === 'depth' ? 'depth' : a.objective === 'cost' ? 'cost' : 'weight', cost: costModel(a), topN: Math.max(1, Math.min(10, Math.round(num(a.topN, DEF.topN)))), vars: v,
       nbMin: num(a.nbMin, NaN), nbMax: num(a.nbMax, NaN), sLo: num(a.sLo, NaN), sHi: num(a.sHi, NaN),
       fcLo: num(a.fcLo, NaN), fcHi: num(a.fcHi, NaN), fciLo: num(a.fciLo, DEF.fciLo), fciHi: num(a.fciHi, NaN), maxRuns: Math.max(100, num(a.maxRuns, DEF.maxRuns)),
+      shipW: num(a.shipW, NaN), shipL: num(a.shipL, NaN),   // PSAD-H
       mdStd: a.mdStd === true, relAsMax: Math.max(0, num(a.relAsMax, DEF.relAsMax)),
       fracs: FRACS.slice() };   // fracs: the hold-down positions searched (the tests' exhaustive case passes a shorter list; not a page setting)
   }
@@ -480,6 +481,7 @@
     const lockS = o.vars.strands === 'lock', lockD = o.vars.drape === 'lock';
     const b0 = window.PSBBridge.effBase(P, k), base = Object.assign(J(b0), { girder }), C = conc(P, k, o);
     const res = { girder, best: null, list: [], trials: 0, closest: null, why: '', level: 'the entered design (Refine)' };
+    { const sh = shipWhy(P, k, girder, o); if (sh) { res.why = `the current section: ${sh.txt}`; res.ship = sh; return res; } }   // PSAD-H
     const h = window.PSBInputCheck.depthOf(base), h0 = h;
     const upper = r => isNum(+r.y) && +r.y > h0 / 2, ent = (Array.isArray(b0.rows) ? b0.rows : []).filter(r => r && typeof r === 'object');
     const tops = ent.filter(upper), low = ent.filter(r => !upper(r)), nTop = tops.reduce((a, r) => a + (+r.n || 0), 0);
@@ -764,12 +766,29 @@
   /* searchFor(P, k, girder, o, ctx, log): the design of type k on the section in 'new' mode: straight only where noDrape() applies (res.md =
      its note), else the pattern setting (search(), as before, for 'draped'; searchPat() otherwise) */
   function* searchFor(P, k, girder, o, ctx, log) {
+    { const sh = shipWhy(P, k, girder, o); if (sh) return { girder, best: null, trials: 0, closest: null, why: `not searched: ${sh.txt}`, level: null, ship: sh }; }   // PSAD-H
     if (o.vars.top === 'auto' && o.vars.strands !== 'lock' && !o._tops) return yield* searchTop(P, k, girder, o, ctx, log);   // PSAD-E
     const md = noDrape(P, k, girder);
     if (md) { const r = yield* searchStraight(P, k, girder, o, ctx, log); r.md = md; return r; }
     return o.pattern === 'draped' ? yield* search(P, k, girder, o, ctx, log) : yield* searchPat(P, k, girder, o, ctx, log);
   }
 
+  /* PSAD-H (2026-12-01, the engineer's "Do all your recommendations": shipping and handling limits as settings). shipW (kip) and shipL (ft),
+     blank = no limit (the default): a section whose girder, on any line of the girder type, weighs more than shipW or is longer than shipL
+     is not searched for that type. The girder: L_g = L + 2 × the girder end past the bearing (ft), its weight w_sw × L_g (w_sw = A / 144 ×
+     w_c for load, the engine's girderGross: the same weight as the candidate's W). shipWhy(P, k, girder, o): null or { n, r, v, lim, g,
+     txt } (r = value / limit). Decision PSAD-H1 (pending engineer review): the precast weight alone (no rigging, no strands' extra). */
+  function shipWhy(P, k, girder, o) {
+    if (!(isNum(o.shipW) && o.shipW > 0) && !(isNum(o.shipL) && o.shipL > 0)) return null;
+    const BR = window.PSBBridge, e = Object.assign(J(BR.effBase(P, k)), { girder }), oh = +(e.opt && e.opt.endOh) || 0; let worst = null;
+    BR.typeLines(P, k).forEach(g => { let inp, gg; try { inp = lineInputs(P, k, g, e); gg = girderGross(inp); } catch (x) { return; }
+      const Lg = +inp.L + 2 * oh / 12, Wg = +gg.wsw * Lg;
+      if (isNum(o.shipL) && o.shipL > 0 && Lg > o.shipL + 1e-9) { const q = { n: 'Shipping length (Auto design limit)', v: Lg, lim: o.shipL, r: Lg / o.shipL, g, txt: `the girder is ${R2(Lg)} ft long, over the shipping length limit of ${o.shipL} ft` }; if (!worst || q.r > worst.r) worst = q; }
+      if (isNum(o.shipW) && o.shipW > 0 && Wg > o.shipW + 1e-9) { const q = { n: 'Shipping weight (Auto design limit)', v: Wg, lim: o.shipW, r: Wg / o.shipW, g, txt: `the girder weighs ${(Math.round(Wg * 10) / 10).toFixed(1)} kip, over the shipping weight limit of ${o.shipW} kip` }; if (!worst || q.r > worst.r) worst = q; } });
+    return worst;
+  }
+  /* shipOf(b): a design's heaviest and longest girder of its lines: { W, L } (kip, ft) */
+  const shipOf = b => { let W = 0, L = 0; const oh = +(b.eff && b.eff.opt && b.eff.opt.endOh) || 0; (b.ev.lines || []).forEach(l => { const Lg = +l.R.L + 2 * oh / 12; L = Math.max(L, Lg); W = Math.max(W, +l.R.g.wsw * Lg); }); return { W, L }; };
   /* PSAD-E: searchTop(P, k, girder, o, ctx, log): vars.top Auto: the search with no top strand, then (only when that has no design or needs
      draped or debonded strands) with 2 and 4 top strands in one row (topRow); the choice: fewer strands N, then fewer draped or debonded
      strands, then fewer top strands (Decision PSAD-E1). res.tops: what was tried. */
@@ -808,6 +827,7 @@
   function reason(res) {
     if (!res) return null; const b = res.best;
     if (b) return { ok: true, N: b.N, special: (+b.nh || 0) + (+b.nDeb || 0) };
+    if (res.ship) return { ok: false, n: res.ship.n, r: res.ship.r, g: res.ship.g, n1: null, why: res.why || '', what: '' };   // PSAD-H
     const c = res.closest, w = c && c.worst;
     return { ok: false, n: w ? w.n : (c && c.fails[0]) || '', r: w && isNum(w.r) ? w.r : null, g: w ? w.g : null, n1: isNum(res.n1) ? res.n1 : null, why: res.why || '', what: c ? c.what : '' };
   }
@@ -1019,5 +1039,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
 })();
