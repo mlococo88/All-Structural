@@ -21,7 +21,7 @@ import { openPage, REPO, diff, hash } from '../lib.mjs';
 
 const args = {}; const av = process.argv.slice(2);
 for (let i = 0; i < av.length; i++) { if (!av[i].startsWith('--')) continue; const k = av[i].slice(2); args[k] = av[i + 1] && !av[i + 1].startsWith('--') ? av[++i] : true; }
-const parts = String(args.part || 'widget,smd,sbeam,bsl,bgeo,gusset,secprop,index,stonearch,pbd,bpad,sbridge,secpropren').split(',');
+const parts = String(args.part || 'widget,smd,sbeam,bsl,bgeo,gusset,secprop,index,stonearch,bpad,sbridge,secpropren').split(',');
 const shots = args.shots ? path.resolve(String(args.shots)) : null; if (shots) fs.mkdirSync(shots, { recursive: true });
 const outDir = args.out ? path.resolve(String(args.out)) : null; if (outDir) fs.mkdirSync(outDir, { recursive: true });   // raw readouts A / B per tool and case
 // BASE: origin/main at the re-baseline of 2026-11-06 (RLI). Differences from the entries' `a` commits checked as display text only
@@ -289,7 +289,8 @@ TOOLS.stonearch = {   // Stone Masonry Arch: SDL line items and depth overrides 
     for (const t of tabs) { if (t === 'rpt') continue; await p.click(`#outPanel button[data-tab="${t}"]`); await p.waitForTimeout(800);
       out.tabs[t] = await p.evaluate(t => { const e = document.getElementById('pane_' + t); if (!e) return null; const k = e.cloneNode(true);
         k.querySelectorAll('[data-sli],script,style,canvas,.js-plotly-plot').forEach(x => x.remove());
-        return k.innerText.replace(/ ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
+        return k.innerText.replace(/(Run time:\s*)? ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
+                                                                                     // or took > 400 ms (CI 2026-12-01: with its "Run time:" label)
           .replace(/\b(Computed|rated) in [\d.]+ s\b/g, '$1 in (time) s')   // run times of the rating (#1064 "rated in", #1188 "Run time: Computed in"): timing only
           .replace(/\s+/g, ' '); }, t); }
     return out;
@@ -341,7 +342,7 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
   },
   tableSel: '.fRow:has-text("Depths of the stacked pieces") [data-sli="host"]',
 };
-TOOLS.pbd = {   // Prestressed Bridge Design: the bridge bar's span lengths (bridge.spans, an array), committed when the focus leaves the table
+TOOLS.pbd = {   // (not in the default --part list since the switch-over, 2026-11-28: the file is a redirect page; a and b must name trees that hold the old page) Prestressed Bridge Design: the bridge bar's span lengths (bridge.spans, an array), committed when the focus leaves the table
   file: 'Prestressed Bridge Design.html', a: '0cea448', values: '100, 120, 100', expect: '[100,120,100]',
   over: 212,   // 212 px at 390 on main before the table: the title-block grid
   ignore: /^\[BABEL\] Note/, serial: true, timeout: 120000,
@@ -371,7 +372,12 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // 'xsec' / 'loads') and the analysis inputs (pours, cross-frame loads) moved from the Analysis output tab to the Loads input tab (AIN),
   // so the steps below no longer drive the app at BASE (the part timed out waiting for the old tab).
   // re-baselined 2026-11-24 (RLI2) with BASE to origin/main 7c45638c9c: see the comment above BASE.
-  base: '7c45638c9c',
+  // re-baselined 2026-12-01 (RLI3) to origin/main 6a11c8e3: 7c45638c9c vs 6a11c8e3 had the saved project, saved text, Loads tab text and
+  // error counts identical; the Section properties, Analysis and input-panel text differed by display text only (no number changed or
+  // removed): the Settings window notes "In Settings › …" (#1733 and its follow-ups), "2587.50 < 3700.80, no" for "… = no" (NGREL #1712),
+  // the analysis note naming the Settings group, the deck-edge labels by side, and the factored diagrams drawn where A still showed
+  // "Calculating…" (fixlog/shared-list-input.md, RLI3).
+  base: '6a11c8e3',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,

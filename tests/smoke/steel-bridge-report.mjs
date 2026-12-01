@@ -52,7 +52,7 @@ try {
   await p.selectOption('#rp_detail', 'gov'); await p.waitForSelector('.rp-doc .rp-step');
   // 3. print emulation
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0);
+  await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0);   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
   await p.emulateMedia({ media: 'print' });
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0, box = document.getElementById('rp-print');
     return { box: vis(box), app: vis(document.getElementById('app')), toc: [...document.querySelectorAll('.rp-toc')].some(vis), bar: [...document.querySelectorAll('#rp-print .rp-bar')].length,
