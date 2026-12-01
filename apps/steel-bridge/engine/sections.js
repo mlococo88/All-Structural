@@ -115,9 +115,9 @@
       if (!L || !L.src) return;
       const As = `A_{r${k}}`;
       if (L.src === 'bars') {
-        w.add({ id: `Ar${k}`, label: `${nm} longitudinal deck bars within b_eff`, sym: As, eq: '\frac{A_{b}\,b_{eff}}{s}', sub: `\frac{${n3(L.Ab)}(${n2(L.beff)})}{${n2(L.s)}}`, value: L.A, unit: 'in^{2}', d: 3, ref,
+        w.add({ id: `Ar${k}`, label: `${nm} longitudinal deck bars within b_eff`, sym: As, eq: '\\frac{A_{b}\\,b_{eff}}{s}', sub: `\\frac{${n3(L.Ab)}(${n2(L.beff)})}{${n2(L.s)}}`, value: L.A, unit: 'in^{2}', d: 3, ref,
           note: `${nm} longitudinal bars: area ${n3(L.Ab)} in² at ${n2(L.s)} in (Cross-section tab, Deck), over this girder line's effective flange width b_eff.` });
-        w.add({ id: `cr${k}`, label: `${nm} longitudinal bars: centroid ${wh}`, sym: cs, eq: `c_{${F}} + d_{b${F}} + \frac{d_{bL}}{2}`, sub: `${n2(L.cov)} + ${n3(L.dbT)} + \frac{${n3(L.dbL)}}{2}`, value: L.c, unit: 'in', d: 3,
+        w.add({ id: `cr${k}`, label: `${nm} longitudinal bars: centroid ${wh}`, sym: cs, eq: `c_{${F}} + d_{b${F}} + \\frac{d_{bL}}{2}`, sub: `${n2(L.cov)} + ${n3(L.dbT)} + \\frac{${n3(L.dbL)}}{2}`, value: L.c, unit: 'in', d: 3,
           note: `c_${F} the clear cover of the ${nm.toLowerCase()} transverse bars, d_b${F} their diameter; the longitudinal bars sit on the inside of the transverse bars. d_b = √(4A_b/π), the equivalent bar diameter (as the Deck tab).` });
       } else if (L.src === 'legacy') {
         w.add({ id: `Ar${k}`, label: `${nm} longitudinal deck reinforcement, as saved (legacy)`, sym: As, eq: '', sub: '', value: L.A, unit: 'in^{2}', d: 3, ref,
