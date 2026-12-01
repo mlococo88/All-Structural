@@ -1274,6 +1274,8 @@ function drawSchematic(){
   const hri=+g.hri, c=plain?0:+g.cover, hs=plain?0:+g.tSteel, ce=plain?0:Math.max(0,+g.edge||0);
   const totH=plain?R.hrt:(n*hri+2*c+(n+1)*hs);
   const planL=circ?+g.D:+g.L, planW=circ?+g.D:+g.W;
+  // a dimension that is not positive (e.g. while it is being typed): no drawing, a note instead (no negative SVG sizes)
+  if(!(planL>0&&planW>0&&totH>0&&hri>0&&(plain||(n>=1&&c>=0&&hs>0&&ce>=0&&2*ce<planL)))){ EDSC.k=1; el.innerHTML=`<div class="in-note">Schematic: enter positive pad dimensions (plan, layers, laminates; edge cover less than half the plan dimension).</div>`; return; }
   const F='font-family="Times New Roman,Times,serif"', FS=13, W=470, xL=78, wPad=250, xR=xL+wPad, top=36;
   const sx=wPad/Math.max(planL,0.1);
   const thin=plain?totH:Math.min(c>0?c:Infinity,hri,hs>0?hs:Infinity);
