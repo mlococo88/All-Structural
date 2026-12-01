@@ -34,7 +34,9 @@
   function adjust(df, inp) {
     const q = inp && inp.rigidX; if (!df || !df.ext || df.isNext || df.fg || !q || !Array.isArray(q.x)) return df;   // df.fg (PS-35): types (f) / (g) have no rigid-section check
     const r = rigidOf(q.x, q.g, +inp.loads.de || 0, inp.loads.NL);
-    const dfmRaw = Math.max(df.eM * df.m2, df.lever, r.R), dfvRaw = Math.max(df.eV * df.v2, df.lever, r.R);
+    // LV-3 (engine/lldf-lever.js): with N_b = 3 or S > 16 ft the two-or-more-lanes term is df.lv.tM / tV (the lever rule rules); else e g
+    const tM = df.lv ? df.lv.tM : df.eM * df.m2, tV = df.lv ? df.lv.tV : df.eV * df.v2;
+    const dfmRaw = Math.max(tM, df.lever, r.R), dfvRaw = Math.max(tV, df.lever, r.R);
     return Object.assign({}, df, { rigid: r.R, rigidNL: r.NL, rigid1: r.R1, dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV,
       rigidX: { Xext: r.Xext, sumX2: r.sumX2, xbar: r.xbar, x: q.x.slice(), g: q.g, trials: r.trials, engine: { rigid: df.rigid, rigidNL: df.rigidNL, dfm: df.dfm, dfv: df.dfv } } });
   }

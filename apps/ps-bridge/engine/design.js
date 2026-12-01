@@ -169,6 +169,9 @@
     // LL-O (§4, only with a distribution option of the Cross-section tab on: P.xs.lldf.skewV 'ext' or extMin true, engine/lldf-opt.js): the
     // options and, for an exterior line, the largest interior girder spacing; both off (every project saved before): no inputs.lldf
     const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;
+    // LV-3 (§4, only with three girders or a spacing above 16 ft, engine/lldf-lever.js): the bridge's bays, overhangs and traffic faces for
+    // the lever rule; any other girder (every in-range bridge): no inputs.lever (inputs as before)
+    const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;
     return o;
   }
   /* driven(P): the bridge values of the design, for display: [{ key, label, value, unit, where }] (where = the input tab that holds them) */

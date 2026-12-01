@@ -43,7 +43,11 @@
   // and their two checks; the engine's strip values kept in R.relT.strip. Applied to each engine result here, before the stages that run
   // the chain more than once (UT-N, PL-A: their present / absent states then compare the same values)
   const relT = (inp, R) => (window.PSBRelTension ? window.PSBRelTension.apply(inp, R) : R);
-  const compute0 = inp => apply(inp, relT(inp, window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp)));
+  // LV-3 (2026-12-01, §4): type (k) with N_b = 3 or S > 16 ft gets the lever rule (engine/lldf-lever.js), wrapped innermost (below the type
+  // (f) / (g), rigid-section and LL-O wrappers); no inputs.lever: engineFG itself
+  const engineFG = inp => (window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp));
+  const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, engineFG) : engineFG(inp));
+  const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load
