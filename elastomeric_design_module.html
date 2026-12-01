@@ -433,7 +433,7 @@ function warn(msg,cls){ WARN.push({msg,cls:cls||""}); }
    before the selector: "as saved", its values untouched). Each owner sets the defaults below; each input shows its source (edmOwnSrc). Where an
    owner's manual is silent the AASHTO LRFD 10th Ed. value is used and the source says so. Changing the owner applies its defaults and asks
    before it replaces a value that differs from the previous owner's default (edited or saved). Owner rules that are checks or notes: computeEDM. */
-const EDM_OWNER_NEW="MassDOT";   // owner of a NEW project. PENDING engineer decision (RIDOT proposed); MassDOT = the defaults before EDOW, so a new project is unchanged until decided
+const EDM_OWNER_NEW="AASHTO";   // owner of a NEW project (engineer decision 2026-12-01: AASHTO; old projects stay "as saved")
 const EDM_AA10="AASHTO LRFD 10th Ed.";
 const EDM_OWNERS={
   RIDOT:{manual:"RIDOT Bridge Design Manual (April 2026)",short:"RIDOT BDM",d:{
@@ -502,6 +502,12 @@ const VALID={
   "coef.GvarB":{hard:[0,0.5],typ:[0.15,0.15],msg:"Method B shear-modulus tolerance: AASHTO M 251 permits ±15 % of the specified G; design uses the least favourable value of the range [14.7.5.2; MassDOT §3.5.7.4]."}   // H1: checked for Method B only
 };
 // Method B (steel-reinforced) shear modulus range [14.7.5.2]; replaces the mat.G typical range above when Method B is used
+// EDOW (engineer 2026-12-01): owners other than MassDOT (and not "as saved") use AASHTO wording for these hints
+const VALID_AASHTO={
+  "geom.cover":{hard:[0,0.5],typ:[0.2,0.3],msg:"Cover layer usually about 0.25 in; at most max(0.7 h_ri, 5/16 in) [AASHTO 14.7.5.1 / 14.7.6.1]."},
+  "geom.tSteel":{hard:[0.05,0.5],typ:[0.0747,0.25],msg:"Steel laminate ≥ 0.0747 in [AASHTO 14.7.5.3.5]."},
+  "mat.G":{hard:[0.05,0.30],typ:[0.130,0.200],msg:"Shear modulus outside 0.130–0.200 ksi [AASHTO 14.7.6.2]."},
+  "loads.deltaS":{hard:[0,4],typ:[0,2.5],msg:"Design shear movement Δs outside the accepted range."}};
 const VALID_G_METHOD_B={hard:[0.05,0.30],typ:[0.080,0.175],msg:"Shear modulus outside the Method B range 0.080–0.175 ksi [14.7.5.2]."};
 
 function migrate(){
@@ -765,7 +771,11 @@ function computeEDM(loadsOverride){
   const thTotal=Math.hypot(thLongStatic+thLongCyclic,thTrans)+(+tg.rotTol);
   // rectangular transverse checks (θt about W): the AASHTO 0.005-rad tolerance is added about this axis too [14.4.2.1]; the MassDOT 0.03 is applied once, to the resultant [§3.5.7.6]
   // L2 (2026-11-07): any tolerance other than the MassDOT 0.03 (applied once, to the resultant) is also added about W (was: only exactly 0.005)
-  const tolW=(Math.abs(+tg.rotTol-0.03)<1e-9)?0:Math.max(0,+tg.rotTol||0);
+  // EDOW (engineer 2026-12-01): the MassDOT rule "θ_tol added once, to the resultant" (rectangular pads) follows the OWNER: MassDOT only; every other
+  // owner adds θ_tol about each axis. A project saved before the owner selector ("as saved", owner "") keeps its old behaviour, keyed on its
+  // saved θ_tol = 0.03 (as before EDOW), so its results do not change.
+  const ownRot=S.owner||"", resOnce=ownRot==="MassDOT"||(ownRot===""&&Math.abs(+tg.rotTol-0.03)<1e-9);
+  const tolW=resOnce?0:Math.max(0,+tg.rotTol||0);
   const thTransW=thTrans+tolW;
   R.rot={thLongStatic,thLongCyclic,thTrans,thTotal,tol:+tg.rotTol,tolW,thTransW};
   // Method B shear strains (14.7.5.3.3); Da = 1.0 circular, 1.4 rectangular
@@ -773,7 +783,7 @@ function computeEDM(loadsOverride){
   const ga_st=Da*sigDL/(Gmin*Sf), ga_cy=Da*sigLL/(Gmin*Sf);   // H1: G_min
   // rotation used in γr: circular = resultant of long. + trans. static rotation (+tol); rectangular = long. about L, plus a separate trans. check about W
   // M4 (2026-11-07): rectangular with the MassDOT 0.03 rad: the design rotation is the vector sum of longitudinal and transverse, with the 0.03 added once to the resultant [MassDOT §3.5.7.6]
-  const resL=isCirc()||(!isPlain()&&Math.abs(+tg.rotTol-0.03)<1e-9); R.rot.resL=resL&&!isCirc();
+  const resL=isCirc()||(!isPlain()&&resOnce); R.rot.resL=resL&&!isCirc();   // EDOW: resOnce (the owner; as saved: θ_tol = 0.03)
   const thSt=resL?Math.hypot(thLongStatic,thTrans)+(+tg.rotTol):thLongStatic+(+tg.rotTol);
   const gr_st=Dr*Math.pow(Bdim/hri,2)*(thSt/n);
   const gr_cy=Dr*Math.pow(Bdim/hri,2)*(thLongCyclic/n);
@@ -940,7 +950,7 @@ function computeEDM(loadsOverride){
     if(isCirc()?(p==="geom.L"||p==="geom.W"):p==="geom.D") return;
     if(p==="coef.GvarB"&&!mB) return;   // H1: Method B only
     if(isPlain()&&["geom.nLayer","geom.cover","geom.tSteel","geom.edge","mat.Fy"].includes(p)) return;
-    const V=(p==="mat.G"&&S.method==="B"&&!isPlain())?VALID_G_METHOD_B:VALID[p], v=Number(getPath(S,p));
+    const V=(p==="mat.G"&&S.method==="B"&&!isPlain())?VALID_G_METHOD_B:(!ownMd&&VALID_AASHTO[p])?VALID_AASHTO[p]:VALID[p], v=Number(getPath(S,p));   // EDOW: owner-aware hints
     if(isPlain()&&p.indexOf("geom.")===0){ if(!(v>0)){ nInErr++; warn(`Input error: ${p} = ${esc(getPath(S,p))} is blank or zero; results are not valid until it is corrected.`,"err"); } return; }   // plain pad: the ranges are for steel-reinforced pads
     if(!isFinite(v)||v<V.hard[0]||v>V.hard[1]){ nInErr++; warn(`Input error: ${p} = ${esc(getPath(S,p))} is blank, zero or outside the accepted range ${V.hard[0]}–${V.hard[1]}; results are not valid until it is corrected. ${V.msg}`,"err"); }
     else if((v<V.typ[0]||v>V.typ[1])&&p!=="loads.deltaS"&&p!=="geom.tSteel") warn(V.msg);
@@ -1095,7 +1105,7 @@ function renderGeom(R){
   return panel("o-geom","1.1","Plan Geometry & Shape Factor",`
     ${varsTbl(isCirc()?[["D","Diameter",g.D,"in"],["h_{ri}","Internal layer thickness",g.hri,"in",3],["n","Internal layers",R.n,"",0]]:[["L","Length (long.)",g.L,"in"],["W","Width (trans.)",g.W,"in"],["h_{ri}","Internal layer thickness",g.hri,"in",3],["n","Internal layers",R.n,"",0]])}
     ${shapeEq}
-    ${eqB("Total elastomer thickness (for shear) and plan area",isPlain()?"single layer":"MassDOT Fig 3.5.7-5",[
+    ${eqB("Total elastomer thickness (for shear) and plan area",isPlain()?"single layer":(!S.owner||S.owner==="MassDOT")?"MassDOT Fig 3.5.7-5":"AASHTO 14.7.5.3.2 (h_rt)",[
       isPlain()?`h_{rt} = h_{ri} = ${fmtT(R.hrt,3)}\\ \\text{in}`:`h_{rt} = n\\,h_{ri} + 2c = ${fmtT(R.n,0)}(${fmtT(g.hri,3)})+2(${fmtT(g.cover,3)}) = ${fmtT(R.hrt,3)}\\ \\text{in}`,
       isCirc()?`A = \\tfrac{\\pi}{4}D^2 = ${fmtT(R.A,1)}\\ \\text{in}^2`:`A = L\\,W = ${fmtT(R.A,1)}\\ \\text{in}^2`])}
     <div class="svgbox" id="padSvg"></div>
@@ -1128,7 +1138,7 @@ function renderDesign(R){
       ${eqB("Rotational shear strain","AASHTO 14.7.5.3.3-6",[`\\gamma_{r} = D_r\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta}{n}`,thStTex(R),
         `\\gamma_{r,st} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thSt,4)}}{${fmtT(R.n,0)}} = ${fmtT(st.gr_st,3)}`,
         `\\gamma_{r,cy} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thCy,4)}}{${fmtT(R.n,0)}} = ${fmtT(st.gr_cy,3)}\\quad(\\theta_{cy} = \\theta_{LL})`].concat(isCirc()?[]:[`\\text{transverse: } \\gamma_{r,st,W} = D_r\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(st.grW_st,3)}, \\quad ${thTWtex(R)}`]),
-        isCirc()?`Circular: θ<sub>st</sub> = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + tolerance (rotation about any axis gives the same strain).`:(R.rot.resL?`Rectangular, MassDOT 0.03 rad: θ<sub>st</sub> about L = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + 0.03 (the resultant, with the 0.03 added once to it) = ${fmt(st.thSt,4)} rad [MassDOT §3.5.7.6]; the transverse rotation θ<sub>t</sub> about W is also checked separately; the larger combined strain governs.`:`Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ<sub>t</sub> about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ<sub>t</sub> [14.4.2.1].`),"rot")}
+        isCirc()?`Circular: θ<sub>st</sub> = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + tolerance (rotation about any axis gives the same strain).`:(R.rot.resL?`Rectangular, MassDOT: θ<sub>st</sub> about L = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + θ<sub>tol</sub> (the resultant, with θ<sub>tol</sub> = ${fmt(R.rot.tol,3)} added once to it) = ${fmt(st.thSt,4)} rad [MassDOT §3.5.7.6]; the transverse rotation θ<sub>t</sub> about W is also checked separately; the larger combined strain governs.`:`Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ<sub>t</sub> about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ<sub>t</sub> [14.4.2.1].`),"rot")}
       ${eqB("Shear strain from movement","AASHTO 14.7.5.3.2",[`\\gamma_{s} = \\dfrac{\\Delta_s}{h_{rt}} = \\dfrac{${fmtT(S.loads.deltaS,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_st,3)}, \\quad \\gamma_{s,cy} = \\dfrac{\\Delta_{s,cy}}{h_{rt}} = \\dfrac{${fmtT(+S.loads.deltaScy||0,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_cy,3)}`].concat(EDM_RPT?[`\\gamma_{s} = ${fmtT(st.gs_st,3)} \\le 0.50`]:[]),"","gs")}
       ${EDM_RPT?checkLine("Shear deformation γs ≤ 0.50",edmDashDC(R,"shearB"),"[14.7.5.3.2]"):""}
       ${eqB("Combined static + cyclic limit","AASHTO 14.7.5.3.3-1 / MassDOT §3.5.7.6",[
@@ -1145,7 +1155,7 @@ function renderDesign(R){
       ${eqB("Steel reinforcement thickness","AASHTO 14.7.5.3.5",reinfLines(R),EDM_HSMIN_NOTE,"reinf")}
       ${checkLine("Steel laminate thickness",R.reinf.dc,"[14.7.5.3.5]","reinf")}
       ${hsMinLine(R)}
-      ${eqB("Cover layer","AASHTO 14.7.5.1",[coverLine()],EDM_COVER_NOTE,"cover")}
+      ${eqB("Cover layer","AASHTO 14.7.5.1",[coverLine()],EDM_COVER_NOTE_F(),"cover")}
       ${checkLine("Cover layer ≤ max(0.7 hri, 5/16 in.)",R.coverDC,"[14.7.5.1]","cover")}
       ${edgeEq(R,"14.7.5.1")}
       ${deflEq(R)}
@@ -1176,7 +1186,7 @@ function renderDesign(R){
     ${eqB("Steel reinforcement thickness","AASHTO 14.7.6.3.7 / 14.7.5.3.5",reinfLines(R),EDM_HSMIN_NOTE,"reinf")}
     ${checkLine("Steel laminate thickness",R.reinf.dc,"[14.7.6.3.7]","reinf")}
     ${hsMinLine(R)}
-    ${eqB("Cover layer","AASHTO 14.7.6.1",[coverLine()],EDM_COVER_NOTE,"cover")}
+    ${eqB("Cover layer","AASHTO 14.7.6.1",[coverLine()],EDM_COVER_NOTE_F(),"cover")}
     ${checkLine("Cover layer ≤ max(0.7 hri, 5/16 in.)",R.coverDC,"[14.7.6.1]","cover")}
     ${edgeEq(R,"14.7.6.1")}
     ${deflEq(R)}
@@ -1234,7 +1244,10 @@ function appAEq(R){ const a=R.appA; if(!a) return "";
     edmNL("Method A applies to steel-reinforced bearings with S<sub>i</sub>²/n &lt; 22 [14.7.6.1].",[["Commentary:","suggests 20 when n ≥ 3 and 16 for circular or nearly square pads [C14.7.6.1]."],
       ["Limit used:",`${fmt(a.lim,0)} (${a.why}).`],["Basis:","the commentary values are used, lower (more conservative) than the 22 of the article; a rectangular pad counts as nearly square when its longer side is at most 1.1 times its shorter side."],["When this fails:","design by Method B."]]),"appA")
   +`<div class="checkline" data-chk="appA"><span class="verdict ${a.dc<1?"ok":"bad"}">${a.dc<1?"PASS":"FAIL"}</span><span style="flex:1">Method A applicability S²/n &lt; ${fmt(a.lim,0)} — D/C = <b>${fmt(a.dc)}</b> <span class="eqref">[14.7.6.1]</span></span></div>`; }
-const EDM_COVER_NOTE="The AASHTO limit applies with either toggle setting: MassDOT §3.5.7 sets no cover-layer limit of its own.";   /* EDASM (2026-11-10) */
+/* EDOW (engineer 2026-12-01): the note states MassDOT's Part II limits (a note, not a check); owner-aware */
+const EDM_COVER_MD="The AASHTO limit is the check. MassDOT (note only, not checked here): its Part II elastomeric bearing drawings (e.g. Dwg. 14.1.3, note 6) set the cover (external) layer at least 0.25 in and not thicker than 70 % of an internal layer, and internal layers at least 0.375 in; Part I §3.5.7 sets no further cover limit.";
+const EDM_COVER_AA="The AASHTO limit is the check [14.7.5.1 / 14.7.6.1].";
+const EDM_COVER_NOTE_F=()=>(!S.owner||S.owner==="MassDOT")?EDM_COVER_MD:EDM_COVER_AA;
 function coverLine(){ const g=S.geom; return `c = ${fmtT(g.cover,3)} \\le \\max(0.7\\,h_{ri},\\ 5/16) = \\max(0.7(${fmtT(g.hri,3)}),\\ 0.3125) = ${fmtT(Math.max(0.7*g.hri,5/16),3)}\\ \\text{in}`; }
 /* D11 (report only): the stability-thickness check has no worked block in the tab; this shows the comparison the check itself makes */
 /* H3 (2026-11-07): worked on the Design Checks tab (was report only); the total pad thickness (steel laminates included) [14.7.6.3.6] */
@@ -1312,7 +1325,7 @@ function renderRot(R){
     ${eqB("Resultant design rotation (vector sum + construction tolerance)",mdR?"MassDOT §3.5.7.6, Figs 3.5.7-2..4":"AASHTO 14.4.2.1",[
       `\\theta_s = \\sqrt{(\\theta_{long})^2+(\\theta_{trans})^2} + \\theta_{tol}`,
       `\\theta_s = \\sqrt{(${fmtT(R.rot.thLongStatic+R.rot.thLongCyclic,4)})^2+(${fmtT(R.rot.thTrans,4)})^2} + ${fmtT(R.rot.tol,3)} = ${fmtT(R.rot.thTotal,4)}\\ \\text{rad}`],
-      `θ_long includes profile grade, DL, camber, 1% seat slope and LL; the ${fmt(R.rot.tol,3)}-rad allowance θ<sub>tol</sub> (${esc(edmOwnSrc("tog.rotTol"))}) is added to the resultant, not each direction${mdR?" [§3.5.7.6]":""}.`)}
+      `θ_long includes profile grade, DL, camber, 1% seat slope and LL; the ${fmt(R.rot.tol,3)}-rad allowance θ<sub>tol</sub> (${esc(edmOwnSrc("tog.rotTol"))}) ${mdR?"is added to the resultant, not each direction [§3.5.7.6]":"is added to the resultant here (this θ<sub>s</sub> is used by the informational uplift step); for a rectangular pad's Method B strains it is added about each axis [14.4.2.1]; the MassDOT rule of adding it once to the resultant applies to MassDOT projects only"}.`)}
     ${panel("o-therm","3.2","Thermal Movement (reference calc)",`
       <div id="thermEq">${thermEqHtml()}</div>
       ${inpRow("Span length","thermal.span","ft")}
@@ -1530,7 +1543,7 @@ function edrModel(){
       w.add({id:"S",label:"Shape factor, circular",sym:"S",eq:"\\frac{D}{4\\,h_{ri}}",sub:"\\frac{"+edrN(+g.D)+"}{4\\cdot "+edrN(+g.hri,3)+"}",value:R.S,unit:"",d:2,ref:EDR_AA+"Art. 14.7.5.1"}); }
     else { w.add({id:"A",label:"Plan area",sym:"A",eq:"L\\,W",sub:edrN(+g.L)+"\\cdot "+edrN(+g.W),value:R.A,unit:"in^{2}",d:1});
       w.add({id:"S",label:"Shape factor, rectangular",sym:"S",eq:"\\frac{L\\,W}{2\\,h_{ri}(L + W)}",sub:"\\frac{"+edrN(+g.L)+"\\cdot "+edrN(+g.W)+"}{2\\cdot "+edrN(+g.hri,3)+"("+edrN(+g.L)+" + "+edrN(+g.W)+")}",value:R.S,unit:"",d:2,ref:EDR_AA+"Art. 14.7.5.1"}); }
-    w=topic(T,"ht","Total elastomer thickness",plain?"single layer":EDR_MD+"Fig. 3.5.7-5");
+    w=topic(T,"ht","Total elastomer thickness",plain?"single layer":(!S.owner||S.owner==="MassDOT")?EDR_MD+"Fig. 3.5.7-5":EDR_AA+"Art. 14.7.5.3.2 (h_rt)");   /* EDOW */
     if(plain) w.add({id:"hrt",label:"Total elastomer thickness (one layer)",sym:"h_{rt}",eq:"h_{ri}",sub:edrN(+g.hri,3),value:R.hrt,unit:"in",d:3});
     else w.add({id:"hrt",label:"Total elastomer thickness (for shear)",sym:"h_{rt}",eq:"n\\,h_{ri} + 2c",sub:R.n+"\\cdot "+edrN(+g.hri,3)+" + 2\\cdot "+edrN(+g.cover,3),value:R.hrt,unit:"in",d:3});
     if(R.Grange.mB){ const gr=R.Grange; w=topic(T,"gr","Design shear modulus range (Method B)",EDR_AA+"Art. 14.7.5.2 / "+EDR_MD+"§3.5.7.4");   /* H1 */
@@ -1553,7 +1566,7 @@ function edrModel(){
     w.add({id:"s",label:"Resultant design rotation (vector sum + construction tolerance)",sym:"\\theta_{s}",eq:"\\sqrt{(\\theta_{long,st} + \\theta_{long,cy})^{2} + \\theta_{t}^{2}} + \\theta_{tol}",sub:"\\sqrt{("+edrN(r.thLongStatic,4)+" + "+edrN(r.thLongCyclic,4)+")^{2} + "+edrN(r.thTrans,4)+"^{2}} + "+edrN(r.tol,3),value:r.thTotal,unit:"rad",d:4,ref:EDR_MD+"§3.5.7.6",
       note:"the "+edrN(r.tol,3)+"-rad tolerance is added to the resultant, not to each direction"});
     if(!circ&&!plain) w.add({id:"tW",label:"Transverse rotation used about W",sym:"\\theta_{t,W}",eq:"\\theta_{t} + \\theta_{tol,W}",sub:edrN(r.thTrans,4)+" + "+edrN(r.tolW,3),value:r.thTransW,unit:"rad",d:4,ref:EDR_AA+"Art. 14.4.2.1",
-      note:"θ_tol,W = the construction tolerance (0.005 rad with the AASHTO setting, or any value other than 0.03 rad); 0 with the MassDOT 0.03 rad (applied once, to the resultant)"});
+      note:"θ_tol,W = the allowance θ_tol, added about W too; 0 for a MassDOT project (θ_tol added once, to the resultant) and for a project saved before the owner selector with θ_tol = 0.03 rad (as before)"});
     const th=S.thermal||{span:75,alpha:6.5e-6,dT:100}, f=isFinite(+tg.thermalFactor)&&+tg.thermalFactor>0?+tg.thermalFactor:1.2;
     w=topic(T,"tm","One-way thermal movement (reference)",EDR_MD+"§3.5.7.6, Fig. 3.5.7-2");
     w.add({id:"D",label:"One-way thermal movement, half span (midspan neutral)",sym:"\\Delta",eq:"f\\cdot 0.5\\,\\alpha\\,(12 L_{span})\\,\\Delta T",sub:edrN(f,2)+"\\cdot 0.5\\cdot "+edrN(+th.alpha,7)+"\\cdot (12\\cdot "+edrN(+th.span)+")\\cdot "+edrN(+th.dT,0),value:thermalMovement(+th.span,+th.alpha,+th.dT,f),unit:"in",d:3,
@@ -1626,7 +1639,7 @@ function edrModel(){
       const resL=circ||R.rot.resL;   /* M4 */
       w.add({id:"th",label:resL?"Static rotation (resultant of longitudinal and transverse + tolerance)":"Static longitudinal rotation (+ tolerance)",sym:"\\theta_{st}",eq:resL?"\\sqrt{\\theta_{long,st}^{2} + \\theta_{t}^{2}} + \\theta_{tol}":"\\theta_{long,st} + \\theta_{tol}",
         sub:resL?"\\sqrt{"+edrN(R.rot.thLongStatic,4)+"^{2} + "+edrN(R.rot.thTrans,4)+"^{2}} + "+edrN(R.rot.tol,3):edrN(R.rot.thLongStatic,4)+" + "+edrN(R.rot.tol,3),value:st.thSt,unit:"rad",d:4,
-        note:circ?"Circular: rotation about any axis gives the same strain.":R.rot.resL?"Rectangular, MassDOT 0.03 rad: the resultant of longitudinal and transverse rotation with the 0.03 added once is used about L [MassDOT §3.5.7.6]; the transverse rotation θ_t about W is also checked separately; the larger combined strain governs.":"Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ_t about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ_t [14.4.2.1]."});   /* EDRX: note of the retired print report */
+        note:circ?"Circular: rotation about any axis gives the same strain.":R.rot.resL?"Rectangular, MassDOT: the resultant of longitudinal and transverse rotation with θ_tol added once is used about L [MassDOT §3.5.7.6]; the transverse rotation θ_t about W is also checked separately; the larger combined strain governs.":"Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ_t about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ_t [14.4.2.1]."});   /* EDRX: note of the retired print report */
       w.add({id:"st",label:"Rotational shear strain, static",sym:"\\gamma_{r,st}",eq:"D_{r}\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{st}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(st.thSt,4)+"}{"+R.n+"}",value:st.gr_st,unit:"",d:3,ref:EDR_AA+"Eq. 14.7.5.3.3-6"});
       w.add({id:"cy",label:"Rotational shear strain, cyclic",sym:"\\gamma_{r,cy}",eq:"D_{r}\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{cy}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(st.thCy,4)+"}{"+R.n+"}",value:st.gr_cy,unit:"",d:3});
       if(!circ) w.add({id:"W",label:"Rotational shear strain, transverse rotation about W",sym:"\\gamma_{r,st,W}",eq:"D_{r}\\left(\\frac{W}{h_{ri}}\\right)^{2}\\frac{\\theta_{t,W}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.planW)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTransW,4)+"}{"+R.n+"}",value:st.grW_st,unit:"",d:3});

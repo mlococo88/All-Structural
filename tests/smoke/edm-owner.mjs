@@ -8,7 +8,8 @@
 //      with 0.0254; the rotation card shows θ_tol and its source; the Report lists the owner and the sources.
 //   3. RIDOT with Method B: the RIDOT Method B warning, not a failed check; γ_r,st = 0.375(13/0.375)²(0.0100/4) = 1.127 worked with θ_st.
 //   4. θ_tol edited to 0.010, then owner MassDOT: the confirm names the edited value; OK → 0.03; MassDOT defaults.
-//   5. New project: the new-project owner (EDM_OWNER_NEW). 0 console errors.
+//   5. New project: owner AASHTO (engineer 2026-12-01). 6. Rectangular: θ_tol once to the resultant for MassDOT (and as-saved 0.03) only.
+//   7. MassDOT hints (Part II cover limits, Fig 3.5.7-5) for MassDOT only. 0 console errors.
 //   node tests/smoke/edm-owner.mjs
 import path from 'path';
 import assert from 'assert/strict';
@@ -62,10 +63,21 @@ try {
   r = await p.evaluate(() => ({ tol: S.tog.rotTol, lim: S.tog.combLimit, m: S.method, hs: S.tog.hsMin }));
   assert.deepEqual(r, { tol: 0.03, lim: 4.75, m: 'B', hs: 0.1196 });
   ok('edited θ_tol 0.010 → MassDOT: asked first (OK), MassDOT defaults 0.03 / 4.75 / Method B / 0.1196');
+  // 6. rectangular pad: θ_tol added once to the resultant only for MassDOT (and as-saved projects with θ_tol = 0.03, as before); per axis otherwise
+  r = await p.evaluate(() => [['', 0.03], ['', 0.005], ['RIDOT', 0.03], ['AASHTO', 0.03], ['MassDOT', 0.005]].map(([own, tol]) => { S = defaultState(); S.owner = own; S.padType = 'rectRein'; S.method = 'B';
+    Object.assign(S.geom, { L: 14, W: 22, hri: 0.375, nLayer: 5, cover: 0.25 }); Object.assign(S.loads, { thetaLL: 0.0154, seatSlope: 0.005, thetaTrans: 0.004 }); S.tog.rotTol = tol; S.tog.combLimit = 5.0;
+    const R = computeEDM(); return [R.rot.resL, R.rot.tolW, +R.strain.thSt.toFixed(4), +R.strain.grW_st.toFixed(3)]; }));
+  assert.deepEqual(r, [[true, 0, 0.0364, 1.377], [false, 0.005, 0.01, 3.098], [false, 0.03, 0.035, 11.702], [false, 0.03, 0.035, 11.702], [true, 0, 0.0114, 1.377]]);
+  ok('rectangular: θ_tol once to the resultant for MassDOT and as-saved 0.03 only; RIDOT / AASHTO 0.03 per axis (θ_st 0.035, γ_r,W 11.702)');
+  // 7. owner-aware hints: the cover note (MassDOT Part II limits as a note) and the h_rt citation
+  r = await p.evaluate(() => { const o = {}; for (const own of ['AASHTO', 'MassDOT']) { S = defaultState(); S.owner = own; S.method = 'A'; S.ui.tab = 'tab-des'; recalc(); const d = document.getElementById('tab-des').innerText;
+    S.ui.tab = 'tab-in'; renderAll(); o[own] = { md: /Dwg\. 14\.1\.3, note 6/.test(d) && /70 %/.test(d) && /0\.375 in/.test(d), aa: /The AASHTO limit is the check \[14\.7\.5\.1/.test(d), fig: /MassDOT Fig 3\.5\.7-5/.test(document.getElementById('tab-in').innerText) }; } return o; });
+  assert.deepEqual(r, { AASHTO: { md: false, aa: true, fig: false }, MassDOT: { md: true, aa: false, fig: true } });
+  ok('owner-aware: the MassDOT Part II cover limits and Fig 3.5.7-5 for MassDOT only; AASHTO wording otherwise');
   // 5. new project
   r = await p.evaluate(() => { const s = edmNewState(); return { own: s.owner, def: EDM_OWNER_NEW }; });
   assert.equal(r.own, r.def);
-  ok(`new project: owner ${r.own} (EDM_OWNER_NEW, pending the engineer's choice)`);
+  assert.equal(r.own, 'AASHTO'); ok(`new project: owner ${r.own} (engineer 2026-12-01)`);
   assert.deepEqual(errs, [], 'console errors');
   console.log(`edm-owner: ${n} checks OK (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 } finally { await b.close(); }
