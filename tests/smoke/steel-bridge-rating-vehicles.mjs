@@ -18,7 +18,7 @@ import { SBD_SEED, SBD_DEFAULT } from './sbd-seed.mjs';
 const ai = process.argv.indexOf('--shots'), SHOTS = ai > 0 ? process.argv[ai + 1] : null; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html'), t0 = Date.now(), allErrs = [];
 const upToDate = p => p.waitForFunction(() => /Up to date/.test((document.querySelector('#out .sum-run') || {}).textContent || ''), null, { timeout: 600000 });
-const calc = async p => { await p.click('#tabBar [data-otab="rt"]'); await p.waitForSelector('#rt-veh'); if (await p.locator('#rt_calc').isVisible()) await p.click('#rt_calc'); await p.waitForFunction(() => { const a = document.querySelector('#out .alert.stale'); return a && a.hidden && document.querySelector('#out .rt-box'); }, null, { timeout: 600000 }); };
+const calc = async p => { await p.click('#tabBar [data-otab="rt"]'); await p.waitForSelector('#rt-veh'); await p.evaluate(() => { const b = document.getElementById('rt_calc'); if (b && b.offsetParent) b.click(); });   /* checked and clicked in one step: the tab can redraw and hide the button between a separate check and click (CI 2026-12-01) */ await p.waitForFunction(() => { const a = document.querySelector('#out .alert.stale'); return a && a.hidden && document.querySelector('#out .rt-box'); }, null, { timeout: 600000 }); };
 
 {
   const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SEED }, vw: 1400, vh: 1000, dsf: SHOTS ? 2 : 1 });

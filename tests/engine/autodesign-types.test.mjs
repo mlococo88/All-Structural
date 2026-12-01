@@ -51,20 +51,23 @@ test('typeProject: a plate girder per line of the type, its bays and splice entr
   const U = M.defaultProject(); M.addType(U, 0, { label: 'none' }); assert.deepEqual(J(AD.typeProject(U, 1).girders.map(g => [g.line, !!g.adFixed])), [[null, true], [1, false]]);   // the other type as saved (no line field: its automatic line)
 });
 
-test('the run project works each line as the Summary does (atLine), the other types kept with their own plates', () => {
+// QUICK=1 (run.mjs quick mode): Exterior on G5 and "Exterior alone differs" only (3 of the 7 analyses); full mode: G1, G5 and Interior on G4.
+const runProject = quick => () => {
   // Interior shallower than Exterior: the cross-frame depth (each bay the shallower of its two girders, SBXF 2026-11-13; before: girders[0]) and
   // layout (every girder) read the other type, so it stays in the run
   const P = M.newProject(); P.girders[0].segments.forEach(s => { s.botT = +s.botT + 0.25; s.D = +s.D - 6; });
   const Q = AD.typeProject(P, 1), QI = AD.typeProject(P, 0);
   const kQ = {};   // anKey of the run project's analysis of each copy, worked once and compared twice (test time; the same call, the same project)
-  [[1, 0], [2, 4]].forEach(([k, j]) => assert.equal(kQ[k] = anKey(AN.analyzeGirder(Q, k)), anKey(AN.analyzeGirder(M.atLine(P, 1, j), 1)), `Exterior on G${j + 1}`));
-  assert.equal(anKey(AN.analyzeGirder(QI, 2)), anKey(AN.analyzeGirder(M.atLine(P, 0, 3), 0)), 'Interior on G4');
+  (quick ? [[2, 4]] : [[1, 0], [2, 4]]).forEach(([k, j]) => assert.equal(kQ[k] = anKey(AN.analyzeGirder(Q, k)), anKey(AN.analyzeGirder(M.atLine(P, 1, j), 1)), `Exterior on G${j + 1}`));
+  if (!quick) assert.equal(anKey(AN.analyzeGirder(QI, 2)), anKey(AN.analyzeGirder(M.atLine(P, 0, 3), 0)), 'Interior on G4');
   const Q1 = J(Q); Q1.girders = Q1.girders.slice(1);   // without the other type, Exterior's cross-frame weight would change (the shallower Interior sets the bays' depth)
   assert.notEqual(anKey(AN.analyzeGirder(Q1, 1)), kQ[2], 'Exterior alone differs');
-});
+};
+test('the run project works each line as the Summary does (atLine), the other types kept with their own plates', runProject(false), { quick: runProject(true) });
 
 function runAD(P, settings, opt) { const it = AD.run(P, { settings, maxIt: 5, trimTries: 2, ...(opt || {}) }); let s; while (!(s = it.next()).done); return s.value; }
 
+// QUICK=1 (run.mjs quick mode): skipped (a Refine run for one type, ~100-300 s); full mode runs it.
 test('Refine for the Exterior type of a new project: candidates pass on both lines; Apply writes that type\'s plates only', () => {
   const P = M.newProject(), Q = AD.typeProject(P, 1), R = runAD(Q, { mode: 'refine', topN: 1 }, AD.typeOpt(P));
   assert.ok(R.cands.length >= 1, `no candidate: ${R.note}`);
@@ -79,7 +82,7 @@ test('Refine for the Exterior type of a new project: candidates pass on both lin
   [[1, 0], [2, 4]].forEach(([k, j]) => assert.equal(anKey(AN.analyzeGirder(M.atLine(PA, 1, j), 1)), anKey(AN.analyzeGirder(QC, k)), `applied, line G${j + 1}`));
   assert.equal(E2.mods && Object.keys(E2.mods).some(k => /0$/.test(k)), false, 'the other type (index 0) not checked');
   console.log(`       (Exterior on G1, G5: D ${c.D} in, ratio ${c.ratio.toFixed(3)}, governing ${c.gov ? `${c.gov.mod} ${c.gov.id} ${c.gov.gl || ''}` : '—'})`);
-});
+}, { quick: 'skip' });
 
 test('One type on every line: apply() as before, details mapped back to the type (detBack)', () => {
   const det = { inputs: { stiffeners: { layout: { bays: [{ g: 1, a: 0, b: 25, n: 1 }, { g: 2, a: 0, b: 25, n: 1 }] } }, splices: { plates: [{ x: 1 }, { x: 2, g: 0 }, { x: 2, g: 1 }] } }, rows: [], notes: [] };
