@@ -78,7 +78,9 @@ test('hand check: lanes, faces and factors of the two cases (RIDOT, 8 in mountab
 test('hand check: governing M_u of the exterior line G1 (case 1 governs: no pedestrian load) and the interior line G2 (case 2 governs: as before)', () => {
   const P = proj('RIDOT'), Rx = an(P, 1), Ri = an(P, 0);
   // exterior G1: at x = 30 ft the per-lane HL-93 moment 1,226.96 kip-ft; case 1: 1.2(0.4457)(1226.96) = 656.25; case 2: 1.2(0.2701)(1226.96) + M_PL 89.84 = 487.57
-  const ix = iMax(Rx); close(Rx.x[ix], 30, 'x'); close(Rx.ll.perLane.Mmax[ix], 1226.96, 'M_HL93 per lane', 1e-5);
+  // SSIL (#1741): the influence lines by statics make the moments at x and its mirror 56 − x tie exactly (simple span), so the largest is
+  // taken at x = 30 ft or at its mirror 26 ft (the stiffness solve's round-off picked 30); every value below is the same at either
+  const ix = iMax(Rx); assert.ok([30, 26].some(v => Math.abs(Rx.x[ix] - v) < 1e-9), `x: ${Rx.x[ix]} (30 ft or its mirror 26 ft)`); close(Rx.ll.perLane.Mmax[ix], 1226.96, 'M_HL93 per lane', 1e-5);
   assert.equal(Rx.cases.pick.Mpos[ix], 1); close(Rx.ll.Mpos[ix], 546.874, 'M_LL+IM', 1e-5); assert.equal(Rx.pl.Mpos[ix], 0, 'no pedestrian moment where case 1 governs');
   // case 2 after Q3 (2026-11-26): 1.2(0.25763)(1226.96) + 89.84 = 469.15 (before: 1.2(0.27013)(1226.96) + 89.84 = 487.57); case 1 governs before and after
   const C = Rx.cases, v2 = 1.2 * C.c[1].ll.Mpos[ix] + C.p[1].Mpos[ix]; close(C.c[1].ll.Mpos[ix], C.dfs[1].spans[0].gM * 1226.96, 'case 2 M_LL+IM', 1e-5); close(v2, 469.154, 'case 2', 1e-5); assert.ok(1.2 * Rx.ll.Mpos[ix] > v2);
