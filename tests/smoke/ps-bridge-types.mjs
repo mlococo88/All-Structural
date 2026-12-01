@@ -162,9 +162,11 @@ await p.click('#inTabs [data-itab="xsec"]'); await p.waitForTimeout(200);
   const e = await evCheck(p); check(e.n >= 20 && !e.bad.length, `Loads & LLDF values = computeAll: ${e.n} ${e.bad.slice(0, 3).join(' | ')}`);
   if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps3a-1400-lds-distributed.png') });
   await p.click('#inTabs [data-itab="loads"]'); check(!(await p.$('#i_base\\.loads\\.wBar')), 'Loads tab: no entered DC2 while distributed');
-  await p.click('#inTabs [data-itab="xsec"]'); await p.selectOption('#i_xs\\.dl\\.mode', 'entered'); await p.waitForTimeout(300);
+  /* SET (#1734): "DC2 and DW per girder" (xs.dl.mode) moved to the gear's Settings window, Superimposed dead load: set it there as a user would */
+  const dlMode = '#psSet [data-path="xs.dl.mode"]';
+  await p.click('#inTabs [data-itab="xsec"]'); await p.click('#psGear'); await p.click('[data-pssg="sdl"]'); await p.selectOption(dlMode, 'entered'); await p.waitForTimeout(300);
   const r2 = await p.evaluate(() => (document.querySelector('#out [data-ev="wBar"]') || {}).textContent); check(r2 === '0.300', 'entered: DC2 0.300 ' + r2);
-  await p.selectOption('#i_xs\\.dl\\.mode', 'distributed'); await p.waitForTimeout(200);
+  await p.selectOption(dlMode, 'distributed'); await p.waitForTimeout(200); await p.click('#psSetSave'); await p.waitForTimeout(200);
   await p.fill('#i_xs\\.dl\\.barL\\.w', '-1'); await p.press('#i_xs\\.dl\\.barL\\.w', 'Tab'); await p.waitForTimeout(200);
   check(/Left barrier weight must be zero or a positive number/.test(await p.textContent('#sbDashCol')), 'a negative barrier weight is an input error'); }
 check(!o.errs.length, 'console errors (3a-3): ' + o.errs.join(' | '));
@@ -303,7 +305,7 @@ await rptOpen();
   check(r.ui.rpt && r.ui.rpt.worked === 'all' && r.proj === proj0 && Object.keys(await lsSnap(p)).every(k => k.startsWith('psb2.')), 'PS-25: the choice in psb2.ui (rpt.worked), the project not changed, no new key');
   // print: Print report (the whole report alone) has every unit's sections, steps and figures
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0); await p.emulateMedia({ media: 'print' });
+  await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0); await p.emulateMedia({ media: 'print' });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0, box = document.getElementById('rp-print');
     return { box: vis(box), app: vis(document.getElementById('app')), h: [...box.querySelectorAll('.rp-h1')].filter(vis).length, steps: box.querySelectorAll('.rp-step').length, hidden: [...box.querySelectorAll('.rp-step')].filter(x => !vis(x)).length,
       figs: box.querySelectorAll('.rp-fig').length, docFigs: document.querySelectorAll('#rptHost .rp-doc .rp-fig').length, ext: [...box.querySelectorAll('.rp-h1')].filter(h => /Exterior S1 on G5, span 1$/.test(h.textContent)).length }; });

@@ -56,9 +56,12 @@ node tests/compare.mjs --tool st --a a8bf5e7:stgirder.html --payload all      # 
 # Steel Bridge (apps/steel-bridge) Report tab: browser smoke test with print emulation (0 console errors, 0 KaTeX errors, links, print)
 node tests/smoke/steel-bridge-report.mjs
 
-# "Add bookmarks to a saved PDF…" on the Steel Bridge and PS Bridge Report tabs (shared/pdf-bookmarks.js): print, page.pdf(), the button's code on that PDF,
-# the outline checked with pdf.js (top level = the § sections, targets); worker refused on file:// -> main-thread fake worker. Node test: node tests/engine/run.mjs pdf-bookmarks
-node tests/smoke/pdf-bookmarks.mjs [--app steel|ps] [--keep <dir>]
+# "Save PDF" on the Steel Bridge and PS Bridge Report tabs (shared/report-pdf.js, 2026-11-30; in Print report's place there): no Print report,
+# CDNs refused -> red message with what to do in the sticky bar; the PDF written ("<project>-report.pdf"): outline = the § sections, Contents page
+# numbers, internal links, embedded fonts, every number of the report's text and figures in the PDF's text. Node test: node tests/engine/run.mjs report-pdf
+node tests/smoke/report-pdf.mjs [--app steel|ps] [--keep <dir>]
+# Print report unchanged in every other tool page that loads shared/report.js (and print: false / printLive() of the two bridge apps)
+node tests/smoke/report-print-default.mjs
 
 # Steel Bridge Report fixes (SBRF, 2026-11-25): a made-up 10-girder bridge with a mountable sidewalk and two girder types; the girder-type
 # bar on the screen and not printed, "Type: <label> on line G6", the b_eff note, bracketed substitutions, Z_r once; 0 console / KaTeX

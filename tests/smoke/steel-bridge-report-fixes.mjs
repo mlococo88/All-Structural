@@ -40,7 +40,7 @@ try {
   assert.match(s.text, /The same as the first zone with this limit state: see §\d+\.\d+/);
   // print: the report alone, the girder-type bar hidden
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 300000 });
+  await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 300000 });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
   await p.emulateMedia({ media: 'print' });
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0;
     return { gBar: vis(document.getElementById('gBar')), box: vis(document.getElementById('rp-print')), kErr: document.querySelectorAll('#rp-print .katex-error').length }; });
