@@ -4,7 +4,7 @@
 // left sidewalk 12 ft x 8 in with a 0.05 klf railing, right 18 x 12 in curb and a 0.50 klf railing, 4 ft x 8 in median, 3 in wearing
 // surface at 0.140 kcf = 35 psf): per-girder DC2 and DW equal the Steel Bridge app's (engine/loads.js dead, 'ridot'):
 //   DC2 0.4300 / 0.4775 / 0.3575 / 0.3575 / 0.2775 / 0.4750 klf, DW 0.1925 each; the worked steps show each 60 / 40 load and the Report its
-//   shares; save / restore keeps the method; the MassDOT method is unchanged (before: 0.7800 / 0.6263 / 0.4727 / 0.4530 / 0.5673 / 0.6817).
+//   shares; save / restore keeps the method; the MassDOT method by beam class (LLMD): 0.7800 / 0.6263 / 0.4727 / 0.3958 / 0.5673 / 0.6817 (G4 was 0.4530).
 //   node tests/smoke/lldf-ridot.mjs [--file <file>]
 import { openPage, resolveFile } from '../lib.mjs';
 const SRC = resolveFile((process.argv.includes('--file') ? process.argv[process.argv.indexOf('--file') + 1] : 'lldf.html'), 'lldf.html');
@@ -18,7 +18,8 @@ try {
     for (const [k, x] of Object.entries(v)) { const e = document.getElementById(k); if (!e) continue; if (e.type === 'checkbox') e.checked = x; else e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }
     run(); const D = window.MD.distribute(readInputs(), window.lldfLast.R.geo); return { dc2: D.rows.map(r => +r.dc2.toFixed(4)), dw: D.rows.map(r => +r.dw.toFixed(4)) }; }, m);
   const md = await set('massdot');
-  check(JSON.stringify(md.dc2) === JSON.stringify([0.78, 0.6263, 0.4727, 0.453, 0.5673, 0.6817]), 'MassDOT method unchanged ' + md.dc2);
+  // LLMD (2026-12-01, I4): G4 is an interior beam beyond the 1st interior: P/N_b shares (MassDOT 3.5.3.4(2)); was 0.4530 with the pile cap
+  check(JSON.stringify(md.dc2) === JSON.stringify([0.78, 0.6263, 0.4727, 0.3958, 0.5673, 0.6817]), 'MassDOT method (by beam class, LLMD) ' + md.dc2);
   const r = await set('ridot');
   check(JSON.stringify(r.dc2) === JSON.stringify([0.43, 0.4775, 0.3575, 0.3575, 0.2775, 0.475]), 'RIDOT 60 / 40 DC2 = the steel app ' + r.dc2);
   check(r.dw.every(v => v === 0.1925), 'DW equally ' + r.dw);
