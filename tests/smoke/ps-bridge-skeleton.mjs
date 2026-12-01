@@ -284,7 +284,7 @@ await p.click('#inTabs [data-itab="own"]'); await setSel('base.opt.hdCheck', 'tr
   await p.check('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   // print: the viewer's Print report button (the whole report alone), then Ctrl+P on the tab (the report without the app)
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0); await p.emulateMedia({ media: 'print' });
+  await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0); await p.emulateMedia({ media: 'print' });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0, box = document.getElementById('rp-print');
     return { box: vis(box), app: vis(document.getElementById('app')), steps: box.querySelectorAll('.rp-step').length, hidden: [...box.querySelectorAll('.rp-step')].filter(x => !vis(x)).length, kErr: box.querySelectorAll('.katex-error').length }; });
   check(pr.box && !pr.app && pr.steps === r.steps && !pr.hidden && !pr.kErr, 'Print report: the report alone ' + JSON.stringify(pr));

@@ -132,3 +132,17 @@ Loaded by: see `shared/README.md`. Tests: `node tests/engine/run.mjs list-input`
 - **How verified:** `node tests/smoke/list-input.mjs` on the branch (tools = origin/main 7c45638): all passed (89 checks). `--part stonearch` twice more: all passed. `--part bsl,sbridge --a 96b7124` (before #1686): bsl identical, sbridge input text only (the new "Send bearing loads" group). `node tests/check-syntax.mjs`: 261 files, all pass.
 - **Decision (pending engineer review):** RLI2-D1. The header of the script and `tests/README.md` ("Re-baselining list-input.mjs", step 4) say a result difference is never re-baselined. Here, result differences that a merged PR meant to make (§4 PRs the engineer reviewed, new defaults) are re-baselined, as the bsl entry was on 2026-11-10 and 2026-11-11. Each one is named above. The README text is left unchanged for the engineer to decide on.
 - **Open items:** none.
+
+## 2026-12-01 — PR: tests/list-input-sbridge-rebaseline (RLI3) — tests/smoke/list-input.mjs: the sbridge part re-baselined to origin/main 6a11c8e3 (test only; `shared/list-input.js` and every tool unchanged)
+- **Problem:** on origin/main (and on the new GitHub Actions run of PR #1765) the sbridge part failed "results, page text and saved data identical" for the default and the custom case. Its reference `base: '7c45638c9c'` predates Steel Bridge display-text changes.
+- **How each difference was checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` on origin/main 6a11c8e3 (A = 7c45638c9c, B = 6a11c8e3); the A and B readouts (JSON) compared field by field, and the numbers of each differing text compared as sequences.
+  - Identical: `stored` (the saved project), `savedText`, `loads` (Loads tab text), `errs`, `blocked`, `over`.
+  - `sec` (Section properties text): 1,180 numbers in both, none changed; the step text "2587.50 < 3700.80 = no" / "= yes" now reads "2587.50 < 3700.80, no" / ", yes" (NGREL, #1712).
+  - `an` (Analysis text): no number changed or removed. "Every input here is on the Loads input tab." → "These settings: Settings › Analysis and limit states; the other inputs here: Loads input tab." (Settings window, #1733). Default case only: A was read while it still showed "Calculating the factored diagrams…"; B shows the drawn Strength I envelope and its worked step (254 numbers added, none changed).
+  - `inputs.*` (input-panel text, the same on every input tab): no number changed or removed (19 added, from the notes' own text). Notes "In Settings › <group>: <fields>." added before the rows moved to the Settings window (#1733 and its follow-ups, e.g. #1776), and the deck-edge labels by side ("Left deck edge: Edge type", "Left deck edge: Barrier width at deck", …).
+- **Change (`tests/smoke/list-input.mjs`, `TOOLS.sbridge`):** anchor `base: '7c45638c9c',` in the sbridge entry.
+  - Before: `base: '7c45638c9c',`
+  - After: `base: '6a11c8e3',` with a comment naming this re-baseline (RLI3). `BASE` and the other parts are unchanged.
+- **Governing provision:** none (test only; no formula, factor, unit, reference or saved data changed).
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge` on the branch (tools = origin/main 6a11c8e3).
+- **Open items:** none.
