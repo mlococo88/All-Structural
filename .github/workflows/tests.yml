@@ -21,8 +21,8 @@ permissions:
 env:
   NODE_VERSION: '22'
   PLAYWRIGHT_VERSION: '1.63.0'
-  ENGINE_SHARDS: '18'
-  SMOKE_SHARDS: '20'
+  ENGINE_SHARDS: '10'
+  SMOKE_SHARDS: '16'
 
 jobs:
   plan:
@@ -103,7 +103,9 @@ jobs:
       - name: Playwright ${{ env.PLAYWRIGHT_VERSION }} (installed in the job only; the repository has no package.json) and Chromium
         run: |
           npm i -g playwright@$PLAYWRIGHT_VERSION
-          playwright install --with-deps chromium
+          playwright install --with-deps --no-shell chromium
+          # the full Chromium in new headless mode, as in the Claude Code container (tests/lib.mjs: PW_CHROMIUM, else /opt/pw-browsers/chromium)
+          echo "PW_CHROMIUM=$(node -e "console.log(require('$(npm root -g)/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           sudo apt-get install -y --no-install-recommends poppler-utils   # pdfinfo, pdftocairo, pdftotext (print / PDF smokes)
       - name: node tests/smoke/<each file of the shard>
         env:
@@ -114,7 +116,9 @@ jobs:
           for f in $FILES; do
             t0=$(date +%s)
             echo "::group::$f"
-            timeout 1500 node "tests/smoke/$f" 2>&1; e=$?
+            a=$(node .github/ci/shards.mjs args "$f")   # usually none
+            [ -n "$a" ] && echo "arguments: $a"
+            timeout 1500 node "tests/smoke/$f" $a 2>&1; e=$?
             echo "::endgroup::"
             dt=$(( $(date +%s) - t0 ))
             if [ $e -eq 0 ]; then r=OK; else r=BAD; bad=$((bad + 1)); echo "::error title=smoke failed::$f exit $e"; fi
