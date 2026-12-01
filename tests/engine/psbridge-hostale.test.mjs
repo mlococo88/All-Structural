@@ -61,7 +61,6 @@ test('the record: P.handoffs (sent / loaded), a send is no Undo step and stays t
 test('girder hand-offs: the sig recorded at a send = the check on the same girder; an input change of that girder type makes it stale', () => {
   const P = M.newProject(), c = BR.shown(P), { inp, R } = run(P);
   const sent = {
-    psSection: S.sig(H.psSection(inp, R, '2026-11-21T10:00:00.000Z')),
     lldfGeom: S.sig(H.lldfGeom(inp, R, '2026-11-21T10:00:00.000Z').payload),
     superReactions: S.sig(H.srPayload(inp, R).payload)
   };
@@ -70,12 +69,12 @@ test('girder hand-offs: the sig recorded at a send = the check on the same girde
   // f'c of the type shown 8 -> 8.5 ksi: every girder hand-off of that girder changes
   const eff = BR.effBase(P, c.k); eff.mat = Object.assign({}, eff.mat, { fc: +eff.mat.fc + 0.5 }); BR.setOvr(P, c.k, eff);
   const ch = cellOf(P, c.k, c.g);
-  for (const id of ['psSection', 'lldfGeom']) assert.equal(S.outState({ sig: sent[id] }, S.cellSig(H, id, ch.inp, ch.R)), 'stale', id);
-  // the project name is in the section / geometry payloads: a rename is a change of what was sent
-  const P2 = M.newProject(), a = run(P2), s2 = S.sig(H.psSection(a.inp, a.R, 'T')); P2.project.name = 'Route 9 over Mill Brook'; const b = run(P2);
-  assert.notEqual(S.cellSig(H, 'psSection', b.inp, b.R), s2);
-  // an engine error: cannot check (no banner)
-  assert.equal(S.cellSig(H, 'psSection', a.inp, { error: 'x' }), null);
+  for (const id of ['lldfGeom']) assert.equal(S.outState({ sig: sent[id] }, S.cellSig(H, id, ch.inp, ch.R)), 'stale', id);
+  // the project name is in the geometry payload: a rename is a change of what was sent
+  const P2 = M.newProject(), a = run(P2), s2 = S.sig(H.lldfGeom(a.inp, a.R, 'T').payload); P2.project.name = 'Route 9 over Mill Brook'; const b = run(P2);
+  assert.notEqual(S.cellSig(H, 'lldfGeom', b.inp, b.R), s2);
+  // an engine error: cannot check (no banner); PSX (2026-12-01): psSection is no longer a channel (null)
+  assert.equal(S.cellSig(H, 'lldfGeom', a.inp, { error: 'x' }), null); assert.equal(S.cellSig(H, 'psSection', a.inp, a.R), null);
 });
 
 test('every girder line: superGeometry and superReactions (allGirders) sig at the send = the check; a span length change makes both stale', () => {

@@ -143,6 +143,7 @@ try {
   await p.evaluate(() => { const P = PSBModel.defaultProject(); P.base.owner = 'MassDOT'; P.base.girder = 'MassDOT S36-18'; P.base.ts = 5; P.base.mat.fc = 8; P.base.mat.fci = 6;
     P.base.rows = [{ n: 8, y: 2.25, nd: 0, dbnd: 0 }]; P.base.harp = Object.assign(P.base.harp, { n: 2, yEnd: 6.25, yMid: 4.25, frac: 0.45 }); P.xs.nb = 6; P.xs.bays = [4, 4, 4, 4, 4]; P.xs.ohL = 2; P.xs.ohR = 2;
     P.design = { g: 3, s: 1 }; P.spans.lengths = [40]; P.base.loads.wNC = 0; P.base.loads.wBar = 0.15; P.base.loads.wDW = 0.1; P.autodesign = { vars: { section: 'lock' } };
+    P.base.opt.sInt = 12;   // stirrups within s_max,gov 15.1 in of this 18 in beam (#1728: the spacing counts in the verdict; the default 18 in fails, see 4f)
     localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await p.reload(); await p.waitForSelector('#tabBar [data-otab]'); await p.waitForTimeout(400);
   await itab('gird'); await p.click('#gSubs [data-gsub="str"]'); await p.waitForTimeout(300);
@@ -156,6 +157,16 @@ try {
   assert.ok(r.rows.length && r.rows.every(t => /straight, \d+ debonded/.test(t) && !/\d+ draped/.test(t)), r.rows.join(' / '));
   ok(`MassDOT deck beam with 2 draped strands: the input check's 3.7.2.2 warning beside the field (not blocking); Auto design proposes ${r.rows[0].match(/\d+ \(straight, \d+ debonded\)/)} with the 3.7.2.2 note`);
   await shot('auto-md-note');
+  // 4f. ADFIX (2026-12-01): the same beam with the default 18 in stirrups between the end zones: s > s_max,gov (5.7.2.6; #1728 counts it in the
+  //     verdict) and auto design does not change stirrups: no design, the reason names the check and says to revise the stirrup input, linked
+  await p.evaluate(() => { const P = JSON.parse(localStorage.getItem('psb2.project.current')); P.base.opt.sInt = 18; localStorage.setItem('psb2.project.current', JSON.stringify(P)); });
+  await p.reload(); await p.waitForSelector('#tabBar [data-otab]'); await p.waitForTimeout(400);
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the MassDOT results, 18 in');
+  r = await p.evaluate(() => { const td = [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody td.wrap')].find(t => /^none:/.test(t.innerText)); const a = td && [...td.querySelectorAll('a')].find(x => x.textContent === 'Shear tab');
+    return { t: td ? td.innerText.replace(/\s+/g, ' ') : '', href: a ? a.getAttribute('href') : '', tab: a ? a.dataset.gotab : '' }; });
+  assert.match(r.t, /^none: no straight pattern passes at N = \d+: Stirrup spacing \(5\.7\.2\.5, 5\.7\.2\.6\) fails and is not changed by auto design: revise the stirrup input on the Shear tab/, r.t);
+  assert.equal(r.href, '#st-sh.spr'); assert.equal(r.tab, 'shear');
+  ok(`MassDOT deck beam with 18 in stirrups: ${r.t.slice(0, 160)} (the link: ${r.href})`);
 
   // 4f. PSAD-E (2026-12-01): top strands, release steel and the MassDOT standard pattern on the input tab (saved; Lock / off = absent); the
   //     MassDOT S36-18 case above at 25 ft with all three: a design, its cell naming the release A_s
