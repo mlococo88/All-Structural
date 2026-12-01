@@ -14,7 +14,8 @@ import { openPage, REPO } from '../lib.mjs';
 
 const t0 = Date.now();
 // the tab runs itself when its results are out of date (#1260); else Calculate
-const calc = async () => { await p.waitForTimeout(300); if (await p.$eval('#fa_calc', e => !!e.offsetParent).catch(() => false)) await p.click('#fa_calc'); await p.waitForFunction(() => document.getElementById('fa-ev') && !document.querySelector('#out .alert.stale:not([hidden])'), null, { timeout: 120000 }); };
+const calc = async () => { await p.waitForTimeout(300); await p.waitForFunction(() => { const b = document.getElementById('fa_calc');   /* Calculate clicked inside the page while shown (check and click in one step; SBCLK) */
+  if (b && b.offsetParent) { b.click(); return false; } return document.getElementById('fa-ev') && !document.querySelector('#out .alert.stale:not([hidden])'); }, null, { timeout: 120000, polling: 500 }); };
 const { b, p, errs } = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1440, vh: 1000 });
 try {
   await p.click('#inTabs [data-itab="fs"]');

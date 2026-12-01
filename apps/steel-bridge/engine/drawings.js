@@ -45,7 +45,7 @@
     const G = P.girders || [], ext = i === 0 || i === nb - 1;
     let j = G.findIndex(g => Array.isArray(g.lines) && g.lines.includes(i)); if (j >= 0) return j;   // SB-2 (2026-11-12): the girder type assigned to the line (absent lines: as before)
     j = G.findIndex(g => Number.isInteger(g.line) && g.line === i); if (j >= 0) return j;
-    j = G.findIndex(g => !Number.isInteger(g.line) && (g.position === 'exterior') === ext); if (j >= 0) return j;
+    j = G.findIndex(g => (g.position === 'exterior') === ext); if (j >= 0) return j;   // SBPR (2026-11-30, engineer decision A): every plate girder of the position (was: those without a set line); engine/analysis.js plateOfLine is the same rule
     return 0;
   }
 

@@ -24,7 +24,7 @@ try {
   await p.evaluate(() => { localStorage.clear(); const P = PSBModel.newProject(); P.project.name = 'NEXT F per-stem LLDF smoke (made-up bridge)';
     P.spans.lengths = [45]; P.xs.nb = 4; P.xs.bays = [10, 10, 10]; P.xs.ohL = 5; P.xs.ohR = 5; P.xs.skews = [0, 0];
     P.base.girder = 'NEXT 24F'; P.base.ts = 8; P.base.harp.n = 0; P.base.loads.NL = 3; P.base.owner = 'RIDOT';
-    P.base.rows = [{ n: 12, y: 2.875, nd: 2, dbnd: 5 }, { n: 12, y: 4.875, nd: 2, dbnd: 5 }]; P.base.opt.stirAv = 0.4; P.base.opt.sEnd = 9; P.base.opt.sInt = 9; P.base.opt.relAs = 4;
+    P.base.rows = [{ n: 10, y: 2.875, nd: 2, dbnd: 5 }, { n: 10, y: 4.875, nd: 2, dbnd: 5 }, { n: 4, y: 6.875, nd: 0, dbnd: 0 }]; P.base.opt.stirAv = 0.4; P.base.opt.sEnd = 9; P.base.opt.sInt = 9; P.base.opt.relAs = 4;
     P.xs.dl.barL.bw = 14 / 12; P.xs.dl.barR.bw = 14 / 12; P.xs.dl.swL = { w: 5, t: 8 }; P.xs.dl.swR = { w: 5, t: 8 }; P.types[0].lines = [2, 3]; P.types[1].lines = [1, 4]; P.design = { g: 2, s: 1 };
     localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await reload();
