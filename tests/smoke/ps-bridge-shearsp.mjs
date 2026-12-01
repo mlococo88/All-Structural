@@ -3,7 +3,7 @@
 // the page. Headless Chromium, file://, the CDN libraries from tests/libs. The made-up NEXT 24F of tests/engine/psbridge-shearsp.test.mjs
 // (45 ft, 6 in deck, A_v = 0.40 in², 6 in over 0.25 L at each end, 18 in between).
 //   1. the check summary column: FAIL, the Shear chip FAIL with "Stirrup spacing (5.7.2.5, 5.7.2.6): 1.900 (NG — stirrup spacing 18 in >
-//      9.47 in at x = …)", the governing line says the spacing; the Shear (strength) check PASS 0.531;
+//      9.47 in at x = …)", the governing line says the spacing; the Shear (strength) check PASS 0.549 (0.531 before #1724's HDC);
 //   2. the Shear tab: the governing-values card has the spacing row with its reason and § to sh.spr; the table marks β of Eq. -2 (†);
 //      the worked steps: sh.AvMin, sh.sx, sh.sxe, sh.beta (Eq. 5.7.3.4.2-2), sh.spr (NG); the § of the card opens sh.spr;
 //   3. the Report: the summary note with the reason, the Shear section with the spacing step; the keys written are psb2.* only;
@@ -13,7 +13,8 @@ import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
 
 const FILE = path.join(REPO, 'apps/ps-bridge/index.html'), SHOT = process.env.SHOT;
-const WHY = 'NG — stirrup spacing 18 in > 9.47 in at x = 11.3–18.0 and 27.0–33.7 ft';
+// #1724 (HDC, DC1 from the average haunch) merged: w_h 0.2000 -> 0.2573 klf, so shear 0.531 -> 0.549 and the NG stations 11.3–18.0 and 27.0–33.7 ft -> 11.3–33.7 ft
+const WHY = 'NG — stirrup spacing 18 in > 9.47 in at x = 11.3–33.7 ft';
 let n = 0; const ok = m => { n++; console.log('  ok  ', m); };
 const { b, p, errs } = await openPage(FILE, { vw: 1600, vh: 1100 });
 const otab = t => p.evaluate(t => document.querySelector(`#tabBar [data-otab="${t}"]`).click(), t);
@@ -32,7 +33,7 @@ try {
   const d = await p.evaluate(() => { const c = document.querySelector('#sbDashCol [data-sdgrp="shear"]');
     return { verd: document.querySelector('#sbDashCol .sdVerd').textContent, gov: document.querySelector('#sbDashCol .sdGov').textContent, chip: c.className, val: c.querySelector('.sdVal').textContent, items: [...c.querySelectorAll('.sdList li')].map(l => l.textContent) }; });
   assert.match(d.verd, /^FAIL/); assert.match(d.chip, /sd-fail/); assert.equal(d.val, '1.900');
-  assert.ok(d.items.includes('Shear: 0.531'), d.items.join(' | ')); assert.ok(d.items.includes(`Stirrup spacing (5.7.2.5, 5.7.2.6): 1.900 (${WHY})`), d.items.join(' | '));
+  assert.ok(d.items.includes('Shear: 0.549'), d.items.join(' | ')); assert.ok(d.items.includes(`Stirrup spacing (5.7.2.5, 5.7.2.6): 1.900 (${WHY})`), d.items.join(' | '));
   assert.match(d.gov, /Stirrup spacing \(5\.7\.2\.5, 5\.7\.2\.6\): 1\.900 \(NG — stirrup spacing 18 in > 9\.47 in/);
   ok(`check summary: ${d.verd.trim()}; Shear chip ${d.val} FAIL; ${d.items.join(' | ')}`);
   // 2. the Shear tab
@@ -40,7 +41,7 @@ try {
   const s = await p.evaluate(() => ({ card: document.querySelector('#card-shgov').textContent, links: [...document.querySelectorAll('#card-shgov a.wk')].map(a => a.getAttribute('href')),
     dag: document.querySelectorAll('#card-shtab sup').length, steps: ['sh.xg', 'sh.AvMin', 'sh.sx', 'sh.sxe', 'sh.beta', 'sh.stReq', 'sh.spr'].map(id => !!document.getElementById('st-' + id)),
     beta: document.getElementById('st-sh.beta').textContent, spr: document.getElementById('st-sh.spr').textContent }));
-  assert.ok(s.card.includes(`FAIL: ${WHY}`), s.card); assert.match(s.card, /0\.531 at x = 13\.50 ft PASS/); assert.ok(s.links.includes('#st-sh.spr'));
+  assert.ok(s.card.includes(`FAIL: ${WHY}`), s.card); assert.match(s.card, /0\.549 at x = 13\.50 ft PASS/); assert.ok(s.links.includes('#st-sh.spr'));
   assert.ok(s.dag >= 7, '† on the Eq. -2 stations ' + s.dag); assert.deepEqual(s.steps, s.steps.map(() => true), 'steps ' + s.steps);
   assert.match(s.beta, /5\.7\.3\.4\.2-2/); assert.match(s.spr, /NG — stirrup spacing 18 in > 9\.47 in/);
   ok(`Shear tab: the spacing row with its reason and §; β of Eq. -2 marked at ${s.dag} stations; steps ${['sh.xg', 'sh.AvMin', 'sh.sx', 'sh.sxe', 'sh.beta', 'sh.stReq', 'sh.spr'].join(', ')}`);

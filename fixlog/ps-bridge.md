@@ -10121,6 +10121,9 @@ AASHTO LRFD 10th Ed. (2024) Art. 5.7.2.3 (with the Art. 5.2 definition of a slab
 ### Check case
 None needed: no value changes (the SH-SP check case above is unchanged; the splitting check of any design is unchanged).
 
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC, DC1 from the average haunch, two passes) raises the smoke design's haunch weight w_h 0.2000 -> 0.2573 klf (NEXT 24F, 45 ft, t_s 6 in). Shear (strength) 0.531 -> 0.549 at x = 13.50 ft, and the stations where 18 in exceeds s_max = 9.47 in grow from 11.3–18.0 and 27.0–33.7 ft to 11.3–33.7 ft; the spacing ratio 1.900 is unchanged. Checked in Node with the app's engine list, with and without PSBHaunch.run: without it the old values come back exactly. Pins moved in `tests/smoke/ps-bridge-shearsp.mjs` (WHY, 'Shear: 0.531' -> 0.549, the card's '0.531 at x = 13.50 ft' -> 0.549). `psbridge-shearsp.test.mjs` loads no haunch.js (it isolates SH-SP) and is unchanged. No app code change.
+
 ## 2026-11-25 — PR: claude/ps-haunch-profile (PR #1722: https://github.com/mlococo88/All-Structural/pull/1722) (HP) — the haunch along the girder with t_h the minimum at midspan (§4; a reported value only, no check, load or ratio changes) — NOT MERGED, engineer review
 ### Request (engineer, 2026-11-25)
 A 45 ft NEXT 24F with about 3.39 in of camber at deck placement and t_h = 2.0 in showed "Haunch build-up at midspan 5.39 in" and 2.00 in at the bearings. On a straight grade the haunch is thinnest at midspan. Decision: t_h is the MINIMUM haunch, at midspan, at the girder centreline; the profile is fixed in a new non-frozen engine file (the frozen `engine/pbd-*.js` and the old root page are not edited).
