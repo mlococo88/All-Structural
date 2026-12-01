@@ -39,7 +39,7 @@ async function savedState() {
   const { b, p } = await openPage(SRC.file, { vw: 1280, vh: 900 });
   try {
     await p.waitForSelector('#lxOutTabs .lx-tab'); await p.waitForTimeout(800);
-    return await p.evaluate(() => { const o = serialize(false); delete o.inputs.kg; Object.assign(o.inputs, { I: 222222, A: 700, eg: 33.3, n: 1.25 }); return JSON.stringify(o);   // a project saved before 2026-12-01 (no K_g basis: entered) });
+    return await p.evaluate(() => { const o = serialize(false); delete o.inputs.kg; Object.assign(o.inputs, { I: 222222, A: 700, eg: 33.3, n: 1.25 }); return JSON.stringify(o); });   // a project saved before 2026-12-01 (no K_g basis: entered)
   } finally { await b.close(); }
 }
 
