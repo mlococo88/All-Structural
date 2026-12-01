@@ -32,3 +32,12 @@ export function testDeps() {
   return deps;
 }
 export const depsHash = d => crypto.createHash('sha256').update(d.own).digest('hex').slice(0, 16);
+
+/* readMap(): loads-map.json with its indexes resolved ({ recordedAt, head, known: [path], tests: { file: { hash, spawn, files, dirs } } }),
+   null when there is none or it cannot be read. The old, uncompacted form (paths written out) is read too. */
+export function readMap() {
+  let m; try { m = JSON.parse(fs.readFileSync(path.join(DIR, 'loads-map.json'), 'utf8')); } catch (e) { return null; }
+  const P = Array.isArray(m.paths) ? m.paths : null, at = v => P && typeof v === 'number' ? P[v] : v;
+  const tests = {}; for (const [k, e] of Object.entries(m.tests || {})) tests[k] = { ...e, files: (e.files || []).map(at), dirs: (e.dirs || []).map(at) };
+  return { ...m, known: (m.known || []).map(at), tests };
+}

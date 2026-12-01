@@ -41,7 +41,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-import { DIR, ROOT, TESTS, testDeps, depsHash } from './test-deps.mjs';
+import { DIR, ROOT, TESTS, testDeps, depsHash, readMap } from './test-deps.mjs';
 const args = process.argv.slice(2), why = args.includes('--why');
 const range = args.filter(a => a !== '--why')[0] || 'origin/main...HEAD';
 const note = s => { if (why) process.stderr.write(s + '\n'); };
@@ -52,7 +52,7 @@ const deps = testDeps();   // test file -> { text, mods, spawn } (test-deps.mjs)
 
 // the recorded loads (loads-map.json, record-loads.mjs): per test file the repository files and folders it read in a full run. An entry is
 // used only while its hash matches the test file and its helper modules as they are now, and never for a test that starts other processes
-let LM = null; try { LM = JSON.parse(fs.readFileSync(path.join(DIR, 'loads-map.json'), 'utf8')); } catch (e) { LM = null; }
+const LM = readMap();
 const KNOWN = new Set(LM ? LM.known : []);
 const freshEntry = {}; for (const t of TESTS) { const e = LM && LM.tests[t]; freshEntry[t] = e && !deps[t].spawn && e.hash === depsHash(deps[t]) ? e : null; }
 const reads = (e, p) => e.files.includes(p) || e.dirs.includes(path.posix.dirname(p));
