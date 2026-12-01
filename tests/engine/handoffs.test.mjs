@@ -132,13 +132,15 @@ test('superReactions: GirderDetail\'s payload shape, reactions from the analysis
   p.supports.forEach((s, k) => ['DC1', 'DC2', 'DW'].forEach(c => assert.equal(s.girders[2][c], Math.round(R3.st[c].R[k] * 1000) / 1000)));
 });
 
-test('superReactions with girder types (SB-2 PR 4): each line its type on that line (atLine); a line with no type as before; a saved project unchanged', () => {
+// QUICK=1 (run.mjs quick mode): the payload's reactions compared with a full run of the type on lines G1 and G2 only (full mode: every line);
+// the rest as in full mode.
+const srTypes = quick => () => {
   // a new project, Exterior deeper than Interior (so a borrowed or alone run would differ): Interior on G2–G4, Exterior on G1 and G5
   const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = +s.D + 6; s.botT = +s.botT + 0.25; });
   const r = H.srPayload(P); assert.ok(r.ok, r.error); const p = r.payload;
   deq(p.supports[0].girders.map(g => [g.label, g.position]), [['G1', 'exterior'], ['G2', 'interior'], ['G3', 'interior'], ['G4', 'interior'], ['G5', 'exterior']]);
   const T = [1, 0, 0, 0, 1], ll = p.notes.find(n => /LL\+IM reactions per girder/.test(n));
-  T.forEach((gi, j) => { const R = AN.analyzeGirder(M.atLine(P, gi, j), gi);
+  T.forEach((gi, j) => { if (quick && j > 1) return; const R = AN.analyzeGirder(M.atLine(P, gi, j), gi);
     p.supports.forEach((s, k) => ['DC1', 'DC2', 'DW'].forEach(c => assert.equal(s.girders[j][c], Math.round(R.st[c].R[k] * 1000) / 1000, `G${j + 1} ${s.id} ${c}`)));
     R.llR.forEach((q, k) => assert.ok(ll.includes(`G${j + 1} ${q.max.toFixed(2)} / ${q.min.toFixed(2)}`), `G${j + 1} LL+IM at support ${k}`)); });   // the notes' LL+IM = a full run of the type on that line
   const n0 = p.notes[0]; assert.match(n0, /Girder types \(Girders & plates\): each line is worked with the girder type assigned to it, on that line, as this app checks it: G1 Exterior, G2 Interior, G3 Interior, G4 Interior, G5 Exterior\./);
@@ -150,7 +152,8 @@ test('superReactions with girder types (SB-2 PR 4): each line its type on that l
   // a project saved before girder types: lines() and the payload as before (no type note)
   const S = M.defaultProject(); deq(H.lines(S).map(q => [q.j, q.gi, q.own, !!q.type]), [[0, 0, false, false], [1, 0, true, false], [2, 0, false, false], [3, 0, false, false], [4, 0, false, false]]);
   assert.ok(!/Girder types/.test(H.srPayload(S).payload.notes[0]));
-});
+};
+test('superReactions with girder types (SB-2 PR 4): each line its type on that line (atLine); a line with no type as before; a saved project unchanged', srTypes(false), { quick: srTypes(true) });
 
 /* RWPX (2026-11-07, Phase 8f): the Retaining Wall Designer's foundationLoads (revision 2) and pileResults engine, read from the tool's
    file at test time (the block between the RWPX-ENGINE markers) and run with shared/pile-group.js. HANDOFF.md §4.6 / §4.10.

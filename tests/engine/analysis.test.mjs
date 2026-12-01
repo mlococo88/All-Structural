@@ -22,7 +22,7 @@
 //      ≤ 0.11 % (M_DC2 of a girder with a small DC2: w 4-decimal rounding), 0.005 % (LL).
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { loadShared, test, ROOT } from './harness.mjs';
+import { loadShared, test, ROOT, QUICK } from './harness.mjs';
 import { payloadFiles, readPayload, projectFromPayload, gdNodes, pairsPayload, pairsGD, diffStats } from './an-fixture.mjs';
 import { gdSA } from './gd-sa-ref.mjs';
 
@@ -121,6 +121,10 @@ test('sb2-pour-sign: a round-off M_DC1 at an abutment makes no sliver pour; a re
 
 /* ---------- parity ---------- */
 const files = payloadFiles(), sample = ALL ? files : files.filter((f, i) => i % 10 === 0 || f === 'gd_xsA_RIDOT_G1.json');   // + one with a pedestrian load (sb-ped-owner PR)
+// QUICK=1 (run.mjs quick mode): the two payload parity tests on 3 of the sample (a skewed, a utility-load and the pedestrian-load project);
+// full mode: the sample above (SBD_AN_ALL=1: all). The same assertions and bounds; a subset of the payloads only.
+const QUICK_SAMPLE = ['gd_builtin28_AASHTO_G1.json', 'gd_util_AASHTO_G1.json', 'gd_xsA_RIDOT_G1.json'];
+const sampleQ = sample.filter(f => QUICK_SAMPLE.includes(f));
 // bounds: largest |difference| / largest |value| of the quantity on the girder (causes in the header)
 const BOUND_P = { M_DC1steel: 0.004, M_DC1wet: 2e-4, M_DC1: 1e-3, M_DC2: 2e-3, M_DW: 2e-4, M_CL: 2e-4, V_DC1: 0.012, V_DC2: 0.012, V_DW: 0.012, V_CL: 0.012, 'V_DC1 left of piers': 0.012,
   D_DC1steel: 0.005, D_DC1wet: 0.002, D_DC2DW: 0.003, M_DCc: 0.015, M_LLpos: 2e-4, M_LLneg: 2e-4, M_FATpos: 2e-4, M_FATneg: 2e-4, 'V_LL max': 2e-4, 'V_LL min': 2e-4,
@@ -152,16 +156,18 @@ function check(stats, bounds, title) {
   assert.deepEqual(bad, [], 'differences beyond the bounds of their known causes');
 }
 
-test(`parity with the payloads' station demands (${sample.length} of ${files.length} gd_*.json${ALL ? '' : '; SBD_AN_ALL=1 for all'})`, () => {
-  const S = {}; sample.forEach(f => { const { p, G, R, skip } = run(f); diffStats(pairsPayload(R, p, G, skip), S, f, G.xs); });
+const parityP = list => () => {
+  const S = {}; list.forEach(f => { const { p, G, R, skip } = run(f); diffStats(pairsPayload(R, p, G, skip), S, f, G.xs); });
   check(S, BOUND_P, 'vs payload');
-});
+};
+test(`parity with the payloads' station demands (${sample.length} of ${files.length} gd_*.json${ALL ? '' : '; SBD_AN_ALL=1 for all'}${QUICK ? `; quick: ${sampleQ.length}` : ''})`, parityP(sample), { quick: parityP(sampleQ) });
 
-test(`parity with GirderDetail's own functions in Node, same inputs (${sample.length} payloads)`, () => {
-  const S = {}; sample.forEach(f => { const { G, R, D, skip } = run(f); diffStats(pairsGD(R, D, skip), S, f, G.xs); regionCheck(f, R, D, skip); });
+const parityG = list => () => {
+  const S = {}; list.forEach(f => { const { G, R, D, skip } = run(f); diffStats(pairsGD(R, D, skip), S, f, G.xs); regionCheck(f, R, D, skip); });
   check(S, BOUND_G, 'vs GirderDetail functions');
   console.log(`       pier regions one node apart (difference 8): ${regionNote.length ? regionNote.join('; ') : 'none'}`);
-});
+};
+test(`parity with GirderDetail's own functions in Node, same inputs (${sample.length} payloads${QUICK ? `; quick: ${sampleQ.length}` : ''})`, parityG(sample), { quick: parityG(sampleQ) });
 
 test('cause check (difference 2): GirderDetail\'s lumped node loads through the shared engine agree to round-off', () => {
   const { R, D } = run(sample[0]), xs = D.xs, N = D.N, trib = xs.map((_, k) => ((k < N - 1 ? xs[k + 1] - xs[k] : 0) + (k > 0 ? xs[k] - xs[k - 1] : 0)) / 2);
