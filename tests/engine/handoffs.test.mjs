@@ -266,3 +266,18 @@ test('superGeometry: building the payload changes nothing in the project (saved 
   const P = M.defaultProject(), before = JSON.stringify(P), R0 = AN.analyzeGirder(P, 0); H.sgPayload(P);
   assert.equal(JSON.stringify(P), before); const R1 = AN.analyzeGirder(P, 0); assert.equal(JSON.stringify(R1.st.DC1.R), JSON.stringify(R0.st.DC1.R));
 });
+
+// SBPR (2026-11-30, engineer decision A): one plate-girder rule. lines() borrows the plates of SBDAnalysis.plateOfLine, the Drawings' rule
+// (engine/drawings.js plateGirderOf); it is the girder lines() found before (its own search: the first plate girder of the line's position,
+// else the first), so the payloads are unchanged. Projects saved before girder types with a set line on the exterior plate girder.
+test('superReactions lines(): a line with no plate girder of its own borrows plateOfLine = plateGirderOf = the search of before (SBPR)', () => {
+  const D0 = M.defaultProject(), mk = (first, intLine) => { const Q = J(D0), e = J(Q.girders[0]); Object.assign(e, { id: 'GE', label: 'GE', position: 'exterior', beff: 96, line: 0 });
+    if (intLine != null) Q.girders[0].line = intLine; if (first) Q.girders.unshift(e); else Q.girders.push(e); return Q; };
+  for (const [nm, P, want] of [['GE appended', mk(false), ['GE', 'G1', 'G1', 'G1', 'GE']], ['GE first, G1 on G2', mk(true, 1), ['GE', 'G1', 'G1', 'G1', 'GE']], ['two set lines (recorded projects)', mk(false, 1), ['GE', 'G1', 'G1', 'G1', 'GE']], ['built-in', J(D0), ['G1', 'G1', 'G1', 'G1', 'G1']]]) {
+    const nb = Math.round(P.xs.nb), LN = H.lines(P);
+    LN.forEach((q, j) => { const k = q.own ? q.gi : q.src, pos = j === 0 || j === nb - 1 ? 'exterior' : 'interior', s0 = P.girders.findIndex(g => (g.position || 'interior') === pos);
+      assert.equal(P.girders[k].label, want[j], `${nm} G${j + 1}`);
+      if (!q.own) { assert.equal(k, s0 >= 0 ? s0 : 0, `${nm} G${j + 1}: the girder of the search before`); assert.equal(q.samePos, s0 >= 0, `${nm} G${j + 1}: samePos as before`); }
+      assert.equal(AN.plateOfLine(P, j, nb), k, `${nm} G${j + 1}: plateOfLine`); });
+  }
+});
