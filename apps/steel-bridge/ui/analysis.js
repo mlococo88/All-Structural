@@ -304,7 +304,7 @@
     return inLL ? [`; pedestrian load w<sub>PL</sub> = ${n4(w)} klf added with ${k1} (no g, no IM, no m)`]
       : [`; pedestrian load w<sub>PL</sub> = ${n4(w)} klf NOT included (no g, no IM; added to LL+IM in the checks`, { t: '§', pre: ' ', step: 'an.M.PL.s1', rk: 'an.M.PL.s1', sec: 'an' }, ')']; };
   const casesParts = Q => { const C = Q.R.cases; if (!C || !C.c || !C.n2) return [];
-    return [`; RIDOT two live-load cases (BDM 3.4.1.1.1): the case with the larger factored live load at each station (case 2, curb to curb with the pedestrian load, at ${C.n2.Mpos} of ${C.N} stations for M+, ${C.n2.Mneg} for M−, ${C.n2.VRpos} for V+), with its own g and w<sub>PL</sub>`, { t: '§', pre: ' ', step: 'an.case.g', rk: 'an.case.g', sec: 'an' }]; };
+    return [`; RIDOT two live-load cases (BDM 3.4.1.1.1): the case with the larger factored live load at each station (case 2, curb to curb with the pedestrian load, at ${C.n2.Mpos} of ${C.N} stations for M+, ${C.n2.Mneg} for M−, ${C.n2.VRpos} for V+), with its own g and w<sub>PL</sub>${C.dfs && C.dfs[1] && C.dfs[1].spans[0] ? ` (case 2, span 1: g<sub>M</sub> = ${n4(C.dfs[1].spans[0].gM)}, g<sub>V</sub> = ${n4(C.dfs[1].spans[0].gV)}${C.PL && C.PL[1] > 0 ? `, w<sub>PL</sub> = ${n4(C.PL[1])} klf` : ''}; case 1: no pedestrian load)` : ''}`, { t: '§', pre: ' ', step: 'an.case.g', rk: 'an.case.g', sec: 'an' }]; };
   const unf = Q => `unfactored (no γ, no η${Q.lf.m !== 1 ? ', no m' : ''})`;
   function incl(key, Q, F) {
     const R = Q && Q.R, LD = Q && Q.LD, P = Q && Q.P, pg = Q ? pgOf(Q) : '';

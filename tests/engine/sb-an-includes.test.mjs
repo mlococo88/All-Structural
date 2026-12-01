@@ -29,6 +29,7 @@ const PROJ = {
   skew28: () => { const P = W.SBDModel.defaultProject(); P.xs.skews = P.xs.skews.map(() => 28); return P; },
   ridot: () => { const P = W.SBDModel.defaultProject(); P.ownerRules = { ...(P.ownerRules || {}), owner: 'RIDOT', eta: { I: 'yes' } }; return P; },
   sidewalkExt: () => { const P = W.SBDModel.defaultProject(); P.ownerRules = { ...(P.ownerRules || {}), owner: 'MassDOT', eta: {} }; P.xs.sidewalks.L = { w: 6, t: 12, fence: null, fenceX: null }; P.xs.sidewalks.ped = 75; P.girders[0].line = 0; return P; },
+  ridotCases: () => { const P = W.SBDModel.defaultProject(); P.ownerRules = { ...(P.ownerRules || {}), owner: 'RIDOT', eta: { I: 'yes' } }; P.xs.sidewalks.L = { w: 6, t: 8, fence: null, fenceX: null }; P.xs.sidewalks.ped = 75; P.girders[0].line = 0; return P; },   // RIDOT BDM 3.4.1.1.1 two live-load cases (#1730), when the engine has them
   entered: () => { const P = W.SBDModel.defaultProject(); const g = P.girders[0]; g.dfOverride = true; g.dfManual = { gM: 0.75, gV: 0.85, fatM: 0.45, fatV: 0.55, gDef: 0.5 }; return P; } };
 const KEYS = ['used.loads', 'used.df', 'ap', 'gfx', 'M', 'V', 'R', 'st.M', 'st.V', 'fac.strI', 'fac.sv', 'fac.V', 'fac.fatM', 'fac.fatV', 'fac.cn', 'fac.R'];
 const CASES = new Map();
@@ -53,7 +54,9 @@ for (const name of Object.keys(PROJ)) {
     for (const [k, items] of [['gM', ['M', 'st.M', 'fac.strI', 'fac.sv']], ['gV', ['V', 'R', 'st.V', 'fac.V']], ['fatM', ['fac.fatM']], ['fatV', ['fac.fatV']]])
       items.forEach(it => has(cap[it].html, gs(k), `${name} ${it} ${k}`));
     if (DF.piers.length) has(cap.M.html, `${f4(DF.piers[0].gM)} in the pier regions`, `${name} pier g_M`);
-    new Set(R.ll.gM.map(f4)).forEach(v => has(cap['st.M'].html, v, `${name} g_M column value`));   // every g_M the station table's column takes is stated
+    if (!R.cases) new Set(R.ll.gM.map(f4)).forEach(v => has(cap['st.M'].html, v, `${name} g_M column value`));   // every g_M the station table's column takes is stated
+    if (R.cases && R.cases.c) { const C = R.cases; ['M', 'V', 'R', 'st.M', 'fac.strI'].forEach(k => has(cap[k].html, `RIDOT two live-load cases (BDM 3.4.1.1.1)`, `${name} ${k}`));
+      has(cap.M.html, `at ${C.n2.Mpos} of ${C.N} stations for M+`, name); has(cap.M.html, `case 2, span 1: g<sub>M</sub> = ${f4(C.dfs[1].spans[0].gM)}`, name); has(cap.M.html, 'href="#st-an.case.g"', name); }
     const ext = R.line === 0 || R.line === P.xs.nb - 1;
     ['M', 'V', 'R', 'used.df'].forEach(k => has(cap[k].html, `(line G${R.line + 1}, ${ext ? 'exterior' : 'interior'})`, `${name} ${k} line`));
     has(cap.M.html, 'multiple presence in g', name); has(cap['fac.fatM'].html, 'multiple presence 1.20 removed', name); has(cap['used.df'].html, 'g deflection all lanes', name);
