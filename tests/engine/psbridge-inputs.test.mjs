@@ -86,3 +86,20 @@ test('every engine input of the old app\'s DEFAULTS is on an input tab, driven b
   const dr = W.PSBFields.ALL().filter(f => /harp/.test(f.p)).map(f => f.l + f.t).join(' ');
   assert.match(dr, /draped/i); assert.match(dr, /℄ bearing/); assert.doesNotMatch(W.PSBFields.ALL().map(f => f.l).join(' '), /harp/i);   // PS-5 wording, PS-13 location
 });
+
+// 2026-11-30 (PSAD-C, the engineer's decision on MassDOT Bridge Manual Part I 3.7.2.2): draped strands entered on a MassDOT deck beam or a
+// NEXT F / NEXT D beam are a WARNING of the input check (src 'owner', path base.harp.n), not an error: results are still shown
+test('input check: MassDOT 3.7.2.2, draped strands on a deck beam or a NEXT beam: a warning, not an error; other sections and owners none', () => {
+  const ow = P => W.PSBInputCheck.collect(P).warnings.filter(w => w.src === 'owner');
+  const mk = (owner, girder, nh) => { const P = W.PSBModel.defaultProject(); P.base.owner = owner; P.base.girder = girder; P.base.harp.n = nh; return P; };
+  assert.deepEqual(J(ow(W.PSBModel.defaultProject())), [], 'the default project: none');
+  for (const g of ['MassDOT S36-18', 'MassDOT S48-12', 'MassDOT NEXT 32F', 'MassDOT NEXT 36D', 'NEXT 36F', 'Deck slab 18×48 (solid)']) {
+    const P = mk('MassDOT', g, 2), w = ow(P), what = /NEXT/.test(g) ? 'a NEXT beam' : 'a deck beam';
+    assert.equal(w.length, 1, g); assert.equal(w[0].path, 'base.harp.n');
+    assert.equal(w[0].msg, `Draped strands: 2 draped strands are entered on the ${g}, ${what}. MassDOT Bridge Manual Part I 3.7.2.2 does not allow draped strands in deck beams or NEXT F / NEXT D beams (their detailing): use straight strands, debonded where needed (Auto design proposes only these for MassDOT).`);
+    assert.ok(!W.PSBInputCheck.collect(P).errors.some(e => /3\.7\.2\.2/.test(e.msg)), `${g}: not an error`);
+    assert.deepEqual(J(ow(mk('MassDOT', g, 0))), [], `${g}: no draped strand, no warning`);
+    for (const o of ['AASHTO', 'RIDOT', 'CTDOT']) assert.deepEqual(J(ow(mk(o, g, 2))), [], `${g}, ${o}: none`);
+  }
+  for (const g of ['MassDOT B36-33 adj.', 'MassDOT B36-33 spread', 'MassDOT NEBT 1600', 'MassDOT NEDBT 48', 'PCI BT-72']) assert.deepEqual(J(ow(mk('MassDOT', g, 2))), [], `${g}: drapes allowed (3.7.2.2 prefers debonding there, no rule against drapes)`);
+});
