@@ -29,7 +29,7 @@ for (const vn of Object.keys(variant)) for (const tab of TABS) {
       M.save(localStorage, P); localStorage.setItem(M.KEYS.ui, JSON.stringify({ otab: tab, itab: 'proj' })); }, [`(${variant[vn].toString()})(P)`, tab]);
     await p.reload(); await p.waitForTimeout(1500);
     if (BTN[tab]) { for (let k = 0; k < 120; k++) { const st = await p.evaluate(s => { const b = document.querySelector('#out ' + s); return b && b.offsetParent ? 'btn' : document.querySelector('#out .steps li') ? 'done' : 'wait'; }, BTN[tab]);
-      if (st === 'done') break; if (st === 'btn') await p.click('#out ' + BTN[tab]).catch(() => {}); await p.waitForTimeout(1000); } }
+      if (st === 'done') break; if (st === 'btn') await p.evaluate(s => { const b = document.querySelector('#out ' + s); if (b && b.offsetParent) b.click(); }, BTN[tab]);   /* in one step (SBCLK) */ await p.waitForTimeout(1000); } }
     await p.waitForSelector('#out .steps li', { state: 'attached', timeout: 120000 }); await p.waitForTimeout(800);
     const collect = () => p.evaluate(() => { const L = [...document.querySelectorAll('#out .steps li[id^="st-"]')];
       return { ng: L.filter(l => l.classList.contains('ng')).map(l => l.id.slice(3)), wn: L.filter(l => l.classList.contains('wn')).map(l => l.id.slice(3)),
