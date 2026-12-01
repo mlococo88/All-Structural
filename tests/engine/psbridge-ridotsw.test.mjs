@@ -64,6 +64,8 @@ test('RSW (2): the envelope: the value taken at every station is the case with t
         if (q.case === 2) { n2++; assert.ok(sg * (q.f2 - q.f1) > 1e-12); near(q.v, q.r * q.c1 + q.p, 1e-9, 'case 2 value'); }
         else { assert.ok(!(sg * (q.f2 - q.f1) > 1e-12)); assert.equal(q.v, q.c1); assert.ok(q.p === 0); } }); }
     if (g === 2) assert.ok(n2 > 0, 'case 2 governs somewhere on the interior line under the sidewalk');
+    if (cont) { const p = C.pier[0], c = R.cont; assert.ok(p.c1 > 0 && p.pl > 0, 'the pier M_LL,n is a magnitude');
+      assert.equal(p.case, p.f2 - p.f1 > 1e-12 ? 2 : 1, 'the larger factored pier moment'); assert.ok(Math.abs(c.MLLn - p.v) <= 1e-9 * Math.abs(p.v), 'M_LL,n = the value taken'); }
   }
 });
 

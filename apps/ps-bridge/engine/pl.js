@@ -163,7 +163,8 @@
       P.VLLx = x => pk(ch.VLLx(x), rV, pp.Vpos(Math.min(x, L - x)), 1);
     }
     const SW = Object.assign(K, { mL, w, pier: [] });
-    const pierPick = (q, b) => { const pl = w > 0 && c.useFE ? -w * q.nd.ll.laneNeg / LANE : 0, z = pk(b, rM, pl, -1);
+    // the pier's mll is a magnitude (−DF_M M_n with M_n < 0, + M_PL,n = −w A⁻ > 0): the larger factored value governs
+    const pierPick = (q, b) => { const pl = w > 0 && c.useFE ? -w * q.nd.ll.laneNeg / LANE : 0, z = pk(b, rM, pl, 1);
       SW.pier.push({ side: q.side, case: z.case, c1: b, pl, p: z.p, v: z.v, f1: z.f1, f2: z.f2 }); return z; };
     const o = { MLLx: x => P.MLLx(x).v, VLLx: x => P.VLLx(x).v, MLLpos: x => P.MLLpos(x).v, MLLneg: x => P.MLLneg(x).v, VLLpos: x => P.VLLpos(x).v, VLLneg: x => P.VLLneg(x).v,
       pierNeg: () => 0, pierMll: (q, b) => pierPick(q, b).v,

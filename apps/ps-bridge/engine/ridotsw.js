@@ -197,8 +197,8 @@
       kind === 'Mneg' || kind === 'Vneg' ? Math.min(q.f1, q.f2) / div : Math.max(q.f1, q.f2) / div); };
     one('sw.M', 'Midspan positive moment, the two cases of ' + CITE, 'Mpos', L / 2, 12, 'kip-ft', 1);
     one('sw.V', 'Support shear (x = 0), the two cases', 'Vx', 0, 1, 'kip', 2);
-    (C.pier || []).forEach((p, i) => add({ id: 'sw.pier' + i, label: `Pier negative moment (${p.side}), the two cases: case ${p.case} taken`, sym: 'm M_{LL,n} + M_{PL,n}', eq: '\\min(m\\,M_{1},\\ m\\,r_{M}M_{1} + M_{PL})', sub: `\\min(${n(m, 2)}(${n(p.c1, 1)}),\\ ${n(m, 2)}(${n(C.rM, 4)})(${n(p.c1, 1)}) + ${n(p.pl, 1)})`,
-      value: p.case === 2 ? p.f2 : p.f1, unit: 'kip-ft', d: 1, ref: CITE, note: `The checks take ${n(p.v, 1)} kip-ft (case ${p.case}${p.case === 2 ? ', with its pedestrian part' : ', no pedestrian load'}).` }, Math.min(p.f1, p.f2)));
+    (C.pier || []).forEach((p, i) => add({ id: 'sw.pier' + i, label: `Pier negative moment (${p.side}, magnitude), the two cases: case ${p.case} taken`, sym: 'm M_{LL,n} + M_{PL,n}', eq: '\\max(m\\,M_{1},\\ m\\,r_{M}M_{1} + M_{PL})', sub: `\\max(${n(m, 2)}(${n(p.c1, 1)}),\\ ${n(m, 2)}(${n(C.rM, 4)})(${n(p.c1, 1)}) + ${n(p.pl, 1)})`,
+      value: p.case === 2 ? p.f2 : p.f1, unit: 'kip-ft', d: 1, ref: CITE, note: `The engine's pier M_LL,n is the magnitude of the negative moment (Analysis tab, §an.pier.MLL). The checks take ${n(p.v, 1)} kip-ft (case ${p.case}${p.case === 2 ? ', with its pedestrian part' : ', no pedestrian load'}).` }, Math.max(p.f1, p.f2)));
   }
   W.PSBRidotSW = { CITE, MPF, lanes, geometry, forInputs, apply, revert, naText, lines, rigidPed, pedAdjust, fatOf, cases, run, rateView, steps, anSteps };
 })();
