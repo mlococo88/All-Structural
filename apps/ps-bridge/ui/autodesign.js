@@ -129,6 +129,9 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
   const link = (n, txt) => { const w = where(n); if (!w) return esc(txt || n);
     return w.gp.input ? `<a href="#" data-goin="${w.gp.tab}">${esc(txt || n)}</a>` : `<a href="#st-${esc(w.st)}" data-gotab="${w.gp.tab}">${esc(txt || n)}</a>`; };
   const tabName = n => { const w = where(n); return w ? w.gp.name : ''; };
+  /* ADFIX (2026-12-01, display only): a check auto design cannot change (res.fixIn, engine/autodesign.js): the input to revise, linked to its
+     worked step; the stirrup spacing: ": revise the stirrup input on the Shear tab" (§ sh.spr) */
+  const fixTxt = L => (L && L.length ? ': ' + L.map(n => /^Stirrup spacing/.test(n) ? `revise the stirrup input on the ${link(n, 'Shear tab')}` : `revise the input that sets ${link(n)}`).join('; ') : '');
   const govTxt = (g, ev, o) => !g ? '—' : `${link(g.n)} ${fx(g.r, 3)} (G${g.g})${o && o.maxRatio < 1 && ev && ev.govT ? `; target ${fx(o.maxRatio, 2)}: ${link(ev.govT.n)} ${fx(ev.govT.r, 3)} (G${ev.govT.g})` : ''}`;
   /* distTxt(b): a Refine design's change from the entered design (PSAD-A) */
   const sg = (v, d) => `${v > 0 ? '+' : '−'}${fx(Math.abs(v), d)}`;
@@ -141,7 +144,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
      search got that far, then the search's own reason and the closest trial */
   const whyTxt = res => { const q = AD().reason(res); if (!q) return '';
     const head = q.n ? `none: ruled out by ${link(q.n)}${q.r != null ? ` ${fx(q.r, 3)}${q.g != null ? ` (G${q.g})` : ''}` : ''}` : 'none';
-    const c = res.closest; return `<b>${head}</b>${q.n1 != null ? `; needs at least ${q.n1} strands for Strength I flexure and Service III tension` : ''}; ${esc(q.why)}${c ? `; closest trial: ${esc(c.what)}, fails ${c.fails.slice(0, 3).map(n => link(n)).join(', ')}${c.fails.length > 3 ? ` and ${c.fails.length - 3} more` : ''}` : ''}`; };
+    const c = res.closest; return `<b>${head}</b>${q.n1 != null ? `; needs at least ${q.n1} strands for Strength I flexure and Service III tension` : ''}; ${esc(q.why)}${fixTxt(res.fixIn)}${c ? `; closest trial: ${esc(c.what)}, fails ${c.fails.slice(0, 3).map(n => link(n)).join(', ')}${c.fails.length > 3 ? ` and ${c.fails.length - 3} more` : ''}` : ''}`; };
   const costParts = c => `concrete ${fx(c.conc, 0)} (${fx(c.cy, 1)} CY), strand ${fx(c.strand, 0)}, draped ${fx(c.drape, 0)}, hold-downs ${fx(c.hd, 0)}, debond ${fx(c.deb, 0)}, shipping and erection ${fx(c.girder, 0)} (${c.n} girders)`;   // PSAD-G
   const rowsTxt = rows => rows.map(r => `${r.n} at ${fx(+r.y, 2)}${+r.nd > 0 ? ` (${r.nd} debonded ${fx(+r.dbnd, 1)} ft)` : ''}`).join(', ');
   const drapeTxt = b => b.nh ? `${b.nh} draped: y<sub>end</sub> ${fx(+b.harp.yEnd, 2)} in, y<sub>mid</sub> ${fx(+b.harp.yMid, 2)} in, hold-down at ${fx(+b.harp.frac, 2)} L${b.hd ? `, F<sub>hd</sub> / limit ${fx(b.hd.r, 3)}` : ''}` : 'none';

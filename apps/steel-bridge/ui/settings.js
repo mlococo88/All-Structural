@@ -70,6 +70,8 @@
     { k: 'xs.lldf.gap', l: 'Gap between adjacent trucks' }, { k: 'xs.lldf.kg', l: 'K<sub>g</sub>' }, { k: 'xs.lldf.skewV', l: 'Shear skew correction' },
     { k: 'xs.lldf.skewVx', l: 'Shear skew correction along the girder', note: '#ld-skewvx-note' }, { k: 'xs.lldf.extMin', l: 'Exterior not less than interior' }]);
   add('lldf', 'Distribution factors', 'fs', [{ k: 'fatigue.p', l: 'Lane fraction p', b: 'Depends on the lane layout of this bridge.' }]);
+  // RCURB (#1730, engineer 2026-11-26 Q1: the curb height counted as mountable goes in Settings, default 8 in; display only): drawn on the Loads tab, card Sidewalks and median
+  add('lldf', 'Mountable sidewalk (RIDOT two live-load cases)', 'loads', [{ k: 'xs.sidewalks.mountH', l: 'Mountable sidewalk curb height (RIDOT; blank = 8 in)' }]);
   add('comp', 'Section properties', 'xsec', [{ k: 'deck.rebarInPositiveMp', l: 'Deck rebar in positive M<sub>p</sub>' }]);
   add('comp', 'Section properties', 'loads', [an('haunchInStiffness', 'Haunch in the composite stiffness'), an('seqMod', 'Hardened pours act with', { w: 'with the deck placement sequence on' })]);
   add('deck', 'Deck slab', 'xsec', [
@@ -114,6 +116,7 @@
     { k: 'crossframes.conn.tg', pfx: 'Connection: ', l: 'Gusset thickness', w: 'with cross-frames', b: 'An office standard, but a deep or heavily skewed bridge may need more.' },
     { k: 'crossframes.fatCat', l: 'Member end fatigue detail category', w: 'with cross-frames' }]);
   add('det', 'Flange lateral bending from skew, f<sub>ℓ</sub> (C6.10.1)', 'framing', [
+    { k: 'framing.flSkOn', l: 'Flange lateral bending from skew (C6.10.1 estimate)' },   // SKOFF (2026-12-01): on (default) / off
     { k: 'framing.flSkI', l: 'f<sub>ℓ</sub>, interior girders' }, { k: 'framing.flSkE', l: 'f<sub>ℓ</sub>, exterior girders near the supports' },
     { k: 'framing.flSkE2', l: 'f<sub>ℓ</sub>, exterior girders over the whole span' }, { k: 'framing.flSkG', l: 'Load factor on f<sub>ℓ</sub>' }]);
   const tyLab = (side, k) => { const n = document.querySelector(`#inPanes [data-path="stiffeners.${side}.types.${k}.name"]`); return `${side === 'bearing' ? 'Bearing' : 'Transverse'} type ${k}${n && n.value ? ' (' + n.value + ')' : ''}: `; };
