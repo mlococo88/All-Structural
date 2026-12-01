@@ -12305,3 +12305,12 @@ None.
 - **Saved data (§5):** none (the same path; no key added). **Governing provision:** none changed (display; the input and its use are #1730's, RIDOT BDM 3.4.1.1.1).
 - **Check case:** smokes steel-bridge-settings, -tips, -loads-segdc1, -wiring; `node tests/engine/run.mjs sb-ridot-curb`; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: tests/sb-rating-vehicles-race (SBRVR) — tests/smoke/steel-bridge-rating-vehicles.mjs: the Calculate click is checked and made in one step (test only; no app change)
+- **Problem:** on a GitHub Actions runner (main push run 46639580837, eacb9f92) the smoke failed with `page.click: Timeout 30000ms exceeded ... #rt_calc ... element is not visible`. In `calc`, `if (await p.locator('#rt_calc').isVisible()) await p.click('#rt_calc')` checks and clicks in two steps. The Rating tab can redraw between them (`host.innerHTML`), and the new button sits in the "out of date" alert, which is hidden once the results are current. Playwright then waits for a button that stays hidden. It passes in the container (no redraw in between).
+- **Change (`tests/smoke/steel-bridge-rating-vehicles.mjs`, `calc`):** anchor `const calc = async p => {`.
+  - Before: `if (await p.locator('#rt_calc').isVisible()) await p.click('#rt_calc');`
+  - After: `await p.evaluate(() => { const b = document.getElementById('rt_calc'); if (b && b.offsetParent) b.click(); });` (the same "click Calculate when it is shown", made atomically in the page; the button's own click handler runs). Everything the smoke checks is unchanged.
+- **Governing provision:** none (test only). **Saved data (§5):** none.
+- **How verified:** `node tests/smoke/steel-bridge-rating-vehicles.mjs` on the branch: all passed; CI on the PR.
+- **Open items:** none.
