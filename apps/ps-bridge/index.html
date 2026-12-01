@@ -582,9 +582,10 @@
   const SET = () => window.PSBSettings, tabOfS = p => (SET() && SET().has(p) ? 'Settings' : tabOf(p));
   const icO = () => ({ P, ui, tabOf: tabOfS });
   function markErrors() {
-    errs = window.PSBInputCheck.collect(P).errors;
+    const icR = window.PSBInputCheck.collect(P); errs = icR.errors;
     const sc = (scopeK() >= 0 && P.types[scopeK()].id) || '';   // PR 3a-1: a girder type's own errors are marked in its scope only
     window.PSBInputCheckUI.mark(errs.filter(e => !e.scope || e.scope === sc), icO());
+    window.PSBInputCheckUI.warn(icR.warnings.filter(w => w.src === 'owner' && (!w.scope || w.scope === sc)), icO());   // PSAD-C: MassDOT 3.7.2.2
     const cnt = {};
     errs.forEach(e => { const t = tabOfS(e.path); cnt[t] = (cnt[t] || 0) + 1; });
     document.querySelectorAll('#inTabs [data-itab]').forEach(b => { const n = cnt[b.dataset.itab] || 0, d = b.querySelector('.inDot');
