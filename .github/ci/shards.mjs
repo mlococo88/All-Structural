@@ -14,7 +14,7 @@
 //   Refresh timings.json from a run's logs with .github/ci/timings-from-logs.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -43,15 +43,18 @@ const allSmoke = allSmokeFiles.filter(f => !SMOKE_SKIP[f]);
 // ---- SMOKE SELECTION (a PR) ----
 // A smoke's text = its own source plus the local modules it imports from tests/smoke (./x.mjs, transitively; ../lib.mjs is not
 // included: a change to it runs every smoke). A changed path selects:
+//   *.md anywhere (shared/README.md too), fixlog/**, docs/**, tests/engine/**, tests/baselines/**, tests/*.mjs other than lib.mjs
+//                    -> no smoke (checked first)
 //   shared/**, tests/lib.mjs, tests/libs/**, tests/engine/harness.mjs|run.mjs|affected.mjs, .github/** -> everything
 //   apps/<app>/**    -> the smokes naming "apps/<app>", or an app or root page that loads it (one naming "apps/<app>/" or
 //                       "../<app>/" in its files; one level further too), i.e. "apps/<other>" or the page's file name
 //   tests/smoke/<f>  -> f when it is a smoke; a helper module -> the smokes that import it
-//   *.md, fixlog/**, docs/**, tests/engine/**, tests/*.mjs other than lib.mjs -> no smoke
-//   anything else (a root tool page, archive/**, tests/projects/**, tests/baselines/**, data files) -> the smokes naming its file
-//                       name (tests/projects/<dir>/...: the folder name); none -> every smoke
+//   a root tool page (*.html) or archive/** -> the smokes naming its file name; none -> no smoke (its engine tests still run)
+//   anything else (tests/projects/**, data files) -> the smokes naming its file name (tests/projects/<dir>/...: the folder name);
+//                       none -> every smoke
 const ALL_PATHS = [/^shared\//, /^tests\/lib\.mjs$/, /^tests\/libs\//, /^tests\/engine\/(harness|run|affected)\.mjs$/, /^\.github\//];
-const NO_SMOKE = [/\.md$/i, /^fixlog\//, /^docs\//, /^tests\/engine\//, /^tests\/[^/]+\.mjs$/];
+const NO_SMOKE = [/\.md$/i, /^fixlog\//, /^docs\//, /^tests\/engine\//, /^tests\/baselines\//, p => /^tests\/[^/]+\.mjs$/.test(p) && p !== 'tests/lib.mjs'];
+const noSmoke = p => NO_SMOKE.some(r => (typeof r === 'function' ? r(p) : r.test(p)));
 function smokeSources() {
   const own = {}, imports = {};
   for (const f of allSmokeFiles) {
@@ -91,15 +94,39 @@ function selectSmokes(changed) {
   let all = false;
   for (const p of changed) {
     let got;
-    if (ALL_PATHS.some(r => r.test(p))) got = 'ALL';
+    if (noSmoke(p)) got = [];
+    else if (ALL_PATHS.some(r => r.test(p))) got = 'ALL';
     else if (/^apps\/[^/]+\//.test(p)) { const a = p.split('/')[1]; got = [...new Set([...(loaders[a] || [`apps/${a}`])].flatMap(naming))]; }
     else if (/^tests\/smoke\//.test(p)) { const f = p.slice('tests/smoke/'.length); got = allSmoke.includes(f) ? [f] : allSmoke.filter(s => deps[s].has(f)); }
-    else if (NO_SMOKE.some(r => r.test(p))) got = [];
+    else if ((!p.includes('/') && /\.html$/i.test(p)) || /^archive\//.test(p)) got = naming(path.basename(p));
     else { const m = p.match(/^tests\/projects\/([^/]+)\//); got = naming(m ? m[1] : path.basename(p)); if (!got.length) got = 'ALL'; }
     if (why) console.error(`  ${p} -> smokes: ${got === 'ALL' ? 'ALL (and every engine file)' : got.join(' ') || '(none)'}`);
     if (got === 'ALL') all = true; else got.forEach(f => sel.add(f));
   }
   return { files: all ? allSmoke : [...sel].sort(), all };
+}
+
+// ---- engine files (a PR): tests/engine/affected.mjs <range>, through its CLI ----
+// affected.mjs maps every shared/** path to ALL, documentation (shared/README.md) included. When the only paths it maps to ALL are
+// shared/**/*.md, the plan takes the union of what it maps the other paths to (its --why lines "  <path>  ->  <how>: <files>"), plus
+// tex.test.mjs (its one "no steps recorded" failure is tolerated). If those lines cannot be read, its own answer (ALL) stands.
+function affectedEngine(range, changed) {
+  const r = spawnSync('node', [path.join(ENGINE_DIR, 'affected.mjs'), '--why', range], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.status !== 0) throw new Error('affected.mjs failed: ' + r.stderr);
+  const own = r.stdout.split(/\s+/).filter(f => allEngine.includes(f));
+  const mdShared = changed.filter(p => /^shared\/.*\.md$/i.test(p));
+  if (!mdShared.length || own.length < allEngine.length) return own;
+  const lines = r.stderr.split('\n'), sel = new Set();
+  for (const p of changed) {
+    if (mdShared.includes(p)) continue;
+    const l = lines.find(x => x.startsWith(`  ${p}  ->  `));
+    if (!l || /->\s+ALL\b/.test(l)) return own;   // not readable, or another path maps to ALL: affected.mjs's answer
+    const m = l.match(/:\s+(\S+\.test\.mjs(?:\s+\S+\.test\.mjs)*)\s*$/);
+    if (m) m[1].split(/\s+/).forEach(f => sel.add(f));
+  }
+  if (why) console.error(`  (${mdShared.join(' ')}: documentation, not counted as a shared-code change)`);
+  if (sel.size) sel.add('tex.test.mjs');
+  return allEngine.filter(f => sel.has(f));
 }
 
 // ---- packing ----
@@ -125,7 +152,7 @@ else {
   const s = selectSmokes(changed);
   if (s.all) { engine = allEngine; smoke = allSmoke; }
   else {
-    engine = execFileSync('node', [path.join(ENGINE_DIR, 'affected.mjs'), range], { cwd: ROOT, encoding: 'utf8' }).split(/\s+/).filter(f => allEngine.includes(f));
+    engine = affectedEngine(range, changed);
     smoke = s.files;
   }
 }
