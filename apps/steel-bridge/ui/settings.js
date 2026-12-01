@@ -70,6 +70,8 @@
     { k: 'xs.lldf.gap', l: 'Gap between adjacent trucks' }, { k: 'xs.lldf.kg', l: 'K<sub>g</sub>' }, { k: 'xs.lldf.skewV', l: 'Shear skew correction' },
     { k: 'xs.lldf.skewVx', l: 'Shear skew correction along the girder', note: '#ld-skewvx-note' }, { k: 'xs.lldf.extMin', l: 'Exterior not less than interior' }]);
   add('lldf', 'Distribution factors', 'fs', [{ k: 'fatigue.p', l: 'Lane fraction p', b: 'Depends on the lane layout of this bridge.' }]);
+  // RCURB (#1730, engineer 2026-11-26 Q1: the curb height counted as mountable goes in Settings, default 8 in; display only): drawn on the Loads tab, card Sidewalks and median
+  add('lldf', 'Mountable sidewalk (RIDOT two live-load cases)', 'loads', [{ k: 'xs.sidewalks.mountH', l: 'Mountable sidewalk curb height (RIDOT; blank = 8 in)' }]);
   add('comp', 'Section properties', 'xsec', [{ k: 'deck.rebarInPositiveMp', l: 'Deck rebar in positive M<sub>p</sub>' }]);
   add('comp', 'Section properties', 'loads', [an('haunchInStiffness', 'Haunch in the composite stiffness'), an('seqMod', 'Hardened pours act with', { w: 'with the deck placement sequence on' })]);
   add('deck', 'Deck slab', 'xsec', [
