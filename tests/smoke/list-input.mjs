@@ -371,7 +371,12 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // 'xsec' / 'loads') and the analysis inputs (pours, cross-frame loads) moved from the Analysis output tab to the Loads input tab (AIN),
   // so the steps below no longer drive the app at BASE (the part timed out waiting for the old tab).
   // re-baselined 2026-11-24 (RLI2) with BASE to origin/main 7c45638c9c: see the comment above BASE.
-  base: '7c45638c9c',
+  // re-baselined 2026-12-01 (RLI3) to origin/main 6a11c8e3: 7c45638c9c vs 6a11c8e3 had the saved project, saved text, Loads tab text and
+  // error counts identical; the Section properties, Analysis and input-panel text differed by display text only (no number changed or
+  // removed): the Settings window notes "In Settings › …" (#1733 and its follow-ups), "2587.50 < 3700.80, no" for "… = no" (NGREL #1712),
+  // the analysis note naming the Settings group, the deck-edge labels by side, and the factored diagrams drawn where A still showed
+  // "Calculating…" (fixlog/shared-list-input.md, RLI3).
+  base: '6a11c8e3',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,
