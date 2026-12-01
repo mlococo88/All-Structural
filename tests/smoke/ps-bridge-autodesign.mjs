@@ -208,6 +208,19 @@ try {
   assert.equal(JSON.parse(await proj()).autodesign.shipL, undefined);
   ok(`shipping length 20 ft saved: ${r.length} sections ruled out by the shipping length; blank = none (absent)`);
 
+  // 4i. PSAD-K (2026-12-01): Check one change (what-if): the mode and the change saved; 0.5 in strand on the MassDOT deck beam: the current
+  //     design beside the changed one; one girder fewer there: not possible (the width of adjacent members sets the lines), said
+  await itab('ad'); await p.selectOption('#ad_mode', 'check'); await p.waitForTimeout(200); await p.selectOption('#ad_change', 's0.5'); await p.waitForTimeout(200);
+  r = JSON.parse(await proj()).autodesign; assert.equal(r.mode, 'check'); assert.equal(r.change, 's0.5');
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.getElementById('ad-check') && !PSBAutoDesignUI.state().running), 120000, 'the check results');
+  r = await p.evaluate(() => ({ txt: document.getElementById('ad-check').innerText, rows: document.querySelectorAll('#ad-check tbody tr').length }));
+  assert.ok(/Check one change: 0\.5 in strand/.test(r.txt) && /0\.6 in → 0\.5 in/.test(r.txt) && r.rows >= 1, r.txt.slice(0, 300));
+  await itab('ad'); await p.selectOption('#ad_change', 'nb-1'); await p.waitForTimeout(200); await p.click('#ad_run');
+  await until(() => p.evaluate(() => !!document.getElementById('ad-check') && !PSBAutoDesignUI.state().running), 60000, 'the nb-1 check');
+  assert.ok(await p.evaluate(() => /not possible: the girder count cannot change here/.test(document.getElementById('ad-check').innerText)));
+  await itab('ad'); await p.selectOption('#ad_mode', 'new'); await p.waitForTimeout(200); assert.equal(JSON.parse(await proj()).autodesign.mode, undefined);
+  ok(`Check one change: 0.5 in strand shown beside the current design (${r.rows} girder type rows); one girder fewer on deck beams: not possible, said`);
+
   // 5. phone width, keys, errors
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll');

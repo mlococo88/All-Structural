@@ -138,7 +138,7 @@
     const a = (P && P.autodesign) || {}, v = Object.assign({}, DEF.vars, a.vars || {});
     Object.keys(v).forEach(k => { if (k === 'nb') { if (v[k] !== 'auto' && v[k] !== 'range') v[k] = 'lock'; } else if (k === 'top' || k === 'relAs' || k === 'str') { if (v[k] !== 'auto') v[k] = 'lock'; } else if (v[k] !== 'lock') v[k] = 'auto'; });
     const mr = num(a.maxRatio, DEF.maxRatio);
-    return { uniform: a.uniform === 'types' || a.uniform === 'bridge' ? a.uniform : 'none', pattern: a.pattern === 'straight' || a.pattern === 'both' ? a.pattern : 'draped', mode: a.mode === 'refine' ? 'refine' : 'new', maxRatio: mr > 0 && mr < 1 ? R2(mr) : 1,
+    return { uniform: a.uniform === 'types' || a.uniform === 'bridge' ? a.uniform : 'none', pattern: a.pattern === 'straight' || a.pattern === 'both' ? a.pattern : 'draped', mode: a.mode === 'refine' ? 'refine' : a.mode === 'check' ? 'check' : 'new', change: CHANGES.includes(a.change) ? a.change : 'nb-1', maxRatio: mr > 0 && mr < 1 ? R2(mr) : 1,
       objective: a.objective === 'depth' ? 'depth' : a.objective === 'cost' ? 'cost' : 'weight', cost: costModel(a), topN: Math.max(1, Math.min(10, Math.round(num(a.topN, DEF.topN)))), vars: v,
       nbMin: num(a.nbMin, NaN), nbMax: num(a.nbMax, NaN), sLo: num(a.sLo, NaN), sHi: num(a.sHi, NaN),
       fcLo: num(a.fcLo, NaN), fcHi: num(a.fcHi, NaN), fciLo: num(a.fciLo, DEF.fciLo), fciHi: num(a.fciHi, NaN), maxRuns: Math.max(100, num(a.maxRuns, DEF.maxRuns)),
@@ -932,8 +932,44 @@
   /* run(P, o): every span of the project; o = settings(P) by default. Generator: yields progress, returns
      { spans: [{ s, why, sections: [{ name, A, h, pass, types: [{ k, res }] }], cands: [section entries that pass], types: [k] }],
        cur: { k: evalCurrent }, log, runs, ms, stopped } */
+  /* PSAD-K (2026-12-01, the engineer's "Do all your recommendations": a what-if mode, as the Steel Bridge app's "check one change").
+     settings.mode 'check' with settings.change: 'nb-1' / 'nb+1' (one girder fewer / more: the layout of applyLayout, as the girder count
+     variable), 'sec+' / 'sec-' (each span's next heavier / lighter section of its family in the order of the objective, sections()),
+     's0.5' / 's0.6' (every girder type's strand size). The current design with that one change is refined to suit (Refine: the changed
+     inputs as entered, the nearest passing design; its distance ranking), and shown beside the current design. Decision PSAD-K1 (pending
+     engineer review): the changed design is the Refine result of the changed inputs (no new section, count or size is searched beyond the
+     one change). changed(P, o): { Q (a copy with the change), txt, nb, why } (why: the change is not possible). */
+  const CHANGES = ['nb-1', 'nb+1', 'sec+', 'sec-', 's0.5', 's0.6'];
+  function changed(P, o) {
+    const BR = window.PSBBridge, Q = J(P), c = o.change, out = { Q, txt: '', nb: null, why: '' };
+    if (c === 'nb-1' || c === 'nb+1') { const lk = nbLock(P); if (lk) { out.why = `the girder count cannot change here: ${lk}`; return out; }
+      const n = P.xs.nb + (c === 'nb+1' ? 1 : -1); if (n < 2) { out.why = 'fewer than two girders'; return out; }
+      out.txt = applyLayout(Q, n).join('; '); out.nb = n; return out; }
+    if (c === 'sec+' || c === 'sec-') { const sp = []; const o2 = Object.assign({}, o, { vars: Object.assign({}, o.vars, { section: 'auto' }) });
+      for (let s = 1; s <= P.spans.lengths.length; s++) { const ks = BR.spanTypes(P, s).filter(k => BR.typeLines(P, k).length); if (!ks.length) continue;
+        const L = sections(P, s, o2).list, cur = BR.effBase(P, ks[0]).girder, i = L.findIndex(q => q.name === cur), j = i + (c === 'sec+' ? 1 : -1);
+        if (i < 0 || j < 0 || j >= L.length) { sp.push(`span ${s}: no ${c === 'sec+' ? 'heavier' : 'lighter'} section in the family after ${cur}`); continue; }
+        ks.forEach(k => { const e = BR.effBase(Q, k); e.girder = L[j].name; BR.hasTypes(Q) ? BR.setOvr(Q, k, e) : (Q.base = e); }); sp.push(`span ${s}: ${cur} → ${L[j].name}`); }
+      out.txt = sp.join('; '); if (!/→/.test(out.txt)) out.why = out.txt; return out; }
+    const sz = c === 's0.5' ? '0.5 in' : '0.6 in', ch = [];
+    BR.types(P).forEach((T, k) => { const e = BR.effBase(Q, k); if (!e.str || e.str.size === sz) return; ch.push(`${T.label}: ${e.str.size} → ${sz}`); e.str = Object.assign({}, e.str, { size: sz }); BR.setOvr(Q, k, e); });
+    if (!BR.hasTypes(Q) && Q.base.str && Q.base.str.size !== sz) { ch.push(`${Q.base.str.size} → ${sz}`); Q.base.str = Object.assign({}, Q.base.str, { size: sz }); }
+    out.txt = ch.length ? `strand ${ch.join('; ')}` : ''; if (!ch.length) out.why = `the strands are already ${sz}`; return out;
+  }
+  const CH_TXT = { 'nb-1': 'one girder fewer', 'nb+1': 'one girder more', 'sec+': 'the next heavier section', 'sec-': 'the next lighter section', 's0.5': '0.5 in strand', 's0.6': '0.6 in strand' };
   function* run(P, o, shared) {
-    o = o || settings(P); const BR = window.PSBBridge, t0 = Date.now();
+    o = o || settings(P);
+    if (o.mode === 'check') {   // PSAD-K: the current design with one change, refined to suit
+      const t0 = Date.now(), ch = changed(P, o), BR = window.PSBBridge;
+      if (ch.why) return { spans: [], cur: {}, log: [], runs: 0, ms: Date.now() - t0, stopped: false, o, check: { change: o.change, label: CH_TXT[o.change], txt: '', why: ch.why } };
+      const R = yield* run(ch.Q, Object.assign({}, o, { mode: 'refine' }), shared), ctx = { cache: new Map(), fit: new Map(), rows: new Map(), runs: 0, first: {}, stopped: false, o };
+      R.o = o; R.check = { change: o.change, label: CH_TXT[o.change], txt: ch.txt, why: '' }; R.curP = {};
+      BR.types(P).forEach((T, k) => { if (BR.typeLines(P, k).length && T.span <= P.spans.lengths.length) R.curP[k] = evalCurrent(P, k, ctx); });   // the current design, beside it
+      R.spans.forEach(sp => sp.cands.forEach(c => { if (ch.nb != null) { c.nb = ch.nb; c.S = ch.Q.xs.bays[0]; }
+        c.types.forEach(q => { const b = q.res.best; if (b && (o.change === 's0.5' || o.change === 's0.6')) { b.strAuto = true; b.size = b.eff.str.size; } }); }));
+      if (ch.nb != null) R.nb = { list: [ch.nb], why: `Check one change: ${CH_TXT[o.change]}`, cur: P.xs.nb, notes: { [ch.nb]: [ch.txt] } };
+      R.runs += ctx.runs; R.ms = Date.now() - t0; return R;
+    } const BR = window.PSBBridge, t0 = Date.now();
     const lim = o.objective === 'cost' && o.mode !== 'refine' ? Infinity : o.topN;   // PSAD-G: the cost objective searches every section
     const ctx = { cache: shared || new Map(), fit: new Map(), rows: new Map(), runs: 0, first: {}, stopped: false, o }, log = [];
     if (shared) ctx.cacheMax = 6000;   // PSAD-D: the run with no uniformity and the uniform run share the engine results (the same inputs)
@@ -1085,5 +1121,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
 })();
