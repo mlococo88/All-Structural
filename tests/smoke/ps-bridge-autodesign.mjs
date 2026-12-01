@@ -68,6 +68,17 @@ try {
   assert.equal(await p.evaluate(() => document.querySelector('#tabBar [aria-selected=true]').dataset.otab), lk);
   await otab('ad'); await p.waitForSelector('#ad-span-1');
   ok(`candidate choice redraws its detail; a check link opens the ${lk} tab; the result is kept on return`);
+  // 2b. PSAD-F (2026-12-01): a section with no design names the check that rules it out with its ratio; Open in Compare on candidate #1: the
+  //     Compare tab's "Auto design candidates" with the current design and the span's candidates, #1 marked
+  r = await p.evaluate(() => [...document.querySelectorAll('#ad-span-1 tbody tr.ad-ng')].map(t => t.innerText.replace(/\s+/g, ' ')));
+  assert.ok(r.some(t => /none: ruled out by [A-Za-z].* \d\.\d{3}/.test(t)), 'the ruling check and its ratio: ' + r.slice(0, 2).join(' / '));
+  await p.click('#ad-span-1 button[data-adcmp="1|0"]'); await until(() => p.evaluate(() => !!document.querySelector('#cmpTbl')), 60000, 'the Compare table');
+  r = await p.evaluate(() => ({ tab: document.querySelector('#tabBar [aria-selected=true]').dataset.otab, mode: document.getElementById('o_cmpMode').value,
+    rows: [...document.querySelectorAll('#cmpTbl tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')), mark: (document.getElementById('cmpMark') || {}).innerText || '' }));
+  assert.equal(r.tab, 'cmp'); assert.equal(r.mode, 'ad'); assert.ok(/the current design/.test(r.rows[0]), r.rows[0]); assert.ok(r.rows.length >= 2 && /^#1 /.test(r.mark.trim()), r.mark);
+  ok(`a ruled-out section names its check and ratio; Open in Compare: ${r.rows.length} rows (the current design and the candidates), #1 marked`);
+  await shot('auto-cmp');
+  await otab('ad'); await p.waitForSelector('#ad-span-1');
 
   // 3. Apply
   const c1 = await p.evaluate(() => { const st = PSBAutoDesignUI.state(); const c = st.R.spans[0].cands[0]; return c.types.map(q => ({ k: q.k, girder: q.res.best.girder, N: q.res.best.N, fc: q.res.best.fc, fci: q.res.best.fci, rows: q.res.best.rows })); });

@@ -315,7 +315,7 @@
     const deb = debOf(Object.assign({}, b0, { rows: ent.filter(r => !upper(r)) }));
     const mk = (rows, harp, fc, fci) => { const e = J(base); e.rows = J(rows).concat(lockS ? [] : J(tops)); e.harp = Object.assign({}, b0.harp, harp); e.mat = Object.assign({}, e.mat, { fc, fci }); return e; };
     const note = (what, r) => { res.trials++;
-      if (r.gov && (!res.closest || r.fails.length < res.closest.fails.length || (r.fails.length === res.closest.fails.length && r.gov.r < res.closest.gov.r))) res.closest = { what, fails: r.fails.slice(), gov: r.gov };
+      if (r.gov && (!res.closest || r.fails.length < res.closest.fails.length || (r.fails.length === res.closest.fails.length && r.gov.r < res.closest.gov.r))) res.closest = { what, fails: r.fails.slice(), gov: r.gov, worst: worstFail(r, ctx) };   // PSAD-F: worst
       if (log.length < 3000) log.push({ k, girder, what, pass: r.pass, fails: r.fails.slice(0, 4), gov: r.gov ? { n: r.gov.n, r: r.gov.r, g: r.gov.g } : null });
       if (ctx.runs >= o.maxRuns) ctx.stopped = true; };
     const trial = function* (rows, harp, fc, fci, what, full) {
@@ -355,7 +355,7 @@
           return okS(r); };
         let lo = 2, hi = capS; if (!(yield* s1(hi))) continue;
         while (hi - lo > 2) { const mid = lo + 2 * Math.floor((hi - lo) / 4); if (yield* s1(mid)) hi = mid; else lo = mid; }
-        const N1 = (yield* s1(lo)) ? lo : hi;
+        const N1 = (yield* s1(lo)) ? lo : hi; if (res.n1 == null || lv === LT) res.n1 = N1 + nTop;   // PSAD-F: the lower bound (flexure, Service III), at the highest strengths
         // step 2: N = N1, N1 + 2, …; n_h = 0, 2, …; the drape of each n_h with the lowest hold-down force that passes
         outer: for (let N = N1; ; N += 2) {
           let grow = false, any = false;
@@ -468,7 +468,7 @@
     /* mk: the candidate's inputs; rows null = the entered rows exactly (the entered design, in its own row order) */
     const mk = (rows, harp, fc, fci) => { const e = J(base); e.rows = rows === null ? J(b0.rows) : J(rows).concat(lockS ? [] : J(tops)); e.harp = Object.assign({}, b0.harp, harp); e.mat = Object.assign({}, e.mat, { fc, fci }); return e; };
     const note = (what, r) => { res.trials++;
-      if (r.gov && (!res.closest || r.fails.length < res.closest.fails.length || (r.fails.length === res.closest.fails.length && r.gov.r < res.closest.gov.r))) res.closest = { what, fails: r.fails.slice(), gov: r.gov };
+      if (r.gov && (!res.closest || r.fails.length < res.closest.fails.length || (r.fails.length === res.closest.fails.length && r.gov.r < res.closest.gov.r))) res.closest = { what, fails: r.fails.slice(), gov: r.gov, worst: worstFail(r, ctx) };   // PSAD-F: worst
       if (log.length < 3000) log.push({ k, girder, what, pass: r.pass, fails: r.fails.slice(0, 4), gov: r.gov ? { n: r.gov.n, r: r.gov.r, g: r.gov.g } : null });
       if (ctx.runs >= o.maxRuns) ctx.stopped = true; };
     const trial = function* (rows, harp, fc, fci, what) { const r = evalCand(P, k, mk(rows, harp, fc, fci), ctx, false); note(what, r); yield { i: ctx.runs, msg: `${girder}: ${what}` }; return r; };
@@ -639,7 +639,7 @@
     const L = +lineInputs(P, k, window.PSBBridge.typeLines(P, k)[0], base).L;
     const mk = (rows, fc, fci) => { const e = J(base); e.rows = J(rows).concat(J(tops)); e.harp = Object.assign({}, b0.harp, { n: 0 }); e.mat = Object.assign({}, e.mat, { fc, fci }); return e; };
     const note = (what, r) => { res.trials++;
-      if (r.gov && (!res.closest || r.fails.length < res.closest.fails.length || (r.fails.length === res.closest.fails.length && r.gov.r < res.closest.gov.r))) res.closest = { what, fails: r.fails.slice(), gov: r.gov };
+      if (r.gov && (!res.closest || r.fails.length < res.closest.fails.length || (r.fails.length === res.closest.fails.length && r.gov.r < res.closest.gov.r))) res.closest = { what, fails: r.fails.slice(), gov: r.gov, worst: worstFail(r, ctx) };   // PSAD-F: worst
       if (log.length < 3000) log.push({ k, girder, what, pass: r.pass, fails: r.fails.slice(0, 4), gov: r.gov ? { n: r.gov.n, r: r.gov.r, g: r.gov.g } : null });
       if (ctx.runs >= o.maxRuns) ctx.stopped = true; };
     const trial = function* (rows, fc, fci, what, full) { const r = evalCand(P, k, mk(rows, fc, fci), ctx, !!full, true); note(what, r); yield { i: ctx.runs, msg: `${girder}: ${what}` }; return r; };
@@ -665,7 +665,7 @@
       const s1 = function* (Ns) { const rw = fill(rows, Ns, []); if (!rw) return false; return okS(yield* trial(rw, lv.fc, lv.fci, `straight, step 1: ${Ns} straight, no debonding, ${lv.lab}`, true)); };
       let lo = 2, hi = capS; if (!(yield* s1(hi))) continue;
       while (hi - lo > 2) { const mid = lo + 2 * Math.floor((hi - lo) / 4); if (yield* s1(mid)) hi = mid; else lo = mid; }
-      const N1 = (yield* s1(lo)) ? lo : hi;
+      const N1 = (yield* s1(lo)) ? lo : hi; if (res.n1 == null || lv === levels[levels.length - 1]) res.n1 = N1 + nTop;   // PSAD-F
       outer: for (let Ns = N1; Ns <= capS; Ns += 2) {
         const rw = fill(rows, Ns, []); if (!rw) break;
         const r0 = yield* trial(rw, lv.fc, lv.fci, `straight: N ${Ns + nTop}, no debonding, ${lv.lab}`); if (ctx.stopped) break outer;
@@ -762,6 +762,26 @@
   /* relOf(b, ctx): PSAD-E: the candidate's release steel A_s (b.relAs) when that variable is Auto */
   const relOf = (b, ctx) => { if (b && ctx && ctx.o && ctx.o.vars && ctx.o.vars.relAs === 'auto' && b.eff.opt && b.eff.opt.relBondedReinf) b.relAs = +b.eff.opt.relAs; return b; };
 
+  /* PSAD-F (2026-12-01, the engineer's "Do all your recommendations": rejected-section reasons). worstFail(r, ctx): of a trial's evaluation,
+     the failing check with the highest ratio (over the target ratio counted as failing; a rule check by its own pass), { n, r, g, loc } or,
+     with no ratio (the strand fit, the 5.9.4.3.3 debonding limits, an engine error), { n, r: null }. reason(res): why a section has, or
+     has not, a design for a girder type: { ok: true, N, special } or { ok: false, n, r, g, n1, why, what } (n, r: the check that rules it
+     out at the trial closest to passing, its ratio; n1: the fewest strands that pass Strength I flexure and Service III tension, a lower
+     bound, when the search got that far). Decision PSAD-F1 (pending engineer review): the closest trial is the one with the fewest failing
+     checks, then the lowest governing ratio (as before); the check named is its worst failing check. */
+  function worstFail(r, ctx) {
+    if (!r) return null; if (r.fit && r.fit.length) return { n: 'strand fit (input check)', r: null }; if (r.err) return { n: 'engine error', r: null, msg: r.err };
+    const t = ctx && ctx.o ? ctx.o.maxRatio : 1; let w = null;
+    (r.lines || []).forEach(l => l.R.checks.forEach(c => { if (c.pass && !over(c, t)) return; if (!w || c.r > w.r) w = { n: c.n, r: c.r, g: l.g, loc: c.loc }; }));
+    if (!w && r.fails.includes('Debonding (5.9.4.3.3)')) return { n: 'Debonding (5.9.4.3.3)', r: null };
+    return w;
+  }
+  function reason(res) {
+    if (!res) return null; const b = res.best;
+    if (b) return { ok: true, N: b.N, special: (+b.nh || 0) + (+b.nDeb || 0) };
+    const c = res.closest, w = c && c.worst;
+    return { ok: false, n: w ? w.n : (c && c.fails[0]) || '', r: w && isNum(w.r) ? w.r : null, g: w ? w.g : null, n1: isNum(res.n1) ? res.n1 : null, why: res.why || '', what: c ? c.what : '' };
+  }
   /* hdOf(ev): the hold-down check of the worst line (F_hd / limit), or null */
   const hdOf = ev => { let q = null; (ev.lines || []).forEach(l => l.R.checks.forEach(c => { if (HD.test(c.n) && (!q || c.r > q.r)) q = { n: c.n, r: c.r, g: l.g }; })); return q; };
 
@@ -968,5 +988,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
 })();
