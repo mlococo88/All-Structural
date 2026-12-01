@@ -1,20 +1,27 @@
 #!/usr/bin/env node
-// CI only (GitHub Actions, .github/workflows/tests.yml): splits the engine test files and the browser smokes into shards for the
-// job matrices. Not loaded by any tool or test.
-//   node .github/ci/shards.mjs engine <n>   -> JSON array of { id, files } (tests/engine/*.test.mjs, tex.test.mjs left out: the
-//                                              workflow adds it to every shard, as scratchpad suite.sh does)
-//   node .github/ci/shards.mjs smoke <n>    -> JSON array of { id, files } (tests/smoke/*.mjs minus SMOKE_SKIP below)
-// Balanced by the recorded seconds per file in .github/ci/timings.json (longest first, each file to the shard with the least time
-// so far); a file with no recorded time counts as the median of the recorded ones (round-robin when nothing is recorded).
-// Refresh timings.json from a run's logs with .github/ci/timings-from-logs.mjs.
+// CI only (GitHub Actions, .github/workflows/tests.yml): picks the engine test files and browser smokes to run and splits them into
+// shards for the job matrices. Not loaded by any tool or test.
+//   node .github/ci/shards.mjs plan full            -> two lines "engine=<json>" and "smoke=<json>" (GITHUB_OUTPUT format): every file
+//   node .github/ci/shards.mjs plan <git range>     -> the same for the files a PR's changes touch (range: <base sha>...<head sha>):
+//        engine: node tests/engine/affected.mjs <range> (its CLI: test file names, whitespace-separated; nothing when none is affected);
+//        smokes: SMOKE SELECTION below. A change to shared/**, tests/lib.mjs, tests/libs/**, tests/engine/harness.mjs | run.mjs |
+//        affected.mjs or .github/** runs everything (every engine file and every smoke).
+//   node .github/ci/shards.mjs plan <range> --why   -> also lists, on stderr, each changed path and the smokes it selected
+//   Each json is an array of { id, files, est } (files: space-separated names); [] = nothing to run (the workflow skips the job).
+//   tex.test.mjs (it checks the worked steps the other files of its process record) is added to every engine shard when it is selected.
+//   Shards: as few as hold about BUDGET seconds each (at most MAX_ENGINE / MAX_SMOKE), balanced by .github/ci/timings.json (longest
+//   first, each file to the shard with the least time so far; a file with no recorded time counts as the median of the recorded ones).
+//   Refresh timings.json from a run's logs with .github/ci/timings-from-logs.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
-const [kind, nArg] = process.argv.slice(2);
-const n = Math.max(1, parseInt(nArg, 10) || 1);
+const argv = process.argv.slice(2), why = argv.includes('--why');
+const [kind, range] = argv.filter(a => a !== '--why');
+const BUDGET = 900, MAX_ENGINE = 6, MAX_SMOKE = 13;   // a full run: 6 + 13 shards + plan = 20 jobs, the free plan's limit at once
 
 // Smokes that cannot run on their own: they compare two copies of the repository and need the other one given as an argument
 // (--a <folder> or two positional roots). They are run by hand for the PR they were written for.
@@ -28,23 +35,102 @@ export const SMOKE_SKIP = {
   'sbd-seed.mjs': 'helper module (Steel Bridge localStorage seed)',
 };
 
-let files;
-if (kind === 'engine') files = fs.readdirSync(path.join(ROOT, 'tests', 'engine')).filter(f => f.endsWith('.test.mjs') && f !== 'tex.test.mjs');
-else if (kind === 'smoke') files = fs.readdirSync(path.join(ROOT, 'tests', 'smoke')).filter(f => f.endsWith('.mjs') && !SMOKE_SKIP[f]);
-else { console.error('usage: shards.mjs engine|smoke <n>'); process.exit(2); }
-files.sort();
+const ENGINE_DIR = path.join(ROOT, 'tests', 'engine'), SMOKE_DIR = path.join(ROOT, 'tests', 'smoke');
+const allEngine = fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.test.mjs')).sort();
+const allSmokeFiles = fs.readdirSync(SMOKE_DIR).filter(f => f.endsWith('.mjs')).sort();
+const allSmoke = allSmokeFiles.filter(f => !SMOKE_SKIP[f]);
 
-let rec = {};
-try { rec = JSON.parse(fs.readFileSync(path.join(HERE, 'timings.json'), 'utf8'))[kind] || {}; } catch (e) { /* none recorded */ }
-const known = Object.values(rec).filter(v => typeof v === 'number').sort((a, b) => a - b);
-const dflt = known.length ? known[Math.floor(known.length / 2)] : 1;
-const w = f => (typeof rec[f] === 'number' ? rec[f] : dflt);
-
-const shards = Array.from({ length: Math.min(n, files.length) }, (_, i) => ({ id: i + 1, files: [], t: 0 }));
-// longest first; ties by name so the split is the same on every run
-for (const f of [...files].sort((a, b) => w(b) - w(a) || (a < b ? -1 : 1))) {
-  const s = shards.reduce((m, x) => (x.t < m.t ? x : m));
-  s.files.push(f); s.t += w(f);
+// ---- SMOKE SELECTION (a PR) ----
+// A smoke's text = its own source plus the local modules it imports from tests/smoke (./x.mjs, transitively; ../lib.mjs is not
+// included: a change to it runs every smoke). A changed path selects:
+//   shared/**, tests/lib.mjs, tests/libs/**, tests/engine/harness.mjs|run.mjs|affected.mjs, .github/** -> everything
+//   apps/<app>/**    -> the smokes naming "apps/<app>", or an app or root page that loads it (one naming "apps/<app>/" or
+//                       "../<app>/" in its files; one level further too), i.e. "apps/<other>" or the page's file name
+//   tests/smoke/<f>  -> f when it is a smoke; a helper module -> the smokes that import it
+//   *.md, fixlog/**, docs/**, tests/engine/**, tests/*.mjs other than lib.mjs -> no smoke
+//   anything else (a root tool page, archive/**, tests/projects/**, tests/baselines/**, data files) -> the smokes naming its file
+//                       name (tests/projects/<dir>/...: the folder name); none -> every smoke
+const ALL_PATHS = [/^shared\//, /^tests\/lib\.mjs$/, /^tests\/libs\//, /^tests\/engine\/(harness|run|affected)\.mjs$/, /^\.github\//];
+const NO_SMOKE = [/\.md$/i, /^fixlog\//, /^docs\//, /^tests\/engine\//, /^tests\/[^/]+\.mjs$/];
+function smokeSources() {
+  const own = {}, imports = {};
+  for (const f of allSmokeFiles) {
+    const s = fs.readFileSync(path.join(SMOKE_DIR, f), 'utf8'); own[f] = s;
+    imports[f] = [...s.matchAll(/(?:from\s*|import\(\s*)['"]\.\/([^'"]+\.mjs)['"]/g)].map(m => m[1]).filter(x => allSmokeFiles.includes(x));
+  }
+  const closure = f => { const seen = new Set([f]), todo = [f]; while (todo.length) for (const x of imports[todo.pop()]) if (!seen.has(x)) { seen.add(x); todo.push(x); } return seen; };
+  const deps = Object.fromEntries(allSmokeFiles.map(f => [f, closure(f)]));
+  const text = Object.fromEntries(allSmokeFiles.map(f => [f, [...deps[f]].map(x => own[x]).join('\n')]));
+  return { text, deps };
 }
-for (const s of shards) { s.files.sort(); s.est = Math.round(s.t); delete s.t; s.files = s.files.join(' '); }
-process.stdout.write(JSON.stringify(shards));
+function appLoaders() {   // app -> the names that mean "this opens or loads the app": apps/<app>, another app or a root page loading it
+  // Loads only, not mentions (comments name other apps often): an app's file with src / a string path "../<app>/", a root page with
+  // src="apps/<app>/" (e.g. Light Pole and Sign Post.html), or a small redirect page (< 8 KB) naming "apps/<app>/" (Steel Bridge Design.html).
+  const appsDir = path.join(ROOT, 'apps');
+  const apps = fs.existsSync(appsDir) ? fs.readdirSync(appsDir).filter(d => fs.statSync(path.join(appsDir, d)).isDirectory()) : [];
+  const files = d => { const out = []; const walk = p => { for (const e of fs.readdirSync(p, { withFileTypes: true })) { const q = path.join(p, e.name);
+    if (e.isDirectory()) walk(q); else if (/\.(js|html)$/.test(e.name)) out.push(q); } }; walk(d); return out; };
+  const appSrc = Object.fromEntries(apps.map(a => [a, files(path.join(appsDir, a)).map(f => fs.readFileSync(f, 'utf8')).join('\n')]));
+  const pages = fs.readdirSync(ROOT).filter(f => f.endsWith('.html'));
+  const pageSrc = Object.fromEntries(pages.map(p => [p, fs.readFileSync(path.join(ROOT, p), 'utf8')]));
+  const names = {};
+  for (const a of apps) {
+    const esc = a.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+    names[a] = new Set([`apps/${a}`]);
+    for (const b of apps) if (b !== a && new RegExp(`(src\\s*=\\s*|['"\`])\\.\\./${esc}/`).test(appSrc[b])) names[a].add(`apps/${b}`);
+    for (const p of pages) if (new RegExp(`src\\s*=\\s*["']apps/${esc}/`).test(pageSrc[p]) || (pageSrc[p].length < 8192 && pageSrc[p].includes(`apps/${a}/`))) names[a].add(p);
+  }
+  for (const a of apps) for (const n of [...names[a]]) { const m = n.match(/^apps\/(.+)$/); if (m && names[m[1]]) for (const x of names[m[1]]) names[a].add(x); }
+  return names;
+}
+function selectSmokes(changed) {
+  const { text, deps } = smokeSources(), loaders = appLoaders(), sel = new Set();
+  // a name in a smoke's text: "apps/<app>" anywhere; a file name only whole (not "apps/x/index.html" for a root "index.html")
+  const naming = s => { const re = new RegExp(`(^|[^\\w/.-])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+    return allSmoke.filter(f => (s.startsWith('apps/') ? text[f].includes(s) : re.test(text[f]))); };
+  let all = false;
+  for (const p of changed) {
+    let got;
+    if (ALL_PATHS.some(r => r.test(p))) got = 'ALL';
+    else if (/^apps\/[^/]+\//.test(p)) { const a = p.split('/')[1]; got = [...new Set([...(loaders[a] || [`apps/${a}`])].flatMap(naming))]; }
+    else if (/^tests\/smoke\//.test(p)) { const f = p.slice('tests/smoke/'.length); got = allSmoke.includes(f) ? [f] : allSmoke.filter(s => deps[s].has(f)); }
+    else if (NO_SMOKE.some(r => r.test(p))) got = [];
+    else { const m = p.match(/^tests\/projects\/([^/]+)\//); got = naming(m ? m[1] : path.basename(p)); if (!got.length) got = 'ALL'; }
+    if (why) console.error(`  ${p} -> smokes: ${got === 'ALL' ? 'ALL (and every engine file)' : got.join(' ') || '(none)'}`);
+    if (got === 'ALL') all = true; else got.forEach(f => sel.add(f));
+  }
+  return { files: all ? allSmoke : [...sel].sort(), all };
+}
+
+// ---- packing ----
+let rec = {};
+try { rec = JSON.parse(fs.readFileSync(path.join(HERE, 'timings.json'), 'utf8')); } catch (e) { /* none recorded */ }
+function pack(files, k, max, extra) {
+  if (!files.length) return [];
+  const t = rec[k] || {}, known = Object.values(t).filter(v => typeof v === 'number').sort((a, b) => a - b);
+  const dflt = known.length ? known[Math.floor(known.length / 2)] : 60, w = f => (typeof t[f] === 'number' ? t[f] : dflt);
+  const total = files.reduce((s, f) => s + w(f), 0);
+  const n = Math.max(1, Math.min(max, files.length, Math.ceil(total / BUDGET)));
+  const shards = Array.from({ length: n }, (_, i) => ({ id: i + 1, files: [], t: 0 }));
+  for (const f of [...files].sort((a, b) => w(b) - w(a) || (a < b ? -1 : 1))) { const s = shards.reduce((m, x) => (x.t < m.t ? x : m)); s.files.push(f); s.t += w(f); }
+  return shards.map(s => ({ id: s.id, files: [...s.files.sort(), ...extra].join(' '), est: Math.round(s.t) }));
+}
+
+if (kind !== 'plan' || !range) { console.error('usage: shards.mjs plan full|<git range> [--why]'); process.exit(2); }
+let engine, smoke;
+if (range === 'full') { engine = allEngine; smoke = allSmoke; }
+else {
+  const changed = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', '--no-renames', range], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  if (why) console.error(`changed paths: ${changed.length}`);
+  const s = selectSmokes(changed);
+  if (s.all) { engine = allEngine; smoke = allSmoke; }
+  else {
+    engine = execFileSync('node', [path.join(ENGINE_DIR, 'affected.mjs'), range], { cwd: ROOT, encoding: 'utf8' }).split(/\s+/).filter(f => allEngine.includes(f));
+    smoke = s.files;
+  }
+}
+if (why) console.error(`engine files: ${engine.length} of ${allEngine.length}; smokes: ${smoke.length} of ${allSmoke.length}`);
+const tex = engine.includes('tex.test.mjs'), rest = engine.filter(f => f !== 'tex.test.mjs');
+let e = pack(rest, 'engine', MAX_ENGINE, tex ? ['tex.test.mjs'] : []);
+if (!e.length && tex) e = [{ id: 1, files: 'tex.test.mjs', est: 0 }];
+process.stdout.write(`engine=${JSON.stringify(e)}\nsmoke=${JSON.stringify(pack(smoke, 'smoke', MAX_SMOKE, []))}\n`);
