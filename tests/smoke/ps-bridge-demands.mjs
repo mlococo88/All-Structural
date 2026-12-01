@@ -124,11 +124,11 @@ try {
   const r5 = await R(); assert.equal(r5.useExt, true); assert.ok(Math.abs(r5.MLL - 0.7 * 3000) < 1e-9, 'M_LL = 0.7 × 3000: ' + r5.MLL);
   ok('custom table: 3 rows pasted from Excel; M_LL at midspan = 0.7 × 3000 = 2100 kip-ft');
   await noMct('custom table design'); ok('custom table design: no MCT / MIDAS on any input or output tab');
-  // the Hand-offs card: the section properties for LL & DL only; no capacity send
+  // the Hand-offs card: no capacity send; PSX (2026-12-01): no section-properties send either
   await itab('proj'); await p.waitForSelector('#psbHo');
-  assert.equal(await p.innerText('#psbHo [data-ho="secSend"]'), 'Send section properties to LL & DL'); assert.equal(await p.locator('#psbHo [data-ho="capSend"]').count(), 0);
-  assert.ok(!/MCT/i.test(await p.getAttribute('#psbHo [data-ho="secSend"]', 'title')));
-  ok('Hand-offs card: "Send section properties to LL & DL" (LL & DL in its tooltip); no capacity send');
+  assert.equal(await p.locator('#psbHo [data-ho="secSend"]').count(), 0); assert.equal(await p.locator('#psbHo [data-ho="capSend"]').count(), 0);
+  assert.ok(!/MCT/i.test(await p.innerText('#psbHo')));
+  ok('Hand-offs card: no capacity send, no section-properties send (PSX); no MCT in the card');
   // 5. a demands file through Import JSON refused
   const t6 = JSON.stringify(await proj()), n6 = dialogs.length, dir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'psbd1-')), fM = path.join(dir, 'mct.json');
   fs.writeFileSync(fM, JSON.stringify(FIX['ext/mct_psbeam_selfweight_excluded.json']));
