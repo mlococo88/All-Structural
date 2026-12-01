@@ -68,7 +68,9 @@ try {
     assert.match(S.rows[1][S.rows[1].length - 2], /^see §\d+–§\d+ \(G2\)$/); assert.match(S.rows[3][S.rows[3].length - 2], /^see §\d+–§\d+ \(G1\)$/);
     assert.ok(S.n >= 8 && S.dead === 0, `${S.n} summary links, ${S.dead} dead`); assert.match(S.text, /the line with the highest controlling D\/C/);
     assert.ok(/Section properties: Interior S1 on G2, span 1$/.test(S.secs[4]) && S.secs.some(t => /Section properties: Exterior S1 on G1, span 1$/.test(t)) && !S.secs.some(t => /on G[34],/.test(t)), S.secs.slice(3, 6).join(' | '));
-    assert.equal(S.rt.length, 2); assert.ok(S.rt.every(t => /Rating factors at the governing stations \(\d+ of 179\)$/.test(t)), S.rt.join(' | '));
+    // NX-1 (#1726, merge of 2026-12-01): the exterior type (G1, NEXT per stem: lever rule / rigid section, DL per stem) rates one more row,
+    // a shear row at the debond point x = 12.500 ft next to the station at 12.510 ft (180 rows; the interior type stays 179)
+    assert.equal(S.rt.length, 2); assert.ok(/Rating factors at the governing stations \(\d+ of 179\)$/.test(S.rt[0]) && /Rating factors at the governing stations \(\d+ of 180\)$/.test(S.rt[1]), S.rt.join(' | '));
     ok(`default: each type on its governing line (G2, G1; ${S.secs.length} sections); §1 summary rows ${S.rows.map(r => r[0]).join(', ')}, ${S.n} links with their targets; rating: ${S.rt[0].replace(/^[\d.]+\s*/, '')}`);
     // a click on G3's link: the worked sections of Interior S1 on G2
     const j = await p.evaluate(() => { const h = [...document.querySelectorAll('#rptHost .rp-doc .rp-h2')].find(x => /Girder lines not worked in full/.test(x.textContent)), tr = [...h.closest('.rp-sub').querySelectorAll('tbody tr')].find(r => r.cells[0].textContent.trim() === 'G3');
@@ -87,7 +89,7 @@ try {
       const fwd = [...document.querySelectorAll('#rptHost .rp-doc .rp-sub')].filter(q => /Rating factors at the governing stations/.test((q.querySelector('.rp-h2') || {}).textContent || '')).map(q => [...q.querySelectorAll('a[href^="#"]')].map(a => a.textContent).join(' '));
       return { h, subs, fwd }; });
     assert.match(A.h, /^31\.? ?Appendix: rating factors at every station$/); assert.equal(A.subs.length, 2);
-    assert.ok(A.subs.every(q => q.rows === 179 && q.back.some(t => /^§\d+$/.test(t))), JSON.stringify(A.subs.map(q => [q.t, q.rows, q.back])));
+    assert.ok(A.subs.every((q, i) => q.rows === [179, 180][i] && q.back.some(t => /^§\d+$/.test(t))), JSON.stringify(A.subs.map(q => [q.t, q.rows, q.back])));   // NX-1 (#1726): G1 rates 180 rows (see above)
     assert.ok(A.fwd.length === 2 && A.fwd.every(t => /§31\.[12]/.test(t)), JSON.stringify(A.fwd)); assert.equal((await ui()).rtApp, true);
     ok(`appendix: "${A.h}", ${A.subs.map(q => `${q.t.replace(/^[\d.]+\s*/, '')}: ${q.rows} rows`).join('; ')}; linked both ways`);
     await printed('default + appendix'); }
