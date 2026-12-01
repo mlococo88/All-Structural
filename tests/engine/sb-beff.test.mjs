@@ -154,6 +154,19 @@ function hashAll(P) {
     out.push([U.gi, U.j, m.k, crypto.createHash('sha1').update(txt).digest('hex')]); }));
   return out;
 }
+test('unequal bays 9 / 9.5 ft (the list-input smoke\'s custom bridge, spans 110 / 140 / 110 ft, skews 10°): per-line b_eff moves the plastic NA and ΔLL', () => {
+  // BEFF (#1731; the smoke now ticks Override b_eff so it compares with BASE: this is where the per-line result is checked). G2: 12 (9 + 9.5) / 2 = 111 in
+  // calculated, against the type's stored 114 in (Override = every project before #1731). Interior, segment 1: plastic NA y_p 61.821 -> 61.770 in;
+  // live-load deflection span 2: 0.7114 -> 0.7150 in, Δ_LL / Δ_lim (L/800 = 2.100 in) 0.339 -> 0.340.
+  const mk = ov => { const P = M.newProject(); P.spans.lengths = [110, 140, 110]; P.xs.bays = [9, 9.5, 9, 9.5]; P.xs.skews = [10, 10, 10, 10]; P.girders.forEach(g => { g.beffOv = ov; }); return P; };
+  const B = mk(true), A = mk(false);
+  assert.equal(M.beffOf(A, A.girders[0], 1), 111, 'G2 calculated: 12 (9 + 9.5) / 2'); assert.equal(M.beffOf(B, B.girders[0], 1), 114, 'Override: the stored 114 in');
+  const yp = P => SM.run(P, 0, 'flex').flex.rows[0].card.yp, dl = P => SM.run(P, 0, 'an').an.lld[1].d;
+  assert.equal(yp(B).toFixed(3), '61.821'); assert.equal(yp(A).toFixed(3), '61.770');
+  assert.equal(dl(B).toFixed(4), '0.7114'); assert.equal(dl(A).toFixed(4), '0.7150');
+  assert.equal((dl(B) / (140 * 12 / 800)).toFixed(3), '0.339'); assert.equal((dl(A) / (140 * 12 / 800)).toFixed(3), '0.340');
+});
+
 test('hash proof: stored b_eff = the tributary width of each line -> the same results calculated as with the override (the rule before)', () => {
   // BEFF-2 (2026-11-30): defaultProject is no longer such a case: its one type is on G2 only and G1, G5 (no type) take their own 96 in,
   // where the override gives them the type's 114 in (the BEFF-2 test below); newProject has a type on every line.

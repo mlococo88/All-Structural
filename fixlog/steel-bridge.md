@@ -12408,6 +12408,10 @@ None.
 - **Saved data (§5):** no key or format change.
 - **Other copies:** none.
 
+### Tests added 2026-12-01 (merge of the calculation PRs)
+- `tests/engine/sb-beff.test.mjs`, new test "unequal bays 9 / 9.5 ft …" (the list-input smoke's custom bridge: newProject, spans 110 / 140 / 110 ft, bays 9 / 9.5 / 9 / 9.5 ft, skews 10°): G2 b_eff 12 (9 + 9.5) / 2 = 111 in calculated vs the stored 114 in with Override; Interior segment 1 plastic NA y_p 61.821 (Override = before) → 61.770 in; live-load deflection span 2 0.7114 → 0.7150 in, Δ_LL / Δ_lim (L/800 = 2.100 in) 0.339 → 0.340.
+- `tests/smoke/list-input.mjs` sbridge: the custom case ticks Override b_eff so it compares with its base; this PR's saved field and display text are left out of the comparison (fixlog/shared-list-input.md, RLI-BEFF).
+
 ## 2026-11-30 — PR: claude/report-pdf-proto (PDFX) — Report: "Save PDF (preview)" (shared/report-pdf.js; PROTOTYPE)   [display only]
 - **Request (engineer, 2026-11-30):** one step to a bookmarked PDF; prototype first, reviewed in Bluebeam before anything replaces Print report.
 - **Where:** `apps/steel-bridge/index.html`, the shared-script list: after `'../../shared/pdf-bookmarks.js',` added `'../../shared/report-pdf.js',`. `apps/steel-bridge/ui/report.js`: before `function render(host, ctx) {` added `const pdfName = ctx => \`${((ctx.base || ctx.P).project || {}).name || 'steel-bridge'}-report\`;`; after each `window.SharedPdfBookmarks.attach(box);` (render and renderAll) added `if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });`.
