@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // LL & DL Distribution (lldf.html): LLMD (2026-12-01) MassDOT Bridge Manual Part I (Hundredth Ed.) rules. Headless Chromium, file://:
 //   1. I4, 3.5.3.4 / 3.5.3.5 by beam class: 7 girders at 9 ft, overhangs 3.5 ft, 0.5 klf railings 0.75 ft from each edge (no curbs): B3 (an
-//      interior beam beyond the 1st interior) DC2 = 2 × 0.5/7 = 0.1429 klf (before, the pile-cap for every beam: 0.2609); B2 (1st interior)
+//      interior beam beyond the 1st interior) DC2 = 2 × 0.5/7 = 0.1429 klf (before, the pile-cap for every beam: 0.2019); B2 (1st interior)
 //      keeps the pile-cap share; the exterior beams too; the AASHTO and RIDOT methods are unchanged;
 //   2. I5, 3.5.3.3: haunch 2 in × top width 16 in × 0.150 kcf = 0.03333 klf added to every beam's DC1;
 //   3. I6, 3.5.3.11 Case I with a 6 ft × 8 in left sidewalk and 75 psf: B1 (Exterior Sidewalk Beam) g = the largest lever / pile-cap trial with
@@ -22,7 +22,7 @@ try {
   check(Math.abs(d.dc2[2] - 1 / 7) < 1e-9 && d.cls[2] === 'interior', `1. B3 (interior) DC2 ${d.dc2[2].toFixed(4)} = 2 × 0.5/7`);
   const pile = await p.evaluate(() => { const g = window.lldfLast.R.geo, ub = g.pos.map(x => +$('OL').value + x), N = ub.length, xb = ub.reduce((a, x) => a + x, 0) / N, c = ub.map(x => x - xb), S = c.reduce((a, x) => a + x * x, 0);
     const P = (Pp, xL) => ub.map((x, i) => Pp / N + Math.max(0, Pp * (xL - xb) * c[i] / S)); const L = P(0.5, 0.75), R = P(0.5, g.Wdeck - 0.75); return ub.map((x, i) => L[i] + R[i]); });
-  check(Math.abs(d.dc2[1] - pile[1]) < 1e-9 && Math.abs(d.dc2[0] - pile[0]) < 1e-9 && Math.abs(pile[2] - 0.2609) < 1e-4, `1. B2 (1st interior) and B1 keep the pile cap (${d.dc2[1].toFixed(4)}, ${d.dc2[0].toFixed(4)}); before B3 ${pile[2].toFixed(4)}`);
+  check(Math.abs(d.dc2[1] - pile[1]) < 1e-9 && Math.abs(d.dc2[0] - pile[0]) < 1e-9 && Math.abs(pile[2] - 0.2019) < 1e-4, `1. B2 (1st interior) and B1 keep the pile cap (${d.dc2[1].toFixed(4)}, ${d.dc2[0].toFixed(4)}); before B3 ${pile[2].toFixed(4)}`);
   await set({ mdMethod: 'aashto' }); check((await dist()).dc2.every(v => Math.abs(v - 1 / 7) < 1e-9), '1. AASHTO method unchanged (equal)'); await set({ mdMethod: 'massdot' });
   const h0 = (await dist()).dc1; await set({ th: 2, sipBf: 16 }); const h1 = (await dist()).dc1;
   check(h1.every((v, i) => Math.abs(v - h0[i] - 2 / 12 * 16 / 12 * 0.15) < 1e-9), `2. haunch DC1 +${(h1[0] - h0[0]).toFixed(5)} klf`);
