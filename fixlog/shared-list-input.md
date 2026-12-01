@@ -146,3 +146,9 @@ Loaded by: see `shared/README.md`. Tests: `node tests/engine/run.mjs list-input`
 - **Governing provision:** none (test only; no formula, factor, unit, reference or saved data changed).
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` on the branch (tools = origin/main 6a11c8e3).
 - **Open items:** none.
+
+## 2026-12-01 — PR #1759 (claude/sb-an-includes, INCL) — list-input sbridge part: the Analysis "Includes:" lines left out of the readout (RLI4)   [tests only]
+- **Why:** #1759 adds an "Includes:" line (`.an-incl`) under each Analysis table and graph and makes the Shears chart title match the Moments one ("Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)"); the sbridge part compared the Analysis tab's text with its base 6a11c8e3 and failed on that text alone (default aa14529a0d16 → d832422615da, custom 280b832d016d → 991ae8dac7d0).
+- **Checked first (`--out`, A = 6a11c8e3, B = the branch merged with main):** stored project, saved text, Section properties and Loads tab text, input panels, error counts identical; the Analysis tab text differed only by the "Includes:" lines and that title.
+- **Where / Before / After (`tests/smoke/list-input.mjs`, `TOOLS.sbridge.read`):** the output-tab readout removes `.an-incl` with `[data-sli],script,style,input,select,textarea,.unit` (before: without `.an-incl`) and maps the new Shears title back to "Shears (V = sum of forces to the left, up +)". No other part, value or base changed.
+- **Check:** `node tests/smoke/list-input.mjs --part sbridge`: default aa14529a0d16 / aa14529a0d16, custom 280b832d016d / 280b832d016d (the hashes of before), all passed.
