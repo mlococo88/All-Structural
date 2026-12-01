@@ -10069,6 +10069,29 @@ The old `Prestressed Bridge Design.html` (frozen) keeps the old formula (open it
 ### Open items
 Vertical curve, cross slope across the flange, camber tolerance, a t_h location setting: not added (engineer: not now). Hand-off `deck.haunch`: PR 3 (claude/ps-haunch-handoff). DC1 from the average haunch: PR 2 (claude/ps-haunch-dc1).
 
+## 2026-11-25 — PR: claude/ps-haunch-handoff (PR #1723: https://github.com/mlococo88/All-Structural/pull/1723) (HHO) — the geometry hand-off sends the haunch at the CL bearings (cross-tool with Bridge Substructure Loading; §4) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer, 2026-11-25)
+"The haunch that gets passed to other apps should get fixed to include the full thickness": the geometry hand-off sends the full haunch at the bearings, t_h + Δ_deck from the corrected profile (HP), not the midspan minimum t_h.
+### Where
+- `apps/ps-bridge/engine/handoffs.js`: new `haunchSent(cells)` (before `function sgPayload`); `sgPayload` anchor `const ts = one(i => +i.ts), tot = one(...), th = one(i => +i.th);` then `const hS = haunchSent(cs);`; the deck line; one more note; `haunchSent` exported.
+- `apps/ps-bridge/ui/handoffs.js` `card()`: the line `#hoHaunch` above the bearing-loads row.
+### Before
+```
+deck: { ts: ts.v, total: tot.v, haunch: th.v },
+```
+### After
+```
+deck: Object.assign({ ts: ts.v, total: tot.v, haunch: th.v }, hS ? { haunchBrg: r4(hS.brg), haunchMid: r4(hS.mid) } : {}),
+// haunchSent: every cell's R.hp (engine/haunch.js); brg = the largest R.hp.brg (t_h + Δ_deck; Δ_deck < 0: t_h), mid = the largest R.hp.mid; null without the profile
+```
+`deck.haunch` keeps its key, format and meaning (t_h, the entered minimum at midspan); the receiver uses its one haunch also for the wind exposed depth over the span, so the bearing haunch is sent in new optional fields (HANDOFF.md §4.14).
+### Check case
+NEXT 24F, 45 ft, flange 120 in, t_s 8, t_h 2 in, strands 16/16/12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck 3.3458 in; deck = { ts 8, total 8, haunch 2, haunchBrg 5.3458, haunchMid 2 }. The card: "haunch at the CL bearings (deck.haunchBrg) = t_h + Δ_deck = 2.00 + 3.35 = 5.35 in … §".
+### How verified
+`tests/engine/psbridge-haunch-handoff.test.mjs` (sender, shared and receiver checks, JSON round trip through the receiver's own code, older payloads, without the profile the payload as before); smokes `tests/smoke/ps-bridge-haunch-handoff.mjs` (card, send, SubLoads pull and apply, before / after values) and `tests/smoke/ps-bridge-subloads.mjs` (updated: br.haunch = deck.haunchBrg).
+### Decided by the engineer 2026-11-26
+Wind: one haunch (the bearing haunch) for the seats and the wind (as built). Per support: the largest single value (as built). lldfGeom e_g: keeps t_h (as built). Sag: the #1722 midspan rule (HHO-SAG below).
+
 ## 2026-11-25 — PR: claude/ps-haunch-dc1 (PR #1724: https://github.com/mlococo88/All-Structural/pull/1724) (HDC) — DC1 carries the average haunch t_h + Δ_deck/3, two passes (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; based on PR #1722
 ### Request (engineer, 2026-11-25)
 "Both, two PRs"; DC1 from the uniform average haunch; no th-location setting, no vertical curve.
@@ -10137,6 +10160,34 @@ Only designs that sag at deck placement (Δ_deck < 0) on a section with a haunch
 `tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: the profile at every tenth point, the warning text, the 0.5 in floor, no warning without sag; every tab case: only the haunch values and the RIDOT / sag warnings differ from the page without the module); `psbridge-drawings-h` (bearing haunch max(t_h + Δ_deck, 0.5)); harness B (`tests/psbridge-compare.mjs`, the profile worked from the old app's Δ_deck of either sign); smoke `tests/smoke/ps-bridge-haunch.mjs` (the banner on a sagging design, none otherwise).
 ### Open items
 Camber tolerance (± % of the predicted camber, a Settings input): the follow-up PR (claude/ps-haunch-camber-tol). Cross slope: not now.
+
+## 2026-11-26 — PR: claude/ps-haunch-handoff (PR #1723) (HHO-SAG) — engineer decisions on PR #1723: the haunch at the bearings sent follows the #1722 midspan rule when the girder sags (cross-tool; §4) — NOT MERGED, engineer review; PR #1722's HP-SAG merged in
+### Request (engineer answers, 2026-11-26)
+- "#1723 sag: follows the #1722 midspan rule: deck.haunchBrg = max(t_h + Δ_deck, 0.5) (may be < t_h), with the sag warning."
+- "#1723 wind: one haunch (bearing haunch) for seats and wind (as built)"; "per support: largest single value (as built)"; "lldfGeom e_g: keep t_h (as built)": recorded, no change.
+### Where
+- The value: `R.hp.brg` of `engine/haunch.js` (HP-SAG, merged from claude/ps-haunch-profile) is now max(t_h + Δ_deck, 0.5) for either sign, so `haunchSent` sends it as before; no expression in `engine/handoffs.js` changes.
+- `apps/ps-bridge/engine/handoffs.js`: `haunchSent` also returns `sag` (the cells with `R.hp.sag`; anchor `return { brg: top.R.hp.brg,`); the payload note for Δ_deck < 0 (anchor `Haunch (in): deck.haunch = t_h =`).
+- `apps/ps-bridge/ui/handoffs.js` `card()`: the `#hoHaunch` line for Δ_deck < 0 and the red `#hoSag` warning naming the lines that sag.
+- `HANDOFF.md` §4.14 (the haunch at the bearings item): the Δ_deck < 0 rule.
+- The receiver (Bridge Substructure Loading) is not changed: it takes any `deck.haunchBrg` ≥ 0.
+### Before
+```
+deck.haunchBrg (Δ_deck < 0) = t_h                           // note: "t_h (the girder sags at deck placement …: the thinnest haunch is at the bearings)"
+```
+### After
+```
+deck.haunchBrg = max(t_h + Δ_deck, 0.5) for every Δ_deck   // note: "max(t_h + Δ_deck, 0.5) = max(2.00 + (-0.32), 0.5): the girder sags at deck placement (Δ_deck < 0), so the haunch at the bearings is thinner than t_h …"
+```
+### Governing provision
+Geometry (the haunch profile, HP); HANDOFF.md §4.14 (superGeometry, optional field `deck.haunchBrg`). The rule is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch-handoff.test.mjs
+NEXT 24F, 45 ft, flange 120 in, t_s 8, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = −0.323 in. Before: deck.haunchBrg = 2.0000 (t_h). After: max(2 − 0.323, 0.5) = 1.6770 in (< t_h), deck.haunch = 2, deck.haunchMid = 2; the receiver's d_sup = (8 + 1.677 + 24)/12 = 2.8064 ft (before (8 + 2 + 24)/12 = 2.8333 ft). With t_h = 0.5 in: 0.5 (the floor). Δ_deck ≥ 0: unchanged (5.3458 in).
+### How verified
+`tests/engine/psbridge-haunch-handoff.test.mjs` (new sag test: the payload, the note, the sag cells, the receiver, the floor); smoke `tests/smoke/ps-bridge-haunch-handoff.mjs` (the sag card: 1.68 in and the warning).
+
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC) moves the test design's Δ_deck 3.346 -> 3.302 in (3.3015; its own hand check). No expression here changes: deck.haunchBrg is still R.hp.brg = t_h + Δ_deck. Pins moved: `psbridge-haunch-handoff.test.mjs` Δ_deck '3.346' -> '3.302', deck.haunchBrg 5.35 -> 5.30 (5.3458 -> 5.3015), the payload note 2.00 + 3.35 -> 2.00 + 3.30, SubLoads d_sup 3.1121 -> 3.1085 ft; smoke `ps-bridge-haunch-handoff.mjs` 5.3458 -> 5.3015 (sent and applied), the card line 2.00 + 3.35 = 5.35 -> 2.00 + 3.30 = 5.30 in, the SubLoads review row 5.35 -> 5.30 in and its Bridge-tab source line 5.346 -> 5.302 in. The sag case (Δ_deck −0.323 in, 1.677 in) is unchanged: HDC keeps t_h when the girder sags. No app code change.
 
 ## 2026-11-26 — PR: claude/ps-haunch-camber-tol (PR #1739: https://github.com/mlococo88/All-Structural/pull/1739) (HCT) — the camber tolerance: the haunch at midspan and at the bearings for high and low camber (§4 review; a reported value only, no check, load or ratio) — NOT MERGED, engineer review; based on PR #1722
 ### Request (engineer answers, 2026-11-26)
@@ -10410,6 +10461,20 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
 - **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: tests/ps-bridge-skeleton-hdc (SKHDC) — tests/smoke/ps-bridge-skeleton.mjs: the "From the old app" Flexure check accounts for HDC (#1724) (test only; no app or engine change)
+- **Problem:** since #1724 (HDC: DC1 carries the average haunch t̄_h = max(t_h + Δ_deck/3, t_h), two passes; CLAUDE.md §4, approved and merged) the check "Flexure tab of the imported design = the old inputs computed" failed: the tab shows the app's result (with HDC), the smoke compared it with `computeAll(OLD)` (the moved engine alone, without HDC). 27 of 113 shown values differed (flexGov.Mu, MuMid, checks 8 and 9, fcpe, Mcr, minMr, the flexFull rows).
+- **How the cause was confirmed:** a probe repeating the smoke's import (AASHTO Type IV, 85 ft, 4 girders at 8.5 ft, skew 10°, t_h = 2 in) on origin/main 6a11c8e3:
+  - app as on main: shown vs `computeAll(OLD)` 27 differ; shown vs `PSBHaunch.run(OLD, computeAll)` **0 of 113** differ.
+  - the same tree with HDC off (`engine/holddown.js` `compute = inp => compute7(inp)`, probe only, not committed): shown vs `computeAll(OLD)` **0 of 113** differ.
+  - so every difference is HDC's DC1 and nothing else.
+- **Hand check (midspan Mu):** HDC gives t̄_h = 2 + 2.8687/3 = 2.956 in (Δ_deck 2.886 → 2.869 in), b = 20 in, w_c = 0.150 kcf: w_h = 20 × 2.956 / 144 × 0.150 = 0.06159 klf (was 20 × 2 / 144 × 0.150 = 0.04167 klf); Δw_DC1 = 0.01992 klf. Strength I, γ_DC = 1.25: ΔM_u = 1.25 × 0.01992 × 85² / 8 = 22.5 kip-ft. Shown MuMid 5,681 vs 5,659 before (+22) ✓.
+- **Change (`tests/smoke/ps-bridge-skeleton.mjs`, block 3m):** anchor `const fv = await p.evaluate(OLD => {`.
+  - Before: `const R = computeAll(JSON.parse(JSON.stringify(OLD)))`
+  - After: `const R = window.PSBHaunch.run(JSON.parse(JSON.stringify(OLD)), i => computeAll(i))` (the app's HDC on the moved engine), with a comment. The comparison itself (every shown `data-ev` value exactly equal as formatted) is unchanged; no tolerance.
+- **Governing provision:** none changed (test only). HDC's own provision and approval: #1724's entry above.
+- **How verified:** `node tests/smoke/ps-bridge-skeleton.mjs` on the branch: all checks pass.
+- **Open items:** none.
 
 ## 2026-12-01 — PR: claude/ps-lldf-lever (LV-3) — Live-load distribution: the lever rule for I-girders / bulb tees (type k) with N_b = 3 or S > 16 ft, as lldf.html (shared/lldf.js) (engine/lldf-lever.js)   [CALCULATION CHANGE, §4]
 - **Request (engineer, 2026-12-01):** "Also fix the PS app LLDF mismatch (N_b=3 interior shear; S>16 ft lever rule) in a PS app PR." Found by the LLDF audit comparing this app with lldf.html (shared/lldf.js `SharedLLDF.computeBridge`): N_b = 3 interior shear 0.8839 (equation) here vs 0.8889 (lever rule) there; S > 16 ft: the equations extrapolated here vs the lever rule there.
