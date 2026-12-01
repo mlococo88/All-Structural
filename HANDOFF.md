@@ -55,7 +55,7 @@ Fields marked *(existing)* already exist; their schemas are documented in `AUDIT
 | Channel key (`bridgeSuite.v1.` + …) | `_schema` | Sender(s) | Receiver(s) |
 |---|---|---|---|
 | `projectMeta` | `bridge-project-meta` | any tool | every tool |
-| `lldfGeom` *(existing)* | `bridge-lldf-geometry` | index (MCT; refused by lldf since 2026-12-01, §4.2), psbeam, **Bridge Geometry**, new PS Bridge app (`apps/ps-bridge`, as psbeam, §4.16) | lldf |
+| `lldfGeom` *(existing)* | `bridge-lldf-geometry` | index (MCT; no longer sent since 2026-12-01, MCNL, and refused by lldf, §4.2), psbeam, **Bridge Geometry**, new PS Bridge app (`apps/ps-bridge`, as psbeam, §4.16) | lldf |
 | `lldf` *(existing)* | `bridge-lldf-factors` | lldf | index, psbeam, new PS Bridge app (`apps/ps-bridge`, receiver id `psbridge`, §4.16), **Moving Load Generator**, **Steel Bridge Design** (GirderDetail), new Steel Bridge app (`apps/steel-bridge`, receiver id `steelbridge`) |
 | `dlLoads` *(existing)* | `bridge-dl-loads` | lldf | index, psbeam, new PS Bridge app (`apps/ps-bridge`, receiver id `psbridge`, §4.16) |
 | `superReactions` | `bridge-super-reactions` | psbeam, new PS Bridge app (`apps/ps-bridge`, as psbeam: copy `by.psbeam`, §4.16; every girder line with `allGirders` and per-project copies `by.psbridge.<project id>` since 2026-11-15, §4.4), index (MCT), Steel Bridge Design (GirderDetail), new Steel Bridge app (`apps/steel-bridge`, copy `by.girderdetail`) | Bridge Substructure Loading |
