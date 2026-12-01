@@ -7,13 +7,14 @@
               and line chosen above the output tabs: its overrides, as an edit of that type) and the adoption marker
               bridgeSuite.v1.<channel>.adopted.psbridge (receiver id 'psbridge', this app's own).
      send     projectMeta ("Share project info"), superReactions + superReactions.by.psbeam ("Send reactions to Substructure Loading"),
-              lldfGeom ("Send geometry to LL & DL"), psSection ("Send section properties to LL & DL"), each with "Export hand-off
+              lldfGeom ("Send geometry to LL & DL"), each with "Export hand-off
               (JSON)": click only (the old app re-published psSection, and lldfGeom when locked, by itself; here nothing is sent without a
               click; Decision pending engineer review, fixlog/ps-bridge.md HO-D2).
    NOMCT (2026-11-25, engineer's request "no MCT input or output"): removed here: the MCT demands hand-off received (handoffs / latestId:
    the "New analysis data available" banner, Load), the MCT geometry changes (geometryChanges: banner, review window), the capacity send
    (bridgeSuite.v1.capacity, "Send capacity to the MCT rating") and their rows of the status list. Those keys belong to other tools: this
-   app no longer reads or writes them (nothing is deleted). psSection stays (LL & DL Distribution reads it); its payload and key unchanged.
+   app no longer reads or writes them (nothing is deleted). PSX (2026-12-01): psSection ("Send section properties to LL & DL") removed
+   the same way (LL & DL Distribution no longer reads it; the MCT Generator falls back to its own library outline); its keys are kept.
    Batch F (2026-11-15): "Send to Substructure Loading" with the boxes Geometry and Reactions of every girder line, and "Export hand-off
    (JSON)", the Steel Bridge app's row (apps/steel-bridge/ui/handoffs.js subSend): superGeometry (engine sgPayload, HANDOFF.md §4.14) and
    superReactions with allGirders (engine srAll, §4.4), each published (channel key, .updatedAt), its .by copy (superGeometry.by.psbridge;
@@ -74,7 +75,6 @@
       <div class="fRow">${btn('brgSend', 'Send bearing loads to the Elastomeric Bearing module', 'Every girder line at every bearing line (girder end): the unfactored DC1, DC2, DW, the live load without and with IM, the pedestrian and utility items and the service totals, for the bearing module\'s "Pull bearing loads" (bridgeSuite.v1.bearingLoads)')}${btn('brgFile', 'Export hand-off (JSON)', 'The same bearing loads hand-off as a JSON file')}</div>
       <p class="note"><b>Bearing loads</b> (to elastomeric_design_module.html): one bearing line per girder end (a pier has a back and an ahead line; the two spans are not added), per girder: DC1, DC2, DW and the separate items as the Analysis tab's reactions, the HL-93 live load reaction × DF<sub>v</sub> without and with IM, and P<sub>DL</sub>, P<sub>LL</sub>, P<sub>min</sub> (service). No end rotations (not computed here) and no thermal movement (bearing fixity and the coefficient of thermal expansion are not inputs here): enter them in the bearing module. Kept for this project as the other sends. <b>Last sent:</b> ${(() => { const bl = lastSent(P, 'bearingLoads'); return !pname ? 'not kept per project until the project has a name' : bl ? `${esc(whenL(bl.producedAt))} (project "${esc(pname)}", from this browser)` : `nothing sent yet for project "${esc(pname)}" from this browser`; })()}.</p>
       <div class="fRow">${btn('geoSend', 'Send geometry to LL &amp; DL', 'Spans, girder count and spacing, deck, skew and girder section properties for LL & DL Distribution (bridgeSuite.v1.lldfGeom)')}${btn('geoExport', 'Export (JSON)', 'The same geometry hand-off as a JSON file')}</div>
-      <div class="fRow">${btn('secSend', 'Send section properties to LL &amp; DL', 'The composite section properties and outline for LL & DL Distribution (bridgeSuite.v1.psSection)')}${btn('secExport', 'Export (JSON)', 'The same section hand-off as a JSON file')}</div>
       <p class="note">Each send replaces what the old app (or another copy of this app) last sent on the same channel, as two copies of the old app would. The shared design beam is shown above the output tabs (read only; it is chosen in LL &amp; DL). Every hand-off is a click (the old app's channel locks are not used): when a channel's data changes after this project sent or loaded it, a banner names it (here and above the output tabs) with Send / Load, which is the same click as the button here.</p>
     </div></section>`;
   }
@@ -170,14 +170,9 @@
     p.producedAt = new Date().toISOString(); if (!p.project) p.project = BX().sharedProject() || { name: '', bridgeId: '' }; if (!p.notes) p.notes = [];
     exportP('superReactions', p);
   }
-  /* psSection, lldfGeom: the old app's payloads, written as the old app wrote them (the key and .updatedAt; lldfGeom the key only) */
-  function secSend(ctx, exp) {
-    const r = needR(ctx); if (!r) return; const p = H().psSection(r.inp, r.R, new Date().toISOString()); if (!p) { say('No section properties (input error).'); return; }
-    if (exp) { exportP('psSection', p); return; }
-    if (write('bridgeSuite.v1.psSection', JSON.stringify(p)) && write('bridgeSuite.v1.psSection.updatedAt', p.producedAt)) {
-      HSt().setSent(ctx.P(), 'psSection', { sig: HSt().sig(p), at: p.producedAt, cell: cellRef(ctx) });   // HO-D2
-      say('Section properties sent (composite I = ' + Math.round(p.Ic) + ' in⁴, ' + (p.memberKey || 'this girder') + '). LL & DL Distribution can use them.'); ctx.changed(); }
-  }
+  /* lldfGeom: the old app's payload, written as the old app wrote it (the key only). PSX (2026-12-01): the psSection send (secSend,
+     "Send section properties to LL & DL", the key and .updatedAt) removed: LL & DL Distribution no longer reads it, and NOMCT (no MCT
+     output) covers the MCT Generator, which falls back to its own library outline. The keys are not written or deleted (§5). */
   function geoSend(ctx, exp) {
     const r = needR(ctx); if (!r) return; const b = H().lldfGeom(r.inp, r.R, new Date().toISOString()); if (b.error) { say(b.error); return; }
     if (exp) { exportP('lldfGeom', b.payload); return; }
@@ -244,7 +239,7 @@
     if (a === 'brgSend' || a === 'brgFile') { brgSend(ctx, a === 'brgFile'); return true; }   // BRG-HO
     if (a === 'lldfFile') { const f = b.parentNode.querySelector('[data-ho-file="lldf"]'); if (f) { f.value = ''; f.onchange = () => { const file = f.files && f.files[0]; if (!file) return;   // batch F4
       BX().importFile(file, 'bridge-lldf-factors', 1, r => { if (r.error) { say('Cannot import the hand-off file: ' + r.error); return; } lldfPull(ctx, JSON.stringify(r.payload), 'file ' + file.name); refresh(); }); }; f.click(); } return true; }   // batch F (async: the per-project copy)
-    ({ pmUse, pmShare, lldfPull, dlPull, srSend, srExport, secSend: c => secSend(c, false), secExport: c => secSend(c, true),
+    ({ pmUse, pmShare, lldfPull, dlPull, srSend, srExport,
       geoSend: c => geoSend(c, false), geoExport: c => geoSend(c, true) })[a](ctx);
     refresh();
     return true;
@@ -268,7 +263,7 @@
     return ctx.resultOf ? ctx.resultOf(k, cell.g) : null;
   }
   const atOf = raw => { try { const p = raw ? JSON.parse(raw) : null; return (p && p.producedAt) || ''; } catch (e) { return ''; } };
-  const WATCH = ['psSection', 'lldfGeom', 'superReactions', 'superGeometry', 'bearingLoads', 'projectMeta', 'lldf', 'dlLoads'];
+  const WATCH = ['lldfGeom', 'superReactions', 'superGeometry', 'bearingLoads', 'projectMeta', 'lldf', 'dlLoads'];
   function staleItems(ctx) {
     const S = HSt(), h = H(), B = window.PSBBridge; if (!S || !h || !ctx || !BX()) return [];
     const P = ctx.P(); if (!P || !P.handoffs) return [];   // nothing recorded (every project saved before): no banner
@@ -322,7 +317,7 @@
     const id = b.dataset.hos, P = ctx.P(), S = HSt(), C = S.CH[id] || {}, rec = C.dir === 'out' ? S.sentOf(P, id) : S.loadedOf(P, C.rec || id);
     const show = cell => { if (!cell || !ctx.pick) return; const k = (P.types || []).findIndex(t => t.id === cell.id), sh = ctx.cell(); if (k >= 0 && (!sh || sh.k !== k || sh.g !== cell.g)) ctx.pick(k, cell.g); };
     const run = {
-      psSection: c => secSend(c, false), lldfGeom: c => geoSend(c, false), superReactions: srSend,
+      lldfGeom: c => geoSend(c, false), superReactions: srSend,
       superReactionsAll: c => subSend(c, false, ['rx']), superGeometry: c => subSend(c, false, ['geo']), bearingLoads: c => brgSend(c, false), projectMeta: pmShare,
       lldf: c => lldfPull(c), dlLoads: dlPull, projectMetaIn: pmUse }[id];
     if (!run) return true;
@@ -359,6 +354,6 @@
   }
   function init(onChange, ctx) { if (ctx) CTX = ctx; document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.hoOpt) SEND[t.dataset.hoOpt] = !!t.checked; });   // batch F
     window.addEventListener('storage', e => { if (!e.key || /^bridgeSuite\.v1\.(lldf|dlLoads)/.test(e.key)) refresh();
-    if (onChange && (!e.key || /^bridgeSuite\.v1\.(designBeam|beamRoster|lldf|dlLoads|projectMeta|psSection|superReactions|superGeometry|bearingLoads)/.test(e.key))) onChange(); }); }   // HO-D2: + every channel of the stale banners   // batch F3: + the design beam chip   // NOMCT: the MCT keys no longer read
+    if (onChange && (!e.key || /^bridgeSuite\.v1\.(designBeam|beamRoster|lldf|dlLoads|projectMeta|superReactions|superGeometry|bearingLoads)/.test(e.key))) onChange(); }); }   // HO-D2: + every channel of the stale banners   // batch F3: + the design beam chip   // NOMCT: the MCT keys no longer read
   window.PSBHandoffUI = { card, onClick, refresh, init, onBar, beamChip, staleBar, staleItems };
 })();

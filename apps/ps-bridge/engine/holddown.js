@@ -38,12 +38,15 @@
   // correction on the exterior girders only; engine/lldf-opt.js, which also applies PS-19 itself); no inputs.lldf (both off): engine0 itself
   const engine = inp => (window.PSBLldfOpt && inp && inp.lldf ? window.PSBLldfOpt.run(inp, engine0) : engine0(inp));
   // PS-35 (2026-11-14): a box beam or voided slab gets the type (f) / (g) distribution factors (engine/lldf-fg.js); every other shape the engine's
+  const engineFG = inp => (window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp));
+  // NX-1 (2026-11-25, engineer-approved §4 change): a NEXT F with a cast-in-place deck gets the per-stem type (k) factors (engine/lldf-next.js);
+  // every other shape the factors as before
   // EZX (2026-11-25, engineer "Merge, then exact"; §4): the concrete tensile force of 5.9.2.3.1b (release, top and bottom) and near an
   // interior support (5.12.3.3.5) summed exactly by parts instead of the engine's 240 strips (engine/reltension.js): R.relSteel, R.cont.svc
   // and their two checks; the engine's strip values kept in R.relT.strip. Applied to each engine result here, before the stages that run
   // the chain more than once (UT-N, PL-A: their present / absent states then compare the same values)
   const relT = (inp, R) => (window.PSBRelTension ? window.PSBRelTension.apply(inp, R) : R);
-  const compute0 = inp => apply(inp, relT(inp, window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp)));
+  const compute0 = inp => apply(inp, relT(inp, window.PSBLldfNext ? window.PSBLldfNext.run(inp, engineFG) : engineFG(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load
@@ -53,8 +56,10 @@
   // live load + PL (engine/pl.js); every other girder: compute2 itself
   // UT-N (2026-11-23): a girder with a utility on the noncomposite section or a future utility allowance (inputs.ut; engine/ut.js): the same
   // chain with UT at the DW load factors and the allowance present or absent, whichever governs; every other girder: compute2 itself
-  const compute2u = inp => (window.PSBUT && inp && inp.ut ? window.PSBUT.run(inp, compute2) : compute2(inp));
-  const compute3 = inp => (window.PSBPL && inp && inp.pl ? window.PSBPL.run(inp, compute2u) : compute2u(inp));
+  // PLM (2026-12-01): the UT copy is made first and engine/pl.js edits it (its short anchors stay inside engine/ut.js's wrappers; before,
+  // PL ran outside UT). The two sets of edits are disjoint, so the order gives the same arithmetic.
+  const compute2p = inp => (window.PSBPL && inp && inp.pl ? window.PSBPL.run(inp, compute2) : compute2(inp));
+  const compute3 = inp => (window.PSBUT && inp && inp.ut ? window.PSBUT.run(inp, compute2p) : compute2p(inp));
   // AP-B (2026-11-23): the ranges of applicability of the distribution factor equations (engine/applicability.js): R.ap, and a failing check
   // and a warning only when a computed factor is outside its range (a girder inside every range: the result as before)
   const compute4 = inp => { const R = compute3(inp); return window.PSBApplic ? window.PSBApplic.apply(inp, R) : R; };
