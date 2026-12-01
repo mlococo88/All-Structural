@@ -48,6 +48,8 @@
     'engine/sections.js',    // PS-30 / PS-32: the box beams and voided deck slabs of the CTDOT BDM plates (an app-side library correction, §4); PS-31 migration
     'engine/model.js',
     'engine/rigid.js',       // PS-19: the exterior rigid-section factor on the real girder lines (unequal bays; an engine addition, §4)
+    '../../shared/lldf.js',  // LV-3 (2026-12-01): the shared live-load distribution engine (lldf.html's), its lever rule used by engine/lldf-lever.js
+    'engine/lldf-lever.js',  // LV-3: the lever rule for N_b = 3 and S > 16 ft, type (k) (Art. 4.6.2.2.1, Tables 4.6.2.2.2b-1 … 4.6.2.2.3b-1; an app-side override of distFactors, §4)
     'engine/lldf-fg.js',     // PS-35: box beams and voided slabs, live-load distribution types (f) / (g) (an app-side override of distFactors, §4)
     'engine/lldf-next.js',   // NX-1: NEXT F beams, live-load distribution per stem as type (k) (an app-side override of distFactors, §4)
     'engine/lldf-opt.js',    // LL-O: the two optional distribution options (exterior not less than interior; shear skew correction on the exterior girders only), off by default (§4)

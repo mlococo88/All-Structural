@@ -105,6 +105,11 @@ export const TOOLS = {
   },
   edm: {
     file: 'elastomeric_design_module.html', list: 'edm_v1_projects', auto: 'edm_v1_autosave',
+    // EDOW (2026-12-01): a new project's owner is AASHTO on the branch (engineer decision: θ_tol 0.005, limit 5.0, h_s,min 0.0747), so main and the
+    // branch start from different defaults; both are started on the same saved project of the old format (no owner field: "as saved"), whose results must not change
+    // EDNB (2026-12-01): Method B results change by design (n + ½ per qualifying cover, Arts. 14.7.5.3.3 / 14.7.5.4), so the seed project uses Method A,
+    // whose results do not change: the test is about the project library (save, open, autosave), not the calculation
+    seed: { edm_v1_autosave: JSON.stringify({ proj: { name: 'Library test (made up)' }, method: 'A' }) },
     ready: p => p.waitForFunction(() => typeof LAST !== 'undefined' && LAST),
     results: p => p.evaluate(() => { const seen = new WeakSet(); return JSON.parse(JSON.stringify(LAST, (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
     change: p => bump(p, 'input[type=number][data-path="geom.hri"]', 0.05),
@@ -319,7 +324,7 @@ const ctxOf = ([k, a, b]) => { if (typeof a !== 'string' || typeof b !== 'string
   return `${k} @${i}: A «${a.slice(Math.max(0, i - 80), i + 120)}» B «${b.slice(Math.max(0, i - 80), i + 120)}»`; };
 const same = (a, b, m) => { const d = diff(a, b); ok(!d.length, m + (d.length ? ` (${d.length} differences, first: ${d.slice(0, 2).map(ctxOf).join(' ; ')})` : '')); };
 async function run(file, o) {
-  const s = await openPage(file, { vw: 1280, vh: 900, hash: T.hash || '', ...o });
+  const s = await openPage(file, { vw: 1280, vh: 900, hash: T.hash || '', ...(T.seed ? { ls: T.seed } : {}), ...o });   // T.seed: the localStorage both A and B start from (EDOW)
   s.dl = []; s.reply = []; s.p.removeAllListeners('dialog');
   s.p.on('dialog', async d => { s.dl.push(d.type() + ': ' + d.message().slice(0, 200)); const r = s.reply.shift(); if (r === false) await d.dismiss(); else await d.accept(typeof r === 'string' ? r : d.defaultValue()); });
   if (T.frame) {   // the app lives in a frame: frame methods first, the page's for the rest (keyboard, screenshot, setViewportSize)
