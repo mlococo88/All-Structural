@@ -28,6 +28,7 @@ const runAD = (P, settings, opt) => { const it = AD.run(P, { settings, maxIt: 5,
 test('Saved data: a project without autodesign.vars round-trips unchanged and reads every variable at its default', () => {
   // as saved before this PR: the Auto design inputs of PR 1 (mode, objective, price list, limits) and an Apply's undo snapshot
   const P = M.defaultProject(); P.autodesign = { mode: 'refine', objective: 'cost', topN: 4, cost: { steel: 2.5 }, limits: { Dmax: 72, tfMax: 2.5 }, nbList: '', change: { nb: '', D: '' } };
+  P.girders.forEach(g => { g.beffOv = false; });   // BEFF (2026-11-25): the flag as the app now saves it (the load writes it on a project saved without it)
   const txt = M.exportJSON(P), R = M.importJSON(txt);
   assert.ok(R.ok, R.error); assert.equal(JSON.stringify(R.project), JSON.stringify(P)); assert.equal(M.exportJSON(R.project), txt);
   const S = AD.settings(R.project);
@@ -137,11 +138,12 @@ test('No framing: the brace points are the stiffener layout\'s cross-frames, as 
   assert.equal(AD.projectWith(P, AD.layoutOf(P)).framing, undefined);
 });
 
-test('Auto finds a passing design on recorded projects (the re-run parity designs, re-checked with their details)', async () => {
+// QUICK=1 (run.mjs quick mode): builtin_AASHTO only, the same assertions; full mode: builtin_AASHTO and util_AASHTO.
+const recorded = names => async () => {
   const DIR = path.join(ROOT, 'tests/projects/sbd2-autodesign'), { plProject, loadsRec, sbd2FromPL } = await import('./ad-fixture.mjs');
   const { legacyContext } = await import('./legacy-closure.mjs'), { plDecl } = await import('./pl-source.mjs'), { gdDecl } = await import('./gd-source.mjs');
   const PLDEF = J(legacyContext(['DEFAULT'], n => plDecl(n) || gdDecl(n)).ev('DEFAULT'));
-  for (const name of ['builtin_AASHTO', 'util_AASHTO']) {
+  for (const name of names) {
     const rec = JSON.parse(fs.readFileSync(path.join(DIR, `ad_${name}.json`), 'utf8')), [pr, ow] = name.split('_');
     assert.ok(rec.ad && rec.ad.pass && rec.ad.det, `${name}: a recorded passing design with its details`);
     const P = sbd2FromPL(plProject(pr, ow, PLDEF), loadsRec(pr, ow), M), L = AD.layoutOf({ ...P, girders: [{ ...P.girders[0], segments: rec.ad.segments }] });
@@ -149,7 +151,8 @@ test('Auto finds a passing design on recorded projects (the re-run parity design
     const E2 = AD.evaluate(AD.projectWith(P, L, { inputs: rec.ad.det }), { level: 'full', ctx: {} });
     assert.ok(E2.pass, `${name}: ${JSON.stringify(E2.fails.slice(0, 3).map(f => [f.mod, f.id, f.title, f.r]))}`);
   }
-});
+};
+test('Auto finds a passing design on recorded projects (the re-run parity designs, re-checked with their details)', recorded(['builtin_AASHTO', 'util_AASHTO']), { quick: recorded(['builtin_AASHTO']) });
 
 test('Overhang variable: the deck width closes, b_eff, LLDF, dead loads and the bracket width follow; limits; pickOh', () => {
   // the built-in cross-section: 5 girders, bays 4 × 9.5 = 38 ft, overhangs 3.25 ft: W_deck = 3.25 + 38 + 3.25 = 44.50 ft; an exterior plate girder added

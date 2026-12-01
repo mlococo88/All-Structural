@@ -223,7 +223,7 @@ test('E1-D4 hand check: φ_s = 0.85 entered, the default BT-72 simple span: shea
   const A = AL.of(R); assert.equal(A.phiCSv, 1); assert.ok(Object.is(A.rows.find(r => r.kind === 'shear' && r.src === 'engine').inv, sh.RFinv)); assert.ok(Object.is(A.gov.flexP.inv, rt.RFinv));
   // the worked steps: φ_s = 1.0 stated, the substituted values = the engine's
   const Wr = W.PSBWorkedHDR.rating(inp, R), v = Wr.steps.find(s => s.id === 'rt.phiCSv'), c = AL.steps(A, A.gov.shear, 'rt.al.v').find(s => s.id === 'rt.al.v.C');
-  assert.ok(v && v.value === 1 && /φ_s = 1\.0 \(MBE 6A\.4\.2\.4\)/.test(v.note)); assert.match(c.note, /φ_s = 1\.0 \(MBE 6A\.4\.2\.4/); assert.match(Wr.steps.find(s => s.id === 'rt.RFvInv').sub, /^\\frac\{1\.000\(334\.6\)/);
+  assert.ok(v && v.value === 1 && /φ_s = 1\.0 \(MBE 4th Ed\. Art\. 6A\.4\.2\.4\)/.test(v.note)); assert.match(c.note, /φ_s = 1\.0 \(MBE 4th Ed\. Art\. 6A\.4\.2\.4/); assert.match(Wr.steps.find(s => s.id === 'rt.RFvInv').sub, /^\\frac\{1\.000\(334\.6\)/);
   Wr.pairs.forEach(z => close(z.shown, z.engine, 1e-9, z.id));
   // φ_c below 0.85: the lower limit on φ_c × 1.0 (φ_c = 0.80, φ_s = 0.90: flexure 0.85, shear 0.85)
   const i2 = JSON.parse(JSON.stringify(inp)); i2.opt.rtPhiC = 0.80; i2.opt.rtPhiS = 0.90; const R2 = W.PSBHoldDown.compute(i2); assert.equal(R2.rating.phiCS, 0.85); assert.equal(R2.rating.phiCSv, 0.85); assert.equal(R2.rating.phiCSvFloor, true);

@@ -137,16 +137,18 @@
      line j is its girder type gi worked on that line, the view SBDModel.atLine(P, gi, j) the Summary and the output tabs use (its own loads
      and distribution factors; the type's plates, entered loads and factors): { j, gi, P: atLine(P, gi, j), own: true, type: true }; two types
      on one line (a conflict the Girders & plates tab flags): the first. A line with no type, and every line of a project saved before
-     girder types (no lines), as before. */
+     girder types (no lines), as before. A line with no plate girder of its own borrows the plates of SBDAnalysis.plateOfLine (SBPR,
+     2026-11-30, engineer decision A: one rule for the analysis, the Drawings, the Deflection tab and these hand-offs; the first plate
+     girder of the line's position, else the first: the same girder as this function's own search before, so the payloads are unchanged). */
   function lines(P) {
     const nb = Math.round(P.xs.nb), out = [], M = window.SBDModel, LT = M && M.lineTypes && (P.girders || []).some(g => Array.isArray(g.lines)) ? M.lineTypes(P) : null;
     for (let j = 0; j < nb; j++) {
       if (LT && LT[j] && LT[j].length) { const gi = LT[j][0], g = P.girders[gi]; out.push({ j, gi, P: M.atLine(P, gi, j), own: true, type: true, conflict: LT[j].length > 1, label: g.label || g.id }); continue; }   // SB-2 PR 4
       const gi = P.girders.findIndex(g => AN().lineOf(P, g) === j);
       if (gi >= 0) { out.push({ j, gi, P, own: true, label: P.girders[gi].label || P.girders[gi].id }); continue; }
-      const pos = ext0(j, nb) ? 'exterior' : 'interior', src = P.girders.findIndex(g => (g.position || 'interior') === pos), si = src >= 0 ? src : 0;
+      const pos = ext0(j, nb) ? 'exterior' : 'interior', si = AN().plateOfLine(P, j, nb), samePos = (P.girders[si].position === 'exterior') === (pos === 'exterior');   // SBPR: the one rule (was: its own search by position)
       const Q = JSON.parse(JSON.stringify(P)), c = Q.girders[si]; c.line = j; c.position = pos; delete c.dfPull; delete c.loads; delete c.df;   // its own loads and factors (cross-section line j)
-      Q.girders = [c]; out.push({ j, gi: 0, src: si, P: Q, own: false, samePos: src >= 0, label: P.girders[si].label || P.girders[si].id });
+      Q.girders = [c]; out.push({ j, gi: 0, src: si, P: Q, own: false, samePos, label: P.girders[si].label || P.girders[si].id });
     }
     return out;
   }
