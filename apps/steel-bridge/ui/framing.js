@@ -178,8 +178,8 @@
         ${h.sel('crossframes.gA', 'Angle grade', grs)}${h.sel('crossframes.gG', 'Gusset grade', grs)}${mem('top')}${mem('bot')}${mem('diag')}
         <h4 class="sub">End connections</h4>${conn}${h.num('crossframes.conn.n', 'Bolts per member end', '')}${h.num('crossframes.conn.s', 'Pitch', 'in')}${h.num('crossframes.conn.e', 'End distance', 'in')}${h.num('crossframes.conn.tg', 'Gusset thickness', 'in')}
         <p class="note">S (largest girder spacing), the girder depth d and L<sub>b</sub> (largest unbraced length on any girder) come from the project and the layout.</p>`}`)
-      + h.card('Flange lateral bending from skew (C6.10.1)', `${h.num('framing.flSkI', 'f<sub>ℓ</sub>, interior girders (unfactored)', 'ksi')}${h.num('framing.flSkE', 'f<sub>ℓ</sub>, exterior girders, lines discontinuous near the supports only (unfactored)', 'ksi')}${h.num('framing.flSkE2', 'f<sub>ℓ</sub>, exterior girders, lines discontinuous over the whole span (unfactored; blank = 2.0)', 'ksi')}${h.num('framing.flSkG', 'Load factor on f<sub>ℓ</sub>, deck placement only (Strength I and Service II split f<sub>ℓ</sub> between dead and live load)', '')}
-        <p class="note">Used where any support is skewed more than 20°, in lieu of a refined analysis (as GirderDetail): the Flexure tab takes it with a hand-off file of this bridge.</p>`)
+      + h.card('Flange lateral bending from skew (C6.10.1)', `${h.sel('framing.flSkOn', 'Flange lateral bending from skew (C6.10.1 estimate)', [['yes', 'On: used where no f_ℓ is entered'], ['no', 'Off: taken as 0 (a warning says so)']], F.flSkOn === 'no' ? 'no' : 'yes')}${h.num('framing.flSkI', 'f<sub>ℓ</sub>, interior girders (unfactored)', 'ksi')}${h.num('framing.flSkE', 'f<sub>ℓ</sub>, exterior girders, lines discontinuous near the supports only (unfactored)', 'ksi')}${h.num('framing.flSkE2', 'f<sub>ℓ</sub>, exterior girders, lines discontinuous over the whole span (unfactored; blank = 2.0)', 'ksi')}${h.num('framing.flSkG', 'Load factor on f<sub>ℓ</sub>, deck placement only (Strength I and Service II split f<sub>ℓ</sub> between dead and live load)', '')}
+        <p class="note">Used where any support is skewed more than 20°, in lieu of a refined analysis (as GirderDetail): the Flexure tab takes it with a hand-off file of this bridge.${F.flSkOn === 'no' ? ' <b>Off</b>: C6.10.1 is commentary, so the estimate is the Engineer\'s choice; f<sub>ℓ</sub> from skew is 0 in every check (Flexure, Constructibility, Rating, Auto design), an f<sub>ℓ</sub> entered on the Flexure or Constructibility tab is used as entered, and those tabs, the Summary and the Report say what the estimate would have been.' : ''}</p>`)
       + h.card('Stability bracing during deck placement (6.7.4.2.2)', `${h.sel('crossframes.sb.on', 'Check stability bracing', [['yes', 'Yes'], ['no', 'No']])}${h.sel('crossframes.sb.full', 'Depth and connection plates', [['auto', 'Automatic (h ≥ 0.8D: full depth)'], ['yes', '≥ 0.8 girder depth, full-depth plates (2.4)'], ['no', 'Otherwise (3.6)']])}
         ${h.num('crossframes.sb.Mu', 'Factored deck-placement M<sub>u</sub> (blank: analysis)', 'kip-ft', { text: true })}${h.num('crossframes.sb.Cb', 'C<sub>b</sub>', '')}
         ${h.num('crossframes.sb.bs', 'Connection plate b<sub>s</sub> (no connection-plate type)', 'in')}${h.num('crossframes.sb.tsp', 'Connection plate t<sub>s</sub>', 'in')}`)
@@ -208,6 +208,8 @@
     if (el.dataset && el.dataset.dgrp != null) { const q = ensure(P).crossframes.dia, k = el.dataset.dgrp;   // SB-24: the shape of a bay depth group ('' : the Shape above, the entry removed)
       if (el.value === '') { if (q.grp && typeof q.grp === 'object') { delete q.grp[k]; if (!Object.keys(q.grp).length) delete q.grp; } }
       else { if (!q.grp || typeof q.grp !== 'object' || Array.isArray(q.grp)) q.grp = {}; q.grp[k] = el.value; } return true; }
+    // SKOFF (2026-12-01): the C6.10.1 skew estimate on / off; saved only when off (framing.flSkOn 'no'), the field removed when switched back on (the default)
+    if (el.dataset && el.dataset.path === 'framing.flSkOn' && el.dataset.kind === 'sel') { const F = ensure(P).framing; if (el.value === 'no') F.flSkOn = 'no'; else delete F.flSkOn; return true; }
     if (el.dataset && el.dataset.fr === 'splices') { ensure(P); P.framing.splices = el.value.split(/[,;\s]+/).map(Number).filter(v => isFinite(v) && v > 0).sort((a, b) => a - b); return true; }
     return false;
   }
@@ -368,7 +370,8 @@
       <p class="note">This plate girder takes cross-section girder G${line + 1}: its brace points (bearings and ${bn}, mapped to the analysis stations proportionally within each span) are the L<sub>b</sub> points of the Flexure tab with a hand-off file of this bridge and the ${dOn ? 'diaphragm' : 'cross-frame'} bays of the Shear &amp; stiffeners tab (${br ? br.ints.length : 0} intermediate ${dOn ? 'diaphragms' : 'frames'}).</p></div></section>`;
     // f_l and DC1
     h += `<section class="sec"><div class="secHead">Flange lateral bending and DC1</div><div class="secBody"><div class="kv">
-      <div><span>f<sub>ℓ,skew</sub>, unfactored estimate, G${line + 1} (C6.10.1, by the cross-frame lines; largest on the girder)</span><span>${fmt(fl.f0, 2)} ksi ${wk('flsk.f0')}</span></div>
+      <div><span>f<sub>ℓ,skew</sub>, unfactored estimate, G${line + 1} (C6.10.1, by the cross-frame lines; largest on the girder)${fl.off ? ', not used' : ''}</span><span>${fmt(fl.off ? fl.est : fl.f0, 2)} ksi ${wk('flsk.f0')}</span></div>
+      ${fl.off ? `<div id="cf-flsk-off"><span>f<sub>ℓ,skew</sub> used: the C6.10.1 estimate is excluded by the project setting (<a href="#" data-sbset="framing.flSkOn">Settings › Detailing standards</a>)</span><span>0 ksi ${wk('flsk.off')}</span></div>` : ''}
       <div><span>γf<sub>ℓ,skew</sub>, deck placement (Constructibility)</span><span>${fmt(fl.fl, 2)} ksi ${wk('flsk.fl')}</span></div>
       <div><span>${dOn ? 'Diaphragm' : 'Cross-frame'} point loads on G${line + 1}</span><span>${XF ? `${XF.pts.length}, ${fmt(XF.tot, 2)} kip` : 'not included'}</span></div>
       ${XF ? `<div><span>Weight model</span><span>${esc(XF.X.kind === 'ovr' ? 'entered per frame' : XF.X.kind === 'dia' ? 'diaphragms' : 'angles')}${XF.X.allow ? ` + ${fmt(XF.X.allow, 0)} %` : ''}</span></div>` : ''}</div>
@@ -404,5 +407,19 @@
     host.querySelectorAll('[data-cfgo]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const t = host.querySelector('#st-' + a.dataset.cfgo.replace(/[^\w.-]/g, '').replace(/\./g, '\\.')); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } }));
   }
 
-  window.SBDFramingUI = { ensure, braceOf, setBrace, inputs, windCard, layoutPlan, onChange, onClick, render, build, plan, TOPICS, groups, isDia, ckHead, diaSvg, ckRec, recStep, ckNotes, CONN_HINT, LINES_HINT, COPE_HINT };
+  /* skewOffHtml(P, o) (SKOFF, 2026-12-01; engineer's request 2026-12-01): '' while the C6.10.1 skew estimate is on (the default). Off:
+     a WARNING (amber, not a check, no verdict change) where the estimate would not be 0 (a span skewed more than 20° with discontinuous
+     cross-frame lines), else a plain note; the estimate left out at each girder (engine/framing.js skewOff), linked to the setting and to
+     the Cross-frames tab that works the estimate (steps flsk). o = { id (element id), tab (the attribute of a link to an output tab:
+     'data-gotab' on the output tabs, 'data-sumtab' on the Summary), fl (an f_ℓ entered on this tab, ksi: it is used and the setting does
+     not change this tab), what (the tab's name for that sentence) } */
+  function skewOffHtml(P, o) {
+    o = o || {}; let S = null; try { S = window.SBDFraming.skewOff(P); } catch (e) { S = null; } if (!S) return '';
+    const cf = isDia(P) ? 'Diaphragms' : 'Cross-frames', ta = o.tab || 'data-gotab';
+    const lk = ` Setting: <a href="#" data-sbset="framing.flSkOn">Settings › Detailing standards › Flange lateral bending from skew</a>; the estimate is worked on the <a href="#" ${ta}="cf">${cf} tab</a> (steps flsk.f0, flsk.off).`;
+    const ent = o.fl > 0 ? ` On the ${esc(o.what || 'this')} tab f<sub>ℓ</sub> = ${fmt(o.fl, 2)} ksi is entered and used, so the setting does not change its checks.` : '';
+    return S.warn && !(o.fl > 0) ? `<div class="alert" id="${esc(o.id || 'sk-off')}" data-skoff="warn"><b>WARNING</b> (not a check; no verdict changes): ${esc(S.text)}${lk}</div>`
+      : `<p class="note" id="${esc(o.id || 'sk-off')}" data-skoff="${S.warn ? 'warn' : 'note'}"><b>Note:</b> ${esc(S.text)}${ent}${lk}</p>`;
+  }
+  window.SBDFramingUI = { skewOffHtml, ensure, braceOf, setBrace, inputs, windCard, layoutPlan, onChange, onClick, render, build, plan, TOPICS, groups, isDia, ckHead, diaSvg, ckRec, recStep, ckNotes, CONN_HINT, LINES_HINT, COPE_HINT };
 })();

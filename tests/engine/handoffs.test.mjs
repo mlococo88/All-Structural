@@ -132,13 +132,15 @@ test('superReactions: GirderDetail\'s payload shape, reactions from the analysis
   p.supports.forEach((s, k) => ['DC1', 'DC2', 'DW'].forEach(c => assert.equal(s.girders[2][c], Math.round(R3.st[c].R[k] * 1000) / 1000)));
 });
 
-test('superReactions with girder types (SB-2 PR 4): each line its type on that line (atLine); a line with no type as before; a saved project unchanged', () => {
+// QUICK=1 (run.mjs quick mode): the payload's reactions compared with a full run of the type on lines G1 and G2 only (full mode: every line);
+// the rest as in full mode.
+const srTypes = quick => () => {
   // a new project, Exterior deeper than Interior (so a borrowed or alone run would differ): Interior on G2–G4, Exterior on G1 and G5
   const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = +s.D + 6; s.botT = +s.botT + 0.25; });
   const r = H.srPayload(P); assert.ok(r.ok, r.error); const p = r.payload;
   deq(p.supports[0].girders.map(g => [g.label, g.position]), [['G1', 'exterior'], ['G2', 'interior'], ['G3', 'interior'], ['G4', 'interior'], ['G5', 'exterior']]);
   const T = [1, 0, 0, 0, 1], ll = p.notes.find(n => /LL\+IM reactions per girder/.test(n));
-  T.forEach((gi, j) => { const R = AN.analyzeGirder(M.atLine(P, gi, j), gi);
+  T.forEach((gi, j) => { if (quick && j > 1) return; const R = AN.analyzeGirder(M.atLine(P, gi, j), gi);
     p.supports.forEach((s, k) => ['DC1', 'DC2', 'DW'].forEach(c => assert.equal(s.girders[j][c], Math.round(R.st[c].R[k] * 1000) / 1000, `G${j + 1} ${s.id} ${c}`)));
     R.llR.forEach((q, k) => assert.ok(ll.includes(`G${j + 1} ${q.max.toFixed(2)} / ${q.min.toFixed(2)}`), `G${j + 1} LL+IM at support ${k}`)); });   // the notes' LL+IM = a full run of the type on that line
   const n0 = p.notes[0]; assert.match(n0, /Girder types \(Girders & plates\): each line is worked with the girder type assigned to it, on that line, as this app checks it: G1 Exterior, G2 Interior, G3 Interior, G4 Interior, G5 Exterior\./);
@@ -150,7 +152,8 @@ test('superReactions with girder types (SB-2 PR 4): each line its type on that l
   // a project saved before girder types: lines() and the payload as before (no type note)
   const S = M.defaultProject(); deq(H.lines(S).map(q => [q.j, q.gi, q.own, !!q.type]), [[0, 0, false, false], [1, 0, true, false], [2, 0, false, false], [3, 0, false, false], [4, 0, false, false]]);
   assert.ok(!/Girder types/.test(H.srPayload(S).payload.notes[0]));
-});
+};
+test('superReactions with girder types (SB-2 PR 4): each line its type on that line (atLine); a line with no type as before; a saved project unchanged', srTypes(false), { quick: srTypes(true) });
 
 /* RWPX (2026-11-07, Phase 8f): the Retaining Wall Designer's foundationLoads (revision 2) and pileResults engine, read from the tool's
    file at test time (the block between the RWPX-ENGINE markers) and run with shared/pile-group.js. HANDOFF.md §4.6 / §4.10.
@@ -262,4 +265,19 @@ test('superGeometry: curb edge, simple spans, skews as entered, a deeper pier se
 test('superGeometry: building the payload changes nothing in the project (saved data and results unchanged)', () => {
   const P = M.defaultProject(), before = JSON.stringify(P), R0 = AN.analyzeGirder(P, 0); H.sgPayload(P);
   assert.equal(JSON.stringify(P), before); const R1 = AN.analyzeGirder(P, 0); assert.equal(JSON.stringify(R1.st.DC1.R), JSON.stringify(R0.st.DC1.R));
+});
+
+// SBPR (2026-11-30, engineer decision A): one plate-girder rule. lines() borrows the plates of SBDAnalysis.plateOfLine, the Drawings' rule
+// (engine/drawings.js plateGirderOf); it is the girder lines() found before (its own search: the first plate girder of the line's position,
+// else the first), so the payloads are unchanged. Projects saved before girder types with a set line on the exterior plate girder.
+test('superReactions lines(): a line with no plate girder of its own borrows plateOfLine = plateGirderOf = the search of before (SBPR)', () => {
+  const D0 = M.defaultProject(), mk = (first, intLine) => { const Q = J(D0), e = J(Q.girders[0]); Object.assign(e, { id: 'GE', label: 'GE', position: 'exterior', beff: 96, line: 0 });
+    if (intLine != null) Q.girders[0].line = intLine; if (first) Q.girders.unshift(e); else Q.girders.push(e); return Q; };
+  for (const [nm, P, want] of [['GE appended', mk(false), ['GE', 'G1', 'G1', 'G1', 'GE']], ['GE first, G1 on G2', mk(true, 1), ['GE', 'G1', 'G1', 'G1', 'GE']], ['two set lines (recorded projects)', mk(false, 1), ['GE', 'G1', 'G1', 'G1', 'GE']], ['built-in', J(D0), ['G1', 'G1', 'G1', 'G1', 'G1']]]) {
+    const nb = Math.round(P.xs.nb), LN = H.lines(P);
+    LN.forEach((q, j) => { const k = q.own ? q.gi : q.src, pos = j === 0 || j === nb - 1 ? 'exterior' : 'interior', s0 = P.girders.findIndex(g => (g.position || 'interior') === pos);
+      assert.equal(P.girders[k].label, want[j], `${nm} G${j + 1}`);
+      if (!q.own) { assert.equal(k, s0 >= 0 ? s0 : 0, `${nm} G${j + 1}: the girder of the search before`); assert.equal(q.samePos, s0 >= 0, `${nm} G${j + 1}: samePos as before`); }
+      assert.equal(AN.plateOfLine(P, j, nb), k, `${nm} G${j + 1}: plateOfLine`); });
+  }
 });
