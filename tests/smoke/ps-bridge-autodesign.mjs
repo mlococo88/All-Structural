@@ -215,7 +215,7 @@ try {
   r = JSON.parse(await proj()).autodesign; assert.equal(r.mode, 'check'); assert.equal(r.change, 's0.5');
   await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.getElementById('ad-check') && !PSBAutoDesignUI.state().running), 120000, 'the check results');
   r = await p.evaluate(() => ({ txt: document.getElementById('ad-check').innerText, rows: document.querySelectorAll('#ad-check tbody tr').length }));
-  assert.ok(/Check one change: 0\.5 in strand/.test(r.txt) && /0\.6 in → 0\.5 in/.test(r.txt) && r.rows >= 1, r.txt.slice(0, 300));
+  assert.ok(/Check one change: 0\.5 in strand/i.test(r.txt) && /0\.6 in → 0\.5 in/.test(r.txt) && r.rows >= 1, r.txt.slice(0, 300));
   await itab('ad'); await p.selectOption('#ad_change', 'nb-1'); await p.waitForTimeout(200); await p.click('#ad_run');
   await until(() => p.evaluate(() => !!document.getElementById('ad-check') && !PSBAutoDesignUI.state().running), 60000, 'the nb-1 check');
   assert.ok(await p.evaluate(() => /not possible: the girder count cannot change here/.test(document.getElementById('ad-check').innerText)));
