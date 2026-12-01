@@ -88,7 +88,7 @@ try {
 
   // 6. Undo after a send: the send stays sent (no false banner); Undo of the lldf load: its record goes with it (no banner: unknown)
   await p.click('#bUndo'); await p.waitForTimeout(300);
-  assert.match(await bar(), /Distribution factors \(lldf\)/, 'Undo of the load: the design uses the earlier factors again, so LL & DL\'s are newer'); assert.doesNotMatch(await bar(), /lldfGeom/); const P4 = await proj(); assert.equal(P4.handoffs.loaded.lldf.at, '2026-11-21T09:00:00.000Z', 'the record of the first pull'); assert.ok(P4.handoffs.sent.psSection);
+  assert.match(await bar(), /Distribution factors \(lldf\)/, 'Undo of the load: the design uses the earlier factors again, so LL & DL\'s are newer'); assert.doesNotMatch(await bar(), /lldfGeom/); const P4 = await proj(); assert.equal(P4.handoffs.loaded.lldf.at, '2026-11-21T09:00:00.000Z', 'the record of the first pull'); assert.ok(P4.handoffs.sent.lldfGeom);
   assert.equal(P4.handoffs.sent.lldfGeom.sig, P3.handoffs.sent.lldfGeom.sig, 'the send kept');
   ok('Undo of the load: the earlier pull\'s record (so the lldf banner again), the send kept (no lldfGeom banner)');
   // 7. every girder line (Send to Substructure Loading); NOMCT: no capacity send: a span change names each; one banner Send clears its own channel only
