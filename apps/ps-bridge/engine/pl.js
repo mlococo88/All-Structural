@@ -33,8 +33,8 @@
      imported demands (a MIDAS file or a custom table): NOT added (the file is the composite-stage analysis and is used as given: it is
        assumed to include the pedestrian load, engineer's decision 2026-11-23; the note of engine/demands.js assumed() says so on the
        input side, the output tabs and in the Report).
-   The owner's design load multiplier m (RIDOT) multiplies the engine's whole live-load term, so it also multiplies PL here (conservative;
-   the Steel Bridge app keeps m off PL: decision pending, fixlog). The engine's R.MLL / R.VLL (midspan / support HL-93 values) stay HL-93
+   The owner's design load multiplier m (RIDOT BDM 3.4.1.2, 1.2) multiplies HL-93 (LL+IM) only, not PL (PLM, engineer 2026-12-01, as the
+   Steel Bridge app: m (LL+IM) + PL; before: m multiplied PL too). MEDITS below. The engine's R.MLL / R.VLL (midspan / support HL-93 values) stay HL-93
    only: the live-load deflection and the Loads tab's HL-93 values are unchanged.
 
    run(inp, inner) -> R with R.pl = { w, mode: 'simple' | 'cont' | 'ext', L, x: L/2, Mmid, Mhl (HL-93 + IM per girder at L/2, kip-ft),
@@ -58,14 +58,35 @@
       + '\n  const MLLx=PL_.MLLx, VLLx=PL_.VLLx, MLLpos=PL_.MLLpos, MLLneg=PL_.MLLneg, VLLpos=PL_.VLLpos, VLLneg=PL_.VLLneg;'],
     ['mll=-dfm*q.nd.Mn, mrn=restr?', 'mll=-dfm*q.nd.Mn+PL_.pierNeg(q), mrn=restr?']
   ];
-  let COPY = null, LAST = null;
-  /* engine(): the copy of computeAll with the edits (made once; the engine's own text, so the same arithmetic everywhere else) */
-  function engine() {
-    if (COPY) return COPY;
-    let src = W.computeAll.toString();
+  /* PLM (2026-12-01, engineer: RIDOT BDM 3.4.1.2's design load multiplier 1.2 applies to HL-93 only, as the Steel Bridge app: m (LL+IM) + PL):
+     every place the engine multiplies its live load by the owner multiplier mLL (Strength I, Service I / III: the stress grid, the deck,
+     V_u, the continuous unit's combinations, the pier, the positive moment connection and the fatigue permanent part that cancels the grid's
+     Service III term) takes mLL X − (mLL − 1) X_PL = mLL X_LL+IM + X_PL, X_PL the pedestrian part of X at the same station (PL_.p, pierPL).
+     The engine's own quantities (M_LL, V_LL in the grid, diagrams and rating) keep LL+IM+PL; the load rating, the deflection and fatigue
+     have no multiplier (as before). mLL = 1 (every owner but RIDOT): mLL X − 0 = X, the same result bit for bit.
+     [anchor, replacement, the number of times the anchor is in the text]: substrings that the UT edits (engine/ut.js) keep inside its wrappers */
+  const MEDITS = [
+    ['mLL*Mll', 'mLL*Mll-(mLL-1)*PL_.p.Mpos(x)', 4], ['mLL*Mn)', 'mLL*Mn-(mLL-1)*PL_.p.Mneg(x))', 3],
+    ['mLL*VLLx(x)', 'mLL*VLLx(x)-(mLL-1)*PL_.p.Vx(x)', 2],
+    ['mLL*mllp', 'mLL*mllp-(mLL-1)*PL_.p.Mpos(x)/12', 3], ['mLL*mlln', 'mLL*mlln-(mLL-1)*PL_.p.Mneg(x)/12', 3],
+    ['mLL*vllp', 'mLL*vllp-(mLL-1)*PL_.p.Vpos(x)', 2], ['mLL*vlln', 'mLL*vlln-(mLL-1)*PL_.p.Vneg(x)', 2],
+    ['(mLL*r.Mll)', '(mLL*r.Mll-(mLL-1)*PL_.p.Mpos(r.x))', 1],
+    ['1.75*(mLL*mll)+mrn)', '1.75*(mLL*mll-(mLL-1)*PL_.pierPL(q))+mrn)', 1],
+    ['1.75*(mLL*MLLn)+MrnPier', '1.75*(mLL*MLLn-(mLL-1)*(pier?PL_.pierPL(pier):0))+MrnPier', 1],
+    ['+mLL*mll}', '+mLL*mll-(mLL-1)*(mll>0?PL_.p.Mpos(x)/12:0)}', 1]
+  ];
+  const COPIES = new Map(); let LAST = null;
+  /* engine(f): the copy of f (the engine's computeAll, or engine/ut.js's copy of it when the girder also has utilities: PLM, the UT copy is
+     made first so that its whole-line anchors are found) with the edits; made once per source function (the engine's own text, so the
+     same arithmetic everywhere else) */
+  function engine(f) {
+    f = f || W.computeAll;
+    if (COPIES.has(f)) return COPIES.get(f);
+    let src = f.toString();
     EDITS.forEach(([a, b]) => { const k = src.split(a).length - 1; if (k !== 1) throw new Error(`PSBPL: the engine text has ${k} matches of an edit anchor (expected 1): ${a.slice(0, 60)}`); src = src.replace(a, () => b); });
-    COPY = (0, eval)('(' + src.replace(/^function\s+computeAll\s*\(/, 'function computeAllPL(') + ')');
-    return COPY;
+    MEDITS.forEach(([a, b, k0]) => { const k = src.split(a).length - 1; if (k !== k0) throw new Error(`PSBPL: the engine text has ${k} matches of an edit anchor (expected ${k0}): ${a.slice(0, 60)}`); src = src.split(a).join(b); });
+    const c = (0, eval)('(' + src.replace(/^function\s+\w+\s*\(/, 'function computeAllPL(') + ')');
+    COPIES.set(f, c); return c;
   }
   const wOf = inp => { const w = inp && inp.pl ? +inp.pl.w : 0; return w > 0 && isFinite(w) ? w : 0; };
   /* areas(fe): per node of the span, the + and − influence-line areas of the moment and of the shear (the engine's lane rows / 0.64) */
@@ -82,7 +103,8 @@
   }
   /* channels(c, ch): the six live-load functions of the copy (kip-in, kip), = the engine's (ch) + the pedestrian part; w = 0: ch itself */
   function channels(c, ch) {
-    const w = wOf(c.inp), L = c.L, none = { MLLx: ch.MLLx, VLLx: ch.VLLx, MLLpos: ch.MLLpos, MLLneg: ch.MLLneg, VLLpos: ch.VLLpos, VLLneg: ch.VLLneg, pierNeg: () => 0 };
+    const Z = () => 0, P0 = { Mpos: Z, Mneg: Z, Vpos: Z, Vneg: Z, Vx: Z };   // PLM: the pedestrian parts (none)
+    const w = wOf(c.inp), L = c.L, none = { MLLx: ch.MLLx, VLLx: ch.VLLx, MLLpos: ch.MLLpos, MLLneg: ch.MLLneg, VLLpos: ch.VLLpos, VLLneg: ch.VLLneg, pierNeg: () => 0, p: P0, pierPL: Z };
     if (!(w > 0)) { LAST = null; return none; }
     if (c.useExt) { LAST = { w, mode: 'ext', L }; return none; }
     const out = { w, mode: c.useFE ? 'cont' : 'simple', L, x: L / 2 };
@@ -94,16 +116,22 @@
       o = { MLLpos, MLLneg, VLLpos, VLLneg,
         MLLx: x => { const p = MLLpos(x), n = MLLneg(x); return Math.abs(p) >= Math.abs(n) ? p : n; },   // the engine's feM rule on LL+IM + PL
         VLLx: x => Math.max(Math.abs(VLLpos(x)), Math.abs(VLLneg(x))),
-        pierNeg: q => { const a = q.nd.ll.laneNeg / LANE, M = -w * a; (out.pier = out.pier || []).push({ side: q.side, A: a, M }); return M; } };
+        pierNeg: q => { const a = q.nd.ll.laneNeg / LANE, M = -w * a; (out.pier = out.pier || []).push({ side: q.side, A: a, M }); return M; },
+        pierPL: q => { const r = (out.pier || []).find(z => z.side === q.side); return r ? r.M : 0; } };
+      // PLM: the pedestrian part of each channel at x (kip-in, kip); the envelopes take the branch the full value takes
+      o.p = { Mpos: x => w * A(x, 'Mp') * 12, Mneg: x => w * A(x, 'Mn') * 12, Vpos: x => w * A(x, 'Vp'), Vneg: x => w * A(x, 'Vn'),
+        Vx: x => (Math.abs(VLLpos(x)) >= Math.abs(VLLneg(x)) ? w * A(x, 'Vp') : -w * A(x, 'Vn')) };
       out.AMp = A(L / 2, 'Mp'); out.AMn = A(L / 2, 'Mn'); out.AVp = N[0].Vp; out.AVn = N[0].Vn;
       out.Mmid = w * out.AMp; out.Vsup = w * Math.max(Math.abs(out.AVp), Math.abs(out.AVn));
     } else {
       const Mp = x => w * x * (L - x) / 2, Vp = x => w * (L - x) * (L - x) / (2 * L), Vn = x => -w * x * x / (2 * L);
       o = { MLLx: x => ch.MLLx(x) + Mp(x) * 12, MLLpos: x => ch.MLLpos(x) + Mp(x) * 12, MLLneg: ch.MLLneg,
-        VLLx: x => { const xm = Math.min(x, L - x); return ch.VLLx(x) + Vp(xm); }, VLLpos: x => ch.VLLpos(x) + Vp(x), VLLneg: x => ch.VLLneg(x) + Vn(x), pierNeg: () => 0 };
+        VLLx: x => { const xm = Math.min(x, L - x); return ch.VLLx(x) + Vp(xm); }, VLLpos: x => ch.VLLpos(x) + Vp(x), VLLneg: x => ch.VLLneg(x) + Vn(x), pierNeg: () => 0,
+        pierPL: Z, p: { Mpos: x => Mp(x) * 12, Mneg: Z, Vpos: Vp, Vneg: Vn, Vx: x => Vp(Math.min(x, L - x)) } };   // PLM: the pedestrian parts
       out.Mmid = Mp(L / 2); out.Vsup = Vp(0);
     }
     out.Mhl = ch.MLLpos(L / 2) / 12; out.Vhl = ch.VLLx(0);   // the engine's HL-93 + IM per girder at the same sections (display)
+    Object.defineProperty(out, 'part', { value: o.p, enumerable: false }); Object.defineProperty(out, 'pierPL', { value: o.pierPL, enumerable: false });   // PLM: the pedestrian parts at any x, for the worked steps (not enumerable: R's JSON as before)
     LAST = out; return o;
   }
   // IMP-N (2026-11-23, engineer's decision): imported demands are used as given and are ASSUMED to include the pedestrian load (wording only)
@@ -112,7 +140,7 @@
      pedestrian load (restored after); R.pl = the pedestrian part. No pedestrian load: inner(inp), nothing else. */
   function run(inp, inner) {
     if (!(wOf(inp) > 0)) return inner(inp);
-    const orig = W.computeAll, f = engine(); let R;
+    const orig = W.computeAll, f = engine(orig); let R;
     LAST = null; W.computeAll = f;
     try { R = inner(inp); } finally { W.computeAll = orig; }
     if (R && !R.error && LAST) { R.pl = LAST; if (LAST.mode === 'ext' && Array.isArray(R.warns)) R.warns.push(WARN_EXT); }
@@ -138,7 +166,7 @@
         note: 'Added to the HL-93 negative moment at the pier (Flexure tab, pier section).' }, -w * p.A, `pl.pier.${i}.M`));
     }
     add({ id: 'pl.MLLPL', label: 'Live load moment at midspan the checks take: HL-93 with IM and DF, plus the pedestrian load', sym: 'M_{LL+IM+PL}', eq: 'M_{LL+IM} + M_{PL}', sub: `${n(q.Mhl, 1)} + ${n(q.Mmid, 1)}`, value: q.Mhl + q.Mmid, unit: 'kip-ft', d: 1, ref: A10 + 'Art. 3.6.1.6, Table 3.4.1-1',
-      note: 'The pedestrian load acts with the vehicular live load and takes its load factor: Strength I 1.75, Service I 1.00, Service III γ_LL. In every "M_LL" / "V_LL" of the Analysis, Stresses, Flexure, Shear and Rating tabs (the Steel Bridge app also rates with PL in LL+IM). Not in the fatigue check (fatigue truck only, 3.6.1.4.1) nor in the live-load deflection (vehicular load, 2.5.2.6.2). The owner\'s design load multiplier m, where there is one, multiplies the whole term.' }, q.Mhl + q.Mmid);
+      note: 'The pedestrian load acts with the vehicular live load and takes its load factor: Strength I 1.75, Service I 1.00, Service III γ_LL; the owner\'s HL-93 multiplier m (RIDOT BDM 3.4.1.2, 1.2) multiplies the HL-93 part only, not the pedestrian load (PLM, 2026-12-01: m M_LL+IM + M_PL, as the Steel Bridge app). In every "M_LL" / "V_LL" of the Analysis, Stresses, Flexure, Shear and Rating tabs (the Steel Bridge app also rates with PL in LL+IM). Not in the fatigue check (fatigue truck only, 3.6.1.4.1) nor in the live-load deflection (vehicular load, 2.5.2.6.2). The owner\'s design load multiplier m, where there is one, multiplies the whole term.' }, q.Mhl + q.Mmid);
     add({ id: 'pl.VLLPL', label: 'Live load shear at the support the checks take: HL-93 with IM and DF, plus the pedestrian load', sym: 'V_{LL+IM+PL}', eq: 'V_{LL+IM} + V_{PL}', sub: `${n(q.Vhl, 2)} + ${n(q.Vsup, 2)}`, value: q.Vhl + q.Vsup, unit: 'kip', d: 2, ref: A10 + 'Art. 3.6.1.6, Table 3.4.1-1' }, q.Vhl + q.Vsup);
   }
   /* note(K, R): the worked steps of a tab (kit.done()) with, on every step that takes the live load (M_LL, V_LL, f_LL in its equation or
@@ -151,7 +179,15 @@
     K.steps = K.steps.map(s => (re.test(s.eq || '') || /[MVf]_\{LL/.test(s.sym || '')) && !/ld\.pl\./.test(s.note || '') && !/^(ld|dk|hn)\./.test(s.id) && !/(^|\.)veh\d/.test(s.id) ? Object.assign({}, s, { note: (s.note ? s.note + ' ' : '') + NOTE }) : s);
     return K;
   }
+  /* mPart(R, kind, x) (PLM, 2026-12-01): the pedestrian part of a live-load value the worked steps show as m M_LL+IM + M_PL (kind 'Mpos' /
+     'Mneg' kip-in, 'Vpos' / 'Vneg' / 'Vx' kip at x; 'pier' kip-ft of the pier object x = R.cont.pier); 0 when the owner multiplier is 1 or the
+     girder has no pedestrian load (the steps then show m M_LL as before) */
+  function mPart(R, kind, x) {
+    const q = R && R.pl, o = R && R.own; if (!q || !q.part || !o || !(o.mLL > 0) || o.mLL === 1) return 0;
+    if (kind === 'pier') return x && q.pierPL ? q.pierPL(x) : 0;
+    const f = q.part[kind]; return f ? f(x) : 0;
+  }
   /* VplAt(R, x): the pedestrian part of the engine's shear envelope at x of a simple span (kip), 0 without PL (engine/worked-strength.js) */
   function VplAt(R, x) { const q = R && R.pl; if (!q || q.mode !== 'simple') return 0; const xm = Math.min(x, q.L - x); return q.w * (q.L - xm) * (q.L - xm) / (2 * q.L); }
-  W.PSBPL = { NOTE, note, EDITS, LANE, WARN_EXT, engine, channels, run, steps, areas, at, wOf, VplAt };
+  W.PSBPL = { NOTE, note, EDITS, MEDITS, mPart, LANE, WARN_EXT, engine, channels, run, steps, areas, at, wOf, VplAt };
 })();

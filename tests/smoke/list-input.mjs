@@ -315,7 +315,9 @@ TOOLS.index = {   // index.html (MCT generator, React): GFS bay 1 floorbeam spac
     await p.waitForTimeout(1200); const out = {};
     for (const t of ['Generate', 'Geometry']) { await clickText(p, 'button', t); await p.waitForTimeout(1500);
       out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea').forEach(x => x.remove());
-        return k.innerText.replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
+        // MCNL (2026-12-01): the sidebar's "LL & DL Distribution" button (display, removed with the MCT / lldf disconnect) is taken out of the
+        // page text on both sides; every result, input and saved field is still compared
+        return k.innerText.replace(/\u24c1\s*LL & DL Distribution\n?/g, '').replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
     out.cfg = await p.evaluate(() => JSON.parse(localStorage.getItem('mct_cfg_v3') || 'null'));
     return out;
   },
@@ -398,17 +400,39 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     await one('layout', '#i_spans', v.spans); await one('xsec', '[id="i_xs.bays"]', v.bays); await one('layout', '[id="i_xs.skews"]', v.skews);
     await p.click('#inTabs [data-itab="loads"]'); await p.waitForTimeout(800);   // AIN: the pours are on the Loads input tab
     await two(host('#an_a_seqCustom'), v.seq.replace(/, /g, '\n').replace(/-/g, '\t'));
+    // BEFF (#1731, engineer accepted 2026-12-01): an app with "Override b_eff" (Girders & plates, Selected type) gets it ticked on every girder
+    // type, so each line takes the type's stored b_eff as before #1731 and the results stay comparable with BASE; the per-line b_eff of these
+    // unequal bays (#1731's §4 change) is checked in tests/engine/sb-beff.test.mjs. An app without the box (BASE) is left as it is.
+    await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(500);
+    const sel0 = await p.evaluate(() => { const b = document.querySelector('tr.sel [data-gsel]'); return b ? b.dataset.gsel : null; });
+    if (sel0 != null) for (let gi = 0; gi < 8; gi++) {   // the same clicks on both sides (the page draws alike); the box ticked where it exists
+      const sel = p.locator(`[data-gsel="${gi}"]`); if (!(await sel.count())) break;
+      const box = p.locator(`#i_beffOv[data-beffov="${gi}"]`);   // drawn for the selected type (none at BASE); a click during a redraw can be lost: up to 3 tries
+      for (let k = 0; k < 3; k++) { await sel.first().click(); await p.waitForTimeout(400); if (await box.waitFor({ timeout: 1500 }).then(() => true, () => false)) break; }
+      if ((await box.count()) && !(await box.isChecked())) { await box.check(); await p.waitForTimeout(800); } }
+    if (sel0 != null) { await p.locator(`[data-gsel="${sel0}"]`).first().click(); await p.waitForTimeout(800); }   // the type selected before, as on BASE
   },
   saved: p => p.evaluate(() => { const j = JSON.parse(localStorage.getItem('sbd2.project.current') || 'null'); if (!j || !j.spans) return 'not saved';
     return JSON.stringify({ spans: j.spans.lengths, bays: j.xs.bays, skews: j.xs.skews, seq: (j.analysis || {}).seqCustom }); }),
   read: async p => {
     await p.waitForTimeout(1500); const out = {};
     out.stored = await p.evaluate(() => JSON.parse((localStorage.getItem('sbd2.project.current') || 'null').replace(/"(savedAt|ts|at|updatedAt|modified|created|producedAt)":"[^"]*"/g, '"$1":"T"')));
+    // BEFF (#1731, engineer accepted 2026-12-01): girders[i].beffOv is the one saved field #1731 adds (absent at BASE): not compared
+    if (out.stored && Array.isArray(out.stored.girders)) out.stored.girders.forEach(g => { delete g.beffOv; });
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
-      out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit').forEach(x => x.remove()); return k.innerText; }); }
+      out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit').forEach(x => x.remove());
+        k.querySelectorAll('.kv > div').forEach(d => { if (d.querySelector('a[data-beffgo]')) d.remove(); });   // BEFF (#1731): the Section tab's "b_eff (G<j>) … § b_eff" row (display; absent at BASE)
+        return k.innerText; }); }
     out.inputs = {};
     for (const t of ['layout', 'xsec', 'loads', 'fs', 'spl']) { await p.click(`#inTabs [data-itab="${t}"]`); await p.waitForTimeout(500);
-      out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove()); return k.innerText; }); }
+      out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true);
+        // BEFF (#1731, engineer accepted 2026-12-01), display only, absent at BASE: the "Override b_eff" row, the worked b_eff of each line
+        // (#beffWork), the "(override)" of the b_eff label, and the space before the "(type uses …, override)" note of the line-type table
+        k.querySelectorAll('a[data-beffgo] + span.note').forEach(n => { const t = n.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); });
+        k.querySelectorAll('#beffWork').forEach(x => x.remove()); const ov = k.querySelector('#i_beffOv'); if (ov && ov.closest('.fRow')) ov.closest('.fRow').remove();
+        k.querySelectorAll('label[for^="i_girders."][for$=".beff"]').forEach(l => l.childNodes.forEach(c => { if (c.nodeType === 3) c.textContent = c.textContent.replace(/ \(override\)$/, ''); }));
+        k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
+        return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1'); }); }   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
     return out;
   },
   tableSel: '#i_spans + [data-sli="host"]',

@@ -318,7 +318,8 @@
     const mod = g.loads && g.df ? null : moduleOf(P, gi);
     const own = window.SBDOwners && P.ownerRules ? window.SBDOwners.loadFactors(P.ownerRules.owner, P.ownerRules.eta, (P.xs || {}).nb) : null;
     const h0 = typeof S.haunchInStiffness === 'boolean' ? !S.haunchInStiffness : !!(own && own.h0);   // OWN8: haunch 0 in the composite stiffness
-    const deckS = { ts: d.ts, haunch: h0 ? 0 : d.haunch, beff: g.beff, rebar: d.rebar };
+    const MD = window.SBDModel, bOf = (q, j) => (MD && MD.beffOf ? MD.beffOf(P, q, j) : q.beff);   // BEFF (2026-11-25): b_eff of the type on a line (calculated, or the override)
+    const deckS = { ts: d.ts, haunch: h0 ? 0 : d.haunch, beff: bOf(g), rebar: d.rebar };
     const segs = g.segments.map(s => { const p = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, st = SEC().steelCore(p);
       const c3 = comp ? SEC().composite(p, deckS, n, 3) : null, cn = comp ? SEC().composite(p, deckS, n, 1) : null, cr = SEC().withRebar(p, deckS);
       const Wr = window.SBDRolled ? window.SBDRolled.plf(s) : null;   // ROLL: the tabulated weight of a rolled segment (lb/ft); a plate segment has no Wr / shape field
@@ -373,17 +374,22 @@
     }
     const sb3 = sbOf(segs, 'I3u', crack), sbN = sbOf(segs, 'Inu', crack);
     /* bridgeEI(): N4 (2026-11-23), the bridge's live-load stiffness shared equally (2.5.2.6.2). Each cross-section girder line j takes the
-       plate girder of plateOfLine (its segments and b_eff; the same deck, n and haunch rule; this girder's cracked zones). Returns null without
+       plate girder of plateOfLine (its segments; b_eff of line j, beffOf; the same deck, n and haunch rule; this girder's cracked zones). Returns null without
        a cross-section, else { nb, E, types: [{ gi, label, lines, sb }], same (every line on this girder: I_avg = I_n), sb: [[x0, x1, I_avg]],
        at(x): { x, nb, E, parts: [{ label, n (lines), I }], sumI, Iavg, Iown } }. A type whose plates do not reach a station: this girder's I there. */
     const bridgeEI = () => {
       const x0 = P.xs || (window.SBDModel && window.SBDModel.defaultXs ? window.SBDModel.defaultXs(P) : null), nb = x0 ? Math.round(x0.nb) : 0; if (!(nb > 0)) return null;
-      const by = new Map(); for (let j = 0; j < nb; j++) { const k = plateOfLine(P, j, nb); if (!by.has(k)) by.set(k, []); by.get(k).push(j); }
+      // BEFF (2026-11-25): the lines grouped by plate girder and b_eff: a line of the type its own b_eff (calculated: its tributary width);
+      // one group per type when equal. BEFF-2 (engineer's decision 2026-11-30; CLAUDE.md §4): a line with no type of its own (it borrows a
+      // type's plates, plateOfLine) takes its OWN b_eff too, beffOf(P, type, j): its tributary width, or the type's entered value when the
+      // type has Override b_eff ticked. Before: the type's b_eff on the type's design line, bOf(P.girders[k]).
+      const by = new Map(), bk = new Map(); for (let j = 0; j < nb; j++) { const k = plateOfLine(P, j, nb), b = bOf(P.girders[k], j), key = k + '|' + b; if (!by.has(key)) { by.set(key, []); bk.set(key, { k, b }); } by.get(key).push(j); }
       const IAt = (sb, x) => { const q = sb.find(r => x >= r[0] - 1e-9 && x <= r[1] + 1e-9); return q ? q[2] : null; };
-      const types = [...by.entries()].map(([k, lines]) => { const gg = P.girders[k], own = k === gi;
-        const sg = own ? segs : gg.segments.map(t => { const p = { D: t.D, tw: t.tw, topB: t.topB, topT: t.topT, botB: t.botB, botT: t.botT }, dk = { ...deckS, beff: gg.beff }, st0 = SEC().steelCore(p);
+      const split = new Set([...bk.values()].map(q => q.k).filter((k, i, a) => a.indexOf(k) !== i));   // types on lines of different b_eff
+      const types = [...by.entries()].map(([key, lines]) => { const { k, b } = bk.get(key), gg = P.girders[k], own = k === gi && b === deckS.beff;
+        const sg = own ? segs : gg.segments.map(t => { const p = { D: t.D, tw: t.tw, topB: t.topB, topT: t.topT, botB: t.botB, botT: t.botT }, dk = { ...deckS, beff: b }, st0 = SEC().steelCore(p);
           return { x0: t.x0, x1: t.x1, Inu: comp ? SEC().composite(p, dk, n, 1).I : st0.I, Icr: comp ? SEC().withRebar(p, dk).I : st0.I }; });
-        return { gi: k, label: gg.label || gg.id || 'G' + (k + 1), lines, sb: own ? sbN : sbOf(sg, 'Inu', crack) }; });
+        return { gi: k, label: (gg.label || gg.id || 'G' + (k + 1)) + (split.has(k) ? ` (b_eff ${(+b).toFixed(1)} in)` : ''), lines, sb: own ? sbN : sbOf(sg, 'Inu', crack) }; });
       const tOf = []; types.forEach((t, ti) => t.lines.forEach(j => { tOf[j] = ti; }));
       const same = types.length === 1 && types[0].gi === gi, Iof = (t, x) => { const v = IAt(t.sb, x); return v != null ? v : IAt(sbN, x); };
       const at = x => { const xe = Math.min(Math.max(x, 1e-6), Lt - 1e-6), parts = types.map(t => ({ label: t.label, n: t.lines.length, lines: t.lines, I: Iof(t, xe) }));
@@ -437,7 +443,7 @@
     let fm = null;
     if (FM && isNum(FM.Pj) && Math.abs(FM.Pj) > 1e-12) {
       const preSup = []; for (let i = 0; i < N - 1; i++) if (supIdx.includes(i + 1)) preSup.push((xs[i] + xs[i + 1]) / 2);
-      const mFM = { spans, E, segs: segsOf(sbS), stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont,
+      const mFM = { spans, E, segs: segsOf(sbS), stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont, ilStatics: !cont,
         scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true, negX: [], axles: [[1, 0]], short: 'Finishing machine', udl: { mode: 'none', w: 0 }, vK: 0, vMin: 0, vMax: 0, neglect: false,
         secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0, imp: { method: 'const', val: 1, S: 6.5, bal: false, onUdl: false } };
       const u = pick(ML().analyze(mFM, { vehicles: VEH().build().presets })), Pj = FM.Pj;
@@ -457,7 +463,7 @@
       const preSup = []; for (let i = 0; i < N - 1; i++) if (supIdx.includes(i + 1)) preSup.push((xs[i] + xs[i + 1]) / 2);
       const negX = []; for (let k = 1; k < ns && cont; k++) { const idx = []; region.forEach((r, i) => { if (r === k) idx.push(i); }); if (idx.length) negX.push([xs[idx[0]], xs[idx[idx.length - 1]]]); }
       const segsN = segsOf(sbN), Vt = VEH().build(), pre = Vt.presets, H = pre['HL93-Truck'], F = Vt.fatigue;
-      const base = { spans, E, segs: segsN, stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont,
+      const base = { spans, E, segs: segsN, stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont, ilStatics: !cont,
         scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true, negX };
       const mH = { ...base, axles: H.axles.map(a => [...a]), short: 'HL93-Truck', udl: { ...H.udl }, vK: H.vary.k, vMin: H.vary.min, vMax: H.vary.max, neglect: H.neglect,
         secondary: H.secondary, multi: H.multi.on, mScale: H.multi.scale, mHmin: H.multi.hmin, mFixed: H.multi.fixed, imp: { method: 'const', val: 1 + S.im / 100, S: 6.5, bal: false, onUdl: false } };

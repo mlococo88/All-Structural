@@ -91,7 +91,7 @@ test('Deflection tab: every girder line, its own dead loads; the plate girder\'s
     const mid = [];
     for (let j = 0; j < nb; j++) {
       const r = DU.lineRun(P, j), pg = DU.plateOf(P, j), g = P.girders[pg]; assert.equal(r.pg, pg);
-      const Q = J(P); if (!r.own) Q.girders[pg].line = j;
+      const Q = J(P); if (!r.own) { Q.girders[pg].line = j; if (!M.typeLines(P, pg).includes(j)) Q.girders[pg].beffOv = M.beffOvOf(P, g); }   // BEFF-2 (2026-11-30): the line's own b_eff, the flag as P reads it (ui/deflection.js lineRun)
       const R = AN.analyzeGirder(r.own ? P : Q, pg), mod = AN.moduleOf(r.own ? P : Q, pg);
       assert.equal(js(r.R.camber), js(R.camber), `${nm} G${j + 1}: the engine call`);
       assert.equal(mod.j, j, `${nm} G${j + 1}: loads module line`);
@@ -104,7 +104,9 @@ test('Deflection tab: every girder line, its own dead loads; the plate girder\'s
     assert.ok(Math.abs(mid[0] - mid[1]) > 1e-3, `${nm}: exterior and interior cambers differ`);
     console.log(`  ${nm}: camber span 2 at 0.5L, G1…G${nb}: ${mid.map(v => v.toFixed(3)).join(', ')} in`);
     // SBPR (2026-11-30, engineer decision A): two plate girders, G5 on GE's plates and b_eff 96 in: 1.709 in (was 1.691 in, on G1's b_eff 114 in)
-    assert.equal(mid.map(v => v.toFixed(3)).join(', '), nm === 'built-in' ? '1.691, 1.899, 1.842, 1.899, 1.691' : '1.709, 1.899, 1.842, 1.899, 1.709', `${nm}: camber span 2 at 0.5L`);
+    // BEFF-2 (#1731, merged 2026-12-01): the built-in project's G1 and G5 (no girder type) take their own b_eff 96 in, so 1.709 in there too
+    // (1.691 in with the type's 114 in, Override b_eff ticked)
+    assert.equal(mid.map(v => v.toFixed(3)).join(', '), '1.709, 1.899, 1.842, 1.899, 1.709', `${nm}: camber span 2 at 0.5L`);
     // the report: the camber of every girder
     const B = W.SBDReportData.compute(P, 0, { src: 'analysis' }), Mr = W.SBDReportBuild.model(B, { detail: 'gov' }), D = Mr.sections.find(s => s.id === 'defl');
     const T = D.subs.find(q => q.id === 'all').items.find(it => it.type === 'table'); assert.equal(T.head.length, nb + 2);

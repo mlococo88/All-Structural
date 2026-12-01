@@ -389,9 +389,11 @@ await o.b.close();
     && Array.isArray(P2.types) && P2.types.some(t => t.label === 'Interior S1 (old G2)' && t.lines.join() === '2') && P2.legacy.restored && P2.legacy.restored.cells[0].same === true, 'restored: ' + JSON.stringify(P2.types));
   check(/Restored from the old app's bridge model/.test(await p.textContent('#notices')) && await p.evaluate(() => { const n = document.querySelector('#notices .notice'); return !!n && n.getBoundingClientRect().top >= document.getElementById('tabBar').getBoundingClientRect().bottom - 0.5; }), 'the restore notice shown (inline, below the tab bar, PS-22)');
   while (await p.isVisible('#notices .nClose')) await p.click('#notices .nClose');
-  // the imported design's results: the old inputs computed = the shown values (computeAll of the page on the old inputs)
+  // the imported design's results: the old inputs computed = the shown values (computeAll of the page on the old inputs, with HDC: since
+  // #1724 (HDC, CLAUDE.md §4) DC1 carries the average haunch t_h + Δ_deck/3 in two passes, engine/haunch.js run, which the app applies to
+  // every design; checked 2026-12-01: with HDC off the shown values = computeAll exactly, with it on = run(computeAll) exactly, 113 of 113)
   await p.click('#tabBar [data-otab="flex"]'); await p.waitForTimeout(400);
-  const fv = await p.evaluate(OLD => { const R = computeAll(JSON.parse(JSON.stringify(OLD))), fx = window.PSBOutKit.fx, at = (o, q) => q.split('.').reduce((a, k) => a == null ? a : a[k], o);
+  const fv = await p.evaluate(OLD => { const R = window.PSBHaunch.run(JSON.parse(JSON.stringify(OLD)), i => computeAll(i)), fx = window.PSBOutKit.fx, at = (o, q) => q.split('.').reduce((a, k) => a == null ? a : a[k], o);
     const ev = [...document.querySelectorAll('#out [data-ev]')].filter(e => !/^ps10\./.test(e.dataset.ev)); return { n: ev.length, bad: ev.filter(e => e.textContent !== fx(e.dataset.div ? at(R, e.dataset.ev) / +e.dataset.div : at(R, e.dataset.ev), +e.dataset.d)).map(e => e.dataset.ev).slice(0, 5) }; }, OLD);
   check(fv.n > 20 && !fv.bad.length, 'Flexure tab of the imported design = the old inputs computed ' + JSON.stringify(fv));
   if (args.shots) { await p.click('#inTabs [data-itab="proj"]'); await p.evaluate(() => document.getElementById('lgCard').scrollIntoView({ block: 'start' })); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-2f-import-1400.png') }); }
