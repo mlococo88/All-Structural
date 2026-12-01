@@ -19,6 +19,8 @@ import { test, ROOT } from './harness.mjs';
 
 const PIN = '656cbaca';   // origin/main before the move (the blocks inline)
 const show = f => execFileSync('git', ['show', `${PIN}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+const MOVE = 'ff6b1e0a';   // the move itself (#1744)
+const MOVED = f => execFileSync('git', ['show', `${MOVE}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
 // The changes made to the shared file since the move, each a documented, intended change (fixlog/shared-bridge-suite-boot.md): [now, before].
 // The refactor proofs below run on the file with these put back; the last test checks each change on its own.
 const SINCE = [
@@ -74,7 +76,12 @@ test('the pages: no inline copy left; the shared file loaded once before the par
   const calls = t => [...t.matchAll(/SharedBridgeBoot\.(\w+)\(([^)]*)\)/g)].map(m => m[1] + '(' + m[2] + ')');
   const want = { 'index.html': ['beam()', 'handoff()', 'geometry()', "registry('mct')", 'xfer()', 'project()'], 'lldf.html': ['beam()', "registry('lldf')", 'xfer()', 'project()'] };
   for (const [f, w] of Object.entries(want)) {
-    const html = fs.readFileSync(path.join(ROOT, f), 'utf8'), old = show(f);
+    // The page as the move left it (ff6b1e0a, #1744): later edits of the page's own code (e.g. LLNM 2026-12-01 in lldf.html) are not
+    // part of the move and are checked by their own tests; the calls and the loading order are also checked on the current page below.
+    const now = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.deepEqual(calls(now), w, f + ' (current page)');
+    assert.equal(now.split('<script src="shared/bridge-suite-boot.js"></script>').length, 2, f + ' (current page)');
+    const html = MOVED(f), old = show(f);
     assert.deepEqual(calls(html), w, f);
     const src = '<script src="shared/bridge-suite-boot.js"></script>';
     assert.equal(html.split(src).length, 2, f); assert.ok(html.indexOf(src) < html.indexOf('SharedBridgeBoot.'), f);
