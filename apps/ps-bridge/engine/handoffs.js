@@ -194,8 +194,8 @@
   function lldfResolve(inp, raw, dbeam) {
     if (!raw) return { why: 'No distribution-factor results found.\n\nOpen the LL & DL Distribution app, compute the factors, and click "Send DFs to Design Apps" — then pull here.' };
     let d; try { d = JSON.parse(raw); } catch (e) { return { why: 'Could not read LLDF data: ' + (e && e.message || e) }; }
-    if ((d.schemaVersion || 1) > 1) return { why: 'LL & DL Distribution data is v' + d.schemaVersion + '; this app supports v1. Update PS-Beam.' };
-    if (d.perFootStrip === true) return { why: 'The published distribution factors are for a cast-in-place slab: they are per 1-ft strip of slab width (AASHTO LRFD 4.6.2.3), not per girder. PS-Beam needs girder factors, so nothing was applied.\n\nRecompute in LL & DL Distribution with the girder cross-section type, then send again.' };
+    if ((d.schemaVersion || 1) > 1) return { why: 'LL & DL Distribution data is v' + d.schemaVersion + '; this app supports v1. Update Prestressed Bridge Design.' };
+    if (d.perFootStrip === true) return { why: 'The published distribution factors are for a cast-in-place slab: they are per 1-ft strip of slab width (AASHTO LRFD 4.6.2.3), not per girder. Prestressed Bridge Design needs girder factors, so nothing was applied.\n\nRecompute in LL & DL Distribution with the girder cross-section type, then send again.' };
     const want = (inp.loads.pos === 'exterior') ? 'exterior' : 'interior';
     const bkey = dbeam ? String(dbeam.index) : null;
     const byB = d.governing && d.governing.byBeam, byBn = d.governingNeg && d.governingNeg.byBeam;
@@ -226,7 +226,7 @@
   function dlResolve(raw) {
     if (!raw) return { why: 'No dead-load distribution found.\n\nOpen the LL & DL Distribution app, run the dead-load distribution and send its dead loads (DC2 / DW) — then pull here.' };
     let d; try { d = JSON.parse(raw); } catch (e) { return { why: 'Could not read dead-load data: ' + (e && e.message || e) }; }
-    if ((d.schemaVersion || 1) > 1) return { why: 'LL & DL dead-load data is v' + d.schemaVersion + '; this app supports v1. Update PS-Beam.' };
+    if ((d.schemaVersion || 1) > 1) return { why: 'LL & DL dead-load data is v' + d.schemaVersion + '; this app supports v1. Update Prestressed Bridge Design.' };
     const by = {}; (d.cases || []).forEach(function (c) { by[c.key] = +c.udl || 0; });
     if (by.DC2 == null && by.DW == null) return { why: 'The published dead-load cases contain no DC2 or DW.' };
     const b = d.beam || {};

@@ -10282,3 +10282,13 @@ Camber tolerance (± % of the predicted camber, a Settings input): the follow-up
 - **Saved data (§5):** none. **Governing provision:** none (test only; no formula, factor, unit or reference).
 - **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-unlink-links (PSLINK) — messages name the app "Prestressed Bridge Design", not "PS-Beam"; the reactions-sent note names the Substructure button as it is now   [display only]
+- **Why:** engineer, 2026-12-01: "The ps girder app is totally obsolete at this point so I don't want to further develop it and want to remove links to it." (the old single-file PS app, PS-Beam / PS-Girder, and ST-Girder). Display and navigation only; no key, saved-data format, payload, hand-off id or computed result changed (CLAUDE.md §4 and §5 do not apply).
+- **Where / Before → After (one line each; engine/pbd-*.js not touched):**
+  - `engine/handoffs.js` lldfResolve, anchor `'LL & DL Distribution data is v'`: `… this app supports v1. Update PS-Beam.` → `… Update Prestressed Bridge Design.`; same function, anchor `d.perFootStrip === true`: `PS-Beam needs girder factors, so nothing was applied.` → `Prestressed Bridge Design needs girder factors, so nothing was applied.`;
+  - `engine/handoffs.js` dlResolve, anchor `'LL & DL dead-load data is v'`: `Update PS-Beam.` → `Update Prestressed Bridge Design.`;
+  - `ui/handoffs.js` reactions send, anchor `'Reactions sent to Substructure Loading (unfactored, kip, one girder line)`: `In Bridge Substructure Loading, Reactions tab, click "Pull from PS-Beam".` → `In Bridge Substructure Loading, Project tab, Hand-offs card, click "Pull from Prestressed Bridge Design / GirderDetail".` (the button's name and place there since HOC, 2026-11-10, and this PR).
+- Payload `producer` "PS-Beam", SR id `psbeam`, keys and schemas unchanged (HANDOFF.md §4.16).
+- **Check case:** an LL & DL payload of `schemaVersion: 2`: before the refusal reads "… this app supports v1. Update PS-Beam."; after "… Update Prestressed Bridge Design."; nothing applied, before and after.
+- **How verified:** `tests/engine/psbridge-handoffs.test.mjs` (the old page's refusal texts compared with these two phrases replaced, `PSLINK`); smoke ps-bridge-handoffs.
