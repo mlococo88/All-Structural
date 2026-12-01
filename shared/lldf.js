@@ -9,6 +9,10 @@
        lldf.html never sets it, so its results are unchanged;
      - an option p.pedLane (PEDM, 2026-11-26: the pedestrian load counted as a loaded lane for m in the lever rule and the rigid
        cross-section), used by apps/steel-bridge (RIDOT two-case check); lldf.html never sets it, so its results are unchanged.
+       (LLOW 2026-12-01: lldf.html now sets it too, for owner RIDOT, case 2, on the girders that take the pedestrian load; ported from #1730.)
+     - LLKG (2026-12-01): an optional p.kgSimpleType ('a' | 'e' | 'k') picks the Table 4.6.2.2.1-3 column with p.kgSimple (lldf.html's
+       "Simplified" K_g basis); absent (apps/steel-bridge never sets it) = type (a), so the steel app's results are unchanged. With it,
+       K_g itself is not needed (no section): inputErrors does not ask for it and the beam-slab skew factors run without it.
    Results are bit-identical to the page's before the move (hash harness, fixlog/shared-lldf.md).
 
    Units: spans, spacings, overhangs, traffic-face offsets, d_e ft; t_s, depth, e_g, b in; I, J, K_g in^4; A in^2; skew degrees.
@@ -160,10 +164,11 @@ function skewFactors(p,geo,Kg){
     const scfV=1.0+(12.0*p.L/(90.0*p.depth))*Math.sqrt(Math.max(0,tanV));
     return {active:true,scfM,scfV,thU,th,tan,thV,thVU,tanV,kind:"box"};
   }
-  if(BEAM_SLAB.has(p.type)&&Kg){
+  if(BEAM_SLAB.has(p.type)&&(Kg||(p.kgSimple&&p.kgSimpleType))){
     let scfM=1,c1=0;
-    if(thU>=30){ c1=0.25*(p.kgSimple?KG_SIMPLE.c1:Math.pow(Kg/(12*p.L*Math.pow(p.ts,3)),0.25))*Math.pow(geo.Savg/p.L,0.5); scfM=1-c1*Math.pow(tan,1.5); }
-    const scfV=1+0.20*(p.kgSimple?KG_SIMPLE.v:Math.pow(12*p.L*Math.pow(p.ts,3)/Kg,0.3))*tanV;
+    const KS=kgSimpleOf(p);
+    if(thU>=30){ c1=0.25*(p.kgSimple?KS.c1:Math.pow(Kg/(12*p.L*Math.pow(p.ts,3)),0.25))*Math.pow(geo.Savg/p.L,0.5); scfM=1-c1*Math.pow(tan,1.5); }
+    const scfV=1+0.20*(p.kgSimple?KS.v:Math.pow(12*p.L*Math.pow(p.ts,3)/Kg,0.3))*tanV;
     return {active:true,scfM,scfV,c1,thU,th,tan,thV,thVU,tanV,kind:"beamslab"};
   }
   if(p.type==="bc"||p.type==="d"){
@@ -183,7 +188,7 @@ function boxDF(p,geo){
     shr2:Math.pow(b/156,0.4)*Math.pow(b/(12.0*L),0.1)*Math.pow(IJ,0.05)*Math.max(b/48,1.0)};
 }
 function empiricalInterior(Kg,L,ts,S,simple){
-  const kterm=simple?KG_SIMPLE.m:Math.pow(Kg/(12*L*Math.pow(ts,3)),0.1);
+  const kterm=simple?(typeof simple==="string"&&KG_SIMPLE_BY[simple]?KG_SIMPLE_BY[simple]:KG_SIMPLE).m:Math.pow(Kg/(12*L*Math.pow(ts,3)),0.1);
   return {kterm,
     mom1:0.06+Math.pow(S/14,0.4)*Math.pow(S/L,0.3)*kterm,
     mom2:0.075+Math.pow(S/9.5,0.6)*Math.pow(S/L,0.2)*kterm,
@@ -278,7 +283,7 @@ function memberDF0(p,geo,Kg,skew,j){
   const fat=(one)=>typeof one==="number"?one/1.2:null;   // fatigue: strip MPF=1.2 from one-lane value (C3.6.1.1.2)
 
   if(BEAM_SLAB.has(p.type)){
-    const emp=empiricalInterior(Kg,p.L,p.ts,S,p.kgSimple);
+    const emp=empiricalInterior(Kg,p.L,p.ts,S,p.kgSimple?(p.kgSimpleType||true):false);
     const n3=(p.Nb===3);
     /* Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1 apply only for 3.5 ≤ S ≤ 16.0 ft. Beyond 16 ft the
        approximate equations are not valid and the lever rule is used instead — the same
@@ -420,7 +425,7 @@ function inputErrors(p){
   (p.spacings||[]).forEach((S,i)=>{ if(bad(S)) e.push(`Beam spacing Beam ${i+1} → Beam ${i+2} is blank, zero or negative — enter a spacing > 0 ft.`); });
   if(BEAM_SLAB.has(p.type)){
     if(bad(p.ts)) e.push("Slab thickness t_s is blank, zero or negative — enter t_s > 0 in.");
-    if(bad(p.n*(p.I+p.A*p.eg*p.eg))) e.push("K_g = n(I + A·e_g²) is zero or negative — check n, I, A and e_g.");
+    if(!(p.kgSimple&&p.kgSimpleType)&&bad(p.n*(p.I+p.A*p.eg*p.eg))) e.push("K_g = n(I + A·e_g²) is zero or negative — check n, I, A and e_g.");
   }
   if((p.type==="bc"||p.type==="d"||(BOX.has(p.type)&&(p.skew>0||p.skewV>0)))&&bad(p.depth)) e.push("Beam depth d is blank, zero or negative — enter d > 0 in.");
   if(BOX.has(p.type)){
@@ -442,6 +447,10 @@ function computeBridge(p){
 }
 
 const KG_SIMPLE={m:1.02,c1:1.03,v:0.97};   // Table 4.6.2.2.1-3, type (a): (Kg/12Lts³)^0.1, (Kg/12Lts³)^0.25, (12Lts³/Kg)^0.3
+/* LLKG (2026-12-01): every beam-slab column of Table 4.6.2.2.1-3 (AASHTO LRFD 10th Ed.; used with the Owner's concurrence, Art. 4.6.2.2.1):
+   (a) 1.02 / 1.03 / 0.97, (e) 1.05 / 1.07 / 0.93, (k) 1.09 / 1.15 / 0.85. */
+const KG_SIMPLE_BY={a:KG_SIMPLE,e:{m:1.05,c1:1.07,v:0.93},k:{m:1.09,c1:1.15,v:0.85}};
+function kgSimpleOf(p){ return (p&&p.kgSimpleType&&KG_SIMPLE_BY[p.kgSimpleType])||KG_SIMPLE; }
 
 /* ---------- worked steps (SharedLLDF.steps) ----------
    Moved 2026-11-01 from apps/steel-bridge/engine/lldf.js (fixlog/shared-lldf.md, LLST), so that the Steel Bridge app and lldf.html's
@@ -479,7 +488,7 @@ const STEPS=(function(){
     w.add({ id: 'sumX2', label: 'Sum of the squared girder offsets from the girder-group centroid', sym: '\\sum x^{2}', eq: '\\sum (x_{i} - \\bar{x})^{2}', sub: geo.xrel.map(x => `(${n2(x)})^{2}`).join(' + '), value: geo.sumX2, unit: 'ft^{2}', d: 2, ref: `${ED} Eq. C4.6.2.2.2d-1` });
   }
   function skew(w, p, sk, Kg) {
-    const kt = p.simple ? `${KG_SIMPLE.c1}` : `\\left(\\frac{${g0(Kg)}}{12(${n2(p.L)})(${n2(p.ts)})^{3}}\\right)^{0.25}`;
+    const kt = p.simple ? `${(KG_SIMPLE_BY[p.simpleType] || KG_SIMPLE).c1}` : `\\left(\\frac{${g0(Kg)}}{12(${n2(p.L)})(${n2(p.ts)})^{3}}\\right)^{0.25}`;
     if (sk.noRed) w.add({ id: 'noRed', label: p.pier ? 'An adjacent span\'s support lines differ by more than 10°: no moment skew reduction for this pier region' : 'Support lines of this span differ by more than 10°: no moment skew reduction', sym: '|\\theta_{A} - \\theta_{B}|', eq: '', sub: '', value: sk.dTh, unit: 'deg', d: 2, ref: `${ED} Art. 4.6.2.2.2e`,
       note: `The smaller skew θ = ${n2(sk.thMin)}° is not used for the moment (engineer's decisions 2026-10-29: per span; a pier region if either adjacent span differs).` });
     if (Math.min(sk.thM, 60) >= 30) {
@@ -487,12 +496,12 @@ const STEPS=(function(){
       w.add({ id: 'scfM', label: 'Skew reduction factor for moment', sym: 'r_{M}', eq: '1 - c_{1}(\\tan\\theta)^{1.5}', sub: `1 - ${n4(sk.c1)}(\\tan ${n2(Math.min(sk.thM, 60))}^{\\circ})^{1.5}`, value: sk.scfM, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1`, note: sk.thM > 60 ? 'θ > 60°: θ = 60° used.' : '' });
     } else w.add({ id: 'scfM', label: 'Skew reduction factor for moment', sym: 'r_{M}', eq: '1.0', sub: '', value: sk.scfM, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1`, note: sk.noRed ? 'No reduction (Art. 4.6.2.2.2e).' : `θ = ${n2(sk.thM)}° < 30°: no reduction.` });
     if (Math.min(sk.thV, 60) > 0) {
-      const vt = p.simple ? `${KG_SIMPLE.v}` : `\\left(\\frac{12(${n2(p.L)})(${n2(p.ts)})^{3}}{${g0(Kg)}}\\right)^{0.3}`;
+      const vt = p.simple ? `${(KG_SIMPLE_BY[p.simpleType] || KG_SIMPLE).v}` : `\\left(\\frac{12(${n2(p.L)})(${n2(p.ts)})^{3}}{${g0(Kg)}}\\right)^{0.3}`;
       w.add({ id: 'scfV', label: 'Skew correction factor for shear (obtuse corner)', sym: 'r_{V}', eq: '1 + 0.20\\left(\\frac{12Lt_{s}^{3}}{K_{g}}\\right)^{0.3}\\tan\\theta', sub: `1 + 0.20${vt}\\tan ${n2(Math.min(sk.thV, 60))}^{\\circ}`, value: sk.scfV, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.3c-1` });
     } else w.add({ id: 'scfV', label: 'Skew correction factor for shear', sym: 'r_{V}', eq: '1.0', sub: '', value: sk.scfV, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.3c-1`, note: 'No skew.' });
   }
   function emp(w, e, S, L, ts, Kg, simple) {
-    w.add({ id: 'kterm', label: 'Stiffness term', sym: '\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.1}', eq: simple ? '1.02\\ \\text{(Table 4.6.2.2.1-3)}' : '', sub: simple ? '' : `\\left(\\frac{${g0(Kg)}}{12(${n2(L)})(${n2(ts)})^{3}}\\right)^{0.1}`, value: e.kterm, unit: '', d: 4, ref: simple ? `${ED} Table 4.6.2.2.1-3` : `${ED} Table 4.6.2.2.2b-1` });
+    w.add({ id: 'kterm', label: 'Stiffness term', sym: '\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.1}', eq: simple ? `${(KG_SIMPLE_BY[simple] || KG_SIMPLE).m}\\ \\text{(Table 4.6.2.2.1-3)}` : '', sub: simple ? '' : `\\left(\\frac{${g0(Kg)}}{12(${n2(L)})(${n2(ts)})^{3}}\\right)^{0.1}`, value: e.kterm, unit: '', d: 4, ref: simple ? `${ED} Table 4.6.2.2.1-3` : `${ED} Table 4.6.2.2.2b-1` });
     w.add({ id: 'mom1', label: 'Interior moment equation, one lane loaded', sym: 'g_{M,1}', eq: '0.06 + \\left(\\frac{S}{14}\\right)^{0.4}\\left(\\frac{S}{L}\\right)^{0.3}\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.1}', sub: `0.06 + \\left(\\frac{${n3(S)}}{14}\\right)^{0.4}\\left(\\frac{${n3(S)}}{${n2(L)}}\\right)^{0.3}(${n4(e.kterm)})`, value: e.mom1, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2b-1` });
     w.add({ id: 'mom2', label: 'Interior moment equation, two or more lanes loaded', sym: 'g_{M,2}', eq: '0.075 + \\left(\\frac{S}{9.5}\\right)^{0.6}\\left(\\frac{S}{L}\\right)^{0.2}\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.1}', sub: `0.075 + \\left(\\frac{${n3(S)}}{9.5}\\right)^{0.6}\\left(\\frac{${n3(S)}}{${n2(L)}}\\right)^{0.2}(${n4(e.kterm)})`, value: e.mom2, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2b-1` });
     w.add({ id: 'shr1', label: 'Interior shear equation, one lane loaded', sym: 'g_{V,1}', eq: '0.36 + \\frac{S}{25}', sub: `0.36 + \\frac{${n3(S)}}{25}`, value: e.shr1, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.3a-1` });
@@ -512,7 +521,7 @@ const STEPS=(function(){
   }
   function member(q, geo, Kg, sk, j, w, opt) {
     const md = memberDF(q, geo, Kg, sk, j), type = md.type, S = md.S, label = ((opt && opt.prefix) || 'G') + (j + 1), e = md.emp, n3b = q.Nb === 3, tooWide = !!md.tooWide;
-    if (w) { w.add({ id: 'S', label: type === 'int' ? 'Girder spacing (average of the two adjacent bays)' : 'Girder spacing (the adjacent bay)', sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 }); emp(w, e, S, q.L, q.ts, Kg, q.kgSimple); }
+    if (w) { w.add({ id: 'S', label: type === 'int' ? 'Girder spacing (average of the two adjacent bays)' : 'Girder spacing (the adjacent bay)', sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 }); emp(w, e, S, q.L, q.ts, Kg, q.kgSimple ? (q.kgSimpleType || true) : false); }
     if (type === 'int') {
       const lv = md.lvUsed || md.n3info, alt = lv ? { l1: withC(q, geo, j, lv.lv1), l2: withC(q, geo, j, lv.lv2), why: tooWide ? 'S > 16 ft: lever rule' : 'N_b = 3: moment lesser of equation and lever rule; shear by lever rule' } : null;
       let mom1 = e.mom1, mom2 = e.mom2, shr1 = e.shr1, shr2 = e.shr2;   // the factors before the skew factors (as memberDF forms them)
@@ -688,7 +697,7 @@ const STEPS=(function(){
   return { ED, geometry, skew, emp, lever, rigid, member, withC, other };
 })();
 
-window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,designL,spreadDF,multicellDF,geometry,
+window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
   memberType,memberSpacing,girderU,skewFactors,boxDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
   rigidMethod,memberDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();
