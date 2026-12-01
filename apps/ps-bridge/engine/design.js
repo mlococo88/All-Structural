@@ -185,6 +185,9 @@
     // LL-O (§4, only with a distribution option of the Cross-section tab on: P.xs.lldf.skewV 'ext' or extMin true, engine/lldf-opt.js): the
     // options and, for an exterior line, the largest interior girder spacing; both off (every project saved before): no inputs.lldf
     const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;
+    // LV-3 (§4, only with three girders or a spacing above 16 ft, engine/lldf-lever.js): the bridge's bays, overhangs and traffic faces for
+    // the lever rule; any other girder (every in-range bridge): no inputs.lever (inputs as before)
+    const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;
     // RSW (§4, 2026-12-01; engine/ridotsw.js): owner RIDOT with a mountable sidewalk wider than its deck edge face, on an exterior line or a
     // line with a pedestrian load: the two live-load cases of RIDOT BDM 3.4.1.1.1 (inputs.ridotSW) and the inputs of case 1 (d_e,1, N_L,1 from
     // its roadway); every other girder (and every other owner): nothing added, the inputs as before

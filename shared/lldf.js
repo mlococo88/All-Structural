@@ -9,6 +9,7 @@
        lldf.html never sets it, so its results are unchanged;
      - an option p.pedLane (PEDM, 2026-11-26: the pedestrian load counted as a loaded lane for m in the lever rule and the rigid
        cross-section), used by apps/steel-bridge (RIDOT two-case check); lldf.html never sets it, so its results are unchanged.
+       (LLOW 2026-12-01: lldf.html now sets it too, for owner RIDOT, case 2, on the girders that take the pedestrian load; ported from #1730.)
      - LLKG (2026-12-01): an optional p.kgSimpleType ('a' | 'e' | 'k') picks the Table 4.6.2.2.1-3 column with p.kgSimple (lldf.html's
        "Simplified" K_g basis); absent (apps/steel-bridge never sets it) = type (a), so the steel app's results are unchanged. With it,
        K_g itself is not needed (no section): inputErrors does not ask for it and the beam-slab skew factors run without it.

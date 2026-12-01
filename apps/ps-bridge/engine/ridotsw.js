@@ -63,9 +63,11 @@
     return out;
   }
   /* apply(o): the engine inputs take case 1 (d_e,1 on an exterior line, N_L,1); none when not worked */
-  function apply(o) { const q = o && o.ridotSW; if (!q || q.na) return o; o.loads = Object.assign({}, o.loads, { NL: q.NL1 }, q.ext ? { de: q.de1 } : {}); return o; }
+  function apply(o) { const q = o && o.ridotSW; if (!q || q.na) return o; o.loads = Object.assign({}, o.loads, { NL: q.NL1 }, q.ext ? { de: q.de1 } : {});
+    if (o.lever) { q.leverBase = { rL: o.lever.rL, rR: o.lever.rR }; o.lever = Object.assign({}, o.lever, { rL: q.r1.L, rR: q.r1.R }); }   // LV-3's lever rule on case 1's faces
+    return o; }
   /* revert(o): imported demands (engine/design.js withDemands): not worked; the inputs as before (the base d_e and the entered N_L) */
-  function revert(o) { const q = o && o.ridotSW; if (!q || q.na) return o; o.loads = Object.assign({}, o.loads, { NL: q.NLin }, q.ext ? { de: q.deBase } : {}); o.ridotSW = Object.assign({}, q, { na: 'ext' }); return o; }
+  function revert(o) { const q = o && o.ridotSW; if (!q || q.na) return o; o.loads = Object.assign({}, o.loads, { NL: q.NLin }, q.ext ? { de: q.deBase } : {}); if (o.lever && q.leverBase) o.lever = Object.assign({}, o.lever, q.leverBase); o.ridotSW = Object.assign({}, q, { na: 'ext' }); return o; }
   const NA = { ll: 'the live load is entered (Loads tab)', df: 'the distribution factors are entered (Loads tab)', ext: 'the demands are imported (a MIDAS file or a custom table)' };
   const naText = q => `${CITE}: the two live-load cases with the mountable sidewalk are not worked for this girder because ${NA[q.na] || q.na}; the live load is used as entered, with the pedestrian load where the line takes one. Check the two cases by hand (case 1: lanes over the sidewalk, no pedestrian load; case 2: curb-to-curb lanes with the pedestrian load).`;
 
@@ -86,10 +88,11 @@
     if (df && df.ext && df.nx && df.nx.ext) return pedNext(df);   // NX-1: a NEXT F's exterior stem (lever rule, rigid section: m explicit)
     if (!df || !df.ext || df.isNext || df.fg) return df;
     const de = +inp.loads.de || 0, R1 = df.lever / 1.2, lev = 1.0 * R1, L = lines(inp), rg = rigidPed(L.x, L.g, de, inp.loads.NL);
-    const dfmRaw = Math.max(df.eM * df.m2, lev, rg.R), dfvRaw = Math.max(df.eV * df.v2, lev, rg.R);
+    const tM = df.lv ? df.lv.tM : df.eM * df.m2, tV = df.lv ? df.lv.tV : df.eV * df.v2;   // LV-3 (N_b = 3, S > 16 ft): its two-or-more-lanes term (the shared lever rule, with the pedestrian lane: inputs.lever.pedLane), as engine/rigid.js
+    const dfmRaw = Math.max(tM, lev, rg.R), dfvRaw = Math.max(tV, lev, rg.R);
     let dfm = dfmRaw * df.skM, dfv = dfvRaw * df.skV; const o = df.opt, pol = {};
     if (o && o.extMin && o.int) { if (o.int.dfm > dfm) { dfm = o.int.dfm; pol.M = true; } if (o.int.dfv > dfv) { dfv = o.int.dfv; pol.V = true; } }   // LL-O (a): not less than the interior girder
-    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm, dfv, ped: { R1, lever: lev, rigid: rg.R, rigidNL: rg.NL, trials: rg.trials, Xext: rg.Xext, sumX2: rg.sumX2, Nb: rg.Nb, pol, base: { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv } } });
+    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm, dfv, ped: { tM, tV, R1, lever: lev, rigid: rg.R, rigidNL: rg.NL, trials: rg.trials, Xext: rg.Xext, sumX2: rg.sumX2, Nb: rg.Nb, pol, base: { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv } } });
   }
   /* pedNext(df) (a NEXT F exterior beam, engine/lldf-next.js NX-1: g_beam = g_ext,stem + g_int,stem): the exterior stem's lever rule (one lane
      + PL: m = 1.00, R0 the stem's reaction) and rigid section over the 2 N_b stems (n lanes + PL: m of n + 1, NX-1's e and Σx²) with the
@@ -105,9 +108,10 @@
   const fatOf = d => (d.ext ? Math.max(d.lever, d.rigid1 || 0) : d.m1);   // the engine's dfFatAuto (pbd-compute.js), before ÷ 1.2
   /* cases(c, sw): engine/pl.js channels(): the factors of case 2 for the run's computeAll (c: { inp, g, cp, dfm, dfv }) */
   function cases(c, sw) {
-    const i2 = Object.assign({}, c.inp, { loads: Object.assign({}, c.inp.loads, { de: sw.de2, NL: sw.NL2 }) }); delete i2.pl; delete i2.swEnv;
-    const d2u = W.distFactors(i2, c.g, c.cp), d2 = sw.ped ? pedAdjust(d2u, i2) : d2u;
-    const pick = d => ({ dfm: d.dfm, dfv: d.dfv, dfmRaw: d.dfmRaw, dfvRaw: d.dfvRaw, skM: d.skM, skV: d.skV, ext: !!d.ext, isNext: !!d.isNext, fg: !!d.fg, lever: d.lever, rigid: d.rigid, rigidNL: d.rigidNL, rigid1: d.rigid1, eM: d.eM, eV: d.eV, m2: d.m2, v2: d.v2, ...(d.ped ? { ped: d.ped } : {}), ...(d.opt && d.opt.int ? { int: { dfm: d.opt.int.dfm, dfv: d.opt.int.dfv } } : {}) });
+    const i2 = Object.assign({}, c.inp, { loads: Object.assign({}, c.inp.loads, { de: sw.de2, NL: sw.NL2 }) }, sw.lever2 ? { lever: sw.lever2 } : {}); delete i2.pl; delete i2.swEnv;
+    const i2p = sw.ped && i2.lever ? Object.assign({}, i2, { lever: Object.assign({}, i2.lever, { pedLane: true }) }) : i2;   // LV-3: the shared lever rule with the pedestrian lane (m of N + 1)
+    const d2u = W.distFactors(i2, c.g, c.cp), d2p = i2p === i2 ? d2u : W.distFactors(i2p, c.g, c.cp), d2 = sw.ped ? pedAdjust(d2p, i2p) : d2u;
+    const pick = d => ({ dfm: d.dfm, dfv: d.dfv, dfmRaw: d.dfmRaw, dfvRaw: d.dfvRaw, skM: d.skM, skV: d.skV, ext: !!d.ext, isNext: !!d.isNext, fg: !!d.fg, lever: d.lever, rigid: d.rigid, rigidNL: d.rigidNL, rigid1: d.rigid1, eM: d.eM, eV: d.eV, m2: d.m2, v2: d.v2, ...(d.ped ? { ped: d.ped } : {}), ...(d.opt && d.opt.int ? { int: { dfm: d.opt.int.dfm, dfv: d.opt.int.dfv } } : {}), ...(d.lv ? { lv: { rule: d.lv.rule, tM: d.lv.tM, tV: d.lv.tV, ext: d.lv.ext } } : {}) });
     return { de2: sw.de2, NL2: sw.NL2, ped: !!sw.ped, dfm1: c.dfm, dfv1: c.dfv, d2: pick(d2), dfm2: d2.dfm, dfv2: d2.dfv, rM: c.dfm > 0 ? d2.dfm / c.dfm : 1, rV: c.dfv > 0 ? d2.dfv / c.dfv : 1,
       fat1: fatOf(c.df), fat2u: fatOf(d2u), dfm2u: d2u.dfm, fatM: +c.inp.loads.fatM > 0 ? +c.inp.loads.fatM : 0 };
   }
@@ -117,7 +121,8 @@
     const q = inp && inp.ridotSW; if (!q) return inner(inp);
     const base = Object.assign({}, inp); delete base.ridotSW;
     if (q.na) { const R = inner(base); if (R && !R.error && Array.isArray(R.warns)) { R.warns.push(naText(q)); R.swNA = { na: q.na, text: naText(q) }; } return R; }
-    const env = Object.assign({}, base, { swEnv: { de2: q.ext ? q.de2 : +base.loads.de, NL2: q.NL2, ped: !!q.ped } });
+    const lever2 = base.lever ? Object.assign({}, base.lever, { rL: q.r2.L, rR: q.r2.R }) : null;   // LV-3: the lever rule on case 2's faces
+    const env = Object.assign({}, base, { swEnv: { de2: q.ext ? q.de2 : +base.loads.de, NL2: q.NL2, ped: !!q.ped, ...(lever2 ? { lever2 } : {}) } });
     const R = inner(env); if (!R || R.error || !R.swCases) return R;
     const i1 = Object.assign({}, base); delete i1.pl;
     const R1 = inner(i1);
@@ -133,7 +138,7 @@
     const fat2 = !C.fatM && C.fat2u > C.fat1 + 1e-12, def2 = C.dfm2u > C.dfm1 + 1e-12;
     C.fatCase = fat2 ? 2 : 1; C.defCase = def2 ? 2 : 1;
     if (fat2 || def2) {
-      const i2 = Object.assign({}, base, { loads: Object.assign({}, base.loads, { de: env.swEnv.de2, NL: q.NL2 }) }); delete i2.pl;
+      const i2 = Object.assign({}, base, { loads: Object.assign({}, base.loads, { de: env.swEnv.de2, NL: q.NL2 }) }, lever2 ? { lever: lever2 } : {}); delete i2.pl;
       const R2 = inner(i2);
       if (R2 && !R2.error) {
         const swap = re => { R.checks = R.checks.map(ck => (re.test(ck.n) ? (R2.checks.find(z => z.n === ck.n) || ck) : ck)); };
@@ -179,6 +184,8 @@
       add({ id: 'sw.dfm2', label: 'Case 2: moment distribution factor', sym: 'DF_{M,2}', eq: d.int && d.int.dfm > d.skM * d.dfmRaw + 1e-12 ? '\\max(r_{M}g_{M,2},\\ DF_{M,int})' : 'r_{M}\\,g_{M,2}', sub: d.int && d.int.dfm > d.skM * d.dfmRaw + 1e-12 ? `\\max(${f4(d.skM * d.dfmRaw)}, ${f4(d.int.dfm)})` : `${f4(d.skM)}(${f4(d.dfmRaw)})`, value: C.dfm2, unit: 'lanes', d: 4, ref: `${A10}Art. 4.6.2.2.2e` }, d.int ? Math.max(d.skM * d.dfmRaw, d.int.dfm) : d.skM * d.dfmRaw);
       add({ id: 'sw.dfv2', label: 'Case 2: shear distribution factor', sym: 'DF_{V,2}', eq: d.int && d.int.dfv > d.skV * d.dfvRaw + 1e-12 ? '\\max(c_{V}g_{V,2},\\ DF_{V,int})' : 'c_{V}\\,g_{V,2}', sub: d.int && d.int.dfv > d.skV * d.dfvRaw + 1e-12 ? `\\max(${f4(d.skV * d.dfvRaw)}, ${f4(d.int.dfv)})` : `${f4(d.skV)}(${f4(d.dfvRaw)})`, value: C.dfv2, unit: 'lanes', d: 4, ref: `${A10}Art. 4.6.2.2.3c` }, d.int ? Math.max(d.skV * d.dfvRaw, d.int.dfv) : d.skV * d.dfvRaw);
     } else if (d.ext && !d.isNext && !d.fg) {
+      const tM = d.lv ? d.lv.tM : d.eM * d.m2, tV = d.lv ? d.lv.tV : d.eV * d.v2, tMs = d.lv ? 'g_{M,2+}' : 'e_{M}g_{M2}', tVs = d.lv ? 'g_{V,2+}' : 'e_{V}g_{V2}';   // LV-3: the lever rule's two-or-more-lanes term
+      if (d.lv) add({ id: 'sw.lv2', label: `Case 2: two-or-more-lanes term by the lever rule (LV-3, ${d.lv.rule}) on case 2's faces${d.ped ? ', the pedestrian load a loaded lane for m (shared lever rule, m of N + 1)' : ''}`, sym: 'g_{M,2+}', value: tM, unit: '', d: 4, ref: `${A10}Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1; RIDOT BDM 3.4.1.1.2`, note: `Moment ${f4(tM)}, shear ${f4(tV)}; worked as §ld.lv.* with r_L = ${f2(C.r2.L)} ft, r_R = ${f2(C.r2.R)} ft.` });
       add({ id: 'sw.eM2', label: 'Case 2: exterior moment factor from the interior two-lane equation (m built in, not changed)', sym: 'e_{M,2}\\,g_{M2}', eq: '\\left(0.77 + \\frac{d_{e,2}}{9.1}\\right)g_{M2}', sub: `\\left(0.77 + \\frac{${f3(C.de[1])}}{9.1}\\right)(${f4(d.m2)})`, value: d.eM * d.m2, unit: '', d: 4, ref: `${A10}Table 4.6.2.2.2d-1; RIDOT BDM 3.4.1.1.2` }, (0.77 + C.de[1] / 9.1) * d.m2);
       if (d.ped) {
         const p = d.ped, t = p.trials.find(z => z.n === p.rigidNL) || p.trials[0];
@@ -188,12 +195,12 @@
           note: 'One vehicle lane and the pedestrian load: two loaded lanes, m = 1.00 (in place of 1.20 for one lane). The pedestrian load itself is added as w_PL (no m: RIDOT 3.4.1.2 applies to HL-93 only).' }, p.R1);
         add({ id: 'sw.rig', label: `Case 2: rigid cross-section with the pedestrian load as one more loaded lane (governing: ${p.rigidNL} vehicle lane${p.rigidNL > 1 ? 's' : ''})`, sym: 'g_{rigid,2}', eq: 'm(n + 1)\\left(\\frac{n}{N_{b}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)', sub: `${n(t.m, 2)}\\left(\\frac{${t.n}}{${p.Nb}} + \\frac{${f3(p.Xext)}(${f3(t.sumE)})}{${f2(p.sumX2)}}\\right)`, value: p.rigid, unit: '', d: 4, ref: `${A10}Eq. C4.6.2.2.2d-1; RIDOT BDM 3.4.1.1.2`,
           note: `Trials n = 1 to N_L,2 = ${C.NL[1]}: ${p.trials.map(z => `n = ${z.n}: m = ${n(z.m, 2)}, g = ${f4(z.r)}`).join('; ')}. e = X_ext + d_e,2 − 5 − 12 j ft.` }, t.m * (t.n / p.Nb + p.Xext * t.sumE / p.sumX2));
-        add({ id: 'sw.gM2', label: 'Case 2: exterior moment factor before skew', sym: 'g_{M,2}', eq: '\\max(e_{M}g_{M2},\\ g_{lever,2},\\ g_{rigid,2})', sub: `\\max(${f4(d.eM * d.m2)}, ${f4(p.lever)}, ${f4(p.rigid)})`, value: d.dfmRaw, unit: '', d: 4 }, Math.max(d.eM * d.m2, p.lever, p.rigid));
-        add({ id: 'sw.gV2', label: 'Case 2: exterior shear factor before skew', sym: 'g_{V,2}', eq: '\\max(e_{V}g_{V2},\\ g_{lever,2},\\ g_{rigid,2})', sub: `\\max(${f4(d.eV * d.v2)}, ${f4(p.lever)}, ${f4(p.rigid)})`, value: d.dfvRaw, unit: '', d: 4, ref: `${A10}Table 4.6.2.2.3b-1`,
-          note: `e_V = 0.6 + d_e,2/10 = ${f4(d.eV)}.` }, Math.max(d.eV * d.v2, p.lever, p.rigid));
+        add({ id: 'sw.gM2', label: 'Case 2: exterior moment factor before skew', sym: 'g_{M,2}', eq: `\\max(${tMs},\\ g_{lever,2},\\ g_{rigid,2})`, sub: `\\max(${f4(tM)}, ${f4(p.lever)}, ${f4(p.rigid)})`, value: d.dfmRaw, unit: '', d: 4 }, Math.max(tM, p.lever, p.rigid));
+        add({ id: 'sw.gV2', label: 'Case 2: exterior shear factor before skew', sym: 'g_{V,2}', eq: `\\max(${tVs},\\ g_{lever,2},\\ g_{rigid,2})`, sub: `\\max(${f4(tV)}, ${f4(p.lever)}, ${f4(p.rigid)})`, value: d.dfvRaw, unit: '', d: 4, ref: `${A10}Table 4.6.2.2.3b-1`,
+          note: `e_V = 0.6 + d_e,2/10 = ${f4(d.eV)}.` }, Math.max(tV, p.lever, p.rigid));
       } else {
-        add({ id: 'sw.gM2', label: 'Case 2: exterior moment factor before skew (no pedestrian load on this line: m as for vehicles)', sym: 'g_{M,2}', eq: '\\max(e_{M}g_{M2},\\ g_{lever},\\ g_{rigid})', sub: `\\max(${f4(d.eM * d.m2)}, ${f4(d.lever)}, ${f4(d.rigid)})`, value: d.dfmRaw, unit: '', d: 4, ref: `${A10}Art. 4.6.2.2.2d` }, Math.max(d.eM * d.m2, d.lever, d.rigid));
-        add({ id: 'sw.gV2', label: 'Case 2: exterior shear factor before skew', sym: 'g_{V,2}', eq: '\\max(e_{V}g_{V2},\\ g_{lever},\\ g_{rigid})', sub: `\\max(${f4(d.eV * d.v2)}, ${f4(d.lever)}, ${f4(d.rigid)})`, value: d.dfvRaw, unit: '', d: 4, ref: `${A10}Table 4.6.2.2.3b-1` }, Math.max(d.eV * d.v2, d.lever, d.rigid));
+        add({ id: 'sw.gM2', label: 'Case 2: exterior moment factor before skew (no pedestrian load on this line: m as for vehicles)', sym: 'g_{M,2}', eq: `\\max(${tMs},\\ g_{lever},\\ g_{rigid})`, sub: `\\max(${f4(tM)}, ${f4(d.lever)}, ${f4(d.rigid)})`, value: d.dfmRaw, unit: '', d: 4, ref: `${A10}Art. 4.6.2.2.2d` }, Math.max(tM, d.lever, d.rigid));
+        add({ id: 'sw.gV2', label: 'Case 2: exterior shear factor before skew', sym: 'g_{V,2}', eq: `\\max(${tVs},\\ g_{lever},\\ g_{rigid})`, sub: `\\max(${f4(tV)}, ${f4(d.lever)}, ${f4(d.rigid)})`, value: d.dfvRaw, unit: '', d: 4, ref: `${A10}Table 4.6.2.2.3b-1` }, Math.max(tV, d.lever, d.rigid));
       }
       add({ id: 'sw.dfm2', label: 'Case 2: moment distribution factor', sym: 'DF_{M,2}', eq: d.int && d.int.dfm > d.skM * d.dfmRaw + 1e-12 ? '\\max(r_{M}g_{M,2},\\ DF_{M,int})' : 'r_{M}\\,g_{M,2}', sub: d.int && d.int.dfm > d.skM * d.dfmRaw + 1e-12 ? `\\max(${f4(d.skM * d.dfmRaw)}, ${f4(d.int.dfm)})` : `${f4(d.skM)}(${f4(d.dfmRaw)})`, value: C.dfm2, unit: 'lanes', d: 4, ref: `${A10}Art. 4.6.2.2.2e` }, d.int ? Math.max(d.skM * d.dfmRaw, d.int.dfm) : d.skM * d.dfmRaw);
       add({ id: 'sw.dfv2', label: 'Case 2: shear distribution factor', sym: 'DF_{V,2}', eq: d.int && d.int.dfv > d.skV * d.dfvRaw + 1e-12 ? '\\max(c_{V}g_{V,2},\\ DF_{V,int})' : 'c_{V}\\,g_{V,2}', sub: d.int && d.int.dfv > d.skV * d.dfvRaw + 1e-12 ? `\\max(${f4(d.skV * d.dfvRaw)}, ${f4(d.int.dfv)})` : `${f4(d.skV)}(${f4(d.dfvRaw)})`, value: C.dfv2, unit: 'lanes', d: 4, ref: `${A10}Art. 4.6.2.2.3c` }, d.int ? Math.max(d.skV * d.dfvRaw, d.int.dfv) : d.skV * d.dfvRaw);
