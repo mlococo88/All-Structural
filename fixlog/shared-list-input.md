@@ -146,3 +146,9 @@ Loaded by: see `shared/README.md`. Tests: `node tests/engine/run.mjs list-input`
 - **Governing provision:** none (test only; no formula, factor, unit, reference or saved data changed).
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` on the branch (tools = origin/main 6a11c8e3).
 - **Open items:** none.
+
+## 2026-12-01 — PR #1758 (claude/owner-geometry-warn) — RLI4: sbridge part, two new input labels taken out of the input-panel readout (tests only)
+`tests/smoke/list-input.mjs` TOOLS.sbridge `read()`: the input-panel text drops the two labels "Sidewalk curb width (owner width checks)" and
+"Approach curb reveal (CTDOT curb check)" (the owner geometry settings xs.sidewalks.curbW / curbH, OGW). Checked with `--a origin/main --out`:
+the only differences of both cases were those two labels on the layout, xsec, loads, fs and spl input panels; the saved project, the saved
+text, the Section properties, Loads and Analysis text identical (the new fields are written only when entered). Coordinator's OK 2026-12-01.

@@ -410,7 +410,8 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit').forEach(x => x.remove()); return k.innerText; }); }
     out.inputs = {};
     for (const t of ['layout', 'xsec', 'loads', 'fs', 'spl']) { await p.click(`#inTabs [data-itab="${t}"]`); await p.waitForTimeout(500);
-      out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove()); return k.innerText; }); }
+      out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove()); return k.innerText
+        .replace(/Sidewalk curb width \(owner width checks\)|Approach curb reveal \(CTDOT curb check\)/g, ''); }); }   // RLI4 (OGW #1758, 2026-12-01): the two new input labels of the owner geometry settings (display text only; the saved text and every result identical)
     return out;
   },
   tableSel: '#i_spans + [data-sli="host"]',
