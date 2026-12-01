@@ -28,7 +28,7 @@ try {
     P.project.name = 'NEXT 24F four-line test (made up)'; P.project.designer = 'A. Made-Up'; P.project.checker = 'B. Checker'; P.project.date = '2026-11-25';
     P.xs.nb = 4; P.xs.bays = [8, 8, 8]; P.xs.ohL = 0; P.xs.ohR = 0; P.spans.lengths = [50];
     Object.assign(P.base, { girder: 'NEXT 24F', L: 50, S: 8, ts: 6, harp: { n: 0, yEnd: 16, yMid: 8, frac: 0.4 }, nGirders: 4,
-      rows: [{ n: 14, y: 2, dbnd: 0, nd: 0 }, { n: 10, y: 4, dbnd: 10, nd: 4 }, { n: 4, y: 20, dbnd: 0, nd: 0 }] });
+      rows: [{ n: 10, y: 2, dbnd: 0, nd: 0 }, { n: 10, y: 4, dbnd: 10, nd: 4 }, { n: 4, y: 6, dbnd: 0, nd: 0 }, { n: 4, y: 20, dbnd: 0, nd: 0 }] });
     P.base.opt.relAs = 2.5;
     P.types = [{ id: 'T1', label: 'Interior S1', span: 1, lines: [2, 3], ovr: {} }, { id: 'T2', label: 'Exterior S1', span: 1, lines: [1, 4], ovr: { 'mat.fc': 9 } }]; P.design = { g: 2, s: 1 };
     localStorage.setItem('psb2.project.current', M.exportJSON(P)); });
