@@ -356,86 +356,21 @@
 <!-- ═══════════════════════════════════════════════════════════════════════════
      Bridge Suite — shared DESIGN BEAM channel (v1)
      One beam selection shared by every app in the suite. Pick "B2" anywhere and
-     the LLDF, the dead-load distribution, the MCT loads and the girder design
-     all follow the same beam.
+     the LLDF and the dead-load distribution here, and Prestressed Bridge Design's
+     Design beam chip, follow the same beam.
        bridgeSuite.v1.beamRoster — beam layout, MassDOT classification and the
            per-beam distributed dead load. Published by the LL & DL Distribution
            app, which is the only app that knows the whole cross-section.
        bridgeSuite.v1.designBeam — the selected beam. Whichever app writes it,
            the others follow: same tab through onChange(), other tabs through the
            browser's storage event.
-     This block is byte-identical in index.html / Prestressed Bridge Design.html
-     (psbeam.html until 2026-10-22) / lldf.html — edit it in one place and copy it
-     to the other two. (ST-Girder left the suite on 2026-10-19; stgirder.html was
-     removed on 2026-10-22.)
+     The code is in shared/bridge-suite-boot.js (SharedBridgeBoot, BSB 2026-11-28:
+     moved from the identical blocks of index.html / lldf.html / Prestressed Bridge
+     Design.html; edit it there). (ST-Girder left the suite on 2026-10-19;
+     stgirder.html was removed on 2026-10-22.)
      ═══════════════════════════════════════════════════════════════════════════ -->
-<script>
-(function(){
-"use strict";
-if(window.BridgeBeam) return;
-var NS='bridgeSuite.v1', K_SEL=NS+'.designBeam', K_ROS=NS+'.beamRoster';
-var S_SEL='bridge-design-beam', S_ROS='bridge-beam-roster', VER=1;
-var subs=[];
-function rd(k,s){ try{ var raw=localStorage.getItem(k); if(!raw) return null; var o=JSON.parse(raw);
-  if(!o||o._schema!==s||(o.schemaVersion||1)>VER) return null; return o; }catch(e){ return null; } }
-function wr(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); return true; }catch(e){ return false; } }
-function roster(){ return rd(K_ROS,S_ROS); }
-function get(){ return rd(K_SEL,S_SEL); }
-function emit(){ var s=get(),r=roster(); subs.slice().forEach(function(f){ try{f(s,r);}catch(e){} }); }
-function beamOf(r,i){ var b=(r&&r.beams)||[],k; for(k=0;k<b.length;k++) if(+b[k].i===+i) return b[k]; return null; }
-// Default pick: the 1st interior roadway beam (MassDOT's usual design beam), else any
-// interior beam, else the middle of the layout.
-function defaultIndex(r){ var b=(r&&r.beams)||[],i;
-  for(i=0;i<b.length;i++) if(b[i].cls==='first-int') return b[i].i;
-  for(i=0;i<b.length;i++) if(b[i].type==='int') return b[i].i;
-  return b.length?b[Math.floor((b.length-1)/2)].i:1; }
-function set(index,r,by){
-  r=r||roster(); index=Math.max(1,Math.round(+index||1));
-  if(r&&r.Nb) index=Math.min(index,r.Nb);
-  var b=beamOf(r,index), prev=get(), same=prev&&+prev.index===index;
-  var o={_schema:S_SEL,schemaVersion:VER,index:index,
-    label:(b&&b.label)||(same&&prev.label)||('B'+index),
-    cls:(b&&b.cls)||(same?prev.cls:null), clsLabel:(b&&b.clsLabel)||(same?prev.clsLabel:null),
-    ab:(b&&b.ab)||(same?prev.ab:null), type:(b&&b.type)||(same?prev.type:null),
-    Nb:(r&&r.Nb)||(prev&&prev.Nb)||null, setBy:by||(prev&&prev.setBy)||'', setAt:new Date().toISOString()};
-  wr(K_SEL,o); emit(); return o; }
-function publishRoster(o){
-  o=o||{}; o._schema=S_ROS; o.schemaVersion=VER; o.producedAt=new Date().toISOString();
-  var old=roster();
-  if(old&&JSON.stringify(Object.assign({},old,{producedAt:0}))===JSON.stringify(Object.assign({},o,{producedAt:0}))) return old;
-  if(!wr(K_ROS,o)) return null;
-  var s=get();
-  set((s&&s.index&&(!o.Nb||s.index<=o.Nb))?s.index:defaultIndex(o), o, (s&&s.setBy)||o.producer||'');
-  return o; }
-// Per-beam distributed dead load (klf) for the given beam, or the selected one.
-function dl(index){
-  var r=roster(), s=get(), b=beamOf(r,index==null?(s&&s.index):index);
-  return b?{i:b.i,label:b.label,cls:b.cls,clsLabel:b.clsLabel,type:b.type,trib:+b.trib||0,
-    dc1:+b.dc1||0,dc2:+b.dc2||0,dw:+b.dw||0,pl:+b.pl||0,selfWt:+b.selfWt||0}:null; }
-// True when the caller's own girder count disagrees with the published roster.
-function mismatch(nb){ var r=roster(); return (r&&r.Nb&&nb&&+nb!==+r.Nb)?{mine:+nb,roster:+r.Nb}:null; }
-window.BridgeBeam={KEY_SEL:K_SEL,KEY_ROS:K_ROS,SCHEMA_SEL:S_SEL,SCHEMA_ROS:S_ROS,VERSION:VER,
-  get:get,set:set,roster:roster,publishRoster:publishRoster,defaultIndex:defaultIndex,
-  beamOf:beamOf,dl:dl,mismatch:mismatch,
-  onChange:function(f){ subs.push(f); return function(){ var k=subs.indexOf(f); if(k>=0) subs.splice(k,1); }; },
-  refresh:emit};
-window.addEventListener('storage',function(e){ if(!e.key||e.key===K_SEL||e.key===K_ROS) emit(); });
-/* Shared chip styling, injected here so every app renders the chip identically
-   without any of them having to carry the rules in its own stylesheet. */
-var css=".beamchip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid #c7d1db;"
- +"border-radius:999px;background:#f7f9fc;font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;"
- +"color:#16212e;white-space:nowrap;vertical-align:middle}"
- +".beamchip .bc-k{color:#6b7a8c;text-transform:uppercase;letter-spacing:.06em;font-size:9.5px}"
- +".beamchip select{font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#1d4ed8;"
- +"border:1px solid #c7d1db;border-radius:5px;background:#fff;padding:1px 4px;max-width:250px;cursor:pointer}"
- +".beamchip .bc-v{color:#1d4ed8;font-weight:700}"
- +".beamchip .bc-warn{color:#b3261e;font-weight:700;font-size:9.5px}"
- +"@media print{.beamchip{border-color:#999;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}"
- +".beamchip select{border:none;-webkit-appearance:none;appearance:none}}";
-var st=document.createElement('style'); st.textContent=css;
-(document.head||document.documentElement).appendChild(st);
-})();
-</script>
+<script src="shared/bridge-suite-boot.js"></script>
+<script>SharedBridgeBoot.beam();</script>
 </head>
 <body>
   <header class="apphead noprint">
@@ -444,7 +379,6 @@ var st=document.createElement('style'); st.textContent=css;
       <div class="actions">
         <a id="hdrProj" href="#" hidden title="Project and structure number: edit them in the Project input tab">Project: <span id="hdrProjTxt"></span></a><!-- LDHD (2026-11-05); BSS (2026-11-06): hidden, the project chip names the open project (the title block is in the Project tab) -->
         <label><input type="checkbox" id="liveUpdate" checked /> Live recalc</label>
-        <button class="btn" id="mctBackBtn" title="Back to the MCT analysis app">↩ MCT</button>
         <span class="pb-status" id="saveStatus"></span><!-- LDHD (2026-11-05): from the retired project bar; its buttons are in the Project input tab (#lxProjHold) -->
         <button class="btn" id="calcBtn">Recalculate</button>
         <button class="btn primary" id="printBtn">Print / PDF</button>
@@ -485,13 +419,13 @@ var st=document.createElement('style'); st.textContent=css;
         <div class="lx-hoGrp">Send to other tools</div>
         <div class="lx-grp"><b>Shared project info</b> <span class="lx-hoFrom">to every tool</span><div class="lx-btns">
         <button class="btn sm" id="bxProjShare" title="Share this calculation's project info with the other tools">Share project info</button></div></div>
-        <div class="lx-grp"><b>Distribution factors</b> <span class="lx-hoFrom">to the MCT Generator, PS-Beam and the other DF receivers</span><div class="lx-note">To the MCT Generator and the prestressed app (or as a file); the padlock sends on every recalculation.</div><div class="lx-btns">
-        <button class="btn" id="sendDFBtn" title="Publish the computed distribution factors to shared storage so the MCT Generator and PS-Beam can pull them">⇄ Send DFs to Design Apps</button>
+        <div class="lx-grp"><b>Distribution factors</b> <span class="lx-hoFrom">to the design apps and the other DF receivers</span><div class="lx-note">To Steel Bridge Design, Prestressed Bridge Design and the Moving Load Generator (or as a file); each send is a click.</div><div class="lx-btns">
+        <button class="btn" id="sendDFBtn" title="Publish the computed distribution factors to shared storage so the design apps can pull them">⇄ Send DFs to Design Apps</button>
         <button class="btn" id="exportDFBtn" title="Download the DF hand-off (the same data as Send DFs) as a JSON file, for 'Import hand-off (JSON)' in another tool or a calc package">⇩ Export DF hand-off (JSON)</button>
-        <button class="btn" id="openPSBtn" title="Open the prestressed concrete design app (pull the DFs there with 'Pull from LL &amp; DL Distribution')">PS ↗</button></div>
+</div>
         <div class="lx-note"><b>Last sent:</b> <span id="lxHoDF"></span></div></div>
-        <div class="lx-grp"><b>Dead load</b> <span class="lx-hoFrom">to the MCT Generator (Loads tab) and PS-Beam</span><div class="lx-note">The design beam's distributed dead load to the MCT Loads tab.</div><div class="lx-btns">
-        <button class="btn" id="sendDLBtn" title="Publish the selected design beam's distributed dead load (DC1 / DC2 / DW, and pedestrian LL if any) so the MCT Generator's Loads tab can import it as beam UDLs">⇄ Send DL to MCT Loads</button></div>
+        <div class="lx-grp"><b>Dead load</b> <span class="lx-hoFrom">to Prestressed Bridge Design</span><div class="lx-note">The design beam's distributed dead load (DC1 / DC2 / DW, PL), pulled with "Load" in Prestressed Bridge Design.</div><div class="lx-btns">
+        <button class="btn" id="sendDLBtn" title="Publish the selected design beam's distributed dead load (DC1 / DC2 / DW, and pedestrian LL if any) so the design apps can pull it">⇄ Send DL to Design Apps</button></div>
         <div class="lx-note"><b>Last sent:</b> <span id="lxHoDL"></span></div></div>
       </div>
     </div>
@@ -741,1038 +675,7 @@ var st=document.createElement('style'); st.textContent=css;
            (projects saved before 2026-10-19 may also hold a "stgirder" slice; no app reads it now)
            bridgeSuite.v1.currentProjectId  · bridgeSuite.v1.migrated.<app>
      ═════════════════════════════════════════════════════════════════════════ -->
-<script>
-(function(){
-  "use strict";
-  var NS='bridgeSuite.v1', K_PROJ=NS+'.projects', K_CUR=NS+'.currentProjectId';
-  function K_MIG(app){ return NS+'.migrated.'+app; }
-  function lsOK(){ try{var k='__bp_t';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;} }
-  function now(){ try{return new Date().toISOString();}catch(e){return '';} }
-  function newId(){ return 'bp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6); }
-  function readReg(){ try{return JSON.parse(localStorage.getItem(K_PROJ)||'{}')||{};}catch(e){return {};} }
-  function writeReg(r){ try{localStorage.setItem(K_PROJ,JSON.stringify(r));return true;}
-    catch(e){ try{ if(window.BridgeApps&&window.BridgeApps.storageWarn) window.BridgeApps.storageWarn('the shared project',e); }catch(x){} return false;} }
-  function raw(){ return readReg(); }
-  function list(){ var r=readReg(); return Object.keys(r).map(function(id){var e=r[id];
-    return {id:id,name:e.name,savedAt:e.savedAt,apps:Object.keys(e.slices||{}),hasDemands:!!e.demands};})
-    .sort(function(a,b){return (b.savedAt||'').localeCompare(a.savedAt||'');}); }
-  function get(id){ return readReg()[id]||null; }
-  function getSlice(id,app){ var e=readReg()[id]; return (e&&e.slices&&e.slices[app]!=null)?e.slices[app]:null; }
-  function saveSlice(id,name,app,data){
-    if(!lsOK()) return null;
-    var r=readReg();
-    if(!id||!r[id]){ id=id||newId(); r[id]={name:name||'Untitled',savedAt:now(),slices:{}}; }
-    if(name) r[id].name=name;
-    if(!r[id].slices) r[id].slices={};
-    r[id].slices[app]=data; r[id].savedAt=now();
-    return writeReg(r)?id:null;
-  }
-  function setDemands(id,demands){ var r=readReg(); if(!r[id])return false; r[id].demands=demands; r[id].savedAt=now(); return writeReg(r); }
-  function getDemands(id){ var e=readReg()[id]; return e?(e.demands||null):null; }
-  function del(id){ var r=readReg(); delete r[id]; var ok=writeReg(r); if(current()===id) setCurrent(null); return ok; }
-  function delSlice(id,app){ var r=readReg(); if(r[id]&&r[id].slices){ delete r[id].slices[app]; r[id].savedAt=now(); return writeReg(r); } return false; }
-  function rename(id,name){ var r=readReg(); if(!r[id])return false; r[id].name=name; return writeReg(r); }
-  function current(){ try{return localStorage.getItem(K_CUR)||null;}catch(e){return null;} }
-  function setCurrent(id){ try{ if(id) localStorage.setItem(K_CUR,id); else localStorage.removeItem(K_CUR);}catch(e){} }
-  function migrated(app){ try{return localStorage.getItem(K_MIG(app))==='1';}catch(e){return false;} }
-  function setMigrated(app){ try{localStorage.setItem(K_MIG(app),'1');}catch(e){} }
-  // Import an app's legacy { id:{name,savedAt,...} } library once; merge into shared projects by NAME.
-  function migrate(app, legacyObj, pick){
-    if(!lsOK()||migrated(app)){ return; }
-    try{
-      var r=readReg(), byName={};
-      Object.keys(r).forEach(function(id){ byName[r[id].name]=id; });
-      Object.keys(legacyObj||{}).forEach(function(lid){
-        var le=legacyObj[lid]; if(!le) return;
-        var name=le.name||'Untitled', id=byName[name];
-        if(!id){ id=newId(); r[id]={name:name,savedAt:le.savedAt||now(),slices:{}}; byName[name]=id; }
-        if(!r[id].slices) r[id].slices={};
-        if(r[id].slices[app]==null){ var d=pick?pick(le):le; if(d!=null) r[id].slices[app]=d; }
-        if(le.savedAt && (!r[id].savedAt || String(le.savedAt)>String(r[id].savedAt))) r[id].savedAt=le.savedAt;
-      });
-      writeReg(r); setMigrated(app);
-    }catch(e){}
-  }
-  window.BridgeProjects={ NS:NS, K_PROJ:K_PROJ, K_CUR:K_CUR, ok:lsOK,
-    raw:raw, list:list, get:get, getSlice:getSlice, saveSlice:saveSlice,
-    setDemands:setDemands, getDemands:getDemands, del:del, delSlice:delSlice,
-    rename:rename, current:current, setCurrent:setCurrent, migrate:migrate, migrated:migrated };
-})();
-
-/* ============================================================================
-   SHARED APP PATHS  ·  bridgeSuite.v1.appPaths
-   ----------------------------------------------------------------------------
-   The three apps link to each other by bare file name: MCT frames "lldf.html" and
-   opens "Prestressed Bridge Design.html" (app id psbeam; psbeam.html is its redirect
-   page since 2026-10-22) in a new tab since 2026-10-22, every app's back link points
-   at "index.html". That works only while each file is named exactly what
-   the others expect. Rename one, keep a second download called
-   "psbeam (1).html", or serve the folder from something that answers unknown
-   paths with the index page, and a link lands on the wrong document -- or on a
-   second copy of the app you were already in -- instead of failing loudly.
-
-   So each app writes down where it actually lives the moment it is opened, and
-   the others prefer that recorded path over the built-in guess. Open a file
-   once, directly, and every link to it is right from then on, whatever it is
-   called. A path the engineer types in by hand is pinned and outranks both.
-
-   Sightings are filed BY FOLDER. The browser keeps one storage area for every
-   local file on the machine, so a bare file name is not enough: opening an
-   ST-Girder copy saved as "index.html" in some other folder used to tell the
-   MCT in this folder that ST-Girder was "index.html" -- which, here, is the
-   MCT itself. Now a sighting only answers for the folder it was made in, and
-   no app will ever resolve a sibling to its own file name.
-
-   This block is byte-identical in index.html / Prestressed Bridge Design.html /
-   lldf.html. Edit one, edit all three. (ST-Girder left the suite on 2026-10-19;
-   since 2026-10-22 it runs only inside Steel Bridge Design.html, GirderDetail's
-   file, as its Design & Rating view, and stgirder.html was removed.)
-   ========================================================================== */
-(function(){
-  var KEY='bridgeSuite.v1.appPaths';
-  var DEF={mct:'index.html', psbeam:'Prestressed Bridge Design.html', lldf:'lldf.html'};
-  var NAMES={mct:'MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};
-  var ME='';                                   // which app this file is, set by boot()
-  var MAXDIRS=24;                              // folders remembered per app
-  function read(){ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } }
-  function write(o){ try{ localStorage.setItem(KEY,JSON.stringify(o)); return true; }catch(e){ storageWarn('the app-path record',e); return false; } }
-  function now(){ return new Date().toISOString(); }
-  /* A write to the shared browser storage that fails because the storage is
-     FULL is shown, not swallowed (X-S8). Every tool opened from file:// in
-     Chrome/Edge shares one ~5 MB area, so once it fills, every autosave and
-     hand-off stops at once. One banner per page, one line per item; the other
-     shared blocks reach it through window.BridgeApps.storageWarn. */
-  var warned={};
-  function isQuota(e){ return !!e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||
-    e.code===22||e.code===1014||/quota/i.test(String(e.message||''))); }
-  function storageWarn(what,e){
-    if(!isQuota(e)||warned[what]) return false;
-    warned[what]=true;
-    var show=function(){ try{
-      var b=document.getElementById('bridgeStorageWarn');
-      if(!b){
-        b=document.createElement('div'); b.id='bridgeStorageWarn'; b.setAttribute('role','alert');
-        b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:#fdecea;color:#7a1a12;'
-          +'border:1px solid #b3261e;border-radius:6px;padding:8px 34px 8px 12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-        var x=document.createElement('button'); x.type='button'; x.textContent='\u00d7'; x.title='Dismiss'; x.setAttribute('aria-label','Dismiss');
-        x.style.cssText='position:absolute;top:4px;right:6px;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#7a1a12';
-        x.onclick=function(){ if(b.parentNode) b.parentNode.removeChild(b); };
-        b.appendChild(x); document.body.appendChild(b);
-      }
-      var line=document.createElement('div');
-      line.textContent='\u26a0 Browser storage is full: '+what+' was not saved. Export your work as JSON now, then delete old projects to free space.';
-      b.appendChild(line);
-    }catch(x){} };
-    if(document.body) show(); else { try{ document.addEventListener('DOMContentLoaded',show); }catch(x){} }
-    return true;
-  }
-  /* This app's own file name as the browser sees it. Decoded, because a name
-     with a space arrives percent-encoded and the value is shown to a human. */
-  function selfFile(){
-    try{
-      var last=(location.pathname||'').split('/').pop()||'';
-      try{ last=decodeURIComponent(last); }catch(e){}
-      return last;
-    }catch(e){ return ''; }
-  }
-  /* The folder this file sits in, as a URL ending in "/". Every relative link
-     between the apps resolves against it, so it is what a sighting must be
-     filed under. */
-  function selfDir(){
-    try{
-      var h=String(location.href||'').split('#')[0].split('?')[0];
-      var i=h.lastIndexOf('/'); return i<0?'':h.slice(0,i+1);
-    }catch(e){ return ''; }
-  }
-  function same(a,b){ return String(a||'').toLowerCase()===String(b||'').toLowerCase(); }
-  function prune(at){
-    var ks=Object.keys(at); if(ks.length<=MAXDIRS) return at;
-    ks.sort(function(a,b){ return String((at[b]||{}).seenAt).localeCompare(String((at[a]||{}).seenAt)); });
-    var out={}; ks.slice(0,MAXDIRS).forEach(function(k){ out[k]=at[k]; }); return out;
-  }
-  /* What is recorded for an app, for THIS folder. Entries written before
-     sightings were filed by folder carry no folder at all; they are still
-     honoured, since they were almost always made next door. */
-  function entry(app){
-    var o=read(), e=o[app]; if(!e) return null;
-    var d=selfDir();
-    if(e.at&&e.at[d]) return {file:e.at[d].file, pinned:!!e.at[d].pinned, legacy:false};
-    if(e.file&&!e.dir) return {file:e.file, pinned:!!e.pinned, legacy:true};
-    return null;
-  }
-  /* Record where this app lives. A sighting never overwrites a pin made for
-     the same folder -- if the engineer said which file is PS-Beam, a stray
-     copy does not get to argue. */
-  function register(app){
-    var f=selfFile(); if(!f||!NAMES[app]) return '';
-    var d=selfDir(), o=read(), e=o[app]||{}, at=e.at||{}, cur=at[d];
-    if(cur&&cur.pinned) return cur.file;
-    if(cur&&cur.file===f&&e.dir===d) return f;
-    at[d]={file:f, pinned:false, seenAt:now()};
-    at=prune(at);
-    // A pin from before folders were tracked keeps its place at the top level.
-    o[app]=(e.pinned&&!e.dir)
-      ? {file:e.file, pinned:true, seenAt:e.seenAt, at:at}
-      : {file:f, pinned:false, seenAt:now(), dir:d, at:at};
-    write(o); return f;
-  }
-  /* Point an app at a file for THIS folder (pinned unless told otherwise), or
-     forget what this folder knows about it with an empty name. Refuses to
-     point a sibling at this very file. */
-  function set(app,file,pinned){
-    if(!NAMES[app]) return false;
-    var d=selfDir(), o=read(), e=o[app]||{}, at=e.at||{};
-    var f=String(file||'').trim();
-    if(f){
-      if(ME&&app!==ME&&same(f,selfFile())) return false;
-      var r={file:f, pinned:pinned!==false, seenAt:now()};
-      at[d]=r;
-      o[app]={file:f, pinned:r.pinned, seenAt:r.seenAt, dir:d, at:prune(at)};
-    } else {
-      delete at[d];
-      if(!e.dir||e.dir===d){                  // the top level described this folder
-        if(Object.keys(at).length) o[app]={at:at}; else delete o[app];
-      } else o[app]=Object.assign({},e,{at:at});
-    }
-    return write(o);
-  }
-  function path(app){
-    var e=entry(app), f=e&&e.file||'';
-    // Never send a sibling link back to this same file: that is how the MCT
-    // ended up framing a second copy of itself under the ST-Girder button.
-    if(f&&ME&&app!==ME&&same(f,selfFile())) f='';
-    return f||DEF[app]||'';
-  }
-  function info(app){ var e=entry(app);
-    return {app:app, name:NAMES[app]||app, file:path(app),
-      pinned:!!(e&&e.pinned), known:!!(e&&e.file)}; }
-  function all(){ var out={}; Object.keys(NAMES).forEach(function(k){ out[k]=info(k); }); return out; }
-  /* Tell whoever framed us who we are, so a wrong file is caught and named
-     rather than silently displayed. Repeated for a couple of seconds because a
-     parent that has just created the iframe may not have its listener up yet,
-     and a heavy app may not reach this line until well after the frame exists. */
-  function announce(app){
-    if(!NAMES[app]) return;
-    var msg={source:'bridge-suite', hello:app, file:selfFile(), title:NAMES[app]};
-    var send=function(){ try{ if(window.self!==window.top) window.parent.postMessage(msg,'*'); }catch(e){} };
-    send();
-    try{ if(document.readyState!=='complete') window.addEventListener('load',send); }catch(e){}
-    var n=0, t=setInterval(function(){ send(); if(++n>=8) clearInterval(t); },400);
-    // ...and then answer forever. The burst above only covers the first ~3 s after
-    // this frame boots; if the parent missed every one of those hellos -- its
-    // listener or the frame ref was not up yet, the file came off OneDrive slowly,
-    // or the tab was in the background -- a single miss used to be permanent, and
-    // the parent would drop a full-screen "Could not open" over an app that had in
-    // fact loaded and was working. This standing listener lets the parent re-ask at
-    // any time with a {whois:true} ping, so the handshake self-heals instead of
-    // requiring a full reload of the suite.
-    // Only the page framing this one, the window that opened it, or a frame
-    // this window holds may ask (X-S10; same rule as the abutment / EDM links).
-    var asker=function(src){
-      if(!src) return false;
-      try{
-        if(window.parent!==window&&src===window.parent) return true;
-        if(window.opener&&src===window.opener) return true;
-        for(var i=0;i<window.frames.length;i++) if(window.frames[i]===src) return true;
-      }catch(x){}
-      return false;
-    };
-    try{ window.addEventListener('message',function(e){
-      var d=e&&e.data; if(d&&d.source==='bridge-suite'&&d.whois&&asker(e.source)) send();
-    }); }catch(e){}
-  }
-  function boot(app){ if(NAMES[app]) ME=app; register(app); announce(app); }
-  /* Where to send the browser for a sibling app, honouring the recorded path. */
-  function href(app){ return path(app); }
-  window.BridgeApps={ KEY:KEY, DEFAULTS:DEF, NAMES:NAMES, selfFile:selfFile, selfDir:selfDir,
-    register:register, announce:announce, boot:boot, set:set, path:path, href:href,
-    info:info, all:all, storageWarn:storageWarn };
-})();
-
-try{ window.BridgeApps.boot('lldf'); }catch(e){}
-
-/* ============================================================================
-   SHARED CHANNEL LOCKS  ·  bridgeSuite.v1.locks
-   ----------------------------------------------------------------------------
-   A "lock" is a standing subscription to a shared channel. While a channel is
-   LOCKED, every app that consumes it adopts new values the moment they are
-   published, shows the affected inputs read-only (driven by the producing app),
-   and records what changed. While a channel is UNLOCKED the old behaviour
-   applies: an orange "data available" badge that the engineer clicks to adopt.
-
-   Lock state is shared across all three apps — locking the distribution-factor
-   channel anywhere locks it everywhere. Each consuming app keeps its own
-   private snapshot of the values it held at the moment of locking, so that
-   unlocking can hand the engineer's own numbers back.
-
-   State language used by the shared CSS below:
-     none   grey    no shared data for this channel yet
-     avail  ORANGE  data is published and differs from what this app holds
-     live   ORANGE  locked — auto-adopting, inputs read-only
-     warn   AMBER   locked but the payload failed a check; nothing was applied
-
-   This block is byte-identical in all three apps. Edit it in one place and
-   re-inject; do not patch a single copy.
-   ========================================================================== */
-(function(){
-  "use strict";
-  var NS='bridgeSuite.v1';
-  var K_LOCK=NS+'.locks', K_LOG=NS+'.syncLog', K_SNAP=NS+'.lockSnap';
-  var VER=1, LOG_CAP=300;
-
-  /* Channel registry. `key` is the storage key the channel's payload lives in,
-     `at` the companion timestamp key (null when the payload carries its own
-     producedAt only). `producer` is informational — '*' means any app may
-     publish. `fields` is the human list shown in the lock tooltip. */
-  var CHANNELS={
-    lldf:      {label:'Distribution factors', short:'DFs',       producer:'LL & DL Distribution',
-                key:NS+'.lldf',            at:NS+'.lldf.updatedAt',
-                fields:'g_M (+M and −M), g_V, fatigue DF'},
-    dlLoads:   {label:'Dead loads',           short:'DL',        producer:'LL & DL Distribution',
-                key:NS+'.dlLoads',         at:null,
-                fields:'DC1, DC2, DW, pedestrian LL, tributary width'},
-    /* Points at .lldfGeom, the structured MCT -> LL & DL layout payload, NOT at
-       .geometryChanges. The latter is a human-readable diff ("Span Lengths:
-       3 span(s) -> 4 span(s)") whose adopt handler in the design apps only
-       logs; there is nothing there to auto-apply, so locking it would promise
-       an update it cannot deliver. .lldfGeom carries real numbers and has a
-       real consumer. */
-    geometry:  {label:'Bridge geometry',      short:'Geometry',  producer:'*',
-                key:NS+'.lldfGeom',        at:null,
-                fields:'span lengths, girder count, spacing, skew, deck, overhang'},
-    psSection: {label:'Section properties',   short:'Section',   producer:'PS-Beam',
-                key:NS+'.psSection',       at:null,
-                fields:'A, I (composite), S_b / S_t, and box b / J from the girder design'},
-    materials: {label:'Materials',            short:'Materials', producer:'*',
-                key:NS+'.materials',       at:null,
-                fields:"deck f'c, girder f'c / Fy, unit weights, modular ratio"},
-    capacity:  {label:'Capacity',             short:'Capacity',  producer:'*',
-                key:NS+'.capacity',        at:NS+'.capacity.updatedAt',
-                fields:'φMn, φVn envelopes'},
-    project:   {label:'Project info',         short:'Project',   producer:'*',
-                key:NS+'.projectMeta',     at:null,
-                fields:'project name, bridge ID, prepared by, date, job number'},
-    /* The analysis hand-off, MCT -> PS-Beam (ST-Girder no longer reads it,
-       2026-10-19). `key` is the whole
-       handoff map rather than one payload, so it carries no producedAt of its
-       own: hasData() only needs to know the map is non-empty, and the timestamp
-       comes from the companion key BridgeHandoff already maintains. Single
-       producer, so drives() has nothing to arbitrate here. */
-    demands:   {label:'Analysis demands',      short:'Demands',   producer:'MCT Generator',
-                key:NS+'.handoffs',        at:NS+'.updatedAt',
-                fields:'per-station M and V envelopes, member layout, live-load type'}
-  };
-
-  /* App id -> short display name, used to attribute change-log rows and to
-     name the app in the suite panel header. */
-  var APPS={mct:'MCT', psbeam:'PS-Beam', lldf:'LL & DL'};
-
-  /* Default channel order for the suite panel: the two the LL & DL app drives
-     first (they are the ones engineers lock day to day), then the rest. */
-  var PANEL_ORDER=['lldf','dlLoads','demands','geometry','psSection','materials','capacity','project'];
-
-  function lsOK(){ try{ var k='__bl_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }catch(e){ return false; } }
-  function rd(k){ try{ var s=localStorage.getItem(k); return s?JSON.parse(s):null; }catch(e){ return null; } }
-  function wr(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); return true; }catch(e){ return false; } }
-
-  /* ---------- lock registry ---------- */
-  function all(){
-    var r=rd(K_LOCK);
-    if(!r||typeof r!=='object'||!r.channels) r={schemaVersion:VER,channels:{},updatedAt:null};
-    return r;
-  }
-  function isLocked(ch){ var r=all().channels[ch]; return !!(r&&r.locked); }
-  function lockInfo(ch){ return all().channels[ch]||null; }
-  function setLock(ch,on,by){
-    if(!CHANNELS[ch]) return false;
-    if(!lsOK()) return false;
-    var r=all();
-    r.channels[ch]={locked:!!on, by:by||'', at:new Date().toISOString()};
-    r.schemaVersion=VER; r.updatedAt=r.channels[ch].at;
-    if(!wr(K_LOCK,r)) return false;
-    emit(ch,!!on);
-    return true;
-  }
-  /* Which app is allowed to auto-publish this channel while it is locked.
-
-     `capacity` and `geometry` each have more than one possible producer
-     (any app may publish capacity; MCT and PS-Beam for
-     geometry). If every producer with a tab open republished on the lock, two
-     tabs would overwrite each other on every keystroke and the consumer would
-     see an endless alternating toast. So exactly one app drives: the one that
-     took the lock, or — when the lock was taken from the consuming side, so
-     that `by` names an app that cannot publish this channel at all — whichever
-     app produced the payload currently sitting on it.
-
-     The two tests can both pass for one round, if app A's payload is on the
-     channel and app B takes the lock. That settles itself: B's first publish
-     stamps its own name on the payload, A's producer test then fails, and A
-     goes quiet. Taking the lock from B is an explicit "use B's numbers", so
-     B winning is the right outcome.
-
-     `me` is this app's id; `myName` is the string this app writes into
-     payload.producer. */
-  function drives(ch,me,myName){
-    var i=lockInfo(ch); if(!i||!i.locked) return false;
-    if(i.by===me) return true;
-    var p=payload(ch);
-    return !!(p&&myName&&p.producer===myName);
-  }
-  function lock(ch,by){ return setLock(ch,true,by); }
-  function unlock(ch,by){ return setLock(ch,false,by); }
-  function toggle(ch,by){ return setLock(ch,!isLocked(ch),by); }
-
-  /* ---------- pre-lock snapshots (per consuming app) ---------- */
-  function snapKey(app){ return K_SNAP+'.'+app; }
-  function saveSnap(app,ch,obj){
-    var s=rd(snapKey(app))||{};
-    s[ch]={at:new Date().toISOString(),data:obj};
-    wr(snapKey(app),s);
-  }
-  function peekSnap(app,ch){ var s=rd(snapKey(app)); return (s&&s[ch])?s[ch]:null; }
-  function takeSnap(app,ch){
-    var s=rd(snapKey(app)); if(!s||!s[ch]) return null;
-    var v=s[ch]; delete s[ch]; wr(snapKey(app),s); return v;
-  }
-
-  /* ---------- change log ----------
-     Sharded one key per app rather than one shared array, because two tabs
-     adopting the same publish in the same instant would otherwise both
-     read-modify-write the single key and the slower writer would silently
-     drop the faster one's entry. Each app owns its shard; logs() merges. */
-  var LOG_APPS=['mct','psbeam','lldf'];
-  function logKey(app){ return K_LOG+'.'+(app||'app'); }
-  function logShard(app){ var a=rd(logKey(app)); return Array.isArray(a)?a:[]; }
-  function logApps(){
-    var i=rd(K_LOG+'.index'), out=LOG_APPS.slice();
-    if(Array.isArray(i)) i.forEach(function(a){ if(out.indexOf(a)<0) out.push(a); });
-    return out;
-  }
-  function logs(){
-    var out=[];
-    logApps().forEach(function(app){ logShard(app).forEach(function(e){ out.push(e); }); });
-    var old=rd(K_LOG); if(Array.isArray(old)) old.forEach(function(e){ out.push(e); });  // pre-shard entries
-    out.sort(function(a,b){ var x=a.at||'', y=b.at||''; return x<y?1:(x>y?-1:0); });
-    if(out.length>LOG_CAP) out.length=LOG_CAP;
-    return out;
-  }
-  function log(entry){
-    if(!lsOK()) return null;
-    entry=entry||{};
-    entry.at=new Date().toISOString();
-    var app=entry.app||'app';
-    var a=logShard(app);
-    a.unshift(entry);
-    if(a.length>LOG_CAP) a.length=LOG_CAP;
-    wr(logKey(app),a);
-    if(LOG_APPS.indexOf(app)<0){
-      var idx=rd(K_LOG+'.index'); if(!Array.isArray(idx)) idx=[];
-      if(idx.indexOf(app)<0){ idx.push(app); wr(K_LOG+'.index',idx); }
-    }
-    emitLog();
-    return entry;
-  }
-  function clearLogs(){ logApps().forEach(function(app){ wr(logKey(app),[]); }); wr(K_LOG,[]); emitLog(); }
-
-  /* Build a readable one-line delta list from two flat objects.
-     labels maps key -> human name; digits maps key -> decimal places. */
-  function deltas(before,after,labels,digits){
-    var out=[];
-    before=before||{}; after=after||{}; labels=labels||{}; digits=digits||{};
-    Object.keys(after).forEach(function(k){
-      var a=before[k], b=after[k];
-      if(a==null&&b==null) return;
-      var na=+a, nb=+b, num=isFinite(na)&&isFinite(nb);
-      var d=digits[k]==null?3:digits[k];
-      if(num){ if(Math.abs(na-nb)<Math.pow(10,-(d+1))) return; }
-      else if(String(a)===String(b)) return;
-      out.push({key:k, label:labels[k]||k,
-        from:num?(a==null?'—':(+a).toFixed(d)):(a==null?'—':String(a)),
-        to:  num?(b==null?'—':(+b).toFixed(d)):(b==null?'—':String(b))});
-    });
-    return out;
-  }
-  function deltaText(ds){
-    return ds.map(function(d){ return d.label+' '+d.from+' → '+d.to; }).join(', ');
-  }
-
-  /* ---------- subscriptions ---------- */
-  var subs=[], logSubs=[];
-  function emit(ch,on){ subs.slice().forEach(function(f){ try{ f(ch,on,all()); }catch(e){} }); }
-  function emitLog(){ logSubs.slice().forEach(function(f){ try{ f(logs()); }catch(e){} }); }
-  function onChange(f){ subs.push(f); return function(){ var i=subs.indexOf(f); if(i>=0) subs.splice(i,1); }; }
-  function onLog(f){ logSubs.push(f); return function(){ var i=logSubs.indexOf(f); if(i>=0) logSubs.splice(i,1); }; }
-  window.addEventListener('storage',function(e){
-    if(!e.key) { emit(null,null); emitLog(); return; }
-    if(e.key===K_LOCK) emit(null,null);
-    else if(e.key===K_LOG||e.key.indexOf(K_LOG+'.')===0) emitLog();
-  });
-
-  /* ---------- payload freshness ---------- */
-  /* Returns the producedAt of a channel's current payload, or null. */
-  function producedAt(ch){
-    var c=CHANNELS[ch]; if(!c) return null;
-    var p=rd(c.key);
-    if(p&&p.producedAt) return p.producedAt;
-    if(c.at){ try{ return localStorage.getItem(c.at)||null; }catch(e){} }
-    return null;
-  }
-  function payload(ch){ var c=CHANNELS[ch]; return c?rd(c.key):null; }
-  /* An empty object does not count. `demands` points at the whole handoff map,
-     which BridgeHandoff initialises to {} long before anything is published;
-     without this test the suite panel would offer a lock on an empty channel. */
-  function hasData(ch){
-    var p=payload(ch);
-    if(!p) return false;
-    if(typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===0) return false;
-    if(Array.isArray(p)&&!p.length) return false;
-    return true;
-  }
-  function ago(iso){
-    if(!iso) return '';
-    var t=Date.parse(iso); if(!isFinite(t)) return '';
-    var s=Math.max(0,Math.round((Date.now()-t)/1000));
-    if(s<45) return 'just now';
-    if(s<5400) return Math.round(s/60)+' min ago';
-    if(s<172800) return Math.round(s/3600)+' h ago';
-    return Math.round(s/86400)+' d ago';
-  }
-
-  /* Resolve the four-state badge for a channel from this app's point of view.
-     `adoptedTok` is whatever token the app stores to remember what it adopted
-     (usually the producedAt it last applied); pass null if the app has none. */
-  function state(ch,adoptedTok){
-    if(isLocked(ch)) return 'live';
-    var pa=producedAt(ch);
-    if(!pa) return 'none';
-    if(adoptedTok && String(adoptedTok)===String(pa)) return 'none';
-    return 'avail';
-  }
-
-  /* ---------- toast ---------- */
-  var tHost=null;
-  function host(){
-    if(tHost&&tHost.isConnected) return tHost;
-    tHost=document.createElement('div');
-    tHost.className='bl-toasts';
-    (document.body||document.documentElement).appendChild(tHost);
-    return tHost;
-  }
-  function toast(title,body,kind,ms){
-    try{
-      var el=document.createElement('div');
-      el.className='bl-toast'+(kind?' '+kind:'');
-      var h=document.createElement('div'); h.className='bl-toast-t'; h.textContent=title||'';
-      el.appendChild(h);
-      if(body){ var b=document.createElement('div'); b.className='bl-toast-b'; b.textContent=body; el.appendChild(b); }
-      var x=document.createElement('button'); x.className='bl-toast-x'; x.type='button';
-      x.setAttribute('aria-label','Dismiss'); x.textContent='×';
-      x.onclick=function(){ if(el.parentNode) el.parentNode.removeChild(el); };
-      el.appendChild(x);
-      host().appendChild(el);
-      var life=ms==null?7000:ms;
-      if(life>0) setTimeout(function(){
-        el.classList.add('out');
-        setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },380);
-      },life);
-      return el;
-    }catch(e){ return null; }
-  }
-
-  /* ---------- shared styling ----------
-     Injected here so every app renders the lock controls, the orange
-     "available" state and the toasts identically without carrying the rules
-     in its own stylesheet. */
-  var CSS=
-   /* cross-app link button, four states */
-   ".xlink{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;"
-  +"border:1px solid #c7d1db;background:#f7f9fc;color:#33455c;cursor:pointer;"
-  +"font:600 11.5px/1.3 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"
-  +"white-space:nowrap;vertical-align:middle;transition:background .13s,border-color .13s,box-shadow .13s}"
-  +".xlink:hover{background:#eef2f7;border-color:#aab8c8}"
-  +".xlink:disabled{opacity:.5;cursor:not-allowed}"
-  +".xlink .xdot{width:7px;height:7px;border-radius:50%;background:#b6c2d0;flex:none}"
-  +/* ORANGE — data waiting to be adopted */
-   ".xlink.avail{border-color:#f59e0b;background:#fff7ed;color:#9a3412;box-shadow:0 0 0 3px rgba(245,158,11,.16)}"
-  +".xlink.avail:hover{background:#ffedd5;border-color:#ea580c}"
-  +".xlink.avail .xdot{background:#f59e0b;animation:blpulse 1.9s ease-in-out infinite}"
-  +/* ORANGE SOLID — locked and live */
-   ".xlink.live{border-color:#c2410c;background:#ea580c;color:#fff;box-shadow:0 1px 2px rgba(194,65,12,.35)}"
-  +".xlink.live:hover{background:#c2410c;border-color:#9a3412}"
-  +".xlink.live .xdot{background:#ffe8d5}"
-  +/* AMBER STRIPE — locked but the payload did not pass */
-   ".xlink.warn{border-color:#b45309;color:#7c2d12;"
-  +"background:repeating-linear-gradient(135deg,#fef3c7 0 7px,#fde68a 7px 14px)}"
-  +".xlink.warn .xdot{background:#b45309}"
-  +"@keyframes blpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}"
-  +/* padlock glyph */
-   ".xlink .xlk{font-size:12px;line-height:1;flex:none}"
-   /* inputs that a lock has taken over */
-  +".bl-driven{background:#fff7ed !important;border-color:#f59e0b !important;color:#7c2d12 !important;"
-  +"cursor:not-allowed !important;box-shadow:inset 3px 0 0 #ea580c !important}"
-  +".bl-driven:focus{outline:none !important}"
-  +".bl-src{display:block;margin-top:3px;font:600 10px/1.35 ui-sans-serif,system-ui,sans-serif;color:#c2410c;letter-spacing:.01em}"
-  +".bl-src::before{content:'\\1F512';margin-right:4px;font-weight:400}"
-   /* lock strip that sits above a group of driven fields */
-  +".bl-strip{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 10px;padding:7px 11px;"
-  +"border:1px solid #f59e0b;border-left-width:4px;border-radius:8px;background:#fff7ed;"
-  +"font:500 11.5px/1.45 ui-sans-serif,system-ui,sans-serif;color:#7c2d12}"
-  +".bl-strip.live{border-color:#c2410c;background:#ffedd5}"
-  +".bl-strip b{color:#9a3412}"
-  +".bl-strip .sp{flex:1 1 auto}"
-   /* toasts */
-  +".bl-toasts{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;"
-  +"gap:8px;max-width:min(380px,calc(100vw - 32px));pointer-events:none}"
-  +".bl-toast{position:relative;pointer-events:auto;padding:10px 30px 11px 12px;border-radius:10px;"
-  +"border:1px solid #c2410c;border-left-width:4px;background:#fff;color:#1f2937;"
-  +"box-shadow:0 8px 24px rgba(15,23,42,.16);animation:blin .22s ease-out}"
-  +".bl-toast.warn{border-color:#b45309;background:#fffbeb}"
-  +".bl-toast.out{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}"
-  +".bl-toast-t{font:700 12px/1.4 ui-sans-serif,system-ui,sans-serif;color:#9a3412}"
-  +".bl-toast-b{margin-top:3px;font:500 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#334155;"
-  +"word-break:break-word}"
-  +".bl-toast-x{position:absolute;top:5px;right:6px;width:20px;height:20px;border:0;background:transparent;"
-  +"color:#94a3b8;font-size:16px;line-height:1;cursor:pointer;border-radius:5px}"
-  +".bl-toast-x:hover{background:#f1f5f9;color:#475569}"
-  +"@keyframes blin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}"
-   /* change-log panel */
-  +".bl-log{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff}"
-  +".bl-log-h{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#f8fafc;"
-  +"border-bottom:1px solid #e2e8f0;font:700 11.5px/1.3 ui-sans-serif,system-ui,sans-serif;color:#334155}"
-  +".bl-log-b{max-height:230px;overflow:auto}"
-  +".bl-row{display:flex;gap:9px;padding:7px 11px;border-bottom:1px solid #f1f5f9;"
-  +"font:500 11px/1.5 ui-sans-serif,system-ui,sans-serif}"
-  +".bl-row:last-child{border-bottom:0}"
-  +".bl-row .t{flex:none;width:52px;color:#94a3b8;font-variant-numeric:tabular-nums}"
-  +".bl-row .c{flex:none;width:74px;font-weight:700;color:#c2410c}"
-  +".bl-row .a{flex:none;width:66px;color:#64748b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"
-  +"overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
-  +".bl-row .d{flex:1 1 auto;color:#334155;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-word}"
-  +".bl-empty{padding:14px 11px;color:#94a3b8;font:500 11.5px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center}"
-   /* suite status panel */
-  +".bl-panel{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff}"
-  +".bl-panel .bl-log{border:0;border-radius:0;border-top:1px solid #e2e8f0}"
-  +".bl-ph{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#fff7ed;"
-  +"border-bottom:1px solid #fed7aa;font:700 11.5px/1.3 ui-sans-serif,system-ui,sans-serif;color:#9a3412}"
-  +".bl-ch{display:flex;align-items:center;gap:9px;padding:6px 11px;border-bottom:1px solid #f1f5f9;"
-  +"font:500 11.5px/1.4 ui-sans-serif,system-ui,sans-serif}"
-  +".bl-ch:last-child{border-bottom:0}"
-  +".bl-ch .n{flex:none;width:118px;font-weight:600;color:#1e293b}"
-  +".bl-ch .p{flex:1 1 auto;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
-  +".bl-ch .w{flex:none;color:#94a3b8;font-variant-numeric:tabular-nums;font-size:10.5px}"
-  +".bl-ch.on{background:#fff7ed}"
-  +".bl-ch.on .n{color:#9a3412}"
-  /* floating suite drawer — the panel is cross-cutting, so it does not belong
-     inside any one app's card layout */
-  +".bl-fab{position:fixed;right:18px;bottom:18px;z-index:9998;display:flex;align-items:center;gap:7px;"
-  +"padding:9px 14px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#475569;cursor:pointer;"
-  +"font:600 12px/1 ui-sans-serif,system-ui,sans-serif;box-shadow:0 3px 12px rgba(15,23,42,.14)}"
-  +".bl-fab:hover{border-color:#94a3b8}"
-  +".bl-fab.on{background:#ea580c;border-color:#ea580c;color:#fff;box-shadow:0 3px 14px rgba(234,88,12,.38)}"
-  +".bl-fab .b{padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px}"
-  +".bl-fab.on .b{background:rgba(255,255,255,.24);color:#fff}"
-  +".bl-draw{position:fixed;right:18px;bottom:66px;z-index:9999;width:420px;max-width:calc(100vw - 36px);"
-  +"max-height:calc(100vh - 96px);overflow:auto;border-radius:12px;background:#fff;"
-  +"box-shadow:0 12px 40px rgba(15,23,42,.26);border:1px solid #e2e8f0}"
-  +".bl-draw .bl-panel{border:0}"
-  +"@media print{.bl-fab,.bl-draw{display:none!important}}";
-
-  try{
-    var st=document.createElement('style');
-    st.setAttribute('data-bridge-locks','1');
-    st.appendChild(document.createTextNode(CSS));
-    (document.head||document.documentElement).appendChild(st);
-  }catch(e){}
-
-  /* ---------- React UI kit ----------
-     Called from each app's babel block as BridgeLocks.ui(React); returns the
-     shared components so the markup is identical everywhere. */
-  function ui(React){
-    if(!React) return null;
-    var h=React.createElement;
-
-    /* The lock button. Props:
-         ch        channel id
-         app       this app's id (recorded as the locker)
-         st        optional state override ('none'|'avail'|'live'|'warn')
-         onAdopt   called when clicked while unlocked and data is available
-         onLock    called with (true) after locking / (false) after unlocking
-         label     optional text override
-         compact   render icon-only */
-    function LockBtn(p){
-      var locked=isLocked(p.ch);
-      var s=p.st||state(p.ch,p.adopted);
-      var c=CHANNELS[p.ch]||{label:p.ch,short:p.ch,fields:''};
-      var when=ago(producedAt(p.ch));
-      var title;
-      if(s==='live') title='LOCKED to '+c.producer+' — '+c.fields+' update automatically and cannot be edited here. Click to unlock and take manual control.';
-      else if(s==='avail') title='New '+c.label.toLowerCase()+' available'+(when?' ('+when+')':'')+' — '+c.fields+'. Click to adopt once, or lock to follow it from now on.';
-      else if(s==='warn') title='Locked, but the last payload failed a check — nothing was applied. Click for detail.';
-      else title='No '+c.label.toLowerCase()+' published yet.';
-      var txt=p.label!=null?p.label:(locked?('Locked · '+c.short):(s==='avail'?('Adopt '+c.short):c.short));
-      // data-ch makes the channel visible in the DOM: without it a padlock is
-      // just another .xlink button, and anything selecting one -- a test, a
-      // devtools poke -- has to guess from the label text.
-      return h('button',{type:'button',className:'xlink '+s,title:title,'data-ch':p.ch,
-        disabled:!!p.disabled||(s==='none'&&!locked&&!p.always),
-        onClick:function(e){
-          e&&e.preventDefault&&e.preventDefault();
-          if(p.onClick) return p.onClick(s,locked);
-          if(locked){ if(p.onLock) p.onLock(false); }
-          else if(p.onAdopt) p.onAdopt();
-        }},
-        h('span',{className:'xdot'}),
-        locked?h('span',{className:'xlk'},'🔒'):null,
-        p.compact?null:h('span',null,txt));
-    }
-
-    /* Separate padlock toggle to sit beside an adopt button. */
-    function LockToggle(p){
-      var locked=isLocked(p.ch);
-      var c=CHANNELS[p.ch]||{label:p.ch,short:p.ch,fields:''};
-      return h('button',{type:'button',className:'xlink '+(locked?'live':''),'data-ch':p.ch,
-        title:locked
-          ?('Following '+c.producer+' automatically. Click to unlock — your values from before the lock are restored.')
-          :('Lock to '+c.producer+': '+c.fields+' will update automatically from now on and become read-only here.'),
-        onClick:function(e){ e&&e.preventDefault&&e.preventDefault(); if(p.onToggle) p.onToggle(!locked); }},
-        h('span',{className:'xlk'},locked?'🔒':'🔓'),
-        p.compact?null:h('span',null,locked?'Locked':'Lock'));
-    }
-
-    /* Orange strip shown above a group of driven inputs. */
-    function DrivenStrip(p){
-      var c=CHANNELS[p.ch]||{label:p.ch,producer:'',fields:''};
-      return h('div',{className:'bl-strip live'},
-        h('span',{className:'xlk'},'🔒'),
-        h('span',null,h('b',null,c.label),' locked to ',h('b',null,c.producer),
-          p.detail?(' · '+p.detail):'',
-          ' — these fields update automatically and are read-only.'),
-        h('span',{className:'sp'}),
-        h('button',{type:'button',className:'xlink',onClick:p.onUnlock,
-          title:'Unlock and restore the values you had before locking.'},
-          h('span',{className:'xlk'},'🔓'),h('span',null,'Unlock')));
-    }
-
-    /* Session change log. */
-    function SyncLog(p){
-      var rows=(p&&p.rows)||logs();
-      var only=p&&p.channel;
-      if(only) rows=rows.filter(function(r){ return r.channel===only; });
-      var lim=(p&&p.limit)||60;
-      rows=rows.slice(0,lim);
-      return h('div',{className:'bl-log'},
-        h('div',{className:'bl-log-h'},
-          h('span',{className:'xlk'},'🕒'),
-          h('span',null,(p&&p.title)||'Auto-sync log'),
-          h('span',{style:{flex:'1 1 auto'}}),
-          rows.length?h('button',{type:'button',className:'xlink',
-            onClick:function(){ clearLogs(); if(p&&p.onClear) p.onClear(); }},'Clear'):null),
-        h('div',{className:'bl-log-b'},
-          rows.length?rows.map(function(r,i){
-            return h('div',{className:'bl-row',key:i},
-              h('span',{className:'t'},(r.at||'').slice(11,16)),
-              h('span',{className:'c'},(CHANNELS[r.channel]&&CHANNELS[r.channel].short)||r.channel||'—'),
-              h('span',{className:'a',title:r.app||''},APPS[r.app]||r.app||''),
-              h('span',{className:'d'},r.text||''));
-          }):h('div',{className:'bl-empty'},'Nothing has auto-updated yet.')));
-    }
-
-    /* Suite status panel: every channel, who produces it, whether this browser
-       is following it, and how fresh the payload is — plus the change log.
-       Props: app, order (channel ids), onToggle(ch,on), title, log:false. */
-    function SuitePanel(p){
-      p=p||{};
-      var order=p.order||PANEL_ORDER;
-      return h('div',{className:'bl-panel'},
-        h('div',{className:'bl-ph'},
-          h('span',{className:'xlk'},'⇄'),
-          h('span',null,p.title||'Hand-off locks'),
-          h('span',{style:{flex:'1 1 auto'}}),
-          h('span',{style:{fontWeight:500,color:'#c2410c'}},
-            order.filter(isLocked).length+' of '+order.length+' locked')),
-        order.map(function(ch){
-          var c=CHANNELS[ch]||{label:ch,producer:'',short:ch};
-          var on=isLocked(ch), pa=producedAt(ch), any=hasData(ch);
-          return h('div',{className:'bl-ch'+(on?' on':''),key:ch},
-            h('span',{className:'n'},c.label),
-            h('span',{className:'p',title:c.fields},
-              any?('from '+(c.producer==='*'?'the suite':c.producer)):'not published yet'),
-            h('span',{className:'w'},pa?ago(pa):''),
-            h(LockBtn,{ch:ch,compact:true,always:true,
-              onClick:function(st,locked){ if(p.onToggle) p.onToggle(ch,!locked); else if(locked) unlock(ch,p.app); else if(any) lock(ch,p.app); }}));
-        }),
-        p.log===false?null:h(SyncLog,{limit:p.limit||40,title:'Recent auto-updates'}));
-    }
-
-    /* Hook: re-render on any lock change or log append. */
-    function useLocks(){
-      var st=React.useState(0), n=st[0], set=st[1];
-      React.useEffect(function(){
-        var a=onChange(function(){ set(function(v){return v+1;}); });
-        var b=onLog(function(){ set(function(v){return v+1;}); });
-        return function(){ a(); b(); };
-      },[]);
-      return n;
-    }
-
-    return {LockBtn:LockBtn, LockToggle:LockToggle, DrivenStrip:DrivenStrip,
-            SyncLog:SyncLog, SuitePanel:SuitePanel, useLocks:useLocks};
-  }
-
-  /* ---------- vanilla-DOM lock control ----------
-     For the apps that are not React (LL & DL Distribution). Give it an existing
-     <button> and it keeps that button's class, label and tooltip in sync with
-     the channel's state; returns a detach function.
-       el       the button element
-       ch       channel id
-       app      this app's id
-       labels   {none,avail,live,warn} text overrides (optional)
-       onClick  fn(state, locked) — your own handler
-       onToggle fn(nextLocked) — called when the padlock half is clicked */
-  function bindBtn(o){
-    var el=o.el; if(!el) return function(){};
-    var c=CHANNELS[o.ch]||{label:o.ch,short:o.ch,fields:'',producer:''};
-    var lab=o.labels||{};
-    function paint(){
-      var locked=isLocked(o.ch), s=o.stateFn?o.stateFn():state(o.ch,o.adopted&&o.adopted());
-      el.className=(o.baseClass||'xlink')+' '+s;
-      var when=ago(producedAt(o.ch));
-      el.title=(s==='live')
-        ? ('LOCKED — '+c.fields+' publish automatically to the other apps. Click to unlock.')
-        : (s==='avail')
-          ? (c.label+' ready to send'+(when?' (updated '+when+')':'')+' — '+c.fields)
-          : (s==='warn') ? 'Locked, but the last publish failed a check.'
-          : (lab.noneTip||('No '+c.label.toLowerCase()+' to send yet.'));
-      var t=(s==='live')?(lab.live||('🔒 Auto-sending '+c.short)):
-            (s==='avail')?(lab.avail||('Send '+c.short)):
-            (s==='warn')?(lab.warn||('⚠ '+c.short)):(lab.none||('Send '+c.short));
-      el.textContent=t;
-    }
-    function click(e){
-      e&&e.preventDefault&&e.preventDefault();
-      if(o.onClick) o.onClick(state(o.ch,o.adopted&&o.adopted()),isLocked(o.ch));
-    }
-    el.addEventListener('click',click);
-    var off=onChange(paint);
-    paint();
-    el._blPaint=paint;
-    return function(){ el.removeEventListener('click',click); off(); };
-  }
-
-  /* Create a standalone padlock toggle next to an existing button. */
-  function makeToggle(o){
-    var b=document.createElement('button');
-    b.type='button';
-    var c=CHANNELS[o.ch]||{label:o.ch,short:o.ch,fields:'',producer:''};
-    function paint(){
-      var locked=isLocked(o.ch);
-      b.className='xlink '+(locked?'live':'');
-      b.textContent=(locked?'🔒 Locked':'🔓 Lock');
-      b.title=locked
-        ? ('Auto-sync is ON for '+c.label.toLowerCase()+'. Every recalculation publishes automatically and the consuming apps adopt it. Click to unlock.')
-        : ('Lock '+c.label.toLowerCase()+': every recalculation publishes automatically and the other apps follow it. '+c.fields);
-    }
-    b.addEventListener('click',function(e){
-      e.preventDefault();
-      var next=!isLocked(o.ch);
-      setLock(o.ch,next,o.app||'');
-      if(o.onToggle) o.onToggle(next);
-    });
-    onChange(paint); paint();
-    return b;
-  }
-
-  /* ---------- vanilla suite status panel ----------
-     The React apps get BridgeLocks.ui(React).SuitePanel; the LL & DL app is
-     plain DOM, so it gets this. Same markup and classes, so the two look
-     identical side by side. Re-renders on any lock change or log append.
-       o.el     container element (or its id)
-       o.app    this app's id
-       o.order  channel ids to show (defaults to PANEL_ORDER)
-       o.title  header text
-       o.log    false to omit the change log
-       o.limit  max log rows
-       o.onToggle fn(ch, nextLocked) — override the default lock/unlock
-     Returns an unmount function. */
-  function mountPanel(o){
-    o=o||{};
-    var el=(typeof o.el==='string')?document.getElementById(o.el):o.el;
-    if(!el) return function(){};
-    var order=o.order||PANEL_ORDER;
-    function mk(tag,cls,txt){
-      var e=document.createElement(tag);
-      if(cls) e.className=cls;
-      if(txt!=null) e.textContent=txt;
-      return e;
-    }
-    function render(){
-      el.innerHTML='';
-      var root=mk('div','bl-panel');
-
-      var hd=mk('div','bl-ph');
-      hd.appendChild(mk('span','xlk','⇄'));
-      hd.appendChild(mk('span',null,o.title||'Hand-off locks'));
-      var sp=mk('span'); sp.style.flex='1 1 auto'; hd.appendChild(sp);
-      var cnt=mk('span',null,order.filter(isLocked).length+' of '+order.length+' locked');
-      cnt.style.fontWeight='500'; cnt.style.color='#c2410c';
-      hd.appendChild(cnt);
-      root.appendChild(hd);
-
-      order.forEach(function(ch){
-        var c=CHANNELS[ch]||{label:ch,producer:'',short:ch,fields:''};
-        var on=isLocked(ch), pa=producedAt(ch), any=hasData(ch);
-        var row=mk('div','bl-ch'+(on?' on':''));
-        row.appendChild(mk('span','n',c.label));
-        var p=mk('span','p',any?('from '+(c.producer==='*'?'the suite':c.producer)):'not published yet');
-        p.title=c.fields||'';
-        row.appendChild(p);
-        row.appendChild(mk('span','w',pa?ago(pa):''));
-
-        var s=state(ch);
-        var b=mk('button','xlink '+s);
-        b.type='button';
-        b.disabled=(s==='none'&&!on);
-        b.title=on
-          ? ('LOCKED — '+c.fields+' update automatically across the suite. Click to unlock.')
-          : (any?('Lock '+c.label.toLowerCase()+' so every app follows it automatically — '+c.fields)
-                :('No '+c.label.toLowerCase()+' published yet.'));
-        b.appendChild(mk('span','xdot'));
-        if(on) b.appendChild(mk('span','xlk','🔒'));
-        b.addEventListener('click',function(e){
-          e.preventDefault();
-          if(o.onToggle) return o.onToggle(ch,!on);
-          if(on) unlock(ch,o.app); else if(any) lock(ch,o.app);
-        });
-        row.appendChild(b);
-        root.appendChild(row);
-      });
-
-      if(o.log!==false){
-        var rows=logs().slice(0,o.limit||40);
-        var lg=mk('div','bl-log');
-        var lh=mk('div','bl-log-h');
-        lh.appendChild(mk('span','xlk','🕒'));
-        lh.appendChild(mk('span',null,'Recent auto-updates'));
-        var sp2=mk('span'); sp2.style.flex='1 1 auto'; lh.appendChild(sp2);
-        if(rows.length){
-          var cl=mk('button','xlink','Clear'); cl.type='button';
-          cl.addEventListener('click',function(e){ e.preventDefault(); clearLogs(); });
-          lh.appendChild(cl);
-        }
-        lg.appendChild(lh);
-        var lb=mk('div','bl-log-b');
-        if(rows.length){
-          rows.forEach(function(r){
-            var rw=mk('div','bl-row');
-            rw.appendChild(mk('span','t',(r.at||'').slice(11,16)));
-            rw.appendChild(mk('span','c',(CHANNELS[r.channel]&&CHANNELS[r.channel].short)||r.channel||'—'));
-            var a=mk('span','a',APPS[r.app]||r.app||''); a.title=r.app||'';
-            rw.appendChild(a);
-            rw.appendChild(mk('span','d',r.text||''));
-            lb.appendChild(rw);
-          });
-        } else {
-          lb.appendChild(mk('div','bl-empty','Nothing has auto-updated yet.'));
-        }
-        lg.appendChild(lb);
-        root.appendChild(lg);
-      }
-      el.appendChild(root);
-    }
-    var a=onChange(render), b2=onLog(render);
-    render();
-    el._blRender=render;
-    return function(){ a(); b2(); el.innerHTML=''; };
-  }
-
-  /* ---------- floating suite drawer ----------
-     One call per app, from any script type: BridgeLocks.drawer({app:'psbeam'}).
-     Puts a pill in the bottom-right corner showing how many channels this
-     browser is following, and slides the suite panel out when clicked. The
-     panel is cross-app by nature, so it deliberately does not live inside any
-     single app's card layout — and this keeps the mount identical in the React
-     apps and the plain-DOM one. Returns a remove function. */
-  function drawer(o){
-    o=o||{};
-    if(window.__blDrawer) return window.__blDrawer;
-    var fab=document.createElement('button');
-    fab.type='button'; fab.className='bl-fab';
-    var wrap=document.createElement('div');
-    wrap.className='bl-draw'; wrap.style.display='none';
-    var un=null, open=false;
-
-    function nLocked(){ return (o.order||PANEL_ORDER).filter(isLocked).length; }
-    function paintFab(){
-      var n=nLocked();
-      fab.className='bl-fab'+(n?' on':'');
-      fab.innerHTML='';
-      var i=document.createElement('span'); i.className='xlk'; i.textContent=n?'🔒':'⇄';
-      var t=document.createElement('span'); t.textContent='Hand-off locks';
-      var b=document.createElement('span'); b.className='b';
-      b.textContent=n?(n+' locked'):'off';
-      fab.appendChild(i); fab.appendChild(t); fab.appendChild(b);
-      fab.title=n
-        ? (n+' channel'+(n>1?'s are':' is')+' locked — those values update automatically across the suite. Click for detail.')
-        : 'Nothing is locked. Lock a channel to have every app follow it automatically.';
-    }
-    function setOpen(v){
-      open=v;
-      wrap.style.display=v?'block':'none';
-      if(v&&!un) un=mountPanel({el:wrap, app:o.app, order:o.order, title:o.title||'Hand-off locks', limit:o.limit});
-    }
-    fab.addEventListener('click',function(e){ e.preventDefault(); setOpen(!open); });
-    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&open) setOpen(false); });
-    document.addEventListener('mousedown',function(e){
-      if(open&&!wrap.contains(e.target)&&!fab.contains(e.target)) setOpen(false);
-    });
-    var offC=onChange(paintFab);
-    paintFab();
-    function attach(){
-      var b=document.body; if(!b) return setTimeout(attach,50);
-      b.appendChild(wrap); b.appendChild(fab);
-    }
-    attach();
-    var api={open:function(){ setOpen(true); }, close:function(){ setOpen(false); },
-      remove:function(){ offC(); if(un) un(); if(fab.parentNode) fab.parentNode.removeChild(fab);
-        if(wrap.parentNode) wrap.parentNode.removeChild(wrap); window.__blDrawer=null; }};
-    window.__blDrawer=api;
-    return api;
-  }
-
-  /* ---------- one-call adopt helper ----------
-     Wraps the whole locked-adopt cycle: compare, apply, log, toast.
-       o.app      this app's id
-       o.channel  channel id
-       o.before   flat object of current values
-       o.after    flat object of incoming values
-       o.labels   key -> human label
-       o.digits   key -> decimals
-       o.source   text describing where the values came from
-       o.apply    fn(after) — actually writes them into the app's state
-     Returns the delta list (empty when nothing changed, in which case no
-     toast is raised and nothing is applied). */
-  function adopt(o){
-    var ds=deltas(o.before,o.after,o.labels,o.digits);
-    if(!ds.length) return ds;
-    try{ o.apply&&o.apply(o.after,ds); }catch(e){ return []; }
-    var txt=deltaText(ds);
-    log({channel:o.channel, app:o.app, source:o.source||'', text:txt});
-    var c=CHANNELS[o.channel]||{label:o.channel};
-    toast(c.label+' updated'+(o.source?(' — '+o.source):''), txt);
-    return ds;
-  }
-
-  window.BridgeLocks={
-    NS:NS, VERSION:VER, K_LOCK:K_LOCK, K_LOG:K_LOG, CHANNELS:CHANNELS,
-    APPS:APPS, PANEL_ORDER:PANEL_ORDER, mountPanel:mountPanel, drawer:drawer, ok:lsOK,
-    all:all, isLocked:isLocked, lockInfo:lockInfo, lock:lock, unlock:unlock, toggle:toggle, drives:drives,
-    saveSnap:saveSnap, peekSnap:peekSnap, takeSnap:takeSnap,
-    logs:logs, log:log, clearLogs:clearLogs,
-    deltas:deltas, deltaText:deltaText, adopt:adopt, bindBtn:bindBtn, makeToggle:makeToggle,
-    payload:payload, producedAt:producedAt, hasData:hasData, ago:ago, state:state,
-    toast:toast, onChange:onChange, onLog:onLog, ui:ui };
-})();
-</script>
+<script>SharedBridgeBoot.registry('lldf');</script>
 
 <script src="shared/lldf.js"></script>
 <!-- LLRP: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
@@ -1821,7 +724,7 @@ const LLASM={
   n:()=>["Modular ratio n = E<sub>B</sub>/E<sub>D</sub> (AASHTO LRFD 10th Ed. Eq. 4.6.2.2.1-2)",[
     ["Concrete girder:","n = E<sub>c,girder</sub>/E<sub>c,deck</sub> from the two f′c, E<sub>c</sub> by Eq. 5.4.2.4-1 with K<sub>1</sub> = 1 and w<sub>c</sub> by Table 3.5.1-1, rounded to two decimals; set when a library section is picked or an f′c is edited. With an f′c blank, a library pick sets n = 1."],
     ["Steel girder:","a library pick sets n = 8; the f′c are not used."],
-    ["n used:","K<sub>g</sub> = n(I + A·e<sub>g</sub><sup>2</sup>) uses the n shown. A typed n is kept (a note compares it with the f′c value); a section sent by a design app under its lock keeps the sent n; a project saved without f′c keeps its own n."]]],
+    ["n used:","K<sub>g</sub> = n(I + A·e<sub>g</sub><sup>2</sup>) uses the n shown. A typed n is kept (a note compares it with the f′c value); a project saved without f′c keeps its own n."]]],
   ll:p=>{ const t=p.type, beam=BEAM_SLAB.has(t), it=[];
     if(beam){
       it.push(["Exterior girder, rigid cross-section:","the factor is not less than the rigid cross-section value (Art. 4.6.2.2.2d, Eq. C4.6.2.2.2d-1) for every exterior girder: moment and shear with two or more lanes, and fatigue with one lane. It is applied whether or not cross-frames or diaphragms are present (conservative where there are none)."]);
@@ -1918,8 +821,8 @@ function bridgeWarnings(p,geo,Kg){
   if(BEAM_SLAB.has(p.type)&&p.beamShape!=="steel-i"){
     // n = E_B/E_D (Eq. 4.6.2.2.1-2). For a concrete girder, compare with E_c from the two f'c (Eq. 5.4.2.4-1).
     const nc=nFromFc(p.fcGirder,p.fcDeck);
-    const locked=!!(window.BridgeLocks&&BridgeLocks.ok&&BridgeLocks.ok()&&(BridgeLocks.isLocked('geometry')||BridgeLocks.isLocked('psSection')));
-    if(nc!=null&&!locked&&Math.abs(p.n-nc)>0.006)
+    /* LLNM (2026-12-01): the input locks are retired; the note is no longer hidden while a lock was on (text only). */
+    if(nc!=null&&Math.abs(p.n-nc)>0.006)
       warn(`Modular ratio n = ${f2(p.n)} differs from E_c,girder / E_c,deck = ${f2(nc)} computed from f′c = ${f1(p.fcGirder)} / ${f1(p.fcDeck)} ksi (Eq. 5.4.2.4-1, w_c per Table 3.5.1-1). K_g = n(I + A·e_g²) uses the n entered; check it.`,undefined,
         [`Modular ratio n = ${f2(p.n)} differs from E_c,girder / E_c,deck = ${f2(nc)}`,[["Computed from:",`f′c = ${f1(p.fcGirder)} / ${f1(p.fcDeck)} ksi (Eq. 5.4.2.4-1, w_c per Table 3.5.1-1).`],["Entered n:","K_g = n(I + A·e_g²) uses the n entered; check it."]]]);
     else if(nc==null&&p.n<=1+1e-9)
@@ -2281,10 +1184,8 @@ function rectJ(b,d){ const a=Math.max(b,d),t=Math.min(b,d);
   return Math.round(a*Math.pow(t,3)*(1/3-0.21*(t/a)*(1-Math.pow(t,4)/(12*Math.pow(a,4))))); }
 function applySection(key){
   const s=SECTIONS[key]; if(!s) return;
-  // When a design app is driving the section (geometry lock on), the properties pulled
-  // from it -- including the COMPOSITE moment of inertia -- are authoritative. The standard
-  // library holds only bare (non-composite) values, so it must not overwrite them here.
-  if(window.BridgeLocks&&BridgeLocks.ok&&BridgeLocks.ok()&&(BridgeLocks.isLocked('geometry')||BridgeLocks.isLocked('psSection'))) return;
+  // LLNM (2026-12-01): the input locks are retired, so a library pick always fills the section (it used to be refused while
+  // a geometry or section-properties lock was on).
   const ts=+$("ts").value||8;
   $("depth").value=s.d;
   if(s.shape&&$("beamShape")) $("beamShape").value=s.shape;
@@ -2569,8 +1470,8 @@ function renderMembers(p,R){
   $("summaryTable").querySelectorAll("tr.mrow").forEach(tr=>tr.addEventListener("click",()=>{ selectedMember=+tr.dataset.j; pushDesignBeam(); run(); }));
 }
 
-// Push the locally-chosen member out to the suite-wide design-beam channel so the MCT
-// app and PS-Beam switch to the same beam. See BridgeBeam (in the head).
+// Push the locally-chosen member out to the suite-wide design-beam channel (bridgeSuite.v1.designBeam), read by the
+// Design beam chip of Prestressed Bridge Design (apps/ps-bridge). See BridgeBeam (in the head).
 function pushDesignBeam(){
   try{ if(window.BridgeBeam) window.BridgeBeam.set(selectedMember+1,null,"LL & DL Distribution"); }catch(e){}
 }
@@ -3064,8 +1965,7 @@ function lldfStdInit(undoBtn){
 /* -------------------- wiring -------------------- */
 function toggleSectional(){ const t=$("bridgeType").value;
   $("sectRow").style.display=BEAM_SLAB.has(t)?"":"none";
-  $("boxRow").style.display=BOX.has(t)?"":"none";
-  try{ reflectGeom(); }catch(e){} }
+  $("boxRow").style.display=BOX.has(t)?"":"none"; }
 function todayStr(){ try{return new Date().toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});}catch(e){return "";} }
 
 simpleIds.forEach(id=>$(id).addEventListener("input",()=>{if($("liveUpdate").checked) run(); scheduleAutosave();}));
@@ -3078,11 +1978,10 @@ $("memberSelect").addEventListener("change",()=>{ selectedMember=+$("memberSelec
 $("nSpans").addEventListener("change",()=>setNSpans(+$("nSpans").value));
 $("regionSel").addEventListener("change",()=>{ state.region=$("regionSel").value; run(); scheduleAutosave(); });
 $("stdSection").addEventListener("change",()=>{ applySection($("stdSection").value); run(); scheduleAutosave(); });
-// Girder / deck f'c: for a concrete girder, recompute n = E_B/E_D (not while a design app drives the section).
+// Girder / deck f'c: for a concrete girder, recompute n = E_B/E_D (LLNM 2026-12-01: also when a lock was on; locks retired).
 ["fcGirder","fcDeck"].forEach(id=>$(id).addEventListener("input",()=>{
-  const locked=!!(window.BridgeLocks&&BridgeLocks.ok&&BridgeLocks.ok()&&(BridgeLocks.isLocked('geometry')||BridgeLocks.isLocked('psSection')));
   const nc=nFromFc(fcInput("fcGirder"),fcInput("fcDeck"));
-  if(!locked&&nc!=null&&$("beamShape").value!=="steel-i") $("n").value=nc;
+  if(nc!=null&&$("beamShape").value!=="steel-i") $("n").value=nc;
   if($("liveUpdate").checked) run(); scheduleAutosave(); }));
 function updatePrintHead(){
   $("printHead").innerHTML=`<span>${escHtml($("mProject").value||"—")} · Str. ${escHtml($("mStruct").value||"—")}</span>
@@ -3149,9 +2048,10 @@ function initApp(){
 window.addEventListener("load",initApp);
 </script>
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     Bridge Suite integration (v1) — two-way link with the MCT / PS-Beam apps
-     via shared localStorage (same origin, same folder). ST-Girder is not linked
-     (connected to GirderDetail only since 2026-10-19).
+     Bridge Suite integration (v1) — hand-offs with the design apps via shared
+     localStorage (same origin, same folder), every one a click (LLNM 2026-12-01:
+     the input locks, the MCT links, the old PS-Beam link and the section-properties
+     pull are removed).
        OUT: 'bridgeSuite.v1.lldf'      — computed DFs, pulled by the design apps
        IN : 'bridgeSuite.v1.lldfGeom'  — girder geometry pushed by a design app,
                                           offered here as a prefill banner.
@@ -3251,7 +2151,7 @@ function buildDFPayload(silent){
 }
 function writeDF(payload,silent){
   try{
-    // Skip a no-op republish so a locked consumer is not woken by an identical payload.
+    // Skip a no-op republish so a receiver is not shown new data for an identical payload.
     var prevRaw=null; try{ prevRaw=localStorage.getItem(K_DF); }catch(e){}
     if(prevRaw){
       try{
@@ -3262,13 +2162,13 @@ function writeDF(payload,silent){
     }
     localStorage.setItem(K_DF,JSON.stringify(payload));
     localStorage.setItem(K_DF_AT,payload.producedAt);
-    if(!silent) flash('✓ DFs published — use "Pull from LL & DL Distribution" in PS-Beam (or pull them in the MCT Generator).');
+    if(!silent) flash('✓ DFs published — pull them in the design app ("Load" on its Hand-offs card).');
     paintLinkBtns();
     return true;
   }catch(e){ if(!silent) alert('Could not publish: '+(e&&e.message||e)); return false; }
 }
 
-/* ---------- OUT: publish the design beam's dead load for the MCT Loads tab ----------
+/* ---------- OUT: publish the design beam's dead load (bridgeSuite.v1.dlLoads; read by Prestressed Bridge Design) ----------
    One UDL per load case, in klf, for the beam currently selected in the shared
    design-beam channel. The girder's own weight is deliberately NOT in DC1 — MIDAS
    applies it from the section through *SELFWEIGHT, so folding it in here would
@@ -3311,7 +2211,7 @@ function publishDL(silent){
       }catch(e){}
     }
     localStorage.setItem(K_DL,JSON.stringify(payload));
-    if(!silent) flash('✓ Dead load for '+b.label+' published — import it on the MCT app’s Loads tab.');
+    if(!silent) flash('✓ Dead load for '+b.label+' published — pull it in Prestressed Bridge Design ("Load" on its Hand-offs card).');
     paintLinkBtns();
     return true;
   }catch(e){ if(!silent) alert('Could not publish: '+(e&&e.message||e)); return false; }
@@ -3322,17 +2222,22 @@ var bannerEl=null;
 function hideBanner(){ if(bannerEl){ bannerEl.remove(); bannerEl=null; } }
 function geomToken(g){ return (g&&((g.producedAt||'')+'@'+(g.producer||'')))||''; }
 /* ---- hand-off helpers (HANDOFF.md §3, §4.2) ----
-   `project` is a plain string from MCT / PS-Beam and the envelope's
+   `project` is a plain string from the older senders and the envelope's
    {name, bridgeId} object from Bridge Geometry; accept both. */
 function projName(g){ var p=g&&g.project; if(!p) return '';
   if(typeof p==='string') return p;
   if(typeof p==='object') return [p.name||'',p.bridgeId?('Bridge '+p.bridgeId):''].filter(Boolean).join(' · ');
   return ''; }
 function isBG(g){ return !!g&&(g.producer==='Bridge Geometry'||g.producerFile==='Bridge Geometry.html'); }
-/* ST-Girder no longer sends geometry here (2026-10-19): an old payload from it is not offered or applied. */
-// SBD1 (2026-10-22): ST-Girder also runs inside Steel Bridge Design.html (Design & Rating view), whose GirderDetail payloads carry the same producerFile:
-// recognized by its producer ('ST-Girder', or a default producer from ST-Girder's page title), never by that file name alone
+/* A layout from a sender that is no longer connected is not offered or applied (2026-10-19; recognized by its producer, never by
+   a file name alone, as before). */
 function isST(g){ return !!g&&(g.producer==='ST-Girder'||g.producerFile==='stgirder.html'||/^ST-Girder\b/.test(String(g.producer||''))); }
+/* LLNM (2026-12-01, engineer: a complete disconnect from the MCT app): a layout sent by the MCT Generator is not offered, applied
+   or imported any more; the stored key is left as it is. Bridge Geometry and Prestressed Bridge Design stay accepted. */
+function isMCT(g){ return !!g&&(g.producer==='MCT Generator'||/^MCT\b/.test(String(g.producer||''))); }
+var MCT_REFUSED='the MCT Generator is no longer connected to LL & DL Distribution (engineer decision 2026-12-01); use Bridge Geometry or Prestressed Bridge Design';
+/* The name shown for a sender: Prestressed Bridge Design (apps/ps-bridge) still sends producer "PS-Beam", the old app's id (HANDOFF.md §4.16). */
+function prodName(g){ var p=String((g&&g.producer)||''); return p==='PS-Beam'?'Prestressed Bridge Design':p; }
 function fmtWhen(iso){ var d=new Date(iso); if(!iso||isNaN(d)) return '—';
   var z=function(n){ return (n<10?'0':'')+n; };
   return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes()); }
@@ -3342,7 +2247,8 @@ function escH(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ ret
 function validateGeom(g){
   var e=[], i=(g&&g.inputs);
   if(!g||typeof g!=='object') return ['not a geometry hand-off'];
-  if(isST(g)) return ['ST-Girder no longer sends geometry to LL & DL Distribution (it is connected to GirderDetail only, engineer decision 2026-10-19); use Bridge Geometry, the MCT Generator or PS-Beam'];
+  if(isMCT(g)) return [MCT_REFUSED];
+  if(isST(g)) return ['this sender ('+String(g.producer||g.producerFile||'')+') is no longer connected to LL & DL Distribution (engineer decision 2026-10-19); use Bridge Geometry or Prestressed Bridge Design'];
   if(!i||typeof i!=='object') return ['the hand-off has no inputs block'];
   var fin=function(v){ return typeof v==='number'&&isFinite(v); };
   if(g.units&&typeof g.units==='object'){
@@ -3408,34 +2314,9 @@ function renderGeomSource(){
   var LBL={spans:'spans',spacings:'girder spacing',skew:'skew',skewV:'shear skew',OL:'left overhang',OR:'right overhang',ts:'slab thickness',depth:'beam depth'};
   var fl=(Array.isArray(gs.fields)&&gs.fields.length)?gs.fields.map(function(k){ return LBL[k]||k; }).join(', '):'layout';
   el.innerHTML='<b>Layout geometry source:</b> '+escH(fl)
-    +' prefilled from <b>'+escH(gs.producer)+'</b>, '+escH(fmtWhen(gs.producedAt))
+    +' prefilled from <b>'+escH(prodName(gs))+'</b>, '+escH(fmtWhen(gs.producedAt))
     +(gs.project?' · project '+escH(gs.project):'')
     +' <span style="color:#46586b">(inputs may have been edited since)</span>';
-}
-/* One line naming what moved, for the change log and the toast. Compares the
-   incoming layout against what is on screen right now, not against the last
-   payload -- the engineer may have edited these fields by hand since. */
-function geomDelta(g){
-  var i=(g&&g.inputs)||{}, out=[];
-  var sp=(i.spans||[]).join(' / ');
-  var curSp=(state.spans||[]).join(' / ');
-  if(sp&&sp!==curSp) out.push('spans '+(curSp||'\u2014')+' \u2192 '+sp+' ft');
-  if(i.spacings&&i.spacings.length){
-    var S=+i.spacings[0], curS=+((state.spacings||[])[0]);
-    if(isFinite(curS)&&Math.abs(curS-S)>1e-6)
-      out.push('S '+(+curS).toFixed(3)+' \u2192 '+(+S).toFixed(3)+' ft');
-    var nb=i.spacings.length+1, curNb=(state.spacings||[]).length+1;
-    if(curNb!==nb) out.push('beams '+curNb+' \u2192 '+nb);
-  }
-  var gsk=geomSkews(g);
-  if(gsk&&$('skew')){ var sk=gsk.skew, curSk=+$('skew').value;
-    if(isFinite(curSk)&&Math.abs(curSk-sk)>1e-6)
-      out.push('skew '+curSk+'\u00b0 \u2192 '+sk+'\u00b0');
-    if($('skewV')&&String($('skewV').value)!==String(gsk.skewV))
-      out.push('shear skew '+($('skewV').value===''?'=\u03b8':$('skewV').value+'\u00b0')+' \u2192 '+(gsk.skewV===''?'=\u03b8':gsk.skewV+'\u00b0')); }
-  var moved=function(id,key,lbl){ if(i[key]==null||!$(id)) return; var nv=+i[key], cv=+$(id).value;
-    if(isFinite(cv)&&Math.abs(cv-nv)>Math.max(0.5,Math.abs(nv)*1e-4)) out.push(lbl+' '+commas(cv)+' \u2192 '+commas(nv)); };
-  return out.length?out.join(', '):'layout refreshed';
 }
 function showBanner(g,token){
   hideBanner();
@@ -3445,7 +2326,7 @@ function showBanner(g,token){
   var spans=(g.inputs&&g.inputs.spans)||[];
   var txt=document.createElement('div'); txt.style.flex='1 1 320px';
   var pn=projName(g);
-  txt.innerHTML='<b>Geometry received from '+escH(g.producer||'a design app')+'</b>'
+  txt.innerHTML='<b>Geometry received from '+escH(prodName(g)||'a design app')+'</b>'
     +' · '+escH(fmtWhen(g.producedAt))
     +(pn?' · '+escH(pn):'')+(g.memberLabel?' · '+escH(g.memberLabel):'')
     +'<br><span style="font-size:12px;color:#46586b">'
@@ -3458,28 +2339,14 @@ function showBanner(g,token){
     +geomOverwriteList(g).map(function(t){ return '<li>'+escH(t)+'</li>'; }).join('')+'</ul></div>'
     +((Array.isArray(g.notes)&&g.notes.length)?'<div style="font-size:12px;margin-top:4px"><b>Notes from '+escH(g.producer||'the sender')+':</b><ul style="margin:2px 0 0 18px;padding:0">'
       +g.notes.map(function(t){ return '<li>'+escH(t)+'</li>'; }).join('')+'</ul></div>':'');
-  var yes=document.createElement('button'); yes.className='btn'; yes.textContent='Prefill from '+(g.producer||'design app');
+  var yes=document.createElement('button'); yes.className='btn'; yes.textContent='Prefill from '+(prodName(g)||'design app');
   yes.style.cssText='background:#1c4fc4;color:#fff;border:1.5px solid #1c4fc4;padding:5px 12px;cursor:pointer;font-weight:600';
   var no=document.createElement('button'); no.className='btn'; no.textContent='Not now';
   no.style.cssText='background:#fff;border:1.5px solid #c7d1db;padding:5px 12px;cursor:pointer;color:#46586b';
   yes.onclick=function(){ applyGeom(g,token); };
   no.onclick=function(){ try{localStorage.setItem(K_GEOM_SEEN,token);}catch(e){} hideBanner(); paintGeomPull(); };
   bannerEl.appendChild(txt); bannerEl.appendChild(yes);
-  // Locking from the banner does both halves at once: MCT starts republishing
-  // on every layout change, and this app stops asking.
-  // Bridge Geometry hand-offs are never auto-followed (HANDOFF.md §3.5), so no Lock for them.
-  if(window.BridgeLocks&&BridgeLocks.ok()&&!isBG(g)){
-    var lk=document.createElement('button'); lk.className='btn'; lk.textContent='\ud83d\udd13 Lock';
-    lk.title='Follow this model\u2019s layout automatically. Spans, girder count, spacing and skew will update here whenever they change in MCT, without asking again.';
-    lk.style.cssText='background:#fff7ed;border:1.5px solid #ea580c;padding:5px 12px;cursor:pointer;color:#9a3412;font-weight:600';
-    lk.onclick=function(){
-      applyGeom(g,token,true);
-      BridgeLocks.lock('geometry','lldf');
-      BridgeLocks.log({channel:'geometry', app:'lldf', source:'',
-        text:'now following the MCT layout automatically'});
-    };
-    bannerEl.appendChild(lk);
-  }
+  // LLNM (2026-12-01): no "Lock" (auto-follow) button any more; every prefill is a click here.
   bannerEl.appendChild(no);
   var sheet=document.getElementById('sheet');
   sheet.parentNode.insertBefore(bannerEl,sheet);
@@ -3491,11 +2358,10 @@ function applyGeom(g,token,silent){
       if(!silent) alert('Geometry from '+(g&&g.producer||'the sender')+' was refused — nothing was changed:\n\n• '+bad.join('\n• '));
       else flash('⚠ Geometry from '+(g&&g.producer||'the sender')+' refused: '+bad[0],true);
       return false; }
-    var what=silent?geomDelta(g):'';
     var inp=Object.assign({},g.inputs||{});
     // The geometry channel is LAYOUT ONLY: spans, spacing, skew, overhang, deck thickness.
-    //  * Section properties (I/A/e_g/n, box b/I/J) belong to the PS-Beam section channel, which
-    //    carries the COMPOSITE values -- MCT's bare section must not overwrite a composite pull.
+    //  * Section properties (I/A/e_g/n, box b/I/J) are this tool's own inputs (LLNM 2026-12-01: no section is taken from
+    //    another tool any more); a layout push never sets them.
     //  * The bridge type and beam shape are the engineer's CLASSIFICATION here, not something a
     //    layout push should reset. MCT hard-codes type:'a' (it builds steel), so adopting it was
     //    flipping "(f) Adjacent boxes" back to "(a) steel" on every locked refresh, and autosave
@@ -3526,133 +2392,25 @@ function applyGeom(g,token,silent){
     renderGeomSource(); paintGeomPull();
     if(typeof scheduleAutosave==='function') scheduleAutosave();
     hideBanner();
-    if(silent){
-      // Locked: no banner and no modal flash. The change log and the toast are
-      // the record, so an unattended update is still auditable afterwards.
-      if(window.BridgeLocks&&BridgeLocks.ok()){
-        BridgeLocks.log({channel:'geometry', app:'lldf', source:g.producer||'MCT',
-          text:what});
-        BridgeLocks.toast('Geometry updated \u2014 '+(g.producer||'MCT'), what);
-      }
-    } else {
-      flash('✓ Prefilled from '+(g.producer||'design app')+' — review inputs, then Send DFs back.');
-    }
-    try{ reflectGeom(); if(_sectLockOn()){ _applySectFrom(_sectAvail()); run(); } }catch(e){}
+    flash('✓ Prefilled from '+(prodName(g)||'design app')+' — review inputs, then Send DFs back.');
     return true;
   }catch(e){ if(!silent) alert('Prefill failed: '+(e&&e.message||e)); return false; }
 }
 
-/* ---- geometry lock reflected onto the section-property fields ----
-   The layout channel (`geometry`) already carries the section properties and is
-   already lockable; what was missing was any sign of it here. When it is locked,
-   the section fields it drives -- b / I / J for a box, I / A / e_g / n for a beam,
-   plus t_s, depth and skew -- are shown read-only in the shared "driven" orange and
-   a strip names the producer. When it is not locked but a design app has published,
-   the strip offers a one-click lock. The box I is stated to be the COMPOSITE I_x,
-   because that is what PS-Beam sends and it differs from the bare-girder value the
-   AASHTO table assumes -- the engineer should see which one is in play. */
-var GEOM_DRIVEN_IDS=['ts','depth','skew','skewV'];   // the LAYOUT geometry channel drives only these
-var SECT_IDS_BEAM=['I','A','eg','n'], SECT_IDS_BOX=['boxB','boxI','boxJ'];
-function _geomAvail(){ try{ var r=localStorage.getItem(K_GEOM); if(!r) return null;
-  var g=JSON.parse(r); return (g&&g._schema==='bridge-lldf-geometry'&&!isST(g))?g:null; }catch(e){ return null; } }
-function _geomLockOn(){ return !!(window.BridgeLocks&&BridgeLocks.ok()&&BridgeLocks.isLocked('geometry')); }
-/* SECTION PROPERTIES come from PS-Beam on its OWN key (bridgeSuite.v1.psSection), separate from
-   the layout geometry channel. MCT and PS-Beam both write lldfGeom (layout), so whoever published
-   last owns it -- but only PS-Beam writes psSection, and only it carries the COMPOSITE moment of
-   inertia. So LL & DL can follow the girder tool's composite section here even while MCT drives
-   spans and spacing. */
-function _sectAvail(){ try{ var r=localStorage.getItem('bridgeSuite.v1.psSection'); if(!r) return null;
-  var g=JSON.parse(r); return (g&&g._schema==='bridge-ps-section')?g:null; }catch(e){ return null; } }
-function _sectLockOn(){ return !!(window.BridgeLocks&&BridgeLocks.ok()&&BridgeLocks.isLocked('psSection')); }
-function _isBoxType(){ var t=$('bridgeType')&&$('bridgeType').value; return t==='f'||t==='g'; }
-function _applySectFrom(g){ if(!g) return;
-  var setV=function(id,v){ var e=$(id); if(e&&v!=null&&v!==''&&isFinite(+v)) e.value=v; };
-  // The publisher's shape (PS-Beam's standing psSection channel): Ic = COMPOSITE strong-axis
-  // Ix, Ag/Ig = bare girder, J = St. Venant, boxB = beam width, plus eg and n for Kg.
-  // The composite Ic is what lands in the I field on BOTH rows -- that is the point.
-  var Icomp=(g.Ic!=null)?Math.round(+g.Ic):(g.Icomp!=null?Math.round(+g.Icomp):(g.boxI!=null?+g.boxI:(g.I!=null?+g.I:null)));
-  if(_isBoxType()){ setV('boxB',g.boxB); setV('boxI',Icomp); setV('boxJ',(g.J!=null?Math.round(+g.J):g.boxJ)); }
-  else { setV('I',Icomp); setV('A',(g.Ag!=null?Math.round(+g.Ag):g.A)); setV('eg',g.eg); setV('n',g.n); } }
-function _ensureGeomStrip(rowId){
-  var row=$(rowId); if(!row) return null;
-  var id=rowId+'_geomstrip', el=document.getElementById(id);
-  if(!el){ el=document.createElement('div'); el.id=id; el.className='noprint';
-    el.style.cssText='margin:4px 0 8px;padding:6px 10px;border-radius:5px;font:12px/1.5 system-ui,sans-serif;display:none;align-items:center;gap:10px;flex-wrap:wrap';
-    var grp=row.querySelector('.igroup');
-    if(grp&&grp.nextSibling) row.insertBefore(el,grp.nextSibling);
-    else row.insertBefore(el,row.firstChild);
-  }
-  return el;
-}
-function reflectGeom(){
-  var on=_geomLockOn();
-  GEOM_DRIVEN_IDS.forEach(function(k){ var e=$(k); if(!e) return;
-    if(on){ e.classList.add('bl-driven'); e.readOnly=true; } else { e.classList.remove('bl-driven'); e.readOnly=false; } });
-  reflectSection();
-}
-/* The section-property lock, shown on the section rows. Reads PS-Beam's psSection channel and,
-   when locked, keeps those fields following it -- re-applying after any change so a layout adopt
-   from MCT cannot overwrite the composite values. */
-function reflectSection(){
-  var on=_sectLockOn(), g=_sectAvail(), producer=(g&&g.producer)||'PS-Beam';
-  var box=_isBoxType(), ids=box?SECT_IDS_BOX:SECT_IDS_BEAM;
-  ['I','A','eg','n','boxB','boxI','boxJ'].forEach(function(k){ var e=$(k); if(!e) return;
-    if(on&&ids.indexOf(k)>=0){ e.classList.add('bl-driven'); e.readOnly=true; }
-    else { e.classList.remove('bl-driven'); e.readOnly=false; } });
-  var _ss=$('stdSection'); if(_ss){ _ss.disabled=on; _ss.title=on?('Section is following '+producer+' (composite). Unlock to use the standard library.'):''; }
-  if(on&&g){ _applySectFrom(g); }
-  [['boxRow',true],['sectRow',false]].forEach(function(pair){
-    var el=_ensureGeomStrip(pair[0]); if(!el) return; var isBox=pair[1];
-    el.innerHTML='';
-    if(on&&!g){
-      el.style.display='flex'; el.style.background='#fef2f2'; el.style.border='1.4px solid #dc2626';
-      var wtxt=document.createElement('span'); wtxt.style.color='#991b1b';
-      wtxt.innerHTML='<b>🔒 Locked to PS-Beam, but no section has been published yet.</b> Open the PS-Beam app in this browser and let it compute — it publishes its section automatically — then these fields will fill in.';
-      el.appendChild(wtxt);
-      var ub0=document.createElement('button'); ub0.type='button'; ub0.textContent='🔓 Unlock';
-      ub0.style.cssText='margin-left:auto;cursor:pointer;background:#fff;border:1.3px solid #c7d1db;border-radius:4px;padding:3px 10px;color:#46586b;font-weight:600';
-      ub0.onclick=function(){ if(window.BridgeLocks) BridgeLocks.unlock('psSection','lldf'); reflectSection(); };
-      el.appendChild(ub0);
-    } else if(on){
-      el.style.display='flex'; el.style.background='#fff7ed'; el.style.border='1.4px solid #f59e0b';
-      var txt=document.createElement('span'); txt.style.color='#7c2d12';
-      txt.innerHTML='<b>🔒 Following '+escHtml(producer)+'</b> — '
-        +(isBox?'b, I and J update automatically. <b>I is the composite I<sub>x</sub></b>, not the bare-girder value.'
-               :'I, A, e<sub>g</sub> and n follow the girder design. <b>I is the composite I<sub>x</sub></b>, not the bare beam value.');
-      el.appendChild(txt);
-      var ub=document.createElement('button'); ub.type='button'; ub.textContent='🔓 Unlock';
-      ub.style.cssText='margin-left:auto;cursor:pointer;background:#fff;border:1.3px solid #c7d1db;border-radius:4px;padding:3px 10px;color:#46586b;font-weight:600';
-      ub.onclick=function(){ if(window.BridgeLocks){ BridgeLocks.unlock('psSection','lldf');
-        try{ BridgeLocks.log({channel:'geometry',app:'lldf',source:'',text:'section properties unlocked — editable again'}); }catch(e){}
-        try{ BridgeLocks.toast('Section unlocked','These fields are editable again.'); }catch(e){} }
-        reflectSection(); };
-      el.appendChild(ub);
-    } else if(g){
-      el.style.display='flex'; el.style.background='#f8fafc'; el.style.border='1.3px dashed #c7d1db';
-      var t2=document.createElement('span'); t2.style.color='#46586b';
-      t2.innerHTML='<b>'+escHtml(producer)+'</b> section available — '
-        +(isBox?'b, I (composite I<sub>x</sub>) and J':'I, A, e<sub>g</sub> and n')
-        +' can follow the girder design.';
-      el.appendChild(t2);
-      var lb=document.createElement('button'); lb.type='button'; lb.textContent='🔒 Lock to '+escHtml(producer);
-      lb.style.cssText='margin-left:auto;cursor:pointer;background:#fff7ed;border:1.4px solid #ea580c;border-radius:4px;padding:3px 10px;color:#9a3412;font-weight:600';
-      lb.onclick=function(){ var gg=_sectAvail(); if(!gg||!window.BridgeLocks) return;
-        _applySectFrom(gg); try{ run(); }catch(e){}
-        BridgeLocks.lock('psSection','lldf');
-        try{ BridgeLocks.log({channel:'geometry',app:'lldf',source:gg.producer||'',text:'now following '+(gg.producer||'PS-Beam')+' — composite section properties'}); }catch(e){}
-        try{ BridgeLocks.toast('Section locked','Following '+(gg.producer||'PS-Beam')+' — composite section properties.'); }catch(e){}
-        reflectSection(); };
-      el.appendChild(lb);
-    } else { el.style.display='none'; }
-  });
-}
+/* LLNM (2026-12-01, engineer): the geometry and section-properties locks are retired, the layout fields are never read-only,
+   and the section-properties pull (bridgeSuite.v1.psSection, sent by the old PS-Beam app) is removed: I, A, e_g, n and box
+   b / I / J are this tool's own inputs. The psSection key is not read, written or deleted. */
+var K_GEOM_AVAIL=K_GEOM;
+function _geomAvail(){ try{ var r=localStorage.getItem(K_GEOM_AVAIL); if(!r) return null;
+  var g=JSON.parse(r); return (g&&g._schema==='bridge-lldf-geometry'&&!isST(g)&&!isMCT(g))?g:null; }catch(e){ return null; } }
+function _geomFromMCT(){ try{ var g=JSON.parse(localStorage.getItem(K_GEOM)||'null'); return !!(g&&g._schema==='bridge-lldf-geometry'&&isMCT(g)); }catch(e){ return false; } }
 function checkGeom(){
   if(!lsOK()) return;
   var raw=null; try{raw=localStorage.getItem(K_GEOM);}catch(e){}
   if(!raw){ hideBanner(); return; }
   var g=null; try{g=JSON.parse(raw);}catch(e){ return; }
   if(!g||g._schema!=='bridge-lldf-geometry') return;
-  if(isST(g)){ hideBanner(); return; }   // ST-Girder geometry is no longer used (2026-10-19)
+  if(isST(g)||isMCT(g)){ hideBanner(); paintGeomPull(); return; }   // senders no longer connected (2026-10-19; MCT: LLNM 2026-12-01)
   if((g.schemaVersion||1)>GEOM_SUPPORTED_VERSION){
     flash('⚠ Incoming geometry is v'+g.schemaVersion+'; this LL & DL build supports v'+GEOM_SUPPORTED_VERSION+'. Update the LL & DL Distribution app.',true); return; }
   var token=geomToken(g);
@@ -3660,13 +2418,7 @@ function checkGeom(){
   if(seen===token) return;
   var bad=validateGeom(g);
   if(bad.length){ flash('⚠ Geometry from '+(g.producer||'a design app')+' refused: '+bad[0],true); return; }
-  // Locked = standing consent. Adopt straight away and never raise the banner.
-  // The version guard above still gets the last word: a payload this build
-  // cannot read is reported, not silently swallowed.
-  // Bridge Geometry is never auto-applied, even when locked: it always asks (HANDOFF.md §3.5).
-  if(!isBG(g)&&window.BridgeLocks&&BridgeLocks.ok()&&BridgeLocks.isLocked('geometry')){
-    if(applyGeom(g,token,true)) return;
-  }
+  // LLNM (2026-12-01): never auto-applied (the geometry lock is retired); the banner always asks.
   showBanner(g,token);
 }
 
@@ -3675,7 +2427,7 @@ function checkGeom(){
 function _geomNewFlag(g){
   if(!g) return false;
   var at=null, seen=null; try{ at=localStorage.getItem(K_GEOM+'.updatedAt'); seen=localStorage.getItem(K_GEOM_SEEN); }catch(e){}
-  // Senders that use BridgeXfer stamp .updatedAt; the older senders (MCT / PS-Beam) do not,
+  // Senders that use BridgeXfer stamp .updatedAt; the older senders do not,
   // so fall back to the banner's own "seen" token when .updatedAt does not belong to this payload.
   if(window.BridgeXfer&&at&&at===g.producedAt) return BridgeXfer.isNew('lldfGeom','lldf');
   return seen!==geomToken(g);
@@ -3683,8 +2435,8 @@ function _geomNewFlag(g){
 function paintGeomPull(){
   var b=$('bxGeomPull'); if(!b) return;
   var g=_geomAvail();
-  b.textContent=(g?'Pull from '+(g.producer||'design app'):'Pull geometry')+(_geomNewFlag(g)?' ●':'');
-  b.title=g?('Geometry sent by '+(g.producer||'a design app')+' at '+fmtWhen(g.producedAt)+(_geomNewFlag(g)?' — new data available, not yet adopted here':' — already adopted or dismissed')+'. Click to review it before applying.')
+  b.textContent=(g?'Pull from '+(prodName(g)||'design app'):'Pull geometry')+(_geomNewFlag(g)?' ●':'');
+  b.title=g?('Geometry sent by '+(prodName(g)||'a design app')+' at '+fmtWhen(g.producedAt)+(_geomNewFlag(g)?' — new data available, not yet adopted here':' — already adopted or dismissed')+'. Click to review it before applying.')
            :'Nothing has been sent on the geometry channel yet. Use "Send to LL & DL" in Bridge Geometry (or a design app).';
   b.style.fontWeight=_geomNewFlag(g)?'700':'';
   try{ lxHoLines(); }catch(e){}   // HOC
@@ -3709,85 +2461,24 @@ function importGeomFile(file){
 }
 
 /* ---------- wire up ---------- */
-// Navigate between suite apps: post to the parent MCT when embedded (stay in one window), else open/return.
-function bridgeNav(app){
-  try{ if(window.self!==window.top){ window.parent.postMessage({source:'bridge-suite',embed:app||null},'*'); return; } }catch(e){}
-  // Standalone: go to the file where that app was last seen, not to a guessed
-  // name -- these links break the moment a file is called anything else.
-  var A=window.BridgeApps;
-  var file=A?A.href(app||'mct'):(app?(app==='lldf'?'lldf.html':app+'.html'):'index.html');
-  var url=encodeURI(file);
-  if(!app){ window.location.href=url; } else { window.open(url,'_blank'); }
-}
-/* ---------- channel locks (see the BridgeLocks block at the top) ----------
-   Locking a channel here turns this app into a live source: every recalculation
-   republishes automatically, and PS-Beam / the MCT Generator adopt
-   the new numbers the moment they land. The buttons carry the state:
-   grey = nothing to send, ORANGE = published data waiting, SOLID ORANGE = live. */
-var BLK=window.BridgeLocks||null;
-
-/* Repaint the two send buttons to the shared four-state language. */
-function paintLinkBtns(){
-  if(!BLK) return;
-  [['sendDFBtn','lldf','DFs to Design Apps','Publish the computed distribution factors to shared storage so the MCT Generator and PS-Beam can pull them'],
-   ['sendDLBtn','dlLoads','DL to MCT Loads','Publish the selected design beam’s distributed dead load (DC1 / DC2 / DW, and pedestrian LL if any) so the MCT Generator’s Loads tab can import it as beam UDLs']
-  ].forEach(function(row){
-    var el=$(row[0]); if(!el) return;
-    var ch=row[1], locked=BLK.isLocked(ch), has=BLK.hasData(ch);
-    var s=locked?'live':(has?'avail':'none');
-    el.className='btn xlink '+s;
-    el.textContent=locked?('🔒 Auto-sending '+row[2]):('⇄ Send '+row[2]);
-    var when=BLK.ago(BLK.producedAt(ch));
-    el.title=locked
-      ? ('LOCKED — every recalculation republishes automatically and the design apps adopt it immediately. Last sent '+(when||'—')+'. Click the padlock to unlock.')
-      : (row[3]+(has?('  ·  last sent '+when):''));
-  });
-  try{ lxHoLines(); }catch(e){}   // HOC
-}
+// LLNM (2026-12-01): bridgeNav (the "↩ MCT" and "PS ↗" buttons) removed with them.
+/* LLNM (2026-12-01): the channel locks (auto-send on every recalculation) are retired: "Send DFs" and "Send DL" publish on a
+   click only. paintLinkBtns keeps its name for its callers and only refreshes the status lines. */
+function paintLinkBtns(){ try{ lxHoLines(); }catch(e){} }
 
 /* HOC (2026-11-10): the Hand-offs card's status lines (read only: the adopted geomSource in the saved state, and the channel keys
    this tool writes, in this browser; nothing stored) */
 function lxHoLines(){
   var gs=state&&state.geomSource, e=$('lxHoGeom');
   if(e){ var g=null; try{ g=_geomAvail(); }catch(x){}
-    e.textContent=(gs&&gs.producer?'adopted from '+gs.producer+', '+fmtWhen(gs.producedAt)+(gs.project?' ('+gs.project+')':'')+'.':'nothing adopted yet.')
-      +(g&&_geomNewFlag(g)?' New data from '+(g.producer||'a design app')+', '+fmtWhen(g.producedAt)+', not yet adopted.':''); }
+    e.textContent=(gs&&gs.producer?'adopted from '+prodName(gs)+', '+fmtWhen(gs.producedAt)+(gs.project?' ('+gs.project+')':'')+'.':'nothing adopted yet.')
+      +(g&&_geomNewFlag(g)?' New data from '+(prodName(g)||'a design app')+', '+fmtWhen(g.producedAt)+', not yet adopted.':'')
+      +(_geomFromMCT()?' The layout stored in this browser was sent by the MCT Generator and is not used: '+MCT_REFUSED+'.':''); }
   [['lxHoDF','lldf'],['lxHoDL','dlLoads']].forEach(function(r){ var el=$(r[0]); if(!el) return; var p=null;
     try{ p=JSON.parse(localStorage.getItem('bridgeSuite.v1.'+r[1])||'null'); }catch(x){}
     var mine=p&&p.producedAt&&/^LL & DL/.test(String(p.producer||''));
     el.textContent=(mine?fmtWhen(p.producedAt)+(p.project?' ('+(typeof p.project==='string'?p.project:(p.project.name||''))+')':'')+', from this browser.':'nothing sent from this browser yet.')
-      +(BLK&&BLK.isLocked(r[1])?' Locked: sends on every recalculation.':''); });
-}
-
-/* Auto-republish, debounced, whenever a locked channel's inputs change. */
-var _autoPubT=null;
-function autoPublish(){
-  if(!BLK) return;
-  if(!BLK.isLocked('lldf')&&!BLK.isLocked('dlLoads')){ paintLinkBtns(); return; }
-  clearTimeout(_autoPubT);
-  _autoPubT=setTimeout(function(){
-    try{ if(BLK.isLocked('lldf')) publishDF(true); }catch(e){}
-    try{ if(BLK.isLocked('dlLoads')) publishDL(true); }catch(e){}
-    paintLinkBtns();
-  },450);
-}
-
-/* Build the padlock that sits beside each send button. */
-function mountLockToggle(btnId,ch){
-  var el=$(btnId); if(!el||!BLK) return;
-  var t=BLK.makeToggle({ch:ch, app:'lldf', onToggle:function(on){
-    if(on){
-      var ok=(ch==='lldf')?publishDF(false):publishDL(false);
-      if(!ok){ BLK.unlock(ch,'lldf'); paintLinkBtns(); return; }
-      BLK.toast((BLK.CHANNELS[ch].label)+' locked',
-        'Every recalculation now publishes automatically and the design apps adopt it.');
-    }else{
-      BLK.toast((BLK.CHANNELS[ch].label)+' unlocked','Auto-send is off — use the send button when you want to publish.');
-    }
-    paintLinkBtns();
-  }});
-  t.style.marginLeft='-4px';
-  if(el.parentNode) el.parentNode.insertBefore(t,el.nextSibling);
+; });
 }
 
 window.addEventListener('load',function(){
@@ -3797,24 +2488,8 @@ window.addEventListener('load',function(){
     if(!window.BridgeXfer){ alert('Export is not available in this browser.'); return; }
     var r=BridgeXfer.exportFile('lldf',pl); if(r&&r.error) alert(r.error); });
   var dlb=$('sendDLBtn'); if(dlb) dlb.addEventListener('click',function(){ publishDL(false); });
-  var ps=$('openPSBtn'); if(ps) ps.addEventListener('click',function(){ bridgeNav('psbeam'); });
-  var back=$('mctBackBtn'); if(back) back.addEventListener('click',function(){ bridgeNav(null); });
-  mountLockToggle('sendDFBtn','lldf');
-  mountLockToggle('sendDLBtn','dlLoads');
   paintLinkBtns();
-  try{ reflectGeom(); }catch(e){}
-  if(BLK) BLK.onChange(paintLinkBtns);
-  if(BLK) BLK.onChange(function(){ try{ reflectGeom(); }catch(e){} });
-  // a design app republishing while we are locked repaints the strip too
-  window.addEventListener('storage',function(e){ if(!e.key||e.key===K_GEOM){ try{ reflectGeom(); }catch(e2){} } });
-  window.addEventListener('storage',function(e){ if(!e.key||e.key==='bridgeSuite.v1.psSection'){
-    try{ if(_sectLockOn()){ _applySectFrom(_sectAvail()); run(); } reflectSection(); }catch(e2){} } });
-  // Every recalculation is a publish opportunity while a channel is locked.
-  if(typeof window.run==='function'){
-    var _run=window.run;
-    window.run=function(){ var r=_run.apply(this,arguments); try{ autoPublish(); }catch(e){} return r; };
-  }
-  autoPublish();
+  lockNotice();
   var gp=$('bxGeomPull'); if(gp) gp.addEventListener('click',pullGeom);
   var gi=$('bxGeomImport'), gf=$('bxGeomFile');
   if(gi&&gf){ gi.addEventListener('click',function(){ gf.value=''; gf.click(); });
@@ -3826,10 +2501,30 @@ window.addEventListener('load',function(){
   checkGeom();
   window.addEventListener('storage',function(e){ if(!e.key||e.key===K_GEOM) checkGeom(); });
   window.addEventListener('storage',function(e){ if(!e.key||e.key.indexOf(K_GEOM)===0) paintGeomPull(); });
-  // Locking from any app has to pull the pending layout in immediately rather
-  // than waiting for MCT's next publish.
-  if(window.BridgeLocks&&BridgeLocks.ok()) BridgeLocks.onChange(function(){ checkGeom(); });
 });
+/* LLNM migration (2026-12-01). The lock state lives in the suite-wide key bridgeSuite.v1.locks (shared with the MCT Generator;
+   not in this tool's saved projects), so nothing saved here changes: a project saved while a lock was on opens with its saved
+   inputs as plain, editable values (before, an on psSection lock overwrote I / A / e_g / n from the latest psSection payload at
+   every open, with the COMPOSITE I). That key and syncLog / lockSnap are not read for anything else, written or deleted. If this browser had a lock on
+   one of the channels this tool used, a one-time note says so (marker lldf_lockRetiredNote_v1). */
+var K_LOCK_NOTE='lldf_lockRetiredNote_v1', LOCK_CHANNELS=['geometry','psSection','lldf','dlLoads'];
+function lockedBefore(){ try{ var r=JSON.parse(localStorage.getItem('bridgeSuite.v1.locks')||'null'), c=(r&&r.channels)||{};
+  return LOCK_CHANNELS.filter(function(ch){ return c[ch]&&c[ch].locked; }); }catch(e){ return []; } }
+function lockNotice(){
+  var on=lockedBefore(), seen=null; try{ seen=localStorage.getItem(K_LOCK_NOTE); }catch(e){}
+  if(!on.length||seen) return;
+  var NM={geometry:'girder layout (auto-follow)',psSection:'section properties (followed another tool)',lldf:'distribution factors (auto-send)',dlLoads:'dead load (auto-send)'};
+  var el=document.createElement('div'); el.className='noprint'; el.id='lldfLockNote';
+  el.style.cssText='max-width:1180px;margin:10px auto 0;padding:10px 14px;border:1.5px solid #c7d1db;border-left:5px solid #1c4fc4;background:#f8fafc;font:13px/1.55 system-ui,sans-serif;color:#16212e;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
+  var t=document.createElement('div'); t.style.flex='1 1 320px';
+  t.innerHTML='<b>Hand-off locks are retired in this tool.</b> This browser had a lock on: '+escH(on.map(function(c){ return NM[c]; }).join(', '))
+    +'. The inputs on screen are this calculation’s own saved values, now plain and editable; nothing follows another tool or sends on its own any more. Use Pull / Send on the Project tab’s Hand-offs card when you want a hand-off.';
+  var ok=document.createElement('button'); ok.className='btn'; ok.textContent='OK';
+  ok.onclick=function(){ try{ localStorage.setItem(K_LOCK_NOTE,new Date().toISOString()); }catch(e){} el.remove(); };
+  el.appendChild(t); el.appendChild(ok);
+  var sheet=document.getElementById('sheet'); if(sheet&&sheet.parentNode) sheet.parentNode.insertBefore(el,sheet);
+}
+window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
 })();
 </script>
 
@@ -4047,7 +2742,7 @@ window.addEventListener('load',function(){
     // tributary deck widths
     const trib=ub.map((x,i)=>{ const lo=i===0?0:(ub[i-1]+x)/2, hi=i===N-1?Wd:(ub[i+1]+x)/2; return hi-lo; });
     // DC1 base: deck slab by tributary area ONLY. Beam self-weight is deliberately EXCLUDED —
-    // PS-Beam applies the girder's own weight directly from its section, so including it
+    // the design app applies the girder's own weight directly from its section, so including it
     // here would double-count it on handoff. selfWt is still reported for reference.
     const tsFt=p.ts/12, steel=(p.beamShape==="steel-i"), selfUW=steel?0.490:concUW(), selfWt=(p.A||0)/144*selfUW;
     const deckDC1=ub.map((x,i)=>trib[i]*tsFt*concUW());
@@ -4194,7 +2889,7 @@ window.addEventListener('load',function(){
       ["Equal:","Σ/N to all beams."],["MassDOT pile-cap:","A=1, no uplift relief → each beam ≥ P/N."],
       ["Two adjacent beams:","split by position to the beams either side; a load on an overhang is levered about the first interior beam: P(1+a/S) to the exterior beam and −P·a/S to the next."],
       ["Deck slab:",`<b>DC1 shown here = deck slab by tributary area only</b> (t<sub>s</sub>=${p.ts}″ × ${f3(concUW())} kcf) <i>plus</i> any DC1-category loads you add.`],
-      ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app (PS-Beam), so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
+      ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app, so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
       ["Not auto-included:","diaphragms/haunch/soffit — add them as DC1 rows if required."],
       ["Adjacent box/deck:","the further MassDOT §3.8.2 modifications are not applied: these loads are distributed by the methods above, with the beam classes of Fig. 3.8.1-1."],
       ["Worked steps:","step-by-step arithmetic for every load is in <b>§4D Dead Load Distribution</b> below."]],{x:[7]});
@@ -4259,7 +2954,7 @@ window.addEventListener('load',function(){
             {s:"\\sum w_{DC1}",d:"total deck slab weight per foot of bridge",v:f3(rows.reduce((s,r)=>s+r.deckDC1,0)),u:" klf"}],
       extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,
         `<tr>${L1}w<sub>DC1,i</sub> — deck slab (klf)</td>${rows.map(r=>`<td>${f3(r.deckDC1)}</td>`).join("")}</tr>`),
-      note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app (PS-Beam) applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
+      note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
         ["For reference only:",`the current section (A = ${f2(p.A||0)} in², ${D.steel?"steel 0.490":("concrete "+f3(concUW()))} kcf) would weigh ${f3(D.selfWt)} klf per beam.`],
         ["Also not auto-generated:","haunch, diaphragms and stay-in-place forms — add them as DC1 rows in the loads table if they govern."]])});
 
@@ -4325,7 +3020,7 @@ window.addEventListener('load',function(){
 
     /* --- 4D.7 per-beam summary --- */
     const sum=k=>rows.reduce((s,r)=>s+r[k],0);
-    st.push({title:"Per-beam dead & pedestrian load summary",ref:"→ PS-Beam",
+    st.push({title:"Per-beam dead & pedestrian load summary",ref:"→ design apps",
       tex:`w_{i}=\\underbrace{w_{DC1,i}}_{\\text{deck slab}}+\\underbrace{w_{DC2,i}}_{\\text{curbs, rails, s/w, median}}
            +\\underbrace{w_{DW,i}}_{\\text{wearing surface}}+\\underbrace{w_{PL,i}}_{\\text{pedestrian}}`,
       extra:tbl(`<th style="text-align:left">Component</th>${bh}<th>Σ</th>`,
@@ -4335,7 +3030,7 @@ window.addEventListener('load',function(){
          <tr>${L1}PL — pedestrian LL (klf)</td>${rows.map(r=>`<td>${f3(r.pl)}</td>`).join("")}<td>${f3(sum('pl'))}</td></tr>
          <tr>${L1}<b>Total (klf)</b></td>${rows.map(r=>`<td><b>${f3(r.total)}</b></td>`).join("")}<td><b>${f3(sum('total'))}</b></td></tr>
          <tr>${L1}Beam self-weight <i>(not included above)</i></td>${rows.map(()=>`<td style="color:var(--muted)">${f3(D.selfWt)}</td>`).join("")}<td style="color:var(--muted)">${f3(D.selfWt*N)}</td></tr>`),
-      note:llNL("These are the per-foot loads to apply to each beam line.",[["Girder self-weight:","<b>add it separately</b> — PS-Beam generates it from the section, so it is shown greyed above for reference only."],   // LLNL
+      note:llNL("These are the per-foot loads to apply to each beam line.",[["Girder self-weight:","<b>add it separately</b> — the design app generates it from the section, so it is shown greyed above for reference only."],   // LLNL
         ["Non-composite section:","DC1 is applied to it."],["Composite (long-term) section:","DC2, DW and PL are applied to it."]])});
 
     dlRenderSteps(st);
@@ -4344,8 +3039,8 @@ window.addEventListener('load',function(){
 
   /* ═══ shared design-beam channel ══════════════════════════════════════════
      This app owns the beam layout and the MassDOT classification, so it is the
-     one that publishes the roster. Everything else in the suite — the MCT loads,
-     PS-Beam — reads the roster and follows the selected beam.
+     one that publishes the roster. Prestressed Bridge Design's Design beam chip reads it
+     (and the MCT Generator, which this tool no longer links to, still may).
      ═══════════════════════════════════════════════════════════════════════ */
   const BB=window.BridgeBeam||null;
   // MassDOT class → interior/exterior for load-distribution purposes. AASHTO's DF
@@ -4382,8 +3077,8 @@ window.addEventListener('load',function(){
     const bar=document.querySelector("header.apphead .actions"); if(!bar) return;
     chipEl=document.createElement("span");
     chipEl.className="beamchip"; chipEl.id="beamChip";
-    chipEl.title="Design beam — shared by every app in the suite. The detailed LLDF calculations, "
-      +"the dead-load distribution, the MCT loads and the girder design all follow this beam.";
+    chipEl.title="Design beam — shared with the prestressed design app (its Design beam chip). The detailed LLDF calculations "
+      +"and the dead-load distribution here follow this beam.";
     bar.insertBefore(chipEl,bar.firstChild);
     chipEl.addEventListener("change",e=>{
       if(e.target.tagName!=="SELECT") return;
@@ -4867,13 +3562,7 @@ window.addEventListener("beforeprint",function(){
 window.addEventListener("afterprint",function(){ if(backTo&&window.LXL){ var k=backTo; backTo=null; LXL.showOut(k,false); } });
 })();
 </script>
-<script>
-/* Floating cross-app sync drawer — shows every shared channel, which of them
-   this browser is following, and the running log of automatic updates. It is
-   deliberately outside the app's own layout because the state it reports is
-   the suite's, not this page's. */
-try{ if(window.BridgeLocks&&BridgeLocks.ok()) BridgeLocks.drawer({app:'lldf'}); }catch(e){}
-</script>
+<!-- LLNM (2026-12-01): the floating "Hand-off locks" drawer (BridgeLocks.drawer) is no longer mounted here; the locks are retired. -->
 <script>
 /* AASHTO reference tables, opened in a window of their own.
 
@@ -4996,118 +3685,8 @@ try{ if(window.BridgeLocks&&BridgeLocks.ok()) BridgeLocks.drawer({app:'lldf'}); 
   window.AASHTO_TABLES=DOC;
 })();
 </script>
+<script>SharedBridgeBoot.xfer(); SharedBridgeBoot.project();</script>
 <script>
-/* BridgeXfer v1 — cross-tool hand-off helper. Spec: HANDOFF.md. Duplicated verbatim in each tool that sends or receives (CLAUDE.md §3). */
-(function(){
-  if(window.BridgeXfer) return;
-  var NS='bridgeSuite.v1.';
-  function lsOK(){ try{ var k='__bx_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }catch(e){ return false; } }
-  function sharedProject(){
-    try{ var m=JSON.parse(localStorage.getItem(NS+'projectMeta')||'null');
-      if(m && m._schema==='bridge-project-meta' && m.fields) return { name:m.fields.projectName||'', bridgeId:m.fields.bridgeId||'' };
-    }catch(e){}
-    return null;
-  }
-  function stamp(channel, payload, producer, producerFile){
-    var p={}; for(var k in payload) if(Object.prototype.hasOwnProperty.call(payload,k)) p[k]=payload[k];
-    p.schemaVersion = p.schemaVersion || 1;
-    p.producer = p.producer || producer || document.title;
-    p.producerFile = p.producerFile || producerFile || decodeURIComponent((location.pathname.split('/').pop()||''));
-    p.producedAt = new Date().toISOString();
-    if(!p.project) p.project = sharedProject() || { name:'', bridgeId:'' };
-    if(!p.notes) p.notes = [];
-    return p;
-  }
-  function publish(channel, payload, producer, producerFile){
-    if(!payload || !payload._schema) return { error:'payload has no _schema' };
-    var p=stamp(channel, payload, producer, producerFile);
-    if(!lsOK()) return { error:'Browser storage is not available. Use "Export hand-off (JSON)" instead.', payload:p };
-    try{
-      localStorage.setItem(NS+channel, JSON.stringify(p));
-      localStorage.setItem(NS+channel+'.updatedAt', p.producedAt);
-    }catch(e){ return { error:'Could not save hand-off (storage full?): '+e.message, payload:p }; }
-    return { ok:true, payload:p };
-  }
-  function validate(p, schema, maxVersion){
-    if(!p || typeof p!=='object') return 'not a hand-off object';
-    if(p._schema!==schema) return 'wrong data type ('+(p._schema||'none')+'), expected '+schema;
-    if(!(p.schemaVersion<= (maxVersion||1))) return 'newer format (v'+p.schemaVersion+') than this tool supports (v'+(maxVersion||1)+')';
-    return null;
-  }
-  function read(channel, schema, maxVersion){
-    var raw=null;
-    try{ raw=localStorage.getItem(NS+channel); }catch(e){ return { error:'Browser storage is not available.' }; }
-    if(!raw) return { error:'Nothing has been sent on this channel yet.' , empty:true };
-    var p; try{ p=JSON.parse(raw); }catch(e){ return { error:'Stored hand-off is corrupt.' }; }
-    var err=validate(p, schema, maxVersion); if(err) return { error:err };
-    return { ok:true, payload:p };
-  }
-  function markAdopted(channel, receiverId, producedAt){
-    try{ localStorage.setItem(NS+channel+'.adopted.'+receiverId, producedAt||''); }catch(e){}
-  }
-  function isNew(channel, receiverId){
-    try{
-      var at=localStorage.getItem(NS+channel+'.updatedAt'); if(!at) return false;
-      return at!==localStorage.getItem(NS+channel+'.adopted.'+receiverId);
-    }catch(e){ return false; }
-  }
-  function exportFile(channel, payload){
-    var p=payload; if(!p){ try{ p=JSON.parse(localStorage.getItem(NS+channel)); }catch(e){} }
-    if(!p) return { error:'Nothing to export.' };
-    var blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json'});
-    var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-    a.download=(p._schema||channel)+'_'+(p.producedAt||'').slice(0,19).replace(/[:T]/g,'-')+'.json';
-    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 60000);
-    return { ok:true };
-  }
-  function importFile(file, schema, maxVersion, cb){
-    var fr=new FileReader();
-    fr.onload=function(){ var p; try{ p=JSON.parse(fr.result); }catch(e){ cb({ error:'File is not valid JSON.' }); return; }
-      var err=validate(p, schema, maxVersion); cb(err? { error:err } : { ok:true, payload:p }); };
-    fr.onerror=function(){ cb({ error:'Could not read file.' }); };
-    fr.readAsText(file);
-  }
-  function describe(p){ return (p.producer||'?')+' — '+(p.producedAt? new Date(p.producedAt).toLocaleString():'?')+((p.project&&p.project.name)?' — '+p.project.name:''); }
-  window.BridgeXfer={ NS:NS, publish:publish, read:read, validate:validate, markAdopted:markAdopted, isNew:isNew, exportFile:exportFile, importFile:importFile, describe:describe, sharedProject:sharedProject };
-})();
-/* Shared project info (HANDOFF.md §4.1): glue for the "Use shared project info" and
-   "Share project info" buttons. Uses BridgeXfer above. Duplicated per tool (CLAUDE.md §3).
-   share(own): own = {sharedKey: value} for the fields this tool has; the rest are sent as ''.
-   use(cur, apply): cur = {sharedKey: current value} for the fields this tool has. Shows what
-   will be overwritten, then calls apply(upd) with only the non-empty shared values that differ. */
-(function(){
-  if(window.BXProject) return;
-  var KEYS=['projectName','bridgeId','jobNo','client','location','preparedBy','checkedBy','date'];
-  var LABELS={projectName:'Project name',bridgeId:'Bridge ID',jobNo:'Job no.',client:'Client',location:'Location',
-              preparedBy:'Prepared by',checkedBy:'Checked by',date:'Date'};
-  function str(v){ return v==null?'':String(v); }
-  function share(own){
-    if(!window.BridgeXfer){ alert('Shared project info is not available in this browser.'); return null; }
-    var f={}; KEYS.forEach(function(k){ f[k]=str(own&&own[k]); });
-    var r=BridgeXfer.publish('projectMeta',{_schema:'bridge-project-meta',fields:f});
-    if(r.error) alert('Could not share project info: '+r.error);
-    else alert('Project info shared. Other tools can load it with "Use shared project info".');
-    return r;
-  }
-  function use(cur, apply){
-    if(!window.BridgeXfer){ alert('Shared project info is not available in this browser.'); return false; }
-    var r=BridgeXfer.read('projectMeta','bridge-project-meta',1);
-    if(r.error){ alert('No shared project info: '+r.error); return false; }
-    var f=r.payload.fields||{}, upd={}, lines=[], n=0;
-    Object.keys(cur||{}).forEach(function(k){
-      var v=str(f[k]); if(!v.trim()) return;          // never blank a field from an empty shared value
-      var c=str(cur[k]); if(v===c) return;
-      upd[k]=v; n++;
-      lines.push('  '+(LABELS[k]||k)+': "'+(c||'(blank)')+'" → "'+v+'"');
-    });
-    var src=BridgeXfer.describe(r.payload);
-    if(!n){ alert('Shared project info ('+src+') already matches this tool. Nothing to change.'); return false; }
-    if(!confirm('Use shared project info?\nFrom: '+src+'\n\nThis will overwrite:\n'+lines.join('\n'))) return false;
-    apply(upd);
-    return true;
-  }
-  window.BXProject={ KEYS:KEYS, share:share, use:use };
-})();
 /* Shared project info: lldf title block <-> HANDOFF.md §4.1 fields. */
 (function(){
   var MAP={projectName:'mProject',bridgeId:'mStruct',preparedBy:'mBy',checkedBy:'mChk',date:'mDate'};
