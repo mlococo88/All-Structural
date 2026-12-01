@@ -10173,6 +10173,9 @@ Before: none. No other value changes (with or without the input, the result is t
 ### How verified
 `tests/engine/psbridge-camtol.test.mjs` (new: hand check; blank / 0 / absent: the whole result as before; p > 0: only R.hp.tol; the steps; the field); smoke `tests/smoke/ps-bridge-camtol.mjs` (new: the input, the card's rows and § links, no card without it, 0 console errors).
 
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC, DC1 from the average haunch, two passes) moves this design's Δ_deck 3.346 -> 3.302 in (its own hand check in `tests/engine/psbridge-haunch.test.mjs`). Δ_erect 3.748 in and δ_C 0.375 in are unchanged, so the HCT relations hold and only the Δ_deck-dependent pins move: `psbridge-camtol.test.mjs` Δ_deck '3.346' -> '3.302'; smoke `ps-bridge-camtol.mjs` the bearings column predicted / high / low 5.35 / 5.72 / 4.97 -> 5.30 / 5.68 / 4.93 in (2 + 3.302, 2 + 3.302 + 0.375, 2 + 3.302 − 0.375). Midspan 2.00 / 1.63 / 2.37 in unchanged. No app code change.
+
 ## 2026-11-26 — PR: claude/ps-haunch-dc1 (PR #1724) (HDC-SAG) — engineer decisions on PR #1724: DC1 takes at least t_h when the girder sags; the no-balance case removed (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; PR #1722's HP-SAG merged in
 ### Request (engineer answers, 2026-11-26)
 - "#1724 sag case DC1: use at least t_h: w_h = b·max(t_h + Δ_deck/3, t_h) (with the sag warning). No-balance case moot under the midspan rule; confirm in PR."

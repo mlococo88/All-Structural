@@ -2,7 +2,7 @@
 // PS Bridge (apps/ps-bridge/index.html), HCT (engineer 2026-11-26: the camber tolerance, ± % of the predicted camber, a Settings input; for now
 // on the Cross-section tab, Deck and haunch): headless Chromium, file://. The HP test design (NEXT 24F, 45 ft, t_h 2 in) with p = 10 %:
 //   1. the input is on the Cross-section tab; 2. the Camber & deflection tab's card #card-cbtol: predicted, high and low camber rows (haunch
-//   at midspan 2.00 / 1.63 / 2.37 in; at the bearings 5.35 / 5.72 / 4.97 in) with § links to the steps; 3. without it, no card; 0 console errors.
+//   at midspan 2.00 / 1.63 / 2.37 in; at the bearings 5.30 / 5.68 / 4.93 in; were 5.35 / 5.72 / 4.97 before #1724's HDC moved Δ_deck 3.346 -> 3.302 in) with § links to the steps; 3. without it, no card; 0 console errors.
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
@@ -23,9 +23,9 @@ try {
   await tab('camb'); await p.waitForSelector('#card-cbtol');
   const r = await p.evaluate(() => { const c = document.querySelector('#card-cbtol'), rows = [...c.querySelectorAll('tbody tr')].map(tr => [...tr.cells].map(td => td.innerText.replace(/\s*§\s*/g, '').trim()));
     return { rows, links: [...c.querySelectorAll('a.wk')].map(a => a.getAttribute('href')) }; });
-  assert.deepEqual(r.rows.map(q => [q[2], q[3]]), [['2.00', '5.35'], ['1.63', '5.72'], ['2.37', '4.97']], JSON.stringify(r.rows));
+  assert.deepEqual(r.rows.map(q => [q[2], q[3]]), [['2.00', '5.30'], ['1.63', '5.68'], ['2.37', '4.93']], JSON.stringify(r.rows));
   ['#st-cb.tolC', '#st-cb.tol.hi.mid', '#st-cb.tol.hi.brg', '#st-cb.tol.lo.mid', '#st-cb.tol.lo.brg'].forEach(h => assert.ok(r.links.includes(h), h));
-  ok('the card: predicted 2.00 / 5.35, high 1.63 / 5.72, low 2.37 / 4.97 in, with § links');
+  ok('the card: predicted 2.00 / 5.30, high 1.63 / 5.68, low 2.37 / 4.93 in, with § links');
   await seed(null); await p.reload(); await p.waitForSelector('#tabBar [data-otab]', { timeout: 90000 }); await tab('camb'); await p.waitForSelector('#card-cbhaunch');
   assert.equal(await p.evaluate(() => !!document.getElementById('card-cbtol')), false); ok('no tolerance entered: no card');
   assert.deepEqual(errs, [], 'console errors'); ok('0 console errors');

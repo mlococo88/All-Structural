@@ -28,7 +28,8 @@ function diff(a, b, at = '', out = [], seen = new Set()) {
 
 test('HCT hand check: p = 10 %, δ_C = 0.1|Δ_erect|; high: midspan t_h − δ_C, bearings max(t_h + Δ_deck + δ_C, 0.5); low the other way', () => {
   const R = run(design(P => { P.base.opt.camTol = 10; })), T = R.hp.tol, C = R.cam.erect, d = R.cam.afterDeck;
-  assert.equal(d.toFixed(3), '3.346'); assert.equal(T.p, 10); assert.ok(Object.is(T.C, C)); near(T.dC, 0.1 * Math.abs(C), 1e-12, 'δ_C');
+  // Δ_deck 3.346 -> 3.302 in on merging #1724 (HDC: DC1 from the average haunch, two passes; its own hand check, psbridge-haunch.test.mjs)
+  assert.equal(d.toFixed(3), '3.302'); assert.equal(T.p, 10); assert.ok(Object.is(T.C, C)); near(T.dC, 0.1 * Math.abs(C), 1e-12, 'δ_C');
   near(T.hi.d, d + T.dC, 1e-12); near(T.hi.mid, 2 - T.dC, 1e-12); near(T.hi.brgKeep, 2 + d + T.dC, 1e-12);
   near(T.lo.d, d - T.dC, 1e-12); near(T.lo.mid, 2 + T.dC, 1e-12); near(T.lo.brgKeep, 2 + d - T.dC, 1e-12);
   console.log(`    HCT check: Δ_erect ${C.toFixed(3)} in, δ_C ${T.dC.toFixed(3)} in; Δ_deck ${d.toFixed(3)}; high: mid ${T.hi.mid.toFixed(2)}, brg ${T.hi.brgKeep.toFixed(2)}; low: mid ${T.lo.mid.toFixed(2)}, brg ${T.lo.brgKeep.toFixed(2)} in`);
