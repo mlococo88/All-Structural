@@ -234,6 +234,21 @@
   function guard(c) { if (!c || c.na != null || isFinite(c.ratio) || c.ratio === undefined) return c; c.ok = false; if (!c.ng) c.ng = Number.isNaN(c.ratio) ? 'error: ratio is NaN (calculation error; see the worked steps)' : 'NG: ratio unbounded'; return c; }
   const gr = c => (!c ? -Infinity : isFinite(c.ratio) ? c.ratio : Infinity);
   function govern(checks) { return checks.filter(c => c.inUse && c.na == null && c.ratio !== undefined).map(guard).reduce((b, c) => (!b || gr(c) > gr(b) ? c : b), null); }
+  /* DUCT (2026-12-01, display only): rowCmp(a, b, pick) compares two locations by their ratios in use (pick: a filter of the checks), each list
+     sorted from the largest, item by item: > 0 when a ranks higher; without pick, first the checks of the governing check's limit state
+     (Strength I GS5–GS10, Service II GS12–GS13, proportions GS1–GS4/GS22, as report/summary.js FLEX_CLS), then every check. Where two
+     locations have the same governing ratio, the next ratio decides (GS5 ductility, D_p/0.42D_t, is the same at every location of a
+     prismatic segment: the location shown is then where the moment check GS6 is largest, not the first station of the segment near a
+     bearing with M_u ≈ 0). A tie at a ratio that is not finite (NaN or ∞, SB2-R2) is left as before (0: the first location). No ratio or
+     check changes. */
+  const lsOf = id => (/^GS1[23]$/.test(id) ? 'svc' : /^GS([1-4]|22)$/.test(id) ? 'prop' : 'str');
+  function rowCmp(a, b, pick) {
+    if (!pick && a.gov && b.gov && lsOf(a.gov.id) === lsOf(b.gov.id)) { const ls = lsOf(a.gov.id), k = rowCmp(a, b, q => lsOf(q.id) === ls); if (k) return k; }
+    const rk = r => r.checks.filter(c => c.inUse && c.na == null && c.ratio !== undefined && (!pick || pick(c))).map(gr).sort((x, y) => (x === y ? 0 : x < y ? 1 : -1)), A = rk(a), B = rk(b);
+    if (A[0] === Infinity && B[0] === Infinity) return 0;
+    for (let i = 0; i < Math.max(A.length, B.length); i++) { const x = i < A.length ? A[i] : -Infinity, y = i < B.length ? B[i] : -Infinity; if (x !== y) return x > y ? 1 : -1; }
+    return 0;
+  }
   /* fcrw: F_crw, 6.10.1.9.1 (Eqs. 6.10.1.9.1-1, -2); k = 7.2 where both edges of the web are in compression (S2-2). */
   function fcrw(D, tw, Dc, Rh, Fyc, Fyw, both) { const b2 = both === true || Dc > D, k = b2 ? 7.2 : 9 / (Dc / D) ** 2; return { k, both: b2, F: Math.min(0.9 * ES * k / (D / tw) ** 2, Rh * Fyc, Fyw / 0.7), Fe: 0.9 * ES * k / (D / tw) ** 2 }; }
 
@@ -608,7 +623,7 @@
       rows.forEach(r => { if (r.pos && (r.below || all || spOf(r.x) == null || ks.has(spOf(r.x)))) { r.oos = true;
         r.checks.forEach(c => { if (c.id === 'GS5' || c.id === 'GS6') { c.inUse = false; c.ratio = NaN; c.na = 'Out of scope: a positive-flexure location of this span has its PNA below the web (Table D6.1-1).'; } });
         r.gov = govern(r.checks); } }); }
-    const gov = rows.reduce((b, r) => (r.gov && (!b || gr(r.gov) > gr(b.gov)) ? r : b), null);
+    const gov = rows.reduce((b, r) => (r.gov && (!b || gr(r.gov) > gr(b.gov) || (gr(r.gov) === gr(b.gov) && rowCmp(r, b) > 0)) ? r : b), null);   // DUCT: a tie, the next ratio
     return { rows, oos: bad.length > 0, gov };
   }
 
@@ -662,5 +677,5 @@
     return { prj, locs, env, supports: sup, braces, Lb, lf: lfO };
   }
 
-  window.SBDFlexure = { ES, AMP_NG, guard, gr, govern, crwOf, factors, factorsOwner, envelopeStrI, feAt, feCb, feNpr, feGe, feGeA, feGov, sideSegs, bracing, rbFactor, ltbFnc, ampFl, fcrw, gsGov, location, girder, fromPayload };
+  window.SBDFlexure = { ES, AMP_NG, guard, gr, govern, rowCmp, crwOf, factors, factorsOwner, envelopeStrI, feAt, feCb, feNpr, feGe, feGeA, feGov, sideSegs, bracing, rbFactor, ltbFnc, ampFl, fcrw, gsGov, location, girder, fromPayload };
 })();

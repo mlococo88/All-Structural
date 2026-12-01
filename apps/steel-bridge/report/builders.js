@@ -360,8 +360,9 @@
      the Executive summary quoted its ratio without a link) */
   function flexCats(Gr) {
     const out = []; if (!Gr || Gr.err || !Gr.rows) return out;
+    const inC = (k, c) => { const cl = FXC(c.id); return (k === 'strP' || k === 'strN') ? cl === 'str' : cl === k; };   // DUCT: a check of category k
     const cats = [['strP', 'Flexure, Strength I, positive moment (M+)', r => r.pos], ['strN', 'Flexure, Strength I, negative moment (M−)', r => !r.pos], ['svc', 'Flexure, Service II (GS12, GS13)', () => true], ['prop', 'Cross-section proportions (GS1–GS4)', () => true]];
-    cats.forEach(([k, t, inR]) => { let b = null; Gr.rows.forEach(r => { if (!inR(r)) return; r.checks.forEach(c => { if (!(c.inUse && c.na == null && c.ratio !== undefined)) return; const cl = FXC(c.id); if ((k === 'strP' || k === 'strN') ? cl !== 'str' : cl !== k) return; if (!b || grv(c.ratio) > grv(b.c.ratio) || (grv(c.ratio) === grv(b.c.ratio) && r === Gr.gov && c === Gr.gov.gov)) b = { r, c }; }); });   // a tie: the Flexure section's governing location
+    cats.forEach(([k, t, inR]) => { let b = null; Gr.rows.forEach(r => { if (!inR(r)) return; r.checks.forEach(c => { if (!(c.inUse && c.na == null && c.ratio !== undefined)) return; const cl = FXC(c.id); if ((k === 'strP' || k === 'strN') ? cl !== 'str' : cl !== k) return; if (!b || grv(c.ratio) > grv(b.c.ratio) || (grv(c.ratio) === grv(b.c.ratio) && ((r === Gr.gov && c === Gr.gov.gov) || (b.r !== Gr.gov && window.SBDFlexure.rowCmp(r, b.r, q => inC(k, q)) > 0)))) b = { r, c }; }); });   // a tie: the Flexure section's governing location, else (DUCT) the next ratio of the category
       if (b) out.push({ k, t, b }); });
     return out;
   }
@@ -374,7 +375,7 @@
   function flex(B, X) {
     const Gr = B.flex, rows = Gr.rows, sup = B.sup, all = X.detail === 'all', subs = [];
     const grp = r => `${r.pos ? 'pos' : 'neg'}${spanOf(sup, r.x)}`, best = new Map();
-    rows.forEach(r => { if (!r.gov) return; const k = grp(r), b = best.get(k); if (!b || r.gov.ratio > b.gov.ratio) best.set(k, r); });
+    rows.forEach(r => { if (!r.gov) return; const k = grp(r), b = best.get(k); if (!b || r.gov.ratio > b.gov.ratio || (r.gov.ratio === b.gov.ratio && window.SBDFlexure.rowCmp(r, b) > 0)) best.set(k, r); });   // DUCT: a tie, the next ratio
     const govRows = [...best.values()].sort((a, b) => a.x - b.x), scOf = r => 'flex@' + rows.indexOf(r);
     const shown = all ? rows : govRows;
     shown.forEach(r => X.have.set(r, scOf(r)));
