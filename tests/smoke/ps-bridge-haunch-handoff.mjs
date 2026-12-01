@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // HHO (2026-11-25): the PS Bridge app's geometry hand-off with the haunch at the CL bearings -> Bridge Substructure Loading, headless
 // Chromium, file:// (one localStorage). A made-up NEXT 24F, one 45 ft span, flange 120 in, t_h = 2 in, 44 straight strands (Δ_deck = 3.302 in; 3.346 before #1724's HDC):
-//   1. PS Bridge, Project tab, Hand-offs: the card says what is sent ("haunch at the CL bearings = t_h + Δ_deck = 2.00 + 3.35 = 5.35 in", with
+//   1. PS Bridge, Project tab, Hand-offs: the card says what is sent ("haunch at the CL bearings = t_h + Δ_deck = 2.00 + 3.30 = 5.30 in" (3.35 / 5.35 before #1724's HDC), with
 //      its § link to the Camber & deflection step); Send to Substructure Loading (Geometry): deck.haunch 2, deck.haunchBrg 5.3015 (5.3458 before #1724), haunchMid 2;
 //   2. Bridge Substructure Loading: Pull geometry, the review row names deck.haunchBrg, Apply: P.br.haunch = 5.3015, P.geoSrc.haunchBrg, the
 //      Bridge tab's source line says where the haunch came from;
@@ -25,7 +25,7 @@ try {
   await p.click('#inTabs [data-itab="proj"]'); await p.waitForSelector('#psbHo [data-ho="subSend"]');
   await p.waitForFunction(() => !!document.getElementById('hoHaunch'), null, { timeout: 120000 }).catch(async () => { await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(800); await p.click('#inTabs [data-itab="proj"]'); await p.waitForSelector('#hoHaunch', { timeout: 60000 }); });
   const line = await p.evaluate(() => document.getElementById('hoHaunch').innerText.replace(/\s+/g, ' '));
-  assert.match(line, /haunch at the CL bearings \(deck\.haunchBrg\) = th \+ Δdeck = 2\.00 \+ 3\.35 = 5\.35 in/, line);
+  assert.match(line, /haunch at the CL bearings \(deck\.haunchBrg\) = th \+ Δdeck = 2\.00 \+ 3\.30 = 5\.30 in/, line);
   assert.match(line, /deck\.haunch = th = 2\.00 in, the entered minimum/); assert.ok(await p.$('#hoHaunch a.wk[href="#st-cb.haunchBrg"]'), '§ link');
   ok('PS card: ' + line.slice(0, 120) + '…');
   if (SHOT) await (await p.$('#hoHaunch')).screenshot({ path: SHOT });
@@ -43,8 +43,8 @@ try {
   await q.click('.itab[data-pane="project"]'); await q.waitForSelector('#slHo #geo-pull'); await q.click('#geo-pull'); await q.waitForSelector('#gxp-modal tr[data-gxp-row]');
   await q.click('#gxp-next'); await q.waitForSelector('#gxg-apply');
   const tx = await q.evaluate(() => document.querySelector('#gxg-modal').innerText);
-  assert.match(tx, /Haunch \(at the CL bearings: deck\.haunchBrg; sent th 2\.00 in is the minimum at midspan\)\s+2\.00 in\s+5\.35 in/, tx.slice(tx.indexOf('Haunch'), tx.indexOf('Haunch') + 200));
-  ok('SubLoads review: the haunch row names deck.haunchBrg (2.00 -> 5.35 in)');
+  assert.match(tx, /Haunch \(at the CL bearings: deck\.haunchBrg; sent th 2\.00 in is the minimum at midspan\)\s+2\.00 in\s+5\.30 in/, tx.slice(tx.indexOf('Haunch'), tx.indexOf('Haunch') + 200));
+  ok('SubLoads review: the haunch row names deck.haunchBrg (2.00 -> 5.30 in)');
   if (SHOT) { const r = await q.$('#gxg-modal .modal-box'); await r.screenshot({ path: SHOT.replace(/\.png$/, '-subloads.png') }); }
   await q.click('#gxg-apply'); await q.waitForTimeout(800);
   const vals = () => q.evaluate(() => { recompute(); const G = MODEL.G, UG = MODEL.UG, w = windSuper(G, 'III');
@@ -53,7 +53,7 @@ try {
   const after = await vals(), src = await q.evaluate(() => JSON.parse(JSON.stringify(P.geoSrc)));
   assert.equal(after.haunch.toFixed(4), '5.3015'); assert.equal(src.haunchBrg.v, after.haunch); assert.equal(src.haunchBrg.min, 2);
   await q.click('.itab[data-pane="bridge"]'); await q.waitForSelector('#geo-src'); const sl = await q.evaluate(() => document.getElementById('geo-src').innerText);
-  assert.match(sl, /haunch \(5\.346 in at the CL bearings, the sender's deck\.haunchBrg: its entered minimum 2\.000 in plus the camber at deck placement/); ok('SubLoads: applied, P.geoSrc.haunchBrg; the Bridge tab says where the haunch came from');
+  assert.match(sl, /haunch \(5\.302 in at the CL bearings, the sender's deck\.haunchBrg: its entered minimum 2\.000 in plus the camber at deck placement/); ok('SubLoads: applied, P.geoSrc.haunchBrg; the Bridge tab says where the haunch came from');
   const before = await q.evaluate(() => { P.br.haunch = 2; return true; }) && await vals();
   const f = (v, d = 3) => (+v).toFixed(d), rows = [
     ['Haunch used, br.haunch (in)', before.haunch, after.haunch, 4], ['Superstructure depth d_sup = (t_s + haunch + d)/12 (ft)', before.dSup, after.dSup, 4],
