@@ -115,6 +115,7 @@
     ad('cost.concKsi', 'Concrete, extra $/CY per ksi', { w: 'with Least cost' }), ad('cost.strand', 'Strand, $/ft', { w: 'with Least cost' }), ad('cost.drape', 'Each draped strand, extra', { w: 'with Least cost' }),
     ad('cost.hd', 'Each hold-down point', { w: 'with Least cost' }), ad('cost.deb', 'Debond sheathing, $/ft', { w: 'with Least cost' }), ad('cost.girder', 'Per girder: shipping and erection', { w: 'with Least cost' })]);
   add('ad', 'Shipping and handling limits', 'ad', [ad('shipW', 'Girder weight, most (blank: none)', { b: 'A fabricator, route or crane limit: it can differ by bridge.' }), ad('shipL', 'Girder length, most (blank: none)', { b: 'A fabricator, route or crane limit: it can differ by bridge.' })]);
+  add('ad', 'Haunch limits (with the camber tolerance)', 'ad', [ad('hMin', 'Haunch, least (blank: none)', { b: 'An office or owner detail, but one bridge can call for another.' }), ad('hMax', 'Haunch, most (blank: none)', { b: 'An office or owner detail, but one bridge can call for another.' })]);
   add('ad', 'Concrete strength range', 'ad', [ad('fcLo', 'f′<sub>c</sub>, lowest'), ad('fcHi', 'f′<sub>c</sub>, highest'), ad('fciLo', 'f′<sub>ci</sub>, lowest'), ad('fciHi', 'f′<sub>ci</sub>, highest (plant)')]);
   const OWNER = { k: 'base.owner', s: dp('base.owner'), t: 'own', b: 'The office’s usual owner, but a bridge for another DOT needs a different one, so each bridge keeps its own.' };
   const SCOPED = ['gird', 'mat', 'loads'];   // ui/types.js SCOPED: values per girder type
