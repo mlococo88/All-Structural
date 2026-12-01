@@ -228,7 +228,8 @@
     items.push(note(`${R.runs} engine runs in ${fx(R.ms / 1000, 1)} s${R.stopped ? ' (stopped at the run limit: the results are partial)' : ''}. Auto design proposes inputs only: each trial is computed by the same engine as the result tabs (every check on every line of the girder type, the worst line governing) and checked for strand fit as the inputs are; a candidate passes every check. The run is kept in this page view only (not saved with the project).`));
     // objective and variables
     const VN = { section: 'Girder section', strands: 'Strand count and rows', drape: 'Draped strands', conc: 'f′c and f′ci', top: 'Top strands', relAs: 'Release steel A_s' };
-    items.push({ ...kv([['Objective', o.objective === 'depth' ? 'the shallowest section (depth h, then gross area A)' : 'the lightest section (gross area A, then depth h)'],
+    const cm = o.cost || {}, usd = (v, d) => `${fx(v, d)} dollars`;
+    items.push({ ...kv([['Objective', o.objective === 'cost' ? `the least cost (PSAD-G; every section of the family searched, the candidates ranked by cost, then weight): per girder, concrete A L_g / 27 CY at ${usd(cm.conc, 0)} per CY plus ${usd(cm.concKsi, 0)} per CY per ksi of f′c above ${fx(cm.concRef, 1)} ksi, strand ${usd(cm.strand, 2)} per ft, ${usd(cm.drape, 0)} per draped strand, ${usd(cm.hd, 0)} per hold-down point (two per girder with draped strands), debond sheathing ${usd(cm.deb, 2)} per ft (both ends), ${usd(cm.girder, 0)} per girder for shipping and erection; the defaults are placeholders for the engineer to set (PSAD-G1)` : o.objective === 'depth' ? 'the shallowest section (depth h, then gross area A)' : 'the lightest section (gross area A, then depth h)'],
       ['Sections listed per span', String(o.topN)],
       ...(o.mode === 'refine' ? [['Mode', 'Refine the entered design: the current section kept; the passing designs nearest the entered one, ranked by |ΔN|, |Δn_h|, the drape change, |Δf′c|, |Δf′ci|; the one with the fewest strands also listed (PSAD-A)']] : []),
       ...(o.maxRatio < 1 ? [['Target ratio', `${fx(o.maxRatio, 2)}: every check that is a ratio of demand to capacity at most this; the rules of fact (confinement detailing, LLDF range of applicability, hold-down force limit, owner f′c, f′ci, age and debonded-share rules) must pass (PSAD-A)`]] : []),
@@ -259,8 +260,8 @@
     R.spans.forEach(sp => sp.cands.forEach((c, i) => { const sel = ((A.sel && A.sel[sp.s]) || 0) === i;
       cRowsC.push({ cells: [String(sp.s), `#${i + 1}${sel ? (A.kind === 'applied' ? ' (applied)' : ' (selected)') : ''}`, plain(c.name) + (c.nb != null ? `, N_b ${c.nb}` : ''),
         c.types.map(({ k, res }) => { const b = res.best; return b ? `${lab(k)}: ${b.N} strands (${b.pattern === 'straight' ? `${b.nDeb} debonded` : `${b.nh} draped`}), f′c ${fx(b.fc, 1)} / f′ci ${fx(b.fci, 1)} ksi, ${b.ev.gov ? `${plain(b.ev.gov.n)} ${fx(b.ev.gov.r, 3)} (G${b.ev.gov.g})` : '—'}` : ''; }).join('; '),
-        { t: fx(c.W, 1), n: true }], cls: sel ? 'gov' : '' }); }));
-    if (cRowsC.length) items.push({ ...tbl(['Span', 'Candidate', 'Section', 'Each girder type: strands, f′c / f′ci, governing check (ratio, line)', 'Weight (kip)'], cRowsC, { wide: true }), topic: { title: 'Candidates' } });
+        { t: fx(c.W, 1), n: true }, ...(o.objective === 'cost' ? [{ t: c.cost ? fx(c.cost.total, 0) : '—', n: true }] : [])], cls: sel ? 'gov' : '' }); }));
+    if (cRowsC.length) items.push({ ...tbl(['Span', 'Candidate', 'Section', 'Each girder type: strands, f′c / f′ci, governing check (ratio, line)', 'Weight (kip)', ...(o.objective === 'cost' ? ['Cost (dollars)'] : [])], cRowsC, { wide: true }), topic: { title: 'Candidates' } });
     // strands and drape
     const gridTxt = name => { const g = window.PSBSections && window.PSBSections.rowGrid ? window.PSBSections.rowGrid(name) : null; return g ? `${plain(name)}: first row at ${fx(g.first, 2)} in, then every ${fx(g.step, 2)} in (PS-41)` : `${plain(name)}: first row at 2.00 in, then every 2.00 in`; };
     const selNames = [...new Set(R.spans.map(sp => { const c = sp.cands[(A.sel && A.sel[sp.s]) || 0]; return c ? c.name : null; }).filter(Boolean))];

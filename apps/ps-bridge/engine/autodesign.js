@@ -91,6 +91,35 @@
                    10.1.7 / 10.1.8) the straight rows are the sheet's rows, each at most the sheet's count of locations (and what the strand
                    fit allows: Decision PSAD-E3), and top strands (vars.top Auto) only at the sheet's top row. */
   const REL_N = 'Release tens. steel (5.9.2.3.1b)';
+  /* PSAD-G (2026-12-01, the engineer's "Do all your recommendations": a cost objective). objective 'cost': the candidates of a span ranked by
+     an editable cost (P.autodesign.cost, saved in the project; every default below is a PLACEHOLDER for the engineer to set, Decision
+     PSAD-G1, pending engineer review), per girder of the span:
+       concrete   A L_g / 27 (CY; A in ft², L_g = L + 2 × the girder end past the bearing, ft) × (conc + concKsi × max(0, f′c − concRef)) $/CY
+       strand     N × L_g × strand $/ft (every strand, top strands included)
+       drape      n_h × drape $ per draped strand, plus hd $ per hold-down point (two per girder with draped strands)
+       debond     Σ (debonded strands of a row × its debond length × 2 ends) × deb $/ft of sheathing
+       girder     girder $ per girder (shipping and erection)
+     Every section of the family is searched (not only the first topN that pass), in the order of weight; the candidates are then ranked by
+     cost (then weight) and the first topN listed. Refine keeps its own ranking (the distance from the entered design). */
+  const COST = { conc: 900, concRef: 5.0, concKsi: 25, strand: 1.00, drape: 150, hd: 500, deb: 3.00, girder: 8000 };
+  const costModel = a => { const c = Object.assign({}, COST); const q = (a && a.cost) || {}; Object.keys(COST).forEach(k => { const v = q[k]; if (v !== '' && v != null && isFinite(+v) && +v >= 0) c[k] = +v; }); return c; };
+  /* costOf(b, cm): the cost of a girder type's design b over its lines: { total, conc, strand, drape, hd, deb, girder, n (girders), cy } */
+  function costOf(b, cm) {
+    const o = { total: 0, conc: 0, strand: 0, drape: 0, hd: 0, deb: 0, girder: 0, n: 0, cy: 0 }; if (!b || !b.ev || !b.ev.lines) return o;
+    const oh = +(b.eff && b.eff.opt && b.eff.opt.endOh) || 0, nh = +b.nh || 0, debL = (b.rows || []).reduce((a, r) => a + (+r.dbnd > 0 ? (+r.nd || 0) * +r.dbnd * 2 : 0), 0);
+    const pcy = cm.conc + cm.concKsi * Math.max(0, +b.fc - cm.concRef);
+    b.ev.lines.forEach(l => { const Lg = +l.R.L + 2 * oh / 12, cy = (+l.R.g.A / 144) * Lg / 27; o.n++; o.cy += cy;
+      o.conc += cy * pcy; o.strand += b.N * Lg * cm.strand; o.drape += nh * cm.drape; o.hd += nh > 0 ? 2 * cm.hd : 0; o.deb += debL * cm.deb; o.girder += cm.girder; });
+    o.total = o.conc + o.strand + o.drape + o.hd + o.deb + o.girder; return o;
+  }
+  /* rankCost(out, o): objective 'cost': each candidate's cost (ent.cost = Σ of its girder types, with the parts), the span's candidates
+     sorted by cost, then weight, and cut to topN */
+  function rankCost(out, o) {
+    if (o.objective !== 'cost' || o.mode === 'refine') return;
+    out.spans.forEach(sp => { sp.cands.forEach(e => { const t = { total: 0, conc: 0, strand: 0, drape: 0, hd: 0, deb: 0, girder: 0, n: 0, cy: 0 };
+        e.types.forEach(q => { const c = costOf(q.res.best, o.cost); Object.keys(t).forEach(k => { t[k] += c[k]; }); q.res.cost = c; }); e.cost = t; });
+      sp.cands.sort((a, c) => a.cost.total - c.cost.total || a.W - c.W); sp.cands = sp.cands.slice(0, o.topN); });
+  }
   /* PSAD-B (2026-11-28, item 1): the girder count N_b (vars.nb: 'lock' the current count, the default; 'auto' the current count ± 1 with the
      spacing within the limits; 'range' every count nbMin … nbMax). Each count is a full re-layout (layoutFor): equal spacing over the
      current exterior girder spacing W_cc = Σ bays, the overhangs kept (the app's equal-spacing rule, EQSP); the girder types re-assigned
@@ -110,7 +139,7 @@
     Object.keys(v).forEach(k => { if (k === 'nb') { if (v[k] !== 'auto' && v[k] !== 'range') v[k] = 'lock'; } else if (k === 'top' || k === 'relAs') { if (v[k] !== 'auto') v[k] = 'lock'; } else if (v[k] !== 'lock') v[k] = 'auto'; });
     const mr = num(a.maxRatio, DEF.maxRatio);
     return { uniform: a.uniform === 'types' || a.uniform === 'bridge' ? a.uniform : 'none', pattern: a.pattern === 'straight' || a.pattern === 'both' ? a.pattern : 'draped', mode: a.mode === 'refine' ? 'refine' : 'new', maxRatio: mr > 0 && mr < 1 ? R2(mr) : 1,
-      objective: a.objective === 'depth' ? 'depth' : 'weight', topN: Math.max(1, Math.min(10, Math.round(num(a.topN, DEF.topN)))), vars: v,
+      objective: a.objective === 'depth' ? 'depth' : a.objective === 'cost' ? 'cost' : 'weight', cost: costModel(a), topN: Math.max(1, Math.min(10, Math.round(num(a.topN, DEF.topN)))), vars: v,
       nbMin: num(a.nbMin, NaN), nbMax: num(a.nbMax, NaN), sLo: num(a.sLo, NaN), sHi: num(a.sHi, NaN),
       fcLo: num(a.fcLo, NaN), fcHi: num(a.fcHi, NaN), fciLo: num(a.fciLo, DEF.fciLo), fciHi: num(a.fciHi, NaN), maxRuns: Math.max(100, num(a.maxRuns, DEF.maxRuns)),
       mdStd: a.mdStd === true, relAsMax: Math.max(0, num(a.relAsMax, DEF.relAsMax)),
@@ -841,6 +870,7 @@
        cur: { k: evalCurrent }, log, runs, ms, stopped } */
   function* run(P, o, shared) {
     o = o || settings(P); const BR = window.PSBBridge, t0 = Date.now();
+    const lim = o.objective === 'cost' && o.mode !== 'refine' ? Infinity : o.topN;   // PSAD-G: the cost objective searches every section
     const ctx = { cache: shared || new Map(), fit: new Map(), rows: new Map(), runs: 0, first: {}, stopped: false, o }, log = [];
     if (shared) ctx.cacheMax = 6000;   // PSAD-D: the run with no uniformity and the uniform run share the engine results (the same inputs)
     const out = { spans: [], cur: {}, log, runs: 0, ms: 0, stopped: false, o };
@@ -879,11 +909,11 @@
         ctx.group = allK; const res = yield* searchOf(P, allK[0], sec.name); ctx.group = null;
         sps.forEach(sp => { const ent = { name: sec.name, A: sec.A, h: sec.h, pass: !!res.best, types: sp.types.map(kk => ({ k: kk, res: perType(res, kk) })) };
           sp.sections.push(ent); if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); } });
-        if (ctx.stopped || sps[0].cands.length >= o.topN) break;
+        if (ctx.stopped || sps[0].cands.length >= lim) break;
       }
       sps.forEach(sp => { if (!sp.cands.length && !sp.blocked) { let bl = null; const and = f => { bl = bl ? bl.filter(n => f.includes(n)) : f.slice(); };
         sp.types.forEach(k => and(out.cur[k].ev.fails)); sp.sections.forEach(e => e.types.forEach(q => { if (!q.res.best) and(q.res.closest ? q.res.closest.fails : []); })); sp.blocked = bl || []; } });
-      out.runs = ctx.runs + (out.baseRuns || 0); out.ms = Date.now() - t0; out.stopped = ctx.stopped; out.cost = cost(P, out); return out;
+      rankCost(out, o); out.runs = ctx.runs + (out.baseRuns || 0); out.ms = Date.now() - t0; out.stopped = ctx.stopped; out.cost = cost(P, out); return out;
     }
     for (let s = 1; s <= P.spans.lengths.length; s++) {
       if (multi) useN(P.xs.nb);
@@ -913,7 +943,7 @@
           sp.sections.push(ent);
           for (const k of ksn) { const res = yield* searchFor(Q, k, j.sec.name, o, ctx, log); ent.types.push({ k, res }); if (!res.best) { ent.pass = false; break; } if (ctx.stopped) break; }
           if (ctx.stopped) { ent.pass = ent.pass && ent.types.length === ksn.length; break; }
-          if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= o.topN) break; }
+          if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= lim) break; }
         }
         sp.types = [...kAll].sort((a, c) => a - c); ks.forEach(k => { if (sp.labels[k] == null) sp.labels[k] = BR.types(P)[k].label; });
         if (!sp.cands.length) { let bl = null; const and = f => { bl = bl ? bl.filter(n => f.includes(n)) : f.slice(); };
@@ -930,7 +960,7 @@
           ctx.group = ks; const res = yield* searchOf(P, ks[0], sec.name); ctx.group = null;
           ks.forEach(kk => ent.types.push({ k: kk, res: perType(res, kk) })); if (!res.best) ent.pass = false;
           if (ctx.stopped) { ent.pass = false; break; }
-          if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= o.topN) break; }
+          if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= lim) break; }
           continue;
         }
         for (const k of ks) {
@@ -940,7 +970,7 @@
           if (ctx.stopped) break;
         }
         if (ctx.stopped) { ent.pass = ent.pass && ent.types.length === ks.length; break; }
-        if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= o.topN) break; }
+        if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= lim) break; }
       }
       /* no candidate: the checks that fail on the current design and on the closest trial of every girder type on every section tried
          (blocked: not changed by the variables searched) */
@@ -949,10 +979,11 @@
         sp.blocked = bl || []; }
       if (ctx.stopped) break;
     }
+    rankCost(out, o);   // PSAD-G
     out.runs = ctx.runs + (out.baseRuns || 0); out.ms = Date.now() - t0; out.stopped = ctx.stopped;
     if (uni !== 'none') out.cost = cost(P, out);
     if (multi) {   // the count every span can take with the least concrete in all (each span's lightest candidate at it); the spans' default choice
-      const tot = n => { let w = 0; for (const sp of out.spans) { const c = sp.cands.filter(e => e.nb === n); if (!c.length) return Infinity; w += Math.min(...c.map(e => e.W)); } return w; };
+      const tot = n => { let w = 0; for (const sp of out.spans) { const c = sp.cands.filter(e => e.nb === n); if (!c.length) return Infinity; w += Math.min(...c.map(e => o.objective === 'cost' && e.cost ? e.cost.total : e.W)); } return w; };   // PSAD-G: the cost
       const pick = NB.list.reduce((b, n) => tot(n) < tot(b) - 1e-9 ? n : b, NB.list[0]);
       out.nb.pick = isFinite(tot(pick)) ? pick : null;
       out.sel = {}; out.spans.forEach(sp => { const i = sp.cands.findIndex(e => e.nb === out.nb.pick); out.sel[sp.s] = i >= 0 ? i : 0; });
@@ -988,5 +1019,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
 })();
