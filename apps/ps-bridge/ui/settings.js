@@ -108,6 +108,8 @@
   add('ad', 'Short beams: top strands, release steel, standard patterns', 'ad', [ad('vars.top', 'Top strands (Lock / Auto: 0, 2, 4)', { b: 'Whether to search top strands is a choice for each bridge.' }),
     ad('vars.relAs', 'Release steel A<sub>s</sub> (Lock / Auto)', { b: 'Whether to size the release steel is a choice for each bridge.' }),
     ad('relAsMax', 'Release steel A<sub>s</sub>, most', { w: 'with Auto' }),
+    ad('vars.str', 'Strand size (Lock / Auto: 0.5, 0.6 in)', { b: 'Whether to compare strand sizes is a choice for each bridge.' }),
+    ad('stdOnly', 'Owner standard patterns only', { b: 'An owner practice, but one bridge can call for another.' }),
     ad('mdStd', 'MassDOT Part II standard pattern (deck beams)', { b: 'An owner practice, but one bridge can call for another.' })]);
   add('ad', 'Cost model (objective Least cost)', 'ad', [ad('cost.conc', 'Concrete, $/CY at the reference f′c', { w: 'with Least cost', b: 'Prices change by region and year: a placeholder until set.' }), ad('cost.concRef', 'Reference f′c', { w: 'with Least cost' }),
     ad('cost.concKsi', 'Concrete, extra $/CY per ksi', { w: 'with Least cost' }), ad('cost.strand', 'Strand, $/ft', { w: 'with Least cost' }), ad('cost.drape', 'Each draped strand, extra', { w: 'with Least cost' }),
