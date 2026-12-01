@@ -219,6 +219,7 @@ function ownProjects() {
 }
 const ownTable = M => { const s = M.sections.find(x => x.id === 'proj'); if (!s) return null; const q = s.subs.find(x => x.key === 'rs.own'); return q ? { q, tb: q.items.find(i => i.type === 'table' && /^Applied here/.test(i.head[3] || '')) } : null; };
 const cellsOf = r => (Array.isArray(r) ? r : r.cells);
+// QUICK=1 (run.mjs quick mode): skipped (every own test project's report, both scopes, ~90-250 s); full mode runs it.
 test('Report, PS-26: §2 Owner rules — one "Applied here" column per girder type where the types differ, each its type\'s values on its governing line; one column (the same §2) otherwise', () => {
   const OP = ownProjects(), IN = W.PSBInputsUI, FT = W.PSBReportTab, matG = DU.GROUPS.find(g => g.id === 'mat');
   let nCols = 0, nOne = 0, nFail = 0;
@@ -263,8 +264,9 @@ test('Report, PS-26: §2 Owner rules — one "Applied here" column per girder ty
       assert.equal(v.text, OKF(v.div ? at(R, v.path) / v.div : at(R, v.path), v.d), `${name} ${mode}: ${v.path}`); });
   }
   assert.ok(nCols >= 6 && nOne >= 40 && nFail >= 2, `${nCols} per-type tables, ${nOne} one-column tables, ${nFail} FAIL cells`);
-});
+}, { quick: 'skip' });
 
+// QUICK=1 (run.mjs quick mode): skipped (every own test project's report, both scopes, and each section left out, ~70-180 s); full mode runs it.
 test('Report links: no [[…]] or "§step" reference of any test project points to a missing step or section; §1 Key quantities DF_M / DF_V → the Moment distribution factor step of its unit', () => {
   const OP = ownProjects(); let n = 0, nd = 0;
   for (const [name, P] of Object.entries(OP)) for (const mode of ['gov', 'all']) {
@@ -287,4 +289,4 @@ test('Report links: no [[…]] or "§step" reference of any test project points 
     const M1 = W.PSBReportBuild.model(Bn, {}), gone = new Set([...keysOf(M1)].filter(x => !ks.has(x)));
     doc.unresolved.forEach(u => assert.ok(gone.has(u.key) && /Worked steps/.test(u.where), `without ${k}: ${u.key} at ${u.where}`)); n++; });
   assert.ok(n > 150 && nd > 300, `${n} reports, ${nd} DF links`);
-});
+}, { quick: 'skip' });
