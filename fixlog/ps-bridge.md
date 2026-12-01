@@ -10623,3 +10623,12 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Check case (the new project: PCI BT-72, 120 ft; camber tolerance 20 %; interior G2, as entered):** t_h = 2.000 in, Δ_deck = 3.253 in, C = 5.150 in, ΔC = 0.20 × 5.150 = 1.030 in; least = min(2.000, 2.000 − 1.030) = 0.970 in; most = max(5.253, 2.000 + 1.030) = 5.253 in. hMin 0.5 in: r = 0.5 / 0.970 = 0.515; hMax 6 in: r = 5.253 / 6 = 0.875. Search (section and f′c locked): the first candidate's most haunch 4.480 in; with hMax = 4.43 in the candidates found all keep the haunch within 4.43 in (32 strands, 6 draped, for both types).
 - **How verified:** new `tests/engine/psbridge-autodesign-haunch.test.mjs` (3 tests); the other `psbridge-autodesign*.test.mjs`; the smoke `ps-bridge-autodesign`; the Auto design hash of 59 designs at the default settings.
 - **Decision (pending engineer review):** PSAD-L1. The seats and the haunch at the bearings are set for the predicted camber; the camber tolerance moves the midspan haunch only (t_h ∓ ΔC). The most haunch is the larger of the bearings' t_h + Δ_deck and the low-camber midspan t_h + ΔC.
+
+## 2026-12-01 — PR: claude/ps-settings-camtol (HCT-S) — the camber tolerance in the Settings window (display only)
+- **Request (engineer, 2026-11-26, with #1739):** "camber tolerance: YES, as a Settings input". #1739 (merged 2026-12-01) drew `base.opt.camTol` on the Cross-section tab, card Deck and haunch, and left it for the Settings window.
+- **Where:** `apps/ps-bridge/ui/settings.js`, the registry, after anchor `add('comp', 'Section properties', 'xsec', [{ k: 'base.beffAuto'`.
+  - Before: no entry for `base.opt.camTol`.
+  - After: `add('comp', 'Camber and haunch', 'xsec', [{ k: 'base.opt.camTol', l: 'Camber tolerance (± % of the predicted camber)' }]);` — group Composite section, card "Camber and haunch". Like `base.beffAuto` and `base.haunchInProps` (the same tab, base.* paths, per girder type through the app's type overrides), the input moves to the window and its Cross-section row is hidden with the "In Settings › Composite section" line.
+- **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
+- **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
