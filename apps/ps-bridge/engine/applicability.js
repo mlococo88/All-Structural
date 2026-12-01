@@ -83,7 +83,7 @@
       else it('ts', 'Slab thickness', 't_s', 'in', 2, +inp.ts, RANGE.ts[0], RANGE.ts[1], TK.int, ps42 ? { level: 'warn', note: 'PS-42 (engineer decision 2026-11-14): a NEDBT without a topping keeps the engine\'s type (k) factors, flagged; the factor is likely very conservative.' } : null);
       it('L', 'Span length', 'L', 'ft', 2, +inp.L, RANGE.L[0], RANGE.L[1], TK.int);
       if (nx) it('Nb', 'Number of stems (2 per NEXT F beam)', 'N_b', '', 0, nx.Nst, RANGE.Nb[0], RANGE.Nb[1], TK.int);
-      else it('Nb', 'Number of beams', 'N_b', '', 0, Math.round(+inp.nGirders || 0), RANGE.Nb[0], RANGE.Nb[1], TK.int, { note: 'With three beams the tables take the lesser of the equation and the lever rule, which the equations here do not do.' });
+      else it('Nb', 'Number of beams', 'N_b', '', 0, Math.round(+inp.nGirders || 0), RANGE.Nb[0], RANGE.Nb[1], TK.int, { note: df.lv ? 'With three beams the tables take the lesser of the equation and the lever rule (moment) and the lever rule (shear): applied (LV-3, steps ld.lv.*); the range item is still tested (AP-B-D4).' : 'With three beams the tables take the lesser of the equation and the lever rule, which the equations here do not do.' });
       if (!(next && df.kgOmitted)) it('Kg', nx ? 'Longitudinal stiffness parameter of one stem' : 'Longitudinal stiffness parameter', 'K_g', 'in⁴', 0, df.Kg, RANGE.Kg[0], RANGE.Kg[1], TK.kg);
       // NX-O1 (engineer 2026-11-26; Art. 4.6.2.2.2d): the NEXT F exterior stem's d_e,st below −1.0 ft is limited to −1.0 ft in e (engine/lldf-next.js): a warning, not a FAIL
       if (df.ext) it('de', nx ? 'Exterior stem to the barrier face' : 'Exterior web to the barrier face', 'd_e', 'ft', 3, nx ? nx.deSt : +ld.de || 0, RANGE.de[0], RANGE.de[1], TK.ext,
