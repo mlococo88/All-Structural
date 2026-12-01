@@ -97,6 +97,9 @@ test('4b (6): the Girders & strands tab: a Placement column for a box beam and a
   const html = P => W.PSBInputsUI.cards('gird', P);
   const tb = html(project('AASHTO BIII-36 (39in)', [{ n: 16, y: 2 }, { n: 2, y: 10, pos: 'webs' }]));
   assert.ok(tb.includes('>Placement</th>') && tb.includes('data-path="base.rows.1.pos" data-kind="rowpos"') && /<option value="webs" selected>in the webs<\/option>/.test(tb));
+  // follow-up: the column right after "y from soffit" (in view without scrolling), the select after the row's y input
+  const th = [...tb.matchAll(/<th[^>]*>([^<]*)/g)].map(m => m[1]); assert.equal(th[th.indexOf('y from soffit') + 1], 'Placement', JSON.stringify(th));
+  assert.ok(/data-path="base\.rows\.1\.y"[^>]*><\/td><td><select data-path="base\.rows\.1\.pos"/.test(tb), 'select right after y');
   const ts = html(project('AASHTO SIII-48 (18in)', [{ n: 22, y: 2 }]));
   assert.ok(ts.includes('>Placement</th>') && !ts.includes('value="webs"'), 'slab: contiguous / between the voids');
   assert.ok(!html(project('PCI BT-72', [{ n: 10, y: 2 }])).includes('>Placement</th>'));

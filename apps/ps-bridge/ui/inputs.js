@@ -62,14 +62,16 @@
   /* table(tp, P): a table input (strand rows, diaphragms, rating vehicles) */
   function table(tp, P) {
     const T = F().TABLES[tp], rows = get(P, tp) || [];
-    const head = T.cols.map(([, lab, u, , tip]) => `<th title="${esc(tip)}">${esc(lab)}${u ? `<br><span class="unit">${esc(u)}</span>` : ''}</th>`).join('');
     // 4b (2026-12-01): the strand rows of a box beam or a voided slab get a Placement column (engine/rowpos.js): contiguous (no field),
     // between and outside the voids ('gaps'), in the webs ('webs', box beams); a row with a placement keeps its column on any section
     const rp = tp === 'base.rows' ? rowPosOpts(P, rows) : null;
+    // 4b follow-up (2026-12-01): the Placement column right after "y from soffit" (was the last column, off the right edge of the scroll)
+    const RPH = '<th title="Where the strands of the row are: contiguous and centred, between and outside the voids, or in the webs (box beams)">Placement</th>';
+    const head = T.cols.map(([k, lab, u, , tip]) => `<th title="${esc(tip)}">${esc(lab)}${u ? `<br><span class="unit">${esc(u)}</span>` : ''}</th>${rp && k === 'y' ? RPH : ''}`).join('');
     const rpTd = (r, i) => !rp ? '' : `<td><select data-path="${tp}.${i}.pos" data-kind="rowpos" aria-label="${esc(`${T.title}, row ${i + 1}, placement`)}" title="Where the row's strands are drawn and fit-checked (the results use only y and n)">${rp.map(([v, t]) => `<option value="${v}"${(r.pos || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td>`;
-    const body = rows.map((r, i) => `<tr><td>${i + 1}</td>${T.cols.map(([k, lab, , rule, tip]) => `<td><input type="${rule === 'text' ? 'text' : 'number'}" step="any" data-path="${tp}.${i}.${k}" data-kind="${rule === 'text' ? 'text' : 'num'}" value="${esc(r[k] == null ? '' : r[k])}" aria-label="${esc(`${T.title}, row ${i + 1}, ${lab}`)}" title="${esc(tip)}"${rule === 'text' ? ' style="width:110px;text-align:left"' : ''}></td>`).join('')}${rpTd(r, i)}
+    const body = rows.map((r, i) => `<tr><td>${i + 1}</td>${T.cols.map(([k, lab, , rule, tip]) => `<td><input type="${rule === 'text' ? 'text' : 'number'}" step="any" data-path="${tp}.${i}.${k}" data-kind="${rule === 'text' ? 'text' : 'num'}" value="${esc(r[k] == null ? '' : r[k])}" aria-label="${esc(`${T.title}, row ${i + 1}, ${lab}`)}" title="${esc(tip)}"${rule === 'text' ? ' style="width:110px;text-align:left"' : ''}></td>${k === 'y' ? rpTd(r, i) : ''}`).join('')}
       <td style="white-space:nowrap">${tp === 'base.rows' && (+r.nd > 0 || +r.dbnd > 0) ? `<button type="button" data-act="clrdb" data-tbl="${tp}" data-i="${i}" title="Clear debonding on this row (n_d and the debonded length to 0)" aria-label="Clear debonding on row ${i + 1}">⌁✕</button> ` : ''}<button type="button" data-act="del" data-tbl="${tp}" data-i="${i}" title="Delete row ${i + 1}" aria-label="Delete row ${i + 1}"${tp === 'base.rows' && rows.length === 1 ? ' disabled' : ''}>✕</button></td></tr>`).join('');   // batch G5: the old app's "Clear debonding on this row" (O:6031)
-    return `<div class="tscroll"><table class="tbl" data-tbl="${tp}"><thead><tr><th>#</th>${head}${rp ? '<th title="Where the strands of the row are: contiguous and centred, between and outside the voids, or in the webs (box beams)">Placement</th>' : ''}<th></th></tr></thead><tbody>${body || `<tr><td colspan="${T.cols.length + 2 + (rp ? 1 : 0)}" class="lft note">None.</td></tr>`}</tbody></table></div>
+    return `<div class="tscroll"><table class="tbl" data-tbl="${tp}"><thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body || `<tr><td colspan="${T.cols.length + 2 + (rp ? 1 : 0)}" class="lft note">None.</td></tr>`}</tbody></table></div>
       <button type="button" data-act="add" data-tbl="${tp}">Add row</button>`;
   }
   /* the design girder card (Girders & strands): the girder and span designed, and the values the bridge gives it */
