@@ -12433,3 +12433,12 @@ None.
 - **Governing provision:** none (no tool code changed; no computed result can change).
 - **Check case:** built-in project (seed), `node tests/smoke/steel-bridge-dash-auto.mjs`: "a change during the run (after its module 2 of 8): no module of it after the change …", all passed. Before: `3 !== 2`.
 - **How verified:** the smoke 3 / 3 passed on the branch; before, it failed 2 / 2 at main (26b6f6ff), 2 / 2 at 3f653278 and 2 / 2 at adb631fc (#1691).
+
+## 2026-12-01 — PR: claude/sb-settings-mounth (RCURB-S) — the mountable sidewalk curb height in the Settings window (display only)
+- **Request (engineer, 2026-11-26, #1730 Q1):** "mountable sidewalks only, BUT the curb height counted as mountable goes in Settings (default 8 in)". #1730 (merged 2026-12-01) drew `xs.sidewalks.mountH` on the Loads tab (card Sidewalks and median) and left it for the Settings window.
+- **Where:** `apps/steel-bridge/ui/settings.js`, the registry, after anchor `add('lldf', 'Distribution factors', 'fs', [{ k: 'fatigue.p'`.
+  - Before: no entry for `xs.sidewalks.mountH`.
+  - After: `add('lldf', 'Mountable sidewalk (RIDOT two live-load cases)', 'loads', [{ k: 'xs.sidewalks.mountH', l: 'Mountable sidewalk curb height (RIDOT; blank = 8 in)' }]);` — group Live-load distribution. The input moves to the window and its Loads-tab row is hidden with the "In Settings › Live-load distribution" line, as the other moved inputs.
+- **Saved data (§5):** none (the same path; no key added). **Governing provision:** none changed (display; the input and its use are #1730's, RIDOT BDM 3.4.1.1.1).
+- **Check case:** smokes steel-bridge-settings, -tips, -loads-segdc1, -wiring; `node tests/engine/run.mjs sb-ridot-curb`; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
