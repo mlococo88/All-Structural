@@ -289,7 +289,8 @@ TOOLS.stonearch = {   // Stone Masonry Arch: SDL line items and depth overrides 
     for (const t of tabs) { if (t === 'rpt') continue; await p.click(`#outPanel button[data-tab="${t}"]`); await p.waitForTimeout(800);
       out.tabs[t] = await p.evaluate(t => { const e = document.getElementById('pane_' + t); if (!e) return null; const k = e.cloneNode(true);
         k.querySelectorAll('[data-sli],script,style,canvas,.js-plotly-plot').forEach(x => x.remove());
-        return k.innerText.replace(/ ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
+        return k.innerText.replace(/(Run time:\s*)? ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
+                                                                                     // or took > 400 ms (CI 2026-12-01: with its "Run time:" label)
           .replace(/\b(Computed|rated) in [\d.]+ s\b/g, '$1 in (time) s')   // run times of the rating (#1064 "rated in", #1188 "Run time: Computed in"): timing only
           .replace(/\s+/g, ' '); }, t); }
     return out;
