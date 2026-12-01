@@ -21,7 +21,9 @@ async function openAn(p) {
   await p.waitForSelector('#tabBar [data-otab="an"]');
   await p.click('#tabBar [data-otab="an"]');
   await p.waitForFunction(() => document.querySelector('#anCalc') || document.querySelector('#an-diag'), null, { timeout: 120000 });
-  if (await p.$('#out .alert.stale:not([hidden]) #anCalc')) await p.click('#anCalc');
+  // "Run analysis" clicked inside the page when it is shown, checked and clicked in one step: the tab can redraw between a separate
+  // check and click and the old button is detached or hidden (CI 2026-12-01, SBCLK); not shown = nothing to click, as before
+  await p.waitForFunction(() => { const b = document.querySelector('#out .alert.stale:not([hidden]) #anCalc'); if (b && b.offsetParent) { b.click(); return false; } return true; }, null, { timeout: 120000, polling: 500 });
   await settle(p);
   await p.waitForSelector('#an-fac svg', { timeout: 240000 });
 }

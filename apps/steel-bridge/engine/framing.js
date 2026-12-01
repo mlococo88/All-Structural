@@ -303,6 +303,14 @@
   const numList = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\s]+/)).map(Number).filter(x => isFinite(x)).sort((a, b) => a - b);
   /* settings(P): project.framing with the defaults filled in (null when the project has no framing block) */
   function settings(P) { if (!P || !P.framing || typeof P.framing !== 'object') return null; const o = {}; for (const k in DEF) o[k] = P.framing[k] !== undefined && P.framing[k] !== null ? P.framing[k] : DEF[k]; o.splices = numList(o.splices); return o; }
+  /* SKOFF (2026-12-01; engineer's request 2026-12-01; CLAUDE.md §4): project setting "Flange lateral bending from skew (C6.10.1 estimate)",
+     saved as framing.flSkOn: 'no' = off; absent (or any other value) = on, the behaviour before (the field is written only when the
+     engineer switches the estimate off, ui/framing.js onChange, so a project saved before reads and saves as it did). C6.10.1 (AASHTO LRFD
+     10th Ed., p. 6-160) is commentary: whether to use its estimate in lieu of a refined analysis is the Engineer's choice. Off: the skew
+     f_ℓ is 0 wherever it is used (Flexure Strength I and Service II, Constructibility / deck placement, Rating, Auto design: all through
+     design() below; the Cross-frames tab's steps flsk); an f_ℓ entered on the Flexure or Constructibility tab is used as entered.
+     It is not in DEF, so settings(P) and every result of a project without the field are as before. skOn(F): F = P.framing. */
+  const skOn = F => !(F && typeof F === 'object' && F.flSkOn === 'no');
   /* lineOf(P, g): the cross-section girder (0-based) of plate girder g (engine/analysis.js lineOf; repeated so this file stands alone) */
   function lineOf(P, g) { const nb = Math.round(((P.xs || {}).nb) || 0); if (g && isNum(g.line) && g.line >= 0 && g.line < nb) return Math.round(g.line); return (g && g.position === 'exterior') || nb < 3 ? 0 : 1; }
   /* modelOf(P): the inputs of layout() from an sbd2 project: spans, supports, continuity; xs.nb, xs.bays, xs.skews; framing settings; the
@@ -383,7 +391,10 @@
      20°, else 0 (the near-support case over the whole girder, as before 2026-11-19).
      fl = γ f0, γ = flSkG (1.25), rounded to 0.01 ksi: the factored value for deck placement (Constructibility; the whole estimate taken as
      DC, decision pending engineer review) and for factored (Custom) demands. Before 2026-11-19 this γ f0 was also the Strength I and
-     Service II value. Settings flSkI, flSkE, flSkE2, flSkG. Returns { fl, f0, g, skMax, lay, steps }. */
+     Service II value. Settings flSkI, flSkE, flSkE2, flSkG. Returns { fl, f0, g, skMax, lay, steps }.
+     SKOFF (2026-12-01): F.flSkOn 'no' (the setting off): the estimate is still worked (steps k, pts, f0, labelled "not used"), then
+     f_ℓ,skew used = 0 (step off), f0 = 0 and fl = 0; the result adds { off: true, est (the unfactored estimate it would have been, ksi) }.
+     On (the default): unchanged, no added field or step. */
   function flSkew(skews, ext, F, lay) {
     F = F || DEF; const num = v => (v === '' || v == null ? NaN : +v), skM = Math.max(...(skews || [0]).map(v => Math.abs(v))), gI = num(F.flSkI) || 10, gE = num(F.flSkE) || 7.5, gG = num(F.flSkG) || 1.25;
     const w = St().work('flsk'), gt = skM > 20 + 1e-9, who = ext ? 'exterior' : 'interior';
@@ -401,10 +412,17 @@
       w.add({ id: 'f0', label: `Flange lateral bending from skew, unfactored estimate, ${who} girder (largest support skew ${n2(skM)}° ${gt ? '> 20°' : '≤ 20°: none'})`, sym: 'f_{\\ell,skew}', eq: gt ? `f_{\\ell,${ext ? 'ext' : 'int'}}` : '0', sub: '', value: f0, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160)`,
         note: 'The cross-frame layout is not available here (no framing on the Framing & bracing tab, the layout has errors, or the demands are of another bridge): the estimate for lines discontinuous near the supports (10 ksi interior, 7.5 ksi exterior) over the whole girder, as before. Strength I and Service II: split between dead and live load and factored per location (Flexure tab, step fx.flp).' });
     }
+    const off = !skOn(F), est = f0;
+    if (off) {   // SKOFF: the estimate above is not used
+      const fs = w.steps.find(t => t.id === 'flsk.f0'); if (fs) fs.label += ' (not used: the setting is off)';
+      w.add({ id: 'off', label: 'Flange lateral bending from skew used: the C6.10.1 estimate is excluded by the project setting (Settings › Detailing standards › Flange lateral bending from skew)', sym: 'f_{\\ell,skew}', eq: '0', sub: '', value: 0, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160)`,
+        note: `C6.10.1 is commentary: the estimate is the Engineer's choice in lieu of a refined analysis. Off: f_ℓ,skew = 0 in the Flexure (Strength I, Service II), Constructibility, Rating and Auto design checks${est > 0 ? ` (the estimate above, ${n2(est)} ksi unfactored, is left out)` : ' (the estimate is 0 here in any case)'}. An f_ℓ entered on the Flexure or Constructibility tab is used as entered.` });
+      f0 = 0;
+    }
     const fl = +(gG * f0).toFixed(2);
     w.add({ id: 'fl', label: `Flange lateral bending from skew, factored for deck placement (Constructibility) and factored demands, ${who} girder`, sym: 'f_{\\ell}', eq: f0 > 0 ? '\\gamma f_{\\ell,skew}' : '0', sub: f0 > 0 ? `${n2(gG)}(${n2(f0)})` : '', value: fl, unit: 'ksi', d: 2, ref: `${ED} C6.10.1`,
       note: 'The whole estimate taken as DC with γ (decision pending engineer review). Strength I and Service II do not use this value since 2026-11-19: they split f_ℓ,skew between dead and live load with their own load factors.' });
-    return { fl, f0, g: gG, skMax: skM, lay: lay || null, steps: w.steps };
+    return { fl, f0, g: gG, skMax: skM, lay: lay || null, steps: w.steps, ...(off ? { off: true, est } : {}) };
   }
 
   /* flLayout(P, line, L, ext, F) (F3, 2026-11-19; AASHTO LRFD 10th Ed. C6.10.1, p. 6-160): the unfactored skew f_ℓ estimate of
@@ -443,6 +461,7 @@
   /* flWhy(flS): one sentence (plain text) saying where the skew estimate f_ℓ,skew comes from (flSkew result): the layout case or the fallback */
   function flWhy(flS) {
     if (!flS) return '';
+    if (flS.off) return `the C6.10.1 estimate is excluded by the project setting (Settings): f_ℓ,skew = 0; the estimate would be ${St().n(flS.est, 2)} ksi unfactored (${flWhy({ ...flS, off: false, f0: flS.est })})`;   // SKOFF
     const L = flS.lay, f2 = v => St().n(v, 2);
     if (!L) return flS.skMax > 20 + 1e-9 ? `largest support skew ${f2(flS.skMax)}° > 20°, cross-frame layout not available here: ${f2(flS.f0)} ksi (discontinuous lines near the supports assumed) over the whole girder` : `largest support skew ${f2(flS.skMax)}° ≤ 20°: none`;
     const nD = L.braces.filter(q => q.disc && q.v > 0).length;
@@ -460,17 +479,35 @@
      says so). f_ℓ: as entered, else from skew (flSkew, C6.10.1; F3 2026-11-19: from the cross-frame layout, flLayout, where br is found).
      Returns { br (forGirder result or null), braces, lenOf, fl (ksi: entered, or γ f_ℓ,skew for Constructibility), flSrc: 'entered' | 'skew',
      flS (flSkew), flAt(x) (unfactored skew estimate at analysis station x; null when entered), locFl(x) ({ fl } entered, or { fl: γ f_ℓ,skew(x),
-     flSk: f_ℓ,skew(x) }: the fields of a flexure location, engine/flexure.js location()) }. */
+     flSk: f_ℓ,skew(x) }: the fields of a flexure location, engine/flexure.js location()) }.
+     SKOFF (2026-12-01): with the setting off and no f_ℓ entered: fl 0, flAt(x) 0, locFl(x) { fl: 0 } (flS.off, flS.est: the estimate left out). */
   function design(P, gi, o) {
     o = o || {}; const gs = (P && P.girders) || [], g = gs[gi] || gs[0] || {};
     const br = P && P.framing ? forGirder(P, o.line != null ? { line: o.line } : { gi }, o.sup || null) : null;
     const sk = Array.isArray(o.skews) && o.skews.length ? o.skews.map(v => +v || 0) : (((P && P.xs) || {}).skews || [0]).map(v => +v || 0);
     const ext = o.ext != null ? !!o.ext : g.position === 'exterior', en = +o.fl > 0;
     const lay = !en && br ? flLayout(P, br.line, null, ext, settings(P)) : null, flS = flSkew(sk, ext, P && P.framing, lay);
-    const flAt = en ? null : lay ? lay.at : (() => flS.f0);
-    const locFl = x => en ? { fl: +o.fl } : (v => ({ fl: +(flS.g * v).toFixed(2), flSk: v }))(flAt(x));
+    const off = !en && !!flS.off;   // SKOFF: the setting off: 0 everywhere (no flSk, so engine/flexure.js location() takes f_ℓ = 0 for Strength I and Service II)
+    const flAt = en ? null : off ? (() => 0) : lay ? lay.at : (() => flS.f0);
+    const locFl = x => en ? { fl: +o.fl } : off ? { fl: 0 } : (v => ({ fl: +(flS.g * v).toFixed(2), flSk: v }))(flAt(x));
     return { br, braces: br ? br.braces : null, lenOf: br ? br.lenOf : null, fl: en ? +o.fl : flS.fl, flSrc: en ? 'entered' : 'skew', flS, flAt, locFl };
   }
 
-  window.SBDFraming = { DEF, settings, modelOf, layout, compute, girderBraces, forGirder, flSkew, flLayout, flWhy, design, lineOf, plPierSp, plPierLen, plOwnXf, plXfDef, braceG, toG, toX, lbMax };
+  /* skewOff(P) (SKOFF, 2026-12-01): null while the setting is on (the default). Off: what the C6.10.1 estimate would have been on each
+     cross-section girder line (unfactored, the largest on the girder; design() of the project with the setting on, line j, exterior for
+     the first and last line), for the notes of the Flexure, Constructibility and Summary tabs and the Report:
+     { rows: [{ j, ext, est }], max, warn: max > 0 (a WARNING: something is left out), text (one plain sentence) }. */
+  function skewOff(P) {
+    const F = P && P.framing; if (skOn(F)) return null;
+    const Q = { ...P, framing: { ...F } }; delete Q.framing.flSkOn;
+    let nb = Math.max(1, Math.round(((P.xs || {}).nb) || 1)); try { const L = compute(Q); if (L && !L.errors.length) nb = L.FR.girders.length; } catch (e) { /* the layout's own error is reported on its tab */ }
+    const rows = []; for (let j = 0; j < nb; j++) { const ext = j === 0 || j === nb - 1; let est = 0; try { est = design(Q, 0, { line: j, ext }).flS.f0; } catch (e) { est = 0; } rows.push({ j, ext, est }); }
+    const max = Math.max(0, ...rows.map(q => q.est)), by = new Map(); rows.filter(q => q.est > 0).sort((a, b) => b.est - a.est).forEach(q => { const k = n2(q.est); if (!by.has(k)) by.set(k, []); by.get(k).push('G' + (q.j + 1)); });
+    const lst = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0];
+    const text = max > 0 ? `Flange lateral bending from skew (${ED} C6.10.1) excluded by setting; the estimate would be ${[...by.entries()].map(([v, gs]) => `${v} ksi unfactored at ${lst(gs)}`).join('; ')}.`
+      : `Flange lateral bending from skew (${ED} C6.10.1) excluded by setting; the estimate would be 0 at every girder here (no span skewed more than 20° with a discontinuous cross-frame), so nothing is left out.`;
+    return { rows, max, warn: max > 0, text };
+  }
+
+  window.SBDFraming = { skOn, skewOff, DEF, settings, modelOf, layout, compute, girderBraces, forGirder, flSkew, flLayout, flWhy, design, lineOf, plPierSp, plPierLen, plOwnXf, plXfDef, braceG, toG, toX, lbMax };
 })();

@@ -95,6 +95,9 @@ test('Auto design, MassDOT 3.7.2.2: deck beams and NEXT F / D straight only, wha
       console.log(`       (MassDOT S36-18, 40 ft: other owner ${A.best.N} strands, ${A.best.nh} draped; MassDOT ${b.N} straight, ${b.nDeb} debonded: ${b.rows.filter(r => r.nd > 0).map(r => `${r.nd} of ${r.n} at y ${r.y} in for ${r.dbnd} ft`).join(', ')}; f′c ${b.fc} / f′ci ${b.fci}; governing ${b.ev.gov.n} ${b.ev.gov.r.toFixed(3)})`); }
   }
   assert.equal(new Set(seen).size, 1, 'the same straight design whatever the pattern setting');
+  // PSAD-D (#1748): the uniformity runs search through searchFor too
+  for (const u of ['types', 'bridge']) { const R = AD.runSync(mk('MassDOT', { uniform: u, pattern: 'both' })), q = R.spans[0].cands[0].types[0].res;
+    assert.equal(q.best.pattern, 'straight', `uniform ${u}: straight`); assert.equal(q.best.nh, 0); assert.match(q.md, /3\.7\.2\.2/); }
   // Refine: drapes entered: the straight design of the New design search listed (flag mdRefine); none entered: n_h = 0 only
   const Pr = mk('MassDOT', { mode: 'refine' }); Pr.base.rows = [{ n: 8, y: 2.25, nd: 0, dbnd: 0 }]; Pr.base.harp = { n: 2, yEnd: 6.25, yMid: 4.25, frac: 0.45 };
   const ic = W.PSBInputCheck.collect(Pr), wq = ic.warnings.filter(w => w.src === 'owner');
