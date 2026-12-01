@@ -16,8 +16,7 @@
 //      and the tab shown before comes back;
 //   5. touch: finger swipes scroll the output panel down and back up to 0; the document stays at 0;
 //   6. below the 900 px breakpoint (390 px phone): the panels stack, the page scrolls normally and has no horizontal scroll;
-//   7. inside index.html's frame (MCT Generator → LL & DL Distribution), at 1280x800: the same two-panel layout, the document of
-//      the frame no taller than the frame, the output panel scrolls.
+//   7. MCNL (2026-12-01): index.html no longer frames lldf.html (no button, no frame, no geometry send).
 // A hidden absolutely positioned span (like KaTeX's MathML) is added at the bottom of each panel so check 2 also holds with
 // KaTeX's spans in any state.
 //   node tests/smoke/lldf-layout.mjs [--file <file>] [--shots <dir>] [--no-index]
@@ -233,27 +232,15 @@ for (const [vw, vh] of [[1280, 800], [1366, 768], [1920, 1080]]) {
   } finally { await b.close(); }
 }
 
-// 7: inside index.html's frame
+// 7: MCNL (2026-12-01, engineer: LL & DL Distribution completely disconnected from the MCT): index.html no longer frames lldf.html
+//    (no "LL & DL Distribution" button, no lldf frame, no "Send geometry to LL & DL"); was: the two-panel layout inside its frame.
 if (!args['no-index'] && !args.file) {
   const o = await openPage(path.join(REPO, 'index.html'), { vw: 1280, vh: 800 });
   try {
     await o.p.waitForTimeout(2500);
-    const btn = await o.p.$('button[title^="Live-load distribution factors"]');
-    check(!!btn, 'index.html: the LL & DL Distribution button');
-    if (btn) {
-      await btn.click(); await o.p.waitForTimeout(3500);
-      const f = o.p.frames().find(x => /lldf\.html/.test(x.url()));
-      check(!!f, 'index.html frames lldf.html');
-      if (f) {
-        const s = await f.evaluate(() => { const se = document.scrollingElement, i = document.getElementById('inputPanel').getBoundingClientRect(), O = document.getElementById('outputPanel');
-          return { vw: innerWidth, vh: innerHeight, over: se.scrollHeight - se.clientHeight, overX: se.scrollWidth - se.clientWidth, inW: Math.round(i.width), outH: O.clientHeight, outMax: O.scrollHeight - O.clientHeight, side: O.getBoundingClientRect().left > i.right - 1 }; });
-        check(s.over <= 0 && s.overX <= 0 && s.side && s.inW >= 360 && s.outMax > 0, `index.html frame ${s.vw}x${s.vh}: two panels side by side, document fits (${JSON.stringify(s)})`);
-        await f.evaluate(() => { document.getElementById('outputPanel').scrollTop = 600; });
-        const t = await f.evaluate(() => ({ out: document.getElementById('outputPanel').scrollTop, doc: document.scrollingElement.scrollTop }));
-        check(t.out > 0 && t.doc === 0, `index.html frame: the output panel scrolls (${JSON.stringify(t)})`);
-        if (args.shots) await o.p.screenshot({ path: path.join(args.shots, 'lldf-in-index-1280.png') });
-      }
-    }
+    check(!(await o.p.$('button[title^="Live-load distribution factors"]')), 'index.html: no LL & DL Distribution button');
+    check(!o.p.frames().some(x => /lldf\.html/.test(x.url())), 'index.html frames no lldf.html');
+    check(!(await o.p.evaluate(() => /Send geometry to LL/.test(document.body.innerText))), 'index.html: no "Send geometry to LL & DL"');
   } finally { await o.b.close(); }
 }
 

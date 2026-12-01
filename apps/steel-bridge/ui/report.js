@@ -64,7 +64,7 @@
   const slots = n => n.map(x => `<div data-gfxb="${x}"></div>`).join('');
   const DRAW = {
     sec: (h, B) => { const A = window.SBDGfxA, S0 = B.sec; if (!A || !S0 || !S0.cards) return [];
-      return [].concat(...S0.cards.slice(0, 12).map(cd => { h.innerHTML = '<div id="gfx_sec"></div>'; A.section(h.firstChild, { P: B.P, R: { c: cd.c, s: cd.seg, nr: S0.nr, lf: S0.lf, g: B.girder }, seg: cd.i + 1 });
+      return [].concat(...S0.cards.slice(0, 12).map(cd => { h.innerHTML = '<div id="gfx_sec"></div>'; A.section(h.firstChild, { P: B.P, R: { c: cd.c, s: cd.seg, nr: S0.nr, lf: S0.lf, g: B.girder, beff: S0.beff }, seg: cd.i + 1 });
         return grab(h).map(q => ({ ...q, caption: `${q.caption}; segment ${cd.i + 1}, ${cd.region === 'neg' ? 'negative' : 'positive'} flexure` })); })); },
     loads: (h, B) => { const A = window.SBDGfxA, R = B.loads; if (!A || !R || !R.dead) return []; const AN = window.SBDAnalysis, lg = Math.min(AN ? AN.lineOf(B.P, B.girder) : 0, R.dead.N - 1);
       h.innerHTML = '<div id="gfx_ld"></div>'; A.loads(h.firstChild, { P: B.P, R, lg, lr: 0 }); return grab(h); },
@@ -106,6 +106,7 @@
       <button type="button" id="rp_build"${built ? '' : ' class="primary"'}>${built ? 'Rebuild' : 'Build report'}</button>`;
   }
 
+  const pdfName = ctx => `${((ctx.base || ctx.P).project || {}).name || 'steel-bridge'}-report`;   // PDFX: "<project>-report.pdf"
   function render(host, ctx) {
     const o = ctx.opts || {}; if (o.detail !== 'all') o.detail = 'gov'; if (o.scope !== 'all') o.scope = 'girder';
     if (o.scope === 'all') return renderAll(host, ctx);
@@ -138,11 +139,11 @@
     if (S.figB !== S.B) { S.figs = {}; try { S.figs = figures(S.B); } catch (e) { console.warn(e); } S.figB = S.B; }   // RPX: the tabs' graphics, drawn once per built report
     const M = window.SBDReportBuild.model(S.B, { detail: o.detail, include: incOf(o, ctx.base || ctx.P), figures: S.figs, snap3d: snap3d(ctx), lines: S.lines || null });   // SBGL: S.lines in the governing-line mode
     const tb = document.getElementById('tabBar');
-    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, onGoto: t => { if (ctx.goto) ctx.goto(t); } });
+    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, print: false, onGoto: t => { if (ctx.goto) ctx.goto(t); } });   // PDFX: no Print report ("Save PDF" below)
     if (bar) box.insertAdjacentHTML('afterbegin', bar);
     wire();
     if (window.SBDReportReview) window.SBDReportReview.attach(box, ctx);   // review tools (ui/rpreview.js, 2026-11-19): contents sidebar, markup, reviewed copy
-    if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28): "Add bookmarks to a saved PDF…" (display only)
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30): "Save PDF", in Print report's place (display only)
   }
 
   /* ---------- every girder ---------- */
@@ -164,10 +165,10 @@
     }
     const M = window.SBDReportBuild.allModel(P, S.A);
     const tb = document.getElementById('tabBar');
-    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, onGoto: t => { if (ctx.goto) ctx.goto(t); } });
+    window.SharedReport.mount(box, M, { controls: controls(ctx, true), closed: S.closed, stick: tb ? tb.offsetHeight : 0, print: false, onGoto: t => { if (ctx.goto) ctx.goto(t); } });   // PDFX
     wire();
     if (window.SBDReportReview) window.SBDReportReview.attach(box, ctx);   // review tools (ui/rpreview.js)
-    if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);   // PDFBM (2026-11-28)
+    if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });   // PDFX (2026-11-30): "Save PDF"
   }
   /* one girder after the other, one per timer tick (the page stays responsive and shows the progress); a girder whose rows are kept
      for this project state is not run again */

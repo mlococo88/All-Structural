@@ -3392,6 +3392,7 @@ PR #1546: https://github.com/mlococo88/All-Structural/pull/1546
 - PS5-D5. "From the old app" keeps its own card and confirm (ui/legacy.js unchanged); its file button now asks first on unsaved changes (pb.importJSON). An import is not a saved project (chip "not saved").
 ### Other copies
 - `apps/steel-bridge/engine/library.js` and the STDS-B wiring of `apps/steel-bridge/index.html`: the originals of this adapted copy (not changed). Keep a fix to one in step with the other where it applies.
+
 ## 2026-11-14 — Loads & LLDF: lanes, wheels and the lever-rule influence line, with an LLDF case switch (display only)
 PR #1550: https://github.com/mlococo88/All-Structural/pull/1550
 ### Request
@@ -3467,6 +3468,7 @@ PR #1551: https://github.com/mlococo88/All-Structural/pull/1551
 - PS6-D1. As the steel app: the history is not stored (memory only; a reload starts with none), 100 steps, one step per project change, Save as's name change a step, opening a project / New / Import starts a new history.
 - PS6-D2. A change of the girder type and line shown only (P.design, the output tabs' choice; stored in the project) is not an undo step (as the steel app's girder shown, ui.g); an Undo restores the snapshot as it was, with the line shown then.
 - PS6-D3. The girder count notice's Undo is the header's Undo of that one step (so it can be redone); it is removed once another step is made or the history moves (Undo / Redo, open, New), where before it stayed on the newest notice.
+
 ## 2026-11-14 — PR 8a: Summary girder elevation, one per girder type (picker), with the strand profile, ℓ_t / ℓ_d and the governing checks where they govern (display only)
 PR #1552: https://github.com/mlococo88/All-Structural/pull/1552
 ### Request
@@ -3687,6 +3689,7 @@ PR #1559: https://github.com/mlococo88/All-Structural/pull/1559
 - PS42-D1. The warning is shown only when the distribution factors are computed (HL-93 × DF with the AASHTO equations): with an entered DF or entered live load moment and shear, the type (k) value is not used and no warning is shown.
 ### Other copies
 - None.
+
 ## 2026-11-14 — PR 9: cross-section load items matching the Steel Bridge app (deck edge barrier or curb and railing, edge to traffic face, sidewalk fences, raised median, appurtenance w_c, wearing surface by thickness, overlays, a distribution per added line load, DC1 line loads) (CALCULATION CHANGE, §4, for projects that use them; projects saved before unchanged)
 PR #1558: https://github.com/mlococo88/All-Structural/pull/1558
 ### Request
@@ -5073,6 +5076,7 @@ index 0cafcb6..a81b3b7 100644
 - B-D5. A tile whose value is not worked by a step (e.g. the library's A, I, y_b on Section properties) has no § link.
 ### Other copies
 - `ui/vizkit.js` and `ui/vizalong.js` are adapted copies of the steel app's files. The tile layout (3 across, `.vk-tv`) and the Download DXF of the graphic as drawn differ from the steel copies; the steel files are unchanged.
+
 ## 2026-11-15 — PSLT: a list edit is committed before another click or change acts (the Steel Bridge app's fix, PR #1568; input only, no calculation change)
 PR #1571: https://github.com/mlococo88/All-Structural/pull/1571
 ### Request
@@ -5453,6 +5457,7 @@ index dc34d57..d04e81a 100644
 - check-syntax: all pass. Engine `psbridge tex project-registry`: 41 files, 435 passed (new psbridge-display-c 20).
 - Harness B: 48,475 shown and 8,392 step values, 0 differences (normal and --import; +128 Report values: the Analysis section's "Loads and factors used", each equal to the old app's); --control exits 1.
 - Smokes: skeleton 271, types 106, 3d 101, figures 225, library 11, undo 7, drawings 6, drawings2 7, autodesign 7, handoffs 12, display 8, tables 5 (new); 0 console errors.
+
 ## 2026-11-15 — ADB: the Report's "Auto design basis" (§2, last subsection) and a link to it from the Auto design output tab (display only)
 PR #1574: https://github.com/mlococo88/All-Structural/pull/1574
 ### Request
@@ -7360,6 +7365,7 @@ index 4aaa763..77b8ef1 100644
 ```
 ### Tests
 - New: tests/engine/psbridge-designbeam.test.mjs (1), tests/smoke/ps-bridge-designbeam.mjs (6). Changed: tests/engine/psbridge-model.test.mjs (the read keys).
+
 ## 2026-11-15 — E0: no "pending engineer review" wording in the app (Auto design output tab, Project tab / Report assumption; display only)
 PR #1578: https://github.com/mlococo88/All-Structural/pull/1578
 ### Request
@@ -7388,6 +7394,7 @@ PR #1578: https://github.com/mlococo88/All-Structural/pull/1578
 - PS checks: see the PR.
 ### Other copies
 - engine/autodesign.js keeps the "Decisions pending engineer review" wording in its header comment only (not shown).
+
 ## 2026-11-15 — E1: the HL-93 load rating at every station of the girder, negative moment over the pier included (engine/rating-along.js, Rating tab, Summary, Report; CLAUDE.md §4 change of the governing rating factors shown)
 PR #1580: https://github.com/mlococo88/All-Structural/pull/1580
 ### Request
@@ -7433,6 +7440,7 @@ PR #1580: https://github.com/mlococo88/All-Structural/pull/1580
 - E1-D8. Demands from a MIDAS file or a custom table: each station is rated with its own (concurrent) demands, an interior-support end with that end's DC2, DW and LL; the engine's pier design check takes the most negative of the two ends for each effect separately (pbd-external.js pierNegM): the pier RF of the governing end may differ from one formed with those mixed demands.
 ### Other copies
 - None (the Steel app's rating is its own engine; not changed).
+
 ## 2026-11-15 — H1: Drawings tab: cover and sheet index, general notes, design summary sheets (display and export only)
 PR #1581: https://github.com/mlococo88/All-Structural/pull/1581
 ### Request
@@ -8319,6 +8327,7 @@ index 0bef68d..011f1a0 100644
 +  window.PSBSheets = { PAPER, SCALES, SCALE_NAME, TXT, build, sheet, section, plan, typeModels, elevation, strands, schedule };
  })();
 ```
+
 ## 2026-11-15 — H2: Drawings tab: bearing reactions and analysis diagrams sheets (display and export only)
 PR #1584: https://github.com/mlococo88/All-Structural/pull/1584
 ### Request
@@ -8345,6 +8354,7 @@ PR #1584: https://github.com/mlococo88/All-Structural/pull/1584
 - H2-D2. The bearing reactions sheet lists DC1, DC2 and DW only (the hand-off's values; the steel sheet's LL+IM and service sums are not formed here: no new arithmetic, and the PS hand-off sends no live load).
 ### Other copies
 - plot / lab / diag adapted from apps/steel-bridge/engine/sheets.js; keep a fix in step.
+
 ## 2026-11-15 — H3: Drawings tab: camber and haunch, end zone reinforcement, diaphragm details and schedule, deck reinforcement and overhang sheets (display and export only)
 PR #1585: https://github.com/mlococo88/All-Structural/pull/1585
 ### Request
@@ -8394,6 +8404,7 @@ PR #1586: https://github.com/mlococo88/All-Structural/pull/1586
 - Default project: row y = 2 in (12 strands): debond → n_d 1, length round(0.1 × 120) = 12 ft; again → 2; the 26 in bottom flange holds 12 strands a row on the 2 in grid: a 13th is refused; the bottom row moved to y = 1 in is refused (strands within 2 in of the soffit).
 ### How verified
 - New tests/engine/psbridge-strandedit.test.mjs (3), tests/smoke/ps-bridge-strandedit.mjs. PS checks: see the PR.
+
 ## 2026-11-15 — Batch G7 / G9: the splitting steel orientation graphic for slabs and box beams (End zone tab, drawn from the section) and the old app's "↩ MCT Analysis" header button when opened from the MCT Generator (display / navigation only)
 PR #1587: https://github.com/mlococo88/All-Structural/pull/1587
 ### Request
@@ -9479,6 +9490,7 @@ PR #1669: https://github.com/mlococo88/All-Structural/pull/1669 (claude/ps-utili
 - Imported demands (MIDAS file / custom table): the noncomposite loads are always computed by the app on the bare girder, so UT / UF apply as above; the file's composite-stage demands are unchanged.
 ### Other copies
 - `dead()` in `engine/bridge-dl.js` is the verbatim copy of the Steel Bridge app's (unchanged; its UT / UF branches were already there). The Steel Bridge app itself is not changed. The old app (frozen) has neither category.
+
 ## 2026-11-23 — PR: claude/ps-report-review (PR #1670: https://github.com/mlococo88/All-Structural/pull/1670) — Report review mode: contents sidebar, markup comments, reviewed copy, comments appendix in print (shared/report-review.js; display and review only; no calculation change)
 - **Request (engineer, 2026-11-23):** item 6 of the report package: the Steel Bridge app's report review mode in this app; the code once in `shared/` (CLAUDE.md §3). Details of the shared file: `fixlog/shared-report-review.md`.
 - **Where / Before / After:**
@@ -10023,6 +10035,712 @@ See the PR description: every NEXT design tried (library and MassDOT NEXT F and 
 ### Saved data
 None.
 
+## 2026-11-26 — PR: claude/ps-next-flange (PR #1740: https://github.com/mlococo88/All-Structural/pull/1740) (NF-4) — the NEXT F flange 4 in (was 8) in the old library's NEXT 24F–36F, and the weak-axis I_y and J of a NEXT with its flange; NEXT D 8 in checked (§4: the result changes listed) — NOT MERGED, engineer review
+### Request (engineer answer, 2026-11-26)
+"PS NEXT library: flange 4 in for NEXT F, 8 in for NEXT D. Fix the NEXT F drawing (and I_y, J) to 4 in; check NEXT D uses 8 in. Display/I_y/J; list any result change."
+### Where
+- `apps/ps-bridge/engine/sections.js`: new `NEXT_FT` (after `const NEXT_FIX = …`), applied in `install()` (anchor `NEXT_FIX.forEach(f => { const e = GIRDERS[f.name];`: the old library's `GIRDERS['NEXT 24F' … 'NEXT 36F'].flangeT` 8 → 4, the engine's entry changed in place, no engine file edited) and put back in `withLegacy` (the old app's results of an imported design); new `wrapWeakJ()` (called after `install(); wrapVoids(); wrapMD();`): the engine's `weakAxisAndJ` wrapped so a NEXT's I_y and J take the flange `g.next.ft` where the engine's NEXT branch writes 8 (anchor `const hs=Math.max(1,h-8), As=B*hs;` checked once, else an error); ft = 8 (NEXT D) or not given: the engine's own result.
+- `apps/ps-bridge/engine/worked.js` weakSteps (anchor `} else if (G.isNext) {`): the steps `sec.wk.hs`, `sec.wk.Iy`, `sec.wk.Jf` with t_f.
+- `tests/psbridge-compare.mjs` (harness B): the old page computes a NEXT F with flangeT 4 and the same I_y / J (the intended difference).
+- MassDOT NEXT F (dwg 9.2.3) and NEXT D (dwg 11.2.3) entries: already 4 in and 8 in (`MD`, PS-37): checked, not changed.
+### Before / After
+```
+GIRDERS['NEXT 24F' | 'NEXT 28F' | 'NEXT 32F' | 'NEXT 36F'].flangeT:  8  →  4
+weakAxisAndJ (NEXT):  hs = max(1, h − 8); I_y = 2[B hs³/12 + B hs (c/2)²] + 8 b_f³/12; J = 2 J(B, hs) + J(b_f, 8)
+                  →   hs = max(1, h − t_f); I_y = 2[B hs³/12 + B hs (c/2)²] + t_f b_f³/12; J = 2 J(B, hs) + J(b_f, t_f)     (t_f = g.next.ft)
+```
+The old library's entries carry the MassDOT dwg 9.2.3 values (PS-38) and their own areas give a 4 in flange: (A at 144 in − A at 96 in)/(144 − 96) = (1,164 − 972)/48 = 4.0 in for the 24F, and 192/48 = 4.0 in for the 28F, 32F and 36F.
+### What reads the flange (g.next.ft, g.d = [ft, 0, h − ft, 0])
+The section outline (halfPolygon: the drawing, the 3D view, the DXF), and through it the width at a height of the release tension force (5.9.2.3.1b, engine/reltension.js exact parts) and of the pier top tension steel (5.12.3.3.5); the handling weak-axis I (approxIy, lateral stability FS); the weak-axis I_y and J (Section tab, the psSection hand-off; no check); the flanged flexure h_f without a topping; the pier negative-moment block limit t_bf and PS-34's stem depth h − t_f (warnings); the applicability item t_s of a NEXT without a topping; the geometry hand-off's tf.
+### Governing provision
+Section geometry (MassDOT LRFD Bridge Manual Part II dwg 9.2.3, the NEXT F; dwg 11.2.3, the NEXT D). The changed checks: AASHTO LRFD 10th Ed. (2024) Art. 5.9.2.3.1b (bonded reinforcement for the tensile force, Table 5.9.2.3.1b-1), 5.12.3.3.5; PCI lateral stability (handling, the engine's own method).
+### Check case (by hand), tests/engine/psbridge-next-flange.test.mjs
+The tab design "NEXT 36F with a 6 in topping, no draped strands", G2: b_f = 120 in, h = 36 in, B = 13.0 in, stems 60 in c/c.
+| Quantity | Before (t_f 8 in) | After (t_f 4 in) |
+|---|---|---|
+| Outline: flange underside | y = 28 in | y = 32 in |
+| I_y = 2[13 hs³/12 + 13 hs (30)²] + t_f (120)³/12 | hs 28: 702,762.7 + 1,152,000 = 1,854,763 in⁴ | hs 32: 819,797.3 + 576,000 = 1,395,797 in⁴ |
+| J = 2 J(13, hs) + J(120, t_f) | 2(14,530.75) + 19,619.84 = 48,681 in⁴ | 2(17,450.47) + 2,506.24 = 37,407 in⁴ |
+| Handling I (approxIy) = t_f (120)³/12 + (36 − t_f)(26)³/12 | 1,152,000 + 41,010.7 = 1,193,011 in⁴ | 576,000 + 46,869.3 = 622,869 in⁴ |
+| Release tension at x = 3 ft: f_t = −0.65937, f_b = 3.47786 ksi, c = 36(0.65937)/(0.65937 + 3.47786) = 5.7375 in | all in the flange: T = 120(5.7375)(0.65937)/2 = 226.99 kip | flange 0–4 in: 480 in² × 0.42954 = 206.17 kip; stems 4–5.7375 in: 26(1.7375) = 45.18 in² × 0.09983 = 4.51 kip; T = 210.68 kip |
+| A_s,req = T / 30 ksi; ratio to A_s,prov = 0.62 in² | 7.566 in²; 12.204 FAIL | 7.023 in²; 11.327 FAIL |
+NEXT D (MassDOT NEXT 28D): t_f = 8 in, I_y and J the engine's own (unchanged).
+### Designs that change (origin/main d363e363 → this branch, `PSBHoldDown.compute`, 785 designs: the 19 tab designs on every line, 38 recorded, 600 seeded, the NX test project)
+68 change, every one a NEXT F of the old library; no verdict flips (every one was already FAIL, and no check flips PASS / FAIL). Changed checks: Release tens. steel (5.9.2.3.1b) in 55 (lower: the thinner flange holds less of the tension zone), Lifting FS and Hauling FS (crack, screening) in 24 (the handling I), Top tens. steel (pier, 5.12.3.3.5) in 6. Every changed ratio, before → after:
+| Design (line) | Changed checks |
+|---|---|
+| tab: NEXT 36F with a 6 in topping, no draped strands G2 | Release tens. steel (5.9.2.3.1b) 12.2038 → 11.3271 |
+| tab: NEXT 36F with a 6 in topping, no draped strands G3 | Release tens. steel (5.9.2.3.1b) 12.2038 → 11.3271 |
+| tab: NEXT 36F with a 6 in topping, no draped strands G4 | Release tens. steel (5.9.2.3.1b) 12.2038 → 11.3271 |
+| tab: NEXT 36F with a 6 in topping, no draped strands G1 | Release tens. steel (5.9.2.3.1b) 12.2038 → 11.3271 |
+| tab: NEXT 36F with a 6 in topping, no draped strands G5 | Release tens. steel (5.9.2.3.1b) 12.2038 → 11.3271 |
+| next_skew | Release tens. steel (5.9.2.3.1b) 8.6384 → 7.6677 |
+| shape_NEXT_24F | Release tens. steel (5.9.2.3.1b) 6.3462 → 6.3459 |
+| shape_NEXT_28F | Release tens. steel (5.9.2.3.1b) 7.1749 → 7.0117 |
+| shape_NEXT_32F | Release tens. steel (5.9.2.3.1b) 7.9351 → 7.4162 |
+| shape_NEXT_36F | Release tens. steel (5.9.2.3.1b) 8.6384 → 7.6677 |
+| seed022:shape_NEXT_24F,ext,debond,hand | Lifting FS (crack, screening) 0.0328 → 0.0339; Hauling FS (crack, screening) 0.0163 → 0.0164 |
+| seed025:shape_NEXT_32F,cont3,rate | Release tens. steel (5.9.2.3.1b) 6.3435 → 6.2283; Top tens. steel (pier, 5.12.3.3.5) 2.8299 → 2.7072 |
+| seed026:next_skew,ext,approx,debond,hand | Release tens. steel (5.9.2.3.1b) 4.2415 → 4.1458; Lifting FS (crack, screening) 0.0189 → 0.0197; Hauling FS (crack, screening) 0.0155 → 0.0155 |
+| seed027:shape_NEXT_36F | Release tens. steel (5.9.2.3.1b) 7.4047 → 7.0853 |
+| seed055:shape_NEXT_24F,MassDOT | Release tens. steel (5.9.2.3.1b) 7.0983 → 7.0857 |
+| seed058:shape_NEXT_32F,RIDOT,debond | Release tens. steel (5.9.2.3.1b) 5.5108 → 5.2161 |
+| seed060:shape_NEXT_36F,ext,approx,MassDOT,cont2,midas+,hand | Lifting FS (crack, screening) 0.0734 → 0.1206; Hauling FS (crack, screening) 0.0265 → 0.0358 |
+| seed088:shape_NEXT_24F,ext,CTDOT,rate,hand,deck | Lifting FS (crack, screening) 0.0280 → 0.0283; Hauling FS (crack, screening) 0.0165 → 0.0166 |
+| seed090:shape_NEXT_28F,approx,RIDOT,cont3,rate,hand | Release tens. steel (5.9.2.3.1b) 5.6333 → 5.6319; Top tens. steel (pier, 5.12.3.3.5) 2.9066 → 2.8696; Lifting FS (crack, screening) 0.0348 → 0.0442; Hauling FS (crack, screening) 0.0165 → 0.0171 |
+| seed093:shape_NEXT_36F,CTDOT,debond | Release tens. steel (5.9.2.3.1b) 9.9700 → 8.6440 |
+| seed123:shape_NEXT_28F,ext,CTDOT,debond | Release tens. steel (5.9.2.3.1b) 4.7371 → 4.7106 |
+| seed124:shape_NEXT_32F | Release tens. steel (5.9.2.3.1b) 8.7492 → 8.2794 |
+| seed126:shape_NEXT_36F,approx,CTDOT,debond,rate | Release tens. steel (5.9.2.3.1b) 8.6562 → 7.6367 |
+| seed156:shape_NEXT_28F,MassDOT,cont3,debond,midas+,rate,hand | Lifting FS (crack, screening) 0.0508 → 0.0749; Hauling FS (crack, screening) 0.0199 → 0.0235 |
+| seed157:shape_NEXT_32F,CTDOT,cont2 | Release tens. steel (5.9.2.3.1b) 5.9910 → 5.8791; Top tens. steel (pier, 5.12.3.3.5) 3.4568 → 3.2589 |
+| seed159:shape_NEXT_36F,ext,cont3r,debond | Release tens. steel (5.9.2.3.1b) 6.3135 → 5.8688 |
+| seed161:next_skew,approx | Release tens. steel (5.9.2.3.1b) 6.8461 → 6.5756 |
+| seed190:shape_NEXT_32F,cont2r,debond | Release tens. steel (5.9.2.3.1b) 5.2594 → 5.1846 |
+| seed192:shape_NEXT_36F,ext,RIDOT,rate,hand,deck | Lifting FS (crack, screening) 0.0196 → 0.0209; Hauling FS (crack, screening) 0.0157 → 0.0159 |
+| seed206:next_skew,MassDOT,cont2r,deck | Release tens. steel (5.9.2.3.1b) 10.7865 → 9.9681 |
+| seed223:shape_NEXT_32F,ext,cont2r,midas+,hand,deck | Lifting FS (crack, screening) 0.0736 → 0.1217; Hauling FS (crack, screening) 0.0251 → 0.0338 |
+| seed225:shape_NEXT_36F,ext,hand,deck | Release tens. steel (5.9.2.3.1b) 8.2577 → 7.4345; Lifting FS (crack, screening) 0.0250 → 0.0311; Hauling FS (crack, screening) 0.0169 → 0.0182 |
+| seed251:next_skew,ext,CTDOT,cont2r,rate,deck | Release tens. steel (5.9.2.3.1b) 21.8860 → 19.5893 |
+| seed255:shape_NEXT_28F,ext,cont2r,hand | Release tens. steel (5.9.2.3.1b) 6.5253 → 6.5252; Top tens. steel (pier, 5.12.3.3.5) 4.5948 → 4.5168; Lifting FS (crack, screening) 0.0513 → 0.0759; Hauling FS (crack, screening) 0.0211 → 0.0258 |
+| seed256:shape_NEXT_32F,MassDOT,debond,hand | Release tens. steel (5.9.2.3.1b) 1.8485 → 1.8433; Lifting FS (crack, screening) 0.0241 → 0.0272; Hauling FS (crack, screening) 0.0158 → 0.0159 |
+| seed258:shape_NEXT_36F,ext,rate | Release tens. steel (5.9.2.3.1b) 9.2857 → 8.1448 |
+| seed288:shape_NEXT_28F,MassDOT,hand | Release tens. steel (5.9.2.3.1b) 8.2172 → 7.9365; Lifting FS (crack, screening) 0.0233 → 0.0233; Hauling FS (crack, screening) 0.0161 → 0.0161 |
+| seed289:shape_NEXT_32F,CTDOT,debond,rate | Release tens. steel (5.9.2.3.1b) 5.8808 → 5.6867 |
+| seed291:shape_NEXT_36F,MassDOT,cont3,debond,hand,deck | Lifting FS (crack, screening) 0.0242 → 0.0284; Hauling FS (crack, screening) 0.0156 → 0.0160 |
+| seed319:shape_NEXT_24F,debond | Release tens. steel (5.9.2.3.1b) 5.7302 → 5.7260 |
+| seed321:shape_NEXT_28F,CTDOT,deck | Release tens. steel (5.9.2.3.1b) 9.4567 → 9.4528 |
+| seed322:shape_NEXT_32F,ext,RIDOT | Release tens. steel (5.9.2.3.1b) 7.7166 → 7.4101 |
+| seed324:shape_NEXT_36F,cont2r,debond,midas+ | Release tens. steel (5.9.2.3.1b) 6.2226 → 5.7861 |
+| seed341:next_skew,ext,RIDOT,cont2 | Release tens. steel (5.9.2.3.1b) 7.4044 → 6.9265 |
+| seed354:shape_NEXT_28F,rate,deck | Release tens. steel (5.9.2.3.1b) 7.6512 → 7.4346 |
+| seed355:shape_NEXT_32F,MassDOT,cont3r,debond,hand,deck | Release tens. steel (5.9.2.3.1b) 2.7383 → 2.6778; Lifting FS (crack, screening) 0.0401 → 0.0575; Hauling FS (crack, screening) 0.0211 → 0.0259 |
+| seed386:next_skew,ext,approx,CTDOT | Release tens. steel (5.9.2.3.1b) 8.1728 → 7.5353 |
+| seed387:shape_NEXT_28F,debond | Release tens. steel (5.9.2.3.1b) 7.4791 → 7.4211 |
+| seed390:shape_NEXT_36F,MassDOT,debond,rate,hand | Lifting FS (crack, screening) 0.0211 → 0.0238; Hauling FS (crack, screening) 0.0168 → 0.0180 |
+| seed418:shape_NEXT_24F,ext,RIDOT,cont2,hand | Lifting FS (crack, screening) 0.0454 → 0.0610; Hauling FS (crack, screening) 0.0219 → 0.0268 |
+| seed421:shape_NEXT_32F,ext,approx,cont3r,midas+ | Release tens. steel (5.9.2.3.1b) 7.1658 → 6.9454; Top tens. steel (pier, 5.12.3.3.5) 4.8619 → 4.4377 |
+| seed423:shape_NEXT_36F,ext,CTDOT,cont4,debond | Top tens. steel (pier, 5.12.3.3.5) 3.8024 → 3.2982 |
+| seed431:next_skew,ext,approx,hand,deck | Lifting FS (crack, screening) 0.0276 → 0.0359; Hauling FS (crack, screening) 0.0180 → 0.0204 |
+| seed451:shape_NEXT_24F,ext,CTDOT,hand | Release tens. steel (5.9.2.3.1b) 6.7117 → 6.7077; Lifting FS (crack, screening) 0.0276 → 0.0276; Hauling FS (crack, screening) 0.0164 → 0.0165 |
+| seed454:shape_NEXT_32F,approx,CTDOT | Release tens. steel (5.9.2.3.1b) 7.2592 → 6.9493 |
+| seed476:next_skew,approx,MassDOT,rate,hand | Lifting FS (crack, screening) 0.0177 → 0.0179; Hauling FS (crack, screening) 0.0155 → 0.0156 |
+| seed486:shape_NEXT_28F,approx,CTDOT,cont3r,rate,hand | Release tens. steel (5.9.2.3.1b) 4.0284 → 4.0201; Lifting FS (crack, screening) 0.0501 → 0.0737; Hauling FS (crack, screening) 0.0226 → 0.0285 |
+| seed487:shape_NEXT_32F,approx,MassDOT,hand,deck | Release tens. steel (5.9.2.3.1b) 9.7382 → 9.4043; Lifting FS (crack, screening) 0.0234 → 0.0241; Hauling FS (crack, screening) 0.0157 → 0.0158 |
+| seed489:shape_NEXT_36F,CTDOT | Release tens. steel (5.9.2.3.1b) 4.2823 → 3.8813 |
+| seed517:shape_NEXT_24F,cont3r,rate,hand,deck | Lifting FS (crack, screening) 0.0484 → 0.0644; Hauling FS (crack, screening) 0.0188 → 0.0213 |
+| seed521:next_skew | Release tens. steel (5.9.2.3.1b) 18.8028 → 16.6771 |
+| seed552:shape_NEXT_28F,approx,rate,deck | Release tens. steel (5.9.2.3.1b) 5.2095 → 5.1857 |
+| seed553:shape_NEXT_32F,cont3r,debond,deck | Release tens. steel (5.9.2.3.1b) 4.8966 → 4.8176 |
+| seed555:shape_NEXT_36F,ext,cont4r,deck | Release tens. steel (5.9.2.3.1b) 7.4099 → 6.9313 |
+| seed566:next_skew,ext,RIDOT,cont2 | Release tens. steel (5.9.2.3.1b) 7.8659 → 7.1908 |
+| seed585:shape_NEXT_28F,RIDOT | Release tens. steel (5.9.2.3.1b) 7.8664 → 7.6991 |
+| seed586:shape_NEXT_32F,RIDOT,hand,deck | Release tens. steel (5.9.2.3.1b) 7.1388 → 6.7649; Lifting FS (crack, screening) 0.0275 → 0.0339; Hauling FS (crack, screening) 0.0166 → 0.0174 |
+| seed588:shape_NEXT_36F,ext,approx,CTDOT,hand | Release tens. steel (5.9.2.3.1b) 7.1257 → 6.3937; Lifting FS (crack, screening) 0.0220 → 0.0257; Hauling FS (crack, screening) 0.0159 → 0.0164 |
+### How verified
+`tests/engine/psbridge-next-flange.test.mjs` (new: the library, withLegacy, the hand values above, the NEXT D, the anchor, the steps); `psbridge-massdot`, `psbridge-sections`, `psbridge-ps33`, `psbridge-ps38` updated for the 4 in flange (their before values: the old entries); `node tests/engine/run.mjs psbridge`; harness B (the old page with flangeT 4 and the same I_y / J).
+### Decisions (pending engineer review)
+- NF-4a. A project saved before is not told on open (no PS-38 style notice): the flange is not a saved value; the result changes are those listed above.
+- NF-4b. A Custom NEXT keeps the engine's 8 in in I_y / J unless its own flangeT is given.
+
+## 2026-11-25 — PR: claude/ps-shear-spacing (SH-SP) — Shear: the stirrup spacing check counted in the verdict; β by Eq. 5.7.3.4.2-2 where A_v < A_v,min (§4 calculation change, approved by the engineer 2026-11-25)
+### Request (engineer, 2026-11-25, found while reviewing a real project)
+1. The station table of the Shear tab marked the stirrup spacing FAIL (18 in provided against 9.47 in at two runs of stations) while the Shear check, the check summary and the overall verdict said PASS 0.540: the engine's `spOK` never reached `checks`.
+2. Where the section has less than A_v,min, β must come from Eq. 5.7.3.4.2-2 (with s_xe), not Eq. 5.7.3.4.2-1 (on that project 0.540 → 0.636 and 0.563 → 0.663).
+### Code basis (verified in the 10th Ed. text; articles and equation numbers as given, plus Eq. 5.7.3.4.2-7 for s_xe)
+AASHTO LRFD 10th Ed. (2024): Art. 5.7.2.3, Eq. 5.7.2.3-1 (transverse reinforcement required where V_u > 0.5 φ (V_c + V_p); slabs and footings excepted); Art. 5.7.2.5, Eq. 5.7.2.5-1 (where required, A_v ≥ 0.0316 λ √f′c b_v s / f_y); Art. 5.7.2.6, Eq. 5.7.2.6-1 / -2 (s_max = 0.8 d_v ≤ 24 in, or 0.4 d_v ≤ 12 in when v_u ≥ 0.125 f′c); Art. 5.7.3.4.2: Eq. 5.7.3.4.2-1 (β for a section with at least A_v,min), Eq. 5.7.3.4.2-2 (β for a section with less: Eq. -1 times 51/(39 + s_xe)), Eq. 5.7.3.4.2-3 (θ, both cases), Eq. 5.7.3.4.2-7 (s_xe = s_x · 1.38/(a_g + 0.63), 12.0 in ≤ s_xe ≤ 80.0 in; s_x the lesser of d_v and the spacing of the layers of longitudinal crack control reinforcement; a_g the maximum aggregate size).
+### Where (the frozen `engine/pbd-*.js` untouched)
+- NEW `apps/ps-bridge/engine/shear-sp.js` (`window.PSBShearSp`): a copy of `computeAll` made at run time from the engine's own text with 4 edits (each anchor found exactly once, else an error), the pattern of `engine/pl.js` and `engine/ut.js`. Why a copy: β feeds V_c, V_n, the governing station (`R.wShear`), the 5.7.2.3 test (`stirReq`, so `spOK`), the shear diagram (`R.shearDiag`, which the rating along the span reads) and the engine's shear rating (`R.shrRating`, whose V_DC / V_DW come from shear functions local to `computeAll`): a result cannot be corrected from outside without repeating the engine's arithmetic.
+- `apps/ps-bridge/engine/holddown.js` `compute0`: the engine call runs inside `PSBShearSp.run` (innermost, so the copies of `pl.js` / `ut.js` are copied too). `apps/ps-bridge/index.html`: loads `engine/shear-sp.js` before `engine/holddown.js`.
+- `apps/ps-bridge/engine/worked-strength.js` `shear()`, `apps/ps-bridge/ui/shear.js`, `apps/ps-bridge/ui/dash.js` (GROUPS, `why`), `apps/ps-bridge/report/builders.js` `summary()`: display (below).
+### Before / After (the engine text, pbd-compute.js `computeAll`, and the copy)
+1. Station β, anchor `const beta=4.8/(1+750*es), theta=29+3500*es;`
+   - Before: `const beta=4.8/(1+750*es), theta=29+3500*es;`
+   - After: `const bq=window.PSBShearSp.beta(es,dv,(Math.min(x,L-x)<=inp.opt.endZoneLen*L)?+inp.opt.sEnd:+inp.opt.sInt,Av,fy,m.fc,g.bw);` then `const beta=bq.beta, theta=29+3500*es;` where `beta()` returns β1 = 4.8/(1 + 750 ε_s) when s ≤ s_Av,min + 0.001 in (A_v ≥ A_v,min, s_Av,min = A_v f_y/(0.0316 √f′c b_v), the engine's own `sMinR` expression), else β1 × 51/(39 + s_xe), s_xe = clamp(s_x × 1.38/(a_g + 0.63), 12, 80), s_x = d_v, a_g = 0.75 in.
+2. Station row, anchor `Tdem,Tcap,fpsAvail,TsMild,longOK,cot,phiVn:phiV*Vn,stirReq,sMaxGov,spOK,` → `…spOK,bq,` (the record: eq 1 | 2, beta1, AvMin, sMinR, s, sx, sxe, ag, f).
+3. Diagram β, anchor `const beta=4.8/(1+750*es), theta=29+3500*es, cot=1/Math.tan(theta*Math.PI/180);` → the same rule with `xm` (R.shearDiag: φV_n, φ(V_c + V_p)).
+4. Checks, anchor `{n:'Shear',v:wShear.Vu,lim:phiV*wShear.Vn,r:wShear.dc,loc:wShear.x,u:'kip'},` → followed by `window.PSBShearSp.check(shear),`: `{ n: 'Stirrup spacing (5.7.2.5, 5.7.2.6)', v: s_prov, lim: s_max,gov, r: s_prov/s_max,gov, loc: x, u: 'in', why, runs }` at the station with the largest s_prov/s_max,gov among the design stations (bearing row excluded) where `stirReq`; none required: r = 0. `why` = "NG — stirrup spacing 18 in > 9.47 in at x = 11.3–18.0 and 27.0–33.7 ft" (each run of consecutive stations with `spOK` false). PASS / FAIL by the engine's `r ≤ 1.0001`.
+   θ (Eq. -3), ε_s, V_s, V_u, M_u, the longitudinal tie and interface shear are unchanged (none depends on β).
+### Display
+- Check summary column (ui/dash.js): the Shear group lists "Stirrup spacing (5.7.2.5, 5.7.2.6)" (step `sh.spr`); a failing check with a reason shows it in its row and on the "Governing:" line, e.g. "Stirrup spacing (5.7.2.5, 5.7.2.6): 1.900 (NG — stirrup spacing 18 in > 9.47 in at x = 11.3–18.0 and 27.0–33.7 ft)"; the Shear check keeps its strength ratio ("Shear: 0.531").
+- Shear tab: the governing-values card has the spacing row (ratio, x, "FAIL: <reason>", § to `sh.spr`) and the Shear row says "strength; stirrup spacing: NG §"; the section table marks β of Eq. -2 with † (note with the § to `sh.beta`).
+- Worked steps (Shear tab and Report): the steps now work the station where V_u/φV_n governs (`sh.xg`; the critical section stays as `sh.x`); new `sh.AvMin` (Eq. 5.7.2.5-1 at the spacing there, with "A_v < A_v,min: Eq. 5.7.3.4.2-2" or "≥: Eq. -1"); where A_v < A_v,min `sh.sx`, `sh.sxe` (Eq. 5.7.3.4.2-7) and `sh.beta` by Eq. 5.7.3.4.2-2 (its note: why, and the Eq. -1 value); `sh.gov` notes the spacing check (§sh.spr); the spacing topic ("Stirrup spacing check") works v_u, s_max, s_Av,min, s_max,gov at the station where the spacing governs, then `sh.stReq` (Eq. 5.7.2.3-1, values) and `sh.spr` (s / s_max,gov, OK / NG, the reason). M_u of the station worked: the nearest grid row (a display intermediate when it is not the critical section).
+- Report: the summary of checks has the new row and, for a failing check with a reason, a note "Stirrup spacing (5.7.2.5, 5.7.2.6): NG — … , see §"; the Shear section reads the tab (cards and steps).
+### Check case (by hand): the made-up NEXT 24F of tests/engine/psbridge-shearsp.test.mjs
+5 NEXT 24F at 8 ft, one 45 ft span, 6 in deck, f′c = 8.5 ksi, 22 strands 0.6 in (10 at 2 in and 10 at 4 in, two of each debonded 6 ft; 2 at 6 in), A_v = 0.40 in² (2 legs), f_y = 60 ksi, 6 in over 0.25 L at each end, 18 in between; b_v = 27.5 in (two stems), λ = 1.0. Governing station x = 13.50 ft: d_v = 24.908 in, V_u = 118.73 kip, V_p = 0, |M_u| = 20,700 kip-in, ε_s = 0.349077 × 10⁻³ (unchanged).
+| Quantity | Before | After |
+|---|---|---|
+| A_v,min = 0.0316(1.0)√8.5 (27.5)(18)/60 | not checked | 0.760 in² > A_v = 0.40: Eq. -2 |
+| s_Av,min = 0.40(60)/(0.0316 √8.5 (27.5)) | 9.473 in | 9.473 in |
+| v_u = 118.73/(0.9 × 27.5 × 24.908); s_max | 0.193 ksi < 1.063; 19.93 in | same |
+| s_max,gov = min(19.93, 9.473) | 9.473 in | 9.473 in |
+| s_x = d_v; s_xe = 24.908 × 1.38/(0.75 + 0.63) | — | 24.908 in; 24.908 in |
+| β | Eq. -1: 4.8/(1 + 750 × 0.000349077) = 3.804 | Eq. -2: 3.804 × 51/(39 + 24.908) = 3.036 |
+| θ = 29 + 3500 ε_s | 30.22° | 30.22° |
+| V_c = 0.0316 β √8.5 (27.5)(24.908) | 240.06 kip | 191.57 kip |
+| V_s = 0.40(60)(24.908)(1.7167)/18 | 57.01 kip | 57.01 kip |
+| V_n = min(V_c + V_s + V_p, 0.25(8.5)(27.5)(24.908) = 1455.6) | 297.08 kip | 248.59 kip |
+| φV_n (φ = 0.90) | 267.37 kip | 223.73 kip |
+| V_u/φV_n ("Shear") | 0.444 PASS | 0.531 PASS |
+| 0.5φ(V_c + V_p) vs V_u = 118.73 (5.7.2.3) | 108.03: required | 86.21: required |
+| Stirrup spacing 18/9.473 | FAIL in the table only; not a check | 1.900 FAIL (new check) |
+| Overall | PASS | FAIL: "NG — stirrup spacing 18 in > 9.47 in at x = 11.3–18.0 and 27.0–33.7 ft" |
+At x = 11.26 ft (first station past the end zone, s = 18 in): V_c 305.97 → 243.97 kip, so 0.5φV_c = 137.69 → 109.79 kip against V_u = 132.27 kip: stirrups were not required by 5.7.2.3 before and are now, so that station joins the spacing FAIL (the table: 13.5, 18, 27, 31.5 ft before; 11.26 to 18.0 and 27.0 to 33.74 ft after). Shear rating at the governing section: RF_inv 2.650 → 2.165 (φV_n 267.37 → 223.73 kip).
+### Designs whose Shear verdict, ratio, β or θ changes (verdict flips first)
+Before = the app without engine/shear-sp.js (app designs: the 19 tab designs of tests/engine/psbridge-tab-cases.mjs and the made-up NEXT 24F, `PSBHoldDown.compute`) or `computeAll` (the recorded old-app designs of tests/projects/ps); After = with it. θ changes in none. Ratio, β and θ at the governing station.
+| Design | Overall | Shear V_u/φV_n | β (gov.) | θ | Eq. -2 stations | Spacing check (new) | Shear RF inv |
+|---|---|---|---|---|---|---|---|
+| made-up NEXT 24F, 45 ft, A_v 0.40 in² at 18 in (**flip**) | PASS → FAIL | 0.444 → 0.531 PASS | 3.804 → 3.036 | 30.22 | 7/17 | 1.900 FAIL | 2.650 → 2.165 |
+| tab: NEXT 36F with a 6 in topping, no draped strands | FAIL → FAIL | 2.660 → 3.366 FAIL | 0.873 → 0.592 | 50.00 | 7/17 | 1.797 FAIL | −0.097 → −0.235 |
+| tab: solid deck slab 18×48 with a 5 in topping, 40 ft | FAIL → FAIL | 0.199 → 0.218 PASS | 5.097 → 4.509 | 28.73 | 17/17 | 0 PASS (none required) | 6.953 → 6.305 |
+| recorded: next_skew | FAIL → FAIL | 1.327 → 1.692 FAIL | 0.994 → 0.667 | 46.87 | 7/17 | 1.797 FAIL | 0.651 → 0.421 |
+| recorded: shape_Deck_slab_12_48_solid | FAIL → FAIL | 0.203 → 0.206 PASS | 5.239 → 5.144 | 28.61 | 17/17 | 0 PASS | 6.095 → 6.007 |
+| recorded: shape_Deck_slab_18_48_solid | FAIL → FAIL | 0.182 (x 27.97) → 0.199 (x 2.03) PASS | 5.463 → 4.860 | 28.43 | 17/17 | 0 PASS | 7.641 → 6.954 |
+| recorded: shape_NEXT_24F | FAIL → FAIL | 0.390 → 0.468 PASS | 3.995 → 3.181 | 29.94 | 7/17 | 1.900 FAIL | 2.988 → 2.447 |
+| recorded: shape_NEXT_28F | FAIL → FAIL | 0.716 → 0.875 PASS | 1.932 → 1.448 | 35.93 | 7/17 | 1.866 FAIL | 1.526 → 1.190 |
+| recorded: shape_NEXT_32F | FAIL → FAIL | 1.006 → 1.254 FAIL | 1.286 → 0.910 | 41.76 | 7/17 | 1.831 FAIL | 0.992 → 0.719 |
+| recorded: shape_NEXT_36F | FAIL → FAIL | 1.297 → 1.653 FAIL | 0.963 → 0.646 | 47.60 | 7/17 | 1.797 FAIL | 0.669 → 0.428 |
+Unchanged (Shear ratio, β, θ, verdict; the new check PASS): the other 17 tab designs (default BT-72 and the rest, box beams included), the made-up NEXT 24F with 9 in between, and the other 25 recorded designs that compute. Seeded parity cases (600 + edge, 507 that compute): 133 change; the Shear (strength) check flips PASS → FAIL in 4 (seed026 next_skew 0.789 → 1.027, seed381 Deck slab 18×48 0.986 → 1.072, seed456 NEXT 36F 0.827 → 1.071, seed521 next_skew 0.775 → 1.011), all already FAIL overall; the new spacing check FAILs in 103; no seeded design goes from PASS to FAIL overall.
+### How verified
+`tests/engine/psbridge-shearsp.test.mjs` (new): the 4 anchors once; on the 411 parity cases with at least A_v,min at both spacings the copy gives `computeAll`'s result at tolerance 0 plus the check (13 of them FAIL it on s > s_max of 5.7.2.6, exactly where the engine's own table already said FAIL); on the 128 with less, ε_s, θ, V_s, V_u unchanged and β × 51/(39 + s_xe) exactly at the stations with A_v < A_v,min; the made-up NEXT 24F (the hand check above), the same with 9 in (unchanged), the worked steps (values = the engine's; Eq. -2 shown with A_v,min, s_x, s_xe; the reason), with the copies of pl.js / ut.js. `node tests/engine/run.mjs psbridge`, the full engine suite, `node tests/check-syntax.mjs`; browser `tests/smoke/ps-bridge-shearsp.mjs` (check summary column, Shear tab, § link, Report, psb2.* keys, 0 console errors) and the PS smokes.
+### Saved data
+None: no key or format changed; no new input (a_g and s_x are fixed, see the decisions).
+### Decisions (pending engineer review)
+- SH-SP-1. The spacing check is its own check, "Stirrup spacing (5.7.2.5, 5.7.2.6)", in the Shear group, ratio = s_prov / s_max,gov (s_max,gov = min of 5.7.2.6 and the A_v,min spacing of 5.7.2.5) at the station where it is largest among the design stations where 5.7.2.3 requires stirrups (bearing row excluded, as the Shear check); no station requires stirrups: ratio 0, PASS. The Shear check keeps the strength ratio V_u/φV_n; the verdict says the failure is from the spacing.
+- SH-SP-2. a_g = 0.75 in (maximum aggregate size, Eq. 5.7.3.4.2-7) for every design; not an input (an input would change the saved format). With a_g = 0.75 in, 1.38/(a_g + 0.63) = 1.0, so s_xe = s_x.
+- SH-SP-3. s_x = d_v: no longitudinal crack control layers are counted (the lesser of d_v and the layer spacing of 5.7.3.4.2).
+- SH-SP-4. A_v < A_v,min is tested as s > s_Av,min + 0.001 in (the engine's spacing tolerance), at the spacing provided at the station; λ = 1.0 (normal-weight, as the engine).
+- SH-SP-5. The shear worked steps now work the station where V_u/φV_n governs (was the critical section; the critical section's location stays the first step).
+### Open items (raised, not changed: CLAUDE.md §4)
+- SH-SP-6. Slabs: 5.7.2.3 excepts members that meet the Art. 5.2 definition of a slab from the transverse reinforcement requirement; the engine applies 5.7.2.3 to deck slabs and box beams as to girders. With this change deck slabs (no A_v,min) take β by Eq. -2; their spacing check passed in every design tried (5.7.2.3 never required stirrups). **Decided by the engineer 2026-11-26: deck slab beams are NOT slabs under 5.7.2.3; they are treated as beams (the PR as built, no change).**
+- SH-SP-7. `engine/legacy.js` ("From the old app") compares the old app's result with this app's using the bare `computeAll` on both sides (a like-for-like parity of the import, not a design check); not changed. (The capacity hand-off that also called it was removed by PR #1716 before this merge.)
+- SH-SP-8. The old single-file app (`Prestressed Bridge Design.html`, frozen) has the same two issues.
+
+## 2026-11-26 — PR: claude/ps-shear-spacing (PR #1728) — engineer decisions recorded (no code change)
+### Request (engineer answers, 2026-11-26)
+- SH-SP-6 (#1728): "deck slab beams are NOT slabs under 5.7.2.3; treat them as beams (keep the PR as built)". The SH-SP entry above now reads decided; no code or result changes.
+- PS splitting resistance (AASHTO LRFD 10th Ed. (2024) Art. 5.9.4.4.1; raised by the review of a real NEXT F project, question 7 of that review): "use the force AFTER transfer (as now)". The app's splitting demand stays P_r = 0.04 P_i with P_i the prestressing force just after transfer (after the elastic shortening loss), as the moved engine computes it (`splitDem`, End zone tab, steps `ez.Pi`, `ez.Pr`). No code or result changes.
+### Where
+`fixlog/ps-bridge.md` only (this record and the SH-SP-6 line above).
+### Before / After
+No code change. Before: SH-SP-6 open; the splitting force an open question. After: both decided by the engineer as built.
+### Governing provision
+AASHTO LRFD 10th Ed. (2024) Art. 5.7.2.3 (with the Art. 5.2 definition of a slab) and Art. 5.9.4.4.1 (splitting resistance: at least 4 % of the total prestressing force at transfer).
+### Check case
+None needed: no value changes (the SH-SP check case above is unchanged; the splitting check of any design is unchanged).
+
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC, DC1 from the average haunch, two passes) raises the smoke design's haunch weight w_h 0.2000 -> 0.2573 klf (NEXT 24F, 45 ft, t_s 6 in). Shear (strength) 0.531 -> 0.549 at x = 13.50 ft, and the stations where 18 in exceeds s_max = 9.47 in grow from 11.3–18.0 and 27.0–33.7 ft to 11.3–33.7 ft; the spacing ratio 1.900 is unchanged. Checked in Node with the app's engine list, with and without PSBHaunch.run: without it the old values come back exactly. Pins moved in `tests/smoke/ps-bridge-shearsp.mjs` (WHY, 'Shear: 0.531' -> 0.549, the card's '0.531 at x = 13.50 ft' -> 0.549). `psbridge-shearsp.test.mjs` loads no haunch.js (it isolates SH-SP) and is unchanged. No app code change.
+After #1726 (NX-1, merged 2026-12-01): the same smoke design is a NEXT 24F, so its shear now takes the per-stem type (k) factors: Shear 0.549 -> 0.899 at x = 13.50 ft (0.878 without HDC; checked in Node with and without engine/lldf-next.js: 0.549 / 0.531 without it). The spacing ratio 1.900 and the NG stations are unchanged. Pins: 'Shear: 0.549' and the card's '0.549 at x = 13.50 ft' -> 0.899.
+
+## 2026-11-25 — PR: claude/ps-next-lldf (PR #1726: https://github.com/mlococo88/All-Structural/pull/1726) (NX-1) — NEXT F beams: live-load distribution per stem as type (k), exterior beams with the lever rule, e and the rigid section (CALCULATION CHANGE, §4; engineer-approved)
+### Request (engineer, 2026-11-25; §4 change approved)
+The app treated each NEXT F beam as one beam (AASHTO LRFD Table 4.6.2.2.1-1 types (i)/(j) on the beam width) and gave the exterior beams the interior factor; on a real 2-NEXT-24F-per-side, 40 ft wide bridge it gave 0.809 on every line. Type (i) is for integral decks; a NEXT F carries a cast-in-place deck on its flange. Distribute per stem as type (k) at the stem spacing, add the two stems' factors per beam, give the exterior beams the lever rule, the e factors and the rigid-section check with the multiple presence handled per Art. 3.6.1.1.2, the skew corrections, the ranges of applicability, every candidate worked.
+### Problem
+- `distFactors` (frozen `engine/pbd-lldf-flexure.js`, branch `if(g.isNext){`) computes g_M = max(0.06 + (S_f/14)^0.4 (S_f/L)^0.3 k, 0.075 + (S_f/9.5)^0.6 (S_f/L)^0.2 k) and g_V = max(0.36 + S_f/25, 0.2 + S_f/12 − (S_f/35)²) with S_f = b_f/12 (the beam width) and K_g of the whole beam, and returns `ext:false` for every line: no lever rule, no e factor, no rigid section. Less conservative than the per-stem method for NEXT F (test project: interior 0.853 → 0.984, exterior 0.853 → 1.012 for moment).
+### Where / what changed (the frozen `engine/pbd-*.js` untouched)
+- New `apps/ps-bridge/engine/lldf-next.js` (`window.PSBLldfNext`), loaded after `engine/lldf-fg.js` (index.html script list). `run(inp, inner)` calls `inner(inp)` with the global `distFactors` wrapped for that call (restored after), the engine/lldf-fg.js pattern; for a girder with `kind(g) === 'F'` (a NEXT F: the old library's NEXT xxF, a MassDOT NEXT F, a custom NEXT) and `t_s > 0` it replaces the engine's result with `compute(inp, g, cp, df0)`; every other shape gets the engine's result unchanged. NEXT D (MassDOT `fam: 'nextd'`) and a NEXT F with `t_s = 0`: unchanged, with a design warning (`warnText`).
+- `compute` (equations cited, not copied; AASHTO LRFD 10th Ed. (2024)):
+  - S = S_b / 2 (S_b = `inputs.S`, the line's beam ℄ spacing), N_st = 2 N_b; e_g = h + t_h + t_s/2 − y_b (the engine's); K_g,beam = n (I + A e_g²) (Eq. 4.6.2.2.1-1), K_g = K_g,beam / 2.
+  - Interior stem: g_M1 = 0.06 + (S/14)^0.4 (S/L)^0.3 (K_g/12 L t_s³)^0.1; g_M2 = 0.075 + (S/9.5)^0.6 (S/L)^0.2 (K_g/12 L t_s³)^0.1 (Table 4.6.2.2.2b-1, type k); g_V1 = 0.36 + S/25; g_V2 = 0.2 + S/12 − (S/35)² (Table 4.6.2.2.3a-1); g_M,int = max(g_M1, g_M2), g_V,int = max(g_V1, g_V2).
+  - Exterior stem (exterior beams): d_e,st = d_e − c, c = stemCC/2 = 30 in = 2.5 ft; lever rule, one lane, m = 1.2: g_lever = 1.2 Σ 0.5 (S_lev + x_w)/S_lev, x_w = d_e,st − 2, d_e,st − 8 (x_w > −S_lev), S_lev = 2c = 5 ft (4.6.2.2.2d, 4.6.2.2.3b, 3.6.1.1.2); e_M = 0.77 + d_e,st/9.1 (Table 4.6.2.2.2d-1), e_V = 0.6 + d_e,st/10 (Table 4.6.2.2.3b-1), times g_M2 / g_V2; rigid section R = m (N_L/N_st + X_ext Σe/Σx²) on the stems at the beam lines ± c (`inputs.rigidX` for unequal bays), e_j = X_ext + d_e,st − 5 − 12 j, m = 1.2/1.0/0.85/0.65, the largest over 1 … N_L (Eq. C4.6.2.2.2d-1); g_M,ext = max(e_M g_M2, g_lever, R), g_V,ext = max(e_V g_V2, g_lever, R).
+  - Per beam: interior g = 2 g_int; exterior g = g_ext + g_int. Skew: r_M = 1 − c₁ (tan θ)^1.5, c₁ = 0.25 (K_g/12 L t_s³)^0.25 (S/L)^0.5 (θ < 30°: 0; θ ≤ 60°) (Table 4.6.2.2.2e-1); c_V = 1 + 0.20 (12 L t_s³/K_g)^0.3 tan θ (Table 4.6.2.2.3c-1), stem K_g and S; DF_M = r_M g_M, DF_V = c_V g_V.
+  - Fields the engine reads: `dfm`, `dfv`; fatigue (pbd-compute.js `dfFatAuto = df.ext ? max(df.lever, df.rigid1) : df.m1`): `m1 = 2 g_M1,st`, `lever = g_lever,st + g_M1,st`, `rigid1 = R₁,st + g_M1,st`. `df.nx` holds every stem value; `df.Sf = S_b`; `df.Kg` = the stem's.
+- `engine/holddown.js` (anchor `const compute0`):
+  - Before: `const compute0 = inp => apply(inp, window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp));`
+  - After: `const engineFG = inp => (window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp));` `const compute0 = inp => apply(inp, window.PSBLldfNext ? window.PSBLldfNext.run(inp, engineFG) : engineFG(inp));`
+- `engine/worked.js` `loads()` (anchor `if (df.fg) fgSteps(add, inp, R); else {`): After: `if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {`. The steps `ld.nx.*` (S_b, S, N_st, e_g, K_g,beam, K_g, g_M1, g_M2, g_V1, g_V2, g_M,int, g_V,int; exterior: d_e,st, g_lever, e_M, e_M g_M2, e_V, e_V g_V2, x̄, X_ext, Σx², R_1 … R_NL, R, g_M,ext, g_V,ext) and `ld.dfmRaw`, `ld.dfvRaw` (the per-beam conversion), `ld.c1`, `ld.skM`, `ld.skV`; `ld.dfm`, `ld.dfv` follow as before.
+- `engine/worked-stress.js` (anchor `else if (dfA && L0.ext) add({ id: 'fat.df',`): two branches before it for `L0.nx` (exterior: (max(g_lever, R₁) + g_M1)/1.2; interior: 2 g_M1/1.2).
+- `engine/applicability.js` `of()`: for `df.nx` the items S = the stem spacing, N_b = N_st, K_g = the stem's, d_e = d_e,st (same type (k) ranges; a FAIL and its warning as before). Before: `it('S', next ? 'Beam width …' : 'Girder spacing', …, next ? df.Sf : +inp.S, …)` etc.; after: an `if (nx)` line before each.
+- `engine/lldf-opt.js`: header comment only (a NEXT F is now compared as any girder by "Exterior not less than interior").
+- `ui/loads.js`: TOPICS `nx` (ids `ld.nx.*`); the card `PSBLldfNext.card(ctx)` for `df.nx` (Before: `} else {` / After: `} else if (df.nx && window.PSBLldfNext) h += window.PSBLldfNext.card(ctx); else {`): the stems table (#nxStems), the exterior candidates with the governing one shaded (#nxCand), the per-beam conversion, each value linked to its step; the every-line table's method text (`PSBLldfNext.label`).
+- `ui/xsfig.js` `lldf()`: the NEXT note says the per-stem method (no wheels drawn, as before).
+- `ui/shear.js`: the Strength note's DF_V linked to `ld.dfv` (Loads & LLDF tab).
+- `index.html`: the script; the Cross-section tab card `nxLineCard()` → `PSBLldfNext.xsCard(P, …)` (#nxLines: each NEXT F line, its rule, DF_M and DF_V, § to the step with that type and line).
+- `report/builders.js`: `nxNotes(B)` in §2 Assumptions; the "Distribution factors" row says "NEXT F per stem as type (k), two stems per beam".
+- Tests: new `tests/engine/psbridge-lldf-next.test.mjs` (9 tests); `lldf-next` in `psbridge-tabs.test.mjs` and the script list of `psbridge-model.test.mjs`; harness B (`tests/psbridge-compare.mjs`) puts `engine/lldf-next.js` in the old page for a NEXT F design (the PS-35 pattern) and logs before / after.
+### Shared code (CLAUDE.md §3)
+The PS app's distribution factors are its own (`engine/pbd-lldf-flexure.js` and its app-side modules); not shared with `lldf.html` or `shared/*` (no shared file changed; `lldf.html` and `Prestressed Bridge Design.html` unchanged).
+### Saved data (CLAUDE.md §5)
+None: no key, field or format added or changed; no setting.
+### Governing provisions
+AASHTO LRFD 10th Ed. (2024): Table 4.6.2.2.1-1 (type k), Art. 4.6.2.2.1 (K_g, Eq. 4.6.2.2.1-1; d_e), 4.6.2.2.2b and Table 4.6.2.2.2b-1, 4.6.2.2.2d and Table 4.6.2.2.2d-1, Eq. C4.6.2.2.2d-1, 4.6.2.2.2e and Table 4.6.2.2.2e-1, 4.6.2.2.3a and Table 4.6.2.2.3a-1, 4.6.2.2.3b and Table 4.6.2.2.3b-1, 4.6.2.2.3c and Table 4.6.2.2.3c-1, 3.6.1.1.2 and Table 3.6.1.1.2-1, 3.6.1.4.3b (fatigue, m removed). Context: MassDOT LRFD Bridge Manual (Hundredth Anniversary Ed.) 3.5.4.3. Owner of record RIDOT: RIDOT Bridge Design Manual (April 2026) has no NEXT LLDF provision (see Owner guidance).
+### Check case (by hand; the test project, built from scratch)
+4 NEXT 24F at 10 ft (b_f = 120 in), overhangs 5 ft (40.0 ft out to out), simple span 45 ft, 8 in CIP deck, 2 in haunch, barriers 14 in, 5 ft × 8 in sidewalks (mountable: the traffic face stays the barrier's), d_e = 5 − 14/12 = 3.833 ft, N_L = 3, RIDOT, 24 × 0.6 in strands; f′c 8.5 ksi (w_c 0.145), deck 4.0 ksi (0.150).
+- Section at 120 in (half way between 96 and 144 in): A = (972 + 1,164)/2 = 1,068 in², I = (51,905 + 60,159)/2 = 56,032 in⁴, y_b = (14.94 + 16.10)/2 = 15.52 in. E_c = 120,000 w_c² f′c^0.33: 5,112.4 / 4,266.2 ksi, n = 1.19835.
+- e_g = 24 + 2 + 8/2 − 15.52 = 14.480 in; K_g,beam = 1.19835 (56,032 + 1,068 × 14.48²) = 335,489 in⁴; K_g = 167,744 in⁴; K_g / 12 L t_s³ = 167,744 / (12 × 45 × 512) = 0.60671, ^0.1 = 0.95126.
+- S = 10/2 = 5.0 ft, N_st = 8. g_M1 = 0.06 + 0.66244 × 0.51729 × 0.95126 = 0.38596; g_M2 = 0.075 + 0.68039 × 0.64439 × 0.95126 = 0.49206; g_V1 = 0.36 + 5/25 = 0.56000; g_V2 = 0.2 + 5/12 − (5/35)² = 0.59626.
+- Interior beam (G2, G3): DF_M = 2 × 0.49206 = **0.98412**; DF_V = 2 × 0.59626 = **1.19252**.
+- Exterior stem: d_e,st = 3.8333 − 2.5 = 1.3333 ft. Lever rule (S_lev = 5 ft): x_w = −0.6667 ft (ordinate (5 − 0.6667)/5 = 0.86667) and −6.6667 ft (past the hinge: 0): g_lever = 1.2 × 0.5 × 0.86667 = 0.52000. e_M = 0.77 + 1.3333/9.1 = 0.91652, e_M g_M2 = 0.45098; e_V = 0.6 + 1.3333/10 = 0.73333, e_V g_V2 = 0.43726. Rigid: stems at −2.5, 2.5, …, 32.5 ft, x̄ = 15, X_ext = 17.5, Σx² = 1,050 ft²; R₁ = 1.2 (1/8 + 17.5 × 13.8333/1,050) = 0.42667; R₂ = 1.0 (2/8 + 17.5 × 15.6667/1,050) = 0.51111; R₃ = 0.85 (3/8 + 17.5 × 5.5/1,050) = 0.39667; R = 0.51111 (2 lanes). g_M,ext = max(0.45098, 0.52000, 0.51111) = 0.52000 (lever); g_V,ext = max(0.43726, 0.52000, 0.51111) = 0.52000 (lever).
+- Exterior beam (G1, G4): DF_M = 0.52000 + 0.49206 = **1.01206**; DF_V = 0.52000 + 0.59626 = **1.11626**.
+- Skew 35° (tan θ = 0.70021): c₁ = 0.25 × 0.60671^0.25 × (5/45)^0.5 = 0.07355; r_M = 1 − 0.07355 × 0.70021^1.5 = 0.95691; c_V = 1 + 0.2 × (1/0.60671)^0.3 × 0.70021 = 1.16269. Interior DF_M 0.94171, DF_V 1.38653; exterior DF_M 0.96845, DF_V 1.29786.
+- Fatigue (÷ 1.2): interior 2 × 0.38596 / 1.2 = 0.64326; exterior (max(0.52, 0.42667) + 0.38596)/1.2 = 0.75497.
+- Before (the engine, every line): S_f = 10 ft, K_g,beam: DF_M = 0.075 + (10/9.5)^0.6 (10/45)^0.2 (335,489/276,480)^0.1 = **0.85326**, DF_V = 0.2 + 10/12 − (10/35)² = **0.95170**, DF_fat 0.52294; skew 35°: 0.79142 / 1.07746.
+### How verified
+- `tests/engine/psbridge-lldf-next.test.mjs`: the hand check above (interior, exterior, moment, shear, skew 0 and 35°, 15°, fatigue); every other shape, NEXT D and NEXT F without a deck byte-identical with and without the module (SHA-256 of every result: the harness B designs on every line and the 38 recorded + 600 seeded parity cases); applicability on the stem values and a FAIL with t_s = 4 in; unequal bays; the worked steps = the engine values (pairs to 1e-9); the Loads & LLDF card, the Cross-section tab card, the Report (no "pending" wording).
+- Branch vs origin/main in Node over 785 designs (the harness B designs on every line, the recorded and seeded parity cases, the test project at 0° and 35°): 692 unchanged (every non-NEXT design), 93 changed, all NEXT F (table below).
+### Designs whose DF or a check verdict / ratio changes (before → after; verdict flips first)
+| # | Design (line, position) | DF_M | DF_V | DF_fat | Verdict | Checks that flip | Largest ratio |
+|---|---|---|---|---|---|---|---|
+| 1 | shape_NEXT_28F (int) | 0.7639 → 0.8883 | 0.8144 → 1.0405 | 0.4736 → 0.5866 | FAIL → FAIL | Flexure: PASS 0.9483 → FAIL 1.0395; Shear: PASS 0.7162 → FAIL 1.0756 | 7.1746 → 7.1746 |
+| 2 | shape_NEXT_32F (int) | 0.7500 → 0.8734 | 0.8144 → 1.0405 | 0.4575 → 0.5682 | FAIL → FAIL | Long. reinf (5.7.3.5): PASS 0.9835 → FAIL 1.0782 | 7.9350 → 7.9350 |
+| 3 | seed024:shape_NEXT_28F,ext,CTDOT,cont2r,debond (ext) | 0.8752 → 0.9560 | 1.0824 → 1.1228 | 0.4955 → 0.5860 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 1.5000 (new check) | 10.1707 → 10.5525 |
+| 4 | seed026:next_skew,ext,approx,debond,hand (ext) | 0.8012 → 0.8312 | 0.9487 → 1.0130 | 0.5193 → 0.5780 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 2.5000 (new check) | 4.2413 → 4.2413 |
+| 5 | seed057:shape_NEXT_28F,ext,approx,cont3 (ext) | 0.7484 → 0.8759 | 0.9517 → 1.0363 | 0.4278 → 0.5524 | FAIL → FAIL | Fatigue I (strand): PASS 0.8268 → FAIL 1.0677; Srv comp (bot, −M, 5.12.3.3.5): PASS 0.9776 → FAIL 1.0564 | 11.6036 → 12.2735 |
+| 6 | seed123:shape_NEXT_28F,ext,CTDOT,debond (ext) | 0.8277 → 0.8977 | 0.8839 → 0.9778 | 0.5074 → 0.5955 | FAIL → FAIL | Srv III tens: PASS 0.9795 → FAIL 1.1486; Long. reinf (5.7.3.5): PASS 0.9674 → FAIL 1.0125 | 4.7363 → 4.7363 |
+| 7 | seed124:shape_NEXT_32F (int) | 0.9369 → 1.0738 | 0.9517 → 1.1925 | 0.5704 → 0.6978 | FAIL → FAIL | Srv tens (top): FAIL 1.0120 → PASS 0.9614; Shear: PASS 0.7271 → FAIL 1.0652 | 8.7487 → 8.7487 |
+| 8 | seed192:shape_NEXT_36F,ext,RIDOT,rate,hand,deck (ext) | 0.8561 → 0.9373 | 0.8839 → 1.0022 | 0.5193 → 0.6696 | FAIL → FAIL | Min reinf: PASS 0.9917 → FAIL 1.0113 | 2.7109 → 2.7109 |
+| 9 | seed222:shape_NEXT_28F,ext,RIDOT (ext) | 0.7833 → 0.7924 | 0.8144 → 0.8581 | 0.4856 → 0.5517 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 2.5000 (new check) | 99.0000 → 99.0000 |
+| 10 | seed223:shape_NEXT_32F,ext,cont2r,midas+,hand,deck (ext) | 0.7431 → 0.8839 | 0.9517 → 1.0472 | 0.4181 → 0.5614 | FAIL → FAIL | Fatigue I (strand): PASS 0.8776 → FAIL 1.1784 | 14.2177 → 14.2177 |
+| 11 | seed251:next_skew,ext,CTDOT,cont2r,rate,deck (ext) | 0.7465 → 0.8255 | 0.9532 → 1.0455 | 0.4625 → 0.5575 | FAIL → FAIL | LL deflection: PASS 0.9968 → FAIL 1.1023; LLDF range of applicability (4.6.2.2): (none) → FAIL 1.5000 (new check) | 21.8835 → 21.8835 |
+| 12 | seed255:shape_NEXT_28F,ext,cont2r,hand (ext) | 0.7434 → 0.8950 | 0.9517 → 1.0581 | 0.4250 → 0.6154 | FAIL → FAIL | Min reinf: PASS 0.9343 → FAIL 1.0093; Fatigue I (strand): PASS 0.8733 → FAIL 1.2644 | 11.0382 → 11.8965 |
+| 13 | seed258:shape_NEXT_36F,ext,rate (ext) | 0.7970 → 0.8273 | 0.8144 → 0.8856 | 0.4890 → 0.5675 | FAIL → FAIL | Srv tens (top): FAIL 1.0044 → PASS 0.9914; Flexure: PASS 0.9866 → FAIL 1.0071; LLDF range of applicability (4.6.2.2): (none) → FAIL 1.5000 (new check) | 9.2854 → 9.2854 |
+| 14 | seed286:shape_NEXT_24F,approx,debond (int) | 0.7557 → 0.8795 | 0.8144 → 1.0405 | 0.4720 → 0.5848 | FAIL → FAIL | Flexure: PASS 0.9314 → FAIL 1.0243; Shear: PASS 0.7201 → FAIL 1.1017 | 3.1311 → 3.1311 |
+| 15 | seed291:shape_NEXT_36F,MassDOT,cont3,debond,hand,deck (int) | 0.9589 → 1.0973 | 1.0824 → 1.3412 | 0.5479 → 0.6720 | FAIL → FAIL | Srv III top tens (pier, 5.12.3.3.5): PASS 0.9756 → FAIL 1.0495 | 99.0000 → 99.0000 |
+| 16 | seed321:shape_NEXT_28F,CTDOT,deck (int) | 0.8477 → 1.0319 | 1.2536 → 1.6023 | — | FAIL → FAIL | LL deflection: PASS 0.9131 → FAIL 1.1114 | 9.4567 → 9.4567 |
+| 17 | seed341:next_skew,ext,RIDOT,cont2 (ext) | 0.7548 → 0.8957 | 1.0347 → 1.1717 | 0.4508 → 0.6302 | FAIL → FAIL | Srv comp (bot, −M, 5.12.3.3.5): PASS 0.9321 → FAIL 1.0087 | 8.1998 → 8.8200 |
+| 18 | seed385:shape_NEXT_24F,ext,approx,RIDOT,cont4,deck (ext) | 0.6864 → 0.7990 | 1.0068 → 1.0634 | 0.3868 → 0.5071 | FAIL → FAIL | Deck comp: PASS 0.8804 → FAIL 1.0037; LLDF range of applicability (4.6.2.2): (none) → FAIL 2.5000 (new check) | 160.3015 → 160.3015 |
+| 19 | seed386:next_skew,ext,approx,CTDOT (ext) | 0.7648 → 0.8585 | 1.0353 → 1.1241 | 0.4614 → 0.5609 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 1.5000 (new check) | 8.2297 → 8.6760 |
+| 20 | seed418:shape_NEXT_24F,ext,RIDOT,cont2,hand (ext) | 0.6269 → 0.7637 | 0.8144 → 0.9132 | 0.3700 → 0.5129 | FAIL → FAIL | Min reinf: PASS 0.9982 → FAIL 1.0194; Fatigue I (strand): PASS 0.8964 → FAIL 1.2426 | 10.6753 → 11.6359 |
+| 21 | seed423:shape_NEXT_36F,ext,CTDOT,cont4,debond (ext) | 0.6965 → 0.8517 | 0.8839 → 1.0022 | 0.3960 → 0.5987 | FAIL → FAIL | Fatigue I (strand): PASS 0.7001 → FAIL 1.0585 | 47.3040 → 47.3040 |
+| 22 | seed431:next_skew,ext,approx,hand,deck (ext) | 0.7718 → 0.8622 | 1.0324 → 1.1204 | 0.4662 → 0.5636 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 1.5000 (new check) | 99.0000 → 99.0000 |
+| 23 | seed456:shape_NEXT_36F,approx,MassDOT (int) | 0.8625 → 0.9941 | 0.8839 → 1.1169 | 0.5232 → 0.6435 | FAIL → FAIL | Srv III tens: PASS 0.9204 → FAIL 1.1913; Shear: PASS 0.8266 → FAIL 1.1762 | 2.5073 → 2.5073 |
+| 24 | seed486:shape_NEXT_28F,approx,CTDOT,cont3r,rate,hand (int) | 0.6903 → 0.8095 | 0.8839 → 1.1169 | 0.3989 → 0.5008 | FAIL → FAIL | Fatigue I (strand): PASS 0.8212 → FAIL 1.0309 | 9.6645 → 10.3517 |
+| 25 | seed487:shape_NEXT_32F,approx,MassDOT,hand,deck (int) | 1.0631 → 1.2090 | 1.0824 → 1.3412 | 0.6358 → 0.7729 | FAIL → FAIL | Shear: PASS 0.7709 → FAIL 1.0929 | 99.0000 → 99.0000 |
+| 26 | seed521:next_skew (int) | 0.8023 → 0.9509 | 0.9484 → 1.2173 | 0.5202 → 0.6401 | FAIL → FAIL | Srv tens (top): FAIL 1.0207 → PASS 0.9641; Flexure: PASS 0.9715 → FAIL 1.0712; Shear: PASS 0.7751 → FAIL 1.1663 | 18.8011 → 18.8011 |
+| 27 | seed550:shape_NEXT_24F,MassDOT,cont4,debond (int) | 0.5516 → 0.6738 | 0.9895 → 1.3160 | 0.3386 → 0.4315 | FAIL → FAIL | Srv comp (bot, −M, 5.12.3.3.5): PASS 0.9145 → FAIL 1.0206 | 99.0000 → 99.0000 |
+| 28 | seed553:shape_NEXT_32F,cont3r,debond,deck (int) | 0.7151 → 0.8360 | 0.8839 → 1.1169 | 0.4129 → 0.5169 | FAIL → FAIL | Srv comp (bot, −M, 5.12.3.3.5): PASS 0.9556 → FAIL 1.0171 | 8.3527 → 8.8759 |
+| 29 | seed555:shape_NEXT_36F,ext,cont4r,deck (ext) | 0.7097 → 0.8235 | 1.0964 → 1.2043 | 0.4500 → 0.5543 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 1.5000 (new check) | 99.0000 → 99.0000 |
+| 30 | seed583:shape_NEXT_24F,MassDOT,debond (int) | 0.7871 → 0.9132 | 0.8839 → 1.1169 | 0.4810 → 0.5951 | FAIL → FAIL | Min reinf: PASS 0.9874 → FAIL 1.0396 | 5.8596 → 5.8596 |
+| 31 | seed588:shape_NEXT_36F,ext,approx,CTDOT,hand (ext) | 0.7320 → 0.7649 | 0.8144 → 0.8581 | 0.4406 → 0.5259 | FAIL → FAIL | LLDF range of applicability (4.6.2.2): (none) → FAIL 2.5000 (new check) | 7.1253 → 7.1253 |
+| 32 | TEST PROJECT skew 35° G2 (int) | 0.7914 → 0.9417 | 1.0775 → 1.3865 | 0.5229 → 0.6433 | PASS → FAIL | Shear: PASS 0.6738 → FAIL 1.0847 | 1.0000 → 1.0847 |
+| 33 | TEST PROJECT skew 35° G3 (int) | 0.7914 → 0.9417 | 1.0775 → 1.3865 | 0.5229 → 0.6433 | PASS → FAIL | Shear: PASS 0.6738 → FAIL 1.0847 | 1.0000 → 1.0847 |
+| 34 | TEST PROJECT skew 35° G1 (ext) | 0.7914 → 0.9684 | 1.0775 → 1.2979 | 0.5229 → 0.7550 | PASS → FAIL | Shear: PASS 0.6738 → FAIL 1.0386 | 1.0000 → 1.0386 |
+| 35 | TEST PROJECT skew 35° G4 (ext) | 0.7914 → 0.9684 | 1.0775 → 1.2979 | 0.5229 → 0.7550 | PASS → FAIL | Shear: PASS 0.6738 → FAIL 1.0386 | 1.0000 → 1.0386 |
+| 36 | TAB: NEXT 36F with a 6 in topping, no draped strands G2 (int) | 0.7624 → 0.8868 | 0.9517 → 1.1925 | 0.4287 → 0.5350 | FAIL → FAIL | — | 12.6710 → 13.4208 |
+| 37 | TAB: NEXT 36F with a 6 in topping, no draped strands G3 (int) | 0.7624 → 0.8868 | 0.9517 → 1.1925 | 0.4287 → 0.5350 | FAIL → FAIL | — | 12.6710 → 13.4208 |
+| 38 | TAB: NEXT 36F with a 6 in topping, no draped strands G4 (int) | 0.7624 → 0.8868 | 0.9517 → 1.1925 | 0.4287 → 0.5350 | FAIL → FAIL | — | 12.6710 → 13.4208 |
+| 39 | TAB: NEXT 36F with a 6 in topping, no draped strands G1 (ext) | 0.7624 → 0.8834 | 0.9517 → 1.0363 | 0.4287 → 0.5530 | FAIL → FAIL | — | 12.6710 → 13.4004 |
+| 40 | TAB: NEXT 36F with a 6 in topping, no draped strands G5 (ext) | 0.7624 → 0.8834 | 0.9517 → 1.0363 | 0.4287 → 0.5530 | FAIL → FAIL | — | 12.6710 → 13.4004 |
+| 41 | next_skew (int) | 0.7018 → 0.8361 | 0.8784 → 1.1412 | 0.4451 → 0.5539 | FAIL → FAIL | — | 8.6384 → 8.6384 |
+| 42 | shape_NEXT_24F (int) | 0.7835 → 0.9093 | 0.8144 → 1.0405 | 0.4955 → 0.6117 | FAIL → FAIL | — | 6.3459 → 6.3459 |
+| 43 | shape_NEXT_36F (int) | 0.7396 → 0.8623 | 0.8144 → 1.0405 | 0.4451 → 0.5539 | FAIL → FAIL | — | 8.6384 → 8.6384 |
+| 44 | seed022:shape_NEXT_24F,ext,debond,hand (ext) | 0.9849 → 1.0508 | 1.0824 → 1.1588 | 0.5851 → 0.7074 | FAIL → FAIL | — | 5.9507 → 5.9507 |
+| 45 | seed027:shape_NEXT_36F (int) | 0.9299 → 1.0663 | 1.0824 → 1.3412 | 0.5255 → 0.6462 | FAIL → FAIL | — | 7.4619 → 7.9645 |
+| 46 | seed055:shape_NEXT_24F,MassDOT (int) | 0.8180 → 0.9765 | 0.8790 → 1.1422 | 0.5930 → 0.7237 | FAIL → FAIL | — | 7.0982 → 7.0982 |
+| 47 | seed058:shape_NEXT_32F,RIDOT,debond (int) | 0.7500 → 0.8734 | 0.8144 → 1.0405 | 0.4575 → 0.5682 | FAIL → FAIL | — | 5.5107 → 5.5107 |
+| 48 | seed060:shape_NEXT_36F,ext,approx,MassDOT,cont2,midas+,hand (ext) | 0.5817 → 0.7394 | 0.8629 → 0.9802 | 0.3354 → 0.4931 | FAIL → FAIL | — | 21.1120 → 21.1120 |
+| 49 | seed088:shape_NEXT_24F,ext,CTDOT,rate,hand,deck (ext) | 0.7835 → 0.8752 | 0.8144 → 0.9408 | 0.4955 → 0.6559 | FAIL → FAIL | — | 99.0000 → 99.0000 |
+| 50 | seed090:shape_NEXT_28F,approx,RIDOT,cont3,rate,hand (int) | 0.7912 → 0.9176 | 0.9517 → 1.1925 | 0.4609 → 0.5720 | FAIL → FAIL | — | 99.0000 → 99.0000 |
+| 51 | seed091:shape_NEXT_32F,approx,rate (int) | 0.7987 → 0.9256 | 0.9517 → 1.1925 | 0.4773 → 0.5908 | FAIL → FAIL | — | 2.3893 → 2.4210 |
+| 52 | seed093:shape_NEXT_36F,CTDOT,debond (int) | 0.8408 → 0.9707 | 0.8144 → 1.0405 | 0.5292 → 0.6504 | FAIL → FAIL | — | 9.9690 → 9.9690 |
+| 53 | seed116:next_skew,approx,RIDOT,debond (int) | 0.8814 → 1.0332 | 1.1728 → 1.4790 | 0.5255 → 0.6462 | FAIL → FAIL | — | 99.0000 → 99.0000 |
+| 54 | seed121:shape_NEXT_24F,MassDOT,rate,deck (int) | 1.0640 → 1.2100 | 0.9859 → 1.2453 | 0.6900 → 0.8352 | FAIL → FAIL | — | 7.5512 → 7.5512 |
+| 55 | seed126:shape_NEXT_36F,approx,CTDOT,debond,rate (int) | 0.9265 → 1.0627 | 0.8839 → 1.1169 | 0.5766 → 0.7049 | FAIL → FAIL | — | 8.6562 → 8.6562 |
+| 56 | seed154:shape_NEXT_24F,ext,CTDOT,rate (ext) | 0.8543 → 0.9119 | 0.8839 → 0.9778 | 0.5343 → 0.6109 | FAIL → FAIL | — | 3.3259 → 3.3259 |
+| 57 | seed157:shape_NEXT_32F,CTDOT,cont2 (int) | 0.7635 → 0.8879 | 0.9517 → 1.1925 | 0.4363 → 0.5437 | FAIL → FAIL | — | 15.2552 → 15.2552 |
+| 58 | seed159:shape_NEXT_36F,ext,cont3r,debond (ext) | 0.8388 → 0.8306 | 0.9517 → 0.9388 | 0.4882 → 0.5871 | FAIL → FAIL | — | 6.3135 → 6.3135 |
+| 59 | seed161:next_skew,approx (int) | 0.8777 → 1.0289 | 1.1742 → 1.4812 | 0.5229 → 0.6432 | FAIL → FAIL | — | 7.7685 → 8.3674 |
+| 60 | seed187:shape_NEXT_24F,CTDOT,debond (int) | 0.9517 → 1.1295 | 1.0280 → 1.3102 | 0.6827 → 0.8268 | FAIL → FAIL | — | 6.2830 → 6.2830 |
+| 61 | seed189:shape_NEXT_28F,CTDOT (int) | 0.6964 → 0.8160 | 0.8144 → 1.0405 | 0.4268 → 0.5328 | FAIL → FAIL | — | 3.3384 → 3.3384 |
+| 62 | seed190:shape_NEXT_32F,cont2r,debond (int) | 0.7111 → 0.8620 | 1.1044 → 1.4281 | 0.4555 → 0.5658 | FAIL → FAIL | — | 6.3667 → 6.9598 |
+| 63 | seed206:next_skew,MassDOT,cont2r,deck (int) | 0.7548 → 0.8918 | 1.0347 → 1.3206 | 0.4508 → 0.5604 | FAIL → FAIL | — | 10.7860 → 10.7860 |
+| 64 | seed220:shape_NEXT_24F,approx,rate (int) | 0.9832 → 1.1234 | 1.0824 → 1.3412 | 0.5841 → 0.7136 | FAIL → FAIL | — | 5.0159 → 5.4838 |
+| 65 | seed225:shape_NEXT_36F,ext,hand,deck (ext) | 0.8009 → 0.9077 | 0.8839 → 1.0022 | 0.4765 → 0.6450 | FAIL → FAIL | — | 8.2575 → 8.2575 |
+| 66 | seed253:shape_NEXT_24F,approx,cont3r (int) | 0.8254 → 0.9543 | 1.0824 → 1.3412 | 0.4634 → 0.5749 | FAIL → FAIL | — | 34.7548 → 34.7548 |
+| 67 | seed256:shape_NEXT_32F,MassDOT,debond,hand (int) | 0.8171 → 0.9454 | 0.8839 → 1.1169 | 0.4928 → 0.6087 | FAIL → FAIL | — | 2.6989 → 3.0531 |
+| 68 | seed288:shape_NEXT_28F,MassDOT,hand (int) | 0.8764 → 1.0089 | 0.8144 → 1.0405 | 0.5686 → 0.6957 | FAIL → FAIL | — | 8.2171 → 8.2171 |
+| 69 | seed289:shape_NEXT_32F,CTDOT,debond,rate (int) | 0.6805 → 0.8296 | 1.0199 → 1.3285 | 0.4487 → 0.5580 | FAIL → FAIL | — | 5.8808 → 6.2216 |
+| 70 | seed296:next_skew,debond,rate (int) | 0.8777 → 1.0289 | 1.1742 → 1.4812 | 0.5229 → 0.6432 | FAIL → FAIL | — | 7.4869 → 8.0858 |
+| 71 | seed319:shape_NEXT_24F,debond (int) | 0.9834 → 1.1235 | 0.8839 → 1.1169 | 0.6440 → 0.7824 | FAIL → FAIL | — | 5.7299 → 5.7299 |
+| 72 | seed324:shape_NEXT_36F,cont2r,debond,midas+ (int) | 0.7272 → 0.8490 | 0.8839 → 1.1169 | 0.4198 → 0.5248 | FAIL → FAIL | — | 7.2493 → 7.2493 |
+| 73 | seed352:shape_NEXT_24F,ext,approx,RIDOT (ext) | 1.0693 → 1.0759 | 0.9517 → 1.0472 | 0.6934 → 0.7196 | FAIL → FAIL | — | 7.5711 → 7.5711 |
+| 74 | seed355:shape_NEXT_32F,MassDOT,cont3r,debond,hand,deck (int) | 0.7117 → 0.8324 | 0.8839 → 1.1169 | 0.4110 → 0.5147 | FAIL → FAIL | — | 7.4458 → 7.8698 |
+| 75 | seed357:shape_NEXT_36F,approx,MassDOT (int) | 0.9311 → 1.0676 | 0.8839 → 1.1169 | 0.5794 → 0.7081 | FAIL → FAIL | — | 2.1781 → 2.1781 |
+| 76 | seed390:shape_NEXT_36F,MassDOT,debond,rate,hand (int) | 0.8056 → 0.9330 | 0.9161 → 1.1670 | 0.4793 → 0.5931 | FAIL → FAIL | — | 99.0000 → 99.0000 |
+| 77 | seed451:shape_NEXT_24F,ext,CTDOT,hand (ext) | 0.7795 → 0.8455 | 0.8144 → 0.9132 | 0.5030 → 0.5893 | FAIL → FAIL | — | 6.7116 → 6.7116 |
+| 78 | seed453:shape_NEXT_28F,ext (ext) | 0.9904 → 1.0537 | 1.0824 → 1.1588 | 0.5830 → 0.7061 | FAIL → FAIL | — | 7.4838 → 7.4838 |
+| 79 | seed454:shape_NEXT_32F,approx,CTDOT (int) | 0.7622 → 0.8866 | 0.8839 → 1.1169 | 0.4495 → 0.5589 | FAIL → FAIL | — | 7.2586 → 7.2586 |
+| 80 | seed476:next_skew,approx,MassDOT,rate,hand (int) | 0.7889 → 0.9402 | 0.8684 → 1.1255 | 0.5373 → 0.6598 | FAIL → FAIL | — | 2.7915 → 2.7915 |
+| 81 | seed489:shape_NEXT_36F,CTDOT (int) | 0.7925 → 0.9190 | 0.8839 → 1.1169 | 0.4657 → 0.5776 | FAIL → FAIL | — | 5.3046 → 5.7455 |
+| 82 | seed517:shape_NEXT_24F,cont3r,rate,hand,deck (int) | 0.8166 → 0.9449 | 1.0824 → 1.3412 | 0.4586 → 0.5693 | FAIL → FAIL | — | 33.8460 → 34.1665 |
+| 83 | seed519:shape_NEXT_28F,debond (int) | 0.7699 → 0.8948 | 0.8144 → 1.0405 | 0.4773 → 0.5909 | FAIL → FAIL | — | 1.7890 → 1.7890 |
+| 84 | seed520:shape_NEXT_32F,approx,deck (int) | 0.7603 → 0.9299 | 1.0895 → 1.4051 | 0.5239 → 0.6443 | FAIL → FAIL | — | 99.0000 → 99.0000 |
+| 85 | seed522:shape_NEXT_36F,ext,approx,debond (ext) | 1.0034 → 1.0449 | 0.9517 → 1.0581 | 0.6181 → 0.7263 | FAIL → FAIL | — | 2.1951 → 2.1951 |
+| 86 | seed552:shape_NEXT_28F,approx,rate,deck (int) | 0.8435 → 0.9736 | 0.9517 → 1.1925 | 0.5121 → 0.6308 | FAIL → FAIL | — | 5.2094 → 5.2094 |
+| 87 | seed566:next_skew,ext,RIDOT,cont2 (ext) | 0.7187 → 0.8582 | 0.9587 → 1.1066 | 0.4382 → 0.6230 | FAIL → FAIL | — | 9.7473 → 10.6728 |
+| 88 | seed585:shape_NEXT_28F,RIDOT (int) | 0.8850 → 1.0181 | 0.8839 → 1.1169 | 0.5533 → 0.6782 | FAIL → FAIL | — | 7.8662 → 7.8662 |
+| 89 | seed586:shape_NEXT_32F,RIDOT,hand,deck (int) | 0.7001 → 0.8199 | 0.8144 → 1.0405 | 0.4176 → 0.5223 | FAIL → FAIL | — | 99.0000 → 99.0000 |
+| 90 | TEST PROJECT skew 0° G2 (int) | 0.8533 → 0.9841 | 0.9517 → 1.1925 | 0.5229 → 0.6433 | PASS → PASS | — | 1.0000 → 1.0000 |
+| 91 | TEST PROJECT skew 0° G3 (int) | 0.8533 → 0.9841 | 0.9517 → 1.1925 | 0.5229 → 0.6433 | PASS → PASS | — | 1.0000 → 1.0000 |
+| 92 | TEST PROJECT skew 0° G1 (ext) | 0.8533 → 1.0121 | 0.9517 → 1.1163 | 0.5229 → 0.7550 | PASS → PASS | — | 1.0000 → 1.0000 |
+| 93 | TEST PROJECT skew 0° G4 (ext) | 0.8533 → 1.0121 | 0.9517 → 1.1163 | 0.5229 → 0.7550 | PASS → PASS | — | 1.0000 → 1.0000 |
+The per-check ratios of every row: in the PR.
+### Decisions (pending engineer review)
+- NX-D1. The beam's factor = the sum of its two stems' factors (MassDOT 3.5.4.3 item 3): interior 2 g_int, exterior g_ext + g_int (the exterior stem's governing candidate plus the interior stem's equation). The stems' governing load cases may differ (e.g. lever one lane on the outer stem, two lanes on the inner): conservative.
+- NX-D2. K_g of one stem = K_g,beam / 2 (one stem with half the flange: half A and half I about the same centroid, so the same e_g; MassDOT's 3.7.6 NEXT D K_g values, 62,100 in⁴ for a 28D, are of the order of one stem below the flange: about 66,000 in⁴ by hand for one 20 in deep stem, twice that for two). The whole-beam K_g would raise the K_g term by 2^0.1 = 1.072 (test project: interior DF_M 0.98412 → 1.04399). Less conservative of the two readings.
+- NX-D3. The rigid cross-section check (C4.6.2.2.2d) is applied to the NEXT exterior stem with the stems as the girders (4.6.2.2.2d makes it mandatory for steel beam-slab bridges with diaphragms; the app applies it to every type (k) exterior girder; MassDOT 3.5.4.3 item 2 has the "pile cap analogy" investigated). Conservative.
+- NX-D4. d_e of the exterior stem = the app's d_e (beam ℄ to the traffic face, computed from the cross-section or entered) − the stem offset c = 2.5 ft; the lever rule hinges at the first interior stem, S_lev = the actual stem spacing 5.0 ft (MassDOT item 2), while the equations use the uniform S = S_b / 2.
+- NX-D5. NEXT D is not changed (engine whole-beam factors, with a design warning): MassDOT takes type (i) with its own K_g (3.7.6); RIDOT BDM 2.4.6.3 does not allow NEXT D without the State Bridge Engineer's approval. A NEXT F with t_s = 0 is not changed either (warning).
+- NX-D6. The shear skew correction c_V on every line over the whole span, and the moment skew with the engine's θ (the larger skew), as the engine does for type (k).
+### Open items (raised, not changed)
+- NX-O1. 4.6.2.2.2d lets a negative d_e outside the range be limited to −1.0 ft; the app (I-girders, and now the NEXT stems) flags d_e < −1.0 as an applicability FAIL instead (10 seeded designs with an entered d_e of 0 or 1 ft get d_e,st < −1.0). Apply the limit? **Decided by the engineer 2026-11-26: limit d_e to −1.0 ft (in the e factor), a warning instead of a FAIL: done (NX-O1 entry below).**
+- NX-O2. MassDOT 3.5.4.2 distributes DC1, DC2, DW and PL to NEXT beams per stem; the app distributes them per girder line (unchanged). **Decided by the engineer 2026-11-26: dead loads per stem for NEXT beams, all owners (NX-O2 entry below).**
+- NX-O3. RIDOT BDM Table 5-1: NEXT Type F support skew up to 15°; no warning is given above it. **Decided by the engineer 2026-11-26: add the design warning: done (NX-O3 entry below).**
+### Owner guidance
+- RIDOT BDM (April 2026): no NEXT LLDF provision; 2.4.6.3 (NEXT D needs the State Bridge Engineer's approval); 3.4.1.1.2 (m of Table 3.6.1.1.2-1 not applied with the approximate-method distribution factors, "already included in the equations"; m = 1.2 removed for fatigue); 3.4.1.1.1 (with sidewalks, two lane cases: sidewalk as travel way without pedestrian load, and curb to curb with it); 4.4.1 (refined analysis where the 4.6.2 ranges are not met). Question for the engineer: does RIDOT 3.4.1.1.2 also mean no m on the lever rule and the rigid section (AASHTO 3.6.1.1.2 and C4.6.2.2.2d apply it there; the app applies it, the more conservative reading)? **Decided by the engineer 2026-11-26: apply m on the lever rule and the rigid section (as built).**
+
+## 2026-11-26 — PR: claude/ps-next-lldf (PR #1726) (NX-O1, NX-O3) — engineer decisions on NX-1: the exterior stem's d_e limited to −1.0 ft in e (a warning, not a FAIL); a RIDOT warning for a NEXT F on a support skew above 15° (§4; NX-O3 display only) — NOT MERGED, engineer review
+### Request (engineer answers, 2026-11-26)
+- "#1726 RIDOT m on lever rule / rigid section: YES, apply m (keep as built)."
+- "#1726 NX-O1: LIMIT d_e to −1.0 ft per 4.6.2.2.2d (use −1.0 in the e factor, warning instead of FAIL). Further §4 change, engineer review."
+- "#1726 NX-O3: add a design WARNING for RIDOT + NEXT F + support skew > 15 deg (RIDOT BDM Table 5-1). Display only."
+### Where
+- `apps/ps-bridge/engine/lldf-next.js` `compute` (anchor `const DE_MIN = -1.0, deLim = deSt < DE_MIN, deE = deLim ? DE_MIN : deSt;`): e_M, e_V from deE; `nx.deE`, `nx.deLim`. `steps` (anchor `const deE = q.deLim ? q.deE : q.deSt`): new step `ld.nx.deLim`, `ld.nx.eM` / `ld.nx.eV` with d_e,lim. `card`: the d_e,st row notes the limit. New `deWarn(q)` and `skewWarn(inp, g)` (`RIDOT_SKEW = 15`), both pushed in `run` (anchor `const q = R.df && R.df.nx; if (q && q.deLim) R.warns.push(deWarn(q));`).
+- `apps/ps-bridge/engine/applicability.js` `of` (anchor `// NX-O1 (engineer 2026-11-26; Art. 4.6.2.2.2d)`): the NEXT F exterior stem's d_e item below −1.0 ft is level 'warn' (not 'fail'); above 5.5 ft still a FAIL. I-girders: unchanged (open item below).
+### Before
+```
+const eM = 0.77 + deSt / 9.1, eV = 0.6 + deSt / 10, eMg = eM * m2, eVg = eV * v2;
+if (df.ext) it('de', …, nx ? nx.deSt : +ld.de || 0, RANGE.de[0], RANGE.de[1], TK.ext);          // d_e,st < −1.0: FAIL (the applicability check)
+```
+### After
+```
+const DE_MIN = -1.0, deLim = deSt < DE_MIN, deE = deLim ? DE_MIN : deSt;
+const eM = 0.77 + deE / 9.1, eV = 0.6 + deE / 10, eMg = eM * m2, eVg = eV * v2;               // the lever rule and the rigid section keep d_e,st
+if (df.ext) it('de', …, nx ? nx.deSt : +ld.de || 0, RANGE.de[0], RANGE.de[1], TK.ext, nx && nx.deLim ? { level: 'warn', note: … } : null);
+R.warns: "Live load distribution, NEXT F exterior stem: d_e,st = … ft is below the range of applicability (−1.0 ≤ d_e ≤ 5.5 ft); it is limited to −1.0 ft in the correction factors e_M and e_V (AASHTO LRFD 10th Ed. Art. 4.6.2.2.2d); …"
+R.warns (RIDOT, NEXT F, |θ| > 15°): "RIDOT BDM Table 5-1 (Beam Usage Guide): a NEXT Type F beam is recommended for support skews up to 15°; this span's support skew is …° (Bridge layout tab)."
+```
+### Governing provision
+AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.2.2d (a negative d_e outside the range of Table 4.6.2.2.2d-1 limited to −1.0 ft; verified in the 10th Ed. text) and Table 4.6.2.2.3b-1 (shear, whose exterior beams take the provisions of 4.6.2.2.2d); RIDOT BDM (April 2026) Table 5-1, Beam Usage Guide (NEXT Type F: maximum support skew 15°; verified in the manual).
+### Decision (pending engineer review)
+- NX-O1a. The limit is used in both e_M and e_V; the lever rule and the rigid section keep the actual d_e,st (they place the wheels at their real positions).
+- NX-O1b. Applied to the NEXT F exterior stems of this PR only. The I-girders' d_e (the frozen engine's e) is still an applicability FAIL below −1.0 ft: the same limit for them is a separate change for the engineer (open item).
+- NX-O3a. θ = the larger skew of the span's two supports (inputs.loads.skew), as the distribution factors; a NEXT F with or without a topping.
+### Check case (by hand), tests/engine/psbridge-lldf-next.test.mjs
+The NX-1 test project with overhangs 2.0 ft and no sidewalks (4 NEXT 24F at 10 ft, 45 ft, 8 in deck, barriers 14 in, N_L 3, RIDOT), exterior beam G1: d_e = 2.0 − 14/12 = 0.8333 ft; d_e,st = 0.8333 − 2.5 = −1.6667 ft.
+| Quantity | Before | After |
+|---|---|---|
+| e_M = 0.77 + d/9.1 | d = −1.6667: 0.58685 | d = −1.0: 0.66011 |
+| e_V = 0.6 + d/10 | 0.43333 | 0.50000 |
+| e_M g_M2 (g_M2 = 0.49206) | 0.28877 | 0.32481 |
+| e_V g_V2 (g_V2 = 0.59626) | 0.25838 | 0.29813 |
+| lever rule, rigid section (actual d_e,st) | 0.16000, 0.41111 | 0.16000, 0.41111 |
+| g_M,ext = max(e g, lever, rigid) | 0.41111 (rigid) | 0.41111 (rigid) |
+| DF_M, DF_V (exterior beam) | 0.90317, 1.00737 | 0.90317, 1.00737 (unchanged: the rigid section governs) |
+| LLDF range of applicability (4.6.2.2) | FAIL (d_e = −1.667 ft) | warning (limited) |
+NX-O3: the NX-1 test project with skews 20°: one warning "… up to 15°; this span's support skew is 20.0° …"; at 15° and 0°, and for owner AASHTO, none.
+### Designs that change (old head 0a5ca0eb → this commit, 785 designs: the tab designs on every line, 38 recorded, 600 seeded, the NX test project)
+17 change, all NEXT F; no distribution factor, ratio of a design check or verdict changes in any:
+- NX-O1, 10 exterior NEXT F designs with d_e,st = −1.5 or −2.5 ft (entered d_e 1.0 or 0 ft): the applicability FAIL (ratio 1.500 or 2.500) is removed and the warning added; e_M, e_V change but the rigid section (or the lever rule) governs in every one, so DF_M and DF_V are unchanged; each stays FAIL overall on other checks: seed024, seed026, seed222, seed251, seed258, seed385, seed386, seed431, seed555, seed588.
+- NX-O3, 7 (warning only): seed116, seed341, seed566 (RIDOT, 30°), the NX test project at 35° (G1 to G4).
+### How verified
+`tests/engine/psbridge-lldf-next.test.mjs` (new tests NX-O1 and NX-O3: the hand values above, the applicability level, the warning, the steps); the comparison above; `node tests/engine/run.mjs psbridge`; smoke `tests/smoke/ps-bridge-nextlldf.mjs`.
+### Open items
+I-girders: the same −1.0 ft limit for their e (frozen engine) is not applied (NX-O1b).
+
+## 2026-11-26 — PR: claude/ps-next-lldf (PR #1726) (NX-O2) — dead loads per stem for NEXT beams, all owners: DC1 (deck), DC2, DW, PL and the utility line loads to the stems as stringers, each beam the sum of its two stems (CALCULATION CHANGE, §4) — NOT MERGED, engineer review
+### Request (engineer answer, 2026-11-26)
+"#1726 NX-O2: dead loads (DC1, DC2, DW, PL) per STEM for NEXT beams, ALL owners; sum the two stems for the whole-beam design checks. Further §4 change, engineer review."
+### Where
+- `apps/ps-bridge/engine/bridge-dl.js`: new `NX_C`, `nxStem(P)`, `fold(R, Nb, OL)`, `foldSteps(R, F, Nb)` (before `const CACHE = { key: '', R: null };`); `distribute(P)` (anchors `const nxc = nxStem(P);`, `const args = (ped, swL, swR) =>`, `const R0 = dead(...args(0, sw('L'), sw('R')));`, the PL-A call `const R2a = dead(...args(ped, pw('L'), pw('R')))`). The Steel Bridge app's `dead()` (DEAD-VERBATIM) is not changed: it is given the 2 N_b stems as its girders.
+- `apps/ps-bridge/engine/design.js`: new `nxTrib(P, g, inp)`; `one(P)` (anchor `{ const nx = nxTrib(P, d.g, o); if (nx) o.nxDL = nx; }`): the inputs carry `nxDL = { c, a, b, trib }` (ft) for a NEXT line.
+- `apps/ps-bridge/engine/lldf-next.js`: new `nxDeck(i, c)`; `run` wraps `compositeProps` for the call when `inp.nxDL` (restored after).
+- `apps/ps-bridge/engine/worked.js` loads() (anchor `id: 'wdeck'`): the deck step's note for a NEXT per stem.
+- `apps/ps-bridge/ui/bridgedl.js`: new `stemTable(R, per, g, k)` under the Loads & LLDF tab's distribution card (`#nxStemDL`: every stem's share of each line load, DC2, DW, PL, with § links).
+### Before
+```
+dead({ Nb: N, OL: ohL, … }, { pos: the girder lines, … }, a)      // each line load to the N_b beams by the method
+compositeProps (NEXT): wdkW = beff = b_f; wdkDeck = b_f t_s,DL / 144 w_c,d,DL                 // the deck weight on the flange width
+```
+### After
+```
+NEXT bridge (the base design and every girder type a NEXT F or D):
+  stems at the beam lines ± c, c = 30 in = 2.5 ft (the engine's 60 in stem spacing / 2); N_st = 2 N_b
+  dead({ Nb: 2 N_b, OL: ohL − c, … }, { pos: the stems, … }, a)   // each line load to the stems by the method (MassDOT pile cap, AASHTO equally, RIDOT 60/40 or two adjacent, the row's own)
+  beam b: every share, DC2, DW, PL, UT, UF = stem (2b − 1) + stem (2b)                       // fold
+  deck (DC1): wdkW = 12 (a + b), a, b the two stems' tributary widths: G1 ohL + S_1/2, interior (S_{g−1} + S_g)/2, G_n S_{n−1}/2 + ohR
+              wdkDeck = wdkW t_s,DL / 144 w_c,d,DL; wdk = wdkDeck + wdkHaunch                 // the haunch (on the flange) and the section properties unchanged
+any other bridge: as before
+```
+### Governing provision
+MassDOT LRFD Bridge Manual Part I (Hundredth Anniversary Edition) 3.5.4.2 (DC1, DC2, DW and PL distributed to NEXT beams treating each stem as a stringer, the stems' loads combined for the beam) with 3.5.3.3–3.5.3.6 (the stringer rules: deck by tributary area, superimposed loads by the pile cap analogy or equally, PL); AASHTO LRFD 10th Ed. (2024) Art. 3.5.1, 4.6.2.2.1; RIDOT BDM (April 2026) 3.3.1 (60 % / 40 %). The engineer applies the per-stem rule for every owner (2026-11-26). Verified in the MassDOT manual text (3.5.4.2, cited, not quoted).
+### Check case (by hand), tests/engine/psbridge-lldf-next.test.mjs
+The NX-1 test project: 4 NEXT 24F at 10 ft, overhangs 5 ft (40 ft wide), 45 ft span, 8 in deck, barriers 14 in at 0.30 klf, 5 ft × 8 in sidewalks (0.50 klf each), wearing surface 25 psf (0.75 klf between the curb faces), RIDOT. Stems at 2.5, 7.5, …, 37.5 ft; x̄ = 20 ft; Σc² = 2(17.5² + 12.5² + 7.5² + 2.5²) = 1,050 ft² (per beam: 2(15² + 5²) = 500 ft²).
+| Quantity | Before (per beam) | After (per stem, summed) |
+|---|---|---|
+| RIDOT 60/40, left barrier 0.30 klf to G1 | 0.6(0.30) = 0.1800 | outer stem 0.6(0.30) = 0.1800 + inner stem 0.4(0.30)/6 = 0.0200: 0.2000 |
+| RIDOT, right barrier to G1 | 0 (G1 is not an interior beam) | inner stem 0.0200 |
+| RIDOT, sidewalks to G1 (0.50 klf each) | 0.3000 + 0 | 0.3000 + 0.0333 + 0.0333 = 0.3667 |
+| RIDOT DC2 G1 / G2 | 0.4800 / 0.3200 klf | 0.5867 / 0.2133 klf (the total 1.60 klf kept) |
+| M_DC2 at midspan G1 = w (45)²/8 | 121.50 k-ft | 148.50 k-ft |
+| Strength I M_u G1 (ΔM_u = 1.25 × 27.00) | 2,856.39 k-ft | 2,890.14 k-ft; Flexure 0.9633 → 0.9746 |
+| G2 M_u | 2,754.90 k-ft | 2,721.15 k-ft; Flexure 0.9291 → 0.9179 |
+| MassDOT pile cap, left sidewalk 0.50 klf at 2.5 ft (e = −17.5 ft), G1 | 0.50/4 + 0.50(17.5)(15)/500 = 0.3875 | (0.0625 + 0.50(17.5)(17.5)/1050) + (0.0625 + 0.50(17.5)(12.5)/1050) = 0.20833 + 0.16667 = 0.3750 |
+| MassDOT DC2 G1 / G2 (with the pedestrian load 75 psf: PL G1 0.2897 → 0.2827) | 0.8373 / 0.5457 klf | 0.8164 / 0.5388 klf |
+| AASHTO (equally) | P / N_b | P / (2 N_b) per stem = P / N_b per beam: unchanged |
+| Deck slab, G1 with 6 ft overhangs (b_f = 120 in) | 120(8)/144(0.150) = 1.000 klf | stems 6 + 5 = 11 ft = 132 in: 132(8)/144(0.150) = 1.100 klf |
+| Deck slab, interior G2 (5 + 5 ft = 120 in = b_f) | 1.000 klf | 1.000 klf |
+### Decisions (pending engineer review)
+- NX-O2a. The stems at the beam line ± 2.5 ft (the engine's 60 in stem spacing) for the NEXT F and D (MassDOT NEXT D dwg 11.2.3 has the same stem spacing).
+- NX-O2b. Per stem only when every girder type of the bridge (and the base design) is a NEXT; a bridge that mixes NEXT and other girders keeps the per-line distribution.
+- NX-O2c. RIDOT 60/40 per stem: the "fascia" stringer is the outer stem of each exterior beam (60 %); the 40 % goes to every stem but the two outer ones (the inner stems of the exterior beams included), as the method treats any stringer.
+- NX-O2d. The deck slab weight (DC1) per stem in both modes (DC2 / DW entered or distributed): the tributary width to the deck edge as entered, even where that is inside the flange edge (the tab design "NEXT 36F with a 6 in topping" has 3 ft overhangs on a 10 ft flange: its exterior deck slab weight falls from 0.750 to 0.600 klf, w_DC1 1.100 → 0.950 klf); the haunch stays on the flange width; the section properties and b_eff unchanged.
+- NX-O2e. The utility line loads (composite UT, noncomposite UTN, UF) and the added DC1 line loads go to the stems too (every line load of the distribution).
+- NX-O2f. The MassDOT beam classes (labels only; no distribution reads them): an exterior beam takes its outer stem's class.
+### Designs that change (b26aa983 → this commit; inputs built by each side's own engine/design.js; 825 designs: the tab designs on every line, 38 recorded, 600 seeded, the NX test project at 0° and 35° with the methods RIDOT, MassDOT (+ pedestrian load), AASHTO and 6 ft overhangs)
+The recorded and seeded designs are engine inputs without a bridge cross-section: unchanged. 22 change, all NEXT:
+| Design (line) | DC2 / DC1 change | Verdict | Checks that flip | Largest ratio |
+|---|---|---|---|---|
+| NX test project 0°, MassDOT, G2 / G3 (int) | DC2 0.5457 → 0.5388 | **FAIL → PASS** | Shear FAIL 1.0011 → PASS 0.9994 | 1.0011 → 1.0000 |
+| NX test project 0°, MassDOT, G1 / G4 (ext) | DC2 0.8373 → 0.8164 | FAIL → FAIL | Flexure FAIL 1.0010 → PASS 0.9988 | 1.0616 → 1.0447 |
+| NX test project 35°, 6 ft overhangs, G1 / G4 | deck 1.000 → 1.100 klf | FAIL → FAIL | Srv III tens PASS 0.9214 → FAIL 1.0641 | 1.3073 → 1.3358 |
+| NX test project 0°, 6 ft overhangs, G1 / G4 | deck 1.000 → 1.100 klf | FAIL → FAIL | — | 1.1663 → 1.2046 |
+| tab "NEXT 36F with a 6 in topping", G1 / G5 (ext, 3 ft overhangs) | deck 120(6)/144(0.150) = 0.750 → 96(6)/144(0.150) = 0.600 klf (w_DC1 1.100 → 0.950) | FAIL → FAIL | — | 13.4004 → 12.6831 |
+| NX test project 0°, RIDOT, G1 / G4 | DC2 0.4800 → 0.5867 | PASS → PASS | — | 1.0000 → 1.0000 (Flexure 0.9633 → 0.9746, Shear 0.9477 → 0.9732, Srv III 0.7712 → 0.8579) |
+| NX test project 0°, RIDOT, G2 / G3 | DC2 0.3200 → 0.2133 | PASS → PASS | — | 1.0000 → 1.0000 (Flexure 0.9291 → 0.9179, Shear 0.9454 → 0.9194) |
+| NX test project 35°, RIDOT, G1 / G4 | DC2 0.4800 → 0.5867 | FAIL → FAIL | — | 1.0595 → 1.0874 |
+| NX test project 35°, RIDOT, G2 / G3 | DC2 0.3200 → 0.2133 | FAIL → FAIL | — | 1.0631 → 1.0343 |
+| NX test project 35°, MassDOT, G1 / G4 and G2 / G3 | as at 0° | FAIL → FAIL | — | 1.1538 → 1.1483; 1.1244 → 1.1225 |
+The NX test project with AASHTO (equally; its default method) at 5 ft overhangs: unchanged (per stem P/(2N_b), per beam P/N_b; the deck 5 + 5 = 10 ft = b_f). Every per-check ratio before → after: the PR comment.
+### How verified
+`tests/engine/psbridge-lldf-next.test.mjs` (two new tests: the RIDOT, MassDOT and AASHTO shares by hand, the fold, M_DC2, the steps; the deck per stem, the section unchanged); the comparison above; `node tests/engine/run.mjs psbridge`; smoke `tests/smoke/ps-bridge-nextlldf.mjs`.
+
+### Smoke expectation (2026-12-01, tests only)
+`tests/smoke/ps-bridge-report-governing.mjs` (a NEXT 24F four-line bridge) pinned 179 rated rows on both girder types. With NX-1 the exterior type (Exterior S1 on G1: lever rule / rigid section, DL per stem) rates one more row: a shear row at the debond point x = 12.500 ft beside the station at 12.510 ft, so 180 (checked in Node with and without engine/lldf-next.js: interior 179 / 179, exterior 179 -> 180, the only added row shear@12.500). The PR's own change, not the merge with main (the smoke fails the same way on the pre-merge head 792a05c1 and passes on main). Pins: the governing-stations title 'of 179' -> 179 (G2) and 180 (G1); the appendix rows 179 -> [179, 180]. No app code change.
+
+### Merge with #1723 (2026-12-01, tests only)
+`tests/smoke/ps-bridge-haunch-handoff.mjs` (#1723, merged before this PR; a NEXT 24F 45 ft bridge, five lines at 10 ft): with NX-O2 the exterior lines G1, G5 carry DC1 per stem, so they deflect less under the deck and keep more camber: Δ_deck 3.302 -> 3.365 in (interior lines unchanged, 3.302). The haunch sent is the largest single value (HHO), now G1's: deck.haunchBrg 5.3015 -> 5.3651 in; the card line 2.00 + 3.30 = 5.30 -> 2.00 + 3.37 = 5.37 in; the SubLoads review row 5.30 -> 5.37 in and source line 5.302 -> 5.365 in. Sag case (6 strands): Δ_deck −0.323 -> −0.26 in on G1, haunch sent 1.68 -> 1.74 in (1.6770 -> 1.7414). Checked in Node with and without engine/lldf-next.js (without it every line gives 5.3015 / 1.6770). The project now shows G1 (`P.design = { g: 1, s: 1 }`) so the card's § link to cb.haunchBrg stays tested (#1723 links the step only when the governing line is the one shown). `psbridge-haunch-handoff.test.mjs` loads no lldf-next and is unchanged. No app code change.
+
+## 2026-11-25 — PR: claude/ps-haunch-profile (PR #1722: https://github.com/mlococo88/All-Structural/pull/1722) (HP) — the haunch along the girder with t_h the minimum at midspan (§4; a reported value only, no check, load or ratio changes) — NOT MERGED, engineer review
+### Request (engineer, 2026-11-25)
+A 45 ft NEXT 24F with about 3.39 in of camber at deck placement and t_h = 2.0 in showed "Haunch build-up at midspan 5.39 in" and 2.00 in at the bearings. On a straight grade the haunch is thinnest at midspan. Decision: t_h is the MINIMUM haunch, at midspan, at the girder centreline; the profile is fixed in a new non-frozen engine file (the frozen `engine/pbd-*.js` and the old root page are not edited).
+### Where
+- New `apps/ps-bridge/engine/haunch.js` (`window.PSBHaunch.apply(inp, R)`), loaded before `engine/holddown.js` (`index.html`); applied last in `PSBHoldDown.compute` (`engine/holddown.js`, anchor `const compute = inp =>`: the former last step renamed `compute6`).
+- The engine line it corrects (frozen, `engine/pbd-compute.js` computeAll, anchor): `const buildup=Math.max(inp.th + cam.afterDeck*par,0.5); // haunch needed to hold grade` (checked once in computeAll, and each engine value checked equal to that expression; else an error).
+- Display: `engine/fields.js` (base.th help), `ui/camber.js` (net camber card note, tenth-point note, chart limit label, topic ids), `engine/worked-end.js` camber() (anchor `const hM = R.haunch[5];`: steps `cb.haunch`, new `cb.haunchBrg`; the old step kept when the module is not loaded), `ui/sheets.js` camber() notes.
+### Before
+```
+const buildup=Math.max(inp.th + cam.afterDeck*par,0.5);   // engine; shown as is
+add({ id: 'haunch', label: 'Haunch build-up at midspan', sym: 't_{h,mid}', eq: '\\max(t_{h} + \\Delta_{deck},\\ 0.5)', … }, Math.max(+inp.th + c.afterDeck * hM.par, 0.5), 'haunch.5.buildup');
+```
+### After
+```
+const profile = (th, d, psi) => Math.max(th + Math.max(d, 0) * (1 - psi) + Math.max(-d, 0) * psi, 0.5);
+R.haunch.forEach(r => { r.buildup0 = r.buildup; r.buildup = profile(th, d, r.par); });   // d = R.cam.afterDeck
+// R.hp = { th, d, neg, mid, brg, min, max, xMax, owner, lim, warn }; RIDOT and max > 4 in: one warning in R.warns
+```
+Steps: `cb.haunch` = max(t_h + Δ_deck(1 − ψ), 0.5) at ψ = 1 (midspan), `cb.haunchBrg` at ψ = 0 (bearings); Δ_deck < 0: max(t_h + |Δ_deck| ψ, 0.5).
+### Problem
+The engine added the camber at midspan; the haunch is thickest at the bearings. Not a design-check issue (no check reads it), but the shown haunch (and the DXF sheet) was wrong for detailing.
+### Decision (engineer, 2026-11-26; replaces the pending choice below)
+Δ_deck < 0 (the girder sags at deck placement): **t_h stays at MIDSPAN always**, so the haunch at the bearings is max(t_h + Δ_deck(1 − ψ), 0.5) at ψ = 0 = max(t_h + Δ_deck, 0.5), thinner than t_h; and a warning is shown when the girder sags ("I don't want this sag case"). Was (pending review, superseded): t_h kept at the bearings, t_h + |Δ_deck|ψ. See the 2026-11-26 entry below (HP-SAG).
+### Governing provision
+Geometry. AASHTO LRFD 10th Ed. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (minimum nominal haunch at the girder centreline; a haunch thicker than 4 in to be reinforced), the warning for owner RIDOT. Other owners reported, not added: MassDOT Part I 3.5.1.2, 3.7.1.3; CTDOT BDM 8.1.2.4.
+### Check case
+NEXT 24F, L 45 ft, flange 120 in, t_s 8 in, t_h 2 in, strands 16 / 16 / 12 straight (2.875, 4.875, 6.875 in), w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = 3.346 in. Midspan 5.35 → 2.00 in; bearings 2.00 → 5.35 in; 0.1L (ψ 0.36) 3.20 → 2 + 3.346(0.64) = 4.14 in. Owner RIDOT: warning "haunch up to 5.35 in (at the bearings …)".
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (new; hand check, Δ < 0, RIDOT warning, anchors, the whole result with and without the module); `psbridge-drawings-h` (the sheet's midspan and bearing haunch), `psbridge-tabs` (step pairs), `psbridge-model` (script list); harness B `tests/psbridge-compare.mjs` (the haunch compared with the profile worked from the old app's Δ_deck); result hashes origin/main vs branch on 657 designs: identical without the haunch values; smoke `tests/smoke/ps-bridge-haunch.mjs`.
+### Other copies
+The old `Prestressed Bridge Design.html` (frozen) keeps the old formula (open item).
+### Open items
+Vertical curve, cross slope across the flange, camber tolerance, a t_h location setting: not added (engineer: not now). Hand-off `deck.haunch`: PR 3 (claude/ps-haunch-handoff). DC1 from the average haunch: PR 2 (claude/ps-haunch-dc1).
+
+## 2026-11-25 — PR: claude/ps-haunch-handoff (PR #1723: https://github.com/mlococo88/All-Structural/pull/1723) (HHO) — the geometry hand-off sends the haunch at the CL bearings (cross-tool with Bridge Substructure Loading; §4) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer, 2026-11-25)
+"The haunch that gets passed to other apps should get fixed to include the full thickness": the geometry hand-off sends the full haunch at the bearings, t_h + Δ_deck from the corrected profile (HP), not the midspan minimum t_h.
+### Where
+- `apps/ps-bridge/engine/handoffs.js`: new `haunchSent(cells)` (before `function sgPayload`); `sgPayload` anchor `const ts = one(i => +i.ts), tot = one(...), th = one(i => +i.th);` then `const hS = haunchSent(cs);`; the deck line; one more note; `haunchSent` exported.
+- `apps/ps-bridge/ui/handoffs.js` `card()`: the line `#hoHaunch` above the bearing-loads row.
+### Before
+```
+deck: { ts: ts.v, total: tot.v, haunch: th.v },
+```
+### After
+```
+deck: Object.assign({ ts: ts.v, total: tot.v, haunch: th.v }, hS ? { haunchBrg: r4(hS.brg), haunchMid: r4(hS.mid) } : {}),
+// haunchSent: every cell's R.hp (engine/haunch.js); brg = the largest R.hp.brg (t_h + Δ_deck; Δ_deck < 0: t_h), mid = the largest R.hp.mid; null without the profile
+```
+`deck.haunch` keeps its key, format and meaning (t_h, the entered minimum at midspan); the receiver uses its one haunch also for the wind exposed depth over the span, so the bearing haunch is sent in new optional fields (HANDOFF.md §4.14).
+### Check case
+NEXT 24F, 45 ft, flange 120 in, t_s 8, t_h 2 in, strands 16/16/12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck 3.3458 in; deck = { ts 8, total 8, haunch 2, haunchBrg 5.3458, haunchMid 2 }. The card: "haunch at the CL bearings (deck.haunchBrg) = t_h + Δ_deck = 2.00 + 3.35 = 5.35 in … §".
+### How verified
+`tests/engine/psbridge-haunch-handoff.test.mjs` (sender, shared and receiver checks, JSON round trip through the receiver's own code, older payloads, without the profile the payload as before); smokes `tests/smoke/ps-bridge-haunch-handoff.mjs` (card, send, SubLoads pull and apply, before / after values) and `tests/smoke/ps-bridge-subloads.mjs` (updated: br.haunch = deck.haunchBrg).
+### Decided by the engineer 2026-11-26
+Wind: one haunch (the bearing haunch) for the seats and the wind (as built). Per support: the largest single value (as built). lldfGeom e_g: keeps t_h (as built). Sag: the #1722 midspan rule (HHO-SAG below).
+
+## 2026-11-25 — PR: claude/ps-haunch-dc1 (PR #1724: https://github.com/mlococo88/All-Structural/pull/1724) (HDC) — DC1 carries the average haunch t_h + Δ_deck/3, two passes (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer, 2026-11-25)
+"Both, two PRs"; DC1 from the uniform average haunch; no th-location setting, no vertical curve.
+### Where
+- `apps/ps-bridge/engine/haunch.js`: new `run(inp, chain)` (block "HDC"), exported. `engine/holddown.js`: the last step `compute7` (HP), then `const compute = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));`.
+- The engine value replaced (frozen `engine/pbd-section.js` compositeProps, anchors): `wdkHaunch:(beff*th/144)*(+inp.mat.wcdLoad||+inp.mat.wcd)` (NEXT) and `wdkHaunch:(g.btf*th/144)*(…)` (I-girders), and `wdk` = deck + haunch; replaced in pass 2 by wrapping `compositeProps` (restored after; as engine/rigid.js with distFactors).
+- Display: `engine/worked.js` loads() (new step `ld.havg`; `ld.whaunch` with t̄_h), `ui/loads.js` (the DC1 haunch row, topic ids), `engine/fields.js` (base.th help). Tests: `tests/engine/psbridge-haunch.test.mjs`, `tests/psbridge-compare.mjs` (the old page through the same run), `tests/smoke/ps-bridge-haunch.mjs`.
+### Before
+```
+w_h = (b · t_h / 144) · w_c,d,DL          // b = b_tf (I), b_eff (NEXT)
+```
+### After
+```
+k = 5 L⁴ / (12 · 384 E_c I_g);  β = b w_c,d,DL / 144;  Δ_0 = pass 1 afterDeck
+Δ = Δ_0 / (1 + kβ/3)   (Δ_0 ≥ 0)      Δ = Δ_0 / (1 − 2kβ/3)   (Δ_0 < 0; den ≤ 0: no balance, t_h kept + warning)
+t̄_h = t_h + Δ/3  (Δ ≥ 0),  t_h + 2|Δ|/3 (Δ < 0)
+w_h = (b · t̄_h / 144) · w_c,d,DL,  wdk = wdkDeck + w_h        // pass 2; R.hdc = { th, d0, d, tavg, add, b, wc, beta, k, w0, w, neg }
+```
+### Problem
+DC1 carried the minimum haunch over the whole span (unconservative): the haunch grows toward the bearings by the camber at deck placement.
+### Decision (engineer, 2026-11-26; replaces the pending choice)
+Δ_deck < 0 (sag): DC1 uses at least t_h, w_h = b max(t_h + Δ_deck/3, t_h)/144 w_c,d,DL (= b t_h, the engine's value), with the sag warning of PR #1722; the no-balance case is moot under the midspan rule (it cannot arise). Was (pending review, superseded): t_h + 2|Δ|/3 and, for 2kβ/3 ≥ 1, t_h kept with a warning. The uniform average haunch load: kept (engineer 2026-11-26, as built). See HDC-SAG below.
+### Governing provision
+AASHTO LRFD 10th Ed. 3.5.1 (dead loads), 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (dead load on the calculated haunch depth, 2 in minimum).
+### Check case
+NEXT 24F, L 45 ft, b 120 in, t_s 8, t_h 2 in, strands 16/16/12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: E_c 5112.4 ksi, I_g 56,032 in⁴, k 0.32209 in/klf, β 0.125; Δ_0 3.3458 → Δ 3.3015 in; t̄_h 3.1005 in; w_h 0.2500 → 0.3876 klf; Δ_dk 0.4026 → 0.4469 in; M_u 2335.2 → 2378.6 k-ft (flexure ratio 0.480 → 0.489); I_c, e_g, DF unchanged.
+### How verified
+`psbridge-haunch.test.mjs` (hand check, Δ < 0, no balance, box unchanged, section properties and e_g unchanged, steps); origin/main vs branch on 657 designs (495 changed, 32 verdict flips; the table in PR #1724); harness B with the old page through the same run; smoke `ps-bridge-haunch.mjs`; `psbridge-tabs` PS-10 test compares with the engine through the same run (the engine's own checks with the average-haunch DC1); smoke `ps-bridge-ut.mjs` updated (an added noncomposite utility lowers Δ_deck and so the haunch weight: its midspan moment Δw_h L²/8 is added to the expected M_u and Service III change).
+### Open items
+The exact parabolic haunch load (half the midspan moment increase of the uniform average); every result computed twice (auto design, Compare slower).
+
+## 2026-11-26 — PR: claude/ps-haunch-profile (PR #1722) (HP-SAG) — engineer decisions on PR #1722: the sag case keeps t_h at midspan, with a sag warning (§4; a reported value and a warning only, no check, load or ratio changes) — NOT MERGED, engineer review
+### Request (engineer answers, 2026-11-26)
+- Δ_deck < 0 (sag): "t_h stays at MIDSPAN always (haunch at bearings = max(t_h + Δ_deck(1 − ψ), 0.5)), AND show a pop-up warning indicator when the girder sags at deck placement ('I don't want this sag case')."
+- Cross slope across the flange: not now (no change).
+- Camber tolerance: yes, as a Settings input, in a follow-up PR (not in this PR).
+### Where
+- `apps/ps-bridge/engine/haunch.js`: `profile` (anchor `const profile = (th, d, psi) =>`); `apply` (anchor `const xMax = H[vals.indexOf(max)].x;`: the RIDOT text for the sag case, new `sag` warning, `R.hp.sag`); export `SAG_RE`.
+- `apps/ps-bridge/engine/worked-end.js` camber() (anchor `if (R.hp && window.PSBHaunch) {`): one expression for both signs; notes.
+- `apps/ps-bridge/ui/camber.js` (tenth-point note, the sag warning in red, chart limit label), `apps/ps-bridge/ui/sheets.js` camber() note.
+- `apps/ps-bridge/index.html`: new `sagNotice(rc)` (anchor `function sagNotice(rc)`), called in `drawOut` after `const ok = rc && !rc.R.error;`: a red banner (the PS-22 notice style, `#sagNotice`, role="alert") above the content of every output tab while the girder type and line shown, or any computed type × line of the cached Summary results, sags at deck placement; it names each line (Δ_deck, the haunch at the bearings, t_h) and links to the Camber & deflection tab. Not dismissible (it goes when the design no longer sags). The same text is a design warning of the engine, so the Summary's warnings list and the Report list it per girder type and line.
+### Before
+```
+const profile = (th, d, psi) => Math.max(th + Math.max(d, 0) * (1 - psi) + Math.max(-d, 0) * psi, 0.5);   // Δ_deck < 0: t_h at the bearings
+```
+### After
+```
+const profile = (th, d, psi) => Math.max(th + d * (1 - psi), 0.5);   // t_h at midspan for every Δ_deck
+const brg = H[0].buildup, sag = hasH && d < 0 ? `Girder sags at deck placement: Δ_deck = … in (the camber at deck placement is downward). t_h stays the haunch at midspan, so the haunch at the bearings is t_h + Δ_deck = … in, thinner than the entered t_h = … in. Review the prestress, the camber and the haunch (Camber & deflection tab).` : null;
+R.hp = { …, brg, …, sag }; if (sag) R.warns.push(sag);
+```
+(With the 0.5 in floor binding the text reads "the haunch at the bearings is the 0.5 in floor (t_h + Δ_deck = … in)".)
+### Governing provision
+Geometry (no AASHTO provision sets the haunch profile); AASHTO LRFD 10th Ed. (2024) Art. 5.6.3.5.2 for the camber; the decision is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch.test.mjs
+NEXT 24F, L = 45 ft, flange 120 in, t_s 8 in, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = −0.323 in (the girder sags at deck placement).
+| x | ψ | Before (pending rule) max(t_h − Δψ, 0.5) | After max(t_h + Δ(1 − ψ), 0.5) |
+|---|---|---|---|
+| 0 (bearings) | 0 | 2.00 | 2 − 0.323 = **1.68** |
+| 4.5 ft (0.1L) | 0.36 | 2 + 0.323(0.36) = 2.12 | 2 − 0.323(0.64) = **1.79** |
+| 22.5 ft (midspan) | 1 | 2 + 0.323 = 2.32 | **2.00** |
+Warning (after): "Girder sags at deck placement: Δ_deck = -0.32 in … the haunch at the bearings is t_h + Δ_deck = 1.68 in, thinner than the entered t_h = 2.00 in …"; none before. With t_h = 0.5 in the bearings are at the 0.5 in floor and the warning says so. Δ_deck ≥ 0: unchanged (the HP check case 5.35 / 4.14 / 2.00 in).
+### Designs that change
+Only designs that sag at deck placement (Δ_deck < 0) on a section with a haunch (I-girders, NEXT beams); no check, load or ratio changes (R.haunch is read by none). Of the 19 tab designs (tests/engine/psbridge-tab-cases.mjs): "NEXT 36F with a 6 in topping, no draped strands", Δ_deck = −8.427 in: midspan 10.43 → 2.00 in, bearings 2.00 → 0.50 in (the floor), plus the sag warning. (The box BIII-36 without topping, Δ_deck = −4.80 in, carries no haunch in this engine: its tabulated values change the same way, no warning.) The other 17 tab designs have Δ_deck ≥ 0: unchanged.
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: the profile at every tenth point, the warning text, the 0.5 in floor, no warning without sag; every tab case: only the haunch values and the RIDOT / sag warnings differ from the page without the module); `psbridge-drawings-h` (bearing haunch max(t_h + Δ_deck, 0.5)); harness B (`tests/psbridge-compare.mjs`, the profile worked from the old app's Δ_deck of either sign); smoke `tests/smoke/ps-bridge-haunch.mjs` (the banner on a sagging design, none otherwise).
+### Open items
+Camber tolerance (± % of the predicted camber, a Settings input): the follow-up PR (claude/ps-haunch-camber-tol). Cross slope: not now.
+
+## 2026-11-26 — PR: claude/ps-haunch-handoff (PR #1723) (HHO-SAG) — engineer decisions on PR #1723: the haunch at the bearings sent follows the #1722 midspan rule when the girder sags (cross-tool; §4) — NOT MERGED, engineer review; PR #1722's HP-SAG merged in
+### Request (engineer answers, 2026-11-26)
+- "#1723 sag: follows the #1722 midspan rule: deck.haunchBrg = max(t_h + Δ_deck, 0.5) (may be < t_h), with the sag warning."
+- "#1723 wind: one haunch (bearing haunch) for seats and wind (as built)"; "per support: largest single value (as built)"; "lldfGeom e_g: keep t_h (as built)": recorded, no change.
+### Where
+- The value: `R.hp.brg` of `engine/haunch.js` (HP-SAG, merged from claude/ps-haunch-profile) is now max(t_h + Δ_deck, 0.5) for either sign, so `haunchSent` sends it as before; no expression in `engine/handoffs.js` changes.
+- `apps/ps-bridge/engine/handoffs.js`: `haunchSent` also returns `sag` (the cells with `R.hp.sag`; anchor `return { brg: top.R.hp.brg,`); the payload note for Δ_deck < 0 (anchor `Haunch (in): deck.haunch = t_h =`).
+- `apps/ps-bridge/ui/handoffs.js` `card()`: the `#hoHaunch` line for Δ_deck < 0 and the red `#hoSag` warning naming the lines that sag.
+- `HANDOFF.md` §4.14 (the haunch at the bearings item): the Δ_deck < 0 rule.
+- The receiver (Bridge Substructure Loading) is not changed: it takes any `deck.haunchBrg` ≥ 0.
+### Before
+```
+deck.haunchBrg (Δ_deck < 0) = t_h                           // note: "t_h (the girder sags at deck placement …: the thinnest haunch is at the bearings)"
+```
+### After
+```
+deck.haunchBrg = max(t_h + Δ_deck, 0.5) for every Δ_deck   // note: "max(t_h + Δ_deck, 0.5) = max(2.00 + (-0.32), 0.5): the girder sags at deck placement (Δ_deck < 0), so the haunch at the bearings is thinner than t_h …"
+```
+### Governing provision
+Geometry (the haunch profile, HP); HANDOFF.md §4.14 (superGeometry, optional field `deck.haunchBrg`). The rule is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch-handoff.test.mjs
+NEXT 24F, 45 ft, flange 120 in, t_s 8, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = −0.323 in. Before: deck.haunchBrg = 2.0000 (t_h). After: max(2 − 0.323, 0.5) = 1.6770 in (< t_h), deck.haunch = 2, deck.haunchMid = 2; the receiver's d_sup = (8 + 1.677 + 24)/12 = 2.8064 ft (before (8 + 2 + 24)/12 = 2.8333 ft). With t_h = 0.5 in: 0.5 (the floor). Δ_deck ≥ 0: unchanged (5.3458 in).
+### How verified
+`tests/engine/psbridge-haunch-handoff.test.mjs` (new sag test: the payload, the note, the sag cells, the receiver, the floor); smoke `tests/smoke/ps-bridge-haunch-handoff.mjs` (the sag card: 1.68 in and the warning).
+
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC) moves the test design's Δ_deck 3.346 -> 3.302 in (3.3015; its own hand check). No expression here changes: deck.haunchBrg is still R.hp.brg = t_h + Δ_deck. Pins moved: `psbridge-haunch-handoff.test.mjs` Δ_deck '3.346' -> '3.302', deck.haunchBrg 5.35 -> 5.30 (5.3458 -> 5.3015), the payload note 2.00 + 3.35 -> 2.00 + 3.30, SubLoads d_sup 3.1121 -> 3.1085 ft; smoke `ps-bridge-haunch-handoff.mjs` 5.3458 -> 5.3015 (sent and applied), the card line 2.00 + 3.35 = 5.35 -> 2.00 + 3.30 = 5.30 in, the SubLoads review row 5.35 -> 5.30 in and its Bridge-tab source line 5.346 -> 5.302 in. The sag case (Δ_deck −0.323 in, 1.677 in) is unchanged: HDC keeps t_h when the girder sags. No app code change.
+
+## 2026-11-26 — PR: claude/ps-haunch-camber-tol (PR #1739: https://github.com/mlococo88/All-Structural/pull/1739) (HCT) — the camber tolerance: the haunch at midspan and at the bearings for high and low camber (§4 review; a reported value only, no check, load or ratio) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer answers, 2026-11-26)
+"#1722 camber tolerance: YES, as a Settings input (± % of predicted camber), showing haunch at bearings and midspan for high and low camber. Follow-up PR, §4 review."
+### Where
+- New input `base.opt.camTol` (%, optional: blank or 0 = none; 0 to 100), in `apps/ps-bridge/engine/fields.js`, Cross-section tab, card "Deck and haunch" (anchor `F('base.haunchInProps'`): put there for now; the Settings window (claude/ps-settings) is to list it. Saved data: an optional field of the base design (and so of a girder type's overrides); a project without it reads as none; no key renamed, nothing migrated (§5).
+- `apps/ps-bridge/engine/haunch.js`: new `tolOf(inp, R, th, d)` (before `function apply`), `R.hp.tol`.
+- `apps/ps-bridge/engine/worked-end.js` camber() (anchor `const T = R.hp.tol;`): steps `cb.tolC`, `cb.tol.hi.mid`, `cb.tol.hi.brg`, `cb.tol.lo.mid`, `cb.tol.lo.brg`.
+- `apps/ps-bridge/ui/camber.js`: the card `#card-cbtol` (predicted, high, low: Δ_deck, the haunch at midspan, the haunch at the bearings) with § links; the topic ids.
+### Before
+No camber tolerance.
+### After
+```
+δ_C = p |Δ_erect| / 100                         // Δ_erect = R.cam.erect, the predicted girder camber at deck placement (PCI erection multipliers)
+high / low:  Δ_deck ± δ_C
+  haunch at midspan, the seats and bearing haunch set for the predicted camber:  t_h ∓ δ_C   (no floor; below 0: the girder top above the deck soffit)
+  haunch at the bearings that keeps t_h at midspan:                            max(t_h + Δ_deck ± δ_C, 0.5)
+```
+### Decisions (pending engineer review)
+- HCT-1. The tolerance is on the predicted erection camber Δ_erect (what the fabricator controls), not on the deck deflection; Δ_deck shifts by the same δ_C.
+- HCT-2. Two readings are shown for each case: the midspan haunch with the seats and bearing haunch set for the predicted camber (what the plans give), and the bearing haunch that would keep t_h at midspan.
+- HCT-3. Default: none (blank). No owner value was found: RIDOT BDM 5.6.1 asks that the haunch at the supports be set considering the estimated camber with its tolerance, and 9.4.6 that the camber be considered for the nominal haunch, without a number.
+- HCT-4. Display only: no warning is added when the high-camber midspan haunch is below 0 or below t_h (the card says so in red when below 0).
+### Governing provision
+Geometry. AASHTO LRFD 10th Ed. (2024) Art. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 5.6.1 (the haunch at the supports set considering the estimated camber with its tolerance) and 9.4.6 (the camber considered for the nominal haunch); cited, not quoted.
+### Check case (by hand), tests/engine/psbridge-camtol.test.mjs
+NEXT 24F, L 45 ft, flange 120 in, t_s 8 in, t_h 2 in, strands 16 / 16 / 12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf; p = 10 %: Δ_erect = 3.748 in, δ_C = 0.1(3.748) = 0.375 in; Δ_deck = 3.346 in.
+| Camber | Δ_deck (in) | Haunch at midspan (in) | Haunch at the bearings to keep t_h (in) |
+|---|---|---|---|
+| Predicted | 3.346 | 2.00 | 2 + 3.346 = 5.35 |
+| High | 3.721 | 2 − 0.375 = 1.63 | 2 + 3.346 + 0.375 = 5.72 |
+| Low | 2.971 | 2 + 0.375 = 2.37 | 2 + 3.346 − 0.375 = 4.97 |
+Before: none. No other value changes (with or without the input, the result is the same but R.hp.tol).
+### How verified
+`tests/engine/psbridge-camtol.test.mjs` (new: hand check; blank / 0 / absent: the whole result as before; p > 0: only R.hp.tol; the steps; the field); smoke `tests/smoke/ps-bridge-camtol.mjs` (new: the input, the card's rows and § links, no card without it, 0 console errors).
+
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC, DC1 from the average haunch, two passes) moves this design's Δ_deck 3.346 -> 3.302 in (its own hand check in `tests/engine/psbridge-haunch.test.mjs`). Δ_erect 3.748 in and δ_C 0.375 in are unchanged, so the HCT relations hold and only the Δ_deck-dependent pins move: `psbridge-camtol.test.mjs` Δ_deck '3.346' -> '3.302'; smoke `ps-bridge-camtol.mjs` the bearings column predicted / high / low 5.35 / 5.72 / 4.97 -> 5.30 / 5.68 / 4.93 in (2 + 3.302, 2 + 3.302 + 0.375, 2 + 3.302 − 0.375). Midspan 2.00 / 1.63 / 2.37 in unchanged. No app code change.
+
+## 2026-11-26 — PR: claude/ps-haunch-dc1 (PR #1724) (HDC-SAG) — engineer decisions on PR #1724: DC1 takes at least t_h when the girder sags; the no-balance case removed (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; PR #1722's HP-SAG merged in
+### Request (engineer answers, 2026-11-26)
+- "#1724 sag case DC1: use at least t_h: w_h = b·max(t_h + Δ_deck/3, t_h) (with the sag warning). No-balance case moot under the midspan rule; confirm in PR."
+- "#1724 uniform average haunch load: keep (as built)."
+- PR #1722's sag rule (HP-SAG above: t_h at midspan always, the sag warning and banner) merged into this branch (merge commit of claude/ps-haunch-profile).
+### Where
+- `apps/ps-bridge/engine/haunch.js` `run(inp, chain)` (anchor `function run(inp, chain) {`): the Δ_0 < 0 branch and the no-balance branch replaced by one branch `if (!(d0 > 0))`; the comment block "HDC".
+- `apps/ps-bridge/engine/worked.js` loads() (anchor `const hd = R.hdc && !R.hdc.same ? R.hdc : null;`): step `ld.havg` shows max(t_h + Δ_deck/3, t_h); step `ld.whaunch` (t_h) notes the sag case.
+- `apps/ps-bridge/ui/loads.js` (the DC1 haunch row).
+### Before
+```
+if (d0 === 0) { R0.hdc = { …, same: true }; return R0; }
+const neg = d0 < 0, den = neg ? 1 - 2 * k * beta / 3 : 1 + k * beta / 3;
+if (!(den > 0)) { R0.hdc = { …, same: true, diverge: true }; R0.warns.push(`Haunch weight (DC1): … cannot be balanced …`); return R0; }
+const d = d0 / den, add = neg ? -2 * d / 3 : d / 3, tavg = th + add;      // Δ < 0: t_h + 2|Δ|/3
+```
+### After
+```
+if (!(d0 > 0)) { R0.hdc = { …, tavg: th, add: 0, neg: d0 < 0, same: true }; return R0; }   // Δ_0 ≤ 0: t̄_h = max(t_h + Δ_0/3, t_h) = t_h
+const neg = false, d = d0 / (1 + k * beta / 3), add = Math.max(d / 3, 0), tavg = th + add;
+```
+i.e. w_h = b max(t_h + Δ_deck/3, t_h)/144 · w_c,d,DL. Δ_0 > 0: unchanged (Δ = Δ_0/(1 + kβ/3) > 0). Δ_0 < 0: w_h = b t_h/144 · w_c,d,DL, the moved engine's own value, so the result is pass 1 (the page without HDC), plus PR #1722's sag warning. The no-balance case (2kβ/3 ≥ 1 with Δ_0 < 0) cannot arise any more (no warning).
+### Governing provision
+AASHTO LRFD 10th Ed. (2024) Art. 3.5.1 (dead loads), Art. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (the haunch dead load). The rule is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch.test.mjs
+NEXT 24F, L 45 ft, b 120 in, t_s 8 in, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf; k = 5(540)⁴/(12 · 384 · 5112.4 · 56,032) = 0.32209 in/klf, β = 120(0.150)/144 = 0.125 klf/in; pass 1 Δ_0 = −0.32299 in.
+| Quantity | Before (pending rule) | After |
+|---|---|---|
+| Δ_deck | Δ_0/(1 − 2kβ/3) = −0.32299/0.97316 = −0.33190 in | Δ_0 = −0.32299 in |
+| t̄_h | 2 + 2(0.33190)/3 = 2.2213 in | max(2 − 0.32299/3, 2) = max(1.8923, 2) = 2.0000 in |
+| w_h | 120(2.2213)/144(0.150) = 0.2777 klf | 120(2.0)/144(0.150) = 0.2500 klf (= the engine's) |
+| Haunch at the bearings (HP) | 2.00 in (pending rule) | 2 − 0.32299 = 1.68 in, the sag warning |
+The Δ_0 > 0 hand check above (t̄_h 3.1005 in, w_h 0.3876 klf, M_u 2335.2 → 2378.6 k-ft) is unchanged. A 120 ft version of the sagging design (2kβ/3 ≥ 1): before t_h kept and the "cannot be balanced" warning; after t_h, no such warning (the sag warning only).
+### Designs that change (this update; the PR's full table is in PR #1724)
+Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (every line of the 19 tab designs, 38 recorded, 600 seeded, the NX test project): 69 change, every one a design that sags at deck placement (Δ_0 < 0), each back to the result without HDC; checks that flip back (FAIL → PASS) in 21 of them, e.g. the tab design "NEXT 36F with a 6 in topping, no draped strands" (every line): Δ_deck −15.02 → −8.43 in, w_h 1.501 → 0.250 klf, Srv comp (perm) 1.526 → 0.990, Srv comp (full) 1.337 → 0.935, Fatigue I (concrete) 1.004 → 0.702. Against the merge base (fbd41f4c): the check flips are now the 15 designs with Δ_deck > 0 of the PR's table (the 17 sagging NEXT / Type VI / Type IV designs of that table no longer change). No overall verdict flips in either comparison.
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: w_h = b t_h, the result = pass 1, the sag warning, the step note; the no-balance test rewritten: a 120 ft sagging NEXT keeps t_h with no extra warning); `node tests/engine/run.mjs psbridge`; harness B; smokes `ps-bridge-haunch`, `-ut`, `-display`.
 
 ## 2026-11-26 — PR: claude/ps-settings (SET) — a gear-icon Settings window: the settings that hold from bridge to bridge in one window, eight groups   [display and layout only]
 - **Request (engineer, 2026-11-26):** as the Steel Bridge app (PR #1733): a gear button in the header opens a Settings window (approved mockup): the owner (DOT) at the top, the groups as left tabs (top tabs at ≤ 700 px), footer Reset to owner defaults / Cancel / Save; the inputs of the engineer's list move there; "Borderline" items stay on their tab and also show in the window. Detailing standards is a steel-only group: not here.
@@ -10264,6 +10982,7 @@ None.
 - **Effect:** the Report bar gets the button after "Print report", a help line under the bar, drag-and-drop of a PDF on the report. No computed value; no saved data (no key).
 - **Governing provision:** none (display only). **Check case / How verified:** `node tests/smoke/pdf-bookmarks.mjs --app ps`: built-in project, 144 printed pages, 30 sections / 212 bookmarks, 0 unplaced, targets checked; worker refused: same outline.
 
+
 ## 2026-11-30 — PR: claude/ps-ad-debond (PSAD-C, added to #1747) — Auto design: MassDOT deck beams and NEXT F / NEXT D straight strands only; the input check warns on drapes there (MassDOT 3.7.2.2)   [§4: the auto design's search for owner MassDOT on those sections; no engine formula, factor, unit or reference changed]
 - **Request (engineer's decision 2026-11-30, from MassDOT Bridge Manual 3.7.2.2):** for owner MassDOT, on deck beams and NEXT F / NEXT D sections, Auto design uses straight strands only (with the debonding of PSAD-C), whatever the pattern setting, with a note citing 3.7.2.2 on the output; the PS input check warns when drapes are entered by hand there.
 - **Provision (verified in the MassDOT Bridge Manual Part I, Hundredth Anniversary Edition, 3.7.2.2 Prestressing Strands, p. 3-75; paraphrased):** fabricators prefer straight debonded strands to draped strands for box beams, NEBT and NEDBT (drapes only when debonding within its limits is not enough; mixing allowed); deck beams and NEXT F and D beams cannot have draped strands because of their detailing. The manual's list matches the engineer's ("deck beams and NEXT F/D"). Deck beams here are the voided and solid deck beams (Part II 10.1: S36-12 … S48-21).
@@ -10336,3 +11055,167 @@ None.
 - **How verified:** new `tests/engine/psbridge-autodesign-next.test.mjs` (6 tests: the caps and rows on five NEXT sections, the NEXT 36F hand check, non-NEXT rows unchanged, modRows, the recorded NEXT 36F and the MassDOT straight case passing every check after Apply); mutation: `stacked()` returning false fails 5 of 6. `ps-bridge-autodesign` smoke 12 checks ok; `node tests/check-syntax.mjs`; the gated affected suite.
 - **Decisions (pending engineer review):** PSAD-NX-D1. A NEXT row holds at most the stem's drawn columns (floor((B − 4) / 2) + 1 a stem, from the bottom width B; the stems' taper is not used). PSAD-NX-D2. A NEXT's searched rows stop at h / 2 (the boundary the search already uses between searched rows and kept top strands); without a height limit the rows reach the top of the stems and the quick reject's "every row full" is not the most capacity (Strength I flexure falls with strands high in the stems).
 - **Open items (not changed, for the engineer):** the input check itself accepts a NEXT row wider than the stem columns (the wrapped strands are drawn on top of each other); a solid deck slab's rows are not limited by height either (not examined here; no change made: non-NEXT results are unchanged).
+
+## 2026-11-30 — PR #1753: claude/report-pdf-proto (PDFX) — Report: "Save PDF" in Print report's place; "Add bookmarks to a saved PDF…" removed   [display only]
+- **Request (engineer, 2026-11-30):** after reviewing the app-built PDF sample in Bluebeam: replace Print report with "Save PDF" in Steel Bridge and PS Bridge, and remove the two-step bookmarks button.
+- **Where:** `apps/ps-bridge/index.html`, shared-script list: `'../../shared/pdf-bookmarks.js', // PDFBM …` → `'../../shared/report-pdf.js', // PDFX …`. `apps/ps-bridge/ui/report.js` `render`: the mount options get `print: false` (`… stick: tb ? tb.offsetHeight : 0, spy: true, print: false,`); `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);` → `if (window.SharedReportPdf) window.SharedReportPdf.attach(box, S.M, { file: \`${(ctx.P.project || {}).name || 'ps-bridge'}-report\` });`. `tests/engine/psbridge-model.test.mjs`: the expected script list has `../../shared/report-pdf.js` in place of `pdf-bookmarks.js`.
+  - Before: Print report and "Add bookmarks to a saved PDF…" in the Report bar. After: "Save PDF" (primary, the bar's last button) writes `<project>-report.pdf`; progress and errors in the sticky bar. Ctrl+P still prints the report.
+- **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
+- **Check case:** built-in project 141 pages, 1.5 MB, about 5 s, 30 sections / 212 bookmarks; recorded design `tests/projects/ps/owner_MassDOT_cont.json` (imported with "From the old app"): see the PR; every number of the report's text and figures in the PDF text (0 missing). Smokes: `tests/smoke/report-pdf.mjs --app ps`; the PS report smokes now print through `SharedReport.printLive()` (`ps-bridge-report-governing`, `-report-review`, `-skeleton`, `-types`).
+- **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/ps-types-smoke-settings (TYS-T) — smoke ps-bridge-types: "DC2 and DW per girder" set in the Settings window (moved there by SET, #1734)   [tests only; no app file changed]
+- **Cause:** `tests/smoke/ps-bridge-types.mjs` part 3a-3 timed out at `selectOption('#i_xs\\.dl\\.mode', 'entered')`: SET (#1734) lists `xs.dl.mode` in Settings › Superimposed dead load › "Sharing dead load between girders" as a **moved** input (no borderline flag; the PR's "Moved" list, not "Borderline (both places)"), so its row is hidden on the Cross-section tab (`pss-hide`) and the select is not visible. The app is as designed; the smoke was not updated by #1734.
+- **Where:** `tests/smoke/ps-bridge-types.mjs`, part 3a-3, anchor `/* SET (#1734): "DC2 and DW per girder" (xs.dl.mode) moved`.
+  - Before: `await p.click('#inTabs [data-itab="xsec"]'); await p.selectOption('#i_xs\\.dl\\.mode', 'entered'); …` and later `await p.selectOption('#i_xs\\.dl\\.mode', 'distributed'); await p.waitForTimeout(200);`
+  - After: `const dlMode = '#psSet [data-path="xs.dl.mode"]';` `await p.click('#inTabs [data-itab="xsec"]'); await p.click('#psGear'); await p.click('[data-pssg="sdl"]'); await p.selectOption(dlMode, 'entered'); …` and later `await p.selectOption(dlMode, 'distributed'); await p.waitForTimeout(200); await p.click('#psSetSave'); await p.waitForTimeout(200);` (the window's copy hands the value to the original input, as ps-bridge-pl / ps-bridge-lldfopt do).
+- **Assertions:** all kept, unchanged (entered: DC2 0.300; then distributed and the negative left-barrier weight error on the Cross-section tab).
+- **Saved data (§5):** none. **Governing provision:** none (test only; no formula, factor, unit or reference).
+- **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-settings-camtol (HCT-S) — the camber tolerance in the Settings window (display only)
+- **Request (engineer, 2026-11-26, with #1739):** "camber tolerance: YES, as a Settings input". #1739 (merged 2026-12-01) drew `base.opt.camTol` on the Cross-section tab, card Deck and haunch, and left it for the Settings window.
+- **Where:** `apps/ps-bridge/ui/settings.js`, the registry, after anchor `add('comp', 'Section properties', 'xsec', [{ k: 'base.beffAuto'`.
+  - Before: no entry for `base.opt.camTol`.
+  - After: `add('comp', 'Camber and haunch', 'xsec', [{ k: 'base.opt.camTol', l: 'Camber tolerance (± % of the predicted camber)' }]);` — group Composite section, card "Camber and haunch". Like `base.beffAuto` and `base.haunchInProps` (the same tab, base.* paths, per girder type through the app's type overrides), the input moves to the window and its Cross-section row is hidden with the "In Settings › Composite section" line.
+- **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
+- **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-remove-pssection-send (PSX) — Hand-offs: "Send section properties to LL & DL" and its psSection publish removed   [feature removal; no input, key or computed value changed]
+- **Request:** engineer 2026-12-01: LL & DL Distribution (lldf.html) no longer receives section properties (LLNM, #1762); remove the PS app's now-orphan button and its psSection publish. Asked first because the MCT Generator (index.html, `readPSSectionChecked`) also reads `bridgeSuite.v1.psSection` for a concrete girder's outline; the engineer chose to remove it anyway, consistent with NOMCT (2026-11-25, no MCT output): the MCT Generator falls back to its own library outline.
+- **Where (before → after):**
+  - `ui/handoffs.js` `card()`: the row `${btn('secSend', 'Send section properties to LL &amp; DL', …)}${btn('secExport', 'Export (JSON)', …)}` removed; `function secSend(ctx, exp)` (wrote `bridgeSuite.v1.psSection` and `.updatedAt`, recorded `P.handoffs.sent.psSection`) removed; the click map `secSend: c => secSend(c, false), secExport: c => secSend(c, true),` removed; `WATCH` without 'psSection'; the stale banner's `run` map without `psSection`; the storage-event regex without `psSection`; header comments.
+  - `engine/hostale.js`: `CH.psSection` and 'psSection' in `OUT_IDS` removed; `cellSig` without its psSection branch. A record `P.handoffs.sent.psSection` saved before is kept in the project as it is and no longer shown (as NOMCT did for `capacity`).
+  - `engine/handoffs.js`: `psSection(inp, R, now)` kept (not called by the page; the old app's payload, compared by tests/engine/psbridge-handoffs.test.mjs); its header note says so.
+  - Display text: `engine/worked.js` (the J notes: "it is sent with the section properties (psSection) to LL & DL" removed), `ui/section.js` (the weak-axis note's sentence on the section hand-off removed; the topic's ref "sent with the section properties to LL & DL" → "bare girder; no check uses them").
+- **Saved data (§5):** the keys `bridgeSuite.v1.psSection` / `.updatedAt` are not written, read or deleted by this app any more (a payload already in a browser stays for the MCT Generator); the project record `P.handoffs.sent.psSection` is kept untouched. No key or format changed.
+- **Governing provision:** none (no value, formula or reference of a check).
+- **Check:** `tests/engine/psbridge-nomct.test.mjs` (no CH.psSection, no button), `psbridge-hostale.test.mjs` (the girder-hand-off stale check on lldfGeom; cellSig('psSection') null), `psbridge-handoffs.test.mjs` and `psbridge-gsection.test.mjs` unchanged and passing; smokes `ps-bridge-handoffs` (no secSend, psSection not written), `ps-bridge-demands` (no secSend), `ps-bridge-hostale` (steps 2–6 on the geometry send, which uses the same banner mechanism).
+- **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: tests/ps-bridge-skeleton-hdc (SKHDC) — tests/smoke/ps-bridge-skeleton.mjs: the "From the old app" Flexure check accounts for HDC (#1724) (test only; no app or engine change)
+- **Problem:** since #1724 (HDC: DC1 carries the average haunch t̄_h = max(t_h + Δ_deck/3, t_h), two passes; CLAUDE.md §4, approved and merged) the check "Flexure tab of the imported design = the old inputs computed" failed: the tab shows the app's result (with HDC), the smoke compared it with `computeAll(OLD)` (the moved engine alone, without HDC). 27 of 113 shown values differed (flexGov.Mu, MuMid, checks 8 and 9, fcpe, Mcr, minMr, the flexFull rows).
+- **How the cause was confirmed:** a probe repeating the smoke's import (AASHTO Type IV, 85 ft, 4 girders at 8.5 ft, skew 10°, t_h = 2 in) on origin/main 6a11c8e3:
+  - app as on main: shown vs `computeAll(OLD)` 27 differ; shown vs `PSBHaunch.run(OLD, computeAll)` **0 of 113** differ.
+  - the same tree with HDC off (`engine/holddown.js` `compute = inp => compute7(inp)`, probe only, not committed): shown vs `computeAll(OLD)` **0 of 113** differ.
+  - so every difference is HDC's DC1 and nothing else.
+- **Hand check (midspan Mu):** HDC gives t̄_h = 2 + 2.8687/3 = 2.956 in (Δ_deck 2.886 → 2.869 in), b = 20 in, w_c = 0.150 kcf: w_h = 20 × 2.956 / 144 × 0.150 = 0.06159 klf (was 20 × 2 / 144 × 0.150 = 0.04167 klf); Δw_DC1 = 0.01992 klf. Strength I, γ_DC = 1.25: ΔM_u = 1.25 × 0.01992 × 85² / 8 = 22.5 kip-ft. Shown MuMid 5,681 vs 5,659 before (+22) ✓.
+- **Change (`tests/smoke/ps-bridge-skeleton.mjs`, block 3m):** anchor `const fv = await p.evaluate(OLD => {`.
+  - Before: `const R = computeAll(JSON.parse(JSON.stringify(OLD)))`
+  - After: `const R = window.PSBHaunch.run(JSON.parse(JSON.stringify(OLD)), i => computeAll(i))` (the app's HDC on the moved engine), with a comment. The comparison itself (every shown `data-ev` value exactly equal as formatted) is unchanged; no tolerance.
+- **Governing provision:** none changed (test only). HDC's own provision and approval: #1724's entry above.
+- **How verified:** `node tests/smoke/ps-bridge-skeleton.mjs` on the branch: all checks pass.
+- **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-mbe4-labels (MBE4L) — Rating: the engine's own rating cards, their worked steps, the rating inputs and the Report cite the MBE 4th Ed. (2026)   [labels only: no input, path, key, value or result changed]
+- **Problem:** the engine's own rating (φ_c φ_s, flexure, shear and Service III at the engine's governing sections, the entered vehicles) kept the old app's MBE labels, article numbers with no edition. The shear label `MBE 6A.5.6` is Minimum Reinforcement in the 4th Ed.; shear is 6A.5.8. The flexure label `MBE 6A.4` named only the whole Article (6A.4.2.1 rating equation; 6A.5.7 flexure of concrete). The Report's References and Basis said "article numbers as the old app".
+- **Checked in MBE 4th Ed. (2026):** Eq. 6A.4.2.1-1 (the rating equation), -2 (strength C), -3 (the 0.85 lower limit on φ_c φ_s), -4 (service C = f_R); Table 6A.4.2.2-1 (γ_DC 1.25, γ_DW 1.50, γ_LL 1.75 / 1.35 Strength I; prestressed Service III γ_DC = γ_DW = 1.00 with γ_LL from Table 6A.4.2.2-2); Table 6A.4.2.2-2 (γ_LL 1.0 with refined losses and the elastic gain, 0.8 otherwise: the engine's f_pe has no elastic gains, so 0.8 is the matching row); 6A.4.2.3 / Table 6A.4.2.3-1 (φ_c 1.00 / 0.95 / 0.85); 6A.4.2.4 / Table 6A.4.2.4-1 (φ_s); 6A.4.4 legal, 6A.4.5 permit; 6A.5.4.1 (prestressed: Strength I and Service III); 6A.5.7 flexure; 6A.5.8 shear.
+- **Where (before → after):**
+  - `engine/worked-hdr.js` `rating()`: `ref: 'MBE 6A.4'` → `ref: 'MBE 4th Ed. (2026) Art. 6A.4.2.1, 6A.5.7'`; `ref: 'MBE 6A.5.6'` (3×: phiVn, RFvInv, RFvOpr) → `ref: 'MBE 4th Ed. (2026) Art. 6A.5.8'`; `ref: 'MBE 6A.5.4.1'` (2×) → `ref: 'MBE 4th Ed. (2026) Art. 6A.5.4.1'`; `ref: 'MBE Eq. 6A.4.2.1-1'` / `-3` → `ref: 'MBE 4th Ed. (2026) Eq. 6A.4.2.1-1'` / `-3`; `ref: 'MBE 6A.4.4, 6A.4.5'` → `ref: 'MBE 4th Ed. (2026) Art. 6A.4.4, 6A.4.5'`; notes `(MBE 6A.4.2.4)` → `(MBE 4th Ed. Art. 6A.4.2.4)`, `(MBE Table 6A.4.2.2-1` → `(MBE 4th Ed. Table 6A.4.2.2-1`, `(MBE Tables 6A.4.2.3-1, 6A.4.2.4-1` → `(MBE 4th Ed. Tables …`; the Service III note `'MBE Table 6A.4.2.2-1 (Service III). Mandatory` → `'MBE 4th Ed. Table 6A.4.2.2-1 (Service III); γ_LL = 0.8 from Table 6A.4.2.2-2 (f_pe without the elastic gains). Mandatory`; header comment updated.
+  - `ui/rating.js` TOPICS refs: `'MBE 6A.4.2.3, 6A.4.2.4'`, `'MBE 6A.4 · Strength I'` → `'MBE 4th Ed. (2026) 6A.4.2.1, 6A.5.7 · Strength I'`, `'MBE 6A.5.6 · Strength I'` → `'MBE 4th Ed. (2026) 6A.5.8 · Strength I'`, `'MBE 6A.5.4.1'`, `'MBE 6A.4.4 / 6A.4.5'` (each with `4th Ed. (2026)`); card titles `(MBE 6A.4.2.3 / 6A.4.2.4)` and `(entered factored forces, MBE 6A.4.4 / 6A.4.5)` with `4th Ed.`; notes `MBE Eq.` / `MBE Table` / `MBE 6A.5.4.1, mandatory` with `4th Ed.`; the tab note "(article labels as the old app: the MBE 4th Ed. labels of those cards come in their own PR)" → "Every MBE citation is to the AASHTO MBE 4th Ed. (2026)."; worked-steps card "LRFR, MBE (article labels as the old app)" → "LRFR, AASHTO MBE 4th Ed. (2026)".
+  - `engine/rating-along.js` station shear C note: `φ_s = 1.0 (MBE 6A.4.2.4:` → `φ_s = 1.0 (MBE 4th Ed. Art. 6A.4.2.4:`.
+  - `engine/fields.js` Loads › "Load rating factors": `ref: 'MBE 6A.4.2.3, 6A.4.2.4'`, the φ_c / φ_s hints and the note: `MBE` → `MBE 4th Ed.` (Tables 6A.4.2.3-1, 6A.4.2.4-1; Eq. 6A.4.2.1-3). `ui/inputs.js` vehicles card ref, `ui/nomen.js` note: edition added.
+  - `report/builders.js`: §1 Basis and the Specification table "Load rating": `AASHTO Manual for Bridge Evaluation (MBE), 4th Ed. (2026), LRFR`; References "MBE" row: `AASHTO Manual for Bridge Evaluation, 4th Ed. (2026), LRFR (Section 6, Part A): <cited articles>` (the old-labels sentence removed; the cited list now reads 6A.4.2.1; 6A.4.2.2; 6A.4.2.4; 6A.5.3; 6A.5.4.1; 6A.5.7; 6A.5.8 for the default, was 6A.4; …; 6A.5.6; 6A.5.8); the rating assumption "its MBE citations are the article numbers the old app uses (…)" → "with the same MBE 4th Ed. citations"; the φ table and the load-factor table rows; the report code line `MBE 4th Ed. (2026) (LRFR load rating)`.
+  - `tests/engine/psbridge-rating-along.test.mjs`: the two note regexes `\(MBE 6A\.4\.2\.4` → `\(MBE 4th Ed\. Art\. 6A\.4\.2\.4`.
+  - `tests/engine/psbridge-report.test.mjs` (assumptions stated): `'MBE 4th Ed. labels of those cards'` → `'with the same MBE 4th Ed. citations'`.
+- **Saved data (§5):** none. **Governing provision:** AASHTO MBE 4th Ed. (2026), articles above; labels only.
+- **Check case (no value change):** every harness B design (19, `tests/engine/psbridge-tab-cases.mjs`), before (main) and after: `JSON.stringify(PSBHoldDown.compute(...))` identical; every worked step of every tab plus the rating-along governing steps, compared on (id, value, eq, sub, unit, label, ok): identical; the Report text and the Rating tab HTML: the same lines, the changed fragments are citations only. Default BT-72 by hand: RF_inv = (1.000 × 13,638.9 − 1.25 × 3,979.1 − 1.50 × 449.5)/(1.75 × 2,628.7) = 1.737, before and after; RF_v,inv = 1.635, RF_SIII = 1.430 before and after.
+- **Other copies:** none. **Open items:** the frozen engine's comments (`engine/pbd-library.js`, `engine/pbd-compute.js`) keep `MBE 6A.4.2.3 / 6A.4.2.4` (frozen; comments only, not shown).
+
+## 2026-12-01 — PR: claude/ps-pl-no-mult (PLM) — RIDOT's 1.2 design load multiplier on HL-93 only, not on the pedestrian load   [CALCULATION CHANGE §4: RIDOT girders with a sidewalk pedestrian load]
+- **Request:** engineer 2026-12-01 (item 3a, before the RIDOT two-case check): "RIDOT BDM 3.4.1.2's 1.2 Design Load Multiplier applies to HL-93 only (truck/tandem + lane), so PS RIDOT PL is no longer multiplied by 1.2 at Strength I and Service I/III, matching the steel app: 1.2 × (LL+IM) + PL." Resolves engine/pl.js's pending decision (PL-A, 2026-11-23: "m multiplies PL too … decision pending"). The BDM also gives no multiplier for the LL deflection or the design-check load rating: checked, the engine already has none there (pbd-compute.js: dLL from the HL-93 MLL; the rating's rateAt without mLL).
+- **Governing provisions:** RIDOT BDM (April 2026) 3.4.1.2 (the multiplier on HL-93); AASHTO LRFD 10th Ed. Art. 3.6.1.6 (PL with the vehicles), Table 3.4.1-1 (γ_LL on LL+IM and PL).
+- **Before:** the engine (frozen pbd-compute.js) multiplies its live-load term by mLL at every Strength I / Service I / III combination; pl.js adds PL into that term, so RIDOT girders took 1.2 (LL+IM+PL). **After:** 1.2 (LL+IM) + PL.
+- **Where:** `engine/pl.js`:
+  - new `MEDITS` (anchor, replacement, count) applied to the copy after `EDITS`: `mLL*Mll` (×4: s2Top, s3Bot, dkC, Mu of the grid) → `mLL*Mll-(mLL-1)*PL_.p.Mpos(x)`; `mLL*Mn)` (×3: s3TopN, s3BotN, s2BotN) → `mLL*Mn-(mLL-1)*PL_.p.Mneg(x))`; `mLL*VLLx(x)` (×2: V_u) → `…-(mLL-1)*PL_.p.Vx(x)`; `mLL*mllp`, `mLL*mlln` (×3 each: the continuous unit's Strength I / Service I / III), `mLL*vllp`, `mLL*vlln` (×2 each); `(mLL*r.Mll)` (fatigue's permanent part, which cancels the grid's Service III term) → `(mLL*r.Mll-(mLL-1)*PL_.p.Mpos(r.x))`; `1.75*(mLL*mll)+mrn)` (pier candidates) → `1.75*(mLL*mll-(mLL-1)*PL_.pierPL(q))+mrn)`; `1.75*(mLL*MLLn)+MrnPier` → `1.75*(mLL*MLLn-(mLL-1)*(pier?PL_.pierPL(pier):0))+MrnPier`; `+mLL*mll}` (positive moment connection) → `+mLL*mll-(mLL-1)*(mll>0?PL_.p.Mpos(x)/12:0)}`.
+  - `channels()` returns the pedestrian part of each channel `p = { Mpos, Mneg, Vpos, Vneg, Vx }` (simple: w x(L−x)/2·12, the shear parts; continuous: w × the influence-line areas; Vx the branch the full envelope takes) and `pierPL(q)`; `R.pl.part` / `R.pl.pierPL` (not enumerable: R's JSON as before); `mPart(R, kind, x)` for the steps (0 when m = 1 or no PL). `engine(f)` now copies its source function (cached per source).
+  - `engine/holddown.js`: the chain `compute2p = PL.run(compute2)`, `compute3 = UT.run(compute2p)` (before: UT inside PL): the UT copy is made first and the PL edits applied to it (MEDITS' short anchors stay inside engine/ut.js's wrappers; its whole-line anchors would not match after them). The two edit sets are disjoint: the same arithmetic.
+  - The worked steps show `m M_LL+IM + M_PL` (sub `1.20(M − M_PL) + M_PL`) where the owner multiplier is not 1 and the girder has a pedestrian load, with the note "m multiplies HL-93 (LL+IM) only, not the pedestrian load (RIDOT BDM 3.4.1.2; §ld.pl.MLLPL)": `engine/worked.js` (Analysis MuS, MsI, MsIII, VuS, pier.Mu), `engine/worked-strength.js` (Mu, pier.Mu, conn.M, Vu), `engine/worked-stress.js` (s2, s3, dk, pier.s3TopN, pier.s3BotN, pier.fBot); otherwise the steps' text and arithmetic as before. `pl.js` steps pl.MLLPL / pl.VLLPL notes.
+- **Check case (hand):** RIDOT, new project, 120 ft simple span, BT-72, G2, 75 psf on a 6 ft sidewalk: w_PL = 0.0675 klf, M_PL = 0.0675(120²)/8 = 121.5 kip-ft; M_LL+IM+PL at midspan = 2,748.09 kip-ft (HL-93 part 2,626.59). M_u before = 11,221.675 kip-ft; after = 11,221.675 − 1.75(1.2 − 1)(121.5) = 11,221.675 − 42.525 = **11,179.150 kip-ft**; flexure ratio 0.8228 → 0.8197 (φM_n 13,638.9 kip-ft).
+- **Before / after (results of every girder type × line):** 669 designs (the 19 harness B designs, 638 imported old designs, 12 synthetic: AASHTO / RIDOT / MassDOT × simple / two-span continuous × with / without utilities, each with a 75 psf sidewalk): **identical** for every design but the RIDOT ones with a pedestrian load (AASHTO / MassDOT with UT + PL: the same values, R's keys in another order after the chain swap); RIDOT + PL: 7–11 check ratios per girder change (Service I compression, Service III tension, deck, flexure, shear, pier), all lower; **one verdict flips**: RIDOT simple span with a noncomposite utility, interior lines, shear 1.0079 FAIL → 0.9977 pass. No old or harness B design has a pedestrian load, so none changes.
+- **Saved data (§5):** none.
+- **Tests:** new `tests/engine/psbridge-plm.test.mjs` (4); `psbridge-ut.test.mjs`: the copy of both made in the new order (PL on top of UT).
+
+## 2026-12-01 — PR: claude/ps-shearsp-plm-anchor (SHSP-PLM) — tests/engine/psbridge-shearsp.test.mjs: the copy chain in the app's order after #1777 (tests only)
+- **Problem:** on main, after #1728 (SH-SP, f76781f6) and #1777 (PLM, 910a885b) merged, `psbridge-shearsp.test.mjs` failed "with the copies of engine/pl.js and engine/ut.js …": `PSBUT: the engine text has 0 matches of an edit anchor (expected 1): Mu:eta*(1.25*(Mg+Mdk+Mdc2(x))+1.5*Mdw(x)+1.75*(mLL*Mll)+mrp)`. The test built UT's copy on PL's copy (`W.PSBUT.engine(fPL)`), the order before #1777. #1777 reversed it in `PSBHoldDown.compute` (PSBUT.run outside PSBPL.run: the UT copy is made first and pl.js edits it) and changed PL's text, so UT's whole-line anchor is no longer in PL's copy. #1728 was tested before #1777 merged.
+- **Runtime check (the app is right; no app code change):** in the app, PSBShearSp.run (compute0) sits inside both, so its copy is made of PL's copy of UT's copy. Each SH-SP edit anchor must be found exactly once or the copy throws, and no SH-SP anchor contains a PLM term (`mLL X − (mLL − 1) X_PL`), so SH-SP cannot drop #1777's change. `psbridge-plm.test.mjs`, which loads the app's whole engine list (shear-sp.js included), still gives the hand-check M_u = 11,179.150 kip-ft (RIDOT, 1.2 on HL-93 only).
+- **Change (`tests/engine/psbridge-shearsp.test.mjs`):**
+  - Anchor `const fUT = W.PSBUT.engine(fPL); assert.equal(typeof SP.engine(fUT), 'function');` → `const fUP = W.PSBPL.engine(W.PSBUT.engine(W.computeAll)); assert.equal(typeof SP.engine(fUP), 'function');` (the app's order), with a comment.
+  - New test "PLM (#1777) kept under this copy": the PLM test's RIDOT bridge (6 ft sidewalk, PL 75 psf, a 0.10 klf utility, line G2) computed with and without engine/shear-sp.js: M_u at midspan, M_u at every grid station and the Flexure / Service III tension ratios identical; the spacing check only with SH-SP.
+- **Governing provision:** none changed (test only; #1777's AASHTO / RIDOT BDM 3.4.1.2 rule and #1728's 5.7.2.5 / 5.7.2.6 / Eq. 5.7.3.4.2-2 as merged).
+- **How verified:** `node tests/engine/run.mjs psbridge-plm psbridge-pl psbridge-ut.test.mjs psbridge-shearsp`: 27 passed, 0 failed; `node tests/check-syntax.mjs`: pass.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-ad-debond (PR #1747) (ADFIX) — Auto design: a check it cannot change names the input to revise, linked (display only); the MassDOT smoke's stirrups (tests only)
+- **Problem:** after #1728 (SH-SP: the stirrup spacing counts in the verdict) the smoke's MassDOT case 4e (S36-18, 18 in deep, 40 ft, the default stirrups 0.40 in² at 18 in between the end zones) has no design: s = 18 in > s_max,gov 15.14–15.87 in (5.7.2.6, d_v ≈ 19.8 in; ratio 1.189, NG at x = 10–30 ft), and auto design does not change stirrups. The result is right; the reason did not say what to do.
+- **Change (display only):**
+  - `engine/autodesign.js`, the straight search (anchor `no straight pattern passes at N =`): before `… ${rel.join(', ')} fails and is not changed by more strands or debonding`; after `… ${rel.join(', ')} fails and is not changed by auto design`, and `res.fixIn = rel`.
+  - `ui/autodesign.js`: new `fixTxt(L)` after `tabName`; the "none" cell adds it: the stirrup spacing → ": revise the stirrup input on the Shear tab", "Shear tab" a link to the worked check (`#st-sh.spr`, Shear tab); any other such check → ": revise the input that sets <check>" linked to its step.
+  - Before: "none: no straight pattern passes at N = 8: Stirrup spacing (5.7.2.5, 5.7.2.6) fails and is not changed by more strands or debonding".
+  - After: "none: no straight pattern passes at N = 8: Stirrup spacing (5.7.2.5, 5.7.2.6) fails and is not changed by auto design: revise the stirrup input on the Shear tab" (§ sh.spr).
+- **Change (tests only):** `tests/smoke/ps-bridge-autodesign.mjs` 4e: `P.base.opt.sInt = 12` (within s_max; 12 / 9 / 6 in give 0.79 / 0.60 / 0.40), so it still tests MassDOT 3.7.2.2 (proposes 8 straight, 2 debonded); new 4f: the same beam at 18 in: the "none" row above and its link `#st-sh.spr` on the Shear tab.
+- **Governing provision:** none changed (display; the checks are #1728's AASHTO LRFD 10th Ed. 5.7.2.5 / 5.7.2.6 as merged). **Saved data:** none.
+- **How verified:** `node tests/engine/run.mjs psbridge-autodesign` 19 passed; smoke ps-bridge-autodesign 12 checks ok, 0 console errors; check-syntax pass.
+- **Other copies:** the stacked branches built on this one (#1748, #1761 and the ps-ad-* extras) carry case 4e and take this fix when they are re-merged.
+
+## 2026-12-01 — PR: claude/ps-lldf-lever (LV-3) — Live-load distribution: the lever rule for I-girders / bulb tees (type k) with N_b = 3 or S > 16 ft, as lldf.html (shared/lldf.js) (engine/lldf-lever.js)   [CALCULATION CHANGE, §4]
+- **Request (engineer, 2026-12-01):** "Also fix the PS app LLDF mismatch (N_b=3 interior shear; S>16 ft lever rule) in a PS app PR." Found by the LLDF audit comparing this app with lldf.html (shared/lldf.js `SharedLLDF.computeBridge`): N_b = 3 interior shear 0.8839 (equation) here vs 0.8889 (lever rule) there; S > 16 ft: the equations extrapolated here vs the lever rule there.
+- **Governing provisions (AASHTO LRFD 10th Ed., 2024; cited, not copied):** Art. 4.6.2.2.1 (spacing beyond the range of applicability of the tables of 4.6.2.2.2 / 4.6.2.2.3: the live load on each beam is the reaction of the loaded lanes by the lever rule; Fig. C4.6.2.2.1-1, three girders: the notional hinge over the middle girder); Table 4.6.2.2.2b-1 type (k), N_b = 3: the lesser of the equation and the lever rule (interior moment); Table 4.6.2.2.3a-1 type (k), N_b = 3: lever rule, one lane and two or more lanes (interior shear); Table 4.6.2.2.2d-1, N_b = 3: two or more lanes the lesser of e g_interior and the lever rule (exterior moment); Table 4.6.2.2.3b-1, N_b = 3: two or more lanes the lever rule (exterior shear); Table 3.6.1.1.2-1 (m with the lever rule); Art. 3.6.1.1.1 (N_L, lane width). Note: for type (k) the tables have no "S > 16.0 ft: lever rule" row (only the spread box rows have "S > 18.0: use lever rule"); the S > 16 ft rule is Art. 4.6.2.2.1's paragraph on spacing beyond the range.
+- **Problem:** the frozen engine (`engine/pbd-lldf-flexure.js distFactors`) uses the type (k) equations for every N_b and S. N_b = 3: interior shear by the equation (0.8839 instead of the lever rule's 0.8889 for 3 @ 9 ft: unconservative); the moment "lesser of" not applied (conservative or equal). S > 16 ft: equations extrapolated; the interior lever rule is much larger (5 @ 17 ft: g_M 1.1210 → 1.4118: the old value was unconservative); the exterior e g_interior term rode on the extrapolated equation (5 @ 17 ft: 1.1711 → 1.1176, LESS conservative now: the lever rule replaces it, as lldf.html and Art. 4.6.2.2.1; the one-lane lever rule and the rigid section 4.6.2.2.2d still apply).
+- **Where (the moved engine `engine/pbd-*.js` is NOT changed):**
+  - `engine/lldf-lever.js` (new, `window.PSBLldfLever`; the whole file is the addition): `forInputs(P, g, o, lineS, deOf)`, `adjust(df, inp, g, cp)`, `run(inp, inner)`, `label(R)`, `steps(add, inp, R, h)` (ids `ld.lv.*`). The lever rule is shared/lldf.js's (`geometry`, `leverConfig`, `leverMulti`, `memberSpacing`, `steps.withC`), called, not copied: the truck train (6 ft wheel lines, 4 ft between adjacent trucks, wheels ≥ 2 ft from each traffic face) slides across the clear roadway; one lane m = 1.2; two or more lanes the governing N = 2 … N_L with its m.
+    - interior (`df.ext` false): N_b = 3: `m1 = min(m1, lever1)`, `m2 = min(m2, lever2)`, `v1 = lever1`, `v2 = lever2`; S > 16: `m1 = v1 = lever1`, `m2 = v2 = lever2`; `dfmRaw = max(m1, m2)`, `dfvRaw = max(v1, v2)`, `dfm = dfmRaw·skM`, `dfv = dfvRaw·skV`; the equations' values kept in `df.lv.eq`. `df.m1` (the engine's interior fatigue factor m1 / 1.2) is the value used, as lldf.html's fatM.
+    - exterior: `tM = min(eM·m2, lever2)` (N_b = 3) or `lever2` (S > 16); `tV = lever2`; `dfmRaw = max(tM, lever, rigid)`, `dfvRaw = max(tV, lever, rigid)` (before: `max(eM·m2, lever, rigid)`, `max(eV·v2, lever, rigid)`).
+    - A lane count whose trucks do not fit: N_b = 3 keeps the equation for that term (lldf.html's rule); S > 16 takes 0 for it.
+    - Not changed: NEXT (types i / j; `df.isNext`), box beams and deck slabs (types f / g, `engine/lldf-fg.js`), entered factors and imported live load (the engine does not use the computed factor for them).
+  - `engine/design.js` `one()`, anchor `const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;`, added after it: `const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;` → `inputs.lever = { Nb, spacings, OL, OR, rL, rR, j, jInt }` ONLY when N_b = 3, or this line's S > 16 ft, or (exterior, LL-O "exterior not less than interior" on) the largest interior spacing > 16 ft. r = overhang − d_e (deOf, PS-20; a project without the cross-section's barriers: the line's entered d_e on both sides).
+  - `engine/holddown.js`, anchor `const compute0 = inp =>`. Before: `const compute0 = inp => apply(inp, relT(inp, window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp)));`. After: `const engineFG = inp => (window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp)); const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, engineFG) : engineFG(inp)); const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));` (the lever wrapper innermost: lldf-fg, rigid.js and lldf-opt.js wrap it). After merging NX-1 (#1726, which made `compute0` call `PSBLldfNext.run(inp, engineFG)`): `const engineNX = inp => (window.PSBLldfNext ? window.PSBLldfNext.run(inp, engineFG) : engineFG(inp)); const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, engineNX) : engineNX(inp)); const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));` — the lever wrapper is set first, so it stays innermost (directly on the engine's distFactors), below lldf-next, lldf-fg, rigid.js and lldf-opt.js; it skips NEXT (`isNext`), box and slab girders, so the NX-1 per-stem factors are unchanged. After merging SH-SP (#1728; `core` = NX-1 over engineFG, `PSBShearSp.run(inp, core)` swapping computeAll): `const coreSP = inp => (window.PSBShearSp ? window.PSBShearSp.run(inp, core) : core(inp)); const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp)); const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));` — every wrapper of main kept, the lever one still innermost on distFactors.
+  - `engine/rigid.js` `adjust()`, anchor `const dfmRaw = Math.max(df.eM * df.m2, df.lever, r.R)`. Before: `const dfmRaw = Math.max(df.eM * df.m2, df.lever, r.R), dfvRaw = Math.max(df.eV * df.v2, df.lever, r.R);`. After: `const tM = df.lv ? df.lv.tM : df.eM * df.m2, tV = df.lv ? df.lv.tV : df.eV * df.v2; const dfmRaw = Math.max(tM, df.lever, r.R), dfvRaw = Math.max(tV, df.lever, r.R);` (no `df.lv`: identical).
+  - `engine/lldf-opt.js` `adjust()`: `info.int.lv` (the rule's name when the interior comparison took it); `steps()`: the four "at S_int" equation steps are skipped when `i.lv` (their values are the lever rule's), the step `lo.gMi` notes it.
+  - `engine/worked.js` `loads()`: anchor `const kgTxt =`: `const E = df.lv && df.lv.eq ? df.lv.eq : df;` and the steps g_M1 … g_V2 show `E.m1` … `E.v2` (the equations); `PSBLldfLever.steps` before the steps g_M / g_V; with `df.lv` the steps `dfmRaw` / `dfvRaw` take `\max(g_{M1,used}, g_{M2,used})` (interior) or `\max(g_{M2,ext}, g_{lever}, R)` (exterior).
+  - `engine/applicability.js` (AP-B), the N_b item's note: with `df.lv` it says the N_b = 3 rules are applied; the item is still tested (AP-B-D4 unchanged: N_b = 3 and S > 16 ft remain FAIL items; see LV-3-D1).
+  - `ui/loads.js` every-line table, method column: "; lever rule (N_b = 3)" / "(S > 16 ft)".
+  - `index.html`: scripts `'../../shared/lldf.js'` and `'engine/lldf-lever.js'` after `engine/rigid.js`. `shared/README.md`: the PS app added to the loaders of `lldf.js` (shared/lldf.js itself not changed).
+- **Saved data (§5):** none (no key, no project field; `inputs.lever` is built from the cross-section on each run).
+- **Check cases (made-up bridges, a new project: PCI BT-72, t_s 8 in, traffic faces 1.5 ft in from the deck edges; every value = shared/lldf.js computeBridge of the same bridge):**
+  - **N_b = 3, 3 @ 9 ft, L 90 ft, overhangs 3 ft** (girders at 3, 12, 21 ft from the left deck edge; roadway 21 ft → N_L = 2, 10.5 ft lanes). Interior G2, one truck: a wheel on G2 (c = 1), the other 6 ft away (c = 1 − 6/9): R = 0.5(1 + 0.3333) = 0.6667, g = 1.2 R = **0.8000**. Two trucks (4 ft apart): wheels at s, s+6, s+10, s+16 (3.5 ≤ s ≤ 4.5): c = (s−3)/9 + (s+3)/9 + (11−s)/9 + (5−s)/9 = 16/9, R = 0.8889, m 1.0: **0.8889**. Shear: g_V = max(0.8000, 0.8889) = **0.8889** (before 0.2 + 9/12 − (9/35)² = 0.8839). Moment: max(min(g_M1, 0.8000), min(g_M2 = 0.7772, 0.8889)) = **0.7772** (unchanged). V_LL+IM 101.32 → **101.89 kip**; Shear ratio 0.512 → **0.514**; DF_M, M_LL, flexure, fatigue unchanged. Exterior G1: DF_M = DF_V = **0.7667** both (the rigid section governs, one lane: 1.2(1/3 + 9 × 5.5 / 162) = 0.7667; the two-lane term min(e_M g_M2 = 0.7265, lever 0.6111) = 0.6111 now, was 0.7265 (e_V g_V2 0.6629 → 0.6111): neither governs, so unchanged).
+  - **N_b = 3, skew 35°:** interior DF_V 0.9653 → **0.9708** (= 1.0921 × 0.8889), V_LL 110.66 → 111.28 kip, shear ratio 0.541 → 0.543; exterior unchanged (0.7163 / 0.8373).
+  - **S = 17 ft, 5 @ 17 ft, L 130 ft, overhangs 4 ft** (girders at 4, 21, 38, 55, 72 ft; roadway 73 ft → N_L = 6). Interior G2: one truck c = 1 + 11/17 → g = 1.2(0.5)(28/17) = **0.9882**; two trucks, a wheel 6 ft left of G2: c = 11/17 + 1 + 13/17 + 7/17 = 48/17, R = 24/17, m 1.0 → **1.4118** (three trucks 0.85 × 28/17 = 1.4000, less). DF_M 1.1210 → **1.4118**, DF_V 1.3807 → **1.4118**, fatigue 0.5921 → **0.8235** (= 0.9882 / 1.2), M_LL 4586.8 → 5776.7 kip-ft, V_LL 180.17 → 184.21 kip; flexure ratio 1.186 → 1.333, shear 2.287 → 2.637, fatigue 0.581 → 0.783. Exterior G1 (d_e = 2.5 ft): one truck, wheels 3.5 and 9.5 ft: c = 17.5/17 + 11.5/17 → 1.2(0.5)(29/17) = 1.0235; two trucks add 13.5, 19.5: c = 7.5/17 + 1.5/17 → R = 0.5(38/17) = **1.1176**. Before: e_M g_M2 = (0.77 + 2.5/9.1)(1.1210) = 1.1711, e_V g_V2 = 0.85 × 1.3807 = 1.1736. DF_M 1.1711 → **1.1176**, DF_V 1.1736 → **1.1176** (less conservative), M_LL 4791.9 → 4573.2, V_LL 153.14 → 145.84; flexure 1.145 → 1.117, shear 1.847 → 1.734.
+  - **N_b = 3 and S = 17 ft (3 @ 17 ft, L 130):** interior as S = 17 (1.4118 both); exterior DF_M 1.1711 → **1.1667**, DF_V 1.1736 → **1.1667** (the rigid section governs, 2 lanes: 2/3 + 17 × 17 / 578 = 1.1667).
+  - **In range (unchanged):** 5 @ 9 ft, L 100: interior 0.7554 / 0.8839, exterior 0.7778 / 0.7778 (audit case 0.7614 / 0.8839 / 0.7778 with t_h 2 in).
+- **Built-in and recorded designs:** none has N_b = 3 or S > 16 ft (N_b 5, 6 or 10; S ≤ 10 ft). Engine result hashes (`PSBHoldDown.compute`, every girder type × line, sha-256 of the whole result) of the 60 built-in / harness B / recorded designs (68 cells), main 5b060f7a (with NX-1) vs this branch (and before at 16e0c159, eacb9f92): **all identical**.
+- **How verified:** `tests/engine/psbridge-lldf-lever.test.mjs` (new): in-range bridges, unequal bays, skew, LL-O on, box beam and NEXT with N_b = 3 = the app without lldf-lever.js (byte-identical results, no `inputs.lever`); N_b = 3 / S = 17 ft / both / unequal bays / skew: every line's DF_M, DF_V (and the fatigue factor without skew) = shared/lldf.js computeBridge to 1e-12; the hand checks above; PS-19 unequal bays keeps the lever-rule term; LL-O compares with it; the steps reproduce the values. `tests/smoke/ps-bridge-lldflever.mjs` (new): in the page, the factors = SharedLLDF, the steps on the Loads & LLDF tab and the Report, psb2.* keys only, 0 console errors. `psbridge-model.test.mjs`: the script list. Smokes ps-bridge-lldfopt, -applic, -tables, -subloads pass.
+- **Other copies:** none (the lever rule is shared/lldf.js's).
+- **Open items / decisions (pending engineer review):**
+  - **LV-3-D1.** AP-B (#1666, AP-B-D4) still FAILs N_b = 3 ("the engine does not compute the lever rule") and S > 16 ft. With the lever rule applied, the tables permit N_b = 3, and Art. 4.6.2.2.1 the lever rule for S > 16 ft. Kept as a FAIL here (as the Steel Bridge app's range check); the note now says the rule is applied. Engineer: drop those two items from the FAIL when the lever rule is used?
+  - **LV-3-D2.** S > 16 ft, exterior: the two-or-more-lanes e g_interior term is replaced by the lever rule (as lldf.html); this lowers the exterior factor in the 5 @ 17 ft case (1.1711 → 1.1176). The rigid section (4.6.2.2.2d) and the one-lane lever rule still apply.
+  - **LV-3-D3.** The lever rule uses the bridge's real geometry (bays, overhangs, traffic faces, N_L from the clear roadway, lanes of 3.6.1.1.1). The engine's rigid section still uses the entered N_L ("Design lanes N_L (rigid cross-section check)") and the e factors the unclamped d_e (lldf.html clamps d_e ≥ −1.0 ft); neither is changed here (both pre-existing; outside N_b = 3 / S > 16 too).
+  - **LV-3-D4.** NEXT beams are not changed: NX-1 (#1726, merged before this PR) gives NEXT F per-stem type (k) factors in its own wrapper (`engine/lldf-next.js`), whose N_b is the stem count (2 per beam, so never 3); whether its exterior-stem lever rule or the per-stem S > 16 ft case should follow LV-3 is not addressed here.
+
+## 2026-12-01 — PR: claude/ps-row-spacing (RSP) — input check: strands of different rows closer than the AASHTO minimum spacing   [input check only; no computed value changes for valid inputs]
+- **Request:** engineer 2026-12-01: "an input error on every shape for rows closer than the AASHTO minimum strand spacing" (found with NXW: two rows at one height, or 1 in apart, were drawn on top of each other and passed the input check on every shape).
+- **Governing provision (checked in the AASHTO LRFD 10th Ed. PDF; cited, not copied):** Art. 5.9.4.1 (the 10th Ed. number; the request named 5.10.3.3.1, an older edition's): at each end of the member, within the transfer length, the distance between pretensioning strands (debonded included) not less than the centre-to-centre values of Table 5.9.4.1-1 (Grade 270: 2.00 in for 0.7, 0.62, 0.6, 0.5625 in strand; 1.75 in for 0.5, 0.4375 in and 0.5 special; 1.50 in for 0.375 in), nor a clear distance of 1.33 × the maximum aggregate size; strands may be bundled in a vertical plane only at and between the hold-down points.
+- **Where:** `engine/inputcheck.js`: new `spacingOf(b, L, S, E)` (anchor `/* spacingOf(b, L, S, E): RSP`), called in `collect` after `fitOf`; `MIN_SP = { '0.5 in': 1.75, '0.6 in': 2.0, '0.7 in': 2.0 }` exported. At the girder end, on the drawn positions (`PSBStrandGfx.xy` with the draped strands about y_end): every pair of strands of two different straight rows closer than the minimum → one error per pair of rows on the upper row's y ("Straight strand rows, rows i and j (y = … and … in): strands d in apart centre to centre (at x = … and … in), less than s in; …"); each straight row closer than the minimum to a draped strand → an error on `base.harp.yEnd`. Strands of one row are on the 2 in grid (a NEXT row wider than its stems: NXW, #1773). Not checked: the aggregate clear distance (no aggregate size input); a Custom shape (as the fit check); a design whose rows have their own input errors.
+- **Before:** no spacing rule. **After:** the rule above.
+- **Check cases (hand):** BT-72 0.6 in strand, rows 6 @ 2.5 and 6 @ 3.5 in: 1.00 in < 2.00 → error; 6 @ 2.5 and 5 @ 3.5 in: x offset 1 in, √(1 + 1) = 1.41 in < 2.00 → error; 6 @ 2.5 and 6 @ 4.5 in: 2.00 → passes. 0.5 in strand rows 2 and 3.75 in: 1.75 → passes; 2 and 3.5 in: 1.50 < 1.75 → error. BT-72, 8 draped about y_end = 10 in (2 a row at 7, 9, 11, 13 in) and a row at 6 in: 1.00 in → error on y_end.
+- **Designs newly flagged (input errors main vs this branch, 677 harness A cases + 19 tab designs, imported as the page does):** 1, seeded `seed270` (AASHTO Type I, draped about y_end = 10 in, 1.00 in from the 6 in row), which already had another input error; no recorded or tab design; no error removed.
+- **Effect elsewhere:** the auto design and the strand editor read the input check's strand errors (`base.rows…` / `base.harp…`), so they also avoid such patterns (their rows are on the 2 in grid, so only a draped end position next to a row could change); no computed value of a design changes.
+- **Saved data (§5):** none. **Tests:** new `tests/engine/psbridge-rsp.test.mjs` (4).
+- **Smoke updated:** `tests/smoke/ps-bridge-ez-noint.mjs` (CI timed out waiting for the results: the new rule flagged its MassDOT NEDBT 48 design, 12 draped strands about y_end = 12 in, the lowest pair at 7 in, 1.00 in from the 6 in row): y_end 12 → 13 in (2.00 in apart); its assertions unchanged (the release-tension topic still NG: the bonded-steel check 5.246, was 5.665).
+
+
+
+
+## 2026-12-01 — PR: claude/ps-an-includes (INCL) — Analysis tab: an "Includes:" line under each table and graph   [display only]
+- **Request (engineer, 2026-12-01):** "The analysis tab of the two bridge apps should clearly show what factors are being included in each table and graph. Lldf, impact, owner specific, multiple presence, etc."
+- **Where:**
+  - `ui/analysis.js`: new `incl(ctx, key)` before `const midOf = R =>` (anchor `/* INCL (2026-12-01`), exported on `window.PSBUiAnalysis`. Keys and places: `gfx` (the envelopes graphic: its card written here in place of `K().gcard('Analysis graphic: envelopes along the girder', 'gfx_an')`, the same markup plus the line before the slot), `elev` (the girder elevation: in its figure caption, `cap: incl(ctx, 'elev')… + '<p class="vk-cap">Entered on…'`), `used` (Loads and factors used), `fe` (Force effects along the girder), `sel` (At the selected station), `cont` (Continuity for composite loads), `imp` (Imported demands), `rx` (Reactions): each first in its card body.
+  - `report/builders.js` `tabSec`: before `gTop = C.top.filter(i => i.type === 'figure')`, `nTop = … !== 'figure'`; after, an "Includes:" note of the top level goes with the figures (above them) when there are figures, and is left out otherwise.
+- **What each line reads (live, nothing hard-coded except the engine's own IM 1.33):** `R.dfm`, `R.dfv` (data-ev, recorded as every value of the tab), `R.df` (ext, the governing method by `dfmRaw` = lever / rigid / e × interior, `skM`, `skV`), `inp.loads.dfAuto`, `llAuto`, `R.own.eta`, `R.own.mLL`, `R.pl.w`, `R.ut.wUT`, `wUF`, `R.fe` (continuous unit, 90 % two-truck case), `R.useExt`, `inp.opt.gLLs3`. Links (§6): `ld.dfm`, `ld.dfv`, `ld.eta`, `ld.mLL`, `ld.pl.w`, `ld.ut.*`, `ld.xfp`, `ld.xfv` (Loads & LLDF tab; "see §" in the Report through report/fromtab.js).
+- **Problem:** presentation only; no value, ratio, status or check changes. **Saved data (§5):** none. **Governing provision:** none changed.
+- **Check case (default design, BT-72 interior, simple span):** Force effects line: "… DF_M = 0.7191 lanes per girder: interior equations (4.6.2.2.2b / 4.6.2.2.3a), multiple presence built into them, no skew factor; shears: the support value, linear along the span …, DF_V = 0.8839 …; no pedestrian load. M_u, V_u = Strength I, factored: η(1.25 DC + 1.50 DW + 1.75 m LL+IM); η = 1.0000 (AASHTO); m = 1.00."
+- **How verified:** `tests/engine/psbridge-an-includes.test.mjs` (20 designs), `tests/smoke/ps-bridge-an-includes.mjs`; hashes of R and of the report text without the "Includes:" lines, main vs branch (PR body): identical.
+- **Other copies:** the Steel Bridge app's lines (apps/steel-bridge/ui/analysis.js `incl`, PR claude/sb-an-includes).
+- **Open items (not changed, CLAUDE.md §4; reported):** INCL-1: the force effects table's "M_u −" and "V_u −" are η(1.25 DC + 1.50 DW + 1.75 m LL−): the permanent loads keep γ_p max (1.25 / 1.50) on the minimum branch, so where DC is positive and the live load negative (spans made continuous, near the pier) it is not the minimum Strength I effect of Table 3.4.1-2 (γ_p min 0.90 / 0.65). The pier check (`cont.MuN`) takes DC2 and DW only, so no check uses these columns; the frozen engine computes them (`pbd-compute.js` diagrams). INCL-2: on a simple span V_LL± is the support value × (1 − x/L), a linear line, not the moving-load shear envelope (the shear checks take `VLLx`, symmetric). Both for the engineer's decision.

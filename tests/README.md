@@ -6,6 +6,25 @@ The tools stay single, self-contained HTML files with no build step and no npm (
 
 **Only the affected tests (2026-11-26):** `node tests/engine/affected.mjs [<git range>]` (default `origin/main...HEAD`) prints the engine test files a branch's changes affect, worked out from what each test file actually loads (its `loadShared` / `path.join` paths and its local helper modules), not from file names. For a PR that touches one app only, the pre-merge full run is `node tests/engine/run.mjs $(node tests/engine/affected.mjs)`. A change to shared code (`shared/**`), to `tests/engine/harness.mjs` / `run.mjs` / `affected.mjs`, to `tests/libs/**`, or to any path it cannot place prints every file, so it runs everything (CLAUDE.md §3). `--why` lists on stderr how each changed path was mapped. A full file name given to `run.mjs` (ending `.test.mjs`) now runs that file only (`legacy.test.mjs` no longer also runs `psbridge-legacy.test.mjs`); a name fragment still matches every file containing it. The mapping rules are in the header of `tests/engine/affected.mjs`. Browser smokes are not covered: run the changed tool's smokes as before.
 
+**Narrower: recorded loads (2026-12-01):** `tests/engine/loads-map.json` lists, per test file, the repository files and folders it actually read in a full run (each file run alone with `tests/engine/loads-hook.mjs` preloaded, which records every `node:fs` read). `affected.mjs` uses it: a changed file under `apps/`, a root page, `archive/**`, `tests/projects/**` or any other path outside `tests/engine` that the map knows selects only the test files that read it (or read its folder), e.g. a change to `apps/steel-bridge/engine/lga.js` alone selects 13 files instead of 127. Kept wide (the rules above): a test file whose entry is missing or stale (the test or one of its helper modules changed since it was recorded: a hash in the entry), a test that starts other processes (13 files), and a path the map does not know (a file added since); `shared/**`, `harness.mjs`, `run.mjs`, `affected.mjs`, `test-deps.mjs` and `tests/libs/**` still run everything. The CLI is unchanged. Re-record after adding or changing test files: `node tests/engine/record-test-loads.mjs` (every file, as long as a full run; `JOBS=2` processes at once; `RESUME=1` continues a stopped recording) or `node tests/engine/record-test-loads.mjs <name fragments>` (those files only), and commit `loads-map.json`. Run it in a test slot (it is a full run). Known limit: a test that starts reading an existing file without its own source changing (e.g. a page that loads one more existing script) is missed until the map is re-recorded; the full pre-merge run still catches it.
+
+**Quick mode (2026-12-01):** `QUICK=1 node tests/engine/run.mjs ...` runs the heavy tests of the 10 slowest files in a smaller version (fewer lines, payloads, designs or candidates; the same assertions on them) or skips them with a line `skip <file> :: <test>  skipped (quick)`; the summary line then ends `, N skipped (quick)`. Without `QUICK` (full mode, the default) every test runs in full with every assertion, as before. Use quick mode while working on a branch; the pre-merge gated run is in full mode. Each test line now ends with its time in seconds, and a file whose import takes 1 s or more gets a `load <file> (… s)` line. A test chooses what quick mode does with `test(name, fn, { quick: 'skip' })` or `test(name, fn, { quick: smallerFn })` (`tests/engine/harness.mjs`); a file can also read `QUICK` from harness.mjs. What quick mode does per test:
+
+| File | Test | Quick mode |
+|---|---|---|
+| autodesign-joint | jointRun (Refine) | skipped |
+| autodesign-splices | Auto run: candidates on rule-abiding layouts | skipped |
+| autodesign | Every candidate passes every module on the full check | topN 1 (the best candidate; full: topN 2) |
+| autodesign | CTDOT: the splice bolt fit (DT10) | skipped |
+| autodesign-types | the run project works each line as the Summary does | Exterior on G5 and "Exterior alone differs" (full: also G1 and Interior on G4) |
+| autodesign-types | Refine for the Exterior type of a new project | skipped |
+| autodesign-vars | Auto finds a passing design on recorded projects | builtin_AASHTO only (full: also util_AASHTO) |
+| deflection-tab | every girder line, its own dead loads | lines G1 and G2 by the engine-call assertions (full: every line, the allLines overview and the report's camber table) |
+| analysis | the two payload parity tests | 3 payloads (gd_builtin28_AASHTO_G1, gd_util_AASHTO_G1, gd_xsA_RIDOT_G1; full: the 11 of the sample, SBD_AN_ALL=1 all 100) |
+| psbridge-autodesign | Auto design on the harness B designs | 4 designs, at least 1 with a candidate (full: all 19, at least 8) |
+| psbridge-summary | Report, PS-26 §2 Owner rules; Report links | skipped |
+| handoffs | superReactions with girder types | reactions compared with a full run on G1 and G2 (full: every line) |
+
 **Steel Bridge Design (2026-11-19, SBDA):** the old single-file app is archived as `archive/Steel Bridge Design (archived 2026-11-19).html`; the GirderDetail / Preliminary sizing / ST-Girder tests and scripts below read that file (constant `SBD_ARCHIVE_FILE` in `tests/engine/harness.mjs`, re-exported by `tests/lib.mjs`), and a git ref older than the archiving is read under its old name. `Steel Bridge Design.html` is now a redirect page to `apps/steel-bridge/index.html`.
 
 **PS Bridge switch-over comparison (2026-11-28):** `node tests/psbridge-oldnew.mjs [--out <json>] [--md <table>]` computes every harness A case and harness B design in the old app (its own engine from the pinned page) and in the new app (imported through "From the old app"), and places each difference on its cause; its output is the table of `docs/ps-bridge-comparison.md`.
@@ -56,9 +75,12 @@ node tests/compare.mjs --tool st --a a8bf5e7:stgirder.html --payload all      # 
 # Steel Bridge (apps/steel-bridge) Report tab: browser smoke test with print emulation (0 console errors, 0 KaTeX errors, links, print)
 node tests/smoke/steel-bridge-report.mjs
 
-# "Add bookmarks to a saved PDF…" on the Steel Bridge and PS Bridge Report tabs (shared/pdf-bookmarks.js): print, page.pdf(), the button's code on that PDF,
-# the outline checked with pdf.js (top level = the § sections, targets); worker refused on file:// -> main-thread fake worker. Node test: node tests/engine/run.mjs pdf-bookmarks
-node tests/smoke/pdf-bookmarks.mjs [--app steel|ps] [--keep <dir>]
+# "Save PDF" on the Steel Bridge and PS Bridge Report tabs (shared/report-pdf.js, 2026-11-30; in Print report's place there): no Print report,
+# CDNs refused -> red message with what to do in the sticky bar; the PDF written ("<project>-report.pdf"): outline = the § sections, Contents page
+# numbers, internal links, embedded fonts, every number of the report's text and figures in the PDF's text. Node test: node tests/engine/run.mjs report-pdf
+node tests/smoke/report-pdf.mjs [--app steel|ps] [--keep <dir>]
+# Print report unchanged in every other tool page that loads shared/report.js (and print: false / printLive() of the two bridge apps)
+node tests/smoke/report-print-default.mjs
 
 # Steel Bridge Report fixes (SBRF, 2026-11-25): a made-up 10-girder bridge with a mountable sidewalk and two girder types; the girder-type
 # bar on the screen and not printed, "Type: <label> on line G6", the b_eff note, bracketed substitutions, Z_r once; 0 console / KaTeX

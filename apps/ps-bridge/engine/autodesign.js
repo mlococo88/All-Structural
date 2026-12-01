@@ -658,7 +658,7 @@
         const r0 = yield* trial(rw, lv.fc, lv.fci, `straight: N ${Ns + nTop}, no debonding, ${lv.lab}`); if (ctx.stopped) break outer;
         if (r0.pass) { pat = { rows: rw, N: Ns + nTop, D: 0, lv }; break; }
         const rel = r0.fails.filter(n => !GROW.includes(n) && !RELEASE.includes(n));
-        if (rel.length) { res.why = `no straight pattern passes at N = ${Ns + nTop}: ${rel.join(', ')} fails and is not changed by more strands or debonding`; break; }
+        if (rel.length) { res.why = `no straight pattern passes at N = ${Ns + nTop}: ${rel.join(', ')} fails and is not changed by auto design`; res.fixIn = rel; break; }   // ADFIX (2026-12-01, display): the input to revise, named and linked by ui/autodesign.js (res.fixIn); before: "… fails and is not changed by more strands or debonding"
         const dc = debCaps(P, k, base, rw), Dcap = dc.caps.reduce((a, c) => a + c, 0), Dmax = rDb ? Math.min(Dcap, 2 * Math.floor(rDb.value * (Ns + nTop) / 2 + 1e-9)) : Dcap;
         if (r0.fails.some(n => RELEASE.includes(n))) for (let D = 2; D <= Dmax; D += 2) {
           const nd = debRows(rw, dc.caps, D, dc.nTerm(D)); if (!nd) break;
