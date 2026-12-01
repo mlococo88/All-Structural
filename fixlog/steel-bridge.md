@@ -12288,6 +12288,9 @@ None.
   - Time, one Refine run of the built-in project set to simple spans (CPU, 2 runs each, machine under load): 33.0 / 31.2 s → 28.8 / 28.4 s (about −9 to −13 %).
 - **Other copies:** none.
 
+### Merge with #1730 (2026-12-01, tests only)
+`tests/engine/sb-ridot-curb.test.mjs` (#1730, merged before this PR), the hand check of the exterior line G1 on a 56 ft simple span: the governing positive moment station `close(Rx.x[ix], 30, 'x')` -> 30 ft or its mirror 26 ft (56 − 30). With the influence lines by statics the two stations tie exactly, and the stiffness solve's round-off had picked 30 (the mirror-station effect listed in this PR). Every other value of the check (M_HL93 per lane 1,226.96 kip-ft, M_LL+IM 546.874, case 2 469.154, M_u 1,735.13 and 1,892.35 kip-ft) passes unchanged at the station picked. No app code change.
+
 ## 2026-11-28 — PR: claude/pdf-bookmarks (PDFBM) — Report: "Add bookmarks to a saved PDF…" (shared/pdf-bookmarks.js)   [display only]
 - **Request (engineer, 2026-11-28):** bookmarks in the saved PDF of the report (the Chrome / Edge "Save as PDF" has none in Bluebeam). See `fixlog/shared-pdf-bookmarks.md` for the shared file, the two libraries (pdf.js 3.11.174 cdnjs, pdf-lib 1.17.1 unpkg; approved 2026-11-28, loaded on first use) and the check case.
 - **Where:** `index.html` script list. Anchor: `'../../shared/report-review.js',   // 2026-11-23: the Report review tools`. **After** it: `'../../shared/pdf-bookmarks.js',   // PDFBM (2026-11-28): …`.
