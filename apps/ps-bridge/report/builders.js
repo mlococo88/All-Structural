@@ -400,7 +400,9 @@
     const [ui, wk] = TABS[k], U = window[ui], FT = window.PSBReportTab;
     const html = U.output({ P: B.P, inp: B.inp, R: B.R, W: B.W, ui: Object.assign(X.every ? { every: true } : {}, k === 'rt' && !X.full ? { rtGov: true } : {}) });   // rtGov (RG, 2026-11-25): the governing stations of the rating   // ui.every (2026-11-15, batch C): the Report's "every station" detail   // ui {}: each chooser at its default (the governing / midspan station)
     const C = FT.cards(html, { tab: k, X, sec: k, inReport: X.inReport, figs: X.figs && X.figs[k] });   // figs: the tab's own graphics at their slots (ui/report.js)
-    const subs = [], gTop = C.top.filter(i => i.type === 'figure'), nTop = C.top.filter(i => i.type !== 'figure');
+    // INCL (2026-12-01): a graphic's "Includes:" line (ui/analysis.js incl) goes with its figures, above them; without the figures (none in Node) it is left out
+    const isIn = i => i.type === 'note' && /^Includes:/.test(i.text || ''), anyF = C.top.some(i => i.type === 'figure');
+    const subs = [], gTop = C.top.filter(i => i.type === 'figure' || (anyF && isIn(i))), nTop = C.top.filter(i => i.type !== 'figure' && !isIn(i));
     if (gTop.length) subs.push(sub('g', 'Graphics', gTop));
     if (nTop.length) subs.push(sub('n', 'Notes', nTop));
     C.subs.forEach((s, j) => {
