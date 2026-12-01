@@ -315,7 +315,9 @@ TOOLS.index = {   // index.html (MCT generator, React): GFS bay 1 floorbeam spac
     await p.waitForTimeout(1200); const out = {};
     for (const t of ['Generate', 'Geometry']) { await clickText(p, 'button', t); await p.waitForTimeout(1500);
       out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea').forEach(x => x.remove());
-        return k.innerText.replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
+        // MCNL (2026-12-01): the sidebar's "LL & DL Distribution" button (display, removed with the MCT / lldf disconnect) is taken out of the
+        // page text on both sides; every result, input and saved field is still compared
+        return k.innerText.replace(/\u24c1\s*LL & DL Distribution\n?/g, '').replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
     out.cfg = await p.evaluate(() => JSON.parse(localStorage.getItem('mct_cfg_v3') || 'null'));
     return out;
   },
