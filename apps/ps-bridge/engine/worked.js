@@ -284,6 +284,7 @@
     // distribution factors (pbd-lldf-flexure.js distFactors; PS-35: a box beam or voided slab, types (f) / (g), engine/lldf-fg.js)
     // NX-1 (2026-11-25): a NEXT F with a cast-in-place deck, per stem as type (k) (engine/lldf-next.js): its steps ld.nx.*, dfmRaw, dfvRaw, skM, skV
     if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {
+    const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df;   // NL1 (engine/rigid.js oneLane): the steps g_M / g_V below show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
     const ts = +inp.ts, Sx = df.isNext ? df.Sf : inp.S;
     if (df.isNext) add({ id: 'Sf', label: 'NEXT beam: beam (flange) width used as S', sym: 'S', eq: '\\frac{b_{f}}{12}', sub: `\\frac{${n(G.btf, 2)}}{12}`, value: df.Sf, unit: 'ft', d: 3 }, G.btf / 12);
     if (!df.isNext || !df.kgOmitted) {
@@ -341,6 +342,18 @@
     add({ id: 'skM', label: `Skew reduction, moment (θ = ${n(df.th, 1)}°)`, sym: 'r_{M}', eq: '1 - c_{1}(\\tan\\theta)^{1.5}', sub: `1 - ${n(c1, 4)}(${n(tanT, 4)})^{1.5}`, value: df.skM, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2e-1', note: df.th < 30 ? 'θ < 30°: c_1 = 0, no reduction.' : '' }, 1 - c1 * Math.pow(tanT, 1.5));
     add({ id: 'skV', label: `Skew correction, shear (θ = ${n(df.th, 1)}°)`, sym: 'c_{V}', eq: '1 + 0.20\\left(\\frac{12\\,L\\,t_{s}^{3}}{K_{g}}\\right)^{0.3}\\tan\\theta', sub: df.isNext && df.kgOmitted ? '' : `1 + 0.20\\left(\\frac{12(${n(L, 2)})(${n(ts, 2)})^{3}}{${g(df.Kg, 0)}}\\right)^{0.3}(${n(tanT, 4)})`, value: df.skV, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3c-1' },
       df.isNext && df.kgOmitted ? 1 + 0.2 * tanT : 1 + 0.2 * Math.pow(12 * L * ts3 / df.Kg, 0.3) * tanT);
+    }
+    // NL1 (2026-12-01, §4; engine/rigid.js oneLane): one design lane (N_L = 1): the one-lane factors only; no df.nl1: nothing (as before)
+    if (df.nl1) {
+      const q = df.nl1, ref = A10 + (df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1 (one design lane: lever rule), C4.6.2.2.2d' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (one design lane loaded)');
+      const why = `${q.ridot ? 'RIDOT BDM 3.4.1.1.1: this case\'s roadway gives N_L = 1' : `roadway w = Σ S + d_e,L + d_e,R = ${n(q.w, 2)} ft < 20 ft: N_L = INT(w/12) = 1 (Art. 3.6.1.1.1)`}; a second lane cannot be loaded, so the two-or-more-lanes terms do not govern. Before (the rule of step g_M / g_V): g_M = ${n(q.pre.dfmRaw, 4)}, g_V = ${n(q.pre.dfvRaw, 4)}.`;
+      if (df.ext) {
+        add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref, note: `R_1: the rigid section with one lane (m = 1.2). ${why}` }, Math.max(df.lever, df.rigid1));
+        add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref }, Math.max(df.lever, df.rigid1));
+      } else {
+        add({ id: 'nl1.gM', label: 'Interior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'g_{M1}', sub: n(df.m1, 4), value: df.dfmRaw, unit: '', d: 4, ref, note: why }, df.m1);
+        add({ id: 'nl1.gV', label: 'Interior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'g_{V1}', sub: n(df.v1, 4), value: df.dfvRaw, unit: '', d: 4, ref }, df.v1);
+      }
     }
     // LL-O (2026-11-23): the optional distribution options (engine/lldf-opt.js; df.opt only when one is on): their steps ld.lo.* and the
     // equation of the two factors used; no option (every project saved before): the two steps exactly as before

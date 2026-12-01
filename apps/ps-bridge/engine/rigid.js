@@ -30,8 +30,38 @@
     }
     return { R, NL: RNL, R1, Xext, sumX2, xbar, trials };
   }
-  /* adjust(df, inp): the engine's distFactors result with the rigid-section terms on the real girder lines (exterior I-girder only) */
-  function adjust(df, inp) {
+  /* NL1 (2026-12-01, engineer: "use the ONE-lane term only"; §4): a bridge whose roadway gives one design lane (N_L = 1, AASHTO LRFD 10th
+     Ed. Art. 3.6.1.1.1: INT(w/12), 20 to 24 ft two lanes) takes the one-lane distribution factors only: the two-or-more-lanes terms (g_M2,
+     g_V2, e g_M2, e g_V2, the lever rule's 2+ term of LV-3, the rigid section with more lanes) cannot govern, since a second lane cannot be
+     loaded (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1: the one-design-lane column; 4.6.2.2.2d-1, 4.6.2.2.3b-1: one lane, the lever rule; C4.6.2.2.2d
+     rigid section with N_L = 1; m = 1.2, Table 3.6.1.1.2-1, as in each of them).
+       interior:  g_M = g_M1, g_V = g_V1 (LV-3's values where it applies: N_b = 3 the lesser of the equation and the lever rule, S > 16 ft
+                  the lever rule);   exterior:  g_M = g_V = max(g_lever,1, R_1) (the engine's one-lane lever rule and the rigid section of
+                  one lane, on the real girder lines where PS-19 applies); × r_M / c_V as before. Type (k) I-girders and bulb tees only:
+                  NEXT (types i / j and NX-1) and box beams / deck slabs (types f / g) are not changed here.
+     N_L: inputs.nl1 = { w, NL: 1, dL, dR } from engine/design.js (nl1Of: w = Σ bays + d_e,L + d_e,R, the clear roadway between the
+     live-load traffic faces, as LV-3's lever rule takes it), added ONLY when it gives one lane; with RIDOT's two live-load cases (#1783,
+     inputs.ridotSW) each case's own N_L (inputs.loads.NL from its roadway) decides. An entered N_L (the rigid-section input) alone does not. */
+  const lanesOf = w => (w >= 20 - 1e-9 && w <= 24 + 1e-9 ? 2 : Math.max(1, Math.floor(w / 12)));
+  function nl1Of(P, g, o, deOf) {
+    const x = P && P.xs, nb = x && x.nb, B = (x && x.bays) || [];
+    if (!(Number.isInteger(nb) && nb >= 2) || B.length !== nb - 1 || !B.every(v => isFinite(+v) && +v > 0)) return null;
+    const de0 = +((o.loads || {}).de) || 0, a = deOf(P, 1), b = deOf(P, nb), dL = a != null ? a : de0, dR = b != null ? b : de0;
+    const w = B.reduce((s, v) => s + (+v), 0) + dL + dR;
+    return isFinite(w) && lanesOf(w) === 1 ? { w, NL: 1, dL, dR } : null;
+  }
+  const oneLaneOn = inp => !!inp && (inp.ridotSW && !inp.ridotSW.na ? Math.round(+(inp.loads || {}).NL) === 1 : !!inp.nl1);
+  /* oneLane(df, inp): df with the one-lane factors when N_L = 1 (type k only); df.nl1 = { w, pre: the values before } */
+  function oneLane(df, inp) {
+    if (!df || df.isNext || df.fg || df.nl1 || !oneLaneOn(inp)) return df;
+    const pre = { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv }, ext = !!df.ext;
+    const dfmRaw = ext ? Math.max(df.lever, df.rigid1) : df.m1, dfvRaw = ext ? Math.max(df.lever, df.rigid1) : df.v1;
+    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, nl1: { w: inp.nl1 ? inp.nl1.w : null, NL: 1, ridot: !!(inp.ridotSW && !inp.ridotSW.na), pre } });
+  }
+  /* adjust(df, inp): rigidX(df, inp), then the one-lane rule (NL1) */
+  function adjust(df, inp) { return oneLane(rigidX(df, inp), inp); }
+  /* rigidX(df, inp): the engine's distFactors result with the rigid-section terms on the real girder lines (exterior I-girder only) */
+  function rigidX(df, inp) {
     const q = inp && inp.rigidX; if (!df || !df.ext || df.isNext || df.fg || !q || !Array.isArray(q.x)) return df;   // df.fg (PS-35): types (f) / (g) have no rigid-section check
     const r = rigidOf(q.x, q.g, +inp.loads.de || 0, inp.loads.NL);
     // LV-3 (engine/lldf-lever.js): with N_b = 3 or S > 16 ft the two-or-more-lanes term is df.lv.tM / tV (the lever rule rules); else e g
@@ -43,10 +73,10 @@
   /* run(inp): computeAll(inp), with the rigid section on the real girder lines when inp.rigidX is given */
   function run(inp) {
     const W = typeof window !== 'undefined' ? window : globalThis;
-    if (!inp || !inp.rigidX) return computeAll(inp);
+    if (!inp || (!inp.rigidX && !oneLaneOn(inp))) return computeAll(inp);   // NL1: also with one design lane
     const orig = W.distFactors;
     W.distFactors = function (i, g, cp) { return adjust(orig(i, g, cp), i); };
     try { return computeAll(inp); } finally { W.distFactors = orig; }
   }
-  window.PSBRigid = { rigidOf, adjust, run };
+  window.PSBRigid = { rigidOf, adjust, run, nl1Of, oneLane, oneLaneOn };
 })();
