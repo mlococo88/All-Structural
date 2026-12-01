@@ -57,8 +57,8 @@ test('the copy of computeAll: every anchor found; with no utility load it gives 
     assert.equal(B, A, c.name); n++; if (/^throw/.test(A) || /"error":"/.test(A)) err++;
   }
   assert.ok(n >= 650, 'cases ' + n); assert.ok(err < n / 2, 'most cases compute');
-  // on top of the pedestrian load's copy (a girder with both): the copy of the copy, no load of either = the engine
-  const g = UT.engine(W.PSBPL.engine()); let m = 0;
+  // a girder with both: the pedestrian load's copy made on top of this copy (PLM, 2026-12-01: UT first, then PL), no load of either = the engine
+  const g = W.PSBPL.engine(UT.engine(W.computeAll)); let m = 0;
   for (const c of all.slice(0, 120)) { const inp = J(W.mergeInputs(c.saved == null ? null : J(c.saved)));
     let A, B; try { A = text(W.computeAll(J(inp)), inp.L); } catch (e) { A = 'throw ' + e.message; }
     try { B = text(g(J(inp)), inp.L); } catch (e) { B = 'throw ' + e.message; }
