@@ -170,6 +170,17 @@
         E(`base.rows.${i}.${one ? 'y' : 'n'}`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in do not fit the ${b.girder}: the strand at ${at(f.q)} ${f.w}; ${RULE}.`, 'geometry', i);
       } catch (e) { /* the engine could not place them: other rules report the inputs */ }
     });
+    /* NXW (2026-12-01): a NEXT row wider than its two stems. The drawn positions (PSBStrandGfx.xy, PS-27) put a NEXT row's strands in the
+       two stems, at most floor((B − 4) / 2) + 1 columns a stem on the 2 in grid with 2 in cover (B = the stem's bottom width); more strands
+       wrap onto the same positions, so the strand-by-strand fit above passes them while the drawing stacks two strands at one point. The
+       same rule as engine/autodesign.js stacked() (PSAD-NX, #1761): a row of n strands repeats a position when n > 2 × columns. */
+    if (raw.next && g && g.isNext && g.next) {
+      const B = +g.next.B, cols = Math.max(1, Math.floor((B - 4) / 2) + 1), max = 2 * cols;
+      (Array.isArray(b.rows) ? b.rows : []).forEach((r, i) => {
+        if (!r || !(Number.isInteger(r.n) && r.n > max && isNum(r.y) && r.y > 0 && r.y < h)) return;
+        E(`base.rows.${i}.n`, `Straight strand rows, row ${i + 1}: ${r.n} strands at y = ${fx(r.y)} in do not fit side by side in the two stems of the ${b.girder}: a stem's bottom (B = ${fx(B)} in) holds floor((B − 4) / 2) + 1 = ${cols} strands on the 2 in grid with 2 in cover, so a row holds at most ${max} (${cols} a stem); enter the others as another row (more would be drawn on top of each other).`, 'geometry', i);
+      });
+    }
     const hp = b.harp || {}, n = hp.n;
     if (Number.isInteger(n) && n > 0) ['yEnd', 'yMid'].forEach(k => {
       const y = hp[k]; if (!(isNum(hp.yEnd) && isNum(hp.yMid) && isNum(y) && y > 0 && y < h)) return;
