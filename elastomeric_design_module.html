@@ -57,6 +57,7 @@ h2.sech{font-size:15px;color:var(--navy);margin:6px 0 4px;}
 .chk-row{display:flex;align-items:center;gap:7px;margin:5px 0;font-size:13px;}
 .chk-row input{width:auto;}
 .in-note,.eq-note{font-size:12px;color:#555;background:#f7f8f3;border-left:3px solid var(--line);padding:5px 8px;margin:5px 0;line-height:1.35;}
+.in-src{font-size:11px;color:#5a5f68;margin:-2px 0 6px;line-height:1.3;font-style:italic;}   /* EDOW: the source of an owner-driven value */
 .derived{font-size:12.5px;color:#1f3a5f;background:#eef2f7;padding:5px 8px;border-radius:3px;margin:4px 0;}
 .tog{font-size:12px;color:#7a5c00;background:#fbf6e8;border-left:3px solid var(--amber);padding:4px 8px;margin:4px 0;}
 table.itbl{border-collapse:collapse;width:100%;margin:5px 0;font-size:12.5px;}
@@ -428,6 +429,55 @@ function fmt(x,d=2){ if(x==null||!isFinite(x))return "—"; const v=+x; if(v!==0
 function fmtT(x,d=2){ if(x==null||!isFinite(x))return "\\text{—}"; return fmt(x,d);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function warn(msg,cls){ WARN.push({msg,cls:cls||""}); }
+/* EDOW (2026-12-01, engineer: "Yes owner selector"): the bridge owner (S.owner: "RIDOT" | "MassDOT" | "CTDOT" | "AASHTO"; "" = a project saved
+   before the selector: "as saved", its values untouched). Each owner sets the defaults below; each input shows its source (edmOwnSrc). Where an
+   owner's manual is silent the AASHTO LRFD 10th Ed. value is used and the source says so. Changing the owner applies its defaults and asks
+   before it replaces a value that differs from the previous owner's default (edited or saved). Owner rules that are checks or notes: computeEDM. */
+const EDM_OWNER_NEW="MassDOT";   // owner of a NEW project. PENDING engineer decision (RIDOT proposed); MassDOT = the defaults before EDOW, so a new project is unchanged until decided
+const EDM_AA10="AASHTO LRFD 10th Ed.";
+const EDM_OWNERS={
+  RIDOT:{manual:"RIDOT Bridge Design Manual (April 2026)",short:"RIDOT BDM",d:{
+    "method":["A","RIDOT BDM §14.5.2: Method A; Method B only on large projects (more than 100 similar bearings) with State Bridge Engineer approval"],
+    "tog.rotTol":[0.005,"RIDOT BDM §14.2.2: 0.005 rad allowance for uncertainties, required even where a smaller value could be justified"],
+    "tog.combLimit":[5.0,EDM_AA10+" Eq. 14.7.5.3.3-1 (RIDOT BDM silent)"],
+    "tog.hsMin":[0.0747,EDM_AA10+" Art. 14.7.5.3.5 (RIDOT BDM silent)"]}},
+  MassDOT:{manual:"MassDOT LRFD Bridge Manual, Part I (Hundredth Anniversary Ed.)",short:"MassDOT Part I",d:{
+    "method":["B","MassDOT Part I §3.5.7.2: Method B preferred; Method A with State Bridge Engineer approval"],
+    "tog.rotTol":[0.03,"MassDOT Part I §3.5.7.3 (item 2) and §3.5.7.6: 0.03 rad in place of the AASHTO 0.005 rad, added to the resultant"],
+    "tog.combLimit":[4.75,"MassDOT Part I §3.5.7.6: 4.75 in place of 5.0"],
+    "tog.hsMin":[0.1196,"MassDOT Part I §3.5.7.5: 11 gage (0.1196 in)"],
+    "mat.G":[0.160,"MassDOT Part I §3.5.7.4: specified G 0.160 ksi (Method B)"],
+    "coef.GminA":[0.130,"MassDOT Part I §3.5.7.4: 60 durometer; "+EDM_AA10+" Table 14.7.6.2-1, 0.130 to 0.200 ksi"],
+    "coef.GmaxA":[0.200,"MassDOT Part I §3.5.7.4: 60 durometer; "+EDM_AA10+" Table 14.7.6.2-1, 0.130 to 0.200 ksi"]}},
+  CTDOT:{manual:"CTDOT Bridge and Roadway Structures Design Manual (2024)",short:"CTDOT BRSDM",d:{
+    "method":["A","CTDOT BRSDM Vol. 2 §14.7.5 / §14.7.6.1: Method A preferred; Method B where constraints limit Method A"],
+    "tog.rotTol":[0.005,EDM_AA10+" Art. 14.4.2.1 (CTDOT BRSDM silent)"],
+    "tog.combLimit":[5.0,EDM_AA10+" Eq. 14.7.5.3.3-1 (CTDOT BRSDM silent)"],
+    "tog.hsMin":[0.0747,EDM_AA10+" Art. 14.7.5.3.5 (CTDOT BRSDM silent)"]}},
+  AASHTO:{manual:EDM_AA10+" (2024)",short:"AASHTO",d:{
+    "tog.rotTol":[0.005,EDM_AA10+" Art. 14.4.2.1: 0.005 rad unless an approved quality control plan justifies a smaller value"],
+    "tog.combLimit":[5.0,EDM_AA10+" Eq. 14.7.5.3.3-1"],
+    "tog.hsMin":[0.0747,EDM_AA10+" Art. 14.7.5.3.5"]}}};
+const EDM_OWN_LAB={"method":"Design method","tog.rotTol":"Allowance for uncertainties θ_tol (rad)","tog.combLimit":"Method B combined shear-strain limit","tog.hsMin":"Minimum steel laminate thickness (in)",
+  "mat.G":"Shear modulus G, Method B (ksi)","coef.GminA":"Method A G, low end (ksi)","coef.GmaxA":"Method A G, high end (ksi)"};
+const edmOwn=()=>(S&&S.owner)||"";
+const edmOwnDef=(o,p)=>{ const O=EDM_OWNERS[o]; return O?O.d[p]||null:null; };
+const edmSameV=(a,b)=>String(a)===String(b)||(a!==""&&b!==""&&isFinite(+a)&&isFinite(+b)&&Math.abs(+a-+b)<1e-12);
+/* the source of an owner-driven value, as text (shown next to its input and in the Report) */
+function edmOwnSrc(p){ const o=edmOwn(), d=edmOwnDef(o,p), v=getPath(S,p);
+  if(!o) return "as saved (project saved before the owner selector; no owner set)";
+  if(!d) return o+" sets no value here: the entered value is used";
+  return edmSameV(v,d[0])?o+" default — "+d[1]:"edited (the "+o+" default is "+d[0]+" — "+d[1]+")"; }
+const edmSrcNote=p=>`<div class="in-src" data-src="${p}">${esc(edmOwnSrc(p))}</div>`;
+function edmOwnSrcUpd(){ document.querySelectorAll("[data-src]").forEach(e=>{ e.textContent=edmOwnSrc(e.dataset.src); }); }
+/* the new owner's defaults; values that differ from the previous owner's default (edited, or an "as saved" project) are replaced only on OK */
+function edmSetOwner(o){ const O=EDM_OWNERS[o]; if(!O) return; const prev=edmOwn(), ch=[];
+  Object.keys(O.d).forEach(p=>{ const nv=O.d[p][0], cv=getPath(S,p); if(edmSameV(cv,nv)) return; const pd=edmOwnDef(prev,p); ch.push({p,cv,nv,user:!pd||!edmSameV(cv,pd[0])}); });
+  const us=ch.filter(c=>c.user); let ap=ch;
+  if(us.length&&!confirm("Bridge owner "+o+": these values differ from the "+(prev?prev+" defaults (edited)":"owner defaults (saved project)")+":\n"+us.map(c=>"  "+(EDM_OWN_LAB[c.p]||c.p)+": "+c.cv+" → "+o+" "+c.nv).join("\n")+"\n\nOK: replace them with the "+o+" defaults.\nCancel: keep them (the other "+o+" defaults are still applied).")) ap=ch.filter(c=>!c.user);
+  ap.forEach(c=>setPath(S,c.p,c.nv)); S.owner=o; migrate(); buildInputs(); recalc(); }
+/* a new project: the defaults with the new-project owner */
+function edmNewState(){ const s=defaultState(), O=EDM_OWNERS[EDM_OWNER_NEW]; s.owner=EDM_OWNER_NEW; if(O) Object.keys(O.d).forEach(p=>setPath(s,p,O.d[p][0])); return s; }
 const isCirc=()=>S.padType==="circRein";
 const isPlain=()=>S.padType==="plain";
 
@@ -461,6 +511,7 @@ function migrate(){
   ["proj","geom","mat","loads","tog","coef","ui"].forEach(k=>{ if(!S[k])S[k]=clone(d[k]);
     Object.keys(d[k]).forEach(kk=>{ if(S[k][kk]===undefined) S[k][kk]=d[k][kk]; }); });
   if(!S.padType)S.padType=d.padType; if(!S.method)S.method=d.method;
+  if(S.owner===undefined) S.owner="";   // EDOW: a project saved before the owner selector opens "as saved" (no owner, every value kept)
   if(S.assumptions===undefined)S.assumptions=d.assumptions;
   if(!S.ui.collapse)S.ui.collapse={};
 }
@@ -494,10 +545,14 @@ function buildInputs(){
     ${inpRow("Checked by","proj.chkBy","")}${inpRow("Checked date","proj.chkDate","")}`.replace(/type="number"/g,'type="text"')
     +`<div class="in-row bx-pm-row" style="gap:6px;flex-wrap:wrap"><span class="hint">Send/receive data: <a href="#" data-go-ho="1">Project tab → Hand-offs</a> (Use shared project info, Share project info).</span></div>`);   // HOC (2026-11-10): the buttons are in the Hand-offs panel (#edmHoPane)
   // pad type & method
-  h+=panel("in-type","I-1","Bearing Type & Design Method",`
-    ${selRow("Pad type","padType",[["circRein","Steel-reinforced — circular (MassDOT default)"],["rectRein","Steel-reinforced — rectangular (approval)"],["plain","Plain (unreinforced) 1×5 pad"]],{rebuild:true})}
-    ${selRow("Design method","method",[["B","Method B — MassDOT preferred [14.7.5]"],["A","Method A — needs approval [14.7.6]"]],{rebuild:true})}
-    ${isPlain()?`<div class="in-note">Plain pads apply to adjacent concrete box / deck-beam bridges, span ≤ 50 ft; MassDOT standard is 1 in thick × 5 in wide [§3.5.7.9].</div>`:""}`);
+  const own=edmOwn(), md=(!own||own==="MassDOT");   // EDOW
+  h+=panel("in-type","I-1","Bridge Owner, Bearing Type & Design Method",`
+    <div class="in-row"><label>Bridge owner (design manual)</label><select id="edmOwner">${(own?[]:[["","As saved (no owner set)"]]).concat(Object.keys(EDM_OWNERS).map(k=>[k,k+" — "+EDM_OWNERS[k].manual])).map(([v,l])=>`<option value="${v}"${v===own?" selected":""}>${esc(l)}</option>`).join("")}</select></div>
+    <div class="in-note">${own?"The "+esc(own)+" defaults are applied; each owner-driven input shows its source. Where the owner's manual is silent, "+EDM_AA10+" is used.":"Saved before the owner selector: every value is as saved. Choose an owner to apply its defaults (you are asked before an edited value is replaced)."}</div>
+    ${selRow("Pad type","padType",[["circRein","Steel-reinforced — circular"+(md?" (MassDOT default)":"")],["rectRein","Steel-reinforced — rectangular"+(md?" (approval)":"")],["plain","Plain (unreinforced) pad"+(md?" 1×5":"")]],{rebuild:true})}
+    ${selRow("Design method","method",[["B","Method B [14.7.5]"],["A","Method A [14.7.6]"]],{rebuild:true})}
+    ${edmSrcNote("method")}
+    ${isPlain()?(md?`<div class="in-note">Plain pads apply to adjacent concrete box / deck-beam bridges, span ≤ 50 ft; MassDOT standard is 1 in thick × 5 in wide [§3.5.7.9].</div>`:own==="RIDOT"?`<div class="in-note">RIDOT BDM §14.4.2: plain (unreinforced) pads only on short simple spans with a total vertical reaction below 50 kip.</div>`:""):""}`);
   // geometry
   h+=panel("in-geom","I-2","Pad Geometry",`
     ${isCirc()?inpRow("Diameter D","geom.D","in"):inpRow("Length L (longitudinal)","geom.L","in")+inpRow("Width W (transverse)","geom.W","in")}
@@ -506,7 +561,7 @@ function buildInputs(){
     <div class="derived" id="geomDeriv"></div>`);
   // material
   h+=panel("in-mat","I-3","Materials",`
-    ${inpRow("Shear modulus G","mat.G","ksi",{title:"Method B: the specified G (MassDOT 0.160); the checks use G(1 − tol) = 0.136 and G(1 + tol) = 0.184 with the I-6 tolerance ±15 % [14.7.5.2; MassDOT §3.5.7.4]. Method A 60-durometer 0.130–0.200 [MassDOT §3.5.7.4]"})}
+    ${inpRow("Shear modulus G","mat.G","ksi",{title:"Method B: the specified G (MassDOT 0.160); the checks use G(1 − tol) = 0.136 and G(1 + tol) = 0.184 with the I-6 tolerance ±15 % [14.7.5.2; MassDOT §3.5.7.4]. Method A 60-durometer 0.130–0.200 [MassDOT §3.5.7.4]"})}${edmSrcNote("mat.G")}
     ${!isPlain()?inpRow("Laminate yield F<sub>y</sub>","mat.Fy","ksi"):""}
     ${inpRow("Seat concrete f'c (not used by any check)","mat.fc","ksi",{title:"Information only: the bearing-on-concrete check (AASHTO 5.6.5) is not part of this module (L9)."})}`);
   // loads
@@ -523,21 +578,21 @@ function buildInputs(){
     ${inpRow("Camber rotation θ<sub>c</sub>","loads.thetaCamber","rad")}
     ${inpRow("Beam-seat slope (1%)","loads.seatSlope","rad")}
     ${inpRow("Transverse rotation θ<sub>t</sub>","loads.thetaTrans","rad")}
+    ${inpRow("Allowance for uncertainties θ<sub>tol</sub> (construction tolerance)","tog.rotTol","rad",{title:"Added to the service rotation θ_s [AASHTO 14.4.2.1; owner rules]. EDOW: moved here from panel I-5 (was a 0.03 / 0.005 choice)."})}${edmSrcNote("tog.rotTol")}
     <div class="subhead">Shear movement</div>
     ${inpRow("Design shear movement Δ<sub>s</sub>","loads.deltaS","in",{title:"Largest one-way thermal+creep movement, ×1.2 [§3.5.7.6]."})}
     ${inpRow("Cyclic shear movement Δ<sub>s,cy</sub> (braking etc.; 0 = none)","loads.deltaScy","in",{title:"Cyclic (high-cycle) shear deformation, e.g. from braking: γs,cy = Δs,cy/h_rt enters the cyclic part of Eq. 14.7.5.3.3-1 (× 1.75). C14.7.5.3.2 suggests keeping high-cycle shear within about ±0.10 h_rt. 0 = none (the tool's value before 2026-11-07)."})}
     <div class="derived" id="rotDeriv"></div>`);
   // toggles
-  h+=panel("in-tog","I-5","MassDOT ↔ AASHTO Toggles",`
-    <div class="tog">MassDOT values are the defaults; switch to the AASHTO value where they differ.</div>
-    ${selRow("Combined shear-strain limit","tog.combLimit",[[4.75,"4.75 — MassDOT (first interior) [§3.5.7.6]"],[5.0,"5.0 — AASHTO / exterior check"]])}
-    ${selRow("Construction rotation tolerance","tog.rotTol",[[0.03,"0.03 rad — MassDOT [§3.5.7.3]"],[0.005,"0.005 rad — AASHTO"]])}
+  h+=panel("in-tog","I-5","Owner Rules & Code Options",`
+    <div class="tog">The bridge owner (I-1) sets the defaults; each shows its source. The allowance for uncertainties θ<sub>tol</sub> is in I-4 (Rotations).</div>
+    ${selRow("Combined shear-strain limit","tog.combLimit",[[4.75,"4.75 — MassDOT (first interior) [§3.5.7.6]"],[5.0,"5.0 — AASHTO / exterior check"]])}${edmSrcNote("tog.combLimit")}
     ${selRow("Low-temperature zone [Table 14.7.5.2-1]","tog.ltZone",[["","not set"],["A","A (50-yr low 0 °F)"],["B","B (−20 °F)"],["C","C (−30 °F)"],["D","D (−45 °F)"],["E","E (below −45 °F)"]])}
     ${selRow("Low-temperature design option [14.7.5.2]","tog.ltOption",[["std","Minimum grade, H per 14.6.3.1 (×1)"],["slide","Special force provisions, low-friction slider (×2)"],["noslide","Special force provisions, no slider (×4)"]])}
     ${selRow("Thermal movement factor","tog.thermalFactor",[[1.2,"×1.2 — MassDOT explicit [§3.5.7.6]"],[1.0,"×1.0 — none"]])}
     ${inpRow("Method B LL compressive deflection limit δ<sub>L</sub> (0 = report only)","tog.dLLmax","in",{title:"Instantaneous live-load compressive deflection limit [14.7.5.3.6]; C14.7.5.3.6 suggests 0.125 in relative LL deflection across a deck joint. 0 = reported, no check."})}
     ${inpRow("Method B long-term DL deflection limit δ<sub>lt</sub> (0 = report only)","tog.dLTmax","in",{title:"Long-term dead-load compressive deflection δlt = δd(1 + a_cr) limit [14.7.5.3.6]. 0 = reported, no check."})}
-    ${selRow("Minimum steel laminate thickness","tog.hsMin",[[0.1196,"0.1196 in (11 ga) — MassDOT [§3.5.7.5]"],[0.0747,"0.0747 in — AASHTO [14.7.5.3.5]"]])}
+    ${selRow("Minimum steel laminate thickness","tog.hsMin",[[0.1196,"0.1196 in (11 ga) — MassDOT [§3.5.7.5]"],[0.0747,"0.0747 in — AASHTO [14.7.5.3.5]"]])}${edmSrcNote("tog.hsMin")}
     <div class="chk-row"><input type="checkbox" data-path="tog.fixedShear"${tg.fixedShear?" checked":""}><label title="Eq. 14.7.5.3.4-5 applies when the bridge deck is fixed against horizontal translation at some point (sidesway buckling then impossible); a bearing that is shear-deformed but restrained elsewhere on the bridge counts as fixed [C14.7.5.3.4]. Otherwise Eq. 14.7.5.3.4-4. Method B stability only.">Bridge deck fixed against horizontal translation (Method B stability, Eq. 14.7.5.3.4-5)</label></div>
     <div class="chk-row"><input type="checkbox" data-path="tog.exteriorCheck"${tg.exteriorCheck?" checked":""}><label>Exterior-beam check (forces the 5.0 limit)</label></div>
     <div class="chk-row"><input type="checkbox" data-path="tog.bonded"${tg.bonded?" checked":""}><label>External steel plates bonded (vulcanized) to the top and bottom of the pad (Method B: hydrostatic tension check, Eq. 14.7.5.3.3-11)</label></div>
@@ -553,8 +608,8 @@ function buildInputs(){
     ${inpRow("Method-B G tolerance ± (fraction of the specified G)","coef.GvarB","",{title:"AASHTO M 251 acceptance ±15 % (0.15); design takes the least favourable G of the range: G(1 − tol) for the axial strains and the stability limit, G(1 + tol) for the shear force H (slip check, H_bu, the pad sent to the Abutment app) and the restraint test [14.7.5.2; MassDOT §3.5.7.4]"})}
     ${inpRow("Method-A stress cap (reinf.)","coef.sigCapReinA","ksi")}
     ${inpRow("Method-A stress cap (plain)","coef.sigCapPlainA","ksi")}
-    ${inpRow("Method-A G for uplift &amp; anchorage (least favourable)","coef.GmaxA","ksi",{title:"Highest G of the specified durometer range (60 duro: 0.200 ksi) [14.7.6.2]; used in the Method A rotation (uplift) check, the Method A / plain-pad anchorage (slip) check and H_bu, and sent to the Abutment app as G"})}
-    ${inpRow("Method-A G for stress limit (least favourable)","coef.GminA","ksi",{title:"Lowest G of the specified durometer range (60 duro: 0.130 ksi) [14.7.6.2]; used in σs ≤ c·G·S"})}
+    ${inpRow("Method-A G for uplift &amp; anchorage (least favourable)","coef.GmaxA","ksi",{title:"Highest G of the specified durometer range (60 duro: 0.200 ksi) [14.7.6.2]; used in the Method A rotation (uplift) check, the Method A / plain-pad anchorage (slip) check and H_bu, and sent to the Abutment app as G"})}${edmSrcNote("coef.GmaxA")}
+    ${inpRow("Method-A G for stress limit (least favourable)","coef.GminA","ksi",{title:"Lowest G of the specified durometer range (60 duro: 0.130 ksi) [14.7.6.2]; used in σs ≤ c·G·S"})}${edmSrcNote("coef.GminA")}
     ${inpRow("Method-A G·S coeff. (plain pad)","coef.GSplainA","",{title:"Plain-pad (PEP) limit σs ≤ c·G·S [AASHTO LRFD 10th Ed. Eq. 14.7.6.3.2-1: c = 1.00, with σs ≤ 0.80 ksi, Eq. 14.7.6.3.2-2]"})}
     ${inpRow("Method-A rotation coeff. (circ.)","coef.upliftCircA","",{title:"σs ≥ 0.75·G·S·(D/hri)²·θs/n for circular bearings [14.7.6.3.5]"})}`);
   // assumptions
@@ -846,6 +901,10 @@ function computeEDM(loadsOverride){
     add("deflA","Compressive deflection ≤ 0.09 h_ri [14.7.6.3.3]",R.defl.dcA,"ε ≤ 0.09");   // M3
     addAnc("ancA");
   }
+  // EDOW (2026-12-01): RIDOT BDM §14.4.2: a steel-reinforced elastomeric bearing has at most 10 layers (counted here as the interior layers n;
+  // decision pending: whether the cover layers count). Pass/fail without a D/C (a detailing limit, as the edge cover).
+  const own=S.owner||"", ownMd=(own===""||own==="MassDOT");
+  if(own==="RIDOT"&&!isPlain()) dash.push({id:"layers",name:"Layers n = "+n+" ≤ 10 [RIDOT BDM §14.4.2]",dc:null,pass:n<=10,ref:"n ≤ 10"});
   R.dash=dash; R.nFail=dash.filter(d=>d.pass===false).length;
   // applicability warnings
   if(!R.anc.anchored&&isFinite(ancDC)&&ancDC>1.0001) warn("Anchorage: H = "+fmt(Hanc)+" kip > P_min/5 = "+fmt(PminUsed/5)+" kip — slip check: the pad must be secured against horizontal movement [AASHTO "+R.anc.ref+"].");
@@ -856,11 +915,24 @@ function computeEDM(loadsOverride){
   // L1 (2026-11-07): inclination of the underside of the girder under full permanent load above 0.01 rad → tapered (beveled) plate [14.8.2; MassDOT §3.5.7.6 / .8: 1 % bevel threshold]
   { const inc=Math.abs(+L.thetaProfile)+Math.abs(+L.thetaDL)+Math.abs(+L.thetaCamber); if(inc>0.010+1e-9) warn("Permanent-load inclination θ<sub>pg</sub> + θ<sub>DL</sub> + θ<sub>c</sub> = "+fmt(inc,4)+" rad > 0.010 rad — a tapered (beveled) sole plate or internal load plate is required [AASHTO 14.8.2; MassDOT §3.5.7.6, §3.5.7.8]; with a beveled plate the profile-grade rotation may be left out of the design rotation."); }
   // L6 (2026-11-07): large bearing (more than 8 in thick or more than 1000 in²) → the more rigorous testing [C14.7.5.2; MassDOT §3.5.7.3]
-  if(!isPlain()&&(R.stabT.hTot>8||A>1000)) warn("Large bearing (total thickness "+fmt(R.stabT.hTot,2)+" in, plan area "+fmt(A,0)+" in²; large = over 8 in thick or over 1000 in²): specify the more rigorous testing for large bearings [MassDOT §3.5.7.3; AASHTO M 251].");
-  if((+L.deltaS)>2.5) warn("Δs = "+fmt(+L.deltaS)+" in > 2.5 in — a PTFE sliding bearing is required [MassDOT §3.5.7.10].","err");
+  if(ownMd&&!isPlain()&&(R.stabT.hTot>8||A>1000)) warn("Large bearing (total thickness "+fmt(R.stabT.hTot,2)+" in, plan area "+fmt(A,0)+" in²; large = over 8 in thick or over 1000 in²): specify the more rigorous testing for large bearings [MassDOT §3.5.7.3; AASHTO M 251].");
+  if(ownMd&&(+L.deltaS)>2.5) warn("Δs = "+fmt(+L.deltaS)+" in > 2.5 in — a PTFE sliding bearing is required [MassDOT §3.5.7.10].","err");
   if(+g.tSteel<R.reinf.hsMin-1e-9 && !isPlain()) warn("Steel laminate < "+fmt(R.reinf.hsMin,4)+" in — below the minimum "+(R.reinf.hsMin>=0.1196-1e-9?"(11 ga) [MassDOT §3.5.7.5]":"[AASHTO 14.7.5.3.5]")+"; the laminate thickness check fails.","err");   // M5: the check fails too
-  if(!isCirc()&&!isPlain()) warn("Rectangular steel-reinforced bearings require State Bridge Engineer approval; MassDOT default is circular [§3.5.7.9].");
-  if(S.method==="A"&&!isPlain()) warn("Method A requires State Bridge Engineer approval in lieu of the preferred Method B [MassDOT §3.5.7.2].");
+  if(ownMd&&!isCirc()&&!isPlain()) warn("Rectangular steel-reinforced bearings require State Bridge Engineer approval; MassDOT default is circular [§3.5.7.9].");
+  if(ownMd&&S.method==="A"&&!isPlain()) warn("Method A requires State Bridge Engineer approval in lieu of the preferred Method B [MassDOT §3.5.7.2].");
+  // EDOW (2026-12-01): owner rules shown as warnings or notes (not checks), RIDOT BDM April 2026 and CTDOT BRSDM 2024 (paraphrased)
+  if(own==="RIDOT"){
+    if(S.method==="B"&&!isPlain()) warn("RIDOT: Method A is required for steel-reinforced bearings; Method B only on large projects (more than 100 bearings of similar design) where the savings justify its added testing, with State Bridge Engineer approval, and the added AASHTO M 251 testing noted on the drawings [RIDOT BDM §14.5.2].");
+    if(!isPlain()) warn("RIDOT: vulcanize the bearing to the sole plate, or fit devices that keep the pad from walking [RIDOT BDM §14.5.2].");
+    if(isPlain()&&Pdl+Pll>=50) warn("RIDOT: plain (unreinforced) pads only on short simple spans with a total vertical reaction below 50 kip; P<sub>DL</sub> + P<sub>LL</sub> = "+fmt(Pdl+Pll,1)+" kip [RIDOT BDM §14.4.2].");
+    if(!isPlain()&&Pdl+Pll>300) warn("RIDOT: steel-reinforced elastomeric bearings up to about 300 kip total vertical reaction; 300 to about 800 kip only where economical against multi-rotational bearings and not excessively large; P<sub>DL</sub> + P<sub>LL</sub> = "+fmt(Pdl+Pll,1)+" kip [RIDOT BDM §14.4.2].");
+    if(!isCirc()&&!isPlain()) warn("RIDOT: only round elastomeric bearings on horizontally curved girder bridges and on skews over 30° [RIDOT BDM §14.4.2].");
+    warn("RIDOT: the drawings tabulate the bearing type, the vertical and horizontal loads at the Strength, Service and Extreme Event limit states, the total bearing height, the maximum design rotation including tolerances (here θ<sub>s</sub> = "+fmt(thTotal,4)+" rad) and the required horizontal displacements, and the installation settings at 15 °F to 90 °F [RIDOT BDM §14.4.4].");
+  }
+  if(own==="CTDOT"){
+    if(S.method==="B"&&!isPlain()) warn("CTDOT: Method A is the preferred design method for steel-laminated bearings; Method B where constraints limit Method A [CTDOT BRSDM Vol. 2 §14.7.5, §14.7.6.1].");
+    if(!isPlain()) warn("CTDOT: virgin neoprene only (no natural rubber) [BRSDM Vol. 2 §14.7.5.2]; elastomeric bearings unattached to the substructure, anchor bolts outside the bearing [§14.8.3.1].");
+  }
   if(S.method==="A"&&!isPlain()&&thTrans>0) warn("Method A applies to steel-reinforced bearings whose primary rotation is about the horizontal axis perpendicular to the beam centreline [14.7.6.1]; a transverse rotation θ<sub>t</sub> = "+fmt(thTrans,4)+" rad is entered — confirm it is secondary, or use Method B.");   // M1
   // input ranges from the VALID table: outside the hard range (incl. blank = 0) → error, outside the typical range → advisory
   let nInErr=0;
@@ -963,6 +1035,7 @@ function renderAll(){
   document.getElementById("tabs").innerHTML=h;
   const pane=document.getElementById(S.ui.tab); if(pane){ renderMathIn(pane); renderInlineMath(pane); }
   drawSchematic(); drawCharts(R);
+  edmOwnSrcUpd();   // EDOW: the source notes follow typed values
   // sync input derived readouts
   buildInputsDerived();
   edrShow();   /* EDRP: the Report tab, when it is the one shown */
@@ -1052,7 +1125,9 @@ function renderDesign(R){
       ${eqB("Axial shear strain (static / cyclic)","AASHTO 14.7.5.3.3-3",[`\\gamma_{a} = \\dfrac{D_a\\,\\sigma}{G_{min}\\,S}`,`\\gamma_{a,st} = \\dfrac{${fmtT(st.Da)}(${fmtT(R.sigDL,3)})}{${fmtT(R.Grange.Gmin,3)}(${fmtT(R.S)})} = ${fmtT(st.ga_st,3)}, \\quad \\gamma_{a,cy} = ${fmtT(st.ga_cy,3)}`,
         `\\gamma_{a,st} = ${fmtT(st.ga_st,3)} \\le 3.0`],`D<sub>a</sub> = 1.0 for circular and 1.4 for rectangular bearings [14.7.5.3.3].`,"gast")}
       ${checkLine("Static axial strain γa,st ≤ 3.0",st.ga_st/3.0,"[14.7.5.3.3]","gast")}
-      ${eqB("Rotational shear strain","AASHTO 14.7.5.3.3-6",[`\\gamma_{r} = D_r\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta}{n}`,`\\gamma_{r,st} = ${fmtT(st.gr_st,3)}, \\quad \\gamma_{r,cy} = ${fmtT(st.gr_cy,3)}`].concat(isCirc()?[]:[`\\text{transverse: } \\gamma_{r,st,W} = D_r\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(st.grW_st,3)}, \\quad ${thTWtex(R)}`]),
+      ${eqB("Rotational shear strain","AASHTO 14.7.5.3.3-6",[`\\gamma_{r} = D_r\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta}{n}`,thStTex(R),
+        `\\gamma_{r,st} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thSt,4)}}{${fmtT(R.n,0)}} = ${fmtT(st.gr_st,3)}`,
+        `\\gamma_{r,cy} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thCy,4)}}{${fmtT(R.n,0)}} = ${fmtT(st.gr_cy,3)}\\quad(\\theta_{cy} = \\theta_{LL})`].concat(isCirc()?[]:[`\\text{transverse: } \\gamma_{r,st,W} = D_r\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(st.grW_st,3)}, \\quad ${thTWtex(R)}`]),
         isCirc()?`Circular: θ<sub>st</sub> = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + tolerance (rotation about any axis gives the same strain).`:(R.rot.resL?`Rectangular, MassDOT 0.03 rad: θ<sub>st</sub> about L = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + 0.03 (the resultant, with the 0.03 added once to it) = ${fmt(st.thSt,4)} rad [MassDOT §3.5.7.6]; the transverse rotation θ<sub>t</sub> about W is also checked separately; the larger combined strain governs.`:`Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ<sub>t</sub> about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ<sub>t</sub> [14.4.2.1].`),"rot")}
       ${eqB("Shear strain from movement","AASHTO 14.7.5.3.2",[`\\gamma_{s} = \\dfrac{\\Delta_s}{h_{rt}} = \\dfrac{${fmtT(S.loads.deltaS,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_st,3)}, \\quad \\gamma_{s,cy} = \\dfrac{\\Delta_{s,cy}}{h_{rt}} = \\dfrac{${fmtT(+S.loads.deltaScy||0,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_cy,3)}`].concat(EDM_RPT?[`\\gamma_{s} = ${fmtT(st.gs_st,3)} \\le 0.50`]:[]),"","gs")}
       ${EDM_RPT?checkLine("Shear deformation γs ≤ 0.50",edmDashDC(R,"shearB"),"[14.7.5.3.2]"):""}
@@ -1091,7 +1166,8 @@ function renderDesign(R){
     ${checkLine("Shear deformation",(2*(+S.loads.deltaS))/R.hrt,"[14.7.6.3.4]","shear")}
     ${appAEq(R)}
     ${eqB("Combined compression & rotation (pre-2009 no-liftoff, informational)","AASHTO 9th Ed. and earlier 14.7.6.3.5 form; C14.7.6.3.5a",[
-      `\\sigma_s \\ge ${fmtT(ma.DrA,3)}\\,G\\,S\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta_s}{n} = ${fmtT(ma.upliftA,3)}\\ \\text{ksi}`].concat(isCirc()?[]:[`\\text{transverse: } \\sigma_s \\ge ${fmtT(ma.DrA,3)}\\,G\\,S\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(ma.upliftAW,3)}\\ \\text{ksi}, \\quad ${thTWtex(R)}`]).concat([
+      thTotTex(R),
+      `\\sigma_s \\ge ${fmtT(ma.DrA,3)}\\,G\\,S\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta_s}{n} = ${fmtT(ma.DrA,3)}(${fmtT(ma.GmA,3)})(${fmtT(R.S,3)})\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(R.rot.thTotal,4)}}{${fmtT(R.n,0)}} = ${fmtT(ma.upliftA,3)}\\ \\text{ksi}`].concat(isCirc()?[]:[`\\text{transverse: } \\sigma_s \\ge ${fmtT(ma.DrA,3)}\\,G\\,S\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(ma.upliftAW,3)}\\ \\text{ksi}, \\quad ${thTWtex(R)}`]).concat([
       `\\sigma_s = ${fmtT(R.sigTL,3)}\\ \\text{ksi}`]),`Coefficient 0.5 for rectangular and 0.75 for circular bearings [14.7.6.3.5]. G = ${fmt(ma.GmA,3)} ksi, the highest value of the durometer range (least favourable for this check) [14.7.6.2].`,"uplift")}
     ${infoLine(edmNL("Compression–rotation, pre-2009 no-liftoff: σ<sub>up</sub>/σ<sub>s</sub> = "+fmt(ma.upliftA/R.sigTL)+(isCirc()?"":"; transverse "+fmt(ma.upliftAW/R.sigTL))+" for reference — not a pass/fail check.",
       [["Why:","the 10th Ed. removed the no-liftoff provisions from Method A, rotation being implicit in its geometric and stress limits (C14.7.6.3.5a, C14.7.6.1; MassDOT §3.5.7.3)."],["Basis:","kept as information for reference; it does not count as a failed check and does not enter the governing D/C."]]),"C14.7.6.3.5a","uplift")}
@@ -1111,6 +1187,11 @@ function renderDesign(R){
 function stabAltLines(R){ const a=R.stab&&R.stab.alt; if(!a) return [];
   const lim=a.stable||a.denom<=0?"\\Rightarrow \\text{stable, no stress limit}":`\\Rightarrow \\sigma_{lim} = \\dfrac{(${fmtT(R.Grange.Gmin,3)})(${fmtT(R.S)})}{${fmtT(a.denom,4)}} = ${fmtT(a.sigLim,3)}\\ \\text{ksi}`;
   return [`\\text{${R.stab.swapped?"as entered":"interchanged"} } (L = ${fmtT(a.Lp)},\\ W = ${fmtT(a.Wp)}):\\ A = ${fmtT(a.Ac,4)},\\ B = ${fmtT(a.Bc,4)} ${lim}`]; }
+/* EDOW (2026-12-01): θ_st and θ_s substituted with their components and the allowance θ_tol (never hidden) */
+function thStTex(R){ const r=R.rot, st=R.strain; return (isCirc()||r.resL)
+  ?`\\theta_{st} = \\sqrt{\\theta_{long,st}^2+\\theta_t^2} + \\theta_{tol} = \\sqrt{${fmtT(r.thLongStatic,4)}^2+${fmtT(r.thTrans,4)}^2} + ${fmtT(r.tol,3)} = ${fmtT(st.thSt,4)}\\ \\text{rad}`
+  :`\\theta_{st} = \\theta_{long,st} + \\theta_{tol} = ${fmtT(r.thLongStatic,4)} + ${fmtT(r.tol,3)} = ${fmtT(st.thSt,4)}\\ \\text{rad}`; }
+function thTotTex(R){ const r=R.rot; return `\\theta_s = \\sqrt{(\\theta_{long,st}+\\theta_{long,cy})^2+\\theta_t^2} + \\theta_{tol} = \\sqrt{(${fmtT(r.thLongStatic,4)}+${fmtT(r.thLongCyclic,4)})^2+${fmtT(r.thTrans,4)}^2} + ${fmtT(r.tol,3)} = ${fmtT(r.thTotal,4)}\\ \\text{rad}`; }
 function thTWtex(R){ const r=R.rot; return r.tolW>0?`\\theta_t = ${fmtT(r.thTrans,4)}+${fmtT(r.tolW,3)} = ${fmtT(r.thTransW,4)}`:`\\theta_t = ${fmtT(r.thTransW,4)}`; }   // transverse rotation used about W (incl. the AASHTO tolerance)
 /* D11: worked lines shared by the Method B block and the report's Method A blocks (same values as the checks) */
 function reinfLines(R){ const g=S.geom,m=S.mat; return [
@@ -1187,6 +1268,7 @@ function resEq(R){ const r=R.res; if(!r) return ""; const m=S.loads;
   return eqB("Restraint of a bearing without bonded external plates (Eq. 14.7.5.4-1)","AASHTO 14.7.5.4",[
     `\\sigma_s = \\sigma_{DL} + 1.75\\,\\sigma_{LL} = ${fmtT(R.sigDL,4)} + 1.75(${fmtT(R.sigLL,4)}) = ${fmtT(r.sigS,4)}\\ \\text{ksi}`,
     `\\varepsilon_a = \\dfrac{\\sigma_s}{3\\,B_a\\,G_{max}\\,S_i^2} = \\dfrac{${fmtT(r.sigS,4)}}{3(${fmtT(r.Ba,1)})(${fmtT(r.G,3)})(${fmtT(R.S,3)})^2} = ${fmtT(r.epsA,5)}`,
+    thStTex(R),
     `\\theta_s = \\theta_{st} + 1.75\\,\\theta_{cy} = ${fmtT(R.strain.thSt,4)} + 1.75(${fmtT(R.strain.thCy,4)}) = ${fmtT(r.thSL,4)}\\ \\text{rad}`+(isCirc()?"":`, \\quad \\theta_{t} = ${fmtT(r.thSW,4)}\\ \\text{rad} \\Rightarrow \\theta_s = ${fmtT(r.thS,4)}`),
     `\\dfrac{\\theta_s}{n} = \\dfrac{${fmtT(r.thS,4)}}{${fmtT(R.n,0)}} = ${fmtT(r.lhs,5)} \\quad \\text{vs.} \\quad \\dfrac{3\\,\\varepsilon_a}{S_i} = \\dfrac{3(${fmtT(r.epsA,5)})}{${fmtT(R.S,3)}} = ${fmtT(r.rhs,5)}`],
     edmNL("A restraint system is required when θ<sub>s</sub>/n ≥ 3ε<sub>a</sub>/S<sub>i</sub>.",[["ε<sub>a</sub>:","per Eq. 14.7.5.3.3-15 with B<sub>a</sub> = 1.6 (Eqs. 14.7.5.3.3-16/-17)."],
@@ -1198,7 +1280,7 @@ function resEq(R){ const r=R.res; if(!r) return ""; const m=S.loads;
     :checkLine("Restraint θs/n < 3εa/Si",r.dc,"[14.7.5.4]","res")); }
 /* M2 (2026-11-07): hydrostatic tension, bonded external plates (Eqs. 14.7.5.3.3-11 to -15), worked */
 function hydEq(R){ const h=R.hyd, r=R.res; if(!h) return "";
-  const L=[`\\alpha = \\dfrac{\\varepsilon_a\\,n}{S_i\\,\\theta_s} = \\dfrac{(${fmtT(r.epsA,5)})(${fmtT(R.n,0)})}{(${fmtT(R.S,3)})(${fmtT(r.thS,4)})} = ${fmtT(h.al,4)}`];
+  const L=[thStTex(R),`\\theta_s = \\theta_{st} + 1.75\\,\\theta_{cy} = ${fmtT(R.strain.thSt,4)} + 1.75(${fmtT(R.strain.thCy,4)}) = ${fmtT(r.thSL,4)}`+(isCirc()?"":`, \\; \\theta_t = ${fmtT(r.thSW,4)} \\Rightarrow \\theta_s = ${fmtT(r.thS,4)}`)+`\\ \\text{rad}`,`\\alpha = \\dfrac{\\varepsilon_a\\,n}{S_i\\,\\theta_s} = \\dfrac{(${fmtT(r.epsA,5)})(${fmtT(R.n,0)})}{(${fmtT(R.S,3)})(${fmtT(r.thS,4)})} = ${fmtT(h.al,4)}`];
   if(h.auto) L.push(`\\alpha > 1/3 \\Rightarrow \\text{hydrostatic stress compressive: Eq. 14.7.5.3.3-11 satisfied}`);
   else L.push(`C_\\alpha = \\tfrac{4}{3}\\left[(\\alpha^2+\\tfrac13)^{1.5} - \\alpha(1-\\alpha^2)\\right] = \\tfrac{4}{3}\\left[(${fmtT(h.al,4)}^2+0.3333)^{1.5} - ${fmtT(h.al,4)}(1-${fmtT(h.al,4)}^2)\\right] = ${fmtT(h.Ca,5)}`,
     `\\sigma_{hyd} = 3\\,G_{max}\\,S_i^3\\,\\dfrac{\\theta_s}{n}\\,C_\\alpha = 3(${fmtT(h.G,3)})(${fmtT(R.S,3)})^3\\dfrac{${fmtT(r.thS,4)}}{${fmtT(R.n,0)}}(${fmtT(h.Ca,5)}) = ${fmtT(h.sh,4)}\\ \\text{ksi} \;${h.dc<=1.0001?"\\le":">"}\; 2.25\\,G_{max} = ${fmtT(h.lim,3)}\\ \\text{ksi}`);
@@ -1223,12 +1305,14 @@ function thermEqHtml(){
 }
 function renderRot(R){
   const L=S.loads;
-  return panel("o-rot","3.1","Design Rotation Build-up [MassDOT §3.5.7.6]",`
+  const ownR=S.owner||"", mdR=(!ownR||ownR==="MassDOT");   // EDOW
+  return panel("o-rot","3.1","Design Rotation Build-up ["+(mdR?"MassDOT §3.5.7.6; ":"")+"14.4.2.1]",`
     ${varsTbl([["\\theta_{pg}","Profile grade",L.thetaProfile,"rad",4],["\\theta_{DL}","Dead load",L.thetaDL,"rad",4],["\\theta_{c}","Camber",L.thetaCamber,"rad",4],["\\text{slope}","Seat 1%",L.seatSlope,"rad",4],["\\theta_{LL}","Live load",L.thetaLL,"rad",4],["\\theta_{t}","Transverse",L.thetaTrans,"rad",4]])}
-    ${eqB("Resultant design rotation (vector sum + construction tolerance)","MassDOT §3.5.7.6, Figs 3.5.7-2..4",[
+    <div class="derived">Allowance for uncertainties θ<sub>tol</sub> = <b>${fmt(R.rot.tol,3)} rad</b> — ${esc(edmOwnSrc("tog.rotTol"))} (input: panel I-4, Rotations).</div>
+    ${eqB("Resultant design rotation (vector sum + construction tolerance)",mdR?"MassDOT §3.5.7.6, Figs 3.5.7-2..4":"AASHTO 14.4.2.1",[
       `\\theta_s = \\sqrt{(\\theta_{long})^2+(\\theta_{trans})^2} + \\theta_{tol}`,
       `\\theta_s = \\sqrt{(${fmtT(R.rot.thLongStatic+R.rot.thLongCyclic,4)})^2+(${fmtT(R.rot.thTrans,4)})^2} + ${fmtT(R.rot.tol,3)} = ${fmtT(R.rot.thTotal,4)}\\ \\text{rad}`],
-      `θ_long includes profile grade, DL, camber, 1% seat slope and LL; the ${fmt(R.rot.tol,3)}-rad tolerance is added to the resultant, not each direction [§3.5.7.6].`)}
+      `θ_long includes profile grade, DL, camber, 1% seat slope and LL; the ${fmt(R.rot.tol,3)}-rad allowance θ<sub>tol</sub> (${esc(edmOwnSrc("tog.rotTol"))}) is added to the resultant, not each direction${mdR?" [§3.5.7.6]":""}.`)}
     ${panel("o-therm","3.2","Thermal Movement (reference calc)",`
       <div id="thermEq">${thermEqHtml()}</div>
       ${inpRow("Span length","thermal.span","ft")}
@@ -1345,6 +1429,7 @@ document.addEventListener("input",ev=>{ const el=ev.target,p=el.dataset.path; if
   let v; if(el.type==="checkbox")v=el.checked; else if(el.type==="number")v=el.value===""?0:Number(el.value); else v=el.value;
   if(p.indexOf("thermal.")===0){ if(!S.thermal)S.thermal={span:75,alpha:6.5e-6,dT:100,factor:1.2}; setPath(S,p,v); const te=document.getElementById("thermEq"); if(te){ te.innerHTML=thermEqHtml(); renderMathIn(te); } scheduleSave(); return; }   // reference calc only: avoid rebuilding the tab (keeps focus)
   setPath(S,p,v); recalc(); });
+document.addEventListener("change",ev=>{ if(ev.target&&ev.target.id==="edmOwner"){ edmSetOwner(ev.target.value); return; } });   // EDOW
 document.addEventListener("change",ev=>{ const el=ev.target,p=el.dataset.path; if(!p)return;
   if(el.type==="checkbox"){ setPath(S,p,el.checked); recalc(); return; }
   if(el.tagName!=="SELECT")return; const raw=el.value; const num=Number(raw);
@@ -1423,8 +1508,11 @@ function edrModel(){
       ["Profile-grade rotation θ_pg",edrCell(+L.thetaProfile,4),"rad"],["Dead-load rotation θ_DL",edrCell(+L.thetaDL,4),"rad"],["Live-load rotation θ_LL",edrCell(+L.thetaLL,4),"rad"],
       ["Camber rotation θ_c",edrCell(+L.thetaCamber,4),"rad"],["Beam-seat slope",edrCell(+L.seatSlope,4),"rad"],["Transverse rotation θ_t",edrCell(+L.thetaTrans,4),"rad"],["Design shear movement Δ_s",edrCell(+L.deltaS,3),"in"]]}]});
     { const bs=edmBrgReport(); if(bs) subs.push(bs); }   /* BRG-HO (2026-11-24): the bearing loads received (hand-off), worked */
-    subs.push({title:"MassDOT / AASHTO toggles and code coefficients",items:[{type:"table",head:["Setting","Value"],rows:[
-      ["Combined shear-strain limit",tg.exteriorCheck?"5.0 (exterior-beam check)":edrN(+tg.combLimit)],["Construction rotation tolerance",edrN(+tg.rotTol,3)+" rad"],["Thermal movement factor",edrN(+tg.thermalFactor,1)],
+    { const o=S.owner||"", ps=Object.keys(EDM_OWN_LAB);   /* EDOW: the owner and the source of each owner-driven value */
+      subs.push({title:"Bridge owner and owner-driven values",items:[{type:"note",text:o?"Bridge owner: "+o+" ("+EDM_OWNERS[o].manual+"). Where the owner's manual is silent, "+EDM_AA10+" is used.":"No bridge owner set: the project was saved before the owner selector and every value is as saved."},
+        {type:"table",head:["Value","Used","Source"],rows:ps.map(p=>[EDM_OWN_LAB[p],String(getPath(S,p)),edmOwnSrc(p)])}]}); }
+    subs.push({title:"Owner rules / AASHTO toggles and code coefficients",items:[{type:"table",head:["Setting","Value"],rows:[
+      ["Combined shear-strain limit",tg.exteriorCheck?"5.0 (exterior-beam check)":edrN(+tg.combLimit)],["Allowance for uncertainties θ_tol",edrN(+tg.rotTol,3)+" rad ("+edmOwnSrc("tog.rotTol")+")"],["Bridge owner",(S.owner||"as saved (no owner set)")],["Thermal movement factor",edrN(+tg.thermalFactor,1)],
       ["Bridge deck fixed against horizontal translation (Method B stability, Eq. 14.7.5.3.4-5)",tg.fixedShear?"yes":"no"],["Exterior-beam check",tg.exteriorCheck?"yes":"no"],["Pad anchored / doweled",tg.anchored?"yes":"no"]]},
       {type:"table",head:["Coefficient","Value"],rows:[["D_a rectangular / circular",edrN(+cf.Da)+" / "+edrN(+cf.DaCirc)],["D_r rectangular / circular",edrN(+cf.DrRect,3)+" / "+edrN(+cf.DrCirc,3)],
        ["Method A stress cap, reinforced / plain (ksi)",edrN(+cf.sigCapReinA)+" / "+edrN(+cf.sigCapPlainA)],["Method A G, highest / lowest of the durometer range (ksi)",edrN(+cf.GmaxA,3)+" / "+edrN(+cf.GminA,3)],
@@ -1603,6 +1691,7 @@ function edrModel(){
           note:"the commentary values of C14.7.6.1 are used (more conservative than the 22 of Art. 14.7.6.1); a rectangular pad counts as nearly square when its longer side is at most 1.1 times its shorter side; when this fails, design by Method B"});   /* EDASM (2026-11-10) */
         dcStep(w,"appA","Method A applicability: S_i²/n < "+edrN(ap.lim,0)+" ("+ap.why+"; 22 in Art. 14.7.6.1, 20 / 16 per C14.7.6.1; the commentary values are used)","\\frac{S_{i}^{2}/n}{"+edrN(ap.lim,0)+"}","\\frac{"+edrN(ap.S2n,2)+"}{"+edrN(ap.lim,0)+"}",EDR_AA+"Art. 14.7.6.1"); }
       SUB="Compression and rotation (pre-2009 no-liftoff, informational)"; w=topic(T,"uplift","Combined compression and rotation (pre-2009 no-liftoff, informational)",EDR_AA+"Art. C14.7.6.3.5a");
+      w.add({id:"th",label:"Design rotation, resultant with the allowance θ_tol ("+edmOwnSrc("tog.rotTol")+")",sym:"\\theta_{s}",eq:"\\sqrt{(\\theta_{long,st} + \\theta_{long,cy})^{2} + \\theta_{t}^{2}} + \\theta_{tol}",sub:"\\sqrt{("+edrN(R.rot.thLongStatic,4)+" + "+edrN(R.rot.thLongCyclic,4)+")^{2} + "+edrN(R.rot.thTrans,4)+"^{2}} + "+edrN(R.rot.tol,3),value:R.rot.thTotal,unit:"rad",d:4,ref:EDR_AA+"Art. 14.4.2.1"});   /* EDOW */
       w.add({id:"L",label:"Least stress to avoid uplift (G = "+edrN(ma.GmA,3)+" ksi, highest of the durometer range)",sym:"\\sigma_{up}",eq:edrN(ma.DrA,3)+"\\,G\\,S\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{s}}{n}",sub:edrN(ma.DrA,3)+"\\cdot "+edrN(ma.GmA,3)+"\\cdot "+edrN(R.S)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTotal,4)+"}{"+R.n+"}",value:ma.upliftA,unit:"ksi",d:3,ref:EDR_AA+"Art. 14.7.6.3.5"});
       KEY.rotA="chk/uplift.info"; w.add({id:"info",label:"Pre-2009 no-liftoff check, informational (not a 10th Ed. requirement: C14.7.6.3.5a, C14.7.6.1; MassDOT §3.5.7.3); σ_up / σ_s = "+edrN(ma.upliftA/R.sigTL)+" for reference",sym:"",eq:"",sub:"",value:"information only",unit:"",ref:EDR_AA+"Art. C14.7.6.3.5a"});   /* M1 */
       if(!circ){ w=topic(T,"upliftW","Combined compression and rotation, transverse (pre-2009 no-liftoff, informational)",EDR_AA+"Art. C14.7.6.3.5a");
@@ -1951,6 +2040,7 @@ function runSelfTest(){
 document.getElementById("btnSelfTest").addEventListener("click",()=>{ const st=runSelfTest(); alert("Self-test: "+(st.pass?"PASS":"FAIL")+"\n"+st.rows.map(r=>`${r.pass?"✓":"✗"} ${r.name}: ${fmt(r.got,3)} vs ${fmt(r.exp,3)}`).join("\n")); });
 /* ---- init ---- */
 function init(){
+  S=edmNewState();   // EDOW: no autosave = a new project
   try{ const sav=localStorage.getItem(AUTOSAVE); if(sav){ S=Object.assign(defaultState(),JSON.parse(sav)); } }catch(e){}
   if(!S.thermal) S.thermal={span:75,alpha:6.5e-6,dT:100,factor:1.2};
   if(!S.girders) S.girders=null;
@@ -1992,7 +2082,7 @@ function edmStdsInit(bu){
     getState:()=>S,
     save:n=>edmSaveNamed(n)?{ok:true}:{ok:false,message:"The project was not saved."},
     open:n=>{ const all=getProjects(); if(!all[n]) return false; S=all[n].state; migrate(); buildInputs(); recalc(); return true; },
-    newProject:()=>{ S=defaultState(); migrate(); buildInputs(); recalc(); },
+    newProject:()=>{ S=edmNewState(); migrate(); buildInputs(); recalc(); },   // EDOW: with the new-project owner
     displayName:()=>S.proj&&S.proj.name||"",
     exportFile:n=>SharedProjectsUI.download(String(n||S.proj.name||"bearing").replace(/[^\w]+/g,"_")+"_edm.json",JSON.stringify(S,null,2)),
     importFile:()=>$("importFile").click(),
