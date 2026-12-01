@@ -32,6 +32,11 @@ try {
     return { ok: L.R.members.every((m, j) => Math.abs(m.gM - Math.max(A.members[j].gM, B.members[j].gM)) < 1e-12 && Math.abs(m.gV - Math.max(A.members[j].gV, B.members[j].gV)) < 1e-12),
       g: L.R.members.map(m => m.gM.toFixed(4)).join(' '), c1: B.members[0].gM.toFixed(4), c2: A.members[0].gM.toFixed(4), rL: q.ridotCase.rL, tbl: !!document.querySelector('#ridotCases table') }; });
   check(c.ok && c.tbl && c.rL === 1.5, `4. RIDOT 3.4.1.1.1: max of case 1 (B1 ${c.c1}) and case 2 (B1 ${c.c2}); g_M ${c.g}`);
+  // RIDOT 3.4.1.1.2 / #1730 Q3: case 2, the pedestrian load as one more loaded lane for m on B1 (it takes the PL): rigid 2 lanes 1.00 → 0.85:
+  // 0.85 × 0.6667 = 0.5667 (was 0.6667); case 1 (0.8923) still governs B1
+  await ev('pedPsf', 75);
+  const q3 = await p.evaluate(() => { const r = window.lldfLast.R.ridot; return { pedJ: r.pedJ, c2: r.rows[0].c2.gM, g: window.lldfLast.R.members[0].gM }; });
+  check(q3.pedJ && q3.pedJ[0] && Math.abs(q3.c2 - 0.85 * (2 / 5 + 19.5 * ((19.5 - 2) - 5 + (19.5 - 2) - 17) / 950.625)) < 1e-9 && Math.abs(q3.g - 0.8923) < 5e-5, `4. pedestrian lane for m: B1 case 2 g_M ${q3.c2.toFixed(4)}, design ${q3.g.toFixed(4)}`);
   await ev('swThkL', 10); check(await p.evaluate(() => !readInputs().ridotCase && !window.lldfLast.R.ridot), '4. a 10 in sidewalk (not mountable): one case');
   const d0 = await p.evaluate(() => window.MD.distribute(readInputs(), window.lldfLast.R.geo).rows[1].dc1);
   await ev('sipPsf', 15); await ev('sipBf', 16);
