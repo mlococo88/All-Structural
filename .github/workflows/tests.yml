@@ -1,6 +1,8 @@
 # Tests on GitHub's runners (CI only; adds nothing to the tools, which still run by double-click from file://).
 # Engine tests (tests/engine/*.test.mjs) and browser smokes (tests/smoke/*.mjs) split into shards that run in parallel;
 # "all green" is the one check that says pass / fail. Shards: .github/ci/shards.mjs (balanced by .github/ci/timings.json).
+# A PR runs only the engine files (tests/engine/affected.mjs) and smokes its changed files touch, in as few shards as fit about 15 min
+# (shared/**, tests/lib.mjs, tests/libs/**, harness.mjs, run.mjs, affected.mjs or a workflow change: everything). Main and manual runs: everything.
 name: tests
 
 on:
@@ -11,9 +13,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # a PR: newer pushes cancel the older run; main and manual runs: each run on its own (never replaced)
-  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # a newer push cancels the older run of the same PR (or of main)
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -21,40 +23,36 @@ permissions:
 env:
   NODE_VERSION: '22'
   PLAYWRIGHT_VERSION: '1.63.0'
-  # 6 + 13 shards + check-syntax = 20 jobs, the free plan's limit of jobs at once: every shard starts at once (more shards queue,
-  # and the longest smoke, about 18 min, then starts late). Shard times: .github/ci/timings.json
-  ENGINE_SHARDS: '6'
-  SMOKE_SHARDS: '13'
 
 jobs:
   plan:
+    # what to run, and check-syntax (one job: the free plan runs 20 jobs at once for the whole repository)
+    name: plan and check-syntax
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       engine: ${{ steps.p.outputs.engine }}
       smoke: ${{ steps.p.outputs.smoke }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the PR's changed files (base...head) for affected.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
       - id: p
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'full' }}
         run: |
-          echo "engine=$(node .github/ci/shards.mjs engine $ENGINE_SHARDS)" >> "$GITHUB_OUTPUT"
-          echo "smoke=$(node .github/ci/shards.mjs smoke $SMOKE_SHARDS)" >> "$GITHUB_OUTPUT"
-
-  check-syntax:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
+          echo "range: $RANGE"
+          node .github/ci/shards.mjs plan "$RANGE" --why > plan.txt
+          cat plan.txt >> "$GITHUB_OUTPUT"
+          { echo "### plan ($RANGE)"; echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - run: node tests/check-syntax.mjs
 
   engine:
     needs: plan
+    if: needs.plan.outputs.engine != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -69,14 +67,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: node tests/engine/run.mjs <shard files> tex.test.mjs
+      - name: node tests/engine/run.mjs <shard files>
         env:
           FILES: ${{ matrix.shard.files }}
         run: |
-          # tex.test.mjs checks the worked steps the other files of the same process record: it runs in every shard, and its one
-          # "no steps recorded" failure is not counted in a shard that records none (as scratchpad suite.sh does)
+          # tex.test.mjs checks the worked steps the other files of the same process record: when selected, the plan puts it in every
+          # shard, and its one "no steps recorded" failure is not counted in a shard that records none (as scratchpad suite.sh does)
           set +e
-          node tests/engine/run.mjs $FILES tex.test.mjs 2>&1 | tee engine.log
+          node tests/engine/run.mjs $FILES 2>&1 | tee engine.log
           e=${PIPESTATUS[0]}; last=$(tail -n1 engine.log)
           if [ $e -eq 0 ] && echo "$last" | grep -qE 'file\(s\), [0-9]+ passed, 0 failed'; then r=OK
           elif echo "$last" | grep -qE 'file\(s\), [0-9]+ passed, 1 failed' && grep -q 'no steps recorded' engine.log; then r=OK; last="$last (tex: no steps in this shard, not counted)"
@@ -88,6 +86,7 @@ jobs:
 
   smokes:
     needs: plan
+    if: needs.plan.outputs.smoke != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -130,12 +129,16 @@ jobs:
   all-green:
     name: all green
     if: always()
-    needs: [plan, check-syntax, engine, smokes]
+    needs: [plan, engine, smokes]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: every job passed
+      - name: every job passed (engine / smokes skipped only when the plan selected none)
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "$RESULTS" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=JSON.parse(s);let ok=true;for(const[k,v] of Object.entries(n)){console.log(k+": "+v.result);if(v.result!=="success")ok=false}process.exit(ok?0:1)})'
+          echo "$RESULTS" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=JSON.parse(s);let ok=n.plan.result==="success";
+            console.log("plan: "+n.plan.result);
+            for(const k of ["engine","smokes"]){const none=n.plan.result==="success"&&n.plan.outputs[k==="smokes"?"smoke":"engine"]==="[]";
+              const r=n[k].result;console.log(k+": "+r+(none?" (none selected)":""));if(!(r==="success"||(none&&r==="skipped")))ok=false}
+            process.exit(ok?0:1)})'
