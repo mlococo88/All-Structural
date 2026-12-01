@@ -79,7 +79,7 @@
        vars.top    'lock' (the default: entered top strands kept, as before) or 'auto': n_top = 0, 2, 4 straight top strands in one row at the
                    top (topRow(): the highest height on a 0.25 in grid from 2 in below the top surface down to mid-depth at which they fit,
                    the input check's strand fit; with the MassDOT standard pattern option the sheet's top row only). 0 first; 2 and 4 only
-                   when the design with none has no design or needs draped or debonded strands; the choice: fewer strands N (the top
+                   when the design with none has no design or needs debonded strands (not a draped design: run time); the choice: fewer strands N (the top
                    strands counted), then fewer draped or debonded strands, then fewer top strands (Decision PSAD-E1, pending engineer
                    review). New design only (Refine keeps the entered top strands).
        vars.relAs  'lock' (the default: the entered A_s of the release tension check kept) or 'auto': the bonded steel of the release
@@ -771,7 +771,7 @@
   }
 
   /* PSAD-E: searchTop(P, k, girder, o, ctx, log): vars.top Auto: the search with no top strand, then (only when that has no design or needs
-     draped or debonded strands) with 2 and 4 top strands in one row (topRow); the choice: fewer strands N, then fewer draped or debonded
+     debonded strands; not a draped design) with 2 and 4 top strands in one row (topRow); the choice: fewer strands N, then fewer draped or debonded
      strands, then fewer top strands (Decision PSAD-E1). res.tops: what was tried. */
   const special = b => (+b.nh || 0) + (+b.nDeb || 0);
   function* searchTop(P, k, girder, o, ctx, log) {
@@ -780,7 +780,7 @@
       let ov = []; if (nt) { const y = topRow(P, k, base, nt, ctx); if (y == null) { tried.push(`${nt} top strands do not fit`); continue; } ov = [{ n: nt, y, dbnd: 0, nd: 0 }]; }
       const r = yield* searchFor(P, k, girder, Object.assign({}, o, { _tops: ov }), ctx, log); r.nTopTry = nt; all.push(r);
       tried.push(`${nt} top strand${nt === 1 ? '' : 's'}${nt ? ` at y = ${ov[0].y} in` : ''}: ${r.best ? `${r.best.N} strands${special(r.best) ? `, ${special(r.best)} draped or debonded` : ''}` : 'no design'}`);
-      if (ctx.stopped || (r.best && !special(r.best))) break;
+      if (ctx.stopped || (r.best && !(+r.best.nDeb))) break;   // 2 and 4 only when none gives no design or needs debonding (not a draped design: run time)
     }
     const ok = all.filter(r => r.best), trials = all.reduce((a, r) => a + r.trials, 0);
     const pick = ok.length ? ok.reduce((b, r) => (r.best.N < b.best.N || (r.best.N === b.best.N && (special(r.best) < special(b.best) || (special(r.best) === special(b.best) && r.nTopTry < b.nTopTry)))) ? r : b, ok[0]) : all[0];
