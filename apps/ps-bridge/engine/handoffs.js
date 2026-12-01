@@ -13,9 +13,10 @@
                               'PS-Beam' and the copy key superReactions.by.psbeam, as the old app's BXSuperRx.send. NOMCT (2026-11-25):
                               the engine's MIDAS wording in its human-readable note, girderLine.source and error reworded (engine/demands.js
                               neutralText); no key, field or value changed.
-     psSection(inp, R, now)   psSection (AUDIT.md §1.3, bridge-ps-section; read by LL & DL, and by other tools): port of the old app's
+     psSection(inp, R, now)   psSection (AUDIT.md §1.3, bridge-ps-section): port of the old app's
                               standing publisher (anchor `const cp=R.cp, g=R.g;`), the same core fields, order and rounding. null when
-                              the design has an error (the old app published nothing then).
+                              the design has an error (the old app published nothing then). PSX (2026-12-01): no longer sent by the
+                              page (the button removed); kept as the payload of the parity tests (tests/engine/psbridge-handoffs.test.mjs).
      (capacity, the bridge-design-capacity send, and the MCT demands / geometry-change receivers: removed 2026-11-25, NOMCT, engineer's
                               request "no MCT input or output"; this app no longer reads or writes those keys.)
      lldfGeom(inp, R, now)    lldfGeom (HANDOFF.md §4.2, bridge-lldf-geometry; read by LL & DL): port of the old app's sendLLDF (anchor
