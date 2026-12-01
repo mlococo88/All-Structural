@@ -3392,6 +3392,7 @@ PR #1546: https://github.com/mlococo88/All-Structural/pull/1546
 - PS5-D5. "From the old app" keeps its own card and confirm (ui/legacy.js unchanged); its file button now asks first on unsaved changes (pb.importJSON). An import is not a saved project (chip "not saved").
 ### Other copies
 - `apps/steel-bridge/engine/library.js` and the STDS-B wiring of `apps/steel-bridge/index.html`: the originals of this adapted copy (not changed). Keep a fix to one in step with the other where it applies.
+
 ## 2026-11-14 — Loads & LLDF: lanes, wheels and the lever-rule influence line, with an LLDF case switch (display only)
 PR #1550: https://github.com/mlococo88/All-Structural/pull/1550
 ### Request
@@ -3467,6 +3468,7 @@ PR #1551: https://github.com/mlococo88/All-Structural/pull/1551
 - PS6-D1. As the steel app: the history is not stored (memory only; a reload starts with none), 100 steps, one step per project change, Save as's name change a step, opening a project / New / Import starts a new history.
 - PS6-D2. A change of the girder type and line shown only (P.design, the output tabs' choice; stored in the project) is not an undo step (as the steel app's girder shown, ui.g); an Undo restores the snapshot as it was, with the line shown then.
 - PS6-D3. The girder count notice's Undo is the header's Undo of that one step (so it can be redone); it is removed once another step is made or the history moves (Undo / Redo, open, New), where before it stayed on the newest notice.
+
 ## 2026-11-14 — PR 8a: Summary girder elevation, one per girder type (picker), with the strand profile, ℓ_t / ℓ_d and the governing checks where they govern (display only)
 PR #1552: https://github.com/mlococo88/All-Structural/pull/1552
 ### Request
@@ -3687,6 +3689,7 @@ PR #1559: https://github.com/mlococo88/All-Structural/pull/1559
 - PS42-D1. The warning is shown only when the distribution factors are computed (HL-93 × DF with the AASHTO equations): with an entered DF or entered live load moment and shear, the type (k) value is not used and no warning is shown.
 ### Other copies
 - None.
+
 ## 2026-11-14 — PR 9: cross-section load items matching the Steel Bridge app (deck edge barrier or curb and railing, edge to traffic face, sidewalk fences, raised median, appurtenance w_c, wearing surface by thickness, overlays, a distribution per added line load, DC1 line loads) (CALCULATION CHANGE, §4, for projects that use them; projects saved before unchanged)
 PR #1558: https://github.com/mlococo88/All-Structural/pull/1558
 ### Request
@@ -5073,6 +5076,7 @@ index 0cafcb6..a81b3b7 100644
 - B-D5. A tile whose value is not worked by a step (e.g. the library's A, I, y_b on Section properties) has no § link.
 ### Other copies
 - `ui/vizkit.js` and `ui/vizalong.js` are adapted copies of the steel app's files. The tile layout (3 across, `.vk-tv`) and the Download DXF of the graphic as drawn differ from the steel copies; the steel files are unchanged.
+
 ## 2026-11-15 — PSLT: a list edit is committed before another click or change acts (the Steel Bridge app's fix, PR #1568; input only, no calculation change)
 PR #1571: https://github.com/mlococo88/All-Structural/pull/1571
 ### Request
@@ -5453,6 +5457,7 @@ index dc34d57..d04e81a 100644
 - check-syntax: all pass. Engine `psbridge tex project-registry`: 41 files, 435 passed (new psbridge-display-c 20).
 - Harness B: 48,475 shown and 8,392 step values, 0 differences (normal and --import; +128 Report values: the Analysis section's "Loads and factors used", each equal to the old app's); --control exits 1.
 - Smokes: skeleton 271, types 106, 3d 101, figures 225, library 11, undo 7, drawings 6, drawings2 7, autodesign 7, handoffs 12, display 8, tables 5 (new); 0 console errors.
+
 ## 2026-11-15 — ADB: the Report's "Auto design basis" (§2, last subsection) and a link to it from the Auto design output tab (display only)
 PR #1574: https://github.com/mlococo88/All-Structural/pull/1574
 ### Request
@@ -7360,6 +7365,7 @@ index 4aaa763..77b8ef1 100644
 ```
 ### Tests
 - New: tests/engine/psbridge-designbeam.test.mjs (1), tests/smoke/ps-bridge-designbeam.mjs (6). Changed: tests/engine/psbridge-model.test.mjs (the read keys).
+
 ## 2026-11-15 — E0: no "pending engineer review" wording in the app (Auto design output tab, Project tab / Report assumption; display only)
 PR #1578: https://github.com/mlococo88/All-Structural/pull/1578
 ### Request
@@ -7388,6 +7394,7 @@ PR #1578: https://github.com/mlococo88/All-Structural/pull/1578
 - PS checks: see the PR.
 ### Other copies
 - engine/autodesign.js keeps the "Decisions pending engineer review" wording in its header comment only (not shown).
+
 ## 2026-11-15 — E1: the HL-93 load rating at every station of the girder, negative moment over the pier included (engine/rating-along.js, Rating tab, Summary, Report; CLAUDE.md §4 change of the governing rating factors shown)
 PR #1580: https://github.com/mlococo88/All-Structural/pull/1580
 ### Request
@@ -7433,6 +7440,7 @@ PR #1580: https://github.com/mlococo88/All-Structural/pull/1580
 - E1-D8. Demands from a MIDAS file or a custom table: each station is rated with its own (concurrent) demands, an interior-support end with that end's DC2, DW and LL; the engine's pier design check takes the most negative of the two ends for each effect separately (pbd-external.js pierNegM): the pier RF of the governing end may differ from one formed with those mixed demands.
 ### Other copies
 - None (the Steel app's rating is its own engine; not changed).
+
 ## 2026-11-15 — H1: Drawings tab: cover and sheet index, general notes, design summary sheets (display and export only)
 PR #1581: https://github.com/mlococo88/All-Structural/pull/1581
 ### Request
@@ -8319,6 +8327,7 @@ index 0bef68d..011f1a0 100644
 +  window.PSBSheets = { PAPER, SCALES, SCALE_NAME, TXT, build, sheet, section, plan, typeModels, elevation, strands, schedule };
  })();
 ```
+
 ## 2026-11-15 — H2: Drawings tab: bearing reactions and analysis diagrams sheets (display and export only)
 PR #1584: https://github.com/mlococo88/All-Structural/pull/1584
 ### Request
@@ -8345,6 +8354,7 @@ PR #1584: https://github.com/mlococo88/All-Structural/pull/1584
 - H2-D2. The bearing reactions sheet lists DC1, DC2 and DW only (the hand-off's values; the steel sheet's LL+IM and service sums are not formed here: no new arithmetic, and the PS hand-off sends no live load).
 ### Other copies
 - plot / lab / diag adapted from apps/steel-bridge/engine/sheets.js; keep a fix in step.
+
 ## 2026-11-15 — H3: Drawings tab: camber and haunch, end zone reinforcement, diaphragm details and schedule, deck reinforcement and overhang sheets (display and export only)
 PR #1585: https://github.com/mlococo88/All-Structural/pull/1585
 ### Request
@@ -8394,6 +8404,7 @@ PR #1586: https://github.com/mlococo88/All-Structural/pull/1586
 - Default project: row y = 2 in (12 strands): debond → n_d 1, length round(0.1 × 120) = 12 ft; again → 2; the 26 in bottom flange holds 12 strands a row on the 2 in grid: a 13th is refused; the bottom row moved to y = 1 in is refused (strands within 2 in of the soffit).
 ### How verified
 - New tests/engine/psbridge-strandedit.test.mjs (3), tests/smoke/ps-bridge-strandedit.mjs. PS checks: see the PR.
+
 ## 2026-11-15 — Batch G7 / G9: the splitting steel orientation graphic for slabs and box beams (End zone tab, drawn from the section) and the old app's "↩ MCT Analysis" header button when opened from the MCT Generator (display / navigation only)
 PR #1587: https://github.com/mlococo88/All-Structural/pull/1587
 ### Request
@@ -9479,6 +9490,7 @@ PR #1669: https://github.com/mlococo88/All-Structural/pull/1669 (claude/ps-utili
 - Imported demands (MIDAS file / custom table): the noncomposite loads are always computed by the app on the bare girder, so UT / UF apply as above; the file's composite-stage demands are unchanged.
 ### Other copies
 - `dead()` in `engine/bridge-dl.js` is the verbatim copy of the Steel Bridge app's (unchanged; its UT / UF branches were already there). The Steel Bridge app itself is not changed. The old app (frozen) has neither category.
+
 ## 2026-11-23 — PR: claude/ps-report-review (PR #1670: https://github.com/mlococo88/All-Structural/pull/1670) — Report review mode: contents sidebar, markup comments, reviewed copy, comments appendix in print (shared/report-review.js; display and review only; no calculation change)
 - **Request (engineer, 2026-11-23):** item 6 of the report package: the Steel Bridge app's report review mode in this app; the code once in `shared/` (CLAUDE.md §3). Details of the shared file: `fixlog/shared-report-review.md`.
 - **Where / Before / After:**
@@ -10295,3 +10307,332 @@ The recorded and seeded designs are engine inputs without a bridge cross-section
 The NX test project with AASHTO (equally; its default method) at 5 ft overhangs: unchanged (per stem P/(2N_b), per beam P/N_b; the deck 5 + 5 = 10 ft = b_f). Every per-check ratio before → after: the PR comment.
 ### How verified
 `tests/engine/psbridge-lldf-next.test.mjs` (two new tests: the RIDOT, MassDOT and AASHTO shares by hand, the fold, M_DC2, the steps; the deck per stem, the section unchanged); the comparison above; `node tests/engine/run.mjs psbridge`; smoke `tests/smoke/ps-bridge-nextlldf.mjs`.
+
+## 2026-11-25 — PR: claude/ps-haunch-profile (PR #1722: https://github.com/mlococo88/All-Structural/pull/1722) (HP) — the haunch along the girder with t_h the minimum at midspan (§4; a reported value only, no check, load or ratio changes) — NOT MERGED, engineer review
+### Request (engineer, 2026-11-25)
+A 45 ft NEXT 24F with about 3.39 in of camber at deck placement and t_h = 2.0 in showed "Haunch build-up at midspan 5.39 in" and 2.00 in at the bearings. On a straight grade the haunch is thinnest at midspan. Decision: t_h is the MINIMUM haunch, at midspan, at the girder centreline; the profile is fixed in a new non-frozen engine file (the frozen `engine/pbd-*.js` and the old root page are not edited).
+### Where
+- New `apps/ps-bridge/engine/haunch.js` (`window.PSBHaunch.apply(inp, R)`), loaded before `engine/holddown.js` (`index.html`); applied last in `PSBHoldDown.compute` (`engine/holddown.js`, anchor `const compute = inp =>`: the former last step renamed `compute6`).
+- The engine line it corrects (frozen, `engine/pbd-compute.js` computeAll, anchor): `const buildup=Math.max(inp.th + cam.afterDeck*par,0.5); // haunch needed to hold grade` (checked once in computeAll, and each engine value checked equal to that expression; else an error).
+- Display: `engine/fields.js` (base.th help), `ui/camber.js` (net camber card note, tenth-point note, chart limit label, topic ids), `engine/worked-end.js` camber() (anchor `const hM = R.haunch[5];`: steps `cb.haunch`, new `cb.haunchBrg`; the old step kept when the module is not loaded), `ui/sheets.js` camber() notes.
+### Before
+```
+const buildup=Math.max(inp.th + cam.afterDeck*par,0.5);   // engine; shown as is
+add({ id: 'haunch', label: 'Haunch build-up at midspan', sym: 't_{h,mid}', eq: '\\max(t_{h} + \\Delta_{deck},\\ 0.5)', … }, Math.max(+inp.th + c.afterDeck * hM.par, 0.5), 'haunch.5.buildup');
+```
+### After
+```
+const profile = (th, d, psi) => Math.max(th + Math.max(d, 0) * (1 - psi) + Math.max(-d, 0) * psi, 0.5);
+R.haunch.forEach(r => { r.buildup0 = r.buildup; r.buildup = profile(th, d, r.par); });   // d = R.cam.afterDeck
+// R.hp = { th, d, neg, mid, brg, min, max, xMax, owner, lim, warn }; RIDOT and max > 4 in: one warning in R.warns
+```
+Steps: `cb.haunch` = max(t_h + Δ_deck(1 − ψ), 0.5) at ψ = 1 (midspan), `cb.haunchBrg` at ψ = 0 (bearings); Δ_deck < 0: max(t_h + |Δ_deck| ψ, 0.5).
+### Problem
+The engine added the camber at midspan; the haunch is thickest at the bearings. Not a design-check issue (no check reads it), but the shown haunch (and the DXF sheet) was wrong for detailing.
+### Decision (engineer, 2026-11-26; replaces the pending choice below)
+Δ_deck < 0 (the girder sags at deck placement): **t_h stays at MIDSPAN always**, so the haunch at the bearings is max(t_h + Δ_deck(1 − ψ), 0.5) at ψ = 0 = max(t_h + Δ_deck, 0.5), thinner than t_h; and a warning is shown when the girder sags ("I don't want this sag case"). Was (pending review, superseded): t_h kept at the bearings, t_h + |Δ_deck|ψ. See the 2026-11-26 entry below (HP-SAG).
+### Governing provision
+Geometry. AASHTO LRFD 10th Ed. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (minimum nominal haunch at the girder centreline; a haunch thicker than 4 in to be reinforced), the warning for owner RIDOT. Other owners reported, not added: MassDOT Part I 3.5.1.2, 3.7.1.3; CTDOT BDM 8.1.2.4.
+### Check case
+NEXT 24F, L 45 ft, flange 120 in, t_s 8 in, t_h 2 in, strands 16 / 16 / 12 straight (2.875, 4.875, 6.875 in), w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = 3.346 in. Midspan 5.35 → 2.00 in; bearings 2.00 → 5.35 in; 0.1L (ψ 0.36) 3.20 → 2 + 3.346(0.64) = 4.14 in. Owner RIDOT: warning "haunch up to 5.35 in (at the bearings …)".
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (new; hand check, Δ < 0, RIDOT warning, anchors, the whole result with and without the module); `psbridge-drawings-h` (the sheet's midspan and bearing haunch), `psbridge-tabs` (step pairs), `psbridge-model` (script list); harness B `tests/psbridge-compare.mjs` (the haunch compared with the profile worked from the old app's Δ_deck); result hashes origin/main vs branch on 657 designs: identical without the haunch values; smoke `tests/smoke/ps-bridge-haunch.mjs`.
+### Other copies
+The old `Prestressed Bridge Design.html` (frozen) keeps the old formula (open item).
+### Open items
+Vertical curve, cross slope across the flange, camber tolerance, a t_h location setting: not added (engineer: not now). Hand-off `deck.haunch`: PR 3 (claude/ps-haunch-handoff). DC1 from the average haunch: PR 2 (claude/ps-haunch-dc1).
+
+## 2026-11-25 — PR: claude/ps-haunch-dc1 (PR #1724: https://github.com/mlococo88/All-Structural/pull/1724) (HDC) — DC1 carries the average haunch t_h + Δ_deck/3, two passes (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer, 2026-11-25)
+"Both, two PRs"; DC1 from the uniform average haunch; no th-location setting, no vertical curve.
+### Where
+- `apps/ps-bridge/engine/haunch.js`: new `run(inp, chain)` (block "HDC"), exported. `engine/holddown.js`: the last step `compute7` (HP), then `const compute = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));`.
+- The engine value replaced (frozen `engine/pbd-section.js` compositeProps, anchors): `wdkHaunch:(beff*th/144)*(+inp.mat.wcdLoad||+inp.mat.wcd)` (NEXT) and `wdkHaunch:(g.btf*th/144)*(…)` (I-girders), and `wdk` = deck + haunch; replaced in pass 2 by wrapping `compositeProps` (restored after; as engine/rigid.js with distFactors).
+- Display: `engine/worked.js` loads() (new step `ld.havg`; `ld.whaunch` with t̄_h), `ui/loads.js` (the DC1 haunch row, topic ids), `engine/fields.js` (base.th help). Tests: `tests/engine/psbridge-haunch.test.mjs`, `tests/psbridge-compare.mjs` (the old page through the same run), `tests/smoke/ps-bridge-haunch.mjs`.
+### Before
+```
+w_h = (b · t_h / 144) · w_c,d,DL          // b = b_tf (I), b_eff (NEXT)
+```
+### After
+```
+k = 5 L⁴ / (12 · 384 E_c I_g);  β = b w_c,d,DL / 144;  Δ_0 = pass 1 afterDeck
+Δ = Δ_0 / (1 + kβ/3)   (Δ_0 ≥ 0)      Δ = Δ_0 / (1 − 2kβ/3)   (Δ_0 < 0; den ≤ 0: no balance, t_h kept + warning)
+t̄_h = t_h + Δ/3  (Δ ≥ 0),  t_h + 2|Δ|/3 (Δ < 0)
+w_h = (b · t̄_h / 144) · w_c,d,DL,  wdk = wdkDeck + w_h        // pass 2; R.hdc = { th, d0, d, tavg, add, b, wc, beta, k, w0, w, neg }
+```
+### Problem
+DC1 carried the minimum haunch over the whole span (unconservative): the haunch grows toward the bearings by the camber at deck placement.
+### Decision (engineer, 2026-11-26; replaces the pending choice)
+Δ_deck < 0 (sag): DC1 uses at least t_h, w_h = b max(t_h + Δ_deck/3, t_h)/144 w_c,d,DL (= b t_h, the engine's value), with the sag warning of PR #1722; the no-balance case is moot under the midspan rule (it cannot arise). Was (pending review, superseded): t_h + 2|Δ|/3 and, for 2kβ/3 ≥ 1, t_h kept with a warning. The uniform average haunch load: kept (engineer 2026-11-26, as built). See HDC-SAG below.
+### Governing provision
+AASHTO LRFD 10th Ed. 3.5.1 (dead loads), 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (dead load on the calculated haunch depth, 2 in minimum).
+### Check case
+NEXT 24F, L 45 ft, b 120 in, t_s 8, t_h 2 in, strands 16/16/12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: E_c 5112.4 ksi, I_g 56,032 in⁴, k 0.32209 in/klf, β 0.125; Δ_0 3.3458 → Δ 3.3015 in; t̄_h 3.1005 in; w_h 0.2500 → 0.3876 klf; Δ_dk 0.4026 → 0.4469 in; M_u 2335.2 → 2378.6 k-ft (flexure ratio 0.480 → 0.489); I_c, e_g, DF unchanged.
+### How verified
+`psbridge-haunch.test.mjs` (hand check, Δ < 0, no balance, box unchanged, section properties and e_g unchanged, steps); origin/main vs branch on 657 designs (495 changed, 32 verdict flips; the table in PR #1724); harness B with the old page through the same run; smoke `ps-bridge-haunch.mjs`; `psbridge-tabs` PS-10 test compares with the engine through the same run (the engine's own checks with the average-haunch DC1); smoke `ps-bridge-ut.mjs` updated (an added noncomposite utility lowers Δ_deck and so the haunch weight: its midspan moment Δw_h L²/8 is added to the expected M_u and Service III change).
+### Open items
+The exact parabolic haunch load (half the midspan moment increase of the uniform average); every result computed twice (auto design, Compare slower).
+
+## 2026-11-26 — PR: claude/ps-haunch-profile (PR #1722) (HP-SAG) — engineer decisions on PR #1722: the sag case keeps t_h at midspan, with a sag warning (§4; a reported value and a warning only, no check, load or ratio changes) — NOT MERGED, engineer review
+### Request (engineer answers, 2026-11-26)
+- Δ_deck < 0 (sag): "t_h stays at MIDSPAN always (haunch at bearings = max(t_h + Δ_deck(1 − ψ), 0.5)), AND show a pop-up warning indicator when the girder sags at deck placement ('I don't want this sag case')."
+- Cross slope across the flange: not now (no change).
+- Camber tolerance: yes, as a Settings input, in a follow-up PR (not in this PR).
+### Where
+- `apps/ps-bridge/engine/haunch.js`: `profile` (anchor `const profile = (th, d, psi) =>`); `apply` (anchor `const xMax = H[vals.indexOf(max)].x;`: the RIDOT text for the sag case, new `sag` warning, `R.hp.sag`); export `SAG_RE`.
+- `apps/ps-bridge/engine/worked-end.js` camber() (anchor `if (R.hp && window.PSBHaunch) {`): one expression for both signs; notes.
+- `apps/ps-bridge/ui/camber.js` (tenth-point note, the sag warning in red, chart limit label), `apps/ps-bridge/ui/sheets.js` camber() note.
+- `apps/ps-bridge/index.html`: new `sagNotice(rc)` (anchor `function sagNotice(rc)`), called in `drawOut` after `const ok = rc && !rc.R.error;`: a red banner (the PS-22 notice style, `#sagNotice`, role="alert") above the content of every output tab while the girder type and line shown, or any computed type × line of the cached Summary results, sags at deck placement; it names each line (Δ_deck, the haunch at the bearings, t_h) and links to the Camber & deflection tab. Not dismissible (it goes when the design no longer sags). The same text is a design warning of the engine, so the Summary's warnings list and the Report list it per girder type and line.
+### Before
+```
+const profile = (th, d, psi) => Math.max(th + Math.max(d, 0) * (1 - psi) + Math.max(-d, 0) * psi, 0.5);   // Δ_deck < 0: t_h at the bearings
+```
+### After
+```
+const profile = (th, d, psi) => Math.max(th + d * (1 - psi), 0.5);   // t_h at midspan for every Δ_deck
+const brg = H[0].buildup, sag = hasH && d < 0 ? `Girder sags at deck placement: Δ_deck = … in (the camber at deck placement is downward). t_h stays the haunch at midspan, so the haunch at the bearings is t_h + Δ_deck = … in, thinner than the entered t_h = … in. Review the prestress, the camber and the haunch (Camber & deflection tab).` : null;
+R.hp = { …, brg, …, sag }; if (sag) R.warns.push(sag);
+```
+(With the 0.5 in floor binding the text reads "the haunch at the bearings is the 0.5 in floor (t_h + Δ_deck = … in)".)
+### Governing provision
+Geometry (no AASHTO provision sets the haunch profile); AASHTO LRFD 10th Ed. (2024) Art. 5.6.3.5.2 for the camber; the decision is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch.test.mjs
+NEXT 24F, L = 45 ft, flange 120 in, t_s 8 in, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = −0.323 in (the girder sags at deck placement).
+| x | ψ | Before (pending rule) max(t_h − Δψ, 0.5) | After max(t_h + Δ(1 − ψ), 0.5) |
+|---|---|---|---|
+| 0 (bearings) | 0 | 2.00 | 2 − 0.323 = **1.68** |
+| 4.5 ft (0.1L) | 0.36 | 2 + 0.323(0.36) = 2.12 | 2 − 0.323(0.64) = **1.79** |
+| 22.5 ft (midspan) | 1 | 2 + 0.323 = 2.32 | **2.00** |
+Warning (after): "Girder sags at deck placement: Δ_deck = -0.32 in … the haunch at the bearings is t_h + Δ_deck = 1.68 in, thinner than the entered t_h = 2.00 in …"; none before. With t_h = 0.5 in the bearings are at the 0.5 in floor and the warning says so. Δ_deck ≥ 0: unchanged (the HP check case 5.35 / 4.14 / 2.00 in).
+### Designs that change
+Only designs that sag at deck placement (Δ_deck < 0) on a section with a haunch (I-girders, NEXT beams); no check, load or ratio changes (R.haunch is read by none). Of the 19 tab designs (tests/engine/psbridge-tab-cases.mjs): "NEXT 36F with a 6 in topping, no draped strands", Δ_deck = −8.427 in: midspan 10.43 → 2.00 in, bearings 2.00 → 0.50 in (the floor), plus the sag warning. (The box BIII-36 without topping, Δ_deck = −4.80 in, carries no haunch in this engine: its tabulated values change the same way, no warning.) The other 17 tab designs have Δ_deck ≥ 0: unchanged.
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: the profile at every tenth point, the warning text, the 0.5 in floor, no warning without sag; every tab case: only the haunch values and the RIDOT / sag warnings differ from the page without the module); `psbridge-drawings-h` (bearing haunch max(t_h + Δ_deck, 0.5)); harness B (`tests/psbridge-compare.mjs`, the profile worked from the old app's Δ_deck of either sign); smoke `tests/smoke/ps-bridge-haunch.mjs` (the banner on a sagging design, none otherwise).
+### Open items
+Camber tolerance (± % of the predicted camber, a Settings input): the follow-up PR (claude/ps-haunch-camber-tol). Cross slope: not now.
+
+## 2026-11-26 — PR: claude/ps-haunch-dc1 (PR #1724) (HDC-SAG) — engineer decisions on PR #1724: DC1 takes at least t_h when the girder sags; the no-balance case removed (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; PR #1722's HP-SAG merged in
+### Request (engineer answers, 2026-11-26)
+- "#1724 sag case DC1: use at least t_h: w_h = b·max(t_h + Δ_deck/3, t_h) (with the sag warning). No-balance case moot under the midspan rule; confirm in PR."
+- "#1724 uniform average haunch load: keep (as built)."
+- PR #1722's sag rule (HP-SAG above: t_h at midspan always, the sag warning and banner) merged into this branch (merge commit of claude/ps-haunch-profile).
+### Where
+- `apps/ps-bridge/engine/haunch.js` `run(inp, chain)` (anchor `function run(inp, chain) {`): the Δ_0 < 0 branch and the no-balance branch replaced by one branch `if (!(d0 > 0))`; the comment block "HDC".
+- `apps/ps-bridge/engine/worked.js` loads() (anchor `const hd = R.hdc && !R.hdc.same ? R.hdc : null;`): step `ld.havg` shows max(t_h + Δ_deck/3, t_h); step `ld.whaunch` (t_h) notes the sag case.
+- `apps/ps-bridge/ui/loads.js` (the DC1 haunch row).
+### Before
+```
+if (d0 === 0) { R0.hdc = { …, same: true }; return R0; }
+const neg = d0 < 0, den = neg ? 1 - 2 * k * beta / 3 : 1 + k * beta / 3;
+if (!(den > 0)) { R0.hdc = { …, same: true, diverge: true }; R0.warns.push(`Haunch weight (DC1): … cannot be balanced …`); return R0; }
+const d = d0 / den, add = neg ? -2 * d / 3 : d / 3, tavg = th + add;      // Δ < 0: t_h + 2|Δ|/3
+```
+### After
+```
+if (!(d0 > 0)) { R0.hdc = { …, tavg: th, add: 0, neg: d0 < 0, same: true }; return R0; }   // Δ_0 ≤ 0: t̄_h = max(t_h + Δ_0/3, t_h) = t_h
+const neg = false, d = d0 / (1 + k * beta / 3), add = Math.max(d / 3, 0), tavg = th + add;
+```
+i.e. w_h = b max(t_h + Δ_deck/3, t_h)/144 · w_c,d,DL. Δ_0 > 0: unchanged (Δ = Δ_0/(1 + kβ/3) > 0). Δ_0 < 0: w_h = b t_h/144 · w_c,d,DL, the moved engine's own value, so the result is pass 1 (the page without HDC), plus PR #1722's sag warning. The no-balance case (2kβ/3 ≥ 1 with Δ_0 < 0) cannot arise any more (no warning).
+### Governing provision
+AASHTO LRFD 10th Ed. (2024) Art. 3.5.1 (dead loads), Art. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (the haunch dead load). The rule is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch.test.mjs
+NEXT 24F, L 45 ft, b 120 in, t_s 8 in, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf; k = 5(540)⁴/(12 · 384 · 5112.4 · 56,032) = 0.32209 in/klf, β = 120(0.150)/144 = 0.125 klf/in; pass 1 Δ_0 = −0.32299 in.
+| Quantity | Before (pending rule) | After |
+|---|---|---|
+| Δ_deck | Δ_0/(1 − 2kβ/3) = −0.32299/0.97316 = −0.33190 in | Δ_0 = −0.32299 in |
+| t̄_h | 2 + 2(0.33190)/3 = 2.2213 in | max(2 − 0.32299/3, 2) = max(1.8923, 2) = 2.0000 in |
+| w_h | 120(2.2213)/144(0.150) = 0.2777 klf | 120(2.0)/144(0.150) = 0.2500 klf (= the engine's) |
+| Haunch at the bearings (HP) | 2.00 in (pending rule) | 2 − 0.32299 = 1.68 in, the sag warning |
+The Δ_0 > 0 hand check above (t̄_h 3.1005 in, w_h 0.3876 klf, M_u 2335.2 → 2378.6 k-ft) is unchanged. A 120 ft version of the sagging design (2kβ/3 ≥ 1): before t_h kept and the "cannot be balanced" warning; after t_h, no such warning (the sag warning only).
+### Designs that change (this update; the PR's full table is in PR #1724)
+Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (every line of the 19 tab designs, 38 recorded, 600 seeded, the NX test project): 69 change, every one a design that sags at deck placement (Δ_0 < 0), each back to the result without HDC; checks that flip back (FAIL → PASS) in 21 of them, e.g. the tab design "NEXT 36F with a 6 in topping, no draped strands" (every line): Δ_deck −15.02 → −8.43 in, w_h 1.501 → 0.250 klf, Srv comp (perm) 1.526 → 0.990, Srv comp (full) 1.337 → 0.935, Fatigue I (concrete) 1.004 → 0.702. Against the merge base (fbd41f4c): the check flips are now the 15 designs with Δ_deck > 0 of the PR's table (the 17 sagging NEXT / Type VI / Type IV designs of that table no longer change). No overall verdict flips in either comparison.
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: w_h = b t_h, the result = pass 1, the sag warning, the step note; the no-balance test rewritten: a 120 ft sagging NEXT keeps t_h with no extra warning); `node tests/engine/run.mjs psbridge`; harness B; smokes `ps-bridge-haunch`, `-ut`, `-display`.
+
+## 2026-11-26 — PR: claude/ps-settings (SET) — a gear-icon Settings window: the settings that hold from bridge to bridge in one window, eight groups   [display and layout only]
+- **Request (engineer, 2026-11-26):** as the Steel Bridge app (PR #1733): a gear button in the header opens a Settings window (approved mockup): the owner (DOT) at the top, the groups as left tabs (top tabs at ≤ 700 px), footer Reset to owner defaults / Cancel / Save; the inputs of the engineer's list move there; "Borderline" items stay on their tab and also show in the window. Detailing standards is a steel-only group: not here.
+- **Where:** new `apps/ps-bridge/ui/settings.js` (`window.PSBSettings`; loaded after `ui/splitter.js`; the mechanics of apps/steel-bridge/ui/settings.js, this app's registry). `index.html`: anchor `/* SET (2026-11-26): an input moved to the Settings window` (helpers `SET`, `tabOfS`; `icO` passes `tabOf: tabOfS`); `markErrors()` counts with `tabOfS` and ends `if (SET()) SET().sync(errs);`; `gotoErr(i)` starts `if (SET() && SET().goErr(e)) return;`; before the first `drawInputs(); drawOut(); syncBar();` the `SET().init({ redraw, scopeOf, mark, revert })` block.
+- **How it works:** nothing is stored, computed or converted in the new file. After each draw of the input tabs the row of each moved input is hidden on its tab (class `pss-hide`) and its card gets one line "In Settings › <group>: <fields>" (a link). The window shows a copy of each row; a change to a copy sets the original input's value and fires `change` on it: the app's own handler makes the edit (same path, kind, girder-type scope, Undo / Redo step, dirty state, autosave). **Per girder type:** the rows from the Girders & strands, Materials and Loads tabs sit under a copy of the app's "Entered values for" selector (`#tyScope_mat`), which sets the same `ui.scope` as the tabs; an edit with a type chosen becomes that type's own value (its "● type reset" mark and link copied too). Save closes; Cancel, × and Esc put back the project as it was when the window opened.
+- **Links changed (data-psset, open the window at the group / field):** `ui/losses.js` loss method; `ui/endzone.js` hold-down limit and the PS-10 box; `ui/stresses.js` the f_y of the release steel (the bonded-reinforcement setting now links to its own tab, Girders & strands); `ui/flexure.js` restraint moments; `ui/handling.js` sweep, roll centre, cross slope; `ui/deck.js` deck design settings; `ui/section.js` b_eff and haunch in the properties. The error banner names "Settings › <field>" and opens the window at it (a girder type's own error shows that type first); the gear counts errors on moved inputs.
+- **Moved (53, per the engineer's list):** Owner and load modifiers 5, Concrete and reinforcement 10, Superimposed dead load 5, Live-load distribution 2, Composite section 2, Deck design 5, Analysis and limit states 19, Auto design 5. **Borderline (both places):** owner; η questions; sidewalks (owner rule); deck f′c; strand size; splitting / confinement steel (5); FWS (Cross-section); separate deck thickness for DL; LL and DFs computed / entered; deck design on/off; rating φ_c, φ_s; girder end past the bearing; bearing pad length; handling checks on/off, lift point, haul support.
+- **Saved data:** no project key added, renamed or moved; the export is byte-identical. New UI key `psb2.settingsGroup_v1` (the last group shown).
+- **Governing provision:** none changed (no formula, factor, unit or reference).
+- **Check case:** built-in project; Settings › Owner and load modifiers, release compression limit blank → 0.62 × f′ci: `base.opt.relCfac` = 0.62 in the autosave; Undo → blank. With a girder type chosen in "Entered values for", γ_LL Service III 0.8 → 0.95: the type's effective value 0.95, `base.opt.gLLs3` unchanged.
+- **How verified:** 27 designs (the result-tab test cases and the built-in default / new project × 4 owners), origin/main vs this branch in Node: export text and engine result identical; the report text differs only in the seven link texts above (listed in the PR). Smoke `tests/smoke/ps-bridge-settings.mjs`; smokes updated for moved inputs: ps-bridge-lldfopt, ps-bridge-pl.
+- **Open items / decisions (pending engineer review):** SET-P1 Reset to owner defaults is off: this app has no "apply the owner's defaults" action (a new owner already resets each input still at the previous owner's default). SET-P2 the Camber tab's "PCI multipliers (Materials tab)" link and the Continuity card note "age t_d (Materials tab)" are not changed: open PRs #1722-#1724 change those lines; the tab's card line says where the inputs went. SET-P3 Esc and × act as Cancel. SET-P4 the window's mechanics are a copy of the steel app's file (brief: one new file per app); moving them into shared/ is a later step. SET-P5 the printed report quotes these link texts (report/fromtab.js reads the tab cards), so its text changes in those notes only.
+
+## 2026-11-28 — PR: claude/ps-comparison (CMP) — docs/ps-bridge-comparison.md: the old app vs the new app on every built-in and test case (plan §5 row 10, the switch-over's evidence)   [documentation and test tooling only; no app file changed]
+- **What:** new `docs/ps-bridge-comparison.md` and the script that makes its numbers, `tests/psbridge-oldnew.mjs` (Node only; nothing loaded by a tool). 677 cases (38 recorded, 19 harness B designs, 600 seeded and 20 edge cases of harness A), each imported through "From the old app" and computed as the page computes it; four stages (old app → moved engine → this app's library on the imported inputs → the app's engine additions), each difference placed on the stage and app module that makes it.
+- **Findings:** 78 cases identical; the other 599 differ only through PS-30 / PS-31 / PS-38 (library corrections), PS-35 (type (f) / (g) LLDF), EZX / EZN (release tension steel by parts), PS-10 (hold-down check), E1-D4 / E1-D5 (rating along the girder) and AP-B (LLDF ranges); the moved engine itself: no difference. 57 overall verdicts change (17 PASS → FAIL by PS-10, the old app's default design among them; 18 by a section correction; 19 input errors for the removed 27×48 voided slab; 3 designs the old app cannot compute). Worked check cases in the document §4.
+- **The engineer's projects:** none saved in the old app (engineer, 2026-11-28), so none compared.
+- **Provisions / saved data:** none changed. `docs/ps-bridge-plan.md` §5 row 10 notes the document.
+
+## 2026-11-28 — PR: claude/ps-bootstrap-shared (BSB) — ui/bridgexfer.js: BridgeXfer v1 from shared/bridge-suite-boot.js (plan §5 row 8)   [pure refactor: no key, payload, behaviour or computed result changed]
+- **Where:** `apps/ps-bridge/ui/bridgexfer.js` (whole file) and the script list of `apps/ps-bridge/index.html` (anchor `'ui/bridgexfer.js',  // 2026-11-14 (item 12)`).
+- **Before:** ui/bridgexfer.js = a two-line header + the BridgeXfer v1 block of HANDOFF.md §5, verbatim. **After:** a header + `window.SharedBridgeBoot.xfer();` (the same text, now one copy in `shared/bridge-suite-boot.js`); the list loads `'../../shared/bridge-suite-boot.js'` just before `'ui/bridgexfer.js'`. Only `xfer()` is called: the app installs `window.BridgeXfer` as before and no other bootstrap global (the registry, BridgeApps, locks parts are not run here).
+- **Tests:** `tests/engine/psbridge-handoffs.test.mjs` (the HANDOFF.md §5 reference is now looked for in the shared file; the BridgeXfer stamp test loads the shared file + ui/bridgexfer.js); `tests/engine/psbridge-model.test.mjs` (the page's script list; the shared file is left out of the app's key check like the other shared files, its parts other than `xfer()` never run here, checked in `tests/engine/shared-bridge-suite-boot.test.mjs`).
+- **Provisions / saved data:** none. **How verified:** fixlog/shared-bridge-suite-boot.md; smokes ps-bridge-handoffs, -hostale, -subloads, -bearing, -designbeam, -skeleton.
+
+## 2026-11-28 — PR: claude/ps-switch-over (SWO) — the switch-over: the "in development" notes removed, the old app's designs offered once, every link to the old file moved (plan §5 rows 9, 10)   [display, navigation and an import offer; the app's calculation unchanged; the design calculation of the suite moves from the old file to this app: docs/ps-bridge-comparison.md]
+### Request
+- Engineer, 2026-11-28: finish the switch-over and remove the "In development" notes; the old "Prestressed Bridge Design.html" becomes a redirect page to this app; the old app's designs are offered for import, its saved data kept untouched; the offer only when the old app's keys actually hold designs (the engineer has none); 4b (per-row strand positions) and the MBE 4th Ed. labels of the engine's rating cards come afterwards, each in its own PR.
+### What changed (before → after)
+- `index.html` `<title>`: `Prestressed Bridge Design (new, in development)` → `Prestressed Bridge Design`; header `<h1>`: the span `(new, in development)` removed; footer `Prestressed Bridge Design v3.0-dev (new, in development) · …` → `Prestressed Bridge Design v3.0 · …`.
+- `index.html` `drawOut()`: `<div class="alert">In development: Section properties, … cover every girder type on every line. Use the old <a href="../../Prestressed%20Bridge%20Design.html">Prestressed Bridge Design</a> for design work.</div>` → `<p class="note">Section properties, … cover every girder type on every line.</p>` (the old-app sentence removed).
+- `ui/dash.js` `runTxt()`: `'In development: the checks of the design girder only.'` → `'The checks of the girder type and line shown.'`.
+- `report/builders.js` (two print footers): `` `Prestressed Bridge Design (new, in development), ${ED}` `` → `` `Prestressed Bridge Design, ${ED}` ``.
+- `engine/legacy.js` `summarize` ('not' item): `… this app sends and receives no hand-offs before the switch-over (PS-14 c).` → `… this app keeps its own record of what it sent and loaded (Project tab, Hand-offs card).`; `ui/rating.js` header comment.
+- `ui/legacy.js` `card()`: the link to the old file → plain text ("the single-file app this one replaced on 2026-11-28; its file name now opens this app"; "never changed or deleted").
+- **Data offer** (new, `ui/legacy.js` `offerBar(st)` / `onOffer(e, st, show)`, `OFFER_KEY = 'psb2.legacyOffer.v1'`; `index.html` `drawOut` `h += LGUI.offerBar(LS);` after `secNotice()`, and the output click handler's first line): on a page load where `psb2.legacyOffer.v1` is not set and `PSBLegacy.scan(localStorage)` finds the old app's designs (the design on screen `psbeam.inputs.v1`, the shared Bridge Suite projects with a `psbeam` / `psbeamBridge` slice, `psbeam.projects.v1`), a notice above the output tabs names how many and offers **Show them** (the Project tab's "From the old app" card with the list) or **Not now**; either writes `psb2.legacyOffer.v1` (the time). Nothing is imported without the card's Import and its confirm. With no old design (the engineer's case) nothing is shown.
+- Hand-offs (plan row 9): already in place (item 12, batch F every-girder superReactions with `.by.psbeam`, BRG-HO bearingLoads); `shared/bridge-suite-boot.js` BridgeApps default of the app id `psbeam` → this app (fixlog/shared-bridge-suite-boot.md).
+### Saved data (CLAUDE.md §5)
+- New key `psb2.legacyOffer.v1` only. Every `psbeam.*` and `bridgeSuite.v1.*` key is read, never written or removed (test).
+### Governing provisions (CLAUDE.md §4)
+- No formula, factor or reference of this app changed. The switch-over moves the engineer's design calculation from the old file to this app: the differences are listed, with their causes and decisions, in docs/ps-bridge-comparison.md and the PR body.
+### Check case
+- Storage with `psbeam.inputs.v1` (a BT-72 design), one shared project with a `psbeam` slice and one `psbeam.projects.v1` entry: the notice says "3 designs"; Show them → Project tab, the card lists 3; storage after = before + `psb2.legacyOffer.v1`; reload: no notice. Empty storage, or only `psbeam.ui.v1`: no notice.
+### How verified
+- `tests/engine/psbridge-switchover.test.mjs` (new, 4 tests); the PS smokes and harness B in the PR.
+### Decisions (pending engineer review)
+- SWO-D1. The offer is a notice above the output tabs (every tab), shown once per browser, with the card's list opened by "Show them"; the import itself is unchanged (the card, its confirm).
+- SWO-D2. The footer version becomes `v3.0` (was `v3.0-dev`).
+
+## 2026-11-28 — PR #1751: ps-report-girder-notes (GN) — Report: a "Girder checked:" note at the top of each worked section, naming the girder line and each check's worst line   [display only; no computed value changed]
+### Request
+- Engineer, 2026-11-28 (on the steel report, then "review the PS app for the same thing"): it is hard to tell which girder line governs each check; add a note at each section saying which girder is being checked.
+### What changed
+- `report/builders.js`: new `gnNote(B, SM, tab, w, keys)` and `gnNotes(B, secs)` (anchor `GN (2026-11-28, the engineer's request; display only)`, just before `function model(B, opt)`), called once in `model()` after the appendix (anchor `gnNotes(B, secs);   // GN (2026-11-28)`). Each result section (the twelve tab sections; in a report of several worked girders each `<tab>-u<i>` section) gets a section note (`s.note`, shared/report.js prints it under the section heading; no subsection is added, so no § number changes):
+  - `Girder checked: G<g> (type <label>, span <s>), this type's governing line (ratio <r>).` — r = the line's governing check ratio (ui/summary.js model, the value in §1's lines table); "this type's only line" for a type on one line; "every girder line in full" (mode 'all'): `Girder checked: G<g> (type <label>, span <s>).` only; no girder types: `Girder checked: the design girder <id>, span <s>.`
+  - for each check group of the section (ui/dash.js GROUPS, `gp.tab` = the section): the type's worst line for the group (ui/summary.js `T.groups`, from engine/bridge.js `types[].gov`, SB-5): another line → `<group>: worst line for this check: G<n>, ratio <r> (<check>); see [[rs.lines]] lines table.`; the same line → `<group>: G<g> is also the worst line for this check (ratio <r>).`; a tie (the worked line has the same ratio; the engine names the first line) → `… (ratio <r>; the same ratio on G<n>, the line the engine names).`
+  - Rating section: the type's lowest inventory RF (`T.rf`), linked to §1's girder type table (`[[rs.types]]`) when on another line.
+  - §1 left out of the report: `see the lines table of the Summary of checks (section not included)` (no link).
+- `allSub()` returns `{ ...sub('all', …), key: GN_TYPES }` (was `sub('all', …)`); `linesSub()` returns `{ ...sub('ln', …), key: GN_LINES }` (was `sub('ln', …)`): anchors for the links (`GN_LINES = 'rs.lines'`, `GN_TYPES = 'rs.types'`). No text of either changed.
+- The exact code (the PR's diff of report/builders.js):
+```diff
+@@ -112,14 +112,14 @@
+         if (T.rf) trs.push([plain(T.label), String(T.span), 'Rating (RF, not a check)', plain(T.rf.n), `G${T.rf.g}`, { t: fx(T.rf.v, 3), n: true, cls: T.rf.v < 1 ? 'ng' : 'ok' }, T.rf.v >= 1 ? 'RF ≥ 1' : 'RF < 1', `see [[${sk('rt', T.k, T.rf.g)}]]`]); });
+       const wrs = SM.types.map(T => [plain(T.label), String(T.span), T.lines.map(z => `G${z.c.g} ${fx(z.c.W, 1)}`).join(', '), { t: fx(T.W, 1), n: true }]);
+       wrs.push({ cells: ['Bridge total', '', `${SM.n} lines`, { t: fx(SM.W, 1), n: true }], cls: '' });
+-      return sub('all', 'Every girder type and line', [
++      return { ...sub('all', 'Every girder type and line', [
+         note(`${B.all.types.length} girder types on ${B.all.n} girder lines (every span): ${SM.nF ? `FAIL: ${SM.nF} check${SM.nF > 1 ? 's' : ''} of the girder types do not pass` : 'PASS: every check of every girder type passes'} (counted once per girder type and check, its worst line, SB-5; ${SM.nP} PASS). Each type is checked on every line assigned to it with that line's span, spacing, position, overhang and skew; the worst line governs. ${M ? M.works : `This report works ${shown} (the summary above and every section below); the other types and lines are worked the same way on the result tabs (choose the type and line above them) and listed on the [[tab:sum|Summary tab]].`}`, SM.nF > 0),
+         tbl(['Line', ...B.P.spans.lengths.map((L, j) => `Span ${j + 1} (L = ${fx(+L, 2)} ft)`)], gRows, { wide: true }),
+         note('Girder × span grid: each cell the girder type on that line, its governing ratio (the largest of its checks, demand / limit, the engine\'s), PASS or FAIL (the number of its checks over 1.0) and the check group, with the section that works it.'),
+         tbl(['Girder type', 'Span', 'Check group', 'Governing check', 'Line', 'Ratio', 'Status', 'Worked'], trs, { wide: true }),
+         note(`Each check group: the check with the largest ratio over the girder type's lines, the line named (SB-5). ${M ? M.worked : `Worked: the section of this report that works the group, for ${shown}; for another type or line the same steps are on the result tab with that type and line chosen.`} Rating: the lowest HL-93 inventory rating factor (not a check, not counted).`),
+         tbl(['Girder type', 'Span', 'Weight per line (kip)', 'Weight (kip)'], wrs),
+-        note(`Weight: w$_{sw}$ (L + 2 e$_{end}$/12) per line, the weight W of the hold-down check (see [[${sk('end', null, null)}]]); a girder type\'s weight the sum over its lines, the bridge total the sum over every checked line (SB-6).`)]);
++        note(`Weight: w$_{sw}$ (L + 2 e$_{end}$/12) per line, the weight W of the hold-down check (see [[${sk('end', null, null)}]]); a girder type\'s weight the sum over its lines, the bridge total the sum over every checked line (SB-6).`)]), key: GN_TYPES };   // key: GN (2026-11-28), the girder-line notes link here
+       }
+
+   /* linesSub(B, X, M): RG (2026-11-25, the engineer's request; display only): the girder lines this report does not work in full (each
+@@ -149,10 +149,10 @@
+           me ? `worked in full: ${w.range}` : `see ${w.range} (G${w.g})`, me ? 'the governing line of the type' : diff.length ? { t: `differs from G${w.g}: see values (${diff.join('; ')})`, cls: 'hi' } : `as G${w.g}: the same verdicts and governing check`], cls: me ? '' : diff.length ? 'gov' : '' }); });
+     });
+     if (!nOther) return null;
+-    return sub('ln', 'Girder lines not worked in full', [
++    return { ...sub('ln', 'Girder lines not worked in full', [
+       note(`This report works each girder type in full on its governing line: the line with the highest controlling D/C (the largest demand / limit ratio of the type's checks; on a tie the next largest, and so on; a full tie: the first line). The ${nOther} other line${nOther > 1 ? 's are' : ' is'} summarised here, each type's worked line first: the governing ratio and verdict of each check group (the Summary tab's values, the engine's), the governing check and the verdict, and a link to the worked sections of the type's governing line, whose steps are those of every line of the type with that line's own values. Each line's own steps are on the result tabs with that type and line chosen, and the report works every line with the choice "Work every girder line in full".`),
+       tbl(['Line', 'Girder type', ...SM.used.map(gp => gp.name), 'Governing check', 'Status', 'Worked', 'Compared with the worked line'], rows, { wide: true, caption: 'Each girder line of each type: the governing ratio and verdict of each check group, the governing check and the line\'s verdict' }),
+-      flagged.length ? note(`Lines that differ from their type's worked line (check their values in the table; the worked steps of that line are on the result tabs): ${flagged.join('. ')}.`, true) : note('Every line not worked in full has the verdicts and the governing check of its type\'s worked line.')]);
++      flagged.length ? note(`Lines that differ from their type's worked line (check their values in the table; the worked steps of that line are on the result tabs): ${flagged.join('. ')}.`, true) : note('Every line not worked in full has the verdicts and the governing check of its type\'s worked line.')]), key: GN_LINES };   // key: GN (2026-11-28), the girder-line notes link here
+   }
+
+   /* ---------- 2. project, basis and assumptions ---------- */
+@@ -790,6 +790,41 @@
+     for (let j = vals.length - 1; j >= 0; j--) if (gone.includes(vals[j])) vals.splice(j, 1);
+   }
+
++  /* ---------- GN (2026-11-28, the engineer's request; display only): the girder-line note of each worked section ----------
++     At the top of each result section (the section's note, under its heading): the girder line the section works, its girder type and
++     span, why it is that line (the type's governing line, report/data.js units: the line with the highest controlling D/C, the ratio of
++     the line's governing check as in §1's lines table; or the type's only line), and for each check group of the section (ui/dash.js
++     GROUPS, gp.tab = the section) the type's worst line for that group (ui/summary.js model T.groups: the worst over the engine's per-check
++     worst lines, engine/bridge.js t.gov, SB-5), with a link to §1's lines table when it is another line; Rating: the type's lowest
++     inventory RF (T.rf), with a link to §1's girder type table. "Every girder line" (B.mode 'all'): the line worked only. Sections that
++     are not per girder (exec, sum, proj, basis, bom, sign, the appendix) get none. Text only: no value is computed or recorded (the
++     ratios are the Summary tab's, the engine's, as in §1's tables). */
++  const GN_LINES = 'rs.lines', GN_TYPES = 'rs.types';
++  function gnNote(B, SM, tab, w, keys) {
++    const fx = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toFixed(d) : '—');
++    if (!w || w.g == null) return `Girder checked: the design girder ${plain(B.inp.proj && B.inp.proj.girderId)}, span ${B.sel.s}.`;
++    const head = `Girder checked: G${w.g} (type ${plain(w.label)}, span ${w.s})`;
++    const T = SM && SM.types.find(t => t.k === w.k), z = T && T.lines.find(q => q.c.g === w.g);
++    if (B.mode === 'all' || !T || !z) return head + '.';
++    const out = [`${head}, ${T.lines.length > 1 ? 'this type\'s governing line' : 'this type\'s only line'}${z.gov ? ` (ratio ${fx(z.gov.q.r, 3)})` : ''}.`];
++    if (T.lines.length < 2) return out[0];
++    const see = (key, what) => (keys.has(key) ? `see [[${key}]] ${what}` : `see the ${what} of the Summary of checks (section not included)`);
++    SM.used.filter(gp => gp.tab === tab && T.groups[gp.id]).forEach(gp => { const q = T.groups[gp.id], my = z.groups[gp.id], tie = q.g !== w.g && my && my.q.r === q.q.r;   // tie: the engine names the first line of the largest ratio
++      out.push(q.g === w.g || tie ? `${gp.name}: G${w.g} is also the worst line for this check (ratio ${fx(q.q.r, 3)}${tie ? `; the same ratio on G${q.g}, the line the engine names` : ''}).`
++        : `${gp.name}: worst line for this check: G${q.g}, ratio ${fx(q.q.r, 3)} (${plain(q.q.n)}); ${see(GN_LINES, 'lines table')}.`); });
++    const rtie = tab === 'rt' && T.rf && T.rf.g !== w.g && z.rf && z.rf.v === T.rf.v;
++    if (tab === 'rt' && T.rf) out.push(T.rf.g === w.g || rtie ? `Rating: G${w.g} also has this type's lowest inventory rating factor (RF ${fx(T.rf.v, 3)}${rtie ? `; the same on G${T.rf.g}, the line named in §1` : ''}).`
++      : `Rating: this type's lowest inventory rating factor is on G${T.rf.g}, RF ${fx(T.rf.v, 3)} (${plain(T.rf.n)}); ${see(GN_TYPES, 'girder type table')}.`);
++    return out.join(' ');
++  }
++  function gnNotes(B, secs) {
++    const keys = new Set(); secs.forEach(s => s.subs.forEach(q => { if (q.key) keys.add(q.key); }));
++    let SM = null; try { SM = B.all && window.PSBSummaryUI ? window.PSBSummaryUI.model(B.P, B.all) : null; } catch (e) { SM = null; }
++    secs.forEach(s => { const m = /^([a-z]+)(?:-u(\d+))?$/.exec(s.id || ''); if (!m || !TABS[m[1]]) return;
++      const u = m[2] != null ? B.units[+m[2]] : B.cell ? { k: B.cell.k, g: B.cell.g, s: B.cell.s, label: B.P.types[B.cell.k].label } : null;
++      try { s.note = gnNote(B, SM, m[1], u, keys); } catch (e) { s.note = null; } });
++  }
++
+   function model(B, opt) {
+     opt = opt || {};
+     const inc = opt.include || null, on = k => !inc || inc[k] !== false, P = B.P, p = P.project || {}, R = B.R;
+@@ -835,6 +870,7 @@
+       if (on('sign')) secs.push({ id: 'sign', key: 'rs.sign', ...sign(B) });
+       const se = pack('exec', () => exec(B, X, secs)); if (se) secs.unshift(se); }
+     { const ap = appSec(B, secs); if (ap) secs.push(ap); }   // RG (2026-11-25): the appendix, last (after the sign-off)
++    gnNotes(B, secs);   // GN (2026-11-28): the girder-line note of each worked section
+     // the figures (each tab's own graphics, opt.figures from ui/report.js; none in Node): numbered "Figure n.m" by section n (the numbers of
+     // the shared viewer: the sections shown, in order) and their order m in it, as the caption's lead
+     secs.forEach((s, i) => { let m = 0; s.subs.forEach(q => q.items.forEach(it => { if (it.type === 'figure') { m++; it.no = `${i + 1}.${m}`; it.caption = `Figure ${i + 1}.${m}: ${it.caption || ''}`; } })); });
+```
+### Governing provisions (CLAUDE.md §4)
+- None: no formula, factor, unit or reference changed. The note's ratios are the Summary tab's values (engine R.checks), as §1's tables show them; nothing is computed or recorded in model.vals.
+### Saved data
+- None: no key or format changed.
+### Check case
+- Made-up NEXT 24F bridge (tests/engine/psbridge-report-girdernote.test.mjs `next4()`: 50 ft, bays 7.5 / 8 / 9 ft, Interior S1 on G2–G3, Exterior S1 on G1, G4), mode 'gov': Interior S1 worked on G3; its Stresses section reads `Girder checked: G3 (type Interior S1, span 1), this type's governing line (ratio 1.000). Release stresses: worst line for this check: G2, ratio 0.782 (Release comp); see §2.2 lines table. …`; its Flexure section `… Flexure: G3 is also the worst line for this check (ratio 0.834).`; its End zone section `… End zone & hold-down: G3 is also the worst line for this check (ratio 1.000; the same ratio on G2, the line the engine names).`
+### How verified
+- Report text, HTML (notes stripped) and model.vals hashed on origin/main and on the branch for the 19 tab cases, the 38 recorded old designs (converted as tests/psbridge-oldnew.mjs does) and three made-up multi-line bridges, modes 'gov' and 'all', options default / rtApp + every / §1 left out: 360 reports, all identical.
+- `tests/engine/psbridge-report-girdernote.test.mjs` (new, 5 tests); smokes ps-bridge-report-governing, -report-pkg, -report-review.
+
+## 2026-11-28 — PR: claude/pdf-bookmarks (PDFBM) — Report: "Add bookmarks to a saved PDF…" (shared/pdf-bookmarks.js)   [display only]
+- **Request (engineer, 2026-11-28):** bookmarks in the saved PDF of the report. See `fixlog/shared-pdf-bookmarks.md` (shared file, libraries pdf.js 3.11.174 / pdf-lib 1.17.1 approved 2026-11-28 and loaded on first use, check case).
+- **Where:** `index.html` script list. Anchor: `'../../shared/report-review.js', // 2026-11-23: the Report review tools`. **After** it: `'../../shared/pdf-bookmarks.js', // PDFBM (2026-11-28): …`. (No other line of index.html; report/builders.js, ui/dash.js, engine/legacy.js not touched.)
+- `ui/report.js` `render()`. Anchor: `if (REVIEW) REVIEW.attach(box, ctx);`. **After** it: `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);`. Before: nothing.
+- **Effect:** the Report bar gets the button after "Print report", a help line under the bar, drag-and-drop of a PDF on the report. No computed value; no saved data (no key).
+- **Governing provision:** none (display only). **Check case / How verified:** `node tests/smoke/pdf-bookmarks.mjs --app ps`: built-in project, 144 printed pages, 30 sections / 212 bookmarks, 0 unplaced, targets checked; worker refused: same outline.
+
+
+## 2026-11-28 — PR: claude/ps-strand-debond-draw (PSDB) — the strand pattern drawings: debonded strands inside the outermost ones, in symmetric pairs (was: the outermost first)   [display only: no input, path, key, value or result changed]
+- **Request (engineer's answer of 2026-11-28 (b), raised by the Auto design PR C, PSAD-C):** "inner strands are debonded first, symmetric about the centreline, and the outermost stay bonded, in the drawing and the DXF"; AASHTO LRFD 10th Ed. Art. 5.9.4.3.3 (D) symmetric, (I) bond the outermost strands of every row, the debonded strands away from the centreline, (J)/(K) bond the outermost.
+- **Where:** `apps/ps-bridge/ui/strands.js`: new `debOrder(pts, c, sgn)` before `xy()`; `xy()` (both branches: anchors `// PSDB: the stem's outermost bonded, mirrored stems` and `// PSDB: the outermost bonded, symmetric pairs`); its header comment. Every strand graphic, the Drawings tab sheets and the DXF take the debonded positions from `xy()` / `pattern()` (the end sections' hollow strands, the DXF S-STRD-DEBOND crosses, the strand editor), so they all follow. `ui/strandedit.js`: the note under the editor.
+- **Before / after:**
+  - Before: `const order = xs.map((x, i) => ({ x, i })).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));   // outermost strands debonded first` (NEXT: the outermost columns of each stem first, the old app's strandXY).
+  - After: `debOrder(…)`: sorted by the distance from the centre (furthest first, the pair members together, mirrored for the right stem of a NEXT beam), the outermost pair moved to the end: the strands inside the outermost ones are drawn debonded first, furthest from the centreline first, in symmetric pairs; the outermost only when more strands are debonded than the row has inner strands.
+- **Check case:** a row of 12 strands at y = 2 in (x = ±1, ±3, …, ±11 in) with 4 debonded: before ±11, ±9 (hollow); after ±9, ±7 (±11 stay bonded). The PS-27 NEXT 36F case, top row of 6 (3 per stem at 30 ± 2 in) with 2 debonded: before x = −32 and +28; after −30 and +30 (each stem's outer columns bonded, mirrored).
+- **Saved data:** none. **Governing provision:** none changed (display); the drawing now shows AASHTO LRFD 10th Ed. 5.9.4.3.3 (D), (I)–(K) positions.
+- **How verified:** `tests/engine/psbridge-strandgfx.test.mjs` (the debonded strands: count per row, the outermost bonded, symmetric, furthest from the ℄ first; the NEXT case); the engine never reads `xy()` but for the strand fit, which draws with no debonding (`nd: 0`): the Auto design hash of 59 designs and the result tests are unchanged (see the PR).
+- **Decision (pending engineer review):** PSDB-D1. "Inner strands first" is read as the strands inside the outermost ones, furthest from the centreline first (5.9.4.3.3(I): "position debonded strands furthest from the vertical centerline"), not the strands nearest the centreline (which (I) keeps bonded within the web).
+
+## 2026-11-30 — PR #1753: claude/report-pdf-proto (PDFX) — Report: "Save PDF" in Print report's place; "Add bookmarks to a saved PDF…" removed   [display only]
+- **Request (engineer, 2026-11-30):** after reviewing the app-built PDF sample in Bluebeam: replace Print report with "Save PDF" in Steel Bridge and PS Bridge, and remove the two-step bookmarks button.
+- **Where:** `apps/ps-bridge/index.html`, shared-script list: `'../../shared/pdf-bookmarks.js', // PDFBM …` → `'../../shared/report-pdf.js', // PDFX …`. `apps/ps-bridge/ui/report.js` `render`: the mount options get `print: false` (`… stick: tb ? tb.offsetHeight : 0, spy: true, print: false,`); `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);` → `if (window.SharedReportPdf) window.SharedReportPdf.attach(box, S.M, { file: \`${(ctx.P.project || {}).name || 'ps-bridge'}-report\` });`. `tests/engine/psbridge-model.test.mjs`: the expected script list has `../../shared/report-pdf.js` in place of `pdf-bookmarks.js`.
+  - Before: Print report and "Add bookmarks to a saved PDF…" in the Report bar. After: "Save PDF" (primary, the bar's last button) writes `<project>-report.pdf`; progress and errors in the sticky bar. Ctrl+P still prints the report.
+- **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
+- **Check case:** built-in project 141 pages, 1.5 MB, about 5 s, 30 sections / 212 bookmarks; recorded design `tests/projects/ps/owner_MassDOT_cont.json` (imported with "From the old app"): see the PR; every number of the report's text and figures in the PDF text (0 missing). Smokes: `tests/smoke/report-pdf.mjs --app ps`; the PS report smokes now print through `SharedReport.printLive()` (`ps-bridge-report-governing`, `-report-review`, `-skeleton`, `-types`).
+- **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/ps-types-smoke-settings (TYS-T) — smoke ps-bridge-types: "DC2 and DW per girder" set in the Settings window (moved there by SET, #1734)   [tests only; no app file changed]
+- **Cause:** `tests/smoke/ps-bridge-types.mjs` part 3a-3 timed out at `selectOption('#i_xs\\.dl\\.mode', 'entered')`: SET (#1734) lists `xs.dl.mode` in Settings › Superimposed dead load › "Sharing dead load between girders" as a **moved** input (no borderline flag; the PR's "Moved" list, not "Borderline (both places)"), so its row is hidden on the Cross-section tab (`pss-hide`) and the select is not visible. The app is as designed; the smoke was not updated by #1734.
+- **Where:** `tests/smoke/ps-bridge-types.mjs`, part 3a-3, anchor `/* SET (#1734): "DC2 and DW per girder" (xs.dl.mode) moved`.
+  - Before: `await p.click('#inTabs [data-itab="xsec"]'); await p.selectOption('#i_xs\\.dl\\.mode', 'entered'); …` and later `await p.selectOption('#i_xs\\.dl\\.mode', 'distributed'); await p.waitForTimeout(200);`
+  - After: `const dlMode = '#psSet [data-path="xs.dl.mode"]';` `await p.click('#inTabs [data-itab="xsec"]'); await p.click('#psGear'); await p.click('[data-pssg="sdl"]'); await p.selectOption(dlMode, 'entered'); …` and later `await p.selectOption(dlMode, 'distributed'); await p.waitForTimeout(200); await p.click('#psSetSave'); await p.waitForTimeout(200);` (the window's copy hands the value to the original input, as ps-bridge-pl / ps-bridge-lldfopt do).
+- **Assertions:** all kept, unchanged (entered: DC2 0.300; then distributed and the negative left-barrier weight error on the Cross-section tab).
+- **Saved data (§5):** none. **Governing provision:** none (test only; no formula, factor, unit or reference).
+- **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
