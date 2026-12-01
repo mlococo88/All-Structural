@@ -55,11 +55,14 @@
   // chain with UT at the DW load factors and the allowance present or absent, whichever governs; every other girder: compute2 itself
   // PLM (2026-12-01): the UT copy is made first and engine/pl.js edits it (its short anchors stay inside engine/ut.js's wrappers; before,
   // PL ran outside UT). The two sets of edits are disjoint, so the order gives the same arithmetic.
-  const compute2p = inp => (window.PSBPL && inp && inp.pl ? window.PSBPL.run(inp, compute2) : compute2(inp));
+  const compute2p = inp => (window.PSBPL && inp && (inp.pl || inp.swEnv) ? window.PSBPL.run(inp, compute2) : compute2(inp));   // RSW: also the two-case run (inputs.swEnv)
   const compute3 = inp => (window.PSBUT && inp && inp.ut ? window.PSBUT.run(inp, compute2p) : compute2p(inp));
   // AP-B (2026-11-23): the ranges of applicability of the distribution factor equations (engine/applicability.js): R.ap, and a failing check
   // and a warning only when a computed factor is outside its range (a girder inside every range: the result as before)
-  const compute4 = inp => { const R = compute3(inp); return window.PSBApplic ? window.PSBApplic.apply(inp, R) : R; };
+  // RSW (2026-12-01, §4): RIDOT BDM 3.4.1.1.1 with a mountable sidewalk (inputs.ridotSW, engine/design.js): the two live-load cases around the
+  // PL / UT chain (engine/ridotsw.js run: the envelope run, case 1 for the rating); no inputs.ridotSW (every other girder): compute3 itself
+  const compute3s = inp => (window.PSBRidotSW && inp && inp.ridotSW ? window.PSBRidotSW.run(inp, compute3) : compute3(inp));
+  const compute4 = inp => { const R = compute3s(inp); return window.PSBApplic ? window.PSBApplic.apply(inp, R) : R; };
   // IMP-N (2026-11-23, engineer's decision; a note only, no value changes): imported demands are used as given and are assumed to include the
   // pedestrian load and a composite utility entered on the Cross-section tab (engine/demands.js assumed(): R.imp and one design warning)
   // NOMCT (2026-11-25): the moved engine's MIDAS wording reworded where it leaves the engine (engine/demands.js neutral; text only, no value)

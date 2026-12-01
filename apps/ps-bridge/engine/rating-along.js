@@ -142,6 +142,7 @@
   const St = () => window.SharedSteps;
 
   function of(R) {
+    R = window.PSBRidotSW ? window.PSBRidotSW.rateView(R) : R;   // RSW (Q6): with the RIDOT two live-load cases, case 1's result (no pedestrian load)
     if (!R || R.error || !R.rating || !R.flexFull) return null;
     if (memo.has(R)) return memo.get(R);
     let A = null; try { A = build(R); } catch (e) { A = null; }

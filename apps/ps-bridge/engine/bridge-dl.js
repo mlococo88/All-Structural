@@ -283,6 +283,7 @@
         if (!(isNum(w.fenceX) && w.fenceX > 0 && w.fenceX <= (+w.w > 0 ? +w.w : 0) + 1e-9)) e(`xs.dl.sw${s}.fenceX`, `${side} sidewalk railing or fence: its position from the deck edge must be on the sidewalk (0 < x ≤ ${+w.w > 0 ? w.w + ' ft' : 'the sidewalk width; no sidewalk is entered'}).`); } });
     if (q.med) { nn(q.med.w, 'xs.dl.med.w', 'Raised median width'); if (+q.med.w > 0) nn(q.med.t, 'xs.dl.med.t', 'Median thickness'); }   // PR 9
     if (!blank(q.ped)) nn(q.ped, 'xs.dl.ped', 'Pedestrian live load');   // PL-A
+    if (!blank(q.mountH) && !(isNum(q.mountH) && q.mountH > 0)) e('xs.dl.mountH', 'Mountable sidewalk curb height must be positive (blank = 8 in).');   // RSW (RIDOT)
     if (!blank(q.wcA) && !(isNum(q.wcA) && q.wcA > 0)) e('xs.dl.wcA', 'Curb / sidewalk / median concrete unit weight must be positive (or blank for the deck w_c).');
     if (q.wsMode === 'thk') { if (!(isNum(q.wsThk) && q.wsThk > 0)) e('xs.dl.wsThk', 'Wearing surface by thickness: enter a positive thickness.'); if (!(isNum(q.wsGam) && q.wsGam > 0)) e('xs.dl.wsGam', 'Wearing surface by thickness: enter a positive unit weight.'); }
     else { if (q.wsMode != null && q.wsMode !== 'psf') e('xs.dl.wsMode', 'Choose how the wearing surface is entered.'); nn(q.fws, 'xs.dl.fws', 'Wearing surface'); }
@@ -346,9 +347,26 @@
      it is found; null without P.xs.dl. llFace(P, s): the live-load traffic face (the steel app's llFaces rule): the largest of the edge face,
      a sidewalk 12 in or thicker (its curb face) and a railing or fence on the sidewalk. Used by PSBDesign.deOf (PS-20). */
   function edgeFace(P, s) { const q = P && P.xs && P.xs.dl; if (!q) return null; const E = EDGE.edgeIn(edgesOf(q), [])[s]; return { f: isNum(E.f) ? E.f : 0, by: E.fby, type: E.type }; }
-  function llFace(P, s) {
-    const q = P && P.xs && P.xs.dl; if (!q) return null; const sw = q['sw' + s] || {}, f = edgeFace(P, s).f;
-    return Math.max(f, +sw.w > 0 && +sw.t >= 12 - 1e-9 ? +sw.w : 0, +sw.w > 0 && isNum(sw.fenceX) && sw.fenceX > 0 ? sw.fenceX : 0);
+  /* RSW (2026-12-01, PS RIDOT two-case sidewalk check; the engineer's answers to #1730 Q1 and Q2, applied to this app; CLAUDE.md §4):
+     mountH(P): the mountable sidewalk curb height (in) of owner RIDOT: xs.dl.mountH (Settings; blank = MOUNT_H = 8 in, the engineer's
+     setting: AASHTO LRFD defines no mountable height), null for every other owner. mountable(P, s): the sidewalk on side s is mountable by
+     vehicles: RIDOT no thicker than mountH(P) (Automatic, as the Steel Bridge app's llFaces dl.mountH); every other owner thinner than 12 in,
+     as before. llFace(P, s, c): c absent = the base face (as before; RIDOT by mountH); c = 1: case 1 of RIDOT BDM 3.4.1.1.1 (a mountable
+     sidewalk and a railing or fence on it are not traffic faces: the whole roadway); c = 2: case 2 (the mountable sidewalk's curb face
+     bounds the roadway: curb to curb). A side whose sidewalk is not mountable has the same face in every case. */
+  const MOUNT_H = 8;
+  const ownerOf = P => (P && P.base && P.base.owner) || 'AASHTO';
+  function mountH(P) { if (ownerOf(P) !== 'RIDOT') return null; const v = P && P.xs && P.xs.dl ? P.xs.dl.mountH : null; return isNum(v) && v > 0 ? v : MOUNT_H; }
+  function mountable(P, s) {
+    const q = P && P.xs && P.xs.dl; if (!q) return false; const sw = q['sw' + s] || {}, t = +sw.t, mH = mountH(P);
+    return +sw.w > 0 && (mH != null ? t <= mH + 1e-9 : !(t >= 12 - 1e-9));
+  }
+  function llFace(P, s, c) {
+    const q = P && P.xs && P.xs.dl; if (!q) return null; const sw = q['sw' + s] || {}, f = edgeFace(P, s).f, mo = mountable(P, s);
+    const fence = +sw.w > 0 && isNum(sw.fenceX) && sw.fenceX > 0 ? sw.fenceX : 0;
+    if (c === 1 && mo) return f;                          // case 1: the mountable sidewalk and its fence are roadway (Q2: the fence ignored)
+    if (c === 2 && mo) return Math.max(f, +sw.w, fence);   // case 2: the mountable sidewalk's curb face (curb to curb)
+    return Math.max(f, +sw.w > 0 && !mo ? +sw.w : 0, fence);
   }
   const CACHE = { key: '', R: null };
   function distribute(P) {
@@ -457,5 +475,5 @@
     }
     return Wl;
   }
-  window.PSBBridgeDL = { CATN, pl, PED_MIN, edgeFace, llFace, CATS, XDIST, OWNER_METHOD, ownerMethod, onOwner, withSteps, METHODS, DIST, defaults, on, checks, distribute, line, stepsFor, deckWidth, dead };
+  window.PSBBridgeDL = { CATN, pl, PED_MIN, MOUNT_H, mountH, mountable, edgeFace, llFace, CATS, XDIST, OWNER_METHOD, ownerMethod, onOwner, withSteps, METHODS, DIST, defaults, on, checks, distribute, line, stepsFor, deckWidth, dead };
 })();

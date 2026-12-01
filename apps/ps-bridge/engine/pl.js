@@ -54,9 +54,9 @@
     ['  const MLLneg = useExt? ext.M_LLneg :', '  const MLLneg_0 = useExt? ext.M_LLneg :'],
     ['  const VLLpos = useExt? ext.V_LLpos :', '  const VLLpos_0 = useExt? ext.V_LLpos :'],
     [TAIL, TAIL.replace('const VLLneg =', 'const VLLneg_0 =')
-      + '\n  const PL_=window.PSBPL.channels({inp,L,useExt,useFE,fe},{MLLx:MLLx_0,VLLx:VLLx_0,MLLpos:MLLpos_0,MLLneg:MLLneg_0,VLLpos:VLLpos_0,VLLneg:VLLneg_0});'
+      + '\n  const PL_=window.PSBPL.channels({inp,L,useExt,useFE,fe,g,cp,df,dfm,dfv,mLL},{MLLx:MLLx_0,VLLx:VLLx_0,MLLpos:MLLpos_0,MLLneg:MLLneg_0,VLLpos:VLLpos_0,VLLneg:VLLneg_0});'
       + '\n  const MLLx=PL_.MLLx, VLLx=PL_.VLLx, MLLpos=PL_.MLLpos, MLLneg=PL_.MLLneg, VLLpos=PL_.VLLpos, VLLneg=PL_.VLLneg;'],
-    ['mll=-dfm*q.nd.Mn, mrn=restr?', 'mll=-dfm*q.nd.Mn+PL_.pierNeg(q), mrn=restr?']
+    ['mll=-dfm*q.nd.Mn, mrn=restr?', 'mll=PL_.pierMll(q,-dfm*q.nd.Mn), mrn=restr?']   // RSW: pierMll(q, b) = b + pierNeg(q) (the same arithmetic), or the two cases' pick
   ];
   /* PLM (2026-12-01, engineer: RIDOT BDM 3.4.1.2's design load multiplier 1.2 applies to HL-93 only, as the Steel Bridge app: m (LL+IM) + PL):
      every place the engine multiplies its live load by the owner multiplier mLL (Strength I, Service I / III: the stress grid, the deck,
@@ -75,7 +75,7 @@
     ['1.75*(mLL*MLLn)+MrnPier', '1.75*(mLL*MLLn-(mLL-1)*(pier?PL_.pierPL(pier):0))+MrnPier', 1],
     ['+mLL*mll}', '+mLL*mll-(mLL-1)*(mll>0?PL_.p.Mpos(x)/12:0)}', 1]
   ];
-  const COPIES = new Map(); let LAST = null;
+  const COPIES = new Map(); let LAST = null, LASTSW = null;
   /* engine(f): the copy of f (the engine's computeAll, or engine/ut.js's copy of it when the girder also has utilities: PLM, the UT copy is
      made first so that its whole-line anchors are found) with the edits; made once per source function (the engine's own text, so the
      same arithmetic everywhere else) */
@@ -104,7 +104,9 @@
   /* channels(c, ch): the six live-load functions of the copy (kip-in, kip), = the engine's (ch) + the pedestrian part; w = 0: ch itself */
   function channels(c, ch) {
     const Z = () => 0, P0 = { Mpos: Z, Mneg: Z, Vpos: Z, Vneg: Z, Vx: Z };   // PLM: the pedestrian parts (none)
-    const w = wOf(c.inp), L = c.L, none = { MLLx: ch.MLLx, VLLx: ch.VLLx, MLLpos: ch.MLLpos, MLLneg: ch.MLLneg, VLLpos: ch.VLLpos, VLLneg: ch.VLLneg, pierNeg: () => 0, p: P0, pierPL: Z };
+    const w = wOf(c.inp), L = c.L, none = { MLLx: ch.MLLx, VLLx: ch.VLLx, MLLpos: ch.MLLpos, MLLneg: ch.MLLneg, VLLpos: ch.VLLpos, VLLneg: ch.VLLneg, pierNeg: () => 0, pierMll: (q, b) => b, p: P0, pierPL: Z };
+    LASTSW = null;
+    if (c.inp && c.inp.swEnv && !c.useExt && W.PSBRidotSW) return envChannels(c, ch, w);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1
     if (!(w > 0)) { LAST = null; return none; }
     if (c.useExt) { LAST = { w, mode: 'ext', L }; return none; }
     const out = { w, mode: c.useFE ? 'cont' : 'simple', L, x: L / 2 };
@@ -132,19 +134,65 @@
     }
     out.Mhl = ch.MLLpos(L / 2) / 12; out.Vhl = ch.VLLx(0);   // the engine's HL-93 + IM per girder at the same sections (display)
     Object.defineProperty(out, 'part', { value: o.p, enumerable: false }); Object.defineProperty(out, 'pierPL', { value: o.pierPL, enumerable: false });   // PLM: the pedestrian parts at any x, for the worked steps (not enumerable: R's JSON as before)
+    o.pierMll = (q, b) => b + o.pierNeg(q);   // RSW: the pier's M_LL as before (-dfm M_n + M_PL,n)
     LAST = out; return o;
+  }
+  /* envChannels(c, ch, w) (RSW, 2026-12-01; engine/ridotsw.js): the two live-load cases of RIDOT BDM 3.4.1.1.1. Case 1 = the engine's channel
+     ch (case 1's DF, no pedestrian load); case 2 = r ch + X_PL (r = DF_2 / DF_1: r_M on moments, r_V on shears; X_PL the pedestrian part as
+     above, 0 when w_PL = 0). Per channel and x: the case with the larger factored m X_LL+IM + X_PL (negative channels: the more negative; a
+     tie keeps case 1, whose value is the engine's own, bit for bit). p (PLM): the pedestrian part of the value taken (0 in case 1).
+     LASTSW (R.swCases): case 2's factors (PSBRidotSW.cases), m, the pier picks; at(kind, x) (not enumerable) both cases at x. */
+  function envChannels(c, ch, w) {
+    const Z = () => 0, L = c.L, mL = c.mLL > 0 ? c.mLL : 1, K = W.PSBRidotSW.cases(c, c.inp.swEnv), rM = K.rM, rV = K.rV;
+    let pp, N = null, out = null;
+    if (w > 0) {
+      out = { w, mode: c.useFE ? 'cont' : 'simple', L, x: L / 2, case2: true };
+      if (c.useFE) { N = areas(c.fe); const A = (x, k) => at(N, x, k); pp = { Mpos: x => w * A(x, 'Mp') * 12, Mneg: x => w * A(x, 'Mn') * 12, Vpos: x => w * A(x, 'Vp'), Vneg: x => w * A(x, 'Vn') }; }
+      else pp = { Mpos: x => w * x * (L - x) / 2 * 12, Mneg: Z, Vpos: x => w * (L - x) * (L - x) / (2 * L), Vneg: x => -w * x * x / (2 * L) };
+    } else pp = { Mpos: Z, Mneg: Z, Vpos: Z, Vneg: Z };
+    const pk = (c1, r, p, sg) => { const f1 = mL * c1, f2 = mL * r * c1 + p; return sg * (f2 - f1) > 1e-12 ? { case: 2, v: r * c1 + p, p, c1, r, f1, f2, pl: p } : { case: 1, v: c1, p: 0, c1, r, f1, f2, pl: p }; };
+    const P = {
+      MLLpos: x => pk(ch.MLLpos(x), rM, pp.Mpos(x), 1), MLLneg: x => pk(ch.MLLneg(x), rM, pp.Mneg(x), -1),
+      VLLpos: x => pk(ch.VLLpos(x), rV, pp.Vpos(x), 1), VLLneg: x => pk(ch.VLLneg(x), rV, pp.Vneg(x), -1) };
+    const neg = q => ({ case: q.case, v: -q.v, p: -q.p, c1: -q.c1, r: q.r, f1: -q.f1, f2: -q.f2, pl: -q.pl });
+    if (c.useFE) {
+      P.MLLx = x => { const a = P.MLLpos(x), b = P.MLLneg(x); return Math.abs(a.v) >= Math.abs(b.v) ? a : b; };   // the engine's feM rule on the values taken
+      P.VLLx = x => { const a = P.VLLpos(x), b = P.VLLneg(x); return Math.abs(a.v) >= Math.abs(b.v) ? a : neg(b); };
+    } else {
+      P.MLLx = x => pk(ch.MLLx(x), rM, pp.Mpos(x), 1);
+      P.VLLx = x => pk(ch.VLLx(x), rV, pp.Vpos(Math.min(x, L - x)), 1);
+    }
+    const SW = Object.assign(K, { mL, w, pier: [] });
+    const pierPick = (q, b) => { const pl = w > 0 && c.useFE ? -w * q.nd.ll.laneNeg / LANE : 0, z = pk(b, rM, pl, -1);
+      SW.pier.push({ side: q.side, case: z.case, c1: b, pl, p: z.p, v: z.v, f1: z.f1, f2: z.f2 }); return z; };
+    const o = { MLLx: x => P.MLLx(x).v, VLLx: x => P.VLLx(x).v, MLLpos: x => P.MLLpos(x).v, MLLneg: x => P.MLLneg(x).v, VLLpos: x => P.VLLpos(x).v, VLLneg: x => P.VLLneg(x).v,
+      pierNeg: () => 0, pierMll: (q, b) => pierPick(q, b).v,
+      pierPL: q => { const r = SW.pier.find(z => z.side === q.side); return r ? r.p : 0; },
+      p: { Mpos: x => P.MLLx(x).p, Mneg: x => P.MLLneg(x).p, Vpos: x => P.VLLpos(x).p, Vneg: x => P.VLLneg(x).p, Vx: x => P.VLLx(x).p } };
+    if (c.useFE) o.p.Mpos = x => P.MLLpos(x).p;
+    const AT = { Mpos: c.useFE ? 'MLLpos' : 'MLLx', Mneg: 'MLLneg', Vpos: 'VLLpos', Vneg: 'VLLneg', Vx: 'VLLx' };
+    Object.defineProperty(SW, 'at', { value: (kind, x) => (AT[kind] ? P[AT[kind]](x) : null), enumerable: false });
+    if (out) {   // the pedestrian load's display (R.pl, the steps ld.pl.*): case 2's HL-93 and PL (the PL parts as when the pedestrian load always acts)
+      if (c.useFE) { out.AMp = at(N, L / 2, 'Mp'); out.AMn = at(N, L / 2, 'Mn'); out.AVp = N[0].Vp; out.AVn = N[0].Vn; out.Mmid = w * out.AMp; out.Vsup = w * Math.max(Math.abs(out.AVp), Math.abs(out.AVn));
+        out.pier = []; const pn = o.pierMll; o.pierMll = (q, b) => { const a = q.nd.ll.laneNeg / LANE; out.pier.push({ side: q.side, A: a, M: -w * a }); return pn(q, b); }; }
+      else { out.Mmid = w * (L / 2) * (L - L / 2) / 2; out.Vsup = w * L * L / (2 * L); }
+      out.Mhl = rM * ch.MLLpos(L / 2) / 12; out.Vhl = rV * ch.VLLx(0);
+      Object.defineProperty(out, 'part', { value: o.p, enumerable: false }); Object.defineProperty(out, 'pierPL', { value: o.pierPL, enumerable: false });
+    }
+    LAST = out; LASTSW = SW; return o;
   }
   // IMP-N (2026-11-23, engineer's decision): imported demands are used as given and are ASSUMED to include the pedestrian load (wording only)
   const WARN_EXT = 'Pedestrian live load: this girder type takes its composite-stage demands from an imported file or table, which are used as given. The imported live load must already include the pedestrian load of the Cross-section tab: it is NOT added by this app (AASHTO LRFD 10th Ed. 3.6.1.6).';
   /* run(inp, inner): inner(inp) (the app's engine call) with the global computeAll replaced by the copy for that call when the girder has a
      pedestrian load (restored after); R.pl = the pedestrian part. No pedestrian load: inner(inp), nothing else. */
   function run(inp, inner) {
-    if (!(wOf(inp) > 0)) return inner(inp);
+    if (!(wOf(inp) > 0) && !(inp && inp.swEnv)) return inner(inp);   // RSW: the two-case run (inputs.swEnv) also with w_PL = 0
     const orig = W.computeAll, f = engine(orig); let R;
-    LAST = null; W.computeAll = f;
+    LAST = null; LASTSW = null; W.computeAll = f;
     try { R = inner(inp); } finally { W.computeAll = orig; }
     if (R && !R.error && LAST) { R.pl = LAST; if (LAST.mode === 'ext' && Array.isArray(R.warns)) R.warns.push(WARN_EXT); }
-    LAST = null; return R;
+    if (R && !R.error && LASTSW) R.swCases = LASTSW;   // RSW (engine/ridotsw.js)
+    LAST = null; LASTSW = null; return R;
   }
   /* steps(add, inp, R, h): the worked steps of the pedestrian part (kit 'ld': ids ld.pl.*); h = { n, g, par } of engine/worked.js */
   function steps(add, inp, R, h) {
@@ -165,9 +213,10 @@
       (q.pier || []).forEach((p, i) => add({ id: 'pl.Mn' + i, label: `Pedestrian load negative moment at the ${p.side} pier (the − area of its influence line)`, sym: 'M_{PL,n}', eq: '-w_{PL}\\,A^{-}_{M}', sub: `-${n(w, 4)}(${h.par(p.A, 1)})`, value: p.M, unit: 'kip-ft', d: 1, ref,
         note: 'Added to the HL-93 negative moment at the pier (Flexure tab, pier section).' }, -w * p.A, `pl.pier.${i}.M`));
     }
-    add({ id: 'pl.MLLPL', label: 'Live load moment at midspan the checks take: HL-93 with IM and DF, plus the pedestrian load', sym: 'M_{LL+IM+PL}', eq: 'M_{LL+IM} + M_{PL}', sub: `${n(q.Mhl, 1)} + ${n(q.Mmid, 1)}`, value: q.Mhl + q.Mmid, unit: 'kip-ft', d: 1, ref: A10 + 'Art. 3.6.1.6, Table 3.4.1-1',
+    const c2 = q.case2 ? 'Case 2 of RIDOT BDM 3.4.1.1.1 (curb-to-curb lanes, DF_2 = r DF_1; the case taken at each station: §ld.sw.cmp): ' : '';   // RSW
+    add({ id: 'pl.MLLPL', label: c2 + 'Live load moment at midspan the checks take: HL-93 with IM and DF, plus the pedestrian load', sym: 'M_{LL+IM+PL}', eq: 'M_{LL+IM} + M_{PL}', sub: `${n(q.Mhl, 1)} + ${n(q.Mmid, 1)}`, value: q.Mhl + q.Mmid, unit: 'kip-ft', d: 1, ref: A10 + 'Art. 3.6.1.6, Table 3.4.1-1',
       note: 'The pedestrian load acts with the vehicular live load and takes its load factor: Strength I 1.75, Service I 1.00, Service III γ_LL; the owner\'s HL-93 multiplier m (RIDOT BDM 3.4.1.2, 1.2) multiplies the HL-93 part only, not the pedestrian load (PLM, 2026-12-01: m M_LL+IM + M_PL, as the Steel Bridge app). In every "M_LL" / "V_LL" of the Analysis, Stresses, Flexure, Shear and Rating tabs (the Steel Bridge app also rates with PL in LL+IM). Not in the fatigue check (fatigue truck only, 3.6.1.4.1) nor in the live-load deflection (vehicular load, 2.5.2.6.2). The owner\'s design load multiplier m, where there is one, multiplies the whole term.' }, q.Mhl + q.Mmid);
-    add({ id: 'pl.VLLPL', label: 'Live load shear at the support the checks take: HL-93 with IM and DF, plus the pedestrian load', sym: 'V_{LL+IM+PL}', eq: 'V_{LL+IM} + V_{PL}', sub: `${n(q.Vhl, 2)} + ${n(q.Vsup, 2)}`, value: q.Vhl + q.Vsup, unit: 'kip', d: 2, ref: A10 + 'Art. 3.6.1.6, Table 3.4.1-1' }, q.Vhl + q.Vsup);
+    add({ id: 'pl.VLLPL', label: c2 + 'Live load shear at the support the checks take: HL-93 with IM and DF, plus the pedestrian load', sym: 'V_{LL+IM+PL}', eq: 'V_{LL+IM} + V_{PL}', sub: `${n(q.Vhl, 2)} + ${n(q.Vsup, 2)}`, value: q.Vhl + q.Vsup, unit: 'kip', d: 2, ref: A10 + 'Art. 3.6.1.6, Table 3.4.1-1' }, q.Vhl + q.Vsup);
   }
   /* note(K, R): the worked steps of a tab (kit.done()) with, on every step that takes the live load (M_LL, V_LL, f_LL in its equation or
      symbol), the note that it includes the pedestrian load, with the § of its derivation (CLAUDE.md §6). No pedestrian load: K itself. */
@@ -188,6 +237,9 @@
     const f = q.part[kind]; return f ? f(x) : 0;
   }
   /* VplAt(R, x): the pedestrian part of the engine's shear envelope at x of a simple span (kip), 0 without PL (engine/worked-strength.js) */
+  /* VllAt(R, x) (RSW): the engine's simple-span LL+IM (+ PL) shear envelope at x (kip): R.VLL (L − x_m)/L + the pedestrian part, or with the two
+     cases of RIDOT BDM 3.4.1.1.1 (R.swCases) the value of the case taken at x (engine/worked-strength.js) */
+  function VllAt(R, x) { const C = R && R.swCases, L = R.L, xm = Math.min(x, L - x); if (C && C.at) { const q = C.at('Vx', x); if (q) return q.v; } return R.VLL * (L - xm) / L + VplAt(R, x); }
   function VplAt(R, x) { const q = R && R.pl; if (!q || q.mode !== 'simple') return 0; const xm = Math.min(x, q.L - x); return q.w * (q.L - xm) * (q.L - xm) / (2 * q.L); }
-  W.PSBPL = { NOTE, note, EDITS, MEDITS, mPart, LANE, WARN_EXT, engine, channels, run, steps, areas, at, wOf, VplAt };
+  W.PSBPL = { NOTE, note, EDITS, MEDITS, mPart, LANE, WARN_EXT, engine, channels, run, steps, areas, at, wOf, VplAt, VllAt };
 })();

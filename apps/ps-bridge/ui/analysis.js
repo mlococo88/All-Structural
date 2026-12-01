@@ -12,7 +12,9 @@
     { key: 'mid', title: 'Moments at midspan', ref: A + 'Table 3.4.1-1', ids: /^an\.(Mg|Mdc1|Mw|Mdc2|Mdw|Mll|Mdc|MuS|MsI|MsIII)$/, res: /^an\.MuS$/ },
     { key: 'sup', title: 'Shears at the support', ref: A + 'Table 3.4.1-1', ids: /^an\.(Vg|Vdc|VuS)$/, res: /^an\.VuS$/ },
     { key: 'pier', title: 'Interior support (made continuous)', ref: A + '5.12.3.3', ids: /^an\.pier\./, res: /^an\.pier\.Mu$/ },
-    { key: 'restr', title: 'Restraint moments (creep and shrinkage)', ref: A + '5.12.3.3.2', ids: /^an\.restr\./ }];
+    { key: 'restr', title: 'Restraint moments (creep and shrinkage)', ref: A + '5.12.3.3.2', ids: /^an\.restr\./ },
+    // RSW (2026-12-01): the two live-load cases of RIDOT BDM 3.4.1.1.1 at the governing points (engine/ridotsw.js anSteps; only with them)
+    { key: 'sw', title: 'RIDOT two live-load cases (BDM 3.4.1.1.1): the case taken', ref: 'RIDOT BDM (April 2026) 3.4.1.1.1, 3.4.1.2', ids: /^an\.sw\./, res: /^an\.sw\.M$/ }];
   const COLS = [['M_g', 'M<sub>g</sub>'], ['M_DC1', 'M<sub>DC1</sub>'], ['M_DC2', 'M<sub>DC2</sub>'], ['M_DW', 'M<sub>DW</sub>'], ['M_LLpos', 'M<sub>LL+</sub>'], ['M_LLneg', 'M<sub>LL−</sub>'], ['M_StrI_pos', 'M<sub>u</sub> +'], ['M_StrI_neg', 'M<sub>u</sub> −'],
     ['V_DC', 'V<sub>DC</sub>'], ['V_DW', 'V<sub>DW</sub>'], ['V_LLpos', 'V<sub>LL+</sub>'], ['V_LLneg', 'V<sub>LL−</sub>'], ['V_StrI_pos', 'V<sub>u</sub> +'], ['V_StrI_neg', 'V<sub>u</sub> −']];
   const midOf = R => R.diagrams.reduce((b, r, i) => Math.abs(r.x - R.L / 2) < Math.abs(R.diagrams[b].x - R.L / 2) ? i : b, 0);
