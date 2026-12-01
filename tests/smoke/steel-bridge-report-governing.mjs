@@ -43,7 +43,7 @@ try {
   if (shots) { await p.setViewportSize({ width: 2000, height: 1200 }); await p.evaluate(() => { const st = document.createElement('style'); st.id = 'shotCss'; st.textContent = '#hdr,#tabBar,#gBar,.rp-bar,.rp-side,#appFoot,#sbDashCol{display:none!important} .rp-doc table td{vertical-align:top}'; document.head.appendChild(st); });
     const el = p.locator('.rp-doc .rp-sub', { hasText: 'Lines of Type: Interior' }).first(); await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await el.screenshot({ path: path.join(shots, 'sb-report-governing.png') });
     await p.evaluate(() => document.getElementById('shotCss').remove()); await p.setViewportSize({ width: 1400, height: 1000 }); }
-  const pdf = async () => { await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; }); await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 300000 });
+  const pdf = async () => { await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; }); await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0, null, { timeout: 300000 });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
     await p.emulateMedia({ media: 'print' }); const f = await p.pdf({ format: 'Letter', preferCSSPageSize: true }); await p.emulateMedia({ media: 'screen' }); await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     return (f.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; };
   const pg1 = await pdf();

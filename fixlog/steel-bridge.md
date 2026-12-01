@@ -130,6 +130,7 @@ Tests: `node tests/engine/run.mjs sections model`. The old `Steel Bridge Design.
   uses each girder's own framing (skew stagger). The bracing logic is ported; its input comes with the framing/cross-frames module.
 - Not ported here (other modules): GS1–GS4 proportions, GS11 shear, GS14–GS16 constructibility, GS17/GS18 fatigue resistance,
   GS20 design load rating (owner rules), owner load rules and the m multiplier.
+
 ## 2026-10-29 — PR: sbd2-loads-lldf — cross-section, dead loads per girder, live-load distribution factors, owner rules
 ### Where
 - `engine/owners.js` (new, `window.SBDOwners`): GirderDetail's owner rules table `OWN_RULES` copied as data, unchanged
@@ -766,6 +767,7 @@ Tests: `node tests/engine/run.mjs sections model`. The old `Steel Bridge Design.
 - None.
 ### Open items
 - None.
+
 ## 2026-10-29 — PR: sbd2-crossframes — framing layout and cross-frames (engine/framing.js, engine/crossframes.js, Framing and Cross-frames tabs; new files)
 ### Where
 - `engine/framing.js` (new, `window.SBDFraming`): Preliminary sizing's `framingLayout(P, m)` copied line for line from the page text
@@ -1623,6 +1625,7 @@ Display and export only: no engineering formula, factor, unit or reference chang
   compare. Without them the Flexure ratios of RIDOT projects (m = 1.2) are lower than GirderDetail's.
 - Cross-frame weight in DC1: map Preliminary sizing's suggested frame (`analysis.xf`, K-frame areas) into the cross-frame members on
   import, or keep the Cross-frames module's members (now)?
+
 ## 2026-10-30 — PR: sb2-dw5-sheets — the drawing set (every GirderDetail sheet, border and title block), splice plates, moment envelope and camber, weld symbols and quantities; 3D diagrams, splice plates and single-girder close-up (SB2-DW5)
 Display and export only: no engineering formula, factor, unit or reference changed; no computed result changes (the engines are only read).
 ### Where
@@ -1833,6 +1836,7 @@ Display only: no computed value changes.
 - `tests/smoke/steel-bridge-drawings.mjs`: wheel zoom to about 400 %, the page not scrolled, the point under the cursor fixed, drag, +, the 200 % drop-down entry and double-click fit back to the original viewBox; 0 console errors.
 ### Saved data
 - No change (`sbd2.ui` `dwg.z` as before).
+
 ## 2026-10-30 — PR: sbd2-autodesign-1 — Auto design: engine and basic tab (engine/autodesign.js, Auto design tab; new files)
 ### Where
 - New `apps/steel-bridge/engine/autodesign.js` (`window.SBDAutoDesign`): Auto design, which replaces Preliminary sizing's Suggest
@@ -1926,6 +1930,7 @@ Display only: no computed value changes.
   the splice auto-design should set the end distances to the owner's edge distance.
 - PR 2: side-by-side compare, locks, the full price-list editor, links from the governing check into the module's steps; the 15 pending
   parity projects; the Rating and Welds modules (merged meanwhile) in the full check.
+
 ## 2026-10-30 — PR: sb2-paths-consistent — every demand path takes the same brace points and f_ℓ (SB2-W1, SB2-W2 closed); one analysis cache for every tab; Welds demand source and report section
 ### Decisions (engineer, 2026-10-30; recorded with the reasoning)
 - SB2-W1 (f_ℓ). The skew f_ℓ of C6.10.1 is the default on every path (this project's analysis and a hand-off file) for Flexure,
@@ -2203,6 +2208,7 @@ Display only: no engineering formula, load or resistance factor, unit, code refe
 - Screenshots at 1280 (screen, print) and 390 px of Loads, Analysis, Flexure, Constructibility, Shear.
 - Built-in project, Shear (browser): the panels and the station strip of the green class draw as a few rectangles (runs) instead of 442 outlined cells; 486 panels and 2178 stations of 6 projects are still checked against the results by `tabgraphics-b.test.mjs`.
 - Tests run (graphics files only, not the full suite): `graphics`, `gfxa`, `tabgraphics-b`, `graphics-overlap` (413 graphics, 10,153 texts, no overlap); smoke `steel-bridge-graphics.mjs` (Constructibility now expects 2 selected-location segments: elevation and plot), `steel-bridge-tabgraphics-b.mjs`.
+
 ## 2026-10-30 — PR: sb2-pour-sign — deck placement sequence: the sign of M_DC1 with a round-off tolerance (no sliver pour at an abutment)
 Calculation change (CLAUDE.md §4): the pour limits and order of the deck placement sequence, and through them M_DCc and the GS14/GS15 constructibility ratios. No formula, factor, unit, code reference or saved-data format changes. Closes the open item of sb2-gfx-polish ("pour 4" 0.0 to 1.0 ft).
 ### Where
@@ -2243,6 +2249,7 @@ AASHTO LRFD 10th Ed. Art. 6.10.3.4.1 (deck placement: the moments of the sequenc
 - Tests: `tests/engine/analysis.test.mjs` "sb2-pour-sign" (−1e-11 and −1.6e-11 at the ends: no sliver; exact 0 and +1e-11 the same; −1e-3 at an end still splits; a real contraflexure node within the tolerance joins the positive side like an exact 0). `tests/smoke/steel-bridge-report.mjs`: 13 report sections (load rating added earlier), test only.
 ### Open items
 - GirderDetail `saSeq` keeps the sliver pour (see Decision); its hand-off M_DCc includes it (≤ 0.023 % of max).
+
 ## 2026-10-31 — PR: sbd-stiffener-tab — Shear & stiffeners tab: solid ratio fills, to-scale stiffener details, grouped worked steps (trial of presentation spec A)
 Presentation only: no engineering formula, load or resistance factor, unit, code reference, computed result or saved-data format changes (CLAUDE.md §4, §5). The steps, their ids and values are the engines' own; grouping only sorts them into topics.
 ### Where
@@ -2266,6 +2273,7 @@ Presentation only: no engineering formula, load or resistance factor, unit, code
 ### Open items
 - Other tabs: apply the topics (spec A) tab by tab.
 - The layout elevation keeps its vertical exaggeration (a 360 ft girder at true scale is a thin line at fit); the details are to scale.
+
 ## 2026-10-31 — PR: sbd-grouping-rest — grouped worked steps (topics) on the remaining output tabs (presentation spec A)
 Presentation only: no engineering formula, load or resistance factor, unit, code reference, computed result or saved-data format changes (CLAUDE.md §4, §5). The steps, their ids and values are the engines' own; grouping only sorts them into topics, as the Shear & stiffeners tab (#504).
 ### Where
@@ -2561,6 +2569,7 @@ No calculation change: display and inputs only (the engine is the sbd-autodesign
 - None (the pattern follows the project lists of Spread Footing, Base Plate and Pile Designer, which each keep their own copy).
 ### Open items
 - A saved project is stored in addition to the autosave, so each project uses about twice its size in the shared ~5 MB; the dialog shows the use. Duplicate names are not allowed on Save as (the engineer is asked to replace); Rename and Duplicate allow them.
+
 ## 2026-11-01 — PR: sbd-custom-demands (1 of n) — "Custom (entered)" demand source: the shared table, Flexure, Shear & stiffeners
 Engineer's request: "Each module should allow me to enter forces directly ... I may want to check flexural against manually entered moments."
 ### What changed (a new demand source only: no formula, factor, unit or reference changed; every other source computes as before)
@@ -2850,6 +2859,7 @@ Engineer's request: "Each module should allow me to enter forces directly ... I 
 ### Check case / How verified
 - 1,920 LLDF cases (every sbd2-loads fixture × geometry variants × options), 2,227,456 steps: full outputs hash identically before and
   after; `node tests/engine/run.mjs lldf loads report steps tex static paths girderdetail` pass.
+
 ## 2026-11-01 — PR: claude/sbd-scroll — scroll check: the Spread Footing "won't let me scroll up" bug (SFSC) is not present here; regression test added (SBSC; test only, no change to the app)
 
 ### What was checked
@@ -2871,6 +2881,7 @@ Engineer's request: "Each module should allow me to enter forces directly ... I 
   contents links), `scrollIntoView` of the panel bottom and of the last report step, `focus()` on the last input, `window.scrollTo(0,400)`, a 3D canvas
   drag, touch swipes; the document stays at 0, the panels wheel back to 0 with the header on screen; below 900 px the page still scrolls.
 - Saved data: none. Calculations: none.
+
 ## 2026-11-01 — PR: claude/sbd-cf-replace — Cross-frames: entered member forces "Add to computed" (default) or "Replace computed", per group (CFRM; calculation change only when "Replace" is chosen; old projects identical)
 
 Line numbers are approximate; search for the anchor text. Every code site is tagged `CFRM`.
@@ -3995,6 +4006,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **Check case:** the app opens with 0 console errors; Save as, Saved projects… (Open / Rename / Duplicate / Delete) work as before (steel-bridge-library smoke).
 - **How verified:** `node tests/check-syntax.mjs` (94 files): pass. `node tests/engine/run.mjs` parts library, project-registry, model, report-wiring, legacy, handoffs, paths, demandfile. `node tests/smoke/steel-bridge-library.mjs`, `node tests/smoke/steel-bridge-wiring.mjs` (results in the PR).
 - **Other copies:** none.
+
 ## 2026-11-06 — PR: claude/hdrs-sbapp (PR #905: https://github.com/mlococo88/All-Structural/pull/905) (HDRS) — header: Save and Saved projects… removed (in the "Save and open" card only); the chip opens the Project tab   [display only; no result change]
 - **Why:** engineer 2026-11-06: every app's header as in Spread Footing (#884): no Save (Ctrl+S) and Saved projects… buttons in the header; they stay in the "Save and open" card. The header keeps the project chip (click = the Project tab), Undo, Redo, the app's other global actions and Print. Ctrl+S and Ctrl+Shift+S work from anywhere. No "Recent projects" start strip (Spread Footing only).
 - **Where:** the `SharedProjectsUI.projectBar({...})` call, right after the line `header: $('hdrBtns'), chipBefore: $('bUndo'), card: true,` (a comment `/* HDRS (2026-11-06, …) */` and one line).
@@ -4089,6 +4101,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **Decision (pending engineer review):** (1) with the span-to-depth guidance a warning only (the default), the depth search is no longer floored by it (else a warned candidate could hardly arise); in New design on the built-in continuous project L/36 = 46.67 in already exceeds the guidance's floor, so its runs are unchanged; on simple spans shallower depths are now searched and may rank first with the WARNING; (2) a warned candidate's governing ratio is that of the enforced checks, and the flag beside it shows the largest warned ratio; (3) settings stored under `P.autodesign.limits` (the Auto design settings object's limits).
 - **How verified:** `node tests/engine/run.mjs autodesign-warn` (new: defaults and old saves, proportions hand checks, evaluate with and without propWarn, the D = 40 in before/after run): 4 passed; `node tests/engine/run.mjs autodesign` (the existing autodesign tests, including the recorded parity summary and the built-in New design / Refine runs: 27 passed, results as before); `node tests/check-syntax.mjs`; headless page: checkboxes default on/off, saved on change, a Check one change D = 40 in run shows the WARNING flag (1.077) in the row and the details, 0 console errors.
 - **Open items:** none.
+
 ## 2026-11-09 — PR: claude/sb-analysis-inputs (PR #1258: https://github.com/mlococo88/All-Structural/pull/1258) (AIN) — analysis inputs moved from the Analysis output tab to the Loads input tab; "Override calculated value" per group; loads and factors used shown read-only on the Analysis tab   [no result change]
 - **Engineer:** 2026-11-09: "The Analysis output tab has a lot of inputs that should be moved to an input tab." Decisions A, B, D of the request.
 - **Where (UI):** `ui/analysis.js`: `settingsHtml()` (anchor `/* ---------- settings ---------- */`) replaced by `inputs(P, gi)` (Loads input tab cards: Analysis settings `#an-settings`, Dead loads `#an-dead`, Construction live load `#an-cl`, Distribution factors `#an-df`), `onInputChange(el, P, gi)` and `usedHtml(P, gi)` (Analysis tab: girder-line selector `#an_g_line` and the read-only card `#an-used`, each load linked to where it is worked: Loads &amp; LLDF tab (`data-gotab="loads"`), Cross-frames tab, the Analysis steps `an.wst0`, or the Loads input tab). `draw()`: `h += settingsHtml(P, gi);` → `h += usedHtml(P, gi);`; links `[data-gotab]` wired. Input ids and `data-an` / `data-k` attributes are the same as before (ui/lists.js still finds `#an_l_xf`, `#an_a_seqCustom`).
@@ -4173,6 +4186,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - Back to Flexure: nothing runs (one analysis in the cache).
   - Change f′c to 4.5 on Materials: "Inputs changed — updating…", then Flexure runs again (6.2 s).
   - Re-run: runs again.
+
 ## 2026-11-09 — PR: claude/sb-advars-dialog (PR #1262: https://github.com/mlococo88/All-Structural/pull/1262) (ADVD) — Auto design input tab: the design variables (and the field splice placement rules) open in a dialog; the panel shows a summary   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "Can the auto design design variables open in a pop-up window? It currently doesn't fit in the available width of the input panel."
 - **Where:** `ui/autodesign.js`.
@@ -4188,6 +4202,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - At 390 px the dialog is full screen (390 × 844) with no page horizontal scroll; at 1440 px it is 1100 px wide.
 - **Formulas, results, saved data:** none changed (§4, §5).
 - **How verified:** `node tests/check-syntax.mjs`; smoke `phone-layout` (input tabs at 390 px), `steel-bridge-*`; screenshots in the PR.
+
 ## 2026-11-09 — PR: claude/geomxfer-sender (GXF-2) — "Send to Substructure Loading" with Geometry and Reactions: the new superGeometry hand-off and per-project copies of both channels   [no result change; saved data: new hand-off keys only]
 - **Why:** engineer decisions 2026-11-09 (new channel `superGeometry`, Steel Bridge app → Substructure Loading; "All hand-offs should be per
   project"; sent copies through GitHub when Cloud sync is on). Spec: HANDOFF.md §4.14 and §5.1 (PR GXF-1, `shared/handoff-store.js`).
@@ -4314,6 +4329,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **How verified:** new `tests/smoke/steel-bridge-taberrors.mjs` (each tab: default results, empty Custom table → message shown, not out of date, status not "Calculating…", back to results; 0 console errors). On main it fails at the first tab (Flexure stays out of date); with the fix it passes. Also `tests/check-syntax.mjs`; engine tests `flexure`, `shear`, `fatigue`, `rating`, `welds`, `constructibility`, `splices`, `custom-demands`, `handoffs`, `report`, `paths`, `gfxa`, `tabgraphics-b`; smoke `steel-bridge-splices`, `-paths`, `-tabgraphics-b`, `-wiring`, `-report`.
 - **Other copies:** none left in `apps/steel-bridge/ui/` (`ui/splices.js` was fixed in SPERR).
 - **Open items:** SPERR open items 2 and 4 stand (open item 3 was fixed in SPADD, PR #1269).
+
 ## 2026-11-09 — PR: claude/sb-summary-tab (PR #1271: https://github.com/mlococo88/All-Structural/pull/1271) (SUMT) — Summary output tab, first in the output tab bar   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "There is no Summary output tab, we need to add one."
 - **Where:**
@@ -4337,6 +4353,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
 - **Check case:** default project, Summary tab: 7–9 s to "Up to date"; FAIL; 3 FAIL, 1 REVIEW, 10 PASS; governing Flexure Strength I, G1, x = 249.99 ft, GS7 1.229 (the Flexure tab's governing ratio); Inventory RF 0.61, Operating RF 0.79 (Rating tab). Cell "Shear" 0.437 → Shear & stiffeners tab, station x = 110.01 ft selected, step `sh.ok` flashed.
 - **How verified:** `tests/engine/sb-summary.test.mjs` (default project and a skewed three-span two-girder project: every cell `Object.is` the module's own value from each tab's `build()`); `tests/smoke/steel-bridge-summary.mjs` (links, cache, re-run, the Report link, old `ui.otab`, 390 px, 0 console errors); `node tests/check-syntax.mjs`; smoke `steel-bridge-*`, `phone-layout`, `project-library`.
 - **Other copies:** none.
+
 ## 2026-11-09 — PR: claude/sb-deflection-tab (PR #1274: https://github.com/mlococo88/All-Structural/pull/1274) (DEFL) — Deflection output tab: the live-load deflection check and the dead-load deflections and camber gathered on one tab after Analysis; Report "Deflection" section; Analysis keeps a one-line summary   [display only; no result, saved key or format change]
 - **Engineer:** 2026-11-09: "The Steel Bridge Design app should have an output tab for deflection."
 - **Where:**
@@ -4380,6 +4397,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - `tests/engine/report.test.mjs`, `report-wiring.test.mjs`: the files list gets `engine/sheets.js`, `ui/deflection.js`; section count 13 → 14 (and 10 → 11 with three left out).
   - Also `tests/check-syntax.mjs`; engine tests `deflection-tab`, `report`, `report-wiring`, `steps-groups-tabs`, `tex`, `gfxa`, `drawings`, `sheets`, `paths`, `analysis-overrides`, `ped-owner`, `sidewalk-override`, `simple-span`; smoke `steel-bridge-deflection`, `-paths`, `-tabgraphics-b`, `-wiring`, `-graphics`, `-drawings`, `-report` (its section count 13 → 14), `-library`, `-scroll --quick` (16 output tabs), `-taberrors`, `-splice-addrow`, `phone-layout`, `project-library`: all pass, 0 console errors. After merging the Summary tab (#1271): `sb-summary`, `deflection-tab`, `report`, `steps-groups-tabs`; smoke `steel-bridge-summary`, `-deflection`, `-report`, `phone-layout` pass. `steel-bridge-wiring` fails at the Constructibility f_ℓ step (`{"shown":""}`, `undefined !== 1.5`) on origin/main 1d9670b as well (not this change; it passed here before that merge): open item for the Summary tab PR.
 - **Open items:** decisions 1–3 above.
+
 ## 2026-11-09 — PR: claude/sb-summary-dash (PR #1272: https://github.com/mlococo88/All-Structural/pull/1272) (DASH) — left check summary column, from 1200 px   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "Maybe it's a left-justified summary panel with links to the sections each card is summarizing." Built after the Summary tab (SUMT), with the same data.
 - **Where:**
@@ -4429,6 +4447,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   - `tests/check-syntax.mjs`; steel-bridge engine and smoke suites (see the PR).
 - **Other copies:** none.
 - **Open items:** none.
+
 ## 2026-11-09 — PR: claude/sb-summary-gfx (PR #1275: https://github.com/mlococo88/All-Structural/pull/1275) (GFXS) — Summary tab: cross-section and framing plan graphics   [display only; no result or saved-data change]
 - **Engineer:** 2026-11-09: "the Summary output tab must also show the cross-section graphic and the framing plan graphic", reusing the app's own drawing functions, near the top, side by side from about 1200 px and stacked on a phone, each with a link to the tab where it is drawn and edited. This is a follow-up to #1271.
 - **Where:** `ui/summary.js`:
@@ -4549,6 +4568,7 @@ the inner border (0.25 in from the page edge, 0.375 in on the left) is the visib
   Report are identical (default project); before/after screenshots; `node tests/check-syntax.mjs`; steel-bridge smoke tests; phone-layout
   `sbapp`; project-library.
 - **Other copies:** none.
+
 ## 2026-11-09 — PR: claude/sb-defl-per-girder (PR #1279: https://github.com/mlococo88/All-Structural/pull/1279) (DFG) — Deflection tab: every cross-section girder G1…Gn selectable, each with its own dead loads; camber of every girder (tenth points) on the tab and in the Report   [display only; no formula change; no saved-data change]
 - **Engineer:** 2026-11-09 (follow-up on #1274): "Deflections should also include camber; the camber is inclusive of DL deflections, so we need to be able to look at each girder individually. Right now it only allows me to look at G1."
 - **Root cause (reproduced):**
@@ -4807,6 +4827,7 @@ format changed. Anchor text `QA2` marks each change. New file `ui/sub.js` (in th
   `node tests/check-syntax.mjs`; the steel-bridge smoke tests; phone-layout `sbapp`; project-library `sbapp`; 0 console errors.
 - **Saved data:** no key or format changed; a saved project with an invalid field loads unchanged and shows its errors.
 - **Other copies:** none.
+
 ## 2026-11-10 — PR: claude/sb-assume-notes (PR #1285: https://github.com/mlococo88/All-Structural/pull/1285) (SBASM) — assumptions and decisions stated as notes on the tabs and in the Report (CLAUDE.md §6, engineer's rule 2026-11-10)   [display / text only; no result, saved key or format change]
 - **Engineer (2026-11-10, #1284):** every assumption or decision is stated in the tool where it applies (the tab card and the matching Report section), saying what the code does and citing the provision, without "pending engineer review".
 - **Audit:** every "Decision (pending engineer review)" and engineer's decision / definition of the entries #1254–#1281 above, and the PR bodies of #1254 onward, checked against the app's notes and the code. The table is in the PR. Items already stated were left as they are; UI-only items (storage keys, splitter, tab order, which tab opens) need no note.
@@ -5599,6 +5620,7 @@ index 2650570..15de47e 100644
 - **Saved data (§5):** none (the exaggeration toggle is not stored).
 - **Decisions (pending engineer review):** the girder spacing and out-to-out dimensions below the girders; the deck dimension on the left; a scrolling plan box; the exaggerated view offered only when L/W > 5.
 - **Open items:** (a) the DXF framing plan has G1 at the bottom (y up), the mirror of the SVG plan, 3D view and section; the skew angle itself is right; not changed. (b) On paper B the section sheet does not fit at any scale (k = 1200, on main too).
+
 ## 2026-11-10 — PR: claude/handoffs-card-steel-bridge (PR #1346: https://github.com/mlococo88/All-Structural/pull/1346) — Project tab: the hand-off card becomes "Hand-offs" with "Receive from other tools" and "Send to other tools" (HOC; engineer request 2026-11-10 "the push/pull should probably all be in the Project tab")   [display only; no computed value, payload, storage key or saved-data format change]
 - **Where:** `apps/steel-bridge/ui/handoffs.js` `function card(P, ui)` (anchor `/* ---------- UI: one card on the Project tab ---------- */`): rewritten. Same buttons and `data-ho` actions (`pmUse`, `pmShare`, `lldfPull`, `lldfFile`, `lldfInput`, `lldfDrop`, `subSend`, `subFile`, `goAn`), same `data-ho-opt` boxes, same `onClick`, confirms and the LL & DL review dialog; `id="sbdHo"` kept. Card title "Other tools (hand-offs)" → "Hand-offs". Rows: Receive — Shared project info (from any tool), Live load distribution factors (from LL & DL Distribution); Send — Shared project info (to every tool), Geometry and reactions (to Bridge Substructure Loading). New helpers `lastSent(P, ch)` (reads this browser's per-project copy `SharedHandoffStore.copyKey(ch, 'steelbridge', pid)`, read only) and `lldfAt()` (reads `bridgeSuite.v1.lldf.updatedAt`, read only).
   - LL & DL row: a plate-girder select `id="i__gHo"` (shown when the project has more than one plate girder) next to the button; it sets the same `ui.g` as the Girders & plates tab's `i__g`. `apps/steel-bridge/index.html`: `if (el.id === 'i__g') {` → `if (el.id === 'i__g' || el.id === 'i__gHo') {`.
@@ -10213,6 +10235,7 @@ index 58d25a5..b6463e8 100644
   8. MIDAS deck / haunch / self-weight / barrier / FWS overrides are not imported as inputs (reported); the export writes the deck override (when there is an integral wearing surface) and the barrier / FWS overrides (when the app's per-girder DC2 / DW adds up to other than MIDAS's computed total), read as bridge totals like deck_override_klf (assumed).
   9. Multi-span field structures (above) inferred, unverified.
 - **Other copies:** none.
+
 ## 2026-11-19 — PR: steel-f1-f2-f6 (PR #1642: https://github.com/mlococo88/All-Structural/pull/1642) — F1 n from w_c for E_c on Fatigue & studs; F2/F3 skew f_ℓ by the cross-frame layout, split between dead and live load per load combination; F6 span-to-depth note; SA4 applicability of the line-girder analysis (engineer's approvals 2026-11-19)
 Basis: AASHTO LRFD 10th Ed. (2024). Every calculation change below is a §4 change; the full diff is in the PR.
 
@@ -12018,6 +12041,7 @@ None.
 - **Governing provision:** none (display only; no value, ok flag, verdict, step, saved key or saved-data format change).
 - **Check case:** made-up failing deck (the built-in project, deck design on, #4 bars at 18 in top and bottom, #3 bottom longitudinal bars at 18 in, #3 top longitudinal at 24 in): DK1 3.241, DK2 3.911, DK3 3.130, DK4 1.218, DK5 2.000, DK6 NG (s_max not positive): red steps `dk.pos.r`, `dk.neg.r`, `dk.ohL.cap.r`, `dk.ohR.cap.r`, `dk.distR`, `dk.ts.tl.rA`, `dk.ts.tl.rs`, `dk.ts.bl.rA`, `dk.cr{p1,n1,ohL,ohR}.{fl,s}`; not `dk.ts.bl.rs` (that set's spacing passes) nor the top transverse sets. The built-in deck (bottom bars at 8 in): nothing marked; its DK4 "Not checked" row unchanged.
 - **How verified:** `tests/engine/sb-red-ng.test.mjs` (new test SBNG-DK: the marks above, every NG check row's step marked and shown, the rendered `<li>` differing from before only by the class and the tag); `tests/smoke/steel-bridge-red-ng.mjs` (Deck tab added, a failing deck: the marked steps exist, one tag each, 0 console / KaTeX errors); headless main vs branch, Deck tab (failing deck and built-in deck, every topic opened): the step text identical once the "NG" tag is removed, only the classes `no` → `no ng` on the steps above. Node: the deck results (`SBDDeck.calc`) unchanged (ui/deck.js only).
+
 ## 2026-11-24 — PR: claude/sb-step-links (PR #1711: https://github.com/mlococo88/All-Structural/pull/1711) (SBLK) — the "§" of FA4's detailing items and of CF10 lead to a worked step (open items SBNG-2, SBNG-3)   [display / linking only]
 - **Request (engineer, approved follow-ups of #1709):** FA4's detailing items link to `faD.cp`, `faD.lat`, `faD.skew`, which no engine wrote; CF10 links to `cf.type`, which was not in the Cross-frames worked-step list (the tab sent its § to `cf.dg`); add the steps (symbolic → values → result, the articles the items cite) without changing the checks; scan every check item for other dead links.
 - **Where / Before / After:**
@@ -12031,6 +12055,7 @@ None.
 - **Audit (all Steel check items):** made-up bridges built-in, thin, thin + FA4 detailing above, shallow + lateral plate on the flange, shallow + diaphragms, thin + failing deck: every item / row of Flexure, Shear & stiffeners, Fatigue & studs, Constructibility, Cross-frames, Field splices, Welds, Deck, Rating and Deflection with a step link (≈ 116,000 links) names a step that the engines or tabs write; before this PR the only dead ones were `faD.cp`, `faD.lat`, `faD.skew` and `cf.type` (tests/engine/sb-step-links.test.mjs).
 - **How verified:** Node, origin/main vs this branch, 6 made-up bridges × G1, G2: every step of main present with identical id, value, ok, unit, sub, eq; the only added steps `cf.type` and `faD.*`; every check item (id, st, r, step, demand, capacity) identical. `tests/engine/sb-step-links.test.mjs` (new), `tests/engine/sb-cf10-nearest.test.mjs` (updated: where nothing is named nearest, `cf.type` is now CF10's comparison step, not absent), `tests/smoke/steel-bridge-step-links.mjs` (new: FA4 §s, the red / amber steps, CF10 § → `cf.type`; 0 console / KaTeX errors); crossframes, fatigue, sb-red-ng, sb-dia, report, tex tests; `tests/check-syntax.mjs`.
 - **Decisions (pending engineer review):** SBLK-1: `faD.*` are input steps (yes / no) except the lateral plate distance; `faD.skew` carries no ok (a warning). SBLK-2: `cf.type` carries no ok flag (its colour comes from CF10's item, so the status logic is not duplicated). SBLK-3: FA4 and its steps are not added to the Report (it never listed FA4).
+
 ## 2026-11-24 — PR: claude/sb-ng-relation (PR #1712: https://github.com/mlococo88/All-Structural/pull/1712) (NGREL) — a failing comparison step prints the relation that holds: "… = 35.05 > 19.09, NG" (not "≤")   [display only]
 - **Request (engineer, approved follow-up):** failing steps printed the satisfied-form relation with numbers that violate it (Constructibility GS14 "33.75 ≤ 17.75, NG", Flexure Service II "50.67 ≤ … = 47.50, NG"); print ">" (or "<" for an unmet "≥") on the numeric line, on every Steel step of this kind; the symbolic requirement stays.
 - **Where / Before / After:** one generic mechanism, `shared/steps.js` `line()` (fixlog/shared-steps.md NGREL; off by default), switched on for this app in `ui/sub.js`, anchor `/* NGREL (2026-11-24;`: new `if (window.SharedSteps && window.SharedSteps.opt) window.SharedSteps.opt.ngRel = true;` before `window.SBDSub = { … }` (ui/sub.js loads right after shared/steps.js, so the tabs, the Report and its plain text all render through it). No engine sub string changed.
@@ -12053,6 +12078,130 @@ None.
 - **Governing provision:** none changed (no tool code changed).
 - **Check case:** built-in project, G1: CF10 Item cell "Intermediate bracing. Recommended: K (bottom)-frame (S/h = 2.19). In use: X-frame. [[cf.type]]".
 - **How verified:** `node tests/engine/run.mjs xf-cf10-depth.test.mjs xf-cf10-notes.test.mjs`: 7 / 7 pass (3 failed on main before).
+
+## 2026-11-25 — PR: claude/sb-panel-eta (PR #1729: https://github.com/mlococo88/All-Structural/pull/1729) (SBPETA) — "Web panels" shear check: V_u with the owner's η and m, as the station checks   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Problem:** the Shear & stiffeners tab's "Web panels" rows (and the Report's §"Web panels") took each panel's V_u with the plain AASHTO Strength I factors 1.25 / 1.50 / 1.75, without the owner's load modifier η (η_D η_R η_I, AASHTO 1.3.2.1) and design load multiplier m (RIDOT BDM 3.4.1.2: 1.2). The station checks (GS11) on the same tab take them. Unconservative for an owner with η or m ≠ 1 (RIDOT always: m = 1.2; MassDOT / CTDOT / RIDOT where η ≠ 1); the panel row under-stated V_u by up to 1/(1.05 × 1.2) on the LL+IM part. No verdict changed in the test designs, because the stations (GS11) check the same panel with the right factors and govern or tie.
+- **Where:** `apps/steel-bridge/ui/shear.js` `geom(P, g, pl, GF)` (anchor `dem = window.SBDShear.demands(pl, GF)`) and `build()` (anchor `const gm = geom(P, g, pl, G), D = gm.D;`, `vuAt: gm.dem ? gm.dem.vuAt : null`); `apps/steel-bridge/engine/shear.js` `demands()` (new `vuTerms`, `vuAt`, display only) and `panels()` (the worked step `pn.Vu`, new `pn.pl`); `worked()` (the station steps print 1.3125 / 1.5750, not 1.31 / 1.58; display only); `apps/steel-bridge/report/builders.js` `shear()` (anchor `const ownN = on =>`: a note with the links to η and m before the panel and station steps).
+- **Before:**
+  ```js
+  function geom(P, g, pl) {
+    ...
+    if (pl) { const sup = ..., dem = window.SBDShear.demands(pl);
+  ...
+  const gm = geom(P, g, pl), D = gm.D;
+  const panels = SH.panels(pans, { D, Fyw, twAt, rat, vu: gm.dem ? gm.dem.vu : null });
+  ```
+  and the step `w.add({ id: 'Vu', label: 'Largest Strength I shear in the panel', sym: 'V_{u}', eq: '', sub: '', value: Vu, ... })` (a value with no equation).
+- **After:**
+  ```js
+  function geom(P, g, pl, GF) {
+    ...
+    if (pl) { const sup = ..., dem = window.SBDShear.demands(pl, GF);
+  ...
+  const gm = geom(P, g, pl, G), D = gm.D;   // G = SH.factorsOwner(lf, { fat: fatI(P) }), the station checks' factors
+  const panels = SH.panels(pans, { D, Fyw, twAt, rat, vu: gm.dem ? gm.dem.vu : null, vuAt: gm.dem ? gm.dem.vuAt : null });
+  ```
+  and the step `pn.Vu`: V_u = |γ_DC(V_DC1 + V_DC2) + γ_DW V_DW + γ_LL V_LL+IM (+ γ_DW V_UT + γ_DC V_UF)| with the station, the envelope and each γ substituted (maximum γ_DC = 1.25η, γ_DW = 1.50η, γ_LL = 1.75ηm; minimum 0.90/η, 0.65/η where a permanent load relieves the extreme); `pn.pl` (V_LL+IM − V_PL + V_PL/m) where the panel's V_LL+IM carries a pedestrian part and m ≠ 1. On screen the panel and station "Demands" topics link to the Loads & LLDF tab (Owner load rules, steps own.eta, own.m); in the Report a note before the steps links to [[own.eta]] and [[own.m]] (Project and owner, Owner load rules).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 1.3.2.1 (Eqs. 1.3.2.1-2, -3: η on the maximum and minimum load factors), Art. 3.4.1 (Tables 3.4.1-1, 3.4.1-2), Art. 6.10.9 (6.10.9.1, 6.10.9.3.1: the largest shear in the panel); the owner's η and m as the app's owner rules cite them (RIDOT BDM 1.3.1 η_D, 1.3.2 η_R, 1.3.3 η_I; RIDOT BDM 3.4.1.2 design load multiplier 1.2).
+- **Check case** (a made-up RIDOT bridge built in `tests/engine/sb-panel-eta.test.mjs`: 80 ft simple span, 5 girders at 8 ft, web 42 × 7/16 in, flanges 14 × 3/4 and 16 × 1 in, stiffened at d_o/D = 1.5, η_I = 1.05 entered: η = 1.05, m = 1.2), girder type Interior, end panel 0–5 ft (d_o = 60 in ≤ 1.5D = 63 in): V_DC1 = 46.35, V_DC2 = 10.05, V_DW = 7.00, V_LL+IM = 89.74 kip (Analysis tab, at the bearing). φV_n = V_cr = CV_p = 0.7361 × 532.88 = 392.25 kip (k = 7.45, D/t_w = 96).
+  - Before: V_u = 1.25(56.40) + 1.50(7.00) + 1.75(89.74) = 70.50 + 10.50 + 157.05 = **238.04 kip**, ratio 0.607.
+  - After: V_u = 1.3125(56.40) + 1.575(7.00) + 2.205(89.74) = 74.02 + 11.03 + 197.88 = **282.92 kip**, ratio **0.721** = the station GS11 at x = 0.01 ft (0.721).
+  - Owner AASHTO (η = m = 1), the same bridge: 238.04 kip before and after.
+- **How verified:** `node tests/engine/run.mjs sb-panel-eta` (new: the hand check, the step, AASHTO unchanged exactly, the pedestrian part, the stiffener and bearing rows unchanged, the report links); the 20 recorded steel test designs (5 projects × AASHTO / RIDOT / MassDOT / CTDOT) and the app's built-in and new projects: every panel, station, stiffener and bearing result hashed on main and on this branch; only the RIDOT designs' panel V_u change (m = 1.2), every station, stiffener and bearing result and every verdict is unchanged, every design with η = m = 1 is identical (table in the PR).
+- **Test fixture (2026-11-26):** the pedestrian-load test's sidewalk is 12 in thick (was 8 in), so it is not mountable by the app's 12 in rule and the pedestrian load acts with the vehicles both here and with claude/sb-ridot-curb (#1730), where an 8 in RIDOT sidewalk takes RIDOT BDM 3.4.1.1.1 case 1 (no pedestrian load) at the end panel and the test found no pedestrian part. Test only; no tool code changed.
+- **Other copies:** none (the panel V_u is computed only here).
+- **Open items (reported, not changed):** none in the shear path. Checked and found to apply η and m already: the transverse stiffener and connection plate rows and the bearing stiffener rows (engine/stiffeners.js, OWN_K.ts / OWN_K.bstf, on the unfactored shears and reactions of `demands()`), the welds (engine/welds.js, OWN_K.wt), the field splices (engine/splices.js ownM), the flexure (factorsOwner), deck placement (SBDConstr.factorsOwner, η only), the Factored demands tab (factorsOwner); ui/fatigue.js takes only `demands(pl).zAt`.
+
+## 2026-11-25 — PR: claude/sb-ridot-curb (PR #1730: https://github.com/mlococo88/All-Structural/pull/1730) (RCURB) — RIDOT BDM 3.4.1.1.1 with a mountable sidewalk: two live-load cases, the more severe governs; a "Mountable by vehicles" input per sidewalk   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Problem:** with owner RIDOT and a mountable sidewalk (8 in: the app's 12 in rule) the app took the design lanes of the roadway between the barriers (the sidewalk part of it) and applied the pedestrian load at the same time. AASHTO LRFD 10th Ed. Art. 3.6.1.6: where vehicles can mount the sidewalk, the pedestrian load does not act with the vehicle load. RIDOT BDM 3.4.1.1.1 (April 2026): with a sidewalk, investigate (1) the lanes from the whole roadway width, sidewalk included, the pedestrian load ignored, and (2) the lanes from the curb-to-curb width, the pedestrian load on the sidewalks; the more conservative governs. The mix was conservative for the girders under the sidewalk where case 1 governs (exterior lines) and could be unconservative where case 2 governs with fewer lanes (it never was case 2's factors with case 2's lanes).
+- **Decision (as first built; decided by the engineer 2026-11-26, Q1: mountable sidewalks only, with the mountable curb height a project setting, default 8 in, for RIDOT; see the 2026-11-26 entry below):** a per-sidewalk input "Mountable by vehicles" (`xs.sidewalks.L.mount`, `xs.sidewalks.R.mount`: 'auto' | 'yes' | 'no'; absent = 'auto' = thinner than 12 in, the rule before). The two cases apply to owner RIDOT and a sidewalk that is mountable and wider than its barrier; at every analysis station and for each effect the case with the larger factored live load m·LL+IM + PL is taken (Strength I and Service II both take γ_LL·m on LL+IM and γ_LL on PL, so one comparison serves every limit state that uses them); the fatigue truck and the LL deflection (no pedestrian load) take the larger of the two cases. Not applied to other owners (MassDOT's Bridge Manual asks the two cases for the abutment live load only, 3.10.2.2; CTDOT's BDM has no such rule); the owner table `CURB2` in engine/loads.js holds RIDOT only.
+- **Where:**
+  - `apps/steel-bridge/engine/loads.js`: `llFaces()` (anchor `const mo = dl['mount' + sd]`): the entered flag, and the case 2 curb face; `compute()` (anchor `return p.noCases ? R0 : cases(b0, p, R0) || R0;`); new `cases(b0, p, R0)`, `CURB2`, `caseSteps(R, js)`; `fromModel()` (anchor `mountL: swL.mount`).
+  - `apps/steel-bridge/engine/analysis.js`: `moduleOf()` (anchor `c2 = R.cases && R.cases.c2`); `analyzeGirder()` (anchors `const CS = (() =>`, `const PL1 = CS ? 0 : LD.PL;`, `const llWith = DFx =>`, `const pedOf = wPL =>`, `if (CS) { const c2 = llWith(CS.DF2)`, `const cD = CS && CS.DF2.spans[k].gDef`); new `casesOut()`; `steps()` (anchor `const C = R.cases, cs = (lab, k, i, sym) =>`: steps an.case.*; the pier negative-moment step takes `R.ll.gMn` where the cases differ).
+  - `apps/steel-bridge/ui/loads.js` (input "Mountable by vehicles"; the Loads & LLDF card `casesCard`), `ui/tips.js` (two tips), `report/builders.js` `loads()` (subsection "RIDOT BDM 3.4.1.1.1: two live-load cases"), `engine/model.js` (the field documented).
+- **Before:**
+  ```js
+  const mount = sw > 0 && !(t >= 12 - 1e-9), c = [...];
+  ...
+  return { errors: [], b, MR, regions, dead: D, base, p, ll, lf, hP, lldf: DF, steps: fw.steps.concat(DF.steps) };
+  ```
+  and in the analysis one set of factors `DF` with `LD.PL` (the pedestrian load) added at every station.
+- **After:**
+  ```js
+  const mo = dl['mount' + sd], how = ...;
+  const mount = sw > 0 && (mo === 'yes' ? true : mo === 'no' ? false : !(t >= 12 - 1e-9)), c = [...];
+  ...
+  const R0 = { errors: [], b, MR, regions, dead: D, base, p, ll, lf, hP, lldf: DF, steps: fw.steps.concat(DF.steps) };
+  return p.noCases ? R0 : cases(b0, p, R0) || R0;   // RIDOT, a mountable sidewalk: R0.cases = { c1 (no PL), c2 (curb faces, PL), … }
+  ```
+  and in the analysis, with `R.cases`: case 1 = the module's factors with PL = 0; case 2 = case 2's factors (`dfOf` of `mod.c2`) and w_PL; at station i and effect k (M+, M−, V+, V− each side, the reactions) the case with the larger m·LL+IM + PL (the smaller for a negative effect; a tie keeps case 1); fatigue the larger magnitude; the LL deflection the larger g_Δ.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 3.6.1.6 (pedestrian loads; mountable sidewalk), Art. 3.6.1.1.1 (number of design lanes), Art. 4.6.2.2 (distribution factors: lever rule, rigid cross-section C4.6.2.2.2d, e-factor), Art. 2.5.2.6.2 (deflection, g_Δ = m N_L / N_b), Table 3.4.1-1; RIDOT Bridge Design Manual (April 2026) 3.4.1.1.1 (Number of Design Lanes, the two cases), 3.4.1.6 (pedestrian loads by lever rule to the beams that support the sidewalk), 3.4.1.2 (design load multiplier 1.2, not on deflection).
+- **Check case** (made-up bridge in `tests/engine/sb-ridot-curb.test.mjs`: 40 ft deck, 10 girders at 35/9 = 3.889 ft, 2.5 ft overhangs, 1.5 ft barriers, 6.5 ft sidewalks 8 in thick both sides, 27 ft curb to curb, 56 ft simple span, 75 psf, RIDOT: η = 1.0, m = 1.2):
+  - Lanes: case 1 roadway 40 − 1.5 − 1.5 = 37 ft, N_L = 3; case 2 40 − 6.5 − 6.5 = 27 ft, N_L = 2.
+  - Exterior G1: case 1 g_M = lever rule, one lane: 1.2 × 0.5 × (6.389 − 3.5)/3.889 = 0.4457 (fatigue 0.3714); case 2 g_M = rigid cross-section, two lanes: 2/10 + 17.5(8.5 − 3.5)/1,247.7 = 0.2701 (fatigue 0.2192); w_PL (case 2) = 0.375 klf × (6.389 − 4.0)/3.889 = 0.2304 klf. Interior girders: the equations, the same g in both cases (g_M 0.3903, g_V 0.5156); G2 w_PL = 0.1446 klf. g_Δ = 0.85(3)/10 = 0.255 (case 1), 1.00(2)/10 = 0.200 (case 2).
+  - G1 at x = 30 ft (M_HL93 = 1,226.96 kip-ft per lane; M_DC1 268.10, M_DC2 169.65, M_DW 26.33): case 1 m·M_LL = 1.2(0.4457)(1,226.96) = 656.25; case 2 1.2(0.2701)(1,226.96) + M_PL 89.84 = 487.57; **case 1 governs**. M_u before = 1.25(437.75) + 1.50(26.33) + 1.75(656.25 + 89.84) = **1,892.35 kip-ft**; after = 1.25(437.75) + 1.50(26.33) + 1.75(656.25) = **1,735.13 kip-ft**.
+  - Interior G2 (under the left sidewalk) at x = 26 ft (M_DC1 255.98, M_DC2 106.14, M_DW 26.33, M_LL+IM 478.85, M_PL 56.41): the same g in both cases, so **case 2 governs**: M_u = 1.25(362.12) + 1.50(26.33) + 1.75(1.2 × 478.85 + 56.41) = **1,596.45 kip-ft**, before and after.
+  - Deflection: case 1 (g_Δ 0.255) governs, as before.
+- **How verified:** `node tests/engine/run.mjs sb-ridot-curb` (new: the hand check, the envelope at every station, the unchanged owners and sidewalks, the saved-data migration (absent field = 'auto', round trip), the entered flag); the 20 recorded steel test designs and the built-in and new projects: the analysis live-load results hashed before and after (table in the PR).
+- **Other copies:** none. Shared code: none changed (shared/lldf.js and shared/moving-load.js are not touched; the faces are this app's engine/loads.js).
+- **Open items (reported, not changed):** RIDOT BDM 3.4.1.1.1 says "any sidewalk(s) or interior barriers", not only mountable sidewalks (this PR: mountable sidewalks only, as asked); a railing or fence on the sidewalk still bounds case 1's roadway (the app's rule); RIDOT BDM 3.4.1.1.2 / AASHTO C3.6.1.1.2 (the pedestrian load as a loaded lane for the multiple presence factor) is not modelled; the rating vehicles take the factors of the case that governs the HL-93 design effect at each station. **All answered by the engineer 2026-11-26 (entry below):** Q1 mountable only, the height a setting; Q2 the fence ignored in case 1 (changed); Q3 the pedestrian load counted as a loaded lane (changed); Q4 the rating as built; Q5 one comparison for Strength I and Service II as built.
+
+## 2026-11-26 — PR: claude/sb-ridot-curb (PR #1730) (RCURB, engineer's answers) — RIDOT two cases: the mountable curb height a project setting (default 8 in); the fence ignored in case 1; the pedestrian load a loaded lane for m in case 2   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Engineer's answers (2026-11-26):** Q1 mountable sidewalks only, but the curb height counted as mountable is a setting (default 8 in). Q2 ignore a fence on the sidewalk for case 1's roadway. Q3 count the pedestrian load as a loaded lane for m. Q4 (rating vehicles take HL-93's governing case) and Q5 (one comparison for Strength I and Service II): as built.
+- **Q1, the 8 in basis (checked in AASHTO LRFD 10th Ed., 2024):** not there. C13.7.1.1 says an 8.0 in maximum height for sidewalk curbs has generally been accepted (crash tests of railings with sidewalks) and 13.11.2 that a raised sidewalk's curb on the bridge should be no more than 8.0 in; neither says that a curb up to 8 in is mountable by vehicles, and 3.6.1.6 / C3.6.1.1.2 speak of vehicles mounting the sidewalk without a height. So the app cites no article for the default: it is the engineer's setting.
+- **Q1, where:** `apps/steel-bridge/engine/loads.js` `llFaces()` (anchor `const mH = nm(dl.mountH) > 0`), `compute()` (anchors `const mH = CURB2[lf.o || b.owner]`, `Mountable sidewalk curb height must be positive`), `fromModel()` (anchor `mountH: +sw.mountH`), new `MOUNT_H = 8` (exported); `ui/loads.js` (the input "Mountable sidewalk curb height (RIDOT)", `xs.sidewalks.mountH`, blank = 8 in; the Automatic label and the card note); `ui/tips.js`; `engine/inputcheck.js` (the error's field).
+  - Before: `const mount = sw > 0 && (mo === 'yes' ? true : mo === 'no' ? false : !(t >= 12 - 1e-9))` for every owner.
+  - After: `const mH = nm(dl.mountH) > 0 ? nm(dl.mountH) : null, auto = mH ? t <= mH + 1e-9 : !(t >= 12 - 1e-9);` `const mount = sw > 0 && (mo === 'yes' ? true : mo === 'no' ? false : auto)`; `compute()` passes `mountH` = the setting (absent: 8 in) for an owner of `CURB2` (RIDOT) and `null` (the 12 in rule, as before) for every other owner.
+  - Saved data (§5): new optional field `xs.sidewalks.mountH` (in); absent = 8 in; nothing written on load or save unless entered.
+- **Q2, where:** `llFaces()` (anchor `!dl['nofence' + sd]`), `cases()` (anchor `dl1['nofence' + sd] = true`: case 1 computed with the fence face off on the mountable sides; `.c1fence` when a face differs from the base result; step `xs.case.fence1`; `caseSteps` adds case 1's own steps `c1.*`); `engine/analysis.js` `moduleOf()` (anchor `R.cases && R.cases.c1fence`) and `analyzeGirder()` (anchor `DF = dfOf(P, g, ns, mod && mod.c1 ?`): case 1's factors from case 1's own faces. The base result (the Loads tables, the deck, the drawings, the .lga export) keeps the fence face as before; the fence weight stays in DC2. `ui/loads.js` `casesCard`, `report/builders.js` (the case table and steps).
+  - Before: case 1 = the module's base result (the fence on the sidewalk a traffic face). After: case 1 = the lanes between the barriers (or a non-mountable curb), the fence ignored.
+- **Q3, where:** `shared/lldf.js` option `p.pedLane` (fixlog/shared-lldf.md, PEDM: m for N + 1 lanes in the lever rule and the rigid cross-section; fatigue unchanged); `engine/lldf.js` `compute()` input `pedJ` (anchor `const ppOf = j =>`); `engine/loads.js` `compute()` passes `p.pedJ`; `cases()` (anchor `const pedJ = c2.dead.pl.map(v => v > 1e-12)`): case 2 is computed again with `pedJ` = the girders that take w_PL > 0; step `xs.case.pedm`.
+  - Before: case 2's lever rule and rigid cross-section used m for the vehicle lanes only. After: m for the lanes + 1 on the girders that take the pedestrian load. Not changed: the approximate equations (m built in), the fatigue factors (one truck, no pedestrian load), g_Δ (no pedestrian load), the base result, other owners.
+  - Decision (pending engineer review): m multiplies LL+IM only; the pedestrian load keeps γ_LL without m (as before; m ≤ 1.0 here, so this is the larger). Case 2 with the vehicles alone (m for N lanes, no PL) is not worked: case 1 carries the same trucks on a roadway at least as wide, with d_e no smaller, so it is not less.
+- **Governing provisions:** AASHTO LRFD 10th Ed. (2024) Art. 3.6.1.1.2 (pedestrian load as one loaded lane), Table 3.6.1.1.2-1, C3.6.1.1.2, Art. 3.6.1.6, Art. 3.6.1.1.1, Art. 4.6.2.2.2d (rigid cross-section, d_e ≥ −1.0 ft in e); RIDOT BDM (April 2026) 3.4.1.1.1 (case 1: the total roadway width, sidewalks as travelled way), 3.4.1.1.2 (pedestrian loads a loaded lane for m).
+- **Check case 1, the hand-check bridge** (`tests/engine/sb-ridot-curb.test.mjs`; 40 ft deck, 10 girders at 3.889 ft, 8 in sidewalks 6.5 ft, no fence): Q1 none (8 in ≤ 8 in, mountable as before); Q2 none (no fence); Q3: case 2 G1 rigid two lanes m 1.00 → 0.85: 0.27013 → 0.22961; 1 lane m 1.20 → 1.00; g_M (case 2) 0.27013 → 0.25763 (the e-factor: d_e = 2.5 − 6.5 = −4.0 → −1.0 ft, e = 0.77 − 1.0/9.1 = 0.66011, × g_int 0.39028). At x = 30 ft case 2's factored live load 1.2(0.2701)(1,226.96) + 89.84 = 487.57 → 1.2(0.2576)(1,226.96) + 89.84 = 469.15 kip-ft; case 1 (656.25) governs before and after, so M_u G1 = 1,735.13 kip-ft and M_u G2 = 1,596.45 kip-ft are unchanged. Every live-load result of the bridge hashes the same before and after.
+- **Check case 2, xsA_RIDOT** (the recorded 3-span design: deck 44.5 ft, 5 girders at 9.5 ft, overhangs 3.25 ft, barriers 1.5 ft; left sidewalk 6 ft × 8 in with a fence at 5.5 ft; right sidewalk 5 ft × 9 in with a fence at 4.5 ft):
+  - Faces: before case 1 5.5 / 4.5 ft (both fences; both sidewalks mountable by the 12 in rule): roadway 34.5 ft, N_L = 2; case 2 6.0 / 5.0 ft, 33.5 ft, N_L = 2. After: the right 9 in sidewalk is not mountable (9 > 8 in): its curb face 5.0 ft bounds the lanes in every case (the base result too); the left 8 in sidewalk is mountable, its fence ignored in case 1: case 1 1.5 / 5.0 ft, roadway 38.0 ft, N_L = 3; case 2 6.0 / 5.0 ft, N_L = 2.
+  - G1, rigid cross-section (X_ext = 19 ft, Σx² = 2(19² + 9.5²) = 902.5 ft²): case 1 before: d_e = 3.25 − 5.5 = −2.25 ft, lanes at e = 11.75, −0.25 ft: R = 2/5 + 19(11.5)/902.5 = 0.6421, g_M = 0.6421. After: d_e = 1.75 ft, e = 15.75, 3.75: R = 0.4 + 19(19.5)/902.5 = 0.8105, g_M = max(lever 1.2(0.6579) = 0.7895, 1.00(0.8105), 0.85 R_3) = **0.8105**; fatigue g 0.4474 → 0.6579 (one lane by the barrier). Case 2: R_2 = 0.4 + 19(10.5)/902.5 = 0.6211; m 1.00 → 0.85 (Q3): g_M 0.6211 → **0.5279**.
+  - G5: case 1 g_M 0.6842 → 0.6632 (the face 4.5 → 5.0 ft); case 2 0.6632 → 0.5637 (Q3).
+  - g_Δ (all lines): 2(1.00)/5 = 0.400 → case 1 3(0.85)/5 = **0.510**.
+  - G1 at the governing M+ station: before the case 2 value governed: 1.2(1,667.66) + 422.88 = 2,424.07 kip-ft; after case 1: 1.2(2,176.43) = **2,611.72 kip-ft** (no PL). G5: 1.2(1,780.72) + 347.18 → 1.2(1,513.61) + 347.18 kip-ft.
+- **Summary cells that change (xsA_RIDOT; every other recorded design, the built-in, new and hand-check projects hash equal):**
+
+  | Line | Check | #1730 as first built | After the answers |
+  |---|---|---|---|
+  | G1 | Strength I flexure GS7 (x = 250.01) | 1.141 FAIL | 1.165 FAIL |
+  | G1 | Service II GS12 | 0.800 | 0.812 |
+  | G1 | Shear (web panel 245.33–250) | 0.482 | 0.499 |
+  | G1 | Fatigue, span 1 connection plate at 66 ft, bottom flange | 0.787 pass | **1.158 FAIL** |
+  | G1 | Studs SC2, pier 1 to max. positive span 2 | 0.988 | 0.958 |
+  | G1 | Rating inventory RF | 0.904 FAIL | 0.867 FAIL |
+  | G1–G5 | SA3 LL deflection (L/1000) | 0.344 | 0.438 |
+  | G5 | Strength I flexure GS7 | 1.137 FAIL | 1.063 FAIL |
+  | G5 | Service II GS12 | 0.795 | 0.749 |
+  | G5 | Shear | 0.482 | 0.448 |
+  | G5 | Fatigue, span 1 connection plate at 66 ft | 0.824 | 0.806 |
+  | G5 | Rating inventory RF | 0.918 FAIL | **1.051 PASS** |
+  | G2–G4 | all but SA3 | unchanged | unchanged |
+
+  Verdict flips: G1 fatigue pass → FAIL (Q2: the fence no longer keeps the truck off the left sidewalk); G5 rating inventory FAIL → PASS (Q1: the 9 in right sidewalk no longer mountable; and Q3: case 2's g lower with the pedestrian lane, and the rating, which has no pedestrian load, takes the governing case's factors, Q4 as built). Raised for the engineer: the rating with case 2's pedestrian-lane m (see the PR).
+- **Test fixtures (no tool code):** `tests/engine/loads.test.mjs` runs the GirderDetail parity with GirderDetail's mountable rule (`dl.mountH` just under 12 in) and checks the default's departure on xsA RIDOT in a new test; `tests/engine/legacy.test.mjs` lists xsA RIDOT's live-load quantities apart (not bound), with the two cases asserted. Both failed before at #1730's first head (legacy.test: M_LLpos 2.633 % > 0.01 %, xsA RIDOT, the two cases).
+- **How verified:** `node tests/engine/run.mjs sb-ridot-curb` 10 / 10 (new: Q1, Q2, Q3 tests; the hand check updated); `lldf` (the lldf.html hash harness: bit-identical); `legacy.test.mjs loads.test.mjs` 58 / 58; the live-load hashes of 105 girders (20 recorded designs, the built-in, new and hand-check projects) before and after: only xsA_RIDOT changes.
+- **Other copies:** none.
+
+## 2026-11-26 — PR: claude/sb-ridot-curb (PR #1730) (RCURB Q6) — the load rating takes case 1's distribution factors (the engineer's answer to Q6)   [CALCULATION CHANGE, CLAUDE.md §4]
+- **Engineer's answer (2026-11-26, Q6):** where case 2 governs HL-93, the load rating uses case 1's distribution factors (the lanes over the mountable sidewalk, no pedestrian load). Case 1 already governs at the other stations, so the rating takes case 1 at every station.
+- **Where:**
+  - `apps/steel-bridge/engine/analysis.js`: new `rateView(R)` (exported): with `R.cases`, `{ ...R, ll: c1.ll, fat: c1.fat, llR: c1.llR, pl: null, rateCase }` (case 1's LL+IM and factors gM, gVR, gVL; its one-lane fatigue factors; its reactions; no pedestrian load); without the cases `R` itself.
+  - `apps/steel-bridge/ui/rating.js` `build()` (anchor `const RV = window.SBDAnalysis.rateView`): the rating rows (flexure, Service II, shear, the owner fatigue target) are built on `plRt` = `fromAnalysis(P, g, { R: rateView(R) })` with their own Flexure and Shear builds (`GrR`, `SHRr`, returned as `flexRt`, `shearRt`); the design results the Report and the Summary take from this build (`out.flex`, `out.shear`) keep the design envelope, unchanged. The legal and permit vehicles (`buildVeh`) run on `rateView(R)` (vehicleLL takes its gM, gVR, gVL; 'one' its fatigue factors). The rating's note (`out.what`) says so. `render()` and `report/builders.js` `rt()` `capOf` work the capacities of `flexRt` / `shearRt` when present.
+  - Before: `pl = fromAnalysis(P, g).pl; AR = A.R;` and every rating row on the design envelope (the case taken per station, case 2's w_PL included where case 2 governs).
+  - After: the rows on case 1 (no PL); the design unchanged.
+- **Governing provision:** MBE 4th Ed. (2026) Art. 6A.4.2 (design-load rating, RF = (C − γ_DC DC − γ_DW DW)/(γ_LL (LL+IM))); RIDOT BDM (April 2026) 3.4.1.1.1 (the two cases), 3.4.1.2 (the design check rating); the choice of case 1's factors is the engineer's.
+- **Check case 1, the hand-check bridge, line G2 (interior, under the sidewalk), x = 26 ft, positive flexure (moment basis):** C = 2,841.9, DC = 362.12, DW = 26.32 kip-ft. Before: LL+IM = 525.86 kip-ft (the design envelope, case 2 with its pedestrian part); RF_inv = (2,841.9 − 1.25(362.12) − 1.50(26.32))/(1.75(525.86)) = **2.553**, RF_opr 3.310. After: LL+IM = 478.85 kip-ft (case 1, no pedestrian load): RF_inv = (2,841.9 − 452.65 − 39.49)/(1.75(478.85)) = **2.804**, RF_opr 3.635. G1 (case 1 governs already): unchanged, 2.429.
+- **Check case 2, xsA_RIDOT G5, x = 250.01 ft, negative flexure, compression flange (stress basis):** before C = 43.334, DC = 15.374, DW = 3.186, LL+IM = 10.511 ksi (case 2 governs the design there: M_LL+IM −1,798.4 with M_PL −511.9 kip-ft): RF_inv = **1.051**; after C = 43.214, LL+IM = 9.995 ksi (case 1: M_LL+IM −2,115.8 kip-ft, no PL): RF_inv = (43.214 − 1.25(15.374) − 1.50(3.186))/(1.75(9.995)) = **1.099**, RF_opr 1.363 → 1.424.
+- **Summary cells that change (xsA_RIDOT and the hand-check bridge; only rating cells; every design cell equal):** xsA_RIDOT G2 RF_inv 1.060 → 1.073, RF_opr 1.374 → 1.391; G5 RF_inv 1.051 → 1.099, RF_opr 1.363 → 1.424; hand-check bridge interior lines G2 / G9 RF_inv 2.553 → 2.804, RF_opr 3.310 → 3.635. G5's rating flip (0.918 FAIL at #1730's first head → PASS) stands: 1.099 PASS. No new verdict flip.
+- **How verified:** `node tests/engine/run.mjs sb-ridot-curb` (new test Q6: rateView = case 1, no PL; the design envelope kept; other owners unchanged); the rating, Summary and report tests; the Summary cells of xsA_RIDOT and the hand-check bridge before and after (only the rating cells change).
+- **Other copies:** none.
 
 ## 2026-11-25 — PR: claude/sb-report-fixes (PR #1727: https://github.com/mlococo88/All-Structural/pull/1727) (SBRF) — Report and worked-step fixes: garbled substitutions, γ_LL in the moment equations, Z_r once, b_eff note, "Type: <label>", "see §" links, construction-LL warning, girder-type bar not printed   [display only]
 - **Request (engineer, from a project review):** nine Report / worked-step defects (R1–R8 of the review): positive numbers printed without brackets after a factor ("0.86(0.19)" as "0.860.19", 12 × 0.00 as "120.00"); the M_u and M_s equations showing 1.75 / 1.30 while substituting 2.205 / 1.56; the Fatigue II Z_r step printed once per pitch zone; no note where b_eff differs from the tributary width; girder type ids (G1, G2) read as line names; values quoted without a "see §" link (CLAUDE.md §6); the construction live load warning naming a wrong save date; the girder-type selector bar printed on page 1. Item 3 (the panel V_u equation) is left to claude/sb-panel-eta (another PR adds it).
@@ -12180,3 +12329,38 @@ Basis: AASHTO LRFD 10th Ed. (2024) Art. 2.5.2.6.2 (live-load deflection, all gir
 - **How verified:** every recorded project, the built-in, newProject and three made-up layouts run on main and on this branch (Node, tests' harness): `lines()` output and the superReactions payload (SHA-256 without timestamps) identical in all 25; the changes above are the only ones in Δ_LL and camber.
 - **Other copies:** `plateOfLine` and `plateGirderOf` are the same rule (keep in step); `ui/deflection.js plateOf` calls `plateGirderOf`.
 - **Open items:** `engine/lga.js exportCalc` `typeOfLine` gives a line with no girder type the FIRST type (index 0), with a notice ("the plates of the first type are written for them"): a fourth rule, left as it is (raised in the PR, for the engineer).
+
+## 2026-11-30 — PR: claude/report-pdf-proto (PDFX) — Report: "Save PDF (preview)" (shared/report-pdf.js; PROTOTYPE)   [display only]
+- **Request (engineer, 2026-11-30):** one step to a bookmarked PDF; prototype first, reviewed in Bluebeam before anything replaces Print report.
+- **Where:** `apps/steel-bridge/index.html`, the shared-script list: after `'../../shared/pdf-bookmarks.js',` added `'../../shared/report-pdf.js',`. `apps/steel-bridge/ui/report.js`: before `function render(host, ctx) {` added `const pdfName = ctx => \`${((ctx.base || ctx.P).project || {}).name || 'steel-bridge'}-report\`;`; after each `window.SharedPdfBookmarks.attach(box);` (render and renderAll) added `if (window.SharedReportPdf) window.SharedReportPdf.attach(box, M, { file: pdfName(ctx) });`.
+  - Before: Print report and "Add bookmarks to a saved PDF…" only. After: also "Save PDF (preview)" right after Print report; it writes `<project>-report.pdf` from the report model shown (selected-girder and every-girder scopes), progress and errors in the sticky bar.
+- **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
+- **Check case / how verified:** see `fixlog/shared-report-pdf.md` (samples: built-in project 340 pages 3.1 MB; recorded util_RIDOT design 392 pages 3.7 MB; text check 0 numbers missing); `tests/smoke/report-pdf.mjs`, `tests/smoke/steel-bridge-report.mjs`, `tests/smoke/pdf-bookmarks.mjs`.
+- **Other copies:** none. **Open items:** Print report and the #1750 button stay until the engineer accepts the sample.
+
+## 2026-11-30 — PR #1753 (PDFX, follow-up) — Report: "Save PDF" in Print report's place; "Add bookmarks to a saved PDF…" removed   [display only]
+- **Request (engineer, 2026-11-30):** the sample reviewed in Bluebeam (bookmarks correct): "Save PDF" replaces Print report; the two-step bookmarks button goes.
+- **Where:** `apps/steel-bridge/index.html`: the `'../../shared/pdf-bookmarks.js'` line removed (the `report-pdf.js` line stays). `apps/steel-bridge/ui/report.js` `render` and `renderAll`: both `SharedReport.mount(box, M, { … stick: tb ? tb.offsetHeight : 0, onGoto … })` calls get `print: false`; both `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);` lines removed. The button is now "Save PDF" (primary, the bar's last button; shared/report-pdf.js).
+  - Before: Print report, "Add bookmarks to a saved PDF…", "Save PDF (preview)". After: "Save PDF" only (Ctrl+P still prints).
+- **Saved data (§5):** none. **Governing provision:** none (display only).
+- **Check case / how verified:** built-in project 341 pages, 3.1 MB, about 15 s; recorded util_RIDOT design 392 pages; 0 numbers missing. The steel report smokes now print through `SharedReport.printLive()` (`steel-bridge-report`, `-report-fixes`, `-report-governing`, `-report-review`) with the same assertions.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/sb-dash-auto-smoke-race (PR #1754: https://github.com/mlococo88/All-Structural/pull/1754) (SBAR-T) — `steel-bridge-dash-auto` smoke: the "change during the run" hook counted from the run's start   [tests only; no tool code changed]
+- **Problem:** `tests/smoke/steel-bridge-dash-auto.mjs` failed on main with `3 !== 2` (or `4 !== 2`) at `assert.equal(cl.first, 2)`. It fails the same way at #1691 (adb631fc), the PR that added it, so no later PR caused it: it is a timing race in the test. Part 2 set its hook, "make the change once the 2nd module of the run has returned", only after part 1 had seen the auto run start, as `n: window.__calls.length + 2`. The run's 1st module, the girder analysis, holds the page for ~6 s in one task, so the test's call that set the hook usually lands after that module has returned (or after the 2nd): the hook then fired after the run's 3rd (or 4th) module, and the count of the run's modules before the change was 3 (or 4). The app behaves as #1691 intends: no module of the stopped run runs after the change (`cl.gap` = 0 in every run).
+- **Where / Before / After (`tests/smoke/steel-bridge-dash-auto.mjs` only):**
+  - the hook is set before the input change that starts the run, with `n: 2` (the run's own count: `window.__calls` is emptied at the same point); before, it was set after the run had started, `n: window.__calls.length + 2`.
+  - the start time of that run is kept in a new page variable `window.__bs1` (set once by the same `SBDSummaryUI.subscribe` callback; the hook still clears `window.__bs`, which then marks the next run's start). Part 1's `tStart` and part 2's `b1` read `__bs1` (before: `busyAt()` = `window.__bs`, which the hook may already have cleared once it fires at a fixed module).
+  - Unchanged: every assertion (`tStart >= 900`, the change made while busy, `cl.first === 2`, `cl.gap === 0`, keys < 250 ms, no run while typing, auto = Run all values, the off / on and input-error checks, 0 console errors).
+- **Governing provision:** none (no tool code changed; no computed result can change).
+- **Check case:** built-in project (seed), `node tests/smoke/steel-bridge-dash-auto.mjs`: "a change during the run (after its module 2 of 8): no module of it after the change …", all passed. Before: `3 !== 2`.
+- **How verified:** the smoke 3 / 3 passed on the branch; before, it failed 2 / 2 at main (26b6f6ff), 2 / 2 at 3f653278 and 2 / 2 at adb631fc (#1691).
+
+## 2026-12-01 — PR: claude/sb-settings-mounth (RCURB-S) — the mountable sidewalk curb height in the Settings window (display only)
+- **Request (engineer, 2026-11-26, #1730 Q1):** "mountable sidewalks only, BUT the curb height counted as mountable goes in Settings (default 8 in)". #1730 (merged 2026-12-01) drew `xs.sidewalks.mountH` on the Loads tab (card Sidewalks and median) and left it for the Settings window.
+- **Where:** `apps/steel-bridge/ui/settings.js`, the registry, after anchor `add('lldf', 'Distribution factors', 'fs', [{ k: 'fatigue.p'`.
+  - Before: no entry for `xs.sidewalks.mountH`.
+  - After: `add('lldf', 'Mountable sidewalk (RIDOT two live-load cases)', 'loads', [{ k: 'xs.sidewalks.mountH', l: 'Mountable sidewalk curb height (RIDOT; blank = 8 in)' }]);` — group Live-load distribution. The input moves to the window and its Loads-tab row is hidden with the "In Settings › Live-load distribution" line, as the other moved inputs.
+- **Saved data (§5):** none (the same path; no key added). **Governing provision:** none changed (display; the input and its use are #1730's, RIDOT BDM 3.4.1.1.1).
+- **Check case:** smokes steel-bridge-settings, -tips, -loads-segdc1, -wiring; `node tests/engine/run.mjs sb-ridot-curb`; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
