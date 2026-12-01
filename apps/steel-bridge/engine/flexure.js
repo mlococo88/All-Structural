@@ -239,11 +239,13 @@
      (Strength I GS5–GS10, Service II GS12–GS13, proportions GS1–GS4/GS22, as report/summary.js FLEX_CLS), then every check. Where two
      locations have the same governing ratio, the next ratio decides (GS5 ductility, D_p/0.42D_t, is the same at every location of a
      prismatic segment: the location shown is then where the moment check GS6 is largest, not the first station of the segment near a
-     bearing with M_u ≈ 0). No ratio or check changes. */
+     bearing with M_u ≈ 0). A tie at a ratio that is not finite (NaN or ∞, SB2-R2) is left as before (0: the first location). No ratio or
+     check changes. */
   const lsOf = id => (/^GS1[23]$/.test(id) ? 'svc' : /^GS([1-4]|22)$/.test(id) ? 'prop' : 'str');
   function rowCmp(a, b, pick) {
     if (!pick && a.gov && b.gov && lsOf(a.gov.id) === lsOf(b.gov.id)) { const ls = lsOf(a.gov.id), k = rowCmp(a, b, q => lsOf(q.id) === ls); if (k) return k; }
     const rk = r => r.checks.filter(c => c.inUse && c.na == null && c.ratio !== undefined && (!pick || pick(c))).map(gr).sort((x, y) => (x === y ? 0 : x < y ? 1 : -1)), A = rk(a), B = rk(b);
+    if (A[0] === Infinity && B[0] === Infinity) return 0;
     for (let i = 0; i < Math.max(A.length, B.length); i++) { const x = i < A.length ? A[i] : -Infinity, y = i < B.length ? B[i] : -Infinity; if (x !== y) return x > y ? 1 : -1; }
     return 0;
   }

@@ -46,12 +46,13 @@ test('DUCT: ductility NG, compact; the governing location is the largest moment 
   const i = FD.M.x.findIndex(v => Math.abs(v - 43) < 1e-6); near(FD.M.max[i], r.Mu, 1e-9, 'Analysis tab M_u,max');
 });
 
-test('DUCT: rowCmp: a tie goes to the next ratio of the same limit state; no tie: unchanged', () => {
+test('DUCT: rowCmp: a tie goes to the next ratio of the same limit state; no tie, or a tie at NaN / ∞: unchanged', () => {
   const FXE = W.SBDFlexure, c = (id, ratio) => ({ id, ratio, inUse: true });
   const a = { gov: c('GS5', 1.05), checks: [c('GS5', 1.05), c('GS6', 0.44), c('GS12', 0.30)] }, b = { gov: c('GS5', 1.05), checks: [c('GS5', 1.05), c('GS6', 0.10), c('GS12', 0.50)] };
   assert.ok(FXE.rowCmp(a, b) > 0, 'Strength I GS6 decides before Service II'); assert.ok(FXE.rowCmp(b, a) < 0); assert.equal(FXE.rowCmp(a, a), 0);
   assert.ok(FXE.rowCmp(b, a, q => q.id === 'GS12') > 0, 'pick');
   const n = { gov: c('GS5', 1.06), checks: [c('GS5', 1.06)] }; assert.ok(FXE.rowCmp(n, a) > 0, 'a larger governing ratio wins');
+  const inf = (x2) => ({ gov: c('GS7', NaN), checks: [c('GS7', NaN), c('GS8', x2)] }); assert.equal(FXE.rowCmp(inf(0.9), inf(0.5)), 0, 'a tie at NaN / ∞ (SB2-R2): left as before');
   const na = { gov: c('GS5', 1.05), checks: [c('GS5', 1.05), { id: 'GS6', na: 'n/a', inUse: false, ratio: NaN }] }; assert.ok(FXE.rowCmp(a, na) > 0, 'n/a checks are left out');
 });
 
