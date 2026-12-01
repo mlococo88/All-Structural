@@ -449,6 +449,11 @@
     <div class="section">
       <h2><span><span class="num">1.0</span>Design Parameters (Given)</span><span class="ref">Table 4.6.2.2.1-1</span></h2>
       <div class="given">
+        <!-- LLOW (2026-12-01, engineer): the bridge owner (DOT) rules: AASHTO / RIDOT / MassDOT / CTDOT, the ids and labels of the Steel Bridge
+             and Prestressed Bridge Design apps. Changing it sets that owner's defaults (dead-load method, future wearing surface, unit weights). -->
+        <div class="frow typerow"><label style="min-width:150px">Bridge owner (DOT) rules</label><div class="fval"><select id="owner" title="Picking an owner sets its defaults (dead-load method, future wearing surface, unit weights; you can still change each) and its warnings. Projects saved before 2026-12-01 open as AASHTO with their own inputs.">
+          <option value="AASHTO">AASHTO (no owner rules)</option><option value="RIDOT">RIDOT (RIDOT BDM)</option><option value="MassDOT" selected>MassDOT (MassDOT Bridge Manual Part I)</option><option value="CTDOT">CTDOT (CTDOT BRSDM)</option></select></div></div>
+        <div class="lx-note" id="ownerNote" style="margin:0 0 6px"></div>
         <div class="frow typerow"><div class="fval"><select id="bridgeType">
           <option value="a">(a) Concrete deck on steel beams</option>
           <option value="k" selected>(k) Concrete deck on precast concrete I / bulb-tee beams</option>
@@ -527,6 +532,7 @@
           <div class="igroup"><h3>Deck Appurtenances <span style="font-size:11px;color:var(--muted);font-weight:400">— MassDOT §3.5.3</span></h3>
             <div class="frow"><label>Distribution method</label><div class="fval"><select id="mdMethod">
               <option value="massdot">MassDOT §3.5.3</option><option value="aashto">Typical AASHTO (all-equal)</option><option value="ridot">RIDOT BDM 3.3.1 (60 / 40)</option></select></div></div>
+            <div class="frow"><label>Future wearing surface <span class="sym">q<sub>FWS</sub></span> <span style="font-size:10.5px;color:var(--muted)">DW, equally to all beams</span></label><div class="fval"><input type="number" id="fwsPsf" value="0" step="5" min="0"/><span class="u">psf</span></div></div>
             <div class="frow"><label>Wearing surface thickness <span class="sym">t<sub>ws</sub></span></label><div class="fval"><input type="number" id="wsThk" value="0" step="0.25"/><span class="u">in</span></div></div>
             <div class="frow"><label>Concrete unit weight <span class="sym">&gamma;<sub>c</sub></span> <span style="font-size:10.5px;color:var(--muted)">curbs, sidewalks, median, deck</span></label><div class="fval"><input type="number" id="uwConc" value="0.150" step="0.005" style="width:72px"/><span class="u">kcf</span></div></div>
             <div class="frow"><label>Wearing surface unit weight <span class="sym">&gamma;<sub>ws</sub></span> <span style="font-size:10.5px;color:var(--muted)">pavement / overlay</span></label><div class="fval"><input type="number" id="uwWS" value="0.140" step="0.005" style="width:72px"/><span class="u">kcf</span></div></div>
@@ -538,6 +544,8 @@
             <div class="frow chkrow"><label>Special sidewalk beam <span style="font-size:10.5px;color:var(--muted)">§3.8.1.3</span></label>
               <label class="chkline"><input type="checkbox" id="swSpecial"/> Utility bay under sidewalk (adjacent box/deck systems)</label></div>
             <div class="frow"><label>Pedestrian LL <span class="sym">PL</span></label><div class="fval"><input type="number" id="pedPsf" value="75" step="5"/><span class="u">psf</span></div></div>
+            <div class="frow"><label>Mountable sidewalk, max. thickness <span style="font-size:10.5px;color:var(--muted)">RIDOT 3.4.1.1.1 cases; engineer's setting</span></label><div class="fval"><input type="number" id="swMountH" value="8" step="0.5" min="0" title="Owner RIDOT: a sidewalk no thicker than this is mountable by vehicles, so both live-load cases of RIDOT BDM 3.4.1.1.1 are worked (as the Steel Bridge app; engineer 2026-11-26: 8 in, a setting)."/><span class="u">in</span></div></div>
+            <div class="frow"><label>Stay-in-place forms <span class="sym">q<sub>SIP</sub></span> / girder top width <span class="sym">b<sub>f</sub></span> <span style="font-size:10.5px;color:var(--muted)">DC1 on the clear bays</span></label><div class="fval"><input type="number" id="sipPsf" value="0" step="1" min="0" style="width:72px"/><span class="u">psf</span><input type="number" id="sipBf" value="0" step="1" min="0" style="width:72px"/><span class="u">in</span></div></div>
           </div>
         </div>
 
@@ -860,13 +868,38 @@ function bridgeWarnings(p,geo,Kg){
     warn(`Skew θ = ${f0(Math.max(p.skew,p.skewV||0))}° exceeds the 60° limit of Tables 4.6.2.2.2e-1 / 4.6.2.2.3c-1. θ = 60° is used for BOTH the moment reduction and the shear correction (capped). The table directs θ = 60° for the moment reduction; the shear correction is only defined up to 60°, so the obtuse-corner shear may be understated. Consider a refined analysis (4.6.3).`,undefined,
       [`Skew θ = ${f0(Math.max(p.skew,p.skewV||0))}° exceeds the 60° limit of Tables 4.6.2.2.2e-1 / 4.6.2.2.3c-1.`,[["Used:","θ = 60° is used for BOTH the moment reduction and the shear correction (capped)."],
         ["Moment:","the table directs θ = 60° for the moment reduction."],["Shear:","the shear correction is only defined up to 60°, so the obtuse-corner shear may be understated."],["Action:","consider a refined analysis (4.6.3)."]]]);
+  /* LLOW (2026-12-01): RIDOT Bridge Design Manual (April 2026) 4.4.1: refined analysis is required where the ranges of applicability of the
+     AASHTO 4.6.2 distribution factors are not met, for straight bridges skewed 60° or more (recommended above 40°), curved girders, flared or
+     splayed girders, kicker beams and the other listed types (paraphrased). Warnings only; the factors are computed as before. */
+  if(p.owner==="RIDOT"&&p.type!=="slab"){
+    const th=Math.max(p.skew||0,p.skewV||0), outRange=w.some(x=>/outside the (applicable )?range/.test(x.msg));
+    if(th>=60) warn(`RIDOT BDM 4.4.1: skew θ = ${f0(th)}° ≥ 60°: a refined analysis is required; these approximate factors are not to be used for design.`,undefined,
+      [`RIDOT BDM 4.4.1: skew θ = ${f0(th)}° ≥ 60° — refined analysis required`,[["Rule:","straight bridges skewed 60° or more need a refined analysis (AASHTO 4.6.3)."]]]);
+    else if(th>40) warn(`RIDOT BDM 4.4.1: skew θ = ${f0(th)}° > 40°: a refined analysis is recommended.`,"info",
+      [`RIDOT BDM 4.4.1: skew θ = ${f0(th)}° > 40° — refined analysis recommended`,[["Rule:","recommended for any bridge skewed more than 40°; required at 60° or more."]]]);
+    if(outRange) warn("RIDOT BDM 4.4.1: an input is outside the range of applicability of the AASHTO 4.6.2 distribution factors (see the notes above): a refined analysis is required.",undefined,
+      ["RIDOT BDM 4.4.1: outside the LLDF range of applicability — refined analysis required",[["Rule:","refined analysis where the AASHTO 4.6.2 ranges of applicability are not met."]]]);
+    warn("RIDOT BDM 4.4.1: a refined analysis is also required for curved girders (unless AASHTO 4.6.1.2 allows ignoring curvature), flared or splayed girders, kicker beams, rigid frames, integral piers and complex phasing. This tool does not see those: check them.","info",
+      ["RIDOT BDM 4.4.1: other cases needing a refined analysis",[["Check:","curved girders (unless 4.6.1.2 allows ignoring curvature), flared or splayed girders, kicker beams, rigid frames, integral piers, complex phasing."]]]);
+  }
   return w;
 }
 
 /* computeBridge: SharedLLDF.computeBridge (input checks, geometry, K_g, skew, every member) plus this page's warnings. */
 function computeBridge(p){
   const R=SharedLLDF.computeBridge(p);
-  return {geo:R.geo,Kg:R.Kg,skew:R.skew,members:R.members,warnings:bridgeWarnings(p,R.geo,R.Kg)};
+  /* LLOW (2026-12-01): RIDOT 3.4.1.1.1 — with a mountable sidewalk (p.ridotCase, set by readInputs for owner RIDOT only) case 1 (the lanes over
+     the sidewalk too, no pedestrian load) is worked as well, and each girder's design g_M, g_V and fatigue factors are the larger of the two
+     cases. The pedestrian load stays in the dead / pedestrian load tables (case 2), so the envelope is conservative; case 2's pedestrian
+     load is not counted as a loaded lane for m here (the steel app's Q3 lowers case 2's g; not applying it is conservative). */
+  if(p.ridotCase){
+    const p1=Object.assign({},p,{rL:p.ridotCase.rL,rR:p.ridotCase.rR}), R1=SharedLLDF.computeBridge(p1), rows=[];
+    R.members.forEach((m,j)=>{ const c1=R1.members[j], row={j,label:m.label,c1:{gM:c1.gM,gV:c1.gV,fatM:c1.fatM,fatV:c1.fatV,method:c1.method},c2:{gM:m.gM,gV:m.gV,fatM:m.fatM,fatV:m.fatV,method:m.method}};
+      ["gM","gV","fatM","fatV"].forEach(k=>{ if(c1[k]!=null&&m[k]!=null&&c1[k]>m[k]+1e-12){ m[k]=c1[k]; (m.case1||(m.case1=[])).push(k); } });
+      if(m.case1) m.method=m.method+" · RIDOT case 1"; row.gov=m.case1||[]; rows.push(row); });
+    R.ridot={geo1:R1.geo,rows,sides:p.ridotCase.sides,mountH:p.ridotCase.mountH};
+  }
+  return {geo:R.geo,Kg:R.Kg,skew:R.skew,members:R.members,warnings:bridgeWarnings(p,R.geo,R.Kg),...(R.ridot?{ridot:R.ridot}:{})};
 }
 
 /* ---------- detailed KaTeX steps for one selected member ---------- */
@@ -1251,7 +1284,8 @@ function applySection(key){
      Was (d − y_b) + t_s/2 (steel: d/2 + t_s/2). In the calculated basis a steel pick selects the AISC W shape instead. */
   const th=($("th")&&isFinite(+$("th").value))?(+$("th").value||0):0;
   if(s.fam==="steel"&&kgMode()==="calc"){ $("kgMat").value="steel"; $("kgSteelSrc").value="w"; if(window.SharedAiscW&&SharedAiscW.get(key.toUpperCase())) $("kgW").value=key.toUpperCase(); }
-  else if(s.fam==="steel"){ $("I").value=s.I; $("A").value=s.A; $("eg").value=(s.d/2+th+ts/2).toFixed(2); $("n").value=8; }
+  /* LLOW (2026-12-01, item 20): n = E_s/E_c,deck (Eq. 4.6.2.2.1-2, E_s 29,000 ksi Art. 6.4.1, E_c Eq. 5.4.2.4-1) from the deck f′c; 8 only when it is blank. Was 8. */
+  else if(s.fam==="steel"){ const fd=fcInput("fcDeck"); $("I").value=s.I; $("A").value=s.A; $("eg").value=(s.d/2+th+ts/2).toFixed(2); $("n").value=fd?Math.round(ES_STEEL/EcOf(fd)*100)/100:8; }
   else { if(kgMode()==="calc") $("kgMat").value="conc";
     $("I").value=s.I; $("A").value=s.A; if(s.yb!=null){ $("eg").value=((s.d-s.yb)+th+ts/2).toFixed(2); if($("yb")) $("yb").value=s.yb; }
     // n = E_girder/E_deck from the two f'c (was hard-set to 1, which understates K_g); 1 if f'c is blank.
@@ -1289,6 +1323,21 @@ function edgeInputs(){
 }
 // Governing roadway/barrier face from the deck edge (ft): railing offset if a railing is
 // defined, otherwise the curb's interior face; a sidewalk pushes the roadway boundary inboard.
+/* LLOW (2026-12-01): RIDOT Bridge Design Manual (April 2026) 3.4.1.1.1, as the Steel Bridge app (PR #1730, engineer's answers 2026-11-26):
+   with owner RIDOT and a mountable sidewalk (no thicker than #swMountH, default 8 in), case 1 takes the lanes over the whole roadway with
+   the sidewalk (faces at the barrier or curb, the sidewalk ignored) and no pedestrian load; case 2 (the inputs as they are) the curb-to-curb
+   roadway with the pedestrian load. Returns {ridotCase:{rL,rR,sides}} for case 1, or {}. */
+function ridotLaneCase(e){
+  const o=$("owner"); if(!o||o.value!=="RIDOT") return {};
+  const mh=(+($("swMountH")&&$("swMountH").value))>0?+$("swMountH").value:8, sides=[];
+  const face=side=>{ const railOn=side==="L"?e.railL:e.railR, railOff=side==="L"?e.railOffL:e.railOffR, railFace=side==="L"?e.faceL:e.faceR;
+    const curbOn=side==="L"?e.curbL:e.curbR, curbW=(side==="L"?e.curbWL:e.curbWR)/12;
+    const railBarrier=(railFace!=null&&isFinite(railFace)&&railFace>0)?railFace:railOff; return Math.max(railOn?railBarrier:(curbOn?curbW:0),0); };
+  const r={};
+  ["L","R"].forEach(sd=>{ const on=sd==="L"?e.swIncL:e.swIncR, w=sd==="L"?e.swL:e.swR, t=sd==="L"?e.swThkL:e.swThkR;
+    if(on&&w>0&&t<=mh+1e-9){ sides.push(sd); r["r"+sd]=face(sd); } else r["r"+sd]=faceOffset(sd,e); });
+  return sides.length?{ridotCase:{rL:r.rL,rR:r.rR,sides,mountH:mh}}:{};
+}
 function faceOffset(side,e){
   e=e||edgeInputs();
   const railOn=side==="L"?e.railL:e.railR, railOff=side==="L"?e.railOffL:e.railOffR;
@@ -1326,6 +1375,8 @@ function readInputs(){
     Nb:state.spacings.length+1,spacings:state.spacings.slice(),truckGaps:state.truckGaps,   // truckGaps: read by SharedLLDF.leverConfig
     I:+$("I").value,A:+$("A").value,eg:+$("eg").value,n:+$("n").value,
     boxB:+$("boxB").value,boxI:+$("boxI").value,boxJ:+$("boxJ").value,
+    owner:($("owner")&&$("owner").value)||"AASHTO",
+    ...ridotLaneCase(e),
     ...kgFlags()};
 }
 /* ---------- LLKG (2026-12-01): K_g basis and the section behind it ----------
@@ -1397,6 +1448,23 @@ function kgSync(){
   if(c.mat==="steel"){ set("A",c.A,3); set("I",c.I,1); set("depth",c.d,3); if($("beamShape")) $("beamShape").value="steel-i"; }
   set("eg",c.eg,3); set("n",c.n,2);
 }
+/* ---------- LLOW (2026-12-01): the bridge owner ----------
+   Ids and labels as apps/steel-bridge/engine/owners.js (SBDOwners.LIST) and Prestressed Bridge Design. The owner sets DEFAULTS when it is
+   changed (never on opening a project): the dead-load method (apps/ps-bridge/engine/bridge-dl.js OWNER_METHOD: AASHTO equal, MassDOT pile-cap,
+   RIDOT 60 / 40, CTDOT equal), RIDOT's future wearing surface 35 psf (RIDOT BDM 3.3.1), CTDOT's unit weights (BRSDM Vol. 2 3.5.1: reinforced
+   concrete + 0.005 kcf, bituminous 0.155 kcf); and the owner's warnings (bridgeWarnings). Saved as inputs.owner; a project saved before has
+   none and opens as AASHTO with every input as saved (results unchanged). */
+const OWNER_DEF={
+  AASHTO:{dl:"aashto",lines:["Dead load: superimposed loads equally to all beams (AASHTO LRFD 10th Ed. Art. 4.6.2.2.1)."]},
+  RIDOT:{dl:"ridot",fws:35,lines:["Dead load: RIDOT BDM 3.3.1, curbs / barriers / sidewalks 60 % fascia beams, 40 % interior beams; wearing surface equally.","Future wearing surface 35 psf, equally to all beams, DW (BDM 3.3.1).","Warnings: refined analysis (BDM 4.4.1) at skew ≥ 60° (recommended above 40°), outside the LLDF ranges, curved or flared girders."]},
+  MassDOT:{dl:"massdot",lines:["Dead load: MassDOT Bridge Manual 3.5.3, pile-cap analogy for curbs, railings, sidewalks; wearing surface equally."]},
+  CTDOT:{dl:"aashto",uwConc:0.155,uwWS:0.155,lines:["Dead load: superimposed loads equally to all beams (the steel and prestressed apps' CTDOT default).","Unit weights: reinforced concrete 0.150 + 0.005 = 0.155 kcf, bituminous overlay 0.155 kcf (BRSDM Vol. 2 3.5.1)."]}};
+function ownerNote(){ const o=$("owner")&&$("owner").value, e=$("ownerNote"); if(!e) return; const d=OWNER_DEF[o]||OWNER_DEF.AASHTO;
+  e.innerHTML="<b>"+escHtml(o||"AASHTO")+" defaults</b> (set when the owner is picked; each can still be changed): "+d.lines.map(escHtml).join(" "); }
+function onOwner(){
+  const o=$("owner").value, d=OWNER_DEF[o]||OWNER_DEF.AASHTO, set=(id,v)=>{ const e=$(id); if(e&&v!=null){ e.value=v; } };
+  set("mdMethod",d.dl); if(d.fws!=null) set("fwsPsf",d.fws); if(d.uwConc!=null) set("uwConc",d.uwConc); if(d.uwWS!=null) set("uwWS",d.uwWS);
+  ownerNote(); run(); scheduleAutosave(); }
 function kgFillW(){
   const sel=$("kgW"); if(!sel||sel.options.length||!window.SharedAiscW) return;
   sel.innerHTML=SharedAiscW.groups().map(g=>`<optgroup label="W${g.nom}">${g.names.map(n=>`<option value="${n}">${n.replace("X","×")}</option>`).join("")}</optgroup>`).join("");
@@ -1462,6 +1530,21 @@ function showInputErrors(errs){
   $("steps").innerHTML=""; $("llBasis").innerHTML=""; $("leverSection").style.display="none"; $("applSection").style.display="none";
   renderNotes(errs.map(m=>({msg:"Input error: "+m,level:"warn"})));
 }
+/* LLOW (2026-12-01): RIDOT BDM 3.4.1.1.1, both live-load cases per girder, under the summary table (CLAUDE.md §6: the case-2 factors are
+   worked in the LL worked steps; case 1 is the same calculation with the faces at the barriers / curbs, shown here with its roadway). */
+function renderRidotCases(p,R){
+  let el=$("ridotCases"); const tb=$("summaryTable");
+  if(!el&&tb){ el=document.createElement("div"); el.id="ridotCases"; el.className="lx-note"; tb.parentNode.insertBefore(el,tb.nextSibling); }
+  if(!el) return;
+  if(!R.ridot){ el.innerHTML=""; el.style.display="none"; return; }
+  const r=R.ridot, g1=r.geo1, g2=R.geo, c=(a,b)=>a>b+1e-12?`<b>${f3(a)}</b>`:f3(a);
+  el.style.display="";
+  el.innerHTML=`<b>RIDOT BDM 3.4.1.1.1 — two live-load cases</b> (mountable sidewalk ≤ ${f1(r.mountH)} in on the ${r.sides.map(x=>x==="L"?"left":"right").join(" and ")}): `
+    +`case 1, the lanes over the whole roadway (faces ${f2(p.ridotCase.rL)} / ${f2(p.ridotCase.rR)} ft from the deck edges, w = ${f2(g1.roadway)} ft, N<sub>L</sub> = ${g1.NL}), no pedestrian load; `
+    +`case 2, curb to curb (faces ${f2(p.rL)} / ${f2(p.rR)} ft, w = ${f2(g2.roadway)} ft, N<sub>L</sub> = ${g2.NL}) with the pedestrian load. The design factors above are the larger of the two (bold); the pedestrian load stays in the dead-load tables, so the envelope is conservative.`
+    +`<table class="tbl" style="margin-top:6px"><thead><tr><th>Girder</th><th>g<sub>M</sub> case 1</th><th>g<sub>M</sub> case 2</th><th>g<sub>V</sub> case 1</th><th>g<sub>V</sub> case 2</th><th>fatigue g<sub>M</sub> 1 / 2</th></tr></thead><tbody>`
+    +r.rows.map(x=>`<tr><td>${escHtml(x.label)}</td><td>${c(x.c1.gM,x.c2.gM)}</td><td>${c(x.c2.gM,x.c1.gM)}</td><td>${c(x.c1.gV,x.c2.gV)}</td><td>${c(x.c2.gV,x.c1.gV)}</td><td>${f3(x.c1.fatM)} / ${f3(x.c2.fatM)}</td></tr>`).join("")+`</tbody></table>`;
+}
 function run(){
   try{ kgSync(); kgShow(); }catch(e){}   // LLKG: the calculated K_g basis writes A, I, d, e_g, n before the inputs are read
   const p=readInputs();
@@ -1475,6 +1558,7 @@ function run(){
   const la=(BEAM_SLAB.has(p.type)||p.type==="bc"||p.type==="d")?leverAll(p,geo,md.j):null;
   renderDerived(p,geo,Kg);
   renderMembers(p,R);
+  renderRidotCases(p,R);   // LLOW (2026-12-01)
   if(typeof window.lldfLinks==="function") window.lldfLinks(p,R);   // D11: "Worked in" links (display only)
   populateMemberSelect(p);
   $("calcRef").textContent=`Girder ${md.label} · ${md.type==="ext"?"exterior":"interior"}`;
@@ -1935,6 +2019,7 @@ function serialize(includeResults){
   if($("skewV")&&$("skewV").value!=="") inputs.skewV=+$("skewV").value;
   if($("fcGirder")&&$("fcGirder").value!=="") inputs.fcGirder=+$("fcGirder").value;
   if($("fcDeck")&&$("fcDeck").value!=="") inputs.fcDeck=+$("fcDeck").value;
+  inputs.owner=($("owner")&&$("owner").value)||"AASHTO";   // LLOW (2026-12-01): new optional field; absent in older saves = AASHTO
   // LLKG (2026-12-01): the K_g basis (new optional block; absent in older saves = 'entered', the tool before)
   inputs.kg={mode:kgMode(),mat:$("kgMat").value,steelSrc:$("kgSteelSrc").value,w:$("kgW").value,th:+$("th").value||0,yb:+$("yb").value||0,
     plate:{D:+$("pgD").value,tw:+$("pgTw").value,bt:+$("pgBt").value,tt:+$("pgTt").value,bb:+$("pgBb").value,tb:+$("pgTb").value}};
@@ -1985,6 +2070,8 @@ function applyState(obj){
     ["ts","depth","skew","OL","OR","I","A","eg","n","boxB","boxI","boxJ"].forEach(k=>{ if(inp[k]!=null&&$(k)) $(k).value=inp[k]; });
     // Optional fields: absent (older saves) -> blank, so θ_V = θ and n is left exactly as saved.
     ["skewV","fcGirder","fcDeck"].forEach(k=>{ if($(k)) $(k).value=(inp[k]!=null&&inp[k]!==""&&isFinite(+inp[k]))?inp[k]:""; });
+    // LLOW (2026-12-01): the owner; absent (older saves) = AASHTO. Opening a project never applies an owner's defaults.
+    if($("owner")){ $("owner").value=["AASHTO","RIDOT","MassDOT","CTDOT"].includes(inp.owner)?inp.owner:"AASHTO"; ownerNote(); }
     /* LLKG (2026-12-01) migration: a project saved before has no inputs.kg: it opens in the 'entered' basis (its typed I, A, e_g, n, as before;
        results unchanged) with t_h = 0 (no haunch known; it is used only by a later library pick). */
     { const k=(inp.kg&&typeof inp.kg==="object")?inp.kg:null, num=(v,d)=>(v!=null&&isFinite(+v))?+v:d;
@@ -2133,6 +2220,7 @@ $("regionSel").addEventListener("change",()=>{ state.region=$("regionSel").value
 $("stdSection").addEventListener("change",()=>{ applySection($("stdSection").value); run(); scheduleAutosave(); });
 // LLKG: the K_g basis inputs
 kgFillW();
+$("owner").addEventListener("change",onOwner); ownerNote();   // LLOW
 ["kgMode","kgMat","kgSteelSrc","kgW"].forEach(id=>$(id).addEventListener("change",()=>{
   if(id==="kgMat"&&$("kgMat").value==="steel"&&$("beamShape")) $("beamShape").value="steel-i";
   run(); scheduleAutosave(); }));
@@ -2732,7 +2820,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       medW:num("medW"), medThk:num("medThk")||8,
       medJoint:chk("medJoint"),
       swSpecial:chk("swSpecial"),
-      pedPsf:num("pedPsf"),
+      pedPsf:num("pedPsf"), fwsPsf:num("fwsPsf"), swMountH:num("swMountH")||8, sipPsf:num("sipPsf"), sipBf:num("sipBf"),   // LLOW (2026-12-01)
       uwConc:num("uwConc")||0.150, uwWS:num("uwWS")||0.140
     }, e);   // e supplies curbL/curbWL/curbTL/…, railL/railOffL/railPlfL/…, swIncL/swL/swThkL/…
   }
@@ -2752,6 +2840,8 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     if(a.medW>0) F.push({kind:"median",x0:Wd/2-a.medW/2,x1:Wd/2+a.medW/2,thk:a.medThk,joint:a.medJoint,plf:a.medW*a.medThk/12*concUW()});
     // Wearing surface spans the clear roadway between the governing faces (p.rL / p.rR).
     if(a.wsThk>0){ const l=p.rL, r=Wd-p.rR; if(r>l) F.push({kind:"wearing",x0:l,x1:r,thk:a.wsThk,plf:(r-l)*a.wsThk/12*wsUW()}); }
+    // LLOW (2026-12-01): future wearing surface q (psf) over the same width (RIDOT BDM 3.3.1: 35 psf for new bridges, equally to all girders, DW)
+    if(a.fwsPsf>0){ const l=p.rL, r=Wd-p.rR; if(r>l) F.push({kind:"fws",x0:l,x1:r,q:a.fwsPsf,plf:(r-l)*a.fwsPsf/1000}); }
     return {F,a,Wd,swWL,swWR};
   }
   // ---- beam classification (auto from the layout) ----
@@ -2880,9 +2970,19 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     F.filter(f=>f.kind==="sidewalk").forEach(f=>push("sw"+f.side,(f.side==="L"?"Left":"Right")+" sidewalk slab","DC2",(f.x0+f.x1)/2,+f.plf||0,dcDist,f));
     F.filter(f=>f.kind==="median").forEach(f=>push("median","Raised median","DC2",(f.x0+f.x1)/2,+f.plf||0,dcDist,f));
     const ws=F.find(f=>f.kind==="wearing"); if(ws) push("wearing","Wearing surface","DW",(ws.x0+ws.x1)/2,+ws.plf||0,"equal");
-    F.filter(f=>f.kind==="sidewalk").forEach(f=>{ const P=(a.pedPsf/1000)*(f.x1-f.x0); if(P>0) push("ped"+f.side,(f.side==="L"?"Left":"Right")+" pedestrian LL","PL",(f.x0+f.x1)/2,P,method==="ridot"?"two":dcDist); });
+    const fw=F.find(f=>f.kind==="fws"); if(fw) push("fws","Future wearing surface ("+fw.q+" psf)","DW",(fw.x0+fw.x1)/2,+fw.plf||0,"equal");   // LLOW
+    /* LLOW (2026-12-01, item 21): the pedestrian load on the WALKABLE width, clear of the railing / barrier at the deck edge (as the Steel
+       Bridge app: w_walk = sidewalk width − the edge face). Was the whole sidewalk width at its middle. */
+    F.filter(f=>f.kind==="sidewalk").forEach(f=>{ const bf=edgeFace(f.side,a), wk=Math.max((f.x1-f.x0)-bf,0), P=(a.pedPsf/1000)*wk;
+      const xw=f.side==="L"?bf+wk/2:Wd(p,geo)-bf-wk/2;
+      if(P>0) push("ped"+f.side,(f.side==="L"?"Left":"Right")+" pedestrian LL","PL",xw,P,method==="ridot"?"two":dcDist); });
     return out;
   }
+  /* the railing / barrier (or curb) face from the deck edge, the sidewalk ignored (LLOW item 21) */
+  function edgeFace(side,a){ const railOn=side==="L"?a.railL:a.railR, railOff=side==="L"?a.railOffL:a.railOffR, railFace=side==="L"?a.faceL:a.faceR;
+    const curbOn=side==="L"?a.curbL:a.curbR, curbW=(side==="L"?a.curbWL:a.curbWR)/12;
+    const rb=(railFace!=null&&isFinite(railFace)&&railFace>0)?railFace:railOff; return Math.max(railOn?rb:(curbOn?curbW:0),0); }
+  const Wd=(p,geo)=>geo.Wdeck;
   function allLoads(p,geo){
     const user=(state.userLoads||[]).map(u=>({id:u.id,auto:false,desc:u.desc||"Added load",cat:u.cat||"DC2",
       x:+u.x||0,plf:+u.plf||0,dist:u.dist||"pilecap"}));
@@ -2921,7 +3021,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     // here would double-count it on handoff. selfWt is still reported for reference.
     const tsFt=p.ts/12, steel=(p.beamShape==="steel-i"), selfUW=steel?0.490:concUW(), selfWt=(p.A||0)/144*selfUW;
     const deckDC1=ub.map((x,i)=>trib[i]*tsFt*concUW());
-    const dc1=deckDC1.slice();
+    /* LLOW (2026-12-01): stay-in-place forms, noncomposite DC1, on the clear bays, each half to the beam on either side (RIDOT BDM 3.3.1;
+       the steel app's formula q_SIP/1000 × Σ(S − b_f)/2). 0 psf (every project saved before) adds nothing. */
+    const sipQ=+a.sipPsf||0, sipBf=(+a.sipBf||0)/12, bays=ub.slice(1).map((x,i)=>Math.max(x-ub[i]-sipBf,0));
+    const sip=ub.map((x,i)=>sipQ/1000*((i>0?bays[i-1]/2:0)+(i<N-1?bays[i]/2:0)));
+    const dc1=deckDC1.map((v,i)=>v+sip[i]);
     const dc2=ub.map(()=>0), dw=ub.map(()=>0), pl=ub.map(()=>0);
     const loads=allLoads(p,geo);
     const perLoad=loads.map(L=>{ const P=+L.plf||0, xL=+L.x||0, r=applyDist(P,xL,L.dist,L);
@@ -2931,7 +3035,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     });
     const rows=ub.map((x,i)=>({i,x,cls:cls[i],trib:trib[i],deckDC1:deckDC1[i],dc1:dc1[i],dc2:dc2[i],dw:dw[i],pl:pl[i],
       dcTot:dc1[i]+dc2[i],total:dc1[i]+dc2[i]+dw[i]+pl[i]}));
-    return {rows,method,N,xbar,S,c,ub,trib,deckDC1,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
+    return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
   }
   window.MD={classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS};
 
@@ -3138,6 +3242,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
         ["For reference only:",`the current section (A = ${f2(p.A||0)} in², ${D.steel?"steel 0.490":("concrete "+f3(concUW()))} kcf) would weigh ${f3(D.selfWt)} klf per beam.`],
         ["Also not auto-generated:","haunch, diaphragms and stay-in-place forms — add them as DC1 rows in the loads table if they govern."]])});
+    if(D.sipQ>0) st.push({title:"DC1 — stay-in-place forms on the clear bays",ref:"RIDOT BDM 3.3.1",   // LLOW (2026-12-01)
+      tex:`w_{SIP,i}=\\dfrac{q_{SIP}}{1000}\\sum\\dfrac{S-b_f}{2}\\;\\Rightarrow\\;\\dfrac{${f2(D.sipQ)}}{1000}\\left(\\dfrac{${f3(D.bays[0])}}{2}\\right)=${f3(D.sip[0])}\\ ${T("klf")}\\ (\\mathrm{B1})`,
+      vars:[{s:"q_{SIP}",d:"stay-in-place forms",v:f2(D.sipQ),u:" psf"},{s:"b_f",d:"girder top width (clear bay = S − b_f)",v:f2(D.sipBf*12),u:" in"}],
+      extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,`<tr>${L1}w<sub>SIP,i</sub> (klf)</td>${rows.map((r,i)=>`<td>${f3(D.sip[i])}</td>`).join("")}</tr>`),
+      note:"Noncomposite dead load, half of each clear bay to the beam on either side (RIDOT BDM 3.3.1); added to DC1."});
 
     /* --- 4D.3 pile-cap group properties --- */
     st.push({title:"Beam group properties — pile-cap analogy",ref:"MassDOT §3.5.3.4",
@@ -3316,7 +3425,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   if(typeof run==="function"){ const _run=run; run=function(){ const r=_run.apply(this,arguments); try{ renderMD(); }catch(e){ console.warn("renderMD",e); } return r; }; }
 
   // ---- wire the new top inputs into the app's run() + autosave ----
-  const IDS=["mdMethod","wsThk","medW","medThk","medJoint","swSpecial","pedPsf",
+  const IDS=["mdMethod","wsThk","fwsPsf","swMountH","sipPsf","sipBf","medW","medThk","medJoint","swSpecial","pedPsf",
     "curbL","curbWL","curbTL","curbR","curbWR","curbTR",
     "railL","railOffL","railPlfL","faceL","railR","railOffR","railPlfR","faceR",
     "swIncL","swL","swThkL","swIncR","swR","swThkR","uwConc","uwWS"];
@@ -3335,7 +3444,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     try{ const a=(obj&&obj.inputs&&obj.inputs.appurt)||null; if(a){
       const setV=(id,v)=>{ const el=document.getElementById(id); if(el&&v!=null&&v!=="") el.value=v; };
       const setC=(id,v)=>{ const el=document.getElementById(id); if(el&&v!==undefined) el.checked=!!v; };
-      setV("mdMethod",a.method); setV("wsThk",a.wsThk);
+      setV("mdMethod",a.method); setV("wsThk",a.wsThk); [["fwsPsf",0],["swMountH",8],["sipPsf",0],["sipBf",0]].forEach(([id,d])=>{ const e=document.getElementById(id); if(e) e.value=(a[id]!=null&&isFinite(+a[id]))?a[id]:d; });   // LLOW: absent = the defaults
       setV("medW",a.medW); setV("medThk",a.medThk); setV("pedPsf",a.pedPsf);
       setC("medJoint",a.medJoint); setC("swSpecial",a.swSpecial);
       setC("curbL",a.curbL); setV("curbWL",a.curbWL); setV("curbTL",a.curbTL);
@@ -3636,6 +3745,8 @@ function model(){
       var eq=i===0?(Nn>1?"x_{1} + \\frac{x_{2} - x_{1}}{2}":"W"):i===Nn-1?"\\frac{x_{N} - x_{N-1}}{2} + (W - x_{N})":"\\frac{x_{i+1} - x_{i-1}}{2}";
       var sub=i===0?(Nn>1?N(x,2)+" + \\frac{"+N(ub[1],2)+" - "+N(x,2)+"}{2}":N(geo.Wdeck,2)):i===Nn-1?"\\frac{"+N(x,2)+" - "+N(ub[i-1],2)+"}{2} + ("+N(geo.Wdeck,2)+" - "+N(x,2)+")":"\\frac{"+N(ub[i+1],2)+" - "+N(ub[i-1],2)+"}{2}";
       w5.add({id:"trib.B"+(i+1),label:"Tributary deck width, beam B"+(i+1)+" ("+(D.CLS[r.cls]?D.CLS[r.cls].lbl:r.cls)+"; x = "+N(x,2)+" ft from the left deck edge)",sym:"w_{trib}",eq:eq,sub:sub,value:r.trib,unit:"ft",d:3}); });
+    if(D.sipQ>0) rw.forEach(function(r,i){ w5.add({id:"sip.B"+(i+1),label:"Stay-in-place forms on the clear bays, beam B"+(i+1)+" (DC1)",sym:"w_{SIP}",eq:"\\frac{q_{SIP}}{1000}\\sum\\frac{S - b_{f}}{2}",
+      sub:"\\frac{"+N(D.sipQ,2)+"}{1000}("+[i>0?"\\frac{"+N(D.bays[i-1],3)+"}{2}":"",i<rw.length-1?"\\frac{"+N(D.bays[i],3)+"}{2}":""].filter(Boolean).join(" + ")+")",value:D.sip[i],unit:"klf",d:4,ref:"RIDOT BDM 3.3.1"}); });   // LLOW
     rw.forEach(function(r,i){ w5.add({id:"dc1.B"+(i+1),label:"DC1, deck slab on the tributary width, beam B"+(i+1),sym:"w_{DC1}",eq:"w_{trib}\\frac{t_{s}}{12}\\gamma_{c}",sub:N(r.trib,3)+"\\left(\\frac{"+N(p.ts,2)+"}{12}\\right)("+N(gc,3)+")",value:r.deckDC1,unit:"klf",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
     var w6=SharedSteps.work("");
     w6.add({id:"xbar",label:"Centroid of the beam group (every beam A = 1)",sym:"\\bar{x}",eq:"\\frac{\\sum x_{i}}{N_{b}}",sub:"\\frac{"+N(ub.reduce(function(s,x){ return s+x; },0),2)+"}{"+Nn+"}",value:D.xbar,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.4"});
@@ -3652,7 +3763,7 @@ function model(){
     if(fs) it0.push({type:"figure",svg:fs.outerHTML,caption:(fc?plain(fc.textContent):"Per-beam dead load")+" (as the figure of the [[tab:dl|Dead load tab]])."});
     if(da&&da.textContent.trim()) it0.push.apply(it0,nlItems(da));   // LLNL: the "Worked steps" item (llNLx, the link back to §4D) is left out, as before
     if(it0.length) subs5.push({title:"Distribution method and the loads on the beams",items:it0});
-    subs5.push({title:"Deck slab (DC1) on the tributary widths",items:[topics("dl",w5.steps,[{key:"trib",title:"Tributary deck widths",ref:"",ids:/^trib/},{key:"dc1",title:"DC1, deck slab",ref:"MassDOT §3.5.3.3",ids:/^dc1/}]),
+    subs5.push({title:"Deck slab (DC1) on the tributary widths",items:[topics("dl",w5.steps,[{key:"trib",title:"Tributary deck widths",ref:"",ids:/^trib/}].concat(D.sipQ>0?[{key:"sip",title:"Stay-in-place forms (DC1)",ref:"RIDOT BDM 3.3.1",ids:/^sip/}]:[]).concat([{key:"dc1",title:"DC1, deck slab",ref:"MassDOT §3.5.3.3",ids:/^dc1/}])),
       {type:"note",text:"Beam self-weight and the distribution method:"},   // LLNL: a lead and a list (one Report line each)
       {type:"note",text:"• Beam self-weight: not included in DC1 (the design app applies it from the section): "+N(D.selfWt,3)+" klf per beam, for reference."},
       {type:"note",text:"• Distribution method: "+(D.method==="aashto"?"typical AASHTO (all beams equal)":(D.method==="ridot"?"RIDOT Bridge Design Manual 3.3.1, 60 / 40":"MassDOT §3.5.3"))+"."},
