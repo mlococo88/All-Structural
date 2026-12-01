@@ -12,7 +12,7 @@
 // command above then runs the whole suite. Browser smokes (tests/smoke) are not covered: run the changed tool's smokes as before.
 //
 // How a changed path maps (conservative: when a path cannot be placed, every file is printed):
-//   - shared/**, tests/engine/harness.mjs, run.mjs, this file, tests/libs/**             -> every test file
+//   - shared/** (but shared/**/*.md: documentation, below), tests/engine/harness.mjs, run.mjs, this file, test-deps.mjs, tests/libs/** -> every test file
 //   - apps/<tool>/**                     -> the test files that load or read that app: their own source, or a local helper module
 //                                           they import (./ad-fixture.mjs, ./psbridge-source.mjs, ../lib.mjs, ...), names
 //                                           apps/<tool> (or path.join(ROOT, 'apps', '<tool>', ...)); plus ALWAYS below
@@ -77,7 +77,7 @@ const out = new Set(); let all = false;
 const add = (p, list, how) => { list.forEach(f => out.add(f)); note(`  ${p}  ->  ${how}${list.length ? ': ' + list.join(' ') : ''}`); };
 for (const p of changed) {
   const base = path.posix.basename(p), top = p.split('/')[0];
-  if (top === 'shared' || p.startsWith('tests/libs/') || ['tests/engine/harness.mjs', 'tests/engine/run.mjs', 'tests/engine/affected.mjs', 'tests/engine/test-deps.mjs'].includes(p)) { all = true; note(`  ${p}  ->  ALL (shared code or the test runner)`); continue; }
+  if (top === 'shared' && !/\.md$/i.test(p) || p.startsWith('tests/libs/') || ['tests/engine/harness.mjs', 'tests/engine/run.mjs', 'tests/engine/affected.mjs', 'tests/engine/test-deps.mjs'].includes(p)) { all = true; note(`  ${p}  ->  ALL (shared code or the test runner)`); continue; }
   if (['tests/engine/loads-map.json', 'tests/engine/record-loads.mjs', 'tests/engine/loads-hook.mjs'].includes(p)) { note(`  ${p}  ->  none (the recorded-loads map and its recorder: no test reads them)`); continue; }
   if (top === 'apps') {
     const app = p.split('/')[1];
