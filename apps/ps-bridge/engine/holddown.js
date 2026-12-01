@@ -38,15 +38,19 @@
   // correction on the exterior girders only; engine/lldf-opt.js, which also applies PS-19 itself); no inputs.lldf (both off): engine0 itself
   const engine = inp => (window.PSBLldfOpt && inp && inp.lldf ? window.PSBLldfOpt.run(inp, engine0) : engine0(inp));
   // PS-35 (2026-11-14): a box beam or voided slab gets the type (f) / (g) distribution factors (engine/lldf-fg.js); every other shape the engine's
+  const engineFG = inp => (window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp));
+  // NX-1 (2026-11-25, engineer-approved §4 change): a NEXT F with a cast-in-place deck gets the per-stem type (k) factors (engine/lldf-next.js);
+  // every other shape the factors as before
   // EZX (2026-11-25, engineer "Merge, then exact"; §4): the concrete tensile force of 5.9.2.3.1b (release, top and bottom) and near an
   // interior support (5.12.3.3.5) summed exactly by parts instead of the engine's 240 strips (engine/reltension.js): R.relSteel, R.cont.svc
   // and their two checks; the engine's strip values kept in R.relT.strip. Applied to each engine result here, before the stages that run
   // the chain more than once (UT-N, PL-A: their present / absent states then compare the same values)
   const relT = (inp, R) => (window.PSBRelTension ? window.PSBRelTension.apply(inp, R) : R);
-  // LV-3 (2026-12-01, §4): type (k) with N_b = 3 or S > 16 ft gets the lever rule (engine/lldf-lever.js), wrapped innermost (below the type
-  // (f) / (g), rigid-section and LL-O wrappers); no inputs.lever: engineFG itself
-  const engineFG = inp => (window.PSBLldfFG ? window.PSBLldfFG.run(inp, engine) : engine(inp));
-  const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, engineFG) : engineFG(inp));
+  // NX-1 (#1726): engineNX = the NEXT F per-stem factors over engineFG. LV-3 (2026-12-01, §4): type (k) with N_b = 3 or S > 16 ft gets the
+  // lever rule (engine/lldf-lever.js), wrapped FIRST so that it sits innermost, directly on the engine's distFactors (below the NEXT, type
+  // (f) / (g), rigid-section and LL-O wrappers; it changes no NEXT, box or slab factor); no inputs.lever: engineNX itself
+  const engineNX = inp => (window.PSBLldfNext ? window.PSBLldfNext.run(inp, engineFG) : engineFG(inp));
+  const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, engineNX) : engineNX(inp));
   const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };

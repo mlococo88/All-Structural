@@ -113,7 +113,7 @@
 
   /* weakSteps(add, G) (batch G1, 2026-11-15): the bare girder's weak-axis (lateral) I_y, S_y and St-Venant torsion J as the old app's
      Section tab worked them (O:6593-6621), here with the engine's own expressions: the values are weakAxisAndJ(G) of engine/pbd-section.js
-     (the psSection hand-off's Iweak / J, sent with the section properties to LL & DL); rectTorsionJ the rectangle's J with
+     (the old psSection hand-off's Iweak / J; that send was removed 2026-12-01, PSX); rectTorsionJ the rectangle's J with
      the 0.21 thickness term. Display only: nothing new is calculated (CLAUDE.md §4: no value of the app changes). */
   function weakAxis(G) { return typeof weakAxisAndJ === 'function' ? weakAxisAndJ(G) : null; }
   function weakSteps(add, G) {
@@ -123,13 +123,13 @@
     const rjSub = (a, b) => { const A = Math.max(a, b), B = Math.min(a, b); return `${n(A, 2)}(${n(B, 2)})^{3}\\left[\\frac{1}{3} - 0.21\\,\\frac{${n(B, 2)}}{${n(A, 2)}}\\left(1 - \\frac{(${n(B, 2)})^{4}}{12(${n(A, 2)})^{4}}\\right)\\right]`; };
     const bare = 'The bare girder about its vertical centroidal axis: the deck spans between the girders and is not a full-width flange for one girder\'s lateral bending.';
     const rjNote = 'J of a rectangle a × b (a the longer side, b the shorter): a b³ [1/3 − 0.21 (b/a)(1 − b⁴/(12 a⁴))].';
-    const JN = 'Not used by any check of this app; it is sent with the section properties (psSection) to LL & DL. For comparison, AASHTO LRFD 10th Ed. C4.6.2.2.1 gives Σ b t³ / 3 for thin-walled open beams (Eq. C4.6.2.2.1-1) and A⁴ / (40 I_p) for stocky open sections (Eq. C4.6.2.2.1-2).';
+    const JN = 'Not used by any check of this app. For comparison, AASHTO LRFD 10th Ed. C4.6.2.2.1 gives Σ b t³ / 3 for thin-walled open beams (Eq. C4.6.2.2.1-1) and A⁴ / (40 I_p) for stocky open sections (Eq. C4.6.2.2.1-2).';
     if (G.isBox || G.isDeck) {
       const w = +G.w || +G.btf || +G.bw, h = +G.h;
       add({ id: 'wk.Iy', label: 'Weak-axis moment of inertia (the solid w × h rectangle)', sym: 'I_{y}', eq: '\\frac{h\\,w^{3}}{12}', sub: `\\frac{${n(h, 2)}(${n(w, 2)})^{3}}{12}`, value: wj.Iweak, unit: 'in^{4}', d: 0,
         note: bare + ' The engine takes the outer rectangle (no void deducted), as the old app.' }, h * Math.pow(w, 3) / 12);
       add({ id: 'wk.J', label: 'St-Venant torsion constant (the solid w × h rectangle)', sym: 'J', eq: rjEq('a', 'b'), sub: rjSub(w, h), value: wj.J, unit: 'in^{4}', d: 0,
-        note: rjNote + ' The engine takes the outer rectangle (no void deducted), as the old app. Not used by any check of this app; it is sent with the section properties (psSection) to LL & DL; the distribution factors of types (f) / (g) use their own J of the outline (Loads & LLDF tab, §ld.J).' }, rJ(w, h));
+        note: rjNote + ' The engine takes the outer rectangle (no void deducted), as the old app. Not used by any check of this app; the distribution factors of types (f) / (g) use their own J of the outline (Loads & LLDF tab, §ld.J).' }, rJ(w, h));
     } else if (G.isNext) {
       const B = (G.next && +G.next.B) || 10, cc = (G.next && +G.next.stemCC) || 60, w = +G.btf || +G.w, h = +G.h, hs = Math.max(1, h - 8);
       add({ id: 'wk.hs', label: 'Weak axis: stem depth (the flange taken 8 in)', sym: 'h_{s}', eq: 'h - 8', sub: `${n(h, 2)} - 8`, value: hs, unit: 'in', d: 2 }, Math.max(1, h - 8));
@@ -252,7 +252,8 @@
     // DC1
     add({ id: 'wg', label: 'DC1: girder self-weight', sym: 'w_{g}', value: R.wG, unit: 'klf', d: 4, note: 'Worked on the Section properties tab (§sec.g.wsw).' });
     if (cp.wdkDeck > 0 || +inp.ts > 0) add({ id: 'wdeck', label: 'DC1: deck slab weight', sym: 'w_{deck}', eq: '\\frac{b_{trib}\\,t_{s,DL}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkW, 2)}(${n(tsL, 2)})}{144}(${n(wdL, 3)})`, value: cp.wdkDeck, unit: 'klf', d: 4, ref: A10 + '3.5.1',
-      note: G.isNext || G.isBox || G.isDeck ? 'Width = b_eff.' : `Tributary width ${cp.extG ? '(S/2 + overhang) × 12' : 'S × 12'} (4.6.2.6.1).` }, cp.wdkW * tsL / 144 * wdL);
+      note: cp.nxB != null && inp.nxDL ? `NEXT, per stem (NX-O2, engineer 2026-11-26): the tributary widths of the beam's two stems, ${n(inp.nxDL.a, 3)} + ${n(inp.nxDL.b, 3)} = ${n(inp.nxDL.trib, 3)} ft (each stem to the midpoint with its neighbour, or to the deck edge; the beam line between its two stems), × 12 = ${n(cp.wdkW, 2)} in (was the flange width b_f = ${n(cp.nxB, 2)} in).`
+        : G.isNext || G.isBox || G.isDeck ? 'Width = b_eff.' : `Tributary width ${cp.extG ? '(S/2 + overhang) × 12' : 'S × 12'} (4.6.2.6.1).` }, cp.wdkW * tsL / 144 * wdL);
     const hd = R.hdc && !R.hdc.same ? R.hdc : null;   // HDC (2026-11-25, §4; engine/haunch.js run): DC1 from the average haunch
     if (hd) {
       add({ id: 'havg', label: 'Average haunch over the span (DC1)', sym: '\\bar{t}_{h}', eq: '\\max\\left(t_{h} + \\frac{\\Delta_{deck}}{3},\\ t_{h}\\right)', sub: `\\max\\left(${n(th, 2)} + \\frac{${n(hd.d, 4)}}{3},\\ ${n(th, 2)}\\right)`, value: hd.tavg, unit: 'in', d: 3, ref: 'RIDOT BDM 9.4.6; ' + A10 + '3.5.1',
@@ -281,7 +282,8 @@
     add({ id: 'Vln', label: 'Design lane shear at the support, per lane', sym: 'V_{ln}', eq: '\\frac{0.64\\,L}{2}', sub: `\\frac{0.64(${n(L, 2)})}{2}`, value: hl.Vln, unit: 'kip', d: 2 }, 0.64 * L / 2);
     add({ id: 'V', label: 'HL-93 shear with impact, per lane', sym: 'V_{LL+IM}', eq: '1.33\\max(V_{tr}, V_{td}) + V_{ln}', sub: `1.33\\max(${n(hl.Vtr, 2)}, ${n(hl.Vtd, 2)}) + ${n(hl.Vln, 2)}`, value: hl.V, unit: 'kip', d: 2 }, 1.33 * Math.max(hl.Vtr, hl.Vtd) + hl.Vln);
     // distribution factors (pbd-lldf-flexure.js distFactors; PS-35: a box beam or voided slab, types (f) / (g), engine/lldf-fg.js)
-    if (df.fg) fgSteps(add, inp, R); else {
+    // NX-1 (2026-11-25): a NEXT F with a cast-in-place deck, per stem as type (k) (engine/lldf-next.js): its steps ld.nx.*, dfmRaw, dfvRaw, skM, skV
+    if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {
     const ts = +inp.ts, Sx = df.isNext ? df.Sf : inp.S;
     if (df.isNext) add({ id: 'Sf', label: 'NEXT beam: beam (flange) width used as S', sym: 'S', eq: '\\frac{b_{f}}{12}', sub: `\\frac{${n(G.btf, 2)}}{12}`, value: df.Sf, unit: 'ft', d: 3 }, G.btf / 12);
     if (!df.isNext || !df.kgOmitted) {
