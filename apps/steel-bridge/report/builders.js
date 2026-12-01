@@ -222,7 +222,10 @@
     }
     const A = B.an, s = A.st, ll = A.ll, sup = A.sup, x = A.x, Nn = x.length, Vr = o => x.map((_, i) => i === Nn - 1 ? o.VL[i] : o.VR[i]), Vx = (o, k) => x.map((_, i) => i === Nn - 1 ? o['VL' + k][i] : o['VR' + k][i]);
     const S = A.settings, subs = [];
-    subs.push(sub('set', 'Settings and loads', [kv([['IM truck and tandem / fatigue truck', `${f(S.im, 0)} % / ${f(S.imf, 0)} % (Table 3.6.2.1-1)`], ['Cracked zones (6.10.1.5)', S.crack === 'none' ? 'none' : S.crack === '15' ? '15 % of the spans either side of each pier' : 'negative dead-load moment region'],
+    // INCL (2026-12-01; display only): the "Includes:" line of each table and figure, the Analysis tab's (ui/analysis.js incl), "see §" in place of links
+    const AU = window.SBDAnalysisUI, Q = AU && AU.inclCtx ? AU.inclCtx(B.P, B.g, A, B.loads && B.loads.regions ? { R: B.loads } : null) : null;
+    const IN = (k, F) => { if (!Q) return null; const t = AU.inclRep(AU.incl(k, Q, F), X.on); return t ? note(t) : null; };
+    subs.push(sub('set', 'Settings and loads', [IN('used.loads'), IN('used.df'), kv([['IM truck and tandem / fatigue truck', `${f(S.im, 0)} % / ${f(S.imf, 0)} % (Table 3.6.2.1-1)`], ['Cracked zones (6.10.1.5)', S.crack === 'none' ? 'none' : S.crack === '15' ? '15 % of the spans either side of each pier' : 'negative dead-load moment region'],
       ['LL deflection limit', `L/${S.deflLimit} (2.5.2.6.2)`], ['Deck placement sequence', S.seq === 'off' ? 'off' : 'on'], ['Dead loads', A.loads && A.loads.source], ['Distribution factors', A.df && A.df.src]]),
       A.warnings.length ? note(A.warnings.join(' '), true) : null,
       note(`Unfactored effects per girder: DC1 (steel, then the wet deck) on the steel section, DC2 and DW on 3n, LL+IM on n; ${Nn} stations (GirderDetail's grid), shared beam elements, loads applied exactly. As on the [[tab:an|Analysis tab]].`),
@@ -231,16 +234,16 @@
     if (ll) Mser.push({ name: 'LL+IM max', y: ll.Mpos, c: '#DC2626' }, { name: 'LL+IM min', y: ll.Mneg, c: '#DC2626', dash: '4 3' });
     const Vser = [{ name: 'DC1', y: Vr(s.DC1) }, { name: 'DC2', y: Vr(s.DC2) }, { name: 'DW', y: Vr(s.DW) }];
     if (ll) Vser.push({ name: 'LL+IM max', y: Vx(ll, 'pos'), c: '#DC2626' }, { name: 'LL+IM min', y: Vx(ll, 'neg'), c: '#DC2626', dash: '4 3' });
-    subs.push(sub('dg', 'Moment and shear diagrams', [{ type: 'figure', svg: chart(x, Mser, { title: 'Moments', unit: 'kip-ft', sup }), caption: 'Moments, unfactored, per girder (LL+IM with g); kip-ft' },
-      { type: 'figure', svg: chart(x, Vser, { title: 'Shears', unit: 'kip', sup }), caption: 'Shears (sum of the forces to the left, up +); kip' },
+    subs.push(sub('dg', 'Moment and shear diagrams', [IN('M'), { type: 'figure', svg: chart(x, Mser, { title: 'Moments', unit: 'kip-ft', sup }), caption: 'Moments, unfactored, per girder (LL+IM with g); kip-ft' },
+      IN('V'), { type: 'figure', svg: chart(x, Vser, { title: 'Shears', unit: 'kip', sup }), caption: 'Shears (sum of the forces to the left, up +); kip' },
       A.crack.length ? note(`Cracked zones: ${A.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} [[an.crack]].`) : null]));
     // SBFD (2026-11-19): the factored diagrams, the check modules' own demands at their locations (ui/factored.js; display only). The module
     // results of this report are taken where they are this project's analysis (not Custom); otherwise built here from the analysis
     if (window.SBDFactoredUI) { const cu = B.custom || {}; let FD = null;
       try { FD = window.SBDFactoredUI.compute(B.P, B.g, A, { flex: !cu.flex && B.flex && !B.flex.err ? B.flex : null, shear: !cu.shear && B.shear && !B.shear.err ? B.shear : null, cn: !cu.cn && B.cn && !B.cn.err ? B.cn : null }); } catch (e) { FD = null; }
-      if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f }))); }
+      if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f, incl: k => IN(k, FD) }))); }
     const rr = (k, o) => o.R[k];
-    subs.push(sub('r', 'Reactions (unfactored, kip)', [tbl(['Support', 'DC1', 'DC2', 'DW', 'Constr. LL', ...(ll ? ['LL+IM max', 'LL+IM min'] : [])],
+    subs.push(sub('r', 'Reactions (unfactored, kip)', [IN('R'), tbl(['Support', 'DC1', 'DC2', 'DW', 'Constr. LL', ...(ll ? ['LL+IM max', 'LL+IM min'] : [])],
       sup.map((v, k) => [`${k === 0 ? 'Abut. 1' : k === sup.length - 1 ? 'Abut. 2' : 'Pier ' + k} (x = ${f(v, 1)} ft)`, N(rr(k, s.DC1), 2), N(rr(k, s.DC2), 2), N(rr(k, s.DW), 2), N(rr(k, s.CL), 2),
         ...(ll ? [{ ...N(A.llR[k].max, 2), key: 'an.R.LL.' + k }, N(A.llR[k].min, 2)] : [])])),
       note(`Statics: ${['DC1steel', 'DC1wet', 'DC2', 'DW', 'CL'].map(k => `${k} [[an.eq.${k}]]`).join(', ')}.${ll ? ' LL+IM: the reaction envelope × the larger $g_{V}$ of the adjacent spans; 90 % of two trucks + lane at interior supports (3.6.1.3.1).' : ''}`)]));
@@ -252,11 +255,11 @@
     if (A.seq) { const Q = A.seq;
       subs.push(sub('q', 'Deck placement sequence (SA7, 6.10.3.4.1)', [kv([['Pours, in order', Q.pours.map((q, k) => `${k + 1}: ${f(q.a, 1)}–${f(q.b, 1)} ft`).join('; ')], ['Largest noncomposite moment $M_{DCc}$', `${f(Math.max(...Q.MDCc), 1)} kip-ft`, 'an.seq.MDCc'],
         ['Deck tension in hardened pours / $\\phi f_{r}$', `${f(Math.max(...Q.fdk), 3)} / ${f(Q.phifr, 3)} ksi`, 'an.seq.fdk']])])); }
-    if (X.detail === 'all') subs.push(sub('t', 'Station table', [note('Stiffness-method results of the shared beam engine; their checks are the statics steps and the per-lane envelope × g (worked steps below).'),
+    if (X.detail === 'all') subs.push(sub('t', 'Station table', [IN('st.M'), IN('st.V'), note('Stiffness-method results of the shared beam engine; their checks are the statics steps and the per-lane envelope × g (worked steps below).'),
       tbl(['x (ft)', '$M_{DC1}$', '$M_{DC2}$', '$M_{DW}$', ...(ll ? ['$M_{LL+IM}^{+}$', '$M_{LL+IM}^{-}$'] : []), '$V_{DC1}$', '$V_{DC2}$', '$V_{DW}$', ...(ll ? ['$V_{LL+IM}^{+}$', '$V_{LL+IM}^{-}$'] : [])],
         x.map((v, i) => [N(v, 2), N(s.DC1.M[i], 1), N(s.DC2.M[i], 1), N(s.DW.M[i], 1), ...(ll ? [N(ll.Mpos[i], 1), N(ll.Mneg[i], 1)] : []), N(Vr(s.DC1)[i], 1), N(Vr(s.DC2)[i], 1), N(Vr(s.DW)[i], 1), ...(ll ? [N(Vx(ll, 'pos')[i], 1), N(Vx(ll, 'neg')[i], 1)] : [])]), { caption: 'kip-ft, kip (shears just right of the station)' })]));
     subs.push(sub('w', 'Worked steps', [gsteps('SBDAnalysisUI:x', '', DEFL_ON() ? A.steps.filter(q => !DEFL_ID.test(q.id)) : A.steps)]));
-    return { title: 'Analysis', subs };
+    return { title: 'Analysis', subs, incl: IN('gfx') };   // incl: INCL, the "Includes:" line of the tab's graphic (figSub, model())
   }
 
   /* ---------- 4a. deflection (DEFL, 2026-11-09): the Deflection tab's content, the analysis' own values (ui/deflection.js model) ---------- */
@@ -1116,7 +1119,8 @@
       const g0 = X.gov.length, h0 = new Set(X.have.keys());
       let s; try { s = BUILD[k](B, X); } catch (e) { s = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; }
       if (want) { if (BOM_ANCH[k]) s.subs.forEach(q => { const a = BOM_ANCH[k][q.id]; if (a && !q.key) { q.key = a; X.anch.add(a); } });   // BOM2: "§n.m" anchors of the subsections the bill of materials takes its sizes from
-        { const fg = opt.figures ? figSub(k, opt.figures[k]) : null; if (fg) s.subs.push(fg); }   // RPX: the tab's own graphics, last in the section
+        { const fg = opt.figures ? figSub(k, opt.figures[k]) : null; if (fg) { if (k === 'an' && s.incl) fg.items.splice(1, 0, s.incl); s.subs.push(fg); } }   // RPX: the tab's own graphics, last in the section; INCL: the Analysis graphic's "Includes:" line
+        delete s.incl;
         built.push(k); secs.push({ id: k, ...s }); X.made.add(k); return; }
       // not chosen: its summary rows stay, without a link (their work is not in this report); later sections do not link into it
       X.gov.slice(g0).forEach(q => { q.key = null; q.loc += ' (section not included)'; });
