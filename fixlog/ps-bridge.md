@@ -3392,6 +3392,7 @@ PR #1546: https://github.com/mlococo88/All-Structural/pull/1546
 - PS5-D5. "From the old app" keeps its own card and confirm (ui/legacy.js unchanged); its file button now asks first on unsaved changes (pb.importJSON). An import is not a saved project (chip "not saved").
 ### Other copies
 - `apps/steel-bridge/engine/library.js` and the STDS-B wiring of `apps/steel-bridge/index.html`: the originals of this adapted copy (not changed). Keep a fix to one in step with the other where it applies.
+
 ## 2026-11-14 — Loads & LLDF: lanes, wheels and the lever-rule influence line, with an LLDF case switch (display only)
 PR #1550: https://github.com/mlococo88/All-Structural/pull/1550
 ### Request
@@ -3467,6 +3468,7 @@ PR #1551: https://github.com/mlococo88/All-Structural/pull/1551
 - PS6-D1. As the steel app: the history is not stored (memory only; a reload starts with none), 100 steps, one step per project change, Save as's name change a step, opening a project / New / Import starts a new history.
 - PS6-D2. A change of the girder type and line shown only (P.design, the output tabs' choice; stored in the project) is not an undo step (as the steel app's girder shown, ui.g); an Undo restores the snapshot as it was, with the line shown then.
 - PS6-D3. The girder count notice's Undo is the header's Undo of that one step (so it can be redone); it is removed once another step is made or the history moves (Undo / Redo, open, New), where before it stayed on the newest notice.
+
 ## 2026-11-14 — PR 8a: Summary girder elevation, one per girder type (picker), with the strand profile, ℓ_t / ℓ_d and the governing checks where they govern (display only)
 PR #1552: https://github.com/mlococo88/All-Structural/pull/1552
 ### Request
@@ -3687,6 +3689,7 @@ PR #1559: https://github.com/mlococo88/All-Structural/pull/1559
 - PS42-D1. The warning is shown only when the distribution factors are computed (HL-93 × DF with the AASHTO equations): with an entered DF or entered live load moment and shear, the type (k) value is not used and no warning is shown.
 ### Other copies
 - None.
+
 ## 2026-11-14 — PR 9: cross-section load items matching the Steel Bridge app (deck edge barrier or curb and railing, edge to traffic face, sidewalk fences, raised median, appurtenance w_c, wearing surface by thickness, overlays, a distribution per added line load, DC1 line loads) (CALCULATION CHANGE, §4, for projects that use them; projects saved before unchanged)
 PR #1558: https://github.com/mlococo88/All-Structural/pull/1558
 ### Request
@@ -5073,6 +5076,7 @@ index 0cafcb6..a81b3b7 100644
 - B-D5. A tile whose value is not worked by a step (e.g. the library's A, I, y_b on Section properties) has no § link.
 ### Other copies
 - `ui/vizkit.js` and `ui/vizalong.js` are adapted copies of the steel app's files. The tile layout (3 across, `.vk-tv`) and the Download DXF of the graphic as drawn differ from the steel copies; the steel files are unchanged.
+
 ## 2026-11-15 — PSLT: a list edit is committed before another click or change acts (the Steel Bridge app's fix, PR #1568; input only, no calculation change)
 PR #1571: https://github.com/mlococo88/All-Structural/pull/1571
 ### Request
@@ -5453,6 +5457,7 @@ index dc34d57..d04e81a 100644
 - check-syntax: all pass. Engine `psbridge tex project-registry`: 41 files, 435 passed (new psbridge-display-c 20).
 - Harness B: 48,475 shown and 8,392 step values, 0 differences (normal and --import; +128 Report values: the Analysis section's "Loads and factors used", each equal to the old app's); --control exits 1.
 - Smokes: skeleton 271, types 106, 3d 101, figures 225, library 11, undo 7, drawings 6, drawings2 7, autodesign 7, handoffs 12, display 8, tables 5 (new); 0 console errors.
+
 ## 2026-11-15 — ADB: the Report's "Auto design basis" (§2, last subsection) and a link to it from the Auto design output tab (display only)
 PR #1574: https://github.com/mlococo88/All-Structural/pull/1574
 ### Request
@@ -7360,6 +7365,7 @@ index 4aaa763..77b8ef1 100644
 ```
 ### Tests
 - New: tests/engine/psbridge-designbeam.test.mjs (1), tests/smoke/ps-bridge-designbeam.mjs (6). Changed: tests/engine/psbridge-model.test.mjs (the read keys).
+
 ## 2026-11-15 — E0: no "pending engineer review" wording in the app (Auto design output tab, Project tab / Report assumption; display only)
 PR #1578: https://github.com/mlococo88/All-Structural/pull/1578
 ### Request
@@ -7388,6 +7394,7 @@ PR #1578: https://github.com/mlococo88/All-Structural/pull/1578
 - PS checks: see the PR.
 ### Other copies
 - engine/autodesign.js keeps the "Decisions pending engineer review" wording in its header comment only (not shown).
+
 ## 2026-11-15 — E1: the HL-93 load rating at every station of the girder, negative moment over the pier included (engine/rating-along.js, Rating tab, Summary, Report; CLAUDE.md §4 change of the governing rating factors shown)
 PR #1580: https://github.com/mlococo88/All-Structural/pull/1580
 ### Request
@@ -7433,6 +7440,7 @@ PR #1580: https://github.com/mlococo88/All-Structural/pull/1580
 - E1-D8. Demands from a MIDAS file or a custom table: each station is rated with its own (concurrent) demands, an interior-support end with that end's DC2, DW and LL; the engine's pier design check takes the most negative of the two ends for each effect separately (pbd-external.js pierNegM): the pier RF of the governing end may differ from one formed with those mixed demands.
 ### Other copies
 - None (the Steel app's rating is its own engine; not changed).
+
 ## 2026-11-15 — H1: Drawings tab: cover and sheet index, general notes, design summary sheets (display and export only)
 PR #1581: https://github.com/mlococo88/All-Structural/pull/1581
 ### Request
@@ -8319,6 +8327,7 @@ index 0bef68d..011f1a0 100644
 +  window.PSBSheets = { PAPER, SCALES, SCALE_NAME, TXT, build, sheet, section, plan, typeModels, elevation, strands, schedule };
  })();
 ```
+
 ## 2026-11-15 — H2: Drawings tab: bearing reactions and analysis diagrams sheets (display and export only)
 PR #1584: https://github.com/mlococo88/All-Structural/pull/1584
 ### Request
@@ -8345,6 +8354,7 @@ PR #1584: https://github.com/mlococo88/All-Structural/pull/1584
 - H2-D2. The bearing reactions sheet lists DC1, DC2 and DW only (the hand-off's values; the steel sheet's LL+IM and service sums are not formed here: no new arithmetic, and the PS hand-off sends no live load).
 ### Other copies
 - plot / lab / diag adapted from apps/steel-bridge/engine/sheets.js; keep a fix in step.
+
 ## 2026-11-15 — H3: Drawings tab: camber and haunch, end zone reinforcement, diaphragm details and schedule, deck reinforcement and overhang sheets (display and export only)
 PR #1585: https://github.com/mlococo88/All-Structural/pull/1585
 ### Request
@@ -8394,6 +8404,7 @@ PR #1586: https://github.com/mlococo88/All-Structural/pull/1586
 - Default project: row y = 2 in (12 strands): debond → n_d 1, length round(0.1 × 120) = 12 ft; again → 2; the 26 in bottom flange holds 12 strands a row on the 2 in grid: a 13th is refused; the bottom row moved to y = 1 in is refused (strands within 2 in of the soffit).
 ### How verified
 - New tests/engine/psbridge-strandedit.test.mjs (3), tests/smoke/ps-bridge-strandedit.mjs. PS checks: see the PR.
+
 ## 2026-11-15 — Batch G7 / G9: the splitting steel orientation graphic for slabs and box beams (End zone tab, drawn from the section) and the old app's "↩ MCT Analysis" header button when opened from the MCT Generator (display / navigation only)
 PR #1587: https://github.com/mlococo88/All-Structural/pull/1587
 ### Request
@@ -9479,6 +9490,7 @@ PR #1669: https://github.com/mlococo88/All-Structural/pull/1669 (claude/ps-utili
 - Imported demands (MIDAS file / custom table): the noncomposite loads are always computed by the app on the bare girder, so UT / UF apply as above; the file's composite-stage demands are unchanged.
 ### Other copies
 - `dead()` in `engine/bridge-dl.js` is the verbatim copy of the Steel Bridge app's (unchanged; its UT / UF branches were already there). The Steel Bridge app itself is not changed. The old app (frozen) has neither category.
+
 ## 2026-11-23 — PR: claude/ps-report-review (PR #1670: https://github.com/mlococo88/All-Structural/pull/1670) — Report review mode: contents sidebar, markup comments, reviewed copy, comments appendix in print (shared/report-review.js; display and review only; no calculation change)
 - **Request (engineer, 2026-11-23):** item 6 of the report package: the Steel Bridge app's report review mode in this app; the code once in `shared/` (CLAUDE.md §3). Details of the shared file: `fixlog/shared-report-review.md`.
 - **Where / Before / After:**
@@ -10023,6 +10035,184 @@ See the PR description: every NEXT design tried (library and MassDOT NEXT F and 
 ### Saved data
 None.
 
+## 2026-11-25 — PR: claude/ps-haunch-profile (PR #1722: https://github.com/mlococo88/All-Structural/pull/1722) (HP) — the haunch along the girder with t_h the minimum at midspan (§4; a reported value only, no check, load or ratio changes) — NOT MERGED, engineer review
+### Request (engineer, 2026-11-25)
+A 45 ft NEXT 24F with about 3.39 in of camber at deck placement and t_h = 2.0 in showed "Haunch build-up at midspan 5.39 in" and 2.00 in at the bearings. On a straight grade the haunch is thinnest at midspan. Decision: t_h is the MINIMUM haunch, at midspan, at the girder centreline; the profile is fixed in a new non-frozen engine file (the frozen `engine/pbd-*.js` and the old root page are not edited).
+### Where
+- New `apps/ps-bridge/engine/haunch.js` (`window.PSBHaunch.apply(inp, R)`), loaded before `engine/holddown.js` (`index.html`); applied last in `PSBHoldDown.compute` (`engine/holddown.js`, anchor `const compute = inp =>`: the former last step renamed `compute6`).
+- The engine line it corrects (frozen, `engine/pbd-compute.js` computeAll, anchor): `const buildup=Math.max(inp.th + cam.afterDeck*par,0.5); // haunch needed to hold grade` (checked once in computeAll, and each engine value checked equal to that expression; else an error).
+- Display: `engine/fields.js` (base.th help), `ui/camber.js` (net camber card note, tenth-point note, chart limit label, topic ids), `engine/worked-end.js` camber() (anchor `const hM = R.haunch[5];`: steps `cb.haunch`, new `cb.haunchBrg`; the old step kept when the module is not loaded), `ui/sheets.js` camber() notes.
+### Before
+```
+const buildup=Math.max(inp.th + cam.afterDeck*par,0.5);   // engine; shown as is
+add({ id: 'haunch', label: 'Haunch build-up at midspan', sym: 't_{h,mid}', eq: '\\max(t_{h} + \\Delta_{deck},\\ 0.5)', … }, Math.max(+inp.th + c.afterDeck * hM.par, 0.5), 'haunch.5.buildup');
+```
+### After
+```
+const profile = (th, d, psi) => Math.max(th + Math.max(d, 0) * (1 - psi) + Math.max(-d, 0) * psi, 0.5);
+R.haunch.forEach(r => { r.buildup0 = r.buildup; r.buildup = profile(th, d, r.par); });   // d = R.cam.afterDeck
+// R.hp = { th, d, neg, mid, brg, min, max, xMax, owner, lim, warn }; RIDOT and max > 4 in: one warning in R.warns
+```
+Steps: `cb.haunch` = max(t_h + Δ_deck(1 − ψ), 0.5) at ψ = 1 (midspan), `cb.haunchBrg` at ψ = 0 (bearings); Δ_deck < 0: max(t_h + |Δ_deck| ψ, 0.5).
+### Problem
+The engine added the camber at midspan; the haunch is thickest at the bearings. Not a design-check issue (no check reads it), but the shown haunch (and the DXF sheet) was wrong for detailing.
+### Decision (engineer, 2026-11-26; replaces the pending choice below)
+Δ_deck < 0 (the girder sags at deck placement): **t_h stays at MIDSPAN always**, so the haunch at the bearings is max(t_h + Δ_deck(1 − ψ), 0.5) at ψ = 0 = max(t_h + Δ_deck, 0.5), thinner than t_h; and a warning is shown when the girder sags ("I don't want this sag case"). Was (pending review, superseded): t_h kept at the bearings, t_h + |Δ_deck|ψ. See the 2026-11-26 entry below (HP-SAG).
+### Governing provision
+Geometry. AASHTO LRFD 10th Ed. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (minimum nominal haunch at the girder centreline; a haunch thicker than 4 in to be reinforced), the warning for owner RIDOT. Other owners reported, not added: MassDOT Part I 3.5.1.2, 3.7.1.3; CTDOT BDM 8.1.2.4.
+### Check case
+NEXT 24F, L 45 ft, flange 120 in, t_s 8 in, t_h 2 in, strands 16 / 16 / 12 straight (2.875, 4.875, 6.875 in), w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = 3.346 in. Midspan 5.35 → 2.00 in; bearings 2.00 → 5.35 in; 0.1L (ψ 0.36) 3.20 → 2 + 3.346(0.64) = 4.14 in. Owner RIDOT: warning "haunch up to 5.35 in (at the bearings …)".
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (new; hand check, Δ < 0, RIDOT warning, anchors, the whole result with and without the module); `psbridge-drawings-h` (the sheet's midspan and bearing haunch), `psbridge-tabs` (step pairs), `psbridge-model` (script list); harness B `tests/psbridge-compare.mjs` (the haunch compared with the profile worked from the old app's Δ_deck); result hashes origin/main vs branch on 657 designs: identical without the haunch values; smoke `tests/smoke/ps-bridge-haunch.mjs`.
+### Other copies
+The old `Prestressed Bridge Design.html` (frozen) keeps the old formula (open item).
+### Open items
+Vertical curve, cross slope across the flange, camber tolerance, a t_h location setting: not added (engineer: not now). Hand-off `deck.haunch`: PR 3 (claude/ps-haunch-handoff). DC1 from the average haunch: PR 2 (claude/ps-haunch-dc1).
+
+## 2026-11-25 — PR: claude/ps-haunch-dc1 (PR #1724: https://github.com/mlococo88/All-Structural/pull/1724) (HDC) — DC1 carries the average haunch t_h + Δ_deck/3, two passes (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer, 2026-11-25)
+"Both, two PRs"; DC1 from the uniform average haunch; no th-location setting, no vertical curve.
+### Where
+- `apps/ps-bridge/engine/haunch.js`: new `run(inp, chain)` (block "HDC"), exported. `engine/holddown.js`: the last step `compute7` (HP), then `const compute = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));`.
+- The engine value replaced (frozen `engine/pbd-section.js` compositeProps, anchors): `wdkHaunch:(beff*th/144)*(+inp.mat.wcdLoad||+inp.mat.wcd)` (NEXT) and `wdkHaunch:(g.btf*th/144)*(…)` (I-girders), and `wdk` = deck + haunch; replaced in pass 2 by wrapping `compositeProps` (restored after; as engine/rigid.js with distFactors).
+- Display: `engine/worked.js` loads() (new step `ld.havg`; `ld.whaunch` with t̄_h), `ui/loads.js` (the DC1 haunch row, topic ids), `engine/fields.js` (base.th help). Tests: `tests/engine/psbridge-haunch.test.mjs`, `tests/psbridge-compare.mjs` (the old page through the same run), `tests/smoke/ps-bridge-haunch.mjs`.
+### Before
+```
+w_h = (b · t_h / 144) · w_c,d,DL          // b = b_tf (I), b_eff (NEXT)
+```
+### After
+```
+k = 5 L⁴ / (12 · 384 E_c I_g);  β = b w_c,d,DL / 144;  Δ_0 = pass 1 afterDeck
+Δ = Δ_0 / (1 + kβ/3)   (Δ_0 ≥ 0)      Δ = Δ_0 / (1 − 2kβ/3)   (Δ_0 < 0; den ≤ 0: no balance, t_h kept + warning)
+t̄_h = t_h + Δ/3  (Δ ≥ 0),  t_h + 2|Δ|/3 (Δ < 0)
+w_h = (b · t̄_h / 144) · w_c,d,DL,  wdk = wdkDeck + w_h        // pass 2; R.hdc = { th, d0, d, tavg, add, b, wc, beta, k, w0, w, neg }
+```
+### Problem
+DC1 carried the minimum haunch over the whole span (unconservative): the haunch grows toward the bearings by the camber at deck placement.
+### Decision (engineer, 2026-11-26; replaces the pending choice)
+Δ_deck < 0 (sag): DC1 uses at least t_h, w_h = b max(t_h + Δ_deck/3, t_h)/144 w_c,d,DL (= b t_h, the engine's value), with the sag warning of PR #1722; the no-balance case is moot under the midspan rule (it cannot arise). Was (pending review, superseded): t_h + 2|Δ|/3 and, for 2kβ/3 ≥ 1, t_h kept with a warning. The uniform average haunch load: kept (engineer 2026-11-26, as built). See HDC-SAG below.
+### Governing provision
+AASHTO LRFD 10th Ed. 3.5.1 (dead loads), 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (dead load on the calculated haunch depth, 2 in minimum).
+### Check case
+NEXT 24F, L 45 ft, b 120 in, t_s 8, t_h 2 in, strands 16/16/12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: E_c 5112.4 ksi, I_g 56,032 in⁴, k 0.32209 in/klf, β 0.125; Δ_0 3.3458 → Δ 3.3015 in; t̄_h 3.1005 in; w_h 0.2500 → 0.3876 klf; Δ_dk 0.4026 → 0.4469 in; M_u 2335.2 → 2378.6 k-ft (flexure ratio 0.480 → 0.489); I_c, e_g, DF unchanged.
+### How verified
+`psbridge-haunch.test.mjs` (hand check, Δ < 0, no balance, box unchanged, section properties and e_g unchanged, steps); origin/main vs branch on 657 designs (495 changed, 32 verdict flips; the table in PR #1724); harness B with the old page through the same run; smoke `ps-bridge-haunch.mjs`; `psbridge-tabs` PS-10 test compares with the engine through the same run (the engine's own checks with the average-haunch DC1); smoke `ps-bridge-ut.mjs` updated (an added noncomposite utility lowers Δ_deck and so the haunch weight: its midspan moment Δw_h L²/8 is added to the expected M_u and Service III change).
+### Open items
+The exact parabolic haunch load (half the midspan moment increase of the uniform average); every result computed twice (auto design, Compare slower).
+
+## 2026-11-26 — PR: claude/ps-haunch-profile (PR #1722) (HP-SAG) — engineer decisions on PR #1722: the sag case keeps t_h at midspan, with a sag warning (§4; a reported value and a warning only, no check, load or ratio changes) — NOT MERGED, engineer review
+### Request (engineer answers, 2026-11-26)
+- Δ_deck < 0 (sag): "t_h stays at MIDSPAN always (haunch at bearings = max(t_h + Δ_deck(1 − ψ), 0.5)), AND show a pop-up warning indicator when the girder sags at deck placement ('I don't want this sag case')."
+- Cross slope across the flange: not now (no change).
+- Camber tolerance: yes, as a Settings input, in a follow-up PR (not in this PR).
+### Where
+- `apps/ps-bridge/engine/haunch.js`: `profile` (anchor `const profile = (th, d, psi) =>`); `apply` (anchor `const xMax = H[vals.indexOf(max)].x;`: the RIDOT text for the sag case, new `sag` warning, `R.hp.sag`); export `SAG_RE`.
+- `apps/ps-bridge/engine/worked-end.js` camber() (anchor `if (R.hp && window.PSBHaunch) {`): one expression for both signs; notes.
+- `apps/ps-bridge/ui/camber.js` (tenth-point note, the sag warning in red, chart limit label), `apps/ps-bridge/ui/sheets.js` camber() note.
+- `apps/ps-bridge/index.html`: new `sagNotice(rc)` (anchor `function sagNotice(rc)`), called in `drawOut` after `const ok = rc && !rc.R.error;`: a red banner (the PS-22 notice style, `#sagNotice`, role="alert") above the content of every output tab while the girder type and line shown, or any computed type × line of the cached Summary results, sags at deck placement; it names each line (Δ_deck, the haunch at the bearings, t_h) and links to the Camber & deflection tab. Not dismissible (it goes when the design no longer sags). The same text is a design warning of the engine, so the Summary's warnings list and the Report list it per girder type and line.
+### Before
+```
+const profile = (th, d, psi) => Math.max(th + Math.max(d, 0) * (1 - psi) + Math.max(-d, 0) * psi, 0.5);   // Δ_deck < 0: t_h at the bearings
+```
+### After
+```
+const profile = (th, d, psi) => Math.max(th + d * (1 - psi), 0.5);   // t_h at midspan for every Δ_deck
+const brg = H[0].buildup, sag = hasH && d < 0 ? `Girder sags at deck placement: Δ_deck = … in (the camber at deck placement is downward). t_h stays the haunch at midspan, so the haunch at the bearings is t_h + Δ_deck = … in, thinner than the entered t_h = … in. Review the prestress, the camber and the haunch (Camber & deflection tab).` : null;
+R.hp = { …, brg, …, sag }; if (sag) R.warns.push(sag);
+```
+(With the 0.5 in floor binding the text reads "the haunch at the bearings is the 0.5 in floor (t_h + Δ_deck = … in)".)
+### Governing provision
+Geometry (no AASHTO provision sets the haunch profile); AASHTO LRFD 10th Ed. (2024) Art. 5.6.3.5.2 for the camber; the decision is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch.test.mjs
+NEXT 24F, L = 45 ft, flange 120 in, t_s 8 in, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf: Δ_deck = −0.323 in (the girder sags at deck placement).
+| x | ψ | Before (pending rule) max(t_h − Δψ, 0.5) | After max(t_h + Δ(1 − ψ), 0.5) |
+|---|---|---|---|
+| 0 (bearings) | 0 | 2.00 | 2 − 0.323 = **1.68** |
+| 4.5 ft (0.1L) | 0.36 | 2 + 0.323(0.36) = 2.12 | 2 − 0.323(0.64) = **1.79** |
+| 22.5 ft (midspan) | 1 | 2 + 0.323 = 2.32 | **2.00** |
+Warning (after): "Girder sags at deck placement: Δ_deck = -0.32 in … the haunch at the bearings is t_h + Δ_deck = 1.68 in, thinner than the entered t_h = 2.00 in …"; none before. With t_h = 0.5 in the bearings are at the 0.5 in floor and the warning says so. Δ_deck ≥ 0: unchanged (the HP check case 5.35 / 4.14 / 2.00 in).
+### Designs that change
+Only designs that sag at deck placement (Δ_deck < 0) on a section with a haunch (I-girders, NEXT beams); no check, load or ratio changes (R.haunch is read by none). Of the 19 tab designs (tests/engine/psbridge-tab-cases.mjs): "NEXT 36F with a 6 in topping, no draped strands", Δ_deck = −8.427 in: midspan 10.43 → 2.00 in, bearings 2.00 → 0.50 in (the floor), plus the sag warning. (The box BIII-36 without topping, Δ_deck = −4.80 in, carries no haunch in this engine: its tabulated values change the same way, no warning.) The other 17 tab designs have Δ_deck ≥ 0: unchanged.
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: the profile at every tenth point, the warning text, the 0.5 in floor, no warning without sag; every tab case: only the haunch values and the RIDOT / sag warnings differ from the page without the module); `psbridge-drawings-h` (bearing haunch max(t_h + Δ_deck, 0.5)); harness B (`tests/psbridge-compare.mjs`, the profile worked from the old app's Δ_deck of either sign); smoke `tests/smoke/ps-bridge-haunch.mjs` (the banner on a sagging design, none otherwise).
+### Open items
+Camber tolerance (± % of the predicted camber, a Settings input): the follow-up PR (claude/ps-haunch-camber-tol). Cross slope: not now.
+
+## 2026-11-26 — PR: claude/ps-haunch-camber-tol (PR #1739: https://github.com/mlococo88/All-Structural/pull/1739) (HCT) — the camber tolerance: the haunch at midspan and at the bearings for high and low camber (§4 review; a reported value only, no check, load or ratio) — NOT MERGED, engineer review; based on PR #1722
+### Request (engineer answers, 2026-11-26)
+"#1722 camber tolerance: YES, as a Settings input (± % of predicted camber), showing haunch at bearings and midspan for high and low camber. Follow-up PR, §4 review."
+### Where
+- New input `base.opt.camTol` (%, optional: blank or 0 = none; 0 to 100), in `apps/ps-bridge/engine/fields.js`, Cross-section tab, card "Deck and haunch" (anchor `F('base.haunchInProps'`): put there for now; the Settings window (claude/ps-settings) is to list it. Saved data: an optional field of the base design (and so of a girder type's overrides); a project without it reads as none; no key renamed, nothing migrated (§5).
+- `apps/ps-bridge/engine/haunch.js`: new `tolOf(inp, R, th, d)` (before `function apply`), `R.hp.tol`.
+- `apps/ps-bridge/engine/worked-end.js` camber() (anchor `const T = R.hp.tol;`): steps `cb.tolC`, `cb.tol.hi.mid`, `cb.tol.hi.brg`, `cb.tol.lo.mid`, `cb.tol.lo.brg`.
+- `apps/ps-bridge/ui/camber.js`: the card `#card-cbtol` (predicted, high, low: Δ_deck, the haunch at midspan, the haunch at the bearings) with § links; the topic ids.
+### Before
+No camber tolerance.
+### After
+```
+δ_C = p |Δ_erect| / 100                         // Δ_erect = R.cam.erect, the predicted girder camber at deck placement (PCI erection multipliers)
+high / low:  Δ_deck ± δ_C
+  haunch at midspan, the seats and bearing haunch set for the predicted camber:  t_h ∓ δ_C   (no floor; below 0: the girder top above the deck soffit)
+  haunch at the bearings that keeps t_h at midspan:                            max(t_h + Δ_deck ± δ_C, 0.5)
+```
+### Decisions (pending engineer review)
+- HCT-1. The tolerance is on the predicted erection camber Δ_erect (what the fabricator controls), not on the deck deflection; Δ_deck shifts by the same δ_C.
+- HCT-2. Two readings are shown for each case: the midspan haunch with the seats and bearing haunch set for the predicted camber (what the plans give), and the bearing haunch that would keep t_h at midspan.
+- HCT-3. Default: none (blank). No owner value was found: RIDOT BDM 5.6.1 asks that the haunch at the supports be set considering the estimated camber with its tolerance, and 9.4.6 that the camber be considered for the nominal haunch, without a number.
+- HCT-4. Display only: no warning is added when the high-camber midspan haunch is below 0 or below t_h (the card says so in red when below 0).
+### Governing provision
+Geometry. AASHTO LRFD 10th Ed. (2024) Art. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 5.6.1 (the haunch at the supports set considering the estimated camber with its tolerance) and 9.4.6 (the camber considered for the nominal haunch); cited, not quoted.
+### Check case (by hand), tests/engine/psbridge-camtol.test.mjs
+NEXT 24F, L 45 ft, flange 120 in, t_s 8 in, t_h 2 in, strands 16 / 16 / 12 straight, w_NC 0, w_DC2 0.5, w_DW 0.3 klf; p = 10 %: Δ_erect = 3.748 in, δ_C = 0.1(3.748) = 0.375 in; Δ_deck = 3.346 in.
+| Camber | Δ_deck (in) | Haunch at midspan (in) | Haunch at the bearings to keep t_h (in) |
+|---|---|---|---|
+| Predicted | 3.346 | 2.00 | 2 + 3.346 = 5.35 |
+| High | 3.721 | 2 − 0.375 = 1.63 | 2 + 3.346 + 0.375 = 5.72 |
+| Low | 2.971 | 2 + 0.375 = 2.37 | 2 + 3.346 − 0.375 = 4.97 |
+Before: none. No other value changes (with or without the input, the result is the same but R.hp.tol).
+### How verified
+`tests/engine/psbridge-camtol.test.mjs` (new: hand check; blank / 0 / absent: the whole result as before; p > 0: only R.hp.tol; the steps; the field); smoke `tests/smoke/ps-bridge-camtol.mjs` (new: the input, the card's rows and § links, no card without it, 0 console errors).
+
+### Merge with #1724 (2026-12-01, tests only)
+#1724 (HDC, DC1 from the average haunch, two passes) moves this design's Δ_deck 3.346 -> 3.302 in (its own hand check in `tests/engine/psbridge-haunch.test.mjs`). Δ_erect 3.748 in and δ_C 0.375 in are unchanged, so the HCT relations hold and only the Δ_deck-dependent pins move: `psbridge-camtol.test.mjs` Δ_deck '3.346' -> '3.302'; smoke `ps-bridge-camtol.mjs` the bearings column predicted / high / low 5.35 / 5.72 / 4.97 -> 5.30 / 5.68 / 4.93 in (2 + 3.302, 2 + 3.302 + 0.375, 2 + 3.302 − 0.375). Midspan 2.00 / 1.63 / 2.37 in unchanged. No app code change.
+
+## 2026-11-26 — PR: claude/ps-haunch-dc1 (PR #1724) (HDC-SAG) — engineer decisions on PR #1724: DC1 takes at least t_h when the girder sags; the no-balance case removed (CALCULATION CHANGE, §4) — NOT MERGED, engineer review; PR #1722's HP-SAG merged in
+### Request (engineer answers, 2026-11-26)
+- "#1724 sag case DC1: use at least t_h: w_h = b·max(t_h + Δ_deck/3, t_h) (with the sag warning). No-balance case moot under the midspan rule; confirm in PR."
+- "#1724 uniform average haunch load: keep (as built)."
+- PR #1722's sag rule (HP-SAG above: t_h at midspan always, the sag warning and banner) merged into this branch (merge commit of claude/ps-haunch-profile).
+### Where
+- `apps/ps-bridge/engine/haunch.js` `run(inp, chain)` (anchor `function run(inp, chain) {`): the Δ_0 < 0 branch and the no-balance branch replaced by one branch `if (!(d0 > 0))`; the comment block "HDC".
+- `apps/ps-bridge/engine/worked.js` loads() (anchor `const hd = R.hdc && !R.hdc.same ? R.hdc : null;`): step `ld.havg` shows max(t_h + Δ_deck/3, t_h); step `ld.whaunch` (t_h) notes the sag case.
+- `apps/ps-bridge/ui/loads.js` (the DC1 haunch row).
+### Before
+```
+if (d0 === 0) { R0.hdc = { …, same: true }; return R0; }
+const neg = d0 < 0, den = neg ? 1 - 2 * k * beta / 3 : 1 + k * beta / 3;
+if (!(den > 0)) { R0.hdc = { …, same: true, diverge: true }; R0.warns.push(`Haunch weight (DC1): … cannot be balanced …`); return R0; }
+const d = d0 / den, add = neg ? -2 * d / 3 : d / 3, tavg = th + add;      // Δ < 0: t_h + 2|Δ|/3
+```
+### After
+```
+if (!(d0 > 0)) { R0.hdc = { …, tavg: th, add: 0, neg: d0 < 0, same: true }; return R0; }   // Δ_0 ≤ 0: t̄_h = max(t_h + Δ_0/3, t_h) = t_h
+const neg = false, d = d0 / (1 + k * beta / 3), add = Math.max(d / 3, 0), tavg = th + add;
+```
+i.e. w_h = b max(t_h + Δ_deck/3, t_h)/144 · w_c,d,DL. Δ_0 > 0: unchanged (Δ = Δ_0/(1 + kβ/3) > 0). Δ_0 < 0: w_h = b t_h/144 · w_c,d,DL, the moved engine's own value, so the result is pass 1 (the page without HDC), plus PR #1722's sag warning. The no-balance case (2kβ/3 ≥ 1 with Δ_0 < 0) cannot arise any more (no warning).
+### Governing provision
+AASHTO LRFD 10th Ed. (2024) Art. 3.5.1 (dead loads), Art. 5.6.3.5.2 (camber); RIDOT BDM (April 2026) 9.4.6 (the haunch dead load). The rule is the engineer's (2026-11-26).
+### Check case (by hand), tests/engine/psbridge-haunch.test.mjs
+NEXT 24F, L 45 ft, b 120 in, t_s 8 in, t_h 2 in, 6 straight strands at 2.875 in, w_NC 0, w_DC2 0.5, w_DW 0.3 klf; k = 5(540)⁴/(12 · 384 · 5112.4 · 56,032) = 0.32209 in/klf, β = 120(0.150)/144 = 0.125 klf/in; pass 1 Δ_0 = −0.32299 in.
+| Quantity | Before (pending rule) | After |
+|---|---|---|
+| Δ_deck | Δ_0/(1 − 2kβ/3) = −0.32299/0.97316 = −0.33190 in | Δ_0 = −0.32299 in |
+| t̄_h | 2 + 2(0.33190)/3 = 2.2213 in | max(2 − 0.32299/3, 2) = max(1.8923, 2) = 2.0000 in |
+| w_h | 120(2.2213)/144(0.150) = 0.2777 klf | 120(2.0)/144(0.150) = 0.2500 klf (= the engine's) |
+| Haunch at the bearings (HP) | 2.00 in (pending rule) | 2 − 0.32299 = 1.68 in, the sag warning |
+The Δ_0 > 0 hand check above (t̄_h 3.1005 in, w_h 0.3876 klf, M_u 2335.2 → 2378.6 k-ft) is unchanged. A 120 ft version of the sagging design (2kβ/3 ≥ 1): before t_h kept and the "cannot be balanced" warning; after t_h, no such warning (the sag warning only).
+### Designs that change (this update; the PR's full table is in PR #1724)
+Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (every line of the 19 tab designs, 38 recorded, 600 seeded, the NX test project): 69 change, every one a design that sags at deck placement (Δ_0 < 0), each back to the result without HDC; checks that flip back (FAIL → PASS) in 21 of them, e.g. the tab design "NEXT 36F with a 6 in topping, no draped strands" (every line): Δ_deck −15.02 → −8.43 in, w_h 1.501 → 0.250 klf, Srv comp (perm) 1.526 → 0.990, Srv comp (full) 1.337 → 0.935, Fatigue I (concrete) 1.004 → 0.702. Against the merge base (fbd41f4c): the check flips are now the 15 designs with Δ_deck > 0 of the PR's table (the 17 sagging NEXT / Type VI / Type IV designs of that table no longer change). No overall verdict flips in either comparison.
+### How verified
+`tests/engine/psbridge-haunch.test.mjs` (the sag test rewritten: w_h = b t_h, the result = pass 1, the sag warning, the step note; the no-balance test rewritten: a 120 ft sagging NEXT keeps t_h with no extra warning); `node tests/engine/run.mjs psbridge`; harness B; smokes `ps-bridge-haunch`, `-ut`, `-display`.
 
 ## 2026-11-26 — PR: claude/ps-settings (SET) — a gear-icon Settings window: the settings that hold from bridge to bridge in one window, eight groups   [display and layout only]
 - **Request (engineer, 2026-11-26):** as the Steel Bridge app (PR #1733): a gear button in the header opens a Settings window (approved mockup): the owner (DOT) at the top, the groups as left tabs (top tabs at ≤ 700 px), footer Reset to owner defaults / Cancel / Save; the inputs of the engineer's list move there; "Borderline" items stay on their tab and also show in the window. Detailing standards is a steel-only group: not here.
@@ -10362,3 +10552,30 @@ None.
 - **Decisions (pending engineer review):**
   - PSAD-G1. The cost model's terms and every default value are placeholders for the engineer to set (no price source used); mild steel (stirrups, the release steel) and forms are not priced.
   - PSAD-G2. Least cost searches every section of the family (run time: about the time of every section) and ranks sections and counts by cost; the strand pattern within a section is the search's own (fewest strands first), not re-ranked by cost.
+
+## 2026-11-30 — PR #1753: claude/report-pdf-proto (PDFX) — Report: "Save PDF" in Print report's place; "Add bookmarks to a saved PDF…" removed   [display only]
+- **Request (engineer, 2026-11-30):** after reviewing the app-built PDF sample in Bluebeam: replace Print report with "Save PDF" in Steel Bridge and PS Bridge, and remove the two-step bookmarks button.
+- **Where:** `apps/ps-bridge/index.html`, shared-script list: `'../../shared/pdf-bookmarks.js', // PDFBM …` → `'../../shared/report-pdf.js', // PDFX …`. `apps/ps-bridge/ui/report.js` `render`: the mount options get `print: false` (`… stick: tb ? tb.offsetHeight : 0, spy: true, print: false,`); `if (window.SharedPdfBookmarks) window.SharedPdfBookmarks.attach(box);` → `if (window.SharedReportPdf) window.SharedReportPdf.attach(box, S.M, { file: \`${(ctx.P.project || {}).name || 'ps-bridge'}-report\` });`. `tests/engine/psbridge-model.test.mjs`: the expected script list has `../../shared/report-pdf.js` in place of `pdf-bookmarks.js`.
+  - Before: Print report and "Add bookmarks to a saved PDF…" in the Report bar. After: "Save PDF" (primary, the bar's last button) writes `<project>-report.pdf`; progress and errors in the sticky bar. Ctrl+P still prints the report.
+- **Saved data (§5):** none. **Governing provision:** none (display only; no value computed or changed).
+- **Check case:** built-in project 141 pages, 1.5 MB, about 5 s, 30 sections / 212 bookmarks; recorded design `tests/projects/ps/owner_MassDOT_cont.json` (imported with "From the old app"): see the PR; every number of the report's text and figures in the PDF text (0 missing). Smokes: `tests/smoke/report-pdf.mjs --app ps`; the PS report smokes now print through `SharedReport.printLive()` (`ps-bridge-report-governing`, `-report-review`, `-skeleton`, `-types`).
+- **Other copies:** none. **Open items:** none.
+
+## 2026-11-30 — PR: claude/ps-types-smoke-settings (TYS-T) — smoke ps-bridge-types: "DC2 and DW per girder" set in the Settings window (moved there by SET, #1734)   [tests only; no app file changed]
+- **Cause:** `tests/smoke/ps-bridge-types.mjs` part 3a-3 timed out at `selectOption('#i_xs\\.dl\\.mode', 'entered')`: SET (#1734) lists `xs.dl.mode` in Settings › Superimposed dead load › "Sharing dead load between girders" as a **moved** input (no borderline flag; the PR's "Moved" list, not "Borderline (both places)"), so its row is hidden on the Cross-section tab (`pss-hide`) and the select is not visible. The app is as designed; the smoke was not updated by #1734.
+- **Where:** `tests/smoke/ps-bridge-types.mjs`, part 3a-3, anchor `/* SET (#1734): "DC2 and DW per girder" (xs.dl.mode) moved`.
+  - Before: `await p.click('#inTabs [data-itab="xsec"]'); await p.selectOption('#i_xs\\.dl\\.mode', 'entered'); …` and later `await p.selectOption('#i_xs\\.dl\\.mode', 'distributed'); await p.waitForTimeout(200);`
+  - After: `const dlMode = '#psSet [data-path="xs.dl.mode"]';` `await p.click('#inTabs [data-itab="xsec"]'); await p.click('#psGear'); await p.click('[data-pssg="sdl"]'); await p.selectOption(dlMode, 'entered'); …` and later `await p.selectOption(dlMode, 'distributed'); await p.waitForTimeout(200); await p.click('#psSetSave'); await p.waitForTimeout(200);` (the window's copy hands the value to the original input, as ps-bridge-pl / ps-bridge-lldfopt do).
+- **Assertions:** all kept, unchanged (entered: DC2 0.300; then distributed and the negative left-barrier weight error on the Cross-section tab).
+- **Saved data (§5):** none. **Governing provision:** none (test only; no formula, factor, unit or reference).
+- **Check case:** `node tests/smoke/ps-bridge-types.mjs`: before, TimeoutError at the select (element is not visible); after, 106 checks, 0 failed (three runs). Also passing: ps-bridge-settings, -gsub, -handoffs, -lldfopt, -pl, -skeleton, -tables, -undo; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-12-01 — PR: claude/ps-settings-camtol (HCT-S) — the camber tolerance in the Settings window (display only)
+- **Request (engineer, 2026-11-26, with #1739):** "camber tolerance: YES, as a Settings input". #1739 (merged 2026-12-01) drew `base.opt.camTol` on the Cross-section tab, card Deck and haunch, and left it for the Settings window.
+- **Where:** `apps/ps-bridge/ui/settings.js`, the registry, after anchor `add('comp', 'Section properties', 'xsec', [{ k: 'base.beffAuto'`.
+  - Before: no entry for `base.opt.camTol`.
+  - After: `add('comp', 'Camber and haunch', 'xsec', [{ k: 'base.opt.camTol', l: 'Camber tolerance (± % of the predicted camber)' }]);` — group Composite section, card "Camber and haunch". Like `base.beffAuto` and `base.haunchInProps` (the same tab, base.* paths, per girder type through the app's type overrides), the input moves to the window and its Cross-section row is hidden with the "In Settings › Composite section" line.
+- **Saved data (§5):** none (the same path `base.opt.camTol`; no key added). **Governing provision:** none changed (display; the input and its use are #1739's).
+- **Check case:** smokes ps-bridge-settings, ps-bridge-camtol (the card's values with p = 10 % unchanged: 2.00 / 5.30, 1.63 / 5.68, 2.37 / 4.93 in), ps-bridge-types; `node tests/check-syntax.mjs`.
+- **Other copies:** none. **Open items:** none.
