@@ -1,0 +1,141 @@
+# Tests on GitHub's runners (CI only; adds nothing to the tools, which still run by double-click from file://).
+# Engine tests (tests/engine/*.test.mjs) and browser smokes (tests/smoke/*.mjs) split into shards that run in parallel;
+# "all green" is the one check that says pass / fail. Shards: .github/ci/shards.mjs (balanced by .github/ci/timings.json).
+name: tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  # a PR: newer pushes cancel the older run; main and manual runs: each run on its own (never replaced)
+  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+  PLAYWRIGHT_VERSION: '1.63.0'
+  # 6 + 13 shards + check-syntax = 20 jobs, the free plan's limit of jobs at once: every shard starts at once (more shards queue,
+  # and the longest smoke, about 18 min, then starts late). Shard times: .github/ci/timings.json
+  ENGINE_SHARDS: '6'
+  SMOKE_SHARDS: '13'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      engine: ${{ steps.p.outputs.engine }}
+      smoke: ${{ steps.p.outputs.smoke }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: p
+        run: |
+          echo "engine=$(node .github/ci/shards.mjs engine $ENGINE_SHARDS)" >> "$GITHUB_OUTPUT"
+          echo "smoke=$(node .github/ci/shards.mjs smoke $SMOKE_SHARDS)" >> "$GITHUB_OUTPUT"
+
+  check-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node tests/check-syntax.mjs
+
+  engine:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.engine) }}
+    name: engine ${{ matrix.shard.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # some tests read pinned commits (git show <sha>:<file>) and origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: node tests/engine/run.mjs <shard files> tex.test.mjs
+        env:
+          FILES: ${{ matrix.shard.files }}
+        run: |
+          # tex.test.mjs checks the worked steps the other files of the same process record: it runs in every shard, and its one
+          # "no steps recorded" failure is not counted in a shard that records none (as scratchpad suite.sh does)
+          set +e
+          node tests/engine/run.mjs $FILES tex.test.mjs 2>&1 | tee engine.log
+          e=${PIPESTATUS[0]}; last=$(tail -n1 engine.log)
+          if [ $e -eq 0 ] && echo "$last" | grep -qE 'file\(s\), [0-9]+ passed, 0 failed'; then r=OK
+          elif echo "$last" | grep -qE 'file\(s\), [0-9]+ passed, 1 failed' && grep -q 'no steps recorded' engine.log; then r=OK; last="$last (tex: no steps in this shard, not counted)"
+          else r=BAD; fi
+          echo "### engine shard ${{ matrix.shard.id }}: $r" >> "$GITHUB_STEP_SUMMARY"
+          echo "exit $e, $last" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^  FAIL ' engine.log | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+          [ $r = OK ]
+
+  smokes:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.smoke) }}
+    name: smokes ${{ matrix.shard.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # smokes compare against origin/main or a pinned commit (tests/lib.mjs resolveFile)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Playwright ${{ env.PLAYWRIGHT_VERSION }} (installed in the job only; the repository has no package.json) and Chromium
+        run: |
+          npm i -g playwright@$PLAYWRIGHT_VERSION
+          playwright install --with-deps --no-shell chromium
+          # the full Chromium in new headless mode, as in the Claude Code container (tests/lib.mjs: PW_CHROMIUM, else /opt/pw-browsers/chromium)
+          echo "PW_CHROMIUM=$(node -e "console.log(require('$(npm root -g)/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
+          sudo apt-get install -y --no-install-recommends poppler-utils   # pdfinfo, pdftocairo, pdftotext (print / PDF smokes)
+      - name: node tests/smoke/<each file of the shard>
+        env:
+          FILES: ${{ matrix.shard.files }}
+        run: |
+          set +e
+          bad=0; : > smoke-summary.txt
+          for f in $FILES; do
+            t0=$(date +%s)
+            echo "::group::$f"
+            timeout 1500 node "tests/smoke/$f" 2>&1; e=$?
+            echo "::endgroup::"
+            dt=$(( $(date +%s) - t0 ))
+            if [ $e -eq 0 ]; then r=OK; else r=BAD; bad=$((bad + 1)); echo "::error title=smoke failed::$f exit $e"; fi
+            echo "$r $f exit $e ${dt}s" | tee -a smoke-summary.txt
+          done
+          { echo "### smokes shard ${{ matrix.shard.id }}: $bad failed"; echo '```'; cat smoke-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $bad -eq 0 ]
+
+  all-green:
+    name: all green
+    if: always()
+    needs: [plan, check-syntax, engine, smokes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=JSON.parse(s);let ok=true;for(const[k,v] of Object.entries(n)){console.log(k+": "+v.result);if(v.result!=="success")ok=false}process.exit(ok?0:1)})'
