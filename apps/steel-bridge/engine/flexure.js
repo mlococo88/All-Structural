@@ -422,7 +422,7 @@
       } else {
         out.push(ck({ id: 'GS5', key: 'duct', title: 'Ductility, D_p ≤ 0.42D_t', ref: `${ED} Eq. 6.10.7.3-1`, demand: r.Dp, capacity: 0.42 * r.Dt, unit: 'in', step: 'fx.duct.ok' }));
         if (r.compact) { const dem = Math.abs(r.Mu) + r.fl * r.Sxt / 3 / 12;
-          out.push(ck({ id: 'GS6', key: 'mn', title: 'Compact section, M_u + f_ℓS_xt/3 ≤ φ_fM_n', ref: `${ED} Eq. 6.10.7.1.1-2, 6.10.7.1.2`, demand: dem, capacity: r.Mn, unit: 'kip-ft', step: 'fx.mn.ok' })); }
+          out.push(ck({ id: 'GS6', key: 'mn', title: 'Compact section, M_u + f_ℓS_xt/3 ≤ φ_fM_n', ref: `${ED} Eq. 6.10.7.1.1-1, 6.10.7.1.2`, demand: dem, capacity: r.Mn, unit: 'kip-ft', step: 'fx.mn.ok' })); }
         else { const fc = Math.max(r.cF.f, 0), ft = Math.max(r.tF.f, 0) + r.fl / 3, capT = r.Rh * Fyb;
           out.push(ck({ id: 'GS6', key: 'ncC', title: 'Noncompact, compression flange, f_bu ≤ φ_fF_nc', ref: `${ED} Eq. 6.10.7.2.1-1, 6.10.7.2.2`, demand: fc, capacity: r.FncP, unit: 'ksi', step: 'fx.ncC.ok' }));
           out.push(ck({ id: 'GS6', key: 'ncT', title: 'Noncompact, tension flange, f_bu + f_ℓ/3 ≤ φ_fR_hF_yt', ref: `${ED} Eq. 6.10.7.2.1-2`, demand: ft, capacity: capT, unit: 'ksi', step: 'fx.ncT.ok' })); }
@@ -531,7 +531,7 @@
           if (r.cont) w.add({ id: 'cap13', label: 'Continuous span limit', sym: '1.3R_{h}M_{y}', eq: '', sub: `1.3(${n3(r.Rh)})(${n2(r.My)})`, value: r.cap13, unit: 'kip-ft', d: 1, ref: `${ED} Eq. 6.10.7.1.2-3` });
           w.add({ id: 'Sxt', label: 'Elastic section modulus to the tension flange', sym: 'S_{xt}', eq: '\\frac{M_{yt}}{F_{yt}}', sub: `\\frac{${n2(r.yB.My)}(12)}{${n2(Fyb)}}`, value: r.Sxt, unit: 'in^{3}', d: 0, ref: `${ED} Art. 6.10.7.1.1` });
           const dem = Math.abs(r.Mu) + r.fl * r.Sxt / 3 / 12;
-          w.add({ id: 'mn.ok', label: 'Strength I, compact positive flexure', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}M_{n}', sub: `${n2(Math.abs(r.Mu))} + \\frac{1}{3}(${n2(r.fl)})\\frac{${g0(r.Sxt)}}{12} = ${n2(dem)} \\le ${n2(r.Mn)}`, value: okv(dem, r.Mn), unit: '', ref: `${ED} Eq. 6.10.7.1.1-2`, ok: dem <= r.Mn + 1e-9 });
+          w.add({ id: 'mn.ok', label: 'Strength I, compact positive flexure', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}M_{n}', sub: `${n2(Math.abs(r.Mu))} + \\frac{1}{3}(${n2(r.fl)})\\frac{${g0(r.Sxt)}}{12} = ${n2(dem)} \\le ${n2(r.Mn)}`, value: okv(dem, r.Mn), unit: '', ref: `${ED} Eq. 6.10.7.1.1-1`, ok: dem <= r.Mn + 1e-9 });
         } else {
           const fc = Math.max(r.cF.f, 0), ft = Math.max(r.tF.f, 0) + r.fl / 3, capT = r.Rh * Fyb;
           w.add({ id: 'Fnc', label: 'Noncompact: compression-flange resistance (R_b = 1.0)', sym: 'F_{nc}', eq: 'R_{b}R_{h}F_{yc}', sub: `1.0(${n3(r.Rh)})(${n2(Fyt)})`, value: r.FncP, unit: 'ksi', d: 2, ref: `${ED} Eq. 6.10.7.2.2-1` });

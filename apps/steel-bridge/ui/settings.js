@@ -120,6 +120,7 @@
     { k: 'crossframes.conn.tg', pfx: 'Connection: ', l: 'Gusset thickness', w: 'with cross-frames', b: 'An office standard, but a deep or heavily skewed bridge may need more.' },
     { k: 'crossframes.fatCat', l: 'Member end fatigue detail category', w: 'with cross-frames' }]);
   add('det', 'Flange lateral bending from skew, f<sub>ℓ</sub> (C6.10.1)', 'framing', [
+    { k: 'framing.flSkOn', l: 'Flange lateral bending from skew (C6.10.1 estimate)' },   // SKOFF (2026-12-01): on (default) / off
     { k: 'framing.flSkI', l: 'f<sub>ℓ</sub>, interior girders' }, { k: 'framing.flSkE', l: 'f<sub>ℓ</sub>, exterior girders near the supports' },
     { k: 'framing.flSkE2', l: 'f<sub>ℓ</sub>, exterior girders over the whole span' }, { k: 'framing.flSkG', l: 'Load factor on f<sub>ℓ</sub>' }]);
   const tyLab = (side, k) => { const n = document.querySelector(`#inPanes [data-path="stiffeners.${side}.types.${k}.name"]`); return `${side === 'bearing' ? 'Bearing' : 'Transverse'} type ${k}${n && n.value ? ' (' + n.value + ')' : ''}: `; };

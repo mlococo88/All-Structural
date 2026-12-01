@@ -157,7 +157,13 @@ Loaded by: see `shared/README.md`. Tests: `node tests/engine/run.mjs list-input`
 - **Governing provision:** none (test only; no formula, factor, unit, reference or saved data changed; the calculation change is #1731's, see fixlog/steel-bridge.md BEFF).
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` on #1731's branch: default and custom "results, page text and saved data identical" (hashes aa14529a0d16 = aa14529a0d16, 280b832d016d = 280b832d016d), saved text and console errors ok. A debug run showed both types' `beffOv` true after the clicks on #1731's side and absent on the base.
 - **Open items:** none.
-## 2026-12-01 — PR #1758 (claude/owner-geometry-warn) — RLI4: sbridge part, two new input labels taken out of the input-panel readout (tests only)
+
+## 2026-12-01 — PR: steel-skew-fl-setting (PR #1792) (RLI4) — tests/smoke/list-input.mjs, the sbridge part: the new SKOFF setting's label taken out of the input-panel readout (test only)
+- **Why:** #1792 adds the Settings entry "Flange lateral bending from skew (C6.10.1 estimate)" (`framing.flSkOn`, drawn on the Framing & bracing tab and moved to Settings). The input-panel text of every tab read (layout, xsec, loads, fs, spl) gained that label twice: in the "In Settings › Detailing standards: …" line (followed by "; ") and as the hidden row's own label. CI failed `list-input.mjs` sbridge, default aa14529a0d16 → e27729b61ba5, custom 280b832d016d → b9412747814a.
+- **Checked:** raw readouts A (base 6a11c8e3) vs B (--out), both cases: the only differences are those label strings in `.inputs.*`; the saved project (`stored`), the saved text, the Section properties, Loads & LLDF and Analysis output text are identical. No result, input value or saved-data field differs.
+- **Change (`TOOLS.sbridge.read`, anchor `return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')`):** after it, `.replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')` (that label only; absent at BASE). `base` and `BASE` unchanged.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default aa14529a0d16 / aa14529a0d16, custom 280b832d016d / 280b832d016d, saved text equal, 0 console errors.
+## 2026-12-01 — PR #1758 (claude/owner-geometry-warn) — RLI5: sbridge part, two new input labels taken out of the input-panel readout (tests only)
 `tests/smoke/list-input.mjs` TOOLS.sbridge `read()`: the input-panel text drops the two labels "Sidewalk curb width (owner width checks)" and
 "Approach curb reveal (CTDOT curb check)" (the owner geometry settings xs.sidewalks.curbW / curbH, OGW). Checked with `--a origin/main --out`:
 the only differences of both cases were those two labels on the layout, xsec, loads, fs and spl input panels; the saved project, the saved
