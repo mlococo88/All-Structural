@@ -312,7 +312,7 @@
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !h0 },
       girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
-        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: (d.rebar.top.A || 0) + (d.rebar.bot.A || 0) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
+        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: ((P.xs || {}).skews || []).slice(), max: Math.max(0, ...((P.xs || {}).skews || []).map(Math.abs)) }, details: {} } };
     const gFI = (v => v > 0 ? v : 1.75)(+((P.fatigue || {}).gam || {}).fI);   // FONE (2026-11-01): pitch sizing with the Fatigue I γ of the inputs (was 1.75)
     const dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => g.segments.find(s => x >= s.x0 - 1e-9 && x < s.x1) || g.segments[g.segments.length - 1];
@@ -404,7 +404,7 @@
          (2026-10-31, Auto design PR 2): L_b = frames.Lb even where frames.at was entered (AASHTO LRFD 10th Ed. 6.10.8.2.3, 6.10.1.6) */
       const frIn = (((P.stiffeners || {}).layout || {}).frames) || {}, brNo = !Fr && Array.isArray(frIn.at) && frIn.at.length ? [...new Set([...R.sup, ...frIn.at.map(Number)])].sort((a, b) => a - b) : null;
       // flexure (GS5–GS13) at every station, on this analysis (the Fatigue tab's GS17 path, the project's deck and materials)
-      const d = FX().fromPayload(pl, { owner: own.owner, rebar: P.deck.rebar, lf: OW().loadFactors(own.owner, own.eta, (P.xs || {}).nb),   // lf: owner η, m (sb-ped-owner PR, as the Flexure tab)
+      const d = FX().fromPayload(pl, { owner: own.owner, rebar: window.SBDModel.deckRebar(P), lf: OW().loadFactors(own.owner, own.eta, (P.xs || {}).nb),   // lf: owner η, m (sb-ped-owner PR, as the Flexure tab)
         ...(Fr ? { braces: Fr.braces, lenOf: Fr.lenOf } : brNo ? { braces: brNo } : {}) }), m = P.materials, G = MD().GRADES;
       const nr = SEC().modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
       Object.assign(d.prj, { n: nr.n, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }, rebarInPositive: !!P.deck.rebarInPositiveMp });

@@ -315,7 +315,7 @@
     const own = window.SBDOwners && P.ownerRules ? window.SBDOwners.loadFactors(P.ownerRules.owner, P.ownerRules.eta, (P.xs || {}).nb) : null;
     const h0 = typeof S.haunchInStiffness === 'boolean' ? !S.haunchInStiffness : !!(own && own.h0);   // OWN8: haunch 0 in the composite stiffness
     const MD = window.SBDModel, bOf = (q, j) => (MD && MD.beffOf ? MD.beffOf(P, q, j) : q.beff);   // BEFF (2026-11-25): b_eff of the type on a line (calculated, or the override)
-    const deckS = { ts: d.ts, haunch: h0 ? 0 : d.haunch, beff: bOf(g), rebar: d.rebar };
+    const deckS = { ts: d.ts, haunch: h0 ? 0 : d.haunch, beff: bOf(g), rebar: MD.deckRebar(P) };   // SBLB (2026-12-01): the longitudinal bars, A_r on this b_eff (sections.js rebarIn)
     const segs = g.segments.map(s => { const p = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, st = SEC().steelCore(p);
       const c3 = comp ? SEC().composite(p, deckS, n, 3) : null, cn = comp ? SEC().composite(p, deckS, n, 1) : null, cr = SEC().withRebar(p, deckS);
       const Wr = window.SBDRolled ? window.SBDRolled.plf(s) : null;   // ROLL: the tabulated weight of a rolled segment (lb/ft); a plate segment has no Wr / shape field

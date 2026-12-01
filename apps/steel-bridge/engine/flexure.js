@@ -240,7 +240,7 @@
   /* ---------- one location ---------- */
   function location(L, prj, cache) {
     const S = SEC(), G = factors(prj.G), pos = L.region === 'pos', p = L.plates, mat = prj.mat, Fyt = mat.Fyt, Fyb = mat.Fyb, Fyw = mat.Fyw;
-    const dk = prj.deck, nc = dk.composite === false, ts = dk.ts, hh = dk.haunch, rb = nc ? {} : (dk.rebar || {}), Art = (rb.top && rb.top.A) || 0, Arb = (rb.bot && rb.bot.A) || 0, crt = (rb.top && rb.top.c) || 0, crb = (rb.bot && rb.bot.c) || 0;
+    const dk = prj.deck, nc = dk.composite === false, ts = dk.ts, hh = dk.haunch, rb = nc ? {} : S.rebarIn(dk.rebar, L.beff), Art = (rb.top && rb.top.A) || 0, Arb = (rb.bot && rb.bot.A) || 0, crt = (rb.top && rb.top.c) || 0, crb = (rb.bot && rb.bot.c) || 0;
     // the section card (engine/sections.js) depends only on the section, deck, materials and region: one per distinct section in a girder
     const ckey = cache && JSON.stringify([p.D, p.tw, p.topB, p.topT, p.botB, p.botT, L.beff, pos, nc]);
     // noncomposite: no c3/cn, no deck in M_p, no deck rebar (6.10.1.1.1a: the steel section alone)

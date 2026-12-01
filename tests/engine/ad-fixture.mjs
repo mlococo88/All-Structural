@@ -60,7 +60,7 @@ export function sbd2FromPL(P, rec, M) {
   const cl = num(P.suggest.cll) || 0;
   p.girders = [['G2', 'interior', Sx, 1], ['G1', 'exterior', Sx / 2 + oh, 0]].map(([id, pos, w, line]) => ({ id, label: id, position: pos, line, beff: +(12 * w).toFixed(4), segments: J(segs),
     loadsManual: { CL: +(cl * w / 1000).toFixed(5) } }));
-  const Ar = ar * 12 * Sx * ts; p.deck.rebar = { top: { A: +(Ar * 2 / 3).toFixed(3), c: 2.5 }, bot: { A: +(Ar / 3).toFixed(3), c: 1.75 } };
+  const Ar = ar * 12 * Sx * ts; p.deck.rebar = { top: { A: +(Ar * 2 / 3).toFixed(3), c: 2.5 }, bot: { A: +(Ar / 3).toFixed(3), c: 1.75 } }; delete p.deckDesign;   // SBLB: the old program's areas, as saved (legacy)
   const F = P.framing || {};
   p.framing = { ...M.defaultFraming(), spacing: num(F.spacing) || 25, spPier: F.spPier ?? '', pierLen: F.pierLen ?? '', orient: F.orient || 'auto', arrange: F.arrange || 'contiguous',
     supClear: num(F.supClear) || 3, stagMin: num(F.stagMin) || 4, spliceClear: num(P.limits.spliceClear) || 2, tol: num(P.limits.tol) || 0.5, splices: (G.splices || []).map(num) };

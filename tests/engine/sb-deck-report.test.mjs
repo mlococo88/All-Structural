@@ -18,6 +18,7 @@ const W = loadShared(...FILES), M = W.SBDModel, RB = W.SBDReportBuild, SM = W.SB
 const J = v => JSON.parse(JSON.stringify(v));
 
 const P0 = M.defaultProject(); P0.project.name = 'Made-up Creek Bridge';
+delete P0.deckDesign; P0.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } };   // SBLB (2026-12-01): the deck reinforcement as an area per girder (a project saved before), so that switching the deck design on (with no longitudinal bars) leaves the girder as it was
 const B0 = W.SBDReportData.compute(P0, 0, { src: 'analysis' }), M0 = RB.model(B0, { detail: 'gov' });
 const P1 = J(P0); P1.deckDesign = { on: true, sBot: 8 };
 const B1 = W.SBDReportData.compute(P1, 0, { src: 'analysis' }), M1 = RB.model(B1, { detail: 'gov' });

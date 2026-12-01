@@ -131,7 +131,7 @@
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !h0 },
       girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
-        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: (d.rebar.top.A || 0) + (d.rebar.bot.A || 0) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
+        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: ((P.xs || {}).skews || []).slice(), max: Math.max(0, ...((P.xs || {}).skews || []).map(Math.abs)) }, details: {} } };
     // studs: the project's zones (build() takes them over), or Preliminary sizing's auto zones and regions (studsOf, the same for custom rows)
     pl.girderDetail.details = studsOf(P, gi, stations, R.sup, R.spans, h0, R.cont);
@@ -187,7 +187,7 @@
     if (CU && Array.isArray(rows)) { const x0 = Math.min(...CU.xs), x1 = Math.max(...CU.xs); rows.splice(0, rows.length, ...rows.filter(r => +r.x >= x0 - 1e-6 && +r.x <= x1 + 1e-6)); }
     const faIn = { limit: F.limit, gam: { ...F.gam }, ADTT: F.ADTT, p: F.p, life: F.life, gW: m.steel.web, negSec: F.negSec, dist: { ...F.dist }, ev: F.ev && F.ev.on === 'yes' ? { ...F.ev, spans } : { on: 'no' },   // MBE 4th Ed. evaluation (2026-11-10): P.fatigue.ev, optional; spans for R_p's L
       ts: pl ? dk.ts : P.deck.ts, hh: pl ? dk.haunch : P.deck.haunch, beff: pl ? dk.beff : (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff), ...(prjN(pl) ? nPrj(m) : { fc: +pm.fc, wc: +pm.wc || 0.15, K1: 1, nRule: 'exact' }),   // F1: the project's n (w_c for E_c, K_1, rounding); a hand-off file's own
-      Ar: pl ? +dk.Ar || 0 : (P.deck.rebar.top.A || 0) + (P.deck.rebar.bot.A || 0), dr: pl ? dk.ts / 2 : P.deck.ts / 2, rows };
+      Ar: pl ? +dk.Ar || 0 : window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff), dr: pl ? dk.ts / 2 : P.deck.ts / 2, rows };
     const FR = FA.compute(faIn, { owner: own.owner, lf, dia: !!(window.SBDCrossframes && P.crossframes && window.SBDCrossframes.cfDiaOn(P.crossframes)) }), FC = FR.errors.length ? null : FA.checks(FR);
     // ---- GS17 (file only): every station GirderDetail checks
     let gs17 = null;

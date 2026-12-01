@@ -25,7 +25,7 @@ function secResult(P, gi, seg, region) {
   const g = P.girders[gi], s = g.segments[seg], G = M.GRADES, m = P.materials, d = P.deck, lf = OWN.loadFactors(P.ownerRules.owner, P.ownerRules.eta, P.xs.nb);
   const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
   const plates = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
-  const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: g.beff, rebar: d.rebar };
+  const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: g.beff, rebar: M.deckRebar(P) };   // SBLB: as index.html calc()
   const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
   return { g, s, nr, lf, c: SEC.card(plates, deck, mat, nr.n, { region, rebarInPositive: d.rebarInPositiveMp }) };
 }
