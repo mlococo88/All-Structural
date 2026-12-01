@@ -828,9 +828,15 @@ function computeEDM(loadsOverride){
   const upliftAW=(!isCirc()&&!isPlain())?DrA*GmA*Sf*Math.pow(planW/hri,2)*(thTransW/n):0;   // rectangular: transverse rotation about W (+0.005 with the AASHTO tolerance)
   R.methodA={GmA,GminA,sigGS,sigCap,upliftA,upliftAW,DrA};
   // M1 (2026-11-07): Method A applies to steel-reinforced bearings with S_i²/n < 22 [14.7.6.1]; C14.7.6.1: consider 20 for n ≥ 3 and 16 for circular
-  // or nearly square pads. Decision (pending engineer review): the commentary values are used (circular, or rectangular with max/min ≤ 1.1: 16; n ≥ 3: 20; else 22).
-  if(S.method==="A"&&!isPlain()){ const S2n=Sf*Sf/n, sq=!isCirc()&&Math.max(planL,planW)/Math.min(planL,planW)<=1.1, lim=(isCirc()||sq)?16:(n>=3?20:22);
-    R.appA={S2n,lim,sq,dc:S2n/lim,why:isCirc()?"circular":sq?"nearly square (L/W ≤ 1.1)":n>=3?"rectangular, n ≥ 3":"rectangular, n < 3"}; } else R.appA=null;
+  // or nearly square pads.
+  // EDM-S2N (2026-12-01, engineer: "Don't make it a hard limit"): the pass/fail is the specification limit S_i²/n < 22 [14.7.6.1]; the commentary
+  // values (16 circular or nearly square, max/min ≤ 1.1; 20 rectangular with n ≥ 3) are an advisory warning shown when S_i²/n reaches them
+  // (not a check, not in the verdict or the governing D/C). n in this check only: n_int + ½ for each exterior (cover) layer with c ≥ h_ri/2 [14.7.6.1];
+  // the app has one cover thickness c for the top and bottom covers. n of every other check is unchanged (the interior layer count).
+  if(S.method==="A"&&!isPlain()){ const cv=+g.cover, half=hri/2, cq=(cv>0&&cv>=half-1e-9), nA=n+(cq?1:0), S2n=Sf*Sf/nA, lim=22,
+      sq=!isCirc()&&Math.max(planL,planW)/Math.min(planL,planW)<=1.1, adv=(isCirc()||sq)?16:(nA>=3?20:22), advOn=adv<lim&&S2n>=adv;
+    R.appA={S2n,lim,sq,dc:S2n/lim,nInt:n,nA,cover:cv,half,cq,adv,advOn,advR:S2n/adv,
+      why:isCirc()?"circular":sq?"nearly square (L/W ≤ 1.1)":nA>=3?"rectangular, n ≥ 3":"rectangular, n < 3"}; } else R.appA=null;
   // cover layer ≤ max(0.7 h_ri, 5/16 in.) [14.7.5.1 / 14.7.6.1, 10th Ed.]; horizontal force H_bu = G A Δu / h_rt [14.6.3.1] (report only)
   R.coverMax=Math.max(0.7*hri,5/16);
   R.coverDC=isPlain()?null:(+g.cover)/R.coverMax;
@@ -905,7 +911,7 @@ function computeEDM(loadsOverride){
     add("sigA","Compressive stress [14.7.6.3.2]",sigTL/Math.min(sigGS,sigCap),"σs ≤ min(1.25GS, cap)");
     add("shearA","Shear deformation [14.7.6.3.4]",(2*(+L.deltaS))/hrt,"hrt ≥ 2Δs");
     // M1 (2026-11-07): Method A applicability for a steel-reinforced bearing, S_i²/n below the limit [14.7.6.1; C14.7.6.1]
-    { const ap=R.appA; dash.push({id:"appA",name:"Method A applicability S²/n < "+fmt(ap.lim,0)+" [14.7.6.1]",dc:ap.dc,pass:ap.dc<1,ref:"S²/n < "+fmt(ap.lim,0)}); }
+    { const ap=R.appA; dash.push({id:"appA",name:"Method A applicability S²/n < "+fmt(ap.lim,0)+" [14.7.6.1]",dc:ap.dc,pass:ap.dc<1,ref:"S²/n < "+fmt(ap.lim,0)}); }   // EDM-S2N: lim = 22
     // M1: the pre-2009 no-liftoff ("uplift") check is no longer an AASHTO requirement [C14.7.6.3.5a; MassDOT §3.5.7.3]: informational, no pass/fail
     dash.push({id:"rotA",name:"Compression–rotation, pre-2009 no-liftoff (informational, σ_up/σ_s = "+fmt(upliftA/sigTL)+") [C14.7.6.3.5a]",dc:null,pass:null,ref:"info"});
     if(!isCirc()) dash.push({id:"rotAW",name:"Compression–rotation, transverse, pre-2009 no-liftoff (informational, σ_up/σ_s = "+fmt(upliftAW/sigTL)+") [C14.7.6.3.5a]",dc:null,pass:null,ref:"info"});
@@ -949,6 +955,8 @@ function computeEDM(loadsOverride){
     if(S.method==="B"&&!isPlain()) warn("CTDOT: Method A is the preferred design method for steel-laminated bearings; Method B where constraints limit Method A [CTDOT BRSDM Vol. 2 §14.7.5, §14.7.6.1].");
     if(!isPlain()) warn("CTDOT: virgin neoprene only (no natural rubber) [BRSDM Vol. 2 §14.7.5.2]; elastomeric bearings unattached to the substructure, anchor bolts outside the bearing [§14.8.3.1].");
   }
+  // EDM-S2N (2026-12-01): the C14.7.6.1 commentary value, advisory only (no pass/fail, not in the verdict or the governing D/C)
+  if(R.appA&&R.appA.advOn) warn("Advisory, C14.7.6.1 commentary guidance (not a pass/fail check): S<sub>i</sub>²/n = "+fmt(R.appA.S2n,2)+" ≥ "+fmt(R.appA.adv,0)+", the value the commentary suggests considering here ("+R.appA.why+"; ratio "+fmt(R.appA.advR)+"). The check is the specification limit S<sub>i</sub>²/n &lt; 22 [Art. 14.7.6.1]: "+(R.appA.dc<1?"satisfied":"not satisfied, design by Method B")+" (D/C "+fmt(R.appA.dc)+").");
   if(S.method==="A"&&!isPlain()&&thTrans>0) warn("Method A applies to steel-reinforced bearings whose primary rotation is about the horizontal axis perpendicular to the beam centreline [14.7.6.1]; a transverse rotation θ<sub>t</sub> = "+fmt(thTrans,4)+" rad is entered — confirm it is secondary, or use Method B.");   // M1
   // input ranges from the VALID table: outside the hard range (incl. blank = 0) → error, outside the typical range → advisory
   let nInErr=0;
@@ -1260,10 +1268,30 @@ function deflEq(R){ const d=R.defl, mBd=S.method==="B"&&!isPlain(), pep=isPlain(
 function infoLine(txt,ref,key){ return `<div class="checkline"${key?` data-chk="${key}"`:""}><span class="verdict" style="background:#888">INFO</span><span style="flex:1">${txt} <span class="eqref">[${ref}]</span></span></div>`; }
 /* M1: Method A applicability S_i²/n, worked */
 function appAEq(R){ const a=R.appA; if(!a) return "";
-  return eqB("Method A applicability","AASHTO 14.7.6.1 / C14.7.6.1",[`\\dfrac{S_i^2}{n} = \\dfrac{${fmtT(R.S,3)}^2}{${fmtT(R.n,0)}} = ${fmtT(a.S2n,2)} \\; ${a.dc<1?"<":"\\ge"} \\; ${fmtT(a.lim,0)}`],
-    edmNL("Method A applies to steel-reinforced bearings with S<sub>i</sub>²/n &lt; 22 [14.7.6.1].",[["Commentary:","suggests 20 when n ≥ 3 and 16 for circular or nearly square pads [C14.7.6.1]."],
-      ["Limit used:",`${fmt(a.lim,0)} (${a.why}).`],["Basis:","the commentary values are used, lower (more conservative) than the 22 of the article; a rectangular pad counts as nearly square when its longer side is at most 1.1 times its shorter side."],["When this fails:","design by Method B."]]),"appA")
-  +`<div class="checkline" data-chk="appA"><span class="verdict ${a.dc<1?"ok":"bad"}">${a.dc<1?"PASS":"FAIL"}</span><span style="flex:1">Method A applicability S²/n &lt; ${fmt(a.lim,0)} — D/C = <b>${fmt(a.dc)}</b> <span class="eqref">[14.7.6.1]</span></span></div>`; }
+  // EDM-S2N (2026-12-01): every step worked (engineer, §6): S_i [14.7.5.1], S_i², n with each cover against h_ri/2 [14.7.6.1], S_i²/n vs 22 [14.7.6.1],
+  // the C14.7.6.1 commentary value chosen (nearly-square test with its numbers), its ratio; the commentary value is advisory only
+  const g=S.geom, circ=isCirc(), q=a.cq?"\\ge":"<", qt=a.cq?"\\text{qualifies}":"\\text{does not qualify}";
+  const L=[
+    circ?`\\text{[14.7.5.1]}\\quad S_i = \\dfrac{D}{4\\,h_{ri}} = \\dfrac{${fmtT(+g.D)}}{4(${fmtT(R.hri,3)})} = ${fmtT(R.S,3)}`
+        :`\\text{[14.7.5.1]}\\quad S_i = \\dfrac{L\\,W}{2\\,h_{ri}(L+W)} = \\dfrac{(${fmtT(+g.L)})(${fmtT(+g.W)})}{2(${fmtT(R.hri,3)})(${fmtT(+g.L)}+${fmtT(+g.W)})} = ${fmtT(R.S,3)}`,
+    `S_i^2 = ${fmtT(R.S,3)}^2 = ${fmtT(R.S*R.S,2)}`,
+    `n_{int} = ${fmtT(a.nInt,0)} \\quad (\\text{interior layers, bonded on both faces})`,
+    `\\text{top cover: } c = ${fmtT(a.cover,3)} \\; ${q} \\; \\dfrac{h_{ri}}{2} = \\dfrac{${fmtT(R.hri,3)}}{2} = ${fmtT(a.half,3)}\\ \\text{in} \\Rightarrow ${qt}`,
+    `\\text{bottom cover: } c = ${fmtT(a.cover,3)} \\; ${q} \\; ${fmtT(a.half,3)}\\ \\text{in} \\Rightarrow ${qt}`,
+    `\\text{[14.7.6.1]}\\quad n = n_{int} + \\tfrac{1}{2}\\,N_{cov} = ${fmtT(a.nInt,0)} + ${a.cq?"0.5 + 0.5":"0"} = ${fmtT(a.nA,1)}`,
+    `\\text{[14.7.6.1]}\\quad \\dfrac{S_i^2}{n} = \\dfrac{${fmtT(R.S*R.S,2)}}{${fmtT(a.nA,1)}} = ${fmtT(a.S2n,2)} \\; ${a.dc<1?"<":"\\ge"} \\; ${fmtT(a.lim,0)}, \\quad \\dfrac{S_i^2/n}{22} = \\dfrac{${fmtT(a.S2n,2)}}{22} = ${fmtT(a.dc,3)} \\Rightarrow \\text{${a.dc<1?"PASS":"FAIL"}}`,
+    circ?`\\text{[C14.7.6.1] commentary value: circular} \\Rightarrow 16`
+        :`\\text{[C14.7.6.1] nearly square? } \\dfrac{\\max(L,W)}{\\min(L,W)} = \\dfrac{${fmtT(Math.max(+g.L,+g.W))}}{${fmtT(Math.min(+g.L,+g.W))}} = ${fmtT(Math.max(+g.L,+g.W)/Math.min(+g.L,+g.W),3)} \\; ${a.sq?"\\le":">"} \\; 1.1 \\Rightarrow ${a.sq?"\\text{nearly square: } 16":a.nA>=3?"\\text{rectangular, } n = "+fmtT(a.nA,1)+" \\ge 3\\text{: } 20":"\\text{rectangular, } n < 3\\text{: none (22, the limit itself)}"}`];
+  if(a.adv<a.lim) L.push(`\\text{[C14.7.6.1] advisory only: } \\dfrac{S_i^2/n}{${fmtT(a.adv,0)}} = \\dfrac{${fmtT(a.S2n,2)}}{${fmtT(a.adv,0)}} = ${fmtT(a.advR,3)} \\Rightarrow \\text{${a.advOn?"advisory shown":"no advisory"}}`);
+  return eqB("Method A applicability","AASHTO 14.7.5.1 / 14.7.6.1 / C14.7.6.1",L,
+    edmNL("Method A applies to steel-reinforced bearings with S<sub>i</sub>²/n &lt; 22 [14.7.6.1]; this is the pass/fail check.",[
+      ["S<sub>i</sub>:",`the shape factor of an internal layer [14.7.5.1], also worked on the Geometry tab. Plain pads have no S<sub>i</sub>²/n applicability check in this app (14.7.6.1 limits S<sub>i</sub>²/n for steel-reinforced bearings only).${edmWorkedIn([["o-geom","S"]])}`],
+      ["n:",`the number of interior layers n<sub>int</sub> = ${fmt(a.nInt,0)}, increased by ½ for each exterior (cover) layer at least half as thick as an interior layer [14.7.6.1]; the app has one cover thickness for the top and bottom covers. This n is used in this check only; the other checks use n<sub>int</sub>.`],
+      ["Commentary (advisory):",`C14.7.6.1 suggests considering 16 for circular or nearly square pads (this app: longer side at most 1.1 times the shorter) and 20 for rectangular pads with n ≥ 3; otherwise none. It is guidance, not a pass/fail check: it does not enter the verdict or the governing D/C; a warning is shown when S<sub>i</sub>²/n reaches it.`],
+      ["When this fails:","design by Method B."]]),"appA")
+  +`<div class="checkline" data-chk="appA"><span class="verdict ${a.dc<1?"ok":"bad"}">${a.dc<1?"PASS":"FAIL"}</span><span style="flex:1">Method A applicability S²/n &lt; ${fmt(a.lim,0)} — D/C = <b>${fmt(a.dc)}</b> <span class="eqref">[14.7.6.1]</span></span></div>`
+  +(a.adv<a.lim?(a.advOn?`<div class="checkline" data-chk="appA"><span class="verdict" style="background:var(--amber)">ADVISORY</span><span style="flex:1">C14.7.6.1 commentary value ${fmt(a.adv,0)} (${a.why}): S<sub>i</sub>²/n = ${fmt(a.S2n,2)} ≥ ${fmt(a.adv,0)}, ratio <b>${fmt(a.advR)}</b> — advisory only, not a pass/fail check <span class="eqref">[C14.7.6.1]</span></span></div>`
+      :infoLine(`C14.7.6.1 commentary value ${fmt(a.adv,0)} (${a.why}): S<sub>i</sub>²/n = ${fmt(a.S2n,2)} &lt; ${fmt(a.adv,0)}, ratio ${fmt(a.advR)} — no advisory (advisory only)`,"C14.7.6.1","appA")):""); }
 /* EDOW (engineer 2026-12-01): the note states MassDOT's Part II limits (a note, not a check); owner-aware */
 const EDM_COVER_MD="The AASHTO limit is the check. MassDOT (note only, not checked here): its Part II elastomeric bearing drawings (e.g. Dwg. 14.1.3, note 6) set the cover (external) layer at least 0.25 in and not thicker than 70 % of an internal layer, and internal layers at least 0.375 in; Part I §3.5.7 sets no further cover limit.";
 const EDM_COVER_AA="The AASHTO limit is the check [14.7.5.1 / 14.7.6.1].";
@@ -1768,10 +1796,22 @@ function edrModel(){
       dcStep(w,"sigA","Compressive stress","\\frac{\\sigma_{s}}{\\min(\\sigma_{GS},\\,\\sigma_{cap})}","\\frac{"+edrN(R.sigTL,3)+"}{\\min("+edrN(ma.sigGS,3)+",\\,"+edrN(ma.sigCap)+")}",EDR_AA+"Art. 14.7.6.3.2");
       w=topic(T,"shear","Shear deformation",EDR_AA+"Art. 14.7.6.3.4");
       dcStep(w,"shearA","Shear deformation: h_rt ≥ 2Δ_s","\\frac{2\\,\\Delta_{s}}{h_{rt}}","\\frac{2\\cdot "+edrN(+L.deltaS,3)+"}{"+edrN(R.hrt,3)+"}",EDR_AA+"Art. 14.7.6.3.4");
-      if(R.appA){ const ap=R.appA; SUB="Method A applicability"; w=topic(T,"appA","Method A applicability",EDR_AA+"Art. 14.7.6.1 / C14.7.6.1");   /* M1 */
-        w.add({id:"s2n",label:"S_i²/n",sym:"\\frac{S_{i}^{2}}{n}",eq:"",sub:"\\frac{"+edrN(R.S,3)+"^{2}}{"+R.n+"}",value:ap.S2n,unit:"",d:2,
-          note:"the commentary values of C14.7.6.1 are used (more conservative than the 22 of Art. 14.7.6.1); a rectangular pad counts as nearly square when its longer side is at most 1.1 times its shorter side; when this fails, design by Method B"});   /* EDASM (2026-11-10) */
-        dcStep(w,"appA","Method A applicability: S_i²/n < "+edrN(ap.lim,0)+" ("+ap.why+"; 22 in Art. 14.7.6.1, 20 / 16 per C14.7.6.1; the commentary values are used)","\\frac{S_{i}^{2}/n}{"+edrN(ap.lim,0)+"}","\\frac{"+edrN(ap.S2n,2)+"}{"+edrN(ap.lim,0)+"}",EDR_AA+"Art. 14.7.6.1"); }
+      if(R.appA){ const ap=R.appA; SUB="Method A applicability"; w=topic(T,"appA","Method A applicability",EDR_AA+"Art. 14.7.6.1 / C14.7.6.1");   /* M1; EDM-S2N (2026-12-01) */
+        const gg=S.geom, rl=!circ?Math.max(+gg.L,+gg.W)/Math.min(+gg.L,+gg.W):null;
+        w.add(circ?{id:"S",label:"Shape factor of an internal layer, circular",sym:"S_{i}",eq:"\\frac{D}{4\\,h_{ri}}",sub:"\\frac{"+edrN(+gg.D)+"}{4\\cdot "+edrN(R.hri,3)+"}",value:R.S,unit:"",d:3,ref:EDR_AA+"Art. 14.7.5.1"}
+          :{id:"S",label:"Shape factor of an internal layer, rectangular",sym:"S_{i}",eq:"\\frac{L\\,W}{2\\,h_{ri}(L + W)}",sub:"\\frac{"+edrN(+gg.L)+"\\cdot "+edrN(+gg.W)+"}{2\\cdot "+edrN(R.hri,3)+"("+edrN(+gg.L)+" + "+edrN(+gg.W)+")}",value:R.S,unit:"",d:3,ref:EDR_AA+"Art. 14.7.5.1"});
+        w.add({id:"S2",label:"Shape factor squared",sym:"S_{i}^{2}",eq:"",sub:edrN(R.S,3)+"^{2}",value:R.S*R.S,unit:"",d:2});
+        w.add({id:"nint",label:"Interior layers (bonded on both faces)",sym:"n_{int}",eq:"",sub:"",value:ap.nInt,unit:"",d:0});
+        w.add({id:"half",label:"Half an interior layer",sym:"\\frac{h_{ri}}{2}",eq:"",sub:"\\frac{"+edrN(R.hri,3)+"}{2}",value:ap.half,unit:"in",d:3,ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"ct",label:"Top cover c = "+edrN(ap.cover,3)+" in "+(ap.cq?"≥":"<")+" h_ri/2 = "+edrN(ap.half,3)+" in: "+(ap.cq?"qualifies (+½)":"does not qualify"),sym:"",eq:"",sub:"",value:ap.cq?"qualifies":"does not qualify",unit:"",ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"cb",label:"Bottom cover c = "+edrN(ap.cover,3)+" in "+(ap.cq?"≥":"<")+" h_ri/2 = "+edrN(ap.half,3)+" in: "+(ap.cq?"qualifies (+½)":"does not qualify"),sym:"",eq:"",sub:"",value:ap.cq?"qualifies":"does not qualify",unit:"",ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"n",label:"n for S_i²/n (this check only; the other checks use n_int)",sym:"n",eq:"n_{int} + \\tfrac{1}{2}\\,N_{cov}",sub:ap.nInt+(ap.cq?" + 0.5 + 0.5":" + 0"),value:ap.nA,unit:"",d:1,ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"s2n",label:"S_i²/n",sym:"\\frac{S_{i}^{2}}{n}",eq:"",sub:"\\frac{"+edrN(R.S*R.S,2)+"}{"+edrN(ap.nA,1)+"}",value:ap.S2n,unit:"",d:2,ref:EDR_AA+"Art. 14.7.6.1",
+          note:"the pass/fail is the specification limit 22 of Art. 14.7.6.1; when this fails, design by Method B"});
+        dcStep(w,"appA","Method A applicability: S_i²/n < 22 (Art. 14.7.6.1)","\\frac{S_{i}^{2}/n}{22}","\\frac{"+edrN(ap.S2n,2)+"}{22}",EDR_AA+"Art. 14.7.6.1");
+        w.add({id:"advSel",label:circ?"Commentary value: circular → 16":"Commentary value: max(L,W)/min(L,W) = "+edrN(Math.max(+gg.L,+gg.W))+"/"+edrN(Math.min(+gg.L,+gg.W))+" = "+edrN(rl,3)+(ap.sq?" ≤ 1.1, nearly square → 16":" > 1.1, rectangular"+(ap.nA>=3?", n = "+edrN(ap.nA,1)+" ≥ 3 → 20":", n < 3 → none")),sym:"",eq:"",sub:"",value:ap.adv<ap.lim?ap.adv:"none",unit:"",ref:EDR_AA+"Art. C14.7.6.1"});
+        if(ap.adv<ap.lim) w.add({id:"adv",label:"Commentary ratio, advisory only (not a pass/fail check, not in the governing D/C)",sym:"\\frac{S_{i}^{2}/n}{"+edrN(ap.adv,0)+"}",eq:"",sub:"\\frac{"+edrN(ap.S2n,2)+"}{"+edrN(ap.adv,0)+"}",value:ap.advR,unit:"",d:3,ref:EDR_AA+"Art. C14.7.6.1",
+          note:ap.advOn?"ADVISORY: S_i²/n reaches the commentary value (see Warnings and assumptions)":"below the commentary value: no advisory"}); }
       SUB="Compression and rotation (pre-2009 no-liftoff, informational)"; w=topic(T,"uplift","Combined compression and rotation (pre-2009 no-liftoff, informational)",EDR_AA+"Art. C14.7.6.3.5a");
       w.add({id:"th",label:"Design rotation, resultant with the allowance θ_tol ("+edmOwnSrc("tog.rotTol")+")",sym:"\\theta_{s}",eq:"\\sqrt{(\\theta_{long,st} + \\theta_{long,cy})^{2} + \\theta_{t}^{2}} + \\theta_{tol}",sub:"\\sqrt{("+edrN(R.rot.thLongStatic,4)+" + "+edrN(R.rot.thLongCyclic,4)+")^{2} + "+edrN(R.rot.thTrans,4)+"^{2}} + "+edrN(R.rot.tol,3),value:R.rot.thTotal,unit:"rad",d:4,ref:EDR_AA+"Art. 14.4.2.1"});   /* EDOW */
       w.add({id:"L",label:"Least stress to avoid uplift (G = "+edrN(ma.GmA,3)+" ksi, highest of the durometer range; n = n_int, the older-edition form without the 10th Ed. ½-per-cover increase)",sym:"\\sigma_{up}",eq:edrN(ma.DrA,3)+"\\,G\\,S\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{s}}{n}",sub:edrN(ma.DrA,3)+"\\cdot "+edrN(ma.GmA,3)+"\\cdot "+edrN(R.S)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTotal,4)+"}{"+R.n+"}",value:ma.upliftA,unit:"ksi",d:3,ref:EDR_AA+"Art. 14.7.6.3.5"});
