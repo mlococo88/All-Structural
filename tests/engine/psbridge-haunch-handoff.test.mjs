@@ -43,20 +43,21 @@ test('sender: deck.haunch = t_h (as before), deck.haunchBrg = t_h + Δ_deck, dec
   const P = project(W), cells = cellsOf(W, P), r = W.PSBHandoffs.sgPayload(P, cells); assert.ok(r.ok, r.error);
   const p = r.payload, hp = cells.map(c => c.R.hp), d = hp[0].d;
   assert.ok(hp.every(h => h && Object.is(h.d, d)), 'one girder type, the same Δ_deck on every line');
-  assert.equal(d.toFixed(3), '3.346'); assert.equal(p.deck.haunch, 2);
-  assert.equal(p.deck.haunchBrg, Math.round((2 + d) * 1e4) / 1e4); assert.equal(p.deck.haunchBrg.toFixed(2), '5.35'); assert.equal(p.deck.haunchMid, 2);
+  // #1724 (HDC) merged: Δ_deck 3.346 -> 3.302 in (its own hand check), so deck.haunchBrg 5.3458 -> 5.3015 in
+  assert.equal(d.toFixed(3), '3.302'); assert.equal(p.deck.haunch, 2);
+  assert.equal(p.deck.haunchBrg, Math.round((2 + d) * 1e4) / 1e4); assert.equal(p.deck.haunchBrg.toFixed(2), '5.30'); assert.equal(p.deck.haunchMid, 2);
   assert.ok(W.SharedHandoffStore.checkGeometry(p).ok); const c = RCV.check(J(p)); assert.ok(c.ok, c.errors.join('; '));
-  assert.ok(p.notes.some(n => /deck\.haunchBrg = 5\.35, the haunch at the CL bearings, t_h \+ Δ_deck \(the camber at deck placement\) = 2\.00 \+ 3\.35/.test(n)), p.notes.join(' | '));
+  assert.ok(p.notes.some(n => /deck\.haunchBrg = 5\.30, the haunch at the CL bearings, t_h \+ Δ_deck \(the camber at deck placement\) = 2\.00 \+ 3\.30/.test(n)), p.notes.join(' | '));
   const h = W.PSBHandoffs.haunchSent(cells); assert.equal(h.brg, hp[0].brg); assert.equal(h.th, 2);
 });
 
 test('round trip: the receiver takes deck.haunchBrg; an older payload (as from the Steel Bridge app: no haunchBrg) keeps deck.haunch; hand check of d_sup', () => {
   const P = project(W), p = J(W.PSBHandoffs.sgPayload(P, cellsOf(W, P)).payload);
   const hi = RCV.haunchIn(p); assert.equal(hi.brg, true); assert.equal(hi.v, p.deck.haunchBrg); assert.equal(hi.min, 2); assert.equal(hi.mid, 2);
-  // the receiver's superstructure depth at the supports, its own expression: (t_s + haunch + d)/12 = (8 + 5.3458 + 24)/12 = 3.1122 ft (before (8 + 2 + 24)/12 = 2.8333 ft)
+  // the receiver's superstructure depth at the supports, its own expression: (t_s + haunch + d)/12 = (8 + 5.3015 + 24)/12 = 3.1085 ft (5.3458 in, 3.1121 ft before #1724's HDC; before (8 + 2 + 24)/12 = 2.8333 ft)
   const nz = v => +v || 0, dSup = b => vm.runInNewContext(DSUP + ' dSup', { nz, b });
   const after = dSup({ ts: p.deck.ts, haunch: hi.v, d: p.section.depth }), before = dSup({ ts: p.deck.ts, haunch: p.deck.haunch, d: p.section.depth });
-  near(after, (8 + p.deck.haunchBrg + 24) / 12, 1e-12, 'd_sup after'); near(before, 34 / 12, 1e-12, 'd_sup before'); assert.equal(after.toFixed(4), '3.1121'); assert.equal(before.toFixed(4), '2.8333');
+  near(after, (8 + p.deck.haunchBrg + 24) / 12, 1e-12, 'd_sup after'); near(before, 34 / 12, 1e-12, 'd_sup before'); assert.equal(after.toFixed(4), '3.1085'); assert.equal(before.toFixed(4), '2.8333');
   // an older payload (no haunchBrg), a bad value: deck.haunch as before
   const old = J(p); delete old.deck.haunchBrg; delete old.deck.haunchMid; assert.deepEqual(J(RCV.haunchIn(old)), { v: 2, brg: false });
   for (const bad of [-1, 'x', null, NaN]) { const q = J(p); q.deck.haunchBrg = bad; assert.equal(RCV.haunchIn(q).v, 2, String(bad)); }

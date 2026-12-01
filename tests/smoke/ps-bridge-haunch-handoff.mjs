@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // HHO (2026-11-25): the PS Bridge app's geometry hand-off with the haunch at the CL bearings -> Bridge Substructure Loading, headless
-// Chromium, file:// (one localStorage). A made-up NEXT 24F, one 45 ft span, flange 120 in, t_h = 2 in, 44 straight strands (Δ_deck = 3.346 in):
+// Chromium, file:// (one localStorage). A made-up NEXT 24F, one 45 ft span, flange 120 in, t_h = 2 in, 44 straight strands (Δ_deck = 3.302 in; 3.346 before #1724's HDC):
 //   1. PS Bridge, Project tab, Hand-offs: the card says what is sent ("haunch at the CL bearings = t_h + Δ_deck = 2.00 + 3.35 = 5.35 in", with
-//      its § link to the Camber & deflection step); Send to Substructure Loading (Geometry): deck.haunch 2, deck.haunchBrg 5.3458, haunchMid 2;
-//   2. Bridge Substructure Loading: Pull geometry, the review row names deck.haunchBrg, Apply: P.br.haunch = 5.3458, P.geoSrc.haunchBrg, the
+//      its § link to the Camber & deflection step); Send to Substructure Loading (Geometry): deck.haunch 2, deck.haunchBrg 5.3015 (5.3458 before #1724), haunchMid 2;
+//   2. Bridge Substructure Loading: Pull geometry, the review row names deck.haunchBrg, Apply: P.br.haunch = 5.3015, P.geoSrc.haunchBrg, the
 //      Bridge tab's source line says where the haunch came from;
 //   3. the receiver's values with the haunch at the bearings (after) and with t_h = 2 in (before, P.br.haunch set back and recomputed):
 //      superstructure depth, bottom of girder and bearing seat of G1 at each abutment, the bridge seat, the stem height, the wind exposed
@@ -32,7 +32,7 @@ try {
   await p.evaluate(() => { document.querySelector('#psbHo [data-ho-opt="rx"]').checked = false; document.querySelector('#psbHo [data-ho-opt="rx"]').dispatchEvent(new Event('change', { bubbles: true })); });
   await p.click('#psbHo [data-ho="subSend"]'); await p.waitForFunction(k => !!localStorage.getItem(k), NS + 'superGeometry.by.psbridge', { timeout: 120000 });
   const sg = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), NS + 'superGeometry');
-  assert.equal(sg.deck.haunch, 2); assert.equal(sg.deck.haunchBrg.toFixed(4), '5.3458'); assert.equal(sg.deck.haunchMid, 2); ok(`sent: deck ${JSON.stringify(sg.deck)}`);
+  assert.equal(sg.deck.haunch, 2); assert.equal(sg.deck.haunchBrg.toFixed(4), '5.3015'); assert.equal(sg.deck.haunchMid, 2); ok(`sent: deck ${JSON.stringify(sg.deck)}`);
   // ---- receiver ----
   const q = await ctx.newPage(); const errs2 = [];
   q.on('console', m => { if (m.type() === 'error') errs2.push(m.text().slice(0, 300)); }); q.on('pageerror', e => errs2.push('pageerror: ' + e.message)); q.on('dialog', async d => { await d.accept(); });
@@ -51,7 +51,7 @@ try {
     const at = k => { const S = G.sup[k], g1 = S.rows[0].brg[0], R = UG[k]; return { zGb: g1.zGb, zSeat: g1.zSeat, seat: R.seat, stemTop: R.stemTop, H: R.H }; };
     return { haunch: P.br.haunch, dSup: G.dSup, a1: at(0), a2: at(G.sup.length - 1), wD: w.D, w0: w.w0, wT: w.wT[0] }; });
   const after = await vals(), src = await q.evaluate(() => JSON.parse(JSON.stringify(P.geoSrc)));
-  assert.equal(after.haunch.toFixed(4), '5.3458'); assert.equal(src.haunchBrg.v, after.haunch); assert.equal(src.haunchBrg.min, 2);
+  assert.equal(after.haunch.toFixed(4), '5.3015'); assert.equal(src.haunchBrg.v, after.haunch); assert.equal(src.haunchBrg.min, 2);
   await q.click('.itab[data-pane="bridge"]'); await q.waitForSelector('#geo-src'); const sl = await q.evaluate(() => document.getElementById('geo-src').innerText);
   assert.match(sl, /haunch \(5\.346 in at the CL bearings, the sender's deck\.haunchBrg: its entered minimum 2\.000 in plus the camber at deck placement/); ok('SubLoads: applied, P.geoSrc.haunchBrg; the Bridge tab says where the haunch came from');
   const before = await q.evaluate(() => { P.br.haunch = 2; return true; }) && await vals();
