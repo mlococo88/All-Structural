@@ -38,27 +38,6 @@ const SINCE = [
   ["  var APPS={mct:'MCT', psbeam:'Prestressed Bridge Design', lldf:'LL & DL'};   // 2026-12-01: was 'PS-Beam' (display only; the id stays psbeam)",
    "  var APPS={mct:'MCT', psbeam:'PS-Beam', lldf:'LL & DL'};"],
 ];
-// The changes made to index.html outside the moved blocks since the move, each documented (fixlog/index.md): [now, before], one line each.
-// PSLINK (2026-12-01, engineer: the old PS app is obsolete, no links or labels to it): the PS-Beam labels of the composite-section
-// auto-fill / shape source and of EmbedTrouble name the new app, Prestressed Bridge Design (display only; the value 'psbeam' unchanged).
-const PAGE_SINCE = { 'index.html': [
-  ["              if(!d||!d.Ic){ alert('No composite section is available yet.\\n\\nOpen Prestressed Bridge Design, show the girder you want, and on the Project tab’s Hand-offs card click “Send section properties to LL & DL” — it publishes the composite section here too. Then click “Auto-fill from Prestressed Bridge Design” again.'); return; }",
-   "              if(!d||!d.Ic){ alert('No composite section is available yet.\\n\\nOpen the PS-Beam app, select or enter the member you want, and let it compute — it publishes the composite section here automatically. Then click “Auto-fill from PS-Beam” again.'); return; }"],
-  ["              <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from Prestressed Bridge Design</button>",
-   "              <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from PS-Beam</button>"],
-  ["                ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>Prestressed Bridge Design member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>",
-   "                ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>PS-Beam member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>"],
-  ["                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No Prestressed Bridge Design section published yet — open Prestressed Bridge Design and send the section properties (Project tab, Hand-offs).</div>}",
-   "                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No PS-Beam section published yet — open PS-Beam and select/compute a member.</div>}"],
-  ["              {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from Prestressed Bridge Design “{P.srcMember}”; edit any value to override.</div>}",
-   "              {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from PS-Beam “{P.srcMember}”; edit any value to override.</div>}"],
-  ["                    <option value=\"psbeam\">From Prestressed Bridge Design{pub?(' — “'+(pub.name||'published section')+'”'):' (nothing published yet)'}</option>",
-   "                    <option value=\"psbeam\">From PS-Beam{pub?(' — “'+(pub.name||'published section')+'”'):' (nothing published yet)'}</option>"],
-  ["                    Prestressed Bridge Design hasn’t published a shape yet — open it and send the section properties (Project tab, Hand-offs), or pick a standard shape above.",
-   "                    PS-Beam hasn’t published a shape yet — open it and let it compute, or pick a standard shape above."],
-  ["  const NAMES={mct:'the MCT Generator', psbeam:'Prestressed Bridge Design', lldf:'LL & DL Distribution'};",
-   "  const NAMES={mct:'the MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};"],
-], 'lldf.html': [] };
 const NOW = fs.readFileSync(path.join(ROOT, 'shared/bridge-suite-boot.js'), 'utf8');
 const SHARED = SINCE.reduce((s, [a, b]) => { assert.equal(s.split(a).length, 2, a); return s.replace(a, b); }, NOW);
 const BOOTLINE = "try{ window.BridgeApps.boot(app); }catch(e){}";
@@ -131,7 +110,6 @@ test('the pages: no inline copy left; the shared file loaded once before the par
     const NOTE_NEW = /     The code is in shared\/bridge-suite-boot\.js[\s\S]*?stgirder\.html was removed on 2026-10-22\.\)/;
     const NOTE_OLD = '     This block is byte-identical in index.html / Prestressed Bridge Design.html\n     (psbeam.html until 2026-10-22) / lldf.html — edit it in one place and copy it\n     to the other two. (ST-Girder left the suite on 2026-10-19; stgirder.html was\n     removed on 2026-10-22.)';
     back = back.replace(NOTE_NEW, NOTE_OLD);
-    back = PAGE_SINCE[f].reduce((t, [n, o]) => { assert.equal(t.split(n).length, 2, `${f}: ${n}`); return t.replace(n, () => o); }, back);
     assert.ok(back === old, `${f}: differs from the page before the move outside the moved blocks`);
   }
   // the PS app: the shared file, then ui/bridgexfer.js, which installs BridgeXfer only
