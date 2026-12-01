@@ -434,7 +434,8 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
         k.querySelectorAll('#beffWork').forEach(x => x.remove()); const ov = k.querySelector('#i_beffOv'); if (ov && ov.closest('.fRow')) ov.closest('.fRow').remove();
         k.querySelectorAll('label[for^="i_girders."][for$=".beff"]').forEach(l => l.childNodes.forEach(c => { if (c.nodeType === 3) c.textContent = c.textContent.replace(/ \(override\)$/, ''); }));
         k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
-        return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1'); }); }   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
+        return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
+          .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, ''); }); }   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
     return out;
   },
   tableSel: '#i_spans + [data-sli="host"]',
