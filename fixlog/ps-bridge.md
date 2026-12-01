@@ -11220,6 +11220,16 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
 - **Smoke updated:** `tests/smoke/ps-bridge-ez-noint.mjs` (CI timed out waiting for the results: the new rule flagged its MassDOT NEDBT 48 design, 12 draped strands about y_end = 12 in, the lowest pair at 7 in, 1.00 in from the 6 in row): y_end 12 → 13 in (2.00 in apart); its assertions unchanged (the release-tension topic still NG: the bonded-steel check 5.246, was 5.665).
 
 
+## 2026-12-01 — PR: claude/ps-unlink-links (PSLINK) — messages name the app "Prestressed Bridge Design", not "PS-Beam"; the reactions-sent note names the Substructure button as it is now   [display only]
+- **Why:** engineer, 2026-12-01: "The ps girder app is totally obsolete at this point so I don't want to further develop it and want to remove links to it." (the old single-file PS app, PS-Beam / PS-Girder, and ST-Girder). Display and navigation only; no key, saved-data format, payload, hand-off id or computed result changed (CLAUDE.md §4 and §5 do not apply).
+- **Where / Before → After (one line each; engine/pbd-*.js not touched):**
+  - `engine/handoffs.js` lldfResolve, anchor `'LL & DL Distribution data is v'`: `… this app supports v1. Update PS-Beam.` → `… Update Prestressed Bridge Design.`; same function, anchor `d.perFootStrip === true`: `PS-Beam needs girder factors, so nothing was applied.` → `Prestressed Bridge Design needs girder factors, so nothing was applied.`;
+  - `engine/handoffs.js` dlResolve, anchor `'LL & DL dead-load data is v'`: `Update PS-Beam.` → `Update Prestressed Bridge Design.`;
+  - `ui/handoffs.js` reactions send, anchor `'Reactions sent to Substructure Loading (unfactored, kip, one girder line)`: `In Bridge Substructure Loading, Reactions tab, click "Pull from PS-Beam".` → `In Bridge Substructure Loading, Project tab, Hand-offs card, click "Pull from Prestressed Bridge Design / GirderDetail".` (the button's name and place there since HOC, 2026-11-10, and this PR).
+- Payload `producer` "PS-Beam", SR id `psbeam`, keys and schemas unchanged (HANDOFF.md §4.16).
+- **Check case:** an LL & DL payload of `schemaVersion: 2`: before the refusal reads "… this app supports v1. Update PS-Beam."; after "… Update Prestressed Bridge Design."; nothing applied, before and after.
+- **How verified:** `tests/engine/psbridge-handoffs.test.mjs` (the old page's refusal texts compared with these two phrases replaced, `PSLINK`); smoke ps-bridge-handoffs.
+
 
 
 ## 2026-12-01 — PR: claude/ps-an-includes (INCL) — Analysis tab: an "Includes:" line under each table and graph   [display only]
