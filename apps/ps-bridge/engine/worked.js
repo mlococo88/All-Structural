@@ -293,12 +293,16 @@
     }
     const ts3 = df.isNext ? (df.kgOmitted ? 1 : ts ** 3) : Math.max(ts ** 3, 1e-6), kgt = df.isNext && df.kgOmitted ? 1 : Math.pow(df.Kg / (12 * L * ts3), 0.1);
     const kgTxt = df.isNext && df.kgOmitted ? '' : `\\left(\\frac{${g(df.Kg, 0)}}{12(${n(L, 2)})(${n(ts, 2)})^{3}}\\right)^{0.1}`;
+    // LV-3 (engine/lldf-lever.js): an interior girder with N_b = 3 or S > 16 ft: df.m1 … df.v2 are the values used (the lever rule rules); the
+    // equations' values are df.lv.eq (steps g_M1 … g_V2 show them, steps ld.lv.* the rest); every other girder: df itself (as before)
+    const E = df.lv && df.lv.eq ? df.lv.eq : df;
     add({ id: 'm1', label: 'Interior moment DF, one lane loaded', sym: 'g_{M1}', eq: '0.06 + \\left(\\frac{S}{14}\\right)^{0.4}\\left(\\frac{S}{L}\\right)^{0.3}\\left(\\frac{K_{g}}{12\\,L\\,t_{s}^{3}}\\right)^{0.1}',
-      sub: `0.06 + \\left(\\frac{${n(Sx, 3)}}{14}\\right)^{0.4}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.3}${kgTxt}`, value: df.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: df.isNext && df.kgOmitted ? 'NEXT without a topping: the K_g term is taken as 1.0.' : '' }, 0.06 + Math.pow(Sx / 14, 0.4) * Math.pow(Sx / L, 0.3) * kgt);
+      sub: `0.06 + \\left(\\frac{${n(Sx, 3)}}{14}\\right)^{0.4}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.3}${kgTxt}`, value: E.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: df.isNext && df.kgOmitted ? 'NEXT without a topping: the K_g term is taken as 1.0.' : '' }, 0.06 + Math.pow(Sx / 14, 0.4) * Math.pow(Sx / L, 0.3) * kgt);
     add({ id: 'm2', label: 'Interior moment DF, two or more lanes loaded', sym: 'g_{M2}', eq: '0.075 + \\left(\\frac{S}{9.5}\\right)^{0.6}\\left(\\frac{S}{L}\\right)^{0.2}\\left(\\frac{K_{g}}{12\\,L\\,t_{s}^{3}}\\right)^{0.1}',
-      sub: `0.075 + \\left(\\frac{${n(Sx, 3)}}{9.5}\\right)^{0.6}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.2}${kgTxt}`, value: df.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1' }, 0.075 + Math.pow(Sx / 9.5, 0.6) * Math.pow(Sx / L, 0.2) * kgt);
-    add({ id: 'v1', label: 'Interior shear DF, one lane loaded', sym: 'g_{V1}', eq: '0.36 + \\frac{S}{25}', sub: `0.36 + \\frac{${n(Sx, 3)}}{25}`, value: df.v1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.36 + Sx / 25);
-    add({ id: 'v2', label: 'Interior shear DF, two or more lanes loaded', sym: 'g_{V2}', eq: '0.2 + \\frac{S}{12} - \\left(\\frac{S}{35}\\right)^{2}', sub: `0.2 + \\frac{${n(Sx, 3)}}{12} - \\left(\\frac{${n(Sx, 3)}}{35}\\right)^{2}`, value: df.v2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.2 + Sx / 12 - Math.pow(Sx / 35, 2));
+      sub: `0.075 + \\left(\\frac{${n(Sx, 3)}}{9.5}\\right)^{0.6}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.2}${kgTxt}`, value: E.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1' }, 0.075 + Math.pow(Sx / 9.5, 0.6) * Math.pow(Sx / L, 0.2) * kgt);
+    add({ id: 'v1', label: 'Interior shear DF, one lane loaded', sym: 'g_{V1}', eq: '0.36 + \\frac{S}{25}', sub: `0.36 + \\frac{${n(Sx, 3)}}{25}`, value: E.v1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.36 + Sx / 25);
+    add({ id: 'v2', label: 'Interior shear DF, two or more lanes loaded', sym: 'g_{V2}', eq: '0.2 + \\frac{S}{12} - \\left(\\frac{S}{35}\\right)^{2}', sub: `0.2 + \\frac{${n(Sx, 3)}}{12} - \\left(\\frac{${n(Sx, 3)}}{35}\\right)^{2}`, value: E.v2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.2 + Sx / 12 - Math.pow(Sx / 35, 2));
+    const LV = df.lv && window.PSBLldfLever ? window.PSBLldfLever : null;   // LV-3: the lever rule (N_b = 3 / S > 16 ft), steps ld.lv.*, before g_M / g_V
     if (df.ext) {
       const de = +inp.loads.de || 0;
       add({ id: 'lever', label: 'Exterior girder, one lane: lever rule (m = 1.2)', sym: 'g_{lever}', eq: '1.2\\sum \\frac{0.5(S + x_{w})}{S}', sub: `1.2\\left(${[de - 2, de - 8].filter(x => x > -inp.S).map(x => `\\frac{0.5(${n(inp.S, 3)} + ${par(x, 2)})}{${n(inp.S, 3)}}`).join(' + ') || '0'}\\right)`, value: df.lever, unit: '', d: 4, ref: A10 + '4.6.2.2.2d',
@@ -314,8 +318,18 @@
           sub: `${n(mp, 2)}\\left(\\frac{${t.NL}}{${q.x.length}} + \\frac{${n(q.Xext, 3)}(${n(t.sumE, 3)})}{${n(q.sumX2, 2)}}\\right)`, value: df.rigid, unit: '', d: 4, ref: A10 + 'Eq. C4.6.2.2.2d-1',
           note: `Largest over 1 to N_L lanes (multiple presence 1.2, 1.0, 0.85, 0.65); e = X_ext + d_e − 5 − 12 j ft. Unequal bays: the girder lines from the bays (PS-19, an addition to the moved engine, which takes N_b girders at the spacing S = ${n(inp.S, 3)} ft: R = ${n(q.engine.rigid, 4)}).` }, mp * (t.NL / q.x.length + q.Xext * t.sumE / q.sumX2));
       } else add({ id: 'rigid', label: `Exterior girder, rigid cross-section (governing ${df.rigidNL} lane${df.rigidNL === 1 ? '' : 's'})`, sym: 'R', eq: 'm\\left(\\frac{N_{L}}{N_{b}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)', value: df.rigid, unit: '', d: 4, ref: A10 + 'Eq. C4.6.2.2.2d-1', note: 'Largest over 1 to N_L lanes (multiple presence 1.2, 1.0, 0.85, 0.65).' });
+      if (df.lv) {   // LV-3: the two-or-more-lanes term of step ld.lv.tM / ld.lv.tV
+        if (LV) LV.steps(add, inp, R, { n, g, par });
+        add({ id: 'dfmRaw', label: `Exterior moment DF before skew (two or more lanes: ${df.lv.rule}, step g_M2,ext)`, sym: 'g_{M}', eq: '\\max(g_{M2,ext},\\ g_{lever},\\ R)', sub: `\\max(${n(df.lv.tM, 4)}, ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.lv.tM, df.lever, df.rigid));
+        add({ id: 'dfvRaw', label: `Exterior shear DF before skew (two or more lanes: ${df.lv.rule}, step g_V2,ext)`, sym: 'g_{V}', eq: '\\max(g_{V2,ext},\\ g_{lever},\\ R)', sub: `\\max(${n(df.lv.tV, 4)}, ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.lv.tV, df.lever, df.rigid));
+      } else {
       add({ id: 'dfmRaw', label: 'Exterior moment DF before skew', sym: 'g_{M}', eq: '\\max(e_{M}\\,g_{M2},\\ g_{lever},\\ R)', sub: `\\max(${n(df.eM, 4)}(${n(df.m2, 4)}), ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.eM * df.m2, df.lever, df.rigid));
       add({ id: 'dfvRaw', label: 'Exterior shear DF before skew', sym: 'g_{V}', eq: '\\max(e_{V}\\,g_{V2},\\ g_{lever},\\ R)', sub: `\\max(${n(df.eV, 4)}(${n(df.v2, 4)}), ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.eV * df.v2, df.lever, df.rigid));
+      }
+    } else if (df.lv) {   // LV-3: the values used (steps ld.lv.m1 … ld.lv.v2)
+      if (LV) LV.steps(add, inp, R, { n, g, par });
+      add({ id: 'dfmRaw', label: `Interior moment DF before skew (larger of one lane and two or more; ${df.lv.rule})`, sym: 'g_{M}', eq: '\\max(g_{M1,used}, g_{M2,used})', sub: `\\max(${n(df.m1, 4)}, ${n(df.m2, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.m1, df.m2));
+      add({ id: 'dfvRaw', label: `Interior shear DF before skew (larger of one lane and two or more; ${df.lv.rule})`, sym: 'g_{V}', eq: '\\max(g_{V1,used}, g_{V2,used})', sub: `\\max(${n(df.v1, 4)}, ${n(df.v2, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.v1, df.v2));
     } else {
       add({ id: 'dfmRaw', label: 'Interior moment DF before skew', sym: 'g_{M}', eq: '\\max(g_{M1}, g_{M2})', sub: `\\max(${n(df.m1, 4)}, ${n(df.m2, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.m1, df.m2));
       add({ id: 'dfvRaw', label: 'Interior shear DF before skew', sym: 'g_{V}', eq: '\\max(g_{V1}, g_{V2})', sub: `\\max(${n(df.v1, 4)}, ${n(df.v2, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.v1, df.v2));
