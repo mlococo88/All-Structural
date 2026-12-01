@@ -76,7 +76,7 @@
       const di = base(ii, g, cp);
       if (di && isNum(di.dfm) && isNum(di.dfv)) {
         const cVi = noSkewInt ? 1 : di.skV, dfvI = di.dfvRaw * cVi;
-        info.int = { S: di.isNext ? di.Sf : o.Sint, m1: di.m1, m2: di.m2, v1: di.v1, v2: di.v2, gM: di.dfmRaw, gV: di.dfvRaw, skM: di.skM, skV: cVi, skVtab: di.skV, dfm: di.dfmRaw * di.skM, dfv: dfvI, fg: !!di.fg, isNext: !!di.isNext };
+        info.int = { S: di.isNext ? di.Sf : o.Sint, m1: di.m1, m2: di.m2, v1: di.v1, v2: di.v2, gM: di.dfmRaw, gV: di.dfvRaw, skM: di.skM, skV: cVi, skVtab: di.skV, dfm: di.dfmRaw * di.skM, dfv: dfvI, fg: !!di.fg, isNext: !!di.isNext, lv: di.lv ? di.lv.rule : '' };   // lv: LV-3, the lever rule rules (engine/lldf-lever.js)
         if (info.int.dfm > df.dfm) { out.dfm = info.int.dfm; info.policyM = true; }
         if (info.int.dfv > df.dfv) { out.dfv = info.int.dfv; info.policyV = true; }
       }
@@ -130,13 +130,14 @@
           add({ id: 'lo.gMi', label: 'Interior beam, moment factor before skew (the interior equations, types f / g)', sym: 'g_{M,int}', eq: '\\max(g_{M1}, g_{M2})', sub: `\\max(${n(i.m1, 4)}, ${n(i.m2, 4)})`, value: i.gM, unit: '', d: 4, ref: tI }, Math.max(i.m1, i.m2));
           add({ id: 'lo.gVi', label: 'Interior beam, shear factor before skew (the interior equations, types f / g)', sym: 'g_{V,int}', value: i.gV, unit: '', d: 4, ref: tI, note: `The larger of the two shear equations (${n(i.v1, 4)}, ${n(i.v2, 4)}), and of the moment factor where I or J is outside the shear table's range (4.6.2.2.3a).` });
         } else {
-          if (!same) {
+          if (!same && !i.lv) {
             add({ id: 'lo.m1i', label: 'Interior girder at S_int: moment DF, one lane loaded', sym: 'g_{M1,int}', value: i.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: 'The equation of step g_M1 with S = S_int.' });
             add({ id: 'lo.m2i', label: 'Interior girder at S_int: moment DF, two or more lanes loaded', sym: 'g_{M2,int}', value: i.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: 'The equation of step g_M2 with S = S_int.' });
             add({ id: 'lo.v1i', label: 'Interior girder at S_int: shear DF, one lane loaded', sym: 'g_{V1,int}', eq: '0.36 + \\frac{S_{int}}{25}', sub: `0.36 + \\frac{${n(i.S, 3)}}{25}`, value: i.v1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.36 + i.S / 25);
             add({ id: 'lo.v2i', label: 'Interior girder at S_int: shear DF, two or more lanes loaded', sym: 'g_{V2,int}', eq: '0.2 + \\frac{S_{int}}{12} - \\left(\\frac{S_{int}}{35}\\right)^{2}', sub: `0.2 + \\frac{${n(i.S, 3)}}{12} - \\left(\\frac{${n(i.S, 3)}}{35}\\right)^{2}`, value: i.v2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.2 + i.S / 12 - Math.pow(i.S / 35, 2));
           }
-          add({ id: 'lo.gMi', label: 'Interior girder, moment factor before skew', sym: 'g_{M,int}', eq: '\\max(g_{M1}, g_{M2})', sub: `\\max(${n(i.m1, 4)}, ${n(i.m2, 4)})`, value: i.gM, unit: '', d: 4, ref: tI }, Math.max(i.m1, i.m2));
+          add({ id: 'lo.gMi', label: 'Interior girder, moment factor before skew', sym: 'g_{M,int}', eq: '\\max(g_{M1}, g_{M2})', sub: `\\max(${n(i.m1, 4)}, ${n(i.m2, 4)})`, value: i.gM, unit: '', d: 4, ref: tI,
+            note: i.lv ? `LV-3 (${i.lv}): g_M1, g_M2, g_V1, g_V2 of the interior girder by the lever rule rules of AASHTO LRFD 10th Ed. Art. 4.6.2.2 (as the interior girder line's own steps ld.lv.*).` : '' }, Math.max(i.m1, i.m2));
           add({ id: 'lo.gVi', label: 'Interior girder, shear factor before skew', sym: 'g_{V,int}', eq: '\\max(g_{V1}, g_{V2})', sub: `\\max(${n(i.v1, 4)}, ${n(i.v2, 4)})`, value: i.gV, unit: '', d: 4, ref: tI }, Math.max(i.v1, i.v2));
         }
         add({ id: 'lo.dfmI', label: 'Interior girder, moment distribution factor', sym: 'DF_{M,int}', eq: 'r_{M}\\,g_{M,int}', sub: `${n(i.skM, 4)}(${n(i.gM, 4)})`, value: i.dfm, unit: 'lanes', d: 4, ref: A10 + 'Art. 4.6.2.2.2b, 4.6.2.2.2e',
