@@ -252,7 +252,8 @@
     // DC1
     add({ id: 'wg', label: 'DC1: girder self-weight', sym: 'w_{g}', value: R.wG, unit: 'klf', d: 4, note: 'Worked on the Section properties tab (§sec.g.wsw).' });
     if (cp.wdkDeck > 0 || +inp.ts > 0) add({ id: 'wdeck', label: 'DC1: deck slab weight', sym: 'w_{deck}', eq: '\\frac{b_{trib}\\,t_{s,DL}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkW, 2)}(${n(tsL, 2)})}{144}(${n(wdL, 3)})`, value: cp.wdkDeck, unit: 'klf', d: 4, ref: A10 + '3.5.1',
-      note: G.isNext || G.isBox || G.isDeck ? 'Width = b_eff.' : `Tributary width ${cp.extG ? '(S/2 + overhang) × 12' : 'S × 12'} (4.6.2.6.1).` }, cp.wdkW * tsL / 144 * wdL);
+      note: cp.nxB != null && inp.nxDL ? `NEXT, per stem (NX-O2, engineer 2026-11-26): the tributary widths of the beam's two stems, ${n(inp.nxDL.a, 3)} + ${n(inp.nxDL.b, 3)} = ${n(inp.nxDL.trib, 3)} ft (each stem to the midpoint with its neighbour, or to the deck edge; the beam line between its two stems), × 12 = ${n(cp.wdkW, 2)} in (was the flange width b_f = ${n(cp.nxB, 2)} in).`
+        : G.isNext || G.isBox || G.isDeck ? 'Width = b_eff.' : `Tributary width ${cp.extG ? '(S/2 + overhang) × 12' : 'S × 12'} (4.6.2.6.1).` }, cp.wdkW * tsL / 144 * wdL);
     const hd = R.hdc && !R.hdc.same ? R.hdc : null;   // HDC (2026-11-25, §4; engine/haunch.js run): DC1 from the average haunch
     if (hd) {
       add({ id: 'havg', label: 'Average haunch over the span (DC1)', sym: '\\bar{t}_{h}', eq: '\\max\\left(t_{h} + \\frac{\\Delta_{deck}}{3},\\ t_{h}\\right)', sub: `\\max\\left(${n(th, 2)} + \\frac{${n(hd.d, 4)}}{3},\\ ${n(th, 2)}\\right)`, value: hd.tavg, unit: 'in', d: 3, ref: 'RIDOT BDM 9.4.6; ' + A10 + '3.5.1',
@@ -281,7 +282,8 @@
     add({ id: 'Vln', label: 'Design lane shear at the support, per lane', sym: 'V_{ln}', eq: '\\frac{0.64\\,L}{2}', sub: `\\frac{0.64(${n(L, 2)})}{2}`, value: hl.Vln, unit: 'kip', d: 2 }, 0.64 * L / 2);
     add({ id: 'V', label: 'HL-93 shear with impact, per lane', sym: 'V_{LL+IM}', eq: '1.33\\max(V_{tr}, V_{td}) + V_{ln}', sub: `1.33\\max(${n(hl.Vtr, 2)}, ${n(hl.Vtd, 2)}) + ${n(hl.Vln, 2)}`, value: hl.V, unit: 'kip', d: 2 }, 1.33 * Math.max(hl.Vtr, hl.Vtd) + hl.Vln);
     // distribution factors (pbd-lldf-flexure.js distFactors; PS-35: a box beam or voided slab, types (f) / (g), engine/lldf-fg.js)
-    if (df.fg) fgSteps(add, inp, R); else {
+    // NX-1 (2026-11-25): a NEXT F with a cast-in-place deck, per stem as type (k) (engine/lldf-next.js): its steps ld.nx.*, dfmRaw, dfvRaw, skM, skV
+    if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {
     const ts = +inp.ts, Sx = df.isNext ? df.Sf : inp.S;
     if (df.isNext) add({ id: 'Sf', label: 'NEXT beam: beam (flange) width used as S', sym: 'S', eq: '\\frac{b_{f}}{12}', sub: `\\frac{${n(G.btf, 2)}}{12}`, value: df.Sf, unit: 'ft', d: 3 }, G.btf / 12);
     if (!df.isNext || !df.kgOmitted) {
@@ -406,26 +408,31 @@
     // UT-N: a utility on the noncomposite section (R.ut, engine/ut.js): + (γ_UT − 1.25) M_UT, V_UT (M_DC1 holds it at 1.25); none: as before
     const uM = window.PSBUT ? window.PSBUT.at(R, x) : null, uV = window.PSBUT ? window.PSBUT.at(R, s0.x) : null, uOn = !!(uM && uM.dM);
     const UN = ' The last term brings the utility on the noncomposite section from the 1.25 of DC1 to γ_UT (§ld.ut.dMu, Loads & LLDF tab).';
-    add({ id: 'MuS', label: 'Strength I moment at midspan', sym: 'M_{u}', eq: `\\eta(1.25\\,M_{DC} + 1.50\\,M_{DW} + 1.75\\,m\\,M_{LL+IM}${uOn ? ' + (\\gamma_{UT} - 1.25)M_{UT}' : ''})`, sub: `${n(eta, 4)}(1.25(${n(mid.M_DC, 1)}) + 1.50(${n(mid.M_DW, 1)}) + 1.75(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})${uOn ? ` + ${par(uM.k, 2)}(${par(uM.MUT, 1)})` : ''})`, value: mid.M_StrI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-2', ...(uOn ? { note: UN.trim() } : {}) },
-      uOn ? eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos + uM.dM) : eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos));
-    add({ id: 'MsI', label: 'Service I moment at midspan', sym: 'M_{s,I}', eq: 'M_{DC} + M_{DW} + m\\,M_{LL+IM}', sub: `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(mLL, 2)}(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1' }, mid.M_DC + mid.M_DW + mLL * mid.M_LLpos);
+    // PLM (2026-12-01): RIDOT's m on HL-93 only: m (X_LL+IM) + X_PL, X_PL the pedestrian part (engine/pl.js mPart); p = 0 (m = 1 or no
+    // pedestrian load): the steps as before, text and arithmetic
+    const PLp = (k, xx) => (window.PSBPL && window.PSBPL.mPart ? window.PSBPL.mPart(R, k, xx) : 0);
+    const pM = PLp('Mpos', x) / 12, pV = PLp('Vpos', s0.x), PN = ' m multiplies HL-93 (LL+IM) only, not the pedestrian load (RIDOT BDM 3.4.1.2; §ld.pl.MLLPL).';
+    const nt = (o, p) => (p ? Object.assign({}, o, { note: ((o.note || '') + PN).trim() }) : o);
+    add(nt({ id: 'MuS', label: 'Strength I moment at midspan', sym: 'M_{u}', eq: `\\eta(1.25\\,M_{DC} + 1.50\\,M_{DW} + ${pM ? '1.75(m\\,M_{LL+IM} + M_{PL})' : '1.75\\,m\\,M_{LL+IM}'}${uOn ? ' + (\\gamma_{UT} - 1.25)M_{UT}' : ''})`, sub: `${n(eta, 4)}(1.25(${n(mid.M_DC, 1)}) + 1.50(${n(mid.M_DW, 1)}) + ${pM ? `1.75(${n(mLL, 2)}(${n(mid.M_LLpos - pM, 1)}) + ${n(pM, 1)})` : `1.75(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})`}${uOn ? ` + ${par(uM.k, 2)}(${par(uM.MUT, 1)})` : ''})`, value: mid.M_StrI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-2', ...(uOn ? { note: UN.trim() } : {}) }, pM),
+      pM ? eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * (mLL * (mid.M_LLpos - pM) + pM) + (uOn ? uM.dM : 0)) : uOn ? eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos + uM.dM) : eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos));
+    add(nt({ id: 'MsI', label: 'Service I moment at midspan', sym: 'M_{s,I}', eq: pM ? 'M_{DC} + M_{DW} + m\\,M_{LL+IM} + M_{PL}' : 'M_{DC} + M_{DW} + m\\,M_{LL+IM}', sub: pM ? `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(mLL, 2)}(${n(mid.M_LLpos - pM, 1)}) + ${n(pM, 1)}` : `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(mLL, 2)}(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1' }, pM), pM ? mid.M_DC + mid.M_DW + mLL * (mid.M_LLpos - pM) + pM : mid.M_DC + mid.M_DW + mLL * mid.M_LLpos);
     const gl = +inp.opt.gLLs3;
-    add({ id: 'MsIII', label: 'Service III moment at midspan', sym: 'M_{s,III}', eq: 'M_{DC} + M_{DW} + \\gamma_{LL}\\,m\\,M_{LL+IM}', sub: `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(gl, 2)}(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvIII_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-4' }, mid.M_DC + mid.M_DW + gl * mLL * mid.M_LLpos);
+    add(nt({ id: 'MsIII', label: 'Service III moment at midspan', sym: 'M_{s,III}', eq: pM ? 'M_{DC} + M_{DW} + \\gamma_{LL}(m\\,M_{LL+IM} + M_{PL})' : 'M_{DC} + M_{DW} + \\gamma_{LL}\\,m\\,M_{LL+IM}', sub: pM ? `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(gl, 2)}(${n(mLL, 2)}(${n(mid.M_LLpos - pM, 1)}) + ${n(pM, 1)})` : `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(gl, 2)}(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvIII_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-4' }, pM), pM ? mid.M_DC + mid.M_DW + gl * (mLL * (mid.M_LLpos - pM) + pM) : mid.M_DC + mid.M_DW + gl * mLL * mid.M_LLpos);
     // shear at the support
     const Vw = w => w * (L / 2 - s0.x);
     add({ id: 'Vg', label: 'Girder self-weight shear at the support', sym: 'V_{g}', eq: 'w_{g}\\left(\\frac{L}{2} - x\\right)', sub: `${n(R.wG, 4)}\\left(\\frac{${n(L, 2)}}{2} - ${n(s0.x, 2)}\\right)`, value: s0.V_g, unit: 'kip', d: 2 }, Vw(R.wG));
     add({ id: 'Vdc', label: 'Total DC shear at the support', sym: 'V_{DC}', eq: 'V_{g} + V_{DC1} + V_{DC2}', sub: `${n(s0.V_g, 2)} + ${n(s0.V_DC1, 2)} + ${n(s0.V_DC2, 2)}`, value: s0.V_DC, unit: 'kip', d: 2 }, s0.V_g + s0.V_DC1 + s0.V_DC2);
-    add({ id: 'VuS', label: 'Strength I shear at the support', sym: 'V_{u}', eq: `\\eta(1.25\\,V_{DC} + 1.50\\,V_{DW} + 1.75\\,m\\,V_{LL+IM}${uOn ? ' + (\\gamma_{UT} - 1.25)V_{UT}' : ''})`, sub: `${n(eta, 4)}(1.25(${n(s0.V_DC, 2)}) + 1.50(${n(s0.V_DW, 2)}) + 1.75(${n(mLL, 2)})(${n(s0.V_LLpos, 2)})${uOn ? ` + ${par(uV.k, 2)}(${par(uV.VUT, 2)})` : ''})`, value: s0.V_StrI_pos, unit: 'kip', d: 2, ref: A10 + 'Table 3.4.1-1', ...(uOn ? { note: UN.trim().replace('dMu', 'dVu') } : {}) },
-      uOn ? eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos + uV.dV) : eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos));
+    add(nt({ id: 'VuS', label: 'Strength I shear at the support', sym: 'V_{u}', eq: `\\eta(1.25\\,V_{DC} + 1.50\\,V_{DW} + ${pV ? '1.75(m\\,V_{LL+IM} + V_{PL})' : '1.75\\,m\\,V_{LL+IM}'}${uOn ? ' + (\\gamma_{UT} - 1.25)V_{UT}' : ''})`, sub: `${n(eta, 4)}(1.25(${n(s0.V_DC, 2)}) + 1.50(${n(s0.V_DW, 2)}) + ${pV ? `1.75(${n(mLL, 2)}(${n(s0.V_LLpos - pV, 2)}) + ${n(pV, 2)})` : `1.75(${n(mLL, 2)})(${n(s0.V_LLpos, 2)})`}${uOn ? ` + ${par(uV.k, 2)}(${par(uV.VUT, 2)})` : ''})`, value: s0.V_StrI_pos, unit: 'kip', d: 2, ref: A10 + 'Table 3.4.1-1', ...(uOn ? { note: UN.trim().replace('dMu', 'dVu') } : {}) }, pV),
+      pV ? eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * (mLL * (s0.V_LLpos - pV) + pV) + (uOn ? uV.dV : 0)) : uOn ? eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos + uV.dV) : eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos));
     // continuity: the pier section and the restraint moments
     const c = R.cont;
     if (c) {
       add({ id: 'pier.MDC2', label: 'DC2 moment at the interior support', sym: 'M_{DC2,n}', value: c.MDC2n, unit: 'kip-ft', d: 1, note: c.extPier ? 'Imported demands.' : '−w_DC2 M_w at the pier (continuous unit).' });
       add({ id: 'pier.MDW', label: 'DW moment at the interior support', sym: 'M_{DW,n}', value: c.MDWn, unit: 'kip-ft', d: 1 });
       add({ id: 'pier.MLL', label: 'Live load moment at the interior support (negative)', sym: 'M_{LL,n}', value: c.MLLn, unit: 'kip-ft', d: 1, ref: A10 + '3.6.1.3.1', note: `Governing: ${c.llSrc}.` });
-      const Mrn = c.MrnPier || 0;
-      add({ id: 'pier.Mu', label: 'Strength I negative moment at the interior support', sym: 'M_{u,n}', eq: '\\eta(1.25\\,M_{DC2,n} + 1.50\\,M_{DW,n} + 1.75\\,m\\,M_{LL,n} + M_{r,n})', sub: `${n(eta, 4)}(1.25(${n(c.MDC2n, 1)}) + 1.50(${n(c.MDWn, 1)}) + 1.75(${n(mLL, 2)})(${n(c.MLLn, 1)}) + ${n(Mrn, 1)})`, value: c.MuN / 12, unit: 'kip-ft', d: 1,
-        note: 'M_r,n: a negative restraint moment at the pier (γ = 1.0), 0 without restraint. Its resistance: Flexure tab (PR 2c).' }, eta * (1.25 * c.MDC2n + 1.5 * c.MDWn + 1.75 * mLL * c.MLLn + Mrn));
+      const Mrn = c.MrnPier || 0, pP = PLp('pier', c.pier);
+      add(nt({ id: 'pier.Mu', label: 'Strength I negative moment at the interior support', sym: 'M_{u,n}', eq: pP ? '\\eta(1.25\\,M_{DC2,n} + 1.50\\,M_{DW,n} + 1.75(m\\,M_{LL+IM,n} + M_{PL,n}) + M_{r,n})' : '\\eta(1.25\\,M_{DC2,n} + 1.50\\,M_{DW,n} + 1.75\\,m\\,M_{LL,n} + M_{r,n})', sub: pP ? `${n(eta, 4)}(1.25(${n(c.MDC2n, 1)}) + 1.50(${n(c.MDWn, 1)}) + 1.75(${n(mLL, 2)}(${n(c.MLLn - pP, 1)}) + ${n(pP, 1)}) + ${n(Mrn, 1)})` : `${n(eta, 4)}(1.25(${n(c.MDC2n, 1)}) + 1.50(${n(c.MDWn, 1)}) + 1.75(${n(mLL, 2)})(${n(c.MLLn, 1)}) + ${n(Mrn, 1)})`, value: c.MuN / 12, unit: 'kip-ft', d: 1,
+        note: 'M_r,n: a negative restraint moment at the pier (γ = 1.0), 0 without restraint. Its resistance: Flexure tab (PR 2c).' }, pP), pP ? eta * (1.25 * c.MDC2n + 1.5 * c.MDWn + 1.75 * (mLL * (c.MLLn - pP) + pP) + Mrn) : eta * (1.25 * c.MDC2n + 1.5 * c.MDWn + 1.75 * mLL * c.MLLn + Mrn));
       const r = c.restr;
       if (r) {
         add({ id: 'restr.d1', label: 'Restraint factor δ₁ (girder creep)', sym: '\\delta_{1}', eq: '\\frac{E_{c}(\\psi_{b}(t_{f},t_{i}) - \\psi_{b}(t_{d},t_{i}))}{E_{ci}(1 + 0.7\\,\\psi_{b}(t_{f},t_{d}))}', sub: `\\frac{${n(r.EcG, 0)}(${n(r.psiBIF, 4)} - ${n(r.psiBID, 4)})}{${n(r.EciG, 0)}(1 + 0.7(${n(r.psiBDF, 4)}))}`, value: r.d1, unit: '', d: 4, ref: A10 + 'Eq. C5.12.3.3.2-1' }, r.EcG * r.dPsi / (r.EciG * (1 + 0.7 * r.psiBDF)));
