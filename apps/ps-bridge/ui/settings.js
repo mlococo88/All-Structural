@@ -105,6 +105,10 @@
   add('ad', 'Girder count', 'ad', [ad('vars.nb', 'Girder count N<sub>b</sub> (Lock / Auto / Range)', { b: 'Whether to study other girder counts is a choice for each bridge.' }),
     ad('nbMin', 'N<sub>b</sub>, fewest', { w: 'with Range', b: 'The counts to study depend on the bridge.' }), ad('nbMax', 'N<sub>b</sub>, most', { w: 'with Range', b: 'The counts to study depend on the bridge.' }),
     ad('sLo', 'Girder spacing, least (Auto)', { w: 'with Auto', b: 'An office limit, but one bridge can call for another.' }), ad('sHi', 'Girder spacing, most (Auto)', { w: 'with Auto', b: 'An office limit, but one bridge can call for another.' })]);
+  add('ad', 'Short beams: top strands, release steel, standard patterns', 'ad', [ad('vars.top', 'Top strands (Lock / Auto: 0, 2, 4)', { b: 'Whether to search top strands is a choice for each bridge.' }),
+    ad('vars.relAs', 'Release steel A<sub>s</sub> (Lock / Auto)', { b: 'Whether to size the release steel is a choice for each bridge.' }),
+    ad('relAsMax', 'Release steel A<sub>s</sub>, most', { w: 'with Auto' }),
+    ad('mdStd', 'MassDOT Part II standard pattern (deck beams)', { b: 'An owner practice, but one bridge can call for another.' })]);
   add('ad', 'Concrete strength range', 'ad', [ad('fcLo', 'f′<sub>c</sub>, lowest'), ad('fcHi', 'f′<sub>c</sub>, highest'), ad('fciLo', 'f′<sub>ci</sub>, lowest'), ad('fciHi', 'f′<sub>ci</sub>, highest (plant)')]);
   const OWNER = { k: 'base.owner', s: dp('base.owner'), t: 'own', b: 'The office’s usual owner, but a bridge for another DOT needs a different one, so each bridge keeps its own.' };
   const SCOPED = ['gird', 'mat', 'loads'];   // ui/types.js SCOPED: values per girder type

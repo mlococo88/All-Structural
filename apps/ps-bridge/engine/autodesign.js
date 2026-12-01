@@ -73,8 +73,24 @@
   /* checks that more strands improve (step 2: N grows only while a trial failed on these alone) */
   const GROW = ['Flexure', 'Srv III tens', 'Min reinf', 'Shear', 'Long. reinf (5.7.3.5)', 'Fatigue I (strand)'];
   const HD = /^Hold-down force/;
-  const DEF = { mode: 'new', objective: 'weight', topN: 3, maxRatio: 1.00, vars: { section: 'auto', strands: 'auto', drape: 'auto', conc: 'auto', nb: 'lock' },
-    fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none' };
+  const DEF = { mode: 'new', objective: 'weight', topN: 3, maxRatio: 1.00, vars: { section: 'auto', strands: 'auto', drape: 'auto', conc: 'auto', nb: 'lock', top: 'lock', relAs: 'lock' },
+    fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none', mdStd: false, relAsMax: 2.0 };
+  /* PSAD-E (2026-12-01, the engineer's "Do all your recommendations": short MassDOT deck beams; fixlog/ps-bridge.md PSAD-E):
+       vars.top    'lock' (the default: entered top strands kept, as before) or 'auto': n_top = 0, 2, 4 straight top strands in one row at the
+                   top (topRow(): the highest height on a 0.25 in grid from 2 in below the top surface down to mid-depth at which they fit,
+                   the input check's strand fit; with the MassDOT standard pattern option the sheet's top row only). 0 first; 2 and 4 only
+                   when the design with none has no design or needs draped or debonded strands; the choice: fewer strands N (the top
+                   strands counted), then fewer draped or debonded strands, then fewer top strands (Decision PSAD-E1, pending engineer
+                   review). New design only (Refine keeps the entered top strands).
+       vars.relAs  'lock' (the default: the entered A_s of the release tension check kept) or 'auto': the bonded steel of the release
+                   tension check (the engine's existing input base.opt.relAs, 5.9.2.3.1b, only where "Bonded reinforcement at release
+                   tension" is Yes) is the least on a 0.05 in² grid that carries the engine's required A_s,req (÷ the target ratio), at
+                   most relAsMax (default 2.0 in², a placeholder for the engineer to set: Decision PSAD-E2). Trials are judged with
+                   A_s = relAsMax; the candidate is then judged again with its own A_s (evalFinal).
+       mdStd       false (the default) or true: "MassDOT Part II standard pattern": for the MassDOT deck beams (engine/md-strands.js, dwg
+                   10.1.7 / 10.1.8) the straight rows are the sheet's rows, each at most the sheet's count of locations (and what the strand
+                   fit allows: Decision PSAD-E3), and top strands (vars.top Auto) only at the sheet's top row. */
+  const REL_N = 'Release tens. steel (5.9.2.3.1b)';
   /* PSAD-B (2026-11-28, item 1): the girder count N_b (vars.nb: 'lock' the current count, the default; 'auto' the current count ± 1 with the
      spacing within the limits; 'range' every count nbMin … nbMax). Each count is a full re-layout (layoutFor): equal spacing over the
      current exterior girder spacing W_cc = Σ bays, the overhangs kept (the app's equal-spacing rule, EQSP); the girder types re-assigned
@@ -91,12 +107,13 @@
   /* settings(P): the run's settings (P.autodesign, optional; absent = DEF) */
   function settings(P) {
     const a = (P && P.autodesign) || {}, v = Object.assign({}, DEF.vars, a.vars || {});
-    Object.keys(v).forEach(k => { if (k === 'nb') { if (v[k] !== 'auto' && v[k] !== 'range') v[k] = 'lock'; } else if (v[k] !== 'lock') v[k] = 'auto'; });
+    Object.keys(v).forEach(k => { if (k === 'nb') { if (v[k] !== 'auto' && v[k] !== 'range') v[k] = 'lock'; } else if (k === 'top' || k === 'relAs') { if (v[k] !== 'auto') v[k] = 'lock'; } else if (v[k] !== 'lock') v[k] = 'auto'; });
     const mr = num(a.maxRatio, DEF.maxRatio);
     return { uniform: a.uniform === 'types' || a.uniform === 'bridge' ? a.uniform : 'none', pattern: a.pattern === 'straight' || a.pattern === 'both' ? a.pattern : 'draped', mode: a.mode === 'refine' ? 'refine' : 'new', maxRatio: mr > 0 && mr < 1 ? R2(mr) : 1,
       objective: a.objective === 'depth' ? 'depth' : 'weight', topN: Math.max(1, Math.min(10, Math.round(num(a.topN, DEF.topN)))), vars: v,
       nbMin: num(a.nbMin, NaN), nbMax: num(a.nbMax, NaN), sLo: num(a.sLo, NaN), sHi: num(a.sHi, NaN),
       fcLo: num(a.fcLo, NaN), fcHi: num(a.fcHi, NaN), fciLo: num(a.fciLo, DEF.fciLo), fciHi: num(a.fciHi, NaN), maxRuns: Math.max(100, num(a.maxRuns, DEF.maxRuns)),
+      mdStd: a.mdStd === true, relAsMax: Math.max(0, num(a.relAsMax, DEF.relAsMax)),
       fracs: FRACS.slice() };   // fracs: the hold-down positions searched (the tests' exhaustive case passes a shorter list; not a page setting)
   }
 
@@ -171,12 +188,13 @@
     const fit = fitErrors(P, k, eff, ctx);
     if (fit.length) return { pass: false, fails: ['strand fit (input check)'], fit, gov: null, lines: null, err: '' };
     const BR = window.PSBBridge, tgt = ctx && ctx.o ? ctx.o.maxRatio : 1; let L = BR.typeLines(P, k).slice();
+    const relA = relAuto(ctx, eff); if (relA) eff = Object.assign({}, eff, { opt: Object.assign({}, eff.opt, { relAs: ctx.o.relAsMax }) });   // PSAD-E: judged with A_s = relAsMax
     const first = ctx.first && ctx.first[k]; if (first && L.includes(first)) L = [first, ...L.filter(g => g !== first)];
     /* PSAD-D: a uniform design (ctx.group: the girder types sharing one design) is judged on every line of every type of the group, each
        type with its own inputs and the design's section, strands, drape, f′c and f′ci (transfer) */
     const grp = ctx && ctx.group && ctx.group.includes(k) ? ctx.group : null;
     let items = L.map(g => ({ kk: k, g, e: eff }));
-    if (grp) { grp.forEach(kk => { if (kk === k) return; const e = transfer(P, kk, eff); BR.typeLines(P, kk).forEach(g => items.push({ kk, g, e })); });
+    if (grp) { grp.forEach(kk => { if (kk === k) return; const e = transfer(P, kk, eff, relA || relFixed(ctx)); BR.typeLines(P, kk).forEach(g => items.push({ kk, g, e })); });
       const f = ctx.firstG; if (f) { const i = items.findIndex(q => q.kk === f.kk && q.g === f.g); if (i > 0) items = [items[i], ...items.slice(0, i), ...items.slice(i + 1)]; } }   // the line that failed last time first
     const out = { pass: true, fails: [], gov: null, lines: [], err: '' };
     for (const { kk, g, e } of items) {
@@ -189,12 +207,27 @@
         if (!c.pass || over(c, tgt)) { out.pass = false; if (!out.fails.includes(c.n)) out.fails.push(c.n); } });
       if (!out.pass) { if (ctx.first && kk === k) ctx.first[k] = g; if (grp) ctx.firstG = { kk, g }; if (!full) return out; }
     }
+    if (relA) { let q = 0; out.lines.forEach(l => l.R.checks.forEach(c => { if (c.n === REL_N && isNum(+c.v)) q = Math.max(q, +c.v); }));   // PSAD-E: the A_s the candidate needs
+      out.relAs = R2(Math.ceil(q / (tgt < 1 ? tgt : 1) / 0.05 - 1e-9) * 0.05); }
     return out;
   }
+  /* PSAD-E: the release steel variable. relAuto(ctx, eff): Auto and the release tension limit claims bonded steel (5.9.2.3.1b); relFixed:
+     the candidate's own A_s is being judged (ctx.relFix). evalFinal(P, k, e, ctx, deb): a candidate's final evaluation: with the release
+     steel Auto, judged at relAsMax for the A_s it needs, then e.opt.relAs = that A_s and judged again (the ratios shown are its own). */
+  const relAuto = (ctx, eff) => !!(ctx && ctx.o && ctx.o.vars && ctx.o.vars.relAs === 'auto' && !ctx.relFix && eff && eff.opt && eff.opt.relBondedReinf);
+  const relFixed = ctx => !!(ctx && ctx.o && ctx.o.vars && ctx.o.vars.relAs === 'auto' && ctx.relFix);
+  function evalFinal(P, k, e, ctx, deb) {
+    if (!relAuto(ctx, e)) return evalCand(P, k, e, ctx, true, deb);
+    const r0 = evalCand(P, k, e, ctx, true, deb); if (!r0.pass || !isNum(r0.relAs)) return r0;
+    e.opt = Object.assign({}, e.opt, { relAs: r0.relAs }); ctx.relFix = true;
+    try { return evalCand(P, k, e, ctx, true, deb); } finally { ctx.relFix = false; }
+  }
   /* transfer(P, kk, eff): type kk's own inputs with the design of eff (section, straight rows, draped strands, f′c, f′ci): PSAD-D */
-  function transfer(P, kk, eff) {
+  function transfer(P, kk, eff, rel) {
     const e = J(window.PSBBridge.effBase(P, kk)); e.girder = eff.girder; if (eff.cust) e.cust = J(eff.cust); if (eff.ovr) e.ovr = J(eff.ovr);
-    e.rows = J(eff.rows); e.harp = J(eff.harp); e.mat = Object.assign({}, e.mat, { fc: eff.mat.fc, fci: eff.mat.fci }); return e;
+    e.rows = J(eff.rows); e.harp = J(eff.harp); e.mat = Object.assign({}, e.mat, { fc: eff.mat.fc, fci: eff.mat.fci });
+    if (rel && eff.opt) e.opt = Object.assign({}, e.opt, { relAs: eff.opt.relAs });   // PSAD-E: the release steel searched goes with the design
+    return e;
   }
 
   /* ---------- the concrete strengths ---------- */
@@ -224,18 +257,30 @@
   /* rowsOf(P, k, eff, ctx): the usable straight rows of the section of eff: [{ y, cap }] bottom-up, cap = the largest even count that fits
      (the input check's strand fit), rows with cap < 4 not used (the first such row ends the list) */
   function rowsOf(P, k, eff, ctx) {
-    const key = JSON.stringify(['rows', eff.girder, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span]);
+    const std = stdOf(ctx, eff.girder);   // PSAD-E: the MassDOT standard pattern option
+    const key = JSON.stringify(['rows', eff.girder, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span].concat(std ? ['std'] : []));
     if (ctx.rows.has(key)) return ctx.rows.get(key);
     const gr = rowGrid(eff.girder), h = window.PSBInputCheck.depthOf(eff), out = [];
     const noH = Object.assign({}, eff.harp, { n: 0 });
-    for (let i = 0; i < 12; i++) {
-      const y = R2(gr.first + gr.step * i); if (!(y < h - 2 - 1e-9)) break;
-      let cap = 0; for (let n = 2; n <= 80; n += 2) { if (fitErrors(P, k, Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length) break; cap = n; }
+    for (let i = 0; i < (std ? std.length : 12); i++) {
+      const y = std ? std[i].y : R2(gr.first + gr.step * i); if (!(y < h - 2 - 1e-9)) break;
+      let cap = 0; for (let n = 2; n <= (std ? std[i].cap : 80); n += 2) { if (fitErrors(P, k, Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length) break; cap = n; }
       if (cap < 4) break;
       out.push({ y, cap });
     }
     ctx.rows.set(key, out);
     return out;
+  }
+  /* PSAD-E: stdOf(ctx, name): the MassDOT standard rows of a deck beam ([{ y, cap }], engine/md-strands.js) when the option is on, else null;
+     topRow(P, k, eff, n, ctx): the height of n top strands (vars.top Auto), or null when they fit nowhere */
+  const stdOf = (ctx, name) => (ctx && ctx.o && ctx.o.mdStd && window.PSBMDStrands) ? window.PSBMDStrands.rowsOf(name) : null;
+  function topRow(P, k, eff, n, ctx) {
+    const h = window.PSBInputCheck.depthOf(eff), noH = Object.assign({}, eff.harp, { n: 0 });
+    const fits = y => !fitErrors(P, k, Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length;
+    const S = stdOf(ctx, eff.girder) && window.PSBMDStrands.topOf(eff.girder, h);
+    if (S) return n <= S.n && fits(S.y) ? S.y : null;
+    for (let y = R2(h - 2); y > h / 2 + 1e-9; y = R2(y - 0.25)) if (fits(y)) return y;
+    return null;
   }
   /* bundleFits(P, k, eff, nh, y): n_h draped strands about the height y fit the section (the input check's strand fit of a drape at y at
      both its ends) */
@@ -266,7 +311,7 @@
     /* top strands: entered straight rows in the upper half of the girder are kept as entered (count, debonding), at the same distance below
        the top of the section searched; the rows of the lower half are the ones searched (their entered debonding kept, row by row) */
     const upper = r => isNum(+r.y) && +r.y > h0 / 2, ent = (Array.isArray(b0.rows) ? b0.rows : []).filter(r => r && typeof r === 'object');
-    const tops = ent.filter(upper).map(r => Object.assign(J(r), { y: R2(h - (h0 - +r.y)) })), nTop = tops.reduce((a, r) => a + (+r.n || 0), 0);
+    const tops = o._tops ? J(o._tops) : ent.filter(upper).map(r => Object.assign(J(r), { y: R2(h - (h0 - +r.y)) })), nTop = tops.reduce((a, r) => a + (+r.n || 0), 0);   // PSAD-E: o._tops (vars.top Auto)
     const deb = debOf(Object.assign({}, b0, { rows: ent.filter(r => !upper(r)) }));
     const mk = (rows, harp, fc, fci) => { const e = J(base); e.rows = J(rows).concat(lockS ? [] : J(tops)); e.harp = Object.assign({}, b0.harp, harp); e.mat = Object.assign({}, e.mat, { fc, fci }); return e; };
     const note = (what, r) => { res.trials++;
@@ -358,10 +403,11 @@
         const r = yield* trial(pat.rows, pat.harp, f, fi, `step 3: f′c ${f} ksi, f′ci ${fi} ksi`); if (r.pass) { fc = f; fci = fi; break; } }
       for (const fi of C.fciOf(fc)) { if (fi >= fci - 1e-9) break; const r = yield* trial(pat.rows, pat.harp, fc, fi, `step 3: f′c ${fc} ksi, f′ci ${fi} ksi`); if (r.pass) { fci = fi; break; } }
     }
-    const e = mk(pat.rows, pat.harp, fc, fci), r = evalCand(P, k, e, ctx, true);
+    const e = mk(pat.rows, pat.harp, fc, fci), r = evalFinal(P, k, e, ctx);
     if (!r.pass) { res.why = 'the final design does not pass (unexpected)'; return res; }
     const W = r.lines.reduce((a, q) => a + q.R.g.wsw * (q.R.L + 2 * (+e.opt.endOh || 0) / 12), 0);   // the girder weight of the type's lines (PSBBridge.results' W)
     res.best = { k, girder, N: lockS ? pat.N : pat.N + nTop, nh: pat.nh, nTop: lockS ? 0 : nTop, rows: e.rows, harp: e.harp, fc, fci, eff: e, ev: r, W, hd: hdOf(r) };
+    relOf(res.best, ctx);
     return res;
   }
   /* ---------- Refine (PSAD-A, item 4): the smallest change from the entered design ---------- */
@@ -512,9 +558,9 @@
     }
     if (!found.length) { if (!res.why) res.why = ctx.stopped ? 'stopped' : 'no design near the entered one passes'; return res; }
     const list = [];
-    for (const f of found) { const e = mk(f.rows, f.harp, f.fc, f.fci), r = evalCand(P, k, e, ctx, true); if (!r.pass) continue;
+    for (const f of found) { const e = mk(f.rows, f.harp, f.fc, f.fci), r = evalFinal(P, k, e, ctx); if (!r.pass) continue;
       const W = r.lines.reduce((a, q) => a + q.R.g.wsw * (q.R.L + 2 * (+e.opt.endOh || 0) / 12), 0);
-      const b = { k, girder, N: f.N, nh: f.nh, nTop: lockS ? 0 : nTop, rows: e.rows, harp: e.harp, fc: f.fc, fci: f.fci, eff: e, ev: r, W, hd: hdOf(r) };
+      const b = { k, girder, N: f.N, nh: f.nh, nTop: lockS ? 0 : nTop, rows: e.rows, harp: e.harp, fc: f.fc, fci: f.fci, eff: e, ev: r, W, hd: hdOf(r) }; relOf(b, ctx);
       b.dist = distance(d0, b);
       b.delta = { N: b.N - d0.N, nh: b.nh - d0.nh, yEnd: b.nh && d0.nh ? R2(+b.harp.yEnd - d0.yEnd) : null, frac: b.nh && d0.nh ? R2(+b.harp.frac - d0.frac) : null, fc: R2(b.fc - d0.fc), fci: R2(b.fci - d0.fci) };
       if (!list.some(q => cmpDist(q.dist, b.dist) === 0 && q.N === b.N)) list.push(b); }
@@ -589,7 +635,7 @@
     const res = { girder, best: null, trials: 0, closest: null, why: '', level: null, pattern: 'straight' };
     const h = window.PSBInputCheck.depthOf(base), h0 = window.PSBInputCheck.depthOf(b0);
     const upper = r => isNum(+r.y) && +r.y > h0 / 2, ent = (Array.isArray(b0.rows) ? b0.rows : []).filter(r => r && typeof r === 'object');
-    const tops = ent.filter(upper).map(r => Object.assign(J(r), { y: R2(h - (h0 - +r.y)) })), nTop = tops.reduce((a, r) => a + (+r.n || 0), 0);
+    const tops = o._tops ? J(o._tops) : ent.filter(upper).map(r => Object.assign(J(r), { y: R2(h - (h0 - +r.y)) })), nTop = tops.reduce((a, r) => a + (+r.n || 0), 0);   // PSAD-E: o._tops
     const L = +lineInputs(P, k, window.PSBBridge.typeLines(P, k)[0], base).L;
     const mk = (rows, fc, fci) => { const e = J(base); e.rows = J(rows).concat(J(tops)); e.harp = Object.assign({}, b0.harp, { n: 0 }); e.mat = Object.assign({}, e.mat, { fc, fci }); return e; };
     const note = (what, r) => { res.trials++;
@@ -652,10 +698,11 @@
         const r = yield* trial(pat.rows, f, fi, `straight, step 3: f′c ${f} ksi, f′ci ${fi} ksi`); if (r.pass) { fc = f; fci = fi; break; } }
       for (const fi of C.fciOf(fc)) { if (fi >= fci - 1e-9) break; const r = yield* trial(pat.rows, fc, fi, `straight, step 3: f′c ${fc} ksi, f′ci ${fi} ksi`); if (r.pass) { fci = fi; break; } }
     }
-    const e = mk(pat.rows, fc, fci), r = evalCand(P, k, e, ctx, true, true);
+    const e = mk(pat.rows, fc, fci), r = evalFinal(P, k, e, ctx, true);
     if (!r.pass) { res.why = 'the final design does not pass (unexpected)'; return res; }
     const W = r.lines.reduce((a, q) => a + q.R.g.wsw * (q.R.L + 2 * (+e.opt.endOh || 0) / 12), 0);
     res.best = { k, girder, N: pat.N, nh: 0, nTop, rows: e.rows, harp: e.harp, fc, fci, eff: e, ev: r, W, hd: null, pattern: 'straight', nDeb: e.rows.reduce((a, q) => a + (q.dbnd > 0 ? +q.nd || 0 : 0), 0) };
+    relOf(res.best, ctx);
     return res;
   }
   /* searchPat(P, k, girder, o, ctx, log): the design of type k on the section by the pattern setting. 'both': the draped and the straight
@@ -688,16 +735,39 @@
   /* searchFor(P, k, girder, o, ctx, log): the design of type k on the section in 'new' mode: straight only where noDrape() applies (res.md =
      its note), else the pattern setting (search(), as before, for 'draped'; searchPat() otherwise) */
   function* searchFor(P, k, girder, o, ctx, log) {
+    if (o.vars.top === 'auto' && o.vars.strands !== 'lock' && !o._tops) return yield* searchTop(P, k, girder, o, ctx, log);   // PSAD-E
     const md = noDrape(P, k, girder);
     if (md) { const r = yield* searchStraight(P, k, girder, o, ctx, log); r.md = md; return r; }
     return o.pattern === 'draped' ? yield* search(P, k, girder, o, ctx, log) : yield* searchPat(P, k, girder, o, ctx, log);
   }
 
+  /* PSAD-E: searchTop(P, k, girder, o, ctx, log): vars.top Auto: the search with no top strand, then (only when that has no design or needs
+     draped or debonded strands) with 2 and 4 top strands in one row (topRow); the choice: fewer strands N, then fewer draped or debonded
+     strands, then fewer top strands (Decision PSAD-E1). res.tops: what was tried. */
+  const special = b => (+b.nh || 0) + (+b.nDeb || 0);
+  function* searchTop(P, k, girder, o, ctx, log) {
+    const base = Object.assign(J(window.PSBBridge.effBase(P, k)), { girder }), all = [], tried = [];
+    for (const nt of [0, 2, 4]) {
+      let ov = []; if (nt) { const y = topRow(P, k, base, nt, ctx); if (y == null) { tried.push(`${nt} top strands do not fit`); continue; } ov = [{ n: nt, y, dbnd: 0, nd: 0 }]; }
+      const r = yield* searchFor(P, k, girder, Object.assign({}, o, { _tops: ov }), ctx, log); r.nTopTry = nt; all.push(r);
+      tried.push(`${nt} top strand${nt === 1 ? '' : 's'}${nt ? ` at y = ${ov[0].y} in` : ''}: ${r.best ? `${r.best.N} strands${special(r.best) ? `, ${special(r.best)} draped or debonded` : ''}` : 'no design'}`);
+      if (ctx.stopped || (r.best && !special(r.best))) break;
+    }
+    const ok = all.filter(r => r.best), trials = all.reduce((a, r) => a + r.trials, 0);
+    const pick = ok.length ? ok.reduce((b, r) => (r.best.N < b.best.N || (r.best.N === b.best.N && (special(r.best) < special(b.best) || (special(r.best) === special(b.best) && r.nTopTry < b.nTopTry)))) ? r : b, ok[0]) : all[0];
+    if (!pick) return { girder, best: null, trials, closest: null, why: 'no top strand option fits', level: null, tops: tried };
+    if (pick.best) pick.best.topAuto = true;
+    return Object.assign(pick, { trials, tops: tried });
+  }
+  /* relOf(b, ctx): PSAD-E: the candidate's release steel A_s (b.relAs) when that variable is Auto */
+  const relOf = (b, ctx) => { if (b && ctx && ctx.o && ctx.o.vars && ctx.o.vars.relAs === 'auto' && b.eff.opt && b.eff.opt.relBondedReinf) b.relAs = +b.eff.opt.relAs; return b; };
+
   /* hdOf(ev): the hold-down check of the worst line (F_hd / limit), or null */
   const hdOf = ev => { let q = null; (ev.lines || []).forEach(l => l.R.checks.forEach(c => { if (HD.test(c.n) && (!q || c.r > q.r)) q = { n: c.n, r: c.r, g: l.g }; })); return q; };
 
   /* evalCurrent(P, k, ctx): the current design of type k (for the comparison row) */
-  function evalCurrent(P, k, ctx) { const e = window.PSBBridge.effBase(P, k); return { eff: e, ev: evalCand(P, k, e, ctx, true) }; }
+  function evalCurrent(P, k, ctx) { const e = window.PSBBridge.effBase(P, k), f = ctx.relFix; ctx.relFix = true;   // PSAD-E: its own A_s
+    try { return { eff: e, ev: evalCand(P, k, e, ctx, true) }; } finally { ctx.relFix = f; } }
 
   /* ---------- the girder count (PSAD-B, item 1) ---------- */
   /* nbLock(P): why the girder count cannot be searched ('' when it can): adjacent members and NEXT beams (their width sets the lines),
@@ -772,8 +842,8 @@
     const alone = (s, name) => { if (!B0) return ''; const sp = B0.spans.find(q => q.s === s), e = sp && sp.sections.find(q => q.name === name); if (!e) return '';
       const q = e.types.find(z => !z.res.best); return q ? `${BR.types(P)[q.k].label} has no design of its own on it (${q.res.why})` : ''; };
     const searchOf = function* (Q, k, name) { return yield* searchFor(Q, k, name, o, ctx, log); };   // PSAD-C: MassDOT 3.7.2.2 (noDrape) as in New design
-    const perType = (res, kk) => { if (!res.best) return Object.assign({}, res); const b = res.best, e = kk === b.k ? b.eff : transfer(P, kk, b.eff), g0 = ctx.group; ctx.group = null;
-      const ev = evalCand(P, kk, e, ctx, true, b.pattern === 'straight'); ctx.group = g0; const W = (ev.lines || []).reduce((a, q) => a + q.R.g.wsw * (q.R.L + 2 * (+e.opt.endOh || 0) / 12), 0);
+    const perType = (res, kk) => { if (!res.best) return Object.assign({}, res); const b = res.best, e = kk === b.k ? b.eff : transfer(P, kk, b.eff, b.relAs != null), g0 = ctx.group, f0 = ctx.relFix; ctx.group = null; ctx.relFix = true;
+      const ev = evalCand(P, kk, e, ctx, true, b.pattern === 'straight'); ctx.group = g0; ctx.relFix = f0; const W = (ev.lines || []).reduce((a, q) => a + q.R.g.wsw * (q.R.L + 2 * (+e.opt.endOh || 0) / 12), 0);
       return Object.assign({}, res, { best: Object.assign({}, b, { k: kk, rows: e.rows, harp: e.harp, eff: e, ev, W, hd: hdOf(ev), uniform: uni }) }); };
     if (uni === 'bridge') {
       const allK = BR.types(P).map((T, k) => k).filter(k => BR.typeLines(P, k).length && BR.types(P)[k].span <= P.spans.lengths.length);
@@ -890,11 +960,13 @@
       c.types.forEach(({ k, res }) => { const T = P.types[k], b = res.best; if (!T || !b) return;
         const eff = BR.effBase(P, k), from = `${eff.girder}, ${countOf(eff)} strands (${+eff.harp.n || 0} draped), f′c ${eff.mat.fc} / f′ci ${eff.mat.fci} ksi`;
         eff.girder = b.girder; eff.rows = J(b.rows); eff.harp = J(b.harp); eff.mat = Object.assign({}, eff.mat, { fc: b.fc, fci: b.fci });
+        const relTxt = b.relAs != null ? `, release steel A_s ${b.relAs} in² (was ${eff.opt.relAs})` : '';   // PSAD-E
+        if (b.relAs != null) eff.opt = Object.assign({}, eff.opt, { relAs: b.relAs });
         BR.setOvr(P, k, eff);
-        out.push({ k, label: T.label, from, to: `${b.girder}, ${b.N} strands (${b.nh} draped), f′c ${b.fc} / f′ci ${b.fci} ksi` }); }); });
+        out.push({ k, label: T.label, from, to: `${b.girder}, ${b.N} strands (${b.nh} draped${b.topAuto && b.nTop ? `, ${b.nTop} top` : ''}), f′c ${b.fc} / f′ci ${b.fci} ksi${relTxt}` }); }); });
     return { changed: out, layout: lay, note: out.length ? `Auto design applied: ${lay.length ? lay.join('; ') + '; ' : ''}${out.map(q => `${q.label}: ${q.from} → ${q.to}`).join('; ')}.` : '' };
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
 })();
