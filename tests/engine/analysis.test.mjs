@@ -206,7 +206,10 @@ test('parity with GirderDetail\'s functions: cracked zones \'15\' and \'dl\' (6.
 });
 
 test('parity with GirderDetail\'s functions: the built-in project (no loads entered: girder steel only, g = 1)', () => {
-  const P = W.SBDModel.defaultProject(), R = AN.analyzeGirder(P, 0, { steelPlf: 3.4 }), D = gdSA(P, 0, R.n), S = {};   // GirderDetail's 3.4 (SB2-A2)
+  // beffOv (BEFF-2, 2026-11-30): GirderDetail's one b_eff (114 in) on every line; calculated, G1 and G5 (no girder type) take their own 96 in
+  // and the LL deflection on the bridge stiffness (2.5.2.6.2) differs from GirderDetail's by 1.6 % (sb-beff.test.mjs BEFF-2)
+  const P = W.SBDModel.defaultProject(); P.girders[0].beffOv = true;
+  const R = AN.analyzeGirder(P, 0, { steelPlf: 3.4 }), D = gdSA(P, 0, R.n), S = {};   // GirderDetail's 3.4 (SB2-A2)
   assert.deepEqual([...R.errors], []); assert.ok(R.warnings.length >= 2, 'warns: no loads, no factors');
   diffStats(pairsGD(R, D), S, 'built-in', D.xs);
   check(S, { ...BOUND_G, M_DCc: 0.03 }, 'built-in project');
