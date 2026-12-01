@@ -190,7 +190,8 @@ try {
   await itab('ad'); await p.selectOption('#ad_objective', 'cost'); await p.waitForTimeout(150);
   r = await p.evaluate(() => ({ n: document.querySelectorAll('[data-ad^="cost."]').length, ph: document.getElementById('ad_cost_strand').placeholder, txt: document.getElementById('inPanes').innerText }));
   assert.equal(r.n, 8); assert.equal(r.ph, '1'); assert.ok(/placeholder for the engineer to set/.test(r.txt), 'the placeholders named');
-  await p.fill('#ad_cost_girder', '9000'); await p.press('#ad_cost_girder', 'Tab'); await p.waitForTimeout(200);
+  // the cost model lives in the Settings window (moved there: hidden on the input tab); set through its input as the window does
+  await p.evaluate(() => { const el = document.getElementById('ad_cost_girder'); el.value = '9000'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
   r = JSON.parse(await proj()).autodesign; assert.equal(r.objective, 'cost'); assert.deepEqual(r.cost, { girder: 9000 });
   await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the cost results');
   r = await p.evaluate(() => ({ head: document.querySelector('#ad-span-1 thead').innerText, rows: [...document.querySelectorAll('#ad-span-1 tbody tr.ad-ok, #ad-span-1 tbody tr.ad-sel')].map(t => t.innerText.replace(/\s+/g, ' ')) }));
