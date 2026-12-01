@@ -33,12 +33,12 @@ try {
   await itab('ad');
   let r = await p.evaluate(() => ({ vars: [...document.querySelectorAll('[data-ad^="vars."]')].map(s => s.dataset.ad + '=' + s.value), obj: document.getElementById('ad_objective').value,
     ph: document.getElementById('ad_fcHi').placeholder, run: !!document.getElementById('ad_run') }));
-  assert.deepEqual(r.vars, ['vars.section=auto', 'vars.strands=auto', 'vars.drape=auto', 'vars.conc=auto']); assert.equal(r.obj, 'weight'); assert.equal(r.ph, '10.0'); assert.ok(r.run);
+  assert.deepEqual(r.vars, ['vars.section=auto', 'vars.strands=auto', 'vars.drape=auto', 'vars.conc=auto', 'vars.nb=lock']);   // PSAD-B: the girder count, Lock by default assert.equal(r.obj, 'weight'); assert.equal(r.ph, '10.0'); assert.ok(r.run);
   await p.selectOption('#ad_objective', 'depth'); await p.waitForTimeout(150);
   assert.equal(JSON.parse(await proj()).autodesign.objective, 'depth');
   assert.equal(await p.$eval('#bUndo', e => e.disabled), false); await p.click('#bUndo'); await p.waitForTimeout(200);
   assert.equal((JSON.parse(await proj()).autodesign || {}).objective, undefined, 'Undo of the setting');
-  ok('input tab: objective, the four variables (Auto), the owner f′c limit 10.0 grey, Run; a setting is saved in P.autodesign and is an undo step');
+  ok('input tab: objective, the four variables (Auto) and the girder count (Lock), the owner f′c limit 10.0 grey, Run; a setting is saved in P.autodesign and is an undo step');
   await shot('auto-input');
 
   // 2. Run
@@ -95,6 +95,32 @@ try {
   r = await p.evaluate(() => ({ stale: /The project changed since this run/.test(document.getElementById('adHost').innerText), dis: document.getElementById('ad_apply').disabled }));
   assert.ok(r.stale && r.dis);
   ok('a change after the run: "The project changed since this run", Apply disabled');
+
+  // 4b. PSAD-A (2026-11-28): Refine and the target ratio on the input tab, saved in P.autodesign; the output names the mode and the target
+  await itab('ad'); await p.selectOption('#ad_mode', 'refine'); await p.waitForTimeout(150);
+  await p.fill('#ad_maxRatio', '0.95'); await p.dispatchEvent('#ad_maxRatio', 'change'); await p.waitForTimeout(150);
+  r = await p.evaluate(() => JSON.parse(localStorage.getItem('psb2.project.current')).autodesign); assert.equal(r.mode, 'refine'); assert.equal(r.maxRatio, 0.95);
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the Refine results');
+  r = await p.evaluate(() => ({ txt: document.getElementById('adHost').innerText, head: document.querySelector('#ad-span-1 thead').innerText, rows: [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')) }));   // the candidates table only (not the detail's checks)
+  assert.ok(/Mode: Refine/.test(r.txt) && /target ratio 0\.95/.test(r.txt), 'the mode and the target named');
+  assert.ok(/target 0\.95/.test(r.head) && /change from the entered design/.test(r.head), r.head);
+  assert.ok(r.rows.length && r.rows.every(t => /PCI BT-72/.test(t)), 'Refine keeps the section: ' + r.rows.join(' / '));
+  assert.ok(r.rows.some(t => /target 0\.95: /.test(t)), 'the governing check against the target in the column');
+  ok(`Refine and target 0.95 set on the input tab (saved in P.autodesign); ${r.rows.length} designs on the current section, the target in the governing column`);
+  await shot('auto-refine');
+
+  // 4c. PSAD-B (2026-11-28): the girder count N_b Auto (New design, target blank): the N_b column, the counts searched, Apply's layout note
+  await itab('ad'); await p.selectOption('#ad_mode', 'new'); await p.waitForTimeout(150);
+  await p.fill('#ad_maxRatio', ''); await p.dispatchEvent('#ad_maxRatio', 'change'); await p.waitForTimeout(150);
+  await p.selectOption('[data-ad="vars.nb"]', 'auto'); await p.waitForTimeout(150);
+  r = await p.evaluate(() => ({ a: JSON.parse(localStorage.getItem('psb2.project.current')).autodesign, sLo: !!document.getElementById('ad_sLo') }));
+  assert.equal(r.a.vars.nb, 'auto'); assert.equal(r.a.mode, undefined); assert.equal(r.a.maxRatio, undefined); assert.ok(r.sLo, 'the spacing limits shown');
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 240000, 'the N_b results');
+  r = await p.evaluate(() => ({ txt: document.getElementById('adHost').innerText, head: document.querySelector('#ad-span-1 thead').innerText, rows: [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')) }));
+  assert.ok(/Girder counts searched: the current count ± 1/.test(r.txt), 'the counts named'); assert.ok(/Nb \(S, ft\)|N\s*b \(S, ft\)/.test(r.head), r.head);
+  assert.ok(r.rows.some(t => / 4 \(12\.00\)/.test(t)) && r.rows.some(t => / 6 \(7\.20\)/.test(t)), 'the counts 4 and 6 tried: ' + r.rows.join(' / '));
+  ok(`girder count Auto: ${r.rows.length} (count, section) rows, the counts 4, 5, 6 with S = 12.00, 9.00, 7.20 ft`);
+  await shot('auto-nb');
 
   // 5. phone width, keys, errors
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
