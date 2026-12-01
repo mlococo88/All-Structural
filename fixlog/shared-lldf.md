@@ -171,3 +171,9 @@ Tests: `node tests/engine/run.mjs lldf` (hash harness against lldf.html before t
 - `apps/steel-bridge` (type a): unchanged — 1,920-case step dump 293fb98c…; `node tests/engine/run.mjs lldf loads report` pass.
 - `lldf.html`: type (d) exterior fatigue g_M on the sheet, D11 print, Report tab and the DF hand-off; other types identical.
 - `Prestressed Bridge Design.html`, `index.html`: no shared/lldf.js; only a type (d) hand-off would carry the new value.
+
+## 2026-12-01 — PR: claude/lldf-kg (LLKG) — Table 4.6.2.2.1-3 columns (e) and (k) behind an optional `p.kgSimpleType`   [calculation option; no change for apps/steel-bridge]
+- **Where:** `const KG_SIMPLE={m:1.02,c1:1.03,v:0.97};` gains `KG_SIMPLE_BY={a:KG_SIMPLE,e:{m:1.05,c1:1.07,v:0.93},k:{m:1.09,c1:1.15,v:0.85}}` and `function kgSimpleOf(p)`; `skewFactors` (`KS=kgSimpleOf(p)`: `KG_SIMPLE.c1/.v` → `KS.c1/.v`; condition `BEAM_SLAB.has(p.type)&&Kg` → `…&&(Kg||(p.kgSimple&&p.kgSimpleType))`); `empiricalInterior(…,simple)` accepts a type letter (`true` = (a), as before); `memberDF` passes `p.kgSimple?(p.kgSimpleType||true):false`; `inputErrors` skips the K_g check when `p.kgSimple&&p.kgSimpleType`; steps `skew`/`emp`/`member` print the type's constants (`p.simpleType`); exports `KG_SIMPLE_BY`, `kgSimpleOf`.
+- **Governing provision:** AASHTO LRFD 10th Ed. Table 4.6.2.2.1-3 (Owner's concurrence, Art. 4.6.2.2.1).
+- **Check case:** type (k), θ 45°, S 9 ft, L 100 ft, simplified: k-term 1.09, c1 = 0.25(1.15)(0.09)^0.5 = 0.08625, r_V = 1 + 0.20(0.85)(1.0) = 1.17. Type (a) without `kgSimpleType`: 1.02 / 1.03 / 0.97 (unchanged). tests/engine/lldf.test.mjs LLKG.
+- **Tools that load this file:** lldf.html (uses the option), apps/steel-bridge (does not set it; results unchanged, its tests run in the gated run).
