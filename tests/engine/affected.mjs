@@ -25,13 +25,13 @@
 //   - *.md, fixlog/**, docs/**, tests/smoke/**, tests/*.mjs browser scripts, .github/** -> no engine test, unless one reads the file
 //                                           (its name in quotes: psbridge-handoffs.test.mjs reads 'HANDOFF.md'; a comment citing a fixlog does not count)
 //   - anything else                      -> the test files that name it; none -> every file
-// Recorded loads (affected-narrow, 2026-12-01): tests/engine/loads-map.json (written by record-loads.mjs: each test file run alone with
+// Recorded loads (affected-narrow, 2026-12-01): tests/engine/loads-map.json (written by record-test-loads.mjs: each test file run alone with
 // loads-hook.mjs, which records every repository file and folder it reads) narrows the rules above. A changed path under apps/, a root
 // page, archive/** or any other path outside tests/engine that existed when the map was recorded selects only the test files whose
 // recorded loads include it (or that read its folder). A test file whose entry is missing or stale (its source or a helper module changed
 // since: the entry's hash differs) or that starts other processes keeps the wider rule above, and so does a path the map does not
 // know (a file added since). shared/**, harness.mjs, run.mjs, affected.mjs, test-deps.mjs and tests/libs/** still run everything.
-// Re-record after adding or changing test files: node tests/engine/record-loads.mjs (all) or with name fragments (those files).
+// Re-record after adding or changing test files: node tests/engine/record-test-loads.mjs (all) or with name fragments (those files).
 // ALWAYS (any tool page change, wider rule only): project-registry.test.mjs (it reads every tool's page and app files through shared/project-registry.js).
 // tex.test.mjs parses the worked steps the other files of the same run record, so it is added whenever a selected file loads
 // shared/steps.js (alone it has nothing to check and fails).
@@ -50,7 +50,7 @@ const ALWAYS = ['project-registry.test.mjs'].filter(f => TESTS.includes(f));
 const TEX = 'tex.test.mjs';
 const deps = testDeps();   // test file -> { text, mods, spawn } (test-deps.mjs)
 
-// the recorded loads (loads-map.json, record-loads.mjs): per test file the repository files and folders it read in a full run. An entry is
+// the recorded loads (loads-map.json, record-test-loads.mjs): per test file the repository files and folders it read in a full run. An entry is
 // used only while its hash matches the test file and its helper modules as they are now, and never for a test that starts other processes
 const LM = readMap();
 const KNOWN = new Set(LM ? LM.known : []);
@@ -78,7 +78,7 @@ const add = (p, list, how) => { list.forEach(f => out.add(f)); note(`  ${p}  -> 
 for (const p of changed) {
   const base = path.posix.basename(p), top = p.split('/')[0];
   if (top === 'shared' && !/\.md$/i.test(p) || p.startsWith('tests/libs/') || ['tests/engine/harness.mjs', 'tests/engine/run.mjs', 'tests/engine/affected.mjs', 'tests/engine/test-deps.mjs'].includes(p)) { all = true; note(`  ${p}  ->  ALL (shared code or the test runner)`); continue; }
-  if (['tests/engine/loads-map.json', 'tests/engine/record-loads.mjs', 'tests/engine/loads-hook.mjs'].includes(p)) { note(`  ${p}  ->  none (the recorded-loads map and its recorder: no test reads them)`); continue; }
+  if (['tests/engine/loads-map.json', 'tests/engine/record-test-loads.mjs', 'tests/engine/loads-hook.mjs'].includes(p)) { note(`  ${p}  ->  none (the recorded-loads map and its recorder: no test reads them)`); continue; }
   if (top === 'apps') {
     const app = p.split('/')[1];
     const list = naming(new RegExp(`apps(?:/|['"\`]\\s*,\\s*['"\`])${esc(app)}(?![A-Za-z0-9_-])`)), nl = narrow(p, [...list, ...ALWAYS]);

@@ -1,4 +1,4 @@
-// test-deps.mjs: what each tests/engine/*.test.mjs is made of, for affected.mjs and record-loads.mjs (affected-narrow, 2026-12-01).
+// test-deps.mjs: what each tests/engine/*.test.mjs is made of, for affected.mjs and record-test-loads.mjs (affected-narrow, 2026-12-01).
 // testDeps(): test file -> { text: its source plus the local modules it imports (transitively; harness.mjs excluded: every file imports it,
 // and a change to it runs all), mods: Set of those modules' repo-relative paths, spawn: true when it starts other processes (child_process
 // or worker_threads: what they read is not recorded) }. depsHash(d): a hash of that text, stored in loads-map.json with each entry.

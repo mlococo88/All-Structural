@@ -1,4 +1,4 @@
-// loads-hook.mjs: preloaded by record-loads.mjs (node --import ./tests/engine/loads-hook.mjs tests/engine/run.mjs <one file>).
+// loads-hook.mjs: preloaded by record-test-loads.mjs (node --import ./tests/engine/loads-hook.mjs tests/engine/run.mjs <one file>).
 // Records every repository file and folder the test process reads through node:fs (readFileSync, readFile, existsSync, statSync,
 // readdirSync, ...) and writes them, repo-relative, to the file named by LOADS_OUT when the process exits. Test files only, never the app.
 import fs from 'node:fs';
