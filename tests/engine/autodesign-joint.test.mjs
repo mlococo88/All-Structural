@@ -21,6 +21,7 @@ test('lockD: the type\'s copies at D_c, the D variable locked, the other types k
   const R = AD.lockD(AD.typeProject(M.newProject(), 0), 66); assert.ok(R.girders.filter(g => g.adFixed).every(g => g.segments.every(s => s.D === 60)), 'the other type keeps its D');
 });
 
+// QUICK=1 (run.mjs quick mode): skipped (one joint Refine run, the file's 200 s); full mode runs it.
 test('jointRun (Refine): Exterior 54 in, Interior 60 in → Interior fails CF8 as set (the 46 in frames of G1–G2), D_c = 54 in for both; converged; applyJoint writes both, Undo puts both back', async () => {
   const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = 54; }); const t0 = JSON.stringify(P);
   const msgs = []; const Jr = await AD.jointRun(P, p => msgs.push(p.msg), null, { runOpt: RO, maxIt: 3 });
@@ -34,7 +35,7 @@ test('jointRun (Refine): Exterior 54 in, Interior 60 in → Interior fails CF8 a
   A.girders.forEach((g, t) => { assert.deepEqual(J(g.segments), J(Jr.G[t].segments)); assert.deepEqual(J(g.lines), J(P.girders[t].lines)); assert.equal(g.label, P.girders[t].label); });
   // the project's Undo restores every type (autodesign.undo = { girders })
   const Q = J(P); Q.girders = A.girders; Q.autodesign = { ...(Q.autodesign || {}), undo: A.undo, applied: {} }; const U = AD.undo(Q); assert.deepEqual(J(U.girders), J(P.girders));
-});
+}, { quick: 'skip' });
 
 test('jointRun: stopped returns null', async () => {
   const P = M.newProject(); assert.equal(await AD.jointRun(P, null, () => true, { runOpt: RO }), null);
