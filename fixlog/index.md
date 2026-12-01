@@ -4680,4 +4680,4 @@ Engineer (2026-12-01): "completely disconnect it [lldf.html] from the other mct 
 - **Kept:** the one-shot "Apply" of the stored `bridgeSuite.v1.lldf` factors to the rating g and the one-shot "Import into load cases" of `bridgeSuite.v1.dlLoads` (click only). The rest of the embed code stays (no app is framed now).
 - **Saved data (§5):** the MCT project's values (rating g, the lldf-* dead-load rows) are kept as they are; `bridgeSuite.v1.locks` and every other key are not written or deleted (a lock set before is simply not followed).
 - **Provisions:** none; no computed result changes (the factors and loads in a project are only ever the values applied).
-- **How verified:** check-syntax; tests/smoke/lldf-layout.mjs part 7 (index.html: no LL & DL button, no lldf frame, no geometry send); gated run.
+- **How verified:** check-syntax; tests/smoke/lldf-layout.mjs part 7 (index.html: no LL & DL button, no lldf frame, no geometry send); tests/smoke/list-input.mjs part index takes the removed button text out of the compared page text (display only; results, inputs and saved data still compared); CI.
