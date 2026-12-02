@@ -59,7 +59,7 @@
       toFile: i => ({ _schema: 'gusset-rating-project', version: (i.members || []).some(m => m.pattern === 'custom') ? 2 : 1, app: 'Gusset Plate Rating', data: i }) },
     { tool: 'abutment-calculator', label: 'Abutment Calculator', name: 'Abutment Calculator', href: 'abutment_calculator.html',
       key: 'abutcalc_v1_projects', time: i => i && i.ts || null, sort: 'saved', space: 2, toFile: i => i.state },   // its own Projects dialog: newest first by ts
-    { tool: 'elastomeric-bearing', label: 'Elastomeric Bearing Design', name: 'Elastomeric Bearing Design', href: 'elastomeric_design_module.html',
+    { tool: 'elastomeric-bearing', label: 'Bearing Assembly Design', name: 'Elastomeric Bearing Design', href: 'elastomeric_design_module.html',
       key: 'edm_v1_projects', time: i => i && i.ts || null, sort: 'saved', space: 2, toFile: i => i.state },   // its own Projects dialog: newest first by ts
     { tool: 'retaining-wall-designer', label: 'Retaining Wall Designer', name: 'Retaining Wall Designer', href: 'Retaining%20Wall%20Designer.html',
       key: 'retaincalcpro.projects.v1', time: i => i && i.ts || null, space: 2,
