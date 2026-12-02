@@ -117,6 +117,9 @@
     ad('vars.relAs', 'Release steel A<sub>s</sub> (Lock / Auto)', { b: 'Whether to size the release steel is a choice for each bridge.' }),
     ad('relAsMax', 'Release steel A<sub>s</sub>, most', { w: 'with Auto' }),
     ad('mdStd', 'MassDOT Part II standard pattern (deck beams)', { b: 'An owner practice, but one bridge can call for another.' })]);
+  add('ad', 'Cost model (objective Least cost)', 'ad', [ad('cost.conc', 'Concrete, $/CY at the reference f′c', { w: 'with Least cost', b: 'Prices change by region and year: a placeholder until set.' }), ad('cost.concRef', 'Reference f′c', { w: 'with Least cost' }),
+    ad('cost.concKsi', 'Concrete, extra $/CY per ksi', { w: 'with Least cost' }), ad('cost.strand', 'Strand, $/ft', { w: 'with Least cost' }), ad('cost.drape', 'Each draped strand, extra', { w: 'with Least cost' }),
+    ad('cost.hd', 'Each hold-down point', { w: 'with Least cost' }), ad('cost.deb', 'Debond sheathing, $/ft', { w: 'with Least cost' }), ad('cost.girder', 'Per girder: shipping and erection', { w: 'with Least cost' })]);
   add('ad', 'Concrete strength range', 'ad', [ad('fcLo', 'f′<sub>c</sub>, lowest'), ad('fcHi', 'f′<sub>c</sub>, highest'), ad('fciLo', 'f′<sub>ci</sub>, lowest'), ad('fciHi', 'f′<sub>ci</sub>, highest (plant)')]);
   const OWNER = { k: 'base.owner', s: dp('base.owner'), t: 'own', b: 'The office’s usual owner, but a bridge for another DOT needs a different one, so each bridge keeps its own.' };
   const SCOPED = ['gird', 'mat', 'loads'];   // ui/types.js SCOPED: values per girder type
