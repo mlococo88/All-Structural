@@ -190,3 +190,7 @@ Tests: `node tests/engine/run.mjs lldf` (hash harness against lldf.html before t
 - **Governing provision:** AASHTO LRFD 10th Ed. Table 4.6.2.2.1-3 (Owner's concurrence, Art. 4.6.2.2.1).
 - **Check case:** type (k), θ 45°, S 9 ft, L 100 ft, simplified: k-term 1.09, c1 = 0.25(1.15)(0.09)^0.5 = 0.08625, r_V = 1 + 0.20(0.85)(1.0) = 1.17. Type (a) without `kgSimpleType`: 1.02 / 1.03 / 0.97 (unchanged). tests/engine/lldf.test.mjs LLKG.
 - **Tools that load this file:** lldf.html (uses the option), apps/steel-bridge (does not set it; results unchanged, its tests run in the gated run).
+
+## 2026-12-01 — PR: claude/lldf-owner (LLOW) — lldf.html sets the `p.pedLane` option (PEDM, #1730)   [header comment only]
+- **Where:** the file header's PEDM line gains "(LLOW 2026-12-01: lldf.html now sets it too, for owner RIDOT, case 2, on the girders that take the pedestrian load)". The code is #1730's, unchanged (it was ported verbatim while #1730 was open; #1730 has since merged and the port is now identical to main).
+- **Check case:** fixlog/lldf.md LLOW (B1 case 2: 0.6667 → 0.5667). **Tools that load this file:** lldf.html, apps/steel-bridge/index.html (unchanged).

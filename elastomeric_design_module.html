@@ -785,12 +785,18 @@ function computeEDM(loadsOverride){
   // M4 (2026-11-07): rectangular with the MassDOT 0.03 rad: the design rotation is the vector sum of longitudinal and transverse, with the 0.03 added once to the resultant [MassDOT §3.5.7.6]
   const resL=isCirc()||(!isPlain()&&resOnce); R.rot.resL=resL&&!isCirc();   // EDOW: resOnce (the owner; as saved: θ_tol = 0.03)
   const thSt=resL?Math.hypot(thLongStatic,thTrans)+(+tg.rotTol):thLongStatic+(+tg.rotTol);
-  const gr_st=Dr*Math.pow(Bdim/hri,2)*(thSt/n);
-  const gr_cy=Dr*Math.pow(Bdim/hri,2)*(thLongCyclic/n);
+  // EDNB (engineer 2026-12-01, "apply where it should be"): n of the Method B equations [AASHTO LRFD 10th Ed. 14.7.5.3.3 (γ_r, hydrostatic
+  // Eqs. -11 to -15) and 14.7.5.4 (restraint)]: the interior layers, increased by ½ for each exterior layer whose thickness is equal to or greater
+  // than one-half an interior layer (both articles: "equal to or greater than"). Exterior layers are bonded on one face only: with external plates
+  // bonded top and bottom (tog.bonded) the covers are bonded on both faces, so no ½ is added. Method A and plain pads: n unchanged (n_int).
+  const cvB=+g.cover, cqB=(S.method==="B"&&!isPlain()&&!tg.bonded&&cvB>0&&cvB>=hri/2-1e-9), nB=n+(cqB?1:0);
+  Object.defineProperty(R,"nB",{value:{nInt:n,nB,cover:cvB,half:hri/2,cq:cqB,bonded:!!tg.bonded,mB:(S.method==="B"&&!isPlain())},enumerable:false});   // display only (not in the result JSON)
+  const gr_st=Dr*Math.pow(Bdim/hri,2)*(thSt/nB);
+  const gr_cy=Dr*Math.pow(Bdim/hri,2)*(thLongCyclic/nB);
   const gs_st=(+L.deltaS)/hrt, gs_cy=Math.max(0,+L.deltaScy||0)/hrt;   // L4: cyclic shear strain from the I-4 input (was 0)
   const combinedL=(ga_st+gr_st+gs_st)+1.75*(ga_cy+gr_cy+gs_cy);
   // rectangular: transverse rotation θt about W (+0.005 with the AASHTO tolerance; MassDOT 0.03 applied once, to the longitudinal rotation, per §3.5.7.6)
-  const grW_st=(!isCirc()&&!isPlain())?Dr*Math.pow(planW/hri,2)*(thTransW/n):0;
+  const grW_st=(!isCirc()&&!isPlain())?Dr*Math.pow(planW/hri,2)*(thTransW/nB):0;   // EDNB
   const combinedW=(!isCirc()&&!isPlain())?(ga_st+grW_st+gs_st)+1.75*(ga_cy+gs_cy):0;
   const combined=Math.max(combinedL,combinedW);
   const limit=tg.exteriorCheck?5.0:(+tg.combLimit);
@@ -822,9 +828,15 @@ function computeEDM(loadsOverride){
   const upliftAW=(!isCirc()&&!isPlain())?DrA*GmA*Sf*Math.pow(planW/hri,2)*(thTransW/n):0;   // rectangular: transverse rotation about W (+0.005 with the AASHTO tolerance)
   R.methodA={GmA,GminA,sigGS,sigCap,upliftA,upliftAW,DrA};
   // M1 (2026-11-07): Method A applies to steel-reinforced bearings with S_i²/n < 22 [14.7.6.1]; C14.7.6.1: consider 20 for n ≥ 3 and 16 for circular
-  // or nearly square pads. Decision (pending engineer review): the commentary values are used (circular, or rectangular with max/min ≤ 1.1: 16; n ≥ 3: 20; else 22).
-  if(S.method==="A"&&!isPlain()){ const S2n=Sf*Sf/n, sq=!isCirc()&&Math.max(planL,planW)/Math.min(planL,planW)<=1.1, lim=(isCirc()||sq)?16:(n>=3?20:22);
-    R.appA={S2n,lim,sq,dc:S2n/lim,why:isCirc()?"circular":sq?"nearly square (L/W ≤ 1.1)":n>=3?"rectangular, n ≥ 3":"rectangular, n < 3"}; } else R.appA=null;
+  // or nearly square pads.
+  // EDM-S2N (2026-12-01, engineer: "Don't make it a hard limit"): the pass/fail is the specification limit S_i²/n < 22 [14.7.6.1]; the commentary
+  // values (16 circular or nearly square, max/min ≤ 1.1; 20 rectangular with n ≥ 3) are an advisory warning shown when S_i²/n reaches them
+  // (not a check, not in the verdict or the governing D/C). n in this check only: n_int + ½ for each exterior (cover) layer with c ≥ h_ri/2 [14.7.6.1];
+  // the app has one cover thickness c for the top and bottom covers. n of every other check is unchanged (the interior layer count).
+  if(S.method==="A"&&!isPlain()){ const cv=+g.cover, half=hri/2, cq=(cv>0&&cv>=half-1e-9), nA=n+(cq?1:0), S2n=Sf*Sf/nA, lim=22,
+      sq=!isCirc()&&Math.max(planL,planW)/Math.min(planL,planW)<=1.1, adv=(isCirc()||sq)?16:(nA>=3?20:22), advOn=adv<lim&&S2n>=adv;
+    R.appA={S2n,lim,sq,dc:S2n/lim,nInt:n,nA,cover:cv,half,cq,adv,advOn,advR:S2n/adv,
+      why:isCirc()?"circular":sq?"nearly square (L/W ≤ 1.1)":nA>=3?"rectangular, n ≥ 3":"rectangular, n < 3"}; } else R.appA=null;
   // cover layer ≤ max(0.7 h_ri, 5/16 in.) [14.7.5.1 / 14.7.6.1, 10th Ed.]; horizontal force H_bu = G A Δu / h_rt [14.6.3.1] (report only)
   R.coverMax=Math.max(0.7*hri,5/16);
   R.coverDC=isPlain()?null:(+g.cover)/R.coverMax;
@@ -841,13 +853,13 @@ function computeEDM(loadsOverride){
   R.anc={G:GAnc,H:Hanc,Pmin:PminUsed,PminFromDL:!(PminIn>0),dc:ancDC,ref:"C14.8.3.1",mB:(S.method==="B"&&!isPlain()),anchored:!!tg.anchored};
   // Method B restraint [14.7.5.4, Eq. 14.7.5.4-1]: a bearing without bonded external plates needs a restraint system when θs/n ≥ 3εa/Si;
   // εa = σs/(3 Ba G Si²) [Eq. 14.7.5.3.3-15, Ba = 1.6, Eqs. 14.7.5.3.3-16/-17]; σs and θs = static + 1.75 × cyclic; rectangular: the larger of θs about L and θt about W
-  if(S.method==="B"&&!isPlain()){ const Ba=1.6, sigS=sigDL+1.75*sigLL, epsA=sigS/(3*Ba*Gmax*Sf*Sf), thSL=thSt+1.75*thLongCyclic, thSW=isCirc()?0:thTransW, thS=Math.max(thSL,thSW), lhs=thS/n, rhs=3*epsA/Sf;
+  if(S.method==="B"&&!isPlain()){ const Ba=1.6, sigS=sigDL+1.75*sigLL, epsA=sigS/(3*Ba*Gmax*Sf*Sf), thSL=thSt+1.75*thLongCyclic, thSW=isCirc()?0:thTransW, thS=Math.max(thSL,thSW), lhs=thS/nB, rhs=3*epsA/Sf;
     R.res={Ba,G:Gmax,sigS,epsA,thSL,thSW,thS,lhs,rhs,dc:rhs>0?lhs/rhs:Infinity,anchored:!!tg.anchored}; } else R.res=null;
   // M2 (2026-11-07): hydrostatic tension of a bearing with bonded external plates top and bottom [Eqs. 14.7.5.3.3-11 to -15]: α = εa·n/(Si·θs),
   // Cα = 4/3[(α² + 1/3)^1.5 − α(1 − α²)], σhyd = 3G·Si³·(θs/n)·Cα ≤ 2.25G; satisfied when α > 1/3. εa, θs as in the restraint test (static + 1.75 cyclic),
   // G = G_max (a larger G gives a smaller εa and α, so a larger Cα; the ratio σhyd/2.25G depends on G only through α).
-  if(R.res&&tg.bonded){ const r=R.res, al=r.thS>0?r.epsA*n/(Sf*r.thS):Infinity, auto=!(al<=1/3), Ca=auto?0:(4/3)*(Math.pow(al*al+1/3,1.5)-al*(1-al*al)),
-      sh=3*Gmax*Math.pow(Sf,3)*(r.thS/n)*Ca, lim=2.25*Gmax;
+  if(R.res&&tg.bonded){ const r=R.res, al=r.thS>0?r.epsA*nB/(Sf*r.thS):Infinity, auto=!(al<=1/3), Ca=auto?0:(4/3)*(Math.pow(al*al+1/3,1.5)-al*(1-al*al)),
+      sh=3*Gmax*Math.pow(Sf,3)*(r.thS/nB)*Ca, lim=2.25*Gmax;
     R.hyd={al,auto,Ca,sh,lim,G:Gmax,dc:auto?0:sh/lim}; } else R.hyd=null;   // H1: G_max (a larger G gives a smaller εa, so a smaller 3εa/Si)
   R.edge=isPlain()?null:{ce:+g.edge,min:0.25,pass:+g.edge>=0.25-1e-9};
   // M3 (2026-11-07): compressive deflection [14.7.5.3.6, 14.7.6.3.3]: layer strain ε = σ/(4.8·G·S²) (Eq. C14.7.5.3.6-1, linear approximation), G = the low design G
@@ -899,7 +911,7 @@ function computeEDM(loadsOverride){
     add("sigA","Compressive stress [14.7.6.3.2]",sigTL/Math.min(sigGS,sigCap),"σs ≤ min(1.25GS, cap)");
     add("shearA","Shear deformation [14.7.6.3.4]",(2*(+L.deltaS))/hrt,"hrt ≥ 2Δs");
     // M1 (2026-11-07): Method A applicability for a steel-reinforced bearing, S_i²/n below the limit [14.7.6.1; C14.7.6.1]
-    { const ap=R.appA; dash.push({id:"appA",name:"Method A applicability S²/n < "+fmt(ap.lim,0)+" [14.7.6.1]",dc:ap.dc,pass:ap.dc<1,ref:"S²/n < "+fmt(ap.lim,0)}); }
+    { const ap=R.appA; dash.push({id:"appA",name:"Method A applicability S²/n < "+fmt(ap.lim,0)+" [14.7.6.1]",dc:ap.dc,pass:ap.dc<1,ref:"S²/n < "+fmt(ap.lim,0)}); }   // EDM-S2N: lim = 22
     // M1: the pre-2009 no-liftoff ("uplift") check is no longer an AASHTO requirement [C14.7.6.3.5a; MassDOT §3.5.7.3]: informational, no pass/fail
     dash.push({id:"rotA",name:"Compression–rotation, pre-2009 no-liftoff (informational, σ_up/σ_s = "+fmt(upliftA/sigTL)+") [C14.7.6.3.5a]",dc:null,pass:null,ref:"info"});
     if(!isCirc()) dash.push({id:"rotAW",name:"Compression–rotation, transverse, pre-2009 no-liftoff (informational, σ_up/σ_s = "+fmt(upliftAW/sigTL)+") [C14.7.6.3.5a]",dc:null,pass:null,ref:"info"});
@@ -943,6 +955,8 @@ function computeEDM(loadsOverride){
     if(S.method==="B"&&!isPlain()) warn("CTDOT: Method A is the preferred design method for steel-laminated bearings; Method B where constraints limit Method A [CTDOT BRSDM Vol. 2 §14.7.5, §14.7.6.1].");
     if(!isPlain()) warn("CTDOT: virgin neoprene only (no natural rubber) [BRSDM Vol. 2 §14.7.5.2]; elastomeric bearings unattached to the substructure, anchor bolts outside the bearing [§14.8.3.1].");
   }
+  // EDM-S2N (2026-12-01): the C14.7.6.1 commentary value, advisory only (no pass/fail, not in the verdict or the governing D/C)
+  if(R.appA&&R.appA.advOn) warn("Advisory, C14.7.6.1 commentary guidance (not a pass/fail check): S<sub>i</sub>²/n = "+fmt(R.appA.S2n,2)+" ≥ "+fmt(R.appA.adv,0)+", the value the commentary suggests considering here ("+R.appA.why+"; ratio "+fmt(R.appA.advR)+"). The check is the specification limit S<sub>i</sub>²/n &lt; 22 [Art. 14.7.6.1]: "+(R.appA.dc<1?"satisfied":"not satisfied, design by Method B")+" (D/C "+fmt(R.appA.dc)+").");
   if(S.method==="A"&&!isPlain()&&thTrans>0) warn("Method A applies to steel-reinforced bearings whose primary rotation is about the horizontal axis perpendicular to the beam centreline [14.7.6.1]; a transverse rotation θ<sub>t</sub> = "+fmt(thTrans,4)+" rad is entered — confirm it is secondary, or use Method B.");   // M1
   // input ranges from the VALID table: outside the hard range (incl. blank = 0) → error, outside the typical range → advisory
   let nInErr=0;
@@ -1109,7 +1123,7 @@ function renderGeom(R){
       isPlain()?`h_{rt} = h_{ri} = ${fmtT(R.hrt,3)}\\ \\text{in}`:`h_{rt} = n\\,h_{ri} + 2c = ${fmtT(R.n,0)}(${fmtT(g.hri,3)})+2(${fmtT(g.cover,3)}) = ${fmtT(R.hrt,3)}\\ \\text{in}`,
       isCirc()?`A = \\tfrac{\\pi}{4}D^2 = ${fmtT(R.A,1)}\\ \\text{in}^2`:`A = L\\,W = ${fmtT(R.A,1)}\\ \\text{in}^2`])}
     <div class="svgbox" id="padSvg"></div>
-    <div class="figcap">Elastomer layers (amber) with steel laminates (grey); dimensions to scale. Live schematic.</div>`);
+    <div class="figcap">Live schematic (dimensions in inches).</div>`);
 }
 function renderDesign(R){
   const st=R.strain, g=S.geom, m=S.mat;
@@ -1135,9 +1149,10 @@ function renderDesign(R){
       ${eqB("Axial shear strain (static / cyclic)","AASHTO 14.7.5.3.3-3",[`\\gamma_{a} = \\dfrac{D_a\\,\\sigma}{G_{min}\\,S}`,`\\gamma_{a,st} = \\dfrac{${fmtT(st.Da)}(${fmtT(R.sigDL,3)})}{${fmtT(R.Grange.Gmin,3)}(${fmtT(R.S)})} = ${fmtT(st.ga_st,3)}, \\quad \\gamma_{a,cy} = ${fmtT(st.ga_cy,3)}`,
         `\\gamma_{a,st} = ${fmtT(st.ga_st,3)} \\le 3.0`],`D<sub>a</sub> = 1.0 for circular and 1.4 for rectangular bearings [14.7.5.3.3].`,"gast")}
       ${checkLine("Static axial strain γa,st ≤ 3.0",st.ga_st/3.0,"[14.7.5.3.3]","gast")}
+      ${nBEq(R)}
       ${eqB("Rotational shear strain","AASHTO 14.7.5.3.3-6",[`\\gamma_{r} = D_r\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta}{n}`,thStTex(R),
-        `\\gamma_{r,st} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thSt,4)}}{${fmtT(R.n,0)}} = ${fmtT(st.gr_st,3)}`,
-        `\\gamma_{r,cy} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thCy,4)}}{${fmtT(R.n,0)}} = ${fmtT(st.gr_cy,3)}\\quad(\\theta_{cy} = \\theta_{LL})`].concat(isCirc()?[]:[`\\text{transverse: } \\gamma_{r,st,W} = D_r\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(st.grW_st,3)}, \\quad ${thTWtex(R)}`]),
+        `\\gamma_{r,st} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thSt,4)}}{${nBt(R)}} = ${fmtT(st.gr_st,3)}`,
+        `\\gamma_{r,cy} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thCy,4)}}{${nBt(R)}} = ${fmtT(st.gr_cy,3)}\\quad(\\theta_{cy} = \\theta_{LL})`].concat(isCirc()?[]:[`\\text{transverse: } \\gamma_{r,st,W} = D_r\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(st.grW_st,3)}, \\quad ${thTWtex(R)}`]),
         isCirc()?`Circular: θ<sub>st</sub> = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + tolerance (rotation about any axis gives the same strain).`:(R.rot.resL?`Rectangular, MassDOT: θ<sub>st</sub> about L = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + θ<sub>tol</sub> (the resultant, with θ<sub>tol</sub> = ${fmt(R.rot.tol,3)} added once to it) = ${fmt(st.thSt,4)} rad [MassDOT §3.5.7.6]; the transverse rotation θ<sub>t</sub> about W is also checked separately; the larger combined strain governs.`:`Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ<sub>t</sub> about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ<sub>t</sub> [14.4.2.1].`),"rot")}
       ${eqB("Shear strain from movement","AASHTO 14.7.5.3.2",[`\\gamma_{s} = \\dfrac{\\Delta_s}{h_{rt}} = \\dfrac{${fmtT(S.loads.deltaS,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_st,3)}, \\quad \\gamma_{s,cy} = \\dfrac{\\Delta_{s,cy}}{h_{rt}} = \\dfrac{${fmtT(+S.loads.deltaScy||0,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_cy,3)}`].concat(EDM_RPT?[`\\gamma_{s} = ${fmtT(st.gs_st,3)} \\le 0.50`]:[]),"","gs")}
       ${EDM_RPT?checkLine("Shear deformation γs ≤ 0.50",edmDashDC(R,"shearB"),"[14.7.5.3.2]"):""}
@@ -1178,7 +1193,7 @@ function renderDesign(R){
     ${eqB("Combined compression & rotation (pre-2009 no-liftoff, informational)","AASHTO 9th Ed. and earlier 14.7.6.3.5 form; C14.7.6.3.5a",[
       thTotTex(R),
       `\\sigma_s \\ge ${fmtT(ma.DrA,3)}\\,G\\,S\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta_s}{n} = ${fmtT(ma.DrA,3)}(${fmtT(ma.GmA,3)})(${fmtT(R.S,3)})\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(R.rot.thTotal,4)}}{${fmtT(R.n,0)}} = ${fmtT(ma.upliftA,3)}\\ \\text{ksi}`].concat(isCirc()?[]:[`\\text{transverse: } \\sigma_s \\ge ${fmtT(ma.DrA,3)}\\,G\\,S\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(ma.upliftAW,3)}\\ \\text{ksi}, \\quad ${thTWtex(R)}`]).concat([
-      `\\sigma_s = ${fmtT(R.sigTL,3)}\\ \\text{ksi}`]),`Coefficient 0.5 for rectangular and 0.75 for circular bearings [14.7.6.3.5]. G = ${fmt(ma.GmA,3)} ksi, the highest value of the durometer range (least favourable for this check) [14.7.6.2].`,"uplift")}
+      `\\sigma_s = ${fmtT(R.sigTL,3)}\\ \\text{ksi}`]),`n = n<sub>int</sub> = ${fmt(R.n,0)}: this is the older-edition (pre-2009) form, so the 10th Ed. ½-per-cover increase of n is not applied (EDNB). Coefficient 0.5 for rectangular and 0.75 for circular bearings [14.7.6.3.5]. G = ${fmt(ma.GmA,3)} ksi, the highest value of the durometer range (least favourable for this check) [14.7.6.2].`,"uplift")}
     ${infoLine(edmNL("Compression–rotation, pre-2009 no-liftoff: σ<sub>up</sub>/σ<sub>s</sub> = "+fmt(ma.upliftA/R.sigTL)+(isCirc()?"":"; transverse "+fmt(ma.upliftAW/R.sigTL))+" for reference — not a pass/fail check.",
       [["Why:","the 10th Ed. removed the no-liftoff provisions from Method A, rotation being implicit in its geometric and stress limits (C14.7.6.3.5a, C14.7.6.1; MassDOT §3.5.7.3)."],["Basis:","kept as information for reference; it does not count as a failed check and does not enter the governing D/C."]]),"C14.7.6.3.5a","uplift")}
     ${stabTEq(R,"AASHTO 14.7.6.3.6")}
@@ -1202,6 +1217,19 @@ function thStTex(R){ const r=R.rot, st=R.strain; return (isCirc()||r.resL)
   ?`\\theta_{st} = \\sqrt{\\theta_{long,st}^2+\\theta_t^2} + \\theta_{tol} = \\sqrt{${fmtT(r.thLongStatic,4)}^2+${fmtT(r.thTrans,4)}^2} + ${fmtT(r.tol,3)} = ${fmtT(st.thSt,4)}\\ \\text{rad}`
   :`\\theta_{st} = \\theta_{long,st} + \\theta_{tol} = ${fmtT(r.thLongStatic,4)} + ${fmtT(r.tol,3)} = ${fmtT(st.thSt,4)}\\ \\text{rad}`; }
 function thTotTex(R){ const r=R.rot; return `\\theta_s = \\sqrt{(\\theta_{long,st}+\\theta_{long,cy})^2+\\theta_t^2} + \\theta_{tol} = \\sqrt{(${fmtT(r.thLongStatic,4)}+${fmtT(r.thLongCyclic,4)})^2+${fmtT(r.thTrans,4)}^2} + ${fmtT(r.tol,3)} = ${fmtT(r.thTotal,4)}\\ \\text{rad}`; }
+/* EDNB (2026-12-01): n of the Method B equations, worked [14.7.5.3.3 / 14.7.5.4] */
+const nBt=R=>fmtT(R.nB?R.nB.nB:R.n,1);
+function nBEq(R){ const b=R.nB; if(!b||!b.mB) return "";
+  const q=b.cq?"\\ge":"<", qt=b.bonded?"\\text{bonded on both faces (external plates): not an exterior layer}":b.cq?"\\text{qualifies}":"\\text{does not qualify}";
+  return eqB("n for the Method B equations (rotation, hydrostatic, restraint)","AASHTO 14.7.5.3.3 / 14.7.5.4",[
+    `n_{int} = ${fmtT(b.nInt,0)} \\quad (\\text{interior layers, bonded on both faces})`,
+    `\\text{top cover: } c = ${fmtT(b.cover,3)} \; ${q} \; \\dfrac{h_{ri}}{2} = \\dfrac{${fmtT(R.hri,3)}}{2} = ${fmtT(b.half,3)}\\ \\text{in} \\Rightarrow ${qt}`,
+    `\\text{bottom cover: } c = ${fmtT(b.cover,3)} \; ${q} \; ${fmtT(b.half,3)}\\ \\text{in} \\Rightarrow ${qt}`,
+    `n = n_{int} + \\tfrac{1}{2}\\,N_{cov} = ${fmtT(b.nInt,0)} + ${b.cq?"0.5 + 0.5":"0"} = ${fmtT(b.nB,1)}`],
+    edmNL("Arts. 14.7.5.3.3 and 14.7.5.4 (10th Ed.) define n as the interior layers, increased by ½ for each exterior layer whose thickness is equal to or greater than one-half an interior layer.",[
+      ["Used in:","γ<sub>r</sub> (Eq. 14.7.5.3.3-6), the hydrostatic check (Eqs. 14.7.5.3.3-11 to -15) and the restraint test (Eq. 14.7.5.4-1) below."],
+      ["Exterior layer:","bonded on one face only; with external plates bonded top and bottom the covers are bonded on both faces, so nothing is added."],
+      ["Not used in:","h<sub>rt</sub>, the stability and deflection checks and the laminate count (the physical layers)."]]),"nB"); }
 function thTWtex(R){ const r=R.rot; return r.tolW>0?`\\theta_t = ${fmtT(r.thTrans,4)}+${fmtT(r.tolW,3)} = ${fmtT(r.thTransW,4)}`:`\\theta_t = ${fmtT(r.thTransW,4)}`; }   // transverse rotation used about W (incl. the AASHTO tolerance)
 /* D11: worked lines shared by the Method B block and the report's Method A blocks (same values as the checks) */
 function reinfLines(R){ const g=S.geom,m=S.mat; return [
@@ -1240,10 +1268,30 @@ function deflEq(R){ const d=R.defl, mBd=S.method==="B"&&!isPlain(), pep=isPlain(
 function infoLine(txt,ref,key){ return `<div class="checkline"${key?` data-chk="${key}"`:""}><span class="verdict" style="background:#888">INFO</span><span style="flex:1">${txt} <span class="eqref">[${ref}]</span></span></div>`; }
 /* M1: Method A applicability S_i²/n, worked */
 function appAEq(R){ const a=R.appA; if(!a) return "";
-  return eqB("Method A applicability","AASHTO 14.7.6.1 / C14.7.6.1",[`\\dfrac{S_i^2}{n} = \\dfrac{${fmtT(R.S,3)}^2}{${fmtT(R.n,0)}} = ${fmtT(a.S2n,2)} \\; ${a.dc<1?"<":"\\ge"} \\; ${fmtT(a.lim,0)}`],
-    edmNL("Method A applies to steel-reinforced bearings with S<sub>i</sub>²/n &lt; 22 [14.7.6.1].",[["Commentary:","suggests 20 when n ≥ 3 and 16 for circular or nearly square pads [C14.7.6.1]."],
-      ["Limit used:",`${fmt(a.lim,0)} (${a.why}).`],["Basis:","the commentary values are used, lower (more conservative) than the 22 of the article; a rectangular pad counts as nearly square when its longer side is at most 1.1 times its shorter side."],["When this fails:","design by Method B."]]),"appA")
-  +`<div class="checkline" data-chk="appA"><span class="verdict ${a.dc<1?"ok":"bad"}">${a.dc<1?"PASS":"FAIL"}</span><span style="flex:1">Method A applicability S²/n &lt; ${fmt(a.lim,0)} — D/C = <b>${fmt(a.dc)}</b> <span class="eqref">[14.7.6.1]</span></span></div>`; }
+  // EDM-S2N (2026-12-01): every step worked (engineer, §6): S_i [14.7.5.1], S_i², n with each cover against h_ri/2 [14.7.6.1], S_i²/n vs 22 [14.7.6.1],
+  // the C14.7.6.1 commentary value chosen (nearly-square test with its numbers), its ratio; the commentary value is advisory only
+  const g=S.geom, circ=isCirc(), q=a.cq?"\\ge":"<", qt=a.cq?"\\text{qualifies}":"\\text{does not qualify}";
+  const L=[
+    circ?`\\text{[14.7.5.1]}\\quad S_i = \\dfrac{D}{4\\,h_{ri}} = \\dfrac{${fmtT(+g.D)}}{4(${fmtT(R.hri,3)})} = ${fmtT(R.S,3)}`
+        :`\\text{[14.7.5.1]}\\quad S_i = \\dfrac{L\\,W}{2\\,h_{ri}(L+W)} = \\dfrac{(${fmtT(+g.L)})(${fmtT(+g.W)})}{2(${fmtT(R.hri,3)})(${fmtT(+g.L)}+${fmtT(+g.W)})} = ${fmtT(R.S,3)}`,
+    `S_i^2 = ${fmtT(R.S,3)}^2 = ${fmtT(R.S*R.S,2)}`,
+    `n_{int} = ${fmtT(a.nInt,0)} \\quad (\\text{interior layers, bonded on both faces})`,
+    `\\text{top cover: } c = ${fmtT(a.cover,3)} \\; ${q} \\; \\dfrac{h_{ri}}{2} = \\dfrac{${fmtT(R.hri,3)}}{2} = ${fmtT(a.half,3)}\\ \\text{in} \\Rightarrow ${qt}`,
+    `\\text{bottom cover: } c = ${fmtT(a.cover,3)} \\; ${q} \\; ${fmtT(a.half,3)}\\ \\text{in} \\Rightarrow ${qt}`,
+    `\\text{[14.7.6.1]}\\quad n = n_{int} + \\tfrac{1}{2}\\,N_{cov} = ${fmtT(a.nInt,0)} + ${a.cq?"0.5 + 0.5":"0"} = ${fmtT(a.nA,1)}`,
+    `\\text{[14.7.6.1]}\\quad \\dfrac{S_i^2}{n} = \\dfrac{${fmtT(R.S*R.S,2)}}{${fmtT(a.nA,1)}} = ${fmtT(a.S2n,2)} \\; ${a.dc<1?"<":"\\ge"} \\; ${fmtT(a.lim,0)}, \\quad \\dfrac{S_i^2/n}{22} = \\dfrac{${fmtT(a.S2n,2)}}{22} = ${fmtT(a.dc,3)} \\Rightarrow \\text{${a.dc<1?"PASS":"FAIL"}}`,
+    circ?`\\text{[C14.7.6.1] commentary value: circular} \\Rightarrow 16`
+        :`\\text{[C14.7.6.1] nearly square? } \\dfrac{\\max(L,W)}{\\min(L,W)} = \\dfrac{${fmtT(Math.max(+g.L,+g.W))}}{${fmtT(Math.min(+g.L,+g.W))}} = ${fmtT(Math.max(+g.L,+g.W)/Math.min(+g.L,+g.W),3)} \\; ${a.sq?"\\le":">"} \\; 1.1 \\Rightarrow ${a.sq?"\\text{nearly square: } 16":a.nA>=3?"\\text{rectangular, } n = "+fmtT(a.nA,1)+" \\ge 3\\text{: } 20":"\\text{rectangular, } n < 3\\text{: none (22, the limit itself)}"}`];
+  if(a.adv<a.lim) L.push(`\\text{[C14.7.6.1] advisory only: } \\dfrac{S_i^2/n}{${fmtT(a.adv,0)}} = \\dfrac{${fmtT(a.S2n,2)}}{${fmtT(a.adv,0)}} = ${fmtT(a.advR,3)} \\Rightarrow \\text{${a.advOn?"advisory shown":"no advisory"}}`);
+  return eqB("Method A applicability","AASHTO 14.7.5.1 / 14.7.6.1 / C14.7.6.1",L,
+    edmNL("Method A applies to steel-reinforced bearings with S<sub>i</sub>²/n &lt; 22 [14.7.6.1]; this is the pass/fail check.",[
+      ["S<sub>i</sub>:",`the shape factor of an internal layer [14.7.5.1], also worked on the Geometry tab. Plain pads have no S<sub>i</sub>²/n applicability check in this app (14.7.6.1 limits S<sub>i</sub>²/n for steel-reinforced bearings only).${edmWorkedIn([["o-geom","S"]])}`],
+      ["n:",`the number of interior layers n<sub>int</sub> = ${fmt(a.nInt,0)}, increased by ½ for each exterior (cover) layer at least half as thick as an interior layer [14.7.6.1]; the app has one cover thickness for the top and bottom covers. This n is used in this check only; the other checks use n<sub>int</sub>.`],
+      ["Commentary (advisory):",`C14.7.6.1 suggests considering 16 for circular or nearly square pads (this app: longer side at most 1.1 times the shorter) and 20 for rectangular pads with n ≥ 3; otherwise none. It is guidance, not a pass/fail check: it does not enter the verdict or the governing D/C; a warning is shown when S<sub>i</sub>²/n reaches it.`],
+      ["When this fails:","design by Method B."]]),"appA")
+  +`<div class="checkline" data-chk="appA"><span class="verdict ${a.dc<1?"ok":"bad"}">${a.dc<1?"PASS":"FAIL"}</span><span style="flex:1">Method A applicability S²/n &lt; ${fmt(a.lim,0)} — D/C = <b>${fmt(a.dc)}</b> <span class="eqref">[14.7.6.1]</span></span></div>`
+  +(a.adv<a.lim?(a.advOn?`<div class="checkline" data-chk="appA"><span class="verdict" style="background:var(--amber)">ADVISORY</span><span style="flex:1">C14.7.6.1 commentary value ${fmt(a.adv,0)} (${a.why}): S<sub>i</sub>²/n = ${fmt(a.S2n,2)} ≥ ${fmt(a.adv,0)}, ratio <b>${fmt(a.advR)}</b> — advisory only, not a pass/fail check <span class="eqref">[C14.7.6.1]</span></span></div>`
+      :infoLine(`C14.7.6.1 commentary value ${fmt(a.adv,0)} (${a.why}): S<sub>i</sub>²/n = ${fmt(a.S2n,2)} &lt; ${fmt(a.adv,0)}, ratio ${fmt(a.advR)} — no advisory (advisory only)`,"C14.7.6.1","appA")):""); }
 /* EDOW (engineer 2026-12-01): the note states MassDOT's Part II limits (a note, not a check); owner-aware */
 const EDM_COVER_MD="The AASHTO limit is the check. MassDOT (note only, not checked here): its Part II elastomeric bearing drawings (e.g. Dwg. 14.1.3, note 6) set the cover (external) layer at least 0.25 in and not thicker than 70 % of an internal layer, and internal layers at least 0.375 in; Part I §3.5.7 sets no further cover limit.";
 const EDM_COVER_AA="The AASHTO limit is the check [14.7.5.1 / 14.7.6.1].";
@@ -1283,7 +1331,7 @@ function resEq(R){ const r=R.res; if(!r) return ""; const m=S.loads;
     `\\varepsilon_a = \\dfrac{\\sigma_s}{3\\,B_a\\,G_{max}\\,S_i^2} = \\dfrac{${fmtT(r.sigS,4)}}{3(${fmtT(r.Ba,1)})(${fmtT(r.G,3)})(${fmtT(R.S,3)})^2} = ${fmtT(r.epsA,5)}`,
     thStTex(R),
     `\\theta_s = \\theta_{st} + 1.75\\,\\theta_{cy} = ${fmtT(R.strain.thSt,4)} + 1.75(${fmtT(R.strain.thCy,4)}) = ${fmtT(r.thSL,4)}\\ \\text{rad}`+(isCirc()?"":`, \\quad \\theta_{t} = ${fmtT(r.thSW,4)}\\ \\text{rad} \\Rightarrow \\theta_s = ${fmtT(r.thS,4)}`),
-    `\\dfrac{\\theta_s}{n} = \\dfrac{${fmtT(r.thS,4)}}{${fmtT(R.n,0)}} = ${fmtT(r.lhs,5)} \\quad \\text{vs.} \\quad \\dfrac{3\\,\\varepsilon_a}{S_i} = \\dfrac{3(${fmtT(r.epsA,5)})}{${fmtT(R.S,3)}} = ${fmtT(r.rhs,5)}`],
+    `\\dfrac{\\theta_s}{n} = \\dfrac{${fmtT(r.thS,4)}}{${nBt(R)}} = ${fmtT(r.lhs,5)} \\quad \\text{vs.} \\quad \\dfrac{3\\,\\varepsilon_a}{S_i} = \\dfrac{3(${fmtT(r.epsA,5)})}{${fmtT(R.S,3)}} = ${fmtT(r.rhs,5)}`],
     edmNL("A restraint system is required when θ<sub>s</sub>/n ≥ 3ε<sub>a</sub>/S<sub>i</sub>.",[["ε<sub>a</sub>:","per Eq. 14.7.5.3.3-15 with B<sub>a</sub> = 1.6 (Eqs. 14.7.5.3.3-16/-17)."],
       ["σ<sub>s</sub> and θ<sub>s</sub>:","static + 1.75 × cyclic (live load cyclic)."],["θ<sub>st</sub>:","includes the construction tolerance (rotation build-up)."],
       isCirc()?null:["Rectangular:","the larger of the rotation about L and the transverse rotation θ<sub>t</sub> about W."],["n:","number of internal layers (not increased for the cover layers)."],
@@ -1293,10 +1341,10 @@ function resEq(R){ const r=R.res; if(!r) return ""; const m=S.loads;
     :checkLine("Restraint θs/n < 3εa/Si",r.dc,"[14.7.5.4]","res")); }
 /* M2 (2026-11-07): hydrostatic tension, bonded external plates (Eqs. 14.7.5.3.3-11 to -15), worked */
 function hydEq(R){ const h=R.hyd, r=R.res; if(!h) return "";
-  const L=[thStTex(R),`\\theta_s = \\theta_{st} + 1.75\\,\\theta_{cy} = ${fmtT(R.strain.thSt,4)} + 1.75(${fmtT(R.strain.thCy,4)}) = ${fmtT(r.thSL,4)}`+(isCirc()?"":`, \\; \\theta_t = ${fmtT(r.thSW,4)} \\Rightarrow \\theta_s = ${fmtT(r.thS,4)}`)+`\\ \\text{rad}`,`\\alpha = \\dfrac{\\varepsilon_a\\,n}{S_i\\,\\theta_s} = \\dfrac{(${fmtT(r.epsA,5)})(${fmtT(R.n,0)})}{(${fmtT(R.S,3)})(${fmtT(r.thS,4)})} = ${fmtT(h.al,4)}`];
+  const L=[thStTex(R),`\\theta_s = \\theta_{st} + 1.75\\,\\theta_{cy} = ${fmtT(R.strain.thSt,4)} + 1.75(${fmtT(R.strain.thCy,4)}) = ${fmtT(r.thSL,4)}`+(isCirc()?"":`, \\; \\theta_t = ${fmtT(r.thSW,4)} \\Rightarrow \\theta_s = ${fmtT(r.thS,4)}`)+`\\ \\text{rad}`,`\\alpha = \\dfrac{\\varepsilon_a\\,n}{S_i\\,\\theta_s} = \\dfrac{(${fmtT(r.epsA,5)})(${nBt(R)})}{(${fmtT(R.S,3)})(${fmtT(r.thS,4)})} = ${fmtT(h.al,4)}`];
   if(h.auto) L.push(`\\alpha > 1/3 \\Rightarrow \\text{hydrostatic stress compressive: Eq. 14.7.5.3.3-11 satisfied}`);
   else L.push(`C_\\alpha = \\tfrac{4}{3}\\left[(\\alpha^2+\\tfrac13)^{1.5} - \\alpha(1-\\alpha^2)\\right] = \\tfrac{4}{3}\\left[(${fmtT(h.al,4)}^2+0.3333)^{1.5} - ${fmtT(h.al,4)}(1-${fmtT(h.al,4)}^2)\\right] = ${fmtT(h.Ca,5)}`,
-    `\\sigma_{hyd} = 3\\,G_{max}\\,S_i^3\\,\\dfrac{\\theta_s}{n}\\,C_\\alpha = 3(${fmtT(h.G,3)})(${fmtT(R.S,3)})^3\\dfrac{${fmtT(r.thS,4)}}{${fmtT(R.n,0)}}(${fmtT(h.Ca,5)}) = ${fmtT(h.sh,4)}\\ \\text{ksi} \;${h.dc<=1.0001?"\\le":">"}\; 2.25\\,G_{max} = ${fmtT(h.lim,3)}\\ \\text{ksi}`);
+    `\\sigma_{hyd} = 3\\,G_{max}\\,S_i^3\\,\\dfrac{\\theta_s}{n}\\,C_\\alpha = 3(${fmtT(h.G,3)})(${fmtT(R.S,3)})^3\\dfrac{${fmtT(r.thS,4)}}{${nBt(R)}}(${fmtT(h.Ca,5)}) = ${fmtT(h.sh,4)}\\ \\text{ksi} \;${h.dc<=1.0001?"\\le":">"}\; 2.25\\,G_{max} = ${fmtT(h.lim,3)}\\ \\text{ksi}`);
   return eqB("Hydrostatic tension, bonded external plates top and bottom","AASHTO 14.7.5.3.3, Eqs. 14.7.5.3.3-11 to -15",L,
     edmNL("ε<sub>a</sub> and θ<sub>s</sub> as in the restraint test above (static + 1.75 × cyclic; G = G<sub>max</sub>, the least favourable here).",[
       ["Construction case:","the commentary asks for this check also in the construction case (light axial load, large camber rotation, cyclic = 0), which is not modelled."],["Restraint test:","still made with this box ticked, although Art. 14.7.5.4 is for bearings without bonded plates (conservative); tick “anchored / doweled” in I-5 for the anchorage of Art. 14.8.3.1."],["Input:","panel I-5: “External steel plates bonded”."]]),"hyd")
@@ -1357,31 +1405,76 @@ function renderWarn(R){
     + panel("o-assum","5.2","Engineering Assumptions",`<div style="white-space:pre-wrap;font-size:13px;">${esc(S.assumptions)||"—"}</div>`);
 }
 /* ---- SVG pad schematic ---- */
+/* EDSC (2026-12-01): redrawn. A section through the pad (horizontal to scale; the vertical scale is exaggerated only when the thinnest layer would
+   be under 5 px, and is then labelled), with vertical sides: top and bottom covers c, n interior layers h_ri, n + 1 steel laminates h_s each inset
+   by the edge cover c_e (the elastomer wraps the laminate edges); plain pad: one layer. Dimension strings c, h_ri, h_s, c_e, total height and the
+   plan dimension; a plan view to scale (D, or L × W). Display only: no computed value is used or changed. EDSC.scale = the last drawing's scales. */
+const EDSC={};
+function edmSchemCap(){ const k=EDSC.k||1, ex=Math.abs(k-1)>0.005;
+  return (isPlain()?"Plain pad, section and plan":"Section through the pad: covers and interior layers (amber, the elastomer wraps the laminate edges), steel laminates (grey), inset by the edge cover; plan below")
+    +"; dimensions in inches. "+(ex?"Section: horizontal to scale, vertical scale exaggerated ×"+fmt(k,2)+" (not to scale) so the thin layers stay readable; plan to scale.":"Section and plan to scale."); }
 function drawSchematic(){
   const el=document.getElementById("padSvg"); if(!el)return;
-  const g=S.geom, R=LAST; const n=R.n;
-  const W=440, m=70; const totH=(isPlain()?R.hrt:(n*(+g.hri)+2*(+g.cover)+(n+1)*(+g.tSteel)));
-  const planDim=isCirc()?(+g.D):(+g.L);
-  const scX=(W-2*m)/Math.max(planDim,1), scY=Math.min(18, 150/Math.max(totH,0.5));
-  const Hpx=totH*scY+2*m; const x0=m, y0=m;
-  let s=`<svg viewBox="0 0 ${W} ${Hpx}" width="100%" style="max-width:520px">`;
-  let y=y0;
-  if(isPlain()){
-    s+=`<rect x="${x0}" y="${y}" width="${planDim*scX}" height="${R.hrt*scY}" fill="#d9b36a" stroke="#8a6d2b"/>`;
-  } else {
-    // bottom cover
-    const draw=(hh,fill,stroke)=>{ s+=`<rect x="${x0}" y="${y}" width="${planDim*scX}" height="${hh*scY}" fill="${fill}" stroke="${stroke}"/>`; y+=hh*scY; };
-    draw(+g.cover,"#e3c785","#8a6d2b");
-    for(let i=0;i<n;i++){ draw(+g.tSteel,"#9aa0aa","#5a5f68"); draw(+g.hri,"#d9b36a","#8a6d2b"); }
-    draw(+g.tSteel,"#9aa0aa","#5a5f68"); draw(+g.cover,"#e3c785","#8a6d2b");
-  }
-  // dims
-  const bx=x0+planDim*scX+14;
-  s+=`<line x1="${bx}" y1="${y0}" x2="${bx}" y2="${y0+totH*scY}" stroke="#333"/><text x="${bx+4}" y="${y0+totH*scY/2}" font-size="11" font-family="Times New Roman">total ${fmt(totH,3)}"</text>`;
-  s+=`<line x1="${x0}" y1="${Hpx-m+18}" x2="${x0+planDim*scX}" y2="${Hpx-m+18}" stroke="#333"/><text x="${x0+planDim*scX/2}" y="${Hpx-m+32}" text-anchor="middle" font-size="11" font-family="Times New Roman">${isCirc()?"D":"L"} = ${fmt(planDim)}"</text>`;
-  s+=`<text x="${x0}" y="${y0-6}" font-size="11" font-family="Times New Roman" fill="#8a6d2b">elastomer</text><text x="${x0+planDim*scX*0.5}" y="${y0-6}" font-size="11" font-family="Times New Roman" fill="#5a5f68">${isPlain()?"":"steel laminate"}</text>`;
-  s+=`</svg>`;
-  el.innerHTML=s;
+  const g=S.geom, R=LAST, plain=isPlain(), circ=isCirc(), n=plain?0:R.n;
+  const hri=+g.hri, c=plain?0:+g.cover, hs=plain?0:+g.tSteel, ce=plain?0:Math.max(0,+g.edge||0);
+  const totH=plain?R.hrt:(n*hri+2*c+(n+1)*hs);
+  const planL=circ?+g.D:+g.L, planW=circ?+g.D:+g.W;
+  // a dimension that is not positive (e.g. while it is being typed): no drawing, a note instead (no negative SVG sizes)
+  if(!(planL>0&&planW>0&&totH>0&&hri>0&&(plain||(n>=1&&c>=0&&hs>0&&ce>=0&&2*ce<planL)))){ EDSC.k=1; el.innerHTML=`<div class="in-note">Schematic: enter positive pad dimensions (plan, layers, laminates; edge cover less than half the plan dimension).</div>`; return; }
+  const F='font-family="Times New Roman,Times,serif"', FS=13, W=470, xL=78, wPad=250, xR=xL+wPad, top=36;
+  const sx=wPad/Math.max(planL,0.1);
+  const thin=plain?totH:Math.min(c>0?c:Infinity,hri,hs>0?hs:Infinity);
+  let sy=sx; if(thin*sy<5) sy=5/Math.max(thin,1e-3); if(totH*sy<36) sy=36/Math.max(totH,1e-3); if(totH*sy>230) sy=Math.max(230/Math.max(totH,1e-3),Math.min(sy,sx));
+  const k=sy/sx; EDSC.k=k; EDSC.sx=sx; EDSC.sy=sy;
+  const Hs=totH*sy, yB=top+Hs, X=v=>v.toFixed(2);
+  const ln=(x1,y1,x2,y2,a)=>`<line x1="${X(x1)}" y1="${X(y1)}" x2="${X(x2)}" y2="${X(y2)}" stroke="#333" stroke-width="0.8"${a||""}/>`;
+  const tx=(x,y,t,a)=>`<text x="${X(x)}" y="${X(y)}" font-size="${FS}" ${F}${a||""}>${t}</text>`;
+  const tick=(x,y)=>ln(x-3,y+3,x+3,y-3);
+  let s="", bands=[];
+  // section title
+  s+=tx(xL,16,"Section"+(circ?" through the diameter":" along L")+(Math.abs(k-1)>0.005?" — vertical scale exaggerated ×"+fmt(k,2):" — to scale"),' font-weight="bold"');
+  // elastomer body (vertical sides) and the laminates, inset by c_e each side
+  s+=`<rect data-edsc="body" x="${X(xL)}" y="${X(top)}" width="${X(wPad)}" height="${X(Hs)}" fill="#d9b36a" stroke="#8a6d2b" stroke-width="1"/>`;
+  let y=top;
+  if(!plain){ bands.push(["c",y,c]); y+=c*sy;
+    for(let i=0;i<=n;i++){ s+=`<rect data-edsc="lam" x="${X(xL+ce*sx)}" y="${X(y)}" width="${X(Math.max(0,wPad-2*ce*sx))}" height="${X(hs*sy)}" fill="#9aa0aa" stroke="#4a4f58" stroke-width="0.6"/>`;
+      bands.push(["hs",y,hs]); y+=hs*sy; if(i<n){ bands.push(["hri",y,hri]); y+=hri*sy; } }
+    bands.push(["c",y,c]); }
+  // left: the top and bottom covers c
+  const xl=xL-12;
+  if(!plain){ s+=ln(xl,top,xl,top+c*sy)+tick(xl,top)+tick(xl,top+c*sy)+ln(xl,yB-c*sy,xl,yB)+tick(xl,yB-c*sy)+tick(xl,yB);
+    s+=tx(xl-8,top+c*sy/2+4,"c = "+fmt(c,3),' text-anchor="end"')+tx(xl-8,yB-c*sy/2+4,"c = "+fmt(c,3),' text-anchor="end"'); }
+  // right, inner: the first laminate h_s and the first interior layer h_ri (labels spread so they do not overlap)
+  const xr=xR+12;
+  if(!plain){ const y1=top+c*sy, y2=y1+hs*sy, y3=y2+hri*sy;
+    s+=ln(xr,y1,xr,y3)+tick(xr,y1)+tick(xr,y2)+tick(xr,y3)+ln(xR+2,y1,xr+4,y1)+ln(xR+2,y2,xr+4,y2)+ln(xR+2,y3,xr+4,y3);
+    const lab=[["h<tspan baseline-shift=\"sub\" font-size=\"10\">s</tspan> = "+fmt(hs,4),(y1+y2)/2],["h<tspan baseline-shift=\"sub\" font-size=\"10\">ri</tspan> = "+fmt(hri,3),(y2+y3)/2]];
+    let prev=-1e9; lab.forEach(([t,yc])=>{ const yt=Math.max(yc+4,prev+FS+1); prev=yt; if(Math.abs(yt-4-yc)>1) s+=ln(xr+1,yc,xr+8,yt-4); s+=tx(xr+10,yt,t); }); }
+  // right, outer: the total height
+  const xt=xR+112;
+  s+=ln(xt,top,xt,yB)+tick(xt,top)+tick(xt,yB)+ln(xR+2,top,xt+4,top,' stroke-dasharray="2,2"')+ln(xR+2,yB,xt+4,yB,' stroke-dasharray="2,2"');
+  s+=tx(xt+14,(top+yB)/2,(plain?"t = ":"total ")+fmt(totH,3),` text-anchor="middle" transform="rotate(-90 ${X(xt+14)} ${X((top+yB)/2)})"`);
+  // bottom: the edge cover c_e and the plan dimension
+  let yb=yB+16;
+  if(!plain&&ce>0){ s+=ln(xL,yB+2,xL,yb+4)+ln(xL+ce*sx,yB-c*sy+1,xL+ce*sx,yb+4)+ln(xL,yb,xL+ce*sx,yb)+tick(xL,yb)+tick(xL+ce*sx,yb);
+    s+=tx(xL+ce*sx+6,yb+4,"c<tspan baseline-shift=\"sub\" font-size=\"10\">e</tspan> = "+fmt(ce,3)+" (laminate inset)"); yb+=18; }
+  s+=ln(xL,yb,xR,yb)+tick(xL,yb)+tick(xR,yb)+ln(xL,yB+2,xL,yb+4)+ln(xR,yB+2,xR,yb+4);
+  s+=tx((xL+xR)/2,yb+16,(circ?"D = ":"L = ")+fmt(planL,2),' text-anchor="middle"');
+  // plan view (to scale)
+  const py=yb+42, pmaxW=wPad, pmaxH=110, ps=Math.min(pmaxW/Math.max(planL,0.1),pmaxH/Math.max(planW,0.1)), pw=planL*ps, ph=planW*ps, px=xL+(wPad-pw)/2;
+  s+=tx(xL,py-8,"Plan — to scale",' font-weight="bold"');
+  if(circ){ const r=pw/2, cx=px+r, cy=py+r; s+=`<circle data-edsc="plan" cx="${X(cx)}" cy="${X(cy)}" r="${X(r)}" fill="#d9b36a" stroke="#8a6d2b"/>`;
+    if(ce>0&&!plain) s+=`<circle cx="${X(cx)}" cy="${X(cy)}" r="${X(Math.max(0,r-ce*ps))}" fill="none" stroke="#4a4f58" stroke-dasharray="4,3" stroke-width="0.8"/>`;
+    s+=ln(cx-r,cy,cx+r,cy)+tick(cx-r,cy)+tick(cx+r,cy)+tx(cx,cy-5,"D = "+fmt(planL,2),' text-anchor="middle"'); }
+  else { s+=`<rect data-edsc="plan" x="${X(px)}" y="${X(py)}" width="${X(pw)}" height="${X(ph)}" fill="#d9b36a" stroke="#8a6d2b"/>`;
+    if(ce>0&&!plain) s+=`<rect x="${X(px+ce*ps)}" y="${X(py+ce*ps)}" width="${X(Math.max(0,pw-2*ce*ps))}" height="${X(Math.max(0,ph-2*ce*ps))}" fill="none" stroke="#4a4f58" stroke-dasharray="4,3" stroke-width="0.8"/>`;
+    s+=ln(px,py+ph+10,px+pw,py+ph+10)+tick(px,py+ph+10)+tick(px+pw,py+ph+10)+tx(px+pw/2,py+ph+25,"L = "+fmt(planL,2)+" (longitudinal)",' text-anchor="middle"');
+    s+=ln(px+pw+10,py,px+pw+10,py+ph)+tick(px+pw+10,py)+tick(px+pw+10,py+ph)+tx(px+pw+15,py+ph/2+4,"W = "+fmt(planW,2));
+    s+=ln(px-6,py+ph/2,px+pw+4,py+ph/2,' stroke-dasharray="8,3,2,3" stroke="#555"')+tx(px-8,py+ph/2+4,"section",' text-anchor="end" font-size="11"'); }
+  const Hpx=py+(circ?pw:ph+30)+12;
+  if(!plain&&ce>0) s+=tx(xL,Hpx-2,"dashed: laminate edge, inset c<tspan baseline-shift=\"sub\" font-size=\"10\">e</tspan>",' font-size="11" fill="#555"');
+  el.innerHTML=`<svg data-edsc="svg" data-k="${k.toFixed(4)}" data-n="${n}" viewBox="0 0 ${W} ${X(Hpx+6)}" width="100%" style="max-width:560px;display:block">${s}</svg>`;
+  const cap=el.nextElementSibling; if(cap&&cap.classList.contains("figcap")) cap.textContent=edmSchemCap();
 }
 /* ---- charts ---- */
 function drawCharts(R){
@@ -1532,7 +1625,7 @@ function edrModel(){
        ["Method A G·S coefficient, plain pad",edrN(+cf.GSplainA)],["Method B G tolerance ± (fraction of the specified G)",edrN(+cf.GvarB,2)],["Creep ratio a_cr (Table 14.7.6.2-1)",edrN(+cf.acr,2)],["Method B deflection limits δ_L / δ_lt (in; 0 = report only)",edrN(+tg.dLLmax,3)+" / "+edrN(+tg.dLTmax,3)],["Method A rotation coefficient, circular",edrN(+cf.upliftCircA)],["ΔF_TH, Category A (ksi)",edrN(DFTH_A,1)]]},
       {type:"note",text:"Set on the input tabs (panels I-1 to I-6)."}]});
     const sv=document.getElementById("padSvg"), svg=sv&&sv.querySelector("svg")?sv.querySelector("svg").outerHTML:"";
-    if(svg) subs.push({title:"Pad schematic",items:[{type:"figure",svg,caption:"Elastomer layers (amber) with steel laminates (grey); dimensions to scale (Geometry & Schematic tab [[tab:in:o-geom|open]])."}]});
+    if(svg) subs.push({title:"Pad schematic",items:[{type:"figure",svg,caption:edmSchemCap()+" (Geometry & Schematic tab [[tab:in:o-geom|open]])."}]});
     secs.push({title:"Project and inputs",subs});
   }
   /* ---------- 3. Geometry and service stresses ---------- */
@@ -1640,9 +1733,13 @@ function edrModel(){
       w.add({id:"th",label:resL?"Static rotation (resultant of longitudinal and transverse + tolerance)":"Static longitudinal rotation (+ tolerance)",sym:"\\theta_{st}",eq:resL?"\\sqrt{\\theta_{long,st}^{2} + \\theta_{t}^{2}} + \\theta_{tol}":"\\theta_{long,st} + \\theta_{tol}",
         sub:resL?"\\sqrt{"+edrN(R.rot.thLongStatic,4)+"^{2} + "+edrN(R.rot.thTrans,4)+"^{2}} + "+edrN(R.rot.tol,3):edrN(R.rot.thLongStatic,4)+" + "+edrN(R.rot.tol,3),value:st.thSt,unit:"rad",d:4,
         note:circ?"Circular: rotation about any axis gives the same strain.":R.rot.resL?"Rectangular, MassDOT: the resultant of longitudinal and transverse rotation with θ_tol added once is used about L [MassDOT §3.5.7.6]; the transverse rotation θ_t about W is also checked separately; the larger combined strain governs.":"Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ_t about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ_t [14.4.2.1]."});   /* EDRX: note of the retired print report */
-      w.add({id:"st",label:"Rotational shear strain, static",sym:"\\gamma_{r,st}",eq:"D_{r}\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{st}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(st.thSt,4)+"}{"+R.n+"}",value:st.gr_st,unit:"",d:3,ref:EDR_AA+"Eq. 14.7.5.3.3-6"});
-      w.add({id:"cy",label:"Rotational shear strain, cyclic",sym:"\\gamma_{r,cy}",eq:"D_{r}\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{cy}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(st.thCy,4)+"}{"+R.n+"}",value:st.gr_cy,unit:"",d:3});
-      if(!circ) w.add({id:"W",label:"Rotational shear strain, transverse rotation about W",sym:"\\gamma_{r,st,W}",eq:"D_{r}\\left(\\frac{W}{h_{ri}}\\right)^{2}\\frac{\\theta_{t,W}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.planW)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTransW,4)+"}{"+R.n+"}",value:st.grW_st,unit:"",d:3});
+      { const b=R.nB;   /* EDNB: n of the Method B equations, worked */
+        w.add({id:"nint",label:"Interior layers (bonded on both faces)",sym:"n_{int}",eq:"",sub:"",value:b.nInt,unit:"",d:0});
+        w.add({id:"cov",label:"Top and bottom covers c = "+edrN(b.cover,3)+" in "+(b.cq?"≥":"<")+" h_ri/2 = "+edrN(b.half,3)+" in: "+(b.bonded?"bonded on both faces (external plates), not exterior layers":b.cq?"each qualifies (+½)":"do not qualify"),sym:"",eq:"",sub:"",value:b.cq?"qualify":"do not qualify",unit:"",ref:EDR_AA+"Arts. 14.7.5.3.3, 14.7.5.4"});
+        w.add({id:"n",label:"n for the Method B equations (γ_r, hydrostatic, restraint)",sym:"n",eq:"n_{int} + \\tfrac{1}{2}\\,N_{cov}",sub:b.nInt+(b.cq?" + 0.5 + 0.5":" + 0"),value:b.nB,unit:"",d:1,ref:EDR_AA+"Arts. 14.7.5.3.3, 14.7.5.4"}); }
+      w.add({id:"st",label:"Rotational shear strain, static",sym:"\\gamma_{r,st}",eq:"D_{r}\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{st}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(st.thSt,4)+"}{"+edrN(R.nB.nB,1)+"}",value:st.gr_st,unit:"",d:3,ref:EDR_AA+"Eq. 14.7.5.3.3-6"});
+      w.add({id:"cy",label:"Rotational shear strain, cyclic",sym:"\\gamma_{r,cy}",eq:"D_{r}\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{cy}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(st.thCy,4)+"}{"+edrN(R.nB.nB,1)+"}",value:st.gr_cy,unit:"",d:3});
+      if(!circ) w.add({id:"W",label:"Rotational shear strain, transverse rotation about W",sym:"\\gamma_{r,st,W}",eq:"D_{r}\\left(\\frac{W}{h_{ri}}\\right)^{2}\\frac{\\theta_{t,W}}{n}",sub:edrN(R.DrUsed,3)+"\\left(\\frac{"+edrN(R.planW)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTransW,4)+"}{"+edrN(R.nB.nB,1)+"}",value:st.grW_st,unit:"",d:3});
       w=topic(T,"gs","Shear strain from movement",EDR_AA+"Art. 14.7.5.3.2");
       w.add({id:"st",label:"Shear strain from the design shear movement",sym:"\\gamma_{s}",eq:"\\frac{\\Delta_{s}}{h_{rt}}",sub:"\\frac{"+edrN(+L.deltaS,3)+"}{"+edrN(R.hrt,3)+"}",value:st.gs_st,unit:"",d:3});
       w.add({id:"cy",label:"Cyclic shear strain (Δ_s,cy, panel I-4)",sym:"\\gamma_{s,cy}",eq:"\\frac{\\Delta_{s,cy}}{h_{rt}}",sub:"\\frac{"+edrN(+L.deltaScy||0,3)+"}{"+edrN(R.hrt,3)+"}",value:st.gs_cy,unit:"",d:3});   /* L4 */
@@ -1678,17 +1775,17 @@ function edrModel(){
         w.add({id:"eps",label:"Axial strain (B_a = 1.6)",sym:"\\epsilon_{a}",eq:"\\frac{\\sigma_{s}}{3\\,B_{a}\\,G_{max}\\,S_{i}^{2}}",sub:"\\frac{"+edrN(r.sigS,4)+"}{3\\cdot "+edrN(r.Ba,1)+"\\cdot "+edrN(r.G,3)+"\\cdot "+edrN(R.S,3)+"^{2}}",value:r.epsA,unit:"",d:5,ref:EDR_AA+"Eqs. 14.7.5.3.3-15 to -17"});
         w.add({id:"thL",label:"Rotation, static + 1.75 × cyclic",sym:"\\theta_{s,L}",eq:"\\theta_{st} + 1.75\\,\\theta_{cy}",sub:edrN(st.thSt,4)+" + 1.75\\cdot "+edrN(st.thCy,4),value:r.thSL,unit:"rad",d:4});
         if(!circ) w.add({id:"th",label:"Governing rotation (larger of θ_s,L and θ_t,W)",sym:"\\theta_{s}",eq:"\\max(\\theta_{s,L},\\,\\theta_{t,W})",sub:"\\max("+edrN(r.thSL,4)+",\\,"+edrN(r.thSW,4)+")",value:r.thS,unit:"rad",d:4});
-        w.add({id:"lhs",label:"Rotation per internal layer",sym:"\\frac{\\theta_{s}}{n}",eq:"",sub:"\\frac{"+edrN(r.thS,4)+"}{"+R.n+"}",value:r.lhs,unit:"",d:5,
-          note:{lead:"Terms and scope:",items:[["n:","n = number of internal layers (not increased for the cover layers)."],["θ_st:","θ_st includes the construction tolerance (rotation build-up)."],["Bonded external plates:","A bearing with bonded external plates is secured per 14.8.3.1: tick “anchored / doweled” in I-5."]]}});   /* EDNL-3 (2026-11-08): a list note, same words */   /* EDRX: note of the retired print report */
+        w.add({id:"lhs",label:"Rotation per internal layer",sym:"\\frac{\\theta_{s}}{n}",eq:"",sub:"\\frac{"+edrN(r.thS,4)+"}{"+edrN(R.nB.nB,1)+"}",value:r.lhs,unit:"",d:5,
+          note:{lead:"Terms and scope:",items:[["n:","n = interior layers + ½ per cover layer at least h_ri/2 thick (Art. 14.7.5.4; worked under Rotational shear strain)."],["θ_st:","θ_st includes the construction tolerance (rotation build-up)."],["Bonded external plates:","A bearing with bonded external plates is secured per 14.8.3.1: tick “anchored / doweled” in I-5."]]}});   /* EDNL-3 (2026-11-08): a list note, same words */   /* EDRX: note of the retired print report */
         w.add({id:"rhs",label:"Restraint threshold",sym:"\\frac{3\\,\\epsilon_{a}}{S_{i}}",eq:"",sub:"\\frac{3\\cdot "+edrN(r.epsA,5)+"}{"+edrN(R.S,3)+"}",value:r.rhs,unit:"",d:5});
         if(r.anchored){ KEY.res="chk/res.info"; w.add({id:"info",label:"Pad anchored / doweled (panel I-5): restraint provided; ratio "+edrN(r.dc)+" for reference",sym:"",eq:"",sub:"",value:"restraint provided",unit:"",ref:EDR_AA+"Art. 14.7.5.4"}); }
         else dcStep(w,"res","Restraint: a restraint system is required when θ_s/n ≥ 3ε_a/S_i","\\frac{\\theta_{s}/n}{3\\,\\epsilon_{a}/S_{i}}","\\frac{"+edrN(r.lhs,5)+"}{"+edrN(r.rhs,5)+"}",EDR_AA+"Art. 14.7.5.4"); }
       if(R.hyd){ const h=R.hyd, r=R.res; w=topic(T,"hyd","Hydrostatic tension, bonded external plates",EDR_AA+"Eqs. 14.7.5.3.3-11 to -15");   /* M2 */
-        w.add({id:"al",label:"α",sym:"\\alpha",eq:"\\frac{\\epsilon_{a}\\,n}{S_{i}\\,\\theta_{s}}",sub:"\\frac{"+edrN(r.epsA,5)+"\\cdot "+R.n+"}{"+edrN(R.S,3)+"\\cdot "+edrN(r.thS,4)+"}",value:h.al,unit:"",d:4,ref:EDR_AA+"Eq. 14.7.5.3.3-14",
+        w.add({id:"al",label:"α",sym:"\\alpha",eq:"\\frac{\\epsilon_{a}\\,n}{S_{i}\\,\\theta_{s}}",sub:"\\frac{"+edrN(r.epsA,5)+"\\cdot "+edrN(R.nB.nB,1)+"}{"+edrN(R.S,3)+"\\cdot "+edrN(r.thS,4)+"}",value:h.al,unit:"",d:4,ref:EDR_AA+"Eq. 14.7.5.3.3-14",
           note:{lead:"Scope:",items:[["Construction case:","the construction case of C14.7.5.3.3 (light axial load, large camber rotation, cyclic = 0) is not modelled."],["Restraint test:","still made with bonded plates, although Art. 14.7.5.4 is for bearings without them (conservative); tick “anchored / doweled” in I-5 for the anchorage of Art. 14.8.3.1."]]}});   /* EDASM (2026-11-10) */
         if(h.auto){ KEY.hyd="chk/hyd.ok"; w.add({id:"ok",label:"α > 1/3: hydrostatic stress compressive, Eq. 14.7.5.3.3-11 satisfied",sym:"\\alpha",eq:"",sub:"",value:edrN(h.al,4)+" > 0.333",unit:"",ok:true}); }
         else { w.add({id:"Ca",label:"C_α",sym:"C_{\\alpha}",eq:"\\frac{4}{3}\\left[(\\alpha^{2} + \\frac{1}{3})^{1.5} \\minus \\alpha(1 \\minus \\alpha^{2})\\right]",sub:"\\frac{4}{3}\\left[("+edrN(h.al,4)+"^{2} + 0.3333)^{1.5} \\minus "+edrN(h.al,4)+"(1 \\minus "+edrN(h.al,4)+"^{2})\\right]",value:h.Ca,unit:"",d:5,ref:EDR_AA+"Eq. 14.7.5.3.3-13"});
-          w.add({id:"sh",label:"Peak hydrostatic stress (G = G_max)",sym:"\\sigma_{hyd}",eq:"3\\,G\\,S_{i}^{3}\\,\\frac{\\theta_{s}}{n}\\,C_{\\alpha}",sub:"3\\cdot "+edrN(h.G,3)+"\\cdot "+edrN(R.S,3)+"^{3}\\cdot \\frac{"+edrN(r.thS,4)+"}{"+R.n+"}\\cdot "+edrN(h.Ca,5),value:h.sh,unit:"ksi",d:4,ref:EDR_AA+"Eq. 14.7.5.3.3-12"});
+          w.add({id:"sh",label:"Peak hydrostatic stress (G = G_max)",sym:"\\sigma_{hyd}",eq:"3\\,G\\,S_{i}^{3}\\,\\frac{\\theta_{s}}{n}\\,C_{\\alpha}",sub:"3\\cdot "+edrN(h.G,3)+"\\cdot "+edrN(R.S,3)+"^{3}\\cdot \\frac{"+edrN(r.thS,4)+"}{"+edrN(R.nB.nB,1)+"}\\cdot "+edrN(h.Ca,5),value:h.sh,unit:"ksi",d:4,ref:EDR_AA+"Eq. 14.7.5.3.3-12"});
           dcStep(w,"hyd","Hydrostatic tension: σ_hyd ≤ 2.25G","\\frac{\\sigma_{hyd}}{2.25\\,G}","\\frac{"+edrN(h.sh,4)+"}{2.25\\cdot "+edrN(h.G,3)+"}",EDR_AA+"Eq. 14.7.5.3.3-11"); } }
       hbu();
     } else {
@@ -1699,13 +1796,25 @@ function edrModel(){
       dcStep(w,"sigA","Compressive stress","\\frac{\\sigma_{s}}{\\min(\\sigma_{GS},\\,\\sigma_{cap})}","\\frac{"+edrN(R.sigTL,3)+"}{\\min("+edrN(ma.sigGS,3)+",\\,"+edrN(ma.sigCap)+")}",EDR_AA+"Art. 14.7.6.3.2");
       w=topic(T,"shear","Shear deformation",EDR_AA+"Art. 14.7.6.3.4");
       dcStep(w,"shearA","Shear deformation: h_rt ≥ 2Δ_s","\\frac{2\\,\\Delta_{s}}{h_{rt}}","\\frac{2\\cdot "+edrN(+L.deltaS,3)+"}{"+edrN(R.hrt,3)+"}",EDR_AA+"Art. 14.7.6.3.4");
-      if(R.appA){ const ap=R.appA; SUB="Method A applicability"; w=topic(T,"appA","Method A applicability",EDR_AA+"Art. 14.7.6.1 / C14.7.6.1");   /* M1 */
-        w.add({id:"s2n",label:"S_i²/n",sym:"\\frac{S_{i}^{2}}{n}",eq:"",sub:"\\frac{"+edrN(R.S,3)+"^{2}}{"+R.n+"}",value:ap.S2n,unit:"",d:2,
-          note:"the commentary values of C14.7.6.1 are used (more conservative than the 22 of Art. 14.7.6.1); a rectangular pad counts as nearly square when its longer side is at most 1.1 times its shorter side; when this fails, design by Method B"});   /* EDASM (2026-11-10) */
-        dcStep(w,"appA","Method A applicability: S_i²/n < "+edrN(ap.lim,0)+" ("+ap.why+"; 22 in Art. 14.7.6.1, 20 / 16 per C14.7.6.1; the commentary values are used)","\\frac{S_{i}^{2}/n}{"+edrN(ap.lim,0)+"}","\\frac{"+edrN(ap.S2n,2)+"}{"+edrN(ap.lim,0)+"}",EDR_AA+"Art. 14.7.6.1"); }
+      if(R.appA){ const ap=R.appA; SUB="Method A applicability"; w=topic(T,"appA","Method A applicability",EDR_AA+"Art. 14.7.6.1 / C14.7.6.1");   /* M1; EDM-S2N (2026-12-01) */
+        const gg=S.geom, rl=!circ?Math.max(+gg.L,+gg.W)/Math.min(+gg.L,+gg.W):null;
+        w.add(circ?{id:"S",label:"Shape factor of an internal layer, circular",sym:"S_{i}",eq:"\\frac{D}{4\\,h_{ri}}",sub:"\\frac{"+edrN(+gg.D)+"}{4\\cdot "+edrN(R.hri,3)+"}",value:R.S,unit:"",d:3,ref:EDR_AA+"Art. 14.7.5.1"}
+          :{id:"S",label:"Shape factor of an internal layer, rectangular",sym:"S_{i}",eq:"\\frac{L\\,W}{2\\,h_{ri}(L + W)}",sub:"\\frac{"+edrN(+gg.L)+"\\cdot "+edrN(+gg.W)+"}{2\\cdot "+edrN(R.hri,3)+"("+edrN(+gg.L)+" + "+edrN(+gg.W)+")}",value:R.S,unit:"",d:3,ref:EDR_AA+"Art. 14.7.5.1"});
+        w.add({id:"S2",label:"Shape factor squared",sym:"S_{i}^{2}",eq:"",sub:edrN(R.S,3)+"^{2}",value:R.S*R.S,unit:"",d:2});
+        w.add({id:"nint",label:"Interior layers (bonded on both faces)",sym:"n_{int}",eq:"",sub:"",value:ap.nInt,unit:"",d:0});
+        w.add({id:"half",label:"Half an interior layer",sym:"\\frac{h_{ri}}{2}",eq:"",sub:"\\frac{"+edrN(R.hri,3)+"}{2}",value:ap.half,unit:"in",d:3,ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"ct",label:"Top cover c = "+edrN(ap.cover,3)+" in "+(ap.cq?"≥":"<")+" h_ri/2 = "+edrN(ap.half,3)+" in: "+(ap.cq?"qualifies (+½)":"does not qualify"),sym:"",eq:"",sub:"",value:ap.cq?"qualifies":"does not qualify",unit:"",ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"cb",label:"Bottom cover c = "+edrN(ap.cover,3)+" in "+(ap.cq?"≥":"<")+" h_ri/2 = "+edrN(ap.half,3)+" in: "+(ap.cq?"qualifies (+½)":"does not qualify"),sym:"",eq:"",sub:"",value:ap.cq?"qualifies":"does not qualify",unit:"",ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"n",label:"n for S_i²/n (this check only; the other checks use n_int)",sym:"n",eq:"n_{int} + \\tfrac{1}{2}\\,N_{cov}",sub:ap.nInt+(ap.cq?" + 0.5 + 0.5":" + 0"),value:ap.nA,unit:"",d:1,ref:EDR_AA+"Art. 14.7.6.1"});
+        w.add({id:"s2n",label:"S_i²/n",sym:"\\frac{S_{i}^{2}}{n}",eq:"",sub:"\\frac{"+edrN(R.S*R.S,2)+"}{"+edrN(ap.nA,1)+"}",value:ap.S2n,unit:"",d:2,ref:EDR_AA+"Art. 14.7.6.1",
+          note:"the pass/fail is the specification limit 22 of Art. 14.7.6.1; when this fails, design by Method B"});
+        dcStep(w,"appA","Method A applicability: S_i²/n < 22 (Art. 14.7.6.1)","\\frac{S_{i}^{2}/n}{22}","\\frac{"+edrN(ap.S2n,2)+"}{22}",EDR_AA+"Art. 14.7.6.1");
+        w.add({id:"advSel",label:circ?"Commentary value: circular → 16":"Commentary value: max(L,W)/min(L,W) = "+edrN(Math.max(+gg.L,+gg.W))+"/"+edrN(Math.min(+gg.L,+gg.W))+" = "+edrN(rl,3)+(ap.sq?" ≤ 1.1, nearly square → 16":" > 1.1, rectangular"+(ap.nA>=3?", n = "+edrN(ap.nA,1)+" ≥ 3 → 20":", n < 3 → none")),sym:"",eq:"",sub:"",value:ap.adv<ap.lim?ap.adv:"none",unit:"",ref:EDR_AA+"Art. C14.7.6.1"});
+        if(ap.adv<ap.lim) w.add({id:"adv",label:"Commentary ratio, advisory only (not a pass/fail check, not in the governing D/C)",sym:"\\frac{S_{i}^{2}/n}{"+edrN(ap.adv,0)+"}",eq:"",sub:"\\frac{"+edrN(ap.S2n,2)+"}{"+edrN(ap.adv,0)+"}",value:ap.advR,unit:"",d:3,ref:EDR_AA+"Art. C14.7.6.1",
+          note:ap.advOn?"ADVISORY: S_i²/n reaches the commentary value (see Warnings and assumptions)":"below the commentary value: no advisory"}); }
       SUB="Compression and rotation (pre-2009 no-liftoff, informational)"; w=topic(T,"uplift","Combined compression and rotation (pre-2009 no-liftoff, informational)",EDR_AA+"Art. C14.7.6.3.5a");
       w.add({id:"th",label:"Design rotation, resultant with the allowance θ_tol ("+edmOwnSrc("tog.rotTol")+")",sym:"\\theta_{s}",eq:"\\sqrt{(\\theta_{long,st} + \\theta_{long,cy})^{2} + \\theta_{t}^{2}} + \\theta_{tol}",sub:"\\sqrt{("+edrN(R.rot.thLongStatic,4)+" + "+edrN(R.rot.thLongCyclic,4)+")^{2} + "+edrN(R.rot.thTrans,4)+"^{2}} + "+edrN(R.rot.tol,3),value:R.rot.thTotal,unit:"rad",d:4,ref:EDR_AA+"Art. 14.4.2.1"});   /* EDOW */
-      w.add({id:"L",label:"Least stress to avoid uplift (G = "+edrN(ma.GmA,3)+" ksi, highest of the durometer range)",sym:"\\sigma_{up}",eq:edrN(ma.DrA,3)+"\\,G\\,S\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{s}}{n}",sub:edrN(ma.DrA,3)+"\\cdot "+edrN(ma.GmA,3)+"\\cdot "+edrN(R.S)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTotal,4)+"}{"+R.n+"}",value:ma.upliftA,unit:"ksi",d:3,ref:EDR_AA+"Art. 14.7.6.3.5"});
+      w.add({id:"L",label:"Least stress to avoid uplift (G = "+edrN(ma.GmA,3)+" ksi, highest of the durometer range; n = n_int, the older-edition form without the 10th Ed. ½-per-cover increase)",sym:"\\sigma_{up}",eq:edrN(ma.DrA,3)+"\\,G\\,S\\left(\\frac{"+B+"}{h_{ri}}\\right)^{2}\\frac{\\theta_{s}}{n}",sub:edrN(ma.DrA,3)+"\\cdot "+edrN(ma.GmA,3)+"\\cdot "+edrN(R.S)+"\\left(\\frac{"+edrN(R.Bdim)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTotal,4)+"}{"+R.n+"}",value:ma.upliftA,unit:"ksi",d:3,ref:EDR_AA+"Art. 14.7.6.3.5"});
       KEY.rotA="chk/uplift.info"; w.add({id:"info",label:"Pre-2009 no-liftoff check, informational (not a 10th Ed. requirement: C14.7.6.3.5a, C14.7.6.1; MassDOT §3.5.7.3); σ_up / σ_s = "+edrN(ma.upliftA/R.sigTL)+" for reference",sym:"",eq:"",sub:"",value:"information only",unit:"",ref:EDR_AA+"Art. C14.7.6.3.5a"});   /* M1 */
       if(!circ){ w=topic(T,"upliftW","Combined compression and rotation, transverse (pre-2009 no-liftoff, informational)",EDR_AA+"Art. C14.7.6.3.5a");
         w.add({id:"W",label:"Least stress to avoid uplift, transverse rotation about W",sym:"\\sigma_{up,W}",eq:edrN(ma.DrA,3)+"\\,G\\,S\\left(\\frac{W}{h_{ri}}\\right)^{2}\\frac{\\theta_{t,W}}{n}",sub:edrN(ma.DrA,3)+"\\cdot "+edrN(ma.GmA,3)+"\\cdot "+edrN(R.S)+"\\left(\\frac{"+edrN(R.planW)+"}{"+edrN(+g.hri,3)+"}\\right)^{2}\\frac{"+edrN(R.rot.thTransW,4)+"}{"+R.n+"}",value:ma.upliftAW,unit:"ksi",d:3});

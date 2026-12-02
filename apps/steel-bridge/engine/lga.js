@@ -527,10 +527,13 @@
   /* exportCalc(P): the app's computed values the export needs. { errors } when the loads module cannot run. */
   function exportCalc(P) {
     const W = window, M = W.SBDModel, LD = W.SBDLoads, AN = W.SBDAnalysis, SEC = W.SBDSections, OWN = W.SBDOwners;
-    if (!M || !LD || !W.SBDLldf || !OWN || !SEC) return { errors: ['The loads module is not loaded.'] };
+    if (!M || !LD || !W.SBDLldf || !OWN || !SEC || !AN) return { errors: ['The loads or analysis module is not loaded.'] };   // LGAU: the analysis module too (plateOfLine)
     const v = M.validate(P); if (v.errors.length) return { errors: v.errors.map(e => e.msg) };
     const nb = Math.round(P.xs.nb), ns = P.spans.lengths.length, sup = supOf(P.spans.lengths.map(Number));
-    const typeOfLine = j => { const k = P.girders.findIndex((g, gi) => M.typeLines(P, gi).includes(j)); return k >= 0 ? k : 0; };
+    // the girder type of line j; a line with no type: the first plate girder of its position, exterior for G1 and G_n, interior otherwise
+    // (SBDAnalysis.plateOfLine, the one rule of the analysis, Drawings, Deflection tab and hand-offs; SBPR engineer decision A, 2026-11-30;
+    // LGAU 2026-12-01: was the first type, index 0)
+    const typeOfLine = j => { const k = P.girders.findIndex((g, gi) => M.typeLines(P, gi).includes(j)); return k >= 0 ? k : AN.plateOfLine(P, j, nb); };
     const mods = {}, modOf = gi => { if (!(gi in mods)) { const { b, p } = LD.fromModel(P, { girder: gi }), R = LD.compute(b, p); mods[gi] = R.errors && R.errors.length ? { errors: R.errors } : { R }; } return mods[gi]; };
     const m0 = modOf(typeOfLine(nb >= 3 ? 1 : 0)); if (m0.errors) return { errors: m0.errors };
     const R0 = m0.R, D = R0.dead;
@@ -652,7 +655,7 @@
     const sched = g => bySpan(g.segments, sup).map((list, k) => list.map((s, i) => segOut(s, k, i, dh, grade)));
     const lineSched = labs.map((_, j) => sched(P.girders[calc.typeOfLine[j]]));
     const unassigned = M.unassigned ? M.unassigned(P) : [];
-    if (unassigned.length) A(`Girder line(s) ${unassigned.map(j => labs[j]).join(', ')} have no girder type: the plates of the first type are written for them.`);
+    if (unassigned.length) A(`Girder line(s) ${unassigned.map(j => labs[j]).join(', ')} have no girder type: the plates of the first girder type of the line's position (exterior for ${labs[0]} and ${labs[nb - 1]}, interior otherwise) are written for them (${unassigned.map(j => `${labs[j]}: ${P.girders[calc.typeOfLine[j]].label || P.girders[calc.typeOfLine[j]].id}`).join(', ')}).`);
     const sameAll = lineSched.every(s => JSON.stringify(s) === JSON.stringify(lineSched[0]));
     o.segments = lineSched[nb >= 3 ? 1 : 0].map(l => l.map(segOrder));
     o.girder_schedule_same_all = sameAll;

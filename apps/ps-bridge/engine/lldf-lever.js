@@ -57,7 +57,7 @@
     if (!df || !q || !SL || df.isNext || df.fg || (g && g.isNext)) return df;
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const n3 = q.Nb === 3, wide = +inp.S > SMAX; if (!n3 && !wide) return df;
-    const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [] };
+    const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [], ...(q.pedLane ? { pedLane: true } : {}) };   // RSW: case 2 of RIDOT BDM 3.4.1.1.1, the pedestrian load a loaded lane for m (shared/lldf.js p.pedLane); absent: as before
     const isExtJ = j => j === 0 || j === q.Nb - 1;
     const j = ext ? q.j : (isExtJ(q.j) ? q.jInt : q.j);
     if (!(j >= 0 && j < q.Nb) || isExtJ(j) !== ext || Math.abs(SL.memberSpacing(p, j) - (+inp.S)) > 1e-9) return df;
