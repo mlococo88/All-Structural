@@ -9,6 +9,8 @@
 //    list too (the section sheet kept its scale, so the sheets after it did not move). SBTXT (2026-11-11) re-recorded every sheet (RECORD_DXF=1):
 //    the paper-D framing plans (labels moved) and on paper B the split plan and section sheets, the cover (sheet index) and the sheet numbers
 //    of every later sheet; every other D sheet identical (fixlog/steel-bridge.md SBTXT lists them).
+//    LDRA (2026-12-02) re-recorded every sheet (RECORD_DXF=1): filled arrowheads on the leaders and dimensions; the entity lists
+//    were diffed first: only arrowhead SOLIDs added, the weld symbols' two-line arrowheads removed, the dimensions flagged (fixlog LDRA).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).

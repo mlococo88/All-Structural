@@ -26,6 +26,7 @@
        D.solid(l, pts)         a filled triangle or quadrilateral (3 or 4 corners in polygon order), in the layer's colour: DXF SOLID (added 2026-10-31,
                                Steel Bridge stiffener tab: ratio colours as solid fills instead of hatching); the SVG preview draws every solid
                                behind the other entities, translucent (opt.fill, default 0.4 opacity), so lines and text on top stay readable
+       D.solid(l, pts, { opaque: true })  (LDRA, 2026-12-02) an arrowhead: the same SOLID in the DXF; the preview draws it opaque, in order
        D.text(l, x, y, hh, s, j, rot)  j: 0 left, 1 center, 2 right (at the baseline); rot degrees
        D.dim(l, p1, p2, b, ang, txt)   linear dimension between p1 and p2, dimension line through b, direction ang (deg);
                                txt may contain <> for the measured value (formatted by D.fmt, default feet-inches)
@@ -57,6 +58,9 @@
      drawing({ prefix, fmt, close })  fmt: the measured-value format (default fmtFtIn); close (DIM16): chainH / chainV write each run as
                              runText (the total and a 0.7 h note on the side away from the text where the shown dimensions do not add
                              up); chainH(l, xs, y, yref, o) / chainV(..., o): o.name(a, b, n) the note's name of a run's total (default TOTAL)
+     drawing({ dimArrows: true })  (LDRA, 2026-12-02; opt-in, default off) every dimension with filled arrowheads (0.6 h long, 0.25 h
+                             each side, opaque in the preview) in place of the 45° ticks: DIMSTYLE SDA<k> with DIMASZ 0.6 h/k and DIMTSZ 0, and the
+                             arrowheads (SOLID) in the dimension's block; the extents (bbox, $EXTMIN/$EXTMAX) as with the ticks. Steel Bridge only.
      SharedDxf.parse(text)   -> { pairs, sections, tables, blocks, entities } (tests; any DXF this writer makes)
      SharedDxf.validate(text) -> { ok, errors, counts, layers }: structure checks (SECTION/ENDSEC pairs, HEADER $ACADVER, ENTITIES,
                                EOF, numeric group codes, POLYLINE ... SEQEND, every layer, linetype, dimension style and block used
@@ -114,32 +118,42 @@
     const ext = (p, d) => { const v = [d[0] - p[0], d[1] - p[1]], L = Math.hypot(v[0], v[1]); if (L < 1e-9) return; const w = [v[0] / L, v[1] / L];
       g.push({ t: 'LINE', pts: [[p[0] + w[0] * 0.06 * k, p[1] + w[1] * 0.06 * k], [d[0] + w[0] * 0.12 * k, d[1] + w[1] * 0.12 * k]] }); };
     ext(p1, d1); ext(p2, d2); g.push({ t: 'LINE', pts: [d1.slice(), d2.slice()] });
-    const tk = 0.07 * k; [d1, d2].forEach(d => g.push({ t: 'LINE', pts: [[d[0] - (u[0] + nv[0]) * tk, d[1] - (u[1] + nv[1]) * tk], [d[0] + (u[0] + nv[0]) * tk, d[1] + (u[1] + nv[1]) * tk]] }));
+    const tk = 0.07 * k, ticks = [d1, d2].map(d => ({ t: 'LINE', pts: [[d[0] - (u[0] + nv[0]) * tk, d[1] - (u[1] + nv[1]) * tk], [d[0] + (u[0] + nv[0]) * tk, d[1] + (u[1] + nv[1]) * tk]] }));
+    /* LDRA (2026-12-02, opt-in drawing({ dimArrows: true }), e.ar): filled arrowheads (opaque SOLID triangles) at both ends of the dimension
+       line, inside, pointing outward to the extension lines: 0.6 hh long (at most half the dimension line), 0.25 hh wide each side, as the
+       Steel Bridge leader arrowheads; in place of the ticks. The ticks' points are still returned as x (extent only), so bbox, $EXTMIN/$EXTMAX
+       and every layout that measures a drawing are unchanged. Without e.ar: the ticks, as before. */
+    let x = null;
+    if (e.ar) { const L = Math.hypot(d2[0] - d1[0], d2[1] - d1[1]), len = Math.min(0.6 * e.hh, L / 2), w = 0.25 * e.hh * len / (0.6 * e.hh), dv = L > 1e-9 ? [(d2[0] - d1[0]) / L, (d2[1] - d1[1]) / L] : u;
+      [[d1, 1], [d2, -1]].forEach(([d, s]) => { const b = [d[0] + s * dv[0] * len, d[1] + s * dv[1] * len]; g.push({ t: 'SOLID', op: 1, pts: [[d[0], d[1]], [b[0] - dv[1] * w, b[1] + dv[0] * w], [b[0] + dv[1] * w, b[1] - dv[0] * w]] }); });
+      x = ticks.flatMap(q => q.pts); }
+    else g.push(...ticks);
     let rot = e.ang; if (rot > 90.001 && rot <= 270) rot -= 180;
     const m = [(d1[0] + d2[0]) / 2 + nv[0] * 0.05 * k, (d1[1] + d2[1]) / 2 + nv[1] * 0.05 * k], ra = rot * Math.PI / 180, off = [-Math.sin(ra), Math.cos(ra)];
     g.push({ t: 'TEXT', hh: e.hh, s: e.s, j: 1, rot, pts: [[m[0] + off[0] * 0.02 * k, m[1] + off[1] * 0.02 * k]] });
-    return { g, m };
+    return x ? { g, m, x } : { g, m };
   }
 
   function drawing(opt) {
     opt = opt || {};
     const D = { E: [], L: {}, lt: {}, ds: {}, px: opt.prefix || '', h: 1, k: 1, fmt: opt.fmt || fmtFtIn, close: !!opt.close };
+    if (opt.dimArrows) D.dimArrows = true;   // LDRA (2026-12-02): filled arrowheads on the dimensions instead of ticks (opt-in; default off: ticks as before)
     D.layer = (n, color, lt) => { const nm = (D.px + n).toUpperCase(); if (!D.L[nm]) D.L[nm] = { color: color == null ? 7 : color, lt: lt || 'CONTINUOUS' }; return nm; };
     D.ltype = base => { const b = String(base || 'CONTINUOUS').toUpperCase(); if (!BASE_LT[b] || b === 'CONTINUOUS') return 'CONTINUOUS';
       const nm = `${b}_${num(D.k).replace('.', 'P')}`; if (!D.lt[nm]) D.lt[nm] = BASE_LT[b].map(v => v * D.k * 0.4); return nm; };
-    const dstyle = () => { const nm = `SD${num(D.k).replace('.', 'P')}`; if (!D.ds[nm]) D.ds[nm] = { k: D.k, t: D.h / D.k }; return nm; };
+    const dstyle = () => { const nm = `SD${D.dimArrows ? 'A' : ''}${num(D.k).replace('.', 'P')}`; if (!D.ds[nm]) D.ds[nm] = D.dimArrows ? { k: D.k, t: D.h / D.k, a: 0.6 * D.h / D.k } : { k: D.k, t: D.h / D.k }; return nm; };
     D.mark = () => D.E.length;
     D.line = (l, x1, y1, x2, y2, lt) => { D.E.push({ t: 'LINE', l, lt, pts: [[x1, y1], [x2, y2]] }); };
     D.pline = (l, pts, closed, lt) => { D.E.push({ t: 'PL', l, lt, closed: !!closed, pts: pts.map(p => [p[0], p[1]]) }); };
     D.rect = (l, x1, y1, x2, y2, lt) => D.pline(l, [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], true, lt);
     D.circle = (l, x, y, r) => { D.E.push({ t: 'CIRCLE', l, r, pts: [[x, y]] }); };
     D.arc = (l, x, y, r, a0, a1) => { D.E.push({ t: 'ARC', l, r, a0, a1, pts: [[x, y]] }); };
-    D.solid = (l, pts) => { if (pts.length < 3 || pts.length > 4) throw new Error('SharedDxf solid: 3 or 4 corners'); D.E.push({ t: 'SOLID', l, pts: pts.map(p => [p[0], p[1]]) }); };
+    D.solid = (l, pts, o) => { if (pts.length < 3 || pts.length > 4) throw new Error('SharedDxf solid: 3 or 4 corners'); const e = { t: 'SOLID', l, pts: pts.map(p => [p[0], p[1]]) }; if (o && o.opaque) e.op = 1; D.E.push(e); };   // LDRA: o.opaque (an arrowhead): the preview draws it opaque, in the entity order
     D.text = (l, x, y, hh, s, j, rot) => { D.E.push({ t: 'TEXT', l, hh, s: str(s), j: j || 0, rot: rot || 0, pts: [[x, y]] }); };
     D.dim = (l, p1, p2, b, ang, txt) => {
       ang = ang || 0; const u = [Math.cos(ang * Math.PI / 180), Math.sin(ang * Math.PI / 180)], pr = p => { const d = (p[0] - b[0]) * u[0] + (p[1] - b[1]) * u[1]; return [b[0] + u[0] * d, b[1] + u[1] * d]; };
       const d1 = pr(p1), d2 = pr(p2), meas = Math.hypot(d2[0] - d1[0], d2[1] - d1[1]); if (meas < 1e-6) return;
-      D.E.push({ t: 'DIM', l, ang, meas, s: str((txt || '<>').replace('<>', D.fmt(meas))), ds: dstyle(), k: D.k, hh: D.h, pts: [[p1[0], p1[1]], [p2[0], p2[1]], d1, d2] });
+      const e = { t: 'DIM', l, ang, meas, s: str((txt || '<>').replace('<>', D.fmt(meas))), ds: dstyle(), k: D.k, hh: D.h, pts: [[p1[0], p1[1]], [p2[0], p2[1]], d1, d2] }; if (D.dimArrows) e.ar = 1; D.E.push(e);
     };
     D.dimH = (l, x1, x2, y, yref, txt) => D.dim(l, [x1, yref != null ? yref : y], [x2, yref != null ? yref : y], [x1, y], 0, txt);
     D.dimV = (l, y1, y2, x, xref, txt) => D.dim(l, [xref != null ? xref : x, y1], [xref != null ? xref : x, y2], [x, y1], 90, txt);
@@ -166,7 +180,7 @@
     for (let i = i0; i < i1; i++) { const e = E[i];
       if (e.t === 'TEXT') { txt(e); continue; }
       if (e.t === 'CIRCLE' || e.t === 'ARC') { const [x, y] = e.pts[0]; a(x - e.r, y - e.r); a(x + e.r, y + e.r); continue; }
-      if (e.t === 'DIM') { dimGeo(e).g.forEach(q => (q.t === 'TEXT' ? txt(q) : q.pts.forEach(p => a(p[0], p[1])))); continue; }
+      if (e.t === 'DIM') { const G = dimGeo(e); G.g.forEach(q => (q.t === 'TEXT' ? txt(q) : q.pts.forEach(p => a(p[0], p[1])))); if (G.x) G.x.forEach(p => a(p[0], p[1])); continue; }
       e.pts.forEach(p => a(p[0], p[1])); }
     return b;
   }
@@ -206,8 +220,9 @@
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 0.2); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB');
     const dss = [['STANDARD', { k: 1, t: 0.18 }], ...dsUsed.map(nm => [nm, D.ds[nm]])];
     g(0, 'TABLE'); g(2, 'DIMSTYLE'); g(70, dss.length);
-    dss.forEach(([nm, q]) => { g(0, 'DIMSTYLE'); g(2, nm); g(70, 0); g(3, ''); g(4, ''); g(5, ''); g(6, ''); g(7, ''); g(40, num(q.k)); g(41, 0.07); g(42, 0.06); g(43, 0.38); g(44, 0.12);
-      g(45, 0); g(46, 0); g(47, 0); g(48, 0); g(140, num(q.t)); g(141, 0.09); g(142, 0.07); g(143, 25.4); g(144, 1); g(145, 0); g(146, 1); g(147, 0.05);
+    dss.forEach(([nm, q]) => { g(0, 'DIMSTYLE'); g(2, nm); g(70, 0); g(3, ''); g(4, ''); g(5, ''); g(6, ''); g(7, ''); g(40, num(q.k)); g(41, q.a ? num(q.a) : 0.07); g(42, 0.06); g(43, 0.38); g(44, 0.12);
+      g(45, 0); g(46, 0); g(47, 0); g(48, 0); g(140, num(q.t)); g(141, 0.09); g(142, q.a ? 0 : 0.07);   // LDRA: with arrows (q.a: DIMASZ), DIMTSZ 0 = arrowheads (DIMBLK '' = closed filled)
+      g(143, 25.4); g(144, 1); g(145, 0); g(146, 1); g(147, 0.05);
       [71, 72, 73, 74, 75, 76].forEach(c => g(c, 0)); g(77, 1); g(78, 3); g(170, 0); g(171, 2); g(172, 1); [173, 174, 175, 176, 177, 178].forEach(c => g(c, 0)); });
     g(0, 'ENDTAB'); g(0, 'ENDSEC');
     // BLOCKS: one anonymous block per dimension (its geometry)
@@ -238,14 +253,15 @@
     const txt = (e, c) => `<text x="${X(e.pts[0][0])}" y="${Y(e.pts[0][1])}" font-size="${+e.hh.toFixed(3)}" fill="${c}"${anc(e.j)}${e.rot ? ` transform="rotate(${+(-e.rot).toFixed(3)} ${X(e.pts[0][0])} ${Y(e.pts[0][1])})"` : ''}>${esc(e.s)}</text>`;
     const parts = [], fills = [], fo = opt.fill != null ? opt.fill : 0.4;
     for (let i = i0; i < i1; i++) { const e = D.E[i], c = col(e.l), st = `stroke="${c}" stroke-width="${+sw.toFixed(4)}" fill="none"${dash(e.lt)}`;
-      if (e.t === 'SOLID') fills.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" fill-opacity="${fo}" stroke="none"/>`);   // behind everything
+      if (e.t === 'SOLID' && e.op) parts.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" stroke="none"/>`);   // LDRA: an arrowhead, opaque, in order
+      else if (e.t === 'SOLID') fills.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" fill-opacity="${fo}" stroke="none"/>`);   // behind everything
       else if (e.t === 'LINE') parts.push(`<line x1="${X(e.pts[0][0])}" y1="${Y(e.pts[0][1])}" x2="${X(e.pts[1][0])}" y2="${Y(e.pts[1][1])}" ${st}/>`);
       else if (e.t === 'PL') parts.push(`<${e.closed ? 'polygon' : 'polyline'} points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" ${st}/>`);
       else if (e.t === 'CIRCLE') parts.push(`<circle cx="${X(e.pts[0][0])}" cy="${Y(e.pts[0][1])}" r="${+e.r.toFixed(3)}" ${st}/>`);
       else if (e.t === 'ARC') { const [cx, cy] = e.pts[0], r = e.r, a0 = e.a0 * Math.PI / 180, a1 = e.a1 * Math.PI / 180, sweep = ((e.a1 - e.a0) % 360 + 360) % 360;
         parts.push(`<path d="M${X(cx + r * Math.cos(a0))} ${Y(cy + r * Math.sin(a0))}A${+r.toFixed(3)} ${+r.toFixed(3)} 0 ${sweep > 180 ? 1 : 0} 0 ${X(cx + r * Math.cos(a1))} ${Y(cy + r * Math.sin(a1))}" ${st}/>`); }
       else if (e.t === 'TEXT') parts.push(txt(e, c));
-      else if (e.t === 'DIM') dimGeo(e).g.forEach(q => parts.push(q.t === 'TEXT' ? txt(q, c) : `<line x1="${X(q.pts[0][0])}" y1="${Y(q.pts[0][1])}" x2="${X(q.pts[1][0])}" y2="${Y(q.pts[1][1])}" stroke="${c}" stroke-width="${+sw.toFixed(4)}"/>`)); }
+      else if (e.t === 'DIM') dimGeo(e).g.forEach(q => parts.push(q.t === 'TEXT' ? txt(q, c) : q.t === 'SOLID' ? `<polygon points="${q.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" stroke="none"/>` : `<line x1="${X(q.pts[0][0])}" y1="${Y(q.pts[0][1])}" x2="${X(q.pts[1][0])}" y2="${Y(q.pts[1][1])}" stroke="${c}" stroke-width="${+sw.toFixed(4)}"/>`)); }
     const w = opt.width ? ` width="${opt.width}"` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+W.toFixed(3)} ${+H.toFixed(3)}"${w}${opt.cls ? ` class="${opt.cls}"` : ''} font-family="Arial, Helvetica, sans-serif" preserveAspectRatio="xMidYMid meet">${opt.title ? `<title>${esc(opt.title)}</title>` : ''}${opt.bg ? `<rect width="100%" height="100%" fill="${opt.bg}"/>` : ''}${fills.join('')}${parts.join('')}</svg>`;
   }
