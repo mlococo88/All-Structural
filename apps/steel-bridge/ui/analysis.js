@@ -123,8 +123,8 @@
   }
 
   /* ---------- this tab: the girder line and the loads and factors used, read-only, each linked to where it is worked (§6) ---------- */
-  function usedHtml(P, gi) {
-    const C = ctxOf(P, gi), g = C.g, LD = C.LD, DF = C.DF, S = AN().settings(P), A0 = P.analysis || {}, nb = P.xs ? Math.round(P.xs.nb) : 0, line = AN().lineOf(P, g);
+  function usedHtml(P, gi, C0) {
+    const C = C0 || ctxOf(P, gi), g = C.g, LD = C.LD, DF = C.DF, S = AN().settings(P), A0 = P.analysis || {}, nb = P.xs ? Math.round(P.xs.nb) : 0, line = AN().lineOf(P, g);
     const lineSel = nb > 0 ? `<div class="fRow"><label for="an_g_line">Cross-section girder (loads, factors)</label><select id="an_g_line" data-an="g" data-k="line">${[...Array(nb)].map((_, j) => `<option value="${j}"${j === line ? ' selected' : ''}>G${j + 1}${j === 0 || j === nb - 1 ? ' (exterior)' : ''}</option>`).join('')}</select></div>` : '';
     const SRC = { girder: 'girder loads (hand-off)', module: 'calculated', manual: 'entered (override)', none: 'none', calc: `calculated, q<sub>CL</sub> ${f(LD.cl.q, 0)} psf × b<sub>trib</sub>` };
     const j = C.mod && C.mod.j != null ? C.mod.j : line, G = `G${j + 1}`;
@@ -133,14 +133,15 @@
       .filter(([k]) => k !== 'UF' && k !== 'PL' && k !== 'UT' || LD[k]);
     const tr = (t, v, s, w) => `<tr><td class="lft">${t}</td><td>${v}</td><td class="lft">${s}</td><td class="lft">${w}</td></tr>`;
     const xfTxt = LD.xf.length ? `${LD.xf.length} loads, ${f(LD.xf.reduce((a, q) => a + q.P, 0), 2)} kip in all` : 'none';
+    const Q0 = inclCtx(P, gi, { df: DF, settings: S, loads: LD, line: C.mod && C.mod.j != null ? C.mod.j : null, skV: !!(P.xs && P.xs.lldf && P.xs.lldf.skewVx === 'taper') }, C.mod);   // INCL
     return card(`Loads and factors used, girder ${esc(g.label || g.id)} (read-only)`, `${lineSel}
-      <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Load (per girder)</th><th>w (klf)</th><th class="lft">Source</th><th class="lft">Worked</th></tr></thead><tbody>
+      ${inclHtml(incl('used.loads', Q0), 'used.loads')}<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Load (per girder)</th><th>w (klf)</th><th class="lft">Source</th><th class="lft">Worked</th></tr></thead><tbody>
       ${rows.map(([k, t, sid]) => tr(t, kf(LD[k]), SRC[LD.src[k]] || LD.src[k], k === 'CL' ? (LD.src.CL === 'calc' ? wk('an.CL.w') : LD.src.CL === 'manual' || LD.src.CL === 'none' ? '<a href="#" data-goto="loads">Loads input tab</a>' : '') : where(k, sid))).join('')}
       ${(P.analysis || {}).fm && +(P.analysis.fm.P) > 0 ? tr('Finishing machine (moving, added to M<sub>CL</sub>)', (() => { const F = AN().fmOf(P, C.mod, j); return F && isFinite(F.Pj) ? `P<sub>j</sub> = ${f(F.Pj, 3)} kip` : '— (needs the cross-section)'; })(), `pair of ${f(+P.analysis.fm.P, 2)} kip loads, lever rule`, wk('an.fm.Pj')) : ''}
       ${tr('Girder steel', 'by segment', `A<sub>s</sub> × 490 pcf × (1 + ${f(LD.steelAllowPct, 1)} %)`, wk('an.wst0'))}
       ${tr('Cross-frame point loads', xfTxt, LD.src.xf === 'module' ? 'framing and cross-frame weights' : SRC[LD.src.xf] || LD.src.xf, LD.src.xf === 'module' ? '<a href="#" data-gotab="cf">Cross-frames tab</a>' : LD.src.xf === 'manual' ? '<a href="#" data-goto="loads">Loads input tab</a>' : '')}
       </tbody></table></div>
-      <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Distribution factor</th>${DF.spans.map((_, i) => `<th>Span ${i + 1}</th>`).join('')}${DF.piers.map((_, k) => `<th>Pier ${k + 1}</th>`).join('')}</tr></thead><tbody>
+      ${inclHtml(incl('used.df', Q0), 'used.df')}<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Distribution factor</th>${DF.spans.map((_, i) => `<th>Span ${i + 1}</th>`).join('')}${DF.piers.map((_, k) => `<th>Pier ${k + 1}</th>`).join('')}</tr></thead><tbody>
       ${[['gM', 'g moment'], ['gV', 'g shear'], ['fatM', 'g fatigue moment'], ['fatV', 'g fatigue shear'], ['gDef', 'g deflection']].map(([k, t]) => `<tr><td class="lft">${t}</td>${DF.spans.map(s => `<td>${f(s[k], 3)}</td>`).join('')}${DF.piers.map(p => `<td>${k === 'gM' ? f(p.gM, 3) : ''}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div>
       ${P.xs && P.xs.lldf && P.xs.lldf.skewVx === 'taper' ? `<p class="note" id="an-skewvx"><b>Shear skew correction along the girder: tapered</b> (4.6.2.2.3c; chosen in <a href="#" data-goto="loads" data-sbset="xs.lldf.skewVx">Settings › Live-load distribution</a>). g shear and g fatigue shear above are the values at the supports; at a station x of a span the skew correction r<sub>V</sub> they contain decreases linearly to 1.0 at mid-span: g<sub>V</sub>(x) = g<sub>V</sub>[1 + (r<sub>V</sub> − 1)(1 − x/(L/2))]/r<sub>V</sub> ${DF.spans.some(q => q.rV > 1) ? wk(`an.gVx.s${DF.spans.findIndex(q => q.rV > 1) + 1}`) : '(no known skew correction in these shear factors: nothing is tapered)'}. The reactions keep the support value.</p>` : ''}
@@ -175,7 +176,7 @@
       g += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="3.2" fill="${m.c || '#0F172A'}"/><text x="${(X + (rt ? -6 : 6)).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${rt ? 'end' : 'start'}" fill="${m.c || '#0F172A'}" font-weight="600">${esc(m.t)}</text>`; });
     g += `<text x="${(l + W - r) / 2}" y="${H - 3}" text-anchor="middle" fill="#475569">x (ft)</text><text x="12" y="${(t + H - b) / 2}" transform="rotate(-90 12 ${(t + H - b) / 2})" text-anchor="middle" fill="#475569">${esc(o.unit)}</text></svg>`;
     const leg = series.map((s, k) => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke="${s.c || COL[k % COL.length]}" stroke-width="2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/></svg>${window.SBDSub.html(s.name)}</span>`).join('');
-    return `<figure style="margin:6px 0"><figcaption class="note" style="font-weight:600">${esc(o.title)}</figcaption>${g}<div class="note">${leg}</div></figure>`;
+    return `<figure style="margin:6px 0"><figcaption class="note" style="font-weight:600">${esc(o.title)}</figcaption>${o.incl || ''}${g}<div class="note">${leg}</div></figure>`;
   }
 
   /* ---------- results ---------- */
@@ -195,7 +196,8 @@
     { key: 'seq', title: 'Deck placement sequence', ref: A + '6.10.3.4.1', ids: /^an\.seq\./ },
     { key: 'cl', title: 'Construction live load and finishing machine', ref: A + '3.4.2.1', ids: /^an\.(CL|fm)\./ }] };
   const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
-  function resultsHtml(R) {
+  function resultsHtml(R, Q) {
+    const IN = k => (Q ? inclHtml(incl(k, Q), k) : '');   // INCL: the "Includes:" line of item k
     if (R.errors && R.errors.length) return `<div class="alert err"><b>Analysis input errors.</b><ul>${R.errors.map(e => `<li>${esc(e.msg || e)}</li>`).join('')}</ul></div>`;
     const x = R.x, N = x.length, s = R.st, ll = R.ll, ft = R.fat, sup = R.sup, Vr = o => x.map((_, i) => i === N - 1 ? o.VL[i] : o.VR[i]), Vx = (o, k) => x.map((_, i) => i === N - 1 ? o['VL' + k][i] : o['VR' + k][i]);
     let h = '';
@@ -205,15 +207,15 @@
     if (R.seq) Mser.push({ name: 'M_DCc (pour sequence)', y: R.seq.MDCc, c: '#7C3AED', dash: '2 2' });
     const Vser = [{ name: 'DC1', y: Vr(s.DC1) }, { name: 'DC2', y: Vr(s.DC2) }, { name: 'DW', y: Vr(s.DW) }];
     if (ll) Vser.push({ name: 'LL+IM max', y: Vx(ll, 'pos'), c: '#DC2626' }, { name: 'LL+IM min', y: Vx(ll, 'neg'), c: '#DC2626', dash: '4 3' });
-    h += '<div id="gfx_an"></div>';   // graphic (ui/gfxa.js)
-    h += card('Diagrams', `${chart(x, Mser, { title: 'Moments (unfactored, per girder; LL+IM with g)', unit: 'kip-ft', sup })}${chart(x, Vser, { title: 'Shears (V = sum of forces to the left, up +)', unit: 'kip', sup })}
+    h += IN('gfx') + '<div id="gfx_an"></div>';   // graphic (ui/gfxa.js); INCL: its "Includes:" line above it
+    h += card('Diagrams', `${chart(x, Mser, { title: 'Moments (unfactored, per girder; LL+IM with g)', unit: 'kip-ft', sup, incl: IN('M') })}${chart(x, Vser, { title: 'Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)', unit: 'kip', sup, incl: IN('V') })}
       <p class="note">Stations: GirderDetail's grid, ${N} points. ${R.cont ? 'Continuous' : 'Simple spans'}; ${R.crack.length ? `cracked zones ${R.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} ${wk('an.crack')}` : 'no cracked zones'}. Engine: shared beam elements (stiffness method), loads applied exactly.</p>`, 'an-diag');
     // SBFD (2026-11-19): the factored diagrams, the check modules' own demands (ui/factored.js; display only)
-    h += card('Factored diagrams', !window.SBDFactoredUI ? '<p class="note">ui/factored.js is not loaded.</p>' : fac && facKey === resKey ? window.SBDFactoredUI.card(fac, { view: facView, chart })
+    h += card('Factored diagrams', !window.SBDFactoredUI ? '<p class="note">ui/factored.js is not loaded.</p>' : fac && facKey === resKey ? window.SBDFactoredUI.card(fac, { view: facView, chart, incl: k => (Q ? inclHtml(incl(k, Q, fac), k) : '') })
       : '<p class="note">Calculating the factored diagrams (the Flexure, Shear &amp; stiffeners and Constructibility demands of this analysis)…</p>', 'an-fac');
     // reactions
     const rr = (k, o) => o.R[k];
-    h += card('Reactions (unfactored, kip)', `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Support</th><th>DC1</th><th>DC2</th><th>DW</th><th>Constr. LL</th>${ll ? '<th>LL+IM max</th><th>LL+IM min</th>' : ''}</tr></thead><tbody>
+    h += card('Reactions (unfactored, kip)', `${IN('R')}<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Support</th><th>DC1</th><th>DC2</th><th>DW</th><th>Constr. LL</th>${ll ? '<th>LL+IM max</th><th>LL+IM min</th>' : ''}</tr></thead><tbody>
       ${sup.map((v, k) => `<tr><td class="lft">${k === 0 ? 'Abut. 1' : k === sup.length - 1 ? 'Abut. 2' : 'Pier ' + k} (x = ${f(v, 1)})</td><td>${f(rr(k, s.DC1), 2)}</td><td>${f(rr(k, s.DC2), 2)}</td><td>${f(rr(k, s.DW), 2)}</td><td>${f(rr(k, s.CL), 2)}</td>
         ${ll ? `<td>${f(R.llR[k].max, 2)} ${wk('an.R.LL.' + k)}${R.llR[k].two ? ' *' : ''}</td><td>${f(R.llR[k].min, 2)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       <p class="note">${ll ? '* 90 % of two design trucks + lane governs (3.6.1.3.1; on simple spans the summed pier reaction, engineer\'s decision 2026-10-29). ' : ''}Statics: ${['DC1steel', 'DC1wet', 'DC2', 'DW', 'CL'].map(k => wk('an.eq.' + k, k)).join(', ')}.</p>`);
@@ -230,7 +232,7 @@
     const unit = { M: 'kip-ft', V: 'kip (just right of the station; at a support also just left, below; at the end just left)' }[view];
     const supSet = new Set(R.supIdx.slice(1, -1));
     h += card('Station table', `<div class="fRow"><label for="an_view">Show</label><select id="an_view"><option value="M"${view === 'M' ? ' selected' : ''}>Moments</option><option value="V"${view === 'V' ? ' selected' : ''}>Shears</option></select><span class="unit">${unit}</span></div>
-      <div class="tscroll" style="max-height:420px;overflow-y:auto"><table class="tbl"><thead><tr><th>x (ft)</th>${cols.map(c => `<th>${window.SBDSub.html(c[0])}</th>`).join('')}</tr></thead><tbody>
+      ${IN(view === 'V' ? 'st.V' : 'st.M')}<div class="tscroll" style="max-height:420px;overflow-y:auto"><table class="tbl"><thead><tr><th>x (ft)</th>${cols.map(c => `<th>${window.SBDSub.html(c[0])}</th>`).join('')}</tr></thead><tbody>
       ${x.map((v, i) => `<tr${R.region[i] >= 1 ? ' style="background:#F8FAFC"' : ''}><td>${f(v, 2)}</td>${cols.map(c => `<td>${f(c[1][i], c[2] || 1)}</td>`).join('')}</tr>${view === 'V' && supSet.has(i) ? `<tr><td>${f(v, 2)} left</td>${[['V', s.DC1.VL], ['', s.DC2.VL], ['', s.DW.VL], ...(ll ? [['', ll.VLpos], ['', ll.VLneg], ['', ft.VLpos], ['', ft.VLneg]] : []), ['', s.CL.VL]].map(c => `<td>${f(c[1][i], 1)}</td>`).join('')}</tr>` : ''}`).join('')}
       </tbody></table></div><p class="note">Shaded rows: pier regions (negative permanent-load moment), where the pier g<sub>M</sub> and the 90 % two-truck case apply (3.6.1.3.1). Each key value is worked in the steps below. Dead-load deflections at every station: <a href="#" data-gotab="defl">Deflection tab</a>.</p>`);
     h += card('Worked steps', `<p class="note">AASHTO LRFD 10th Ed. (2024). Moments and shears are stiffness-method results of the shared beam engine on the stiffness of each stage; their checks are the statics steps and, for LL+IM, the per-lane envelope × g. The live-load deflection and camber steps are on the <a href="#" data-gotab="defl">Deflection tab</a>.</p>${ST().groupsHTML(groups('x', R.steps.filter(q => !/^an\.(defl\.|camber)/.test(q.id))), { open: OPEN, item: q => `<li id="st-${esc(q.id)}"${q.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(q.label)}${q.ref ? `<span class="ref">${esc(q.ref)}</span>` : ''}</div><div>${ST().line(q, true)}</div>${q.note ? `<div class="nt">${window.SBDSub.html(q.note)}</div>` : ''}</li>` })}`);
@@ -252,10 +254,106 @@
     /* SBNG (2026-11-24; display only): a step that a FAIL item links to (q.step) red "NG", a WARNING item's amber "Warning" (ui/sub.js mark); a NOTE is not marked */
     const MK = window.SBDSub.stepSt(AP.items.map(q => ({ step: q.step, st: q.level === 'fail' ? 'fail' : q.level === 'warn' ? 'warn' : '' })));
     const st = { fail: 'FAIL', warn: 'WARNING', note: 'NOTE', ok: 'OK' }, li = t => { const k = window.SBDSub.mark(t, MK); return `<li id="st-${esc(t.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(t.label)}${t.ref ? `<span class="ref">${esc(t.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(t, true)}</div>${t.note ? `<div class="nt">${window.SBDSub.html(t.note)}</div>` : ''}</li>` };
-    return card('Applicability of the line-girder analysis (SA4)', `<p class="note">This tab is a line-girder analysis with the approximate distribution factors of 4.6.2.2. Each item: its limit and result; FAIL counts in the Summary verdict, WARNING and NOTE do not.</p>
+    return card('Applicability of the line-girder analysis (SA4)', `${inclHtml(incl('ap', null), 'ap')}<p class="note">This tab is a line-girder analysis with the approximate distribution factors of 4.6.2.2. Each item: its limit and result; FAIL counts in the Summary verdict, WARNING and NOTE do not.</p>
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Item</th><th class="lft">This bridge</th><th class="lft">Result</th><th>Status</th></tr></thead><tbody>${AP.items.map(q => `<tr><td class="lft">${esc(q.title)}</td><td class="lft">${esc(q.val)}${q.step ? ' ' + wk(q.step) : ''}</td><td class="lft">${esc(q.msg)}</td><td class="${q.level === 'fail' ? 'fx-hi' : ''}">${st[q.level]}</td></tr>`).join('')}</tbody></table></div>
       <ol class="steps">${AP.steps.map(li).join('')}</ol>`, 'an-ap');
   }
+  /* ---------- INCL (2026-12-01; engineer, 2026-12-01: "the analysis tab ... should clearly show what factors are being included in each table
+     and graph. Lldf, impact, owner specific, multiple presence, etc."; display only). The one-line "Includes:" caption under the title of each
+     table and graph of this tab and of the Report's Analysis section, built from the live values of the analysis (R: its distribution factors
+     R.df and R.ll.gM, its settings IM, its pedestrian load R.pl, its RIDOT two cases R.cases where the engine has them), the loads module (the
+     method of this girder's factors, the skew factors in them) and the owner load rules (η, m). Nothing is calculated: every value is read.
+     inclCtx(P, gi, R, mod) -> Q (mod: the loads module result { R: { regions }, j }, or null); incl(key, Q, F) -> parts, an array of text (HTML
+     with <sub>) and links { t, pre, post, tab | goto | sbset | step (a step of this tab), rk (the Report's step key), sec (the Report section rk
+     is in), rt (the Report's label; '' = screen only) }; inclHtml(parts, key) -> the tab's <p class="note an-incl">; inclRep(parts, on) -> the
+     Report's text ([[key]]: "see §x.y"; on(sec): that section is in the Report). Keys: used.loads, used.df, ap, gfx, M, V, R, st.M, st.V, and
+     the factored diagrams fac.strI, fac.sv, fac.V, fac.fatM, fac.fatV, fac.cn, fac.R (ui/factored.js). */
+  const n4 = v => (isFinite(v) ? f(v, 4) : '—'), n2 = v => (isFinite(v) ? f(v, 2) : '—'), n3 = v => (isFinite(v) ? f(v, 3) : '—');
+  function inclCtx(P, gi, R, mod) {
+    const g = P.girders[gi], nb = P.xs ? Math.round(+P.xs.nb) || 0 : 0, j = R && R.line != null ? R.line : AN().lineOf(P, g), own = P.ownerRules || {};
+    const lf = window.SBDOwners ? window.SBDOwners.loadFactors(own.owner, own.eta, nb) : { o: 'AASHTO', eta: 1, etaN: 1, m: 1, cite: {} };
+    const regs = mod && mod.R && mod.R.regions ? mod.R.regions : null, DF = R.df, fromMod = !!(regs && /^loads module/.test(DF.src || '')) && !DF.pulled;
+    return { P, g, gi, R, nb, j, G: `G${j + 1}`, ext: nb > 1 && (j === 0 || j === nb - 1), lf, regs, DF, fromMod, S: R.settings, LD: R.loads, gl: g.label || g.id };
+  }
+  const SY = { gM: 'g<sub>M</sub>', gV: 'g<sub>V</sub>', fatM: 'g<sub>fat,M</sub>', fatV: 'g<sub>fat,V</sub>', gDef: 'g<sub>Δ</sub>' };
+  const pgOf = Q => `per girder ${esc(Q.gl)} (line ${Q.G}${Q.nb > 1 ? `, ${Q.ext ? 'exterior' : 'interior'}` : ''})`;
+  /* the factor k of this girder as the analysis uses it: values by span (g_M: and the pier regions), method, multiple presence, skew, where worked */
+  function dfParts(Q, k) {
+    const DF = Q.DF, v = DF.spans.map(s => s[k]), same = v.every(x => Math.abs(x - v[0]) < 5e-5), out = [];
+    const pier = k === 'gM' && DF.piers.length ? DF.piers.map(p => p.gM) : [];
+    out.push(`${SY[k]} = ${same ? n4(v[0]) : v.map(n4).join(' / ') + ` (spans 1–${v.length})`}${pier.length ? `, ${pier.every(x => Math.abs(x - pier[0]) < 5e-5) ? n4(pier[0]) : pier.map(n4).join(' / ')} in the pier regions` : ''}`);
+    const r0 = Q.regs ? Q.regs.find(r => r.id === 's0') : null, m0 = r0 && r0.members ? r0.members[Q.j] : null;
+    out.push(k === 'gDef' ? `: all lanes loaded, all girders equal, m N<sub>L</sub>/N<sub>b</sub>${DF.spans[0].dP ? ` = ${n2(DF.spans[0].dP.m)}(${DF.spans[0].dP.NL})/${DF.spans[0].dP.Nb}` : ''} (multiple presence in it)`
+      : k === 'fatM' || k === 'fatV' ? ': one lane, multiple presence 1.20 removed (÷ 1.2, 3.6.1.4.3b)'
+      : `: lanes per girder${Q.fromMod && m0 && m0.method ? `, ${esc(m0.method)}` : ''}, multiple presence in g (Table 3.6.1.1.2-1)`);
+    if (Q.fromMod && r0 && r0.sk && r0.sk.active) {
+      if (k === 'gM' && r0.sk.scfM < 1) out.push(`, skew reduction r<sub>M</sub> = ${n4(r0.sk.scfM)} in it (span 1)`);
+      if ((k === 'gV' && m0 && m0.rVg > 1) || (k === 'fatV' && m0 && m0.rV > 1)) out.push(`, skew correction r<sub>V</sub> = ${n4(k === 'gV' ? m0.rVg : m0.rV)} in it (span 1)${Q.R.skV ? ', tapered to 1.0 at mid-span' : ''}`);
+    } else if (Q.fromMod && k !== 'gDef') out.push(', no skew factor');
+    out.push(Q.fromMod ? { t: 'Loads &amp; LLDF', pre: ' (', post: ')', tab: 'loads', title: `Loads & LLDF tab, girder ${Q.G}, step df.s0.${Q.G}.${k}`, rk: k === 'gDef' ? 'df.s0.gDef' : `df.s0.${Q.G}.${k}`, sec: 'loads', rt: '' }
+      : { t: `${esc(DF.src)}, Loads input tab`, pre: ' (', post: ')', goto: 'loads', rtab: 'loads' });
+    return out;
+  }
+  const imParts = (Q, fat) => [`IM ${f(fat ? Q.S.imf : Q.S.im, 0)} % on the ${fat ? 'fatigue truck' : 'truck and tandem only, not the lane'} (Table 3.6.2.1-1`, { t: 'setting', pre: '; ', sbset: 'anl', title: 'Settings › Analysis and limit states', rk: fat ? null : 'an.M.LL.s1', sec: 'an', rt: '' }, ')'];
+  const hl93 = Q => `HL-93 per lane: truck (rear axles 14–30 ft) or tandem, + lane 0.64 klf${Q.R.cont ? '; also 90 % of two trucks + lane in the pier regions and at interior supports (3.6.1.3.1)' : Q.R.sup && Q.R.sup.length > 2 ? '; also 90 % of two trucks + lane at interior supports (3.6.1.3.1)' : ''}`;
+  const ownLk = (Q, w) => ({ t: w === 'm' ? 'm' : 'η', pre: ', ', sbset: 'own', title: 'Settings › Owner and load modifiers; worked on the Flexure tab, steps own.eta, own.m', rk: w === 'm' ? 'own.m' : 'own.eta', sec: 'proj', rt: '' });
+  const mParts = (Q, what) => Q.lf.m !== 1 ? [`; owner m = ${n2(Q.lf.m)} (${esc(Q.lf.cite && Q.lf.cite.m || Q.lf.o)}) ${what}`, ownLk(Q, 'm')] : [];
+  const etaParts = Q => [`η = ${n3(Q.lf.eta)} on the maximum factors, ${n3(Q.lf.etaN)} on the minimum (${esc(Q.lf.o || 'AASHTO')}`, ownLk(Q, 'eta'), ')'];
+  const plParts = (Q, inLL, k1) => { const w = Q.R.pl ? Q.R.pl.w : 0;
+    if (!(w > 0)) return ['; no pedestrian load on this girder'];
+    return inLL ? [`; pedestrian load w<sub>PL</sub> = ${n4(w)} klf added with ${k1} (no g, no IM, no m)`]
+      : [`; pedestrian load w<sub>PL</sub> = ${n4(w)} klf NOT included (no g, no IM; added to LL+IM in the checks`, { t: '§', pre: ' ', step: 'an.M.PL.s1', rk: 'an.M.PL.s1', sec: 'an' }, ')']; };
+  const casesParts = Q => { const C = Q.R.cases; if (!C || !C.c || !C.n2) return [];
+    return [`; RIDOT two live-load cases (BDM 3.4.1.1.1): the case with the larger factored live load at each station (case 2, curb to curb with the pedestrian load, at ${C.n2.Mpos} of ${C.N} stations for M+, ${C.n2.Mneg} for M−, ${C.n2.VRpos} for V+), with its own g and w<sub>PL</sub>${C.dfs && C.dfs[1] && C.dfs[1].spans[0] ? ` (case 2, span 1: g<sub>M</sub> = ${n4(C.dfs[1].spans[0].gM)}, g<sub>V</sub> = ${n4(C.dfs[1].spans[0].gV)}${C.PL && C.PL[1] > 0 ? `, w<sub>PL</sub> = ${n4(C.PL[1])} klf` : ''}; case 1: no pedestrian load)` : ''}`, { t: '§', pre: ' ', step: 'an.case.g', rk: 'an.case.g', sec: 'an' }]; };
+  const unf = Q => `unfactored (no γ, no η${Q.lf.m !== 1 ? ', no m' : ''})`;
+  function incl(key, Q, F) {
+    const R = Q && Q.R, LD = Q && Q.LD, P = Q && Q.P, pg = Q ? pgOf(Q) : '';
+    const util = () => (LD.UT > 0 || LD.UF > 0) ? `; utilities ${LD.UT > 0 ? `UT ${n4(LD.UT)}` : ''}${LD.UT > 0 && LD.UF > 0 ? ', ' : ''}${LD.UF > 0 ? `UF ${n4(LD.UF)}` : ''} klf on the steel section not plotted (in the checks)` : '';
+    const ll = k => [`LL+IM on n = ${SY[k]} × ${hl93(Q)}; `, ...imParts(Q), '; ', ...dfParts(Q, k), ...casesParts(Q)];
+    const fat = k => ['fatigue truck per lane (one truck, rear axles 30 ft, no lane), ', ...imParts(Q, true), ', × ', ...dfParts(Q, k)];
+    const fm = () => (P.analysis || {}).fm && +P.analysis.fm.P > 0 ? ' with the finishing machine' : '';
+    const G = F && F.M ? F.M.G : null, V = F && F.V ? F.V.G : null, C = F && F.C ? F.C.G : null, lf = Q ? Q.lf : null;
+    const pl13 = () => R.pl && R.pl.w > 0 ? [`; pedestrian load w<sub>PL</sub> = ${n4(R.pl.w)} klf added with 1.30 (no m)`] : ['; no pedestrian load on this girder'];
+    switch (key) {
+      case 'used.loads': return [`${pg}, unfactored line loads (klf): DC1 wet deck and girder steel on the steel section (noncomposite); DC2, DW on 3n (long-term composite)${LD.UT > 0 || LD.UF > 0 ? '; UT, UF on the steel section' : ''}${LD.PL > 0 ? '; PL this girder\'s share of the pedestrian load (no g, no IM)' : ''}; construction live load on the steel section (deck placement only). No g, no IM, no γ, no η.`];
+      case 'used.df': return [`${pg}, lanes per girder, ${esc(Q.DF.src)}: g<sub>M</sub>, g<sub>V</sub> with multiple presence (Table 3.6.1.1.2-1)${Q.fromMod && Q.regs && Q.regs[0].members[Q.j] ? `, ${esc(Q.regs[0].members[Q.j].method)}` : ''}; g fatigue one lane, 1.20 removed (3.6.1.4.3b); g deflection all lanes, all girders equal (2.5.2.6.2)${Q.fromMod && Q.regs[0].sk && Q.regs[0].sk.active ? '; skew factors in them (4.6.2.2.2e, 4.6.2.2.3c)' : '; no skew factor'}${R.skV ? '; shear skew correction tapered along the girder' : ''}. No IM, no γ, no m`,
+        Q.fromMod ? { t: 'Loads &amp; LLDF', pre: ' (', post: ')', tab: 'loads', rk: `df.s0.${Q.G}.gM`, sec: 'loads', rt: '' } : { t: 'Loads input tab', pre: ' (', post: ')', goto: 'loads', rtab: 'loads' }, '.'];
+      case 'ap': return ['the bridge geometry only (spans, skews, curvature, girders); no load, no distribution factor, no load factor.'];
+      case 'gfx': return [`${pg}, ${unf(Q)}. Moments: DC1, DC2, DW, and LL+IM = `, ...dfParts(Q, 'gM').slice(0, 1), ` × HL-93 per lane (IM ${f(Q.S.im, 0)} % on the truck and tandem only), as the Moments diagram. Dead-load deflection: steel + cross-frames and the wet deck on the steel section, DC2 + DW on 3n; no live load.`];
+      case 'M': case 'V': return [`${pg}, ${unf(Q)}. DC1 (steel + cross-frames, then the wet deck) on the steel section; DC2, DW on 3n${R.crack.length ? ' (cracked zones as below)' : ''}; `, ...ll(key === 'M' ? 'gM' : 'gV'), ...mParts(Q, 'not included'), ...plParts(Q, false), util(), '.'];
+      case 'R': return [`${pg}, ${unf(Q)}. DC1, DC2, DW, construction live load${fm()}: statics; LL+IM = HL-93 reaction envelope per lane × the larger g<sub>V</sub> of the adjacent spans (support value, no taper); ${hl93(Q)}; `, ...imParts(Q), '; ', ...dfParts(Q, 'gV'), ...casesParts(Q), ...mParts(Q, 'not included'), ...plParts(Q, false), '.'];
+      case 'st.M': return [`${pg}, ${unf(Q)}. M<sub>DC1</sub> (steel, wet, total) on the steel section; M<sub>DC2</sub>, M<sub>DW</sub> on 3n; M<sub>LL+IM</sub> = g<sub>M</sub> (the g<sub>M</sub> column) × HL-93 per lane, `, ...imParts(Q), '; ', ...dfParts(Q, 'gM'), ...casesParts(Q), `; M<sub>FAT</sub> = fatigue truck, IM ${f(Q.S.imf, 0)} %, × g<sub>fat,M</sub> (one lane, 1.20 removed), γ<sub>fat</sub> not applied; M<sub>CL</sub> construction live load${fm()}${R.seq ? '; M<sub>DCc</sub> deck placement sequence (noncomposite)' : ''}`, ...mParts(Q, 'not included'), ...plParts(Q, false), '.'];
+      case 'st.V': return [`${pg}, ${unf(Q)}. V<sub>DC1</sub>, V<sub>DC2</sub>, V<sub>DW</sub>; V<sub>LL+IM</sub> = g<sub>V</sub> × HL-93 per lane, `, ...imParts(Q), '; ', ...dfParts(Q, 'gV'), ...casesParts(Q), `; V<sub>FAT</sub> = fatigue truck, IM ${f(Q.S.imf, 0)} %, × g<sub>fat,V</sub> (one lane, 1.20 removed), γ<sub>fat</sub> not applied; V<sub>CL</sub> construction live load${fm()}`, ...mParts(Q, 'not included'), ...plParts(Q, false), '.'];
+      case 'fac.strI': return G ? [`${pg}, Strength I: γ<sub>p,DC</sub> ${n3(G.dc)} / ${n3(G.dcMin)}, γ<sub>p,DW</sub> ${n3(G.dw)} / ${n3(G.dwMin)} (max / min by the sign of each load, Table 3.4.1-2), γ<sub>LL</sub> ${n3(G.ll)} = 1.75ηm on LL+IM; `, ...etaParts(Q), `; m = ${n2(lf.m)}${lf.m !== 1 ? ' on LL+IM only' : ''}; LL+IM = g<sub>M</sub> × HL-93, `, ...imParts(Q), '; ', ...dfParts(Q, 'gM'), ...casesParts(Q), ...plParts(Q, true, 'γ<sub>LL</sub>/m'), (LD.UT > 0 || LD.UF > 0) ? '; UT with the DW factors, UF with γ<sub>p,DC</sub> or 0' : '', '.'] : [];
+      case 'fac.sv': return G ? [`${pg}, Service II: 1.00 (DC1 + DC2 + DW${LD.UT > 0 || LD.UF > 0 ? ' + UT + UF' : ''}) + ${n3(G.sll)} (1.30m) LL+IM; no η; LL+IM = g<sub>M</sub> × HL-93, `, ...imParts(Q), '; ', ...dfParts(Q, 'gM'), ...casesParts(Q), ...pl13(), '.'] : [];
+      case 'fac.V': return V ? [`${pg}, Strength I, magnitudes with the maximum factors: γ<sub>DC</sub> ${n3(V.dc)}, γ<sub>DW</sub> ${n3(V.dw)}, γ<sub>LL</sub> ${n3(V.ll)} = 1.75ηm on LL+IM; `, ...etaParts(Q), '; LL+IM = g<sub>V</sub> × HL-93, ', ...imParts(Q), '; ', ...dfParts(Q, 'gV'), ...casesParts(Q), ...plParts(Q, true, 'γ<sub>LL</sub>/m'), '.'] : [];
+      case 'fac.fatM': return F && F.M ? [`${pg}, Fatigue I: γ ${n2(F.M.gfat)} × `, ...fat('fatM'), '; no η, no m, no pedestrian load.'] : [];
+      case 'fac.fatV': return F && F.V ? [`${pg}, Fatigue I: γ ${n2(F.V.G.fat)} × `, ...fat('fatV'), '; special fatigue V<sub>u</sub> = V<sub>DC1</sub> + V<sub>DC2</sub> + V<sub>DW</sub> (unfactored) + γV<sub>FAT</sub> (6.10.5.3); no η, no m, no pedestrian load.'] : [];
+      case 'fac.cn': return C ? [`${pg}, deck placement, steel (noncomposite) section: γ<sub>DC</sub> ${n3(C.cdc)}, γ<sub>CL</sub> ${n3(C.ccl)} (1.25, 1.50${C.eta && C.eta !== 1 ? ` × owner η ${n3(C.eta)}` : ''}; no m) on ${R.seq ? 'M<sub>DCc</sub> (deck placement sequence)' : 'M<sub>DC1</sub> (deck at once)'} and the construction live load${fm()}; no DC2, DW, LL+IM or PL.`] : [];
+      case 'fac.R': return G ? [`${pg}, from the unfactored reactions: Strength I γ<sub>p,DC</sub> ${n3(G.dc)} / ${n3(G.dcMin)} on DC1 + DC2 by the sign of their sum, γ<sub>p,DW</sub> ${n3(G.dw)} / ${n3(G.dwMin)}, γ<sub>LL</sub> ${n3(G.ll)} = 1.75ηm on LL+IM (`, ...etaParts(Q), `); Service II 1.00 + ${n3(G.sll)} (1.30m) LL+IM; LL+IM = HL-93 reaction per lane × the larger g<sub>V</sub> of the adjacent spans, `, ...imParts(Q), ...(R.pl && R.pl.w > 0 ? [`; pedestrian load w<sub>PL</sub> = ${n4(R.pl.w)} klf added (γ<sub>LL</sub>/m)`] : []), '.'] : [];
+      default: return [];
+    }
+  }
+  function inclHtml(parts, key) {
+    if (!parts || !parts.length) return '';
+    const a = p => { if (typeof p === 'string') return p;
+      const ti = p.title ? ` title="${esc(p.title)}"` : '', L = p.step ? wk(p.step, p.t) : p.tab ? `<a href="#" data-gotab="${p.tab}"${ti}>${p.t}</a>`
+        : p.sbset ? `<a href="#" data-goto="loads" data-sbset="${p.sbset}"${ti}>${p.t}</a>` : p.goto ? `<a href="#" data-goto="${p.goto}">${p.t}</a>` : p.t;
+      return (p.pre || '') + L + (p.post || ''); };
+    return `<p class="note an-incl" data-incl="${key}"><b>Includes:</b> ${parts.map(a).join('')}</p>`;
+  }
+  const plainTxt = h => String(h || '').replace(/<sub>(.*?)<\/sub>/g, (m, a) => `$_{${a.replace(/<[^>]+>/g, '')}}$`).replace(/<sup>(.*?)<\/sup>/g, (m, a) => `$^{${a.replace(/<[^>]+>/g, '')}}$`).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  /* the Report's text: a link to a step of a section in this report reads "see §x.y" (shared/report.js [[key]]); else the link's label (an in-app
+     link to its tab where it has one: [[tab:…]]); a label meant for the screen only (rt '') is dropped, with its pre / post */
+  function inclRep(parts, on) {
+    if (!parts || !parts.length) return '';
+    const r = p => { if (typeof p === 'string') return plainTxt(p);
+      const lab = p.rt != null ? p.rt : p.t === '§' ? '' : plainTxt(p.t), tb = p.tab || p.rtab;
+      const s = p.rk && (!on || on(p.sec)) ? (lab ? `${lab}, see [[${p.rk}]]` : p.t === '§' ? `[[${p.rk}]]` : `see [[${p.rk}]]`) : lab && tb ? `[[tab:${tb}|${lab}]]` : lab;
+      return s ? (p.pre || '') + s + (p.post || '') : ''; };
+    return 'Includes: ' + parts.map(r).join('');
+  }
+
   function draw(el, ctx) {
     const P = ctx.P, gi = Math.min(ctx.gi, P.girders.length - 1), key = keyOf(P, gi), stale = !res || resKey !== key;
     let h = `<div class="alert stale"${stale && !busy ? '' : ' hidden'}><span>${res ? 'Analysis results are out of date: inputs changed.' : 'The analysis has not been run.'} Live load takes a few seconds.</span><button type="button" class="primary" id="anCalc">Run analysis</button></div>`;
@@ -263,9 +361,10 @@
     h += `<p class="note">Girder <b>${esc(P.girders[gi].label || P.girders[gi].id)}</b> (choose the girder on the Girders &amp; plates tab). Unfactored effects per girder: DC1 (steel, then the wet deck) on the steel section, DC2 and DW on 3n, LL+IM on n (AASHTO LRFD 10th Ed. 4.6.2, 6.10.1.1.1, 6.10.1.5).</p>`;
     let AP = null; try { AP = AN().applicability(P); } catch (e) { AP = null; }   // SA4 (2026-11-19): banner at the top, worked card below
     h = h.replace(/^/, apBanner(AP, id => wk(id)));
-    h += usedHtml(P, gi);
+    const C = ctxOf(P, gi);
+    h += usedHtml(P, gi, C);
     h += apCard(AP);
-    if (res && !stale) h += resultsHtml(res);
+    if (res && !stale) h += resultsHtml(res, res.errors && res.errors.length ? null : inclCtx(P, gi, res, C.mod));   // INCL: the live values of this analysis
     el.innerHTML = h;
     ST().wire(el, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });
     { const sl = el.querySelector('#gfx_an'); if (sl && res && !stale && window.SBDGfxA) window.SBDGfxA.analysis(sl, { P, gi, R: res }); }
@@ -287,5 +386,5 @@
     const why = o.auto ? (an ? (rd.ok ? 'the default: the project is complete' : `the project is not complete: ${rd.why.map(esc).join(' ')}`) : o.src === 'example' && !rd.ok ? `the default while the project is not complete: ${rd.why.map(esc).join(' ')}` : 'the default') : 'as chosen below';
     return `<div class="srcBar${an && !rd.ok ? ' warn' : o.src === 'example' || o.src === 'custom' ? ' ex' : ''}" role="status"><span>Demands:</span> <b>${what}</b> <span class="srcWhy">(${why})</span></div>`;
   }
-  window.SBDAnalysisUI = { apBanner, apCard, draw, srcBar, TOPICS, groups, inputs, onInputChange, chart };   // chart: also the Deflection tab's diagram (DEFL)
+  window.SBDAnalysisUI = { apBanner, apCard, draw, srcBar, TOPICS, groups, inputs, onInputChange, chart, inclCtx, incl, inclHtml, inclRep };   // incl*: INCL (2026-12-01)   // chart: also the Deflection tab's diagram (DEFL)
 })();

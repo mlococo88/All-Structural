@@ -3,7 +3,7 @@
 // where the ductility check GS5 (D_p ≤ 0.42D_t, Eq. 6.10.7.3-1) governs, the Flexure tab selects the location where the moment check GS6
 // is largest (before: the first station of the span, x = 0.01 ft, M_u = 2.5 kip-ft). Made-up bridge: the built-in example with its
 // positive-moment segments given a 42 in web and a 22 × 3 in bottom flange (compact, ductility NG at every positive-moment location).
-//   1. Flexure tab: the governing row and the selected location are x = 317.00 ft (GS5, ratio 1.052); its checks list GS5 NG and GS6 with
+//   1. Flexure tab: the governing row and the selected location are x = 317.00 ft (GS5, ratio 1.091; D_t without the haunch, DUCT-Q2); its checks list GS5 NG and GS6 with
 //      M_u = 5182.88 kip-ft; M_u / M_s reads 5182.9; the worked steps hold fx.duct.ok (NG), fx.Mn0 and fx.mn.ok;
 //   2. Summary tab: the Flexure, Strength I cell links to x = 317.00 ft. 0 console errors, 0 KaTeX errors.
 //   node tests/smoke/steel-bridge-duct-gov.mjs [--shots <dir>]
@@ -35,11 +35,12 @@ try {
     return { gov: gov && gov.textContent, sel: sel && sel.textContent, same: gov === sel, head, ck, kv, duct: li('fx.duct.ok') ? li('fx.duct.ok').className : null, mn0: !!li('fx.Mn0'), mnok: !!li('fx.mn.ok'), mu: li('fx.Mu') ? li('fx.Mu').textContent : '',
       kx: document.querySelectorAll('#out .katex-error').length };
   });
-  assert.ok(F.same, 'the governing row is the selected one'); assert.match(F.gov, /^x = 317\.00 ft/, F.gov); assert.match(F.gov, /GS5 Ductility.*1\.052/);
+  assert.ok(F.same, 'the governing row is the selected one'); assert.match(F.gov, /^x = 317\.00 ft/, F.gov); assert.match(F.gov, /GS5 Ductility.*1\.091/);
   assert.match(F.head, /^x = 317\.00 ft: checks$/);
   const g5 = F.ck.find(c => /^GS5/.test(c[0])), g6 = F.ck.find(c => /^GS6/.test(c[0]));
-  assert.ok(g5 && g5[1] === '24.62 in' && g5[2] === '23.41 in' && g5[3] === '1.052', JSON.stringify(g5));
+  assert.ok(g5 && g5[1] === '24.62 in' && g5[2] === '22.57 in' && g5[3] === '1.091', JSON.stringify(g5));
   assert.ok(g6 && /^5,?182\.88 kip-ft$/.test(g6[1]) && /^11,?671\.95 kip-ft$/.test(g6[2]) && g6[3] === '0.444', JSON.stringify(g6));
+  assert.match(g6[0], /Eq\. 6\.10\.7\.1\.2-2 is calibrated only up to the ductility limit of Art\. 6\.10\.7\.3 \(C6\.10\.7\.1\.2\); ductility is NG, so this M_n is for information\./, 'DUCT-Q1 note on the GS6 row');
   assert.ok(F.kv.some(t => /^Mu \/ Ms ?5,?182\.9 \//.test(t)), JSON.stringify(F.kv));
   assert.match(F.duct || '', /\bng\b/, 'fx.duct.ok marked NG'); assert.ok(F.mn0 && F.mnok, 'the moment check is worked'); assert.match(F.mu, /= 5,?182\.9/);
   assert.equal(F.kx, 0, 'KaTeX errors');

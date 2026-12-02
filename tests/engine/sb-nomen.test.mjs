@@ -31,7 +31,7 @@ test('arts: the article of a ref, the specification name shortened', () => {
   assert.equal(NM.arts('Statics'), 'Statics'); assert.equal(NM.arts(''), ''); assert.equal(NM.arts(null), '');
 });
 
-const P = M.defaultProject(); P.project.name = 'Made-up Creek Bridge';
+const P = M.defaultProject(); P.project.name = 'Made-up Creek Bridge'; delete P.deckDesign; delete P.deck.longBars;   // SBLB (2026-12-01): the built-in project as saved before (its deck reinforcement the former template's 6.60 / 3.20 in^2 per girder), so the pinned values stay those of before
 const B = W.SBDReportData.compute(P, 0, { src: 'analysis' });
 const before = JSON.stringify([B.sec, B.loads.dead, B.shear && B.shear.gov, B.rating && B.rating.gov]);
 const model = RB.model(B, { detail: 'gov', include: { exec: false, basis: false, sum: false, bom: false, sign: false } });

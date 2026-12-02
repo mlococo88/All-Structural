@@ -51,6 +51,12 @@
      SharedDxf.PRINT_NOTE    the note for the tools' UI next to the Print buttons (paper, orientation, margins and scale to choose)
      SharedDxf.str(s)        text as DXF R12 accepts it (degree %%d, diameter %%c, x for ×, CL for ℄, HTML tags removed)
      SharedDxf.frac(v, den), fmtIn(inch), fmtFtIn(inch)   9/16 (nearest 1/16 by default), 1 1/8", 12'-4 1/2" (nearest 1/8 in)
+     SharedDxf.fmtFtIn16(inch)  12'-4 9/16" (nearest 1/16 in; DIM16, 2026-11-30: the Steel Bridge and PS Bridge drawings)
+     SharedDxf.runText(n, d, fmt, o) -> { t, note }  a repeated dimension "n@d", with " = <n x shown d>" and a note giving the total
+                             and the exact space where the shown dimensions do not add up to the total (DIM16)
+     drawing({ prefix, fmt, close })  fmt: the measured-value format (default fmtFtIn); close (DIM16): chainH / chainV write each run as
+                             runText (the total and a 0.7 h note on the side away from the text where the shown dimensions do not add
+                             up); chainH(l, xs, y, yref, o) / chainV(..., o): o.name(a, b, n) the note's name of a run's total (default TOTAL)
      SharedDxf.parse(text)   -> { pairs, sections, tables, blocks, entities } (tests; any DXF this writer makes)
      SharedDxf.validate(text) -> { ok, errors, counts, layers }: structure checks (SECTION/ENDSEC pairs, HEADER $ACADVER, ENTITIES,
                                EOF, numeric group codes, POLYLINE ... SEQEND, every layer, linetype, dimension style and block used
@@ -82,6 +88,24 @@
     const s = inch < 0 ? '-' : ''; const a = Math.round(Math.abs(inch) * 8) / 8; if (a < 12 - 1e-9) return `${s}${frac(a, 8)}"`;
     let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${frac(r, 8)}"`;
   }
+  /* DIM16 (2026-11-30, engineer): feet-inches to the nearest 1/16 in, for the dimensions of the Steel Bridge and PS Bridge drawings
+     (drawing({ fmt: fmtFtIn16 })). As fmtFtIn (under 12 in as inches, 4'-7 3/16"; 11 31/32" carries to 1'-0", 23.97" to 2'-0"), except
+     the 1/16 in and a value that rounds to zero reads 0" (never -0"). fmtFtIn (1/8 in) is unchanged for the other tools. */
+  function fmtFtIn16(inch) {
+    const a = Math.round(Math.abs(inch) * 16) / 16, s = inch < 0 && a > 0 ? '-' : ''; if (a < 12 - 1e-9) return `${s}${frac(a, 16)}"`;
+    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${frac(r, 16)}"`;
+  }
+  /* DIM16: the text of a repeated dimension, n equal spaces making up total (inches; default n d): "n@<d>" with d as fmt shows it (default
+     fmtFtIn16, o.den the fraction it rounds to, default 16). Where n times the shown d does not read as the total (rounding), the text also
+     gives that sum and note flags the difference with the total and the exact space: "10@4'-7 3/16" = 45'-11 7/8"",
+     "(TOTAL 46'-0": SPACING EXACT 4.600 FT)" (o.name in place of TOTAL; the exact space in ft to 3 decimals, under 12 in in inches).
+     Returns { t, note } (note '' where the shown dimensions add up to the total). */
+  function runText(n, d, fmt, o) {
+    o = o || {}; fmt = fmt || fmtFtIn16; const den = o.den || 16, tot = o.total != null ? o.total : n * d, ex = tot / n, t = `${n}@${fmt(d)}`;
+    const sum = fmt(n * Math.round(Math.abs(d) * den) / den * Math.sign(d)), T = fmt(tot);
+    if (sum === T) return { t, note: '' };
+    return { t: `${t} = ${sum}`, note: `(${o.name || 'TOTAL'} ${T}: SPACING EXACT ${Math.abs(ex) >= 12 ? `${(ex / 12).toFixed(3)} FT` : `${ex.toFixed(3)} IN`})` };
+  }
 
   /* the geometry of a linear dimension (GirderDetail DxfW._dimGeo): extension lines, dimension line, 45° ticks and the text, in world
      coordinates. e = { pts: [p1, p2, d1, d2], ang, k, hh, s (text) } */
@@ -99,7 +123,7 @@
 
   function drawing(opt) {
     opt = opt || {};
-    const D = { E: [], L: {}, lt: {}, ds: {}, px: opt.prefix || '', h: 1, k: 1, fmt: opt.fmt || fmtFtIn };
+    const D = { E: [], L: {}, lt: {}, ds: {}, px: opt.prefix || '', h: 1, k: 1, fmt: opt.fmt || fmtFtIn, close: !!opt.close };
     D.layer = (n, color, lt) => { const nm = (D.px + n).toUpperCase(); if (!D.L[nm]) D.L[nm] = { color: color == null ? 7 : color, lt: lt || 'CONTINUOUS' }; return nm; };
     D.ltype = base => { const b = String(base || 'CONTINUOUS').toUpperCase(); if (!BASE_LT[b] || b === 'CONTINUOUS') return 'CONTINUOUS';
       const nm = `${b}_${num(D.k).replace('.', 'P')}`; if (!D.lt[nm]) D.lt[nm] = BASE_LT[b].map(v => v * D.k * 0.4); return nm; };
@@ -122,8 +146,12 @@
     /* runs of equal spacing become one dimension "n@s" (GirderDetail DxfW._runs) */
     const runs = v => { const s = [...new Set(v.map(q => +q.toFixed(4)))].sort((a, b) => a - b), out = []; let i = 0;
       while (i < s.length - 1) { const d = s[i + 1] - s[i]; let j = i + 1; while (j < s.length - 1 && Math.abs((s[j + 1] - s[j]) - d) < 1e-3) j++; out.push([s[i], s[j], j - i, d]); i = j; } return out; };
-    D.chainH = (l, xs, y, yref) => runs(xs).forEach(([a, b, n, d]) => D.dimH(l, a, b, y, yref, n > 1 ? `${n}@${D.fmt(d)}` : ''));
-    D.chainV = (l, ys, x, xref) => runs(ys).forEach(([a, b, n, d]) => D.dimV(l, a, b, x, xref, n > 1 ? `${n}@${D.fmt(d)}` : ''));
+    D.chainH = (l, xs, y, yref, o) => runs(xs).forEach(([a, b, n, d]) => { if (!(D.close && n > 1)) { D.dimH(l, a, b, y, yref, n > 1 ? `${n}@${D.fmt(d)}` : ''); return; }
+      const r = runText(n, d, D.fmt, { total: b - a, name: o && o.name ? o.name(a, b, n) : '' }); D.dimH(l, a, b, y, yref, r.t);
+      if (r.note) D.text(l, (a + b) / 2, y - 1.1 * D.h, 0.7 * D.h, r.note, 1); });   // DIM16: the note under the dimension line
+    D.chainV = (l, ys, x, xref, o) => runs(ys).forEach(([a, b, n, d]) => { if (!(D.close && n > 1)) { D.dimV(l, a, b, x, xref, n > 1 ? `${n}@${D.fmt(d)}` : ''); return; }
+      const r = runText(n, d, D.fmt, { total: b - a, name: o && o.name ? o.name(a, b, n) : '' }); D.dimV(l, a, b, x, xref, r.t);
+      if (r.note) D.text(l, x + 1.1 * D.h, (a + b) / 2, 0.7 * D.h, r.note, 1, 90); });   // DIM16: the note right of the dimension line
     D.bbox = (i0, i1) => bbox(D.E, i0 || 0, i1 == null ? D.E.length : i1);
     D.move = (i0, dx, dy) => { for (let i = i0 || 0; i < D.E.length; i++) D.E[i].pts.forEach(p => { p[0] += dx; p[1] += dy; }); };
     D.toDXF = o => write(D, o || {});
@@ -387,5 +415,5 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
 
-  window.SharedDxf = { drawing, toSVG, sheetSVG, sheetBorder, SHEET_INSET, printSheets, PRINT_NOTE, viewer, str, frac, fmtIn, fmtFtIn, num, dimGeo, bbox, parse, validate, download, ACI };
+  window.SharedDxf = { drawing, toSVG, sheetSVG, sheetBorder, SHEET_INSET, printSheets, PRINT_NOTE, viewer, str, frac, fmtIn, fmtFtIn, fmtFtIn16, runText, num, dimGeo, bbox, parse, validate, download, ACI };
 })();

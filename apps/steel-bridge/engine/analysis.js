@@ -319,7 +319,7 @@
     const own = window.SBDOwners && P.ownerRules ? window.SBDOwners.loadFactors(P.ownerRules.owner, P.ownerRules.eta, (P.xs || {}).nb) : null;
     const h0 = typeof S.haunchInStiffness === 'boolean' ? !S.haunchInStiffness : !!(own && own.h0);   // OWN8: haunch 0 in the composite stiffness
     const MD = window.SBDModel, bOf = (q, j) => (MD && MD.beffOf ? MD.beffOf(P, q, j) : q.beff);   // BEFF (2026-11-25): b_eff of the type on a line (calculated, or the override)
-    const deckS = { ts: d.ts, haunch: h0 ? 0 : d.haunch, beff: bOf(g), rebar: d.rebar };
+    const deckS = { ts: d.ts, haunch: h0 ? 0 : d.haunch, beff: bOf(g), rebar: MD.deckRebar(P) };   // SBLB (2026-12-01): the longitudinal bars, A_r on this b_eff (sections.js rebarIn)
     const segs = g.segments.map(s => { const p = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, st = SEC().steelCore(p);
       const c3 = comp ? SEC().composite(p, deckS, n, 3) : null, cn = comp ? SEC().composite(p, deckS, n, 1) : null, cr = SEC().withRebar(p, deckS);
       const Wr = window.SBDRolled ? window.SBDRolled.plf(s) : null;   // ROLL: the tabulated weight of a rolled segment (lb/ft); a plate segment has no Wr / shape field
@@ -373,6 +373,13 @@
       for (let e = 0; e < N - 1; e++) if (ck[e]) { const l = crack[crack.length - 1]; if (l && Math.abs(l[1] - xs[e]) < 1e-9) l[1] = xs[e + 1]; else crack.push([xs[e], xs[e + 1]]); }
     }
     const sb3 = sbOf(segs, 'I3u', crack), sbN = sbOf(segs, 'Inu', crack);
+    // UWS (engineer decision 2026-12-02): uncoated weathering steel (SBDModel.wsOf, RIDOT BDM 6.2.1): every DEFLECTION (dead-load stages,
+    // camber, LL deflection) on the design (net) plates, less the sacrificial thickness; moments, shears, reactions and the self-weight stay on
+    // the plates as ordered. Off: segsD = segs and the sb*D are the same arrays (nothing recomputed, results bit for bit as before).
+    const WSd = MD && MD.wsOf ? MD.wsOf(P) : null;
+    const secI = (p, dk) => { const st0 = SEC().steelCore(p); return { Is: st0.I, I3u: comp ? SEC().composite(p, dk, n, 3).I : st0.I, Inu: comp ? SEC().composite(p, dk, n, 1).I : st0.I, Icr: comp ? SEC().withRebar(p, dk).I : st0.I }; };
+    const segsD = WSd ? segs.map(q => ({ x0: q.x0, x1: q.x1, ...secI(MD.netPlates(q.p, WSd), deckS) })) : segs;
+    const sbSD = WSd ? sbOf(segsD, 'Is') : sbS, sb3D = WSd ? sbOf(segsD, 'I3u', crack) : sb3, sbND = WSd ? sbOf(segsD, 'Inu', crack) : sbN;
     /* bridgeEI(): N4 (2026-11-23), the bridge's live-load stiffness shared equally (2.5.2.6.2). Each cross-section girder line j takes the
        plate girder of plateOfLine (its segments; b_eff of line j, beffOf; the same deck, n and haunch rule; this girder's cracked zones). Returns null without
        a cross-section, else { nb, E, types: [{ gi, label, lines, sb }], same (every line on this girder: I_avg = I_n), sb: [[x0, x1, I_avg]],
@@ -387,19 +394,19 @@
       const IAt = (sb, x) => { const q = sb.find(r => x >= r[0] - 1e-9 && x <= r[1] + 1e-9); return q ? q[2] : null; };
       const split = new Set([...bk.values()].map(q => q.k).filter((k, i, a) => a.indexOf(k) !== i));   // types on lines of different b_eff
       const types = [...by.entries()].map(([key, lines]) => { const { k, b } = bk.get(key), gg = P.girders[k], own = k === gi && b === deckS.beff;
-        const sg = own ? segs : gg.segments.map(t => { const p = { D: t.D, tw: t.tw, topB: t.topB, topT: t.topT, botB: t.botB, botT: t.botT }, dk = { ...deckS, beff: b }, st0 = SEC().steelCore(p);
+        const sg = own ? segsD : gg.segments.map(t => { const p = MD && MD.netPlates ? MD.netPlates({ D: t.D, tw: t.tw, topB: t.topB, topT: t.topT, botB: t.botB, botT: t.botT }, WSd) : { D: t.D, tw: t.tw, topB: t.topB, topT: t.topT, botB: t.botB, botT: t.botT }, dk = { ...deckS, beff: b }, st0 = SEC().steelCore(p);   // UWS: net plates when on
           return { x0: t.x0, x1: t.x1, Inu: comp ? SEC().composite(p, dk, n, 1).I : st0.I, Icr: comp ? SEC().withRebar(p, dk).I : st0.I }; });
-        return { gi: k, label: (gg.label || gg.id || 'G' + (k + 1)) + (split.has(k) ? ` (b_eff ${(+b).toFixed(1)} in)` : ''), lines, sb: own ? sbN : sbOf(sg, 'Inu', crack) }; });
+        return { gi: k, label: (gg.label || gg.id || 'G' + (k + 1)) + (split.has(k) ? ` (b_eff ${(+b).toFixed(1)} in)` : ''), lines, sb: own ? sbND : sbOf(sg, 'Inu', crack) }; });
       const tOf = []; types.forEach((t, ti) => t.lines.forEach(j => { tOf[j] = ti; }));
-      const same = types.length === 1 && types[0].gi === gi, Iof = (t, x) => { const v = IAt(t.sb, x); return v != null ? v : IAt(sbN, x); };
+      const same = types.length === 1 && types[0].gi === gi, Iof = (t, x) => { const v = IAt(t.sb, x); return v != null ? v : IAt(sbND, x); };
       const at = x => { const xe = Math.min(Math.max(x, 1e-6), Lt - 1e-6), parts = types.map(t => ({ label: t.label, n: t.lines.length, lines: t.lines, I: Iof(t, xe) }));
         let sumI = 0; for (let j = 0; j < nb; j++) sumI += parts[tOf[j]].I;   // line by line (G1 … Gn), so that the sum does not depend on how the lines are grouped in types
-        return { x, nb, E, parts, sumI, Iavg: same ? IAt(sbN, xe) : sumI / nb, Iown: IAt(sbN, xe), same }; };
-      let sb = sbN;
-      if (!same) { const cuts = new Set(); types.forEach(t => t.sb.forEach(r => { cuts.add(+r[0].toFixed(9)); cuts.add(+r[1].toFixed(9)); })); sbN.forEach(r => { cuts.add(+r[0].toFixed(9)); cuts.add(+r[1].toFixed(9)); });
+        return { x, nb, E, parts, sumI, Iavg: same ? IAt(sbND, xe) : sumI / nb, Iown: IAt(sbND, xe), same }; };
+      let sb = sbND;
+      if (!same) { const cuts = new Set(); types.forEach(t => t.sb.forEach(r => { cuts.add(+r[0].toFixed(9)); cuts.add(+r[1].toFixed(9)); })); sbND.forEach(r => { cuts.add(+r[0].toFixed(9)); cuts.add(+r[1].toFixed(9)); });
         const pts = [...cuts].filter(v => v >= -1e-9 && v <= Lt + 1e-9).sort((a, b) => a - b); sb = [];
         for (let i = 0; i < pts.length - 1; i++) if (pts[i + 1] - pts[i] > 1e-9) sb.push([pts[i], pts[i + 1], at((pts[i] + pts[i + 1]) / 2).Iavg]); }
-      return { nb, E, types, same, sb, at };
+      return { nb, E, types, same: same && !WSd, sb, at };   // UWS: on, the LL deflection always takes its own run on the net stiffness
     };
 
     // dead-load stages (staticAnalysis, loads applied exactly)
@@ -411,6 +418,9 @@
     st.CL = SA(sbS, { w: LD.CL });
     if (LD.UT) st.UT = SA(sbS, { w: LD.UT });
     if (LD.UF) st.UF = SA(sbS, { w: LD.UF });
+    if (WSd) { const dOf = (sb, L) => SA(sb, L).defl;   // UWS: each stage's deflection on the net stiffness (M, V, R as ordered)
+      st.DC1steel.defl = dOf(sbSD, { dist: distSteel, P: xfP }); st.DC1wet.defl = dOf(sbSD, wetL); st.DC2.defl = dOf(sb3D, { w: LD.DC2 }); st.DW.defl = dOf(sb3D, { w: LD.DW });
+      st.CL.defl = dOf(sbSD, { w: LD.CL }); if (st.UT) st.UT.defl = dOf(sbSD, { w: LD.UT }); if (st.UF) st.UF.defl = dOf(sbSD, { w: LD.UF }); }
     const sumSt = (a, b) => ({ x: a.x, M: a.M.map((v, i) => v + b.M[i]), VL: a.VL.map((v, i) => v + b.VL[i]), VR: a.VR.map((v, i) => v + b.VR[i]), defl: a.defl.map((v, i) => v + b.defl[i]), R: a.R.map((v, i) => v + b.R[i]) });
     st.DC1 = sumSt(st.DC1steel, st.DC1wet);
     const UTM = st.UT ? st.UT.M : null;
@@ -420,9 +430,9 @@
     for (let k = 1; k < ns && cont; k++) { let l = supIdx[k], r = supIdx[k]; while (l > 0 && Mperm[l - 1] < 0) l--; while (r < N - 1 && Mperm[r + 1] < 0) r++; for (let i = l; i <= r; i++) region[i] = k; }
 
     // camber (dead-load deflection per stage): steel + cross-frames, wet deck (both on I_s), DC2 + DW (I_3n, cracked zones), existing utilities
-    const camberStages = [{ spans, E, sb: sbS, simple: !cont, loads: { dist: distSteel, P: xfP } }, { spans, E, sb: sbS, simple: !cont, loads: wetL },
-      { spans, E, sb: sb3, simple: !cont, loads: { w: LD.DC2 + LD.DW } }];
-    if (LD.UT) camberStages.push({ spans, E, sb: sbS, simple: !cont, loads: { w: LD.UT } });
+    const camberStages = [{ spans, E, sb: sbSD, simple: !cont, loads: { dist: distSteel, P: xfP } }, { spans, E, sb: sbSD, simple: !cont, loads: wetL },   // UWS: sb*D = the net stiffness when on, else sbS, sb3
+      { spans, E, sb: sb3D, simple: !cont, loads: { w: LD.DC2 + LD.DW } }];
+    if (LD.UT) camberStages.push({ spans, E, sb: sbSD, simple: !cont, loads: { w: LD.UT } });
     const cam = ML().camber(camberStages, { stations: xs });
     const camber = { x: cam.x, steel: cam.stages[0], wet: cam.stages[1], sd: cam.stages[2], ut: LD.UT ? cam.stages[3] : null, total: cam.total };
 

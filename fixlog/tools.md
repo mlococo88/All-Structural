@@ -163,3 +163,10 @@
 ## 2026-11-28 — PR: claude/ps-switch-over (PS Bridge switch-over) — Bridge suite: one Prestressed Bridge Design card, the new app   [display only]
 - **Before:** two cards: "Prestressed Bridge Design (PS-Girder)" → `Prestressed%20Bridge%20Design.html`, and "Prestressed Bridge Design (new, in development)" → `apps/ps-bridge/index.html` with "So far: …" and "Not for design use yet: use the card above."
 - **After:** one card "Prestressed Bridge Design (PS-Girder)" → `apps/ps-bridge/index.html`, its description (girders × spans, the result tabs, worked steps, Report, Drawings, 3D; the old app's designs offered for import; formerly psbeam.html and Prestressed Bridge Design.html, both opening this app), tags AASHTO LRFD 10th, AASHTO MBE.
+
+## 2026-12-01 — PR: claude/ps-unlink-links (PSLINK) — Bridge suite card: the name no longer carries the old app's name   [display only]
+- **Why:** engineer, 2026-12-01: "The ps girder app is totally obsolete at this point so I don't want to further develop it and want to remove links to it." (the old single-file PS app, PS-Beam / PS-Girder, and ST-Girder). Display and navigation only; no key, saved-data format, payload, hand-off id or computed result changed (CLAUDE.md §4 and §5 do not apply).
+- **Where:** Bridge suite section, anchor `<a class="card" href="apps/ps-bridge/index.html"`.
+- **Before:** `<div class="name">Prestressed Bridge Design (PS-Girder)</div>` **After:** `<div class="name">Prestressed Bridge Design</div>`. The link already opened `apps/ps-bridge/index.html` directly. The description's sentence on the old file names (both now open this app) is kept, for engineers looking for an old bookmark.
+- **Check case:** open tools.html: the card reads "Prestressed Bridge Design" and opens apps/ps-bridge/index.html.
+- **How verified:** `tests/engine/psbridge-switchover.test.mjs` (its card assertion updated to the new name).

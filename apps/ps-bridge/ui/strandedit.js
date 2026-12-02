@@ -86,7 +86,7 @@
     const half = halfPolygon(g), poly = half.concat(half.slice().reverse().map(p => [-p[0], p[1]]));
     const bmax = Math.max(+g.bbf || 0, +g.btf || 0, +g.w || 0), pad = 16, sc = Math.min((W - 2 * pad) / bmax, 300 / g.h), H = g.h * sc + 2 * pad, cx = W / 2;
     const X = x => cx + x * sc, Y = y => pad + (g.h - y) * sc;
-    const ssLike = { rows: rows.map(r => ({ n: +r.n || 0, y: +r.y, nd: +r.nd || 0, dbnd: +r.dbnd || 0 })), nh: ss.nh, hp: ss.hp };
+    const ssLike = { rows: rows.map(r => Object.assign({ n: +r.n || 0, y: +r.y, nd: +r.nd || 0, dbnd: +r.dbnd || 0 }, r.pos ? { pos: r.pos } : {})), nh: ss.nh, hp: ss.hp };   // 4b: the row's placement
     const cg = ss.nh > 0 ? (end ? +ss.hp.yEnd : +ss.hp.yMid) : 0, pts = SG.xy({ g, ss: ssLike }, cg), rad = Math.max(3, (ss.st.db / 2) * sc);
     let h = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strand pattern at ${end ? 'the end' : 'midspan'}: click a strand to edit its row" style="max-width:100%;touch-action:manipulation">`;
     h += `<polygon points="${poly.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="#F2F5F8" stroke="#16212E" stroke-width="1.4"/>`;
