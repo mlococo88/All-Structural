@@ -15,6 +15,10 @@
      project:   { name, number, owner, designer, checker, date, notes },      text
      spans:     { lengths: [ft, …], continuity: 'continuous' | 'simple' },
      materials: { steel: { top, bot, web } (grade keys of GRADES), Es (ksi),
+                  -- added 2026-12-02 (UWS, engineer request 2026-12-02; optional: absent = 'no', every project saved before: results unchanged) --
+                  wsUncoated: 'auto' | 'yes' | 'no' (uncoated weathering steel, owner rule ws.sac, RIDOT BDM 6.2.1 / 6.4.2: the sacrificial
+                  thickness taken off the plates in every check; wsOf below). 'auto' (new projects): on when the owner has the rule and any
+                  girder grade is a weathering grade (50W, HPS50W, HPS70W). Nothing is rewritten on load.
                   concrete: { fc (ksi), wc (kcf), K1, nRule: 'exact' | 'round' }, rebar: { Fyr (ksi) } },
      deck:      { composite: true | false, ts (structural slab), tdeck (total), haunch (top of steel to bottom of slab),
                   rebar: { top: { A (in^2 per girder, within b_eff), c (centroid below top of slab) },
@@ -205,6 +209,28 @@
     libIndex: 'sbd2.lib.index', libItem: 'sbd2.lib.p.', libCur: 'sbd2.lib.current' };   // saved-project list (engine/library.js), added 2026-11-01
   // steel grades: F_y, F_u (ksi), as GirderDetail's GD_GR (ASTM A709)
   const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 } };
+
+  /* ---------- uncoated weathering steel (UWS, 2026-12-02; engineer request 2026-12-02; owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2) ----------
+     WS_GRADES: the weathering grades of GRADES. wsMode(P): materials.wsUncoated, 'auto' | 'yes' | 'no' (absent or anything else: 'no', so a
+     project saved before is unchanged). wsOf(P): null when off, else { t, w, b, s (sacrificial thickness of the top flange, web, bottom
+     flange, stiffeners, in), mode, auto (true: on by 'auto'), weath (a weathering grade is used), rule (the owner row) }. On: the owner has
+     the ws.sac rule (RIDOT) and the mode is 'yes', or 'auto' with a weathering grade on any girder plate. The girder plates in the project
+     stay the plates as ordered: self-weight, analysis stiffness, drawings, quantities and exports use them; every strength, service,
+     fatigue and constructibility check uses netPlates (wsSegments). */
+  const WS_GRADES = ['50W', 'HPS50W', 'HPS70W'];
+  function wsMode(P) { const v = ((P && P.materials) || {}).wsUncoated; return v === 'yes' || v === 'auto' ? v : 'no'; }
+  function wsOf(P) {
+    const O = typeof window !== 'undefined' ? window.SBDOwners : null, own = ((P && P.ownerRules) || {}).owner || 'AASHTO', r = O && O.rule ? O.rule(own, 'ws.sac') : null;
+    if (!r) return null;
+    const m = wsMode(P), st = ((P && P.materials) || {}).steel || {}, weath = ['top', 'bot', 'web'].some(k => WS_GRADES.includes(st[k]));
+    if (!(m === 'yes' || (m === 'auto' && weath))) return null;
+    return { t: +r.value.top, w: +r.value.web, b: +r.value.bot, s: +r.value.st, mode: m, auto: m === 'auto', weath, rule: r };
+  }
+  /* netPlates(s, W): the design (net) plates of segment or plate set s: t_w − W.w, t_t − W.t, t_b − W.b (widths and D unchanged; the
+     other fields kept, with tF = the ordered thicknesses { tw, topT, botT }); W null: s itself. wsSegments(P, segs): every segment net
+     when wsOf(P), else segs itself (the same array: results bit-identical with the setting off). */
+  function netPlates(s, W) { if (!W || !s) return s; return { ...s, tw: s.tw - W.w, topT: s.topT - W.t, botT: s.botT - W.b, tF: { tw: s.tw, topT: s.topT, botT: s.botT } }; }
+  function wsSegments(P, segs) { const W = wsOf(P); return W && Array.isArray(segs) ? segs.map(s => netPlates(s, W)) : segs; }
 
   /* defaultProject(): a new project — 3-span continuous 110-140-110 ft, one interior girder with GirderDetail's built-in
      Girder section plates (positive region 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom; pier region 18 × 1 1/2,
@@ -426,6 +452,7 @@
      the tributary width of G1) on the two exterior lines. defaultProject() itself is unchanged (the engines' tests and baselines use it). */
   function newProject() {
     const p = defaultProject(), nb = p.xs.nb, g = p.girders[0];
+    p.materials.wsUncoated = 'auto';   // UWS (2026-12-02): a new project takes uncoated weathering steel from the owner and grade (wsOf)
     g.label = 'Interior'; g.line = 1; g.lines = Array.from({ length: nb - 2 }, (_, i) => i + 1); g.beffOv = false;   // BEFF (2026-11-25): calculated on each line
     p.girders.push({ id: 'G2', label: 'Exterior', position: 'exterior', line: 0, lines: [0, nb - 1], beff: tribBeff(p.xs, 0), beffOv: false, segments: JSON.parse(JSON.stringify(g.segments)) });
     return p;
@@ -520,6 +547,7 @@
     const total = L.reduce((a, b) => a + (isNum(b) ? b : 0), 0);
     const m = p.materials || {}, st = m.steel || {}, c = m.concrete || {};
     ['top', 'bot', 'web'].forEach(k => { if (!GRADES[st[k]]) E(`materials.steel.${k}`, `Unknown steel grade "${st[k]}".`); });
+    if (m.wsUncoated != null && !['auto', 'yes', 'no'].includes(m.wsUncoated)) E('materials.wsUncoated', 'Uncoated weathering steel must be "auto", "yes" or "no".');
     pos(m.Es, 'materials.Es', 'E_s');
     pos(c.fc, 'materials.concrete.fc', "f'c"); pos(c.wc, 'materials.concrete.wc', 'w_c'); pos(c.K1, 'materials.concrete.K1', 'K_1');
     if (!['exact', 'round'].includes(c.nRule)) E('materials.concrete.nRule', 'Modular ratio rule must be "exact" or "round".');
@@ -549,6 +577,7 @@
       S.forEach((s, si) => {
         const sp2 = `${gp}.segments.${si}`;
         ['D', 'tw', 'topB', 'topT', 'botB', 'botT'].forEach(k => pos(s[k], `${sp2}.${k}`, `${g.label || g.id} segment ${si + 1}: ${k}`));
+        { const W = wsOf(p); if (W) [['tw', W.w, 'web'], ['topT', W.t, 'top flange'], ['botT', W.b, 'bottom flange']].forEach(([k, a, nm]) => { if (isNum(s[k]) && s[k] - a <= 0) E(`${sp2}.${k}`, `${g.label || g.id} segment ${si + 1}: the ${nm} must be thicker than its ${a} in sacrificial thickness (uncoated weathering steel).`); }); }   // UWS
         if (!(isNum(s.x0) && isNum(s.x1) && s.x1 > s.x0)) E(`${sp2}.x1`, `${g.label || g.id} segment ${si + 1}: x1 must be greater than x0.`);
         const x0 = si ? S[si - 1].x1 : 0;
         if (isNum(s.x0) && isNum(x0) && Math.abs(s.x0 - x0) > 1e-6) E(`${sp2}.x0`, `${g.label || g.id} segment ${si + 1} starts at ${s.x0} ft, not at ${x0} ft (segments must be contiguous from 0).`);
@@ -770,5 +799,5 @@
      (ownerRules.owner) when it is not AASHTO, else '' (as before the owner card moved to the Project tab). Display only; nothing computed or saved. */
   const clientName = P => { const t = String(((P || {}).project || {}).owner == null ? '' : P.project.owner).trim(), o = ((P || {}).ownerRules || {}).owner;
     return t || (o && o !== 'AASHTO' ? o : ''); };
-  window.SBDModel = { hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
+  window.SBDModel = { hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
 })();
