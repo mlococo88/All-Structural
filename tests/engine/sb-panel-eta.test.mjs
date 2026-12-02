@@ -31,6 +31,7 @@ function proj(owner, o = {}) {
   P.spans = { lengths: [80], continuity: 'simple' };
   P.xs.nb = 5; P.xs.bays = [8, 8, 8, 8]; P.xs.ohL = 3; P.xs.ohR = 3; P.xs.skews = [0, 0];
   P.ownerRules = { owner, eta: { D: 'no', R: 'auto', I: 'yes', eD: 1, eR: 1, eI: 1 } }; P.project.owner = owner;
+  P.materials.wsUncoated = 'no';   // UWS (2026-12-02): coated steel, the plates as entered (a new RIDOT project in 50W is otherwise uncoated weathering steel, wsOf)
   P.girders.forEach(g => { g.segments = [{ x0: 0, x1: 80, D: 42, tw: 0.4375, topB: 14, topT: 0.75, botB: 16, botT: 1.0 }]; g.beff = 96; });
   P.stiffeners.layout = { web: 'stiffened', mode: 'uniform', doRatio: 1.5, bays: [], frames: { Lb: 20 } };
   // 12 in thick: not mountable by the app's 12 in rule, so the pedestrian load acts with the vehicles (AASHTO 3.6.1.6) on this branch and

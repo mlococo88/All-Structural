@@ -81,7 +81,7 @@
     if (pl) { const sup = (pl.member || {}).supports || [], zones = (pl.section || {}).zones || [], dem = window.SBDShear.demands(pl, GF);
       return { sup, cont: sup.length > 2, zAt: dem.zAt, chg: zones.slice(0, -1).map(z => z.endX), D: Math.max(...zones.map(z => z.web.depth)), gNo: +((pl.girderDetail || {}).girder) || g + 1, gLab: runLab(P, g), dem, frames: framesOf(P, { line: (+((pl.girderDetail || {}).girder) || g + 1) - 1 }, sup, ly) }; }
     const sup = [0]; P.spans.lengths.forEach(L => sup.push(+(sup[sup.length - 1] + +L).toFixed(6)));
-    const G = P.girders[g] || P.girders[0], segAt = x => G.segments.find(s => x >= s.x0 - 1e-9 && x < s.x1) || G.segments[G.segments.length - 1];
+    const G = P.girders[g] || P.girders[0], GS = window.SBDModel.wsSegments(P, G.segments), segAt = x => GS.find(s => x >= s.x0 - 1e-9 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates
     return { sup, cont: P.spans.continuity === 'continuous' && sup.length > 2, zAt: x => { const s = segAt(x); return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }; },
       chg: G.segments.slice(0, -1).map(s => s.x1), D: Math.max(...G.segments.map(s => s.D)), gNo: g + 1, gLab: runLab(P, g) || `G${g + 1}`, dem: null, frames: framesOf(P, { gi: g }, sup, ly) };
   }
@@ -114,7 +114,7 @@
         V_LLpos: -ll[k + 'neg'][i], V_LLneg: -ll[k + 'pos'][i], V_FATpos: -ft[k + 'neg'][i], V_FATneg: -ft[k + 'pos'][i], ...(q ? { V_PLpos: -q[k + 'neg'][i], V_PLneg: -q[k + 'pos'][i] } : {}) }; };
     const inner = new Set(R.supIdx.slice(1, -1)), stations = [];
     R.x.forEach((x, i) => { if (inner.has(i)) { stations.push({ x: x - 0.005, ...at(i, 'L') }, { x: x + 0.005, ...at(i, 'R') }); } else stations.push({ x, ...at(i, i === N - 1 ? 'L' : 'R') }); });
-    const zones = g.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const reactions = R.sup.map((_, k) => ({ DC1: st.DC1.R[k], DC2: st.DC2.R[k], DW: st.DW.R[k], UT: st.UT ? st.UT.R[k] : 0, UF: st.UF ? st.UF.R[k] : 0, LL: R.llR[k].max + (q ? q.R[k].max : 0), PL: q ? q.R[k].max : 0, gV: R.llR[k].gV, LLlane: R.llR[k].perLane.max }));
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, reactions, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyw: M.GRADES[P.materials.steel.web].Fy } } };
@@ -128,7 +128,7 @@
   const fatI = P => { const v = +(((P && P.fatigue) || {}).gam || {}).fI; return v > 0 ? v : 1.75; };
   function build(ctx) {
     const P = ctx.P, M = window.SBDModel, SH = window.SBDShear, SB = window.SBDStiffeners, OW = window.SBDOwners, st = ensure(P), ly = st.layout, g = ctx.g || 0;
-    const own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OW.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0), env = { owner: own.owner, lf };
+    const own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OW.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0), env = { owner: own.owner, lf, ...(window.SBDModel.wsOf(P) ? { ws: window.SBDModel.wsOf(P).s } : {}) };   // UWS: stiffener plates less the sacrificial thickness (engine/stiffeners.js env.ws, GD59)
     const src = ctx.src || srcOf(ctx);   // ctx.src: the demand source chosen by the caller (the Report tab), else the tab's own choice
     let pl = ctx.pl !== undefined ? ctx.pl : src === 'file' ? S.pl : null, AR = null;   // ctx.pl: a payload given directly (tests)
     const Fyw = M.GRADES[P.materials.steel.web].Fy, G = SH.factorsOwner(lf, { fat: fatI(P) }), G0 = SH.factors();   // G0 (FONE, 2026-11-01): the stiffeners' Strength I γ before η, m (engine/stiffeners.js applies the owner's η, m: OWN_K.ts, bstf); was the literals 1.25, 1.50, 1.75

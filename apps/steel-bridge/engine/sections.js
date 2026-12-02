@@ -318,5 +318,18 @@
       Rh: rh.Rh, RhSteel: rhS.Rh, Dt: pl.Dt, Dp: pl.Dp, Dcp: pl.Dcp, Mp: pl.Mp, yp: pl.yp, steps };
   }
 
-  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, card };
+  /* netSteps(p, W, cite): the worked design (net) plates of uncoated weathering steel (UWS, 2026-12-02; owner rule ws.sac, RIDOT BDM 6.2.1,
+     6.4.2): t_w = t_w,ord − Δ_w, t_t = t_t,ord − Δ_t, t_b = t_b,ord − Δ_b (p: the plates as ordered; W: SBDModel.wsOf; cite: the owner
+     citation). Steps ws.tw, ws.topT, ws.botT; widths and D unchanged. Every section property, resistance and stress of the checks uses
+     these thicknesses, and so does every deflection (engine/analysis.js); self-weight, the stiffness for moments, shears and reactions, drawings
+     and quantities use the plates as ordered. */
+  function netSteps(p, W, cite) {
+    const w = St().work('ws'), ref = cite || 'RIDOT BDM 6.2.1';
+    [['tw', 'web', 'w', 't_{w}'], ['topT', 'top flange', 't', 't_{t}'], ['botT', 'bottom flange', 'b', 't_{b}']].forEach(([k, nm, wk, sy]) => w.add({ id: k,
+      label: `Design thickness of the ${nm}, less the sacrificial thickness (uncoated weathering steel)`, sym: sy, eq: `${sy.replace('}', ',ord}')} - \\Delta_{${wk === 'w' ? 'w' : wk === 't' ? 'tf' : 'bf'}}`,
+      sub: `${dm(p[k])} - ${dm(W[wk])}`, value: p[k] - W[wk], unit: 'in', d: 4, ref,
+      note: `${dm(p[k])} in as ordered (self-weight, stiffness for moments and shears, drawings and quantities); ${dm(p[k] - W[wk])} in in every strength, service, fatigue and constructibility check and every deflection.` }));
+    return w.steps;
+  }
+  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, card, netSteps };
 })();
