@@ -212,6 +212,16 @@ try {
   await itab('ad'); await p.selectOption('#ad_objective', 'weight'); await p.waitForTimeout(150);
   ok(`cost objective: the cost model (8 values, placeholders grey) saved in P.autodesign.cost; ${r.rows.length} candidates with their cost`);
 
+  // 4h. PSAD-H (2026-12-01): the shipping length limit (saved; blank = none): below the girder, every section ruled out with that reason
+  await itab('ad'); await p.fill('#ad_shipL', '20'); await p.press('#ad_shipL', 'Tab'); await p.waitForTimeout(200);
+  assert.equal(JSON.parse(await proj()).autodesign.shipL, 20);
+  await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 60000, 'the shipping results');
+  r = await p.evaluate(() => [...document.querySelectorAll('#ad-span-1 tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')));
+  assert.ok(r.length && r.every(t => /ruled out by Shipping length \(Auto design limit\) 1\.\d{3}/.test(t)), r.join(' / '));
+  await itab('ad'); await p.fill('#ad_shipL', ''); await p.press('#ad_shipL', 'Tab'); await p.waitForTimeout(200);
+  assert.equal(JSON.parse(await proj()).autodesign.shipL, undefined);
+  ok(`shipping length 20 ft saved: ${r.length} sections ruled out by the shipping length; blank = none (absent)`);
+
   // 5. phone width, keys, errors
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll');
