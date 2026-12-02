@@ -159,7 +159,7 @@ test('N4 unequal exterior / interior girders: both deflect equally on I_avg = Σ
 });
 
 test('N4 stepped plates and continuous spans: the average stiffness per station; the plate girder rule of the Drawings; lines of the Deflection tab equal', () => {
-  const W = ctx(), M = W.SBDModel, AN = W.SBDAnalysis, P = J(M.defaultProject());
+  const W = ctx(), M = W.SBDModel, AN = W.SBDAnalysis, P = J(M.defaultProject()); delete P.deckDesign; delete P.deck.longBars;   // SBLB (2026-12-01): the built-in project as saved before (its deck reinforcement the former template's 6.60 / 3.20 in^2 per girder), so the pinned values stay those of before
   const e = J(P.girders[0]); e.id = 'GE'; e.label = 'GE'; e.position = 'exterior'; e.beff = 96; e.line = 0; e.segments.forEach(s => { s.botT += 0.5; });
   e.segments = [{ ...e.segments[0], x1: 70 }, { ...e.segments[0], x0: 70, x1: 88, botB: 20 }, ...e.segments.slice(1)]; P.girders.push(e); P.analysis.crack = '15';
   // SBPR (2026-11-30, engineer decision A): an unassigned exterior line takes the first EXTERIOR plate girder, also one with a set line:
