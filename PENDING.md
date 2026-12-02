@@ -27,6 +27,10 @@ All inventory items were fixed and merged on 2026-10-19 (engineer approved; PRs 
 - **Stone Arch:** Live Load tab worked example and node text treat axles under 2 ft as concentrated even when a spread credit is selected (display only).
 Full per-tool inventory: session scratchpad aashto-ed/inventory.md.
 
+## 0. Tests failing on main (for the tool's maintainer)
+
+- **Elastomeric / Bearing Assembly Design (`elastomeric_design_module.html`), since 2026-12-02 (commits e4f7764, 01de8bd):** `tests/smoke/edm-owner.mjs` fails at line 56, step "3. RIDOT, Method B": `assert.equal(r.w, 1)` gets 0. The warning text "RIDOT: Method A is required …" is still in the page (the owner-rule block near `if(S.method==="B"&&!isPlain())`), so either the smoke no longer drives the method input (`#inputPanel select[data-path="method"]`, moved with the Bearing Assembly layout?) or `isPlain()` / the owner state changed. Found by CI on PR #1818 (every smoke runs on a shared change); red on main too. Fix the page or the smoke in a bearing-tool PR and delete this line. (The companion registry-label failure, project-registry.test.mjs, was fixed in #1818.)
+
 ## 1a. Steel Bridge Design (apps/steel-bridge): open items (audit 2026-12-02)
 
 Checked against the code on 2026-12-02. Items found done or only about the archived single-file app were closed (the comparison table, docs/steel-bridge-comparison.md, marks them). Each question names where it is detailed. **Q** = a question that can change computed results; **S** = a sign-off of something already built and stated in the tool (no result change expected).
@@ -34,10 +38,8 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 **Calculation questions (Q)**
 - CTDOT dead load shared equally (OWN41, ENGINEER_CHECKS GD68(i)): keep, or the MassDOT method? Less conservative today.
 - MassDOT utilities in the rating (GD65 a–d): only where they add; V_u per direction; web fatigue; M_D1 in the 1.3R_hM_y cap.
-- LLDF section at mid-span (C-10 / SB2-O21): use the station of largest +M as GirderDetail did? Changes K_g where plates change.
 - LL deflection read at the 1/20 points (C-9 / SB2-A8): add a denser-station option in shared/moving-load.js (≤ 0.11 % today)?
 - Optional LL deflection criterion SA3 (2.5.2.6.2) counted in the verdict (fixlog #1645 (1)): keep it in the verdict?
-- CP2 Δf at stiffener / connection-plate weld toes from the layout (C-30 / SB2-O18): take Δf from the fatigue analysis, or leave it to the Fatigue tab's Cp-stiff detail (as now)?
 - Rolled shapes (ROLL D1–D9, ROLL-CAP): accept three plates with D = d − 2t_f; add the 6.7.3 0.25 in web minimum for rolled shapes?
 - Noncomposite girder in reverse curvature (C-26 / O13): LTB of both flanges not built: build now or when a project needs it?
 - Rating: Service II f_ℓ/2 term for straight girders (#1354); remaining fatigue life defaults (#1362: ADTT_present, n_L = 2, g → 0, Eq. 7.2.5.1-8 exponent); tensile portion of the effective stress range (#1368, MBE 7.2.3); MBV-1 (no lane load at ADTT ≤ 500) and LPR 1, 2, 5, 6, 8; MBV open 1, 3, 5–8 (options).
@@ -51,7 +53,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 - Owner phase 3b readings (GD67 a–g, GD68 a–h); owner framing readings (GD38 a–d).
 - Ported readings never signed off: ENGINEER_CHECKS B17, B19, B21, B24, B31, B33, B34, B22/GD12 (end panel d_o > 1.5D), B23/GD13, B30/GD26, B36/B40/GD28/GD29 (6.10.8.2.3c, D6.6.2), GD5/GD23 printed equation numbers, ST-Girder R_b = 1.0 / 1.3R_hM_y / printed articles, SBBM items (hole width, φ_c 0.95, web strip, MassDOT E_c).
 
-**Sign-offs, no result change (S)** — one approval entry (like SBAPPR) would close them: #1415 paper-B split; #1477 (1)–(4); #1481 joint Auto design rules; #1485/#1486 per-line mechanics, SB-14…SB-17; #1493/#1503 group-frame inputs and prefill; #1512 (3), (4); #1523/#1524/#1527 nearest-section rules; #1644 (4); #1646 (2), (3); SBSW, SBIS; SBFD 1–4; DK / DK-R decisions; DD-1, DD-2; BRG-HO D12, D13, D15, D16; OGW; UI and report decisions SHO, RPX, NOM/FOOT (FOOT-D1: the version text), SMK, SWGRP, SBAR, BARG, FOB, DKFE, SBDFH, SBNG-1, SBLK, NGREL, SBRF-D1–D5, SET-2–4, SBGL, SBGN, DIM16, GSEC, UNSTF-1–3; deflection tab decisions 1 and 3; GD21 (barrier heights schematic), GD22 (end frames drawn as X).
+**Decided 2026-12-02 (engineer):** every sign-off of the audit (no result change) approved as a group, listed in fixlog/steel-bridge.md SBAPPR3; LLDF section stays at mid-span (C-10 closed); CP2 at stiffener / connection-plate weld toes stays with the Fatigue tab's Cp-stiff detail, the Shear tab notes it (C-30 closed).
 
 **Larger work (agreed or offered, not started)**
 - Auto design parity on the 15 pending projects (C-25, F-14).
