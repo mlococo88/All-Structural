@@ -35,7 +35,7 @@ try {
   await itab('ad');
   let r = await p.evaluate(() => ({ vars: [...document.querySelectorAll('[data-ad^="vars."]')].map(s => s.dataset.ad + '=' + s.value), obj: document.getElementById('ad_objective').value,
     ph: document.getElementById('ad_fcHi').placeholder, run: !!document.getElementById('ad_run') }));
-  assert.deepEqual(r.vars, ['vars.section=auto', 'vars.strands=auto', 'vars.drape=auto', 'vars.conc=auto', 'vars.top=lock', 'vars.relAs=lock', 'vars.nb=lock']);   // PSAD-E: top strands, release steel, Lock by default   // PSAD-B: the girder count, Lock by default assert.equal(r.obj, 'weight'); assert.equal(r.ph, '10.0'); assert.ok(r.run);
+  assert.deepEqual(r.vars, ['vars.section=auto', 'vars.strands=auto', 'vars.drape=auto', 'vars.conc=auto', 'vars.top=lock', 'vars.str=lock', 'vars.relAs=lock', 'vars.nb=lock']);   // PSAD-I: the strand size   // PSAD-E: top strands, release steel, Lock by default   // PSAD-B: the girder count, Lock by default assert.equal(r.obj, 'weight'); assert.equal(r.ph, '10.0'); assert.ok(r.run);
   await p.selectOption('#ad_objective', 'depth'); await p.waitForTimeout(150);
   assert.equal(JSON.parse(await proj()).autodesign.objective, 'depth');
   assert.equal(await p.$eval('#bUndo', e => e.disabled), false); await p.click('#bUndo'); await p.waitForTimeout(200);

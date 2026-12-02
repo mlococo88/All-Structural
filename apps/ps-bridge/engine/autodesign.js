@@ -74,7 +74,7 @@
   /* checks that more strands improve (step 2: N grows only while a trial failed on these alone) */
   const GROW = ['Flexure', 'Srv III tens', 'Min reinf', 'Shear', 'Long. reinf (5.7.3.5)', 'Fatigue I (strand)'];
   const HD = /^Hold-down force/;
-  const DEF = { mode: 'new', objective: 'weight', topN: 3, maxRatio: 1.00, vars: { section: 'auto', strands: 'auto', drape: 'auto', conc: 'auto', nb: 'lock', top: 'lock', relAs: 'lock' },
+  const DEF = { mode: 'new', objective: 'weight', topN: 3, maxRatio: 1.00, vars: { section: 'auto', strands: 'auto', drape: 'auto', conc: 'auto', nb: 'lock', top: 'lock', relAs: 'lock', str: 'lock' },
     fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', shipW: '', shipL: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none', mdStd: false, relAsMax: 2.0 };
   /* PSAD-E (2026-12-01, the engineer's "Do all your recommendations": short MassDOT deck beams; fixlog/ps-bridge.md PSAD-E):
        vars.top    'lock' (the default: entered top strands kept, as before) or 'auto': n_top = 0, 2, 4 straight top strands in one row at the
@@ -137,13 +137,14 @@
   /* settings(P): the run's settings (P.autodesign, optional; absent = DEF) */
   function settings(P) {
     const a = (P && P.autodesign) || {}, v = Object.assign({}, DEF.vars, a.vars || {});
-    Object.keys(v).forEach(k => { if (k === 'nb') { if (v[k] !== 'auto' && v[k] !== 'range') v[k] = 'lock'; } else if (k === 'top' || k === 'relAs') { if (v[k] !== 'auto') v[k] = 'lock'; } else if (v[k] !== 'lock') v[k] = 'auto'; });
+    Object.keys(v).forEach(k => { if (k === 'nb') { if (v[k] !== 'auto' && v[k] !== 'range') v[k] = 'lock'; } else if (k === 'top' || k === 'relAs' || k === 'str') { if (v[k] !== 'auto') v[k] = 'lock'; } else if (v[k] !== 'lock') v[k] = 'auto'; });
     const mr = num(a.maxRatio, DEF.maxRatio);
     return { uniform: a.uniform === 'types' || a.uniform === 'bridge' ? a.uniform : 'none', pattern: a.pattern === 'straight' || a.pattern === 'both' ? a.pattern : 'draped', mode: a.mode === 'refine' ? 'refine' : 'new', maxRatio: mr > 0 && mr < 1 ? R2(mr) : 1,
       objective: a.objective === 'depth' ? 'depth' : a.objective === 'cost' ? 'cost' : 'weight', cost: costModel(a), topN: Math.max(1, Math.min(10, Math.round(num(a.topN, DEF.topN)))), vars: v,
       nbMin: num(a.nbMin, NaN), nbMax: num(a.nbMax, NaN), sLo: num(a.sLo, NaN), sHi: num(a.sHi, NaN),
       fcLo: num(a.fcLo, NaN), fcHi: num(a.fcHi, NaN), fciLo: num(a.fciLo, DEF.fciLo), fciHi: num(a.fciHi, NaN), maxRuns: Math.max(100, num(a.maxRuns, DEF.maxRuns)),
       shipW: num(a.shipW, NaN), shipL: num(a.shipL, NaN),   // PSAD-H
+      stdOnly: a.stdOnly === true,   // PSAD-I
       mdStd: a.mdStd === true, relAsMax: Math.max(0, num(a.relAsMax, DEF.relAsMax)),
       fracs: FRACS.slice() };   // fracs: the hold-down positions searched (the tests' exhaustive case passes a shorter list; not a page setting)
   }
@@ -176,12 +177,15 @@
     if (o.vars.section === 'lock') why = 'locked';
     else if (f.fam === 'custom') why = 'a Custom shape';
     else if (b.ovr && b.ovr.on) why = 'a section property override (Girders & strands tab)';
-    if (why) return { list: [one(cur)], why: `the current section only (${why})` };
+    if (why) { if (o.stdOnly && window.PSBMDStrands && !window.PSBMDStrands.of(cur)) return { list: [], why: `owner standard patterns only: the current section (${why}) has none in the app` };
+      return { list: [one(cur)], why: `the current section only (${why})` }; }
     const owner = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(b) : 'AASHTO';
     const names = Object.keys(GIRDERS).filter(n => { if (n === cur) return true; const q = family(n); if (q.fam !== f.fam) return false;
       if (f.width != null && Math.abs(q.width - f.width) > 1e-9) return false;
       return owner === 'MassDOT' ? isMD(n) : !isMD(n); });
-    const L = names.map(one).filter(q => isNum(q.A) && isNum(q.h)), ord = n => names.indexOf(n);
+    const std = o.stdOnly && window.PSBMDStrands ? n => !!window.PSBMDStrands.of(n) : null;   // PSAD-I: owner standard patterns only
+    const L = names.filter(n => !std || std(n)).map(one).filter(q => isNum(q.A) && isNum(q.h)), ord = n => names.indexOf(n);
+    if (std && !L.length) return { list: [], why: 'owner standard patterns only: no section of this family has an owner standard strand pattern in the app (the MassDOT deck beams S36 / S48 have)' };
     L.sort((a, c) => o.objective === 'depth' ? (a.h - c.h || a.A - c.A || ord(a.name) - ord(c.name)) : (a.A - c.A || a.h - c.h || ord(a.name) - ord(c.name)));
     return { list: L, why: `${owner === 'MassDOT' ? 'the MassDOT sections' : 'the library sections other than MassDOT\'s'} of the ${({ I: 'I-girder and bulb tee', dbt: 'deck bulb tee', next: 'NEXT F', nextd: 'NEXT D', spread: 'spread box beam', adj: 'adjacent box beam', slab: 'deck slab' })[f.fam]} family${f.width != null ? `, ${f.width} in wide (the girder lines are set by the width)` : ''}` };
   }
@@ -197,7 +201,7 @@
      type's first line and span, as the page checks a type) */
   function fitErrors(P, k, eff, ctx) {
     const BR = window.PSBBridge, T = BR.types(P)[k], g = BR.typeLines(P, k)[0];
-    const key = JSON.stringify([eff.girder, eff.rows, eff.harp, g, T.span]);
+    const key = JSON.stringify([eff.girder, eff.rows, eff.harp, g, T.span].concat(eff.str && eff.str.size !== '0.6 in' ? [eff.str.size] : []));   // PSAD-I: the strand size
     if (ctx && ctx.fit.has(key)) return ctx.fit.get(key);
     const Pv = Object.assign({}, P, { base: eff, types: undefined, design: { g, s: T.span } });
     const e = window.PSBInputCheck.collect(Pv).errors.filter(x => /^base\.(rows|harp)(\.|$)/.test(x.path)).map(x => x.msg);
@@ -225,7 +229,7 @@
        type with its own inputs and the design's section, strands, drape, f′c and f′ci (transfer) */
     const grp = ctx && ctx.group && ctx.group.includes(k) ? ctx.group : null;
     let items = L.map(g => ({ kk: k, g, e: eff }));
-    if (grp) { grp.forEach(kk => { if (kk === k) return; const e = transfer(P, kk, eff, relA || relFixed(ctx)); BR.typeLines(P, kk).forEach(g => items.push({ kk, g, e })); });
+    if (grp) { grp.forEach(kk => { if (kk === k) return; const e = transfer(P, kk, eff, relA || relFixed(ctx), strAuto(ctx)); BR.typeLines(P, kk).forEach(g => items.push({ kk, g, e })); });
       const f = ctx.firstG; if (f) { const i = items.findIndex(q => q.kk === f.kk && q.g === f.g); if (i > 0) items = [items[i], ...items.slice(0, i), ...items.slice(i + 1)]; } }   // the line that failed last time first
     const out = { pass: true, fails: [], gov: null, lines: [], err: '' };
     for (const { kk, g, e } of items) {
@@ -254,10 +258,11 @@
     try { return evalCand(P, k, e, ctx, true, deb); } finally { ctx.relFix = false; }
   }
   /* transfer(P, kk, eff): type kk's own inputs with the design of eff (section, straight rows, draped strands, f′c, f′ci): PSAD-D */
-  function transfer(P, kk, eff, rel) {
+  function transfer(P, kk, eff, rel, str) {
     const e = J(window.PSBBridge.effBase(P, kk)); e.girder = eff.girder; if (eff.cust) e.cust = J(eff.cust); if (eff.ovr) e.ovr = J(eff.ovr);
     e.rows = J(eff.rows); e.harp = J(eff.harp); e.mat = Object.assign({}, e.mat, { fc: eff.mat.fc, fci: eff.mat.fci });
     if (rel && eff.opt) e.opt = Object.assign({}, e.opt, { relAs: eff.opt.relAs });   // PSAD-E: the release steel searched goes with the design
+    if (str && eff.str) e.str = Object.assign({}, e.str, { size: eff.str.size });   // PSAD-I: the strand size searched goes with the design
     return e;
   }
 
@@ -320,7 +325,7 @@
      strands high in the stems). */
   function rowsOf(P, k, eff, ctx) {
     const std = stdOf(ctx, eff.girder);   // PSAD-E: the MassDOT standard pattern option
-    const key = JSON.stringify(['rows', eff.girder, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span].concat(std ? ['std'] : []));
+    const key = JSON.stringify(['rows', eff.girder, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span].concat(std ? ['std'] : [], eff.str && eff.str.size !== '0.6 in' ? [eff.str.size] : []));
     if (ctx.rows.has(key)) return ctx.rows.get(key);
     const gr = rowGrid(eff.girder), h = window.PSBInputCheck.depthOf(eff), out = [], nx = !!nextOf(P, k, eff);
     const noH = Object.assign({}, eff.harp, { n: 0 });
@@ -336,7 +341,7 @@
   }
   /* PSAD-E: stdOf(ctx, name): the MassDOT standard rows of a deck beam ([{ y, cap }], engine/md-strands.js) when the option is on, else null;
      topRow(P, k, eff, n, ctx): the height of n top strands (vars.top Auto), or null when they fit nowhere */
-  const stdOf = (ctx, name) => (ctx && ctx.o && ctx.o.mdStd && window.PSBMDStrands) ? window.PSBMDStrands.rowsOf(name) : null;
+  const stdOf = (ctx, name) => (ctx && ctx.o && (ctx.o.mdStd || ctx.o.stdOnly) && window.PSBMDStrands) ? window.PSBMDStrands.rowsOf(name) : null;
   function topRow(P, k, eff, n, ctx) {
     const h = window.PSBInputCheck.depthOf(eff), noH = Object.assign({}, eff.harp, { n: 0 });
     const fits = y => !fitErrors(P, k, Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length;
@@ -817,6 +822,7 @@
   /* searchFor(P, k, girder, o, ctx, log): the design of type k on the section in 'new' mode: straight only where noDrape() applies (res.md =
      its note), else the pattern setting (search(), as before, for 'draped'; searchPat() otherwise) */
   function* searchFor(P, k, girder, o, ctx, log) {
+    if (o.vars.str === 'auto' && o.vars.strands !== 'lock' && !o._str) return yield* searchStr(P, k, girder, o, ctx, log);   // PSAD-I
     { const sh = shipWhy(P, k, girder, o); if (sh) return { girder, best: null, trials: 0, closest: null, why: `not searched: ${sh.txt}`, level: null, ship: sh }; }   // PSAD-H
     if (o.vars.top === 'auto' && o.vars.strands !== 'lock' && !o._tops) return yield* searchTop(P, k, girder, o, ctx, log);   // PSAD-E
     const md = noDrape(P, k, girder);
@@ -840,6 +846,31 @@
   }
   /* shipOf(b): a design's heaviest and longest girder of its lines: { W, L } (kip, ft) */
   const shipOf = b => { let W = 0, L = 0; const oh = +(b.eff && b.eff.opt && b.eff.opt.endOh) || 0; (b.ev.lines || []).forEach(l => { const Lg = +l.R.L + 2 * oh / 12; L = Math.max(L, Lg); W = Math.max(W, +l.R.g.wsw * Lg); }); return { W, L }; };
+  /* PSAD-I (2026-12-01, the engineer's "Do all your recommendations": the strand size and owner standard patterns as variables).
+     vars.str 'lock' (the default: the entered size) or 'auto': the search run with 0.5 in and with 0.6 in strand (STRANDS, the engine's
+     table; the girder type's other strand inputs kept); the choice: the smaller total area of prestressing steel N × A_b, then fewer strands,
+     then the entered size (Decision PSAD-I1, pending engineer review). The strand size changes the engine's every strand-dependent value
+     (A_ps, d_b in the transfer and development lengths, the debonding steps of 60 d_b); nothing else. stdOnly: "owner standard patterns
+     only": only the sections with an owner standard strand pattern in the app (engine/md-strands.js: the MassDOT deck beams; no other
+     owner's patterns are in the app) are searched, on their standard rows (as mdStd). strAuto(ctx): the variable is Auto. */
+  const SIZES = ['0.5 in', '0.6 in'];
+  const strAuto = ctx => !!(ctx && ctx.o && ctx.o.vars && ctx.o.vars.str === 'auto');
+  function* searchStr(P, k, girder, o, ctx, log) {
+    const BR = window.PSBBridge, s0 = (BR.effBase(P, k).str || {}).size, all = [], tried = [];
+    const sizes = SIZES.slice().sort((a, c) => (a === s0 ? -1 : c === s0 ? 1 : 0));
+    for (const sz of sizes) {
+      const Q = J(P), e = BR.effBase(Q, k); e.str = Object.assign({}, e.str, { size: sz }); if (BR.hasTypes(Q)) BR.setOvr(Q, k, e); else Q.base = e;
+      const r = yield* searchFor(Q, k, girder, Object.assign({}, o, { _str: sz }), ctx, log); r.size = sz; all.push(r);
+      const Ab = (typeof STRANDS !== 'undefined' && STRANDS[sz]) ? STRANDS[sz].Ab : NaN;
+      tried.push(`${sz}: ${r.best ? `${r.best.N} strands, A_ps ${(Math.round(r.best.N * Ab * 1000) / 1000).toFixed(3)} in²` : `no design (${r.why})`}`);
+      if (ctx.stopped) break;
+    }
+    const aps = r => r.best.N * ((typeof STRANDS !== 'undefined' && STRANDS[r.size]) ? STRANDS[r.size].Ab : 1);
+    const ok = all.filter(r => r.best), trials = all.reduce((a, r) => a + r.trials, 0);
+    const pick = ok.length ? ok.reduce((b, r) => (aps(r) < aps(b) - 1e-9 || (Math.abs(aps(r) - aps(b)) <= 1e-9 && r.best.N < b.best.N)) ? r : b, ok[0]) : all[0];
+    if (pick.best) { pick.best.strAuto = true; pick.best.size = pick.size; }
+    return Object.assign(pick, { trials, sizes: tried });
+  }
   /* PSAD-E: searchTop(P, k, girder, o, ctx, log): vars.top Auto: the search with no top strand, then (only when that has no design or needs
      debonded strands; not a draped design) with 2 and 4 top strands in one row (topRow); the choice: fewer strands N, then fewer draped or debonded
      strands, then fewer top strands (Decision PSAD-E1). res.tops: what was tried. */
@@ -1084,11 +1115,13 @@
         eff.girder = b.girder; eff.rows = J(b.rows); eff.harp = J(b.harp); eff.mat = Object.assign({}, eff.mat, { fc: b.fc, fci: b.fci });
         const relTxt = b.relAs != null ? `, release steel A_s ${b.relAs} in² (was ${eff.opt.relAs})` : '';   // PSAD-E
         if (b.relAs != null) eff.opt = Object.assign({}, eff.opt, { relAs: b.relAs });
+        const strTxt = b.strAuto && eff.str && eff.str.size !== b.size ? `, strand ${b.size} (was ${eff.str.size})` : '';   // PSAD-I
+        if (b.strAuto) eff.str = Object.assign({}, eff.str, { size: b.size });
         BR.setOvr(P, k, eff);
-        out.push({ k, label: T.label, from, to: `${b.girder}, ${b.N} strands (${b.nh} draped${b.topAuto && b.nTop ? `, ${b.nTop} top` : ''}), f′c ${b.fc} / f′ci ${b.fci} ksi${relTxt}` }); }); });
+        out.push({ k, label: T.label, from, to: `${b.girder}, ${b.N} strands (${b.nh} draped${b.topAuto && b.nTop ? `, ${b.nTop} top` : ''}), f′c ${b.fc} / f′ci ${b.fci} ksi${relTxt}${strTxt}` }); }); });
     return { changed: out, layout: lay, note: out.length ? `Auto design applied: ${lay.length ? lay.join('; ') + '; ' : ''}${out.map(q => `${q.label}: ${q.from} → ${q.to}`).join('; ')}.` : '' };
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { overR, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
+  window.PSBAutoDesign = { overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
 })();
