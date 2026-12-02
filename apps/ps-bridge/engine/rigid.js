@@ -50,13 +50,15 @@
     const w = B.reduce((s, v) => s + (+v), 0) + dL + dR;
     return isFinite(w) && lanesOf(w) === 1 ? { w, NL: 1, dL, dR } : null;
   }
-  const oneLaneOn = inp => !!inp && (inp.ridotSW && !inp.ridotSW.na ? Math.round(+(inp.loads || {}).NL) === 1 : !!inp.nl1);
+  // with RIDOT's two cases (#1783: inputs.nl1.rsw, set by engine/design.js) each case's own loads.NL decides (case 1, case 2's call in
+  // engine/ridotsw.js cases(), the rating run); else inputs.nl1 (the roadway) itself
+  const oneLaneOn = inp => !!inp && (inp.nl1 && inp.nl1.rsw ? Math.round(+(inp.loads || {}).NL) === 1 : inp.ridotSW && !inp.ridotSW.na ? Math.round(+(inp.loads || {}).NL) === 1 : !!inp.nl1);
   /* oneLane(df, inp): df with the one-lane factors when N_L = 1 (type k only); df.nl1 = { w, pre: the values before } */
   function oneLane(df, inp) {
     if (!df || df.isNext || df.fg || df.nl1 || !oneLaneOn(inp)) return df;
     const pre = { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv }, ext = !!df.ext;
     const dfmRaw = ext ? Math.max(df.lever, df.rigid1) : df.m1, dfvRaw = ext ? Math.max(df.lever, df.rigid1) : df.v1;
-    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, nl1: { w: inp.nl1 ? inp.nl1.w : null, NL: 1, ridot: !!(inp.ridotSW && !inp.ridotSW.na), pre } });
+    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, nl1: { w: inp.nl1 && !inp.nl1.rsw ? inp.nl1.w : null, NL: 1, ridot: !!((inp.nl1 && inp.nl1.rsw) || (inp.ridotSW && !inp.ridotSW.na)), pre } });
   }
   /* adjust(df, inp): rigidX(df, inp), then the one-lane rule (NL1) */
   function adjust(df, inp) { return oneLane(rigidX(df, inp), inp); }
@@ -73,7 +75,7 @@
   /* run(inp): computeAll(inp), with the rigid section on the real girder lines when inp.rigidX is given */
   function run(inp) {
     const W = typeof window !== 'undefined' ? window : globalThis;
-    if (!inp || (!inp.rigidX && !oneLaneOn(inp))) return computeAll(inp);   // NL1: also with one design lane
+    if (!inp || (!inp.rigidX && !inp.nl1 && !oneLaneOn(inp))) return computeAll(inp);   // NL1: also with a one-lane roadway or a RIDOT case of one lane (each call decides)
     const orig = W.distFactors;
     W.distFactors = function (i, g, cp) { return adjust(orig(i, g, cp), i); };
     try { return computeAll(inp); } finally { W.distFactors = orig; }

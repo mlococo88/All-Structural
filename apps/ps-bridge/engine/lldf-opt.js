@@ -87,7 +87,7 @@
   function run(inp, inner) {
     if (!of(inp)) return inner(inp);
     const base = W.distFactors, RG = W.PSBRigid;
-    W.distFactors = function (i, g, cp) { const d0 = base(i, g, cp); return adjust(RG && i && (i.rigidX || (RG.oneLaneOn && RG.oneLaneOn(i))) ? RG.adjust(d0, i) : d0, i, g, cp, base); };   // NL1: RG.adjust also applies the one-lane rule
+    W.distFactors = function (i, g, cp) { const d0 = base(i, g, cp); return adjust(RG && i && (i.rigidX || i.nl1 || (RG.oneLaneOn && RG.oneLaneOn(i))) ? RG.adjust(d0, i) : d0, i, g, cp, base); };   // NL1: RG.adjust also applies the one-lane rule
     try { return W.computeAll(inp); } finally { W.distFactors = base; }
   }
   /* label(R): what the options did to this girder's factors, for the tables ('' when nothing) */

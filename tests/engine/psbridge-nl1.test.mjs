@@ -75,3 +75,23 @@ test('NL1: RIDOT two cases (inputs.ridotSW, #1783): each case\'s own N_L decides
   assert.equal(RG.oneLaneOn(Object.assign({}, c.i, { ridotSW: {}, nl1: { w: 14 }, loads: Object.assign({}, c.i.loads, { NL: 2 }) })), false, 'RIDOT case with N_L = 2');
   assert.equal(RG.oneLaneOn(Object.assign({}, c.i, { ridotSW: { na: 'df' }, nl1: { w: 14 } })), true, 'RIDOT not worked: the roadway');
 });
+
+/* RIDOT two cases (#1783, on main): a narrow made-up bridge: 5 girders at 5.25 ft, 2.5 ft overhangs, 1.5 ft barriers, 6.5 ft x 8 in mountable
+   sidewalks on both sides, 75 psf, L = 60 ft. Case 1 w = 26 − 3 = 23 ft (N_L = 2, d_e = 1.0 ft); case 2 w = 26 − 13 = 13 ft (N_L = 1,
+   d_e = −4.0 ft). The whole page's scripts (engine/ridotsw.js with them). */
+const PAGE_FILES = (await import('node:fs')).readFileSync(path.join(APP, 'index.html'), 'utf8').split('\n').map(l => l.match(/^\s*'([^']+\.js)',?/)).filter(Boolean).map(m => m[1]);
+const WP = loadShared(...PAGE_FILES.map(f => path.join(APP, f)));
+const rswCell = g => { const MP = WP.PSBModel, P = MP.newProject(); P.base.owner = 'RIDOT'; P.xs.nb = 5; P.xs.bays = [5.25, 5.25, 5.25, 5.25]; P.xs.ohL = P.xs.ohR = 2.5;
+  P.xs.dl.barL = { bw: 1.5, w: 0.3 }; P.xs.dl.barR = { bw: 1.5, w: 0.3 }; P.xs.dl.swL = { w: 6.5, t: 8 }; P.xs.dl.swR = { w: 6.5, t: 8 }; P.xs.dl.ped = 75; P.xs.dl.method = 'ridot'; P.spans.lengths = [60];
+  WP.PSBBridge.fill(P); const Q = MP.importJSON(MP.exportJSON(P)).project, c = WP.PSBBridge.cells(Q).find(z => z.g === g), i = WP.PSBDesign.cellInputs(Q, c.k, g); return { i, R: WP.PSBHoldDown.compute(J(i)) }; };
+
+test('NL1 with RIDOT two cases: case 2 (N_L = 1) takes the one-lane factors, case 1 (N_L = 2) as before; worked steps match', () => {
+  const a = rswCell(2), q = a.i.ridotSW, C = a.R.swCases;
+  assert.ok(q && C && q.NL1 === 2 && q.NL2 === 1 && a.i.nl1 && a.i.nl1.rsw, 'cases');
+  near(a.R.dfm, 0.5903, 5e-5, 'case 1 interior DF_M = g_M2 (two lanes)'); near(a.R.dfv, 0.6150, 5e-5, 'case 1 DF_V');
+  near(C.dfm2, C.d2.m1, 1e-12, 'case 2 interior DF_M = g_M1'); near(C.dfm2, 0.4494, 5e-5); near(C.dfv2, 0.5700, 5e-5, 'case 2 DF_V = g_V1');
+  const e = rswCell(1), Ce = e.R.swCases;
+  near(e.R.dfm, 0.5371, 5e-5, 'case 1 exterior unchanged');
+  near(Ce.dfm2, 0.2571, 5e-5, 'case 2 exterior: max(lever with the pedestrian lane, rigid with one vehicle lane + PL); e g_M2 not a candidate');
+  for (const c of [a, e]) { const S = WP.PSBWorked.loads(c.i, c.R); S.pairs.filter(z => /^ld\.(sw|nl1|dfm|dfv)/.test(z.id)).forEach(z => near(z.shown, z.engine, 1e-9, z.id)); }
+});
