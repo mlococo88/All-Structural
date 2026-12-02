@@ -42,8 +42,10 @@ test('every check note is shown below the check table (Report), CF10 linked; the
     withNote.forEach(c => assert.ok(notes.some(t => t.startsWith(`${c.id}: `)), `${c.id} note shown`));
     assert.ok(notes.some(t => /^CF10: Basis: the girder depth d/.test(t) && /\[\[cf\.(type|dg)\]\]$/.test(t)), 'CF10 note linked');
     if (dOn) assert.ok(notes.some(t => /^CFD: Properties from nominal dimensions/.test(t)));
-    // the demand / resistance cells are the checks' numbers, as before
+    // the demand / resistance cells are the checks' numbers, as before; SBSIMP (2026-12-02, #1500): followed by "; <text>" where the item
+    // has a hidden text cell (ui/framing.js ckXtra: CF6 gage, β breakdown, CFD basis)
     const rows = sub.items.find(i => i.type === 'table').rows; let k = 0;
-    C.forEach(c => { if (!c.items.length) { k++; return; } c.items.forEach(it => { const r = rows[k++]; if (isFinite(it.demand)) assert.equal(r[2].t, W.SharedUnits.fmt(it.demand, 2)); }); });
+    C.forEach(c => { if (!c.items.length) { k++; return; } c.items.forEach(it => { const r = rows[k++]; if (isFinite(it.demand)) {
+      const x = J(FUI.ckXtra(c, it, 0)); assert.equal(r[2].t, [W.SharedUnits.fmt(it.demand, 2), ...x.map(t => t.replace(/_\{?([A-Za-z0-9ℓ]+(?:,[A-Za-z0-9ℓ]+)*)\}?/g, (m, a) => `\${}_{${a}}$`))].join('; ')); } }); });
   }
 });

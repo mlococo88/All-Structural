@@ -358,7 +358,9 @@
      (every interior point of the layout between two panels; not the bearings): type A at an intermediate stiffener (the panel on either side
      ends there at a stiffener), else B (a cross-frame connection plate); panel 1 = the end panel when one side is an end panel, else the
      left panel; d_o1, d_o2 the two panels; shears at the point and the largest in each panel (dem.at, dem.inPanel); plates sec(x);
-     bfw = the widest compression flange of the field section (opt.bfw(x), default the wider flange at x). df = 0 (the Fatigue tab is later). */
+     bfw = the widest compression flange of the field section (opt.bfw(x), default the wider flange at x). df = 0: CP2 (fatigue at the weld toes) is not
+     checked from these rows; the stiffener and connection-plate weld toes are fatigue details on the Fatigue & studs tab (detail Cp-stiff,
+     engine/fatigue.js). */
   function stiffenerRows(bays, sec, dem, opt) {
     opt = opt || {}; const pans = bays.flatMap(bayPanels), rows = [];
     for (let j = 0; j < pans.length - 1; j++) { const Lp = pans[j], Rp = pans[j + 1], x = Lp.q; if (Math.abs(Rp.p - x) > 0.01) continue;

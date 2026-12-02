@@ -34,6 +34,7 @@
   'use strict';
   const X_ = () => window.SharedDxf, DW = () => window.SBDDrawings;
   const f0 = v => (+v).toFixed(0), f2 = v => (+v).toFixed(2);
+  const fPct = v => (+v).toFixed(1).replace(/\.0$/, '');   // SBSIMP (2026-12-02, display only): a percentage to 0.1, "2.5", "3" (the detail allowance)
   const frac = v => X_().frac(v), dIn = v => X_().fmtIn(v), dFI = v => X_().fmtFtIn16(v), str = s => X_().str(s);   // DIM16 (2026-11-30): feet-inches to 1/16 in
   const PAPER = { D: [34, 22], B: [17, 11] };
   const GAM = 490 / 1728;   // steel, lb/in^3 (490 pcf; the analysis's 3.4028 lb/ft per in^2, SB2-A2)
@@ -184,14 +185,14 @@
     const Lc = n => String.fromCharCode(65 + n), pcs = [];
     G.girders.forEach((g, i) => { const S = g.segs, beg = S[0].s0, end = S[S.length - 1].s1, cuts = [beg, ...g.spl, end];
       D.line(ly.g, X(g.x0 + beg), Y(g.y), X(g.x0 + end), Y(g.y));
-      for (let q = 0; q < cuts.length - 1; q++) { const mk = `${g.label}-${Lc(q)}`, w = wtAt(S, cuts[q], cuts[q + 1]); pcs.push([mk, g.label, dFI(X(cuts[q] - beg)), dFI(X(cuts[q + 1] - beg)), dFI(X(cuts[q + 1] - cuts[q])), f2(w), f2(w * (1 + alOf(g) / 100)) + (one ? '' : ` (${f0(alOf(g))}%)`)]);
+      for (let q = 0; q < cuts.length - 1; q++) { const mk = `${g.label}-${Lc(q)}`, w = wtAt(S, cuts[q], cuts[q + 1]); pcs.push([mk, g.label, dFI(X(cuts[q] - beg)), dFI(X(cuts[q + 1] - beg)), dFI(X(cuts[q + 1] - cuts[q])), f2(w), f2(w * (1 + alOf(g) / 100)) + (one ? '' : ` (${fPct(alOf(g))}%)`)]);
         D.text(ly.t, X(g.x0 + (cuts[q] + cuts[q + 1]) / 2), Y(g.y) + 0.5 * h, h * 0.9, mk, 1); }
       g.spl.forEach((s, k) => { D.line(ly.s, X(g.x0 + s), Y(g.y) - h, X(g.x0 + s), Y(g.y) + h); if (i === nb - 1) D.text(ly.t, X(g.x0 + s), Y(g.y) - 2.9 * h, h * 0.9, `FS${k + 1}`, 1); }); });
     const xr = Math.min(...G.sup.map((_, k) => Math.min(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), BW = DW().bwName(G);
     D.text(ly.t, xr, Y(G.ys[0]) + 7 * h, 1.6 * h, 'ERECTION DIAGRAM');
     D.text(ly.t, xr, Y(G.ys[0]) + 5.3 * h, 0.8 * h, `PIECE MARKS SHOWN. SUGGESTED SEQUENCE: SET THE PIECES OF ADJACENT GIRDERS IN PAIRS, INSTALL ${BW}S BETWEEN THEM, AND COMPLETE FIELD SPLICES BEFORE RELEASING THE CRANE; ERECTION PLAN BY THE CONTRACTOR.`);
     const y = Y(G.ys[nb - 1]) - 6 * h, heavy = Math.max(...pcs.map(p => +p[5]));
-    const T1 = T(D, ly.tb, xr, y, ['MARK', 'GIRDER', 'FROM', 'TO', 'LENGTH', 'PLATES (KIP)', one ? `WITH ${f0(allow)}% DETAIL ALLOWANCE (KIP)` : 'WITH DETAIL ALLOWANCE (KIP; % BY GIRDER)'], pcs.map(p => +p[5] === heavy ? [...p.slice(0, 6), p[6] + ' (HEAVIEST)'] : p), 'SHIPPING PIECES (STATIONS FROM GIRDER END; STEEL AT 490 PCF; ALLOWANCE OF THE ANALYSIS TAB)');
+    const T1 = T(D, ly.tb, xr, y, ['MARK', 'GIRDER', 'FROM', 'TO', 'LENGTH', 'PLATES (KIP)', one ? `WITH ${fPct(allow)}% DETAIL ALLOWANCE (KIP)` : 'WITH DETAIL ALLOWANCE (KIP; % BY GIRDER)'], pcs.map(p => +p[5] === heavy ? [...p.slice(0, 6), p[6] + ' (HEAVIEST)'] : p), 'SHIPPING PIECES (STATIONS FROM GIRDER END; STEEL AT 490 PCF; ALLOWANCE OF THE ANALYSIS TAB)');
     const tot = G.girders.map(g => [g.label, f2(pcs.filter(p => p[1] === g.label).reduce((a, p) => a + +p[5], 0))]);
     const T2 = T(D, ly.tb, xr + T1.w + 8 * h, y, ['GIRDER', 'PLATE WEIGHT (KIP)'], [...tot, ['TOTAL', f2(tot.reduce((a, r) => a + +r[1], 0))]], 'STEEL BY GIRDER');
     const x00 = FR.xb(0, 0), wp = [];
@@ -659,9 +660,9 @@
       if (r.src === 'bars') { const yc = yf + sg * r.c, n = Math.max(1, Math.floor(be / r.s + 1e-9)), xb = i => (i - (n - 1) / 2) * r.s;
         if (r.dbT > 0) { const y0 = yf + sg * r.cov, y1 = y0 + sg * r.dbT; D.rect(ly.rb, -be / 2 + 0.5, Math.min(y0, y1), be / 2 - 0.5, Math.max(y0, y1)); }
         for (let i = 0; i < n; i++) D.circle(ly.rb, xb(i), yc, r.dbL / 2);
-        const tA = V.tr[k], tS = k === 'top' ? V.tr.sTop : V.tr.sBot;
+        const tA = V.tr[k], sk = k === 'top' ? 'sTop' : 'sBot', DKD = window.SBDDeck && window.SBDDeck.DEF, tS = V.tr[sk] || (DKD && +DKD[sk] > 0 ? +DKD[sk] : null);   // SBSIMP (2026-12-02, text only): the spacing entered, else the deck design's default (engine/deck.js DEF), deck design on or off
         lab.push({ ax: xb(n - 1) + r.dbL / 2, ay: yc, s: [`${K} LONGIT. ${barNm(r.Ab)} @ ${frac(r.s, 16)}" (${n} SHOWN): A_r = A_b b_eff / s = ${uf(r.Ab, 3)}(${uf(be, 2)}) / ${uf(r.s, 2)} = ${uf(r.A, 3)} IN2`,
-          `ON ${r.dbT > 0 ? `${barNm(tA)} TRANSV.${tS && (V.tr.on || (V.P.deckDesign || {})[k === 'top' ? 'sTop' : 'sBot'] != null) ? ` @ ${frac(tS, 16)}"` : ''}` : 'NO TRANSV. BARS'}, CLR. ${frac(r.cov, 16)}"; CENTROID ${uf(r.c, 3)}" FROM ${face} OF SLAB`] }); }
+          `ON ${r.dbT > 0 ? `${barNm(tA)} TRANSV.${tS ? ` @ ${frac(tS, 16)}"` : ''}` : 'NO TRANSV. BARS'}, CLR. ${frac(r.cov, 16)}"; CENTROID ${uf(r.c, 3)}" FROM ${face} OF SLAB`] }); }
       else if (r.src === 'legacy') { const yc = yf + sg * (+r.c || 0); D.line(ly.rb, -be / 2, yc, be / 2, yc, D.ltype('DASHED'));
         lab.push({ ax: be / 2, ay: yc, s: [`${K} LONGIT. REINF. A_r = ${uf(+r.A, 3)} IN2 AS SAVED (LEGACY), CENTROID ${uf(+r.c, 3)}" FROM ${face} OF SLAB`, 'NO BARS PICKED (CROSS-SECTION TAB, DECK CARD)'] }); }
       else lab.push({ ax: be / 2, ay: yf + sg * Math.min(2, ts / 4), s: [`NO ${K} LONGITUDINAL BARS ENTERED (A_r = 0)`] }); });

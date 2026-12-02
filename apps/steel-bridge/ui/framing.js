@@ -308,6 +308,14 @@
      depths) when the steps have it, else the girder depth d (cf.dg) it is chosen from; ckNotes(C): [{ id, note }] of the checks with a note.
      Used by the tab and the Report (report/builders.js frm); the values are those of CF.checks, unchanged. */
   const ckRec = (c, it) => c && c.id === 'CF10' && it && Array.isArray(it.cells) && it.cells.length >= 4 ? { rec: String(it.cells[2]), sel: String(it.cells[3]) } : null;
+  /* ckXtra(c, it, k) (SBSIMP 2026-12-02, #1500; display only): the text cells of an item that the table did not show. Column k (0 demand,
+     1 resistance / limit) shows the number it.demand / it.capacity where it is finite, so its text cell (cells[0] / cells[1]; for k = 1 also
+     cells[2…], but not CF10's cells[2], [3], shown by ckRec) was hidden; those holding more than the number (a "(" or "=": CF6's gage
+     "(g = …)", CF8 / CFD's β breakdown "β_T = … (β_br = …)", CFD's basis "φ_f M_n = … kip-in (…)", a bolt count "n (2 lines of …)") are
+     returned, to be appended after the number. Ratios and plain numbers (CF1 to CF5, CF7) are left out. Used by the tab and the Report. */
+  const ckXtra = (c, it, k) => { const cs = it && Array.isArray(it.cells) ? it.cells : [], rec = ckRec(c, it);
+    if (!(k === 0 ? isFinite(it.demand) : isFinite(it.capacity))) return [];
+    return cs.map((t, i) => [String(t == null ? '' : t), i]).filter(([t, i]) => (k === 0 ? i === 0 : i >= 1) && !(rec && (i === 2 || i === 3)) && /[(=]/.test(t)).map(([t]) => t); };
   const recStep = ids => ids.has('cf.type') ? 'cf.type' : ids.has('cf.dg') ? 'cf.dg' : null;
   const ckNotes = C => (C || []).filter(c => c && c.note).map(c => ({ id: c.id, note: String(c.note) }));
   /* diaSvg(B): a simple elevation of the intermediate diaphragm between two girders (nominal shape, centred on the girder depth, as the
@@ -378,9 +386,10 @@
       ${XF ? `<details><summary class="note">Point loads (x ft : P kip)</summary><p class="note">${XF.pts.map(q => `${fmt(q.x, 2)} : ${fmt(q.P, 3)}${q.end ? ' (bearing line)' : ''}`).join('; ')}</p></details>` : ''}</div></section>`;
     // checks
     const sIds = new Set((R.steps || []).map(t => t.id)), rS = recStep(sIds), sOf = id => (id === 'cf.type' && !sIds.has(id) ? rS : id);   // SBCKN: CF10's § to the step that exists
+    const xt = (c, it, k) => ckXtra(c, it, k).map(t => `<br><span class="note">${window.SBDSub.html(t)}</span>`).join('');   // SBSIMP (#1500): the hidden text cells
     const locH = (c, it) => { const x = ckRec(c, it); return window.SBDSub.html(it.loc) + (x ? `<div class="note">Recommended: ${window.SBDSub.html(x.rec)}. In use: ${window.SBDSub.html(x.sel)}. ${wk(rS)}</div>` : ''); };
     if (C) h += `<section class="sec"><div class="secHead">${ckHead(C, dOn)}</div><div class="secBody"><div class="tscroll"><table class="tbl"><thead><tr><th>Check</th><th class="lft">Item</th><th>Demand</th><th>Resistance / limit</th><th>Ratio</th><th>Status</th><th></th></tr></thead><tbody>
-      ${C.map(c => c.items.length ? c.items.map((it, j) => `<tr>${j === 0 ? `<td rowspan="${c.items.length}" title="${esc(c.ref)}"><b>${esc(c.id)}</b><br><span class="note">${window.SBDSub.html(c.title)}</span></td>` : ''}<td class="lft">${locH(c, it)}</td><td>${isFinite(it.demand) ? big(it.demand) : esc((it.cells || [])[0] || '')}</td><td>${isFinite(it.capacity) ? big(it.capacity) : it.capacity === Infinity ? '∞' : esc((it.cells || [])[1] || '')}</td><td class="${cls(it.r)}">${isFinite(it.r) ? fmt(it.r, 3) : '—'}</td><td class="${it.st === 'fail' ? 'fx-ng' : it.st === 'warn' ? 'fx-hi' : it.st === 'na' ? 'fx-na' : 'fx-ok'}">${it.lbl ? esc(it.lbl) : stName(it.st)}</td><td>${wk(sOf(it.step))}</td></tr>`).join('')
+      ${C.map(c => c.items.length ? c.items.map((it, j) => `<tr>${j === 0 ? `<td rowspan="${c.items.length}" title="${esc(c.ref)}"><b>${esc(c.id)}</b><br><span class="note">${window.SBDSub.html(c.title)}</span></td>` : ''}<td class="lft">${locH(c, it)}</td><td>${isFinite(it.demand) ? big(it.demand) : esc((it.cells || [])[0] || '')}${xt(c, it, 0)}</td><td>${isFinite(it.capacity) ? big(it.capacity) : it.capacity === Infinity ? '∞' : esc((it.cells || [])[1] || '')}${xt(c, it, 1)}</td><td class="${cls(it.r)}">${isFinite(it.r) ? fmt(it.r, 3) : '—'}</td><td class="${it.st === 'fail' ? 'fx-ng' : it.st === 'warn' ? 'fx-hi' : it.st === 'na' ? 'fx-na' : 'fx-ok'}">${it.lbl ? esc(it.lbl) : stName(it.st)}</td><td>${wk(sOf(it.step))}</td></tr>`).join('')
         : `<tr><td title="${esc(c.ref)}"><b>${esc(c.id)}</b></td><td class="lft fx-na" colspan="6">${window.SBDSub.html(c.title)}: ${esc(c.naWhy || 'n/a')}</td></tr>`).join('')}</tbody></table></div>
       ${ckNotes(C).map(q => `<p class="note"><b>${esc(q.id)}:</b> ${window.SBDSub.html(q.note)}${q.id === 'CF10' ? ` ${wk(rS)}` : ''}</p>`).join('')}
       <p class="note">References: ${C.map(c => `${esc(c.id)} ${esc(c.ref)}`).join('; ')}.</p></div></section>`;
@@ -421,5 +430,5 @@
     return S.warn && !(o.fl > 0) ? `<div class="alert" id="${esc(o.id || 'sk-off')}" data-skoff="warn"><b>WARNING</b> (not a check; no verdict changes): ${esc(S.text)}${lk}</div>`
       : `<p class="note" id="${esc(o.id || 'sk-off')}" data-skoff="${S.warn ? 'warn' : 'note'}"><b>Note:</b> ${esc(S.text)}${ent}${lk}</p>`;
   }
-  window.SBDFramingUI = { skewOffHtml, ensure, braceOf, setBrace, inputs, windCard, layoutPlan, onChange, onClick, render, build, plan, TOPICS, groups, isDia, ckHead, diaSvg, ckRec, recStep, ckNotes, CONN_HINT, LINES_HINT, COPE_HINT };
+  window.SBDFramingUI = { skewOffHtml, ensure, braceOf, setBrace, inputs, windCard, layoutPlan, onChange, onClick, render, build, plan, TOPICS, groups, isDia, ckHead, diaSvg, ckRec, ckXtra, recStep, ckNotes, CONN_HINT, LINES_HINT, COPE_HINT };
 })();
