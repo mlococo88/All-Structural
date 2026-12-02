@@ -197,9 +197,11 @@ test('Hand check: built-in project (110-140-110 ft, 5 girders at 9.5 ft, no skew
   const top = ents(Re, 'S-GRDR-PLAT').map(e => e.verts).filter(v => v[0][1] > 0).map(v => [v[0][0], v[1][0], v[2][1] - v[0][1]]);
   assert.ok(ents(Re, 'S-ANNO-TEXT', 'TEXT').some(e => e.get(1) === 'WEB 60 x 9/16'), 'web 60 × 9/16 labeled to 1/16');
   deq(top, [[0, 1056, 0.75], [1056, 1536, 1.5], [1536, 2784, 0.75], [2784, 3264, 1.5], [3264, 4320, 0.75]]);
-  // section: deck 9.5 × 4 + 2 × 3.25 = 44.5 ft = 534 in wide, 8 in thick on a 2 in haunch over the 3/4 in top flange
+  // section: deck 9.5 × 4 + 2 × 3.25 = 44.5 ft = 534 in wide, 8 1/2 in thick (the TOTAL deck thickness, t_s = 8 in + 1/2 in; DKT
+  // 2026-12-02: was drawn at t_s = 8 in) on a 2 in haunch over the 3/4 in top flange: top of deck at y = 2 + 8.5 = 10.5 in
   const S = X.drawing({ prefix: 'S-' }); DW.section(G, S); const Rs = X.parse(S.toDXF()), dk = ents(Rs, 'S-DECK', 'POLYLINE')[0].verts;
-  deq([Math.min(...dk.map(v => v[0])), Math.max(...dk.map(v => v[0])), Math.min(...dk.map(v => v[1])), Math.max(...dk.map(v => v[1]))], [-39, 495, 2, 10]);
+  deq([Math.min(...dk.map(v => v[0])), Math.max(...dk.map(v => v[0])), Math.min(...dk.map(v => v[1])), Math.max(...dk.map(v => v[1]))], [-39, 495, 2, 10.5]);
+  const dkT = ents(Rs, 'S-DIMS', 'TEXT').map(e => e.get(1)).filter(t => /^DECK /.test(t)); assert.equal(JSON.stringify(dkT), JSON.stringify(['DECK 8 1/2"']), 'DECK dimension = total thickness'); 
   // dimension texts on the plan: girder spacing "4@9'-6"", spans "SPAN 1 = 110'-0" (G1)"
   const dt = ents(R, 'S-DIMS', 'DIMENSION').map(e => e.get(1));
   assert.ok(dt.includes(`4@9'-6"`)); assert.ok(dt.includes(`SPAN 1 = 110'-0" (G1)`)); assert.ok(dt.includes(`SPAN 2 = 140'-0" (G1)`));
