@@ -28,7 +28,7 @@ const slot = () => ({ _h: '', set innerHTML(v) { this._h = v; }, get innerHTML()
 const run = (fn, a) => { made.length = 0; fn(slot(), a); return made.slice(); };
 
 function projects() {
-  const P0 = J(M.defaultProject()); P0.framing = { ...M.defaultFraming(), splices: [82] };
+  const P0 = J(M.defaultProject()); P0.framing = { ...M.defaultFraming(), splices: [82] }; delete P0.deckDesign; delete P0.deck.longBars;   // SBLB (2026-12-01): the built-in project as saved before (its deck reinforcement the former template's 6.60 / 3.20 in^2 per girder), so the pinned values stay those of before
   const P1 = J(P0); P1.girders[0].position = 'exterior';
   const out = [['built-in', P0, null], ['built-in exterior', P1, null]];
   [['gd_builtin28_AASHTO_G1.json', { nb: 5, bays: [9.5, 9.5, 9.5, 9.5], skews: [28, 28, 28, 28], spl: [82, 145, 215, 278] }], ['gd_xsA_AASHTO_G5.json', { nb: 3, bays: [11, 11], skews: [10, 30, 40, 25], spl: [100, 260] }]].forEach(([f, o]) => {

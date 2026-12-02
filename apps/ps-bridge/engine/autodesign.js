@@ -17,6 +17,7 @@
      strands  the total strand count N and the straight rows: rows bottom-up on the section's row grid (PS-41 for MassDOT: 2.25 / 2.5 in,
               then every 2 in; else 2 in, then every 2 in), each row filled to its capacity in symmetric pairs (PS-12) before the next; the
               capacity of a row = the largest even count that fits (the input check's PS-28 rule); rows with a capacity below 4 are not used
+              (a NEXT beam, PSAD-NX 2026-12-01: at most the stem's columns, a pair per stem level, and only rows with y ≤ h / 2; rowsOf)
      drape    the draped strands n_h = 0, 2, 4, … (rows of two at x = ±1 in, the drawn positions), at midspan directly above the top
               straight row (y_mid), at the girder end y_end = y_mid + 2 j on the grid, hold-down points at frac × L from ℄ bearing with frac
               in FRACS (0.33 to 0.45, PS-5)
@@ -289,17 +290,49 @@
   /* ---------- the strand patterns ---------- */
   /* rowGrid(name): the straight rows' heights: PS-41 for a MassDOT section, else 2 in then every 2 in */
   const rowGrid = name => { const r = window.PSBSections && window.PSBSections.rowGrid ? window.PSBSections.rowGrid(name) : null; return r ? { first: r.first, step: r.step } : { first: 2, step: 2 }; };
+  /* nextOf(P, k, eff): the engine's girder (girderGross of type k's first line with the inputs eff) when it is a NEXT beam (two stems), else
+     null (PSAD-NX, 2026-12-01) */
+  function nextOf(P, k, eff) {
+    const raw = typeof GIRDERS !== 'undefined' ? GIRDERS[eff.girder] : null;
+    if (!(raw && raw.next) && eff.girder !== 'Custom') return null;
+    try { const g = girderGross(lineInputs(P, k, window.PSBBridge.typeLines(P, k)[0], Object.assign({}, eff, { harp: Object.assign({}, eff.harp, { n: 0 }) })));
+      return g && g.isNext && g.next ? g : null; } catch (e) { return null; }
+  }
+  /* stacked(P, k, eff, n, y, ctx) (PSAD-NX, 2026-12-01): a NEXT row of n strands at y would be drawn with two strands at one position. The
+     drawn positions (PSBStrandGfx.xy, PS-27; the input check's fit reads them) split a NEXT row between the two stems, at most
+     floor((B − 4) / 2) + 1 columns a stem on the 2 in grid; more strands wrap onto the same columns, so the input check's fit (each drawn
+     position) passes any count. Auto design fills a NEXT row only up to the stem's columns: one strand at each position, a pair (one per
+     stem) per added level (PS-12, the NEXT pair rule of ui/strandedit.js). false for every other shape (its rows never repeat a position). */
+  function stacked(P, k, eff, n, y, ctx) {
+    const raw = typeof GIRDERS !== 'undefined' ? GIRDERS[eff.girder] : null;
+    if (!(raw && raw.next) && eff.girder !== 'Custom') return false;
+    const key = JSON.stringify(['stk', eff.girder, eff.cust || null, n, y, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span]);
+    if (ctx && ctx.fit.has(key)) return ctx.fit.get(key);
+    let out = false;
+    try { const inp = lineInputs(P, k, window.PSBBridge.typeLines(P, k)[0], Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: Object.assign({}, eff.harp, { n: 0 }) }));
+      const g = girderGross(inp);
+      if (g && g.isNext && g.next && window.PSBStrandGfx) { const pts = window.PSBStrandGfx.xy({ g, ss: strandSys(inp, g) }, 0); out = new Set(pts.map(q => `${R2(q.x)},${R2(q.y)}`)).size < pts.length; }
+    } catch (e) { out = false; }
+    if (ctx) ctx.fit.set(key, out);
+    return out;
+  }
   /* rowsOf(P, k, eff, ctx): the usable straight rows of the section of eff: [{ y, cap }] bottom-up, cap = the largest even count that fits
-     (the input check's strand fit), rows with cap < 4 not used (the first such row ends the list) */
+     (the input check's strand fit), rows with cap < 4 not used (the first such row ends the list). A NEXT beam (PSAD-NX, 2026-12-01): no
+     two strands at one drawn position (stacked(): at most the stem's columns, a pair per level), and only rows in the lower half of the
+     depth (y ≤ h / 2: the rows Auto design searches; the entered rows above h / 2 are the top strands it keeps, search()). An I-girder,
+     box or deck beam's rows end at the first row with cap < 4 (its bottom flange or slab); a NEXT stem fits a row at every height, so
+     without the limit the rows reached the top of the beam and "every row full" was not the most capacity (Strength I flexure falls with
+     strands high in the stems). */
   function rowsOf(P, k, eff, ctx) {
     const std = stdOf(ctx, eff.girder);   // PSAD-E: the MassDOT standard pattern option
     const key = JSON.stringify(['rows', eff.girder, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span].concat(std ? ['std'] : [], eff.str && eff.str.size !== '0.6 in' ? [eff.str.size] : []));
     if (ctx.rows.has(key)) return ctx.rows.get(key);
-    const gr = rowGrid(eff.girder), h = window.PSBInputCheck.depthOf(eff), out = [];
+    const gr = rowGrid(eff.girder), h = window.PSBInputCheck.depthOf(eff), out = [], nx = !!nextOf(P, k, eff);
     const noH = Object.assign({}, eff.harp, { n: 0 });
     for (let i = 0; i < (std ? std.length : 12); i++) {
       const y = std ? std[i].y : R2(gr.first + gr.step * i); if (!(y < h - 2 - 1e-9)) break;
-      let cap = 0; for (let n = 2; n <= (std ? std[i].cap : 80); n += 2) { if (fitErrors(P, k, Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length) break; cap = n; }
+      if (nx && y > h / 2 + 1e-9) break;   // PSAD-NX: a NEXT's searched rows in the lower half
+      let cap = 0; for (let n = 2; n <= (std ? std[i].cap : 80); n += 2) { if (fitErrors(P, k, Object.assign({}, eff, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length || stacked(P, k, eff, n, y, ctx)) break; cap = n; }
       if (cap < 4) break;
       out.push({ y, cap });
     }
@@ -472,11 +505,11 @@
   const cmpDist = (a, c) => { for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - c[i]) > 1e-9) return a[i] - c[i]; return 0; };
   /* modRows(P, k, base, ent, Ns, ctx): the entered straight rows (lower half, bottom-up) changed by pairs to Ns strands: fewer: pairs off
      the highest row first (a row left with none is dropped); more: pairs onto the lowest row they fit on (the input check's strand fit),
-     then a new row on the section's row grid above the top row (rowsOf). Entered debonding kept (at most the row's count). null: no fit. */
+     then a new row on the section's row grid above the top row (rowsOf); a NEXT: no two strands at one drawn position (stacked). Entered debonding kept (at most the row's count). null: no fit. */
   function modRows(P, k, base, ent, Ns, ctx) {
     let rows = ent.map(r => ({ n: +r.n || 0, y: +r.y, dbnd: +r.dbnd || 0, nd: +r.nd || 0 })).filter(r => r.n > 0 && isNum(r.y)).sort((a, c) => a.y - c.y);
     let tot = rows.reduce((a, r) => a + r.n, 0); if (Ns < 2) return null;
-    const noH = Object.assign({}, base.harp, { n: 0 }), fits = (n, y) => !fitErrors(P, k, Object.assign({}, base, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length;
+    const noH = Object.assign({}, base.harp, { n: 0 }), fits = (n, y) => !fitErrors(P, k, Object.assign({}, base, { rows: [{ n, y, dbnd: 0, nd: 0 }], harp: noH }), ctx).length && !stacked(P, k, base, n, y, ctx);
     while (tot > Ns) { const r = rows[rows.length - 1], d = Math.min(r.n, tot - Ns >= 2 ? 2 : tot - Ns); r.n -= d; tot -= d; if (r.nd > r.n) r.nd = r.n; if (r.n <= 0) rows.pop(); if (!rows.length) return null; }
     const grid = rowsOf(P, k, base, ctx);
     while (tot < Ns) { const add = Math.min(2, Ns - tot); let r = rows.find(q => fits(q.n + add, q.y));
@@ -1090,5 +1123,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf };
+  window.PSBAutoDesign = { overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
 })();

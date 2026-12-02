@@ -206,7 +206,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     const DW = window.SBDDrawings, GR = window.SBDGraphics, X = window.SharedDxf; if (!DW || !GR || !X) return '';
     try { const G = DW.model(P); if (G.errors && G.errors.length) return `<div class="alert">${esc(G.errors.join(' '))}</div>`;
       // the drawing's scale for a figure about 10 in wide (the Drawings sheet: 30 in), so that its text reads at the figure's size; the geometry is the sheet's
-      const wIn = ((G.ys[G.nb - 1] || 0) + (+G.deck.ohL || 0) + (+G.deck.ohR || 0)) * 12, D = X.drawing({ prefix: 'S-' });
+      const wIn = ((G.ys[G.nb - 1] || 0) + (+G.deck.ohL || 0) + (+G.deck.ohR || 0)) * 12, D = X.drawing({ prefix: 'S-', fmt: X.fmtFtIn16, close: true });   // DIM16: as the Drawings sheet
       DW.section(G, D, { k: DW.scaleFor(wIn * 1.3, 10) }); return GR.tightSvg(D, { bg: '#fff', width: '100%' }); }
     catch (e) { return `<div class="alert">Cross-section: ${esc(e && e.message)}</div>`; }
   }
@@ -299,6 +299,8 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       <p><b>Warnings</b>${warns.length || skW ? '' : ': none.'}</p>${warns.length ? `<ul class="sum-list">${warns.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}${sko}
       ${(() => { const dg = list.filter(G => G.depth);   // F6 (2026-11-19): informational note, never in the verdict, chips or D/C
         return dg.length ? `<p id="sum-depth"><b>Notes</b> (informational, not in the verdict): span-to-depth guidance, AASHTO LRFD 10th Ed. Art. 2.5.2.6.3, Table 2.5.2.6.3-1 (optional criteria; a structure may be shallower, e.g. where clearance limits the depth). Plates: <a href="#" data-sumin="gird">Girders &amp; plates tab</a>; worked in the Report, Summary section.</p><ul class="sum-list">${dg.map(G => { const q = G.depth, sg = q.seg; return `<li>${q.flagged ? '<b>Note: below optional AASHTO depth guidance.</b> ' : ''}${esc(q.text)} d<sub>s</sub> = D + t<sub>ft</sub> + t<sub>fb</sub> = ${fmt(sg.D, 3)} + ${fmt(sg.topT, 4)} + ${fmt(sg.botT, 4)} = ${fmt(q.ds, 3)} in (shallowest plate segment, x = ${fmt(sg.x0, 2)} to ${fmt(sg.x1, 2)} ft)${q.comp ? `; d<sub>o</sub> = d<sub>s</sub> + h<sub>h</sub> + t<sub>deck</sub> = ${fmt(q.ds, 3)} + ${fmt(q.hh, 3)} + ${fmt(q.td, 3)} = ${fmt(q.dO, 3)} in` : ''}.</li>`; }).join('')}</ul>` : ''; })()}
+      ${(() => { let R = null; try { R = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(P) : null; } catch (e) { R = null; }   // OGW (2026-11-30): the owner's geometry warnings, never in the verdict, chips or D/C
+        return R ? `<p id="sum-ogw"><b>Owner geometry warnings</b> (${esc(R.edition)}; warnings and advisories only, not in the verdict)${R.items.length ? '' : ': none.'} Worked on the <a href="#" data-sumin="xsec">Cross-section tab</a> (card "Owner geometry warnings") and in the Report, Summary section.</p>${R.items.length ? `<ul class="sum-list">${R.items.map(q => `<li><b>${q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('')}</ul>` : ''}` : ''; })()}
       <p><b>Owner rules</b>${on.length ? '' : ': AASHTO, no owner modifier.'}</p>${on.length ? `<ul class="sum-list">${on.map(w => `<li>${w} <a href="#" data-sumtab="loads">Loads &amp; LLDF tab</a></li>`).join('')}</ul>` : ''}
     </div></section>`;
     host.innerHTML = h; fitGfx(host);   // SBSF

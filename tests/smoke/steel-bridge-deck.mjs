@@ -33,9 +33,9 @@ try {
   await itab('xsec');
   assert.equal(await p.locator('#dkIn [data-dk]').count(), 1, 'only the switch while off'); assert.equal(await p.locator('#dk_on').inputValue(), 'false');
   await itab('mat'); await setIn('i_materials.concrete.fc', '4');   // an unrelated input saves the project
-  let S = await saved(); if (S) assert.equal('deckDesign' in S, false, 'no deckDesign field written while off');
+  let S = await saved(); if (S) assert.deepEqual(S.deckDesign, { on: false, barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 }, 'while off: only the new template\'s longitudinal bars (SBLB, 2026-12-01)');
   await shot('sb-deck-1-off.png');
-  ok('off by default: the Deck tab says so, only the switch on the Cross-section tab, no deckDesign field in the saved project');
+  ok('off by default: the Deck tab says so, only the switch on the Deck design card, the saved project holds only the template\'s longitudinal bars (SBLB)');
 
   // 2. on
   await p.click('#dk_turnOn'); await p.waitForSelector('#out tr[data-dkck="DK3"]');
@@ -51,7 +51,8 @@ try {
   await p.evaluate(() => document.querySelector('#out tr[data-dkck="DK2"] a[href^="#st-"]').click()); await p.waitForTimeout(200);
   assert.equal(await p.evaluate(() => document.querySelector('#out details.sg-t[data-sgk="neg"]').open), true, 'the § link opens the topic of its step');
   assert.match(await p.evaluate(() => document.getElementById('st-dk.neg.r').innerText), /12\.084.*13\.197.*0\.916/s);
-  assert.equal(await p.locator('#dkIn [data-dk]').count(), 13, 'the card shows the bars, covers, design section, (DKL) the longitudinal bars and (DKCR) the exposure class when on');
+  assert.equal(await p.locator('#dkIn [data-dk]').count(), 3, 'the card shows the switch, the design section and (DKCR) the exposure class when on; SBLB: the bars and covers are on the Deck card');
+  assert.equal(await p.locator('#inPanes [data-dk^="bar"], #inPanes [data-dk^="s"], #inPanes [data-dk^="cover"]').count(), 10, 'SBLB: the Deck card holds the transverse and longitudinal bars, spacings and covers');
   await shot('sb-deck-2-on.png');
   await p.evaluate(() => { document.querySelectorAll('#out details.sg-t').forEach(d => { d.open = /^(b1|pos)$/.test(d.dataset.sgk); }); document.getElementById('dk-steps').scrollIntoView(); }); await p.waitForTimeout(300);
   await shot('sb-deck-3-steps.png');
@@ -78,17 +79,17 @@ try {
   // 6. part 2: Summary tab and left column, Report, Nomenclature (deck on: top #5 at 5 in, #6 bars → all pass)
   await otab('sum'); await p.waitForFunction(() => /Up to date/.test((document.querySelector('#out .sum-run') || {}).textContent || ''), null, { timeout: 600000 });
   const sm = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#out #sum-deck tbody tr')].map(t => [...t.children].map(c => c.innerText.trim())), verd: document.querySelector('#out #sum-verdict .sum-verd').innerText, chip: (document.querySelector('#sbDash [data-sdgrp="Deck"]') || {}).innerText || '', cols: [...document.querySelectorAll('#out #sum-table thead th, #out table.sum-tbl thead th')].map(h => h.innerText) }));
-  assert.equal(sm.rows.length, 5);   // DK1–DK3, DK5, DK6 (DKTS / DKCR) assert.match(sm.rows[0][0], /^DK1 /); assert.ok(sm.rows.every(r => r[5] === 'PASS'), JSON.stringify(sm.rows)); assert.match(sm.chip, /Deck slab[\s\S]*PASS/);
+  assert.equal(sm.rows.length, 6);   // DK1–DK6 (DKTS / DKCR; SBLB 2026-12-01: DK4 of the new template's bottom longitudinal bars) assert.match(sm.rows[0][0], /^DK1 /); assert.ok(sm.rows.every(r => r[5] === 'PASS'), JSON.stringify(sm.rows)); assert.match(sm.chip, /Deck slab[\s\S]*PASS/);
   assert.ok(!sm.cols.some(c => /Deck/.test(c)), 'not a column of the girder table');
   const nPass = +(/(\d+) PASS/.exec(sm.verd) || [0, 0])[1];
   await itab('xsec'); await p.selectOption('#dk_on', 'false'); await p.waitForFunction(() => /Up to date/.test((document.querySelector('#out .sum-run') || {}).textContent || ''), null, { timeout: 600000 });
   const off = await p.evaluate(() => ({ card: !!document.querySelector('#out #sum-deck'), verd: document.querySelector('#out #sum-verdict .sum-verd').innerText, chip: !!document.querySelector('#sbDash [data-sdgrp="Deck"]') }));
-  assert.equal(off.card, false); assert.equal(off.chip, false); assert.equal(+(/(\d+) PASS/.exec(off.verd) || [0, 0])[1], nPass - 5, 'five counts fewer with the deck design off');
+  assert.equal(off.card, false); assert.equal(off.chip, false); assert.equal(+(/(\d+) PASS/.exec(off.verd) || [0, 0])[1], nPass - 6, 'six counts fewer with the deck design off (SBLB: DK4 of the template\'s bars)');
   await p.selectOption('#dk_on', 'true'); await p.waitForSelector('#out #sum-deck');
   await p.evaluate(() => document.querySelector('#sbDash [data-sdgrp="Deck"] a').click()); await p.waitForSelector('#out tr[data-dkck="DK1"]');
   assert.equal(await p.evaluate(() => document.querySelector('#tabBar [aria-selected="true"]').dataset.otab), 'dk');
   await shot('sb-deck-4-summary-chip.png');
-  ok(`Summary: deck card with DK1–DK3, DK5, DK6, counted once in the verdict (${nPass} PASS with, ${nPass - 5} without), left column chip opens the Deck tab; not a girder column`);
+  ok(`Summary: deck card with DK1–DK6, counted once in the verdict (${nPass} PASS with, ${nPass - 6} without), left column chip opens the Deck tab; not a girder column`);
   await otab('rpt'); assert.equal(await p.locator('#out [data-rpinc="dk"]').count(), 1); await p.click('#rp_build'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 300000 });
   const rp = await p.evaluate(() => ({ kErr: document.querySelectorAll('.rp-doc .katex-error').length, bad: document.querySelectorAll('.rp-doc .rp-bad').length, secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent.trim()), text: document.querySelector('.rp-doc').innerText, tc: document.querySelector('.rp-doc').textContent, fig: document.querySelectorAll('.rp-doc svg.dk-fig').length }));
   assert.equal(rp.kErr, 0); assert.equal(rp.bad, 0, 'unresolved § references'); assert.equal(rp.secs.length, 19, rp.secs.join(' | '));

@@ -94,8 +94,14 @@
       if (ts.length) h += `<div class="alert" id="impAssume" role="status"><b>Imported demands (${ts.map(z => esc(z.T.label)).join(', ')}):</b> ${esc(ts[0].a.text)} Demand source: <a href="#" data-goin="loads">Loads tab, Demands card</a>.</div>`; }
     h += num(P, 'xs.dl.med.w', 'Raised median width', 'ft', 'At the deck centre (DC2); 0 = none');
     if (+((q.med || {}).w) > 0) h += num(P, 'xs.dl.med.t', 'Median thickness', 'in', '') + `<div class="fRow"><label for="i_xs.dl.med.joint">Longitudinal joint at the median</label><select id="i_xs.dl.med.joint" data-path="xs.dl.med.joint" data-dl="bool"><option value="false"${(q.med || {}).joint ? '' : ' selected'}>No</option><option value="true"${(q.med || {}).joint ? ' selected' : ''}>Yes</option></select></div>`;
+    h += opt(P, 'xs.dl.curbW', 'Sidewalk curb width (owner width checks)', 'in', 'blank = 6 in', 'OGW (2026-11-30): the sidewalk width runs from the deck edge to the curb face, so it includes the curb; the owner sidewalk width warnings (RIDOT BDM 2.2.1.7, CTDOT BRSDM V2 13.11.2) take the clear width = width − this curb width.')
+      + opt(P, 'xs.dl.curbH', 'Approach curb reveal (CTDOT curb check)', 'in', 'blank = 6 in', 'OGW (2026-11-30): CTDOT BRSDM V2 13.11.2, the sidewalk curb height to match the approach curb (6 in where there is none); an advisory.');
     h += opt(P, 'xs.dl.wcA', 'Curb / sidewalk / median concrete', 'kcf', 'blank = w_c');
-    h += '<p class="note">A sidewalk thinner than 12 in is mountable and does not move the live-load traffic face (d<sub>e</sub>).</p>';
+    // RSW (2026-12-01; the engineer's #1730 Q1 for this app): owner RIDOT: the mountable curb height (blank = 8 in), Settings > Live-load distribution
+    const rid = DL().mountH ? DL().mountH(P) : null;
+    if (rid != null) h += opt(P, 'xs.dl.mountH', 'Mountable sidewalk curb height (RIDOT)', 'in', `blank = ${DL().MOUNT_H} in`, 'Owner RIDOT: a sidewalk no thicker than this is mountable by vehicles, and RIDOT BDM 3.4.1.1.1 two live-load cases are worked (lanes over the sidewalk without the pedestrian load; curb-to-curb lanes with it; the more conservative governs). Blank = 8 in, the engineer\'s setting: AASHTO LRFD does not define a mountable height.');
+    h += rid != null ? `<p class="note" id="swMountNote">RIDOT: a sidewalk no thicker than ${fx(rid, 2)} in is mountable: it does not move the base live-load traffic face (d<sub>e</sub>), and the two live-load cases of RIDOT BDM 3.4.1.1.1 are worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>. A thicker sidewalk's curb face is the traffic face.</p>`
+      : '<p class="note">A sidewalk thinner than 12 in is mountable and does not move the live-load traffic face (d<sub>e</sub>).</p>';
     // PR 9: wearing surface and overlays (DW, between the traffic faces, equally)
     h += sub('Wearing surface');
     h += sel(P, 'xs.dl.wsMode', 'Wearing surface entered as', [['psf', 'Weight (psf)'], ['thk', 'Thickness × unit weight']]);
@@ -162,5 +168,18 @@
     if (b.dataset.dlact === 'add') L.push({ name: `Added load ${L.length + 1}`, cat: 'DC2', x: 0, plf: 0 }); else L.splice(+b.dataset.i, 1);
     return true;
   }
-  window.PSBBridgeDLUI = { card, lineTable, onChange, onClick };
+  /* geoCard(P) (OGW, 2026-11-30; engineer's decisions 2026-11-30; CLAUDE.md §6): the owner geometry WARNINGS (engine/ownergeo.js on
+     shared/owner-geometry.js: RIDOT, CTDOT, MassDOT), each with its worked step; '' for AASHTO. Not a check: no ratio, status, chip count or
+     verdict. The same items: the Owner rules tab's table, the Summary tab's warnings and the Report's §2 Owner rules. */
+  function geoCard(P) {
+    const G = window.PSBOwnerGeo, S = window.SharedSteps; let R = null; try { R = G ? G.check(P) : null; } catch (e) { R = null; } if (!R) return '';
+    const go = id => (id ? ` <a href="#st-${esc(id)}">worked: ${esc(id)}</a>` : '');
+    const lst = (lv, t) => { const L = R.items.filter(q => q.level === lv); return L.length ? `<div class="alert"><b>${t}</b><ul>${L.map(q => `<li>${esc(q.text)}${go(q.step)}</li>`).join('')}</ul></div>` : ''; };
+    const li = s => `<li id="st-${esc(s.id)}"><div class="lbl">${esc(s.label)}${s.ref ? ` <span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${S.line(s, true)}</div>${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}</li>`;
+    const q = P.xs.dl, ct = R.owner === 'CTDOT' && q && DL().on(P) ? sel(P, 'xs.dl.ctState', 'State-maintained highway, 2 or more lanes (CTDOT 28 ft roadway)', [['yes', 'Yes (default)'], ['no', 'No']], 'CTDOT BRSDM V2 2.3.3.3 applies the 28 ft clear roadway on a State-maintained highway with two or more lanes (Decision pending engineer review: a setting, default yes).') : '';
+    return box('ogw', `Owner geometry warnings (${esc(R.edition)})`, '', `${ct}${R.items.length ? lst('warning', `${esc(R.owner)} geometry warnings (warnings only: not in any ratio, status, chip or verdict)`) + lst('advisory', `${esc(R.owner)} geometry advisories`) : '<p class="note"><b>No owner geometry warning.</b></p>'}
+      ${R.notes.length ? `<ul class="note">${R.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<details class="sg-t"${R.items.length ? ' open' : ''}><summary>Worked steps (each limit: symbol, values, result)</summary><ul class="steps">${R.steps.map(li).join('')}</ul></details>
+      <p class="note">The owner's geometry rules (shared/owner-geometry.js; listed with their articles on the <a href="#" data-goin="own">Owner rules tab</a>). Fascia beam depth d = the beam depth h only (decided by the engineer 2026-11-30). Sidewalk curb width and approach curb reveal: the barriers and sidewalks card above or <a href="#" data-psset="own">Settings › Owner and load modifiers</a>. Also in the Summary tab's warnings and the Report's §2 Owner rules.</p>`);
+  }
+  window.PSBBridgeDLUI = { card, geoCard, lineTable, onChange, onClick };
 })();
