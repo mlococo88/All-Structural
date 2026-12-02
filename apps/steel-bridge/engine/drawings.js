@@ -470,7 +470,9 @@
     opt = opt || {}; const dk = G.deck, nb = G.nb, xg = G.ys.map(y => y * 12), W = xg[nb - 1], xL = -dk.ohL * 12, xR = W + dk.ohR * 12;
     D.k = opt.k || scaleFor((xR - xL) * 1.3, 30); D.h = TXT * D.k; const h = D.h, i0 = D.mark();
     const ly = { g: D.layer('GRDR', 5), dk: D.layer('DECK', 7), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER');
-    const ts = dk.ts, hh = dk.haunch, sec = G.girders.map(g => g.segs[0]), tTop = Math.max(...sec.map(s => s.topT)), yT = 0, yDT = yT + hh + ts;
+    // DKT (engineer's report 2026-12-02): the deck is drawn and dimensioned at its TOTAL thickness (deck.tdeck: the structural slab t_s plus
+    // any thickness above it, e.g. a sacrificial wearing layer), as built; before, at t_s alone. The general notes state both (secNotes).
+    const ts = dk.tdeck > dk.ts ? dk.tdeck : dk.ts, hh = dk.haunch, sec = G.girders.map(g => g.segs[0]), tTop = Math.max(...sec.map(s => s.topT)), yT = 0, yDT = yT + hh + ts;
     D.rect(ly.dk, xL, yT + hh, xR, yDT);
     const yA = appDraw(G, D, xL, xR, yDT), yDk = yDT + yA;
     let yBot = 0;
