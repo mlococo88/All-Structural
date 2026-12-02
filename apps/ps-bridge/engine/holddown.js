@@ -52,7 +52,8 @@
   // LV-3 (2026-12-01, §4): type (k) with N_b = 3 or S > 16 ft gets the lever rule (engine/lldf-lever.js). Its run() swaps the global
   // distFactors and is called FIRST, so the lever wrapper sits innermost, directly on the engine's distFactors (below the NEXT, type (f) / (g),
   // rigid-section and LL-O wrappers; it changes no NEXT, box or slab factor; SH-SP swaps computeAll, independent of it); no inputs.lever: coreSP
-  const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp));
+  // DE-1 (2026-12-01, §4): the same wrapper also limits an exterior type (k) d_e below −1.0 ft to −1.0 ft in e_M, e_V (Art. 4.6.2.2.2d)
+  const engineLV = inp => (window.PSBLldfLever && inp && (inp.lever || (window.PSBLldfLever.wantsRun ? window.PSBLldfLever.wantsRun(inp) : window.PSBLldfLever.needDE(inp))) ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp));
   const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
