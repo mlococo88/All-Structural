@@ -668,9 +668,11 @@
     lab.push({ ax: be / 2, ay: (yS0 + yS1) / 2, s: [`SLAB t_s = ${pIn(ts)} STRUCTURAL${tdk > ts + 1e-9 ? `, ${pIn(tdk)} TOTAL (${pIn(tdk - ts)} INTEGRAL WEARING SURFACE: DEAD LOAD ONLY)` : ''}`,
       `f'c = ${uf(+V.mat.fc, 2)} KSI, n = ${uf(V.nr.n, 3)}${V.comp ? '' : '; NONCOMPOSITE: THE DECK IS NOT IN THE SECTION PROPERTIES'}`] });
     if (hh > 0) lab.push({ ax: p.topB / 2, ay: d + hh / 2, s: [`HAUNCH ${pIn(hh)}${V.lf.h0 ? ' (TAKEN AS 0 IN THE SECTION PROPERTIES: OWNER RULE)' : ''}`] });
-    lab.push({ ax: p.topB / 2, ay: d - p.topT / 2, s: [`TOP FL. ${pIn(p.topB)} x ${pIn(p.topT)}${gr('top')}`] });
-    lab.push({ ax: p.tw / 2, ay: p.botT + p.D * 0.3, s: q.rolled ? [`ROLLED ${str(q.rolled).toUpperCase()} AS THREE PLATES:`, `WEB ${pIn(p.D)} x ${pIn(p.tw)}${gr('web')}`] : [`WEB ${pIn(p.D)} x ${pIn(p.tw)}${gr('web')}`] });
-    lab.push({ ax: p.botB / 2, ay: p.botT / 2, s: [`BOT. FL. ${pIn(p.botB)} x ${pIn(p.botT)}${gr('bot')}`] });
+    // a rolled segment (ROLL): named by its shape, the flanges and web given as its equivalent plates (no "TOP FL." plate callouts, as the other sheets)
+    const rn = q.rolled ? str(q.rolled).toUpperCase() : '', eq = q.rolled ? ` (${rn}, EQUIV. PLATE)` : '';
+    lab.push({ ax: p.topB / 2, ay: d - p.topT / 2, s: [q.rolled ? `FLANGE ${pIn(p.topB)} x ${pIn(p.topT)}${eq}` : `TOP FL. ${pIn(p.topB)} x ${pIn(p.topT)}${gr('top')}`] });
+    lab.push({ ax: p.tw / 2, ay: p.botT + p.D * 0.3, s: q.rolled ? [`ROLLED SHAPE ${rn}${gr('web')}`, `WEB ${pIn(p.D)} x ${pIn(p.tw)}${eq}`] : [`WEB ${pIn(p.D)} x ${pIn(p.tw)}${gr('web')}`] });
+    lab.push({ ax: p.botB / 2, ay: p.botT / 2, s: [q.rolled ? `FLANGE ${pIn(p.botB)} x ${pIn(p.botT)}${eq}` : `BOT. FL. ${pIn(p.botB)} x ${pIn(p.botT)}${gr('bot')}`] });
     // centroid and plastic neutral axis (the Section properties tab's values), across the section
     const na = [[V.comp ? (q.kind === 'pos' ? c.cn : c.cr) : c.s, V.comp ? (q.kind === 'pos' ? 'ELASTIC N.A., SHORT-TERM COMPOSITE (n)' : 'ELASTIC N.A., STEEL + LONGIT. DECK BARS') : 'ELASTIC N.A., STEEL'], [{ yb: c.yp }, `PLASTIC N.A. (${q.kind === 'pos' ? 'POSITIVE' : 'NEGATIVE'} M_p)`]];
     na.forEach(([s, t], i) => { if (!s || !isFinite(s.yb)) return; const y = s.yb, w = (y > yS0 ? be / 2 : half) + 0.6 * h;
