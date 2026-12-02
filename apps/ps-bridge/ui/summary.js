@@ -200,6 +200,8 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       <p><b>Off for this project</b>${M.off.length ? `: ${M.off.map(g => `${esc(g.name)} (<a href="#" data-goin="${g.off}">turn it on</a>)`).join(', ')}.` : ': none.'}</p>
       ${errs.length ? `<p><b>Engine errors</b> (no result for these lines):</p><ul class="sum-list">${errs.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
       <p><b>Design warnings of the engine</b>${ws.length ? '' : ': none.'}</p>${ws.length ? `<ul class="sum-list">${ws.join('')}</ul>` : ''}
+      ${(() => { let R = null; try { R = window.PSBOwnerGeo ? window.PSBOwnerGeo.check(P) : null; } catch (e) { R = null; }   // OGW (2026-11-30): the owner geometry warnings, never in the verdict, chips or counts
+        return R ? `<p id="sum-ogw"><b>Owner geometry warnings</b> (${esc(R.edition)}; warnings and advisories only, not in the verdict)${R.items.length ? '' : ': none.'} Worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a> (card "Owner geometry warnings") and in the Report, §2 Owner rules.</p>${R.items.length ? `<ul class="sum-list">${R.items.map(q => `<li><b>${q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('')}</ul>` : ''}` : ''; })()}
       <p class="note">Not in the Summary: Section properties, Loads &amp; LLDF, Analysis and Losses (inputs to the checks: worked on their tabs), the 3D view and the Drawings (their own tabs; the Drawings: typical section, framing plan, each girder type's elevation and strand pattern, the strand and girder schedule) and Auto design (its own tabs: the candidates proposed, applied only on request).</p>`);
   }
   function html(o) {

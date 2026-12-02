@@ -12587,6 +12587,37 @@ Basis: AASHTO LRFD 10th Ed. (2024) Art. 2.5.2.6.2 (live-load deflection, all gir
 - **Saved data (§5):** none. **Other copies:** none.
 - **Open items (asked, not changed):** whether GS6 (M_n by Eq. 6.10.7.1.2-2) should still be reported as a resistance check where GS5 fails (C6.10.7.1.2 calibrates Eq. -2 only up to the D_p limit); whether D_t for GS5 should neglect the haunch (C6.10.7.3).
 
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
+Engineer's decision (2026-11-30). Sheet "TYPICAL SECTION AND NOTES": 11 girders on W_cc = 46 ft labelled `10@4'-7 1/4"` (10 × 4'-7 1/4" = 46'-2 1/2" ≠ 46'-0"). Shared part: fixlog/shared-dxf.md DIM16.
+### Where
+- `engine/drawings.js` top: `dFI = v => X_().fmtFtIn(v);` → `dFI = v => X_().fmtFtIn16(v);` (plate schedule, appurtenance callouts, plan tables).
+- `engine/drawings.js` `all`: `X_().drawing({ prefix: ... })` → `X_().drawing({ prefix: ..., fmt: X_().fmtFtIn16, close: true })`.
+- `engine/sheets.js`: `dFI` as above; `build` and `blockBox`: `drawing({ prefix: ... })` → `drawing({ prefix: ..., fmt: X_().fmtFtIn16, close: true })`.
+- `ui/summary.js` `xsSvg` (the Summary tab's copy of the typical section): `X.drawing({ prefix: 'S-' })` → `X.drawing({ prefix: 'S-', fmt: X.fmtFtIn16, close: true })`.
+- `engine/drawings.js` `chainFit` (anchor `function chainFit(D, l, pts, y, dir, o) {`): for a run of n > 1 with `D.close` and no `o.txt`, the text is `SharedDxf.runText(n, d, D.fmt, { total: b - a, name: o.name(a, b, n) })`.t;
+  its note (0.7 h) is written under the dimension line, centred on the run, when the chain is below (dir −1), the text fits inside the run and the note fits clear of `o.obst`;
+  else it is appended to the text (placed by the usual row logic). On the framing plan's chains (`o.strict`) the note is not written: the text is `n@s = sum` only.
+- `section`: `chainFit(..., yS, -1, { obst, name: (a, b) => a = G1 and b = G_nb ? 'W_cc' : '' })`. `plan`: `D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'W_cc' : '' })`.
+- `plateGirderOf` not touched. `ui/drawings.js`: nothing formats feet-inches there (the "Spacing (ft)" line is decimal feet); unchanged.
+### Decisions (pending engineer review)
+- The note's name is `W_cc` (the engineer's wording; the app's input name), the rest upper case as the drawings: `(W_cc 46'-0": SPACING EXACT 4.600 FT)`; other runs say `TOTAL`.
+- Framing plan cross-frame chains along G1 / G_nb: with the note the paper-B plans of skewed bridges no longer fit at their scale (1" = 40'-0" → 1" = 100'-0"), so there the label carries the sum (`2@24'-11 1/2" = 49'-11"`) without the note.
+- All feet-inch texts of the drawing set (not only the spacing) are to 1/16 in; plate sizes (`dIn`, 1/8 in) are inches, unchanged.
+### Governing provision
+- None (drawing labels; no computed value changes).
+### Check case
+- Engineer's case: 11 girders, bays 10 × 4.6 ft (W_cc 46 ft), overhangs 0.875 ft (10 1/2"), 47'-9" out to out.
+  Before: section `10@4'-7 1/4"`, `47'-9" OUT-TO-OUT OF DECK`; plan `10@4'-7 1/4"`, `46'-0" CL-CL EXT. GIRDERS`.
+  After: section `10@4'-7 3/16" = 45'-11 7/8"` with note `(W_cc 46'-0": SPACING EXACT 4.600 FT)`, `47'-9" OUT-TO-OUT OF DECK`; plan the same run text and note, `46'-0" CL-CL EXT. GIRDERS`.
+  Hand: 4.6 × 12 = 55.2 in → 883/16 = 55.1875 = 4'-7 3/16"; × 10 = 551.875 = 45'-11 7/8".
+- Built-in project: unchanged (`4@9'-6"`, `44'-6" OUT-TO-OUT OF DECK`, `38'-0" CL-CL EXT. GIRDERS`).
+- `tests/baselines/dxf-sheets.json` re-recorded (RECORD_DXF=1): 25 of 338 entries changed, no plot scale changed: cf (10: 1/16 in texts), plan / plan2 / plan3 (skewed runs `= sum`), elev, gelev1, gelev3 (xsA plate schedule stations at 1/16). Typical sections of the test projects unchanged (their spacings are exact).
+### How verified
+- Engine results hashed main vs branch (SBDSheets.results of built-in, built-in with a splice, the engineer's case, recorded st payloads): identical (PR).
+- `tests/engine/dims16.test.mjs`; `dxf-sheets` (no text overlap or line through text, every sheet fits); `tests/smoke/steel-bridge-drawings.mjs`.
+### Other copies
+- PS Bridge sheets (fixlog/ps-bridge.md DIM16).
+
 ## 2026-12-01 — PR: claude/lga-unassigned-rule (LGAU) — LGA export: a girder line with no girder type takes the first plate girder of its position (the one rule, SBDAnalysis.plateOfLine)   [CALCULATION CHANGE: the exported .lga file of a project with unassigned lines]
 Basis: engineer decision 2026-11-30 (option A, PR #1755 SBPR): an unassigned girder line takes the FIRST plate girder of its position (exterior for G1 and G_n, interior otherwise), everywhere, with one rule in the code. #1755 left the LGA export as an open item. No formula, factor, unit or code reference changed: the rule decides which girder type's plates, stiffener stations and cross-frame weight the .lga file carries for such a line.
 
@@ -12616,13 +12647,94 @@ Basis: engineer decision 2026-11-30 (option A, PR #1755 SBPR): an unassigned gir
 - **Governing provision:** none (test only). **Saved data (§5):** none.
 - **How verified:** each of the three smokes run 3 times on the branch in the container: all passed every time; CI on the PR.
 - **Open items:** none.
+## 2026-11-30 — PR: claude/owner-geometry-warn (OGW) — owner geometry WARNINGS (shared/owner-geometry.js), display only
+### Where / Before / After
+- New `engine/ownergeo.js` (window.SBDOwnerGeo): this project's geometry G for the shared rules (`geometry(P)`, `check(P)`). The fascia girder:
+  `SBDAnalysis.plateOfLine(P, j, nb)` on lines 0 and N_b − 1, its shallowest segment, d = D + t_ft + t_fb (Decision pending engineer review:
+  the depth of Auto design's `ohLimit` / `ohCands`, `(L.D + Math.min(...segs.map(z => z.topT + z.botT))) / 12`). Roadway: SBDLoads (fromModel +
+  compute), c = max(f, w_sw) each side, N_L = the loads module's `geo.NL`.
+- `index.html`: after `'engine/analysis.js',` the lines `'../../shared/owner-geometry.js',` and `'engine/ownergeo.js',`; the Cross-section pane
+  `+ xsp.edges + xsp.sidewalks,` → `+ xsp.edges + xsp.sidewalks + xsp.geom,`.
+- `ui/loads.js` `parts()`: after `${opt('xs.sidewalks.mountH', 'Mountable sidewalk curb height (RIDOT)', …)}` (#1730; before it, after the pedestrian load) the two inputs
+  `${opt('xs.sidewalks.curbW', 'Sidewalk curb width (owner width checks)', 'in', 'blank = 6 in')}${opt('xs.sidewalks.curbH', 'Approach curb reveal (CTDOT curb check)', 'in', 'blank = 6 in')}`;
+  `geom: geoCard(P, h),` and the new `geoCard(P, h)` (the card "Owner geometry warnings": the warnings and advisories, each linked to its
+  worked step, the notes, the steps; CTDOT: the select `xs.ctState`).
+- `ui/summary.js`: before `<p><b>Owner rules</b>` the paragraph `#sum-ogw` (the items, apart from the verdict, link to the Cross-section tab).
+- `report/builders.js` `summary()`: `ogNote` in the governing sub (after `dfNote,`) and the sub `ogSub` ("Owner geometry warnings": items with
+  [[step]] links, notes, the rule table, the steps) after `dfSub`. `exec()` (the verdict) is not changed.
+- `ui/settings.js`: group own, card "Owner geometry warnings" (tab xsec): `xs.sidewalks.curbW`, `xs.sidewalks.curbH`, `xs.ctState` (borderline:
+  also on the Cross-section tab).
+- `engine/model.js` `validate()`: after `nn(x.sip, …); nn(x.allow, …);` input errors for curbW (≥ 0 or blank), curbH (> 0 or blank), ctState
+  ('yes' | 'no'); the schema comment lists the three optional fields (absent = 6 in, 6 in, yes: CLAUDE.md §5, no migration, old files unchanged).
+- `engine/owners.js`: the `where` text of RIDOT deck.oh, deck.oh06, CTDOT deck.oh, deck.min, deck.haunch, spacing, MassDOT sd.ratio, xf.skew40,
+  xf.skew50, sw.ext: before "Preliminary sizing: check G6" (etc., the old app); after "Live warning (OGW 2026-11-30): shared/owner-geometry.js
+  through engine/ownergeo.js; Cross-section tab, card "Owner geometry warnings", the Summary tab's warnings and the Report's Summary section".
+  CTDOT `id: 'deck.haunch'` → `id: 'deck.hmin'` (the same name as the haunch input path deck.haunch; rule ids are not saved data, no code read
+  it by id). CTDOT spacing `sec: 'V2 C2.5.4.1'` → `sec: 'V2 2.5.4.1 (four lines), C2.5.4.1 (9 ft, commentary)'` (the four-line rule is the
+  article, the 9 ft the commentary). No value changed.
+### Governing provisions
+RIDOT BDM (April 2026) 9.4.1.4, 2.2.1.7; CTDOT BRSDM Release 1 (2024) V2 9.7.1.5, 9.7.1.1, 9.7.1.1.1CT, 2.5.4.1, C2.5.4.1, 5.12.2.3.1, 2.5.2.6.3,
+2.3.3.3, 13.11.2; MassDOT Bridge Manual Part I 2.3.4.1, 2.3.6.2, 2.3.6.4, 3.6.1.3, 3.5.2.1, 2.3.3.4, 3.5.3.11, Part II Dwg. 7.2.1, 7.2.2, 7.3.6,
+12.0.2 (fixlog/shared-owner-geometry.md).
+### Check case (the built-in project, owner RIDOT)
+Before: no warning. After: "Left overhang to fascia girder depth o/d = 3.25/5.16 = 0.63 is over 0.6 (RIDOT BDM 9.4.1.4): State Bridge Engineer
+approval and a detailed torsional analysis are needed." (and Right); "Shoulder width (W_cc − N_L × 12 ft)/2 = (41.50 − 3 × 12)/2 = 2.75 ft is less
+than the RIDOT minimum 4 ft (5 ft preferred for a bicycle lane) (RIDOT BDM 2.2.1.7). Derived from 3 design lanes of 12 ft, which may differ from
+the actual striping." d = 60 + 0.75 + 1.125 = 61.875 in = 5.156 ft; o_lim = min(5.156, 9.5/2, 4) = 4 ft ≥ 3.25 ft (no overhang warning).
+No computed result or verdict changes (Summary cells and verdict of the built-in, new and 20 recorded projects hashed, main vs branch).
+### How verified
+`node tests/engine/run.mjs sb-owner-geo owner-geometry loads`, the gated run, smoke `tests/smoke/steel-bridge-owner-geo.mjs`.
+
 
 ## 2026-12-02 — PR #1799 follow-up (SBLB-T): tests pinned on the built-in new project; the clear covers in Settings   [tests; display]
 - **Cause:** #1799 gives a new project longitudinal bars (top #6 at 7.5 in, bottom #5 at 8 in; on b_eff 114 in 6.688 / 4.418 in² at c 3.502 / 1.942 in) in place of the saved 6.60 / 3.20 in² at 2.50 / 1.75 in. Values pinned on the built-in new project move (§4 change of #1799, engine values; no new calculation change here).
 - **Tests that pin another feature on the built-in project: the project taken as saved before** (`delete P.deckDesign; delete P.deck.longBars;`: its deck reinforcement the saved 6.60 / 3.20 in², so the pins stay those of main; hash proof of #1799): `tests/engine/dxf-detc.test.mjs` `projects()` (DXF baselines byte-identical), `sb-nomen.test.mjs` (Inventory RF 0.608), `sb-report-allgirder.test.mjs` `getOne` (GS7 1.229, RF 0.61, SA3 0.3388), `steel-skewv-defl.test.mjs` N4 stepped plates (Δ_LL [0.515256, 0.752547, 0.517091]; with the new bars [0.515164, 0.752271, 0.516997]); smoke `steel-bridge-dxf-unchanged.mjs` (P0 seeded as saved before on both sides: 18 DXF byte-identical with origin/main); smoke `list-input.mjs` part sbridge (both sides open the new project as saved before; results, page text and saved data identical; the input-panel readout leaves out the Deck card's bar rows, white space and the clear covers' Settings line).
 - **Smokes that pin the new project itself: pins updated (before → after):** `steel-bridge-dash.mjs` and `steel-bridge-summary.mjs` GS7 D/C 1.229 → 1.230 (1.2290 → 1.2305, the pier's steel + rebar section); `steel-bridge-graphics.mjs` negative region, steel + rebar: ȳ 33.535 → 34.020 in, I 51,050 → 51,980 in⁴, top −6.66 → −6.43, bottom +7.88 → +7.85, bars −8.42 / −7.54 → −7.93 / −7.34 ksi (hand: ȳ = (63.75·28.213 + 6.688·68.373 + 4.418·65.817)/74.856 = 34.020 in; f = 1000·12·(y − ȳ)/I); `steel-bridge-fatlife.mjs` Y_REM 58.1 → 57.7 years, with g = 0 86.3 → 84.9; `steel-bridge-deck-tscrack.mjs` DK5 0.333 → 0.444 (governed by the bottom longitudinal bars' spacing 8 / 18 in; before no longitudinal bars, transverse 6 / 18), the "Not checked: bars not entered" row gone.
 - **Display (`ui/settings.js`):** the Settings rows of the top and bottom clear cover lose "with the deck design on": since #1799 they also set the depth of the girder's longitudinal bars, deck design on or off. Before `dk('coverT', 'Top clear cover', { w: DK_ON }), dk('coverB', 'Bottom clear cover', { w: DK_ON }),`; after `dk('coverT', 'Top clear cover'), dk('coverB', 'Bottom clear cover'),`. No value changes.
-- **Saved data (§5):** none. **How verified:** the four engine tests and the eight smokes above run locally on the branch.
+- **Round 2 (2026-12-02, after merging main with #1814 / #1811 / #1812 / #1759 / #1775):** six more engine tests pin other features on the built-in project and now take it as saved before (`asSaved(…defaultProject())`, the same two deletions): `autodesign-splices` (the Lock result equal to origin/main's), `fatigue-prone` (FA8, four transitions), `rating-mbe4` (6A.6.4.2.2 f_R), `sb-flskew-appl` (F2/F3 26.9° hand check), `fatigue-mbe4` (Cat E gusset, WIM, saved projects), `flexure` (SB2-R2 GS7 1.134). `steel-bridge-dxf-unchanged` passes with main's DUCT-Q2 INTENDED list and the saved-before seed.
+- **Saved data (§5):** none. **How verified:** the full steel engine suite (125 files affected by the branch, full mode, gated slot): 0 bad; all 61 steel smokes (steel-bridge-*, sbd-*) and list-input part sbridge: all passed.
+
+## 2026-12-02 — PR: UWS — Uncoated weathering steel: the sacrificial thickness taken off the plates in every check (owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2)   [CALCULATION CHANGE: RIDOT projects with the setting on]
+Basis: engineer request 2026-12-02 (port of the old app's GirderDetail / Preliminary sizing input OWN26 / GD59, docs/steel-bridge-comparison.md C-31, with a new default). **Default changed from the 2026-10-15 decision (GD59 "default off"):** new projects use 'auto' = on when the owner is RIDOT and any girder plate is a weathering grade; projects saved before have no field and read 'no' (results unchanged). The owner row `ws.sac` (engine/owners.js) is unchanged: 1/16 in top flange, web and stiffeners, 1/8 in bottom flange.
+
+- **Setting (saved data, §5: a new optional field, nothing rewritten):** `materials.wsUncoated: 'auto' | 'yes' | 'no'`; absent = 'no'. `engine/model.js`: new `WS_GRADES` ('50W', 'HPS50W', 'HPS70W'), `wsMode(P)`, `wsOf(P)` (null, or `{ t, w, b, s, mode, auto, weath, rule }`), `netPlates(s, W)` (t_w − W.w, t_t − W.t, t_b − W.b; keeps `tF` = the ordered thicknesses), `wsSegments(P, segs)` (the same array when off). `newProject()` writes `'auto'`; `defaultProject()` is unchanged (the engine baselines). `validate`: an unknown value, and a plate not thicker than its sacrificial thickness, are input errors. Input: Materials tab, card "Steel (ASTM A709)", `wsCard()` in index.html (shown only for an owner with the rule).
+- **Uses the design (net) plates (before: the plates as entered; after: `wsSegments(P, …)`):**
+  - payload zones (`const zones = g.segments.map(` → `const zones = window.SBDModel.wsSegments(P, g.segments).map(`): `ui/rating.js fromAnalysis` (Flexure and Rating), `ui/shear.js fromAnalysis`, `ui/fatigue.js fromAnalysis`, `ui/demands.js payload` (Custom demands), `engine/autodesign.js payloadOf`;
+  - plate lookups `segAt`: `ui/shear.js` (no-file layout), `ui/fatigue.js studsOf` and the example studs path, `engine/autodesign.js payloadOf` (stud pitch), `ui/flexure.js inputs` (example path), `ui/welds.js` (with `tF`);
+  - `engine/splices.js inputsAt` (`sectionAt(g.segments, x)` → `sectionAt(…wsSegments(P, g.segments), x)`), `engine/constructibility.js fromAnalysis` (`segs`);
+  - stiffeners: `ui/shear.js build`, `env = { owner, lf }` → `env = { owner, lf, ws: wsOf(P).s }` when on (engine/stiffeners.js already designs with t_p − env.ws and adds env.ws to the owner minimums, GD59);
+  - Section properties tab (`index.html calc`) and the report's section cards (`report/data.js sections`): the net plates, with the worked steps `ws.tw`, `ws.topT`, `ws.botT` first (new `SBDSections.netSteps`).
+- **Uses the plates as ordered (unchanged):** self-weight (`engine/loads.js steelWeight`), the stiffness for moments, shears and reactions (`engine/analysis.js`; deflections: see the decision below), LLDF K_g, cross-frame depths, drawings, sheets, 3D, LGA export, hand-offs (girder depth), quantities/BOM; the minimum fillet weld size FW4 (Table 6.13.3.4-1, `engine/welds.js`: `r.wminT = wMinFor(Math.max(r.topT, r.tw))` → the same on `r.tF || r`); hand-off files (plates used as in the file, as GD59 (d)).
+- **Auto design (`engine/autodesign.js`):** `settings` adds `lim.wsT, wsB, wsW` (0 when off). Before → after: flange `tmin = up(max(tfMin, 1.1 t_w, b/24, …))` → `up(max(tfMin + a, 1.1(t_w − a_w) + a, b/24 + a, …))`; `treq = up(req/b)` → `up(req/b + a)`; web `max(twMin, D/150, …)` → `max(twMin + a_w, D/150 + a_w, …)` (design, webPiece, trim); `reqFrom`/`reqInit` areas `b t` → `b(t − a)`; trim proportion rule `t < 1.1 t_w` → `t − a < 1.1(t_w − a_w)`. a = 1/16 in (top) or 1/8 in (bottom), a_w = 1/16 in; all + 0 when off (bit-identical).
+- **Governing provision:** RIDOT Bridge Design Manual (April 2026) 6.2.1 and 6.4.2 (paraphrased: uncoated weathering steel, a sacrificial thickness of 1/16 in on the top flange, web and stiffeners and 1/8 in on the bottom flange, above the minimum thicknesses; the design uses the reduced section). AASHTO LRFD 10th Ed. (2024): no formula changed; Art. 6.10.2 proportion limits on the design plates.
+- **Check case (built-in example, owner RIDOT, Grade 50W, setting Automatic; segment 1, 0–88 ft, 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom):**
+  - Design plates: t_w = 0.5625 − 0.0625 = 0.5000 in; t_t = 0.75 − 0.0625 = 0.6875 in; t_b = 1.125 − 0.125 = 1.0000 in.
+  - Steel area: before 16(0.75) + 60(0.5625) + 16(1.125) = 63.75 in²; after 16(0.6875) + 60(0.5) + 16(1.0) = 57.00 in².
+  - Flexure at x = 43.00 ft: M_DC1 = 1059.40 kip-ft and M_u = 5619.40 kip-ft before and after (self-weight and stiffness of the ordered plates); M_n 9299.43 → 8239.28 kip-ft; GS6 0.6043 → 0.6820; girder governing GS7 (x = 250.01 ft) 1.351 → 1.515.
+  - Setting off, absent, or owner AASHTO: identical results (tests/engine/sb-uws.test.mjs compares every flexure check).
+- **Tests:** `tests/engine/sb-uws.test.mjs` (new: wsOf, validation, the hand check, Flexure net plates with unchanged dead-load moments, Shear web and stiffeners, FW4 on the ordered plate (13/16 in flange as ordered, 3/4 in net: 5/16 in), Auto design limits, Report notes).
+- **Other copies:** none (the archived app's copy, plWS, is not maintained).
+- **Engineer decisions 2026-12-02 (after the first commit):** (1) default on for RIDOT projects (new projects 'auto', as built; projects saved before stay off until the setting is changed); (2) **deflections use the reduced section** (below); (3) rolled shapes take the reduction on their three equivalent plates (as built; their self-weight stays the tabulated W).
+- **Deflection on the reduced section (`engine/analysis.js analyzeGirder`):** new `WSd = MD.wsOf(P)`, `segsD` (I_s, I_3n, I_n, I_cr of `MD.netPlates(q.p, WSd)`), `sbSD`, `sb3D`, `sbND` (the same arrays as `sbS`, `sb3`, `sbN` when off). After the dead-load stages: when on, each stage's `defl` (DC1steel, DC1wet, DC2, DW, CL, UT, UF) is replaced by `SA(sb*D, same loads).defl` (its M, V, R kept). Camber stages: `sb: sbS` / `sb3` → `sbSD` / `sb3D`. `bridgeEI` (LL deflection, N4): this girder's segments and the other types' plates → net (`segsD`, `MD.netPlates(…, WSd)`), `sbN` → `sbND`; it returns `same: same && !WSd` so that the LL deflection takes its own run on the net stiffness. Moments, shears, reactions, the cracked zones, the pour sequence and K_g: unchanged (ordered plates).
+- **Deflection check case (built-in, RIDOT, 50W, Automatic):** a simple 100 ft span, one segment (the segment 1 plates): I_s 37,471.8 → 33,596.7 in⁴; the steel-stage deflection scales by 37,471.8 / 33,596.7 = 1.1153 (test). Built-in 3-span: steel-stage camber 0.280 → 0.302 in; total camber 1.912 → 2.059 in; LL deflection (L/800) spans 1/2/3: 0.554 / 0.757 / 0.554 → 0.608 / 0.828 / 0.608 in (limits 1.650 / 2.100 / 1.650 in); max |M_DC1| 2539.88 kip-ft before and after.
+- **Open items:** none.
+
+## 2026-12-01 — PR: steel-duct-dt-note (DUCT-Q1/Q2) — GS5 ductility: D_t without the haunch (C6.10.7.3); GS6 kept with a note where ductility fails   [§4]
+- **Engineer's answers (2026-12-01), the two open items of #1793:** Q1 keep GS6 (M_n by Eq. 6.10.7.1.2-2) where GS5 fails, with a note on the step and the check row; ductility stays its own NG. Q2 D_t for the GS5 check neglects the haunch (C6.10.7.3 permits it; conservative), worked as D_t = d + t_s.
+- **Change (`apps/steel-bridge/engine/flexure.js`):**
+  - `location()`, after anchor `r.Dp = r.Dt - yp;`: new `r.DtD = d + ts; r.ductNG = r.Dp > 0.42 * r.DtD + 1e-9;` (d: steel depth; ts: structural deck thickness, prj.deck.ts). `r.Dt` (with the haunch) is unchanged and still used by D_p and by M_n (Eqs. 6.10.7.1.2-1, -2).
+  - `checksOf()` GS5, before: `capacity: 0.42 * r.Dt` after: `capacity: 0.42 * r.DtD`. GS6 (compact), after: `...(r.ductNG ? { note: DUCT_NOTE } : {})`, with `DUCT_NOTE = 'Eq. 6.10.7.1.2-2 is calibrated only up to the ductility limit of Art. 6.10.7.3 (C6.10.7.1.2); ductility is NG, so this M_n is for information.'` (before `const ck = (o) =>`).
+  - `worked()`: new step `fx.DtD` (D_t = d + t_s, Art. 6.10.7.3, C6.10.7.3; its note gives h_h and says D_p and M_n keep the haunch) before `fx.duct.ok`; `fx.duct.ok` before: `0.42(${n3(r.Dt)})`, `ok: r.Dp <= 0.42 * r.Dt + 1e-9` after: `0.42(${n3(r.DtD)})`, `ok: !r.ductNG`. `fx.Mn0` and `fx.mn.ok` carry DUCT_NOTE when `r.ductNG`.
+- **Display:** `ui/flexure.js` check row shows `c.note` under the title; topic `mn` takes `fx.DtD`. `report/builders.js` `checksTbl()` appends ` (note)` to the check title.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 6.10.7.3, Eq. 6.10.7.3-1 and C6.10.7.3 (D_t with a lower-bound haunch, or conservatively neglecting it); C6.10.7.1.2 (Eq. 6.10.7.1.2-2 calibrated at the D_p limit). D_p stays D_t(with haunch) − y_p: the actual distance from the top of the deck to the PNA (only D_t is reduced, which is conservative in every case).
+- **Check cases:**
+  - Built-in project, x = 43.00 ft: d = 1.125 + 60 + 0.75 = 61.875 in; before D_t = 61.875 + 2 + 8 = 71.875 in, 10.054 ≤ 0.42(71.875) = 30.188 in, ratio 0.3331; after D_t = 61.875 + 8 = 69.875 in, 10.054 ≤ 29.348 in, ratio 0.3426. OK both; no verdict change on the built-in project.
+  - Made-up (positive segments D = 42 in, bottom flange 22 × 3 in): D_t 55.75 → 53.75 in; 24.625 ≤ 23.415 → 22.575 in; ratio 1.0517 → 1.0908 (NG both); GS6 0.444 unchanged, now with the note.
+  - Verdict change (made-up, bottom flange 22 × 2.90625 in): D_p = 22.791 in; before ≤ 0.42(55.656) = 23.376 in OK (0.9750), girder governing GS7 0.9869 at x = 250.01 ft; after ≤ 0.42(53.656) = 22.536 in NG (1.0113) at every positive-moment location, girder governing GS5 1.0113.
+  - RIDOT / MassDOT (haunch 0 in the section properties, OWN8): no change.
+- **Tests:** `tests/engine/sb-duct-gov.test.mjs` (new case DUCT-Q1/Q2; DUCT ratios 1.0517 → 1.0908), `tests/engine/flexure.test.mjs` (GS5 parity with GirderDetail is now compared on GirderDetail's D_t with the haunch, and the capacity 0.42(d + t_s) checked; the hand case 30.19 → 29.35 in), `tests/smoke/steel-bridge-duct-gov.mjs` (22.57 in, 1.091, the note on the GS6 row).
+- **Saved data (§5):** none. **Other copies:** none (the archived GirderDetail keeps D_t with the haunch).
+- **DXF (follow-up, same PR):** `tests/smoke/steel-bridge-dxf-unchanged.mjs` compared every Download DXF byte for byte with origin/main and failed at "flexure-checks (row 5)" (x = 72.00 ft, built-in project with a field splice at 82 ft). The only difference is the GS5 (DUCT) bar of the checks chart: ratio 0.3331 → 0.3426. DXF lines 2794 and 2804 (bar top y) `-111.347101` → `-110.870453`; 2818 and 2830 (label y) `-108.947101` → `-108.470453`; 2824 (label) `0.33` → `0.34`. The other 17 graphics are byte-identical. The smoke gained `INTENDED` (exact [line, REF text, new text] triples per graphic): a graphic passes when every differing line is listed. Once main contains this change the texts are equal again and the list goes unused.
 
 ## 2026-12-01 — claude/sb-girder-section-sheet (GSEC) — new DXF sheet "GIRDER SECTION AND LOADS" (display / export only; stacked on PR #1799)
 - **Request (engineer, 2026-12-01):** "Add a sheet to the DXF output for the girder section. It should show the girder with all the geometry, the slab, the rebar, etc. It should also show a summary of the loading DC, DC2, DW, LL and the LLDFs."

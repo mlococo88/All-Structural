@@ -8,12 +8,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 const E = f => path.join(ROOT, 'apps/steel-bridge', f);
 const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', E('engine/model.js'), E('engine/sections.js'), E('engine/flexure.js'), E('engine/owners.js'), 'lldf.js', E('engine/lldf.js'), E('engine/loads.js'),
   E('engine/shear.js'), E('engine/stiffeners.js'), E('engine/analysis.js'), E('engine/fatigue.js'), E('engine/rating.js'), E('engine/framing.js'), E('ui/shear.js'), E('ui/flexure.js'), E('ui/rating.js'));
 const RT = U.SBDRating, near = (a, b, t, w) => assert.ok(Math.abs(a - b) <= t, `${w}: ${a} vs ${b}`);
-const rate = mod => { const P = U.SBDModel.defaultProject(); if (mod) mod(P); const R = U.SBDRatingUI.build({ P, g: 0, src: 'analysis' }); assert.ok(!R.err, R.err); return R; };
+const rate = mod => { const P = asSaved(U.SBDModel.defaultProject()); if (mod) mod(P); const R = U.SBDRatingUI.build({ P, g: 0, src: 'analysis' }); assert.ok(!R.err, R.err); return R; };
 const row = (R, name, key) => R.rows.find(q => q.name === name && q.key === key);
 
 test('MBE 4th Ed. 6A.4.2.4: φ_s = 1.0 on shear, flexure keeps φ_c φ_s (built-in project, x = 109.99 ft)', () => {

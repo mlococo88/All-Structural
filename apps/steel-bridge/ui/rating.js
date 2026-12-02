@@ -60,7 +60,7 @@
         V_LLpos: Math.max(ll.VRpos[i], ll.VLpos[i]), V_LLneg: Math.min(ll.VRneg[i], ll.VLneg[i]),
         V_FATpos: f ? Math.max(f.VRpos[i], f.VLpos[i]) : 0, V_FATneg: f ? Math.min(f.VRneg[i], f.VLneg[i]) : 0,
         ...(q ? { M_PLpos: q.Mpos[i], M_PLneg: q.Mneg[i], V_PLpos: Math.max(q.VRpos[i], q.VLpos[i]), V_PLneg: Math.min(q.VRneg[i], q.VLneg[i]) } : {}) }; });
-    const zones = g.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const m = P.materials, d = P.deck, sk = ((P.xs || {}).skews || []).slice();
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !R.h0 },

@@ -425,6 +425,9 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     out.stored = await p.evaluate(() => JSON.parse((localStorage.getItem('sbd2.project.current') || 'null').replace(/"(savedAt|ts|at|updatedAt|modified|created|producedAt)":"[^"]*"/g, '"$1":"T"')));
     // BEFF (#1731, engineer accepted 2026-12-01): girders[i].beffOv is the one saved field #1731 adds (absent at BASE): not compared
     if (out.stored && Array.isArray(out.stored.girders)) out.stored.girders.forEach(g => { delete g.beffOv; });
+    // UWS (#1815, engineer request 2026-12-02): materials.wsUncoated is the one saved field #1815 adds (a new project writes 'auto'; absent at
+    // BASE). The smoke project's owner is AASHTO (no ws.sac rule), so the setting is off and every result is compared as before: not compared
+    if (out.stored && out.stored.materials) delete out.stored.materials.wsUncoated;
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
@@ -445,8 +448,9 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
         k.querySelectorAll('label[for^="i_girders."][for$=".beff"]').forEach(l => l.childNodes.forEach(c => { if (c.nodeType === 3) c.textContent = c.textContent.replace(/ \(override\)$/, ''); }));
         k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
         return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
-          .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')
-          .replace(/\s+/g, ' ').replace('In Settings › Deck design: Top clear cover; Bottom clear cover.', ''); }); }   // SBLB (#1799): white space only; the Settings line of the clear covers, now drawn on the Deck card whatever the deck design (display; absent at BASE, where the covers were drawn with the deck design on only) (the Deck card's rows are drawn by ui/deck.js now; the rows themselves are removed above)   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
+          .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
+          .replace(/Sidewalk curb width \(owner width checks\)|Approach curb reveal \(CTDOT curb check\)/g, '')   // RLI5 (OGW #1758, 2026-12-01): the two new input labels of the owner geometry settings (display text only)
+          .replace(/\s+/g, ' ').replace('In Settings › Deck design: Top clear cover; Bottom clear cover.', ''); }); }   // SBLB (#1799): white space only; the Settings line of the clear covers, now drawn on the Deck card whatever the deck design (display; absent at BASE, where the covers were drawn with the deck design on only)
     return out;
   },
   tableSel: '#i_spans + [data-sli="host"]',

@@ -55,10 +55,17 @@ async function grab(file) {
   return out;
 }
 
+/* Intended changes against a REF that predates them, each an exact [line number (1-based), REF line, new line] of one graphic's DXF text; a graphic
+   passes when every line that differs is listed (and nothing else differs). Once REF contains the change the texts are equal and the list is unused.
+   DUCT-Q2 (#1814, engineer 2026-12-01): GS5 ductility takes D_t = d + t_s (haunch neglected, C6.10.7.3): the DUCT bar of the checks chart at row 5
+   (x = 72.00 ft) is taller, ratio 0.3331 -> 0.3426 (label 0.33 -> 0.34; bar top and label y). */
+const INTENDED = { 'flexure-checks (row 5)': [[2794, '-111.347101', '-110.870453'], [2804, '-111.347101', '-110.870453'], [2818, '-108.947101', '-108.470453'], [2824, '0.33', '0.34'], [2830, '-108.947101', '-108.470453']] };
+const sameOrIntended = (n, x, y) => { if (x === y) return true; const A = x.split('\n'), B = (y || '').split('\n'), L = INTENDED[n] || []; if (A.length !== B.length || !L.length) return false;
+  for (let i = 0; i < A.length; i++) if (A[i] !== B[i] && !L.some(([ln, f, t]) => ln === i + 1 && A[i].trim() === f && B[i].trim() === t)) return false; return true; };
 const t0 = Date.now();
 try {
   const [a, c] = [await grab(path.join(tree, 'apps/steel-bridge/index.html')), await grab(path.join(REPO, 'apps/steel-bridge/index.html'))];
   const names = Object.keys(a); assert.ok(names.length > 0, 'graphics');
-  names.forEach(n => { assert.ok(/SECTION/.test(a[n]) && /EOF/.test(a[n]), `${n}: a DXF from ${REF}`); assert.ok(a[n] === c[n], `${n}: the DXF differs from ${REF} (${a[n].length} vs ${(c[n] || '').length} chars)`); });
-  console.log(`ok  Download DXF unchanged from ${REF} (${sha}): ${names.length} graphics byte-identical (${names.map(n => `${n} ${hash(a[n])}`).join(', ')}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  names.forEach(n => { assert.ok(/SECTION/.test(a[n]) && /EOF/.test(a[n]), `${n}: a DXF from ${REF}`); assert.ok(sameOrIntended(n, a[n], c[n]), `${n}: the DXF differs from ${REF} (${a[n].length} vs ${(c[n] || '').length} chars)`); });
+  console.log(`ok  Download DXF unchanged from ${REF} (${sha}): ${names.length} graphics byte-identical or with only the listed intended changes (${names.map(n => `${n} ${hash(a[n])}`).join(', ')}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } catch (e) { console.log('FAIL', e.message); process.exitCode = 1; }
