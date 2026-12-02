@@ -8,6 +8,9 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 const E = f => path.join(ROOT, 'apps/steel-bridge', f);
 const FILES = ['units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', 'report.js'].concat(['engine/model.js', 'engine/sections.js', 'engine/flexure.js', 'engine/owners.js',
@@ -16,10 +19,10 @@ const FILES = ['units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js
   'ui/splices.js', 'ui/constructibility.js', 'ui/welds.js', 'report/data.js', 'report/builders.js', 'report/summary.js'].map(E));
 const W = loadShared(...FILES);
 const M = W.SBDModel, FR = W.SBDFraming, near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`);
-const skewed = (th, f) => { const P = M.defaultProject(); P.xs.skews = P.xs.skews.map(() => th); if (f) f(P); return P; };
+const skewed = (th, f) => { const P = asSaved(M.defaultProject()); P.xs.skews = P.xs.skews.map(() => th); if (f) f(P); return P; };
 
 test('F1: Fatigue & studs n from w_c for E_c (0.145 kcf), as the Section properties; hand check', () => {
-  const P = M.defaultProject(); P.materials.concrete.wcE = 0.145;
+  const P = asSaved(M.defaultProject()); P.materials.concrete.wcE = 0.145;
   // E_c = 120,000 K_1 w_c² f′c^0.33 = 120,000(1)(0.145)²(4)^0.33 = 2523.0 × 1.58004 = 3986.4 ksi; n = 29,000/3986.4 = 7.274
   // (w_c = 0.150: E_c = 2700(1.58004) = 4266.1 ksi, n = 6.798: the value the Fatigue tab used before)
   const nE = 29000 / (120000 * 0.145 ** 2 * 4 ** 0.33), nW = 29000 / (120000 * 0.15 ** 2 * 4 ** 0.33);
@@ -67,11 +70,11 @@ test('F2/F3: made-up 26.9° bridge, interior girder: f_ℓ split between DL and 
 });
 
 test('F6: span-to-depth guidance flags a made-up shallow girder, not the normal one; informational only (verdict unchanged)', () => {
-  const P = M.defaultProject(), A = W.SBDAutoDesign;
+  const P = asSaved(M.defaultProject()), A = W.SBDAutoDesign;
   // normal: continuous, L = 140 ft: d_o = 60 + 0.75 + 1.125 + 2 + 8.5 = 72.375 ≥ 0.032(140)(12) = 53.76; d_s = 61.875 ≥ 0.027(140)(12) = 45.36
   const n = A.depthFlag(P, 0); assert.equal(n.flagged, false); near(n.dO, 72.375, 1e-9, 'd_o'); near(n.G.needO, 53.76, 1e-9, '0.032L');
   // shallow: D = 36 in everywhere: d_s = 36 + 0.75 + 1.125 = 37.875 < 45.36 and d_o = 48.375 < 53.76: flagged
-  const S = M.defaultProject(); S.girders[0].segments.forEach(s => { s.D = 36; }); const f = A.depthFlag(S, 0);
+  const S = asSaved(M.defaultProject()); S.girders[0].segments.forEach(s => { s.D = 36; }); const f = A.depthFlag(S, 0);
   assert.equal(f.flagged, true); near(f.ds, 37.875, 1e-9, 'd_s'); assert.ok(f.rows.every(q => !q.ok)); assert.match(f.text, /below optional AASHTO depth guidance/);
   // the Auto design depth rule (I-beam portion row) uses the same need: 0.027(140)(12) = 45.36 in
   near(A.depthGuide([110, 140, 110], true).needI, 45.36, 1e-9, 'depthGuide');
@@ -83,9 +86,9 @@ test('F6: span-to-depth guidance flags a made-up shallow girder, not the normal 
 
 test('SA4: applicability of the line-girder analysis: no skew (nothing), 25° short wide span (I_S 0.41: NOTE, was WARNING before SBIS), 65° (FAIL)', () => {
   const AN = W.SBDAnalysis;
-  let A = AN.applicability(M.defaultProject()); assert.equal(A.level, 'ok');
+  let A = AN.applicability(asSaved(M.defaultProject())); assert.equal(A.level, 'ok');
   // made-up simple span 43 ft, 5 girders at 9.5 ft (w_g = 38 ft), 25°: I_S = 38 tan25° / 43 = 38(0.46631)/43 = 0.412 > 0.30
-  const P = M.defaultProject(); P.spans.lengths = [43]; P.spans.continuity = 'simple'; P.xs.skews = [25, 25];
+  const P = asSaved(M.defaultProject()); P.spans.lengths = [43]; P.spans.continuity = 'simple'; P.xs.skews = [25, 25];
   P.girders[0].segments = [{ ...P.girders[0].segments[0], x0: 0, x1: 43, D: 24 }];
   A = AN.applicability(P); near(A.Is[0].Is, 0.412, 0.001, 'I_S'); near(A.wg, 38, 1e-9, 'w_g');
   // SBIS (engineer 2026-11-19; 10th Ed. 4.6.3.3.2, p. 4-72): I_S > 0.30 is a NOTE (before: 'warn'); 4.6.3.3.2 cited only in its own note
@@ -94,5 +97,5 @@ test('SA4: applicability of the line-girder analysis: no skew (nothing), 25° sh
   const sIs = A.steps.find(t => t.id === 'ap.Is0'); assert.equal(sIs.ok, undefined, 'no pass/fail mark on I_S'); assert.match(sIs.note, /Not a code limit/);
   assert.ok(A.items.some(q => q.id === 'sk20' && q.level === 'note'));
   assert.notEqual(A.level, 'ok'); assert.ok(A.steps.some(t => t.id === 'ap.Is0' && /tan/.test(t.sub)));
-  const Q = M.defaultProject(); Q.xs.skews = Q.xs.skews.map(() => 65); A = AN.applicability(Q); assert.equal(A.level, 'fail'); assert.equal(A.items.find(q => q.id === 'skew60').level, 'fail');
+  const Q = asSaved(M.defaultProject()); Q.xs.skews = Q.xs.skews.map(() => 65); A = AN.applicability(Q); assert.equal(A.level, 'fail'); assert.equal(A.items.find(q => q.id === 'skew60').level, 'fail');
 });

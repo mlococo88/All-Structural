@@ -281,6 +281,10 @@
   const PARTS = { gd: 'GirderDetail modules', pl: 'Preliminary sizing (PlateLine)', st: 'Design & Rating (ST-Girder)' };
   function fromParts(o) {
     const P = M().defaultProject(), notes = [], read = {};
+    // SBLB (2026-12-01): the old programs hold the deck reinforcement as an area per girder (GirderDetail gs.Art / gs.Arb, ST-Girder negM.As):
+    // the import keeps that form (deck.rebar, used as saved, 'legacy', until bars are picked), on the former template's areas where the file
+    // has none, exactly as before this change; the new template's longitudinal bars (deckDesign) are not added.
+    P.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }; delete P.deckDesign; delete P.deck.longBars;
     P.analysis = {};
     if (o.pl) read.pl = fromPL(o.pl, P, notes);
     if (o.gd) read.gd = fromGD(o.gd, P, notes, !!o.pl);

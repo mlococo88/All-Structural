@@ -54,7 +54,7 @@ function checkSet(P, name) {
   const R = X.parse(t), nb = G.nb, pgs = RS.pgs, ids = B.sheets.map(s => s.id), ent = R.entities;
   assert.equal(ent.length, B.D.E.length, `${name}: one file entity per drawing entity`);
   // the sheet list: GirderDetail's order; one elevation per girder; splice sheets per plate girder and splice; diagrams per plate girder
-  const want = ['cover', 'plan', 'erect', 'elev', ...G.girders.map(g => `gelev${g.i + 1}`), 'sec'];
+  const want = ['cover', 'plan', 'erect', 'elev', ...G.girders.map(g => `gelev${g.i + 1}`), 'sec', ...[...new Set(G.girders.map(g => g.pg))].map(pg => `gsec${pg}`)];   // GSEC: one girder section sheet per girder type in use
   pgs.forEach(pg => (RS.pg[pg].spl ? RS.pg[pg].spl.list : []).forEach((s, k) => { if (s.R && s.R.fl && !(s.R.errors || []).length) want.push(`spl${pg}_${k}`); }));
   pgs.forEach(pg => { if (RS.pg[pg].an) want.push(`diag${pg}`); }); want.push('summ', 'reac', 'fat');
   if (G.deck.ohL > 0) want.push('oh'); want.push('bs', 'cf', 'ts', 'sc', 'std'); if (pgs.some(pg => RS.pg[pg].wt && RS.pg[pg].wt.R.tr.length)) want.push('wt');
@@ -140,9 +140,10 @@ test('Sheets: five hand-off payloads (each with its own cross-section), every sh
 
 test('Hand check: built-in project sheets (FS1 bolts, weld quantities, plan splice plates, title block)', () => {
   const { G, RS, B } = BUILT || checkSet(J(M.defaultProject()), 'built-in');
-  // 5 girders x 360 ft, one plate girder: 25 sheets (cover, plan, erection, elevation, 5 girder elevations, section, 4 splices, diagrams,
-  // summary, reactions, fatigue, overhang, bearing stiffeners, cross-frames, stiffeners, studs, standard details, transitions)
-  assert.equal(B.sheets.length, 25);
+  // 5 girders x 360 ft, one plate girder: 26 sheets (cover, plan, erection, elevation, 5 girder elevations, section, girder section and loads
+  // (GSEC, 2026-12-01; 25 before), 4 splices, diagrams, summary, reactions, fatigue, overhang, bearing stiffeners, cross-frames, stiffeners,
+  // studs, standard details, transitions)
+  assert.equal(B.sheets.length, 26);
   // FS1 at 82 ft (Field splices tab design): bolts per flange = 2 sides x n_rows x 2 n_lines; web 2 x (rows x columns)
   const F = RS.pg[0].spl.list[0].R, nf = f => 2 * F.fl[f].nr * 2 * F.fl[f].nl;
   // the design (Field splices tab, auto-design): top 3 rows x 2 lines each side of the web: 2 x 3 x 4 = 24; bottom 4 x 2: 2 x 4 x 4 = 32;
@@ -157,6 +158,6 @@ test('Hand check: built-in project sheets (FS1 bolts, weld quantities, plan spli
   // plates: the built-in girder G1 per 360 ft (segments of the Girders & plates tab) x 5 lines at 490 pcf
   const g = G.girders[0], A = g.segs.reduce((a, s) => a + (s.s1 - s.s0) * 12 * (s.topB * s.topT + s.botB * s.botT + s.D * s.tw), 0);
   close(B.Q.lb, 5 * A * 490 / 1728, 1e-6, 'plate weight');
-  // title block of sheet 1: "NEW STEEL BRIDGE", "COVER AND SHEET INDEX", FULL SIZE (k = 1), "1 OF 25"
+  // title block of sheet 1: "NEW STEEL BRIDGE", "COVER AND SHEET INDEX", FULL SIZE (k = 1), "1 OF 26"
   assert.equal(B.sheets[0].k, 1); assert.equal(B.sheets[0].title, 'COVER AND SHEET INDEX');
 });

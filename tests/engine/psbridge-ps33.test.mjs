@@ -65,7 +65,7 @@ test('PS-33 (3): the Girders & strands tab states the fit rule; for a box or a s
   const html = P => W.PSBInputsUI.tab ? W.PSBInputsUI.tab('gird', P) : W.PSBInputsUI.cards('gird', P);
   const tb = html(project('AASHTO BIII-36 (39in)', [{ n: 16, y: 2 }])), ti = html(project('PCI BT-72', [{ n: 10, y: 2 }])), ts = html(project('AASHTO SIV-48 (21in)', [{ n: 22, y: 2 }]));
   [tb, ti, ts].forEach(t => assert.ok(t.includes('at least 2 in from its edges (PS-28) and at least 1.25 in from the face of a void (PS-39; 1.5 in before, PS-33)'), 'the rule'));
-  assert.ok(tb.includes('Box beam: the standard strand patterns (CTDOT BDM plates 5.2.2 / 5.2.3) have strands in vertical columns in the webs; enter them as the nearest contiguous rows (same height and count). The results use only each row\'s height y and count n'));
+  assert.ok(tb.includes('Box beam: the standard strand patterns (CTDOT BDM plates 5.2.2 / 5.2.3) have strands in vertical columns in the webs; enter such a row with its Placement ("in the webs": one row per height, half the strands in each web; "between the voids": the strands on the 2 in grid where the voids leave room, the outermost first). The results use only each row\'s height y and count n'), '4b: the Placement replaces the nearest contiguous rows');
   assert.ok(ts.includes('Deck slab: the standard strand patterns (CTDOT BDM plates 5.1.3–5.1.6) have rows with strands only between and outside the voids'));
   assert.ok(!/standard strand patterns/.test(ti), 'not for an I-girder');
 });

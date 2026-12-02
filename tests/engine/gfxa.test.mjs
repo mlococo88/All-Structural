@@ -35,7 +35,7 @@ function secResult(P, gi, seg, region) {
   const g = P.girders[gi], s = g.segments[seg], G = M.GRADES, m = P.materials, d = P.deck, lf = OWN.loadFactors(P.ownerRules.owner, P.ownerRules.eta, P.xs.nb);
   const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
   const plates = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
-  const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: g.beff, rebar: d.rebar };
+  const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: g.beff, rebar: M.deckRebar(P) };   // SBLB: as index.html calc()
   const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
   return { g, s, nr, lf, c: SEC.card(plates, deck, mat, nr.n, { region, rebarInPositive: d.rebarInPositiveMp }) };
 }
@@ -43,7 +43,8 @@ function secResult(P, gi, seg, region) {
 const PAY = [['gd_builtin28_AASHTO_G1.json', { nb: 5, bays: [9.5, 9.5, 9.5, 9.5], skews: [28, 28, 28, 28], spl: [82, 145, 215, 278] }], ['gd_builtin_CTDOT_G3.json', { nb: 4, bays: [10, 10.5, 10], skews: [0, 0, 0, 0], spl: [90, 270] }],
   ['gd_curb_MassDOT_G2.json', { nb: 6, bays: [8, 8, 8.5, 8, 8], skews: [15, 15, 15, 15], spl: [] }], ['gd_util_RIDOT_G4.json', { nb: 7, bays: [7.5, 7.5, 7.5, 7.5, 7.5, 7.5], skews: [35, 35, 35, 35], spl: [85, 275] }],
   ['gd_xsA_AASHTO_G5.json', { nb: 3, bays: [11, 11], skews: [10, 30, 40, 25], spl: [100, 260] }]];
-const projects = () => [['built-in', J(M.defaultProject())], ...PAY.map(([f, o]) => { const P = projectFromPayload(readPayload(f)); P.xs = M.defaultXs(P); Object.assign(P.xs, { nb: o.nb, bays: o.bays, skews: o.skews });
+const legacyDeck = P => { delete P.deckDesign; delete P.deck.longBars; P.deck.rebar = { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }; return P; };   // SBLB (2026-12-01): the built-in project as saved before (its hand check below)
+const projects = () => [['built-in', legacyDeck(J(M.defaultProject()))], ['built-in, bars', J(M.defaultProject())], ...PAY.map(([f, o]) => { const P = projectFromPayload(readPayload(f)); P.xs = M.defaultXs(P); Object.assign(P.xs, { nb: o.nb, bays: o.bays, skews: o.skews });
   P.framing = { ...M.defaultFraming(), splices: o.spl }; P.stiffeners = M.defaultStiffeners(); P.crossframes = M.defaultCrossframes(); P.ownerRules = P.ownerRules || { owner: 'AASHTO', eta: { D: 'no', R: 'auto', I: 'no', eD: 1, eR: 1, eI: 1 } }; return [f, P]; })];
 
 test('gfxa: Section properties graphic (both regions, all load cases): layers, neutral axes at the table values, finite', () => {
@@ -89,7 +90,7 @@ test('gfxa: Section properties screen graphic, negative region: steel (DC1) and 
     const R = secResult(P, 0, 0, 'neg'), c = R.c, d = c.s.d, f = (sec, y) => -1000 * 12 * (y - sec.yb) / sec.I;
     if (c.comp) { const s0 = P.girders[0].segments[0], dk = P.deck, mat = { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 };   // the engine's stage stresses (flexure location), same section and deck
       const r = W.SBDFlexure.location({ name: 't', x: 0, region: 'neg', plates: { D: s0.D, tw: s0.tw, topB: s0.topB, topT: s0.topT, botB: s0.botB, botT: s0.botT }, beff: R.g.beff, Lb: 20, Cb: 1, M: { DC1: -1000, DC2: -1000, DW: -1000, LLn: -1000 } },
-        { mat, deck: { ts: dk.ts, haunch: OWN.haunchInProps(dk.haunch, R.lf), rebar: dk.rebar }, n: R.nr.n });
+        { mat, deck: { ts: dk.ts, haunch: OWN.haunchInProps(dk.haunch, R.lf), rebar: M.deckRebar(P) }, n: R.nr.n });
       assert.equal(r.stg.DC1.sec, r.card.s, `${name}: engine DC1 on steel`); ['DC2', 'DW', 'LL'].forEach(k => assert.equal(r.stg[k].sec, r.card.cr, `${name}: engine ${k} on steel + rebar`));
       const m1 = GA.secModel(P, R, 'steel'), m2 = GA.secModel(P, R, 'cr');
       assert.ok(Math.abs(m1.segs[0].fb + r.stg.DC1.top) < 1e-9 && Math.abs(m1.segs[0].fa + r.stg.DC1.bot) < 1e-9, `${name}: DC1 = engine`);
@@ -100,7 +101,7 @@ test('gfxa: Section properties screen graphic, negative region: steel (DC1) and 
       assert.deepEqual(Object.keys(m.CS), ['steel', 'cr'], `${name}: the negative region's buttons`);
       assert.equal(m.segs.length, 1, `${name} ${cs}: no deck stress`); assert.equal(m.segs[0].fa, f(sec, 0)); assert.equal(m.segs[0].fb, f(sec, d));
       assert.ok(m.segs[0].fb < 0 && m.segs[0].fa > 0, `${name} ${cs}: top flange in tension, bottom in compression`);
-      const bars = key === 'cr' ? [['top', c.cr.yRt, (P.deck.rebar || {}).top], ['bottom', c.cr.yRb, (P.deck.rebar || {}).bot]].filter(q => q[2] && q[2].A > 0) : [];
+      const bars = key === 'cr' ? [['top', c.cr.yRt, M.rebarAt(P, R.g.beff).top], ['bottom', c.cr.yRb, M.rebarAt(P, R.g.beff).bot]].filter(q => q[2] && q[2].A > 0) : [];
       assert.deepEqual(J(m.rebar.map(b => [b.w, b.y, b.f])), J(bars.map(([w, y]) => [w, y, f(c.cr, y)])), `${name} ${cs}: rebar stresses`);
       m.rebar.forEach(b => assert.ok(b.f < 0, `${name}: bars in tension`));
       const ax = Object.fromEntries(m.axes.map(a => [a.key, a.y])); assert.equal(ax.steel, c.s.yb); assert.equal(ax.pna, c.yp); assert.equal(ax['3n'], undefined); assert.equal(ax.n, undefined);

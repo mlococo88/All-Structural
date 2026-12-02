@@ -27,6 +27,16 @@ const SINCE = [
   // PS switch-over (2026-11-28): BridgeApps' default file of the app id psbeam is the new app (the old file is a redirect page to it)
   ["  var DEF={mct:'index.html', psbeam:'apps/ps-bridge/index.html', lldf:'lldf.html'};   // PS switch-over (2026-11-28): psbeam was 'Prestressed Bridge Design.html' (now a redirect page to it)",
    "  var DEF={mct:'index.html', psbeam:'Prestressed Bridge Design.html', lldf:'lldf.html'};"],
+  // PSLINK (2026-12-01, engineer: the old PS app is obsolete, no links or labels to it): the psbeam display labels name the new app, and a
+  // folder's recorded old file name (now a redirect page) opens the new app directly; the app id psbeam and every key are unchanged
+  ["  var NAMES={mct:'MCT Generator', psbeam:'Prestressed Bridge Design', lldf:'LL & DL Distribution'};   // 2026-12-01: the psbeam label was 'PS-Beam' (the old app, obsolete); the id stays psbeam",
+   "  var NAMES={mct:'MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};"],
+  ["    if(app==='psbeam'&&/^(Prestressed Bridge Design|psbeam)\\.html$/i.test(f)) f=''; return f||DEF[app]||'';   // 2026-12-01: an old app's recorded file name (a redirect page now) opens the new app directly",
+   "    return f||DEF[app]||'';"],
+  ["    psSection: {label:'Section properties',   short:'Section',   producer:'Prestressed Bridge Design',   /* display label (2026-12-01; was 'PS-Beam'); payload.producer stays 'PS-Beam' */",
+   "    psSection: {label:'Section properties',   short:'Section',   producer:'PS-Beam',"],
+  ["  var APPS={mct:'MCT', psbeam:'Prestressed Bridge Design', lldf:'LL & DL'};   // 2026-12-01: was 'PS-Beam' (display only; the id stays psbeam)",
+   "  var APPS={mct:'MCT', psbeam:'PS-Beam', lldf:'LL & DL'};"],
 ];
 const NOW = fs.readFileSync(path.join(ROOT, 'shared/bridge-suite-boot.js'), 'utf8');
 const SHARED = SINCE.reduce((s, [a, b]) => { assert.equal(s.split(a).length, 2, a); return s.replace(a, b); }, NOW);
@@ -234,10 +244,13 @@ test('the changes since the move (SINCE): each one present once, and only those'
   const E = env('lldf.html'); vm.runInContext(NOW, E.ctx); vm.runInContext("SharedBridgeBoot.registry('lldf')", E.ctx);
   assert.equal(E.ctx.BridgeApps.DEFAULTS.psbeam, 'apps/ps-bridge/index.html');
   assert.equal(E.ctx.BridgeApps.path('psbeam'), 'apps/ps-bridge/index.html');   // nothing recorded: the new app
-  // a folder where the old app recorded its file keeps that record (the old file is a redirect page to the new app)
+  // a folder where the old app recorded its file keeps that record (the old file is a redirect page to the new app); since PSLINK
+  // (2026-12-01) the link goes to the new app directly, and the record itself is not rewritten
   const F = env('lldf.html'); F.store.set('bridgeSuite.v1.appPaths', JSON.stringify({ psbeam: { file: 'Prestressed Bridge Design.html', dir: 'file:///repo/', at: { 'file:///repo/': { file: 'Prestressed Bridge Design.html' } } } }));
   vm.runInContext(NOW, F.ctx); vm.runInContext("SharedBridgeBoot.registry('lldf')", F.ctx);
-  assert.equal(F.ctx.BridgeApps.path('psbeam'), 'Prestressed Bridge Design.html');
+  assert.equal(F.ctx.BridgeApps.path('psbeam'), 'apps/ps-bridge/index.html');
+  assert.equal(JSON.parse(F.store.get('bridgeSuite.v1.appPaths')).psbeam.at['file:///repo/'].file, 'Prestressed Bridge Design.html');
+  assert.equal(F.ctx.BridgeApps.info('psbeam').name, 'Prestressed Bridge Design');
   const lines = s => s.split('\n'); const a = lines(NOW), b = lines(SHARED);
   assert.equal(a.length, b.length); assert.equal(a.filter((x, i) => x !== b[i]).length, SINCE.length);
 });

@@ -30,7 +30,8 @@
   const rule = (o, id) => (window.SBDOwners && o && o !== 'AASHTO' ? window.SBDOwners.rule(o, id) : null);
   const cite = q => (q && window.SBDOwners ? window.SBDOwners.cite(q) : '');
   const flanges = r => [['top', r.topB, r.topT], ['bottom', r.botB, r.botT]];
-  const deckOf = prj => { const dk = (prj && prj.deck) || {}, rb = dk.rebar || {}; return { nc: dk.composite === false, hand: !!dk.arHandoff, tdeck: dk.tdeck, Art: (rb.top && rb.top.A) || 0, Arb: (rb.bot && rb.bot.A) || 0 }; };
+  // SBLB (2026-12-01): the longitudinal bars' A_r on the location's b_eff (engine/sections.js rebarIn); areas as saved: as before
+  const deckOf = (prj, beff) => { const dk = (prj && prj.deck) || {}, rb = window.SBDSections && window.SBDSections.rebarIn ? window.SBDSections.rebarIn(dk.rebar, beff) : (dk.rebar || {}); return { nc: dk.composite === false, hand: !!dk.arHandoff, tdeck: dk.tdeck, Art: (rb.top && rb.top.A) || 0, Arb: (rb.bot && rb.bot.A) || 0 }; };
 
   /* items(r, prj): the GS1–GS4 (and GS22) check items of a flexure location r (engine/flexure.js location) */
   function items(r, prj) {
@@ -43,7 +44,7 @@
     });
     { const Iyc = r.cF.t * r.cF.b ** 3 / 12, Iyt = r.tF.t * r.tF.b ** 3 / 12, v = Iyc / Iyt, ratio = Math.max(0.1 / v, v / 10);
       out.push({ id: 'GS3', key: 'iy', title: 'Flange moment of inertia ratio, 0.1 ≤ I_yc/I_yt ≤ 10', ref: `${ED} Eq. 6.10.2.2-4`, demand: v, capacity: v >= 1 ? 10 : 0.1, ratio, ok: v >= 0.1 && v <= 10, inUse: true, unit: '', step: 'fx.gs3.ok' }); }
-    const own = ownerOf(r, prj), dk = deckOf(prj);
+    const own = ownerOf(r, prj), dk = deckOf(prj, r.beff);
     if (!r.pos) {
       const rM = rule(own, 'deck.rebar1'), ref = `${ED} Art. 6.10.1.7${rM ? '; ' + cite(rM) : ''}`;
       if (dk.nc) out.push({ id: 'GS4', key: 'ar', title: 'Minimum negative-flexure deck reinforcement', ref, na: 'Not applicable: noncomposite section (no deck reinforcement in the section).', inUse: false, ratio: NaN, step: 'fx.gs4.req' });
@@ -71,7 +72,7 @@
       w.add({ id: 'gs3.Iy', label: `Flange moments of inertia about the web axis (compression: ${r.cF.lab}, tension: ${r.tF.lab} flange)`, sym: 'I_{yc},\\ I_{yt}', eq: '\\frac{t_{f}b_{f}^{3}}{12}', sub: `\\frac{${n3(r.cF.t)}(${n2(r.cF.b)})^{3}}{12} = ${n2(Iyc)},\\ \\frac{${n3(r.tF.t)}(${n2(r.tF.b)})^{3}}{12} = ${n2(Iyt)}`, value: Iyc, unit: 'in^{4}', d: 2, ref: `${ED} Art. 6.10.2.2` });
       w.add({ id: 'gs3.ok', label: 'Flange moment of inertia ratio', sym: '\\frac{I_{yc}}{I_{yt}}', eq: '0.1 \\le \\frac{I_{yc}}{I_{yt}} \\le 10', sub: `\\frac{${n2(Iyc)}}{${n2(Iyt)}} = ${n3(v)}`, value: ok ? 'OK' : 'NG', unit: '', ref: `${ED} Eq. 6.10.2.2-4`, ok }); }
     if (!r.pos) {
-      const own = ownerOf(r, prj), dk = deckOf(prj), rM = rule(own, 'deck.rebar1');
+      const own = ownerOf(r, prj), dk = deckOf(prj, r.beff), rM = rule(own, 'deck.rebar1');
       if (dk.nc) w.add({ id: 'gs4.req', label: 'Minimum negative-flexure deck reinforcement', sym: 'A_{r}', eq: '', sub: '', value: 'n/a (noncomposite)', unit: '', ref: `${ED} Art. 6.10.1.7` });
       else if (dk.hand) w.add({ id: 'gs4.req', label: 'Minimum negative-flexure deck reinforcement', sym: 'A_{r}', eq: '', sub: '', value: 'not checked (hand-off file)', unit: '', ref: `${ED} Art. 6.10.1.7`, note: 'The hand-off\'s A_r is GirderDetail\'s Structural analysis input (rebarPct % of b_eff t_s at mid-depth), not the deck bars.' });
       else { const req = 0.01 * r.beff * dk.tdeck, Ar = dk.Art + dk.Arb, sh = Ar > 0 ? dk.Art / Ar : 0;
