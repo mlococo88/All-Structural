@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elastomeric Bearing Design Module (EDM)</title>
+<title>Bearing Assembly Design Module (EDM)</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -308,7 +308,7 @@ textarea{width:100%;min-height:90px;font-family:inherit;font-size:13px;border:1p
 <div class="wrap">
 <header>
   <a class="bx-all-tools" href="tools.html" target="_top" title="Open the list of all tools">&larr; All tools</a>
-  <div class="apptitle">Elastomeric Bearing Design Module</div>
+  <div class="apptitle">Bearing Assembly Design Module</div>
   <div class="byline">by Mario Lococo</div>
   <div class="codeline">AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024) &middot; MassDOT LRFD Bridge Manual, Part I §3.5.7 (written to the AASHTO LRFD 9th Ed.) &middot; v1.0</div>
 </header>
@@ -375,7 +375,8 @@ textarea{width:100%;min-height:90px;font-family:inherit;font-size:13px;border:1p
 <script>
 /* ============================================================
    SECTION A — constants, state, helpers
-   Elastomeric Bearing Design Module (EDM)
+   Bearing Assembly Design Module (EDM; retitled 2026-12-02 from "Elastomeric Bearing Design Module": the file name, the storage
+   keys edm_v1_*, the hand-off ids, the cloud tool id "elastomeric-bearing" and the hand-off producer name TOOL are unchanged)
    AASHTO LRFD 14.7.5 (Method B) / 14.7.6 (Method A); MassDOT §3.5.7
    ============================================================ */
 const DFTH_A = 24.0;          // constant-amplitude fatigue threshold, Category A (ksi) [Table 6.6.1.2.5-3]
@@ -416,6 +417,37 @@ function defaultState(){
     coef:{ Da:1.4, DrRect:0.5, DrCirc:0.375, sigCapReinA:1.25, sigCapPlainA:0.80, GmethodA:0.150, DaCirc:1.0, GminA:0.130, GSplainA:1.00, upliftCircA:0.75, GmaxA:0.200, GvarB:0.15, acr:0.35 },   // acr (M3): creep / initial DL deflection, Table 14.7.6.2-1 (0.25 / 0.35 / 0.45 for 50 / 60 / 70 durometer; 0.160 ksi is 60 durometer)
       // GvarB (H1, 2026-11-07): Method B tolerance on the specified G, ±15 % [14.7.5.2; MassDOT §3.5.7.4]; older saves get 0.15 (migrate)
     assumptions:"1. Design shear movement Δs is the largest one-way thermal + creep/shrinkage movement from the superstructure, factored ×1.2 [MassDOT §3.5.7.6].\n2. Live load rotation approximated from midspan deflection as θ ≈ 3.2·Δ_LL/L per MassDOT Figs 3.5.7-2..4.\n3. Elastomer cover layers are 0.25 in; tapered internal layers are not used [MassDOT §3.5.7.8].\n4. The same bearing is used for all girders in the line and at both supports; design governs across girders.",
+    // EDSP (2026-12-02, engineer: "add the sole plate check … an elevation view of the whole bearing assembly … do the weld check"): the sole plate
+    // (bevelled to the girder slope), its weld to the girder bottom flange and the assembly elevation. Off by default and in older saves (migrate):
+    // with sole.on false nothing below is used and every result is as before.
+    sole:{ on:false,
+      tCL:1.5,               // plate thickness at the bearing centreline (in) [MassDOT Part II Dwg 14.1.3: ≥ 1½ in; CTDOT BRSDM Vol. 1 Part B: dimensioned at the bearing CL]
+      Lp:0, Bp:0,            // plate length along the beam / width across it (in); 0 = pad + 2 in along, max(pad + 2, b_f + 2) across [MassDOT Part II Dwg 14.1.4]
+      bf:16, tf:1.0,         // girder bottom flange width and thickness at the bearing (in)
+      grade:"50", fgrade:"50",   // M270 grade of the plate and of the flange: "36" | "50" | "50W"
+      bevMode:"auto",        // "auto" = β set to the permanent slope of the ticked components | "entered" = β below | "flat" = no bevel
+      beta:0,                // entered bevel slope (rad), bevMode "entered"
+      bevPg:true, bevDL:true, bevC:true, bevSeat:false,   // the permanent components the bevel is set for [AASHTO 14.8.2, C14.8.2: level under full permanent load]
+      tMinEnd:0,             // a thinner-end minimum entered by the engineer (in); 0 = the owner's value (or the AASHTO 6.7.3 0.3125 in)
+      gDL:1.25, gLL:1.75,    // Strength I load factors on P_DL and P_LL for the plate bending and shear (DC 1.25; DW takes 1.50)
+      hSrc:"shear", gH:1.0, mu:0.2,   // horizontal force passed up: "shear" γ_H·H_bu | "friction" μ·P_u | "max" the larger
+      Hadd:0, Ht:0,          // added factored longitudinal force and factored transverse (lateral, e.g. wind) force per bearing, strength limit state (kip); used by the weld and the anchor bolt summary
+      w:0.3125, Fexx:70, wSet:0.25,   // fillet weld size (in), electrode strength (ksi), weld end setback from the plate ends (in) [MassDOT Part II Dwg 14.1.1: 5/16 in both sides, ¼ in from the edge]
+      tMas:0 },              // masonry plate thickness for the elevation only (in); 0 = pad directly on the bridge seat
+    // EDAB (2026-12-02, engineer: anchor bolts "but I don't think we need to do any of the concrete checks … maybe we just summarize what the loads are"):
+    // the anchor bolt loads per bearing and per bolt, a summary only (no concrete or bolt-steel check). Off by default and in older saves.
+    anch:{ on:false, nb:2, dia:1.0,   // bolts per bearing; diameter (in), for the elevation only
+      eqMode:"z1", As:0.04, gEQ:0, Heq:0,   // extreme event: "z1" Zone 1 connection force k·(P_DL + γ_EQ P_LL), k 0.15 (A_s < 0.05) or 0.25 [3.10.9.2] | "entered" H_EQ | "none"
+      Tup:0 },               // factored uplift per bearing to be held down (kip)
+    // EDRH (2026-12-02, engineer: "a helper to help calculate the rotations … a new pop-up window … those results get populated back into the
+    // main app"; "all of these should allow for overrides"): the pop-up's inputs. Nothing is used until Apply writes θ_pg, θ_DL, θ_c, θ_LL into
+    // I-4; every mode starts "none" (keep the I-4 value). Overrides: "" = none, else that magnitude (rad) replaces the computed value.
+    rh:{ used:false, L:100, E:29000,       // span between bearings (ft); E (ksi) of the girder (steel 29000; concrete E_c)
+      pgMode:"none", elA:0, elB:0, g:0, pgOv:"",          // "elev": bearing elevations (ft) | "grade": grade at the bearing (%)
+      dlMode:"none", w:0, I:0, dlOv:"",                   // "udl": w (kip/ft) on I (in⁴), simple span | "cambered": steel girder cambered for DL → 0
+      cMode:"none", cam:0, cOv:"",                        // "s32": 3.2 Δ/L (MassDOT Figs. 3.5.7-2 to -4) | "parab": 4 Δ/L; Δ = camber (in)
+      llMode:"none", M:0, Ic:0, llShape:"udl", kU:3, dLL:0, llOv:"",   // "moment": M_LL+IM per girder (kip-ft), composite I_c (in⁴), M L/(k E I) | "defl": 3.2 Δ_LL/L
+      app:null },            // the values Apply wrote, {pg,dl,c,ll} (rad), for the I-4 note, the Rotation tab and the Report
     ui:{ tab:"tab-in", collapse:{} }
   };
 }
@@ -461,6 +493,14 @@ const EDM_OWNERS={
 const EDM_OWN_LAB={"method":"Design method","tog.rotTol":"Allowance for uncertainties θ_tol (rad)","tog.combLimit":"Method B combined shear-strain limit","tog.hsMin":"Minimum steel laminate thickness (in)",
   "mat.G":"Shear modulus G, Method B (ksi)","coef.GminA":"Method A G, low end (ksi)","coef.GmaxA":"Method A G, high end (ksi)"};
 const edmOwn=()=>(S&&S.owner)||"";
+/* EDSP (2026-12-02): sole plate minimum thickness by owner. Where a manual gives no value the AASHTO 6.7.3 minimum steel thickness 0.3125 in is used
+   and the source says "verify". "as saved" projects follow MassDOT (the basis of the app before the owner selector). */
+const EDM_SOLE_OWN={
+  MassDOT:{cl:1.5,end:0.75,src:"MassDOT Bridge Manual Part II (April 2024) Dwg 14.1.3: at least 1½ in at the bearing centreline and ¾ in at the thin end"},
+  RIDOT:{cl:0,end:0,src:"RIDOT BDM (April 2026) §14.4.4: the designer designs and details the sole plates; no minimum thickness given — AASHTO 6.7.3 (0.3125 in) used, verify"},
+  CTDOT:{cl:0,end:0,src:"CTDOT BRSDM Vol. 1 Part B (Sole Plates): the designer checks the minimum sole plate thickness, but no value is given — AASHTO 6.7.3 (0.3125 in) used, verify"},
+  AASHTO:{cl:0,end:0,src:"AASHTO LRFD 10th Ed. has no sole plate minimum; 6.7.3 minimum steel thickness 0.3125 in used"}};
+const EDM_SOLE_GR={"36":{Fy:36,Fu:58,lab:"M270 Gr 36"},"50":{Fy:50,Fu:65,lab:"M270 Gr 50"},"50W":{Fy:50,Fu:70,lab:"M270 Gr 50W"}};
 const edmOwnDef=(o,p)=>{ const O=EDM_OWNERS[o]; return O?O.d[p]||null:null; };
 const edmSameV=(a,b)=>String(a)===String(b)||(a!==""&&b!==""&&isFinite(+a)&&isFinite(+b)&&Math.abs(+a-+b)<1e-12);
 /* the source of an owner-driven value, as text (shown next to its input and in the Report) */
@@ -514,7 +554,7 @@ function migrate(){
   const d=defaultState();
   // GmaxA (Method A uplift G, upper bound) is new: a saved file whose old uplift G (GmethodA) was edited away from the 0.150 default keeps that value
   if(S.coef&&S.coef.GmaxA===undefined&&S.coef.GmethodA!==undefined&&+S.coef.GmethodA!==0.150) S.coef.GmaxA=+S.coef.GmethodA;
-  ["proj","geom","mat","loads","tog","coef","ui"].forEach(k=>{ if(!S[k])S[k]=clone(d[k]);
+  ["proj","geom","mat","loads","tog","coef","sole","anch","rh","ui"].forEach(k=>{ if(!S[k])S[k]=clone(d[k]);   // EDSP: "sole" (older saves: off); EDRH: "rh" (helper unused)
     Object.keys(d[k]).forEach(kk=>{ if(S[k][kk]===undefined) S[k][kk]=d[k][kk]; }); });
   if(!S.padType)S.padType=d.padType; if(!S.method)S.method=d.method;
   if(S.owner===undefined) S.owner="";   // EDOW: a project saved before the owner selector opens "as saved" (no owner, every value kept)
@@ -578,6 +618,8 @@ function buildInputs(){
     ${inpRow("Live-load reaction P<sub>LL</sub>","loads.Pll","kip")}
     ${inpRow("Min. permanent load P<sub>min</sub> (0 = P<sub>DL</sub>)","loads.Pmin","kip",{title:"Minimum vertical force due to permanent loads, for the slip check H ≤ P_min/5 [14.8.3.1 / C14.8.3.1]: use the DC reaction only (no DW, no future wearing surface) where they differ. 0 or blank uses P_DL (which includes DW when it comes from the Abutment app). In the Girder Run a value entered here is scaled to each girder by its P_DL."})}
     <div class="subhead">Rotations (rad)</div>
+    <div class="in-row"><button type="button" class="mini-btn" id="edmRhOpen" title="Profile grade, dead load, camber and live load rotations from span data, worked; Apply fills the fields below (each stays editable)">Rotation helper…</button><span class="unit"></span></div>
+    <div class="in-note" id="rhNote"></div>
     ${inpRow("Profile-grade rotation θ<sub>pg</sub>","loads.thetaProfile","rad")}
     ${inpRow("Dead-load rotation θ<sub>DL</sub>","loads.thetaDL","rad",{title:"Neglect if girder is cambered for DL [§3.5.7.6]."})}
     ${inpRow("Live-load rotation θ<sub>LL</sub>","loads.thetaLL","rad",{title:"≈ 3.2·Δ_LL/L (MassDOT approx)."})}
@@ -618,6 +660,8 @@ function buildInputs(){
     ${inpRow("Method-A G for stress limit (least favourable)","coef.GminA","ksi",{title:"Lowest G of the specified durometer range (60 duro: 0.130 ksi) [14.7.6.2]; used in σs ≤ c·G·S"})}${edmSrcNote("coef.GminA")}
     ${inpRow("Method-A G·S coeff. (plain pad)","coef.GSplainA","",{title:"Plain-pad (PEP) limit σs ≤ c·G·S [AASHTO LRFD 10th Ed. Eq. 14.7.6.3.2-1: c = 1.00, with σs ≤ 0.80 ksi, Eq. 14.7.6.3.2-2]"})}
     ${inpRow("Method-A rotation coeff. (circ.)","coef.upliftCircA","",{title:"σs ≥ 0.75·G·S·(D/hri)²·θs/n for circular bearings [14.7.6.3.5]"})}`);
+  // EDSP / EDAB (2026-12-02): the bearing assembly: sole plate, bevel and weld (I-8), anchor bolt loads (I-9)
+  h+=edmSoleInputs()+edmAnchInputs();
   // assumptions
   h+=panel("in-assum","I-7","Engineering Assumptions",`
     <textarea data-path="assumptions">${esc(S.assumptions)}</textarea>`);
@@ -634,6 +678,53 @@ function buildInputs(){
     if(rd) rd.innerHTML=`Design rotation θ<sub>s</sub> = √(long²+trans²)+tol = <b>${fmt(R.rot.thTotal,4)} rad</b> · σ<sub>TL</sub> = <b>${fmt(R.sigTL,3)} ksi</b>`+edmWorkedIn([["o-rot","θs"]]);
   }
 }
+/* EDSP (2026-12-02): panel I-8, the sole plate, its bevel and its weld to the girder flange (S.sole; off = as before) */
+function edmSoleInputs(){ const so=S.sole, own=S.owner||"", O=EDM_SOLE_OWN[own||"MassDOT"];
+  const chk=(p,lab,t)=>`<div class="chk-row"><input type="checkbox" data-path="${p}"${getPath(S,p)?" checked":""}><label${t?` title="${esc(t)}"`:""}>${lab}</label></div>`;
+  let b=chk("sole.on","Check a steel sole plate welded to the girder bottom flange (bevel, thickness, bending, shear and weld; assembly elevation)");
+  if(!so.on) return panel("in-sole","I-8","Sole Plate, Bevel & Weld",b+`<div class="in-note">Off: no sole plate check; every result is as before.</div>`);
+  b+=`<div class="subhead">Plate</div>
+    ${inpRow("Thickness at the bearing centreline t<sub>CL</sub>","sole.tCL","in",{title:"The plate is dimensioned at the intersection of the bearing and member centrelines (CTDOT BRSDM Vol. 1 Part B). MassDOT Part II Dwg 14.1.3: at least 1½ in."})}
+    ${inpRow("Length along the beam L<sub>p</sub> (0 = pad + 2 in)","sole.Lp","in",{title:"MassDOT Part II Dwg 14.1.4: pad + 2 in along the beam."})}
+    ${inpRow("Width across the beam B<sub>p</sub> (0 = max(pad + 2, b<sub>f</sub> + 2))","sole.Bp","in",{title:"MassDOT Part II Dwg 14.1.4: the larger of pad + 2 in and flange width + 2 in."})}
+    ${selRow("Plate steel","sole.grade",Object.keys(EDM_SOLE_GR).map(k=>[k,EDM_SOLE_GR[k].lab+" (F<sub>y</sub> "+EDM_SOLE_GR[k].Fy+", F<sub>u</sub> "+EDM_SOLE_GR[k].Fu+" ksi)"]))}
+    ${inpRow("Minimum thickness at the thin end (0 = owner value)","sole.tMinEnd","in",{title:O.src})}
+    <div class="in-note">Minimum thickness: ${esc(own?O.src:"as saved: "+O.src)}.</div>
+    <div class="subhead">Girder bottom flange</div>
+    ${inpRow("Flange width b<sub>f</sub>","sole.bf","in")}${inpRow("Flange thickness t<sub>f</sub>","sole.tf","in")}
+    ${selRow("Flange steel","sole.fgrade",Object.keys(EDM_SOLE_GR).map(k=>[k,EDM_SOLE_GR[k].lab]))}
+    <div class="subhead">Bevel (girder slope under full permanent load)</div>
+    ${selRow("Bevel","sole.bevMode",[["auto","Set to the slope of the ticked components"],["entered","Entered slope β"],["flat","Flat plate (no bevel)"]],{rebuild:true})}
+    ${so.bevMode==="entered"?inpRow("Bevel slope β","sole.beta","rad"):""}
+    ${chk("sole.bevPg","Profile grade θ<sub>pg</sub> (MassDOT §3.5.7.6)")}${chk("sole.bevC","Camber θ<sub>c</sub>")}${chk("sole.bevDL","Dead-load rotation θ<sub>DL</sub>")}
+    ${chk("sole.bevSeat","Beam-seat slope (MassDOT Figs 3.5.7-2 and -3 take the whole permanent subtotal, seat slope included)")}
+    <div class="in-note">The bevel takes the ticked permanent components out of the design rotation; live load and θ<sub>tol</sub> stay [AASHTO 14.8.2 / C14.8.2].${(!own||own==="MassDOT")?" MassDOT: a bevel under 1 % is not made; the flat plate keeps that rotation in the design rotation [§3.5.7.6].":""}</div>
+    <div class="subhead">Loads on the plate and weld (Strength I, per bearing)</div>
+    ${inpRow("Load factor on P<sub>DL</sub> γ<sub>DL</sub>","sole.gDL","",{title:"DC 1.25; DW 1.50 (Table 3.4.1-2). P_DL is entered as one reaction: use a weighted factor if DW is a large part of it."})}
+    ${inpRow("Load factor on P<sub>LL</sub> γ<sub>LL</sub>","sole.gLL","")}
+    ${selRow("Horizontal force passed up by the pad","sole.hSrc",[["shear","Pad shear force γ<sub>H</sub>·H<sub>bu</sub> [14.6.3.1]"],["friction","Friction μ·P<sub>u</sub> [C14.8.3.1]"],["max","The larger of the two"]])}
+    ${inpRow("Load factor on H<sub>bu</sub> γ<sub>H</sub>","sole.gH","",{title:"H_bu uses the design shear movement Δs (panel I-4). Table 3.4.1-1: TU 0.50 / 1.20."})}
+    ${inpRow("Friction coefficient μ","sole.mu","",{title:"0.2 between elastomer and clean concrete or steel [C14.8.3.1]."})}
+    ${inpRow("Added factored longitudinal force","sole.Hadd","kip")}
+    ${inpRow("Factored transverse (lateral) force, e.g. wind","sole.Ht","kip")}
+    <div class="subhead">Fillet welds, both sides, along the beam</div>
+    ${inpRow("Weld size w","sole.w","in",{title:"MassDOT Part II Dwg 14.1.1: 5/16 in both sides."})}
+    ${inpRow("Electrode strength F<sub>EXX</sub>","sole.Fexx","ksi")}
+    ${inpRow("Weld stops short of the plate ends by","sole.wSet","in",{title:"MassDOT Part II Dwg 14.1.1: welds terminate ¼ in from the edge of the plate."})}
+    <div class="subhead">Elevation only</div>
+    ${inpRow("Masonry plate thickness (0 = pad on the bridge seat)","sole.tMas","in")}`;
+  return panel("in-sole","I-8","Sole Plate, Bevel & Weld",b); }
+/* EDAB (2026-12-02): panel I-9, the anchor bolt loads (summary; no concrete check) */
+function edmAnchInputs(){ const ab=S.anch;
+  let b=`<div class="chk-row"><input type="checkbox" data-path="anch.on"${ab.on?" checked":""}><label>Summarize the anchor bolt loads (per bearing and per bolt; the concrete anchorage is checked separately)</label></div>`;
+  if(!ab.on) return panel("in-anch","I-9","Anchor Bolt Loads",b+`<div class="in-note">Off: no anchor bolt summary.</div>`);
+  b+=`${inpRow("Anchor bolts per bearing n<sub>b</sub>","anch.nb","")}${inpRow("Bolt diameter (elevation only)","anch.dia","in")}
+    ${selRow("Extreme event horizontal force","anch.eqMode",[["z1","Seismic Zone 1 connection force [3.10.9.2]"],["entered","Entered force H_EQ (Zone 2 to 4, or from analysis)"],["none","None"]],{rebuild:true})}
+    ${ab.eqMode==="z1"?inpRow("Acceleration coefficient A<sub>s</sub>","anch.As","",{title:"k = 0.15 for As < 0.05, 0.25 otherwise [3.10.9.2]."})+inpRow("Live load during the earthquake γ<sub>EQ</sub>","anch.gEQ","",{title:"Fraction of P_LL taken with the permanent reaction [3.10.9.2]."}):""}
+    ${ab.eqMode==="entered"?inpRow("Extreme event horizontal force H<sub>EQ</sub> per bearing","anch.Heq","kip"):""}
+    ${inpRow("Factored uplift per bearing to hold down","anch.Tup","kip")}
+    <div class="in-note">The strength horizontal force is the one the sole plate weld takes (panel I-8: pad force and lateral force).${S.sole.on?"":" Those inputs show when the sole plate check is on; their defaults are used here."}</div>`;
+  return panel("in-anch","I-9","Anchor Bolt Loads",b); }
 /* ---------- input panel tabs (UI only) ----------
    buildInputs() still builds every card into #inputPanel exactly as before;
    edmInputTabs() then MOVES the finished card nodes into one pane per tab.
@@ -641,8 +732,8 @@ function buildInputs(){
    values are untouched. The active tab is remembered per browser in
    localStorage key edm_v1_inputTab (never in S, so the autosave, saved
    projects, JSON export and the Abutment hand-off are unchanged). */
-const EDM_IN_TABS=[["project","Project"],["pad","Pad"],["mat","Materials"],["loads","Loads"],["code","Code"],["assum","Assumptions"]];
-const EDM_IN_SEC={"edm-save":"project","edm-prj":"project","in-proj":"project","in-type":"pad","in-geom":"pad","in-mat":"mat","in-loads":"loads","in-tog":"code","in-coef":"code","in-assum":"assum"};
+const EDM_IN_TABS=[["project","Project"],["pad","Pad"],["asm","Assembly"],["mat","Materials"],["loads","Loads"],["code","Code"],["assum","Assumptions"]];   // EDSP: "asm" (sole plate, weld, anchor bolts)
+const EDM_IN_SEC={"edm-save":"project","edm-prj":"project","in-proj":"project","in-type":"pad","in-geom":"pad","in-sole":"asm","in-anch":"asm","in-mat":"mat","in-loads":"loads","in-tog":"code","in-coef":"code","in-assum":"assum"};
 const EDM_IN_KEY="edm_v1_inputTab";
 let edmInTabCur=null;   // in-memory copy, so the tab survives rebuilds even without storage
 function edmInTabGet(){ if(edmInTabCur)return edmInTabCur; try{ return localStorage.getItem(EDM_IN_KEY)||""; }catch(e){ return ""; } }
@@ -765,7 +856,21 @@ function computeEDM(loadsOverride){
   const sigDL=Pdl/A,sigLL=Pll/A,sigTL=(Pdl+Pll)/A;
   R.sigDL=sigDL;R.sigLL=sigLL;R.sigTL=sigTL;R.Pdl=Pdl;R.Pll=Pll;
   // design rotation (MassDOT §3.5.7.6): vector sum of components + tolerance on resultant
-  const thLongStatic=Math.abs(+L.thetaProfile)+Math.abs(+L.thetaDL)+Math.abs(+L.thetaCamber)+Math.abs(+L.seatSlope);
+  const thLongStaticAll=Math.abs(+L.thetaProfile)+Math.abs(+L.thetaDL)+Math.abs(+L.thetaCamber)+Math.abs(+L.seatSlope);
+  // EDSP (2026-12-02): with a bevelled sole plate the permanent components the bevel is set for leave the design rotation; what is left is the
+  // components it is not set for plus any mismatch |β_req − β| [AASHTO 14.8.2 / C14.8.2; MassDOT §3.5.7.6: with a bevel the profile-grade rotation
+  // is neglected, a bevel under 1 % stays in the design rotation with a flat plate]. LL and θ_tol are not changed. sole.on false: unchanged.
+  const so=S.sole||{}, soleOn=!!so.on;
+  let thLongStatic=thLongStaticAll, bev=null;
+  if(soleOn){ const C={pg:Math.abs(+L.thetaProfile),dl:Math.abs(+L.thetaDL),c:Math.abs(+L.thetaCamber),seat:Math.abs(+L.seatSlope)},
+      sel={pg:!!so.bevPg,dl:!!so.bevDL,c:!!so.bevC,seat:!!so.bevSeat};
+    const bReq=Object.keys(C).reduce((a,k)=>a+(sel[k]?C[k]:0),0), unsel=thLongStaticAll-bReq;
+    const ownB=S.owner||"", mdB=(ownB===""||ownB==="MassDOT"), mode=["auto","entered","flat"].includes(so.bevMode)?so.bevMode:"auto";
+    const flatMD=mode==="auto"&&mdB&&bReq<0.010-1e-12;   // MassDOT §3.5.7.6: a bevel under 1 % is not made (flat plate, rotation kept)
+    const beta=mode==="flat"||flatMD?0:mode==="entered"?Math.max(0,+so.beta||0):bReq;
+    const mis=Math.abs(bReq-beta), resid=unsel+mis;
+    thLongStatic=resid; bev={C,sel,bReq,unsel,mode,flatMD,beta,mis,resid,all:thLongStaticAll,md:mdB};
+  }
   const thLongCyclic=Math.abs(+L.thetaLL);
   const thTrans=Math.abs(+L.thetaTrans);
   const thTotal=Math.hypot(thLongStatic+thLongCyclic,thTrans)+(+tg.rotTol);
@@ -778,6 +883,7 @@ function computeEDM(loadsOverride){
   const tolW=resOnce?0:Math.max(0,+tg.rotTol||0);
   const thTransW=thTrans+tolW;
   R.rot={thLongStatic,thLongCyclic,thTrans,thTotal,tol:+tg.rotTol,tolW,thTransW};
+  if(bev) Object.defineProperty(R.rot,"bev",{value:bev,enumerable:false});   // EDSP: display only (the rotation JSON is unchanged)
   // Method B shear strains (14.7.5.3.3); Da = 1.0 circular, 1.4 rectangular
   const Da=isCirc()?+cf.DaCirc:+cf.Da;
   const ga_st=Da*sigDL/(Gmin*Sf), ga_cy=Da*sigLL/(Gmin*Sf);   // H1: G_min
@@ -927,6 +1033,18 @@ function computeEDM(loadsOverride){
   // decision pending: whether the cover layers count). Pass/fail without a D/C (a detailing limit, as the edge cover).
   const own=S.owner||"", ownMd=(own===""||own==="MassDOT");
   if(own==="RIDOT"&&!isPlain()) dash.push({id:"layers",name:"Layers n = "+n+" ≤ 10 [RIDOT BDM §14.4.2]",dc:null,pass:n<=10,ref:"n ≤ 10"});
+  // EDSP (2026-12-02): sole plate, bevel and the weld to the girder flange; EDAB: anchor bolt loads (summary). Only when switched on (I-8, I-9).
+  if(soleOn){ const sp=edmSole(R,bev,Pdl,Pll); R.sole=sp;
+    dash.push({id:"soleBev",name:sp.bev.mode==="flat"||sp.bev.flatMD?"Flat sole plate: permanent slope ≤ 0.010 rad [14.8.2]":"Sole plate bevel matches the girder slope, |β_req − β| ≤ 0.010 rad [14.8.2]",dc:sp.bevDC,pass:sp.bevDC<=1.0001,ref:"≤ 0.010 rad"});
+    dash.push({id:"soleT",name:"Sole plate thickness ≥ minimum ["+sp.tmin.ref+"]",dc:sp.tDC,pass:sp.tDC<=1.0001,ref:"t ≥ t_min"});
+    dash.push({id:"solePl",name:"Sole plate covers the pad [MassDOT Part II Dwg 14.1.4]",dc:sp.plDC,pass:sp.plDC<=1.0001,ref:"plate ≥ pad"});
+    if(sp.cant) { dash.push({id:"soleM",name:"Sole plate bending beyond the flange [6.12.2.2.7]",dc:sp.dcM,pass:sp.dcM<=1.0001,ref:"M_u ≤ φM_n"});
+      dash.push({id:"soleV",name:"Sole plate shear beyond the flange [6.13.5.3]",dc:sp.dcV,pass:sp.dcV<=1.0001,ref:"V_u ≤ φV_n"}); }
+    else dash.push({id:"soleM",name:"Sole plate bending: the pad is within the flange width, no cantilever [14.8.1]",dc:null,pass:null,ref:"info"});
+    dash.push({id:"weld",name:"Sole plate to flange fillet welds [6.13.3.2.4]",dc:sp.wl.dc,pass:sp.wl.dc<=1.0001,ref:"H_u ≤ R_r"});
+    dash.push({id:"weldD",name:"Fillet weld size and length limits [6.13.3.4, 6.13.3.5]",dc:sp.wl.dcD,pass:sp.wl.dcD<=1.0001,ref:"limits"}); }
+  if(S.anch&&S.anch.on){ const ab=edmAnch(R,Pdl,Pll); R.anch=ab;
+    dash.push({id:"anch",name:"Anchor bolt loads (summary): V = "+fmt(ab.vMax)+" kip, T = "+fmt(ab.tb)+" kip per bolt [14.8.3.1]",dc:null,pass:null,ref:"info"}); }
   R.dash=dash; R.nFail=dash.filter(d=>d.pass===false).length;
   // applicability warnings
   if(!R.anc.anchored&&isFinite(ancDC)&&ancDC>1.0001) warn("Anchorage: H = "+fmt(Hanc)+" kip > P_min/5 = "+fmt(PminUsed/5)+" kip — slip check: the pad must be secured against horizontal movement [AASHTO "+R.anc.ref+"].");
@@ -935,7 +1053,7 @@ function computeEDM(loadsOverride){
   if(gs_cy>0.10+1e-9) warn("Cyclic shear movement Δ<sub>s,cy</sub> = "+fmt(+L.deltaScy,3)+" in exceeds 0.10 h<sub>rt</sub> = "+fmt(0.10*hrt,3)+" in — high-cycle shear above about ±0.10 h<sub>rt</sub> is not recommended [C14.7.5.3.2].");   // L4
   if(sigDL<0.2) warn("Practice guidance (not an AASHTO or MassDOT limit): dead-load stress σ_DL = "+fmt(sigDL)+" ksi < 0.20 ksi — a lightly loaded pad may walk; consider a smaller pad or securing it.");   // L7: relabelled as guidance
   // L1 (2026-11-07): inclination of the underside of the girder under full permanent load above 0.01 rad → tapered (beveled) plate [14.8.2; MassDOT §3.5.7.6 / .8: 1 % bevel threshold]
-  { const inc=Math.abs(+L.thetaProfile)+Math.abs(+L.thetaDL)+Math.abs(+L.thetaCamber); if(inc>0.010+1e-9) warn("Permanent-load inclination θ<sub>pg</sub> + θ<sub>DL</sub> + θ<sub>c</sub> = "+fmt(inc,4)+" rad > 0.010 rad — a tapered (beveled) sole plate or internal load plate is required [AASHTO 14.8.2; MassDOT §3.5.7.6, §3.5.7.8]; with a beveled plate the profile-grade rotation may be left out of the design rotation."); }
+  { const inc=Math.abs(+L.thetaProfile)+Math.abs(+L.thetaDL)+Math.abs(+L.thetaCamber); if(inc>0.010+1e-9&&!(bev&&bev.beta>0)) warn("Permanent-load inclination θ<sub>pg</sub> + θ<sub>DL</sub> + θ<sub>c</sub> = "+fmt(inc,4)+" rad > 0.010 rad — a tapered (beveled) sole plate or internal load plate is required [AASHTO 14.8.2; MassDOT §3.5.7.6, §3.5.7.8]; with a beveled plate the profile-grade rotation may be left out of the design rotation."); }
   // L6 (2026-11-07): large bearing (more than 8 in thick or more than 1000 in²) → the more rigorous testing [C14.7.5.2; MassDOT §3.5.7.3]
   if(ownMd&&!isPlain()&&(R.stabT.hTot>8||A>1000)) warn("Large bearing (total thickness "+fmt(R.stabT.hTot,2)+" in, plan area "+fmt(A,0)+" in²; large = over 8 in thick or over 1000 in²): specify the more rigorous testing for large bearings [MassDOT §3.5.7.3; AASHTO M 251].");
   if(ownMd&&(+L.deltaS)>2.5) warn("Δs = "+fmt(+L.deltaS)+" in > 2.5 in — a PTFE sliding bearing is required [MassDOT §3.5.7.10].","err");
@@ -975,6 +1093,55 @@ function computeEDM(loadsOverride){
   return R;
 }
 function recalc(){ migrate(); LAST=computeEDM(); renderAll(); scheduleSave(); }
+/* EDSP (2026-12-02): sole plate and weld. Engineering basis (stated on the Design Checks tab and in the Report):
+   - bevel: β set to the permanent slope of the ticked components (auto), entered, or flat [AASHTO 14.8.2 / C14.8.2; MassDOT §3.5.7.6, §3.5.7.8];
+   - thickness: t_CL at the bearing centreline; thin end t_CL − β L_p/2, thick end t_CL + β L_p/2 (CTDOT BRSDM Vol. 1 Part B dimensions the plate at
+     the bearing centreline); minimum: the owner's value [MassDOT Part II Dwg 14.1.3] or AASHTO 6.7.3 (0.3125 in);
+   - bending and shear: the plate cantilevers across the beam beyond the flange tip, a = (pad width across − b_f)/2, under the factored pad pressure
+     σ_u = (γ_DL P_DL + γ_LL P_LL)/A; per inch: M_u = σ_u a²/2 ≤ φ_f F_y t²/4 [6.12.2.2.7, φ_f = 1.0], V_u = σ_u a ≤ φ_v 0.58 F_y t [6.13.5.3, φ_v = 1.0],
+     with t the plate thickness at the thin edge of the pad (t_CL − β L_pad/2);
+   - weld: two fillet welds along the beam, each L_w = L_p − 2 s, for H_u = √(H_L² + H_T²) [14.8.1, 14.8.3.1]; r = min(0.6 φ_e2 F_EXX (0.707 w),
+     φ_vu 0.58 F_u w) per inch [6.13.3.2.4, 6.13.5.3]; size limits [6.13.3.4], length [6.13.3.5]. */
+function edmSoleH(R,Pdl,Pll){ const so=S.sole, src=["shear","friction","max"].includes(so.hSrc)?so.hSrc:"shear";
+  const Pu=(+so.gDL||0)*Pdl+(+so.gLL||0)*Pll, Hs=(+so.gH||0)*R.Hbu, Hf=(+so.mu||0)*Pu;
+  const HL0=src==="shear"?Hs:src==="friction"?Hf:Math.max(Hs,Hf), HL=HL0+Math.max(0,+so.Hadd||0);
+  return {src,Pu,Hs,Hf,HL0,HL}; }
+function edmSole(R,bev,Pdl,Pll){ const so=S.sole, circ=isCirc();
+  const padAl=R.planL, padAc=R.planW;   // pad along the beam (L or D) and across it (W or D)
+  const bf=+so.bf, tf=+so.tf, Lp=+so.Lp>0?+so.Lp:padAl+2, Bp=+so.Bp>0?+so.Bp:Math.max(padAc+2,bf+2);
+  const gr=EDM_SOLE_GR[so.grade]||EDM_SOLE_GR["50"], fg=EDM_SOLE_GR[so.fgrade]||EDM_SOLE_GR["50"];
+  const b=bev||{beta:0}, beta=b.beta, tCL=+so.tCL, tThin=tCL-beta*Lp/2, tThick=tCL+beta*Lp/2, tPad=tCL-beta*padAl/2;
+  // bevel check: flat (or MassDOT bevel under 1 %): the permanent slope itself; bevelled: the mismatch
+  const bevDC=(b.mode==="flat"||b.flatMD)?b.bReq/0.010:b.mis/0.010;
+  // minimum thickness
+  const own=S.owner||"", O=EDM_SOLE_OWN[own||"MassDOT"], t637=0.3125, tEndMin=Math.max(t637,O.end,Math.max(0,+so.tMinEnd||0)), tClMin=Math.max(t637,O.cl);
+  const tDC=Math.max(tClMin/Math.max(tCL,1e-9),tThin>0?tEndMin/tThin:Infinity);
+  const tmin={cl:tClMin,end:tEndMin,src:own?O.src:"as saved: "+O.src,ref:O.end>0?"MassDOT Part II Dwg 14.1.3":"6.7.3",own:own||"MassDOT",user:+so.tMinEnd>0};
+  const plDC=Math.max(padAl/Math.max(Lp,1e-9),padAc/Math.max(Bp,1e-9));
+  // bending and shear beyond the flange tip
+  const Pu=(+so.gDL||0)*Pdl+(+so.gLL||0)*Pll, sigU=Pu/R.A, a=(padAc-bf)/2, cant=a>1e-9;
+  const Mu=sigU*a*a/2, Mr=1.0*gr.Fy*tPad*tPad/4, Vu=sigU*a, Vr=1.0*0.58*gr.Fy*tPad;
+  const dcM=cant?(tPad>0?Mu/Mr:Infinity):0, dcV=cant?(tPad>0?Vu/Vr:Infinity):0;
+  const tReq=cant?a*Math.sqrt(2*sigU/(1.0*gr.Fy)):0;
+  // weld
+  const h=edmSoleH(R,Pdl,Pll), Ht=Math.max(0,+so.Ht||0), Hu=Math.hypot(h.HL,Ht);
+  const w=+so.w, Fexx=+so.Fexx, set=Math.max(0,+so.wSet||0), Lw=Lp-2*set;
+  const rW=0.6*0.80*Fexx*0.707*w, FuMin=Math.min(gr.Fu,fg.Fu), rB=0.80*0.58*FuMin*w, r=Math.min(rW,rB), Rr=2*Math.max(Lw,0)*r;
+  const alongFl=Bp>=bf-1e-9, tEdge=alongFl?tf:tThin, T=Math.max(tThick,tf), wMin=T<=0.75+1e-9?0.25:0.3125;
+  const wMax=tEdge>=0.25-1e-9?tEdge-1/16:tEdge, Lmin=Math.max(4*w,1.5);
+  const dcD=Math.max(wMin/Math.max(w,1e-9),w/Math.max(wMax,1e-9),Lmin/Math.max(Lw,1e-9));
+  const wl={w,Fexx,set,Lw,rW,FuMin,rB,r,Rr,Hu,Ht,h,dc:Rr>0?Hu/Rr:Infinity,alongFl,tEdge,T,wMin,wMax,Lmin,dcD};
+  return {padAl,padAc,bf,tf,Lp,Bp,LpAuto:!(+so.Lp>0),BpAuto:!(+so.Bp>0),gr,fg,beta,tCL,tThin,tThick,tPad,bev:b,bevDC,tmin,tDC,plDC,Pu,sigU,a,cant,Mu,Mr,Vu,Vr,dcM,dcV,tReq,wl,gDL:+so.gDL,gLL:+so.gLL}; }
+/* EDAB (2026-12-02): anchor bolt loads per bearing and per bolt (a summary; the concrete anchorage, AASHTO 5.13, is checked in another app, and the
+   bolt steel, 6.13.2.10 to 6.13.2.12, is not checked here). Strength: the horizontal force the pad passes on (as for the weld, H_L) with the
+   factored lateral force; extreme event: the connection force [3.10.9.2] or an entered force; uplift entered. Per bolt: ÷ n_b; MassDOT §3.5.7.11:
+   each bolt's embedment for a pull-out equal to its shear plus its uplift. */
+function edmAnch(R,Pdl,Pll){ const ab=S.anch, nb=Math.max(1,Math.round(+ab.nb||1));
+  const h=edmSoleH(R,Pdl,Pll), Hlat=Math.max(0,+S.sole.Ht||0), Hstr=Math.hypot(h.HL,Hlat);
+  const mode=["z1","entered","none"].includes(ab.eqMode)?ab.eqMode:"z1", As=+ab.As, k=As<0.05?0.15:0.25, Peq=Pdl+(+ab.gEQ||0)*Pll;
+  const Heq=mode==="z1"?k*Peq:mode==="entered"?Math.max(0,+ab.Heq||0):0;
+  const Tup=Math.max(0,+ab.Tup||0), vStr=Hstr/nb, vEq=Heq/nb, tb=Tup/nb, vMax=Math.max(vStr,vEq), pull=vMax+tb;
+  return {nb,h,Hlat,Hstr,mode,As,k,Peq,gEQ:+ab.gEQ||0,Heq,Tup,vStr,vEq,tb,vMax,pull,dia:+ab.dia}; }
 // thermal movement per MassDOT §3.5.7.6 / Figs 3.5.7-2..4: Δ = factor·0.5·α·span·12·ΔT (half-span, midspan neutral)
 function thermalMovement(spanFt,alpha,dT,factor){ return factor*0.5*alpha*spanFt*12*dT; }
 </script>
@@ -1013,10 +1180,13 @@ const EDM_CARDS={"o-brg":["tab-gird","Bearing loads received"],"o-geom":["tab-in
   sig:["tab-des","Compressive stress"],shear:["tab-des","Shear deformation"],gast:["tab-des","Axial shear strain"],rot:["tab-des","Rotational shear strain"],
   gs:["tab-des","Shear strain from movement"],comb:["tab-des","Combined static + cyclic limit"],stab:["tab-des","Stability"],stabT:["tab-des","Stability thickness"],
   uplift:["tab-des","Combined compression & rotation (uplift)"],reinf:["tab-des","Steel reinforcement thickness"],cover:["tab-des","Cover layer"],
-  anc:["tab-des","Anchorage"],res:["tab-des","Restraint"],appA:["tab-des","Method A applicability"],hyd:["tab-des","Hydrostatic tension"],defl:["tab-des","Compressive deflection"],grange:["tab-des","Design shear modulus range"],edge:["tab-des","Edge cover"],hbu:["tab-des","Horizontal force"]};
+  anc:["tab-des","Anchorage"],res:["tab-des","Restraint"],appA:["tab-des","Method A applicability"],  hyd:["tab-des","Hydrostatic tension"],defl:["tab-des","Compressive deflection"],grange:["tab-des","Design shear modulus range"],edge:["tab-des","Edge cover"],hbu:["tab-des","Horizontal force"],
+  "o-asm":["tab-in","Bearing assembly elevation"],"o-bev":["tab-rot","Sole plate bevel"],"o-rh":["tab-rot","Rotation helper"],soleBev:["tab-des","Sole plate bevel"],soleT:["tab-des","Sole plate thickness"],soleM:["tab-des","Sole plate bending and shear"],
+  weld:["tab-des","Sole plate weld"],anch:["tab-des","Anchor bolt loads"]};   /* EDSP / EDAB */
 // dashboard item id -> the check block (data-chk) where it is worked
 const EDM_DASH2CHK={gast:"gast",comb:"comb",stab:"stab",shearB:"gs",reinf:"reinf",cover:"cover",anc:"anc",ancA:"anc",ancP:"anc",
-  sigP:"sig",sigA:"sig",shearP:"shear",shearA:"shear",stabP:"stabT",stabA:"stabT",rotA:"uplift",rotAW:"uplift",appA:"appA",hyd:"hyd",deflP:"defl",deflA:"defl",deflL:"defl",deflLT:"defl",deflI:"defl",hsmin:"reinf",hsminA:"reinf",reinfA:"reinf",coverA:"cover",res:"res",edge:"edge",edgeA:"edge"};
+  sigP:"sig",sigA:"sig",shearP:"shear",shearA:"shear",stabP:"stabT",stabA:"stabT",rotA:"uplift",rotAW:"uplift",appA:"appA",hyd:"hyd",deflP:"defl",deflA:"defl",deflL:"defl",deflLT:"defl",deflI:"defl",hsmin:"reinf",hsminA:"reinf",reinfA:"reinf",coverA:"cover",res:"res",edge:"edge",edgeA:"edge",
+  soleBev:"soleBev",soleT:"soleT",solePl:"soleT",soleM:"soleM",soleV:"soleM",weld:"weld",weldD:"weld",anch:"anch"};   /* EDSP / EDAB */
 function edmLink(card,txt){ const cd=EDM_CARDS[card]; if(!cd)return "";
   return `<a href="#" class="wkA" data-tab="${cd[0]}" data-card="${card}"${txt?` data-txt="${esc(txt)}"`:""}>${txt?esc(txt)+" ":""}→ ${EDM_TABNAME[cd[0]]} · ${cd[1]}</a>`; }
 function edmWorkedIn(items){   /* items: [[card, txt]] */
@@ -1051,14 +1221,14 @@ function renderAll(){
   // tabs
   let h="";
   h+=`<div class="tabpane${S.ui.tab==="tab-in"?" active":""}" id="tab-in">${renderGeom(R)}</div>`;
-  h+=`<div class="tabpane${S.ui.tab==="tab-des"?" active":""}" id="tab-des">${renderDesign(R)}</div>`;
+  h+=`<div class="tabpane${S.ui.tab==="tab-des"?" active":""}" id="tab-des">${renderDesign(R)}${renderSole(R)}${renderAnch(R)}</div>`;   /* EDSP / EDAB: empty when off */
   h+=`<div class="tabpane${S.ui.tab==="tab-rot"?" active":""}" id="tab-rot">${renderRot(R)}</div>`;
   h+=`<div class="tabpane${S.ui.tab==="tab-gird"?" active":""}" id="tab-gird">${edmBrgPanel()}${renderGird(R)}</div>`;   /* BRG-HO: the bearing loads received, worked */
   h+=`<div class="tabpane${S.ui.tab==="tab-warn"?" active":""}" id="tab-warn">${renderWarn(R)}</div>`;
   h+=`<div class="tabpane" id="tab-rpt"></div>`;   /* EDRP */
   document.getElementById("tabs").innerHTML=h;
   const pane=document.getElementById(S.ui.tab); if(pane){ renderMathIn(pane); renderInlineMath(pane); }
-  drawSchematic(); drawCharts(R);
+  drawSchematic(); drawAsm(); drawCharts(R);   /* EDSP: drawAsm, the assembly elevation */
   edmOwnSrcUpd();   // EDOW: the source notes follow typed values
   // sync input derived readouts
   buildInputsDerived();
@@ -1067,6 +1237,7 @@ function renderAll(){
 function buildInputsDerived(){
   const R=LAST; if(!R)return;
   const gd=document.getElementById("geomDeriv"); if(gd) gd.innerHTML=`Plan area A = <b>${fmt(R.A,1)} in²</b> · shape factor S = <b>${fmt(R.S)}</b> · total elastomer h<sub>rt</sub> = <b>${fmt(R.hrt,3)} in</b>`+edmWorkedIn([["o-geom"]]);
+  const rn=document.getElementById("rhNote"); if(rn) rn.innerHTML=edmRhNote();
   const rd=document.getElementById("rotDeriv"); if(rd) rd.innerHTML=`Design rotation θ<sub>s</sub> = <b>${fmt(R.rot.thTotal,4)} rad</b> · σ<sub>TL</sub> = <b>${fmt(R.sigTL,3)} ksi</b>`+edmWorkedIn([["o-rot","θs"]]);
   edmInputTabMarks();   // refresh the input-tab error dots
 }
@@ -1085,7 +1256,8 @@ const EDSC_NAME={gast:"Static axial strain",comb:"Combined shear strain",stab:"S
   reinf:"Steel laminate thickness",reinfA:"Steel laminate thickness",hsmin:"Steel laminate minimum",hsminA:"Steel laminate minimum",cover:"Cover layer",coverA:"Cover layer",
   edge:"Edge cover",edgeA:"Edge cover",anc:"Slip / anchorage",ancA:"Slip / anchorage",ancP:"Slip / anchorage",res:"Restraint",hyd:"Hydrostatic tension",
   deflI:"Compressive deflection",deflA:"Compressive deflection",deflP:"Compressive deflection",deflL:"LL compressive deflection",deflLT:"Long-term DL deflection",
-  sigA:"Compressive stress",sigP:"Compressive stress",appA:"Method A applicability",rotA:"No-liftoff (pre-2009)",rotAW:"No-liftoff, transverse (pre-2009)",stabA:"Stability thickness",stabP:"Stability thickness"};
+  sigA:"Compressive stress",sigP:"Compressive stress",appA:"Method A applicability",rotA:"No-liftoff (pre-2009)",rotAW:"No-liftoff, transverse (pre-2009)",stabA:"Stability thickness",stabP:"Stability thickness",
+  soleBev:"Sole plate bevel",soleT:"Sole plate thickness",solePl:"Sole plate size",soleM:"Sole plate bending",soleV:"Sole plate shear",weld:"Sole plate weld",weldD:"Weld size and length",anch:"Anchor bolt loads"};   /* EDSP / EDAB */
 function edmSumCol(R){
   const host=document.getElementById("edmSum"); if(!host)return;
   const strip=t=>String(t).replace(/\s*\[[^\]]*\]/g,"").trim();
@@ -1123,7 +1295,8 @@ function renderGeom(R){
       isPlain()?`h_{rt} = h_{ri} = ${fmtT(R.hrt,3)}\\ \\text{in}`:`h_{rt} = n\\,h_{ri} + 2c = ${fmtT(R.n,0)}(${fmtT(g.hri,3)})+2(${fmtT(g.cover,3)}) = ${fmtT(R.hrt,3)}\\ \\text{in}`,
       isCirc()?`A = \\tfrac{\\pi}{4}D^2 = ${fmtT(R.A,1)}\\ \\text{in}^2`:`A = L\\,W = ${fmtT(R.A,1)}\\ \\text{in}^2`])}
     <div class="svgbox" id="padSvg"></div>
-    <div class="figcap">Live schematic (dimensions in inches).</div>`);
+    <div class="figcap">Live schematic (dimensions in inches).</div>`)
+    +(R.sole||R.anch?panel("o-asm","1.2","Bearing Assembly Elevation",`<div class="svgbox" id="asmSvg"></div><div class="figcap"></div>`):"");   /* EDSP: only with the sole plate or anchor bolts on */
 }
 function renderDesign(R){
   const st=R.strain, g=S.geom, m=S.mat;
@@ -1370,6 +1543,8 @@ function renderRot(R){
   return panel("o-rot","3.1","Design Rotation Build-up ["+(mdR?"MassDOT §3.5.7.6; ":"")+"14.4.2.1]",`
     ${varsTbl([["\\theta_{pg}","Profile grade",L.thetaProfile,"rad",4],["\\theta_{DL}","Dead load",L.thetaDL,"rad",4],["\\theta_{c}","Camber",L.thetaCamber,"rad",4],["\\text{slope}","Seat 1%",L.seatSlope,"rad",4],["\\theta_{LL}","Live load",L.thetaLL,"rad",4],["\\theta_{t}","Transverse",L.thetaTrans,"rad",4]])}
     <div class="derived">Allowance for uncertainties θ<sub>tol</sub> = <b>${fmt(R.rot.tol,3)} rad</b> — ${esc(edmOwnSrc("tog.rotTol"))} (input: panel I-4, Rotations).</div>
+    ${bevEq(R)}
+    ${edmRhEq()}
     ${eqB("Resultant design rotation (vector sum + construction tolerance)",mdR?"MassDOT §3.5.7.6, Figs 3.5.7-2..4":"AASHTO 14.4.2.1",[
       `\\theta_s = \\sqrt{(\\theta_{long})^2+(\\theta_{trans})^2} + \\theta_{tol}`,
       `\\theta_s = \\sqrt{(${fmtT(R.rot.thLongStatic+R.rot.thLongCyclic,4)})^2+(${fmtT(R.rot.thTrans,4)})^2} + ${fmtT(R.rot.tol,3)} = ${fmtT(R.rot.thTotal,4)}\\ \\text{rad}`],
@@ -1380,6 +1555,84 @@ function renderRot(R){
       ${inpRow("CTE α","thermal.alpha","/°F")}
       ${inpRow("Temperature range ΔT","thermal.dT","°F")}`)}`);
 }
+/* EDSP (2026-12-02): the permanent rotation the sole plate bevel takes out, worked (only with the sole plate check on) */
+function bevEq(R){ const b=R.rot.bev; if(!b) return ""; const L=S.loads, nm={pg:"\\theta_{pg}",dl:"\\theta_{DL}",c:"\\theta_{c}",seat:"\\theta_{seat}"};
+  const ks=Object.keys(nm), on=ks.filter(k=>b.sel[k]), off=ks.filter(k=>!b.sel[k]);
+  const sum=(a)=>a.length?a.map(k=>"|"+nm[k]+"|").join(" + "):"0", sumV=(a)=>a.length?a.map(k=>fmtT(b.C[k],4)).join(" + "):"0";
+  const lines=[`\\beta_{req} = ${sum(on)} = ${sumV(on)} = ${fmtT(b.bReq,4)}\\ \\text{rad}`,
+    b.mode==="flat"?`\\beta = 0\\ \\text{(flat plate)}`:b.flatMD?`\\beta_{req} = ${fmtT(b.bReq,4)} < 0.010 \\Rightarrow \\beta = 0\\ \\text{(flat plate, MassDOT §3.5.7.6)}`:b.mode==="entered"?`\\beta = ${fmtT(b.beta,4)}\\ \\text{rad (entered)}`:`\\beta = \\beta_{req} = ${fmtT(b.beta,4)}\\ \\text{rad}`,
+    `\\theta_{long,st} = ${off.length?sum(off)+" + ":""}|\\beta_{req} - \\beta| = ${off.length?sumV(off)+" + ":""}|${fmtT(b.bReq,4)} - ${fmtT(b.beta,4)}| = ${fmtT(b.resid,4)}\\ \\text{rad}`];
+  return eqB("Sole plate bevel: the permanent rotation it takes out",(b.md?"MassDOT §3.5.7.6; ":"")+"AASHTO 14.8.2 / C14.8.2",lines,
+    edmNL(`Without the bevel θ<sub>long,st</sub> would be ${fmt(b.all,4)} rad; the design rotation below uses ${fmt(b.resid,4)} rad.`,[["Bevel set for:",on.length?on.map(k=>({pg:"profile grade",dl:"dead-load rotation",c:"camber",seat:"beam-seat slope"})[k]).join(", ")+" (panel I-8).":"nothing ticked (panel I-8)."],
+      ["Kept:","the live-load rotation and θ<sub>tol</sub> are not changed; the components the bevel is not set for stay, with any mismatch |β<sub>req</sub> − β|."],
+      ["Signs:","the app adds the magnitudes of the rotations (as in the build-up below); a component that opposes the others is not netted out."]]),"o-bev"); }
+/* EDSP (2026-12-02): Design Checks, sole plate and weld, worked (symbolic → substituted → result) */
+function renderSole(R){ const sp=R.sole; if(!sp) return ""; const b=sp.bev, w=sp.wl, h=w.h, gr=sp.gr;
+  const t=(x,d)=>fmtT(x,d==null?3:d);
+  let o="";
+  o+=eqB("Sole plate bevel against the girder slope","AASHTO 14.8.2"+(b.md?"; MassDOT §3.5.7.6, §3.5.7.8":""),[
+    `\\beta_{req} = ${t(b.bReq,4)}\\ \\text{rad}, \\quad \\beta = ${t(b.beta,4)}\\ \\text{rad}`+(b.mode==="flat"||b.flatMD?"\\ \\text{(flat)}":""),
+    b.mode==="flat"||b.flatMD?`\\dfrac{\\beta_{req}}{0.010} = \\dfrac{${t(b.bReq,4)}}{0.010} = ${t(sp.bevDC)}`:`\\dfrac{|\\beta_{req} - \\beta|}{0.010} = \\dfrac{|${t(b.bReq,4)} - ${t(b.beta,4)}|}{0.010} = ${t(sp.bevDC)}`],
+    edmNL("A tapered plate is required where the underside of the girder under full permanent load slopes more than 0.010 rad, so that the bearing sits level [14.8.2].",[["β<sub>req</sub>:","the permanent slope of the components ticked in panel I-8 (worked on the Rotation & Movement tab)."],
+      ["Bevelled plate:","the check is the slope left after the bevel, |β<sub>req</sub> − β|; with the automatic bevel it is 0."]]),"soleBev")
+    +checkLine(b.mode==="flat"||b.flatMD?"Flat plate: permanent slope ≤ 0.010 rad":"Bevel matches the girder slope within 0.010 rad",sp.bevDC,"[14.8.2]","soleBev");
+  o+=eqB("Sole plate size and thickness",sp.tmin.ref==="6.7.3"?"AASHTO 6.7.3; owner manual":"MassDOT Part II Dwgs 14.1.3, 14.1.4; AASHTO 6.7.3",[
+    `L_p = ${sp.LpAuto?"L_{pad} + 2 = "+t(sp.padAl,2)+" + 2 = ":""}${t(sp.Lp,2)}\\ \\text{in}, \\quad B_p = ${sp.BpAuto?"\\max(B_{pad} + 2,\\ b_f + 2) = \\max("+t(sp.padAc,2)+" + 2,\\ "+t(sp.bf,2)+" + 2) = ":""}${t(sp.Bp,2)}\\ \\text{in}`,
+    `t_{thin} = t_{CL} - \\beta\\,\\dfrac{L_p}{2} = ${t(sp.tCL)} - ${t(sp.beta,4)}\\cdot\\dfrac{${t(sp.Lp,2)}}{2} = ${t(sp.tThin)}\\ \\text{in}, \\quad t_{thick} = t_{CL} + \\beta\\,\\dfrac{L_p}{2} = ${t(sp.tThick)}\\ \\text{in}`,
+    `\\max\\left(\\dfrac{t_{CL,min}}{t_{CL}},\\ \\dfrac{t_{end,min}}{t_{thin}}\\right) = \\max\\left(\\dfrac{${t(sp.tmin.cl,4)}}{${t(sp.tCL)}},\\ \\dfrac{${t(sp.tmin.end,4)}}{${t(sp.tThin)}}\\right) = ${t(sp.tDC)}`,
+    `\\max\\left(\\dfrac{L_{pad}}{L_p},\\ \\dfrac{B_{pad}}{B_p}\\right) = \\max\\left(\\dfrac{${t(sp.padAl,2)}}{${t(sp.Lp,2)}},\\ \\dfrac{${t(sp.padAc,2)}}{${t(sp.Bp,2)}}\\right) = ${t(sp.plDC)}`],
+    edmNL("The plate thickness t<sub>CL</sub> is given at the bearing centreline; the bevel makes one end thinner.",[["Minimum:",esc(sp.tmin.src)+(sp.tmin.user?"; the larger entered thin-end minimum is used.":".")],
+      ["AASHTO 6.7.3:","structural steel at least 0.3125 in thick, used as the floor for every owner."],["Plan size:",sp.LpAuto||sp.BpAuto?"0 entered: MassDOT Part II Dwg 14.1.4 (pad + 2 in along the beam; the larger of pad + 2 in and flange + 2 in across).":"entered (panel I-8); the plate must cover the pad."]]),"soleT")
+    +checkLine("Sole plate thickness ≥ minimum",sp.tDC,"["+sp.tmin.ref+"]","soleT")+checkLine("Sole plate covers the pad",sp.plDC,"[MassDOT Part II Dwg 14.1.4]","soleT");
+  o+=eqB("Sole plate bending and shear beyond the flange tip (Strength I, per inch along the beam)","AASHTO 14.8.1, 6.12.2.2.7, 6.13.5.3"+(b.md?"; MassDOT §3.5.7.7":""),[
+    `P_u = \\gamma_{DL}\\,P_{DL} + \\gamma_{LL}\\,P_{LL} = ${t(sp.gDL,2)}(${t(R.Pdl,1)}) + ${t(sp.gLL,2)}(${t(R.Pll,1)}) = ${t(sp.Pu,1)}\\ \\text{kip}, \\quad \\sigma_u = \\dfrac{P_u}{A} = \\dfrac{${t(sp.Pu,1)}}{${t(R.A,1)}} = ${t(sp.sigU)}\\ \\text{ksi}`,
+    `a = \\dfrac{B_{pad} - b_f}{2} = \\dfrac{${t(sp.padAc,2)} - ${t(sp.bf,2)}}{2} = ${t(sp.a)}\\ \\text{in}`].concat(sp.cant?[
+    `t = t_{CL} - \\beta\\,\\dfrac{L_{pad}}{2} = ${t(sp.tCL)} - ${t(sp.beta,4)}\\cdot\\dfrac{${t(sp.padAl,2)}}{2} = ${t(sp.tPad)}\\ \\text{in}`,
+    `M_u = \\dfrac{\\sigma_u\\,a^2}{2} = \\dfrac{${t(sp.sigU)}(${t(sp.a)})^2}{2} = ${t(sp.Mu)}, \\quad \\phi_f M_n = \\phi_f F_y \\dfrac{t^2}{4} = 1.0(${t(gr.Fy,0)})\\dfrac{(${t(sp.tPad)})^2}{4} = ${t(sp.Mr)}\\ \\text{kip-in/in}, \\quad \\dfrac{M_u}{\\phi_f M_n} = ${t(sp.dcM)}`,
+    `V_u = \\sigma_u\\,a = ${t(sp.sigU)}(${t(sp.a)}) = ${t(sp.Vu)}, \\quad \\phi_v V_n = \\phi_v\\,0.58\\,F_y\\,t = 1.0(0.58)(${t(gr.Fy,0)})(${t(sp.tPad)}) = ${t(sp.Vr,2)}\\ \\text{kip/in}, \\quad \\dfrac{V_u}{\\phi_v V_n} = ${t(sp.dcV)}`,
+    `t_{req} = a\\sqrt{\\dfrac{2\\,\\sigma_u}{\\phi_f F_y}} = ${t(sp.a)}\\sqrt{\\dfrac{2(${t(sp.sigU)})}{1.0(${t(gr.Fy,0)})}} = ${t(sp.tReq)}\\ \\text{in (for reference)}`]:[`a \\le 0 \\Rightarrow \\text{the pad is within the flange width: no plate cantilever}`]),
+    edmNL("Method assumed (AASHTO gives none for a sole plate): the plate cantilevers across the beam from the flange tip under the uniform factored pad pressure.",[["Steel:",gr.lab+", F<sub>y</sub> = "+gr.Fy+" ksi; φ<sub>f</sub> = φ<sub>v</sub> = 1.0 [6.5.4.2]."],
+      ["Flexure:","plastic moment of a rectangular plate about its minor axis, M<sub>n</sub> = F<sub>y</sub>Z, Z = t²/4 per inch [6.12.2.2.7]."],["Shear:","shear yielding of a plate, 0.58F<sub>y</sub> [6.13.5.3]."],
+      ["Thickness:","t at the thin edge of the pad (the bevel)."],["Pressure:","uniform over the pad; P<sub>DL</sub> and P<sub>LL</sub> are the service reactions of panel I-4 (no dynamic load allowance where the owner excludes it from bearings)."],
+      b.md?["MassDOT §3.5.7.7:","where anchor bolts resist lateral forces, the sole plates are checked for shear and bending."]:null]),"soleM")
+    +(sp.cant?checkLine("Sole plate bending M_u ≤ φM_n",sp.dcM,"[6.12.2.2.7]","soleM")+checkLine("Sole plate shear V_u ≤ φV_n",sp.dcV,"[6.13.5.3]","soleM"):infoLine("Pad within the flange width: no sole plate bending or shear beyond the flange","14.8.1","soleM"));
+  const HsTex=`H_{bu} = ${t(R.Hbu,2)}\\ \\text{kip [14.6.3.1]}`;
+  o+=eqB("Sole plate to girder flange: fillet welds, both sides, along the beam","AASHTO 14.8.1, 14.8.3.1, 6.13.3"+(b.md?"; MassDOT Part II Dwg 14.1.1":""),[
+    h.src==="shear"?`H_L = \\gamma_H\\,H_{bu} + H_{add} = ${t(+S.sole.gH,2)}(${t(R.Hbu,2)}) + ${t(h.HL-h.HL0,2)} = ${t(h.HL,2)}\\ \\text{kip}`
+      :h.src==="friction"?`H_L = \\mu\\,P_u + H_{add} = ${t(+S.sole.mu,2)}(${t(h.Pu,1)}) + ${t(h.HL-h.HL0,2)} = ${t(h.HL,2)}\\ \\text{kip}`
+      :`H_L = \\max(\\gamma_H H_{bu},\\ \\mu P_u) + H_{add} = \\max(${t(h.Hs,2)},\\ ${t(h.Hf,2)}) + ${t(h.HL-h.HL0,2)} = ${t(h.HL,2)}\\ \\text{kip}`,
+    `H_u = \\sqrt{H_L^2 + H_T^2} = \\sqrt{${t(h.HL,2)}^2 + ${t(w.Ht,2)}^2} = ${t(w.Hu,2)}\\ \\text{kip}`,
+    `L_w = L_p - 2s = ${t(sp.Lp,2)} - 2(${t(w.set,3)}) = ${t(w.Lw,2)}\\ \\text{in each}`,
+    `r_{weld} = 0.6\\,\\phi_{e2}\\,F_{EXX}(0.707\\,w) = 0.6(0.80)(${t(w.Fexx,0)})(0.707)(${t(w.w,4)}) = ${t(w.rW)}\\ \\text{kip/in}`,
+    `r_{base} = \\phi_{vu}\\,0.58\\,F_u\\,w = 0.80(0.58)(${t(w.FuMin,0)})(${t(w.w,4)}) = ${t(w.rB)}\\ \\text{kip/in}`,
+    `R_r = 2\\,L_w\\min(r_{weld},\\ r_{base}) = 2(${t(w.Lw,2)})(${t(w.r)}) = ${t(w.Rr,1)}\\ \\text{kip}, \\quad \\dfrac{H_u}{R_r} = \\dfrac{${t(w.Hu,2)}}{${t(w.Rr,1)}} = ${t(w.dc)}`,
+    `w_{min} = ${t(w.wMin,4)}\\ (T = ${t(w.T)}\\ \\text{in}), \\quad w_{max} = t_{edge} - \\tfrac{1}{16} = ${t(w.wMax,4)}, \\quad L_{w,min} = \\max(4w,\\ 1.5) = ${t(w.Lmin,2)}\\ \\text{in} \\Rightarrow ${t(w.dcD)}`],
+    edmNL("The welds carry the horizontal force the pad passes up to the girder [14.8.1: connections resist the lateral loads at the strength limit state].",[
+      ["H source:",h.src==="shear"?"the pad shear force H<sub>bu</sub> (Design Checks, Horizontal force) × γ<sub>H</sub>.":h.src==="friction"?"friction μP<sub>u</sub>, the most the pad can pass before it slips [C14.8.3.1].":"the larger of γ<sub>H</sub>H<sub>bu</sub> and μP<sub>u</sub>."],
+      ["Weld metal:","0.6φ<sub>e2</sub>F<sub>EXX</sub> on the effective throat 0.707w, φ<sub>e2</sub> = 0.80 [6.13.3.2.4, 6.5.4.2]."],
+      ["Base metal:","shear rupture on the fusion face, φ<sub>vu</sub>0.58F<sub>u</sub>w with the lower F<sub>u</sub> of plate and flange, φ<sub>vu</sub> = 0.80 [6.13.3.2.4, 6.13.5.3]."],
+      ["Size limits:",`minimum by the thicker part T = max(t<sub>thick</sub>, t<sub>f</sub>) [Table 6.13.3.4-1]; maximum along the ${w.alongFl?"flange edge t<sub>f</sub>":"plate edge (thin end)"} − 1/16 in [6.13.3.4]; length at least 4w and 1.5 in [6.13.3.5].`],
+      ["Welds:","two fillets along the beam, stopping s short of the plate ends"+(b.md?" (MassDOT Part II Dwg 14.1.1: 5/16 in both sides, ¼ in from the edge)":"")+"; welds across the ends are not counted."]]),"weld")
+    +checkLine("Sole plate welds H_u ≤ R_r",w.dc,"[6.13.3.2.4]","weld")+checkLine("Weld size and length within limits",w.dcD,"[6.13.3.4, 6.13.3.5]","weld");
+  return panel("o-sole","2.2","Sole Plate, Bevel & Weld [14.8]",o); }
+/* EDAB (2026-12-02): anchor bolt loads, worked (a summary; no concrete or bolt-steel check) */
+function renderAnch(R){ const ab=R.anch; if(!ab) return ""; const t=(x,d)=>fmtT(x,d==null?2:d), h=ab.h, own=S.owner||"", md=(!own||own==="MassDOT");
+  const L=[h.src==="shear"?`H_L = \\gamma_H\\,H_{bu} + H_{add} = ${t(+S.sole.gH)}(${t(R.Hbu)}) + ${t(h.HL-h.HL0)} = ${t(h.HL)}\\ \\text{kip}`
+      :h.src==="friction"?`H_L = \\mu\\,P_u + H_{add} = ${t(+S.sole.mu)}(${t(h.Pu,1)}) + ${t(h.HL-h.HL0)} = ${t(h.HL)}\\ \\text{kip}`
+      :`H_L = \\max(\\gamma_H H_{bu},\\ \\mu P_u) + H_{add} = \\max(${t(h.Hs)},\\ ${t(h.Hf)}) + ${t(h.HL-h.HL0)} = ${t(h.HL)}\\ \\text{kip}`,
+    `H_{str} = \\sqrt{H_L^2 + H_T^2} = \\sqrt{${t(h.HL)}^2 + ${t(ab.Hlat)}^2} = ${t(ab.Hstr)}\\ \\text{kip per bearing (strength)}`,
+    ab.mode==="z1"?`H_{EQ} = k\\,(P_{DL} + \\gamma_{EQ}\\,P_{LL}) = ${t(ab.k)}(${t(R.Pdl,1)} + ${t(ab.gEQ)}(${t(R.Pll,1)})) = ${t(ab.Heq)}\\ \\text{kip} \\quad (A_s = ${t(ab.As,3)} ${ab.As<0.05?"<":"\\ge"} 0.05)`
+      :ab.mode==="entered"?`H_{EQ} = ${t(ab.Heq)}\\ \\text{kip (entered)}`:`H_{EQ} = 0\\ \\text{(none)}`,
+    `V_{bolt} = \\max\\left(\\dfrac{H_{str}}{n_b},\\ \\dfrac{H_{EQ}}{n_b}\\right) = \\max\\left(\\dfrac{${t(ab.Hstr)}}{${ab.nb}},\\ \\dfrac{${t(ab.Heq)}}{${ab.nb}}\\right) = ${t(ab.vMax)}\\ \\text{kip}`,
+    `T_{bolt} = \\dfrac{T_{up}}{n_b} = \\dfrac{${t(ab.Tup)}}{${ab.nb}} = ${t(ab.tb)}\\ \\text{kip}`].concat(md?[`P_{pull} = V_{bolt} + T_{bolt} = ${t(ab.vMax)} + ${t(ab.tb)} = ${t(ab.pull)}\\ \\text{kip (MassDOT §3.5.7.11)}`]:[]);
+  const notes=[["Strength:","the horizontal force the pad passes up (as for the sole plate weld) with the factored lateral force [14.8.3.1: resistance adequate for the strength limit state and the maximum extreme event loads]."],
+    ["Extreme event:",ab.mode==="z1"?"Seismic Zone 1 connection force, 0.15 × (A<sub>s</sub> < 0.05) or 0.25 × the permanent reaction with the live load assumed during the earthquake [3.10.9.2], in either horizontal direction.":ab.mode==="entered"?"entered (Zones 2 to 4: from the seismic analysis).":"none entered."],
+    ["Not checked here:","the concrete anchorage (breakout, pullout, side-face blowout, pryout; AASHTO 5.13, 14.8.3.2) is checked separately; the bolt steel in tension, shear and combined (6.13.2.10.2, 6.13.2.12, 6.13.2.11) is not checked."],
+    md?["MassDOT:","bearings with anchor bolts as seismic restraints need prior MassDOT approval (§3.4.1.1); bolts resisting lateral forces are outside the pads and designed for bending as well as shear (§3.5.7.7); each bolt's embedment for a pull-out equal to its shear plus its uplift (§3.5.7.11)."]:null,
+    own==="CTDOT"?["CTDOT:","elastomeric bearings are unattached to the substructure; anchor bolt holes outside the limits of the bearing (BRSDM Vol. 2 §14.8.3.1)."]:null,
+    own==="RIDOT"?["RIDOT:","the designer designs the masonry plates, anchor rods, sole plates and their reinforcement (BDM §14.4.4); galvanize anchor bolts (BDM Ch. 2)."]:null];
+  return panel("o-anch","2.3","Anchor Bolt Loads (summary) [14.8.3]",eqB("Anchor bolt loads per bearing and per bolt","AASHTO 14.8.3.1, 3.10.9.2"+(md?"; MassDOT §3.5.7.11":""),L,edmNL("A load summary for the anchorage design; no pass/fail here.",notes),"anch")
+    +infoLine(`Per bolt (n<sub>b</sub> = ${ab.nb}): shear ${fmt(ab.vMax)} kip, tension ${fmt(ab.tb)} kip`+(md?`, pull-out ${fmt(ab.pull)} kip`:"")+"; concrete anchorage checked separately","14.8.3.1","anch")); }
 function renderGird(R){
   const gs=S.girders||[];
   if(!gs.length) return panel("o-gird","4.1","Girder Run",`<div class="in-note">${edmNL("No girder set loaded.",[["To load girders:","open the EDM from the Abutment app to receive per-girder loads, or add girders via JSON import."],["Meanwhile:","you can still design for the single load case in panel I-4."]])}</div>`);
@@ -1402,7 +1655,7 @@ function renderWarn(R){
   const w=R.warn||[];
   return panel("o-warn","5.1","Validation Warnings & Applicability",`
     ${w.length?w.map(x=>`<div class="warn-item${x.cls==="err"?" err":""}">${x.msg}</div>`).join(""):'<div class="warn-item" style="background:#e7f4e9;border-left-color:#1a7f37">No warnings — inputs within range of applicability.</div>'}`)
-    + panel("o-assum","5.2","Engineering Assumptions",`<div style="white-space:pre-wrap;font-size:13px;">${esc(S.assumptions)||"—"}</div>`);
+    + panel("o-assum","5.2","Engineering Assumptions",`<div style="white-space:pre-wrap;font-size:13px;">${esc(S.assumptions)||"—"}</div>${edmAsmAssum().length?edmNL("Assumed by the tool for the options in use:",edmAsmAssum()):""}`);
 }
 /* ---- SVG pad schematic ---- */
 /* EDSC (2026-12-01): redrawn. A section through the pad (horizontal to scale; the vertical scale is exaggerated only when the thinnest layer would
@@ -1476,6 +1729,225 @@ function drawSchematic(){
   el.innerHTML=`<svg data-edsc="svg" data-k="${k.toFixed(4)}" data-n="${n}" viewBox="0 0 ${W} ${X(Hpx+6)}" width="100%" style="max-width:560px;display:block">${s}</svg>`;
   const cap=el.nextElementSibling; if(cap&&cap.classList.contains("figcap")) cap.textContent=edmSchemCap();
 }
+/* EDSP (2026-12-02): the bearing assembly in elevation along the beam: bridge seat, masonry plate (if any), the pad (covers, layers and laminates),
+   the bevelled sole plate (thin end left), the girder bottom flange and a web stub, the fillet welds and the anchor bolts (if on). Drawn to one scale;
+   the bevel slope is exaggerated when it would be too small to see, and the caption says so. Display only: no computed value is used or changed. */
+const EDAS={};
+function edmAsmCap(){ const k=EDAS.kb||1;
+  return "Bearing assembly, elevation along the beam; dimensions in inches. "+(EDAS.beta>0?(k>1.005?"Drawn to scale except the bevel slope, exaggerated ×"+fmt(k,1)+" so it shows.":"Drawn to scale."):"Drawn to scale (flat sole plate).")+(EDAS.bolts?" Anchor bolts schematic; their embedment is not designed here.":""); }
+function edmAsmSvg(){ const R=LAST; if(!R) return ""; const sp=R.sole, ab=R.anch, g=S.geom, plain=isPlain();
+  const padAl=R.planL, n=plain?0:R.n, hri=+g.hri, c=plain?0:+g.cover, hs=plain?0:+g.tSteel, hTot=plain?R.hrt:(n*hri+2*c+(n+1)*hs);
+  const so=S.sole, Lp=sp?sp.Lp:padAl+2, tCL=sp?sp.tCL:0, beta=sp?sp.beta:0, tf=sp?sp.tf:+so.tf||1, tMas=Math.max(0,+so.tMas||0);
+  if(!(padAl>0&&hTot>0&&Lp>0&&(!sp||tCL>0))) return "";
+  const F='font-family="Times New Roman,Times,serif"', FS=13, W=520, xC=250, X=v=>v.toFixed(2);
+  const Lf=Math.max(Lp,padAl)+8, sx=300/Lf, sy=sx, top=40;
+  const kb=beta>0?Math.max(1,10/(beta*Lp*sx)):1, bd=beta*kb; EDAS.kb=kb; EDAS.beta=beta; EDAS.bolts=!!ab;
+  const at=(base,a)=>{ const o=Object.assign({},base); String(a||"").replace(/([\w-]+)="([^"]*)"/g,(m,k,v)=>{o[k]=v;return "";}); return Object.keys(o).map(k=>` ${k}="${o[k]}"`).join(""); };   // one value per attribute (valid XML)
+  const ln=(x1,y1,x2,y2,a)=>`<line x1="${X(x1)}" y1="${X(y1)}" x2="${X(x2)}" y2="${X(y2)}"${at({stroke:"#333","stroke-width":"0.8"},a)}/>`;
+  const tx=(x,y,t,a)=>`<text x="${X(x)}" y="${X(y)}"${at({"font-size":String(FS),"font-family":"Times New Roman,Times,serif"},a)}>${t}</text>`;
+  const tick=(x,y)=>ln(x-3,y+3,x+3,y-3), poly=(pts,a)=>`<polygon points="${pts.map(p=>X(p[0])+","+X(p[1])).join(" ")}"${a}/>`;
+  const webH=3, hWeb=webH*sy, tPlTop=tCL+bd*Lf/2+tf;   // heights above the pad top, inches (drawn)
+  const yPad=top+hWeb+(tPlTop+bd*0)*sy+4;   // pad top (level)
+  const yPadB=yPad+hTot*sy, yMas=yPadB+tMas*sy, ySeat=yMas+34;
+  const xs=xin=>xC+xin*sx, ySoleTop=xin=>yPad-(tCL+bd*xin)*sy;   // underside of the flange = top of the sole plate (sloping)
+  let s="";
+  s+=tx(20,18,"Elevation along the beam",' font-weight="bold"');
+  // seat
+  const xs0=xs(-Lf/2-2), xs1=xs(Lf/2+2);
+  s+=`<rect data-edas="seat" x="${X(xs0)}" y="${X(yMas)}" width="${X(xs1-xs0)}" height="${X(ySeat-yMas)}" fill="#e3e3e3" stroke="#777"/>`;
+  for(let x=xs0+8;x<xs1;x+=12) s+=ln(x,ySeat,Math.min(x+10,xs1),yMas+Math.max(0,(ySeat-yMas)-(Math.min(x+10,xs1)-x)),' stroke="#aaa" stroke-width="0.6"');
+  s+=tx(xs1-4,ySeat-6,"bridge seat",' text-anchor="end" font-size="11" fill="#555"');
+  // masonry plate
+  if(tMas>0) s+=`<rect data-edas="mas" x="${X(xs(-Lp/2))}" y="${X(yPadB)}" width="${X(Lp*sx)}" height="${X(tMas*sy)}" fill="#9aa0aa" stroke="#4a4f58"/>`;
+  // pad
+  s+=`<rect data-edas="pad" x="${X(xs(-padAl/2))}" y="${X(yPad)}" width="${X(padAl*sx)}" height="${X(hTot*sy)}" fill="#d9b36a" stroke="#8a6d2b"/>`;
+  if(!plain&&hs*sy>=0.8){ let y=yPad+c*sy; const ce=Math.max(0,+g.edge||0); for(let i=0;i<=n;i++){ s+=`<rect x="${X(xs(-padAl/2+ce))}" y="${X(y)}" width="${X(Math.max(0,(padAl-2*ce)*sx))}" height="${X(Math.max(0.8,hs*sy))}" fill="#9aa0aa" stroke="none"/>`; y+=hs*sy+(i<n?hri*sy:0); } }
+  // sole plate (bottom level, top sloping) and flange
+  if(sp){ const a=-Lp/2, b=Lp/2;
+    s+=poly([[xs(a),yPad],[xs(b),yPad],[xs(b),ySoleTop(b)],[xs(a),ySoleTop(a)]],' data-edas="sole" fill="#b9bec7" stroke="#4a4f58"');
+    s+=ln(xs(a)+2,ySoleTop(a)+1,xs(b)-2,ySoleTop(b)+1,' stroke="#c62828" stroke-width="2.2"');   // the welds (seen along their length)
+  }
+  { const a=-Lf/2, b=Lf/2, yb=x=>sp?ySoleTop(x):yPad-0;
+    s+=poly([[xs(a),yb(a)],[xs(b),yb(b)],[xs(b),yb(b)-tf*sy],[xs(a),yb(a)-tf*sy]],' data-edas="flange" fill="#8d939c" stroke="#3d4148"');
+    const yw=yb(0)-tf*sy; s+=`<rect data-edas="web" x="${X(xC-3)}" y="${X(yw-hWeb)}" width="6" height="${X(hWeb)}" fill="#8d939c" stroke="#3d4148"/>`;
+    s+=ln(xC-10,yw-hWeb,xC+10,yw-hWeb-6,' stroke-dasharray="3,2"')+tx(xC+10,yw-hWeb+4,"girder (web stub)",' font-size="11" fill="#555"');
+    s+=tx(xs(b)+4,yb(b)-tf*sy/2+4,"flange t<tspan baseline-shift=\"sub\" font-size=\"10\">f</tspan> = "+fmt(tf,3),' font-size="11"'); }
+  // anchor bolts: outside the pad, in the plate overhang
+  if(ab){ const d=Math.max(0.5,+ab.dia||1), ov=Math.max((Lp-padAl)/4,0.75*d), xb=padAl/2+ov, yTopB=sp?yPad-2:yPad-2, yBot=ySeat+6;
+    [-xb,xb].forEach(x=>{ s+=`<rect data-edas="bolt" x="${X(xs(x)-d*sx/2)}" y="${X(yTopB-6)}" width="${X(d*sx)}" height="${X(yMas-yTopB+6)}" fill="#5a5f68" stroke="#222" stroke-width="0.6"/>`;
+      s+=`<rect x="${X(xs(x)-d*sx/2)}" y="${X(yMas)}" width="${X(d*sx)}" height="${X(yBot-yMas)}" fill="none" stroke="#222" stroke-dasharray="3,2" stroke-width="0.8"/>`; });
+    s+=tx(xs(-xb)-d*sx/2-4,yMas+16,"anchor bolt"+(ab.nb>2?"s ("+ab.nb+")":"s"),' text-anchor="end" font-size="11"'); }
+  // dimensions: right, the stack at the bearing centreline
+  const xd=xs(Lf/2)+64; let yc=yMas; const st=[];
+  if(tMas>0) st.push(["masonry "+fmt(tMas,3),yMas,yPadB]); st.push([(plain?"pad ":"pad ")+fmt(hTot,3),yPadB,yPad]); if(sp) st.push(["t<tspan baseline-shift=\"sub\" font-size=\"10\">CL</tspan> "+fmt(tCL,3),yPad,yPad-tCL*sy]);
+  st.forEach(([lab,y1,y2])=>{ s+=ln(xd,y1,xd,y2)+tick(xd,y1)+tick(xd,y2)+tx(xd+6,(y1+y2)/2+4,lab,' font-size="12"'); });
+  s+=ln(xC,yPad-tCL*sy,xd+4,yPad-tCL*sy,' stroke-dasharray="2,2" stroke="#999"')+ln(xs(padAl/2),yPad,xd+4,yPad,' stroke-dasharray="2,2" stroke="#999"')+ln(xs(padAl/2),yPadB,xd+4,yPadB,' stroke-dasharray="2,2" stroke="#999"');
+  const Htot=tMas+hTot+tCL, xH=xd+92; s+=ln(xH,yMas,xH,yPad-tCL*sy)+tick(xH,yMas)+tick(xH,yPad-tCL*sy);
+  s+=tx(xH+14,(yMas+yPad-tCL*sy)/2,"seat to flange "+fmt(Htot,3),` text-anchor="middle" font-size="12" transform="rotate(-90 ${X(xH+14)} ${X((yMas+yPad-tCL*sy)/2)})"`);
+  // the plate ends and the bevel
+  if(sp){ s+=tx(xs(-Lp/2)-4,yPad-2,"t<tspan baseline-shift=\"sub\" font-size=\"10\">thin</tspan> "+fmt(sp.tThin,3),' text-anchor="end" font-size="12"');
+    s+=tx(xs(-Lp/2)-4,yPad+13,"t<tspan baseline-shift=\"sub\" font-size=\"10\">thick</tspan> "+fmt(sp.tThick,3)+" (right)",' text-anchor="end" font-size="11" fill="#555"');
+    s+=tx(xs(-Lf/2),top-6,beta>0?"bevel β = "+fmt(beta,4)+" rad"+(kb>1.005?" (slope drawn ×"+fmt(kb,1)+")":""):"flat sole plate",' font-size="12"');
+    s+=tx(xs(Lp/2)+4,ySoleTop(Lp/2)+16,"fillet welds, w = "+fmt(sp.wl.w,4)+", both sides",' font-size="11" fill="#c62828"'); }
+  // bottom: plate and pad lengths
+  let yb=ySeat+18; if(sp){ s+=ln(xs(-Lp/2),yb,xs(Lp/2),yb)+tick(xs(-Lp/2),yb)+tick(xs(Lp/2),yb)+tx(xC,yb+15,"sole plate L<tspan baseline-shift=\"sub\" font-size=\"10\">p</tspan> = "+fmt(Lp,2),' text-anchor="middle" font-size="12"'); yb+=28; }
+  s+=ln(xs(-padAl/2),yb,xs(padAl/2),yb)+tick(xs(-padAl/2),yb)+tick(xs(padAl/2),yb)+tx(xC,yb+15,"pad "+(isCirc()?"D":"L")+" = "+fmt(padAl,2),' text-anchor="middle" font-size="12"');
+  s+=ln(xs(-padAl/2),yPadB,xs(-padAl/2),yb+3,' stroke-dasharray="2,2" stroke="#999"')+ln(xs(padAl/2),yPadB,xs(padAl/2),yb+3,' stroke-dasharray="2,2" stroke="#999"');
+  const Hpx=yb+26;
+  return `<svg data-edas="svg" data-kb="${kb.toFixed(3)}" viewBox="0 0 ${W+90} ${X(Hpx)}" width="100%" style="max-width:640px;display:block">${s}</svg>`; }
+function drawAsm(){ const el=document.getElementById("asmSvg"); if(!el) return; const v=edmAsmSvg();
+  el.innerHTML=v||`<div class="in-note">Elevation: enter positive pad and sole plate dimensions.</div>`;
+  const cap=el.nextElementSibling; if(cap&&cap.classList.contains("figcap")) cap.textContent=v?edmAsmCap():""; }
+/* EDSP / EDAB / EDRH (2026-12-02): Report topics, assumptions and references for the sole plate, weld, anchor bolt loads and the
+   rotation helper; every value is the one computeEDM / edmRhCalc gives (the same numbers as the Design Checks and Rotation tabs). */
+function edmAsmReport(T,topic,dcStep,KEY,R){ const sp=R.sole, ab=R.anch, AA="AASHTO LRFD 10th Ed. ", MD="MassDOT Bridge Manual ", N=edrN;
+  if(sp){ const b=sp.bev, wl=sp.wl, h=wl.h, gr=sp.gr; let w;
+    w=topic(T,"soleBev","Sole plate bevel against the girder slope",AA+"Art. 14.8.2"+(b.md?"; "+MD+"§3.5.7.6":""));
+    w.add({id:"bq",label:"Bevel required (Rotation and movement, §4)",sym:"\\beta_{req}",eq:"",sub:"",value:b.bReq,unit:"rad",d:4});
+    w.add({id:"b",label:b.mode==="flat"||b.flatMD?"Flat plate":"Bevel provided",sym:"\\beta",eq:"",sub:"",value:b.beta,unit:"rad",d:4});
+    dcStep(w,"soleBev",b.mode==="flat"||b.flatMD?"Flat plate: permanent slope ≤ 0.010 rad":"Bevel matches the girder slope within 0.010 rad",b.mode==="flat"||b.flatMD?"\\frac{\\beta_{req}}{0.010}":"\\frac{|\\beta_{req} - \\beta|}{0.010}",b.mode==="flat"||b.flatMD?"\\frac{"+N(b.bReq,4)+"}{0.010}":"\\frac{|"+N(b.bReq,4)+" - "+N(b.beta,4)+"|}{0.010}",AA+"Art. 14.8.2");
+    w=topic(T,"soleT","Sole plate thickness",sp.tmin.ref);
+    w.add({id:"tn",label:"Thin end",sym:"t_{thin}",eq:"t_{CL} - \\beta\\,\\frac{L_p}{2}",sub:N(sp.tCL,3)+" - "+N(sp.beta,4)+"\\cdot\\frac{"+N(sp.Lp,2)+"}{2}",value:sp.tThin,unit:"in",d:3});
+    w.add({id:"tk",label:"Thick end",sym:"t_{thick}",eq:"t_{CL} + \\beta\\,\\frac{L_p}{2}",sub:N(sp.tCL,3)+" + "+N(sp.beta,4)+"\\cdot\\frac{"+N(sp.Lp,2)+"}{2}",value:sp.tThick,unit:"in",d:3});
+    dcStep(w,"soleT","Thickness against the minimum ("+sp.tmin.src+(sp.tmin.user?"; entered thin-end minimum":"")+")","\\max\\left(\\frac{t_{CL,min}}{t_{CL}},\\,\\frac{t_{end,min}}{t_{thin}}\\right)","\\max\\left(\\frac{"+N(sp.tmin.cl,4)+"}{"+N(sp.tCL,3)+"},\\,\\frac{"+N(sp.tmin.end,4)+"}{"+N(sp.tThin,3)+"}\\right)",sp.tmin.ref+"; "+AA+"Art. 6.7.3");
+    w=topic(T,"solePl","Sole plate size",MD+"Part II Dwg 14.1.4");
+    w.add({id:"Lp",label:sp.LpAuto?"Plate length: pad + 2 in (0 entered)":"Plate length (entered)",sym:"L_p",eq:sp.LpAuto?"L_{pad} + 2":"",sub:sp.LpAuto?N(sp.padAl,2)+" + 2":"",value:sp.Lp,unit:"in",d:2});
+    w.add({id:"Bp",label:sp.BpAuto?"Plate width: larger of pad + 2 in and flange + 2 in (0 entered)":"Plate width (entered)",sym:"B_p",eq:sp.BpAuto?"\\max(B_{pad} + 2,\\,b_f + 2)":"",sub:sp.BpAuto?"\\max("+N(sp.padAc,2)+" + 2,\\,"+N(sp.bf,2)+" + 2)":"",value:sp.Bp,unit:"in",d:2});
+    dcStep(w,"solePl","Plate covers the pad","\\max\\left(\\frac{L_{pad}}{L_p},\\,\\frac{B_{pad}}{B_p}\\right)","\\max\\left(\\frac{"+N(sp.padAl,2)+"}{"+N(sp.Lp,2)+"},\\,\\frac{"+N(sp.padAc,2)+"}{"+N(sp.Bp,2)+"}\\right)",MD+"Part II Dwg 14.1.4");
+    w=topic(T,"soleM","Sole plate bending beyond the flange tip (Strength I, per inch)",AA+"Art. 14.8.1, 6.12.2.2.7");
+    w.add({id:"Pu",label:"Factored reaction",sym:"P_u",eq:"\\gamma_{DL}P_{DL} + \\gamma_{LL}P_{LL}",sub:N(sp.gDL,2)+"\\cdot "+N(R.Pdl,1)+" + "+N(sp.gLL,2)+"\\cdot "+N(R.Pll,1),value:sp.Pu,unit:"kip",d:1});
+    w.add({id:"sg",label:"Uniform factored pad pressure",sym:"\\sigma_u",eq:"\\frac{P_u}{A}",sub:"\\frac{"+N(sp.Pu,1)+"}{"+N(R.A,1)+"}",value:sp.sigU,unit:"ksi",d:3});
+    w.add({id:"a",label:"Plate cantilever beyond the flange tip",sym:"a",eq:"\\frac{B_{pad} - b_f}{2}",sub:"\\frac{"+N(sp.padAc,2)+" - "+N(sp.bf,2)+"}{2}",value:sp.a,unit:"in",d:3});
+    if(sp.cant){ w.add({id:"t",label:"Plate thickness at the thin edge of the pad",sym:"t",eq:"t_{CL} - \\beta\\,\\frac{L_{pad}}{2}",sub:N(sp.tCL,3)+" - "+N(sp.beta,4)+"\\cdot\\frac{"+N(sp.padAl,2)+"}{2}",value:sp.tPad,unit:"in",d:3});
+      w.add({id:"Mu",label:"Factored moment at the flange tip",sym:"M_u",eq:"\\frac{\\sigma_u a^{2}}{2}",sub:"\\frac{"+N(sp.sigU,3)+"\\cdot "+N(sp.a,3)+"^{2}}{2}",value:sp.Mu,unit:"kip-in/in",d:3});
+      w.add({id:"Mr",label:"Flexural resistance, plastic, minor axis (φ_f = 1.0, "+gr.lab+")",sym:"\\phi_f M_n",eq:"\\phi_f F_y\\frac{t^{2}}{4}",sub:"1.0\\cdot "+N(gr.Fy,0)+"\\cdot\\frac{"+N(sp.tPad,3)+"^{2}}{4}",value:sp.Mr,unit:"kip-in/in",d:3,ref:AA+"Art. 6.12.2.2.7, 6.5.4.2"});
+      dcStep(w,"soleM","Bending","\\frac{M_u}{\\phi_f M_n}","\\frac{"+N(sp.Mu,3)+"}{"+N(sp.Mr,3)+"}",AA+"Art. 6.12.2.2.7");
+      w=topic(T,"soleV","Sole plate shear beyond the flange tip (Strength I, per inch)",AA+"Art. 6.13.5.3");
+      w.add({id:"Vu",label:"Factored shear at the flange tip",sym:"V_u",eq:"\\sigma_u\\,a",sub:N(sp.sigU,3)+"\\cdot "+N(sp.a,3),value:sp.Vu,unit:"kip/in",d:3});
+      w.add({id:"Vr",label:"Shear yielding resistance (φ_v = 1.0)",sym:"\\phi_v V_n",eq:"\\phi_v\\,0.58\\,F_y\\,t",sub:"1.0\\cdot 0.58\\cdot "+N(gr.Fy,0)+"\\cdot "+N(sp.tPad,3),value:sp.Vr,unit:"kip/in",d:2});
+      dcStep(w,"soleV","Shear","\\frac{V_u}{\\phi_v V_n}","\\frac{"+N(sp.Vu,3)+"}{"+N(sp.Vr,2)+"}",AA+"Art. 6.13.5.3"); }
+    else { KEY.soleM="chk/soleM.info"; w.add({id:"info",label:"The pad is within the flange width: no plate cantilever, no bending or shear check",sym:"",eq:"",sub:"",value:"information only",unit:""}); }
+    w=topic(T,"weld","Sole plate to flange fillet welds (Strength I)",AA+"Art. 14.8.1, 6.13.3.2.4");
+    w.add({id:"HL",label:h.src==="shear"?"Longitudinal force: pad shear force (14.6.3.1)":h.src==="friction"?"Longitudinal force: friction":"Longitudinal force: larger of pad shear and friction",sym:"H_L",eq:h.src==="shear"?"\\gamma_H H_{bu} + H_{add}":h.src==="friction"?"\\mu P_u + H_{add}":"\\max(\\gamma_H H_{bu},\\,\\mu P_u) + H_{add}",
+      sub:h.src==="shear"?N(+S.sole.gH,2)+"\\cdot "+N(R.Hbu,2)+" + "+N(h.HL-h.HL0,2):h.src==="friction"?N(+S.sole.mu,2)+"\\cdot "+N(h.Pu,1)+" + "+N(h.HL-h.HL0,2):"\\max("+N(h.Hs,2)+",\\,"+N(h.Hf,2)+") + "+N(h.HL-h.HL0,2),value:h.HL,unit:"kip",d:2});
+    w.add({id:"Hu",label:"Resultant with the transverse force H_T",sym:"H_u",eq:"\\sqrt{H_L^{2} + H_T^{2}}",sub:"\\sqrt{"+N(h.HL,2)+"^{2} + "+N(wl.Ht,2)+"^{2}}",value:wl.Hu,unit:"kip",d:2});
+    w.add({id:"Lw",label:"Length of each weld, along the beam",sym:"L_w",eq:"L_p - 2s",sub:N(sp.Lp,2)+" - 2\\cdot "+N(wl.set,3),value:wl.Lw,unit:"in",d:2});
+    w.add({id:"rW",label:"Weld metal, per inch (φ_e2 = 0.80)",sym:"r_{weld}",eq:"0.6\\,\\phi_{e2}F_{EXX}(0.707\\,w)",sub:"0.6\\cdot 0.80\\cdot "+N(wl.Fexx,0)+"\\cdot 0.707\\cdot "+N(wl.w,4),value:wl.rW,unit:"kip/in",d:3,ref:AA+"Art. 6.13.3.2.4"});
+    w.add({id:"rB",label:"Base metal shear rupture, per inch (φ_vu = 0.80, lower F_u)",sym:"r_{base}",eq:"\\phi_{vu}\\,0.58\\,F_u\\,w",sub:"0.80\\cdot 0.58\\cdot "+N(wl.FuMin,0)+"\\cdot "+N(wl.w,4),value:wl.rB,unit:"kip/in",d:3,ref:AA+"Art. 6.13.3.2.4, 6.13.5.3"});
+    w.add({id:"Rr",label:"Resistance of the two welds",sym:"R_r",eq:"2\\,L_w\\min(r_{weld},\\,r_{base})",sub:"2\\cdot "+N(wl.Lw,2)+"\\cdot "+N(wl.r,3),value:wl.Rr,unit:"kip",d:1});
+    dcStep(w,"weld","Welds","\\frac{H_u}{R_r}","\\frac{"+N(wl.Hu,2)+"}{"+N(wl.Rr,1)+"}",AA+"Art. 6.13.3.2.4");
+    w=topic(T,"weldD","Fillet weld size and length limits",AA+"Art. 6.13.3.4, 6.13.3.5");
+    w.add({id:"wmin",label:"Minimum size, by the thicker part T = "+N(wl.T,3)+" in (Table 6.13.3.4-1)",sym:"w_{min}",eq:"",sub:"",value:wl.wMin,unit:"in",d:4});
+    w.add({id:"wmax",label:"Maximum size along the "+(wl.alongFl?"flange edge":"plate edge (thin end)"),sym:"w_{max}",eq:"t_{edge} - \\tfrac{1}{16}",sub:N(wl.tEdge,3)+" - 0.0625",value:wl.wMax,unit:"in",d:4});
+    w.add({id:"lmin",label:"Minimum length",sym:"L_{w,min}",eq:"\\max(4w,\\,1.5)",sub:"\\max(4\\cdot "+N(wl.w,4)+",\\,1.5)",value:wl.Lmin,unit:"in",d:2});
+    dcStep(w,"weldD","Size and length","\\max\\left(\\frac{w_{min}}{w},\\,\\frac{w}{w_{max}},\\,\\frac{L_{w,min}}{L_w}\\right)","\\max\\left(\\frac{"+N(wl.wMin,4)+"}{"+N(wl.w,4)+"},\\,\\frac{"+N(wl.w,4)+"}{"+N(wl.wMax,4)+"},\\,\\frac{"+N(wl.Lmin,2)+"}{"+N(wl.Lw,2)+"}\\right)",AA+"Art. 6.13.3.4, 6.13.3.5"); }
+  if(ab){ const own=S.owner||"", md=!own||own==="MassDOT", h=ab.h; const w=topic(T,"anch","Anchor bolt loads (summary; no concrete or bolt-steel check)",AA+"Art. 14.8.3.1, 3.10.9.2"+(md?"; "+MD+"§3.5.7.11":""));
+    w.add({id:"Hs",label:"Strength horizontal force per bearing, with the transverse force",sym:"H_{str}",eq:"\\sqrt{H_L^{2} + H_T^{2}}",sub:"\\sqrt{"+N(h.HL,2)+"^{2} + "+N(ab.Hlat,2)+"^{2}}",value:ab.Hstr,unit:"kip",d:2});
+    w.add({id:"He",label:ab.mode==="z1"?"Extreme event: Seismic Zone 1 connection force (k = "+N(ab.k,2)+", A_s = "+N(ab.As,3)+")":ab.mode==="entered"?"Extreme event force (entered)":"Extreme event force (none)",sym:"H_{EQ}",eq:ab.mode==="z1"?"k\\,(P_{DL} + \\gamma_{EQ}P_{LL})":"",sub:ab.mode==="z1"?N(ab.k,2)+"\\cdot("+N(R.Pdl,1)+" + "+N(ab.gEQ,2)+"\\cdot "+N(R.Pll,1)+")":"",value:ab.Heq,unit:"kip",d:2,ref:ab.mode==="z1"?AA+"Art. 3.10.9.2 (verify)":""});
+    w.add({id:"V",label:"Shear per bolt",sym:"V_{bolt}",eq:"\\max\\left(\\frac{H_{str}}{n_b},\\,\\frac{H_{EQ}}{n_b}\\right)",sub:"\\max\\left(\\frac{"+N(ab.Hstr,2)+"}{"+ab.nb+"},\\,\\frac{"+N(ab.Heq,2)+"}{"+ab.nb+"}\\right)",value:ab.vMax,unit:"kip",d:2});
+    w.add({id:"T",label:"Tension per bolt (uplift)",sym:"T_{bolt}",eq:"\\frac{T_{up}}{n_b}",sub:"\\frac{"+N(ab.Tup,2)+"}{"+ab.nb+"}",value:ab.tb,unit:"kip",d:2});
+    if(md) w.add({id:"P",label:"Pull-out per bolt for the embedment (MassDOT §3.5.7.11)",sym:"P_{pull}",eq:"V_{bolt} + T_{bolt}",sub:N(ab.vMax,2)+" + "+N(ab.tb,2),value:ab.pull,unit:"kip",d:2,ref:MD+"§3.5.7.11"});
+    KEY.anch="chk/anch.info"; w.add({id:"info",label:"Load summary for the anchorage design; the concrete anchorage (AASHTO 5.13, 14.8.3.2) is checked separately",sym:"",eq:"",sub:"",value:"information only",unit:""}); } }
+function edmAsmAssum(){ const R=LAST, out=[]; if(!R) return out; const own=S.owner||"";
+  if(R.sole){ out.push(["Sole plate bending:","the plate cantilevers across the beam from the flange tip under the uniform factored pad pressure, per inch along the beam, at the plate thickness at the thin edge of the pad (AASHTO gives no sole plate method)."]);
+    out.push(["Sole plate minimum:",R.sole.tmin.src+"."]);
+    out.push(["Bevel:","the bevel takes the rotations it is set for (panel I-8) out of the design rotation, as MassDOT §3.5.7.6 does for the profile grade; the live load and θ<sub>tol</sub> stay; rotations are added as magnitudes."]);
+    out.push(["Weld force:","the welds carry the horizontal force the pad passes to the girder (pad shear H<sub>bu</sub> × γ<sub>H</sub>, or friction), as two fillets along the beam; end welds are not counted."]); }
+  if(R.anch) out.push(["Anchor bolts:","a load summary only, shared equally by the bolts of a bearing; the Zone 1 connection force follows AASHTO 3.10.9.2 as used in the repository's substructure loading app (verify); no concrete or bolt-steel check."+(own==="CTDOT"?" CTDOT: elastomeric bearings are normally unattached to the substructure (BRSDM Vol. 2 §14.8.3.1).":"")]);
+  if(edmRhUsed()) out.push(["Rotation helper:","simple-span shapes (uniform load wL³/24EI; camber end slope 3.2Δ/L or 4Δ/L; live load ML/(kEI)); for continuous spans and staged loads the analysis values are typed as overrides."]);
+  return out.map(x=>"<b>"+x[0]+"</b> "+x[1]); }
+function edmAsmRefs(R){ const r=[];
+  if(R.sole||R.anch) r.push(["AASHTO LRFD, 10th Ed. (2024): bearing assembly","Art. 14.8.1, 14.8.2 / C14.8.2 (tapered plate, 0.010 rad), 14.8.3.1 (anchorage), 14.8.3.2; 6.5.4.2 (φ); 6.7.3 (minimum thickness); 6.12.2.2.7 (plate flexure); 6.13.3.2.4, 6.13.3.4 (Table 6.13.3.4-1), 6.13.3.5 (fillet welds); 6.13.5.3 (shear yielding)"+(R.anch?"; 3.10.9.2 (Zone 1 connection force, verify)":"")],
+    ["MassDOT Bridge Manual, Hundredth Anniversary Edition","Part I §3.5.7.6 (bevel), §3.5.7.7, §3.5.7.11 (anchor bolts), §3.4.1.1 (seismic restraints); Part II Dwgs 14.1.1 to 14.1.4 (sole plate, weld)"],
+    ["RIDOT Bridge Design Manual (April 2026)","§14.4.4 (sole plates, masonry plates and anchor rods designed by the designer); no sole plate minimum, AASHTO 6.7.3 used (verify)"],
+    ["CTDOT Bridge Design Manual (2024) / BRSDM","Vol. 2 §14.8.3.1 (elastomeric bearings unattached; anchor bolt holes outside the bearing); no sole plate minimum found, AASHTO 6.7.3 used (verify)"]);
+  if(edmRhUsed()) r.push(["Rotation helper","MassDOT §3.5.6.2, §3.5.6.3, §3.5.7.6 and Figs. 3.5.7-2 to 3.5.7-4 (camber and live load 3.2 Δ/L; dead load neglected for a steel girder cambered for it); AASHTO 2.5.2.6.2 (Δ_LL); simple-span statics"]);
+  return r; }
+/* EDRH (2026-12-02): the rotation helper. Magnitudes in rad, as the app adds them. Each part: computed θ (symbolic → substituted → result),
+   an optional override that replaces it, and the value Apply writes into I-4. */
+const EDM_RH_K={pg:"thetaProfile",dl:"thetaDL",c:"thetaCamber",ll:"thetaLL"};
+function edmRhCalc(h){ const n=v=>+v, L=n(h.L), E=n(h.E), own=S.owner||"", md=!own||own==="MassDOT", t=(x,d)=>fmtT(x,d==null?3:d);
+  const ov=x=>{ if(x===""||x==null) return null; const v=+x; return isFinite(v)?Math.abs(v):null; };
+  const P={}, mk=(k,name,sym,mode)=>{ const o={k,name,sym,mode,th:null,eq:"",sub:"",ref:"",note:"",bad:""}; P[k]=o; return o; };
+  const LOK=L>0, EOK=E>0;
+  { const o=mk("pg","Profile-grade rotation","\\theta_{pg}",h.pgMode);
+    if(o.mode==="elev"){ o.ref="statics: chord slope between the bearings";
+      if(!LOK) o.bad="enter the span L"; else { o.eq="\\frac{|EL_{2} - EL_{1}|}{L}"; o.sub="\\frac{|"+t(n(h.elB),3)+" - "+t(n(h.elA),3)+"|}{"+t(L,2)+"}"; o.th=Math.abs(n(h.elB)-n(h.elA))/L; }
+      o.note="Bearing elevations at the two ends of the span, ft. On a vertical curve the tangent grade at the bearing differs from this chord: use the grade option with that tangent grade."; }
+    else if(o.mode==="grade"){ o.ref="grade at the bearing"; o.eq="\\frac{|g|}{100}"; o.sub="\\frac{"+t(Math.abs(n(h.g)),3)+"}{100}"; o.th=Math.abs(n(h.g))/100; o.note="g = the profile grade (%) at the bearing (the tangent grade on a vertical curve)."; } }
+  { const o=mk("dl","Dead-load rotation","\\theta_{DL}",h.dlMode);
+    if(o.mode==="udl"){ o.ref="statics: simple span, uniform load";
+      if(!(LOK&&EOK&&n(h.I)>0)) o.bad="enter L, E and I"; else { o.eq="\\frac{w\\,L^{3}}{24\\,E\\,I}"; o.sub="\\frac{("+t(n(h.w),3)+"/12)\\cdot(12\\cdot "+t(L,2)+")^{3}}{24\\cdot "+t(E,0)+"\\cdot "+t(n(h.I),0)+"}"; o.th=Math.abs(n(h.w)/12*Math.pow(12*L,3)/(24*E*n(h.I))); }
+      o.note="w = the dead load per girder (kip/ft) on the section that carries it (non-composite for the girder and deck; composite long-term for superimposed dead load). For staged loads add the stage rotations, or take θ_DL from analysis and type it as the override."; }
+    else if(o.mode==="cambered"){ o.ref=md?"MassDOT §3.5.7.6":"MassDOT §3.5.7.6 rule; the "+own+" manual gives none, verify"; o.eq="0"; o.th=0;
+      o.note="Steel girder cambered for dead load: the dead-load design rotation is neglected (MassDOT §3.5.7.6). Not for a girder that is not cambered for dead load."; } }
+  { const o=mk("c","Camber rotation","\\theta_{c}",h.cMode), k=o.mode==="parab"?4:3.2;
+    if(o.mode==="s32"||o.mode==="parab"){ o.ref=o.mode==="s32"?"MassDOT §3.5.7.6, Figs. 3.5.7-2 to 3.5.7-4 (3.2 Δ/L)":"statics: parabolic camber, end slope 4 Δ/L";
+      if(!LOK) o.bad="enter the span L"; else { o.eq=k+"\\,\\frac{\\Delta_{c}}{12\\,L}"; o.sub=k+"\\cdot\\frac{"+t(Math.abs(n(h.cam)),3)+"}{12\\cdot "+t(L,2)+"}"; o.th=k*Math.abs(n(h.cam))/(12*L); }
+      o.note=(o.mode==="s32"?"3.2/L is the end slope of a uniform-load deflected shape (wL³/24EI over 5wL⁴/384EI). ":"")+"Δ_c = the camber at midspan (in): for a prestressed beam the net upward camber at erection with the PCI multipliers (MassDOT §3.5.6.3, §3.5.7.6); for a steel girder the camber left at the bearing after dead load, e.g. the additional camber Z (§3.5.6.2, Fig. 3.5.7-2)."; } }
+  { const o=mk("ll","Live-load rotation","\\theta_{LL}",h.llMode);
+    if(o.mode==="moment"){ const kk=h.llShape==="point"?4:h.llShape==="user"?n(h.kU):3;
+      o.ref="statics: simple span, k = 3 uniform load, 4 midspan point load";
+      if(!(LOK&&EOK&&n(h.Ic)>0&&kk>0)) o.bad="enter L, E, I_c and k"; else { o.eq="\\frac{M_{LL+IM}\\,L}{k\\,E\\,I_{c}}"; o.sub="\\frac{(12\\cdot "+t(Math.abs(n(h.M)),1)+")\\cdot(12\\cdot "+t(L,2)+")}{"+t(kk,2)+"\\cdot "+t(E,0)+"\\cdot "+t(n(h.Ic),0)+"}"; o.th=144*Math.abs(n(h.M))*L/(kk*E*n(h.Ic)); }
+      o.note="Simple span only: θ = ML/(3EI) for a uniform load and ML/(4EI) for a point load at midspan; a truck lies between. M_LL+IM = the distributed live-load moment per girder (kip-ft); I_c = the composite short-term I. For continuous spans take θ_LL from the analysis (override)."; }
+    else if(o.mode==="defl"){ o.ref="MassDOT §3.5.7.6, Figs. 3.5.7-2 to 3.5.7-4 (3.2 Δ/L); Δ_LL per AASHTO 2.5.2.6.2";
+      if(!LOK) o.bad="enter the span L"; else { o.eq="3.2\\,\\frac{\\Delta_{LL}}{12\\,L}"; o.sub="3.2\\cdot\\frac{"+t(Math.abs(n(h.dLL)),3)+"}{12\\cdot "+t(L,2)+"}"; o.th=3.2*Math.abs(n(h.dLL))/(12*L); }
+      o.note="Δ_LL = the live-load deflection at midspan (in), AASHTO 2.5.2.6.2."; } }
+  Object.values(P).forEach(o=>{ o.ov=ov(h[o.k+"Ov"]); o.val=o.ov!=null?o.ov:o.th; o.use=(o.mode!=="none"&&o.th!=null)||o.ov!=null; });
+  return P; }
+function edmRhLines(o){ const t=x=>fmtT(x,5), L=[];
+  if(o.th!=null) L.push(o.sym+" = "+o.eq+(o.sub?" = "+o.sub:"")+" = "+t(o.th)+"\\ \\text{rad}"+(o.ov!=null?"\\ \\text{(computed)}":""));
+  if(o.ov!=null) L.push(o.sym+" = "+t(o.ov)+"\\ \\text{rad}\\ \\text{(override, used)}");
+  return L; }
+let RHW=null;   /* the pop-up's working copy (memory only) */
+function edmRhOpen(){ RHW=clone(S.rh); let d=document.getElementById("dlgRh");
+  if(!d){ d=document.createElement("dialog"); d.id="dlgRh"; d.style.maxWidth="min(760px,96vw)"; d.style.width="96vw"; document.body.appendChild(d);
+    d.addEventListener("input",edmRhEv); d.addEventListener("change",edmRhEv); d.addEventListener("click",edmRhClick); }
+  edmRhDraw(); if(typeof d.showModal==="function"){ if(!d.open) d.showModal(); } else d.setAttribute("open",""); }
+function edmRhEv(e){ const k=e.target&&e.target.dataset&&e.target.dataset.rh; if(!k||!RHW) return; RHW[k]=e.target.value;
+  if(e.target.tagName==="SELECT"){ if(e.type==="change") edmRhDraw(); } else edmRhOut(); }
+function edmRhClick(e){ const a=e.target&&e.target.closest&&e.target.closest("[data-rh-act]"); if(!a) return; e.preventDefault();
+  const d=document.getElementById("dlgRh"); if(a.dataset.rhAct==="apply") edmRhApply(); if(d){ if(d.close) d.close(); else d.removeAttribute("open"); } }
+function edmRhDraw(){ const d=document.getElementById("dlgRh"); if(!d||!RHW) return; const h=RHW;
+  const num=(lab,k,u,ti)=>`<div class="in-row"><label${ti?` title="${esc(ti)}"`:""}>${lab}</label><input type="number" step="any" data-rh="${k}" value="${esc(h[k])}"><span class="unit">${u}</span></div>`;
+  const ovr=k=>`<div class="in-row"><label title="A value here replaces the computed one (leave blank to use the computed value)">Override (blank = use computed)</label><input type="number" step="any" data-rh="${k}Ov" value="${esc(h[k+"Ov"])}" placeholder="—"><span class="unit">rad</span></div>`;
+  const sel=(lab,k,opts)=>`<div class="in-row"><label>${lab}</label><select data-rh="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(h[k])===v?" selected":""}>${l}</option>`).join("")}</select></div>`;
+  const none=["none","— not used (keep the I-4 value) —"];
+  let x=`<h3>Rotation helper</h3><div class="in-note">Nothing changes until you click <b>Apply</b>, which fills the rotations of panel I-4 for the parts in use; each stays editable there. An override replaces the computed value. Magnitudes (rad): the app adds them, signs aside.</div>`;
+  x+=`<div class="subhead">Span</div>${num("Span between bearings L","L","ft")}${num("Girder modulus E","E","ksi","Steel 29000 ksi; for a concrete girder E_c")}`;
+  x+=`<div class="subhead">Profile grade θ<sub>pg</sub></div>${sel("Method","pgMode",[none,["elev","Bearing elevations at both ends"],["grade","Grade at the bearing (%)"]])}`;
+  if(h.pgMode==="elev") x+=num("Elevation, bearing 1","elA","ft")+num("Elevation, bearing 2","elB","ft"); if(h.pgMode==="grade") x+=num("Grade g","g","%");
+  x+=ovr("pg")+`<div data-rh-out="pg"></div>`;
+  x+=`<div class="subhead">Dead load θ<sub>DL</sub></div>${sel("Method","dlMode",[none,["udl","Simple span, uniform load wL³/24EI"],["cambered","Steel girder cambered for dead load (θ = 0)"]])}`;
+  if(h.dlMode==="udl") x+=num("Dead load per girder w","w","kip/ft")+num("Moment of inertia I (section carrying w)","I","in⁴");
+  x+=ovr("dl")+`<div data-rh-out="dl"></div>`;
+  x+=`<div class="subhead">Camber θ<sub>c</sub></div>${sel("Method","cMode",[none,["s32","Midspan camber, 3.2 Δ/L (MassDOT)"],["parab","Midspan camber, parabola 4 Δ/L"]])}`;
+  if(h.cMode==="s32"||h.cMode==="parab") x+=num("Camber at midspan Δ<sub>c</sub>","cam","in");
+  x+=ovr("c")+`<div data-rh-out="c"></div>`;
+  x+=`<div class="subhead">Live load θ<sub>LL</sub> (optional; analysis preferred)</div>${sel("Method","llMode",[none,["moment","From the LL+IM moment, ML/(kEI), simple span"],["defl","From the LL deflection, 3.2 Δ/L (MassDOT)"]])}`;
+  if(h.llMode==="moment") x+=num("LL+IM moment per girder M","M","kip-ft")+num("Composite short-term I<sub>c</sub>","Ic","in⁴")+sel("Load shape","llShape",[["udl","Uniform load, k = 3"],["point","Point load at midspan, k = 4"],["user","User k"]])+(h.llShape==="user"?num("Coefficient k","kU",""):"");
+  if(h.llMode==="defl") x+=num("LL deflection at midspan Δ<sub>LL</sub>","dLL","in");
+  x+=ovr("ll")+`<div data-rh-out="ll"></div>`;
+  x+=`<div class="in-note" data-rh-out="bev"></div><div style="text-align:right;margin-top:8px"><button type="button" class="mini-btn" data-rh-act="cancel">Cancel</button> <button type="button" class="mini-btn" data-rh-act="apply"><b>Apply</b></button></div>`;
+  d.innerHTML=x; edmRhOut(); }
+function edmRhOut(){ const d=document.getElementById("dlgRh"); if(!d||!RHW) return; const P=edmRhCalc(RHW);
+  Object.values(P).forEach(o=>{ const el=d.querySelector(`[data-rh-out="${o.k}"]`); if(!el) return;
+    if(!o.use&&!o.bad){ el.innerHTML=""; return; }
+    el.innerHTML=(o.bad?`<div class="warn-item">${esc(o.bad)}</div>`:"")+eqB(o.name,esc(o.ref),edmRhLines(o),o.note?esc(o.note)+(o.use?` Apply writes <b>${fmt(o.val,5)} rad</b> into I-4.`:""):"" ); });
+  const b=d.querySelector('[data-rh-out="bev"]'); if(b){ const so=S.sole||{};
+    b.innerHTML=so.on?"Sole plate bevel (I-8) is set for: "+[so.bevPg&&"profile grade",so.bevDL&&"dead load",so.bevC&&"camber",so.bevSeat&&"seat slope"].filter(Boolean).join(", ")+"; those parts leave the design rotation (Rotation tab, 3.1), the live load stays."
+      :"With a bevelled sole plate (I-8) the profile-grade part leaves the design rotation, and the dead load and camber too where the bevel is set for them (MassDOT §3.5.7.6); the live load stays."; }
+  renderMathIn(d); }
+function edmRhApply(){ if(!RHW) return; S.rh=clone(RHW); const P=edmRhCalc(S.rh), app={};
+  Object.values(P).forEach(o=>{ if(o.use&&o.val!=null&&isFinite(o.val)){ S.loads[EDM_RH_K[o.k]]=+o.val.toFixed(6); app[o.k]=S.loads[EDM_RH_K[o.k]]; } });
+  S.rh.used=Object.keys(app).length>0; S.rh.app=S.rh.used?app:null; RHW=null; buildInputs(); recalc(); }
+function edmRhUsed(){ const h=S.rh; if(!(h&&h.used&&h.app)) return null; const P=edmRhCalc(h);
+  return Object.values(P).filter(o=>h.app[o.k]!=null).map(o=>{ const cur=+S.loads[EDM_RH_K[o.k]]; o.cur=cur; o.edited=Math.abs(cur-h.app[o.k])>5e-7; return o; }); }
+function edmRhNote(){ const U=edmRhUsed(); if(!U) return "";
+  return "Rotation helper: "+U.map(o=>o.sym.replace(/\\theta_\{(\w+)\}/,"θ<sub>$1</sub>")+" "+fmt(S.rh.app[o.k],4)+(o.ov!=null?" (override)":" (computed)")+(o.edited?` — <b>edited here to ${fmt(o.cur,4)}</b>, used`:"")).join(" · ")+edmWorkedIn([["o-rh","steps"]]); }
+function edmRhEq(){ const U=edmRhUsed(); if(!U) return ""; const L=[];
+  U.forEach(o=>{ edmRhLines(o).forEach(x=>L.push(x)); if(o.edited) L.push(o.sym+" = "+fmtT(o.cur,5)+"\\ \\text{rad (edited in I-4, used)}"); });
+  return eqB("Rotation helper: rotations from span data","see each part",L,edmNL("Values the helper wrote into I-4 (each stays editable):",U.map(o=>[o.name+":",fmt(S.rh.app[o.k],5)+" rad"+(o.ov!=null?", the override":", computed")+(o.edited?"; edited in I-4 to "+fmt(o.cur,5)+" rad, which the design uses":"")+". "+esc(o.ref)+"."])),"o-rh"); }
 /* ---- charts ---- */
 function drawCharts(R){
   if(!window.Plotly)return;
@@ -1537,9 +2009,9 @@ document.addEventListener("input",ev=>{ const el=ev.target,p=el.dataset.path; if
   setPath(S,p,v); recalc(); });
 document.addEventListener("change",ev=>{ if(ev.target&&ev.target.id==="edmOwner"){ edmSetOwner(ev.target.value); return; } });   // EDOW
 document.addEventListener("change",ev=>{ const el=ev.target,p=el.dataset.path; if(!p)return;
-  if(el.type==="checkbox"){ setPath(S,p,el.checked); recalc(); return; }
+  if(el.type==="checkbox"){ setPath(S,p,el.checked); if(p==="sole.on"||p==="anch.on") buildInputs(); recalc(); return; }   // EDSP: the assembly panels open / close
   if(el.tagName!=="SELECT")return; const raw=el.value; const num=Number(raw);
-  const strPaths=["padType","method"]; const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;
+  const strPaths=["padType","method","sole.grade","sole.fgrade","sole.bevMode","sole.hSrc","anch.eqMode"];   // EDSP: string selects const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;
   setPath(S,p,v); migrate(); if(el.dataset.rebuild)buildInputs(); recalc(); });
 document.addEventListener("click",ev=>{ const head=ev.target.closest(".p-head"); if(head&&!ev.target.closest("#report")){ const pn=head.parentElement,id=pn.dataset.cid; pn.classList.toggle("closed"); if(id){S.ui.collapse[id]=pn.classList.contains("closed");scheduleSave();} return; }
   const tab=ev.target.closest(".tab"); if(tab){ if(tab.dataset.tab==="tab-rpt"){ EDR.on=true; renderAll(); return; } EDR.on=false; S.ui.tab=tab.dataset.tab; renderAll(); scheduleSave(); return; }
@@ -1614,6 +2086,20 @@ function edrModel(){
       ["Profile-grade rotation θ_pg",edrCell(+L.thetaProfile,4),"rad"],["Dead-load rotation θ_DL",edrCell(+L.thetaDL,4),"rad"],["Live-load rotation θ_LL",edrCell(+L.thetaLL,4),"rad"],
       ["Camber rotation θ_c",edrCell(+L.thetaCamber,4),"rad"],["Beam-seat slope",edrCell(+L.seatSlope,4),"rad"],["Transverse rotation θ_t",edrCell(+L.thetaTrans,4),"rad"],["Design shear movement Δ_s",edrCell(+L.deltaS,3),"in"]]}]});
     { const bs=edmBrgReport(); if(bs) subs.push(bs); }   /* BRG-HO (2026-11-24): the bearing loads received (hand-off), worked */
+    /* EDSP / EDAB (2026-12-02): the assembly inputs and the elevation, only when the options are on */
+    if(R.sole){ const so=S.sole, sp=R.sole;
+      subs.push({title:"Sole plate, bevel and weld (panel I-8)",items:[{type:"table",head:["Quantity","Value","Unit"],rows:[
+        ["Plate thickness at the bearing centreline t_CL",edrCell(+so.tCL,3),"in"],["Plate length L_p / width B_p (0 entered = automatic)",edrN(sp.Lp,2)+" / "+edrN(sp.Bp,2),"in"],
+        ["Flange width b_f / thickness t_f",edrN(+so.bf,2)+" / "+edrN(+so.tf,3),"in"],["Plate steel / flange steel",sp.gr.lab+" / "+sp.fg.lab,"–"],
+        ["Bevel",so.bevMode==="flat"?"flat plate":so.bevMode==="entered"?"entered β = "+edrN(+so.beta,4)+" rad":"automatic (set for "+[so.bevPg&&"profile grade",so.bevDL&&"dead load",so.bevC&&"camber",so.bevSeat&&"seat slope"].filter(Boolean).join(", ")+")","–"],
+        ["Load factors on P_DL / P_LL (plate pressure)",edrN(+so.gDL,2)+" / "+edrN(+so.gLL,2),"–"],["Horizontal force source",so.hSrc==="shear"?"pad shear γ_H·H_bu, γ_H = "+edrN(+so.gH,2):so.hSrc==="friction"?"friction μ·P_u, μ = "+edrN(+so.mu,2):"larger of γ_H·H_bu and μ·P_u","–"],
+        ["Added longitudinal / transverse factored force H_add / H_T",edrN(+so.Hadd,2)+" / "+edrN(+so.Ht,2),"kip"],["Fillet weld size w, E"+edrN(+so.Fexx,0)+"XX, set-back from the plate ends",edrN(+so.w,4)+", "+edrN(+so.wSet,3),"in"],
+        ["Masonry plate thickness (drawing only)",edrCell(+so.tMas,3),"in"]]}]}); }
+    if(R.anch){ const an=S.anch;
+      subs.push({title:"Anchor bolt loads (panel I-9)",items:[{type:"table",head:["Quantity","Value","Unit"],rows:[
+        ["Anchor bolts per bearing n_b / diameter (drawing only)",edrN(+an.nb,0)+" / "+edrN(+an.dia,3),"– / in"],
+        ["Extreme event force",an.eqMode==="z1"?"Zone 1 connection force, A_s = "+edrN(+an.As,3)+", γ_EQ = "+edrN(+an.gEQ,2):an.eqMode==="entered"?"entered H_EQ = "+edrN(+an.Heq,2)+" kip":"none","–"],
+        ["Factored uplift per bearing T_up",edrCell(+an.Tup,2),"kip"]]}]}); }
     { const o=S.owner||"", ps=Object.keys(EDM_OWN_LAB);   /* EDOW: the owner and the source of each owner-driven value */
       subs.push({title:"Bridge owner and owner-driven values",items:[{type:"note",text:o?"Bridge owner: "+o+" ("+EDM_OWNERS[o].manual+"). Where the owner's manual is silent, "+EDM_AA10+" is used.":"No bridge owner set: the project was saved before the owner selector and every value is as saved."},
         {type:"table",head:["Value","Used","Source"],rows:ps.map(p=>[EDM_OWN_LAB[p],String(getPath(S,p)),edmOwnSrc(p)])}]}); }
@@ -1626,6 +2112,7 @@ function edrModel(){
       {type:"note",text:"Set on the input tabs (panels I-1 to I-6)."}]});
     const sv=document.getElementById("padSvg"), svg=sv&&sv.querySelector("svg")?sv.querySelector("svg").outerHTML:"";
     if(svg) subs.push({title:"Pad schematic",items:[{type:"figure",svg,caption:edmSchemCap()+" (Geometry & Schematic tab [[tab:in:o-geom|open]])."}]});
+    if(R.sole||R.anch){ const asv=edmAsmSvg(); if(asv) subs.push({title:"Bearing assembly elevation",items:[{type:"figure",svg:asv,caption:edmAsmCap()+" (Geometry & Schematic tab [[tab:in:o-asm|open]])."}]}); }
     secs.push({title:"Project and inputs",subs});
   }
   /* ---------- 3. Geometry and service stresses ---------- */
@@ -1653,13 +2140,23 @@ function edrModel(){
   {
     const T=[], r=R.rot;
     let w=topic(T,"th","Design rotation build-up",EDR_MD+"§3.5.7.6");
-    w.add({id:"st",label:"Longitudinal static rotation (profile grade, dead load, camber, seat slope)",sym:"\\theta_{long,st}",eq:"|\\theta_{pg}| + |\\theta_{DL}| + |\\theta_{c}| + |\\theta_{seat}|",sub:edrA(L.thetaProfile)+" + "+edrA(L.thetaDL)+" + "+edrA(L.thetaCamber)+" + "+edrA(L.seatSlope),value:r.thLongStatic,unit:"rad",d:4});
+    if(r.bev){ const b=r.bev, nm={pg:"\\theta_{pg}",dl:"\\theta_{DL}",c:"\\theta_{c}",seat:"\\theta_{seat}"}, ks=Object.keys(nm), on=ks.filter(k=>b.sel[k]), off=ks.filter(k=>!b.sel[k]);   /* EDSP: with the sole plate on */
+      w.add({id:"all",label:"Permanent rotation before the bevel (profile grade, dead load, camber, seat slope)",sym:"\\theta_{perm}",eq:"|\\theta_{pg}| + |\\theta_{DL}| + |\\theta_{c}| + |\\theta_{seat}|",sub:edrA(L.thetaProfile)+" + "+edrA(L.thetaDL)+" + "+edrA(L.thetaCamber)+" + "+edrA(L.seatSlope),value:b.all,unit:"rad",d:4});
+      w.add({id:"bq",label:"Bevel required (the components the bevel is set for, panel I-8)",sym:"\\beta_{req}",eq:on.length?on.map(k=>"|"+nm[k]+"|").join(" + "):"0",sub:on.length?on.map(k=>edrN(b.C[k],4)).join(" + "):"",value:b.bReq,unit:"rad",d:4,ref:EDR_AA+"Art. 14.8.2"+(b.md?"; "+EDR_MD+"§3.5.7.6":"")});
+      w.add({id:"bv",label:b.mode==="flat"?"Bevel provided: flat plate":b.flatMD?"Bevel provided: β_req < 0.010 rad, flat plate (MassDOT §3.5.7.6)":b.mode==="entered"?"Bevel provided (entered)":"Bevel provided = β_req (automatic)",sym:"\\beta",eq:"",sub:"",value:b.beta,unit:"rad",d:4});
+      w.add({id:"st",label:"Longitudinal static rotation after the bevel (components not in the bevel + any mismatch)",sym:"\\theta_{long,st}",eq:(off.length?off.map(k=>"|"+nm[k]+"|").join(" + ")+" + ":"")+"|\\beta_{req} - \\beta|",sub:(off.length?off.map(k=>edrN(b.C[k],4)).join(" + ")+" + ":"")+"|"+edrN(b.bReq,4)+" - "+edrN(b.beta,4)+"|",value:r.thLongStatic,unit:"rad",d:4,
+        note:"the bevel takes the components it is set for out of the design rotation (MassDOT §3.5.7.6); the live load and θ_tol stay; magnitudes are added"}); }
+    else w.add({id:"st",label:"Longitudinal static rotation (profile grade, dead load, camber, seat slope)",sym:"\\theta_{long,st}",eq:"|\\theta_{pg}| + |\\theta_{DL}| + |\\theta_{c}| + |\\theta_{seat}|",sub:edrA(L.thetaProfile)+" + "+edrA(L.thetaDL)+" + "+edrA(L.thetaCamber)+" + "+edrA(L.seatSlope),value:r.thLongStatic,unit:"rad",d:4});
     w.add({id:"cy",label:"Longitudinal cyclic rotation (live load)",sym:"\\theta_{long,cy}",eq:"|\\theta_{LL}|",sub:edrA(L.thetaLL),value:r.thLongCyclic,unit:"rad",d:4});
     w.add({id:"tr",label:"Transverse rotation",sym:"\\theta_{t}",eq:"|\\theta_{trans}|",sub:edrA(L.thetaTrans),value:r.thTrans,unit:"rad",d:4});
     w.add({id:"s",label:"Resultant design rotation (vector sum + construction tolerance)",sym:"\\theta_{s}",eq:"\\sqrt{(\\theta_{long,st} + \\theta_{long,cy})^{2} + \\theta_{t}^{2}} + \\theta_{tol}",sub:"\\sqrt{("+edrN(r.thLongStatic,4)+" + "+edrN(r.thLongCyclic,4)+")^{2} + "+edrN(r.thTrans,4)+"^{2}} + "+edrN(r.tol,3),value:r.thTotal,unit:"rad",d:4,ref:EDR_MD+"§3.5.7.6",
       note:"the "+edrN(r.tol,3)+"-rad tolerance is added to the resultant, not to each direction"});
     if(!circ&&!plain) w.add({id:"tW",label:"Transverse rotation used about W",sym:"\\theta_{t,W}",eq:"\\theta_{t} + \\theta_{tol,W}",sub:edrN(r.thTrans,4)+" + "+edrN(r.tolW,3),value:r.thTransW,unit:"rad",d:4,ref:EDR_AA+"Art. 14.4.2.1",
       note:"θ_tol,W = the allowance θ_tol, added about W too; 0 for a MassDOT project (θ_tol added once, to the resultant) and for a project saved before the owner selector with θ_tol = 0.03 rad (as before)"});
+    { const U=edmRhUsed(); if(U){ w=topic(T,"rh","Rotation helper: rotations from span data (pop-up, panel I-4)","");   /* EDRH: only after Apply */
+      U.forEach(o=>{ if(o.th!=null) w.add({id:o.k,label:o.name+(o.ov!=null?" (computed; replaced by the override below)":""),sym:o.sym,eq:o.eq,sub:o.sub,value:o.th,unit:"rad",d:5,ref:o.ref,note:o.note});
+        if(o.ov!=null) w.add({id:o.k+"o",label:o.name+": override entered in the helper (used)",sym:o.sym,eq:"",sub:"",value:o.ov,unit:"rad",d:5,note:o.th!=null?"replaces the computed "+edrN(o.th,5)+" rad":"no computed value"});
+        if(o.edited) w.add({id:o.k+"e",label:o.name+": edited in panel I-4 after the helper (used by the design)",sym:o.sym,eq:"",sub:"",value:o.cur,unit:"rad",d:5,note:"the helper wrote "+edrN(S.rh.app[o.k],5)+" rad"}); }); } }
     const th=S.thermal||{span:75,alpha:6.5e-6,dT:100}, f=isFinite(+tg.thermalFactor)&&+tg.thermalFactor>0?+tg.thermalFactor:1.2;
     w=topic(T,"tm","One-way thermal movement (reference)",EDR_MD+"§3.5.7.6, Fig. 3.5.7-2");
     w.add({id:"D",label:"One-way thermal movement, half span (midspan neutral)",sym:"\\Delta",eq:"f\\cdot 0.5\\,\\alpha\\,(12 L_{span})\\,\\Delta T",sub:edrN(f,2)+"\\cdot 0.5\\cdot "+edrN(+th.alpha,7)+"\\cdot (12\\cdot "+edrN(+th.span)+")\\cdot "+edrN(+th.dT,0),value:thermalMovement(+th.span,+th.alpha,+th.dT,f),unit:"in",d:3,
@@ -1827,6 +2324,7 @@ function edrModel(){
       SUB="Anchorage and horizontal force"; w=topic(T,"anc","Anchorage: slip check, friction coefficient 0.2",EDR_AA+"Art. 14.8.3.1 / C14.8.3.1"); anc(w,"ancA");
       hbu();
     }
+    if(R.sole||R.anch){ SUB="Sole plate, weld and anchor bolts"; edmAsmReport(T,topic,dcStep,KEY,R); }   /* EDSP / EDAB (2026-12-02) */
     const subs=[]; T.forEach(t=>{ let q=subs[subs.length-1]; if(!q||q.title!==t.sub){ q={title:t.sub,T:[]}; subs.push(q); } q.T.push(t); });
     secs.push({title:"Design checks",note:intro+" "+geo+" Each check ends with its demand / capacity ratio as on the Design Checks tab [[tab:des|open]].",
       subs:subs.map(q=>({title:q.title,items:[edrTopics("chk",q.T,{title:"Worked steps"})]}))});
@@ -1839,18 +2337,18 @@ function edrModel(){
   }
   /* ---------- 7. Warnings and assumptions ---------- */
   secs.push({title:"Warnings and assumptions",subs:[{title:"Validation warnings and applicability",items:(R.warn&&R.warn.length?R.warn.map(x=>({type:"note",warn:true,text:String(x.msg).replace(/<sub>(.*?)<\/sub>/g,"_$1").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')})):[{type:"note",text:"No warnings: inputs within the range of applicability."}])},
-    {title:"Engineering assumptions",items:[{type:"note",text:S.assumptions||"—"}]}]});
+    {title:"Engineering assumptions",items:[{type:"note",text:S.assumptions||"—"}].concat(edmAsmAssum().map(x=>({type:"note",text:x.replace(/<sub>(.*?)<\/sub>/g,"_$1").replace(/<[^>]+>/g,"")})))}]});
   /* ---------- 8. References ---------- */
-  secs.push({title:"References",subs:[{title:"Codes and references cited",items:[{type:"table",head:["Reference","Provisions used"],rows:EDM_REFS.map(([a2,b2])=>[a2||"",b2])}]}]});
+  secs.push({title:"References",subs:[{title:"Codes and references cited",items:[{type:"table",head:["Reference","Provisions used"],rows:EDM_REFS.concat(edmAsmRefs(R)).map(([a2,b2])=>[a2||"",b2])}]}]});
   /* ---------- 1. Design summary (now that every check's step key is known) ---------- */
   secs[sumIdx]={title:"Design summary",subs:[{title:"Summary of checks",items:[
     {type:"note",text:kind.charAt(0).toUpperCase()+kind.slice(1)+" pad, Method "+meth+". "+(R.nInErr?R.nInErr+" input error(s): results not valid (see §6). ":"")+(R.nFail===0?"All "+nChk+" checks PASS.":R.nFail+" of "+nChk+" checks FAIL.")+" Governing D/C = "+edrN(gov)+"."},
     {type:"table",head:["Check","D/C","Result","Worked in"],rows:R.dash.map(d=>({cells:[d.name,d.dc!=null?{t:edrN(d.dc),n:true,cls:d.pass===false?"ng":d.dc>=0.9?"hi":"ok"}:"—",d.pass===null?"INFO":d.pass?"PASS":"FAIL",KEY[d.id]?{t:"",key:KEY[d.id]}:"—"],cls:d.pass===false?"gov":""}))},
     {type:"note",text:"The same checks as the dashboard and the Design Checks tab [[tab:des|open]]."}]}]};
   const wi=secs.findIndex(s=>s&&s.title==="Warnings and assumptions")+1; secs[sumIdx].subs[0].items[0].text=secs[sumIdx].subs[0].items[0].text.replace("(see §6)","(see §"+wi+")");
-  return {title:"Elastomeric Bearing Design — Calculation Report",subtitle:P.name||"Untitled",code:"AASHTO LRFD 10th Ed. (2024) Art. 14.7 · MassDOT LRFD Bridge Manual Part I §3.5.7 (written to the AASHTO LRFD 9th Ed.)",   /* EDRX: as the retired print report's cover */
+  return {title:"Bearing Assembly Design — Calculation Report",subtitle:P.name||"Untitled",code:"AASHTO LRFD 10th Ed. (2024) Art. 14.7"+(R.sole||R.anch?", 14.8":"")+" · MassDOT LRFD Bridge Manual Part I §3.5.7 (written to the AASHTO LRFD 9th Ed.)",   /* EDRX: as the retired print report's cover */
     info:[["Project",P.name],["Project No.",P.num],["Calculated by",P.calcBy],["Date",P.date],["Checked by",P.chkBy],["Checked date",P.chkDate]],
-    head:{left:"Project No. "+(P.num||"—")+" — "+String(P.name||"—").slice(0,40),right:"Computed: "+(P.calcBy||"—")+" "+(P.date||"")+" · Checked: "+(P.chkBy||"—")+" "+(P.chkDate||""),foot:(P.name||"Untitled")+" (Elastomeric Bearing Design Module)"},
+    head:{left:"Project No. "+(P.num||"—")+" — "+String(P.name||"—").slice(0,40),right:"Computed: "+(P.calcBy||"—")+" "+(P.date||"")+" · Checked: "+(P.chkBy||"—")+" "+(P.chkDate||""),foot:(P.name||"Untitled")+" (Bearing Assembly Design Module)"},
     sections:secs};
 }
 function edrRender(){
@@ -1957,6 +2455,7 @@ function edmBrgImport(){
   f.click();
 }
 document.addEventListener("click",ev=>{ const t=ev.target; if(!t||!t.closest) return;
+  if(t.closest("#edmRhOpen")){ ev.preventDefault(); edmRhOpen(); return; }
   if(t.closest("#edmBrgPull")){ ev.preventDefault(); edmBrgPull(false); } else if(t.closest("#edmBrgImport")){ ev.preventDefault(); edmBrgImport(); } });
 
 const EDMB={};   /* the open dialog's state (memory only) */
@@ -2200,7 +2699,7 @@ function edmStdsInit(bu){
   let ST=null; try{ ST=window.localStorage; }catch(e){}
   const store=SharedProjects.mapStore(ST,PROJKEY,{ pack:s=>({state:clone(s),ts:Date.now()}), unpack:i=>i&&i.state, time:i=>i&&i.ts||null, sort:'saved' });
   const $=id=>document.getElementById(id), tb=$("hdrProj").parentNode;
-  window.EDPB=SharedProjectsUI.projectBar({ store, storage:ST, label:"Elastomeric Bearing Design", id:"edmLibDlg", omit:["ui"],
+  window.EDPB=SharedProjectsUI.projectBar({ store, storage:ST, label:"Bearing Assembly Design", id:"edmLibDlg", omit:["ui"],
     getState:()=>S,
     save:n=>edmSaveNamed(n)?{ok:true}:{ok:false,message:"The project was not saved."},
     open:n=>{ const all=getProjects(); if(!all[n]) return false; S=all[n].state; migrate(); buildInputs(); recalc(); return true; },
@@ -2213,7 +2712,7 @@ function edmStdsInit(bu){
     /* HDRS (2026-11-06, engineer: every app's header as in Spread Footing #884): the header has the chip only (no Save / Saved
        projects… buttons: they are in the "Save and open" card; Ctrl+S / Ctrl+Shift+S work from anywhere). A chip click opens the Project tab (the card), as the header link #hdrProj does (its click handler is reused). */
     headerSave:false, chipClick:()=>{ const a=document.getElementById("hdrProj"); if(a) a.click(); }, chipHint:"the Project tab (Save and open)",
-    cloud:{ tool:"elastomeric-bearing", label:"Elastomeric Bearing Design", space:2, toFile:i=>i.state,
+    cloud:{ tool:"elastomeric-bearing", label:"Bearing Assembly Design", space:2, toFile:i=>i.state,
       fromFile:o=>{ if(o._schema||o.schema||o.app||!o.proj||!o.geom) throw new Error("not an elastomeric bearing project file"); return Object.assign(defaultState(),o); /* store.save packs it as { state, ts } */ } } });
 }
 </script>
