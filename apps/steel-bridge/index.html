@@ -369,6 +369,7 @@
       <div id="tabBar" role="tablist"><button type="button" role="tab" aria-selected="false" data-otab="sum">Summary</button><button type="button" role="tab" aria-selected="true" data-otab="sec">Section properties</button><button type="button" role="tab" aria-selected="false" data-otab="flex">Flexure</button><button type="button" role="tab" aria-selected="false" data-otab="loads">Loads &amp; LLDF</button><button type="button" role="tab" aria-selected="false" data-otab="shear">Shear &amp; stiffeners</button><button type="button" role="tab" aria-selected="false" data-otab="fat">Fatigue &amp; studs</button><button type="button" role="tab" aria-selected="false" data-otab="an">Analysis</button><button type="button" role="tab" aria-selected="false" data-otab="defl">Deflection</button><button type="button" role="tab" aria-selected="false" data-otab="cn">Constructibility</button><button type="button" role="tab" aria-selected="false" data-otab="cf">Cross-frames</button><button type="button" role="tab" aria-selected="false" data-otab="spl">Field splices</button><button type="button" role="tab" aria-selected="false" data-otab="rt">Rating</button><button type="button" role="tab" aria-selected="false" data-otab="wt">Welds</button><button type="button" role="tab" aria-selected="false" data-otab="dk">Deck</button><button type="button" role="tab" aria-selected="false" data-otab="rpt">Report</button><button type="button" role="tab" aria-selected="false" data-otab="dwg">Drawings</button><button type="button" role="tab" aria-selected="false" data-otab="ad">Auto design</button><button type="button" role="tab" aria-selected="false" data-otab="3d">3D view</button><button type="button" role="tab" aria-selected="false" data-otab="nm">Nomenclature</button></div>
       <div id="gBar" hidden></div><!-- SB-2 PR 2: the girder type and line of the output tab --><div id="autoBar" hidden><span id="autoMsg" role="status" aria-live="polite"></span><button type="button" id="bRerun" title="Calculate this tab again now">Re-run</button></div>
       <div id="sbdHoBar" role="status" hidden></div><!-- SHO (2026-11-23): hand-offs out of date since this project sent / loaded them (ui/handoffs.js; click only) -->
+      <div id="wsNote" hidden></div>
       <div id="out"></div>
     </main>
   </div>
@@ -408,6 +409,16 @@
   const sel = (path, label, opts, cur) => `<div class="fRow"><label for="i_${path}">${label}</label><select id="i_${path}" data-path="${path}" data-kind="sel">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(cur !== undefined ? cur : get(path)) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
   const card = (title, body) => `<section class="sec"><div class="secHead">${title}</div><div class="secBody">${body}</div></section>`;
   const grades = Object.keys(M.GRADES).map(k => [k, `${k} (F_y ${M.GRADES[k].Fy} ksi)`]);
+  /* wsCard(): the uncoated weathering steel input (UWS, 2026-12-02; materials.wsUncoated, owner rule ws.sac): shown when the owner has the
+     rule (RIDOT). Automatic: on with a weathering grade; Yes / No: as chosen. Absent in a project saved before: No (results unchanged). */
+  function wsCard() {
+    const r = OWN.rule((P.ownerRules || {}).owner, 'ws.sac'); if (!r) return '';
+    const W = M.wsOf(P), m = M.wsMode(P), v = r.value, fr = x => U.frac(x);
+    const st = W ? `<b>On</b>${m === 'auto' ? ' (automatic: a weathering grade is used)' : ''}: every strength, service, fatigue and constructibility check uses the plates less ${fr(v.top)} in (top flange, web), ${fr(v.bot)} in (bottom flange) and ${fr(v.st)} in (stiffeners); self-weight, analysis stiffness, drawings and quantities use the plates as ordered; Auto design adds the sacrificial thickness above the owner minimums. Worked: <a href="#" data-gotab="sec">Section properties tab</a>.`
+      : `<b>Off</b>${m === 'auto' ? ' (automatic: no weathering grade is used)' : ''}: the plates as entered in every check.`;
+    return `${sel('materials.wsUncoated', `Uncoated weathering steel <span class="note">(${esc(OWN.cite(r))}: sacrificial thickness)</span>`, [['auto', 'Automatic (on with a weathering grade)'], ['yes', 'Yes: design with the reduced plates'], ['no', 'No (coated, or not weathering steel)']], m)}
+      <p class="note" id="ws-status">${st} ${esc(r.text)}.${W && !W.weath ? ' <b>Note:</b> no girder plate is a weathering grade.' : ''}</p>`;
+  }
   const TABS = [['proj', 'Project'], ['layout', 'Bridge layout'], ['xsec', 'Cross-section'], ['gird', 'Girders & plates'], ['mat', 'Materials'], ['framing', 'Framing & bracing'], ['loads', 'Loads'], ['stf', 'Stiffeners'], ['fs', 'Fatigue & studs'], ['spl', 'Splices'], ['ad', 'Auto design']];   // ad: the Auto design settings and Run (ADIN, 2026-11-09; its results stay on the Auto design output tab)
   if (!TABS.some(t => t[0] === ui.itab)) ui.itab = 'proj';   // an unknown saved tab: the first one
   /* tabOf(path): the input tab that holds an input path (error dots, links). The tab drawn with that data-path when there is one, else these
@@ -576,7 +587,7 @@
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks,
-      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}`)
+      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}`)
         + card('Deck concrete and reinforcement', `${num('materials.concrete.fc', 'f′<sub>c</sub>', 'ksi')}${num('materials.concrete.wc', 'w<sub>c</sub>', 'kcf')}${xsp.wcE}${num('materials.concrete.K1', 'K<sub>1</sub>', '')}
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
           <p class="note">Slab thickness, haunch and the rebar areas: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
@@ -658,7 +669,7 @@
     else if (el.dataset.path) { const k = el.dataset.kind, v = el.value;
       set(el.dataset.path, k === 'num' ? (v === '' ? NaN : Number(v)) : k === 'sel' ? (v === 'true' ? true : v === 'false' ? false : v) : v); }
     else return;
-    changed(/segments\.\d+\.x1$/.test(el.dataset.path || '') || el.dataset.kind === 'spans' || /label$/.test(el.dataset.path || '') || /^(ownerRules|xs\.(edges\.[LR]\.type|ws\.mode|allow$)|stiffeners\.layout\.(mode|web)|framing\.|crossframes\.|splices\.auto|fatigue\.gam\.fI$)/.test(el.dataset.path || ''));   // fatigue.gam.fI: the studs' read-only γ on the same input tab (SCGAM); xs.allow: the read-only detail allowance of the Analysis settings on the same tab (SBALLOW)
+    changed(/segments\.\d+\.x1$/.test(el.dataset.path || '') || el.dataset.kind === 'spans' || /label$/.test(el.dataset.path || '') || /^(ownerRules|materials\.(wsUncoated|steel\.)|xs\.(edges\.[LR]\.type|ws\.mode|allow$)|stiffeners\.layout\.(mode|web)|framing\.|crossframes\.|splices\.auto|fatigue\.gam\.fI$)/.test(el.dataset.path || ''));   // fatigue.gam.fI: the studs' read-only γ on the same input tab (SCGAM); xs.allow: the read-only detail allowance of the Analysis settings on the same tab (SBALLOW)
   });
   $('inPanes').addEventListener('click', e => {
     const og = e.target.closest('[data-gotab]'); if (og) { e.preventDefault(); const b = document.querySelector(`#tabBar [data-otab="${og.dataset.gotab}"]`); if (b) b.click(); return; }   // AIN: a link to an output tab
@@ -864,11 +875,12 @@
     const g = P.girders[ui.g], s = g.segments[ui.seg] || g.segments[0], G = M.GRADES, m = P.materials, d = P.deck, PV = loadsView();   // SB-2 PR 2: the loads of the line chosen
     const lf = OWN.loadFactors(P.ownerRules.owner, P.ownerRules.eta, P.xs.nb);   // owner rules: OWN8 haunch, OWN17 w_c for E_c
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
-    const plates = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
+    const W = M.wsOf(P), plates = M.netPlates({ D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, W);   // UWS: the design (net) plates of uncoated weathering steel
+    const wsSt = W ? SEC.netSteps(s, W, OWN.cite(W.rule)) : [];
     const bj = window.SBDAnalysis ? window.SBDAnalysis.lineOf(PV, PV.girders[ui.g]) : M.designLine(P, g), beff = M.beffOf(PV, PV.girders[ui.g], bj);   // BEFF (2026-11-25): the b_eff of the line shown
     const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff, rebar: d.rebar };
     const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
-    R = { g, s, nr, lf, beff, bj, c: SEC.card(plates, deck, mat, nr.n, { region: ui.region, rebarInPositive: d.rebarInPositiveMp }), warnings: v.warnings, loads: UL.calc(PV, ui.g) };
+    R = { g, s, nr, lf, beff, bj, W, wsSt, c: SEC.card(plates, deck, mat, nr.n, { region: ui.region, rebarInPositive: d.rebarInPositiveMp }), warnings: v.warnings, loads: UL.calc(PV, ui.g) };
     stale = false; drawOut();
   }
   const secOpen = new Set();
@@ -931,7 +943,7 @@
     { const b = document.querySelector('#tabBar [data-otab="cf"]'), t = window.SBDFramingUI.isDia(P) ? 'Diaphragms' : 'Cross-frames'; if (b && b.textContent !== t) b.textContent = t; }   // SBDIA (2026-11-10): the tab's name with a diaphragm as the bracing
     if (E.length && !E.some(e => e.host === t)) {
       document.querySelectorAll('#tabBar [data-otab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.otab === t)));
-      $('out').onchange = null; $('out').onclick = null; $('out').innerHTML = ICU().blocked(E, icO()); return; }
+      $('out').onchange = null; $('out').onclick = null; $('out').innerHTML = ICU().blocked(E, icO()); wsNote(); return; }
     drawTab();
     if (E.length) hostFix(t, E);
   }
@@ -942,8 +954,22 @@
     out.insertAdjacentHTML('afterbegin', ICU().banner(E, icO()) + '<p class="note ic-note">This tab is shown so that the field marked on it can be fixed; its results stay withheld until every input error is fixed.</p>');
     markErrors();   // the fields of this tab
   }
+  /* wsNote(): the uncoated weathering steel note above the output of each tab it applies to (UWS, 2026-12-02; CLAUDE.md §6 assumption
+     note), kept outside #out so that a tab's own redraw does not remove it. The design plates are worked on the Section properties tab. */
+  const WS_CHK = { flex: 1, shear: 1, fat: 1, cn: 1, spl: 1, wt: 1, rt: 1, ad: 1 }, WS_GROSS = { an: 1, defl: 1, loads: 1 };
+  function wsNote() {
+    const el = $('wsNote'); if (!el) return; const W = M.wsOf(P), t = ui.otab || 'sec';
+    if (!W || !(WS_CHK[t] || WS_GROSS[t])) { el.hidden = true; el.innerHTML = ''; return; }
+    const c = esc(OWN.cite(W.rule)), fr = x => U.frac(x);
+    el.innerHTML = `<div class="alert" id="ws-note">Uncoated weathering steel (${c}; Materials tab): ${WS_GROSS[t] ? `this tab uses the girder plates <b>as ordered</b> (self-weight, stiffness for moments, shears, deflections and K<sub>g</sub>); the checks use the design plates, less the sacrificial thickness.`
+      : t === 'ad' ? `Auto design sizes the plates as ordered so that the design plates (less ${fr(W.t)} in top flange and web, ${fr(W.b)} in bottom flange) pass every check; the owner minimum thicknesses include the sacrificial thickness.`
+      : `every check on this tab uses the design plates, less the sacrificial thickness: ${fr(W.t)} in top flange, ${fr(W.w)} in web, ${fr(W.b)} in bottom flange${t === 'shear' ? `, ${fr(W.s)} in stiffeners and connection plates` : ''}${t === 'wt' ? ' (the minimum fillet weld size, Table 6.13.3.4-1, from the plates as ordered)' : ''}. Self-weight and analysis stiffness use the plates as ordered.`} <a href="#" data-gotab="sec">Worked: Section properties tab</a>.</div>`;
+    el.hidden = false;
+    el.onclick = e => { const a = e.target.closest('[data-gotab]'); if (!a) return; e.preventDefault(); const b = document.querySelector(`#tabBar [data-otab="${a.dataset.gotab}"]`); if (b) b.click(); };
+  }
   function drawTab() {
     document.querySelectorAll('#tabBar [data-otab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.otab === (ui.otab || 'sec'))));
+    wsNote();
     $('out').onchange = null; $('out').onclick = null;   // the Analysis tab's own handlers (ui/analysis.js sets them)
     if (ui.otab === 'flex') { window.SBDFlexureUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Flexure tab (ui/flexure.js)
     if (ui.otab === 'shear') { window.SBDShearUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Shear & stiffeners tab (ui/shear.js)
@@ -986,8 +1012,9 @@
         ${kv('D<sub>c</sub> steel, top / bottom in comp.', `${U.fmt(c.DcSteel.top, 3)} / ${U.fmt(c.DcSteel.bot, 3)} in`, 'dc.steel.top.Dc')}${kv('R<sub>h</sub>', U.fmt(c.Rh, 3), !c.comp ? 'rh.s.Rh' : c.region === 'pos' ? 'rh.cn.Rh' : 'rh.cr.Rh')}</div>
         ${c.pl.below ? '<div class="alert err">The plastic neutral axis falls below the web: outside Table D6.1-1 and D6.3.2 (see the work).</div>' : ''}
         ${R.lf.h0 ? `<div class="alert">Haunch taken as 0 in the composite properties (${esc(R.lf.cite.h)}; owner rule): see the Loads &amp; LLDF tab. Its weight stays in DC1.</div>` : ''}${R.nr.wc !== P.materials.concrete.wc ? `<div class="alert">E<sub>c</sub> from w<sub>c</sub> = ${U.fmt(R.nr.wc, 3)} kcf (w<sub>c</sub> for E<sub>c</sub>, Materials input tab).</div>` : ''}
-        ${R.warnings.length ? `<div class="alert">${R.warnings.map(w => esc(w.msg)).join('<br>')}</div>` : ''}`);
-      h += card('Worked steps', `<p class="note">Each value above links here (§). AASHTO LRFD 10th Ed. (2024). y is measured up from the bottom of the steel.</p>${stepsHtml(R.nr.steps.concat(window.SBDRolled ? window.SBDRolled.steps(R.s) : [], c.steps))}`);   // ROLL: a rolled segment's shape, tabulated values and three plates first
+        ${R.warnings.length ? `<div class="alert">${R.warnings.map(w => esc(w.msg)).join('<br>')}</div>` : ''}
+        ${R.W ? `<div class="alert" id="sec-ws">Uncoated weathering steel (${esc(OWN.cite(R.W.rule))}): these properties are of the design plates, less the sacrificial thickness: web ${U.fmt(R.s.tw, 4)} − ${U.fmt(R.W.w, 4)} = ${U.fmt(R.s.tw - R.W.w, 4)} in ${wk('ws.tw', '§')}, top flange ${U.fmt(R.s.topT, 4)} − ${U.fmt(R.W.t, 4)} = ${U.fmt(R.s.topT - R.W.t, 4)} in ${wk('ws.topT', '§')}, bottom flange ${U.fmt(R.s.botT, 4)} − ${U.fmt(R.W.b, 4)} = ${U.fmt(R.s.botT - R.W.b, 4)} in ${wk('ws.botT', '§')}. Every strength, service, fatigue and constructibility check uses them; the girder self-weight, the analysis stiffness, drawings and quantities use the plates as ordered. Setting: Materials tab.</div>` : ''}`);
+      h += card('Worked steps', `<p class="note">Each value above links here (§). AASHTO LRFD 10th Ed. (2024). y is measured up from the bottom of the steel.</p>${stepsHtml(R.nr.steps.concat(window.SBDRolled ? window.SBDRolled.steps(R.s) : [], R.wsSt || [], c.steps))}`);   // ROLL: a rolled segment's shape, tabulated values and three plates first
     }
     $('out').innerHTML = h;
     ST.wire($('out'), { onToggle: (k, open) => { if (open) secOpen.add(k); else secOpen.delete(k); } });
