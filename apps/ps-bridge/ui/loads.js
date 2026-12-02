@@ -65,6 +65,7 @@
       ...(ext ? [['Lever rule (one lane, m = 1.2)', `${ev('df.lever', 4)} ${wk('ld.lever')}`], ['e<sub>M</sub> / e<sub>V</sub>', `${ev('df.eM', 4)} / ${ev('df.eV', 4)} ${wk('ld.eM')}${df.deLim ? `; d<sub>e</sub> = ${k.fx(df.deLim.de0, 2)} ft limited to −1.0 ft in e (4.6.2.2.2d) ${wk('ld.deLim')}` : ''}`], ['Rigid cross-section', `${ev('df.rigid', 4)} (${df.rigidNL} lane${df.rigidNL === 1 ? '' : 's'}) ${wk('ld.rigid')}`]] : []),
       ['Skew θ', ev('df.th', 1, '°')], ['Moment skew reduction r<sub>M</sub>', `${ev('df.skM', 4)} ${wk('ld.skM')}`], ['Shear skew correction', `${ev('df.skV', 4)} ${wk('ld.skV')}`],
       ...optRows(R),
+      ...(df.nl1 ? [['One design lane (N<sub>L</sub> = 1)', `${df.nl1.w != null ? `roadway ${k.fx(df.nl1.w, 2)} ft: ` : ''}the one-lane factors only, g<sub>M</sub> / g<sub>V</sub> = ${ev('df.dfmRaw', 4)} / ${ev('df.dfvRaw', 4)} ${wk('ld.nl1.gM')}`]] : []),   // NL1
       ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
       ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
     // PS-35 (engine/lldf-fg.js): a box beam or voided slab: the type (f) / (g) factors

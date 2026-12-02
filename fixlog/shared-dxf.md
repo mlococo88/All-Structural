@@ -150,3 +150,34 @@ No engineering value changes. The drawing geometry and the plot scales are uncha
 - See the PR (tests of every tool that loads this file).
 ### Other copies
 - None.
+
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — feet-inches to 1/16 in (`fmtFtIn16`) and closing repeated dimensions (`runText`, `drawing({ close })`) for the Steel Bridge and PS Bridge drawings   [display only]
+No engineering value changes. Engineer's decision (2026-11-30): the bridge drawings label the girder spacing "10@4'-7 1/4"" for S = 46.000 / 10 = 4.600 ft = 4'-7.2"; 10 × 4'-7 1/4" = 46'-2 1/2", not the 46'-0" W_cc, so the string does not close. Show feet-inch dimensions to the nearest 1/16 in; where n × the shown space still is not the total, show the sum and a small note with the total and the exact space.
+### Where
+- New `fmtFtIn16(inch)` after `fmtFtIn` (anchor `function fmtFtIn16(inch) {`):
+  ```js
+  function fmtFtIn16(inch) {
+    const a = Math.round(Math.abs(inch) * 16) / 16, s = inch < 0 && a > 0 ? '-' : ''; if (a < 12 - 1e-9) return `${s}${frac(a, 16)}"`;
+    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${frac(r, 16)}"`;
+  }
+  ```
+- New `runText(n, d, fmt, o)` (anchor `function runText(n, d, fmt, o) {`): `{ t: "n@<fmt(d)>", note: '' }`, or, when `fmt(n × round16(d)) !== fmt(o.total)`,
+  `{ t: "n@<fmt(d)> = <fmt(n × round16(d))>", note: "(<o.name || TOTAL> <fmt(total)>: SPACING EXACT <total/n/12, 3 dp> FT)" }` (under 12 in: `IN`).
+- `drawing(opt)`: `fmt: opt.fmt || fmtFtIn };` → `fmt: opt.fmt || fmtFtIn, close: !!opt.close };`.
+- `D.chainH` / `D.chainV` take an optional 5th argument `o` (`o.name(a, b, n)`: the note's name of a run's total). Without `close` they run the old expression unchanged
+  (`D.dimH(l, a, b, y, yref, n > 1 ? \`${n}@${D.fmt(d)}\` : '')`). With `close` a run of n > 1 is written with `runText`, its note as a TEXT of 0.7 h on the side of the
+  dimension line away from its text (chainH: centred on the run, 1.1 h below the line; chainV: rotated 90°, 1.1 h right of the line).
+- Export: `fmtFtIn16, runText` added to `window.SharedDxf`; API header lines added.
+- `fmtFtIn` (1/8 in), `fmtIn`, `frac` and the default `drawing()` are unchanged: every other tool that loads this file gets the same output.
+### Governing provision
+- None (drawing labels; no value computed or changed).
+### Check case
+- 4.600 ft = 55.2 in: 55.2 × 16 = 883.2 → 883/16 = 55.1875 = **4'-7 3/16"** (was `fmtFtIn`: 55.2 × 8 = 441.6 → 442/8 = 55.25 = 4'-7 1/4").
+  10 × 55.1875 = 551.875 in = 45'-11 7/8" ≠ 552 in = 46'-0" → `10@4'-7 3/16" = 45'-11 7/8"` and `(W_cc 46'-0": SPACING EXACT 4.600 FT)`.
+- Carry: 11.97 in → 191.52 → 192/16 = 12 in → `1'-0"`; 23.97 in → `2'-0"`; 11.95 → 191 → `11 15/16"`. Zero: 0 and −0.01 → `0"` (`fmtFtIn(-0.01)` still gives `-0"`, unchanged). Negative: −55.2 → `-4'-7 3/16"`.
+- Exact runs get no note: 4@9'-6" (114 in), 4@9'-0".
+### How verified
+- `tests/engine/dims16.test.mjs` (formatter, runText, chainH / chainV with and without close, the two apps' sheets). Full engine suite (shared change: every tool's tests) in the PR.
+- Tools that load shared/dxf.js (CLAUDE.md §3): Light Pole and Sign Post, abutment_calculator, Retaining Wall Designer, Section Property Calculator, Bridge Substructure Loading, Concrete Beam Capacity, Bridge Geometry, BasePlateAnchorDesigner, Spread Footing, apps/crane-pick, apps/steel-bridge, apps/ps-bridge. Only the last two opt in (`fmt: fmtFtIn16, close: true`).
+### Other copies
+- None.
