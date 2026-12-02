@@ -18,6 +18,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadShared, test, ROOT, plain } from './harness.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 // the Auto design window (as autodesign.test.mjs adWindow; not imported from there, which would register its tests a second time)
 const E = p => path.join(ROOT, 'apps/steel-bridge', p);
@@ -28,7 +31,7 @@ const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${
 const ctx = { ll: new Map() };
 
 test('Saved data: an old project reads the splice variable as Lock; export / import unchanged; the Lock result equals origin/main\'s', () => {
-  const P = M.defaultProject(); P.autodesign = { mode: 'new', objective: 'weight', vars: { tb: { mode: 'range', min: 1, max: 2 } } };   // as saved before (no spl, no splRules)
+  const P = asSaved(M.defaultProject()); P.autodesign = { mode: 'new', objective: 'weight', vars: { tb: { mode: 'range', min: 1, max: 2 } } };   // as saved before (no spl, no splRules)
   P.girders.forEach(g => { g.beffOv = false; });   // BEFF (2026-11-25): the flag as the app now saves it (the load writes it on a project saved without it)
   const txt = M.exportJSON(P), R = M.importJSON(txt); assert.ok(R.ok, R.error); assert.equal(M.exportJSON(R.project), txt);
   const S = AD.settings(R.project); assert.equal(S.V.spl.mode, 'lock'); assert.equal(S.V.spl.forced, '');
@@ -43,13 +46,13 @@ test('Saved data: an old project reads the splice variable as Lock; export / imp
   const dig = R => ({ cands: R.cands.map(c => ({ L: c.L, w: c.cost.w, cost: c.cost.total, ratio: c.ratio, gov: c.gov && [c.gov.mod, c.gov.id, c.gov.x] })), screened: R.screened.map(o => ({ nb: o.nb, D: o.D, minLines: o.minLines, pass: o.pass, w: o.w, cost: o.cost, ratio: o.ratio })), note: R.note });
   const out = {};
   for (const [k, set] of [['new', { mode: 'new', topN: 2, vars: { nb: { mode: 'lock' }, oh: { mode: 'lock' }, D: { mode: 'range', min: 66, max: 70, step: 4 } } }], ['refine', { mode: 'refine', topN: 1 }]]) {
-    const it = AD.run(M.defaultProject(), { settings: set, maxIt: 4, trimTries: 0, fullChecks: false, details: false }); let s; while (!(s = it.next()).done); out[k] = dig(s.value); }
+    const it = AD.run(asSaved(M.defaultProject()), { settings: set, maxIt: 4, trimTries: 0, fullChecks: false, details: false }); let s; while (!(s = it.next()).done); out[k] = dig(s.value); }
   const ref = fs.readFileSync(path.join(ROOT, 'tests/projects/sbd2-autodesign/splvar_lock_ref.json'), 'utf8');
   assert.equal(JSON.stringify(out), ref, 'Lock: the Auto design result differs from origin/main\'s');
 });
 
 test('Hand check: the placement rule on the built-in 3-span unit (contraflexure of M_DC1 + M_DC2 + M_DW)', () => {
-  const P = M.defaultProject(), S = AD.settings(P), L0 = AD.layoutOf(P); ctx.L0 = L0;
+  const P = asSaved(M.defaultProject()), S = AD.settings(P), L0 = AD.layoutOf(P); ctx.L0 = L0;
   const R = W.SBDAnalysis.analyzeGirder(P, 0), cf = SP.contraflexure(R), st = R.st;
   // Pier 1 back span: M(77) = 41.919 + 15.981 + 13.236 = 71.137, M(78) = −12.832 + 6.418 + 5.316 = −1.098 kip-ft (DC1 + DC2 + DW):
   //   x = 77 + (78 − 77)(71.137)/(71.137 + 1.098) = 77.985 → 78 ft
@@ -73,7 +76,7 @@ test('Hand check: the placement rule on the built-in 3-span unit (contraflexure 
 });
 
 test('The rule\'s other branches (hand inputs): simple spans, quarter points, weight split, support distance, merge, symmetry', () => {
-  const base = M.defaultProject(), Ru0 = AD.settings(base).splR, seg = (x0, x1) => [{ x0, x1, D: 60, tw: 0.5, topB: 16, topT: 1, botB: 18, botT: 1.5 }];
+  const base = asSaved(M.defaultProject()), Ru0 = AD.settings(base).splR, seg = (x0, x1) => [{ x0, x1, D: 60, tw: 0.5, topB: 16, topT: 1, botB: 18, botT: 1.5 }];
   // A = 16 + 27 + 30 = 73 in² → 73(3.403) = 248.4 lb/ft
   const simple = (spans, owner) => { const P = J(base); P.spans = { lengths: spans, continuity: 'simple' }; P.xs.skews = new Array(spans.length + 1).fill(0); P.ownerRules.owner = owner || 'AASHTO'; return P; };
   const none = { pts: [] };
@@ -97,7 +100,7 @@ test('The rule\'s other branches (hand inputs): simple spans, quarter points, we
 });
 
 test('The rules check: piece length and weight, bearing, cross-frame and transition distances (hand numbers)', () => {
-  const P = M.defaultProject(), Ru = { ...AD.settings(P).splR, shipLen: 70, minXf: 3, minTr: 10 }, segs = AD.segmentsOf(AD.layoutOf(P));
+  const P = asSaved(M.defaultProject()), Ru = { ...AD.settings(P).splR, shipLen: 70, minXf: 3, minTr: 10 }, segs = AD.segmentsOf(AD.layoutOf(P));
   // splices 82, 145, 215, 278: pieces 82, 63, 70, 63, 82 ft: the end pieces fail 82 > 70 (ratio 82/70 = 1.171)
   const C = SP.check(P, [82, 145, 215, 278], Ru, { segs, allow: 5, frames: [[80, 104, 150]], trans: [88, 128] });
   const sp1 = C.items.filter(i => i.id === 'SP1'); assert.equal(sp1.filter(i => !i.ok).length, 2); near(sp1[0].r, 82 / 70, 1e-12, 'SP1 ratio');
@@ -117,7 +120,7 @@ test('The rules check: piece length and weight, bearing, cross-frame and transit
 });
 
 test('Range and Auto layouts: counts per span, station windows, a span locked, the current stations', () => {
-  const P = M.defaultProject(), L0 = AD.layoutOf(P); ctx.L0 = L0;
+  const P = asSaved(M.defaultProject()), L0 = AD.layoutOf(P); ctx.L0 = L0;
   const plan = vars => { const Q = J(P); Q.autodesign = { mode: 'new', vars }; const S = AD.settings(Q); return AD.splPlan(Q, S, ctx, L0); };
   // Auto: the rule's layout, then the stations entered (they meet every rule); no layout with fewer splices meets 120 ft pieces
   let R = plan({ spl: { mode: 'auto' } }); assert.equal(JSON.stringify(R.lays.map(l => l.spl)), '[[78,143,217,282],[82,145,215,278]]');
@@ -139,11 +142,11 @@ test('Range and Auto layouts: counts per span, station windows, a span locked, t
 });
 
 let RUN = null;
-const runAuto = () => RUN || (RUN = (() => { const it = AD.run(M.defaultProject(), { settings: { mode: 'new', topN: 1, vars: { spl: { mode: 'auto' }, nb: { mode: 'lock' }, oh: { mode: 'lock' }, D: { mode: 'lock' } } }, maxIt: 4, trimTries: 2 }); let s; while (!(s = it.next()).done); return s.value; })());
+const runAuto = () => RUN || (RUN = (() => { const it = AD.run(asSaved(M.defaultProject()), { settings: { mode: 'new', topN: 1, vars: { spl: { mode: 'auto' }, nb: { mode: 'lock' }, oh: { mode: 'lock' }, D: { mode: 'lock' } } }, maxIt: 4, trimTries: 2 }); let s; while (!(s = it.next()).done); return s.value; })());
 
 // QUICK=1 (run.mjs quick mode): skipped (the Auto splice run, ~190 s); full mode runs it.
 test('Auto run: candidates on rule-abiding layouts pass every module from scratch; Apply moves the stations for every tab', () => {
-  const R = runAuto(), P0 = M.defaultProject();
+  const R = runAuto(), P0 = asSaved(M.defaultProject());
   assert.ok(R.spl && R.spl.lays.length >= 1, 'splice layouts'); assert.ok(R.cands.length >= 1, `no candidate: ${R.note}`);
   const c = R.cands[0], Ru = R.S.splR;
   assert.ok(R.spl.lays.some(l => JSON.stringify(l.spl) === JSON.stringify(c.L.spl)), 'the candidate is on one of the layouts');

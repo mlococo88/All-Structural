@@ -150,7 +150,7 @@ function appProject(ns) {
   P.girders[1].beff = M.tribBeff(P.xs, 0);
   if (ns === 1) P.girders.forEach(g => { g.segments = [{ x0: 0, x1: 90, D: 48, tw: 0.5, topB: 16, topT: 1.0, botB: 18, botT: 1.25 }]; });
   P.materials.steel = { top: '50', web: '50', bot: '50' };
-  P.deck.ts = 8.0; P.deck.tdeck = 8.5; P.deck.haunch = 2.0; P.deck.rebar = { top: { A: 19 * 0.31, c: 2.5 + 0.3125 }, bot: { A: 12 * 0.31, c: 1.0 + 0.3125 } };
+  P.deck.ts = 8.0; P.deck.tdeck = 8.5; P.deck.haunch = 2.0; P.deck.rebar = { top: { A: 19 * 0.31, c: 2.5 + 0.3125 }, bot: { A: 12 * 0.31, c: 1.0 + 0.3125 } }; delete P.deckDesign; delete P.deck.longBars;   // SBLB: areas per girder, as saved (legacy form)
   P.crossframes.weight.mode = 'off'; P.framing.spacing = 22.5; P.framing.orient = 'parallel'; P.framing.splices = ns === 1 ? [] : [82, 278];
   P.fatigue.ADTT = 2500; P.fatigue.p = 0.8; P.fatigue.catT = 'C'; P.fatigue.catB = 'C';
   P.studs.zones = [{ x1: 0, x2: ns === 1 ? 90 : 360, nr: 3, p: 9 }];

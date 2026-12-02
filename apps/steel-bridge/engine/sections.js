@@ -99,9 +99,38 @@
   /* withRebar(p, deck): steel plus the longitudinal deck reinforcement within beff, for negative flexure (the slab is
      cracked and not counted). Top layer at d + haunch + ts − c_top, bottom layer at d + haunch + c_bot; top layer added
      first (GirderDetail). With no rebar it is the steel section. { A, yb, I, d, yRt, yRb, St, Sb, steps } */
+  /* SBLB (2026-12-01, engineer decision "we should fix that": ONE input for the deck's longitudinal bars). rebarIn(rebar, beff): a layer
+     given by its bars, { src: 'bars', w (= A_b / s, in^2 per inch of width), Ab, s, dbL, cov, dbT, c }, takes A = w b_eff with the b_eff of
+     the section it is used in (every girder line its own); any other layer ({ A, c }: a saved per-girder area, 'legacy', or a caller's own
+     areas) is returned as it is, so a project saved before reads exactly as before. Idempotent. */
+  function rebarIn(rb, beff) {
+    rb = rb || {}; const one = L => (L && typeof L.w === 'number' && isFinite(L.w) ? { ...L, A: L.w * (+beff || 0), beff: +beff || 0 } : L);
+    return { ...rb, top: one(rb.top), bot: one(rb.bot) };
+  }
+  /* rebarSteps(w, T, B, ts): the worked steps of the two layers (SBLB, §6): A_r = A_b b_eff / s and the centroid from t_s, the clear cover and
+     the bar diameters (bars), or the saved value (legacy, flagged), or none entered (A_r = 0). Display only: no value is changed. */
+  function rebarSteps(w, T, B) {
+    const ref = `${ED} Art. 6.10.1.1.1c, 4.6.2.6.1`;
+    [['t', 'Top', T, 'c_{rt}', 'below the top of the slab', 'T'], ['b', 'Bottom', B, 'c_{rb}', 'above the bottom of the slab', 'B']].forEach(([k, nm, L, cs, wh, F]) => {
+      if (!L || !L.src) return;
+      const As = `A_{r${k}}`;
+      if (L.src === 'bars') {
+        w.add({ id: `Ar${k}`, label: `${nm} longitudinal deck bars within b_eff`, sym: As, eq: '\\frac{A_{b}\\,b_{eff}}{s}', sub: `\\frac{${n3(L.Ab)}(${n2(L.beff)})}{${n2(L.s)}}`, value: L.A, unit: 'in^{2}', d: 3, ref,
+          note: `${nm} longitudinal bars: area ${n3(L.Ab)} in² at ${n2(L.s)} in (Cross-section tab, Deck), over this girder line's effective flange width b_eff.` });
+        w.add({ id: `cr${k}`, label: `${nm} longitudinal bars: centroid ${wh}`, sym: cs, eq: `c_{${F}} + d_{b${F}} + \\frac{d_{bL}}{2}`, sub: `${n2(L.cov)} + ${n3(L.dbT)} + \\frac{${n3(L.dbL)}}{2}`, value: L.c, unit: 'in', d: 3,
+          note: `c_${F} the clear cover of the ${nm.toLowerCase()} transverse bars, d_b${F} their diameter; the longitudinal bars sit on the inside of the transverse bars. d_b = √(4A_b/π), the equivalent bar diameter (as the Deck tab).` });
+      } else if (L.src === 'legacy') {
+        w.add({ id: `Ar${k}`, label: `${nm} longitudinal deck reinforcement, as saved (legacy)`, sym: As, eq: '', sub: '', value: L.A, unit: 'in^{2}', d: 3, ref,
+          note: `The per-girder area saved with this project (before 2026-12-01), centroid ${n3(L.c)} in ${wh}, used as it is so that results do not change on open. Pick the bars on the Cross-section tab (Deck): they then replace it.` });
+      } else {
+        w.add({ id: `Ar${k}`, label: `${nm} longitudinal deck bars`, sym: As, eq: '', sub: '', value: 0, unit: 'in^{2}', d: 3, ref, note: `No ${nm.toLowerCase()} longitudinal bars entered (Cross-section tab, Deck): A_r = 0.` });
+      }
+    });
+  }
   function withRebar(p, deck) {
-    const s = steelCore(p), d = s.d, hh = deck.haunch, ts = deck.ts, rb = deck.rebar || {}, T = rb.top || { A: 0, c: 0 }, B = rb.bot || { A: 0, c: 0 };
+    const s = steelCore(p), d = s.d, hh = deck.haunch, ts = deck.ts, rb = rebarIn(deck.rebar, deck.beff), T = rb.top || { A: 0, c: 0 }, B = rb.bot || { A: 0, c: 0 };
     const yRt = d + hh + ts - T.c, yRb = d + hh + B.c, w = St().work('sec.cr'), ref = `${ED} Art. 6.10.1.1.1c`;
+    rebarSteps(w, T, B);
     let cr = s;
     if (T.A > 0) cr = addPart(cr, T.A, yRt, 0);
     if (B.A > 0) cr = addPart(cr, B.A, yRb, 0);
@@ -190,7 +219,7 @@
      d61, num (bisection cross-check), diff (relative |Mp(D6.1) − Mp(bisection)|), steps } */
   function plastic(p, deck, mat, opt) {
     opt = opt || {};
-    const pos = opt.region !== 'neg', d = p.botT + p.D + p.topT, hh = deck.haunch, ts = deck.ts, rb = deck.rebar || {}, T = rb.top || { A: 0, c: 0 }, B = rb.bot || { A: 0, c: 0 };
+    const pos = opt.region !== 'neg', d = p.botT + p.D + p.topT, hh = deck.haunch, ts = deck.ts, rb = rebarIn(deck.rebar, deck.beff), T = rb.top || { A: 0, c: 0 }, B = rb.bot || { A: 0, c: 0 };
     const Art = T.A, Arb = B.A, yRt = d + hh + ts - T.c, yRb = d + hh + B.c, Dt = d + hh + ts, incR = !pos || !!opt.rebarInPositive;
     const r = { ...p, beff: deck.beff };
     const el = [{ n: 'Bottom flange', y0: 0, y1: p.botT, b: p.botB, F: mat.Fyb }, { n: 'Web', y0: p.botT, y1: p.botT + p.D, b: p.tw, F: mat.Fyw }, { n: 'Top flange', y0: p.botT + p.D, y1: d, b: p.topB, F: mat.Fyt }];
@@ -308,7 +337,7 @@
     const pos = opt.region !== 'neg', comp = deck.composite !== false;
     // noncomposite (SB2-O12, 2026-10-29): no deck and no deck rebar anywhere, as engine/flexure.js (6.10.1.1.1a: the steel section alone);
     // cr is then the steel section, R_h and D_c the steel section's, and the card lists no rebar steps
-    const dk = comp ? deck : { ...deck, beff: 0, rebar: {} };
+    const dk = comp ? { ...deck, rebar: rebarIn(deck.rebar, deck.beff) } : { ...deck, beff: 0, rebar: {} };   // SBLB: the bars' A_r on this b_eff
     const s = steel(p), c3 = comp ? composite(p, dk, n, 3) : null, cn = comp ? composite(p, dk, n, 1) : null, cr = withRebar(p, dk);
     const pl = plastic(p, dk, mat, { region: pos ? 'pos' : 'neg', rebarInPositive: !!opt.rebarInPositive });
     const dcS = { top: dc(p, s, 'top', 'steel'), bot: dc(p, s, 'bot', 'steel') }, dcR = comp ? dc(p, cr, 'bot', 'steel + rebar') : dcS.bot;
@@ -331,5 +360,5 @@
       note: `${dm(p[k])} in as ordered (self-weight, stiffness for moments and shears, drawings and quantities); ${dm(p[k] - W[wk])} in in every strength, service, fatigue and constructibility check and every deflection.` }));
     return w.steps;
   }
-  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, card, netSteps };
+  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, rebarIn, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, card, netSteps };
 })();
