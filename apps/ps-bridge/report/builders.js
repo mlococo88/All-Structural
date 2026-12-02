@@ -651,7 +651,20 @@
           ['Hold-down force limit', R.ps10 && typeof R.ps10.frac === 'number' ? `${V('ps10.frac', 2)} W (${plain(R.ps10.owner)})` : R.ps10 && R.ps10.off ? 'no limit checked (the box on the Owner rules tab is off)' : 'the owner\'s own rule, where it has one', k('ez.hd.lim')]]),
         rules.length ? tbl(['Manual article', 'Rule', 'Kind'], rules.map(r => [plain(r.sec), plain(r.lbl || r.nm || r.where || r.id), KIND[r.kind] || plain(r.kind)]), { wide: true }) : note('No owner rule: AASHTO LRFD only.'),
         rules.length ? note(X.ownKey && keys.has(X.ownKey) ? 'Each rule with the value applied, the engine\'s value, its limit and ratio: see [[rs.own]].' : 'Each rule with the value applied: the [[tab:in:own|Owner rules tab]].') : null]),
-      sub('asm', 'Assumptions', [note(`The assumptions of this report (handling, deck strip method, rating, hold-down force, continuity, and the notes of the sections used) are listed in the project section: ${asm}.`)])] };
+      ogwSub(B),   // OGW (2026-11-30): the owner geometry warnings (warnings only, not in the verdict)
+      sub('asm', 'Assumptions', [note(`The assumptions of this report (handling, deck strip method, rating, hold-down force, continuity, and the notes of the sections used) are listed in the project section: ${asm}.`)])].filter(Boolean) };   // OGW: ogwSub is null for AASHTO
+  }
+  /* ogwSub(B) (OGW, 2026-11-30; engineer's decisions 2026-11-30): the owner geometry warnings of the project (engine/ownergeo.js on
+     shared/owner-geometry.js), their rules and worked steps; null for AASHTO. Warnings only: not in any ratio, status, count or verdict. */
+  function ogwSub(B) {
+    const G = window.PSBOwnerGeo, SGm = window.SharedOwnerGeometry; let R = null; try { R = G && B.P ? G.check(B.P) : null; } catch (e) { R = null; } if (!R) return null;
+    const t = q => `${q.level === 'warning' ? 'Warning' : 'Advisory'}: ${plain(q.text)}${q.step ? ` [[${q.step}]]` : ''}`;
+    return sub('ogw', `Owner geometry warnings (${plain(R.edition)}; warnings only)`, [
+      note(R.items.length ? R.items.map(t).join(' ') : 'No owner geometry warning.', R.warns.length > 0),
+      ...R.notes.map(x => note(plain(x))),
+      tbl(['Article', 'Rule (paraphrase)'], SGm.rules(R.owner).map(r => [plain(SGm.cite(r)), plain(r.text + SGm.ruleNote(r))]), { wide: true }),
+      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status, check summary or verdict. Fascia beam depth d = the beam depth h only (decided by the engineer 2026-11-30). Entered and shown on the [[tab:in:xsec|Cross-section tab]] (card "Owner geometry warnings").'),
+      steps('', R.steps)]);
   }
   /* bom(B, X, secs): quantities per girder type (one girder × its lines) and the bridge totals */
   function bom(B, X, secs) {

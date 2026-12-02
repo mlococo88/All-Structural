@@ -35,7 +35,7 @@ function summaryOf(P) {
   return { types, ov: S.overall(P, types) };
 }
 let two = null; const getTwo = () => { if (!two) { const P = M.newProject(), list = listOf(P), A = RB.allModel(P, list), doc = SR.build(A); two = { P, list, A, doc, txt: SR.text(doc) }; } return two; };
-let one = null; const getOne = () => { if (!one) { const P = M.defaultProject(), B = W.SBDReportData.compute(P, 0), Md = RB.model(B, { detail: 'gov' }), doc = SR.build(Md); one = { P, B, Md, doc, txt: SR.text(doc) }; } return one; };
+let one = null; const getOne = () => { if (!one) { const P = M.defaultProject(); delete P.deckDesign; delete P.deck.longBars; const B = W.SBDReportData.compute(P, 0), Md = RB.model(B, { detail: 'gov' }), doc = SR.build(Md); one = { P, B, Md, doc, txt: SR.text(doc) }; } return one; };
 
 test('EXA: every-girder report = Executive summary, summary of every girder, governing checks of each girder, bill of materials; every link resolves', () => {
   const { A, doc } = getTwo();

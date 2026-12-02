@@ -122,7 +122,7 @@
      app's analysis (every project saved before: no P.demands): o unchanged. */
   function withDemands(P, T, o) {
     const DM = window.PSBDemands, x = DM && T ? DM.external(P, T) : null;
-    if (x) o.external = x;
+    if (x) { o.external = x; if (o.ridotSW && window.PSBRidotSW) window.PSBRidotSW.revert(o); if (o.nl1 && o.nl1.rsw) { if (o.nl1.base) o.nl1 = o.nl1.base; else delete o.nl1; } }   // NL1: not worked: the plain roadway   // RSW: imported demands: the two cases not worked
     return o;
   }
   /* cellInputs(P, k, g): the engine inputs of girder type k (engine/bridge.js) on girder line g of its span: the type's inputs (the base
@@ -185,9 +185,18 @@
     // LL-O (§4, only with a distribution option of the Cross-section tab on: P.xs.lldf.skewV 'ext' or extMin true, engine/lldf-opt.js): the
     // options and, for an exterior line, the largest interior girder spacing; both off (every project saved before): no inputs.lldf
     const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;
+    // NL1 (§4, 2026-12-01): a roadway that gives one design lane (engine/rigid.js nl1Of): inputs.nl1; any other bridge: nothing added
+    const n1 = window.PSBRigid && window.PSBRigid.nl1Of ? window.PSBRigid.nl1Of(P, d.g, o, deOf) : null; if (n1) o.nl1 = n1;
     // LV-3 (§4, only with three girders or a spacing above 16 ft, engine/lldf-lever.js): the bridge's bays, overhangs and traffic faces for
     // the lever rule; any other girder (every in-range bridge): no inputs.lever (inputs as before)
     const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;
+    // RSW (§4, 2026-12-01; engine/ridotsw.js): owner RIDOT with a mountable sidewalk wider than its deck edge face, on an exterior line or a
+    // line with a pedestrian load: the two live-load cases of RIDOT BDM 3.4.1.1.1 (inputs.ridotSW) and the inputs of case 1 (d_e,1, N_L,1 from
+    // its roadway); every other girder (and every other owner): nothing added, the inputs as before
+    const sw = window.PSBRidotSW ? window.PSBRidotSW.forInputs(P, d.g, o) : null; if (sw) { o.ridotSW = sw; window.PSBRidotSW.apply(o); }
+    // NL1 with RSW (2026-12-02): the two cases define the roadways: inputs.nl1 = { rsw } when either case gives one lane (each engine call
+    // then reads its own loads.NL, engine/rigid.js oneLaneOn); neither: no inputs.nl1. base: the plain-roadway value, for revert()
+    if (sw && !sw.na) { const base = o.nl1 || null; if (sw.NL1 === 1 || sw.NL2 === 1 || base) o.nl1 = { rsw: true, NL: [sw.NL1, sw.NL2], w: [sw.w1, sw.w2], base }; else delete o.nl1; }
     return o;
   }
   /* driven(P): the bridge values of the design, for display: [{ key, label, value, unit, where }] (where = the input tab that holds them) */
@@ -199,7 +208,7 @@
       { key: 'nGirders', label: 'Number of girders', value: i.nGirders, d: 0, unit: '', where: 'xsec' },
       { key: 'loads.pos', label: 'Position', value: i.loads.pos, unit: '', where: 'gird' },
       { key: 'deck.oh', label: `Deck overhang (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'}), girder ℄ to deck edge`, value: i.deck.oh, unit: 'ft', where: 'xsec' },
-      ...(deOf(P, d.g) != null ? [{ key: 'loads.de', label: `d_e: exterior web to the barrier face (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'} overhang − traffic face)`, value: i.loads.de, d: 3, unit: 'ft', where: 'xsec' }] : []),
+      ...(deOf(P, d.g) != null ? [{ key: 'loads.de', label: `d_e: exterior web to the barrier face (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'} overhang − traffic face)${i.ridotSW && !i.ridotSW.na ? '; case 1 of RIDOT BDM 3.4.1.1.1 (Loads & LLDF tab)' : ''}`, value: i.loads.de, d: 3, unit: 'ft', where: 'xsec' }] : []),
       { key: 'loads.skew', label: `Skew θ (supports of span ${d.s}: the larger)`, value: i.loads.skew, d: 1, unit: 'deg', where: 'layout' },
       { key: 'cont.on', label: 'Made continuous for composite loads', value: i.cont.on ? 'yes' : 'no', unit: '', where: 'layout' }
     ];

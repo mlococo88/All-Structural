@@ -76,6 +76,10 @@ export function cases(SECTIONS, boxJest, rectJ) {
   return C;
 }
 
+// LLWD (2026-12-01, display only): the K_g stiffness-term substitution and the t_s variable print t_s as entered (was rounded to an
+// integer: 8.5 showed 9). Both sides are compared with t_s written as the case's value, so every other character is still compared.
+const normTs = (steps, ts) => JSON.parse(JSON.stringify(steps, (k, v) => typeof v === 'string' && k === 'tex' ? v.replace(/(12\\times[\d.,{}]+\\times)[\d.]+(\^3)/g, `$1${ts}$2`) : v)
+  .replace(/"s":"t_s","d":"slab thickness","v":"[\d.]+"/g, `"s":"t_s","d":"slab thickness","v":"${ts}"`));
 function runAll(ctx, C) {
   const E = ctx.__E, out = [];
   for (const c of C) {
@@ -84,9 +88,11 @@ function runAll(ctx, C) {
     const o = { name: c.name };
     try {
       const R = E.computeBridge(p); o.R = R;
+      // LLWD (2026-12-01, I7): two warnings added on purpose (the skew shear correction's S and d ranges, Table 4.6.2.2.3c-1); left out on both sides
+      if (R.warnings) R.warnings = R.warnings.filter(w => !/of the skew shear correction for (spread boxes|adjacent boxes)/.test(w.msg));
       o.lever = R.members.map(m => E.leverAll(p, R.geo, m.j)); o.multi = R.members.map(m => E.leverMulti(p, R.geo, m.j));
       o.rig = ['L', 'R'].map(s => E.rigidMethod(p, R.geo, s));
-      o.steps = R.members.map(m => E.memberSteps(p, R.geo, R.Kg, R.skew, m));
+      o.steps = normTs(R.members.map(m => E.memberSteps(p, R.geo, R.Kg, R.skew, m)), p.ts);
     } catch (e) { o.err = String(e && e.message); o.inErr = E.inputErrors(p); }
     o.designL = ['s0', 'p0', 's1', 'p1'].map(r => E.designL(p.spans, r));
     out.push(o);
