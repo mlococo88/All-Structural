@@ -21,7 +21,7 @@ let W0 = null; const ctx = () => W0 || (W0 = loadShared(...FILES));
 
 // a made-up simple span: 120 ft, 5 girders at 9.5 ft, one plate girder on every line, both supports skewed 30°
 const SEC = { D: 54, tw: 0.5, topB: 16, topT: 1, botB: 18, botT: 1.5 };
-const BUILTIN_LLD = [0.5197, 0.7114, 0.5197], STEPPED_LLD = [0.53606, 0.780437, 0.537066];   // BEFF-2 (2026-11-30): Δ_LL of the built-in project and of the stepped-plates project (tests below; before: 0.5118 / 0.7005 / 0.5118 and 0.532611 / 0.776007 / 0.533607)
+const BUILTIN_LLD = [0.5197, 0.7114, 0.5197], STEPPED_LLD = [0.515256, 0.752547, 0.517091];   // stepped: #1755 (SBPR, G5 on GE's plates) with #1731 (BEFF-2, G5's own 96 in = GE's on G1), merged 2026-12-01; #1731 alone gave [0.53606, 0.780437, 0.537066];   // BEFF-2 (2026-11-30): Δ_LL of the built-in project and of the stepped-plates project (tests below; before: 0.5118 / 0.7005 / 0.5118 and 0.532611 / 0.776007 / 0.533607)
 function simple(M, skew) {
   const P = J(M.defaultProject()); P.spans = { lengths: [120], continuity: 'simple' };
   // beffOv: true (BEFF-2, 2026-11-30): the one plate girder's 114 in on every line, G1 and G5 too (they have no girder type and would take
@@ -159,21 +159,23 @@ test('N4 unequal exterior / interior girders: both deflect equally on I_avg = Σ
 });
 
 test('N4 stepped plates and continuous spans: the average stiffness per station; the plate girder rule of the Drawings; lines of the Deflection tab equal', () => {
-  const W = ctx(), M = W.SBDModel, AN = W.SBDAnalysis, P = J(M.defaultProject());
+  const W = ctx(), M = W.SBDModel, AN = W.SBDAnalysis, P = J(M.defaultProject()); delete P.deckDesign; delete P.deck.longBars;   // SBLB (2026-12-01): the built-in project as saved before (its deck reinforcement the former template's 6.60 / 3.20 in^2 per girder), so the pinned values stay those of before
   const e = J(P.girders[0]); e.id = 'GE'; e.label = 'GE'; e.position = 'exterior'; e.beff = 96; e.line = 0; e.segments.forEach(s => { s.botT += 0.5; });
   e.segments = [{ ...e.segments[0], x1: 70 }, { ...e.segments[0], x0: 70, x1: 88, botB: 20 }, ...e.segments.slice(1)]; P.girders.push(e); P.analysis.crack = '15';
-  const nb = 5; for (let j = 0; j < nb; j++) assert.equal(AN.plateOfLine(P, j, nb), W.SBDDrawings ? W.SBDDrawings.plateGirderOf(P, j, nb) : (j === 0 ? 1 : 0), `line ${j + 1}`);
+  // SBPR (2026-11-30, engineer decision A): an unassigned exterior line takes the first EXTERIOR plate girder, also one with a set line:
+  // G5 now takes GE (was G1, the first plate girder, because GE has a set line). One rule: plateOfLine = plateGirderOf = the hand-offs' lines().
+  const nb = 5, LN = W.SBDHandoffs ? W.SBDHandoffs.lines(P) : null;
+  for (let j = 0; j < nb; j++) { assert.equal(AN.plateOfLine(P, j, nb), j === 0 || j === nb - 1 ? 1 : 0, `line ${j + 1}`); if (W.SBDDrawings) assert.equal(W.SBDDrawings.plateGirderOf(P, j, nb), AN.plateOfLine(P, j, nb), `Drawings line ${j + 1}`);
+    if (LN) assert.equal(LN[j].own ? LN[j].gi : LN[j].src, AN.plateOfLine(P, j, nb), `hand-off line ${j + 1}`); }
   const R0 = AN.analyzeGirder(P, 0), R1 = AN.analyzeGirder(P, 1);
-  // BEFF-2 (engineer's decision 2026-11-30): G5 has no girder type; it takes G1's plates (plateOfLine) and its own b_eff, 96 in (G1 on its line G2: 114 in)
-  assert.equal(js(R0.bEI.types.map(t => [t.gi, t.lines])), js([[1, [0]], [0, [1, 2, 3]], [0, [4]]]));
-  // the averaged stiffness intervals: every cut of both girders, I_avg = (1 × I_GE + 3 × I_G1 + 1 × I_G1 at 96 in) / 5 at the interval's middle
+  assert.equal(js(R0.bEI.types.map(t => [t.gi, t.lines])), js([[1, [0, 4]], [0, [1, 2, 3]]]));   // SBPR: was [[1, [0]], [0, [1, 2, 3, 4]]]
+  // the averaged stiffness intervals: every cut of both girders, I_avg = (2 × I_GE + 3 × I_G1) / 5 at the interval's middle (SBPR: was 1 × I_GE + 4 × I_G1)
   const IAt = (sb, x) => sb.find(r => x >= r[0] && x <= r[1])[2];
   assert.ok(R0.bEI.sb.some(r => Math.abs(r[0] - 70) < 1e-9), 'the exterior girder\'s plate change at 70 ft is a cut');
-  const P96 = J(P); P96.girders[0].beffOv = true; P96.girders[0].beff = 96; const S96 = AN.analyzeGirder(P96, 0).sb.cn;   // G1's plates at 96 in (the same cracked zones)
-  R0.bEI.sb.forEach(r => { const xm = (r[0] + r[1]) / 2; near(r[2], (IAt(R1.sb.cn, xm) + 3 * IAt(R0.sb.cn, xm) + IAt(S96, xm)) / 5, 1e-13, `I_avg at ${xm}`); });
+  R0.bEI.sb.forEach(r => { const xm = (r[0] + r[1]) / 2; near(r[2], (2 * IAt(R1.sb.cn, xm) + 3 * IAt(R0.sb.cn, xm)) / 5, 1e-13, `I_avg at ${xm}`); });
   assert.equal(js(R0.bEI.sb), js(R1.bEI.sb), 'one bridge stiffness for both girders (same cracked zones here)');
   R0.lld.forEach((q, k) => near(R1.lld[k].d, q.d, 1e-9, `span ${k + 1}: both girders the same deflection`));
-  assert.equal(js(R0.lld.map(q => +q.d.toFixed(6))), js(STEPPED_LLD), 'Δ_LL on the bridge stiffness (BEFF-2; before: [0.532611, 0.776007, 0.533607], G5 at 114 in)');
+  assert.equal(js(R0.lld.map(q => +q.d.toFixed(6))), js(STEPPED_LLD), 'Δ_LL on the bridge stiffness');   // SBPR (2026-11-30): was [0.532611, 0.776007, 0.533607] (G5 on G1's plates)
   if (W.SBDDeflectionUI) { const d = [...Array(nb)].map((_, j) => W.SBDDeflectionUI.lineRun(P, j).R.lld[1].d); d.forEach(v => near(v, d[0], 1e-9, 'every girder line of the Deflection tab')); }
 });
 

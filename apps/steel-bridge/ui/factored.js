@@ -15,8 +15,8 @@
    engine/flexure.js envelopeStrI (the app's Strength I combination of one set of effects), and Service II 1.0 + γ_SII LL+IM; beside them the
    R_u the bearing stiffeners check (BS2–BS4, ui/shear.js build).
    API: compute(P, gi, R, have) -> F (have: { flex, shear, cn } results already built from this project's analysis, else built here; the
-   builds share the analysis cache of report/data.js); VIEWS; card(F, o) (HTML of the Analysis tab card; o = { view, chart, wk }); report(F, k)
-   (the Report items; k = { chart, note, tbl, steps, N, f }). Units: x ft, M kip-ft, V and R kip. */
+   builds share the analysis cache of report/data.js); VIEWS; card(F, o) (HTML of the Analysis tab card; o = { view, chart, wk, incl }); report(F, k)
+   (the Report items; k = { chart, note, tbl, steps, N, f, incl }; incl(key): INCL, 2026-12-01, the "Includes:" line of each chart and table). Units: x ft, M kip-ft, V and R kip. */
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -76,6 +76,7 @@
   /* ---------- the Analysis tab card ---------- */
   function card(F, o) {
     const chart = o.chart, view = VIEWS.some(v => v[0] === o.view) ? o.view : 'strI', T = texts(F), sup = F.R ? F.R.sup : [];
+    const IN = k => (o.incl ? o.incl(k) : '');   // INCL (2026-12-01): the "Includes:" line under each chart's title (ui/analysis.js incl)
     const L = (tab, t) => `<a href="#" data-gotab="${tab}">${t}</a>`;
     const mk = (xs, ys, i, t, c) => (i >= 0 ? { x: xs[i], y: ys[i], t: `${t} ${f(ys[i], 1)} at x = ${f(xs[i], 2)} ft`, c } : null);
     const work = (r, id, where) => { const s = stepOf(r, id); return s ? `<div class="note fd-work">Worked at x = ${f(r.x, 2)} ft: ${window.SharedSteps.line(s, true)} (${where}, ${esc(r.name)}, step ${esc(s.id)}).</div>` : ''; };
@@ -83,34 +84,34 @@
     let h = `<div class="fRow"><label for="an_fac">Combination</label><select id="an_fac">${VIEWS.map(([v, t]) => `<option value="${v}"${v === view ? ' selected' : ''}>${t}</option>`).join('')}</select><span class="unit">per girder, this project's analysis</span></div>`;
     if (view === 'strI') {
       if (F.M) { const M = F.M, iX = argMax(M.max), iN = argMin(M.min), iS = argMax(M.sv.map(Math.abs));
-        h += chart(M.x, [{ name: 'M_u max', y: M.max, c: '#DC2626' }, { name: 'M_u min', y: M.min, c: '#2563EB', dash: '4 3' }], { title: 'Strength I moment envelope, max and min (factored, per girder)', unit: 'kip-ft', sup, mark: [mk(M.x, M.max, iX, 'max', '#DC2626'), mk(M.x, M.min, iN, 'min', '#2563EB')].filter(Boolean) });
+        h += chart(M.x, [{ name: 'M_u max', y: M.max, c: '#DC2626' }, { name: 'M_u min', y: M.min, c: '#2563EB', dash: '4 3' }], { title: 'Strength I moment envelope, max and min (factored, per girder)', unit: 'kip-ft', sup, incl: IN('fac.strI'), mark: [mk(M.x, M.max, iX, 'max', '#DC2626'), mk(M.x, M.min, iN, 'min', '#2563EB')].filter(Boolean) });
         h += `<p class="note">${T.strI} Worked at every location: ${L('flex', 'Flexure tab')}.</p>${work(M.rows[iX], M.rows[iX] && M.rows[iX].pos ? 'fx.Mu' : 'fx.rev', 'Flexure tab')}${work(M.rows[iN], M.rows[iN] && M.rows[iN].pos ? 'fx.rev' : 'fx.Mu', 'Flexure tab')}`;
-        h += chart(M.x, [{ name: 'M_s Service II', y: M.sv, c: '#059669' }], { title: 'Service II moment (factored, per girder)', unit: 'kip-ft', sup, mark: [mk(M.x, M.sv, iS, 'largest', '#059669')].filter(Boolean) });
+        h += chart(M.x, [{ name: 'M_s Service II', y: M.sv, c: '#059669' }], { title: 'Service II moment (factored, per girder)', unit: 'kip-ft', sup, incl: IN('fac.sv'), mark: [mk(M.x, M.sv, iS, 'largest', '#059669')].filter(Boolean) });
         h += `<p class="note">${T.sv} Worked at every location: ${L('flex', 'Flexure tab')}.</p>${work(M.rows[iS], 'fx.Ms', 'Flexure tab')}`;
       } else h += na('flex');
       if (F.V) { const V = F.V, iV = argMax(V.Vck);
-        h += chart(V.x, [{ name: 'V_u checked (GS11)', y: V.Vck, c: '#DC2626' }, { name: 'V_u at the location', y: V.Vu, c: '#B45309', dash: '4 3' }], { title: 'Strength I shear (factored magnitude, per girder)', unit: 'kip', sup, mark: [mk(V.x, V.Vck, iV, 'largest', '#DC2626')].filter(Boolean) });
+        h += chart(V.x, [{ name: 'V_u checked (GS11)', y: V.Vck, c: '#DC2626' }, { name: 'V_u at the location', y: V.Vu, c: '#B45309', dash: '4 3' }], { title: 'Strength I shear (factored magnitude, per girder)', unit: 'kip', sup, incl: IN('fac.V'), mark: [mk(V.x, V.Vck, iV, 'largest', '#DC2626')].filter(Boolean) });
         h += `<p class="note">${T.V} Worked at every station: ${L('shear', 'Shear &amp; stiffeners tab')}.</p>${work(V.rows[iV], 'sh.Vu', 'Shear &amp; stiffeners tab')}`;
       } else h += na('shear');
     } else if (view === 'fatI') {
       if (F.M) { const M = F.M, iP = argMax(M.fP), iN = argMin(M.fN);
-        h += chart(M.x, [{ name: 'γM_FAT+', y: M.fP, c: '#7C3AED' }, { name: 'γM_FAT−', y: M.fN, c: '#7C3AED', dash: '4 3' }], { title: 'Fatigue I moment (factored, per girder; the range is the distance between the lines)', unit: 'kip-ft', sup, mark: [mk(M.x, M.fP, iP, 'max', '#7C3AED'), mk(M.x, M.fN, iN, 'min', '#7C3AED')].filter(Boolean) });
+        h += chart(M.x, [{ name: 'γM_FAT+', y: M.fP, c: '#7C3AED' }, { name: 'γM_FAT−', y: M.fN, c: '#7C3AED', dash: '4 3' }], { title: 'Fatigue I moment (factored, per girder; the range is the distance between the lines)', unit: 'kip-ft', sup, incl: IN('fac.fatM'), mark: [mk(M.x, M.fP, iP, 'max', '#7C3AED'), mk(M.x, M.fN, iN, 'min', '#7C3AED')].filter(Boolean) });
         const dR = M.fP.map((v, i) => v - M.fN[i]), iR = argMax(dR);
         h += `<p class="note">Largest factored moment range γ(M<sup>+</sup> − M<sup>−</sup>) = ${f(M.fP[iR], 1)} − (${f(M.fN[iR], 1)}) = <b>${f(dR[iR], 1)} kip-ft</b> at x = ${f(M.x[iR], 2)} ft. ${T.fat} Worked at every location: ${L('flex', 'Flexure tab')} (GS17) and the details on the ${L('fat', 'Fatigue &amp; studs tab')}.</p>`;
       } else h += na('flex');
       if (F.V) { const V = F.V, iF = argMax(V.Vf);
-        h += chart(V.x, [{ name: 'γV_FAT (magnitude)', y: V.Vf, c: '#7C3AED' }, { name: 'V_u special fatigue (GS18)', y: V.VuF, c: '#0891B2', dash: '4 3' }], { title: 'Fatigue I shear (factored, per girder)', unit: 'kip', sup, mark: [mk(V.x, V.Vf, iF, 'largest', '#7C3AED')].filter(Boolean) });
+        h += chart(V.x, [{ name: 'γV_FAT (magnitude)', y: V.Vf, c: '#7C3AED' }, { name: 'V_u special fatigue (GS18)', y: V.VuF, c: '#0891B2', dash: '4 3' }], { title: 'Fatigue I shear (factored, per girder)', unit: 'kip', sup, incl: IN('fac.fatV'), mark: [mk(V.x, V.Vf, iF, 'largest', '#7C3AED')].filter(Boolean) });
         h += `<p class="note">Worked at every station: ${L('shear', 'Shear &amp; stiffeners tab')} (step sh.VuF).</p>${work(V.rows[argMax(V.VuF)], 'sh.VuF', 'Shear &amp; stiffeners tab')}`;
       } else h += na('shear');
     } else {
       if (F.C) { const C = F.C, iX = argMax(C.max), iN = argMin(C.min), iV = argMax(C.V);
-        h += chart(C.x, [{ name: 'M_c max', y: C.max, c: '#B45309' }, { name: 'M_c min', y: C.min, c: '#1E3A5F', dash: '4 3' }], { title: 'Deck placement moment (factored, steel section, per girder)', unit: 'kip-ft', sup, mark: [mk(C.x, C.max, iX, 'max', '#B45309'), mk(C.x, C.min, iN, 'min', '#1E3A5F')].filter(Boolean) });
-        h += chart(C.x, [{ name: 'V_u deck placement (GS16)', y: C.V, c: '#B45309' }], { title: 'Deck placement shear (factored magnitude, per girder)', unit: 'kip', sup, mark: [mk(C.x, C.V, iV, 'largest', '#B45309')].filter(Boolean) });
+        h += chart(C.x, [{ name: 'M_c max', y: C.max, c: '#B45309' }, { name: 'M_c min', y: C.min, c: '#1E3A5F', dash: '4 3' }], { title: 'Deck placement moment (factored, steel section, per girder)', unit: 'kip-ft', sup, incl: IN('fac.cn'), mark: [mk(C.x, C.max, iX, 'max', '#B45309'), mk(C.x, C.min, iN, 'min', '#1E3A5F')].filter(Boolean) });
+        h += chart(C.x, [{ name: 'V_u deck placement (GS16)', y: C.V, c: '#B45309' }], { title: 'Deck placement shear (factored magnitude, per girder)', unit: 'kip', sup, incl: IN('fac.cn'), mark: [mk(C.x, C.V, iV, 'largest', '#B45309')].filter(Boolean) });
         h += `<p class="note">${T.cn} Worked at every location: ${L('cn', 'Constructibility tab')}.</p>${work(C.rows[iX], 'cn.Mc', 'Constructibility tab')}`;
       } else h += na('cn');
     }
     h += `<p class="note">Every value above is a check demand at the check module's own locations (every analysis station; ±0.01 ft at supports and plate changes; 0.01 ft inside the ends), read from that module, not combined again here. The load combinations used: Report, Basis of design, "Load combinations used". Not plotted: Strength III, IV and V and Service I are not used by the girder checks (Strength III and V: the cross-frame wind cases, ${L('cf', 'Cross-frames tab')}; Service I: the live-load deflection, LL+IM alone, ${L('defl', 'Deflection tab')}).</p>`;
-    if (F.Rx) h += rxHtml(F, L);
+    if (F.Rx) h += IN('fac.R') + rxHtml(F, L);
     return h;
   }
   function rxHtml(F, L) {
@@ -123,30 +124,31 @@
   /* ---------- the Report items (report/builders.js an()) ---------- */
   function report(F, k) {
     const { chart, note, tbl, steps, N } = k, T = texts(F), sup = F.R ? F.R.sup : [], items = [];
+    const cap = key => { const c = k.incl ? k.incl(key) : null; if (c) items.push(c); };   // INCL (2026-12-01): the "Includes:" line before each figure and table
     const plain = h => String(h || '').replace(/<sub>(.*?)<\/sub>/g, (m, a) => `$_{${a.replace(/<[^>]+>/g, '')}}$`).replace(/<sup>(.*?)<\/sup>/g, (m, a) => `$^{${a.replace(/<[^>]+>/g, '')}}$`).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
     const one = (sc, r, id) => { const s = stepOf(r, id); return s ? { sc, s, r } : null; };
     const W = [];
     if (F.M) { const M = F.M, iX = argMax(M.max), iN = argMin(M.min), iS = argMax(M.sv.map(Math.abs)), rX = M.rows[iX], rN = M.rows[iN], rS = M.rows[iS];
       const a = one('anf.mx', rX, rX && rX.pos ? 'fx.Mu' : 'fx.rev'), b = one('anf.mn', rN, rN && rN.pos ? 'fx.rev' : 'fx.Mu'), c = one('anf.sv', rS, 'fx.Ms'); [a, b, c].forEach(q => q && W.push(q));
-      items.push({ type: 'figure', svg: chart(M.x, [{ name: 'Mu max', y: M.max, c: '#DC2626' }, { name: 'Mu min', y: M.min, c: '#2563EB', dash: '4 3' }], { title: 'Strength I moment envelope', unit: 'kip-ft', sup, mark: [iX >= 0 ? { x: M.x[iX], y: M.max[iX], t: `max ${f(M.max[iX], 1)}` } : null, iN >= 0 ? { x: M.x[iN], y: M.min[iN], t: `min ${f(M.min[iN], 1)}` } : null].filter(Boolean) }), caption: 'Strength I moment envelope $M_{u}$ max and min, factored, per girder; kip-ft' });
+      cap('fac.strI'); items.push({ type: 'figure', svg: chart(M.x, [{ name: 'Mu max', y: M.max, c: '#DC2626' }, { name: 'Mu min', y: M.min, c: '#2563EB', dash: '4 3' }], { title: 'Strength I moment envelope', unit: 'kip-ft', sup, mark: [iX >= 0 ? { x: M.x[iX], y: M.max[iX], t: `max ${f(M.max[iX], 1)}` } : null, iN >= 0 ? { x: M.x[iN], y: M.min[iN], t: `min ${f(M.min[iN], 1)}` } : null].filter(Boolean) }), caption: 'Strength I moment envelope $M_{u}$ max and min, factored, per girder; kip-ft' });
       items.push(note(`${plain(T.strI)} Largest ${f(M.max[iX], 1)} kip-ft at x = ${f(M.x[iX], 2)} ft${a ? ` [[${a.sc}/${a.s.id}]]` : ''}; smallest ${f(M.min[iN], 1)} kip-ft at x = ${f(M.x[iN], 2)} ft${b ? ` [[${b.sc}/${b.s.id}]]` : ''}. Every location: Flexure section, as on the [[tab:flex|Flexure tab]].`));
-      items.push({ type: 'figure', svg: chart(M.x, [{ name: 'Ms', y: M.sv, c: '#059669' }], { title: 'Service II moment', unit: 'kip-ft', sup, mark: iS >= 0 ? [{ x: M.x[iS], y: M.sv[iS], t: `${f(M.sv[iS], 1)}` }] : [] }), caption: 'Service II moment $M_{s}$, factored, per girder; kip-ft' });
+      cap('fac.sv'); items.push({ type: 'figure', svg: chart(M.x, [{ name: 'Ms', y: M.sv, c: '#059669' }], { title: 'Service II moment', unit: 'kip-ft', sup, mark: iS >= 0 ? [{ x: M.x[iS], y: M.sv[iS], t: `${f(M.sv[iS], 1)}` }] : [] }), caption: 'Service II moment $M_{s}$, factored, per girder; kip-ft' });
       items.push(note(`${plain(T.sv)} Largest $|M_{s}|$ ${f(M.sv[iS], 1)} kip-ft at x = ${f(M.x[iS], 2)} ft${c ? ` [[${c.sc}/${c.s.id}]]` : ''}.`));
       const iP = argMax(M.fP), iQ = argMin(M.fN), dR = M.fP.map((v, i) => v - M.fN[i]), iR = argMax(dR);
-      items.push({ type: 'figure', svg: chart(M.x, [{ name: 'γMfat+', y: M.fP, c: '#7C3AED' }, { name: 'γMfat−', y: M.fN, c: '#7C3AED', dash: '4 3' }], { title: 'Fatigue I moment', unit: 'kip-ft', sup, mark: [iP >= 0 ? { x: M.x[iP], y: M.fP[iP], t: f(M.fP[iP], 1) } : null, iQ >= 0 ? { x: M.x[iQ], y: M.fN[iQ], t: f(M.fN[iQ], 1) } : null].filter(Boolean) }), caption: 'Fatigue I moment $\\gamma M_{FAT}$, factored, per girder; kip-ft' });
+      cap('fac.fatM'); items.push({ type: 'figure', svg: chart(M.x, [{ name: 'γMfat+', y: M.fP, c: '#7C3AED' }, { name: 'γMfat−', y: M.fN, c: '#7C3AED', dash: '4 3' }], { title: 'Fatigue I moment', unit: 'kip-ft', sup, mark: [iP >= 0 ? { x: M.x[iP], y: M.fP[iP], t: f(M.fP[iP], 1) } : null, iQ >= 0 ? { x: M.x[iQ], y: M.fN[iQ], t: f(M.fN[iQ], 1) } : null].filter(Boolean) }), caption: 'Fatigue I moment $\\gamma M_{FAT}$, factored, per girder; kip-ft' });
       items.push(note(`${plain(T.fat)} Largest range γ(M+ − M−) = ${f(M.fP[iR], 1)} − (${f(M.fN[iR], 1)}) = ${f(dR[iR], 1)} kip-ft at x = ${f(M.x[iR], 2)} ft.`));
     } else items.push(note(`Factored moments not available: ${F.err.flex || 'not calculated'}.`, true));
     if (F.V) { const V = F.V, iV = argMax(V.Vck), d = one('anf.v', V.rows[iV], 'sh.Vu'); if (d) W.push(d);
-      items.push({ type: 'figure', svg: chart(V.x, [{ name: 'Vu checked (GS11)', y: V.Vck, c: '#DC2626' }, { name: 'Vu at the location', y: V.Vu, c: '#B45309', dash: '4 3' }, { name: 'γVfat', y: V.Vf, c: '#7C3AED', dash: '2 2' }], { title: 'Strength I and Fatigue I shear', unit: 'kip', sup, mark: iV >= 0 ? [{ x: V.x[iV], y: V.Vck[iV], t: f(V.Vck[iV], 1) }] : [] }), caption: 'Strength I shear $V_{u}$ and Fatigue I shear $\\gamma V_{FAT}$, factored magnitudes, per girder; kip' });
+      cap('fac.V'); cap('fac.fatV'); items.push({ type: 'figure', svg: chart(V.x, [{ name: 'Vu checked (GS11)', y: V.Vck, c: '#DC2626' }, { name: 'Vu at the location', y: V.Vu, c: '#B45309', dash: '4 3' }, { name: 'γVfat', y: V.Vf, c: '#7C3AED', dash: '2 2' }], { title: 'Strength I and Fatigue I shear', unit: 'kip', sup, mark: iV >= 0 ? [{ x: V.x[iV], y: V.Vck[iV], t: f(V.Vck[iV], 1) }] : [] }), caption: 'Strength I shear $V_{u}$ and Fatigue I shear $\\gamma V_{FAT}$, factored magnitudes, per girder; kip' });
       items.push(note(`${plain(T.V)} Largest ${f(V.Vck[iV], 1)} kip at x = ${f(V.x[iV], 2)} ft${d ? ` [[${d.sc}/${d.s.id}]]` : ''}. Every station: Shear & stiffeners section, as on the [[tab:shear|Shear & stiffeners tab]].`));
     } else items.push(note(`Factored shears not available: ${F.err.shear || 'not calculated'}.`, true));
     if (F.C) { const C = F.C, iX = argMax(C.max), iN = argMin(C.min), e = one('anf.c', C.rows[iX], 'cn.Mc'); if (e) W.push(e);
-      items.push({ type: 'figure', svg: chart(C.x, [{ name: 'Mc max', y: C.max, c: '#B45309' }, { name: 'Mc min', y: C.min, c: '#1E3A5F', dash: '4 3' }], { title: 'Deck placement moment', unit: 'kip-ft', sup, mark: [iX >= 0 ? { x: C.x[iX], y: C.max[iX], t: f(C.max[iX], 1) } : null, iN >= 0 ? { x: C.x[iN], y: C.min[iN], t: f(C.min[iN], 1) } : null].filter(Boolean) }), caption: 'Deck placement (constructibility) moment $M_{c}$, factored, steel section, per girder; kip-ft' });
+      cap('fac.cn'); items.push({ type: 'figure', svg: chart(C.x, [{ name: 'Mc max', y: C.max, c: '#B45309' }, { name: 'Mc min', y: C.min, c: '#1E3A5F', dash: '4 3' }], { title: 'Deck placement moment', unit: 'kip-ft', sup, mark: [iX >= 0 ? { x: C.x[iX], y: C.max[iX], t: f(C.max[iX], 1) } : null, iN >= 0 ? { x: C.x[iN], y: C.min[iN], t: f(C.min[iN], 1) } : null].filter(Boolean) }), caption: 'Deck placement (constructibility) moment $M_{c}$, factored, steel section, per girder; kip-ft' });
       items.push(note(`${plain(T.cn)} Largest ${f(C.max[iX], 1)} kip-ft at x = ${f(C.x[iX], 2)} ft${e ? ` [[${e.sc}/${e.s.id}]]` : ''}. Every location: Constructibility section, as on the [[tab:cn|Constructibility tab]].`));
     } else items.push(note(`Deck placement moments not available: ${F.err.cn || 'not calculated'}.`, true));
     items.push(note('Every factored value above is a check demand at the check module\'s own locations (every analysis station; ±0.01 ft at supports and plate changes), read from that module. The factors: Basis of design, "Load combinations used". Strength III, IV, V and Service I are not used by the girder checks (Strength III and V: the cross-frame wind cases; Service I: the live-load deflection).'));
     if (F.Rx) { const G = F.M.G, anyBS = F.Rx.some(q => q.Ru != null);
-      items.push(tbl(['Support', 'Strength I max', 'Strength I min', 'Service II max', 'Service II min', ...(anyBS ? ['$R_{u}$, bearing stiffeners'] : [])], F.Rx.map(q => [`${q.name} (x = ${f(q.x, 1)} ft)`, N(q.max, 2), N(q.min, 2), N(q.svMax, 2), N(q.svMin, 2), ...(anyBS ? [q.Ru != null ? N(q.Ru, 2) : '—'] : [])]), { caption: 'Factored reactions, kip (up +)' }));
+      cap('fac.R'); items.push(tbl(['Support', 'Strength I max', 'Strength I min', 'Service II max', 'Service II min', ...(anyBS ? ['$R_{u}$, bearing stiffeners'] : [])], F.Rx.map(q => [`${q.name} (x = ${f(q.x, 1)} ft)`, N(q.max, 2), N(q.min, 2), N(q.svMax, 2), N(q.svMin, 2), ...(anyBS ? [q.Ru != null ? N(q.Ru, 2) : '—'] : [])]), { caption: 'Factored reactions, kip (up +)' }));
       items.push(note(`Derived from the unfactored reactions of the subsection "Reactions (unfactored, kip)" of this section and the same factors: Strength I by the app's Strength I combination (engine/flexure.js envelopeStrI: DC1 + DC2 with $\\gamma_{p,DC}$ ${gm3(G.dc)} / ${gm3(G.dcMin)} by the sign of their sum, DW ${gm3(G.dw)} / ${gm3(G.dwMin)}, $\\gamma_{LL}$ ${gm3(G.ll)}; ${ED} Tables 3.4.1-1, 3.4.1-2); Service II $R_{DC1}$ + $R_{DC2}$ + $R_{DW}$ + ${gm3(G.sll)}$R_{LL+IM}$. No check takes these combined reactions except the bearing stiffeners${anyBS ? ' (their $R_{u}$, every component with its maximum factor, is worked in the Shear & stiffeners section)' : ''}.`));
     }
     W.forEach(q => items.push(steps(q.sc, [q.s], { title: `Worked at x = ${f(q.r.x, 2)} ft (${q.r.name})` })));

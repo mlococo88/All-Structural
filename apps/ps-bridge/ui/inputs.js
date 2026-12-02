@@ -42,20 +42,36 @@
   }
   /* rowModelNote(b): PS-33 (2026-11-14, decision pending engineer review): for a box beam or a deck slab, the row model's limit stated where the
      rows are entered: the CTDOT standard patterns' gapped rows (slab strands between the voids) and web columns (box webs) are entered as the
-     nearest contiguous rows; the results use only each row's height and count. Per-row strand positions are a later PR (plan). */
+     nearest contiguous rows; the results use only each row's height and count. 4b (2026-12-01): a box beam or a voided slab enters them
+     with the row's Placement (rowPosOpts, engine/rowpos.js); the note says so. */
   function rowModelNote(b) {
     const SC = window.PSBSections, rn = SC && SC.rowNote && b ? SC.rowNote(b.girder) : '';
     if (rn) return `</p><p class="note" id="mdRowNote">${rn}`;   // PS-41: a MassDOT section: its row heights (and the 48 in box flag)
     const G = typeof GIRDERS !== 'undefined' && b ? GIRDERS[b.girder] : null; if (!G || !(G.box || G.deck)) return '';
-    return ` ${G.box ? 'Box beam' : 'Deck slab'}: the standard strand patterns (CTDOT BDM plates ${G.box ? '5.2.2 / 5.2.3' : '5.1.3–5.1.6'}) have ${G.box ? 'strands in vertical columns in the webs' : 'rows with strands only between and outside the voids'}; enter them as the nearest contiguous rows (same height and count). The results use only each row's height y and count n (the strand centroid and area); the drawn positions are used for the fit check and the graphics only.`;
+    return ` ${G.box ? 'Box beam' : 'Deck slab'}: the standard strand patterns (CTDOT BDM plates ${G.box ? '5.2.2 / 5.2.3' : '5.1.3–5.1.6'}) have ${G.box ? 'strands in vertical columns in the webs' : 'rows with strands only between and outside the voids'}${G.box || +G.voids > 0 ? `; enter such a row with its Placement (${G.box ? '"in the webs": one row per height, half the strands in each web; "between the voids"' : '"between the voids"'}: the strands on the 2 in grid where the voids leave room, the outermost first)` : '; enter them as the nearest contiguous rows (same height and count)'}. The results use only each row's height y and count n (the strand centroid and area); the drawn positions are used for the fit check and the graphics only.`;
+  }
+  /* rowPosOpts(P, rows): 4b (2026-12-01): the Placement choices of the straight strand rows (engine/rowpos.js), or null (no column): a box
+     beam (contiguous / between the voids / in the webs) or a voided slab (contiguous / between the voids); any other section only while a
+     row still has a placement (so that it can be set back to contiguous; the input check reports it) */
+  function rowPosOpts(P, rows) {
+    const raw = typeof GIRDERS !== 'undefined' && P && P.base ? GIRDERS[P.base.girder] : null;
+    const box = !!(raw && raw.box), voided = !!(raw && raw.deck && +raw.voids > 0), has = (rows || []).some(r => r && r.pos);
+    if (!box && !voided && !has) return null;
+    return [['', 'contiguous'], ['gaps', 'between the voids']].concat(box || (rows || []).some(r => r && r.pos === 'webs') ? [['webs', 'in the webs']] : []);
   }
   /* table(tp, P): a table input (strand rows, diaphragms, rating vehicles) */
   function table(tp, P) {
     const T = F().TABLES[tp], rows = get(P, tp) || [];
-    const head = T.cols.map(([, lab, u, , tip]) => `<th title="${esc(tip)}">${esc(lab)}${u ? `<br><span class="unit">${esc(u)}</span>` : ''}</th>`).join('');
-    const body = rows.map((r, i) => `<tr><td>${i + 1}</td>${T.cols.map(([k, lab, , rule, tip]) => `<td><input type="${rule === 'text' ? 'text' : 'number'}" step="any" data-path="${tp}.${i}.${k}" data-kind="${rule === 'text' ? 'text' : 'num'}" value="${esc(r[k] == null ? '' : r[k])}" aria-label="${esc(`${T.title}, row ${i + 1}, ${lab}`)}" title="${esc(tip)}"${rule === 'text' ? ' style="width:110px;text-align:left"' : ''}></td>`).join('')}
+    // 4b (2026-12-01): the strand rows of a box beam or a voided slab get a Placement column (engine/rowpos.js): contiguous (no field),
+    // between and outside the voids ('gaps'), in the webs ('webs', box beams); a row with a placement keeps its column on any section
+    const rp = tp === 'base.rows' ? rowPosOpts(P, rows) : null;
+    // 4b follow-up (2026-12-01): the Placement column right after "y from soffit" (was the last column, off the right edge of the scroll)
+    const RPH = '<th title="Where the strands of the row are: contiguous and centred, between and outside the voids, or in the webs (box beams)">Placement</th>';
+    const head = T.cols.map(([k, lab, u, , tip]) => `<th title="${esc(tip)}">${esc(lab)}${u ? `<br><span class="unit">${esc(u)}</span>` : ''}</th>${rp && k === 'y' ? RPH : ''}`).join('');
+    const rpTd = (r, i) => !rp ? '' : `<td><select data-path="${tp}.${i}.pos" data-kind="rowpos" aria-label="${esc(`${T.title}, row ${i + 1}, placement`)}" title="Where the row's strands are drawn and fit-checked (the results use only y and n)">${rp.map(([v, t]) => `<option value="${v}"${(r.pos || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td>`;
+    const body = rows.map((r, i) => `<tr><td>${i + 1}</td>${T.cols.map(([k, lab, , rule, tip]) => `<td><input type="${rule === 'text' ? 'text' : 'number'}" step="any" data-path="${tp}.${i}.${k}" data-kind="${rule === 'text' ? 'text' : 'num'}" value="${esc(r[k] == null ? '' : r[k])}" aria-label="${esc(`${T.title}, row ${i + 1}, ${lab}`)}" title="${esc(tip)}"${rule === 'text' ? ' style="width:110px;text-align:left"' : ''}></td>${k === 'y' ? rpTd(r, i) : ''}`).join('')}
       <td style="white-space:nowrap">${tp === 'base.rows' && (+r.nd > 0 || +r.dbnd > 0) ? `<button type="button" data-act="clrdb" data-tbl="${tp}" data-i="${i}" title="Clear debonding on this row (n_d and the debonded length to 0)" aria-label="Clear debonding on row ${i + 1}">⌁✕</button> ` : ''}<button type="button" data-act="del" data-tbl="${tp}" data-i="${i}" title="Delete row ${i + 1}" aria-label="Delete row ${i + 1}"${tp === 'base.rows' && rows.length === 1 ? ' disabled' : ''}>✕</button></td></tr>`).join('');   // batch G5: the old app's "Clear debonding on this row" (O:6031)
-    return `<div class="tscroll"><table class="tbl" data-tbl="${tp}"><thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body || `<tr><td colspan="${T.cols.length + 2}" class="lft note">None.</td></tr>`}</tbody></table></div>
+    return `<div class="tscroll"><table class="tbl" data-tbl="${tp}"><thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body || `<tr><td colspan="${T.cols.length + 2 + (rp ? 1 : 0)}" class="lft note">None.</td></tr>`}</tbody></table></div>
       <button type="button" data-act="add" data-tbl="${tp}">Add row</button>`;
   }
   /* the design girder card (Girders & strands): the girder and span designed, and the values the bridge gives it */
@@ -135,7 +151,7 @@
   /* the Straight strand rows card (after the Girder shape card) */
   const rowsCard = P => card('rows', 'Straight strand rows', 'y from the soffit; debonding entered only (auto-design never adds it, PS-12)', table('base.rows', P)
     + `<p class="note">${(P.base.rows || []).reduce((a, r) => a + (+r.n || 0), 0)} straight strands + ${+P.base.harp.n || 0} draped = ${(P.base.rows || []).reduce((a, r) => a + (+r.n || 0), 0) + (+P.base.harp.n || 0)} strands. Debonding rules (5.9.4.3.3) are checked as warnings of the design.</p>`
-    + `<p class="note" id="rowsFitNote">Each row is drawn and checked as a contiguous group of strands on the 2 in grid, centred on the girder ℄. A strand centre must be inside the concrete, at least 2 in from its edges (PS-28) and at least 1.25 in from the face of a void (PS-39; 1.5 in before, PS-33).${rowModelNote(P.base)}</p>`);
+    + `<p class="note" id="rowsFitNote">Each row is drawn and checked as a contiguous group of strands on the 2 in grid, centred on the girder ℄ (a box beam's or a voided slab's row: at its Placement). A strand centre must be inside the concrete, at least 2 in from its edges (PS-28) and at least 1.25 in from the face of a void (PS-39; 1.5 in before, PS-33).${rowModelNote(P.base)}</p>`);
   /* cards(tab, P, R, only): the HTML of the tab's girder-design cards; only (optional, GSUB 2026-11-25: the sub-tabs of the Girders & strands
      tab, ui/girdsubs.js): a test of the card id ('design', 'shape', 'rows', 'draped', ...), the cards it passes only, each the same HTML */
   function cards(tab, P, R, only) {
@@ -182,6 +198,10 @@
         + (v === 'CTDOT' && P.spans.continuity === 'composite' ? ' CTDOT designs multi-span bridges as simple spans with a continuous deck (V2 5.12.1.1CT): continuity is your choice on the Bridge layout tab.' : '');
     }
     else if (k === 'text') setp(P, path, v);
+    else if (k === 'rowpos') {   // 4b (2026-12-01): a strand row's placement; contiguous = no field (a row as saved before 4b, §5)
+      const m = /^base\.rows\.(\d+)\.pos$/.exec(path), r = m && P.base && Array.isArray(P.base.rows) ? P.base.rows[+m[1]] : null;
+      if (r) { if (v === 'gaps' || v === 'webs') r.pos = v; else delete r.pos; }
+    }
     else setp(P, path, v);
     // PS-41 (2026-11-14): a MassDOT section chosen: the straight rows move to its row heights (counts kept), with a notice
     if (path === 'base.girder' && window.PSBSections && window.PSBSections.applyRows) { const t = window.PSBSections.applyRows(P.base); if (t) note = t; }

@@ -46,6 +46,7 @@
     'engine/pbd-optimize.js',
     'engine/pbd-merge.js',
     'engine/sections.js',    // PS-30 / PS-32: the box beams and voided deck slabs of the CTDOT BDM plates (an app-side library correction, §4); PS-31 migration
+    'engine/rowpos.js',      // 4b (2026-12-01): per-row strand positions (between the voids / in the webs; display and input check only: the engine reads y and n)
     'engine/model.js',
     'engine/rigid.js',       // PS-19: the exterior rigid-section factor on the real girder lines (unequal bays; an engine addition, §4)
     '../../shared/lldf.js',  // LV-3 (2026-12-01): the shared live-load distribution engine (lldf.html's), its lever rule used by engine/lldf-lever.js
@@ -55,6 +56,7 @@
     'engine/lldf-opt.js',    // LL-O: the two optional distribution options (exterior not less than interior; shear skew correction on the exterior girders only), off by default (§4)
     'engine/ut.js',          // UT-N: utilities on the noncomposite section (DW factors) and the future utility allowance (γ 1.25 / 0), as the Steel Bridge app (§4)
     'engine/pl.js',          // PL-A: the pedestrian live load (3.6.1.6) added to the engine's live load for a girder that has one (§4)
+    'engine/ridotsw.js',     // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1 with a mountable sidewalk (§4)
     'engine/applicability.js', // AP-B: the ranges of applicability of the LLDF equations, every section family (a FAIL when a computed factor is outside, §4)
     '../../shared/deck.js',  // DD (2026-11-24): the deck strip design written once (shared with the Steel Bridge app); here only its distEff (9.7.2.3 / 9.7.3.2)
     'engine/deckdist.js',    // DD (2026-11-24): the deck distribution reinforcement on the effective span length of 9.7.2.3, applied after computeAll (§4)
@@ -582,9 +584,10 @@
   const SET = () => window.PSBSettings, tabOfS = p => (SET() && SET().has(p) ? 'Settings' : tabOf(p));
   const icO = () => ({ P, ui, tabOf: tabOfS });
   function markErrors() {
-    errs = window.PSBInputCheck.collect(P).errors;
+    const icR = window.PSBInputCheck.collect(P); errs = icR.errors;
     const sc = (scopeK() >= 0 && P.types[scopeK()].id) || '';   // PR 3a-1: a girder type's own errors are marked in its scope only
     window.PSBInputCheckUI.mark(errs.filter(e => !e.scope || e.scope === sc), icO());
+    window.PSBInputCheckUI.warn(icR.warnings.filter(w => w.src === 'owner' && (!w.scope || w.scope === sc)), icO());   // PSAD-C: MassDOT 3.7.2.2
     const cnt = {};
     errs.forEach(e => { const t = tabOfS(e.path); cnt[t] = (cnt[t] || 0) + 1; });
     document.querySelectorAll('#inTabs [data-itab]').forEach(b => { const n = cnt[b.dataset.itab] || 0, d = b.querySelector('.inDot');

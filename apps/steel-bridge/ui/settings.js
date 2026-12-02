@@ -76,7 +76,7 @@
   add('comp', 'Section properties', 'loads', [an('haunchInStiffness', 'Haunch in the composite stiffness'), an('seqMod', 'Hardened pours act with', { w: 'with the deck placement sequence on' })]);
   add('deck', 'Deck slab', 'xsec', [
     dk('on', 'Deck design (strip method)', { b: 'Some bridges reuse a standard deck, so this may be a switch on each bridge.' }),
-    dk('xnegAuto', 'Negative-moment design section', { w: DK_ON }), dk('coverT', 'Top clear cover', { w: DK_ON }), dk('coverB', 'Bottom clear cover', { w: DK_ON }),
+    dk('xnegAuto', 'Negative-moment design section', { w: DK_ON }), dk('coverT', 'Top clear cover'), dk('coverB', 'Bottom clear cover'),   // SBLB (#1799): also the depth of the girder's longitudinal deck bars, deck design on or off
     dk('exposure', 'Crack control exposure (5.6.7)', { w: DK_ON, b: 'Depends on the site and on deicing salts.' })]);
   add('deck', 'Deck slab', null, [{ k: 'rating.phi', info: 'rt', l: 'Load rating resistance factors φ<sub>c</sub>, φ<sub>s</sub>', b: 'Rarely changed; kept on the Rating output tab, where they are used (not moved).' }]);
   add('anl', 'Live load', 'loads', [an('im', 'IM, truck and tandem'), an('imf', 'IM, fatigue truck'), an('clCalc', 'Calculate the construction live load'),
@@ -116,6 +116,7 @@
     { k: 'crossframes.conn.tg', pfx: 'Connection: ', l: 'Gusset thickness', w: 'with cross-frames', b: 'An office standard, but a deep or heavily skewed bridge may need more.' },
     { k: 'crossframes.fatCat', l: 'Member end fatigue detail category', w: 'with cross-frames' }]);
   add('det', 'Flange lateral bending from skew, f<sub>ℓ</sub> (C6.10.1)', 'framing', [
+    { k: 'framing.flSkOn', l: 'Flange lateral bending from skew (C6.10.1 estimate)' },   // SKOFF (2026-12-01): on (default) / off
     { k: 'framing.flSkI', l: 'f<sub>ℓ</sub>, interior girders' }, { k: 'framing.flSkE', l: 'f<sub>ℓ</sub>, exterior girders near the supports' },
     { k: 'framing.flSkE2', l: 'f<sub>ℓ</sub>, exterior girders over the whole span' }, { k: 'framing.flSkG', l: 'Load factor on f<sub>ℓ</sub>' }]);
   const tyLab = (side, k) => { const n = document.querySelector(`#inPanes [data-path="stiffeners.${side}.types.${k}.name"]`); return `${side === 'bearing' ? 'Bearing' : 'Transverse'} type ${k}${n && n.value ? ' (' + n.value + ')' : ''}: `; };

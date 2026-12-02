@@ -168,6 +168,7 @@
 
   /* ---------- Rating (pbd-compute.js computeAll: rating, shrRating, svcRating, vehRatings) ---------- */
   function rating(inp, R) {
+    R = window.PSBRidotSW ? window.PSBRidotSW.rateView(R) : R;   // RSW (Q6): with the RIDOT two live-load cases, the rating is case 1's result
     const { kit, n } = PW(), K = kit('rt'), add = K.add;
     const rt = R.rating, sh = R.shrRating, sv = R.svcRating, G = R.g, cp = R.cp;
     add({ id: 'phiCS', label: 'Condition × system factor (used)', sym: '\\phi_{c}\\phi_{s}', eq: '\\min(\\max(\\phi_{c}\\phi_{s},\\ 0.85),\\ 1.0)', sub: `\\min(\\max(${n(rt.phiC, 2)}(${n(rt.phiS, 2)}),\\ 0.85),\\ 1.0)`, value: rt.phiCS, unit: '', d: 3, ref: 'MBE 4th Ed. (2026) Eq. 6A.4.2.1-3',

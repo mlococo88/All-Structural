@@ -7,6 +7,8 @@
      path: the project field (e.g. base.mat.fc, base.rows.2.y); the page finds the input tab (PSBFields.tabOf) and the field from it.
      src:  'model' (engine/model.js validate), 'design' (engine/design.js checks: the design girder and the PR 2b limits), 'field' (the rule
            of a field of engine/fields.js), 'table' (a row of a table input), 'geometry' (a value against the girder depth or the span).
+     warnings (not blocking) also hold src 'owner' (2026-11-30): MassDOT 3.7.2.2, draped strands on a deck beam or NEXT beam (mdDrape); the
+     page shows those beside their field (ui/inputcheck.js warn).
    Only inputs are read; nothing is computed for a result and no project field is written. The rules are those a calculation needs to be
    meaningful (a number, its sign, a whole count, a location inside the girder or the span); a design limit of the specification is a
    check of the engine, not an input error. */
@@ -62,7 +64,22 @@
           const e = { path, msg: `Girder type ${T.label}: ${msg}`, src, scope: T.id }; if (cell != null) e.cell = cell; errors.push(e); seen.add(path + '|' + msg); }, lS(tl[0]));
       });
     }
+    // PSAD-C (engineer's decision 2026-11-30): MassDOT 3.7.2.2, draped strands entered on a deck beam or a NEXT F / NEXT D beam: a warning
+    const m0 = mdDrape(P.base); if (m0) warnings.push({ path: 'base.harp.n', msg: m0, src: 'owner' });
+    if (BR && BR.hasTypes(P)) P.types.forEach((T, k) => { if (!BR.typeLines(P, k).length) return;
+      const m = mdDrape(BR.effBase(P, k)); if (m && m !== m0) warnings.push({ path: 'base.harp.n', msg: `Girder type ${T.label}: ${m}`, src: 'owner', scope: T.id }); });
     return { errors, warnings };
+  }
+  /* mdDrape(b): MassDOT Bridge Manual Part I (Hundredth Anniversary Ed.) 3.7.2.2 allows no draped strands in deck beams or NEXT F / NEXT D
+     beams (their detailing). The message when the inputs b (owner MassDOT) have draped strands on such a section, else ''. Not blocking:
+     the engine still works the entered design (engineer's decision 2026-11-30: a warning; Auto design proposes straight strands there). The
+     sections are those of Auto design's noDrape (engine/autodesign.js family(): NEXT beams; deck beams, voided or solid, not box beams). */
+  function mdDrape(b) {
+    const n = +((b && b.harp) || {}).n; if (!(n > 0) || !window.PBD || !window.PBD.ownerOf || window.PBD.ownerOf(b) !== 'MassDOT') return '';
+    const G = typeof GIRDERS !== 'undefined' ? GIRDERS[b.girder] : null; if (!G || G.custom) return '';
+    const SC = window.PSBSections, fam = SC && Object.prototype.hasOwnProperty.call(SC.MD, b.girder) ? SC.MD[b.girder].src.fam : '';
+    const what = G.next ? 'a NEXT beam' : (fam !== 'spread' && !G.box && G.deck) ? 'a deck beam' : ''; if (!what) return '';
+    return `Draped strands: ${n} draped strands are entered on the ${b.girder}, ${what}. MassDOT Bridge Manual Part I 3.7.2.2 does not allow draped strands in deck beams or NEXT F / NEXT D beams (their detailing): use straight strands, debonded where needed (Auto design proposes only these for MassDOT).`;
   }
   /* inputsOf(P, b, L, E, S): the field, table and location rules on the inputs object b (P.base, or a girder type's effective inputs), with the
      span length L of the design (PR 2b; moved into a function in PR 3a-1, the rules unchanged); S: the girder spacing of a line of these
@@ -106,6 +123,7 @@
       if (b.ovr && b.ovr.on && isNum(+b.ovr.yb) && b.ovr.yb !== '' && +b.ovr.yb >= h) E('base.ovr.yb', `y_b (override) = ${b.ovr.yb} in is not inside the girder (h = ${h} in).`, 'geometry');
     }
     fitOf(b, L, S, E);   // PS-28: every strand of the pattern inside the concrete of the shape
+    spacingOf(b, L, S, E);   // RSP (2026-12-01): strands of different rows at least the minimum spacing apart (AASHTO 5.9.4.1)
     if (b.girder === 'Custom' && b.cust && isNum(b.cust.yb) && isNum(b.cust.h) && b.cust.yb >= b.cust.h) E('base.cust.yb', `Custom section: y_b = ${b.cust.yb} in must be less than h = ${b.cust.h} in.`, 'geometry');
     if (isNum(L) && Array.isArray(b.loads && b.loads.diaph)) b.loads.diaph.forEach((d, i) => { if (isNum(d.a) && d.a > L) E(`base.loads.diaph.${i}.a`, `Diaphragms, row ${i + 1}: a = ${d.a} ft is beyond the span (L = ${L} ft).`, 'geometry', i); });
     const m = b.mat || {};
@@ -148,6 +166,47 @@
     if (dv < VOID - 1e-9) return `is ${fx(dv)} in from a void (less than ${VOID} in)`;
     return '';
   }
+  /* spacingOf(b, L, S, E): RSP (engineer 2026-12-01: "an input error on every shape for rows closer than the AASHTO minimum strand
+     spacing"). AASHTO LRFD 10th Ed. (2024) Art. 5.9.4.1 (cited, not copied): at the member ends, within the transfer length, strands
+     (debonded ones included) are spaced not closer than the centre-to-centre values of Table 5.9.4.1-1: 2.00 in for 0.6 in and 0.7 in
+     strand, 1.75 in for 0.5 in strand (MIN_SP); vertical bundling is allowed only at and between the hold-down points, so the check is made
+     at the girder end, where the draped strands are about y_end. The positions are the drawn ones (PSBStrandGfx.xy, as the fit check):
+     every pair of strands of two different straight rows, and each straight strand against the draped strands at the end, closer than the
+     minimum is an error, once per pair of rows (on the upper row's y) and once per row against the draped strands (on y_end). Strands of one
+     row are on the 2 in grid (their spacing is the drawing's; a NEXT row wider than its stems: NXW). Not checked: the clear distance
+     1.33 × the maximum aggregate size of 5.9.4.1 (no aggregate size is entered); a Custom shape (as the fit check). Only inputs are read. */
+  const MIN_SP = { '0.5 in': 1.75, '0.6 in': 2.0, '0.7 in': 2.0 };
+  function spacingOf(b, L, S, E) {
+    const SG = window.PSBStrandGfx;
+    if (!SG || typeof GIRDERS === 'undefined' || typeof STRANDS === 'undefined' || typeof girderGross !== 'function' || typeof strandSys !== 'function') return;
+    const raw = b && b.girder !== 'Custom' ? GIRDERS[b.girder] : null; if (!raw || raw.custom) return;
+    if (raw.next && !(isNum(S) && S > 0)) return;
+    if (!b.str || !STRANDS[b.str.size] || !b.mat || !MIN_SP[b.str.size]) return;
+    const smin = MIN_SP[b.str.size], h = +raw.h, base = Object.assign({}, b, { S, L: isNum(L) && L > 0 ? L : 100 });
+    const ok = r => r && Number.isInteger(r.n) && r.n > 0 && isNum(r.y) && r.y > 0 && r.y < h;
+    const rows = Array.isArray(b.rows) ? b.rows : [], idx = [];   // idx: the input row of each row strandSys keeps (n > 0)
+    rows.forEach((r, i) => { if (r && +r.n > 0) idx.push(i); });
+    if (!rows.length || !rows.every(r => !r || +r.n <= 0 || ok(r))) return;   // a row with its own input error: those rules report it
+    const hp = b.harp || {}, nh = Number.isInteger(hp.n) && hp.n > 0 && isNum(hp.yEnd) && hp.yEnd > 0 && hp.yEnd < h ? hp.n : 0;
+    // 4b (2026-12-01): a row with a placement (pos) that cannot be placed has its own error (fitOf) and is drawn at the contiguous fallback;
+    // no spacing check on that fallback (its strands are not where they would be), as for a row with its own input error
+    const RP = window.PSBRowPos;
+    if (RP && rows.some(r => r && r.pos)) { try { const g0 = girderGross(base); if (rows.some(r => r && r.pos && (RP.POS.indexOf(r.pos) < 0 || !RP.applies(g0, r.pos) || (RP.place(g0, r) || {}).err))) return; } catch (e) { return; } }
+    let pts; try { const g = girderGross(base), inp = Object.assign({}, base, { harp: nh ? hp : Object.assign({}, hp, { n: 0 }) }); pts = SG.xy({ g, ss: strandSys(inp, g) }, nh ? +hp.yEnd : 0); } catch (e) { return; }
+    const st = pts.filter(q => !q.h), dr = pts.filter(q => q.h), seen = new Set();
+    const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+    const RULE = `at the girder ends strands are to be at least ${f2(smin)} in apart centre to centre for ${b.str.size} strand (AASHTO LRFD 10th Ed. Art. 5.9.4.1, Table 5.9.4.1-1)`;
+    for (let a = 0; a < st.length; a++) for (let c = a + 1; c < st.length; c++) {
+      const p = st[a], q = st[c]; if (p.ri === q.ri) continue;
+      const i = idx[Math.min(p.ri, q.ri)], j = idx[Math.max(p.ri, q.ri)], key = i + '|' + j; if (seen.has(key)) continue;
+      const dd = d(p, q); if (dd >= smin - 1e-9) continue; seen.add(key);
+      const up = rows[i].y > rows[j].y ? i : j, lo = up === i ? j : i;
+      E(`base.rows.${up}.y`, `Straight strand rows, rows ${Math.min(i, j) + 1} and ${Math.max(i, j) + 1} (y = ${fx(rows[lo].y)} and ${fx(rows[up].y)} in): strands ${f2(dd)} in apart centre to centre (at x = ${fx(p.x)} and ${fx(q.x)} in), less than ${f2(smin)} in; ${RULE}.`, 'geometry', up);
+    }
+    if (dr.length) { const bad = new Set();
+      st.forEach(p => { if (bad.has(p.ri)) return; const q = dr.find(r => d(p, r) < smin - 1e-9); if (!q) return; bad.add(p.ri);
+        E('base.harp.yEnd', `Draped strands at the girder end (y_end = ${fx(+hp.yEnd)} in) and straight strand row ${idx[p.ri] + 1} (y = ${fx(rows[idx[p.ri]].y)} in): strands ${f2(d(p, q))} in apart centre to centre, less than ${f2(smin)} in; ${RULE} (vertical bundling only at and between the hold-down points).`, 'geometry'); }); }
+  }
   /* fitOf(b, L, S, E): the PS-28 errors of the inputs b (span L ft, line spacing S ft) */
   function fitOf(b, L, S, E) {
     const SG = window.PSBStrandGfx;
@@ -162,14 +221,35 @@
     const at = q => (q.h ? `(x, y) = (${fx(q.x)}, ${fx(q.y)}) in` : `x = ${fx(q.x)} in`);
     const RULE = `each strand centre must be inside the concrete, outside the voids, at least ${COVER} in from the edges of the concrete and at least ${VOID} in from the edges of the voids (the positions the strand pattern draws)`;
     const noHarp = { n: 0, yEnd: 0, yMid: 0, frac: 0.4 };
+    const RP = window.PSBRowPos;
     (Array.isArray(b.rows) ? b.rows : []).forEach((r, i) => {
+      // 4b (2026-12-01): a row's placement (r.pos, engine/rowpos.js): a value the section cannot take, or a row it cannot place, is an
+      // error on the Placement field; a placed row is then checked strand by strand as every row (its drawn positions)
+      if (r && r.pos != null && r.pos !== '') {
+        if (!RP || RP.POS.indexOf(r.pos) < 0) { E(`base.rows.${i}.pos`, `Straight strand rows, row ${i + 1}: placement "${r.pos}" is not one of the options.`, 'geometry', i); return; }
+        if (!RP.applies(g, r.pos)) { E(`base.rows.${i}.pos`, `Straight strand rows, row ${i + 1}: the placement ${r.pos === 'webs' ? '"in the webs" needs a box beam' : '"between the voids" needs a section with voids (a box beam or a voided slab)'}; the ${b.girder} has ${g.isBox ? 'no rectangular void' : 'none'}: choose "contiguous".`, 'geometry', i); return; }
+      }
       if (!r || !(Number.isInteger(r.n) && r.n > 0 && isNum(r.y) && r.y > 0 && r.y < h)) return;
       try {
-        const f = bad(pos([{ n: r.n, y: r.y, dbnd: 0, nd: 0 }], noHarp, 0)); if (!f) return;
+        const pl = r.pos && RP ? RP.place(g, r) : null;
+        if (pl && pl.err) { E(`base.rows.${i}.pos`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in cannot be placed ${r.pos === 'webs' ? 'in the webs' : 'between and outside the voids'} of the ${b.girder}: ${pl.err}.`, 'geometry', i); return; }
+        const f = bad(pos([{ n: r.n, y: r.y, dbnd: 0, nd: 0, pos: r.pos }], noHarp, 0)); if (!f) return;
+        if (pl) { E(`base.rows.${i}.${r.pos === 'webs' ? 'y' : 'n'}`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in ${r.pos === 'webs' ? 'in the webs' : 'between the voids'} do not fit the ${b.girder}: the strand at ${at(f.q)} ${f.w}; ${RULE}.`, 'geometry', i); return; }
         const one = bad(pos([{ n: Math.min(r.n, raw.next ? 2 : 1), y: r.y, dbnd: 0, nd: 0 }], noHarp, 0));
         E(`base.rows.${i}.${one ? 'y' : 'n'}`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in do not fit the ${b.girder}: the strand at ${at(f.q)} ${f.w}; ${RULE}.`, 'geometry', i);
       } catch (e) { /* the engine could not place them: other rules report the inputs */ }
     });
+    /* NXW (2026-12-01): a NEXT row wider than its two stems. The drawn positions (PSBStrandGfx.xy, PS-27) put a NEXT row's strands in the
+       two stems, at most floor((B − 4) / 2) + 1 columns a stem on the 2 in grid with 2 in cover (B = the stem's bottom width); more strands
+       wrap onto the same positions, so the strand-by-strand fit above passes them while the drawing stacks two strands at one point. The
+       same rule as engine/autodesign.js stacked() (PSAD-NX, #1761): a row of n strands repeats a position when n > 2 × columns. */
+    if (raw.next && g && g.isNext && g.next) {
+      const B = +g.next.B, cols = Math.max(1, Math.floor((B - 4) / 2) + 1), max = 2 * cols;
+      (Array.isArray(b.rows) ? b.rows : []).forEach((r, i) => {
+        if (!r || !(Number.isInteger(r.n) && r.n > max && isNum(r.y) && r.y > 0 && r.y < h)) return;
+        E(`base.rows.${i}.n`, `Straight strand rows, row ${i + 1}: ${r.n} strands at y = ${fx(r.y)} in do not fit side by side in the two stems of the ${b.girder}: a stem's bottom (B = ${fx(B)} in) holds floor((B − 4) / 2) + 1 = ${cols} strands on the 2 in grid with 2 in cover, so a row holds at most ${max} (${cols} a stem); enter the others as another row (more would be drawn on top of each other).`, 'geometry', i);
+      });
+    }
     const hp = b.harp || {}, n = hp.n;
     if (Number.isInteger(n) && n > 0) ['yEnd', 'yMid'].forEach(k => {
       const y = hp[k]; if (!(isNum(hp.yEnd) && isNum(hp.yMid) && isNum(y) && y > 0 && y < h)) return;
@@ -179,5 +259,5 @@
       } catch (e) { /* as above */ }
     });
   }
-  window.PSBInputCheck = { collect, ruleMsg, depthOf, COVER, VOID, misfit };
+  window.PSBInputCheck = { collect, ruleMsg, depthOf, COVER, VOID, misfit, mdDrape, MIN_SP };
 })();

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // PS Bridge (apps/ps-bridge/index.html), EZNI (2026-11-25, display only): the End zone & hold-down tab works the concrete tensile force of
 // the bonded release-tension steel (AASHTO LRFD 10th Ed. 5.9.2.3.1b) by parts, without an integral.
-// Headless Chromium, file://, the CDN libraries from tests/libs. A MassDOT NEDBT 48 design (12 draped strands at y_end = 12 in, 12 strands
+// Headless Chromium, file://, the CDN libraries from tests/libs. A MassDOT NEDBT 48 design (12 draped strands at y_end = 13 in, 12 strands
 // in the third row), bonded release steel on (0.62 in²):
 //   1. the card "Bonded release-tension steel" has the parts table (top tension: one part, the top flange) with the sum and the engine's T;
 //   2. topic 3 (Bonded release-tension steel) expanded: the steps c_top, F_1, T_top = F_1; no integral sign or "240 strips" in an equation;
@@ -19,7 +19,7 @@ const { b, p, errs } = await openPage(FILE, { vw: 1280, vh: 1000, dsf: 1 });
 const tab = async t => { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(800); };
 try {
   await p.waitForSelector('#tabBar [data-otab]');
-  await p.evaluate(nx => { localStorage.clear(); const P = PSBModel.newProject(); if (nx) { P.base.girder = 'NEXT 36F'; P.base.harp.n = 0; P.base.rows = [{ n: 10, y: 2, nd: 0, dbnd: 0 }]; } else { P.base.girder = 'MassDOT NEDBT 48'; P.base.harp.n = 12; P.base.harp.yEnd = 12; P.base.rows[2].n = 12; }
+  await p.evaluate(nx => { localStorage.clear(); const P = PSBModel.newProject(); if (nx) { P.base.girder = 'NEXT 36F'; P.base.harp.n = 0; P.base.rows = [{ n: 10, y: 2, nd: 0, dbnd: 0 }]; } else { P.base.girder = 'MassDOT NEDBT 48'; P.base.harp.n = 12; P.base.harp.yEnd = 13; P.base.rows[2].n = 12;   /* RSP (2026-12-01): y_end 12 -> 13 in: the 12 draped strands are drawn in pairs 2 in apart about y_end, the lowest pair at y_end - 5 in; at 12 in it was 1 in from the 6 in row (below the 2.00 in minimum of AASHTO 5.9.4.1, an input error now); at 13 in it is 2 in; the release tension steel check still fails, the topic stays NG */ }
     P.base.opt.relBondedReinf = true; P.base.opt.relAs = 0.62; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); }, NEXT);
   await p.reload(); await p.waitForSelector('#tabBar [data-otab]', { timeout: 90000 }).catch(async e => { console.log('errs', errs, (await p.evaluate(() => document.body.innerText)).slice(0, 600)); throw e; });
   await tab('end');
