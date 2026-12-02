@@ -284,7 +284,7 @@ var st=document.createElement('style'); st.textContent=css;
 (function(){
   var KEY='bridgeSuite.v1.appPaths';
   var DEF={mct:'index.html', psbeam:'apps/ps-bridge/index.html', lldf:'lldf.html'};   // PS switch-over (2026-11-28): psbeam was 'Prestressed Bridge Design.html' (now a redirect page to it)
-  var NAMES={mct:'MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};
+  var NAMES={mct:'MCT Generator', psbeam:'Prestressed Bridge Design', lldf:'LL & DL Distribution'};   // 2026-12-01: the psbeam label was 'PS-Beam' (the old app, obsolete); the id stays psbeam
   var ME='';                                   // which app this file is, set by boot()
   var MAXDIRS=24;                              // folders remembered per app
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } }
@@ -394,7 +394,7 @@ var st=document.createElement('style'); st.textContent=css;
     // Never send a sibling link back to this same file: that is how the MCT
     // ended up framing a second copy of itself under the ST-Girder button.
     if(f&&ME&&app!==ME&&same(f,selfFile())) f='';
-    return f||DEF[app]||'';
+    if(app==='psbeam'&&/^(Prestressed Bridge Design|psbeam)\.html$/i.test(f)) f=''; return f||DEF[app]||'';   // 2026-12-01: an old app's recorded file name (a redirect page now) opens the new app directly
   }
   function info(app){ var e=entry(app);
     return {app:app, name:NAMES[app]||app, file:path(app),
@@ -493,7 +493,7 @@ try{ window.BridgeApps.boot(app); }catch(e){}
     geometry:  {label:'Bridge geometry',      short:'Geometry',  producer:'*',
                 key:NS+'.lldfGeom',        at:null,
                 fields:'span lengths, girder count, spacing, skew, deck, overhang'},
-    psSection: {label:'Section properties',   short:'Section',   producer:'PS-Beam',
+    psSection: {label:'Section properties',   short:'Section',   producer:'Prestressed Bridge Design',   /* display label (2026-12-01; was 'PS-Beam'); payload.producer stays 'PS-Beam' */
                 key:NS+'.psSection',       at:null,
                 fields:'A, I (composite), S_b / S_t, and box b / J from the girder design'},
     materials: {label:'Materials',            short:'Materials', producer:'*',
@@ -518,7 +518,7 @@ try{ window.BridgeApps.boot(app); }catch(e){}
 
   /* App id -> short display name, used to attribute change-log rows and to
      name the app in the suite panel header. */
-  var APPS={mct:'MCT', psbeam:'PS-Beam', lldf:'LL & DL'};
+  var APPS={mct:'MCT', psbeam:'Prestressed Bridge Design', lldf:'LL & DL'};   // 2026-12-01: was 'PS-Beam' (display only; the id stays psbeam)
 
   /* Default channel order for the suite panel: the two the LL & DL app drives
      first (they are the ones engineers lock day to day), then the rest. */

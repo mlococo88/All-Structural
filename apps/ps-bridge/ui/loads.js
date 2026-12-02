@@ -28,6 +28,8 @@
     { key: 'ap', title: 'Line-girder analysis: ranges of applicability of the distribution factors', ref: A + '4.6.2.2, Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1', ids: /^ld\.ap\./, res: /^ld\.ap\.r$/ },
     // PL-A (2026-11-23): the pedestrian live load (engine/pl.js, steps ld.pl.*; only with one)
     { key: 'pl', title: 'Pedestrian live load (with the vehicular live load)', ref: A + '3.6.1.6, 3.6.2.1, Table 3.4.1-1', ids: /^ld\.pl\./, res: /^ld\.pl\.MLLPL$/ },
+    // RSW (2026-12-01): the two live-load cases of RIDOT BDM 3.4.1.1.1 with a mountable sidewalk (engine/ridotsw.js, steps ld.sw.*; only with them)
+    { key: 'sw', title: 'RIDOT two live-load cases (BDM 3.4.1.1.1): mountable sidewalk', ref: 'RIDOT BDM (April 2026) 3.4.1.1.1, 3.4.1.1.2; ' + A + '3.6.1.1.1, 3.6.1.1.2, 3.6.1.6, C4.6.2.2.2d', ids: /^ld\.sw\./, res: /^ld\.sw\.cmp$/ },
     // UT-N (2026-11-23): utilities on the noncomposite section and the future utility allowance (engine/ut.js, steps ld.ut.*; only with one)
     { key: 'ut', title: 'Utilities on the noncomposite section (UT) and the future utility allowance (UF)', ref: A + '3.5.1, Tables 3.4.1-1, 3.4.1-2; as the Steel Bridge app', ids: /^ld\.ut\./, res: /^ld\.ut\.MuU$/ },
     { key: 'll', title: 'Live load per girder', ref: A + '3.6.1.3, 4.6.2.2', ids: /^ld\.(xfp|xfn|xfv|MLL|VLL|imp)$/, res: /^ld\.MLL$/ }];   // xf*: batch D1, the factors on imported live load
@@ -93,6 +95,8 @@
       + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`);
     }
     if (R.pl) h += pedCard(ctx);   // PL-A: the pedestrian live load of this girder line
+    if (R.swCases && R.swCases.cite) h += swCard(ctx);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1
+    else if (R.swNA) h += k.card('RIDOT two live-load cases (BDM 3.4.1.1.1)', `<div class="alert" id="swNA" role="status">${k.esc(R.swNA.text)}</div>`, 'card-sw');
     if (R.ut) h += utCard(ctx);    // UT-N: the noncomposite utilities of this girder line
     if (R.useExt) h += importedLL(ctx);   // batch D1: the imported live load and its factors
     h += everyLine(ctx);   // 2026-11-15 (batch C): the dead loads and distribution factors of every girder line (the steel app's tables)
@@ -171,6 +175,23 @@
       ...(q.pier || []).map((p, i) => [`M<sub>PL,n</sub> at the ${p.side} pier`, `${ev(`pl.pier.${i}.M`, 1, 'kip-ft')} ${wk('ld.pl.Mn' + i)}`]),
       ['M<sub>LL+IM</sub> + M<sub>PL</sub> at midspan (the checks)', `<b>${k.fx(q.Mhl + q.Mmid, 1)} kip-ft</b> ${wk('ld.pl.MLLPL')}`], ['V<sub>LL+IM</sub> + V<sub>PL</sub> at the support (the checks)', `<b>${k.fx(q.Vhl + q.Vsup, 2)} kip</b> ${wk('ld.pl.VLLPL')}`]])
       + `<p class="note" id="plNote">The sidewalk load of the <a href="#" data-goin="xsec">Cross-section tab</a>, distributed to the girder lines as the Steel Bridge app distributes it; no distribution factor, no dynamic load allowance (3.6.2.1). It acts with the vehicular live load and takes its load factor (Table 3.4.1-1): added to LL+IM in Strength I, Service I and Service III on the <a href="#" data-gotab="an">Analysis</a>, Stresses, Flexure and Shear tabs and in the load rating. Not in the fatigue check (3.6.1.4.1) nor in the live-load deflection (2.5.2.6.2). The HL-93 values above (M<sub>LL+IM</sub>, V<sub>LL+IM</sub> per girder) are without it.</p>`, 'card-pl');
+  }
+  /* swCard(ctx) (RSW, 2026-12-01): the two live-load cases of RIDOT BDM 3.4.1.1.1 of the girder shown (R.swCases, engine/ridotsw.js): each case's
+     traffic faces, roadway, N_L, d_e, distribution factors and w_PL, each linked to its worked step (ld.sw.*, the Loads & LLDF tab's own steps
+     ld.dfm / ld.dfv for case 1); the case taken at the governing points (Analysis tab, an.sw.*); fatigue, deflection and the rating */
+  function swCard(ctx) {
+    const { R } = ctx, k = K(), wk = k.wk, C = R.swCases, fx = (v, d) => (v == null || !isFinite(v) ? '—' : k.fx(v, d)), SD = { L: 'left', R: 'right' };
+    const ev = (p, d, u) => k.ev(R, 'swCases.' + p, d, u), at = C.at, mid = at ? at('Mpos', R.L / 2) : null, sup = at ? at('Vx', 0) : null;
+    const tr = (lab, a, b) => `<tr><td class="lft">${lab}</td><td>${a}</td><td>${b}</td></tr>`;
+    const rows = [tr('Traffic faces r<sub>L</sub> / r<sub>R</sub> from the deck edges (ft)', `${fx(C.r1.L, 2)} / ${fx(C.r1.R, 2)}`, `${fx(C.r2.L, 2)} / ${fx(C.r2.R, 2)}`),
+      tr('Roadway w (ft)', `${ev('w.0', 2)} ${wk('ld.sw.w1')}`, `${ev('w.1', 2)} ${wk('ld.sw.w2')}`), tr('Design lanes N<sub>L</sub>', `${ev('NL.0', 0)} ${wk('ld.sw.NL1')}`, `${ev('NL.1', 0)} ${wk('ld.sw.NL2')}`),
+      ...(C.ext ? [tr('d<sub>e</sub> of this girder (ft)', `${ev('de.0', 3)} ${wk('ld.sw.de1')}`, `${ev('de.1', 3)} ${wk('ld.sw.de2')}`)] : []),
+      tr('DF<sub>M</sub> (lanes)', `${ev('dfm1', 4)} ${wk('ld.dfm')}`, `${ev('dfm2', 4)} ${wk('ld.sw.dfm2')}`), tr('DF<sub>V</sub> (lanes)', `${ev('dfv1', 4)} ${wk('ld.dfv')}`, `${ev('dfv2', 4)} ${wk('ld.sw.dfv2')}`),
+      tr('w<sub>PL</sub> on this line (klf)', `${ev('wPL.0', 4)} ${wk('ld.sw.PL1')}`, `${ev('wPL.1', 4)} ${wk('ld.sw.PL2')}`),
+      ...(mid ? [tr('Factored m M<sub>LL+IM</sub> + M<sub>PL</sub> at midspan (kip-ft)', `${mid.case === 1 ? '<b>' : ''}${fx(mid.f1 / 12, 1)}${mid.case === 1 ? '</b>' : ''}`, `${mid.case === 2 ? '<b>' : ''}${fx(mid.f2 / 12, 1)}${mid.case === 2 ? '</b>' : ''} ${wk('an.sw.M', '§', 'an')}`)] : []),
+      ...(sup ? [tr('Factored m V<sub>LL+IM</sub> + V<sub>PL</sub> at the support (kip)', `${sup.case === 1 ? '<b>' : ''}${fx(sup.f1, 2)}${sup.case === 1 ? '</b>' : ''}`, `${sup.case === 2 ? '<b>' : ''}${fx(sup.f2, 2)}${sup.case === 2 ? '</b>' : ''} ${wk('an.sw.V', '§', 'an')}`)] : [])];
+    return k.card('RIDOT two live-load cases (BDM 3.4.1.1.1): mountable sidewalk', `<div class="tscroll"><table class="tbl" id="swTbl"><thead><tr><th class="lft"></th><th>Case 1: lanes over the sidewalk, no PL</th><th>Case 2: curb to curb, with PL</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+      + `<p class="note" id="swNote">The ${C.sides.map(s => SD[s]).join(' and ')} sidewalk${C.sides.length > 1 ? 's are' : ' is'} mountable (no thicker than ${fx(C.mH, 2)} in, the mountable curb height of Settings ${wk('ld.sw.mount')}), so ${k.esc(C.cite)} asks for two cases and the more conservative governs. Case 1 is this tab's own run (the factors above it use d<sub>e,1</sub> and N<sub>L,1</sub>). Case 2's factors count the pedestrian load as a loaded lane for m in the lever rule and the rigid section (RIDOT BDM 3.4.1.1.2; the approximate equations keep m built in). At every station and for each effect the checks take the case with the larger factored m X<sub>LL+IM</sub> + X<sub>PL</sub> ${wk('ld.sw.cmp')} (m on HL-93 only); fatigue and the live-load deflection the larger factor without the pedestrian load ${wk('ld.sw.fat')}; the load rating case 1, no pedestrian load ${wk('ld.sw.rate')} (<a href="#" data-gotab="rt">Rating tab</a>). Both cases at the governing points: <a href="#" data-gotab="an">Analysis tab</a>.</p>`, 'card-sw');
   }
   /* importedLL(ctx) (batch D1, 2026-11-15; the old app's Loads card O:6225-6243): the live load of a type whose demands come from a MIDAS file
      or a custom table: the factors DF × m per effect and the midspan / support values the engine takes, each linked to its worked step */

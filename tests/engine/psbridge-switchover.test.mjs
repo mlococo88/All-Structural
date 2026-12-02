@@ -103,7 +103,7 @@ test('no page links to the old file any more; the app carries no "in development
   assert.ok(card.length > 100 && card.includes('apps/ps-bridge/index.html'));
   for (const [f, c] of app.map(f => [f, code(fs.readFileSync(path.join(ROOT, f), 'utf8'))]).concat([['tools.html (Bridge suite cards)', card]]))
     assert.ok(!/in development|not for design use|use the old (app|<a)|v3\.0-dev/i.test(c), `${f}: a pre-switch-over note`);
-  assert.match(fs.readFileSync(path.join(ROOT, 'tools.html'), 'utf8'), /<a class="card" href="apps\/ps-bridge\/index.html" target="_blank"><div class="name">Prestressed Bridge Design \(PS-Girder\)<\/div>/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'tools.html'), 'utf8'), /<a class="card" href="apps\/ps-bridge\/index.html" target="_blank"><div class="name">Prestressed Bridge Design<\/div>/);   // PSLINK (2026-12-01): no "(PS-Girder)", the old app's name
 });
 
 test('hand-offs: the new app publishes as app id psbeam what the old app did; the receivers read the keys unchanged; BridgeApps sends psbeam to the new app', () => {
