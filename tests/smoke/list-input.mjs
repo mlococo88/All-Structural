@@ -441,6 +441,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
         // BEFF (#1731, engineer accepted 2026-12-01), display only, absent at BASE: the "Override b_eff" row, the worked b_eff of each line
         // (#beffWork), the "(override)" of the b_eff label, and the space before the "(type uses …, override)" note of the line-type table
         k.querySelectorAll('a[data-beffgo] + span.note').forEach(n => { const t = n.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); });
+        k.querySelectorAll('section').forEach(x => { const t = x.querySelector('.secHead'); if (t && /^Plate segments of /.test(t.textContent)) x.querySelector('.secBody').remove(); });   // SEGV (2026-12-02): the plate segments' layout (a table at BASE, one vertical block per segment now): its labels only; every plate value is compared in the saved project
         k.querySelectorAll('#beffWork').forEach(x => x.remove()); const ov = k.querySelector('#i_beffOv'); if (ov && ov.closest('.fRow')) ov.closest('.fRow').remove();
         // SBLB (#1799): the Deck card's bar inputs (BASE: the four "A_r (per girder)" / centroid boxes; now the transverse and longitudinal bar pickers,
         // spacings, covers and the read-only "as saved (legacy)" rows) and the deck design switch, on both sides: the saved values are compared in out.stored
