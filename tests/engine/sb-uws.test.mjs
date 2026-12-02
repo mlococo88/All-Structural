@@ -74,3 +74,21 @@ test('UWS: Report: the assumption note, the net-plate steps and the plates label
   const B0 = W.SBDReportData.compute(mk(null), 0, { src: 'analysis' }), t0 = W.SharedReport.text(W.SharedReport.build(W.SBDReportBuild.model(B0, { detail: 'gov' })));
   assert.doesNotMatch(t0, /Uncoated weathering steel/);
 });
+
+test('UWS: deflections (dead-load stages, camber, LL deflection) on the net plates; moments, shears and reactions as ordered', () => {
+  const R0 = W.SBDAnalysis.analyzeGirder(mk(null), 0), R1 = W.SBDAnalysis.analyzeGirder(mk('auto'), 0);
+  const ok = R => !(R.errors || []).length; assert.ok(ok(R0) && ok(R1), JSON.stringify(R0.errors || R1.errors));
+  ['DC1steel', 'DC1wet', 'DC2', 'DW'].forEach(k => { assert.equal(R1.st[k].M.join(), R0.st[k].M.join(), k + ' M'); assert.equal(R1.st[k].R.join(), R0.st[k].R.join(), k + ' R'); });
+  assert.equal(R1.ll.Mpos.join(), R0.ll.Mpos.join(), 'LL+IM moments');
+  const mx = a => Math.max(...Array.from(a, Math.abs));
+  assert.ok(mx(R1.st.DC1steel.defl) > mx(R0.st.DC1steel.defl) * 1.05, 'steel-stage deflection larger');
+  assert.ok(mx(R1.camber.total) > mx(R0.camber.total), 'camber larger');
+  // a simple span, one prismatic segment: the steel-stage deflection scales as I_s,gross / I_s,net exactly
+  const S = p => { p.spans = { lengths: [100], continuity: 'simple' }; p.xs.skews = [0, 0]; p.girders[0].segments = [{ x0: 0, x1: 100, D: 60, tw: 0.5625, topB: 16, topT: 0.75, botB: 16, botT: 1.125 }]; p.framing.splices = []; return p; };
+  const Q0 = W.SBDAnalysis.analyzeGirder(S(mk(null)), 0), Q1 = W.SBDAnalysis.analyzeGirder(S(mk('auto')), 0);
+  assert.ok(ok(Q0) && ok(Q1), JSON.stringify(Q0.errors || Q1.errors));
+  const Ig = W.SBDSections.steelCore({ D: 60, tw: 0.5625, topB: 16, topT: 0.75, botB: 16, botT: 1.125 }).I, In = W.SBDSections.steelCore({ D: 60, tw: 0.5, topB: 16, topT: 0.6875, botB: 16, botT: 1 }).I;
+  near(mx(Q1.st.DC1steel.defl) / mx(Q0.st.DC1steel.defl), Ig / In, 1e-6, 'Δ_net/Δ_gross = I_gross/I_net (37,472 / 33,597 = 1.1153)');
+  const ld = R => mx(R.lld.spans ? R.lld.spans.map(q => q.d) : R.lld.map(q => q.d));
+  assert.ok(ld(R1) > ld(R0), 'LL deflection larger');
+});
