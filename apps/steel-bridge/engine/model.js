@@ -48,7 +48,10 @@
                   skews: [deg, one per support line], edges: { L, R: { type: 'barrier' | 'curb', bw (ft), bwt (klf), cw, ch (in), rw (klf),
                   rp, rf (ft; rf null = rp), face (ft; null = derived);
                   optional (BARG, 2026-11-24; absent = entered): bMode 'entered' | 'geom', bShape 'rect' | 'slope' | 'poly', bDims { b, h, bt } (in), bPts [[x, y]] (in), bGam (kcf; null = 0.150) } }, sidewalks: { L, R: { w (ft), t (in), fence (klf), fenceX (ft),
-                  mount (optional, RCURB 2026-11-25: 'auto' | 'yes' | 'no', mountable by vehicles; absent or 'auto' = thinner than 12 in, as before) }, ped (psf) },
+                  mount (optional, RCURB 2026-11-25: 'auto' | 'yes' | 'no', mountable by vehicles; absent or 'auto' = thinner than 12 in, as before) }, ped (psf),
+                  curbW, curbH (optional, OGW 2026-11-30: the sidewalk curb width of the owner sidewalk width warnings and the approach curb
+                  height of the CTDOT curb advisory, in; absent or null = 6 in) },
+                  ctState (optional, OGW 2026-11-30: 'yes' | 'no', CTDOT State-maintained highway with 2 or more lanes; absent = yes),
                   median: { w (ft), t (in), joint }, wcA (appurtenance concrete, kcf; null = w_c), ws: { mode: 'psf' | 'thk', psf, thk (in), gam (kcf) },
                   overlays: [ { name, mode, psf, thk, gam } ], sip (psf), allow (steel detail allowance, %),
                   extra: [ { name, cat: 'DC1'|'DC2'|'DW'|'PL'|'UT'|'UF', x (ft), plf (klf), dist: 'auto'|'pilecap'|'equal'|'two' } ],
@@ -658,6 +661,10 @@
       if (!['psf', 'thk'].includes((x.ws || {}).mode)) E(`${xp}.ws.mode`, 'Wearing surface: enter it as psf or as thickness × unit weight.');
       else if (x.ws.mode === 'psf') nn(x.ws.psf, `${xp}.ws.psf`, 'Wearing surface weight');
       nn(x.sip, `${xp}.sip`, 'SIP form weight'); nn(x.allow, `${xp}.allow`, 'Steel detail allowance');
+      { const sw = x.sidewalks || {}, cw = sw.curbW, ch = sw.curbH;   // OGW (2026-11-30): optional owner geometry settings
+        if (cw != null && cw !== '' && !(isNum(cw) && cw >= 0)) E(`${xp}.sidewalks.curbW`, 'Sidewalk curb width (owner width checks) must be zero or positive, or blank (6 in).');
+        if (ch != null && ch !== '' && !(isNum(ch) && ch > 0)) E(`${xp}.sidewalks.curbH`, 'Approach curb reveal (CTDOT curb check) must be positive, or blank (6 in).');
+        if (x.ctState != null && !['yes', 'no'].includes(x.ctState)) E(`${xp}.ctState`, 'State-maintained highway, 2 or more lanes: yes or no.'); }
       if (!['massdot', 'aashto', 'ridot'].includes(x.dlMethod)) E(`${xp}.dlMethod`, 'Choose a dead load distribution method.');
       const ll = x.lldf || {}; if (!(isNum(ll.gap) && ll.gap >= 4)) E(`${xp}.lldf.gap`, 'Gap between adjacent trucks must be at least 4 ft.');
       if (!['max', 'avg', 'simple'].includes(ll.kg)) E(`${xp}.lldf.kg`, 'Choose how K_g is taken.');
