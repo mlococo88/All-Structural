@@ -109,8 +109,12 @@
         for (let x = zn.s0 * 12 + p / 2; x < zn.s1 * 12 && pts.length < 60000; x += p) { const s = segAt(g, x / 12); for (let q = 0; q < n; q++) pts.push([Xg(g, 0) + x, s.D + s.topT + hs / 2, z + (q - (n - 1) / 2) * sp]); } }); });
       inst('stud', pts, new T.CylinderGeometry(d / 2, d / 2, hs, 8), MT.stud); }
     // cross-frames on their work points (GirderDetail: depth h = the entered height, else 0.8D, at most D_t − 4 in, centered on the girder depth)
-    { const Dt = Dmax + tTmax + tBmax, h = Math.min(G.cf.h > 0 ? G.cf.h : Dmax * 0.8, Dt - 4), yb = -tBmax + (Dt - h) / 2, yt = yb + h, r = 1.4, dia = G.cf.dia, ym = -tBmax + Dt / 2;
-      if (!single) FR.frames.forEach(f => { const za = Z(f.bay), zc = Z(f.bay + 1), xa = f.xa * 12, xc = f.xc * 12, A = [xa, yb, za], At = [xa, yt, za], Bb = [xc, yb, zc], Bt = [xc, yt, zc];
+    // SBSIMP (2026-12-02, display only): each bay at the depth of its own shallower girder (the smaller D, equal D the smaller d, as
+    // engine/crossframes.js girderDepth / bayDepths), not the deepest girder of the bridge; equal girders draw as before
+    { const r = 1.4, dia = G.cf.dia, bayZ = j => { const a = G.girders[j], b = G.girders[j + 1] || a, dg = g => g.Dmax + g.tTmax + g.tBmax;
+        const s = !a ? b : (b.Dmax < a.Dmax - 1e-9 || (Math.abs(b.Dmax - a.Dmax) <= 1e-9 && dg(b) < dg(a) - 1e-9)) ? b : a, Dt = dg(s), h = Math.min(G.cf.h > 0 ? G.cf.h : s.Dmax * 0.8, Dt - 4), yb = -s.tBmax + (Dt - h) / 2;
+        return { yb, yt: yb + h, ym: -s.tBmax + Dt / 2 }; };
+      if (!single) FR.frames.forEach(f => { const { yb, yt, ym } = bayZ(f.bay), za = Z(f.bay), zc = Z(f.bay + 1), xa = f.xa * 12, xc = f.xc * 12, A = [xa, yb, za], At = [xa, yt, za], Bb = [xc, yb, zc], Bt = [xc, yt, zc];
         if (dia) { const DX = f.type === 'sup' ? dia.end : dia.int, dx = xc - xa, dz = zc - za, L = Math.hypot(dx, dz), Lm = Math.max(1, L - 2 * dia.gap), ry = Math.atan2(-dz, dx), ux = dx / L, uz = dz / L, cx = (xa + xc) / 2, cz = (za + zc) / 2;
           const pc = (off, y, sy, sz, Ls) => { const b = box('xf', cx - uz * off, y, cz + ux * off, Ls || Lm, sy, sz, MT.xf); if (b) b.rotation.y = ry; };
           const CPv = f.type === 'sup' ? dia.copeE : dia.copeI, Lf = c => Math.max(1, Lm - 2 * (c > 0 && CPv ? CPv.cL : 0));   // SBCOPE: a coped flange stops at the cope length from each end (the web drawn full depth)

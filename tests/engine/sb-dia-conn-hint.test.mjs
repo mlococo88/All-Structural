@@ -27,7 +27,8 @@ test('the hint next to the diaphragm connection inputs (diaphragm on only); the 
 test('the Report: an assumption note with this project\'s connection (diaphragm only), the Diaphragms tab linked', () => {
   const P = M.newProject(); Object.assign(P.crossframes.dia, { on: 'yes', shape: 'W21x44' });
   const n = notes(P).filter(t => /SB-26/.test(t)); assert.equal(n.length, 1);
-  assert.match(n[0], /^Assumption: the default end connection of the diaphragm \(4 bolts per end in one row at 3 in pitch, the bolt line 3\.5 in from the girder web, the bolt diameter and grade of the Framing & bracing tab\) is a placeholder, not a design\./);
+  // SBSIMP (2026-12-02): the bolt diameter and grade are in the Settings window (Detailing standards), no longer on the Framing & bracing tab
+  assert.match(n[0], /^Assumption: the default end connection of the diaphragm \(4 bolts per end in one row at 3 in pitch, the bolt line 3\.5 in from the girder web, the bolt diameter and grade in Settings › Detailing standards\) is a placeholder, not a design\./);
   assert.match(n[0], /\[\[tab:cf\|Diaphragms tab\]\]; this project: 4 bolts per end at 3\.00 in, bolt line 3\.50 in from the web\.\)$/);
   P.crossframes.dia.nb = 6; assert.match(notes(P).find(t => /SB-26/.test(t)), /this project: 6 bolts per end/);
   assert.ok(!notes(M.newProject()).some(t => /SB-26/.test(t)), 'cross-frames: no note');

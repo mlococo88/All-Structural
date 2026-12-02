@@ -247,13 +247,15 @@
   const A = '10th Ed. Art. ', OPEN = new Set(), TPX = (...ks) => ks.map(k => window.SBDFlexureUI.TP[k]).filter(Boolean);
 
   /* ---------- topics of the worked steps (presentation spec A, 2026-10-31; as ui/shear.js): the rating factor from its load effects and capacity; the capacity work uses the Flexure / Shear topics ---------- */
+  /* SBSIMP (2026-12-02; display only): each topic's ref is the MBE article(s) its steps already cite (engine/rating.js worked(), vehSteps); dc and ll stay '' (their
+     HL-93 steps cite no MBE article; a legal / permit vehicle's LLv step carries its own ref) */
   const TOPICS = { x: () => [
-    { key: 'phi', title: 'Condition and system factors', ref: '', ids: /^rt\.phiCS$/ },
+    { key: 'phi', title: 'Condition and system factors', ref: 'MBE 4th Ed. Eq. 6A.4.2.1-3; Art. 6A.4.2.4; Tables 6A.4.2.3-1, 6A.4.2.4-1', ids: /^rt\.phiCS$/ },
     { key: 'dc', title: 'Dead-load effects (DC, DW)', ref: '', ids: /^rt\.(DC|DW)$/, res: /^rt\.DW$/ },
     { key: 'll', title: 'Live-load effect (HL-93, LL+IM)', ref: '', ids: /^rt\.(LLv|LL)$/, res: /^rt\.LL$/ },
-    { key: 'cap', title: 'Capacity', ref: '', ids: /^rt\.(Rn|Rh|F|C)$/, res: /^rt\.C$/ },
-    { key: 'rf', title: 'Rating factors', ref: '', ids: /^rt\.(gLL|inv|opr|fat)/, res: /^rt\.inv/ }],
-    v: () => [{ key: 'rtv', title: 'Rated load and posting', ref: '', ids: /^rtv\./ }] };   // v (2026-11-23): a legal / permit vehicle's rated load and posting (vehSteps)
+    { key: 'cap', title: 'Capacity', ref: 'MBE 4th Ed. Eq. 6A.4.2.1-2; Art. 6A.6.4.2.2', ids: /^rt\.(Rn|Rh|F|C)$/, res: /^rt\.C$/ },
+    { key: 'rf', title: 'Rating factors', ref: 'MBE 4th Ed. Eq. 6A.4.2.1-1; Table 6A.4.2.2-1', ids: /^rt\.(gLL|inv|opr|fat)/, res: /^rt\.inv/ }],
+    v: () => [{ key: 'rtv', title: 'Rated load and posting', ref: 'MBE 4th Ed. Arts. 6A.4.4.4, 6A.8.3', ids: /^rtv\./ }] };   // v (2026-11-23): a legal / permit vehicle's rated load and posting (vehSteps)
   const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
   /* the capacity work of a location: the Shear or the Flexure tab's topics (the same steps as those tabs) */
   const capGroups = (q, list) => q.kind === 'shear' ? window.SBDShearUI.groups('loc', list) : window.SBDFlexureUI.groups('x', list);
