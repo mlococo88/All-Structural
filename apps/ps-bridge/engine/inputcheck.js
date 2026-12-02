@@ -188,6 +188,10 @@
     rows.forEach((r, i) => { if (r && +r.n > 0) idx.push(i); });
     if (!rows.length || !rows.every(r => !r || +r.n <= 0 || ok(r))) return;   // a row with its own input error: those rules report it
     const hp = b.harp || {}, nh = Number.isInteger(hp.n) && hp.n > 0 && isNum(hp.yEnd) && hp.yEnd > 0 && hp.yEnd < h ? hp.n : 0;
+    // 4b (2026-12-01): a row with a placement (pos) that cannot be placed has its own error (fitOf) and is drawn at the contiguous fallback;
+    // no spacing check on that fallback (its strands are not where they would be), as for a row with its own input error
+    const RP = window.PSBRowPos;
+    if (RP && rows.some(r => r && r.pos)) { try { const g0 = girderGross(base); if (rows.some(r => r && r.pos && (RP.POS.indexOf(r.pos) < 0 || !RP.applies(g0, r.pos) || (RP.place(g0, r) || {}).err))) return; } catch (e) { return; } }
     let pts; try { const g = girderGross(base), inp = Object.assign({}, base, { harp: nh ? hp : Object.assign({}, hp, { n: 0 }) }); pts = SG.xy({ g, ss: strandSys(inp, g) }, nh ? +hp.yEnd : 0); } catch (e) { return; }
     const st = pts.filter(q => !q.h), dr = pts.filter(q => q.h), seen = new Set();
     const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), f2 = v => (Math.round(v * 100) / 100).toFixed(2);
@@ -217,10 +221,20 @@
     const at = q => (q.h ? `(x, y) = (${fx(q.x)}, ${fx(q.y)}) in` : `x = ${fx(q.x)} in`);
     const RULE = `each strand centre must be inside the concrete, outside the voids, at least ${COVER} in from the edges of the concrete and at least ${VOID} in from the edges of the voids (the positions the strand pattern draws)`;
     const noHarp = { n: 0, yEnd: 0, yMid: 0, frac: 0.4 };
+    const RP = window.PSBRowPos;
     (Array.isArray(b.rows) ? b.rows : []).forEach((r, i) => {
+      // 4b (2026-12-01): a row's placement (r.pos, engine/rowpos.js): a value the section cannot take, or a row it cannot place, is an
+      // error on the Placement field; a placed row is then checked strand by strand as every row (its drawn positions)
+      if (r && r.pos != null && r.pos !== '') {
+        if (!RP || RP.POS.indexOf(r.pos) < 0) { E(`base.rows.${i}.pos`, `Straight strand rows, row ${i + 1}: placement "${r.pos}" is not one of the options.`, 'geometry', i); return; }
+        if (!RP.applies(g, r.pos)) { E(`base.rows.${i}.pos`, `Straight strand rows, row ${i + 1}: the placement ${r.pos === 'webs' ? '"in the webs" needs a box beam' : '"between the voids" needs a section with voids (a box beam or a voided slab)'}; the ${b.girder} has ${g.isBox ? 'no rectangular void' : 'none'}: choose "contiguous".`, 'geometry', i); return; }
+      }
       if (!r || !(Number.isInteger(r.n) && r.n > 0 && isNum(r.y) && r.y > 0 && r.y < h)) return;
       try {
-        const f = bad(pos([{ n: r.n, y: r.y, dbnd: 0, nd: 0 }], noHarp, 0)); if (!f) return;
+        const pl = r.pos && RP ? RP.place(g, r) : null;
+        if (pl && pl.err) { E(`base.rows.${i}.pos`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in cannot be placed ${r.pos === 'webs' ? 'in the webs' : 'between and outside the voids'} of the ${b.girder}: ${pl.err}.`, 'geometry', i); return; }
+        const f = bad(pos([{ n: r.n, y: r.y, dbnd: 0, nd: 0, pos: r.pos }], noHarp, 0)); if (!f) return;
+        if (pl) { E(`base.rows.${i}.${r.pos === 'webs' ? 'y' : 'n'}`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in ${r.pos === 'webs' ? 'in the webs' : 'between the voids'} do not fit the ${b.girder}: the strand at ${at(f.q)} ${f.w}; ${RULE}.`, 'geometry', i); return; }
         const one = bad(pos([{ n: Math.min(r.n, raw.next ? 2 : 1), y: r.y, dbnd: 0, nd: 0 }], noHarp, 0));
         E(`base.rows.${i}.${one ? 'y' : 'n'}`, `Straight strand rows, row ${i + 1}: ${r.n} strand${r.n === 1 ? '' : 's'} at y = ${fx(r.y)} in do not fit the ${b.girder}: the strand at ${at(f.q)} ${f.w}; ${RULE}.`, 'geometry', i);
       } catch (e) { /* the engine could not place them: other rules report the inputs */ }

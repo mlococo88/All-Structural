@@ -58,7 +58,7 @@
     m.missing.forEach(q => { D.line(lC, q.x, yLow, q.x, m.yTop + 1.5 * h, cen); D.text(lT, q.x, yLow - 2.4 * h, h, `G${q.g} (NO TYPE)`, 1); });
     // dimensions: the girder spacing chain (overhangs, bays) and the deck width below; d_e of the exterior lines above the deck
     const xs = [0, ...m.off, m.Wd], yDim = yLow - 6 * h;
-    D.chainH(lD, xs, yDim, yLow);
+    D.chainH(lD, xs, yDim, yLow, { name: (a, b) => m.off.length > 1 && Math.abs(a - m.off[0]) < 1e-3 && Math.abs(b - m.off[m.off.length - 1]) < 1e-3 ? 'W_cc' : '' });   // DIM16: the note's name of the run from G1 to G_nb
     D.dimH(lD, 0, m.Wd, yDim - 3 * h, yLow, 'DECK <>');
     const yA = Math.max(m.yTop, ...m.app.map(a => a.y1));
     m.faces.forEach(f => { D.line(lF, f.x, m.yTop, f.x, yA + 1.5 * h, dsh);
@@ -91,7 +91,7 @@
     const yTop = Y(m.zL), zc = (m.ys[0] + m.ys[m.nb - 1]) / 2;
     m.spans.forEach((L, i) => D.dimH(lD, m.supports[i].st, m.supports[i + 1].st, yTop + 5 * h, Y(zc), `SPAN ${i + 1}: <>`));
     if (m.spans.length > 1) D.dimH(lD, m.supports[0].st, m.supports[m.spans.length].st, yTop + 8 * h, Y(zc), 'TOTAL <>');
-    D.chainV(lD, [Y(m.zR), ...m.ys.slice().reverse().map(Y), Y(m.zL)], xR + 5 * h, xR);
+    D.chainV(lD, [Y(m.zR), ...m.ys.slice().reverse().map(Y), Y(m.zL)], xR + 5 * h, xR, { name: (a, b) => m.nb > 1 && Math.abs(a - Math.min(Y(m.ys[0]), Y(m.ys[m.nb - 1]))) < 1e-3 && Math.abs(b - Math.max(Y(m.ys[0]), Y(m.ys[m.nb - 1]))) < 1e-3 ? 'W_cc' : '' });   // DIM16
     D.dimV(lD, Y(m.zR), Y(m.zL), xR + 9 * h, xR, 'DECK <>');
     const yN = Y(m.zR) - 6 * h;
     const notes = [`FRAMING PLAN. GIRDER LINES CL BEARING TO CL BEARING (AND THE GIRDER ENDS PAST THE ABUTMENT BEARINGS); SUPPORT LINES AT THEIR SKEW (STATIONS ON THE LINE MIDWAY BETWEEN G1 AND G${m.nb}).`,
@@ -231,7 +231,7 @@
   function headBlk(D, lT, x, y, lines) { let yy = y; lines.forEach(([sz, t]) => { D.text(lT, x, yy, sz * D.h, X_().str(asc(t)).toUpperCase()); yy -= (sz + 0.7) * D.h; }); return yy; }
   const blockDraw = (D, b, x, y) => { const lT = D.layer('TEXT', 7), lL = D.layer('TBL', 8);
     return b.t === 'notes' ? notesBlk(D, lT, x, y, b.title, b.lines, b.wc) : b.t === 'head' ? headBlk(D, lT, x, y, b.lines) : table(D, lL, lT, x, y, b.cols, b.rows, b.title); };
-  function blockBox(b) { const D = X_().drawing({ prefix: 'S-' }); D.k = 1; D.h = TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }   // plotted inches, origin (0, 0)
+  function blockBox(b) { const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true }); D.k = 1; D.h = TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }   // plotted inches, origin (0, 0)
   /* blockPages(blocks, aw, ah): the pages [[{ b, x, y }]] of the blocks in the drawing area aw × ah (plotted inches; x, y the block's origin
      from the area's top left). A block { …, page: true } starts a new page. */
   function blockPages(blocks, aw, ah) {
@@ -497,7 +497,7 @@
      first, the general notes second, the design summary last (opt.all(): PSBBridge.results of every girder type on every line, the page's
      cache; absent: computed here by the same call). A figure that cannot be drawn (its model's errors) is listed in miss. */
   function build(P, opt) {
-    opt = opt || {}; const D = X_().drawing({ prefix: 'S-' }), errors = [], miss = [];
+    opt = opt || {}; const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true }), errors = [], miss = [];   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     const C = { P, date: opt.date || new Date().toISOString().slice(0, 10) }, list = [];
     const [pw, ph] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55;
     const memo = new Map(), resI = inp => { const key = JSON.stringify(inp); if (!memo.has(key)) { let R; try { R = window.PSBHoldDown.compute(JSON.parse(key)); } catch (e) { R = { error: e.message }; } memo.set(key, R); } return memo.get(key); };
