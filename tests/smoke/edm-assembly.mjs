@@ -35,6 +35,11 @@ async function CHECK() {
   S.ui.tab = 'tab-des'; renderAll(); await new Promise(z => setTimeout(z, 100));
   out.on.des = document.getElementById('tab-des').innerText; out.on.ke = document.querySelectorAll('#tab-des .katex-error').length;
   const mj = JSON.stringify(edrModel()); out.on.rep = { fig: /data-edas=/.test(mj), weld: mj.includes('"title":"Sole plate to flange fillet welds (Strength I)"'), anch: mj.includes('Anchor bolt loads (summary'), sub: mj.includes('Sole plate, weld and anchor bolts'), st: mj.includes('Longitudinal static rotation after the bevel') };
+  // minimum thickness (engineer, 2026-12-02: ¾ in): MassDOT 1½ / ¾ (Dwg 14.1.3); CTDOT, RIDOT, AASHTO ¾ in at the thin end; an entered value replaces it (not below 0.3125)
+  out.tmin = {};
+  for (const o of ['MassDOT', 'CTDOT', 'RIDOT', 'AASHTO']) { base(); S.owner = o; S.sole.on = true; S.sole.bf = 12; recalc(); out.tmin[o] = [LAST.sole.tmin.cl, LAST.sole.tmin.end, LAST.sole.tmin.ref]; }
+  base(); S.owner = 'CTDOT'; S.sole.on = true; S.sole.bf = 12; S.sole.tMinEnd = 0.5; recalc(); out.tmin.ov = [LAST.sole.tmin.end, LAST.sole.tmin.user];
+  S.sole.tMinEnd = 0.25; recalc(); out.tmin.floor = LAST.sole.tmin.end;
   // helper: Cancel changes nothing; Apply fills I-4 with the computed values and the override
   base(); S.ui.tab = 'tab-in'; recalc(); const before = JSON.stringify(S.loads);
   document.getElementById('edmRhOpen').click(); let d = document.getElementById('dlgRh');
@@ -77,6 +82,8 @@ try {
   ok('elevation: seat, pad, bevelled sole plate, flange and anchor bolts drawn; one value per SVG attribute');
   assert.match(o.des, /Sole Plate, Bevel & Weld/); assert.match(o.des, /Anchor Bolt Loads \(summary\)/); assert.match(o.des, /concrete anchorage .* checked separately/); assert.equal(o.ke, 0);
   for (const k of ['fig', 'weld', 'anch', 'sub', 'st']) assert.ok(o.rep[k], 'Report ' + k);
+  { const m = r.tmin; assert.deepEqual([m.MassDOT[0], m.MassDOT[1]], [1.5, 0.75]); for (const o of ['CTDOT', 'RIDOT', 'AASHTO']) { assert.equal(m[o][1], 0.75, o + ' thin-end minimum'); assert.equal(m[o][0], 0.3125, o + ' centreline floor'); }
+    assert.equal(m.ov[0], 0.5, 'entered minimum replaces ¾ in'); assert.equal(m.ov[1], true, 'entered minimum flagged'); assert.equal(m.floor, 0.3125, '6.7.3 floor'); ok('sole plate minimum: ¾ in thin end for CTDOT / RIDOT / AASHTO, MassDOT 1½ / ¾; entered 0.5 used; 0.25 floored at 0.3125'); }
   ok('Design Checks panels 2.2 / 2.3 worked without KaTeX errors; Report: elevation, sole plate, welds, anchor loads, static rotation after the bevel');
   assert.equal(r.cancel, true);
   near(r.calc.pg, 0.02, 1e-12, 'θ_pg'); near(r.calc.dl, 0.1 * 1200 ** 3 / (24 * 29000 * 30000), 1e-12, 'θ_DL'); near(r.calc.c, 3.2 * 1.25 / 1200, 1e-12, 'θ_c'); near(r.calc.ll, 144 * 1000 * 100 / (3 * 29000 * 60000), 1e-12, 'θ_LL');

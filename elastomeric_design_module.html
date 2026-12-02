@@ -428,7 +428,7 @@ function defaultState(){
       bevMode:"auto",        // "auto" = β set to the permanent slope of the ticked components | "entered" = β below | "flat" = no bevel
       beta:0,                // entered bevel slope (rad), bevMode "entered"
       bevPg:true, bevDL:true, bevC:true, bevSeat:false,   // the permanent components the bevel is set for [AASHTO 14.8.2, C14.8.2: level under full permanent load]
-      tMinEnd:0,             // a thinner-end minimum entered by the engineer (in); 0 = the owner's value (or the AASHTO 6.7.3 0.3125 in)
+      tMinEnd:0,             // a thin-end minimum entered by the engineer (in), replacing the default; 0 = the owner's value (MassDOT ¾ in) or the engineer's ¾ in (never below AASHTO 6.7.3 0.3125 in)
       gDL:1.25, gLL:1.75,    // Strength I load factors on P_DL and P_LL for the plate bending and shear (DC 1.25; DW takes 1.50)
       hSrc:"shear", gH:1.0, mu:0.2,   // horizontal force passed up: "shear" γ_H·H_bu | "friction" μ·P_u | "max" the larger
       Hadd:0, Ht:0,          // added factored longitudinal force and factored transverse (lateral, e.g. wind) force per bearing, strength limit state (kip); used by the weld and the anchor bolt summary
@@ -493,13 +493,14 @@ const EDM_OWNERS={
 const EDM_OWN_LAB={"method":"Design method","tog.rotTol":"Allowance for uncertainties θ_tol (rad)","tog.combLimit":"Method B combined shear-strain limit","tog.hsMin":"Minimum steel laminate thickness (in)",
   "mat.G":"Shear modulus G, Method B (ksi)","coef.GminA":"Method A G, low end (ksi)","coef.GmaxA":"Method A G, high end (ksi)"};
 const edmOwn=()=>(S&&S.owner)||"";
-/* EDSP (2026-12-02): sole plate minimum thickness by owner. Where a manual gives no value the AASHTO 6.7.3 minimum steel thickness 0.3125 in is used
-   and the source says "verify". "as saved" projects follow MassDOT (the basis of the app before the owner selector). */
+/* EDSP (2026-12-02): sole plate minimum thickness by owner. Where a manual gives no value the engineer's minimum of ¾ in at the thin end is used
+   (engineer's decision, 2026-12-02: "We should use 3/4 in min"; AASHTO 14.8.2 gives no thickness, 6.7.3 0.3125 in stays the floor under an entered
+   value). "as saved" projects follow MassDOT (the basis of the app before the owner selector). */
 const EDM_SOLE_OWN={
   MassDOT:{cl:1.5,end:0.75,src:"MassDOT Bridge Manual Part II (April 2024) Dwg 14.1.3: at least 1½ in at the bearing centreline and ¾ in at the thin end"},
-  RIDOT:{cl:0,end:0,src:"RIDOT BDM (April 2026) §14.4.4: the designer designs and details the sole plates; no minimum thickness given — AASHTO 6.7.3 (0.3125 in) used, verify"},
-  CTDOT:{cl:0,end:0,src:"CTDOT BRSDM Vol. 1 Part B (Sole Plates): the designer checks the minimum sole plate thickness, but no value is given — AASHTO 6.7.3 (0.3125 in) used, verify"},
-  AASHTO:{cl:0,end:0,src:"AASHTO LRFD 10th Ed. has no sole plate minimum; 6.7.3 minimum steel thickness 0.3125 in used"}};
+  RIDOT:{cl:0,end:0.75,src:"RIDOT BDM (April 2026) §14.4.4: the designer designs and details the sole plates, no minimum thickness given; engineer's minimum ¾ in at the thin end used"},
+  CTDOT:{cl:0,end:0.75,src:"CTDOT BRSDM Vol. 1 Part B (Sole Plates): the designer checks the minimum sole plate thickness, no value given; engineer's minimum ¾ in at the thin end used"},
+  AASHTO:{cl:0,end:0.75,src:"AASHTO LRFD 10th Ed. gives no sole plate minimum (14.8.2 none; 6.7.3 0.3125 in for steel); engineer's minimum ¾ in at the thin end used"}};
 const EDM_SOLE_GR={"36":{Fy:36,Fu:58,lab:"M270 Gr 36"},"50":{Fy:50,Fu:65,lab:"M270 Gr 50"},"50W":{Fy:50,Fu:70,lab:"M270 Gr 50W"}};
 const edmOwnDef=(o,p)=>{ const O=EDM_OWNERS[o]; return O?O.d[p]||null:null; };
 const edmSameV=(a,b)=>String(a)===String(b)||(a!==""&&b!==""&&isFinite(+a)&&isFinite(+b)&&Math.abs(+a-+b)<1e-12);
@@ -688,7 +689,7 @@ function edmSoleInputs(){ const so=S.sole, own=S.owner||"", O=EDM_SOLE_OWN[own||
     ${inpRow("Length along the beam L<sub>p</sub> (0 = pad + 2 in)","sole.Lp","in",{title:"MassDOT Part II Dwg 14.1.4: pad + 2 in along the beam."})}
     ${inpRow("Width across the beam B<sub>p</sub> (0 = max(pad + 2, b<sub>f</sub> + 2))","sole.Bp","in",{title:"MassDOT Part II Dwg 14.1.4: the larger of pad + 2 in and flange width + 2 in."})}
     ${selRow("Plate steel","sole.grade",Object.keys(EDM_SOLE_GR).map(k=>[k,EDM_SOLE_GR[k].lab+" (F<sub>y</sub> "+EDM_SOLE_GR[k].Fy+", F<sub>u</sub> "+EDM_SOLE_GR[k].Fu+" ksi)"]))}
-    ${inpRow("Minimum thickness at the thin end (0 = owner value)","sole.tMinEnd","in",{title:O.src})}
+    ${inpRow("Minimum thickness at the thin end (0 = owner value or ¾ in; an entered value replaces it, not below 0.3125 in)","sole.tMinEnd","in",{title:O.src})}
     <div class="in-note">Minimum thickness: ${esc(own?O.src:"as saved: "+O.src)}.</div>
     <div class="subhead">Girder bottom flange</div>
     ${inpRow("Flange width b<sub>f</sub>","sole.bf","in")}${inpRow("Flange thickness t<sub>f</sub>","sole.tf","in")}
@@ -1096,7 +1097,8 @@ function recalc(){ migrate(); LAST=computeEDM(); renderAll(); scheduleSave(); }
 /* EDSP (2026-12-02): sole plate and weld. Engineering basis (stated on the Design Checks tab and in the Report):
    - bevel: β set to the permanent slope of the ticked components (auto), entered, or flat [AASHTO 14.8.2 / C14.8.2; MassDOT §3.5.7.6, §3.5.7.8];
    - thickness: t_CL at the bearing centreline; thin end t_CL − β L_p/2, thick end t_CL + β L_p/2 (CTDOT BRSDM Vol. 1 Part B dimensions the plate at
-     the bearing centreline); minimum: the owner's value [MassDOT Part II Dwg 14.1.3] or AASHTO 6.7.3 (0.3125 in);
+     the bearing centreline); minimum: the owner's value [MassDOT Part II Dwg 14.1.3] or the engineer's ¾ in at the thin end (2026-12-02), or an
+     entered thin-end value, never below AASHTO 6.7.3 (0.3125 in);
    - bending and shear: the plate cantilevers across the beam beyond the flange tip, a = (pad width across − b_f)/2, under the factored pad pressure
      σ_u = (γ_DL P_DL + γ_LL P_LL)/A; per inch: M_u = σ_u a²/2 ≤ φ_f F_y t²/4 [6.12.2.2.7, φ_f = 1.0], V_u = σ_u a ≤ φ_v 0.58 F_y t [6.13.5.3, φ_v = 1.0],
      with t the plate thickness at the thin edge of the pad (t_CL − β L_pad/2);
@@ -1114,9 +1116,9 @@ function edmSole(R,bev,Pdl,Pll){ const so=S.sole, circ=isCirc();
   // bevel check: flat (or MassDOT bevel under 1 %): the permanent slope itself; bevelled: the mismatch
   const bevDC=(b.mode==="flat"||b.flatMD)?b.bReq/0.010:b.mis/0.010;
   // minimum thickness
-  const own=S.owner||"", O=EDM_SOLE_OWN[own||"MassDOT"], t637=0.3125, tEndMin=Math.max(t637,O.end,Math.max(0,+so.tMinEnd||0)), tClMin=Math.max(t637,O.cl);
+  const own=S.owner||"", O=EDM_SOLE_OWN[own||"MassDOT"], t637=0.3125, tUser=Math.max(0,+so.tMinEnd||0), tEndMin=Math.max(t637,tUser>0?tUser:O.end), tClMin=Math.max(t637,O.cl);
   const tDC=Math.max(tClMin/Math.max(tCL,1e-9),tThin>0?tEndMin/tThin:Infinity);
-  const tmin={cl:tClMin,end:tEndMin,src:own?O.src:"as saved: "+O.src,ref:O.end>0?"MassDOT Part II Dwg 14.1.3":"6.7.3",own:own||"MassDOT",user:+so.tMinEnd>0};
+  const tmin={cl:tClMin,end:tEndMin,src:own?O.src:"as saved: "+O.src,ref:tUser>0?"entered minimum; 6.7.3":O.cl>0?"MassDOT Part II Dwg 14.1.3":"engineer's ¾ in minimum",own:own||"MassDOT",user:tUser>0};
   const plDC=Math.max(padAl/Math.max(Lp,1e-9),padAc/Math.max(Bp,1e-9));
   // bending and shear beyond the flange tip
   const Pu=(+so.gDL||0)*Pdl+(+so.gLL||0)*Pll, sigU=Pu/R.A, a=(padAc-bf)/2, cant=a>1e-9;
@@ -1576,13 +1578,13 @@ function renderSole(R){ const sp=R.sole; if(!sp) return ""; const b=sp.bev, w=sp
     edmNL("A tapered plate is required where the underside of the girder under full permanent load slopes more than 0.010 rad, so that the bearing sits level [14.8.2].",[["β<sub>req</sub>:","the permanent slope of the components ticked in panel I-8 (worked on the Rotation & Movement tab)."],
       ["Bevelled plate:","the check is the slope left after the bevel, |β<sub>req</sub> − β|; with the automatic bevel it is 0."]]),"soleBev")
     +checkLine(b.mode==="flat"||b.flatMD?"Flat plate: permanent slope ≤ 0.010 rad":"Bevel matches the girder slope within 0.010 rad",sp.bevDC,"[14.8.2]","soleBev");
-  o+=eqB("Sole plate size and thickness",sp.tmin.ref==="6.7.3"?"AASHTO 6.7.3; owner manual":"MassDOT Part II Dwgs 14.1.3, 14.1.4; AASHTO 6.7.3",[
+  o+=eqB("Sole plate size and thickness",sp.tmin.ref==="MassDOT Part II Dwg 14.1.3"?"MassDOT Part II Dwgs 14.1.3, 14.1.4; AASHTO 6.7.3":"engineer's minimum; AASHTO 6.7.3; owner manual",[
     `L_p = ${sp.LpAuto?"L_{pad} + 2 = "+t(sp.padAl,2)+" + 2 = ":""}${t(sp.Lp,2)}\\ \\text{in}, \\quad B_p = ${sp.BpAuto?"\\max(B_{pad} + 2,\\ b_f + 2) = \\max("+t(sp.padAc,2)+" + 2,\\ "+t(sp.bf,2)+" + 2) = ":""}${t(sp.Bp,2)}\\ \\text{in}`,
     `t_{thin} = t_{CL} - \\beta\\,\\dfrac{L_p}{2} = ${t(sp.tCL)} - ${t(sp.beta,4)}\\cdot\\dfrac{${t(sp.Lp,2)}}{2} = ${t(sp.tThin)}\\ \\text{in}, \\quad t_{thick} = t_{CL} + \\beta\\,\\dfrac{L_p}{2} = ${t(sp.tThick)}\\ \\text{in}`,
     `\\max\\left(\\dfrac{t_{CL,min}}{t_{CL}},\\ \\dfrac{t_{end,min}}{t_{thin}}\\right) = \\max\\left(\\dfrac{${t(sp.tmin.cl,4)}}{${t(sp.tCL)}},\\ \\dfrac{${t(sp.tmin.end,4)}}{${t(sp.tThin)}}\\right) = ${t(sp.tDC)}`,
     `\\max\\left(\\dfrac{L_{pad}}{L_p},\\ \\dfrac{B_{pad}}{B_p}\\right) = \\max\\left(\\dfrac{${t(sp.padAl,2)}}{${t(sp.Lp,2)}},\\ \\dfrac{${t(sp.padAc,2)}}{${t(sp.Bp,2)}}\\right) = ${t(sp.plDC)}`],
-    edmNL("The plate thickness t<sub>CL</sub> is given at the bearing centreline; the bevel makes one end thinner.",[["Minimum:",esc(sp.tmin.src)+(sp.tmin.user?"; the larger entered thin-end minimum is used.":".")],
-      ["AASHTO 6.7.3:","structural steel at least 0.3125 in thick, used as the floor for every owner."],["Plan size:",sp.LpAuto||sp.BpAuto?"0 entered: MassDOT Part II Dwg 14.1.4 (pad + 2 in along the beam; the larger of pad + 2 in and flange + 2 in across).":"entered (panel I-8); the plate must cover the pad."]]),"soleT")
+    edmNL("The plate thickness t<sub>CL</sub> is given at the bearing centreline; the bevel makes one end thinner.",[["Minimum:",esc(sp.tmin.src)+(sp.tmin.user?"; replaced by the entered thin-end minimum "+t(sp.tmin.end,3)+" in (override, used).":".")],
+      ["AASHTO 6.7.3:","structural steel at least 0.3125 in thick, the floor under any entered minimum."],["Plan size:",sp.LpAuto||sp.BpAuto?"0 entered: MassDOT Part II Dwg 14.1.4 (pad + 2 in along the beam; the larger of pad + 2 in and flange + 2 in across).":"entered (panel I-8); the plate must cover the pad."]]),"soleT")
     +checkLine("Sole plate thickness ≥ minimum",sp.tDC,"["+sp.tmin.ref+"]","soleT")+checkLine("Sole plate covers the pad",sp.plDC,"[MassDOT Part II Dwg 14.1.4]","soleT");
   o+=eqB("Sole plate bending and shear beyond the flange tip (Strength I, per inch along the beam)","AASHTO 14.8.1, 6.12.2.2.7, 6.13.5.3"+(b.md?"; MassDOT §3.5.7.7":""),[
     `P_u = \\gamma_{DL}\\,P_{DL} + \\gamma_{LL}\\,P_{LL} = ${t(sp.gDL,2)}(${t(R.Pdl,1)}) + ${t(sp.gLL,2)}(${t(R.Pll,1)}) = ${t(sp.Pu,1)}\\ \\text{kip}, \\quad \\sigma_u = \\dfrac{P_u}{A} = \\dfrac{${t(sp.Pu,1)}}{${t(R.A,1)}} = ${t(sp.sigU)}\\ \\text{ksi}`,
@@ -1809,7 +1811,7 @@ function edmAsmReport(T,topic,dcStep,KEY,R){ const sp=R.sole, ab=R.anch, AA="AAS
     w=topic(T,"soleT","Sole plate thickness",sp.tmin.ref);
     w.add({id:"tn",label:"Thin end",sym:"t_{thin}",eq:"t_{CL} - \\beta\\,\\frac{L_p}{2}",sub:N(sp.tCL,3)+" - "+N(sp.beta,4)+"\\cdot\\frac{"+N(sp.Lp,2)+"}{2}",value:sp.tThin,unit:"in",d:3});
     w.add({id:"tk",label:"Thick end",sym:"t_{thick}",eq:"t_{CL} + \\beta\\,\\frac{L_p}{2}",sub:N(sp.tCL,3)+" + "+N(sp.beta,4)+"\\cdot\\frac{"+N(sp.Lp,2)+"}{2}",value:sp.tThick,unit:"in",d:3});
-    dcStep(w,"soleT","Thickness against the minimum ("+sp.tmin.src+(sp.tmin.user?"; entered thin-end minimum":"")+")","\\max\\left(\\frac{t_{CL,min}}{t_{CL}},\\,\\frac{t_{end,min}}{t_{thin}}\\right)","\\max\\left(\\frac{"+N(sp.tmin.cl,4)+"}{"+N(sp.tCL,3)+"},\\,\\frac{"+N(sp.tmin.end,4)+"}{"+N(sp.tThin,3)+"}\\right)",sp.tmin.ref+"; "+AA+"Art. 6.7.3");
+    dcStep(w,"soleT","Thickness against the minimum ("+sp.tmin.src+(sp.tmin.user?"; replaced by the entered thin-end minimum (override, used)":"")+")","\\max\\left(\\frac{t_{CL,min}}{t_{CL}},\\,\\frac{t_{end,min}}{t_{thin}}\\right)","\\max\\left(\\frac{"+N(sp.tmin.cl,4)+"}{"+N(sp.tCL,3)+"},\\,\\frac{"+N(sp.tmin.end,4)+"}{"+N(sp.tThin,3)+"}\\right)",sp.tmin.ref+"; "+AA+"Art. 6.7.3");
     w=topic(T,"solePl","Sole plate size",MD+"Part II Dwg 14.1.4");
     w.add({id:"Lp",label:sp.LpAuto?"Plate length: pad + 2 in (0 entered)":"Plate length (entered)",sym:"L_p",eq:sp.LpAuto?"L_{pad} + 2":"",sub:sp.LpAuto?N(sp.padAl,2)+" + 2":"",value:sp.Lp,unit:"in",d:2});
     w.add({id:"Bp",label:sp.BpAuto?"Plate width: larger of pad + 2 in and flange + 2 in (0 entered)":"Plate width (entered)",sym:"B_p",eq:sp.BpAuto?"\\max(B_{pad} + 2,\\,b_f + 2)":"",sub:sp.BpAuto?"\\max("+N(sp.padAc,2)+" + 2,\\,"+N(sp.bf,2)+" + 2)":"",value:sp.Bp,unit:"in",d:2});
@@ -1859,8 +1861,8 @@ function edmAsmAssum(){ const R=LAST, out=[]; if(!R) return out; const own=S.own
 function edmAsmRefs(R){ const r=[];
   if(R.sole||R.anch) r.push(["AASHTO LRFD, 10th Ed. (2024): bearing assembly","Art. 14.8.1, 14.8.2 / C14.8.2 (tapered plate, 0.010 rad), 14.8.3.1 (anchorage), 14.8.3.2; 6.5.4.2 (φ); 6.7.3 (minimum thickness); 6.12.2.2.7 (plate flexure); 6.13.3.2.4, 6.13.3.4 (Table 6.13.3.4-1), 6.13.3.5 (fillet welds); 6.13.5.3 (shear yielding)"+(R.anch?"; 3.10.9.2 (Zone 1 connection force, verify)":"")],
     ["MassDOT Bridge Manual, Hundredth Anniversary Edition","Part I §3.5.7.6 (bevel), §3.5.7.7, §3.5.7.11 (anchor bolts), §3.4.1.1 (seismic restraints); Part II Dwgs 14.1.1 to 14.1.4 (sole plate, weld)"],
-    ["RIDOT Bridge Design Manual (April 2026)","§14.4.4 (sole plates, masonry plates and anchor rods designed by the designer); no sole plate minimum, AASHTO 6.7.3 used (verify)"],
-    ["CTDOT Bridge Design Manual (2024) / BRSDM","Vol. 2 §14.8.3.1 (elastomeric bearings unattached; anchor bolt holes outside the bearing); no sole plate minimum found, AASHTO 6.7.3 used (verify)"]);
+    ["RIDOT Bridge Design Manual (April 2026)","§14.4.4 (sole plates, masonry plates and anchor rods designed by the designer); no sole plate minimum given; engineer's minimum ¾ in at the thin end used"],
+    ["CTDOT Bridge Design Manual (2024) / BRSDM","Vol. 2 §14.8.3.1 (elastomeric bearings unattached; anchor bolt holes outside the bearing); no sole plate minimum found; engineer's minimum ¾ in at the thin end used"]);
   if(edmRhUsed()) r.push(["Rotation helper","MassDOT §3.5.6.2, §3.5.6.3, §3.5.7.6 and Figs. 3.5.7-2 to 3.5.7-4 (camber and live load 3.2 Δ/L; dead load neglected for a steel girder cambered for it); AASHTO 2.5.2.6.2 (Δ_LL); simple-span statics"]);
   return r; }
 /* EDRH (2026-12-02): the rotation helper. Magnitudes in rad, as the app adds them. Each part: computed θ (symbolic → substituted → result),
