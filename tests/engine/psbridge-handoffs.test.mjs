@@ -23,6 +23,8 @@ const W = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'rigid', 'lld
 const M = W.PSBModel, D = W.PSBDesign, BR = W.PSBBridge, H = W.PSBHandoffs;
 const O = oldEngine();
 const J = v => JSON.parse(JSON.stringify(v));
+// PSLINK (2026-12-01, engineer: the old PS app is obsolete): the refusal texts name this app "Prestressed Bridge Design", not "PS-Beam" (the old text otherwise)
+const PSLINK = t => t.replace('Update PS-Beam.', 'Update Prestressed Bridge Design.').replace('PS-Beam needs girder factors', 'Prestressed Bridge Design needs girder factors');
 const NOW = '2026-11-14T15:00:00.000Z';
 O.__NOW = NOW;
 
@@ -111,7 +113,7 @@ test('lldf: every payload is read as the old app reads it; a pull gives the old 
         const inp = D.inputs(P0);
         O.__store.clear(); if (raw != null) O.__store.set('bridgeSuite.v1.lldf', raw); O.__db = db;
         const r0 = O.lldfResolveFor(J(inp)), r1 = H.lldfResolve(J(inp), raw, db);
-        assert.equal(JSON.stringify(r1), JSON.stringify(r0), `${name} / ${pn} / ${db ? db.label : 'no beam'}: resolve`);
+        assert.equal(JSON.stringify(r1), PSLINK(JSON.stringify(r0)), `${name} / ${pn} / ${db ? db.label : 'no beam'}: resolve`);
         if (r0.why) continue;
         assert.equal(JSON.stringify(H.lldfTheirs(J(inp), r1)), JSON.stringify(O.lldfTheirsFor(J(inp), r0)), name + ': theirs');
         // the old page's apply on its inputs; the new app's pull on its project
@@ -153,7 +155,7 @@ test('dlLoads: read as the old app reads it; a pull gives the old app\'s inputs 
       const raw = pay == null ? null : typeof pay === 'string' ? pay : JSON.stringify(pay), inp = D.inputs(P0);
       O.__store.clear(); if (raw != null) O.__store.set('bridgeSuite.v1.dlLoads', raw);
       const r0 = O.dlResolveFor(J(inp)), r1 = H.dlResolve(raw);
-      assert.equal(JSON.stringify(r1), JSON.stringify(r0).replace(', and click \\"Send DL to MCT Loads\\" — then', ' and send its dead loads (DC2 / DW) — then'), `${name} / ${pn}: resolve`);
+      assert.equal(JSON.stringify(r1), PSLINK(JSON.stringify(r0).replace(', and click \\"Send DL to MCT Loads\\" — then', ' and send its dead loads (DC2 / DW) — then')), `${name} / ${pn}: resolve`);
       if (r0.why) continue;
       assert.equal(JSON.stringify(H.dlTheirs(r1)), JSON.stringify(O.dlTheirsFor(r0)));
       const P = J(P0), c = BR.hasTypes(P) ? BR.shown(P) : null;
