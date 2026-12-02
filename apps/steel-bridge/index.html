@@ -417,7 +417,7 @@
     const st = W ? `<b>On</b>${m === 'auto' ? ' (automatic: a weathering grade is used)' : ''}: every strength, service, fatigue and constructibility check uses the plates less ${fr(v.top)} in (top flange, web), ${fr(v.bot)} in (bottom flange) and ${fr(v.st)} in (stiffeners); self-weight, analysis stiffness, drawings and quantities use the plates as ordered; Auto design adds the sacrificial thickness above the owner minimums. Worked: <a href="#" data-gotab="sec">Section properties tab</a>.`
       : `<b>Off</b>${m === 'auto' ? ' (automatic: no weathering grade is used)' : ''}: the plates as entered in every check.`;
     return `${sel('materials.wsUncoated', `Uncoated weathering steel <span class="note">(${esc(OWN.cite(r))}: sacrificial thickness)</span>`, [['auto', 'Automatic (on with a weathering grade)'], ['yes', 'Yes: design with the reduced plates'], ['no', 'No (coated, or not weathering steel)']], m)}
-      <p class="note" id="ws-status">${st} ${esc(r.text)}.${W && !W.weath ? ' <b>Note:</b> no girder plate is a weathering grade.' : ''}</p>`;
+      <p class="note" id="ws-status">${st}${W && !W.weath ? ' <b>Note:</b> no girder plate is a weathering grade.' : ''}</p>`;
   }
   const TABS = [['proj', 'Project'], ['layout', 'Bridge layout'], ['xsec', 'Cross-section'], ['gird', 'Girders & plates'], ['mat', 'Materials'], ['framing', 'Framing & bracing'], ['loads', 'Loads'], ['stf', 'Stiffeners'], ['fs', 'Fatigue & studs'], ['spl', 'Splices'], ['ad', 'Auto design']];   // ad: the Auto design settings and Run (ADIN, 2026-11-09; its results stay on the Auto design output tab)
   if (!TABS.some(t => t[0] === ui.itab)) ui.itab = 'proj';   // an unknown saved tab: the first one
