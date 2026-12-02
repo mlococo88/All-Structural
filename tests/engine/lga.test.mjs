@@ -192,3 +192,22 @@ test('app -> lga -> app with the MassDOT pile-cap rule: the barrier inputs come 
   deepNear(o.dc2_dist_pct, c.dl.dc2.map(v => 100 * v / c.dl.dc2.reduce((a, b) => a + b, 0)), 'DC2 shares');
   const P2 = imp(e.file).project; near(P2.xs.edges.L.bwt, P1.xs.edges.L.bwt, 1e-12, 'barrier weight'); near(P2.xs.edges.R.bwt, P1.xs.edges.R.bwt, 1e-12, 'barrier weight R');
 });
+
+// LGAU (2026-12-01; engineer decision A of 2026-11-30, SBPR): a girder line with no girder type is exported with the plates of the first
+// plate girder of its position (exterior for G1 and G_n, interior otherwise): SBDAnalysis.plateOfLine, the one rule of the analysis, Drawings,
+// Deflection tab and hand-offs (was: the first type, index 0). Made-up project saved before girder types: Interior (no line) listed first,
+// Exterior (no line) second, different bottom flanges; their design lines are G2 and G1, so G3, G4 and G5 have no type.
+test('export: a line with no girder type takes the first plate girder of its position (plateOfLine), named in the notice', () => {
+  const P = J(M.defaultProject()), AN = W.SBDAnalysis, e = J(P.girders[0]);
+  P.girders[0].position = 'interior'; delete P.girders[0].line; delete P.girders[0].lines;
+  Object.assign(e, { id: 'GE', label: 'GE', position: 'exterior' }); delete e.line; delete e.lines; e.segments.forEach(s => { s.botT = +s.botT + 0.25; });
+  P.girders.push(e);
+  const nb = Math.round(P.xs.nb); assert.equal(nb, 5); assert.deepEqual(J(M.unassigned(P)), [2, 3, 4]);
+  const r = exp(P), lab = k => P.girders[k].label || P.girders[k].id;
+  assert.deepEqual(J(r.calc.typeOfLine.map(lab)), ['GE', 'G1', 'G1', 'G1', 'GE'], 'G1: GE (its own line), G2: G1 (interior, its own line), G3, G4: G1, G5: GE (was: G1, the first type)');
+  [2, 3, 4].forEach(j => assert.equal(r.calc.typeOfLine[j], AN.plateOfLine(P, j, nb), `G${j + 1}: plateOfLine`));
+  const o = r.file.project, bot = l => o.girder_segments_by_label[l].map(q => q.bf_t);
+  assert.deepEqual(bot('G5'), bot('G1'), 'G5 written with GE\'s plates'); assert.deepEqual(bot('G3'), bot('G2'), 'G3 with the interior plates');
+  assert.notDeepEqual(bot('G5'), bot('G2')); assert.equal(o.girder_schedule_same_all, false);
+  assert.ok(r.summary.approx.some(t => /G3, G4, G5 have no girder type: the plates of the first girder type of the line's position .*G3: G1, G4: G1, G5: GE/.test(t)), r.summary.approx.join(' | '));
+});

@@ -141,6 +141,8 @@
     const { R, inp } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, rt = R.rating, sh = R.shrRating, sv = R.svcRating, md = rt.mid;
     const evRF = (p, v) => rfs(v) || ev(p, 3);
     let h = K().gcard('Load rating: rating factors', 'gfx_rt');
+    // RSW (2026-12-01; #1730 Q6): with the RIDOT two live-load cases the rating takes case 1 (engine/ridotsw.js rateView)
+    if (R.swCases && R.swCases.rate) h += `<p class="note" id="rtSwNote"><b>RIDOT two live-load cases (BDM 3.4.1.1.1):</b> the rating takes <b>case 1</b> at every station: the lanes over the mountable sidewalk (N<sub>L</sub> = ${R.swCases.NL[0]}, DF<sub>M</sub> = ${k.fx(R.swCases.dfm1, 4)}), no pedestrian load, as the Steel Bridge app (the engineer's decision of 2026-11-26) ${wk('ld.sw.rate', '§', 'lds')}. The design checks take the more severe case at each station (<a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>).</p>`;
     h += `<p class="note">LRFR design-load rating (HL-93). The rating at every analysis station of the girder (the cards "Load rating along the girder") gives the governing rating factors; the cards after them are the engine's own rating at its governing sections and the entered vehicles. Every MBE citation is to the AASHTO MBE 4th Ed. (2026).</p>`;
     h += k.card('Condition and system factors (MBE 4th Ed. 6A.4.2.3 / 6A.4.2.4)', k.kv([['φ<sub>c</sub> × φ<sub>s</sub> entered', `${ev('rating.phiC', 2)} × ${ev('rating.phiS', 2)} <a href="#" data-goin="loads">Loads tab</a>`],
       ['φ<sub>c</sub>φ<sub>s</sub> used, flexure (not less than 0.85, MBE 4th Ed. Eq. 6A.4.2.1-3; not more than 1.00)', `<b>${ev('rating.phiCS', 3)}</b>${rt.phiCSfloor ? ' (floored at 0.85)' : rt.phiCScap ? ' (capped at 1.00)' : ''} ${wk('rt.phiCS')}`]]

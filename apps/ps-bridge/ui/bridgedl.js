@@ -97,7 +97,11 @@
     h += opt(P, 'xs.dl.curbW', 'Sidewalk curb width (owner width checks)', 'in', 'blank = 6 in', 'OGW (2026-11-30): the sidewalk width runs from the deck edge to the curb face, so it includes the curb; the owner sidewalk width warnings (RIDOT BDM 2.2.1.7, CTDOT BRSDM V2 13.11.2) take the clear width = width − this curb width.')
       + opt(P, 'xs.dl.curbH', 'Approach curb reveal (CTDOT curb check)', 'in', 'blank = 6 in', 'OGW (2026-11-30): CTDOT BRSDM V2 13.11.2, the sidewalk curb height to match the approach curb (6 in where there is none); an advisory.');
     h += opt(P, 'xs.dl.wcA', 'Curb / sidewalk / median concrete', 'kcf', 'blank = w_c');
-    h += '<p class="note">A sidewalk thinner than 12 in is mountable and does not move the live-load traffic face (d<sub>e</sub>).</p>';
+    // RSW (2026-12-01; the engineer's #1730 Q1 for this app): owner RIDOT: the mountable curb height (blank = 8 in), Settings > Live-load distribution
+    const rid = DL().mountH ? DL().mountH(P) : null;
+    if (rid != null) h += opt(P, 'xs.dl.mountH', 'Mountable sidewalk curb height (RIDOT)', 'in', `blank = ${DL().MOUNT_H} in`, 'Owner RIDOT: a sidewalk no thicker than this is mountable by vehicles, and RIDOT BDM 3.4.1.1.1 two live-load cases are worked (lanes over the sidewalk without the pedestrian load; curb-to-curb lanes with it; the more conservative governs). Blank = 8 in, the engineer\'s setting: AASHTO LRFD does not define a mountable height.');
+    h += rid != null ? `<p class="note" id="swMountNote">RIDOT: a sidewalk no thicker than ${fx(rid, 2)} in is mountable: it does not move the base live-load traffic face (d<sub>e</sub>), and the two live-load cases of RIDOT BDM 3.4.1.1.1 are worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>. A thicker sidewalk's curb face is the traffic face.</p>`
+      : '<p class="note">A sidewalk thinner than 12 in is mountable and does not move the live-load traffic face (d<sub>e</sub>).</p>';
     // PR 9: wearing surface and overlays (DW, between the traffic faces, equally)
     h += sub('Wearing surface');
     h += sel(P, 'xs.dl.wsMode', 'Wearing surface entered as', [['psf', 'Weight (psf)'], ['thk', 'Thickness × unit weight']]);
