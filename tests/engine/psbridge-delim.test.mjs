@@ -83,6 +83,7 @@ test('DE-1 with RIDOT two cases: case 2 d_e = −4.0 ft is limited to −1.0 ft 
   assert.ok(q && C && q.de1 === 1 && q.de2 === -4, 'cases');
   assert.equal(e.R.df.deLim, undefined, 'case 1: no limit'); near(e.R.dfm, 0.5371, 5e-5, 'case 1 DF_M');
   near(C.d2.eM, 0.77 - 1 / 9.1, 1e-12, 'case 2 e_M with d_e,lim'); near(C.d2.eV, 0.5, 1e-12, 'case 2 e_V');
-  near(C.dfm2, (0.77 - 1 / 9.1) * C.d2.m2, 1e-9, 'case 2 DF_M = e_M g_M2 (governs)'); near(C.dfm2, 0.3896, 5e-5); near(C.dfv2, 0.3075, 5e-5, 'case 2 DF_V = 0.5 g_V2');
+  // with NL1 (#1813): N_L,2 = 1, so e_M,lim g_M2 = 0.3896 is not a candidate; the rigid section with one lane + PL governs (0.3896 / 0.3075 with DE-1 alone)
+  assert.ok(C.d2.nl1, 'case 2 one lane'); near(C.dfm2, 0.2571, 5e-5, 'case 2 DF_M'); near(C.dfv2, 0.2571, 5e-5, 'case 2 DF_V');
   const S = WP.PSBWorked.loads(e.i, e.R); S.pairs.filter(z => /^ld\.sw\./.test(z.id)).forEach(z => near(z.shown, z.engine, 1e-9, z.id));
 });
