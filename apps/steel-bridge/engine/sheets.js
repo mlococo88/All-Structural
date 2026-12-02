@@ -34,7 +34,7 @@
   'use strict';
   const X_ = () => window.SharedDxf, DW = () => window.SBDDrawings;
   const f0 = v => (+v).toFixed(0), f2 = v => (+v).toFixed(2);
-  const frac = v => X_().frac(v), dIn = v => X_().fmtIn(v), dFI = v => X_().fmtFtIn(v), str = s => X_().str(s);
+  const frac = v => X_().frac(v), dIn = v => X_().fmtIn(v), dFI = v => X_().fmtFtIn16(v), str = s => X_().str(s);   // DIM16 (2026-11-30): feet-inches to 1/16 in
   const PAPER = { D: [34, 22], B: [17, 11] };
   const GAM = 490 / 1728;   // steel, lb/in^3 (490 pcf; the analysis's 3.4028 lb/ft per in^2, SB2-A2)
   const nm = v => (v === '' || v == null ? NaN : +v);
@@ -561,7 +561,7 @@
      section, the general notes) at the same plot scale, packed top-down in columns, a table longer than a sheet continued on the next with
      "(CONTINUED)". Paper D is unchanged (one sheet each). Blocks: { t: 'table', title, cols, rows } | { t: 'notes', title, lines, wc }. */
   const blockDraw = (D, b, x, y) => b.t === 'notes' ? DW().notes(D, D.layer('ANNO-TEXT', 7), x, y, b.title, b.lines, b.wc) : DW().table(D, D.layer('TABL', 7), x, y, b.cols, b.rows, b.title);
-  function blockBox(b) { const D = X_().drawing({ prefix: 'S-' }); D.k = 1; D.h = DW().TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }   // [x0, y0, x1, y1] in plotted inches, origin at (0, 0)
+  function blockBox(b) { const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true }); D.k = 1; D.h = DW().TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }   // [x0, y0, x1, y1] in plotted inches, origin at (0, 0)
   /* the pages of blocks in the drawing area aw x ah (plotted inches): [[{ b, x, y }]] with x, y the block's origin from the area's top left */
   function blockPages(blocks, aw, ah) {
     const gapY = 0.25, gapX = 0.5, list = [];
@@ -609,7 +609,7 @@
      the SCALE cell says "(HALF SIZE)", the footer gives the print's scale 1:2k and the outer border is left out (SBPS-4); the Drawings tab's Print buttons on paper D, SBPS-3) }.
      Returns { D, sheets: [{ n, id, title, k, W, H, ox, i0, iC (title block start), i1, over }], miss: [[what, why]], Q (quantities) } */
   function build(G, RS, opt) {
-    opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix });
+    opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true });   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     const C = { G, RS, P, o: opt, list: [], miss: [], date: opt.date || new Date().toISOString().slice(0, 10) }, list = [], skip = (w, why) => C.miss.push([w, why]);
     const add = (id, title, fn, c, kmin, grp, kOf) => list.push({ id, title, fn, c: { ...C, ...(c || {}) }, kmin, grp, kOf });   // SBTXT: grp (the sheets of a split drawing, for opt.only), kOf (at the scale of that sheet)
     const NOR = 'RESULTS NOT CALCULATED (DRAWINGS TAB: CALCULATE RESULTS)', anOk = pg => RS && RS.pg[pg] && RS.pg[pg].an;

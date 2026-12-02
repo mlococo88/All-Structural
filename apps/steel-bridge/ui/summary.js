@@ -206,7 +206,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     const DW = window.SBDDrawings, GR = window.SBDGraphics, X = window.SharedDxf; if (!DW || !GR || !X) return '';
     try { const G = DW.model(P); if (G.errors && G.errors.length) return `<div class="alert">${esc(G.errors.join(' '))}</div>`;
       // the drawing's scale for a figure about 10 in wide (the Drawings sheet: 30 in), so that its text reads at the figure's size; the geometry is the sheet's
-      const wIn = ((G.ys[G.nb - 1] || 0) + (+G.deck.ohL || 0) + (+G.deck.ohR || 0)) * 12, D = X.drawing({ prefix: 'S-' });
+      const wIn = ((G.ys[G.nb - 1] || 0) + (+G.deck.ohL || 0) + (+G.deck.ohR || 0)) * 12, D = X.drawing({ prefix: 'S-', fmt: X.fmtFtIn16, close: true });   // DIM16: as the Drawings sheet
       DW.section(G, D, { k: DW.scaleFor(wIn * 1.3, 10) }); return GR.tightSvg(D, { bg: '#fff', width: '100%' }); }
     catch (e) { return `<div class="alert">Cross-section: ${esc(e && e.message)}</div>`; }
   }

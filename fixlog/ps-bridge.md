@@ -11193,6 +11193,20 @@ Old head (d734175a) → new head, `PSBHoldDown.compute` in Node, 785 designs (ev
   - **LV-3-D2.** S > 16 ft, exterior: the two-or-more-lanes e g_interior term is replaced by the lever rule (as lldf.html); this lowers the exterior factor in the 5 @ 17 ft case (1.1711 → 1.1176). The rigid section (4.6.2.2.2d) and the one-lane lever rule still apply.
   - **LV-3-D3.** The lever rule uses the bridge's real geometry (bays, overhangs, traffic faces, N_L from the clear roadway, lanes of 3.6.1.1.1). The engine's rigid section still uses the entered N_L ("Design lanes N_L (rigid cross-section check)") and the e factors the unclamped d_e (lldf.html clamps d_e ≥ −1.0 ft); neither is changed here (both pre-existing; outside N_b = 3 / S > 16 too).
   - **LV-3-D4.** NEXT beams are not changed: NX-1 (#1726, merged before this PR) gives NEXT F per-stem type (k) factors in its own wrapper (`engine/lldf-next.js`), whose N_b is the stem count (2 per beam, so never 3); whether its exterior-stem lever rule or the per-stem S > 16 ft case should follow LV-3 is not addressed here.
+
+
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — Drawings: feet-inch dimensions to 1/16 in; a repeated dimension that does not add up shows its sum and a note   [display only]
+Engineer's decision (2026-11-30), as Steel Bridge (fixlog/steel-bridge.md DIM16; shared part fixlog/shared-dxf.md DIM16).
+- **Where:** `ui/sheets.js` `build`: `X_().drawing({ prefix: 'S-' })` → `X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true })`; `blockBox` the same.
+  `section`: `D.chainH(lD, xs, yDim, yLow);` → `D.chainH(lD, xs, yDim, yLow, { name: (a, b) => the run from G1 to G_nb ? 'W_cc' : '' });`.
+  `plan`: `D.chainV(lD, [...], xR + 5 * h, xR);` → the same call with `{ name: ... 'W_cc' }` for the run from G1 to G_nb. Engine files (pbd-*.js) untouched.
+- **Saved data (§5):** none. **Governing provision:** none (display only).
+- **Check case:** engineer's case (new project, 11 girders, bays 10 × 4.6 ft, overhangs 0.875 ft): before section and plan `10 1/2"`, `10@4'-7 1/4"`, `10 1/2"`, `DECK 47'-9"`;
+  after `10 1/2"`, `10@4'-7 3/16" = 45'-11 7/8"` + note `(W_cc 46'-0": SPACING EXACT 4.600 FT)` (0.7 h under the line; on the plan right of the vertical line), `10 1/2"`, `DECK 47'-9"`.
+  New project unchanged: `3'-0"`, `4@9'-0"`, `3'-0"`, `DECK 42'-0"`.
+- **How verified:** engine results (PSBBridge.results of new, default, engineer's case and every recorded design) hashed main vs branch: identical; `tests/engine/dims16.test.mjs`; smokes `ps-bridge-drawings`, `-drawings2`, `-drawings3`.
+- **Other copies:** Steel Bridge sheets. **Open items:** none.
+
 ## 2026-12-01 — PR: claude/ps-strand-row-pos (4b) — Straight strand rows: per-row placement between the voids / in the webs (box beams, voided slabs)   [input, drawing and input check; no computed result changes]
 - **Request:** docs/ps-bridge-plan.md §5 row 4b (PS-33 follow-up); engineer 2026-12-01 "Do all your recommendations" and the answers of 2026-12-01: Q1 a "between the voids" row with fewer strands than slots fills the OUTERMOST symmetric pairs first; Q2 an odd count uses the centred grid (0, ±2 in, …) and is an input error when the centre slot does not fit (e.g. inside the centre void); an even count is always allowed; Q3 "in the webs" with an odd count is an input error ("n must be even: half in each web").
 - **Standard patterns (checked in the CTDOT BDM, plates 5.1.3–5.1.6, PDF p. 318–321; 5.2.2 / 5.2.3, p. 328 / 329; described, not copied):** voided slabs: the bottom row across the width on a 2 in grid, the rows above with strands only on that grid where the voids leave room (between and outside them); box beams: the bottom rows across the bottom slab and single vertical columns of strands in each web at 2 in spacing.
