@@ -46,10 +46,11 @@ test('RSW (1): hand check on the made-up bridge (the Steel Bridge app\'s #1730 g
   const Xext = 17.5, x = [...Array(10).keys()].map(i => i * S - Xext), sx2 = x.reduce((a, v) => a + v * v, 0);
   const g2 = 0.85 * (2 / 10 + Xext * ((Xext - 4 - 5) + (Xext - 4 - 17)) / sx2);
   near(C.d2.ped.rigid, g2, 1e-12, 'g_rigid,2 (steel: 0.22961)'); near(C.d2.ped.rigid, 0.22961, 1e-5, 'g_rigid,2 = 0.2296'); assert.equal(C.d2.ped.lever, 0, 'lever, wheels outside S');
-  near(C.dfm2, 0.22961, 1e-5, 'DF_M,2'); near(C.rM, C.dfm2 / R.dfm, 1e-15, 'r_M');
+  // DE-1 (2026-12-02): d_e,2 = −4.0 ft is limited to −1.0 ft in e (Art. 4.6.2.2.2d): e_M g_M2 = 0.6601 g_M2 now governs case 2 (was the rigid section 0.22961)
+  near(C.d2.ped.tM, (0.77 - 1 / 9.1) * C.d2.m2, 1e-12, 'e_M,lim g_M2'); near(C.dfm2, Math.max(C.d2.ped.tM, C.d2.ped.lever, C.d2.ped.rigid) * C.d2.skM, 1e-12, 'DF_M,2'); near(C.dfm2, 0.32263, 1e-5, 'DF_M,2 (0.22961 without DE-1)'); near(C.rM, C.dfm2 / R.dfm, 1e-15, 'r_M');
   // x = 30 ft: M_HL93 per lane 1,226.96 kip-ft (the steel app's); case 1 1.2(0.4457)(1,226.96) = 656.25; case 2 1.2(0.2296)(1,226.96) + 89.84
   const a = C.at('Mpos', 30); near(a.c1 / 12 / R.dfm, 1226.96, 0.01, 'M per lane at 30 ft'); near(a.f1 / 12, 656.25, 0.01, 'case 1 factored');
-  near(a.pl / 12, 0.2304 * 30 * 26 / 2, 0.05, 'M_PL at 30 ft (steel: 89.84)'); near(a.pl / 12, 89.84, 0.01, 'M_PL'); near(a.f2 / 12, 1.2 * 0.22961 * 1226.96 + 89.84, 0.05, 'case 2 factored');
+  near(a.pl / 12, 0.2304 * 30 * 26 / 2, 0.05, 'M_PL at 30 ft (steel: 89.84)'); near(a.pl / 12, 89.84, 0.01, 'M_PL'); near(a.f2 / 12, 1.2 * C.dfm2 * 1226.96 + 89.84, 0.05, 'case 2 factored');
   assert.equal(a.case, 1, 'case 1 governs G1 (as the steel app)');
   // fatigue: case 1's one-lane lever 0.4457/1.2 = 0.3714 (steel: 0.3714), case 2 without PL 0.2192 (steel: 0.2192)
   near(C.fat1 / 1.2, 0.3714, 1e-4, 'g_fat,1'); near(C.fat2u / 1.2, 0.2192, 1e-4, 'g_fat,2'); assert.equal(C.fatCase, 1); assert.equal(C.defCase, 1);
@@ -145,7 +146,7 @@ test('RSW (8): with LV-3 (N_b = 3): each case\'s faces in the lever rule, the pe
   assert.deepEqual(J(A.w), [23, 14]); assert.deepEqual(J(A.NL), [2, 1]); near(A.de[1], -3, 1e-12, 'd_e,2');
   near(a.R.dfm, 0.79, 1e-9, 'G1 case 1: rigid 1.2(1/3 + 10(6.5)/200)');
   const p = A.d2.ped; near(p.lever, 0.25, 1e-12, 'lever with the pedestrian lane: 1.00 × 0.5(13 − 8)/10'); assert.equal(p.tM, 0, 'NL1 (2026-12-02): N_L,2 = 1, so the two-or-more-lanes term (e_M g_M2 = 0.44033 × 0.86643 = 0.3815) is not a candidate'); assert.ok(A.d2.nl1, 'case 2 one lane');
-  near(p.rigid, 1 / 3 + 10 * 2 / 200, 1e-12, 'rigid, 1 lane + PL (m 1.00)'); near(A.dfm2, 0.43333, 1e-5, 'G1 case 2 = rigid');
+  near(p.rigid, 1 / 3 + 10 * 2 / 200, 1e-12, 'rigid, 1 lane + PL (m 1.00)'); near(A.dfm2, 0.43333, 1e-5, 'G1 case 2 = rigid (NL1: e_M,lim g_M2 of DE-1 not a candidate at N_L,2 = 1)');
   assert.equal(A.at('Mpos', 40).case, 1); assert.equal(A.at('Vx', 0).case, 1);
   near(b.R.dfm, 0.86643, 1e-5, 'G2 DF_M'); near(B.dfm2, B.d2.m1 * B.d2.skM, 1e-12, 'G2 moment, case 2 (N_L,2 = 1, NL1 2026-12-02): g_M1 (LV-3, one lane); was the same as case 1 (r_M = 1)'); near(B.dfm2, 0.60486, 1e-5, 'G2 DF_M,2'); { const z = B.at('Mpos', 40); assert.equal(z.case, z.f2 > z.f1 + 1e-9 ? 2 : 1, 'G2 midspan: the case with the larger factored live load'); }
   for (const g of [1, 2]) { P.design = { g, s: 1 }; const X = W.PSBReportData.compute(P, null); assert.equal(X.err, '');

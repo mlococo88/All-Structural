@@ -77,20 +77,25 @@
       if (fg.thV > 0) it('d', 'Beam depth (shear skew correction)', 'd', 'in', 1, fg.d, L.d[0], L.d[1], 'Table 4.6.2.2.3c-1');
     } else {
       const noTop = !(+inp.ts > 0), SC = window.PSBSections, ps42 = !!(SC && SC.noTop && SC.noTop(inp));
+      // LV-3-D1 (engineer 2026-12-01: "yes"): where engine/lldf-lever.js applied the lever rule (df.lv), N_b = 3 and S > 16 ft are information,
+      // not a FAIL: outside the equation range, the lever rule used (Art. 4.6.2.2.1 and the N_b = 3 rows of the tables); linked to ld.lv.*
+      const lvS = !nx && !next && df.lv && df.lv.wide, lvN = !nx && !next && df.lv && df.lv.n3;
       if (nx) it('S', 'Stem spacing (S_b / 2, the stems of the NEXT F beams)', 'S', 'ft', 3, nx.S, RANGE.S[0], RANGE.S[1], TK.int);
-      else it('S', next ? 'Beam width (the spacing of the double tees)' : 'Girder spacing', 'S', 'ft', 3, next ? df.Sf : +inp.S, RANGE.S[0], RANGE.S[1], TK.int);
+      else it('S', next ? 'Beam width (the spacing of the double tees)' : 'Girder spacing', 'S', 'ft', 3, next ? df.Sf : +inp.S, RANGE.S[0], RANGE.S[1], TK.int,
+        lvS ? { level: 'note', lever: true, link: 'ld.lv.S', note: 'Outside the equation range: lever rule used (Art. 4.6.2.2.1, S > 16.0 ft; §ld.lv.S).' } : null);
       if (next && noTop) it('ts', 'Slab thickness (no topping: the integral top flange)', 't_s', 'in', 2, R.g && R.g.next ? +R.g.next.ft : NaN, RANGE.ts[0], RANGE.ts[1], TK.int);
       else it('ts', 'Slab thickness', 't_s', 'in', 2, +inp.ts, RANGE.ts[0], RANGE.ts[1], TK.int, ps42 ? { level: 'warn', note: 'PS-42 (engineer decision 2026-11-14): a NEDBT without a topping keeps the engine\'s type (k) factors, flagged; the factor is likely very conservative.' } : null);
       it('L', 'Span length', 'L', 'ft', 2, +inp.L, RANGE.L[0], RANGE.L[1], TK.int);
       if (nx) it('Nb', 'Number of stems (2 per NEXT F beam)', 'N_b', '', 0, nx.Nst, RANGE.Nb[0], RANGE.Nb[1], TK.int);
-      else it('Nb', 'Number of beams', 'N_b', '', 0, Math.round(+inp.nGirders || 0), RANGE.Nb[0], RANGE.Nb[1], TK.int, { note: df.lv ? 'With three beams the tables take the lesser of the equation and the lever rule (moment) and the lever rule (shear): applied (LV-3, steps ld.lv.*); the range item is still tested (AP-B-D4).' : 'With three beams the tables take the lesser of the equation and the lever rule, which the equations here do not do.' });
+      else it('Nb', 'Number of beams', 'N_b', '', 0, Math.round(+inp.nGirders || 0), RANGE.Nb[0], RANGE.Nb[1], TK.int, lvN ? { level: 'note', lever: true, link: 'ld.lv.Nb', note: `Outside the equation range: lever rule used (${df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1'}, N_b = 3 rows: the lesser of the equation and the lever rule for moment, the lever rule for shear; §ld.lv.Nb).` } : { note: 'With three beams the tables take the lesser of the equation and the lever rule, which the equations here do not do.' });
       if (!(next && df.kgOmitted)) it('Kg', nx ? 'Longitudinal stiffness parameter of one stem' : 'Longitudinal stiffness parameter', 'K_g', 'in⁴', 0, df.Kg, RANGE.Kg[0], RANGE.Kg[1], TK.kg);
       // NX-O1 (engineer 2026-11-26; Art. 4.6.2.2.2d): the NEXT F exterior stem's d_e,st below −1.0 ft is limited to −1.0 ft in e (engine/lldf-next.js): a warning, not a FAIL
       if (df.ext) it('de', nx ? 'Exterior stem to the barrier face' : 'Exterior web to the barrier face', 'd_e', 'ft', 3, nx ? nx.deSt : +ld.de || 0, RANGE.de[0], RANGE.de[1], TK.ext,
-        nx && nx.deLim ? { level: 'warn', note: 'Below −1.0 ft: limited to −1.0 ft in the correction factor e (Art. 4.6.2.2.2d; engineer 2026-11-26); the lever rule and the rigid section use the actual value.' } : null);
+        (nx && nx.deLim) || (!nx && df.deLim) ? { level: 'warn', note: 'Below −1.0 ft: limited to −1.0 ft in the correction factor e (Art. 4.6.2.2.2d; engineer 2026-11-26 NEXT, 2026-12-01 DE-1 type (k)); the lever rule and the rigid section use the actual value.' } : null);
       // LL-O (2026-11-23): with "Exterior not less than interior" on, the interior equations are also used at the interior girder spacing
       // S_int (engine/lldf-opt.js): tested where it differs from this line's S (the same S: the item above is that test)
-      { const oi = df.opt && df.opt.int; if (oi && !next && isNum(oi.S) && Math.abs(oi.S - (+inp.S)) > 1e-9) it('Sint', 'Interior girder spacing (option "Exterior not less than interior")', 'S_int', 'ft', 3, oi.S, RANGE.S[0], RANGE.S[1], TK.int); }
+      { const oi = df.opt && df.opt.int; if (oi && !next && isNum(oi.S) && Math.abs(oi.S - (+inp.S)) > 1e-9) it('Sint', 'Interior girder spacing (option "Exterior not less than interior")', 'S_int', 'ft', 3, oi.S, RANGE.S[0], RANGE.S[1], TK.int,
+        oi.lv && oi.S > RANGE.S[1] + 1e-9 ? { level: 'note', lever: true, note: 'Outside the equation range: lever rule used for the interior comparison (Art. 4.6.2.2.1, S > 16.0 ft; §ld.lo.dfmI).' } : null); }
       it('th', 'Skew of the supports', 'θ', '°', 1, th, RANGE.th[0], RANGE.th[1], TK.skew, { note: 'Above 60° the moment reduction takes θ = 60° (the engine also caps the shear correction at 60°): refined analysis, 4.6.3.' });
     }
     const ex = (id, level, title, val, msg) => out.extra.push({ id, level, title, val, msg });
