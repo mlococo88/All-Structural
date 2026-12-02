@@ -388,6 +388,7 @@
       note: `${R.imp.text} The value shown is the girder line's pedestrian load${R.imp.utc ? ' plus its composite utility' : ''} that is not added (klf).` });
     if (R.ap && window.PSBApplic) window.PSBApplic.steps(add, inp, R, { n, g, par });   // AP-B: the ranges of applicability (4.6.2.2), steps ld.ap.*
     if (R.pl && window.PSBPL) window.PSBPL.steps(add, inp, R, { n, g, par });   // PL-A: the pedestrian live load (3.6.1.6), steps ld.pl.*
+    if (R.swCases && window.PSBRidotSW) window.PSBRidotSW.steps(add, inp, R, { n, g, par });   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1, steps ld.sw.*
     if (R.ut && window.PSBUT) window.PSBUT.steps(add, inp, R, { n, g, par });   // UT-N: utilities on the noncomposite section and the future utility allowance, steps ld.ut.*
     return K.done();
   }
@@ -462,6 +463,7 @@
         });
       }
     }
+    if (R.swCases && window.PSBRidotSW) window.PSBRidotSW.anSteps(add, inp, R, { n, g, par });   // RSW: both cases at the governing points, steps an.sw.*
     return window.PSBPL ? window.PSBPL.note(K.done(), R) : K.done();   // PL-A: the live-load steps say that LL+IM includes the pedestrian load
   }
   window.PSBWorked = { weakAxis, section, loads, analysis, kit, n, g, par };   // kit, n, g, par: for the worked steps of the PR 2c tabs (engine/worked-stress.js, worked-strength.js)

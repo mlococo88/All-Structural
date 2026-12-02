@@ -68,3 +68,21 @@ test('DE-1 with the lever rule (N_b = 3) and unequal bays (PS-19): e_M g_M2 take
   // interior lines: nothing
   for (const g of [2]) assert.equal(cell(bridge(4, [8, 10, 8], 0.25, 100), g).R.df.deLim, undefined);
 });
+
+/* RIDOT two cases (#1783, on main): a narrow made-up bridge: 5 girders at 5.25 ft, 2.5 ft overhangs, 1.5 ft barriers, 6.5 ft x 8 in mountable
+   sidewalks on both sides, 75 psf, L = 60 ft. Case 1 w = 26 − 3 = 23 ft (N_L = 2, d_e = 1.0 ft); case 2 w = 26 − 13 = 13 ft (N_L = 1,
+   d_e = −4.0 ft). The whole page's scripts (engine/ridotsw.js with them). */
+const PAGE_FILES = (await import('node:fs')).readFileSync(path.join(APP, 'index.html'), 'utf8').split('\n').map(l => l.match(/^\s*'([^']+\.js)',?/)).filter(Boolean).map(m => m[1]);
+const WP = loadShared(...PAGE_FILES.map(f => path.join(APP, f)));
+const rswCell = g => { const MP = WP.PSBModel, P = MP.newProject(); P.base.owner = 'RIDOT'; P.xs.nb = 5; P.xs.bays = [5.25, 5.25, 5.25, 5.25]; P.xs.ohL = P.xs.ohR = 2.5;
+  P.xs.dl.barL = { bw: 1.5, w: 0.3 }; P.xs.dl.barR = { bw: 1.5, w: 0.3 }; P.xs.dl.swL = { w: 6.5, t: 8 }; P.xs.dl.swR = { w: 6.5, t: 8 }; P.xs.dl.ped = 75; P.xs.dl.method = 'ridot'; P.spans.lengths = [60];
+  WP.PSBBridge.fill(P); const Q = MP.importJSON(MP.exportJSON(P)).project, c = WP.PSBBridge.cells(Q).find(z => z.g === g), i = WP.PSBDesign.cellInputs(Q, c.k, g); return { i, R: WP.PSBHoldDown.compute(J(i)) }; };
+
+test('DE-1 with RIDOT two cases: case 2 d_e = −4.0 ft is limited to −1.0 ft in e (case 1 d_e = 1.0 ft unchanged)', () => {
+  const e = rswCell(1), q = e.i.ridotSW, C = e.R.swCases;
+  assert.ok(q && C && q.de1 === 1 && q.de2 === -4, 'cases');
+  assert.equal(e.R.df.deLim, undefined, 'case 1: no limit'); near(e.R.dfm, 0.5371, 5e-5, 'case 1 DF_M');
+  near(C.d2.eM, 0.77 - 1 / 9.1, 1e-12, 'case 2 e_M with d_e,lim'); near(C.d2.eV, 0.5, 1e-12, 'case 2 e_V');
+  near(C.dfm2, (0.77 - 1 / 9.1) * C.d2.m2, 1e-9, 'case 2 DF_M = e_M g_M2 (governs)'); near(C.dfm2, 0.3896, 5e-5); near(C.dfv2, 0.3075, 5e-5, 'case 2 DF_V = 0.5 g_V2');
+  const S = WP.PSBWorked.loads(e.i, e.R); S.pairs.filter(z => /^ld\.sw\./.test(z.id)).forEach(z => near(z.shown, z.engine, 1e-9, z.id));
+});

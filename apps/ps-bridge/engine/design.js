@@ -122,7 +122,7 @@
      app's analysis (every project saved before: no P.demands): o unchanged. */
   function withDemands(P, T, o) {
     const DM = window.PSBDemands, x = DM && T ? DM.external(P, T) : null;
-    if (x) o.external = x;
+    if (x) { o.external = x; if (o.ridotSW && window.PSBRidotSW) window.PSBRidotSW.revert(o); }   // RSW: imported demands: the two cases not worked
     return o;
   }
   /* cellInputs(P, k, g): the engine inputs of girder type k (engine/bridge.js) on girder line g of its span: the type's inputs (the base
@@ -188,6 +188,10 @@
     // LV-3 (§4, only with three girders or a spacing above 16 ft, engine/lldf-lever.js): the bridge's bays, overhangs and traffic faces for
     // the lever rule; any other girder (every in-range bridge): no inputs.lever (inputs as before)
     const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;
+    // RSW (§4, 2026-12-01; engine/ridotsw.js): owner RIDOT with a mountable sidewalk wider than its deck edge face, on an exterior line or a
+    // line with a pedestrian load: the two live-load cases of RIDOT BDM 3.4.1.1.1 (inputs.ridotSW) and the inputs of case 1 (d_e,1, N_L,1 from
+    // its roadway); every other girder (and every other owner): nothing added, the inputs as before
+    const sw = window.PSBRidotSW ? window.PSBRidotSW.forInputs(P, d.g, o) : null; if (sw) { o.ridotSW = sw; window.PSBRidotSW.apply(o); }
     return o;
   }
   /* driven(P): the bridge values of the design, for display: [{ key, label, value, unit, where }] (where = the input tab that holds them) */
@@ -199,7 +203,7 @@
       { key: 'nGirders', label: 'Number of girders', value: i.nGirders, d: 0, unit: '', where: 'xsec' },
       { key: 'loads.pos', label: 'Position', value: i.loads.pos, unit: '', where: 'gird' },
       { key: 'deck.oh', label: `Deck overhang (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'}), girder ℄ to deck edge`, value: i.deck.oh, unit: 'ft', where: 'xsec' },
-      ...(deOf(P, d.g) != null ? [{ key: 'loads.de', label: `d_e: exterior web to the barrier face (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'} overhang − traffic face)`, value: i.loads.de, d: 3, unit: 'ft', where: 'xsec' }] : []),
+      ...(deOf(P, d.g) != null ? [{ key: 'loads.de', label: `d_e: exterior web to the barrier face (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'} overhang − traffic face)${i.ridotSW && !i.ridotSW.na ? '; case 1 of RIDOT BDM 3.4.1.1.1 (Loads & LLDF tab)' : ''}`, value: i.loads.de, d: 3, unit: 'ft', where: 'xsec' }] : []),
       { key: 'loads.skew', label: `Skew θ (supports of span ${d.s}: the larger)`, value: i.loads.skew, d: 1, unit: 'deg', where: 'layout' },
       { key: 'cont.on', label: 'Made continuous for composite loads', value: i.cont.on ? 'yes' : 'no', unit: '', where: 'layout' }
     ];

@@ -3815,11 +3815,11 @@ async function rxImport(file) {
       const NSx = 'bridgeSuite.v1.';
       SubLoadsPicker.open({ channel: CH, schema: SCH, title: 'Pull superstructure reactions', producers: BY.concat(['steelbridge', 'psbridge']), skip: isST,
         legacy: [{ key: NSx + CH, via: 'latest hand-off' }].concat(BY.map(id => ({ key: `${NSx}${CH}.by.${id}`, via: `copy from ${id}`, producer: id }))),
-        empty: 'No superstructure reactions have been sent yet. In the Steel Bridge app (Send to Substructure Loading), PS-Beam, or GirderDetail (Steel Bridge Design, Structural analysis), send the reactions, then pull here.',
+        empty: 'No superstructure reactions have been sent yet. In the Steel Bridge app (Send to Substructure Loading), Prestressed Bridge Design, or GirderDetail (Steel Bridge Design, Structural analysis), send the reactions, then pull here.',
         onPick: (g, errs, skipped) => { if (skipped.length) flash(stNote(skipped)); openDialog(g.entries.map(e => e.payload), g.pid ? `pull, project ${g.label}` : 'pull', errs, g.pid); } });
       return; }
     const r = candidates();
-    if (!r.list.length) { alert((r.errs.length ? `Cannot pull the reactions: ${r.errs.join('; ')}` : 'No superstructure reactions have been sent yet. In PS-Beam, or in GirderDetail (Steel Bridge Design, Structural analysis), click "Send reactions to Substructure Loading", then pull here.') + (r.st.length ? '\n\n' + stNote(r.st) : '')); return; }
+    if (!r.list.length) { alert((r.errs.length ? `Cannot pull the reactions: ${r.errs.join('; ')}` : 'No superstructure reactions have been sent yet. In Prestressed Bridge Design, or in GirderDetail (Steel Bridge Design, Structural analysis), click "Send reactions to Substructure Loading", then pull here.') + (r.st.length ? '\n\n' + stNote(r.st) : '')); return; }
     openDialog(r.list, 'pull', r.errs);
     if (r.st.length) flash(stNote(r.st));
   }
@@ -3898,8 +3898,8 @@ async function rxImport(file) {
     const isNew = newOK(); let latest = null;
     if (isNew) { const r = BX().read(CH, SCH, 1); if (r.ok) latest = r.payload; }
     const recs = Array.isArray(P.rxSrc) ? P.rxSrc : [], last = recs[recs.length - 1];
-    const btns = `<button type="button" class="btn btn-sm" id="rx-pull" title="Pull the unfactored girder reactions sent by PS-Beam (one girder line; the PS Bridge app: one line or every girder line), GirderDetail or the Steel Bridge app (every girder) (asks first)">Pull from PS-Beam / GirderDetail</button><button type="button" class="btn btn-sm" id="rx-hf-imp" title="Import a superReactions hand-off JSON file (asks first)">Import hand-off (JSON)</button><input type="file" id="rx-hf-in" accept=".json,application/json" hidden>${isNew ? `<span class="rxh-new">New data available${latest ? `: ${esc(latest.producer || '')}, ${esc(when(latest.producedAt))}` : ''}</span>` : ''}${stOld().length ? `<span class="rxh-new" title="${esc(stNote(stOld()))}">ST-Girder reactions in this browser are not offered</span>` : ''}`;
-    return `<div class="slHoRow"><div class="slHoWho"><b>Superstructure reactions</b> <span class="note" style="padding:0">from the Steel Bridge app, PS-Beam or GirderDetail (bridgeSuite.v1.superReactions)</span></div>
+    const btns = `<button type="button" class="btn btn-sm" id="rx-pull" title="Pull the unfactored girder reactions sent by Prestressed Bridge Design (one girder line or every girder line), GirderDetail or the Steel Bridge app (every girder) (asks first)">Pull from Prestressed Bridge Design / GirderDetail</button><button type="button" class="btn btn-sm" id="rx-hf-imp" title="Import a superReactions hand-off JSON file (asks first)">Import hand-off (JSON)</button><input type="file" id="rx-hf-in" accept=".json,application/json" hidden>${isNew ? `<span class="rxh-new">New data available${latest ? `: ${esc(latest.producer || '')}, ${esc(when(latest.producedAt))}` : ''}</span>` : ''}${stOld().length ? `<span class="rxh-new" title="${esc(stNote(stOld()))}">ST-Girder reactions in this browser are not offered</span>` : ''}`;
+    return `<div class="slHoRow"><div class="slHoWho"><b>Superstructure reactions</b> <span class="note" style="padding:0">from the Steel Bridge app, Prestressed Bridge Design or GirderDetail (bridgeSuite.v1.superReactions)</span></div>
       <div class="slRow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${btns}</div>
       <p class="note" style="padding:2px 0 0"><b>Status:</b> ${isNew ? 'new data available' : last ? 'no newer copy of the pulled project' : 'no copy for this project yet'}. <b>Last received:</b> ${last ? srcText(last) : 'none'}. Applied to the <a href="#" data-go-itab="rx">Reactions tab</a> after the review.</p></div>`;
   }

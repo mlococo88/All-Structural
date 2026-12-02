@@ -57,7 +57,7 @@
     if (!df || !q || !SL || df.isNext || df.fg || (g && g.isNext)) return df;
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const n3 = q.Nb === 3, wide = +inp.S > SMAX; if (!n3 && !wide) return df;
-    const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [] };
+    const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [], ...(q.pedLane ? { pedLane: true } : {}) };   // RSW: case 2 of RIDOT BDM 3.4.1.1.1, the pedestrian load a loaded lane for m (shared/lldf.js p.pedLane); absent: as before
     const isExtJ = j => j === 0 || j === q.Nb - 1;
     const j = ext ? q.j : (isExtJ(q.j) ? q.jInt : q.j);
     if (!(j >= 0 && j < q.Nb) || isExtJ(j) !== ext || Math.abs(SL.memberSpacing(p, j) - (+inp.S)) > 1e-9) return df;
@@ -94,8 +94,11 @@
   }
   /* run(inp, inner): inner(inp) with the global distFactors adjusted (DE-1 d_e limit, then the lever rule); inner(inp) itself without
      inputs.lever and without an exterior d_e below −1.0 ft */
+  // wantsRun(inp): the wrapper is needed: the lever rule, an exterior d_e below −1.0 ft, or RIDOT case 2's d_e below −1.0 ft (#1783: the
+  // envelope run carries inputs.swEnv.de2; engine/ridotsw.js cases() calls W.distFactors with it inside this run, each call decides)
+  const wantsRun = inp => !!inp && (!!inp.lever || needDE(inp) || (inp.loads && inp.loads.pos === 'exterior' && !!inp.swEnv && (+inp.swEnv.de2) < DE_MIN - 1e-12));
   function run(inp, inner) {
-    if (!inp || (!inp.lever && !needDE(inp))) return inner(inp);
+    if (!wantsRun(inp)) return inner(inp);
     const orig = W.distFactors;
     W.distFactors = function (i, g, cp) { return adjust(deLim(orig(i, g, cp), i, g), i, g, cp); };
     try { return inner(inp); } finally { W.distFactors = orig; }
@@ -146,5 +149,5 @@
         note: l2 == null ? 'Two trucks do not fit on the roadway.' : `e_V g_V2 = ${n(q.tV0, 4)} is not used.` }, l2 == null ? (q.wide ? 0 : q.tV0) : l2);
     }
   }
-  W.PSBLldfLever = { SMAX, forInputs, adjust, run, label, steps, DE_MIN, needDE, deLim };
+  W.PSBLldfLever = { SMAX, forInputs, adjust, run, label, steps, DE_MIN, needDE, deLim, wantsRun };
 })();
