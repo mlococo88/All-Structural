@@ -370,6 +370,13 @@
     return { yMid, list: out };
   }
 
+  /* PSAD-J (2026-12-01, a search fix found on PSAD-E, built at the coordinator's request under the engineer's standing instruction): more
+     strands do not always raise the Strength I flexure capacity: past the tension-controlled limit the engine's φ falls from 1.00 to 0.75
+     (AASHTO LRFD 10th Ed. Art. 5.5.4.2, ε_t from 0.005 to 0.002) and φM_n can drop. overR(r): a trial whose midspan section is not tension-
+     controlled on some line (the engine's own ε_t < 0.005 at midspan, flexGrid). The quick reject (every row full) no longer ends the search
+     on Strength I flexure when that trial is over-reinforced; step 1's upper bound then halves (in pairs) from every row full until the
+     flexure / Service III trial passes or the section is no longer over-reinforced. Decision PSAD-J1 (pending engineer review). */
+  const overR = r => !!(r && r.lines && r.lines.some(l => { const f = l.R && l.R.flexGrid; const m = f && f.length ? f[f.length - 1] : null; return !!(m && isNum(m.et) && m.et < 0.005); }));
   /* search(P, k, girder, o, ctx, log): the best design of type k on that section (steps 1-3 above) or null; yields progress */
   function* search(P, k, girder, o, ctx, log) {
     const lockS = o.vars.strands === 'lock', lockD = o.vars.drape === 'lock';
@@ -415,13 +422,16 @@
       { // quick reject at the highest strengths, every row full (the most capacity the section can have)
         const r = yield* trial(fill(rows, capS, deb), { n: 0 }, LT.fc, LT.fci, `every row full (${capS} straight), ${LT.lab}`, true);
         if (r.fails.includes('LL deflection')) { res.why = 'the live-load deflection fails at the highest f′c (the section\'s stiffness: no strand pattern changes it)'; return res; }
-        if (!(r.lines && !r.err && !r.fails.includes('Flexure') && !r.fails.includes('Srv III tens'))) { res.why = `Strength I flexure or Service III tension fails with every row full (${capS} straight strands) at the highest f′c`; return res; } }
+        if (!(r.lines && !r.err && !(r.fails.includes('Flexure') && !overR(r)) && !r.fails.includes('Srv III tens'))) { res.why = `Strength I flexure or Service III tension fails with every row full (${capS} straight strands) at the highest f′c`; return res; } }   // PSAD-J: not on flexure when over-reinforced
       for (const lv of levels) {
         // step 1: N1 by bisection: the fewest straight strands with Strength I flexure and Service III tension passing (no draped strand)
         const okS = r => r.lines && !r.err && r.fails.every(n => !(n === 'Flexure' || n === 'Srv III tens'));
+        let last1 = null;
         const s1 = function* (Ns) { const rw = fill(rows, Ns, deb); if (!rw) return false; const r = yield* trial(rw, { n: 0 }, lv.fc, lv.fci, `step 1: ${Ns} straight, no draped, ${lv.lab}`, true);
-          return okS(r); };
-        let lo = 2, hi = capS; if (!(yield* s1(hi))) continue;
+          last1 = r; return okS(r); };
+        let lo = 2, hi = capS, ok1 = yield* s1(hi);
+        while (!ok1 && overR(last1) && last1.fails.includes('Flexure') && hi > 2 && !ctx.stopped) { hi = Math.max(2, 2 * Math.floor(hi / 4)); ok1 = yield* s1(hi); }   // PSAD-J
+        if (!ok1) continue;
         while (hi - lo > 2) { const mid = lo + 2 * Math.floor((hi - lo) / 4); if (yield* s1(mid)) hi = mid; else lo = mid; }
         const N1 = (yield* s1(lo)) ? lo : hi; if (res.n1 == null || lv === LT) res.n1 = N1 + nTop;   // PSAD-F: the lower bound (flexure, Service III), at the highest strengths
         // step 2: N = N1, N1 + 2, …; n_h = 0, 2, …; the drape of each n_h with the lowest hold-down force that passes
@@ -726,13 +736,16 @@
     const owner = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(base) : 'AASHTO', rDb = rule(owner, 'db.max');
     { const LT = levels[levels.length - 1], r = yield* trial(fill(rows, capS, []), LT.fc, LT.fci, `straight: every row full (${capS} straight), ${LT.lab}`, true);   // the quick reject of search()
       if (r.fails.includes('LL deflection')) { res.why = 'the live-load deflection fails at the highest f′c (the section\'s stiffness: no strand pattern changes it)'; return res; }
-      if (!(r.lines && !r.err && !r.fails.includes('Flexure') && !r.fails.includes('Srv III tens'))) { res.why = `Strength I flexure or Service III tension fails with every row full (${capS} straight strands) at the highest f′c`; return res; } }
+      if (!(r.lines && !r.err && !(r.fails.includes('Flexure') && !overR(r)) && !r.fails.includes('Srv III tens'))) { res.why = `Strength I flexure or Service III tension fails with every row full (${capS} straight strands) at the highest f′c`; return res; } }   // PSAD-J
     const lMax = Math.floor(Math.min(0.20 * L, L / 2) + 1e-9);   // the 1 ft grid up to 0.20 L (5.9.4.3.3(G)'s first limit; the engine checks the second)
     let pat = null;
     for (const lv of levels) {
       const okS = r => r.lines && !r.err && r.fails.every(n => !(n === 'Flexure' || n === 'Srv III tens'));
-      const s1 = function* (Ns) { const rw = fill(rows, Ns, []); if (!rw) return false; return okS(yield* trial(rw, lv.fc, lv.fci, `straight, step 1: ${Ns} straight, no debonding, ${lv.lab}`, true)); };
-      let lo = 2, hi = capS; if (!(yield* s1(hi))) continue;
+      let last1 = null;
+      const s1 = function* (Ns) { const rw = fill(rows, Ns, []); if (!rw) return false; last1 = yield* trial(rw, lv.fc, lv.fci, `straight, step 1: ${Ns} straight, no debonding, ${lv.lab}`, true); return okS(last1); };
+      let lo = 2, hi = capS, ok1 = yield* s1(hi);
+      while (!ok1 && overR(last1) && last1.fails.includes('Flexure') && hi > 2 && !ctx.stopped) { hi = Math.max(2, 2 * Math.floor(hi / 4)); ok1 = yield* s1(hi); }   // PSAD-J
+      if (!ok1) continue;
       while (hi - lo > 2) { const mid = lo + 2 * Math.floor((hi - lo) / 4); if (yield* s1(mid)) hi = mid; else lo = mid; }
       const N1 = (yield* s1(lo)) ? lo : hi; if (res.n1 == null || lv === levels[levels.length - 1]) res.n1 = N1 + nTop;   // PSAD-F
       outer: for (let Ns = N1; Ns <= capS; Ns += 2) {
@@ -1077,5 +1090,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
+  window.PSBAutoDesign = { overR, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
 })();
