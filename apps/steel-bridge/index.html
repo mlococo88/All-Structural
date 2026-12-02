@@ -233,6 +233,15 @@
   table.tbl td input.rl-ro{background:#eef0ec;color:#4b5561;}   /* ROLL: plate sizes set by a rolled shape (read-only) */
   table.tbl tr.sel{background:#eef4fb;}
   .tscroll{overflow-x:auto;}
+  /* SEGV (2026-12-02): plate segments as vertical blocks (Girders & plates tab), no horizontal scroll */
+  .segv{display:flex;flex-direction:column;gap:6px;margin:6px 0;}
+  .segb{border:1px solid var(--line);border-radius:4px;padding:4px 6px;}
+  .segb.sel{background:#eef4fb;border-color:#9db8d9;}
+  .segh,.segrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:2px 0;}
+  .segh b{margin-right:4px;} .segh .segx{margin-left:auto;} .segr{font-size:9pt;color:#4b5561;}
+  .segn{width:92px;font-size:9.5pt;color:#4b5561;}
+  .segf{display:inline-flex;align-items:center;gap:3px;font-size:9.5pt;}
+  .segf input{width:68px;font-size:9.5pt;padding:1px 3px;text-align:right;} .segf input.rl-ro{background:#eef0ec;color:#4b5561;} .segf .u{color:#6b7480;font-size:9pt;width:14px;} .segf>span:first-child{width:20px;text-align:right;}
   .fp-sc{overflow-x:auto;max-width:100%;} .fp-ex{display:block;font-family:var(--font-ui);font-size:9pt;margin:2px 0 4px;} @media print{.fp-sc svg{min-width:0!important;}}   /* SKP: the framing plan (ui/framing.js plan) */
   /* this app */
   .note{font-size:9pt;color:#475569;margin:4px 0;}
@@ -593,9 +602,14 @@
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
           <p class="note">Slab thickness, haunch and the deck's bars: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
       gird: typesCard()
-        + card(`Plate segments of ${esc(g.label || g.id)} (from the left end)`, `<div class="tscroll"><table class="tbl"><thead><tr><th></th><th>x<sub>0</sub><br>ft</th><th>x<sub>1</sub><br>ft</th><th>D<br>in</th><th>t<sub>w</sub><br>in</th><th>b<sub>t</sub><br>in</th><th>t<sub>t</sub><br>in</th><th>b<sub>b</sub><br>in</th><th>t<sub>b</sub><br>in</th><th></th></tr></thead><tbody>
-          ${g.segments.map((s, i) => `<tr class="${i === ui.seg ? 'sel' : ''}"><td><button type="button" data-seg="${i}" title="Show this segment's section properties">${i + 1}</button></td>${['x0', 'x1', 'D', 'tw', 'topB', 'topT', 'botB', 'botT'].map(k => `<td><input type="number" step="any" data-path="girders.${ui.g}.segments.${i}.${k}" data-kind="num" value="${esc(s[k])}" aria-label="segment ${i + 1} ${k}"${rlName(s) && k !== 'x0' && k !== 'x1' ? ` readonly class="rl-ro" title="${esc(rlName(s))}: set by the rolled shape (Section type card below)"` : ''}></td>`).join('')}<td><button type="button" data-del="${i}" title="Remove this segment"${g.segments.length < 2 ? ' disabled' : ''}>×</button></td></tr>`).join('')}
-          </tbody></table></div><button type="button" id="bAddSeg">Add segment</button><p class="note">Segments are contiguous: each starts where the one before ends. Plate thicknesses may be typed as decimals (0.5625).${g.segments.some(rlName) ? ` Rolled shapes: ${g.segments.map((s, i) => (rlName(s) ? `segment ${i + 1} ${esc(rlName(s))}` : '')).filter(Boolean).join(', ')} (plate sizes set by the shape, shaded).` : ''}</p>`)
+        + card(`Plate segments of ${esc(g.label || g.id)} (from the left end)`, `<div class="segv">   <!-- SEGV (2026-12-02, engineer request): one block per segment, stacked vertically, rows in the girder's order (top flange, web, bottom flange); the same inputs (data-path) as the table before -->
+          ${g.segments.map((s, i) => { const inp = (k, lab, u) => `<label class="segf"><span>${lab}</span><input type="number" step="any" data-path="girders.${ui.g}.segments.${i}.${k}" data-kind="num" value="${esc(s[k])}" aria-label="segment ${i + 1} ${k}"${rlName(s) && k !== 'x0' && k !== 'x1' ? ` readonly class="rl-ro" title="${esc(rlName(s))}: set by the rolled shape (Section type card below)"` : ''}><span class="u">${u}</span></label>`;
+            return `<div class="segb${i === ui.seg ? ' sel' : ''}"><div class="segh"><button type="button" data-seg="${i}" title="Show this segment's section properties">${i + 1}</button><b>Segment ${i + 1}</b>${rlName(s) ? ` <span class="segr">${esc(rlName(s))}</span>` : ''}<button type="button" class="segx" data-del="${i}" title="Remove this segment"${g.segments.length < 2 ? ' disabled' : ''}>×</button></div>
+              <div class="segrow"><span class="segn">Station</span>${inp('x0', 'x<sub>0</sub>', 'ft')}${inp('x1', 'x<sub>1</sub>', 'ft')}</div>
+              <div class="segrow"><span class="segn">Top flange</span>${inp('topB', 'b<sub>t</sub>', 'in')}${inp('topT', 't<sub>t</sub>', 'in')}</div>
+              <div class="segrow"><span class="segn">Web</span>${inp('D', 'D', 'in')}${inp('tw', 't<sub>w</sub>', 'in')}</div>
+              <div class="segrow"><span class="segn">Bottom flange</span>${inp('botB', 'b<sub>b</sub>', 'in')}${inp('botT', 't<sub>b</sub>', 'in')}</div></div>`; }).join('')}
+          </div><button type="button" id="bAddSeg">Add segment</button><p class="note">Segments are contiguous: each starts where the one before ends. Plate thicknesses may be typed as decimals (0.5625).${g.segments.some(rlName) ? ` Rolled shapes: ${g.segments.map((s, i) => (rlName(s) ? `segment ${i + 1} ${esc(rlName(s))}` : '')).filter(Boolean).join(', ')} (plate sizes set by the shape, shaded).` : ''}</p>`)
         + rolledCard(g),
       framing: window.SBDFramingUI.inputs(P, { num, sel, card, esc }, ui),   // framing.* and crossframes.* (the wind card: Loads tab)
       loads: xsp.ws + xsp.extra + xsp.dist + window.SBDFramingUI.windCard(P, { num, sel, card, esc })
