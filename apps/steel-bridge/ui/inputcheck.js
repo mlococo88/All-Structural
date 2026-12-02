@@ -40,6 +40,7 @@
     else if (p === 'xs.skews') ids.push('[id="i_xs.skews"]');
     else if (p === 'framing.splices') ids.push('#fr_spl', '#i_splx');
     else if (p === 'studs.splX') ids.push('[id="i_studs.splX"]');
+    else if (/^deckDesign\.\w+$/.test(p)) ids.push('#dk_' + p.slice(11));   // SBLB (2026-12-01): the deck's bars (ui/deck.js reinf, data-dk)
     else { let m;
       if ((m = p.match(/^analysis\.fm\.(\w+)$/))) ids.push(`#an_fm_${m[1]}`);
       else if ((m = p.match(/^analysis\.(\w+)$/))) ids.push(`#an_a_${m[1]}`);

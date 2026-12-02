@@ -73,7 +73,7 @@
     if (noSkewInt && !ext) { info.skewOff = true; info.cV = 1; out.dfv = df.dfvRaw; }
     if (o.extMin && ext && o.Sint && typeof base === 'function') {
       const ii = Object.assign({}, inp, { S: o.Sint, loads: Object.assign({}, inp.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
-      const di = base(ii, g, cp);
+      const RGi = W.PSBRigid, di = RGi && RGi.oneLane ? RGi.oneLane(base(ii, g, cp), ii) : base(ii, g, cp);   // NL1: the interior comparison with one design lane too
       if (di && isNum(di.dfm) && isNum(di.dfv)) {
         const cVi = noSkewInt ? 1 : di.skV, dfvI = di.dfvRaw * cVi;
         info.int = { S: di.isNext ? di.Sf : o.Sint, m1: di.m1, m2: di.m2, v1: di.v1, v2: di.v2, gM: di.dfmRaw, gV: di.dfvRaw, skM: di.skM, skV: cVi, skVtab: di.skV, dfm: di.dfmRaw * di.skM, dfv: dfvI, fg: !!di.fg, isNext: !!di.isNext, lv: di.lv ? di.lv.rule : '' };   // lv: LV-3, the lever rule rules (engine/lldf-lever.js)
@@ -87,7 +87,7 @@
   function run(inp, inner) {
     if (!of(inp)) return inner(inp);
     const base = W.distFactors, RG = W.PSBRigid;
-    W.distFactors = function (i, g, cp) { const d0 = base(i, g, cp); return adjust(RG && i && i.rigidX ? RG.adjust(d0, i) : d0, i, g, cp, base); };
+    W.distFactors = function (i, g, cp) { const d0 = base(i, g, cp); return adjust(RG && i && (i.rigidX || i.nl1 || (RG.oneLaneOn && RG.oneLaneOn(i))) ? RG.adjust(d0, i) : d0, i, g, cp, base); };   // NL1: RG.adjust also applies the one-lane rule
     try { return W.computeAll(inp); } finally { W.distFactors = base; }
   }
   /* label(R): what the options did to this girder's factors, for the tables ('' when nothing) */

@@ -24,19 +24,19 @@ try {
   const fig = () => p.evaluate(() => { const s = document.querySelector('#out #dk-fig svg'); return { circ: s.querySelectorAll('circle').length, top: s.querySelectorAll('circle[data-dkbar="top-long"]').length, bot: s.querySelectorAll('circle[data-dkbar="bot-long"]').length,
     lines: s.querySelectorAll('line[data-dkbar$="-tr"]').length, txt: s.textContent }; });
 
-  // 1. on, no longitudinal bars
+  // 1. on, the new template's longitudinal bars (SBLB, 2026-12-01: a new project has top #6 at 7.5 in, bottom #5 at 8 in; the "no bars" case: 3.)
   await otab('dk'); await p.click('#dk_turnOn'); await p.waitForSelector('#out tr[data-dkck="DK3"]');
   assert.equal((await row('DK1'))[4], '0.744'); assert.equal((await row('DK2'))[4], '0.916'); assert.equal((await row('DK3'))[4], '0.733');
-  assert.equal(await row('DK4'), null); assert.match((await row('DK4-none'))[1], /Not checked: bottom longitudinal bars not entered/);
-  let F = await fig(); assert.equal(F.circ, 0); assert.equal(F.lines, 2); assert.match(F.txt, /top transverse #5 @ 6\.00 in/); assert.match(F.txt, /bottom transverse #5 @ 6\.00 in/); assert.match(F.txt, /Longitudinal bars not entered/);
-  assert.match(await p.locator('#out #dk-gov').innerText(), /Governing: DK2[\s\S]*all checks OK/);   // DKDC (2026-11-24, engineer decision): DK6 of the default top bars 0.833 OK (DKCR: 1.075 NG)
-  ok('on, no longitudinal bars: DK1–DK3 as before, DK4 "not checked", transverse bars as two lines, no circle');
+  let r4 = await row('DK4'); assert.deepEqual([r4[4], r4[5]], ['0.893', 'OK']); assert.equal(await row('DK4-none'), null);
+  let F = await fig(); assert.ok(F.top > 5 && F.bot > 5 && F.circ === F.top + F.bot, JSON.stringify(F)); assert.equal(F.lines, 2); assert.match(F.txt, /top transverse #5 @ 6\.00 in/); assert.match(F.txt, /bottom transverse #5 @ 6\.00 in/);
+  assert.match(F.txt, /top #6 at 7\.50 in; bottom #5 at 8\.00 in/);
+  ok('on, the template\'s longitudinal bars: DK1–DK3 as before, DK4 0.893 OK (#5 at 8 in), circles for the bars, transverse bars as two lines');
 
   // 2. the longitudinal bars
   await itab('xsec');
-  assert.equal(await p.locator('#dk_barLongBot').inputValue(), ''); assert.equal(await p.locator('#dk_sLongBot').inputValue(), '');
+  assert.equal(await p.locator('#dk_barLongBot').inputValue(), '0.31'); assert.equal(await p.locator('#dk_sLongBot').inputValue(), '8');
   await setIn('dk_barLongTop', '0.2'); await setIn('dk_sLongTop', '12'); await setIn('dk_barLongBot', '0.31'); await setIn('dk_sLongBot', '8');
-  let r4 = await row('DK4'); assert.ok(r4, 'DK4 row'); assert.match(r4[0], /^DK4 Deck distribution reinforcement, bottom longitudinal bars/);
+  r4 = await row('DK4'); assert.ok(r4, 'DK4 row'); assert.match(r4[0], /^DK4 Deck distribution reinforcement, bottom longitudinal bars/);
   assert.match(r4[2], /0\.415/); assert.match(r4[3], /0\.465/); assert.deepEqual([r4[4], r4[5]], ['0.893', 'OK']); assert.equal(await row('DK4-none'), null);
   F = await fig(); assert.ok(F.top > 5 && F.bot > F.top && F.circ === F.top + F.bot, JSON.stringify(F)); assert.equal(F.lines, 2);
   assert.match(F.txt, /Longitudinal bars \(circles, inside the transverse bars\): top #4 at 12\.00 in; bottom #5 at 8\.00 in/);
@@ -55,12 +55,19 @@ try {
   await setIn('dk_sLongBot', '9'); r4 = await row('DK4'); assert.deepEqual([r4[4], r4[5]], ['1.005', 'NG']); assert.match(await p.locator('#out #dk-gov').innerText(), /Governing: DK4[\s\S]*1 check NG/);   // DKDC: DK4 only (DKCR: 2, with DK6)
   ok('longitudinal bars: DK4 0.893 OK at #5 @ 8 in, 1.005 NG at 9 in; circles for them only; § opens the worked step; saved in deckDesign');
 
-  // 3. blank again
+  // 3. blank again (SBLB, 2026-12-01, engineer rule): a continuous girder with no longitudinal bars is an input error (results wait); simple spans: A_r = 0, a note, DK4 not checked
   await setIn('dk_barLongBot', ''); await setIn('dk_sLongBot', ''); await setIn('dk_barLongTop', ''); await setIn('dk_sLongTop', '');
   S = await saved(); if (S) ['barLongTop', 'sLongTop', 'barLongBot', 'sLongBot'].forEach(k => assert.equal(k in S.deckDesign, false, k));
+  assert.match(await p.evaluate(() => (document.querySelector('[data-sblb="cont-none"]') || {}).textContent || ''), /Input error:.*continuous girder with no longitudinal deck bars/s);
+  assert.match(await p.locator('#out').innerText(), /Continuous girder: enter the longitudinal deck bars/);
+  assert.equal(await p.locator('#dk_barLongTop.bad').count(), 1, 'the top picker is marked');
+  ok('blank, continuous: keys removed, an input error on the top longitudinal picker and the note on the Deck card');
+  await itab('layout'); await setIn('i_spans.continuity', 'simple'); await itab('xsec');
+  assert.ok(await p.locator('[data-sblb="simple-none"]').count(), 'simple spans: the "none entered" note');
+  await otab('dk'); await p.waitForSelector('#out tr[data-dkck="DK3"]');
   assert.equal(await row('DK4'), null); assert.ok(await row('DK4-none')); F = await fig(); assert.equal(F.circ, 0);
   assert.match(await p.locator('#out #dk-gov').innerText(), /Governing: DK2[\s\S]*all checks OK/);   // DKDC (2026-11-24, engineer decision): DK6 of the default top bars 0.833 OK (DKCR: 1.075 NG)
   assert.deepEqual(errs, [], 'console errors');
-  ok('blank again: keys removed (as a project saved before), DK4 not checked, no circle; 0 console errors');
+  ok('blank, simple spans: no input error, the "none entered" note, DK4 not checked, no circle; 0 console errors');
   console.log(`\nsteel-bridge-deck-long: ${n} checks passed`);
 } catch (e) { console.error('FAIL', e); process.exitCode = 1; } finally { await b.close(); }

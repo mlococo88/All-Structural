@@ -52,7 +52,8 @@
   // LV-3 (2026-12-01, §4): type (k) with N_b = 3 or S > 16 ft gets the lever rule (engine/lldf-lever.js). Its run() swaps the global
   // distFactors and is called FIRST, so the lever wrapper sits innermost, directly on the engine's distFactors (below the NEXT, type (f) / (g),
   // rigid-section and LL-O wrappers; it changes no NEXT, box or slab factor; SH-SP swaps computeAll, independent of it); no inputs.lever: coreSP
-  const engineLV = inp => (window.PSBLldfLever && inp && inp.lever ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp));
+  // DE-1 (2026-12-01, §4): the same wrapper also limits an exterior type (k) d_e below −1.0 ft to −1.0 ft in e_M, e_V (Art. 4.6.2.2.2d)
+  const engineLV = inp => (window.PSBLldfLever && inp && (inp.lever || (window.PSBLldfLever.wantsRun ? window.PSBLldfLever.wantsRun(inp) : window.PSBLldfLever.needDE(inp))) ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp));
   const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
@@ -65,11 +66,14 @@
   // chain with UT at the DW load factors and the allowance present or absent, whichever governs; every other girder: compute2 itself
   // PLM (2026-12-01): the UT copy is made first and engine/pl.js edits it (its short anchors stay inside engine/ut.js's wrappers; before,
   // PL ran outside UT). The two sets of edits are disjoint, so the order gives the same arithmetic.
-  const compute2p = inp => (window.PSBPL && inp && inp.pl ? window.PSBPL.run(inp, compute2) : compute2(inp));
+  const compute2p = inp => (window.PSBPL && inp && (inp.pl || inp.swEnv) ? window.PSBPL.run(inp, compute2) : compute2(inp));   // RSW: also the two-case run (inputs.swEnv)
   const compute3 = inp => (window.PSBUT && inp && inp.ut ? window.PSBUT.run(inp, compute2p) : compute2p(inp));
   // AP-B (2026-11-23): the ranges of applicability of the distribution factor equations (engine/applicability.js): R.ap, and a failing check
   // and a warning only when a computed factor is outside its range (a girder inside every range: the result as before)
-  const compute4 = inp => { const R = compute3(inp); return window.PSBApplic ? window.PSBApplic.apply(inp, R) : R; };
+  // RSW (2026-12-01, §4): RIDOT BDM 3.4.1.1.1 with a mountable sidewalk (inputs.ridotSW, engine/design.js): the two live-load cases around the
+  // PL / UT chain (engine/ridotsw.js run: the envelope run, case 1 for the rating); no inputs.ridotSW (every other girder): compute3 itself
+  const compute3s = inp => (window.PSBRidotSW && inp && inp.ridotSW ? window.PSBRidotSW.run(inp, compute3) : compute3(inp));
+  const compute4 = inp => { const R = compute3s(inp); return window.PSBApplic ? window.PSBApplic.apply(inp, R) : R; };
   // IMP-N (2026-11-23, engineer's decision; a note only, no value changes): imported demands are used as given and are assumed to include the
   // pedestrian load and a composite utility entered on the Cross-section tab (engine/demands.js assumed(): R.imp and one design warning)
   // NOMCT (2026-11-25): the moved engine's MIDAS wording reworded where it leaves the engine (engine/demands.js neutral; text only, no value)
@@ -82,6 +86,9 @@
   const compute7 = inp => { const R = compute6(inp); return window.PSBHaunch ? window.PSBHaunch.apply(inp, R) : R; };
   // HDC (2026-11-25, engineer decision; §4): DC1 carries the average haunch t_h + Δ_deck/3 (engine/haunch.js run: the whole chain in two
   // passes, the haunch weight lowering Δ_deck); a section without a haunch (box, deck slab): the chain's result as before
-  const compute = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));
+  const compute8 = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));
+  // INCL-1 (2026-12-01, engineer "use your judgement"; §4): the Analysis table's Strength I minimum branch (M_u −, V_u −) with γ_p min
+  // (0.90 DC, 0.65 DW) where the permanent load reduces the effect, Table 3.4.1-2 (engine/strmin.js); no check reads those two columns
+  const compute = inp => { const R = compute8(inp); return window.PSBStrMin ? window.PSBStrMin.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

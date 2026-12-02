@@ -21,7 +21,8 @@
          (at most floor((B - 4) / 2) + 1 columns a stem, 2 in edge cover; more wrap onto the same columns, as the old app), debonded
          strands inside the stem's outermost ones, mirrored between the stems (PSDB, debOrder); the draped strands in one row in each stem about its ℄ at y = cg;
        every other shape: each row centred on the girder ℄ on a 2 in grid, the debonded strands inside the outermost ones, in symmetric pairs (PSDB, debOrder); the draped strands two
-         a row (x = ∓1 in), the rows 2 in apart about cg.
+         a row (x = ∓1 in), the rows 2 in apart about cg. 4b (2026-12-01): a row with pos 'gaps' (between and outside the voids) or
+         'webs' (in a box beam's webs) at the positions of engine/rowpos.js place.
      One change from the old code (PS27-D1, pending engineer review): an odd count in a NEXT row (straight, debonded or draped) is drawn as
      ⌈n/2⌉ in the left stem and ⌊n/2⌋ in the right, each stem centred on its own count; the old app drew round(n/2) in each stem (one
      strand more than entered). Even counts: the old app's positions exactly. Display only: the engine uses only each row's y and count. */
@@ -54,7 +55,10 @@
       return pts;
     }
     ss.rows.forEach((r, ri) => {
-      const n = r.n, xs = [...Array(n)].map((_, i) => (i - (n - 1) / 2) * 2), nd = r.dbnd > 0 ? Math.min(r.nd || 0, r.n) : 0;
+      // 4b (2026-12-01): a row placed between the voids or in the webs (r.pos, engine/rowpos.js place); one that cannot be placed (an
+      // input error, shown by the input check) is drawn as the contiguous row
+      const pl = r.pos && window.PSBRowPos ? window.PSBRowPos.place(g, r) : null;
+      const n = r.n, xs = pl && !pl.err && pl.xs.length === n ? pl.xs.slice() : [...Array(n)].map((_, i) => (i - (n - 1) / 2) * 2), nd = r.dbnd > 0 ? Math.min(r.nd || 0, r.n) : 0;
       const dbSet = new Set(debOrder(xs.map((x, i) => ({ x, i })), 0, 1).slice(0, nd).map(o => o.i));   // PSDB: the outermost bonded, symmetric pairs
       xs.forEach((x, i) => pts.push({ x, y: r.y, h: false, ri, db: dbSet.has(i), slot: i }));
     });

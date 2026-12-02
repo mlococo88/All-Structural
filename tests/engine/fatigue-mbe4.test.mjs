@@ -17,12 +17,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 const E = f => path.join(ROOT, 'apps/steel-bridge', f);
 const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', E('engine/model.js'), E('engine/sections.js'), E('engine/flexure.js'), E('engine/owners.js'), 'lldf.js', E('engine/lldf.js'), E('engine/loads.js'),
   E('engine/shear.js'), E('engine/stiffeners.js'), E('engine/analysis.js'), E('engine/framing.js'), E('engine/crossframes.js'), E('engine/fatigue.js'), E('engine/studs.js'), E('ui/shear.js'), E('ui/flexure.js'), E('ui/fatigue.js'));
 const FA = U.SBDFatigue, near = (a, b, t, w) => assert.ok(Math.abs(a - b) <= t, `${w}: ${a} vs ${b}`);
-const run = (ev, src) => { const P = U.SBDModel.defaultProject(); if (ev) P.fatigue.ev = { ...JSON.parse(JSON.stringify(FA.EV_DEF)), on: 'yes', ...ev }; const R = U.SBDFatigueUI.build({ P, g: 0, src: src || 'example' }); assert.ok(!R.err, R.err); assert.deepEqual([...R.FR.errors], []); return R; };
+const run = (ev, src) => { const P = asSaved(U.SBDModel.defaultProject()); if (ev) P.fatigue.ev = { ...JSON.parse(JSON.stringify(FA.EV_DEF)), on: 'yes', ...ev }; const R = U.SBDFatigueUI.build({ P, g: 0, src: src || 'example' }); assert.ok(!R.err, R.err); assert.deepEqual([...R.FR.errors], []); return R; };
 const gus = R => { const r = R.FR.rows.find(q => /lateral gusset/.test(q.name)); FA.steps(R.FR, r); return r; };   // the steps built too (tex.test.mjs parses their TeX)
 
 test('MBE 4th Ed. Section 7: hand check, Category E gusset (default project, Example demands, evaluation defaults)', () => {
@@ -49,7 +52,7 @@ test('MBE 4th Ed. Section 7: WIM truck weights, the ADTT_SL limit, g = 0, entere
   e = gus(run({ Rp: '1.05', ADTT0: '1500' })).ev; assert.equal(e.Rp, 1.05); near(e.RpC, 1.010044, 1e-6, 'R_p eq'); near(e.lives.min.N1, 32302500, 1e-6, 'N_1 equal ADTT');
 });
 test('MBE 4th Ed. Section 7: saved projects without an evaluation are unchanged; the default project with the evaluation on', () => {
-  const off = run(null, 'analysis'), P = U.SBDModel.defaultProject();
+  const off = run(null, 'analysis'), P = asSaved(U.SBDModel.defaultProject());
   assert.equal(P.fatigue.ev, undefined); assert.equal(off.FR.ev.on, false); assert.ok(!off.FC.some(c => c.id === 'FA5' || c.id === 'FA6'));
   P.fatigue.ev = { ...FA.EV_DEF, on: 'no' }; const off2 = U.SBDFatigueUI.build({ P, g: 0, src: 'analysis' });   // turned off: as before
   assert.equal(JSON.stringify(off2.FC.map(c => c.items.map(i => [i.r, i.st]))), JSON.stringify(off.FC.map(c => c.items.map(i => [i.r, i.st]))));
