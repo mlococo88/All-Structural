@@ -35,27 +35,49 @@
     const D = DK().inputs(P), on = D.on === true;
     const opt = (v, t, cur) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(t)}</option>`;
     const num = (k, lbl, unit) => `<div class="fRow"><label for="dk_${k}">${lbl}</label><input type="number" step="any" id="dk_${k}" data-dk="${k}" value="${esc(D[k])}"><span class="unit">${unit}</span></div>`;
-    const bar = (k, lbl) => { const std = DK().BARS.some(q => Math.abs(q[1] - +D[k]) < 1e-9);
-      return `<div class="fRow"><label for="dk_${k}">${lbl}</label><select id="dk_${k}" data-dk="${k}">${DK().BARS.map(q => opt(q[1], `${q[0]} (${fmt(q[1], 2)} in²)`, std ? +D[k] : '')).join('')}${std ? '' : opt(D[k], `A_b = ${D[k]} in²`, D[k])}</select></div>`; };
-    const lbar = (k, lbl) => { const v = +D[k], has = isFinite(v) && v > 0, std = DK().BARS.some(q => Math.abs(q[1] - v) < 1e-9);   // DKL: the longitudinal bars, blank = not entered
-      return `<div class="fRow"><label for="dk_${k}">${lbl}</label><select id="dk_${k}" data-dk="${k}">${opt('', '— not entered —', has ? 'x' : '')}${DK().BARS.map(q => opt(q[1], `${q[0]} (${fmt(q[1], 2)} in²)`, has && std ? v : 'x')).join('')}${has && !std ? opt(v, `A_b = ${v} in²`, v) : ''}</select></div>`; };
-    const lnum = (k, lbl) => `<div class="fRow"><label for="dk_${k}">${lbl}</label><input type="number" step="any" id="dk_${k}" data-dk="${k}" value="${D[k] == null || !isFinite(+D[k]) ? '' : esc(D[k])}" placeholder="not entered"><span class="unit">in</span></div>`;
     let h = `<div class="fRow"><label for="dk_on">Deck design (strip method)</label><select id="dk_on" data-dk="on">${opt('false', 'Off', String(on))}${opt('true', 'On', String(on))}</select></div>`;
-    if (on) h += `${bar('barTop', 'Top transverse bars')}${num('sTop', 'Top bar spacing', 'in')}${num('coverT', 'Top clear cover', 'in')}
-      ${bar('barBot', 'Bottom transverse bars')}${num('sBot', 'Bottom bar spacing', 'in')}${num('coverB', 'Bottom clear cover', 'in')}
+    if (on) h += `<p class="note">The deck's bars (transverse and longitudinal, sizes, spacings, clear covers): the Deck card above.</p>
       <div class="fRow"><label for="dk_xnegAuto">Negative-moment design section</label><select id="dk_xnegAuto" data-dk="xnegAuto">${opt('true', 'Automatic: b_f/4 of the narrowest top flange (4.6.2.1.6)', String(D.xnegAuto !== false))}${opt('false', 'Entered', String(D.xnegAuto !== false))}</select></div>
       ${D.xnegAuto === false ? num('xneg', 'Design section from the girder ℄', 'in (0 to 24)') : ''}
       <div class="fRow"><label for="dk_exposure">Crack control exposure (5.6.7)</label><select id="dk_exposure" data-dk="exposure">${opt('1', 'Class 1, γe = 1.00 (default)', +D.exposure === 2 ? 2 : 1)}${opt('2', 'Class 2, γe = 0.75', +D.exposure === 2 ? 2 : 1)}</select></div>
-      ${lbar('barLongTop', 'Top longitudinal bars')}${lnum('sLongTop', 'Top longitudinal spacing')}${lbar('barLongBot', 'Bottom longitudinal bars')}${lnum('sLongBot', 'Bottom longitudinal spacing')}`;
+`;
     h += `<p class="note">Transverse design of the slab: interior bays (AASHTO LRFD 10th Ed. Table A4-1) and the overhangs (gravity loads), as the Prestressed Bridge Design app. Optional: off until switched on${on ? '' : '; while it is off nothing is calculated and no result changes'}. Results: <a href="#" data-gotab="dk">Deck tab</a>.
-      It uses what the project already holds: the girder spacings, overhangs, deck edges and sidewalks (this tab), the slab thicknesses (Deck card above), f′<sub>c</sub> (<a href="#" data-itgo="mat">Materials tab</a>), w<sub>c</sub> and F<sub>yr</sub> (<a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>), the wearing surface (<a href="#" data-itgo="loads">Loads tab</a>) and the owner's η and m (<a href="#" data-itgo="proj" data-sbset="own">Settings › Owner and load modifiers</a>).${on ? ' The covers here are the clear covers of the transverse bars; the rebar depths of the Deck card above are those of the longitudinal layers (the girder\'s composite section) and are not used here. Longitudinal bars (parallel to the girders; optional): drawn in the Deck tab\'s section inside the transverse bars; the bottom ones, where entered, are checked against the distribution reinforcement of 9.7.3.2 (DK4). The top ones are drawn and reported, not checked.' : ''}</p>`;
+      It uses what the project already holds: the girder spacings, overhangs, deck edges and sidewalks (this tab), the slab thicknesses (Deck card above), f′<sub>c</sub> (<a href="#" data-itgo="mat">Materials tab</a>), w<sub>c</sub> and F<sub>yr</sub> (<a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>), the wearing surface (<a href="#" data-itgo="loads">Loads tab</a>) and the owner's η and m (<a href="#" data-itgo="proj" data-sbset="own">Settings › Owner and load modifiers</a>).${on ? ' The bars are those of the Deck card above (the same bars as the girder\'s section). The longitudinal bars are drawn in the Deck tab\'s section inside the transverse bars; the bottom ones are checked against the distribution reinforcement of 9.7.3.2 (DK4). The top ones are drawn and reported, not checked.' : ''}</p>`;
     return `<section class="sec" id="dkIn"><div class="secHead">Deck design (transverse)</div><div class="secBody">${h}</div></section>`;
+  }
+  /* reinf(P) (SBLB, 2026-12-01; engineer decision: ONE input for the deck's longitudinal bars): the deck's bars, in the Cross-section tab's
+     Deck card, whether the deck design is on or off. The longitudinal bars are the girder's deck reinforcement (A_r = A_b b_eff / s on each
+     line's b_eff; the centroid from t_s, the clear cover and the bar diameters) and the Deck tab's; the transverse bars and covers set their
+     depth. A layer saved before as an area (deck.rebar, legacy) is shown read-only, flagged, until its bars are picked. Same data-dk inputs. */
+  function reinf(P) {
+    const D = DK().inputs(P), M = window.SBDModel, R = M && M.deckRebar ? M.deckRebar(P) : null, comp = !(P.deck && P.deck.composite === false);
+    const opt = (v, t, cur) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(t)}</option>`;
+    const num = (k, lbl, unit) => `<div class="fRow"><label for="dk_${k}">${lbl}</label><input type="number" step="any" id="dk_${k}" data-dk="${k}" value="${esc(D[k])}"><span class="unit">${unit}</span></div>`;
+    const bar = (k, lbl) => { const std = DK().BARS.some(q => Math.abs(q[1] - +D[k]) < 1e-9);
+      return `<div class="fRow"><label for="dk_${k}">${lbl}</label><select id="dk_${k}" data-dk="${k}">${DK().BARS.map(q => opt(q[1], `${q[0]} (${fmt(q[1], 2)} in²)`, std ? +D[k] : '')).join('')}${std ? '' : opt(D[k], `A_b = ${D[k]} in²`, D[k])}</select></div>`; };
+    const lbar = (k, lbl) => { const v = +D[k], has = isFinite(v) && v > 0, std = DK().BARS.some(q => Math.abs(q[1] - v) < 1e-9);   // blank = not entered
+      return `<div class="fRow"><label for="dk_${k}">${lbl}</label><select id="dk_${k}" data-dk="${k}">${opt('', '— not entered —', has ? 'x' : '')}${DK().BARS.map(q => opt(q[1], `${q[0]} (${fmt(q[1], 2)} in²)`, has && std ? v : 'x')).join('')}${has && !std ? opt(v, `A_b = ${v} in²`, v) : ''}</select></div>`; };
+    const lnum = (k, lbl) => `<div class="fRow"><label for="dk_${k}">${lbl}</label><input type="number" step="any" id="dk_${k}" data-dk="${k}" value="${D[k] == null || !isFinite(+D[k]) ? '' : esc(D[k])}" placeholder="not entered"><span class="unit">in</span></div>`;
+    const lay = (k, nm, wh) => { const L = R && R[k]; if (!L) return '';
+      if (L.src === 'bars') return `<p class="note" data-sblb="${k}">${nm} longitudinal: ${esc(DK().barName(L.Ab))} at ${fmt(L.s, 2)} in, A<sub>r</sub> = A<sub>b</sub> b<sub>eff</sub> / s = ${fmt(L.w, 4)} b<sub>eff</sub> in² per girder line; centroid ${fmt(L.c, 3)} in ${wh} (clear cover ${fmt(L.cov, 2)} + transverse bar ${fmt(L.dbT, 3)} + half the bar ${fmt(L.dbL / 2, 3)} in).</p>`;
+      if (L.src === 'legacy') return `<div class="fRow" data-sblb="${k}-legacy"><label>${nm} layer A<sub>r</sub>, as saved (legacy)</label><span class="unit">${fmt(+L.A, 2)} in² per girder (every line), centroid ${fmt(+L.c, 2)} in ${wh}</span></div>`;
+      return `<p class="note" data-sblb="${k}-none">No ${nm.toLowerCase()} longitudinal bars entered: A<sub>r</sub> = 0 for that layer.</p>`; };
+    let h = `${bar('barTop', 'Top transverse bars')}${num('sTop', 'Top transverse spacing', 'in')}${num('coverT', 'Top clear cover', 'in')}
+      ${bar('barBot', 'Bottom transverse bars')}${num('sBot', 'Bottom transverse spacing', 'in')}${num('coverB', 'Bottom clear cover', 'in')}
+      ${lbar('barLongTop', 'Top longitudinal bars')}${lnum('sLongTop', 'Top longitudinal spacing')}${lbar('barLongBot', 'Bottom longitudinal bars')}${lnum('sLongBot', 'Bottom longitudinal spacing')}
+      ${lay('top', 'Top', 'below the top of the slab')}${lay('bot', 'Bottom', 'above the bottom of the slab')}`;
+    if (R && R.legacy) h += `<p class="note sblb-legacy" data-sblb="legacy"><b>Longitudinal deck reinforcement as saved (legacy).</b> This project was saved with an area per girder for ${R.top.src === 'legacy' && R.bot.src === 'legacy' ? 'both layers' : `the ${R.top.src === 'legacy' ? 'top' : 'bottom'} layer`} (the former "A<sub>r</sub> (per girder)" inputs); it is used as saved, on every girder line whatever its b<sub>eff</sub>, so that the results do not change on opening. Pick the longitudinal bars above: they then replace the saved areas (on every line, A<sub>r</sub> = A<sub>b</sub> b<sub>eff</sub> / s), and the saved areas are no longer used.</p>`;
+    if (R && R.none && comp) h += R.cont ? `<p class="note sblb-err" data-sblb="cont-none"><b>Input error:</b> continuous girder with no longitudinal deck bars. Enter the top and bottom longitudinal bars: the negative-moment section is the steel plus these bars (AASHTO LRFD 10th Ed. Art. 6.10.1.1.1c). The results wait until they are entered.</p>`
+      : `<p class="note" data-sblb="simple-none">No longitudinal deck bars entered (simple spans): A<sub>r</sub> = 0 in every section${P.deck && P.deck.rebarInPositiveMp ? '; "Deck rebar in positive M<sub>p</sub>" is on, but M<sub>p</sub> then has no rebar' : ''}.</p>`;
+    h += `<p class="note">Bars parallel to the girders (longitudinal): the girder's deck reinforcement, in every section that counts it (the steel + reinforcement section of negative flexure, 6.10.1.1.1c; the positive plastic moment when "Deck rebar in positive M<sub>p</sub>" is on, App. D6.1; GS4, 6.10.1.7; the fatigue and rating sections). On each girder line A<sub>r</sub> = A<sub>b</sub> b<sub>eff</sub> / s, the bars within the line's effective flange width b<sub>eff</sub> (4.6.2.6.1); the longitudinal bars sit inside the transverse bars, so the centroid is the clear cover + the transverse bar diameter + half the longitudinal bar diameter from the slab face (d<sub>b</sub> = √(4A<sub>b</sub>/π)). Worked: the section properties of each line (<a href="#" data-gotab="sec">Section properties tab</a>, steps A<sub>rt</sub>, c<sub>rt</sub>, A<sub>rb</sub>, c<sub>rb</sub>). The transverse bars are the Deck tab's (deck design, below).</p>`;
+    return h;
   }
   /* onChange(el, P): an input of the card (data-dk). P.deckDesign is created on the first change (the defaults, then the change). */
   function onChange(el, P) {
     const k = el && el.dataset ? el.dataset.dk : null; if (!k) return false;
     if (!P.deckDesign || typeof P.deckDesign !== 'object') P.deckDesign = { ...DK().DEF };
     const v = el.value;
+    if (/^(barLong|sLong)(Top|Bot)$/.test(k) && P.deck && typeof P.deck === 'object') P.deck.longBars = true;   // SBLB: the bars are picked: a saved area (deck.rebar, legacy) is no longer used (kept)
     if (/^(barLong|sLong)(Top|Bot)$/.test(k) && v === '') { delete P.deckDesign[k]; return true; }   // DKL: blank = not entered (no key, as a project saved before)
     P.deckDesign[k] = (k === 'on' || k === 'xnegAuto') ? v === 'true' : (v === '' ? NaN : Number(v));
     return true;
@@ -266,5 +288,5 @@
       const c = el.dataset.goin === 'xsec' ? document.getElementById('dkIn') : null; if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' }); }));
   }
 
-  window.SBDDeckUI = { inputs, onChange, render, build, groups, figure, stepLi, marks, summaryCard };
+  window.SBDDeckUI = { inputs, reinf, onChange, render, build, groups, figure, stepLi, marks, summaryCard };
 })();

@@ -46,7 +46,7 @@ try {
       const want = q ? `${q.c.rf ? 'RF ' + U.fmt(q.q.rf, 2) : U.fmt(q.q.r, 3)} · ${q.G.label}` : 'n/a';
       if (el.querySelector('.sdVal').textContent !== want || !el.classList.contains('sd-' + z.st)) bad.push(`${g}: ${el.querySelector('.sdVal').textContent} vs ${want}`); });
     return { bad, verd: document.querySelector('#sbDashCol .sdVerd').textContent, gov: document.querySelector('#sbDashCol .sdGov').textContent, top: U.fmt(ov.top.q.r, 3), n: ov.n }; });
-  assert.deepEqual(m.bad, []); assert.match(m.verd, new RegExp(`^FAIL · max D/C ${m.top}`)); assert.match(m.gov, /Flexure, Strength I, G1: D\/C 1\.229/);
+  assert.deepEqual(m.bad, []); assert.match(m.verd, new RegExp(`^FAIL · max D/C ${m.top}`)); assert.match(m.gov, /Flexure, Strength I, G1: D\/C 1\.230/);   // SBLB (#1799): 1.229 -> 1.230 (1.2290 -> 1.2305), the new project's longitudinal bars (#6 at 7.5 / #5 at 8 in on b_eff) in place of 6.60 / 3.20 in² in the pier section
   assert.match(await p.evaluate(() => document.querySelector('#sbDashHead .sdC').textContent), new RegExp(`^${m.n.fail} FAIL`));
   await p.click('#sbDashCol [data-sdx="Flexure"]'); assert.equal(await p.evaluate(() => document.querySelectorAll('#sbDashCol [data-sdgrp="Flexure"] .sdList li').length), 3);
   await shot(p, 'dash-1440');

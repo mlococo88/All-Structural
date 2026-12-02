@@ -161,7 +161,7 @@
     if (r.error) { say('Could not send the reactions: ' + r.error); return; }
     write(BX().NS + 'superReactions.by.' + H().SR_ID, JSON.stringify(r.payload));
     HSt().setSent(ctx.P(), 'superReactions', { sig: HSt().sig(payload), at: r.payload.producedAt, cell: cellRef(ctx) });   // HO-D2
-    say('Reactions sent to Substructure Loading (unfactored, kip, one girder line):\n\n' + srSummary(r.payload) + '\n\nIn Bridge Substructure Loading, Reactions tab, click "Pull from PS-Beam".');
+    say('Reactions sent to Substructure Loading (unfactored, kip, one girder line):\n\n' + srSummary(r.payload) + '\n\nIn Bridge Substructure Loading, Project tab, Hand-offs card, click "Pull from Prestressed Bridge Design / GirderDetail".');
     ctx.changed();
   }
   function srExport(ctx) {

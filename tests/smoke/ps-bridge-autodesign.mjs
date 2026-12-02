@@ -175,18 +175,20 @@ try {
   await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the MassDOT results, 18 in');
   r = await p.evaluate(() => { const td = [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody td.wrap')].find(t => /^none:/.test(t.innerText)); const a = td && [...td.querySelectorAll('a')].find(x => x.textContent === 'Shear tab');
     return { t: td ? td.innerText.replace(/\s+/g, ' ') : '', href: a ? a.getAttribute('href') : '', tab: a ? a.dataset.gotab : '' }; });
-  assert.match(r.t, /^none: no straight pattern passes at N = \d+: Stirrup spacing \(5\.7\.2\.5, 5\.7\.2\.6\) fails and is not changed by auto design: revise the stirrup input on the Shear tab/, r.t);
+  // PSAD-F: the cell leads with the check that rules the section out (its ratio), then the search's reason as before
+  assert.match(r.t, /^none: ruled out by [^;]+; (needs at least \d+ strands for Strength I flexure and Service III tension; )?no straight pattern passes at N = \d+: Stirrup spacing \(5\.7\.2\.5, 5\.7\.2\.6\) fails and is not changed by auto design: revise the stirrup input on the Shear tab/, r.t);
   assert.equal(r.href, '#st-sh.spr'); assert.equal(r.tab, 'shear');
   ok(`MassDOT deck beam with 18 in stirrups: ${r.t.slice(0, 160)} (the link: ${r.href})`);
 
   // 4f. PSAD-E (2026-12-01): top strands, release steel and the MassDOT standard pattern on the input tab (saved; Lock / off = absent); the
   //     MassDOT S36-18 case above at 25 ft with all three: a design, its cell naming the release A_s
+  //     (stirrups back to 12 in as in 4e: the ADFIX step above leaves the default 18 in, which fails stirrup spacing, #1728)
   await itab('ad'); await p.selectOption('[data-ad="vars.top"]', 'auto'); await p.waitForTimeout(150); await p.selectOption('[data-ad="vars.relAs"]', 'auto'); await p.waitForTimeout(150);
   await p.selectOption('#ad_mdStd', 'on'); await p.waitForTimeout(150);
   r = await p.evaluate(() => ({ a: JSON.parse(localStorage.getItem('psb2.project.current')).autodesign, txt: document.getElementById('inPanes').innerText, mx: !!document.getElementById('ad_relAsMax') }));
   assert.equal(r.a.vars.top, 'auto'); assert.equal(r.a.vars.relAs, 'auto'); assert.equal(r.a.mdStd, true); assert.ok(r.mx, 'the most A_s field with Auto');
   assert.ok(/MassDOT Part II standard pattern/.test(r.txt) && /10\.1\.7/.test(r.txt) && /placeholder/.test(r.txt), 'the notes');
-  await p.evaluate(() => { const P = PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project; P.spans.lengths = [25]; P.base.harp.n = 0; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
+  await p.evaluate(() => { const P = PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project; P.spans.lengths = [25]; P.base.harp.n = 0; P.base.opt.sInt = 12; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await p.reload(); await p.waitForSelector('#tabBar [data-otab]'); await p.waitForTimeout(400);
   await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the PSAD-E results');
   r = await p.evaluate(() => [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody tr.ad-ok, tbody tr.ad-sel')].map(t => t.innerText.replace(/\s+/g, ' ')));

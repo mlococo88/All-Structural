@@ -5283,20 +5283,20 @@ function StepSections({cfg,set}) {
             const readPS=()=>readPSSectionChecked().d;
             const autofill=()=>{ const chk=readPSSectionChecked(); const d=chk.d;
               if(chk.why){ alert(chk.why); return; }
-              if(!d||!d.Ic){ alert('No composite section is available yet.\n\nOpen the PS-Beam app, select or enter the member you want, and let it compute — it publishes the composite section here automatically. Then click “Auto-fill from PS-Beam” again.'); return; }
+              if(!d||!d.Ic){ alert('No composite section is available yet.\n\nPrestressed Bridge Design no longer sends section properties, so enter them by hand below (A, Ix, weak-axis I, J, E). A section sent earlier and still stored in this browser is used when present.'); return; }
               setP({A:+d.Ac, Ix:+d.Ic, Iweak:(d.Iweak!=null?+d.Iweak:P.Iweak), J:(d.J!=null?+d.J:P.J), E:+d.Ecg, wsw:+d.wsw||0, wdk:+d.wdk||0, srcMember:d.memberKey||'', srcAt:d.producedAt||''}); };
             const av=readPS();
             return (<div style={{marginTop:'10px'}}>
-              <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from PS-Beam</button>
+              <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from Prestressed Bridge Design</button>
               {av&&av.Ic
-                ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>PS-Beam member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>
-                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No PS-Beam section published yet — open PS-Beam and select/compute a member.</div>}
+                ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>Prestressed Bridge Design member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>
+                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No Prestressed Bridge Design section stored — that app no longer sends section properties, so enter them by hand below.</div>}
               <Field label="Area A (in²)"><IxNumIn style={INP} type="number" value={P.A??''} onChange={e=>setP({A:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Ix — strong axis (in⁴)"><IxNumIn style={INP} type="number" value={P.Ix??''} onChange={e=>setP({Ix:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Weak-axis I (in⁴)"><IxNumIn style={INP} type="number" placeholder="blank ⇒ 0.15·Ix" value={P.Iweak??''} onChange={e=>setP({Iweak:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Torsion J (in⁴)"><IxNumIn style={INP} type="number" placeholder="blank ⇒ 0.05·Ix" value={P.J??''} onChange={e=>setP({J:parseFloat(e.target.value)||0})}/></Field>
               <Field label="E concrete (ksi)"><IxNumIn style={INP} type="number" value={P.E??''} onChange={e=>setP({E:parseFloat(e.target.value)||0})}/></Field>
-              {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from PS-Beam “{P.srcMember}”; edit any value to override.</div>}
+              {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from Prestressed Bridge Design “{P.srcMember}”; edit any value to override.</div>}
 
               {/* ── Shape for the 3D view ──────────────────────────────────────────────
                   Properties drive the analysis; this drives the picture. Left on
@@ -5313,12 +5313,12 @@ function StepSections({cfg,set}) {
                 return (<div style={{marginTop:'12px',paddingTop:'10px',borderTop:'1px dashed #e5e7eb'}}>
                   <div style={{fontWeight:600,fontSize:'11.5px',marginBottom:'4px'}}>Cross-section shape <span style={{fontWeight:400,color:'#9ca3af'}}>— drawn in the 3D view</span></div>
                   <select style={INP} value={src} onChange={e=>setP({shapeSrc:e.target.value})}>
-                    <option value="psbeam">From PS-Beam{pub?(' — “'+(pub.name||'published section')+'”'):' (nothing published yet)'}</option>
+                    <option value="psbeam">From Prestressed Bridge Design{pub?(' — “'+(pub.name||'published section')+'”'):' (nothing published yet)'}</option>
                     {Object.keys(PS_SHAPE_LIB).map(k=><option key={k} value={k}>{k}</option>)}
                     <option value="none">Don’t draw a section (line only)</option>
                   </select>
                   {src==='psbeam'&&!pub&&<div style={{fontSize:'10.5px',color:'#b45309',marginTop:'5px'}}>
-                    PS-Beam hasn’t published a shape yet — open it and let it compute, or pick a standard shape above.
+                    No Prestressed Bridge Design shape stored — that app no longer sends section properties; pick a standard shape above.
                   </div>}
                   {(src.indexOf('NEXT')===0)&&<Field label="Flange (beam) width — in"><IxNumIn style={INP} type="number"
                     placeholder="96–144" value={P.shapeW??''} onChange={e=>setP({shapeW:parseFloat(e.target.value)||0})}/></Field>}
@@ -20329,7 +20329,7 @@ function BeamChip({nb,setBy}){
    within twenty seconds (missing file, or not a suite app). Both used to look
    identical from the outside: a button that appeared to do nothing. */
 function EmbedTrouble({app,name,health,onUse,onClose}){
-  const NAMES={mct:'the MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};
+  const NAMES={mct:'the MCT Generator', psbeam:'Prestressed Bridge Design', lldf:'LL & DL Distribution'};
   const tried=health.tried||'';
   const short=String(name||app).split(' ·')[0];
   const wrong=health.status==='wrong';

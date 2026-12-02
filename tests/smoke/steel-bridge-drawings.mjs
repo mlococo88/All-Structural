@@ -25,7 +25,7 @@ try {
   // AUTO (2026-11-09): the tab calculates its results by itself once selected (no button press)
   await p.waitForFunction(() => /Results: calculated/.test(document.querySelector('#out').innerText), null, { timeout: 180000 });
   const s1 = await p.evaluate(() => ({ n: document.querySelectorAll('#dwg_sheet option').length, opts: [...document.querySelectorAll('#dwg_sheet option')].map(o => o.textContent) }));
-  assert.equal(s1.n, 25, s1.opts.join(' | '));
+  assert.equal(s1.n, 26, s1.opts.join(' | '));   // GSEC (2026-12-01): + GIRDER SECTION AND LOADS (25 before)
   ['FIELD SPLICE FS1', 'ANALYSIS DIAGRAMS', 'DESIGN SUMMARY', 'BEARING REACTIONS', 'FATIGUE AND FRACTURE', 'FLANGE TRANSITION DETAILS', 'SHEAR CONNECTOR DETAILS'].forEach(t => assert.ok(s1.opts.some(o => o.includes(t)), t));
   // choose the FS1 sheet from the index; its preview has the bolt circles
   await p.click('.dwg-idx tr[data-dsheet^="spl"] td.lft');

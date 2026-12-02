@@ -57,7 +57,7 @@
     if (!df || !q || !SL || df.isNext || df.fg || (g && g.isNext)) return df;
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const n3 = q.Nb === 3, wide = +inp.S > SMAX; if (!n3 && !wide) return df;
-    const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [] };
+    const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [], ...(q.pedLane ? { pedLane: true } : {}) };   // RSW: case 2 of RIDOT BDM 3.4.1.1.1, the pedestrian load a loaded lane for m (shared/lldf.js p.pedLane); absent: as before
     const isExtJ = j => j === 0 || j === q.Nb - 1;
     const j = ext ? q.j : (isExtJ(q.j) ? q.jInt : q.j);
     if (!(j >= 0 && j < q.Nb) || isExtJ(j) !== ext || Math.abs(SL.memberSpacing(p, j) - (+inp.S)) > 1e-9) return df;
@@ -78,11 +78,29 @@
     const dfmRaw = Math.max(tM, df.lever, df.rigid), dfvRaw = Math.max(tV, df.lever, df.rigid);
     return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, lv });
   }
-  /* run(inp, inner): inner(inp) with the global distFactors adjusted; inner(inp) itself without inputs.lever */
+  /* DE-1 (2026-12-01, engineer "only if AASHTO recommends"; §4): AASHTO LRFD 10th Ed. Art. 4.6.2.2.2d (and 4.6.2.2.3b, which applies it to
+     shear): a negative d_e below the range of Table 4.6.2.2.2d-1 (−1.0 ≤ d_e ≤ 5.5 ft) should be limited to −1.0 ft. deLim(df, inp, g): the
+     engine's type (k) exterior factors with d_e,lim = max(d_e, −1.0) in e_M = 0.77 + d_e/9.1 and e_V = 0.6 + d_e/10 only (the lever rule and
+     the rigid section keep the actual d_e, as shared/lldf.js and NX-O1 engine/lldf-next.js); df.deLim = { de0, de, eM0, eV0 }. d_e ≥ −1.0, an
+     interior girder, NEXT, a box beam or a deck slab: df itself. It sits innermost (before adjust() and engine/rigid.js, which take df.eM). */
+  const DE_MIN = -1.0;
+  const needDE = inp => !!(inp && inp.loads && inp.loads.pos === 'exterior' && (+inp.loads.de || 0) < DE_MIN - 1e-12);
+  function deLim(df, inp, g) {
+    if (!df || !df.ext || df.isNext || df.fg || (g && g.isNext) || !needDE(inp)) return df;
+    const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
+    const de0 = +inp.loads.de, eM = 0.77 + DE_MIN / 9.1, eV = 0.6 + DE_MIN / 10;
+    const dfmRaw = Math.max(eM * df.m2, df.lever, df.rigid), dfvRaw = Math.max(eV * df.v2, df.lever, df.rigid);
+    return Object.assign({}, df, { eM, eV, dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, deLim: { de0, de: DE_MIN, eM0: df.eM, eV0: df.eV, dfm0: df.dfm, dfv0: df.dfv } });
+  }
+  /* run(inp, inner): inner(inp) with the global distFactors adjusted (DE-1 d_e limit, then the lever rule); inner(inp) itself without
+     inputs.lever and without an exterior d_e below −1.0 ft */
+  // wantsRun(inp): the wrapper is needed: the lever rule, an exterior d_e below −1.0 ft, or RIDOT case 2's d_e below −1.0 ft (#1783: the
+  // envelope run carries inputs.swEnv.de2; engine/ridotsw.js cases() calls W.distFactors with it inside this run, each call decides)
+  const wantsRun = inp => !!inp && (!!inp.lever || needDE(inp) || (inp.loads && inp.loads.pos === 'exterior' && !!inp.swEnv && (+inp.swEnv.de2) < DE_MIN - 1e-12));
   function run(inp, inner) {
-    if (!inp || !inp.lever) return inner(inp);
+    if (!wantsRun(inp)) return inner(inp);
     const orig = W.distFactors;
-    W.distFactors = function (i, g, cp) { return adjust(orig(i, g, cp), i, g, cp); };
+    W.distFactors = function (i, g, cp) { return adjust(deLim(orig(i, g, cp), i, g), i, g, cp); };
     try { return inner(inp); } finally { W.distFactors = orig; }
   }
   /* label(R): the method text for the tables ('' when the rules do not apply) */
@@ -131,5 +149,5 @@
         note: l2 == null ? 'Two trucks do not fit on the roadway.' : `e_V g_V2 = ${n(q.tV0, 4)} is not used.` }, l2 == null ? (q.wide ? 0 : q.tV0) : l2);
     }
   }
-  W.PSBLldfLever = { SMAX, forInputs, adjust, run, label, steps };
+  W.PSBLldfLever = { SMAX, forInputs, adjust, run, label, steps, DE_MIN, needDE, deLim, wantsRun };
 })();

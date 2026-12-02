@@ -46,8 +46,9 @@
     'engine/pbd-optimize.js',
     'engine/pbd-merge.js',
     'engine/sections.js',    // PS-30 / PS-32: the box beams and voided deck slabs of the CTDOT BDM plates (an app-side library correction, §4); PS-31 migration
-    'engine/md-strands.js',  // PSAD-E (2026-12-01): the MassDOT deck beams' standard strand locations (Bridge Manual Part II dwg 10.1.7 / 10.1.8), data only
+    'engine/rowpos.js',      // 4b (2026-12-01): per-row strand positions (between the voids / in the webs; display and input check only: the engine reads y and n)
     'engine/model.js',
+    'engine/md-strands.js',  // PSAD-E (2026-12-01): the MassDOT deck beams' standard strand locations (Bridge Manual Part II dwg 10.1.7 / 10.1.8), data only
     'engine/rigid.js',       // PS-19: the exterior rigid-section factor on the real girder lines (unequal bays; an engine addition, §4)
     '../../shared/lldf.js',  // LV-3 (2026-12-01): the shared live-load distribution engine (lldf.html's), its lever rule used by engine/lldf-lever.js
     'engine/lldf-lever.js',  // LV-3: the lever rule for N_b = 3 and S > 16 ft, type (k) (Art. 4.6.2.2.1, Tables 4.6.2.2.2b-1 … 4.6.2.2.3b-1; an app-side override of distFactors, §4)
@@ -56,6 +57,7 @@
     'engine/lldf-opt.js',    // LL-O: the two optional distribution options (exterior not less than interior; shear skew correction on the exterior girders only), off by default (§4)
     'engine/ut.js',          // UT-N: utilities on the noncomposite section (DW factors) and the future utility allowance (γ 1.25 / 0), as the Steel Bridge app (§4)
     'engine/pl.js',          // PL-A: the pedestrian live load (3.6.1.6) added to the engine's live load for a girder that has one (§4)
+    'engine/ridotsw.js',     // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1 with a mountable sidewalk (§4)
     'engine/applicability.js', // AP-B: the ranges of applicability of the LLDF equations, every section family (a FAIL when a computed factor is outside, §4)
     '../../shared/deck.js',  // DD (2026-11-24): the deck strip design written once (shared with the Steel Bridge app); here only its distEff (9.7.2.3 / 9.7.3.2)
     'engine/deckdist.js',    // DD (2026-11-24): the deck distribution reinforcement on the effective span length of 9.7.2.3, applied after computeAll (§4)
@@ -63,12 +65,15 @@
     'engine/haunch.js',      // HP (2026-11-25): the haunch along the girder, t_h the minimum at midspan, applied after computeAll (§4; R.haunch only)
     'engine/reltension.js',  // EZX (2026-11-25): the concrete tensile force of 5.9.2.3.1b summed exactly by parts, applied after computeAll (§4)
     'engine/holddown.js',    // PR 2d-3: the optional hold-down check for AASHTO / RIDOT (PS-10), an engine addition after computeAll (§4)
+    'engine/strmin.js',      // INCL-1 (2026-12-01): the Analysis table's Strength I minimum (M_u −, V_u −) with γ_p min where it governs (Table 3.4.1-2; §4, no check reads it)
     'engine/pierblock.js',   // PS-34: the pier compression block against the family's thickness (NEXT stems, box bottom slab, slabs; a warning only)
     'engine/demands.js',     // batch D1 (2026-11-15): the demand source of each girder type (this app / custom table; NOMCT 2026-11-25: saved imported demands converted or kept read only)
     'engine/design.js',      // PR 2b: the one girder design and its engine inputs (base + the bridge values, PBD.applyBridge)
     'engine/bridge.js',      // PR 3a-1: the girder types on the girder lines of each span (PS-8)
     '../../shared/barrier.js', // BARG (2026-11-24): a barrier's area, weight, width at the deck and centroid from its geometry (shared with the Steel Bridge app; no DOM)
     'engine/bridge-dl.js',   // PR 3a-3: DC2 and DW to each girder line by the Steel Bridge app's method (PS-9; copy of its dead())
+    '../../shared/owner-geometry.js',   // OGW (2026-11-30): the owner geometry rules (RIDOT, CTDOT, MassDOT; warnings only; shared with the Steel Bridge app; no DOM)
+    'engine/ownergeo.js',   // OGW: this project's geometry for them (no DOM)
     'engine/fields.js',      // PR 2b: every engine input on its input tab (label, unit, tooltip, rule)
     'engine/inputcheck.js',  // PR 2b: the blocking input errors (the steel app's pattern)
     'engine/legacy.js',      // PR 2f: "From the old app": read-only import of the old app's saved designs and Export JSON files
@@ -504,7 +509,8 @@
         + IN.cards('xsec', P)
         + lldfOptCard()   // LL-O (2026-11-23): the two optional live-load distribution options (P.xs.lldf, engine/lldf-opt.js)
         + nxLineCard()    // NX-1 (2026-11-25): the factor of each NEXT F girder line (per stem; engine/lldf-next.js)
-        + DLUI.card(P),   // PR 3a-3: DC2 / DW to each girder line (PS-9)
+        + DLUI.card(P)   // PR 3a-3: DC2 / DW to each girder line (PS-9)
+        + DLUI.geoCard(P),   // OGW (2026-11-30): the owner geometry warnings (shared/owner-geometry.js; display only)
       gird: GS.pane(P, ui, V, sk),   // GSUB (2026-11-25): the sub-tabs (ui/girdsubs.js): Girder types, Section, Strands (the strand pattern beside the rows; strand editing, batch G5), Reinforcement   // 2026-11-15: the "Girder library PR 4" placeholder removed (the library is in the Girder shape card, PS-37)
       mat: TY.scopeBar(P, ui, 'mat') + IN.cards('mat', V),
       dd: IN.cards('dd', P),
