@@ -75,7 +75,7 @@
   const GROW = ['Flexure', 'Srv III tens', 'Min reinf', 'Shear', 'Long. reinf (5.7.3.5)', 'Fatigue I (strand)'];
   const HD = /^Hold-down force/;
   const DEF = { mode: 'new', objective: 'weight', topN: 3, maxRatio: 1.00, vars: { section: 'auto', strands: 'auto', drape: 'auto', conc: 'auto', nb: 'lock', top: 'lock', relAs: 'lock', str: 'lock' },
-    fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', shipW: '', shipL: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none', mdStd: false, relAsMax: 2.0 };
+    fcLo: '', fcHi: '', fciLo: 4.0, fciHi: '', shipW: '', shipL: '', hMin: '', hMax: '', maxRuns: 20000, nbMin: '', nbMax: '', sLo: '', sHi: '', pattern: 'draped', uniform: 'none', mdStd: false, relAsMax: 2.0 };
   /* PSAD-E (2026-12-01, the engineer's "Do all your recommendations": short MassDOT deck beams; fixlog/ps-bridge.md PSAD-E):
        vars.top    'lock' (the default: entered top strands kept, as before) or 'auto': n_top = 0, 2, 4 straight top strands in one row at the
                    top (topRow(): the highest height on a 0.25 in grid from 2 in below the top surface down to mid-depth at which they fit,
@@ -131,7 +131,7 @@
   /* PSAD-A (2026-11-28, items 4 and 7): mode 'new' (the search above, the default) or 'refine' (refine(): the current section kept, the
      smallest change from the entered design); maxRatio (the target ratio, default 1.00 = the engine's own pass): a candidate passes only if
      the ratio of every check is at most maxRatio, except the RULE checks (rules of fact, not demand / capacity ratios), which must pass. */
-  const RULE = /^(Confinement steel|LLDF range of applicability|Hold-down force|Girder f′c|Release strength f′ci|Girder age at continuity|Debonded strands)/;
+  const RULE = /^(Confinement steel|LLDF range of applicability|Hold-down force|Girder f′c|Release strength f′ci|Girder age at continuity|Debonded strands|Haunch, (least|most) \(Auto design limit\))/;   // PSAD-L: the haunch limits
   const TOL = 1e-4;   // the engine's own pass tolerance (r ≤ 1.0001), applied to the target the same way
   const num = (v, d) => (v === '' || v == null || !isFinite(+v)) ? d : +v;
   /* settings(P): the run's settings (P.autodesign, optional; absent = DEF) */
@@ -144,6 +144,7 @@
       nbMin: num(a.nbMin, NaN), nbMax: num(a.nbMax, NaN), sLo: num(a.sLo, NaN), sHi: num(a.sHi, NaN),
       fcLo: num(a.fcLo, NaN), fcHi: num(a.fcHi, NaN), fciLo: num(a.fciLo, DEF.fciLo), fciHi: num(a.fciHi, NaN), maxRuns: Math.max(100, num(a.maxRuns, DEF.maxRuns)),
       shipW: num(a.shipW, NaN), shipL: num(a.shipL, NaN),   // PSAD-H
+      hMin: num(a.hMin, NaN), hMax: num(a.hMax, NaN),   // PSAD-L
       stdOnly: a.stdOnly === true,   // PSAD-I
       mdStd: a.mdStd === true, relAsMax: Math.max(0, num(a.relAsMax, DEF.relAsMax)),
       fracs: FRACS.slice() };   // fracs: the hold-down positions searched (the tests' exhaustive case passes a shorter list; not a page setting)
@@ -235,6 +236,7 @@
     for (const { kk, g, e } of items) {
       const R = engineRun(lineInputs(P, kk, g, e), ctx), tag = grp ? { k: kk } : {};
       if (!R || R.error) { out.pass = false; out.err = (R && R.error) || 'no result'; out.fails.push('engine error'); if (ctx.first && kk === k) ctx.first[k] = g; if (grp) ctx.firstG = { kk, g }; if (!full) return out; continue; }
+      if (ctx && ctx.o) haunchChecks(R, ctx.o);   // PSAD-L: the haunch limits as checks of the candidate (only when set)
       out.lines.push(Object.assign({ g, R }, tag));
       if (deb && Array.isArray(R.warns) && R.warns.some(w => DEB_W.test(w))) { out.pass = false; if (!out.fails.includes('Debonding (5.9.4.3.3)')) out.fails.push('Debonding (5.9.4.3.3)'); out.debW = R.warns.filter(w => DEB_W.test(w)); }   // PSAD-C
       R.checks.forEach(c => { if (!out.gov || !(c.r <= out.gov.r)) out.gov = Object.assign({ n: c.n, r: c.r, g, loc: c.loc }, tag);
@@ -245,6 +247,28 @@
     if (relA) { let q = 0; out.lines.forEach(l => l.R.checks.forEach(c => { if (c.n === REL_N && isNum(+c.v)) q = Math.max(q, +c.v); }));   // PSAD-E: the A_s the candidate needs
       out.relAs = R2(Math.ceil(q / (tgt < 1 ? tgt : 1) / 0.05 - 1e-9) * 0.05); }
     return out;
+  }
+  /* PSAD-L (2026-12-01, the engineer's "Do all your recommendations": camber and haunch limits as constraints). hMin / hMax (in; blank =
+     none, the default): the haunch of the candidate on each line must stay within them, with the camber tolerance of the Camber & deflection
+     tab (base.opt.camTol, HCT #1739). From the page's haunch result R.hp (engine/haunch.js: t_h the minimum at midspan, t_h + Δ_deck at the
+     bearings) and R.hp.tol (the fabricated camber C ± dC, dC = p |C| / 100): with the seats set for the predicted camber, high camber thins
+     the haunch at midspan to t_h − dC and low camber thickens it to t_h + dC. So
+         the least haunch  h_lo = min(R.hp.min, t_h − dC)     the most haunch  h_hi = max(R.hp.max, t_h + dC)   (dC = 0 without a tolerance)
+     and two checks are added to the candidate's checks (rules: they must pass; the target ratio does not apply):
+         "Haunch, least (Auto design limit)"  r = hMin / h_lo (h_lo ≤ 0: r = 99)      "Haunch, most (Auto design limit)"  r = h_hi / hMax
+     Sections without a haunch (box beams, deck slabs: no R.hp) are not checked. Decision PSAD-L1 (pending engineer review): the haunch at the
+     bearings is set for the predicted camber; the tolerance moves the midspan haunch only. haunchOf(R) -> { lo, hi, dC } or null. */
+  const H_LO = 'Haunch, least (Auto design limit)', H_HI = 'Haunch, most (Auto design limit)';
+  function haunchOf(R) {
+    const h = R && R.hp; if (!h || !isNum(+h.min) || !isNum(+h.max) || !(R.g && !(R.g.isBox || R.g.isDeck))) return null;
+    const dC = h.tol && isNum(+h.tol.dC) ? +h.tol.dC : 0;
+    return { lo: Math.min(+h.min, +h.th - dC), hi: Math.max(+h.max, +h.th + dC), dC, th: +h.th, brg: +h.brg, mid: +h.mid };
+  }
+  function haunchChecks(R, o) {
+    if (!R || R.error || R._adH || !Array.isArray(R.checks)) return; const on = isNum(o.hMin) || isNum(o.hMax); if (!on) return;
+    const q = haunchOf(R); R._adH = true; if (!q) return;
+    if (isNum(o.hMin) && o.hMin > 0) { const r = q.lo > 1e-9 ? o.hMin / q.lo : 99; R.checks.push({ n: H_LO, v: q.lo, lim: o.hMin, r, loc: R.L / 2, u: 'in', pass: r <= 1.0001 }); }
+    if (isNum(o.hMax) && o.hMax > 0) { const r = q.hi / o.hMax; R.checks.push({ n: H_HI, v: q.hi, lim: o.hMax, r, loc: 0, u: 'in', pass: r <= 1.0001 }); }
   }
   /* PSAD-E: the release steel variable. relAuto(ctx, eff): Auto and the release tension limit claims bonded steel (5.9.2.3.1b); relFixed:
      the candidate's own A_s is being judged (ctx.relFix). evalFinal(P, k, e, ctx, deb): a candidate's final evaluation: with the release
@@ -1159,5 +1183,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
+  window.PSBAutoDesign = { H_LO, H_HI, haunchOf, haunchChecks, CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
 })();

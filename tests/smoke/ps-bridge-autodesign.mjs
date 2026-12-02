@@ -235,6 +235,12 @@ try {
   await itab('ad'); await p.selectOption('#ad_mode', 'new'); await p.waitForTimeout(200); assert.equal(JSON.parse(await proj()).autodesign.mode, undefined);
   ok(`Check one change: 0.5 in strand shown beside the current design (${r.rows} girder type rows); one girder fewer on deck beams: not possible, said`);
 
+  // 4j. PSAD-L (2026-12-01): the haunch limits (saved; blank = none), the note naming the camber tolerance
+  await itab('ad'); await p.fill('#ad_hMax', '4'); await p.press('#ad_hMax', 'Tab'); await p.waitForTimeout(200);
+  assert.equal(JSON.parse(await proj()).autodesign.hMax, 4); assert.ok(await p.evaluate(() => /Haunch limits/.test(document.getElementById('inPanes').innerText) && /camber tolerance/.test(document.getElementById('inPanes').innerText)));
+  await itab('ad'); await p.fill('#ad_hMax', ''); await p.press('#ad_hMax', 'Tab'); await p.waitForTimeout(200); assert.equal(JSON.parse(await proj()).autodesign.hMax, undefined);
+  ok('haunch limits: most 4 in saved in P.autodesign, the note names the camber tolerance; blank = none (absent)');
+
   // 5. phone width, keys, errors
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll');
