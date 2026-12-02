@@ -155,13 +155,18 @@
 
   /* ---------- cover and sheet index (dxfCover) ---------- */
   function cover(D, C) {
-    const h = D.h, l = D.layer('ANNO-TEXT', 7), tb = D.layer('TABL', 7), G = C.G, pj = C.P.project || {}, T = DW().table;
+    const h = D.h, l = D.layer('ANNO-TEXT', 7), tb = D.layer('TABL', 7), G = C.G, pj = C.P.project || {}, T = DW().table, c0 = D.mark();
     D.text(l, 0, 0, 3 * h, str(pj.name || 'BRIDGE').toUpperCase()); D.text(l, 0, -4 * h, 1.6 * h, 'STEEL GIRDER SUPERSTRUCTURE');
     D.text(l, 0, -6.5 * h, h, `${G.spans.length} SPAN${G.spans.length > 1 ? 'S' : ''} (${G.spans.map(f2).join(' + ')} FT), ${G.nb} GIRDERS, SKEW ${G.skews.map(f2).join(' / ')} DEG.`);
     { const cl = window.SBDModel && window.SBDModel.clientName ? window.SBDModel.clientName(C.P) : ''; if (cl) D.text(l, 0, -8.3 * h, h, 'CLIENT / OWNER: ' + str(cl).toUpperCase()); }   // blank for AASHTO with no client name: the sheet is unchanged
     const t = T(D, tb, 0, -10 * h, ['SHEET', 'TITLE'], C.list.map((s, i) => [String(i + 1), s]), 'SHEET INDEX');
-    if (C.miss.length) T(D, tb, 0, t.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
-    T(D, tb, t.w + 10 * h, -10 * h, ['REV.', 'DATE', 'DESCRIPTION', 'BY'], [['0', C.date, 'ISSUED FROM STEEL BRIDGE DESIGN', str(pj.designer || '')], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'REVISIONS');
+    const i0 = D.mark(); if (C.miss.length) T(D, tb, 0, t.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
+    /* GSEC (2026-12-01): where the index and the list of drawings not in the set are together taller than the paper's drawing area (the
+       girder section sheets lengthen the index; paper B without results), the list goes under the revisions instead (else the cover fits no
+       scale; only with those sheets in the set, so that a set without them is as before); otherwise as before */
+    const bb = D.bbox(c0), tall = C.miss.length && C.list.some(q => /^GIRDER SECTION AND LOADS/.test(q)) && bb[3] - bb[1] > ((PAPER[C.o.paper] || PAPER.D)[1] - 4.55) * D.k; if (tall) D.E.length = i0;
+    const R = T(D, tb, t.w + 10 * h, -10 * h, ['REV.', 'DATE', 'DESCRIPTION', 'BY'], [['0', C.date, 'ISSUED FROM STEEL BRIDGE DESIGN', str(pj.designer || '')], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'REVISIONS');
+    if (tall) T(D, tb, t.w + 10 * h, R.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
   }
 
   /* ---------- erection diagram, shipping pieces, girder layout (dxfErect) ---------- */
@@ -585,6 +590,170 @@
         rows: Q.welds.map(q => [q.k, dIn(q.w), String(q.lines), f0(q.Lft), f0(q.wt)]).concat([['TOTAL', '', '', f0(Q.welds.reduce((a, q) => a + q.Lft, 0)), f0(Q.welds.reduce((a, q) => a + q.wt, 0))]]) }];
   }
 
+  /* ---------- girder section and loads (GSEC, 2026-12-01; engineer request: "Add a sheet to the DXF output for the girder section … the
+     girder with all the geometry, the slab, the rebar … a summary of the loading DC, DC2, DW, LL and the LLDFs") ----------
+     One sheet per girder type (P.girders[pg]) that a girder line uses, drawn for the type's design line (as results() and the output tabs).
+     Display only: every value is read from the engines with the inputs the tabs give them, nothing is worked here:
+       sections       SBDSections.card with index.html calc()'s deck, materials and n (the Section properties tab), one per distinct plate
+                      set of the LLDF regions (engine/loads.js regions: span sections 'pos', pier sections 'neg'; a pier with the plates of a
+                      span section is not drawn again); b_eff SBDModel.beffOf on the line (SBDAnalysis.lineOf); the longitudinal bars
+                      SBDModel.rebarAt (A_r = A_b b_eff / s, #1799) and the transverse bars they sit on (deckDesign, else SBDModel.LB_DEF);
+       loads, LLDF    SBDLoads.compute(SBDLoads.fromModel(view, { girder: pg })) as ui/loads.js calc (the Loads & LLDF tab with this type),
+                      the steel SBDLoads.steelWeight, DC1 per top flange width SBDLoads.segDC1, the ranges SBDLldf.ranges;
+       live load      HL-93 and IM of SBDAnalysis.settings; with the results (RS) the analysis steps an.M.LL.s<k>, an.M.LL.p<k>,
+                      an.R.LL.<k> of the type's plate girder (Analysis tab).
+     gsecData(P, pg, RS) returns those values (tests compare them to the engines); gsecView draws one section; the sheet: the sections one
+     under the other with their property tables, the load tables beside them (paper D; on paper B, or when the tables do not fit beside
+     them, each section on a sheet of its own and the tables on the next sheets, as the plan and section continuation sheets). */
+  const BARN = [['#3', 0.11], ['#4', 0.20], ['#5', 0.31], ['#6', 0.44], ['#7', 0.60], ['#8', 0.79], ['#9', 1.00], ['#10', 1.27], ['#11', 1.56]];   // = engine/deck.js BARS (tests check it)
+  const barNm = A => { const b = BARN.find(q => Math.abs(q[1] - A) < 1e-9); return b ? b[0] : `${f2(A)} IN2 BAR`; };
+  const pIn = v => `${frac(v, 16)}"`;   // a plate or slab size to 1/16 in
+  const uf = (x, d) => window.SharedUnits.fmt(x, d), ui = x => window.SharedUnits.fmtInt(x);   // the tabs' formats
+  const GS_SRC = 'SOURCE: STEEL BRIDGE DESIGN, LOADS & LLDF TAB';
+  function gsecData(P, pg, RS) {
+    const MD = window.SBDModel, SEC = window.SBDSections, OWN = window.SBDOwners, LD = window.SBDLoads, AN = window.SBDAnalysis, LL = window.SBDLldf;
+    const g0 = P.girders[pg], dl = MD.designLine(P, g0), PV = MD.atLine ? MD.atLine(P, pg, dl) : P, g = PV.girders[pg];
+    const j = AN && AN.lineOf ? AN.lineOf(PV, g) : dl, lines = MD.typeLines(P, pg);
+    const d = P.deck || {}, m = P.materials, GR = MD.GRADES, own = P.ownerRules || { owner: 'AASHTO' }, xs = P.xs || MD.defaultXs(P);
+    const lf = OWN.loadFactors(own.owner, own.eta, xs.nb);
+    const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
+    const beff = MD.beffOf(PV, g, j), comp = d.composite !== false;
+    const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff, rebar: MD.deckRebar(P) };   // index.html calc()
+    const mat = { Fyt: GR[m.steel.top].Fy, Fyb: GR[m.steel.bot].Fy, Fyw: GR[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
+    const rb = MD.rebarAt(P, beff), dd = { ...(MD.LB_DEF || {}), ...((P.deckDesign && typeof P.deckDesign === 'object') ? P.deckDesign : {}) };
+    const tr = { top: +dd.barTop > 0 ? +dd.barTop : 0, bot: +dd.barBot > 0 ? +dd.barBot : 0, sTop: +dd.sTop > 0 ? +dd.sTop : null, sBot: +dd.sBot > 0 ? +dd.sBot : null, on: !!(P.deckDesign && P.deckDesign.on === true) };
+    // loads and factors (ui/loads.js calc with this type)
+    let L = null, Lerr = null;
+    try { const q = LD.fromModel(PV, { girder: pg }), R = LD.compute(q.b, q.p);
+      if (R.errors && R.errors.length) Lerr = R.errors.join(' ');
+      else { L = R; L.steelW = LD.steelWeight(g.segments, q.b.allow, g.id); L.allow = q.b.allow; L.segDC1 = LD.segDC1(R.dead, g.segments); L.rng = LL && LL.ranges ? LL.ranges(R, q.b.tsDeck, q.b.nb) : []; } } catch (e) { Lerr = e.message; }
+    // the sections: one per distinct plate set of the regions (span: positive, pier: negative unless a span has the same plates)
+    const segs = g.segments, segOf = x => segs.findIndex(s => x >= s.x0 - 1e-9 && x <= s.x1 + 1e-9), key = p => [p.D, p.tw, p.topB, p.topT, p.botB, p.botT].join('|');
+    const regs = L ? L.regions : [{ kind: 'span', label: 'Segment 1', x: segs[0].x0, sec: { D: segs[0].D, tw: segs[0].tw, topB: segs[0].topB, topT: segs[0].topT, botB: segs[0].botB, botT: segs[0].botT } }];
+    const secs = [];
+    regs.forEach(rg => { const kind = rg.kind === 'sup' ? 'neg' : 'pos', k = key(rg.sec), si = segOf(rg.kind === 'sup' ? rg.x - 0.01 : rg.x);
+      const same = kind === 'neg' ? secs.find(q => q.kind === 'pos' && q.key === k) : null; if (same) { same.negAt.push(rg.label); return; }
+      let q = secs.find(t => t.kind === kind && t.key === k); if (!q) secs.push(q = { kind, key: k, p: { ...rg.sec }, regs: [], segs: [], negAt: [] });
+      q.regs.push(rg.label); if (si >= 0 && !q.segs.includes(si)) q.segs.push(si); });
+    secs.forEach(q => { q.c = SEC.card(q.p, deck, mat, nr.n, { region: q.kind, rebarInPositive: d.rebarInPositiveMp }); const s = segs[q.segs[0]] || segs[0]; q.rolled = rlA(s) && window.SBDRolled ? window.SBDRolled.label(s) : ''; });
+    // live load
+    const S = AN && AN.settings ? AN.settings(PV) : { im: 33, imf: 15 }, A = RS && RS.pg && RS.pg[pg] && RS.pg[pg].an, st = A && A.steps ? A.steps : [];
+    const llOf = re => st.filter(s => re.test(s.id)).map(s => ({ id: s.id, v: s.value, x: (/ at x = ([\d.]+) ft/.exec(s.label) || [])[1] || '' }));
+    const ll = A ? { M: llOf(/^an\.M\.LL\.s\d+$/), Mn: llOf(/^an\.M\.LL\.p\d+$/), R: llOf(/^an\.R\.LL\.\d+$/), pl: !!A.pl } : null;
+    return { P, PV, pg, g, lbl: str(g.label || g.id).toUpperCase(), j, lines: lines.length ? lines : [dl], beff, comp, d, lf, nr, mat, rb, tr, L, Lerr, secs, S, ll, grade: m.steel };
+  }
+  /* one section, its girder centreline at x = 0, y up from the bottom of the steel; returns its extents [x0, y0, x1, y1] (text widths in) */
+  function gsecView(D, V, q) {
+    const h = D.h, p = q.p, c = q.c, F = DW().fit, ly = { g: D.layer('GRDR', 5), dk: D.layer('DECK', 7), rb: D.layer('REBR', 1), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), tb: D.layer('TABL', 7) };
+    const cl = D.ltype('CENTER'), hid = D.ltype('HIDDEN'), dk = V.d, hh = +dk.haunch || 0, ts = +dk.ts || 0, tdk = Math.max(ts, +dk.tdeck || ts), be = V.beff, d = p.botT + p.D + p.topT, yS0 = d + hh, yS1 = yS0 + ts, half = Math.max(p.topB, p.botB) / 2;
+    const box = [-Math.max(be / 2, half), 0, Math.max(be / 2, half), yS0 + tdk], grow = (x0, y0, x1, y1) => { box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1); };
+    // steel, haunch, slab (integral wearing surface hidden), girder centreline
+    D.rect(ly.g, -p.botB / 2, 0, p.botB / 2, p.botT); D.rect(ly.g, -p.tw / 2, p.botT, p.tw / 2, p.botT + p.D); D.rect(ly.g, -p.topB / 2, p.botT + p.D, p.topB / 2, d);
+    if (hh > 0) { D.line(ly.dk, -p.topB / 2, d, -p.topB / 2, yS0); D.line(ly.dk, p.topB / 2, d, p.topB / 2, yS0); }
+    D.rect(ly.dk, -be / 2, yS0, be / 2, yS1); if (tdk > ts + 1e-9) D.rect(ly.dk, -be / 2, yS1, be / 2, yS0 + tdk, hid);
+    D.line(ly.c, 0, -1.5 * h, 0, yS0 + tdk + 1.5 * h, cl);
+    const lab = [], G = V.grade || {}, gr = k => G[k] ? ` (GR. ${str(G[k]).toUpperCase()})` : '';
+    // the deck bars: longitudinal bars at their size and spacing about the centreline, on the transverse bars (a strip across b_eff)
+    [['top', yS1, -1, 'TOP'], ['bot', yS0, 1, 'BOT.']].forEach(([k, yf, sg, K]) => { const r = V.rb[k]; if (!r) return;
+      const face = k === 'top' ? 'TOP' : 'BOTTOM';
+      if (r.src === 'bars') { const yc = yf + sg * r.c, n = Math.max(1, Math.floor(be / r.s + 1e-9)), xb = i => (i - (n - 1) / 2) * r.s;
+        if (r.dbT > 0) { const y0 = yf + sg * r.cov, y1 = y0 + sg * r.dbT; D.rect(ly.rb, -be / 2 + 0.5, Math.min(y0, y1), be / 2 - 0.5, Math.max(y0, y1)); }
+        for (let i = 0; i < n; i++) D.circle(ly.rb, xb(i), yc, r.dbL / 2);
+        const tA = V.tr[k], tS = k === 'top' ? V.tr.sTop : V.tr.sBot;
+        lab.push({ ax: xb(n - 1) + r.dbL / 2, ay: yc, s: [`${K} LONGIT. ${barNm(r.Ab)} @ ${frac(r.s, 16)}" (${n} SHOWN): A_r = A_b b_eff / s = ${uf(r.Ab, 3)}(${uf(be, 2)}) / ${uf(r.s, 2)} = ${uf(r.A, 3)} IN2`,
+          `ON ${r.dbT > 0 ? `${barNm(tA)} TRANSV.${tS && (V.tr.on || (V.P.deckDesign || {})[k === 'top' ? 'sTop' : 'sBot'] != null) ? ` @ ${frac(tS, 16)}"` : ''}` : 'NO TRANSV. BARS'}, CLR. ${frac(r.cov, 16)}"; CENTROID ${uf(r.c, 3)}" FROM ${face} OF SLAB`] }); }
+      else if (r.src === 'legacy') { const yc = yf + sg * (+r.c || 0); D.line(ly.rb, -be / 2, yc, be / 2, yc, D.ltype('DASHED'));
+        lab.push({ ax: be / 2, ay: yc, s: [`${K} LONGIT. REINF. A_r = ${uf(+r.A, 3)} IN2 AS SAVED (LEGACY), CENTROID ${uf(+r.c, 3)}" FROM ${face} OF SLAB`, 'NO BARS PICKED (CROSS-SECTION TAB, DECK CARD)'] }); }
+      else lab.push({ ax: be / 2, ay: yf + sg * Math.min(2, ts / 4), s: [`NO ${K} LONGITUDINAL BARS ENTERED (A_r = 0)`] }); });
+    lab.push({ ax: be / 2, ay: (yS0 + yS1) / 2, s: [`SLAB t_s = ${pIn(ts)} STRUCTURAL${tdk > ts + 1e-9 ? `, ${pIn(tdk)} TOTAL (${pIn(tdk - ts)} INTEGRAL WEARING SURFACE: DEAD LOAD ONLY)` : ''}`,
+      `f'c = ${uf(+V.mat.fc, 2)} KSI, n = ${uf(V.nr.n, 3)}${V.comp ? '' : '; NONCOMPOSITE: THE DECK IS NOT IN THE SECTION PROPERTIES'}`] });
+    if (hh > 0) lab.push({ ax: p.topB / 2, ay: d + hh / 2, s: [`HAUNCH ${pIn(hh)}${V.lf.h0 ? ' (TAKEN AS 0 IN THE SECTION PROPERTIES: OWNER RULE)' : ''}`] });
+    // a rolled segment (ROLL): named by its shape, the flanges and web given as its equivalent plates (no "TOP FL." plate callouts, as the other sheets)
+    const rn = q.rolled ? str(q.rolled).toUpperCase() : '', eq = q.rolled ? ` (${rn}, EQUIV. PLATE)` : '';
+    lab.push({ ax: p.topB / 2, ay: d - p.topT / 2, s: [q.rolled ? `FLANGE ${pIn(p.topB)} x ${pIn(p.topT)}${eq}` : `TOP FL. ${pIn(p.topB)} x ${pIn(p.topT)}${gr('top')}`] });
+    lab.push({ ax: p.tw / 2, ay: p.botT + p.D * 0.3, s: q.rolled ? [`ROLLED SHAPE ${rn}${gr('web')}`, `WEB ${pIn(p.D)} x ${pIn(p.tw)}${eq}`] : [`WEB ${pIn(p.D)} x ${pIn(p.tw)}${gr('web')}`] });
+    lab.push({ ax: p.botB / 2, ay: p.botT / 2, s: [q.rolled ? `FLANGE ${pIn(p.botB)} x ${pIn(p.botT)}${eq}` : `BOT. FL. ${pIn(p.botB)} x ${pIn(p.botT)}${gr('bot')}`] });
+    // centroid and plastic neutral axis (the Section properties tab's values), across the section
+    const na = [[V.comp ? (q.kind === 'pos' ? c.cn : c.cr) : c.s, V.comp ? (q.kind === 'pos' ? 'ELASTIC N.A., SHORT-TERM COMPOSITE (n)' : 'ELASTIC N.A., STEEL + LONGIT. DECK BARS') : 'ELASTIC N.A., STEEL'], [{ yb: c.yp }, `PLASTIC N.A. (${q.kind === 'pos' ? 'POSITIVE' : 'NEGATIVE'} M_p)`]];
+    na.forEach(([s, t], i) => { if (!s || !isFinite(s.yb)) return; const y = s.yb, w = (y > yS0 ? be / 2 : half) + 0.6 * h;
+      D.line(ly.c, -w, y, w, y, i ? D.ltype('PHANTOM') : cl); lab.push({ ax: w, ay: y, s: [`${t}: y = ${uf(y, 3)}" FROM BOTTOM OF STEEL`] }); });
+    // the callouts: one column right of the slab, in the order of their anchors, each block at its anchor's height or below the one above
+    const xL = Math.max(be / 2, half) + 1.2 * h, xc = xL + 2.2 * h, lh = 0.8 * h, gap = 1.25 * h; let prev = Infinity;
+    lab.sort((a, b) => b.ay - a.ay).forEach(L => { const H = L.s.length * gap, top = Math.min(L.ay + H / 2, prev - 0.35 * h), mid = top - H / 2;
+      D.line(ly.t, L.ax, L.ay, xL, L.ay); D.line(ly.t, xL, L.ay, xc - 0.3 * h, mid);
+      L.s.forEach((s, i) => { const y = top - 0.95 * h - i * gap; D.text(ly.t, xc, y, lh, s); grow(xc, y, xc + F.txW(s, lh), y + lh); });
+      prev = top - H; grow(xL, prev, xc, top); });
+    // b_eff above the slab; the web depth D and the steel depth d left of the girder
+    const yT = yS0 + tdk, yB = yT + 2.2 * h; D.dimH(ly.d, -be / 2, be / 2, yB, yT, `b_eff = ${uf(be, 2)}" (${dFI(be)}), LINE G${V.j + 1}`); grow(-be / 2, 0, be / 2, yB + h);
+    const vd = (y0, y1, x, t) => { const w = F.txW(t, h); if (w + 0.8 * h <= y1 - y0) { D.dimV(ly.d, y0, y1, x, x, t); return; }
+      D.dimV(ly.d, y0, y1, x, x, ' '); D.text(ly.t, x - 0.5 * h, (y0 + y1) / 2 - 0.4 * h, h, t, 2); grow(x - 0.5 * h - w, y0, x, y1); };
+    const x1 = -half - 2.5 * h, x2 = -half - 5 * h; vd(p.botT, p.botT + p.D, x2, `D = ${pIn(p.D)}`); vd(0, d, x1, `d = ${pIn(d)}`); grow(x2 - h, 0, x1, d);
+    // title over it
+    const kind = q.kind === 'pos' ? 'POSITIVE MOMENT SECTION' : 'NEGATIVE MOMENT (PIER) SECTION', sg = q.segs.map(i => `${i + 1}`).join(', ');
+    const t1 = `${kind}${V.comp ? ', COMPOSITE' : ', NONCOMPOSITE'}`, t2 = `${q.regs.join(', ').toUpperCase()}${q.negAt.length ? ` (ALSO ${q.negAt.join(', ').toUpperCase()}: SAME PLATES)` : ''}; PLATE SEGMENT${q.segs.length > 1 ? 'S' : ''} ${sg} OF ${V.lbl}`;
+    const yt = yB + 3.2 * h; D.text(ly.t, box[0], yt + 1.4 * h, 1.3 * h, t1); D.text(ly.t, box[0], yt, 0.8 * h, t2); grow(box[0], 0, box[0] + Math.max(F.txW(t1, 1.3 * h), F.txW(t2, 0.8 * h)), yt + 2.8 * h);
+    // the section's properties (the Section properties tab, this segment and region)
+    const row = (n, s) => s ? [n, uf(s.A, 2), uf(s.yb, 3), ui(s.I), ui(s.St), ui(s.Sb)] : null;
+    const rows = [row('STEEL', c.s), row('LONG-TERM 3n', c.c3), row('SHORT-TERM n', c.cn), c.comp ? row('STEEL + REBAR', c.cr) : null].filter(Boolean);
+    const yTb = Math.min(box[1], 0) - 3 * h, T = DW().table, x0 = box[0];
+    const T1 = T(D, ly.tb, x0, yTb, ['SECTION', 'A (IN2)', 'Y FROM BOTTOM (IN)', 'I (IN4)', 'S TOP OF STEEL (IN3)', 'S BOTTOM (IN3)'], rows, 'SECTION PROPERTIES (SECTION PROPERTIES TAB)');
+    const kv = [['n', uf(V.nr.n, 3)], ...(c.comp ? [[`b_eff (LINE G${V.j + 1})`, `${uf(be, 2)} IN`]] : []), ['d (STEEL)', `${uf(c.s.d, 3)} IN`], [`M_p (${c.region === 'pos' ? 'POSITIVE' : 'NEGATIVE'})`, `${uf(c.Mp, 1)} KIP-FT`], ['PNA y_p FROM BOTTOM', `${uf(c.yp, 3)} IN`],
+      ['D6.1 CASE', str(c.pl.cs)], ['D_cp', `${uf(c.Dcp, 3)} IN`], ...(c.region === 'pos' && c.Dp != null ? [['D_t / D_p', `${uf(c.Dt, 3)} / ${uf(c.Dp, 3)} IN`]] : []), ...(c.region === 'neg' && c.comp ? [['D_c (STEEL + REBAR)', `${uf(c.Dc, 3)} IN`]] : []), ['R_h', uf(c.Rh, 3)]];
+    const T2 = T(D, ly.tb, x0 + T1.w + 2 * h, yTb, ['PROPERTY', 'VALUE'], kv, '');
+    grow(x0, Math.min(T1.y, T2.y), x0 + T1.w + 2 * h + T2.w, yTb);
+    return box;
+  }
+  /* the table blocks of the sheet (each { t, title, cols, rows } | { t: 'notes', title, lines, wc }) */
+  function gsecBlocks(V) {
+    const out = [], L = V.L, ln = j => `G${j + 1}${j === V.j ? ' (DESIGN)' : ''}`;
+    if (!L) { out.push({ t: 'notes', title: 'LOADS AND DISTRIBUTION FACTORS', lines: [`NOT CALCULATED: ${str(V.Lerr || 'THE LOADS MODULE IS NOT AVAILABLE').toUpperCase()}`], wc: 80 }); return out; }
+    const D = L.dead, pl = D.pl.some(v => v), ut = !!D.ut, LD = window.SBDLoads, MD = window.SBDModel;
+    out.push({ t: 'table', title: `UNFACTORED DEAD LOADS PER GIRDER (KLF), ${str(LD.METHODS[D.method] || D.method).toUpperCase()}`,
+      cols: ['LINE', 'CLASS', 'b_eff (IN)', 'DECK', 'HAUNCH', 'SIP', 'DC1', 'DC2', 'DW', ...(pl ? ['PL'] : []), ...(ut ? ['UT', 'UF'] : [])],
+      rows: V.lines.map(j => [ln(j), str(LD.CLS[D.cls[j]] || D.cls[j]).toUpperCase(), uf(MD.beffOf(V.P, V.P.girders[V.pg], j), 2), uf(D.deck[j], 4), uf(D.haunch[j], 4), uf(D.sip[j], 4), uf(D.dc1[j], 4), uf(D.dc2[j], 4), uf(D.dw[j], 4), ...(pl ? [uf(D.pl[j], 4)] : []), ...(ut ? [uf(D.ut[j], 4), uf(D.uf[j], 4)] : [])]) });
+    const sr = []; V.lines.forEach(j => ((L.segDC1 || [])[j] || []).forEach(r => { if (!r.base) sr.push([ln(j), uf(r.topB, 2), r.xr.map(([a, b]) => `${uf(a, 2)}-${uf(b, 2)}`).join(', '), uf(r.haunch, 4), uf(r.sip, 4), uf(r.dc1, 4)]); }));
+    if (sr.length) out.push({ t: 'table', title: `DC1 OVER THE PLATE SEGMENTS OF OTHER TOP FLANGE WIDTHS (KLF; THE TABLE ABOVE: b_f = ${uf(D.bf * 12, 2)} IN), AS THE ANALYSIS TAKES IT`, cols: ['LINE', 'b_f (IN)', 'SEGMENTS X (FT)', 'HAUNCH', 'SIP', 'DC1'], rows: sr });
+    out.push({ t: 'table', title: 'LOADS ON THE DECK (EACH THE WHOLE LINE LOAD, SHARED TO THE GIRDERS AS NOTED)', cols: ['LOAD', 'CAT.', 'KLF', 'X (FT)', 'DISTRIBUTION'],
+      rows: D.per.length ? D.per.map(q => [str(q.desc).toUpperCase(), str(q.cat), uf(q.plf, 4), uf(q.x, 2), str(LD.DIST[q.dist] || q.dist).toUpperCase()]) : [['NONE', '', '', '', '']] });
+    const geo = L.regions[0].geo, rows = [];
+    L.regions.forEach(rg => V.lines.forEach(j => { const m = rg.members[j]; if (!m) return; const sp = rg.kind === 'span';
+      rows.push([str(rg.label).toUpperCase(), ln(j), uf(m.gM, 4), sp ? uf(m.gV, 4) : '-', uf(m.fatM, 4), sp ? uf(m.fatV, 4) : '-', uf(rg.sk.scfM, 4), sp ? uf(m.rV, 4) : '-', str(m.method).toUpperCase()]); }));
+    out.push({ t: 'table', title: `LIVE LOAD DISTRIBUTION FACTORS (LANES PER GIRDER): N_L = ${geo.NL}, ROADWAY ${uf(geo.roadway, 2)} FT, d_e L / R = ${uf(geo.deL, 2)} / ${uf(geo.deR, 2)} FT, g_DEFL = ${uf(L.regions[0].gDef, 4)}`,
+      cols: ['REGION', 'LINE', 'g_M', 'g_V', 'g_fat,M', 'g_fat,V', 'r_M (SKEW)', 'r_V (SKEW)', 'METHOD'], rows });
+    const S = V.S, lf = V.lf, cs = L.cases, bad = (L.rng || []).filter(q => !q.ok);
+    const lines = [`HL-93 PER LANE: DESIGN TRUCK (REAR AXLE SPACING 14 TO 30 FT) OR DESIGN TANDEM, WITH IM = ${S.im}%, + LANE LOAD 0.64 KLF WITHOUT IM (AASHTO LRFD 10TH ED. 3.6.1.2, 3.6.1.3.1, 3.6.2.1).`,
+      'NEGATIVE MOMENT AND INTERIOR REACTIONS: ALSO 90% OF TWO DESIGN TRUCKS + 90% OF THE LANE LOAD (3.6.1.3.1).',
+      `FATIGUE: FATIGUE TRUCK WITH IM = ${S.imf}%, ONE LANE, FACTORS g_fat ABOVE (3.6.1.4).`, `OWNER: ${str(lf.o || 'AASHTO').toUpperCase()}; DESIGN LOAD MULTIPLIER m = ${uf(lf.m, 2)} ON LL+IM IN THE FACTORED COMBINATIONS${pl ? '; THE PEDESTRIAN LOAD PL TAKES NO DISTRIBUTION FACTOR, IM OR m (3.6.1.6)' : ''}.`];
+    if (cs) lines.push(`${str(cs.cite).toUpperCase()}: TWO LIVE-LOAD CASES (N_L = ${cs.NL[0]} / ${cs.NL[1]}); THE FACTORS ABOVE ARE CASE 1; THE ANALYSIS TAKES THE MORE SEVERE AT EACH POINT (LOADS & LLDF TAB, ANALYSIS TAB).`);
+    bad.forEach(q => lines.push(`OUTSIDE THE RANGE OF APPLICABILITY (TABLES 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${str(q.region).toUpperCase()} ${str(q.name)} = ${uf(q.value, q.key === 'Kg' ? 0 : 2)}.`));
+    out.push({ t: 'notes', title: 'LIVE LOAD (LL)', lines, wc: 100 });
+    if (V.ll) { const r = [...V.ll.M.map((q, k) => [`SPAN ${k + 1}, LARGEST +M`, `${uf(q.v, 1)} KIP-FT`, q.x]), ...V.ll.Mn.map((q, k) => [`PIER ${k + 1}, -M`, `${uf(q.v, 1)} KIP-FT`, '']), ...V.ll.R.map((q, k) => [`SUPPORT ${k + 1}, REACTION`, `${uf(q.v, 2)} KIP`, ''])];
+      out.push({ t: 'table', title: `UNFACTORED LL+IM PER GIRDER, LINE G${V.j + 1} (ANALYSIS TAB; HL-93 WITH THE FACTORS ABOVE${V.ll.pl ? ', PEDESTRIAN LOAD NOT INCLUDED' : ''})`, cols: ['EFFECT', 'LL+IM', 'AT X (FT)'], rows: r }); }
+    const g = V.P.girders[V.pg], ov = !!(g.loads || g.df || g.loadsOverride === true || g.dfOverride === true);
+    out.push({ t: 'notes', title: 'NOTES', wc: 100, lines: [`${GS_SRC} (GIRDER TYPE ${V.lbl}); SECTIONS: SECTION PROPERTIES TAB; LL+IM EFFECTS: ANALYSIS TAB. VALUES AS WORKED THERE.`,
+      `DC1 ABOVE EXCLUDES THE GIRDER STEEL: ${V.lbl} ${uf(L.steelW.avg, 4)} KLF AVERAGE (${uf(L.steelW.min, 4)} TO ${uf(L.steelW.max, 4)} KLF ALONG THE GIRDER) WITH ${uf(L.allow, 2)}% DETAIL ALLOWANCE, AND THE CROSS-FRAME POINT LOADS (ANALYSIS TAB).`,
+      'DC2: BARRIERS, SIDEWALKS, CURBS, RAILINGS (COMPOSITE); DW: WEARING SURFACE AND OVERLAYS; UT, UF: UTILITIES (NONCOMPOSITE).',
+      ...(!V.ll ? ['LL+IM MOMENTS AND REACTIONS: CALCULATE RESULTS (DRAWINGS TAB) TO LIST THEM HERE.'] : []),
+      ...(ov ? [`GIRDER TYPE ${V.lbl} HAS ENTERED LOADS OR FACTORS IN USE ("OVERRIDE CALCULATED VALUE" OR A HAND-OFF): THE ANALYSIS USES THOSE (LOADS INPUT TAB); THIS SHEET LISTS THE CALCULATED VALUES.`] : [])] });
+    return out;
+  }
+  /* the sections one under the other (each with its property tables), from the top left at (0, 0); returns the extents */
+  function gsecViews(D, V) {
+    const h = D.h; let y = 0, x1 = 0, y0 = 0;
+    V.secs.forEach(q => { const i0 = D.mark(), b = gsecView(D, V, q); D.move(i0, -b[0], y - b[3]); x1 = Math.max(x1, b[2] - b[0]); y0 = y - (b[3] - b[1]); y = y0 - 5 * h; });
+    return [0, y0, x1, 0];
+  }
+  /* blocks in columns of height Hc (model units) from (x, y) down; returns the right edge */
+  function gsecCols(D, blocks, x, y, Hc) {
+    const k = D.k, gx = 0.5 * k, gy = 0.25 * k; let cx = x, cy = 0, cw = 0;
+    blocks.forEach(b => { const q = blockBox(b).map(v => v * k), w = q[2] - q[0], hh = q[3] - q[1];
+      if (cy > 0 && cy + hh > Hc) { cx += cw + gx; cy = 0; cw = 0; }
+      blockDraw(D, b, cx - q[0], y - cy - q[3]); cy += hh + gy; cw = Math.max(cw, w); });
+    return cx + cw;
+  }
+  /* the width (plotted in) of the blocks in columns of height ah (plotted in) */
+  function gsecColsW(blocks, ah) { let w = 0, cy = 0, cw = 0; blocks.forEach(b => { const q = blockBox(b), bw = q[2] - q[0], hh = q[3] - q[1]; if (cy > 0 && cy + hh > ah) { w += cw + 0.5; cy = 0; cw = 0; } cy += hh + 0.25; cw = Math.max(cw, bw); }); return w + cw; }
+
   /* ---------- sheets (dxfSheet, dxfBuild) ---------- */
   const scaleName = k => DW().SCALE_NAME[k] || `1:${k}`;
   /* one sheet: the smallest plot scale (not below S.kmin) at which the drawing fits the drawing area; the drawing placed top left in
@@ -623,6 +792,14 @@
     add('elev', 'GIRDER ELEVATION AND CAMBER', elev, { gi: 0, one: false }, 48);
     G.girders.forEach(g => add(`gelev${g.i + 1}`, `GIRDER ${g.label} ELEVATION`, elev, { gi: g.i, one: true }, 48));
     if (B) addSplit('sec', 'TYPICAL SECTION AND NOTES', section, 12, blockPages(secBlocks(G, RS), awB, ahB)); else add('sec', 'TYPICAL SECTION AND NOTES', section, {}, 12);
+    // GSEC (2026-12-01, engineer request): the girder section and its loads, one sheet per girder type in use (its design line); the load
+    // tables beside the sections on paper D where they fit, else (and on paper B) each section on a sheet of its own and the tables on the sheets after them
+    [...new Set(G.girders.map(g => g.pg))].forEach(pg => { const gt = P.girders[pg], title = `GIRDER SECTION AND LOADS, ${str(gt.label || gt.id).toUpperCase()}`, id = `gsec${pg}`;
+      let V; try { V = gsecData(P, pg, RS); } catch (e) { skip(title, str(e.message).toUpperCase().slice(0, 80)); return; }
+      const bl = gsecBlocks(V), [pw, ph] = PAPER[B ? 'B' : 'D'], aw = pw - 2.25, ah = ph - 4.55;
+      if (!B && gsecColsW(bl, ah - 0.3) <= aw - 14) add(id, title, D_ => { const b = gsecViews(D_, V); gsecCols(D_, bl, b[2] + 6 * D_.h, b[3], (ah - 0.3) * D_.k); }, {}, 4);
+      else { const pages = blockPages(bl, aw, ah), parts = [...V.secs.map(q => D_ => gsecViews(D_, { ...V, secs: [q] })), ...pages.map(pageFn)], n = parts.length;   // one section a sheet, then the tables
+        parts.forEach((fn, i) => add(i ? `${id}${i + 1}` : id, `${title} (${i + 1} OF ${n})`, fn, {}, 4, id, i ? id : undefined)); } });
     if (G.splices.length) {
       if (!RS) skip('FIELD SPLICE', NOR);
       else RS.pgs.forEach(pg => { const r = RS.pg[pg], L = (r.spl && r.spl.list) || [], ln = linesOf(G, pg);
@@ -650,5 +827,5 @@
     return { D, sheets, miss: C.miss, Q: quantities(G, RS) };
   }
 
-  window.SBDSheets = { PAPER, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize };
+  window.SBDSheets = { PAPER, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecBlocks, BARN };
 })();

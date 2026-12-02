@@ -41,21 +41,42 @@ export function projects() {
 // one sheet as its own DXF: its entities with the set's tables
 function sheetDxf(D, s) { const D2 = X.drawing({ prefix: 'S-' }); D2.E = D.E.slice(s.i0, s.i1); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds; return D2.toDXF({ ltscale: 1 }); }
 
+// GSEC (2026-12-01): the girder section sheets (ids gsec<pg>, gsec<pg><n>) are new: recorded with RECORD_DXF='gsec*'. Every other sheet is
+// compared as before, built with the new sheets left out (opt.only: every other id), so its numbering, the cover's index and its offset
+// are those of the set before; and in the whole set (with the new sheets) every other sheet is shown to differ from that only by its
+// "n OF N" text, its x offset (whole sheets moved right) and, on the cover, the index rows of the new sheets.
+const isNew = id => /^gsec/.test(id);
 test('SBXS: every sheet other than the typical section is byte-identical to origin/main (SHA-256 of each sheet as its own DXF)', () => {
-  const got = {};
+  const got = {}; let nCmp = 0;
   for (const [name, P] of projects()) for (const paper of ['D', 'B']) {
     const G = DW.model(P); assert.equal(G.errors.length, 0, name + ': ' + G.errors.join(' '));
-    const B = SH.build(G, null, { paper, date: '2026-11-10' });
-    B.sheets.forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
+    const B = SH.build(G, null, { paper, date: '2026-11-10' }), old = B.sheets.filter(s => !isNew(s.id)).map(s => s.id);
+    const B0 = SH.build(G, null, { paper, date: '2026-11-10', only: old });
+    assert.deepEqual(B0.sheets.map(s => s.id), old, `${name} ${paper}: the set without the new sheets`);
+    assert.ok(B.sheets.some(s => isNew(s.id)), `${name} ${paper}: a girder section sheet`);
+    B0.sheets.forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B0.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
+    B.sheets.filter(s => isNew(s.id)).forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
+    // the whole set: each other sheet = the same sheet of B0, moved by the offset, apart from "n OF N" (and the cover's index)
+    B0.sheets.forEach(s0 => { const s = B.sheets.find(q => q.id === s0.id), E0 = B0.D.E.slice(s0.i0, s0.i1), E = B.D.E.slice(s.i0, s.i1), dx = s.ox - s0.ox, w = `${name} ${paper} ${s.id}`;
+      // the cover may change scale: with the new sheets a too-long index moves the "not in this set" list (paper B, 11 girders: from 1:1200, not fitting, to full size)
+      if (s.id === 'cover') { assert.ok(!s.over, w + ': fits'); const T = E.filter(e => e.t === 'TEXT').map(e => e.s); B.sheets.filter(q => isNew(q.id)).forEach(q => assert.ok(T.includes(X.str(q.title)), `${w}: index lists ${q.title}`)); return; }
+      assert.equal(s.k, s0.k, w + ': scale'); assert.equal(E.length, E0.length, w + ': entity count');
+      E.forEach((e, i) => { const f = E0[i]; assert.equal(e.t, f.t, w); assert.equal(e.l, f.l, w);
+        if (e.t === 'TEXT' && /^\d+ OF \d+$/.test(e.s)) { assert.equal(e.s, `${s.n} OF ${B.sheets.length}`, w); assert.equal(f.s, `${s0.n} OF ${B0.sheets.length}`, w); }
+        else if (e.t === 'TEXT' || e.t === 'DIM') assert.equal(e.s, f.s, w);
+        e.pts.forEach((p, k) => { close(p[0] - dx, f.pts[k][0], 1e-6, w + ' x'); close(p[1], f.pts[k][1], 1e-6, w + ' y'); }); });
+      nCmp++; });
   }
   const n = Object.keys(got).length; assert.ok(n > 100, 'cases ' + n);
-  // RECORD_DXF=1 records every sheet; RECORD_DXF=<ids> (comma-separated sheet ids, e.g. "sec" for SBXS, "plan,erect" for SBFLIP) only those sheets
+  // RECORD_DXF=1 records every sheet; RECORD_DXF=<ids> (comma-separated sheet ids, e.g. "sec" for SBXS, "plan,erect" for SBFLIP; "gsec*": every
+  // id starting with gsec) only those sheets (added when new)
+  const sel = (ids, k) => { const id = k.split('|')[2]; return ids.some(i => (i.endsWith('*') ? id.startsWith(i.slice(0, -1)) : id === i)); };
   if (process.env.RECORD_DXF) { const ids = process.env.RECORD_DXF === '1' ? null : process.env.RECORD_DXF.split(','), keep = ids ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : null;
-    const out = keep ? Object.fromEntries(Object.entries(keep).map(([k, v]) => [k, ids.includes(k.split('|').pop()) ? got[k] : v])) : got;
+    const out = keep ? { ...keep } : got; if (keep) Object.keys(got).forEach(k => { if (sel(ids, k)) out[k] = got[k]; });
     fs.writeFileSync(BASE, JSON.stringify(out, null, 0).replace(/,"/g, ',\n"') + '\n'); console.log(`       recorded ${n} sheet hashes${keep ? ` (the "${ids.join('", "')}" sheets only)` : ''} in ${path.relative(ROOT, BASE)}`); return; }
-  const want = JSON.parse(fs.readFileSync(BASE, 'utf8')), diff = Object.keys(want).filter(k => want[k] !== got[k]), miss = Object.keys(want).filter(k => !(k in got));
-  assert.deepEqual(miss, [], 'sheets not built'); assert.deepEqual(diff, [], 'DXF changed');
-  console.log(`       ${n / 2} sheets identical to the baseline (${Object.keys(want).filter(k => /\|sec$/.test(k)).length} typical-section sheets re-recorded for SBXS, ${Object.keys(want).filter(k => /\|(plan|erect)$/.test(k)).length} framing-plan and erection sheets for SBFLIP; SBTXT: every sheet re-recorded (RECORD_DXF=1): the D plans, every B sheet (numbering), the B plan and section split)`);
+  const want = JSON.parse(fs.readFileSync(BASE, 'utf8')), diff = Object.keys(want).filter(k => want[k] !== got[k]), miss = Object.keys(want).filter(k => !(k in got)), extra = Object.keys(got).filter(k => !(k in want));
+  assert.deepEqual(miss, [], 'sheets not built'); assert.deepEqual(diff, [], 'DXF changed'); assert.deepEqual(extra, [], 'sheets not in the baseline');
+  console.log(`       ${n / 2} sheets identical to the baseline (${Object.keys(want).filter(k => /\|gsec\d*$/.test(k)).length} girder section sheets recorded for GSEC; ${nCmp} other sheets in the whole set equal to the set without them but for "n OF N" and the offset); SBXS, SBFLIP, SBTXT re-recordings as before`);
 });
 
 import { textOverlaps, textLineHits, describe, describeHit } from './overlap.mjs';

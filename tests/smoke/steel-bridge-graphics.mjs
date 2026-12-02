@@ -3,7 +3,7 @@
 // PR 1 (helper): a graphic mounted on the app page with the built-in project: the SVG appears with the layers, the wheel zooms,
 // a click selects (onSelect) and moves the highlight, a drag does not select, double-click fits, Download DXF produces a valid file;
 // SECC: the Section properties graphic (ui/vizkit.js style): load-case buttons update the tiles, the axis and the stress values (steel +10.78 / −9.04 ksi);
-// SECN: the negative region: steel (DC1) and steel + rebar (DC2, DW, LL) under −1000 kip-ft (−6.66 / +7.88, bars −8.42 / −7.54 ksi), deck hatched and cracked;
+// SECN: the negative region: steel (DC1) and steel + rebar (DC2, DW, LL) under −1000 kip-ft (−6.43 / +7.85, bars −7.93 / −7.34 ksi; SBLB #1799: the new project's bars; was −6.66 / +7.88, −8.42 / −7.54), deck hatched and cracked;
 // SBVZB: the Analysis, Flexure and Constructibility graphics (ui/vizalong.js style): read-out, click select, chips, resize, no zoom buttons;
 // 0 console errors. Screenshots into the folder SHOTS when it is set.
 //   node tests/smoke/steel-bridge-graphics.mjs
@@ -90,7 +90,7 @@ try {
   // top flange and bars in tension (orange, −), bottom flange in compression (blue, +); bar stresses badged; the deck hatched and cracked, no deck stress
   { await p.selectOption('#o_region', 'neg'); await settle(); await p.waitForSelector('#gfx_sec .vk svg', { timeout: 180000 });
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#gfx_sec [data-vkseg]')].map(b => b.dataset.vkseg + ': ' + b.textContent)), ['steel: Steel (DC1)', 'cr: Steel + rebar (DC2, DW, LL)'], 'negative region: buttons');
-    const NEG = { steel: { yb: '28.213', I: '37,472', top: '−10.78', bot: '+9.04', last: '63.75', badges: ['+9.04', '−10.78'] }, cr: { yb: '33.535', I: '51,050', top: '−6.66', bot: '+7.88', last: '−8.42', badges: ['+7.88', '−6.66', '−7.54', '−8.42'] } };
+    const NEG = { steel: { yb: '28.213', I: '37,472', top: '−10.78', bot: '+9.04', last: '63.75', badges: ['+9.04', '−10.78'] }, cr: { yb: '34.020', I: '51,980', top: '−6.43', bot: '+7.85', last: '−7.93', badges: ['+7.85', '−6.43', '−7.34', '−7.93'] } };   // SBLB (#1799): the new project's bars, A_rt 0.44(114)/7.5 = 6.688 in² at y 68.373, A_rb 0.31(114)/8 = 4.418 in² at 65.817 in: ȳ = (63.75(28.213) + 6.688(68.373) + 4.418(65.817))/74.856 = 34.020 in (was 33.535 with 6.60 / 3.20 in²)
     for (const cs of ['cr', 'steel', 'cr']) { await p.click(`#gfx_sec [data-vkseg="${cs}"]`); await p.waitForTimeout(150); const st = await secState(), e = NEG[cs];
       assert.deepEqual(st.pressed, [cs]); assert.deepEqual([st.tiles[0], st.tiles[1], st.tiles[3], st.tiles[4], st.tiles[5]], [e.yb, e.I, e.top, e.bot, e.last], `negative ${cs}: tiles ${st.tiles}`);
       assert.deepEqual(st.badges, e.badges.slice().sort(), `negative ${cs}: stress values`);

@@ -23,6 +23,9 @@ if (!fs.existsSync(path.join(tree, 'apps/steel-bridge/index.html'))) {
 }
 const W = loadShared(path.join(REPO, 'apps/steel-bridge/engine/model.js'));
 const P0 = W.SBDModel.defaultProject(); P0.framing = { ...W.SBDModel.defaultFraming(), splices: [82] };
+// SBLB (#1799, 2026-12-01): the project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2), which REF
+// and the working tree must read alike (§5); a new project's longitudinal bars (#1799's §4 change) are checked in tests/engine/sb-longbar.test.mjs
+delete P0.deckDesign; delete P0.deck.longBars;
 // [name, output tab, the graphic's card, a table row to select first (null: the default selection)]
 const LIST = [['analysis', 'an', '#gfx_an', null], ['flexure-elevation', 'flex', '#gfx_fx .gfx-a', null], ['flexure-checks', 'flex', '#gfx_fx .gfx-b', null],
   ['flexure-elevation (row 5)', 'flex', '#gfx_fx .gfx-a', '[data-fxsel]'], ['flexure-checks (row 5)', 'flex', '#gfx_fx .gfx-b', '[data-fxsel]'],

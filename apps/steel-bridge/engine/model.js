@@ -24,6 +24,13 @@
                   rebar: { top: { A (in^2 per girder, within b_eff), c (centroid below top of slab) },
                            bot: { A, c (centroid above bottom of slab) } },
                   rebarInPositiveMp: false (App. D6.1: count the deck rebar in the positive plastic moment) },
+     -- changed 2026-12-01 (SBLB, engineer decision: ONE input for the deck's longitudinal bars) --
+     The longitudinal deck bars are deckDesign.barLongTop / sLongTop / barLongBot / sLongBot (area of one bar in^2, spacing in; the pickers of
+     the Cross-section tab's Deck card) and nothing else: A_r = A_b b_eff / s on each girder line's own b_eff, the centroid from t_s, the clear
+     cover and the bar diameters (deckRebar / rebarAt below). deck.rebar is no longer an input; a new project keeps the former template's
+     areas there with deck.longBars = true (not used by this app; an older copy of the app reads them, so it still opens the file). A project saved
+     before keeps it: a layer whose bars are not entered uses its saved per-girder area and centroid exactly ('as saved (legacy)', flagged),
+     until bars are picked on the card (deck.longBars = true, written then: the saved areas are not used any more; never deleted).
      girders:   [ { id, label, position: 'interior' | 'exterior', beff (in),
                     segments: [ { x0, x1 (ft from the left end), D, tw, topB, topT, botB, botT (in) } ] } ],
      -- added 2026-11-23 (ROLL, rolled-beam girders), optional: absent = a plate segment, exactly as before --
@@ -41,7 +48,10 @@
                   skews: [deg, one per support line], edges: { L, R: { type: 'barrier' | 'curb', bw (ft), bwt (klf), cw, ch (in), rw (klf),
                   rp, rf (ft; rf null = rp), face (ft; null = derived);
                   optional (BARG, 2026-11-24; absent = entered): bMode 'entered' | 'geom', bShape 'rect' | 'slope' | 'poly', bDims { b, h, bt } (in), bPts [[x, y]] (in), bGam (kcf; null = 0.150) } }, sidewalks: { L, R: { w (ft), t (in), fence (klf), fenceX (ft),
-                  mount (optional, RCURB 2026-11-25: 'auto' | 'yes' | 'no', mountable by vehicles; absent or 'auto' = thinner than 12 in, as before) }, ped (psf) },
+                  mount (optional, RCURB 2026-11-25: 'auto' | 'yes' | 'no', mountable by vehicles; absent or 'auto' = thinner than 12 in, as before) }, ped (psf),
+                  curbW, curbH (optional, OGW 2026-11-30: the sidewalk curb width of the owner sidewalk width warnings and the approach curb
+                  height of the CTDOT curb advisory, in; absent or null = 6 in) },
+                  ctState (optional, OGW 2026-11-30: 'yes' | 'no', CTDOT State-maintained highway with 2 or more lanes; absent = yes),
                   median: { w (ft), t (in), joint }, wcA (appurtenance concrete, kcf; null = w_c), ws: { mode: 'psf' | 'thk', psf, thk (in), gam (kcf) },
                   overlays: [ { name, mode, psf, thk, gam } ], sip (psf), allow (steel detail allowance, %),
                   extra: [ { name, cat: 'DC1'|'DC2'|'DW'|'PL'|'UT'|'UF', x (ft), plf (klf), dist: 'auto'|'pilecap'|'equal'|'two' } ],
@@ -235,6 +245,35 @@
   /* defaultProject(): a new project — 3-span continuous 110-140-110 ft, one interior girder with GirderDetail's built-in
      Girder section plates (positive region 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom; pier region 18 × 1 1/2,
      18 × 2) and its deck (8 in slab, 2 in haunch, b_eff 114 in, A_r 6.6 / 3.2 in^2). */
+  /* ---------- the deck's longitudinal bars (SBLB, 2026-12-01; engineer decision, one input) ----------
+     LB_DEF: the transverse bars and clear covers the depth is worked from when deckDesign does not hold them (= SBDDeck.DEF; tests check it).
+     LB_NEW: the bars of a new project: top #6 at 7.5 in (on the template's interior b_eff of 114 in 6.688 in^2, the former template 6.60),
+     bottom #5 at 8 in (4.42 in^2, former 3.20: #5 at 11 in, 3.213 in^2, is closer, but the deck design's distribution check DK4 of the
+     template's deck needs #5 at 8 in; ratio 0.893).
+     deckRebar(P) -> { top, bot (layers), cont, none (no layer has bars or a saved area), legacy (a layer uses its saved area), part ([top|bot]
+     with a bar or a spacing only) }; a layer is { src: 'bars', w = A_b / s (in^2 per in of b_eff), Ab, s, dbL, cov, dbT, c } |
+     { src: 'legacy', A, c (as saved) } | { src: 'none', A: 0, c }. A = w b_eff where the layer is used (SBDSections.rebarIn).
+     rebarAt(P, beff): the layers with A on that b_eff. */
+  const LB_DEF = { barTop: 0.31, coverT: 2.5, barBot: 0.31, coverB: 1.0 };
+  const LB_NEW = { barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 };
+  const dbOf = A => Math.sqrt(4 * A / Math.PI);   // the equivalent bar diameter, as the Deck tab (shared/deck.js)
+  function deckRebar(P) {
+    const d = (P && P.deck) || {}, D = { ...LB_DEF, ...((P && P.deckDesign && typeof P.deckDesign === 'object') ? P.deckDesign : {}) }, rb = d.rebar && typeof d.rebar === 'object' ? d.rebar : {};
+    const o = { part: [] };
+    [['top', 'barLongTop', 'sLongTop', 'barTop', 'coverT'], ['bot', 'barLongBot', 'sLongBot', 'barBot', 'coverB']].forEach(([k, a, sp, tb, cv]) => {
+      const Ab = +D[a], s = +D[sp], okA = isNum(Ab) && Ab > 0, okS = isNum(s) && s > 0, cov = +D[cv], At = +D[tb], dbT = isNum(At) && At > 0 ? dbOf(At) : 0;
+      if (okA !== okS) o.part.push(k);
+      if (okA && okS) { const dbL = dbOf(Ab); o[k] = { src: 'bars', w: Ab / s, Ab, s, dbL, cov, dbT, c: cov + dbT + dbL / 2 }; return; }
+      const L = rb[k];
+      if (d.longBars !== true && L && typeof L === 'object' && L.A != null && L.A !== '') { o[k] = { src: 'legacy', A: L.A, c: L.c }; return; }
+      o[k] = { src: 'none', A: 0, c: (isNum(cov) ? cov : 0) + dbT };
+    });
+    o.none = o.top.src === 'none' && o.bot.src === 'none'; o.legacy = o.top.src === 'legacy' || o.bot.src === 'legacy';
+    o.cont = !!(P && P.spans && P.spans.continuity === 'continuous' && Array.isArray(P.spans.lengths) && P.spans.lengths.length > 1);
+    return o;
+  }
+  function rebarAt(P, beff) { const r = deckRebar(P), S = window.SBDSections; return S && S.rebarIn ? S.rebarIn(r, beff) : r; }
+  function arTotal(P, beff) { const r = rebarAt(P, beff); return (+r.top.A || 0) + (+r.bot.A || 0); }   // A_r top + bottom on that b_eff (the hand-off payloads' Ar)
   function defaultProject() {
     const pos = { D: 60, tw: 0.5625, topB: 16, topT: 0.75, botB: 16, botT: 1.125 }, neg = { D: 60, tw: 0.5625, topB: 18, topT: 1.5, botB: 18, botT: 2 };
     return {
@@ -242,7 +281,10 @@
       project: { name: 'New steel bridge', number: '', owner: '', designer: '', checker: '', date: '', notes: '' },
       spans: { lengths: [110, 140, 110], continuity: 'continuous' },
       materials: { steel: { top: '50W', bot: '50W', web: '50W' }, Es: 29000, concrete: { fc: 4, wc: 0.150, K1: 1.0, nRule: 'exact' }, rebar: { Fyr: 60 } },
-      deck: { composite: true, ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }, rebarInPositiveMp: false },
+      // SBLB (2026-12-01): the longitudinal deck bars of a new project are deckDesign's (LB_NEW); deck.longBars: the saved areas deck.rebar
+      // (the former template, 6.6 / 3.2 in^2) are not used by this app; they are kept so that an older copy of the app still opens the file
+      deck: { composite: true, ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }, longBars: true, rebarInPositiveMp: false },
+      deckDesign: { on: false, ...LB_NEW },
       girders: [{ id: 'G1', label: 'G1', position: 'interior', beff: 114, segments: [
         { x0: 0, x1: 88, ...pos }, { x0: 88, x1: 128, ...neg }, { x0: 128, x1: 232, ...pos }, { x0: 232, x1: 272, ...neg }, { x0: 272, x1: 360, ...pos }] }],
       ownerRules: { owner: 'AASHTO', eta: { D: 'no', R: 'auto', I: 'no', eD: 1, eR: 1, eI: 1 } },
@@ -556,9 +598,19 @@
     if (typeof d.composite !== 'boolean') E('deck.composite', 'Composite must be true or false.');
     pos(d.ts, 'deck.ts', 'Structural slab thickness'); pos(d.tdeck, 'deck.tdeck', 'Total deck thickness'); nn(d.haunch, 'deck.haunch', 'Haunch');
     if (isNum(d.ts) && isNum(d.tdeck) && d.tdeck < d.ts) E('deck.tdeck', 'The total deck thickness is less than the structural thickness.');
-    const rb = d.rebar || {};
-    ['top', 'bot'].forEach(k => { const r = rb[k] || {}; nn(r.A, `deck.rebar.${k}.A`, `${k === 'top' ? 'Top' : 'Bottom'} rebar area`); pos(r.c, `deck.rebar.${k}.c`, `${k === 'top' ? 'Top' : 'Bottom'} rebar cover to centroid`);
-      if (isNum(r.c) && isNum(d.ts) && r.c >= d.ts) E(`deck.rebar.${k}.c`, 'Rebar layers must lie within the structural slab.'); });
+    // SBLB (2026-12-01): the longitudinal deck bars (deckRebar). A layer as saved (legacy): the checks of before on its saved area and centroid.
+    // A layer by its bars: the cover and the transverse bar it sits on, and its centroid inside the slab. Composite and continuous with no
+    // longitudinal bars at all (none entered, none saved): an input error (engineer rule 2026-12-01: the negative-moment region needs them).
+    const LBR = deckRebar(p), Kn = k => (k === 'top' ? 'Top' : 'Bottom');
+    ['top', 'bot'].forEach(k => { const r = LBR[k];
+      if (r.src === 'legacy') { nn(r.A, `deck.rebar.${k}.A`, `${Kn(k)} rebar area`); pos(r.c, `deck.rebar.${k}.c`, `${Kn(k)} rebar cover to centroid`);
+        if (isNum(r.c) && isNum(d.ts) && r.c >= d.ts) E(`deck.rebar.${k}.c`, 'Rebar layers must lie within the structural slab.'); }
+      else if (r.src === 'bars') { const cv = k === 'top' ? 'coverT' : 'coverB';
+        if (!(isNum(r.cov) && r.cov >= 0)) E(`deckDesign.${cv}`, `${Kn(k)} clear cover (Cross-section tab, Deck) must be zero or a positive number: it sets the depth of the ${Kn(k).toLowerCase()} longitudinal bars.`);
+        else if (!(r.dbT > 0)) E(`deckDesign.${k === 'top' ? 'barTop' : 'barBot'}`, `${Kn(k)} transverse bars (Cross-section tab, Deck) must be entered: the ${Kn(k).toLowerCase()} longitudinal bars sit on them.`);
+        else if (isNum(d.ts) && r.c >= d.ts) E(`deckDesign.barLong${k === 'top' ? 'Top' : 'Bot'}`, `${Kn(k)} longitudinal bars: centroid ${r.c.toFixed(3)} in from the slab face, not inside the ${d.ts} in structural slab.`); } });
+    LBR.part.forEach(k => W(`deckDesign.barLong${k === 'top' ? 'Top' : 'Bot'}`, `${Kn(k)} longitudinal deck bars: enter both the bar size and the spacing (Cross-section tab, Deck); with one of them only, the layer is not counted.`));
+    if (d.composite !== false && LBR.cont && LBR.none) E('deckDesign.barLongTop', 'Continuous girder: enter the longitudinal deck bars (Cross-section tab, Deck: top and bottom longitudinal bars and their spacing). The negative-moment section is the steel plus these bars (AASHTO LRFD 10th Ed. Art. 6.10.1.1.1c); no bars are entered.');
     const G = Array.isArray(p.girders) ? p.girders : [];
     if (!G.length) E('girders', 'Enter at least one girder.');
     const ids = new Set();
@@ -609,6 +661,10 @@
       if (!['psf', 'thk'].includes((x.ws || {}).mode)) E(`${xp}.ws.mode`, 'Wearing surface: enter it as psf or as thickness × unit weight.');
       else if (x.ws.mode === 'psf') nn(x.ws.psf, `${xp}.ws.psf`, 'Wearing surface weight');
       nn(x.sip, `${xp}.sip`, 'SIP form weight'); nn(x.allow, `${xp}.allow`, 'Steel detail allowance');
+      { const sw = x.sidewalks || {}, cw = sw.curbW, ch = sw.curbH;   // OGW (2026-11-30): optional owner geometry settings
+        if (cw != null && cw !== '' && !(isNum(cw) && cw >= 0)) E(`${xp}.sidewalks.curbW`, 'Sidewalk curb width (owner width checks) must be zero or positive, or blank (6 in).');
+        if (ch != null && ch !== '' && !(isNum(ch) && ch > 0)) E(`${xp}.sidewalks.curbH`, 'Approach curb reveal (CTDOT curb check) must be positive, or blank (6 in).');
+        if (x.ctState != null && !['yes', 'no'].includes(x.ctState)) E(`${xp}.ctState`, 'State-maintained highway, 2 or more lanes: yes or no.'); }
       if (!['massdot', 'aashto', 'ridot'].includes(x.dlMethod)) E(`${xp}.dlMethod`, 'Choose a dead load distribution method.');
       const ll = x.lldf || {}; if (!(isNum(ll.gap) && ll.gap >= 4)) E(`${xp}.lldf.gap`, 'Gap between adjacent trucks must be at least 4 ft.');
       if (!['max', 'avg', 'simple'].includes(ll.kg)) E(`${xp}.lldf.kg`, 'Choose how K_g is taken.');
@@ -799,5 +855,5 @@
      (ownerRules.owner) when it is not AASHTO, else '' (as before the owner card moved to the Project tab). Display only; nothing computed or saved. */
   const clientName = P => { const t = String(((P || {}).project || {}).owner == null ? '' : P.project.owner).trim(), o = ((P || {}).ownerRules || {}).owner;
     return t || (o && o !== 'AASHTO' ? o : ''); };
-  window.SBDModel = { hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
+  window.SBDModel = { deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
 })();

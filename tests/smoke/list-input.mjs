@@ -383,7 +383,13 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,
-  setup: async p => { await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500); },
+  setup: async p => { await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500);
+    // SBLB (#1799, 2026-12-01, engineer decision: one input for the deck's longitudinal bars): a NEW project now holds bars (deckDesign) and
+    // deck.longBars, so the two sides' new projects differ by design. Both sides open the same project saved before instead: the app's own
+    // new project without those two fields (= BASE's new project, deck.rebar 6.6 / 3.2 in^2), stored and reopened; results and saved data
+    // must then be identical (§5: a project saved before reads as before).
+    await p.evaluate(() => { const P = window.SBDModel.newProject(); delete P.deckDesign; if (P.deck) delete P.deck.longBars; localStorage.setItem('sbd2.project.current', JSON.stringify(P)); });
+    await p.reload(); await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500); },
   typeOld: async (p, v) => {
     const put = async (itab, sel, val) => { if (itab) { await p.click(`#inTabs [data-itab="${itab}"]`); await p.waitForTimeout(400); }
       await p.evaluate(([sel, val]) => { const i = document.querySelector(sel); i.value = val; i.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, val]); await p.waitForTimeout(800); };
@@ -426,6 +432,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
+        k.querySelectorAll('li[id="st-sec.cr.Art"], li[id="st-sec.cr.Arb"]').forEach(x => x.remove());   // SBLB (#1799): the flagged "as saved (legacy)" steps of the deck reinforcement (display; absent at BASE)
         k.querySelectorAll('.kv > div').forEach(d => { if (d.querySelector('a[data-beffgo]')) d.remove(); });   // BEFF (#1731): the Section tab's "b_eff (G<j>) … § b_eff" row (display; absent at BASE)
         return k.innerText.replace('Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)', 'Shears (V = sum of forces to the left, up +)'); }); }
     out.inputs = {};
@@ -435,10 +442,15 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
         // (#beffWork), the "(override)" of the b_eff label, and the space before the "(type uses …, override)" note of the line-type table
         k.querySelectorAll('a[data-beffgo] + span.note').forEach(n => { const t = n.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); });
         k.querySelectorAll('#beffWork').forEach(x => x.remove()); const ov = k.querySelector('#i_beffOv'); if (ov && ov.closest('.fRow')) ov.closest('.fRow').remove();
+        // SBLB (#1799): the Deck card's bar inputs (BASE: the four "A_r (per girder)" / centroid boxes; now the transverse and longitudinal bar pickers,
+        // spacings, covers and the read-only "as saved (legacy)" rows) and the deck design switch, on both sides: the saved values are compared in out.stored
+        k.querySelectorAll('.fRow').forEach(r => { if (r.querySelector('[data-path^="deck.rebar"], [data-dk]') || r.matches('[data-sblb]')) r.remove(); });
         k.querySelectorAll('label[for^="i_girders."][for$=".beff"]').forEach(l => l.childNodes.forEach(c => { if (c.nodeType === 3) c.textContent = c.textContent.replace(/ \(override\)$/, ''); }));
         k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
         return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
-          .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, ''); }); }   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
+          .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
+          .replace(/Sidewalk curb width \(owner width checks\)|Approach curb reveal \(CTDOT curb check\)/g, '')   // RLI5 (OGW #1758, 2026-12-01): the two new input labels of the owner geometry settings (display text only)
+          .replace(/\s+/g, ' ').replace('In Settings › Deck design: Top clear cover; Bottom clear cover.', ''); }); }   // SBLB (#1799): white space only; the Settings line of the clear covers, now drawn on the Deck card whatever the deck design (display; absent at BASE, where the covers were drawn with the deck design on only)
     return out;
   },
   tableSel: '#i_spans + [data-sli="host"]',

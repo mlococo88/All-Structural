@@ -16,12 +16,12 @@ const M = W.SBDModel, DK = W.SBDDeck;
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m || ''}: ${a} vs hand ${b}`);
 const on = (P, o) => { P.deckDesign = { on: true, ...(o || {}) }; return P; };
 
-test('off by default: no P.deckDesign in the default or a new project; calc() returns off and does not touch the project', () => {
+test('off by default: the default and a new project hold only the longitudinal bars (SBLB) in P.deckDesign; calc() returns off and does not touch the project', () => {
   [M.defaultProject(), M.newProject()].forEach(P => {
-    assert.equal('deckDesign' in P, false); const t = JSON.stringify(P);
+    assert.deepEqual(JSON.parse(JSON.stringify(P.deckDesign)), { on: false, barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 }); const t = JSON.stringify(P);   // SBLB (2026-12-01): the template's bars
     const R = DK.calc(P); assert.equal(R.on, false); assert.equal(R.checks, undefined); assert.equal(DK.isOn(P), false);
     assert.equal(JSON.stringify(P), t, 'project unchanged');
-    assert.equal(JSON.stringify(DK.inputs(P)), JSON.stringify(DK.DEF));
+    assert.equal(JSON.stringify(DK.inputs(P)), JSON.stringify({ ...DK.DEF, barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 }));
   });
   const P = M.defaultProject(); P.deckDesign = { on: false, sTop: 5 }; assert.equal(DK.calc(P).on, false);
   P.deckDesign = { on: 'yes' }; assert.equal(DK.isOn(P), false, 'only true switches it on');
@@ -30,7 +30,8 @@ test('off by default: no P.deckDesign in the default or a new project; calc() re
 test('saved data: P.deckDesign survives export / import; an old project file (no field) imports without it', () => {
   const P = on(M.newProject(), { sTop: 5, barTop: 0.44 }), back = M.importJSON(M.exportJSON(P));
   assert.equal(back.ok, true); assert.deepEqual(JSON.parse(JSON.stringify(back.project.deckDesign)), { on: true, sTop: 5, barTop: 0.44 });
-  const old = M.importJSON(M.exportJSON(M.newProject())); assert.equal(old.ok, true); assert.equal('deckDesign' in old.project, false);
+  const o0 = M.newProject(); delete o0.deckDesign; delete o0.deck.longBars;   // a project saved before 2026-11-23 (SBLB: a new project now holds the longitudinal bars there)
+  const old = M.importJSON(M.exportJSON(o0)); assert.equal(old.ok, true); assert.equal('deckDesign' in old.project, false);
 });
 
 test('default bridge (5 girders at 9.5 ft, 3.25 ft overhangs, 8 in slab + 0.5 in, 16 in flange): the values used and a hand check', () => {

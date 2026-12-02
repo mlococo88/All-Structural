@@ -831,7 +831,7 @@
     const S = settings(P), g = P.girders[gi], d = P.deck, m = P.materials, ms = m.steel || {}, sc = sectionAt(window.SBDModel && window.SBDModel.wsSegments ? window.SBDModel.wsSegments(P, g.segments) : g.segments, x), warn = [];   // UWS: the design (net) plates
     if (Math.abs(sc.L.D - sc.R.D) > 1e-9) warn.push(`The web depth changes at ${f2(x)} ft (${f2(sc.L.D)} / ${f2(sc.R.D)} in): the splice is designed with the left depth.`);
     if (ms.top !== ms.bot) warn.push(`Top and bottom flange grades differ (${ms.top} / ${ms.bot}): the splice module takes one flange grade, the top flange's.`);
-    const reb = d.rebar || {}, At = +((reb.top || {}).A) || 0, Ab = +((reb.bot || {}).A) || 0, Ar = At + Ab;
+    const reb = window.SBDModel && window.SBDModel.rebarAt ? window.SBDModel.rebarAt(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) : (d.rebar || {}), At = +((reb.top || {}).A) || 0, Ab = +((reb.bot || {}).A) || 0, Ar = At + Ab;
     const dr = Ar > 0 ? (At * (+(reb.top || {}).c || 0) + Ab * (d.ts - (+(reb.bot || {}).c || 0))) / Ar : 0;
     const p = clone(DEF), dm = opt.dem ? opt.dem(x) : demandsAt(arraysFromAnalysis(AR), x);   // opt.dem(x): demands given (custom demands PR: { dem, xi, custom })
     const pick = q => ({ tw: q.tw, topB: q.topB, topT: q.topT, botB: q.botB, botT: q.botT });

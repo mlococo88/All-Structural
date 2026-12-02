@@ -153,7 +153,10 @@
       beffSub(P),   // BEFF (2026-11-25): the b_eff of every girder line, worked; the other sections link here
       sub('m', 'Materials and deck', [kv([['Steel, top / bottom flange, web', `${m.steel.top} / ${m.steel.bot} / ${m.steel.web} ($F_{y}$ = ${G[m.steel.top].Fy} / ${G[m.steel.bot].Fy} / ${G[m.steel.web].Fy} ksi)`], ['$E_{s}$', `${f(m.Es, 0)} ksi`],
         ["$f'_{c}$, $w_{c}$, $K_{1}$", `${f(m.concrete.fc, 2)} ksi, ${f(m.concrete.wc, 3)} kcf, ${f(m.concrete.K1, 2)}`], ['Deck', `${d.composite === false ? 'noncomposite' : 'composite'}; $t_{s}$ = ${f(d.ts, 2)} in, total ${f(d.tdeck, 2)} in, haunch ${f(d.haunch, 2)} in`],
-        ['Deck rebar', `top ${f(d.rebar.top.A, 2)} in² at ${f(d.rebar.top.c, 2)} in, bottom ${f(d.rebar.bot.A, 2)} in² at ${f(d.rebar.bot.c, 2)} in; $F_{yr}$ = ${f(m.rebar.Fyr, 0)} ksi`]])]),
+        ['Deck rebar (longitudinal)', (() => { const R = M.deckRebar(P), be = M.beffOf ? M.beffOf(P, g, line) : g.beff, Q = M.rebarAt(P, be), dk = window.SBDDeck;   // SBLB (2026-12-01): the bars, A_r on the reported line's b_eff
+          const ly = (k, nm, wh) => { const L = R[k], A = Q[k].A; return L.src === 'bars' ? `${nm} ${dk ? dk.barName(L.Ab) : f(L.Ab, 2) + ' in²'} at ${f(L.s, 2)} in: $A_{r}$ = ${f(L.Ab, 2)}(${f(be, 2)})/${f(L.s, 2)} = ${f(A, 3)} in², centroid ${f(L.c, 3)} in ${wh}`
+            : L.src === 'legacy' ? `${nm} ${f(+L.A, 2)} in² per girder at ${f(+L.c, 2)} in ${wh}, as saved (legacy; no bars picked)` : `${nm}: none entered ($A_{r}$ = 0)`; };
+          return `${ly('top', 'top', 'below the top of the slab')}; ${ly('bot', 'bottom', 'above the bottom of the slab')}; $F_{yr}$ = ${f(m.rebar.Fyr, 0)} ksi (worked in the section properties of each segment, steps $A_{rt}$, $c_{rt}$, $A_{rb}$, $c_{rb}$)`; })()]])]),
       sub('g', `Plate segments, ${gName(g)}`, [tbl(['Segment', '$x_{0}$ (ft)', '$x_{1}$ (ft)', 'D (in)', '$t_{w}$ (in)', '$b_{t}$ (in)', '$t_{t}$ (in)', '$b_{b}$ (in)', '$t_{b}$ (in)'].concat(g.segments.some(rlNm) ? ['Section'] : []),
         g.segments.map((s, i) => [String(i + 1), N(s.x0, 2), N(s.x1, 2), N(s.D, 3), N(s.tw, 4), N(s.topB, 3), N(s.topT, 4), N(s.botB, 3), N(s.botT, 4)].concat(g.segments.some(rlNm) ? [rlNm(s) || 'plate girder'] : []))),
         // ROLL (2026-11-23): a rolled segment is named; its plate sizes are the shape's equivalent three plates (a report without one is unchanged)
@@ -826,6 +829,16 @@
     const dfNote = DF ? note(`Note (informational, not in the verdict): ${DF.flagged ? 'below optional AASHTO depth guidance' : 'meets the optional AASHTO depth guidance'} (Art. 2.5.2.6.3, Table 2.5.2.6.3-1; optional criteria, e.g. clearance-limited structures may be shallower) [[dg.${DF.comp ? 'O' : 'I'}]].`) : null;
     const dfSub = DF ? sub('depth', 'Span-to-depth guidance (informational; Art. 2.5.2.6.3, optional criteria)', [note(DF.text.replace(/≤/g, '$\\le$').replace(/ > /g, ' $>$ ')),
       note('Optional criteria: they apply where the owner invokes span-to-depth controls (2.5.2.6.3); a structure may be shallower, e.g. where clearance limits the depth. Shown for information: not a check, not counted in any ratio, status or verdict.'), steps('', DF.steps)]) : null;
+    // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js through engine/ownergeo.js): warnings only, not in any ratio, status or verdict
+    let OG = null; try { OG = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(B.P) : null; } catch (e) { OG = null; }
+    const ogTxt = q => `${q.level === 'warning' ? 'Warning' : 'Advisory'}: ${q.text}${q.step ? ` [[${q.step}]]` : ''}`;
+    const ogNote = OG && OG.items.length ? note(`Owner geometry warnings (${OG.edition}; not in the verdict): ${OG.items.map(ogTxt).join(' ')}`, !!OG.warns.length) : null;
+    const ogSub = OG ? sub('og', `Owner geometry warnings (${OG.edition}; warnings only)`, [
+      note(OG.items.length ? OG.items.map(ogTxt).join(' ') : 'No owner geometry warning.', !!OG.warns.length),
+      ...OG.notes.map(t => note(t)),
+      tbl(['Article', 'Rule (paraphrase)'], window.SharedOwnerGeometry.rules(OG.owner).map(r => [window.SharedOwnerGeometry.cite(r), r.text + window.SharedOwnerGeometry.ruleNote(r)])),
+      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status or verdict. The fascia girder depth d = D + t_ft + t_fb of the plate girder on the edge line (its shallowest segment). Entered and shown on the Cross-section input tab (card "Owner geometry warnings").'),
+      steps('', OG.steps)]) : null;
     return { title: 'Summary of governing ratios', subs: [{ key: 'sum.gov', ...sub('gov', `${gLn(B)}: governing demand / capacity of each check group`, [ 
       apNote,
       note(`Each ratio links to the step that works it. Ratio = demand / capacity (OK ≤ 1.0); rating factors RF (OK ≥ 1.0). Demands: ${B.src === 'file' ? `the hand-off file ${B.plName || ''} for flexure, shear, fatigue, constructibility and rating; this project for the rest` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)}; this project's analysis for the rest` : "this project's analysis"}. ${ED}.`),
@@ -835,7 +848,8 @@
       tbl(['Module', 'Check', 'Location', 'Ratio / RF', 'Status'], rows, { wide: true }),
       ...X.warn.map(w => note(w, true)),
       dfNote,
-      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub].filter(Boolean) };
+      ogNote,
+      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub, ogSub].filter(Boolean) };
   }
   /* linesSub(B, X) (SBGL, 2026-11-25, engineer's request; display only; the Prestressed Bridge app's RG table): the report works the girder
      type on its governing line (X.lines from ui/report.js: the line with the highest controlling demand / capacity ratio of the type's

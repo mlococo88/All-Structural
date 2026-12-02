@@ -22,6 +22,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { loadShared, test, ROOT, SBD_ARCHIVE } from './harness.mjs';
 import { gdGirderSection, gdRun } from './gd-source.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 const W = loadShared('units.js', 'steps.js', path.join(ROOT, 'apps/steel-bridge/engine/sections.js'), path.join(ROOT, 'apps/steel-bridge/engine/owners.js'), path.join(ROOT, 'apps/steel-bridge/engine/flexure.js'));
 const FX = W.SBDFlexure, SEC = W.SBDSections, STEPS = W.SharedSteps;
@@ -307,7 +310,7 @@ test('SB2-R2 hand check: built-in project, this app\'s analysis, G1 x = 109.99 f
   const A = f => path.join(ROOT, 'apps/steel-bridge', f);
   const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', A('engine/model.js'), A('engine/sections.js'), A('engine/flexure.js'), A('engine/owners.js'), 'lldf.js', A('engine/lldf.js'), A('engine/loads.js'),
     A('engine/shear.js'), A('engine/stiffeners.js'), A('engine/analysis.js'), A('engine/fatigue.js'), A('engine/rating.js'), A('engine/framing.js'), A('ui/shear.js'), A('ui/flexure.js'), A('ui/rating.js'));
-  const R = U.SBDRatingUI.build({ P: U.SBDModel.defaultProject(), g: 0, src: 'analysis' }); assert.ok(!R.err, R.err);
+  const R = U.SBDRatingUI.build({ P: asSaved(U.SBDModel.defaultProject()), g: 0, src: 'analysis' }); assert.ok(!R.err, R.err);
   // A3 (2026-11-19): moved from x = 109.99 ft (left of the pier at 110 ft) to 110.01 ft: the row left of the pier now takes its own unbraced segment
   // (90.20 to 110 ft, L_b = 19.80 ft, F_nc 50 ksi, no longer this case); 110.01 ft takes the segment 110 to 133.33 ft that 109.99 ft took before.
   const r = R.flex.rows.find(q => Math.abs(q.x - 110.01) < 1e-6), c = r.checks.find(q => q.id === 'GS7');

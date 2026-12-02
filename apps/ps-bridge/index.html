@@ -71,6 +71,8 @@
     'engine/bridge.js',      // PR 3a-1: the girder types on the girder lines of each span (PS-8)
     '../../shared/barrier.js', // BARG (2026-11-24): a barrier's area, weight, width at the deck and centroid from its geometry (shared with the Steel Bridge app; no DOM)
     'engine/bridge-dl.js',   // PR 3a-3: DC2 and DW to each girder line by the Steel Bridge app's method (PS-9; copy of its dead())
+    '../../shared/owner-geometry.js',   // OGW (2026-11-30): the owner geometry rules (RIDOT, CTDOT, MassDOT; warnings only; shared with the Steel Bridge app; no DOM)
+    'engine/ownergeo.js',   // OGW: this project's geometry for them (no DOM)
     'engine/fields.js',      // PR 2b: every engine input on its input tab (label, unit, tooltip, rule)
     'engine/inputcheck.js',  // PR 2b: the blocking input errors (the steel app's pattern)
     'engine/legacy.js',      // PR 2f: "From the old app": read-only import of the old app's saved designs and Export JSON files
@@ -506,7 +508,8 @@
         + IN.cards('xsec', P)
         + lldfOptCard()   // LL-O (2026-11-23): the two optional live-load distribution options (P.xs.lldf, engine/lldf-opt.js)
         + nxLineCard()    // NX-1 (2026-11-25): the factor of each NEXT F girder line (per stem; engine/lldf-next.js)
-        + DLUI.card(P),   // PR 3a-3: DC2 / DW to each girder line (PS-9)
+        + DLUI.card(P)   // PR 3a-3: DC2 / DW to each girder line (PS-9)
+        + DLUI.geoCard(P),   // OGW (2026-11-30): the owner geometry warnings (shared/owner-geometry.js; display only)
       gird: GS.pane(P, ui, V, sk),   // GSUB (2026-11-25): the sub-tabs (ui/girdsubs.js): Girder types, Section, Strands (the strand pattern beside the rows; strand editing, batch G5), Reinforcement   // 2026-11-15: the "Girder library PR 4" placeholder removed (the library is in the Girder shape card, PS-37)
       mat: TY.scopeBar(P, ui, 'mat') + IN.cards('mat', V),
       dd: IN.cards('dd', P),
