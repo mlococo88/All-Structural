@@ -145,10 +145,10 @@ test('RSW (8): with LV-3 (N_b = 3): each case\'s faces in the lever rule, the pe
   assert.ok(a.inp.lever && a.R.df.lv && A, 'LV-3 and the two cases'); assert.deepEqual(J([a.inp.lever.rL, a.inp.lever.rR]), [1.5, 1.5], 'case 1 faces in the lever rule');
   assert.deepEqual(J(A.w), [23, 14]); assert.deepEqual(J(A.NL), [2, 1]); near(A.de[1], -3, 1e-12, 'd_e,2');
   near(a.R.dfm, 0.79, 1e-9, 'G1 case 1: rigid 1.2(1/3 + 10(6.5)/200)');
-  const p = A.d2.ped; near(p.lever, 0.25, 1e-12, 'lever with the pedestrian lane: 1.00 × 0.5(13 − 8)/10'); near(p.tM, (0.77 - 1 / 9.1) * 0.86643, 1e-4, 'LV-3 term = e_M g_M2 (N_L,2 = 1), d_e,2 = −3 limited to −1.0 ft (DE-1; was 0.44033 × 0.86643 = 0.3815)'); near(p.tM, 0.5719, 1e-4, 'LV-3 term');
-  near(p.rigid, 1 / 3 + 10 * 2 / 200, 1e-12, 'rigid, 1 lane + PL (m 1.00)'); near(A.dfm2, p.tM, 1e-12, 'G1 case 2 = e_M,lim g_M2 (DE-1; was the rigid section 0.43333)');
+  const p = A.d2.ped; near(p.lever, 0.25, 1e-12, 'lever with the pedestrian lane: 1.00 × 0.5(13 − 8)/10'); assert.equal(p.tM, 0, 'NL1 (2026-12-02): N_L,2 = 1, so the two-or-more-lanes term (e_M g_M2 = 0.44033 × 0.86643 = 0.3815) is not a candidate'); assert.ok(A.d2.nl1, 'case 2 one lane');
+  near(p.rigid, 1 / 3 + 10 * 2 / 200, 1e-12, 'rigid, 1 lane + PL (m 1.00)'); near(A.dfm2, 0.43333, 1e-5, 'G1 case 2 = rigid (NL1: e_M,lim g_M2 of DE-1 not a candidate at N_L,2 = 1)');
   assert.equal(A.at('Mpos', 40).case, 1); assert.equal(A.at('Vx', 0).case, 1);
-  near(b.R.dfm, 0.86643, 1e-5, 'G2 DF_M'); near(B.dfm2, b.R.dfm, 1e-12, 'G2 moment: the same in both cases (r_M = 1)'); assert.equal(B.at('Mpos', 40).case, 2, 'G2: case 2 at midspan (+ PL)');
+  near(b.R.dfm, 0.86643, 1e-5, 'G2 DF_M'); near(B.dfm2, B.d2.m1 * B.d2.skM, 1e-12, 'G2 moment, case 2 (N_L,2 = 1, NL1 2026-12-02): g_M1 (LV-3, one lane); was the same as case 1 (r_M = 1)'); near(B.dfm2, 0.60486, 1e-5, 'G2 DF_M,2'); { const z = B.at('Mpos', 40); assert.equal(z.case, z.f2 > z.f1 + 1e-9 ? 2 : 1, 'G2 midspan: the case with the larger factored live load'); }
   for (const g of [1, 2]) { P.design = { g, s: 1 }; const X = W.PSBReportData.compute(P, null); assert.equal(X.err, '');
     Object.values(X.W).forEach(w => (w.pairs || []).forEach(z => assert.ok(Math.abs(z.shown - z.engine) <= 1e-6 * Math.max(1, Math.abs(z.engine)), `G${g} ${z.id}: ${z.shown} vs ${z.engine}`))); }
 });

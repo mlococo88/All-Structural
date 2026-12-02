@@ -68,6 +68,10 @@
       maxTrans: num(L.maxTrans) >= 0 ? Math.min(3, Math.round(+L.maxTrans)) : 2, minSeg: num(L.minSeg) > 0 ? +L.minSeg : 10, lbRatio: num(L.lbRatio) > 0 ? +L.lbRatio : 85,
       topConst: L.topConst !== false, maxDb: num(L.maxDb) >= 0 ? +L.maxDb : 4, depthRule: L.depthRule !== false, Dmin: num(L.Dmin), Dmax: num(L.Dmax),
       depthWarn: L.depthWarn !== false, propWarn: L.propWarn === true };   // ADWN: absent in older saves = the defaults
+    // UWS (2026-12-02): uncoated weathering steel (owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2): the plates sized are the plates as ordered; the
+    // minimums are the owner's (or entered) + the sacrificial thickness, and the ratio-driven sizing and the 6.10.2 proportion rules work on the
+    // design (net) plates, t − ws (wsT top flange, wsB bottom flange, wsW web; 0 when off: every expression as before)
+    { const W = MD().wsOf ? MD().wsOf(P) : null; s.ws = W; s.lim.wsT = W ? W.t : 0; s.lim.wsB = W ? W.b : 0; s.lim.wsW = W ? W.w : 0; }
     // a flange transition must save at least the owner's minimum weight (OWN29: MassDOT 3.6.5.6 1300 lb, RIDOT 6.4 800 lb), else cost.trans / cost.steel
     const rW = O ? O.rule(owner, 'flange.weld') : null; s.lim.weldLb = Math.max(+s.cost.steel > 0 ? +s.cost.trans / +s.cost.steel : 0, rW ? +rW.value.lb : 0); if (rW) cite.weldLb = O.cite(rW);
     // MassDOT 3.6.5.6 (T5): no more than 3 flange sizes between bolted splices
@@ -307,7 +311,7 @@
     const stations = xs.map((x, i) => ({ x, M_DC1: st.DC1.M[i], M_DC2: st.DC2.M[i], M_DW: st.DW.M[i], M_LLpos: ll.Mpos[i], M_LLneg: ll.Mneg[i], M_UT: A(st.UT, i), M_UF: A(st.UF, i),
       M_FATpos: f.Mpos[i], M_FATneg: f.Mneg[i], V_DC1: Math.abs(st.DC1.VR[i]), V_DC2: Math.abs(st.DC2.VR[i]), V_DW: Math.abs(st.DW.VR[i]),
       V_FATpos: vf(i)[0], V_FATneg: vf(i)[1], ...(q ? { M_PLpos: q.Mpos[i], M_PLneg: q.Mneg[i] } : {}) }));
-    const zones = g.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const m = P.materials, d = P.deck, h0 = R.h0, ext = P.girders.find(q => q.position === 'exterior'), beffB = (window.SBDModel && window.SBDModel.beffBridge ? window.SBDModel.beffBridge(P, g) : (ext || g).beff);
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !h0 },
@@ -315,7 +319,7 @@
         deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: ((P.xs || {}).skews || []).slice(), max: Math.max(0, ...((P.xs || {}).skews || []).map(Math.abs)) }, details: {} } };
     const gFI = (v => v > 0 ? v : 1.75)(+((P.fatigue || {}).gam || {}).fI);   // FONE (2026-11-01): pitch sizing with the Fatigue I γ of the inputs (was 1.75)
-    const dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => g.segments.find(s => x >= s.x0 - 1e-9 && x < s.x1) || g.segments[g.segments.length - 1];
+    const GS = window.SBDModel.wsSegments(P, g.segments), dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => GS.find(s => x >= s.x0 - 1e-9 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates, as ui/fatigue.js studsOf
     const n = SEC().modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule).n, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2);   // F1 (2026-11-19): w_c for E_c (OWN17), as ui/fatigue.js studsOf
     const vRng = (a, b) => Math.max(0, ...stations.filter(s => s.x >= a - 1e-9 && s.x <= b + 1e-9).map(s => s.V_FATpos - s.V_FATneg));
     const zs = [], qz = [];
@@ -508,7 +512,8 @@
       const qt = QT(f, k), z0 = Z0(f, p), tHi = hiOf(qt);
       if ((qt.mode === 'lock' || bVaries(f, p, k)) && z0.length) { const bv = bVaries(f, p, k);   // locked thickness: the piece's zones as they are (a locked width that varies in the piece: the zones too)
         z0.forEach(z => out[f].push({ x0: Math.max(z.x0, p.x0), x1: Math.min(z.x1, p.x1), b: bv ? z.b : BW[f][k], t: z.t })); return; }
-      const bf = BW[f][k], tw = web[k].tw, tmin = up(Math.max(lim.tfMin, 1.1 * tw, bf / 24, qt.mode === 'range' && qt.min != null ? qt.min : 0), lim.tfInc), idx = idxOf(p), treq = i => Math.min(tHi, Math.max(tmin, up(req[f][i] / bf, lim.tfInc)));
+      const a = f === 'top' ? lim.wsT || 0 : lim.wsB || 0, aw = lim.wsW || 0;   // UWS: the sacrificial thickness of this flange and of the web (0 when off)
+      const bf = BW[f][k], tw = web[k].tw, tmin = up(Math.max(lim.tfMin + a, 1.1 * (tw - aw) + a, bf / 24 + a, qt.mode === 'range' && qt.min != null ? qt.min : 0), lim.tfInc), idx = idxOf(p), treq = i => Math.min(tHi, Math.max(tmin, up(req[f][i] / bf + a, lim.tfInc)));
       if (opt && opt.zones) {   // refine, or the transition locations locked: the current cut points
         const Z = opt.zones[f].filter(z => z.x1 > p.x0 + 1e-6 && z.x0 < p.x1 - 1e-6);
         let ts = Z.map(z => Math.max(tmin, ...idx.filter(i => xs[i] >= z.x0 - 1e-6 && xs[i] <= z.x1 + 1e-6).map(treq)));
@@ -537,21 +542,23 @@
   /* required areas at the stations from the current layout and the station ratios: A' = A f(r), f = min(1.02r, 1.35) above 1, max(r / 0.97, 0.8)
      below (Preliminary sizing's Full design update); no plate-driving check at a station: 0 (the minimums govern) */
   /* the points are the check locations themselves (both sides of a plate change are 0.01 ft apart, so each side's ratio stays with its own zone) */
-  function reqFrom(L, hits) {
+  function reqFrom(L, hits, lim) {   // lim (UWS): the areas are of the design (net) plates, b(t − ws); absent or off: b t
+    const aF = f => (lim && (f === 'top' ? lim.wsT : lim.wsB)) || 0;
     const pts = new Map();
     hits.forEach(h => { if ((h.part !== 'top' && h.part !== 'bot') || h.x == null || !isFinite(h.r)) return; const k = r4(h.x), o = pts.get(k) || { x: +h.x, top: 0, bot: 0 }; o[h.part] = Math.max(o[h.part], h.r); pts.set(k, o); });
     const P_ = [...pts.values()].sort((a, b) => a.x - b.x), out = { xs: P_.map(o => o.x), top: [], bot: [] };
-    ['top', 'bot'].forEach(f => P_.forEach(o => { const z = at(L[f], o.x), A = z.b * z.t, q = o[f]; out[f].push(!(q > 0) ? 0 : A * (q > 1 ? Math.min(q * 1.02, 1.35) : Math.max(q / 0.97, 0.8))); }));
+    ['top', 'bot'].forEach(f => P_.forEach(o => { const z = at(L[f], o.x), A = z.b * (z.t - aF(f)), q = o[f]; out[f].push(!(q > 0) ? 0 : A * (q > 1 ? Math.min(q * 1.02, 1.35) : Math.max(q / 0.97, 0.8))); }));
     return out;
   }
   /* the starting requirement: each zone's area (× k) just inside both of its ends and at its stations */
-  function reqInit(L, xs, k) {
+  function reqInit(L, xs, k, lim) {   // lim (UWS): as reqFrom
+    const aF = f => (lim && (f === 'top' ? lim.wsT : lim.wsB)) || 0;
     const out = { xs: [], top: [], bot: [] }, pts = new Set(xs.map(r4)); ['top', 'bot'].forEach(f => L[f].forEach(z => { pts.add(r4(z.x0 + 0.01)); pts.add(r4(z.x1 - 0.01)); }));
-    [...pts].sort((a, b) => a - b).forEach(x => { out.xs.push(x); ['top', 'bot'].forEach(f => { const z = at(L[f], x); out[f].push(z.b * z.t * k); }); });
+    [...pts].sort((a, b) => a - b).forEach(x => { out.xs.push(x); ['top', 'bot'].forEach(f => { const z = at(L[f], x); out[f].push(z.b * (z.t - aF(f)) * k); }); });
     return out;
   }
   const webPiece = (L, hits, lim, D) => L.web.map(p => { const r = Math.max(0, ...hits.filter(h => h.part === 'web' && h.x != null && h.x >= p.x0 - 1e-6 && h.x <= p.x1 + 1e-6).map(h => h.r));
-    return { ...p, tw: up(Math.max(lim.twMin, D / 150, r > 1 + 1e-9 ? p.tw + lim.twInc : p.tw), lim.twInc), r }; });
+    const aw = lim.wsW || 0; return { ...p, tw: up(Math.max(lim.twMin + aw, D / 150 + aw, r > 1 + 1e-9 ? p.tw + lim.twInc : p.tw), lim.twInc), r }; });   // UWS: + the web's sacrificial thickness
 
   /* webVars(web, L0, S): the web thickness variable of each field piece: Lock = the current t_w, Range = within min … max */
   const webVars = (web, L0, S) => web.map((p, k) => { const q = vk(S, 'tw', k), w0 = L0.web[k]; if (q.mode === 'lock' && w0) return { ...p, tw: w0.tw }; return { ...p, tw: r4(clampR(p.tw, q)) }; });
@@ -749,10 +756,11 @@
   function* design(P, S, base, ctx) {
     const lim = S.lim, L0 = base.L0 || ctx.L0, Lt = supsOf(P)[P.spans.lengths.length], spl = L0.spl, D = base.D, nl = base.minLines || minLinesOf(P);   // base.L0: a splice layout of Auto / Range (relayout)
     const xs = AN().grid(P.spans.lengths.map(Number)).xs;
-    let web = webVars(L0.web.map(p => ({ ...p, tw: up(Math.max(lim.twMin, D / 150, base.refine ? p.tw : Math.min(p.tw, D / 150 + 0.25)), lim.twInc) })), L0, S);
+    const aw = lim.wsW || 0;   // UWS: the web's sacrificial thickness (0 when off)
+    let web = webVars(L0.web.map(p => ({ ...p, tw: up(Math.max(lim.twMin + aw, D / 150 + aw, base.refine ? p.tw : Math.min(p.tw, D / 150 + aw + 0.25)), lim.twInc) })), L0, S);
     const zLock = base.refine || S.V.trans.mode === 'lock';
     // starting areas: the current plates, scaled by the lever arm (D0 / D) for a new depth
-    let req = reqInit(L0, xs, L0.D / D);
+    let req = reqInit(L0, xs, L0.D / D, lim);
     const mk = () => { const bS = spl.length ? Math.max(...web.map(p => boltFitWidth(P, p.tw, nl))) : 0, F = sizeFlanges(D, web, spl, Lt, req, S, { bSpl: bS, bBrg: brgWidth(P), zones: zLock ? { top: L0.top, bot: L0.bot } : null, L0 });
       return { nb: base.nb, D, spl: spl.slice(), web: web.map(p => ({ x0: p.x0, x1: p.x1, tw: p.tw })), top: F.top, bot: F.bot, minLines: base.minLines || null, boltRaised: F.boltRaised, oh: ohJ }; };
     const ohJ = base.refine ? (L0.oh || null) : ctx.ohOf && ctx.ohOf.has(base.nb) ? ctx.ohOf.get(base.nb) : null;   // the overhang chosen for this girder count (pickOh)
@@ -768,7 +776,7 @@
       if (pass && (!best || lineWeight(L) < lineWeight(best.L) - 1e-6)) { best = { L: clone(L), E, pr }; stall = 0; } else if (best) stall++;
       if ((pass && sig === prev) || stall >= 2 || (!pass && sig === prev)) break;   // no change left to make (every plate held by a lock or a range): stop
       prev = sig;
-      const req2 = reqFrom(L, E.hits);
+      const req2 = reqFrom(L, E.hits, lim);
       pr.items.filter(q => !q.ok && /^i\d/.test(q.id)).forEach(q => { const s = segmentsOf(L)[+q.id.slice(1) - 1], ratio = (s.topT * s.topB ** 3) / (s.botT * s.botB ** 3), f = ratio < 0.1 ? 'top' : 'bot';
         req2.xs.forEach((x, i) => { if (x >= s.x0 - 1e-6 && x <= s.x1 + 1e-6) req2[f][i] = Math.max(req2[f][i], at(L[f], x).b * at(L[f], x).t * 1.25); }); });
       req = req2; web = webVars(webPiece(L, E.hits, lim, D), L0, S);
@@ -822,10 +830,11 @@
     tries.sort((a, b) => b.w - a.w);
     for (const q of tries) { if (n >= maxTry) break;
       const T = clone(L);
-      if (q.f === 'web') { const t = T.web[q.i].tw - lim.twInc, qv = vk(S, 'tw', q.i); if (t < Math.max(lim.twMin, T.D / 150) - 1e-9 || qv.mode === 'lock' || !inRange(t, qv)) continue; T.web[q.i].tw = r4(t);
-        if (T.top.concat(T.bot).some(z => { const p = at(T.web, (z.x0 + z.x1) / 2); return z.t < 1.1 * p.tw - 1e-9; })) continue; }
+      const aw = lim.wsW || 0, aF = f => (f === 'top' ? lim.wsT : lim.wsB) || 0;   // UWS: sacrificial thicknesses (0 when off)
+      if (q.f === 'web') { const t = T.web[q.i].tw - lim.twInc, qv = vk(S, 'tw', q.i); if (t < Math.max(lim.twMin + aw, T.D / 150 + aw) - 1e-9 || qv.mode === 'lock' || !inRange(t, qv)) continue; T.web[q.i].tw = r4(t);
+        if (['top', 'bot'].some(f => T[f].some(z => { const p = at(T.web, (z.x0 + z.x1) / 2); return z.t - aF(f) < 1.1 * (p.tw - aw) - 1e-9; }))) continue; }
       else { const Z = T[q.f], i = Z.findIndex(o => q.xm >= o.x0 - 1e-9 && q.xm < o.x1 - 1e-9); if (i < 0) continue; const z = Z[i], t = r4(z.t - lim.tfInc), p = at(T.web, (z.x0 + z.x1) / 2);
-        if (t < Math.max(lim.tfMin, 1.1 * p.tw, z.b / 24) - 1e-9) continue;
+        if (t < Math.max(lim.tfMin + aF(q.f), 1.1 * (p.tw - aw) + aF(q.f), z.b / 24 + aF(q.f)) - 1e-9) continue;
         const kp = T.web.findIndex(w => (z.x0 + z.x1) / 2 >= w.x0 - 1e-9 && (z.x0 + z.x1) / 2 < w.x1 + 1e-9), qv = vk(S, q.f === 'top' ? 'tt' : 'tb', Math.max(0, kp));   // the thickness variable of the zone's piece
         if (qv.mode === 'lock' || !inRange(t, qv)) continue;
         const nb = [Z[i - 1], Z[i + 1]].filter(Boolean); if (nb.some(o => Math.max(o.t, t) / Math.min(o.t, t) > lim.thkRatio + 1e-9)) continue;

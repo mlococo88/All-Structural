@@ -112,7 +112,7 @@
     const cols = colsOf(mod, RW.mode).map(c => c[0]);
     const st = RW.rows.map(r => { const o = { x: +r.x }; cols.forEach(k => { o[k] = num(r[k]); }); return o; });
     if (st.length === 1) { const q = st[0], dx = q.x + 0.001 <= Lt ? 0.001 : -0.001; st.push({ ...q, x: q.x + dx }); st.sort((a, b) => a.x - b.x); }
-    const zones = G.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const zones = window.SBDModel.wsSegments(P, G.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const own = (P.ownerRules || {}).owner || 'AASHTO', lf = OW ? OW.loadFactors(own, (P.ownerRules || {}).eta, (P.xs || {}).nb) : null, Sa = AN && AN.settings ? AN.settings(P) : {};
     const h0 = typeof Sa.haunchInStiffness === 'boolean' ? !Sa.haunchInStiffness : !!(lf && lf.h0), sk = ((P.xs || {}).skews || []).slice();
     const pl = { _schema: 'sbd2-custom', pedestrianInLL: false, stations: st, member: { supports: sup.slice(), spans: sup.slice(1).map((x, k) => +(x - sup[k]).toFixed(6)) }, section: { zones },
