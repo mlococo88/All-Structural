@@ -245,12 +245,24 @@
     items.push({ ...note(`Order of preference (the first is the most important): the ${o.objective === 'depth' ? 'shallower section (h, then A)' : 'lighter section (A, then h)'}; then fewer strands N; then fewer draped strands n$_{h}$; then the lower hold-down force (the flatter drape, (y$_{end}$ − y$_{mid}$) / frac); then the hold-down point nearest 0.40 L; then the lower f′c; then the lower f′ci. Ties keep the first in the search order (no random step). Per girder type and section: (1) the fewest straight strands that pass Strength I flexure and Service III tension with no draped strand (a lower bound); (2) from there, in pairs, n$_{h}$ = 0, 2, … with the flattest drape that passes every check; (3) the lowest f′c (with the highest f′ci it allows), then the lowest f′ci, with that pattern.`), topic: { title: 'Order of preference' } });
     // sections searched
     const rowsS = [];
+    /* PSAD-F (item 3): per section tried, each girder type's fewest strands (a design) or the check that rules it out with its ratio and
+       line at the trial closest to passing, and the fewest strands that pass flexure and Service III tension (a lower bound) */
+    const whyOf = res => { const q = AD.reason ? AD.reason(res) : null; if (!q) return plain(res.why || '');
+      if (q.ok) return `${q.N} strands${q.special ? ` (${q.special} draped or debonded)` : ''}`;
+      return `ruled out by ${plain(q.n || '—')}${q.r != null ? ` ${fx(q.r, 3)}${q.g != null ? ` (G${q.g})` : ''}` : ''}${q.n1 != null ? `; at least ${q.n1} strands for flexure and Service III tension` : ''}; ${plain(q.why)}`; };
     R.spans.forEach(sp => sp.sections.forEach(e => { const ci = sp.cands.indexOf(e), ks = sp.types;
-      const why = ci >= 0 ? `candidate #${ci + 1}` : (() => { const q = e.types.find(z => !z.res.best); return q ? `none (${lab(q.k)}: ${plain(q.res.why)})` : 'not run'; })();
+      const why = (ci >= 0 ? `candidate #${ci + 1}: ` : 'none: ') + ks.map(k => { const q = e.types.find(z => z.k === k); return `${lab(k)}: ${q ? whyOf(q.res) : 'not run (another girder type of the span has no design on it)'}`; }).join('; ');
       rowsS.push([String(sp.s), plain(e.name), { t: fx(e.h, 2), n: true }, { t: fx(e.A, 1), n: true }, ks.map(lab).join(', '), why]); }));
     items.push({ ...note(`The library sections of the span's current shape family (I-girders and bulb tees; deck bulb tees; NEXT F; NEXT D; spread box beams; adjacent box beams; deck slabs); for a MassDOT project the MassDOT sections, for any other owner the other library sections; adjacent members (box beams, deck slabs) of the same nominal width (their width sets the girder lines); one section for every girder type of a span (PS-8). A Custom shape, a section property override or Lock: the current section only. Searched in the order of the objective; the first ${o.topN} that pass for every girder type of the span are listed.`), topic: { title: 'Sections searched' } });
     R.spans.forEach(sp => items.push(note(`Span ${sp.s}: ${plain(sp.why)}.`)));
-    if (rowsS.length) items.push(tbl(['Span', 'Section', 'h (in)', 'A (in²)', 'Girder types', 'Result'], rowsS, { wide: true }));
+    if (rowsS.length) items.push(tbl(['Span', 'Section', 'h (in)', 'A (in²)', 'Girder types', 'Result: each type\'s fewest strands, or the check that rules the section out (ratio, line)'], rowsS, { wide: true }));
+    // PSAD-F (item 8): the candidates of each span (the run's ranked list)
+    const cRowsC = [];
+    R.spans.forEach(sp => sp.cands.forEach((c, i) => { const sel = ((A.sel && A.sel[sp.s]) || 0) === i;
+      cRowsC.push({ cells: [String(sp.s), `#${i + 1}${sel ? (A.kind === 'applied' ? ' (applied)' : ' (selected)') : ''}`, plain(c.name) + (c.nb != null ? `, N_b ${c.nb}` : ''),
+        c.types.map(({ k, res }) => { const b = res.best; return b ? `${lab(k)}: ${b.N} strands (${b.pattern === 'straight' ? `${b.nDeb} debonded` : `${b.nh} draped`}), f′c ${fx(b.fc, 1)} / f′ci ${fx(b.fci, 1)} ksi, ${b.ev.gov ? `${plain(b.ev.gov.n)} ${fx(b.ev.gov.r, 3)} (G${b.ev.gov.g})` : '—'}` : ''; }).join('; '),
+        { t: fx(c.W, 1), n: true }], cls: sel ? 'gov' : '' }); }));
+    if (cRowsC.length) items.push({ ...tbl(['Span', 'Candidate', 'Section', 'Each girder type: strands, f′c / f′ci, governing check (ratio, line)', 'Weight (kip)'], cRowsC, { wide: true }), topic: { title: 'Candidates' } });
     // strands and drape
     const gridTxt = name => { const g = window.PSBSections && window.PSBSections.rowGrid ? window.PSBSections.rowGrid(name) : null; return g ? `${plain(name)}: first row at ${fx(g.first, 2)} in, then every ${fx(g.step, 2)} in (PS-41)` : `${plain(name)}: first row at 2.00 in, then every 2.00 in`; };
     const selNames = [...new Set(R.spans.map(sp => { const c = sp.cands[(A.sel && A.sel[sp.s]) || 0]; return c ? c.name : null; }).filter(Boolean))];

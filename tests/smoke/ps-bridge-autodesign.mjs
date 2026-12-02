@@ -68,6 +68,17 @@ try {
   assert.equal(await p.evaluate(() => document.querySelector('#tabBar [aria-selected=true]').dataset.otab), lk);
   await otab('ad'); await p.waitForSelector('#ad-span-1');
   ok(`candidate choice redraws its detail; a check link opens the ${lk} tab; the result is kept on return`);
+  // 2b. PSAD-F (2026-12-01): a section with no design names the check that rules it out with its ratio; Open in Compare on candidate #1: the
+  //     Compare tab's "Auto design candidates" with the current design and the span's candidates, #1 marked
+  r = await p.evaluate(() => [...document.querySelectorAll('#ad-span-1 tbody tr.ad-ng')].map(t => t.innerText.replace(/\s+/g, ' ')));
+  assert.ok(r.some(t => /none: ruled out by [A-Za-z].* \d\.\d{3}/.test(t)), 'the ruling check and its ratio: ' + r.slice(0, 2).join(' / '));
+  await p.click('#ad-span-1 button[data-adcmp="1|0"]'); await until(() => p.evaluate(() => !!document.querySelector('#cmpTbl')), 60000, 'the Compare table');
+  r = await p.evaluate(() => ({ tab: document.querySelector('#tabBar [aria-selected=true]').dataset.otab, mode: document.getElementById('o_cmpMode').value,
+    rows: [...document.querySelectorAll('#cmpTbl tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')), mark: (document.getElementById('cmpMark') || {}).innerText || '' }));
+  assert.equal(r.tab, 'cmp'); assert.equal(r.mode, 'ad'); assert.ok(/the current design/.test(r.rows[0]), r.rows[0]); assert.ok(r.rows.length >= 2 && /^#1 /.test(r.mark.trim()), r.mark);
+  ok(`a ruled-out section names its check and ratio; Open in Compare: ${r.rows.length} rows (the current design and the candidates), #1 marked`);
+  await shot('auto-cmp');
+  await otab('ad'); await p.waitForSelector('#ad-span-1');
 
   // 3. Apply
   const c1 = await p.evaluate(() => { const st = PSBAutoDesignUI.state(); const c = st.R.spans[0].cands[0]; return c.types.map(q => ({ k: q.k, girder: q.res.best.girder, N: q.res.best.N, fc: q.res.best.fc, fci: q.res.best.fci, rows: q.res.best.rows })); });
@@ -164,7 +175,8 @@ try {
   await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the MassDOT results, 18 in');
   r = await p.evaluate(() => { const td = [...document.querySelector('#ad-span-1 table').querySelectorAll('tbody td.wrap')].find(t => /^none:/.test(t.innerText)); const a = td && [...td.querySelectorAll('a')].find(x => x.textContent === 'Shear tab');
     return { t: td ? td.innerText.replace(/\s+/g, ' ') : '', href: a ? a.getAttribute('href') : '', tab: a ? a.dataset.gotab : '' }; });
-  assert.match(r.t, /^none: no straight pattern passes at N = \d+: Stirrup spacing \(5\.7\.2\.5, 5\.7\.2\.6\) fails and is not changed by auto design: revise the stirrup input on the Shear tab/, r.t);
+  // PSAD-F: the cell leads with the check that rules the section out (its ratio), then the search's reason as before
+  assert.match(r.t, /^none: ruled out by [^;]+; (needs at least \d+ strands for Strength I flexure and Service III tension; )?no straight pattern passes at N = \d+: Stirrup spacing \(5\.7\.2\.5, 5\.7\.2\.6\) fails and is not changed by auto design: revise the stirrup input on the Shear tab/, r.t);
   assert.equal(r.href, '#st-sh.spr'); assert.equal(r.tab, 'shear');
   ok(`MassDOT deck beam with 18 in stirrups: ${r.t.slice(0, 160)} (the link: ${r.href})`);
 

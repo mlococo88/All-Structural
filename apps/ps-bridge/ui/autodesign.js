@@ -24,7 +24,7 @@
 .ad-bar{height:8px;background:#e4e7eb;border-radius:4px;overflow:hidden;margin:6px 0;} .ad-bar>div{height:100%;background:#2563EB;}
 table.ad-tbl td,table.ad-tbl th{font-family:var(--font-ui);font-size:9pt;white-space:nowrap;} table.ad-tbl tr.ad-ok td{background:#ECFDF5;} table.ad-tbl tr.ad-ng td{color:#64748b;}
 table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-style:italic;color:#475569;} table.ad-tbl td.wrap{white-space:normal;min-width:200px;}
-.ad-pass{color:#065F46;font-weight:700;} .ad-fail{color:#991B1B;font-weight:700;} details.ad-log summary{cursor:pointer;color:#2563EB;font-size:9pt;}
+.ad-pass{color:#065F46;font-weight:700;} button.ad-cmp{font-size:8pt;padding:1px 5px;margin-left:4px;} .ad-fail{color:#991B1B;font-weight:700;} details.ad-log summary{cursor:pointer;color:#2563EB;font-size:9pt;}
 .ad-vars{width:100%;border-collapse:collapse;} .ad-vars td,.ad-vars th{padding:2px 6px;vertical-align:top;font-size:9pt;text-align:left;} .ad-vars select{width:auto;} .ad-vars td.nt{color:#475569;font-size:8.5pt;}`;
     document.head.appendChild(st);
   }
@@ -129,6 +129,12 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
     if (d.N) q.push(`N ${sg(d.N, 0)}`); if (d.nh) q.push(`n_h ${sg(d.nh, 0)}`); if (d.yEnd) q.push(`y_end ${sg(d.yEnd, 2)} in`); if (d.frac) q.push(`hold-down ${sg(d.frac, 2)} L`);
     if (d.fc) q.push(`f′c ${sg(d.fc, 1)} ksi`); if (d.fci) q.push(`f′ci ${sg(d.fci, 1)} ksi`);
     return (q.length ? q.join(', ') : 'the entered strands, rows changed') + (b.fewest ? ' (the fewest strands)' : ''); };
+  /* whyTxt(res) (PSAD-F, item 3): a section with no design for a girder type: the check that rules it out at the trial closest to passing,
+     its ratio and line (linked to its tab), the fewest strands that pass Strength I flexure and Service III tension (a lower bound) when the
+     search got that far, then the search's own reason and the closest trial */
+  const whyTxt = res => { const q = AD().reason(res); if (!q) return '';
+    const head = q.n ? `none: ruled out by ${link(q.n)}${q.r != null ? ` ${fx(q.r, 3)}${q.g != null ? ` (G${q.g})` : ''}` : ''}` : 'none';
+    const c = res.closest; return `<b>${head}</b>${q.n1 != null ? `; needs at least ${q.n1} strands for Strength I flexure and Service III tension` : ''}; ${esc(q.why)}${fixTxt(res.fixIn)}${c ? `; closest trial: ${esc(c.what)}, fails ${c.fails.slice(0, 3).map(n => link(n)).join(', ')}${c.fails.length > 3 ? ` and ${c.fails.length - 3} more` : ''}` : ''}`; };
   const rowsTxt = rows => rows.map(r => `${r.n} at ${fx(+r.y, 2)}${+r.nd > 0 ? ` (${r.nd} debonded ${fx(+r.dbnd, 1)} ft)` : ''}`).join(', ');
   const drapeTxt = b => b.nh ? `${b.nh} draped: y<sub>end</sub> ${fx(+b.harp.yEnd, 2)} in, y<sub>mid</sub> ${fx(+b.harp.yMid, 2)} in, hold-down at ${fx(+b.harp.frac, 2)} L${b.hd ? `, F<sub>hd</sub> / limit ${fx(b.hd.r, 3)}` : ''}` : 'none';
   const curTxt = (P, k, R) => { const c = R.cur[k]; if (!c) return ''; const e = c.eff;
@@ -161,8 +167,8 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
         ${sp.sections.map(e => { const ci = sp.cands.indexOf(e), cls = ci >= 0 ? (ci === sel ? 'ad-sel' : 'ad-ok') : 'ad-ng';
           return `<tr class="${cls}"><td>${ci >= 0 ? `<input type="radio" name="adsel${sp.s}" data-adsel="${sp.s}|${ci}"${ci === sel ? ' checked' : ''} aria-label="candidate ${ci + 1} of span ${sp.s}">#${ci + 1}` : ''}</td><td class="lft">${esc(e.name)}</td>${multi ? `<td>${e.nb} (${fx(e.S, 2)})</td>` : ''}<td>${fx(e.h, 2)}</td><td>${fx(e.A, 1)}</td>
             ${ks.map(k => { const q = e.types.find(z => z.k === k); if (!q) return '<td class="lft" title="another girder type of the span has no design on this section">not run</td>';
-              const b = q.res.best; return b ? `<td class="lft">${b.N} (${b.pattern === 'straight' ? `straight, ${b.nDeb} debonded` : `${b.nh} draped`}${b.topAuto && b.nTop ? `, ${b.nTop} top` : ''}), ${fx(b.fc, 1)} / ${fx(b.fci, 1)}${b.relAs != null ? `, release A<sub>s</sub> ${fx(b.relAs, 2)} in²` : ''}, ${govTxt(b.ev.gov, b.ev, R.o)}${R.o.mode === 'refine' ? `; ${esc(distTxt(b))}` : ''}</td>` : `<td class="lft wrap">none: ${esc(q.res.why)}${fixTxt(q.res.fixIn)}${q.res.closest ? `; closest trial: ${esc(q.res.closest.what)}, fails ${q.res.closest.fails.slice(0, 3).map(n => link(n)).join(', ')}${q.res.closest.fails.length > 3 ? ` and ${q.res.closest.fails.length - 3} more` : ''}` : ''}</td>`; }).join('')}
-            <td>${ci >= 0 ? fx(e.W, 1) : '—'}</td></tr>`; }).join('')}
+              const b = q.res.best; return b ? `<td class="lft">${b.N} (${b.pattern === 'straight' ? `straight, ${b.nDeb} debonded` : `${b.nh} draped`}${b.topAuto && b.nTop ? `, ${b.nTop} top` : ''}), ${fx(b.fc, 1)} / ${fx(b.fci, 1)}${b.relAs != null ? `, release A<sub>s</sub> ${fx(b.relAs, 2)} in²` : ''}, ${govTxt(b.ev.gov, b.ev, R.o)}${R.o.mode === 'refine' ? `; ${esc(distTxt(b))}` : ''}</td>` : `<td class="lft wrap">${whyTxt(q.res)}</td>`; }).join('')}
+            <td>${ci >= 0 ? fx(e.W, 1) : '—'}${ci >= 0 ? ` <button type="button" class="ad-cmp" data-adcmp="${sp.s}|${ci}" title="Compare this candidate with the current design on the Compare tab (the girder type and line shown)">Open in Compare</button>` : ''}</td></tr>`; }).join('')}
         </tbody></table></div>
         ${sp.cands.length ? detail(Q, sp, sp.cands[sel], lab) : `<div class="alert err">No section passes every check for every girder type of span ${sp.s}.${sp.blocked && sp.blocked.length ? ` Failing on the current design and on the closest trial of every section: ${sp.blocked.map(n => link(n)).join(', ')} (not changed by the variables searched: check those inputs).` : ''}</div>`}
         </div></section>`;
@@ -183,12 +189,30 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
     host.innerHTML = h;
     const on = (s, ev, f) => host.querySelectorAll(s).forEach(el => el.addEventListener(ev, f));
     on('#ad_stop2', 'click', () => { S.stop = true; });
+    on('[data-adcmp]', 'click', e => { const [s, i] = e.target.dataset.adcmp.split('|').map(Number); openCmp(ctx, s, i); });   // PSAD-F (item 8)
     on('[data-adsel]', 'change', e => { const [s, i] = e.target.dataset.adsel.split('|').map(Number); S.sel[s] = i; render(host, ctx); });
     on('#ad_apply', 'click', () => { if (S.key !== keyOf(P)) return;
       const A = AD().apply(P, R, S.sel); if (A.err) { S.err = A.err; render(host, ctx); return; } if (!A.changed.length) return;
       S.ap = { R, Q: S.Q, sel: Object.assign({}, S.sel), key: keyOf(P) }; S.rev++;   // ADB: the applied run, kept in this page view for the Report's Auto design basis
       S.R = null; S.prog = null; ctx.changed(); ctx.toast(A.note, true); });   // one step of the header's Undo (the notice's Undo is that step)
   }
+  /* PSAD-F (item 8): "Open in Compare": the Compare tab's "Auto design candidates" (ui/compare.js): the current design of the girder type and
+     line shown beside every candidate of its span, the same engine call and core checks as the other sweeps. cmpVals(P, ui): the rows:
+     [{ label, inp, cur, mark }] or { msg } (no run, or the type shown not in the run). openCmp(ctx, s, i): marks candidate i of span s and
+     opens the Compare tab with that mode. */
+  function cmpVals(P) {
+    const R = S.R || (S.ap && S.ap.R), Q = S.R ? S.Q : S.ap && S.ap.Q; if (!R || !Q) return { msg: 'No Auto design run in this page view: run it on the Auto design input tab, then Open in Compare on a candidate.' };
+    const B = BR(), sh = B.hasTypes(P) ? B.shown(P) : null, k = sh ? sh.k : 0, g = sh ? sh.g : (P.design && P.design.g) || 1, sp = R.spans.find(z => z.types.includes(k));
+    if (!sp) return { msg: 'The girder type shown is not in the Auto design run: choose a type of a span the run covers.' };
+    const out = [{ label: 'the current design', cur: true, inp: null }];
+    sp.cands.forEach((c, i) => { const q = c.types.find(z => z.k === k); if (!q || !q.res.best) return; const b = q.res.best;
+      let Qn = Q, gg = g; if (c.nb != null && c.nb !== Q.xs.nb) { Qn = AD().layoutFor(Q, c.nb).Q; if (!B.typeLines(Qn, k).includes(gg)) gg = B.typeLines(Qn, k)[0]; }
+      if (gg == null) return;
+      let inp = null; try { inp = AD().lineInputs(Qn, k, gg, b.eff); } catch (e) { inp = null; } if (!inp) return;
+      out.push({ label: `#${i + 1} ${c.name}${c.nb != null ? ` (N_b ${c.nb})` : ''}: ${b.N} strands (${b.pattern === 'straight' ? `${b.nDeb} debonded` : `${b.nh} draped`}), f′c ${fx(b.fc, 1)} / f′ci ${fx(b.fci, 1)} ksi${gg !== g ? `, G${gg}` : ''}`, inp, mark: S.cmp && S.cmp.s === sp.s && S.cmp.i === i }); });
+    return { rows: out, stale: S.R ? S.key !== keyOf(P) : false, span: sp.s, k, g };
+  }
+  function openCmp(ctx, s, i) { S.cmp = { s, i }; if (ctx.ui) { ctx.ui.cmpMode = 'ad'; if (ctx.saveUi) ctx.saveUi(); } if (window.PSBUiCompare && window.PSBUiCompare.auto) window.PSBUiCompare.auto(); ctx.gotoOut('cmp'); }
   /* detail(Q, sp, c, lab): the selected candidate of a span: each type's inputs and its every check (ratio, line), linked to its tab */
   function detail(Q, sp, c, lab) {
     return c.types.map(({ k, res }) => { const b = res.best, by = {};
@@ -209,5 +233,5 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
     return null;
   }
   const basisKey = () => `${S.rev}|${S.running ? 1 : 0}|${JSON.stringify(S.sel)}`;
-  window.PSBAutoDesignUI = { inputs, onChange, onClick, render, state: () => S, basis, basisKey };
+  window.PSBAutoDesignUI = { inputs, onChange, onClick, render, state: () => S, basis, basisKey, cmpVals, whyTxt };
 })();

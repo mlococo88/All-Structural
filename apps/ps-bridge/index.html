@@ -735,7 +735,7 @@
   /* ---------- outputs (placeholders; docs/ps-bridge-plan.md §2.3, §5) ---------- */
   const OUT = {};
   /* item A (2026-11-14): the Auto design tabs' context (ui/autodesign.js): Apply is one change() = one undo step, its notice's Undo that step */
-  const adCtx = () => ({ P, changed: () => changed(), toast: (t, u) => toast(t, u), redraw: () => { drawInputs(); drawOut(); }, gotoOut: t => gotoOut(t), errors: () => errs });
+  const adCtx = () => ({ P, changed: () => changed(), toast: (t, u) => toast(t, u), redraw: () => { drawInputs(); drawOut(); }, gotoOut: t => gotoOut(t), errors: () => errs, ui, saveUi });   // ui, saveUi: PSAD-F "Open in Compare" (ui.cmpMode)
   /* the design's engine results (PR 2b-2): computeAll of the design inputs (engine/design.js), kept while the inputs are the same; the worked
      steps of the three result tabs (engine/worked.js) made once per result. Only when there is no input error. */
   let RC = { key: '', inp: null, R: null, W: null };

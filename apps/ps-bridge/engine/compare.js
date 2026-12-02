@@ -18,18 +18,19 @@
 (function () {
   'use strict';
   const NOT_CORE = /Deck|Lifting|Hauling|FS/;   // sweepDesign's filter (pbd-optimize.js)
-  const MODES = [['span', 'Span', 'ft'], ['girder', 'Girder section', ''], ['spacing', 'Girder spacing', 'ft']];
+  const MODES = [['span', 'Span', 'ft'], ['girder', 'Girder section', ''], ['spacing', 'Girder spacing', 'ft'], ['ad', 'Auto design candidates', '']];   // 'ad': PSAD-F (2026-12-01)
   function presets(inp, mode) {
     if (mode === 'span') return [inp.L - 20, inp.L - 10, inp.L, inp.L + 10, inp.L + 20].filter(v => v > 20);
     if (mode === 'girder') return Object.keys(GIRDERS).filter(k => k !== 'Custom');
     if (mode === 'spacing') return [inp.S - 1, inp.S - 0.5, inp.S, inp.S + 0.5, inp.S + 1].filter(v => v > 3);
-    return [];
+    return [];   // 'ad': the values are the Auto design's candidates, given by the page (ui/autodesign.js cmpVals)
   }
   function inputsOf(inp, mode, v) {
     const i = JSON.parse(JSON.stringify(inp));
     if (mode === 'span') i.L = v;
     else if (mode === 'girder') i.girder = v;
     else if (mode === 'spacing') { i.S = v; delete i.rigidX; }
+    else if (mode === 'ad') return v && v.inp ? JSON.parse(JSON.stringify(v.inp)) : i;   // PSAD-F: a candidate's own engine inputs (null: the current design)
     return i;
   }
   const engine = () => (window.PSBHoldDown ? window.PSBHoldDown.compute : computeAll);
