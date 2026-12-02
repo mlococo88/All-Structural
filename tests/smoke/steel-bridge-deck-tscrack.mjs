@@ -4,7 +4,7 @@
 // DKDC (2026-11-24, engineer decision): the top bars' d_c and h are measured within the structural slab (the sacrificial wearing surface
 // excluded); before, the default project's DK6 was 1.075 NG (s_max 5.58 in).
 // Headless Chromium, file://, a new (made-up default) project:
-//   1. deck on: the checks table has DK5 and DK6 with their demand and limit (not '—'); DK6 = 0.833 OK (negative moment, top bars, bar
+//   1. deck on (SBLB #1799: a new project's longitudinal bars top #6 at 7.5 in, bottom #5 at 8 in; DK5 0.444 by the bottom ones' spacing): the checks table has DK5 and DK6 with their demand and limit (not '—'); DK6 = 0.833 OK (negative moment, top bars, bar
 //      stress 29.98 / 36.00 ksi; s / s_max = 6 / 7.53 = 0.797); DK2 governs, all OK; the DK5 and DK6 tables; the § link of DK6 opens its step;
 //   2. the exposure input: Class 2 lowers s_max (DK6 ratio up, NG), saved as deckDesign.exposure = 2; top bars at 5 in -> DK6 OK;
 //   3. 0 KaTeX errors, 0 console errors.
@@ -27,10 +27,10 @@ try {
   // 1. on
   await otab('dk'); await p.click('#dk_turnOn'); await p.waitForSelector('#out tr[data-dkck="DK6"]');
   const r5 = await row('DK5'), r6 = await row('DK6');
-  assert.match(r5[0], /^DK5 Deck shrinkage and temperature reinforcement/); assert.match(r5[2], /6\.00\s*in$/); assert.match(r5[3], /18\.00\s*in$/); assert.deepEqual([r5[4], r5[5]], ['0.333', 'OK']);
+  assert.match(r5[0], /^DK5 Deck shrinkage and temperature reinforcement/); assert.match(r5[2], /8\.00\s*in$/); assert.match(r5[3], /18\.00\s*in$/); assert.deepEqual([r5[4], r5[5]], ['0.444', 'OK']);   // SBLB (#1799): the new project's bottom longitudinal bars #5 at 8 in govern DK5 (8 / 18 = 0.444; was the transverse bars, 6 / 18 = 0.333, with no longitudinal bars)
   assert.match(r6[0], /^DK6 Deck crack control/); assert.match(r6[1], /^Negative moment at the design section, top bars/); assert.match(r6[1], /\(bar stress\)/); assert.match(r6[2], /29\.98\s*ksi$/); assert.match(r6[3], /36\.00\s*ksi$/); assert.deepEqual([r6[4], r6[5]], ['0.833', 'OK']);
   assert.match(await p.locator('#out #dk-gov').innerText(), /Governing: DK2[\s\S]*all checks OK/);
-  assert.equal(await p.locator('#out #dk-ts tr[data-dkts="tl-none"]').count(), 1); assert.match(await p.locator('#out #dk-ts').innerText(), /Not checked: bars not entered/);
+  assert.equal(await p.locator('#out #dk-ts tr[data-dkts="tl-none"]').count(), 0); assert.ok(!/Not checked: bars not entered/.test(await p.locator('#out #dk-ts').innerText()));   // SBLB (#1799): the new project's longitudinal bars are entered (was: "Not checked: bars not entered")
   assert.equal(await p.locator('#out #dk-cr tr[data-dkcr]').count(), 4);
   await p.evaluate(() => document.querySelector('#out tr[data-dkck="DK6"] a[href^="#st-"]').click()); await p.waitForTimeout(300);
   assert.equal(await p.evaluate(() => document.querySelector('#out details.sg-t[data-sgk="crn1"]').open), true, 'the § link opens the topic of its step');
@@ -46,7 +46,7 @@ try {
     await p.waitForTimeout(300); await p.locator('#shotwrap').screenshot({ path: SHOT });
     await p.evaluate(() => { const w = document.getElementById('shotwrap'); w.parentNode.insertBefore(document.getElementById('dk-gov'), w); w.remove(); });
   }
-  ok('on: DK5 0.333 OK and DK6 0.833 OK (top bars, bar stress; s_max 7.53 in) with demand / limit cells; DK5 / DK6 tables; § opens the DK6 step; 0 KaTeX errors');
+  ok('on: DK5 0.444 OK (SBLB: the template\'s bottom longitudinal bars) and DK6 0.833 OK (top bars, bar stress; s_max 7.53 in) with demand / limit cells; DK5 / DK6 tables; § opens the DK6 step; 0 KaTeX errors');
 
   // 2. exposure and spacing
   await itab('xsec'); assert.equal(await p.locator('#dk_exposure').inputValue(), '1');

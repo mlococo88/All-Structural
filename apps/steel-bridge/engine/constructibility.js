@@ -468,7 +468,7 @@
     opt = opt || {};
     const g = P.girders[gi], GR = (window.SBDModel && window.SBDModel.GRADES) || {}, ms = P.materials.steel || {}, Fy = k => (GR[ms[k]] || {}).Fy || 50;
     const mat = { Fyt: Fy('top'), Fyb: Fy('bot'), Fyw: Fy('web') }, prj = { mat, G: opt.G ? factors(opt.G) : projFactors(P) };   // ETAC (2026-11-01): the project's factors with the owner's η (was factors(): no η)
-    const xs = AR.x, sup = AR.sup, Lend = AR.Lt, segs = g.segments;
+    const xs = AR.x, sup = AR.sup, Lend = AR.Lt, segs = window.SBDModel && window.SBDModel.wsSegments ? window.SBDModel.wsSegments(P, g.segments) : g.segments;   // UWS: the design (net) plates
     const zAt = x => { const s = segs.find(q => x >= q.x0 - 1e-9 && x < q.x1) || segs[segs.length - 1]; return plates(s); };
     const chg = segs.slice(0, -1).map(s => s.x1).filter(x => { const a = zAt(x - 0.01), b = zAt(x + 0.01); return ['D', 'tw', 'topB', 'topT', 'botB', 'botT'].some(k => a[k] !== b[k]); });
     const list = stationList(xs, sup, chg, Lend);

@@ -230,6 +230,11 @@
           inc('Deck rebar', `${k === 'top' ? 'Top' : 'Bottom'} layer: the project fields say ${f(pa, 2)} in² @ ${f(ps, 3)} in, cover ${f(pc, 3)} in, but the rebar zone says ${q.bar} (${f(q.Ab, 2)} in²) @ ${f(q.s, 3)} in, cover ${f(q.cover, 3)} in. The zone is used (MIDAS reports the zone bars).`); }
     });
     D0.rebar = rb;
+    // SBLB (2026-12-01): an imported layer is an area per girder (the form saved before the bar pickers): it is used as saved ('legacy') only
+    // where that layer's longitudinal bars are not picked, so the layer's pickers are cleared and the project is not marked as using the bars
+    { const got = ['top', 'bot'].filter(k => rb[k] && isNum(rb[k].A)); if (got.length) { delete D0.longBars;
+      if (P.deckDesign && typeof P.deckDesign === 'object') got.forEach(k => { const K = k === 'top' ? 'Top' : 'Bot'; if (P.deckDesign['barLong' + K] != null || P.deckDesign['sLong' + K] != null) { delete P.deckDesign['barLong' + K]; delete P.deckDesign['sLong' + K];
+        info(`Deck rebar, ${k === 'top' ? 'top' : 'bottom'} layer: the imported area is used as an area per girder (as saved, legacy); the layer's longitudinal bar pickers (Cross-section tab, Deck) are cleared. Pick bars there to replace it.`); } }); } }
     const zKey = z => JSON.stringify(arr(z).map(q => [q.top_bar_size, q.top_spacing, q.top_cover, q.bot_bar_size, q.bot_spacing, q.bot_cover]));
     if (zl.length > 1) inc('Deck rebar', `${labels[jDes]} has ${zl.length} rebar zones along the girder; the app has one deck reinforcement for the whole length: the longest zone (${f(num(zone.start_ft), 2)}–${f(num(zone.end_ft), 2)} ft) is used.`);
     if (labels.some(lab => zonesAll[lab] && zKey(zonesAll[lab]) !== zKey(zl))) inc('Deck rebar', 'The rebar zones differ between girders; the app has one deck reinforcement: the zones of ' + labels[jDes] + ' are used.');
@@ -522,10 +527,13 @@
   /* exportCalc(P): the app's computed values the export needs. { errors } when the loads module cannot run. */
   function exportCalc(P) {
     const W = window, M = W.SBDModel, LD = W.SBDLoads, AN = W.SBDAnalysis, SEC = W.SBDSections, OWN = W.SBDOwners;
-    if (!M || !LD || !W.SBDLldf || !OWN || !SEC) return { errors: ['The loads module is not loaded.'] };
+    if (!M || !LD || !W.SBDLldf || !OWN || !SEC || !AN) return { errors: ['The loads or analysis module is not loaded.'] };   // LGAU: the analysis module too (plateOfLine)
     const v = M.validate(P); if (v.errors.length) return { errors: v.errors.map(e => e.msg) };
     const nb = Math.round(P.xs.nb), ns = P.spans.lengths.length, sup = supOf(P.spans.lengths.map(Number));
-    const typeOfLine = j => { const k = P.girders.findIndex((g, gi) => M.typeLines(P, gi).includes(j)); return k >= 0 ? k : 0; };
+    // the girder type of line j; a line with no type: the first plate girder of its position, exterior for G1 and G_n, interior otherwise
+    // (SBDAnalysis.plateOfLine, the one rule of the analysis, Drawings, Deflection tab and hand-offs; SBPR engineer decision A, 2026-11-30;
+    // LGAU 2026-12-01: was the first type, index 0)
+    const typeOfLine = j => { const k = P.girders.findIndex((g, gi) => M.typeLines(P, gi).includes(j)); return k >= 0 ? k : AN.plateOfLine(P, j, nb); };
     const mods = {}, modOf = gi => { if (!(gi in mods)) { const { b, p } = LD.fromModel(P, { girder: gi }), R = LD.compute(b, p); mods[gi] = R.errors && R.errors.length ? { errors: R.errors } : { R }; } return mods[gi]; };
     const m0 = modOf(typeOfLine(nb >= 3 ? 1 : 0)); if (m0.errors) return { errors: m0.errors };
     const R0 = m0.R, D = R0.dead;
@@ -647,7 +655,7 @@
     const sched = g => bySpan(g.segments, sup).map((list, k) => list.map((s, i) => segOut(s, k, i, dh, grade)));
     const lineSched = labs.map((_, j) => sched(P.girders[calc.typeOfLine[j]]));
     const unassigned = M.unassigned ? M.unassigned(P) : [];
-    if (unassigned.length) A(`Girder line(s) ${unassigned.map(j => labs[j]).join(', ')} have no girder type: the plates of the first type are written for them.`);
+    if (unassigned.length) A(`Girder line(s) ${unassigned.map(j => labs[j]).join(', ')} have no girder type: the plates of the first girder type of the line's position (exterior for ${labs[0]} and ${labs[nb - 1]}, interior otherwise) are written for them (${unassigned.map(j => `${labs[j]}: ${P.girders[calc.typeOfLine[j]].label || P.girders[calc.typeOfLine[j]].id}`).join(', ')}).`);
     const sameAll = lineSched.every(s => JSON.stringify(s) === JSON.stringify(lineSched[0]));
     o.segments = lineSched[nb >= 3 ? 1 : 0].map(l => l.map(segOrder));
     o.girder_schedule_same_all = sameAll;
@@ -661,8 +669,8 @@
     // deck
     const tsac = Math.max(0, +d.tdeck - +d.ts); o.t_deck = +d.ts; o.t_wear_integral = r6(tsac);
     W(`Deck: t_deck = t_s = ${f(+d.ts, 3)} in; t_wear_integral = total − t_s = ${f(+d.tdeck, 3)} − ${f(+d.ts, 3)} = ${f(tsac, 3)} in.`);
-    const beffI = M.tribBeff(xs, nb >= 3 ? 1 : 0), kz = keep && keep.girder_rebar_zones_by_label && arr(keep.girder_rebar_zones_by_label[labs[nb >= 3 ? 1 : 0]])[0];
-    const rebar = k => { const A = +d.rebar[k].A, c = +d.rebar[k].c;
+    const beffI = M.tribBeff(xs, nb >= 3 ? 1 : 0), dRb = M.rebarAt ? M.rebarAt(P, beffI) : d.rebar, kz = keep && keep.girder_rebar_zones_by_label && arr(keep.girder_rebar_zones_by_label[labs[nb >= 3 ? 1 : 0]])[0];
+    const rebar = k => { const A = +dRb[k].A, c = +dRb[k].c;
       const cand = kz && BARS[kz[k + '_bar_size']] ? kz[k + '_bar_size'] : null;
       if (cand && Math.abs(Math.floor(beffI / num(kz[k + '_spacing']) + 1e-9) * BARS[cand][0] - A) < 1e-4 && Math.abs(num(kz[k + '_cover']) + BARS[cand][1] / 2 - c) < 1e-4) return { bar: cand, s: num(kz[k + '_spacing']), cover: num(kz[k + '_cover']), exact: true };
       let best = null; ['#4', '#5', '#6', '#7', '#8'].forEach(b => { const n = A / BARS[b][0], e = Math.abs(n - Math.round(n)); if (Math.round(n) >= 1 && (best == null || e < best.e - 1e-9)) best = { b, n: Math.round(n), e }; });
@@ -671,9 +679,9 @@
       return { bar: best.b, s, cover, exact: best.e < 1e-6, n: best.n }; };
     const rt = rebar('top'), rbm = rebar('bot');
     [['top', rt], ['bot', rbm]].forEach(([k, q]) => { o[k + '_rebar_area'] = BARS[q.bar][0]; o[k + '_rebar_spacing'] = q.s; o[k + '_rebar_cover'] = q.cover;
-      W(`${k === 'top' ? 'Top' : 'Bottom'} rebar: ${q.bar} @ ${f(q.s, 3)} in, cover ${f(q.cover, 3)} in (${Math.floor(beffI / q.s + 1e-9)} bars in b_eff ${f(beffI, 2)} in = ${f(Math.floor(beffI / q.s + 1e-9) * BARS[q.bar][0], 3)} in²; app A_r ${f(+d.rebar[k].A, 3)} in², centroid ${f(+d.rebar[k].c, 4)} in).`);
-      if (!q.exact) A(`${k === 'top' ? 'Top' : 'Bottom'} rebar: the app's A_r ${f(+d.rebar[k].A, 3)} in² is not a whole number of standard bars; ${q.n} ${q.bar} (${f(q.n * BARS[q.bar][0], 3)} in²) are written.`); });
-    if (+d.rebar.top.c - BARS[rt.bar][1] / 2 <= 0 || +d.rebar.bot.c - BARS[rbm.bar][1] / 2 <= 0) A('A rebar centroid is closer to the slab face than half a bar: the written cover is not positive; check the rebar inputs.');
+      W(`${k === 'top' ? 'Top' : 'Bottom'} rebar: ${q.bar} @ ${f(q.s, 3)} in, cover ${f(q.cover, 3)} in (${Math.floor(beffI / q.s + 1e-9)} bars in b_eff ${f(beffI, 2)} in = ${f(Math.floor(beffI / q.s + 1e-9) * BARS[q.bar][0], 3)} in²; app A_r ${f(+dRb[k].A, 3)} in², centroid ${f(+dRb[k].c, 4)} in).`);
+      if (!q.exact) A(`${k === 'top' ? 'Top' : 'Bottom'} rebar: the app's A_r ${f(+dRb[k].A, 3)} in² is not a whole number of standard bars; ${q.n} ${q.bar} (${f(q.n * BARS[q.bar][0], 3)} in²) are written.`); });
+    if (+dRb.top.c - BARS[rt.bar][1] / 2 <= 0 || +dRb.bot.c - BARS[rbm.bar][1] / 2 <= 0) A('A rebar centroid is closer to the slab face than half a bar: the written cover is not positive; check the rebar inputs.');
     o.fy_rebar = +mat.rebar.Fyr;
     const zoneOf = () => [{ start_ft: 0.0, end_ft: Lt, top_bar_size: rt.bar, top_spacing: rt.s, top_cover: rt.cover, bot_bar_size: rbm.bar, bot_spacing: rbm.s, bot_cover: rbm.cover, fy: +mat.rebar.Fyr }];
     o.girder_rebar_zones_by_label = Object.fromEntries(labs.map(l => [l, zoneOf()]));

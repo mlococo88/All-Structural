@@ -41,5 +41,6 @@ test('each file compiles alone as a classic script; the page loads them first, i
   const list = [...html.matchAll(/^\s*'([^']+\.js)',?/gm)].map(m => m[1]);
   assert.deepEqual(list.slice(0, SLICES.length), SLICES.map(s => 'engine/' + s.file));
   assert.equal(list[SLICES.length], 'engine/sections.js');   // PS-30 / PS-32 (2026-11-14): the app-side library correction, right after the moved engine
-  assert.equal(list[SLICES.length + 1], 'engine/model.js');
+  assert.equal(list[SLICES.length + 1], 'engine/rowpos.js');   // 4b (2026-12-01): per-row strand positions (wraps strandSys app-side)
+  assert.equal(list[SLICES.length + 2], 'engine/model.js');
 });

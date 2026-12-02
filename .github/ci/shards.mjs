@@ -5,7 +5,7 @@
 //   node .github/ci/shards.mjs plan <git range>     -> the same for the files a PR's changes touch (range: <base sha>...<head sha>):
 //        engine: node tests/engine/affected.mjs <range> (its CLI: test file names, whitespace-separated; nothing when none is affected);
 //        smokes: SMOKE SELECTION below. A change to shared/**, tests/lib.mjs, tests/libs/**, tests/engine/harness.mjs | run.mjs |
-//        affected.mjs or .github/** runs everything (every engine file and every smoke).
+//        affected.mjs | test-deps.mjs or .github/** runs everything (every engine file and every smoke).
 //   node .github/ci/shards.mjs plan <range> --why   -> also lists, on stderr, each changed path and the smokes it selected
 //   Each json is an array of { id, files, est } (files: space-separated names); [] = nothing to run (the workflow skips the job).
 //   tex.test.mjs (it checks the worked steps the other files of its process record) is added to every engine shard when it is selected.
@@ -45,14 +45,14 @@ const allSmoke = allSmokeFiles.filter(f => !SMOKE_SKIP[f]);
 // included: a change to it runs every smoke). A changed path selects:
 //   *.md anywhere (shared/README.md too), fixlog/**, docs/**, tests/engine/**, tests/baselines/**, tests/*.mjs other than lib.mjs
 //                    -> no smoke (checked first)
-//   shared/**, tests/lib.mjs, tests/libs/**, tests/engine/harness.mjs|run.mjs|affected.mjs, .github/** -> everything
+//   shared/**, tests/lib.mjs, tests/libs/**, tests/engine/harness.mjs|run.mjs|affected.mjs|test-deps.mjs, .github/** -> everything
 //   apps/<app>/**    -> the smokes naming "apps/<app>", or an app or root page that loads it (one naming "apps/<app>/" or
 //                       "../<app>/" in its files; one level further too), i.e. "apps/<other>" or the page's file name
 //   tests/smoke/<f>  -> f when it is a smoke; a helper module -> the smokes that import it
 //   a root tool page (*.html) or archive/** -> the smokes naming its file name; none -> no smoke (its engine tests still run)
 //   anything else (tests/projects/**, data files) -> the smokes naming its file name (tests/projects/<dir>/...: the folder name);
 //                       none -> every smoke
-const ALL_PATHS = [/^shared\//, /^tests\/lib\.mjs$/, /^tests\/libs\//, /^tests\/engine\/(harness|run|affected)\.mjs$/, /^\.github\//];
+const ALL_PATHS = [/^shared\//, /^tests\/lib\.mjs$/, /^tests\/libs\//, /^tests\/engine\/(harness|run|affected|test-deps)\.mjs$/, /^\.github\//];
 const NO_SMOKE = [/\.md$/i, /^fixlog\//, /^docs\//, /^tests\/engine\//, /^tests\/baselines\//, p => /^tests\/[^/]+\.mjs$/.test(p) && p !== 'tests/lib.mjs'];
 const noSmoke = p => NO_SMOKE.some(r => (typeof r === 'function' ? r(p) : r.test(p)));
 function smokeSources() {

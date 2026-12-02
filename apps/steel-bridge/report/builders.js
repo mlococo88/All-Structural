@@ -153,7 +153,10 @@
       beffSub(P),   // BEFF (2026-11-25): the b_eff of every girder line, worked; the other sections link here
       sub('m', 'Materials and deck', [kv([['Steel, top / bottom flange, web', `${m.steel.top} / ${m.steel.bot} / ${m.steel.web} ($F_{y}$ = ${G[m.steel.top].Fy} / ${G[m.steel.bot].Fy} / ${G[m.steel.web].Fy} ksi)`], ['$E_{s}$', `${f(m.Es, 0)} ksi`],
         ["$f'_{c}$, $w_{c}$, $K_{1}$", `${f(m.concrete.fc, 2)} ksi, ${f(m.concrete.wc, 3)} kcf, ${f(m.concrete.K1, 2)}`], ['Deck', `${d.composite === false ? 'noncomposite' : 'composite'}; $t_{s}$ = ${f(d.ts, 2)} in, total ${f(d.tdeck, 2)} in, haunch ${f(d.haunch, 2)} in`],
-        ['Deck rebar', `top ${f(d.rebar.top.A, 2)} in² at ${f(d.rebar.top.c, 2)} in, bottom ${f(d.rebar.bot.A, 2)} in² at ${f(d.rebar.bot.c, 2)} in; $F_{yr}$ = ${f(m.rebar.Fyr, 0)} ksi`]])]),
+        ['Deck rebar (longitudinal)', (() => { const R = M.deckRebar(P), be = M.beffOf ? M.beffOf(P, g, line) : g.beff, Q = M.rebarAt(P, be), dk = window.SBDDeck;   // SBLB (2026-12-01): the bars, A_r on the reported line's b_eff
+          const ly = (k, nm, wh) => { const L = R[k], A = Q[k].A; return L.src === 'bars' ? `${nm} ${dk ? dk.barName(L.Ab) : f(L.Ab, 2) + ' in²'} at ${f(L.s, 2)} in: $A_{r}$ = ${f(L.Ab, 2)}(${f(be, 2)})/${f(L.s, 2)} = ${f(A, 3)} in², centroid ${f(L.c, 3)} in ${wh}`
+            : L.src === 'legacy' ? `${nm} ${f(+L.A, 2)} in² per girder at ${f(+L.c, 2)} in ${wh}, as saved (legacy; no bars picked)` : `${nm}: none entered ($A_{r}$ = 0)`; };
+          return `${ly('top', 'top', 'below the top of the slab')}; ${ly('bot', 'bottom', 'above the bottom of the slab')}; $F_{yr}$ = ${f(m.rebar.Fyr, 0)} ksi (worked in the section properties of each segment, steps $A_{rt}$, $c_{rt}$, $A_{rb}$, $c_{rb}$)`; })()]])]),
       sub('g', `Plate segments, ${gName(g)}`, [tbl(['Segment', '$x_{0}$ (ft)', '$x_{1}$ (ft)', 'D (in)', '$t_{w}$ (in)', '$b_{t}$ (in)', '$t_{t}$ (in)', '$b_{b}$ (in)', '$t_{b}$ (in)'].concat(g.segments.some(rlNm) ? ['Section'] : []),
         g.segments.map((s, i) => [String(i + 1), N(s.x0, 2), N(s.x1, 2), N(s.D, 3), N(s.tw, 4), N(s.topB, 3), N(s.topT, 4), N(s.botB, 3), N(s.botT, 4)].concat(g.segments.some(rlNm) ? [rlNm(s) || 'plate girder'] : []))),
         // ROLL (2026-11-23): a rolled segment is named; its plate sizes are the shape's equivalent three plates (a report without one is unchanged)
@@ -249,7 +252,10 @@
     }
     const A = B.an, s = A.st, ll = A.ll, sup = A.sup, x = A.x, Nn = x.length, Vr = o => x.map((_, i) => i === Nn - 1 ? o.VL[i] : o.VR[i]), Vx = (o, k) => x.map((_, i) => i === Nn - 1 ? o['VL' + k][i] : o['VR' + k][i]);
     const S = A.settings, subs = [];
-    subs.push(sub('set', 'Settings and loads', [kv([['IM truck and tandem / fatigue truck', `${f(S.im, 0)} % / ${f(S.imf, 0)} % (Table 3.6.2.1-1)`], ['Cracked zones (6.10.1.5)', S.crack === 'none' ? 'none' : S.crack === '15' ? '15 % of the spans either side of each pier' : 'negative dead-load moment region'],
+    // INCL (2026-12-01; display only): the "Includes:" line of each table and figure, the Analysis tab's (ui/analysis.js incl), "see §" in place of links
+    const AU = window.SBDAnalysisUI, Q = AU && AU.inclCtx ? AU.inclCtx(B.P, B.g, A, B.loads && B.loads.regions ? { R: B.loads } : null) : null;
+    const IN = (k, F) => { if (!Q) return null; const t = AU.inclRep(AU.incl(k, Q, F), X.on); return t ? note(t) : null; };
+    subs.push(sub('set', 'Settings and loads', [IN('used.loads'), IN('used.df'), kv([['IM truck and tandem / fatigue truck', `${f(S.im, 0)} % / ${f(S.imf, 0)} % (Table 3.6.2.1-1)`], ['Cracked zones (6.10.1.5)', S.crack === 'none' ? 'none' : S.crack === '15' ? '15 % of the spans either side of each pier' : 'negative dead-load moment region'],
       ['LL deflection limit', `L/${S.deflLimit} (2.5.2.6.2)`], ['Deck placement sequence', S.seq === 'off' ? 'off' : 'on'], ['Dead loads', A.loads && A.loads.source], ['Distribution factors', A.df && A.df.src]]),
       A.warnings.length ? note(A.warnings.join(' '), true) : null,
       note(`Unfactored effects per girder: DC1 (steel, then the wet deck) on the steel section, DC2 and DW on 3n, LL+IM on n; ${Nn} stations (GirderDetail's grid), shared beam elements, loads applied exactly. As on the [[tab:an|Analysis tab]].`),
@@ -258,16 +264,16 @@
     if (ll) Mser.push({ name: 'LL+IM max', y: ll.Mpos, c: '#DC2626' }, { name: 'LL+IM min', y: ll.Mneg, c: '#DC2626', dash: '4 3' });
     const Vser = [{ name: 'DC1', y: Vr(s.DC1) }, { name: 'DC2', y: Vr(s.DC2) }, { name: 'DW', y: Vr(s.DW) }];
     if (ll) Vser.push({ name: 'LL+IM max', y: Vx(ll, 'pos'), c: '#DC2626' }, { name: 'LL+IM min', y: Vx(ll, 'neg'), c: '#DC2626', dash: '4 3' });
-    subs.push(sub('dg', 'Moment and shear diagrams', [{ type: 'figure', svg: chart(x, Mser, { title: 'Moments', unit: 'kip-ft', sup }), caption: 'Moments, unfactored, per girder (LL+IM with g); kip-ft' },
-      { type: 'figure', svg: chart(x, Vser, { title: 'Shears', unit: 'kip', sup }), caption: 'Shears (sum of the forces to the left, up +); kip' },
+    subs.push(sub('dg', 'Moment and shear diagrams', [IN('M'), { type: 'figure', svg: chart(x, Mser, { title: 'Moments', unit: 'kip-ft', sup }), caption: 'Moments, unfactored, per girder (LL+IM with g); kip-ft' },
+      IN('V'), { type: 'figure', svg: chart(x, Vser, { title: 'Shears', unit: 'kip', sup }), caption: 'Shears (sum of the forces to the left, up +); kip' },
       A.crack.length ? note(`Cracked zones: ${A.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} [[an.crack]].`) : null]));
     // SBFD (2026-11-19): the factored diagrams, the check modules' own demands at their locations (ui/factored.js; display only). The module
     // results of this report are taken where they are this project's analysis (not Custom); otherwise built here from the analysis
     if (window.SBDFactoredUI) { const cu = B.custom || {}; let FD = null;
       try { FD = window.SBDFactoredUI.compute(B.P, B.g, A, { flex: !cu.flex && B.flex && !B.flex.err ? B.flex : null, shear: !cu.shear && B.shear && !B.shear.err ? B.shear : null, cn: !cu.cn && B.cn && !B.cn.err ? B.cn : null }); } catch (e) { FD = null; }
-      if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f }))); }
+      if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f, incl: k => IN(k, FD) }))); }
     const rr = (k, o) => o.R[k];
-    subs.push(sub('r', 'Reactions (unfactored, kip)', [tbl(['Support', 'DC1', 'DC2', 'DW', 'Constr. LL', ...(ll ? ['LL+IM max', 'LL+IM min'] : [])],
+    subs.push(sub('r', 'Reactions (unfactored, kip)', [IN('R'), tbl(['Support', 'DC1', 'DC2', 'DW', 'Constr. LL', ...(ll ? ['LL+IM max', 'LL+IM min'] : [])],
       sup.map((v, k) => [`${k === 0 ? 'Abut. 1' : k === sup.length - 1 ? 'Abut. 2' : 'Pier ' + k} (x = ${f(v, 1)} ft)`, N(rr(k, s.DC1), 2), N(rr(k, s.DC2), 2), N(rr(k, s.DW), 2), N(rr(k, s.CL), 2),
         ...(ll ? [{ ...N(A.llR[k].max, 2), key: 'an.R.LL.' + k }, N(A.llR[k].min, 2)] : [])])),
       note(`Statics: ${['DC1steel', 'DC1wet', 'DC2', 'DW', 'CL'].map(k => `${k} [[an.eq.${k}]]`).join(', ')}.${ll ? ' LL+IM: the reaction envelope × the larger $g_{V}$ of the adjacent spans; 90 % of two trucks + lane at interior supports (3.6.1.3.1).' : ''}`)]));
@@ -279,11 +285,11 @@
     if (A.seq) { const Q = A.seq;
       subs.push(sub('q', 'Deck placement sequence (SA7, 6.10.3.4.1)', [kv([['Pours, in order', Q.pours.map((q, k) => `${k + 1}: ${f(q.a, 1)}–${f(q.b, 1)} ft`).join('; ')], ['Largest noncomposite moment $M_{DCc}$', `${f(Math.max(...Q.MDCc), 1)} kip-ft`, 'an.seq.MDCc'],
         ['Deck tension in hardened pours / $\\phi f_{r}$', `${f(Math.max(...Q.fdk), 3)} / ${f(Q.phifr, 3)} ksi`, 'an.seq.fdk']])])); }
-    if (X.detail === 'all') subs.push(sub('t', 'Station table', [note('Stiffness-method results of the shared beam engine; their checks are the statics steps and the per-lane envelope × g (worked steps below).'),
+    if (X.detail === 'all') subs.push(sub('t', 'Station table', [IN('st.M'), IN('st.V'), note('Stiffness-method results of the shared beam engine; their checks are the statics steps and the per-lane envelope × g (worked steps below).'),
       tbl(['x (ft)', '$M_{DC1}$', '$M_{DC2}$', '$M_{DW}$', ...(ll ? ['$M_{LL+IM}^{+}$', '$M_{LL+IM}^{-}$'] : []), '$V_{DC1}$', '$V_{DC2}$', '$V_{DW}$', ...(ll ? ['$V_{LL+IM}^{+}$', '$V_{LL+IM}^{-}$'] : [])],
         x.map((v, i) => [N(v, 2), N(s.DC1.M[i], 1), N(s.DC2.M[i], 1), N(s.DW.M[i], 1), ...(ll ? [N(ll.Mpos[i], 1), N(ll.Mneg[i], 1)] : []), N(Vr(s.DC1)[i], 1), N(Vr(s.DC2)[i], 1), N(Vr(s.DW)[i], 1), ...(ll ? [N(Vx(ll, 'pos')[i], 1), N(Vx(ll, 'neg')[i], 1)] : [])]), { caption: 'kip-ft, kip (shears just right of the station)' })]));
     subs.push(sub('w', 'Worked steps', [gsteps('SBDAnalysisUI:x', '', DEFL_ON() ? A.steps.filter(q => !DEFL_ID.test(q.id)) : A.steps)]));
-    return { title: 'Analysis', subs };
+    return { title: 'Analysis', subs, incl: IN('gfx') };   // incl: INCL, the "Includes:" line of the tab's graphic (figSub, model())
   }
 
   /* ---------- 4a. deflection (DEFL, 2026-11-09): the Deflection tab's content, the analysis' own values (ui/deflection.js model) ---------- */
@@ -346,8 +352,10 @@
         kv([['$M_{p}$', `${f(c.Mp, 1)} kip-ft`, K(sc, `pl.${c.region}.Mp`)], ['PNA $y_{p}$ from bottom', `${f(c.yp, 3)} in`, K(sc, `pl.${c.region}.yp`)], ['D6.1 case', c.pl.cs], ['$D_{cp}$', `${f(c.Dcp, 3)} in`, K(sc, `pl.${c.region}.Dcp`)],
           ['$R_{h}$', f(c.Rh, 3), K(sc, !c.comp ? 'rh.s.Rh' : c.region === 'pos' ? 'rh.cn.Rh' : 'rh.cr.Rh')]]),
         c.comp ? null : note('Noncomposite girder: the steel section alone (6.10.1.1.1a).'),
-        gsteps('SBDFlexureUI:sec', sc, (window.SBDRolled ? window.SBDRolled.steps(s) : []).concat(c.steps), { lazy: true, title: 'Worked steps' })])); });   // opened on demand: the flexure and constructibility steps repeat them per location
+        S.ws ? note(`Uncoated weathering steel: the properties are of the design plates, less the sacrificial thickness: web ${f(s.tw, 4)} − ${f(S.ws.w, 4)} = ${f(s.tw - S.ws.w, 4)} in, top flange ${f(s.topT, 4)} − ${f(S.ws.t, 4)} = ${f(s.topT - S.ws.t, 4)} in, bottom flange ${f(s.botT, 4)} − ${f(S.ws.b, 4)} = ${f(s.botT - S.ws.b, 4)} in (worked first in the steps below).`) : null,   // UWS
+        gsteps('SBDFlexureUI:sec', sc, (window.SBDRolled ? window.SBDRolled.steps(s) : []).concat(q.wsSt || [], c.steps), { lazy: true, title: 'Worked steps' })])); });   // opened on demand: the flexure and constructibility steps repeat them per location
     { const bn = beffNote(B); if (bn) subs[0].items.unshift(note(bn, true)); }   // SBRF-5
+    if (S.ws) subs[0].items.unshift(note(`Uncoated weathering steel (${window.SBDOwners.cite(S.ws.rule)}): the sacrificial thickness, ${f(S.ws.t, 4)} in on the top flange and web and ${f(S.ws.b, 4)} in on the bottom flange (stiffeners ${f(S.ws.s, 4)} in), is taken off the plates in every strength, service, fatigue and constructibility check of this report (section properties, resistances, stresses, welds except the minimum fillet weld size, splices, studs, stiffeners). Every deflection (dead-load stages, camber, LL deflection) also uses the design plates. The girder self-weight, the stiffness for moments, shears and reactions, the distribution factor K_g, drawings and quantities use the plates as ordered. The owner minimum plate thicknesses apply to the plates as ordered and include the sacrificial thickness (Auto design). A rolled shape takes the same reduction on its three equivalent plates (its self-weight: the tabulated weight).`, true));   // UWS (CLAUDE.md §6 assumption note)
     if (subs[0] && !subs[0].key) subs[0].key = 'sec.props';   // SBRF-7: the link target of the fatigue and stud notes, the first subsection (a § reference names a subsection)
     return { title: 'Section properties', note: `Plates of ${gName(B.girder)}; y up from the bottom of the steel. As on the [[tab:sec|Section properties tab]]; the flexure and constructibility steps below repeat the properties of each location.`, subs };
   }
@@ -369,7 +377,7 @@
   /* ---------- 6. flexure ---------- */
   function checksTbl(r, sc) {
     return tbl(['Check', 'Demand', 'Capacity', 'Ratio', ED], r.checks.map(c => isFinite(c.ratio)
-      ? { cells: [`${c.id} ${tt(c.title)}${c.inUse === false ? ' (not the method in use)' : ''}`, { t: `${f(c.demand, 2)} ${c.unit || ''}`, n: true }, { t: `${f(c.capacity, 2)} ${c.unit || ''}`, n: true }, { ...R3(c.ratio, c.step ? K(sc, c.step) : null), cls: c.inUse === false ? '' : rc(c.ratio) }, String(c.ref || '').replace(ED.replace(' (2024)', '') + ' ', '')], cls: r.gov === c ? 'gov' : '' }
+      ? { cells: [`${c.id} ${tt(c.title)}${c.inUse === false ? ' (not the method in use)' : ''}${c.note ? ` (${c.note})` : ''}`, { t: `${f(c.demand, 2)} ${c.unit || ''}`, n: true }, { t: `${f(c.capacity, 2)} ${c.unit || ''}`, n: true }, { ...R3(c.ratio, c.step ? K(sc, c.step) : null), cls: c.inUse === false ? '' : rc(c.ratio) }, String(c.ref || '').replace(ED.replace(' (2024)', '') + ' ', '')], cls: r.gov === c ? 'gov' : '' }
       : [`${c.id} ${tt(c.title)}`, c.na ? { t: c.na, cls: 'na', span: 3 } : { t: 'not evaluated (ratio not a number)', cls: 'ng', span: 3 }, String(c.ref || '').replace('AASHTO LRFD 10th Ed. ', '')]));
   }
   function flex(B, X) {
@@ -821,6 +829,16 @@
     const dfNote = DF ? note(`Note (informational, not in the verdict): ${DF.flagged ? 'below optional AASHTO depth guidance' : 'meets the optional AASHTO depth guidance'} (Art. 2.5.2.6.3, Table 2.5.2.6.3-1; optional criteria, e.g. clearance-limited structures may be shallower) [[dg.${DF.comp ? 'O' : 'I'}]].`) : null;
     const dfSub = DF ? sub('depth', 'Span-to-depth guidance (informational; Art. 2.5.2.6.3, optional criteria)', [note(DF.text.replace(/≤/g, '$\\le$').replace(/ > /g, ' $>$ ')),
       note('Optional criteria: they apply where the owner invokes span-to-depth controls (2.5.2.6.3); a structure may be shallower, e.g. where clearance limits the depth. Shown for information: not a check, not counted in any ratio, status or verdict.'), steps('', DF.steps)]) : null;
+    // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js through engine/ownergeo.js): warnings only, not in any ratio, status or verdict
+    let OG = null; try { OG = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(B.P) : null; } catch (e) { OG = null; }
+    const ogTxt = q => `${q.level === 'warning' ? 'Warning' : 'Advisory'}: ${q.text}${q.step ? ` [[${q.step}]]` : ''}`;
+    const ogNote = OG && OG.items.length ? note(`Owner geometry warnings (${OG.edition}; not in the verdict): ${OG.items.map(ogTxt).join(' ')}`, !!OG.warns.length) : null;
+    const ogSub = OG ? sub('og', `Owner geometry warnings (${OG.edition}; warnings only)`, [
+      note(OG.items.length ? OG.items.map(ogTxt).join(' ') : 'No owner geometry warning.', !!OG.warns.length),
+      ...OG.notes.map(t => note(t)),
+      tbl(['Article', 'Rule (paraphrase)'], window.SharedOwnerGeometry.rules(OG.owner).map(r => [window.SharedOwnerGeometry.cite(r), r.text + window.SharedOwnerGeometry.ruleNote(r)])),
+      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status or verdict. The fascia girder depth d = D + t_ft + t_fb of the plate girder on the edge line (its shallowest segment). Entered and shown on the Cross-section input tab (card "Owner geometry warnings").'),
+      steps('', OG.steps)]) : null;
     return { title: 'Summary of governing ratios', subs: [{ key: 'sum.gov', ...sub('gov', `${gLn(B)}: governing demand / capacity of each check group`, [ 
       apNote,
       note(`Each ratio links to the step that works it. Ratio = demand / capacity (OK ≤ 1.0); rating factors RF (OK ≥ 1.0). Demands: ${B.src === 'file' ? `the hand-off file ${B.plName || ''} for flexure, shear, fatigue, constructibility and rating; this project for the rest` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)}; this project's analysis for the rest` : "this project's analysis"}. ${ED}.`),
@@ -830,7 +848,8 @@
       tbl(['Module', 'Check', 'Location', 'Ratio / RF', 'Status'], rows, { wide: true }),
       ...X.warn.map(w => note(w, true)),
       dfNote,
-      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub].filter(Boolean) };
+      ogNote,
+      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub, ogSub].filter(Boolean) };
   }
   /* linesSub(B, X) (SBGL, 2026-11-25, engineer's request; display only; the Prestressed Bridge app's RG table): the report works the girder
      type on its governing line (X.lines from ui/report.js: the line with the highest controlling demand / capacity ratio of the type's
@@ -1106,7 +1125,7 @@
     const sup = B.sup || [], k = spanOf(sup, r.x), L = sup[k] - sup[k - 1], segs = (B.girder && B.girder.segments) || [], s = r.seg, lt = r.lt || null;
     const chg = segs.slice(0, -1).map(q => q.x1).find(x => Math.abs(x - r.x) < 0.02), sh = B.shear && B.shear.stations ? B.shear.stations.reduce((a, q) => (!a || Math.abs(q.x - r.x) < Math.abs(a.x - r.x) ? q : a), null) : null;
     return kv([['Station', `x = ${f(r.x, 2)} ft${chg != null ? ` (${r.x < chg ? 'left' : 'right'} of the plate transition at ${f(chg, 2)} ft)` : ''}`], ['Span, x/L', isFinite(L) && L > 0 ? `span ${k}, x/L = ${f((r.x - sup[k - 1]) / L, 3)}` : '—'],
-      ['Plates (in)', `web ${f(r.D, 3)} × ${f(r.tw, 4)}; top ${f(r.topB, 3)} × ${f(r.topT, 4)}; bottom ${f(r.botB, 3)} × ${f(r.botT, 4)}`],
+      ['Plates (in)', `web ${f(r.D, 3)} × ${f(r.tw, 4)}; top ${f(r.topB, 3)} × ${f(r.topT, 4)}; bottom ${f(r.botB, 3)} × ${f(r.botT, 4)}${B.sec && B.sec.ws ? ' (design plates, less the sacrificial thickness of uncoated weathering steel: see §Section properties)' : ''}`],   // UWS
       ['Unbraced length $L_{b}$, $C_{b}$', `${f(r.Lb, 2)} ft${s ? ` (${f(s.xa, 2)} to ${f(s.xb, 2)} ft)` : ''}, $C_{b}$ = ${f(r.Cb, 3)}${lt && isFinite(lt.Lp) ? `; $L_{p}$ = ${f(lt.Lp / 12, 2)} ft, $L_{r}$ = ${f(lt.Lr / 12, 2)} ft` : ''}`],
       ['Stiffener panel $d_{o}$', sh && +sh.do > 0 ? `${f(+sh.do, 2)} in (Shear & stiffeners section, x = ${f(sh.x, 2)} ft)` : sh ? 'unstiffened web' : '—']]);
   }
@@ -1150,7 +1169,8 @@
       const g0 = X.gov.length, h0 = new Set(X.have.keys());
       let s; try { s = BUILD[k](B, X); } catch (e) { s = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; }
       if (want) { if (BOM_ANCH[k]) s.subs.forEach(q => { const a = BOM_ANCH[k][q.id]; if (a && !q.key) { q.key = a; X.anch.add(a); } });   // BOM2: "§n.m" anchors of the subsections the bill of materials takes its sizes from
-        { const fg = opt.figures ? figSub(k, opt.figures[k]) : null; if (fg) s.subs.push(fg); }   // RPX: the tab's own graphics, last in the section
+        { const fg = opt.figures ? figSub(k, opt.figures[k]) : null; if (fg) { if (k === 'an' && s.incl) fg.items.splice(1, 0, s.incl); s.subs.push(fg); } }   // RPX: the tab's own graphics, last in the section; INCL: the Analysis graphic's "Includes:" line
+        delete s.incl;
         built.push(k); secs.push({ id: k, ...s }); X.made.add(k); return; }
       // not chosen: its summary rows stay, without a link (their work is not in this report); later sections do not link into it
       X.gov.slice(g0).forEach(q => { q.key = null; q.loc += ' (section not included)'; });

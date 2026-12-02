@@ -63,6 +63,10 @@
   add('mat', 'Reinforcing steel', 'layout', [{ k: 'base.cont.fy', l: 'Deck bar yield strength f<sub>y</sub> over the pier', w: CONT }]);
   add('mat', 'Reinforcing steel', 'gird', [['splitAv', 'Splitting steel: area per leg'], ['splitN', 'Splitting steel: number of legs within h/4'], ['confBar', 'Confinement bar size (No.)'],
     ['confS', 'Confinement bar spacing'], ['confN', 'Confinement bars from the end']].map(([k, l]) => ({ k: 'base.opt.' + k, l, b: 'Often a standard detail, but end zones vary with the girder.' })));
+  add('own', 'Owner geometry warnings', 'xsec', [   // OGW (2026-11-30, engineer): the settings of the owner geometry warnings (shared/owner-geometry.js)
+    { k: 'xs.dl.curbW', l: 'Sidewalk curb width (owner width checks)', w: DIST, b: 'Also on the Cross-section tab with the sidewalks.' },
+    { k: 'xs.dl.curbH', l: 'Approach curb reveal (CTDOT curb check)', w: DIST, b: 'Also on the Cross-section tab with the sidewalks.' },
+    { k: 'xs.dl.ctState', l: 'State-maintained highway, 2 or more lanes (CTDOT 28 ft roadway)', w: 'when the owner is CTDOT, ' + DIST, b: 'Describes this bridge; also on the Cross-section tab (Owner geometry warnings card).' }]);
   add('sdl', 'Unit weights and loads', 'xsec', [
     { k: 'xs.dl.barL.bGam', l: 'Left deck edge: barrier unit weight γ', w: 'with the left barrier weight from its geometry' },
     { k: 'xs.dl.barR.bGam', l: 'Right deck edge: barrier unit weight γ', w: 'with the right barrier weight from its geometry' },
@@ -71,6 +75,8 @@
     { k: 'base.tsSeparate', l: 'Separate deck thickness for the dead load', b: 'Depends on the deck of this bridge.' }]);
   add('sdl', 'Sharing dead load between girders', 'xsec', [{ k: 'xs.dl.mode', l: 'DC2 and DW per girder' }, { k: 'xs.dl.method', l: 'Distribution method', w: DIST }]);
   add('lldf', 'Distribution factors', 'xsec', [{ k: 'xs.lldf.skewV', l: 'Shear skew correction' }, { k: 'xs.lldf.extMin', l: 'Exterior not less than interior' }]);
+  // RSW (2026-12-01): the mountable sidewalk curb height of owner RIDOT (the Steel Bridge app's xs.sidewalks.mountH), drawn on the Cross-section tab
+  add('lldf', 'Mountable sidewalk (RIDOT two live-load cases)', 'xsec', [{ k: 'xs.dl.mountH', l: 'Mountable sidewalk curb height (RIDOT; blank = 8 in)', w: 'when the owner is RIDOT and DC2 / DW are distributed' }]);
   add('lldf', 'Distribution factors', 'loads', [
     { k: 'base.loads.llAuto', l: 'Live load moment and shear', b: 'Usually computed, but a bridge with demands from the owner needs them entered.' },
     { k: 'base.loads.dfAuto', l: 'Distribution factors', w: 'with the live load computed', b: 'Usually computed, but a bridge with factors from the owner needs them entered.' }]);
