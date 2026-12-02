@@ -160,12 +160,12 @@
     return yy;
   }
   /* LDRA (2026-12-02, engineer: "none of those leaders have arrows at the end"): arrow(D, l, tip, from, o) draws a filled arrowhead (a
-     SOLID triangle) at tip, pointing along the leader from `from` toward tip: 0.6 hh long, 0.25 hh wide each side of the leader (hh = o.h,
+     SOLID triangle) at tip, pointing along the leader from `from` toward tip: 0.75 hh long, 0.3 hh wide each side of the leader (hh = o.h,
      default D.h, the drawing's text height, so it plots the same size at every scale); never longer than the leader itself; opaque in the
      preview. The dimensions of every Steel Bridge drawing get the same arrowheads (SharedDxf drawing({ dimArrows: true })). Display only. */
   function arrow(D, l, tip, from, o) {
     const hh = (o && o.h) || D.h, dx = tip[0] - from[0], dy = tip[1] - from[1], L = Math.hypot(dx, dy); if (!(L > 1e-9)) return;
-    const len = Math.min(0.6 * hh, L), w = 0.25 * hh * len / (0.6 * hh), ux = dx / L, uy = dy / L, bx = tip[0] - ux * len, by = tip[1] - uy * len;
+    const len = Math.min(0.75 * hh, L), w = 0.3 * hh * len / (0.75 * hh), ux = dx / L, uy = dy / L, bx = tip[0] - ux * len, by = tip[1] - uy * len;
     D.solid(l, [[tip[0], tip[1]], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]], { opaque: true });
   }
   function tag(D, l, x, y, t, note, dx, dy) {

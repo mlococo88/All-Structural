@@ -1,9 +1,9 @@
 // LDRA (2026-12-02, engineer: "none of those leaders have arrows at the end ... add arrows to each of those"; then: the dimensions with arrows
 // too, filled arrows instead of the 45° ticks). apps/steel-bridge: every callout / label leader of the DXF sheets and tab graphics ends at the
-// part in a filled arrowhead (SBDDrawings.arrow: an opaque SOLID triangle 0.6 h long, 0.25 h each side), and every dimension of the Steel
+// part in a filled arrowhead (SBDDrawings.arrow: an opaque SOLID triangle 0.75 h long, 0.3 h each side), and every dimension of the Steel
 // Bridge drawings has filled arrowheads (SharedDxf drawing({ dimArrows: true })). Display only. Checks, built-in project (with a field splice), paper D and B:
 //  1. each arrowhead (an opaque 3-corner SOLID) sits at the end of a leader line: its tip on the line's end, pointing along the line, its size
-//     0.6 h x 0.5 h (h: the text height of its view, at most the leader's length); the tip is at the part (not at a text; not checked on the
+//     0.75 h x 0.6 h (h: the text height of its view, at most the leader's length); the tip is at the part (not at a text; not checked on the
 //     standard details sheet, whose weld symbol legend points at no part), the other end of its leader chain (the lines joined end to end)
 //     reaches the callout's text or tag circle;
 //  2. every line of the annotation and dimension layers is part of such an arrowed leader chain, except the dimension lines carried past a
@@ -12,7 +12,7 @@
 //  3. no arrowhead overlaps a text (text boxes of tests/engine/overlap.mjs), other than a label that already lies over the part the leader points
 //     at (the tip inside it) or that the leader line itself already crosses (the layout is unchanged; both listed in the summary);
 //  4. every dimension carries the arrow flag: its geometry (SharedDxf.dimGeo) has two opaque SOLID arrowheads, tips at the ends of the
-//     dimension line, no ticks; the sheet's DXF dimension styles have DIMTSZ (142) 0 and DIMASZ (41) 0.6 x the text height / scale; the
+//     dimension line, no ticks; the sheet's DXF dimension styles have DIMTSZ (142) 0 and DIMASZ (41) 0.75 x the text height / scale; the
 //     extents are those of the ticks (bbox unchanged);
 //  5. off (any other tool: SharedDxf.drawing() without dimArrows): ticks, DIMASZ 0.07, DIMTSZ 0.07, no arrowheads, as before;
 //  6. tab graphics B (shear, fatigue, cross-frame, welds, rating): every arrowhead at the end of a leader line.
@@ -61,10 +61,10 @@ test('LDRA: every leader of the DXF sheets ends at the part in a filled arrowhea
       arrows.forEach((a, i) => {
         const hh = Math.hypot(a.pts[0][0] - (a.pts[1][0] + a.pts[2][0]) / 2, a.pts[0][1] - (a.pts[1][1] + a.pts[2][1]) / 2), wd = Math.hypot(a.pts[1][0] - a.pts[2][0], a.pts[1][1] - a.pts[2][1]);
         const ln = leaderOf(a, lines, 1e-6 * Math.max(1, hh)); assert.ok(ln, `${w}: arrowhead ${i} at (${a.pts[0].map(v => v.toFixed(2))}) on the end of a leader line`);
-        const L = Math.hypot(ln.pts[1][0] - ln.pts[0][0], ln.pts[1][1] - ln.pts[0][1]), k = hh / 0.6 / DW.TXT;   // the arrowhead is 0.6 h of its view (h = TXT x the view's scale), or the whole leader
-        assert.ok(DW.SCALES.some(q => Math.abs(q - k) < 1e-6 * q) || Math.abs(hh - L) < 1e-9 * Math.max(1, L), `${w}: arrowhead ${i} length ${hh} = 0.6 h at a drawing scale (or the leader ${L})`);
-        assert.ok(Math.abs(wd / hh - 0.5 / 0.6) < 1e-6, `${w}: arrowhead ${i} width / length`);
-        const h = hh / 0.6, ch = chainOf(ln, lines, 1e-6 * Math.max(1, h)); ch.forEach(e => arrowed.add(e));
+        const L = Math.hypot(ln.pts[1][0] - ln.pts[0][0], ln.pts[1][1] - ln.pts[0][1]), k = hh / 0.75 / DW.TXT;   // the arrowhead is 0.75 h of its view (h = TXT x the view's scale), or the whole leader
+        assert.ok(DW.SCALES.some(q => Math.abs(q - k) < 1e-6 * q) || Math.abs(hh - L) < 1e-9 * Math.max(1, L), `${w}: arrowhead ${i} length ${hh} = 0.75 h at a drawing scale (or the leader ${L})`);
+        assert.ok(Math.abs(wd / hh - 0.6 / 0.75) < 1e-6, `${w}: arrowhead ${i} width / length`);
+        const h = hh / 0.75, ch = chainOf(ln, lines, 1e-6 * Math.max(1, h)); ch.forEach(e => arrowed.add(e));
         const far = Math.min(...ch.flatMap(e => e.pts).filter(p => !near(p, a.pts[0], 1e-6 * h)).map(toText));
         assert.ok(far <= 1.5 * h, `${w}: arrowhead ${i}: its leader reaches the text or tag (${far.toFixed(2)} from it, h ${h})`);
         // a tip inside a text box: the part is under a label that was already there (the layout is unchanged: the leader ran into it before too); listed, not failed
@@ -83,7 +83,7 @@ test('LDRA: every leader of the DXF sheets ends at the part in a filled arrowhea
   assert.ok(st.arrows > 50, 'arrowheads checked ' + st.arrows);
 });
 
-test('LDRA: every dimension of the Steel Bridge sheets has filled arrowheads at the ends of its dimension line; DIMTSZ 0, DIMASZ 0.6 h; extents as with ticks', () => {
+test('LDRA: every dimension of the Steel Bridge sheets has filled arrowheads at the ends of its dimension line; DIMTSZ 0, DIMASZ 0.75 h; extents as with ticks', () => {
   const B = SH.build(DW.model(P), null, { paper: 'D', date: '2026-12-02' }), dims = B.D.E.filter(e => e.t === 'DIM');
   assert.ok(dims.length > 50, 'dimensions ' + dims.length);
   dims.forEach((d, i) => { assert.equal(d.ar, 1, `dimension ${i} "${d.s}": arrows on`); assert.ok(/^SDA/.test(d.ds), `dimension ${i}: style ${d.ds}`);
@@ -91,7 +91,7 @@ test('LDRA: every dimension of the Steel Bridge sheets has filled arrowheads at 
     assert.equal(sol.length, 2, `dimension ${i}: two arrowheads`); assert.ok(sol.every(q => q.op === 1 && q.pts.length === 3));
     assert.ok(near(sol[0].pts[0], d.pts[2], 1e-9) && near(sol[1].pts[0], d.pts[3], 1e-9), `dimension ${i}: tips at the ends of the dimension line`);
     sol.forEach(q => { const bm = [(q.pts[1][0] + q.pts[2][0]) / 2, (q.pts[1][1] + q.pts[2][1]) / 2], len = Math.hypot(bm[0] - q.pts[0][0], bm[1] - q.pts[0][1]);
-      assert.ok(Math.abs(len - Math.min(0.6 * d.hh, L / 2)) < 1e-9 * Math.max(1, d.hh), `dimension ${i}: arrowhead length`);
+      assert.ok(Math.abs(len - Math.min(0.75 * d.hh, L / 2)) < 1e-9 * Math.max(1, d.hh), `dimension ${i}: arrowhead length`);
       const t = ((bm[0] - d.pts[2][0]) * (d.pts[3][0] - d.pts[2][0]) + (bm[1] - d.pts[2][1]) * (d.pts[3][1] - d.pts[2][1])) / (L * L); assert.ok(t > -1e-9 && t < 1 + 1e-9, `dimension ${i}: arrowheads inside`); });
     assert.equal(Q.g.filter(q => q.t === 'LINE').length, Q.g.filter(q => q.t === 'LINE').length); assert.ok(Q.x && Q.x.length === 4, `dimension ${i}: the ticks' extent kept`);
     // the same dimension without the flag: ticks, the same extent
@@ -103,7 +103,7 @@ test('LDRA: every dimension of the Steel Bridge sheets has filled arrowheads at 
   const lines = txt.split('\r\n'), styles = []; for (let i = 0; i < lines.length - 1; i++) if (lines[i].trim() === '0' && lines[i + 1] === 'DIMSTYLE') { const o = {}; for (let j = i + 2; j < lines.length - 1 && lines[j].trim() !== '0'; j += 2) o[lines[j].trim()] = lines[j + 1]; styles.push(o); }
   const used = new Set(dims.map(d => d.ds)); assert.ok(used.size >= 1 && ds !== null);
   [...used].forEach(nm => { const o = styles.find(q => q['2'] === nm); assert.ok(o, `style ${nm} written`); const q = B.D.ds[nm];
-    assert.equal(+o['142'], 0, `${nm}: DIMTSZ 0 (arrowheads)`); assert.ok(Math.abs(+o['41'] - 0.6 * q.t) < 1e-6, `${nm}: DIMASZ ${o['41']} = 0.6 x ${q.t}`); assert.equal(+o['40'], q.k, `${nm}: DIMSCALE`); st.styles++; });
+    assert.equal(+o['142'], 0, `${nm}: DIMTSZ 0 (arrowheads)`); assert.ok(Math.abs(+o['41'] - 0.75 * q.t) < 1e-6, `${nm}: DIMASZ ${o['41']} = 0.75 x ${q.t}`); assert.equal(+o['40'], q.k, `${nm}: DIMSCALE`); st.styles++; });
   // the dimension blocks hold the arrowheads (SOLID) and no ticks
   assert.ok(/\r\n *0\r\nSOLID\r\n *8\r\n0\r\n/.test(txt), 'arrowheads in the dimension blocks (layer 0)');
 });

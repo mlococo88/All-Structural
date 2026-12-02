@@ -58,8 +58,8 @@
      drawing({ prefix, fmt, close })  fmt: the measured-value format (default fmtFtIn); close (DIM16): chainH / chainV write each run as
                              runText (the total and a 0.7 h note on the side away from the text where the shown dimensions do not add
                              up); chainH(l, xs, y, yref, o) / chainV(..., o): o.name(a, b, n) the note's name of a run's total (default TOTAL)
-     drawing({ dimArrows: true })  (LDRA, 2026-12-02; opt-in, default off) every dimension with filled arrowheads (0.6 h long, 0.25 h
-                             each side, opaque in the preview) in place of the 45° ticks: DIMSTYLE SDA<k> with DIMASZ 0.6 h/k and DIMTSZ 0, and the
+     drawing({ dimArrows: true })  (LDRA, 2026-12-02; opt-in, default off) every dimension with filled arrowheads (0.75 h long, 0.3 h
+                             each side, opaque in the preview) in place of the 45° ticks: DIMSTYLE SDA<k> with DIMASZ 0.75 h/k and DIMTSZ 0, and the
                              arrowheads (SOLID) in the dimension's block; the extents (bbox, $EXTMIN/$EXTMAX) as with the ticks. Steel Bridge only.
      SharedDxf.parse(text)   -> { pairs, sections, tables, blocks, entities } (tests; any DXF this writer makes)
      SharedDxf.validate(text) -> { ok, errors, counts, layers }: structure checks (SECTION/ENDSEC pairs, HEADER $ACADVER, ENTITIES,
@@ -120,11 +120,11 @@
     ext(p1, d1); ext(p2, d2); g.push({ t: 'LINE', pts: [d1.slice(), d2.slice()] });
     const tk = 0.07 * k, ticks = [d1, d2].map(d => ({ t: 'LINE', pts: [[d[0] - (u[0] + nv[0]) * tk, d[1] - (u[1] + nv[1]) * tk], [d[0] + (u[0] + nv[0]) * tk, d[1] + (u[1] + nv[1]) * tk]] }));
     /* LDRA (2026-12-02, opt-in drawing({ dimArrows: true }), e.ar): filled arrowheads (opaque SOLID triangles) at both ends of the dimension
-       line, inside, pointing outward to the extension lines: 0.6 hh long (at most half the dimension line), 0.25 hh wide each side, as the
+       line, inside, pointing outward to the extension lines: 0.75 hh long (at most half the dimension line), 0.3 hh wide each side, as the
        Steel Bridge leader arrowheads; in place of the ticks. The ticks' points are still returned as x (extent only), so bbox, $EXTMIN/$EXTMAX
        and every layout that measures a drawing are unchanged. Without e.ar: the ticks, as before. */
     let x = null;
-    if (e.ar) { const L = Math.hypot(d2[0] - d1[0], d2[1] - d1[1]), len = Math.min(0.6 * e.hh, L / 2), w = 0.25 * e.hh * len / (0.6 * e.hh), dv = L > 1e-9 ? [(d2[0] - d1[0]) / L, (d2[1] - d1[1]) / L] : u;
+    if (e.ar) { const L = Math.hypot(d2[0] - d1[0], d2[1] - d1[1]), len = Math.min(0.75 * e.hh, L / 2), w = 0.3 * e.hh * len / (0.75 * e.hh), dv = L > 1e-9 ? [(d2[0] - d1[0]) / L, (d2[1] - d1[1]) / L] : u;
       [[d1, 1], [d2, -1]].forEach(([d, s]) => { const b = [d[0] + s * dv[0] * len, d[1] + s * dv[1] * len]; g.push({ t: 'SOLID', op: 1, pts: [[d[0], d[1]], [b[0] - dv[1] * w, b[1] + dv[0] * w], [b[0] + dv[1] * w, b[1] - dv[0] * w]] }); });
       x = ticks.flatMap(q => q.pts); }
     else g.push(...ticks);
@@ -141,7 +141,7 @@
     D.layer = (n, color, lt) => { const nm = (D.px + n).toUpperCase(); if (!D.L[nm]) D.L[nm] = { color: color == null ? 7 : color, lt: lt || 'CONTINUOUS' }; return nm; };
     D.ltype = base => { const b = String(base || 'CONTINUOUS').toUpperCase(); if (!BASE_LT[b] || b === 'CONTINUOUS') return 'CONTINUOUS';
       const nm = `${b}_${num(D.k).replace('.', 'P')}`; if (!D.lt[nm]) D.lt[nm] = BASE_LT[b].map(v => v * D.k * 0.4); return nm; };
-    const dstyle = () => { const nm = `SD${D.dimArrows ? 'A' : ''}${num(D.k).replace('.', 'P')}`; if (!D.ds[nm]) D.ds[nm] = D.dimArrows ? { k: D.k, t: D.h / D.k, a: 0.6 * D.h / D.k } : { k: D.k, t: D.h / D.k }; return nm; };
+    const dstyle = () => { const nm = `SD${D.dimArrows ? 'A' : ''}${num(D.k).replace('.', 'P')}`; if (!D.ds[nm]) D.ds[nm] = D.dimArrows ? { k: D.k, t: D.h / D.k, a: 0.75 * D.h / D.k } : { k: D.k, t: D.h / D.k }; return nm; };
     D.mark = () => D.E.length;
     D.line = (l, x1, y1, x2, y2, lt) => { D.E.push({ t: 'LINE', l, lt, pts: [[x1, y1], [x2, y2]] }); };
     D.pline = (l, pts, closed, lt) => { D.E.push({ t: 'PL', l, lt, closed: !!closed, pts: pts.map(p => [p[0], p[1]]) }); };
