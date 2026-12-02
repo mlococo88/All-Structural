@@ -826,6 +826,16 @@
     const dfNote = DF ? note(`Note (informational, not in the verdict): ${DF.flagged ? 'below optional AASHTO depth guidance' : 'meets the optional AASHTO depth guidance'} (Art. 2.5.2.6.3, Table 2.5.2.6.3-1; optional criteria, e.g. clearance-limited structures may be shallower) [[dg.${DF.comp ? 'O' : 'I'}]].`) : null;
     const dfSub = DF ? sub('depth', 'Span-to-depth guidance (informational; Art. 2.5.2.6.3, optional criteria)', [note(DF.text.replace(/≤/g, '$\\le$').replace(/ > /g, ' $>$ ')),
       note('Optional criteria: they apply where the owner invokes span-to-depth controls (2.5.2.6.3); a structure may be shallower, e.g. where clearance limits the depth. Shown for information: not a check, not counted in any ratio, status or verdict.'), steps('', DF.steps)]) : null;
+    // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js through engine/ownergeo.js): warnings only, not in any ratio, status or verdict
+    let OG = null; try { OG = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(B.P) : null; } catch (e) { OG = null; }
+    const ogTxt = q => `${q.level === 'warning' ? 'Warning' : 'Advisory'}: ${q.text}${q.step ? ` [[${q.step}]]` : ''}`;
+    const ogNote = OG && OG.items.length ? note(`Owner geometry warnings (${OG.edition}; not in the verdict): ${OG.items.map(ogTxt).join(' ')}`, !!OG.warns.length) : null;
+    const ogSub = OG ? sub('og', `Owner geometry warnings (${OG.edition}; warnings only)`, [
+      note(OG.items.length ? OG.items.map(ogTxt).join(' ') : 'No owner geometry warning.', !!OG.warns.length),
+      ...OG.notes.map(t => note(t)),
+      tbl(['Article', 'Rule (paraphrase)'], window.SharedOwnerGeometry.rules(OG.owner).map(r => [window.SharedOwnerGeometry.cite(r), r.text + window.SharedOwnerGeometry.ruleNote(r)])),
+      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status or verdict. The fascia girder depth d = D + t_ft + t_fb of the plate girder on the edge line (its shallowest segment). Entered and shown on the Cross-section input tab (card "Owner geometry warnings").'),
+      steps('', OG.steps)]) : null;
     return { title: 'Summary of governing ratios', subs: [{ key: 'sum.gov', ...sub('gov', `${gLn(B)}: governing demand / capacity of each check group`, [ 
       apNote,
       note(`Each ratio links to the step that works it. Ratio = demand / capacity (OK ≤ 1.0); rating factors RF (OK ≥ 1.0). Demands: ${B.src === 'file' ? `the hand-off file ${B.plName || ''} for flexure, shear, fatigue, constructibility and rating; this project for the rest` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)}; this project's analysis for the rest` : "this project's analysis"}. ${ED}.`),
@@ -835,7 +845,8 @@
       tbl(['Module', 'Check', 'Location', 'Ratio / RF', 'Status'], rows, { wide: true }),
       ...X.warn.map(w => note(w, true)),
       dfNote,
-      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub].filter(Boolean) };
+      ogNote,
+      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub, ogSub].filter(Boolean) };
   }
   /* linesSub(B, X) (SBGL, 2026-11-25, engineer's request; display only; the Prestressed Bridge app's RG table): the report works the girder
      type on its governing line (X.lines from ui/report.js: the line with the highest controlling demand / capacity ratio of the type's

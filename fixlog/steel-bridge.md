@@ -12628,6 +12628,44 @@ Basis: engineer decision 2026-11-30 (option A, PR #1755 SBPR): an unassigned gir
 - **Governing provision:** none (test only). **Saved data (§5):** none.
 - **How verified:** each of the three smokes run 3 times on the branch in the container: all passed every time; CI on the PR.
 - **Open items:** none.
+## 2026-11-30 — PR: claude/owner-geometry-warn (OGW) — owner geometry WARNINGS (shared/owner-geometry.js), display only
+### Where / Before / After
+- New `engine/ownergeo.js` (window.SBDOwnerGeo): this project's geometry G for the shared rules (`geometry(P)`, `check(P)`). The fascia girder:
+  `SBDAnalysis.plateOfLine(P, j, nb)` on lines 0 and N_b − 1, its shallowest segment, d = D + t_ft + t_fb (Decision pending engineer review:
+  the depth of Auto design's `ohLimit` / `ohCands`, `(L.D + Math.min(...segs.map(z => z.topT + z.botT))) / 12`). Roadway: SBDLoads (fromModel +
+  compute), c = max(f, w_sw) each side, N_L = the loads module's `geo.NL`.
+- `index.html`: after `'engine/analysis.js',` the lines `'../../shared/owner-geometry.js',` and `'engine/ownergeo.js',`; the Cross-section pane
+  `+ xsp.edges + xsp.sidewalks,` → `+ xsp.edges + xsp.sidewalks + xsp.geom,`.
+- `ui/loads.js` `parts()`: after `${opt('xs.sidewalks.mountH', 'Mountable sidewalk curb height (RIDOT)', …)}` (#1730; before it, after the pedestrian load) the two inputs
+  `${opt('xs.sidewalks.curbW', 'Sidewalk curb width (owner width checks)', 'in', 'blank = 6 in')}${opt('xs.sidewalks.curbH', 'Approach curb reveal (CTDOT curb check)', 'in', 'blank = 6 in')}`;
+  `geom: geoCard(P, h),` and the new `geoCard(P, h)` (the card "Owner geometry warnings": the warnings and advisories, each linked to its
+  worked step, the notes, the steps; CTDOT: the select `xs.ctState`).
+- `ui/summary.js`: before `<p><b>Owner rules</b>` the paragraph `#sum-ogw` (the items, apart from the verdict, link to the Cross-section tab).
+- `report/builders.js` `summary()`: `ogNote` in the governing sub (after `dfNote,`) and the sub `ogSub` ("Owner geometry warnings": items with
+  [[step]] links, notes, the rule table, the steps) after `dfSub`. `exec()` (the verdict) is not changed.
+- `ui/settings.js`: group own, card "Owner geometry warnings" (tab xsec): `xs.sidewalks.curbW`, `xs.sidewalks.curbH`, `xs.ctState` (borderline:
+  also on the Cross-section tab).
+- `engine/model.js` `validate()`: after `nn(x.sip, …); nn(x.allow, …);` input errors for curbW (≥ 0 or blank), curbH (> 0 or blank), ctState
+  ('yes' | 'no'); the schema comment lists the three optional fields (absent = 6 in, 6 in, yes: CLAUDE.md §5, no migration, old files unchanged).
+- `engine/owners.js`: the `where` text of RIDOT deck.oh, deck.oh06, CTDOT deck.oh, deck.min, deck.haunch, spacing, MassDOT sd.ratio, xf.skew40,
+  xf.skew50, sw.ext: before "Preliminary sizing: check G6" (etc., the old app); after "Live warning (OGW 2026-11-30): shared/owner-geometry.js
+  through engine/ownergeo.js; Cross-section tab, card "Owner geometry warnings", the Summary tab's warnings and the Report's Summary section".
+  CTDOT `id: 'deck.haunch'` → `id: 'deck.hmin'` (the same name as the haunch input path deck.haunch; rule ids are not saved data, no code read
+  it by id). CTDOT spacing `sec: 'V2 C2.5.4.1'` → `sec: 'V2 2.5.4.1 (four lines), C2.5.4.1 (9 ft, commentary)'` (the four-line rule is the
+  article, the 9 ft the commentary). No value changed.
+### Governing provisions
+RIDOT BDM (April 2026) 9.4.1.4, 2.2.1.7; CTDOT BRSDM Release 1 (2024) V2 9.7.1.5, 9.7.1.1, 9.7.1.1.1CT, 2.5.4.1, C2.5.4.1, 5.12.2.3.1, 2.5.2.6.3,
+2.3.3.3, 13.11.2; MassDOT Bridge Manual Part I 2.3.4.1, 2.3.6.2, 2.3.6.4, 3.6.1.3, 3.5.2.1, 2.3.3.4, 3.5.3.11, Part II Dwg. 7.2.1, 7.2.2, 7.3.6,
+12.0.2 (fixlog/shared-owner-geometry.md).
+### Check case (the built-in project, owner RIDOT)
+Before: no warning. After: "Left overhang to fascia girder depth o/d = 3.25/5.16 = 0.63 is over 0.6 (RIDOT BDM 9.4.1.4): State Bridge Engineer
+approval and a detailed torsional analysis are needed." (and Right); "Shoulder width (W_cc − N_L × 12 ft)/2 = (41.50 − 3 × 12)/2 = 2.75 ft is less
+than the RIDOT minimum 4 ft (5 ft preferred for a bicycle lane) (RIDOT BDM 2.2.1.7). Derived from 3 design lanes of 12 ft, which may differ from
+the actual striping." d = 60 + 0.75 + 1.125 = 61.875 in = 5.156 ft; o_lim = min(5.156, 9.5/2, 4) = 4 ft ≥ 3.25 ft (no overhang warning).
+No computed result or verdict changes (Summary cells and verdict of the built-in, new and 20 recorded projects hashed, main vs branch).
+### How verified
+`node tests/engine/run.mjs sb-owner-geo owner-geometry loads`, the gated run, smoke `tests/smoke/steel-bridge-owner-geo.mjs`.
+
 
 ## 2026-12-02 — PR: UWS — Uncoated weathering steel: the sacrificial thickness taken off the plates in every check (owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2)   [CALCULATION CHANGE: RIDOT projects with the setting on]
 Basis: engineer request 2026-12-02 (port of the old app's GirderDetail / Preliminary sizing input OWN26 / GD59, docs/steel-bridge-comparison.md C-31, with a new default). **Default changed from the 2026-10-15 decision (GD59 "default off"):** new projects use 'auto' = on when the owner is RIDOT and any girder plate is a weathering grade; projects saved before have no field and read 'no' (results unchanged). The owner row `ws.sac` (engine/owners.js) is unchanged: 1/16 in top flange, web and stiffeners, 1/8 in bottom flange.

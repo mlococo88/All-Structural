@@ -169,3 +169,8 @@ Loaded by: see `shared/README.md`. Tests: `node tests/engine/run.mjs list-input`
 - **Checked:** raw readouts A (base 6a11c8e3) vs B (--out), both cases: the only differences are those label strings in `.inputs.*`; the saved project (`stored`), the saved text, the Section properties, Loads & LLDF and Analysis output text are identical. No result, input value or saved-data field differs.
 - **Change (`TOOLS.sbridge.read`, anchor `return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')`):** after it, `.replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')` (that label only; absent at BASE). `base` and `BASE` unchanged.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default aa14529a0d16 / aa14529a0d16, custom 280b832d016d / 280b832d016d, saved text equal, 0 console errors.
+## 2026-12-01 — PR #1758 (claude/owner-geometry-warn) — RLI5: sbridge part, two new input labels taken out of the input-panel readout (tests only)
+`tests/smoke/list-input.mjs` TOOLS.sbridge `read()`: the input-panel text drops the two labels "Sidewalk curb width (owner width checks)" and
+"Approach curb reveal (CTDOT curb check)" (the owner geometry settings xs.sidewalks.curbW / curbH, OGW). Checked with `--a origin/main --out`:
+the only differences of both cases were those two labels on the layout, xsec, loads, fs and spl input panels; the saved project, the saved
+text, the Section properties, Loads and Analysis text identical (the new fields are written only when entered). Coordinator's OK 2026-12-01.

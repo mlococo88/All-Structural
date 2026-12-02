@@ -63,6 +63,10 @@
   add('mat', 'Reinforcing steel', 'layout', [{ k: 'base.cont.fy', l: 'Deck bar yield strength f<sub>y</sub> over the pier', w: CONT }]);
   add('mat', 'Reinforcing steel', 'gird', [['splitAv', 'Splitting steel: area per leg'], ['splitN', 'Splitting steel: number of legs within h/4'], ['confBar', 'Confinement bar size (No.)'],
     ['confS', 'Confinement bar spacing'], ['confN', 'Confinement bars from the end']].map(([k, l]) => ({ k: 'base.opt.' + k, l, b: 'Often a standard detail, but end zones vary with the girder.' })));
+  add('own', 'Owner geometry warnings', 'xsec', [   // OGW (2026-11-30, engineer): the settings of the owner geometry warnings (shared/owner-geometry.js)
+    { k: 'xs.dl.curbW', l: 'Sidewalk curb width (owner width checks)', w: DIST, b: 'Also on the Cross-section tab with the sidewalks.' },
+    { k: 'xs.dl.curbH', l: 'Approach curb reveal (CTDOT curb check)', w: DIST, b: 'Also on the Cross-section tab with the sidewalks.' },
+    { k: 'xs.dl.ctState', l: 'State-maintained highway, 2 or more lanes (CTDOT 28 ft roadway)', w: 'when the owner is CTDOT, ' + DIST, b: 'Describes this bridge; also on the Cross-section tab (Owner geometry warnings card).' }]);
   add('sdl', 'Unit weights and loads', 'xsec', [
     { k: 'xs.dl.barL.bGam', l: 'Left deck edge: barrier unit weight γ', w: 'with the left barrier weight from its geometry' },
     { k: 'xs.dl.barR.bGam', l: 'Right deck edge: barrier unit weight γ', w: 'with the right barrier weight from its geometry' },
