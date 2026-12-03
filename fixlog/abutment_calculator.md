@@ -17607,3 +17607,37 @@ Engineer decision 2026-11-10 (geometry). AASHTO LRFD 10th Ed. (2024): 5.6.5 / Fi
   - The abutment smoke tests (`abutment-seis-loc` alone), `abutment-subloads-exchange`, `abutment-subloads-pull`, `abutment-pile-group-parity`, `project-library --tool abutment`, `check-syntax`.
 - **Other copies:** none. SubLoads is unchanged.
 
+
+## 2026-12-03 — commit to main: abutment-ce-fr (ABCF) — centrifugal force CE (3.6.3) and bearing friction FR (3.13) added as abutment loads; SubLoads import of CE and FR; pending log brought up to date
+- **Request:** engineer, 2026-12-03 ("you pick … otherwise I'll leave it to you to update the app"): pending-log cleanup and the CE / FR loads, which SubLoads already computes and sends.
+- **Where (all in `abutment_calculator.html`):**
+  - `LOAD_TYPES` + `LT_LABEL`, `RX_CELLS` (CE: P, Vx, Vy; FR: Vx, Vy), `RXG_LT`, both example states (`CE:{}`, `FR:{}`): two new rows in panel I-5 and in its table view (columns 13–17), with a note on entry, signs and factors.
+  - `computeAll`: groups `CE` (class LL) and `FR` (class FR), built from this abutment's own reactions (no share) only when a value is non-zero; integral abutments: not applied, with a warning. CE horizontal with no couple P: REVIEW warning.
+  - `comboEffects`: CE takes γ_LL and the owner multiplier m (as BR); FR takes 1.00 (η in permanent-load permutations; 0 when the superstructure is off, construction stage). FR reverses with BR / TU in the reversed permutation (`permutations` adds the reversal when FR is horizontal). Labels: "(LL,BR,CE,LS)" and "+ 1.00·FR".
+  - Stem (`HgirdPerFt`, `HgirdSvc`), Tab 4 V/M (`buildVM`, `vmGamma`, `vmSelGroups`), Tables tab (`TBL_LOADS`), 3D per-bearing loads, report girder table: CE and FR added where BR / TU are.
+  - New Tab 1 §1.6b `ceFrHTML` "Centrifugal Force (CE) and Bearing Friction (FR) [AASHTO 3.6.3, 3.13]".
+  - Input ID: `rx.CE` / `rx.FR` left out while all zero (saved projects keep their ID).
+  - SubLoads import: groups "CE: centrifugal force" and "FR: bearing friction" (ticked by default), `plan`, `unused`, `diffs` ("Height of BR and CE"); HANDOFF.md §4.5.
+- **Before / after:** before, CE and FR had no input and were never applied (a curved bridge or sliding bearings had to be folded into BR / TU by hand). After, per AASHTO Table 3.4.1-1: CE in the LL/IM/CE/BR/PL/LS column (Strength I 1.75, Strength III 0, Strength V 1.35, Service I 1.00, Extreme Event I γ_EQ), FR in the WA/FR column (1.00 in every limit state).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table 3.4.1-1; 3.6.3 (CE, applied 6 ft above the deck: the couple comes as P with the reactions); 3.13 (FR). No owner manual (MassDOT, CTDOT, RIDOT) has a CE or FR rule; RIDOT's m is applied to CE by analogy with BR (ENGINEER_CHECKS).
+- **Check case:** `benchState` (6 girders at ±4, ±12, ±20 ft, x_brg 5.25 ft, z_seat 17 ft, L_ab 44 ft, h_stem 14 ft, B 13 ft), plus CE V_y = 1.0 kip and FR V_x = 0.8 kip on every girder, CE P = +0.5 on G1 and −0.5 on G6.
+
+  | Result | Before | After |
+  |---|---|---|
+  | CE group H_y, M_t | — | 6.0 kip; −20 + 6 × 17 = 82 kip-ft |
+  | FR group H_x, M_h | — | 4.8 kip; 4.8 × 17 = 81.6 kip-ft |
+  | Eccentricity e (Strength I) | 3.0656 ft | 3.1148 ft (Δ = 81.6 / 1657.83 = 0.0492) |
+  | Eccentricity D/C | 0.7074 | 0.7188 |
+  | Bearing D/C | 0.9334 | 0.9412 |
+  | Sliding D/C | 1.1528 | 1.1528 (governed by the construction stage, FR off) |
+  | Stem M_u at the base | 112.062 kip-ft/ft | 113.589 kip-ft/ft (Δ = 4.8 / 44 × 14 = 1.527) |
+  | Stem service H per ft (crack control) | 0.6136 | 0.7227 kip/ft |
+
+  - Bearing label: "1.25·DC + 1.50·DW + 1.00·EV + 1.50·EH + 1.75·(LL,BR,CE,LS) + 1.00·FR + 1.00·TU/CR/SH".
+  - Superposition check (sum of factored groups = combination) holds.
+  - Integral abutment with the same CE / FR: no change, warning shown.
+- **Values that change (saved projects):** none. A saved project has no CE / FR rows; old and new engines give identical results, warnings and Input IDs on 13 variants (bench, seeded default, piles, semi-integral, integral, RIDOT, MassDOT, seismic, computed BR/TU, approach slab, wingwalls, water, fixed distribution); an old save opened in the new file keeps ID 2903689A-32C5.
+- **Saved data (§5):** additive: `S.rx.CE` and `S.rx.FR` (default zeros, filled by `migrate`). No key renamed.
+- **How verified:** Node vm harness on the page's scripts (old vs new across the 13 variants; the check case; the SubLoads `plan` / `unused` / `diffs` with a payload carrying CE and FR: CE P / Vx / Vy and FR Vx / Vy land per girder, transverse sign applied; the smoke payload, with CE null and FR all zero, imports nothing new). Table view paste / copy checked in the harness at 17 columns. `node tests/check-syntax.mjs` passes. The Playwright smoke tests could not run in this session (no Chromium available); `tests/smoke/abutment-rx-table.mjs` (17 columns) and `tests/smoke/abutment-subloads-exchange.mjs` (row title "Height of BR and CE") were updated for the change and should be run on the next session with a browser.
+- **Other copies:** none. SubLoads unchanged (note in pending/Bridge Substructure Loading.md: site class not sent).
+- **Open items:** PTFE friction coefficient not computed (FR is entered or imported); Strength II, compaction pressure and the rest stay in pending/abutment_calculator.md.
