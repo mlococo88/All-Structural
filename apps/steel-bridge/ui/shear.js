@@ -121,6 +121,18 @@
     return { pl, R };
   }
 
+  /* extOf(P, gi, file): TS8X (2026-12-03): { ext, extWhy } for TS8 (engine/stiffeners.js env.ext): a hand-off file: its girderDetail.position
+     ('exterior' / 'interior'), else null (the row name decides, as GirderDetail); this project's girder type gi: exterior when one of its lines
+     (SBDModel.typeLines) is G1 or G_n (SBDModel.isExtLine) */
+  function extOf(P, gi, file) {
+    const M = window.SBDModel;
+    if (file) { const p = (file.girderDetail || {}).position; return p === 'exterior' || p === 'interior' ? { ext: p === 'exterior', extWhy: `the hand-off file states the girder ${p}` } : null; }
+    if (!M || !M.typeLines || !M.isExtLine) return null;
+    const L = M.typeLines(P, gi), nb = Math.round(+((P.xs || {}).nb)), E = L.filter(j => M.isExtLine(P, j)), nm = j => 'G' + (j + 1);
+    if (!L.length) return null;
+    return { ext: E.length > 0, extWhy: E.length ? `line ${E.map(nm).join(', ')} of this girder type is an exterior line (G1 or G${nb})` : `the lines of this girder type (${L.map(nm).join(', ')}) are interior lines; G1 and G${nb} are exterior` };
+  }
+
   /* ---------- calculation ---------- */
   /* inPan(xs, q): an entered station within the panel q (p..q, ft) */
   const inPan = (xs, q) => xs.some(x => x >= Math.min(q.p, q.q) - 1e-6 && x <= Math.max(q.p, q.q) + 1e-6);
@@ -155,6 +167,9 @@
     // transverse stiffeners: every intermediate stiffener and connection plate of the layout (file), GirderDetail's built-in rows (example)
     let tsRows = gm.dem ? SB.stiffenerRows(bays, gm.zAt, gm.dem, { label: gm.gLab || `G${gm.gNo}` }) : JSON.parse(JSON.stringify(SB.TS_DEFAULT.rows));
     if (C) tsRows = tsRows.filter(r => { const a = pans.find(q => Math.abs(q.q - r.x) <= 0.01), b = pans.find(q => Math.abs(q.p - r.x) <= 0.01); return a && b && inPan(C.xs, a) && inPan(C.xs, b); });   // both panels reached
+    // TS8X (2026-12-03, engineer decision): TS8's exterior (fascia) girder from the girder's lines (G1 or G_n, or any line of the type), not from
+    // the row name; a hand-off file of another bridge: its stated position (girderDetail.position), else the row name as GirderDetail did
+    { const ext = extOf(P, g, pl && !C && pl._schema !== 'sbd2-analysis' ? pl : null); if (ext) Object.assign(env, ext); }
     const TS = tsRows.length ? SB.transverse({ gW: P.materials.steel.web, gS: st.transverse.gS, Fexx: st.transverse.Fexx, gam: { dc: G0.dc, dw: G0.dw, ll: G0.ll, fat: fatI(P) }, types: st.transverse.types, rows: tsRows }, env) : null;
     // bearings: one per support
     let bsRows;

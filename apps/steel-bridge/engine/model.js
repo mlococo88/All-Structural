@@ -648,6 +648,7 @@
     if (c.wcE != null && c.wcE !== '' && !(isNum(c.wcE) && c.wcE > 0)) E('materials.concrete.wcE', 'w_c for E_c must be positive (or blank for w_c).');
     if (p.ownerRules != null) { const o = p.ownerRules || {};
       if (!OWNERS.includes(o.owner)) E('ownerRules.owner', `Owner must be one of ${OWNERS.join(', ')}.`);
+      { const OW = typeof window !== 'undefined' && window.SBDOwners, h = OW && OW.hps ? OW.hps(p) : null; if (h) W(h.path, h.msg); }   // HPSW (2026-12-03): RIDOT BDM 6.2.1, a warning only
       const e = o.eta || {}; ['eD', 'eR', 'eI'].forEach(k => { if (e[k] != null && !(isNum(e[k]) && e[k] > 0)) E(`ownerRules.eta.${k}`, `η factor ${k} must be positive.`); }); }
     if (p.xs != null) { const x = p.xs || {}, xp = 'xs';
       if (!(Number.isInteger(x.nb) && x.nb >= 2)) E(`${xp}.nb`, 'Enter at least two girders (a whole number).');

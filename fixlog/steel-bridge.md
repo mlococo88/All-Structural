@@ -13009,3 +13009,148 @@ Engineer (screenshot of a real project, left barrier 1'-2" x 32" from its geomet
 - **Check case (built-in project, girder G1, g_Δ = 0.510):** span 2 (140 ft), x = 180 ft: (a) 0.510 × 1.3950 = 0.711 in (governs); (b) 0.510 × (0.25(1.3950) + 0.7833) = 0.510 × 1.1320 = 0.577 in; Δ_LL 0.711 in (as before). Span 1: (a) 0.520 in at 49.5 ft (governs), (b) 0.510 × (0.2536 + 0.5399) = 0.405 in at 55.0 ft. Made-up simple span 250 ft (web D = 96 in): (a) 0.510 × 6.5292 = 3.330 in; (b) 0.510 × (1.6323 + 6.8737) = 4.338 in (governs) = Δ_LL.
 - **How verified:** `tests/engine/sb-defl-cases.test.mjs` (new; fails before: no `both`): Δ_LL = the larger case to 1e-12 on every span, (a) = g_Δ × per lane, (b) = g_Δ(tr + ln), the steps' values and the "(governs)" mark; the shared byCase test (moving-load.test.mjs); `tests/smoke/steel-bridge-deflection.mjs` (the LL table unchanged; the new card is outside `#df-ll`).
 - **Saved data:** none (R.lld is not saved). **Other copies:** none. **Open items:** none.
+
+## 2026-12-03 — branch sb-checks (ROLLTW) — rolled shapes: web thickness t_w ≥ 0.25 in (AASHTO LRFD 10th Ed. Art. 6.7.3); the three-plate model accepted   [NEW CHECK for rolled segments; plate girders unchanged]
+
+Engineer decisions (2026-12-03): (a) add the 6.7.3 minimum web thickness of a rolled shape, 0.25 in; (b) the three-plate model of ROLL / ROLL-CAP is accepted as built: D = d − 2t_f, fillets ignored, flanges thinned (ROLL-CAP) so that no property exceeds the AISC table. ROLL-D1 to D9 and ROLL-CAP are now **decided** (no code change for (b); the "pending engineer review" wording is removed from the engine/rolled.js comments and from the two notes of its worked steps).
+
+- **`engine/rolled.js`** new `TW_MIN = 0.25` and `webs(g)` (anchor `/* ROLLTW (2026-12-03, engineer decision)`): `[{ x0, x1, name, tw }]` of the segments of girder type g whose state is 'rolled' (tw = the tabulated web thickness); exported.
+- **`engine/proportions.js items()`** after the GS1 D/t_w item (anchor `step: 'fx.gs1.ok' })); }`), new:
+  ```js
+  { const q = rolledAt(r, prj); if (q) out.push(ck({ id: 'GS1', key: 'twr', title: `Web thickness of a rolled shape (${q.name}), t_w ≥ 0.25 in`, ref: `${ED} Art. 6.7.3`, demand: TWR, capacity: q.tw, unit: 'in', step: 'fx.gs1.twr' })); }
+  ```
+  with `rolledAt(r, prj)` = the entry of `prj.rolled` with x0 ≤ r.x ≤ x1 (none when prj.rolled is absent: hand-off files and other callers get no item, as before). `steps()`: new step `fx.gs1.twr` (t_w ≥ 0.25 in, substituted, OK / NG; note: the tabulated t_w as ordered, 6.7.3 paraphrased). Ratio 0.25 / t_w, in use: it governs a location like any GS item.
+- **`prj.rolled` is set** by the callers of engine/flexure.js that check this project's girders: `ui/flexure.js inputs()` (analysis / custom path: `F.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];`; example path: in the `prj` literal) and `engine/autodesign.js evaluate` (after `d.prj.deck.tdeck = P.deck.tdeck; …`). So the check is on the Flexure tab (Proportions topic, GS1), in the Report's flexure section, in the governing ratio and in Auto design's full check, which is also the pass of the W-shape search ("Find the lightest W shape that passes": a shape with t_w < 0.25 in now fails there).
+- **`index.html`** rolled-shape card note: adds "Web thickness t_w = … in ≥ (or <) 0.25 in, the minimum for the web of a rolled beam (AASHTO LRFD 10th Ed. Art. 6.7.3; Flexure tab, GS1)".
+- **Before / after:** before, no minimum thickness check of a rolled web. After: GS1 'twr', 0.25 / t_w ≤ 1.0. Of the 289 shapes of the AISC v16.0 list, the light shapes with t_w < 0.25 in (e.g. W6X9 0.170, W10X12 0.190, W12X14 0.200, W14X22 0.230 in) now fail.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 6.7.3: structural steel not less than 5/16 in thick, except (among others) the webs of rolled shapes; the web of rolled beams or channels not less than 0.25 in.
+- **Check case (tests/engine/sb-rolled.test.mjs, test "ROLLTW"; the 60 ft hand-check bridge of ROLL):** W12X14, tabulated t_w = 0.200 in: 0.25 / 0.200 = **1.250, NG** at every flexure location (worked step `0.200 < 0.25`, NG); Auto design's full evaluation lists the GS1 failure with r = 1.25. W36X135, t_w = 0.600 in: 0.25 / 0.600 = **0.417, OK**. A plate girder: no such item (the existing test "a project without a shape: the same results, bit for bit" passes). Fails before (no item), passes after.
+- **Saved data (§5):** none (prj.rolled is a run-time field).
+
+
+## 2026-12-03 — branch sb-checks (TS8X) — TS8 owner fascia-stiffener rule: "exterior girder" from the girder type's lines, not the stiffener row name (closes SBRF-O1)   [CALCULATION CHANGE: TS8 items added on exterior girder types]
+
+Engineer decision (2026-12-03): TS8 (RIDOT BDM 6.4 stiffeners on one side of the fascia girder, not exposed to view; MassDOT 3.6.3.2 and CTDOT V2 6.10.11.1.1 alike, owner rule `ts.fascia`, OWN38) decides "exterior" from the girder line's position, not from the row name.
+
+- **`engine/stiffeners.js transverseChecks()` TS8** (anchor `isExt = r =>`). Before:
+  ```js
+  sW = E.ws, isExt = r => /exterior|fascia/i.test(r.name);
+  ```
+  After:
+  ```js
+  sW = E.ws, isExt = r => (E.ext != null ? E.ext : /exterior|fascia/i.test(r.name));
+  ```
+  `env0()`: new fields `ext` (true / false from the caller, else null) and `extWhy` (text). Without `env.ext` (GirderDetail's module inputs: the parity tests) the row name decides, as GirderDetail did. `transverseSteps()` step `own` (TS8): its note adds "Exterior (fascia) girder: yes / no (why)".
+- **`ui/shear.js`** new `extOf(P, gi, file)` (anchor `/* extOf(P, gi, file): TS8X`): this project's girder type gi is exterior when one of its lines (`SBDModel.typeLines`) is G1 or G_n (`SBDModel.isExtLine`); a hand-off file of another bridge: its `girderDetail.position` ('exterior' / 'interior'), else null (row name). `build()` sets `Object.assign(env, ext)` before `SB.transverse(…, env)` (anchor `// TS8X (2026-12-03, engineer decision)`). Auto design's evaluate calls this build, so its full check gets the same items.
+- **Problem (SBRF-O1):** the rows of this project's analysis are named "G<type no.>, …" (or the type's run label), so the name test never found an exterior girder and TS8's "side of the web" item (one plate on the inside face; pairs fail on the fascia) never ran on a project analysis. Less conservative before: a pair of stiffeners on a fascia girder passed TS8.
+- **Before / after:** exterior girder types (a line G1 or G_n): before, TS8 had only the thickness / width items (RIDOT `stiff.min`); after, also one "side of the web" item per stiffener and connection plate: pass for one plate (sides 1), fail for a pair (sides 2). Interior types: unchanged (CTDOT: the pairs advisory as before, now on the types with interior lines only).
+- **Governing provision:** owner rules, as cited by TS8: RIDOT BDM 6.4 (fascia girder stiffeners on one side, not exposed to view); MassDOT Bridge Manual 3.6.3.2; CTDOT BDM V2 6.10.11.1.1. AASHTO LRFD 10th Ed. 6.10.11.1.1 (stiffeners in pairs or single) unchanged.
+- **Check case (tests/engine/sb-ts8-ext.test.mjs, made up):** 60 ft simple span, N_b = 10 at 4 ft, RIDOT; type "Interior" on G2–G9, type "Exterior" on G1, G10; D = 30, t_w = 0.5 in; stiffeners and connection plates 1/2 in, single (sides 1). Exterior type: rows named "G2, …" (no "exterior"); after: one "side of the web" item per row, all pass; with pairs (sides 2): every one fails and TS8 fails. Interior type: no such item either way; its step note reads "Exterior (fascia) girder: no (the lines of this girder type (G2, …, G9) are interior lines; G1 and G10 are exterior)". Before: no "side of the web" item on either type. A GirderDetail module input without `env.ext`: the row name still decides (test 2); `ext: false` / `true` overrides it. Both tests fail before, pass after.
+- **Pending log:** the TS8 line (SBRF-O1) is removed from pending/steel-bridge.md.
+- **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (GS4B) — GS4: longitudinal deck bars of negative flexure not larger than No. 6 and at no more than 12 in (AASHTO LRFD 10th Ed. Art. 6.10.1.7)   [NEW CHECK; the 1 % area check unchanged]
+
+Engineer decision (2026-12-03): GS4 checks the 6.10.1.7 bar limits with the bars picked on the Deck card (#1799 SBLB). The 1 % area requirement was already checked (GS4 'ar', unchanged) and the two-thirds top share stays a warning.
+
+- **`engine/proportions.js`** `deckOf()` also returns the layers `L: [['t', 'top', rb.top], ['b', 'bottom', rb.bot]]` (the `SBDSections.rebarIn` layers: for bars `{ src: 'bars', Ab, s, w, … }`). New constants `AB6 = 0.44` (No. 6, ASTM A615 area), `SMAX = 12`, `barNm` (SBDDeck.barName). `items()`, after the top-share item (anchor `dk.L.forEach(([k, nm, Ly]) => {   // GS4B`), at every negative-flexure location of a composite girder with the project's bars (not on a hand-off file, not noncomposite, as GS4 'ar'):
+  ```js
+  out.push(ck({ id: 'GS4', key: 'bar' + k, title: `Deck reinforcement, ${nm} longitudinal bars not larger than No. 6`, ref: `${ED} Art. 6.10.1.7`, demand: +Ly.Ab, capacity: AB6, unit: 'in²', step: `fx.gs4.bar${k}` }));
+  out.push(ck({ id: 'GS4', key: 'sp' + k, title: `Deck reinforcement, ${nm} longitudinal bar spacing ≤ 12 in`, ref: `${ED} Art. 6.10.1.7`, demand: +Ly.s, capacity: SMAX, unit: 'in', step: `fx.gs4.sp${k}` }));
+  ```
+  for each layer with bars (ratios A_b/0.44 and s/12, in use); a layer with only a saved area (legacy) gets a 'not checked' item (inUse false, no ratio, "Pick its bar size and spacing"); a layer with nothing entered gets none. `steps()`: new steps `fx.gs4.bart`, `.barb` (A_b ≤ 0.44 in², the bar name), `.spt`, `.spb` (s ≤ 12.0 in), each substituted with OK / NG; the note of `fx.gs4.req` before "…Bars F_y ≥ 60 ksi, not larger than No. 6, at no more than 12 in: not checked (no bar input)." after "…Bar size (No. 6 or smaller) and spacing (12 in or less) of the bars picked on the Deck card: checked below. Bars F_y ≥ 60 ksi: not checked here."
+- **`ui/deck.js`** longitudinal-bar note: adds that in negative flexure the bars of each layer are checked as not larger than No. 6 and at no more than 12 in (GS4, link to the Flexure tab), and that the 60 ksi minimum yield is not checked.
+- Shown on the Flexure tab (Proportions topic, GS4), in the Report, the governing ratio and Auto design's full check (deck items drive no plate size).
+- **Decision recorded:** the article words the spacing as "should" ("the individual bars should be spaced at intervals not exceeding 12.0 in"); the engineer decided it is checked as a limit (a failure above 12 in), and the step note says so. The size limit is a "shall". The 60 ksi yield minimum of the same article is not checked (pending/steel-bridge.md: question added).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 6.10.1.7: in negative-flexure regions the longitudinal reinforcement (≥ 1 % of the deck area) of specified minimum yield ≥ 60 ksi and size not exceeding No. 6 bars; the individual bars spaced at intervals not exceeding 12.0 in.
+- **Before / after:** before, no bar size or spacing item. After, per layer with bars: A_b/0.44 and s/12. The template's bars (top #6 at 7.5 in, bottom #5 at 8 in) pass; a project with #7 or larger, or spacing over 12 in, now fails GS4 at its negative-flexure locations.
+- **Check case (tests/engine/proportions.test.mjs, test "GS4B"; GirderDetail's built-in pier row, b_eff 114 in, t_deck 8.5 in):** top #6 at 7.5 in, bottom #5 at 8 in: A_r = 0.44(114)/7.5 + 0.31(114)/8 = 6.688 + 4.4175 = 11.1055 in² ≥ 9.69 in² (0.8725, unchanged); size top 0.44/0.44 = **1.000 OK**, bottom 0.31/0.44 = **0.705 OK**; spacing top 7.5/12 = **0.625 OK**, bottom 8/12 = **0.667 OK**. Top #7 (0.60 in²) at 13 in: size 0.60/0.44 = **1.364 NG**, spacing 13/12 = **1.083 NG**. A legacy top layer: 'not checked' item, no ratio. Positive flexure: no GS4 item. Fails before (no items), passes after. GirderDetail parity (100 payloads, 37 110 locations: their layers carry no bars) unchanged: 0 differ.
+- **Pending log:** the GS4 part of the "Deck longitudinal bars (#1799)" line and "deck bar size / spacing check of 6.10.1.7 (SBLB)" are removed; the LGA part stays; a question on the 60 ksi minimum is added.
+- **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (HPSW) — RIDOT BDM 6.2.1: HPS steel only with the State Bridge Engineer's written approval: owner rule and warning   [WARNING only; no computed result changes]
+
+Engineer decision (2026-12-03): add an owner rule row (kind should-warning) and a warning, not a failure, when a RIDOT project uses an HPS grade (HPS50W, HPS70W) on any plate; note it in the Materials tab.
+
+- **`engine/owners.js`** RULES: new row (anchor `// ---- added 2026-12-03 (HPSW`):
+  ```js
+  { owner: 'RIDOT', id: 'steel.hps', dv: 6, nm: 'HPS steel needs the State Bridge Engineer\'s written approval (warning)', kind: 'should-warning', value: { grades: ['HPS50W', 'HPS70W'] }, sec: '6.2.1', where: '…', text: 'High performance steel (Grades HPS 50W and HPS 70W) may be specified only with the written approval of the State Bridge Engineer' },
+  ```
+  New `hps(P)` (exported): for the owner's `steel.hps` rule and the plates of `P.materials.steel` (top, bot, web) with one of its grades: `{ rule, parts, path, msg }`, else null. The table now has 128 rows (tests/engine/loads.test.mjs and sb-owner-geo.test.mjs count 127 → 128: the one new row).
+- **`engine/model.js validate`** (anchor `// HPSW (2026-12-03)`): `if (h) W(h.path, h.msg)`: a model warning at `materials.steel.<first HPS plate>` (shown with the model warnings, Section properties tab). Never an error.
+- **`index.html`** Materials tab, Steel card: new `hpsNote()`: with an HPS plate a warning box "Warning (not a failure): RIDOT BDM 6.2.1: … This project uses HPS70W (bottom flange): obtain the approval, or use a non-HPS grade. Warning only: the checks use the grade as entered."; a RIDOT project without an HPS plate: a note of the rule; other owners: nothing.
+- **`report/builders.js basis()`** Materials subsection: the same warning as a warning note when present.
+- **Governing provision:** RIDOT Bridge Design Manual (April 2026) 6.2.1 (HPS steel only with the written approval of the State Bridge Engineer), paraphrased. AASHTO LRFD unchanged.
+- **Check case (tests/engine/sb-hps.test.mjs):** the default project, owner RIDOT, bottom flange HPS70W: one warning at `materials.steel.bot` naming "HPS70W (bottom flange)", no input error, the Report's Basis of design shows "Warning (not a failure): RIDOT BDM 6.2.1: High performance steel …"; web HPS50W: names "HPS50W (web)". RIDOT with 50W, AASHTO or CTDOT with HPS70W: no warning. Fails before (no rule), passes after.
+- **Pending log:** the "RIDOT BDM 6.2.1: HPS …" line removed.
+- **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (UNSTF-AD) — Auto design: the intermediate stiffener (type A) is not sized when the web is unstiffened (closes the UNSTF open item)   [Auto design proposal only; no check changes]
+
+Engineer decision (2026-12-03): skip sizing stiffener type A when `stiffeners.layout.web === 'unstiffened'`; connection plates (type B) are still sized.
+
+- **`engine/autodesign.js sizeDetails()`** in the loop `for (const k of ['A', 'B'])` (anchor `// UNSTF-AD (2026-12-03, engineer decision)`), new first line of the body:
+  ```js
+  if (k === 'A' && ly.web === 'unstiffened') { rows.push({ id: 'tsA', label: 'Intermediate stiffener (type A)', value: 'not sized', how: 'the web is set to Unstiffened (Stiffeners tab): no intermediate stiffeners; the type A plate is kept as entered' }); continue; }
+  ```
+  `VARS` tsA_b note: adds "Not sized when the web is set to Unstiffened (Stiffeners tab): the plate is kept as entered" (shown on the Auto design tab's variables).
+- **Problem:** with an unstiffened web the Shear tab's rows are connection plates only, so type A's checks (TS1–TS3, TS6–TS8) had no item and passed vacuously: Auto design proposed the least plate of its list for a stiffener that is not used (and Apply wrote it).
+- **Governing provision:** none changed (AASHTO LRFD 10th Ed. 6.10.11.1 checks of type B as before).
+- **Check case (tests/engine/autodesign-unstf.test.mjs):** the default project, web unstiffened, type A entered 6 × 1/2 in, only tsA_b, tsA_t, tsB_b, tsB_t on Auto. Before (engine of the previous commit, run in the same test): type A "3 × 5/16 in, web weld 1/4 in, cutoff 2.75 in"; type B "4.5 × 5/16 in, web weld 1/4 in, flange welds 5/16 in". After: type A "not sized", 6 × 1/2 in kept; type B sized. Web stiffened: type A sized as before. Fails before, passes after.
+- **Pending log:** the "Auto design sizes stiffener Type A with an unstiffened web (UNSTF)" line removed.
+- **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (RHYB) — hybrid factor R_h by AASHTO LRFD 10th Ed. Art. 6.10.1.10.1 when one flange is stronger than the web   [CALCULATION CHANGE: R_h of hybrid sections whose web equals one flange's grade, and of hybrid sections whose opposite flange yields first; homogeneous sections and webs at least as strong as both flanges unchanged, bit for bit]
+
+Engineer decision (2026-12-03): fix `engine/sections.js hybrid()` so that R_h follows the article when one flange is stronger than the web, instead of 1.0 whenever F_yw ≥ the weaker flange's F_y.
+
+- **`engine/sections.js hybrid(p, sec, mat, tag)`** (anchor `function hybrid(p, sec, mat, tag)`). Before:
+  ```js
+  if (mat.Fyw >= Math.min(mat.Fyt, mat.Fyb) - 1e-9) { … return { Rh: 1, … }; }
+  const dT = …, top = dT >= dB, Dn = …, Afn = …, fn = top ? mat.Fyt : mat.Fyb, beta = 2 * Dn * p.tw / Afn, rho = Math.min(mat.Fyw / fn, 1);
+  ```
+  After:
+  ```js
+  if (mat.Fyw >= Math.max(mat.Fyt, mat.Fyb) - 1e-9) { … return { Rh: 1, … }; }   // homogeneous, or a web at least as strong as both flanges
+  const dT = …, top = dT >= dB, Dn = …, Afn = …, beta = 2 * Dn * p.tw / Afn;
+  const d = p.botT + p.D + p.topT, cT = d - sec.yb, cB = sec.yb, cN = top ? cT : cB, cO = top ? cB : cT, FyN = top ? mat.Fyt : mat.Fyb, FyO = top ? mat.Fyb : mat.Fyt;
+  const first = FyN * cO <= FyO * cN + 1e-9, fn = first ? FyN : FyO * cN / cO, rho = Math.min(mat.Fyw / fn, 1);
+  ```
+  Eq. 6.10.1.10.1-1 R_h = (12 + β(3ρ − ρ³))/(12 + 2β) unchanged. New worked step `rh.<tag>.fn` (f_n and why); the 1.0 step says "homogeneous" or "web at least as strong as both flanges"; returns `fn` too.
+- **Assumptions (stated in the f_n step note and the function header):** "yields first" compares the outer fibres of the two flanges (c from the elastic NA of the section the caller passes: steel, short-term composite in positive flexure, steel + bars in negative flexure); the opposite side is the flange alone (the deck bars' first yield is not considered: if the bars yield first, f_n and R_h are lower here, on the safe side); A_fn is the flange alone (the article permits adding the bars in negative flexure; not added, as before).
+- **Callers (every result that uses R_h):** `sections.js card()` (R_h of the section card: steel, cn, cr) → engine/flexure.js (GS5–GS13: M_y caps, F_nc, F_nt, F_crw, Service II 0.95R_hF_yf / 0.80R_hF_yf, App. A6), the governing-section R_h of nonprismatic lengths (flexure.js gsGov), engine/rating.js (the Flexure tab's capacities), the Report's section tables; engine/constructibility.js `rhOf` (GS14, GS15, the steel section) and, since OHRH, OH1–OH5; engine/splices.js (field splice design moments' R_h, line ~841). Fatigue, shear, studs, welds do not use R_h.
+- **What moves:** only sections with flanges of different grades or a web weaker than a flange: (a) web = the weaker flange's grade with the stronger flange on the D_n side (before 1.0, now < 1.0: less resistance, more conservative); (b) web weaker than both flanges where the opposite flange yields first (f_n lower than before: R_h larger, less conservative; the article's definition). Every project with one steel grade, and the 100 GirderDetail parity payloads and the 204 recorded module inputs (sections.test.mjs: 0 differ), are unchanged.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 6.10.1.10.1, Eqs. 6.10.1.10.1-1, -2 (R_h = 1.0 for rolled shapes, homogeneous built-up sections and webs of higher strength than both flanges; f_n the D_n-side component's F_y where it yields first, otherwise the elastic stress there at first yield on the opposite side).
+- **Check cases (tests/engine/sb-rhyb.test.mjs):**
+  - Hand check 1, steel section top 16 × 1 1/2, web 60 × 9/16, bottom 16 × 3/4 in; F_yt = 50, F_yw = 50, F_yb = 70 ksi: A = 69.75 in², ȳ = 2518.3125/69.75 = 36.1048 in; D_n = 36.1048 − 0.75 = 35.3548 in (bottom), A_fn = 12 in², β = 2(35.3548)(0.5625)/12 = 3.31452; c_n = 36.1048, c_o = 26.1452 in; 70/36.1048 = 1.9388 > 50/26.1452 = 1.9124: the top flange yields first, f_n = 50(36.1048/26.1452) = 69.047 ksi; ρ = 50/69.047 = 0.72415; R_h = (12 + 3.31452(2.17244 − 0.37975))/18.62903 = **0.96312** (before **1.0**).
+  - Hand check 2, top 16 × 3/4, bottom 16 × 1 1/8 in; F_yt = 70, F_yw = F_yb = 50: D_n = 32.9118 in (top), β = 3.08548, f_n = 50(33.6618/28.2132) = 59.656 ksi, ρ = 0.83814: R_h = **0.98737** (before 1.0).
+  - Project (default bridge, top 50W, bottom HPS70W, web 50W; Flexure tab, this project's analysis): x = 55 ft (positive, short-term composite, D_n bottom, the bottom flange yields first, f_n = 70): R_h 1.0 → **0.96013**; Service II bottom flange (GS12 svb) 0.3707 → **0.3861**, top 0.2556 → 0.2663. x = 250.01 ft (negative): R_h 1.0 → 0.99853, GS8 0.8162 → 0.8174, GS12 svt 0.6600 → 0.6610; the governing GS7 1.2305 unchanged (F_nc by the elastic LTB stress there).
+  - Unchanged: homogeneous, F_yw ≥ both flanges, web = weaker flange on the D_n side yielding first (R_h = 1.0 by the formula, ρ = 1).
+- **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (OHRH) — Deck overhang checks OH1–OH5 use the girder's computed R_h, not the entered one   [CALCULATION CHANGE for hybrid exterior girders; homogeneous girders unchanged (R_h = 1.0 = the default entered)]
+
+Engineer decision (2026-12-03): the overhang bracket checks take the computed R_h, as GS14 / GS15.
+
+- **`engine/constructibility.js overhang(rows, p, mat)`** (anchor `// OHRH (2026-12-03, engineer decision)`): `rhC = mat.Fyt != null && mat.Fyb != null` (this project's path, `fromAnalysis`, now passes `mat: { Fyf, Fyw, Fyt, Fyb }`); then each row `r.Rh = rhOf(s, r, { Fyt, Fyb, Fyw })` (the steel section of the row, SBDSections.hybrid, as the deck-placement rows' `RhC`) and every `Rh * Fyf` of the row (FLB, LTB, F_crw cap, OH1 and OH4 capacities: 11 places) → `r.Rh * Fyf`. Before: `Rh = +q.Rh` (the entered P.constr.oh.Rh, default 1.0) for every row. The entered value is not validated or used then. A GirderDetail hand-off (no Fyt / Fyb in mat: its stored Deck overhang inputs) keeps the given R_h, as before. Worked steps of an overhang row: the R_h steps of its steel section (`oh.rh.*`). `ui/constructibility.js` TOPICS: a topic `ohh` "Overhang: hybrid factor" (`/^oh\.rh\./`, before `ohc`) holds them (follow-up commit; tests/engine/steps-groups-tabs.test.mjs: every step in a topic).
+- **`ui/constructibility.js`**: the "R_h (overhang checks)" input is removed from the card; a line says R_h is computed at each row (6.10.1.10.1), as for GS14 / GS15; a saved value other than 1 shows "no longer used … stays in the project file unchanged" (§5: P.constr.oh.Rh is kept, not read; no migration needed).
+- **Governing provision:** AASHTO LRFD 10th Ed. Eqs. 6.10.3.2.1-1, -2, -3, 6.10.3.2.2-1 (R_h of Art. 6.10.1.10.1), C6.10.3.4.
+- **Check case (tests/engine/sb-ohrh.test.mjs):** row with the built-in positive plates (top 16 × 3/4, bottom 16 × 1 1/8, web 60 × 9/16), flanges HPS70W, web 50W: R_h = **0.96238** (steel section, f_n = 70, ρ = 0.71429); OH1 capacity R_h F_yf = 0.96238(70) = **67.366 ksi** (before 1.0(70) = **70.000 ksi**). An entered R_h of 0.5 gives the same (ignored). Hand-off path (no plate grades): the given 1.0, 70.000 ksi. Fails before, passes after.
+- **Saved data (§5):** P.constr.oh.Rh kept in the file, unused (alert on the card when ≠ 1).
+
+
+## 2026-12-03 — branch sb-checks (GS4F) — GS4: deck reinforcement F_yr ≥ 60 ksi (Art. 6.10.1.7); pass/fail requirements take no ratio when met   [NEW CHECK; GS4B bar-size items change from a ratio to met / not met]
+
+Engineer decision (2026-12-03): add the 6.10.1.7 minimum specified yield strength of the longitudinal deck reinforcement to GS4.
+
+- **`engine/proportions.js items()`** (anchor `// GS4F (2026-12-03): F_yr ≥ 60 ksi`): at every negative-flexure location where GS4 'ar' is checked, key `'fyr'`, demand 60, capacity `prj.mat.Fyr` (Materials tab F_yr), step `fx.gs4.fyr` (F_yr ≥ 60.0 ksi substituted, OK / NG). New helper `reqOk(o, okTxt)`: a pass/fail requirement that is met takes no ratio (inUse false, ok, "Met: …"); not met, an in-use check with its ratio. Used for 'fyr' and for the GS4B bar-size items 'bart' / 'barb' (before this entry: ratio A_b/0.44, so No. 6 bars gave 1.000). Reason (implementation decision): with ratios, F_yr = 60 ksi and the template's No. 6 top bars would make 1.000 the governing ratio of every passing project; met, they now show "Met"; not met they fail with 60/F_yr or A_b/0.44. Spacing (s/12) keeps its ratio.
+- Notes: the gs4.req step note, the bar-size step note and ui/deck.js's longitudinal-bar note now say F_yr ≥ 60 ksi is checked (were "not checked").
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 6.10.1.7 (specified minimum yield strength of the reinforcement not less than 60.0 ksi).
+- **Check case (tests/engine/proportions.test.mjs, "GS4F"; built-in pier row):** F_yr = 60 ksi: met (no ratio); 40 ksi: 60/40 = **1.500 NG**; 75 ksi: met. Before: no item. GS4B's case: top #6, bottom #5: met (were 1.000 and 0.705). The hand-check test's GS4 summary stays A_r's 0.98878.
+- **Pending log:** the GS4 60 ksi question removed; the OH R_h and hybrid() items removed (decided above); the construction R_h item rewritten as a question for the engineer to check in the printed 10th Ed.
+- **Saved data (§5):** none.
