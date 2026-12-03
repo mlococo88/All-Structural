@@ -75,12 +75,20 @@
     D.chainH(lD, xs, yDim, yLow, { name: (a, b) => m.off.length > 1 && Math.abs(a - m.off[0]) < 1e-3 && Math.abs(b - m.off[m.off.length - 1]) < 1e-3 ? 'W_cc' : '' });   // DIM16: the note's name of the run from G1 to G_nb
     D.dimH(lD, 0, m.Wd, yDim - 3 * h, yLow, 'DECK <>');
     const yA = Math.max(m.yTop, ...m.app.map(a => a.y1));
+    /* PSFNC (2026-12-03, the Steel Bridge app's SBFNC, #1823): each extension line of a d_e dimension starts at the top of what stands at
+       its x (a barrier's outline, a sidewalk / curb / median top, a railing or fence post), else the deck top, so none runs through a
+       barrier, sidewalk or fence (all started at the deck top). The dimensions' points along x, values and texts are the same. */
+    const polyTop = (P, x) => { let t = null; P.forEach((p, i) => { const q = P[(i + 1) % P.length], lo = Math.min(p[0], q[0]), hi = Math.max(p[0], q[0]);
+      if (x < lo - 1e-6 || x > hi + 1e-6) return; const y = hi - lo < 1e-9 ? Math.max(p[1], q[1]) : p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); t = t == null ? y : Math.max(t, y); }); return t; };
+    const topAt = x => { let t = m.yTop; m.app.forEach(a => {
+      if (a.kind === 'bar') { const y = polyTop(a.geo ? a.poly : barPts(a), x); if (y != null) t = Math.max(t, y); }
+      else if (x >= a.x0 - 1e-6 && x <= a.x1 + 1e-6) t = Math.max(t, a.y1); }); return t; };
     m.faces.forEach(f => { D.line(lF, f.x, m.yTop, f.x, yA + 1.5 * h, dsh);
-      if (Math.abs(f.x - f.xg) > 1e-6) D.dimH(lD, Math.min(f.x, f.xg), Math.max(f.x, f.xg), yA + 3 * h, m.yTop, `DE = ${f.de < 0 ? '-' : ''}<>`); });
-    D.text(lT, m.Wd + 2 * h, m.yTop - 0.5 * h, h, `DECK T = ${f2(m.ts, 2)} IN`, 0);
+      if (Math.abs(f.x - f.xg) > 1e-6) { const xa = Math.min(f.x, f.xg), xb = Math.max(f.x, f.xg); D.dim(lD, [xa, topAt(xa)], [xb, topAt(xb)], [xa, yA + 3 * h], 0, `DE = ${f.de < 0 ? '-' : ''}<>`); } });
+    D.text(lT, m.Wd + 2 * h, m.yTop - 0.5 * h, h, m.tsT > m.ts ? `DECK T = ${f2(m.tsT, 2)} IN TOTAL (STRUCTURAL T_S = ${f2(m.ts, 2)} IN)` : `DECK T = ${f2(m.ts, 2)} IN`, 0);   // DKT (2026-12-03): the total thickness drawn
     if (m.haunch.length) D.text(lT, m.Wd + 2 * h, m.yTop - 2 * h, h, `HAUNCH ${f2(Math.max(...m.haunch.map(q => q.y1 - q.y0)), 2)} IN`, 0);
     // the notes under the section
-    const notes = [`TYPICAL SECTION${C.ns > 1 ? `, SPAN ${C.s}` : ''} (LOOKING AHEAD). GIRDER OUTLINES AND VOIDS FROM THE GIRDER LIBRARY; DECK FROM EDGE TO EDGE.`,
+    const notes = [`TYPICAL SECTION${C.ns > 1 ? `, SPAN ${C.s}` : ''} (LOOKING AHEAD). GIRDER OUTLINES AND VOIDS FROM THE GIRDER LIBRARY; DECK FROM EDGE TO EDGE${m.tsT > m.ts ? `, DRAWN AT ITS TOTAL THICKNESS ${f2(m.tsT, 2)} IN (THE DEAD-LOAD THICKNESS, E.G. AN INTEGRAL WEARING SURFACE; THE SECTION PROPERTIES AND CAPACITY USE T_S = ${f2(m.ts, 2)} IN)` : ''}.`,
       m.app.some(a => a.kind === 'bar' && a.geo) ? 'BARRIER ENTERED BY ITS GEOMETRY: DRAWN TO ITS OUTLINE (CROSS-SECTION TAB). OTHER BARRIER HEIGHT AND PROFILE, RAILING AND FENCE POST HEIGHTS: SCHEMATIC.'   // GEOM
         : 'BARRIER HEIGHT AND PROFILE, RAILING AND FENCE POST HEIGHTS: SCHEMATIC (THE WIDTHS, POSITIONS AND THICKNESSES ARE THE CROSS-SECTION TAB\'S INPUTS).',
       `DE: EXTERIOR GIRDER CL TO THE TRAFFIC FACE, AS THE LIVE LOAD DISTRIBUTION USES IT (${m.faces.map(f => `G${f.g} ${f2(f.de, 3)} FT, ${f.src.toUpperCase()}`).join('; ')}). WORKED: LOADS & LLDF TAB.`];
