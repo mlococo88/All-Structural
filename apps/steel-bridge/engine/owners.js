@@ -168,6 +168,8 @@
     { owner: 'CTDOT', id: 'dl.dist', dv: 4, kind: 'default', gkey: 'df.dl.method', gvalue: 'aashto', glbl: 'LLDF and DLs: dead load distribution method', lbl: 'LLDF and DLs: dead load distribution method', show: 'Typical AASHTO (all loads equally to all beams)', sec: 'V2 4.6.2.2.1', where: 'LLDF and DLs: distribution method', text: 'No CTDOT dead load distribution method for steel girders (the CTDOT method is for butted prestressed boxes): superimposed dead loads shared equally (as Preliminary sizing does)' },
     // ---- added 2026-11-02 (sbd-ad-splices; not in GirderDetail's table): field splice placement in Auto design (engine/splplace.js). Cited, paraphrased ----
     { owner: 'RIDOT', id: 'spl.loc', dv: 5, nm: 'field splices of continuous spans at the dead load contraflexure points', kind: 'shall-check', value: { at: 'cf' }, sec: '6.7.2', where: 'Auto design: field splice locations (placement rule)', text: 'Continuous spans: field splices as close as practical to the dead load points of contraflexure' },
+    // ---- added 2026-12-03 (HPSW, engineer decision; not in GirderDetail's table): RIDOT HPS steel approval. Cited, paraphrased ----
+    { owner: 'RIDOT', id: 'steel.hps', dv: 6, nm: 'HPS steel needs the State Bridge Engineer\'s written approval (warning)', kind: 'should-warning', value: { grades: ['HPS50W', 'HPS70W'] }, sec: '6.2.1', where: 'Materials tab (Steel card) and the model warnings (Section properties tab); Report, Basis of design: Materials (warning, not a failure)', text: 'High performance steel (Grades HPS 50W and HPS 70W) may be specified only with the written approval of the State Bridge Engineer' },
     { owner: 'MassDOT', id: 'spl.xf', dv: 5, nm: 'stiffeners and connection plates clear of the splice plates', kind: 'should-warning', value: {}, sec: '3.6.5.5', where: 'Auto design: field splice locations (clearance from cross-frames / connection plates)', text: 'Transverse stiffeners located so that they do not coincide with the splice plates' }
   ]
 };
@@ -226,5 +228,16 @@
       return out; });
   }
 
-  window.SBDOwners = { LIST, RULES, rules, rule, cite, loadFactors, LF_ONE, haunchInProps, defaults };
+  /* hps(P): HPSW (2026-12-03): the owner's HPS steel rule (RIDOT steel.hps) when a plate of the project (top flange, bottom flange, web:
+     P.materials.steel) is one of its grades: { rule, parts: [[key, grade]], path, msg }; null otherwise (other owners, no HPS grade). A WARNING
+     only: no check, ratio or verdict reads it; the grade is used as entered. */
+  function hps(P) {
+    const o = norm(((P && P.ownerRules) || {}).owner), r = rule(o, 'steel.hps'); if (!r) return null;
+    const st = ((P && P.materials) || {}).steel || {}, NM = { top: 'top flange', bot: 'bottom flange', web: 'web' };
+    const parts = ['top', 'bot', 'web'].filter(k => r.value.grades.includes(st[k])).map(k => [k, st[k]]); if (!parts.length) return null;
+    return { rule: r, parts, path: `materials.steel.${parts[0][0]}`,
+      msg: `${cite(r)}: ${r.text}. This project uses ${parts.map(([k, g]) => `${g} (${NM[k]})`).join(', ')}: obtain the approval, or use a non-HPS grade. Warning only: the checks use the grade as entered.` };
+  }
+
+  window.SBDOwners = { LIST, RULES, rules, rule, cite, loadFactors, LF_ONE, haunchInProps, defaults, hps };
 })();

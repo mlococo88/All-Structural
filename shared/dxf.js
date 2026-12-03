@@ -27,6 +27,12 @@
                                Steel Bridge stiffener tab: ratio colours as solid fills instead of hatching); the SVG preview draws every solid
                                behind the other entities, translucent (opt.fill, default 0.4 opacity), so lines and text on top stay readable
        D.solid(l, pts, { opaque: true })  (LDRA, 2026-12-02) an arrowhead: the same SOLID in the DXF; the preview draws it opaque, in order
+       background entities (SFIL, 2026-12-02; opt-in, Steel Bridge section fills): o = { bg: true, opacity, color, poly, noPreview } as the last
+                               argument of D.solid(l, pts, o), D.pline(l, pts, closed, lt, o), D.circle(l, x, y, r, o): the DXF entity is the same
+                               (the caller puts it before the entities it is to be behind); the preview draws every bg entity first, in its order,
+                               behind every other entity: a bg SOLID at fill-opacity o.opacity (default opt.fill) in o.color (default the layer's colour),
+                               o.poly (a polygon) drawn in its place, nothing for o.noPreview (the other parts of a triangulated polygon); a bg circle
+                               filled (a dot). Without bg (every other tool): nothing changes (no entity carries the flag)
        D.text(l, x, y, hh, s, j, rot)  j: 0 left, 1 center, 2 right (at the baseline); rot degrees
        D.dim(l, p1, p2, b, ang, txt)   linear dimension between p1 and p2, dimension line through b, direction ang (deg);
                                txt may contain <> for the measured value (formatted by D.fmt, default feet-inches)
@@ -134,6 +140,12 @@
     return x ? { g, m, x } : { g, m };
   }
 
+  /* SFIL (2026-12-02): the background flags of an entity (o.bg; see the API). Without o.bg the entity is returned as it was */
+  function bgOf(e, o) {
+    if (!o || !o.bg) return e; e.bg = 1;
+    if (o.opacity != null) e.fo = o.opacity; if (o.color) e.sc = o.color; if (o.poly) e.pp = o.poly.map(p => [p[0], p[1]]); if (o.noPreview) e.np = 1;
+    return e;
+  }
   function drawing(opt) {
     opt = opt || {};
     const D = { E: [], L: {}, lt: {}, ds: {}, px: opt.prefix || '', h: 1, k: 1, fmt: opt.fmt || fmtFtIn, close: !!opt.close };
@@ -144,11 +156,11 @@
     const dstyle = () => { const nm = `SD${D.dimArrows ? 'A' : ''}${num(D.k).replace('.', 'P')}`; if (!D.ds[nm]) D.ds[nm] = D.dimArrows ? { k: D.k, t: D.h / D.k, a: 0.75 * D.h / D.k } : { k: D.k, t: D.h / D.k }; return nm; };
     D.mark = () => D.E.length;
     D.line = (l, x1, y1, x2, y2, lt) => { D.E.push({ t: 'LINE', l, lt, pts: [[x1, y1], [x2, y2]] }); };
-    D.pline = (l, pts, closed, lt) => { D.E.push({ t: 'PL', l, lt, closed: !!closed, pts: pts.map(p => [p[0], p[1]]) }); };
+    D.pline = (l, pts, closed, lt, o) => { D.E.push(bgOf({ t: 'PL', l, lt, closed: !!closed, pts: pts.map(p => [p[0], p[1]]) }, o)); };
     D.rect = (l, x1, y1, x2, y2, lt) => D.pline(l, [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], true, lt);
-    D.circle = (l, x, y, r) => { D.E.push({ t: 'CIRCLE', l, r, pts: [[x, y]] }); };
+    D.circle = (l, x, y, r, o) => { D.E.push(bgOf({ t: 'CIRCLE', l, r, pts: [[x, y]] }, o)); };
     D.arc = (l, x, y, r, a0, a1) => { D.E.push({ t: 'ARC', l, r, a0, a1, pts: [[x, y]] }); };
-    D.solid = (l, pts, o) => { if (pts.length < 3 || pts.length > 4) throw new Error('SharedDxf solid: 3 or 4 corners'); const e = { t: 'SOLID', l, pts: pts.map(p => [p[0], p[1]]) }; if (o && o.opaque) e.op = 1; D.E.push(e); };   // LDRA: o.opaque (an arrowhead): the preview draws it opaque, in the entity order
+    D.solid = (l, pts, o) => { if (pts.length < 3 || pts.length > 4) throw new Error('SharedDxf solid: 3 or 4 corners'); const e = { t: 'SOLID', l, pts: pts.map(p => [p[0], p[1]]) }; if (o && o.opaque) e.op = 1; D.E.push(bgOf(e, o)); };   // LDRA: o.opaque (an arrowhead): the preview draws it opaque, in the entity order
     D.text = (l, x, y, hh, s, j, rot) => { D.E.push({ t: 'TEXT', l, hh, s: str(s), j: j || 0, rot: rot || 0, pts: [[x, y]] }); };
     D.dim = (l, p1, p2, b, ang, txt) => {
       ang = ang || 0; const u = [Math.cos(ang * Math.PI / 180), Math.sin(ang * Math.PI / 180)], pr = p => { const d = (p[0] - b[0]) * u[0] + (p[1] - b[1]) * u[1]; return [b[0] + u[0] * d, b[1] + u[1] * d]; };
@@ -167,7 +179,7 @@
       const r = runText(n, d, D.fmt, { total: b - a, name: o && o.name ? o.name(a, b, n) : '' }); D.dimV(l, a, b, x, xref, r.t);
       if (r.note) D.text(l, x + 1.1 * D.h, (a + b) / 2, 0.7 * D.h, r.note, 1, 90); });   // DIM16: the note right of the dimension line
     D.bbox = (i0, i1) => bbox(D.E, i0 || 0, i1 == null ? D.E.length : i1);
-    D.move = (i0, dx, dy) => { for (let i = i0 || 0; i < D.E.length; i++) D.E[i].pts.forEach(p => { p[0] += dx; p[1] += dy; }); };
+    D.move = (i0, dx, dy) => { for (let i = i0 || 0; i < D.E.length; i++) { const e = D.E[i]; e.pts.forEach(p => { p[0] += dx; p[1] += dy; }); if (e.pp) e.pp.forEach(p => { p[0] += dx; p[1] += dy; }); } };   // SFIL: a bg SOLID's preview polygon (pp) moves with it
     D.toDXF = o => write(D, o || {});
     return D;
   }
@@ -252,7 +264,15 @@
     const anc = j => j === 1 ? ' text-anchor="middle"' : j === 2 ? ' text-anchor="end"' : '';
     const txt = (e, c) => `<text x="${X(e.pts[0][0])}" y="${Y(e.pts[0][1])}" font-size="${+e.hh.toFixed(3)}" fill="${c}"${anc(e.j)}${e.rot ? ` transform="rotate(${+(-e.rot).toFixed(3)} ${X(e.pts[0][0])} ${Y(e.pts[0][1])})"` : ''}>${esc(e.s)}</text>`;
     const parts = [], fills = [], fo = opt.fill != null ? opt.fill : 0.4;
-    for (let i = i0; i < i1; i++) { const e = D.E[i], c = col(e.l), st = `stroke="${c}" stroke-width="${+sw.toFixed(4)}" fill="none"${dash(e.lt)}`;
+    const pts = q => q.map(p => `${X(p[0])},${Y(p[1])}`).join(' ');
+    for (let i = i0; i < i1; i++) { const e = D.E[i], c = e.bg && e.sc ? e.sc : col(e.l), st = `stroke="${c}" stroke-width="${+sw.toFixed(4)}" fill="none"${dash(e.lt)}`;
+      if (e.bg) { if (e.np) continue;   // SFIL: a background entity (behind everything, in order): a fill at its own opacity, a hatch line (thin: 0.35 of a line), a dot
+        const st = `stroke="${c}" stroke-width="${+(0.35 * sw).toFixed(4)}" fill="none"`;
+        if (e.t === 'SOLID') fills.push(`<polygon points="${pts(e.pp || e.pts)}" fill="${c}" fill-opacity="${e.fo != null ? e.fo : fo}" stroke="none"/>`);
+        else if (e.t === 'CIRCLE') fills.push(`<circle cx="${X(e.pts[0][0])}" cy="${Y(e.pts[0][1])}" r="${+e.r.toFixed(3)}" fill="${c}" stroke="none"/>`);
+        else if (e.t === 'PL') fills.push(`<${e.closed ? 'polygon' : 'polyline'} points="${pts(e.pts)}" ${st}/>`);
+        else if (e.t === 'LINE') fills.push(`<line x1="${X(e.pts[0][0])}" y1="${Y(e.pts[0][1])}" x2="${X(e.pts[1][0])}" y2="${Y(e.pts[1][1])}" ${st}/>`);
+        continue; }
       if (e.t === 'SOLID' && e.op) parts.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" stroke="none"/>`);   // LDRA: an arrowhead, opaque, in order
       else if (e.t === 'SOLID') fills.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" fill-opacity="${fo}" stroke="none"/>`);   // behind everything
       else if (e.t === 'LINE') parts.push(`<line x1="${X(e.pts[0][0])}" y1="${Y(e.pts[0][1])}" x2="${X(e.pts[1][0])}" y2="${Y(e.pts[1][1])}" ${st}/>`);

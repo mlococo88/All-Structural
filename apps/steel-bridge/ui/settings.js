@@ -25,7 +25,7 @@
     ['comp', 'Composite section', 'How the deck works with the girder.'],
     ['deck', 'Deck design', 'Office standards for the deck slab (the optional deck design).'],
     ['anl', 'Analysis and limit states', 'Method choices, factors and limits used in the analysis and the checks.'],
-    ['det', 'Detailing standards', 'The office’s standard details: cross-frames, stiffeners, studs and field splices.'],
+    ['det', 'Detailing standards', 'The office’s standard details: cross-frames, stiffeners, studs, field splices and the drawings’ section fills.'],
     ['ad', 'Auto design', 'Search limits and costs of Auto design.']
   ].map(([id, name, intro]) => ({ id, name, intro }));
 
@@ -124,6 +124,7 @@
     { k: 'framing.flSkI', l: 'f<sub>ℓ</sub>, interior girders' }, { k: 'framing.flSkE', l: 'f<sub>ℓ</sub>, exterior girders near the supports' },
     { k: 'framing.flSkE2', l: 'f<sub>ℓ</sub>, exterior girders over the whole span' }, { k: 'framing.flSkG', l: 'Load factor on f<sub>ℓ</sub>' }]);
   const tyLab = (side, k) => { const n = document.querySelector(`#inPanes [data-path="stiffeners.${side}.types.${k}.name"]`); return `${side === 'bearing' ? 'Bearing' : 'Transverse'} type ${k}${n && n.value ? ' (' + n.value + ')' : ''}: `; };
+  add('det', 'Drawings', 'proj', [{ k: 'drawings.fill', l: 'Section fills', note: '#dwg-fill-note' }]);   // SFIL (2026-12-02): off / color (default) / hatch / both
   add('det', 'Stiffeners', 'stf', [
     { k: 'stiffeners.transverse.gS', l: 'Transverse stiffener plate grade', pfx: 'Transverse stiffeners: ' }, { k: 'stiffeners.transverse.Fexx', l: 'Transverse stiffener electrode F<sub>EXX</sub>', pfx: 'Transverse stiffeners: ' },
     { k: 'stiffeners.transverse.types.*', re: /^stiffeners\.transverse\.types\.([^.]+)\.(w|gap|wf|c)$/, s: '[data-path^="stiffeners.transverse.types."]', l: 'Transverse stiffener welds and clips (per type)', pre: m => tyLab('transverse', m[1]) },
@@ -318,10 +319,14 @@
     if (!root || !open) return;
     const a = document.activeElement, inR = a && root.contains(a);
     const fk = inR ? (a.dataset.sbsId ? '#sbs-' + a.dataset.sbsId : a.id ? '#' + a.id : null) : null;
+    // SFIL (#1824): a focused help "?" (ui/tips.js, no id) is found again by its tip number and its order among the same tip's buttons
+    const tk = inR && !fk && a.classList && a.classList.contains('sbtip') && a.dataset.tip != null ? { t: a.dataset.tip, i: [...root.querySelectorAll(`.sbtip[data-tip="${a.dataset.tip}"]`)].indexOf(a), open: a.getAttribute('aria-expanded') === 'true' } : null;
     const pane = root.querySelector('#sbSetPane'), top = pane ? pane.scrollTop : 0;
     MAP.clear(); renderOwner(); renderNav(); renderPane();
     const p2 = root.querySelector('#sbSetPane'); p2.scrollTop = top;
     if (fk) { let el = null; try { el = root.querySelector(fk.replace(/^#(.*)$/, (s, id) => '#' + CSS.escape(id))); } catch (e) { el = null; } if (el && el.focus) el.focus({ preventScroll: true }); }
+    if (tk) { if (window.SBDTips && window.SBDTips.decorate) window.SBDTips.decorate();   // the help buttons now, not at the next mutation callback
+      const el = root.querySelectorAll(`.sbtip[data-tip="${tk.t}"]`)[Math.max(0, tk.i)]; if (el && el.focus) { el.focus({ preventScroll: true }); if (!tk.open && window.SBDTips && window.SBDTips.hide) window.SBDTips.hide(); } }   // a tip closed before (e.g. by Esc) stays closed
   }
   /* hideOnTabs(): each moved input's row hidden on its tab (with its error message), and one line in its card that says where it went */
   function hideOnTabs() {

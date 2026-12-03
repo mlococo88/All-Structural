@@ -422,6 +422,14 @@
   const grades = Object.keys(M.GRADES).map(k => [k, `${k} (F_y ${M.GRADES[k].Fy} ksi)`]);
   /* wsCard(): the uncoated weathering steel input (UWS, 2026-12-02; materials.wsUncoated, owner rule ws.sac): shown when the owner has the
      rule (RIDOT). Automatic: on with a weathering grade; Yes / No: as chosen. Absent in a project saved before: No (results unchanged). */
+  /* hpsNote(): HPSW (2026-12-03, engineer decision): the owner's HPS steel rule (RIDOT BDM 6.2.1, engine/owners.js hps): a warning when a plate
+     is an HPS grade, else a note of the rule when the owner has it; nothing for the other owners */
+  function hpsNote() {
+    const r = OWN.rule((P.ownerRules || {}).owner, 'steel.hps'); if (!r) return '';
+    const h = OWN.hps(P);
+    return h ? `<div class="alert" id="mat-hps"><b>Warning</b> (not a failure): ${esc(h.msg)}</div>`
+      : `<p class="note" id="mat-hps">${esc(OWN.cite(r))}: HPS steel (HPS50W, HPS70W) only with the written approval of the State Bridge Engineer; a warning is shown when a plate is an HPS grade (the checks use the grade as entered).</p>`;
+  }
   function wsCard() {
     const r = OWN.rule((P.ownerRules || {}).owner, 'ws.sac'); if (!r) return '';
     const W = M.wsOf(P), m = M.wsMode(P), v = r.value, fr = x => U.frac(x);
@@ -435,7 +443,7 @@
   /* tabOf(path): the input tab that holds an input path (error dots, links). The tab drawn with that data-path when there is one, else these
      rules (paths not drawn now: another girder, a field shown only for another choice, one span of the list). */
   const TAB_RULES = [[/^splices/, 'spl'], [/^(fatigue|studs)/, 'fs'], [/^stiffeners/, 'stf'], [/^crossframes\.wind\b/, 'loads'], [/^(framing|crossframes)\b/, 'framing'],
-    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\b/, 'ad']];
+    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules|drawings)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\b/, 'ad']];
   const tabOf = p => { const el = p && document.querySelector(`#inPanes [data-path="${String(p).replace(/["\\]/g, '\\$&')}"]`), pn = el && el.closest('[data-pane]');
     if (pn) return pn.dataset.pane; const r = TAB_RULES.find(q => q[0].test(p || '')); return r ? r[1] : 'mat'; };
   /* SB-2 (2026-11-12, engineer: girder types): each girders[] entry is a girder TYPE (its plates, b_eff, position, label) assigned to one or
@@ -487,7 +495,7 @@
         <tr><td class="lft">Tabulated (${esc(A.VERSION)})</td><td>${f3(sh.d)}</td><td>${f3(sh.bf)}</td><td>${f3(sh.tf)}</td><td>${f3(sh.tw)}</td><td>${U.fmt(sh.A, 2)}</td><td>${U.fmtInt(sh.Ix)}</td><td>${U.fmt(sh.Sx, 1)}</td><td>${U.fmt(sh.Zx, 1)}</td><td>${U.fmt(sh.W, 1)}</td></tr>
         <tr><td class="lft">Three plates used in the checks (web D = d − 2t<sub>f</sub> = ${U.fmt(pr.pl.D, 4)} in${pr.cut ? `; flanges t<sub>f,eq</sub> = ${U.fmt(pr.t, 4)} in, reduced so that A, I, S, Z do not exceed the tabulated values` : ''})</td><td>${pr.cut ? U.fmt(pr.d3, 4) : f3(sh.d)}</td><td>${f3(sh.bf)}</td><td>${pr.cut ? U.fmt(pr.t, 4) : f3(sh.tf)}</td><td>${f3(sh.tw)}</td><td>${U.fmt(pr.A3, 2)}</td><td>${U.fmtInt(pr.I3)}</td><td>${U.fmt(pr.S3, 1)}</td><td>${U.fmt(pr.Z3, 1)}</td><td>${U.fmt(pr.W3, 1)}</td></tr>
         <tr><td class="lft">Three plates / tabulated</td><td></td><td></td><td></td><td></td><td>${f3(pr.rA)}</td><td>${f3(pr.rI)}</td><td>${f3(pr.rS)}</td><td>${f3(pr.rZ)}</td><td></td></tr></tbody></table></div>
-        <p class="note">The checks take ${esc(sh.name)} as three plates (the fillets are left out${pr.cut ? '; the flanges a little thinner than tabulated so that the plates are not stiffer than the tabulated shape' : ''}); the girder weight is the tabulated ${U.fmt(sh.W, 1)} lb/ft. Worked in <b>Section properties</b>, topic "Rolled shape". One steel grade (Materials tab); no flange-to-web welds; cover plates are not modelled.
+        <p class="note">The checks take ${esc(sh.name)} as three plates (the fillets are left out${pr.cut ? '; the flanges a little thinner than tabulated so that the plates are not stiffer than the tabulated shape' : ''}); the girder weight is the tabulated ${U.fmt(sh.W, 1)} lb/ft. Worked in <b>Section properties</b>, topic "Rolled shape". One steel grade (Materials tab); no flange-to-web welds; cover plates are not modelled. Web thickness t<sub>w</sub> = ${f3(sh.tw)} in ${sh.tw >= 0.25 - 1e-9 ? '≥' : '<b>&lt;</b>'} 0.25 in, the minimum for the web of a rolled beam (AASHTO LRFD 10th Ed. Art. 6.7.3; Flexure tab, GS1).
         Set the flange fatigue category for the rolled section (base metal, Category A, unless a detail governs) on the Fatigue &amp; studs tab.</p>
         <button type="button" id="rl_all"${g.segments.length < 2 ? ' hidden' : ''}>Use ${esc(sh.name)} on every segment of this type</button>
         <div class="fRow"><label for="rl_nmin">W-shape search: nominal depth from / to</label><input type="number" step="1" id="rl_nmin" value="${esc(rlNom.min)}" placeholder="any" style="width:70px"><input type="number" step="1" id="rl_nmax" value="${esc(rlNom.max)}" placeholder="any" style="width:70px"><span class="unit">in</span></div>
@@ -583,7 +591,10 @@
           + '<p class="note">Client name: blank = the selected DOT\'s name (Bridge owner (DOT) rules, below) is used in the title block, the report and the drawings.</p>'
           + (window.SBDInputCheck ? `<p class="note">${esc(window.SBDInputCheck.NOTE)}</p>` : ''))   // SBINV: the input check rule (engineer rule 2026-11-10: decisions noted in the app)
         + UL.ownerCard(P, { num, sel, card, esc })   // moved here from the Cross-section & loads tab (UI only)
-        + (window.SBDHandoffUI ? window.SBDHandoffUI.card(P, ui) : ''),   // B2: hand-offs to and from the other tools (ui/handoffs.js)
+        + (window.SBDHandoffUI ? window.SBDHandoffUI.card(P, ui) : '')   // B2: hand-offs to and from the other tools (ui/handoffs.js)
+        // SFIL (2026-12-02, engineer request): the section fills of the drawings (drawings.fill; absent = Color). Shown in Settings › Detailing standards
+        + card('Drawings', `${sel('drawings.fill', 'Section fills', [['off', 'Off (outlines only)'], ['color', 'Color (50 % transparent)'], ['hatch', 'Hatch (black and white)'], ['both', 'Color + hatch']], window.SBDDrawings ? window.SBDDrawings.fills.modeOf(P) : 'color')}
+          <p class="note" id="dwg-fill-note">Section fills of the drawings (Drawings tab: the previews, the printed sheets and the DXF): the typical cross-section, the girder section sheet and the field splice, cross-frame / diaphragm, deck overhang and shear connector details. Filled: the deck slab and the haunch (concrete), the barriers, curbs, sidewalks and medians, and the girder plates; a hidden outline (the integral wearing surface) is not filled; the rebar, outlines, text and dimensions are drawn over the fills. <b>Color</b> (the default): concrete gray, barriers and the like tan, steel blue, 50 % transparent. <b>Hatch</b> (black and white): concrete and barriers stippled (dots and small triangles, as AutoCAD AR-CONC), steel plates solid dark (too thin for a diagonal hatch). <b>Color + hatch</b>: a light colour (30 %) under the stipple, steel solid blue. <b>Off</b>: outlines only. In the DXF (R12: no transparency, no hatch entity) the fills are opaque SOLIDs on their own layers (S-DECK-FILL, S-DECK-BARR-FILL, S-GRDR-FILL, …) and the stipple dots and triangles are on S-DECK-HATCH, S-DECK-BARR-HATCH, …: freeze those layers or set their transparency in CAD. Display only: no result changes.</p>`),
       // TABR (2026-11-09): the input tabs reorganised, display only (every input keeps its data-path, kind and handler; nothing computed changes)
       layout: card('Spans', `${sel('spans.continuity', 'Continuity', [['continuous', 'Continuous'], ['simple', 'Simple spans']])}
         <div class="fRow"><label for="i_spans">Span lengths</label><input type="text" id="i_spans" data-kind="spans" value="${esc(P.spans.lengths.join(', '))}" style="width:180px"><span class="unit"></span></div>
@@ -597,7 +608,7 @@
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
-      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}`)
+      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}${hpsNote()}`)
         + card('Deck concrete and reinforcement', `${num('materials.concrete.fc', 'f′<sub>c</sub>', 'ksi')}${num('materials.concrete.wc', 'w<sub>c</sub>', 'kcf')}${xsp.wcE}${num('materials.concrete.K1', 'K<sub>1</sub>', '')}
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
           <p class="note">Slab thickness, haunch and the deck's bars: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
@@ -670,6 +681,8 @@
       if (el.value && RL.apply(s, el.value)) { rlAsk = null; rlRun = null; changed(true); } return; }
     if (el.id === 'i__lovLd') { ui.lov = el.value === 'line'; saveUi(); drawInputs(); return; }   // SBLO: entered for the type or the line only (UI choice, sbd2.ui)
     if (window.SBDDeckUI && window.SBDDeckUI.onChange(el, P)) { changed(true); return; }   // DK: the Deck design card (data-dk; ui/deck.js)
+    // SFIL (2026-12-02): drawings.fill saved only when not the default (Color); Color removes the field (and an empty drawings object), so a project that never changed it keeps its file as it was
+    if (el.dataset.path === 'drawings.fill') { if (el.value === 'color') { if (P.drawings) { delete P.drawings.fill; if (!Object.keys(P.drawings).length) delete P.drawings; } } else { P.drawings = P.drawings || {}; P.drawings.fill = el.value; } changed(true); return; }
     if (window.SBDAnalysisUI.onInputChange(el, P, Math.min(ui.g, P.girders.length - 1), { lov: lovOn() ? { j: lnSel() } : null })) { changed(true); return; }   // AIN: the analysis inputs (ui/analysis.js)
     if (el.dataset.path === 'xs.nb') { const LT0 = M.lineTypes(P), nb0 = LT0.length; if (UL.onChange(el, P)) { const ch = M.renumberLines(P, LT0); changed(true); if (ch) nbNotice(nb0, ch); else nbOffer(nb0); return; } }   // SB-2: N_b changed; SBNB (SB-14): typed projects re-assigned at once, with a notice and Undo
     if (UL.onChange(el, P)) { changed(true); return; }

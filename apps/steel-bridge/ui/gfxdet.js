@@ -86,7 +86,7 @@
 
   /* ================= #8 Constructibility: overhang bracket (exterior girder) =================
      As the CAD drawing (ui/gfxa.js ohGraphic): the girder's top flange and web (broken), the overhang slab from the girder centre line, the bracket (strut, hanger,
-     deck form), a, h_b, w_OH, t_OH dimensioned, the two loads. Decision (DETC, pending engineer review): the values are read from the bracket inputs the tab
+     deck form), a, h_b, w_OH, t_OH dimensioned, the two loads. Decision (DETC, this app's rule): the values are read from the bracket inputs the tab
      uses (R.F.oh.p: a, h_b, w_OH, t_OH, P_fm and γ_DC). SBBDXF (2026-11-10, engineer decision): the CAD drawing (Download DXF) reads the same inputs R.F.oh.p
      (it read R.F.oh.a ..., absent, and only ever drew its "inputs above" note). */
   function bracketModel(P, gi, oh) {

@@ -84,6 +84,12 @@ try {
   assert.ok(await p.evaluate(() => document.getElementById('sbSet').contains(document.activeElement)), 'Tab stays in the window');
   for (let i = 0; i < 5; i++) await p.keyboard.press('Shift+Tab');
   assert.ok(await p.evaluate(() => document.getElementById('sbSet').contains(document.activeElement)), 'Shift+Tab stays in the window');
+  // SFIL (#1824): the Tab walk can end on a help "?" whose tip opens on focus (the Section fills setting added one stop); then the first Esc
+  // closes the tip only (ui/settings.js onKey) and the window stays open, and the next Esc closes the window
+  if (await p.evaluate(() => { const t = document.getElementById('sbTipPop'); return !!(t && !t.hidden); })) {
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => { const t = document.getElementById('sbTipPop'); return !!(t && !t.hidden); }), false, 'Esc closes the open tip first');
+    assert.equal(await isOpen(p), true, 'the window stays open when Esc closes a tip'); }
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   assert.equal(await isOpen(p), false, 'Esc closes'); assert.notEqual(await get(p, 'framing.supClear'), 9, 'Esc = Cancel');
   assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'sbGear', 'the focus goes back to the gear');

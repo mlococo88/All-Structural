@@ -55,7 +55,7 @@
      concrete"; display only): a railing or fence over a barrier or a curb stands on its top surface (topAt below), in every renderer that
      reads these items (Drawings tab and sheets DXF, the Loads & LLDF graphic and its DXF, the 3D view). The top is that of the schematic
      barrier outline BAR_SCH (w = the barrier width at the deck by 34 in, the shape the Drawings tab draws); the Loads & LLDF graphic and the
-     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (pending engineer review: beyond it, on the sloped traffic
+     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (schematic, accepted by the engineer 2026-12-02, fixlog SBAPPR3, GD21: beyond it, on the sloped traffic
      face, they show the post starting below the block's top). */
   const APP_H = { bar: 34, rail: 42 };
   /* the schematic barrier outline as fractions [u / w, y / h] (u from the deck edge toward the roadway): the shape the DXF has drawn since
@@ -190,6 +190,100 @@
     D.line(l, x, y, cx - dx * r * 0.7, cy - dy * r * 0.7); arrow(D, l, [x, y], [cx, cy]); D.circle(l, cx, cy, r); D.text(l, cx, cy - 0.45 * h, h * 0.9, t, 1);
     if (note) D.text(l, cx + dx * (r + 0.6 * h), cy - 0.4 * h, h * 0.75, note, dx < 0 ? 2 : 0);
   }
+  /* ---------- SFIL (2026-12-02, engineer request, approved from mockups): section fills ----------
+     The project setting drawings.fill ('off' | 'color' | 'hatch' | 'both'; absent or any other value: 'color', the engineer's default for new
+     and existing projects; Settings › Detailing standards › Drawings). Display and export only: nothing computed changes.
+     Filled: every closed outline drawn with a continuous linetype (a hidden outline, e.g. the integral wearing surface, is not filled) on the
+     layers S-DECK (the slab; concrete), S-DECK-BARR, -CURB, -SDWK, -MEDN (barriers, curbs, sidewalks, medians) and S-GRDR (steel plates) inside
+     a fill scope (fills.scope: the typical cross-section, the girder section sheet, the field splice, cross-frame / diaphragm, deck overhang
+     and shear connector details), and the polygons given to fills.poly (the haunch between each top flange's top and the deck's bottom, the
+     overhang deck), which are drawn as lines only:
+       color  concrete #8f9aa5, barriers etc. #b9935a, steel #2f6db3, 50 % opacity (screen and printed sheets);
+       hatch  concrete and barriers: stipple (scattered dots and small open triangles, as AutoCAD AR-CONC); steel solid dark (#222);
+       both   concrete and barriers: the colour at 30 % under the stipple; steel solid blue at 85 %;
+       off    outlines only (the drawings as before the setting, entity for entity).
+     DXF (R12: no transparency, no HATCH entity): the fills are SOLID entities (a polygon triangulated: one 4-corner SOLID for a convex
+     quadrilateral, else ear-clipped triangles; a concave barrier outline is handled) on their own layers, <layer>-FILL (ACI 8 gray, 43 tan,
+     152 blue), opaque in CAD (freeze the layers or set their transparency there); the stipple as CIRCLE dots and closed POLYLINE triangles,
+     each wholly inside its polygon, on <layer>-HATCH (ACI 7; steel's dark solid: ACI 250). Every fill and hatch entity is put at the start of its
+     fill scope (the entity list of the view or detail; a scope inside another starts its own) and drawn first in the preview (SharedDxf bg
+     entities): behind the outlines, the rebar, the text and the dimensions in the DXF and on screen; a mark taken at the start of a scope
+     (the view's i0, a detail moved by D.move) still holds its fills; the layout of every label is unchanged (fit.scene skips them). */
+  const FILL_MODES = ['off', 'color', 'hatch', 'both'];
+  const fillMode = P => { const v = P && P.drawings && P.drawings.fill; return FILL_MODES.includes(v) ? v : 'color'; };
+  const FILL_KIND = { conc: { c: '#8f9aa5', aci: 8 }, app: { c: '#b9935a', aci: 43 }, steel: { c: '#2f6db3', aci: 152 } };
+  /* the kind of a layer (its name without the drawing's prefix): conc, app, steel or null (not filled) */
+  const fillKind = (D, l) => { const n = String(l).slice(D.px.length); return /(^|-)DECK$/.test(n) ? 'conc' : /(^|-)DECK-(BARR|CURB|SDWK|MEDN)$/.test(n) ? 'app' : /(^|-)GRDR$/.test(n) ? 'steel' : null; };
+  const pArea = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  /* the polygon cleaned: no repeated point (nor the first repeated at the end), no collinear point, counterclockwise; null when degenerate */
+  function cleanPoly(pts) {
+    const P = pts.map(p => [+p[0], +p[1]]).filter((p, i, a) => !(i && Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) < 1e-9));
+    while (P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-9) P.pop();
+    const sz = Math.max(1e-9, ...P.map(p => Math.abs(p[0])), ...P.map(p => Math.abs(p[1])));
+    for (let k = 0; k < P.length && P.length > 2;) { const a = P[(k + P.length - 1) % P.length], b = P[k], c = P[(k + 1) % P.length]; if (Math.abs(cross(a, b, c)) <= 1e-12 * sz * sz) { P.splice(k, 1); k = 0; } else k++; }
+    if (P.length < 3 || Math.abs(pArea(P)) < 1e-9) return null;
+    return pArea(P) < 0 ? P.reverse() : P;
+  }
+  const inTri = (p, a, b, c) => cross(a, b, p) >= -1e-12 && cross(b, c, p) >= -1e-12 && cross(c, a, p) >= -1e-12;
+  /* triangulate(P): a counterclockwise polygon as SOLID corner lists: itself where it is a triangle or a convex quadrilateral, else
+     ear-clipped triangles (concave outlines included) */
+  function triangulate(P) {
+    const n = P.length, convex = P.every((b, k) => cross(P[(k + n - 1) % n], b, P[(k + 1) % n]) > 0);
+    if (n === 3 || (n === 4 && convex)) return [P];
+    const V = P.slice(), out = []; let guard = 0;
+    while (V.length > 3 && guard++ < 10000) { let cut = false;
+      for (let k = 0; k < V.length; k++) { const a = V[(k + V.length - 1) % V.length], b = V[k], c = V[(k + 1) % V.length];
+        if (cross(a, b, c) <= 1e-12) continue;
+        if (V.some(p => p !== a && p !== b && p !== c && inTri(p, a, b, c))) continue;
+        out.push([a, b, c]); V.splice(k, 1); cut = true; break; }
+      if (!cut) break; }
+    if (V.length === 3) out.push(V);
+    return out;
+  }
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const hsh = (i, j, n) => { let x = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(n | 0, 2246822519 | 0); x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+  /* stipple(D, l, P): AR-CONC-like dots and small open triangles inside polygon P (counterclockwise), at the plotted size of D.k: at most one
+     in a 0.08 in (plotted) cell, placed and turned by a hash of the cell; each element only where it lies wholly inside P */
+  function stipple(D, l, P) {
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    let s = 0.08 * D.k; while (((x1 - x0) / s + 1) * ((y1 - y0) / s + 1) > 40000) s *= 1.5;   // at most about 40 000 cells in one polygon
+    const r = 0.004 * D.k, o = { bg: true }, ok = Q => Q.every(q => inPoly(q[0], q[1], P));
+    for (let i = Math.floor(x0 / s); i <= Math.ceil(x1 / s); i++) for (let j = Math.floor(y0 / s); j <= Math.ceil(y1 / s); j++) {
+      const u = n => hsh(i, j, n), cx = (i + 0.15 + 0.7 * u(1)) * s, cy = (j + 0.15 + 0.7 * u(2)) * s;
+      if (u(3) < 0.12) continue;   // scattered: some cells empty
+      if (u(3) < 0.32) { const a = (0.014 + 0.008 * u(4)) * D.k, t = u(5) * 2 * Math.PI, T = [0, 1, 2].map(m => [cx + a * Math.cos(t + m * 2 * Math.PI / 3), cy + a * Math.sin(t + m * 2 * Math.PI / 3)]);
+        if (ok(T)) D.pline(l, T, true, undefined, o); }
+      else if (ok([[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]])) D.circle(l, cx, cy, r, o); }
+  }
+  /* fillPoly(D, l, pts): the fill of polygon pts drawn on layer l (a DECK / appurtenance / GRDR layer) in D's mode */
+  function fillPoly(D, l, pts) {
+    const kind = fillKind(D, l), mode = D.fillMode; if (!kind || !mode || mode === 'off') return;
+    const P = cleanPoly(pts); if (!P) return;
+    const n0 = D.E.length; fillDraw(D, l, kind, mode, P);
+    // the new entities moved to the start of the innermost fill scope (after the fills already there): behind everything the scope draws,
+    // in the DXF (entity order) and the preview; the entities of the scope keep their order
+    const at = D.fillAt[D.fillAt.length - 1], add = D.E.splice(n0); D.E.splice(at, 0, ...add); D.fillAt[D.fillAt.length - 1] = at + add.length;
+  }
+  function fillDraw(D, l, kind, mode, P) {
+    const base = String(l).slice(D.px.length), K = FILL_KIND[kind];
+    const solid = (lay, color, opacity) => triangulate(P).forEach((T, i) => D.solid(lay, T, i ? { bg: true, color, opacity, noPreview: true } : { bg: true, color, opacity, poly: P }));
+    if (kind === 'steel') { if (mode === 'hatch') solid(D.layer(base + '-HATCH', 250), '#222', 1); else solid(D.layer(base + '-FILL', K.aci), K.c, mode === 'both' ? 0.85 : 0.5); return; }
+    if (mode !== 'hatch') solid(D.layer(base + '-FILL', K.aci), K.c, mode === 'both' ? 0.3 : 0.5);
+    if (mode !== 'color') stipple(D, D.layer(base + '-HATCH', 7), P);
+  }
+  /* attach(D, mode): D fills its closed outlines in a fill scope ('off': D is left as it is) */
+  function fillAttach(D, mode) {
+    if (!FILL_MODES.includes(mode) || mode === 'off') return D;
+    D.fillMode = mode; D.fillOn = 0; D.fillAt = []; const pl0 = D.pline;
+    D.pline = (l, pts, closed, lt, o) => { pl0(l, pts, closed, lt, o); if (D.fillOn > 0 && closed && !(o && o.bg) && (!lt || lt === 'CONTINUOUS') && (D.L[l] || {}).lt === 'CONTINUOUS') fillPoly(D, l, pts); };
+    return D;
+  }
+  /* scope(D, fn): fn() with D's closed outlines filled (a drawing without fills: fn() alone) */
+  const fillScope = (D, fn) => { if (!D.fillMode) return fn(); D.fillOn++; D.fillAt.push(D.E.length); try { return fn(); } finally { D.fillOn--; D.fillAt.pop(); } };
+  /* poly(D, l, pts): a fill without an outline of its own (the haunch: lines only), in a fill scope */
+  const fillOnly = (D, l, pts) => { if (D.fillMode && D.fillOn > 0) fillPoly(D, l, pts); };
+  const fills = { MODES: FILL_MODES, modeOf: fillMode, kindOf: fillKind, attach: fillAttach, scope: fillScope, poly: fillOnly, triangulate, cleanPoly };
   const segAt = (segs, s) => segs.find(q => s >= q.s0 - 1e-9 && s <= q.s1 + 1e-9) || segs[segs.length - 1];
   const rlNm = s => (window.SBDRolled ? window.SBDRolled.label(s) : '');   // ROLL (2026-11-23): the shape name of a rolled segment ('' for a plate segment): the labels name the shape
   /* the field splice design (engine/splices.js girder(), Field splices tab) of splice k of girder g; RS = SBDSheets.results() (the results
@@ -234,6 +328,7 @@
   function scene(D, i0) {
     const segs = [], boxes = [];
     D.E.slice(i0).forEach(e => {
+      if (e.bg) return;   // SFIL: a section fill or hatch (behind everything) is no obstacle: every label placed as before
       if (e.t === 'TEXT') { if (String(e.s).trim()) boxes.push(txBox(e.s, e.pts[0][0], e.pts[0][1], e.hh, e.j, e.rot)); }
       else if (e.t === 'LINE') segs.push(e.pts);
       else if (e.t === 'PL') { const n = e.pts.length; for (let i = 0; i < (e.closed ? n : n - 1); i++) segs.push([e.pts[i], e.pts[(i + 1) % n]]); }
@@ -317,7 +412,7 @@
       g.spl.forEach((s, k) => { const R = splR(opt.RS, g, k); if (R) D.rect(D.layer('SPLC-PLAT', 1), X(g.x0 + s) - R.fl.top.Lpl / 2, gy - R.fl.top.bo / 2, X(g.x0 + s) + R.fl.top.Lpl / 2, gy + R.fl.top.bo / 2); }); });
     // dimensions: girder spacing, cross-frames along G1 and Gn, splices along Gn, spans along G1
     const xMin = Math.min(...sup.map((_, k) => Math.min(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), g0 = G.girders[0], gN = G.girders[nb - 1];
-    D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'W_cc' : '' }); D.dimV(ly.d, yB, yT, xMin - 8 * h, null, '<> CL-CL EXT. GIRDERS');
+    D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'TOTAL' : '' }); D.dimV(ly.d, yB, yT, xMin - 8 * h, null, '<> CL-CL EXT. GIRDERS');   // SBDLBL (2026-12-03): the girder-spacing note says TOTAL (was 'W_cc'), the dimension beside it names the run
     const vT = SL.map(s => s.at[0]), vB = SL.map(s => s.ab[0]), dB = SL.map(s => [Math.min(s.bx, s.ab[0]), Math.max(s.bx, s.ab[0])]);   // the support lines' leaders above G1 and below G_nb; their runs past G_nb
     const C1 = chainFit(D, ly.d, [...g0.bear.map(b => [X(g0.x0 + b), yT]), ...g0.cps.filter(q => q.side > 0).map(q => [X(g0.x0 + q.s), yT])], yT + 3 * h, 1, { obst: [...vT, ...g0.bear.map(b => X(g0.x0 + b))], r0: 1.75, strict: true });
     const yS = Math.max(yT + 6 * h, C1.edge + 1.8 * h);
@@ -472,7 +567,7 @@
       let t = r ? r.t : o.txt ? o.txt(a, b, n, d) : n > 1 ? `${n}@${D.fmt(d)}` : D.fmt(b - a), w = tW(t, h); const mid = (a + b) / 2;
       lines.push(a, b); let fits = w + 0.8 * h <= b - a && !hitX(mid - w / 2 - 0.3 * h, mid + w / 2 + 0.3 * h, obst);
       /* DIM16: the note (0.7 h) under the dimension line where the text is inside its run (dir −1), else after the text; not on the framing
-         plan's crowded chains (o.strict): there the text gives n@s = the sum only (decision pending engineer review, fixlog DIM16) */
+         plan's crowded chains (o.strict): there the text gives n@s = the sum only (engineer decision 2026-12-02, fixlog DIM16, SBAPPR3) */
       if (r && r.note && !o.strict) {
         const wn = tW(r.note, 0.7 * h), yn = y - 1.1 * h;
         if (dir < 0 && fits && wn + 0.8 * h <= b - a && !hitX(mid - wn / 2 - 0.3 * h, mid + wn / 2 + 0.3 * h, obst)) { D.text(l, mid, yn, 0.7 * h, r.note, 1); boxes.push([mid - wn / 2, yn - 0.07 * h, mid + wn / 2, yn + 0.58 * h]); }
@@ -518,7 +613,9 @@
     if (G.app && G.app.items.some(a => a.sch)) lines.push('BARRIER, RAILING AND FENCE SHAPES AND HEIGHTS ARE SCHEMATIC.');
     return lines;
   }
-  function section(G, D, opt) {
+  /* SFIL: the typical cross-section in a fill scope (the deck, appurtenances, haunches and girder plates filled in the project's mode) */
+  function section(G, D, opt) { return fills.scope(D, () => section0(G, D, opt)); }
+  function section0(G, D, opt) {
     opt = opt || {}; const dk = G.deck, nb = G.nb, xg = G.ys.map(y => y * 12), W = xg[nb - 1], xL = -dk.ohL * 12, xR = W + dk.ohR * 12;
     D.k = opt.k || scaleFor((xR - xL) * 1.3, 30); D.h = TXT * D.k; const h = D.h, i0 = D.mark();
     const ly = { g: D.layer('GRDR', 5), dk: D.layer('DECK', 7), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER');
@@ -530,13 +627,14 @@
     let yBot = 0;
     xg.forEach((x, i) => { const s = sec[i], yt = yT - (tTop - s.topT), yb = yt - s.topT - s.D - s.botT; yBot = Math.min(yBot, yb);
       D.rect(ly.g, x - s.topB / 2, yt - s.topT, x + s.topB / 2, yt); D.rect(ly.g, x - s.tw / 2, yt - s.topT - s.D, x + s.tw / 2, yt - s.topT); D.rect(ly.g, x - s.botB / 2, yb, x + s.botB / 2, yt - s.topT - s.D);
-      D.line(ly.dk, x - s.topB / 2, yt, x - s.topB / 2, yT + hh); D.line(ly.dk, x + s.topB / 2, yt, x + s.topB / 2, yT + hh); });
+      D.line(ly.dk, x - s.topB / 2, yt, x - s.topB / 2, yT + hh); D.line(ly.dk, x + s.topB / 2, yt, x + s.topB / 2, yT + hh);
+      if (yT + hh > yt + 1e-9) fills.poly(D, ly.dk, [[x - s.topB / 2, yt], [x + s.topB / 2, yt], [x + s.topB / 2, yT + hh], [x - s.topB / 2, yT + hh]]); });   // SFIL: the haunch (top of the flange to the deck's bottom)
     // girder centerlines and labels; under them the girder spacing (from the deck edges), the out-to-out width and the bottom flange
     xg.forEach((x, i) => { D.line(ly.c, x, yDT + 2 * h, x, yBot - h, cl); D.text(ly.t, x, yBot - 2.3 * h, h, G.girders[i].label, 1); });
     const s0 = sec[0], yt0 = yT - (tTop - s0.topT), yb0 = yt0 - s0.topT - s0.D - s0.botT, fl = [-s0.botB / 2, s0.botB / 2];
     const x0 = Math.min(xL, -Math.max(s0.topB, s0.botB) / 2), col = j => x0 - (3 + 3 * j) * h, cols = [[col(3) - 0.2 * D.k, col(0) + 0.05 * D.k]];   // the left columns (their texts below the girder)
     const yS = yBot - 4.6 * h, C1 = chainFit(D, ly.d, [[xL, yT + hh], ...xg.map(x => [x, yBot - 2.8 * h]), [xR, yT + hh]], yS, -1, { obst: [...fl, xL, xR, ...cols],   // the out-to-out extension lines (xL, xR) and the bottom flange's (fl) pass through its rows
-      name: (a, b) => Math.abs(a - xg[0]) < 1e-3 && Math.abs(b - W) < 1e-3 ? 'W_cc' : '' });   // DIM16: the note's name of the spacing run from G1 to G_nb
+      name: (a, b) => Math.abs(a - xg[0]) < 1e-3 && Math.abs(b - W) < 1e-3 ? 'CL-CL EXT. GIRDERS' : '' });   // DIM16: the note's name of the spacing run from G1 to G_nb (SBDLBL 2026-12-03: plain wording, was 'W_cc', the input's symbol)
     const yO = C1.edge - 1.9 * h, C2 = chainFit(D, ly.d, [[xL, yT + hh], [xR, yT + hh]], yO, -1, { obst: [...fl, ...cols], txt: () => `${D.fmt(xR - xL)} OUT-TO-OUT OF DECK` });
     const yF = C2.edge - 1.9 * h, bt = `BOT. FL. ${dIn(s0.botB)} x ${dIn(s0.botT)}`, bw = tW(bt, h);
     if (bw + 0.8 * h <= s0.botB) D.dimH(ly.d, fl[0], fl[1], yF, yb0, bt);
@@ -633,6 +731,7 @@
      that), each at its own scale. Returns { D (SharedDxf drawing), views: [{ id, title, i0, i1, k, h }] }. */
   function all(G, opt) {
     opt = opt || {}; const D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true }), views = [];   // DIM16; LDRA: arrowheads on the dimensions
+    fills.attach(D, opt.fill || fills.modeOf(G.P));   // SFIL: the section fills of the project's setting (opt.fill: a mode in its place)
     const place = v => { if (views.length) { const p = views[views.length - 1], bp = D.bbox(p.i0, p.i1), b = D.bbox(v.i0, v.i1); if (isFinite(b[0])) D.move(v.i0, bp[0] - b[0], bp[1] - 4 * p.h - b[3]); } views.push(v); };
     place(plan(G, D, opt)); place(elevation(G, D, opt.gi || 0, opt)); place(section(G, D, opt));
     return { D, views };
@@ -640,5 +739,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, arrow, segAt, splR, brgType, tsType, bwName };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();

@@ -23,7 +23,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
 /* the PDF's pages: [{ w, h }] (pdfinfo) */
 function pages(f) {
-  const t = execFileSync('pdfinfo', ['-f', '1', '-l', '999', f], { encoding: 'utf8' });
+  const t = execFileSync('pdfinfo', ['-f', '1', '-l', '999', f], { encoding: 'utf8', maxBuffer: 64 << 20 });
   return [...t.matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts/g)].map(m => ({ w: +m[1], h: +m[2] }));
 }
 /* the stroked rectangles of page n (pdftocairo -svg): [{ x0, y0, x1, y1 }] in pt, transform applied */
@@ -176,7 +176,7 @@ for (const key of want) {
     if (T.frame) frameCheck(T.frame, [Rc], 'Print sheet');
     else { const e = T.border || 18, outer = Rc.find(r => Math.abs(r.x0 - e) < tol && Math.abs(r.y0 - e) < tol && Math.abs(r.x1 - 1224 + e) < tol && Math.abs(r.y1 - 792 + e) < tol);
     check(!!outer, `the sheet's outer border ${e / 72} in inside the page edge: (${e}, ${e})-(${1224 - e}, ${792 - e}) pt${outer ? '' : ': not found'}`); }
-    if (T.sheetText) { const t1 = execFileSync('pdftotext', [f1, '-'], { encoding: 'utf8' }); check(T.sheetText.test(t1), `the printed sheet's text matches ${T.sheetText}`); }
+    if (T.sheetText) { const t1 = execFileSync('pdftotext', [f1, '-'], { encoding: 'utf8', maxBuffer: 64 << 20 }); check(T.sheetText.test(t1), `the printed sheet's text matches ${T.sheetText}`); }
     const kw = K.w * 72, kh = K.h * 72, hit = Rc.find(r => Math.abs(r.x1 - r.x0 - kw) < tol && Math.abs(r.y1 - r.y0 - kh) < tol);
     check(!!hit, `to scale: ${K.what}: expected ${kw.toFixed(2)} x ${kh.toFixed(2)} pt (${K.w.toFixed(4)} x ${K.h.toFixed(4)} in)${hit ? `, measured ${(hit.x1 - hit.x0).toFixed(2)} x ${(hit.y1 - hit.y0).toFixed(2)} pt` : ': no such rectangle on the page'}`);
     await o.p.waitForTimeout(100);
@@ -196,7 +196,7 @@ for (const key of want) {
     if (T.reportOpen) await T.reportOpen(o.p, X);   // a tool that prints the open tab: the Report tab first (X: the frame, CBMR)
     const f3 = path.join(OUT, `${key}-report.pdf`);
     await o.p.pdf({ path: f3, preferCSSPageSize: true, printBackground: true });
-    const P3 = pages(f3), txt = execFileSync('pdftotext', [f3, '-'], { encoding: 'utf8' });
+    const P3 = pages(f3), txt = execFileSync('pdftotext', [f3, '-'], { encoding: 'utf8', maxBuffer: 64 << 20 });
     if (T.report) check(P3.length > 1 && P3.every(q => Math.abs(q.w - 612) < 0.5 && Math.abs(q.h - 792) < 0.5) && T.report.test(txt), `Ctrl+P / Print: the Report, ${P3.length} letter pages`);
     else check(!P3.some(q => Math.abs(q.w - 1224) < 0.5 && Math.abs(q.h - 792) < 0.5), `Ctrl+P / Print (no Report in this tool): the page as before, ${P3.length} page(s), no 17 x 11 sheet page`);
     if (T.report) check(!/PLOT THIS SHEET|SHEET TITLE/.test(txt), 'Ctrl+P / Print: no drawing sheet in the Report print');

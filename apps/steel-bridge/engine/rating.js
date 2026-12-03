@@ -21,7 +21,8 @@
    (6.10.9), F_crw (Service II web, 6.10.4.2.2-4). Where a capacity depends on the load (F_crw through D_c), RF is the load factor at which
    the check reaches its limit (found by bisection), as GS20's quadratic does.
    The flange lateral bending f_ℓ of the design check is kept in the rating as a constant (the design check's value): M_u + f_ℓS_x/3,
-   f_bu + f_ℓ/3, and f_f + f_ℓ/2 at Service II.
+   f_bu + f_ℓ/3. At Service II no f_ℓ term (SBRTFL, engineer 2026-12-03: MBE 6A.6.4.2.2 leaves it to the Owner, dropped for straight
+   girders, which is all this app models; before: f_f + f_ℓ/2).
 
    Code: AASHTO Manual for Bridge Evaluation (MBE), 4th Edition (2026), Section 6A (engineer decision 2026-11-10; until then the 3rd Ed.,
    2018). The article, table and equation numbers used here (6A.4.2.1, Eqs. 6A.4.2.1-1 to -4, Tables 6A.4.2.2-1, 6A.4.2.3-1, 6A.4.2.4-1,
@@ -176,6 +177,8 @@
   }
 
   /* ---------- Service II (MBE 6A.6.4.2.2; LRFD 6.10.4.2.2) ---------- */
+  /* FL_NOTE (SBRTFL, engineer 2026-12-03): the Service II flange rating takes no flange lateral bending term (stated on every Service II flange row) */
+  const FL_NOTE = 'No flange lateral bending term f_ℓ/2 in the Service II rating: MBE 4th Ed. Art. 6A.6.4.2.2 leaves the lateral bending stress to the Owner, and it is omitted for straight girders (this app models straight girders only; a curved girder would keep it). The Flexure tab\'s design check (GS12) keeps f_f + f_ℓ/2.';
   /* service(r, opt): opt = { G, phi, mat: { Fyw } }; both flanges (Eqs. 6.10.4.2.2-1, -2; noncomposite -3) and, where 6.10.4.2.2 requires it, the web (Eq. -4:
      f_c ≤ F_crw, D_c from the Service II stresses: the RF is the load factor at which f_c = F_crw). γ_D = 1.0, φ_c φ_s not applied.
      Flange limit f_R (MBE 4th Ed. Art. 6A.6.4.2.2, p. 6-66): 0.95 F_yf composite (negative flexure of continuous spans included), 0.80 R_h F_yf
@@ -189,13 +192,17 @@
       const fl = r.stg.LL[f]; if (!(Math.abs(fl) > 1e-6)) return;
       const sg = Math.sign(fl), T = f === 'top' ? 't' : 'b', fn = f === 'top' ? 'top' : 'bottom', Fy = f === 'top' ? FyT : FyB;
       const s1 = X => sg * (r.stg[X] ? r.stg[X][f] : 0);
-      const DC = s1('DC1') + s1('DC2') + adds(s1('UF')), DW = s1('DW') + adds(s1('UT')), flSv = r.flSv != null ? r.flSv : r.fl, flat = r.nc ? (f === 'top' ? Math.max(r.flT || 0, 0) : Math.max(flSv || 0, 0)) : f === 'bot' ? Math.max(flSv || 0, 0) : 0;   // F2 (2026-11-19): f_ℓ at Service II (engine/flexure.js r.flSv), as GS12
+      // SBRTFL (engineer 2026-12-03, "Drop for straight"): no f_ℓ/2 term at Service II in the rating. MBE 4th Ed. Art. 6A.6.4.2.2 leaves the
+      // flange lateral bending to the Owner; this app models straight girders only (no curved path), so the rating never takes it. Before:
+      // F = f_ℓ/2 (f_ℓ at Service II, engine/flexure.js r.flSv, as GS12: bottom flange composite, either flange noncomposite). The design
+      // check GS12 (Flexure tab) keeps f_f + f_ℓ/2.
+      const DC = s1('DC1') + s1('DC2') + adds(s1('UF')), DW = s1('DW') + adds(s1('UT'));
       out.push(make({ ...base, key: 'sv' + T, title: `Service II, ${fn} flange (permanent deformation)`, ref: `${ED} Eq. 6.10.4.2.2-${r.nc ? 3 : f === 'top' ? 1 : 2}`,
         Rn: r.nc ? coef * r.Rh * Fy : coef * Fy, RnSym: r.nc ? `${coef.toFixed(2)}R_{h}F_{yf}` : `${coef.toFixed(2)}F_{yf}`, RnSub: r.nc ? `${coef.toFixed(2)}(${n3(r.Rh)})(${n2(Fy)})` : `${coef.toFixed(2)}(${n2(Fy)})`,
         RnLabel: `Service II flange stress limit f_R (${r.nc ? 'noncomposite: 0.80R_hF_yf' : 'composite: 0.95F_yf, no R_h'}; MBE 4th Ed. Art. 6A.6.4.2.2)`, RnRef: `${MBE} Art. 6A.6.4.2.2 (p. 6-66)`, RnStep: `fx.sv${f === 'top' ? 't' : 'b'}.ok`, RnTab: 'flexure',
-        CNote: r.nc ? '' : `MBE 4th Ed. Art. 6A.6.4.2.2 sets f_R = 0.95F_yf for composite sections, including negative flexure of continuous spans, without the hybrid factor of LRFD Eqs. 6.10.4.2.2-1 and -2 (R_h = ${n3(r.Rh)} here${Math.abs(r.Rh - 1) > 1e-12 ? '; the Flexure tab\'s design check keeps 0.95R_hF_yf' : ', so the limit equals the design check\'s'}).`,
+        CNote: (r.nc ? '' : `MBE 4th Ed. Art. 6A.6.4.2.2 sets f_R = 0.95F_yf for composite sections, including negative flexure of continuous spans, without the hybrid factor of LRFD Eqs. 6.10.4.2.2-1 and -2 (R_h = ${n3(r.Rh)} here${Math.abs(r.Rh - 1) > 1e-12 ? '; the Flexure tab\'s design check keeps 0.95R_hF_yf' : ', so the limit equals the design check\'s'}). `) + FL_NOTE,
         parts: [{ id: 'Rh', label: r.nc ? 'Hybrid factor and flange yield strength' : 'Flange yield strength (R_h not applied, composite)', sym: r.nc ? 'R_{h},\\ F_{yf}' : 'F_{yf}', eq: '', sub: r.nc ? `${n3(r.Rh)},\\ ${n2(Fy)}` : n2(Fy), value: r.nc ? coef * r.Rh * Fy : coef * Fy, unit: 'ksi', d: 3, ref: r.nc ? `${ED} Art. 6.10.1.10.1` : `${MBE} Art. 6A.6.4.2.2` }],
-        DC, DW, LL: Math.abs(fl), F: flat / 2, Fsym: '\\frac{1}{2}f_{\\ell}', Fnote: 'f_ℓ at Service II as the design check GS12 takes it.',
+        DC, DW, LL: Math.abs(fl),
         DCsym: `f_{DC,${T}}`, DWsym: `f_{DW,${T}}`, LLsym: `f_{LL+IM,${T}}`, DCeq: `f_{DC1} + f_{DC2}${r.ut ? ' + f_{UF}' : ''}`, DCsub: `${n3(s1('DC1'))} + ${n3(s1('DC2'))}${r.ut ? ` + ${n3(adds(s1('UF')))}` : ''}`,
         DWsub: r.ut ? `${n3(s1('DW'))} + ${n3(adds(s1('UT')))}` : '', DCnote: `Unfactored stresses at the ${fn} of the steel, ${sg < 0 ? 'compression' : 'tension'} positive (the live-load direction), each on its own section.` }, G, ph));
     });
@@ -305,10 +312,10 @@
        lane-type legal load model (Figs. D6A-4, D6A-5; Art. 6A.4.4.2.1a): 75 % of Type 3-3 + 0.2 klf (no IM on the lane load, Art. 6A.4.4.3), two
          such trucks for negative moment and interior reactions (the MBE figure spaces them 30 ft; the shared engine searches 30 ft and more, which
          includes the MBE case); its effects are used for negative moment (continuous girders, every span length), for the shear at the stations of
-         the negative-moment regions around the piers (the interior reactions; decision pending engineer review), and for every effect in spans
+         the negative-moment regions around the piers (the interior reactions; an assumption of this app, open item LPR in pending/steel-bridge.md), and for every effect in spans
          longer than 200 ft; rated load and posting with W = 80 kip (Arts. 6A.4.4.4, 6A.8.3);
        emergency vehicles EV2, EV3 (FAST Act; FHWA memorandum of 2016-11-03; the MBE 4th Ed. does not cover them): γ_LL from the legal-load table (the conservative default, ≥ 1.30) or
-         1.30 (the FHWA memorandum) by the engineer's choice; decision pending engineer review;
+         1.30 (the FHWA memorandum) by the engineer's choice (a drop-down; the default is an assumption of this app, open item MBV 7 in pending/steel-bridge.md);
        permit loads: Strength II, γ_LL from Table 6A.4.5.4.2a-1 by permit type: routine or annual (by ADTT and GVW / AL) with the design
          (multi-lane) factor; special or limited-crossing permits with the one-lane factor without the multiple presence factor (Art. 6A.4.5.4.2b:
          this app's fatigue factors, g_1 / 1.2) and γ_LL 1.40 (multiple trips, fewer than 100 crossings, mixed with traffic), 1.20 (single trip,
@@ -456,9 +463,9 @@
   /* BASIS: the MBE 4th Ed. basis notes shown on the Rating tab, the Summary tab, the left summary column and the Report (§6 / #1284;
      plain text, HTML-safe). */
   const BASIS = {
-    svc: 'Service II flange limit f_R = 0.95F_yf for composite sections (negative flexure included; no hybrid factor R_h) and 0.80R_hF_yf for noncomposite sections (MBE 4th Ed. Art. 6A.6.4.2.2, p. 6-66).',
+    svc: 'Service II flange limit f_R = 0.95F_yf for composite sections (negative flexure included; no hybrid factor R_h) and 0.80R_hF_yf for noncomposite sections (MBE 4th Ed. Art. 6A.6.4.2.2, p. 6-66). No flange lateral bending term f_ℓ/2 at Service II: the article leaves it to the Owner, omitted for straight girders (all girders in this app are straight).',
     shear: 'Shear at the Strength limit state takes the system factor φ_s = 1.0 (MBE 4th Ed. Art. 6A.4.2.4, p. 6-25): C = φ_cφ_vV_n; the entered φ_s applies to flexure (C = φ_cφ_sφ_fR_n, φ_cφ_s ≥ 0.85, Eq. 6A.4.2.1-3).' };
-  BASIS.short = 'Rating per MBE 4th Ed. (2026): Service II f_R = 0.95F_yf composite, 0.80R_hF_yf noncomposite (6A.6.4.2.2); φ_s = 1.0 on shear (6A.4.2.4).';
+  BASIS.short = 'Rating per MBE 4th Ed. (2026): Service II f_R = 0.95F_yf composite, 0.80R_hF_yf noncomposite, no f_ℓ/2 term (straight girders) (6A.6.4.2.2); φ_s = 1.0 on shear (6A.4.2.4).';
   window.SBDRating = { MBE, BASIS, factors, phi, rf, kAt, flexure, service, shear, shearCases, noDoublePL, fatigue, target, girder,
     gammaLegal, gammaPermit, weightRatio, parseAxles, vehicleList, vehicleLL, laneModelNeeded, permitLane, LANE_W, posting, vehTarget, VEH_GROUPS, VEH_SHORT, PERMIT_TYPES, PERMIT_KEYS };
 })();

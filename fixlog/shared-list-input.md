@@ -174,3 +174,9 @@ Loaded by: see `shared/README.md`. Tests: `node tests/engine/run.mjs list-input`
 "Approach curb reveal (CTDOT curb check)" (the owner geometry settings xs.sidewalks.curbW / curbH, OGW). Checked with `--a origin/main --out`:
 the only differences of both cases were those two labels on the layout, xsec, loads, fs and spl input panels; the saved project, the saved
 text, the Section properties, Loads and Analysis text identical (the new fields are written only when entered). Coordinator's OK 2026-12-01.
+
+## 2026-12-03 — PR #1831 (RHYB) — tests/smoke/list-input.mjs, the sbridge part: the R_h = 1.0 step's "max" read as "min" (test only)
+- **Why:** RHYB (#1831, CLAUDE.md §4 in its PR) sets R_h = 1.0 only when F_yw ≥ max(F_yt, F_yb) (was min). For the smoke's all-50 ksi project R_h is 1.0 on both sides; only the worked step's text on the Section properties tab differs ("≥ max(F_yt, F_yb)" for "≥ min(F_yt, F_yb)", in its KaTeX source and rendered forms).
+- **Checked:** raw readouts A vs B (`--part sbridge --out`), both cases, character diff: the only differences are "min" → "max" in that step (6 places per case); the saved project, saved text, Loads, Analysis and input-panel text identical.
+- **Change (`TOOLS.sbridge.read`, anchor `return k.innerText.replace('Shears (unfactored, per girder;`):** appends `.replace(/\\max\(F_\{yt\}, F_\{yb\}\)/g, '\\min(F_{yt}, F_{yb})').replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt')`.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: all passed (it failed before the change: default 7e65977a9d99 / eb2201c2a599, custom ec04790b9834 / 78eaed612852).

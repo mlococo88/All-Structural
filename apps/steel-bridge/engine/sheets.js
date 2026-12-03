@@ -374,6 +374,7 @@
     const tf = { b: s.topB, t: s.topT }, bf = { b: s.botB, t: s.botT }, tw = s.tw, Dm = s.D, ts = dk.ts, hh = dk.haunch, oh = dk.ohL * 12, a = +o.a || 36, hb0 = +o.hb || 54, hb = Math.min(hb0, Dm + tf.t), tOH = +o.tOH || ts;
     D.rect(ly.g, -tf.b / 2, -tf.t, tf.b / 2, 0); D.rect(ly.g, -tw / 2, -tf.t - Dm, tw / 2, -tf.t); D.rect(ly.g, -bf.b / 2, -tf.t - Dm - bf.t, bf.b / 2, -tf.t - Dm);
     D.pline(ly.dk, [[-oh, hh], [48, hh], [48, hh + ts], [-oh, hh + tOH]], false); D.line(ly.dk, -oh, hh, -oh, hh + tOH); D.line(ly.dk, -tf.b / 2, 0, -tf.b / 2, hh);
+    { const FL = DW().fills; FL.poly(D, ly.dk, [[-oh, hh], [48, hh], [48, hh + ts], [-oh, hh + tOH]]); if (hh > 0) FL.poly(D, ly.dk, [[-tf.b / 2, 0], [tf.b / 2, 0], [tf.b / 2, hh], [-tf.b / 2, hh]]); }   // SFIL: the deck (an open outline) and the haunch
     D.line(ly.br, -tw / 2, -tf.t - hb, -tw / 2 - a, hh - 0.01); D.line(ly.br, -tw / 2 - a, hh, -tw / 2, hh); D.line(ly.c, 0, hh + ts + 2 * h, 0, -tf.t - Dm - bf.t - 2 * h, cl);
     D.dimH(ly.d, -oh, 0, hh + ts + 3 * h, hh + tOH, 'OVERHANG <>'); D.dimH(ly.d, -tw / 2 - a, -tw / 2, -tf.t - hb - 3 * h, -tf.t - hb, 'a = <>'); D.dimV(ly.d, -tf.t - hb, hh, -tw / 2 - a - 3 * h, -tw / 2 - a, 'hb = <>');
     D.text(ly.t, -oh, hh + ts + 7 * h, 1.3 * h, 'DECK OVERHANG AND TEMPORARY BRACKET (EXTERIOR GIRDER G1)');
@@ -405,8 +406,8 @@
      depths) or a project saved before girder types: cfDetail(D, C, null), the drawing as before, byte for byte. */
   const cfGroups = P => window.SBDCrossframes.bayGroups(P);   // SB-23: the grouping moved to engine/crossframes.js bayGroups (unchanged), shared with the Cross-frames tab's Download DXF
   function cf(D, C) {
-    const GR = cfGroups(C.P); if (!GR) return cfDetail(D, C, null);
-    let yb = null; GR.forEach(g => { const i0 = D.mark(); cfDetail(D, C, g); if (yb != null) { const b = D.bbox(i0); D.move(i0, 0, yb - 16 * D.h - b[3]); } yb = D.bbox(i0)[1]; });
+    const GR = cfGroups(C.P); if (!GR) return DW().fills.scope(D, () => cfDetail(D, C, null));
+    let yb = null; GR.forEach(g => { const i0 = D.mark(); DW().fills.scope(D, () => cfDetail(D, C, g)); if (yb != null) { const b = D.bbox(i0); D.move(i0, 0, yb - 16 * D.h - b[3]); } yb = D.bbox(i0)[1]; });   // SFIL: each detail filled in its own scope (its fills move with it)
   }
   function cfDetail(D, C, grp) {
     const G = C.G, CF = window.SBDCrossframes, I = CF.inputsOf(C.P, { bays: false }), E = CF.envOf(C.P), s0 = G.girders[grp ? grp.s.line : 0].segs[0], h = D.h;
@@ -493,6 +494,7 @@
     const G = C.G, h = D.h, ly = { g: D.layer('GRDR', 5), s: D.layer('STUD', 2), dk: D.layer('DECK', 7), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7) }, Z = studZones(C), s0 = G.girders[Math.min(1, G.nb - 1)].segs[0];
     const z0 = Z.z[0] || { nr: 3, p: 12 }, bt = s0.topB, tt = s0.topT, d = +((C.P.studs || {}).d) || 0.875, hs = +((C.P.studs || {}).h) || 6, n = +z0.nr || 3, dk = { ts: G.deck.ts, hh: G.deck.haunch };
     D.rect(ly.g, -bt / 2, -tt, bt / 2, 0); D.rect(ly.g, -s0.tw / 2, -tt - 8, s0.tw / 2, -tt); D.rect(ly.dk, -bt / 2 - 12, dk.hh, bt / 2 + 12, dk.hh + dk.ts); D.line(ly.dk, -bt / 2, 0, -bt / 2, dk.hh); D.line(ly.dk, bt / 2, 0, bt / 2, dk.hh);
+    if (dk.hh > 0) DW().fills.poly(D, ly.dk, [[-bt / 2, 0], [bt / 2, 0], [bt / 2, dk.hh], [-bt / 2, dk.hh]]);   // SFIL: the haunch
     const sp = n > 1 ? Math.min(4 * d * 1.5, (bt - 2 * 1.5) / (n - 1)) : 0, xs = [...Array(n)].map((_, i) => (i - (n - 1) / 2) * sp);
     xs.forEach(x => { D.rect(ly.s, x - d / 2, 0, x + d / 2, hs - 0.375); D.rect(ly.s, x - d * 0.8, hs - 0.375, x + d * 0.8, hs); });
     if (n > 1) D.chainH(ly.d, [-bt / 2, ...xs, bt / 2], -tt - 3 * h, -tt); D.dimV(ly.d, 0, hs, bt / 2 + 12 + 3 * h, xs[xs.length - 1], 'STUD <>'); D.dimV(ly.d, dk.hh, dk.hh + dk.ts, -bt / 2 - 12 - 3 * h, -bt / 2 - 12, 'DECK <>');
@@ -650,7 +652,7 @@
     const box = [-Math.max(be / 2, half), 0, Math.max(be / 2, half), yS0 + tdk], grow = (x0, y0, x1, y1) => { box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1); };
     // steel, haunch, slab (integral wearing surface hidden), girder centreline
     D.rect(ly.g, -p.botB / 2, 0, p.botB / 2, p.botT); D.rect(ly.g, -p.tw / 2, p.botT, p.tw / 2, p.botT + p.D); D.rect(ly.g, -p.topB / 2, p.botT + p.D, p.topB / 2, d);
-    if (hh > 0) { D.line(ly.dk, -p.topB / 2, d, -p.topB / 2, yS0); D.line(ly.dk, p.topB / 2, d, p.topB / 2, yS0); }
+    if (hh > 0) { D.line(ly.dk, -p.topB / 2, d, -p.topB / 2, yS0); D.line(ly.dk, p.topB / 2, d, p.topB / 2, yS0); DW().fills.poly(D, ly.dk, [[-p.topB / 2, d], [p.topB / 2, d], [p.topB / 2, yS0], [-p.topB / 2, yS0]]); }   // SFIL: the haunch
     D.rect(ly.dk, -be / 2, yS0, be / 2, yS1); if (tdk > ts + 1e-9) D.rect(ly.dk, -be / 2, yS1, be / 2, yS0 + tdk, hid);
     D.line(ly.c, 0, -1.5 * h, 0, yS0 + tdk + 1.5 * h, cl);
     const lab = [], G = V.grade || {}, gr = k => G[k] ? ` (GR. ${str(G[k]).toUpperCase()})` : '';
@@ -741,7 +743,7 @@
   /* the sections one under the other (each with its property tables), from the top left at (0, 0); returns the extents */
   function gsecViews(D, V) {
     const h = D.h; let y = 0, x1 = 0, y0 = 0;
-    V.secs.forEach(q => { const i0 = D.mark(), b = gsecView(D, V, q); D.move(i0, -b[0], y - b[3]); x1 = Math.max(x1, b[2] - b[0]); y0 = y - (b[3] - b[1]); y = y0 - 5 * h; });
+    V.secs.forEach(q => { const i0 = D.mark(), b = DW().fills.scope(D, () => gsecView(D, V, q)); D.move(i0, -b[0], y - b[3]); x1 = Math.max(x1, b[2] - b[0]); y0 = y - (b[3] - b[1]); y = y0 - 5 * h; });   // SFIL: each section filled
     return [0, y0, x1, 0];
   }
   /* blocks in columns of height Hc (model units) from (x, y) down; returns the right edge */
@@ -775,11 +777,14 @@
   }
 
   /* build(G, RS, opt): the sheet set of model G (SBDDrawings.model) with the results RS (results(); null: the sheets that need them are
-     listed as not generated). opt: { paper: 'D' | 'B', date ('YYYY-MM-DD', default today), prefix ('S-'), only: [ids], half (a half-size print:
+     listed as not generated). opt: { paper: 'D' | 'B', date ('YYYY-MM-DD', default today), prefix ('S-'), only: [ids], fill (SFIL: a section fill mode
+     in place of the project's drawings.fill), half (a half-size print:
      the SCALE cell says "(HALF SIZE)", the footer gives the print's scale 1:2k and the outer border is left out (SBPS-4); the Drawings tab's Print buttons on paper D, SBPS-3) }.
      Returns { D, sheets: [{ n, id, title, k, W, H, ox, i0, iC (title block start), i1, over }], miss: [[what, why]], Q (quantities) } */
   function build(G, RS, opt) {
     opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true });   // DIM16; LDRA (2026-12-02): arrowheads on the dimensions (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
+    DW().fills.attach(D, opt.fill || DW().fills.modeOf(P));   // SFIL: the section fills of the project's setting (opt.fill: a mode in its place)
+    const FS = fn => (D_, C_) => DW().fills.scope(D_, () => fn(D_, C_));   // SFIL: a detail drawn in a fill scope
     const C = { G, RS, P, o: opt, list: [], miss: [], date: opt.date || new Date().toISOString().slice(0, 10) }, list = [], skip = (w, why) => C.miss.push([w, why]);
     const add = (id, title, fn, c, kmin, grp, kOf) => list.push({ id, title, fn, c: { ...C, ...(c || {}) }, kmin, grp, kOf });   // SBTXT: grp (the sheets of a split drawing, for opt.only), kOf (at the scale of that sheet)
     const NOR = 'RESULTS NOT CALCULATED (DRAWINGS TAB: CALCULATE RESULTS)', anOk = pg => RS && RS.pg[pg] && RS.pg[pg].an;
@@ -805,7 +810,7 @@
       if (!RS) skip('FIELD SPLICE', NOR);
       else RS.pgs.forEach(pg => { const r = RS.pg[pg], L = (r.spl && r.spl.list) || [], ln = linesOf(G, pg);
         if (!r.spl) { skip(`FIELD SPLICES ${ln.join(', ')}`, str(r.err.spl || r.err.an || 'NOT DESIGNED').toUpperCase()); return; }
-        L.forEach((s, k) => { if (s.R && s.R.fl && !(s.R.errors && s.R.errors.length)) add(`spl${pg}_${k}`, `FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, splice, { R: s.R, name: `FS${k + 1} AT ${f2(s.x)} FT`, lines: `GIRDERS ${ln.join(', ')}` }, 3);
+        L.forEach((s, k) => { if (s.R && s.R.fl && !(s.R.errors && s.R.errors.length)) add(`spl${pg}_${k}`, `FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, FS(splice), { R: s.R, name: `FS${k + 1} AT ${f2(s.x)} FT`, lines: `GIRDERS ${ln.join(', ')}` }, 3);
           else skip(`FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, str((s.R && s.R.errors || []).join(' ') || 'NOT DESIGNED').toUpperCase().slice(0, 80)); }); });
     } else skip('FIELD SPLICE', 'NO FIELD SPLICES IN THE FRAMING');
     if (!RS) skip('ANALYSIS DIAGRAMS', NOR);
@@ -814,11 +819,11 @@
     if (RS && RS.pgs.some(pg => (RS.pg[pg].gov || []).length)) add('summ', 'DESIGN SUMMARY', summary, {}, 1); else skip('DESIGN SUMMARY', RS ? 'NO CHECK RESULTS' : NOR);
     if (RS && RS.pgs.some(anOk)) add('reac', 'BEARING REACTIONS', reac, {}, 1); else skip('BEARING REACTIONS', RS ? 'THE STRUCTURAL ANALYSIS HAS INPUT ERRORS' : NOR);
     if (RS && RS.pgs.some(pg => RS.pg[pg].fat && RS.pg[pg].fat.FR && (RS.pg[pg].fat.FR.rows || []).length)) add('fat', 'FATIGUE AND FRACTURE', fat, {}, 1); else skip('FATIGUE AND FRACTURE', RS ? 'NO FATIGUE DETAILS' : NOR);
-    if (G.deck.ohL > 0) add('oh', 'DECK OVERHANG', overhang, {}, 4); else skip('DECK OVERHANG', 'NO LEFT DECK OVERHANG');
+    if (G.deck.ohL > 0) add('oh', 'DECK OVERHANG', FS(overhang), {}, 4); else skip('DECK OVERHANG', 'NO LEFT DECK OVERHANG');
     if (((G.stf || {}).bearing || {}).types) add('bs', 'BEARING STIFFENER DETAILS', bs, {}, 4); else skip('BEARING STIFFENER DETAILS', 'NO BEARING STIFFENER TYPES');
     if (window.SBDCrossframes && G.nb > 1) add('cf', G.cf.dia ? 'DIAPHRAGM DETAILS' : 'CROSS-FRAME DETAILS', cf, {}, 4); else skip('CROSS-FRAME DETAILS', 'ONE GIRDER');
     if (G.girders.some(g => g.cps.length || g.stiff.length)) add('ts', 'STIFFENER AND CONNECTION PLATE DETAILS', ts, {}, 4); else skip('STIFFENER AND CONNECTION PLATE DETAILS', 'NO CONNECTION PLATES OR STIFFENERS');
-    if (studZones(C)) add('sc', 'SHEAR CONNECTOR DETAILS', sc, {}, 3); else skip('SHEAR CONNECTOR DETAILS', RS ? 'NO STUD PITCH ZONES' : `NO STUD PITCH ZONES ENTERED; ${NOR}`);
+    if (studZones(C)) add('sc', 'SHEAR CONNECTOR DETAILS', FS(sc), {}, 3); else skip('SHEAR CONNECTOR DETAILS', RS ? 'NO STUD PITCH ZONES' : `NO STUD PITCH ZONES ENTERED; ${NOR}`);
     add('std', 'STANDARD DETAILS AND STAGING NOTES', std, {}, 3);
     if (!RS) skip('FLANGE TRANSITION DETAILS', NOR); else if (trGroups(C).length) add('wt', 'FLANGE TRANSITION DETAILS', wt, {}, 3); else skip('FLANGE TRANSITION DETAILS', 'NO SHOP FLANGE TRANSITIONS');
     const only = opt.only ? list.filter(s => opt.only.includes(s.grp || s.id)) : list;
