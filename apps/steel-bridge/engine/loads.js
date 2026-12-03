@@ -168,9 +168,11 @@
     // distribution
     const method = a.method === 'aashto' ? 'aashto' : a.method === 'ridot' ? 'ridot' : 'massdot', xbar = ub.reduce((s, x) => s + x, 0) / N, c = ub.map(x => x - xbar), S2 = c.reduce((s, ci) => s + ci * ci, 0) || 1e-9;
     const pile = (P, xL) => { const e = xL - xbar; return ub.map((x, i) => P / N + Math.max(0, P * e * c[i] / S2)); }, equal = P => ub.map(() => P / N);
+    /* GD14 (engineer's decision 2026-12-03; CLAUDE.md §4): a load outside an exterior girder: the exterior girder takes P(1 + a/S); the
+       relief on the first interior girder (−P·a/S) is ignored, taken as 0 (conservative). Before: r[1] = -P * a / S1 (r[N - 2] likewise). */
     const two = (P, xL) => { const r = ub.map(() => 0);
-      if (xL <= ub[0]) { const S1 = N > 1 ? ub[1] - ub[0] : 0, a = ub[0] - xL; if (S1 > 0 && a > 0) { r[0] = P * (1 + a / S1); r[1] = -P * a / S1; } else r[0] = P; }
-      else if (xL >= ub[N - 1]) { const S1 = N > 1 ? ub[N - 1] - ub[N - 2] : 0, a = xL - ub[N - 1]; if (S1 > 0 && a > 0) { r[N - 1] = P * (1 + a / S1); r[N - 2] = -P * a / S1; } else r[N - 1] = P; } else { let k = 0; while (k < N - 2 && ub[k + 1] < xL) k++; const t = (xL - ub[k]) / (ub[k + 1] - ub[k]); r[k] = P * (1 - t); r[k + 1] = P * t; } return r; };
+      if (xL <= ub[0]) { const S1 = N > 1 ? ub[1] - ub[0] : 0, a = ub[0] - xL; if (S1 > 0 && a > 0) { r[0] = P * (1 + a / S1); r[1] = 0; } else r[0] = P; }
+      else if (xL >= ub[N - 1]) { const S1 = N > 1 ? ub[N - 1] - ub[N - 2] : 0, a = xL - ub[N - 1]; if (S1 > 0 && a > 0) { r[N - 1] = P * (1 + a / S1); r[N - 2] = 0; } else r[N - 1] = P; } else { let k = 0; while (k < N - 2 && ub[k + 1] < xL) k++; const t = (xL - ub[k]) / (ub[k + 1] - ub[k]); r[k] = P * (1 - t); r[k + 1] = P * t; } return r; };
     const trib = ub.map((x, i) => (i === N - 1 ? Wd : (ub[i + 1] + x) / 2) - (i === 0 ? 0 : (ub[i - 1] + x) / 2));
     const deck = trib.map(t => t * p.ts / 12 * uc), bf = (a.bf || 0) / 12, haunch = ub.map(() => (a.hh || 0) / 12 * bf * uc);
     const bays = ub.slice(1).map((x, i) => Math.max(x - ub[i] - bf, 0)), sip = ub.map((_, i) => (a.sip || 0) / 1000 * ((i > 0 ? bays[i - 1] / 2 : 0) + (i < N - 1 ? bays[i] / 2 : 0)));
@@ -219,7 +221,11 @@
         else if (L.dist === 'pilecap') w.add({ ...base, sym: 'w', eq: '\\frac{P}{N_{b}} + \\max(0, \\frac{Pec_{i}}{\\sum c^{2}})', sub: `\\frac{${P}}{${N}} + \\max(0, \\frac{${P}(${n3(L.e)})(${n3(R.c[i])})}{${n2(R.S2)}})`, ref: 'MassDOT Bridge Manual Part I 3.5.3' });
         else if (L.dist === 'r64') { const inC = (L.car || []).includes(i), inRest = (L.rest || []).includes(i), nc = (L.car || []).length, nr = (L.rest || []).length;
           w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1' }); }
-        else w.add({ ...base, sym: 'w', eq: '\\text{lever rule between the two adjacent girders}', sub: `x = ${n2(L.x)}\\ \\text{ft}`, ref: `${ED} Art. 4.6.2.2.1` });
+        else { const lo = L.x <= R.ub[0], ie = lo ? 0 : N - 1, inn = lo ? 1 : N - 2, S1 = N > 1 ? Math.abs(R.ub[inn] - R.ub[ie]) : 0, ao = lo ? R.ub[0] - L.x : L.x - R.ub[N - 1];   // GD14 (2026-12-03): outside the exterior girder, worked
+          if ((lo || L.x >= R.ub[N - 1]) && S1 > 0 && ao > 0 && (i === ie || i === inn)) w.add({ ...base, sym: 'w', eq: i === ie ? 'P\\left(1 + \\frac{a}{S}\\right)' : '\\max\\left(0,\\ -\\frac{Pa}{S}\\right)',
+            sub: i === ie ? `${P}\\left(1 + \\frac{${n3(ao)}}{${n3(S1)}}\\right)` : `\\max\\left(0,\\ -\\frac{${P}(${n3(ao)})}{${n3(S1)}}\\right)`, ref: `${ED} Art. 4.6.2.2.1`,
+            note: i === inn ? `The load is a = ${n3(ao)} ft outside the exterior girder G${ie + 1}: the lever rule about G${ie + 1} gives this girder a negative share (relief) −Pa/S = ${n4(-L.plf * ao / S1)} klf, which is ignored (taken as 0; engineer's decision 2026-12-03, conservative). G${ie + 1} keeps P(1 + a/S).` : `Lever rule about the first interior girder; the relief on G${inn + 1} is ignored (engineer's decision 2026-12-03).` });
+          else w.add({ ...base, sym: 'w', eq: '\\text{lever rule between the two adjacent girders}', sub: `x = ${n2(L.x)}\\ \\text{ft}`, ref: `${ED} Art. 4.6.2.2.1` }); }
       });
       const sumOf = (cat, arr, extra) => { const parts = R.per.filter(L => (cat === 'DC2' ? !['DC1', 'DW', 'PL', 'UT', 'UF'].includes(L.cat) : L.cat === cat)).map(L => n4(L.r[i]));
         return (extra || []).concat(parts).join(' + ') || '0'; };
