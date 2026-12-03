@@ -118,7 +118,8 @@ test('hand check: GirderDetail\'s built-in rows', () => {
 //   Top #7 (0.60 in²) at 13 in: size 0.60/0.44 = 1.3636 NG, spacing 13/12 = 1.0833 NG.
 //   A layer with a saved area only (legacy): a 'not checked' item, no ratio. Positive flexure: no GS4 item.
 test('GS4B: deck longitudinal bars not larger than No. 6 and at no more than 12 in (6.10.1.7), from the Deck card bars', () => {
-  const lay = (Ab, s, c) => ({ src: 'bars', w: Ab / s, Ab, s, c });
+  // a layer as SBDModel.deckRebar makes it (dbL, cov, dbT carried, so that the section card's c step has numbers): dbT 0, cov = c − d_bL/2
+  const lay = (Ab, s, c) => { const dbL = { 0.31: 0.625, 0.44: 0.75, 0.6: 0.875 }[Ab] || Math.sqrt(4 * Ab / Math.PI); return { src: 'bars', w: Ab / s, Ab, s, dbL, cov: c - dbL / 2, dbT: 0, c }; };
   const prj = rb => ({ deck: { ts: 8, tdeck: 8.5, haunch: 2, rebar: rb }, mat: { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 }, n: SEC.modularRatio(4, 0.15, 1, 'exact').n, G: FX.factors(), a6: { method: 'auto', skews: [] } });
   const M1 = { DC1: -2300, DC2: -330, DW: -380, LLp: 250, LLn: -2400, UT: 0, UF: 0, FATp: 120, FATn: -520 };
   const loc = (rb, region) => FX.location({ name: 'P1', region: region || 'neg', cont: true, plates: { D: 60, tw: 0.5625, topB: 18, topT: 1.5, botB: 18, botT: 2 }, beff: 114, Lb: 20, Cb: 1, fl: 0, M: M1 }, prj(rb));
