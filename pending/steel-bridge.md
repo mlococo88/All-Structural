@@ -14,6 +14,10 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 
 **Calculation questions (Q)**
 - Optional LL deflection criterion SA3 (2.5.2.6.2) counted in the verdict (fixlog #1645 (1)): keep it in the verdict?
+
+- CTDOT dead load shared equally (OWN41, ENGINEER_CHECKS GD68(i)): keep, or the MassDOT method? Less conservative today.
+- MassDOT utilities in the rating (GD65 a–d): only where they add; V_u per direction; web fatigue; M_D1 in the 1.3R_hM_y cap.
+- LL deflection read at the 1/20 points (C-9 / SB2-A8): add a denser-station option in shared/moving-load.js (≤ 0.11 % today)?
 - Rolled shapes (ROLL D1–D9, ROLL-CAP): accept three plates with D = d − 2t_f; add the 6.7.3 0.25 in web minimum for rolled shapes?
 - Known limit (engineer 2026-12-03: build when a project needs it): noncomposite girder in reverse curvature, LTB of both flanges (6.10.8.2.3 / A6.3.3) not built (C-26 / O13).
 - Rating: Service II f_ℓ/2 term for straight girders (#1354); remaining fatigue life defaults (#1362: ADTT_present, n_L = 2, g → 0, Eq. 7.2.5.1-8 exponent); tensile portion of the effective stress range (#1368, MBE 7.2.3); MBV-1 (no lane load at ADTT ≤ 500) and LPR 1, 2, 5, 6, 8; MBV open 1, 3, 5–8 (options).
