@@ -8,6 +8,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
   - Engineer (2026-12-03): yes, extend NL1 to all three (box beams, slabs f/g, NEXT), one PR with the §4 before/after values and a worked check case.
 - Auto design (#1802–#1809) placeholders to review: release top steel cap relAsMax 2.0 in²; cost terms and unit prices; shipping weight = precast girder alone; owner standard patterns are MassDOT only; strand positions beside the voids not represented; auto design builds contiguous rows only (not the between-voids / in-webs placement).
 - PSLINK-Q1: remove the MIDAS (MCT) features that only fed the old PS app (demands hand-off and lock, demands JSON export, PS/ST Load Combos passthrough, PS-Beam capacity zone)? PSLINK-Q2: remove the MCT composite-section auto-fill from the PS app?
+  - Engineer (2026-12-03): Q1 yes, Q2 yes: remove both from the MIDAS MCT generator (index.html; one PR for that tool, saved keys left in storage untouched, CLAUDE.md §5). Noted in pending/index.md.
 
 ## Parked (moved from PENDING.md §3, 2026-12-03; brought up to date with the code the same day)
 
