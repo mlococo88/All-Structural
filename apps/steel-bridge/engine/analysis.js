@@ -71,7 +71,7 @@
   'use strict';
   const ED = 'AASHTO LRFD 10th Ed.';
   const ML = () => window.SharedMovingLoad, SEC = () => window.SBDSections, St = () => window.SharedSteps, VEH = () => window.SharedVehicles;
-  const CL_PSF = 20;   // construction live load (psf) when neither entered nor an owner rule (CLC, 2026-11-09; Decision pending engineer review)
+  const CL_PSF = 20;   // construction live load (psf) when neither entered nor an owner rule (CLC, 2026-11-09; an assumption of this app: Art. 3.4.2.1 gives no value)
   const STEEL_PLF = 490 / 144;   // lb/ft per in² of steel: 490 pcf / 144 = 3.4028 (Table 3.5.1-1; SB2-A2, 2026-10-29: GirderDetail's SA_PLF is 3.4)
   const DEF = { im: 33, imf: 15, crack: 'none', deflLimit: 800, seq: 'on', seqMod: 'n', seqCustom: '', steelAllowPct: 5, haunchInStiffness: null, deflSidewalk: 'auto' };
   const isNum = v => typeof v === 'number' && isFinite(v);

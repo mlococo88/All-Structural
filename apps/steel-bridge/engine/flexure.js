@@ -299,7 +299,7 @@
     // major-axis stresses at the section; each part then takes its load factor: f_ℓ = f_ℓ,skew Σγ_i|f_i| / Σ|f_i| over DC1, DC2, DW, UT, UF
     // and LL+IM at the bottom of the steel (the flange f_ℓ is applied to), with the Strength I factors (r.fl) and the Service II factors
     // (r.flSv, Eqs. 6.10.4.2.2-2, -3). Before: r.fl = r.flSv = 1.25 f_ℓ,skew for both. Factored demands (no unfactored parts): r.fl as
-    // passed (γ f_ℓ,skew) and r.flSv = f_ℓ,skew (decision pending engineer review). f_ℓ entered (no L.flSk): the value for both, as before.
+    // passed (γ f_ℓ,skew) and r.flSv = f_ℓ,skew (engineer decision 2026-12-03, fixlog SBAPPR5). f_ℓ entered (no L.flSk): the value for both, as before.
     r.flSv = r.fl;
     if (L.flSk != null && isFinite(+L.flSk)) {
       r.flSk = +L.flSk;
@@ -507,8 +507,8 @@
         w.add({ id: 'flp.S', label: 'Flange lateral bending from skew, Strength I: the estimate split between dead and live load in the proportion of their unfactored stresses, each part with its load factor', sym: 'f_{\\ell}', eq: 'f_{\\ell,skew}\\frac{\\sum \\gamma_{i}|f_{i}|}{\\sum |f_{i}|}', sub: P_.sum > 1e-9 ? `${n2(r.flSk)}\\frac{${num(P_.gS)}}{${den}}` : `${n2(P_.gS.DC1)}(${n2(r.flSk)})`, value: r.fl, unit: 'ksi', d: 2, ref, note: nt });
         w.add({ id: 'flp.V', label: 'Flange lateral bending from skew, Service II: the same split with the Service II load factors', sym: 'f_{\\ell,SII}', eq: 'f_{\\ell,skew}\\frac{\\sum \\gamma_{i,SII}|f_{i}|}{\\sum |f_{i}|}', sub: P_.sum > 1e-9 ? `${n2(r.flSk)}\\frac{${num(P_.gV)}}{${den}}` : n2(r.flSk), value: r.flSv, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160); Art. 6.10.4.2.2; Table 3.4.1-1`, note: 'Used in GS12 (f_f + f_ℓ/2). Before 2026-11-19 Service II took the factored 1.25 f_ℓ,skew.' });
       } else {
-        w.add({ id: 'flp.S', label: 'Flange lateral bending from skew, Strength I (factored demands: no unfactored parts to split by)', sym: 'f_{\\ell}', eq: '\\gamma f_{\\ell,skew}', sub: `${n2(r.flSk > 0 ? r.fl / r.flSk : 0)}(${n2(r.flSk)})`, value: r.fl, unit: 'ksi', d: 2, ref, note: `${lead} γ f_ℓ,skew as for deck placement (decision pending engineer review).` });
-        w.add({ id: 'flp.V', label: 'Flange lateral bending from skew, Service II (factored demands): unfactored estimate', sym: 'f_{\\ell,SII}', eq: 'f_{\\ell,skew}', sub: '', value: r.flSv, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160); Art. 6.10.4.2.2`, note: 'Decision pending engineer review.' });
+        w.add({ id: 'flp.S', label: 'Flange lateral bending from skew, Strength I (factored demands: no unfactored parts to split by)', sym: 'f_{\\ell}', eq: '\\gamma f_{\\ell,skew}', sub: `${n2(r.flSk > 0 ? r.fl / r.flSk : 0)}(${n2(r.flSk)})`, value: r.fl, unit: 'ksi', d: 2, ref, note: `${lead} γ f_ℓ,skew as for deck placement (engineer decision 2026-12-03).` });
+        w.add({ id: 'flp.V', label: 'Flange lateral bending from skew, Service II (factored demands): unfactored estimate', sym: 'f_{\\ell,SII}', eq: 'f_{\\ell,skew}', sub: '', value: r.flSv, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160); Art. 6.10.4.2.2`, note: 'Factored demands have no unfactored parts to split by: Service II takes the unfactored estimate f_ℓ,skew (engineer decision 2026-12-03).' });
       }
     }
     // yield moments, D6.2.1 (noncomposite) / D6.2.2 / D6.2.3

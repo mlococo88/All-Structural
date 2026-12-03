@@ -312,10 +312,10 @@
        lane-type legal load model (Figs. D6A-4, D6A-5; Art. 6A.4.4.2.1a): 75 % of Type 3-3 + 0.2 klf (no IM on the lane load, Art. 6A.4.4.3), two
          such trucks for negative moment and interior reactions (the MBE figure spaces them 30 ft; the shared engine searches 30 ft and more, which
          includes the MBE case); its effects are used for negative moment (continuous girders, every span length), for the shear at the stations of
-         the negative-moment regions around the piers (the interior reactions; decision pending engineer review), and for every effect in spans
+         the negative-moment regions around the piers (the interior reactions; an assumption of this app, open item LPR in pending/steel-bridge.md), and for every effect in spans
          longer than 200 ft; rated load and posting with W = 80 kip (Arts. 6A.4.4.4, 6A.8.3);
        emergency vehicles EV2, EV3 (FAST Act; FHWA memorandum of 2016-11-03; the MBE 4th Ed. does not cover them): γ_LL from the legal-load table (the conservative default, ≥ 1.30) or
-         1.30 (the FHWA memorandum) by the engineer's choice; decision pending engineer review;
+         1.30 (the FHWA memorandum) by the engineer's choice (a drop-down; the default is an assumption of this app, open item MBV 7 in pending/steel-bridge.md);
        permit loads: Strength II, γ_LL from Table 6A.4.5.4.2a-1 by permit type: routine or annual (by ADTT and GVW / AL) with the design
          (multi-lane) factor; special or limited-crossing permits with the one-lane factor without the multiple presence factor (Art. 6A.4.5.4.2b:
          this app's fatigue factors, g_1 / 1.2) and γ_LL 1.40 (multiple trips, fewer than 100 crossings, mixed with traffic), 1.20 (single trip,

@@ -390,7 +390,7 @@
      layout has errors, or the demands are of another bridge): f0 = 10 ksi interior / 7.5 ksi exterior where any support is skewed more than
      20°, else 0 (the near-support case over the whole girder, as before 2026-11-19).
      fl = γ f0, γ = flSkG (1.25), rounded to 0.01 ksi: the factored value for deck placement (Constructibility; the whole estimate taken as
-     DC, decision pending engineer review) and for factored (Custom) demands. Before 2026-11-19 this γ f0 was also the Strength I and
+     DC, engineer decision 2026-12-03, fixlog SBAPPR5) and for factored (Custom) demands. Before 2026-11-19 this γ f0 was also the Strength I and
      Service II value. Settings flSkI, flSkE, flSkE2, flSkG. Returns { fl, f0, g, skMax, lay, steps }.
      SKOFF (2026-12-01): F.flSkOn 'no' (the setting off): the estimate is still worked (steps k, pts, f0, labelled "not used"), then
      f_ℓ,skew used = 0 (step off), f0 = 0 and fl = 0; the result adds { off: true, est (the unfactored estimate it would have been, ksi) }.
@@ -421,7 +421,7 @@
     }
     const fl = +(gG * f0).toFixed(2);
     w.add({ id: 'fl', label: `Flange lateral bending from skew, factored for deck placement (Constructibility) and factored demands, ${who} girder`, sym: 'f_{\\ell}', eq: f0 > 0 ? '\\gamma f_{\\ell,skew}' : '0', sub: f0 > 0 ? `${n2(gG)}(${n2(f0)})` : '', value: fl, unit: 'ksi', d: 2, ref: `${ED} C6.10.1`,
-      note: 'The whole estimate taken as DC with γ (decision pending engineer review). Strength I and Service II do not use this value since 2026-11-19: they split f_ℓ,skew between dead and live load with their own load factors.' });
+      note: 'The whole estimate taken as DC with γ (engineer decision 2026-12-03). Strength I and Service II do not use this value since 2026-11-19: they split f_ℓ,skew between dead and live load with their own load factors.' });
     return { fl, f0, g: gG, skMax: skM, lay: lay || null, steps: w.steps, ...(off ? { off: true, est } : {}) };
   }
 
