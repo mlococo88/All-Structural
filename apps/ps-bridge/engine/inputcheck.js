@@ -44,7 +44,7 @@
     v.errors.forEach(e => E(e.path, e.msg, 'model')); v.warnings.forEach(w => warnings.push({ path: w.path, msg: w.msg, src: 'model' }));
     if (!P || !P.base || typeof P.base !== 'object') return { errors, warnings };
     if (window.PSBDesign && P.xs && P.spans) window.PSBDesign.checks(P).errors.forEach(e => E(e.path, e.msg, 'design'));
-    const BR = window.PSBBridge;   // PR 3a-1: the girder types (engine/bridge.js): two types on one line, different shapes in a span (blocking)
+    const BR = window.PSBBridge;   // PR 3a-1: the girder types (engine/bridge.js): two types on one line (blocking); different shapes in a span (a warning, PSMIX 2026-12-03)
     if (BR && P.xs && P.spans) { const c = BR.checks(P); c.errors.forEach(e => E(e.path, e.msg, 'types')); c.warnings.forEach(w => warnings.push({ path: w.path, msg: w.msg, src: 'types' })); }
     if (window.PSBBridgeDL && P.xs) window.PSBBridgeDL.checks(P).forEach(e => E(e.path, e.msg, 'dl'));   // PR 3a-3: the DC2 / DW distribution inputs
     if (window.PSBDemands && P.xs && P.spans) { const c = window.PSBDemands.checks(P);   // batch D1: the demand source of each girder type (MIDAS file, custom table)

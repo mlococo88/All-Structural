@@ -30,7 +30,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
   }
 
   /* ---------- the input tab ---------- */
-  const VARS = [['section', 'Girder section', 'the library sections of the owner and of the shape\'s family (adjacent members: of the same width), lightest (or shallowest) first; the same section for every girder type of a span (PS-8)'],
+  const VARS = [['section', 'Girder section', 'the library sections of the owner and of the shape\'s family (adjacent members: of the same width), lightest (or shallowest) first; one section for every girder type of a span, except where the span\'s types already have different sections: then each keeps its own and the other variables are searched on it'],
     ['strands', 'Strand count and rows', 'the straight rows bottom-up on the row grid (PS-41 for MassDOT sections), each row filled to the most strands that fit, in symmetric pairs (PS-12); top strands and entered debonding kept'],
     ['drape', 'Draped strands', 'n_h = 0, 2, 4, …; y_mid directly above the top straight row, y_end on the 2 in grid; hold-down points at 0.33 L to 0.45 L from ℄ bearing (PS-5)'],
     ['conc', 'f′c and f′ci', '0.5 ksi steps through the entered values (PS-11), within the limits below'],
