@@ -13212,3 +13212,16 @@ Engineer decision (2026-12-03): add the 6.10.1.7 minimum specified yield strengt
 - **Check case:** the default project with a rolled W (or channel) diaphragm: CFE gains one row "Lateral load transfer to the bearings: …", demand "not checked", status label "REVIEW: not checked"; the item links to the step cf.cfe.lat (the same statement). The status of CFE there stays Warning (its depth item already warns: W21x44 / MC18x42.7 are short of 0.75d); a bridge whose CFE items all pass goes from PASS to REVIEW (e.g. tests/engine/sb-cf10-near-status.test.mjs: the Summary counts 4 warning items, was 3). No number changes.
 - **How verified:** `tests/engine/sb-dia-end-lat.test.mjs` (new; fails before: no `lat` item, no `END_LAT`): channel and W, one line also with bay depth groups, none for cross-frames, the Report row and note; `tests/engine/sb-cf10-near-status.test.mjs` updated (Summary nWarn 3 → 4: the new REVIEW line, this decision); `tests/engine/crossframes.test.mjs` (GirderDetail parity) leaves the new `lat` item out, as it does the other items new in this app (sbdx, sb25); crossframes / xf-* / sb-dia-* tests and the Summary / dash / report tests.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-03 — SBDEC5: engineer decisions on the diaphragm and cross-frame items (docs only; no code change)
+
+Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaphragms and cross-frames" line of `pending/steel-bridge.md` (with SBGF, SBPR and SBLAT above, which carry out the decisions that change the tool):
+
+- **Cross-frame vs diaphragm type is ONE decision for the bridge**, not per bay: `deep` (CF10) and the CTDOT shallXF test stay judged on the frame checked (#1490 (4), #1504). No change.
+- **SB-19 depth stays at the first support** (d = D_0 + t_top + t_bot at the first support), not along the span (#1523). No change.
+- **Diaphragm two-bolt-line connection readings accepted** (bolt net section and U for two bolt lines, #1654). No change.
+- **AISC Manual Part 9 cope guidance with h_br = h_e accepted** (#1655: coped-end flexure and local buckling per Part 9; the coped end depth h_e as the bracing depth in the 0.8D test). No change.
+- **GD8 wind readings accepted** (M_w = F_w·d end moment, shear 2M_w/S, the 1.0 in fillet allowance in the bolt-line limit, nominal AISC dimensions with fillets neglected; the axial checks under F_w with their K and U of #1306). No change.
+- **GD11 e_min accepted:** the plate-fit e_min uses the rolled / gas-cut edge column of Table 6.13.2.6.6-1. No change.
+- **GD6:** the wind / seismic lateral transfer of the end diaphragms is a note, not a check (SBLAT above). The torsional stiffness check at the supports was decided to be added but is **not built**: the 10th Ed. text and the required-stiffness expression are not determinable from the repository's references (CLAUDE.md §9); the exact question is in `pending/steel-bridge.md` (Open).
+- Still open on that line: diaphragm fatigue (GD9).
