@@ -489,13 +489,13 @@
   /* SBLAT (2026-12-03; engineer decision 2026-12-03, ENGINEER_CHECKS GD6, a note, no check): the end diaphragms at the bearing lines (CFE) are
      NOT checked for the lateral (transverse) forces the superstructure transfers to the bearings: the wind on the superstructure (3.8.1.2; the
      load path from the deck through the end diaphragms to the bearings) and the seismic connection force (3.10.9.2). endLat(R, out): CFE (the last
-     check made, once also with bay depth groups) gets that note and one informational item, status 'warn' (counted REVIEW on the Summary,
-     never a FAIL; no ratio), labelled "REVIEW: not checked" on the tab and in the Report (it.lbl); its status and governing item are then
+     check made, once also with bay depth groups) gets that note and one informational item with no status (SBLAT2, engineer 2026-12-03:
+     "note only, no REVIEW": 'na', not counted on the Summary; was 'warn'), labelled "Note: not checked" on the tab and in the Report (it.lbl); its status and governing item are then
      re-worked (ckNew's add); the item links to the step cf.cfe.lat, which states the same. The CFE wind items (F_w of one bay, 4.6.2.7.1) are unchanged. */
   const END_LAT = 'Not checked here (engineer decision 2026-12-03): the end diaphragms at the bearing lines are not checked for the lateral (transverse) forces that the superstructure transfers to the bearings: the wind on the superstructure (AASHTO LRFD 10th Ed. Art. 3.8.1.2; the load path from the deck through the end diaphragms and their connections to the bearings) and the seismic connection force between superstructure and substructure (Art. 3.10.9.2). The wind items of CFE cover only the bottom-flange wind force F_w of one bay (Art. 4.6.2.7.1). Check that load path separately (end diaphragm, its connections and the bearings) where wind or seismic forces are significant.';
   function endLat(R, out) {
     const i = out.findIndex(c => c && c.id === 'CFE'); if (i < 0 || i !== out.length - 1) return; const c = out.pop();
-    c.items.push({ loc: 'Lateral load transfer to the bearings: superstructure wind (3.8.1.2) and seismic connection force (3.10.9.2) through the end diaphragms', cells: ['not checked', '—', '—'], st: 'warn', lbl: 'REVIEW: not checked', lat: true, step: 'cf.cfe.lat' });
+    c.items.push({ loc: 'Lateral load transfer to the bearings: superstructure wind (3.8.1.2) and seismic connection force (3.10.9.2) through the end diaphragms', cells: ['not checked', '—', '—'], st: 'na', lbl: 'Note: not checked', lat: true, step: 'cf.cfe.lat' });   // SBLAT2 (engineer, 2026-12-03: "note only, no REVIEW"): no status (was 'warn', REVIEW)
     if (R && Array.isArray(R.steps) && !R.steps.some(t => t.id === 'cf.cfe.lat')) { const w = St().work('cf'); w.add({ id: 'cfe.lat', label: 'End diaphragms at the bearing lines: lateral load transfer to the bearings (superstructure wind, seismic connection force), not checked', sym: '', eq: '', sub: '', value: 'not checked', unit: '', ref: `${ED} Arts. 3.8.1.2, 3.10.9.2, 4.6.2.7.1`, note: END_LAT }); R.steps.push(...w.steps.map(ptx)); }   // the item's step (its link): what is not checked, stated
     c.note = `${c.note ? `${c.note} ` : ''}${END_LAT}`; out.add(c);
   }

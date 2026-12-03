@@ -13225,3 +13225,13 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **GD11 e_min accepted:** the plate-fit e_min uses the rolled / gas-cut edge column of Table 6.13.2.6.6-1. No change.
 - **GD6:** the wind / seismic lateral transfer of the end diaphragms is a note, not a check (SBLAT above). The torsional stiffness check at the supports was decided to be added but is **not built**: the 10th Ed. text and the required-stiffness expression are not determinable from the repository's references (CLAUDE.md §9); the exact question is in `pending/steel-bridge.md` (Open).
 - Still open on that line: diaphragm fatigue (GD9).
+
+## 2026-12-03 — branch sb-xframes (SBLAT2) — end-diaphragm lateral-transfer line: note only, no REVIEW (engineer, 2026-12-03) [Summary status]
+
+- **Engineer answer (2026-12-03) on SBLAT above:** "Note only, no REVIEW." The note stays on the Cross-frames tab and in the Report; the CFE line no longer has a status, so the Summary verdict is as before SBLAT (a bridge whose checks all pass reads PASS again).
+- **Where:** `apps/steel-bridge/engine/crossframes.js endLat`. Before: `cells: ['not checked', '—', '—'], st: 'warn', lbl: 'REVIEW: not checked', lat: true, step: 'cf.cfe.lat' }`. After: `cells: ['not checked', '—', '—'], st: 'na', lbl: 'Note: not checked', lat: true, step: 'cf.cfe.lat' }` (the header comment says so). The note (END_LAT), the step cf.cfe.lat and the line on the tab and in the Report stay.
+- **Effect:** 'na' has rank 0, so CFE's status and governing item are those of its other items, as before SBLAT; report/summary.js counts only 'warn' items, so the line adds no REVIEW and no entry in the warnings list.
+- **Governing provision:** none (no computed value).
+- **Check case:** two girder types, Interior 30 / Exterior 36 in, diaphragm W27x84 (tests/engine/sb-cf10-near-status.test.mjs): the Summary counts 3 warning items (CFD depth, intermediate and end, and CF10), as before SBLAT. With SBLAT it was 4; now 3 again (that test's expected count is back to 3).
+- **How verified:** `tests/engine/sb-dia-end-lat.test.mjs` updated (st 'na', label "Note: not checked", CFE status = the worst of its other items; fails on SBLAT's code), `tests/engine/sb-cf10-near-status.test.mjs` (nWarn 4 → 3, as on origin/main).
+- **Other copies:** none. **Open items:** none.
