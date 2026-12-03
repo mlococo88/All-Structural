@@ -182,7 +182,7 @@
         const bx = N ? [C, N] : [C], sg = [[[x, ty], [cx - sx * r * 0.7, cy - sy * r * 0.7]]], inBand = bx.every(B => B[1] >= o.y0 && B[3] <= o.y1);
         return { sx, sy, mm, ty, bx, sg, txt: inBand && clearOf({ boxes: o.S.boxes, segs: [] }, bx, sg, [], 0), all: inBand && clearOf(o.S, bx, sg, [], 0) }; };
       let pick = cand(dx, dy, 4, y);
-      if (!pick.txt) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = 4; mm <= 9; mm += 0.5) cs.push(cand(sx, sy, mm, ty));
+      if (!pick.txt) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = o.m0 || 4; mm <= 9; mm += 0.5) cs.push(cand(sx, sy, mm, ty));
         pick = cs.find(c => c.all) || cs.find(c => c.txt) || pick; }
       dx = pick.sx; dy = pick.sy; m = pick.mm; y = pick.ty; sceneAdd(o.S, pick.bx, pick.sg);
     }
@@ -372,19 +372,26 @@
     D.k = opt.k || scaleFor(Lg * 12 * 1.1, 30); D.h = TXT * D.k; const h = D.h, i0 = D.mark();
     const ly = { p: D.layer('GRDR-PLAT', 4), w: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), s: D.layer('SPLC', 1), b: D.layer('BRNG', 8), sc: D.layer('STUD', 2), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7) };
     const X = x => x * 12, Dw = s => s.D * v, tmax = g.tTmax * v, bmax = g.tBmax * v, yTop = Math.max(...S.map(Dw)), yB = 0;
-    S.forEach(s => { D.rect(ly.p, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s) + s.topT * v); D.text(ly.t, X((s.s0 + s.s1) / 2), yTop + tmax + 0.6 * h, h * 0.8, rlNm(s) ? `${rlNm(s)} (ROLLED SHAPE)` : `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, 1); });
-    S.forEach(s => { D.rect(ly.p, X(s.s0), yB - s.botT * v, X(s.s1), yB); if (!rlNm(s)) D.text(ly.t, X((s.s0 + s.s1) / 2), yB - bmax - 1.6 * h, h * 0.8, `BOT. FL. ${frac(s.botB)} x ${frac(s.botT)}`, 1); });
+    /* LDRO (2026-12-02, engineer: "re-lay out flange labels"): where the girder is shallower than 2.5 text heights (paper B, 1:1200), the flange,
+       web and stiffener labels are not drawn on and beside the girder at the segment middles (end to end there, over the web and the tag leaders)
+       but placed after the dimensions (placeLabels below): the same texts, sizes and justification, each in the first of up to three rows above
+       the girder (top flange, web, notes) or two below (bottom flange, web, notes) where its box crosses no line and no text, its middle within its
+       segment or a quarter of its width beyond (notes: within 8 h left / 12 h right of where it was), clear of the strips the tag leaders cross. Elsewhere (paper D): as before. */
+    const compact = yTop + tmax + bmax < 2.5 * h, LB = [];
+    const lab = (x, y, hh, t, j, o) => { if (!compact) return D.text(ly.t, x, y, hh, t, j); const w = txW(t, hh); LB.push({ x, y, hh, t, j, c: j === 1 ? x : j === 2 ? x - w / 2 : x + w / 2, w, ...o, lo: o.lo - (o.seg ? 0.25 * w : 0), hi: o.hi + (o.seg ? 0.25 * w : 0) }); };
+    S.forEach(s => { D.rect(ly.p, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s) + s.topT * v); lab(X((s.s0 + s.s1) / 2), yTop + tmax + 0.6 * h, h * 0.8, rlNm(s) ? `${rlNm(s)} (ROLLED SHAPE)` : `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, 1, { side: 1, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
+    S.forEach(s => { D.rect(ly.p, X(s.s0), yB - s.botT * v, X(s.s1), yB); if (!rlNm(s)) lab(X((s.s0 + s.s1) / 2), yB - bmax - 1.6 * h, h * 0.8, `BOT. FL. ${frac(s.botB)} x ${frac(s.botT)}`, 1, { side: 0, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
     S.forEach((s, k) => { D.line(ly.w, X(s.s0), yB, X(s.s1), yB); D.line(ly.w, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s));
       const dPrev = k ? Dw(S[k - 1]) : 0; D.line(ly.w, X(s.s0), yB, X(s.s0), yB + Math.max(Dw(s), dPrev)); if (k === S.length - 1) D.line(ly.w, X(s.s1), yB, X(s.s1), yB + Dw(s));
-      if (!rlNm(s) && (k === 0 || s.tw !== S[k - 1].tw || s.D !== S[k - 1].D)) D.text(ly.t, X((s.s0 + s.s1) / 2), yB + Dw(s) * 0.3, h * 0.8, `WEB ${frac(s.D)} x ${frac(s.tw)}`, 1); });
+      if (!rlNm(s) && (k === 0 || s.tw !== S[k - 1].tw || s.D !== S[k - 1].D)) lab(X((s.s0 + s.s1) / 2), yB + Dw(s) * 0.3, h * 0.8, `WEB ${frac(s.D)} x ${frac(s.tw)}`, 1, { side: 2, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
     const Dat = s => Dw(segAt(S, s));
     // stiffeners: connection plates at the cross-frames, bearing stiffeners at the bearings, intermediate stiffeners
     const cps = [...new Set(g.cps.map(q => +q.s.toFixed(4)))];
-    cps.forEach(x => D.line(ly.st, X(x), yB, X(x), yB + Dat(x))); if (cps.length) D.text(ly.t, X(cps[0]) + 0.4 * h, yB + Dat(cps[0]) * 0.6, h * 0.7, 'CONN. PL. (TYP.)');
+    cps.forEach(x => D.line(ly.st, X(x), yB, X(x), yB + Dat(x))); if (cps.length) lab(X(cps[0]) + 0.4 * h, yB + Dat(cps[0]) * 0.6, h * 0.7, 'CONN. PL. (TYP.)', 0, { side: 2, lo: X(cps[0]) - 8 * h, hi: X(cps[0]) + 12 * h });
     g.bear.forEach((bx, k) => { const bs = brgType(G, k), sp = +bs.sp || 0, np = Math.max(1, Math.round(+bs.np || 1)), grp = (np - 1) * sp;
       for (let q = 0; q < np; q++) { const x = X(bx) - grp / 2 + q * sp; [-1, 1].forEach(sg => D.line(ly.st, x + sg * (+bs.tp || 0.75) / 2, yB, x + sg * (+bs.tp || 0.75) / 2, yB + Dat(bx))); } });
     if (g.stiff.length) { const hid = D.ltype('HIDDEN'); g.stiff.forEach(x => D.line(ly.st, X(x), yB + Dat(x) * 0.06, X(x), yB + Dat(x), hid));
-      D.text(ly.t, X(g.stiff[0]) + 0.4 * h, yB + Dat(g.stiff[0]) * 0.4, h * 0.7, 'TRANS. STIFF. AS SHOWN (TYP.)'); }
+      lab(X(g.stiff[0]) + 0.4 * h, yB + Dat(g.stiff[0]) * 0.4, h * 0.7, 'TRANS. STIFF. AS SHOWN (TYP.)', 0, { side: 2, lo: X(g.stiff[0]) - 8 * h, hi: X(g.stiff[0]) + 12 * h }); }
     // stud zones
     const yS = yTop + tmax + 4 * h;
     g.studs.forEach(z => { const x1 = X(z.s0), x2 = X(z.s1); D.line(ly.sc, x1, yS, x2, yS); D.line(ly.sc, x1, yS - 0.4 * h, x1, yS + 0.4 * h); D.line(ly.sc, x2, yS - 0.4 * h, x2, yS + 0.4 * h);
@@ -401,12 +408,25 @@
     D.chainH(ly.d, brk([...botBrk, X(S[S.length - 1].s1)]), yB - bmax - 4.5 * h, yB - bmax);
     G.spans.forEach((_, k) => D.dimH(ly.d, X(g.bear[k]), X(g.bear[k + 1]), yB - bmax - 7.5 * h, yB - bmax - 1.4 * h, `SPAN ${k + 1} = <>`));
     D.dimV(ly.d, yB, yB + Dw(S[0]), -4 * h, 0, v === 1 ? 'D = <>' : `D = ${dIn(S[0].D)}`);
-    // LDRO (2026-12-02): the tags clear of the texts drawn so far (tag o); between the plate schedule (below) and the title notes (above)
-    const tS = { S: scene(D, i0), y0: yB - bmax - 11 * h, y1: yB + yTop + tmax + 13.5 * h };
+    // LDRO (2026-12-02): the tags clear of the texts drawn so far (tag o); between the plate schedule (below) and the title notes (above).
+    // Compact (paper B): the tags first, above the girder under the stud zones (2.5 h to 9 h out), FS from the top of the splice line
+    const yT = yB + yTop + tmax, yBo = yB - bmax;
+    const tS = { S: scene(D, i0), y0: yBo - 11 * h, y1: compact ? yT + 3.6 * h : yT + 13.5 * h, m0: compact ? 2.5 : 4 }, dy0 = compact ? 1 : -1;
     const alongWeb = x => ({ ...tS, ys: [0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(f => yB + Dat(x) * f) });   // other points of the plate, up its height
-    if (cps.length) tag(D, ly.t, X(cps[0]), yB + Dat(cps[0]) * 0.5, 'A', 'CONN. PL.', 1, -1, alongWeb(cps[0]));
+    if (cps.length) tag(D, ly.t, X(cps[0]), yB + Dat(cps[0]) * 0.5, 'A', 'CONN. PL.', 1, dy0, alongWeb(cps[0]));
     tag(D, ly.t, X(g.bear[0]), yB + Dat(g.bear[0]) * 0.5, 'B', 'BRG. STIFF.', 1, 1, alongWeb(g.bear[0]));
-    g.spl.forEach((sx, k) => tag(D, ly.t, X(sx), yB - bmax, `${k + 1}`, `FS${k + 1}`, 1, -1, tS));
+    g.spl.forEach((sx, k) => tag(D, ly.t, X(sx), compact ? yT : yBo, `${k + 1}`, `FS${k + 1}`, 1, dy0, tS));
+    // compact: then the labels, each in the first row (above the girder: 0.6, 1.75, 2.9 h; below: 1.6, 2.75 h; under the span dimensions: 8.7 h,
+    // then every 1.15 h; the plate schedule under the lowest label where needed) and the place nearest where it was (middle within its segment or a quarter of its width beyond; notes within 8 h left / 12 h right) where it crosses no line or text, within the girder's length;
+    // where there is none, the nearest such place along the girder
+    let yLow = Infinity;   // compact: the bottom of the lowest label (the plate schedule goes under it)
+    if (compact) { const xL = Math.min(X(S[0].s0), X(g.bear[0])), xR = Math.max(X(Lg), X(g.bear[g.bear.length - 1])), Sc = scene(D, i0), up = [0.6, 1.75, 2.9].map(f => yT + f * h), dn = [1.6, 2.75].map(f => yBo - f * h), far = [...Array(8)].map((_, k) => yBo - (8.7 + 1.15 * k) * h);
+      LB.forEach(q => { let pick = null;
+        for (const wide of [0, 1]) for (const y of q.side === 1 ? [...up, ...far] : q.side === 0 ? [...dn, ...far] : [...up, ...dn, ...far]) { if (pick) break;   // wide: anywhere along the girder (no place within the segment)
+          for (let k = 0; k <= (wide ? 400 : 120) && !pick; k++) for (const sg of k ? [1, -1] : [1]) { const c = q.c + sg * k * 0.5 * h; if (!wide && (c < q.lo || c > q.hi)) continue;
+            const B = txBox(q.t, c, y, q.hh, 1); if (B[0] >= xL && B[2] <= xR && clearOf(Sc, [B], [], [], 0.15 * h)) { pick = { c, y, B }; break; } } }
+        if (!pick) pick = { c: q.c, y: q.y, B: txBox(q.t, q.c, q.y, q.hh, 1) };
+        D.text(ly.t, q.j === 1 ? pick.c : q.j === 2 ? pick.c + q.w / 2 : pick.c - q.w / 2, pick.y, q.hh, q.t, q.j); sceneAdd(Sc, [pick.B], []); yLow = Math.min(yLow, pick.B[1]); }); }
     D.text(ly.t, 0, yB + yTop + tmax + 16 * h, h * 1.6, `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
     D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h, h * 0.8, `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.`);
     // plate schedule
@@ -414,7 +434,8 @@
       let run = null; S.forEach(s => { if (rlNm(s)) { if (run) sched.push(run); run = null; return; }   // ROLL: a rolled segment is one row of the schedule (below), not three plates
         const z = fz(s); if (run && run.z[0] === z[0] && run.z[1] === z[1]) run.s1 = s.s1; else { if (run) sched.push(run); run = { n, z, s0: s.s0, s1: s.s1, gr }; } }); if (run) sched.push(run); });
     { let rr = null; S.forEach(s => { const nm = rlNm(s); if (!nm) { if (rr) sched.push(rr); rr = null; return; } if (rr && rr.nm === nm) rr.s1 = s.s1; else { if (rr) sched.push(rr); rr = { n: 'ROLLED SHAPE', nm, s0: s.s0, s1: s.s1, gr: G.mat.web }; } }); if (rr) sched.push(rr); }   // ROLL (2026-11-23)
-    table(D, ly.tb, 0, yB - bmax - 12 * h, ['PLATE', 'FROM', 'TO', 'LENGTH', 'SIZE (IN)', 'GRADE'], sched.map(r => [r.n, dFI(X(r.s0)), dFI(X(r.s1)), dFI(X(r.s1 - r.s0)), r.nm || `${frac(r.z[0])} x ${frac(r.z[1])}`, r.gr]), 'PLATE SCHEDULE (STATIONS FROM CL BRG. ABUT. 1, ALONG THE GIRDER)');
+    table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower
+      ['PLATE', 'FROM', 'TO', 'LENGTH', 'SIZE (IN)', 'GRADE'], sched.map(r => [r.n, dFI(X(r.s0)), dFI(X(r.s1)), dFI(X(r.s1 - r.s0)), r.nm || `${frac(r.z[0])} x ${frac(r.z[1])}`, r.gr]), 'PLATE SCHEDULE (STATIONS FROM CL BRG. ABUT. 1, ALONG THE GIRDER)');
     return { id: 'elev', title: `Girder ${g.label} elevation`, i0, i1: D.mark(), k: D.k, h: D.h, gi: g.i };
   }
 

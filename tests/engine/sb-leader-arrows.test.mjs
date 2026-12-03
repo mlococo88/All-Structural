@@ -19,14 +19,13 @@
 // LDRO (2026-12-02, engineer: the stiffener tags' leaders started inside "TRANS. STIFF. AS SHOWN (TYP.)", the weld legend's on its title):
 //  7. no leader (a line ending in an arrowhead, with the lines joined to it: the weld symbols' reference lines) starts inside or crosses a
 //     text box (tests/engine/overlap.mjs), on every sheet, papers D and B, of the built-in project, the built-in with a field splice, an
-//     11-girder bridge and two recorded projects (tests/projects/st, as tests/engine/dxf-sheets.test.mjs projects()). One listed exception:
-//     on paper B the girder elevations (1:1200 for the built-in) have the flange labels end to end above and below the girder and the web
-//     notes over the web, so the A (connection plate) and FS tags have no place whose leader crosses no text; they stay where they were and
-//     are counted in the summary (raised with the engineer, not moved).
+//     11-girder bridge and two recorded projects (tests/projects/st, as tests/engine/dxf-sheets.test.mjs projects()). No exception: on paper B
+//     (1:1200 elevations, girder shallower than 2.5 h) the flange, web and stiffener labels are laid out again off the tag leaders (engineer:
+//     "re-lay out flange labels"); 8. those labels cross no line and no other text there.
 import assert from 'node:assert/strict';
 import { test } from './harness.mjs';
 import { load } from './gfx-fixture.mjs';
-import { textBoxes, segHitsPoly } from './overlap.mjs';
+import { textBoxes, segHitsPoly, textOverlaps, textLineHits } from './overlap.mjs';
 import { projectFromPayload, readPayload } from './an-fixture.mjs';
 
 const W = load(), M = W.SBDModel, DW = W.SBDDrawings, SH = W.SBDSheets, X = W.SharedDxf, G = W.SBDTabGfxB, J = o => JSON.parse(JSON.stringify(o));
@@ -55,7 +54,7 @@ function chainOf(e, lines, tol) {
   while (grew) { grew = false; for (const f of lines) if (!out.has(f) && [...out].some(g => g.pts.some(p => f.pts.some(q => near(p, q, tol))))) { out.add(f); grew = true; } }
   return [...out];
 }
-const st = { sheets: 0, arrows: 0, dims: 0, styles: 0, tabs: 0, under: [], ldro: 0, ldroB: 0 };
+const st = { sheets: 0, arrows: 0, dims: 0, styles: 0, tabs: 0, under: [], ldro: 0, ldroL: 0 };
 
 test('LDRA: every leader of the DXF sheets ends at the part in a filled arrowhead; every line of the annotation layers is an arrowed leader (or a listed exception); no arrowhead over a text', () => {
   for (const paper of ['D', 'B']) {
@@ -151,7 +150,7 @@ function ldroProjects() {
     out.push([f, P]); });
   return out;
 }
-test('LDRO: no leader starts inside or crosses a text (every sheet, papers D and B, five projects; paper-B elevation A / FS tags listed)', () => {
+test('LDRO: no leader starts inside or crosses a text (every sheet, papers D and B, five projects)', () => {
   const bad = [];
   for (const [name, P] of ldroProjects()) for (const paper of ['D', 'B']) {
     const G = DW.model(P); assert.equal(G.errors.length, 0, name);
@@ -164,14 +163,22 @@ test('LDRO: no leader starts inside or crosses a text (every sheet, papers D and
         const ch = chainOf(ln, lines, 1e-6 * hh / 0.75), hits = TB.filter(b => ch.some(e => segHitsPoly(b.poly, e.pts))); st.ldro++; if (!hits.length) return;
         // the tag at the leader's far end (its circle within 1.5 radii of the end)
         const fe = ln.pts.find(p => !near(p, a.pts[0], 1e-6 * hh)), c = circ.find(q => Math.hypot(q.pts[0][0] - fe[0], q.pts[0][1] - fe[1]) <= 1.5 * q.r), t = c && letter(c);
-        if (paper === 'B' && /^g?elev\d*$/.test(s.id) && t && (t === 'A' || /^\d+$/.test(t))) { st.ldroB++; return; }
         bad.push(`${w}: the leader of arrowhead ${i}${t ? ` (tag ${t})` : ''} at (${a.pts[0].map(v => v.toFixed(1))}) starts in or crosses "${hits.map(b => b.s).join('", "')}"`); });
     });
   }
   assert.deepEqual(bad, [], bad.slice(0, 20).join('\n'));
   assert.ok(st.ldro > 500, 'leaders checked ' + st.ldro);
 });
+test('LDRO: paper B girder elevations: the flange, web and stiffener labels cross no line and no other text', () => {
+  const rx = /^(TOP FL\.|BOT\. FL\.|WEB |CONN\. PL\. \(TYP|TRANS\. STIFF\.|.*\(ROLLED SHAPE\))/, bad = [];
+  for (const [name, P] of ldroProjects()) { const B = SH.build(DW.model(P), null, { paper: 'B', date: '2026-12-02' });
+    B.sheets.filter(s => /^g?elev\d*$/.test(s.id)).forEach(s => { const D = { ...B.D, E: B.D.E.slice(s.i0, s.iC || s.i1) }, w = `${name} B ${s.id}`;
+      textOverlaps(D, X).filter(o => rx.test(o.a.s) || rx.test(o.b.s)).forEach(o => bad.push(`${w}: "${o.a.s}" over "${o.b.s}"`));
+      textLineHits(D, X).filter(o => rx.test(o.s)).forEach(o => bad.push(`${w}: "${o.s}" crossed by ${o.e}`));
+      st.ldroL += D.E.filter(e => e.t === 'TEXT' && rx.test(e.s)).length; }); }
+  assert.deepEqual(bad, [], bad.slice(0, 20).join('\n')); assert.ok(st.ldroL > 100, 'labels ' + st.ldroL);
+});
 
 test('LDRA: summary', () => { console.log(`       ${st.sheets} sheets, ${st.arrows} leader arrowheads, ${st.dims} dimensions, ${st.styles} dimension styles, ${st.tabs} tab graphics checked`);
-  console.log(`       LDRO: ${st.ldro} leaders on 5 projects, papers D and B: none starts in or crosses a text, but ${st.ldroB} A / FS tag leaders of the paper-B girder elevations (flange labels end to end; listed, not moved)`);
+  console.log(`       LDRO: ${st.ldro} leaders on 5 projects, papers D and B: none starts in or crosses a text; ${st.ldroL} paper-B elevation labels clear of lines and texts`);
   if (st.under.length) console.log(`       arrowheads on a label already over the part or crossed by the leader line (not moved: the layout is unchanged): ${[...new Set(st.under)].join('; ')}`); });
