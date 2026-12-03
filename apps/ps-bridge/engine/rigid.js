@@ -37,8 +37,10 @@
      rigid section with N_L = 1; m = 1.2, Table 3.6.1.1.2-1, as in each of them).
        interior:  g_M = g_M1, g_V = g_V1 (LV-3's values where it applies: N_b = 3 the lesser of the equation and the lever rule, S > 16 ft
                   the lever rule);   exterior:  g_M = g_V = max(g_lever,1, R_1) (the engine's one-lane lever rule and the rigid section of
-                  one lane, on the real girder lines where PS-19 applies); × r_M / c_V as before. Type (k) I-girders and bulb tees only:
-                  NEXT (types i / j and NX-1) and box beams / deck slabs (types f / g) are not changed here.
+                  one lane, on the real girder lines where PS-19 applies); × r_M / c_V as before. Type (k) I-girders and bulb tees here.
+     NL1-FG (2026-12-03, engineer: "extend NL1 to box beams, slabs and NEXT"; §4): box beams / deck slabs (types f / g, engine/lldf-fg.js)
+     and NEXT F per stem (NX-1, engine/lldf-next.js) take their own one-lane factors in those files (they replace this file's result after
+     it); they use oneLaneOn and nl1Rec below. NEXT D and a NEXT F with no topping keep the engine's whole-beam factors (not changed).
      N_L: inputs.nl1 = { w, NL: 1, dL, dR } from engine/design.js (nl1Of: w = Σ bays + d_e,L + d_e,R, the clear roadway between the
      live-load traffic faces, as LV-3's lever rule takes it), added ONLY when it gives one lane; with RIDOT's two live-load cases (#1783,
      inputs.ridotSW) each case's own N_L (inputs.loads.NL from its roadway) decides. An entered N_L (the rigid-section input) alone does not. */
@@ -53,12 +55,15 @@
   // with RIDOT's two cases (#1783: inputs.nl1.rsw, set by engine/design.js) each case's own loads.NL decides (case 1, case 2's call in
   // engine/ridotsw.js cases(), the rating run); else inputs.nl1 (the roadway) itself
   const oneLaneOn = inp => !!inp && (inp.nl1 && inp.nl1.rsw ? Math.round(+(inp.loads || {}).NL) === 1 : inp.ridotSW && !inp.ridotSW.na ? Math.round(+(inp.loads || {}).NL) === 1 : !!inp.nl1);
+  /* nl1Rec(inp, df): the df.nl1 record: { w (the roadway, ft; null for RIDOT's cases), NL: 1, ridot, pre: df's values before (the rule of
+     two or more lanes) } (NL1-FG: also used by engine/lldf-fg.js and engine/lldf-next.js) */
+  const nl1Rec = (inp, df) => ({ w: inp.nl1 && !inp.nl1.rsw ? inp.nl1.w : null, NL: 1, ridot: !!((inp.nl1 && inp.nl1.rsw) || (inp.ridotSW && !inp.ridotSW.na)), pre: { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv } });
   /* oneLane(df, inp): df with the one-lane factors when N_L = 1 (type k only); df.nl1 = { w, pre: the values before } */
   function oneLane(df, inp) {
     if (!df || df.isNext || df.fg || df.nl1 || !oneLaneOn(inp)) return df;
-    const pre = { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv }, ext = !!df.ext;
+    const ext = !!df.ext;
     const dfmRaw = ext ? Math.max(df.lever, df.rigid1) : df.m1, dfvRaw = ext ? Math.max(df.lever, df.rigid1) : df.v1;
-    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, nl1: { w: inp.nl1 && !inp.nl1.rsw ? inp.nl1.w : null, NL: 1, ridot: !!((inp.nl1 && inp.nl1.rsw) || (inp.ridotSW && !inp.ridotSW.na)), pre } });
+    return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, nl1: nl1Rec(inp, df) });
   }
   /* adjust(df, inp): rigidX(df, inp), then the one-lane rule (NL1) */
   function adjust(df, inp) { return oneLane(rigidX(df, inp), inp); }
@@ -80,5 +85,5 @@
     W.distFactors = function (i, g, cp) { return adjust(orig(i, g, cp), i); };
     try { return computeAll(inp); } finally { W.distFactors = orig; }
   }
-  window.PSBRigid = { rigidOf, adjust, run, nl1Of, oneLane, oneLaneOn };
+  window.PSBRigid = { rigidOf, adjust, run, nl1Of, oneLane, oneLaneOn, nl1Rec };
 })();

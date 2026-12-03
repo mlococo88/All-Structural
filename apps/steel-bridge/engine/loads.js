@@ -119,7 +119,7 @@
   function llFaces(b, dl, xs, fL, fR) {
     const o = {};
     ['L', 'R'].forEach(sd => { const f = sd === 'L' ? fL : fR, sw = nm(dl['sw' + sd]) > 0 ? nm(dl['sw' + sd]) : 0, t = nm(dl['swThk' + sd]), curb = !!(b.edge && b.edge[sd] && b.edge[sd].mode === 'curb');
-      const mo = dl['mount' + sd], how = dl['mcase' + sd] ? 'case 2 of RIDOT BDM 3.4.1.1.1: the curb-to-curb roadway' : mo === 'yes' || mo === 'no' ? 'entered' : '';
+      const mo = dl['mount' + sd], how = dl['mcase' + sd] ? `case 2 of ${typeof dl['mcase' + sd] === 'string' ? dl['mcase' + sd] : 'RIDOT BDM 3.4.1.1.1'}: the curb-to-curb roadway` : mo === 'yes' || mo === 'no' ? 'entered' : '';
       const mH = nm(dl.mountH) > 0 ? nm(dl.mountH) : null, auto = mH ? t <= mH + 1e-9 : !(t >= 12 - 1e-9);   // Q1 (2026-11-26): the owner's mountable height
       const mount = sw > 0 && (mo === 'yes' ? true : mo === 'no' ? false : auto), c = [{ x: f, by: b.edge && b.edge[sd] && b.edge[sd].fby ? b.edge[sd].fby : curb ? 'curb and railing traffic face' : 'barrier face' }];
       if (sw > 0 && !mount) c.push({ x: sw, by: how ? `sidewalk curb face (${f2(t)} in sidewalk, not mountable: ${how})` : mH ? `sidewalk curb face (${f2(t)} in > ${f2(mH)} in, the mountable curb height)` : `sidewalk curb face (${f2(t)} in ≥ 12 in)` });
@@ -168,9 +168,11 @@
     // distribution
     const method = a.method === 'aashto' ? 'aashto' : a.method === 'ridot' ? 'ridot' : 'massdot', xbar = ub.reduce((s, x) => s + x, 0) / N, c = ub.map(x => x - xbar), S2 = c.reduce((s, ci) => s + ci * ci, 0) || 1e-9;
     const pile = (P, xL) => { const e = xL - xbar; return ub.map((x, i) => P / N + Math.max(0, P * e * c[i] / S2)); }, equal = P => ub.map(() => P / N);
+    /* GD14 (engineer's decision 2026-12-03; CLAUDE.md §4): a load outside an exterior girder: the exterior girder takes P(1 + a/S); the
+       relief on the first interior girder (−P·a/S) is ignored, taken as 0 (conservative). Before: r[1] = -P * a / S1 (r[N - 2] likewise). */
     const two = (P, xL) => { const r = ub.map(() => 0);
-      if (xL <= ub[0]) { const S1 = N > 1 ? ub[1] - ub[0] : 0, a = ub[0] - xL; if (S1 > 0 && a > 0) { r[0] = P * (1 + a / S1); r[1] = -P * a / S1; } else r[0] = P; }
-      else if (xL >= ub[N - 1]) { const S1 = N > 1 ? ub[N - 1] - ub[N - 2] : 0, a = xL - ub[N - 1]; if (S1 > 0 && a > 0) { r[N - 1] = P * (1 + a / S1); r[N - 2] = -P * a / S1; } else r[N - 1] = P; } else { let k = 0; while (k < N - 2 && ub[k + 1] < xL) k++; const t = (xL - ub[k]) / (ub[k + 1] - ub[k]); r[k] = P * (1 - t); r[k + 1] = P * t; } return r; };
+      if (xL <= ub[0]) { const S1 = N > 1 ? ub[1] - ub[0] : 0, a = ub[0] - xL; if (S1 > 0 && a > 0) { r[0] = P * (1 + a / S1); r[1] = 0; } else r[0] = P; }
+      else if (xL >= ub[N - 1]) { const S1 = N > 1 ? ub[N - 1] - ub[N - 2] : 0, a = xL - ub[N - 1]; if (S1 > 0 && a > 0) { r[N - 1] = P * (1 + a / S1); r[N - 2] = 0; } else r[N - 1] = P; } else { let k = 0; while (k < N - 2 && ub[k + 1] < xL) k++; const t = (xL - ub[k]) / (ub[k + 1] - ub[k]); r[k] = P * (1 - t); r[k + 1] = P * t; } return r; };
     const trib = ub.map((x, i) => (i === N - 1 ? Wd : (ub[i + 1] + x) / 2) - (i === 0 ? 0 : (ub[i - 1] + x) / 2));
     const deck = trib.map(t => t * p.ts / 12 * uc), bf = (a.bf || 0) / 12, haunch = ub.map(() => (a.hh || 0) / 12 * bf * uc);
     const bays = ub.slice(1).map((x, i) => Math.max(x - ub[i] - bf, 0)), sip = ub.map((_, i) => (a.sip || 0) / 1000 * ((i > 0 ? bays[i - 1] / 2 : 0) + (i < N - 1 ? bays[i] / 2 : 0)));
@@ -219,7 +221,11 @@
         else if (L.dist === 'pilecap') w.add({ ...base, sym: 'w', eq: '\\frac{P}{N_{b}} + \\max(0, \\frac{Pec_{i}}{\\sum c^{2}})', sub: `\\frac{${P}}{${N}} + \\max(0, \\frac{${P}(${n3(L.e)})(${n3(R.c[i])})}{${n2(R.S2)}})`, ref: 'MassDOT Bridge Manual Part I 3.5.3' });
         else if (L.dist === 'r64') { const inC = (L.car || []).includes(i), inRest = (L.rest || []).includes(i), nc = (L.car || []).length, nr = (L.rest || []).length;
           w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1' }); }
-        else w.add({ ...base, sym: 'w', eq: '\\text{lever rule between the two adjacent girders}', sub: `x = ${n2(L.x)}\\ \\text{ft}`, ref: `${ED} Art. 4.6.2.2.1` });
+        else { const lo = L.x <= R.ub[0], ie = lo ? 0 : N - 1, inn = lo ? 1 : N - 2, S1 = N > 1 ? Math.abs(R.ub[inn] - R.ub[ie]) : 0, ao = lo ? R.ub[0] - L.x : L.x - R.ub[N - 1];   // GD14 (2026-12-03): outside the exterior girder, worked
+          if ((lo || L.x >= R.ub[N - 1]) && S1 > 0 && ao > 0 && (i === ie || i === inn)) w.add({ ...base, sym: 'w', eq: i === ie ? 'P\\left(1 + \\frac{a}{S}\\right)' : '\\max\\left(0,\\ -\\frac{Pa}{S}\\right)',
+            sub: i === ie ? `${P}\\left(1 + \\frac{${n3(ao)}}{${n3(S1)}}\\right)` : `\\max\\left(0,\\ -\\frac{${P}(${n3(ao)})}{${n3(S1)}}\\right)`, ref: `${ED} Art. 4.6.2.2.1`,
+            note: i === inn ? `The load is a = ${n3(ao)} ft outside the exterior girder G${ie + 1}: the lever rule about G${ie + 1} gives this girder a negative share (relief) −Pa/S = ${n4(-L.plf * ao / S1)} klf, which is ignored (taken as 0; engineer's decision 2026-12-03, conservative). G${ie + 1} keeps P(1 + a/S).` : `Lever rule about the first interior girder; the relief on G${inn + 1} is ignored (engineer's decision 2026-12-03).` });
+          else w.add({ ...base, sym: 'w', eq: '\\text{lever rule between the two adjacent girders}', sub: `x = ${n2(L.x)}\\ \\text{ft}`, ref: `${ED} Art. 4.6.2.2.1` }); }
       });
       const sumOf = (cat, arr, extra) => { const parts = R.per.filter(L => (cat === 'DC2' ? !['DC1', 'DW', 'PL', 'UT', 'UF'].includes(L.cat) : L.cat === cat)).map(L => n4(L.r[i]));
         return (extra || []).concat(parts).join(' + ') || '0'; };
@@ -273,7 +279,7 @@
     const MR = window.SBDSections.modularRatio(b.fc, b.wcE > 0 ? b.wcE : b.wc, 1.0, 'exact'), Nb = b.nb, spacings = b.bays && b.bays.length === Nb - 1 ? b.bays.slice() : new Array(Nb - 1).fill(b.S);   // OWN17: w_c for E_c
     const fL = b.faceL != null ? b.faceL : b.barrier, fR = b.faceR != null ? b.faceR : b.barrier;
     // Q1 (engineer's answer 2026-11-26, #1730): an owner of CURB2 (RIDOT) judges Automatic by the mountable curb height (default MOUNT_H); others: the 12 in rule
-    const mH = CURB2[lf.o || b.owner] ? (nm(p.dl.mountH) > 0 ? nm(p.dl.mountH) : MOUNT_H) : null;
+    const mH = MOUNTH_OWN[lf.o || b.owner] ? (nm(p.dl.mountH) > 0 ? nm(p.dl.mountH) : MOUNT_H) : null;   // MCURB (2026-12-03): RIDOT only (MassDOT: the 12 in rule)
     const ll = llFaces(b, mH ? { ...p.dl, mountH: mH } : { ...p.dl, mountH: null }, xs, fL, fR);
     const base = { Nb, spacings, OL: b.ohL, OR: b.ohR, rL: ll.L.r, rR: ll.R.r, fL, fR, ts: b.tsDeck, gap: nm(p.gap), simple: p.kg === 'simple' };
     const DF = window.SBDLldf.compute({ ...base, haunchP: hP, n: MR.n, kg: p.kg, skewV: p.skewV, skewVx: p.skewVx, extMin: p.extMin, regions: b.regions, skews: b.skews, ...(p.pedJ ? { pedJ: p.pedJ } : {}),   // PEDM: set by cases() only
@@ -287,7 +293,7 @@
     const fw = St().work('xs');
     ['L', 'R'].forEach(sd => { const q = ll[sd], f = sd === 'L' ? fL : fR;
       fw.add({ id: 'f' + sd, label: `${sd === 'L' ? 'Left' : 'Right'} deck edge to its traffic face (${b.edge && b.edge[sd] && b.edge[sd].fby ? b.edge[sd].fby : 'barrier face'})`, sym: `f_{${sd}}`, eq: '', sub: '', value: f, unit: 'ft', d: 3 });
-      fw.add({ id: 'r' + sd, label: `${sd === 'L' ? 'Left' : 'Right'} live-load traffic face from the deck edge: ${q.by}${q.mount ? `; the ${n2(q.t)} in sidewalk is mountable (${q.how ? q.how : '< 12 in'}) and ignored` : ''}${q.fenceIgn ? `; the railing or fence on the sidewalk (${n2(q.fenceIgn)} ft) is not a traffic face in case 1 of RIDOT BDM 3.4.1.1.1 (the whole roadway width; engineer's decision 2026-11-26)` : ''}`, sym: `r_{${sd}}`, eq: q.sw > 0 ? '\\max(f, \\text{sidewalk curb}, \\text{fence})' : 'f', sub: '', value: q.r, unit: 'ft', d: 3, ref: `${ED} Art. 3.6.1.1.1` }); });
+      fw.add({ id: 'r' + sd, label: `${sd === 'L' ? 'Left' : 'Right'} live-load traffic face from the deck edge: ${q.by}${q.mount ? `; the ${n2(q.t)} in sidewalk is mountable (${q.how ? q.how : '< 12 in'}) and ignored` : ''}${q.fenceIgn ? `; the railing or fence on the sidewalk (${n2(q.fenceIgn)} ft) is not a traffic face in case 1 of ${typeof p.dl['nofence' + sd] === 'string' ? p.dl['nofence' + sd] : 'RIDOT BDM 3.4.1.1.1'} (the whole roadway width; engineer's decision 2026-11-26)` : ''}`, sym: `r_{${sd}}`, eq: q.sw > 0 ? '\\max(f, \\text{sidewalk curb}, \\text{fence})' : 'f', sub: '', value: q.r, unit: 'ft', d: 3, ref: `${ED} Art. 3.6.1.1.1` }); });
     fw.add({ id: 'n', label: 'Modular ratio for K_g (E_c from w_c' + (b.wcE > 0 ? ' for E_c, owner rule' : '') + ')', sym: 'n', eq: '\\frac{E_{s}}{E_{c}}', sub: `\\frac{29{,}000}{${St().g(MR.Ec, 0)}}`, value: MR.n, unit: '', d: 3, ref: `${ED} Eq. 5.4.2.4-1, Art. 6.10.1.1.1b` });
     const R0 = { errors: [], b, MR, regions, dead: D, base, p, ll, lf, hP, lldf: DF, steps: fw.steps.concat(DF.steps) };
     return p.noCases ? R0 : cases(b0, p, R0) || R0;
@@ -312,16 +318,24 @@
      Q3: case 2 counts the pedestrian load as a loaded lane for the multiple presence factor (AASHTO LRFD 10th Ed. Art. 3.6.1.1.2, C3.6.1.1.2;
          RIDOT BDM 3.4.1.1.2): on every girder that takes w_PL > 0 in case 2, the lever rule and the rigid cross-section use m for N + 1
          lanes (shared/lldf.js p.pedLane, engine/lldf.js pedJ); the approximate equations (m built in), fatigue and g_Δ (no pedestrian load) are
-         unchanged. Decision (pending engineer review): m is applied to LL+IM only, not to the pedestrian load (as before: γ_LL on PL); case 2
+         unchanged. Decision (engineer, 2026-12-03, fixlog SBAPPR5): m is applied to LL+IM only, not to the pedestrian load (as before: γ_LL on PL); case 2
          with the vehicles alone (m for N lanes, no PL) is not worked separately: case 1 carries the same trucks on a wider roadway, with
          d_e no smaller, so it is not less than it. */
-  const CURB2 = { RIDOT: 'RIDOT BDM 3.4.1.1.1' }, MOUNT_H = 8;
+  /* MCURB (engineer's decision 2026-12-03; CLAUDE.md §4): MassDOT, a mountable sidewalk (a curb lower than 12 in: the 12 in rule, or as
+     entered): the same two cases (case 1, lanes on the whole roadway, no pedestrian load; case 2, lanes curb to curb with the pedestrian load;
+     the more severe at every station), on the basis of AASHTO LRFD 10th Ed. Art. 3.6.1.6 (where vehicles can mount the sidewalk, the
+     pedestrian load is not considered concurrently). Before: MassDOT took the lanes over the mountable sidewalk and the pedestrian load
+     together (GD16). Q2 (a railing or fence on the sidewalk ignored in case 1), Q3 (the pedestrian load as a loaded lane for m, AASHTO
+     3.6.1.1.2) and Q6 (the rating takes case 1) apply as built; Q1 (the mountable curb height setting) stays RIDOT's (MOUNTH_OWN).
+     CURB2: owner -> the basis cited; CURB2_M: owner -> the basis of the pedestrian lane for m. */
+  const CURB2 = { RIDOT: 'RIDOT BDM 3.4.1.1.1', MassDOT: 'AASHTO LRFD 10th Ed. Art. 3.6.1.6 (MassDOT, engineer 2026-12-03)' }, MOUNT_H = 8;
+  const CURB2_M = { RIDOT: `RIDOT BDM 3.4.1.1.2; ${ED} Art. 3.6.1.1.2, C3.6.1.1.2`, MassDOT: `${ED} Art. 3.6.1.1.2, C3.6.1.1.2` }, MOUNTH_OWN = { RIDOT: true };
   function cases(b0, p, R0) {
     const own = (R0.lf && R0.lf.o) || b0.owner, cite = CURB2[own]; if (!cite) return null;
     const sides = ['L', 'R'].filter(sd => { const q = R0.ll[sd], f = sd === 'L' ? R0.base.fL : R0.base.fR; return q.mount && q.sw > f + 1e-9; });
     if (!sides.length) return null;
     const dl1 = { ...p.dl, ped: 0 }, dl2 = { ...p.dl };
-    sides.forEach(sd => { dl1['nofence' + sd] = true; dl2['mount' + sd] = 'no'; dl2['mcase' + sd] = true; });   // Q2: case 1 without the fence face
+    sides.forEach(sd => { dl1['nofence' + sd] = cite; dl2['mount' + sd] = 'no'; dl2['mcase' + sd] = cite; });   // Q2: case 1 without the fence face (MCURB: the owner's basis in the face texts)
     const c1 = compute(b0, { ...p, noCases: true, dl: dl1 });
     let c2 = compute(b0, { ...p, noCases: true, dl: dl2 });
     if (!c1 || (c1.errors && c1.errors.length) || !c2 || (c2.errors && c2.errors.length)) return null;
@@ -335,14 +349,14 @@
       w.add({ id: `NL${k}`, label: `Case ${k}: number of design lanes`, sym: `N_{L,${k}}`, eq: G.twoHalf ? '2' : `\\lfloor w_{${k}}/12 \\rfloor`, sub: G.twoHalf ? '' : `\\lfloor ${n2(G.roadway)}/12 \\rfloor`, value: G.NL, unit: '', d: 0, ref: `${ED} Art. 3.6.1.1.1`,
         note: G.twoHalf ? 'A roadway 20 to 24 ft wide: two design lanes, each half the roadway width (3.6.1.1.1).' : '' });
       w.add({ id: `PL${k}`, label: `Case ${k}: pedestrian load`, sym: `q_{PL,${k}}`, eq: '', sub: '', value: k === 1 ? 0 : nm(p.dl.ped) || 0, unit: 'psf', d: 0, ref: `${cite}; ${ED} Art. 3.6.1.6`,
-        note: k === 1 ? 'Ignored in case 1 (RIDOT BDM 3.4.1.1.1); vehicles can mount the sidewalk, so the pedestrian load does not act with them (AASHTO 3.6.1.6).' : 'As entered, on the sidewalks (RIDOT BDM 3.4.1.1.1, 3.4.1.6; AASHTO 3.6.1.6).' }); });
-    if (c1fence) w.add({ id: 'fence1', label: 'Case 1: a railing or fence on the mountable sidewalk is not a traffic face (the whole roadway width, RIDOT BDM 3.4.1.1.1; engineer\'s decision 2026-11-26)', sym: 'r_{L},\ r_{R}', eq: '',
+        note: k === 1 ? `Ignored in case 1 (${cite}); vehicles can mount the sidewalk, so the pedestrian load does not act with them (AASHTO 3.6.1.6).` : own === 'RIDOT' ? 'As entered, on the sidewalks (RIDOT BDM 3.4.1.1.1, 3.4.1.6; AASHTO 3.6.1.6).' : `As entered, on the sidewalks (${cite}).` }); });
+    if (c1fence) w.add({ id: 'fence1', label: `Case 1: a railing or fence on the mountable sidewalk is not a traffic face (the whole roadway width, ${cite}; engineer's decision 2026-11-26)`, sym: 'r_{L},\ r_{R}', eq: '',
       sub: `\text{base (fence): } ${n2(R0.ll.L.r)},\ ${n2(R0.ll.R.r)};\ \text{case 1: } ${n2(c1.ll.L.r)},\ ${n2(c1.ll.R.r)}`, value: g1.roadway, unit: 'ft', d: 2, ref: `${cite}`,
       note: 'Case 1 has its own faces, geometry and distribution factors (steps c1.*). The fence weight stays in the dead loads. The Loads tables, the deck, the drawings and the .lga export keep the faces with the fence.' });
     if (c2.pedJ) w.add({ id: 'pedm', label: `Case 2: the pedestrian load counts as one loaded lane for the multiple presence factor on ${c2.pedJ.map((v, j) => (v ? `G${j + 1}` : null)).filter(Boolean).join(', ')} (the girders that take w_PL)`, sym: 'm', eq: 'm(N + 1)', sub: '', value: c2.pedJ.filter(v => v).length, unit: 'girders', d: 0,
-      ref: `RIDOT BDM 3.4.1.1.2; ${ED} Art. 3.6.1.1.2, C3.6.1.1.2`, note: 'In the lever rule and the rigid cross-section, where m is applied explicitly (steps c2.df.*: "and the pedestrian load as one more loaded lane"). The approximate equations already contain m and are not changed; fatigue (one truck) and the deflection factor (no pedestrian load) are not changed. m is applied to LL+IM; the pedestrian load keeps γ_LL without m (decision pending engineer review).' });
+      ref: CURB2_M[own], note: 'In the lever rule and the rigid cross-section, where m is applied explicitly (steps c2.df.*: "and the pedestrian load as one more loaded lane"). The approximate equations already contain m and are not changed; fatigue (one truck) and the deflection factor (no pedestrian load) are not changed. m is applied to LL+IM; the pedestrian load keeps γ_LL without m (engineer decision 2026-12-03).' });
     c1.case = 1; c2.case = 2;
-    R0.cases = { cite, sides, c1, c2, c1fence, NL: [g1.NL, g2.NL], w: [g1.roadway, g2.roadway], steps: w.steps };
+    R0.cases = { cite, mCite: CURB2_M[own], own, sides, c1, c2, c1fence, NL: [g1.NL, g2.NL], w: [g1.roadway, g2.roadway], steps: w.steps };
     return R0;
   }
 
@@ -425,5 +439,5 @@
     const pl = (c2.dead.steps || []).filter(q => (js || []).some(j => new RegExp(`\\.G${j + 1}\\.PL$`).test(q.id))); out.push(...pl.map(pre));
     return out;
   }
-  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, CURB2, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, caseSteps, girder, segDC1, segSteps, fromModel };
+  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, caseSteps, girder, segDC1, segSteps, fromModel };
 })();

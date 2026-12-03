@@ -119,7 +119,7 @@
     ad('vars.str', 'Strand size (Lock / Auto: 0.5, 0.6 in)', { b: 'Whether to compare strand sizes is a choice for each bridge.' }),
     ad('stdOnly', 'Owner standard patterns only', { b: 'An owner practice, but one bridge can call for another.' }),
     ad('mdStd', 'MassDOT Part II standard pattern (deck beams)', { b: 'An owner practice, but one bridge can call for another.' })]);
-  add('ad', 'Cost model (objective Least cost)', 'ad', [ad('cost.conc', 'Concrete, $/CY at the reference f′c', { w: 'with Least cost', b: 'Prices change by region and year: a placeholder until set.' }), ad('cost.concRef', 'Reference f′c', { w: 'with Least cost' }),
+  add('ad', 'Cost model (objective Least cost)', 'ad', [ad('cost.conc', 'Concrete, $/CY at the reference f′c', { w: 'with Least cost', b: 'Typical defaults; prices change by region and year: enter the project\'s own where they differ.' }), ad('cost.concRef', 'Reference f′c', { w: 'with Least cost' }),
     ad('cost.concKsi', 'Concrete, extra $/CY per ksi', { w: 'with Least cost' }), ad('cost.strand', 'Strand, $/ft', { w: 'with Least cost' }), ad('cost.drape', 'Each draped strand, extra', { w: 'with Least cost' }),
     ad('cost.hd', 'Each hold-down point', { w: 'with Least cost' }), ad('cost.deb', 'Debond sheathing, $/ft', { w: 'with Least cost' }), ad('cost.girder', 'Per girder: shipping and erection', { w: 'with Least cost' })]);
   add('ad', 'Shipping and handling limits', 'ad', [ad('shipW', 'Girder weight, most (blank: none)', { b: 'A fabricator, route or crane limit: it can differ by bridge.' }), ad('shipL', 'Girder length, most (blank: none)', { b: 'A fabricator, route or crane limit: it can differ by bridge.' })]);

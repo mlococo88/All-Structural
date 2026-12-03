@@ -33,7 +33,7 @@
    DKL (2026-11-24, engineer request "The deck is missing the transverse steel"): the bottom longitudinal bars, where entered, are checked
    against the required distribution reinforcement: DK4 A_s,d (9.7.3.2 on S_eff of 9.7.2.3) <= A_s,prov = 12 A_b / s. Not entered: no DK4,
    the checks and verdicts are those of before. The top longitudinal bars are drawn and reported only (not checked).
-   Decision (pending engineer review): the module is OFF until switched on (old and new projects), as the Prestressed app's deck module;
+   Decision (engineer, 2026-12-02, fixlog SBAPPR3, DK / DK-R): the module is OFF until switched on (old and new projects), as the Prestressed app's deck module;
    while it is off nothing is calculated and no result, Summary verdict or report section changes.
 
    calc(P) -> { on: false } | { on: true, err } | { on: true, D, in: {…}, bays: [{ S, lines, I, pos, neg }], gp, gn (governing bay index),
@@ -131,7 +131,7 @@
      On the transverse bars: positive moment of each interior bay (bottom bars), negative moment of each bay at the design section and the
      two overhangs (top bars). Service I (Table 3.4.1-1: 1.0 DC, 1.0 DW, 1.0 LL+IM; eta = 1.0 at the service limit state, Art. 1.3.3 to
      1.3.5) with the module's unfactored moments (Table A4-1 includes multiple presence and the dynamic load allowance; the overhang wheel
-     with IM 1.33 and multiple presence 1.20; a pedestrian load with the wheel, as Strength I). Decision (pending engineer review): the
+     with IM 1.33 and multiple presence 1.20; a pedestrian load with the wheel, as Strength I). Decision (engineer, 2026-12-03, fixlog SBAPPR4, DKTS): the
      owner's HL-93 multiplier m is applied to the Service I live load too (conservative).
      Applies where the tension on the gross section exceeds 0.8 f_r (f_r = 0.24 lambda sqrt(f'c), Art. 5.4.2.6; lambda = 7.5 w_c within 0.75
      to 1.0, Art. 5.4.2.8), f_t = M_s / (12 t_s^2 / 6) on the structural slab. Then: f_ss from the cracked transformed section of the 12 in
@@ -139,7 +139,7 @@
      E_c = 120,000 K_1 w_c^2 f'c^0.33 Eq. 5.4.2.4-1); f_ss <= 0.60 f_y (checked); beta_s = 1 + d_c / (0.7 (h - d_c)) (Eq. 5.6.7-2);
      s <= 700 gamma_e / (beta_s f_ss) - 2 d_c (Eq. 5.6.7-1), gamma_e 1.00 (Class 1) or 0.75 (Class 2, input exposure).
      d_c and h, measured within the structural slab t_s (the clear covers c_t, c_b are measured from the faces of t_s, as the effective
-     depth d = t_s - c - d_b/2 of DK1 to DK3): bottom bars d_c = c_b + d_b/2, h = t_s (Decision pending engineer review: the dead-load-only
+     depth d = t_s - c - d_b/2 of DK1 to DK3): bottom bars d_c = c_b + d_b/2, h = t_s (engineer decision 2026-12-03, fixlog SBAPPR4: the dead-load-only
      layer, on the compression face, is left out); top bars d_c = c_t + d_b/2, h = t_s (Engineer decision 2026-11-24: exclude the
      sacrificial wearing surface t_L - t_s, as strength does; PR #1698 had d_c = (t_L - t_s) + c_t + d_b/2, h = t_L). So h - d_c = d, the
      depth of the cracked-section f_ss. The commentary's d_c limit of 2.0 in plus the bar radius for large covers is not used. */
@@ -170,7 +170,7 @@
     const n = St().n, R = ED + 'Art. 5.6.7';
     { const w = St().work('dk.cr');
       w.add({ id: 'ge', label: `Crack control: exposure factor (Class ${C.cls} exposure condition)`, sym: '\\gamma_{e}', eq: '', sub: '', value: C.ge, unit: '', d: 2, ref: ED + 'Eq. 5.6.7-1',
-        note: 'Cross-section tab, Deck design, "Crack control exposure": Class 1 = 1.00 (the default; Decision pending engineer review: many owners take decks as Class 2), Class 2 = 0.75.' });
+        note: 'Cross-section tab, Deck design, "Crack control exposure": Class 1 = 1.00 (the default, engineer decision 2026-12-03; many owners take decks as Class 2), Class 2 = 0.75.' });
       w.add({ id: 'Ec', label: 'Crack control: modulus of elasticity of the deck concrete', sym: 'E_{c}', eq: '120{,}000\\,K_{1}\\,w_{c}^{2}\\,(f^{\\prime}_{c})^{0.33}', sub: `120{,}000(${n(C.K1, 2)})(${n(C.wcE, 3)})^{2}(${n(C.fc, 2)})^{0.33}`, value: C.Ec, unit: 'ksi', d: 0, ref: ED + 'Eq. 5.4.2.4-1', note: 'w_c for E_c (Materials tab).' });
       w.add({ id: 'n', label: 'Crack control: modular ratio of the bars', sym: 'n', eq: '\\frac{E_{s}}{E_{c}}', sub: `\\frac{29{,}000}{${n(C.Ec, 0)}}`, value: C.n, unit: '', d: 3, ref: ED + 'Art. 5.4.3.2', note: 'Not rounded.' });
       w.add({ id: 'lam', label: 'Crack control: concrete density modification factor', sym: '\\lambda', eq: '\\min(\\max(7.5\\,w_{c},\\ 0.75),\\ 1.0)', sub: `\\min(\\max(7.5(${n(C.wcE, 3)}),\\ 0.75),\\ 1.0)`, value: C.lam, unit: '', d: 3, ref: ED + 'Art. 5.4.2.8' });
@@ -180,7 +180,7 @@
     C.cases.forEach(q => { const w = St().work('dk.' + q.key), M = q.M, nm = q.lab, mE = C.mLL !== 1 ? 'm\\,' : '', mV = C.mLL !== 1 ? `${n(C.mLL, 2)}` : '';
       const pl = M.PL ? ' + M_{PL}' : '', plV = M.PL ? ` + ${n(M.PL, 3)}` : '';
       w.add({ id: 'Ms', label: `${nm}: Service I moment`, sym: 'M_{s}', eq: `M_{DC} + M_{DW} + ${mE}M_{LL+IM}${pl}`, sub: `${n(M.DC, 3)} + ${n(M.DW, 3)} + ${mV ? mV + '(' + n(M.LL, 3) + ')' : n(M.LL, 3)}${plV}`, value: q.Ms, unit: 'kip-ft/ft', d: 3, ref: ED + 'Table 3.4.1-1 (Service I)',
-        note: `The unfactored moments of the Strength I steps (DC, DW, LL+IM${M.PL ? ', PL' : ''}) at 1.0; η = 1.0 at the service limit state (Art. 1.3.3 to 1.3.5).${q.side ? ' The wheel with IM 1.33 and multiple presence 1.20.' : ' Table A4-1 includes multiple presence and the dynamic load allowance.'}${C.mLL !== 1 ? ' m = the owner\'s HL-93 multiplier (Decision pending engineer review: applied at Service I too).' : ''}` });
+        note: `The unfactored moments of the Strength I steps (DC, DW, LL+IM${M.PL ? ', PL' : ''}) at 1.0; η = 1.0 at the service limit state (Art. 1.3.3 to 1.3.5).${q.side ? ' The wheel with IM 1.33 and multiple presence 1.20.' : ' Table A4-1 includes multiple presence and the dynamic load allowance.'}${C.mLL !== 1 ? ' m = the owner\'s HL-93 multiplier (engineer decision 2026-12-03: applied at Service I too).' : ''}` });
       w.add({ id: 'ft', label: `${nm}: tension on the gross section of the structural slab`, sym: 'f_{t}', eq: '\\frac{12\\,M_{s}}{12\\,t_{s}^{2}/6}', sub: `\\frac{12(${n(q.Ms, 3)})}{12(${n(q.hg, 2)})^{2}/6}`, value: q.ft, unit: 'ksi', d: 4, ref: R });
       w.add({ id: 'app', label: `${nm}: crack control applies where f_t exceeds 0.8 f_r`, sym: '\\frac{f_{t}}{0.8\\,f_{r}}', eq: '', sub: `\\frac{${n(q.ft, 4)}}{0.8(${n(C.fr, 4)})}`, value: q.ft / (0.8 * C.fr), unit: '', d: 3, ref: R,
         note: q.app ? `Over 1 (f_t = ${St().fmt(q.ft, 4)} ksi > 0.8 f_r = ${St().fmt(0.8 * C.fr, 4)} ksi): applies, checked below.` : `Not over 1 (f_t = ${St().fmt(q.ft, 4)} ksi ≤ 0.8 f_r = ${St().fmt(0.8 * C.fr, 4)} ksi): does not apply, the section is not expected to crack at Service I.` });
@@ -192,7 +192,7 @@
         w.add({ id: 'fl', label: `DK6 ${nm}: bar stress not over 0.60 f_y`, sym: 'f_{ss} \\le 0.60\\,f_{y}', eq: '', sub: `${n(q.fss, 2)} ${q.fss <= C.lim ? '\\le' : '\\gt'} ${n(C.lim, 2)}`, value: q.rF, unit: '', d: 3, ref: R, ok: q.fss <= C.lim, note: 'Ratio f_ss / 0.60 f_y.' });
         w.add({ id: 'dc', label: `${nm}: tension face to the centre of the ${q.top ? 'top' : 'bottom'} bars`, sym: 'd_{c}', eq: q.top ? 'c_{t} + \\frac{d_{b}}{2}' : 'c_{b} + \\frac{d_{b}}{2}', sub: `${n(q.cover, 2)} + \\frac{${n(q.db, 3)}}{2}`, value: q.dc, unit: 'in', d: 3, ref: R,
           note: q.top ? `From the top of the structural slab t_s: the clear cover of the top bars plus half the bar diameter. Engineer decision 2026-11-24: exclude the sacrificial wearing surface${C.tL - C.ts > 1e-9 ? ` (t_L − t_s = ${St().fmt(C.tL - C.ts, 2)} in)` : ''}, as the Strength I depth d does.` : 'The clear cover of the bottom bars plus half the bar diameter.' });
-        w.add({ id: 'h', label: `${nm}: overall thickness`, sym: 'h', eq: 't_{s}', sub: n(q.h, 2), value: q.h, unit: 'in', d: 2, ref: R, note: q.top ? 'The structural slab (Engineer decision 2026-11-24: the sacrificial wearing surface is excluded); h − d_c = d, the depth used for f_ss.' : 'The structural slab (Decision pending engineer review: the dead-load-only layer on the compression face is left out, conservative).' });
+        w.add({ id: 'h', label: `${nm}: overall thickness`, sym: 'h', eq: 't_{s}', sub: n(q.h, 2), value: q.h, unit: 'in', d: 2, ref: R, note: q.top ? 'The structural slab (Engineer decision 2026-11-24: the sacrificial wearing surface is excluded); h − d_c = d, the depth used for f_ss.' : 'The structural slab (engineer decision 2026-12-03: the dead-load-only layer on the compression face is left out, conservative).' });
         w.add({ id: 'bs', label: `${nm}: strain ratio, tension face to the bars`, sym: '\\beta_{s}', eq: '1 + \\frac{d_{c}}{0.7\\,(h - d_{c})}', sub: `1 + \\frac{${n(q.dc, 3)}}{0.7(${n(q.h, 2)} - ${n(q.dc, 3)})}`, value: q.bs, unit: '', d: 4, ref: ED + 'Eq. 5.6.7-2' });
         w.add({ id: 'smax', label: `${nm}: maximum bar spacing for crack control`, sym: 's_{max}', eq: '\\frac{700\\,\\gamma_{e}}{\\beta_{s}\\,f_{ss}} - 2\\,d_{c}', sub: `\\frac{700(${n(C.ge, 2)})}{${n(q.bs, 4)}(${n(q.fss, 2)})} - 2(${n(q.dc, 3)})`, value: q.smax, unit: 'in', d: 2, ref: ED + 'Eq. 5.6.7-1' });
         w.add({ id: 's', label: `DK6 ${nm}: bar spacing`, sym: 's \\le s_{max}', eq: '', sub: `${n(q.s, 2)} ${q.smax > 0 && q.s <= q.smax ? '\\le' : '\\gt'} ${n(q.smax, 2)}`, value: q.rS, unit: '', d: 3, ref: ED + 'Eq. 5.6.7-1', ok: q.smax > 0 && q.s <= q.smax,

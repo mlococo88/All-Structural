@@ -60,6 +60,7 @@
 //   worked here from the old app's own Δ_deck and ψ, max(t_h + Δ_deck(1 − ψ), 0.5) (Δ_deck < 0 too: engineer 2026-11-26); every other value with the old app, as before.
 //   HDC (2026-11-25): DC1 from the average haunch (engine/haunch.js run): the old app's engine computes through the same run (the module put
 //   in the old page; two passes with its compositeProps wrapped), so every value downstream of w_DC1 is compared with the old app as before.
+//   NL1-FG (2026-12-03): engine/rigid.js is put in the old page with those modules (the one-lane rule they read; see the comment there).
 //   PS-35 (2026-11-14): a box beam / voided slab design gets the type (f) / (g) distribution factors (engine/lldf-fg.js): the old page computes
 //   with that module wrapping its own distFactors (the module file added to the old page), so every value downstream is compared as before;
 //   the (f) / (g) factors are checked by hand in tests/engine/psbridge-lldf-fg.test.mjs; the old app's type (k) factors logged (before / after).
@@ -251,6 +252,11 @@ for (const name of names) {
   // 2. the old app on the same inputs
   await old.p.evaluate(i => { localStorage.clear(); localStorage.setItem('psbeam.inputs.v1', JSON.stringify(i)); }, oldStore);
   await old.p.reload(); await old.p.waitForFunction(() => typeof computeAll === 'function', null, { timeout: 120000 }); await old.p.waitForTimeout(1500);
+  // NL1-FG (engineer 2026-12-03, §4): a roadway of one design lane (inputs.nl1) takes the one-lane factors in engine/lldf-fg.js and
+  // engine/lldf-next.js, which read engine/rigid.js (oneLaneOn, nl1Rec): that file is put in the old page with them (it only defines
+  // window.PSBRigid there: its run() is not called), so every value downstream is compared as before; the one-lane factors themselves are
+  // checked by hand in tests/engine/psbridge-nl1fg.test.mjs
+  if (fgNew || nxNew) await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/rigid.js') });
   if (fgNew) await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/lldf-fg.js') });   // PS-35 (see above)
   if (nxNew) await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/lldf-next.js') });   // NX-1 (see above)
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load factors

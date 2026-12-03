@@ -154,7 +154,7 @@
     ['top', 'bot'].forEach(k => w.add({ id: 'f.' + k, label: `Stress, ${k === 'top' ? 'top' : 'bottom'} of steel (tension +)`, sym: `f_{${k}}`, eq: '\\frac{-M_{c}(12)(y - \\bar{y})}{I}', sub: `\\frac{-${pa(r.Mc)}(12)(${n3(k === 'top' ? r.d : 0)} - ${n3(s.yb)})}{${g0(s.I)}}`, value: r.con[k], unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.1.1.1a`, note: 'Steel section: see sec.s.yb, sec.s.I.' }));
     w.add({ id: 'fbu', label: `Compression flange: the ${cF.lab} flange (M_c ${up ? '≥' : '<'} 0)`, sym: 'f_{bu}', eq: `\\max(-f_{${up ? 'top' : 'bot'}}, 0)`, sub: n2(-r.con[up ? 'top' : 'bot']), value: cF.f, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.3.2.1`, note: 'Stress at the extreme fiber of the flange (conservative).' });
     w.add({ id: 'Dc', label: 'Depth of the web in compression, steel section', sym: 'D_{c}', eq: up ? '(d - t_{ft}) - \\bar{y}' : '\\bar{y} - t_{fb}', sub: up ? `(${n3(r.d)} - ${n3(r.topT)}) - ${n3(s.yb)}` : `${n3(s.yb)} - ${n3(r.botT)}`, value: r.DcC, unit: 'in', d: 3, ref: `${ED} App. D6.3.1` });
-    w.add({ id: 'Rh', label: 'Hybrid factor, steel section', sym: 'R_{h}', eq: '', sub: '', value: r.RhC, unit: '', d: 3, ref: `${ED} Art. 6.10.1.10.1` });
+    w.add({ id: 'Rh', label: 'Hybrid factor, steel section', sym: 'R_{h}', eq: '', sub: '', value: r.RhC, unit: '', d: 3, ref: `${ED} Art. 6.10.1.10.1`, note: 'Computed for the steel section at deck placement and used in GS14 and GS15 (engineer decision 2026-12-03): R_h is not taken as 1.0 during construction; for a hybrid girder (R_h < 1.0) that is conservative.' });
     // SBCON (2026-11-10): C_b worked from bracingC's parts, with the moments used (the M_c this check uses: M_DCc where given)
     const geK = lt.npr && lt.npr.kind === 'ge', cbP = !geK && r.cbParts && r.CbC > 0 ? r.cbParts : null, mN = r.mSrc === 'DCc' ? 'M_DCc' : 'M_DC1';
     const mUsed = r.mSrc ? ` Moments over the unbraced segment${r.seg ? ` ${n2(r.seg.xa)} to ${n2(r.seg.xb)} ft` : ''}: 1.25${mN} + 1.50M_CL (${r.mSrc === 'DCc' ? r.side ? `the ${sN(r)}-side envelope of M_DCc at every station of the unbraced length, one moment diagram of this sign case, as M_c of this check (cn.Mc)` : 'the pour-sequence envelope M_DCc, as M_c of this check (cn.Mc)' : 'no pour sequence: M_DC1'}; a common factor such as the owner's η does not change C_b or K).` : '';
@@ -319,13 +319,18 @@
      mat = { Fyf (flanges), Fyw }. Returns { ...ohLoads, rows (each with checks OH1–OH5 and its steps), Rh, Cb, Fyf, Fyw, errors }. */
   function overhang(rows, p, mat) {
     const B = ohLoads(p), q = B.p, errors = [];
-    ['Rh', 'Cb', 'a', 'hb', 'wc'].forEach(k => { if (!(+q[k] > 0)) errors.push(`"${k}" must be positive.`); });
+    // OHRH (2026-12-03, engineer decision): with the plate grades (mat.Fyt, mat.Fyb: this project) R_h is computed at each row as the
+    // deck-placement rows do (SBDSections.hybrid on the steel section, 6.10.1.10.1); the entered R_h (P.constr.oh.Rh) is then not used.
+    // Without them (a GirderDetail hand-off: its stored Deck overhang inputs) the given R_h, as before.
+    const rhC = mat.Fyt != null && mat.Fyb != null;
+    (rhC ? ['Cb', 'a', 'hb', 'wc'] : ['Rh', 'Cb', 'a', 'hb', 'wc']).forEach(k => { if (!(+q[k] > 0)) errors.push(`"${k}" must be positive.`); });
     ['wOH', 'tOH', 'qForm', 'wScreed', 'wRail', 'wWalk', 'qCL', 'bCL', 'Pfm'].forEach(k => { if (!(+q[k] >= 0)) errors.push(`"${k}" must be zero or positive.`); });
     if (!rows.length) errors.push('No location.');
     if (errors.length) return { errors };
     // SBCB (2026-11-10): C_b ≥ 1.0 (an entered value below 1.0 is raised to 1.0; 6.10.8.2.3b, C6.10.8.2.3b)
-    const Fyf = mat.Fyf, Fyw = mat.Fyw, Rh = +q.Rh, Cb = Math.max(CB_MIN, +q.Cb), gd = B.gd, gc = B.gc, Fl = B.Fl, Pl = B.Pl;
+    const Fyf = mat.Fyf, Fyw = mat.Fyw, Rh = rhC ? null : +q.Rh, Cb = Math.max(CB_MIN, +q.Cb), gd = B.gd, gc = B.gc, Fl = B.Fl, Pl = B.Pl;
     const out = rows.map(r0 => { const r = { ...r0 }, s = SEC().steelCore(plates(r)), Mu = gd * r.MDC1 + gc * r.MCL; r.s = s; r.Mu = Mu;
+      r.Rh = rhC ? rhOf(s, r, { Fyt: mat.Fyt, Fyb: mat.Fyb, Fyw }) : Rh; r.rhC = rhC;   // OHRH
       r.fTop = -Mu * 12 * (s.d - s.yb) / s.I; r.fBot = Mu * 12 * s.yb / s.I;       // extreme fibers, tension +
       const pos = Mu >= 0, c = pos ? { b: r.topB, t: r.topT, f: -r.fTop, lab: 'top' } : { b: r.botB, t: r.botT, f: -r.fBot, lab: 'bottom' }, tf = pos ? { b: r.botB, t: r.botT, f: r.fBot, lab: 'bottom' } : { b: r.topB, t: r.topT, f: r.fTop, lab: 'top' };
       r.c = c; r.tf = tf; r.Dc = pos ? (s.d - r.topT) - s.yb : s.yb - r.botT;
@@ -333,23 +338,23 @@
       r.rt = c.b / Math.sqrt(12 * (1 + r.Dc * r.tw / (3 * c.b * c.t)));
       r.Fyr = Math.max(Math.min(0.7 * Fyf, Fyw), 0.5 * Fyf);
       r.lf = c.b / (2 * c.t); r.lpf = 0.38 * Math.sqrt(ES / Fyf); r.lrf = 0.56 * Math.sqrt(ES / r.Fyr);
-      r.FncF = r.lf <= r.lpf ? Rh * Fyf : (1 - (1 - r.Fyr / (Rh * Fyf)) * (r.lf - r.lpf) / (r.lrf - r.lpf)) * Rh * Fyf;
+      r.FncF = r.lf <= r.lpf ? r.Rh * Fyf : (1 - (1 - r.Fyr / (r.Rh * Fyf)) * (r.lf - r.lpf) / (r.lrf - r.lpf)) * r.Rh * Fyf;
       r.Lp = 1.1 * r.rt * Math.sqrt(ES / Fyf); r.Lr = Math.PI * r.rt * Math.sqrt(ES / r.Fyr); r.Fcr = Cb * Math.PI ** 2 * ES / (LbIn / r.rt) ** 2;
-      r.FncL = LbIn <= r.Lp ? Rh * Fyf : LbIn <= r.Lr ? Math.min(Cb * (1 - (1 - r.Fyr / (Rh * Fyf)) * (LbIn - r.Lp) / (r.Lr - r.Lp)) * Rh * Fyf, Rh * Fyf) : Math.min(r.Fcr, Rh * Fyf);
+      r.FncL = LbIn <= r.Lp ? r.Rh * Fyf : LbIn <= r.Lr ? Math.min(Cb * (1 - (1 - r.Fyr / (r.Rh * Fyf)) * (LbIn - r.Lp) / (r.Lr - r.Lp)) * r.Rh * Fyf, r.Rh * Fyf) : Math.min(r.Fcr, r.Rh * Fyf);
       r.Fnc = Math.min(r.FncF, r.FncL);
       r.fbu = Math.max(c.f, 0); r.ampReq = LbIn > 1.2 * r.Lp * Math.sqrt(Cb / Math.max(r.fbu / Fyf, 1e-9));
       r.AF = r.ampReq ? (r.fbu < r.Fcr ? Math.max(0.85 / (1 - r.fbu / r.Fcr), 1) : Infinity) : 1; c.fl = c.fl1 === 0 ? 0 : c.fl1 * r.AF; tf.fl = tf.fl1; r.und = r.AF === Infinity && c.fl1 !== 0;   // SB2-R2
-      r.k = 9 / (r.Dc / r.D) ** 2; r.Fcrw = Math.min(0.9 * ES * r.k / (r.D / r.tw) ** 2, Rh * Fyf, Fyw / 0.7); r.LbIn = LbIn;
+      r.k = 9 / (r.Dc / r.D) ** 2; r.Fcrw = Math.min(0.9 * ES * r.k / (r.D / r.tw) ** 2, r.Rh * Fyf, Fyw / 0.7); r.LbIn = LbIn;
       // checks OH1–OH5 (GM.oh.checks)
       const ck = o => ({ ratio: o.demand / o.capacity, ok: o.capacity >= o.demand - 1e-9, inUse: true, unit: 'ksi', ...o }), fb = Math.max(tf.f, 0);
-      r.checks = [ck({ id: 'OH1', key: 'yield', flange: c.lab, title: `Overhang brackets, ${c.lab} flange (compression) yielding, f_bu + f_ℓ ≤ φ_fR_hF_yc`, ref: `${ED} Eq. 6.10.3.2.1-1`, demand: r.fbu + c.fl, capacity: Rh * Fyf, step: 'oh.yield.ok', ...(r.und ? { ng: FX().AMP_NG } : {}) }),
+      r.checks = [ck({ id: 'OH1', key: 'yield', flange: c.lab, title: `Overhang brackets, ${c.lab} flange (compression) yielding, f_bu + f_ℓ ≤ φ_fR_hF_yc`, ref: `${ED} Eq. 6.10.3.2.1-1`, demand: r.fbu + c.fl, capacity: r.Rh * Fyf, step: 'oh.yield.ok', ...(r.und ? { ng: FX().AMP_NG } : {}) }),
         ck({ id: 'OH2', key: 'buckling', flange: c.lab, title: `Overhang brackets, ${c.lab} flange flexural resistance, f_bu + f_ℓ/3 ≤ φ_fF_nc`, ref: `${ED} Eq. 6.10.3.2.1-2; 6.10.8.2.2, 6.10.8.2.3`, demand: r.fbu + c.fl / 3, capacity: r.Fnc, step: 'oh.buck.ok', ...(r.und ? { ng: FX().AMP_NG } : {}) }),
         ck({ id: 'OH3', key: 'web', title: 'Overhang brackets, web bend-buckling, f_bu ≤ φ_fF_crw', ref: `${ED} Eq. 6.10.3.2.1-3; 6.10.1.9.1`, demand: r.fbu, capacity: r.Fcrw, step: 'oh.web.ok' }),
-        ck({ id: 'OH4', key: 'tension', flange: tf.lab, title: `Overhang brackets, ${tf.lab} flange (tension) yielding, f_bu + f_ℓ ≤ φ_fR_hF_yt`, ref: `${ED} Eq. 6.10.3.2.2-1`, demand: fb + tf.fl, capacity: Rh * Fyf, step: 'oh.tens.ok' }),
+        ck({ id: 'OH4', key: 'tension', flange: tf.lab, title: `Overhang brackets, ${tf.lab} flange (tension) yielding, f_bu + f_ℓ ≤ φ_fR_hF_yt`, ref: `${ED} Eq. 6.10.3.2.2-1`, demand: fb + tf.fl, capacity: r.Rh * Fyf, step: 'oh.tens.ok' }),
         ...[c, tf].map(f => ck({ id: 'OH5', key: 'fl.' + f.lab, flange: f.lab, title: `Flange lateral bending, ${f.lab} flange, f_ℓ ≤ 0.6F_yf`, ref: `${ED} Eq. 6.10.1.6-1`, demand: f.fl, capacity: 0.6 * Fyf, step: `oh.fl.${f.lab}.ok`, ...(r.und && f === c ? { ng: FX().AMP_NG } : {}) }))];
       r.gov = FX().govern(r.checks);   // SB2-R2
       return r; });
-    const R = { ...B, errors: [], rows: out, Rh, Cb, CbIn: +q.Cb, Fyf, Fyw };   // SBCB: CbIn as entered
+    const R = { ...B, errors: [], rows: out, Rh, rhC, FyT: mat.Fyt, FyB: mat.Fyb, RhIn: +q.Rh, Cb, CbIn: +q.Cb, Fyf, Fyw };   // OHRH: Rh null when computed per row (r.Rh); RhIn the entered value   // SBCB: CbIn as entered
     out.forEach(r => Object.defineProperty(r, 'steps', { enumerable: false, configurable: true, get() { const st = ohWorked(R, r); Object.defineProperty(r, 'steps', { value: st, enumerable: false }); return st; } }));
     return R;
   }
@@ -370,6 +375,8 @@
     w.add({ id: 'Ml', label: 'Flange lateral bending moment (bracing at the cross-frames; distributed load plus the finishing machine at midpoint)', sym: 'M_{\\ell}', eq: '\\frac{F_{\\ell}L_{b}^{2}}{12}(12) + \\frac{P_{\\ell}L_{b}}{8}', sub: `\\frac{${n4(R.Fl)}(${n2(r.Lb)})^{2}}{12}(12) + \\frac{${n4(R.Pl)}(${n2(r.LbIn)})}{8}`, value: r.Ml, unit: 'kip-in', d: 2, ref });
     [c, tf].forEach(f => w.add({ id: 'fl1.' + f.lab, label: `First-order lateral bending stress, ${f.lab} flange`, sym: `f_{\\ell1,${f.lab}}`, eq: '\\frac{M_{\\ell}}{t_{f}b_{f}^{2}/6}', sub: `\\frac{${n2(r.Ml)}}{${n3(f.t)}(${n2(f.b)})^{2}/6}`, value: f.fl1, unit: 'ksi', d: 3, ref: `${ED} Art. C6.10.1.6` }));
     w.add({ id: 'Dc', label: 'Depth of the web in compression, steel section', sym: 'D_{c}', eq: '', sub: '', value: r.Dc, unit: 'in', d: 3, ref: `${ED} App. D6.3.1` });
+    if (r.rhC) { const H = SEC().hybrid(plates(r), s, { Fyt: R.FyT, Fyb: R.FyB, Fyw: R.Fyw }, 'oh'); H.steps.forEach(q => w.add({ ...q, id: 'rh.' + q.id.split('.').pop(), label: `${q.label} (steel section of this row)` })); }
+    else w.add({ id: 'rh.Rh', label: 'Hybrid factor (as given in the hand-off file\'s Deck overhang inputs)', sym: 'R_{h}', eq: '', sub: '', value: r.Rh, unit: '', d: 3, ref: `${ED} Art. 6.10.1.10.1` });
     w.add({ id: 'rt', label: 'Effective radius of gyration for LTB', sym: 'r_{t}', eq: '\\frac{b_{fc}}{\\sqrt{12\\left(1 + \\frac{D_{c}t_{w}}{3b_{fc}t_{fc}}\\right)}}', sub: `\\frac{${n2(c.b)}}{\\sqrt{12\\left(1 + \\frac{${n3(r.Dc)}(${n4(r.tw)})}{3(${n2(c.b)})(${n3(c.t)})}\\right)}}`, value: r.rt, unit: 'in', d: 4, ref: `${ED} Eq. 6.10.8.2.3-9` });
     w.add({ id: 'FLB', label: `Flange local buckling (λ_f = ${n2(r.lf)}, λ_pf = ${n2(r.lpf)}, λ_rf = ${n2(r.lrf)}; F_yr = ${n2(r.Fyr)} ksi)`, sym: 'F_{nc,FLB}', eq: '', sub: '', value: r.FncF, unit: 'ksi', d: 3, ref: `${ED} Eqs. 6.10.8.2.2-1, -2`, note: 'R_b = 1.0 (6.10.3.2.1).' });
     w.add({ id: 'LTB', label: `Lateral-torsional buckling (L_p = ${n2(r.Lp)} in, L_r = ${n2(r.Lr)} in, L_b = ${n2(r.LbIn)} in, C_b = ${n2(R.Cb)}${R.CbIn < CB_MIN ? `, entered ${n2(R.CbIn)} raised to 1.0: C_b is not taken below 1.0, C6.10.8.2.3b` : ''})`, sym: 'F_{nc,LTB}', eq: '', sub: '', value: r.FncL, unit: 'ksi', d: 3, ref: `${ED} Eqs. 6.10.8.2.3-1, -2, -3` });
@@ -500,7 +507,7 @@
       return { name: `x = ${x.toFixed(2)} ft`, x, plates: zAt(x), M: { DC1: MD, DCc: sd ? (sd > 0 ? vP : vN) : MDCc ? at(MDCc)(x) : 0, CL: at(env.MCL)(x) }, V: { DC1: vAt(st.DC1, x), CL: vAt(st.CL, x) },
         Cb: 1, ...brF(br), ...(sd ? { side: sd } : {}), ...(alt ? { alt } : {}), flC: opt.flC || 0, do: pn ? pn.d : 0, end: pn ? pn.end : false }; });
     const ext = g.position === 'exterior';
-    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw } } : null;   // ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
+    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
     return { prj, locs, env, supports: sup, braces, oh, ext, Lb, D, seq: !!MDCc, sides };
   }
 

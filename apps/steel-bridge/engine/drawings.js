@@ -55,7 +55,7 @@
      concrete"; display only): a railing or fence over a barrier or a curb stands on its top surface (topAt below), in every renderer that
      reads these items (Drawings tab and sheets DXF, the Loads & LLDF graphic and its DXF, the 3D view). The top is that of the schematic
      barrier outline BAR_SCH (w = the barrier width at the deck by 34 in, the shape the Drawings tab draws); the Loads & LLDF graphic and the
-     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (pending engineer review: beyond it, on the sloped traffic
+     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (schematic, accepted by the engineer 2026-12-02, fixlog SBAPPR3, GD21: beyond it, on the sloped traffic
      face, they show the post starting below the block's top). */
   const APP_H = { bar: 34, rail: 42 };
   /* the schematic barrier outline as fractions [u / w, y / h] (u from the deck edge toward the roadway): the shape the DXF has drawn since
@@ -412,7 +412,7 @@
       g.spl.forEach((s, k) => { const R = splR(opt.RS, g, k); if (R) D.rect(D.layer('SPLC-PLAT', 1), X(g.x0 + s) - R.fl.top.Lpl / 2, gy - R.fl.top.bo / 2, X(g.x0 + s) + R.fl.top.Lpl / 2, gy + R.fl.top.bo / 2); }); });
     // dimensions: girder spacing, cross-frames along G1 and Gn, splices along Gn, spans along G1
     const xMin = Math.min(...sup.map((_, k) => Math.min(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), g0 = G.girders[0], gN = G.girders[nb - 1];
-    D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'W_cc' : '' }); D.dimV(ly.d, yB, yT, xMin - 8 * h, null, '<> CL-CL EXT. GIRDERS');
+    D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'TOTAL' : '' }); D.dimV(ly.d, yB, yT, xMin - 8 * h, null, '<> CL-CL EXT. GIRDERS');   // SBDLBL (2026-12-03): the girder-spacing note says TOTAL (was 'W_cc'), the dimension beside it names the run
     const vT = SL.map(s => s.at[0]), vB = SL.map(s => s.ab[0]), dB = SL.map(s => [Math.min(s.bx, s.ab[0]), Math.max(s.bx, s.ab[0])]);   // the support lines' leaders above G1 and below G_nb; their runs past G_nb
     const C1 = chainFit(D, ly.d, [...g0.bear.map(b => [X(g0.x0 + b), yT]), ...g0.cps.filter(q => q.side > 0).map(q => [X(g0.x0 + q.s), yT])], yT + 3 * h, 1, { obst: [...vT, ...g0.bear.map(b => X(g0.x0 + b))], r0: 1.75, strict: true });
     const yS = Math.max(yT + 6 * h, C1.edge + 1.8 * h);
@@ -567,7 +567,7 @@
       let t = r ? r.t : o.txt ? o.txt(a, b, n, d) : n > 1 ? `${n}@${D.fmt(d)}` : D.fmt(b - a), w = tW(t, h); const mid = (a + b) / 2;
       lines.push(a, b); let fits = w + 0.8 * h <= b - a && !hitX(mid - w / 2 - 0.3 * h, mid + w / 2 + 0.3 * h, obst);
       /* DIM16: the note (0.7 h) under the dimension line where the text is inside its run (dir −1), else after the text; not on the framing
-         plan's crowded chains (o.strict): there the text gives n@s = the sum only (decision pending engineer review, fixlog DIM16) */
+         plan's crowded chains (o.strict): there the text gives n@s = the sum only (engineer decision 2026-12-02, fixlog DIM16, SBAPPR3) */
       if (r && r.note && !o.strict) {
         const wn = tW(r.note, 0.7 * h), yn = y - 1.1 * h;
         if (dir < 0 && fits && wn + 0.8 * h <= b - a && !hitX(mid - wn / 2 - 0.3 * h, mid + wn / 2 + 0.3 * h, obst)) { D.text(l, mid, yn, 0.7 * h, r.note, 1); boxes.push([mid - wn / 2, yn - 0.07 * h, mid + wn / 2, yn + 0.58 * h]); }
@@ -634,7 +634,7 @@
     const s0 = sec[0], yt0 = yT - (tTop - s0.topT), yb0 = yt0 - s0.topT - s0.D - s0.botT, fl = [-s0.botB / 2, s0.botB / 2];
     const x0 = Math.min(xL, -Math.max(s0.topB, s0.botB) / 2), col = j => x0 - (3 + 3 * j) * h, cols = [[col(3) - 0.2 * D.k, col(0) + 0.05 * D.k]];   // the left columns (their texts below the girder)
     const yS = yBot - 4.6 * h, C1 = chainFit(D, ly.d, [[xL, yT + hh], ...xg.map(x => [x, yBot - 2.8 * h]), [xR, yT + hh]], yS, -1, { obst: [...fl, xL, xR, ...cols],   // the out-to-out extension lines (xL, xR) and the bottom flange's (fl) pass through its rows
-      name: (a, b) => Math.abs(a - xg[0]) < 1e-3 && Math.abs(b - W) < 1e-3 ? 'W_cc' : '' });   // DIM16: the note's name of the spacing run from G1 to G_nb
+      name: (a, b) => Math.abs(a - xg[0]) < 1e-3 && Math.abs(b - W) < 1e-3 ? 'CL-CL EXT. GIRDERS' : '' });   // DIM16: the note's name of the spacing run from G1 to G_nb (SBDLBL 2026-12-03: plain wording, was 'W_cc', the input's symbol)
     const yO = C1.edge - 1.9 * h, C2 = chainFit(D, ly.d, [[xL, yT + hh], [xR, yT + hh]], yO, -1, { obst: [...fl, ...cols], txt: () => `${D.fmt(xR - xL)} OUT-TO-OUT OF DECK` });
     const yF = C2.edge - 1.9 * h, bt = `BOT. FL. ${dIn(s0.botB)} x ${dIn(s0.botT)}`, bw = tW(bt, h);
     if (bw + 0.8 * h <= s0.botB) D.dimH(ly.d, fl[0], fl[1], yF, yb0, bt);

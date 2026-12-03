@@ -2,9 +2,9 @@
 // Abutment calculator: reaction matrix Table view, panel I-5 (ABRT, 2026-11-10; display and entry only).
 //   node tests/smoke/abutment-rx-table.mjs [file] [--shots dir]   (default: abutment_calculator.html in this tree)
 // 1. Default view is the existing per-load-type view; the toggle switches to Table and the choice is kept (abutcalc_rxEntry_v1) over a reload.
-// 2. Table layout: one row per girder (G1…GN), 12 columns in RX_CELLS order, units (kip) in the header, Σ row.
+// 2. Table layout: one row per girder (G1…GN), 17 columns in RX_CELLS order, units (kip) in the header, Σ row.
 // 3. Typing a cell writes S.rx, updates Σ, and the per-load-type view shows it; an edit there shows in the Table.
-// 4. Paste a 5 × 12 block (tab-separated) at G1 DC P and a 2 × 3 CSV block mid-table: values land in S.rx.
+// 4. Paste a 5 × 17 block (tab-separated) at G1 DC P and a 2 × 3 CSV block mid-table: values land in S.rx.
 // 5. Invalid pastes are rejected with nothing changed: text, blank cell, too many rows, too many columns, over a calculated column.
 // 6. Invalid typed text marks the cell bad (class bad, aria-invalid) and the input tab, and S is unchanged.
 // 7. Arrow / Enter / Tab navigation; Copy table gives the TSV.
@@ -31,8 +31,8 @@ const results = () => ({ fp: LAST_R.fingerprint, dash: LAST_R.dash.map(d => [d.n
 const toTable = async p => { await p.click('#abutInTab_gird'); await p.waitForTimeout(150);
   if (await p.$('#rxGrid') === null) await p.click('[data-rxmode="table"]'); await p.waitForSelector('#rxGrid'); };
 
-// a 5 × 12 block (DC P … WL Vy), distinct values
-const BLOCK = [...Array(5)].map((_, i) => [80 + i, 11 + i, 60 + 2 * i, 3.25, 2.5 + i / 10, 1.5, 4, 1.25, 2.5, -1.5, 0.5, 1 + i]);
+// a 5 × 17 block (DC P … WL Vy, CE P/Vx/Vy, FR Vx/Vy), distinct values
+const BLOCK = [...Array(5)].map((_, i) => [80 + i, 11 + i, 60 + 2 * i, 3.25, 2.5 + i / 10, 1.5, 4, 1.25, 2.5, -1.5, 0.5, 1 + i, 0.25 * (2 - i), 0.125, 0.75, 0.5 + i / 10, -0.25]);
 const TSV = BLOCK.map(r => r.join('\t')).join('\n') + '\n';
 const firePaste = (p, sel, text) => p.evaluate(([s, t]) => { const el = document.querySelector(s); el.focus();
   const dt = new DataTransfer(); dt.setData('text/plain', t); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
@@ -58,8 +58,8 @@ const cellSel = (r, c) => `#rxGrid input[data-r="${r}"][data-c="${c}"]`;
       inner: getComputedStyle(g.parentElement).overflowX === 'auto', page: document.documentElement.scrollWidth <= innerWidth,
       sticky: getComputedStyle(g.querySelector('tbody th')).position === 'sticky' }; });
   check(L.rows === L.N && L.labels.join() === [...Array(L.N)].map((_, i) => 'G' + (i + 1)).join(), `one row per girder G1…G${L.N}`);
-  check(L.cols === 12 && L.units, '12 load-type columns with units (kip) in the header');
-  check(L.groups.join('|') === 'Girder|DC|DW|LL+IM|BR|TU|CR/SH|WS|WL', `load-type header groups (${L.groups.join('|')})`);
+  check(L.cols === 17 && L.units, '17 load-type columns with units (kip) in the header');
+  check(L.groups.join('|') === 'Girder|DC|DW|LL+IM|BR|TU|CR/SH|WS|WL|CE|FR', `load-type header groups (${L.groups.join('|')})`);
   check(L.sum, 'Σ row present');
   check(L.inner && L.page && L.sticky, '1440 px: the table scrolls sideways inside its wrapper only, girder labels sticky');
 
@@ -74,14 +74,14 @@ const cellSel = (r, c) => `#rxGrid input[data-r="${r}"][data-c="${c}"]`;
   await p.click('[data-rxmode="table"]'); await p.waitForSelector('#rxGrid');
   check(await p.inputValue(cellSel(2, 0)) === '77.25', 'Table shows a value entered in the per-load-type view');
 
-  // 4. paste 5 × 12 TSV at G1 DC P
+  // 4. paste 5 × 17 TSV at G1 DC P
   const N = await p.evaluate(() => S.beams.N);
   if (N < 5) await p.evaluate(() => { S.beams.N = 5; migrate(); buildInputs(); });
   const m1 = await firePaste(p, cellSel(0, 0), TSV);
   const got = await p.evaluate(() => RXG_COLS.map(([t, c]) => S.rx[t].slice(0, 5).map(r => r[c])));
   const okBlock = BLOCK.every((row, i) => row.every((v, j) => got[j][i] === v));
-  check(okBlock && /Pasted 5 × 12/.test(m1), `5 × 12 TSV block pasted at G1 DC P (${m1})`);
-  check(await p.inputValue(cellSel(4, 11)) === String(BLOCK[4][11]), 'pasted values shown in the cells');
+  check(okBlock && /Pasted 5 × 17/.test(m1), `5 × 17 TSV block pasted at G1 DC P (${m1})`);
+  check(await p.inputValue(cellSel(4, 16)) === String(BLOCK[4][16]), 'pasted values shown in the cells');
   await p.click('[data-rxmode="girder"]'); await p.waitForTimeout(150); await p.selectOption('select[data-path="ui.rxView"]', 'WS'); await p.waitForTimeout(150);
   check(await p.inputValue('input[data-path="rx.WS.3.Vy"]') === '2.5', 'per-load-type view (WS) shows the pasted values');
   await p.click('[data-rxmode="table"]'); await p.waitForSelector('#rxGrid');
@@ -95,7 +95,7 @@ const cellSel = (r, c) => `#rxGrid input[data-r="${r}"][data-c="${c}"]`;
     ['header line', cellSel(0, 0), 'DC\tDW\n1\t2', /not a number/],
     ['blank cell', cellSel(0, 0), '1\t\t3', /blank cell/],
     ['too many rows', cellSel(0, 0), [...Array(N + 1)].map(() => '1').join('\n'), /rows/],
-    ['too many columns', cellSel(0, 10), '1\t2\t3', /columns/],
+    ['too many columns', cellSel(0, 15), '1\t2\t3', /columns/],
     ['number with units', cellSel(0, 0), '85 kip', /not a number/]]) {
     const before = await snap(); const m = await firePaste(p, at, text); const after = await snap();
     const err = await p.evaluate(() => document.getElementById('rxgMsg').classList.contains('err'));
@@ -125,7 +125,7 @@ const cellSel = (r, c) => `#rxGrid input[data-r="${r}"][data-c="${c}"]`;
   check([k1, k2, k3, k4, k5, k6].join(' ') === '1,0 1,1 2,1 0,1 0,0 0,1', `arrows / Enter / Shift+Enter / Tab move between cells (${[k1, k2, k3, k4, k5, k6].join(' ')})`);
   const tsv = await p.evaluate(() => rxgTSV());
   const tl = tsv.trim().split('\n');
-  check(tl.length === (await p.evaluate(() => S.beams.N)) + 1 && tl[0].split('\t').length === 13 && tl[0].startsWith('Girder\tDC P (kip)') && tl[1].split('\t')[1] === String(BLOCK[0][0]), 'Copy table: TSV with a header line and one line per girder');
+  check(tl.length === (await p.evaluate(() => S.beams.N)) + 1 && tl[0].split('\t').length === 18 && tl[0].startsWith('Girder\tDC P (kip)') && tl[1].split('\t')[1] === String(BLOCK[0][0]), 'Copy table: TSV with a header line and one line per girder');
   await p.click('#btnRxCopy'); await p.waitForTimeout(300);
   check(/Copied|blocked/.test(await p.textContent('#rxgMsg')), `Copy table button answers (${await p.textContent('#rxgMsg')})`);
   allErrs.push(...o.errs); await o.b.close();
@@ -133,7 +133,7 @@ const cellSel = (r, c) => `#rxGrid input[data-r="${r}"][data-c="${c}"]`;
 
 // ---- 8. same results as the old way
 {
-  const vals = [...Array(5)].map((_, i) => [80 + i, 11 + i, 60 + 2 * i, 3.25, 2.5 + i / 10, 1.5, 4, 1.25, 2.5, -1.5, 0.5, 1 + i]);
+  const vals = [...Array(5)].map((_, i) => [80 + i, 11 + i, 60 + 2 * i, 3.25, 2.5 + i / 10, 1.5, 4, 1.25, 2.5, -1.5, 0.5, 1 + i, 0.25 * (2 - i), 0.125, 0.75, 0.5 + i / 10, -0.25]);
   const a = await openPage(FILE, { vw: 1440, vh: 900 }); await ready(a.p);
   await a.p.evaluate(() => { S.beams.N = 5; migrate(); buildInputs(); recalcAll(); });
   await toTable(a.p);

@@ -404,3 +404,15 @@ results unchanged).
 - **Consumers (CLAUDE.md §3):** Moving Load Generator does not set `m.ilStatics`: its results are unchanged (its simple spans keep the stiffness-solve lines); apps/steel-bridge sets it (steel-bridge SSIL).
 ### Other copies
 - None.
+
+## 2026-12-03 — branch sb-rating-defl (SBDL2) — deflection(): opt-in `byCase`, the two 3.6.1.3.2 cases kept apart   [no result change: opt-in, off by default]
+- **Request (engineer, 2026-12-03):** Steel Bridge shows the LL deflection of both loading cases (truck with IM alone; 25 % truck with IM + lane), the governing one marked. `deflection()` returned only the governing value per section.
+- **Where:** `deflection(R, opt)`, header comment (the `byCase` paragraph after `neglect`); anchor `const res=secs.map(` and the end of the per-section update `if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}`.
+- **Before:** `const res=secs.map(()=>({dn:0,dnG:null,up:0,upG:null}));` … `if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}});`
+- **After:** `const byC=!!opt.byCase&&mode==='lrfd';` `const res=secs.map(()=>byC?{dn:0,dnG:null,up:0,upG:null,byC:{T:{dn:0,dnG:null,tr:0,ln:0},L:{dn:0,dnG:null,tr:0,ln:0}}}:{dn:0,dnG:null,up:0,upG:null});` … `if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}` + `if(byC){const q=r.byC[cc.lane?'L':'T'];if(vd<q.dn-1e-12){q.dn=vd;q.dnG={lab:cc.lab,p,dir};q.tr=DF*vD;q.ln=DF*uDn;}}});` (T: the truck case, `cc.lane` false; L: 25 % truck + lane; tr / ln the truck and lane parts of that case's dn, dn = tr + ln). The governing dn, dnG, up, upG are computed exactly as before; byCase only records more.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.6.1.3.2 (deflection loading, the larger of the two cases), 2.5.2.6.2. No formula, factor or result changed (§4 pure addition).
+- **Check case:** built-in Steel Bridge project, span 2 (140 ft), per lane at x = 180 ft: T 1.3950 in; L 0.3487 + 0.7833 = 1.1320 in; governing dn = −1.3950 (as before). Simple 250 ft span (D = 96 in): T 6.5292, L 1.6323 + 6.8737 = 8.5060 in: L governs.
+- **How verified:** `tests/engine/moving-load.test.mjs` new test "deflection opt.byCase": on four span sets (with and without neglect) every field of the result without `byC` equals the result without byCase (JSON-identical), min(T.dn, L.dn) = dn, dn = tr + ln, T has no lane part, mode 'veh' adds nothing; the 35 recorded parity hashes unchanged (full moving-load file passes).
+- **Consumers (CLAUDE.md §3; every tool that loads shared/moving-load.js):** apps/steel-bridge (sets byCase: fixlog/steel-bridge.md SBDL2; engine suite) and Moving Load Generator.html (does not set it: output unchanged; smokes below).
+### Other copies
+- None.

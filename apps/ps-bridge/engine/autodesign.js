@@ -86,15 +86,15 @@
        vars.relAs  'lock' (the default: the entered A_s of the release tension check kept) or 'auto': the bonded steel of the release
                    tension check (the engine's existing input base.opt.relAs, 5.9.2.3.1b, only where "Bonded reinforcement at release
                    tension" is Yes) is the least on a 0.05 in² grid that carries the engine's required A_s,req (÷ the target ratio), at
-                   most relAsMax (default 2.0 in², a placeholder for the engineer to set: Decision PSAD-E2). Trials are judged with
+                   most relAsMax (default 2.0 in², set by the engineer 2026-12-03: Decision PSAD-E2). Trials are judged with
                    A_s = relAsMax; the candidate is then judged again with its own A_s (evalFinal).
        mdStd       false (the default) or true: "MassDOT Part II standard pattern": for the MassDOT deck beams (engine/md-strands.js, dwg
                    10.1.7 / 10.1.8) the straight rows are the sheet's rows, each at most the sheet's count of locations (and what the strand
                    fit allows: Decision PSAD-E3), and top strands (vars.top Auto) only at the sheet's top row. */
   const REL_N = 'Release tens. steel (5.9.2.3.1b)';
   /* PSAD-G (2026-12-01, the engineer's "Do all your recommendations": a cost objective). objective 'cost': the candidates of a span ranked by
-     an editable cost (P.autodesign.cost, saved in the project; every default below is a PLACEHOLDER for the engineer to set, Decision
-     PSAD-G1, pending engineer review), per girder of the span:
+     an editable cost (P.autodesign.cost, saved in the project; every default below approved by the engineer 2026-12-03, editable in the
+     Settings window: Decision PSAD-G1), per girder of the span:
        concrete   A L_g / 27 (CY; A in ft², L_g = L + 2 × the girder end past the bearing, ft) × (conc + concKsi × max(0, f′c − concRef)) $/CY
        strand     N × L_g × strand $/ft (every strand, top strands included)
        drape      n_h × drape $ per draped strand, plus hd $ per hold-down point (two per girder with draped strands)
@@ -858,7 +858,7 @@
      blank = no limit (the default): a section whose girder, on any line of the girder type, weighs more than shipW or is longer than shipL
      is not searched for that type. The girder: L_g = L + 2 × the girder end past the bearing (ft), its weight w_sw × L_g (w_sw = A / 144 ×
      w_c for load, the engine's girderGross: the same weight as the candidate's W). shipWhy(P, k, girder, o): null or { n, r, v, lim, g,
-     txt } (r = value / limit). Decision PSAD-H1 (pending engineer review): the precast weight alone (no rigging, no strands' extra). */
+     txt } (r = value / limit). Decision PSAD-H1 (engineer, 2026-12-03): the precast weight alone (no rigging, no strands' extra). */
   function shipWhy(P, k, girder, o) {
     if (!(isNum(o.shipW) && o.shipW > 0) && !(isNum(o.shipL) && o.shipL > 0)) return null;
     const BR = window.PSBBridge, e = Object.assign(J(BR.effBase(P, k)), { girder }), oh = +(e.opt && e.opt.endOh) || 0; let worst = null;

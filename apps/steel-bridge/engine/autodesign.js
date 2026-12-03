@@ -110,7 +110,7 @@
       lockIf: P => !SPP() ? 'engine/splplace.js is not loaded: Lock only' : '', note: 'default Lock (the stations entered). Auto (New design): the old app\'s rule (permanent-load contraflexure points, 6.13.6.1.3a; simple spans in odd equal pieces or, MassDOT 3.6.5.3, at the quarter points; pieces over the shipping length or weight divided), the stations entered and the layout with fewer splices, where the rules allow; Range: min … max splices per span, station windows. Every layout meets the placement rules below' },
     { id: 'splPl', grp: 'Details', label: 'Field splice plates and bolts', unit: '', only: ['auto', 'lock'], dflt: P => P.splices && P.splices.auto === false ? 'lock' : 'auto', note: 'Auto: the Field splices tab\'s own auto-design of each splice (engine/splices.js); Lock: the plates entered there' },
     { id: 'tsSp', grp: 'Details', label: 'Transverse stiffener spacing d_o/D', unit: '', only: ['auto', 'lock', 'range'], lockIf: P => !tsUniform(P) ? 'the Stiffeners tab sets the spacing per bay, or the web is unstiffened: Lock only' : '', note: 'uniform d_o/D; Auto: the widest of 3.0, 2.5, 2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5 that passes the shear checks (6.10.9), TS4 and TS5' },
-    { id: 'tsA_b', grp: 'Details', label: 'Intermediate stiffener width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type A: with t_p, the least plate area passing TS1–TS3 and TS8 (6.10.11.1); its weld the Table 6.13.3.4-1 minimum (TS7) and the cutoff within 4t_w–6t_w (TS6)' },
+    { id: 'tsA_b', grp: 'Details', label: 'Intermediate stiffener width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type A: with t_p, the least plate area passing TS1–TS3 and TS8 (6.10.11.1); its weld the Table 6.13.3.4-1 minimum (TS7) and the cutoff within 4t_w–6t_w (TS6). Not sized when the web is set to Unstiffened (Stiffeners tab): the plate is kept as entered' },
     { id: 'tsA_t', grp: 'Details', label: 'Intermediate stiffener thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'tsB_b', grp: 'Details', label: 'Connection plate width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type B: as type A, and the welds to the flanges for CP1 (6.6.1.3.1)' },
     { id: 'tsB_t', grp: 'Details', label: 'Connection plate thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
@@ -413,6 +413,7 @@
       const nr = SEC().modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
       Object.assign(d.prj, { n: nr.n, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }, rebarInPositive: !!P.deck.rebarInPositiveMp });
       d.prj.deck.tdeck = P.deck.tdeck; if (P.deck.composite === false) d.prj.deck.composite = false;
+      d.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];   // ROLLTW (2026-12-03): GS1 t_w ≥ 0.25 in of a rolled shape (6.7.3), as the Flexure tab
       d.locs.forEach(L => { L.fl = DF ? DF.fl || 0 : 0; if (DF) Object.assign(L, DF.locFl(L.x)); });   // F3 (2026-11-19): f_ℓ,skew per location (as the Flexure tab)
       const Gr = FX().girder(d.locs, d.prj, { supports: d.supports }); mods['flex' + gi] = Gr;
       Gr.rows.forEach(r => r.checks.forEach(c => { if (!c.inUse || !isFinite(c.ratio)) return; const o = { ...gm, mod: 'flexure', tab: 'flex', id: c.id, title: c.title, r: c.ratio, x: r.x, step: c.step, part: partOf(c, r.pos) }; hits.push(o); take(o); }));
@@ -620,6 +621,9 @@
     // intermediate stiffener (type A) and connection plate (type B): the least plate area passing their checks, with the least welds
     const TT = Q.stiffeners.transverse.types;
     for (const k of ['A', 'B']) { const T = TT[k], qb = V[`ts${k}_b`], qt = V[`ts${k}_t`]; if (!T || (qb.mode === 'lock' && qt.mode === 'lock')) continue;
+      // UNSTF-AD (2026-12-03, engineer decision): an unstiffened web has no intermediate stiffeners: type A is not sized (its plate kept as
+      // entered; the rows of the Shear tab are connection plates only, so TS1–TS3 of type A would pass vacuously); type B still sized
+      if (k === 'A' && ly.web === 'unstiffened') { rows.push({ id: 'tsA', label: 'Intermediate stiffener (type A)', value: 'not sized', how: 'the web is set to Unstiffened (Stiffeners tab): no intermediate stiffeners; the type A plate is kept as entered' }); continue; }
       const re = new RegExp(`\\(Type ${k}\\)`), ids = ['TS1', 'TS2', 'TS3', 'TS6', 'TS7', 'TS8', 'CP1'], T0 = clone(T);
       const bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 12, 0.5).filter(v => inRange(v, qb)), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v <= 1.5 && inRange(v, qt));
       const combos = bts.flatMap(b => tps.map(t => ({ b, t }))).sort((u, v) => u.b * u.t - v.b * v.t || u.t - v.t);

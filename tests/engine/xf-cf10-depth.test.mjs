@@ -63,7 +63,9 @@ test('three types (Exterior 30, Mid 36, Core 42): W36x135 does not fit the Exter
   const P = c0(three(30, 36, 42));   // SB-25: c = 0, the fit of #1490
   for (const gi of P.girders.map((_, i) => i)) {
     const { TR } = rec(P, gi);
-    assert.ok(Math.abs(TR.req - 0.75 * 43.88) < 1e-9); assert.equal(TR.w, 'W36x135', 'the one section for every bay (the Diaphragm switch default)');
+    // SBGF (engineer decision 2026-12-03): the one (default) section fits every group, d ≤ the least D_0 − c = 30 in: the nearest W30x99 (was W36x135, 35.60 in > 30 in);
+    // the section with no fit limit stays TR.w0 (tests/engine/sb-dia-grp-fit.test.mjs)
+    assert.ok(Math.abs(TR.req - 0.75 * 43.88) < 1e-9); assert.equal(TR.w, 'W30x99', 'the one section for every bay (the Diaphragm switch default), fits every group'); assert.equal(TR.w0, 'W36x135');
     assert.equal(JSON.stringify(TR.grp.map(g => [g.bays.join(), g.top, +g.req.toFixed(2), g.w && g.w[0]])), JSON.stringify([['0,4', 30, 28.41, 'W30x99'], ['1,3', 36, 32.91, 'W36x135'], ['2', 42, 32.91, 'W36x135']]));
     assert.equal(TR.rec, 'by bay depth (one section does not fit every bay): G1–G2, G5–G6: rolled diaphragm W30x99; G2–G3, G4–G5: rolled diaphragm W36x135; G3–G4: rolled diaphragm W36x135');
   }

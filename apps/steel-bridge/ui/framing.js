@@ -103,7 +103,7 @@
     GR.forEach(g => { const k = CF.grpKey(g), t = TR.grp ? TR.grp.find(x => x.bays.join(',') === k) : null, sec = t ? (br === 'ch' ? t.ch : t.w) : null, one = br === 'ch' ? TR.ch : TR.w;
       if (t ? sec : one) out[k] = t ? sec[0] : one; }); out.TR = TR; return out;
   }
-  /* SBSP (2026-11-13; Decision pending engineer review: display / input consistency): when grpFill prefills the shapes per group, the
+  /* SBSP (2026-11-13; this app's rule for display / input consistency): when grpFill prefills the shapes per group, the
      main Shape (dia.shape, which every group without an entry takes) is set at that moment to the shape of the governing group: of the
      groups prefilled, the one with the largest least depth d_req (CF10's TR.grp req; the first in bay order on ties: the group of the
      governing bay of the depth check). Before, Shape kept its old value (e.g. W21x44 of a new project) beside the prefilled groups.

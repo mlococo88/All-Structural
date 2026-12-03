@@ -89,6 +89,10 @@
   const compute8 = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));
   // INCL-1 (2026-12-01, engineer "use your judgement"; §4): the Analysis table's Strength I minimum branch (M_u −, V_u −) with γ_p min
   // (0.90 DC, 0.65 DW) where the permanent load reduces the effect, Table 3.4.1-2 (engine/strmin.js); no check reads those two columns
-  const compute = inp => { const R = compute8(inp); return window.PSBStrMin ? window.PSBStrMin.apply(inp, R) : R; };
+  const compute9 = inp => { const R = compute8(inp); return window.PSBStrMin ? window.PSBStrMin.apply(inp, R) : R; };
+  // PCR (2026-12-03, engineer: deck crack control at the pier, next to build; §4): crack control of the deck bars over an interior support,
+  // AASHTO LRFD 10th Ed. 5.6.7 at Service I (engine/piercrack.js: R.pcr, and two checks only when a bar spacing is entered); without
+  // continuity: the result as before
+  const compute = inp => { const R = compute9(inp); return window.PSBPierCrack ? window.PSBPierCrack.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

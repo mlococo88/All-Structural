@@ -34,7 +34,7 @@ test('SBBG: β_br, β_sec and β_g are components of β_T; β_g below β_T,req (
 test('SBFE: CFE checks the fit too: W36x135 between 30 in webs fails at the bearing lines (35.60 > 28.00, 1.271); a separate end shape W24x55 fits', () => {
   const e = fit(ck(dia(two(30, 30), 'W36x135'), 'CFE'));
   assert.equal(e.length, 1); assert.equal(e[0].st, 'fail'); assert.equal(e[0].capacity, 28); assert.equal(+e[0].r.toFixed(3), 1.271); assert.equal(e[0].step, 'cf.cfe.fit');
-  assert.match(e[0].loc, /the end diaphragm at the bearing lines with the same clearance, Decision pending engineer review/);
+  assert.match(e[0].loc, /the end diaphragm at the bearing lines with the same clearance, engineer decision 2026-12-02/);
   const B = FUI.build({ P: dia(two(30, 30), 'W36x135'), g: 0 }), s = B.R.steps.find(t => t.id === 'cf.cfe.fit'); assert.equal(s.value, 28); assert.equal(s.ok, false); assert.match(s.note, /SBFE/);
   const x = fit(ck(dia(two(30, 30), 'W36x135', { eShape: 'W24x55' }), 'CFE')); assert.equal(x[0].st, 'pass'); assert.equal(+x[0].r.toFixed(3), +(23.6 / 28).toFixed(3));
   // groups (three types, no end shape): CFE per group, as CFD
