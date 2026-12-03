@@ -13,3 +13,4 @@ Open items, decisions for the engineer and notes from other chats for `abutment_
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->
+- 2026-12-03, from the Steel Bridge chat (#1830): the smoke `tests/smoke/abutment-subloads-exchange.mjs` (section B2, SubLoads pull) fails on main since 62ca87a2 (ABCF, CE/FR loads): its check "the location offered in the bridge-wide group; information: BR / CE height row, no TU / WS / WL, LS or ΔP_AE row" fails (CI smokes shard 5, red on main and on every PR). It looks like the test was not updated for the new CE row, not like a wrong result. Suggested fix: bring the smoke's expected rows in line with ABCF, or fix the picker if the row is wrong.
