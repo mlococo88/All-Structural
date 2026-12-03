@@ -109,3 +109,30 @@ test('hand check: GirderDetail\'s built-in rows', () => {
   // the girder summary
   const S = PR.summary([a, b]); assert.deepEqual(JSON.parse(JSON.stringify(S.gov.map(q => q.id))), ['GS1', 'GS2', 'GS3', 'GS4']); near(S.gov.find(q => q.id === 'GS4').c.ratio, 0.98878);
 });
+
+// GS4B (2026-12-03, engineer decision): AASHTO LRFD 10th Ed. Art. 6.10.1.7, the longitudinal deck bars of negative flexure not larger
+// than No. 6 and at no more than 12 in, from the bars picked on the Deck card (SBDModel.deckRebar layers: src 'bars', A_b, s).
+//   CHECK CASE: the built-in pier row (b_eff 114 in, t_deck 8.5 in), bars of a new project: top #6 at 7.5 in, bottom #5 at 8 in:
+//     A_r = 0.44(114)/7.5 + 0.31(114)/8 = 6.688 + 4.4175 = 11.1055 in² ≥ 0.01(114)(8.5) = 9.69 in²: ratio 0.87254;
+//     size: top 0.44/0.44 = 1.000 OK, bottom 0.31/0.44 = 0.7045 OK; spacing: top 7.5/12 = 0.625 OK, bottom 8/12 = 0.6667 OK.
+//   Top #7 (0.60 in²) at 13 in: size 0.60/0.44 = 1.3636 NG, spacing 13/12 = 1.0833 NG.
+//   A layer with a saved area only (legacy): a 'not checked' item, no ratio. Positive flexure: no GS4 item.
+test('GS4B: deck longitudinal bars not larger than No. 6 and at no more than 12 in (6.10.1.7), from the Deck card bars', () => {
+  const lay = (Ab, s, c) => ({ src: 'bars', w: Ab / s, Ab, s, c });
+  const prj = rb => ({ deck: { ts: 8, tdeck: 8.5, haunch: 2, rebar: rb }, mat: { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 }, n: SEC.modularRatio(4, 0.15, 1, 'exact').n, G: FX.factors(), a6: { method: 'auto', skews: [] } });
+  const M1 = { DC1: -2300, DC2: -330, DW: -380, LLp: 250, LLn: -2400, UT: 0, UF: 0, FATp: 120, FATn: -520 };
+  const loc = (rb, region) => FX.location({ name: 'P1', region: region || 'neg', cont: true, plates: { D: 60, tw: 0.5625, topB: 18, topT: 1.5, botB: 18, botT: 2 }, beff: 114, Lb: 20, Cb: 1, fl: 0, M: M1 }, prj(rb));
+  const g = (r, key) => r.checks.find(c => c.id === 'GS4' && c.key === key), near = (v, w) => assert.ok(Math.abs(v - w) < 5e-5, `${v} vs ${w}`);
+  const a = loc({ top: lay(0.44, 7.5, 2.5), bot: lay(0.31, 8, 1.75) });
+  near(g(a, 'ar').ratio, 9.69 / (0.44 * 114 / 7.5 + 0.31 * 114 / 8)); near(g(a, 'ar').ratio, 0.87254);
+  near(g(a, 'bart').ratio, 1); near(g(a, 'barb').ratio, 0.70455); near(g(a, 'spt').ratio, 0.625); near(g(a, 'spb').ratio, 0.66667);
+  ['bart', 'barb', 'spt', 'spb'].forEach(k => { assert.equal(g(a, k).ok, true); assert.equal(g(a, k).inUse, true); assert.match(g(a, k).ref, /Art\. 6\.10\.1\.7/); });
+  const ids = new Set(a.steps.map(s => s.id)); ['bart', 'barb', 'spt', 'spb'].forEach(k => assert.ok(ids.has(g(a, k).step), g(a, k).step));
+  const st = a.steps.find(s => s.id === 'fx.gs4.bart'); assert.match(st.sub, /0\.44 \\le 0\.44/); assert.equal(st.value, 'OK');
+  const b = loc({ top: lay(0.60, 13, 2.5), bot: lay(0.31, 8, 1.75) });
+  near(g(b, 'bart').ratio, 1.36364); near(g(b, 'spt').ratio, 1.08333); assert.equal(g(b, 'bart').ok, false); assert.equal(g(b, 'spt').ok, false);
+  assert.equal(b.steps.find(s => s.id === 'fx.gs4.spt').value, 'NG');
+  const c = loc({ top: { src: 'legacy', A: 6.6, c: 2.5 }, bot: lay(0.31, 8, 1.75) });
+  assert.equal(g(c, 'bart').inUse, false); assert.ok(Number.isNaN(g(c, 'bart').ratio)); assert.match(g(c, 'bart').na, /saved area/); assert.equal(g(c, 'spt'), undefined); assert.ok(g(c, 'barb').inUse);
+  assert.equal(loc({ top: lay(0.44, 7.5, 2.5), bot: lay(0.31, 8, 1.75) }, 'pos').checks.filter(q => q.id === 'GS4').length, 0);
+});
