@@ -98,6 +98,6 @@ test('steel owner-rules rows: where texts point at the live warning; deck.hmin (
   [['RIDOT', 'deck.oh'], ['RIDOT', 'deck.oh06'], ['CTDOT', 'deck.oh'], ['CTDOT', 'deck.min'], ['CTDOT', 'deck.hmin'], ['CTDOT', 'spacing'], ['MassDOT', 'sd.ratio'], ['MassDOT', 'xf.skew40'], ['MassDOT', 'xf.skew50'], ['MassDOT', 'sw.ext']]
     .forEach(([o, id]) => { const r = OW.rule(o, id); assert.ok(r, `${o} ${id}`); assert.match(r.where, /Live warning \(OGW 2026-11-30\): shared\/owner-geometry\.js/, `${o} ${id}`); assert.doesNotMatch(r.where, /Preliminary sizing: check/); });
   assert.equal(OW.rule('CTDOT', 'deck.haunch'), null); assert.equal(OW.rule('CTDOT', 'spacing').sec, 'V2 2.5.4.1 (four lines), C2.5.4.1 (9 ft, commentary)');
-  assert.equal(OW.RULES.rules.length, 127);
+  assert.equal(OW.RULES.rules.length, 128);   // 128 since HPSW (2026-12-03): RIDOT steel.hps added
   assert.ok(SG);
 });

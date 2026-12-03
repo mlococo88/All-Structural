@@ -422,6 +422,14 @@
   const grades = Object.keys(M.GRADES).map(k => [k, `${k} (F_y ${M.GRADES[k].Fy} ksi)`]);
   /* wsCard(): the uncoated weathering steel input (UWS, 2026-12-02; materials.wsUncoated, owner rule ws.sac): shown when the owner has the
      rule (RIDOT). Automatic: on with a weathering grade; Yes / No: as chosen. Absent in a project saved before: No (results unchanged). */
+  /* hpsNote(): HPSW (2026-12-03, engineer decision): the owner's HPS steel rule (RIDOT BDM 6.2.1, engine/owners.js hps): a warning when a plate
+     is an HPS grade, else a note of the rule when the owner has it; nothing for the other owners */
+  function hpsNote() {
+    const r = OWN.rule((P.ownerRules || {}).owner, 'steel.hps'); if (!r) return '';
+    const h = OWN.hps(P);
+    return h ? `<div class="alert" id="mat-hps"><b>Warning</b> (not a failure): ${esc(h.msg)}</div>`
+      : `<p class="note" id="mat-hps">${esc(OWN.cite(r))}: HPS steel (HPS50W, HPS70W) only with the written approval of the State Bridge Engineer; a warning is shown when a plate is an HPS grade (the checks use the grade as entered).</p>`;
+  }
   function wsCard() {
     const r = OWN.rule((P.ownerRules || {}).owner, 'ws.sac'); if (!r) return '';
     const W = M.wsOf(P), m = M.wsMode(P), v = r.value, fr = x => U.frac(x);
@@ -600,7 +608,7 @@
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
-      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}`)
+      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}${hpsNote()}`)
         + card('Deck concrete and reinforcement', `${num('materials.concrete.fc', 'f′<sub>c</sub>', 'ksi')}${num('materials.concrete.wc', 'w<sub>c</sub>', 'kcf')}${xsp.wcE}${num('materials.concrete.K1', 'K<sub>1</sub>', '')}
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
           <p class="note">Slab thickness, haunch and the deck's bars: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),

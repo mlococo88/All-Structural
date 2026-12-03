@@ -13068,3 +13068,21 @@ Engineer decision (2026-12-03): GS4 checks the 6.10.1.7 bar limits with the bars
 - **Check case (tests/engine/proportions.test.mjs, test "GS4B"; GirderDetail's built-in pier row, b_eff 114 in, t_deck 8.5 in):** top #6 at 7.5 in, bottom #5 at 8 in: A_r = 0.44(114)/7.5 + 0.31(114)/8 = 6.688 + 4.4175 = 11.1055 in² ≥ 9.69 in² (0.8725, unchanged); size top 0.44/0.44 = **1.000 OK**, bottom 0.31/0.44 = **0.705 OK**; spacing top 7.5/12 = **0.625 OK**, bottom 8/12 = **0.667 OK**. Top #7 (0.60 in²) at 13 in: size 0.60/0.44 = **1.364 NG**, spacing 13/12 = **1.083 NG**. A legacy top layer: 'not checked' item, no ratio. Positive flexure: no GS4 item. Fails before (no items), passes after. GirderDetail parity (100 payloads, 37 110 locations: their layers carry no bars) unchanged: 0 differ.
 - **Pending log:** the GS4 part of the "Deck longitudinal bars (#1799)" line and "deck bar size / spacing check of 6.10.1.7 (SBLB)" are removed; the LGA part stays; a question on the 60 ksi minimum is added.
 - **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (HPSW) — RIDOT BDM 6.2.1: HPS steel only with the State Bridge Engineer's written approval: owner rule and warning   [WARNING only; no computed result changes]
+
+Engineer decision (2026-12-03): add an owner rule row (kind should-warning) and a warning, not a failure, when a RIDOT project uses an HPS grade (HPS50W, HPS70W) on any plate; note it in the Materials tab.
+
+- **`engine/owners.js`** RULES: new row (anchor `// ---- added 2026-12-03 (HPSW`):
+  ```js
+  { owner: 'RIDOT', id: 'steel.hps', dv: 6, nm: 'HPS steel needs the State Bridge Engineer\'s written approval (warning)', kind: 'should-warning', value: { grades: ['HPS50W', 'HPS70W'] }, sec: '6.2.1', where: '…', text: 'High performance steel (Grades HPS 50W and HPS 70W) may be specified only with the written approval of the State Bridge Engineer' },
+  ```
+  New `hps(P)` (exported): for the owner's `steel.hps` rule and the plates of `P.materials.steel` (top, bot, web) with one of its grades: `{ rule, parts, path, msg }`, else null. The table now has 128 rows (tests/engine/loads.test.mjs and sb-owner-geo.test.mjs count 127 → 128: the one new row).
+- **`engine/model.js validate`** (anchor `// HPSW (2026-12-03)`): `if (h) W(h.path, h.msg)`: a model warning at `materials.steel.<first HPS plate>` (shown with the model warnings, Section properties tab). Never an error.
+- **`index.html`** Materials tab, Steel card: new `hpsNote()`: with an HPS plate a warning box "Warning (not a failure): RIDOT BDM 6.2.1: … This project uses HPS70W (bottom flange): obtain the approval, or use a non-HPS grade. Warning only: the checks use the grade as entered."; a RIDOT project without an HPS plate: a note of the rule; other owners: nothing.
+- **`report/builders.js basis()`** Materials subsection: the same warning as a warning note when present.
+- **Governing provision:** RIDOT Bridge Design Manual (April 2026) 6.2.1 (HPS steel only with the written approval of the State Bridge Engineer), paraphrased. AASHTO LRFD unchanged.
+- **Check case (tests/engine/sb-hps.test.mjs):** the default project, owner RIDOT, bottom flange HPS70W: one warning at `materials.steel.bot` naming "HPS70W (bottom flange)", no input error, the Report's Basis of design shows "Warning (not a failure): RIDOT BDM 6.2.1: High performance steel …"; web HPS50W: names "HPS50W (web)". RIDOT with 50W, AASHTO or CTDOT with HPS70W: no warning. Fails before (no rule), passes after.
+- **Pending log:** the "RIDOT BDM 6.2.1: HPS …" line removed.
+- **Saved data (§5):** none.
