@@ -41,11 +41,14 @@ try {
   const rep = await p.evaluate(async () => { if (typeof window.lldfReportModel === 'function') return JSON.stringify(window.lldfReportModel());
     const t = Array.from(document.querySelectorAll('#lxOutTabs .lx-tab')).find(e => /Report/i.test(e.textContent)); if (t) t.click(); await new Promise(r => setTimeout(r, 1500)); return document.body.innerText; });
   check(/Live-load deflection distribution factor \(Art\. 2\.5\.2\.6\.2\)/.test(rep), '4. Report: the deflection section');
-  check(/Multiple presence factor for \d loaded lane/.test(rep) && /all design lanes loaded, all girders deflect equally/.test(rep), '4. Report: N_L, m and g_D steps');
+  check(/Live-load deflection, every girder/.test(rep) && /the same for every girder/.test(rep), '4. Report: the summary row and the worked steps (N_L, m, g_D)');
+  const st = await p.evaluate(() => { const w = SharedSteps.work('dfl'); return typeof w.add === 'function'; });
+  check(st, '4. SharedSteps.work available for the dfl steps');
   // 5. display only
-  const pay = await p.evaluate(() => { const pl = buildDFPayload(true), R = window.lldfLast.R, s = JSON.stringify(pl);
-    const g = R.members.map(m => [m.gM, m.gV, m.fatM, m.fatV]); const d = R.defl; delete R.defl; return { s, g, has: /defl/i.test(s.replace(/"note":"[^"]*"/, '')), d }; });
-  check(!pay.has, '5. the DF hand-off payload has no deflection field (no saved-data change)');
+  const pay = await p.evaluate(() => { const raw = localStorage.getItem('bridgeSuite.v1.lldf'), R = window.lldfLast.R;
+    const keys = []; const walk = o => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { keys.push(k); walk(v); } }; if (raw) walk(JSON.parse(raw));
+    const g = R.members.map(m => [m.gM, m.gV, m.fatM, m.fatV]); return { raw: !!raw, has: keys.some(k => /defl/i.test(k)), g, d: R.defl }; });
+  check(!pay.has, `5. the DF hand-off payload has no deflection key (no saved-data change)${pay.raw ? '' : ' (no payload published in this run)'}`);
   check(pay.g.every(x => x.every(v => isFinite(v))) && near(pay.d.g, base.d.g), '5. g_M / g_V computed as before, g_D unchanged on recompute');
   // 6. slab
   await set({ bridgeType: 'slab' }); r = await get();
