@@ -136,9 +136,13 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
 - Merge a PR as soon as its work is complete and the local tests of the
   changed code pass; CI then runs after the merge. Watch CI on main and fix
   forward at once if it turns red.
+- A calculation change (§4) may merge early too, after preliminary tests:
+  its own new or changed tests (each with the §4 check case) and the engine
+  tests of the files it changes. A small calculation change should not wait
+  hours for CI.
 - Be cautious: wait for green CI before merging when an early merge could
-  harm the app, e.g. a calculation change (§4), a shared file used by other
-  tools (§3), a saved-data or storage change (§5), or a large refactor.
+  harm the app, e.g. a shared file used by other tools (§3), a saved-data or
+  storage change (§5), or a large refactor.
 
 ## 8. Fix log
 
