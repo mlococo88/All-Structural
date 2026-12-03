@@ -17,6 +17,9 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 - Rolled shapes (ROLL D1–D9, ROLL-CAP): accept three plates with D = d − 2t_f; add the 6.7.3 0.25 in web minimum for rolled shapes?
 - Known limit (engineer 2026-12-03: build when a project needs it): noncomposite girder in reverse curvature, LTB of both flanges (6.10.8.2.3 / A6.3.3) not built (C-26 / O13).
 - Rating: Service II f_ℓ/2 term for straight girders (#1354); remaining fatigue life defaults (#1362: ADTT_present, n_L = 2, g → 0, Eq. 7.2.5.1-8 exponent); tensile portion of the effective stress range (#1368, MBE 7.2.3); MBV-1 (no lane load at ADTT ≤ 500) and LPR 1, 2, 5, 6, 8; MBV open 1, 3, 5–8 (options).
+
+- Noncomposite girder in reverse curvature (C-26 / O13): LTB of both flanges not built: build now or when a project needs it?
+- Rating: remaining fatigue life defaults (#1362: ADTT_present, n_L = 2, g → 0, Eq. 7.2.5.1-8 exponent); tensile portion of the effective stress range (#1368, MBE 7.2.3); MBV-1 (no lane load at ADTT ≤ 500) and LPR 1, 2, 5, 6, 8; MBV open 1, 3, 5–8 (options).
 - Diaphragms and cross-frames: default section (TR.ch) not limited by the fit d ≤ D₀ − c with two or more bay groups (#1490–#1524); X-frame vs diaphragm (`deep`) and CTDOT shallXF judged on the frame checked, not per bay (#1490 (4), #1504); SB-19 depth at the first support vs along the span (#1523); bolt net section and U for two bolt lines (#1654); AISC Part 9 cope method and h_br = h_e (#1655); end diaphragms without wind / seismic force or torsional-stiffness check (GD6); diaphragm fatigue (GD9); connection-plate pair β_sec with one plate width (GD10); e_min edge column (GD11); M_w = F_w·d, fillet allowance, K and U of #1306 (GD8).
 - TS8 "exterior" decided from the row name (SBRF-O1): read the line's position instead?
 - Auto design sizes stiffener Type A with an unstiffened web (UNSTF): skip it?
