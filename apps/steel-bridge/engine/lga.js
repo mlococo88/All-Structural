@@ -22,6 +22,8 @@
      t_deck = structural slab t_s; t_deck + t_wear_integral = total deck thickness (engineer's reading, 2026-11-19; pending review);
      d_haunch (top of WEB to deck soffit) - the thickest top flange t_f = haunch (top of STEEL to deck soffit);
      bar area A_b at spacing s within b_eff: A_r = floor(b_eff / s) A_b (whole bars; b_eff of the interior design line); centroid = cover + d_b/2;
+     export of the deck bars (SBLB-LGA, 2026-12-03): the bars picked on the Deck card are written as picked (size, spacing; cover = centroid
+     - d_b/2); a layer from a saved area (legacy) is written as whole standard bars giving the app's A_r on the interior b_eff;
      ADTT_SL = p ADTT (AASHTO LRFD 10th Ed. Eq. 3.6.1.4.2-1, p by the number of lanes of Table 3.6.1.4.2-1);
      n_override (or Ec_override) -> w_c for E_c with n = 29,000 / (120,000 K_1 w_cE^2 f'c^0.33) (Eq. 5.4.2.4-1, the app's n);
      user LLDF: g = max(1 lane, 2+ lanes) and fatigue = 1 lane / 1.2 (C3.6.1.1.2) -> girders[i].dfPull, per girder type;
@@ -670,7 +672,13 @@
     const tsac = Math.max(0, +d.tdeck - +d.ts); o.t_deck = +d.ts; o.t_wear_integral = r6(tsac);
     W(`Deck: t_deck = t_s = ${f(+d.ts, 3)} in; t_wear_integral = total − t_s = ${f(+d.tdeck, 3)} − ${f(+d.ts, 3)} = ${f(tsac, 3)} in.`);
     const beffI = M.tribBeff(xs, nb >= 3 ? 1 : 0), dRb = M.rebarAt ? M.rebarAt(P, beffI) : d.rebar, kz = keep && keep.girder_rebar_zones_by_label && arr(keep.girder_rebar_zones_by_label[labs[nb >= 3 ? 1 : 0]])[0];
-    const rebar = k => { const A = +dRb[k].A, c = +dRb[k].c;
+    // SBLB-LGA (2026-12-03, engineer decision): a layer whose longitudinal bars are picked on the Deck card (deckDesign.barLong* / sLong*,
+    // src 'bars') is written as picked: that bar and spacing, cover = the app's centroid − d_b/2 (d_b nominal). The app's A_r on a line is
+    // A_b b_eff / s, b_eff / s bars, not rounded. A bar area that is not a standard bar, or a layer from a saved area (legacy, src not
+    // 'bars'), keeps the conversion below (whole standard bars giving the app's A_r).
+    const barName = Ab => Object.keys(BARS).find(b => Math.abs(BARS[b][0] - Ab) < 1e-9) || null;
+    const rebar = k => { const A = +dRb[k].A, c = +dRb[k].c, L = dRb[k];
+      if (L && L.src === 'bars' && barName(+L.Ab) && +L.s > 0) return { bar: barName(+L.Ab), s: +L.s, cover: r4(c - BARS[barName(+L.Ab)][1] / 2), exact: true, picked: true };
       const cand = kz && BARS[kz[k + '_bar_size']] ? kz[k + '_bar_size'] : null;
       if (cand && Math.abs(Math.floor(beffI / num(kz[k + '_spacing']) + 1e-9) * BARS[cand][0] - A) < 1e-4 && Math.abs(num(kz[k + '_cover']) + BARS[cand][1] / 2 - c) < 1e-4) return { bar: cand, s: num(kz[k + '_spacing']), cover: num(kz[k + '_cover']), exact: true };
       let best = null; ['#4', '#5', '#6', '#7', '#8'].forEach(b => { const n = A / BARS[b][0], e = Math.abs(n - Math.round(n)); if (Math.round(n) >= 1 && (best == null || e < best.e - 1e-9)) best = { b, n: Math.round(n), e }; });
@@ -679,6 +687,7 @@
       return { bar: best.b, s, cover, exact: best.e < 1e-6, n: best.n }; };
     const rt = rebar('top'), rbm = rebar('bot');
     [['top', rt], ['bot', rbm]].forEach(([k, q]) => { o[k + '_rebar_area'] = BARS[q.bar][0]; o[k + '_rebar_spacing'] = q.s; o[k + '_rebar_cover'] = q.cover;
+      if (q.picked) { W(`${k === 'top' ? 'Top' : 'Bottom'} rebar: ${q.bar} @ ${f(q.s, 3)} in, as picked on the Deck card (Cross-section tab), cover ${f(q.cover, 3)} in = centroid ${f(+dRb[k].c, 4)} − d_b/2 (on b_eff ${f(beffI, 2)} in: b_eff / s = ${f(beffI / q.s, 3)} bars, the app's A_r = A_b b_eff / s = ${f(+dRb[k].A, 3)} in², not rounded to whole bars; MIDAS counts its own bars on its b_eff).`); return; }
       W(`${k === 'top' ? 'Top' : 'Bottom'} rebar: ${q.bar} @ ${f(q.s, 3)} in, cover ${f(q.cover, 3)} in (${Math.floor(beffI / q.s + 1e-9)} bars in b_eff ${f(beffI, 2)} in = ${f(Math.floor(beffI / q.s + 1e-9) * BARS[q.bar][0], 3)} in²; app A_r ${f(+dRb[k].A, 3)} in², centroid ${f(+dRb[k].c, 4)} in).`);
       if (!q.exact) A(`${k === 'top' ? 'Top' : 'Bottom'} rebar: the app's A_r ${f(+dRb[k].A, 3)} in² is not a whole number of standard bars; ${q.n} ${q.bar} (${f(q.n * BARS[q.bar][0], 3)} in²) are written.`); });
     if (+dRb.top.c - BARS[rt.bar][1] / 2 <= 0 || +dRb.bot.c - BARS[rbm.bar][1] / 2 <= 0) A('A rebar centroid is closer to the slab face than half a bar: the written cover is not positive; check the rebar inputs.');
@@ -686,7 +695,8 @@
     const zoneOf = () => [{ start_ft: 0.0, end_ft: Lt, top_bar_size: rt.bar, top_spacing: rt.s, top_cover: rt.cover, bot_bar_size: rbm.bar, bot_spacing: rbm.s, bot_cover: rbm.cover, fy: +mat.rebar.Fyr }];
     o.girder_rebar_zones_by_label = Object.fromEntries(labs.map(l => [l, zoneOf()]));
     o.girder_rebar_runs_by_label = Object.fromEntries(labs.map(l => [l, zoneOf().map(z => ({ length_ft: z.end_ft - z.start_ft, top_bar_size: z.top_bar_size, top_spacing: z.top_spacing, top_cover: z.top_cover, bot_bar_size: z.bot_bar_size, bot_spacing: z.bot_spacing, bot_cover: z.bot_cover, fy: z.fy }))]));
-    if (nb >= 3) I(`Deck rebar: the app has one area per girder (within b_eff); the same bars are written for every girder, so MIDAS's exterior girders (b_eff ${f(M.tribBeff(xs, 0), 2)} in) get fewer bars than the interior.`);
+    if (nb >= 3) I(rt.picked && rbm.picked ? `Deck rebar: the bars picked on the Deck card are written for every girder; the app works A_r = A_b b_eff / s on each girder line's own b_eff (exterior ${f(M.tribBeff(xs, 0), 2)} in, interior ${f(beffI, 2)} in), as MIDAS does with its b_eff.`
+      : `Deck rebar: the app has one area per girder (within b_eff); the same bars are written for every girder, so MIDAS's exterior girders (b_eff ${f(M.tribBeff(xs, 0), 2)} in) get fewer bars than the interior.`);
     // materials
     const c = mat.concrete; o.fc_concrete = +c.fc; o.wc_concrete = +c.wc;
     o.Es_override = +mat.Es || 29000; o.Ec_override = r4(calc.Ec); o.n_override = r6(calc.n);

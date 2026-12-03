@@ -110,6 +110,7 @@
         <li>Haunch: MIDAS measures from the <b>top of the web</b> to the deck soffit; the app from the <b>top of the steel</b>. App haunch = d_haunch − the thickest top flange.</li>
         <li>Deck: t_deck = the structural slab; t_deck + t_wear_integral = the total deck thickness (the wearing surface is dead load only).</li>
         <li>Deck rebar: bar area at a spacing → A_r = whole bars in the interior girder's b_eff × bar area; centroid = cover + half the bar.</li>
+        <li>Deck rebar on export: the longitudinal bars picked on the Deck card (Cross-section tab) are written as picked, bar size and spacing, cover = the app's centroid − half the bar (the app's A_r = bar area × b_eff / s, not rounded to whole bars). A project saved with areas only (no bars picked) is written as the whole standard bars that give its area on the interior girder's b_eff, at b_eff / (n + ½).</li>
         <li>ADTT_SL = p × ADTT (p from the number of lanes, Table 3.6.1.4.2-1).</li>
         <li>n (or E_c) from MIDAS → the app's "w_c for E_c" giving the same n.</li>
         <li>User LLDF: g = max(1 lane, 2+ lanes); fatigue = 1 lane / 1.2. On export, 1 lane = the app's fatigue factor × 1.2 and 2+ lanes = its governing factor.</li>
