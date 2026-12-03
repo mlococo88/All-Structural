@@ -131,6 +131,15 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
   `Prestressed Bridge Design.html`, which since 2026-11-28 is a redirect page
   to `apps/ps-bridge/index.html`, as is `psbeam.html`).
 
+## 7a. Merging (engineer, 2026-12-03)
+
+- Merge a PR as soon as its work is complete and the local tests of the
+  changed code pass; CI then runs after the merge. Watch CI on main and fix
+  forward at once if it turns red.
+- Be cautious: wait for green CI before merging when an early merge could
+  harm the app, e.g. a calculation change (§4), a shared file used by other
+  tools (§3), a saved-data or storage change (§5), or a large refactor.
+
 ## 8. Fix log
 
 - Every change to a tool is recorded in `fixlog/<tool file name without .html>.md` (for a folder tool, `fixlog/<folder name>.md`; for a shared file, `fixlog/shared-<file name without .js>.md`), in the same PR. See `fixlog/README.md` for the entry format.
