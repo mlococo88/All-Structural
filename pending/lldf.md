@@ -4,9 +4,8 @@ Open items, decisions for the engineer and notes from other chats for `lldf.html
 
 ## Open (2026-12-03)
 
-- MassDOT Case II (truck on the sidewalk) is shown but not folded into the design factors.
-- The steel and PS apps apply the pile cap to every beam.
-- The overhang soffit concrete is not in DC1 (MassDOT 3.5.3.3).
+- MassDOT Case II (truck on the sidewalk, 3.5.3.11). **Engineer 2026-12-03:** keep g_II shown only, not folded into g_M / g_V (Case II is Strength II: one truck, no IM, γ = 1.35, so taking the larger factor under Strength I would be far too conservative). To do: (1) make sure g_II is in the printed calculation report, with a note in the tool and the report that Case II is a Strength II check outside the design factors, to be checked separately; (2) later, a cross-tool PR: send g_II to the Steel and PS apps as its own Strength II factor (a new handoff field, §5 review; a Strength II Case II combination in each receiving app, §4).
+- The overhang soffit concrete is not in DC1 (MassDOT 3.5.3.3). **Engineer 2026-12-03:** a thickened overhang tapering to the beam. Add inputs per side (left / right): overhang thickness at the fascia t_fascia and at the end of the taper t_beam, default 0 = off (saved projects unchanged). The taper ends at the edge of the exterior beam's top flange: L_taper = overhang − b_f/2 (b_f the girder top width already entered for the haunch). DC1 to that side's exterior beam only: w = γ_c × L_taper × [(t_fascia + t_beam)/2 − t_s] (the slab t_s over the overhang is already in the deck DC1). §4 callout; check case: 3.5 ft overhang, b_f = 0, t_s = 8 in, t_fascia 8 in, t_beam 12 in, γ_c 0.150 kcf: w = 0.150 × 3.5 × 2/12 = 0.0875 klf. Also fix the stale note "diaphragms/haunch/soffit — add them as DC1 rows" (the haunch is in DC1 since 2026-12-01).
 
 ## Notes from other chats
 
