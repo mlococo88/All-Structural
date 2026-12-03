@@ -6,8 +6,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 
 - RIDOT BDM 6.2.1: HPS needs State Bridge Engineer approval; not flagged in the app.
 - Hybrid sections: R_h (6.10.1.10.1) is applied; confirm how constructibility (6.10.3) treats hybrid sections.
-- Deck longitudinal bars (#1799): the LGA export could write the picked bars; GS4 could check the No. 6 / 12 in bar limits.
-- Drawings (#1757): the closure note is labelled "W_cc"; the framing plan's cross-frame chains show only "n@s = sum".
+- Deck longitudinal bars (#1799): GS4 could check the No. 6 / 12 in bar limits.
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 

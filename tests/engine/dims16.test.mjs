@@ -65,9 +65,11 @@ test('DIM16: Steel Bridge typical section and framing plan labels (built-in; the
     const B = SH.build(G, null, { paper: 'D', only: ['sec', 'plan'], date: '2026-11-30' });
     B.sheets.forEach(s => { got[`${name}|${s.id}`] = J(B.D.E.slice(s.i0, s.i1).filter(e => /@|OUT-TO-OUT|SPACING EXACT|CL-CL EXT/.test(e.s || '') && e.l !== 'S-TABL').map(e => e.s)); }); }
   assert.deepEqual(got['built-in|sec'], [`4@9'-6"`, `44'-6" OUT-TO-OUT OF DECK`]);
-  assert.deepEqual(got['engineer 11 girders|sec'], [`(W_cc 46'-0": SPACING EXACT 4.600 FT)`, `10@4'-7 3/16" = 45'-11 7/8"`, `47'-9" OUT-TO-OUT OF DECK`]);
+  // SBDLBL (2026-12-03, engineer): the note names the run in plain words (was "W_cc", the app's input symbol)
+  assert.deepEqual(got['engineer 11 girders|sec'], [`(CL-CL EXT. GIRDERS 46'-0": SPACING EXACT 4.600 FT)`, `10@4'-7 3/16" = 45'-11 7/8"`, `47'-9" OUT-TO-OUT OF DECK`]);
   assert.deepEqual(got['built-in|plan'].slice(0, 2), [`4@9'-6"`, `38'-0" CL-CL EXT. GIRDERS`]);
-  assert.deepEqual(got['engineer 11 girders|plan'].slice(0, 3), [`10@4'-7 3/16" = 45'-11 7/8"`, `(W_cc 46'-0": SPACING EXACT 4.600 FT)`, `46'-0" CL-CL EXT. GIRDERS`]);
+  assert.deepEqual(got['engineer 11 girders|plan'].slice(0, 3), [`10@4'-7 3/16" = 45'-11 7/8"`, `(TOTAL 46'-0": SPACING EXACT 4.600 FT)`, `46'-0" CL-CL EXT. GIRDERS`]);
+  assert.ok(Object.values(got).flat().every(t => !/W_cc/.test(t)), 'no W_cc on the drawings');
   // the Summary tab's figure (ui/summary.js xsSvg draws DW.section on its own drawing) uses the same format
   const G = DW.model(list[1][1]), D = W.SharedDxf.drawing({ prefix: 'S-', fmt: W.SharedDxf.fmtFtIn16, close: true }); DW.section(G, D, { k: DW.scaleFor(573 * 1.3, 10) });
   assert.ok(D.E.some(e => e.s === `10@4'-7 3/16" = 45'-11 7/8"`));

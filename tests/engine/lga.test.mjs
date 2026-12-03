@@ -211,3 +211,24 @@ test('export: a line with no girder type takes the first plate girder of its pos
   assert.notDeepEqual(bot('G5'), bot('G2')); assert.equal(o.girder_schedule_same_all, false);
   assert.ok(r.summary.approx.some(t => /G3, G4, G5 have no girder type: the plates of the first girder type of the line's position .*G3: G1, G4: G1, G5: GE/.test(t)), r.summary.approx.join(' | '));
 });
+
+// SBLB-LGA (2026-12-03, engineer decision): the export writes the longitudinal deck bars picked on the Deck card (bar size and spacing,
+// deckDesign.barLongTop / sLongTop / barLongBot / sLongBot) instead of converting the app's A_r back to whole bars. The keys are the same.
+// A project saved with areas only (legacy) keeps the conversion. Made-up projects.
+test('export: the deck bars picked on the Deck card are written as picked (SBLB-LGA); a legacy project keeps the area conversion', () => {
+  const P = appProject(3); delete P.deck.rebar; P.deck.longBars = true;
+  P.deckDesign = { on: false, barLongTop: 0.60, sLongTop: 9, barLongBot: 0.20, sLongBot: 6 };   // #7 at 9 in, #4 at 6 in
+  assert.deepEqual(J(M.validate(P).errors), []);
+  const e = exp(P), o = e.file.project, beff = M.tribBeff(P.xs, 1), rb = M.rebarAt(P, beff);
+  assert.equal(o.top_rebar_area, 0.60); assert.equal(o.top_rebar_spacing, 9); assert.equal(o.bot_rebar_area, 0.20); assert.equal(o.bot_rebar_spacing, 6);
+  near(o.top_rebar_cover, rb.top.c - 0.875 / 2, 1e-4, 'top cover = the app centroid − d_b/2'); near(o.bot_rebar_cover, rb.bot.c - 0.5 / 2, 1e-4, 'bottom cover');
+  Object.values(o.girder_rebar_zones_by_label).forEach(z => { assert.equal(z[0].top_bar_size, '#7'); assert.equal(z[0].top_spacing, 9); assert.equal(z[0].bot_bar_size, '#4'); assert.equal(z[0].bot_spacing, 6); });
+  Object.values(o.girder_rebar_runs_by_label).forEach(z => { assert.equal(z[0].top_bar_size, '#7'); assert.equal(z[0].bot_spacing, 6); });
+  assert.deepEqual(Object.keys(o), J(LG.KEYS), 'the format\'s keys, unchanged');
+  assert.ok(e.summary.written.some(t => /Top rebar: #7 @ 9 in, as picked on the Deck card/.test(t)), e.summary.written.join(' | '));
+  assert.ok(!e.summary.approx.some(t => /not a whole number of standard bars/.test(t)), 'no rounding approximation for picked bars');
+  // legacy (areas only): today's conversion, 19 #5 (5.89 in^2) top -> #5 at b_eff / 19.5; 12 #5 bottom -> #5 at b_eff / 12.5
+  const L = appProject(3), oL = exp(L).file.project, bL = M.tribBeff(L.xs, 1);
+  assert.equal(oL.top_rebar_area, 0.31); near(oL.top_rebar_spacing, Math.round(bL / 19.5 * 1e4) / 1e4, 1e-9, 'legacy top spacing');
+  assert.equal(oL.bot_rebar_area, 0.31); near(oL.bot_rebar_spacing, Math.round(bL / 12.5 * 1e4) / 1e4, 1e-9, 'legacy bottom spacing');
+});
