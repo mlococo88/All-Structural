@@ -41,9 +41,10 @@ try {
   const rep = await p.evaluate(async () => { if (typeof window.lldfReportModel === 'function') return JSON.stringify(window.lldfReportModel());
     const t = Array.from(document.querySelectorAll('#lxOutTabs .lx-tab')).find(e => /Report/i.test(e.textContent)); if (t) t.click(); await new Promise(r => setTimeout(r, 1500)); return document.body.innerText; });
   check(/Live-load deflection distribution factor \(Art\. 2\.5\.2\.6\.2\)/.test(rep), '4. Report: the deflection section');
-  check(/Live-load deflection, every girder/.test(rep) && /the same for every girder/.test(rep), '4. Report: the summary row and the worked steps (N_L, m, g_D)');
-  const st = await p.evaluate(() => { const w = SharedSteps.work('dfl'); return typeof w.add === 'function'; });
-  check(st, '4. SharedSteps.work available for the dfl steps');
+  // the report's plain text (every section, closed or lazy ones included): SharedReport.text of the mounted document
+  const txt = await p.evaluate(() => window.LLRP && LLRP.doc ? SharedReport.text(LLRP.doc) : '');
+  check(/Live-load deflection, every girder/.test(txt), '4. Report: the g_D row in the summary');
+  check(/Multiple presence factor for 3 loaded lanes/.test(txt) && /all design lanes loaded, all girders deflect equally/.test(txt) && /0\.51/.test(txt), '4. Report: the worked steps (N_L, m, g_D = 0.51)');
   // 5. display only
   const pay = await p.evaluate(() => { const raw = localStorage.getItem('bridgeSuite.v1.lldf'), R = window.lldfLast.R;
     const keys = []; const walk = o => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { keys.push(k); walk(v); } }; if (raw) walk(JSON.parse(raw));
