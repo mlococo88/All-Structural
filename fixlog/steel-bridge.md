@@ -13026,3 +13026,25 @@ Engineer decisions (2026-12-03): (a) add the 6.7.3 minimum web thickness of a ro
 - **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 6.7.3: structural steel not less than 5/16 in thick, except (among others) the webs of rolled shapes; the web of rolled beams or channels not less than 0.25 in.
 - **Check case (tests/engine/sb-rolled.test.mjs, test "ROLLTW"; the 60 ft hand-check bridge of ROLL):** W12X14, tabulated t_w = 0.200 in: 0.25 / 0.200 = **1.250, NG** at every flexure location (worked step `0.200 < 0.25`, NG); Auto design's full evaluation lists the GS1 failure with r = 1.25. W36X135, t_w = 0.600 in: 0.25 / 0.600 = **0.417, OK**. A plate girder: no such item (the existing test "a project without a shape: the same results, bit for bit" passes). Fails before (no item), passes after.
 - **Saved data (§5):** none (prj.rolled is a run-time field).
+
+
+## 2026-12-03 — branch sb-checks (TS8X) — TS8 owner fascia-stiffener rule: "exterior girder" from the girder type's lines, not the stiffener row name (closes SBRF-O1)   [CALCULATION CHANGE: TS8 items added on exterior girder types]
+
+Engineer decision (2026-12-03): TS8 (RIDOT BDM 6.4 stiffeners on one side of the fascia girder, not exposed to view; MassDOT 3.6.3.2 and CTDOT V2 6.10.11.1.1 alike, owner rule `ts.fascia`, OWN38) decides "exterior" from the girder line's position, not from the row name.
+
+- **`engine/stiffeners.js transverseChecks()` TS8** (anchor `isExt = r =>`). Before:
+  ```js
+  sW = E.ws, isExt = r => /exterior|fascia/i.test(r.name);
+  ```
+  After:
+  ```js
+  sW = E.ws, isExt = r => (E.ext != null ? E.ext : /exterior|fascia/i.test(r.name));
+  ```
+  `env0()`: new fields `ext` (true / false from the caller, else null) and `extWhy` (text). Without `env.ext` (GirderDetail's module inputs: the parity tests) the row name decides, as GirderDetail did. `transverseSteps()` step `own` (TS8): its note adds "Exterior (fascia) girder: yes / no (why)".
+- **`ui/shear.js`** new `extOf(P, gi, file)` (anchor `/* extOf(P, gi, file): TS8X`): this project's girder type gi is exterior when one of its lines (`SBDModel.typeLines`) is G1 or G_n (`SBDModel.isExtLine`); a hand-off file of another bridge: its `girderDetail.position` ('exterior' / 'interior'), else null (row name). `build()` sets `Object.assign(env, ext)` before `SB.transverse(…, env)` (anchor `// TS8X (2026-12-03, engineer decision)`). Auto design's evaluate calls this build, so its full check gets the same items.
+- **Problem (SBRF-O1):** the rows of this project's analysis are named "G<type no.>, …" (or the type's run label), so the name test never found an exterior girder and TS8's "side of the web" item (one plate on the inside face; pairs fail on the fascia) never ran on a project analysis. Less conservative before: a pair of stiffeners on a fascia girder passed TS8.
+- **Before / after:** exterior girder types (a line G1 or G_n): before, TS8 had only the thickness / width items (RIDOT `stiff.min`); after, also one "side of the web" item per stiffener and connection plate: pass for one plate (sides 1), fail for a pair (sides 2). Interior types: unchanged (CTDOT: the pairs advisory as before, now on the types with interior lines only).
+- **Governing provision:** owner rules, as cited by TS8: RIDOT BDM 6.4 (fascia girder stiffeners on one side, not exposed to view); MassDOT Bridge Manual 3.6.3.2; CTDOT BDM V2 6.10.11.1.1. AASHTO LRFD 10th Ed. 6.10.11.1.1 (stiffeners in pairs or single) unchanged.
+- **Check case (tests/engine/sb-ts8-ext.test.mjs, made up):** 60 ft simple span, N_b = 10 at 4 ft, RIDOT; type "Interior" on G2–G9, type "Exterior" on G1, G10; D = 30, t_w = 0.5 in; stiffeners and connection plates 1/2 in, single (sides 1). Exterior type: rows named "G2, …" (no "exterior"); after: one "side of the web" item per row, all pass; with pairs (sides 2): every one fails and TS8 fails. Interior type: no such item either way; its step note reads "Exterior (fascia) girder: no (the lines of this girder type (G2, …, G9) are interior lines; G1 and G10 are exterior)". Before: no "side of the web" item on either type. A GirderDetail module input without `env.ext`: the row name still decides (test 2); `ext: false` / `true` overrides it. Both tests fail before, pass after.
+- **Pending log:** the TS8 line (SBRF-O1) is removed from pending/steel-bridge.md.
+- **Saved data (§5):** none.
