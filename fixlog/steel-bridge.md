@@ -12808,3 +12808,39 @@ Basis: engineer request 2026-12-02 (port of the old app's GirderDetail / Prelimi
 - **Saved data (§5):** none. **Other copies:** `apps/ps-bridge` keeps its own leaders and ticks (not changed; one tool per PR).
 - **Size (engineer, 2026-12-02, after the screenshots: "a little bigger"):** 0.6 h × 0.25 h each side → 0.75 h × 0.3 h each side (leaders and dimensions; DIMASZ 0.75 h / scale).
 - **tests/smoke/steel-bridge-dxf-unchanged.mjs (CI on #1821):** the tab graphics' Download DXF is compared with REF twice: this tree with the arrowheads switched off in the page (`SharedDxf.drawing` forced to `dimArrows: false`, `SBDDrawings.arrow` a no-op) must equal REF byte for byte (18 of 18 graphics: identical), and this tree as it is must have the arrow dimension style SDA… and SOLID arrowheads in every graphic with a DIMENSION. Once REF has LDRA the switch-off is skipped (`hasArrows`).
+
+
+## 2026-12-02 — branch leader-overlaps (LDRO) — no callout leader starts in or crosses a text (drawing only)
+
+Engineer (approved after LDRA): on the girder elevation sheets the tag A / B leaders started inside "TRANS. STIFF. AS SHOWN (TYP.)" (paper B also inside "WEB …"); on the standard details sheet the weld legend's leader started on its title "9. WELD SYMBOLS". Fix both; drawing layout only, no value or text change.
+
+- **`apps/steel-bridge/engine/drawings.js` `tag()`** (anchor `function tag(D, l, x, y, t, note, dx, dy`): new optional 9th argument `o = { S, y0, y1, ys }` (S: `scene(D, i0)` of the drawing so far; y0..y1: the band the tag must stay in; ys: other points of the same part up its height). Before:
+  ```js
+  function tag(D, l, x, y, t, note, dx, dy) {
+    dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h, cx = x + dx * 4 * h, cy = y + dy * 4 * h;
+  ```
+  After:
+  ```js
+  function tag(D, l, x, y, t, note, dx, dy, o) {
+    dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h;
+    let m = 4;
+    if (o && o.S) {
+      const cand = (sx, sy, mm, ty) => { const cx = x + sx * mm * h, cy = ty + sy * mm * h, C = [cx - r, cy - r, cx + r, cy + r], N = note ? txBox(note, cx + sx * (r + 0.6 * h), cy - 0.4 * h, h * 0.75, sx < 0 ? 2 : 0) : null;
+        const bx = N ? [C, N] : [C], sg = [[[x, ty], [cx - sx * r * 0.7, cy - sy * r * 0.7]]], inBand = bx.every(B => B[1] >= o.y0 && B[3] <= o.y1);
+        return { sx, sy, mm, ty, bx, sg, txt: inBand && clearOf({ boxes: o.S.boxes, segs: [] }, bx, sg, [], 0), all: inBand && clearOf(o.S, bx, sg, [], 0) }; };
+      let pick = cand(dx, dy, 4, y);
+      if (!pick.txt) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = 4; mm <= 9; mm += 0.5) cs.push(cand(sx, sy, mm, ty));
+        pick = cs.find(c => c.all) || cs.find(c => c.txt) || pick; }
+      dx = pick.sx; dy = pick.sy; m = pick.mm; y = pick.ty; sceneAdd(o.S, pick.bx, pick.sg);
+    }
+    const cx = x + dx * m * h, cy = y + dy * m * h;
+  ```
+  (the drawing lines after it unchanged). Rule: a tag stays where it was (4 h out along (dx, dy)) when its leader crosses no text and its circle and note overlap no text; otherwise the first diagonal place 4 h to 9 h out (given direction first, then the other three; tip at y, then each of o.ys) whose leader, circle and note cross no line, else the first that crosses no text; if none, where it was. The arrow tip stays on the same part (same x; for A / B a point of the plate up the web, 0.5 then 0.4, 0.6, 0.3, 0.7, 0.2, 0.8 of the web depth).
+- **`elevation()`** (anchor `D.dimV(ly.d, yB, yB + Dw(S[0])`): the three `tag(...)` calls get `o`: `const tS = { S: scene(D, i0), y0: yB - bmax - 11 * h, y1: yB + yTop + tmax + 13.5 * h }` (between the plate schedule title at −12 h and the title notes at +14.2 h); A and B with `ys` at the fractions above (`alongWeb`), FS with `tS`.
+- **`apps/steel-bridge/engine/sheets.js` standard details, legend 9** (anchor `title('9. WELD SYMBOLS', 'AWS A2.4')`): the three weld symbols at y = −6 h, −14 h, −22 h (were 0, −8 h, −16 h). The first symbol's leader ran from the title's baseline up through the title to its reference line 3 h above it; now the whole legend is below "AWS A2.4".
+- **What moved (entity diff, 5 projects × papers D / B, old vs new engine):** paper D elevation sheets (elev, gelev*): only tag A (circle, letter, note, leader, arrowhead; built-in: circle from down-right of mid-web to down-left, the tip at 0.2 of the web depth on the same connection plate) and, on the gd_* projects, FS tags clear of the BOT. FL. labels; paper B elevations: tag B (now up-left of the bearing; the drawing re-centred 891 in to the right, i.e. the same entities translated) and, on some girder sheets, tag A; standard details sheet: the weld legend (and on paper B the construction staging notes below it, which follow the taller row). Every other sheet byte-identical (tests/baselines/dxf-sheets.json: only elev / gelev* / std keys changed).
+- **Not fixed (listed in the test, raised with the engineer):** on paper B the girder elevations (1:1200 for the built-in) have the flange labels end to end above and below a girder less than a text height deep and the web notes over the web; the A and FS tags have no place whose leader crosses no text (132 leaders in the 5 test projects). Left where they were; fixing them needs the paper-B flange labels laid out again.
+- **Governing provision:** none (drawing only). No computed value or text changes.
+- **Check case:** built-in project, paper D, elevation at 1:240 (h = 24 in): tag A before: tip (X(cps0), 0.5 D = 30 in), circle 96 in right and below; the tip lay inside "TRANS. STIFF. AS SHOWN (TYP.)" (baseline 0.4 D = 24 in, 16.8 in high). After: tip at 0.2 D = 12 in on the same plate, circle down-left; the leader crosses no text.
+- **Tests:** `tests/engine/sb-leader-arrows.test.mjs` new test "LDRO": every leader (an annotation line ending in an arrowhead, with the lines joined to it) on every sheet, papers D / B, 5 projects (as dxf-sheets projects()) neither starts in nor crosses a text box (`overlap.mjs` textBoxes; `segHitsPoly` now exported); fails before (D elev tag A; D std weld legend; B elev tag B), passes after. Baseline `tests/baselines/dxf-sheets.json` re-recorded (RECORD_DXF=1) after the entity diff; dxf-detc unaffected.
+- **Saved data (§5):** none.

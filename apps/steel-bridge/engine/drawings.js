@@ -168,8 +168,25 @@
     const len = Math.min(0.75 * hh, L), w = 0.3 * hh * len / (0.75 * hh), ux = dx / L, uy = dy / L, bx = tip[0] - ux * len, by = tip[1] - uy * len;
     D.solid(l, [[tip[0], tip[1]], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]], { opaque: true });
   }
-  function tag(D, l, x, y, t, note, dx, dy) {
-    dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h, cx = x + dx * 4 * h, cy = y + dy * 4 * h;
+  /* LDRO (2026-12-02, engineer: no leader may start in or cross a text): o (optional; the girder elevation) = { S: the scene of the drawing so far
+     (fit.scene), y0, y1: the band the tag must stay in, ys: other points of the same part, up its height, the arrow may point at instead of
+     y (same x) }. With o, the tag stays where it was (4 h out along (dx, dy)) when its leader crosses no text and its circle and note overlap
+     no text; otherwise it goes to the first of the diagonal places 4 h to 9 h out (the given direction first, then the other three; from y,
+     then each of o.ys) where they also cross no line, else the first where they cross no text; where there is none, where it was. The tag's
+     boxes and leader are added to o.S. Without o: as before. Display only. */
+  function tag(D, l, x, y, t, note, dx, dy, o) {
+    dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h;
+    let m = 4;
+    if (o && o.S) {
+      const cand = (sx, sy, mm, ty) => { const cx = x + sx * mm * h, cy = ty + sy * mm * h, C = [cx - r, cy - r, cx + r, cy + r], N = note ? txBox(note, cx + sx * (r + 0.6 * h), cy - 0.4 * h, h * 0.75, sx < 0 ? 2 : 0) : null;
+        const bx = N ? [C, N] : [C], sg = [[[x, ty], [cx - sx * r * 0.7, cy - sy * r * 0.7]]], inBand = bx.every(B => B[1] >= o.y0 && B[3] <= o.y1);
+        return { sx, sy, mm, ty, bx, sg, txt: inBand && clearOf({ boxes: o.S.boxes, segs: [] }, bx, sg, [], 0), all: inBand && clearOf(o.S, bx, sg, [], 0) }; };
+      let pick = cand(dx, dy, 4, y);
+      if (!pick.txt) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = 4; mm <= 9; mm += 0.5) cs.push(cand(sx, sy, mm, ty));
+        pick = cs.find(c => c.all) || cs.find(c => c.txt) || pick; }
+      dx = pick.sx; dy = pick.sy; m = pick.mm; y = pick.ty; sceneAdd(o.S, pick.bx, pick.sg);
+    }
+    const cx = x + dx * m * h, cy = y + dy * m * h;
     D.line(l, x, y, cx - dx * r * 0.7, cy - dy * r * 0.7); arrow(D, l, [x, y], [cx, cy]); D.circle(l, cx, cy, r); D.text(l, cx, cy - 0.45 * h, h * 0.9, t, 1);
     if (note) D.text(l, cx + dx * (r + 0.6 * h), cy - 0.4 * h, h * 0.75, note, dx < 0 ? 2 : 0);
   }
@@ -384,9 +401,12 @@
     D.chainH(ly.d, brk([...botBrk, X(S[S.length - 1].s1)]), yB - bmax - 4.5 * h, yB - bmax);
     G.spans.forEach((_, k) => D.dimH(ly.d, X(g.bear[k]), X(g.bear[k + 1]), yB - bmax - 7.5 * h, yB - bmax - 1.4 * h, `SPAN ${k + 1} = <>`));
     D.dimV(ly.d, yB, yB + Dw(S[0]), -4 * h, 0, v === 1 ? 'D = <>' : `D = ${dIn(S[0].D)}`);
-    if (cps.length) tag(D, ly.t, X(cps[0]), yB + Dat(cps[0]) * 0.5, 'A', 'CONN. PL.', 1, -1);
-    tag(D, ly.t, X(g.bear[0]), yB + Dat(g.bear[0]) * 0.5, 'B', 'BRG. STIFF.', 1, 1);
-    g.spl.forEach((sx, k) => tag(D, ly.t, X(sx), yB - bmax, `${k + 1}`, `FS${k + 1}`, 1, -1));
+    // LDRO (2026-12-02): the tags clear of the texts drawn so far (tag o); between the plate schedule (below) and the title notes (above)
+    const tS = { S: scene(D, i0), y0: yB - bmax - 11 * h, y1: yB + yTop + tmax + 13.5 * h };
+    const alongWeb = x => ({ ...tS, ys: [0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(f => yB + Dat(x) * f) });   // other points of the plate, up its height
+    if (cps.length) tag(D, ly.t, X(cps[0]), yB + Dat(cps[0]) * 0.5, 'A', 'CONN. PL.', 1, -1, alongWeb(cps[0]));
+    tag(D, ly.t, X(g.bear[0]), yB + Dat(g.bear[0]) * 0.5, 'B', 'BRG. STIFF.', 1, 1, alongWeb(g.bear[0]));
+    g.spl.forEach((sx, k) => tag(D, ly.t, X(sx), yB - bmax, `${k + 1}`, `FS${k + 1}`, 1, -1, tS));
     D.text(ly.t, 0, yB + yTop + tmax + 16 * h, h * 1.6, `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
     D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h, h * 0.8, `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.`);
     // plate schedule
