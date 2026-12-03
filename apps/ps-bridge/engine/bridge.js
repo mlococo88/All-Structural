@@ -221,7 +221,14 @@
 
   /* checks(P): { errors: [{ path, msg }], warnings } — the girder types (blocking input errors, the steel app's rule SB-15):
      a line of a span with two or more types; a project with no checked line. Warnings: lines with no type; a span whose types have
-     different shapes (PSMIX 2026-12-03, before an error, PS-8). */
+     different shapes (PSMIX 2026-12-03, before an error, PS-8), unless every type of the span is an adjacent box beam or deck slab. */
+  /* adjFG(P, k): type k's girder (its span) is an adjacent box beam or deck slab (types f / g: PSBLldfFG.isFG, not NEXT); PSMIX
+     engineer decision 2026-12-03: a span of adjacent beams may mix widths / sections (e.g. 3 ft and 4 ft deck beams) with no warning */
+  function adjFG(P, k) {
+    const D = window.PSBDesign, F = window.PSBLldfFG, g = typeLines(P, k)[0];
+    if (!D || !F || !g) return false;
+    try { return F.isFGInputs(D.cellInputs(P, k, g)); } catch (e) { return false; }
+  }
   function checks(P) {
     const errors = [], warnings = [], E = (path, msg) => errors.push({ path, msg });
     if (!hasTypes(P) || !nbOf(P) || !nsOf(P)) return { errors, warnings };
@@ -232,7 +239,7 @@
       if (ks.length > 1) {
         const sh = k => JSON.stringify(SHAPE.map(key => getK(effBase(P, k), key)));
         const a = sh(ks[0]), bad = ks.filter(k => sh(k) !== a);
-        if (bad.length) warnings.push({ path: `types.${bad[0]}.ovr.girder`, msg: `Span ${s}: the girder types ${[ks[0], ...bad].map(k => T[k].label).join(', ')} have different girder sections. Each line is designed with its own type's section (its own A, I, width and depth; distribution factor, dead load and checks); the approximate live-load distribution methods are for beams of about the same stiffness (AASHTO LRFD 10th Ed. 4.6.2.2.1): review the distribution factors (or enter them). The girder positions and bays are the Cross-section tab's inputs: for adjacent beams of different widths enter each bay as the beams' centre-to-centre distance.` });   // PSMIX (2026-12-03): a warning, before an input error (PS-8)
+        if (bad.length && !ks.every(k => adjFG(P, k))) warnings.push({ path: `types.${bad[0]}.ovr.girder`, msg: `Span ${s}: the girder types ${[ks[0], ...bad].map(k => T[k].label).join(', ')} have different girder sections. Each line is designed with its own type's section (its own A, I, width and depth; distribution factor, dead load and checks); the approximate live-load distribution methods are for beams of about the same stiffness (AASHTO LRFD 10th Ed. 4.6.2.2.1): review the distribution factors (or enter them). The girder positions and bays are the Cross-section tab's inputs: for adjacent beams of different widths enter each bay as the beams' centre-to-centre distance.` });   // PSMIX (2026-12-03): a warning, before an input error (PS-8)
       }
     }
     if (!cells(P).length) E('types', 'No girder line has a girder type: assign the lines to a type (Girders & strands tab, Girder types).');

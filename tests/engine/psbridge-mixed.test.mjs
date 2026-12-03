@@ -1,7 +1,8 @@
 // apps/ps-bridge PSMIX (2026-12-03, engineer: "I dont want one shape per span I could have 3ft wide deck beams mixed with 4ft wide deck
 //   beams"): each girder type its own section (engine/bridge.js; before PS-8: one shape per span, sameShape + an input error).
-//   1. A span of 4 ft exterior (AASHTO SIII-48) and 3 ft interior (SIII-36) deck beams: no input error, the warning of 4.6.2.2.1 (beams of
-//      about the same stiffness), each line's engine inputs with its own section, the typical section draws each line's own width.
+//   1. A span of 4 ft exterior (AASHTO SIII-48) and 3 ft interior (SIII-36) deck beams: no input error and no warning (adjacent box
+//      beams / deck slabs, engineer 2026-12-03; a spread box or an I-girder in the span: the warning of 4.6.2.2.1, beams of about the
+//      same stiffness), each line's engine inputs with its own section, the typical section draws each line's own width.
 //   2. Each line's live-load distribution factor uses its own section (lldf-fg b, I, J): the interior line G3 of the mixed span has
 //      exactly the factors of G3 in the same bridge with every beam SIII-36 (its neighbours' sections do not enter), and the exterior
 //      line takes the 48 in beam's b.
@@ -25,10 +26,15 @@ const kExt = P => P.types.findIndex(t => /Exterior/.test(t.label)), kInt = P => 
 const mixed = () => { const P = base(), k = kExt(P), e = B.effBase(P, k); e.girder = S48; B.setOvr(P, k, e); return P; };
 const R = (P, g) => { const c = B.cells(P).find(q => q.g === g); return W.PSBHoldDown.compute(D.cellInputs(P, c.k, c.g)); };
 
-test('PSMIX 1: 4 ft exterior and 3 ft interior deck beams in one span: valid, warned (4.6.2.2.1), each line its own section and width', () => {
+test('PSMIX 1: 4 ft exterior and 3 ft interior deck beams in one span: valid, no warning (adjacent beams), each line its own section and width', () => {
   const P = mixed();
   assert.deepEqual(J(B.checks(P).errors), []); assert.equal(M.validate(P).errors.length, 0);
-  const w = B.checks(P).warnings.find(x => /different girder sections/.test(x.msg)); assert.ok(w && /4\.6\.2\.2\.1/.test(w.msg), 'the 4.6.2.2.1 warning');
+  assert.ok(!B.checks(P).warnings.some(x => /different girder sections/.test(x.msg)), 'adjacent deck beams / box beams: no 4.6.2.2.1 warning (engineer, 2026-12-03)');
+  // a span that is not all adjacent box beams / deck slabs (here a MassDOT spread box, or an I-girder, outside): the 4.6.2.2.1 warning
+  for (const g of ['MassDOT B36-27 spread', 'PCI BT-72']) {
+    const Q = base(), k = kExt(Q), e = B.effBase(Q, k); e.girder = g; B.setOvr(Q, k, e);
+    const w = B.checks(Q).warnings.find(x => /different girder sections/.test(x.msg)); assert.ok(w && /4\.6\.2\.2\.1/.test(w.msg), 'the 4.6.2.2.1 warning: ' + g);
+  }
   assert.deepEqual(J(B.cells(P).map(c => [c.g, D.cellInputs(P, c.k, c.g).girder]).sort((a, b) => a[0] - b[0])), [[1, S48], [2, S36], [3, S36], [4, S36], [5, S48]]);
   const xs = W.PSBXsFig.model(P, 1); assert.deepEqual(J(xs.errors), []);
   assert.deepEqual(J(xs.girders.map(q => Math.round(Math.max(...q.poly.map(p => p[0])) - Math.min(...q.poly.map(p => p[0]))))), [48, 36, 36, 36, 48]);

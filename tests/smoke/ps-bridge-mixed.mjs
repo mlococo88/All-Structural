@@ -27,8 +27,8 @@ try {
   const tE = P.types.find(t => /Exterior/.test(t.label)), tI = P.types.find(t => /Interior/.test(t.label));
   assert.equal(tE.ovr.girder, S48); assert.ok(!('girder' in tI.ovr), JSON.stringify(tI.ovr)); assert.equal(P.base.girder, S36);
   const v = await p.evaluate(() => { const P = JSON.parse(localStorage.getItem('psb2.project.current')); return { e: PSBModel.validate(P).errors.length + PSBBridge.checks(P).errors.length, w: PSBBridge.checks(P).warnings.map(x => x.msg) }; });
-  assert.equal(v.e, 0); assert.ok(v.w.some(m => /different girder sections/.test(m) && /4\.6\.2\.2\.1/.test(m)));
-  ok('Exterior S1 set to SIII-48: its own section; the Interior type and the base keep SIII-36; no error, the 4.6.2.2.1 warning');
+  assert.equal(v.e, 0); assert.ok(!v.w.some(m => /different girder sections/.test(m)), 'adjacent deck beams: no 4.6.2.2.1 warning');
+  ok('Exterior S1 set to SIII-48: its own section; the Interior type and the base keep SIII-36; no error, no warning (adjacent deck beams)');
   const xs = await p.evaluate(() => { const P = JSON.parse(localStorage.getItem('psb2.project.current')); const m = PSBXsFig.model(P, 1);
     return m.girders.map(q => Math.round(Math.max(...q.poly.map(z => z[0])) - Math.min(...q.poly.map(z => z[0])))); });
   assert.deepEqual(xs, [48, 36, 36, 36, 48]);
@@ -36,7 +36,7 @@ try {
   assert.deepEqual(cells.map(c => c[1]), [S48, S36, S36, S36, S48]);
   ok('the typical section draws 48, 36, 36, 36, 48 in beams; each line\'s inputs its own section');
   await p.click('[data-gsub="types"]'); await p.waitForTimeout(300); const txt = await p.evaluate(() => document.body.innerText);
-  assert.ok(/a span may mix sections/.test(txt), 'the Girder types card note'); assert.ok(/different girder sections/.test(txt), 'the warning on the page');
+  assert.ok(/a span may mix sections/.test(txt), 'the Girder types card note'); assert.ok(!/different girder sections/.test(txt), 'no warning on the page');
   ok('the Girder types card states each type\'s own section (4.6.2.2.1 note)');
   const keys = await p.evaluate(() => Object.keys(localStorage)); assert.ok(keys.every(k => k.startsWith('psb2.')), keys.join());
   assert.deepEqual(errs, []); ok('psb2.* keys only; 0 console errors');
