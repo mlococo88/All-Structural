@@ -497,7 +497,7 @@
      first, the general notes second, the design summary last (opt.all(): PSBBridge.results of every girder type on every line, the page's
      cache; absent: computed here by the same call). A figure that cannot be drawn (its model's errors) is listed in miss. */
   function build(P, opt) {
-    opt = opt || {}; const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true }), errors = [], miss = [];   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
+    opt = opt || {}; const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }), errors = [], miss = [];   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     const C = { P, date: opt.date || new Date().toISOString().slice(0, 10) }, list = [];
     const [pw, ph] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55;
     const memo = new Map(), resI = inp => { const key = JSON.stringify(inp); if (!memo.has(key)) { let R; try { R = window.PSBHoldDown.compute(JSON.parse(key)); } catch (e) { R = { error: e.message }; } memo.set(key, R); } return memo.get(key); };
