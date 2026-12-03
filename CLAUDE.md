@@ -136,6 +136,13 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
 - Every change to a tool is recorded in `fixlog/<tool file name without .html>.md` (for a folder tool, `fixlog/<folder name>.md`; for a shared file, `fixlog/shared-<file name without .js>.md`), in the same PR. See `fixlog/README.md` for the entry format.
 - Each entry must contain enough to re-apply the fix by hand: the function, anchor text, the exact before/after code, the governing provision, and a check case.
 
+## 8a. Pending logs (engineer, 2026-12-03)
+
+- Each tool has a pending log, `pending/<tool file name without .html>.md` (for a folder tool, `pending/<folder name>.md`), with its open items and notes from other chats. See `pending/README.md`.
+- Before working on a tool, read its pending log.
+- When you find an issue in a different tool, add a note to that tool's pending log (any PR may carry it; §7 still means you don't change that tool's code). Never put project names or private data in a note.
+- The PR that fixes or decides an item removes it from the pending log.
+
 ## 9. When unsure, ask
 
 - If a requirement, code provision, edition, or intended behavior is unclear,
