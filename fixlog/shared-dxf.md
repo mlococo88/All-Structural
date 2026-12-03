@@ -181,3 +181,26 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - Tools that load shared/dxf.js (CLAUDE.md §3): Light Pole and Sign Post, abutment_calculator, Retaining Wall Designer, Section Property Calculator, Bridge Substructure Loading, Concrete Beam Capacity, Bridge Geometry, BasePlateAnchorDesigner, Spread Footing, apps/crane-pick, apps/steel-bridge, apps/ps-bridge. Only the last two opt in (`fmt: fmtFtIn16, close: true`).
 ### Other copies
 - None.
+
+## 2026-12-02 — branch leader-arrows (LDRA) — opt-in filled dimension arrowheads (`drawing({ dimArrows: true })`) and opaque arrowhead solids (`D.solid(l, pts, { opaque: true })`); Steel Bridge only   [display only]
+### Request
+- Engineer (2026-12-02), Steel Bridge DXF sheets: arrows on the leaders, then "put arrowheads on the DIMENSIONS too, matching the leader arrows (filled arrows instead of the current 45° architectural ticks)". Every other tool's output must stay byte-identical: opt-in.
+### Where / before / after (shared/dxf.js)
+- `function drawing(opt)`, after `const D = { E: [], …, close: !!opt.close };`: added `if (opt.dimArrows) D.dimArrows = true;`.
+- `dstyle`: before `` const nm = `SD${num(D.k)…}`; … D.ds[nm] = { k: D.k, t: D.h / D.k } ``; after `` `SD${D.dimArrows ? 'A' : ''}${…}` `` and with arrows `{ k, t, a: 0.6 * D.h / D.k }` (a = DIMASZ).
+- `D.dim`: the entity gets `ar = 1` when `D.dimArrows` (else the entity is as before).
+- `D.solid(l, pts)` → `D.solid(l, pts, o)`: `o.opaque` sets `e.op = 1` (an arrowhead). DXF unchanged (SOLID); `toSVG` draws an `op` solid opaque in entity order (`<polygon … fill="c" stroke="none"/>`), other solids as before (translucent, behind).
+- `dimGeo(e)`: before `const tk = 0.07 * k; [d1, d2].forEach(d => g.push({ t: 'LINE', … ticks }))`; after the ticks are built as `ticks`; with `e.ar`, two `{ t: 'SOLID', op: 1, pts: [tip, …] }` arrowheads inside the dimension line, tips at d1 and d2, length `min(0.75 hh, L / 2)` (a short dimension: half the line each, still inside; no outside placement), 0.3 hh × len / 0.75 hh each side; the ticks' end points returned as `x` (extent only); without `e.ar` the ticks are pushed as before and no `x`.
+- `bbox`: a DIM also extends to `dimGeo(e).x` (so $EXTMIN/$EXTMAX and every layout that measures a drawing are unchanged by the option).
+- `write` DIMSTYLE: `g(41, 0.07)` → `g(41, q.a ? num(q.a) : 0.07)`; `g(142, 0.07)` → `g(142, q.a ? 0 : 0.07)` (DIMTSZ 0 = arrowheads, DIMBLK '' = closed filled). The anonymous `*D` blocks carry the SOLID arrowheads (layer 0) from dimGeo.
+- `toSVG` DIM: a SOLID of the dimension geometry is drawn as an opaque polygon.
+### Governing provision
+- None (drawing symbols; no value computed or changed).
+### Check case
+- Steel Bridge typical section at 1:32: D.h = 3.2 in, D.k = 32: style `SDA32`, DIMSCALE 32, DIMASZ 0.06 (× 32 = 1.92 in = 0.75 h), DIMTSZ 0. A dimension from (0, 0) to (24, 0): arrowheads (0,0)-(1.92, ±0.8) and (24,0)-(22.08, ±0.8).
+- Without the option: `SD32`, DIMASZ 0.07, DIMTSZ 0.07, ticks (as before).
+### How verified
+- Byte-identity for every other tool: a Node script loads origin/main's `shared/dxf.js` and this one in two contexts and builds the same 400 random drawings through every API call (line, pline, rect, circle, arc, solid, text, dim, dimH, dimV, chainH / chainV with and without close, mark / move, several scales and linetypes): toDXF, toSVG, sheetSVG, bbox, the entity list, dimGeo and validate are identical (3200 outputs, 0 different). The full engine suite (every tool's tests: CLAUDE.md §3) passes; `tests/engine/sb-leader-arrows.test.mjs` checks the option off (ticks, 0.07 / 0.07, no SOLID) and on.
+- Tools that load shared/dxf.js: BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge (the only one that turns the option on).
+### Other copies
+- None.

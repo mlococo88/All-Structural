@@ -144,8 +144,7 @@
      wrap (the note on a second line under the reference line, from the leader's end) }. Without o: as before. */
   function weld(D, l, x, y, size, both, type, note, dir, o) {
     o = o || {}; type = type || 'fillet'; dir = dir || 1; const h = D.h, rx = x + dir * 3 * h, ry = y + (o.rise == null ? 3 * h : o.rise), L = 5 * h, x1 = rx + dir * L;
-    const sg = ry >= y ? 1 : -1;   // the arrowhead along the leader
-    D.line(l, x, y, rx, ry); D.line(l, rx, ry, x1, ry); D.line(l, x, y, x + dir * 0.6 * h, y + sg * 0.3 * h); D.line(l, x, y, x + dir * 0.3 * h, y + sg * 0.6 * h);
+    D.line(l, x, y, rx, ry); D.line(l, rx, ry, x1, ry); DW().arrow(D, l, [x, y], [rx, ry]);   // LDRA (2026-12-02): the arrowhead along the leader, filled (was two 0.67 h lines at 45 degrees)
     const mx = rx + dir * L * 0.55, s = 0.8 * h;
     const sym = up => type === 'cjp' ? D.pline(l, [[mx - s / 2, ry + up * s], [mx, ry], [mx + s / 2, ry + up * s]], false) : D.pline(l, [[mx, ry], [mx, ry + up * s], [mx + s, ry]], true);
     sym(-1); if (both) sym(1); if (size) D.text(l, o.rise != null && dir < 0 ? mx - 0.4 * h : mx - (dir > 0 ? 1.2 : -1.2) * h, ry - 1.2 * h, h * 0.75, size, 2);   // SBXS (with o): leftwards, the size left of the fillet, not on it
@@ -567,7 +566,7 @@
      section, the general notes) at the same plot scale, packed top-down in columns, a table longer than a sheet continued on the next with
      "(CONTINUED)". Paper D is unchanged (one sheet each). Blocks: { t: 'table', title, cols, rows } | { t: 'notes', title, lines, wc }. */
   const blockDraw = (D, b, x, y) => b.t === 'notes' ? DW().notes(D, D.layer('ANNO-TEXT', 7), x, y, b.title, b.lines, b.wc) : DW().table(D, D.layer('TABL', 7), x, y, b.cols, b.rows, b.title);
-  function blockBox(b) { const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true }); D.k = 1; D.h = DW().TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }   // [x0, y0, x1, y1] in plotted inches, origin at (0, 0)
+  function blockBox(b) { const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }); D.k = 1; D.h = DW().TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }   // [x0, y0, x1, y1] in plotted inches, origin at (0, 0)
   /* the pages of blocks in the drawing area aw x ah (plotted inches): [[{ b, x, y }]] with x, y the block's origin from the area's top left */
   function blockPages(blocks, aw, ah) {
     const gapY = 0.25, gapX = 0.5, list = [];
@@ -681,7 +680,7 @@
     // the callouts: one column right of the slab, in the order of their anchors, each block at its anchor's height or below the one above
     const xL = Math.max(be / 2, half) + 1.2 * h, xc = xL + 2.2 * h, lh = 0.8 * h, gap = 1.25 * h; let prev = Infinity;
     lab.sort((a, b) => b.ay - a.ay).forEach(L => { const H = L.s.length * gap, top = Math.min(L.ay + H / 2, prev - 0.35 * h), mid = top - H / 2;
-      D.line(ly.t, L.ax, L.ay, xL, L.ay); D.line(ly.t, xL, L.ay, xc - 0.3 * h, mid);
+      D.line(ly.t, L.ax, L.ay, xL, L.ay); DW().arrow(D, ly.t, [L.ax, L.ay], [xL, L.ay]); D.line(ly.t, xL, L.ay, xc - 0.3 * h, mid);   // LDRA: the arrowhead at the anchor
       L.s.forEach((s, i) => { const y = top - 0.95 * h - i * gap; D.text(ly.t, xc, y, lh, s); grow(xc, y, xc + F.txW(s, lh), y + lh); });
       prev = top - H; grow(xL, prev, xc, top); });
     // b_eff above the slab; the web depth D and the steel depth d left of the girder
@@ -779,7 +778,7 @@
      the SCALE cell says "(HALF SIZE)", the footer gives the print's scale 1:2k and the outer border is left out (SBPS-4); the Drawings tab's Print buttons on paper D, SBPS-3) }.
      Returns { D, sheets: [{ n, id, title, k, W, H, ox, i0, iC (title block start), i1, over }], miss: [[what, why]], Q (quantities) } */
   function build(G, RS, opt) {
-    opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true });   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
+    opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true });   // DIM16; LDRA (2026-12-02): arrowheads on the dimensions (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     const C = { G, RS, P, o: opt, list: [], miss: [], date: opt.date || new Date().toISOString().slice(0, 10) }, list = [], skip = (w, why) => C.miss.push([w, why]);
     const add = (id, title, fn, c, kmin, grp, kOf) => list.push({ id, title, fn, c: { ...C, ...(c || {}) }, kmin, grp, kOf });   // SBTXT: grp (the sheets of a split drawing, for opt.only), kOf (at the scale of that sheet)
     const NOR = 'RESULTS NOT CALCULATED (DRAWINGS TAB: CALCULATE RESULTS)', anOk = pg => RS && RS.pg[pg] && RS.pg[pg].an;

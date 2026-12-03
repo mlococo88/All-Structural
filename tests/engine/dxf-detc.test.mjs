@@ -10,6 +10,8 @@
 // so its DXF only ever held an "inputs above" note; it now draws the bracket from R.F.oh.p. Only the three "|oh" baseline entries were re-recorded.
 // 2026-11-19 (PR #1644, A2 haunch and SIP per segment flange width; A3 the unbraced segment on the row's own side): re-recorded; 190 of 1362 entries
 // change (the LTB sketches, transverse / bearing stiffener and weld details print the changed demands, L_b and C_b); every other drawing identical.
+// LDRA (2026-12-02): re-recorded (filled arrowheads on the leaders and dimensions); the entity lists were diffed first: only arrowhead SOLIDs
+// added and the dimensions flagged, every other entity identical (fixlog/steel-bridge.md LDRA).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

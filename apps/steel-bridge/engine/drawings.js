@@ -159,9 +159,18 @@
       out.forEach((ln, j) => { D.text(l, x + (j ? 2.2 * h : 0), yy, h * 0.8, j ? ln : `${i + 1}. ${ln}`); yy -= 1.35 * h; }); yy -= 0.3 * h; });
     return yy;
   }
+  /* LDRA (2026-12-02, engineer: "none of those leaders have arrows at the end"): arrow(D, l, tip, from, o) draws a filled arrowhead (a
+     SOLID triangle) at tip, pointing along the leader from `from` toward tip: 0.75 hh long, 0.3 hh wide each side of the leader (hh = o.h,
+     default D.h, the drawing's text height, so it plots the same size at every scale); never longer than the leader itself; opaque in the
+     preview. The dimensions of every Steel Bridge drawing get the same arrowheads (SharedDxf drawing({ dimArrows: true })). Display only. */
+  function arrow(D, l, tip, from, o) {
+    const hh = (o && o.h) || D.h, dx = tip[0] - from[0], dy = tip[1] - from[1], L = Math.hypot(dx, dy); if (!(L > 1e-9)) return;
+    const len = Math.min(0.75 * hh, L), w = 0.3 * hh * len / (0.75 * hh), ux = dx / L, uy = dy / L, bx = tip[0] - ux * len, by = tip[1] - uy * len;
+    D.solid(l, [[tip[0], tip[1]], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]], { opaque: true });
+  }
   function tag(D, l, x, y, t, note, dx, dy) {
     dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h, cx = x + dx * 4 * h, cy = y + dy * 4 * h;
-    D.line(l, x, y, cx - dx * r * 0.7, cy - dy * r * 0.7); D.circle(l, cx, cy, r); D.text(l, cx, cy - 0.45 * h, h * 0.9, t, 1);
+    D.line(l, x, y, cx - dx * r * 0.7, cy - dy * r * 0.7); arrow(D, l, [x, y], [cx, cy]); D.circle(l, cx, cy, r); D.text(l, cx, cy - 0.45 * h, h * 0.9, t, 1);
     if (note) D.text(l, cx + dx * (r + 0.6 * h), cy - 0.4 * h, h * 0.75, note, dx < 0 ? 2 : 0);
   }
   const segAt = (segs, s) => segs.find(q => s >= q.s0 - 1e-9 && s <= q.s1 + 1e-9) || segs[segs.length - 1];
@@ -212,7 +221,8 @@
       else if (e.t === 'LINE') segs.push(e.pts);
       else if (e.t === 'PL') { const n = e.pts.length; for (let i = 0; i < (e.closed ? n : n - 1); i++) segs.push([e.pts[i], e.pts[(i + 1) % n]]); }
       else if (e.t === 'CIRCLE') { const [x, y] = e.pts[0], r = e.r; boxes.push([x - r, y - r, x + r, y + r]); }
-      else if (e.t === 'DIM') X_().dimGeo(e).g.forEach(q => { if (q.t === 'TEXT') { if (String(q.s).trim()) boxes.push(txBox(q.s, q.pts[0][0], q.pts[0][1], q.hh, q.j, q.rot)); } else segs.push(q.pts); });
+      else if (e.t === 'DIM') { const Q = X_().dimGeo(e); Q.g.forEach(q => { if (q.t === 'TEXT') { if (String(q.s).trim()) boxes.push(txBox(q.s, q.pts[0][0], q.pts[0][1], q.hh, q.j, q.rot)); } else if (q.t === 'LINE') segs.push(q.pts); });
+        if (Q.x) for (let i = 0; i + 1 < Q.x.length; i += 2) segs.push([Q.x[i], Q.x[i + 1]]); }   // LDRA: with arrowheads, the ticks' places still (so every label is placed as before)
     });
     return { segs, boxes };
   }
@@ -317,7 +327,7 @@
       for (let d = 1; d <= 40 && !pick; d++) for (const sd of [1, -1]) { if (pick) break; for (const y of ys) { const x = xm + sd * d * 0.5 * h, B = txBox(t, x, y, hh, 1), up = y > gy, ey = gy + (up ? 1 : -1) * s.topB / 2, sg = [[[xm, ey], [x, up ? B[1] - 0.1 * h : B[3] + 0.1 * h]]];
         if (clearOf(S, [B], sg, [], pad)) { pick = { x, y, B, sg }; break; } } }
       if (!pick) pick = { x: xm, y: ys[0], B: txBox(t, xm, ys[0], hh, 1) };
-      if (pick.sg) D.line(ly.t, pick.sg[0][0][0], pick.sg[0][0][1], pick.sg[0][1][0], pick.sg[0][1][1]);
+      if (pick.sg) { D.line(ly.t, pick.sg[0][0][0], pick.sg[0][0][1], pick.sg[0][1][0], pick.sg[0][1][1]); arrow(D, ly.t, pick.sg[0][0], pick.sg[0][1]); }   // LDRA: the arrowhead on the flange edge
       D.text(ly.t, pick.x, pick.y, hh, t, 1); sceneAdd(S, [pick.B], pick.sg || []); });
     // cross-frame tags above the plan (between the span dimensions and the support labels), the leader from a bay-1 cross-frame
     const tagAt = (fs, t, note, dir) => { if (!fs.length) return; const r = 1.1 * h, cy = yS + 2.9 * h, nh = 0.75 * h; let pick = null;
@@ -328,7 +338,7 @@
         if (pick) break; }
       if (!pick) { const f = fs[0], fx = X((f.xa + f.xc) / 2), fy = Y((G.ys[0] + G.ys[1]) / 2), cx = fx + dir * 4 * h, L = Math.hypot(cx - fx, cy - fy);
         pick = { fx, fy, cx, px: cx - (cx - fx) / L * r, py: cy - (cy - fy) / L * r, nd: dir, C: [cx - r, cy - r, cx + r, cy + r], N: txBox(note, cx + dir * (r + 0.6 * h), cy - 0.4 * h, nh, dir < 0 ? 2 : 0), sg: [] }; }
-      D.line(ly.t, pick.fx, pick.fy, pick.px, pick.py); D.circle(ly.t, pick.cx, cy, r); D.text(ly.t, pick.cx, cy - 0.45 * h, h * 0.9, t, 1);
+      D.line(ly.t, pick.fx, pick.fy, pick.px, pick.py); arrow(D, ly.t, [pick.fx, pick.fy], [pick.px, pick.py]); D.circle(ly.t, pick.cx, cy, r); D.text(ly.t, pick.cx, cy - 0.45 * h, h * 0.9, t, 1);
       D.text(ly.t, pick.cx + pick.nd * (r + 0.6 * h), cy - 0.4 * h, nh, note, pick.nd < 0 ? 2 : 0); sceneAdd(S, [pick.C, pick.N], [[[pick.fx, pick.fy], [pick.px, pick.py]]]); };
     if (nb > 1) { tagAt(FR.frames.filter(q => q.type !== 'sup' && q.bay === 0), 'X', `INTERMEDIATE ${BW}`, 1); tagAt(FR.frames.filter(q => q.type === 'sup' && q.bay === 0), 'E', `END ${BW}`, -1); }
     if (stepped) D.text(ly.t, xMin, yS + 10 * h, h * 0.75, `INTERMEDIATE ${BW} LINES PARALLEL TO CL OF BEARINGS (TYP.), ONE NORMAL TO THE GIRDERS IN EACH BAY. SPACING MEASURED ALONG CL ROADWAY. W.P. = CL ROADWAY ON CL BEARING.`);
@@ -434,7 +444,7 @@
       for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8, -8]) { const c = q.mid + off * 0.5 * q.w, B = { x0: c - q.w / 2, x1: c + q.w / 2, y0: yb - 0.1 * h, y1: yb + 0.82 * h };
         if (hitX(B.x0 - 0.3 * h, B.x1 + 0.3 * h, obst) || rows.some(p => (p.r === r && B.x0 < p.x1 + 0.6 * h && B.x1 > p.x0 - 0.6 * h) || (p.r < r && segBox(q.mid, y, c, ly, p)) || (p.r > r && segBox(p.lx, y, p.c, p.ly, B)))
           || (o.strict && boxes.some(b => segBox(q.mid, y, c, ly, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] })))) continue;   // SBTXT (o.strict, the framing plan): nor a leader through a text inside its run
-        rows.push({ r, ...B, lx: q.mid, c, ly }); D.line(l, q.mid, y, c, ly); D.text(l, c, yb, h, q.t, 1); boxes.push([B.x0, B.y0, B.x1, B.y1]); lines.push(q.mid);
+        rows.push({ r, ...B, lx: q.mid, c, ly }); D.line(l, q.mid, y, c, ly); arrow(D, l, [q.mid, y], [c, ly]); D.text(l, c, yb, h, q.t, 1); boxes.push([B.x0, B.y0, B.x1, B.y1]); lines.push(q.mid);
         edge = dir > 0 ? Math.max(edge, B.y1) : Math.min(edge, B.y0); return; } } });
     return { edge, boxes, lines };
   }
@@ -548,7 +558,8 @@
     const put = place(labs.slice().sort((p, q) => Math.abs(p.xf - mid) - Math.abs(q.xf - mid)), q => q.xf <= mid ? q.xf + 0.8 * th + q.w <= xR || q.xf - 0.8 * th - q.w < xL : q.xf - 0.8 * th - q.w < xL && q.xf + 0.8 * th + q.w <= xR)
       || place(labs.slice().sort((p, q) => q.xf - p.xf), () => true);
     put.forEach(p => { const q = p.q, yl = yR + p.r * gap;
-      if (Math.abs(q.ax - q.xf) < 1e-6) D.line(ly.t, q.xf, q.y, q.xf, yl + 0.4 * th); else { D.line(ly.t, q.ax, q.y, q.xf, yK); D.line(ly.t, q.xf, yK, q.xf, yl + 0.4 * th); }
+      if (Math.abs(q.ax - q.xf) < 1e-6) { D.line(ly.t, q.xf, q.y, q.xf, yl + 0.4 * th); arrow(D, ly.t, [q.xf, q.y], [q.xf, yl + 0.4 * th]); }
+      else { D.line(ly.t, q.ax, q.y, q.xf, yK); arrow(D, ly.t, [q.ax, q.y], [q.xf, yK]); D.line(ly.t, q.xf, yK, q.xf, yl + 0.4 * th); }   // LDRA: the arrowhead on the item
       D.line(ly.t, q.xf, yl + 0.4 * th, q.xf + (p.left ? 0.6 : -0.6) * th, yl + 0.4 * th); D.text(ly.t, p.left ? p.x0 : p.x1, yl, th, q.s, p.left ? 0 : 2); });
     const nr = put.length ? Math.max(...put.map(q => q.r)) + 1 : 0;
     return (yR - yTop) + nr * gap + h;
@@ -557,7 +568,7 @@
   /* all(G, opt): the three drawings in one model space (plan at the origin, the elevation of girder opt.gi below it, the section below
      that), each at its own scale. Returns { D (SharedDxf drawing), views: [{ id, title, i0, i1, k, h }] }. */
   function all(G, opt) {
-    opt = opt || {}; const D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true }), views = [];   // DIM16
+    opt = opt || {}; const D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true }), views = [];   // DIM16; LDRA: arrowheads on the dimensions
     const place = v => { if (views.length) { const p = views[views.length - 1], bp = D.bbox(p.i0, p.i1), b = D.bbox(v.i0, v.i1); if (isFinite(b[0])) D.move(v.i0, bp[0] - b[0], bp[1] - 4 * p.h - b[3]); } views.push(v); };
     place(plan(G, D, opt)); place(elevation(G, D, opt.gi || 0, opt)); place(section(G, D, opt));
     return { D, views };
@@ -565,5 +576,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, segAt, splR, brgType, tsType, bwName };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, arrow, segAt, splR, brgType, tsType, bwName };
 })();
