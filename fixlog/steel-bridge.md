@@ -13102,3 +13102,32 @@ Engineer decision (2026-12-03): skip sizing stiffener type A when `stiffeners.la
 - **Check case (tests/engine/autodesign-unstf.test.mjs):** the default project, web unstiffened, type A entered 6 × 1/2 in, only tsA_b, tsA_t, tsB_b, tsB_t on Auto. Before (engine of the previous commit, run in the same test): type A "3 × 5/16 in, web weld 1/4 in, cutoff 2.75 in"; type B "4.5 × 5/16 in, web weld 1/4 in, flange welds 5/16 in". After: type A "not sized", 6 × 1/2 in kept; type B sized. Web stiffened: type A sized as before. Fails before, passes after.
 - **Pending log:** the "Auto design sizes stiffener Type A with an unstiffened web (UNSTF)" line removed.
 - **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (RHYB) — hybrid factor R_h by AASHTO LRFD 10th Ed. Art. 6.10.1.10.1 when one flange is stronger than the web   [CALCULATION CHANGE: R_h of hybrid sections whose web equals one flange's grade, and of hybrid sections whose opposite flange yields first; homogeneous sections and webs at least as strong as both flanges unchanged, bit for bit]
+
+Engineer decision (2026-12-03): fix `engine/sections.js hybrid()` so that R_h follows the article when one flange is stronger than the web, instead of 1.0 whenever F_yw ≥ the weaker flange's F_y.
+
+- **`engine/sections.js hybrid(p, sec, mat, tag)`** (anchor `function hybrid(p, sec, mat, tag)`). Before:
+  ```js
+  if (mat.Fyw >= Math.min(mat.Fyt, mat.Fyb) - 1e-9) { … return { Rh: 1, … }; }
+  const dT = …, top = dT >= dB, Dn = …, Afn = …, fn = top ? mat.Fyt : mat.Fyb, beta = 2 * Dn * p.tw / Afn, rho = Math.min(mat.Fyw / fn, 1);
+  ```
+  After:
+  ```js
+  if (mat.Fyw >= Math.max(mat.Fyt, mat.Fyb) - 1e-9) { … return { Rh: 1, … }; }   // homogeneous, or a web at least as strong as both flanges
+  const dT = …, top = dT >= dB, Dn = …, Afn = …, beta = 2 * Dn * p.tw / Afn;
+  const d = p.botT + p.D + p.topT, cT = d - sec.yb, cB = sec.yb, cN = top ? cT : cB, cO = top ? cB : cT, FyN = top ? mat.Fyt : mat.Fyb, FyO = top ? mat.Fyb : mat.Fyt;
+  const first = FyN * cO <= FyO * cN + 1e-9, fn = first ? FyN : FyO * cN / cO, rho = Math.min(mat.Fyw / fn, 1);
+  ```
+  Eq. 6.10.1.10.1-1 R_h = (12 + β(3ρ − ρ³))/(12 + 2β) unchanged. New worked step `rh.<tag>.fn` (f_n and why); the 1.0 step says "homogeneous" or "web at least as strong as both flanges"; returns `fn` too.
+- **Assumptions (stated in the f_n step note and the function header):** "yields first" compares the outer fibres of the two flanges (c from the elastic NA of the section the caller passes: steel, short-term composite in positive flexure, steel + bars in negative flexure); the opposite side is the flange alone (the deck bars' first yield is not considered: if the bars yield first, f_n and R_h are lower here, on the safe side); A_fn is the flange alone (the article permits adding the bars in negative flexure; not added, as before).
+- **Callers (every result that uses R_h):** `sections.js card()` (R_h of the section card: steel, cn, cr) → engine/flexure.js (GS5–GS13: M_y caps, F_nc, F_nt, F_crw, Service II 0.95R_hF_yf / 0.80R_hF_yf, App. A6), the governing-section R_h of nonprismatic lengths (flexure.js gsGov), engine/rating.js (the Flexure tab's capacities), the Report's section tables; engine/constructibility.js `rhOf` (GS14, GS15, the steel section) and, since OHRH, OH1–OH5; engine/splices.js (field splice design moments' R_h, line ~841). Fatigue, shear, studs, welds do not use R_h.
+- **What moves:** only sections with flanges of different grades or a web weaker than a flange: (a) web = the weaker flange's grade with the stronger flange on the D_n side (before 1.0, now < 1.0: less resistance, more conservative); (b) web weaker than both flanges where the opposite flange yields first (f_n lower than before: R_h larger, less conservative; the article's definition). Every project with one steel grade, and the 100 GirderDetail parity payloads and the 204 recorded module inputs (sections.test.mjs: 0 differ), are unchanged.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 6.10.1.10.1, Eqs. 6.10.1.10.1-1, -2 (R_h = 1.0 for rolled shapes, homogeneous built-up sections and webs of higher strength than both flanges; f_n the D_n-side component's F_y where it yields first, otherwise the elastic stress there at first yield on the opposite side).
+- **Check cases (tests/engine/sb-rhyb.test.mjs):**
+  - Hand check 1, steel section top 16 × 1 1/2, web 60 × 9/16, bottom 16 × 3/4 in; F_yt = 50, F_yw = 50, F_yb = 70 ksi: A = 69.75 in², ȳ = 2518.3125/69.75 = 36.1048 in; D_n = 36.1048 − 0.75 = 35.3548 in (bottom), A_fn = 12 in², β = 2(35.3548)(0.5625)/12 = 3.31452; c_n = 36.1048, c_o = 26.1452 in; 70/36.1048 = 1.9388 > 50/26.1452 = 1.9124: the top flange yields first, f_n = 50(36.1048/26.1452) = 69.047 ksi; ρ = 50/69.047 = 0.72415; R_h = (12 + 3.31452(2.17244 − 0.37975))/18.62903 = **0.96312** (before **1.0**).
+  - Hand check 2, top 16 × 3/4, bottom 16 × 1 1/8 in; F_yt = 70, F_yw = F_yb = 50: D_n = 32.9118 in (top), β = 3.08548, f_n = 50(33.6618/28.2132) = 59.656 ksi, ρ = 0.83814: R_h = **0.98737** (before 1.0).
+  - Project (default bridge, top 50W, bottom HPS70W, web 50W; Flexure tab, this project's analysis): x = 55 ft (positive, short-term composite, D_n bottom, the bottom flange yields first, f_n = 70): R_h 1.0 → **0.96013**; Service II bottom flange (GS12 svb) 0.3707 → **0.3861**, top 0.2556 → 0.2663. x = 250.01 ft (negative): R_h 1.0 → 0.99853, GS8 0.8162 → 0.8174, GS12 svt 0.6600 → 0.6610; the governing GS7 1.2305 unchanged (F_nc by the elastic LTB stress there).
+  - Unchanged: homogeneous, F_yw ≥ both flanges, web = weaker flange on the D_n side yielding first (R_h = 1.0 by the formula, ρ = 1).
+- **Saved data (§5):** none.
