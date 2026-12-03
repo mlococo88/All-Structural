@@ -21,7 +21,7 @@
                 The strands near the pier are neglected (as the pier section's resistance, R.cont). f_ss ≤ 0.60 f_y (5.6.7). For a compression
                 zone within the bottom flange (x ≤ t) this is the rectangle b_bf x² / 2 = n A_s (d − x).
      β_s      = 1 + d_c / (0.7 (h − d_c))   (Eq. 5.6.7-2); h = h_c (the composite depth); d_c = the cover from the deck top to the centre of the
-                top bar layer: inputs.cont.dc when entered, else d_top (the bar centroid; equal for one layer, larger, so a smaller s_max, for two)
+                top bar layer: inputs.cont.dc when entered, else DC_DEF = 2.5 in (engineer 2026-12-03: 2 in clear cover + half a #5 / #6 bar)
      s_max    = 700 γ_e / (β_s f_ss) − 2 d_c   (Eq. 5.6.7-1, in); γ_e = 1.00 Class 1, 0.75 Class 2 exposure (inputs.cont.cls1 === true: Class 1;
                 false or absent: Class 2, the class the app's girder crack control takes, for a deck surface exposed to deicing salts)
    Checks (R.checks) only when the bar spacing s (inputs.cont.sBar, in) is entered and 5.6.7 applies:
@@ -33,6 +33,7 @@
      continuity). Nothing else in R changes. crack(G, As, d, n): the cracked section alone (the tests' hand cases). */
 (function () {
   'use strict';
+  const DC_DEF = 2.5;   // in: d_c when blank (engineer 2026-12-03)
   const S = { M: 'Deck crack control (pier, 5.6.7)', F: 'Deck bar stress (pier, 5.6.7)' };
   const num = v => (v === '' || v == null || !isFinite(+v) ? null : +v);
   const ES = 29000, NS = 800;
@@ -71,7 +72,7 @@
     const applies = ft > frLim;
     const As = c.As, d = c.dN, Ec = cp.Ecg, n = ES / Ec, K = crack(R.g, As, d, n), x = K.x, Icr = K.Icr;
     const fss = Ms > 0 ? n * Ms * 12 * (d - x) / Icr : 0, fy = c.fyr, fssLim = 0.6 * fy;
-    const hc = cp.hc, dcIn = num(cn.dc), dc = dcIn != null && dcIn > 0 ? dcIn : +cn.dTop, beta = 1 + dc / (0.7 * (hc - dc));
+    const hc = cp.hc, dcIn = num(cn.dc), dc = dcIn != null && dcIn > 0 ? dcIn : DC_DEF, beta = 1 + dc / (0.7 * (hc - dc));
     const cls = cn.cls1 === true ? 1 : 2, ge = cls === 1 ? 1.0 : 0.75;
     const smax = fss > 0 ? 700 * ge / (beta * fss) - 2 * dc : Infinity;
     const sIn = num(cn.sBar), s = sIn != null && sIn > 0 ? sIn : null;
@@ -84,5 +85,5 @@
     }
     return R;
   }
-  window.PSBPierCrack = { apply, crack, widthNet, NAMES: S };
+  window.PSBPierCrack = { apply, crack, widthNet, NAMES: S, DC_DEF };
 })();

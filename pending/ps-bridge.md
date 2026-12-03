@@ -4,7 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 ## Open (2026-12-03)
 
-- PCR (deck crack control at the pier, built 2026-12-03, fixlog PCR): confirm the choices made overnight: Class 2 exposure by default (γ_e 0.75); d_c = d_top when the top-layer cover is blank; the compression zone is the girder's real outline; the two checks appear only once a bar spacing is entered (existing projects unchanged until then); restraint moment and pedestrian load included as in the Strength I pier moment.
 - PSLINK-Q1: remove the MIDAS (MCT) features that only fed the old PS app (demands hand-off and lock, demands JSON export, PS/ST Load Combos passthrough, PS-Beam capacity zone)? PSLINK-Q2: remove the MCT composite-section auto-fill from the PS app?
   - Engineer (2026-12-03): Q1 yes, Q2 yes: remove both from the MIDAS MCT generator (index.html; one PR for that tool, saved keys left in storage untouched, CLAUDE.md §5). Noted in pending/index.md.
 

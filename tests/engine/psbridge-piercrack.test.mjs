@@ -5,7 +5,7 @@
 //      compression zone is in the slab (a rectangle 48 in wide): x by the quadratic, I_cr, f_ss, β_s, s_max by hand; the two checks.
 //   2. PCI BT-72, two 100 ft spans, A_s 16 in² at 4.5 in (the defaults): x past the bottom flange: the cracked section of the T-shaped
 //      outline (flange 26 × 6, taper to the 6 in web over 4.5 in) integrated by hand piece by piece = the engine's strips.
-//   3. no spacing entered: R.pcr reported, no check; Class 1 and d_c entered; 5.6.7 not triggered when f_t ≤ 0.80 f_r (no check then).
+//   3. d_c blank = 2.5 in (engineer 2026-12-03); no spacing entered: R.pcr reported, no check; Class 1 and d_c entered; 5.6.7 not triggered when f_t ≤ 0.80 f_r (no check then).
 //   4. a simple span or two simple spans: no R.pcr, R unchanged; every tab design: the checks and warnings as without the module.
 //   5. the worked steps (fx.pcr.*) = the engine values.
 import assert from 'node:assert/strict';
@@ -64,7 +64,8 @@ test('PCR 2: PCI BT-72, x past the bottom flange: the T-shaped outline by hand =
   let lo = 10.5, hi = 40; for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; }
   const x = hi, Icr = pieces(x).reduce((s, q) => s + q.I + q.A * (x - q.y) ** 2, 0) + n * As * (d - x) ** 2, fss = n * p.Ms * 12 * (d - x) / Icr;
   near(p.x, x, 5e-3, 'x'); near(x, 23.20, 0.01, 'x = 23.20 in'); near(p.Icr, Icr, Icr * 5e-4, 'I_cr'); near(p.fss, fss, fss * 5e-4, 'f_ss'); near(fss, 22.85, 0.01, 'f_ss 22.85 ksi');
-  near(p.smax, 700 * 0.75 / (p.beta * p.fss) - 9, 1e-9, 's_max'); near(p.smax, 12.18, 0.01, 's_max 12.18 in');
+  assert.equal(p.dc, 2.5, 'd_c blank: 2.5 in'); near(p.beta, 1 + 2.5 / (0.7 * (p.hc - 2.5)), 1e-12, 'β_s'); near(p.beta, 1.04608, 5e-6);
+  near(p.smax, 700 * 0.75 / (p.beta * p.fss) - 5, 1e-9, 's_max'); near(p.smax, 16.97, 0.01, 's_max 16.97 in');
   assert.equal(ck(R, names.M).pass, true);
 });
 
