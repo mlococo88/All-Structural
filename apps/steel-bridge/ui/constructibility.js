@@ -30,7 +30,7 @@
   const rtx = c => !c ? '—' : isFinite(c.ratio) ? fmt(c.ratio, 3) : c.ng ? (Number.isNaN(c.ratio) ? esc(c.ng) : `∞ (${esc(c.ng)})`) : '—';
   const OHF = [['a', 'Bracket horizontal projection a', 'in'], ['hb', 'Bracket vertical projection h<sub>b</sub>', 'in'], ['wOH', 'Deck width carried by the brackets', 'in'], ['tOH', 'Overhang deck thickness', 'in'],
     ['wc', 'w<sub>c</sub>', 'kcf'], ['qForm', 'Overhang forms', 'ksf'], ['wScreed', 'Screed rail', 'k/ft'], ['wRail', 'Railing', 'k/ft'], ['wWalk', 'Walkway', 'k/ft'], ['qCL', 'Construction LL', 'ksf'],
-    ['bCL', 'Width with construction LL', 'in'], ['Pfm', 'Finishing machine (per bracket)', 'kip'], ['Rh', 'R<sub>h</sub> (overhang checks)', ''], ['Cb', 'C<sub>b</sub> (overhang checks)', '']];
+    ['bCL', 'Width with construction LL', 'in'], ['Pfm', 'Finishing machine (per bracket)', 'kip'], ['Cb', 'C<sub>b</sub> (overhang checks)', '']];   // OHRH (2026-12-03): R_h no longer an input (computed per row)
 
   function css() {
     if (document.getElementById('cn-css')) return;
@@ -151,6 +151,8 @@
     if (window.SBDFramingUI && window.SBDFramingUI.skewOffHtml) h += window.SBDFramingUI.skewOffHtml(P, { id: 'cn-skoff', fl: flOf(P), what: 'Constructibility' });   // SKOFF (2026-12-01): '' with the setting on
     if (ext) h += `<section class="sec"><div class="secHead">Overhang brackets, exterior girder (saved with the project)</div><div class="secBody">
       ${OHF.map(([k, l, u]) => `<div class="fRow"><label for="cn_oh_${k}">${l}</label><input type="number" step="any" id="cn_oh_${k}" data-oh="${k}" value="${esc(oh[k])}"><span class="unit">${u}</span></div>`).join('')}
+      <div class="fRow"><label>R<sub>h</sub> (overhang checks)</label><span class="unit">computed at each overhang row from its steel section and the plate grades (AASHTO LRFD 10th Ed. Art. 6.10.1.10.1), as for GS14 and GS15; worked in the overhang row's steps</span></div>
+      ${(() => { const v = ((P.constr || {}).oh || {}).Rh; return v != null && v !== '' && +v !== 1 ? `<div class="alert">This project has an R<sub>h</sub> of ${esc(v)} saved from this card's former input; it is <b>no longer used</b> (R<sub>h</sub> is computed, engineer decision 2026-12-03). It stays in the project file unchanged.</div>` : ''; })()}
       <div class="fRow"><label>γ<sub>DC</sub> / γ construction</label><span style="display:inline-block;min-width:8em;font-weight:600">${nf(GP.cdc)} / ${nf(GP.ccl)}</span><span class="unit">the deck placement factors above (3.4.2.1${GP.eta !== 1 ? `, × η ${fmt(GP.eta, 3)}` : ''}; <a href="#" data-cngoin="proj">owner η: Project tab</a>)</span></div>
       ${OG.length ? `<div class="alert">This project has bracket load factors saved from this card's former inputs that differ from the deck placement factors and are <b>no longer used</b>: ${OG.map(q => `${q.label} ${esc(q.was)} (now ${nf(q.now)})`).join('; ')}. They stay in the project file unchanged.</div>` : ''}
       <div class="fRow"><button type="button" id="cn_oh_fill" title="Deck width carried by the brackets, overhang deck thickness and w_c from the Cross-section and Materials tabs">Fill from cross-section</button><span class="unit">${(() => { const F = window.SBDConstr.ohFill(P, ctx.g); return F.err ? esc(F.err) : `from the cross-section: w<sub>OH</sub> ${fmt(F.vals.wOH, 2)} in, t<sub>OH</sub> ${fmt(F.vals.tOH, 2)} in, w<sub>c</sub> ${fmt(F.vals.wc, 3)} kcf <details style="display:inline"><summary class="wk">§ worked</summary>${stepsHtml(F.steps)}</details>`; })()}</span></div>

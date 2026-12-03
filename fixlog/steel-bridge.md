@@ -13131,3 +13131,14 @@ Engineer decision (2026-12-03): fix `engine/sections.js hybrid()` so that R_h fo
   - Project (default bridge, top 50W, bottom HPS70W, web 50W; Flexure tab, this project's analysis): x = 55 ft (positive, short-term composite, D_n bottom, the bottom flange yields first, f_n = 70): R_h 1.0 → **0.96013**; Service II bottom flange (GS12 svb) 0.3707 → **0.3861**, top 0.2556 → 0.2663. x = 250.01 ft (negative): R_h 1.0 → 0.99853, GS8 0.8162 → 0.8174, GS12 svt 0.6600 → 0.6610; the governing GS7 1.2305 unchanged (F_nc by the elastic LTB stress there).
   - Unchanged: homogeneous, F_yw ≥ both flanges, web = weaker flange on the D_n side yielding first (R_h = 1.0 by the formula, ρ = 1).
 - **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (OHRH) — Deck overhang checks OH1–OH5 use the girder's computed R_h, not the entered one   [CALCULATION CHANGE for hybrid exterior girders; homogeneous girders unchanged (R_h = 1.0 = the default entered)]
+
+Engineer decision (2026-12-03): the overhang bracket checks take the computed R_h, as GS14 / GS15.
+
+- **`engine/constructibility.js overhang(rows, p, mat)`** (anchor `// OHRH (2026-12-03, engineer decision)`): `rhC = mat.Fyt != null && mat.Fyb != null` (this project's path, `fromAnalysis`, now passes `mat: { Fyf, Fyw, Fyt, Fyb }`); then each row `r.Rh = rhOf(s, r, { Fyt, Fyb, Fyw })` (the steel section of the row, SBDSections.hybrid, as the deck-placement rows' `RhC`) and every `Rh * Fyf` of the row (FLB, LTB, F_crw cap, OH1 and OH4 capacities: 11 places) → `r.Rh * Fyf`. Before: `Rh = +q.Rh` (the entered P.constr.oh.Rh, default 1.0) for every row. The entered value is not validated or used then. A GirderDetail hand-off (no Fyt / Fyb in mat: its stored Deck overhang inputs) keeps the given R_h, as before. Worked steps of an overhang row: the R_h steps of its steel section (`oh.rh.*`).
+- **`ui/constructibility.js`**: the "R_h (overhang checks)" input is removed from the card; a line says R_h is computed at each row (6.10.1.10.1), as for GS14 / GS15; a saved value other than 1 shows "no longer used … stays in the project file unchanged" (§5: P.constr.oh.Rh is kept, not read; no migration needed).
+- **Governing provision:** AASHTO LRFD 10th Ed. Eqs. 6.10.3.2.1-1, -2, -3, 6.10.3.2.2-1 (R_h of Art. 6.10.1.10.1), C6.10.3.4.
+- **Check case (tests/engine/sb-ohrh.test.mjs):** row with the built-in positive plates (top 16 × 3/4, bottom 16 × 1 1/8, web 60 × 9/16), flanges HPS70W, web 50W: R_h = **0.96238** (steel section, f_n = 70, ρ = 0.71429); OH1 capacity R_h F_yf = 0.96238(70) = **67.366 ksi** (before 1.0(70) = **70.000 ksi**). An entered R_h of 0.5 gives the same (ignored). Hand-off path (no plate grades): the given 1.0, 70.000 ksi. Fails before, passes after.
+- **Saved data (§5):** P.constr.oh.Rh kept in the file, unused (alert on the card when ≠ 1).
