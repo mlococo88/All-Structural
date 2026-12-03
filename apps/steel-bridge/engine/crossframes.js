@@ -438,7 +438,8 @@
     if (cfDiaOn(R.p)) for (let i = out.length - 1; i >= 0; i--) if (/^CF[1-9]$/.test(out[i].id)) out.splice(i, 1);
     { const DG = diaGroups(R.p);   // SB-24: two or more bay depth groups: CFD (and CFE when the end diaphragm takes the intermediate shape) per group
       if (DG) { diaGrpChecks(R, out, DG); if ((R.p.dia || {}).eShape) cfDiaChecks(R, out, true); else diaGrpChecks(R, out, DG, true); }
-      else { cfDiaChecks(R, out); cfDiaChecks(R, out, true); } }
+      else { cfDiaChecks(R, out); cfDiaChecks(R, out, true); }
+      endLat(R, out); }   // SBLAT (engineer decision 2026-12-03): the end diaphragms' lateral load transfer, not checked: a note and a REVIEW line
     { const TR = cfTypeRec(R.p, E), c = { id: 'CF10', grp: 'Bracing type', title: 'Intermediate bracing type for the girder depth', ref: TR.rT || TR.rDd ? `${[TR.rT, TR.rDd].filter(Boolean).map(E.cite).join('; ')}; ${ED} Art. 6.7.4.2` : `Common practice (e.g. AISC/NSBA G13.1 guidance; owner standards govern); ${ED} Art. 6.7.4.2`, items: [],
         note: 'Basis: the girder depth d (out-to-out of the flanges), not the web depth. Below the minimum, a channel or rolled W diaphragm at least 0.75 of the girder depth (6.7.4.2, plate girders) is used.' };
       if (TR.DQ && !TR.deep && TR.show) c.note += ` Girder types: the recommended section meets the least depth of every bay, ${TR.DQ.gov.f} of the deeper of the two girders it connects (governing bay G${TR.DQ.gov.j + 1}–G${TR.DQ.gov.j + 2}: ${f2(TR.req)} in; engineer decision SB-22, 2026-11-13)${TR.grp ? `; one section does not fit every bay, so a section per bay depth group; the one default section (the Shape of the Intermediate bracing switch, and of any group without a section of its own) fits every group, d ≤ the least D_0 − c${TR.gfit ? ` = ${f2(TR.gfit.lim)} in` : ''}: ${TR.w || TR.ch ? [TR.ch && `channel ${TR.ch}`, TR.w && `rolled ${TR.w}`].filter(Boolean).join(' or ') : 'none of the list fits'}${TR.gnear ? ' (the nearest, FAILS the depth requirement, SB-27)' : ''} (engineer decision 2026-12-03)` : ''}.`;   // SB-22
@@ -484,6 +485,19 @@
       const it = cc.items.filter(i => i.cope); if (!it.length || it.some(i => i.st === 'fail')) continue; const CP = Rt.DIA.i.CP; if (!CP) continue;
       return { nm: s[0], d: s[1], req, CP }; }
     return null;
+  }
+  /* SBLAT (2026-12-03; engineer decision 2026-12-03, ENGINEER_CHECKS GD6, a note, no check): the end diaphragms at the bearing lines (CFE) are
+     NOT checked for the lateral (transverse) forces the superstructure transfers to the bearings: the wind on the superstructure (3.8.1.2; the
+     load path from the deck through the end diaphragms to the bearings) and the seismic connection force (3.10.9.2). endLat(R, out): CFE (the last
+     check made, once also with bay depth groups) gets that note and one informational item, status 'warn' (counted REVIEW on the Summary,
+     never a FAIL; no ratio), labelled "REVIEW: not checked" on the tab and in the Report (it.lbl); its status and governing item are then
+     re-worked (ckNew's add); the item links to the step cf.cfe.lat, which states the same. The CFE wind items (F_w of one bay, 4.6.2.7.1) are unchanged. */
+  const END_LAT = 'Not checked here (engineer decision 2026-12-03): the end diaphragms at the bearing lines are not checked for the lateral (transverse) forces that the superstructure transfers to the bearings: the wind on the superstructure (AASHTO LRFD 10th Ed. Art. 3.8.1.2; the load path from the deck through the end diaphragms and their connections to the bearings) and the seismic connection force between superstructure and substructure (Art. 3.10.9.2). The wind items of CFE cover only the bottom-flange wind force F_w of one bay (Art. 4.6.2.7.1). Check that load path separately (end diaphragm, its connections and the bearings) where wind or seismic forces are significant.';
+  function endLat(R, out) {
+    const i = out.findIndex(c => c && c.id === 'CFE'); if (i < 0 || i !== out.length - 1) return; const c = out.pop();
+    c.items.push({ loc: 'Lateral load transfer to the bearings: superstructure wind (3.8.1.2) and seismic connection force (3.10.9.2) through the end diaphragms', cells: ['not checked', '—', '—'], st: 'warn', lbl: 'REVIEW: not checked', lat: true, step: 'cf.cfe.lat' });
+    if (R && Array.isArray(R.steps) && !R.steps.some(t => t.id === 'cf.cfe.lat')) { const w = St().work('cf'); w.add({ id: 'cfe.lat', label: 'End diaphragms at the bearing lines: lateral load transfer to the bearings (superstructure wind, seismic connection force), not checked', sym: '', eq: '', sub: '', value: 'not checked', unit: '', ref: `${ED} Arts. 3.8.1.2, 3.10.9.2, 4.6.2.7.1`, note: END_LAT }); R.steps.push(...w.steps.map(ptx)); }   // the item's step (its link): what is not checked, stated
+    c.note = `${c.note ? `${c.note} ` : ''}${END_LAT}`; out.add(c);
   }
   /* diaGrpChecks(R, out, DG, end) (SB-24, 2026-11-13; engineer decision SB-24): with two or more bay depth groups the diaphragm checks CFD
      (end: CFE) are made for each group (DG = diaGroups(R.p)) with the group's own shape, on the frame of the group: the inputs of the frame
@@ -1067,6 +1081,6 @@
     return { line, X, pts: G[line], tot: G[line].reduce((a, q) => a + q.P, 0) };
   }
 
-  window.SBDCrossframes = { ES, DEF, GD_GR, BOLT, FUB, PHI, ANGLES, CF_MEM, CF_CH, CF_DIA, angleProps, cfDiaSec, cfDiaOn, cfDiaGap, cfDiaEnd, DIA_G, cfDiaNl, cfDiaG, COPE_R, COPE_CLR, cfDiaCopeOn, diaCope, copePts, cfTypeRec, cfTsCP, cfCPsize, cfBsCP, cfCP, cfDiaFit, bayGroups, grpOf, grpKey, grpShape, diaGroups, DIA_CLR, diaClr, diaFit,
+  window.SBDCrossframes = { END_LAT, ES, DEF, GD_GR, BOLT, FUB, PHI, ANGLES, CF_MEM, CF_CH, CF_DIA, angleProps, cfDiaSec, cfDiaOn, cfDiaGap, cfDiaEnd, DIA_G, cfDiaNl, cfDiaG, COPE_R, COPE_CLR, cfDiaCopeOn, diaCope, copePts, cfTypeRec, cfTsCP, cfCPsize, cfBsCP, cfCP, cfDiaFit, bayGroups, grpOf, grpKey, grpShape, diaGroups, DIA_CLR, diaClr, diaFit,
     env0, compute, checks, userModes, xfW, xfModel, xfPts, defaults, inputsOf, envOf, pointLoads, girderDepth, bayDepths, typeGov, extDepth, diaDepthReq };
 })();
