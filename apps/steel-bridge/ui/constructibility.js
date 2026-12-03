@@ -125,6 +125,7 @@
     { key: 'ohl', title: 'Overhang bracket loads', ref: A + '6.10.3.4, C6.10.3.4', ids: /^oh\.(Fl|Pl|Ml|Mu)$/, res: /^oh\.Ml$/ },
     { key: 'ohs', title: 'Overhang: flange stresses and lateral bending', ref: A + '6.10.3.2.1', ids: /^oh\.(AF|fbu|fl\d+\.)/, res: /^oh\.fbu$/ },
     { key: 'ohr', title: 'Overhang: resistances', ref: A + '6.10.8.2, 6.10.1.9.1', ids: /^oh\.(Dc|k|Fcrw|FLB|LTB|rt)$/ },
+    { key: 'ohh', title: 'Overhang: hybrid factor', ref: A + '6.10.1.10.1', ids: /^oh\.rh\./, res: /^oh\.rh\.Rh$/ },
     { key: 'ohc', title: 'OH1 to OH5: checks', ref: A + '6.10.3.2', ids: /^oh\..*\.ok$/ }] };
   const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
   const stepsHtml = (list, kind, checks) => { const ST = checks ? window.SBDSub.stepSt(window.SBDSub.rows(checks)) : null; return window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: q => stepLi(q, ST) }); };   // SBNG: checks, the rows whose failing steps are marked
