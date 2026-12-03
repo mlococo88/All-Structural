@@ -13086,3 +13086,19 @@ Engineer decision (2026-12-03): add an owner rule row (kind should-warning) and 
 - **Check case (tests/engine/sb-hps.test.mjs):** the default project, owner RIDOT, bottom flange HPS70W: one warning at `materials.steel.bot` naming "HPS70W (bottom flange)", no input error, the Report's Basis of design shows "Warning (not a failure): RIDOT BDM 6.2.1: High performance steel …"; web HPS50W: names "HPS50W (web)". RIDOT with 50W, AASHTO or CTDOT with HPS70W: no warning. Fails before (no rule), passes after.
 - **Pending log:** the "RIDOT BDM 6.2.1: HPS …" line removed.
 - **Saved data (§5):** none.
+
+
+## 2026-12-03 — branch sb-checks (UNSTF-AD) — Auto design: the intermediate stiffener (type A) is not sized when the web is unstiffened (closes the UNSTF open item)   [Auto design proposal only; no check changes]
+
+Engineer decision (2026-12-03): skip sizing stiffener type A when `stiffeners.layout.web === 'unstiffened'`; connection plates (type B) are still sized.
+
+- **`engine/autodesign.js sizeDetails()`** in the loop `for (const k of ['A', 'B'])` (anchor `// UNSTF-AD (2026-12-03, engineer decision)`), new first line of the body:
+  ```js
+  if (k === 'A' && ly.web === 'unstiffened') { rows.push({ id: 'tsA', label: 'Intermediate stiffener (type A)', value: 'not sized', how: 'the web is set to Unstiffened (Stiffeners tab): no intermediate stiffeners; the type A plate is kept as entered' }); continue; }
+  ```
+  `VARS` tsA_b note: adds "Not sized when the web is set to Unstiffened (Stiffeners tab): the plate is kept as entered" (shown on the Auto design tab's variables).
+- **Problem:** with an unstiffened web the Shear tab's rows are connection plates only, so type A's checks (TS1–TS3, TS6–TS8) had no item and passed vacuously: Auto design proposed the least plate of its list for a stiffener that is not used (and Apply wrote it).
+- **Governing provision:** none changed (AASHTO LRFD 10th Ed. 6.10.11.1 checks of type B as before).
+- **Check case (tests/engine/autodesign-unstf.test.mjs):** the default project, web unstiffened, type A entered 6 × 1/2 in, only tsA_b, tsA_t, tsB_b, tsB_t on Auto. Before (engine of the previous commit, run in the same test): type A "3 × 5/16 in, web weld 1/4 in, cutoff 2.75 in"; type B "4.5 × 5/16 in, web weld 1/4 in, flange welds 5/16 in". After: type A "not sized", 6 × 1/2 in kept; type B sized. Web stiffened: type A sized as before. Fails before, passes after.
+- **Pending log:** the "Auto design sizes stiffener Type A with an unstiffened web (UNSTF)" line removed.
+- **Saved data (§5):** none.
