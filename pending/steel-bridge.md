@@ -4,7 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 
 ## Open (2026-12-03)
 
-- **[CALC] Question for the engineer: check in the printed AASHTO LRFD 10th Ed. (Arts. 6.10.3.2.1, 6.10.3.2.2, 6.10.1.10.1)** whether R_h may be taken as 1.0 during construction (the noncomposite section at deck placement) where f_bu does not exceed the web's F_yw (wording recalled from earlier editions; the 10th Ed. text is not in the repository, 2026-12-03). The app keeps the computed R_h of the steel section (engine/constructibility.js `rhOf`, SBDSections.hybrid, 6.10.1.10.1; since RHYB 2026-12-03 with the article's f_n) in GS14 Eq. 6.10.3.2.1-1, in F_nc of Eq. 6.10.3.2.1-2, in the F_crw cap of Eq. 6.10.3.2.1-3 and in GS15 Eq. 6.10.3.2.2-1, and since OHRH (2026-12-03) in the Deck overhang checks OH1–OH5. If the article allows 1.0 there, R_h < 1 is conservative and those checks would change.
+- None beyond the known limit below.
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 
@@ -12,10 +12,8 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 
 **Calculation questions (Q)**
 - Known limit (engineer 2026-12-03: build when a project needs it): noncomposite girder in reverse curvature, LTB of both flanges (6.10.8.2.3 / A6.3.3) not built (C-26 / O13).
-- Rating options: MBV-1 (no lane load at ADTT ≤ 500) and LPR 1, 2, 5, 6, 8; MBV open 1, 3, 5–8.
-- Diaphragms and cross-frames: diaphragm fatigue (GD9).
 
-**Decided 2026-12-03 (engineer):** the other audit questions were accepted as built or built (fixlog SBAPPR4, which lists them; the tensile portion #1368 kept as built at the engineer's request to use judgement). Also: MassDOT mountable sidewalk takes the two live-load cases (GD16, fixlog MCURB); MassDOT "two adjacent beams" negative share set to 0 (GD14, fixlog GD14); accepted as built (fixlog SBAPPR5): RCURB m on LL+IM only, GD15, GD17, GD20, the skew f_ℓ items #1642 (2), (3), (5)–(9), N3, N4 (2) and (4), BEFF (1), (2), (4), SBALLOW2, LGA mapping D1–D9 (#1643, also SBAPPR4).
+**Decided 2026-12-03 (engineer):** construction R_h keeps the computed value (6.10.1.10.1) at deck placement (fixlog SBDEC6); diaphragm fatigue (GD9) a note in the tool, not checked (SBDEC6); the rating options MBV-1, LPR 1, 2, 5, 6, 8 and MBV 1, 3, 5–8 stay options the user sets, with the current defaults (SBDEC6). The other audit questions were accepted as built or built (fixlog SBAPPR4, which lists them; the tensile portion #1368 kept as built at the engineer's request to use judgement). Also: MassDOT mountable sidewalk takes the two live-load cases (GD16, fixlog MCURB); MassDOT "two adjacent beams" negative share set to 0 (GD14, fixlog GD14); accepted as built (fixlog SBAPPR5): RCURB m on LL+IM only, GD15, GD17, GD20, the skew f_ℓ items #1642 (2), (3), (5)–(9), N3, N4 (2) and (4), BEFF (1), (2), (4), SBALLOW2, LGA mapping D1–D9 (#1643, also SBAPPR4).
 
 **Decided 2026-12-02 (engineer):** every sign-off of the audit (no result change) approved as a group, listed in fixlog/steel-bridge.md SBAPPR3; LLDF section stays at mid-span (C-10 closed); CP2 at stiffener / connection-plate weld toes stays with the Fatigue tab's Cp-stiff detail, the Shear tab notes it (C-30 closed).
 
