@@ -2260,7 +2260,7 @@ Engineer (2026-12-03): pending/lldf.md items. LLTW: the decision GD14 (steel cha
 - **How verified:** check-syntax; tests/smoke/lldf-soffit-two.mjs (new, 12 checks; on origin/main the LLTW checks fail with B2 −0.125, as expected); the other lldf smokes; engine tests of the affected files.
 - **Other copies:** apps/steel-bridge/engine/loads.js `two` (already GD14) and apps/ps-bridge/engine/bridge-dl.js (verbatim copy of the steel app's dead loads). **Open items:** sending g_II to the Steel and PS apps (pending/lldf.md).
 
-## 2026-12-03 — PR: (LLDEF) — live-load deflection distribution factor g_Δ (2.5.2.6.2), shown on the sheet and worked in the report   [new displayed factor; no existing result changes]
+## 2026-12-03 — PR #1842: claude/lldf-defl-df (LLDEF) — live-load deflection distribution factor g_Δ (2.5.2.6.2), shown on the sheet and worked in the report   [new displayed factor; no existing result changes]
 Engineer (2026-12-03): add a live load distribution factor for deflection, lanes over beams; impact (IM) is not part of the distribution factor.
 
 **LLDEF — g_Δ = m N_L / N_b**
