@@ -41,7 +41,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 
 **Larger work (offered; engineer 2026-12-03: none requested now except "both LL deflection cases shown", being built)**
 - Auto design parity on the 15 pending projects (C-25, F-14).
-- Ports from the old app: framing checks X1–X4 and owner skew warnings (F-4); flange-stress plots (F-2); jacking / seismic reaction columns (F-3, needs a §4 callout and the load basis); both LL deflection cases shown (deflection tab decision 2).
+- Ports from the old app: framing checks X1–X4 and owner skew warnings (F-4); flange-stress plots (F-2); jacking / seismic reaction columns (F-3, needs a §4 callout and the load basis).
 - Auto design: diaphragm shapes (F-5); per-bay stiffener design (F-6); steel grade as a design variable (needs prices per grade, GD66 (e)).
 - MassDOT exterior sidewalk beam Case I / II (3.5.3.11; DF6 warning today, GD63 (c)).
 - Paper-space DXF layouts (F-12; needs an R2000+ writer in shared/dxf.js): still wanted?

@@ -33,7 +33,7 @@
   function model(R) {
     if (!R || (R.errors && R.errors.length)) return null;
     const c = R.camber, comps = COMP.filter(([k]) => k !== 'ut' || c.ut).map(([k, name]) => ({ k, name, y: c[k] }));
-    const ll = (R.lld || []).map(q => ({ k: q.k, L: q.L, x: q.x, gD: q.gD, perLane: q.perLane, case: q.case, d: q.d, lim: q.lim, ratio: q.ratio, pref: q.pref, limP: q.limP, dc: q.d / q.lim, status: q.status, ok: q.ok, own: q.own }));
+    const ll = (R.lld || []).map(q => ({ k: q.k, L: q.L, x: q.x, gD: q.gD, perLane: q.perLane, case: q.case, d: q.d, lim: q.lim, ratio: q.ratio, pref: q.pref, limP: q.limP, dc: q.d / q.lim, status: q.status, ok: q.ok, both: q.both || null, own: q.own }));
     const at = SH().at, node = x => { const i = c.x.findIndex(v => Math.abs(v - x) < 1e-6); return i; };
     const pts = SH().tenths(R.sup).map(t => { const v = {}; comps.forEach(o => { v[o.k] = at(c.x, o.y, t.x); }); v.total = at(c.x, c.total, t.x); return { k: t.k, q: t.q, x: t.x, node: node(t.x), v }; });
     const max = R.spans.map((L, k) => { const a = R.supIdx[k], b = R.supIdx[k + 1]; let i = a; for (let j = a; j <= b; j++) if (c.total[j] > c.total[i]) i = j; return { k, i, x: c.x[i], total: c.total[i] }; });
@@ -66,6 +66,17 @@
       ${R.bEI ? `<p class="note" id="df-bridge-ei"><b>Stiffness: the bridge's, shared equally (2.5.2.6.2).</b> With all design lanes loaded and all girders deflecting equally, the deflection is worked on the sum of the girders' stiffness divided by the number of girders: at every station I<sub>avg</sub>(x) = Σ I<sub>n,j</sub>(x) / N<sub>b</sub> over the ${R.bEI.nb} cross-section girder lines (${R.bEI.types.map(t => `${esc(t.label)} on ${t.lines.map(k => 'G' + (k + 1)).join(', ')}`).join('; ')}), not this girder's own I<sub>n</sub>${R.bEI.same ? ' (every line has the same plates here, so I<sub>avg</sub> = I<sub>n</sub>)' : ''}. Every straight girder line therefore has the same live load deflection. Δ per lane is one lane on a girder of I<sub>avg</sub>; by span: ${Mo.ll.map(q => `span ${q.k + 1} ${wk('an.defl.EI' + (q.k + 1), 'EI<sub>avg</sub> §')}`).join(', ')}.</p>` : ''}
       <p class="note"><b>Distribution factor for deflection g<sub>Δ</sub>:</b> all design lanes loaded and all girders deflecting equally (2.5.2.6.2), multiple presence included; ${esc(DF.src)}; ${dfWhere}. By span: ${Mo.ll.map(q => `span ${q.k + 1} ${f(q.gD, 3)}`).join(', ')}.</p>
       <ul class="note" style="margin:6px 0 0 18px;padding:0">${work}</ul>`, 'df-ll');
+  }
+
+  /* SBDL2 (2026-12-03, engineer: show both LL deflection cases): the two loading cases of 3.6.1.3.2 per span, each at its own largest
+     station (engine R.lld[].both, worked in steps an.defl.tr<k> and an.defl.ln<k>), the governing one marked; display only */
+  function bothHtml(Mo) {
+    if (!Mo.ll.some(q => q.both)) return '';
+    const cell = (q, c, id) => { const z = q.both[c]; if (!z) return '<td>—</td><td>—</td>'; const g = q.both.gov === c;
+      return `<td>${f(z.x, 2)}</td><td${g ? ' style="font-weight:600"' : ''}>${f(z.d, 3)} ${wk(id + (q.k + 1))}${g ? ' ◀ governs' : ''}</td>`; };
+    return card('Live load deflection, both loading cases (AASHTO LRFD 10th Ed. Art. 3.6.1.3.2)', `<div class="tscroll"><table class="tbl"><thead><tr><th>Span</th><th>g<sub>Δ</sub></th><th>(a) x (ft)</th><th>(a) Truck with IM alone, Δ (in)</th><th>(b) x (ft)</th><th>(b) 25 % truck with IM + lane, Δ (in)</th><th>Δ<sub>LL</sub> = larger (in)</th></tr></thead><tbody>${
+      Mo.ll.filter(q => q.both).map(q => `<tr><td>${q.k + 1}</td><td>${f(q.gD, 3)}</td>${cell(q, 'T', 'an.defl.tr')}${cell(q, 'L', 'an.defl.ln')}<td><b>${f(q.d, 3)}</b> ${wk('an.defl.LL' + (q.k + 1))}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note"><b>Both loading cases (3.6.1.3.2):</b> (a) the design truck with IM alone; (b) 25 % of the design truck with IM plus the design lane load (no IM on the lane). Each is × g<sub>Δ</sub> at its own largest station of the span (the 1/20 points); the larger is Δ<sub>LL</sub>, checked above, and is marked "governs". Worked in the steps below (§).</p>`, 'df-both');
   }
 
   /* ---------- dead-load deflections and camber ---------- */
@@ -198,7 +209,7 @@
       const R = S.R, Mo = model(R);
       if (R.warnings && R.warnings.length) h += `<div class="alert">${R.warnings.map(esc).join('<br>')}</div>`;
       if (!own && ['DC1wet', 'DC2', 'DW'].some(k => R.loads.src[k] === 'manual')) h += `<div class="alert">Dead loads entered on the Loads tab for plate girder ${pgName(P, pg)} (Override calculated value) apply to every girder line that takes its plates, this one too.</div>`;
-      h += allHtml(P, S.all, j) + llHtml(R, Mo, P, gi, j) + dlHtml(R, Mo, j != null ? lineName(P, j) : null) + notesHtml(R, P) + stepsHtml(R);
+      h += allHtml(P, S.all, j) + llHtml(R, Mo, P, gi, j) + bothHtml(Mo) + dlHtml(R, Mo, j != null ? lineName(P, j) : null) + notesHtml(R, P) + stepsHtml(R);
     }
     el.innerHTML = h;
     ST().wire(el, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });
