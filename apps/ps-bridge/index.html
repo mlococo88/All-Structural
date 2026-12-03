@@ -67,6 +67,7 @@
     'engine/holddown.js',    // PR 2d-3: the optional hold-down check for AASHTO / RIDOT (PS-10), an engine addition after computeAll (§4)
     'engine/strmin.js',      // INCL-1 (2026-12-01): the Analysis table's Strength I minimum (M_u −, V_u −) with γ_p min where it governs (Table 3.4.1-2; §4, no check reads it)
     'engine/pierblock.js',   // PS-34: the pier compression block against the family's thickness (NEXT stems, box bottom slab, slabs; a warning only)
+    'engine/piercrack.js',   // PCR: crack control of the deck bars over the pier (5.6.7, Service I; checks only with a bar spacing entered)
     'engine/demands.js',     // batch D1 (2026-11-15): the demand source of each girder type (this app / custom table; NOMCT 2026-11-25: saved imported demands converted or kept read only)
     'engine/design.js',      // PR 2b: the one girder design and its engine inputs (base + the bridge values, PBD.applyBridge)
     'engine/bridge.js',      // PR 3a-1: the girder types on the girder lines of each span (PS-8)

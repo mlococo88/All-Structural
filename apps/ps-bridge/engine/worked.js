@@ -159,7 +159,8 @@
 
   /* PS-35 (engine/lldf-fg.js): the type (f) / (g) distribution factors of a box beam or a voided slab, worked (the values are R.df's) */
   function fgSteps(add, inp, R) {
-    const df = R.df, f = df.fg, jw = f.jw, L = f.L, b = f.b, T = A10 + 'Table 4.6.2.2.';
+    // NL1-FG: the steps g_M / g_V show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
+    const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df, f = df.fg, jw = f.jw, L = f.L, b = f.b, T = A10 + 'Table 4.6.2.2.';
     const tyN = f.type === 'f' ? 'type (f): precast boxes with shear keys and a cast-in-place overlay' : 'type (g): precast boxes with shear keys, integral concrete deck';
     add({ id: 'fgI', label: `Moment of inertia, ${f.ts > 0 ? 'the composite section (traffic on the topping)' : 'the girder (no topping)'}`, sym: 'I', value: f.I, unit: 'in^{4}', d: 0, ref: A10 + '4.6.2.2.1',
       note: f.ts > 0 ? `Cross-section ${tyN}; the composite I_c, worked on the Section properties tab (§sec.Ic).` : `Cross-section ${tyN}; the gross girder I (Section properties tab).` });
@@ -349,9 +350,31 @@
     }
     // NL1 (2026-12-01, §4; engine/rigid.js oneLane): one design lane (N_L = 1): the one-lane factors only; no df.nl1: nothing (as before)
     if (df.nl1) {
-      const q = df.nl1, ref = A10 + (df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1 (one design lane: lever rule), C4.6.2.2.2d' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (one design lane loaded)');
+      const q = df.nl1, ref = A10 + (df.fg ? (df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1, (f)/(g), one design lane loaded' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, (f)/(g), one design lane loaded') : df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1 (one design lane: lever rule), C4.6.2.2.2d' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (one design lane loaded)');
       const why = `${q.ridot ? 'RIDOT BDM 3.4.1.1.1: this case\'s roadway gives N_L = 1' : `roadway w = Σ S + d_e,L + d_e,R = ${n(q.w, 2)} ft < 20 ft: N_L = INT(w/12) = 1 (Art. 3.6.1.1.1)`}; a second lane cannot be loaded, so the two-or-more-lanes terms do not govern. Before (the rule of step g_M / g_V): g_M = ${n(q.pre.dfmRaw, 4)}, g_V = ${n(q.pre.dfvRaw, 4)}.`;
-      if (df.ext) {
+      // NL1-FG (2026-12-03, §4): a box beam / deck slab (types f / g, engine/lldf-fg.js) and a NEXT F per stem (engine/lldf-next.js)
+      if (df.fg) {
+        const f = df.fg, o = f.one;
+        if (df.ext) {
+          add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'e_{M1}\\,g_{M1}', sub: `${n(f.eM1, 4)}(${n(f.m1, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref, note: why }, f.eM1 * f.m1);
+          if (f.IJout) add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1; I or J outside Table 4.6.2.2.3a-1: the larger of the shear equation and the moment factor)', sym: 'g_{V}', eq: '\\max(e_{V1}\\,g_{V1},\\ g_{M})', sub: `\\max(${n(f.eV1, 4)}(${n(f.v1, 4)}),\\ ${n(o.gM, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref: ref + '; 4.6.2.2.3a' }, Math.max(f.eV1 * f.v1, o.gM));
+          else add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'e_{V1}\\,g_{V1}', sub: `${n(f.eV1, 4)}(${n(f.v1, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref }, f.eV1 * f.v1);
+        } else {
+          add({ id: 'nl1.gM', label: 'Interior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'g_{M1}', sub: n(f.m1, 4), value: df.dfmRaw, unit: '', d: 4, ref, note: why }, f.m1);
+          if (f.IJout) add({ id: 'nl1.gV', label: 'Interior shear DF before skew, one design lane (N_L = 1; I or J outside Table 4.6.2.2.3a-1: the larger of the shear equation and the moment factor)', sym: 'g_{V}', eq: '\\max(g_{V1},\\ g_{M})', sub: `\\max(${n(f.v1, 4)},\\ ${n(o.gM, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref: ref + '; 4.6.2.2.3a' }, Math.max(f.v1, o.gM));
+          else add({ id: 'nl1.gV', label: 'Interior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'g_{V1}', sub: n(f.v1, 4), value: df.dfvRaw, unit: '', d: 4, ref }, f.v1);
+        }
+      } else if (df.nx && df.nx.one) {
+        const x = df.nx, o = x.one, refN = A10 + (df.ext ? 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (interior stem), 4.6.2.2.2d-1, 4.6.2.2.3b-1 (exterior stem: lever rule), C4.6.2.2.2d; one design lane loaded' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (one design lane loaded)');
+        if (df.ext) {
+          add({ id: 'nl1.ge', label: 'Exterior stem DF, one design lane (N_L = 1)', sym: 'g_{ext,1}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(x.lever, 4)}, ${n(x.rigid1, 4)})`, value: o.e1, unit: 'lanes/stem', d: 4, ref: refN, note: `R_1: the rigid section over the 2 N_b stems with one lane (m = 1.2). ${why}` }, Math.max(x.lever, x.rigid1));
+          add({ id: 'nl1.gM', label: 'Exterior NEXT beam: moment DF before skew, one design lane (exterior stem + interior stem)', sym: 'g_{M}', eq: 'g_{ext,1} + g_{M1,st}', sub: `${n(o.e1, 4)} + ${n(x.m1, 4)}`, value: df.dfmRaw, unit: 'lanes', d: 4, ref: refN }, o.e1 + x.m1);
+          add({ id: 'nl1.gV', label: 'Exterior NEXT beam: shear DF before skew, one design lane (exterior stem + interior stem)', sym: 'g_{V}', eq: 'g_{ext,1} + g_{V1,st}', sub: `${n(o.e1, 4)} + ${n(x.v1, 4)}`, value: df.dfvRaw, unit: 'lanes', d: 4, ref: refN }, o.e1 + x.v1);
+        } else {
+          add({ id: 'nl1.gM', label: 'Interior NEXT beam: moment DF before skew, one design lane (two interior stems)', sym: 'g_{M}', eq: '2\\,g_{M1,st}', sub: `2(${n(x.m1, 4)})`, value: df.dfmRaw, unit: 'lanes', d: 4, ref: refN, note: why }, 2 * x.m1);
+          add({ id: 'nl1.gV', label: 'Interior NEXT beam: shear DF before skew, one design lane (two interior stems)', sym: 'g_{V}', eq: '2\\,g_{V1,st}', sub: `2(${n(x.v1, 4)})`, value: df.dfvRaw, unit: 'lanes', d: 4, ref: refN }, 2 * x.v1);
+        }
+      } else if (df.ext) {
         add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref, note: `R_1: the rigid section with one lane (m = 1.2). ${why}` }, Math.max(df.lever, df.rigid1));
         add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref }, Math.max(df.lever, df.rigid1));
       } else {
