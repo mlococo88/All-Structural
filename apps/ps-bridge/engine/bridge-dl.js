@@ -278,7 +278,7 @@
         else { nn(b.bw, `xs.dl.bar${s}.bw`, `${side} barrier width`); nn(b.w, `xs.dl.bar${s}.w`, `${side} barrier weight`); } }
       on0(b.face, `xs.dl.bar${s}.face`, `${side} edge to traffic face`);
       nn(w.w, `xs.dl.sw${s}.w`, `${side} sidewalk width`); if (+w.w > 0) nn(w.t, `xs.dl.sw${s}.t`, `${side} sidewalk thickness`);
-      if (!blank(w.fence) || !blank(w.fenceX)) {   // PR 9: a railing or fence on the sidewalk (xsIn)
+      if (+w.w > 0 && (!blank(w.fence) || !blank(w.fenceX))) {   // PR 9: a railing or fence on the sidewalk (xsIn); FNC0: only with a sidewalk
         on0(w.fence, `xs.dl.sw${s}.fence`, `${side} sidewalk railing or fence weight`);
         if (!(isNum(w.fenceX) && w.fenceX > 0 && w.fenceX <= (+w.w > 0 ? +w.w : 0) + 1e-9)) e(`xs.dl.sw${s}.fenceX`, `${side} sidewalk railing or fence: its position from the deck edge must be on the sidewalk (0 < x ≤ ${+w.w > 0 ? w.w + ' ft' : 'the sidewalk width; no sidewalk is entered'}).`); } });
     if (q.med) { nn(q.med.w, 'xs.dl.med.w', 'Raised median width'); if (+q.med.w > 0) nn(q.med.t, 'xs.dl.med.t', 'Median thickness'); }   // PR 9
@@ -340,7 +340,11 @@
   const steelCat = c => (c === 'UTN' ? 'UT' : c);
   const edgesOf = q => { const o = {}; ['L', 'R'].forEach(s => { const b = q['bar' + s] || {}, G = geoOf(b), g = G && G.ok ? G : null;   // BARG: the computed width and weight
     o[s] = { type: b.type === 'curb' ? 'curb' : 'barrier', bw: g ? g.bDeck : b.bw, bwt: g ? g.w : b.w, cw: b.cw, ch: b.ch, rw: b.rw, rp: b.rp, rf: b.rf, face: b.face }; }); return o; };
-  const xsInOf = (q, sw) => ({ dl: { wcA: q.wcA, swL: sw('L'), swR: sw('R'), fenceL: (q.swL || {}).fence, fenceXL: (q.swL || {}).fenceX, fenceR: (q.swR || {}).fence, fenceXR: (q.swR || {}).fenceX,
+  /* FNC0 (2026-12-03, engineer: "Getting this error but I dont have a sidewalk"): a railing or fence on a sidewalk is read only where that
+     sidewalk is entered (width > 0), as the Cross-section tab shows its inputs and the figures draw it; with no sidewalk its stored values
+     are kept but not used (before: an input error that could not be cleared, its inputs hidden) */
+  const onSw = (q, s, k) => { const w = q['sw' + s] || {}; return +w.w > 0 ? w[k] : undefined; };
+  const xsInOf = (q, sw) => ({ dl: { wcA: q.wcA, swL: sw('L'), swR: sw('R'), fenceL: onSw(q, 'L', 'fence'), fenceXL: onSw(q, 'L', 'fenceX'), fenceR: onSw(q, 'R', 'fence'), fenceXR: onSw(q, 'R', 'fenceX'),
     wsMode: q.wsMode, wsThk: q.wsThk, wsGam: q.wsGam }, ovl: Array.isArray(q.ovl) ? q.ovl : [] });
   /* edgeFace(P, s): the deck edge's traffic face from that edge (ft; the steel app's edgeIn: the barrier width; a curb lower than 12 in is
      mountable, the railing face; else the curb face or the railing face if farther in; an entered edge to traffic face governs), with how

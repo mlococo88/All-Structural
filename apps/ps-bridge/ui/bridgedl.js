@@ -82,7 +82,9 @@
       if (F && (b.type === 'curb' || b.face != null && b.face !== '' && !(typeof b.face === 'number' && isNaN(b.face)))) h += `<p class="note">${side} traffic face ${fx(F.f, 3)} ft from the deck edge (${esc(F.by)}).</p>`; });
     // PR 9: sidewalks and median (the steel app's "Sidewalks and median"). PL-A (2026-11-23): + the pedestrian live load (3.6.1.6)
     ['L', 'R'].forEach(s => { const side = s === 'L' ? 'Left' : 'Right', k = `xs.dl.sw${s}.`, on2 = +((q['sw' + s] || {}).w) > 0, x = sdh(`${side} sidewalk`);
-      h += sub(`${side} sidewalk`) + num(P, k + 'w', `${x}Width`, 'ft', 'Sidewalk slab from the deck edge (DC2, deck concrete for loads); 0 = none') + (on2 ? num(P, k + 't', `${x}Thickness`, 'in', '') + opt(P, k + 'fence', `${x}Railing / fence`, 'klf', 'none') + opt(P, k + 'fenceX', `${x}Fence from deck edge`, 'ft', 'none') : ''); });
+      h += sub(`${side} sidewalk`) + num(P, k + 'w', `${x}Width`, 'ft', 'Sidewalk slab from the deck edge (DC2, deck concrete for loads); 0 = none') + (on2 ? num(P, k + 't', `${x}Thickness`, 'in', '') + opt(P, k + 'fence', `${x}Railing / fence`, 'klf', 'none') + opt(P, k + 'fenceX', `${x}Fence from deck edge`, 'ft', 'none') : '');
+      const sq = q['sw' + s] || {}, kept = v => v != null && v !== '' && !(typeof v === 'number' && isNaN(v));
+      if (!on2 && (kept(sq.fence) || kept(sq.fenceX))) h += `<p class="note">No ${side.toLowerCase()} sidewalk: the railing / fence entered for it earlier is kept in the project but not used (no load, not drawn); enter a sidewalk width to use it again.</p>`; });   // FNC0
     h += sub('Pedestrian load and median');
     h += opt(P, 'xs.dl.ped', 'Pedestrian live load PL', 'psf', '0 = none; 75 (3.6.1.6)', 'AASHTO LRFD 10th Ed. 3.6.1.6: 75 psf on sidewalks wider than 2.0 ft, with the vehicular live load. On the walkable width (sidewalk − the deck edge\'s barrier or curb), distributed to the girder lines by the distribution method (the Steel Bridge app). Blank or 0: none.');
     { const sws = ['L', 'R'].filter(s => +((q['sw' + s] || {}).w) > 0), pq = DL().pl(P), pedOn = +q.ped > 0;   // PL-A: what the pedestrian load does here
