@@ -1620,12 +1620,36 @@ function renderMdSw(p,R){
     +R.mdsw.caseII.map(r=>`${escHtml(r.label)}: R = 1/${p.Nb} + (${f2(r.xi)})(${f2(r.e)})/${f2(R.geo.sumX2)} = ${f3(r.R)}, g<sub>II</sub> = 1.20 × ${f3(r.R)} = <b>${f3(r.g)}</b>`).join("; ")+".");
   el.innerHTML=parts.join("<br>");
 }
+/* LLDEF (2026-12-03, engineer's request): the live-load deflection distribution factor, AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (straight
+   girder systems: all design lanes loaded, all supporting components deflect equally; the multiple presence factor of 3.6.1.1.2
+   applies). g_D = m N_L / N_b, the same for every girder. N_L as the sheet's (3.6.1.1.1); with the RIDOT two-case basis the larger
+   N_L of the two cases (all design lanes). Not for a slab (per 1-ft strip). No IM (it goes on the deflection load, 3.6.1.3.2), no
+   pedestrian load, no skew factor. Display only: not in g_M / g_V, not in the hand-off (no saved-data change). */
+function deflDF(p,R){
+  if(!R||!R.geo||p.type==="slab"||!(p.Nb>0)) return null;
+  const g1=R.ridot&&R.ridot.geo1, NL=Math.max(R.geo.NL,g1?g1.NL:0), m=multiplePresence(NL);
+  return {NL,m,Nb:p.Nb,g:m*NL/p.Nb,ridot:!!(g1&&g1.NL>R.geo.NL)};
+}
+function renderDefl(p,R){
+  let el=$("deflDF"); const tb=$("summaryTable");
+  if(!el&&tb){ el=document.createElement("div"); el.id="deflDF"; el.className="lx-note"; tb.parentNode.insertBefore(el,tb.nextSibling); }
+  if(!el) return;
+  const d=R.defl;
+  if(!d){ el.innerHTML=""; el.style.display="none"; return; }
+  el.style.display="";
+  el.innerHTML=`<b>Live-load deflection, g<sub>Δ</sub></b> (AASHTO LRFD 10th Ed. Art. 2.5.2.6.2: all design lanes loaded, all girders deflect equally; m from Table 3.6.1.1.2-1): `
+    +`g<sub>Δ</sub> = m N<sub>L</sub> / N<sub>b</sub> = ${f2(d.m)} × ${d.NL} / ${d.Nb} = <b>${f3(d.g)}</b> lanes per girder, the same for every girder`
+    +`${d.ridot?` (N<sub>L</sub> = ${d.NL} from RIDOT case 1, the lanes over the whole roadway)`:""}. `
+    +`Use it with the deflection live load of Art. 3.6.1.3.2 (the design truck alone, or 25% of the truck with the lane load), IM on the truck; IM is not part of g<sub>Δ</sub>. `
+    +`No pedestrian load and no skew factor. The AASHTO rule for every owner. Shown only: not in g<sub>M</sub> / g<sub>V</sub> and not sent to the design apps.`;
+}
 function run(){
   try{ kgSync(); kgShow(); }catch(e){}   // LLKG: the calculated K_g basis writes A, I, d, e_g, n before the inputs are read
   const p=readInputs();
   const inErr=inputErrors(p);
   if(inErr.length){ window.lldfLast=null; showInputErrors(inErr); if(window.lldfReportRefresh) window.lldfReportRefresh(); return; }   // LLRP: no results for the Report tab
   const R=computeBridge(p);
+  R.defl=deflDF(p,R);   // LLDEF (2026-12-03): display only
   window.lldfLast={p,R};   // LLRP: the Report tab reads the results shown on the sheet (display only)
   const {geo,Kg,skew,members,warnings}=R;
   selectedMember=Math.max(0,Math.min(selectedMember,p.Nb-1));
@@ -1635,6 +1659,7 @@ function run(){
   renderMembers(p,R);
   renderRidotCases(p,R);   // LLOW (2026-12-01)
   renderMdSw(p,R);   // LLMD (2026-12-01)
+  renderDefl(p,R);   // LLDEF (2026-12-03)
   if(typeof window.lldfLinks==="function") window.lldfLinks(p,R);   // D11: "Worked in" links (display only)
   populateMemberSelect(p);
   $("calcRef").textContent=`Girder ${md.label} · ${md.type==="ext"?"exterior":"interior"}`;
@@ -3800,6 +3825,7 @@ function model(){
       var bm=ms.reduce(function(a,b){ return b.gM>a.gM?b:a; }), bv=ms.reduce(function(a,b){ return b.gV>a.gV?b:a; }), nm=t==="int"?"Interior girders":"Exterior girders";
       gl.push([nm+", moment: g_M (governs at "+bm.label+")",N(bm.gM,3)+strip,"B"+(bm.j+1)+"/gM"]);
       gl.push([nm+", shear: g_V (governs at "+bv.label+")",N(bv.gV,3)+strip,"B"+(bv.j+1)+"/"+(slab?"gM":"gV")]); });
+    if(R.defl) gl.push(["Live-load deflection, every girder: g_Δ (Art. 2.5.2.6.2)",N(R.defl.g,3),"dfl/gD"]);   // LLDEF (2026-12-03)
     items.push({type:"kv",rows:gl});
     if(p.spans.length>1) items.push({type:"note",text:"Design region: "+plain(p.Ldesc)+", L = "+N(p.L,2)+" ft ([[geo/L]]). The report is for the region selected on the sheet."});
     var subs2=[{title:"Distribution factors by member",items:items}];
@@ -3813,6 +3839,13 @@ function model(){
       subs2.push({title:"MassDOT 3.5.3.11 Case II, sidewalk beams (Strength II)",items:[one("md2",w2.steps,"Case II: one truck 2 ft from the barrier face as if the sidewalk were not there","MassDOT LRFD Bridge Manual Part I §3.5.3.11"),
         {type:"note",text:"Case II is a Strength II check: one design truck, no lane load, no dynamic load allowance (IM), no pedestrian load, the pile cap with m = 1.20. g_II is shown here only: it is not in the design factors g_M and g_V of the table above (Strength I) and is not sent to the design apps. Check the sidewalk beams for Strength II with g_II separately."},
         {type:"note",text:"On the sheet: [[tab:summary|2.0 summary]] (the Case I / Case II note under the table)."}]}); }
+    /* LLDEF (2026-12-03, engineer's request): the live-load deflection distribution factor, worked (display; no result changes). */
+    if(R.defl){ var dD=R.defl, w3=SharedSteps.work("dfl");
+      w3.add({id:"NL",label:"Number of design lanes, all loaded"+(dD.ridot?" (RIDOT case 1, the lanes over the whole roadway)":""),sym:"N_{L}",eq:"",sub:"",value:dD.NL,unit:"",d:0,ref:ED+" Art. 3.6.1.1.1, 2.5.2.6.2",note:dD.ridot?"":"As worked in the cross-section geometry (§3)."});
+      w3.add({id:"m",label:"Multiple presence factor for "+dD.NL+" loaded lane"+(dD.NL>1?"s":""),sym:"m",eq:"",sub:"",value:dD.m,unit:"",d:2,ref:ED+" Table 3.6.1.1.2-1"});
+      w3.add({id:"gD",label:"Live-load deflection distribution factor: all design lanes loaded, all girders deflect equally",sym:"g_{\\Delta}",eq:"\\frac{m N_{L}}{N_{b}}",sub:"\\frac{"+N(dD.m,2)+"("+dD.NL+")}{"+dD.Nb+"}",value:dD.g,unit:"",d:4,ref:ED+" Art. 2.5.2.6.2"});
+      subs2.push({title:"Live-load deflection distribution factor (Art. 2.5.2.6.2)",items:[one("dfl",w3.steps,"g_Δ = m N_L / N_b, the same for every girder",ED+" Art. 2.5.2.6.2"),
+        {type:"note",text:"AASHTO LRFD Art. 2.5.2.6.2 (straight girder systems): all design lanes are loaded and all supporting components deflect equally, with the multiple presence factor of Art. 3.6.1.1.2. g_Δ goes on the deflection live load of Art. 3.6.1.3.2 (the design truck alone, or 25% of the truck with the lane load), with the dynamic load allowance IM on the truck; IM is not part of g_Δ. No pedestrian load and no skew factor. The AASHTO rule is used for every owner. g_Δ is shown here and on the [[tab:summary|sheet's 2.0 summary]] only: it is not in g_M or g_V and is not sent to the design apps."}]}); }
     secs.push({title:"Summary of distribution factors",subs:subs2});
   }
   /* ---------- 3. Geometry, stiffness, skew ---------- */
