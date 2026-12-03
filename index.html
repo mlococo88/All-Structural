@@ -549,262 +549,8 @@ function computeEquivMCTSection(sec, zDef) {
 // AREMA LOAD RATING REPORT GENERATOR
 // Opens a formatted engineering report in a new window for printing to PDF.
 // ═══════════════════════════════════════════════════════════════════════════
-// ─────────────────────────────────────────────────────────────────────────────
-// PS-Beam export — organizes MIDAS force results into the station-table contract
-// the prestressed-beam checking tool expects: per-station unfactored force
-// effects by load component (DC1/DC2/DW) + LL+IM envelope (pos/neg, both M & V).
-// PS-Beam owns the LRFD load factors & combinations; we supply demands only.
-// ─────────────────────────────────────────────────────────────────────────────
-function buildPSBeamExport({cfg, origRows, nodePositions, isGFS, gfsMember, gfsMembers,
-                            dcLC, llPosLC, llNegLC, span,
-                            excludeSelfweight=true}) {
-  // Max-abs accessor for a (load case, node) pair — mirrors the rating nvA
-  const nv = (load, node) => {
-    if (!load) return null;
-    const m = (origRows||[]).filter(r=>r.load===load && r.node===node);
-    if (!m.length) return null;
-    return {
-      M: m.reduce((b,r)=>Math.abs(r.momentY||0)>Math.abs(b)?(r.momentY||0):b, 0),
-      V: m.reduce((b,r)=>Math.abs(r.shearZ||0) >Math.abs(b)?(r.shearZ||0):b, 0),
-    };
-  };
-  // Collapse the DC load cases of a given type into a per-node {M,V} sum
-  const deadLoads = (cfg.deadLoads||[]);
-  const allLoadNames0 = [...new Set((origRows||[]).map(r=>r.load).filter(Boolean))];
-  // Normalize a label for tolerant matching: fix common UTF-8 mojibake (em-dash →
-  // "â€"", middot → "Â·"), strip non-alphanumerics, uppercase. So "DC1 â€" Non-composite DL",
-  // "DC1 - Non-composite", and "DC1" all reduce to a comparable core.
-  const normLabel = s => (s||'')
-    .replace(/â€"|â€"|Â·|â€¢/g,' ')      // de-mojibake common sequences
-    .replace(/[^A-Za-z0-9]+/g,'')          // strip punctuation/spaces
-    .toUpperCase();
-  // Find the data label that represents a given component combo (DC1/DC2/DW).
-  // Prefers an exact clean name, else a row whose normalized label STARTS with the tag.
-  const findComboLabel = (tag) => {
-    const T = tag.toUpperCase();
-    const exact = allLoadNames0.find(l=>l.toUpperCase()===T);
-    if (exact) return exact;
-    // normalized "DC1NONCOMPOSITEDL".startsWith("DC1")
-    const pref = allLoadNames0.find(l=>normLabel(l).startsWith(T) && !/MAX|MIN|ALL/.test(normLabel(l)));
-    return pref || null;
-  };
-  // Per-node {M,V} from a single combination label.
-  // SIGNED: keeps the actual signed value of the largest-magnitude row at the node.
-  // Dead load shear/moment are determinate signed quantities (negative on one side of
-  // each span, positive on the other) — NOT magnitudes. Reporting |V| would break
-  // PS-Beam's factored shear where DC and LL shears partially offset.
-  const comboAt = (label, node) => {
-    if(!label) return null;
-    const m=(origRows||[]).filter(r=>r.load===label && r.node===node);
-    if(!m.length) return null;
-    return {
-      M: m.reduce((b,r)=>Math.abs(r.momentY||0)>Math.abs(b)?(r.momentY||0):b,0),
-      V: m.reduce((b,r)=>Math.abs(r.shearZ||0) >Math.abs(b)?(r.shearZ||0):b,0),
-    };
-  };
-  const dcByType = (wantType) => {
-    const cases = deadLoads.filter(d=> (wantType==='DW' ? d.type==='DW' : d.type===wantType) && d.value>0)
-                           .map(d=>d.name);
-    // Selfweight is always DC1. PS-Beam computes the real concrete girder weight itself,
-    // so by default we EXCLUDE the steel beam selfweight here to prevent double-counting.
-    if (wantType==='DC1' && !excludeSelfweight) cases.unshift('Selfweight');
-    return cases;
-  };
-  const sumCases = (cases, node) => {
-    let M=0,V=0,any=false;
-    cases.forEach(lc=>{ const r=nv(lc,node); if(r){M+=r.M;V+=r.V;any=true;} });
-    return any?{M,V}:null;
-  };
-  const dc1Cases=dcByType('DC1'), dc2Cases=dcByType('DC2'), dwCases=dcByType('DW');
-  // Resolve each component to a combination label present in the data (the clean DC1/DC2/DW rows)
-  const dc1Label=findComboLabel('DC1'), dc2Label=findComboLabel('DC2'), dwLabel=findComboLabel('DW');
-  // Per-node component value: prefer the combination row, else sum the individual cases
-  const compAt = (label, cases, node) => comboAt(label,node) || sumCases(cases,node);
-
-  // Node list with positions, sorted by station
-  const nodes = Object.keys(nodePositions||{}).map(n=>+n)
-    .filter(n=>(origRows||[]).some(r=>r.node===n))
-    .sort((a,b)=>(nodePositions[a]??0)-(nodePositions[b]??0));
-
-  // ── Resolve the requested LL case to what's ACTUALLY in the rows ──
-  // Handles the GFS↔single-beam mismatch (AREMA-E80_GFS(all) vs AREMA-E80_Suspended Span(all))
-  // AND collects every suffix variant (max/min/all) so the envelope is complete.
-  // This is the fix for "LL envelope empty" — a raw exact match silently returned 0.
-  const stripSfx = s => s ? s.replace(/\s*\((max|min|all)\)\s*$/i,'').trim() : s;
-  const allLoadNames = [...new Set((origRows||[]).map(r=>r.load).filter(Boolean))];
-  const resolveLL = (requested) => {
-    if(!requested) return [];
-    if(allLoadNames.includes(requested)){
-      const base = stripSfx(requested);
-      return allLoadNames.filter(l=>stripSfx(l)===base);   // include sibling suffix variants
-    }
-    const prefix = requested.replace(/_.*/,'');             // vehicle prefix
-    const byPrefix = allLoadNames.filter(l=>l.startsWith(prefix+'_')||l===prefix);
-    if(byPrefix.length) return byPrefix;
-    const base = stripSfx(requested);
-    return allLoadNames.filter(l=>stripSfx(l)===base);
-  };
-  // ── Resolve the live load to the RAW HL-93 moving-load cases ──
-  // PS-Beam needs the unfactored LL envelope (truck/tandem (max)/(min)), NOT a
-  // load combination. A combo row (Strength I, Service III, etc.) is factored and
-  // already mixes DC+DW+LL — it must never be used as M_LL. So we:
-  //   1. reject any requested case that looks like a combination, and
-  //   2. always detect the moving-load cases directly from the data.
-  const isAremaCase = l => /E\d{2}|AREMA|COOPER/i.test(l);
-  const isComboRow = l => /STRENGTH|SERVICE|FATIGUE|\bSTR\b|\bSER\b|\bLRFD\b|COMB|LCB|CBS|\bDC\b|\bDW\b/i.test(l)
-                          && !/\((max|min|all)\)\s*$/i.test(l); // ...but keep MV envelope rows
-  const isMovingCase = l => {
-    const hasSuffix = /\((max|min|all)\)\s*$/i.test(l);         // MV envelope suffix
-    const matchesVeh = (cfg.selectedVehicles||[]).some(vn=>l.startsWith(vn));
-    const isDead = /^(selfweight|dc\d?|dw|dead)/i.test(l);
-    const isHL93 = /HL.?93|HS\d/i.test(l);
-    return (hasSuffix || matchesVeh) && !isDead && !isAremaCase(l) && (isHL93 || matchesVeh);
-  };
-
-  let llCasesResolved = [];
-  let llAutoDetected = false;
-  // If an explicit case was requested AND it's a genuine moving-load case (not a combo), use it.
-  const requestedRaw = resolveLL(llPosLC).filter(l=>!isAremaCase(l) && isMovingCase(l) && !isComboRow(l));
-  if (requestedRaw.length) {
-    llCasesResolved = requestedRaw;
-  } else {
-    // Otherwise detect the HL-93 moving-load cases directly from the pasted data.
-    const detected = allLoadNames.filter(l=>isMovingCase(l) && !isComboRow(l));
-    if (detected.length) {
-      const maxBranch = detected.filter(l=>/\(max\)/i.test(l));
-      llCasesResolved = maxBranch.length ? maxBranch : detected;
-      llAutoDetected = !!llPosLC;   // requested case wasn't usable → we auto-detected
-    }
-  }
-  // Live-load family — PS-Beam only checks HL-93. Flag anything that isn't HL-93.
-  const familyOf = s => { const u=(s||'').toUpperCase();
-    return /HL.?93|HS\d/.test(u) ? 'HL-93' : 'other'; };
-  const resFamily = llCasesResolved.length ? familyOf(llCasesResolved[0]) : null;
-  const llNotHL93 = !!(llCasesResolved.length && resFamily!=='HL-93');
-  // Build the full set of cases backing the envelope.
-  //  • HL-93: the design live load is the ENVELOPE of the design TRUCK **and** the design
-  //    TANDEM — the tandem governs on short spans — each in its (max) & (min) branch. So we
-  //    include ALL HL-93 moving-load cases present in the data, not just the one selected
-  //    vehicle. (Previously, selecting the HL-93 truck case only enveloped the truck's own
-  //    max/min siblings; the tandem, having a different base name, was silently dropped.)
-  //  • Any other vehicle (transit / rating): envelope only that vehicle's own (max)/(min)
-  //    siblings — never merge different rating vehicles into one envelope.
-  const llEnvCases = (() => {
-    const set = new Set(llCasesResolved);
-    if (resFamily === 'HL-93') {
-      allLoadNames.forEach(l=>{
-        if (isMovingCase(l) && !isComboRow(l) && !isAremaCase(l) && familyOf(l)==='HL-93') set.add(l);
-      });
-    } else {
-      llCasesResolved.forEach(lc=>{
-        const base = stripSfx(lc);
-        allLoadNames.forEach(l=>{ if(stripSfx(l)===base && !isAremaCase(l) && !isComboRow(l)) set.add(l); });
-      });
-    }
-    return [...set];
-  })();
-  // HL-93 envelope completeness: warn if the truck or the tandem branch is missing.
-  const hl93HasTruck  = llEnvCases.some(l=>/TRK|TRUCK/i.test(l));
-  const hl93HasTandem = llEnvCases.some(l=>/TDM|TANDEM/i.test(l));
-  // Signed LL envelope across all backing cases for one node
-  const llEnvAt = (node) => {
-    let Mmax=0,Mmin=0,Vabs=0;
-    llEnvCases.forEach(lc=>{
-      (origRows||[]).filter(r=>r.load===lc && r.node===node).forEach(r=>{
-        const M=r.momentY||0, V=Math.abs(r.shearZ||0);
-        if(M>Mmax)Mmax=M; if(M<Mmin)Mmin=M; if(V>Vabs)Vabs=V;
-      });
-    });
-    return {Mmax,Mmin,Vabs};
-  };
-
-  const stations = nodes.map(node=>{
-    const x = +(nodePositions[node]??0).toFixed(4);
-    const dc1=compAt(dc1Label,dc1Cases,node), dc2=compAt(dc2Label,dc2Cases,node), dw=compAt(dwLabel,dwCases,node);
-    const ll = llEnvAt(node);
-    return {
-      x, node,
-      M_DC1: dc1?+dc1.M.toFixed(2):0,  V_DC1: dc1?+dc1.V.toFixed(2):0,
-      M_DC2: dc2?+dc2.M.toFixed(2):0,  V_DC2: dc2?+dc2.V.toFixed(2):0,
-      M_DW:  dw ?+dw.M.toFixed(2) :0,  V_DW:  dw ?+dw.V.toFixed(2) :0,
-      M_LLpos: +ll.Mmax.toFixed(2),
-      M_LLneg: +ll.Mmin.toFixed(2),
-      V_LLpos: +ll.Vabs.toFixed(2),
-      V_LLneg: +(-ll.Vabs).toFixed(2),
-    };
-  });
-  const llHasData = stations.some(s=>Math.abs(s.M_LLpos)>1e-6||Math.abs(s.M_LLneg)>1e-6||Math.abs(s.V_LLpos)>1e-6);
-
-  const memberInfo = isGFS ? (gfsMembers||[]).find(m=>m.key===gfsMember) : null;
-
-  // ── Support locations in member-local coordinates (same origin as station x) ──
-  // Lets PS-Beam pick spans exactly instead of inferring from moment/shear spikes.
-  const supports = (() => {
-    const xs = new Set();
-    if (!isGFS) {
-      // Beam mode: supports at cumulative span boundaries
-      let cum = 0; xs.add(0);
-      (cfg.spans||[]).forEach(s=>{ cum += (+s||0); xs.add(+cum.toFixed(4)); });
-    } else if (memberInfo) {
-      try {
-        const geoS = generateGFSGeometry(cfg.gfs||{});
-        if (memberInfo.type === 'girder') {
-          const x0 = memberInfo.x0||0, x1 = memberInfo.x1||0;
-          xs.add(0); xs.add(+(x1-x0).toFixed(4));   // girder ends
-          // interior pier supports along this girder
-          (geoS.intSups||[]).forEach(s=>{ if(Math.abs(s.y-memberInfo.y)<1e-3 && s.x>x0+1e-3 && s.x<x1-1e-3) xs.add(+(s.x-x0).toFixed(4)); });
-        } else if (memberInfo.type === 'floorbeam') {
-          const yLo = Math.min(memberInfo.yA||0, memberInfo.yB||0);
-          const yHi = Math.max(memberInfo.yA||0, memberInfo.yB||0);
-          xs.add(0); xs.add(+(yHi-yLo).toFixed(4));  // floorbeam pins at the girders it spans
-        } else { // stringer
-          const st = geoS.stringers.find(s=>s.key===gfsMember);
-          if (st) { xs.add(0); xs.add(+((st.x1||0)-(st.x0||0)).toFixed(4));
-            (st.crossings||[]).forEach(c=>xs.add(+((c)-(st.x0||0)).toFixed(4))); } // floorbeam crossings = interior supports
-        }
-      } catch(e){}
-    }
-    return [...xs].filter(x=>x>=0).sort((a,b)=>a-b);
-  })();
-  // Spans = gaps between consecutive supports
-  const spans = supports.length>1 ? supports.slice(1).map((x,i)=>+(x-supports[i]).toFixed(4)) : [];
-  // PS-Beam is HL-93 only — liveLoadType is HL-93 when resolved, else flag it.
-  const liveLoadType = resFamily==='HL-93' ? 'HL-93' : (llCasesResolved.length ? 'non-HL-93' : 'none');
-  // Surface problems in the file itself so the import side can warn loudly
-  const warnings = [];
-  if(!llHasData) warnings.push('LIVE LOAD ENVELOPE IS EMPTY — no HL-93 live-load case resolved to nonzero values. Select an HL-93 LL case in the AASHTO Rating tab and confirm its results are pasted.');
-  if(llNotHL93) warnings.push(`LIVE LOAD IS NOT HL-93 — the resolved live load (${llCasesResolved.join(', ')}) is not an HL-93 highway load. PS-Beam only checks AASHTO/HL-93. Select an HL-93 case in the AASHTO Rating tab.`);
-  else if(llAutoDetected) warnings.push(`Live load was auto-detected (no case selected in the AASHTO Rating tab): using ${llCasesResolved.join(', ')}. Confirm this is the intended HL-93 live load.`);
-  if(resFamily==='HL-93' && llHasData && !(hl93HasTruck && hl93HasTandem))
-    warnings.push(`HL-93 ENVELOPE INCOMPLETE — only the ${hl93HasTruck?'design TRUCK':'design TANDEM'} was found; the ${hl93HasTruck?'TANDEM':'TRUCK'} is missing. HL-93 is the envelope of BOTH (the tandem governs short spans). Add the HL-93 ${hl93HasTruck?'tandem':'truck'} vehicle (Moving Loads tab / "PS/ST Load Combos") and re-paste MIDAS results so both branches are present.`);
-  if(!stations.some(s=>Math.abs(s.M_DC2)>1e-6||Math.abs(s.V_DC2)>1e-6)) warnings.push('No DC2 (superimposed dead load) data — confirm none exists, or assign DC2 cases in Dead Loads.');
-  if(!stations.some(s=>Math.abs(s.M_DW)>1e-6||Math.abs(s.V_DW)>1e-6)) warnings.push('No DW (wearing surface) data — confirm none exists, or assign DW cases in Dead Loads.');
-
-  return {
-    _schema:'psbeam-external-demands', _version:1, source:'midas',
-    generatedBy:'MCT Generator', generatedAt:new Date().toISOString(),
-    project: cfg.projectUser || cfg.projectName || '',
-    units:{ force:'kip', length:'ft', moment:'ft-kip' },
-    factored:false,                   // unfactored by component — PS-Beam applies LRFD combos
-    liveLoadType,                     // 'AREMA' | 'HL-93' | 'custom' | 'none' — so PS-Beam doesn't mislabel
-    selfWeightExcluded:excludeSelfweight,  // true ⇒ DC1 has NO member self-weight; PS-Beam adds concrete girder wt
-    // New optional flags (sweep IDX-O12), informational until the receivers read them:
-    // imIncluded = every LL case in the envelope carries the DLA in the MCT *MVLDCASE scale;
-    // dfIncluded = lateral distribution is in the analysis (GFS grillage), not in a beam-line model.
-    imIncluded: llEnvCases.length>0 && llEnvCases.every(lc=>mctCarriesImpact(cfg, lc)),
-    dfIncluded: !!isGFS,
-    member:{ mode:isGFS?'gfs':'beam', key:gfsMember||'',
-             type:memberInfo?.type||'beam', span:+(+span||0).toFixed(3),
-             supports, spans,
-             totalLength: supports.length ? +(supports[supports.length-1]).toFixed(3) : +(+span||0).toFixed(3) },
-    loadCases:{ DC1:dc1Label||dc1Cases, DC2:dc2Label||dc2Cases, DW:dwLabel||dwCases,
-                LL_requested:llPosLC||'(auto-detected)', LL_resolved:llEnvCases,
-                LL_autoDetected:llAutoDetected, LL_notHL93:llNotHL93,
-                LL_neg:llNegLC||'' },
-    stationCount:stations.length, stations,
-    warnings,
-  };
-}
+// PSLINK-Q1 (2026-12-03, engineer): buildPSBeamExport (the psbeam-external-demands payload of the "MIDAS demands" hand-off, with its
+// HL-93 warnings) is removed: Prestressed Bridge Design does not read MCT demands since NOMCT (2026-11-25).
 
 function generateAremaReport({cfg, ap, data, govN, govX, govM, govFat, settings={}, gfsInfo=null}) {
   const show = k => settings[k] !== false;  // default true if not in settings
@@ -1685,7 +1431,7 @@ function generateMCT(cfg) {
 
   // Prestressed-concrete member: emit a user-defined general/composite section by properties
   // (MIDAS *SECT-PSCVALUE VALUE/GEN) + a USER concrete material, instead of a steel DBUSER shape.
-  // Properties (in²/in⁴/ksi) are auto-filled from the PS-Beam app; strong-axis I (user "Ix") → Iyy slot.
+  // Properties (in²/in⁴/ksi) are entered on the Sections step (the PS-Beam auto-fill was removed 2026-12-03, PSLINK-Q2); strong-axis I (user "Ix") → Iyy slot.
   const ps = (cfg.ps && cfg.ps.enabled) ? cfg.ps : null;
   // A blank/missing grade used to throw at materialGrade.padEnd(); fall back to A36,
   // the same default the GFS generator uses.
@@ -5093,11 +4839,8 @@ function GFSSectionZones({cfg,set}) {
    no shape, though, so until now the 3D view had nothing to draw for a concrete
    girder and fell back to the steel plate-girder H it draws for everything else.
 
-   Two sources of a real outline:
-     · PS-Beam publishes one on bridgeSuite.v1.psSection alongside the properties —
-       the exact girder it designed, its voids, and the composite deck on top.
-     · The library below, for when the section was typed in here by hand and PS-Beam
-       was never opened. Same standard shapes, same half-outline convention.
+   The outline comes from the library below (PSLINK-Q2, 2026-12-03: the shape PS-Beam / Prestressed
+   Bridge Design published on bridgeSuite.v1.psSection is no longer read; nothing publishes it).
 
    Convention (shared with PS-Beam): `half` is the right half of the section, x measured
    out from the centreline and y up from the soffit, both in inches, traced bottom-left
@@ -5155,20 +4898,8 @@ function psLibShape(key,wOverride){
           [g.btf/2,g.h-ttf],[g.btf/2,g.h],[0,g.h]]};
 }
 
-function readPSSectionRaw(){
-  return readPSSectionChecked().d;
-}
-// bridgeSuite.v1.psSection with its _schema / schemaVersion checked (sweep IDX-S6): anything
-// that is not a v1 'bridge-ps-section' payload is refused, with the reason in `why`.
-function readPSSectionChecked(){
-  let raw=null, d=null;
-  try{ raw=localStorage.getItem('bridgeSuite.v1.psSection'); }catch(e){}
-  if(!raw) return {d:null, why:''};
-  try{ d=JSON.parse(raw); }catch(e){ return {d:null, why:'The PS-Beam section data could not be read: '+((e&&e.message)||e)}; }
-  if(!d||d._schema!=='bridge-ps-section') return {d:null, why:'The shared section data is not a PS-Beam section payload (_schema "'+(d&&d._schema)+'"). Nothing was changed.'};
-  if((d.schemaVersion||1)>1) return {d:null, why:'The PS-Beam section data is v'+d.schemaVersion+'; this MCT build supports v1. Update the MCT app.'};
-  return {d, why:''};
-}
+/* PSLINK-Q2 (2026-12-03, engineer): readPSSectionRaw / readPSSectionChecked removed with the composite-section auto-fill: nothing
+   publishes bridgeSuite.v1.psSection since PSX (2026-12-01). The key, if still stored, is left untouched (CLAUDE.md §5). */
 
 // The profile the 3D view should draw, or null to leave the beam as-is. Deck dimensions come from
 // whatever published the shape, with per-field overrides from this app so a deck can be added to a
@@ -5176,18 +4907,18 @@ function readPSSectionChecked(){
 function psProfile(cfg){
   const P=(cfg&&cfg.ps)||{};
   if(!P.enabled) return null;
-  const src=P.shapeSrc||'psbeam';
+  const src=psShapeSrc(P);
   if(src==='none') return null;
-  let s=null;
-  if(src==='psbeam'){
-    const d=readPSSectionRaw();
-    s=(d&&d.shape&&d.shape.half&&d.shape.half.length>=3)?d.shape:null;
-  } else s=psLibShape(src,P.shapeW);
+  const s=psLibShape(src,P.shapeW);
   if(!s) return null;
   const o=P.deck||{}, sd=s.deck||{};
   const pick=(k,alt)=>(o[k]===''||o[k]==null)?(+sd[k]||0):(+o[k]||0);
   return Object.assign({},s,{deck:{beff:pick('beff'),ts:pick('ts'),th:pick('th')}});
 }
+
+// PSLINK-Q2 (2026-12-03): the shape source "From Prestressed Bridge Design" (value 'psbeam', the default when unset) is removed; a saved
+// 'psbeam' or unset source reads as 'none' (line only), what it drew since nothing publishes a shape (PSX, 2026-12-01). Drawing only.
+function psShapeSrc(P){ const v=(P&&P.shapeSrc)||'none'; return v==='psbeam'?'none':v; }
 
 // Scale-free thumbnail of the profile, so the Sections tab shows the same outline the 3D view will.
 function PSShapePreview({prof,w=132,h=104}){
@@ -5280,17 +5011,9 @@ function StepSections({cfg,set}) {
           <div style={{fontSize:'10.5px',color:'#6b7280',margin:'3px 0 0 24px'}}>Enter the composite section by properties instead of a steel shape (written as a MIDAS “Value / General Section”).</div>
           {cfg.ps&&cfg.ps.enabled&&(()=>{
             const P=cfg.ps||{}; const setP=patch=>set('ps',{...P,...patch});
-            const readPS=()=>readPSSectionChecked().d;
-            const autofill=()=>{ const chk=readPSSectionChecked(); const d=chk.d;
-              if(chk.why){ alert(chk.why); return; }
-              if(!d||!d.Ic){ alert('No composite section is available yet.\n\nPrestressed Bridge Design no longer sends section properties, so enter them by hand below (A, Ix, weak-axis I, J, E). A section sent earlier and still stored in this browser is used when present.'); return; }
-              setP({A:+d.Ac, Ix:+d.Ic, Iweak:(d.Iweak!=null?+d.Iweak:P.Iweak), J:(d.J!=null?+d.J:P.J), E:+d.Ecg, wsw:+d.wsw||0, wdk:+d.wdk||0, srcMember:d.memberKey||'', srcAt:d.producedAt||''}); };
-            const av=readPS();
+            /* PSLINK-Q2 (2026-12-03, engineer): the "Auto-fill from Prestressed Bridge Design" button and its status line are removed
+               (nothing publishes bridgeSuite.v1.psSection since PSX, 2026-12-01); the properties are entered here. */
             return (<div style={{marginTop:'10px'}}>
-              <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from Prestressed Bridge Design</button>
-              {av&&av.Ic
-                ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>Prestressed Bridge Design member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>
-                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No Prestressed Bridge Design section stored — that app no longer sends section properties, so enter them by hand below.</div>}
               <Field label="Area A (in²)"><IxNumIn style={INP} type="number" value={P.A??''} onChange={e=>setP({A:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Ix — strong axis (in⁴)"><IxNumIn style={INP} type="number" value={P.Ix??''} onChange={e=>setP({Ix:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Weak-axis I (in⁴)"><IxNumIn style={INP} type="number" placeholder="blank ⇒ 0.15·Ix" value={P.Iweak??''} onChange={e=>setP({Iweak:parseFloat(e.target.value)||0})}/></Field>
@@ -5299,12 +5022,10 @@ function StepSections({cfg,set}) {
               {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from Prestressed Bridge Design “{P.srcMember}”; edit any value to override.</div>}
 
               {/* ── Shape for the 3D view ──────────────────────────────────────────────
-                  Properties drive the analysis; this drives the picture. Left on
-                  “From PS-Beam” it follows whatever that app last computed, so the
-                  girder you designed is the girder you see. */}
+                  Properties drive the analysis; this drives the picture (a standard
+                  shape, or none). */}
               {(()=>{
-                const src=P.shapeSrc||'psbeam';
-                const pub=av&&av.shape&&av.shape.half&&av.shape.half.length>=3?av.shape:null;
+                const src=psShapeSrc(P);
                 const prof=psProfile({ps:{...P,enabled:true}});
                 const dk=P.deck||{};
                 const dfld=(k,label,ph)=>(<label style={{flex:'1 1 60px',fontSize:'10px',color:'#6b7280'}}>{label}
@@ -5313,13 +5034,9 @@ function StepSections({cfg,set}) {
                 return (<div style={{marginTop:'12px',paddingTop:'10px',borderTop:'1px dashed #e5e7eb'}}>
                   <div style={{fontWeight:600,fontSize:'11.5px',marginBottom:'4px'}}>Cross-section shape <span style={{fontWeight:400,color:'#9ca3af'}}>— drawn in the 3D view</span></div>
                   <select style={INP} value={src} onChange={e=>setP({shapeSrc:e.target.value})}>
-                    <option value="psbeam">From Prestressed Bridge Design{pub?(' — “'+(pub.name||'published section')+'”'):' (nothing published yet)'}</option>
                     {Object.keys(PS_SHAPE_LIB).map(k=><option key={k} value={k}>{k}</option>)}
                     <option value="none">Don’t draw a section (line only)</option>
                   </select>
-                  {src==='psbeam'&&!pub&&<div style={{fontSize:'10.5px',color:'#b45309',marginTop:'5px'}}>
-                    No Prestressed Bridge Design shape stored — that app no longer sends section properties; pick a standard shape above.
-                  </div>}
                   {(src.indexOf('NEXT')===0)&&<Field label="Flange (beam) width — in"><IxNumIn style={INP} type="number"
                     placeholder="96–144" value={P.shapeW??''} onChange={e=>setP({shapeW:parseFloat(e.target.value)||0})}/></Field>}
                   {prof&&<div style={{marginTop:'8px'}}>
@@ -5333,7 +5050,7 @@ function StepSections({cfg,set}) {
                           ?<><br/>+ {(+prof.deck.beff).toFixed(0)}″ × {(+prof.deck.ts).toFixed(1)}″ deck</>:null}
                       </div>
                     </div>
-                    <div style={{fontSize:'10px',color:'#6b7280',margin:'8px 0 3px'}}>Composite deck (blank ⇒ as published; 0 ⇒ none)</div>
+                    <div style={{fontSize:'10px',color:'#6b7280',margin:'8px 0 3px'}}>Composite deck (blank ⇒ none)</div>
                     <div style={{display:'flex',gap:'6px'}}>{dfld('beff','width in')}{dfld('ts','thick in')}{dfld('th','haunch in')}</div>
                   </div>}
                   <div style={{fontSize:'10px',color:'#9ca3af',marginTop:'6px',lineHeight:1.35}}>
@@ -6460,65 +6177,8 @@ function buildDefaultCombos(deadLoads) {
   ];
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// PS-Beam combos — the exact passthrough set the prestressed-beam tool consumes.
-// One combo per UNFACTORED component (DC1, DC2, DW) + one per live-load case,
-// all at factor 1.0, so MIDAS reports each component separately and the PS-Beam
-// export (organize button) can split them. PS-Beam owns the LRFD combinations.
-// Mirrors buildPSBeamExport's component mapping so the two stay in lockstep.
-// ─────────────────────────────────────────────────────────────────────────────
-function buildPSBeamCombos(cfg) {
-  const isGFS = (cfg.geomMode||'beam')==='gfs';
-  const out = [];
-  const note = 'PS-Beam passthrough (factor 1.0) — component kept separate for external prestressed-beam check';
-
-  // Resolve the dead-load cases by component, matching the export's dcByType().
-  // Self-weight is intentionally NOT included in DC1 — PS-Beam computes the concrete
-  // girder's own weight, so including the (steel) member self-weight would double-count.
-  const dl = cfg.deadLoads||[];
-  const mkTerms = (names) => names.map((n,i)=>({lc:n, type:'ST', factor:1, _key:'psb_'+n.replace(/\W/g,'')+'_'+i}));
-  // ASCII-only note (no em-dash) so MIDAS doesn't mojibake the combination on export
-  const noteSW = note+' - excludes member self-weight (PS-Beam computes girder weight)';
-
-  if (isGFS) {
-    // GFS static loads carry their own loadCase strings; classify by name prefix
-    const gsl = cfg.gfs?.staticLoads||{};
-    const entries = [...(gsl.girderLoads||[]),...(gsl.floorbeamLoads||[]),...(gsl.stringerLoads||[])];
-    const seen=new Set(), dc2=[], dw=[], dc1=[];
-    entries.forEach(e=>{ if(!e.loadCase||seen.has(e.loadCase))return; seen.add(e.loadCase);
-      const u=e.loadCase.toUpperCase();
-      if(u.startsWith('DW')) dw.push(e.loadCase);
-      else if(u.includes('DC2')||u.includes('COMPOSITE')||u.includes('BARRIER')||u.includes('WEARING')) dc2.push(e.loadCase);
-      else dc1.push(e.loadCase);
-    });
-    // Names kept ASCII (DC1/DC2/DW) so the round-trip through MIDAS is clean and the
-    // PS-Beam export can match them exactly — no special characters to corrupt.
-    out.push({id:'psb_dc1', name:'DC1', kind:'SERVICE', active:dc1.length>0, note:noteSW, terms:mkTerms(dc1)});
-    out.push({id:'psb_dc2', name:'DC2', kind:'SERVICE', active:dc2.length>0, note, terms:mkTerms(dc2)});
-    out.push({id:'psb_dw',  name:'DW',  kind:'SERVICE', active:dw.length>0,  note, terms:mkTerms(dw)});
-  } else {
-    const dc1 = dl.filter(d=>d.type==='DC1'||d.type==='DC').map(d=>d.name);
-    const dc2 = dl.filter(d=>d.type==='DC2').map(d=>d.name);
-    const dw  = dl.filter(d=>d.type==='DW').map(d=>d.name);
-    // DC1 excludes Selfweight — PS-Beam adds the real concrete girder self-weight itself
-    out.push({id:'psb_dc1', name:'DC1', kind:'SERVICE', active:dc1.length>0, note:noteSW, terms:mkTerms(dc1)});
-    out.push({id:'psb_dc2', name:'DC2', kind:'SERVICE', active:dc2.length>0, note, terms:mkTerms(dc2)});
-    out.push({id:'psb_dw',  name:'DW',  kind:'SERVICE', active:dw.length>0,  note, terms:mkTerms(dw)});
-  }
-
-  // Live load — one passthrough per selected vehicle (MV term). The PS-Beam export
-  // envelopes these; here each is its own combo so MIDAS reports the LL force effect.
-  const vehicles = cfg.selectedVehicles||[];
-  vehicles.forEach((vn,i)=>{
-    const lc = isGFS ? `${vn}_GFS` : `${vn}_${mctLaneName(cfg)}`;
-    // ASCII name: LL_<vehicle> (strip non-word chars from the vehicle name)
-    out.push({id:'psb_ll_'+i, name:'LL_'+vn.replace(/[^A-Za-z0-9]+/g,''), kind:'SERVICE', active:true,
-              note:note+' - LL per MIDAS (IM per Step 5 DLA; no DF in a beam-line model)',
-              terms:[{lc, type:'MV', factor:1, _key:'psb_ll_'+i}]});
-  });
-
-  return out;
-}
+// PSLINK-Q1 (2026-12-03, engineer): buildPSBeamCombos (the "PS/ST Load Combos" passthrough set, psb_ ids) is removed with its button;
+// psb_ combos already in a project are kept as ordinary combinations.
 
 function StepCombos({cfg,set}) {
   const combos = cfg.loadCombos && cfg.loadCombos.length ? cfg.loadCombos : buildDefaultCombos(cfg.deadLoads||[]);
@@ -6985,23 +6645,7 @@ function StepCombos({cfg,set}) {
           color:'#1d4ed8',padding:'6px 14px',cursor:'pointer',fontSize:'12px'}}>
         ↺ Sync Dead Load Combos
       </button>
-      <button onClick={()=>{
-          // 1. Moving loads → HL-93 truck + tandem ONLY, each at 33% impact (per-vehicle
-          //    DLA so the global DLA mode is left untouched).
-          // 2. Add/replace the PS-Beam passthrough combos (psb_ ids). Keeps everything else.
-          const vehicles=['HL-93TRK','HL-93TDM'];
-          set('selectedVehicles', vehicles);
-          set('vehicleDLA', {...(cfg.vehicleDLA||{}), 'HL-93TRK':33, 'HL-93TDM':33});
-          set('useGlobalDLA', false);   // ensure the per-vehicle 33% is what gets applied
-          const fresh = buildPSBeamCombos({...cfg, selectedVehicles:vehicles});
-          const kept = (cfg.loadCombos||combos).filter(c=>!c.id?.startsWith('psb_'));
-          set('loadCombos', [...kept, ...fresh]);
-        }}
-        title="Sets the load combinations required by the PS-Beam design module: HL-93 truck + tandem at 33% impact, plus passthrough combos (DC1, DC2, DW, LL) at factor 1.0. Replaces the vehicle selection and the psb_ combos; keeps your other combos."
-        style={{background:'#eff6ff',border:'1px solid #1d4ed8',borderRadius:'5px',
-          color:'#1d4ed8',padding:'6px 14px',cursor:'pointer',fontSize:'12px',fontWeight:'600'}}>
-        🔗 PS/ST Load Combos
-      </button>
+      {/* PSLINK-Q1 (2026-12-03): the "🔗 PS/ST Load Combos" button is removed. */}
       <button onClick={reset}
         title="Restore all defaults: dead load combos from Step 4 + AASHTO presets"
         style={{background:'#fff',border:'1px solid #d1d5db',borderRadius:'5px',
@@ -7011,14 +6655,6 @@ function StepCombos({cfg,set}) {
       <div style={{marginLeft:'auto',fontSize:'10.5px',color:'#9ca3af',fontFamily:'monospace'}}>
         DC = structural dead loads &nbsp;·&nbsp; DW = wearing surface &nbsp;·&nbsp; LL = live load + IM
       </div>
-    </div>
-    <div style={{fontSize:'11px',color:'#6b7280',lineHeight:1.5,marginTop:'2px',
-      background:'#eff6ff',border:'1px solid #dbeafe',borderRadius:'5px',padding:'7px 11px'}}>
-      <IxNL lead={<><span style={{color:'#1d4ed8'}}>🔗 PS/ST Load Combos</span> sets the load combinations required by the Prestressed Beam
-        and Composite Steel Beam design modules.</>} items={[
-        ['Sets:','HL-93 truck + tandem at 33% impact and the DC1 / DC2 / DW / LL passthrough combos at factor 1.0.'],
-        ['Replaces:','the vehicle selection and the auto-generated design combos.'],
-        ['Keeps:','your other combos intact.']]}/>
     </div>
   </div>);
 }
@@ -7032,23 +6668,8 @@ function Step3DView({cfg, rows, mctOutput}) {
   const [showDims,setShowDims] = React.useState(true);
   const [showExtruded,setShowExtruded] = React.useState(true);
   const [sectionScale,setSectionScale] = React.useState(1);
-  // PS-Beam publishes the concrete girder's outline from another tab (or the embedded viewer), and
-  // the scene is rebuilt from cfg alone — so watch that channel and bump a counter when the shape
-  // actually changes. Comparing signatures keeps an ordinary window focus from rebuilding the scene.
-  const [psTick,setPsTick] = React.useState(0);
-  const psSigRef = React.useRef(null);
-  React.useEffect(()=>{
-    const check=()=>{ let sig=''; try{ const d=readPSSectionRaw(); sig=d&&d.shape?JSON.stringify(d.shape):''; }catch(e){}
-      if(psSigRef.current===null){ psSigRef.current=sig; return; }
-      if(sig!==psSigRef.current){ psSigRef.current=sig; setPsTick(t=>t+1); } };
-    check();
-    const onStorage=e=>{ if(!e.key||e.key==='bridgeSuite.v1.psSection') check(); };
-    window.addEventListener('storage',onStorage);
-    window.addEventListener('focus',check);
-    document.addEventListener('visibilitychange',check);
-    return ()=>{ window.removeEventListener('storage',onStorage); window.removeEventListener('focus',check);
-      document.removeEventListener('visibilitychange',check); };
-  },[]);
+  // PSLINK-Q2 (2026-12-03): the watch of bridgeSuite.v1.psSection is removed (no published shape); psTick stays 0.
+  const psTick=0;
   const [showG,setShowG] = React.useState(true);   // girder visibility
   const [showFB,setShowFB] = React.useState(true);  // floorbeam visibility
   const [showS,setShowS] = React.useState(true);   // stringer visibility
@@ -10876,7 +10497,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
     setCapZones(capZones.map(q=>q.id===zoneId?{...q, ZxPos:Zx, ZxNeg:Zx, SxPos:Sx, SxNeg:Sx, Aw, ...plates, ...(rs?{rolled:true}:{})}:q));
   };
 
-  // ── Design-app capacity zone: interpolate the per-station table published by PS-Beam ──
+  // ── Design-app capacity zone: interpolate the per-station table adopted earlier (saved data; the feed is removed, PSLINK-Q1) ──
   const designCapAt = (z, xPos) => {
     const st = z.stations||[];
     if (!st.length) return {phiMnPos:0, phiMnNeg:0, phiVn:0, SxPos:0, SxNeg:0, Fy:z.Fy||50};
@@ -10945,7 +10566,6 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
     return { MnPos:z.MnPos||0, MnNeg:z.MnNeg||0, Vn:z.Vn||0,
              SxPos: z.SxPos||0, SxNeg: z.SxNeg||0 };
   };
-  // ── Design-app capacity feed (PS-Beam → this rating; ST-Girder's capacity is no longer used, 2026-10-19) ──
   // Re-render on any lock change so the capacity control reflects the shared
   // state; InputsTab subscribes separately for its own driven fields.
   const appLockTick=BLU.useLocks?BLU.useLocks():0;
@@ -10961,108 +10581,10 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
     const offBeam=window.BridgeBeam?window.BridgeBeam.onChange(bump):null;
     return ()=>{ window.removeEventListener('storage',onS); if(offBeam) offBeam(); };
   },[]);
-  const CAP_KEY='bridgeSuite.v1.capacity', CAP_SEEN='bridgeSuite.v1.capacity.adopted.mct';
-  const capTokenOf = p => p ? ((p.producer||'')+'@'+(p.producedAt||'')) : '';
-  const [capFeed, setCapFeed] = useState(null);
-  const checkCapFeed = () => { try{
-      const raw = localStorage.getItem(CAP_KEY); if(!raw){ setCapFeed(null); return; }
-      const p = JSON.parse(raw); if(!p||p._schema!=='bridge-design-capacity'){ setCapFeed(null); return; }
-      // ST-Girder's capacity is not offered or adopted (engineer decision 2026-10-19, fixlog/index.md STDISC).
-      if(capFromST(p)){ setCapFeed(null); return; }
-      const token = capTokenOf(p);
-      if (localStorage.getItem(CAP_SEEN)===token){ setCapFeed(null); return; }
-      const tooNew=(p.schemaVersion||1)>1;
-      // Locked = standing consent. Adopt straight away and never raise the banner;
-      // a version we cannot read still has to be shown rather than swallowed.
-      if(!tooNew && BL && BL.isLocked('capacity')){
-        if(capAdoptSilent(p, token)){ setCapFeed(null); return; }
-      }
-      setCapFeed({payload:p, token, tooNew});
-    }catch(e){ setCapFeed(null); } };
-  useEffect(()=>{ checkCapFeed();
-    const h = e => { if(!e.key||e.key===CAP_KEY||e.key===CAP_KEY+'.updatedAt') checkCapFeed(); };
-    window.addEventListener('storage',h);
-    // Locking from any app (or this one) has to pull the pending payload in
-    // immediately, not wait for the next publish.
-    const offLock = BL ? BL.onChange(()=>checkCapFeed()) : null;
-    return ()=>{ window.removeEventListener('storage',h); if(offLock) offLock(); };
-  },[]);
-  // Zone construction, factored out of the banner handler so the locked path can
-  // reuse it without going through the confirm dialog.
-  const capZoneFrom = (p) => {
-    const endX = (p.member&&p.member.totalLength) || totalBridgeForCap ||
-                 ((p.stations&&p.stations.length)? p.stations[p.stations.length-1].x : 100);
-    return { id:capUid(), type:'design', startX:0, endX:+(+endX).toFixed(4),
-      producer:p.producer||'design app', producedAt:p.producedAt||'', project:p.project||'',
-      memberKey:p.memberKey||'', basis:p.basis||'', Fy:+p.Fy||50,
-      designSpanIdx:p.designSpanIdx||1, spanCount:(p.member&&p.member.spans&&p.member.spans.length)||1,
-      stations:(p.stations||[]).slice().sort((a,b)=>a.x-b.x),
-      MnPos:0, MnNeg:0, Vn:0 };
-  };
-  // Applied without a prompt when the channel is locked. Reads nothing from
-  // component state, so it is safe to call from the mount-time storage handler
-  // whose closure is a render old.
-  const capAdoptSilent = (p, token) => {
-    try{
-      setCapZones([capZoneFrom(p)]);
-      try{ localStorage.setItem(CAP_SEEN,token); }catch(e){}
-      if(BL){
-        BL.log({channel:'capacity', app:LOCK_APP, source:p.producer||'design app',
-          text:'\u03c6Mn / \u03c6Vn envelope adopted \u2014 '+(p.stationCount||0)+' stations over '
-               +(((p.member&&p.member.spans&&p.member.spans.length)||1))+' span(s)'});
-        BL.toast('Capacity updated \u2014 '+(p.producer||'design app'),
-          (p.stationCount||0)+' stations replaced the rating capacity zones.');
-      }
-      return true;
-    }catch(e){ return false; }
-  };
-  const applyCapFeed = () => {
-    if(!capFeed||capFeed.tooNew) return;
-    const p = capFeed.payload;
-    if(capZones.length && !window.confirm('Use the design-app capacity for rating?\n\nThis replaces the current capacity zone(s) with the per-node φMn⁺/φMn⁻/φVn envelope from '+(p.producer||'the design app')+' ('+(p.stationCount||0)+' stations). Your previous zones are discarded.')) return;
-    setCapZones([capZoneFrom(p)]);
-    try{ localStorage.setItem(CAP_SEEN,capFeed.token); }catch(e){}
-    setCapFeed(null);
-  };
-  const dismissCapFeed = () => { if(capFeed){ try{ localStorage.setItem(CAP_SEEN,capFeed.token); }catch(e){} } setCapFeed(null); };
-  const capChanLocked = !!(BL&&BL.isLocked('capacity'));
-  const capLockedStrip = (ratingMode==='aashto'&&capChanLocked&&BLU.DrivenStrip) ? (
-    <div style={{margin:'0 0 14px'}}>
-      <BLU.DrivenStrip ch="capacity"
-        detail={(capZones[0]&&capZones[0].producer)||'the design app'}
-        onUnlock={()=>{ if(BL){ BL.unlock('capacity',LOCK_APP);
-          BL.log({channel:'capacity', app:LOCK_APP, source:'', text:'stopped following the design-app capacity'}); } }}/>
-    </div>
-  ) : null;
-  const capBanner = (ratingMode==='aashto'&&capFeed) ? (
-    <div style={{margin:'0 0 14px',padding:'12px 16px',borderRadius:'8px',
-      border:`1px solid ${capFeed.tooNew?'#fde68a':'#bfdbfe'}`,borderLeft:`4px solid ${capFeed.tooNew?'#d97706':'#1d4ed8'}`,
-      background:capFeed.tooNew?'#fffbeb':'#eff6ff',display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap'}}>
-      {capFeed.tooNew
-        ? <div style={{flex:'1 1 380px',fontSize:'12.5px',color:'#92400e',lineHeight:1.55}}>
-            <b>⚠ Design capacity is newer than this app.</b> {capFeed.payload.producer} published schema v{capFeed.payload.schemaVersion}; this MCT build supports v1. Update the MCT app to use it.
-          </div>
-        : <div style={{flex:'1 1 380px',fontSize:'12.5px',color:'#1e3a8a',lineHeight:1.55}}>
-            <b>Design capacity received — {capFeed.payload.producer}</b>
-            {capFeed.payload.project?' · '+capFeed.payload.project:''}{capFeed.payload.memberKey?' · '+capFeed.payload.memberKey:''}<br/>
-            <span style={{color:'#3730a3',fontSize:'11.5px',fontFamily:'monospace'}}>
-              φMn⁺ / φMn⁻ / φVn at {capFeed.payload.stationCount||0} stations
-              {capFeed.payload.member?' over '+((capFeed.payload.member.spans&&capFeed.payload.member.spans.length)||1)+' span(s) · '+(capFeed.payload.member.totalLength||'—')+' ft':''}
-              {' · '+String(capFeed.payload.producedAt||'').slice(0,16).replace('T',' ')}
-            </span>
-          </div>}
-      {!capFeed.tooNew&&<button onClick={applyCapFeed} style={{background:'#ea580c',border:'none',borderRadius:'6px',
-        color:'#fff',padding:'7px 16px',cursor:'pointer',fontSize:'12.5px',fontWeight:'600'}}>Use for rating</button>}
-      {!capFeed.tooNew&&BLU.LockToggle&&<BLU.LockToggle ch="capacity" onToggle={(on)=>{
-        // Locking from here does both halves at once: the design app starts
-        // republishing on every recompute, and this tab stops asking.
-        if(on){ applyCapFeed(); if(BL){ BL.lock('capacity',LOCK_APP);
-          BL.log({channel:'capacity', app:LOCK_APP, source:'', text:'now following the design-app capacity automatically'}); } }
-        else if(BL) BL.unlock('capacity',LOCK_APP); }}/>}
-      <button onClick={dismissCapFeed} style={{background:'#fff',border:'1px solid #d1d5db',borderRadius:'6px',
-        color:'#6b7280',padding:'7px 14px',cursor:'pointer',fontSize:'12.5px'}}>Not now</button>
-    </div>
-  ) : null;
+  /* PSLINK-Q1 (2026-12-03, engineer): the design-app capacity feed (bridgeSuite.v1.capacity: the banner, "Use for rating", its padlock and
+     the locked auto-adopt) is removed: nothing publishes it since NOMCT (2026-11-25). A capacity zone adopted earlier (type 'design') is
+     saved data and is still rated (designCapAt above); the keys are left in storage untouched (CLAUDE.md §5). */
+  const capLockedStrip=null, capBanner=null;
   // Rating sub-tab and D/C chart state — must be at component level (Rules of Hooks)
   const [ratingSubTab, setRatingSubTab] = useState(()=>ixxKept('ratingSubTab','inputs'));   // IXRX: kept over a print from this step
   IXX.cur={viewTab, ratingSubTab};
@@ -12289,11 +11811,9 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
 
   const downloadAllCSV = () => downloadResultsCSV(rows,selectedLoad,nodePositions,CHANNELS.filter(ch=>activeChannels.includes(ch.key)),effectiveScale);
 
-  // Note: the old Results-tab "Organize for PS-Beam / Steel-Beam" buttons were removed —
-  // the sidebar design button (publishToDesign) now builds the SAME payload via
-  // buildPSBeamExport, publishes it to shared storage, and opens Prestressed Bridge Design (app id psbeam) in a new tab.
-  // PS-Beam also keeps its own Import JSON for portable files. (The steel-beam payload for
-  // ST-Girder was removed on 2026-10-19: ST-Girder takes demands from GirderDetail only.)
+  // Note: the old Results-tab "Organize for PS-Beam / Steel-Beam" buttons were removed, and the design hand-off that replaced them
+  // (publishToDesign / buildPSBeamExport) was removed on 2026-12-03 (PSLINK-Q1): no design app reads MCT demands. (The steel-beam
+  // payload for ST-Girder was removed on 2026-10-19: ST-Girder takes demands from GirderDetail only.)
 
   // ── handlers ──────────────────────────────────────────────────────────────
   const handleParse = () => {
@@ -13500,7 +13020,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                         so the rating φ<sub>f</sub>/φ<sub>v</sub> are neutralized for this zone (condition φ<sub>c</sub> and system φ<sub>s</sub> still apply).
                         {z.basis?<span><br/>Basis: {z.basis}</span>:null}
                       </div>
-                      <button onClick={()=>{ if(window.confirm('Revert to a manual capacity zone? The design-app station data is discarded (re-send it from PS-Beam to restore).')) setCapZones([{...defaultCapZone(), startX:0, endX:z.endX}]); }}
+                      <button onClick={()=>{ if(window.confirm('Revert to a manual capacity zone? The design-app station data is discarded (it cannot be received again: no design app sends capacity now).')) setCapZones([{...defaultCapZone(), startX:0, endX:z.endX}]); }}
                         style={{marginTop:'8px',background:'#fff',border:'1px solid #e5e7eb',borderRadius:'5px',
                           color:'#6b7280',padding:'4px 12px',cursor:'pointer',fontSize:'11px'}}>↩ Revert to manual zones</button>
                     </div>);})()
@@ -21047,74 +20567,8 @@ function App() {
      "Model and MCT report" (generateReportHTML with the same arguments, idxGenArgs; the RF chart drawn by the Report step itself). */
   const generateReport = () => ixxPrintAny();
 
-  // ── Design hand-off: publish the external-demands payload to shared storage, open the design app ──
-  // Reuses the SAME builder as the JSON export (buildPSBeamExport). PS-Beam reads it from localStorage
-  // on load (banner-prompted). JSON export/import stays as the fallback. Since 2026-10-19 there is no
-  // steel flavour: ST-Girder takes demands from GirderDetail only (fixlog/index.md STDISC).
-  const publishToDesign = (kind, silent) => {
-    const rs = reportState || {};
-    const isGFSm = (cfg.geomMode||'beam')==='gfs';
-    const nodePositions = rs.nodePositions || {};
-    const targetName = 'Prestressed Bridge Design';
-    // No MIDAS demands yet? Still open the design app — it has its own HL-93 solver / manual load entry.
-    if(!resultsRows.length || !Object.keys(nodePositions).length){
-      if(silent) return false;   // nothing to send yet; stay quiet and wait
-      if(!window.confirm('No analysis demands to send yet.\n\n'+targetName+' will open without imported MIDAS loads — enter loads manually or use its built-in HL-93 distribution there. Once you paste MIDAS results in the Results (or AASHTO Rating) step'
-            +(isGFSm?' and select a GFS member':'')+', click this button again to push the demands in.\n\nOpen '+targetName+' anyway?')) return;
-      openPBD();
-      return false;
-    }
-    try{
-      const args = {
-        cfg, origRows: resultsRows, nodePositions,
-        isGFS: rs.isGFS!==undefined ? rs.isGFS : isGFSm,
-        gfsMember: rs.gfsMember||'', gfsMembers: rs.gfsMembers||[],
-        dcLC:    rs.ratingDcLC    || (cfg.rating&&cfg.rating.dcLC)    || '',
-        llPosLC: rs.ratingLLposLC || (cfg.rating&&cfg.rating.llposLC) || '',
-        llNegLC: rs.ratingLLnegLC || (cfg.rating&&cfg.rating.llnegLC) || '',
-        span:    rs.aremaSpan || cfg.spans.reduce((a,b)=>a+b,0),
-      };
-      const payload = buildPSBeamExport(args);
-      if(!payload.stations || !payload.stations.length){
-        if(!silent) alert('No station data found to send.\n\nPaste MIDAS results first'+(args.isGFS?', and select a GFS member.':'.'));
-        return false;
-      }
-      const warns = payload.warnings||[];
-      const mustConfirm = warns.some(w=>w.startsWith('LIVE LOAD'));
-      if(warns.length){
-        const msg='Design hand-off warnings:\n\n• '+(warns.join('\n\n• ')||'(none)')+(mustConfirm?'\n\nSend anyway?':'');
-        if(mustConfirm && !silent){ if(!window.confirm(msg)) return false; } else console.warn(msg);
-      }
-      if(silent){
-        // Republishing the same envelope is not news. BridgeHandoff.stamp()
-        // re-dates every payload, so compare with the volatile fields removed.
-        try{
-          const cur=window.BridgeHandoff&&window.BridgeHandoff.readOne(window.BridgeHandoff.latestId());
-          if(cur&&cur.payload){
-            const strip=o=>{ const c=Object.assign({},o);
-              delete c.producedAt; delete c.generatedAt; delete c.handoffId; delete c._schema;
-              delete c.schemaVersion; delete c.producer; delete c.generatedBy; return JSON.stringify(c); };
-            if(strip(cur.payload)===strip(payload)) return false;
-          }
-        }catch(e){}
-      }
-      const res = window.BridgeHandoff ? window.BridgeHandoff.publish(payload) : {ok:false,reason:'handoff module missing'};
-      if(res.ok){
-        // Remember the flavour so a locked republish rebuilds the same one.
-        try{ localStorage.setItem('bridgeSuite.v1.demandsKind','psbeam'); }catch(e){}
-        // A locked republish must not drag the engineer out of this app.
-        if(!silent) openPBD();
-        return true;
-      } else {
-        if(!silent) alert('Could not write to shared storage ('+res.reason+').\n\nUse the JSON Export on the Results step, then Import in the design app.');
-        return false;
-      }
-    }catch(err){
-      console.error('Design hand-off failed:',err);
-      if(!silent) alert('Design hand-off failed:\n\n'+((err&&err.message)||err)+'\n\n(See console for details.)');
-      return false;
-    }
-  };
+  /* PSLINK-Q1 (2026-12-03, engineer): the design hand-off (publishToDesign: the MIDAS demands sent to Prestressed Bridge Design, which no
+     longer reads them, NOMCT 2026-11-25) is removed; bridgeSuite.v1.demandsKind and any stored hand-off are left as they are. */
   /* ---- Dead-load channel lock ----
      LL & DL owns the cross-section, so it is the app that can say how much deck,
      barrier and wearing surface land on the design girder. Locked, that per-beam
@@ -21244,54 +20698,8 @@ function App() {
     return ()=>{ off(); window.removeEventListener('storage',onS); if(offBeam) offBeam(); };
   },[]);
 
-  /* ---- Demands channel lock ----
-     Turns the one-shot design hand-off into a standing subscription: every time
-     MIDAS results are re-pasted, or a different GFS member is selected, the new
-     envelope is pushed to the design app and adopted there without a banner.
-     MCT is the channel's only producer, so there is nothing for drives() to
-     arbitrate -- the lock alone is the gate. */
-  const demandsLocked=!!(BL&&BL.isLocked('demands'));
-  // Which design app a locked republish builds for: PS-Beam only since 2026-10-19 (a stored
-  // 'steel' kind from before, when ST-Girder was fed from here, is no longer used).
-  const demandsKind=()=>'psbeam';
-  // Geometry is part of the envelope: spans, supports and the section zones
-  // all end up in the payload, so an edit to any of them is new news for a
-  // locked design app even with the results untouched.
-  const demGeomKey=JSON.stringify([cfg.spans,cfg.supports,
-    cfg.aremaSection&&cfg.aremaSection.sectionZones,
-    cfg.aremaSection&&cfg.aremaSection.zonesEnabled]);
-  const demTimer=useRef(null);
-  useEffect(()=>{
-    if(!BL||!demandsLocked) return;
-    clearTimeout(demTimer.current);
-    // Debounced: pasting a MIDAS block rewrites resultsRows several times as it
-    // parses, and each write would otherwise be a separate storage event.
-    demTimer.current=setTimeout(()=>{
-      const k=demandsKind();
-      if(publishToDesign(k,true)){
-        BL.log({channel:'demands', app:LOCK_APP, source:'this app',
-          text:'republished analysis demands to PS-Beam'});
-      }
-    },900);
-    return ()=>clearTimeout(demTimer.current);
-  },[resultsRows,reportState,demandsLocked,demGeomKey]);
-  const toggleDemandsLock=(on)=>{
-    if(!BL) return;
-    if(on){
-      const k=demandsKind();
-      const wrote=publishToDesign(k,true);
-      // Locking with nothing pasted yet is legitimate -- it means "send them the
-      // moment I have them" -- so unlike geometry this does not refuse.
-      BL.lock('demands',LOCK_APP);
-      BL.log({channel:'demands', app:LOCK_APP, source:'this app',
-        text:'auto-send ON \u2014 PS-Beam now follows this analysis'
-          +(wrote?'':' (nothing new to send yet)')});
-      BL.toast('Demands locked','Every re-paste of MIDAS results is pushed straight into the design app until you unlock it.');
-    } else {
-      BL.unlock('demands',LOCK_APP);
-      BL.log({channel:'demands', app:LOCK_APP, source:'this app', text:'auto-send OFF'});
-    }
-  };
+  /* PSLINK-Q1 (2026-12-03): the demands channel lock (auto-send of every re-paste) is removed with the hand-off; a stored 'demands' lock
+     is left in storage untouched and no longer acted on. */
 
 
   const totalLen=cfg.spans.reduce((a,b)=>a+b,0);
@@ -21309,39 +20717,9 @@ function App() {
   const staleNotes=useMemo(()=>staleProjectNotes(cfg),[cfg.rating&&cfg.rating.vehicleName,cfg.rating&&cfg.rating.vehicleTon,cfg.loadCombos,cfg.aremaSection]);
   const [staleDismissed,setStaleDismissed]=useState(false);
   /* HOC (2026-11-10): the sidebar's Design Hand-off and Send geometry buttons (same JSX, handlers and padlocks), shown in the
-     Project step's Hand-offs card under "Send to other tools" */
+     Project step's Hand-offs card under "Send to other tools" (both removed since: MCNL 2026-12-01, PSLINK-Q1 2026-12-03) */
   const hoSends=(<>
-    <div style={IXHO_ROW}><b>MIDAS demands</b> <span style={IXHO_FROM}>to Prestressed Bridge Design (opens it in a new tab)</span>
-      <div style={{maxWidth:'420px',marginTop:'4px'}}>
-      {[{k:'psbeam',label:'Prestressed Bridge Design',icon:'🅿',accent:'#0e7490',light:'#ecfeff',border:'#a5f3fc'}].map(b=>{
-        // Solid orange = this is the app the locked channel is feeding. Being
-        // the locked target must NOT take away the button that opens the app --
-        // the click opens it either way. Stopping the auto-send is the padlock
-        // chip's job below, not this button's; fusing the two meant you had to
-        // unlock just to look at the app it was feeding.
-        const live=demandsLocked&&demandsKind()===b.k;
-        return (
-        <button key={b.k} onClick={()=>{ if(live) openPBD(); else publishToDesign(b.k); }}
-          title={live
-            ? 'Open '+b.label+' in a new tab. It stays locked — every re-paste of MIDAS results keeps flowing to it; use the 🔒 Locked chip to stop.'
-            : 'Publish the current MIDAS demands to shared storage and open '+b.label+' in a new tab.'}
-          style={{background:live?'#ea580c':'transparent',border:'1px solid '+(live?'#ea580c':'transparent'),borderRadius:'6px',color:live?'#fff':'#6b7280',
-            padding:'8px 10px',textAlign:'left',cursor:'pointer',fontSize:'12px',
-            fontFamily:"'IBM Plex Sans',sans-serif",fontWeight:live?'600':'400',
-            display:'flex',alignItems:'center',gap:'9px',width:'100%',transition:'all 0.12s'}}
-          onMouseEnter={e=>{if(live)return;e.currentTarget.style.background=b.light;e.currentTarget.style.borderColor=b.border;e.currentTarget.style.color=b.accent;}}
-          onMouseLeave={e=>{if(live)return;e.currentTarget.style.background='transparent';e.currentTarget.style.borderColor='transparent';e.currentTarget.style.color='#6b7280';}}>
-          <span style={{width:'20px',height:'20px',borderRadius:'50%',flexShrink:0,
-            background:live?'rgba(255,255,255,0.22)':'#f3f4f6',
-            border:'1px solid '+(live?'rgba(255,255,255,0.45)':'#e5e7eb'),display:'flex',alignItems:'center',justifyContent:'center',
-            fontSize:'10px',color:live?'#fff':b.accent}}>{live?'\ud83d\udd12':b.icon}</span>
-          <span style={{lineHeight:1.2}}>{live?('Auto-sending demands \u2192 '+b.label):b.label}
-            <span style={{color:live?'rgba(255,255,255,0.8)':'#9ca3af',fontSize:'9.5px'}}>{' \u2197'}</span></span>
-        </button>);
-      })}
-      {BLU.LockToggle&&<div style={{display:'flex',justifyContent:'flex-end',paddingRight:'4px'}}>
-        <BLU.LockToggle ch="demands" onToggle={toggleDemandsLock}/></div>}
-      </div></div>
+    {/* PSLINK-Q1 (2026-12-03, engineer): the "MIDAS demands to Prestressed Bridge Design" row (button and padlock) is removed. */}
     {/* MCNL (2026-12-01, engineer: LL & DL Distribution completely disconnected from the MCT): the "Send geometry to LL & DL" button and
         its geometry padlock are removed; LL & DL refuses a layout sent by the MCT. */}
   </>);

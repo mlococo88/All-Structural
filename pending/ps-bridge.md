@@ -6,7 +6,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 - One design lane (N_L = 1): the one-lane-only rule (NL1) is applied to I-girders and bulb tees (type k) only. Box beams, slabs (engine/lldf-fg.js types f/g) and NEXT still use the multi-lane term. After that, re-check RIDOT case 2 on a narrow bridge (N_L = 1, d_e limit).
 - Auto design (#1802–#1809) placeholders to review: release top steel cap relAsMax 2.0 in²; cost terms and unit prices; shipping weight = precast girder alone; owner standard patterns are MassDOT only; strand positions beside the voids not represented; auto design builds contiguous rows only (not the between-voids / in-webs placement).
-- PSLINK-Q1: remove the MIDAS (MCT) features that only fed the old PS app (demands hand-off and lock, demands JSON export, PS/ST Load Combos passthrough, PS-Beam capacity zone)? PSLINK-Q2: remove the MCT composite-section auto-fill from the PS app?
 
 ## Parked (moved from PENDING.md §3, 2026-12-03)
 
