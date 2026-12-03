@@ -101,6 +101,38 @@
       add({ id: 'pier.phiMn', label: 'Factored negative resistance at the pier', sym: '\\phi M_{n}', eq: '\\phi\\,M_{n}', sub: `${n(c.phiN, 3)}(${g(c.MnN, 0)})`, value: c.phiMnN, unit: 'kip-in', d: 0, note: `= ${n(c.phiMnN / 12, 1)} kip-ft.` }, c.phiN * c.MnN, 'cont.phiMnN');
       const kP = ckIx(R, 'Neg flexure (pier)');
       add({ id: 'pier.r', label: 'Ratio, negative flexure at the pier', sym: '\\frac{M_{u,n}}{\\phi M_{n}}', eq: '', sub: `\\frac{${g(c.MuN, 0)}}{${g(c.phiMnN, 0)}}`, value: c.dc, unit: '', d: 3, ok: kP >= 0 ? R.checks[kP].pass : undefined, ref: A10 + '5.12.3.3' }, c.MuN / c.phiMnN, 'cont.dc');
+      // PCR (2026-12-03, §4): crack control of the deck bars over the pier, 5.6.7 at Service I (engine/piercrack.js, R.pcr)
+      const pc = R.pcr;
+      if (pc) {
+        const A5 = A10 + 'Art. 5.6.7', kM = ckIx(R, 'Deck crack control (pier, 5.6.7)'), kF = ckIx(R, 'Deck bar stress (pier, 5.6.7)');
+        add({ id: 'pcr.Ms', label: 'Service I negative moment at the pier', sym: 'M_{s,n}', eq: pc.MPL ? 'M_{DC2,n} + M_{DW,n} + m\\,M_{LL+IM,n} + M_{PL,n} + M_{r,n}' : 'M_{DC2,n} + M_{DW,n} + m\\,M_{LL+IM,n} + M_{r,n}',
+          sub: pc.MPL ? `${n(pc.MDC2, 1)} + ${n(pc.MDW, 1)} + ${n(pc.mLL, 2)}(${n(pc.MLL, 1)}) + ${n(pc.MPL, 1)} + ${n(pc.Mr, 1)}` : `${n(pc.MDC2, 1)} + ${n(pc.MDW, 1)} + ${n(pc.mLL, 2)}(${n(pc.MLL, 1)}) + ${n(pc.Mr, 1)}`,
+          value: pc.Ms, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1 (Service I)', note: `Magnitudes; the moments of the Strength I M_u,n above (§fx.pier.Mu) with every γ = 1.0; m: owner live-load multiplier (1 for AASHTO); M_r,n: a negative restraint moment (5.12.3.3.2), 0 without restraint.${pc.MPL ? PN : ''}` },
+          pc.MDC2 + pc.MDW + pc.mLL * pc.MLL + pc.MPL + pc.Mr, 'pcr.Ms');
+        add({ id: 'pcr.ft', label: 'Tension at the deck top, gross composite section', sym: 'f_{t}', eq: '\\frac{12\\,M_{s,n}}{S_{td}}', sub: `\\frac{12(${n(pc.Ms, 1)})}{${g(pc.Std, 0)}}`, value: pc.ft, unit: 'ksi', d: 3,
+          note: 'S_td: the deck top fibre of the composite section in deck concrete (Section properties tab, §sec.Std).' }, pc.Ms * 12 / pc.Std, 'pcr.ft');
+        add({ id: 'pcr.fr', label: 'Modulus of rupture of the deck concrete', sym: 'f_{r}', eq: '0.24\\sqrt{f^{\\prime}_{c,deck}}', sub: `0.24\\sqrt{${n(pc.fcd, 2)}}`, value: pc.fr, unit: 'ksi', d: 3, ref: A10 + '5.4.2.6' }, 0.24 * Math.sqrt(pc.fcd), 'pcr.fr');
+        add({ id: 'pcr.trig', label: '5.6.7 applies where the tension exceeds 80 % of f_r (Service I)', sym: 'f_{t}\\ \\text{vs}\\ 0.80\\,f_{r}', eq: '', sub: `${n(pc.ft, 3)}\\ \\text{vs}\\ 0.80(${n(pc.fr, 3)}) = ${n(pc.frLim, 3)}`,
+          value: pc.applies ? 'applies' : 'does not apply', unit: '', ref: A5, note: pc.applies ? 'f_t > 0.80 f_r: the spacing of the deck bars is limited by Eq. 5.6.7-1.' : 'f_t ≤ 0.80 f_r: no spacing limit by 5.6.7 at the pier; s_max below is for information.' });
+        add({ id: 'pcr.n', label: 'Modular ratio, deck bars to girder concrete', sym: 'n', eq: '\\frac{E_{s}}{E_{c,girder}}', sub: `\\frac{29000}{${g(pc.Ec, 0)}}`, value: pc.n, unit: '', d: 3, ref: A10 + '5.4.3.2, 5.4.2.4', note: 'E_c of the girder: Section properties tab.' }, 29000 / pc.Ec, 'pcr.n');
+        add({ id: 'pcr.x', label: 'Depth of the compression zone above the soffit, cracked elastic section', sym: 'x', eq: '\\int_{0}^{x} b(y)(x - y)\\,dy = n A_{s}(d - x)', sub: '',
+          value: pc.x, unit: 'in', d: 2, note: 'Found by bisection; b(y): the girder outline at the height y (the stems of a NEXT; less the voids of a box beam or voided slab), by 800 strips. A_s, d: the pier section above (§fx.pier.d); the strands neglected; the deck and haunch are on the tension side.' }, undefined, 'pcr.x');
+        add({ id: 'pcr.Ac', label: 'Area of the compression zone and its centroid above the soffit', sym: 'A_{c},\\ \\bar{y}_{c}', eq: '\\int_{0}^{x} b(y)\\,dy,\\ \\frac{1}{A_{c}}\\int_{0}^{x} b(y)\\,y\\,dy', sub: '', value: `${n(pc.Ac, 1)} in², ${n(pc.yc, 2)} in`, unit: '',
+          note: `Equilibrium: A_c (x − ȳ_c) = ${n(pc.Ac, 1)}(${n(pc.x, 3)} − ${n(pc.yc, 3)}) = ${n(pc.Ac * (pc.x - pc.yc), 0)} in³ = n A_s (d − x) = ${n(pc.n, 4)}(${n(pc.As, 2)})(${n(pc.d, 2)} − ${n(pc.x, 3)}) = ${n(pc.n * pc.As * (pc.d - pc.x), 0)} in³.` });
+        add({ id: 'pcr.Icr', label: 'Moment of inertia of the cracked section about its neutral axis', sym: 'I_{cr}', eq: '\\int_{0}^{x} b(y)(x - y)^{2}\\,dy + n A_{s}(d - x)^{2}', sub: `\\int_{0}^{x} b(y)(x - y)^{2}\\,dy + ${n(pc.n * pc.As, 2)}(${n(pc.d, 2)} - ${n(pc.x, 3)})^{2}`, value: pc.Icr, unit: 'in^{4}', d: 0 }, undefined, 'pcr.Icr');
+        add({ id: 'pcr.fss', label: 'Tensile stress in the deck bars at Service I', sym: 'f_{ss}', eq: '\\frac{n\\,(12\\,M_{s,n})(d - x)}{I_{cr}}', sub: `\\frac{${n(pc.n, 3)}(12)(${n(pc.Ms, 1)})(${n(pc.d, 2)} - ${n(pc.x, 3)})}{${g(pc.Icr, 0)}}`, value: pc.fss, unit: 'ksi', d: 2, ref: A5 },
+          pc.n * pc.Ms * 12 * (pc.d - pc.x) / pc.Icr, 'pcr.fss');
+        add({ id: 'pcr.fssr', label: 'Deck bar stress limit, f_ss ≤ 0.60 f_y', sym: '\\frac{f_{ss}}{0.60\\,f_{y}}', eq: '', sub: `\\frac{${n(pc.fss, 2)}}{0.60(${n(pc.fy, 0)})}`, value: pc.fss / pc.fssLim, unit: '', d: 3, ref: A5,
+          ok: kF >= 0 ? R.checks[kF].pass : undefined, note: kF >= 0 ? '' : (pc.applies ? 'Reported: a check once the bar spacing is entered (Bridge layout tab, continuity card).' : 'Reported (5.6.7 does not apply).') }, pc.fss / pc.fssLim);
+        add({ id: 'pcr.beta', label: 'Ratio of the flexural strain at the tension face to that at the top bar layer', sym: '\\beta_{s}', eq: '1 + \\frac{d_{c}}{0.7(h - d_{c})}', sub: `1 + \\frac{${n(pc.dc, 2)}}{0.7(${n(pc.hc, 2)} - ${n(pc.dc, 2)})}`, value: pc.beta, unit: '', d: 3, ref: A10 + 'Eq. 5.6.7-2',
+          note: `h = h_c, the composite depth; d_c: ${pc.dcIn ? 'the cover to the centre of the top bar layer entered' : 'the depth to the bar centroid d_top (no cover to the top layer entered: equal for one layer, larger for two, so a smaller s_max)'}.` }, 1 + pc.dc / (0.7 * (pc.hc - pc.dc)), 'pcr.beta');
+        add({ id: 'pcr.ge', label: `Exposure factor (Class ${pc.cls} exposure condition)`, sym: '\\gamma_{e}', value: pc.ge, unit: '', d: 2, ref: A5, note: pc.cls === 2 ? 'Class 2 (the default): a deck surface exposed to deicing salts; Class 1 may be chosen on the continuity card.' : 'Class 1, as chosen on the continuity card.' }, undefined, 'pcr.ge');
+        add({ id: 'pcr.smax', label: 'Maximum spacing of the deck bars', sym: 's_{max}', eq: '\\frac{700\\,\\gamma_{e}}{\\beta_{s}\\,f_{ss}} - 2\\,d_{c}', sub: `\\frac{700(${n(pc.ge, 2)})}{${n(pc.beta, 3)}(${n(pc.fss, 2)})} - 2(${n(pc.dc, 2)})`, value: pc.smax, unit: 'in', d: 2, ref: A10 + 'Eq. 5.6.7-1' },
+          700 * pc.ge / (pc.beta * pc.fss) - 2 * pc.dc, 'pcr.smax');
+        if (pc.s != null) add({ id: 'pcr.r', label: 'Ratio, deck bar spacing over the pier', sym: '\\frac{s}{s_{max}}', eq: '', sub: `\\frac{${n(pc.s, 2)}}{${n(pc.smax, 2)}}`, value: pc.s / pc.smax, unit: '', d: 3, ref: A5,
+          ok: kM >= 0 ? R.checks[kM].pass : undefined, note: kM >= 0 ? 's: the bar spacing entered (Bridge layout tab, continuity card).' : 'Reported only: 5.6.7 does not apply (f_t ≤ 0.80 f_r).' }, pc.s / pc.smax);
+        else add({ id: 'pcr.none', label: 'Deck bar spacing over the pier', sym: 's', value: 'not entered', unit: '', note: 'Enter the spacing on the Bridge layout tab, continuity card, to check it against s_max (no check until then).' });
+      }
       const q = c.conn;
       if (q) {
         const pC = q.mll > 0 ? PLp(R, 'Mpos', q.x) / 12 : 0;

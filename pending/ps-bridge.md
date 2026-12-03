@@ -4,6 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 ## Open (2026-12-03)
 
+- PCR (deck crack control at the pier, built 2026-12-03, fixlog PCR): confirm the choices made overnight: Class 2 exposure by default (γ_e 0.75); d_c = d_top when the top-layer cover is blank; the compression zone is the girder's real outline; the two checks appear only once a bar spacing is entered (existing projects unchanged until then); restraint moment and pedestrian load included as in the Strength I pier moment.
 - PSLINK-Q1: remove the MIDAS (MCT) features that only fed the old PS app (demands hand-off and lock, demands JSON export, PS/ST Load Combos passthrough, PS-Beam capacity zone)? PSLINK-Q2: remove the MCT composite-section auto-fill from the PS app?
   - Engineer (2026-12-03): Q1 yes, Q2 yes: remove both from the MIDAS MCT generator (index.html; one PR for that tool, saved keys left in storage untouched, CLAUDE.md §5). Noted in pending/index.md.
 
@@ -11,7 +12,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 - **Status:** switched over 2026-11-28 (`docs/ps-bridge-plan.md`): `apps/ps-bridge/` is the app, `Prestressed Bridge Design.html` and `psbeam.html` redirect to it. Done since the entry was written: the MassDOT Part II standard shapes in the library (NEBT, NEDBT, NEXT F / D, spread box B36 / B48, adjacent box beams, deck beams; `engine/sections.js`), auto design (#1802–#1809), per-row strand positions (4b), MBE 4th Ed. labels (MBE4L), drawings + DXF, 3D view, Summary with run all, every-girder superReactions and bearing hand-offs, handling (Mast) and deck (A13.4) tabs, the comparison document (`tests/psbridge-oldnew.mjs`; the engineer had no projects saved in the old app).
 - Standard shapes still not in the library: PCEF, and other owners' standard sheets (the library is MassDOT Part II only).
-- Not yet built: deck bar crack control at the pier (5.6.7; needs bar spacing/exposure inputs; **next to build, engineer 2026-12-03**); restraint moments in the MBE ratings (today left out, citing MBE Art. 6A.5.10); temperature-gradient and axial restraint; continuous-span LL deflection and fatigue (simple-span estimates today).
+- Not yet built: restraint moments in the MBE ratings (today left out, citing MBE Art. 6A.5.10); temperature-gradient and axial restraint; continuous-span LL deflection and fatigue (simple-span estimates today).
 - Later phases still to come (plan): prelim + Suggest, strain-compatibility flexure option, owner deck tables, rating vehicle library, combined report.
 
 ## Notes from other chats
