@@ -318,7 +318,7 @@
      Q3: case 2 counts the pedestrian load as a loaded lane for the multiple presence factor (AASHTO LRFD 10th Ed. Art. 3.6.1.1.2, C3.6.1.1.2;
          RIDOT BDM 3.4.1.1.2): on every girder that takes w_PL > 0 in case 2, the lever rule and the rigid cross-section use m for N + 1
          lanes (shared/lldf.js p.pedLane, engine/lldf.js pedJ); the approximate equations (m built in), fatigue and g_Δ (no pedestrian load) are
-         unchanged. Decision (pending engineer review): m is applied to LL+IM only, not to the pedestrian load (as before: γ_LL on PL); case 2
+         unchanged. Decision (engineer, 2026-12-03, fixlog SBAPPR5): m is applied to LL+IM only, not to the pedestrian load (as before: γ_LL on PL); case 2
          with the vehicles alone (m for N lanes, no PL) is not worked separately: case 1 carries the same trucks on a wider roadway, with
          d_e no smaller, so it is not less than it. */
   /* MCURB (engineer's decision 2026-12-03; CLAUDE.md §4): MassDOT, a mountable sidewalk (a curb lower than 12 in: the 12 in rule, or as
@@ -354,7 +354,7 @@
       sub: `\text{base (fence): } ${n2(R0.ll.L.r)},\ ${n2(R0.ll.R.r)};\ \text{case 1: } ${n2(c1.ll.L.r)},\ ${n2(c1.ll.R.r)}`, value: g1.roadway, unit: 'ft', d: 2, ref: `${cite}`,
       note: 'Case 1 has its own faces, geometry and distribution factors (steps c1.*). The fence weight stays in the dead loads. The Loads tables, the deck, the drawings and the .lga export keep the faces with the fence.' });
     if (c2.pedJ) w.add({ id: 'pedm', label: `Case 2: the pedestrian load counts as one loaded lane for the multiple presence factor on ${c2.pedJ.map((v, j) => (v ? `G${j + 1}` : null)).filter(Boolean).join(', ')} (the girders that take w_PL)`, sym: 'm', eq: 'm(N + 1)', sub: '', value: c2.pedJ.filter(v => v).length, unit: 'girders', d: 0,
-      ref: CURB2_M[own], note: 'In the lever rule and the rigid cross-section, where m is applied explicitly (steps c2.df.*: "and the pedestrian load as one more loaded lane"). The approximate equations already contain m and are not changed; fatigue (one truck) and the deflection factor (no pedestrian load) are not changed. m is applied to LL+IM; the pedestrian load keeps γ_LL without m (decision pending engineer review).' });
+      ref: CURB2_M[own], note: 'In the lever rule and the rigid cross-section, where m is applied explicitly (steps c2.df.*: "and the pedestrian load as one more loaded lane"). The approximate equations already contain m and are not changed; fatigue (one truck) and the deflection factor (no pedestrian load) are not changed. m is applied to LL+IM; the pedestrian load keeps γ_LL without m (engineer decision 2026-12-03).' });
     c1.case = 1; c2.case = 2;
     R0.cases = { cite, mCite: CURB2_M[own], own, sides, c1, c2, c1fence, NL: [g1.NL, g2.NL], w: [g1.roadway, g2.roadway], steps: w.steps };
     return R0;

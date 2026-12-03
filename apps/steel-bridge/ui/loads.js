@@ -73,7 +73,7 @@
         ${e.type === 'curb' ? `${h.num(k + 'cw', `${s}Curb width`, 'in')}${h.num(k + 'ch', `${s}Curb height`, 'in')}${h.num(k + 'rw', `${s}Railing weight`, 'klf')}${h.num(k + 'rp', `${s}Railing load point from edge`, 'ft')}${opt(k + 'rf', `${s}Railing traffic face from edge`, 'ft', 'blank = load point')}`
           : barrierRows(P, h, sd, k, e, s)}${opt(k + 'face', `${s}Edge to traffic face`, 'ft', 'optional')}`; };
     const sw = sd => { const k = `xs.sidewalks.${sd}.`, s = sdh(`${sd === 'L' ? 'Left' : 'Right'} sidewalk`);
-      // RCURB (sb-ridot-curb PR, 2026-11-25; decision pending engineer review): "Mountable by vehicles" per sidewalk; absent = Automatic (the 12 in rule, as before)
+      // RCURB (sb-ridot-curb PR, 2026-11-25; engineer decision 2026-11-26, RCURB Q1): "Mountable by vehicles" per sidewalk; absent = Automatic (the 12 in rule, as before)
       const mo = (x.sidewalks[sd] || {}).mount, mv = mo === 'yes' || mo === 'no' ? mo : 'auto';
       return `<h4 class="sub">${sd === 'L' ? 'Left' : 'Right'} sidewalk</h4>${h.num(k + 'w', `${s}Width`, 'ft')}${h.num(k + 't', `${s}Thickness`, 'in')}${h.sel(k + 'mount', `${s}Mountable by vehicles`, [['auto', 'Automatic (RIDOT: no thicker than the mountable curb height; others: thinner than 12 in)'], ['yes', 'Yes, mountable'], ['no', 'No, not mountable']], mv)}${opt(k + 'fence', `${s}Railing / fence`, 'klf', 'none')}${opt(k + 'fenceX', `${s}Fence from deck edge`, 'ft', 'none')}`; };
     const cats = Object.entries(LD().CATS), dists = [['auto', 'Follows the method'], ['pilecap', 'MassDOT pile-cap'], ['equal', 'Equal (all beams)'], ['two', 'Two adjacent beams']];

@@ -6,7 +6,7 @@
      path: the project field (e.g. xs.sidewalks.L.fenceX); the page finds the input tab and the field from it (index.html tabOf / fieldOf).
      src:  where the check lives: 'model' (engine/model.js validate), 'loads' (engine/loads.js compute: its own input checks, message by
            message given the field they are about), 'analysis', 'stiffeners', 'crossframes', 'splices' (the input checks of those engines,
-           repeated here with the engines' own messages, on the project's own entries), 'pending' (new checks, Decision pending engineer review).
+           repeated here with the engines' own messages, on the project's own entries), 'pending' (new checks added by this app; the id is kept).
      cell: the row of a list input (span lengths, girder spacings, skews) the error is about, when known.
      host: the output tab that holds the field, for the few inputs that live on an output tab (Flexure f_ℓ, Constructibility f_ℓ, Rating φ,
            Welds inputs, Custom demand tables, demand source choices).
@@ -81,7 +81,7 @@
     if (!(S.imf >= 0)) add('analysis', 'analysis.imf', 'Dynamic load allowance must be zero or positive.');
     if (!(S.deflLimit > 0)) add('analysis', 'analysis.deflLimit', 'The live load deflection limit L/… must be positive.');
     if (!['none', '15', 'dl'].includes(S.crack)) add('analysis', 'analysis.crack', 'Cracked zones must be "none", "15" or "dl".');
-    // Decision (pending engineer review): an entered q_CL below zero is not used (engine/analysis.js clOf takes the owner's or the 20 psf default
+    // Assumption (this app's rule): an entered q_CL below zero is not used (engine/analysis.js clOf takes the owner's or the 20 psf default
     // instead), and an entered finishing machine load below zero is not applied (fmOf): both would compute with a value the user did not choose.
     if (a.clCalc === true && a.qCL !== '' && a.qCL != null && !(isNum(+a.qCL) && +a.qCL >= 0)) add('pending', 'analysis.qCL', 'Construction live load q_CL must be zero or positive (blank: the owner\'s value or 20 psf).');
     const fm = a.fm || {}; if (fm.P !== '' && fm.P != null && !(isNum(+fm.P) && +fm.P >= 0)) add('pending', 'analysis.fm.P', 'Finishing machine load P_fm must be zero or positive (blank: none).');

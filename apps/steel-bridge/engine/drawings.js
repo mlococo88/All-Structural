@@ -55,7 +55,7 @@
      concrete"; display only): a railing or fence over a barrier or a curb stands on its top surface (topAt below), in every renderer that
      reads these items (Drawings tab and sheets DXF, the Loads & LLDF graphic and its DXF, the 3D view). The top is that of the schematic
      barrier outline BAR_SCH (w = the barrier width at the deck by 34 in, the shape the Drawings tab draws); the Loads & LLDF graphic and the
-     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (pending engineer review: beyond it, on the sloped traffic
+     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (schematic, accepted by the engineer 2026-12-02, fixlog SBAPPR3, GD21: beyond it, on the sloped traffic
      face, they show the post starting below the block's top). */
   const APP_H = { bar: 34, rail: 42 };
   /* the schematic barrier outline as fractions [u / w, y / h] (u from the deck edge toward the roadway): the shape the DXF has drawn since
@@ -567,7 +567,7 @@
       let t = r ? r.t : o.txt ? o.txt(a, b, n, d) : n > 1 ? `${n}@${D.fmt(d)}` : D.fmt(b - a), w = tW(t, h); const mid = (a + b) / 2;
       lines.push(a, b); let fits = w + 0.8 * h <= b - a && !hitX(mid - w / 2 - 0.3 * h, mid + w / 2 + 0.3 * h, obst);
       /* DIM16: the note (0.7 h) under the dimension line where the text is inside its run (dir −1), else after the text; not on the framing
-         plan's crowded chains (o.strict): there the text gives n@s = the sum only (decision pending engineer review, fixlog DIM16) */
+         plan's crowded chains (o.strict): there the text gives n@s = the sum only (engineer decision 2026-12-02, fixlog DIM16, SBAPPR3) */
       if (r && r.note && !o.strict) {
         const wn = tW(r.note, 0.7 * h), yn = y - 1.1 * h;
         if (dir < 0 && fits && wn + 0.8 * h <= b - a && !hitX(mid - wn / 2 - 0.3 * h, mid + wn / 2 + 0.3 * h, obst)) { D.text(l, mid, yn, 0.7 * h, r.note, 1); boxes.push([mid - wn / 2, yn - 0.07 * h, mid + wn / 2, yn + 0.58 * h]); }
