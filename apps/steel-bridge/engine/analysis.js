@@ -608,7 +608,7 @@
      Only when the live load was run (an analysis with opt.ll false, e.g. constructibility, has R.cases null). */
   function casesOut(CS, DF1, xs) {
     const I = CS.info, cnt = k => CS.pick[k].filter(v => v === 2).length;
-    return { cite: I.cite, sides: I.sides, NL: I.NL, w: I.w, mO: CS.mO, PL: [0, CS.PL2], dfs: [DF1, CS.DF2], steps: I.steps,
+    return { cite: I.cite, mCite: I.mCite, own: I.own, sides: I.sides, NL: I.NL, w: I.w, mO: CS.mO, PL: [0, CS.PL2], dfs: [DF1, CS.DF2], steps: I.steps,
       c: CS.c, p: CS.p, pick: CS.pick, n2: Object.fromEntries(Object.keys(CS.pick).map(k => [k, cnt(k)])), N: xs.length };
   }
 
@@ -655,7 +655,7 @@
        this girder's factors in each case, and at the governing points the factored live load m·LL+IM + PL of each case and the one taken */
     const C = R.cases, cs = (lab, k, i, sym) => { if (!C || !R.ll) return; const c1 = C.c[0], c2 = C.c[1], p1 = C.p[0], p2 = C.p[1], gk = /^M/.test(k) ? 'gM' : /^VR/.test(k) ? 'gVR' : 'gVL', ks = k.replace(/(pos|neg)$/, ''), ky = k;
       const v1 = C.mO * c1.ll[ky][i] + (p1 ? p1[ky][i] : 0), v2 = C.mO * c2.ll[ky][i] + (p2 ? p2[ky][i] : 0), pc = C.pick[ky][i];
-      w.add({ id: `case.${lab}`, label: `RIDOT BDM 3.4.1.1.1, the more severe live-load case: ${sym} at x = ${n2(x[i])} ft (case ${pc} governs)`, sym: `m${ks === 'M' ? 'M' : 'V'}_{LL+IM} + ${ks === 'M' ? 'M' : 'V'}_{PL}`,
+      w.add({ id: `case.${lab}`, label: `${C.cite}, the more severe live-load case: ${sym} at x = ${n2(x[i])} ft (case ${pc} governs)`, sym: `m${ks === 'M' ? 'M' : 'V'}_{LL+IM} + ${ks === 'M' ? 'M' : 'V'}_{PL}`,
         eq: `\\${/neg$/.test(k) ? 'min' : 'max'}(m\\,g_{1}${ks === 'M' ? 'M' : 'V'}_{HL93},\\ m\\,g_{2}${ks === 'M' ? 'M' : 'V'}_{HL93} + ${ks === 'M' ? 'M' : 'V'}_{PL,2})`,
         sub: `\\${/neg$/.test(k) ? 'min' : 'max'}(${n2(C.mO)}(${St().n(c1.ll[gk][i], 4)})(${n1(c1.ll[ky][i] / (c1.ll[gk][i] || 1))}),\\ ${n2(C.mO)}(${St().n(c2.ll[gk][i], 4)})(${n1(c2.ll[ky][i] / (c2.ll[gk][i] || 1))}) + ${p2 ? `(${n1(p2[ky][i])})` : '0'})`,
         value: pc === 2 ? v2 : v1, unit: ks === 'M' ? kft : kip, d: ks === 'M' ? 1 : 2, ref: `${C.cite}; ${ED} Art. 3.6.1.6, Table 3.4.1-1`,
@@ -714,7 +714,7 @@
         w.add({ id: `defl.EI${q.k + 1}`, label: `Bridge stiffness shared equally by the ${B.nb} girders, span ${q.k + 1}, at x = ${n2(q.x)} ft`, sym: 'EI_{avg}', eq: '\\frac{\\sum_{j} E I_{n,j}}{N_{b}}',
           sub: `\\frac{${g0(B.E)}(${B.parts.map(t => `${t.n}(${g0(t.I)})`).join(' + ')})}{${B.nb}}`, value: B.E * B.Iavg, unit: 'kip-in^{2}', d: 0, ref: `${ED} Art. 2.5.2.6.2`,
           note: `ΣEI = ${big(B.E * B.sumI)} kip-in² (${B.parts.map(t => `${t.n} × ${t.label}: I_n = ${big(t.I)} in⁴ on ${t.lines.map(j => 'G' + (j + 1)).join(', ')}`).join('; ')}); I_avg = ${big(B.Iavg)} in⁴. This girder's own I_n here: ${big(B.Iown)} in⁴${many ? '' : ' (every girder line has this girder\'s plates: I_avg = I_n)'}. All design lanes loaded and all girders deflecting equally: the deflection is that of one lane on a girder of the average stiffness at every station (short-term composite I_n of each girder line, I_cr in the cracked zones), × g_Δ. The moments, shears and reactions keep this girder's own stiffness.` }); }
-      if (q.dP) w.add({ id: `defl.g${q.k + 1}`, label: `Deflection distribution factor, span ${q.k + 1}: all lanes loaded, all girders equal (worked on the Loads & LLDF tab)${q.cs ? `; RIDOT BDM 3.4.1.1.1 case ${q.cs}, the larger: g_Δ = ${St().n(q.gD12[0], 4)} (case 1), ${St().n(q.gD12[1], 4)} (case 2)` : ''}`, sym: 'g_{\\Delta}', eq: '\\frac{m N_{L}}{N_{b}}', sub: `\\frac{${n2(q.dP.m)}(${q.dP.NL})}{${q.dP.Nb}}`, value: q.gD, unit: '', d: 4, ref: `${ED} Art. 2.5.2.6.2, Table 3.6.1.1.2-1`,
+      if (q.dP) w.add({ id: `defl.g${q.k + 1}`, label: `Deflection distribution factor, span ${q.k + 1}: all lanes loaded, all girders equal (worked on the Loads & LLDF tab)${q.cs ? `; ${R.cases ? R.cases.cite : 'RIDOT BDM 3.4.1.1.1'} case ${q.cs}, the larger: g_Δ = ${St().n(q.gD12[0], 4)} (case 1), ${St().n(q.gD12[1], 4)} (case 2)` : ''}`, sym: 'g_{\\Delta}', eq: '\\frac{m N_{L}}{N_{b}}', sub: `\\frac{${n2(q.dP.m)}(${q.dP.NL})}{${q.dP.Nb}}`, value: q.gD, unit: '', d: 4, ref: `${ED} Art. 2.5.2.6.2, Table 3.6.1.1.2-1`,
         note: 'N_L design lanes, m the multiple presence factor for N_L lanes, N_b girders.' });
       w.add({ id: `defl.LL${q.k + 1}`, label: `LL deflection, span ${q.k + 1}, at x = ${n2(q.x)} ft`, sym: '\\Delta_{LL}', eq: 'g_{\\Delta}\\max(\\Delta_{truck}(1 + IM),\\ 0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})', sub: `${n3(q.gD)}(${n3(q.perLane)})`, value: q.d, unit: 'in', d: 3,
         ref: `${ED} Art. 2.5.2.6.2, 3.6.1.3.2`, ok: q.status === 'na' ? undefined : q.ok, note: `${q.ok ? '≤' : '>'} Δ_lim = ${n3(q.lim)} in${q.status === 'na' ? ' (reported, not checked: exterior girder under the owner rule)' : ''}. Governing per-lane case: ${q.case || '—'}. All lanes loaded, all girders deflecting equally (g_Δ)${q.EI ? `; per lane on a girder of the bridge-average stiffness EI_avg (step an.defl.EI${q.k + 1})` : ''}. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).` }); });
