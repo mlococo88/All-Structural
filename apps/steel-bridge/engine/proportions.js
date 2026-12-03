@@ -6,6 +6,8 @@
    Ported 2026-11-01 from GirderDetail ("Steel Bridge Design.html"), Girder section module GM.gs, checks() (anchor `id: 'GS1', grp: P1`),
    operation for operation:
      GS1  web proportions, D/t_w ≤ 150 (AASHTO LRFD 10th Ed. Art. 6.10.2.1.1, webs without longitudinal stiffeners); ratio (D/t_w)/150;
+     GS1  (key 'twr', ROLLTW 2026-12-03, engineer decision) at a location on a rolled segment (prj.rolled, engine/rolled.js webs): the
+          web thickness of a rolled shape t_w >= 0.25 in (Art. 6.7.3); t_w the tabulated (as ordered) web thickness; ratio 0.25/t_w;
      GS2  flange proportions (Art. 6.10.2.2), each flange: b_f/2t_f ≤ 12.0 (Eq. 6.10.2.2-1), b_f ≥ D/6 (Eq. 6.10.2.2-2), t_f ≥ 1.1t_w
           (Eq. 6.10.2.2-3); ratios (b/2t)/12, (D/6)/b_f, 1.1t_w/t_f;
      GS3  0.1 ≤ I_yc/I_yt ≤ 10 (Eq. 6.10.2.2-4), I_y = t b³/12 of the compression and the tension flange (top / bottom by the region);
@@ -30,6 +32,9 @@
   const rule = (o, id) => (window.SBDOwners && o && o !== 'AASHTO' ? window.SBDOwners.rule(o, id) : null);
   const cite = q => (q && window.SBDOwners ? window.SBDOwners.cite(q) : '');
   const flanges = r => [['top', r.topB, r.topT], ['bottom', r.botB, r.botT]];
+  // ROLLTW: the rolled segment at the location (prj.rolled: [{ x0, x1, name, tw }], engine/rolled.js webs), or null
+  const TWR = 0.25;
+  const rolledAt = (r, prj) => { const L = prj && Array.isArray(prj.rolled) ? prj.rolled : []; return r.x == null ? null : L.find(q => r.x >= q.x0 - 1e-9 && r.x <= q.x1 + 1e-9) || null; };
   // SBLB (2026-12-01): the longitudinal bars' A_r on the location's b_eff (engine/sections.js rebarIn); areas as saved: as before
   const deckOf = (prj, beff) => { const dk = (prj && prj.deck) || {}, rb = window.SBDSections && window.SBDSections.rebarIn ? window.SBDSections.rebarIn(dk.rebar, beff) : (dk.rebar || {}); return { nc: dk.composite === false, hand: !!dk.arHandoff, tdeck: dk.tdeck, Art: (rb.top && rb.top.A) || 0, Arb: (rb.bot && rb.bot.A) || 0 }; };
 
@@ -37,6 +42,7 @@
   function items(r, prj) {
     const out = [], D = r.D, tw = r.tw;
     { const v = D / tw; out.push(ck({ id: 'GS1', key: 'web', title: 'Web proportions, D/t_w ≤ 150', ref: `${ED} Eq. 6.10.2.1.1-1`, demand: v, capacity: 150, unit: '', step: 'fx.gs1.ok' })); }
+    { const q = rolledAt(r, prj); if (q) out.push(ck({ id: 'GS1', key: 'twr', title: `Web thickness of a rolled shape (${q.name}), t_w ≥ 0.25 in`, ref: `${ED} Art. 6.7.3`, demand: TWR, capacity: q.tw, unit: 'in', step: 'fx.gs1.twr' })); }
     flanges(r).forEach(([f, b, t]) => {
       out.push(ck({ id: 'GS2', key: f[0] + 'bt', title: `Flange proportions, ${f} flange, b_f/2t_f ≤ 12.0`, ref: `${ED} Eq. 6.10.2.2-1`, demand: b / (2 * t), capacity: 12, unit: '', step: `fx.gs2.${f}.bt` }));
       out.push(ck({ id: 'GS2', key: f[0] + 'bD', title: `Flange proportions, ${f} flange, b_f ≥ D/6`, ref: `${ED} Eq. 6.10.2.2-2`, demand: D / 6, capacity: b, unit: 'in', step: `fx.gs2.${f}.bD` }));
@@ -64,6 +70,8 @@
   function steps(r, prj) {
     const w = St().work('fx'), D = r.D, tw = r.tw, okv = (dem, cap) => cap >= dem - 1e-9 ? 'OK' : 'NG';
     { const v = D / tw; w.add({ id: 'gs1.ok', label: 'Web proportions (no longitudinal stiffeners)', sym: '\\frac{D}{t_{w}}', eq: '\\le 150', sub: `\\frac{${n2(D)}}{${n3(tw)}} = ${n2(v)} \\le 150`, value: okv(v, 150), unit: '', ref: `${ED} Eq. 6.10.2.1.1-1`, ok: v <= 150 + 1e-9 }); }
+    { const q = rolledAt(r, prj); if (q) w.add({ id: 'gs1.twr', label: `Minimum web thickness of a rolled shape (${q.name})`, sym: 't_{w}', eq: '\\ge 0.25\\ \\text{in}', sub: `${n3(q.tw)} ${q.tw >= TWR - 1e-9 ? '\\ge' : '\\lt'} 0.25`, value: okv(TWR, q.tw), unit: '', ref: `${ED} Art. 6.7.3`, ok: q.tw >= TWR - 1e-9,
+      note: `t_w: the tabulated web thickness of ${q.name} (as ordered). Art. 6.7.3: structural steel not less than 5/16 in thick, except the webs of rolled shapes; the web of a rolled beam not less than 0.25 in. Otherwise the rolled shape is checked as three plates (flanges b_f × t_f, web D = d − 2t_f; Girders tab, Section properties).` }); }
     flanges(r).forEach(([f, b, t]) => { const bt = b / (2 * t);
       w.add({ id: `gs2.${f}.bt`, label: `Flange proportions, ${f} flange: slenderness`, sym: '\\frac{b_{f}}{2t_{f}}', eq: '\\le 12.0', sub: `\\frac{${n2(b)}}{2(${n3(t)})} = ${n2(bt)} \\le 12.0`, value: okv(bt, 12), unit: '', ref: `${ED} Eq. 6.10.2.2-1`, ok: bt <= 12 + 1e-9 });
       w.add({ id: `gs2.${f}.bD`, label: `Flange proportions, ${f} flange: width`, sym: 'b_{f}', eq: '\\ge \\frac{D}{6}', sub: `${n2(b)} \\ge \\frac{${n2(D)}}{6} = ${n2(D / 6)}`, value: okv(D / 6, b), unit: '', ref: `${ED} Eq. 6.10.2.2-2`, ok: b >= D / 6 - 1e-9 });

@@ -274,3 +274,18 @@ test('ROLL-CAP migration: a segment saved with the uncapped plates of the first 
   const U = simple('W36X135'), r3 = M.importJSON(M.exportJSON(U)); assert.equal(r3.notes.length, 0); assert.equal(M.exportJSON(r3.project), M.exportJSON(U));
   const V = simple(), r4 = M.importJSON(M.exportJSON(V)); assert.equal(r4.notes.length, 0); assert.equal(M.exportJSON(r4.project), M.exportJSON(V));
 });
+
+// ROLLTW (2026-12-03, engineer decision): AASHTO LRFD 10th Ed. Art. 6.7.3, the web of a rolled beam not less than 0.25 in.
+//   CHECK CASE: the 60 ft hand-check bridge with W12X14 (tabulated t_w = 0.200 in): GS1 'twr' ratio 0.25 / 0.200 = 1.250, NG, at every
+//   flexure location of the rolled segment; with W36X135 (t_w = 0.600 in): 0.25 / 0.600 = 0.4167, OK. A plate girder has no 'twr' item.
+test('ROLLTW: a rolled shape\'s web t_w >= 0.25 in (6.7.3) on the Flexure tab (GS1), its worked step, and in Auto design\'s full check', () => {
+  const twr = P => W.SBDFlexureUI.build({ P, g: 0, src: 'analysis' }).rows.map(r => ({ r, c: r.checks.find(k => k.id === 'GS1' && k.key === 'twr') }));
+  const a = twr(simple('W12X14')); assert.ok(a.length > 5 && a.every(q => q.c), 'every location of the rolled segment');
+  a.forEach(({ r, c }) => { near(c.ratio, 1.25, 1e-12, 'W12X14 0.25/0.2'); assert.equal(c.ok, false); assert.equal(c.inUse, true); assert.match(c.ref, /Art\. 6\.7\.3/); assert.match(c.title, /W12X14/);
+    const st = r.steps.find(s => s.id === 'fx.gs1.twr'); assert.ok(st, 'worked step'); assert.equal(st.ok, false); assert.equal(st.value, 'NG'); assert.match(st.sub, /0\.200 \\lt 0\.25/); });
+  const b = twr(simple('W36X135')); assert.ok(b.every(q => q.c && Math.abs(q.c.ratio - 0.25 / 0.6) < 1e-12 && q.c.ok));
+  assert.ok(twr(simple(null)).every(q => !q.c), 'plate girder: no rolled-web item');
+  // Auto design's full evaluation (also the W-shape search's pass): the GS1 rolled-web check fails with W12X14
+  const Ev = W.SBDAutoDesign.evaluate(J(simple('W12X14')), { level: 'full' });
+  assert.ok(Ev.fails.some(f => f.mod === 'flexure' && f.id === 'GS1' && /rolled shape/.test(f.title) && Math.abs(f.r - 1.25) < 1e-12), JSON.stringify(Ev.fails.filter(f => f.id === 'GS1')));
+});
