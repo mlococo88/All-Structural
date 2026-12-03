@@ -8,7 +8,7 @@
 // 1. Hand check, a made-up bridge built here: 40 ft deck, 10 girders at 35/9 = 3.889 ft, 2.5 ft overhangs, 1.5 ft barriers, 6.5 ft sidewalks
 //    8 in thick (mountable) each side, so 27 ft curb to curb; 56 ft simple span; 75 psf; RIDOT (m = 1.2, η = 1). Lanes, factors, w_PL and the
 //    governing M_u of the exterior line G1 and the interior line G2 (under the sidewalk), before and after.
-// 2. Unchanged: the same bridge under AASHTO, MassDOT, CTDOT; RIDOT with the sidewalks set "not mountable"; RIDOT without sidewalks.
+// 2. Unchanged: the same bridge under AASHTO, CTDOT (MassDOT: two cases since 2026-12-03, sb-massdot-curb.test.mjs); RIDOT with the sidewalks set "not mountable"; RIDOT without sidewalks.
 // 3. Saved data: the new field xs.sidewalks.<side>.mount is optional; a project without it (every project saved before) gives exactly the
 //    results of 'auto'; an import / export round trip keeps the project as it was (no field added).
 // 4. The entered flag: 'yes' makes a 12 in sidewalk mountable (two cases), 'no' an 8 in one not mountable (one case, curb faces).
@@ -106,8 +106,9 @@ test('the case envelope: every station and effect takes the larger factored live
     R.llR.forEach((r, k) => close(m * r.max + (R.pl ? R.pl.R[k].max : 0), Math.max(...[0, 1].map(c => m * C.c[c].llR[k].max + (C.p[c] ? C.p[c].R[k].max : 0))), `R ${k}`, 1e-12)); }
 });
 
-test('unchanged: AASHTO, MassDOT, CTDOT (the same bridge), RIDOT with the sidewalks not mountable, RIDOT without sidewalks: one case, as before', () => {
-  for (const [ow, o] of [['AASHTO', {}], ['MassDOT', {}], ['CTDOT', {}], ['RIDOT', { mount: 'no' }], ['RIDOT', { noSw: true }], ['RIDOT', { t: 12 }]]) {
+// MCURB (engineer's decision 2026-12-03): MassDOT with a mountable sidewalk now takes the two cases too (tests/engine/sb-massdot-curb.test.mjs)
+test('unchanged: AASHTO, CTDOT (the same bridge), RIDOT with the sidewalks not mountable, RIDOT without sidewalks: one case, as before', () => {
+  for (const [ow, o] of [['AASHTO', {}], ['CTDOT', {}], ['RIDOT', { mount: 'no' }], ['RIDOT', { noSw: true }], ['RIDOT', { t: 12 }]]) {
     const P = proj(ow, o), RL = loads(P); assert.equal(RL.cases, undefined, `${ow} ${JSON.stringify(o)}: no cases`);
     for (const gi of [0, 1]) { const R = an(P, gi); assert.equal(R.cases, null); } }
   // a 12 in sidewalk (not mountable by the 12 in rule): its curb face bounds the roadway, as before
