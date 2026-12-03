@@ -12808,3 +12808,64 @@ Basis: engineer request 2026-12-02 (port of the old app's GirderDetail / Prelimi
 - **Saved data (§5):** none. **Other copies:** `apps/ps-bridge` keeps its own leaders and ticks (not changed; one tool per PR).
 - **Size (engineer, 2026-12-02, after the screenshots: "a little bigger"):** 0.6 h × 0.25 h each side → 0.75 h × 0.3 h each side (leaders and dimensions; DIMASZ 0.75 h / scale).
 - **tests/smoke/steel-bridge-dxf-unchanged.mjs (CI on #1821):** the tab graphics' Download DXF is compared with REF twice: this tree with the arrowheads switched off in the page (`SharedDxf.drawing` forced to `dimArrows: false`, `SBDDrawings.arrow` a no-op) must equal REF byte for byte (18 of 18 graphics: identical), and this tree as it is must have the arrow dimension style SDA… and SOLID arrowheads in every graphic with a DIMENSION. Once REF has LDRA the switch-off is skipped (`hasArrows`).
+
+
+## 2026-12-02 — branch leader-overlaps (LDRO) — no callout leader starts in or crosses a text (drawing only)
+
+Engineer (approved after LDRA): on the girder elevation sheets the tag A / B leaders started inside "TRANS. STIFF. AS SHOWN (TYP.)" (paper B also inside "WEB …"); on the standard details sheet the weld legend's leader started on its title "9. WELD SYMBOLS". Fix both; drawing layout only, no value or text change.
+
+- **`apps/steel-bridge/engine/drawings.js` `tag()`** (anchor `function tag(D, l, x, y, t, note, dx, dy`): new optional 9th argument `o = { S, y0, y1, ys }` (S: `scene(D, i0)` of the drawing so far; y0..y1: the band the tag must stay in; ys: other points of the same part up its height). Before:
+  ```js
+  function tag(D, l, x, y, t, note, dx, dy) {
+    dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h, cx = x + dx * 4 * h, cy = y + dy * 4 * h;
+  ```
+  After:
+  ```js
+  function tag(D, l, x, y, t, note, dx, dy, o) {
+    dx = dx == null ? 1 : dx; dy = dy == null ? 1 : dy; const h = D.h, r = 1.1 * h;
+    let m = 4;
+    if (o && o.S) {
+      const cand = (sx, sy, mm, ty) => { const cx = x + sx * mm * h, cy = ty + sy * mm * h, C = [cx - r, cy - r, cx + r, cy + r], N = note ? txBox(note, cx + sx * (r + 0.6 * h), cy - 0.4 * h, h * 0.75, sx < 0 ? 2 : 0) : null;
+        const bx = N ? [C, N] : [C], sg = [[[x, ty], [cx - sx * r * 0.7, cy - sy * r * 0.7]]], inBand = bx.every(B => B[1] >= o.y0 && B[3] <= o.y1);
+        return { sx, sy, mm, ty, bx, sg, txt: inBand && clearOf({ boxes: o.S.boxes, segs: [] }, bx, sg, [], 0), all: inBand && clearOf(o.S, bx, sg, [], 0) }; };
+      let pick = cand(dx, dy, 4, y);
+      if (!pick.txt) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = 4; mm <= 9; mm += 0.5) cs.push(cand(sx, sy, mm, ty));
+        pick = cs.find(c => c.all) || cs.find(c => c.txt) || pick; }
+      dx = pick.sx; dy = pick.sy; m = pick.mm; y = pick.ty; sceneAdd(o.S, pick.bx, pick.sg);
+    }
+    const cx = x + dx * m * h, cy = y + dy * m * h;
+  ```
+  (the drawing lines after it unchanged). Rule: a tag stays where it was (4 h out along (dx, dy)) when its leader crosses no text and its circle and note overlap no text; otherwise the first diagonal place 4 h to 9 h out (given direction first, then the other three; tip at y, then each of o.ys) whose leader, circle and note cross no line, else the first that crosses no text; if none, where it was. The arrow tip stays on the same part (same x; for A / B a point of the plate up the web, 0.5 then 0.4, 0.6, 0.3, 0.7, 0.2, 0.8 of the web depth).
+- **`elevation()`** (anchor `D.dimV(ly.d, yB, yB + Dw(S[0])`): the three `tag(...)` calls get `o`: `const tS = { S: scene(D, i0), y0: yB - bmax - 11 * h, y1: yB + yTop + tmax + 13.5 * h }` (between the plate schedule title at −12 h and the title notes at +14.2 h); A and B with `ys` at the fractions above (`alongWeb`), FS with `tS`.
+- **`apps/steel-bridge/engine/sheets.js` standard details, legend 9** (anchor `title('9. WELD SYMBOLS', 'AWS A2.4')`): the three weld symbols at y = −6 h, −14 h, −22 h (were 0, −8 h, −16 h). The first symbol's leader ran from the title's baseline up through the title to its reference line 3 h above it; now the whole legend is below "AWS A2.4".
+- **What moved (entity diff, 5 projects × papers D / B, old vs new engine):** paper D elevation sheets (elev, gelev*): only tag A (circle, letter, note, leader, arrowhead; built-in: circle from down-right of mid-web to down-left, the tip at 0.2 of the web depth on the same connection plate) and, on the gd_* projects, FS tags clear of the BOT. FL. labels; paper B elevations: tag B (now up-left of the bearing; the drawing re-centred 891 in to the right, i.e. the same entities translated) and, on some girder sheets, tag A; standard details sheet: the weld legend (and on paper B the construction staging notes below it, which follow the taller row). Every other sheet byte-identical (tests/baselines/dxf-sheets.json: only elev / gelev* / std keys changed).
+- **Paper B: labels laid out again (engineer, 2026-12-02: "re-lay out flange labels"; second commit).** The first commit left the A and FS tags of the paper-B girder elevations crossing the flange labels (end to end above and below a girder less than a text height deep, the web notes over the web). `elevation()` now has a compact mode, `const compact = yTop + tmax + bmax < 2.5 * h` (paper B at 1:1200; never on paper D):
+  - the TOP FL. / BOT. FL. / ROLLED SHAPE labels, the WEB labels and the notes "CONN. PL. (TYP.)" and "TRANS. STIFF. AS SHOWN (TYP.)" go through `lab(x, y, hh, t, j, o)`. Without compact mode it calls `D.text` exactly as before. In compact mode it queues the label in `LB`;
+  - the tags are drawn first (A, B and FS, all pointing up, `dy0 = compact ? 1 : -1`, 2.5 h to 9 h out (`o.m0`), band up to `yT + 3.6 h`, under the stud zones; FS from the top of the splice line `yT = yB + yTop + tmax` instead of the bottom flange);
+  - then each queued label goes, with the same text, size and justification, to the first row that has a place with no line or text in its box (pad 0.15 h) and within the girder's length. Rows: above the girder at 0.6, 1.75, 2.9 h (top flange, web, notes); below at 1.6, 2.75 h (bottom flange, web, notes); under the span dimensions at 8.7 h, then every 1.15 h. Within a row it takes the place nearest where the label was, its middle within its segment or a quarter of its width beyond (notes: 8 h left to 12 h right). If no row has such a place, it takes the nearest place along the girder;
+  - the plate schedule goes to `Math.min(yB - bmax - 12 * h, yLow - 1.3 * h)` (under the lowest label).
+  - Entity diff (5 projects): only the paper-B elev / gelev* sheets changed (68 of the 392 baseline keys). On them only the label texts, the tags (circles, letters, notes, leaders, arrowheads) and the plate schedule (182.4 in lower on the built-in) moved, and the whole drawing moved −180 in in x when re-centred on the sheet. Paper D and every other sheet are byte-identical to the first commit.
+  - New test "LDRO: paper B girder elevations: the flange, web and stiffener labels cross no line and no other text" (`textOverlaps`, `textLineHits`). The paper-B exception in the leader test is removed, so it now asserts zero crossings on every sheet, papers D and B, all 5 projects. Both tests fail on 14a934c and pass now.
+- **Governing provision:** none (drawing only). No computed value or text changes.
+- **Check case:** built-in project, paper D, elevation at 1:240 (h = 24 in): tag A before: tip (X(cps0), 0.5 D = 30 in), circle 96 in right and below; the tip lay inside "TRANS. STIFF. AS SHOWN (TYP.)" (baseline 0.4 D = 24 in, 16.8 in high). After: tip at 0.2 D = 12 in on the same plate, circle down-left; the leader crosses no text.
+- **Tests:** `tests/engine/sb-leader-arrows.test.mjs` new test "LDRO": every leader (an annotation line ending in an arrowhead, with the lines joined to it) on every sheet, papers D / B, 5 projects (as dxf-sheets projects()) neither starts in nor crosses a text box (`overlap.mjs` textBoxes; `segHitsPoly` now exported); fails before (D elev tag A; D std weld legend; B elev tag B), passes after. Baseline `tests/baselines/dxf-sheets.json` re-recorded (RECORD_DXF=1) after the entity diff; dxf-detc unaffected.
+- **Saved data (§5):** none.
+
+## 2026-12-03 — branch leader-overlaps (SBFNC) — typical section: a fence on the barrier, the deck-edge chain and callouts cleaned up (drawing only)
+
+Engineer (screenshot of a real project, left barrier 1'-2" x 32" from its geometry, 7'-2" sidewalk, fence 6" from the deck edge on the barrier): "very messy". The small 6" / 8" dimensions were crammed together, their extension lines ran from the deck top up through the barrier and along the fence (so the fence looked like it went down to the deck), and the barrier callout's arrow landed on the fence's foot with its leader along the sloped face. Fixed in `apps/steel-bridge/engine/drawings.js appDraw()` and `chainFit()`. No dimension value, text or other part of the section changes.
+
+- **Extension lines** (anchor `const yC = yTop + top + 1.5 * h, C = chainFit(`): before `xs.map(x => [x, yTop])` (every point of the deck-edge chain referenced to the deck top). After: `xs.map(x => [x, topX(x)])`. `topX(x)` is the top of whatever stands at x: the barrier outline (`topOf(barOutline(a), u)`), a sidewalk / curb / median top, or a railing / fence top (within its 6 in rail marks); otherwise the deck top. Each extension line starts 0.06 k above that point (SharedDxf's usual gap), so none runs through a barrier or along a fence. The dimension line, its points along x, the values and the texts are unchanged.
+- **Texts of runs too short for them** (`chainFit` new option `o.noLdr`, used only by this chain): before, such a text went on the row above with a leader and arrowhead to the middle of its run, on top of the run's own arrowheads. After: where the row place straight over its own run is free (`off === 0`, and with `o.noLdr` also clear of the texts written inside runs, 0.3 h aside), the text sits there with no leader. Otherwise it gets a leader as before. Every other chainFit (framing plan, section spacing / out-to-out) is unchanged.
+- **Barrier callout** (anchor `q.xf = cand.find(ok)`): two changes.
+  - Order: a railing or fence standing on a barrier now gets its callout place after the barriers (`onBar`). Before, in order of x, the fence took the place beside itself and the barrier's leader crossed it.
+  - Tip: if a railing or fence on the barrier lies at the tip or between the tip and the leader (6 in rail marks + 0.5 h), the barrier's arrow points at the barrier's top surface 0.5 h past the fence's rail marks, on the leader's side (`q.ty`, the outline's top there).
+  - Fallback: if there is no room on that side, the tip goes on the other side and the leader runs straight up to 0.5 h under the chain, across, then up (`q.dog`). The paper-D/B sheets of the 5 test projects never need it.
+- **Entity diff** (5 projects, papers D and B, vs 77b8721): only the "sec" sheets change (20 of 392 baseline keys). Their changes: the deck-edge chain's DIM entities (extension-line origins) and, where a run's text had been lifted, its leader LINE and arrowhead SOLID removed. The texts are at the same places. `tests/baselines/dxf-sheets.json` re-recorded (RECORD_DXF=1) after that.
+- **Governing provision:** none (drawing only).
+- **Check case:** the engineer's case at sheet scale.
+  - The 6" run (deck edge to fence): its extension lines now start at the barrier top (32 + 8 = 40 in above the deck) and at the fence top (40 + 42 = 82 in). Before, both started at the deck top (0).
+  - The "6"" text sits 1.6 h over its run with no leader.
+  - The barrier callout's tip moved from the fence foot (6 in) to 6 + 3 + 0.5 h in from the deck edge, on the sloped face.
+- **Tests:** `tests/engine/sb-fence-on-barrier.test.mjs` new test "SBFNC". Three fence-on-barrier fixtures (scheme barriers with fences on top and face, geometry barriers, the engineer's case), each at sheet scale and Summary scale. It checks that no extension line crosses or runs along a DECK-BARR outline or a DECK-RAIL line, no dimension text overlaps another text or an arrowhead, and no callout leader crosses a fence / railing. Fails before, passes after.
+- **Saved data (§5):** none.

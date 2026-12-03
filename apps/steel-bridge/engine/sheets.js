@@ -528,7 +528,8 @@
     atG(() => { title('8. BEARING STIFFENERS AT SKEWED SUPPORTS', 'OPTIONS'); D.rect(ly.g, -20, -0.28, 20, 0.28); D.rect(ly.p, -0.4, 0.28, 0.4, 7); D.rect(ly.p, -0.4, -7, 0.4, -0.28);
       const a = Math.max(...G.skews.map(Math.abs)) * Math.PI / 180; D.line(ly.c, -10 * Math.sin(a), -10 * Math.cos(a), 10 * Math.sin(a), 10 * Math.cos(a), D.ltype('CENTER'));
       NT(D, ly.t, -20, -10, '', [`A: NORMAL TO THE WEB (SHOWN), PREFERRED WHERE THE SKEW IS 20 DEG. OR LESS. B: PARALLEL TO THE BEARING LINE FOR LARGER SKEWS (THIS BRIDGE ${f2(a * 180 / Math.PI)} DEG.).`], 46); });
-    atG(() => { title('9. WELD SYMBOLS', 'AWS A2.4'); weld(D, ly.t, 0, 0, '5/16', false, 'fillet', 'FILLET, ARROW SIDE'); weld(D, ly.t, 0, -8 * h, '5/16', true, 'fillet', 'FILLET, BOTH SIDES'); weld(D, ly.t, 0, -16 * h, '', false, 'cjp', 'CJP GROOVE'); });
+    // LDRO (2026-12-02): the three symbols 6 h lower (were at 0, -8 h, -16 h): the first leader ran from the title's baseline up through the title
+    atG(() => { title('9. WELD SYMBOLS', 'AWS A2.4'); weld(D, ly.t, 0, -6 * h, '5/16', false, 'fillet', 'FILLET, ARROW SIDE'); weld(D, ly.t, 0, -14 * h, '5/16', true, 'fillet', 'FILLET, BOTH SIDES'); weld(D, ly.t, 0, -22 * h, '', false, 'cjp', 'CJP GROOVE'); });
     const i0 = D.mark(); NT(D, ly.t, 0, 0, 'CONSTRUCTION STAGING NOTES (TYPICAL; VERIFY FOR THE PROJECT)', [`ERECT GIRDERS IN PAIRS WITH ${BW}S INSTALLED BEFORE RELEASE; COMPLETE FIELD SPLICES TO FULL TENSION BEFORE PLACING DECK FORMS.`,
       `DO NOT REMOVE ${BW}S OR TEMPORARY BRACING UNTIL THE DECK HAS REACHED 75 PERCENT OF f'c.`, 'PLACE THE DECK IN THE SEQUENCE SHOWN ON THE PLANS (POSITIVE MOMENT REGIONS FIRST); GIRDERS ACT NONCOMPOSITE UNTIL THE DECK CURES.',
       'OVERHANG BRACKETS BY THE CONTRACTOR, DESIGNED FOR THE LOADS ON THE DECK OVERHANG SHEET; CHECK EXTERIOR GIRDER ROTATION.'], 110);
