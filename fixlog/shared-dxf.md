@@ -204,3 +204,22 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - Tools that load shared/dxf.js: BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge (the only one that turns the option on).
 ### Other copies
 - None.
+
+## 2026-12-02 — branch section-fills (SFIL) — opt-in background entities (`o.bg`) for section fills; Steel Bridge only   [display only]
+### Request
+- Engineer (approved mockups): section fills in the Steel Bridge drawings at a chosen opacity on screen and in the printed sheets, drawn behind the outlines. Every other tool's output must stay byte-identical: opt-in.
+### Where / before / after (shared/dxf.js)
+- New helper before `function drawing(opt)`: `function bgOf(e, o) { if (!o || !o.bg) return e; e.bg = 1; if (o.opacity != null) e.fo = o.opacity; if (o.color) e.sc = o.color; if (o.poly) e.pp = (copy); if (o.noPreview) e.np = 1; return e; }`.
+- `D.pline = (l, pts, closed, lt) => { D.E.push({ … }); }` → `(l, pts, closed, lt, o) => { D.E.push(bgOf({ … }, o)); }`; `D.circle = (l, x, y, r)` → `(l, x, y, r, o)` with `bgOf`; `D.solid(l, pts, o)`: `D.E.push(e)` → `D.E.push(bgOf(e, o))` (`o.opaque` as before).
+- `D.move`: also moves `e.pp` where an entity has one.
+- `toSVG`: a bg entity goes into the fills group (drawn first, behind every other entity, in its order): SOLID → `<polygon points="(pp, else pts)" fill="(sc, else the layer colour)" fill-opacity="(fo, else opt.fill)" stroke="none"/>` (nothing for `np`); CIRCLE → a filled dot; PL / LINE → a line at 0.35 × the line width. Every entity without `bg`: the same branch as before.
+- `write` (DXF): unchanged (a bg entity is the same LINE / POLYLINE / CIRCLE / SOLID; the caller puts it before what it is behind).
+### Governing provision
+- None (drawing display; no value computed or changed).
+### Check case
+- `D.solid(l, [[0,0],[1,0],[1,1]], { bg: true, opacity: 0.5, color: '#123456', poly: [[0,0],[1,0],[1,1]] })` plus a `noPreview` part: one `<polygon … fill="#123456" fill-opacity="0.5" stroke="none"/>` before the first line of the SVG; two SOLIDs in the DXF; the SVG with that polygon removed is the SVG of the same drawing without the two bg solids.
+### How verified
+- Byte-identity for every other tool: a Node script loads the base branch's `shared/dxf.js` (origin/ccr-1f996397-a4f582) and this one in two contexts and builds the same 400 random drawings through every API call without the option (line, pline, rect, circle, arc, solid, opaque solid, text, dim, dimH, dimV, chainH / chainV with and without close, dimArrows on and off, move, several scales, layer and entity linetypes): toDXF, toSVG (also with i0 / i1 / frame / fill), sheetSVG, bbox, the entity list and validate are identical. `tests/engine/sb-section-fills.test.mjs` SFIL 8; the tools' own tests (`tests/engine/affected.mjs`).
+- Tools that load shared/dxf.js: BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge (the only one that uses `o.bg`).
+### Other copies
+- None.

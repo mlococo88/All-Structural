@@ -211,6 +211,9 @@
                   project last sent / loaded (engine/hostale.js); not read by any calculation. On the open project it is a hidden
                   (non-enumerable) property: hideRec (importJSON) hides it, exportJSON writes it back as the last field of the file,
                   carryRec copies it to another project object (Undo / Redo, the saved-state text). A project without it is unchanged.
+     -- added 2026-12-02 (SFIL, section fills), optional, drawing only (no result reads it); written only when not the default --
+     drawings: { fill: 'off' | 'color' | 'hatch' | 'both' }: the section fills of the drawings (engine/drawings.js fills; Settings › Detailing
+                  standards › Drawings); absent (or the object absent) = 'color', the engineer's default for new and existing projects
    } */
 (function () {
   'use strict';
@@ -749,6 +752,9 @@
     else if (p.custom) Object.keys(p.custom).forEach(k => { const m = p.custom[k]; if (!m || typeof m !== 'object' || Array.isArray(m)) { E(`custom.${k}`, `Custom demands (${k}) must be an object.`); return; }
       Object.keys(m).forEach(gk => { const e = m[gk]; if (!e || typeof e !== 'object' || (e.rows != null && !Array.isArray(e.rows)) || (e.sup != null && !Array.isArray(e.sup))) E(`custom.${k}.${gk}`, `Custom demands (${k}, ${gk}): rows and sup must be lists.`); }); });
     if (p.demandSrc != null && (typeof p.demandSrc !== 'object' || Object.values(p.demandSrc).some(v => !['analysis', 'example', 'project', 'custom'].includes(v)))) E('demandSrc', 'Demand source choices must be analysis, example, project or custom.');
+    // SFIL (2026-12-02): the drawings' section fills (drawing only: a warning, the drawings use Color for another value)
+    if (p.drawings != null && (typeof p.drawings !== 'object' || Array.isArray(p.drawings))) W('drawings', 'Drawing settings must be an object (the drawings use the defaults).');
+    else if (p.drawings && p.drawings.fill != null && !['off', 'color', 'hatch', 'both'].includes(p.drawings.fill)) W('drawings.fill', 'Section fills: off, color, hatch or both (the drawings use Color).');
     if (p.flexure != null && p.flexure.fl != null && p.flexure.fl !== '' && !(isNum(p.flexure.fl) && p.flexure.fl >= 0)) E('flexure.fl', 'f_ℓ (Flexure tab) must be a number, 0 or more (ksi).');
     return { errors, warnings };
   }
