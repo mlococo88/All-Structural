@@ -34,7 +34,7 @@ test('hand check 1: Interior 30 / Exterior 36, diaphragm W27x84 (CF10 nearest W2
     assert.equal(c.items[0].st, 'warn'); assert.equal(c.status, 'warn');
     const dep = C.find(q => q.id === 'CFD').items.find(i => /^Depth/.test(i.loc)); assert.equal(dep.st, 'warn'); assert.equal(+dep.r.toFixed(3), 1.064);
     assert.equal(rptSt(dia(two(30, 36), 'W27x84'), gi), 'Warning');
-    const G = sum(dia(two(30, 36), 'W27x84'), gi); assert.ok(G.warn.includes(W10)); assert.equal(G.cells.cf.nWarn, 3, 'CFD depth (intermediate, end) and CF10');
+    const G = sum(dia(two(30, 36), 'W27x84'), gi); assert.ok(G.warn.includes(W10)); assert.equal(G.cells.cf.nWarn, 3, 'CFD depth (intermediate, end) and CF10 (SBLAT2, 2026-12-03: the CFE lateral-transfer line has no status, not counted)');
   }
 });
 
