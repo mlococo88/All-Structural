@@ -435,7 +435,7 @@
   /* tabOf(path): the input tab that holds an input path (error dots, links). The tab drawn with that data-path when there is one, else these
      rules (paths not drawn now: another girder, a field shown only for another choice, one span of the list). */
   const TAB_RULES = [[/^splices/, 'spl'], [/^(fatigue|studs)/, 'fs'], [/^stiffeners/, 'stf'], [/^crossframes\.wind\b/, 'loads'], [/^(framing|crossframes)\b/, 'framing'],
-    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\b/, 'ad']];
+    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules|drawings)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\b/, 'ad']];
   const tabOf = p => { const el = p && document.querySelector(`#inPanes [data-path="${String(p).replace(/["\\]/g, '\\$&')}"]`), pn = el && el.closest('[data-pane]');
     if (pn) return pn.dataset.pane; const r = TAB_RULES.find(q => q[0].test(p || '')); return r ? r[1] : 'mat'; };
   /* SB-2 (2026-11-12, engineer: girder types): each girders[] entry is a girder TYPE (its plates, b_eff, position, label) assigned to one or
@@ -583,7 +583,10 @@
           + '<p class="note">Client name: blank = the selected DOT\'s name (Bridge owner (DOT) rules, below) is used in the title block, the report and the drawings.</p>'
           + (window.SBDInputCheck ? `<p class="note">${esc(window.SBDInputCheck.NOTE)}</p>` : ''))   // SBINV: the input check rule (engineer rule 2026-11-10: decisions noted in the app)
         + UL.ownerCard(P, { num, sel, card, esc })   // moved here from the Cross-section & loads tab (UI only)
-        + (window.SBDHandoffUI ? window.SBDHandoffUI.card(P, ui) : ''),   // B2: hand-offs to and from the other tools (ui/handoffs.js)
+        + (window.SBDHandoffUI ? window.SBDHandoffUI.card(P, ui) : '')   // B2: hand-offs to and from the other tools (ui/handoffs.js)
+        // SFIL (2026-12-02, engineer request): the section fills of the drawings (drawings.fill; absent = Color). Shown in Settings › Detailing standards
+        + card('Drawings', `${sel('drawings.fill', 'Section fills', [['off', 'Off (outlines only)'], ['color', 'Color (50 % transparent)'], ['hatch', 'Hatch (black and white)'], ['both', 'Color + hatch']], window.SBDDrawings ? window.SBDDrawings.fills.modeOf(P) : 'color')}
+          <p class="note" id="dwg-fill-note">Section fills of the drawings (Drawings tab: the previews, the printed sheets and the DXF): the typical cross-section, the girder section sheet and the field splice, cross-frame / diaphragm, deck overhang and shear connector details. Filled: the deck slab and the haunch (concrete), the barriers, curbs, sidewalks and medians, and the girder plates; a hidden outline (the integral wearing surface) is not filled; the rebar, outlines, text and dimensions are drawn over the fills. <b>Color</b> (the default): concrete gray, barriers and the like tan, steel blue, 50 % transparent. <b>Hatch</b> (black and white): concrete and barriers stippled (dots and small triangles, as AutoCAD AR-CONC), steel plates solid dark (too thin for a diagonal hatch). <b>Color + hatch</b>: a light colour (30 %) under the stipple, steel solid blue. <b>Off</b>: outlines only. In the DXF (R12: no transparency, no hatch entity) the fills are opaque SOLIDs on their own layers (S-DECK-FILL, S-DECK-BARR-FILL, S-GRDR-FILL, …) and the stipple dots and triangles are on S-DECK-HATCH, S-DECK-BARR-HATCH, …: freeze those layers or set their transparency in CAD. Display only: no result changes.</p>`),
       // TABR (2026-11-09): the input tabs reorganised, display only (every input keeps its data-path, kind and handler; nothing computed changes)
       layout: card('Spans', `${sel('spans.continuity', 'Continuity', [['continuous', 'Continuous'], ['simple', 'Simple spans']])}
         <div class="fRow"><label for="i_spans">Span lengths</label><input type="text" id="i_spans" data-kind="spans" value="${esc(P.spans.lengths.join(', '))}" style="width:180px"><span class="unit"></span></div>
@@ -670,6 +673,8 @@
       if (el.value && RL.apply(s, el.value)) { rlAsk = null; rlRun = null; changed(true); } return; }
     if (el.id === 'i__lovLd') { ui.lov = el.value === 'line'; saveUi(); drawInputs(); return; }   // SBLO: entered for the type or the line only (UI choice, sbd2.ui)
     if (window.SBDDeckUI && window.SBDDeckUI.onChange(el, P)) { changed(true); return; }   // DK: the Deck design card (data-dk; ui/deck.js)
+    // SFIL (2026-12-02): drawings.fill saved only when not the default (Color); Color removes the field (and an empty drawings object), so a project that never changed it keeps its file as it was
+    if (el.dataset.path === 'drawings.fill') { if (el.value === 'color') { if (P.drawings) { delete P.drawings.fill; if (!Object.keys(P.drawings).length) delete P.drawings; } } else { P.drawings = P.drawings || {}; P.drawings.fill = el.value; } changed(true); return; }
     if (window.SBDAnalysisUI.onInputChange(el, P, Math.min(ui.g, P.girders.length - 1), { lov: lovOn() ? { j: lnSel() } : null })) { changed(true); return; }   // AIN: the analysis inputs (ui/analysis.js)
     if (el.dataset.path === 'xs.nb') { const LT0 = M.lineTypes(P), nb0 = LT0.length; if (UL.onChange(el, P)) { const ch = M.renumberLines(P, LT0); changed(true); if (ch) nbNotice(nb0, ch); else nbOffer(nb0); return; } }   // SB-2: N_b changed; SBNB (SB-14): typed projects re-assigned at once, with a notice and Undo
     if (UL.onChange(el, P)) { changed(true); return; }

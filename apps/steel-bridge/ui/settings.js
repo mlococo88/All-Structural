@@ -25,7 +25,7 @@
     ['comp', 'Composite section', 'How the deck works with the girder.'],
     ['deck', 'Deck design', 'Office standards for the deck slab (the optional deck design).'],
     ['anl', 'Analysis and limit states', 'Method choices, factors and limits used in the analysis and the checks.'],
-    ['det', 'Detailing standards', 'The office’s standard details: cross-frames, stiffeners, studs and field splices.'],
+    ['det', 'Detailing standards', 'The office’s standard details: cross-frames, stiffeners, studs, field splices and the drawings’ section fills.'],
     ['ad', 'Auto design', 'Search limits and costs of Auto design.']
   ].map(([id, name, intro]) => ({ id, name, intro }));
 
@@ -124,6 +124,7 @@
     { k: 'framing.flSkI', l: 'f<sub>ℓ</sub>, interior girders' }, { k: 'framing.flSkE', l: 'f<sub>ℓ</sub>, exterior girders near the supports' },
     { k: 'framing.flSkE2', l: 'f<sub>ℓ</sub>, exterior girders over the whole span' }, { k: 'framing.flSkG', l: 'Load factor on f<sub>ℓ</sub>' }]);
   const tyLab = (side, k) => { const n = document.querySelector(`#inPanes [data-path="stiffeners.${side}.types.${k}.name"]`); return `${side === 'bearing' ? 'Bearing' : 'Transverse'} type ${k}${n && n.value ? ' (' + n.value + ')' : ''}: `; };
+  add('det', 'Drawings', 'proj', [{ k: 'drawings.fill', l: 'Section fills', note: '#dwg-fill-note' }]);   // SFIL (2026-12-02): off / color (default) / hatch / both
   add('det', 'Stiffeners', 'stf', [
     { k: 'stiffeners.transverse.gS', l: 'Transverse stiffener plate grade', pfx: 'Transverse stiffeners: ' }, { k: 'stiffeners.transverse.Fexx', l: 'Transverse stiffener electrode F<sub>EXX</sub>', pfx: 'Transverse stiffeners: ' },
     { k: 'stiffeners.transverse.types.*', re: /^stiffeners\.transverse\.types\.([^.]+)\.(w|gap|wf|c)$/, s: '[data-path^="stiffeners.transverse.types."]', l: 'Transverse stiffener welds and clips (per type)', pre: m => tyLab('transverse', m[1]) },
