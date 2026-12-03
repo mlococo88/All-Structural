@@ -21,7 +21,9 @@
      GS4  (keys 'bart' / 'barb', 'spt' / 'spb'; GS4B 2026-12-03, engineer decision) the longitudinal bars picked on the Deck card (SBLB,
           SBDModel.deckRebar: A_b, s of each layer with bars): bar size not larger than No. 6, A_b ≤ 0.44 in² (ratio A_b/0.44), and
           spacing not more than 12 in (ratio s/12), at every negative-flexure location of a composite girder; a layer with a saved area
-          only (legacy, no bars): a 'not checked' item. The 60 ksi minimum yield of the bars (also 6.10.1.7) is not checked here.
+          only (legacy, no bars): a 'not checked' item.
+     GS4  (key 'fyr'; GS4F 2026-12-03, engineer decision) the specified minimum yield strength of the longitudinal deck reinforcement
+          F_yr ≥ 60 ksi (prj.mat.Fyr, Materials tab), ratio 60/F_yr, at every negative-flexure location where 'ar' is checked.
    Not in GirderDetail: the bar size and spacing limits (GirderDetail had no bar input).
    Warning items carry warn: true, inUse: false and no ratio (as GirderDetail's 'warn' items, which no ratio governs). The worked steps
    have the ids fx.gs1.ok, fx.gs2.<flange>.<k>, fx.gs3.ok, fx.gs4.req / .ok / .top, fx.gs22.
@@ -42,7 +44,11 @@
   // SBLB (2026-12-01): the longitudinal bars' A_r on the location's b_eff (engine/sections.js rebarIn); areas as saved: as before
   const deckOf = (prj, beff) => { const dk = (prj && prj.deck) || {}, rb = window.SBDSections && window.SBDSections.rebarIn ? window.SBDSections.rebarIn(dk.rebar, beff) : (dk.rebar || {}); return { nc: dk.composite === false, hand: !!dk.arHandoff, tdeck: dk.tdeck, Art: (rb.top && rb.top.A) || 0, Arb: (rb.bot && rb.bot.A) || 0, L: [['t', 'top', rb.top], ['b', 'bottom', rb.bot]] }; };
   // GS4B (2026-12-03): AASHTO LRFD 10th Ed. Art. 6.10.1.7 bar limits: No. 6 (A_b = 0.44 in², ASTM A615) and 12 in
-  const AB6 = 0.44, SMAX = 12;
+  const AB6 = 0.44, SMAX = 12, FYR = 60;
+  /* reqOk(o, okTxt): GS4F (2026-12-03) a pass/fail requirement on a material or a bar size (F_yr ≥ 60 ksi; bar ≤ No. 6): met, no ratio
+     (inUse false, ok, the text), so that the usual values (F_yr = 60 ksi, No. 6 bars: 1.000) do not become every project's governing
+     ratio; not met, a check in use with its ratio (60/F_yr, A_b/0.44), as any failing check */
+  const reqOk = (o, okTxt) => (o.capacity >= o.demand - 1e-9 ? { ...o, ratio: NaN, ok: true, inUse: false, na: `Met: ${okTxt}` } : ck(o));
   const barNm = A => (window.SBDDeck && window.SBDDeck.barName ? window.SBDDeck.barName(A) : `${n2(A)} in²`);
 
   /* items(r, prj): the GS1–GS4 (and GS22) check items of a flexure location r (engine/flexure.js location) */
@@ -66,9 +72,11 @@
         out.push(ck({ id: 'GS4', key: 'ar', title: 'Minimum negative-flexure deck reinforcement, A_r ≥ 0.01b_eff t_deck', ref, demand: req, capacity: Ar, unit: 'in²', step: 'fx.gs4.ok' }));
         out.push({ id: 'GS4', key: 'top', title: 'Deck reinforcement, top-layer share ≥ 2/3 (should)', ref: `${ED} Art. 6.10.1.7`, demand: sh, capacity: 2 / 3, unit: '', ratio: NaN, inUse: false, warn: !(sh >= 2 / 3 - 1e-3), ok: sh >= 2 / 3 - 1e-3,
           na: sh >= 2 / 3 - 1e-3 ? `Top layer ${n3(sh)} of A_r (≥ 0.667).` : `Warning: top layer ${n3(sh)} of A_r (target ≥ 0.667; a "should" provision).`, step: 'fx.gs4.top' });
+        { const Fyr = +((prj && prj.mat) || {}).Fyr;   // GS4F (2026-12-03): F_yr ≥ 60 ksi
+          out.push(reqOk({ id: 'GS4', key: 'fyr', title: 'Deck reinforcement, specified minimum yield strength F_yr ≥ 60 ksi', ref: `${ED} Art. 6.10.1.7`, demand: FYR, capacity: Fyr, unit: 'ksi', step: 'fx.gs4.fyr' }, `F_yr = ${n2(Fyr)} ksi ≥ 60 ksi.`)); }
         dk.L.forEach(([k, nm, Ly]) => {   // GS4B: the bars of each layer (Deck card)
           if (Ly && Ly.src === 'bars') {
-            out.push(ck({ id: 'GS4', key: 'bar' + k, title: `Deck reinforcement, ${nm} longitudinal bars not larger than No. 6`, ref: `${ED} Art. 6.10.1.7`, demand: +Ly.Ab, capacity: AB6, unit: 'in²', step: `fx.gs4.bar${k}` }));
+            out.push(reqOk({ id: 'GS4', key: 'bar' + k, title: `Deck reinforcement, ${nm} longitudinal bars not larger than No. 6`, ref: `${ED} Art. 6.10.1.7`, demand: +Ly.Ab, capacity: AB6, unit: 'in²', step: `fx.gs4.bar${k}` }, `${barNm(+Ly.Ab)}: not larger than No. 6.`));
             out.push(ck({ id: 'GS4', key: 'sp' + k, title: `Deck reinforcement, ${nm} longitudinal bar spacing ≤ 12 in`, ref: `${ED} Art. 6.10.1.7`, demand: +Ly.s, capacity: SMAX, unit: 'in', step: `fx.gs4.sp${k}` }));
           } else if (Ly && Ly.src === 'legacy') out.push({ id: 'GS4', key: 'bar' + k, title: `Deck reinforcement, ${nm} longitudinal bars: size ≤ No. 6, spacing ≤ 12 in`, ref: `${ED} Art. 6.10.1.7`, inUse: false, ratio: NaN,
             na: `Not checked: the ${nm} layer is a saved area (no bars picked on the Deck card). Pick its bar size and spacing (Deck tab) to check them.`, step: 'fx.gs4.req' });
@@ -99,12 +107,14 @@
       else if (dk.hand) w.add({ id: 'gs4.req', label: 'Minimum negative-flexure deck reinforcement', sym: 'A_{r}', eq: '', sub: '', value: 'not checked (hand-off file)', unit: '', ref: `${ED} Art. 6.10.1.7`, note: 'The hand-off\'s A_r is GirderDetail\'s Structural analysis input (rebarPct % of b_eff t_s at mid-depth), not the deck bars.' });
       else { const req = 0.01 * r.beff * dk.tdeck, Ar = dk.Art + dk.Arb, sh = Ar > 0 ? dk.Art / Ar : 0;
         w.add({ id: 'gs4.req', label: 'Minimum longitudinal deck reinforcement, negative flexure (1 % of the deck area)', sym: 'A_{r,min}', eq: '0.01\\,b_{eff}\\,t_{deck}', sub: `0.01(${n2(r.beff)})(${n2(dk.tdeck)})`, value: req, unit: 'in^{2}', d: 2, ref: `${ED} Art. 6.10.1.7${rM ? '; ' + cite(rM) : ''}`,
-          note: (rM ? `${cite(rM)}: ${rM.text}. ` : '') + 'Applied at every negative-flexure location (GirderDetail GS4). Bar size (No. 6 or smaller) and spacing (12 in or less) of the bars picked on the Deck card: checked below. Bars F_y ≥ 60 ksi: not checked here.' });
+          note: (rM ? `${cite(rM)}: ${rM.text}. ` : '') + 'Applied at every negative-flexure location (GirderDetail GS4). Bar size (No. 6 or smaller), spacing (12 in or less) of the bars picked on the Deck card and their yield strength (60 ksi or more): checked below.' });
+        { const Fyr = +((prj && prj.mat) || {}).Fyr; w.add({ id: 'gs4.fyr', label: 'Deck reinforcement: specified minimum yield strength (Materials tab, F_yr)', sym: 'F_{yr}', eq: '\\ge 60.0\\ \\text{ksi}', sub: `${n2(Fyr)} ${Fyr >= FYR - 1e-9 ? '\\ge' : '\\lt'} 60.0`, value: okv(FYR, Fyr), unit: '', ref: `${ED} Art. 6.10.1.7`, ok: Fyr >= FYR - 1e-9,
+          note: 'Art. 6.10.1.7: the reinforcement that satisfies the 1 % requirement has a specified minimum yield strength not less than 60.0 ksi. F_yr: the one deck rebar grade of the project.' }); }
         w.add({ id: 'gs4.ok', label: 'Deck reinforcement provided (top + bottom layers)', sym: 'A_{r}', eq: 'A_{top} + A_{bot} \\ge A_{r,min}', sub: `${n2(dk.Art)} + ${n2(dk.Arb)} = ${n2(Ar)} \\ge ${n2(req)}`, value: okv(req, Ar), unit: '', ref: `${ED} Art. 6.10.1.7`, ok: Ar >= req - 1e-9 });
         dk.L.forEach(([k, nm, Ly]) => { if (!Ly || Ly.src !== 'bars') return;   // GS4B (2026-12-03)
           const A = +Ly.Ab, s = +Ly.s;
           w.add({ id: `gs4.bar${k}`, label: `Deck reinforcement, ${nm} longitudinal bars: size (${barNm(A)} picked on the Deck card)`, sym: 'A_{b}', eq: '\\le A_{b,No.\\,6} = 0.44\\ \\text{in}^{2}', sub: `${n2(A)} ${A <= AB6 + 1e-9 ? '\\le' : '\\gt'} 0.44`, value: okv(A, AB6), unit: '', ref: `${ED} Art. 6.10.1.7`, ok: A <= AB6 + 1e-9,
-            note: 'Art. 6.10.1.7: the bars that satisfy the 1 % requirement not larger than No. 6 (A_b of ASTM A615 No. 6 = 0.44 in²). The 60 ksi minimum yield strength of these bars is not checked here (Materials tab, F_yr).' });
+            note: 'Art. 6.10.1.7: the bars that satisfy the 1 % requirement not larger than No. 6 (A_b of ASTM A615 No. 6 = 0.44 in²). Their yield strength: GS4, F_yr ≥ 60 ksi.' });
           w.add({ id: `gs4.sp${k}`, label: `Deck reinforcement, ${nm} longitudinal bars: spacing`, sym: 's', eq: '\\le 12.0\\ \\text{in}', sub: `${n2(s)} ${s <= SMAX + 1e-9 ? '\\le' : '\\gt'} 12.0`, value: okv(s, SMAX), unit: '', ref: `${ED} Art. 6.10.1.7`, ok: s <= SMAX + 1e-9,
             note: 'Art. 6.10.1.7: the individual bars at no more than 12.0 in (worded "should" in the article; checked here as a limit, engineer decision 2026-12-03).' });
         });

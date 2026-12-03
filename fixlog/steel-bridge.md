@@ -13142,3 +13142,15 @@ Engineer decision (2026-12-03): the overhang bracket checks take the computed R_
 - **Governing provision:** AASHTO LRFD 10th Ed. Eqs. 6.10.3.2.1-1, -2, -3, 6.10.3.2.2-1 (R_h of Art. 6.10.1.10.1), C6.10.3.4.
 - **Check case (tests/engine/sb-ohrh.test.mjs):** row with the built-in positive plates (top 16 × 3/4, bottom 16 × 1 1/8, web 60 × 9/16), flanges HPS70W, web 50W: R_h = **0.96238** (steel section, f_n = 70, ρ = 0.71429); OH1 capacity R_h F_yf = 0.96238(70) = **67.366 ksi** (before 1.0(70) = **70.000 ksi**). An entered R_h of 0.5 gives the same (ignored). Hand-off path (no plate grades): the given 1.0, 70.000 ksi. Fails before, passes after.
 - **Saved data (§5):** P.constr.oh.Rh kept in the file, unused (alert on the card when ≠ 1).
+
+
+## 2026-12-03 — branch sb-checks (GS4F) — GS4: deck reinforcement F_yr ≥ 60 ksi (Art. 6.10.1.7); pass/fail requirements take no ratio when met   [NEW CHECK; GS4B bar-size items change from a ratio to met / not met]
+
+Engineer decision (2026-12-03): add the 6.10.1.7 minimum specified yield strength of the longitudinal deck reinforcement to GS4.
+
+- **`engine/proportions.js items()`** (anchor `// GS4F (2026-12-03): F_yr ≥ 60 ksi`): at every negative-flexure location where GS4 'ar' is checked, key `'fyr'`, demand 60, capacity `prj.mat.Fyr` (Materials tab F_yr), step `fx.gs4.fyr` (F_yr ≥ 60.0 ksi substituted, OK / NG). New helper `reqOk(o, okTxt)`: a pass/fail requirement that is met takes no ratio (inUse false, ok, "Met: …"); not met, an in-use check with its ratio. Used for 'fyr' and for the GS4B bar-size items 'bart' / 'barb' (before this entry: ratio A_b/0.44, so No. 6 bars gave 1.000). Reason (implementation decision): with ratios, F_yr = 60 ksi and the template's No. 6 top bars would make 1.000 the governing ratio of every passing project; met, they now show "Met"; not met they fail with 60/F_yr or A_b/0.44. Spacing (s/12) keeps its ratio.
+- Notes: the gs4.req step note, the bar-size step note and ui/deck.js's longitudinal-bar note now say F_yr ≥ 60 ksi is checked (were "not checked").
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 6.10.1.7 (specified minimum yield strength of the reinforcement not less than 60.0 ksi).
+- **Check case (tests/engine/proportions.test.mjs, "GS4F"; built-in pier row):** F_yr = 60 ksi: met (no ratio); 40 ksi: 60/40 = **1.500 NG**; 75 ksi: met. Before: no item. GS4B's case: top #6, bottom #5: met (were 1.000 and 0.705). The hand-check test's GS4 summary stays A_r's 0.98878.
+- **Pending log:** the GS4 60 ksi question removed; the OH R_h and hybrid() items removed (decided above); the construction R_h item rewritten as a question for the engineer to check in the printed 10th Ed.
+- **Saved data (§5):** none.
