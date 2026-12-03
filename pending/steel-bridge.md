@@ -24,6 +24,13 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 - Loads: mountable sidewalk carrying pedestrian and vehicle load together, MassDOT "two adjacent beams" negative share (GD16, GD14); utilities shared equally, railing x as the traffic face, bracket width from the narrowest flange (GD15, GD17, GD20).
 - Skew f_ℓ items (#1642 (2), (3), (5)–(9)); N3 taper from both supports and entered g_V not tapered; N4 cracked zones of the analysed girder on every line, barriers and deck outside b_eff out of the stiffness; RCURB m on LL+IM only; BEFF (1), (2), (4); SBALLOW2; LGA mapping D1–D9 (#1643).
 
+- Deck: φ for bar grades other than 60, coefficient dead-load moments, overhang moment at the girder centreline (shared-deck); DK4 with the governing bay's A_s,pos (DKL); DKTS readings (DK6 bottom h = t_s, DK5 h = t_L, Class 1 default, m on Service I, d_c limit, 5.10.3.2 spacing); deck bar size / spacing check of 6.10.1.7 (SBLB).
+- Stud zone exactly at 0.1L taken as near the support (engine/fatigue.js `near`).
+- Owner phase 3b readings (GD67 a–g, GD68 a–h); owner framing readings (GD38 a–d).
+- Ported readings never signed off: ENGINEER_CHECKS B17, B19, B21, B24, B31, B33, B34, B22/GD12 (end panel d_o > 1.5D), B23/GD13, B30/GD26, B36/B40/GD28/GD29 (6.10.8.2.3c, D6.6.2), GD5/GD23 printed equation numbers, ST-Girder R_b = 1.0 / 1.3R_hM_y / printed articles, SBBM items (hole width, φ_c 0.95, web strip, MassDOT E_c).
+
+**Decided 2026-12-03 (engineer):** MassDOT mountable sidewalk takes the two live-load cases (GD16, fixlog MCURB); MassDOT "two adjacent beams" negative share set to 0 (GD14, fixlog GD14); accepted as built (fixlog SBAPPR5): RCURB m on LL+IM only, GD15, GD17, GD20, the skew f_ℓ items #1642 (2), (3), (5)–(9), N3, N4 (2) and (4), BEFF (1), (2), (4), SBALLOW2, LGA mapping D1–D9 (#1643, also SBAPPR4).
+
 **Decided 2026-12-02 (engineer):** every sign-off of the audit (no result change) approved as a group, listed in fixlog/steel-bridge.md SBAPPR3; LLDF section stays at mid-span (C-10 closed); CP2 at stiffener / connection-plate weld toes stays with the Fatigue tab's Cp-stiff detail, the Shear tab notes it (C-30 closed).
 
 **Larger work (offered; engineer 2026-12-03: none requested now except "both LL deflection cases shown", being built)**
