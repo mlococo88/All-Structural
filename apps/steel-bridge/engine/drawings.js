@@ -483,9 +483,10 @@
     out.forEach(q => { for (let r = 0; r < 40; r++) {
       const yb = dir > 0 ? y + (o.r0 || 1.6) * h + 1.5 * h * r : y - 2.4 * h - 1.5 * h * r, ly = yb + (dir > 0 ? -0.15 * h : 0.95 * h);   // text baseline (its box 0.1 h below to 0.82 h above); leader end
       for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8, -8]) { const c = q.mid + off * 0.5 * q.w, B = { x0: c - q.w / 2, x1: c + q.w / 2, y0: yb - 0.1 * h, y1: yb + 0.82 * h };
-        if (hitX(B.x0 - 0.3 * h, B.x1 + 0.3 * h, obst) || rows.some(p => (p.r === r && B.x0 < p.x1 + 0.6 * h && B.x1 > p.x0 - 0.6 * h) || (p.r < r && segBox(q.mid, y, c, ly, p)) || (p.r > r && segBox(p.lx, y, p.c, p.ly, B)))
+        if (hitX(B.x0 - 0.3 * h, B.x1 + 0.3 * h, obst) || (o.noLdr && boxes.some(b => B.x0 < b[2] + 0.3 * h && B.x1 > b[0] - 0.3 * h && B.y0 < b[3] && B.y1 > b[1])) || rows.some(p => (p.r === r && B.x0 < p.x1 + 0.6 * h && B.x1 > p.x0 - 0.6 * h) || (p.r < r && segBox(q.mid, y, c, ly, p)) || (p.r > r && segBox(p.lx, y, p.c, p.ly, B)))
           || (o.strict && boxes.some(b => segBox(q.mid, y, c, ly, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] })))) continue;   // SBTXT (o.strict, the framing plan): nor a leader through a text inside its run
-        rows.push({ r, ...B, lx: q.mid, c, ly }); D.line(l, q.mid, y, c, ly); arrow(D, l, [q.mid, y], [c, ly]); D.text(l, c, yb, h, q.t, 1); boxes.push([B.x0, B.y0, B.x1, B.y1]); lines.push(q.mid);
+        rows.push({ r, ...B, lx: q.mid, c, ly }); const ldr = !(o.noLdr && off === 0);   // SBFNC (o.noLdr): straight over its own run, no leader
+        if (ldr) { D.line(l, q.mid, y, c, ly); arrow(D, l, [q.mid, y], [c, ly]); lines.push(q.mid); } D.text(l, c, yb, h, q.t, 1); boxes.push([B.x0, B.y0, B.x1, B.y1]);
         edge = dir > 0 ? Math.max(edge, B.y1) : Math.min(edge, B.y0); return; } } });
     return { edge, boxes, lines };
   }
@@ -565,8 +566,8 @@
       else if (a.k === 'bar') { const w = (a.x1 - a.x0) * 12, s = a.sd === 'L' ? 1 : -1, x0 = a.sd === 'L' ? X(a.x0) : X(a.x1);
         D.pline(ly.b, barOutline(a).map(([u, y]) => [x0 + s * u, y0 + y]), true);   // FOB: the outline of barOutline (entered: BAR_SCH, the same points as before)
         if (a.geo) { const ut = Math.max(...a.pts.filter(p => p[1] >= a.h - 1e-9).map(p => p[0])), u0 = Math.min(...a.pts.filter(p => p[1] >= a.h - 1e-9).map(p => p[0]));   // GEOM: the label on the top of the outline
-          labs.push({ a0: Math.min(x0 + s * u0, x0 + s * ut), a1: Math.max(x0 + s * u0, x0 + s * ut), y: y0 + a.h, s: `BARRIER ${dFI(w)} AT DECK x ${dIn(a.h)} HIGH, FROM ITS GEOMETRY${kl(a.L)}` }); }
-        else labs.push({ a0: Math.min(x0, x0 + s * 0.42 * w), a1: Math.max(x0, x0 + s * 0.42 * w), y: y0 + a.h, s: `BARRIER ${dFI(w)} AT DECK${kl(a.L)}, SHAPE AND HEIGHT SCHEMATIC` }); }
+          labs.push({ a0: Math.min(x0 + s * u0, x0 + s * ut), a1: Math.max(x0 + s * u0, x0 + s * ut), y: y0 + a.h, bar: { x0, s, w, y0, o: barOutline(a) }, s: `BARRIER ${dFI(w)} AT DECK x ${dIn(a.h)} HIGH, FROM ITS GEOMETRY${kl(a.L)}` }); }
+        else labs.push({ a0: Math.min(x0, x0 + s * 0.42 * w), a1: Math.max(x0, x0 + s * 0.42 * w), y: y0 + a.h, bar: { x0, s, w, y0, o: barOutline(a) }, s: `BARRIER ${dFI(w)} AT DECK${kl(a.L)}, SHAPE AND HEIGHT SCHEMATIC` }); }
       else if (a.k === 'rail' || a.k === 'fence') { const x = X(a.x); D.line(ly.r, x, y0, x, y0 + a.h); D.line(ly.r, x - 3, y0 + a.h - 1.5, x + 3, y0 + a.h - 1.5); D.line(ly.r, x - 3, y0 + a.h * 0.55, x + 3, y0 + a.h * 0.55);
         labs.push({ a0: x, a1: x, pt: true, y: y0 + a.h, s: `${a.k === 'rail' ? 'RAILING' : 'SIDEWALK RAILING OR FENCE'} AT ${dFI((a.sd === 'L' ? a.x : G.app.Wd - a.x) * 12)} FROM DECK EDGE${kl(a.L)}, HEIGHT SCHEMATIC` }); }
       else { const t = a.h > 0 ? a.h : 0, yb = yTop + ovY, x0 = X(a.x0), x1 = X(a.x1), q = a.L && a.L.q != null ? a.L.q : a.L ? a.L.plf * 1000 / (a.x1 - a.x0) : 0;
@@ -575,7 +576,15 @@
       top = Math.max(top, a.y0 + (a.h || 0)); });
     // the deck-edge chain: deck edges, item edges, railings
     const xs = [xL, xR]; A.forEach(a => { if (a.x0 != null && a.k !== 'ws' && a.k !== 'ovl') xs.push(X(a.x0), X(a.x1)); else if (a.x != null) xs.push(X(a.x)); });
-    const yC = yTop + top + 1.5 * h, C = chainFit(D, ly.d, xs.map(x => [x, yTop]), yC, 1, {});
+    /* SBFNC (2026-12-03, engineer: a fence on the barrier made the section "very messy"): each extension line of the chain starts at the top of
+       what stands at its x (barrier outline, sidewalk / curb / median top, railing / fence top, also within the fence's 6 in rail marks; else the deck top), so none runs through a
+       barrier or along a fence (they all started at the deck top); a run's text that does not fit its run goes on the row above without a
+       leader where it can sit straight over its run (o.noLdr; else with a leader as before). The chain's points, values and texts are the same. */
+    const topX = x => { let t = yTop; A.forEach(a => { const y0 = yTop + a.y0;
+      if (a.k === 'sw' || a.k === 'med' || a.k === 'curb') { if (x >= X(a.x0) - 1e-6 && x <= X(a.x1) + 1e-6) t = Math.max(t, y0 + a.h); }
+      else if (a.k === 'bar') { const w = (a.x1 - a.x0) * 12, sg = a.sd === 'L' ? 1 : -1, b0 = a.sd === 'L' ? X(a.x0) : X(a.x1), u = sg * (x - b0); if (u >= -1e-6 && u <= w + 1e-6) { const y = topOf(barOutline(a), Math.min(w, Math.max(0, u))); if (y != null) t = Math.max(t, y0 + y); } }
+      else if ((a.k === 'rail' || a.k === 'fence') && Math.abs(x - X(a.x)) <= 3 + 1e-6) t = Math.max(t, y0 + a.h); }); return t; };   // within its 6 in rail marks
+    const yC = yTop + top + 1.5 * h, C = chainFit(D, ly.d, xs.map(x => [x, topX(x)]), yC, 1, { noLdr: true });
     // the callouts. Leaders: each clear of the chain's texts (0.3 h), its extension lines and leaders (0.6 h), the deck edges and the other
     // callouts' leaders (1.6 h apart); on the item's top where it can be (nearest its middle), else the nearest free point, reached by a
     // sloped leg under the chain; the wearing surface and overlays (any point along the deck, not through a barrier, sidewalk, curb or
@@ -586,11 +595,24 @@
     const th = h * 0.7, mid = (xL + xR) / 2, yK = yC - 0.6 * h, yR = C.edge + 1.6 * h, gap = 1.9 * h;
     const clr = x => !C.boxes.some(b => x > b[0] - 0.3 * h && x < b[2] + 0.3 * h) && !C.lines.some(v => Math.abs(x - v) < 0.6 * h) && x > xL + 0.6 * h && x < xR - 0.6 * h;
     const own = A.filter(a => a.k !== 'ws' && a.k !== 'ovl' && a.x0 != null).map(a => [X(a.x0), X(a.x1)]), taken = [];
-    [...labs.filter(q => !q.ws).sort((p, q) => (p.a0 + p.a1) - (q.a0 + q.a1)), ...labs.filter(q => q.ws)].forEach(q => {
+    // SBFNC: a railing or fence standing on a barrier is placed after the barriers' callouts (so the barrier's leader takes the place beside
+    // the fence and the fence's leader goes from its top end; before, in order of x, the fence's took that place and the barrier's crossed it)
+    const onBar = q => q.pt && labs.some(b => b.bar && q.a0 >= Math.min(b.bar.x0, b.bar.x0 + b.bar.s * b.bar.w) - 1e-6 && q.a0 <= Math.max(b.bar.x0, b.bar.x0 + b.bar.s * b.bar.w) + 1e-6);
+    [...labs.filter(q => !q.ws && !onBar(q)).sort((p, q) => (p.a0 + p.a1) - (q.a0 + q.a1)), ...labs.filter(q => !q.ws && onBar(q)), ...labs.filter(q => q.ws)].forEach(q => {
       const c = (q.a0 + q.a1) / 2, st = 0.25 * h, cand = [], ok = x => clr(x) && taken.every(t => Math.abs(t - x) >= 1.6 * h) && (!q.ws || !own.some(([u, v]) => x > u - 0.3 * h && x < v + 0.3 * h));
       for (let x = q.a0 + (q.pt ? 0 : 0.4 * h); x <= q.a1 - (q.pt ? 0 : 0.4 * h) + 1e-9; x += st) cand.push(x);
       cand.sort((u, v) => Math.abs(u - c) - Math.abs(v - c)); for (let d = st; d <= xR - xL; d += st) cand.push(q.a0 - d, q.a1 + d);
-      q.xf = cand.find(ok); if (q.xf == null) q.xf = c; taken.push(q.xf); q.ax = Math.min(q.a1, Math.max(q.a0, q.xf)); q.w = tW(q.s, th); });
+      q.xf = cand.find(ok); if (q.xf == null) q.xf = c; taken.push(q.xf); q.ax = Math.min(q.a1, Math.max(q.a0, q.xf)); q.w = tW(q.s, th);
+      // SBFNC: a barrier callout whose tip would land on a railing or fence standing on the barrier (within its 6 in rail marks + 0.5 h), or
+      // whose sloped leg would cross one (the fence between the tip and the leader), points at the barrier's top surface 0.5 h past the
+      // fence's rail marks on the side of its leader instead (it pointed at the fence's foot, its leader along or across the fence)
+      if (q.bar) { const fx = A.filter(a => (a.k === 'rail' || a.k === 'fence')).map(a => X(a.x)).find(x => x > Math.min(q.ax, q.xf) - 3 - 0.5 * h && x < Math.max(q.ax, q.xf) + 3 + 0.5 * h);
+        if (fx != null) { const b = q.bar, lo = Math.min(b.x0, b.x0 + b.s * b.w), hi = Math.max(b.x0, b.x0 + b.s * b.w), sd = q.xf >= fx ? 1 : -1;
+          const topU = x => x >= lo && x <= hi ? topOf(b.o, Math.min(b.w, Math.max(0, b.s * (x - b.x0)))) : null, x1 = fx + sd * (3 + 0.5 * h), x2 = fx - sd * (3 + 0.5 * h);
+          if (topU(x1) != null) { q.ax = x1; q.ty = b.y0 + topU(x1); }
+          // no room on the barrier on the leader's side (the fence at the barrier's inner toe): the tip on the other side of the fence, the
+          // leader straight up from it to 0.5 h under the chain's arrows' row (yK − 0.5 h, above the fence's top), across, then up (q.dog)
+          else if (topU(x2) != null) { q.ax = x2; q.ty = b.y0 + topU(x2); q.dog = true; } } } });
     const place = (list, leftOf) => { const put = [];
       for (const q of list) { const left = leftOf(q), x0 = left ? q.xf + 0.8 * th : q.xf - 0.8 * th - q.w, o = { xf: q.xf, left, x0, x1: x0 + q.w }; let r = 0;
         for (; r < 60; r++) if (put.every(p => p.r === r ? (o.x1 + 0.6 * h < p.x0 || o.x0 - 0.6 * h > p.x1) : p.r < r ? !(o.xf > p.x0 - 0.3 * h && o.xf < p.x1 + 0.3 * h) : !(p.xf > o.x0 - 0.3 * h && p.xf < o.x1 + 0.3 * h))) break;
@@ -600,7 +622,8 @@
       || place(labs.slice().sort((p, q) => q.xf - p.xf), () => true);
     put.forEach(p => { const q = p.q, yl = yR + p.r * gap;
       if (Math.abs(q.ax - q.xf) < 1e-6) { D.line(ly.t, q.xf, q.y, q.xf, yl + 0.4 * th); arrow(D, ly.t, [q.xf, q.y], [q.xf, yl + 0.4 * th]); }
-      else { D.line(ly.t, q.ax, q.y, q.xf, yK); arrow(D, ly.t, [q.ax, q.y], [q.xf, yK]); D.line(ly.t, q.xf, yK, q.xf, yl + 0.4 * th); }   // LDRA: the arrowhead on the item
+      else if (q.dog) { const yd = yK - 0.5 * h; D.line(ly.t, q.ax, q.ty, q.ax, yd); arrow(D, ly.t, [q.ax, q.ty], [q.ax, yd]); D.line(ly.t, q.ax, yd, q.xf, yd); D.line(ly.t, q.xf, yd, q.xf, yl + 0.4 * th); }   // SBFNC
+      else { const ty = q.ty == null ? q.y : q.ty; D.line(ly.t, q.ax, ty, q.xf, yK); arrow(D, ly.t, [q.ax, ty], [q.xf, yK]); D.line(ly.t, q.xf, yK, q.xf, yl + 0.4 * th); }   // LDRA: the arrowhead on the item (SBFNC: q.ty)
       D.line(ly.t, q.xf, yl + 0.4 * th, q.xf + (p.left ? 0.6 : -0.6) * th, yl + 0.4 * th); D.text(ly.t, p.left ? p.x0 : p.x1, yl, th, q.s, p.left ? 0 : 2); });
     const nr = put.length ? Math.max(...put.map(q => q.r)) + 1 : 0;
     return (yR - yTop) + nr * gap + h;
