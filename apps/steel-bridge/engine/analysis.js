@@ -28,7 +28,10 @@
      llPL(R) gives LL+IM + PL, once, to the modules; not in fatigue, deck placement or the LL deflection.
    - LL deflection (SA3, 2.5.2.6.2): g_Δ max(Δ_truck(1 + IM), 0.25 Δ_truck(1 + IM) + Δ_lane) ≤ L/limit, per span, on the bridge stiffness
      shared equally (N4, 2026-11-23: I_avg(x) = Σ I_n,j(x) / N_b over the cross-section girder lines; before: this girder's I_n); truck axles that
-     do not add neglected (LL8, SB2-A4); the limit from the owner rule OWN19 where there is one (deflOwner, SB2-A5).
+     do not add neglected (LL8, SB2-A4); the limit from the owner rule OWN19 where there is one (deflOwner, SB2-A5). Status per span
+     (R.lld[].status): 'pass'; 'fail' over an owner-mandated limit; 'review' over the entered L/… with no owner rule (SBDLV, engineer
+     2026-12-03: 2.5.2.6.2's criteria are optional, information, REVIEW in the verdict; before 'fail'); 'warn' over the owner's preferred
+     limit; 'na' an exterior girder under the MassDOT rule.
    - camber: dead-load deflection per stage (steel, wet deck, DC2 + DW, existing utilities) and the total.
    - deck placement sequence (SA7, 6.10.3.4.1): pours from the sign of M_DC1 (positive regions first, then negative)
      or a custom list; each pour's wet deck on the girder with the earlier pours composite (n or 3n, uncracked);
@@ -557,13 +560,21 @@
       bEI = bridgeEI(); let RHd = RH;
       // (the second run: the same mesh (scanKeys) and the 1/20-point sections the deflection uses, without the station scan of M and V, which it does not use)
       if (bEI && !bEI.same) RHd = ML().analyze({ ...mH, axles: H.axles.map(a => [...a]), udl: { ...H.udl }, segs: segsOf(bEI.sb), scanM: null, scanV: false, negX: [] }, { vehicles: pre });
-      const DL = ML().deflection(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true }), OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
+      // SBDL2 (2026-12-03, engineer: show both cases): byCase also keeps the two 3.6.1.3.2 cases apart (shared/moving-load.js, opt-in); the
+      // governing value (res[].dn) is unchanged by it
+      const DL = ML().deflection(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true, byCase: true }), OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
       lld = spans.map((L, k) => { let best = null;
         DL.secs.forEach((s, si) => { if (s.k !== k) return; const v = -DL.res[si].dn; if (!best || v > best.raw) best = { x: s.x, raw: v, lab: DL.res[si].dnG ? DL.res[si].dnG.lab : '' }; });
+        // SBDL2: each case's largest per-lane value in the span (its own x): T the truck with IM alone, L 25 % of it + the lane load
+        const bc = {}; ['T', 'L'].forEach(c => { let b = null; DL.secs.forEach((s, si) => { const z = DL.res[si].byC; if (s.k !== k || !z) return; const q = z[c], v = -q.dn;
+          if (!b || v > b.raw) b = { x: s.x, raw: v, tr: -q.tr, ln: -q.ln, lab: q.dnG ? q.dnG.lab : '' }; }); bc[c] = b; });
         const cD = CS && CS.DF2.spans[k].gDef > DF.spans[k].gDef + 1e-12 ? 2 : 1, DFd = cD === 2 ? CS.DF2 : DF;   // RCURB: the larger g_Δ of the two cases (no pedestrian load)
         const gD = DFd.spans[k].gDef, dd = best ? best.raw * gD : 0, lim = L * 12 / rq, limP = OW && OW.pref ? L * 12 / OW.pref : 0, ok = dd <= lim + 1e-9;
-        const status = OW && OW.rep ? 'na' : !ok ? 'fail' : limP && dd > limP + 1e-9 ? 'warn' : 'pass';
-        return { k, L, x: best ? best.x : null, perLane: best ? best.raw : 0, case: best ? best.lab : '', gD, d: dd, lim, ratio: rq, pref: OW ? OW.pref : 0, limP, ok, status, own: OW,
+        // SBDLV (engineer 2026-12-03): with no owner rule that mandates the limit (deflOwner null: AASHTO, CTDOT), the L/… of 2.5.2.6.2 is an
+        // optional criterion: over it the span is 'review' (information; REVIEW in the verdict, not FAIL). An owner rule (RIDOT, MassDOT): 'fail' as before.
+        const status = OW && OW.rep ? 'na' : !ok ? (OW ? 'fail' : 'review') : limP && dd > limP + 1e-9 ? 'warn' : 'pass';
+        const both = bc.T ? { T: { ...bc.T, d: bc.T.raw * gD }, L: bc.L && bc.L.lab ? { ...bc.L, d: bc.L.raw * gD } : null, gov: best && /^25%/.test(best.lab) ? 'L' : 'T' } : null;   // SBDL2
+        return { k, L, x: best ? best.x : null, perLane: best ? best.raw : 0, case: best ? best.lab : '', gD, d: dd, lim, ratio: rq, pref: OW ? OW.pref : 0, limP, ok, status, own: OW, both,
           dP: DFd.spans[k].dP || null, EI: bEI && best ? bEI.at(best.x) : null, ...(CS ? { cs: cD, gD12: [DF.spans[k].gDef, CS.DF2.spans[k].gDef] } : {}) }; });
     }
 
@@ -706,7 +717,7 @@
       ref: `${ED} Art. 3.6.1.6`, note: 'A⁺: the positive area of the reaction influence line (ft). Added to R_LL+IM in the bearing checks.' }));
     if (R.lld) R.lld.forEach(q => { const O = q.own;
       w.add({ id: `defl.lim${q.k + 1}`, label: `LL deflection limit, span ${q.k + 1}${O ? ` (${O.cite}, mandatory)` : ''}`, sym: '\\Delta_{lim}', eq: `\\frac{12L}{${q.ratio}}`, sub: `\\frac{12(${n2(q.L)})}{${q.ratio}}`, value: q.lim, unit: 'in', d: 3,
-        ref: O ? `${O.cite}; ${ED} Art. 2.5.2.6.2` : `${ED} Art. 2.5.2.6.2`, note: O ? `${O.cite}: ${O.rule.text}. Sidewalk or pedestrians: ${O.sw ? 'yes' : 'no'} (${O.swHow}), so L/${O.req}${O.uR > O.req ? `; the entered L/${O.uR} is stricter and is used` : ''}.${O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}` : 'Optional criterion (2.5.2.6.2): the L/… entered under Analysis settings.' });
+        ref: O ? `${O.cite}; ${ED} Art. 2.5.2.6.2` : `${ED} Art. 2.5.2.6.2`, note: O ? `${O.cite}: ${O.rule.text}. Sidewalk or pedestrians: ${O.sw ? 'yes' : 'no'} (${O.swHow}), so L/${O.req}${O.uR > O.req ? `; the entered L/${O.uR} is stricter and is used` : ''}.${O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}` : 'Optional criterion (2.5.2.6.2): the L/… entered under Analysis settings. No owner rule mandates a live load deflection limit here, so a deflection over it is information: REVIEW in the verdict, not FAIL (an owner rule that mandates one, RIDOT or MassDOT, makes it FAIL).' });
       if (q.limP) w.add({ id: `defl.pref${q.k + 1}`, label: `LL deflection, preferred limit, span ${q.k + 1} (${O.cite})`, sym: '\\Delta_{pref}', eq: `\\frac{12L}{${q.pref}}`, sub: `\\frac{12(${n2(q.L)})}{${q.pref}}`, value: q.limP, unit: 'in', d: 3,
         ref: `${O.cite}`, ok: q.status !== 'warn', note: q.status === 'warn' ? 'Exceeded: a warning (preferably L/' + q.pref + ').' : '' });
       // N4 (2026-11-23): the bridge stiffness shared equally (2.5.2.6.2) and the parts of g_Δ
@@ -716,8 +727,16 @@
           note: `ΣEI = ${big(B.E * B.sumI)} kip-in² (${B.parts.map(t => `${t.n} × ${t.label}: I_n = ${big(t.I)} in⁴ on ${t.lines.map(j => 'G' + (j + 1)).join(', ')}`).join('; ')}); I_avg = ${big(B.Iavg)} in⁴. This girder's own I_n here: ${big(B.Iown)} in⁴${many ? '' : ' (every girder line has this girder\'s plates: I_avg = I_n)'}. All design lanes loaded and all girders deflecting equally: the deflection is that of one lane on a girder of the average stiffness at every station (short-term composite I_n of each girder line, I_cr in the cracked zones), × g_Δ. The moments, shears and reactions keep this girder's own stiffness.` }); }
       if (q.dP) w.add({ id: `defl.g${q.k + 1}`, label: `Deflection distribution factor, span ${q.k + 1}: all lanes loaded, all girders equal (worked on the Loads & LLDF tab)${q.cs ? `; ${R.cases ? R.cases.cite : 'RIDOT BDM 3.4.1.1.1'} case ${q.cs}, the larger: g_Δ = ${St().n(q.gD12[0], 4)} (case 1), ${St().n(q.gD12[1], 4)} (case 2)` : ''}`, sym: 'g_{\\Delta}', eq: '\\frac{m N_{L}}{N_{b}}', sub: `\\frac{${n2(q.dP.m)}(${q.dP.NL})}{${q.dP.Nb}}`, value: q.gD, unit: '', d: 4, ref: `${ED} Art. 2.5.2.6.2, Table 3.6.1.1.2-1`,
         note: 'N_L design lanes, m the multiple presence factor for N_L lanes, N_b girders.' });
+      // SBDL2 (2026-12-03): both loading cases of 3.6.1.3.2, each at its own largest station of the span, the governing one marked
+      if (q.both) { const T = q.both.T, Lc = q.both.L, gv = q.both.gov, k1 = q.k + 1;
+        w.add({ id: `defl.tr${k1}`, label: `LL deflection, case (a) design truck with IM alone, span ${k1}, largest at x = ${n2(T.x)} ft${gv === 'T' ? ' (governs)' : ''}`, sym: '\\Delta_{(a)}', eq: 'g_{\\Delta}\\Delta_{truck}(1 + IM)',
+          sub: `${n3(q.gD)}(${n3(T.raw)})`, value: T.d, unit: 'in', d: 3, ref: `${ED} Art. 3.6.1.3.2, 2.5.2.6.2`,
+          note: `Per lane Δ_truck(1 + IM) = ${n3(T.raw)} in (${T.lab || '—'}; IM on the truck). ${gv === 'T' ? `Governs: larger than case (b)${Lc ? ` (${n3(Lc.d)} in, step an.defl.ln${k1})` : ''}.` : `Does not govern: case (b) is larger (${Lc ? n3(Lc.d) : '—'} in, step an.defl.ln${k1}).`}` });
+        if (Lc) w.add({ id: `defl.ln${k1}`, label: `LL deflection, case (b) 25 % of the design truck with IM + the design lane load, span ${k1}, largest at x = ${n2(Lc.x)} ft${gv === 'L' ? ' (governs)' : ''}`, sym: '\\Delta_{(b)}',
+          eq: 'g_{\\Delta}(0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})', sub: `${n3(q.gD)}(0.25(${n3(Lc.tr / 0.25)}) + ${n3(Lc.ln)})`, value: Lc.d, unit: 'in', d: 3, ref: `${ED} Art. 3.6.1.3.2, 2.5.2.6.2`,
+          note: `Per lane 0.25Δ_truck(1 + IM) + Δ_lane = ${n3(Lc.tr)} + ${n3(Lc.ln)} = ${n3(Lc.raw)} in (truck ${Lc.lab ? Lc.lab.replace(/^25% /, '').replace(/ \+ lane$/, '') : '—'}, IM on the truck, not on the lane load). ${gv === 'L' ? `Governs: larger than case (a) (${n3(T.d)} in, step an.defl.tr${k1}).` : `Does not govern: case (a) is larger (${n3(T.d)} in, step an.defl.tr${k1}).`}` }); }
       w.add({ id: `defl.LL${q.k + 1}`, label: `LL deflection, span ${q.k + 1}, at x = ${n2(q.x)} ft`, sym: '\\Delta_{LL}', eq: 'g_{\\Delta}\\max(\\Delta_{truck}(1 + IM),\\ 0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})', sub: `${n3(q.gD)}(${n3(q.perLane)})`, value: q.d, unit: 'in', d: 3,
-        ref: `${ED} Art. 2.5.2.6.2, 3.6.1.3.2`, ok: q.status === 'na' ? undefined : q.ok, note: `${q.ok ? '≤' : '>'} Δ_lim = ${n3(q.lim)} in${q.status === 'na' ? ' (reported, not checked: exterior girder under the owner rule)' : ''}. Governing per-lane case: ${q.case || '—'}. All lanes loaded, all girders deflecting equally (g_Δ)${q.EI ? `; per lane on a girder of the bridge-average stiffness EI_avg (step an.defl.EI${q.k + 1})` : ''}. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).` }); });
+        ref: `${ED} Art. 2.5.2.6.2, 3.6.1.3.2`, ok: q.status === 'na' || q.status === 'review' ? undefined : q.ok, note: `${q.ok ? '≤' : '>'} Δ_lim = ${n3(q.lim)} in${q.status === 'na' ? ' (reported, not checked: exterior girder under the owner rule)' : ''}${q.status === 'review' ? `: over the optional criterion of 2.5.2.6.2 (no owner rule mandates a live load deflection limit): information, REVIEW in the verdict, not a failure` : ''}. Governing per-lane case: ${q.case || '—'}${q.both ? ` (case (${q.both.gov === 'L' ? 'b' : 'a'}); both cases: steps an.defl.tr${q.k + 1}, an.defl.ln${q.k + 1})` : ''}. All lanes loaded, all girders deflecting equally (g_Δ)${q.EI ? `; per lane on a girder of the bridge-average stiffness EI_avg (step an.defl.EI${q.k + 1})` : ''}. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).` }); });
     for (let k = 0; k < R.spans.length; k++) { const a = R.supIdx[k], b = R.supIdx[k + 1]; let i = a; for (let j = a; j <= b; j++) if (R.camber.total[j] > R.camber.total[i]) i = j; const c = R.camber;
       w.add({ id: `camber.s${k + 1}`, label: `Dead-load deflection (camber), span ${k + 1}, at x = ${n2(x[i])} ft`, sym: '\\Delta_{DL}', eq: '\\Delta_{steel} + \\Delta_{wet} + \\Delta_{DC2+DW}' + (c.ut ? ' + \\Delta_{UT}' : ''),
         sub: `${n3(c.steel[i])} + ${n3(c.wet[i])} + ${n3(c.sd[i])}` + (c.ut ? ` + ${n3(c.ut[i])}` : ''), value: c.total[i], unit: 'in', d: 3, ref: `${ED} Art. 6.7.2`, note: 'Steel and wet deck on I_s, DC2 + DW on I_3n (cracked zones as used). Downward positive.' }); }
