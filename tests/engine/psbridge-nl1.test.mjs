@@ -17,7 +17,7 @@ const cell = (P, g) => { const B = W.PSBBridge, k = P.types.findIndex((t, i) => 
 const bridge = (nb, bays, oh, L, f) => { const P = M.newProject(); P.xs.nb = nb; P.xs.bays = bays.slice(); P.xs.ohL = P.xs.ohR = oh; P.spans.lengths = [L]; if (f) f(P); return M.importJSON(M.exportJSON(P)).project; };
 const noNL1 = i => { const o = J(i); delete o.nl1; return o; };
 
-test('NL1: roadways of 20 ft or more (every tab design, a new project, w = 20 ft exactly): no one-lane rule; the tab box beam (16 ft roadway) unchanged', () => {
+test('NL1: roadways of 20 ft or more (every tab design, a new project, w = 20 ft exactly): no one-lane rule; the tab box beam (16 ft roadway): the one-lane column (NL1-FG)', () => {
   const cases = Object.assign({ newProject: M.newProject(), w20: bridge(4, [6, 6, 7], 2, 60) }, TAB_CASES(() => M.defaultProject()));
   let n = 0;
   for (const [name, P0] of Object.entries(cases)) {
@@ -25,9 +25,10 @@ test('NL1: roadways of 20 ft or more (every tab design, a new project, w = 20 ft
     for (let g = 1; g <= P.xs.nb; g++) {
       if (!P.types || !P.types.some((t, k) => W.PSBBridge.typeLines(P, k).includes(g))) continue;
       const c = cell(P, g); n++;
-      if (c.i.nl1) {   // the tab box-beam design (5 boxes at 3 ft, 16 ft roadway): N_L = 1, but types (f) / (g) are not changed (NL1 is type k only)
-        assert.ok(c.R.df.fg, `${name} G${g}: only a box beam / slab has a one-lane roadway here`); assert.equal(c.R.df.nl1, undefined);
-        assert.equal(JSON.stringify(c.R, (k, v) => (typeof v === 'function' ? 'fn' : v)), JSON.stringify(W.PSBHoldDown.compute(noNL1(c.i)), (k, v) => (typeof v === 'function' ? 'fn' : v)), `${name} G${g}: result unchanged`);
+      if (c.i.nl1) {   // the tab box-beam design (5 boxes at 3 ft, 16 ft roadway): N_L = 1; NL1-FG (2026-12-03): types (f) / (g) take the one-lane column too
+        assert.ok(c.R.df.fg, `${name} G${g}: only a box beam / slab has a one-lane roadway here`); assert.ok(c.R.df.nl1, `${name} G${g}: NL1-FG`);
+        const b0 = W.PSBHoldDown.compute(noNL1(c.i)); assert.equal(b0.df.nl1, undefined);
+        near(c.R.df.nl1.pre.dfmRaw, b0.df.dfmRaw, 1e-12, 'pre = the rule without one lane'); near(c.R.dfm, c.R.df.m1 * c.R.df.skM, 1e-12, `${name} G${g}: g_M1`); near(c.R.dfv, c.R.df.v1 * c.R.df.skV, 1e-12, `${name} G${g}: g_V1`);
       } else if (!c.R.error) assert.equal(c.R.df.nl1, undefined);
     }
   }

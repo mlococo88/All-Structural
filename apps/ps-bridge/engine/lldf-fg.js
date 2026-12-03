@@ -23,6 +23,12 @@
                       48 / b ≤ 1.0, e_V2 = max(1 + ((d_e + b / 12 − 2.0) / 40)^0.5, 1.0) (the root taken as 0 when its argument is negative);
                       range d_e ≤ 2.0 ft, 35 ≤ b ≤ 60
      governing        interior g = max(one lane, two or more); exterior g = max(e₁ g₁, e₂ g₂) (the multiple presence is in the equations)
+     one design lane  NL1-FG (2026-12-03, engineer: "extend NL1 to box beams, slabs and NEXT"; §4): a roadway that gives N_L = 1 (Art.
+                      3.6.1.1.1; engine/rigid.js oneLaneOn: inputs.nl1, or a RIDOT case of one lane) takes the one-lane column only, since a
+                      second lane cannot be loaded: interior g_M = g_M1, g_V = g_V1; exterior g_M = e_M1 g_M1, g_V = e_V1 g_V1 (Tables
+                      4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1, 4.6.2.2.3b-1, one design lane loaded); with I or J outside Table 4.6.2.2.3a-1
+                      the shear factor is still the larger of the shear equation and the moment factor (PS35-D4), both of one lane. The
+                      two-or-more-lanes values stay in fg (gM, gVeq, gV) and in df.nl1.pre; skew factors unchanged.
      skew, moment     Table 4.6.2.2.2e-1, (f)/(g): r_M = min(1.05 − 0.25 tan θ_M, 1.0), θ ≤ 60° (θ > 60°: 60°); 4.6.2.2.2e allows it only
                       where the skews of the two supports differ by 10° or less: θ_M = the SMALLER skew (inputs.loads.skewLo, engine/design.js)
                       and none (θ_M = 0) when they differ by more than 10° (PS35-D5)
@@ -104,8 +110,14 @@
       eM1, eM2, eV1, eV2, qV, f48, gM, gVeq, IJout, gV, thV, thLo: lo, thM, skewDiff: thV - lo, rM, cV, rawSkew: Math.abs(+ld.skew || 0), rawSkewLo: ld.skewLo,
       engine: { dfm: df0.dfm, dfv: df0.dfv, m1: df0.m1, m2: df0.m2, v1: df0.v1, v2: df0.v2, Kg: df0.Kg, skM: df0.skM, skV: df0.skV, lever: df0.lever, rigid: df0.rigid } };
     f.out = ranges(f);
-    return { fg: f, m1, m2, v1, v2, skM: rM, skV: cV, th: thV, ext, lever: 0, eM: ext ? eM2 : 0, eV: ext ? eV2 : 0, rigid: 0, rigidNL: 0,
+    const df = { fg: f, m1, m2, v1, v2, skM: rM, skV: cV, th: thV, ext, lever: 0, eM: ext ? eM2 : 0, eV: ext ? eV2 : 0, rigid: 0, rigidNL: 0,
       rigid1: ext ? eM1 * m1 : 0, dfmRaw: gM, dfvRaw: gV, dfm: gM * rM, dfv: gV * cV };
+    // NL1-FG (2026-12-03, §4): one design lane: the one-lane column only (see the header); any other roadway: df as before
+    const RG = (typeof window !== 'undefined' ? window : globalThis).PSBRigid;
+    if (!(RG && RG.oneLaneOn && RG.nl1Rec && RG.oneLaneOn(inp))) return df;
+    const gM1 = ext ? eM1 * m1 : m1, gV1eq = ext ? eV1 * v1 : v1, gV1 = IJout ? Math.max(gV1eq, gM1) : gV1eq;
+    f.one = { gM: gM1, gVeq: gV1eq, gV: gV1 };
+    return Object.assign(df, { dfmRaw: gM1, dfvRaw: gV1, dfm: gM1 * rM, dfv: gV1 * cV, nl1: RG.nl1Rec(inp, df) });
   }
   /* ranges(f): the limits of applicability outside which the equations were used: [{ key, text }] */
   function ranges(f) {

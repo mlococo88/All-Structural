@@ -23,7 +23,7 @@ test('equal bays: no rigidX, inputs and results byte-identical to before PS-19 (
     W.PSBBridge.cells(P).forEach(c => { const a = D.cellInputs(P, c.k, c.g), b = W0.PSBDesign.cellInputs(P2, c.k, c.g);
       assert.equal(a.rigidX, undefined); const a1 = Object.assign({}, a); delete a1.nl1;   // NL1 (2026-12-01): inputs.nl1 on a roadway of one lane (the tab box-beam design, 16 ft: types f / g are not changed by it)
       assert.equal(JSON.stringify(a1), JSON.stringify(b), `${name} G${c.g}`);
-      if (c.g === 1) assert.equal(C(W.PSBHoldDown.compute(J(a))), C(W0.PSBHoldDown.compute(J(b))), `${name} G1 result`); });
+      if (c.g === 1) assert.equal(C(W.PSBHoldDown.compute(J(a1))), C(W0.PSBHoldDown.compute(J(b))), `${name} G1 result`); });   // NL1-FG (2026-12-03): a1 (no one-lane roadway): the tab box beam's one-lane factors are tested in psbridge-nl1
   }
   for (const [nb, S, de, NL] of [[5, 9, 2, 2], [6, 8.5, 1.25, 3], [4, 10, 3.5, 4], [7, 7, -0.5, 2]]) {
     const P = M.newProject(); delete P.xs.dl;   // PS-20: no cross-section barriers → d_e as entered
