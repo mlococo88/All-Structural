@@ -90,6 +90,10 @@
                       (engine/hostale.js header), written only by a click of Send / Load (ui/handoffs.js). Read by the stale banners only:
                       no calculation reads it, a send is no Undo step (it stays through Undo / Redo). Absent (every project saved
                       before) = nothing recorded: no stale banner; those projects are byte-identical and compute as before (no migration).
+     drawings: { fill }  added 2026-12-03 (PSFIL, the Steel Bridge app's drawings.fill, SFIL), optional within version 1: the Drawings tab's
+                      section fills, 'off' | 'hatch' | 'both' (ui/fills.js); written only when not the default. Absent (every project saved
+                      before, and 'color' chosen) = Color. Display and export only: no calculation reads it; those projects are byte-identical
+                      and compute as before (no migration).
    }
    Needs the moved engine (engine/pbd-*.js) loaded first for base; without it (a test of this file alone) base is left as it is.
    From PR 2b the engine computes the design girder from base and the bridge values (engine/design.js). */
@@ -179,6 +183,9 @@
     const BR = typeof window !== 'undefined' && window.PSBBridge;   // PR 3a-1: the girder types (engine/bridge.js), when present
     if (p.types !== undefined && BR && !BR.validTypes(p.types)) E('types', 'The girder types cannot be read (each needs an id, a span, its lines and its overrides).');
     // batch D1: the demand source of each girder type (engine/demands.js), optional; its contents are checked there (inputcheck)
+    // PSFIL (2026-12-03): the optional Drawings tab section fills (absent = Color)
+    if (p.drawings !== undefined && (!p.drawings || typeof p.drawings !== 'object' || Array.isArray(p.drawings))) W('drawings', 'The drawing settings cannot be read (an object): the drawings use Color section fills.');
+    else if (p.drawings && p.drawings.fill !== undefined && !['off', 'color', 'hatch', 'both'].includes(p.drawings.fill)) W('drawings.fill', 'Section fills: not Off, Color, Hatch or Color + hatch; the drawings use Color (Drawings tab).');
     if (p.demands !== undefined && (!p.demands || typeof p.demands !== 'object' || Array.isArray(p.demands))) E('demands', 'The demand sources of the girder types cannot be read (an object by type id).');
     return { errors, warnings };
   }

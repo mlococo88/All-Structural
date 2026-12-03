@@ -35,11 +35,25 @@
 
   /* wrap(lines, n): the note lines broken at spaces to at most n characters (the paper's drawing width at the text height) */
   const wrap = (lines, n) => [].concat(...lines.map(t => { const o = []; let cur = ''; String(t).split(' ').forEach(w => { if (cur && (cur + ' ' + w).length > n) { o.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) o.push(cur); return o; }));
+  /* PSFIL (2026-12-03): the fills of the typical section (ui/fills.js; D.fillMode, set by build from P.drawings.fill): the deck slab,
+     each haunch and appurtenance as drawn below, each girder's outline with its voids open */
+  const FL = () => window.PSBFills;
+  const rectPts = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const voidPts = (v, ox) => v.type === 'rect' ? rectPts(ox + v.x - v.w / 2, v.y - v.h / 2, ox + v.x + v.w / 2, v.y + v.h / 2) : FL().circle(ox + v.x, v.y, v.d);
+  const barPts = a => { const e = a.edge, i = a.inner, d = i - e, H = a.y1 - a.y0, y0 = a.y0; return [[e, y0], [i, y0], [i - 0.25 * d, y0 + 0.25 * H], [e + 0.45 * d, y0 + H], [e, y0 + H]]; };
+  function secFills(D, m, lK, lA, lG) {
+    if (!FL() || !D.fillMode || D.fillMode === 'off') return;
+    FL().region(D, lK, 'conc', rectPts(0, m.yD, m.Wd, m.yTop));
+    m.haunch.forEach(q => FL().region(D, lK, 'conc', rectPts(q.x0, q.y0, q.x1, q.y1)));
+    m.app.forEach(a => FL().region(D, lA, 'app', a.kind === 'bar' && a.geo ? a.poly : a.kind === 'bar' ? barPts(a) : rectPts(a.x0, a.y0, a.x1, a.y1)));
+    m.girders.forEach(q => FL().region(D, lG, 'girder', q.poly, q.voids.map(v => voidPts(v, 0))));
+  }
   /* typical section of span C.s (PSBXsFig.model) */
   function section(D, C) {
     const m = C.xs, h = D.h;
     const lG = D.layer('GRDR', 7), lV = D.layer('GRDR-VOID', 8), lK = D.layer('DECK', 8), lA = D.layer('APPR', 30), lC = D.layer('CNTR', 1, 'CENTER'), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7), lF = D.layer('FACE', 3, 'DASHED');
     const cen = D.ltype('CENTER'), dsh = D.ltype('DASHED');
+    secFills(D, m, lK, lA, lG);   // PSFIL (2026-12-03): the section fills (ui/fills.js), drawn first: behind the outlines
     D.rect(lK, 0, m.yD, m.Wd, m.yTop);
     m.haunch.forEach(q => D.rect(lK, q.x0, q.y0, q.x1, q.y1));
     m.app.forEach(a => {
@@ -132,6 +146,7 @@
     const cen = D.ltype('CENTER'), xm = Math.max(...poly.map(p => Math.abs(p[0]))), gap = 2 * xm + Math.max(30, 14 * h);
     [true, false].forEach((end, j) => {
       const ox = j * gap, P2 = poly.map(p => [p[0] + ox, p[1]]);
+      if (FL() && D.fillMode && D.fillMode !== 'off') FL().region(D, lG, 'girder', P2, vs.map(v => voidPts(v, ox)));   // PSFIL: the girder, voids open (behind the outline)
       D.pline(lG, P2, true);
       vs.forEach(v => { if (v.type === 'rect') D.rect(lV, ox + v.x - v.w / 2, v.y - v.h / 2, ox + v.x + v.w / 2, v.y + v.h / 2); else D.circle(lV, ox + v.x, v.y, v.d / 2); });
       D.line(lC, ox, -2 * h, ox, m.h + 2 * h, cen);
@@ -456,6 +471,8 @@
   function deck(D, C) {
     const m = C.t, Dk = m.R.deck, h = D.h, ts = +Dk.ts, oh = +Dk.oh * 12, S = +Dk.Ls * 12, x1 = S + Math.min(S / 2, 36), bb = +Dk.bBar;
     const lK = D.layer('DECK', 8), lA = D.layer('APPR', 30), lB = D.layer('REBAR', 1), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7), lC = D.layer('CNTR', 1, 'CENTER'), cen = D.ltype('CENTER'), dsh = D.ltype('DASHED');
+    if (FL() && D.fillMode && D.fillMode !== 'off') { FL().region(D, lK, 'conc', [[-oh, 0], [x1, 0], [x1 + 1, 0.4 * ts], [x1 - 1, 0.6 * ts], [x1, ts], [-oh, ts]]);   // PSFIL: the slab to its break line
+      if (bb > 0) FL().region(D, lA, 'app', rectPts(-oh, ts, -oh + bb, ts + 3 * ts)); }
     D.pline(lK, [[x1, 0], [-oh, 0], [-oh, ts], [x1, ts]], false); D.pline(lK, [[x1, ts], [x1 - 1, 0.6 * ts], [x1 + 1, 0.4 * ts], [x1, 0]], false);
     if (bb > 0) D.rect(lA, -oh, ts, -oh + bb, ts + 3 * ts);
     [0, S].forEach((x, i) => { D.line(lC, x, -4 * h, x, ts + 4 * ts, cen); D.text(lT, x, -5.5 * h, h, `CL G${i + 1}`, 1); });
@@ -497,7 +514,8 @@
      first, the general notes second, the design summary last (opt.all(): PSBBridge.results of every girder type on every line, the page's
      cache; absent: computed here by the same call). A figure that cannot be drawn (its model's errors) is listed in miss. */
   function build(P, opt) {
-    opt = opt || {}; const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }), errors = [], miss = [];   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
+    opt = opt || {}; const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }), errors = [], miss = [];
+    D.fillMode = opt.fill || (window.PSBFills ? window.PSBFills.modeOf(P) : 'off');   // PSFIL (2026-12-03): the section fills (opt.fill: a mode in place of the project's)   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     const C = { P, date: opt.date || new Date().toISOString().slice(0, 10) }, list = [];
     const [pw, ph] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55;
     const memo = new Map(), resI = inp => { const key = JSON.stringify(inp); if (!memo.has(key)) { let R; try { R = window.PSBHoldDown.compute(JSON.parse(key)); } catch (e) { R = { error: e.message }; } memo.set(key, R); } return memo.get(key); };

@@ -141,6 +141,7 @@
     '../../shared/dxf.js',  // item 10: the DXF R12 writer, previews and sheet printing (shared, unchanged; also used by the steel app's Drawings tab)
     'ui/ratioelev.js', // 2026-11-15 (batch B): the girder elevation coloured by governing ratio (Flexure, Shear tabs)
     'ui/svgdxf.js',   // 2026-11-15 (batch B): Download DXF of each result graphic as drawn (window.PSBGraphics, on shared/dxf.js)
+    'ui/fills.js',    // PSFIL (2026-12-03): the section fills of the Drawings tab sheets (window.PSBFills; the Steel Bridge app's SFIL)
     'ui/sheets.js',   // item 10: the drawing set (part 1: typical section of each span, framing plan; part 2: girder elevation, strand pattern, schedule) with border and title block (adapted from the steel app's sheets)
     'ui/drawings.js', // item 10, part 1: the Drawings tab (previews, Download DXF, Print; the steel app's Drawings tab pattern)
     'ui/sumelev.js',  // 2026-11-14 (item 8a): the Summary's girder elevation of each girder type (picker; the governing checks where they govern)
@@ -858,7 +859,7 @@
       catch (e) { $('rptHost').innerHTML = `<div class="alert err" role="alert">Report error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     if (ui.otab === 'ad' && $('adHost')) { try { window.PSBAutoDesignUI.render($('adHost'), adCtx()); } catch (e) { $('adHost').innerHTML = `<div class="alert err" role="alert">Auto design error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     // item 10, part 1: the Drawings tab (display and export only; its choices kept in ui.dwg, psb2.ui)
-    if (ui.otab === 'dwg' && $('dwgHost')) { try { window.PSBDrawingsUI.render($('dwgHost'), { P, ui, saveUi, goto: t => gotoOut(t), goin: t => goIn(t, panelTop), res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)), all: () => allResults(true) });   /* res (part 2): the girder types' engine results (the page's cache); all (batch H1): every type on every line, for the design summary sheet */ }
+    if (ui.otab === 'dwg' && $('dwgHost')) { try { window.PSBDrawingsUI.render($('dwgHost'), { P, ui, saveUi, goto: t => gotoOut(t), goin: t => goIn(t, panelTop), res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)), all: () => allResults(true), changed: () => changed() });   /* res (part 2): the girder types' engine results (the page's cache); all (batch H1): every type on every line, for the design summary sheet */ }
       catch (e) { $('dwgHost').innerHTML = `<div class="alert err" role="alert">Drawings error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     // PR 3c: the 3D view of the bridge (display only; its layer and camera choices kept in ui.v3d, psb2.ui)
     if (ui.otab === '3d' && $('v3dHost')) { try { window.PSB3DUI.render($('v3dHost'), { P, ui, saveUi, res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)) });   /* res (PR 8b): each girder type × line's engine result, for the diagrams (cached, cellR) */ } catch (e) { $('v3dHost').innerHTML = `<div class="alert err" role="alert">3D view error: ${esc(e && e.message)}</div>`; console.warn(e); } }
