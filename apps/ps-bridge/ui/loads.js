@@ -114,6 +114,7 @@
     if (q.skewV === 'ext') rows.push([`Shear skew correction applied (option "${T.ext}")`, `<span id="loCV">${k.fx(q.cV, 4)}</span> ${wk('ld.lo.cV')}${q.skewOff ? ` (not applied to this interior girder; all girders: DF<sub>V</sub> ${k.fx(q.dfv0, 4)})` : q.fgKeep ? ' (adjacent beams keep it)' : ''}`]);
     if (q.extMin && q.int) rows.push([`Interior girder DF<sub>M</sub> / DF<sub>V</sub> (option "${T.extMin}", S<sub>int</sub> = ${k.fx(q.int.S, 3)} ft)`, `<span id="loInt">${k.fx(q.int.dfm, 4)} / ${k.fx(q.int.dfv, 4)}</span> ${wk('ld.lo.dfmI')}`],
       ['Exterior DF<sub>M</sub> / DF<sub>V</sub> before the option', `${k.fx(q.dfm0, 4)} / ${k.fx(q.dfv0, 4)} ${wk('ld.lo.dfmE')}: ${q.policyM || q.policyV ? `<b id="loPol">${q.policyM && q.policyV ? 'both' : q.policyM ? 'DF<sub>M</sub>' : 'DF<sub>V</sub>'} raised to interior (policy)</b>` : '<span id="loPol">the exterior factors govern, no change</span>'}`]);
+    else if (q.extMin && q.ext && q.extMinOff) rows.push([`Option "${T.extMin}"`, `not applied to adjacent box beams and deck slabs (types f / g): this beam's own factors ${wk('ld.lo.pol')}`]);
     else if (q.extMin && q.ext) rows.push([`Option "${T.extMin}"`, `no interior girder line: no change ${wk('ld.lo.pol')}`]);
     return rows;
   }

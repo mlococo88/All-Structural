@@ -19,6 +19,8 @@
          factor of the region in the same way. Not raised: the fatigue factor (as the Steel Bridge app, whose policy step raises g_M and
          g_V only). A bridge with two girders has no interior line: no change. A NEXT beam: the engine gave every beam the interior
          equations, so nothing was raised; a NEXT F per stem (NX-1, engine/lldf-next.js) is compared as any other girder.
+         Adjacent box beams and deck slabs (types f / g, engine/lldf-fg.js): NOT raised (PSMIX, engineer decision 2026-12-03: an
+         exterior beam may be narrower or smaller than the interior ones, e.g. 3 ft exterior and 4 ft interior deck beams); info.extMinOff.
      (b) skewV 'ext' (P.xs.lldf.skewV === 'ext'): "Shear skew correction: Exterior girders only". For an INTERIOR girder line of an
          I-girder / bulb tee (type k) or a NEXT beam:   DF_V = g_V   (the correction c_V of Table 4.6.2.2.3c-1 not applied; before: c_V g_V).
          Exterior lines: unchanged. Box beams and deck slabs (types f / g, adjacent beams): NOT changed by this option (the correction
@@ -71,7 +73,8 @@
     const info = { skewV: o.skewExt ? 'ext' : 'all', extMin: o.extMin, ext, fgKeep: fg && o.skewExt, cV: df.skV, dfm0: df.dfm, dfv0: df.dfv };
     const noSkewInt = o.skewExt && !fg;   // (b): interior lines of types (k) and NEXT take no shear skew correction
     if (noSkewInt && !ext) { info.skewOff = true; info.cV = 1; out.dfv = df.dfvRaw; }
-    if (o.extMin && ext && o.Sint && typeof base === 'function') {
+    if (o.extMin && ext && fg) info.extMinOff = true;   // PSMIX (engineer, 2026-12-03): adjacent box beams / deck slabs (types f / g) are not raised to the interior's
+    else if (o.extMin && ext && o.Sint && typeof base === 'function') {
       const ii = Object.assign({}, inp, { S: o.Sint, loads: Object.assign({}, inp.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
       const RGi = W.PSBRigid, di = RGi && RGi.oneLane ? RGi.oneLane(base(ii, g, cp), ii) : base(ii, g, cp);   // NL1: the interior comparison with one design lane too
       if (di && isNum(di.dfm) && isNum(di.dfv)) {
@@ -102,7 +105,7 @@
   function noteHTML(P) {
     const o = ofProject(P);
     return `<b>${TXT.skewV}</b> (AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c, Table 4.6.2.2.3c-1). <b>${TXT.all}</b> (default): the correction c<sub>V</sub> on the shear distribution factor of every girder line. <b>${TXT.ext}</b>: on the exterior girder lines only; an interior I-girder, bulb tee or NEXT beam takes DF<sub>V</sub> = g<sub>V</sub> (no correction). Box beams and deck slabs (adjacent beams, types f / g) keep the correction on every beam with either choice. `
-      + `<b>${TXT.extMin}</b> (owner / engineer policy; default No): Yes: an exterior girder's DF<sub>M</sub> and DF<sub>V</sub> are not taken less than the interior girder's, computed by the interior equations (4.6.2.2.2b, 4.6.2.2.3a) with the exterior girder type's own section and the largest interior girder spacing; the fatigue factor is not raised. `
+      + `<b>${TXT.extMin}</b> (owner / engineer policy; default No): Yes: an exterior girder's DF<sub>M</sub> and DF<sub>V</sub> are not taken less than the interior girder's, computed by the interior equations (4.6.2.2.2b, 4.6.2.2.3a) with the exterior girder type's own section and the largest interior girder spacing; the fatigue factor is not raised; adjacent box beams and deck slabs (types f / g) are not raised either: each keeps its own factors, so the exterior beams may be smaller or narrower than the interior ones. `
       + `Both as the Steel Bridge app (its Loads tab, Distribution). They apply to the factors this app computes: not to entered factors, nor to imported live load. Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a> (steps "Distribution factors used").`
       + (o.skewExt || o.extMin ? ` <b>On now:</b> ${[o.skewExt ? `${TXT.skewV}: ${TXT.ext}` : '', o.extMin ? TXT.extMin : ''].filter(Boolean).join('; ')}.` : '');
   }
@@ -121,6 +124,8 @@
     if (q.extMin) {
       const i = q.int;
       if (!q.ext) add({ id: 'lo.pol', label: `Option "${TXT.extMin}": an interior girder`, sym: 'DF', value: R.dfm, unit: 'lanes', d: 4, note: 'The option raises the exterior girder lines only: nothing changes for this interior girder.' });
+      else if (q.extMinOff) add({ id: 'lo.pol', label: `Option "${TXT.extMin}": not applied to adjacent box beams and deck slabs`, sym: 'DF', value: R.dfm, unit: 'lanes', d: 4,
+        note: 'This exterior beam is an adjacent box beam or deck slab (types f / g): the option does not apply to it, so its factors are its own (the exterior equations of Tables 4.6.2.2.2d-1 and 4.6.2.2.3b-1); adjacent beams may be narrower or smaller on the exterior than inside (engineer decision, 2026-12-03).' });
       else if (!i) add({ id: 'lo.pol', label: `Option "${TXT.extMin}": no interior girder line`, sym: 'DF', value: R.dfm, unit: 'lanes', d: 4, note: 'The bridge has no interior girder line (two girders): the exterior factors are unchanged.' });
       else {
         const same = Math.abs(i.S - (df.isNext ? df.Sf : +inp.S)) <= 1e-9, tI = A10 + 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1';
