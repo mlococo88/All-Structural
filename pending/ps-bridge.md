@@ -6,11 +6,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 - One design lane (N_L = 1): the one-lane-only rule (NL1) is applied to I-girders and bulb tees (type k) only. Box beams, slabs (engine/lldf-fg.js types f/g) and NEXT still use the multi-lane term. After that, re-check RIDOT case 2 on a narrow bridge (N_L = 1, d_e limit).
   - Engineer (2026-12-03): yes, extend NL1 to all three (box beams, slabs f/g, NEXT), one PR with the §4 before/after values and a worked check case.
-- Auto design (#1802–#1809) placeholders: decided by the engineer 2026-12-03, still to carry out in the tool (drop the "placeholder" / "pending engineer review" wording in the engine comments, the Auto design tab notes, the Settings window and the report, and close Decisions PSAD-E2 and PSAD-G1 in the fix log):
-  - release top steel cap relAsMax: 2.0 in² approved as the default (PSAD-E2);
-  - cost terms and unit prices: the present defaults approved; they stay editable in the Settings window (Auto design › Cost model) (PSAD-G1);
-  - shipping weight = the precast girder alone: approved.
-  - Closed with no change: owner standard patterns stay MassDOT only; auto design keeps contiguous rows (no between-voids / in-webs search; the placement is adjusted by hand).
 - PSLINK-Q1: remove the MIDAS (MCT) features that only fed the old PS app (demands hand-off and lock, demands JSON export, PS/ST Load Combos passthrough, PS-Beam capacity zone)? PSLINK-Q2: remove the MCT composite-section auto-fill from the PS app?
   - Engineer (2026-12-03): Q1 yes, Q2 yes: remove both from the MIDAS MCT generator (index.html; one PR for that tool, saved keys left in storage untouched, CLAUDE.md §5). Noted in pending/index.md.
 
