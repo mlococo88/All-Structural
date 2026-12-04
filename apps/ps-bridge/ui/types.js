@@ -14,7 +14,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const B = () => window.PSBBridge, F = () => window.PSBFields;
-  const SCOPED = ['gird', 'mat', 'loads'];
+  const SCOPED = ['gird', 'mat', 'loads', 'stress'];   // STAB (2026-12-04): + the Stresses input tab (its inputs were on Owner rules, Loads and Girders & strands)
   const fmt = (x, d) => typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—';
   const box = (id, title, ref, body) => `<section class="sec" id="card-${id}"><div class="secHead">${title}${ref ? ` <span class="secRef">${esc(ref)}</span>` : ''}</div><div class="secBody">${body}</div></section>`;
   /* the label of an override key (the field's label from engine/fields.js, else the key) */

@@ -93,6 +93,9 @@
   // PCR (2026-12-03, engineer: deck crack control at the pier, next to build; §4): crack control of the deck bars over an interior support,
   // AASHTO LRFD 10th Ed. 5.6.7 at Service I (engine/piercrack.js: R.pcr, and two checks only when a bar spacing is entered); without
   // continuity: the result as before
-  const compute = inp => { const R = compute9(inp); return window.PSBPierCrack ? window.PSBPierCrack.apply(inp, R) : R; };
+  const compute10 = inp => { const R = compute9(inp); return window.PSBPierCrack ? window.PSBPierCrack.apply(inp, R) : R; };
+  // PHIW (2026-12-04, engineer "add the phi_w check too"; §4): the 0.60 φ_w f′c Service I compression limit of a box beam's walls (AASHTO
+  // LRFD 10th Ed. Table 5.9.2.3.2a-1, Art. 5.6.4.7; engine/phiw.js); φ_w = 1.0 (every other section, every standard box): the result as before
+  const compute = inp => { const R = compute10(inp); return window.PSBPhiW ? window.PSBPhiW.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

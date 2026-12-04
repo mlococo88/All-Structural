@@ -108,7 +108,7 @@ try {
   await link('loss', '[data-psset="base.opt.lossMethod"]', 'anl', 'base.opt.lossMethod');
   await link('sec', '[data-psset="comp"]', 'comp');
   await open(p, 'own');
-  await setVal(p, id('i_base.opt.relCfac'), -1);
+  await setVal(p, id('i_base.opt.hdFrac'), -1);   // STAB (2026-12-04): relCfac stays on the Stresses input tab too (borderline), so a moved-only input here
   await p.click('#psSetSave'); await p.waitForTimeout(500);
   assert.equal(await p.$eval('#psGear', e => e.classList.contains('has-err')), true, 'the gear shows the error');
   const L = await p.$$eval('[data-icgo]', l => l.map(a => a.textContent));
