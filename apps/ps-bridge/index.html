@@ -68,6 +68,7 @@
     'engine/strmin.js',      // INCL-1 (2026-12-01): the Analysis table's Strength I minimum (M_u −, V_u −) with γ_p min where it governs (Table 3.4.1-2; §4, no check reads it)
     'engine/pierblock.js',   // PS-34: the pier compression block against the family's thickness (NEXT stems, box bottom slab, slabs; a warning only)
     'engine/piercrack.js',   // PCR: crack control of the deck bars over the pier (5.6.7, Service I; checks only with a bar spacing entered)
+    'engine/phiw.js',        // PHIW (2026-12-04): φ_w on the 0.60 f′c Service I compression limit of a box beam's walls (Table 5.9.2.3.2a-1, 5.6.4.7; §4)
     'engine/demands.js',     // batch D1 (2026-11-15): the demand source of each girder type (this app / custom table; NOMCT 2026-11-25: saved imported demands converted or kept read only)
     'engine/design.js',      // PR 2b: the one girder design and its engine inputs (base + the bridge values, PBD.applyBridge)
     'engine/bridge.js',      // PR 3a-1: the girder types on the girder lines of each span (PS-8)
@@ -465,7 +466,7 @@
 
   /* ---------- tabs (docs/ps-bridge-plan.md §2.2 and §2.3) ---------- */
   const TABS = [['proj', 'Project'], ['layout', 'Bridge layout'], ['xsec', 'Cross-section'], ['gird', 'Girders & strands'], ['mat', 'Materials'],
-    ['dd', 'Diaphragms / deck'], ['loads', 'Loads'], ['own', 'Owner rules'], ['ad', 'Auto design']];
+    ['dd', 'Diaphragms / deck'], ['loads', 'Loads'], ['stress', 'Stresses'], ['own', 'Owner rules'], ['ad', 'Auto design']];   // STAB (2026-12-04): the Stresses input tab
   const OTABS = [['sum', 'Summary'], ['sec', 'Section properties'], ['lds', 'Loads & LLDF'], ['an', 'Analysis'], ['loss', 'Losses'], ['str', 'Stresses'],
     ['flex', 'Flexure'], ['shear', 'Shear'], ['end', 'End zone & hold-down'], ['camb', 'Camber & deflection'], ['hand', 'Handling'], ['deck', 'Deck'],
     ['rt', 'Rating'], ['rpt', 'Report'], ['dwg', 'Drawings'], ['ad', 'Auto design'], ['cmp', 'Compare'], ['nom', 'Nomenclature'], ['3d', '3D view']];   // cmp, nom: batch G4, G6
@@ -517,6 +518,7 @@
       mat: TY.scopeBar(P, ui, 'mat') + IN.cards('mat', V),
       dd: IN.cards('dd', P),
       loads: TY.scopeBar(P, ui, 'loads') + DMUI.card(P, ui) + IN.cards('loads', V),   // batch D1: the demand source of the girder type in scope
+      stress: TY.scopeBar(P, ui, 'stress') + IN.cards('stress', V, stressRes(sk)),   // STAB (2026-12-04): the stress inputs and the limits in force (ui/inputs.js stressCard)
       own: IN.cards('own', P, ownRes()),
       ad: window.PSBAutoDesignUI.inputs(P)   // item A (2026-11-14): settings and Run (ui/autodesign.js)
     };
@@ -566,6 +568,8 @@
     try { return window.PSBPlan.card(P); } catch (e) { console.warn(e); return card('Plan', `<div class="alert err">The plan could not be drawn: ${esc(e.message)}</div>`); }
   }
   /* the engine result for the Owner rules tab (the owner's material checks in its rules table), when the inputs have no error */
+  /* STAB: the engine result the Stresses input tab's "limits in force" reads: the girder type in scope (its first line) or the design shown */
+  const stressRes = sk => { if (window.PSBInputCheck.collect(P).errors.length) return null; const rc = sk >= 0 ? scopeResult() : result(); return rc && rc.R && !rc.R.error ? rc.R : null; };
   const ownRes = () => { if (window.PSBInputCheck.collect(P).errors.length) return null; const rc = result(); return rc.R.error ? null : rc.R; };
   function drawInputs() {
     $('inTabs').innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-itab="${k}" aria-selected="${ui.itab === k}">${t}<span class="inDot"></span></button>`).join('');
@@ -698,7 +702,7 @@
     if (go) { e.preventDefault(); goIn(go.dataset.goin, panelTop); return; }   // GSUB: 'tab@target'
     { const gb = t.closest('[data-gsub]'); if (gb) { e.preventDefault(); gsubTo(gb.dataset.gsub); return; } }   // GSUB: a Girders & strands sub-tab
     { const sg = t.closest('[data-sumgo]'); if (sg) { e.preventDefault(); const [k, g, tab, st] = sg.dataset.sumgo.split('|'); if (k !== '' && P.types && P.types[+k]) pick(+k, +g); gotoStep(tab, st); return; } }   // NX-1: the Cross-section tab's NEXT F line card: that type and line, its tab at the worked step
-    { const gt = t.closest('[data-gotab]'); if (gt) { e.preventDefault(); gotoOut(gt.dataset.gotab); return; } }   // PS-35: an input note's link to an output tab (the Loads input tab's J note)
+    { const gt = t.closest('[data-gotab]'); if (gt) { e.preventDefault(); const h = gt.getAttribute('href') || ''; if (/^#st-/.test(h)) gotoStep(gt.dataset.gotab, h.slice(4)); else gotoOut(gt.dataset.gotab); return; } }   // PS-35; STAB: a link to a worked step (the Stresses input tab's limits): an input note's link to an output tab (the Loads input tab's J note)
     if (LGUI.onClick(e, lgCtx)) return;
     if (DMUI.onClick(e, P, ui, dmCtx)) return;   // batch D1
     if (HOUI.onClick(e, hoCtx)) return;

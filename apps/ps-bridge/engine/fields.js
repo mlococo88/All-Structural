@@ -31,7 +31,7 @@
       F('base.cont.cls1', 'Crack control exposure (5.6.7)', '', 'Exposure condition of 5.6.7 for the deck bars over the pier: Class 2 (γ_e = 0.75, the default: a deck exposed to deicing salts) or Class 1 (γ_e = 1.00).', 'bool', { o: [['false', 'Class 2, γe = 0.75 (default)'], ['true', 'Class 1, γe = 1.00']] }),   // PCR
       F('base.cont.AsPos', 'Positive moment connection steel A<sub>s,pos</sub>', 'in²', 'Steel of the positive moment connection at the interior support (5.12.3.3.8a, f_s ≤ 36 ksi). Blank: the required area is reported.', 'opt', { v: 'nn' }),
       F('base.cont.topRC', 'Top of girder near interior supports', '', 'Service design of the girder top near the pier: the stress limit of Table 5.9.2.3.1b-1, or designed as reinforced concrete at the strength limit state (5.12.3.3.5).', 'bool', { o: [['false', 'Stress limit (Table 5.9.2.3.1b-1)'], ['true', 'Reinforced concrete at strength']] })],
-      note: () => 'Girder and DC1 on the simple span; DC2, DW and live load on the continuous unit (5.12.3.3, PS-7). Age at continuity = the deck age t<sub>d</sub> (<a href="#" data-goin="mat">Materials tab</a>, 5.12.3.3.4). Bonded top bars near the pier: <a href="#" data-goin="gird@base.cont.AsTop">Girders &amp; strands tab</a>.' },
+      note: () => 'Girder and DC1 on the simple span; DC2, DW and live load on the continuous unit (5.12.3.3, PS-7). Age at continuity = the deck age t<sub>d</sub> (<a href="#" data-goin="mat">Materials tab</a>, 5.12.3.3.4). Bonded top bars near the pier: <a href="#" data-goin="stress@base.cont.AsTop">Stresses input tab</a>.' },
     // ---- Cross-section ----
     { tab: 'xsec', id: 'deck', title: 'Deck and haunch', ref: 'AASHTO LRFD 10th Ed. 4.6.2.6', fields: [
       F('base.ts', 'Deck thickness, structural t<sub>s</sub>', 'in', 'Structural deck thickness: composite section, capacity and deck weight (unless a separate dead-load thickness is entered). 0 = no composite topping (box, deck and NEXT beams).', 'num', { v: 'nn' }),
@@ -81,11 +81,6 @@
       F('base.opt.longFy', 'f<sub>y</sub> of the bottom bars', 'ksi', 'Yield strength of the bottom longitudinal bars.'),
       F('base.opt.endOh', 'Girder end past the bearing ℄', 'in', 'Girder length beyond the centreline of bearing; strand development starts at the girder end.', 'num', { v: 'nn' }),
       F('base.opt.Lpad', 'Bearing pad length', 'in', 'Pad length along the girder; the tie is checked at the inside edge of the pad, L_pad/2 from the bearing ℄.', 'num', { v: 'nn' })] },
-    { tab: 'gird', id: 'rel', title: 'Release tension steel', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3.1b', fields: [
-      F('base.opt.relBondedReinf', 'Bonded reinforcement at release tension', '', 'Yes claims the 0.24√f′ci release tension limit (the provided steel must carry the tension force at 0.5 f_y ≤ 30 ksi); No uses min(0.0948√f′ci, 0.2 ksi).', 'bool', { o: [['true', 'Yes (0.24√f′ci)'], ['false', 'No']] }),
-      F('base.opt.relAs', 'Provided A<sub>s</sub> in the tension zone', 'in²', 'Bonded steel provided in the release tension zone.', 'num', { v: 'nn', when: b => !!b.opt.relBondedReinf }),
-      F('base.opt.relFy', 'f<sub>y</sub> of that steel', 'ksi', 'Yield strength of the release tension steel.', 'num', { when: b => !!b.opt.relBondedReinf }),
-      F('base.cont.AsTop', 'Bonded steel, girder top near the pier', 'in²', 'Bonded steel in the top of the girder near an interior support, made continuous with the stress-limit design (5.12.3.3.5). Blank: the required area is reported.', 'opt', { v: 'nn', when: (b, P) => cont(b, P) && !b.cont.topRC && !!b.opt.relBondedReinf })] },
     { tab: 'gird', id: 'split', title: 'Splitting and confinement steel', ref: 'AASHTO LRFD 10th Ed. 5.9.4.4', fields: [
       F('base.opt.splitAv', 'Splitting steel: area per leg', 'in²', 'Anchorage-zone (splitting) steel within h/4 of the end: area of one leg (#5 ≈ 0.31 in²).', 'num', { v: 'nn' }),
       F('base.opt.splitN', 'Splitting steel: number of legs within h/4', '', 'Legs provided within h/4 of the end (stress limited to 20 ksi in the check).', 'num', { v: 'i0' }),
@@ -167,9 +162,6 @@
     { tab: 'loads', id: 'fglldf', title: 'Box beam / deck slab live load distribution (types f / g)', ref: 'AASHTO LRFD 10th Ed. Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1; Eqs. C4.6.2.2.1-2, C4.6.2.2.1-3', when: fgShape, fields: [
       F('base.loads.Jfg', 'St. Venant torsional constant J (override)', 'in⁴', 'Blank: J from the library (a DOT value, where one is listed) or computed from the drawn outline (box / voided slab: a closed thin-walled cell, Eq. C4.6.2.2.1-3; solid slab: A⁴ / 40 I_p, Eq. C4.6.2.2.1-2). Enter a value (e.g. from the DOT sheets) to use it for this girder type: labelled "user/DOT value".', 'opt', { v: 'pos' })],
       note: (b, P) => (window.PSBLldfFG && window.PSBLldfFG.inputNote ? window.PSBLldfFG.inputNote(b, P) : '') },
-    { tab: 'loads', id: 'stress', title: 'Service stress analysis', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3, Table 3.4.1-1', fields: [
-      F('base.opt.useTrans', 'Release stress section', '', 'Gross girder section, or transformed for the strands, at release.', 'bool', { o: [['false', 'Gross'], ['true', 'Transformed']] }),
-      F('base.opt.gLLs3', 'γ<sub>LL</sub> for Service III', '', '1.0 only with refined losses taking the elastic gains; 0.8 otherwise (Table 3.4.1-4).')] },
     { tab: 'loads', id: 'rate', title: 'Load rating factors', ref: 'MBE 4th Ed. (2026) 6A.4.2.3, 6A.4.2.4', fields: [
       F('base.opt.rtPhiC', 'Condition factor φ<sub>c</sub>', '', '1.00 good or satisfactory, 0.95 fair, 0.85 poor (MBE 4th Ed. Table 6A.4.2.3-1).'),
       F('base.opt.rtPhiS', 'System factor φ<sub>s</sub>', '', '1.00 multi-girder (MBE 4th Ed. Table 6A.4.2.4-1).')],
@@ -181,6 +173,19 @@
       F('base.handling.ei', 'Initial sweep e<sub>i</sub>', 'in', 'Lateral straightness tolerance of the girder centre of gravity.', 'num', { v: 'nn', when: b => !!b.handling.on }),
       F('base.handling.hr', 'Roll centre height (haul)', 'in', 'Height of the roll centre of the hauling rig above the road.', 'num', { v: 'nn', when: b => !!b.handling.on }),
       F('base.handling.theta_i', 'Road cross slope θ<sub>i</sub>', 'rad', 'Superelevation / cross slope during hauling.', 'num', { v: 'nn', when: b => !!b.handling.on })] },
+    // ---- Stresses (STAB, 2026-12-04, engineer: "an input tab for stresses"): the inputs of the stress checks, moved here from the Owner rules,
+    // Loads and Girders & strands tabs; the same paths and values (CLAUDE.md §5). The limits in force: ui/inputs.js stressCard ----
+    { tab: 'stress', id: 'limits', title: 'Exposure and limit factors', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3', fields: [
+      F('base.opt.relCfac', 'Release compression limit, × f′<sub>ci</sub>', '× f′ci', '0.65 per 5.9.2.3.1a (0.70 at component extremities where lateral bending is included); some owners require 0.60. Blank = 0.65.', 'opt'),
+      F('base.opt.corrosion', 'Corrosion exposure (Service III tension limit)', '', 'Table 5.9.2.3.2b-1, λ = 1.0: moderate 0.19√f′c ≤ 0.6 ksi; severe 0.0948√f′c ≤ 0.3 ksi. Owner defaults: RIDOT, CTDOT, MassDOT severe.', 'sel', { o: [['normal', 'Moderate'], ['severe', 'Severe']] })] },
+    { tab: 'stress', id: 'stress', title: 'Service stress analysis', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3, Table 3.4.1-1', fields: [
+      F('base.opt.useTrans', 'Release stress section', '', 'Gross girder section, or transformed for the strands, at release.', 'bool', { o: [['false', 'Gross'], ['true', 'Transformed']] }),
+      F('base.opt.gLLs3', 'γ<sub>LL</sub> for Service III', '', '1.0 only with refined losses taking the elastic gains; 0.8 otherwise (Table 3.4.1-4).')] },
+    { tab: 'stress', id: 'rel', title: 'Release tension steel', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3.1b', fields: [
+      F('base.opt.relBondedReinf', 'Bonded reinforcement at release tension', '', 'Yes claims the 0.24√f′ci release tension limit (the provided steel must carry the tension force at 0.5 f_y ≤ 30 ksi); No uses min(0.0948√f′ci, 0.2 ksi).', 'bool', { o: [['true', 'Yes (0.24√f′ci)'], ['false', 'No']] }),
+      F('base.opt.relAs', 'Provided A<sub>s</sub> in the tension zone', 'in²', 'Bonded steel provided in the release tension zone.', 'num', { v: 'nn', when: b => !!b.opt.relBondedReinf }),
+      F('base.opt.relFy', 'f<sub>y</sub> of that steel', 'ksi', 'Yield strength of the release tension steel.', 'num', { when: b => !!b.opt.relBondedReinf }),
+      F('base.cont.AsTop', 'Bonded steel, girder top near the pier', 'in²', 'Bonded steel in the top of the girder near an interior support, made continuous with the stress-limit design (5.12.3.3.5). Blank: the required area is reported.', 'opt', { v: 'nn', when: (b, P) => cont(b, P) && !b.cont.topRC && !!b.opt.relBondedReinf })] },
     // ---- Owner rules ----
     // PS-10 (PR 2d-3, engine/holddown.js): the hold-down force limit for an owner without its own rule (AASHTO, RIDOT)
     { tab: 'own', id: 'hd', title: 'Hold-down force limit (PS-10)', ref: 'MassDOT 3.7.2.2 / CTDOT V2 5.9.1.6 rule as an option; AASHTO LRFD sets none',
@@ -188,9 +193,6 @@
       F('base.opt.hdCheck', 'Check the hold-down force', '', 'Total hold-down force of the draped strands at jacking, F_hd = 2 n_h f_pbt A_b sin α, against a fraction of the beam weight (PS-10, engineer 2026-11-12: on by default for AASHTO and RIDOT projects).', 'bool', { o: [['true', 'Check (default)'], ['false', 'Do not check']] }),
       F('base.opt.hdFrac', 'Limit, × the beam weight W', '× W', 'F_hd ≤ this fraction × W, W = w_sw × the girder length. 0.75 is the MassDOT 3.7.2.2 / CTDOT V2 5.9.1.6 value (default); enter the precaster\'s or owner\'s value if different.', 'num', { when: b => b.opt.hdCheck !== false })],
       note: () => 'AASHTO LRFD sets no limit on the hold-down force; MassDOT and CTDOT require F<sub>hd</sub> ≤ 0.75 W and the engine checks that for those owners whatever this box says. Worked on the End zone &amp; hold-down output tab.' },
-    { tab: 'own', id: 'limits', title: 'Stress limits', ref: 'AASHTO LRFD 10th Ed. 5.9.2.3', fields: [
-      F('base.opt.relCfac', 'Release compression limit, × f′<sub>ci</sub>', '× f′ci', '0.65 per 5.9.2.3.1a (0.70 at component extremities where lateral bending is included); some owners require 0.60. Blank = 0.65.', 'opt'),
-      F('base.opt.corrosion', 'Corrosion exposure (Service III tension limit)', '', 'Table 5.9.2.3.2b-1, λ = 1.0: moderate 0.19√f′c ≤ 0.6 ksi; severe 0.0948√f′c ≤ 0.3 ksi. Owner defaults: RIDOT, CTDOT, MassDOT severe.', 'sel', { o: [['normal', 'Moderate'], ['severe', 'Severe']] })] }
   ];
   /* the table inputs: { path, tab, cols: [[key, label, unit, rule, tip]] } (rule as a field's v; 'text' = free text) */
   const TABLES = {

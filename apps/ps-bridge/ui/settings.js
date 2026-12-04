@@ -19,7 +19,7 @@
   'use strict';
   const UI_KEY = 'psb2.settingsGroup_v1';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const TAB = { proj: 'Project', layout: 'Bridge layout', xsec: 'Cross-section', gird: 'Girders & strands', mat: 'Materials', dd: 'Diaphragms / deck', loads: 'Loads', own: 'Owner rules', ad: 'Auto design' };
+  const TAB = { proj: 'Project', layout: 'Bridge layout', xsec: 'Cross-section', gird: 'Girders & strands', mat: 'Materials', dd: 'Diaphragms / deck', loads: 'Loads', stress: 'Stresses', own: 'Owner rules', ad: 'Auto design' };
   const GROUPS = [
     ['own', 'Owner and load modifiers', 'The owner above sets its manual’s rules; the load modifiers and the owner rules sit with it.'],
     ['mat', 'Concrete and reinforcement', 'Material constants that hold for every bridge the office designs.'],
@@ -49,7 +49,12 @@
     { k: 'base.opt.llMult', l: 'HL-93 design load multiplier', w: 'when the owner has the rule' },
     { k: 'base.opt.sidewalk', l: 'Bridge with sidewalks', w: 'when the owner has the rule', b: 'Whether a bridge has sidewalks is a fact about that bridge.' },
     { k: 'base.opt.hdCheck', l: 'Check the hold-down force' }, { k: 'base.opt.hdFrac', l: 'Hold-down limit, × W', w: 'with the check on' },
-    { k: 'base.opt.relCfac', l: 'Release compression limit, × f′<sub>ci</sub>' }, { k: 'base.opt.corrosion', l: 'Corrosion exposure (Service III tension limit)' }]);
+  ]);
+  // STAB (2026-12-04, engineer: "an input tab for stresses, where do I define the corrosion condition"): the stress inputs live on the Stresses
+  // input tab and stay on it (borderline), so the tab shows every input of the stress checks; the same inputs here too
+  add('own', 'Stress limits', 'stress', [
+    { k: 'base.opt.relCfac', l: 'Release compression limit, × f′<sub>ci</sub>', b: 'An owner policy, kept on the Stresses input tab with the other stress inputs.' },
+    { k: 'base.opt.corrosion', l: 'Corrosion exposure (Service III tension limit)', b: 'The exposure of this bridge; kept on the Stresses input tab with the other stress inputs.' }]);
   add('mat', 'Concrete', 'mat', [
     { k: 'base.mat.fcd', l: 'f′<sub>c</sub>, deck', b: 'An office standard, but one bridge can call for a different strength.' },
     { k: 'base.mat.wc', l: 'Unit weight, girder (for E<sub>c</sub>)' }, { k: 'base.mat.wcLoad', l: 'Unit weight, girder (dead load)' },
@@ -90,7 +95,7 @@
   add('deck', 'Load rating', 'loads', [
     { k: 'base.opt.rtPhiC', l: 'Condition factor φ<sub>c</sub>', b: 'Rarely changed, so they could live here; kept with the bridge’s rating inputs as well.' },
     { k: 'base.opt.rtPhiS', l: 'System factor φ<sub>s</sub>', b: 'Rarely changed, so they could live here; kept with the bridge’s rating inputs as well.' }]);
-  add('anl', 'Service stresses', 'loads', [{ k: 'base.opt.useTrans', l: 'Release stress section' }, { k: 'base.opt.gLLs3', l: 'γ<sub>LL</sub> for Service III' }]);
+  add('anl', 'Service stresses', 'stress', [{ k: 'base.opt.useTrans', l: 'Release stress section', b: 'A method choice, kept on the Stresses input tab with the other stress inputs.' }, { k: 'base.opt.gLLs3', l: 'γ<sub>LL</sub> for Service III', b: 'A method choice, kept on the Stresses input tab with the other stress inputs.' }]);
   add('anl', 'Continuity', 'layout', [{ k: 'base.cont.restraint', l: 'Restraint moments (creep and shrinkage)', w: CONT }, { k: 'base.cont.topRC', l: 'Top of girder near interior supports', w: CONT }]);
   add('anl', 'Girder ends', 'gird', [
     { k: 'base.opt.endOh', l: 'Girder end past the bearing ℄', b: 'Set by the bearing detail of this bridge.' },
@@ -126,7 +131,7 @@
   add('ad', 'Haunch limits (with the camber tolerance)', 'ad', [ad('hMin', 'Haunch, least (blank: none)', { b: 'An office or owner detail, but one bridge can call for another.' }), ad('hMax', 'Haunch, most (blank: none)', { b: 'An office or owner detail, but one bridge can call for another.' })]);
   add('ad', 'Concrete strength range', 'ad', [ad('fcLo', 'f′<sub>c</sub>, lowest'), ad('fcHi', 'f′<sub>c</sub>, highest'), ad('fciLo', 'f′<sub>ci</sub>, lowest'), ad('fciHi', 'f′<sub>ci</sub>, highest (plant)')]);
   const OWNER = { k: 'base.owner', s: dp('base.owner'), t: 'own', b: 'The office’s usual owner, but a bridge for another DOT needs a different one, so each bridge keeps its own.' };
-  const SCOPED = ['gird', 'mat', 'loads'];   // ui/types.js SCOPED: values per girder type
+  const SCOPED = ['gird', 'mat', 'loads', 'stress'];   // ui/types.js SCOPED: values per girder type
 
   const moved = x => !x.b && !x.info;
   const entryOf = p => { const s = String(p || ''); return E.find(x => x.re ? x.re.test(s) : x.k === s) || (s === OWNER.k ? OWNER : null); };

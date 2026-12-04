@@ -57,7 +57,7 @@ function cardHtml(h) {
 }
 
 test('GSUB: each card is on its intended sub-tab, once; one panel shown (ui.gsub)', () => {
-  const want = { types: ['types', 'design'], sec: ['shape'], str: ['rows', 'strandPat', 'draped', 'strandEdit'], reinf: ['stirrups', 'tie', 'rel', 'split'] };
+  const want = { types: ['types', 'design'], sec: ['shape'], str: ['rows', 'strandPat', 'draped', 'strandEdit'], reinf: ['stirrups', 'tie', 'split'] };
   for (const [name, P] of Object.entries(projects())) for (const k of scopes(P)) for (const [cur] of GS().SUBS) {
     const h = GS().pane(P, uiOf(P, k, cur), viewOf(P, k), k), pn = panels(h);
     assert.deepEqual(Object.keys(pn), ['types', 'sec', 'str', 'reinf'], name);
@@ -112,7 +112,7 @@ test('GSUB: the cards, values and scope choice are the same HTML as the single p
     const inputs = h => [...h.matchAll(/<(input|select)\b[^>]*>/g)].map(m => m[0]).sort();
     assert.deepEqual(inputs(now), inputs(old), `${name} scope ${k}: every input tag the same`);
     // unfiltered cards() unchanged by the new argument: the filtered calls in the old order give it back
-    const ids = ['design', 'shape', 'rows', 'draped', 'stirrups', 'tie', 'rel', 'split'];
+    const ids = ['design', 'shape', 'rows', 'draped', 'stirrups', 'tie', 'split'];
     assert.equal(ids.map(id => IN().cards('gird', V, null, x => x === id)).join(''), IN().cards('gird', V));
   }
 });
@@ -133,9 +133,9 @@ test('GSUB: every link to the Girders & strands tab names a target on one of its
   }
   assert.ok(n >= 25, `${n} links`);
   // the targets a link names: the card on its sub-tab
-  assert.equal(GS().subOf('card-split'), 'reinf'); assert.equal(GS().subOf('base.opt.relAs'), 'reinf'); assert.equal(GS().subOf('card-stirrups'), 'reinf');
+  assert.equal(GS().subOf('card-split'), 'reinf'); assert.equal(GS().subOf('base.opt.relAs'), '');   // STAB (2026-12-04): the release steel is on the Stresses input tab assert.equal(GS().subOf('card-stirrups'), 'reinf');
   assert.equal(GS().subOf('base.harp.n'), 'str'); assert.equal(GS().subOf('card-strandPat'), 'str'); assert.equal(GS().subOf('card-shape'), 'sec');
-  assert.equal(GS().subOf('base.cont.AsTop'), 'reinf'); assert.equal(GS().subOf('card-design'), 'types'); assert.equal(GS().subOf('types'), 'types');
+  assert.equal(GS().subOf('base.cont.AsTop'), ''); assert.equal(GS().subOf('base.stirrup.s') || GS().subOf('card-tie'), 'reinf'); assert.equal(GS().subOf('card-design'), 'types'); assert.equal(GS().subOf('types'), 'types');
   assert.deepEqual(J(GS().parse('gird@base.opt.relAs')), { tab: 'gird', target: 'base.opt.relAs' }); assert.deepEqual(J(GS().parse('mat')), { tab: 'mat', target: '' });
 });
 

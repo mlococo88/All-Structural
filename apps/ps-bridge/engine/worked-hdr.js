@@ -52,7 +52,7 @@
     stage('lift', 'Lifting', H.lift, 'release stage');
     stage('haul', 'Hauling', H.haul, 'release stage (as the engine)');
     const rc = +inp.opt.relCfac > 0 ? +inp.opt.relCfac : 0.65;
-    add({ id: 'limC', label: 'Compression limit (release)', sym: 'f_{c,lim}', eq: 'c\\,f^{\\prime}_{ci}', sub: `${n(rc, 2)}(${n(fci, 2)})`, value: H.limC, unit: 'ksi', d: 2, ref: A10 + '5.9.2.3.1a', note: 'c = the release compression factor (Owner rules tab; 0.65 when blank). Shown with the stresses; the engine reports no compression check for handling.' }, rc * fci, 'handling.limC');
+    add({ id: 'limC', label: 'Compression limit (release)', sym: 'f_{c,lim}', eq: 'c\\,f^{\\prime}_{ci}', sub: `${n(rc, 2)}(${n(fci, 2)})`, value: H.limC, unit: 'ksi', d: 2, ref: A10 + '5.9.2.3.1a', note: 'c = the release compression factor (Stresses input tab; 0.65 when blank). Shown with the stresses; the engine reports no compression check for handling.' }, rc * fci, 'handling.limC');
     add({ id: 'limT', label: 'Tension limit (release, with bonded reinforcement)', sym: 'f_{t,lim}', eq: '0.24\\sqrt{f^{\\prime}_{ci}}', sub: `0.24\\sqrt{${n(fci, 2)}}`, value: H.limT, unit: 'ksi', d: 3, ref: A10 + 'Table 5.9.2.3.1b-1' }, 0.24 * Math.sqrt(fci), 'handling.limT');
     const lf = H.lift, kL = ckIx(R, 'Lifting stress'), wT = Math.min(lf.fMidTop, lf.fMidBot, lf.fSupTop, lf.fSupBot);
     add({ id: 'lift.r', label: 'Ratio, lifting stress (the largest tension of the four fibres)', sym: 'D/C', eq: '\\frac{-\\min(f)}{f_{t,lim}}', sub: `\\frac{${n(-wT, 3)}}{${n(H.limT, 3)}}`, value: R.checks[kL].r, unit: '', d: 3, ok: R.checks[kL].pass,
