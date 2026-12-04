@@ -604,7 +604,8 @@
       xsec: xsp.girders + lineTypeCard()   // SB-2: the girder type of each line
         + card('Deck', `${sel('deck.composite', 'Composite', [['true', 'Yes'], ['false', 'No (noncomposite)']])}${num('deck.ts', 'Structural slab t<sub>s</sub>', 'in')}${num('deck.tdeck', 'Total deck thickness', 'in')}${num('deck.haunch', 'Haunch', 'in')}
           ${window.SBDDeckUI ? window.SBDDeckUI.reinf(P) : ''}
-          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (default)'], ['true', 'Include (App. D6.1)']])}
+          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (conservative)'], ['true', 'Include (App. D6.1)']])}
+          <p class="note">Deck rebar in positive M<sub>p</sub>: Include counts the longitudinal deck bars within b<sub>eff</sub> (P<sub>rt</sub> = F<sub>yr</sub>A<sub>rt</sub>, P<sub>rb</sub> = F<sub>yr</sub>A<sub>rb</sub>) in the positive-flexure plastic moment, as App. D6.1 allows; Exclude (the default) leaves them out, which is conservative. Negative flexure always counts them. Worked: <a href="#" data-gotab="flex">Flexure tab</a>, the positive M<sub>p</sub> steps (step "Deck reinforcement in positive flexure" when excluded).</p></p>
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
