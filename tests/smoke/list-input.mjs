@@ -434,6 +434,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
         k.querySelectorAll('li[id="st-sec.cr.Art"], li[id="st-sec.cr.Arb"]').forEach(x => x.remove());   // SBLB (#1799): the flagged "as saved (legacy)" steps of the deck reinforcement (display; absent at BASE)
         k.querySelectorAll('.kv > div').forEach(d => { if (d.querySelector('a[data-beffgo]')) d.remove(); });   // BEFF (#1731): the Section tab's "b_eff (G<j>) … § b_eff" row (display; absent at BASE)
+        k.querySelectorAll('#beffWork').forEach(x => { const c = x.closest('section'); (c || x).remove(); });   // RLI8 (IOUT, 2026-12-04): the Section tab's card "Effective flange width", the worked b_eff moved there from the Girders & plates input tab (display; absent at BASE)
         // RHYB (2026-12-03, engineer decision, CLAUDE.md §4 in its PR): the R_h = 1.0 step of a homogeneous section now reads
         // "F_yw ≥ max(F_yt, F_yb)" (was "min"); display text only for this all-50 ksi project (R_h 1.0 on both sides): read as "min"
         return k.innerText.replace('Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)', 'Shears (V = sum of forces to the left, up +)')

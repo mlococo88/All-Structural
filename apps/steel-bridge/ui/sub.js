@@ -45,9 +45,9 @@
      "33.75 ≤ 17.75, NG"): shared/steps.js line() flips the one \le / \ge of a failing step's sub when its two numbers violate it, on the
      tabs, in the Report and in its plain text. Off in every other tool (SharedSteps.opt.ngRel, default false). Display only. */
   if (window.SharedSteps && window.SharedSteps.opt) window.SharedSteps.opt.ngRel = true;
-  /* BEFF (2026-11-25): beffLink(P, gi, j, txt) -> the link to the worked b_eff of line j of type gi (Girders & plates tab, index.html
-     data-beffgo); beffNote(P, gi) -> "b_eff = … in (line Gj, calculated / entered) [worked]" for the output tabs that use b_eff. Display only. */
-  const beffLink = (P, gi, j, txt) => `<a class="wk" href="#" data-beffgo="${gi}:${j}" title="b_eff of line G${j + 1}, worked on the Girders &amp; plates tab (4.6.2.6.1)">${txt || '§ b<sub>eff</sub>'}</a>`;
+  /* BEFF (2026-11-25): beffLink(P, gi, j, txt) -> the link to the worked b_eff of line j of type gi (Section properties tab since IOUT,
+     2026-12-04; index.html data-beffgo); beffNote(P, gi) -> "b_eff = … in (line Gj, calculated / entered) [worked]" for the output tabs that use b_eff. Display only. */
+  const beffLink = (P, gi, j, txt) => `<a class="wk" href="#" data-beffgo="${gi}:${j}" title="b_eff of line G${j + 1}, worked on the Section properties tab (4.6.2.6.1)">${txt || '§ b<sub>eff</sub>'}</a>`;
   function beffNote(P, gi) {
     const M = window.SBDModel, AN = window.SBDAnalysis, g = P && P.girders && P.girders[gi]; if (!M || !M.beffOf || !g || !P.xs || (P.deck && P.deck.composite === false)) return '';
     const j = AN ? AN.lineOf(P, g) : M.designLine(P, g), ov = M.beffOvOf(P, g), b = M.beffOf(P, g, j);

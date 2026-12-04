@@ -106,16 +106,28 @@
   }
   /* geoCard(P, h) (OGW, 2026-11-30; engineer's decisions 2026-11-30; CLAUDE.md §6): the owner's geometry WARNINGS (engine/ownergeo.js on
      shared/owner-geometry.js: RIDOT, CTDOT, MassDOT), each with its worked step; '' for AASHTO. Warnings and advisories only: not a check,
-     no ratio, status or verdict. The same items: the Summary tab's warnings and the Report's Summary section. */
+     no ratio, status or verdict. The same items: the Summary tab's warnings and the Report's Summary section.
+     IOUT (2026-12-04, engineer: the worked steps belong on the output tabs): the Cross-section tab keeps the CTDOT input and the warnings, one
+     line each, each linked (data-ogstep, index.html) to its worked step; the worked steps and the notes are on the Loads & LLDF output tab
+     (geoOut, card "Owner geometry warnings", after the owner load rules). Display only. */
+  const geoOf = P => { const G = window.SBDOwnerGeo; try { return G ? G.check(P) : null; } catch (e) { return null; } };
+  const geoList = (R, go) => { const lst = (lv, t) => { const L = R.items.filter(q => q.level === lv); return L.length ? `<div class="alert"${lv === 'advisory' ? ' style="border-color:var(--color-border)"' : ''}><b>${t}</b><ul>${L.map(q => `<li>${esc(q.text)}${go(q.step)}</li>`).join('')}</ul></div>` : ''; };
+    return R.items.length ? lst('warning', `${esc(R.owner)} geometry warnings (warnings only: not in any ratio, status or verdict)`) + lst('advisory', `${esc(R.owner)} geometry advisories`) : '<p class="note"><b>No owner geometry warning.</b></p>'; };
   function geoCard(P, h) {
-    const G = window.SBDOwnerGeo; let R = null; try { R = G ? G.check(P) : null; } catch (e) { R = null; } if (!R) return '';
-    const go = id => (id ? ` <a href="#st-${esc(id)}" data-ogstep="${esc(id)}">worked: ${esc(id)}</a>` : '');
-    const lst = (lv, t) => { const L = R.items.filter(q => q.level === lv); return L.length ? `<div class="alert"${lv === 'advisory' ? ' style="border-color:var(--color-border)"' : ''}><b>${t}</b><ul>${L.map(q => `<li>${esc(q.text)}${go(q.step)}</li>`).join('')}</ul></div>` : ''; };
-    const ws = R.items.length ? lst('warning', `${esc(R.owner)} geometry warnings (warnings only: not in any ratio, status or verdict)`) + lst('advisory', `${esc(R.owner)} geometry advisories`) : '<p class="note"><b>No owner geometry warning.</b></p>';
+    const R = geoOf(P); if (!R) return '';
+    const ws = geoList(R, id => (id ? ` <a href="#" data-ogstep="${esc(id)}" title="Worked on the Loads &amp; LLDF tab, step ${esc(id)}">worked</a>` : ''));
     const ct = R.owner === 'CTDOT' ? h.sel('xs.ctState', 'State-maintained highway, 2 or more lanes (CTDOT 28 ft roadway)', [['yes', 'Yes (default)'], ['no', 'No']], P.xs.ctState === 'no' ? 'no' : 'yes') : '';
-    return h.card(`Owner geometry warnings (${esc(R.edition)})`, `<div id="xs-og">${ct}${ws}${R.notes.length ? `<ul class="note">${R.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    return h.card(`Owner geometry warnings (${esc(R.edition)})`, `<div id="xs-og">${ct}${ws}
+      <p class="note">Worked (each limit: symbol, values, result), with the notes: <a href="#" data-ogstep="">Loads &amp; LLDF tab</a>, card "Owner geometry warnings". The sidewalk curb width and the approach curb reveal: the Sidewalks card or <a href="#" data-sbset="own">Settings › Owner and load modifiers</a>.</p></div>`);
+  }
+  /* geoOut(P) (IOUT, 2026-12-04): the Loads & LLDF tab's "Owner geometry warnings" card: the warnings, the notes and the worked steps (ids
+     st-og.*), as the Cross-section tab showed them before; '' for AASHTO */
+  function geoOut(P) {
+    const R = geoOf(P); if (!R) return '';
+    const ws = geoList(R, id => (id ? ` <a href="#st-${esc(id)}">worked: ${esc(id)}</a>` : ''));
+    return card(`Owner geometry warnings (${esc(R.edition)})`, `<div id="ld-og">${ws}${R.notes.length ? `<ul class="note">${R.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <details class="sg-t"${R.items.length ? ' open' : ''}><summary>Worked steps (each limit: symbol, values, result)</summary><ul class="steps">${R.steps.map(stepLi).join('')}</ul></details>
-      <p class="note">The owner's geometry rules of the cross-section and layout (shared/owner-geometry.js; the rule list, limits and articles: Report, Summary section). The fascia girder depth d = D + t<sub>ft</sub> + t<sub>fb</sub> of the plate girder on the edge line (its shallowest segment). The sidewalk curb width and the approach curb reveal: the Sidewalks card or <a href="#" data-sbset="own">Settings › Owner and load modifiers</a>. Also in the Summary tab's warnings and the Report's Summary section ("Owner geometry warnings").</p></div>`);
+      <p class="note">The owner's geometry rules of the cross-section and layout (shared/owner-geometry.js; the rule list, limits and articles: Report, Summary section). The fascia girder depth d = D + t<sub>ft</sub> + t<sub>fb</sub> of the plate girder on the edge line (its shallowest segment). Inputs: <a href="#" data-goto="xsec">Cross-section tab</a> (girders, overhangs, deck edges, sidewalks; the warnings are listed there too); the sidewalk curb width and the approach curb reveal: the Sidewalks card or Settings › Owner and load modifiers. Also in the Summary tab's warnings and the Report's Summary section ("Owner geometry warnings").</p></div>`);
   }
   /* BARG (2026-11-24; engineer: "RIDOT has a barrier that is a rectangle shape, not an F-shape barrier. Can I enter the barrier geometry …
      and let the app calculate the weight directly?"): per deck edge "Barrier weight from": Entered (absent: the typed width and weight, as
@@ -136,11 +148,12 @@
     else o += gnum('bDims.b', sp.shape === 'slope' ? 'Base width b (on the deck)' : 'Barrier width b', 'in') + (sp.shape === 'slope' ? gnum('bDims.bt', 'Top width b<sub>t</sub>', 'in') : '') + gnum('bDims.h', 'Barrier height h', 'in');
     o += gnum('bGam', 'Unit weight γ', 'kcf', `blank = ${B.GAMMA.toFixed(3)}`);
     if (!G.ok) return o + `<div class="alert">${G.errors.map(x => esc(x.msg.charAt(0).toUpperCase() + x.msg.slice(1)) + '.').join(' ')}</div>`;
-    const st = B.steps(G, { prefix: 'xs', base: 'bar' + sd, wLabel: 'Barrier weight per foot' });
-    const link = `<a href="#" data-gotab="loads" title="Loads &amp; LLDF tab, Barriers and wearing surface (DC2, DW), step dl.load.bar${sd}">Loads &amp; LLDF §</a>`;
+    // IOUT (2026-12-04): the worked steps of the area, width, weight and centroid are on the Loads & LLDF tab only (steps dl.load.bar<L|R>.geo.*,
+    // engine/loads.js); here the shape drawing and the three computed values, linked to them
+    const link = `<a href="#" data-gotab="loads" title="Loads &amp; LLDF tab, Barriers and wearing surface (DC2, DW), step dl.load.bar${sd}">Loads &amp; LLDF tab</a>`;
     return o + ro('Barrier width at deck', f(G.bDeck, 3), 'ft') + ro('Barrier weight', f(G.w, 4), 'klf') + ro('Centroid x̄ (load point)', f(G.xc, 3), 'ft')
-      + `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start"><div>${B.svg(G, { w: 170, side: sd })}</div><ul class="steps" style="flex:1 1 260px;min-width:0">${st.map(t => `<li><div class="lbl">${window.SBDSub.html(t.label)}${t.ref ? `<span class="ref">${esc(t.ref)}</span>` : ''}</div><div>${S().line(t, true)}</div>${t.note ? `<div class="nt">${window.SBDSub.html(t.note)}</div>` : ''}</li>`).join('')}</ul></div>
-      <p class="note">Computed from the geometry (read-only); the DC2 line load acts at the centroid x̄ from the deck edge. Worked with the dead loads on the ${link} (step dl.load.bar${sd}).</p>`;
+      + `<div>${B.svg(G, { w: 170, side: sd })}</div>
+      <p class="note">Computed from the geometry (read-only); the DC2 line load acts at the centroid x̄ from the deck edge. Worked (area, width at the deck, weight, centroid) with the dead loads on the ${link} (step dl.load.bar${sd}).</p>`;
   }
   /* barrierChange(P, sd, key, el): an input of the barrier geometry (BARG); true = handled */
   function barrierChange(P, sd, key, el) {
@@ -254,7 +267,7 @@
       ${row(1, C.c1fence ? C.c1 : R, 0)}${row(2, c2, c2.dead.pl[lg] || 0)}</tbody></table></div>
       <details class="sg-t"><summary>Worked steps of the two cases (lanes; case 2: faces, geometry, the factors of G${lg + 1}, its pedestrian load)</summary><ol class="steps">${list.map(stepLi).join('')}</ol></details>`);
   }
-  function output(R, ui, errors) {
+  function output(R, ui, errors, P) {   // P (IOUT): the project, for the owner geometry card (geoOut)
     if (errors && errors.length) return `<div class="alert err"><b>Input errors.</b><ul>${errors.map(e => `<li>${esc(e.msg || e)}</li>`).join('')}</ul></div>`;
     if (!R) return '';
     if (R.errors && R.errors.length) return `<div class="alert err"><b>Loads.</b><ul>${R.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
@@ -266,6 +279,7 @@
     h += card('Owner load rules', `<div class="kv"><div><span>Owner</span><span>${esc(L.o || 'AASHTO')}</span></div><div><span>η (max. Strength factors)</span><span>${f(L.eta, 3)} ${wk('own.eta')}</span></div><div><span>η (min. Strength factors)</span><span>${f(L.etaN, 3)} ${wk('own.etaN')}</span></div>
       <div><span>Design load multiplier m</span><span>${f(L.m, 2)} ${wk('own.m')}</span></div><div><span>Haunch in section properties</span><span>${L.h0 ? '0 (owner rule)' : 'as entered'} ${wk('own.h0')}</span></div></div>
       <p class="note">m and η apply to the factored demands of later modules; the haunch rule applies here (K<sub>g</sub>) and to the section properties.</p>`);
+    if (P) h += geoOut(P);   // IOUT (2026-12-04): the owner geometry warnings, worked (moved here from the Cross-section input tab)
     const D = R.dead, row = i => `<tr${i === lg ? ' class="sel"' : ''}><td class="lft">G${i + 1}</td><td class="lft">${esc(LD().CLS[D.cls[i]] || D.cls[i])}</td><td>${f(D.deck[i], 4)}</td><td>${f(D.haunch[i], 4)}</td><td>${f(D.sip[i], 4)}</td><td>${f(D.dc1[i], 4)} ${wk(`dl.G${i + 1}.DC1`, '', { lg: i })}</td><td>${f(D.dc2[i], 4)} ${wk(`dl.G${i + 1}.DC2`, '', { lg: i })}</td><td>${f(D.dw[i], 4)} ${wk(`dl.G${i + 1}.DW`, '', { lg: i })}</td>${D.pl.some(v => v) ? `<td>${f(D.pl[i], 4)}</td>` : ''}${D.ut ? `<td>${f(D.ut[i], 4)}</td><td>${f(D.uf[i], 4)}</td>` : ''}</tr>`;
     h += card(`Dead loads per girder (klf), ${esc(LD().METHODS[D.method])}`, `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Girder</th><th class="lft">Class</th><th>Deck</th><th>Haunch</th><th>SIP</th><th>DC1</th><th>DC2</th><th>DW</th>${D.pl.some(v => v) ? '<th>PL</th>' : ''}${D.ut ? '<th>UT</th><th>UF</th>' : ''}</tr></thead><tbody>${Array.from({ length: N }, (_, i) => row(i)).join('')}</tbody></table></div>
       <div class="kv"><div><span>Girder steel, ${esc(R.girderLabel)} (average)</span><span>${f(R.steel.avg, 4)} klf ${wk(`dl.steel.${R.girderId}.avg`)}</span></div>

@@ -2,7 +2,9 @@
 // Steel Bridge Design (apps/steel-bridge/index.html), OGW (2026-11-30, engineer's decisions 2026-11-30): the owner geometry WARNINGS
 // (shared/owner-geometry.js, engine/ownergeo.js), display only. Headless Chromium, file://, a new project:
 //   1. AASHTO: no "Owner geometry warnings" card; RIDOT: the card on the Cross-section tab lists the warnings with a "worked" link to each
-//      step (KaTeX, no error); the sidewalk curb width and approach curb reveal inputs on the Sidewalks card, saved in the project;
+//      step; the link opens the Loads & LLDF tab's card "Owner geometry warnings" at that step, with every worked step (KaTeX, no error)
+//      (IOUT, 2026-12-04: the worked steps moved there from the input tab); the sidewalk curb width and approach curb reveal inputs on the
+//      Sidewalks card, saved in the project;
 //   2. CTDOT: the "State-maintained highway, 2 or more lanes" choice on the card; "No" saves xs.ctState 'no';
 //   3. Settings window: the three settings in "Owner and load modifiers";
 //   4. Summary tab: the warnings listed apart from the verdict (the verdict itself: tests/engine hashes, PR description);
@@ -22,12 +24,17 @@ try {
   const setIn = async (id, v) => { await p.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]); await p.waitForTimeout(400); };
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('sbd2.project.current') || 'null'));
   const card = () => p.evaluate(() => { const c = document.getElementById('xs-og'); return c ? { txt: c.innerText, warn: [...c.querySelectorAll('.alert li')].map(l => l.innerText).join('\n'), links: c.querySelectorAll('a[data-ogstep]').length, steps: c.querySelectorAll('li[id^="st-og."]').length, kerr: c.querySelectorAll('.katex-error').length } : null; });
+  const outCard = () => p.evaluate(() => { const c = document.getElementById('ld-og'); return c ? { txt: c.innerText, steps: c.querySelectorAll('li[id^="st-og."]').length, kerr: c.querySelectorAll('.katex-error').length } : null; });
 
   // 1. AASHTO, then RIDOT
   await itab('xsec'); assert.equal(await card(), null);
   await itab('proj'); await setIn('i_ownerRules.owner', 'RIDOT'); await itab('xsec');
   let C = await card(); assert.ok(C, 'card'); assert.match(C.txt, /RIDOT geometry warnings/); assert.match(C.txt, /overhang to fascia girder depth o\/d = 3\.25\/5\.16 = 0\.63 is over 0\.6 \(RIDOT BDM 9\.4\.1\.4\)/);
-  assert.match(C.txt, /Shoulder width \(W_cc − N_L × 12 ft\)\/2/); assert.ok(C.links >= 3 && C.steps >= 10, JSON.stringify(C)); assert.equal(C.kerr, 0);
+  assert.match(C.txt, /Shoulder width \(W_cc − N_L × 12 ft\)\/2/); assert.ok(C.links >= 4 && C.steps === 0, JSON.stringify(C)); assert.equal(C.kerr, 0);
+  await p.evaluate(() => document.querySelector('#xs-og a[data-ogstep="og.ridot.sh"]').click()); await p.waitForSelector('#out [id="st-og.ridot.sh"]', { timeout: 120000 });
+  assert.equal(await p.evaluate(() => document.querySelector('#tabBar [data-otab="loads"]').getAttribute('aria-selected')), 'true');
+  const O = await outCard(); assert.ok(O && O.steps >= 10, JSON.stringify(O)); assert.equal(O.kerr, 0); assert.match(O.txt, /RIDOT geometry warnings/);
+  assert.ok(await p.evaluate(() => document.querySelector('#out [id="st-og.ridot.sh"]').closest('details').open));
   await setIn('i_xs.sidewalks.L.w', '5.25'); await setIn('i_xs.sidewalks.curbW', '4');
   ok('AASHTO: no card; RIDOT: the warnings with their worked steps and links');
   const S1 = await saved(); if (S1) assert.equal(S1.xs.sidewalks.curbW, 4);
