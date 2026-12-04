@@ -180,3 +180,9 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Checked:** raw readouts A vs B (`--part sbridge --out`), both cases, character diff: the only differences are "min" → "max" in that step (6 places per case); the saved project, saved text, Loads, Analysis and input-panel text identical.
 - **Change (`TOOLS.sbridge.read`, anchor `return k.innerText.replace('Shears (unfactored, per girder;`):** appends `.replace(/\\max\(F_\{yt\}, F_\{yb\}\)/g, '\\min(F_{yt}, F_{yb})').replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt')`.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: all passed (it failed before the change: default 7e65977a9d99 / eb2201c2a599, custom ec04790b9834 / 78eaed612852).
+
+## 2026-12-04 — RIPN (steel-bridge) — RLI7: sbridge part, the positive-flexure "Not counted" step note read as before (test only)
+- **Why:** RIPN changes only the note text of the Section properties step `Prx` (the deck rebar excluded from positive M_p) to name where the setting is.
+- **Checked:** `--part sbridge` before the change: the only difference in both cases was that note in `.sec` (@12965); saved project, saved text, other tab and input-panel text identical.
+- **Change (`TOOLS.sbridge.read`, after `.replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt')`):** `.split('Not counted: "Deck rebar in positive M_p" is set to Exclude for this project (Cross-section tab, Deck card, or Settings › Section properties). Leaving the bars out is conservative.').join('Not counted (option: deck rebar excluded from the positive-flexure plastic moment, conservative).')`.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: all passed.
