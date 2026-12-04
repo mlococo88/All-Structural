@@ -88,7 +88,8 @@ async function wheelPanel(p, sel, label) {
     });
     check(L.leftIn.length === 0, `inputs left on the hidden sheet: ${L.leftIn.join(', ')}`);
     check(L.nIn >= 50, `inputs in the input panel: ${L.nIn}`);
-    check(L.outInputs.every(id => /^(memberSelect|truckSel)$/.test(id)), `inputs in the output panel other than the girder / truck pickers: ${L.outInputs.join(', ')}`);
+    // LLXI (2026-12-04): Figure 1's view controls (factor bars, trucks on the deck, drag to edit) sit with the figure, like truckSel; none is a design input
+    check(L.outInputs.every(id => /^(memberSelect|truckSel|xsBars|xsTrucks|xsDrag)$/.test(id)), `inputs in the output panel other than the girder / truck pickers and Figure 1's view controls: ${L.outInputs.join(', ')}`);
     check(L.cards.every(c => c[1] === 'out'), `result cards not in an output tab: ${L.cards.filter(c => c[1] !== 'out').map(c => c.join(':')).join(', ')}`);
     check(L.homeText.join('|') === 'titleblock|section|disclaimer', `left on the hidden sheet: ${L.homeText.join(', ')}`);
     // LXM: the tabs; the Dead load tab holds the 3.6 results first, then the 4D worked steps
