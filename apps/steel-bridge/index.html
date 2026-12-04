@@ -326,6 +326,8 @@
   #sbDashCol .sdList a.sd-fail{color:#991B1B;font-weight:700} #sbDashCol .sdList a.sd-review{color:#92400E} #sbDashCol .sdList a.sd-pass{color:#065F46} #sbDashCol .sdList a.sd-na,#sbDashCol .sdList a.sd-notrun{color:#64748b} #sbDashCol .sdOldV{font-style:italic}
   #sbDashCol .sdNote{font-size:8pt;color:#64748b;margin:6px 0}
   #sbDashCol .sdAuto{display:flex;align-items:center;gap:4px;margin-top:5px;color:#475569;cursor:pointer} #sbDashCol .sdAuto input{margin:0}   /* SBAR: the auto-refresh box */
+  #sbDashCol .sdGaRow{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:0 4px 3px 0;font-size:7.5pt;color:#475569} #sbDashCol .sdGa{display:inline-flex;align-items:center;gap:3px;cursor:pointer} #sbDashCol .sdGa input{margin:0;width:11px;height:11px}
+  #sbDashCol .sdChip.sdOffC{border-left-color:#64748B;background:#F1F5F9} #sbDashCol .sdOffC .sdVal{font-weight:700;color:#334155} #sbDashCol .sdUpd{font-size:7.5pt;padding:0 6px} #sbDashCol .sdVerd b.sd-off{color:#fff;background:#64748B}   /* GAU: the per-group Auto-update box, a group not updated */
   @media print{#sbDashCol{display:none!important}}
   /* SBW (2026-11-09): the full screen width (no 1500 px cap) and the splitter between the input and output panels (ui/splitter.js).
      --sbIn: the input panel's share of the width beside the check summary column (default .33; set on #main only after a drag, from the
@@ -933,6 +935,7 @@
   function autoRun() {
     const t = ui.otab || 'sec', delay = autoNow ? 0 : AUTO_MS; autoNow = false; clearTimeout(autoT); autoPend = false; autoMsg(t, '');
     if (IC().blocked(P)) { $('autoBar').hidden = true; return; }   // SBINV: nothing runs while an input error exists; the change that fixes it runs the tab
+    if (gaTab(t)) return;   // GAU: Auto-update off for this tab's check group: not run by itself
     if (autoBusy || !autoStale(t, autoBtn(t)) || autoLast[t] === autoKey(t)) return;
     if (delay) autoMsg(t, 'Inputs changed — updating…');
     autoPend = true;
@@ -941,6 +944,24 @@
       autoMsg(t, 'Calculating…'); autoBusy = true;
       requestAnimationFrame(() => setTimeout(() => { try { b.click(); } finally { autoBusy = false; } if ((ui.otab || 'sec') === t) autoWatch(t); }, 0)); }, delay);
   }
+  /* GAU (2026-12-04, engineer's request; ui/summary.js GAU): an output tab whose check group has its Auto-update box off (left check
+     summary, Summary tab) is not run by itself after an input change: its own out-of-date banner (the results withheld, as before) reads
+     OUT OF DATE with the group named, and its button reads "Update now" (the same button: the tab's own calculation; it also updates the
+     group's Summary values for this project state, SBDSummaryUI.update). With the box on, nothing changes. The Cross-frames tab works its
+     results whenever it is drawn (always current); the Analysis, Section properties, Loads, Drawings, Report and Nomenclature tabs are not
+     check groups and run as before. */
+  const GA_TAB = { flex: 'flex', rt: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', spl: 'spl', wt: 'wd', defl: 'an' };
+  const SUI = () => window.SBDSummaryUI;
+  function gaTab(t) {
+    const k = GA_TAB[t]; if (!k || !SUI() || !SUI().gaOk || SUI().gaOk(k, P)) return false;
+    const b = autoBtn(t); if (!autoStale(t, b)) return true;
+    const st = b.closest('.alert.stale'), m = window.SBDSummary.MODS.find(q => q.k === k);
+    if (!st.querySelector('.gaOffNote')) { st.insertAdjacentHTML('afterbegin', `<b class="gaOffNote">OUT OF DATE: Auto-update is off for ${esc(SUI().gaName(m, P))} (check summary), so ${t === 'rt' || t === 'flex' ? 'these results were' : 'this tab was'} not recomputed after the last input change.&nbsp;</b>`); b.textContent = 'Update now'; }
+    return true;
+  }
+  $('out').addEventListener('click', e => { const t = ui.otab || 'sec', k = GA_TAB[t], b = k && autoBtn(t);
+    if (b && e.target === b && SUI() && SUI().gaOk && !SUI().gaOk(k, P)) SUI().update(P, k); }, true);   // GAU: Update now on the tab (before the tab's own handler runs it)
+  if (SUI() && SUI().onGa) SUI().onGa(() => { autoNow = true; autoRun(); });   // GAU: a box turned on, or Update now from a card: the open tab follows
   // a tab that calculates in steps (the Analysis tab, the Drawings) shows its own progress; the status clears when the tab is no longer out of date
   function autoWatch(t) { const b = autoBtn(t); if (autoStale(t, b) || /Calculating/.test(($('out').querySelector('.alert:not(.stale)') || {}).textContent || '') || (b && b.disabled)) { setTimeout(() => (ui.otab || 'sec') === t && autoWatch(t), 250); return; } autoMsg(t, ''); }
   /* KEEPV (2026-12-04, engineer's request): a redraw of the same output tab (an input change, then its results recalculated) keeps the
