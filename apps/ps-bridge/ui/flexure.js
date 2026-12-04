@@ -11,7 +11,7 @@
   const OPEN = new Set(['mid']);
   const A = 'AASHTO LRFD 10th Ed. ';
   const TOPICS = [
-    { key: 'mid', title: 'Strength I flexure at midspan', ref: A + '5.6.3', ids: /^fx\.(Mu|b1|dp|c|a|fps|Mn|et|phi|phiMn|gov)$/, res: /^fx\.gov$/ },
+    { key: 'mid', title: 'Strength I flexure at midspan', ref: A + '5.6.3', ids: /^fx\.(Mu|b1|dp|c|a|fps|Mn|et|phi|phiMn|gov|sc\..+)$/, res: /^fx\.gov$/ },
     { key: 'min', title: 'Minimum reinforcement', ref: A + '5.6.3.3', ids: /^fx\.(fr|fcpe|Mcr|minMr|min\.req|min\.r)$/, res: /^fx\.min\.r$/ },
     { key: 'pier', title: 'Negative moment at the pier (made continuous)', ref: A + '5.12.3.3', ids: /^fx\.pier\./, res: /^fx\.pier\.r$/ },
     { key: 'conn', title: 'Positive moment connection', ref: A + '5.12.3.3.8a', ids: /^fx\.conn\./ },
@@ -20,14 +20,17 @@
   const pf = q => q ? `<b>${q.c.pass ? 'PASS' : 'FAIL'}</b>` : '';
   function output(ctx) {
     const { R, inp } = ctx, k = K(), ev = (p, d, u, div) => k.ev(R, p, d, u, div), wk = k.wk, f = R.fMid, L = R.L, c = R.cont;
+    const SC = !!(window.PSBStrComp && R.flexMethod === 'strain');   // SCF
     const qF = ckOf(R, 'Flexure'), qM = ckOf(R, 'Min reinf'), qP = ckOf(R, 'Neg flexure (pier)'), qC = ckOf(R, 'Pos. moment connection (5.12.3.3.8)');
     let h = K().gcard('Flexure graphic: girder elevation coloured by governing ratio', 'gfxr_fx') + K().gcard('Flexure graphic: moments and resistance along the girder', 'gfx_fx');   // gfxr_: on screen only (not a Report figure)
     h += k.card('Strength I flexure (positive moment)', k.kv([
       ['Governing M<sub>u</sub> / φM<sub>n</sub>', `<b>${ev(`checks.${qF.i}.r`, 3)}</b> at x = ${ev('flexGov.x', 2, 'ft')} ${pf(qF)} ${wk('fx.gov')}`], ['M<sub>u</sub> / φM<sub>n</sub> there', `${ev('flexGov.Mu', 0, '', 12)} / ${ev('flexGov.phiMn', 0, 'kip-ft', 12)}`],
-      ['M<sub>u</sub> at midspan', `${ev('MuMid', 0, 'kip-ft', 12)} ${wk('fx.Mu')}`], ['k', `${inp.str.lowlax ? '0.28' : '0.38'} (${inp.str.lowlax ? 'low-relaxation' : 'stress-relieved'})`], ['β<sub>1</sub>', `${ev('fMid.b1', 3)} ${wk('fx.b1')}`],
+      ['M<sub>u</sub> at midspan', `${ev('MuMid', 0, 'kip-ft', 12)} ${wk('fx.Mu')}`], SC ? ['Method', `strain compatibility (5.6.3.2.5) ${wk('fx.sc.T')}`] : ['k', `${inp.str.lowlax ? '0.28' : '0.38'} (${inp.str.lowlax ? 'low-relaxation' : 'stress-relieved'})`], ['β<sub>1</sub>', `${ev('fMid.b1', 3)} ${wk('fx.b1')}`],
       ['d<sub>p</sub>', `${ev('fMid.dp', 2, 'in')} ${wk('fx.dp')}`], ['c / a', `${ev('fMid.c', 2)} / ${ev('fMid.a', 2, 'in')} (${f.rect ? 'rectangular' : 'flanged'}) ${wk('fx.c')}`], ['f<sub>ps</sub>', `${ev('fMid.fps', 1, 'ksi')} ${wk('fx.fps')}`],
       ['M<sub>n</sub>', `${ev('fMid.Mn', 0, 'kip-ft', 12)} ${wk('fx.Mn')}`], ['ε<sub>t</sub> / φ', `${ev('fMid.et', 5)} / ${ev('fMid.phi', 3)} ${wk('fx.phi')}`], ['φM<sub>n</sub> at midspan', `<b>${ev('fMid.phiMn', 0, 'kip-ft', 12)}</b> ${wk('fx.phiMn')}`]])
-      + `<p class="note">Compression block in the ${+inp.ts > 0 ? 'deck (f′<sub>c</sub> deck, b<sub>eff</sub>)' : 'girder top flange'}; a flanged section when a exceeds the flange (deck + haunch). The ratio governs over every station with a positive M<sub>u</sub> (strands developed per 5.9.4.3.2; the table below). φ by 5.5.4.2 from ε<sub>t</sub>.${f.et < 0.005 ? ' <b>Not tension-controlled at midspan</b> (warning of the engine).' : ''}</p>`, 'card-fxmid');
+      + `<p class="note">Compression block in the ${+inp.ts > 0 ? 'deck (f′<sub>c</sub> deck, b<sub>eff</sub>)' : 'girder top flange'}; a flanged section when a exceeds the flange (deck + haunch). The ratio governs over every station with a positive M<sub>u</sub> (strands developed per 5.9.4.3.2; the table below). φ by 5.5.4.2 from ε<sub>t</sub>.${f.et < 0.005 ? ' <b>Not tension-controlled at midspan</b> (warning of the engine).' : ''}</p>`
+      // SCF (2026-12-04): the method statement (engine/strcomp.js note); the approximate method: none, as before
+      + (SC ? `<p class="note" id="fxScNote">${k.esc(window.PSBStrComp.note(R))} (<a href="#" data-goin="mat" data-psset="base.opt.flexStrain">Materials › Flexural resistance method</a>)</p>` : ''), 'card-fxmid');
     h += k.card('Minimum reinforcement (5.6.3.3)', k.kv([['f<sub>r</sub> = 0.24√f′<sub>c</sub>', `${ev('fr', 3, 'ksi')} ${wk('fx.fr')}`], ['f<sub>cpe</sub> (bottom, midspan)', `${ev('fcpe', 3, 'ksi')} ${wk('fx.fcpe')}`],
       ['M<sub>cr</sub> (γ<sub>1</sub> = 1.6, γ<sub>2</sub> = 1.1, γ<sub>3</sub> = 1.0)', `${ev('Mcr', 0, 'kip-ft', 12)} ${wk('fx.Mcr')}`], ['min(M<sub>cr</sub>, 1.33 M<sub>u</sub>) at midspan', `${ev('minMr', 0, 'kip-ft', 12)} ${wk('fx.minMr')}`],
       ['Governing ratio', `<b>${ev(`checks.${qM.i}.r`, 3)}</b> at x = ${ev('minGov.x', 2, 'ft')} ${pf(qM)} ${wk('fx.min.r')}`]]), 'card-fxmin');

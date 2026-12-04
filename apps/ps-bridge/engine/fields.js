@@ -99,7 +99,9 @@
     { tab: 'mat', id: 'strand', title: 'Prestressing strand', ref: 'AASHTO LRFD 10th Ed. 5.4.4, 5.9.2.2', fields: [
       F('base.str.size', 'Strand size (270 ksi, low relaxation)', '', 'Seven-wire strand, f_pu = 270 ksi, low relaxation.', 'sel', { o: () => Object.keys(typeof STRANDS !== 'undefined' ? STRANDS : {}).map(k => [k, k]) }),
       F('base.str.jack', 'Jacking stress f<sub>pj</sub> / f<sub>pu</sub>', '× f_pu', '0.75 f_pu is the Table 5.9.2.2-1 limit for low-relaxation strand.', 'num', { maxX: 1 }),
-      F('base.str.Ep', 'Strand modulus E<sub>p</sub>', 'ksi', 'Modulus of elasticity of the strand (5.4.4.2: 28,500 ksi).')],
+      F('base.str.Ep', 'Strand modulus E<sub>p</sub>', 'ksi', 'Modulus of elasticity of the strand (5.4.4.2: 28,500 ksi).'),
+      // SCF (2026-12-04): off by default (absent = the approximate method, engine/strcomp.js)
+      F('base.opt.flexStrain', 'Flexural resistance method', '', 'Approximate f_ps of Eq. 5.6.3.1.1-1 (default), or strain compatibility (5.6.3.2.5): each strand layer\'s strain and its stress from the PCI strand curve.', 'bool', { o: [['false', 'Approximate (5.6.3.1.1)'], ['true', 'Strain compatibility (5.6.3.2.5)']] })],
       note: () => 'f<sub>pu</sub> = 270 ksi, low relaxation (the old app\'s fixed values).' },
     { tab: 'mat', id: 'time', title: 'Time-dependent effects and losses', ref: 'AASHTO LRFD 10th Ed. 5.4.2.3, 5.9.3', fields: [
       F('base.mat.H', 'Relative humidity H', '%', 'Average annual ambient relative humidity (5.4.2.3). RIDOT default 80 %.', 'num', { max: 100 }),
