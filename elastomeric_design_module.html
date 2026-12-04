@@ -2013,7 +2013,8 @@ document.addEventListener("change",ev=>{ if(ev.target&&ev.target.id==="edmOwner"
 document.addEventListener("change",ev=>{ const el=ev.target,p=el.dataset.path; if(!p)return;
   if(el.type==="checkbox"){ setPath(S,p,el.checked); if(p==="sole.on"||p==="anch.on") buildInputs(); recalc(); return; }   // EDSP: the assembly panels open / close
   if(el.tagName!=="SELECT")return; const raw=el.value; const num=Number(raw);
-  const strPaths=["padType","method","sole.grade","sole.fgrade","sole.bevMode","sole.hSrc","anch.eqMode"];   // EDSP: string selects const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;
+  const strPaths=["padType","method","sole.grade","sole.fgrade","sole.bevMode","sole.hSrc","anch.eqMode"];   // EDSP: string selects
+  const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;   // EDSEL (2026-12-03): this line was inside the comment above since EDSP, so no select changed the project
   setPath(S,p,v); migrate(); if(el.dataset.rebuild)buildInputs(); recalc(); });
 document.addEventListener("click",ev=>{ const head=ev.target.closest(".p-head"); if(head&&!ev.target.closest("#report")){ const pn=head.parentElement,id=pn.dataset.cid; pn.classList.toggle("closed"); if(id){S.ui.collapse[id]=pn.classList.contains("closed");scheduleSave();} return; }
   const tab=ev.target.closest(".tab"); if(tab){ if(tab.dataset.tab==="tab-rpt"){ EDR.on=true; renderAll(); return; } EDR.on=false; S.ui.tab=tab.dataset.tab; renderAll(); scheduleSave(); return; }

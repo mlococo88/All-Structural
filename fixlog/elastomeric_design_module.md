@@ -1882,3 +1882,13 @@ Engineer's decision 2026-11-10.
 - **Unchanged:** every result with the sole plate option off (the option is new today, so no saved project uses it); MassDOT with no entered minimum.
 - **Tests:** `tests/smoke/edm-assembly.mjs` adds the minimum by owner, an entered 0.5 in (used) and 0.25 in (floored at 0.3125); jsdom stand-in 6 of 6 groups; CTDOT with an entered minimum renders with no KaTeX errors; `check-syntax` passes.
 
+
+## 2026-12-03 — PR: claude/edm-select-fix (EDSEL) — every dropdown changed nothing since EDSP (2026-12-02)   [bug fix; no formula changes]
+- **Problem:** found by CI on main (`tests/smoke/edm-owner.mjs` line 56, logged in pending since 2026-12-02 without a cause). In the `change` handler of the select inputs, commit e4f7764 (EDSP, sole plate / anchor bolts) lengthened the `strPaths` list and the line's own declaration of `v` ended up inside the trailing comment, so `setPath(S, p, v)` had no `v`: no select (design method, pad type, sole plate grades, bevel, sole plate height source, anchor bolt seismic mode, and every numeric select) changed the project. The page showed the new choice while every result kept the old one: e.g. Method B chosen, results still Method A.
+- **Where:** the second `document.addEventListener("change", …)` of the events block, anchor `const strPaths=["padType","method","sole.grade"`.
+- **Before:** `  const strPaths=["padType","method","sole.grade","sole.fgrade","sole.bevMode","sole.hSrc","anch.eqMode"];   // EDSP: string selects const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;`
+- **After:** the same `strPaths` line ending at `// EDSP: string selects`, then `  const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;` on its own line (the expression of the version before EDSP, e4f7764~1: `const v=(raw!==""&&!isNaN(num)&&!strPaths.includes(p))?num:raw;`).
+- **Governing provision:** none (input handling). No formula, factor or reference changes; each select again sets what it shows.
+- **Check case:** owner RIDOT, steel-reinforced pad, choose Method B: before, S.method stayed "A" (no RIDOT Method A warning, Method A results); after, S.method = "B", the warning "RIDOT: Method A is required …" and γ_r,st = 0.375 (13/0.375)² 0.01 / 5 worked with θ_st = 0.005 + 0.005 (edm-owner.mjs step 3).
+- **How verified:** smokes edm-owner (7, failed before at line 56), edm-assembly, edm-method-a-s2n, edm-method-b-n, edm-schematic, decimal-entry, project-library, ps-bridge-bearing, steel-bridge-bearing; engine psbridge-switchover; `node tests/check-syntax.mjs`.
+- **Saved data:** unchanged. A project saved since 2026-12-02 keeps the values it had (the selects did not change them).
