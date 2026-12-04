@@ -5,6 +5,8 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 ## Open (2026-12-03)
 
 - None beyond the known limit below.
+- 2026-12-04 (GAU, measured; offer, not requested): the refresh time after an input change is the girder analysis (engine/analysis.js, 6–7.7 s per girder line in headless Chromium; 5 lines on a new project ≈ 33 s of a 35–43 s Run all). Every other check module together takes < 0.5 s per line, so the per-group Auto-update boxes (fixlog GAU) save little while Flexure is on. Faster refresh would need the analysis itself to be quicker (e.g. profile the moving-load passes, reuse the analysis of lines with identical inputs): a separate task, with a check that no result changes.
+- 2026-12-04 (found while testing GAU): `tests/engine/sb-section-fills.test.mjs` "SFIL 2: off is byte-identical to the drawings before the setting" fails on main before GAU too (1b3c3e63): the paper-B sheets (`built-in|B|cover`, `plan`, `plan2`, `erect`, …) differ from its pinned reference, most likely the intended SBELB change (#1845, paper B sheets refitted). Check, then move the test's reference past #1845 (test only).
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 
