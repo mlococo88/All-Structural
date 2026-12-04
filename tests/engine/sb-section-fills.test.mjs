@@ -91,6 +91,12 @@ test('SFIL 2: off is byte-identical to the drawings before the setting (every sh
         assert.ok(Bm.D.E.slice(s.i0, s.i1).filter(e => e.bg).every(e => /-(FILL|HATCH)$/.test(e.l)), `${name} ${mode} ${s.id}: fill layers`); });
       assert.deepEqual(Object.keys(Bm.D.L).filter(l => !(l in B.D.L)).filter(l => !/-(FILL|HATCH)$/.test(l)), [], `${name} ${mode}: only fill layers added`); }
   }
+  // RECORD_DXF_OFF=1 (SBTB2, 2026-12-04): re-record the paper-B entries only; every paper-D entry must still match (a paper-B drawing change
+  // such as SBELB #1845 / SBTB #1848 moves them; off stays byte-identical to the coloured drawings without fills, which the modes check above)
+  if (process.env.RECORD_DXF_OFF) { const dD = Object.keys(want).filter(k => k.split('|')[1] === 'D' && want[k] !== got[k]); assert.deepEqual(dD, [], 'paper D changed: not re-recorded');
+    const keep = Object.fromEntries(Object.entries(want).filter(([k]) => k.split('|')[1] === 'D')), out = { ...keep };
+    Object.keys(got).filter(k => k.split('|')[1] === 'B').forEach(k => { out[k] = got[k]; });
+    fs.writeFileSync(path.join(ROOT, 'tests/baselines/dxf-sheets-off.json'), '{' + Object.entries(out).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '}\n'); return; }
   const diff = Object.keys(want).filter(k => want[k] !== got[k]); assert.deepEqual(diff, [], 'off: DXF changed');
   assert.equal(Object.keys(got).length, Object.keys(want).length, 'the same sheets');
 });

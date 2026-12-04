@@ -326,6 +326,8 @@
   #sbDashCol .sdList a.sd-fail{color:#991B1B;font-weight:700} #sbDashCol .sdList a.sd-review{color:#92400E} #sbDashCol .sdList a.sd-pass{color:#065F46} #sbDashCol .sdList a.sd-na,#sbDashCol .sdList a.sd-notrun{color:#64748b} #sbDashCol .sdOldV{font-style:italic}
   #sbDashCol .sdNote{font-size:8pt;color:#64748b;margin:6px 0}
   #sbDashCol .sdAuto{display:flex;align-items:center;gap:4px;margin-top:5px;color:#475569;cursor:pointer} #sbDashCol .sdAuto input{margin:0}   /* SBAR: the auto-refresh box */
+  #sbDashCol .sdGaRow{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:0 4px 3px 0;font-size:7.5pt;color:#475569} #sbDashCol .sdGa{display:inline-flex;align-items:center;gap:3px;cursor:pointer} #sbDashCol .sdGa input{margin:0;width:11px;height:11px}
+  #sbDashCol .sdChip.sdOffC{border-left-color:#64748B;background:#F1F5F9} #sbDashCol .sdOffC .sdVal{font-weight:700;color:#334155} #sbDashCol .sdUpd{font-size:7.5pt;padding:0 6px} #sbDashCol .sdVerd b.sd-off{color:#fff;background:#64748B}   /* GAU: the per-group Auto-update box, a group not updated */
   @media print{#sbDashCol{display:none!important}}
   /* SBW (2026-11-09): the full screen width (no 1500 px cap) and the splitter between the input and output panels (ui/splitter.js).
      --sbIn: the input panel's share of the width beside the check summary column (default .33; set on #main only after a drag, from the
@@ -604,7 +606,8 @@
       xsec: xsp.girders + lineTypeCard()   // SB-2: the girder type of each line
         + card('Deck', `${sel('deck.composite', 'Composite', [['true', 'Yes'], ['false', 'No (noncomposite)']])}${num('deck.ts', 'Structural slab t<sub>s</sub>', 'in')}${num('deck.tdeck', 'Total deck thickness', 'in')}${num('deck.haunch', 'Haunch', 'in')}
           ${window.SBDDeckUI ? window.SBDDeckUI.reinf(P) : ''}
-          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (default)'], ['true', 'Include (App. D6.1)']])}
+          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (conservative)'], ['true', 'Include (App. D6.1)']])}
+          <p class="note">Deck rebar in positive M<sub>p</sub>: Include counts the longitudinal deck bars within b<sub>eff</sub> (P<sub>rt</sub> = F<sub>yr</sub>A<sub>rt</sub>, P<sub>rb</sub> = F<sub>yr</sub>A<sub>rb</sub>) in the positive-flexure plastic moment, as App. D6.1 allows; Exclude (the default) leaves them out, which is conservative. Negative flexure always counts them. Worked: <a href="#" data-gotab="flex">Flexure tab</a>, the positive M<sub>p</sub> steps (step "Deck reinforcement in positive flexure" when excluded).</p></p>
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
@@ -664,7 +667,7 @@
   function gotoErr(e) {
     if (!e) return;
     if (SET() && SET().goErr(e)) return;   // SET: a moved input: the Settings window at its row
-    if (e.host) { ui.otab = e.host; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; setTimeout(() => ICU().focus(e, icO()), 0); return; }
+    if (e.host) { ui.otab = e.host; saveUi(); drawOut(); outTop0(); setTimeout(() => ICU().focus(e, icO()), 0); return; }
     const m = e.path.match(/^girders\.(\d+)(?:\.segments\.(\d+))?/), gi = m ? +m[1] : null;
     if (gi != null && P.girders[gi] && gi !== ui.g) { ui.g = gi; ui.seg = m[2] != null ? Math.min(+m[2], P.girders[gi].segments.length - 1) : 0; stale = true; }
     ui.itab = tabOf(e.path); saveUi(); drawInputs(); drawOut();
@@ -932,6 +935,7 @@
   function autoRun() {
     const t = ui.otab || 'sec', delay = autoNow ? 0 : AUTO_MS; autoNow = false; clearTimeout(autoT); autoPend = false; autoMsg(t, '');
     if (IC().blocked(P)) { $('autoBar').hidden = true; return; }   // SBINV: nothing runs while an input error exists; the change that fixes it runs the tab
+    if (gaTab(t)) return;   // GAU: Auto-update off for this tab's check group: not run by itself
     if (autoBusy || !autoStale(t, autoBtn(t)) || autoLast[t] === autoKey(t)) return;
     if (delay) autoMsg(t, 'Inputs changed — updating…');
     autoPend = true;
@@ -940,11 +944,43 @@
       autoMsg(t, 'Calculating…'); autoBusy = true;
       requestAnimationFrame(() => setTimeout(() => { try { b.click(); } finally { autoBusy = false; } if ((ui.otab || 'sec') === t) autoWatch(t); }, 0)); }, delay);
   }
+  /* GAU (2026-12-04, engineer's request; ui/summary.js GAU): an output tab whose check group has its Auto-update box off (left check
+     summary, Summary tab) is not run by itself after an input change: its own out-of-date banner (the results withheld, as before) reads
+     OUT OF DATE with the group named, and its button reads "Update now" (the same button: the tab's own calculation; it also updates the
+     group's Summary values for this project state, SBDSummaryUI.update). With the box on, nothing changes. The Cross-frames tab works its
+     results whenever it is drawn (always current); the Analysis, Section properties, Loads, Drawings, Report and Nomenclature tabs are not
+     check groups and run as before. */
+  const GA_TAB = { flex: 'flex', rt: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', spl: 'spl', wt: 'wd', defl: 'an' };
+  const SUI = () => window.SBDSummaryUI;
+  function gaTab(t) {
+    const k = GA_TAB[t]; if (!k || !SUI() || !SUI().gaOk || SUI().gaOk(k, P)) return false;
+    const b = autoBtn(t); if (!autoStale(t, b)) return true;
+    const st = b.closest('.alert.stale'), m = window.SBDSummary.MODS.find(q => q.k === k);
+    if (!st.querySelector('.gaOffNote')) { st.insertAdjacentHTML('afterbegin', `<b class="gaOffNote">OUT OF DATE: Auto-update is off for ${esc(SUI().gaName(m, P))} (check summary), so ${t === 'rt' || t === 'flex' ? 'these results were' : 'this tab was'} not recomputed after the last input change.&nbsp;</b>`); b.textContent = 'Update now'; }
+    return true;
+  }
+  $('out').addEventListener('click', e => { const t = ui.otab || 'sec', k = GA_TAB[t], b = k && autoBtn(t);
+    if (b && e.target === b && SUI() && SUI().gaOk && !SUI().gaOk(k, P)) SUI().update(P, k); }, true);   // GAU: Update now on the tab (before the tab's own handler runs it)
+  if (SUI() && SUI().onGa) SUI().onGa(() => { autoNow = true; autoRun(); });   // GAU: a box turned on, or Update now from a card: the open tab follows
   // a tab that calculates in steps (the Analysis tab, the Drawings) shows its own progress; the status clears when the tab is no longer out of date
   function autoWatch(t) { const b = autoBtn(t); if (autoStale(t, b) || /Calculating/.test(($('out').querySelector('.alert:not(.stale)') || {}).textContent || '') || (b && b.disabled)) { setTimeout(() => (ui.otab || 'sec') === t && autoWatch(t), 250); return; } autoMsg(t, ''); }
-  function drawOut() { drawOut0(); autoRun(); if (window.SBDDashUI) window.SBDDashUI.refresh(); if (window.SBDHandoffUI) window.SBDHandoffUI.staleRefresh(); }   // SHO: the hand-off stale banner follows the project   // DASH: the left check summary follows the project
+  /* KEEPV (2026-12-04, engineer's request): a redraw of the same output tab (an input change, then its results recalculated) keeps the
+     output pane's scroll position. While out of date a tab is drawn short (its Calculate banner), which clamped the scroll to the top;
+     the position is now put back each time the tab's content changes size, until the user scrolls, clicks or types in the output pane
+     (or the page, where the two panels are stacked), the pane scrolls elsewhere while its content is tall enough to hold the kept
+     position (a link, a script), or another tab is chosen. Session only, display only. */
+  const KV = { t: null, on: false, top: 0 };
+  const kvEl = () => (getComputedStyle($('outputPanel')).overflowY === 'visible' ? document.scrollingElement : $('outputPanel'));
+  function kvApply() { if (!KV.on || (ui.otab || 'sec') !== KV.t) return; const se = kvEl(); if (se.scrollTop !== KV.top) se.scrollTop = KV.top; }
+  function kvKeep() { const t = ui.otab || 'sec'; if (t !== KV.t) { KV.t = t; KV.on = false; return; } if (!KV.on) { KV.on = true; KV.top = kvEl().scrollTop; } }
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(k => document.addEventListener(k, e => { if (KV.on && (kvEl() !== $('outputPanel') || $('outputPanel').contains(e.target))) KV.on = false; }, { capture: true, passive: true }));
+  const kvScroll = () => { if (!KV.on) return; const se = kvEl(), st = se.scrollTop; if (Math.abs(st - KV.top) > 1 && !(st < KV.top && st >= se.scrollHeight - se.clientHeight - 1)) KV.on = false; };   // not a clamp (the content too short): moved by the user or a script
+  $('outputPanel').addEventListener('scroll', kvScroll, { passive: true }); window.addEventListener('scroll', kvScroll, { passive: true });
+  new ResizeObserver(kvApply).observe($('out'));
+  const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
+  function drawOut() { kvKeep(); drawOut0(); autoRun(); kvApply(); if (window.SBDDashUI) window.SBDDashUI.refresh(); if (window.SBDHandoffUI) window.SBDHandoffUI.staleRefresh(); }   // SHO: the hand-off stale banner follows the project   // DASH: the left check summary follows the project
   /* gotoOut(tab, gi): an output tab with girder gi selected (as the Girder select of the Girders & plates tab); the Summary tab's links and the left check summary */
-  function gotoOut(t, gi, ln) { if (Number.isInteger(ln) && ln !== lnSel()) { ui.ln = ln; stale = true; if (gi == null || gi === ui.g) drawInputs(); } if (gi != null && gi !== ui.g && P.girders[gi]) { ui.g = gi; ui.seg = 0; stale = true; drawInputs(); } ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; }
+  function gotoOut(t, gi, ln) { if (Number.isInteger(ln) && ln !== lnSel()) { ui.ln = ln; stale = true; if (gi == null || gi === ui.g) drawInputs(); } if (gi != null && gi !== ui.g && P.girders[gi]) { ui.g = gi; ui.seg = 0; stale = true; drawInputs(); } ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); }
   $('bRerun').addEventListener('click', () => { const t = ui.otab || 'sec', b = autoBtn(t); if (!b) return; autoMsg(t, 'Calculating…'); requestAnimationFrame(() => setTimeout(() => { b.click(); autoWatch(t); }, 0)); });
   // a tab's own redraw (a choice on the tab: demand source, girder, options) runs it at once; skipped while a run is pending or running
   new MutationObserver(() => { if (autoBusy || autoPend) return; autoNow = true; autoRun(); }).observe($('out'), { childList: true });
@@ -1011,15 +1047,15 @@
     if (ui.otab === 'rt') { window.SBDRatingUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Rating tab (ui/rating.js)
     if (ui.otab === 'wt') { window.SBDWeldsUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Welds tab (ui/welds.js)
     if (ui.otab === 'dk') { window.SBDDeckUI.render($('out'), { P, changed: r => changed(r) }); return; }   // Deck tab (ui/deck.js; DK, 2026-11-23): the bridge's deck, not one girder's
-    if (ui.otab === 'rpt') { ui.rpt = ui.rpt || {}; window.SBDReportUI.render($('out'), { P: loadsView(), base: P, g: ui.g, opts: ui.rpt, save: saveUi, goto: t => { if (/^set:/.test(t)) { if (window.SBDSettings) window.SBDSettings.open(t.slice(4)); return; }   /* SKOFF (2026-12-01): [[tab:set:<path>|…]] opens the Settings window at that input */ const q = /^([a-z0-9]+)@(\d+)$/.exec(t); if (q) { gotoOut(q[1], ui.g, +q[2]); return; } ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; } }); return; }   // Report tab (ui/report.js; its choices kept in ui.rpt); '<tab>@<j>' (SBGN, 2026-11-28): that tab with line j chosen above it (the report's "Girder checked" links)
+    if (ui.otab === 'rpt') { ui.rpt = ui.rpt || {}; window.SBDReportUI.render($('out'), { P: loadsView(), base: P, g: ui.g, opts: ui.rpt, save: saveUi, goto: t => { if (/^set:/.test(t)) { if (window.SBDSettings) window.SBDSettings.open(t.slice(4)); return; }   /* SKOFF (2026-12-01): [[tab:set:<path>|…]] opens the Settings window at that input */ const q = /^([a-z0-9]+)@(\d+)$/.exec(t); if (q) { gotoOut(q[1], ui.g, +q[2]); return; } ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); } }); return; }   // Report tab (ui/report.js; its choices kept in ui.rpt); '<tab>@<j>' (SBGN, 2026-11-28): that tab with line j chosen above it (the report's "Girder checked" links)
     if (ui.otab === 'dwg') { window.SBDDrawingsUI.render($('out'), { P, g: ui.g, ui, saveUi, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); } }); return; }   // Drawings tab (ui/drawings.js)
     /* Summary tab (ui/summary.js, 2026-11-09; display only): runs the modules out of date itself (now: selected now, else after 600 ms of quiet);
        goto(tab, gi): a cell's link opens that output tab with that girder selected (as the Girder select of the Girders & plates tab) */
     if (ui.otab === 'sum') { window.SBDSummaryUI.render($('out'), { P, ui, now: autoNow, open: () => ui.otab === 'sum',
       goto: gotoOut, inTab: t => { ui.itab = t; saveUi(); drawInputs(); $('inputPanel').scrollTop = 0; },   // GFXS: the graphics' links to the input tabs
-      report: () => { ui.rpt = ui.rpt || {}; ui.rpt.scope = 'all'; ui.otab = 'rpt'; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; } }); return; }
+      report: () => { ui.rpt = ui.rpt || {}; ui.rpt.scope = 'all'; ui.otab = 'rpt'; saveUi(); drawOut(); outTop0(); } }); return; }
     if (ui.otab === '3d') { window.SBD3DUI.render($('out'), { P, ui, saveUi }); return; }   // 3D view tab (ui/view3d.js)
-    if (ui.otab === 'nm') { window.SBDNomenUI.render($('out'), { P: loadsView(), g: ui.g, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; } }); return; }   // Nomenclature tab (ui/nomen.js; NOM, 2026-11-23)
+    if (ui.otab === 'nm') { window.SBDNomenUI.render($('out'), { P: loadsView(), g: ui.g, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); } }); return; }   // Nomenclature tab (ui/nomen.js; NOM, 2026-11-23)
     const g = P.girders[ui.g] || P.girders[0], s = g && g.segments[ui.seg];
     let h = `<div class="alert stale"${stale ? '' : ' hidden'}><span>Results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="bCalc">Calculate</button></div>`;
     if (L.note) h += `<div class="alert">${esc(L.note)}</div>`;

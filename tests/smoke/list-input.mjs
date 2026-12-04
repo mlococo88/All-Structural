@@ -437,7 +437,10 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
         // RHYB (2026-12-03, engineer decision, CLAUDE.md §4 in its PR): the R_h = 1.0 step of a homogeneous section now reads
         // "F_yw ≥ max(F_yt, F_yb)" (was "min"); display text only for this all-50 ksi project (R_h 1.0 on both sides): read as "min"
         return k.innerText.replace('Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)', 'Shears (V = sum of forces to the left, up +)')
-          .replace(/\\max\(F_\{yt\}, F_\{yb\}\)/g, '\\min(F_{yt}, F_{yb})').replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt'); }); }
+          .replace(/\\max\(F_\{yt\}, F_\{yb\}\)/g, '\\min(F_{yt}, F_{yb})').replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt')
+          // RIPN (2026-12-04): the positive-flexure "not counted" step names where the setting is (display text only)
+          .split('Not counted: "Deck rebar in positive M_p" is set to Exclude for this project (Cross-section tab, Deck card, or Settings › Section properties). Leaving the bars out is conservative.')
+          .join('Not counted (option: deck rebar excluded from the positive-flexure plastic moment, conservative).'); }); }
     out.inputs = {};
     for (const t of ['layout', 'xsec', 'loads', 'fs', 'spl']) { await p.click(`#inTabs [data-itab="${t}"]`); await p.waitForTimeout(500);
       out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true);
