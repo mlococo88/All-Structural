@@ -138,34 +138,16 @@
     const stN = `<p class="note" id="ownStressNote">The stress limit inputs (release compression factor, corrosion exposure, bonded release steel, Service III γ<sub>LL</sub>) and every stress limit in force are on the <a href="#" data-goin="stress">Stresses input tab</a>; the owner's defaults for them are listed above.</p>`;
     return own.replace(/<\/div><\/section>$/, stN + '</div></section>');
   }
-  /* STAB (2026-12-04, engineer: "an input tab for stresses, where do I define the corrosion condition. What else would be added to this tab?"):
-     the Stresses input tab's "Stress limits in force": every limit the stress checks use, from f′ci, f′c and the inputs above, read from the
-     engine result R of the design shown (the girder type in scope: its first line); each row names what set it and links to the step that
-     works it (Stresses output tab). Display only: nothing is computed here, every value is R.lim / R.phiw / R.cont.svc. */
+  /* STAB (2026-12-04): the Stresses input tab's one-line result: the limits in force of the design shown (the girder type in scope: its first
+     line), read from the engine result R, and a link to the table and the worked steps on the Stresses output tab (STLO, engineer 2026-12-04:
+     "Move table to output tab": an input tab keeps its inputs, a one-line result and a link). Display only: every value is R.lim / R.phiw. */
   function stressCard(P, R) {
-    const b = P.base, o = PB().ownerOf(b), wk = id => `<a class="wk" href="#st-st.${id}" data-gotab="str" title="Worked step (Stresses output tab)">§</a>`;
-    if (!R || !R.lim) return card('stlim', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', '<p class="note">Shown when the inputs have no error (the limits come from the design\'s own result).</p>');
-    const L = R.lim, m = b.mat || {}, by = (key, aashto) => {
-      const d = ownDef(P, key), cur = get(b, key);
-      if (d) return d.over ? `Your value (${esc(o)} default: ${esc(d.r.show)}, ${esc(PB().ownCite(d.r))})` : `${esc(o)} default (${esc(PB().ownCite(d.r))})`;
-      return aashto ? 'AASHTO LRFD' : `Your value (AASHTO LRFD: ${esc(showV(cur))})`;
-    };
-    const rc = L.relCfac, relDef = Math.abs(rc - 0.65) < 1e-12, sev = b.opt.corrosion === 'severe', bond = !!b.opt.relBondedReinf, PW = R.phiw;
-    const rows = [
-      ['Compression at release', `${fmt(rc, 2)} f′<sub>ci</sub>`, L.relC, by('opt.relCfac', relDef), 'Table 5.9.2.3.1a-1', 'lim.relC'],
-      ['Tension at release', bond ? '0.24√f′<sub>ci</sub> (bonded reinforcement)' : 'min(0.0948√f′<sub>ci</sub>, 0.2)', -L.relT, `Bonded reinforcement: ${bond ? 'Yes' : 'No'} (card above)`, 'Table 5.9.2.3.1b-1', 'lim.relT'],
-      ['Compression, effective prestress + permanent loads', '0.45 f′<sub>c</sub>', L.srvC1, 'AASHTO LRFD', 'Table 5.9.2.3.2a-1', 'lim.srvC1'],
-      ['Compression, + transient loads (Service I)', `0.60 φ<sub>w</sub> f′<sub>c</sub>, φ<sub>w</sub> = ${fmt(PW ? PW.phi : 1, 3)}`, L.srvC2, PW && PW.applies ? `Box beam walls: λ<sub>w</sub> = ${fmt(PW.lam, 2)} (5.6.4.7)` : 'AASHTO LRFD (φ<sub>w</sub> = 1.0)', 'Table 5.9.2.3.2a-1, 5.9.2.3.2a', 'lim.srvC2'],
-      ['Tension, Service III (bottom, precompressed zone)', sev ? 'min(0.0948√f′<sub>c</sub>, 0.3), severe' : 'min(0.19√f′<sub>c</sub>, 0.6), moderate', -L.srvT, by('opt.corrosion', !sev), 'Table 5.9.2.3.2b-1', 'lim.srvT'],
-      ['Compression in the deck (Service I)', '0.60 f′<sub>c,deck</sub>', L.dkC2, 'AASHTO LRFD', 'Table 5.9.2.3.2a-1', 'lim.dkC2']];
-    const v = R.cont && R.cont.svc;
-    if (v && !v.topRC) rows.push(['Tension, girder top near an interior support (Service III)', v.bonded ? '0.24√f′<sub>c</sub> (bonded reinforcement)' : 'min(0.0948√f′<sub>c</sub>, 0.2)', -v.topLim, `Bonded reinforcement: ${v.bonded ? 'Yes' : 'No'} (card above)`, '5.12.3.3.5, Table 5.9.2.3.1b-1', 'pier.topLim']);
-    if (v) rows.push(['Compression, girder bottom near an interior support', `0.45 f′<sub>c</sub> / 0.60 φ<sub>w</sub> f′<sub>c</sub> (${v.bPerm ? 'permanent' : 'full'} governs)`, v.limBot, 'AASHTO LRFD', '5.12.3.3.5, 5.9.2.3.2a', 'pier.fBot.r']);
-    const body = `<p class="note">f′<sub>ci</sub> = ${fmt(+m.fci, 2)} ksi, f′<sub>c</sub> = ${fmt(+m.fc, 2)} ksi, f′<sub>c,deck</sub> = ${fmt(+m.fcd, 2)} ksi (Materials tab). + compression, − tension (ksi). The checks against these limits: <a href="#" data-gotab="str">Stresses output tab</a>.</p>
-      <div class="tscroll"><table class="tbl" id="stLimTbl"><thead><tr><th class="lft">Limit</th><th class="lft">Expression</th><th>Value<br>ksi</th><th class="lft">Set by</th><th class="lft">AASHTO LRFD 10th Ed.</th><th></th></tr></thead><tbody>${rows.map(([l, e, x, s, ref, id]) => `<tr><td class="lft">${l}</td><td class="lft">${e}</td><td><b>${fmt(x, 3)}</b></td><td class="lft">${s}</td><td class="lft">${esc(ref)}</td><td>${wk(id)}</td></tr>`).join('')}</tbody></table></div>
-      ${PW && window.PSBPhiW ? `<p class="note" id="stPhiwIn">${esc(window.PSBPhiW.note(R))}</p>` : ''}
-      <p class="note">The inputs on this tab take values per girder type, as the Loads tab (the "Entered values for" choice above); the exposure and the release factor are normally the same for every type. The owner's own rules are listed on the <a href="#" data-goin="own">Owner rules tab</a>; the release compression factor and the corrosion exposure are also in Settings (Owner and load modifiers).</p>`;
-    return card('stlim', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', body);
+    const lnk = '<a href="#" data-gotab="str" data-stlim="1">Stresses output tab, "Stress limits in force"</a>';
+    const scope = '<p class="note">The inputs on this tab take values per girder type, as the Loads tab (the "Entered values for" choice above); the exposure and the release factor are normally the same for every type. The owner\'s own rules are listed on the <a href="#" data-goin="own">Owner rules tab</a>; the release compression factor and the corrosion exposure are also in Settings (Owner and load modifiers).</p>';
+    if (!R || !R.lim) return card('stlimin', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', `<p class="note">Shown when the inputs have no error. The limits, what set each one and their worked steps: ${lnk}.</p>${scope}`);
+    const L = R.lim, f = x => fmt(x, 3), phi = R.phiw ? R.phiw.phi : 1;
+    const line = `Release ${f(L.relC)} / −${f(L.relT)}; service ${f(L.srvC1)} (permanent) / ${f(L.srvC2)} (+ transient${phi < 1 ? `, φ<sub>w</sub> = ${fmt(phi, 3)}` : ''}); Service III −${f(L.srvT)}; deck ${f(L.dkC2)} ksi (+ compression, − tension)`;
+    return card('stlimin', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', `<p class="note" id="stLimLine">${line}. The table (expression, what set each limit, the article) and the worked steps: ${lnk}.</p>${scope}`);
   }
   /* the Project tab's assumptions (engineer rule: every assumption is a note in its tab and in the Report) */
   function assumptions(P) {
