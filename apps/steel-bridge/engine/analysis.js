@@ -77,6 +77,76 @@
   const isNum = v => typeof v === 'number' && isFinite(v);
   const n1 = x => St().n(x, 1), n2 = x => St().n(x, 2), n3 = x => St().n(x, 3), n4 = x => St().n(x, 4), g0 = x => St().g(x, 0);
 
+  /* MLC (2026-12-04, speed only; every result unchanged): a memo of SharedMovingLoad.analyze(m, opt), the moving-load runs of the live load
+     (~95 % of analyzeGirder's time). MLA(m, opt) returns what ML().analyze(m, opt) returns. In memory only (no storage), LRU, MLC_MAX entries.
+     Key: a text of every value of both arguments, whole (each number exactly, -0, NaN and ±Infinity apart; strings; booleans; null and
+     undefined apart; array holes; property order as given), so that two calls share an entry only when analyze reads the same values.
+     Not cached (a plain call, as before): an argument holding anything else (a function, a symbol, a non-plain object such as opt.reuse's
+     result, a getter, a non-enumerable or symbol property, a cycle). The entry is cleared when SharedMovingLoad.analyze is another function.
+     Mutation: analyze runs on a deep copy of the arguments (the same values), so that the entry never shares an object with a caller; each
+     caller (a miss as a hit) receives its own deep copy of the result (arrays, typed arrays, objects; the non-enumerable warnNL too), so that
+     a change made to a result cannot reach a later one. The result's functions (ends, dfOf, stepSolve, stepCase) work on the entry's own
+     arrays, which no caller holds; they are only read (pick, deflection). mlCache (SBDAnalysis.mlCache, tests): off = true makes every call plain; run(m, opt) is MLA; hits, misses, plain (uncached calls), size, clear(). */
+  const MLC_MAX = 16, mlc = new Map(), mlCache = { off: false, hits: 0, misses: 0, plain: 0, run: MLA, clear() { mlc.clear(); }, get size() { return mlc.size; } };
+  let mlcFn = null;
+  const NOKEY = {};
+  const isPlainObj = v => { if (Object.prototype.toString.call(v) !== '[object Object]') return false; const p = Object.getPrototypeOf(v); return p === null || Object.getPrototypeOf(p) === null; };
+  function mlKey(v, stack) {
+    switch (typeof v) {
+      case 'number': return Object.is(v, -0) ? 'n-0' : 'n' + String(v);
+      case 'string': return 's' + JSON.stringify(v);
+      case 'boolean': return v ? 'T' : 'F';
+      case 'undefined': return 'U';
+      case 'object': break;
+      default: throw NOKEY;   // function, symbol, bigint
+    }
+    if (v === null) return 'N';
+    if (stack.includes(v)) throw NOKEY;
+    if (Object.getOwnPropertySymbols(v).length) throw NOKEY;
+    stack.push(v);
+    let out;
+    if (ArrayBuffer.isView(v)) { if (Object.prototype.toString.call(v) === '[object DataView]') throw NOKEY; out = Object.prototype.toString.call(v) + '(' + Array.prototype.map.call(v, q => mlKey(q, stack)).join(',') + ')'; }
+    else if (Array.isArray(v) || isPlainObj(v)) {
+      const names = Object.getOwnPropertyNames(v), keys = Object.keys(v);
+      if (names.length !== keys.length + (Array.isArray(v) ? 1 : 0)) throw NOKEY;   // a non-enumerable property (an array's length excepted)
+      const parts = keys.map(k => { const d = Object.getOwnPropertyDescriptor(v, k); if (!('value' in d)) throw NOKEY; return JSON.stringify(k) + ':' + mlKey(d.value, stack); });
+      out = (Array.isArray(v) ? 'A' + v.length + '[' : '{') + parts.join(',') + (Array.isArray(v) ? ']' : '}');
+    } else throw NOKEY;
+    stack.pop();
+    return out;
+  }
+  function mlClone(v, memo) {   // deep copy: plain objects, arrays (holes and extra properties kept), typed arrays; functions and other values as they are
+    if (v === null || typeof v !== 'object') return v;
+    if (memo.has(v)) return memo.get(v);
+    let c;
+    if (ArrayBuffer.isView(v) && Object.prototype.toString.call(v) !== '[object DataView]') { c = new v.constructor(v); memo.set(v, c); return c; }
+    if (Array.isArray(v)) c = new Array(v.length);
+    else if (isPlainObj(v)) c = Object.create(Object.getPrototypeOf(v));
+    else return v;
+    memo.set(v, c);
+    for (const k of Object.keys(v)) c[k] = mlClone(v[k], memo);
+    return c;
+  }
+  function mlView(R) {   // the caller's copy of a result: every own property (with its flags), values deep-copied
+    if (R === null || typeof R !== 'object') return R;
+    const memo = new Map(), c = mlClone(R, memo);
+    if (c === R) return R;
+    Object.getOwnPropertyNames(R).forEach(k => { const d = Object.getOwnPropertyDescriptor(R, k); if (d.enumerable || !('value' in d)) return; Object.defineProperty(c, k, { ...d, value: mlClone(d.value, memo) }); });
+    return c;
+  }
+  function MLA(m, opt) {
+    const f = ML().analyze;
+    if (f !== mlcFn) { mlc.clear(); mlcFn = f; }
+    if (mlCache.off) return f(m, opt);
+    let key;
+    try { key = mlKey([m, opt], []); } catch (e) { if (e !== NOKEY) throw e; mlCache.plain++; return f(m, opt); }
+    if (mlc.has(key)) { const R = mlc.get(key); mlc.delete(key); mlc.set(key, R); mlCache.hits++; return mlView(R); }
+    const R = f(mlClone(m, new Map()), mlClone(opt, new Map()));
+    mlCache.misses++; mlc.set(key, R);
+    while (mlc.size > MLC_MAX) mlc.delete(mlc.keys().next().value);
+    return mlView(R);
+  }
+
   /* grid(spans): GirderDetail's node grid (sgBeam): each span in max(8, round(L)) equal parts. { xs, sup (node indices) } */
   function grid(spans) {
     const xs = [0], sup = [0];
@@ -459,7 +529,7 @@
       const mFM = { spans, E, segs: segsOf(sbS), stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont, ilStatics: !cont,
         scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true, negX: [], axles: [[1, 0]], short: 'Finishing machine', udl: { mode: 'none', w: 0 }, vK: 0, vMin: 0, vMax: 0, neglect: false,
         secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0, imp: { method: 'const', val: 1, S: 6.5, bal: false, onUdl: false } };
-      const u = pick(ML().analyze(mFM, { vehicles: VEH().build().presets })), Pj = FM.Pj;
+      const u = pick(MLA(mFM, { vehicles: VEH().build().presets })), Pj = FM.Pj;
       const rng = (mx, mn) => Pj >= 0 ? [Pj * mn, Pj * mx] : [Pj * mx, Pj * mn], add = (base, mx, mn, sg) => base.map((v, i) => { const [lo, hi] = rng(mx[i], mn[i]); return v + (sg[i] >= 0 ? hi : lo); });
       const CLu = st.CL, sM = xs.map((_, i) => st.DC1steel.M[i] + st.DC1wet.M[i] + CLu.M[i]), sVR = xs.map((_, i) => st.DC1steel.VR[i] + st.DC1wet.VR[i] + CLu.VR[i]), sVL = xs.map((_, i) => st.DC1steel.VL[i] + st.DC1wet.VL[i] + CLu.VL[i]);
       st.CLu = CLu;
@@ -482,7 +552,7 @@
         secondary: H.secondary, multi: H.multi.on, mScale: H.multi.scale, mHmin: H.multi.hmin, mFixed: H.multi.fixed, imp: { method: 'const', val: 1 + S.im / 100, S: 6.5, bal: false, onUdl: false } };
       const mF = { ...base, axles: F.axles.map(a => [...a]), short: 'Fatigue', udl: { ...F.udl }, vK: 0, vMin: 0, vMax: 0, neglect: F.neglect, secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0,
         imp: { method: 'const', val: 1 + S.imf / 100, S: 6.5, bal: false, onUdl: false } };
-      const RH = ML().analyze(mH, { vehicles: pre }), RF = ML().analyze(mF, { vehicles: pre });
+      const RH = MLA(mH, { vehicles: pre }), RF = MLA(mF, { vehicles: pre });
       const h = pick(RH), f = pick(RF);
       // rating vehicles (legal and permit loads, 2026-11-23; ui/rating.js): R.vehicle(v) runs one vehicle on the same live-load model (stiffness,
       // mesh, stations, negative-moment regions) and returns its per-lane envelopes at the stations with IM on the axles, DF = 1 (the caller
@@ -491,7 +561,7 @@
       vehRun = (() => { const memo = new Map(); return v => { const k = JSON.stringify(v); if (memo.has(k)) return memo.get(k);
         const mu = v.multi || {}, mV = { ...base, axles: v.axles.map(a => [...a]), short: v.short || 'Vehicle', udl: v.udl ? { ...v.udl } : { mode: 'none', w: 0, gap: 0, trunc: false }, vK: 0, vMin: 0, vMax: 0, neglect: !!v.neglect,
           secondary: '', multi: !!mu.on, mScale: mu.scale != null ? mu.scale : 1, mHmin: mu.hmin != null ? mu.hmin : 50, mFixed: mu.fixed || 0, imp: { method: 'const', val: 1 + (+v.im || 0) / 100, S: 6.5, bal: false, onUdl: false } };
-        const RV = ML().analyze(mV, { vehicles: pre }), o = { perLane: pick(RV), at: pick(RV, ei => ({ max: RV.res[ei].maxG || null, min: RV.res[ei].minG || null })) }; memo.set(k, o); return o; }; })();
+        const RV = MLA(mV, { vehicles: pre }), o = { perLane: pick(RV), at: pick(RV, ei => ({ max: RV.res[ei].maxG || null, min: RV.res[ei].minG || null })) }; memo.set(k, o); return o; }; })();
       const spR = i => spanOfX(sup, i < N - 1 ? (xs[i] + xs[i + 1]) / 2 : xs[i] - 1e-6), spL = i => spanOfX(sup, i > 0 ? (xs[i - 1] + xs[i]) / 2 : xs[i]);
       // N3 (2026-11-23, engineer's decision): the shear skew correction along the girder (xs.lldf.skewVx). 'taper': the correction contained in
       // g_V and g_fat,V (the loads module's r_V of the span) is full at each support of the span and decreases linearly to 1.0 at mid-span
@@ -559,7 +629,7 @@
       // I_avg = I_n, the same run as before (bit for bit). The moments, shears and reactions keep this girder's own stiffness.
       bEI = bridgeEI(); let RHd = RH;
       // (the second run: the same mesh (scanKeys) and the 1/20-point sections the deflection uses, without the station scan of M and V, which it does not use)
-      if (bEI && !bEI.same) RHd = ML().analyze({ ...mH, axles: H.axles.map(a => [...a]), udl: { ...H.udl }, segs: segsOf(bEI.sb), scanM: null, scanV: false, negX: [] }, { vehicles: pre });
+      if (bEI && !bEI.same) RHd = MLA({ ...mH, axles: H.axles.map(a => [...a]), udl: { ...H.udl }, segs: segsOf(bEI.sb), scanM: null, scanV: false, negX: [] }, { vehicles: pre });
       // SBDL2 (2026-12-03, engineer: show both cases): byCase also keeps the two 3.6.1.3.2 cases apart (shared/moving-load.js, opt-in); the
       // governing value (res[].dn) is unchanged by it
       const DL = ML().deflection(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true, byCase: true }), OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
@@ -842,5 +912,5 @@
     return { level: lv, items, th, wg, Is, steps: w.steps };
   }
 
-  window.SBDAnalysis = { skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
+  window.SBDAnalysis = { mlCache, skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
 })();
