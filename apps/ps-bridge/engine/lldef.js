@@ -27,7 +27,8 @@
    two live-load cases of RIDOT BDM 3.4.1.1.1, inputs.ridotSW): the larger g_Δ of the two roadways. A project without the bridge
    cross-section (no inputs.lldef): N_L = the entered design lanes (loads.NL, 1 to 4), N_b = nGirders.
    Not in it: the pedestrian load (2.5.2.6.2 is the vehicular load), the owner HL-93 multiplier (RIDOT: deflection without it, as before).
-   The limit (L/800, MassDOT 3.5.6.1 L/1000 with sidewalks) is the engine's, unchanged.
+   The limit (LLDL, 2026-12-04): limitOf below: the strictest of the entered base.opt.llDefDen (blank = L/800) and the owner's (RIDOT BDM 2.4.2.6
+   L/1000 with a pedestrian load, else L/800; MassDOT 3.5.6.1 the engine's value).
 
    apply(inp, R) -> R: R.cam.dLL, the check "LL deflection" (v, r, pass), and R.lldef = { NL, Nb, m, g, w, src, EI, IM, a: { per, x, pos },
      b: { per, tr, ln, x, pos }, gov, per, d, d0, MLL0 }; the MassDOT L/1000 warning made again with the new value.
@@ -53,7 +54,9 @@
       if (isFinite(w) && w > 0) NL = lanesOf(w); else w = null;
     }
     if (NL == null) return null;
-    const out = { w, NL, Nb: nb };
+    // LLDL (2026-12-04): the bridge carries a pedestrian load (PL-A: entered, on a sidewalk wider than 2.0 ft, 3.6.1.6): RIDOT's L/1000
+    const PLq = W.PSBBridgeDL && W.PSBBridgeDL.pl ? W.PSBBridgeDL.pl(P) : null;
+    const out = { w, NL, Nb: nb, ped: !!(PLq && !PLq.none) };
     const sw = o.ridotSW; if (sw && !sw.na && isNum(sw.NL1) && isNum(sw.NL2)) Object.assign(out, { NL: sw.NL1, w: isNum(sw.w1) ? sw.w1 : w, NL2: sw.NL2, w2: isNum(sw.w2) ? sw.w2 : null });
     return out;
   }
@@ -80,6 +83,23 @@
     return best;
   }
   const ix = (R, n) => R.checks.findIndex(c => c.n === n);
+  /* limitOf(inp, c): { den, src ('entered' | 'MassDOT' | 'RIDOT' | 'aashto'), entered (den or null), owner (den or 0), ownerName, ped } */
+  function limitOf(inp, c) {
+    const P_ = W.PBD, owner = P_ && P_.ownerOf ? P_.ownerOf(inp) : 'AASHTO', ped = !!(inp.lldef && inp.lldef.ped);
+    const e = inp.opt ? inp.opt.llDefDen : null, entered = e != null && e !== '' && isNum(+e) && +e > 0 ? +e : null;
+    const own = owner === 'MassDOT' ? (c.llDen || 0) : owner === 'RIDOT' ? (ped ? 1000 : 800) : 0;
+    const base = entered != null ? entered : 800, den = Math.max(base, own);
+    const src = own > 0 && own >= base ? owner : entered != null ? 'entered' : 'aashto';
+    return { den, src, entered, owner: own, ownerName: owner, ped };
+  }
+  /* limitText(lim): the source of the limit, for the steps and notes */
+  function limitText(lim) {
+    const e = lim.entered != null ? ` (entered L/${lim.entered} ${lim.src === 'entered' ? 'governs' : 'is less strict'})` : '';
+    if (lim.src === 'RIDOT') return `RIDOT BDM 2.4.2.6: L/${lim.den}, ${lim.ped ? 'the bridge carries a pedestrian load (L/1000)' : 'no pedestrian load (L/800; L/1000 with one)'}${e}`;
+    if (lim.src === 'MassDOT') return `MassDOT 3.5.6.1 (interior girder): L/${lim.den}, ${lim.den === 1000 ? 'with sidewalks' : 'no sidewalks (L/1000 preferred)'}${e}`;
+    if (lim.src === 'entered') return `L/${lim.den} entered (Loads tab)${lim.owner ? `; the ${lim.ownerName} limit L/${lim.owner} is less strict` : ''}`;
+    return `L/800, AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (no limit entered${lim.ownerName === 'AASHTO' ? '' : `, no ${lim.ownerName} rule`})`;
+  }
   const MD_RE = /^MassDOT Bridge Manual Part I 3\.5\.6\.1: live load deflection /;
   function apply(inp, R) {
     if (!R || R.error || !R.cam || !R.cp || !Array.isArray(R.checks) || R.lldef) return R;
@@ -93,11 +113,16 @@
     const gov = a.d >= b.d ? 'a' : 'b', per = Math.max(a.d, b.d), d = G.g * per;
     const c = R.cam, d0 = c.dLL;
     R.lldef = { NL, Nb, m: G.m, g: G.g, w, src, EI, IM, L: R.L, a, b, gov, per, d, d0, MLL0: c.MLLd != null ? c.MLLd : R.MLL };
-    R.cam = Object.assign({}, c, { dLL: d });
-    const ck = R.checks[k]; Object.assign(ck, { v: d, r: d / c.llLim, pass: d / c.llLim <= 1.0001 });
+    // LLDL (2026-12-04, engineer: option 2 with the pedestrian load trigger): the limit L/den, den the largest (strictest) of the entered
+    // base.opt.llDefDen (blank: 800, AASHTO 2.5.2.6.2) and the owner's: MassDOT 3.5.6.1 (the engine's c.llDen: interior girder, 1000 with
+    // sidewalks, else 800), RIDOT BDM 2.4.2.6 (800; 1000 when the bridge carries a pedestrian load, q.ped; every girder line)
+    const lim = limitOf(inp, c);
+    R.lldef.lim = lim;
+    R.cam = Object.assign({}, c, { dLL: d, llLim: L / lim.den, llDen: lim.den, llSrc: lim.src });
+    const ck = R.checks[k], LL = L / lim.den; Object.assign(ck, { v: d, lim: LL, r: d / LL, pass: d / LL <= 1.0001 });
     if (Array.isArray(R.warns)) {
       R.warns = R.warns.filter(t => !MD_RE.test(t));
-      if (c.llDen === 800 && d > L / 1000 + 1e-12)
+      if (lim.src === 'MassDOT' && lim.den === 800 && d > L / 1000 + 1e-12)
         R.warns.push(`MassDOT Bridge Manual Part I 3.5.6.1: live load deflection ${d.toFixed(2)} in is above the preferred L/1000 = ${(L / 1000).toFixed(2)} in (no sidewalk: L/800 = ${(L / 800).toFixed(2)} in is the limit).`);
     }
     return R;
@@ -124,7 +149,7 @@
   /* note(R): the statement of the method (Camber & deflection tab, Report) */
   function note(R) {
     const q = R && R.lldef; if (!q) return '';
-    return `Live-load deflection by AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 and 3.6.1.3.2: all design lanes loaded and all girders deflecting equally, g_Δ = m N_L / N_b = ${q.m.toFixed(2)} × ${q.NL} / ${q.Nb} = ${q.g.toFixed(3)} lanes per girder; the deflection load is the larger of the design truck with IM, or 25 % of it with the design lane load, on the girder's composite section (simple-span formulas). The pedestrian load and the owner HL-93 multiplier are not included; the limit is the engine's (L/800, or the owner's).`;
+    return `Live-load deflection by AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 and 3.6.1.3.2: all design lanes loaded and all girders deflecting equally, g_Δ = m N_L / N_b = ${q.m.toFixed(2)} × ${q.NL} / ${q.Nb} = ${q.g.toFixed(3)} lanes per girder; the deflection load is the larger of the design truck with IM, or 25 % of it with the design lane load, on the girder's composite section (simple-span formulas). The pedestrian load and the owner HL-93 multiplier are not included; the limit is stated below.`;
   }
-  W.PSBLLDef = { apply, steps, note, forInputs, gOf, lanesOf, search, pt, laneAt };
+  W.PSBLLDef = { apply, steps, note, forInputs, gOf, lanesOf, search, pt, laneAt, limitOf, limitText };
 })();

@@ -54,7 +54,8 @@ test('LLDEF 1: Hatchery Road (LEAP model): g_Δ = 0.40, truck with IM 0.7249 in 
   near(q.b.ln, lane, 1e-9, 'lane 5wL⁴/384EI at midspan'); near(q.b.d, 0.25 * hand + lane, 2e-4, 'case (b) ≈ 0.25 (a) + lane'); assert.equal(q.gov, 'a');
   near(R.cam.dLL, 0.40 * q.a.d, 1e-12); near(R.cam.dLL, 0.290, 5e-4);
   near(q.d0, 0.9541, 5e-4, 'before: 5 M_LL L² / 48 E_c I_c with DF_M = 1.0');
-  const c = ck(R, 'LL deflection'); near(c.v, R.cam.dLL, 1e-12); near(c.lim, L / 800, 1e-9); near(c.r, R.cam.dLL / (L / 800), 1e-12); assert.equal(c.pass, true);
+  // LLDL: RIDOT with a pedestrian load on the 2.01 ft sidewalks: L/1000 (RIDOT BDM 2.4.2.6), 0.656 in; ratio 0.290 / 0.656 = 0.442
+  const c = ck(R, 'LL deflection'); near(c.v, R.cam.dLL, 1e-12); near(c.lim, L / 1000, 1e-9); near(c.r, R.cam.dLL / (L / 1000), 1e-12); near(c.r, 0.442, 5e-4); assert.equal(c.pass, true);
   // the exterior line: the same g_Δ (all girders deflect equally), its own E_c I_c
   const E = cell(hatchery(), 1).R; near(E.lldef.g, 0.40, 1e-12); near(E.cam.dLL, 0.40 * E.lldef.per, 1e-12);
 });
@@ -80,7 +81,10 @@ test('LLDEF 3: every tab design: Δ_LL = g_Δ max((a), (b)); every other value a
     assert.ok(q.a.d > 0 && q.b.d > 0, name);
     const strip = R => J(R.checks.filter(k => k.n !== 'LL deflection'));
     assert.deepEqual(strip(A), strip(B), name + ': other checks');
-    assert.deepEqual(J(Object.assign({}, A.cam, { dLL: 0 })), J(Object.assign({}, B.cam, { dLL: 0 })), name + ': cam');
+    // LLDL: the limit fields (llLim, llDen, llSrc) are the module's; without a limit entered and no RIDOT pedestrian load the same limit
+    const camX = c => J(Object.assign({}, c, { dLL: 0, llLim: 0, llDen: 0, llSrc: 0 }));
+    assert.deepEqual(camX(A.cam), camX(B.cam), name + ': cam');
+    if (!(i.opt.llDefDen > 0) && !(i.lldef && i.lldef.ped && A.lldef.lim.ownerName === 'RIDOT')) near(A.cam.llLim, B.cam.llLim, 1e-12, name + ': limit');
     assert.deepEqual(J(A.warns.filter(t => !/3\.5\.6\.1/.test(t))), J(B.warns.filter(t => !/3\.5\.6\.1/.test(t))), name + ': warnings');
   }
   assert.ok(n >= 10, 'tab designs computed: ' + n);
@@ -97,4 +101,48 @@ test('LLDEF 5: the worked steps cb.dLL.* = the engine values', () => {
   ['cb.dLL.g', 'cb.dLL.EI', 'cb.dLL.a', 'cb.dLL.b', 'cb.dLL', 'cb.llLim', 'cb.ll.r'].forEach(id => assert.ok(ids.includes(id) || S.steps.some(s => s.id === id), id));
   S.pairs.forEach(q => near(q.shown, q.engine, 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
   const d = S.steps.find(s => s.id === 'cb.dLL'); assert.match(d.sub, /0\.4000\(0\.7249\)/);
+});
+
+test('LLDL 1: the limit: RIDOT BDM 2.4.2.6 L/1000 with a pedestrian load, L/800 without; an entry governs when stricter; AASHTO L/800 or the entry', () => {
+  const L = 54.667 * 12, d = 0.40 * 0.7249;
+  const run = (f, g) => { const P = hatchery(); f(P); const { i, R } = cell(norm(P), g || 2); return { i, R, c: ck(R, 'LL deflection'), lim: R.lldef.lim }; };
+  const cases = [
+    ['RIDOT, pedestrian load 93.3 psf on 2.01 ft sidewalks', P => {}, 1000, 'RIDOT', true],
+    ['RIDOT, no pedestrian load', P => { P.xs.dl.ped = 0; }, 800, 'RIDOT', false],
+    ['RIDOT, sidewalks 2.0 ft or narrower (no pedestrian load, 3.6.1.6)', P => { P.xs.dl.swL.w = 1.5; P.xs.dl.swR.w = 1.5; }, 800, 'RIDOT', false],
+    ['RIDOT + entered L/1200 (stricter: governs)', P => { P.base.opt.llDefDen = 1200; }, 1200, 'entered', true],
+    ['RIDOT + entered L/600 (RIDOT stricter)', P => { P.base.opt.llDefDen = 600; }, 1000, 'RIDOT', true],
+    ['AASHTO, nothing entered', P => { P.base.owner = 'AASHTO'; }, 800, 'aashto', true],
+    ['AASHTO + entered L/1000', P => { P.base.owner = 'AASHTO'; P.base.opt.llDefDen = 1000; }, 1000, 'entered', true],
+    ['AASHTO + entered L/600 (less strict than L/800 is allowed)', P => { P.base.owner = 'AASHTO'; P.base.opt.llDefDen = 600; }, 600, 'entered', true]];
+  cases.forEach(([nm, f, den, src, ped]) => {
+    const { R, c, lim } = run(f);
+    assert.equal(lim.den, den, nm); assert.equal(lim.src, src, nm); assert.equal(lim.ped, ped, nm);
+    near(R.cam.llLim, L / den, 1e-9, nm); near(c.lim, L / den, 1e-9, nm); near(c.r, R.cam.dLL / (L / den), 1e-12, nm); assert.equal(R.cam.llDen, den, nm);
+  });
+  near(run(P => {}).c.r, d / (L / 1000), 5e-4, 'hand: 0.290 / (656.0 / 1000) = 0.442');
+  // RIDOT: every girder line (the exterior too)
+  assert.equal(run(P => {}, 1).lim.den, 1000);
+});
+
+test('LLDL 2: MassDOT 3.5.6.1 as before (interior: L/1000 with sidewalks, L/800 without, and its warning); an entry stricter governs', () => {
+  const P = M.newProject(); P.base.owner = 'MassDOT'; const Pn = norm(P), c = W.PSBBridge.cells(Pn).find(z => z.g === 2), i = W.PSBDesign.cellInputs(Pn, c.k, c.g);
+  const L = Pn.spans.lengths[0] * 12;
+  const R0 = W.PSBHoldDown.compute(J(i)); assert.equal(R0.lldef.lim.src, 'MassDOT'); assert.equal(R0.cam.llDen, 800);
+  const x = J(i); x.opt.sidewalk = true; const R1 = W.PSBHoldDown.compute(x); assert.equal(R1.cam.llDen, 1000); assert.equal(R1.lldef.lim.src, 'MassDOT');
+  const y = J(i); y.opt.llDefDen = 1500; const R2 = W.PSBHoldDown.compute(y); assert.equal(R2.cam.llDen, 1500); assert.equal(R2.lldef.lim.src, 'entered');
+  near(ck(R2, 'LL deflection').lim, L / 1500, 1e-9);
+  assert.equal(R2.warns.some(t => /3\.5\.6\.1/.test(t)), false, 'no MassDOT L/1000 warning when the entered limit governs');
+});
+
+test('LLDL 3: the worked limit step and the input (saved data: base.opt.llDefDen optional, blank allowed)', () => {
+  const { i, R } = cell(hatchery(), 2), S = W.PSBWorkedEnd.camber(i, R), st = S.steps.find(s => s.id === 'cb.llLim');
+  assert.match(st.eq, /1000/); assert.match(st.ref, /RIDOT BDM 2\.4\.2\.6/); assert.match(st.note, /pedestrian load/);
+  S.pairs.forEach(q => near(q.shown, q.engine, 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
+  const P = hatchery(); assert.equal(P.base.opt.llDefDen, undefined);
+  const err = Q => W.PSBInputCheck.collect(Q).errors.filter(e => /llDefDen/.test(e.path || ''));
+  assert.deepEqual(J(err(P)), []);
+  const Q = J(P); Q.base.opt.llDefDen = 1000; assert.deepEqual(J(err(norm(Q))), []); assert.equal(norm(Q).base.opt.llDefDen, 1000);
+  const B = J(P); B.base.opt.llDefDen = ''; assert.deepEqual(J(err(B)), []);
+  const N = J(P); N.base.opt.llDefDen = 50; assert.ok(err(N).length, 'below 100: an input error');
 });
