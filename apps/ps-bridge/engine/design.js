@@ -196,6 +196,9 @@
     const sw = window.PSBRidotSW ? window.PSBRidotSW.forInputs(P, d.g, o) : null; if (sw) { o.ridotSW = sw; window.PSBRidotSW.apply(o); }
     // NL1 with RSW (2026-12-02): the two cases define the roadways: inputs.nl1 = { rsw } when either case gives one lane (each engine call
     // then reads its own loads.NL, engine/rigid.js oneLaneOn); neither: no inputs.nl1. base: the plain-roadway value, for revert()
+    // LLDEF (§4, 2026-12-04, engine/lldef.js): the roadway, design lanes and girder count for the deflection factor g_Δ = m N_L / N_b
+    // (2.5.2.6.2); no bridge cross-section: nothing added (the engine's inputs as before; lldef.js then takes the entered N_L)
+    { const ld = window.PSBLLDef ? window.PSBLLDef.forInputs(P, d.g, o, deOf) : null; if (ld) o.lldef = ld; }
     if (sw && !sw.na) { const base = o.nl1 || null; if (sw.NL1 === 1 || sw.NL2 === 1 || base) o.nl1 = { rsw: true, NL: [sw.NL1, sw.NL2], w: [sw.w1, sw.w2], base }; else delete o.nl1; }
     return o;
   }

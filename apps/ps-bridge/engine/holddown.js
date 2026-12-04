@@ -96,6 +96,10 @@
   const compute10 = inp => { const R = compute9(inp); return window.PSBPierCrack ? window.PSBPierCrack.apply(inp, R) : R; };
   // PHIW (2026-12-04, engineer "add the phi_w check too"; §4): the 0.60 φ_w f′c Service I compression limit of a box beam's walls (AASHTO
   // LRFD 10th Ed. Table 5.9.2.3.2a-1, Art. 5.6.4.7; engine/phiw.js); φ_w = 1.0 (every other section, every standard box): the result as before
-  const compute = inp => { const R = compute10(inp); return window.PSBPhiW ? window.PSBPhiW.apply(inp, R) : R; };
+  const compute11 = inp => { const R = compute10(inp); return window.PSBPhiW ? window.PSBPhiW.apply(inp, R) : R; };
+  // LLDEF (2026-12-04, engineer "switch LL deflection to the AASHTO deflection factor"; §4): the live-load deflection with g_Δ = m N_L / N_b
+  // and the 3.6.1.3.2 load (truck with IM, or 25 % of it + lane), AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (engine/lldef.js), in place of the
+  // engine's M_LL DF_M equivalent uniform load
+  const compute = inp => { const R = compute11(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();
