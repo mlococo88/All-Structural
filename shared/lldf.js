@@ -130,7 +130,14 @@ function geometry(p){
 
 /* ---------- per-member engine ---------- */
 function memberType(p,j){ return (j===0||j===p.Nb-1)?"ext":"int"; }
+/* LLDF-SAVG (2026-12-03, engineer's decision): a caller may set p.spacingBasis="avg" to evaluate every
+   S-based approximate equation at the average spacing S_avg = sum(S_i)/(N_b-1) (AASHTO LRFD 10th Ed.
+   Art. C4.6.2.2.1 lets a representative spacing be used where spacing is not uniform). Absent the flag
+   (the steel app) each member keeps its own spacing as before. Geometry-based methods (lever rule,
+   rigid section, d_e, W_e, tributary widths) always use the actual beam positions. */
+function avgSpacing(p){ const n=p.spacings.length; return n?p.spacings.reduce((a,b)=>a+b,0)/n:0; }
 function memberSpacing(p,j){
+  if(p.spacingBasis==="avg") return avgSpacing(p);
   if(j===0) return p.spacings[0];
   if(j===p.Nb-1) return p.spacings[p.spacings.length-1];
   return (p.spacings[j-1]+p.spacings[j])/2;
@@ -521,7 +528,7 @@ const STEPS=(function(){
   }
   function member(q, geo, Kg, sk, j, w, opt) {
     const md = memberDF(q, geo, Kg, sk, j), type = md.type, S = md.S, label = ((opt && opt.prefix) || 'G') + (j + 1), e = md.emp, n3b = q.Nb === 3, tooWide = !!md.tooWide;
-    if (w) { w.add({ id: 'S', label: type === 'int' ? 'Girder spacing (average of the two adjacent bays)' : 'Girder spacing (the adjacent bay)', sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 }); emp(w, e, S, q.L, q.ts, Kg, q.kgSimple ? (q.kgSimpleType || true) : false); }
+    if (w) { w.add({ id: 'S', label: q.spacingBasis === 'avg' ? 'Girder spacing (average of all bays, S_avg)' : (type === 'int' ? 'Girder spacing (average of the two adjacent bays)' : 'Girder spacing (the adjacent bay)'), sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 }); emp(w, e, S, q.L, q.ts, Kg, q.kgSimple ? (q.kgSimpleType || true) : false); }
     if (type === 'int') {
       const lv = md.lvUsed || md.n3info, alt = lv ? { l1: withC(q, geo, j, lv.lv1), l2: withC(q, geo, j, lv.lv2), why: tooWide ? 'S > 16 ft: lever rule' : 'N_b = 3: moment lesser of equation and lever rule; shear by lever rule' } : null;
       let mom1 = e.mom1, mom2 = e.mom2, shr1 = e.shr1, shr2 = e.shr2;   // the factors before the skew factors (as memberDF forms them)
@@ -640,7 +647,7 @@ const STEPS=(function(){
     }
     if (q.type === 'bc') {
       const sp = md.sp, frac = `\\frac{${n3(S)}(${n2(d)})}{12.0(${n2(L)})^{2}}`;
-      w.add({ id: 'S', label: ext ? 'Beam spacing (the adjacent bay)' : 'Beam spacing (average of the two adjacent bays)', sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 });
+      w.add({ id: 'S', label: q.spacingBasis === 'avg' ? 'Beam spacing (average of all bays, S_avg)' : (ext ? 'Beam spacing (the adjacent bay)' : 'Beam spacing (average of the two adjacent bays)'), sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 });
       w.add({ id: 'mom1', label: 'Interior moment equation, one lane loaded', sym: 'g_{M,1}', eq: '\\left(\\frac{S}{3.0}\\right)^{0.35}\\left(\\frac{Sd}{12.0L^{2}}\\right)^{0.25}', sub: `\\left(\\frac{${n3(S)}}{3.0}\\right)^{0.35}\\left(${frac}\\right)^{0.25}`, value: sp.mom1, unit: '', d: 4, ref: T2b });
       w.add({ id: 'mom2', label: 'Interior moment equation, two or more lanes loaded', sym: 'g_{M,2}', eq: '\\left(\\frac{S}{6.3}\\right)^{0.6}\\left(\\frac{Sd}{12.0L^{2}}\\right)^{0.125}', sub: `\\left(\\frac{${n3(S)}}{6.3}\\right)^{0.6}\\left(${frac}\\right)^{0.125}`, value: sp.mom2, unit: '', d: 4, ref: T2b });
       w.add({ id: 'shr1', label: 'Interior shear equation, one lane loaded', sym: 'g_{V,1}', eq: '\\left(\\frac{S}{10}\\right)^{0.6}\\left(\\frac{d}{12.0L}\\right)^{0.1}', sub: `\\left(\\frac{${n3(S)}}{10}\\right)^{0.6}\\left(\\frac{${n2(d)}}{12.0(${n2(L)})}\\right)^{0.1}`, value: sp.shr1, unit: '', d: 4, ref: T3a });
@@ -665,7 +672,7 @@ const STEPS=(function(){
     }
     if (q.type === 'd') {
       const mc = md.mc, dl = `\\left(\\frac{${n2(d)}}{12.0(${n2(L)})}\\right)^{0.1}`;
-      w.add({ id: 'S', label: ext ? 'Web spacing (the adjacent cell)' : 'Web spacing (average of the two adjacent cells)', sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 });
+      w.add({ id: 'S', label: q.spacingBasis === 'avg' ? 'Web spacing (average of all cells, S_avg)' : (ext ? 'Web spacing (the adjacent cell)' : 'Web spacing (average of the two adjacent cells)'), sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 });
       w.add({ id: 'Nc', label: 'Number of cells (webs − 1), as used in the moment equations (not more than 8)', sym: 'N_{c}', eq: '\\min(N_{b} - 1, 8)', sub: `\\min(${q.Nb} - 1, 8)`, value: mc.NcEq, unit: '', d: 0, ref: T2b });
       w.add({ id: 'mom1', label: 'Interior moment equation, one lane loaded', sym: 'g_{M,1}', eq: '\\left(1.75 + \\frac{S}{3.6}\\right)\\left(\\frac{1}{L}\\right)^{0.35}\\left(\\frac{1}{N_{c}}\\right)^{0.45}', sub: `\\left(1.75 + \\frac{${n3(S)}}{3.6}\\right)\\left(\\frac{1}{${n2(L)}}\\right)^{0.35}\\left(\\frac{1}{${mc.NcEq}}\\right)^{0.45}`, value: mc.mom1, unit: '', d: 4, ref: T2b });
       w.add({ id: 'mom2', label: 'Interior moment equation, two or more lanes loaded', sym: 'g_{M,2}', eq: '\\left(\\frac{13}{N_{c}}\\right)^{0.3}\\left(\\frac{S}{5.8}\\right)\\left(\\frac{1}{L}\\right)^{0.25}', sub: `\\left(\\frac{13}{${mc.NcEq}}\\right)^{0.3}\\left(\\frac{${n3(S)}}{5.8}\\right)\\left(\\frac{1}{${n2(L)}}\\right)^{0.25}`, value: mc.mom2, unit: '', d: 4, ref: T2b });
@@ -698,6 +705,6 @@ const STEPS=(function(){
 })();
 
 window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
-  memberType,memberSpacing,girderU,skewFactors,boxDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
+  memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
   rigidMethod,memberDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();

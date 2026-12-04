@@ -89,7 +89,9 @@ function runAll(ctx, C) {
     try {
       const R = E.computeBridge(p); o.R = R;
       // LLWD (2026-12-01, I7): two warnings added on purpose (the skew shear correction's S and d ranges, Table 4.6.2.2.3c-1); left out on both sides
-      if (R.warnings) R.warnings = R.warnings.filter(w => !/of the skew shear correction for (spread boxes|adjacent boxes)/.test(w.msg));
+      // LLDF-SAVG (2026-12-03): the uneven-spacing flag (a bay more than 25 % from S_avg) added on purpose; left out on both sides. The
+      // S_avg basis itself is lldf.html's readInputs flag (p.spacingBasis), which these cases do not set, so every number is still compared.
+      if (R.warnings) R.warnings = R.warnings.filter(w => !/of the skew shear correction for (spread boxes|adjacent boxes)/.test(w.msg) && !/^Beam spacing varies by up to /.test(w.msg));
       o.lever = R.members.map(m => E.leverAll(p, R.geo, m.j)); o.multi = R.members.map(m => E.leverMulti(p, R.geo, m.j));
       o.rig = ['L', 'R'].map(s => E.rigidMethod(p, R.geo, s));
       o.steps = normTs(R.members.map(m => E.memberSteps(p, R.geo, R.Kg, R.skew, m)), p.ts);
