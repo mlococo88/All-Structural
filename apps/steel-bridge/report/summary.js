@@ -103,7 +103,7 @@
     const B = { P, g: gi, src: 'analysis', pl: null, plName: '', err: {}, girder: P.girders[gi] || P.girders[0], t: {}, custom: null };
     Object.values(parts || {}).forEach(p => { Object.assign(B.err, p.err || {}); if (p.custom) B.custom = p.custom; Object.keys(p).forEach(q => { if (!['k', 'err', 't', 'custom', 'src'].includes(q)) B[q] = p[q]; }); });
     out.err = { ...B.err };
-    let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov' }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
+    let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov', cells: true }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
     const gov = M ? M.gov : []; out.gov = gov;   // the Report's governing rows (the girder elevation figure, engine/tabgraphics-b.js summary)
     cols(P).forEach(c => {
       const m = modOf(c.id);

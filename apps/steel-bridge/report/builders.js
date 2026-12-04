@@ -5,6 +5,10 @@
 
    model(bundle, opt) -> report model; opt = { detail: 'gov' (the governing location of each check group, default) | 'all' (every
    station, worked steps opened on demand), include: { key: false } to leave a section out (default all) }.
+   SPD (2026-12-04, speed only): opt.cells = true, the model report/summary.js cells() builds for the Summary's cells, which read only its
+     governing rows (model.gov) and the warning notes of its sections: without the parts that write neither (the factored diagrams of the
+     Analysis section, the Basis of design and bill of materials sections, the summary figure, the "Girder checked" notes, the figure
+     numbers, the References), and summary(), exec() and basis() share one applicability(P) (apOf). Every other model is as before.
    RPX (2026-11-23; engineer 2026-11-23: the Report extras of the Prestressed Bridge app), display only:
      opt.figures = { <section key>: [{ caption, svg }] } (ui/report.js figures(): each output tab's own graphics, drawn by the tab's own code
        from the module results of the bundle; none in Node): a last subsection "Graphics of the … tab" in that section;
@@ -271,7 +275,7 @@
       A.crack.length ? note(`Cracked zones: ${A.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} [[an.crack]].`) : null]));
     // SBFD (2026-11-19): the factored diagrams, the check modules' own demands at their locations (ui/factored.js; display only). The module
     // results of this report are taken where they are this project's analysis (not Custom); otherwise built here from the analysis
-    if (window.SBDFactoredUI) { const cu = B.custom || {}; let FD = null;
+    if (window.SBDFactoredUI && !X.cells) { const cu = B.custom || {}; let FD = null;   // SPD: not in the Summary's cells model (opt.cells; nothing of it reaches a cell)
       try { FD = window.SBDFactoredUI.compute(B.P, B.g, A, { flex: !cu.flex && B.flex && !B.flex.err ? B.flex : null, shear: !cu.shear && B.shear && !B.shear.err ? B.shear : null, cn: !cu.cn && B.cn && !B.cn.err ? B.cn : null }); } catch (e) { FD = null; }
       if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f, incl: k => IN(k, FD) }))); }
     const rr = (k, o) => o.R[k];
@@ -821,6 +825,16 @@
     try { const g = G.summary({ gov: X.gov }, B.P, { gi: B.g }); return { type: 'figure', svg: (window.SBDGraphics && window.SBDGraphics.tightSvg ? window.SBDGraphics.tightSvg : (DD, o) => D.toSVG(DD, o))(g.D, { i0: g.i0, i1: g.i1, bg: '#fff', title: g.title, width: '100%' }), caption: `Governing check of each group along ${gLn(B)} (the rows of the table below; ratio, or rating factor RF).` }; }
     catch (e) { return null; }
   }
+  /* apOf(P, X, must) (SPD, 2026-12-04, speed only): engine/analysis.js applicability(P), the same call as before (summary(), exec(), basis();
+     must: basis(), which called it without the check that it is loaded: an error, caught there, as before). In the Summary's cells model
+     (opt.cells, report/summary.js cells()) the three sections share one call per model (the same P; they only read it): X.ap. */
+  function apOf(P, X, must) {
+    const AN = window.SBDAnalysis;
+    if (!must && !(AN && AN.applicability)) return null;
+    if (!X || !X.cells) return AN.applicability(P);
+    if (!X.ap) X.ap = { v: AN.applicability(P) };
+    return X.ap.v;
+  }
   function summary(B, X, built) {
     const rows = X.gov.map(q => q.rf != null
       ? { cells: [q.mod, q.check, q.loc, { t: `RF ${isFinite(q.rf) ? f(q.rf, 2) : '—'}`, n: true, cls: !isFinite(q.rf) ? '' : q.rf < 1 - 1e-9 ? 'ng' : q.rf < 1.1 ? 'hi' : 'ok', key: q.key }, isFinite(q.rf) ? (q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : '—'] }
@@ -829,7 +843,7 @@
     const top = X.gov.filter(q => q.rf == null && isFinite(q.r)).reduce((a, q) => (!a || q.r > a.r ? q : a), null);
     // F6 (2026-11-19): span-to-depth guidance, informational only (engine/autodesign.js depthFlag; not a check, not in any ratio or status)
     // SA4 (2026-11-19): applicability of the line-girder analysis (engine/analysis.js applicability), near the front with its worked steps
-    let AP = null; try { AP = window.SBDAnalysis && window.SBDAnalysis.applicability ? window.SBDAnalysis.applicability(B.P) : null; } catch (e) { AP = null; }
+    let AP = null; try { AP = apOf(B.P, X); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(B.P) where loaded, else null)
     const apLv = { fail: 'FAIL: refined analysis required', warn: 'WARNING: line-girder results approximate; a 2D grid or 3D analysis is recommended', note: 'NOTE: skew effects a line-girder analysis cannot compute' };
     const apNote = AP && AP.level !== 'ok' ? note(`Applicability of the line-girder analysis (SA4): ${['fail', 'warn', 'note'].filter(k => AP.items.some(q => q.level === k)).map(k => `${apLv[k]} (${AP.items.filter(q => q.level === k).map(q => `${q.title}, ${q.val}${q.step ? ` [[${q.step}]]` : ''}`).join('; ')})`).join('. ')}. ${AP.level === 'fail' ? 'A FAIL counts in the Summary tab\'s verdict.' : 'Warnings and notes do not change the verdict.'}`, AP.level !== 'note') : null;
     const apSub = AP ? sub('ap', 'Applicability of the line-girder analysis (SA4; 4.6.2.2, C6.10.1)', [tbl(['Item', 'This bridge', 'Result', 'Status'], AP.items.map(q => [q.title, q.val, q.msg, { fail: 'FAIL', warn: 'WARNING', note: 'NOTE', ok: 'OK' }[q.level]])), steps('', AP.steps)]) : null;
@@ -852,7 +866,7 @@
       note(`Each ratio links to the step that works it. Ratio = demand / capacity (OK ≤ 1.0); rating factors RF (OK ≥ 1.0). Demands: ${B.src === 'file' ? `the hand-off file ${B.plName || ''} for flexure, shear, fatigue, constructibility and rating; this project for the rest` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)}; this project's analysis for the rest` : "this project's analysis"}. ${ED}.`),
       top ? note(`Largest ratio: ${f(top.r, 3)} (${top.mod}, ${top.check}, ${top.loc})${top.key ? ` [[${top.key}]]` : ''}.`) : null,
       note('Every girder at once, with the overall verdict and a link from each value to the tab that works it: the [[tab:sum|Summary tab]]. There a rating factor RF < 1.0 counts as FAIL, and a check with a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit) as REVIEW, as does a live load deflection over the optional criterion of 2.5.2.6.2 where no owner rule mandates a limit.'),   // Summary tab (2026-11-09)
-      summaryFig(B, X),
+      X.cells ? null : summaryFig(B, X),   // SPD: not in the Summary's cells model (a figure; it only reads X.gov)
       tbl(['Module', 'Check', 'Location', 'Ratio / RF', 'Status'], rows, { wide: true }),
       ...X.warn.map(w => note(w, true)),
       dfNote,
@@ -949,7 +963,7 @@
     }
     X.gov.forEach(q => { if (q.mod === 'Flexure') return; rows.push({ cat: q.grp || q.mod, check: q.check, loc: q.loc, r: q.r, rf: q.rf, key: q.key, status: q.status }); });
     const st = q => q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.status === 'review' ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';   // SBDLV: 'review' (an LL deflection over the optional criterion, no owner rule)
-    let AP = null; try { AP = window.SBDAnalysis && window.SBDAnalysis.applicability ? window.SBDAnalysis.applicability(B.P) : null; } catch (e) { AP = null; }
+    let AP = null; try { AP = apOf(B.P, X); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(B.P) where loaded, else null)
     let DF = null; try { DF = window.SBDAutoDesign && window.SBDAutoDesign.depthFlag ? window.SBDAutoDesign.depthFlag(B.P, B.g) : null; } catch (e) { DF = null; }
     const nFail = rows.filter(q => st(q) === 'FAIL').length + (AP && AP.level === 'fail' ? 1 : 0), nRev = rows.filter(q => st(q) === 'REVIEW' || st(q) === 'Warning').length;
     const out = [];   // not in the verdict
@@ -979,7 +993,7 @@
     const wcE = m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, MR = window.SBDSections.modularRatio(m.concrete.fc, wcE, m.concrete.K1, m.concrete.nRule);
     const AS = window.SBDAnalysis ? window.SBDAnalysis.settings(P) : { im: 33, imf: 15 }, FA = window.SBDFatigue, FS = FA ? FA.settings(P.fatigue || window.SBDModel.defaultFatigue()) : null, fa = P.fatigue || {};
     const PHI = (window.SBDSplices && window.SBDSplices.PHI) || {}, sh = window.SBDShear ? window.SBDShear.PHIV : 1.0;
-    let AP = null; try { AP = window.SBDAnalysis.applicability(P); } catch (e) { AP = null; }
+    let AP = null; try { AP = apOf(P, X, true); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(P))
     const lv = { fail: 'FAIL (refined analysis required)', warn: 'WARNING (results approximate)', note: 'NOTE (skew effects listed)', ok: 'within the limits' };
     return { title: 'Basis of design', subs: [
       sub('spec', 'Specification and owner', [kv([['Design specification', ED], ['Shear connectors (studs)', '10th Ed. provisions only (Art. 6.10.10); a 9th Ed. design has different stud requirements, not shown (Fatigue & studs section)'], ['Load rating', 'AASHTO MBE 4th Ed. (2026)'], ['Owner profile', lf.o || 'AASHTO', 'own.eta'], ['Load modifier η (maximum / minimum Strength factors)', `${f(lf.eta, 3)} / ${f(lf.etaN, 3)}`, 'own.eta'], ['Design load multiplier m on LL+IM', f(lf.m, 2), 'own.m'], ['Haunch in section properties', lf.h0 ? '0 (owner rule)' : 'as entered']])]),
@@ -1162,13 +1176,13 @@
   const NEED = { loads: 'loads', an: 'an', defl: 'an', sec: 'sec', flex: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', frm: 'frm', spl: 'spl', wd: 'wd', dk: 'dk', rt: 'rating' };
   function model(B, opt) {
     opt = opt || {};
-    const inc = opt.include || null, on = k => !inc || inc[k] !== false, X = { detail: opt.detail === 'all' ? 'all' : 'gov', have: new Map(), gov: [], warn: [], on, anch: new Set(), made: new Set(), lines: opt.lines || null };   // lines: SBGL (2026-11-25), the type's lines (ui/report.js)   // made: SBRF-7, the sections written so far (a link only into one of them)   // on, anch: BOM2 (2026-11-23), the bill of materials links only into the subsections written in this report (BOM_ANCH)
+    const inc = opt.include || null, on = k => !inc || inc[k] !== false, X = { detail: opt.detail === 'all' ? 'all' : 'gov', cells: !!opt.cells, have: new Map(), gov: [], warn: [], on, anch: new Set(), made: new Set(), lines: opt.lines || null };   // lines: SBGL (2026-11-25), the type's lines (ui/report.js)   // made: SBRF-7, the sections written so far (a link only into one of them)   // on, anch: BOM2 (2026-11-23), the bill of materials links only into the subsections written in this report (BOM_ANCH)
     const P = B.P, p = P.project || {}, secs = [], built = [], dropped = [];
     const dataOf = { loads: B.loads, an: B.src === 'file' ? B.pl : B.an, defl: B.src === 'file' ? null : B.an, sec: B.sec, flex: B.flex, shear: B.shear, fat: B.fat, cn: B.cn, frm: B.frm, spl: B.spl, wd: B.wd, dk: B.dk, rt: B.rating };
     (B.dkOn ? SECTIONS_DK : SECTIONS).forEach(([k, label]) => {
       if (k === 'dk' && !B.dk) X.gov.push({ mod: 'Deck', grp: DK_GRP, check: 'Deck design: not calculated', loc: B.err.dk || 'input error', r: NaN, key: null });   // DK: an input error is REVIEW, not silence
       if (k === 'sum' || k === 'exec' || k === 'sign') return;   // built after the modules (exec, sum) or last (sign)
-      if (k === 'basis' || k === 'bom') { if (on(k)) { let s0; try { s0 = (k === 'basis' ? basis : bom)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
+      if (k === 'basis' || k === 'bom') { if (on(k) && !X.cells) {   /* SPD: not in the Summary's cells model (they write nothing a cell reads) */ let s0; try { s0 = (k === 'basis' ? basis : bom)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
       const want = on(k);
       if (k === 'proj') { if (want) { const s0 = proj(B, X), v3 = snapSub({ snap3d: opt.snap3d }); if (v3) s0.subs.push(v3); secs.push({ id: k, ...s0 }); X.made.add(k); } return; }   // RPX: + the 3D view captured
       if (k === 'defl' && !DEFL_ON()) return;
@@ -1213,9 +1227,9 @@
         : it.type === 'table' ? { ...it, rows: it.rows.map(r => (Array.isArray(r) ? r.map(cell) : { ...r, cells: r.cells.map(cell) })) }
         : it.type === 'kv' ? { ...it, rows: it.rows.map(r => (r[2] && !have.has(r[2]) ? [r[0], r[1], null] : r)) } : it); }); } });   // exec and basis (PR3)
     const girder = B.girder;
-    glNotes(B, X, secs);   // SBGN: "Girder checked: …" under each girder section's heading
-    numberFigs(secs);   // RPX: Figure n.m
-    return { refs: refsOf(secs, P), title: 'Steel Bridge Design', subtitle: `Calculation report: ${gLn(B)}${X.lines && X.lines.auto && X.lines.list.length > 1 ? ' (governing line)' : ''}${p.name ? ', ' + p.name : ''}`, code: `${ED}; MBE 4th Ed. (2026) (load rating). ${X.detail === 'all' ? 'Every station worked.' : 'Governing location of each check worked.'}`,
+    if (!X.cells) { glNotes(B, X, secs);   // SBGN: "Girder checked: …" under each girder section's heading
+      numberFigs(secs); }   // RPX: Figure n.m   // SPD: neither in the Summary's cells model (section notes and figure captions only)
+    return { refs: X.cells ? [] : refsOf(secs, P), title: 'Steel Bridge Design', subtitle: `Calculation report: ${gLn(B)}${X.lines && X.lines.auto && X.lines.list.length > 1 ? ' (governing line)' : ''}${p.name ? ', ' + p.name : ''}`, code: `${ED}; MBE 4th Ed. (2026) (load rating). ${X.detail === 'all' ? 'Every station worked.' : 'Governing location of each check worked.'}`,   // SPD: refs: none in the Summary's cells model
       info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Owner', window.SBDModel.clientName(P)]],
       head: { left: `${p.name || 'Steel Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\n${gLn(B)}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Steel Bridge Design, ${ED}` },
       sections: secs, gov: X.gov };
