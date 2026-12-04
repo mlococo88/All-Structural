@@ -1,6 +1,7 @@
 // SBELB (2026-12-04, engineer: on paper B the girder elevation of a one-span 54'-8 1/16" bridge was drawn about 1 1/2 in long, its
 // dimensions, bubbles and labels piled into one another): the elevation sheet (elevation, plate schedule, moment envelope, camber
-// tables and diagram; the text and tables are a fixed plotted size) was taller than paper B's 14.75 x 6.45 in drawing area at every
+// tables and diagram; the text and tables are a fixed plotted size) was taller than paper B's 14.75 x 6.45 in drawing area (7.75 in
+// tall since SBTB, 2026-12-04: the paper-B title block 1.3 in) at every
 // scale, so the sheet fell to the last scale of the list (1" = 100'-0", s.over) and the girder shrank to 54.67 x 12 / 1200 = 0.55 in.
 // Checks on paper B (engine/sheets.js, engine/drawings.js), with the check results and the stud zones as the Drawings tab builds them:
 // 1. that bridge (girder D 14 in, top flange 14 x 1, bottom flange 16 x 7/8): the girder elevation's first sheet fits (not s.over) at

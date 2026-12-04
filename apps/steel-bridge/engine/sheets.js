@@ -7,7 +7,7 @@
 
    Ported 2026-10-30 from GirderDetail ("Steel Bridge Design.html", the R12 sheet set of its DXF export), item SB2-DW5:
      sheets and title block      dxfSheet, dxfBuild (anchors `function dxfSheet(D, S, drawFn, ctx, ox) {`, `function dxfBuild(lay) {`):
-                                 paper D 34 x 22 in (or B 17 x 11), drawing area 31.75 x 17.45 in, the smallest plot scale of the list
+                                 paper D 34 x 22 in (or B 17 x 11), drawing area 31.75 x 17.45 in (B 14.75 x 7.75 in, SBTB), the smallest plot scale of the list
                                  (not below the sheet's minimum) at which the sheet fits; border, inner border, title block cells
                                  PROJECT, PROJECT NO., SHEET TITLE, SCALE, DESIGNED / CHECKED, SHEET n OF N, footer;
      cover and sheet index       dxfCover;   erection diagram, shipping pieces, work points   dxfErect;
@@ -37,6 +37,10 @@
   const fPct = v => (+v).toFixed(1).replace(/\.0$/, '');   // SBSIMP (2026-12-02, display only): a percentage to 0.1, "2.5", "3" (the detail allowance)
   const frac = v => X_().frac(v), dIn = v => X_().fmtIn(v), dFI = v => X_().fmtFtIn16(v), str = s => X_().str(s);   // DIM16 (2026-11-30): feet-inches to 1/16 in
   const PAPER = { D: [34, 22], B: [17, 11] };
+  /* SBTB (2026-12-04, engineer: on 11 x 17 "the title block is very big"): the title block's height (in) and the drawing area's height
+     (in, plotted) of a paper: D 2.6 in and 22 - 4.55 = 17.45 in as before; B 1.3 in (was 2.6 in, paper D's) and 11 - 3.25 = 7.75 in (was
+     6.45 in): the area's top 1.0 in below the paper edge and its bottom 0.45 in above the title block, as on D */
+  const TBH = p => p === 'B' ? 1.3 : 2.6, AREA_H = p => (PAPER[p] || PAPER.D)[1] - (p === 'B' ? 3.25 : 4.55);
   const GAM = 490 / 1728;   // steel, lb/in^3 (490 pcf; the analysis's 3.4028 lb/ft per in^2, SB2-A2)
   const nm = v => (v === '' || v == null ? NaN : +v);
   const ED = 'AASHTO LRFD 10TH ED.';
@@ -167,7 +171,7 @@
     D.text(l, 0, 0, 3 * h, str(pj.name || 'BRIDGE').toUpperCase()); D.text(l, 0, -4 * h, 1.6 * h, 'STEEL GIRDER SUPERSTRUCTURE');
     D.text(l, 0, -6.5 * h, h, `${G.spans.length} SPAN${G.spans.length > 1 ? 'S' : ''} (${G.spans.map(f2).join(' + ')} FT), ${G.nb} GIRDERS, SKEW ${G.skews.map(f2).join(' / ')} DEG.`);
     { const cl = window.SBDModel && window.SBDModel.clientName ? window.SBDModel.clientName(C.P) : ''; if (cl) D.text(l, 0, -8.3 * h, h, 'CLIENT / OWNER: ' + str(cl).toUpperCase()); }   // blank for AASHTO with no client name: the sheet is unchanged
-    const rowsI = C.list.map((s, i) => [String(i + 1), s]), AH = ((PAPER[C.o.paper] || PAPER.D)[1] - 4.55) * D.k;
+    const rowsI = C.list.map((s, i) => [String(i + 1), s]), AH = AREA_H(C.o.paper) * D.k;   // SBTB: paper B 7.75 in
     /* SBELB (2026-12-04): paper B, the sheet index in as many columns (up to 4) as it takes for the cover to fit the drawing area (the index
        and the list of drawings not in the set ran into the title block, the sheet at 1" = 100'-0"); paper D as before */
     for (let nc = 1; ; nc++) { const j0 = D.mark(); let t;
@@ -842,23 +846,30 @@
   /* one sheet: the smallest plot scale (not below S.kmin) at which the drawing fits the drawing area; the drawing placed top left in
      the sheet at x offset ox; border, inner border and title block at the plot scale */
   function sheet(D, S, ox, C) {
-    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55, i0 = D.mark(), SC = DW().SCALES; let k = null, b = null;
+    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(S.paper), i0 = D.mark(), SC = DW().SCALES; let k = null, b = null;
     for (const kk of SC) { if (kk < (S.kmin || 1) || (S.kAt && kk < S.kAt)) continue; D.E.length = i0; D.k = kk; D.h = (S.txt || DW().TXT) * kk; S.fn(D, S.c); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; if ((b[2] - b[0]) / kk <= aw && (b[3] - b[1]) / kk <= ah) { k = kk; break; } }
     const over = !k; if (!k) k = D.k;
     const W = pw * k, H = ph * k; D.move(i0, ox + 1.25 * k - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
     const pj = C.P.project || {}, cells = [[0.75, 'PROJECT', pj.name || ''], [9, 'PROJECT NO.', pj.number || ''], [13, 'SHEET TITLE', S.title], [24, 'SCALE', scaleName(k) + (S.half ? ' (HALF SIZE)' : '')], [28, 'DESIGNED / CHECKED', `${pj.designer || '-'} / ${pj.checker || '-'}`], [31, 'SHEET', `${S.n} OF ${S.of}`]];
     const tb = D.layer('TBLK', 7), bd = D.layer('BRDR', 7);
     if (!S.half) X_().sheetBorder(D, bd, ox, W, H, k); D.rect(bd, ox + 0.75 * k, 0.5 * k, ox + W - 0.5 * k, H - 0.5 * k);   // SBPS-1: outer border 0.25 in inside the paper edge; SBPS-4: none on the half-size print (the inner border frames it)
-    const ty = 0.5 * k, th = 2.6 * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
+    const ty = 0.5 * k, th = TBH(S.paper) * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
     /* SBELB (2026-12-04): paper B, the cells spread over the inner border's width (0.75 in to the paper width less 0.5 in; they were scaled
        from the left paper edge, the PROJECT cell's texts 0.2 in left of the inner border) and the footer in lines within the PROJECT cell (it ran
        across the PROJECT NO. cell's line); paper D as before */
     const sx = pw / 34, pB = S.paper === 'B', cX = cx => pB ? ox + (0.75 + (cx - 0.75) * (pw - 1.25) / 32.75) * k : ox + cx * k * sx;
-    cells.forEach(([cx, lb, val], i) => { const xx = cX(cx); if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
+    /* SBTB (2026-12-04): paper B, the title block 1.3 in tall (was 2.6 in, paper D's): labels 0.08 in high (were 0.1 in), values 0.12 in
+       (were 0.18 in) in up to two lines within their cell (wrapped where wider than the cell less 0.3 in; a value of more lines at 0.09 in),
+       the footer 0.07 in (was 0.08 in) in lines 0.11 in apart at the bottom of the PROJECT cell; same cells, same texts; paper D as before */
+    if (!pB) cells.forEach(([cx, lb, val], i) => { const xx = cX(cx); if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
+    else cells.forEach(([cx, lb, val], i) => { const xx = cX(cx), xn = i + 1 < cells.length ? cX(cells[i + 1][0]) : x1; if (i) D.line(tb, xx, ty, xx, ty + th);
+      D.text(tb, xx + 0.12 * k, ty + th - 0.2 * k, 0.08 * k, lb); const v = String(val).toUpperCase(), ww = xn - xx - 0.3 * k; let hv = 0.12, L = wrapLines(v, hv * k, ww);
+      if (L.length > 2) { hv = 0.09; L = wrapLines(v, hv * k, ww); }   // a value of three lines or more at 0.09 in
+      L.forEach((t, j) => D.text(tb, xx + 0.12 * k, ty + (L.length > 1 ? 0.84 : 0.7) * k - j * 1.6 * hv * k, hv * k, t)); });
     const foot = `GENERATED BY STEEL BRIDGE DESIGN ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
       + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : '');   // SBPS-3: half-size print (opt.half)
     if (!pB) D.text(tb, ox + 0.9 * k, ty + 0.25 * k, 0.08 * k, foot);
-    else { const L = wrapLines(foot, 0.08 * k, cX(cells[1][0]) - ox - 1.05 * k); L.forEach((t, i) => D.text(tb, ox + 0.9 * k, ty + 0.25 * k + (L.length - 1 - i) * 0.13 * k, 0.08 * k, t)); }
+    else { const L = wrapLines(foot, 0.07 * k, cX(cells[1][0]) - ox - 1.0 * k); L.forEach((t, i) => D.text(tb, ox + 0.87 * k, ty + 0.1 * k + (L.length - 1 - i) * 0.11 * k, 0.07 * k, t)); }   // SBTB: 0.07 in, 0.11 in apart
     return { n: S.n, title: S.title, id: S.id, k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper };
   }
 
@@ -875,7 +886,7 @@
     const add = (id, title, fn, c, kmin, grp, kOf) => list.push({ id, title, fn, c: { ...C, ...(c || {}) }, kmin, grp, kOf });   // SBTXT: grp (the sheets of a split drawing, for opt.only), kOf (at the scale of that sheet)
     const NOR = 'RESULTS NOT CALCULATED (DRAWINGS TAB: CALCULATE RESULTS)', anOk = pg => RS && RS.pg[pg] && RS.pg[pg].an;
     add('cover', 'COVER AND SHEET INDEX', cover, {}, 1);
-    const B = opt.paper === 'B', [pwB, phB] = PAPER.B, awB = pwB - 2.25, ahB = phB - 4.55;   // SBTXT: paper B, the plan and the section on numbered sheets (see blockPages)
+    const B = opt.paper === 'B', [pwB, phB] = PAPER.B, awB = pwB - 2.25, ahB = AREA_H('B');   // SBTB: 7.75 in   // SBTXT: paper B, the plan and the section on numbered sheets (see blockPages)
     const addSplit = (id, title, fn, kmin, pages) => { const n = pages.length + 1; add(id, `${title} (1 OF ${n})`, fn, { split: true }, kmin, id);
       pages.forEach((items, i) => add(`${id}${i + 2}`, `${title} (${i + 2} OF ${n})`, pageFn(items), {}, kmin, id, id)); };
     if (B) addSplit('plan', 'FRAMING PLAN', (D_, C_) => DW().plan(G, D_, { k: D_.k, RS, noTables: true }), 48, blockPages(planBlocks(G), awB, ahB));
@@ -903,7 +914,7 @@
     // tables beside the sections on paper D where they fit, else (and on paper B) each section on a sheet of its own and the tables on the sheets after them
     [...new Set(G.girders.map(g => g.pg))].forEach(pg => { const gt = P.girders[pg], title = `GIRDER SECTION AND LOADS, ${str(gt.label || gt.id).toUpperCase()}`, id = `gsec${pg}`;
       let V; try { V = gsecData(P, pg, RS); } catch (e) { skip(title, str(e.message).toUpperCase().slice(0, 80)); return; }
-      const bl = gsecBlocks(V), [pw, ph] = PAPER[B ? 'B' : 'D'], aw = pw - 2.25, ah = ph - 4.55;
+      const bl = gsecBlocks(V), [pw, ph] = PAPER[B ? 'B' : 'D'], aw = pw - 2.25, ah = AREA_H(B ? 'B' : 'D');
       if (!B && gsecColsW(bl, ah - 0.3) <= aw - 14) add(id, title, D_ => { const b = gsecViews(D_, V); gsecCols(D_, bl, b[2] + 6 * D_.h, b[3], (ah - 0.3) * D_.k); }, {}, 4);
       else { const pages = blockPages(bl, aw, ah), parts = [...V.secs.map(q => D_ => gsecViews(D_, { ...V, secs: [q] })), ...pages.map(pageFn)], n = parts.length;   // one section a sheet, then the tables
         parts.forEach((fn, i) => add(i ? `${id}${i + 1}` : id, `${title} (${i + 1} OF ${n})`, fn, {}, 4, id, i ? id : undefined)); } });
