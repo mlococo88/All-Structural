@@ -11,7 +11,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 - **Status:** switched over 2026-11-28 (`docs/ps-bridge-plan.md`): `apps/ps-bridge/` is the app, `Prestressed Bridge Design.html` and `psbeam.html` redirect to it. Done since the entry was written: the MassDOT Part II standard shapes in the library (NEBT, NEDBT, NEXT F / D, spread box B36 / B48, adjacent box beams, deck beams; `engine/sections.js`), auto design (#1802–#1809), per-row strand positions (4b), MBE 4th Ed. labels (MBE4L), drawings + DXF, 3D view, Summary with run all, every-girder superReactions and bearing hand-offs, handling (Mast) and deck (A13.4) tabs, the comparison document (`tests/psbridge-oldnew.mjs`; the engineer had no projects saved in the old app).
 - Standard shapes still not in the library: PCEF, and other owners' standard sheets (the library is MassDOT Part II only).
 - Not yet built: restraint moments in the MBE ratings (today left out, citing MBE Art. 6A.5.10); temperature-gradient and axial restraint; continuous-span LL deflection and fatigue (simple-span estimates today).
-- Later phases still to come (plan): prelim + Suggest, strain-compatibility flexure option, owner deck tables, rating vehicle library, combined report.
+- Later phases still to come (plan): prelim + Suggest, owner deck tables, rating vehicle library, combined report.
 
 ## Notes from other chats
 

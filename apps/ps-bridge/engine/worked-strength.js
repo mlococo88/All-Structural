@@ -40,6 +40,11 @@
       note: `= ${n(R.MuMid / 12, 1)} kip-ft. Moments in kip-in (Analysis tab); η, m: owner factors (1 for AASHTO).${hasR ? ' M_r: the positive restraint moment where it increases the effect (5.12.3.3.2).' : ''}${uOn ? ' (γ_UT − 1.25) M_UT brings the utility on the noncomposite section from the 1.25 of DC1 to γ_UT (§ld.ut.dMu, Loads & LLDF tab).' : ''}${pM ? PN : ''}` },
       pM ? eta * (1.25 * (rM.Mg + rM.Mdk + dM.M_DC2 * 12) + 1.5 * dM.M_DW * 12 + 1.75 * (mLL * (rM.Mll - pM) + pM) + (uOn ? uT.k * (uT.MUT * 12) : 0) + (hasR ? rM.mrp : 0)) : uOn ? eta * (1.25 * (rM.Mg + rM.Mdk + dM.M_DC2 * 12) + 1.5 * dM.M_DW * 12 + 1.75 * mLL * rM.Mll + uT.k * (uT.MUT * 12) + (hasR ? rM.mrp : 0)) : eta * (1.25 * (rM.Mg + rM.Mdk + dM.M_DC2 * 12) + 1.5 * dM.M_DW * 12 + 1.75 * mLL * rM.Mll + (hasR ? rM.mrp : 0)), 'MuMid');
     add({ id: 'b1', label: `Stress block factor (${hasTop ? 'deck' : 'girder'} concrete in compression)`, sym: '\\beta_{1}', eq: `0.85 - 0.05(f^{\\prime}_{c} - 4) \\text{, } 0.65 \\le \\beta_{1} \\le 0.85`, sub: `0.85 - 0.05(${n(fcd, 2)} - 4)`, value: f.b1, unit: '', d: 3, ref: A10 + '5.6.2.2' }, cl(0.85 - 0.05 * (fcd - 4), 0.65, 0.85), 'fMid.b1');
+    // SCF (2026-12-04, §4): with the strain-compatibility option (engine/strcomp.js) the midspan solution layer by layer; otherwise the
+    // approximate method's steps below, as before
+    const SC = window.PSBStrComp, scOn = !!(SC && R.flexMethod === 'strain' && f.sc);
+    if (scOn) SC.steps(add, R, { n, g, fpu });
+    else {
     add({ id: 'dp', label: 'Depth to the strand centroid at midspan', sym: 'd_{p}', eq: 'h_{c} - y_{ps}', sub: `${n(cp.hc, 2)} - ${n(aM.cgs, 3)}`, value: f.dp, unit: 'in', d: 2 }, cp.hc - aM.cgs, 'fMid.dp');
     const b = cp.beff, bw = G.isNext ? G.bw : G.btf, hf = hasTop ? (ts + (G.isNext ? 0 : +inp.th)) : (G.isNext ? G.next.ft : G.d[0]);
     if (f.devGov) add({ id: 'c', label: 'Neutral axis depth (strand not fully developed at the section: from the developed tension)', sym: 'c', value: f.c, unit: 'in', d: 2, ref: A10 + '5.9.4.3.2' }, undefined, 'fMid.c');
@@ -53,6 +58,7 @@
     if (f.rect) add({ id: 'Mn', label: 'Nominal flexural resistance', sym: 'M_{n}', eq: 'A_{ps}f_{ps}\\left(d_{p} - \\frac{a}{2}\\right)', sub: `${n(Aps, 3)}(${n(f.fps, 2)})\\left(${n(f.dp, 2)} - \\frac{${n(f.a, 3)}}{2}\\right)`, value: f.Mn, unit: 'kip-in', d: 0, ref: A10 + 'Eq. 5.6.3.2.2-1', note: `= ${n(f.Mn / 12, 1)} kip-ft.` }, Aps * f.fps * (f.dp - f.a / 2), 'fMid.Mn');
     else add({ id: 'Mn', label: 'Nominal flexural resistance (flanged)', sym: 'M_{n}', eq: 'A_{ps}f_{ps}\\left(d_{p} - \\frac{a}{2}\\right) + 0.85\\,f^{\\prime}_{c}(b - b_{w})h_{f}\\left(\\frac{a}{2} - \\frac{h_{f}}{2}\\right)', sub: `${n(Aps, 3)}(${n(f.fps, 2)})\\left(${n(f.dp, 2)} - \\frac{${n(f.a, 3)}}{2}\\right) + 0.85(${n(fcd, 2)})(${n(b - bw, 2)})(${n(hf, 2)})\\left(\\frac{${n(f.a, 3)}}{2} - \\frac{${n(hf, 2)}}{2}\\right)`, value: f.Mn, unit: 'kip-in', d: 0, ref: A10 + 'Eq. 5.6.3.2.2-1', note: `= ${n(f.Mn / 12, 1)} kip-ft.` },
       f.devGov ? undefined : Aps * f.fps * (f.dp - f.a / 2) + 0.85 * fcd * (b - bw) * hf * (f.a / 2 - hf / 2), 'fMid.Mn');
+    }
     const dt = cp.hc - ss.yLow;
     add({ id: 'et', label: 'Net tensile strain in the extreme strand layer', sym: '\\varepsilon_{t}', eq: '0.003\\left(\\frac{d_{t}}{c} - 1\\right)', sub: `0.003\\left(\\frac{${n(dt, 2)}}{${n(f.c, 3)}} - 1\\right)`, value: f.et, unit: '', d: 5, ref: A10 + 'C5.6.2.1', note: `d_t = h_c − y_low = ${n(cp.hc, 2)} − ${n(ss.yLow, 2)}.` }, 0.003 * (dt / f.c - 1), 'fMid.et');
     add({ id: 'phi', label: `Resistance factor (${f.et >= 0.005 ? 'tension-controlled' : f.et <= 0.002 ? 'compression-controlled' : 'transition'})`, sym: '\\phi', eq: '0.75 + 0.25\\,\\frac{\\varepsilon_{t} - 0.002}{0.003}\\text{, } 0.75 \\le \\phi \\le 1.0', sub: `0.75 + 0.25\\,\\frac{${n(f.et, 5)} - 0.002}{0.003}`, value: f.phi, unit: '', d: 3, ref: A10 + 'Eq. 5.5.4.2-2' }, cl(0.75 + 0.25 * (f.et - 0.002) / 0.003, 0.75, 1.0), 'fMid.phi');
@@ -159,7 +165,7 @@
     const sc = R.shear[kc], atC = k0 === kc;
     const rN = atC ? R.rv.rN : R.grid.reduce((b, r) => Math.abs(r.x - x) < Math.abs(b.x - x) ? r : b, R.grid[0]), MuU = atC ? R.rv.MuU : Math.max(rN.Mu, Math.abs(s.Vu - s.Vp) * s.dv);
     const Av = +inp.opt.stirAv, fy = +inp.opt.fy, Ep = +inp.str.Ep, fpu = +inp.str.fpu;
-    const f = window.flexure(inp, G, cp, ss, x, R.fpe), DI = 'Display intermediate: the engine\'s flexure() at the section (the engine keeps d_v only).';
+    const f = (window.PSBStrComp && window.PSBStrComp.on(inp) ? window.PSBStrComp.flexure : window.flexure)(inp, G, cp, ss, x, R.fpe), DI = 'Display intermediate: the engine\'s flexure() at the section (the engine keeps d_v only).';
     add({ id: 'x', label: 'Critical section: d_v from the inside face of the bearing', sym: 'x_{crit}', value: sc.x, unit: 'ft', d: 2, ref: A10 + '5.7.3.2', note: `Inside face of the bearing = L_pad/2 = ${n((+inp.opt.Lpad || 0) / 24, 3)} ft from ℄ bearing; found by iteration on d_v (the engine).` }, undefined, `shear.${kc}.x`);
     add({ id: 'xg', label: 'Station worked below: where V_u/φV_n governs', sym: 'x', value: x, unit: 'ft', d: 2, note: atC ? 'The critical section itself.' : 'The largest V_u/φV_n over the design stations from the critical section inward (the section-by-section table).' }, undefined, P + 'x');
     add({ id: 'dp', label: 'Strand depth and stress block at the section', sym: 'd_{p}', value: f.dp, unit: 'in', d: 2, note: `a = ${n(f.a, 3)} in. ` + DI });

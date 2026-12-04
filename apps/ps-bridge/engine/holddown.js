@@ -54,7 +54,10 @@
   // rigid-section and LL-O wrappers; it changes no NEXT, box or slab factor; SH-SP swaps computeAll, independent of it); no inputs.lever: coreSP
   // DE-1 (2026-12-01, §4): the same wrapper also limits an exterior type (k) d_e below −1.0 ft to −1.0 ft in e_M, e_V (Art. 4.6.2.2.2d)
   const engineLV = inp => (window.PSBLldfLever && inp && (inp.lever || (window.PSBLldfLever.wantsRun ? window.PSBLldfLever.wantsRun(inp) : window.PSBLldfLever.needDE(inp))) ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp));
-  const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));
+  // SCF (2026-12-04, §4): base.opt.flexStrain true: the engine runs with the strain-compatibility flexure() (engine/strcomp.js run swaps the
+  // global flexure, outermost on the engine run, so every flexure() call of each wrapper's run gets it); absent / false: engineLV itself
+  const engineSC = inp => (window.PSBStrComp && window.PSBStrComp.on(inp) ? window.PSBStrComp.run(inp, engineLV) : engineLV(inp));
+  const compute0 = inp => apply(inp, relT(inp, engineSC(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load
