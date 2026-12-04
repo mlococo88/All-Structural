@@ -16,7 +16,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (x, d) => window.SharedUnits.fmt(x, d);
-  const S = { key: '', RS: null, err: '' };
+  const S = { key: '', RS: null, err: '', views: {} };
   const ZOOM = [[1, 'Fit'], [2, '200 %'], [4, '400 %'], [8, '800 %']];
   /* the tab where each sheet's content is worked (CLAUDE.md §6: link to the derivation) */
   const SRC = { plan: ['cf', 'Cross-frames'], erect: ['an', 'Analysis (detail allowance)'], elev: ['an', 'Analysis (camber)'], sec: ['loads', 'Cross-section & loads'], spl: ['spl', 'Field splices'], diag: ['an', 'Analysis'],
@@ -51,6 +51,20 @@
     S.err = ''; S.RS = null; const k = keyOf(P);
     let G; try { G = window.SBDDrawings.model(P); if (G.errors.length) throw new Error(G.errors.join(' ')); } catch (e) { S.err = e.message; S.key = k; return Promise.resolve(null); }
     return window.SBDSheets.resultsAsync(P, G, onStep).then(RS => { S.RS = RS; S.key = k; return RS; }, e => { S.err = e.message; S.key = k; return null; });
+  }
+  /* restoreView(VW, sv): the viewer VW (SharedDxf.viewer, fitted) at the kept view sv = { L, c }: the same zoom level, then the same centre
+     in drawing units, clamped to the sheet (its extents may have changed). The viewer has no pan call, so the centre is moved by two zooms
+     about two points that cancel in scale: zoom f about client A, then 1/f about client B shifts the view by (f − 1)(A − B) k / f, k the
+     drawing units per pixel before the first zoom (shared/dxf.js zoom). Display only. */
+  function restoreView(VW, sv) {
+    const vb = () => VW.el.getAttribute('viewBox').split(/[\s,]+/).map(Number), f0 = vb(), L = Math.max(0.5, Math.min(64, +sv.L || 1));
+    VW.set(L);
+    const v = vb(), r = VW.el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0) || !sv.c) return;
+    const k = Math.max(v[2] / r.width, v[3] / r.height), cl = (q, a, w) => Math.max(a, Math.min(a + w, q));
+    const d = [cl(sv.c[0], f0[0], f0[2]) - (v[0] + v[2] / 2), cl(sv.c[1], f0[1], f0[3]) - (v[1] + v[3] / 2)];
+    if (Math.hypot(d[0] / k, d[1] / k) < 0.01) return;
+    const f = L >= 1 ? 0.5 : 2, m = f === 0.5 ? -1 : 2, Bx = r.left + r.width / 2, By = r.top + r.height / 2;   // A − B = m T / k
+    VW.zoom(f, Bx + m * d[0] / k, By + m * d[1] / k); VW.zoom(1 / f, Bx, By);
   }
   function render(host, ctx) {
     css(); const P = ctx.P, ui = ctx.ui; ui.dwg = ui.dwg || {};
@@ -96,8 +110,13 @@
     const zs = host.querySelector('#dwg_z'), sync = L => { const m = ZOOM.find(q => Math.abs(q[0] - L) < 0.005); let c = zs.querySelector('option[data-custom]');
       if (m) { zs.value = String(m[0]); if (c) c.hidden = true; return; }
       if (!c) { c = document.createElement('option'); c.dataset.custom = '1'; c.value = 'c'; zs.appendChild(c); } c.hidden = false; c.textContent = `${Math.round(L * 100)} %`; zs.value = 'c'; };
-    const VW = window.SharedDxf.viewer(host.querySelector('.dwg-box'), window.SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title }), { height: '72vh', level: z, onchange: sync });
+    /* KEEPV (2026-12-04, engineer's request): each sheet's zoom and pan (level and centre in drawing units) kept for the session, keyed by
+       paper and sheet id (S.views), and put back when the tab is redrawn (an input change, results calculated); display only */
+    const vk = paper + '|' + cur.id, sv = S.views[vk];
+    const VW = window.SharedDxf.viewer(host.querySelector('.dwg-box'), window.SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title }), { height: '72vh', level: sv ? 1 : z,
+      onchange: L => { sync(L); const v = VW.el.getAttribute('viewBox').split(/[\s,]+/).map(Number); S.views[vk] = { L, c: [v[0] + v[2] / 2, v[1] + v[3] / 2] }; } });
     S.viewer = VW;
+    if (sv) requestAnimationFrame(() => { if (VW.el.isConnected) restoreView(VW, sv); });
     const set = (k, v) => { ui.dwg[k] = v; ctx.saveUi && ctx.saveUi(); render(host, ctx); };
     host.querySelector('#dwg_paper').addEventListener('change', e => set('paper', e.target.value));
     host.querySelector('#dwg_sheet').addEventListener('change', e => set('sheet', e.target.value));
