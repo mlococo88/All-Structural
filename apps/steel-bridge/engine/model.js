@@ -494,10 +494,11 @@
   }
   /* newProject(): the project the page starts a NEW project with (engineer 2026-11-12, SB-2): defaultProject() with two girder types,
      Interior (the default girder, unchanged: id G1, its plates and b_eff 114 in) on the interior lines and Exterior (the same plates, b_eff
-     the tributary width of G1) on the two exterior lines. defaultProject() itself is unchanged (the engines' tests and baselines use it). */
+     the tributary width of G1) on the two exterior lines; the deck rebar counted in the positive M_p (RIPM, 2026-12-04). defaultProject() itself is unchanged (the engines' tests and baselines use it). */
   function newProject() {
     const p = defaultProject(), nb = p.xs.nb, g = p.girders[0];
-    p.materials.wsUncoated = 'auto';   // UWS (2026-12-02): a new project takes uncoated weathering steel from the owner and grade (wsOf)
+    p.materials.wsUncoated = 'auto';
+    p.deck.rebarInPositiveMp = true;   // RIPM (2026-12-04, engineer): a new project counts the deck rebar in the positive M_p (App. D6.1); saved projects keep their own setting   // UWS (2026-12-02): a new project takes uncoated weathering steel from the owner and grade (wsOf)
     g.label = 'Interior'; g.line = 1; g.lines = Array.from({ length: nb - 2 }, (_, i) => i + 1); g.beffOv = false;   // BEFF (2026-11-25): calculated on each line
     p.girders.push({ id: 'G2', label: 'Exterior', position: 'exterior', line: 0, lines: [0, nb - 1], beff: tribBeff(p.xs, 0), beffOv: false, segments: JSON.parse(JSON.stringify(g.segments)) });
     return p;
