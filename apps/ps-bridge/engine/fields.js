@@ -149,7 +149,9 @@
       F('base.loads.dfAuto', 'Distribution factors', '', 'AASHTO equations (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1; exterior 4.6.2.2.2d), or entered.', 'bool', { o: [['true', 'AASHTO equations (type k; box beams and deck slabs types f / g)'], ['false', 'Entered']], when: b => !!b.loads.llAuto }),
       F('base.loads.dfm', 'DF moment, entered', 'lanes', 'Live load distribution factor for moment (lanes per girder, multiple presence included).', 'num', { when: b => !!b.loads.llAuto && !b.loads.dfAuto }),
       F('base.loads.dfv', 'DF shear, entered', 'lanes', 'Live load distribution factor for shear.', 'num', { when: b => !!b.loads.llAuto && !b.loads.dfAuto }),
-      F('base.loads.fatM', 'Fatigue DF (single lane), entered', 'lanes', 'Single-lane fatigue distribution factor without multiple presence; 0 = from the design DF (÷ 1.2).', 'num', { v: 'nn' })],
+      F('base.loads.fatM', 'Fatigue DF (single lane), entered', 'lanes', 'Single-lane fatigue distribution factor without multiple presence; 0 = from the design DF (÷ 1.2).', 'num', { v: 'nn' }),
+      // LLDL (2026-12-04): blank (absent) = L/800 (2.5.2.6.2); an owner's limit governs when it is stricter (engine/lldef.js)
+      F('base.opt.llDefDen', 'Live-load deflection limit, L / …', '', 'The denominator of the live-load deflection limit (e.g. 1000 for L/1000). Blank = L/800 (AASHTO 2.5.2.6.2). An owner limit governs when stricter: RIDOT BDM 2.4.2.6 L/800, L/1000 with a pedestrian load; MassDOT 3.5.6.1 (interior girder) L/1000 with sidewalks.', 'opt', { min: 100 })],
       note: () => 'Skew and the exterior / interior position come from the bridge (Bridge layout and Cross-section tabs); d<sub>e</sub> and N<sub>L</sub>: <a href="#" data-goin="xsec">Cross-section tab</a>. The demands of a girder type can come from a custom table instead (Demands card above).' },
     // batch D1 (2026-11-15): the old app's factors on imported (MIDAS) live load (O:6232-6243, its loads.extDFpos / extDFneg / extDFv / extLLmpf):
     // shown while a girder type takes its demands from a MIDAS file or a custom table (engine/demands.js); blank = 1.0, as the old app

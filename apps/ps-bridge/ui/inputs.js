@@ -136,7 +136,9 @@
     // STAB (2026-12-04): the stress limit inputs (release compression factor, corrosion exposure) moved to the Stresses input tab; the owner's
     // defaults for them stay listed in the table above
     const stN = `<p class="note" id="ownStressNote">The stress limit inputs (release compression factor, corrosion exposure, bonded release steel, Service III γ<sub>LL</sub>) and every stress limit in force are on the <a href="#" data-goin="stress">Stresses input tab</a>; the owner's defaults for them are listed above.</p>`;
-    return own.replace(/<\/div><\/section>$/, stN + '</div></section>');
+    // LLDL (2026-12-04): RIDOT's live-load deflection limit is applied by engine/lldef.js (the frozen owner rules table above does not hold it)
+    const llN = o === 'RIDOT' ? `<p class="note" id="ownLLDefNote">RIDOT BDM 2.4.2.6, live-load deflection (a check, every girder line): L/800; L/1000 when the bridge carries a pedestrian load (a sidewalk wider than 2.0 ft with the pedestrian load entered, <a href="#" data-goin="xsec">Cross-section tab</a>). Applied in the LL deflection check (Camber &amp; deflection tab); a stricter limit can be entered on the <a href="#" data-goin="loads" data-psset="base.opt.llDefDen">Loads tab</a>.</p>` : '';
+    return own.replace(/<\/div><\/section>$/, stN + llN + '</div></section>');
   }
   /* STAB (2026-12-04): the Stresses input tab's one-line result: the limits in force of the design shown (the girder type in scope: its first
      line), read from the engine result R, and a link to the table and the worked steps on the Stresses output tab (STLO, engineer 2026-12-04:
