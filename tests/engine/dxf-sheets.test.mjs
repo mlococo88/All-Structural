@@ -15,6 +15,8 @@
 //    hashed as the baseline before (196 of 196); in each mode (color, hatch, both) every sheet's entities other than the fill / hatch (bg)
 //    entities are those of 'off', in order, and the bg entities and the only new layers are *-FILL / *-HATCH (every sheet's hash changes
 //    because the set's layer table gains those layers; fills on the sec, gsec, oh and cf sheets of these sets).
+//    SBELB (2026-12-04) re-recorded every sheet (RECORD_DXF=1): paper B only (drawings split over "(1 OF n)" sheets, the title block cells,
+//    the cover's index in columns; 161 B entries changed, 60 new); no paper-D entry changed (fixlog SBELB).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).
