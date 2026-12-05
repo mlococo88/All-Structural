@@ -40,7 +40,7 @@
        D.mark(), D.bbox(i0, i1), D.move(i0, dx, dy)
        D.toDXF(opt) -> the DXF text (opt.ltscale: $LTSCALE, default 1)
      SharedDxf.toSVG(D, opt) -> '<svg ...>' of entities opt.i0..opt.i1 (default all); opt: { width, pad, bg, cls, title, frame }
-                             (frame [x0, y0, x1, y1]: the viewBox is exactly that rectangle instead of the entities' extents plus pad)
+                             (frame [x0, y0, x1, y1]: the viewBox is exactly that rectangle instead of the entities' extents plus pad); a text's \U+XXXX escapes (str) are drawn as their characters
      SharedDxf.viewer(host, svg, opt) (browser) the SVG in host with pan and zoom by its viewBox: wheel about the cursor, drag, pinch,
                              double-click / double-tap to fit, on-canvas + / - / Fit; returns { level, set, zoom, fit }
      SharedDxf.viewer(host, svg, opt) (browser) the SVG in host with pan and zoom by its viewBox: wheel about the cursor, drag, pinch,
@@ -259,7 +259,7 @@
     const pad = opt.pad != null ? opt.pad : 0.02 * Math.max(b[2] - b[0], b[3] - b[1]), F = opt.frame;
     const x0 = F ? F[0] : b[0] - pad, y1 = F ? F[3] : b[3] + pad, W = F ? F[2] - F[0] : b[2] - b[0] + 2 * pad, H = F ? F[3] - F[1] : b[3] - b[1] + 2 * pad;
     const X = x => +(x - x0).toFixed(3), Y = y => +(y1 - y).toFixed(3), sw = Math.max(W, H) / 1500;
-    const col = l => ACI[(D.L[l] || {}).color] || ACI[7], esc = s => String(s).replace(/%%d/g, '°').replace(/%%c/g, 'Ø').replace(/%%p/g, '±').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const col = l => ACI[(D.L[l] || {}).color] || ACI[7], esc = s => String(s).replace(/\\U\+([0-9A-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%d/g, '°').replace(/%%c/g, 'Ø').replace(/%%p/g, '±').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const dash = lt => { if (!lt || lt === 'CONTINUOUS') return ''; const p = D.lt[lt] || BASE_LT[lt.split('_')[0]] || []; return p.length ? ` stroke-dasharray="${p.map(v => +Math.max(Math.abs(v), sw).toFixed(3)).join(' ')}"` : ''; };
     const anc = j => j === 1 ? ' text-anchor="middle"' : j === 2 ? ' text-anchor="end"' : '';
     const txt = (e, c) => `<text x="${X(e.pts[0][0])}" y="${Y(e.pts[0][1])}" font-size="${+e.hh.toFixed(3)}" fill="${c}"${anc(e.j)}${e.rot ? ` transform="rotate(${+(-e.rot).toFixed(3)} ${X(e.pts[0][0])} ${Y(e.pts[0][1])})"` : ''}>${esc(e.s)}</text>`;
