@@ -102,6 +102,8 @@ function checkSet(P, name) {
   G.girders.forEach(g => { const A = RS.pg[g.pg].an; A.sup.forEach((_, k) => [A.st.DC1.R[k], A.st.DC2.R[k], A.st.DW.R[k], A.llR[k].max, A.llR[k].min].forEach(q => assert.ok(rt.includes(q.toFixed(2)), `${name}: reaction ${q.toFixed(2)}`))); });
   // summary rows = the Report tab's summary rows of each plate girder; transitions: one detail per distinct transition, every location listed
   const su = of(esOf('summ'), 'S-TABL', 'TEXT').filter(e => /^(OK|NG|WARNING|RF < 1)$/.test(e.get(1))); assert.equal(su.length, pgs.reduce((a, pg) => a + RS.pg[pg].gov.length, 0), `${name}: summary rows`);
+  // SBSLOC (2026-12-05): no TeX in the summary's cells (the field splice location came through the report's tt() as P${}_{FY}$)
+  assert.equal(of(esOf('summ'), 'S-TABL', 'TEXT').map(e => e.get(1)).filter(q => /\$|\{\}_/.test(q)).join(' | '), '', `${name}: TeX in the summary table`);
   if (sh('wt')) { const tx = of(esOf('wt'), 'S-ANNO-TEXT', 'TEXT').map(e => e.get(1)), n = tx.filter(q => /FLANGE TRANSITION \(\d+ LOCATIONS?\)/.test(q)).reduce((a, q) => a + +/\((\d+) LOC/.exec(q)[1], 0);
     assert.equal(n, pgs.reduce((a, pg) => a + (RS.pg[pg].wt ? RS.pg[pg].wt.R.tr.length : 0), 0), `${name}: transition locations`); }
   // quantities: flange-to-web welds 4 lines over every girder's length; studs per zone ⌊L/p + 1⌋ × n per row on each girder's own length
