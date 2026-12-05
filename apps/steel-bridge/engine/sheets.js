@@ -397,7 +397,7 @@
   /* the design summary's table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from summary; paper B, its rows over more sheets where they do not fit one) */
   function summTab(C) {
     const G = C.G, rows = [];
-    C.RS.pgs.forEach(pg => { const r = C.RS.pg[pg]; (r.gov || []).forEach(q => rows.push([linesOf(G, pg).join(', '), str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(q.loc || '').toUpperCase().slice(0, 40),
+    C.RS.pgs.forEach(pg => { const r = C.RS.pg[pg]; (r.gov || []).forEach(q => rows.push([linesOf(G, pg).join(', '), str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(plain(q.loc)).toUpperCase().slice(0, 40),
       q.rf != null ? `RF ${isFinite(q.rf) ? f2(q.rf) : '-'}` : isFinite(q.r) ? f2(q.r) : '-', q.rf != null ? (isFinite(q.rf) && q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : q.status === 'warn' ? 'WARNING' : isFinite(q.r) && q.r <= 1 + 1e-9 ? 'OK' : 'NG'])); });
     return { cols: ['GIRDERS', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, title: `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})` };
   }
