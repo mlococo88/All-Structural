@@ -105,9 +105,14 @@ table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-siz
     S.first = !S.pk; S.pk = pk; S.parts = []; S.list = []; S.ulist = []; S.U = null; S.secs = null; S.run++; S.busy = false; S.more = false; S.prog = ''; clearTimeout(S.timer);
     notify();
   }
-  function recell(P, gi) {
+  /* recell(P, gi, u): the summary of type gi. SPD (2026-12-04, speed only): with u (the unit whose module has just run) only that unit's
+     cells are made again; the other units of the type keep theirs (S.ulist), made from their own parts, which have not changed since (a
+     unit's parts change only in its own step, which recells it; a unit whose cells() threw has none and is made again next time, as
+     before). Before, every unit of the type was made again after each module of any one of them: the same cells from the same parts
+     (tests/engine/sb-speed.test.mjs: cells() twice is the same; tests/smoke/steel-bridge-speed.mjs: the Summary = a fresh computation). */
+  function recell(P, gi, u) {
     const L = S.list, lab = (P.girders[gi] || {}).label || `G${gi + 1}`, US = unitsOf(P).filter(U => U.gi === gi);
-    try { US.forEach(U => { S.ulist[U.u] = SM().cells(U.P, gi, S.parts[U.u] || {}); }); L[gi] = SM().merge(P, gi, US.map(U => ({ j: U.j, G: S.ulist[U.u] }))); }
+    try { US.forEach(U => { if (u == null || U.u === u || !S.ulist[U.u]) { delete S.ulist[U.u]; S.ulist[U.u] = SM().cells(U.P, gi, S.parts[U.u] || {}); } }); L[gi] = SM().merge(P, gi, US.map(U => ({ j: U.j, G: S.ulist[U.u] }))); }
     catch (e) { L[gi] = { gi, label: lab, cells: {}, warn: ['Summary error: ' + (e && e.message)], err: {} }; }
   }
   const lnTxt = (G, c) => G && G.lines && G.lines.length > 1 && c && c.ln != null ? ` on G${c.ln + 1}` : '';   // the governing line of a type checked on several lines
@@ -131,7 +136,7 @@ table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-siz
       requestAnimationFrame(() => setTimeout(() => {
         if (run !== S.run) return;
         try { (S.parts[u] = S.parts[u] || {})[m.k] = SM().run(UP, gi, m.k); } catch (e) { (S.parts[u] = S.parts[u] || {})[m.k] = { k: m.k, err: { [m.k]: 'Calculation error: ' + (e && e.message) } }; }
-        recell(P, gi);
+        recell(P, gi, u);   // SPD: that unit's cells only
         { const pf = S.pendFocus, q = pf && pf.gi === gi && S.list[gi].cells[pf.id]; if (q && q.st !== 'notrun') { S.pendFocus = null; focus(q); } }   // DASH: a chip of a module not run: its card once run
         setTimeout(() => step(k + 1), 0);
       }, 0));

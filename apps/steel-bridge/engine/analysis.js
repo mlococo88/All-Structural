@@ -140,10 +140,53 @@
     if (mlCache.off) return f(m, opt);
     let key;
     try { key = mlKey([m, opt], []); } catch (e) { if (e !== NOKEY) throw e; mlCache.plain++; return f(m, opt); }
-    if (mlc.has(key)) { const R = mlc.get(key); mlc.delete(key); mlc.set(key, R); mlCache.hits++; return mlView(R); }
+    if (mlc.has(key)) { const R = mlc.get(key); mlc.delete(key); mlc.set(key, R); mlCache.hits++; return mlKeyed(mlView(R), key); }
     const R = f(mlClone(m, new Map()), mlClone(opt, new Map()));
     mlCache.misses++; mlc.set(key, R);
     while (mlc.size > MLC_MAX) mlc.delete(mlc.keys().next().value);
+    return mlKeyed(mlView(R), key);
+  }
+  /* SPD (2026-12-04, speed only; every result unchanged): MLD(R, opt), what ML().deflection(R, opt) returns, memoised for a run R that MLA
+     returned (mlKeyed: the caller's copy → its MLA key, a WeakMap): key = that MLA key + mlKey(opt), i.e. the run's whole input and the
+     options. deflection() only reads R, and analyzeGirder hands it the copy MLA returned, unchanged (RHd: a new MLA result, or RH, which
+     pick and pedOf only read before). A miss runs ML().deflection(R, copy of opt) on the caller's R, as before; every caller gets its own
+     deep copy of the result. Any other R (not from MLA, the cache off) or an opt that cannot be keyed: a plain call. LRU of MLD_MAX entries
+     ({ secs, res } at the 1/20 points: small); cleared when SharedMovingLoad.deflection is another function. Counters in saCache.dHits / dMisses. */
+  const mlKeys = new WeakMap(), MLD_MAX = 16, mld = new Map();
+  let mldFn = null;
+  function mlKeyed(V, key) { if (V && typeof V === 'object') mlKeys.set(V, key); return V; }
+  function MLD(R, opt) {
+    const f = ML().deflection;
+    if (f !== mldFn) { mld.clear(); mldFn = f; }
+    const k0 = R && typeof R === 'object' ? mlKeys.get(R) : undefined;
+    if (k0 === undefined || mlCache.off || saCache.off) return f(R, opt);
+    let key;
+    try { key = k0 + '|' + mlKey(opt, []); } catch (e) { if (e !== NOKEY) throw e; return f(R, opt); }
+    if (mld.has(key)) { const D = mld.get(key); mld.delete(key); mld.set(key, D); saCache.dHits++; return mlView(D); }
+    const D = f(R, mlClone(opt, new Map()));
+    saCache.dMisses++; mld.set(key, D);
+    while (mld.size > MLD_MAX) mld.delete(mld.keys().next().value);
+    return mlView(D);
+  }
+
+  /* SPD (2026-12-04, speed only; every result unchanged): the same memo for SharedMovingLoad.staticAnalysis(spec) and .camber(stages, opt),
+     the dead-load statics of analyzeGirder (each load stage, the deck placement pours, the camber stages). MLS(name, args) returns what
+     ML()[name](...args) returns. Key, copies and pass-through exactly as MLA's above (mlKey of [name, args], the whole arguments; a deep copy
+     of the arguments to the call and of the result to each caller; an argument that cannot be keyed: a plain call). Its own LRU (SAC_MAX
+     entries, ~10–40 kB each: the stations' M, V, deflection, R), cleared when either function is another one (Auto design's wrapper,
+     engine/autodesign.js withLL, or a test's). saCache (SBDAnalysis.saCache, tests): off, hits, misses, plain, size, clear(), as mlCache. */
+  const SAC_MAX = 512, sac = new Map(), saCache = { off: false, hits: 0, misses: 0, plain: 0, dHits: 0, dMisses: 0, run: MLS, clear() { sac.clear(); mld.clear(); }, get size() { return sac.size; } };
+  let sacSA = null, sacCam = null;
+  function MLS(name, args) {
+    const M = ML(), f = M[name];
+    if (M.staticAnalysis !== sacSA || M.camber !== sacCam) { sac.clear(); sacSA = M.staticAnalysis; sacCam = M.camber; }
+    if (saCache.off) return f.apply(M, args);
+    let key;
+    try { key = mlKey([name, args], []); } catch (e) { if (e !== NOKEY) throw e; saCache.plain++; return f.apply(M, args); }
+    if (sac.has(key)) { const R = sac.get(key); sac.delete(key); sac.set(key, R); saCache.hits++; return mlView(R); }
+    const R = f.apply(M, mlClone(args, new Map()));
+    saCache.misses++; sac.set(key, R);
+    while (sac.size > SAC_MAX) sac.delete(sac.keys().next().value);
     return mlView(R);
   }
 
@@ -431,7 +474,7 @@
     const wetL = wetCorr.length ? { dist: [[0, Lt, LD.DC1wet], ...wetCorr.map(c => [c.x0, c.x1, c.w])] } : { w: LD.DC1wet };
     const wetIn = (a, b) => [[a, b, LD.DC1wet], ...wetCorr.map(c => [Math.max(a, c.x0), Math.min(b, c.x1), c.w]).filter(q => q[1] > q[0] + 1e-9)];
     const wetTot = LD.DC1wet * Lt + wetCorr.reduce((t, c) => t + c.w * (c.x1 - c.x0), 0);
-    const SA = (sb, loads, stations) => ML().staticAnalysis({ spans, E, sb, simple: !cont, loads, stations: stations || xs });
+    const SA = (sb, loads, stations) => MLS('staticAnalysis', [{ spans, E, sb, simple: !cont, loads, stations: stations || xs }]);   // SPD: memo (before: ML().staticAnalysis({ … }))
 
     // cracked zones (feStages): grid elements, continuous girders only
     const sbS = sbOf(segs, 'Is');
@@ -506,7 +549,7 @@
     const camberStages = [{ spans, E, sb: sbSD, simple: !cont, loads: { dist: distSteel, P: xfP } }, { spans, E, sb: sbSD, simple: !cont, loads: wetL },   // UWS: sb*D = the net stiffness when on, else sbS, sb3
       { spans, E, sb: sb3D, simple: !cont, loads: { w: LD.DC2 + LD.DW } }];
     if (LD.UT) camberStages.push({ spans, E, sb: sbSD, simple: !cont, loads: { w: LD.UT } });
-    const cam = ML().camber(camberStages, { stations: xs });
+    const cam = MLS('camber', [camberStages, { stations: xs }]);   // SPD: memo (before: ML().camber(camberStages, { stations: xs }))
     const camber = { x: cam.x, steel: cam.stages[0], wet: cam.stages[1], sd: cam.stages[2], ut: LD.UT ? cam.stages[3] : null, total: cam.total };
 
     const pick = (R, get) => {   // (hoisted from the live-load block, 2026-11-09, unchanged) envelope at the stations: M at the node, V just right of the node, V just left at the supports and the end; get(ei): { max, min } (default R.res)
@@ -632,7 +675,8 @@
       if (bEI && !bEI.same) RHd = MLA({ ...mH, axles: H.axles.map(a => [...a]), udl: { ...H.udl }, segs: segsOf(bEI.sb), scanM: null, scanV: false, negX: [] }, { vehicles: pre });
       // SBDL2 (2026-12-03, engineer: show both cases): byCase also keeps the two 3.6.1.3.2 cases apart (shared/moving-load.js, opt-in); the
       // governing value (res[].dn) is unchanged by it
-      const DL = ML().deflection(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true, byCase: true }), OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
+      const DL = MLD(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true, byCase: true }),   // SPD: memo (before: ML().deflection(RHd, { … }))
+        OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
       lld = spans.map((L, k) => { let best = null;
         DL.secs.forEach((s, si) => { if (s.k !== k) return; const v = -DL.res[si].dn; if (!best || v > best.raw) best = { x: s.x, raw: v, lab: DL.res[si].dnG ? DL.res[si].dnG.lab : '' }; });
         // SBDL2: each case's largest per-lane value in the span (its own x): T the truck with IM alone, L 25 % of it + the lane load
@@ -912,5 +956,5 @@
     return { level: lv, items, th, wg, Is, steps: w.steps };
   }
 
-  window.SBDAnalysis = { mlCache, skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
+  window.SBDAnalysis = { mlCache, saCache, skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
 })();
