@@ -103,6 +103,8 @@
   // LLDEF (2026-12-04, engineer "switch LL deflection to the AASHTO deflection factor"; §4): the live-load deflection with g_Δ = m N_L / N_b
   // and the 3.6.1.3.2 load (truck with IM, or 25 % of it + lane), AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (engine/lldef.js), in place of the
   // engine's M_LL DF_M equivalent uniform load
-  const compute = inp => { const R = compute11(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
+  // HCMP (2026-12-05): the handling compression checks, after φ_w (engine/handcomp.js)
+  const compute12 = inp => { const R = compute11(inp); return window.PSBHandComp ? window.PSBHandComp.apply(inp, R) : R; };
+  const compute = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

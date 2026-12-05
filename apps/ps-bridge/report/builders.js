@@ -586,7 +586,7 @@
         (R.ap.items || []).filter(q => LV[q.level]).forEach(q => out.push([`Line-girder applicability: ${plain(q.name)} (${who(z)})`, LV[q.level], plain(q.note || `${fx(q.value, q.d != null ? q.d : 2)} ${q.unit || ''}`), see(lds)]));
         (R.ap.extra || []).filter(q => LV[q.level]).forEach(q => out.push([`Line-girder applicability: ${plain(q.title)} (${who(z)})`, LV[q.level], plain(`${q.val != null ? q.val + ': ' : ''}${q.msg || ''}`), see(lds)])); }
       else if (R.df && R.df.fg && R.df.fg.out && R.df.fg.out.length) out.push([`Live-load distribution outside its range of applicability (${who(z)})`, 'NOTE', R.df.fg.out.map(o => plain(o.text)).join('; '), see({ gp: { tab: 'lds', name: 'Loads & LLDF' }, st: 'ld.dfm', k: z.k, g: z.g, label: z.label })]);
-      if (R.handling) out.push([`Hauling stresses (${who(z)})`, 'not checked', 'shown for comparison; impact during transport is not included', see({ gp: { tab: 'hand', name: 'Handling' }, st: 'hn.lift.r', k: z.k, g: z.g, label: z.label })]);
+      if (R.handling) out.push([`Hauling ${R.handling.comp ? 'tension ' : ''}stresses (${who(z)})`, 'not checked', `shown for comparison${R.handling.comp ? ' (the hauling compression is checked, HCMP)' : ''}; impact during transport is not included`, see({ gp: { tab: 'hand', name: 'Handling' }, st: 'hn.lift.r', k: z.k, g: z.g, label: z.label })]);
       (R.warns || []).forEach(w => out.push([`Design warning of the engine (${who(z)})`, 'Warning', plain(w), '—']));
     });
     const top = E.top, items = [

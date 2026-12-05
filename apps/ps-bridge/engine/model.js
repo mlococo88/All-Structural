@@ -33,6 +33,8 @@
                       base.opt.flexStrain: added 2026-12-04 (SCF), optional within version 1: true = the flexural resistance by strain
                       compatibility (engine/strcomp.js); absent or false = the approximate method, as before (no migration: absence keeps
                       the results). Not filled by baseInputs().
+                      base.handling.fcShip: added 2026-12-05 (HCMP), optional within version 1: the girder f′c at shipping (ksi) for the
+                      handling compression limit 0.60 φ_w f′c (engine/handcomp.js); absent or blank = the design f′c. Not filled.
      legacy:  { from, source, importedAt, inputs, bridge, external, summary }  added 2026-11-13 (PR 2f, plan §2.4), optional within version 1:
                       the import record of a design imported from the old app (engine/legacy.js): the old data exactly as read (the inputs object,
                       the old bridge model with every girder × span design, the MIDAS demands not used yet) and the import summary. Kept as it is;

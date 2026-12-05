@@ -173,6 +173,7 @@
     { tab: 'loads', id: 'hand', title: 'Handling (lifting and hauling)', ref: 'release stage; stability screening only (not PCI 2016 / Mast)', fields: [
       F('base.handling.on', 'Handling checks', '', 'Stresses at the lifting and hauling support points and a simplified lateral-stability screening (not the PCI / Mast method).', 'bool', { o: [['false', 'Off'], ['true', 'On']] }),
       F('base.handling.aLift', 'Lift point from the girder end', 'ft', 'Distance of the lifting loops from each end.', 'num', { v: 'nn', when: b => !!b.handling.on }),
+      F('base.handling.fcShip', 'Girder f′c at shipping', 'ksi', 'The concrete strength when the girder is shipped, for the 0.60 φ<sub>w</sub> f′c shipping and handling compression limit (AASHTO Table 5.9.2.3.2a-1). Blank = the design f′c (the girder taken to reach f′c before it ships). The stricter of this and the release limit c f′<sub>ci</sub> governs.', 'opt', { v: 'pos', when: b => !!b.handling.on }),
       F('base.handling.aHaul', 'Haul support (bunk) from the end', 'ft', 'Distance of the truck / trailer supports from each end.', 'num', { v: 'nn', when: b => !!b.handling.on }),
       F('base.handling.ei', 'Initial sweep e<sub>i</sub>', 'in', 'Lateral straightness tolerance of the girder centre of gravity.', 'num', { v: 'nn', when: b => !!b.handling.on }),
       F('base.handling.hr', 'Roll centre height (haul)', 'in', 'Height of the roll centre of the hauling rig above the road.', 'num', { v: 'nn', when: b => !!b.handling.on }),

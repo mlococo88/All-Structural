@@ -52,7 +52,7 @@
     stage('lift', 'Lifting', H.lift, 'release stage');
     stage('haul', 'Hauling', H.haul, 'release stage (as the engine)');
     const rc = +inp.opt.relCfac > 0 ? +inp.opt.relCfac : 0.65;
-    add({ id: 'limC', label: 'Compression limit (release)', sym: 'f_{c,lim}', eq: 'c\\,f^{\\prime}_{ci}', sub: `${n(rc, 2)}(${n(fci, 2)})`, value: H.limC, unit: 'ksi', d: 2, ref: A10 + '5.9.2.3.1a', note: 'c = the release compression factor (Stresses input tab; 0.65 when blank). Shown with the stresses; the engine reports no compression check for handling.' }, rc * fci, 'handling.limC');
+    add({ id: 'limC', label: 'Compression limit (release)', sym: 'f_{c,lim}', eq: 'c\\,f^{\\prime}_{ci}', sub: `${n(rc, 2)}(${n(fci, 2)})`, value: H.limC, unit: 'ksi', d: 2, ref: A10 + '5.9.2.3.1a', note: 'c = the release compression factor (Stresses input tab; 0.65 when blank). With the shipping and handling limit, the handling compression checks below (HCMP).' }, rc * fci, 'handling.limC');
     add({ id: 'limT', label: 'Tension limit (release, with bonded reinforcement)', sym: 'f_{t,lim}', eq: '0.24\\sqrt{f^{\\prime}_{ci}}', sub: `0.24\\sqrt{${n(fci, 2)}}`, value: H.limT, unit: 'ksi', d: 3, ref: A10 + 'Table 5.9.2.3.1b-1' }, 0.24 * Math.sqrt(fci), 'handling.limT');
     const lf = H.lift, kL = ckIx(R, 'Lifting stress'), wT = Math.min(lf.fMidTop, lf.fMidBot, lf.fSupTop, lf.fSupBot);
     add({ id: 'lift.r', label: 'Ratio, lifting stress (the largest tension of the four fibres)', sym: 'D/C', eq: '\\frac{-\\min(f)}{f_{t,lim}}', sub: `\\frac{${n(-wT, 3)}}{${n(H.limT, 3)}}`, value: R.checks[kL].r, unit: '', d: 3, ok: R.checks[kL].pass,
@@ -77,6 +77,18 @@
       note: 'θ_i = the road cross slope (Loads tab). No truck roll stiffness, no tilt equilibrium, no FS against failure or rollover.' }, yr / (H.zoH + H.ei + yr * (+Hi.theta_i)), 'handling.FScrHaul');
     const kFH = ckIx(R, 'Hauling FS (crack, screening)');
     add({ id: 'FSh.r', label: 'Ratio, hauling FS (1.0 required)', sym: 'D/C', eq: '\\frac{1.0}{FS_{cr,haul}}', sub: `\\frac{1.0}{${n(H.FScrHaul, 3)}}`, value: R.checks[kFH].r, unit: '', d: 3, ok: R.checks[kFH].pass }, H.FScrHaul > 0 ? 1 / H.FScrHaul : 9, `checks.${kFH}.r`);
+    // HCMP (2026-12-05): the handling compression checks (engine/handcomp.js): min(c f′ci, 0.60 φ_w f′c at shipping)
+    const HC = H.comp;
+    if (HC) {
+      const fcs = HC.fcShip;
+      add({ id: 'cmp.limS', label: 'Compression limit, shipping and handling', sym: 'f_{c,lim,sh}', eq: '0.60\\,\\phi_{w}\\,f^{\\prime}_{c,ship}', sub: `0.60(${n(HC.phiw, 3)})(${n(fcs, 2)})`, value: HC.limShip, unit: 'ksi', d: 3,
+        ref: A10 + 'Table 5.9.2.3.2a-1, Art. 5.9.2.3.2a', note: `f′c at shipping = ${n(fcs, 2)} ksi (${HC.entered ? 'entered, Loads tab, Handling' : 'blank: the design f′c, the girder taken to reach f′c before it ships'}); φ_w = ${n(HC.phiw, 3)}${R.phiw && R.phiw.applies ? ' (§st.lim.phiw)' : ' (an open or solid section, 5.6.4.7)'}.` }, 0.60 * HC.phiw * fcs, 'handling.comp.limShip');
+      add({ id: 'cmp.lim', label: 'Handling compression limit (the stricter)', sym: 'f_{c,lim,h}', eq: '\\min(c\\,f^{\\prime}_{ci},\\;0.60\\,\\phi_{w}\\,f^{\\prime}_{c,ship})', sub: `\\min(${n(HC.limRel, 3)},\\;${n(HC.limShip, 3)})`, value: HC.lim, unit: 'ksi', d: 3,
+        note: `${HC.gov === 'ship' ? 'The shipping and handling limit governs.' : 'The release limit governs (§hn.limC).'}` }, Math.min(HC.limRel, HC.limShip), 'handling.comp.lim');
+      ['lift', 'haul'].forEach(key => { const q = HC[key], nm = key === 'lift' ? 'Lifting' : 'Hauling', kc = ckIx(R, window.PSBHandComp.NAMES[key]);
+        add({ id: 'cmp.' + key, label: `Ratio, ${nm.toLowerCase()} compression (the largest compression of the four fibres)`, sym: 'D/C', eq: '\\frac{\\max(f)}{f_{c,lim,h}}', sub: `\\frac{${n(q.v, 3)}}{${n(HC.lim, 3)}}`, value: R.checks[kc].r, unit: '', d: 3, ok: R.checks[kc].pass,
+          note: q.v > 0 ? `The ${q.at} (§hn.${key}.${q.p}); + compression.` : 'No fibre in compression: 0.' }, q.v > 0 ? q.v / HC.lim : 0, `checks.${kc}.r`); });
+    }
     return K.done();
   }
 
