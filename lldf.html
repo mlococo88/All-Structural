@@ -583,8 +583,8 @@
           </div>
           <table><thead><tr><th style="width:120px">Bay</th><th>Spacing</th><th>Cumulative from Beam 1</th></tr></thead>
             <tbody id="spacingBody"></tbody></table>
-          <!-- LLDF-SAVG (2026-12-03, engineer): the S-based equations use S_avg; flag a bay that differs from S_avg by more than this (optional saved input; absent = 25). -->
-          <div class="frow" style="margin-top:6px"><label>Flag a bay that differs from S<sub>avg</sub> by more than</label><div class="fval"><input type="number" id="spVarLim" value="25" min="0" step="1" title="The LLDF equations use the average spacing S_avg for every girder (C4.6.2.2.1). A warning shows when any bay differs from S_avg by more than this percentage."/><span class="u">%</span></div></div>
+          <!-- LLDF-SAVG (2026-12-03) / LLDF-PG (2026-12-05, engineer): the S-based equations use each girder's own spacing; flag a bay that differs from the average spacing S_avg by more than this (optional saved input; absent = 25). -->
+          <div class="frow" style="margin-top:6px"><label>Flag a bay that differs from S<sub>avg</sub> by more than</label><div class="fval"><input type="number" id="spVarLim" value="25" min="0" step="1" title="Each girder uses its own spacing in the LLDF equations: an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay. A warning shows when any bay differs from the average spacing S_avg by more than this percentage."/><span class="u">%</span></div></div>
           <div id="spAvgNote" style="font-size:11.5px;color:var(--muted);margin-top:2px"></div>
         </div>
 
@@ -730,7 +730,7 @@
       <div class="llNLl">For preliminary design and educational use.</div>
       <ul class="llNLu">
         <li><b class="llNLk">Method:</b> distribution factors are computed by the approximate method of AASHTO LRFD Article 4.6.2.2.</li>
-        <li><b class="llNLk">Beam positions:</b> the empirical S-based equations use the average beam spacing; the rigid cross-section method uses the
+        <li><b class="llNLk">Beam positions:</b> the empirical S-based equations use each girder's own spacing (an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay); the rigid cross-section method uses the
           actual (variable) beam positions.</li>
         <li><b class="llNLk">Verification:</b> results must be verified against the governing edition of the AASHTO LRFD Bridge Design
           Specifications and confirmed by a licensed professional engineer of record.</li>
@@ -845,10 +845,10 @@ function bridgeWarnings(p,geo,Kg){
     /* LLNL: nl = [lead, items, act], the same text as msg split for display (renderNotes, Report 7.1); msg is unchanged. Not
        enumerable, so JSON (window.lldfLast, the lldf-hash harness) does not see it. */
     if(nl) Object.defineProperty(o,"nl",{value:nl}); w.push(o); };
-  { // LLDF-SAVG (2026-12-03, engineer): S_avg is used in the equations; flag only a large variation (default 25 % of S_avg)
+  { // LLDF-SAVG / LLDF-PG (engineer 2026-12-05): each girder's own spacing is used in the equations; flag a large variation from S_avg (default 25 %)
     const v=spacingVariation(p);
-    if(v&&v.over.length) warn(`Beam spacing varies by up to ${f1(v.maxPct)}% from the average S_avg = ${f2(v.Savg)} ft (bay${v.over.length>1?"s":""} ${v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft`).join(", ")}), more than the ${f0(v.lim)}% limit. The approximate equations use S_avg (C4.6.2.2.1); with spacing this uneven, confirm the factors by the lever rule or a refined analysis.`,undefined,
-      [`Spacing varies ${f1(v.maxPct)}% from S_avg = ${f2(v.Savg)} ft (limit ${f0(v.lim)}%)`,[["Bays:",v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft (${o.pct>=0?"+":""}${f1(o.pct)}%)`).join(", ")+"."],["Used:","S_avg in the equations (C4.6.2.2.1)."],["Action:","confirm by the lever rule or a refined analysis."]]]);
+    if(v&&v.over.length) warn(`Beam spacing varies by up to ${f1(v.maxPct)}% from the average S_avg = ${f2(v.Savg)} ft (bay${v.over.length>1?"s":""} ${v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft`).join(", ")}), more than the ${f0(v.lim)}% limit. The approximate equations use each girder's own spacing (an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay; 4.6.2.2.1); with spacing this uneven, confirm the factors by the lever rule or a refined analysis.`,undefined,
+      [`Spacing varies ${f1(v.maxPct)}% from S_avg = ${f2(v.Savg)} ft (limit ${f0(v.lim)}%)`,[["Bays:",v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft (${o.pct>=0?"+":""}${f1(o.pct)}%)`).join(", ")+"."],["Used:","each girder's own spacing in the equations (interior: average of its two adjacent bays; exterior: its adjacent bay)."],["Action:","confirm by the lever rule or a refined analysis."]]]);
   }
   if(BEAM_SLAB.has(p.type)){
     const chk=(key,val)=>{const r=RANGES[key]; if(val<r.min||val>r.max){const hi=r.max===Infinity?"∞":r.max;
@@ -1487,7 +1487,7 @@ function nFromFc(fcB,fcD,ct){
   const wc=f=>(ct||f<=5.0)?0.145:0.140+0.001*f, Ec=f=>120000*Math.pow(wc(f),2)*Math.pow(f,0.33);
   return Math.round(Ec(fcB)/Ec(fcD)*100)/100;
 }
-/* LLDF-SAVG: the flag limit in percent of S_avg (blank or invalid = 25, the engineer's value of 2026-12-03) */
+/* LLDF-SAVG: the flag limit in percent of the average spacing S_avg (blank or invalid = 25, the engineer's value of 2026-12-03, kept 2026-12-05) */
 function spVarLim(){ const e=$("spVarLim"); const v=e?parseFloat(e.value):NaN; return (isFinite(v)&&v>=0)?v:25; }
 function readInputs(){
   const des=designL(state.spans,state.region);
@@ -1501,7 +1501,7 @@ function readInputs(){
     I:+$("I").value,A:+$("A").value,eg:+$("eg").value,n:+$("n").value,
     boxB:+$("boxB").value,boxI:+$("boxI").value,boxJ:+$("boxJ").value,
     owner:($("owner")&&$("owner").value)||"AASHTO",
-    spacingBasis:"avg",spacingFlagPct:spVarLim(),   // LLDF-SAVG: S_avg in every S-based equation (SharedLLDF.memberSpacing)
+    spacingFlagPct:spVarLim(),   // LLDF-SAVG flag limit. LLDF-PG (engineer 2026-12-05): no spacingBasis, so each girder keeps its own spacing (SharedLLDF.memberSpacing)
     ...ridotLaneCase(e),
     ...kgFlags()};
 }
@@ -1711,12 +1711,12 @@ function renderDefl(p,R){
     +`Use it with the deflection live load of Art. 3.6.1.3.2 (the design truck alone, or 25% of the truck with the lane load), IM on the truck; IM is not part of g<sub>Δ</sub>. `
     +`No pedestrian load and no skew factor. The AASHTO rule for every owner. Shown only: not in g<sub>M</sub> / g<sub>V</sub> and not sent to the design apps.`;
 }
-/* LLDF-SAVG: under the beam layout, the spacing the equations use and the largest bay difference */
+/* LLDF-SAVG / LLDF-PG: under the beam layout, the spacing the equations use (per girder) and the largest bay difference from S_avg */
 function renderSpAvgNote(p,geo){
   const el=$("spAvgNote"); if(!el) return;
   const v=spacingVariation(p);
   if(!v){ el.textContent=""; return; }
-  el.innerHTML=`Equations use S<sub>avg</sub> = <b>${f2(v.Savg)} ft</b> for every girder (C4.6.2.2.1). Largest bay difference ${f1(v.maxPct)}%`+
+  el.innerHTML=`Equations use each girder's own spacing (interior: average of its two adjacent bays; exterior: its adjacent bay). Average S<sub>avg</sub> = <b>${f2(v.Savg)} ft</b>; largest bay difference ${f1(v.maxPct)}%`+
     (v.over.length?` — <span style="color:#b45309">over the ${f0(v.lim)}% limit</span>.`:` (limit ${f0(v.lim)}%).`);
 }
 function run(){
@@ -2224,7 +2224,7 @@ function xsRenderPop(){
     ${isFinite(m.fatM)?tr("Fatigue moment g<sub>M,fat</sub>",f3(m.fatM),"one lane ÷ 1.2"):""}
     ${isFinite(m.fatV)?tr("Fatigue shear g<sub>V,fat</sub>",f3(m.fatV),"one lane ÷ 1.2"):""}
     ${gD!=null?tr("Deflection g<sub>Δ</sub>",f3(gD),"2.5.2.6.2, all beams"):""}
-    ${isFinite(m.S)&&p.type!=="slab"&&!BOX.has(p.type)?tr("Spacing in the equations S",`${f2(m.S)} ft`,p.spacingBasis==="avg"?"S<sub>avg</sub>, C4.6.2.2.1":""):""}
+    ${isFinite(m.S)&&p.type!=="slab"&&!BOX.has(p.type)?tr("Spacing in the equations S",`${f2(m.S)} ft`,p.spacingBasis==="avg"?"S<sub>avg</sub>, C4.6.2.2.1":(m.type==="ext"?"the adjacent bay":"average of the two adjacent bays")):""}
     </table>`;
   if(row){
     const k=v=>(isFinite(v)?f3(v):"—");
