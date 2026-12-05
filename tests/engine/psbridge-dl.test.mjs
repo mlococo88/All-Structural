@@ -38,10 +38,12 @@ test('the same results as the steel app\'s SBDLoads.dead (3 methods, sidewalks, 
     Object.assign(P.xs.dl, { method, swL: { w: sw, t: 9 }, barR: { bw: 1.25, w: 0.42 }, fws: 30, extra: [{ name: 'Utility', cat: 'DW', x: 14, plf: 0.05 }, { name: 'Light pole', cat: 'DC2', x: 2, plf: 0.08 }] });
     const R = DL.distribute(P);
     const pos = [0]; bays.forEach(b => pos.push(pos[pos.length - 1] + b));
-    const R2 = S.SBDLoads.dead({ Nb: 5, OL: 3.5, ts: 8, fL: 1.5, fR: 1.25 }, { pos, Wdeck: 3.5 + bays.reduce((a, b) => a + b, 0) + 2.75 },
-      { method, ped: 0, swL: sw, swThkL: 9, swR: 0, swThkR: 8, medW: 0, medThk: 0, fws: 30, uwc: P.base.mat.wcdLoad, uwcA: null, hh: 0, sip: 0, bf: 0,
+    const pA = { Nb: 5, OL: 3.5, ts: 8, fL: 1.5, fR: 1.25 }, aA = { method, ped: 0, swL: sw, swThkL: 9, swR: 0, swThkR: 8, medW: 0, medThk: 0, fws: 30, uwc: P.base.mat.wcdLoad, uwcA: null, hh: 0, sip: 0, bf: 0,
         edges: [{ id: 'barL', desc: 'Left barrier', cat: 'DC2', side: 'L', x: 0.75, plf: 0.3 }, { id: 'barR', desc: 'Right barrier', cat: 'DC2', side: 'R', x: 0.625, plf: 0.42 }],
-        extra: [{ desc: 'Utility', cat: 'DW', x: 14, plf: 0.05, dist: 'auto' }, { desc: 'Light pole', cat: 'DC2', x: 2, plf: 0.08, dist: 'auto' }], ovl: [], ovr: null, bcls: null });
+        extra: [{ desc: 'Utility', cat: 'DW', x: 14, plf: 0.05, dist: 'auto' }, { desc: 'Light pole', cat: 'DC2', x: 2, plf: 0.08, dist: 'auto' }], ovl: [], ovr: null, bcls: null };
+    // MD353 (2026-12-05): MassDOT: the steel app's dead() then this app's by-class rule (DL.byClass; psbridge-md353.test.mjs works it by hand)
+    const R2s = S.SBDLoads.dead(pA, { pos, Wdeck: 3.5 + bays.reduce((a, b) => a + b, 0) + 2.75 }, aA), R2 = DL.byClass(R2s, pA, aA);
+    if (method !== 'massdot') assert.equal(R2, R2s, 'other methods: dead() itself');
     assert.equal(C(J(R.dc2)), C(J(R2.dc2)), `${method} ${bays} sw ${sw}: DC2`); assert.equal(C(J(R.dw)), C(J(R2.dw)), 'DW');
     assert.equal(C(J(R.steps)), C(J(R2.steps)), 'steps'); n++;
     // the engine inputs of each line take them

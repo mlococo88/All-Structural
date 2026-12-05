@@ -132,6 +132,39 @@
 
 /* ---- end of DEAD-VERBATIM ---- */
 
+  /* MD353 (2026-12-05, engineer 2026-12-03: "switch this app to the by-class rule, MassDOT bridges only"; §4): MassDOT Bridge Manual Part I
+     3.5.3.4 (superimposed DL) and 3.5.3.5 (pedestrian load) by beam class (Fig. 3.5.3-1, dead()'s own R.cls), as lldf.html's 'md353' (LLMD):
+     the pile-cap share (P/N_b + max(0, P e c_i / Σc²)) for the exterior safety-curb, 1st interior roadway, sidewalk and median beams; P/N_b
+     for the other interior beams, and for the exterior safety-curb beam under the pedestrian load. Applied to dead()'s result (dead() and
+     deadSteps() above stay the Steel Bridge app's, byte for byte): the method 'massdot' only, to the rows the method distributes (the
+     deck-edge, sidewalk, fence, median and pedestrian rows, and added rows left on "auto") of category DC2 or PL; a row set to "MassDOT
+     pile-cap" by hand, DW (equally, as before), DC1 and the utility rows keep their rule. A NEXT bridge (NX-O2): by the class of each stem
+     (each stem a stringer), before the stems are summed per beam. Other methods, or no row changed: R itself. */
+  const MD_ROWS = L => (L.cat === 'DC2' || L.cat === 'PL') && L.dist === 'pilecap' && (L.byMethod || !/^u\d+$/.test(L.id || ''));
+  function byClass(R, p, a) {
+    if (!R || R.method !== 'massdot') return R;
+    const N = R.N, rows = R.per.filter(MD_ROWS); if (!rows.length) return R;
+    const eqOf = (L, i) => R.cls[i] === 'interior' || (L.cat === 'PL' && R.cls[i] === 'ext-curb');
+    const dc2 = R.dc2.slice(), pl = R.pl.slice();
+    const per = R.per.map(L => {
+      if (!MD_ROWS(L)) return L;
+      const r = L.r.map((v, i) => (eqOf(L, i) ? L.plf / N : v)), arr = L.cat === 'PL' ? pl : dc2;
+      r.forEach((v, i) => { arr[i] += v - L.r[i]; });
+      return Object.assign({}, L, { r, md: { pile: L.r.slice(), eq: R.cls.map((_, i) => eqOf(L, i)) } });
+    });
+    const out = Object.assign({}, R, { dc2, pl, per, md353: true });
+    const steps = deadSteps(out, p, a), byId = {};
+    per.forEach(L => { if (L.md) byId[L.id] = L; });
+    out.steps = steps.map(st => {
+      const m = /^dl\.G(\d+)\.(.+)$/.exec(st.id), L = m && byId[m[2]]; if (!L) return st;
+      const i = +m[1] - 1, cn = CLS[R.cls[i]] || R.cls[i], sec = L.cat === 'PL' ? '3.5.3.5' : '3.5.3.4', lab = st.label.replace(/, MassDOT pile-cap\)$/, `, MassDOT ${sec} by beam class: ${cn.toLowerCase()})`);
+      if (!L.md.eq[i]) return Object.assign({}, st, { label: lab, ref: `MassDOT Bridge Manual Part I ${sec}, 3.5.3.6` });
+      return Object.assign({}, st, { label: lab, eq: '\\frac{P}{N_{b}}', sub: `\\frac{${n4(L.plf)}}{${N}}`, ref: `MassDOT Bridge Manual Part I ${sec}`,
+        note: `${cn}: an equal share (the pile cap would give ${n4(L.md.pile[i])} klf).` });
+    });
+    return out;
+  }
+
   /* EDGE (2026-11-14, PR 9 "cross-section loads matching the Steel Bridge app"; engineer's choice "Match Steel"): the steel app's deck-edge,
      cross-section-input and traffic-face functions, in a scope of their own (their constant names DIST / CLS / METHODS are the same as
      above). COPY, to move to shared/ later (CLAUDE.md §3): the lines between EDGE-VERBATIM and its end are lines 30-114 of
@@ -252,7 +285,7 @@
      (the owner-default rule of the old app's PBD.ownApply: an entered value is kept). Returns the change text or ''. */
   function onOwner(P, from, to) {
     const q = P && P.xs && P.xs.dl; if (!q || !q.method || q.method !== ownerMethod(from) || ownerMethod(to) === q.method) return '';
-    q.method = ownerMethod(to); return ` DC2 / DW distribution method → ${METHODS[q.method]} (the ${to} default).`;
+    q.method = ownerMethod(to); return ` DC2 / DW distribution method → ${METHOD_NAMES[q.method]} (the ${to} default).`;
   }
   /* defaults(P): the inputs of a NEW project (PR 3a-3; PS-21 for the method, the rest pending engineer review): distributed, the method of
      the project's owner (OWNER_METHOD), barriers of the old app's own barrier (deck.wBar 0.30 klf, deck.bBar 18 in = 1.5 ft
@@ -443,7 +476,7 @@
         fws: xi.fws !== null ? xi.fws : +q.fws || 0, uwc: wc, uwcA: xi.wcA, hh: 0, sip: 0, bf: 0,
         fenceL: xi.fenceL, fenceXL: xi.fenceXL, fenceR: xi.fenceR, fenceXR: xi.fenceXR, wsThk: xi.wsThk, wsGam: xi.wsGam,
         edges, extra: (q.extra || []).map((r, i) => ({ desc: r.name || `Added line load ${i + 1}`, cat: steelCat(r.cat), x: +r.x, plf: +r.plf, dist: r.dist || 'auto' })), ovl: xi.ovl, ovr: null, bcls: null }];
-    const R0 = dead(...args(0, sw('L'), sw('R')));   // the dead loads: the same call as before PL-A (ped 0)
+    const A0 = args(0, sw('L'), sw('R')), R0 = byClass(dead(...A0), A0[0], A0[2]);   // the dead loads: the same call as before PL-A (ped 0); MD353: MassDOT by beam class
     const R = nxc ? fold(R0, N, +x.ohL - nxc) : R0;   // NX-O2: the stems' shares summed per beam
     const out = Object.assign({}, R, { wc, ts, Wd, edge: Ed });
     // BARG: a barrier from its geometry: its step dl.load.bar<L|R> (dead()'s "line load as entered") becomes the shared file's worked steps
@@ -467,7 +500,7 @@
     // PL-A: the pedestrian live load, by a second call of the steel app's dead() with ped and only the sidewalks wider than 2.0 ft
     // (3.6.1.6); each line load's shares do not depend on the other loads, so only its pedestrian rows, shares and steps are taken
     const ped = +q.ped > 0 ? +q.ped : 0, pw = s => (sw(s) > PED_MIN + 1e-9 ? sw(s) : 0);
-    if (ped > 0) { const R2a = dead(...args(ped, pw('L'), pw('R'))), R2 = nxc ? fold(R2a, N, +x.ohL - nxc) : R2a, per = R2.per.filter(L => L.cat === 'PL');
+    if (ped > 0) { const A2 = args(ped, pw('L'), pw('R')), R2a = byClass(dead(...A2), A2[0], A2[2]), R2 = nxc ? fold(R2a, N, +x.ohL - nxc) : R2a, per = R2.per.filter(L => L.cat === 'PL');
       out.ped = { q: ped, per, pl: R2.pl.slice(), narrow: ['L', 'R'].filter(s => sw(s) > 0 && !pw(s)), none: !per.length, ...(nxc ? { plSt: R2.stems.pl.slice() } : {}),
         steps: R2.steps.filter(s => /^dl\.(load\.ped[LR]|G\d+\.(st[12]\.)?(ped[LR]|PL))$/.test(s.id)) }; }
     CACHE.key = key; CACHE.R = out; return out;
@@ -533,5 +566,7 @@
     }
     return Wl;
   }
-  window.PSBBridgeDL = { CATN, NX_C, nxStem, fold, pl, PED_MIN, MOUNT_H, mountH, mountable, edgeFace, llFace, CATS, XDIST, OWNER_METHOD, ownerMethod, onOwner, withSteps, METHODS, DIST, defaults, on, checks, distribute, line, stepsFor, deckWidth, dead };
+  // MD353 (2026-12-05): the method names shown (the copied METHODS above stay the steel app's): MassDOT now by beam class
+  const METHOD_NAMES = Object.assign({}, METHODS, { massdot: 'MassDOT 3.5.3 (superimposed DC and the pedestrian load by beam class: pile cap or equal; wearing surface equally)' });
+  window.PSBBridgeDL = { METHOD_NAMES, byClass, CATN, NX_C, nxStem, fold, pl, PED_MIN, MOUNT_H, mountH, mountable, edgeFace, llFace, CATS, XDIST, OWNER_METHOD, ownerMethod, onOwner, withSteps, METHODS, DIST, defaults, on, checks, distribute, line, stepsFor, deckWidth, dead };
 })();
