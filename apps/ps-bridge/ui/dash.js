@@ -50,7 +50,7 @@
     // from the names of every other group); no such check: no chip
     { id: 'uf', name: 'Future utility allowance absent', tab: 'lds', checks: [] },
     { id: 'camb', name: 'Camber & deflection', tab: 'camb', checks: [['LL deflection', 'cb.ll.r']] },
-    { id: 'hand', name: 'Handling', tab: 'hand', off: 'loads', checks: [['Lifting stress', 'hn.lift.r'], ['Lifting FS (crack, screening)', 'hn.FSl.r'], ['Hauling FS (crack, screening)', 'hn.FSh.r'], ['Lifting compression (handling)', 'hn.cmp.lift'], ['Hauling compression (handling)', 'hn.cmp.haul']] },
+    { id: 'hand', name: 'Handling', tab: 'hand', off: 'loads', checks: [['Lifting stress', 'hn.lift.r'], ['Lifting FS (crack, screening)', 'hn.FSl.r'], ['Hauling FS (crack, screening)', 'hn.FSh.r'], ['Lifting compression (handling)', 'hn.cmp.lift'], ['Hauling compression (handling)', 'hn.cmp.haul'], ['Hauling tension (handling)', 'hn.haul.r']] },
     { id: 'deck', name: 'Deck', tab: 'deck', off: 'dd', checks: [['Deck +M', 'dk.pos.r'], ['Deck −M', 'dk.neg.r'], ['Deck overhang', 'dk.oh.r']] },
     // the owner's limits (engine PBD-E checks): on the Owner rules input tab (input: the tab; each check's st = its row of the rules table):
     // the material limits and (2026-11-13) the RIDOT girder age at continuity

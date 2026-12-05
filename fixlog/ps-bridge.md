@@ -11803,3 +11803,16 @@ hashed, main vs branch).
 - **Effect on existing designs:** designs with Handling on get two new checks (they can FAIL and change the verdict and auto design); every other check unchanged (test HCMP 4 over the 19 tab designs with Handling off and on). Handling off: unchanged.
 - **How verified:** new `tests/engine/psbridge-handcomp.test.mjs` (HCMP 1–4: the case above by hand, the entered strength, φ_w = 0.85, Handling off and the tab designs); new smoke `tests/smoke/ps-bridge-handcomp.mjs`; `psbridge-model.test.mjs` script list (+ engine/handcomp.js); the full PS engine suite.
 - **Saved data (§5):** one new optional input `base.handling.fcShip`; absent = the design f′c; no migration.
+
+## 2026-12-05 — PR: claude/ps-haultens (HTEN) — hauling tension check, 0.24√f′ci as for lifting   [§4: a new check; no existing result changes]
+
+- **Requested:** pending/ps-bridge.md HCMP note (2026-12-05): the hauling tension was not checked. Engineer 2026-12-05: "Yes add it", the limit "Same as lifting".
+- **Governing provision:** AASHTO LRFD 10th Ed. Table 5.9.2.3.1b-1 (tension at release with bonded reinforcement, 0.24√f′ci), the engine's H.limT, as the engine's "Lifting stress" check.
+- **Before:** `pbd-compute.js` (frozen) pushes "Lifting stress" (r = −min(f_lift) / limT) but no hauling tension check; the Handling tab showed the hauling fibres "for comparison" and the report listed "Hauling stresses: not checked".
+- **After:** `engine/handcomp.js` `apply`: after the two HCMP compression checks, `{ n: 'Hauling tension (handling)', v: −min(f_haul) (0 without tension), lim: H.limT, r: min(f) < 0 ? −min(f) / H.limT : 0, loc, u: 'ksi', pass: r ≤ 1.0001 }`, the four hauling fibres f_sup,top, f_sup,bot, f_mid,top, f_mid,bot (P = A_ps f_pi); R.handling.haulT = { v, p, at, r, loc }; `NAMES.haulT`.
+  - Worked: `engine/worked-hdr.js` step hn.haul.r. UI: `ui/handling.js` the hauling card states the check and its ratio, the ratio in the check graphic; `ui/dash.js` group Handling; `report/builders.js` the "Hauling stresses: not checked" row is dropped when the check exists.
+- **Decision (stated in the hauling card and the worked step note):** the limit is the lifting limit 0.24√f′ci (engineer), with the engine's release-stage stresses (P = A_ps f_pi); impact during transport is not included (as before).
+- **Check case (the default project, PCI BT-72, L = 120 ft, f′ci 6.8 ksi, a_haul 6 ft):** 0.24√6.8 = **0.6258 ksi**; hauling fibres (engine): support top 0.216, bottom 3.908; midspan top **−0.2261**, bottom 4.365 ksi → r = 0.2261 / 0.6258 = **0.361** PASS. Before: not checked.
+- **Effect on existing designs:** designs with Handling on gain one check (it can FAIL); every other check unchanged (HCMP 4 over the 19 tab designs, now 3 added checks).
+- **How verified:** `tests/engine/psbridge-handcomp.test.mjs` HTEN 5 (the case above, the worked step, no tension → 0), HCMP 1–4 updated; smoke `tests/smoke/ps-bridge-handcomp.mjs` (+ the hauling tension ratio); the full PS engine suite.
+- **Saved data (§5):** none changed.

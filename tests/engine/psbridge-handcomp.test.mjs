@@ -6,6 +6,7 @@
 //   2. f′c at shipping entered low (4.0 ksi): 0.60 × 4.0 = 2.40 ksi governs; r by hand.
 //   3. a thin-walled box (φ_w = 0.85): 0.60 (0.85) f′c,ship.
 //   4. Handling off: no checks, R as before; every tab design: the other checks unchanged.
+//   5. HTEN (2026-12-05, "Same as lifting"): the hauling tension: −min of the four hauling fibres / 0.24√f′ci; worked hn.haul.r.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,20 +46,31 @@ test('HCMP 2: f′c at shipping 4.0 ksi entered: 0.60 × 4.0 = 2.40 ksi governs 
 
 test('HCMP 3: φ_w < 1 (R.phiw.phi = 0.85, as a thin-walled box): 0.60 (0.85) f′c,ship', () => {
   const { i, R } = run(proj(P => { P.base.handling.fcShip = 6.0; }));
-  const R2 = J(R); delete R2.handling.comp; R2.checks = R2.checks.filter(c => !/compression \(handling\)/.test(c.n)); R2.phiw = { phi: 0.85 };
+  const R2 = J(R); delete R2.handling.comp; R2.checks = R2.checks.filter(c => !/(compression|tension) \(handling\)/.test(c.n)); R2.phiw = { phi: 0.85 };
   HC.apply(i, R2); near(R2.handling.comp.limShip, 0.60 * 0.85 * 6.0, 1e-12); near(R2.handling.comp.lim, Math.min(R.handling.limC, 3.06), 1e-12);
 });
 
 test('HCMP 4: Handling off: no checks, no R.handling.comp; every tab design: the other checks as without the module', () => {
-  const { R } = run(norm(M.newProject())); assert.equal(R.handling, null); assert.ok(!R.checks.some(c => /compression \(handling\)/.test(c.n)));
+  const { R } = run(norm(M.newProject())); assert.equal(R.handling, null); assert.ok(!R.checks.some(c => /(compression|tension) \(handling\)/.test(c.n)));
   let n = 0;
   for (const [name, P0] of Object.entries(TAB_CASES(() => M.defaultProject()))) {
     for (const on of [false, true]) {
       const P = norm(P0); W.PSBBridge.fill(P); P.base.handling.on = on || !!P.base.handling.on; const P2 = J(P);
       const a = run(P).R, b = run(P2, W0).R;
-      assert.deepEqual(J(a.checks.filter(c => !/compression \(handling\)/.test(c.n))), J(b.checks), name); n++;
-      assert.equal(a.checks.length - b.checks.length, a.handling ? 2 : 0, name);
+      assert.deepEqual(J(a.checks.filter(c => !/(compression|tension) \(handling\)/.test(c.n))), J(b.checks), name); n++;
+      assert.equal(a.checks.length - b.checks.length, a.handling ? 3 : 0, name);
     }
   }
   assert.ok(n >= 19, String(n));
+});
+
+test('HTEN 5: the hauling tension: −min(f) / 0.24√f′ci, after the compression checks; worked; no tension: 0', () => {
+  const { i, R } = run(proj()), H = R.handling, S = H.haul, mn = Math.min(S.fSupTop, S.fSupBot, S.fMidTop, S.fMidBot), limT = 0.24 * Math.sqrt(+i.mat.fci);
+  near(H.limT, limT, 1e-12);
+  const k = R.checks.findIndex(c => c.n === HC.NAMES.haul), c = R.checks[k + 1];
+  assert.equal(c.n, HC.NAMES.haulT); near(c.v, -mn, 1e-12); near(c.r, mn < 0 ? -mn / limT : 0, 1e-12); assert.equal(c.lim, limT); assert.equal(c.pass, c.r <= 1.0001);
+  console.log(`  HTEN 5: f′ci ${i.mat.fci}: 0.24√f′ci = ${limT.toFixed(4)} ksi; hauling min ${mn.toFixed(4)} ksi → r ${c.r.toFixed(4)}`);
+  const st = W.PSBWorkedHDR.handling(i, R).steps.find(q => q.id === 'hn.haul.r'); assert.ok(st); near(st.value, c.r, 1e-12);
+  const R2 = J(R); delete R2.handling.comp; delete R2.handling.haulT; R2.checks = R2.checks.filter(q => !/(compression|tension) \(handling\)/.test(q.n));
+  Object.assign(R2.handling.haul, { fSupTop: 0.1, fSupBot: 0.2, fMidTop: 0.3, fMidBot: 0.4 }); HC.apply(i, R2); assert.equal(R2.checks.find(q => q.n === HC.NAMES.haulT).r, 0);
 });
