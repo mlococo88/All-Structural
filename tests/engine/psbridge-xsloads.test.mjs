@@ -82,9 +82,11 @@ test('every new item: the same DC2 / DW / steps as the steel app\'s SBDLoads (ed
       { method, ped: 0, swL: 0, swThkL: 8, swR: 6, swThkR: 12, medW: 2, medThk: 9, medJoint: 'yes', fws: xs.fws, uwc: 0.15, uwcA: xs.wcA, hh: 0, sip: 0, bf: 0,
         fenceL: xs.fenceL, fenceXL: xs.fenceXL, fenceR: xs.fenceR, fenceXR: xs.fenceXR, wsThk: xs.wsThk, wsGam: xs.wsGam, ovl: xs.ovl, ovr: null, bcls: null,
         edges: SL.edgeLoads(b, xs.wcA), extra: q.extra.map(r => ({ desc: r.name, cat: r.cat, x: r.x, plf: r.plf, dist: r.dist || 'auto' })) }];
-    // MD353 (2026-12-05): the steel app's dead(), then for MassDOT the by-class rule (DL.byClass returns R itself for the other methods)
-    const R2 = DL.byClass(SL.dead(...A2), A2[0], A2[2]);
-    assert.equal(C(J(R.dc2)), C(J(R2.dc2)), method + ' DC2'); assert.equal(C(J(R.dw)), C(J(R2.dw)), 'DW'); assert.equal(C(J(R.steps)), C(J(R2.steps)), 'steps');
+    // MD353 (2026-12-05) / SBMD (2026-12-05): the steel app's dead() takes MassDOT by beam class itself (rule 'md353'; DL.byClass leaves it as
+    // it is); the shares and every step's value are this app's; for MassDOT the step text differs (each app words its by-class steps): by id and value
+    const R2 = SL.dead(...A2), sv = R0 => method === 'massdot' ? R0.steps.map(s => [s.id, s.value]) : R0.steps;
+    assert.equal(DL.byClass(R2, A2[0], A2[2]), R2, method + ': nothing left for byClass');
+    assert.equal(C(J(R.dc2)), C(J(R2.dc2)), method + ' DC2'); assert.equal(C(J(R.dw)), C(J(R2.dw)), 'DW'); assert.equal(C(J(sv(R))), C(J(sv(R2))), 'steps');
     assert.ok(['curbL', 'railL', 'barR', 'swR', 'fenceR', 'med', 'ws', 'ovl0', 'ovl1', 'u0', 'u1', 'u2', 'u3'].every(id => R.per.some(L => L.id === id)), R.per.map(L => L.id).join());
     // the engine inputs: DC2 / DW of the line; w_NC + the line's share of the DC1 rows (the conduit, 'equal': 0.04 / 5)
     W.PSBBridge.cells(P).forEach(c => { const i = D.cellInputs(P, c.k, c.g); assert.equal(i.loads.wBar, R.dc2[c.g - 1]); assert.equal(i.loads.wDW, R.dw[c.g - 1]);

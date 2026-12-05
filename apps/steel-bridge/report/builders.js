@@ -185,6 +185,8 @@
       sub('d', `Dead loads per girder (klf), ${LD.METHODS[D.method] || D.method}`, [tbl(['Girder', 'Class', 'Deck', 'Haunch', 'SIP', 'DC1', 'DC2', 'DW'],
         gs.map(i => [`G${i + 1}`, LD.CLS[D.cls[i]] || D.cls[i], N(D.deck[i], 4), N(D.haunch[i], 4), N(D.sip[i], 4), { ...N(D.dc1[i], 4), key: `dl.G${i + 1}.DC1` }, { ...N(D.dc2[i], 4), key: `dl.G${i + 1}.DC2` }, { ...N(D.dw[i], 4), key: `dl.G${i + 1}.DW` }])),
         kv([[`Girder steel, ${R.girderLabel} (average)`, `${f(R.steel.avg, 4)} klf`, `dl.steel.${R.girderId}.avg`], ['Deck width', `${f(D.Wd, 2)} ft`], ['Live-load faces L / R', `${f(R.ll.L.r, 2)} / ${f(R.ll.R.r, 2)} ft`, 'xs.rL']]),
+        // SBMD (2026-12-05; CLAUDE.md §6): the MassDOT 3.5.3 rule by beam class
+        ...(D.method === 'massdot' ? [note(`${LD.MD353_NOTE} Each girder's share of each line load is worked in the steps below.`)] : []),
         // GD14 (engineer's decision 2026-12-03): "two adjacent beams", a load outside the exterior girder: the relief on the first interior girder ignored
         ...(() => { const tw = D.per.filter(q => q.dist === 'two' && (q.x < D.ub[0] - 1e-9 || q.x > D.ub[D.N - 1] + 1e-9)); return tw.length ? [note(`Two adjacent beams, a load outside the exterior girder (${tw.map(q => q.desc).join('; ')}; worked in the steps below): the exterior girder takes P(1 + a/S); the negative share (relief) −P·a/S that the lever rule gives the first interior girder is ignored, taken as 0 (engineer's decision 2026-12-03, conservative; AASHTO LRFD 10th Ed. Art. 4.6.2.2.1 lever rule).`)] : []; })(),
         // BARG (2026-11-24): a barrier entered by its geometry: its area, weight, width at the deck and load point (the centroid), each worked in the steps below

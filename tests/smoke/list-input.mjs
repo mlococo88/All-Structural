@@ -388,7 +388,16 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     // deck.longBars, so the two sides' new projects differ by design. Both sides open the same project saved before instead: the app's own
     // new project without those two fields (= BASE's new project, deck.rebar 6.6 / 3.2 in^2), stored and reopened; results and saved data
     // must then be identical (§5: a project saved before reads as before).
-    await p.evaluate(() => { const P = window.SBDModel.newProject(); delete P.deckDesign; if (P.deck) delete P.deck.longBars; localStorage.setItem('sbd2.project.current', JSON.stringify(P)); });
+    // RLI9 (SBMD, engineer's decision 2026-12-03, CLAUDE.md §4 in its fixlog): an app with the MassDOT by-class rule (SBDLoads.DIST.md353)
+    // distributes the MassDOT method's DC2 / PL rows that follow the method by beam class; on such an app (B only) every one of those rows is
+    // set to "MassDOT pile-cap" by hand (an override of a cross-section row; an added row's rule), which is the rule of BASE, so the results
+    // stay comparable with BASE. The §4 change itself (the by-class shares, the lldf I4 check case) is checked in
+    // tests/engine/sb-massdot-class.test.mjs. The stored override entries this adds are left out of the saved-data comparison (read below).
+    await p.evaluate(() => { const P = window.SBDModel.newProject(); delete P.deckDesign; if (P.deck) delete P.deck.longBars;
+      const LD = window.SBDLoads; if (LD && LD.DIST && LD.DIST.md353) { const { b, p: q } = LD.fromModel(P, { girder: 0 }), R = LD.compute(b, q);
+        (R.dead ? R.dead.per : []).filter(L => L.dist === 'md353').forEach(L => { const m = /^u(\d+)$/.exec(L.id);
+          if (m) P.xs.extra[+m[1]].dist = 'pilecap'; else { P.xs.overrides = P.xs.overrides || {}; P.xs.overrides[L.id] = { ...(P.xs.overrides[L.id] || {}), dist: 'pilecap' }; } }); }
+      localStorage.setItem('sbd2.project.current', JSON.stringify(P)); });
     await p.reload(); await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500); },
   typeOld: async (p, v) => {
     const put = async (itab, sel, val) => { if (itab) { await p.click(`#inTabs [data-itab="${itab}"]`); await p.waitForTimeout(400); }
@@ -428,16 +437,20 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     // UWS (#1815, engineer request 2026-12-02): materials.wsUncoated is the one saved field #1815 adds (a new project writes 'auto'; absent at
     // BASE). The smoke project's owner is AASHTO (no ws.sac rule), so the setting is off and every result is compared as before: not compared
     if (out.stored && out.stored.materials) delete out.stored.materials.wsUncoated;
+    // RLI9 (SBMD): the "MassDOT pile-cap" rules set on B in setup (an override entry { dist: 'pilecap' }, none at BASE): not compared
+    if (out.stored && out.stored.xs && out.stored.xs.overrides) Object.keys(out.stored.xs.overrides).forEach(id => { if (JSON.stringify(out.stored.xs.overrides[id]) === '{"dist":"pilecap"}') delete out.stored.xs.overrides[id]; });
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
+        k.querySelectorAll('#ld-md353-out, #ld-md353-note').forEach(x => x.remove());   // RLI9 (SBMD): the note of the MassDOT by-class rule (display; absent at BASE)
         k.querySelectorAll('li[id="st-sec.cr.Art"], li[id="st-sec.cr.Arb"]').forEach(x => x.remove());   // SBLB (#1799): the flagged "as saved (legacy)" steps of the deck reinforcement (display; absent at BASE)
         k.querySelectorAll('.kv > div').forEach(d => { if (d.querySelector('a[data-beffgo]')) d.remove(); });   // BEFF (#1731): the Section tab's "b_eff (G<j>) … § b_eff" row (display; absent at BASE)
         k.querySelectorAll('#beffWork').forEach(x => { const c = x.closest('section'); (c || x).remove(); });   // RLI8 (IOUT, 2026-12-04): the Section tab's card "Effective flange width", the worked b_eff moved there from the Girders & plates input tab (display; absent at BASE)
         // RHYB (2026-12-03, engineer decision, CLAUDE.md §4 in its PR): the R_h = 1.0 step of a homogeneous section now reads
         // "F_yw ≥ max(F_yt, F_yb)" (was "min"); display text only for this all-50 ksi project (R_h 1.0 on both sides): read as "min"
         return k.innerText.replace('Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)', 'Shears (V = sum of forces to the left, up +)')
+          .split('MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)').join('MassDOT 3.5.3 (pile-cap for superimposed DC; wearing surface equally)')   // RLI9 (SBMD): the method's new label (display text only)
           .replace(/\\max\(F_\{yt\}, F_\{yb\}\)/g, '\\min(F_{yt}, F_{yb})').replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt')
           // RIPN (2026-12-04): the positive-flexure "not counted" step names where the setting is (display text only)
           .split('Not counted: "Deck rebar in positive M_p" is set to Exclude for this project (Cross-section tab, Deck card, or Settings › Section properties). Leaving the bars out is conservative.')
