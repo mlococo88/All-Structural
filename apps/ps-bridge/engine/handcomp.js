@@ -10,12 +10,15 @@
      limit = min(c f′ci, 0.60 φ_w f′c,ship): the stricter governs; v = the largest compression of the four fibres (+ compression);
      r = v / limit (0 when no fibre is in compression).
    Checks "Lifting compression (handling)" and "Hauling compression (handling)", after "Hauling FS (crack, screening)"; R.handling.comp.
+   HTEN (2026-12-05, engineer: "Yes add it", the limit "Same as lifting"): the hauling tension, as the engine's "Lifting stress": the
+   largest tension of the four hauling fibres against H.limT = 0.24√f′ci (release, bonded reinforcement, Table 5.9.2.3.1b-1); check
+   "Hauling tension (handling)" after the two compression checks; R.handling.haulT = { v, p, at, r, loc }.
    Handling off (R.handling null): R as before.
      apply(inp, R) -> R; shipOf(inp) -> { fc, entered }; NAMES. Tests: tests/engine/psbridge-handcomp.test.mjs. */
 (function () {
   'use strict';
   const W = typeof window !== 'undefined' ? window : globalThis;
-  const NAMES = { lift: 'Lifting compression (handling)', haul: 'Hauling compression (handling)' };
+  const NAMES = { lift: 'Lifting compression (handling)', haul: 'Hauling compression (handling)', haulT: 'Hauling tension (handling)' };
   const FIB = [['fSupTop', 'top fibre at the support'], ['fSupBot', 'bottom fibre at the support'], ['fMidTop', 'top fibre at midspan'], ['fMidBot', 'bottom fibre at midspan']];
   function shipOf(inp) {
     const h = inp && inp.handling, e = h ? h.fcShip : null, v = e != null && e !== '' && isFinite(+e) && +e > 0 ? +e : null;
@@ -30,7 +33,10 @@
     const C = H.comp = { fcShip: sh.fc, entered: sh.entered, phiw, limRel, limShip, lim, gov, lift: stage('lift'), haul: stage('haul') };
     let k = R.checks.findIndex(c => c.n === 'Hauling FS (crack, screening)'); if (k < 0) k = R.checks.length - 1;
     const add = key => ({ n: NAMES[key], v: C[key].v, lim, r: C[key].r, loc: C[key].loc, u: 'ksi', pass: C[key].r <= 1.0001 });
-    R.checks.splice(k + 1, 0, add('lift'), add('haul'));
+    // HTEN: the hauling tension, as the engine's lifting tension check (pbd-compute.js "Lifting stress": r = −min(f) / limT, 0 without tension)
+    const S = H.haul, wt = FIB.reduce((b, f) => (S[f[0]] < b.v ? { v: S[f[0]], p: f[0], at: f[1] } : b), { v: Infinity }), tv = Math.max(-wt.v, 0);
+    const T = H.haulT = { v: tv, p: wt.p, at: wt.at, r: wt.v < 0 ? -wt.v / H.limT : 0, loc: /Sup/.test(wt.p) ? S.a : R.L / 2 };
+    R.checks.splice(k + 1, 0, add('lift'), add('haul'), { n: NAMES.haulT, v: T.v, lim: H.limT, r: T.r, loc: T.loc, u: 'ksi', pass: T.r <= 1.0001 });
     return R;
   }
   /* note(R): the rule as applied (Handling tab, Report) */

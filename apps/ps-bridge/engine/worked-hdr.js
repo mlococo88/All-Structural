@@ -89,6 +89,11 @@
         add({ id: 'cmp.' + key, label: `Ratio, ${nm.toLowerCase()} compression (the largest compression of the four fibres)`, sym: 'D/C', eq: '\\frac{\\max(f)}{f_{c,lim,h}}', sub: `\\frac{${n(q.v, 3)}}{${n(HC.lim, 3)}}`, value: R.checks[kc].r, unit: '', d: 3, ok: R.checks[kc].pass,
           note: q.v > 0 ? `The ${q.at} (§hn.${key}.${q.p}); + compression.` : 'No fibre in compression: 0.' }, q.v > 0 ? q.v / HC.lim : 0, `checks.${kc}.r`); });
     }
+    // HTEN (2026-12-05): the hauling tension against 0.24√f′ci, as the lifting tension (engine/handcomp.js)
+    const HT = H.haulT;
+    if (HT) { const kt = ckIx(R, window.PSBHandComp.NAMES.haulT);
+      add({ id: 'haul.r', label: 'Ratio, hauling tension (the largest tension of the four fibres)', sym: 'D/C', eq: '\\frac{-\\min(f)}{f_{t,lim}}', sub: `\\frac{${n(HT.v, 3)}}{${n(H.limT, 3)}}`, value: R.checks[kt].r, unit: '', d: 3, ok: R.checks[kt].pass,
+        ref: A10 + 'Table 5.9.2.3.1b-1', note: HT.v > 0 ? `The ${HT.at} (§hn.haul.${HT.p}); tension negative. The limit as for lifting (§hn.limT).` : 'No fibre in tension while hauling: 0.' }, HT.v > 0 ? HT.v / H.limT : 0, `checks.${kt}.r`); }
     return K.done();
   }
 
