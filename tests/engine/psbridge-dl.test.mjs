@@ -31,6 +31,22 @@ test('dead() / deadSteps(): the steel app\'s lines 116-217 at the pin, byte for 
   assert.equal(body, slice);
 });
 
+const stepsOf = (R, method) => method === 'massdot' ? R.steps.map(s => [s.id, s.value]) : R.steps;   // MD353 / SBMD: see below
+
+test('MD353 / SBMD: lldf.html I4 case: this app and the steel app give the same shares (G3 2 × 0.5/7 = 0.1429 klf; G1 0.3199, G2 0.2609)', () => {
+  // 7 girders at 9 ft, overhangs 3.5 ft, 0.5 klf barriers 1.5 ft wide (load at 0.75 ft) on each edge, method MassDOT
+  const P = M.newProject(); P.base.owner = 'MassDOT'; Object.assign(P.xs, { nb: 7, bays: [9, 9, 9, 9, 9, 9], ohL: 3.5, ohR: 3.5 });
+  P.xs.dl = { mode: 'distributed', method: 'massdot', barL: { bw: 1.5, w: 0.5 }, barR: { bw: 1.5, w: 0.5 }, swL: { w: 0, t: 0 }, swR: { w: 0, t: 0 }, fws: 0, extra: [] };
+  const R = DL.distribute(M.importJSON(M.exportJSON(P)).project);
+  const R2 = S.SBDLoads.dead({ Nb: 7, OL: 3.5, ts: 8, fL: 1.5, fR: 1.5 }, { pos: [0, 9, 18, 27, 36, 45, 54], Wdeck: 61 },
+    { method: 'massdot', ped: 0, swL: 0, swThkL: 8, swR: 0, swThkR: 8, medW: 0, medThk: 0, fws: 0, uwc: 0.15, uwcA: null, hh: 0, sip: 0, bf: 0, ovl: [], ovr: null, bcls: null, extra: [],
+      edges: [{ id: 'barL', desc: 'Left barrier', cat: 'DC2', side: 'L', x: 0.75, plf: 0.5 }, { id: 'barR', desc: 'Right barrier', cat: 'DC2', side: 'R', x: 0.75, plf: 0.5 }] });
+  assert.deepEqual(J(R.cls), J(R2.cls));
+  R.dc2.forEach((v, i) => assert.ok(Math.abs(v - R2.dc2[i]) <= 1e-12, `G${i + 1}: ${v} vs ${R2.dc2[i]}`));
+  [[0, 0.3199], [1, 0.2609], [2, 0.1429], [3, 0.1429], [4, 0.1429], [5, 0.2609], [6, 0.3199]].forEach(([i, v]) => assert.ok(Math.abs(R2.dc2[i] - v) <= 5e-5, `G${i + 1}`));
+  assert.ok(Math.abs(R2.dc2[2] - 2 * 0.5 / 7) <= 1e-12);
+});
+
 test('the same results as the steel app\'s SBDLoads.dead (3 methods, sidewalks, added loads, unequal bays)', () => {
   let n = 0;
   for (const method of ['massdot', 'aashto', 'ridot']) for (const bays of [[9, 9, 9, 9], [8, 10, 11, 7.5]]) for (const sw of [0, 6]) {
@@ -41,11 +57,17 @@ test('the same results as the steel app\'s SBDLoads.dead (3 methods, sidewalks, 
     const pA = { Nb: 5, OL: 3.5, ts: 8, fL: 1.5, fR: 1.25 }, aA = { method, ped: 0, swL: sw, swThkL: 9, swR: 0, swThkR: 8, medW: 0, medThk: 0, fws: 30, uwc: P.base.mat.wcdLoad, uwcA: null, hh: 0, sip: 0, bf: 0,
         edges: [{ id: 'barL', desc: 'Left barrier', cat: 'DC2', side: 'L', x: 0.75, plf: 0.3 }, { id: 'barR', desc: 'Right barrier', cat: 'DC2', side: 'R', x: 0.625, plf: 0.42 }],
         extra: [{ desc: 'Utility', cat: 'DW', x: 14, plf: 0.05, dist: 'auto' }, { desc: 'Light pole', cat: 'DC2', x: 2, plf: 0.08, dist: 'auto' }], ovl: [], ovr: null, bcls: null };
-    // MD353 (2026-12-05): MassDOT: the steel app's dead() then this app's by-class rule (DL.byClass; psbridge-md353.test.mjs works it by hand)
-    const R2s = S.SBDLoads.dead(pA, { pos, Wdeck: 3.5 + bays.reduce((a, b) => a + b, 0) + 2.75 }, aA), R2 = DL.byClass(R2s, pA, aA);
-    if (method !== 'massdot') assert.equal(R2, R2s, 'other methods: dead() itself');
-    assert.equal(C(J(R.dc2)), C(J(R2.dc2)), `${method} ${bays} sw ${sw}: DC2`); assert.equal(C(J(R.dw)), C(J(R2.dw)), 'DW');
-    assert.equal(C(J(R.steps)), C(J(R2.steps)), 'steps'); n++;
+    // MD353 (2026-12-05) / SBMD (2026-12-05): both apps take MassDOT by beam class: this app by DL.byClass on its pinned copy of dead(), the
+    // steel app in dead() itself (rule 'md353'; byClass leaves its result as it is). The shares and every step's value are the same; for MassDOT
+    // the step text differs (each app words its by-class label, reference and note), so the steps are compared by id and value there.
+    const R2 = S.SBDLoads.dead(pA, { pos, Wdeck: 3.5 + bays.reduce((a, b) => a + b, 0) + 2.75 }, aA);
+    assert.equal(DL.byClass(R2, pA, aA), R2, 'the steel app\'s result: nothing left for byClass');
+    // DC2: bit-identical but for MassDOT, where byClass adds each changed share's difference to the total and dead() adds the shares: round-off
+    if (method === 'massdot') R.dc2.forEach((v, i) => assert.ok(Math.abs(v - R2.dc2[i]) <= 1e-12, `${method} ${bays} sw ${sw}: DC2 G${i + 1} ${v} vs ${R2.dc2[i]}`));
+    else assert.equal(C(J(R.dc2)), C(J(R2.dc2)), `${method} ${bays} sw ${sw}: DC2`);
+    assert.equal(C(J(R.dw)), C(J(R2.dw)), 'DW');
+    const sv = R0 => J(stepsOf(R0, method)).map(q => Array.isArray(q) && typeof q[1] === 'number' ? [q[0], +q[1].toPrecision(12)] : q);   // the same round-off in the summed steps
+    assert.equal(C(sv(R)), C(sv(R2)), 'steps'); n++;
     // the engine inputs of each line take them
     W.PSBBridge.cells(P).forEach(c => { const i = D.cellInputs(P, c.k, c.g); assert.equal(i.loads.wBar, R.dc2[c.g - 1]); assert.equal(i.loads.wDW, R.dw[c.g - 1]); });
   }
