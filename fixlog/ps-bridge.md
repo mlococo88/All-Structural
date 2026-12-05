@@ -11801,5 +11801,5 @@ hashed, main vs branch).
   - Hauling fibres: support top 0.216, bottom 3.908; midspan top −0.226, bottom **4.365** ksi → r = 4.365 / 4.420 = **0.988** PASS.
   - Before: no compression check. With f′c at shipping 4.0 ksi entered: 0.60 × 4.0 = 2.40 ksi governs, lifting r = 4.285 / 2.40 = 1.786 FAIL.
 - **Effect on existing designs:** designs with Handling on get two new checks (they can FAIL and change the verdict and auto design); every other check unchanged (test HCMP 4 over the 19 tab designs with Handling off and on). Handling off: unchanged.
-- **How verified:** new `tests/engine/psbridge-handcomp.test.mjs` (HCMP 1–4: the case above by hand, the entered strength, φ_w = 0.85, Handling off and the tab designs); new smoke `tests/smoke/ps-bridge-handcomp.mjs`; the full PS engine suite.
+- **How verified:** new `tests/engine/psbridge-handcomp.test.mjs` (HCMP 1–4: the case above by hand, the entered strength, φ_w = 0.85, Handling off and the tab designs); new smoke `tests/smoke/ps-bridge-handcomp.mjs`; `psbridge-model.test.mjs` script list (+ engine/handcomp.js); the full PS engine suite.
 - **Saved data (§5):** one new optional input `base.handling.fcShip`; absent = the design f′c; no migration.
