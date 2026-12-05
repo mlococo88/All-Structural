@@ -30,6 +30,12 @@
                        g_M,ext = max(e_M g_M2, g_lever, R), g_V,ext = max(e_V g_V2, g_lever, R)
      per beam          interior beam g = 2 g_int;  exterior beam g = g_ext + g_int (the exterior stem and the interior stem of that beam);
                        the sum of the two stems' factors (MassDOT 3.5.4.3 item 3; NX-D1)
+     one design lane   NL1-FG (2026-12-03, engineer: "extend NL1 to box beams, slabs and NEXT"; §4): a roadway that gives N_L = 1 (Art.
+                       3.6.1.1.1; engine/rigid.js oneLaneOn) takes each stem's one-lane factors only, as the app's I-girders (NL1): interior
+                       stem g_M1, g_V1 (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, one design lane); exterior stem max(g_lever, R₁) for moment and
+                       shear (the one-lane lever rule and the rigid section with one lane, m = 1.2; Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1, one
+                       design lane; C4.6.2.2.2d); interior beam 2 g_M1 / 2 g_V1, exterior beam max(g_lever, R₁) + g_M1 / + g_V1. The rule of
+                       two or more lanes stays in nx (gMi, gVi, gMe, gVe, gM, gV) and in df.nl1.pre; nx.one = the one-lane values.
      skew              Table 4.6.2.2.2e-1: r_M = 1 − c₁ (tan θ)^1.5, c₁ = 0.25 (K_g / 12 L t_s³)^0.25 (S / L)^0.5 (θ < 30°: c₁ = 0; θ > 60°: 60°);
                        Table 4.6.2.2.3c-1: c_V = 1 + 0.20 (12 L t_s³ / K_g)^0.3 tan θ; the stem K_g and S; θ the engine's (the larger skew);
                        applied to the beam's factor (the same factor on both stems): DF_M = r_M g_M, DF_V = c_V g_V
@@ -104,9 +110,15 @@
       gM = gMe + gMi; gV = gVe + gVi; lever1 = lever + m1;
     } else { gM = 2 * gMi; gV = 2 * gVi; lever1 = 0; }
     nx.gM = gM; nx.gV = gV;
-    return { Kg, eg, kgt, kgOmitted: false, m1: 2 * m1, m2: 2 * m2, v1: 2 * v1, v2: 2 * v2, skM, skV, th, ext,
+    const df = { Kg, eg, kgt, kgOmitted: false, m1: 2 * m1, m2: 2 * m2, v1: 2 * v1, v2: 2 * v2, skM, skV, th, ext,
       lever: ext ? lever1 : 0, eM: ext ? nx.eM : 0, eV: ext ? nx.eV : 0, rigid: ext ? nx.rigid : 0, rigidNL: ext ? nx.rigidNL : 0, rigid1: ext ? rigid1 + m1 : 0,
       dfmRaw: gM, dfvRaw: gV, dfm: gM * skM, dfv: gV * skV, isNext: true, Sf: Sb, nx };
+    // NL1-FG (2026-12-03, §4): one design lane: each stem's one-lane factors (see the header); any other roadway: df as before
+    const RG = W().PSBRigid;
+    if (!(RG && RG.oneLaneOn && RG.nl1Rec && RG.oneLaneOn(inp))) return df;
+    const e1 = ext ? Math.max(nx.lever, nx.rigid1) : 0, gM1 = ext ? e1 + m1 : 2 * m1, gV1 = ext ? e1 + v1 : 2 * v1;
+    nx.one = { e1, gM: gM1, gV: gV1 };
+    return Object.assign(df, { dfmRaw: gM1, dfvRaw: gV1, dfm: gM1 * skM, dfv: gV1 * skV, nl1: RG.nl1Rec(inp, df) });
   }
   /* warnText(inp, g): the design warning of a NEXT that keeps the engine's whole-beam factors ('' otherwise) */
   function warnText(inp, g) {
@@ -153,7 +165,8 @@
 
   /* steps(add, inp, R, h): the worked steps (kit 'ld': ids ld.nx.* and ld.dfmRaw, dfvRaw, c1, skM, skV); h = { n, g, par } */
   function steps(add, inp, R, h) {
-    const df = R.df, q = df.nx, n = h.n, g = h.g, par = h.par, L = q.L, ts = q.ts, S = q.S, T = A10 + 'Table ';
+    // NL1-FG: these steps show the rule of two or more lanes; the one-lane values follow (engine/worked.js ld.nl1.*)
+    const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df, q = df.nx, n = h.n, g = h.g, par = h.par, L = q.L, ts = q.ts, S = q.S, T = A10 + 'Table ';
     const kTx = `\\left(\\frac{${g(q.Kg, 0)}}{12(${n(L, 2)})(${n(ts, 2)})^{3}}\\right)`;
     add({ id: 'nx.Sb', label: 'NEXT F: girder (beam ℄) spacing of this line', sym: 'S_{b}', value: q.Sb, unit: 'ft', d: 3, note: 'The beam ℄ spacing of this girder line (Cross-section tab; an interior line: the mean of its two bays).' });
     add({ id: 'nx.S', label: 'NEXT F: stem spacing (stems at a uniform spacing; each stem a type (k) stringer)', sym: 'S', eq: '\\frac{S_{b}}{2}', sub: `\\frac{${n(q.Sb, 3)}}{2}`, value: S, unit: 'ft', d: 3, ref: A10 + 'Table 4.6.2.2.1-1, type (k)',
@@ -225,7 +238,9 @@
       ${ext ? `<tr><td class="lft">Exterior stem (outer)</td><td class="lft">the governing of the candidates below</td><td>${ev('df.nx.gMe', 4)} ${wk('ld.nx.gMe')}</td><td>${ev('df.nx.gVe', 4)} ${wk('ld.nx.gVe')}</td></tr>
         <tr><td class="lft">Interior stem (inner)</td><td class="lft">interior, Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1</td><td>${ev('df.nx.gMi', 4)} ${wk('ld.nx.gMi')}</td><td>${ev('df.nx.gVi', 4)} ${wk('ld.nx.gVi')}</td></tr>`
         : `<tr><td class="lft">Both stems (interior)</td><td class="lft">interior, Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1</td><td>${ev('df.nx.gMi', 4)} ${wk('ld.nx.gMi')}</td><td>${ev('df.nx.gVi', 4)} ${wk('ld.nx.gVi')}</td></tr>`}
-      <tr><td class="lft"><b>This beam, before skew</b></td><td class="lft">${ext ? 'exterior stem + interior stem' : '2 × interior stem'} (NX-D1)</td><td><b>${ev('df.dfmRaw', 4)}</b> ${wk('ld.dfmRaw')}</td><td><b>${ev('df.dfvRaw', 4)}</b> ${wk('ld.dfvRaw')}</td></tr></tbody></table></div>`;
+      ${df.nl1 ? `<tr><td class="lft">This beam, before skew, two or more lanes (not used: N<sub>L</sub> = 1)</td><td class="lft">${ext ? 'exterior stem + interior stem' : '2 × interior stem'} (NX-D1)</td><td>${ev('df.nl1.pre.dfmRaw', 4)} ${wk('ld.dfmRaw')}</td><td>${ev('df.nl1.pre.dfvRaw', 4)} ${wk('ld.dfvRaw')}</td></tr>
+      <tr><td class="lft"><b>This beam, before skew, one design lane (N<sub>L</sub> = 1)</b></td><td class="lft">${ext ? 'max(g<sub>lever</sub>, R<sub>1</sub>) + interior stem one lane' : '2 × interior stem one lane'} (NL1)</td><td><b>${ev('df.dfmRaw', 4)}</b> ${wk('ld.nl1.gM')}</td><td><b>${ev('df.dfvRaw', 4)}</b> ${wk('ld.nl1.gV')}</td></tr>`   // NL1-FG
+      : `<tr><td class="lft"><b>This beam, before skew</b></td><td class="lft">${ext ? 'exterior stem + interior stem' : '2 × interior stem'} (NX-D1)</td><td><b>${ev('df.dfmRaw', 4)}</b> ${wk('ld.dfmRaw')}</td><td><b>${ev('df.dfvRaw', 4)}</b> ${wk('ld.dfvRaw')}</td></tr>`}</tbody></table></div>`;
     const cand = ext ? `<div class="tscroll"><table class="tbl" id="nxCand"><thead><tr><th class="lft">Exterior stem: candidate</th><th class="lft">Multiple presence</th><th>Moment</th><th>Shear</th></tr></thead><tbody>
       <tr><td class="lft">Lever rule, one lane (hinge at the first interior stem, S<sub>lev</sub> = ${fx(q.Slev, 3)} ft)</td><td class="lft">m = 1.2 applied</td><td${gv('lever', q.govM)}>${ev('df.nx.lever', 4)} ${wk('ld.nx.lever')}</td><td${gv('lever', q.govV)}>${ev('df.nx.lever', 4)} ${wk('ld.nx.lever')}</td></tr>
       <tr><td class="lft">Two or more lanes: e × g<sub>2</sub> (e<sub>M</sub> = ${fx(q.eM, 4)}, e<sub>V</sub> = ${fx(q.eV, 4)})</td><td class="lft">in the equations</td><td${gv('e', q.govM)}>${ev('df.nx.eMg', 4)} ${wk('ld.nx.eMg')}</td><td${gv('e', q.govV)}>${ev('df.nx.eVg', 4)} ${wk('ld.nx.eVg')}</td></tr>
@@ -238,10 +253,11 @@
       ...(ext ? [['Exterior stem d<sub>e,st</sub> (beam d<sub>e</sub> − c)', `${ev('df.nx.deSt', 3, 'ft')} ${wk('ld.nx.de')}${q.deLim ? `; below −1.0 ft: limited to ${ev('df.nx.deE', 1, 'ft')} in e<sub>M</sub>, e<sub>V</sub> (4.6.2.2.2d) ${wk('ld.nx.deLim')}` : ''}`]] : []),
       ['Skew θ', ev('df.th', 1, '°')], ['Moment skew reduction r<sub>M</sub>', `${ev('df.skM', 4)} ${wk('ld.skM')}`], ['Shear skew correction c<sub>V</sub>', `${ev('df.skV', 4)} ${wk('ld.skV')}`],
       ...(lr ? [['Distribution options', k.esc(lr)]] : []),
+      ...(df.nl1 ? [['One design lane (N<sub>L</sub> = 1)', `${df.nl1.w != null ? `roadway ${fx(df.nl1.w, 2)} ft: ` : ''}each stem's one-lane factors only, g<sub>M</sub> / g<sub>V</sub> = ${ev('df.dfmRaw', 4)} / ${ev('df.dfvRaw', 4)} ${wk('ld.nl1.gM')}`]] : []),   // NL1-FG
       ['DF<sub>M</sub> used (this beam)', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used (this beam)', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
       ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
     return k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} NEXT F beam, per stem (NX-1)`, k.kv(rows) + stemTbl + cand
-      + `<p class="note" id="nxNote">${inp.loads.dfAuto ? `Each stem is a type (k) stringer at the uniform stem spacing S = S<sub>b</sub> / 2 (AASHTO LRFD 10th Ed. Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c); the beam's factor is the sum of its two stems'. ${ext ? 'The exterior stem takes the largest of the lever rule (one lane, m = 1.2), e × g of two or more lanes and the rigid cross-section (with m); the inner stem the interior equations. ' : 'An interior beam: two interior stems. '}The moved engine's whole-beam factors are not used (DF<sub>M</sub> ${fx(q.engine.dfm, 4)}, DF<sub>V</sub> ${fx(q.engine.dfv, 4)}: types (i)/(j) on the beam width, the exterior beam with the interior factor). MassDOT LRFD Bridge Manual 3.5.4.3 describes this per-stem method (context).` : 'Distribution factors entered on the Loads tab (the per-stem values are shown for reference).'} Which factor each girder line takes: <a href="#" data-goin="xsec">Cross-section tab</a>; position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`);
+      + `<p class="note" id="nxNote">${inp.loads.dfAuto ? `Each stem is a type (k) stringer at the uniform stem spacing S = S<sub>b</sub> / 2 (AASHTO LRFD 10th Ed. Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c); the beam's factor is the sum of its two stems'. ${ext ? 'The exterior stem takes the largest of the lever rule (one lane, m = 1.2), e × g of two or more lanes and the rigid cross-section (with m); the inner stem the interior equations. ' : 'An interior beam: two interior stems. '}The moved engine's whole-beam factors are not used (DF<sub>M</sub> ${fx(q.engine.dfm, 4)}, DF<sub>V</sub> ${fx(q.engine.dfv, 4)}: types (i)/(j) on the beam width, the exterior beam with the interior factor). MassDOT LRFD Bridge Manual 3.5.4.3 describes this per-stem method (context).` : 'Distribution factors entered on the Loads tab (the per-stem values are shown for reference).'} Which factor each girder line takes: <a href="#" data-goin="xsec">Cross-section tab</a>; position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).${df.nl1 ? ' One design lane (N<sub>L</sub> = 1; NL1, Art. 3.6.1.1.1): a second lane cannot be loaded, so each stem takes its one-lane factors only: interior stem g<sub>M1</sub> / g<sub>V1</sub>, exterior stem the larger of the one-lane lever rule and the rigid section with one lane (m = 1.2); the rule of two or more lanes is shown above for reference.' : ''}</p>`);
   }
   /* xsCard(P, resOf): the Cross-section tab's card for a bridge with NEXT F lines: each girder line, the rule of its factor and its DF_M /
      DF_V (resOf(k, g): the engine result of girder type k on line g, or null), each linked to its worked step (HTML; '' without a NEXT F) */

@@ -88,7 +88,7 @@ function pairs(o, g) {
 function compare(name, o, g, acc, adj) {
   for (const [k, a, b] of pairs(o, g)) {
     acc.n++;
-    if (adj && adj.has(k)) { acc.gd14 = (acc.gd14 || 0) + 1; if (!(Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)))) acc.diffs.push(`${name} ${k} (GD14): ${a} vs ${b}`); continue; }   // GD14: the sums re-added (round-off)
+    if (adj && adj.has(k)) { acc.gd14 = (acc.gd14 || 0) + 1; if (typeof b === 'string' ? a !== b : !(Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)))) acc.diffs.push(`${name} ${k} (GD14 / SBMD): ${a} vs ${b}`); continue; }   // GD14 / SBMD: the sums re-added (round-off)
     if (typeof a === 'number' && typeof b === 'number') { const rel = Math.abs(a - b) / Math.max(1, Math.abs(b)); if (rel > acc.worst.rel) acc.worst = { rel, name, k, a, b }; if (!(a === b || (isNaN(a) && isNaN(b)))) acc.diffs.push(`${name} ${k}: ${a} vs ${b}`); }
     else if (a !== b) acc.diffs.push(`${name} ${k}: ${a} vs ${b}`);
   }
@@ -106,6 +106,18 @@ function gd14(g) {
   const adj = new Set(); if (!g || (g.errors && g.errors.length) || !g.dead) return adj; const e = g.dead;
   e.per.forEach(L => { if (L.dist !== 'two') return; (L.r || []).forEach((v, i) => { if (!(v < 0)) return; const k = CATK[L.cat] || 'dc2';
     L.r[i] = 0; adj.add(`dead.${L.id}.r${i}`); if (e[k]) { e[k][i] -= v; adj.add(`dead.${k}${i}`); } }); });
+  return adj;
+}
+/* SBMD (engineer's decision 2026-12-03; CLAUDE.md §4; fixlog SBMD 2026-12-05): with the method MassDOT a DC2 or PL row that follows the
+   method is distributed by beam class ('md353', MassDOT 3.5.3.4 / 3.5.3.5): P/N_b on an interior beam (and on the exterior safety-curb beam
+   under the pedestrian load), the pile cap on every other class; GirderDetail (archived) takes the pile cap on every beam. sbmd(g, o) applies
+   the decision to GirderDetail's result g in place for the rows this app (o) takes as 'md353' (their rule, the changed shares and the
+   girder's category total) and returns the names of the values it changed (compared to 1e-12). Every other value stays bit-identical. */
+const md353Eq = (k, cat) => k === 'interior' || (cat === 'PL' && k === 'ext-curb');
+function sbmd(g, o, adj) {
+  adj = adj || new Set(); if (!g || (g.errors && g.errors.length) || !g.dead || !o || !o.dead || (o.errors && o.errors.length)) return adj; const e = g.dead, d = o.dead;
+  e.per.forEach((L, j) => { const m = d.per[j]; if (!m || m.id !== L.id || m.dist !== 'md353' || L.dist !== 'pilecap') return; L.dist = 'md353'; adj.add(`dead.${L.id}.dist`);
+    const k = CATK[L.cat] || 'dc2'; e.cls.forEach((c, i) => { if (!md353Eq(c, L.cat)) return; const v = L.plf / e.N, dv = v - L.r[i]; L.r[i] = v; adj.add(`dead.${L.id}.r${i}`); if (e[k]) { e[k][i] += dv; adj.add(`dead.${k}${i}`); } }); });
   return adj;
 }
 export const ours = df => LD.compute(df.bridge, { ...df, dl: { ...df.dl, mountH: GD_MOUNT_H } });
@@ -172,8 +184,8 @@ test('LLDF and dead loads: GirderDetail in Node reproduces GirderDetail in the b
 
 test('parity with GirderDetail LLDF and DLs (GM.df.compute): 20 recorded inputs + variations; identical', () => {
   const G = gdDf(), acc = { n: 0, diffs: [], worst: { rel: 0 } }, cases = [...fixtures.map(fx => ({ name: `${fx.project}/${fx.owner}`, df: fx.df })), ...variants()];
-  for (const c of cases) { const g = G.run(c.df); compare(c.name, ours(c.df), g, acc, gd14(g)); }
-  console.log(`       ${cases.length} module inputs (${fixtures.length} recorded, ${cases.length - fixtures.length} variations), ${acc.n} values compared; ${acc.diffs.length} differ; largest relative difference ${acc.worst.rel}; ${acc.gd14 || 0} values by the GD14 decision (negative shares 0)`);
+  for (const c of cases) { const g = G.run(c.df), o = ours(c.df); compare(c.name, o, g, acc, sbmd(g, o, gd14(g))); }
+  console.log(`       ${cases.length} module inputs (${fixtures.length} recorded, ${cases.length - fixtures.length} variations), ${acc.n} values compared; ${acc.diffs.length} differ; largest relative difference ${acc.worst.rel}; ${acc.gd14 || 0} values by the GD14 (negative shares 0) and SBMD (MassDOT by beam class) decisions`);
   assert.deepEqual(acc.diffs.slice(0, 20), []);
 });
 
@@ -188,7 +200,7 @@ test('RIDOT, the default mountable curb height (8 in; #1730 Q1, 2026-11-26): xsA
 const STD = path.join(ROOT, 'tests/projects/st');
 const payloads = fs.readdirSync(STD).filter(f => /^gd_.*\.json$/.test(f)).sort();
 test('the 100 gd_*.json hand-off payloads: girderDetail.df and girderDetail.loads reproduced to their 4 decimals', () => {
-  const byKey = Object.fromEntries(fixtures.map(fx => [`${fx.project}_${fx.owner}`, fx])), R = {}, bad = []; let nv = 0, worstSt = 0, nGd14 = 0;
+  const byKey = Object.fromEntries(fixtures.map(fx => [`${fx.project}_${fx.owner}`, fx])), R = {}, bad = []; let nv = 0, worstSt = 0, nGd14 = 0, nMd = 0;
   const near = (a, b, what, tol = 0.5e-4 + 1e-9) => { nv++; if (!(Math.abs(a - b) <= tol)) bad.push(`${what}: ${a} vs ${b}`); };
   for (const f of payloads) {
     const m = /^gd_(\w+?)_(AASHTO|RIDOT|MassDOT|CTDOT)_G(\d+)\.json$/.exec(f), fx = byKey[`${m[1]}_${m[2]}`], j = +m[3] - 1;
@@ -200,6 +212,10 @@ test('the 100 gd_*.json hand-off payloads: girderDetail.df and girderDetail.load
     const L = g.loads, D = r.dead, gi = LD.girder(r, j), comp = id => L.components.find(c => c.id === id);
     // GD14 (engineer's decision 2026-12-03): a recorded negative "two adjacent beams" share is 0 here; the girder's total rises by it
     const T = { ...L.totals }, tT = {}; L.components.forEach(c => { const q = D.per.find(u => u.id === c.id); if (q && q.dist === 'two' && c.w < 0) { const k = { DC1: 'DC1wet', DW: 'DW', PL: 'PL', UT: 'UT', UF: 'UF' }[q.cat] || 'DC2'; T[k] -= c.w; tT[k] = 1e-4 + 1e-9; c.w = 0; nGd14++; } });   // tT: two 4-decimal values added
+    // SBMD (engineer's decision 2026-12-03): a row this app takes as 'md353': the recorded pile-cap share checked, then this app's share in its place (the total moves by the difference)
+    D.per.filter(q => q.dist === 'md353').forEach(q => { const c = comp(q.id), k = { DC1: 'DC1wet', DW: 'DW', PL: 'PL', UT: 'UT', UF: 'UF' }[q.cat] || 'DC2', old = q.plf / D.N + Math.max(0, q.plf * q.e * D.c[j] / D.S2);
+      if (c) { if (c.dist !== 'pilecap') bad.push(`${f} ${q.id} recorded dist ${c.dist}`); near(c.w, old, `${f} ${q.id} recorded pile-cap share`); c.dist = 'md353'; }
+      if (md353Eq(D.cls[j], q.cat)) { T[k] += q.r[j] - old; tT[k] = 1e-4 + 1e-9; if (c) c.w = q.r[j]; nMd++; } });
     near(D.deck[j], comp('deck').w, `${f} deck`); near(D.trib[j], comp('deck').width, `${f} deck width`); near(D.haunch[j], comp('haunch').w, `${f} haunch`); near(D.sip[j], comp('sip').w, `${f} sip`);
     D.per.filter(q => q.cat !== 'PL').forEach(q => { const c = comp(q.id); if (!c) { bad.push(`${f}: load ${q.id} not in the payload`); return; } near(q.r[j], c.w, `${f} ${q.id} w`); near(q.plf, c.wTotal, `${f} ${q.id} wTotal`); near(q.x, c.x, `${f} ${q.id} x`); if (q.dist !== c.dist) bad.push(`${f} ${q.id} dist ${q.dist} vs ${c.dist}`); });
     L.components.filter(c => !['steel', 'xf', 'deck', 'haunch', 'sip'].includes(c.id)).forEach(c => { if (!D.per.find(q => q.id === c.id)) bad.push(`${f}: payload load ${c.id} not here`); });
@@ -213,7 +229,7 @@ test('the 100 gd_*.json hand-off payloads: girderDetail.df and girderDetail.load
     const sw = LD.steelWeight(segs, b.allow), st = comp('steel');
     near(sw.min, st.wMin * K_A2, `${f} steel wMin`); near(sw.max, st.wMax * K_A2, `${f} steel wMax`); const rel = Math.abs(sw.avg - st.w * K_A2) / st.w;  /* SB2-A2: × 490/144/3.4 */ worstSt = Math.max(worstSt, rel); if (rel > 0.002) bad.push(`${f} steel average ${sw.avg} vs ${st.w}`);
   }
-  console.log(`       ${payloads.length} payloads, ${nv} values: ${bad.length} differ (${nGd14} negative two-adjacent shares taken as 0, GD14); steel self-weight average largest relative difference ${worstSt.toExponential(2)} (node-weighted vs segment-weighted)`);
+  console.log(`       ${payloads.length} payloads, ${nv} values: ${bad.length} differ (${nGd14} negative two-adjacent shares taken as 0, GD14; ${nMd} shares by beam class, SBMD); steel self-weight average largest relative difference ${worstSt.toExponential(2)} (node-weighted vs segment-weighted)`);
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
@@ -286,7 +302,7 @@ test('owner rules: load factors (η, m, h0) and OWN8 haunch', () => {
   const C = OW.loadFactors('CTDOT', { I: 'no' }, 3); assert.equal(C.eR, 1.05, 'CTDOT nonredundant with 3 girders'); assert.equal(C.h0, false);
   // the recorded bridges: Preliminary sizing's lf = this port's loadFactors for the same owner (the default η answers)
   for (const fx of fixtures) { const b = fx.df.bridge, l = OW.loadFactors(b.owner, {}, b.nb); ['m', 'eD', 'eR', 'eI', 'eta', 'etaN', 'h0'].forEach(k => assert.equal(l[k], b.lf[k], `${fx.project}/${fx.owner} lf.${k}`)); }
-  assert.equal(OW.RULES.rules.length, 127); assert.equal(OW.rule('AASHTO', 'ld.haunch0'), null); assert.equal(OW.cite(OW.rule('MassDOT', 'ld.haunch0')), 'MassDOT Bridge Manual Part I 3.5.1.2');
+  assert.equal(OW.RULES.rules.length, 128);   // 128 since HPSW (2026-12-03): RIDOT steel.hps added assert.equal(OW.rule('AASHTO', 'ld.haunch0'), null); assert.equal(OW.cite(OW.rule('MassDOT', 'ld.haunch0')), 'MassDOT Bridge Manual Part I 3.5.1.2');
 });
 
 test('model: the default project runs through fromModel; a version 1 project without xs reads the defaults', () => {

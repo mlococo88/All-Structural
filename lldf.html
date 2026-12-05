@@ -142,6 +142,28 @@
   .govtag{display:inline-block;font-family:var(--body);font-size:8.5px;font-weight:700;letter-spacing:.06em;color:var(--governs);
     border:1px solid var(--governs);border-radius:3px;padding:0 4px;margin-left:6px;vertical-align:1px}
   .cellmark{background:#fbeceb}
+  /* LLXI: the interactive cross section */
+  .xs-ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px;margin-bottom:6px}
+  .xs-ctl label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+  .xs-ctl .xs-hint{color:var(--muted);font-size:11px}
+  #fig-xsec svg{user-select:none;-webkit-user-select:none}
+  .xs-out{margin-top:8px;font-size:12px}
+  .xs-out .xs-tt{color:var(--muted);font-size:11px;margin:4px 0;line-height:1.45}
+  .xs-out table.xs-rt td,.xs-out table.xs-rt th{font-family:var(--mono);font-size:11px;padding:3px 6px}
+  .xs-out td.xs-max{background:#fbeceb;font-weight:700}
+  .xs-pop{position:fixed;right:16px;top:72px;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 96px);overflow:auto;background:#fff;
+    border:1px solid var(--rule);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.18);z-index:60;font-size:12px}
+  .xs-pop[hidden]{display:none}
+  .xs-pop .xs-ph{position:sticky;top:0;background:var(--accent);color:#fff;padding:8px 36px 8px 12px;font-size:13px}
+  .xs-pop .xs-x{position:absolute;right:6px;top:4px;border:none;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+  .xs-pop .xs-pb{padding:8px 12px 12px}
+  .xs-pop .xs-pl{color:var(--muted);margin-bottom:6px}
+  .xs-pop .xs-ps{font-weight:600;margin:10px 0 4px;color:var(--accent)}
+  .xs-pop table{width:100%;border-collapse:collapse}
+  .xs-pop td{padding:2px 4px;border-bottom:1px solid var(--rule-soft);vertical-align:top}
+  .xs-pop td.v{font-family:var(--mono);text-align:right;white-space:nowrap}
+  .xs-pop td.r{color:var(--muted);font-size:10.5px}
+  .xs-pop .xs-pf{margin-top:10px}
   table.tbl tr.mrow{cursor:pointer}
   table.tbl tr.mrow:hover{background:#f3f6fb}
   table.tbl tr.msel{background:#e9f1fb}
@@ -546,6 +568,8 @@
             <div class="frow"><label>Pedestrian LL <span class="sym">PL</span></label><div class="fval"><input type="number" id="pedPsf" value="75" step="5"/><span class="u">psf</span></div></div>
             <div class="frow"><label>Mountable sidewalk, max. thickness <span style="font-size:10.5px;color:var(--muted)">RIDOT 3.4.1.1.1 cases; engineer's setting</span></label><div class="fval"><input type="number" id="swMountH" value="8" step="0.5" min="0" title="Owner RIDOT: a sidewalk no thicker than this is mountable by vehicles, so both live-load cases of RIDOT BDM 3.4.1.1.1 are worked (as the Steel Bridge app; engineer 2026-11-26: 8 in, a setting)."/><span class="u">in</span></div></div>
             <div class="frow"><label>Stay-in-place forms <span class="sym">q<sub>SIP</sub></span> / girder top width <span class="sym">b<sub>f</sub></span> <span style="font-size:10.5px;color:var(--muted)">DC1: SIP on the clear bays; haunch t<sub>h</sub> × b<sub>f</sub></span></label><div class="fval"><input type="number" id="sipPsf" value="0" step="1" min="0" style="width:72px"/><span class="u">psf</span><input type="number" id="sipBf" value="0" step="1" min="0" style="width:72px"/><span class="u">in</span></div></div>
+            <div class="frow"><label>Left overhang soffit — depth at fascia / at flange edge <span style="font-size:10.5px;color:var(--muted)">DC1, exterior beam (MassDOT 3.5.3.3); 0 = none</span></label><div class="fval"><input type="number" id="sofFL" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span><input type="number" id="sofBL" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span></div></div>
+            <div class="frow"><label>Right overhang soffit — depth at fascia / at flange edge <span style="font-size:10.5px;color:var(--muted)">DC1, exterior beam (MassDOT 3.5.3.3); 0 = none</span></label><div class="fval"><input type="number" id="sofFR" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span><input type="number" id="sofBR" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span></div></div>
           </div>
         </div>
 
@@ -559,6 +583,9 @@
           </div>
           <table><thead><tr><th style="width:120px">Bay</th><th>Spacing</th><th>Cumulative from Beam 1</th></tr></thead>
             <tbody id="spacingBody"></tbody></table>
+          <!-- LLDF-SAVG (2026-12-03) / LLDF-PG (2026-12-05, engineer): the S-based equations use each girder's own spacing; flag a bay that differs from the average spacing S_avg by more than this (optional saved input; absent = 25). -->
+          <div class="frow" style="margin-top:6px"><label>Flag a bay that differs from S<sub>avg</sub> by more than</label><div class="fval"><input type="number" id="spVarLim" value="25" min="0" step="1" title="Each girder uses its own spacing in the LLDF equations: an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay. A warning shows when any bay differs from the average spacing S_avg by more than this percentage."/><span class="u">%</span></div></div>
+          <div id="spAvgNote" style="font-size:11.5px;color:var(--muted);margin-top:2px"></div>
         </div>
 
         <div id="sectRow" class="fullrow">
@@ -634,7 +661,18 @@
     <!-- 3.0 GEOMETRY -->
     <div class="section">
       <h2><span><span class="num">3.0</span>Bridge Geometry</span><span class="ref">not to scale</span></h2>
-      <figure><div class="figbox" id="fig-xsec" style="height:360px"></div><figcaption id="cap-xsec"></figcaption></figure>
+      <figure>
+        <!-- LLXI (2026-12-03, engineer): trucks on the deck, factor bars, drag to edit the layout, click a beam for its details -->
+        <div class="figctl noprint xs-ctl" id="xsCtl">
+          <label><input type="checkbox" id="xsBars" checked/> Factor bars</label>
+          <span>Trucks on the deck:</span> <select id="xsTrucks"><option value="0">none</option></select>
+          <button type="button" class="lbtn" id="xsTruckGov" disabled>Worst position</button>
+          <label><input type="checkbox" id="xsDrag" checked/> Drag to edit the layout</label>
+          <span class="xs-hint">Click a beam for its details. Drags move in 0.25 ft steps and change the inputs.</span>
+        </div>
+        <div class="figbox" id="fig-xsec" style="height:400px;touch-action:none"></div><figcaption id="cap-xsec"></figcaption>
+        <div id="xsTruckOut" class="xs-out" style="display:none"></div>
+      </figure>
       <figure>
         <div class="figctl noprint" id="leverCtl">
           <span>Lever rule — trucks shown:</span>
@@ -692,7 +730,7 @@
       <div class="llNLl">For preliminary design and educational use.</div>
       <ul class="llNLu">
         <li><b class="llNLk">Method:</b> distribution factors are computed by the approximate method of AASHTO LRFD Article 4.6.2.2.</li>
-        <li><b class="llNLk">Beam positions:</b> the empirical S-based equations use the average beam spacing; the rigid cross-section method uses the
+        <li><b class="llNLk">Beam positions:</b> the empirical S-based equations use each girder's own spacing (an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay); the rigid cross-section method uses the
           actual (variable) beam positions.</li>
         <li><b class="llNLk">Verification:</b> results must be verified against the governing edition of the AASHTO LRFD Bridge Design
           Specifications and confirmed by a licensed professional engineer of record.</li>
@@ -793,16 +831,32 @@ const LLASM={
 const {multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,designL,spreadDF,multicellDF,geometry,memberType,memberSpacing,
   girderU,skewFactors,boxDF,empiricalInterior,leverContribution,leverConfig,leverAll,leverMulti,rigidMethod,memberDF,inputErrors}=SharedLLDF;
 
+/* LLDF-SAVG: each bay's difference from S_avg, and the bays beyond the limit (p.spacingFlagPct, default 25 %). Slab bridges have no
+   beam spacing in their equations, so none. */
+function spacingVariation(p){
+  if(p.type==="slab"||BOX.has(p.type)||!p.spacings||p.spacings.length<2) return null;   // adjacent boxes: S not in their equations
+  const sp=p.spacings, Savg=sp.reduce((a,b)=>a+b,0)/sp.length; if(!(Savg>0)) return null;
+  const lim=(p.spacingFlagPct!=null&&isFinite(p.spacingFlagPct))?p.spacingFlagPct:25;
+  const all=sp.map((S,k)=>({k,S,pct:100*(S-Savg)/Savg})), maxPct=Math.max(...all.map(o=>Math.abs(o.pct)));
+  return {Savg,lim,maxPct,all,over:all.filter(o=>Math.abs(o.pct)>lim+1e-9)};
+}
 function bridgeWarnings(p,geo,Kg){
   const w=[], warn=(m,l,nl)=>{ const o={msg:m,level:l||"warn"};
     /* LLNL: nl = [lead, items, act], the same text as msg split for display (renderNotes, Report 7.1); msg is unchanged. Not
        enumerable, so JSON (window.lldfLast, the lldf-hash harness) does not see it. */
     if(nl) Object.defineProperty(o,"nl",{value:nl}); w.push(o); };
+  { // LLDF-SAVG / LLDF-PG (engineer 2026-12-05): each girder's own spacing is used in the equations; flag a large variation from S_avg (default 25 %)
+    const v=spacingVariation(p);
+    if(v&&v.over.length) warn(`Beam spacing varies by up to ${f1(v.maxPct)}% from the average S_avg = ${f2(v.Savg)} ft (bay${v.over.length>1?"s":""} ${v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft`).join(", ")}), more than the ${f0(v.lim)}% limit. The approximate equations use each girder's own spacing (an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay; 4.6.2.2.1); with spacing this uneven, confirm the factors by the lever rule or a refined analysis.`,undefined,
+      [`Spacing varies ${f1(v.maxPct)}% from S_avg = ${f2(v.Savg)} ft (limit ${f0(v.lim)}%)`,[["Bays:",v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft (${o.pct>=0?"+":""}${f1(o.pct)}%)`).join(", ")+"."],["Used:","each girder's own spacing in the equations (interior: average of its two adjacent bays; exterior: its adjacent bay)."],["Action:","confirm by the lever rule or a refined analysis."]]]);
+  }
   if(BEAM_SLAB.has(p.type)){
     const chk=(key,val)=>{const r=RANGES[key]; if(val<r.min||val>r.max){const hi=r.max===Infinity?"∞":r.max;
       warn(`${r.name} (${r.label}=${commas(Math.round(val))} ${r.unit}) is outside the applicable range ${r.min}–${hi} ${r.unit}. Approximate equations may not apply.`);}};
     chk("S",geo.Savg);chk("L",p.L);chk("ts",p.ts);chk("Nb",p.Nb);if(!p.kgSimple) chk("Kg",Kg);   // LLKG: not with the simplified basis (K_g not used)
-    warn("Interior girders use each member's average adjacent spacing; exterior girders use the lever rule, e-factor, and rigid methods. The lever-rule breakdown is a supplementary check for the selected member.","info");
+    warn(p.spacingBasis==="avg"
+      ?`The approximate equations use the average spacing S_avg = ${f2(geo.Savg)} ft for every girder (C4.6.2.2.1); exterior girders also check the lever rule, e-factor and rigid methods at the actual beam positions. The lever-rule breakdown is a supplementary check for the selected member.`
+      :"Interior girders use each member's average adjacent spacing; exterior girders use the lever rule, e-factor, and rigid methods. The lever-rule breakdown is a supplementary check for the selected member.","info");
     { // 4.6.2.2.2b-1 / 4.6.2.2.3a-1: beyond S = 16 ft the equations do not apply
       const wide=[]; for(let j=0;j<p.Nb;j++) if(memberSpacing(p,j)>16.0) wide.push("B"+(j+1));
       if(wide.length) warn(`Spacing exceeds the 16 ft limit of Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1 at ${wide.join(", ")}. The lever rule is used automatically for those members (the rigid cross-section method still applies to exterior girders and may govern).`,"info");
@@ -991,6 +1045,12 @@ function kgSteps(p,Kg,add){
 function memberSteps(p,geo,Kg,skew,md){
   const S=[], add=(t,tex,ref,note,vars)=>S.push({title:t,tex,ref:ref||"",note:note||"",vars:vars||[]});
   const j=md.j, isExt=(md.type==="ext");
+  /* LLDF-SAVG: with p.spacingBasis==="avg" every S-based equation uses S_avg (C4.6.2.2.1, engineer's decision 2026-12-03). */
+  const avgS=(p.spacingBasis==="avg"), savgStep=(what)=>{ const sp=p.spacings, n=sp.length;
+    add(`Average ${what} spacing, S`,
+      `S=S_{avg}=\\frac{\\sum S_i}{N_b-1}=\\frac{${sp.map(x=>f2(x)).join("+")}}{${n}}=\\boxed{${f2(md.S)}\\ \\text{ft}}`,
+      "C4.6.2.2.1",`The approximate equations use the average spacing for every ${what} (the lever rule, rigid method and d_e use the actual positions).`,
+      [V("S_{avg}","average spacing",f2(md.S),"ft"),V("N_b-1","bays",n,"")]); };
   const govStep=()=>{
     add(`Governing distribution factors — girder ${md.label}`,
       `\\begin{aligned} g_{M}&=\\boxed{${f3(md.gM)}}\\\\ g_{V}&=\\boxed{${f3(md.gV)}}\\end{aligned}`,
@@ -1061,16 +1121,21 @@ function memberSteps(p,geo,Kg,skew,md){
   // ================= BEAM-SLAB (a, e, k) =================
   if(BEAM_SLAB.has(p.type)){
     const emp=md.emp, S0=md.S;
+    if(avgS) savgStep("girder");
     if(!isExt){
-      add("Governing spacing, S",
-        `S=\\tfrac12(S_{left}+S_{right})=\\tfrac12(${f2(p.spacings[j-1])}+${f2(p.spacings[j])})=\\boxed{${f2(S0)}\\ \\text{ft}}`,
-        "C4.6.2.2.1","Interior girder — average of its two adjacent bay spacings.",
-        [V("S_{left}","bay to previous girder",f2(p.spacings[j-1]),"ft"),V("S_{right}","bay to next girder",f2(p.spacings[j]),"ft")]);
+      if(!avgS){
+        add("Governing spacing, S",
+          `S=\\tfrac12(S_{left}+S_{right})=\\tfrac12(${f2(p.spacings[j-1])}+${f2(p.spacings[j])})=\\boxed{${f2(S0)}\\ \\text{ft}}`,
+          "C4.6.2.2.1","Interior girder — average of its two adjacent bay spacings.",
+          [V("S_{left}","bay to previous girder",f2(p.spacings[j-1]),"ft"),V("S_{right}","bay to next girder",f2(p.spacings[j]),"ft")]);
+      }
     } else {
-      add("Adjacent bay spacing, S",
-        `S=\\boxed{${f2(md.bay)}\\ \\text{ft}}`,"C4.6.2.2.2d",
-        "Exterior girder — its interior baseline g is based on the exterior-to-first-interior spacing.",
-        [V("S","adjacent bay spacing",f2(md.bay),"ft")]);
+      if(!avgS){
+        add("Adjacent bay spacing, S",
+          `S=\\boxed{${f2(md.bay)}\\ \\text{ft}}`,"C4.6.2.2.2d",
+          "Exterior girder — its interior baseline g is based on the exterior-to-first-interior spacing.",
+          [V("S","adjacent bay spacing",f2(md.bay),"ft")]);
+      }
       add("Distance to interior face of railing, d_e",
         `d_e=O-f=${f2(md.side==="L"?p.OL:p.OR)}-${f2(md.side==="L"?p.rL:p.rR)}=\\boxed{${f2(md.de)}\\ \\text{ft}}`,
         "4.6.2.2.2d","Measured to the interior (roadway-side) face of the railing. Positive if the exterior web is inboard of that face.",
@@ -1112,7 +1177,7 @@ function memberSteps(p,geo,Kg,skew,md){
     }
     // exterior a/e/k
     add("Interior moment (2+ lanes) — baseline for e-factor",
-      `g^{M}_{int,2+}=\\boxed{${f3(emp.mom2)}}`,"Table 4.6.2.2.2b-1","Interior-girder equation evaluated at the adjacent bay spacing.",vM);
+      `g^{M}_{int,2+}=\\boxed{${f3(emp.mom2)}}`,"Table 4.6.2.2.2b-1",avgS?"Interior-girder equation evaluated at the average spacing S_avg.":"Interior-girder equation evaluated at the adjacent bay spacing.",vM);
     add("Exterior moment correction factor, e",
       `e=0.77+\\frac{d_e}{9.1}=0.77+\\frac{${f2(md.de)}}{9.1}=\\boxed{${f3(md.eM)}}`,"Table 4.6.2.2.2d-1","",[V("d_e","ext. web → railing face",f2(md.de),"ft")]);
     add("Exterior moment — two or more lanes",
@@ -1185,6 +1250,7 @@ function memberSteps(p,geo,Kg,skew,md){
   // ================= SPREAD BOX (b/c) =================
   if(p.type==="bc"){
     const sp=md.sp, isE=(md.type==="ext"), d=p.depth, L=p.L, S0=md.S;
+    if(avgS) savgStep("beam");
     const vBC=[V("S","beam spacing",f2(S0),"ft"),V("L","span length",f0(L),"ft"),V("d","beam depth",f0(d),"in")];
     if(md.tooWide){
       add("S exceeds 18 ft — lever rule required",
@@ -1228,6 +1294,7 @@ function memberSteps(p,geo,Kg,skew,md){
   // ================= MULTICELL BOX (d) =================
   if(p.type==="d"){
     const mc=md.mc, isE=(md.type==="ext"), d=p.depth, L=p.L, S0=md.S;
+    if(avgS) savgStep("web");
     const vD=[V("S","web spacing",f2(S0),"ft"),V("L","span length",f0(L),"ft"),V("d","box depth",f0(d),"in"),
       V("N_c","cells (webs − 1)",mc.NcAct,""),...(mc.NcEq!==mc.NcAct?[V("N_c^{eq}","value used in equation",mc.NcEq,"")]:[])];
     if(!isE){
@@ -1245,7 +1312,7 @@ function memberSteps(p,geo,Kg,skew,md){
         "Table 4.6.2.2.3a-1","",vD);
     } else {
       add("Exterior web width parameter, We",
-        `W_e=\\min\\!\\left(O+\\tfrac{S}{2},\\ S\\right)=\\min(${f2((md.side==="L"?p.OL:p.OR))}+${f2(md.S)}/2,\\ ${f2(md.S)})=\\boxed{${f2(md.We)}\\ \\text{ft}}`,
+        `W_e=\\min\\!\\left(O+\\tfrac{S}{2},\\ S\\right)=\\min(${f2((md.side==="L"?p.OL:p.OR))}+${f2(md.side==="L"?p.spacings[0]:p.spacings[p.spacings.length-1])}/2,\\ ${f2(md.side==="L"?p.spacings[0]:p.spacings[p.spacings.length-1])})=\\boxed{${f2(md.We)}\\ \\text{ft}}`,
         "Table 4.6.2.2.2d-1","We = half the web spacing plus the total overhang, not to exceed S.",[]);
       add("Exterior moment — any number of lanes",
         `g^{M}_{ext}=\\frac{W_e}{14}=\\frac{${f2(md.We)}}{14}=\\boxed{${f3(md.gWe)}}`,
@@ -1420,6 +1487,8 @@ function nFromFc(fcB,fcD,ct){
   const wc=f=>(ct||f<=5.0)?0.145:0.140+0.001*f, Ec=f=>120000*Math.pow(wc(f),2)*Math.pow(f,0.33);
   return Math.round(Ec(fcB)/Ec(fcD)*100)/100;
 }
+/* LLDF-SAVG: the flag limit in percent of the average spacing S_avg (blank or invalid = 25, the engineer's value of 2026-12-03, kept 2026-12-05) */
+function spVarLim(){ const e=$("spVarLim"); const v=e?parseFloat(e.value):NaN; return (isFinite(v)&&v>=0)?v:25; }
 function readInputs(){
   const des=designL(state.spans,state.region);
   const e=edgeInputs();
@@ -1432,6 +1501,7 @@ function readInputs(){
     I:+$("I").value,A:+$("A").value,eg:+$("eg").value,n:+$("n").value,
     boxB:+$("boxB").value,boxI:+$("boxI").value,boxJ:+$("boxJ").value,
     owner:($("owner")&&$("owner").value)||"AASHTO",
+    spacingFlagPct:spVarLim(),   // LLDF-SAVG flag limit. LLDF-PG (engineer 2026-12-05): no spacingBasis, so each girder keeps its own spacing (SharedLLDF.memberSpacing)
     ...ridotLaneCase(e),
     ...kgFlags()};
 }
@@ -1614,9 +1684,40 @@ function renderMdSw(p,R){
     return `<b>${escHtml(m.label)} — MassDOT 3.5.3.11 Case I</b> (lever rule or pile cap only, with m${c.ped?"; the pedestrian load counts as one loaded lane, 3.5.3.7":""}): `
       +c.lv.map(t=>`lever ${t.N} lane${t.N>1?"s":""}: ${f2(t.m)} × ${f3(t.R)} = ${f3(t.g)}`).concat(c.rg.map(t=>`pile cap ${t.n} lane${t.n>1?"s":""}: ${f2(t.m)} × ${f3(t.R)} = ${f3(t.g)}`)).join("; ")
       +`. Governing ${f3(c.best.g)} × r<sub>M</sub> ${f3(R.skew.scfM)} = g<sub>M</sub> <b>${f3(m.gM)}</b>, × r<sub>V</sub> ${f3(R.skew.scfV)} = g<sub>V</sub> <b>${f3(m.gV)}</b> (was ${f3(c.before.gM)} / ${f3(c.before.gV)} by ${escHtml(c.before.method)}).`; });
-  if(R.mdsw.caseII.length) parts.push(`<b>Case II</b> (one truck 2 ft from the barrier face as if no sidewalk, no IM, no pedestrian load, pile cap, m = 1.20; Strength II — not in the design factors above): `
+  if(R.mdsw.caseII.length) parts.push(`<b>Case II</b> (one truck 2 ft from the barrier face as if no sidewalk, no IM, no pedestrian load, pile cap, m = 1.20; Strength II — not in the design factors above and not sent to the design apps; check the sidewalk beams for Strength II with g<sub>II</sub> separately): `
     +R.mdsw.caseII.map(r=>`${escHtml(r.label)}: R = 1/${p.Nb} + (${f2(r.xi)})(${f2(r.e)})/${f2(R.geo.sumX2)} = ${f3(r.R)}, g<sub>II</sub> = 1.20 × ${f3(r.R)} = <b>${f3(r.g)}</b>`).join("; ")+".");
   el.innerHTML=parts.join("<br>");
+}
+/* LLDEF (2026-12-03, engineer's request): the live-load deflection distribution factor, AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (straight
+   girder systems: all design lanes loaded, all supporting components deflect equally; the multiple presence factor of 3.6.1.1.2
+   applies). g_D = m N_L / N_b, the same for every girder. N_L as the sheet's (3.6.1.1.1); with the RIDOT two-case basis the larger
+   N_L of the two cases (all design lanes). Not for a slab (per 1-ft strip). No IM (it goes on the deflection load, 3.6.1.3.2), no
+   pedestrian load, no skew factor. Display only: not in g_M / g_V, not in the hand-off (no saved-data change). */
+function deflDF(p,R){
+  if(!R||!R.geo||p.type==="slab"||!(p.Nb>0)) return null;
+  const g1=R.ridot&&R.ridot.geo1, NL=Math.max(R.geo.NL,g1?g1.NL:0), m=multiplePresence(NL);
+  return {NL,m,Nb:p.Nb,g:m*NL/p.Nb,ridot:!!(g1&&g1.NL>R.geo.NL)};
+}
+function renderDefl(p,R){
+  let el=$("deflDF"); const tb=$("summaryTable");
+  if(!el&&tb){ el=document.createElement("div"); el.id="deflDF"; el.className="lx-note"; tb.parentNode.insertBefore(el,tb.nextSibling); }
+  if(!el) return;
+  const d=R.defl;
+  if(!d){ el.innerHTML=""; el.style.display="none"; return; }
+  el.style.display="";
+  el.innerHTML=`<b>Live-load deflection, g<sub>Δ</sub></b> (AASHTO LRFD 10th Ed. Art. 2.5.2.6.2: all design lanes loaded, all girders deflect equally; m from Table 3.6.1.1.2-1): `
+    +`g<sub>Δ</sub> = m N<sub>L</sub> / N<sub>b</sub> = ${f2(d.m)} × ${d.NL} / ${d.Nb} = <b>${f3(d.g)}</b> lanes per girder, the same for every girder`
+    +`${d.ridot?` (N<sub>L</sub> = ${d.NL} from RIDOT case 1, the lanes over the whole roadway)`:""}. `
+    +`Use it with the deflection live load of Art. 3.6.1.3.2 (the design truck alone, or 25% of the truck with the lane load), IM on the truck; IM is not part of g<sub>Δ</sub>. `
+    +`No pedestrian load and no skew factor. The AASHTO rule for every owner. Shown only: not in g<sub>M</sub> / g<sub>V</sub> and not sent to the design apps.`;
+}
+/* LLDF-SAVG / LLDF-PG: under the beam layout, the spacing the equations use (per girder) and the largest bay difference from S_avg */
+function renderSpAvgNote(p,geo){
+  const el=$("spAvgNote"); if(!el) return;
+  const v=spacingVariation(p);
+  if(!v){ el.textContent=""; return; }
+  el.innerHTML=`Equations use each girder's own spacing (interior: average of its two adjacent bays; exterior: its adjacent bay). Average S<sub>avg</sub> = <b>${f2(v.Savg)} ft</b>; largest bay difference ${f1(v.maxPct)}%`+
+    (v.over.length?` — <span style="color:#b45309">over the ${f0(v.lim)}% limit</span>.`:` (limit ${f0(v.lim)}%).`);
 }
 function run(){
   try{ kgSync(); kgShow(); }catch(e){}   // LLKG: the calculated K_g basis writes A, I, d, e_g, n before the inputs are read
@@ -1624,6 +1725,7 @@ function run(){
   const inErr=inputErrors(p);
   if(inErr.length){ window.lldfLast=null; showInputErrors(inErr); if(window.lldfReportRefresh) window.lldfReportRefresh(); return; }   // LLRP: no results for the Report tab
   const R=computeBridge(p);
+  R.defl=deflDF(p,R);   // LLDEF (2026-12-03): display only
   window.lldfLast={p,R};   // LLRP: the Report tab reads the results shown on the sheet (display only)
   const {geo,Kg,skew,members,warnings}=R;
   selectedMember=Math.max(0,Math.min(selectedMember,p.Nb-1));
@@ -1633,6 +1735,8 @@ function run(){
   renderMembers(p,R);
   renderRidotCases(p,R);   // LLOW (2026-12-01)
   renderMdSw(p,R);   // LLMD (2026-12-01)
+  renderDefl(p,R);   // LLDEF (2026-12-03)
+  renderSpAvgNote(p,geo);   // LLDF-SAVG
   if(typeof window.lldfLinks==="function") window.lldfLinks(p,R);   // D11: "Worked in" links (display only)
   populateMemberSelect(p);
   $("calcRef").textContent=`Girder ${md.label} · ${md.type==="ext"?"exterior":"interior"}`;
@@ -1846,6 +1950,304 @@ function renderNotes(warnings){
   $("notes").innerHTML="<ul>"+warnings.map(w=>w.nl?`<li class="llNL${w.level==='warn'?' warn':''}">${llNL(w.nl[0],w.nl[1],{act:w.nl[2]})}</li>`:`<li class="${w.level==='warn'?'warn':''}">${w.msg}</li>`).join("")+"</ul>";   // LLNL: a long note as a lead and a list
 }
 
+/* ═══════════ LLXI (2026-12-03, engineer): the interactive cross section ═══════════
+   Engineer (voice, 2026-12-03): "let's do all three ... clicking on a beam and pulling up ... another window with additional
+   information"; "being able to drag beams ... railings or something to a new position". Display and input editing only: the
+   calculation is not changed here.
+   - Trucks on the deck (XS.trucks: left-wheel positions in ft from the left deck edge; this session only, not saved). Each truck is
+     two wheel lines 6 ft apart, P/2 each, kept 2 ft from the barrier faces and 4 ft apart (AASHTO LRFD 10th Ed. 3.6.1.3.1). Live
+     reactions by the lever rule (SharedLLDF.leverContribution, the rule of the Lever rule figure) and by the rigid cross-section
+     (R = N_L/N_b + x Σe / Σx², Eq. C4.6.2.2.2d-1, e from the girder centroid to each truck's centre), each × m for the number of
+     trucks (Table 3.6.1.1.2-1).
+   - A click on a beam selects it (as a click on its summary row) and opens its details window (#xsPop).
+   - Factor bars under each girder: g_M, g_V and g_Δ.
+   - Drags write the value, moved in steps of 0.25 ft, back to the input that holds it: a beam to its two bays (O_L / O_R at the
+     ends, the deck width kept), a railing to its load point (and its interior face, when one is entered), a curb's inner face to
+     its width, a sidewalk's inner edge to its width, an added line load to its position x. The inputs stay the record; run()
+     recalculates. */
+const XS={trucks:[],drag:null,ctx:null,pop:-1};
+const XS_SNAP=0.25, XS_MINBAY=1.0;
+const xsSnap=d=>Math.round(d/XS_SNAP)*XS_SNAP;
+const xsR3=v=>+(+v).toFixed(3);
+function xsOn(id){ const e=document.getElementById(id); return !e||!!e.checked; }
+function xsTruckOK(p){ return BEAM_SLAB.has(p.type)||p.type==="bc"||p.type==="d"; }
+const xsEsc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- trucks ---------- */
+function xsTravel(p,geo){ return {lo:p.rL+2, hi:geo.Wdeck-p.rR-2-6}; }
+function xsClampTrucks(p,geo){
+  const {lo,hi}=xsTravel(p,geo), T=XS.trucks, n=T.length;
+  for(let t=0;t<n;t++){ const min=t?T[t-1]+10:lo; if(T[t]<min) T[t]=min; }
+  for(let t=n-1;t>=0;t--){ const max=(t<n-1)?T[t+1]-10:hi; if(T[t]>max) T[t]=max; }
+  for(let t=0;t<n;t++){ const min=t?T[t-1]+10:lo; if(T[t]<min) T[t]=min; }   // a train longer than the roadway packs from the left
+}
+function xsPlaceTrucks(n){
+  const L=window.lldfLast; XS.trucks=[]; if(!L||!(n>0)) return;
+  const {p,R}=L, geo=R.geo, j=Math.max(0,Math.min(selectedMember,p.Nb-1));
+  let c=null; try{ c=leverConfig(p,geo,j,n); }catch(e){}
+  if(c&&c.wheels) for(let t=0;t<n;t++) XS.trucks.push(xsR3(c.wheels[2*t]));   // the governing lever-rule position for the selected beam
+  else { let s=p.rL+2; for(let t=0;t<n;t++){ XS.trucks.push(s); s+=10; } }
+  xsClampTrucks(p,geo);
+}
+function xsReactions(p,geo){
+  const N=XS.trucks.length; if(!N||!xsTruckOK(p)) return null;
+  const u=girderU(p,geo), Nb=p.Nb, wheels=[]; XS.trucks.forEach(s=>wheels.push(s,s+6));
+  const lev=u.map((_,j)=>wheels.reduce((a,w)=>a+0.5*leverContribution(u,Nb,j,w),0));
+  const xc=p.OL+geo.xc, e=XS.trucks.map(s=>s+3-xc), sumE=e.reduce((a,v)=>a+v,0);
+  const rig=geo.xrel.map(x=>N/Nb+(geo.sumX2>0?x*sumE/geo.sumX2:0));
+  const m=multiplePresence(N);
+  return {N,m,wheels,e,sumE,lev,rig,gLev:lev.map(r=>m*r),gRig:rig.map(r=>m*r)};
+}
+function xsTrucksSVG(){
+  const c=XS.ctx; if(!c||!c.beams||!XS.trucks.length||!xsTruckOK(c.p)) return "";
+  const {p,geo,X,deckY,beamTop}=c, rr=xsReactions(p,geo); if(!rr) return "";
+  let s="";
+  XS.trucks.forEach((st,t)=>{ const a=X(st), b=X(st+6), y0=deckY-40;
+    s+=`<g class="xs-truck" data-xs="truck" data-i="${t}" style="cursor:grab">
+      <rect x="${(a-12).toFixed(1)}" y="${y0-4}" width="${(b-a+24).toFixed(1)}" height="${44}" fill="#fff" fill-opacity="0"/>
+      <rect x="${(a-6).toFixed(1)}" y="${y0}" width="${(b-a+12).toFixed(1)}" height="16" rx="3" fill="${C.load}" fill-opacity="0.88"/>
+      <text x="${((a+b)/2).toFixed(1)}" y="${y0+11.5}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">T${t+1}</text>
+      <line x1="${a.toFixed(1)}" y1="${deckY-14}" x2="${b.toFixed(1)}" y2="${deckY-14}" stroke="${C.ink}" stroke-width="2"/>
+      <line x1="${a.toFixed(1)}" y1="${y0+16}" x2="${a.toFixed(1)}" y2="${deckY-14}" stroke="${C.ink}" stroke-width="1.2"/>
+      <line x1="${b.toFixed(1)}" y1="${y0+16}" x2="${b.toFixed(1)}" y2="${deckY-14}" stroke="${C.ink}" stroke-width="1.2"/>
+      <rect x="${(a-4).toFixed(1)}" y="${deckY-20}" width="8" height="19" rx="2" fill="#222"/>
+      <rect x="${(b-4).toFixed(1)}" y="${deckY-20}" width="8" height="19" rx="2" fill="#222"/>
+      <title>Truck ${t+1}: wheels at ${f2(st)} and ${f2(st+6)} ft from the left deck edge (drag to move)</title></g>`;
+  });
+  // the lever-rule factor g = mR at each girder, just under the deck
+  const u=girderU(p,geo);
+  u.forEach((x,j)=>{ const cx=X(x), g=rr.gLev[j];
+    s+=`<g class="xs-gtag" style="pointer-events:none"><rect x="${(cx-17).toFixed(1)}" y="${beamTop+2}" width="34" height="12" rx="2" fill="#fff" fill-opacity="0.92" stroke="${C.load}" stroke-width="0.8"/>
+      <text x="${cx.toFixed(1)}" y="${beamTop+11}" font-size="8.5" font-family="Roboto Mono, monospace" fill="${C.load}" text-anchor="middle">${f3(g)}</text></g>`; });
+  return s;
+}
+function xsTruckTable(){
+  const out=$("xsTruckOut"); if(!out) return;
+  const c=XS.ctx, rr=c&&XS.trucks.length?xsReactions(c.p,c.geo):null;
+  if(!rr){ out.innerHTML=""; out.style.display="none"; return; }
+  const p=c.p, Nb=p.Nb, nm=j=>(p.type==="d"?"W":"B")+(j+1);
+  const gl=Math.max(...rr.gLev), gr=Math.max(...rr.gRig);
+  const cell=(v,mx)=>`<td${Math.abs(v-mx)<1e-9?' class="xs-max"':''}>${f3(v)}</td>`;
+  out.style.display="";
+  out.innerHTML=`<div class="xs-tt">${rr.N} truck${rr.N>1?"s":""} on the deck, m = ${f2(rr.m)} (Table 3.6.1.1.2-1). Drag a truck; the factors follow. The design factors in the summary use the governing positions, not these.</div>
+    <div style="overflow-x:auto"><table class="tbl xs-rt"><thead><tr><th style="text-align:left">Girder</th>${Array.from({length:Nb},(_,j)=>`<th>${nm(j)}</th>`).join("")}</tr></thead><tbody>
+    <tr><td style="text-align:left">Lever rule R (lanes)</td>${rr.lev.map(v=>`<td>${f3(v)}</td>`).join("")}</tr>
+    <tr><td style="text-align:left">Lever rule g = mR</td>${rr.gLev.map(v=>cell(v,gl)).join("")}</tr>
+    <tr><td style="text-align:left">Rigid section R = N/N<sub>b</sub> + xΣe/Σx²</td>${rr.rig.map(v=>`<td>${f3(v)}</td>`).join("")}</tr>
+    <tr><td style="text-align:left">Rigid section g = mR</td>${rr.gRig.map(v=>cell(v,gr)).join("")}</tr></tbody></table></div>
+    <div class="xs-tt">Wheels at ${rr.wheels.map(f2).join(", ")} ft from the left deck edge; Σe = ${f2(rr.sumE)} ft from the girder centroid. Lever rule: each wheel P/2 to the two girders either side of it (the overhang wheel by the lever about the first interior girder), as in the Lever rule figure. The rigid section is the statics of Art. 4.6.2.2.2d, shown for every girder.</div>`;
+}
+function xsTruckCtl(p,geo){
+  const sel=$("xsTrucks"); if(!sel) return;
+  const ok=xsTruckOK(p), maxN=ok?Math.max(1,geo.NL||1):0, cur=XS.trucks.length;
+  const want=`<option value="0">none</option>`+Array.from({length:maxN},(_,k)=>`<option value="${k+1}">${k+1}</option>`).join("");
+  if(sel.dataset.opts!==want){ sel.innerHTML=want; sel.dataset.opts=want; }
+  if(cur>maxN){ XS.trucks=[]; }
+  sel.value=String(XS.trucks.length); sel.disabled=!ok;
+  const b=$("xsTruckGov"); if(b){ b.disabled=!(ok&&XS.trucks.length); b.textContent=`Worst position for ${(p.type==="d"?"W":"B")+(selectedMember+1)}`; }
+  if(XS.trucks.length) xsClampTrucks(p,geo);
+}
+
+/* ---------- factor bars (g_M, g_V, g_Δ) under each girder ---------- */
+function xsBarsSVG(p,geo,R,X,sc,y0){
+  const mem=R.members, gD=(R.defl&&isFinite(R.defl.g))?R.defl.g:null;
+  const vals=mem.flatMap(m=>[m.gM,m.gV]).concat(gD!=null?[gD]:[]).filter(isFinite), gmax=Math.max(1,...vals);
+  const u=girderU(p,geo), minBay=Math.min(...p.spacings.filter(v=>v>0).concat([geo.Wdeck]))*sc;
+  const wMax=Math.max(46,Math.min(104,minBay*0.9));
+  const rows=[["M","g_M",m=>m.gM,"#1f4e79"],["V","g_V",m=>m.gV,"#b45309"],["Δ","g_Δ",()=>gD,"#2f7d4f"]];
+  let s=`<g class="xs-bars" font-family="Roboto Mono, monospace">`;
+  u.forEach((x,j)=>{ const m=mem[j], x0=X(x)-wMax/2, lw=10, vw=24, bw=wMax-lw-vw;
+    rows.forEach(([lt,sym,fn,col],k)=>{ const v=fn(m); if(v==null||!isFinite(v)) return; const y=y0+k*10, len=Math.max(1,bw*v/gmax);
+      s+=`<text x="${(x0+lw-2).toFixed(1)}" y="${y+7}" font-size="7.5" fill="${col}" text-anchor="end">${lt}</text>`+
+        `<rect x="${(x0+lw).toFixed(1)}" y="${y+1}" width="${len.toFixed(1)}" height="7" fill="${col}" fill-opacity="0.85"><title>${(p.type==="d"?"W":"B")+(j+1)} ${sym} = ${f3(v)}</title></rect>`+
+        `<text x="${(x0+lw+len+2).toFixed(1)}" y="${y+7}" font-size="7.5" fill="${C.ink}">${f2(v)}</text>`; });
+  });
+  return s+`</g>`;
+}
+
+/* ---------- handles for the drags, added line loads, the drag preview ---------- */
+function xsLayersSVG(){
+  const c=XS.ctx; if(!c) return "";
+  const {p,geo,X,sc,deckY,beamTop,beamH}=c, Wd=geo.Wdeck, drag=xsOn("xsDrag");
+  let s=`<g class="xs-ui">`;
+  // added line loads (the loads table's own rows), drawn as arrows at x; draggable
+  (state.userLoads||[]).forEach(u=>{ const x=X(Math.max(0,Math.min(Wd,+u.x||0)));
+    s+=`<g data-xs="load" data-id="${xsEsc(u.id)}" style="cursor:${drag?"ew-resize":"default"}">
+      <rect x="${(x-9).toFixed(1)}" y="${deckY-54}" width="18" height="54" fill="#fff" fill-opacity="0"/>
+      <line x1="${x.toFixed(1)}" y1="${deckY-48}" x2="${x.toFixed(1)}" y2="${deckY-3}" stroke="#7c3aed" stroke-width="1.6"/>
+      <path d="M ${(x-4).toFixed(1)} ${deckY-9} L ${x.toFixed(1)} ${deckY-2} L ${(x+4).toFixed(1)} ${deckY-9} Z" fill="#7c3aed"/>
+      <text x="${x.toFixed(1)}" y="${deckY-51}" font-size="7.5" fill="#7c3aed" text-anchor="middle">${xsEsc(u.desc||"Added load")} · ${f3(+u.plf||0)} klf</text>
+      <title>${xsEsc(u.desc||"Added load")}: ${f3(+u.plf||0)} klf at x = ${f2(+u.x||0)} ft${drag?" (drag to move)":""}</title></g>`; });
+  if(c.beams){
+    // beams: a click opens the details window; a drag moves the beam
+    const u=girderU(p,geo);
+    u.forEach((x,i)=>{ const cx=X(x), lb=i>0?(x-u[i-1])*sc:1e9, rb=i<u.length-1?(u[i+1]-x)*sc:1e9, hw=Math.max(8,Math.min(26,Math.min(lb,rb)*0.42));
+      s+=`<rect data-xs="beam" data-i="${i}" x="${(cx-hw).toFixed(1)}" y="${(beamTop-2).toFixed(1)}" width="${(2*hw).toFixed(1)}" height="${(beamH+20).toFixed(1)}" fill="#fff" fill-opacity="0" style="cursor:${drag?"ew-resize":"pointer"}"><title>${(p.type==="d"?"W":"B")+(i+1)}: click for details${drag?", drag to move (0.25 ft steps)":""}</title></rect>`; });
+    // railing, curb, sidewalk edges (from the MassDOT module's footprints and heights, as drawn)
+    if(drag&&window.MD&&MD.footprints){ try{
+      const {F}=MD.footprints(p,geo), {swH,curbH}=MD.heights(F,sc);
+      const swTop=sd=>deckY-(swH[sd]||0), curbTop=sd=>swTop(sd)-(curbH[sd]||0);
+      const hd=(kind,sd,x,y0,y1,tip)=>`<rect data-xs="${kind}" data-side="${sd}" x="${(x-5).toFixed(1)}" y="${y0.toFixed(1)}" width="10" height="${Math.max(6,y1-y0).toFixed(1)}" fill="#fff" fill-opacity="0" style="cursor:ew-resize"><title>${tip}</title></rect>`;
+      F.forEach(f=>{
+        if(f.kind==="sidewalk") s+=hd("sw",f.side,X(f.side==="L"?f.x1:f.x0),swTop(f.side),deckY,`${f.side==="L"?"Left":"Right"} sidewalk inner edge: drag to change its width`);
+        if(f.kind==="curb") s+=hd("curb",f.side,X(f.side==="L"?f.x1:f.x0),curbTop(f.side),swTop(f.side),`${f.side==="L"?"Left":"Right"} curb inner face: drag to change its width`);
+        if(f.kind==="railing") s+=hd("rail",f.side,X(f.x),curbTop(f.side)-32,curbTop(f.side),`${f.side==="L"?"Left":"Right"} railing load point: drag to move it`);
+      }); }catch(e){} }
+  }
+  return s+`</g><g id="xsTruckG" class="xs-ui">${xsTrucksSVG()}</g><g id="xsGhost" class="xs-ui"></g>`;
+}
+function xsAfterDraw(){
+  const c=XS.ctx; if(!c) return;
+  xsTruckCtl(c.p,c.geo);
+  const g=$("xsTruckG"); if(g) g.innerHTML=xsTrucksSVG();
+  xsTruckTable(); xsRenderPop();
+}
+
+/* ---------- pointer: click / drag (one listener on the figure box; the SVG is redrawn on every run) ---------- */
+function xsSvgX(ev){
+  const host=$("fig-xsec"), svg=host&&host.querySelector("svg"), c=XS.ctx; if(!svg||!c) return null;
+  try{ const m=svg.getScreenCTM&&svg.getScreenCTM(); if(m&&svg.createSVGPoint){ const pt=svg.createSVGPoint(); pt.x=ev.clientX; pt.y=ev.clientY; return pt.matrixTransform(m.inverse()).x; } }catch(e){}
+  const r=svg.getBoundingClientRect(); return r.width?(ev.clientX-r.left)*c.W/r.width:ev.clientX;
+}
+/* the move a drag of d ft (snapped) makes, clamped to what the layout allows; returns {d, text} */
+function xsMove(t,dRaw){
+  const c=XS.ctx, p=c.p, geo=c.geo, Wd=geo.Wdeck, sn=xsSnap(dRaw);
+  const clampS=(v,lo,hi)=>Math.max(Math.ceil((lo-1e-9)/XS_SNAP)*XS_SNAP,Math.min(Math.floor((hi+1e-9)/XS_SNAP)*XS_SNAP,v));
+  const nm=i=>(p.type==="d"?"W":"B")+(i+1);
+  if(t.kind==="beam"){
+    const i=t.i, sp=p.spacings, n=sp.length+1;
+    const lo=i===0?-p.OL:-(sp[i-1]-XS_MINBAY), hi=i===n-1?p.OR:(sp[i]-XS_MINBAY);
+    const d=clampS(sn,lo,hi), nb=sp.slice(); let oL=p.OL,oR=p.OR;
+    if(i===0){ oL+=d; nb[0]-=d; } else if(i===n-1){ nb[n-2]+=d; oR-=d; } else { nb[i-1]+=d; nb[i]-=d; }
+    return {d,x:p.OL+geo.pos[i]+d,text:`${nm(i)}: `+(i===0?`O_L ${f2(oL)}, bay ${f2(nb[0])} ft`:i===n-1?`bay ${f2(nb[n-2])}, O_R ${f2(oR)} ft`:`bays ${f2(nb[i-1])} / ${f2(nb[i])} ft`)};
+  }
+  const e=edgeInputs(), L=(t.side==="L"), sg=L?1:-1;
+  if(t.kind==="rail"){ const v0=L?e.railOffL:e.railOffR, v=clampS(v0+sg*sn,0,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`railing load point ${f2(v)} ft from the ${L?"left":"right"} edge`}; }
+  if(t.kind==="curb"){ const v0=(L?e.curbWL:e.curbWR)/12, v=clampS(v0+sg*sn,0.25,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`curb width ${f0(v*12)} in`}; }
+  if(t.kind==="sw"){ const v0=L?e.swL:e.swR, v=clampS(v0+sg*sn,0,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`sidewalk width ${f2(v)} ft`}; }
+  if(t.kind==="load"){ const u=(state.userLoads||[]).find(z=>z.id===t.id); const v0=u?+u.x||0:0, v=clampS(v0+sn,0,Wd); return {d:v-v0,x:v,text:`${u?u.desc||"added load":"load"} at x = ${f2(v)} ft`}; }
+  return {d:0,x:0,text:""};
+}
+function xsGhost(mv){
+  const g=$("xsGhost"), c=XS.ctx; if(!g||!c) return;
+  if(!mv){ g.innerHTML=""; return; }
+  const x=c.X(mv.x), y0=12, y1=c.beamTop+c.beamH+18, tx=Math.max(70,Math.min(c.W-70,x));
+  g.innerHTML=`<line x1="${x.toFixed(1)}" y1="${y0+20}" x2="${x.toFixed(1)}" y2="${y1}" stroke="${C.load}" stroke-dasharray="4 3" stroke-width="1.3"/>
+    <rect x="${(tx-90).toFixed(1)}" y="${y0+2}" width="180" height="15" rx="3" fill="#fff" stroke="${C.load}" stroke-width="0.8"/>
+    <text x="${tx.toFixed(1)}" y="${y0+13}" font-size="9" fill="${C.load}" text-anchor="middle">${xsEsc(mv.text)}</text>`;
+}
+/* write the move back to its input; the inputs stay the record */
+function xsCommit(t,mv){
+  if(!mv||Math.abs(mv.d)<1e-9) return false;
+  const d=mv.d, setv=(id,v)=>{ const el=$(id); if(el) el.value=String(xsR3(v)); };
+  if(t.kind==="beam"){
+    const i=t.i, sp=state.spacings, n=sp.length+1;
+    if(i===0){ setv("OL",(+$("OL").value||0)+d); sp[0]=xsR3(sp[0]-d); }
+    else if(i===n-1){ sp[n-2]=xsR3(sp[n-2]+d); setv("OR",(+$("OR").value||0)-d); }
+    else { sp[i-1]=xsR3(sp[i-1]+d); sp[i]=xsR3(sp[i]-d); }
+    renderSpacingTable();
+  } else if(t.kind==="rail"){
+    const sd=t.side, sg=sd==="L"?1:-1, f=$("face"+sd);
+    setv("railOff"+sd,(+$("railOff"+sd).value||0)+sg*d);
+    if(f&&f.value!==""&&isFinite(+f.value)&&+f.value>0) setv("face"+sd,Math.max(0,+f.value+sg*d));   // the interior face moves with the railing
+  } else if(t.kind==="curb"){
+    const sd=t.side, sg=sd==="L"?1:-1; setv("curbW"+sd,(+$("curbW"+sd).value||0)+sg*d*12);
+  } else if(t.kind==="sw"){
+    const sd=t.side, sg=sd==="L"?1:-1; setv("sw"+sd,(+$("sw"+sd).value||0)+sg*d);
+  } else if(t.kind==="load"){
+    const u=(state.userLoads||[]).find(z=>z.id===t.id); if(!u) return false; u.x=xsR3((+u.x||0)+d);
+  } else return false;
+  run(); scheduleAutosave(); return true;
+}
+function xsSelect(j){
+  if(j!==selectedMember){ selectedMember=j; pushDesignBeam(); run(); scheduleAutosave(); }
+  xsOpenPop(j);
+}
+function xsInit(){
+  const host=$("fig-xsec"); if(!host||host.dataset.xsInit) return; host.dataset.xsInit="1";
+  host.addEventListener("pointerdown",ev=>{
+    const el=ev.target&&ev.target.closest&&ev.target.closest("[data-xs]"); if(!el||ev.button>0) return;
+    const kind=el.getAttribute("data-xs"), x0=xsSvgX(ev); if(x0==null) return;
+    const t={kind,i:+el.getAttribute("data-i"),side:el.getAttribute("data-side"),id:el.getAttribute("data-id"),x0,cx0:ev.clientX,moved:false};
+    if(kind==="truck") t.s0=XS.trucks[t.i];
+    else if(kind!=="beam"&&!xsOn("xsDrag")) return;
+    XS.drag=t; ev.preventDefault();
+    try{ host.setPointerCapture(ev.pointerId); }catch(e){}
+  });
+  host.addEventListener("pointermove",ev=>{
+    const t=XS.drag, c=XS.ctx; if(!t||!c) return;
+    if(!t.moved&&Math.abs(ev.clientX-t.cx0)<3) return; t.moved=true;
+    const x=xsSvgX(ev); if(x==null) return; const dFt=(x-t.x0)/c.sc;
+    if(t.kind==="truck"){
+      const prev=XS.trucks.slice(); XS.trucks[t.i]=xsR3(t.s0+xsSnap(dFt));
+      // keep this truck where the drag puts it, within its neighbours and the roadway
+      const {lo,hi}=xsTravel(c.p,c.geo), T=XS.trucks, k=t.i, min=k?T[k-1]+10:lo, max=k<T.length-1?T[k+1]-10:hi;
+      T[k]=Math.max(min,Math.min(max,T[k]));
+      if(T[k]!==prev[k]){ const g=$("xsTruckG"); if(g) g.innerHTML=xsTrucksSVG(); xsTruckTable(); xsRenderPop(); }
+      return;
+    }
+    if(t.kind==="beam"&&!xsOn("xsDrag")) return;
+    t.mv=xsMove(t,dFt); xsGhost(t.mv);
+  });
+  const end=ev=>{
+    const t=XS.drag; if(!t) return; XS.drag=null;
+    try{ host.releasePointerCapture(ev.pointerId); }catch(e){}
+    if(t.kind==="beam"&&!t.moved){ xsSelect(t.i); return; }
+    if(t.kind==="truck") return;
+    xsGhost(null);
+    if(ev.type==="pointerup"&&t.mv) xsCommit(t,t.mv);
+  };
+  host.addEventListener("pointerup",end); host.addEventListener("pointercancel",end);
+  const ts=$("xsTrucks"); if(ts) ts.addEventListener("change",()=>{ xsPlaceTrucks(+ts.value||0); xsAfterDraw(); });
+  const tg=$("xsTruckGov"); if(tg) tg.addEventListener("click",()=>{ xsPlaceTrucks(XS.trucks.length); xsAfterDraw(); });
+  ["xsBars","xsDrag"].forEach(id=>{ const e=$(id); if(e) e.addEventListener("change",()=>run()); });
+}
+
+/* ---------- the beam details window ---------- */
+function xsOpenPop(j){ XS.pop=j; xsRenderPop(); const el=$("xsPop"); if(el&&!el.hidden){ const b=el.querySelector(".xs-x"); if(b) try{ b.focus({preventScroll:true}); }catch(e){} } }
+function xsClosePop(){ XS.pop=-1; const el=$("xsPop"); if(el) el.hidden=true; }
+function xsRenderPop(){
+  const el=$("xsPop"); if(!el) return;
+  const L=window.lldfLast, j=XS.pop;
+  if(j<0||!L||!L.R||j>=L.p.Nb||L.p.type==="slab"){ el.hidden=true; return; }
+  const {p,R}=L, geo=R.geo, m=R.members[j], u=girderU(p,geo), nm=(p.type==="d"?"W":"B")+(j+1);
+  let D=null; try{ D=window.MD&&MD.distribute(p,geo); }catch(e){}
+  const row=D&&D.rows&&D.rows[j], cl=row&&D.CLS&&D.CLS[row.cls];
+  const bays=[j>0?`${f2(p.spacings[j-1])} ft to the left`:`O_L = ${f2(p.OL)} ft overhang`, j<p.Nb-1?`${f2(p.spacings[j])} ft to the right`:`O_R = ${f2(p.OR)} ft overhang`];
+  const tr=(a,b,ref)=>`<tr><td>${a}</td><td class="v">${b}</td><td class="r">${ref||""}</td></tr>`;
+  const gD=R.defl&&isFinite(R.defl.g)?R.defl.g:null;
+  let h=`<div class="xs-ph"><b>${nm}</b> · ${m.type==="ext"?"exterior":"interior"}${cl?` · ${xsEsc(cl.lbl)}`:""}<button type="button" class="xs-x" title="Close (Esc)" aria-label="Close">×</button></div>
+    <div class="xs-pb"><div class="xs-pl">${f2(u[j])} ft from the left deck edge; ${bays.join(", ")}.</div>
+    <div class="xs-ps">Live load distribution factors</div><table>
+    ${tr("Moment g<sub>M</sub>",`<b>${f3(m.gM)}</b>`,xsEsc(m.method||""))}
+    ${tr("Shear g<sub>V</sub>",`<b>${f3(m.gV)}</b>`,"")}
+    ${isFinite(m.fatM)?tr("Fatigue moment g<sub>M,fat</sub>",f3(m.fatM),"one lane ÷ 1.2"):""}
+    ${isFinite(m.fatV)?tr("Fatigue shear g<sub>V,fat</sub>",f3(m.fatV),"one lane ÷ 1.2"):""}
+    ${gD!=null?tr("Deflection g<sub>Δ</sub>",f3(gD),"2.5.2.6.2, all beams"):""}
+    ${isFinite(m.S)&&p.type!=="slab"&&!BOX.has(p.type)?tr("Spacing in the equations S",`${f2(m.S)} ft`,p.spacingBasis==="avg"?"S<sub>avg</sub>, C4.6.2.2.1":(m.type==="ext"?"the adjacent bay":"average of the two adjacent bays")):""}
+    </table>`;
+  if(row){
+    const k=v=>(isFinite(v)?f3(v):"—");
+    h+=`<div class="xs-ps">Dead and pedestrian loads (klf), ${xsEsc(D.method==="massdot"?"MassDOT §3.5.3":D.method==="ridot"?"RIDOT 3.3.1":"typical AASHTO")}</div><table>
+      ${isFinite(row.trib)?tr("Tributary width",`${f2(row.trib)} ft`,""):""}
+      ${tr("DC1 deck slab",k(row.deckDC1),"")}
+      ${tr("DC1 total",k(row.dc1),"deck, haunch, SIP forms, soffit")}
+      ${tr("DC2",k(row.dc2),"curbs, railings, sidewalks, median, added")}
+      ${tr("DW",k(row.dw),"wearing surface")}
+      ${tr("Pedestrian PL",k(row.pl),"")}
+      ${tr("Total",`<b>${k(row.total)}</b>`,"beam self-weight not included")}</table>`;
+  }
+  const rr=XS.trucks.length&&XS.ctx?xsReactions(p,geo):null;
+  if(rr) h+=`<div class="xs-ps">Trucks on the deck (${rr.N}, m = ${f2(rr.m)})</div><table>
+      ${tr("Lever rule R / g",`${f3(rr.lev[j])} / <b>${f3(rr.gLev[j])}</b>`,"")}
+      ${tr("Rigid section R / g",`${f3(rr.rig[j])} / <b>${f3(rr.gRig[j])}</b>`,"")}</table>`;
+  h+=`<div class="xs-pf"><button type="button" class="lbtn" data-xsgo="steps">Worked steps for ${nm}</button></div></div>`;
+  el.innerHTML=h; el.hidden=false;
+  el.querySelector(".xs-x").addEventListener("click",xsClosePop);
+  const go=el.querySelector("[data-xsgo]"); if(go) go.addEventListener("click",()=>{ const t=$("steps"); if(!t) return; xsClosePop(); if(!(window.LXL&&LXL.reveal(t,true))) t.scrollIntoView({block:"start"}); });
+}
+document.addEventListener("keydown",ev=>{ if(ev.key==="Escape"&&XS.pop>=0) xsClosePop(); });
+
 /* -------------------- FIGURES -------------------- */
 const C={deck:"#dcd9d2",deckEdge:"#b9b6ad",girder:"#1f4e79",girderInt:"#3a6ea0",barrier:"#8a887f",
   load:"#a41f16",dim:"#8f8d85",ink:"#33352f",void:"#fbfbf9"};
@@ -1922,7 +2324,9 @@ function drawCrossSection(p,geo,md){
   let sc=(W-2*pad)/geo.Wdeck;
   // reserve top room for the tallest edge appurtenance stack (curb + railing) + its label
   let headPx=6; if(window.MD&&window.MD.headroom){ try{ headPx=window.MD.headroom(p,geo,sc); }catch(e){} }
-  const topRoom=Math.max(74, 40+headPx+14), botRoom=68;   // botRoom holds the spacing chain + a d_e row
+  const R0=window.lldfLast&&window.lldfLast.R, barOn=!slabType&&xsOn("xsBars")&&R0&&R0.members&&R0.members.length===p.Nb;   // LLXI: factor bars
+  const barRoom=barOn?36:0;
+  const topRoom=Math.max(74, 40+headPx+14), botRoom=68+barRoom;   // botRoom holds the spacing chain + a d_e row (+ the LLXI factor bars)
   const availV=H-topRoom-botRoom, needV=(tsFt+dFt)*sc;
   if(shape && needV>availV) sc=sc*availV/needV;
   const drawnW=geo.Wdeck*sc, xoff=pad+((W-2*pad)-drawnW)/2;
@@ -1982,8 +2386,9 @@ function drawCrossSection(p,geo,md){
         s+=`<text x="${cx}" y="${beamTop+beamH+25}" font-size="7.5" font-weight="700" fill="${cc.col}" text-anchor="middle">${cc.ab}</text>`;
       }}
     }
+    if(barOn) s+=xsBarsSVG(p,geo,R0,X,sc,beamTop+beamH+31);   // LLXI: g_M, g_V, g_Δ under each girder
     // dimension chain: O_L, S1..S(n-1), O_R
-    const dimY=beamTop+beamH+38;
+    const dimY=beamTop+beamH+38+barRoom;
     s+=dimSeg(X(0),X(p.OL),dimY,`O_L=${f2(p.OL)}′`);
     for(let i=0;i<geo.pos.length-1;i++) s+=dimSeg(X(p.OL+geo.pos[i]),X(p.OL+geo.pos[i+1]),dimY,`${f2(p.spacings[i])}′`);
     s+=dimSeg(X(geo.Wdeck-p.OR),X(geo.Wdeck),dimY,`O_R=${f2(p.OR)}′`);
@@ -1994,8 +2399,12 @@ function drawCrossSection(p,geo,md){
   } else {
     s+=`<text x="${W/2}" y="${beamTop+40}" font-size="11" fill="${C.muted}" text-anchor="middle">Solid slab — no discrete girders</text>`;
   }
+  // LLXI: the interactive layers (handles, added line loads, trucks, drag preview); class xs-ui, left out of the Report's copy
+  XS.ctx={p,geo,X,sc,deckY,deckH,beamTop,beamH,W,H,slabType,beams:!!(shape||isCell)};
+  s+=xsLayersSVG();
   s+=`</svg>`;
   host.innerHTML=s;
+  xsAfterDraw();
   let cap=`Figure 1 — Typical cross-section: ${p.Nb} × ${family.toLowerCase()}${slabType?"":` (d=${f0(p.depth)}″)`}, ${f0(p.ts)}″ deck, S_avg=${f2(geo.Savg)} ft, d_e=${f2(geo.deGov)} ft`;
   if(mdC){
     const seen=[], names=[];
@@ -2003,6 +2412,7 @@ function drawCrossSection(p,geo,md){
     const sys=mdC.adjacent?`Adjacent box/deck beam system — MassDOT §3.8 (cross-section f/g)`:`Beam-slab system — MassDOT §3.5.3`;
     cap+=`  ·  ${sys}.  Beam types — ${names.join("; ")}.`;
   }
+  if(barOn) cap+=`  ·  Bars under each girder: M = g_M, V = g_V, Δ = g_Δ, to one scale.`;
   $("cap-xsec").textContent=cap;
 }
 
@@ -2094,7 +2504,8 @@ function serialize(includeResults){
   if($("fcGirder")&&$("fcGirder").value!=="") inputs.fcGirder=+$("fcGirder").value;
   if($("fcDeck")&&$("fcDeck").value!=="") inputs.fcDeck=+$("fcDeck").value;
   inputs.owner=($("owner")&&$("owner").value)||"AASHTO";
-  if($("ctBoxI")&&$("ctBoxI").value.trim()) inputs.ctBoxI=$("ctBoxI").value.trim();   // LLCT: optional   // LLOW (2026-12-01): new optional field; absent in older saves = AASHTO
+  if($("ctBoxI")&&$("ctBoxI").value.trim()) inputs.ctBoxI=$("ctBoxI").value.trim();
+  inputs.spacingFlagPct=spVarLim();   // LLDF-SAVG: new optional field; absent in older saves = 25   // LLCT: optional   // LLOW (2026-12-01): new optional field; absent in older saves = AASHTO
   // LLKG (2026-12-01): the K_g basis (new optional block; absent in older saves = 'entered', the tool before)
   inputs.kg={mode:kgMode(),mat:$("kgMat").value,steelSrc:$("kgSteelSrc").value,w:$("kgW").value,th:+$("th").value||0,yb:+$("yb").value||0,
     plate:{D:+$("pgD").value,tw:+$("pgTw").value,bt:+$("pgBt").value,tt:+$("pgTt").value,bb:+$("pgBb").value,tb:+$("pgTb").value}};
@@ -2148,6 +2559,7 @@ function applyState(obj){
     // LLOW (2026-12-01): the owner; absent (older saves) = AASHTO. Opening a project never applies an owner's defaults.
     if($("owner")){ $("owner").value=["AASHTO","RIDOT","MassDOT","CTDOT"].includes(inp.owner)?inp.owner:"AASHTO"; ownerNote(); }
     if($("ctBoxI")) $("ctBoxI").value=(typeof inp.ctBoxI==="string")?inp.ctBoxI:"";   // LLCT
+    if($("spVarLim")) $("spVarLim").value=(inp.spacingFlagPct!=null&&isFinite(+inp.spacingFlagPct))?+inp.spacingFlagPct:25;   // LLDF-SAVG
     /* LLKG (2026-12-01) migration: a project saved before has no inputs.kg: it opens in the 'entered' basis (its typed I, A, e_g, n, as before;
        results unchanged) with t_h = 0 (no haunch known; it is used only by a later library pick). */
     { const k=(inp.kg&&typeof inp.kg==="object")?inp.kg:null, num=(v,d)=>(v!=null&&isFinite(+v))?+v:d;
@@ -2298,6 +2710,7 @@ $("stdSection").addEventListener("change",()=>{ applySection($("stdSection").val
 kgFillW();
 $("owner").addEventListener("change",onOwner); ownerNote();   // LLOW
 $("ctBoxI").addEventListener("input",()=>{ if($("liveUpdate").checked) run(); scheduleAutosave(); });   // LLCT
+$("spVarLim").addEventListener("input",()=>{ if($("liveUpdate").checked) run(); scheduleAutosave(); });   // LLDF-SAVG
 ["kgMode","kgMat","kgSteelSrc","kgW"].forEach(id=>$(id).addEventListener("change",()=>{
   if(id==="kgMat"&&$("kgMat").value==="steel"&&$("beamShape")) $("beamShape").value="steel-i";
   run(); scheduleAutosave(); }));
@@ -2354,6 +2767,7 @@ $("projFile").addEventListener("change",projImportFile);
 let rz; window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(run,120);});
 
 function initApp(){
+  xsInit();   // LLXI
   renderSpacingTable();
   renderSpanRows();
   migrateLLDFonce();
@@ -2898,6 +3312,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       medJoint:chk("medJoint"),
       swSpecial:chk("swSpecial"),
       pedPsf:num("pedPsf"), fwsPsf:num("fwsPsf"), swMountH:num("swMountH")||8, sipPsf:num("sipPsf"), sipBf:num("sipBf"),   // LLOW (2026-12-01)
+      sofFL:num("sofFL"), sofBL:num("sofBL"), sofFR:num("sofFR"), sofBR:num("sofBR"),   // LLSOF (2026-12-03): overhang soffit depths (in), 0 = none
       uwConc:num("uwConc")||0.150, uwWS:num("uwWS")||0.140
     }, e);   // e supplies curbL/curbWL/curbTL/…, railL/railOffL/railPlfL/…, swIncL/swL/swThkL/…
   }
@@ -3084,10 +3499,12 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     const pile=(P,xL)=>{ const e=xL-xbar; return ub.map((x,i)=>P/N + Math.max(0, P*e*c[i]/S)); };  // no uplift relief
     const equal=P=>ub.map(()=>P/N);
     const two=(P,xL)=>{ const r=ub.map(()=>0); if(N===1){r[0]=P;return r;}
-      // Overhang load: simple-span lever about the first interior beam — P(1+a/S) on the exterior
-      // beam and −P·a/S on the next one (sums to P).
-      if(xL<=ub[0]){ const S1=ub[1]-ub[0], a=ub[0]-xL; if(S1>0){ r[0]=P*(1+a/S1); r[1]=-P*a/S1; } else r[0]=P; }
-      else if(xL>=ub[N-1]){ const S1=ub[N-1]-ub[N-2], a=xL-ub[N-1]; if(S1>0){ r[N-1]=P*(1+a/S1); r[N-2]=-P*a/S1; } else r[N-1]=P; }
+      // Overhang load: simple-span lever about the first interior beam — P(1+a/S) on the exterior beam.
+      /* LLTW (2026-12-03, engineer's decision GD14 / pending F6; CLAUDE.md §4): the relief on the first interior beam, −P·a/S, is ignored
+         (taken as 0, conservative; the shares then sum to P(1 + a/S)), as the Steel Bridge app (engine/loads.js two). Before: r[1]=-P*a/S1
+         (r[N-2] likewise). r.relief keeps the ignored value for the worked steps. */
+      if(xL<=ub[0]){ const S1=ub[1]-ub[0], a=ub[0]-xL; if(S1>0&&a>0){ r[0]=P*(1+a/S1); r[1]=0; r.relief={j:1,v:-P*a/S1,a,S:S1,ext:0}; } else r[0]=P; }
+      else if(xL>=ub[N-1]){ const S1=ub[N-1]-ub[N-2], a=xL-ub[N-1]; if(S1>0&&a>0){ r[N-1]=P*(1+a/S1); r[N-2]=0; r.relief={j:N-2,v:-P*a/S1,a,S:S1,ext:N-1}; } else r[N-1]=P; }
       else { let k=0; while(k<N-2 && ub[k+1]<xL) k++; const t=(xL-ub[k])/((ub[k+1]-ub[k])||1); r[k]=P*(1-t); r[k+1]=P*t; } return r; };
     /* LLR6 (2026-12-01): RIDOT BDM 3.3.1, 60 / 40, ported from apps/steel-bridge/engine/loads.js r64 (same rule, same numbers):
        an edge load (curb / railing / sidewalk slab) goes 60 % to the beams carrying it (the fascia beam of its side, or every beam
@@ -3128,20 +3545,29 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
        tributary share). Blank (every project saved before) or not CTDOT: as before. */
     const ctW=ctWeights(p,N);
     if(ctW){ const tot=deckDC1.reduce((a,v)=>a+v,0); ctW.forEach((w,i)=>{ deckDC1[i]=tot*w; }); }
-    const dc1=deckDC1.map((v,i)=>v+sip[i]+haunch[i]);
+    /* LLSOF (2026-12-03, engineer's decision; MassDOT 3.5.3.3, the soffit concrete at the exterior beams; CLAUDE.md §4): a thickened
+       overhang tapering from the fascia to the edge of the exterior beam's top flange. Per side, with both depths entered (> 0):
+       L_taper = overhang (deck edge to the exterior beam's centreline) − b_f/2, the extra depth below the slab
+       d = max(0, (t_fascia + t_flange)/2 − t_s), w_sof = γ_c × L_taper × d/12, DC1 on that side's exterior beam only (the slab t_s over the
+       overhang is already in the deck DC1). Any owner (an input, 0 = none: every project saved before adds nothing). */
+    const sof=ub.map(()=>0), sofSide=[["L",0,ub[0]],["R",N-1,Wd-ub[N-1]]].map(([sd,j,ov])=>{ const tf=+a["sofF"+sd]||0, tb=+a["sofB"+sd]||0;
+      if(!(tf>0&&tb>0)) return null; const L=Math.max(ov-sipBf/2,0), d=Math.max((tf+tb)/2-p.ts,0), w=concUW()*L*d/12;
+      return {sd,j,ov,tf,tb,L,d,w}; }).filter(Boolean);
+    if(N>=1) sofSide.forEach(o=>{ sof[o.j]+=o.w; });
+    const dc1=deckDC1.map((v,i)=>v+sip[i]+haunch[i]+sof[i]);
     const dc2=ub.map(()=>0), dw=ub.map(()=>0), pl=ub.map(()=>0);
     const loads=allLoads(p,geo);
     const perLoad=loads.map(L=>{ const P=+L.plf||0, xL=+L.x||0, r=ctW?Object.assign(ctW.map(w=>P*w),{ct:true}):applyDist(P,xL,L.dist,L);
       if(ctW) L.dist="ctI";
       const bucket=L.cat==="DC1"?dc1:(L.cat==="DW"?dw:(L.cat==="PL"?pl:dc2));
       r.forEach((v,i)=>bucket[i]+=v);
-      return {L,P,x:xL,dist:L.dist,e:xL-xbar,r,...(r.car?{car:r.car,rest:r.rest}:{})};
+      return {L,P,x:xL,dist:L.dist,e:xL-xbar,r,...(r.car?{car:r.car,rest:r.rest}:{}),...(r.relief?{relief:r.relief}:{})};
     });
     const rows=ub.map((x,i)=>({i,x,cls:cls[i],trib:trib[i],deckDC1:deckDC1[i],dc1:dc1[i],dc2:dc2[i],dw:dw[i],pl:pl[i],
       dcTot:dc1[i]+dc2[i],total:dc1[i]+dc2[i]+dw[i]+pl[i]}));
-    return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,haunch,thIn,cls,ctW,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
+    return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,haunch,thIn,sof,sofSide,cls,ctW,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
   }
-  window.MD={classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS};
+  window.MD={classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS,footprints,heights};   // LLXI: footprints, heights
 
   /* ===== per-beam classification override table (in the beam layout) ===== */
   let clsBuilt=false, clsBody;
@@ -3261,7 +3687,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
           ["Deck slab:","DC1 = deck slab by tributary area only — <b>beam self-weight is not included</b>."]])
       : mm ? llNL("Method: MassDOT §3.5.3.",[["Wearing surface (DW):","distributed equally to all beams."],
           ["Pile-cap analogy, by beam class (3.5.3.4, 3.5.3.5):","curbs, railings, sidewalk slabs and median (DC2) and pedestrian LL: the <b>pile-cap analogy</b> (A = 1 for all beams, group centroid, <b>no uplift relief</b>) for the exterior beams, the 1st interior roadway beam and the sidewalk beams; <b>P/N</b> for the other interior beams, and for the exterior safety-curb beam under the pedestrian load."],
-          ["Deck slab:","DC1 = deck slab by tributary area, plus the haunch t<sub>h</sub> × b<sub>f</sub> and any stay-in-place forms (3.5.3.3) — <b>beam self-weight is not included</b>."]])
+          ["Deck slab:","DC1 = deck slab by tributary area, plus the haunch t<sub>h</sub> × b<sub>f</sub>, any stay-in-place forms and the soffit concrete of a thickened overhang on the exterior beam of that side (3.5.3.3) — <b>beam self-weight is not included</b>."]])
       : llNL("Method: typical AASHTO (all-equal).",[["Equal shares:","all superimposed dead load (DC2 + DW) and pedestrian LL are distributed <b>equally</b> to every beam (Σ/N)."],
           ["Deck slab:","DC1 = deck slab by tributary area only — <b>beam self-weight is not included</b>."]]);
     body.innerHTML=rows.map(r=>{ const cc=CLS[r.cls]||CLS.interior;
@@ -3277,10 +3703,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       ["Equal:","Σ/N to all beams."],["MassDOT pile-cap:","A=1, no uplift relief → each beam ≥ P/N."],
       ["MassDOT 3.5.3 (by beam class):","the pile-cap share for the exterior beams, the 1st interior roadway beam and the sidewalk beams; P/N<sub>b</sub> for the other interior beams (3.5.3.4(2)) and, under the pedestrian load, for the exterior safety-curb beam (3.5.3.5)."],
       ["RIDOT 60 / 40:","0.6P evenly to the beams carrying the load, 0.4P evenly to the others (interior beams only for a curb, railing or sidewalk), RIDOT BDM 3.3.1."],
-      ["Two adjacent beams:","split by position to the beams either side; a load on an overhang is levered about the first interior beam: P(1+a/S) to the exterior beam and −P·a/S to the next."],
+      ["Two adjacent beams:","split by position to the beams either side; a load on an overhang is levered about the first interior beam: P(1+a/S) to the exterior beam; the relief −P·a/S on the first interior beam is ignored (taken as 0, conservative), so the shares of such a load add up to more than P."],
       ["Deck slab:",`<b>DC1 shown here = deck slab by tributary area only</b> (t<sub>s</sub>=${p.ts}″ × ${f3(concUW())} kcf) <i>plus</i> any DC1-category loads you add.`],
       ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app, so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
-      ["Not auto-included:","diaphragms/haunch/soffit — add them as DC1 rows if required."],
+      ["Overhang soffit:","the concrete of a thickened overhang below the deck slab (MassDOT 3.5.3.3): γ<sub>c</sub> × (overhang − b<sub>f</sub>/2) × [(t<sub>fascia</sub> + t<sub>flange</sub>)/2 − t<sub>s</sub>], DC1 on the exterior beam of that side only, when both depths are entered (any owner); the taper is taken to end at the edge of the exterior beam's top flange (b<sub>f</sub> from the stay-in-place row; 0 = to the beam centreline)."],
+      ["Not auto-included:","diaphragms — add them as DC1 rows if required."],
       ["Adjacent box/deck:","the further MassDOT §3.8.2 modifications are not applied: these loads are distributed by the methods above, with the beam classes of Fig. 3.8.1-1."],
       ["Worked steps:","step-by-step arithmetic for every load is in <b>§4D Dead Load Distribution</b> below."]],{x:[7]});
   }
@@ -3346,7 +3773,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
         `<tr>${L1}w<sub>DC1,i</sub> — deck slab (klf)</td>${rows.map(r=>`<td>${f3(r.deckDC1)}</td>`).join("")}</tr>`),
       note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
         ["For reference only:",`the current section (A = ${f2(p.A||0)} in², ${D.steel?"steel 0.490":("concrete "+f3(concUW()))} kcf) would weigh ${f3(D.selfWt)} klf per beam.`],
-        ["Also not auto-generated:","haunch, diaphragms and stay-in-place forms — add them as DC1 rows in the loads table if they govern."]])});
+        ["Also not auto-generated:","diaphragms — add them as DC1 rows in the loads table if they govern (the haunch, stay-in-place forms and overhang soffit concrete have their own steps below when entered)."]])});
     if(D.ctW) st.push({title:"CTDOT 4.6.2.2.1aCT — loads in proportion to each box's I",ref:"CTDOT BRSDM Vol. 2 4.6.2.2.1aCT",   // LLCT (2026-12-01)
       tex:`DL_k=DL_{total}\\,\\dfrac{I_k}{\\sum_{i=1}^{n} I_i}`,
       vars:[{s:"\\sum I_i",d:"total moment of inertia of the boxes",v:commas(Math.round(document.getElementById("ctBoxI").value.split(/[,;\\s]+/).filter(Boolean).map(Number).reduce((a,v)=>a+v,0))),u:" in⁴"}],
@@ -3361,6 +3788,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       vars:[{s:"q_{SIP}",d:"stay-in-place forms",v:f2(D.sipQ),u:" psf"},{s:"b_f",d:"girder top width (clear bay = S − b_f)",v:f2(D.sipBf*12),u:" in"}],
       extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,`<tr>${L1}w<sub>SIP,i</sub> (klf)</td>${rows.map((r,i)=>`<td>${f3(D.sip[i])}</td>`).join("")}</tr>`),
       note:"Noncomposite dead load, half of each clear bay to the beam on either side (RIDOT BDM 3.3.1); added to DC1."});
+    D.sofSide.forEach(o=>st.push({title:`DC1 — ${o.sd==="L"?"left":"right"} overhang soffit concrete (exterior beam B${o.j+1})`,ref:"MassDOT §3.5.3.3",   // LLSOF (2026-12-03)
+      tex:`\\begin{aligned} L_{taper}&=a_{oh}-\\dfrac{b_f}{24}=${f2(o.ov)}-\\dfrac{${f2(D.sipBf*12)}}{24}=${f3(o.L)}\\ ${T("ft")}\\\\ d&=\\dfrac{t_{fascia}+t_{flange}}{2}-t_s=\\dfrac{${f2(o.tf)}+${f2(o.tb)}}{2}-${f2(p.ts)}=${f2(o.d)}\\ ${T("in")}\\\\ w_{sof}&=\\gamma_c\\,L_{taper}\\,\\dfrac{d}{12}=${f3(concUW())}\\times ${f3(o.L)}\\times\\dfrac{${f2(o.d)}}{12}=${f3(o.w)}\\ ${T("klf")}\\end{aligned}`,
+      vars:[{s:"a_{oh}",d:"overhang, deck edge to the exterior beam's centreline",v:f2(o.ov),u:" ft"},{s:"b_f",d:"girder top width (stay-in-place row)",v:f2(D.sipBf*12),u:" in"},
+            {s:"t_{fascia}",d:"overhang depth at the deck edge",v:f2(o.tf),u:" in"},{s:"t_{flange}",d:"overhang depth at the edge of the top flange",v:f2(o.tb),u:" in"},{s:"t_s",d:"deck slab thickness (already in the deck DC1)",v:f2(p.ts),u:" in"}],
+      note:"The soffit concrete of a thickened overhang (MassDOT 3.5.3.3), tapering from the fascia to the edge of the exterior beam's top flange: only the concrete below the deck slab is added (the slab over the overhang is in the tributary deck DC1), as a trapezoid of mean depth d; all of it to the exterior beam of this side, added to its DC1. A mean depth below t_s adds nothing (taken as 0)."}));
 
     /* --- 4D.3 pile-cap group properties --- */
     st.push({title:"Beam group properties — pile-cap analogy",ref:"MassDOT §3.5.3.4",
@@ -3383,7 +3815,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       vars:[{s:"P",d:"line load being distributed",v:"—",u:" klf"},
             {s:"x_L",d:"transverse position of the load from the left deck edge",v:"—",u:" ft"},
             {s:"e",d:"eccentricity of the load about the beam group centroid",v:"—",u:" ft"}],
-      note:llNL("How the rules above are applied:",[["Two adjacent beams:","load on an overhang a beyond the exterior beam: R<sub>ext</sub> = P(1 + a/S), R<sub>next</sub> = −P·a/S (simple-span lever about the first interior beam, S = exterior bay)."],   // LLNL
+      note:llNL("How the rules above are applied:",[["Two adjacent beams:","load on an overhang a beyond the exterior beam: R<sub>ext</sub> = P(1 + a/S) (simple-span lever about the first interior beam, S = exterior bay); the relief −P·a/S on the first interior beam is ignored, R<sub>next</sub> = 0 (conservative)."],   // LLNL
         ["No uplift relief:","the <b>max[ ]</b> in the pile-cap expression is the no-uplift-relief rule of §3.5.3.4: a beam on the far side of the centroid is never credited with a reduction below its P/N<sub>b</sub> share, so the sum of the distributed reactions is generally larger than P."],
         ["Wearing surface (DW):","distributed <b>Equal</b> per §3.5.3.5."],["Auto-generated rows:",`current method for auto-generated DC2 rows: <b>${D.method==="ridot"?"RIDOT 60 / 40 (BDM 3.3.1)":(mm?"MassDOT pile-cap":"Equal (typical AASHTO)")}</b>.`]])});
 
@@ -3397,6 +3829,13 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
         extra:tbl(`<th style="text-align:left">Beam</th>${bh}<th>Σ</th>`,`<tr>${L1}<b>R<sub>i</sub> (klf)</b></td>${q.r.map(v=>`<td><b>${v>0.0005?f3(v):"—"}</b></td>`).join("")}<td><b>${f3(q.r.reduce((a,v)=>a+v,0))}</b></td></tr>`),
         note:"Σ R_i = P (the 60 / 40 split is in equilibrium)."+(nr?"":" No other beam: all of it to the carrying beams.")});
     });
+
+    /* --- LLTW (2026-12-03): every "two adjacent beams" load outside an exterior beam, the relief ignored (CLAUDE.md §6) --- */
+    D.perLoad.filter(q=>q.relief&&Math.abs(q.P)>0).forEach(q=>{ const rl=q.relief;
+      st.push({title:`Two adjacent beams, a load outside B${rl.ext+1} — ${q.L.desc}`,ref:"lever rule; relief ignored",
+        tex:`\\begin{aligned} R_{B${rl.ext+1}}&=P\\left(1+\\dfrac{a}{S}\\right)=${f3(q.P)}\\left(1+\\dfrac{${f2(rl.a)}}{${f2(rl.S)}}\\right)=${f3(q.r[rl.ext])}\\ ${T("klf")}\\\\ R_{B${rl.j+1}}&=\\max\\!\\left(0,\\;-\\dfrac{P\\,a}{S}\\right)=\\max(0,\\;${f3(rl.v)})=0\\end{aligned}`,
+        vars:[{s:"P",d:"line load — "+q.L.desc,v:f3(q.P),u:" klf"},{s:"a",d:`distance of the load outside beam B${rl.ext+1}`,v:f2(rl.a),u:" ft"},{s:"S",d:`spacing B${Math.min(rl.j,rl.ext)+1}–B${Math.max(rl.j,rl.ext)+1}`,v:f2(rl.S),u:" ft"}],
+        note:`Simple-span lever about the first interior beam. The relief on B${rl.j+1} (−P·a/S = ${f3(rl.v)} klf) is ignored, taken as 0 (conservative), as in the Steel Bridge app; the shares add up to P(1 + a/S) = ${f3(q.r[rl.ext])} klf, more than P.`}); });
 
     /* --- 4D.5 worked example on the governing load --- */
     const pilecapLoads=D.perLoad.filter(q=>q.dist==="pilecap"&&Math.abs(q.P)>0);
@@ -3540,7 +3979,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   if(typeof run==="function"){ const _run=run; run=function(){ const r=_run.apply(this,arguments); try{ renderMD(); }catch(e){ console.warn("renderMD",e); } return r; }; }
 
   // ---- wire the new top inputs into the app's run() + autosave ----
-  const IDS=["mdMethod","wsThk","fwsPsf","swMountH","sipPsf","sipBf","medW","medThk","medJoint","swSpecial","pedPsf",
+  const IDS=["mdMethod","wsThk","fwsPsf","swMountH","sipPsf","sipBf","sofFL","sofBL","sofFR","sofBR","medW","medThk","medJoint","swSpecial","pedPsf",
     "curbL","curbWL","curbTL","curbR","curbWR","curbTR",
     "railL","railOffL","railPlfL","faceL","railR","railOffR","railPlfR","faceR",
     "swIncL","swL","swThkL","swIncR","swR","swThkR","uwConc","uwWS"];
@@ -3559,7 +3998,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     try{ const a=(obj&&obj.inputs&&obj.inputs.appurt)||null; if(a){
       const setV=(id,v)=>{ const el=document.getElementById(id); if(el&&v!=null&&v!=="") el.value=v; };
       const setC=(id,v)=>{ const el=document.getElementById(id); if(el&&v!==undefined) el.checked=!!v; };
-      setV("mdMethod",a.method); setV("wsThk",a.wsThk); [["fwsPsf",0],["swMountH",8],["sipPsf",0],["sipBf",0]].forEach(([id,d])=>{ const e=document.getElementById(id); if(e) e.value=(a[id]!=null&&isFinite(+a[id]))?a[id]:d; });   // LLOW: absent = the defaults
+      setV("mdMethod",a.method); setV("wsThk",a.wsThk); [["fwsPsf",0],["swMountH",8],["sipPsf",0],["sipBf",0],["sofFL",0],["sofBL",0],["sofFR",0],["sofBR",0]].forEach(([id,d])=>{ const e=document.getElementById(id); if(e) e.value=(a[id]!=null&&isFinite(+a[id]))?a[id]:d; });   // LLOW: absent = the defaults
       setV("medW",a.medW); setV("medThk",a.medThk); setV("pedPsf",a.pedPsf);
       setC("medJoint",a.medJoint); setC("swSpecial",a.swSpecial);
       setC("curbL",a.curbL); setV("curbWL",a.curbWL); setV("curbTL",a.curbTL);
@@ -3773,9 +4212,28 @@ function model(){
       var bm=ms.reduce(function(a,b){ return b.gM>a.gM?b:a; }), bv=ms.reduce(function(a,b){ return b.gV>a.gV?b:a; }), nm=t==="int"?"Interior girders":"Exterior girders";
       gl.push([nm+", moment: g_M (governs at "+bm.label+")",N(bm.gM,3)+strip,"B"+(bm.j+1)+"/gM"]);
       gl.push([nm+", shear: g_V (governs at "+bv.label+")",N(bv.gV,3)+strip,"B"+(bv.j+1)+"/"+(slab?"gM":"gV")]); });
+    if(R.defl) gl.push(["Live-load deflection, every girder: g_Δ (Art. 2.5.2.6.2)",N(R.defl.g,3),"dfl/gD"]);   // LLDEF (2026-12-03)
     items.push({type:"kv",rows:gl});
     if(p.spans.length>1) items.push({type:"note",text:"Design region: "+plain(p.Ldesc)+", L = "+N(p.L,2)+" ft ([[geo/L]]). The report is for the region selected on the sheet."});
-    secs.push({title:"Summary of distribution factors",subs:[{title:"Distribution factors by member",items:items}]});
+    var subs2=[{title:"Distribution factors by member",items:items}];
+    /* LLC2 (2026-12-03, engineer's decision): MassDOT 3.5.3.11 Case II worked in the report (it was on the sheet only, under the summary).
+       Shown only: g_II is a Strength II factor and is not in the design factors above (display; no result changes). */
+    if(R.mdsw&&R.mdsw.caseII&&R.mdsw.caseII.length){ var w2=SharedSteps.work("md2"), g2=R.geo;
+      R.mdsw.caseII.forEach(function(r){ var k=r.label.replace(/[^A-Za-z0-9]/g,""), xr=r.side==="L"?r.f+5:g2.Wdeck-r.f-5;
+        w2.add({id:k+".e",label:"Case II, girder "+r.label+": eccentricity of the truck about the girder group (the truck 2 ft from the "+(r.side==="L"?"left":"right")+" barrier face, its resultant 2 + 3 = 5 ft from the face, the sidewalk ignored)",sym:"e",eq:"x_{truck} - \\bar{x}",sub:"("+N(xr,3)+" - "+N(p.OL,3)+") - "+N(g2.xc,3),value:r.e,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.11"});
+        w2.add({id:k+".R",label:"Case II, girder "+r.label+": pile cap (rigid cross-section), one truck",sym:"R",eq:"\\frac{1}{N_{b}} + \\frac{x_{i} e}{\\sum x^{2}}",sub:"\\frac{1}{"+p.Nb+"} + \\frac{("+N(r.xi,3)+")("+N(r.e,3)+")}{"+N(g2.sumX2,3)+"}",value:r.R,unit:"",d:4});
+        w2.add({id:k+".g",label:"Case II, girder "+r.label+": Strength II distribution factor (m = 1.20, one lane)",sym:"g_{II}",eq:"1.20 R",sub:"1.20("+N(r.R,4)+")",value:r.g,unit:"",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.11"}); });
+      subs2.push({title:"MassDOT 3.5.3.11 Case II, sidewalk beams (Strength II)",items:[one("md2",w2.steps,"Case II: one truck 2 ft from the barrier face as if the sidewalk were not there","MassDOT LRFD Bridge Manual Part I §3.5.3.11"),
+        {type:"note",text:"Case II is a Strength II check: one design truck, no lane load, no dynamic load allowance (IM), no pedestrian load, the pile cap with m = 1.20. g_II is shown here only: it is not in the design factors g_M and g_V of the table above (Strength I) and is not sent to the design apps. Check the sidewalk beams for Strength II with g_II separately."},
+        {type:"note",text:"On the sheet: [[tab:summary|2.0 summary]] (the Case I / Case II note under the table)."}]}); }
+    /* LLDEF (2026-12-03, engineer's request): the live-load deflection distribution factor, worked (display; no result changes). */
+    if(R.defl){ var dD=R.defl, w3=SharedSteps.work("dfl");
+      w3.add({id:"NL",label:"Number of design lanes, all loaded"+(dD.ridot?" (RIDOT case 1, the lanes over the whole roadway)":""),sym:"N_{L}",eq:"",sub:"",value:dD.NL,unit:"",d:0,ref:ED+" Art. 3.6.1.1.1, 2.5.2.6.2",note:dD.ridot?"":"As worked in the cross-section geometry (§3)."});
+      w3.add({id:"m",label:"Multiple presence factor for "+dD.NL+" loaded lane"+(dD.NL>1?"s":""),sym:"m",eq:"",sub:"",value:dD.m,unit:"",d:2,ref:ED+" Table 3.6.1.1.2-1"});
+      w3.add({id:"gD",label:"Live-load deflection distribution factor: all design lanes loaded, all girders deflect equally",sym:"g_{\\Delta}",eq:"\\frac{m N_{L}}{N_{b}}",sub:"\\frac{"+N(dD.m,2)+"("+dD.NL+")}{"+dD.Nb+"}",value:dD.g,unit:"",d:4,ref:ED+" Art. 2.5.2.6.2"});
+      subs2.push({title:"Live-load deflection distribution factor (Art. 2.5.2.6.2)",items:[one("dfl",w3.steps,"g_Δ = m N_L / N_b, the same for every girder",ED+" Art. 2.5.2.6.2"),
+        {type:"note",text:"AASHTO LRFD Art. 2.5.2.6.2 (straight girder systems): all design lanes are loaded and all supporting components deflect equally, with the multiple presence factor of Art. 3.6.1.1.2. g_Δ goes on the deflection live load of Art. 3.6.1.3.2 (the design truck alone, or 25% of the truck with the lane load), with the dynamic load allowance IM on the truck; IM is not part of g_Δ. No pedestrian load and no skew factor. The AASHTO rule is used for every owner. g_Δ is shown here and on the [[tab:summary|sheet's 2.0 summary]] only: it is not in g_M or g_V and is not sent to the design apps."}]}); }
+    secs.push({title:"Summary of distribution factors",subs:subs2});
   }
   /* ---------- 3. Geometry, stiffness, skew ---------- */
   {
@@ -3786,6 +4244,7 @@ function model(){
       else w.add({id:"L",label:"Design span length for the positive-moment and shear region",sym:"L",eq:"L_{"+(d.i+1)+"}",sub:"",value:p.L,unit:"ft",d:2,ref:ED+" Table C4.6.2.2.1-2",note:plain(p.Ldesc)}); }
     var it=[one("geo",w.steps,"Deck, roadway, design lanes and girder layout",ED+" Art. 3.6.1.1.1")];
     var svg=el("fig-xsec")&&el("fig-xsec").querySelector("svg");
+    if(svg){ svg=svg.cloneNode(true); svg.querySelectorAll(".xs-ui").forEach(function(n){ n.remove(); }); }   // LLXI: no handles or trucks in the Report
     if(svg) it.push({type:"figure",svg:svg.outerHTML,caption:"Typical cross-section (as Figure 1 of the [[tab:xsec|sheet]])."});
     subs.push({title:"Cross-section geometry",items:it});
     if(beam){ var wk=SharedSteps.work("");
@@ -3863,6 +4322,10 @@ function model(){
     if(D.haunch.some(function(v){ return v>0; })) rw.forEach(function(r,i){ w5.add({id:"hh.B"+(i+1),label:"Haunch, beam B"+(i+1)+" (DC1)",sym:"w_{h}",eq:"\\frac{t_{h}}{12}\\frac{b_{f}}{12}\\gamma_{c}",sub:"\\frac{"+N(D.thIn,2)+"}{12}\\frac{"+N(D.sipBf*12,2)+"}{12}("+N(gc,3)+")",value:D.haunch[i],unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });   // LLMD
     if(D.sipQ>0) rw.forEach(function(r,i){ w5.add({id:"sip.B"+(i+1),label:"Stay-in-place forms on the clear bays, beam B"+(i+1)+" (DC1)",sym:"w_{SIP}",eq:"\\frac{q_{SIP}}{1000}\\sum\\frac{S - b_{f}}{2}",
       sub:"\\frac{"+N(D.sipQ,2)+"}{1000}("+[i>0?"\\frac{"+N(D.bays[i-1],3)+"}{2}":"",i<rw.length-1?"\\frac{"+N(D.bays[i],3)+"}{2}":""].filter(Boolean).join(" + ")+")",value:D.sip[i],unit:"klf",d:4,ref:"RIDOT BDM 3.3.1"}); });   // LLOW
+    D.sofSide.forEach(function(o){ var k="sof.B"+(o.j+1), sd=o.sd==="L"?"left":"right";   // LLSOF (2026-12-03)
+      w5.add({id:k+".L",label:"Overhang soffit, "+sd+" side: taper length, deck edge to the edge of the top flange of B"+(o.j+1),sym:"L_{taper}",eq:"a_{oh} - \\frac{b_{f}}{24}",sub:N(o.ov,3)+" - \\frac{"+N(D.sipBf*12,2)+"}{24}",value:o.L,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"});
+      w5.add({id:k+".d",label:"Overhang soffit, "+sd+" side: mean depth below the deck slab",sym:"d",eq:"\\frac{t_{fascia} + t_{flange}}{2} - t_{s}",sub:"\\frac{"+N(o.tf,2)+" + "+N(o.tb,2)+"}{2} - "+N(p.ts,2),value:o.d,unit:"in",d:3});
+      w5.add({id:k+".w",label:"Overhang soffit concrete, "+sd+" side, on exterior beam B"+(o.j+1)+" (DC1)",sym:"w_{sof}",eq:"\\gamma_{c} L_{taper} \\frac{d}{12}",sub:"("+N(gc,3)+")("+N(o.L,3)+")\\frac{"+N(o.d,3)+"}{12}",value:o.w,unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
     rw.forEach(function(r,i){ w5.add({id:"dc1.B"+(i+1),label:"DC1, deck slab on the tributary width, beam B"+(i+1),sym:"w_{DC1}",eq:"w_{trib}\\frac{t_{s}}{12}\\gamma_{c}",sub:N(r.trib,3)+"\\left(\\frac{"+N(p.ts,2)+"}{12}\\right)("+N(gc,3)+")",value:r.deckDC1,unit:"klf",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
     var w6=SharedSteps.work("");
     w6.add({id:"xbar",label:"Centroid of the beam group (every beam A = 1)",sym:"\\bar{x}",eq:"\\frac{\\sum x_{i}}{N_{b}}",sub:"\\frac{"+N(ub.reduce(function(s,x){ return s+x; },0),2)+"}{"+Nn+"}",value:D.xbar,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.4"});
@@ -3879,16 +4342,17 @@ function model(){
     if(fs) it0.push({type:"figure",svg:fs.outerHTML,caption:(fc?plain(fc.textContent):"Per-beam dead load")+" (as the figure of the [[tab:dl|Dead load tab]])."});
     if(da&&da.textContent.trim()) it0.push.apply(it0,nlItems(da));   // LLNL: the "Worked steps" item (llNLx, the link back to §4D) is left out, as before
     if(it0.length) subs5.push({title:"Distribution method and the loads on the beams",items:it0});
-    subs5.push({title:"Deck slab (DC1) on the tributary widths",items:[topics("dl",w5.steps,[{key:"trib",title:"Tributary deck widths",ref:"",ids:/^trib/}].concat(D.haunch.some(function(v){ return v>0; })?[{key:"hh",title:"Haunch (DC1)",ref:"MassDOT §3.5.3.3",ids:/^hh/}]:[]).concat(D.sipQ>0?[{key:"sip",title:"Stay-in-place forms (DC1)",ref:"RIDOT BDM 3.3.1",ids:/^sip/}]:[]).concat([{key:"dc1",title:"DC1, deck slab",ref:"MassDOT §3.5.3.3",ids:/^dc1/}])),
+    subs5.push({title:"Deck slab (DC1) on the tributary widths",items:[topics("dl",w5.steps,[{key:"trib",title:"Tributary deck widths",ref:"",ids:/^trib/}].concat(D.haunch.some(function(v){ return v>0; })?[{key:"hh",title:"Haunch (DC1)",ref:"MassDOT §3.5.3.3",ids:/^hh/}]:[]).concat(D.sipQ>0?[{key:"sip",title:"Stay-in-place forms (DC1)",ref:"RIDOT BDM 3.3.1",ids:/^sip/}]:[]).concat(D.sofSide.length?[{key:"sof",title:"Overhang soffit concrete (DC1, exterior beam)",ref:"MassDOT §3.5.3.3",ids:/^sof/}]:[]).concat([{key:"dc1",title:"DC1, deck slab",ref:"MassDOT §3.5.3.3",ids:/^dc1/}])),
       {type:"note",text:"Beam self-weight and the distribution method:"},   // LLNL: a lead and a list (one Report line each)
       {type:"note",text:"• Beam self-weight: not included in DC1 (the design app applies it from the section): "+N(D.selfWt,3)+" klf per beam, for reference."},
+      {type:"note",text:"• Overhang soffit concrete (MassDOT 3.5.3.3): a thickened overhang tapering from the fascia to the edge of the exterior beam's top flange; only the concrete below the deck slab, γ_c × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], DC1 on that side's exterior beam, when both depths are entered"+(D.sofSide.length?"":" (none entered)")+"."},
       {type:"note",text:"• Distribution method: "+(D.method==="aashto"?"typical AASHTO (all beams equal)":(D.method==="ridot"?"RIDOT Bridge Design Manual 3.3.1, 60 / 40":"MassDOT §3.5.3"))+"."},
       {type:"note",text:"• In the app: [[tab:dl|Dead load tab (3.6 distribution, 4D worked steps)]]."}]});
     var bh=rw.map(function(r){ return "B"+(r.i+1); }), it6=[one("dlg",w6.steps,"Beam group properties"+(pl?" and a worked load":""),"MassDOT §3.5.3.4")];
     it6.push({type:"table",caption:"Beam group (every beam A = 1)",head:["Beam"].concat(bh),rows:[["x_i from the left deck edge (ft)"].concat(ub.map(function(x){ return cell(x,2); })),
       ["c_i = x_i − x̄ (ft)"].concat(D.c.map(function(c){ return cell(c,2); })),["c_i² (ft²)"].concat(D.c.map(function(c){ return cell(c*c,2); }))]});
     it6.push.apply(it6,dlNote("Beam group properties"));
-    it6.push({type:"note",text:"Distribution rules available to each load (MassDOT §3.5.3.4–.5): Equal $R_i = P/N_b$; MassDOT pile-cap $R_i = \\max[P/N_b,\\ P/N_b + P e c_i/S]$, $e = x_L - \\bar{x}$; two adjacent beams $R_k = P(1 - t)$, $R_{k+1} = P t$, $t = (x_L - x_k)/(x_{k+1} - x_k)$."});
+    it6.push({type:"note",text:"Distribution rules available to each load (MassDOT §3.5.3.4–.5): Equal $R_i = P/N_b$; MassDOT pile-cap $R_i = \\max[P/N_b,\\ P/N_b + P e c_i/S]$, $e = x_L - \\bar{x}$; two adjacent beams $R_k = P(1 - t)$, $R_{k+1} = P t$, $t = (x_L - x_k)/(x_{k+1} - x_k)$; a load outside an exterior beam: $R_{ext} = P(1 + a/S)$, the relief $-P a/S$ on the first interior beam ignored (taken as 0, conservative)."});
     it6.push.apply(it6,dlNote("Distribution rules"));
     if(pl){ var Pn=pl.P/Nn, sR=pl.r.reduce(function(s,v){ return s+v; },0);   /* the 4D worked example's table (renderDLCalcs: P/N, P·e·c_i/S, R_i) */
       it6.push({type:"table",caption:"Worked load "+plain(pl.L.desc)+": share of every beam (P = "+N(pl.P,3)+" klf, x_L = "+N(pl.x,2)+" ft, e = "+N(pl.e,2)+" ft)",head:["Beam"].concat(bh).concat(["Σ"]),rows:[
@@ -3906,6 +4370,14 @@ function model(){
             eq:!nr?"\\frac{P}{n_{carry}}":(inC?"\\frac{0.6P}{n_{carry}}":"\\frac{0.4P}{n_{rest}}"),sub:!nr?"\\frac{"+N(q.P,3)+"}{"+nc+"}":(inC?"\\frac{0.6("+N(q.P,3)+")}{"+nc+"}":"\\frac{0.4("+N(q.P,3)+")}{"+nr+"}"),value:v,unit:"klf",d:4,ref:"RIDOT BDM 3.3.1"}); }); });
       subs5.push({title:"RIDOT 60 / 40 shares",items:[one("dl6",w64.steps,"Each beam's share of each 60 / 40 load","RIDOT Bridge Design Manual (April 2026) 3.3.1"),
         {type:"note",text:"Curbs, railings and sidewalk slabs: 60 % to the beams carrying them (the fascia beam, or every beam under a sidewalk spanning two or more), 40 % evenly to the interior beams that do not; the median and other loads: 60 % to the beams carrying them, 40 % to all others. Wearing surface equally; pedestrian load to the two adjacent beams (BDM 3.4.1.6)."}]}); }
+    /* LLTW (2026-12-03): "two adjacent beams" loads outside an exterior beam: the exterior share worked, the relief ignored */
+    var tw=D.perLoad.filter(function(q){ return q.relief&&Math.abs(q.P)>0; });
+    if(tw.length){ var wtw=SharedSteps.work("dltw");
+      tw.forEach(function(q,k){ var rl=q.relief;
+        wtw.add({id:"L"+(k+1)+".ext",label:plain(q.L.desc)+" ("+q.L.cat+", P = "+N(q.P,3)+" klf, "+N(rl.a,2)+" ft outside B"+(rl.ext+1)+"): share of exterior beam B"+(rl.ext+1),sym:"R",eq:"P\\left(1 + \\frac{a}{S}\\right)",sub:N(q.P,3)+"\\left(1 + \\frac{"+N(rl.a,2)+"}{"+N(rl.S,2)+"}\\right)",value:q.r[rl.ext],unit:"klf",d:4});
+        wtw.add({id:"L"+(k+1)+".int",label:plain(q.L.desc)+": share of the first interior beam B"+(rl.j+1)+" (the relief −P·a/S = "+N(rl.v,4)+" klf ignored, conservative)",sym:"R",eq:"\\max\\left(0, -\\frac{P a}{S}\\right)",sub:"\\max\\left(0, -\\frac{"+N(q.P,3)+"("+N(rl.a,2)+")}{"+N(rl.S,2)+"}\\right)",value:0,unit:"klf",d:4}); });
+      subs5.push({title:"Two adjacent beams: loads outside an exterior beam",items:[one("dltw",wtw.steps,"Lever rule about the first interior beam, the relief ignored",""),
+        {type:"note",text:"A load outside an exterior beam distributed to the two adjacent beams: the exterior beam takes P(1 + a/S); the negative share (relief) −P·a/S on the first interior beam is ignored, taken as 0 (conservative), as in the Steel Bridge app; the shares add up to more than P."}]}); }
     var DN={equal:"Equal",pilecap:"Pile-cap",two:"Two adjacent",r64:"RIDOT 60 / 40",md353:"MassDOT 3.5.3 (class)",ctI:"CTDOT I_k/ΣI"};
     subs5.push({title:"Every load distributed to the beams",items:[{type:"table",wide:true,head:["Load","Cat.","x_L (ft)","P (klf)","Rule"].concat(rw.map(function(r){ return "B"+(r.i+1); })),
       rows:(D.perLoad.length?D.perLoad.map(function(q){ return [plain(q.L.desc)+(q.L.auto?"":" (user)"),q.L.cat,cell(q.x,2),cell(q.P,3),DN[q.dist]||q.dist].concat(q.r.map(function(v){ return v>0.0005||v<-0.0005?cell(v,3):"—"; })); }):[])
@@ -4379,5 +4851,6 @@ window.addEventListener("load",function(){
 });
 })();
 </script>
+<div id="xsPop" class="xs-pop noprint" role="dialog" aria-label="Beam details" hidden></div>
 </body>
 </html>

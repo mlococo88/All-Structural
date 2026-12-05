@@ -162,9 +162,16 @@
     add({ id: 'final', label: 'Final long-term camber', sym: '\\Delta_{final}', eq: `C_{ps,F}\\Delta_{ps} - C_{sw,F}\\Delta_{sw} - C_{dk,F}${c.dDia > 1e-4 ? '(\\Delta_{dk} + \\Delta_{dia})' : '\\Delta_{dk}'} - C_{sd,F}\\Delta_{sd}`, sub: `${n(+m.psF, 2)}(${n(c.dPS, 4)}) - ${n(+m.swF, 2)}(${n(c.dSW, 4)}) - ${n(+m.dkF, 2)}(${n(dk, 4)}) - ${n(+m.sdF, 2)}(${n(c.dSD, 4)})`, value: c.final, unit: 'in', d: 3, ref: 'PCI Design Handbook' },
       m.psF * c.dPS - m.swF * c.dSW - m.dkF * c.dDK - m.dkF * c.dDia - m.sdF * c.dSD, 'cam.final');
     const MLLd = c.MLLd != null ? c.MLLd : R.MLL, den = c.llDen || 800, kL = ckIx(R, 'LL deflection');
+    // LLDEF (2026-12-04, §4): g_Δ and the 3.6.1.3.2 load (engine/lldef.js) in place of the engine's equivalent uniform load; a result
+    // without R.lldef (the module not loaded): the engine's step as before
+    if (!(window.PSBLLDef && window.PSBLLDef.steps(add, R, { n, g })))
     add({ id: 'dLL', label: 'Live-load deflection (equivalent uniform load, composite section)', sym: '\\Delta_{LL}', eq: '\\frac{5\\,M_{LL}L^{2}}{48\\,E_{c}I_{c}}', sub: `\\frac{5(${g(MLLd * 12, 0)})(${n(Lin, 0)})^{2}}{48(${n(Ec, 0)})(${g(Ic, 0)})}`, value: c.dLL, unit: 'in', d: 3, ref: A10 + '2.5.2.6.2',
       note: `M_LL = ${n(MLLd, 1)} kip-ft per girder (LL + IM with DF_M)${c.MLLd != null ? '; simple-span estimate on a continuous unit' : ''}.` }, 5 * (MLLd * 12) * Lin * Lin / (48 * Ec * Ic), 'cam.dLL');
-    add({ id: 'llLim', label: `Live-load deflection limit${c.llDen ? ' (MassDOT 3.5.6.1)' : ''}`, sym: '\\Delta_{lim}', eq: `\\frac{L}{${den}}`, sub: `\\frac{${n(Lin, 0)}}{${den}}`, value: c.llLim, unit: 'in', d: 3, ref: c.llDen ? 'MassDOT 3.5.6.1' : A10 + '2.5.2.6.2' }, Lin / den, 'cam.llLim');
+    // LLDL (2026-12-04): the limit's source from engine/lldef.js (R.lldef.lim: entered, RIDOT 2.4.2.6, MassDOT 3.5.6.1 or AASHTO); without it as before
+    const lim = R.lldef && R.lldef.lim, LDF = window.PSBLLDef, REF = { RIDOT: 'RIDOT BDM 2.4.2.6', MassDOT: 'MassDOT 3.5.6.1', entered: 'entered (Loads tab)', aashto: A10 + '2.5.2.6.2' };
+    if (lim && LDF) add({ id: 'llLim', label: `Live-load deflection limit (${lim.src === 'aashto' ? 'AASHTO' : lim.src === 'entered' ? 'entered' : lim.src})`, sym: '\\Delta_{lim}', eq: `\\frac{L}{${den}}`, sub: `\\frac{${n(Lin, 0)}}{${den}}`, value: c.llLim, unit: 'in', d: 3, ref: REF[lim.src],
+      note: LDF.limitText(lim) + '.' }, Lin / den, 'cam.llLim');
+    else add({ id: 'llLim', label: `Live-load deflection limit${c.llDen ? ' (MassDOT 3.5.6.1)' : ''}`, sym: '\\Delta_{lim}', eq: `\\frac{L}{${den}}`, sub: `\\frac{${n(Lin, 0)}}{${den}}`, value: c.llLim, unit: 'in', d: 3, ref: c.llDen ? 'MassDOT 3.5.6.1' : A10 + '2.5.2.6.2' }, Lin / den, 'cam.llLim');
     add({ id: 'll.r', label: 'Ratio, live-load deflection', sym: 'D/C', eq: '\\frac{\\Delta_{LL}}{\\Delta_{lim}}', sub: `\\frac{${n(c.dLL, 3)}}{${n(c.llLim, 3)}}`, value: R.checks[kL].r, unit: '', d: 3, ok: R.checks[kL].pass }, c.dLL / c.llLim, `checks.${kL}.r`);
     const hM = R.haunch[5];
     if (R.hp && window.PSBHaunch) {

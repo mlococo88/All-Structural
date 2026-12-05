@@ -243,7 +243,7 @@
       : { t: ['top', 'F_{yt}b_{t}t_{t}', mat.Fyt, p.topB, p.topT], c: ['bottom', 'F_{yb}b_{b}t_{b}', mat.Fyb, p.botB, p.botT] };
     if (pos) w.add({ id: 'Ps', label: 'Plastic force in the deck', sym: 'P_{s}', eq: '0.85f\\prime_{c}b_{eff}t_{s}', sub: `0.85(${n2(mat.fc)})(${n2(deck.beff)})(${dm(ts)})`, value: q.P.s, unit: 'kip', d: 1, ref: `${ED} App. D6.1` });
     ['rt', 'rb'].forEach(k => { if (q.P[k] > 0) w.add({ id: 'P' + k, label: `Plastic force in the ${P_SYM[k][2].toLowerCase()} layer`, sym: P_SYM[k][0], eq: P_SYM[k][1], sub: `${n2(mat.Fyr)}(${n2(k === 'rt' ? Art : Arb)})`, value: q.P[k], unit: 'kip', d: 1, ref: `${ED} App. D6.1` }); });
-    if (pos && !incR && (Art > 0 || Arb > 0)) w.add({ id: 'Prx', label: 'Deck reinforcement in positive flexure', sym: 'P_{rt} = P_{rb}', eq: '', sub: '', value: 0, unit: 'kip', d: 0, note: 'Not counted (option: deck rebar excluded from the positive-flexure plastic moment, conservative).' });
+    if (pos && !incR && (Art > 0 || Arb > 0)) w.add({ id: 'Prx', label: 'Deck reinforcement in positive flexure', sym: 'P_{rt} = P_{rb}', eq: '', sub: '', value: 0, unit: 'kip', d: 0, note: 'Not counted: "Deck rebar in positive M_p" is set to Exclude for this project (Cross-section tab, Deck card, or Settings › Section properties). Leaving the bars out is conservative.' });
     w.add({ id: 'Pc', label: `Plastic force in the compression flange (${fl.c[0]})`, sym: 'P_{c}', eq: fl.c[1], sub: `${n2(fl.c[2])}(${dm(fl.c[3])})(${dm(fl.c[4])})`, value: q.P.c, unit: 'kip', d: 1, ref: `${ED} App. D6.1` });
     w.add({ id: 'Pw', label: 'Plastic force in the web', sym: 'P_{w}', eq: 'F_{yw}Dt_{w}', sub: `${n2(mat.Fyw)}(${dm(p.D)})(${dm(p.tw)})`, value: q.P.w, unit: 'kip', d: 1, ref: `${ED} App. D6.1` });
     w.add({ id: 'Pt', label: `Plastic force in the tension flange (${fl.t[0]})`, sym: 'P_{t}', eq: fl.t[1], sub: `${n2(fl.t[2])}(${dm(fl.t[3])})(${dm(fl.t[4])})`, value: q.P.t, unit: 'kip', d: 1, ref: `${ED} App. D6.1` });
@@ -307,22 +307,35 @@
       eq: top ? '(d - t_{t}) - \\bar{y}' : '\\max(\\bar{y} - t_{b}, 0)', sub: top ? `(${n3(d)} - ${dm(p.topT)}) - ${n3(sec.yb)}` : `\\max(${n3(sec.yb)} - ${dm(p.botT)}, 0)`, value, unit: 'in', d: 3, ref: `${ED} App. D6.3.1` });
     return { Dc: value, steps: w.steps };
   }
-  /* hybrid(p, sec, mat): hybrid factor R_h, 6.10.1.10.1 (GirderDetail rhFactor): 1 when F_yw ≥ the smaller flange F_y;
-     otherwise β = 2D_n t_w/A_fn, ρ = min(F_yw/f_n, 1), R_h = (12 + β(3ρ − ρ³))/(12 + 2β), with D_n the larger distance
-     from the elastic NA of sec to the inside face of a flange. */
+  /* hybrid(p, sec, mat): hybrid factor R_h, AASHTO LRFD 10th Ed. Art. 6.10.1.10.1 (ported from GirderDetail rhFactor; RHYB 2026-12-03,
+     engineer decision: the article's f_n). R_h = 1.0 for a homogeneous section and a web at least as strong as BOTH flanges
+     (F_yw ≥ max(F_yt, F_yb)); otherwise β = 2D_n t_w/A_fn, ρ = min(F_yw/f_n, 1), R_h = (12 + β(3ρ − ρ³))/(12 + 2β), with D_n the larger
+     distance from the elastic NA of sec to the inside face of a flange and A_fn that flange's area (the deck reinforcement is not added
+     to A_fn: the article permits it, not required). f_n: the F_y of the D_n-side flange where that flange yields first (its outer fibre
+     reaches F_y at the smaller moment: F_y,n / c_n ≤ F_y,o / c_o, c the outer fibre's distance from the NA); otherwise the elastic stress
+     in the D_n-side flange at first yield of the opposite flange, f_n = F_y,o c_n / c_o. The opposite side is taken as the flange alone
+     (the deck reinforcement's first yield is not considered: if the bars yield first, f_n and so R_h are lower here, on the safe side).
+     Before RHYB: R_h = 1.0 whenever F_yw ≥ min(F_yt, F_yb), and f_n = the D_n-side flange's F_y in every case. */
   function hybrid(p, sec, mat, tag) {
     const w = St().work('rh.' + (tag || 'x')), ref = `${ED} Art. 6.10.1.10.1`;
-    if (mat.Fyw >= Math.min(mat.Fyt, mat.Fyb) - 1e-9) {
-      w.add({ id: 'Rh', label: 'Hybrid factor (homogeneous section)', sym: 'R_{h}', eq: '1.0', sub: `F_{yw} = ${n2(mat.Fyw)} \\ge \\min(F_{yt}, F_{yb}) = ${n2(Math.min(mat.Fyt, mat.Fyb))}`, value: 1, unit: '', d: 3, ref });
+    if (mat.Fyw >= Math.max(mat.Fyt, mat.Fyb) - 1e-9) {
+      const hom = Math.abs(mat.Fyt - mat.Fyw) < 1e-9 && Math.abs(mat.Fyb - mat.Fyw) < 1e-9;
+      w.add({ id: 'Rh', label: hom ? 'Hybrid factor (homogeneous section)' : 'Hybrid factor (web at least as strong as both flanges)', sym: 'R_{h}', eq: '1.0', sub: `F_{yw} = ${n2(mat.Fyw)} \\ge \\max(F_{yt}, F_{yb}) = ${n2(Math.max(mat.Fyt, mat.Fyb))}`, value: 1, unit: '', d: 3, ref });
       return { Rh: 1, steps: w.steps };
     }
-    const dT = p.botT + p.D - sec.yb, dB = sec.yb - p.botT, top = dT >= dB, Dn = Math.max(dT, dB), Afn = top ? p.topB * p.topT : p.botB * p.botT, fn = top ? mat.Fyt : mat.Fyb, beta = 2 * Dn * p.tw / Afn, rho = Math.min(mat.Fyw / fn, 1);
+    const dT = p.botT + p.D - sec.yb, dB = sec.yb - p.botT, top = dT >= dB, Dn = Math.max(dT, dB), Afn = top ? p.topB * p.topT : p.botB * p.botT, beta = 2 * Dn * p.tw / Afn;
+    const d = p.botT + p.D + p.topT, cT = d - sec.yb, cB = sec.yb, cN = top ? cT : cB, cO = top ? cB : cT, FyN = top ? mat.Fyt : mat.Fyb, FyO = top ? mat.Fyb : mat.Fyt;
+    const first = FyN * cO <= FyO * cN + 1e-9, fn = first ? FyN : FyO * cN / cO, rho = Math.min(mat.Fyw / fn, 1);
     const Rh = (12 + beta * (3 * rho - rho ** 3)) / (12 + 2 * beta);
     w.add({ id: 'Dn', label: `Larger distance from the elastic NA to the inside face of a flange (${top ? 'top' : 'bottom'})`, sym: 'D_{n}', eq: '\\max(t_{b} + D - \\bar{y}, \\bar{y} - t_{b})', sub: `\\max(${n3(dT)}, ${n3(dB)})`, value: Dn, unit: 'in', d: 3, ref });
     w.add({ id: 'beta', label: 'β', sym: '\\beta', eq: '\\frac{2D_{n}t_{w}}{A_{fn}}', sub: `\\frac{2(${n3(Dn)})(${dm(p.tw)})}{${n2(Afn)}}`, value: beta, unit: '', d: 3, ref: `${ED} Eq. 6.10.1.10.1-2` });
+    if (Math.abs(FyN - FyO) < 1e-9 && first) w.add({ id: 'fn', label: `f_n: the flanges are of one grade and the ${top ? 'top' : 'bottom'} (D_n side) flange yields first`, sym: 'f_{n}', eq: 'F_{y,n}', sub: '', value: fn, unit: 'ksi', d: 2, ref });
+    else w.add({ id: 'fn', label: first ? `f_n: the ${top ? 'top' : 'bottom'} (D_n side) flange yields first, F_{y,n}/c_{n} ≤ F_{y,o}/c_{o} (c: the outer fibre's distance from the NA)` : `f_n: the opposite (${top ? 'bottom' : 'top'}) flange yields first: the elastic stress in the D_n side flange then`,
+      sym: 'f_{n}', eq: first ? 'F_{y,n}' : 'F_{y,o}\\frac{c_{n}}{c_{o}}', sub: first ? `\\frac{${n2(FyN)}}{${n3(cN)}} \\le \\frac{${n2(FyO)}}{${n3(cO)}}` : `${n2(FyO)}\\frac{${n3(cN)}}{${n3(cO)}}`, value: fn, unit: 'ksi', d: 2, ref,
+      note: 'Art. 6.10.1.10.1: f_n is the yield strength of the flange on the D_n side where it yields first; otherwise the elastic stress in that flange at first yield on the opposite side (taken at the opposite flange; the deck bars are not considered, on the safe side).' });
     w.add({ id: 'rho', label: 'ρ', sym: '\\rho', eq: '\\min(\\frac{F_{yw}}{f_{n}}, 1.0)', sub: `\\min(\\frac{${n2(mat.Fyw)}}{${n2(fn)}}, 1.0)`, value: rho, unit: '', d: 3, ref });
     w.add({ id: 'Rh', label: 'Hybrid factor', sym: 'R_{h}', eq: '\\frac{12 + \\beta(3\\rho - \\rho^{3})}{12 + 2\\beta}', sub: `\\frac{12 + ${n3(beta)}(3(${n3(rho)}) - ${n3(rho)}^{3})}{12 + 2(${n3(beta)})}`, value: Rh, unit: '', d: 3, ref: `${ED} Eq. 6.10.1.10.1-1` });
-    return { Rh, beta, rho, Dn, steps: w.steps };
+    return { Rh, beta, rho, Dn, fn, steps: w.steps };
   }
 
   /* ---------- the section card ---------- */

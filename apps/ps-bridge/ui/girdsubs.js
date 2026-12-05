@@ -24,7 +24,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const SUBS = [['types', 'Girder types'], ['sec', 'Section'], ['str', 'Strands'], ['reinf', 'Reinforcement']];
   const CARDS = { types: 'types', design: 'types', shape: 'sec', rows: 'str', draped: 'str', strandPat: 'str', strandEdit: 'str',
-    stirrups: 'reinf', tie: 'reinf', rel: 'reinf', split: 'reinf' };
+    stirrups: 'reinf', tie: 'reinf', split: 'reinf' };   // STAB (2026-12-04): the release tension steel card moved to the Stresses input tab
   const isSub = k => SUBS.some(s => s[0] === k);
   const norm = k => isSub(k) ? k : 'types';
   /* subOf(target): a card id, a sub key or a project path -> its sub-tab ('' if not on the Girders & strands tab) */
@@ -55,7 +55,7 @@
       + part('sec', IN.cards('gird', V, null, only(['shape'])))
       + part('str', `<div class="gStr"><div class="gStrA">${IN.cards('gird', V, null, only(['rows']))}</div><div class="gStrF">${pat}</div><div class="gStrB">${IN.cards('gird', V, null, only(['draped']))}</div>`
         + `<div class="gStrE">${SE ? SE.card(sk >= 0 ? P.types[sk].label : '') : ''}</div></div>`)   // batch G5: strand editing by clicking the section (ui/strandedit.js); WIDE: in the grid (beside the draped strands on a wide panel)
-      + part('reinf', IN.cards('gird', V, null, only(['stirrups', 'tie', 'rel', 'split'])));
+      + part('reinf', IN.cards('gird', V, null, only(['stirrups', 'tie', 'split'])));
   }
   window.PSBGirdSubs = { SUBS, CARDS, norm, subOf, parse, pane, count };
 })();

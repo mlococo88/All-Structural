@@ -14,7 +14,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const B = () => window.PSBBridge, F = () => window.PSBFields;
-  const SCOPED = ['gird', 'mat', 'loads'];
+  const SCOPED = ['gird', 'mat', 'loads', 'stress'];   // STAB (2026-12-04): + the Stresses input tab (its inputs were on Owner rules, Loads and Girders & strands)
   const fmt = (x, d) => typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—';
   const box = (id, title, ref, body) => `<section class="sec" id="card-${id}"><div class="secHead">${title}${ref ? ` <span class="secRef">${esc(ref)}</span>` : ''}</div><div class="secBody">${body}</div></section>`;
   /* the label of an override key (the field's label from engine/fields.js, else the key) */
@@ -28,7 +28,7 @@
   function scopeOf(P, ui) { if (!ui || !ui.scope || !B().hasTypes(P)) return -1; return P.types.findIndex(t => t.id === ui.scope); }
   function card(P, ui) {
     const BR = B(); if (!BR.hasTypes(P)) return '';
-    const nb = P.xs.nb, ns = P.spans.lengths.length, T = P.types, sh = BR.shown(P);
+    const nb = P.xs.nb, ns = P.spans.lengths.length, T = P.types, sh = BR.shown(P), mixW = BR.checks(P).warnings.filter(w => /different girder sections/.test(w.msg));
     let h = '';
     for (let s = 1; s <= ns; s++) {
       const ks = BR.spanTypes(P, s), LT = BR.lineTypes(P, s);
@@ -37,21 +37,22 @@
         const boxes = Array.from({ length: nb }, (_, i) => { const g = i + 1, on = L.includes(g), two = LT[g] && LT[g].length > 1;
           return `<label class="tyLn${g === 1 || g === nb ? ' ext' : ''}"><input type="checkbox" data-ty="line" data-k="${k}" data-g="${g}" data-path="types.${k}.lines"${on ? ' checked' : ''}${on && !two ? ' disabled title="A line keeps a type: tick it in another type to move it there"' : ` title="${on ? 'Untick: this line has two types' : `Assign G${g} of span ${s} to ${esc(t.label)}`}"`} aria-label="${esc(`${t.label}, line G${g}`)}">G${g}</label>`; }).join('');
         return `<div class="tyRow${sh && sh.k === k ? ' tyShown' : ''}"><div class="tyHead"><input type="text" data-ty="label" data-k="${k}" data-path="types.${k}" value="${esc(t.label)}" aria-label="Name of girder type ${k + 1}"><span class="tyLines">${boxes}</span></div>
-          <div class="tyAct"><span class="note">Own inputs: ${own.length ? `${own.length} (${esc(own.slice(0, 4).map(keyLabel).join(', '))}${own.length > 4 ? ', …' : ''})` : 'none (the base design)'}</span>
+          <div class="tyAct"><span class="note">Section: ${esc(BR.effBase(P, k).girder)} · Own inputs: ${own.length ? `${own.length} (${esc(own.slice(0, 4).map(keyLabel).join(', '))}${own.length > 4 ? ', …' : ''})` : 'none (the base design)'}</span>
             <button type="button" data-ty="edit" data-k="${k}" title="Show this type's inputs on the Girders & strands, Materials and Loads tabs">Edit its inputs</button>
             <button type="button" data-ty="copy" data-k="${k}" title="A new type of this span, a copy of this one (no lines yet)">Copy</button>
             <button type="button" data-ty="del" data-k="${k}"${ks.length < 2 ? ' disabled title="The only type of the span"' : ` title="Delete this type; its lines go to ${esc(T[ks.find(j => j !== k)].label)}"`}>Delete</button></div></div>`;
       }).join('');
       const un = LT.map((t, g) => g >= 1 && !t.length ? g : 0).filter(Boolean);
       h += `<h4 class="tySpan">Span ${s} (L = ${fmt(+P.spans.lengths[s - 1], 2)} ft)</h4>${rows || '<p class="note">No girder type in this span.</p>'}
-        ${un.length ? `<p class="note" style="color:var(--fail)"><b>Lines ${un.map(g => 'G' + g).join(', ')} of span ${s} have no girder type, so they are not checked.</b></p>` : ''}`;
+        ${un.length ? `<p class="note" style="color:var(--fail)"><b>Lines ${un.map(g => 'G' + g).join(', ')} of span ${s} have no girder type, so they are not checked.</b></p>` : ''}
+        ${mixW.filter(w => w.msg.indexOf(`Span ${s}:`) === 0).map(w => `<p class="note" style="color:var(--warn, #b45309)" data-mixw="${s}">⚠ ${esc(w.msg)}</p>`).join('')}`;   // PSMIX (2026-12-03): a span of mixed sections
     }
     const un = BR.unassigned(P), gone = T.filter(t => t.span > ns);
-    return box('types', 'Girder types', 'interior and exterior per span, a type per line (PS-8)', h
+    return box('types', 'Girder types', 'interior and exterior per span, a type per line, each its own section (PS-8, PSMIX)', h
       + `<div class="fRow"><button type="button" data-ty="add" title="A new girder type in each span chosen below">Add type to span</button><select data-ty="addspan" aria-label="Span of the new type">${Array.from({ length: ns }, (_, i) => `<option value="${i + 1}">Span ${i + 1}</option>`).join('')}</select>
         ${un.length ? `<button type="button" data-ty="fill" title="Each line with no type takes the type of its span with the same position (exterior G1 and G${nb}, else interior); a new type where the span has none">Assign every line (${un.length})</button>` : ''}</div>
       ${gone.length ? `<p class="note">Kept in the project, not checked (their span is beyond the ${ns} span${ns > 1 ? 's' : ''}): ${gone.map(t => esc(t.label)).join(', ')}. They come back if the span count grows.</p>` : ''}
-      <p class="note">Each girder type is one girder design of its span: the base design (every input tab) with the inputs it has of its own ("Edit its inputs"). It is checked on every line ticked here with that line's span, spacing, position, overhang and skew (Loads &amp; LLDF); the worst line governs. Every girder of a span has the same shape (PS-8): a shape entered for one type is entered for every type of its span. A per-girder design is a type on one line.</p>`);
+      <p class="note">Each girder type is one girder design of its span: the base design (every input tab) with the inputs it has of its own ("Edit its inputs"). It is checked on every line ticked here with that line's span, spacing, position, overhang and skew (Loads &amp; LLDF); the worst line governs. Each type has its own girder section (choose it with the type in “Entered values for” on this tab): a span may mix sections, e.g. 3 ft and 4 ft wide deck beams; each line is then designed with its own type's section (its distribution factor, dead load and checks), at the girder positions of the Cross-section tab (for adjacent beams of different widths, enter each bay as the beams' centre-to-centre distance). The approximate live-load distribution methods are for beams of about the same stiffness (AASHTO LRFD 10th Ed. 4.6.2.2.1): a span of mixed sections is noted on the input check (review its distribution factors), except a span of adjacent box beams and deck slabs only (types f / g; e.g. 3 ft and 4 ft deck beams, or smaller exterior beams), which each take their own section's factors with no note. A per-girder design is a type on one line.</p>`);
   }
   /* the cell the output tabs show, its values from the bridge (as the design girder card of PR 2b) */
   function shownCard(P) {

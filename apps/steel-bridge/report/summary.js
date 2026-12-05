@@ -103,7 +103,7 @@
     const B = { P, g: gi, src: 'analysis', pl: null, plName: '', err: {}, girder: P.girders[gi] || P.girders[0], t: {}, custom: null };
     Object.values(parts || {}).forEach(p => { Object.assign(B.err, p.err || {}); if (p.custom) B.custom = p.custom; Object.keys(p).forEach(q => { if (!['k', 'err', 't', 'custom', 'src'].includes(q)) B[q] = p[q]; }); });
     out.err = { ...B.err };
-    let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov' }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
+    let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov', cells: true }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
     const gov = M ? M.gov : []; out.gov = gov;   // the Report's governing rows (the girder elevation figure, engine/tabgraphics-b.js summary)
     cols(P).forEach(c => {
       const m = modOf(c.id);
@@ -115,7 +115,8 @@
       const ks = tabStep(best.key);
       // a Warning item of the module (Welds TR4, a cross-frame warning) that is not the governing ratio: REVIEW, the value unchanged
       const wItems = c.id === 'wd' && B.wd && B.wd.C ? B.wd.C : c.id === 'cf' && B.frm && B.frm.C ? B.frm.C : null, nW = wItems ? wItems.reduce((a, k) => a + k.items.filter(it => it.st === 'warn').length, 0) : 0;
-      out.cells[c.id] = { st: stOf(v, c.rf, best.status === 'warn' || nW > 0), nWarn: nW, r: c.rf ? null : best.r, rf: c.rf ? best.rf : null, mod: best.mod, check: best.check, loc: best.loc, tab: c.tab, key: best.key || null, scope: ks.scope, step: ks.step, grp: best.grp };
+      // SBDLV (2026-12-03): an LL deflection over the optional criterion with no owner rule (engine status 'review'): REVIEW, not FAIL
+      out.cells[c.id] = { st: best.status === 'review' && isFinite(v) ? 'review' : stOf(v, c.rf, best.status === 'warn' || nW > 0), nWarn: nW, r: c.rf ? null : best.r, rf: c.rf ? best.rf : null, mod: best.mod, check: best.check, loc: best.loc, tab: c.tab, key: best.key || null, scope: ks.scope, step: ks.step, grp: best.grp };
     });
     // warnings of the modules (the Report's own list) and those not in a group's ratio
     if (M && M.sections) M.sections.forEach(s => (s.subs || []).forEach(q => (q.items || []).forEach(it => { if (it.type === 'note' && it.warn && /^Welds: |Not evaluated/.test(it.text || '')) out.warn.push(it.text); })));

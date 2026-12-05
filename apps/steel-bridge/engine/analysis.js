@@ -28,7 +28,10 @@
      llPL(R) gives LL+IM + PL, once, to the modules; not in fatigue, deck placement or the LL deflection.
    - LL deflection (SA3, 2.5.2.6.2): g_Δ max(Δ_truck(1 + IM), 0.25 Δ_truck(1 + IM) + Δ_lane) ≤ L/limit, per span, on the bridge stiffness
      shared equally (N4, 2026-11-23: I_avg(x) = Σ I_n,j(x) / N_b over the cross-section girder lines; before: this girder's I_n); truck axles that
-     do not add neglected (LL8, SB2-A4); the limit from the owner rule OWN19 where there is one (deflOwner, SB2-A5).
+     do not add neglected (LL8, SB2-A4); the limit from the owner rule OWN19 where there is one (deflOwner, SB2-A5). Status per span
+     (R.lld[].status): 'pass'; 'fail' over an owner-mandated limit; 'review' over the entered L/… with no owner rule (SBDLV, engineer
+     2026-12-03: 2.5.2.6.2's criteria are optional, information, REVIEW in the verdict; before 'fail'); 'warn' over the owner's preferred
+     limit; 'na' an exterior girder under the MassDOT rule.
    - camber: dead-load deflection per stage (steel, wet deck, DC2 + DW, existing utilities) and the total.
    - deck placement sequence (SA7, 6.10.3.4.1): pours from the sign of M_DC1 (positive regions first, then negative)
      or a custom list; each pour's wet deck on the girder with the earlier pours composite (n or 3n, uncracked);
@@ -68,11 +71,124 @@
   'use strict';
   const ED = 'AASHTO LRFD 10th Ed.';
   const ML = () => window.SharedMovingLoad, SEC = () => window.SBDSections, St = () => window.SharedSteps, VEH = () => window.SharedVehicles;
-  const CL_PSF = 20;   // construction live load (psf) when neither entered nor an owner rule (CLC, 2026-11-09; Decision pending engineer review)
+  const CL_PSF = 20;   // construction live load (psf) when neither entered nor an owner rule (CLC, 2026-11-09; an assumption of this app: Art. 3.4.2.1 gives no value)
   const STEEL_PLF = 490 / 144;   // lb/ft per in² of steel: 490 pcf / 144 = 3.4028 (Table 3.5.1-1; SB2-A2, 2026-10-29: GirderDetail's SA_PLF is 3.4)
   const DEF = { im: 33, imf: 15, crack: 'none', deflLimit: 800, seq: 'on', seqMod: 'n', seqCustom: '', steelAllowPct: 5, haunchInStiffness: null, deflSidewalk: 'auto' };
   const isNum = v => typeof v === 'number' && isFinite(v);
   const n1 = x => St().n(x, 1), n2 = x => St().n(x, 2), n3 = x => St().n(x, 3), n4 = x => St().n(x, 4), g0 = x => St().g(x, 0);
+
+  /* MLC (2026-12-04, speed only; every result unchanged): a memo of SharedMovingLoad.analyze(m, opt), the moving-load runs of the live load
+     (~95 % of analyzeGirder's time). MLA(m, opt) returns what ML().analyze(m, opt) returns. In memory only (no storage), LRU, MLC_MAX entries.
+     Key: a text of every value of both arguments, whole (each number exactly, -0, NaN and ±Infinity apart; strings; booleans; null and
+     undefined apart; array holes; property order as given), so that two calls share an entry only when analyze reads the same values.
+     Not cached (a plain call, as before): an argument holding anything else (a function, a symbol, a non-plain object such as opt.reuse's
+     result, a getter, a non-enumerable or symbol property, a cycle). The entry is cleared when SharedMovingLoad.analyze is another function.
+     Mutation: analyze runs on a deep copy of the arguments (the same values), so that the entry never shares an object with a caller; each
+     caller (a miss as a hit) receives its own deep copy of the result (arrays, typed arrays, objects; the non-enumerable warnNL too), so that
+     a change made to a result cannot reach a later one. The result's functions (ends, dfOf, stepSolve, stepCase) work on the entry's own
+     arrays, which no caller holds; they are only read (pick, deflection). mlCache (SBDAnalysis.mlCache, tests): off = true makes every call plain; run(m, opt) is MLA; hits, misses, plain (uncached calls), size, clear(). */
+  const MLC_MAX = 16, mlc = new Map(), mlCache = { off: false, hits: 0, misses: 0, plain: 0, run: MLA, clear() { mlc.clear(); }, get size() { return mlc.size; } };
+  let mlcFn = null;
+  const NOKEY = {};
+  const isPlainObj = v => { if (Object.prototype.toString.call(v) !== '[object Object]') return false; const p = Object.getPrototypeOf(v); return p === null || Object.getPrototypeOf(p) === null; };
+  function mlKey(v, stack) {
+    switch (typeof v) {
+      case 'number': return Object.is(v, -0) ? 'n-0' : 'n' + String(v);
+      case 'string': return 's' + JSON.stringify(v);
+      case 'boolean': return v ? 'T' : 'F';
+      case 'undefined': return 'U';
+      case 'object': break;
+      default: throw NOKEY;   // function, symbol, bigint
+    }
+    if (v === null) return 'N';
+    if (stack.includes(v)) throw NOKEY;
+    if (Object.getOwnPropertySymbols(v).length) throw NOKEY;
+    stack.push(v);
+    let out;
+    if (ArrayBuffer.isView(v)) { if (Object.prototype.toString.call(v) === '[object DataView]') throw NOKEY; out = Object.prototype.toString.call(v) + '(' + Array.prototype.map.call(v, q => mlKey(q, stack)).join(',') + ')'; }
+    else if (Array.isArray(v) || isPlainObj(v)) {
+      const names = Object.getOwnPropertyNames(v), keys = Object.keys(v);
+      if (names.length !== keys.length + (Array.isArray(v) ? 1 : 0)) throw NOKEY;   // a non-enumerable property (an array's length excepted)
+      const parts = keys.map(k => { const d = Object.getOwnPropertyDescriptor(v, k); if (!('value' in d)) throw NOKEY; return JSON.stringify(k) + ':' + mlKey(d.value, stack); });
+      out = (Array.isArray(v) ? 'A' + v.length + '[' : '{') + parts.join(',') + (Array.isArray(v) ? ']' : '}');
+    } else throw NOKEY;
+    stack.pop();
+    return out;
+  }
+  function mlClone(v, memo) {   // deep copy: plain objects, arrays (holes and extra properties kept), typed arrays; functions and other values as they are
+    if (v === null || typeof v !== 'object') return v;
+    if (memo.has(v)) return memo.get(v);
+    let c;
+    if (ArrayBuffer.isView(v) && Object.prototype.toString.call(v) !== '[object DataView]') { c = new v.constructor(v); memo.set(v, c); return c; }
+    if (Array.isArray(v)) c = new Array(v.length);
+    else if (isPlainObj(v)) c = Object.create(Object.getPrototypeOf(v));
+    else return v;
+    memo.set(v, c);
+    for (const k of Object.keys(v)) c[k] = mlClone(v[k], memo);
+    return c;
+  }
+  function mlView(R) {   // the caller's copy of a result: every own property (with its flags), values deep-copied
+    if (R === null || typeof R !== 'object') return R;
+    const memo = new Map(), c = mlClone(R, memo);
+    if (c === R) return R;
+    Object.getOwnPropertyNames(R).forEach(k => { const d = Object.getOwnPropertyDescriptor(R, k); if (d.enumerable || !('value' in d)) return; Object.defineProperty(c, k, { ...d, value: mlClone(d.value, memo) }); });
+    return c;
+  }
+  function MLA(m, opt) {
+    const f = ML().analyze;
+    if (f !== mlcFn) { mlc.clear(); mlcFn = f; }
+    if (mlCache.off) return f(m, opt);
+    let key;
+    try { key = mlKey([m, opt], []); } catch (e) { if (e !== NOKEY) throw e; mlCache.plain++; return f(m, opt); }
+    if (mlc.has(key)) { const R = mlc.get(key); mlc.delete(key); mlc.set(key, R); mlCache.hits++; return mlKeyed(mlView(R), key); }
+    const R = f(mlClone(m, new Map()), mlClone(opt, new Map()));
+    mlCache.misses++; mlc.set(key, R);
+    while (mlc.size > MLC_MAX) mlc.delete(mlc.keys().next().value);
+    return mlKeyed(mlView(R), key);
+  }
+  /* SPD (2026-12-04, speed only; every result unchanged): MLD(R, opt), what ML().deflection(R, opt) returns, memoised for a run R that MLA
+     returned (mlKeyed: the caller's copy → its MLA key, a WeakMap): key = that MLA key + mlKey(opt), i.e. the run's whole input and the
+     options. deflection() only reads R, and analyzeGirder hands it the copy MLA returned, unchanged (RHd: a new MLA result, or RH, which
+     pick and pedOf only read before). A miss runs ML().deflection(R, copy of opt) on the caller's R, as before; every caller gets its own
+     deep copy of the result. Any other R (not from MLA, the cache off) or an opt that cannot be keyed: a plain call. LRU of MLD_MAX entries
+     ({ secs, res } at the 1/20 points: small); cleared when SharedMovingLoad.deflection is another function. Counters in saCache.dHits / dMisses. */
+  const mlKeys = new WeakMap(), MLD_MAX = 16, mld = new Map();
+  let mldFn = null;
+  function mlKeyed(V, key) { if (V && typeof V === 'object') mlKeys.set(V, key); return V; }
+  function MLD(R, opt) {
+    const f = ML().deflection;
+    if (f !== mldFn) { mld.clear(); mldFn = f; }
+    const k0 = R && typeof R === 'object' ? mlKeys.get(R) : undefined;
+    if (k0 === undefined || mlCache.off || saCache.off) return f(R, opt);
+    let key;
+    try { key = k0 + '|' + mlKey(opt, []); } catch (e) { if (e !== NOKEY) throw e; return f(R, opt); }
+    if (mld.has(key)) { const D = mld.get(key); mld.delete(key); mld.set(key, D); saCache.dHits++; return mlView(D); }
+    const D = f(R, mlClone(opt, new Map()));
+    saCache.dMisses++; mld.set(key, D);
+    while (mld.size > MLD_MAX) mld.delete(mld.keys().next().value);
+    return mlView(D);
+  }
+
+  /* SPD (2026-12-04, speed only; every result unchanged): the same memo for SharedMovingLoad.staticAnalysis(spec) and .camber(stages, opt),
+     the dead-load statics of analyzeGirder (each load stage, the deck placement pours, the camber stages). MLS(name, args) returns what
+     ML()[name](...args) returns. Key, copies and pass-through exactly as MLA's above (mlKey of [name, args], the whole arguments; a deep copy
+     of the arguments to the call and of the result to each caller; an argument that cannot be keyed: a plain call). Its own LRU (SAC_MAX
+     entries, ~10–40 kB each: the stations' M, V, deflection, R), cleared when either function is another one (Auto design's wrapper,
+     engine/autodesign.js withLL, or a test's). saCache (SBDAnalysis.saCache, tests): off, hits, misses, plain, size, clear(), as mlCache. */
+  const SAC_MAX = 512, sac = new Map(), saCache = { off: false, hits: 0, misses: 0, plain: 0, dHits: 0, dMisses: 0, run: MLS, clear() { sac.clear(); mld.clear(); }, get size() { return sac.size; } };
+  let sacSA = null, sacCam = null;
+  function MLS(name, args) {
+    const M = ML(), f = M[name];
+    if (M.staticAnalysis !== sacSA || M.camber !== sacCam) { sac.clear(); sacSA = M.staticAnalysis; sacCam = M.camber; }
+    if (saCache.off) return f.apply(M, args);
+    let key;
+    try { key = mlKey([name, args], []); } catch (e) { if (e !== NOKEY) throw e; saCache.plain++; return f.apply(M, args); }
+    if (sac.has(key)) { const R = sac.get(key); sac.delete(key); sac.set(key, R); saCache.hits++; return mlView(R); }
+    const R = f.apply(M, mlClone(args, new Map()));
+    saCache.misses++; sac.set(key, R);
+    while (sac.size > SAC_MAX) sac.delete(sac.keys().next().value);
+    return mlView(R);
+  }
 
   /* grid(spans): GirderDetail's node grid (sgBeam): each span in max(8, round(L)) equal parts. { xs, sup (node indices) } */
   function grid(spans) {
@@ -358,7 +474,7 @@
     const wetL = wetCorr.length ? { dist: [[0, Lt, LD.DC1wet], ...wetCorr.map(c => [c.x0, c.x1, c.w])] } : { w: LD.DC1wet };
     const wetIn = (a, b) => [[a, b, LD.DC1wet], ...wetCorr.map(c => [Math.max(a, c.x0), Math.min(b, c.x1), c.w]).filter(q => q[1] > q[0] + 1e-9)];
     const wetTot = LD.DC1wet * Lt + wetCorr.reduce((t, c) => t + c.w * (c.x1 - c.x0), 0);
-    const SA = (sb, loads, stations) => ML().staticAnalysis({ spans, E, sb, simple: !cont, loads, stations: stations || xs });
+    const SA = (sb, loads, stations) => MLS('staticAnalysis', [{ spans, E, sb, simple: !cont, loads, stations: stations || xs }]);   // SPD: memo (before: ML().staticAnalysis({ … }))
 
     // cracked zones (feStages): grid elements, continuous girders only
     const sbS = sbOf(segs, 'Is');
@@ -433,7 +549,7 @@
     const camberStages = [{ spans, E, sb: sbSD, simple: !cont, loads: { dist: distSteel, P: xfP } }, { spans, E, sb: sbSD, simple: !cont, loads: wetL },   // UWS: sb*D = the net stiffness when on, else sbS, sb3
       { spans, E, sb: sb3D, simple: !cont, loads: { w: LD.DC2 + LD.DW } }];
     if (LD.UT) camberStages.push({ spans, E, sb: sbSD, simple: !cont, loads: { w: LD.UT } });
-    const cam = ML().camber(camberStages, { stations: xs });
+    const cam = MLS('camber', [camberStages, { stations: xs }]);   // SPD: memo (before: ML().camber(camberStages, { stations: xs }))
     const camber = { x: cam.x, steel: cam.stages[0], wet: cam.stages[1], sd: cam.stages[2], ut: LD.UT ? cam.stages[3] : null, total: cam.total };
 
     const pick = (R, get) => {   // (hoisted from the live-load block, 2026-11-09, unchanged) envelope at the stations: M at the node, V just right of the node, V just left at the supports and the end; get(ei): { max, min } (default R.res)
@@ -456,7 +572,7 @@
       const mFM = { spans, E, segs: segsOf(sbS), stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont, ilStatics: !cont,
         scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true, negX: [], axles: [[1, 0]], short: 'Finishing machine', udl: { mode: 'none', w: 0 }, vK: 0, vMin: 0, vMax: 0, neglect: false,
         secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0, imp: { method: 'const', val: 1, S: 6.5, bal: false, onUdl: false } };
-      const u = pick(ML().analyze(mFM, { vehicles: VEH().build().presets })), Pj = FM.Pj;
+      const u = pick(MLA(mFM, { vehicles: VEH().build().presets })), Pj = FM.Pj;
       const rng = (mx, mn) => Pj >= 0 ? [Pj * mn, Pj * mx] : [Pj * mx, Pj * mn], add = (base, mx, mn, sg) => base.map((v, i) => { const [lo, hi] = rng(mx[i], mn[i]); return v + (sg[i] >= 0 ? hi : lo); });
       const CLu = st.CL, sM = xs.map((_, i) => st.DC1steel.M[i] + st.DC1wet.M[i] + CLu.M[i]), sVR = xs.map((_, i) => st.DC1steel.VR[i] + st.DC1wet.VR[i] + CLu.VR[i]), sVL = xs.map((_, i) => st.DC1steel.VL[i] + st.DC1wet.VL[i] + CLu.VL[i]);
       st.CLu = CLu;
@@ -479,7 +595,7 @@
         secondary: H.secondary, multi: H.multi.on, mScale: H.multi.scale, mHmin: H.multi.hmin, mFixed: H.multi.fixed, imp: { method: 'const', val: 1 + S.im / 100, S: 6.5, bal: false, onUdl: false } };
       const mF = { ...base, axles: F.axles.map(a => [...a]), short: 'Fatigue', udl: { ...F.udl }, vK: 0, vMin: 0, vMax: 0, neglect: F.neglect, secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0,
         imp: { method: 'const', val: 1 + S.imf / 100, S: 6.5, bal: false, onUdl: false } };
-      const RH = ML().analyze(mH, { vehicles: pre }), RF = ML().analyze(mF, { vehicles: pre });
+      const RH = MLA(mH, { vehicles: pre }), RF = MLA(mF, { vehicles: pre });
       const h = pick(RH), f = pick(RF);
       // rating vehicles (legal and permit loads, 2026-11-23; ui/rating.js): R.vehicle(v) runs one vehicle on the same live-load model (stiffness,
       // mesh, stations, negative-moment regions) and returns its per-lane envelopes at the stations with IM on the axles, DF = 1 (the caller
@@ -488,7 +604,7 @@
       vehRun = (() => { const memo = new Map(); return v => { const k = JSON.stringify(v); if (memo.has(k)) return memo.get(k);
         const mu = v.multi || {}, mV = { ...base, axles: v.axles.map(a => [...a]), short: v.short || 'Vehicle', udl: v.udl ? { ...v.udl } : { mode: 'none', w: 0, gap: 0, trunc: false }, vK: 0, vMin: 0, vMax: 0, neglect: !!v.neglect,
           secondary: '', multi: !!mu.on, mScale: mu.scale != null ? mu.scale : 1, mHmin: mu.hmin != null ? mu.hmin : 50, mFixed: mu.fixed || 0, imp: { method: 'const', val: 1 + (+v.im || 0) / 100, S: 6.5, bal: false, onUdl: false } };
-        const RV = ML().analyze(mV, { vehicles: pre }), o = { perLane: pick(RV), at: pick(RV, ei => ({ max: RV.res[ei].maxG || null, min: RV.res[ei].minG || null })) }; memo.set(k, o); return o; }; })();
+        const RV = MLA(mV, { vehicles: pre }), o = { perLane: pick(RV), at: pick(RV, ei => ({ max: RV.res[ei].maxG || null, min: RV.res[ei].minG || null })) }; memo.set(k, o); return o; }; })();
       const spR = i => spanOfX(sup, i < N - 1 ? (xs[i] + xs[i + 1]) / 2 : xs[i] - 1e-6), spL = i => spanOfX(sup, i > 0 ? (xs[i - 1] + xs[i]) / 2 : xs[i]);
       // N3 (2026-11-23, engineer's decision): the shear skew correction along the girder (xs.lldf.skewVx). 'taper': the correction contained in
       // g_V and g_fat,V (the loads module's r_V of the span) is full at each support of the span and decreases linearly to 1.0 at mid-span
@@ -556,14 +672,23 @@
       // I_avg = I_n, the same run as before (bit for bit). The moments, shears and reactions keep this girder's own stiffness.
       bEI = bridgeEI(); let RHd = RH;
       // (the second run: the same mesh (scanKeys) and the 1/20-point sections the deflection uses, without the station scan of M and V, which it does not use)
-      if (bEI && !bEI.same) RHd = ML().analyze({ ...mH, axles: H.axles.map(a => [...a]), udl: { ...H.udl }, segs: segsOf(bEI.sb), scanM: null, scanV: false, negX: [] }, { vehicles: pre });
-      const DL = ML().deflection(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true }), OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
+      if (bEI && !bEI.same) RHd = MLA({ ...mH, axles: H.axles.map(a => [...a]), udl: { ...H.udl }, segs: segsOf(bEI.sb), scanM: null, scanV: false, negX: [] }, { vehicles: pre });
+      // SBDL2 (2026-12-03, engineer: show both cases): byCase also keeps the two 3.6.1.3.2 cases apart (shared/moving-load.js, opt-in); the
+      // governing value (res[].dn) is unchanged by it
+      const DL = MLD(RHd, { mode: 'lrfd', DF: 1, useIM: true, neglect: true, byCase: true }),   // SPD: memo (before: ML().deflection(RHd, { … }))
+        OW = deflOwner(P, g, S), rq = OW ? OW.rq : S.deflLimit;
       lld = spans.map((L, k) => { let best = null;
         DL.secs.forEach((s, si) => { if (s.k !== k) return; const v = -DL.res[si].dn; if (!best || v > best.raw) best = { x: s.x, raw: v, lab: DL.res[si].dnG ? DL.res[si].dnG.lab : '' }; });
+        // SBDL2: each case's largest per-lane value in the span (its own x): T the truck with IM alone, L 25 % of it + the lane load
+        const bc = {}; ['T', 'L'].forEach(c => { let b = null; DL.secs.forEach((s, si) => { const z = DL.res[si].byC; if (s.k !== k || !z) return; const q = z[c], v = -q.dn;
+          if (!b || v > b.raw) b = { x: s.x, raw: v, tr: -q.tr, ln: -q.ln, lab: q.dnG ? q.dnG.lab : '' }; }); bc[c] = b; });
         const cD = CS && CS.DF2.spans[k].gDef > DF.spans[k].gDef + 1e-12 ? 2 : 1, DFd = cD === 2 ? CS.DF2 : DF;   // RCURB: the larger g_Δ of the two cases (no pedestrian load)
         const gD = DFd.spans[k].gDef, dd = best ? best.raw * gD : 0, lim = L * 12 / rq, limP = OW && OW.pref ? L * 12 / OW.pref : 0, ok = dd <= lim + 1e-9;
-        const status = OW && OW.rep ? 'na' : !ok ? 'fail' : limP && dd > limP + 1e-9 ? 'warn' : 'pass';
-        return { k, L, x: best ? best.x : null, perLane: best ? best.raw : 0, case: best ? best.lab : '', gD, d: dd, lim, ratio: rq, pref: OW ? OW.pref : 0, limP, ok, status, own: OW,
+        // SBDLV (engineer 2026-12-03): with no owner rule that mandates the limit (deflOwner null: AASHTO, CTDOT), the L/… of 2.5.2.6.2 is an
+        // optional criterion: over it the span is 'review' (information; REVIEW in the verdict, not FAIL). An owner rule (RIDOT, MassDOT): 'fail' as before.
+        const status = OW && OW.rep ? 'na' : !ok ? (OW ? 'fail' : 'review') : limP && dd > limP + 1e-9 ? 'warn' : 'pass';
+        const both = bc.T ? { T: { ...bc.T, d: bc.T.raw * gD }, L: bc.L && bc.L.lab ? { ...bc.L, d: bc.L.raw * gD } : null, gov: best && /^25%/.test(best.lab) ? 'L' : 'T' } : null;   // SBDL2
+        return { k, L, x: best ? best.x : null, perLane: best ? best.raw : 0, case: best ? best.lab : '', gD, d: dd, lim, ratio: rq, pref: OW ? OW.pref : 0, limP, ok, status, own: OW, both,
           dP: DFd.spans[k].dP || null, EI: bEI && best ? bEI.at(best.x) : null, ...(CS ? { cs: cD, gD12: [DF.spans[k].gDef, CS.DF2.spans[k].gDef] } : {}) }; });
     }
 
@@ -706,7 +831,7 @@
       ref: `${ED} Art. 3.6.1.6`, note: 'A⁺: the positive area of the reaction influence line (ft). Added to R_LL+IM in the bearing checks.' }));
     if (R.lld) R.lld.forEach(q => { const O = q.own;
       w.add({ id: `defl.lim${q.k + 1}`, label: `LL deflection limit, span ${q.k + 1}${O ? ` (${O.cite}, mandatory)` : ''}`, sym: '\\Delta_{lim}', eq: `\\frac{12L}{${q.ratio}}`, sub: `\\frac{12(${n2(q.L)})}{${q.ratio}}`, value: q.lim, unit: 'in', d: 3,
-        ref: O ? `${O.cite}; ${ED} Art. 2.5.2.6.2` : `${ED} Art. 2.5.2.6.2`, note: O ? `${O.cite}: ${O.rule.text}. Sidewalk or pedestrians: ${O.sw ? 'yes' : 'no'} (${O.swHow}), so L/${O.req}${O.uR > O.req ? `; the entered L/${O.uR} is stricter and is used` : ''}.${O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}` : 'Optional criterion (2.5.2.6.2): the L/… entered under Analysis settings.' });
+        ref: O ? `${O.cite}; ${ED} Art. 2.5.2.6.2` : `${ED} Art. 2.5.2.6.2`, note: O ? `${O.cite}: ${O.rule.text}. Sidewalk or pedestrians: ${O.sw ? 'yes' : 'no'} (${O.swHow}), so L/${O.req}${O.uR > O.req ? `; the entered L/${O.uR} is stricter and is used` : ''}.${O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}` : 'Optional criterion (2.5.2.6.2): the L/… entered under Analysis settings. No owner rule mandates a live load deflection limit here, so a deflection over it is information: REVIEW in the verdict, not FAIL (an owner rule that mandates one, RIDOT or MassDOT, makes it FAIL).' });
       if (q.limP) w.add({ id: `defl.pref${q.k + 1}`, label: `LL deflection, preferred limit, span ${q.k + 1} (${O.cite})`, sym: '\\Delta_{pref}', eq: `\\frac{12L}{${q.pref}}`, sub: `\\frac{12(${n2(q.L)})}{${q.pref}}`, value: q.limP, unit: 'in', d: 3,
         ref: `${O.cite}`, ok: q.status !== 'warn', note: q.status === 'warn' ? 'Exceeded: a warning (preferably L/' + q.pref + ').' : '' });
       // N4 (2026-11-23): the bridge stiffness shared equally (2.5.2.6.2) and the parts of g_Δ
@@ -716,8 +841,16 @@
           note: `ΣEI = ${big(B.E * B.sumI)} kip-in² (${B.parts.map(t => `${t.n} × ${t.label}: I_n = ${big(t.I)} in⁴ on ${t.lines.map(j => 'G' + (j + 1)).join(', ')}`).join('; ')}); I_avg = ${big(B.Iavg)} in⁴. This girder's own I_n here: ${big(B.Iown)} in⁴${many ? '' : ' (every girder line has this girder\'s plates: I_avg = I_n)'}. All design lanes loaded and all girders deflecting equally: the deflection is that of one lane on a girder of the average stiffness at every station (short-term composite I_n of each girder line, I_cr in the cracked zones), × g_Δ. The moments, shears and reactions keep this girder's own stiffness.` }); }
       if (q.dP) w.add({ id: `defl.g${q.k + 1}`, label: `Deflection distribution factor, span ${q.k + 1}: all lanes loaded, all girders equal (worked on the Loads & LLDF tab)${q.cs ? `; ${R.cases ? R.cases.cite : 'RIDOT BDM 3.4.1.1.1'} case ${q.cs}, the larger: g_Δ = ${St().n(q.gD12[0], 4)} (case 1), ${St().n(q.gD12[1], 4)} (case 2)` : ''}`, sym: 'g_{\\Delta}', eq: '\\frac{m N_{L}}{N_{b}}', sub: `\\frac{${n2(q.dP.m)}(${q.dP.NL})}{${q.dP.Nb}}`, value: q.gD, unit: '', d: 4, ref: `${ED} Art. 2.5.2.6.2, Table 3.6.1.1.2-1`,
         note: 'N_L design lanes, m the multiple presence factor for N_L lanes, N_b girders.' });
+      // SBDL2 (2026-12-03): both loading cases of 3.6.1.3.2, each at its own largest station of the span, the governing one marked
+      if (q.both) { const T = q.both.T, Lc = q.both.L, gv = q.both.gov, k1 = q.k + 1;
+        w.add({ id: `defl.tr${k1}`, label: `LL deflection, case (a) design truck with IM alone, span ${k1}, largest at x = ${n2(T.x)} ft${gv === 'T' ? ' (governs)' : ''}`, sym: '\\Delta_{(a)}', eq: 'g_{\\Delta}\\Delta_{truck}(1 + IM)',
+          sub: `${n3(q.gD)}(${n3(T.raw)})`, value: T.d, unit: 'in', d: 3, ref: `${ED} Art. 3.6.1.3.2, 2.5.2.6.2`,
+          note: `Per lane Δ_truck(1 + IM) = ${n3(T.raw)} in (${T.lab || '—'}; IM on the truck). ${gv === 'T' ? `Governs: larger than case (b)${Lc ? ` (${n3(Lc.d)} in, step an.defl.ln${k1})` : ''}.` : `Does not govern: case (b) is larger (${Lc ? n3(Lc.d) : '—'} in, step an.defl.ln${k1}).`}` });
+        if (Lc) w.add({ id: `defl.ln${k1}`, label: `LL deflection, case (b) 25 % of the design truck with IM + the design lane load, span ${k1}, largest at x = ${n2(Lc.x)} ft${gv === 'L' ? ' (governs)' : ''}`, sym: '\\Delta_{(b)}',
+          eq: 'g_{\\Delta}(0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})', sub: `${n3(q.gD)}(0.25(${n3(Lc.tr / 0.25)}) + ${n3(Lc.ln)})`, value: Lc.d, unit: 'in', d: 3, ref: `${ED} Art. 3.6.1.3.2, 2.5.2.6.2`,
+          note: `Per lane 0.25Δ_truck(1 + IM) + Δ_lane = ${n3(Lc.tr)} + ${n3(Lc.ln)} = ${n3(Lc.raw)} in (truck ${Lc.lab ? Lc.lab.replace(/^25% /, '').replace(/ \+ lane$/, '') : '—'}, IM on the truck, not on the lane load). ${gv === 'L' ? `Governs: larger than case (a) (${n3(T.d)} in, step an.defl.tr${k1}).` : `Does not govern: case (a) is larger (${n3(T.d)} in, step an.defl.tr${k1}).`}` }); }
       w.add({ id: `defl.LL${q.k + 1}`, label: `LL deflection, span ${q.k + 1}, at x = ${n2(q.x)} ft`, sym: '\\Delta_{LL}', eq: 'g_{\\Delta}\\max(\\Delta_{truck}(1 + IM),\\ 0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})', sub: `${n3(q.gD)}(${n3(q.perLane)})`, value: q.d, unit: 'in', d: 3,
-        ref: `${ED} Art. 2.5.2.6.2, 3.6.1.3.2`, ok: q.status === 'na' ? undefined : q.ok, note: `${q.ok ? '≤' : '>'} Δ_lim = ${n3(q.lim)} in${q.status === 'na' ? ' (reported, not checked: exterior girder under the owner rule)' : ''}. Governing per-lane case: ${q.case || '—'}. All lanes loaded, all girders deflecting equally (g_Δ)${q.EI ? `; per lane on a girder of the bridge-average stiffness EI_avg (step an.defl.EI${q.k + 1})` : ''}. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).` }); });
+        ref: `${ED} Art. 2.5.2.6.2, 3.6.1.3.2`, ok: q.status === 'na' || q.status === 'review' ? undefined : q.ok, note: `${q.ok ? '≤' : '>'} Δ_lim = ${n3(q.lim)} in${q.status === 'na' ? ' (reported, not checked: exterior girder under the owner rule)' : ''}${q.status === 'review' ? `: over the optional criterion of 2.5.2.6.2 (no owner rule mandates a live load deflection limit): information, REVIEW in the verdict, not a failure` : ''}. Governing per-lane case: ${q.case || '—'}${q.both ? ` (case (${q.both.gov === 'L' ? 'b' : 'a'}); both cases: steps an.defl.tr${q.k + 1}, an.defl.ln${q.k + 1})` : ''}. All lanes loaded, all girders deflecting equally (g_Δ)${q.EI ? `; per lane on a girder of the bridge-average stiffness EI_avg (step an.defl.EI${q.k + 1})` : ''}. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).` }); });
     for (let k = 0; k < R.spans.length; k++) { const a = R.supIdx[k], b = R.supIdx[k + 1]; let i = a; for (let j = a; j <= b; j++) if (R.camber.total[j] > R.camber.total[i]) i = j; const c = R.camber;
       w.add({ id: `camber.s${k + 1}`, label: `Dead-load deflection (camber), span ${k + 1}, at x = ${n2(x[i])} ft`, sym: '\\Delta_{DL}', eq: '\\Delta_{steel} + \\Delta_{wet} + \\Delta_{DC2+DW}' + (c.ut ? ' + \\Delta_{UT}' : ''),
         sub: `${n3(c.steel[i])} + ${n3(c.wet[i])} + ${n3(c.sd[i])}` + (c.ut ? ` + ${n3(c.ut[i])}` : ''), value: c.total[i], unit: 'in', d: 3, ref: `${ED} Art. 6.7.2`, note: 'Steel and wet deck on I_s, DC2 + DW on I_3n (cracked zones as used). Downward positive.' }); }
@@ -823,5 +956,5 @@
     return { level: lv, items, th, wg, Is, steps: w.steps };
   }
 
-  window.SBDAnalysis = { skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
+  window.SBDAnalysis = { mlCache, saCache, skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
 })();

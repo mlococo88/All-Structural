@@ -187,7 +187,7 @@ try {
   await p.selectOption('#ad_mdStd', 'on'); await p.waitForTimeout(150);
   r = await p.evaluate(() => ({ a: JSON.parse(localStorage.getItem('psb2.project.current')).autodesign, txt: document.getElementById('inPanes').innerText, mx: !!document.getElementById('ad_relAsMax') }));
   assert.equal(r.a.vars.top, 'auto'); assert.equal(r.a.vars.relAs, 'auto'); assert.equal(r.a.mdStd, true); assert.ok(r.mx, 'the most A_s field with Auto');
-  assert.ok(/MassDOT Part II standard pattern/.test(r.txt) && /10\.1\.7/.test(r.txt) && /placeholder/.test(r.txt), 'the notes');
+  assert.ok(/MassDOT Part II standard pattern/.test(r.txt) && /10\.1\.7/.test(r.txt) && /caps the steel the search may choose \(Decision PSAD-E2\)/.test(r.txt), 'the notes');
   await p.evaluate(() => { const P = PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project; P.spans.lengths = [25]; P.base.harp.n = 0; P.base.opt.sInt = 12; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await p.reload(); await p.waitForSelector('#tabBar [data-otab]'); await p.waitForTimeout(400);
   await itab('ad'); await p.click('#ad_run'); await until(() => p.evaluate(() => !!document.querySelector('#ad-span-1') && !PSBAutoDesignUI.state().running), 180000, 'the PSAD-E results');
@@ -202,7 +202,7 @@ try {
   //     the cost of each candidate; Lightest section again = no cost column
   await itab('ad'); await p.selectOption('#ad_objective', 'cost'); await p.waitForTimeout(150);
   r = await p.evaluate(() => ({ n: document.querySelectorAll('[data-ad^="cost."]').length, ph: document.getElementById('ad_cost_strand').placeholder, txt: document.getElementById('inPanes').innerText }));
-  assert.equal(r.n, 8); assert.equal(r.ph, '1'); assert.ok(/placeholder for the engineer to set/.test(r.txt), 'the placeholders named');
+  assert.equal(r.n, 8); assert.equal(r.ph, '1'); assert.ok(/The default prices are typical values/.test(r.txt), 'the defaults named');
   // the cost model lives in the Settings window (moved there: hidden on the input tab); set through its input as the window does
   await p.evaluate(() => { const el = document.getElementById('ad_cost_girder'); el.value = '9000'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
   r = JSON.parse(await proj()).autodesign; assert.equal(r.objective, 'cost'); assert.deepEqual(r.cost, { girder: 9000 });

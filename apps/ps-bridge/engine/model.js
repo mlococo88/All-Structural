@@ -30,6 +30,11 @@
                       force check for AASHTO / RIDOT (engine/holddown.js), on (true) and 0.75 (× the beam weight) by default. Not in the old
                       app's DEFAULTS: baseInputs() fills them, so a new project and every existing psb2 project read without them get the
                       check ON at 0.75 (the engineer's default); a value saved by the user is kept.
+                      base.opt.flexStrain: added 2026-12-04 (SCF), optional within version 1: true = the flexural resistance by strain
+                      compatibility (engine/strcomp.js); absent or false = the approximate method, as before (no migration: absence keeps
+                      the results). Not filled by baseInputs().
+                      base.handling.fcShip: added 2026-12-05 (HCMP), optional within version 1: the girder f′c at shipping (ksi) for the
+                      handling compression limit 0.60 φ_w f′c (engine/handcomp.js); absent or blank = the design f′c. Not filled.
      legacy:  { from, source, importedAt, inputs, bridge, external, summary }  added 2026-11-13 (PR 2f, plan §2.4), optional within version 1:
                       the import record of a design imported from the old app (engine/legacy.js): the old data exactly as read (the inputs object,
                       the old bridge model with every girder × span design, the MIDAS demands not used yet) and the import summary. Kept as it is;
@@ -90,6 +95,10 @@
                       (engine/hostale.js header), written only by a click of Send / Load (ui/handoffs.js). Read by the stale banners only:
                       no calculation reads it, a send is no Undo step (it stays through Undo / Redo). Absent (every project saved
                       before) = nothing recorded: no stale banner; those projects are byte-identical and compute as before (no migration).
+     drawings: { fill }  added 2026-12-03 (PSFIL, the Steel Bridge app's drawings.fill, SFIL), optional within version 1: the Drawings tab's
+                      section fills, 'off' | 'hatch' | 'both' (ui/fills.js); written only when not the default. Absent (every project saved
+                      before, and 'color' chosen) = Color. Display and export only: no calculation reads it; those projects are byte-identical
+                      and compute as before (no migration).
    }
    Needs the moved engine (engine/pbd-*.js) loaded first for base; without it (a test of this file alone) base is left as it is.
    From PR 2b the engine computes the design girder from base and the bridge values (engine/design.js). */
@@ -179,6 +188,9 @@
     const BR = typeof window !== 'undefined' && window.PSBBridge;   // PR 3a-1: the girder types (engine/bridge.js), when present
     if (p.types !== undefined && BR && !BR.validTypes(p.types)) E('types', 'The girder types cannot be read (each needs an id, a span, its lines and its overrides).');
     // batch D1: the demand source of each girder type (engine/demands.js), optional; its contents are checked there (inputcheck)
+    // PSFIL (2026-12-03): the optional Drawings tab section fills (absent = Color)
+    if (p.drawings !== undefined && (!p.drawings || typeof p.drawings !== 'object' || Array.isArray(p.drawings))) W('drawings', 'The drawing settings cannot be read (an object): the drawings use Color section fills.');
+    else if (p.drawings && p.drawings.fill !== undefined && !['off', 'color', 'hatch', 'both'].includes(p.drawings.fill)) W('drawings.fill', 'Section fills: not Off, Color, Hatch or Color + hatch; the drawings use Color (Drawings tab).');
     if (p.demands !== undefined && (!p.demands || typeof p.demands !== 'object' || Array.isArray(p.demands))) E('demands', 'The demand sources of the girder types cannot be read (an object by type id).');
     return { errors, warnings };
   }

@@ -105,19 +105,19 @@
       let inp, g; try { inp = DS.cellInputs(P, c.k, c.g); g = girderGross(inp); } catch (e) { out.errors.push(`${c.label} on G${c.g}: ${e.message}`); return; }
       const s = c.s, z = ys[c.g - 1] * 12, ka = s - 1, kb = s, oh = (+((inp.opt && inp.opt.endOh) || 0));
       const xa = xb(ka, ys[c.g - 1]), xe = xb(kb, ys[c.g - 1]);
-      const th = (g.isBox || g.isDeck) ? 0 : (+inp.th || 0), ts = +inp.ts || 0;
+      const th = (g.isBox || g.isDeck) ? 0 : (+inp.th || 0), ts = +inp.ts || 0, tsT = inp.tsSeparate && +inp.tsDL > ts ? +inp.tsDL : ts;   // DKT (2026-12-03): tsT the total deck thickness (with a separate dead-load thickness, e.g. an integral wearing course)
       out.girders.push({ k: c.k, s, g: c.g, label: c.label, girder: inp.girder, z, xa, xb: xe, L: +inp.L, x0: xa - (ka === 0 ? oh : 0), x1: xe + (kb === ns ? oh : 0),
-        h: +g.h, th, ts, top: g.isNext ? +g.btf : (g.isBox || g.isDeck) ? +g.w : +g.btf, bot: g.isNext ? +g.next.B : (g.isBox || g.isDeck) ? +g.w : +g.bbf,
+        h: +g.h, th, ts, tsT, top: g.isNext ? +g.btf : (g.isBox || g.isDeck) ? +g.w : +g.btf, bot: g.isNext ? +g.next.B : (g.isBox || g.isDeck) ? +g.w : +g.bbf,
         kind: g.isNext ? 'next' : g.isBox ? 'box' : g.isDeck ? 'deck' : 'i', half: halfPolygon(g), voids: sectionVoids(g), next: g.isNext ? { stemCC: g.next.stemCC, B: g.next.B } : null,
         diaph: (inp.loads.diaph || []).filter(d => +d.P > 0 && +d.a >= 0 && +d.a <= +inp.L).map(d => +d.a), Lpad: +((inp.opt && inp.opt.Lpad) || 12), inp, gg: g,
         shown: !!(shown && shown.k === c.k), col: TCOL[c.k % TCOL.length] });
     });
     if (!out.girders.length) { out.errors.push('No girder type on any girder line: assign the girder types (Girders & strands tab).'); return out; }
     // vertical datum: the deck soffit above the deepest girder + haunch
-    const yD = Math.max(...out.girders.map(q => q.h + q.th)), ts = Math.max(...out.girders.map(q => q.ts)), yTop = yD + ts;
+    const yD = Math.max(...out.girders.map(q => q.h + q.th)), ts = Math.max(...out.girders.map(q => q.ts)), tsT = Math.max(...out.girders.map(q => q.tsT)), yTop = yD + tsT;   // DKT: drawn at the total thickness
     out.girders.forEach(q => { q.yBot = yD - q.th - q.h; q.yTop = yD - q.th; if (q.th > 0) out.haunch.push({ s: q.s, g: q.g, x0: q.xa, x1: q.xb, y0: q.yTop, y1: yD, w: q.top, z: q.z }); });
     const zL = -out.ohL * 12, zR = (ys[nb - 1] + out.ohR) * 12;
-    out.deck = { ts, yBot: yD, yTop, zL, zR, x: [xb(0, -out.ohL), xb(ns, -out.ohL), xb(ns, ys[nb - 1] + out.ohR), xb(0, ys[nb - 1] + out.ohR)] };
+    out.deck = { ts, tsT, yBot: yD, yTop, zL, zR, x: [xb(0, -out.ohL), xb(ns, -out.ohL), xb(ns, ys[nb - 1] + out.ohR), xb(0, ys[nb - 1] + out.ohR)] };
     // barriers and sidewalks (Cross-section tab, P.xs.dl; without it the base design's barrier base width)
     const dl = P.xs.dl, gbs = { L: barGeo(P, 'L'), R: barGeo(P, 'R') }, bw = s => gbs[s] ? gbs[s].bw : dl ? (+((dl['bar' + s] || {}).bw) || 0) * 12 : (+((P.base && P.base.deck && P.base.deck.bBar) || 0)), sw = s => dl ? (dl['sw' + s] || {}) : {};   // GEOM: a Geometry-mode barrier's own width
     // PR 9: the sidewalk from the deck edge (as engine/bridge-dl.js loads it and the cross-section figure draws it; XS-D3 resolved), the
@@ -243,7 +243,7 @@
       const geo = new T.ExtrudeGeometry(sh, { depth: hgt, bevelEnabled: false }); geo.rotateX(Math.PI / 2); const ms = new T.Mesh(geo, mt); ms.position.y = yb + hgt; grp(g).add(ms); };
     // the close-up: the line's tributary deck strip (half the bays beside it; to the deck edge at an exterior line), its barrier or sidewalk
     const zl = line ? (line === 1 ? d.zL : (G.ys[line - 2] + G.ys[line - 1]) / 2 * 12) : d.zL, zr = line ? (line === G.nb ? d.zR : (G.ys[line - 1] + G.ys[line]) / 2 * 12) : d.zR;
-    if (d.ts > 0) prism('deck', zl, zr, d.yBot, d.ts, MT.deck);
+    if (d.tsT > 0) prism('deck', zl, zr, d.yBot, d.tsT, MT.deck);
     G.haunch.filter(on).forEach(h => box('deck', (h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, h.z, h.x1 - h.x0, h.y1 - h.y0, h.w, MT.haunch));
     // GEOM (2026-11-24): a Geometry-mode barrier is its outline run along the bridge between the skewed end lines; the rest as before
     const outlineSolid = a => { const pr = a.pts.map(([u, y]) => [a.ze + a.dir * u, a.y0 + y]), n = pr.length, pos = [], idx = [], ex = (k, z) => G.xb(k, z / 12);

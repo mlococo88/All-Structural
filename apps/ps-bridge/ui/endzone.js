@@ -55,11 +55,11 @@
         + '<p class="note">A prescriptive detailing rule (bar size, spacing, extent), not a force check. That the bars are shaped to enclose the strands is a detail the app cannot verify: confirm it on the reinforcement detail.</p>', 'card-ezconf');
     h += k.card('Bonded release-tension steel (5.9.2.3.1b)', o.relBondedReinf
       ? k.kv([['Stress in the bonded steel f<sub>s</sub> = min(0.5 f<sub>y</sub>, 30 ksi)', `${ev('relSteel.fs', 1, 'ksi')} ${wk('ez.rel.fs')}`], ['Tensile force, top tension', `${ev('relSteel.Ttop', 1, 'kip')} ${wk('ez.rel.Ttop')}`], ['Tensile force, bottom tension', `${ev('relSteel.Tbot', 1, 'kip')} ${wk('ez.rel.Tbot')}`],
-        ['Governing', `${k.esc(rs.where)}, x = ${ev('relSteel.x', 2, 'ft')}`], ['A<sub>s,req</sub> = T / f<sub>s</sub>', `${ev('relSteel.AsReq', 2, 'in²')} ${wk('ez.rel.As')}`], ['A<sub>s,prov</sub>', `${ev('relSteel.AsProv', 2, 'in²')} <a href="#" data-goin="gird@base.opt.relAs">Girders &amp; strands</a>`],
+        ['Governing', `${k.esc(rs.where)}, x = ${ev('relSteel.x', 2, 'ft')}`], ['A<sub>s,req</sub> = T / f<sub>s</sub>', `${ev('relSteel.AsReq', 2, 'in²')} ${wk('ez.rel.As')}`], ['A<sub>s,prov</sub>', `${ev('relSteel.AsProv', 2, 'in²')} <a href="#" data-goin="stress@base.opt.relAs">Stresses input tab</a>`],
         ['Ratio A<sub>s,req</sub> / A<sub>s,prov</sub>', `<b>${ev(`checks.${qR.i}.r`, 3)}</b> ${pf(qR.c.pass)} ${wk('ez.rel.dc')}`]])
         + partsTbl(R, k, ctx.W && ctx.W.endzone && ctx.W.endzone.relParts)
         + '<p class="note">Claimed for the higher release tension limit 0.24√f′<sub>ci</sub> (Stresses tab): the bonded steel carries the concrete tensile force of the uncracked section at f<sub>s</sub>.</p>'
-      : '<p class="note">The bonded-steel option is off: the release tension limit is min(0.0948√f′<sub>ci</sub>, 0.2 ksi) (5.9.2.3.1b) and no end-region tension steel is needed for it. Turn it on (<a href="#" data-goin="gird@base.opt.relBondedReinf">Girders &amp; strands tab</a>) to claim 0.24√f′<sub>ci</sub> and check the steel here.</p>', 'card-ezrel');
+      : '<p class="note">The bonded-steel option is off: the release tension limit is min(0.0948√f′<sub>ci</sub>, 0.2 ksi) (5.9.2.3.1b) and no end-region tension steel is needed for it. Turn it on (<a href="#" data-goin="stress@base.opt.relBondedReinf">Stresses input tab</a>) to claim 0.24√f′<sub>ci</sub> and check the steel here.</p>', 'card-ezrel');
     // draped strands and the hold-down force
     const hd = (R.own && R.own.hd) || (R.ps10 && !R.ps10.off ? R.ps10 : null), H = R.own && R.own.hd ? 'own.hd' : 'ps10', wH = warnsOf(R, HD_RE), owner = R.own ? R.own.owner : (window.PBD ? window.PBD.ownerOf(inp) : (inp.owner || 'AASHTO'));
     let hb = '';

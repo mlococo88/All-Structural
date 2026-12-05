@@ -3,7 +3,7 @@
    (window.SharedOwnerGeometry, every owner: RIDOT, CTDOT, MassDOT; AASHTO none). WARNINGS ONLY: no ratio, status, FAIL or verdict reads
    them and no computed result changes. This file only gathers this project's geometry G (the shared file's header lists it):
      fascia girder  each deck edge's line (0 and N_b − 1): its plate girder by the app's plate-of-line rule (SBDAnalysis.plateOfLine), its
-                    shallowest plate segment, d = D + t_ft + t_fb (steel depth). Decision (pending engineer review): the depth Auto design's
+                    shallowest plate segment, d = D + t_ft + t_fb (steel depth). Decision (engineer, 2026-12-02, fixlog SBAPPR3, OGW): the depth Auto design's
                     overhang limit uses (engine/autodesign.js ohLimit / ohCands: the web depth plus the thinnest flange pair) and the
                     span-to-depth note (depthFlag: the shallowest segment).
      spacing        S: the bay next to the fascia girder; bays: xs.bays.

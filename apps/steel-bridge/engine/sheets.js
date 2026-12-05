@@ -7,7 +7,7 @@
 
    Ported 2026-10-30 from GirderDetail ("Steel Bridge Design.html", the R12 sheet set of its DXF export), item SB2-DW5:
      sheets and title block      dxfSheet, dxfBuild (anchors `function dxfSheet(D, S, drawFn, ctx, ox) {`, `function dxfBuild(lay) {`):
-                                 paper D 34 x 22 in (or B 17 x 11), drawing area 31.75 x 17.45 in, the smallest plot scale of the list
+                                 paper D 34 x 22 in (or B 17 x 11), drawing area 31.75 x 17.45 in (B 14.75 x 7.75 in, SBTB), the smallest plot scale of the list
                                  (not below the sheet's minimum) at which the sheet fits; border, inner border, title block cells
                                  PROJECT, PROJECT NO., SHEET TITLE, SCALE, DESIGNED / CHECKED, SHEET n OF N, footer;
      cover and sheet index       dxfCover;   erection diagram, shipping pieces, work points   dxfErect;
@@ -37,10 +37,22 @@
   const fPct = v => (+v).toFixed(1).replace(/\.0$/, '');   // SBSIMP (2026-12-02, display only): a percentage to 0.1, "2.5", "3" (the detail allowance)
   const frac = v => X_().frac(v), dIn = v => X_().fmtIn(v), dFI = v => X_().fmtFtIn16(v), str = s => X_().str(s);   // DIM16 (2026-11-30): feet-inches to 1/16 in
   const PAPER = { D: [34, 22], B: [17, 11] };
+  /* SBTB (2026-12-04, engineer: on 11 x 17 "the title block is very big"): the title block's height (in) and the drawing area's height
+     (in, plotted) of a paper: D 2.6 in and 22 - 4.55 = 17.45 in as before; B 1.3 in (was 2.6 in, paper D's) and 11 - 3.25 = 7.75 in (was
+     6.45 in): the area's top 1.0 in below the paper edge and its bottom 0.45 in above the title block, as on D */
+  const TBH = p => p === 'B' ? 1.3 : 2.6, AREA_H = p => (PAPER[p] || PAPER.D)[1] - (p === 'B' ? 3.25 : 4.55);
   const GAM = 490 / 1728;   // steel, lb/in^3 (490 pcf; the analysis's 3.4028 lb/ft per in^2, SB2-A2)
   const nm = v => (v === '' || v == null ? NaN : +v);
   const ED = 'AASHTO LRFD 10TH ED.';
   const supName = (k, n) => k === 0 ? 'ABUT. 1' : k === n - 1 ? 'ABUT. 2' : `PIER ${k}`;
+  /* SBELB (2026-12-04, engineer: "when using 11x17 sheets, some of the details don't look right"): paper B only. A text written in lines no
+     wider than w (drawing units; w = Infinity: one D.text call, as before), each line dy (default 1.4 hh) below the last (width estimated at
+     0.9 hh a character, as SharedDxf bbox, by which a sheet is fitted); returns the number of lines */
+  const tWs = (s, hh) => str(s).length * 0.9 * hh;   // as SharedDxf bbox (the width the sheets fit)
+  function wrapLines(s, hh, w) { if (!(w < Infinity) || tWs(s, hh) <= w) return [s]; const out = []; let cur = '';
+    String(s).split(' ').forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (cur && tWs(t, hh) > w) { out.push(cur); cur = wd; } else cur = t; }); if (cur) out.push(cur); return out; }
+  function wtext(D, l, x, y, hh, s, w, dy) { const L = wrapLines(s, hh, w); L.forEach((t, i) => D.text(l, x, y - i * (dy || 1.4 * hh), hh, t)); return L.length; }
+  const isB = C => !!(C && C.o && C.o.paper === 'B');
   /* TeX of a check title as plain text (SharedSteps.toText; $ removed) */
   const plain = s => { const S = window.SharedSteps, t = S && S.toText ? String(s || '').replace(/\$([^$]*)\$/g, (m, q) => S.toText(q, { legacy: true })) : String(s || ''); return t.replace(/\$/g, ''); };
 
@@ -159,14 +171,24 @@
     D.text(l, 0, 0, 3 * h, str(pj.name || 'BRIDGE').toUpperCase()); D.text(l, 0, -4 * h, 1.6 * h, 'STEEL GIRDER SUPERSTRUCTURE');
     D.text(l, 0, -6.5 * h, h, `${G.spans.length} SPAN${G.spans.length > 1 ? 'S' : ''} (${G.spans.map(f2).join(' + ')} FT), ${G.nb} GIRDERS, SKEW ${G.skews.map(f2).join(' / ')} DEG.`);
     { const cl = window.SBDModel && window.SBDModel.clientName ? window.SBDModel.clientName(C.P) : ''; if (cl) D.text(l, 0, -8.3 * h, h, 'CLIENT / OWNER: ' + str(cl).toUpperCase()); }   // blank for AASHTO with no client name: the sheet is unchanged
-    const t = T(D, tb, 0, -10 * h, ['SHEET', 'TITLE'], C.list.map((s, i) => [String(i + 1), s]), 'SHEET INDEX');
-    const i0 = D.mark(); if (C.miss.length) T(D, tb, 0, t.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
-    /* GSEC (2026-12-01): where the index and the list of drawings not in the set are together taller than the paper's drawing area (the
-       girder section sheets lengthen the index; paper B without results), the list goes under the revisions instead (else the cover fits no
-       scale; only with those sheets in the set, so that a set without them is as before); otherwise as before */
-    const bb = D.bbox(c0), tall = C.miss.length && C.list.some(q => /^GIRDER SECTION AND LOADS/.test(q)) && bb[3] - bb[1] > ((PAPER[C.o.paper] || PAPER.D)[1] - 4.55) * D.k; if (tall) D.E.length = i0;
-    const R = T(D, tb, t.w + 10 * h, -10 * h, ['REV.', 'DATE', 'DESCRIPTION', 'BY'], [['0', C.date, 'ISSUED FROM STEEL BRIDGE DESIGN', str(pj.designer || '')], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'REVISIONS');
-    if (tall) T(D, tb, t.w + 10 * h, R.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
+    const rowsI = C.list.map((s, i) => [String(i + 1), s]), AH = AREA_H(C.o.paper) * D.k;   // SBTB: paper B 7.75 in
+    /* SBELB (2026-12-04): paper B, the sheet index in as many columns (up to 4) as it takes for the cover to fit the drawing area (the index
+       and the list of drawings not in the set ran into the title block, the sheet at 1" = 100'-0"); paper D as before */
+    for (let nc = 1; ; nc++) { const j0 = D.mark(); let t;
+      if (!isB(C)) t = T(D, tb, 0, -10 * h, ['SHEET', 'TITLE'], rowsI, 'SHEET INDEX');
+      else { const per = Math.ceil(rowsI.length / nc); let x = 0, y = 0, xl = 0, yl = 0;
+        for (let c = 0; c < nc; c++) { const q = T(D, tb, x, -10 * h, ['SHEET', 'TITLE'], rowsI.slice(c * per, (c + 1) * per), c ? 'SHEET INDEX (CONTINUED)' : 'SHEET INDEX'); xl = x; yl = q.y; x += q.w + 4 * h; y = Math.min(y, q.y); }
+        t = { w: x - 4 * h, y, xl, yl }; }
+      const i0 = D.mark(); if (C.miss.length) T(D, tb, 0, t.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
+      /* GSEC (2026-12-01): where the index and the list of drawings not in the set are together taller than the paper's drawing area (the
+         girder section sheets lengthen the index; paper B without results), the list goes under the revisions instead (else the cover fits no
+         scale; only with those sheets in the set, so that a set without them is as before); otherwise as before */
+      const bb = D.bbox(c0), tall = C.miss.length && C.list.some(q => /^GIRDER SECTION AND LOADS/.test(q)) && bb[3] - bb[1] > AH; if (tall) D.E.length = i0;
+      // paper B with the index in columns: the revisions under its last column (beside it they ran past the drawing area's width)
+      const rX = isB(C) && nc > 1 ? t.xl : t.w + 10 * h, rY = isB(C) && nc > 1 ? t.yl - 2 * h : -10 * h;
+      const R = T(D, tb, rX, rY, ['REV.', 'DATE', 'DESCRIPTION', 'BY'], [['0', C.date, 'ISSUED FROM STEEL BRIDGE DESIGN', str(pj.designer || '')], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'REVISIONS');
+      if (tall) T(D, tb, rX, R.y - 2 * h, ['NOT GENERATED', 'REASON'], C.miss, 'DRAWINGS NOT IN THIS SET');
+      const b2 = D.bbox(c0); if (!isB(C) || nc >= 4 || (b2[3] - b2[1] <= AH && b2[2] - b2[0] <= (PAPER.B[0] - 2.25) * D.k)) break; D.E.length = j0; }
   }
 
   /* ---------- erection diagram, shipping pieces, girder layout (dxfErect) ---------- */
@@ -188,27 +210,38 @@
         D.text(ly.t, X(g.x0 + (cuts[q] + cuts[q + 1]) / 2), Y(g.y) + 0.5 * h, h * 0.9, mk, 1); }
       g.spl.forEach((s, k) => { D.line(ly.s, X(g.x0 + s), Y(g.y) - h, X(g.x0 + s), Y(g.y) + h); if (i === nb - 1) D.text(ly.t, X(g.x0 + s), Y(g.y) - 2.9 * h, h * 0.9, `FS${k + 1}`, 1); }); });
     const xr = Math.min(...G.sup.map((_, k) => Math.min(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), BW = DW().bwName(G);
-    D.text(ly.t, xr, Y(G.ys[0]) + 7 * h, 1.6 * h, 'ERECTION DIAGRAM');
-    D.text(ly.t, xr, Y(G.ys[0]) + 5.3 * h, 0.8 * h, `PIECE MARKS SHOWN. SUGGESTED SEQUENCE: SET THE PIECES OF ADJACENT GIRDERS IN PAIRS, INSTALL ${BW}S BETWEEN THEM, AND COMPLETE FIELD SPLICES BEFORE RELEASING THE CRANE; ERECTION PLAN BY THE CONTRACTOR.`);
+    // SBELB (2026-12-04): paper B, the note in lines 9 in wide (it was 12.4 in), the title raised by the added lines; paper D as before
+    const eN = `PIECE MARKS SHOWN. SUGGESTED SEQUENCE: SET THE PIECES OF ADJACENT GIRDERS IN PAIRS, INSTALL ${BW}S BETWEEN THEM, AND COMPLETE FIELD SPLICES BEFORE RELEASING THE CRANE; ERECTION PLAN BY THE CONTRACTOR.`;
+    const eL = isB(C) ? wrapLines(eN, 0.8 * h, 9 * D.k) : [eN], up = (eL.length - 1) * 1.2 * h;
+    D.text(ly.t, xr, Y(G.ys[0]) + 7 * h + up, 1.6 * h, 'ERECTION DIAGRAM');
+    eL.forEach((q, i) => D.text(ly.t, xr, Y(G.ys[0]) + 5.3 * h + up - i * 1.2 * h, 0.8 * h, q));
     const y = Y(G.ys[nb - 1]) - 6 * h, heavy = Math.max(...pcs.map(p => +p[5]));
-    const T1 = T(D, ly.tb, xr, y, ['MARK', 'GIRDER', 'FROM', 'TO', 'LENGTH', 'PLATES (KIP)', one ? `WITH ${fPct(allow)}% DETAIL ALLOWANCE (KIP)` : 'WITH DETAIL ALLOWANCE (KIP; % BY GIRDER)'], pcs.map(p => +p[5] === heavy ? [...p.slice(0, 6), p[6] + ' (HEAVIEST)'] : p), 'SHIPPING PIECES (STATIONS FROM GIRDER END; STEEL AT 490 PCF; ALLOWANCE OF THE ANALYSIS TAB)');
     const tot = G.girders.map(g => [g.label, f2(pcs.filter(p => p[1] === g.label).reduce((a, p) => a + +p[5], 0))]);
-    const T2 = T(D, ly.tb, xr + T1.w + 8 * h, y, ['GIRDER', 'PLATE WEIGHT (KIP)'], [...tot, ['TOTAL', f2(tot.reduce((a, r) => a + +r[1], 0))]], 'STEEL BY GIRDER');
     const x00 = FR.xb(0, 0), wp = [];
     G.girders.forEach(g => { const S = g.segs, pts = [['BEG. GIRDER', g.x0 + S[0].s0], ...g.bear.map((b, k) => [`CL BRG. ${supName(k, g.bear.length)}`, g.x0 + b]), ...g.spl.map((s, k) => [`FS${k + 1}`, g.x0 + s]), ['END GIRDER', g.x0 + S[S.length - 1].s1]].sort((a, b) => a[1] - b[1]);
       pts.forEach(([n, x]) => wp.push([g.label, n, f2(x - x00), f2(g.y)])); });
-    T(D, ly.tb, xr, Math.min(T1.y, T2.y) - 2 * h, ['GIRDER', 'POINT', 'X (FT)', 'Y (FT)'], wp, `GIRDER LAYOUT: WORK POINTS ON GIRDER CL (ORIGIN AT CL BRG. ABUT. 1, G1; X ALONG GIRDERS, Y TOWARD G${nb})`);
-    return pcs;
+    // SBELB (2026-12-04): the three tables as data (tabs); C.noTables (paper B): left off this sheet, on the sheets after it (build)
+    const tabs = [{ cols: ['MARK', 'GIRDER', 'FROM', 'TO', 'LENGTH', 'PLATES (KIP)', one ? `WITH ${fPct(allow)}% DETAIL ALLOWANCE (KIP)` : 'WITH DETAIL ALLOWANCE (KIP; % BY GIRDER)'], rows: pcs.map(p => +p[5] === heavy ? [...p.slice(0, 6), p[6] + ' (HEAVIEST)'] : p), title: 'SHIPPING PIECES (STATIONS FROM GIRDER END; STEEL AT 490 PCF; ALLOWANCE OF THE ANALYSIS TAB)' },
+      { cols: ['GIRDER', 'PLATE WEIGHT (KIP)'], rows: [...tot, ['TOTAL', f2(tot.reduce((a, r) => a + +r[1], 0))]], title: 'STEEL BY GIRDER' },
+      { cols: ['GIRDER', 'POINT', 'X (FT)', 'Y (FT)'], rows: wp, title: `GIRDER LAYOUT: WORK POINTS ON GIRDER CL (ORIGIN AT CL BRG. ABUT. 1, G1; X ALONG GIRDERS, Y TOWARD G${nb})` }];
+    if (!C.noTables) { const T1 = T(D, ly.tb, xr, y, tabs[0].cols, tabs[0].rows, tabs[0].title);
+      const T2 = T(D, ly.tb, xr + T1.w + 8 * h, y, tabs[1].cols, tabs[1].rows, tabs[1].title);
+      T(D, ly.tb, xr, Math.min(T1.y, T2.y) - 2 * h, tabs[2].cols, tabs[2].rows, tabs[2].title); }
+    return { pcs, tabs };
   }
 
   /* ---------- girder elevation with the moment envelope, plate schedule and camber (DW.elevation + dxfElev) ---------- */
+  /* SBELB (2026-12-04, engineer: on 11 x 17 "the girder elevation views are all screwed up"): C.part (paper B, see build) 'el' the elevation
+     alone (its plate schedule unless C.noSched; the results note when there are no results), 'gr' the moment envelope and the camber diagram
+     alone (their tables on the sheets after: camTabs); no part (paper D): the whole sheet as before */
   function elev(D, C) {
-    const G = C.G, gi = C.gi, one = C.one, g = G.girders[gi], h = D.h, X = x => x * 12, T = DW().table, i0 = D.mark();
-    DW().elevation(G, D, gi, { k: D.k, RS: C.RS });
+    const G = C.G, gi = C.gi, one = C.one, g = G.girders[gi], h = D.h, X = x => x * 12, T = DW().table, i0 = D.mark(), part = C.part;
+    if (part !== 'gr') DW().elevation(G, D, gi, part ? { k: D.k, RS: C.RS, noSched: !!C.noSched, noteW: 9 * D.k, compactH: 8, studRef: sheetNo(C, 'SHEAR CONNECTOR DETAILS') } : { k: D.k, RS: C.RS });
     const ly = { t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7), cb: D.layer('CAMB', 1), m: D.layer('DIAG-STR', 1), a: D.layer('DIAG-AXIS', 7) };
-    let y = D.bbox(i0)[1] - 4 * h;
+    let y = part === 'gr' ? 0 : D.bbox(i0)[1] - 4 * h;
     const r = resOf(C, g), A = r && r.an;
-    if (!A) { D.text(ly.t, 0, y, h, 'MOMENT ENVELOPE AND CAMBER: RESULTS NOT CALCULATED (DRAWINGS TAB, CALCULATE RESULTS).'); return; }
+    if (!A) { if (part !== 'gr') D.text(ly.t, 0, y, h, 'MOMENT ENVELOPE AND CAMBER: RESULTS NOT CALCULATED (DRAWINGS TAB, CALCULATE RESULTS).'); return; }
+    if (part === 'el') return;
     // Strength I moment envelope of this girder (its plate girder's analysis at the girder's own stations)
     if (A.ll) { const E = env(A, C.P), xs = A.x.map(x => toOwn(G, gi, x)), mx = Math.max(1e-6, ...E.Mp.map(Math.abs), ...E.Mn.map(Math.abs)), vs = 1.1 * D.k / mx, y0 = y - 1.4 * D.k - 2 * h;
       D.line(ly.a, X(xs[0]), y0, X(xs[xs.length - 1]), y0); D.pline(ly.m, xs.map((x, i) => [X(x), y0 + E.Mp[i] * vs]), false); D.pline(ly.m, xs.map((x, i) => [X(x), y0 + E.Mn[i] * vs]), false, D.ltype('HIDDEN'));
@@ -217,20 +250,31 @@
       D.text(ly.t, 0, y0 + 1.25 * D.k + 0.5 * h, h, `STRENGTH I MOMENT ENVELOPE, ${g.label} (KIP-FT; MAX. SOLID, MIN. DASHED; VERTICAL 1 IN. = ${f0(mx / 1.1)} KIP-FT). FULL DIAGRAMS: ${sheetNo(C, 'ANALYSIS DIAGRAMS')}`);
       y = y0 - 1.25 * D.k - 3 * h; }
     // camber tables: total dead-load deflection of every girder at the tenth points (each girder's plate girder), components of this girder
-    const tn = tenths(A.sup), cam = gg => { const q = resOf(C, gg); return q && q.an ? q.an.camber : null; };
-    let T2 = { w: -6 * h, y };
-    if (!one) T2 = T(D, ly.tb, 0, y, ['POINT', 'FROM BRG. (CL SPANS)', ...G.girders.map(q => q.label)], tn.map(t => [ptName(t), dFI(X(t.x - A.sup[0])), ...G.girders.map(q => { const c = cam(q); return c ? f2(at(c.x, c.total, t.x)) : '-'; })]),
-      'TOTAL DEAD LOAD DEFLECTION (IN, DOWNWARD) = CAMBER, EXCLUDING VERTICAL PROFILE; EACH GIRDER AT THE SAME FRACTION OF ITS SPAN');
-    const c = A.camber, cols = ['POINT', 'STEEL', 'DECK, HAUNCH, FORMS', 'DC2 + DW', ...(c.ut ? ['UTILITIES'] : []), 'TOTAL'];
-    const T3 = T(D, ly.tb, one ? 0 : T2.w + 6 * h, y, cols, tn.map(t => [ptName(t), f2(at(c.x, c.steel, t.x)), f2(at(c.x, c.wet, t.x)), f2(at(c.x, c.sd, t.x)), ...(c.ut ? [f2(at(c.x, c.ut, t.x))] : []), f2(at(c.x, c.total, t.x))]),
-      `DEAD LOAD DEFLECTION COMPONENTS, ${g.label} (IN; ANALYSIS TAB)`);
+    const tn = tenths(A.sup), cam = gg => { const q = resOf(C, gg); return q && q.an ? q.an.camber : null; }, CT = camTabs(C, A);
+    let T2 = { w: -6 * h, y }, T3 = { y };
+    if (part !== 'gr') {
+      if (!one) T2 = T(D, ly.tb, 0, y, CT[0].cols, CT[0].rows, CT[0].title);
+      T3 = T(D, ly.tb, one ? 0 : T2.w + 6 * h, y, CT[CT.length - 1].cols, CT[CT.length - 1].rows, CT[CT.length - 1].title); }
+    const c = A.camber;
     // camber diagram (largest ordinate plotted at 1.5 in)
-    const list = one ? [g] : G.girders, mxC = Math.max(1e-6, ...list.map(q => { const cq = cam(q); return cq ? Math.max(...cq.total.map(Math.abs)) : 0; })), vs = 1.5 * D.k / mxC, yD = Math.min(T2.y, T3.y) - 6 * h - 1.5 * D.k;
+    const list = one ? [g] : G.girders, mxC = Math.max(1e-6, ...list.map(q => { const cq = cam(q); return cq ? Math.max(...cq.total.map(Math.abs)) : 0; })), vs = 1.5 * D.k / mxC, yD = part === 'gr' ? y - 4.2 * h - 1.5 * D.k : Math.min(T2.y, T3.y) - 6 * h - 1.5 * D.k;
     D.text(ly.t, 0, yD + 1.5 * D.k + 3.2 * h, h, `CAMBER DIAGRAM, ${one ? g.label : 'ALL GIRDERS'} (ORDINATES x${f0(vs)}; VALUES FOR ${g.label})`);
     const xo = x => one ? X(toOwn(G, gi, x)) : X(x - A.sup[0]);
     D.line(ly.cb, xo(c.x[0]), yD, xo(c.x[c.x.length - 1]), yD);
     list.forEach(q => { const cq = cam(q); if (cq) D.pline(ly.cb, cq.x.map((x, i) => [xo(x), yD + cq.total[i] * vs]), false); });
     tn.forEach(t => { const x = xo(t.x), v = at(c.x, c.total, t.x); D.line(ly.cb, x, yD, x, yD + v * vs); if (Math.abs(v) > 0.005) D.text(ly.t, x, yD + v * vs + 0.5 * h, h * 0.6, f2(v), 1); });
+  }
+
+  /* the camber tables of the elevation sheet of C (girder C.gi; C.one: that girder alone): [all girders (not C.one), components of the girder]
+     as { cols, rows, title } (SBELB: moved here unchanged from elev, which draws them; on paper B the sheets after the elevation) */
+  function camTabs(C, A) {
+    const G = C.G, g = G.girders[C.gi], X = x => x * 12, tn = tenths(A.sup), cam = gg => { const q = resOf(C, gg); return q && q.an ? q.an.camber : null; }, out = [];
+    if (!C.one) out.push({ cols: ['POINT', 'FROM BRG. (CL SPANS)', ...G.girders.map(q => q.label)], rows: tn.map(t => [ptName(t), dFI(X(t.x - A.sup[0])), ...G.girders.map(q => { const c = cam(q); return c ? f2(at(c.x, c.total, t.x)) : '-'; })]),
+      title: 'TOTAL DEAD LOAD DEFLECTION (IN, DOWNWARD) = CAMBER, EXCLUDING VERTICAL PROFILE; EACH GIRDER AT THE SAME FRACTION OF ITS SPAN' });
+    const c = A.camber, cols = ['POINT', 'STEEL', 'DECK, HAUNCH, FORMS', 'DC2 + DW', ...(c.ut ? ['UTILITIES'] : []), 'TOTAL'];
+    out.push({ cols, rows: tn.map(t => [ptName(t), f2(at(c.x, c.steel, t.x)), f2(at(c.x, c.wet, t.x)), f2(at(c.x, c.sd, t.x)), ...(c.ut ? [f2(at(c.x, c.ut, t.x))] : []), f2(at(c.x, c.total, t.x))]),
+      title: `DEAD LOAD DEFLECTION COMPONENTS, ${g.label} (IN; ANALYSIS TAB)` });
+    return out;
   }
 
   /* ---------- typical section, general notes, weld symbols, quantities (DW.section + dxfSection) ---------- */
@@ -273,8 +317,12 @@
     const R = C.R, h = D.h, ly = { g: D.layer('GRDR', 5), p: D.layer('GRDR-PLAT', 4), bo: D.layer('BOLT', 2), hd: D.layer('HIDN', 8), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), d: D.layer('DIMS', 7) }, hid = D.ltype('HIDDEN'), cl = D.ltype('CENTER');
     const F = R.fl, W = R.web, gap = R.gap, Dm = R.D, SL = R.secL, SR = R.secR, rb = (R.bolt.dh || 1) / 2, note = (x, y, s) => D.text(ly.t, x, y, h * 0.8, s);
     const half = Math.max(F.top.Lpl, F.bot.Lpl, gap + 2 * (W.ew + (W.ncw - 1) * W.sh + W.ewp)) / 2 + 8, tT = Math.max(SL.topT, SR.topT), tB = Math.max(SL.botT, SR.botT);
+    /* SBELB (2026-12-04): paper B, where the splice does not fit at 1" = 2'-0" or larger (at 1/4" = 1'-0" the bolt spacing dimensions ran
+       into one another): C.part 'pl' the two flange plans alone, 'el' the elevation alone, each on a sheet of its own; no part (and paper D) as before */
+    const ttl = () => { D.text(ly.t, -half, 6 * h, h * 1.6, `FIELD SPLICE ${C.name}`);
+      D.text(ly.t, -half, 4.2 * h, h * 0.8, `DESIGNED ON THE FIELD SPLICES TAB (${ED} 6.13.6.1); ${C.lines}. FLANGE PLATES AND BOLTS AS SHOWN; FILL PLATES PER 6.13.6.1.5.`); };
     let yP = 0;
-    ['top', 'bot'].forEach(key => { const f = F[key], bw = Math.max(f.bL, f.bR), cy = yP - bw / 2 - 5 * h;
+    ['top', 'bot'].forEach(key => { if (C.part === 'el') return; const f = F[key], bw = Math.max(f.bL, f.bR), cy = yP - bw / 2 - 5 * h;
       D.rect(ly.g, -half, cy - f.bL / 2, -gap / 2, cy + f.bL / 2); D.rect(ly.g, gap / 2, cy - f.bR / 2, half, cy + f.bR / 2); D.rect(ly.p, -f.Lpl / 2, cy - f.bo / 2, f.Lpl / 2, cy + f.bo / 2);
       if (f.inner) [1, -1].forEach(sg => D.rect(ly.hd, -f.Lpl / 2, cy + sg * Math.min(f.yiO, f.yiI), f.Lpl / 2, cy + sg * Math.max(f.yiO, f.yiI), hid));
       const bx = []; for (const sd of [-1, 1]) for (let r = 0; r < f.nr; r++) bx.push(sd * (gap / 2 + f.ef + r * f.s)); const by = []; for (let q = 0; q < f.nl; q++) by.push(f.g0 + q * f.g, -(f.g0 + q * f.g));
@@ -286,6 +334,7 @@
       note(half + 9 * h, cy + 0.6 * h, `${bx.length * by.length} - ${dIn(2 * rb - 0.0625)} DIA. H.S. BOLTS`); note(half + 9 * h, cy - 3.9 * h, `END DIST. ${dFI(f.Lpl / 2 - (gap / 2 + f.ef + (f.nr - 1) * f.s))}, EDGE DIST. ${dFI(f.bo / 2 - (f.g0 + (f.nl - 1) * f.g))} (TYP.)`);
       note(half + 9 * h, cy - 0.9 * h, `OUTER PL. ${dIn(f.bo)} x ${dIn(f.to)} x ${dFI(f.Lpl)}`); if (f.inner) note(half + 9 * h, cy - 2.4 * h, `INNER PLS. 2 - ${dIn(Math.abs(f.yiO - f.yiI))} x ${dIn(f.ti)} x ${dFI(f.Lpl)}`);
       yP = cy - bw / 2 - 5 * h; });
+    if (C.part === 'pl') return ttl();
     const yE = yP - (Dm + tT + F.top.to + 8 * h);
     ['L', 'R'].forEach(sd => { const s = sd === 'L' ? SL : SR, x0 = sd === 'L' ? -half : gap / 2, x1 = sd === 'L' ? -gap / 2 : half;
       D.rect(ly.g, x0, yE + Dm, x1, yE + Dm + s.topT); D.line(ly.g, x0, yE, x1, yE); D.line(ly.g, x0, yE + Dm, x1, yE + Dm); D.line(ly.g, sd === 'L' ? x1 : x0, yE, sd === 'L' ? x1 : x0, yE + Dm); D.rect(ly.g, x0, yE - s.botT, x1, yE); });
@@ -303,8 +352,7 @@
     D.dimV(ly.d, yE, yE + Dm, -half - 3 * h, -half, 'D = <>');
     D.text(ly.t, -half, yE + Dm + tT + F.top.to + 5 * h, h, 'ELEVATION');
     note(half + 3 * h, yWc + 0.8 * h, `WEB PLS. 2 - ${dIn(W.hw)} x ${dIn(W.twp)} x ${dFI(wpL)}`); note(half + 3 * h, yWc - 0.8 * h, `${2 * W.bolts.length} - ${dIn(2 * rb - 0.0625)} DIA. H.S. BOLTS`);
-    D.text(ly.t, -half, 6 * h, h * 1.6, `FIELD SPLICE ${C.name}`);
-    D.text(ly.t, -half, 4.2 * h, h * 0.8, `DESIGNED ON THE FIELD SPLICES TAB (${ED} 6.13.6.1); ${C.lines}. FLANGE PLATES AND BOLTS AS SHOWN; FILL PLATES PER 6.13.6.1.5.`);
+    ttl();
   }
 
   /* ---------- analysis diagrams (dxfPlot, dxfLab, dxfDiag) ---------- */
@@ -320,6 +368,8 @@
     const A = C.A, E = env(A, C.P), h = D.h, k = D.k, gap = 3.4 * k, xs = A.x, sup = A.sup, near = x => xs.reduce((b, q, i) => Math.abs(q - x) < Math.abs(xs[b] - x) ? i : b, 0), t10 = tenths(sup).map(t => near(t.x));
     const L = { dc: D.layer('DIAG-DC', 7), dw: D.layer('DIAG-DW', 3), ll: D.layer('DIAG-LL', 4), st: D.layer('DIAG-STR', 1), t: D.layer('ANNO-TEXT', 7) };
     const key = (yy, s) => D.text(L.t, xs[xs.length - 1] * 12, yy + 1.25 * k + 0.5 * h, h * 0.7, s, 2); let y = 0;
+    /* SBELB (2026-12-04): C.part (paper B, two sheets): 'ms' the moment and shear envelopes, 'df' the dead-load deflections and the notes */
+    if (C.part !== 'df') {
     const pm = plot(D, L.dc, y, xs, [{ ys: E.MDC1, l: L.dc }, { ys: E.MSD, l: L.dw }, { ys: E.LLp, l: L.ll }, { ys: E.LLn, l: L.ll, lt: 'HIDDEN' }, { ys: E.Mp, l: L.st }, { ys: E.Mn, l: L.st, lt: 'HIDDEN' }],
       `${C.name} MOMENT ENVELOPES: DC1, DC2 + DW, LL+IM${A.pl ? ' + PL' : ''} (+/-), STRENGTH I (MAX/MIN)${E.G.own && (E.G.own.eta !== 1 || E.G.own.m !== 1) ? ` WITH ETA = ${E.G.own.eta.toFixed(3)}, M = ${E.G.own.m.toFixed(2)} (NOT ON PL)` : ''}`, 'KIP-FT', sup);
     key(y, 'WHITE DC1 / GREEN DC2+DW / CYAN LL+IM / RED STRENGTH I (DASHED = MIN.)'); lab(D, L.t, xs, E.Mp, y, pm.vs, t10, f0); lab(D, L.t, xs, E.Mn, y, pm.vs, sup.map(near), f0);
@@ -328,31 +378,44 @@
     const ps = plot(D, L.dc, y, V.x, [{ ys: V.DC, l: L.dc }, { ys: V.DW, l: L.dw }, { ys: V.LLp, l: L.ll }, { ys: V.LLn, l: L.ll, lt: 'HIDDEN' }, { ys: V.Sx, l: L.st }, { ys: V.Sn, l: L.st, lt: 'HIDDEN' }],
       `${C.name} SHEAR ENVELOPES: DC1 + DC2, DW, LL+IM (+/-), STRENGTH I (MAX/MIN)`, 'KIP', sup);
     key(y, 'WHITE DC / GREEN DW / CYAN LL+IM / RED STRENGTH I (DASHED = MIN.)'); lab(D, L.t, V.x, V.Sx, y, ps.vs, vi, f0); lab(D, L.t, V.x, V.Sn, y, ps.vs, vi, f0);
-    y -= gap; const c = A.camber, neg = a => a.map(v => -v);
+    y -= gap; if (C.part === 'ms') return; }
+    const c = A.camber, neg = a => a.map(v => -v);
     const pd = plot(D, L.dc, y, c.x, [{ ys: neg(c.steel), l: L.dc }, { ys: neg(c.steel.map((v, i) => v + c.wet[i])), l: L.dw }, { ys: neg(c.total), l: L.st }], `${C.name} DEAD LOAD DEFLECTION (DOWNWARD): STEEL, + DECK, TOTAL`, 'IN', sup);
     key(y, 'WHITE STEEL / GREEN + DECK / RED TOTAL'); lab(D, L.t, c.x, neg(c.total), y, pd.vs, t10, v => f2(-v));
-    D.text(L.t, 0, y - 1.6 * k, h * 0.8, `LIVE LOAD DEFLECTION: SEE CHECK SA3 ON THE ANALYSIS TAB. STRENGTH I = ${E.G.dc}(DC) + ${E.G.dw}(DW) + ${E.G.ll}(LL+IM) (MIN. ${E.G.dcMin}, ${E.G.dwMin}; ${ED} TABLE 3.4.1-1, AS THE FLEXURE TAB). SOLID = MAXIMUM, DASHED = MINIMUM; CENTER LINES = SUPPORTS.`);
-    D.text(L.t, 0, y - 1.6 * k - 1.4 * h, h * 0.8, 'FLANGE STRESSES ALONG THE GIRDER ARE NOT PLOTTED: THEY ARE WORKED AT THE CHECK LOCATIONS ON THE FLEXURE AND RATING TABS.');
+    const n1 = `LIVE LOAD DEFLECTION: SEE CHECK SA3 ON THE ANALYSIS TAB. STRENGTH I = ${E.G.dc}(DC) + ${E.G.dw}(DW) + ${E.G.ll}(LL+IM) (MIN. ${E.G.dcMin}, ${E.G.dwMin}; ${ED} TABLE 3.4.1-1, AS THE FLEXURE TAB). SOLID = MAXIMUM, DASHED = MINIMUM; CENTER LINES = SUPPORTS.`,
+      n2 = 'FLANGE STRESSES ALONG THE GIRDER ARE NOT PLOTTED: THEY ARE WORKED AT THE CHECK LOCATIONS ON THE FLEXURE AND RATING TABS.';
+    if (!isB(C)) { D.text(L.t, 0, y - 1.6 * k, h * 0.8, n1); D.text(L.t, 0, y - 1.6 * k - 1.4 * h, h * 0.8, n2); }
+    else { const n = wtext(D, L.t, 0, y - 1.6 * k, h * 0.8, n1, 12 * k, 1.2 * h); wtext(D, L.t, 0, y - 1.6 * k - (n - 1) * 1.2 * h - 1.4 * h, h * 0.8, n2, 12 * k, 1.2 * h); }   // SBELB: paper B, in lines 12 in wide (14.4 in)
   }
 
   /* ---------- design summary (dxfSummary): the Report tab's summary of governing ratios ---------- */
   function summary(D, C) {
-    const h = D.h, tb = D.layer('TABL', 7), l = D.layer('ANNO-TEXT', 7), G = C.G, rows = [];
+    const h = D.h, tb = D.layer('TABL', 7), l = D.layer('ANNO-TEXT', 7), q = summTab(C);
     D.text(l, 0, 3 * h, 1.6 * h, 'DESIGN SUMMARY');
-    C.RS.pgs.forEach(pg => { const r = C.RS.pg[pg]; (r.gov || []).forEach(q => rows.push([linesOf(G, pg).join(', '), str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(q.loc || '').toUpperCase().slice(0, 40),
+    DW().table(D, tb, 0, 0, q.cols, q.rows, q.title);
+  }
+  /* the design summary's table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from summary; paper B, its rows over more sheets where they do not fit one) */
+  function summTab(C) {
+    const G = C.G, rows = [];
+    C.RS.pgs.forEach(pg => { const r = C.RS.pg[pg]; (r.gov || []).forEach(q => rows.push([linesOf(G, pg).join(', '), str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(plain(q.loc)).toUpperCase().slice(0, 40),
       q.rf != null ? `RF ${isFinite(q.rf) ? f2(q.rf) : '-'}` : isFinite(q.r) ? f2(q.r) : '-', q.rf != null ? (isFinite(q.rf) && q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : q.status === 'warn' ? 'WARNING' : isFinite(q.r) && q.r <= 1 + 1e-9 ? 'OK' : 'NG'])); });
-    DW().table(D, tb, 0, 0, ['GIRDERS', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})`);
+    return { cols: ['GIRDERS', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, title: `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})` };
   }
 
   /* ---------- bearing reactions (dxfReac) ---------- */
   function reac(D, C) {
-    const h = D.h, tb = D.layer('TABL', 7), l = D.layer('ANNO-TEXT', 7), G = C.G, rows = [];
+    const h = D.h, tb = D.layer('TABL', 7), l = D.layer('ANNO-TEXT', 7), q = reacTab(C);
+    D.text(l, 0, 3 * h, 1.6 * h, 'BEARING REACTIONS');
+    DW().table(D, tb, 0, 0, q.cols, q.rows, q.title);
+  }
+  /* the bearing reactions table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from reac; paper B, over more sheets where it does not fit one) */
+  function reacTab(C) {
+    const G = C.G, rows = [];
     G.girders.forEach(g => { const r = resOf(C, g), A = r && r.an; if (!A) return; const st = A.st, n = A.sup.length;
       A.sup.forEach((_, k) => { const lp = A.llR ? A.llR[k].max : 0, ln = A.llR ? A.llR[k].min : 0, p = st.DC1.R[k] + st.DC2.R[k] + st.DW.R[k], mx = p + lp, mn = p + ln;
         rows.push([g.label, supName(k, n), f2(st.DC1.R[k]), f2(st.DC2.R[k]), f2(st.DW.R[k]), f2(lp), f2(ln), f2(mx), f2(mn) + (mn < 0 ? ' UPLIFT' : '')]); }); });
-    D.text(l, 0, 3 * h, 1.6 * h, 'BEARING REACTIONS');
-    DW().table(D, tb, 0, 0, ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', 'SERVICE MAX', 'SERVICE MIN'], rows,
-      'UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB). LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; SERVICE = DC1 + DC2 + DW + LL+IM.');
+    return { cols: ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', 'SERVICE MAX', 'SERVICE MIN'], rows,
+      title: 'UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB). LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; SERVICE = DC1 + DC2 + DW + LL+IM.' };
   }
 
   /* ---------- fatigue and fracture (dxfFat) ---------- */
@@ -378,7 +441,9 @@
     D.line(ly.br, -tw / 2, -tf.t - hb, -tw / 2 - a, hh - 0.01); D.line(ly.br, -tw / 2 - a, hh, -tw / 2, hh); D.line(ly.c, 0, hh + ts + 2 * h, 0, -tf.t - Dm - bf.t - 2 * h, cl);
     D.dimH(ly.d, -oh, 0, hh + ts + 3 * h, hh + tOH, 'OVERHANG <>'); D.dimH(ly.d, -tw / 2 - a, -tw / 2, -tf.t - hb - 3 * h, -tf.t - hb, 'a = <>'); D.dimV(ly.d, -tf.t - hb, hh, -tw / 2 - a - 3 * h, -tw / 2 - a, 'hb = <>');
     D.text(ly.t, -oh, hh + ts + 7 * h, 1.3 * h, 'DECK OVERHANG AND TEMPORARY BRACKET (EXTERIOR GIRDER G1)');
-    if (hb0 > Dm + tf.t + 1e-6) D.text(D.layer('ANNO-FLAG', 1), -oh, hh + ts + 9 * h, h, `CHECK: THE BRACKET VERTICAL PROJECTION ON THE CONSTRUCTIBILITY TAB (hb = ${dFI(hb0)}) EXCEEDS THE GIRDER DEPTH (${dFI(Dm + tf.t)}); BRACKET SHOWN AT THE BOTTOM OF THE WEB. UPDATE hb AND RECHECK.`);
+    if (hb0 > Dm + tf.t + 1e-6) { const fl = D.layer('ANNO-FLAG', 1), t = `CHECK: THE BRACKET VERTICAL PROJECTION ON THE CONSTRUCTIBILITY TAB (hb = ${dFI(hb0)}) EXCEEDS THE GIRDER DEPTH (${dFI(Dm + tf.t)}); BRACKET SHOWN AT THE BOTTOM OF THE WEB. UPDATE hb AND RECHECK.`;
+      if (!isB(C)) D.text(fl, -oh, hh + ts + 9 * h, h, t);
+      else { const L = wrapLines(t, h, 9 * D.k); L.forEach((q, i) => D.text(fl, -oh, hh + ts + 9 * h + (L.length - 1 - i) * 1.4 * h, h, q)); } }   // SBELB: paper B, in lines 9 in wide (one line was 16.5 in, wider than the sheet's drawing area at every scale)
     D.text(ly.t, -oh, hh + ts + 5.4 * h, 0.8 * h, `DESIGN LOADS (CONSTRUCTIBILITY TAB): FORMS ${f2(+o.qForm || 0)} KSF, SCREED ${f2(+o.wScreed || 0)} KLF, RAIL ${f2(+o.wRail || 0)} KLF, WALKWAY ${f2(+o.wWalk || 0)} KLF, CONSTR. LL ${f2(+o.qCL || 0)} KSF, FINISHING MACHINE ${f2(+o.Pfm || 0)} KIP. BRACKETS BY THE CONTRACTOR.`);
   }
 
@@ -424,6 +489,9 @@
     const dOn = CF.cfDiaOn(p), th = Math.max(...G.skews.map(v => Math.abs(v))), Se = S / Math.cos(th * Math.PI / 180), ox = S + tf.b + 30 * h;
     const skA = G.skews.map(v => Math.abs(v)), mix = skA.some(v => v !== th), thT = mix ? `DRAWN ALONG THE LARGEST SKEW, ${f2(th)} DEG.` : `ALONG ${f2(th)} DEG. SKEW`;
     const skN = mix ? `GIRDER SPACING ALONG SKEW AT EACH BEARING LINE: ${skA.map((v, k) => `${supName(k, skA.length)} ${dIn(S / Math.cos(v * Math.PI / 180))} (${f2(v)} DEG.)`).join('; ')}.` : '';
+    /* SBELB (2026-12-04): paper B, the notes under each detail in lines no wider than the space to the next detail (W0) or 6.5 in (W1), one
+       under the other (on paper B the first detail's note ran into the second's); paper D as before */
+    const B = isB(C), W0 = ox - 3 * h, W1 = Math.max(Se + tf.b, 6.5 * D.k), nCol = (x, y, w, list) => { list.filter(Boolean).forEach(t => { y -= wtext(D, ly.t, x, y, h * 0.8, t, w) * 1.12 * h + 0.28 * h; }); };
     const gird = x => { D.rect(ly.g, ox + x - bf.b / 2, 0, ox + x + bf.b / 2, bf.t); D.rect(ly.g, ox + x - tw / 2, bf.t, ox + x + tw / 2, bf.t + Dm); D.rect(ly.g, ox + x - tf.b / 2, bf.t + Dm, ox + x + tf.b / 2, Dt); };
     if (dOn) {
       const q = p.dia, Xs = CF.cfDiaSec(q), g = CF.cfDiaGap(q), y0 = (Dt - Xs.d) / 2, y1 = y0 + Xs.d, ec = +q.ecc || 3.5, nbl = Math.max(2, Math.round(+q.nb || 2)), sp = +q.pitch || 3;
@@ -442,11 +510,13 @@
       else { D.rect(ly.x, ox + ge, e0, ox + Se - ge, e1); D.line(ly.x, ox + ge, e0 + Xe.tf, ox + Se - ge, e0 + Xe.tf); D.line(ly.x, ox + ge, e1 - Xe.tf, ox + Se - ge, e1 - Xe.tf); } D.line(ly.c, ox, Dt / 2, ox + Se, Dt / 2, cl);
       (nle === 2 ? [ece, ece + gl2, Se - ece, Se - ece - gl2] : [ece, Se - ece]).forEach(x => { for (let i = 0; i < nbe; i++) D.circle(ly.bo, ox + x, Dt / 2 + (i - (nbe - 1) / 2) * spe, rb); });
       D.text(ly.t, ox + Se / 2 - 12 * h, e1 + 1.2 * h, h * 0.8, Xe.nm_); D.dimV(ly.d, e0, e1, ox + Se + tf.b / 2 + 4 * h, ox + Se, 'DIAPHRAGM <>');
-      D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); D.text(ly.t, ox, Dt + 8 * h, h * 1.3, `END DIAPHRAGM AT BEARINGS (${Xe.chS ? 'CHANNEL' : 'ROLLED W'}, ${thT})${sfx}`); if (skN) D.text(ly.t, ox, -8.8 * h, h * 0.8, skN);
-      D.text(ly.t, ox, -6 * h, h * 0.8, `END DIAPHRAGM ${Xe.nm_} ASTM A709 GR. ${qe.gr || 50}; WEB BOLTED WITH ${nle === 2 ? `${2 * nbe} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbe} @ ${dIn(spe)}, LINES ${dIn(gl2)} APART, FIRST LINE ${dIn(ece)} FROM GIRDER WEB` : `${nbe} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(spe)}, ${dIn(ece)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; ${cpE.src === 'bs' ? `BEARING STIFFENERS ${dIn(cpE.bs)} x ${dIn(cpE.tp)} SERVE AS CONNECTION PLATES, CORNER CLIPS ${dIn(cpE.c)} (SKEWED OR BENT PLATES PER DESIGN).` : `BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN; DRAWN AT ${dIn(cpE.bs)} x ${dIn(cpE.tp)}).`}`);
-      const Fe = R ? CF.cfDiaFit(R, qe, cpE, bf.t, tf.t) : null; if (Fe && Fe.bad.length) D.text(ly.t, ox, -7.4 * h, h * 0.8, `CHECK END DIAPHRAGM CONNECTION GEOMETRY: ${Fe.bad.join('; ')}.`.toUpperCase());
-      D.text(ly.t, 0, -4 * h, h * 0.8, `DIAPHRAGM ${Xs.nm_} ASTM A709 GR. ${q.gr || 50}; WEB BOLTED TO CONNECTION PLATE WITH ${nl === 2 ? `${2 * nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbl} @ ${dIn(sp)}, LINES ${dIn(gl)} APART, FIRST LINE ${dIn(ec)} FROM GIRDER WEB` : `${nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(sp)}, ${dIn(ec)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; COPE FLANGES AS REQUIRED; ${cpN}; DIAPHRAGM END ${dIn(g)} FROM GIRDER WEB CL.${cpI ? ` COPED ENDS: TOP ${dIn(cpI.cT)}, BOTTOM ${dIn(cpI.cB)}, ${dIn(cpI.cL)} LONG, ${dIn(cpI.cR)} MIN. RADIUS AT RE-ENTRANT CORNERS, GRIND SMOOTH.` : ''}`);
-      const Fi = R ? CF.cfDiaFit(R, q, cp, bf.t, tf.t) : null; if (Fi && Fi.bad.length) D.text(ly.t, 0, -5.4 * h, h * 0.8, `CHECK CONNECTION GEOMETRY: ${Fi.bad.join('; ')}.`.toUpperCase());
+      D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); D.text(ly.t, ox, Dt + 8 * h, h * 1.3, `END DIAPHRAGM AT BEARINGS (${Xe.chS ? 'CHANNEL' : 'ROLLED W'}, ${thT})${sfx}`); if (skN && !B) D.text(ly.t, ox, -8.8 * h, h * 0.8, skN);
+      const eN = (`END DIAPHRAGM ${Xe.nm_} ASTM A709 GR. ${qe.gr || 50}; WEB BOLTED WITH ${nle === 2 ? `${2 * nbe} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbe} @ ${dIn(spe)}, LINES ${dIn(gl2)} APART, FIRST LINE ${dIn(ece)} FROM GIRDER WEB` : `${nbe} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(spe)}, ${dIn(ece)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; ${cpE.src === 'bs' ? `BEARING STIFFENERS ${dIn(cpE.bs)} x ${dIn(cpE.tp)} SERVE AS CONNECTION PLATES, CORNER CLIPS ${dIn(cpE.c)} (SKEWED OR BENT PLATES PER DESIGN).` : `BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN; DRAWN AT ${dIn(cpE.bs)} x ${dIn(cpE.tp)}).`}`); if (!B) D.text(ly.t, ox, -6 * h, h * 0.8, eN);
+      const Fe = R ? CF.cfDiaFit(R, qe, cpE, bf.t, tf.t) : null, eC = Fe && Fe.bad.length ? `CHECK END DIAPHRAGM CONNECTION GEOMETRY: ${Fe.bad.join('; ')}.`.toUpperCase() : ''; if (eC && !B) D.text(ly.t, ox, -7.4 * h, h * 0.8, eC);
+      if (B) nCol(ox, -6 * h, W1, [eN, eC, skN]);
+      const dN = (`DIAPHRAGM ${Xs.nm_} ASTM A709 GR. ${q.gr || 50}; WEB BOLTED TO CONNECTION PLATE WITH ${nl === 2 ? `${2 * nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbl} @ ${dIn(sp)}, LINES ${dIn(gl)} APART, FIRST LINE ${dIn(ec)} FROM GIRDER WEB` : `${nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(sp)}, ${dIn(ec)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; COPE FLANGES AS REQUIRED; ${cpN}; DIAPHRAGM END ${dIn(g)} FROM GIRDER WEB CL.${cpI ? ` COPED ENDS: TOP ${dIn(cpI.cT)}, BOTTOM ${dIn(cpI.cB)}, ${dIn(cpI.cL)} LONG, ${dIn(cpI.cR)} MIN. RADIUS AT RE-ENTRANT CORNERS, GRIND SMOOTH.` : ''}`); if (!B) D.text(ly.t, 0, -4 * h, h * 0.8, dN);
+      const Fi = R ? CF.cfDiaFit(R, q, cp, bf.t, tf.t) : null, dC = Fi && Fi.bad.length ? `CHECK CONNECTION GEOMETRY: ${Fi.bad.join('; ')}.`.toUpperCase() : ''; if (dC && !B) D.text(ly.t, 0, -5.4 * h, h * 0.8, dC);
+      if (B) nCol(0, -4 * h, W0, [dN, dC]);
       return;
     }
     const memb = p.type === 'Kb' || p.type === 'K' ? [['top', [0, yt], [S, yt]], ['bot', [0, yb], [S, yb]], ['diag', [0, yt], [S / 2, yb]], ['diag', [S, yt], [S / 2, yb]]]
@@ -460,14 +530,17 @@
     D.text(ly.t, 0, Dt + 8 * h, h * 1.3, `INTERMEDIATE CROSS-FRAME (TYPE ${/^K/.test(p.type) ? 'K' : 'X'})${sfx}`);
     [0, Se].forEach(x => { gird(x); D.rect(ly.cp, ox + x + (x ? -1 : 1) * (tw / 2), bf.t, ox + x + (x ? -1 : 1) * (tw / 2 + 0.75), bf.t + Dm); });
     [[[0, yt], [Se, yt]], [[0, yb], [Se, yb]], [[0, yb], [Se, yt]], [[0, yt], [Se, yb]]].forEach(([a, b]) => D.line(ly.x, ox + a[0], a[1], ox + b[0], b[1]));
-    D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); D.text(ly.t, ox, Dt + 8 * h, h * 1.3, `END CROSS-FRAME AT BEARINGS (${thT})${sfx}`); if (skN) D.text(ly.t, ox, -5.4 * h, h * 0.8, skN);
-    D.text(ly.t, ox, -4 * h, h * 0.8, 'MEMBERS PER THE CROSS-FRAME DESIGN; BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN).');
+    D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); D.text(ly.t, ox, Dt + 8 * h, h * 1.3, `END CROSS-FRAME AT BEARINGS (${thT})${sfx}`);
+    if (!B) { if (skN) D.text(ly.t, ox, -5.4 * h, h * 0.8, skN);
+      D.text(ly.t, ox, -4 * h, h * 0.8, 'MEMBERS PER THE CROSS-FRAME DESIGN; BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN).'); }
+    else nCol(ox, -4 * h, W1, ['MEMBERS PER THE CROSS-FRAME DESIGN; BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN).', skN]);
     const cx = 0, cy = -18 * h, n = Math.max(1, +cn.n || 2), sp = +cn.s || 3, e0 = +cn.e || 1.5, Lc = e0 * 2 + (n - 1) * sp + 4, mm = p.mem.diag || {};
     D.rect(ly.cp, cx, cy - Lc / 2 - 3, cx + 0.625, cy + Lc / 2 + 3); D.rect(ly.x, cx + 0.625, cy - (+mm.b1 || 4) / 2, cx + 0.625 + Lc + 6, cy + (+mm.b1 || 4) / 2);
     const bx = [...Array(n)].map((_, i) => cx + 0.625 + e0 + i * sp); bx.forEach(x => D.circle(ly.bo, x, cy, rb));
     D.chainH(ly.d, [cx + 0.625, ...bx], cy + (+mm.b1 || 4) / 2 + 3 * h, cy + (+mm.b1 || 4) / 2);
     D.text(ly.t, cx, cy + Lc / 2 + 3 + 4 * h, h * 1.1, 'TYPICAL CONNECTION (MEMBER TO CONNECTION PLATE)'); D.text(ly.t, cx + Lc + 10, cy - 0.4 * h, h * 0.8, `${mm.sec || ''}: ${n} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS @ ${dIn(sp)}, EDGE ${dIn(e0)}${+cn.tg ? `; GUSSET ${dIn(+cn.tg)}` : ''}`);
-    D.text(ly.t, 0, -4 * h, h * 0.8, `MEMBERS ASTM A709 GR. ${p.gA}; ${cn.n || 2} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END @ ${dIn(+cn.s || 3)}, EDGE ${dIn(+cn.e || 1.5)}; ${cpN}.`);
+    const mN = `MEMBERS ASTM A709 GR. ${p.gA}; ${cn.n || 2} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END @ ${dIn(+cn.s || 3)}, EDGE ${dIn(+cn.e || 1.5)}; ${cpN}.`;
+    if (!B) D.text(ly.t, 0, -4 * h, h * 0.8, mN); else nCol(0, -4 * h, W0, [mN]);
   }
 
   /* ---------- transverse stiffeners and connection plates (dxfTS) ---------- */
@@ -499,15 +572,20 @@
     xs.forEach(x => { D.rect(ly.s, x - d / 2, 0, x + d / 2, hs - 0.375); D.rect(ly.s, x - d * 0.8, hs - 0.375, x + d * 0.8, hs); });
     if (n > 1) D.chainH(ly.d, [-bt / 2, ...xs, bt / 2], -tt - 3 * h, -tt); D.dimV(ly.d, 0, hs, bt / 2 + 12 + 3 * h, xs[xs.length - 1], 'STUD <>'); D.dimV(ly.d, dk.hh, dk.hh + dk.ts, -bt / 2 - 12 - 3 * h, -bt / 2 - 12, 'DECK <>');
     D.text(ly.t, -bt / 2 - 12, dk.hh + dk.ts + 5 * h, h * 1.3, 'SHEAR CONNECTOR DETAIL'); D.text(ly.t, -bt / 2 - 12, dk.hh + dk.ts + 3.4 * h, h * 0.8, `${dIn(d)} DIA. x ${dIn(hs)} HEADED STUDS; ${n} PER ROW SHOWN; SEE PITCH TABLE`);
-    DW().table(D, ly.tb, bt / 2 + 12 + 10 * h, dk.hh + dk.ts + 5 * h, ['ZONE', 'FROM (FT)', 'TO (FT)', 'STUDS/ROW', 'PITCH', 'STUDS'], Z.z.map((z, i) => [str(z.name || `ZONE ${i + 1}`).toUpperCase(), f2(+z.x1), f2(+z.x2), String(z.nr), dIn(+z.p), String(Math.floor((+z.x2 - +z.x1) * 12 / +z.p + 1) * +z.nr)]),
-      `STUD PITCH ZONES (PER GIRDER; STATIONS ALONG THE CENTERLINE SPANS; ${Z.src})`);
+    const q = scTab(C); if (!C.noTable) DW().table(D, ly.tb, bt / 2 + 12 + 10 * h, dk.hh + dk.ts + 5 * h, q.cols, q.rows, q.title);   // SBELB: C.noTable (paper B), the table on the sheets after
   }
+  /* the stud pitch table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from sc) */
+  function scTab(C) { const Z = studZones(C);
+    return { cols: ['ZONE', 'FROM (FT)', 'TO (FT)', 'STUDS/ROW', 'PITCH', 'STUDS'], rows: Z.z.map((z, i) => [str(z.name || `ZONE ${i + 1}`).toUpperCase(), f2(+z.x1), f2(+z.x2), String(z.nr), dIn(+z.p), String(Math.floor((+z.x2 - +z.x1) * 12 / +z.p + 1) * +z.nr)]),
+      title: `STUD PITCH ZONES (PER GIRDER; STATIONS ALONG THE CENTERLINE SPANS; ${Z.src})` }; }
 
   /* ---------- standard details (dxfStd) ---------- */
   function std(D, C) {
     const G = C.G, h = D.h, s0 = G.girders[0].segs[0], ly = { p: D.layer('GRDR-PLAT', 4), g: D.layer('GRDR', 5), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7), bo: D.layer('BOLT', 2), c: D.layer('CNTR', 8) };
-    const db = +(((C.P.splices || {}).bolts || {}).d) || 0.875, tw = s0.tw, sd = +((C.P.studs || {}).d) || 0.875, shh = +((C.P.studs || {}).h) || 6, Wmax = 30 * D.k, NT = DW().notes, BW = DW().bwName(G); let cx = 0, cy = 0, rowH = 0;
-    const atG = fn => { const i0 = D.mark(); fn(); const b = D.bbox(i0), w = b[2] - b[0], hh2 = b[3] - b[1]; if (cx > 0 && cx + w > Wmax) { cx = 0; cy -= rowH + 4 * h; rowH = 0; } D.move(i0, cx - b[0], cy - b[3]); cx += w + 6 * h; rowH = Math.max(rowH, hh2); };
+    // SBELB (2026-12-04): paper B, the details in rows as wide as its drawing area (14.75 in; they were in rows 30 in wide, paper D's)
+    const db = +(((C.P.splices || {}).bolts || {}).d) || 0.875, tw = s0.tw, sd = +((C.P.studs || {}).d) || 0.875, shh = +((C.P.studs || {}).h) || 6, Wmax = (isB(C) ? PAPER.B[0] - 2.25 : 30) * D.k, NT = DW().notes, BW = DW().bwName(G); let cx = 0, cy = 0, rowH = 0;
+    // SBELB: C.part (paper B, two sheets): 'a' details 1 to 5, 'b' details 6 to 9 and the staging notes
+    let nD = 0; const atG = fn => { nD++; if (C.part && (C.part === 'a') !== (nD <= 5)) return; const i0 = D.mark(); fn(); const b = D.bbox(i0), w = b[2] - b[0], hh2 = b[3] - b[1]; if (cx > 0 && cx + w > Wmax) { cx = 0; cy -= rowH + 4 * h; rowH = 0; } D.move(i0, cx - b[0], cy - b[3]); cx += w + 6 * h; rowH = Math.max(rowH, hh2); };
     const title = (s, n) => { D.text(ly.t, 0, 0, h * 1.2, s); if (n) D.text(ly.t, 0, -1.6 * h, h * 0.75, n); };
     atG(() => { title('1. BOLT HOLES AND EDGE DISTANCES', 'AASHTO LRFD 6.13.2.6'); const E = { 0.625: 0.875, 0.75: 1, 0.875: 1.125, 1: 1.25, 1.125: 1.5, 1.25: 1.625, 1.375: 1.75 };
       DW().table(D, ly.tb, 0, -4 * h, ['BOLT DIA.', 'STD. HOLE', 'MIN. EDGE', 'MIN. SPACING (3d)'], Object.entries(E).map(([d, e]) => [dIn(+d) + (Math.abs(+d - db) < 1e-6 ? ' (THIS DESIGN)' : ''), dIn(+d + 0.0625), dIn(e), dIn(3 * +d)]), ''); });
@@ -532,6 +610,7 @@
       NT(D, ly.t, -20, -10, '', [`A: NORMAL TO THE WEB (SHOWN), PREFERRED WHERE THE SKEW IS 20 DEG. OR LESS. B: PARALLEL TO THE BEARING LINE FOR LARGER SKEWS (THIS BRIDGE ${f2(a * 180 / Math.PI)} DEG.).`], 46); });
     // LDRO (2026-12-02): the three symbols 6 h lower (were at 0, -8 h, -16 h): the first leader ran from the title's baseline up through the title
     atG(() => { title('9. WELD SYMBOLS', 'AWS A2.4'); weld(D, ly.t, 0, -6 * h, '5/16', false, 'fillet', 'FILLET, ARROW SIDE'); weld(D, ly.t, 0, -14 * h, '5/16', true, 'fillet', 'FILLET, BOTH SIDES'); weld(D, ly.t, 0, -22 * h, '', false, 'cjp', 'CJP GROOVE'); });
+    if (C.part === 'a') return;
     const i0 = D.mark(); NT(D, ly.t, 0, 0, 'CONSTRUCTION STAGING NOTES (TYPICAL; VERIFY FOR THE PROJECT)', [`ERECT GIRDERS IN PAIRS WITH ${BW}S INSTALLED BEFORE RELEASE; COMPLETE FIELD SPLICES TO FULL TENSION BEFORE PLACING DECK FORMS.`,
       `DO NOT REMOVE ${BW}S OR TEMPORARY BRACING UNTIL THE DECK HAS REACHED 75 PERCENT OF f'c.`, 'PLACE THE DECK IN THE SEQUENCE SHOWN ON THE PLANS (POSITIVE MOMENT REGIONS FIRST); GIRDERS ACT NONCOMPOSITE UNTIL THE DECK CURES.',
       'OVERHANG BRACKETS BY THE CONTRACTOR, DESIGNED FOR THE LOADS ON THE DECK OVERHANG SHEET; CHECK EXTERIOR GIRDER ROTATION.'], 110);
@@ -545,7 +624,7 @@
     return Object.values(grp); }
   function wt(D, C) {
     const h = D.h, ly = { p: D.layer('GRDR-PLAT', 4), w: D.layer('WELD', 1), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER');
-    let gx = 0, gy = 0, rowH = 0, col = 0;
+    let gx = 0, gy = 0, rowH = 0, col = 0; const WB = (PAPER.B[0] - 2.25) * D.k;
     trGroups(C).forEach(({ r, locs }) => { const i0 = D.mark(), b1 = +r.b1, b2 = +r.b2, t1 = +r.t1, t2 = +r.t2, Lt = +r.Lt || 2.5 * Math.abs(t2 - t1), Lw = r.wType === 'taper' ? (+r.Lw || 2.5 * Math.abs(b2 - b1) / 2) : 0, L0 = 24;
       D.pline(ly.p, [[-L0, -t1 / 2], [0, -t1 / 2], [Lt, -t2 / 2], [Lt + L0, -t2 / 2], [Lt + L0, t2 / 2], [Lt, t2 / 2], [0, t1 / 2], [-L0, t1 / 2]], true);
       D.line(ly.w, -0.01, -t1 / 2 - 1, -0.01, t1 / 2 + 1); weld(D, ly.t, 0, t1 / 2, '', true, 'cjp', r.ground === 'no' ? 'CJP' : 'CJP, GRIND FLUSH', -1);
@@ -554,10 +633,15 @@
       if (Lw > 0) { D.pline(ly.p, [[-L0, yp - b1 / 2], [0, yp - b1 / 2], [Lw, yp - b2 / 2], [Lw + L0, yp - b2 / 2], [Lw + L0, yp + b2 / 2], [Lw, yp + b2 / 2], [0, yp + b1 / 2], [-L0, yp + b1 / 2]], true);
         D.dimH(ly.d, 0, Lw, yp - Math.max(b1, b2) / 2 - 3 * h, yp - b1 / 2, 'WIDTH TAPER <>'); D.dimV(ly.d, yp - b1 / 2, yp + b1 / 2, -L0 - 3 * h, -L0); D.dimV(ly.d, yp - b2 / 2, yp + b2 / 2, Lw + L0 + 3 * h, Lw + L0); }
       D.line(ly.c, -L0 - 2 * h, 0, Lt + L0 + 2 * h, 0, cl);
-      D.text(ly.t, -L0, t2 / 2 + 7 * h, h * 1.3, `${r.fl === 'top' ? 'TOP' : 'BOTTOM'} FLANGE TRANSITION (${locs.length} LOCATION${locs.length > 1 ? 'S' : ''})`);
+      // SBELB (2026-12-04): paper B, the weld note in lines 6 in wide (it was 7.9 in: two details did not fit side by side), the title raised by the added lines
+      const wN = `CJP GROOVE WELD, ${r.ground === 'no' ? 'AS WELDED' : 'GROUND FLUSH, SMOOTH IN DIRECTION OF STRESS'}; 1:2.5 MAX. SLOPE. ${dIn(b1)} x ${dIn(t1)} TO ${dIn(b2)} x ${dIn(t2)} (WELDS TAB)`;
+      const wL = isB(C) ? wrapLines(wN, h * 0.8, 6 * D.k) : [wN], up = (wL.length - 1) * 1.2 * h;
+      D.text(ly.t, -L0, t2 / 2 + 7 * h + up, h * 1.3, `${r.fl === 'top' ? 'TOP' : 'BOTTOM'} FLANGE TRANSITION (${locs.length} LOCATION${locs.length > 1 ? 'S' : ''})`);
       DW().notes(D, ly.t, -L0, Lw > 0 ? yp - Math.max(b1, b2) / 2 - 6 * h : -Math.max(t1, t2) / 2 - 5 * h, 'LOCATIONS', locs.map(q => str(q).toUpperCase()), 60);
-      D.text(ly.t, -L0, t2 / 2 + 5.4 * h, h * 0.8, `CJP GROOVE WELD, ${r.ground === 'no' ? 'AS WELDED' : 'GROUND FLUSH, SMOOTH IN DIRECTION OF STRESS'}; 1:2.5 MAX. SLOPE. ${dIn(b1)} x ${dIn(t1)} TO ${dIn(b2)} x ${dIn(t2)} (WELDS TAB)`);
-      const bb = D.bbox(i0); D.move(i0, gx - bb[0], gy - bb[3]); rowH = Math.max(rowH, bb[3] - bb[1]); gx += (bb[2] - bb[0]) + 8 * h;
+      wL.forEach((q, i) => D.text(ly.t, -L0, t2 / 2 + 5.4 * h + up - i * 1.2 * h, h * 0.8, q));
+      const bb = D.bbox(i0);
+      if (isB(C) && gx > 0 && gx + bb[2] - bb[0] > WB) { col = 0; gx = 0; gy -= rowH + 8 * h; rowH = 0; }   // SBELB: paper B, a new row where the detail would pass the drawing area's width
+      D.move(i0, gx - bb[0], gy - bb[3]); rowH = Math.max(rowH, bb[3] - bb[1]); gx += (bb[2] - bb[0]) + 8 * h;
       if (++col === 3) { col = 0; gx = 0; gy -= rowH + 8 * h; rowH = 0; } });
   }
 
@@ -762,17 +846,30 @@
   /* one sheet: the smallest plot scale (not below S.kmin) at which the drawing fits the drawing area; the drawing placed top left in
      the sheet at x offset ox; border, inner border and title block at the plot scale */
   function sheet(D, S, ox, C) {
-    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55, i0 = D.mark(), SC = DW().SCALES; let k = null, b = null;
+    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(S.paper), i0 = D.mark(), SC = DW().SCALES; let k = null, b = null;
     for (const kk of SC) { if (kk < (S.kmin || 1) || (S.kAt && kk < S.kAt)) continue; D.E.length = i0; D.k = kk; D.h = (S.txt || DW().TXT) * kk; S.fn(D, S.c); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; if ((b[2] - b[0]) / kk <= aw && (b[3] - b[1]) / kk <= ah) { k = kk; break; } }
     const over = !k; if (!k) k = D.k;
     const W = pw * k, H = ph * k; D.move(i0, ox + 1.25 * k - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
     const pj = C.P.project || {}, cells = [[0.75, 'PROJECT', pj.name || ''], [9, 'PROJECT NO.', pj.number || ''], [13, 'SHEET TITLE', S.title], [24, 'SCALE', scaleName(k) + (S.half ? ' (HALF SIZE)' : '')], [28, 'DESIGNED / CHECKED', `${pj.designer || '-'} / ${pj.checker || '-'}`], [31, 'SHEET', `${S.n} OF ${S.of}`]];
     const tb = D.layer('TBLK', 7), bd = D.layer('BRDR', 7);
     if (!S.half) X_().sheetBorder(D, bd, ox, W, H, k); D.rect(bd, ox + 0.75 * k, 0.5 * k, ox + W - 0.5 * k, H - 0.5 * k);   // SBPS-1: outer border 0.25 in inside the paper edge; SBPS-4: none on the half-size print (the inner border frames it)
-    const ty = 0.5 * k, th = 2.6 * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
-    const sx = pw / 34; cells.forEach(([cx, lb, val], i) => { const xx = ox + cx * k * sx; if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
-    D.text(tb, ox + 0.9 * k, ty + 0.25 * k, 0.08 * k, `GENERATED BY STEEL BRIDGE DESIGN ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
-      + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : ''));   // SBPS-3: half-size print (opt.half)
+    const ty = 0.5 * k, th = TBH(S.paper) * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
+    /* SBELB (2026-12-04): paper B, the cells spread over the inner border's width (0.75 in to the paper width less 0.5 in; they were scaled
+       from the left paper edge, the PROJECT cell's texts 0.2 in left of the inner border) and the footer in lines within the PROJECT cell (it ran
+       across the PROJECT NO. cell's line); paper D as before */
+    const sx = pw / 34, pB = S.paper === 'B', cX = cx => pB ? ox + (0.75 + (cx - 0.75) * (pw - 1.25) / 32.75) * k : ox + cx * k * sx;
+    /* SBTB (2026-12-04): paper B, the title block 1.3 in tall (was 2.6 in, paper D's): labels 0.08 in high (were 0.1 in), values 0.12 in
+       (were 0.18 in) in up to two lines within their cell (wrapped where wider than the cell less 0.3 in; a value of more lines at 0.09 in),
+       the footer 0.07 in (was 0.08 in) in lines 0.11 in apart at the bottom of the PROJECT cell; same cells, same texts; paper D as before */
+    if (!pB) cells.forEach(([cx, lb, val], i) => { const xx = cX(cx); if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
+    else cells.forEach(([cx, lb, val], i) => { const xx = cX(cx), xn = i + 1 < cells.length ? cX(cells[i + 1][0]) : x1; if (i) D.line(tb, xx, ty, xx, ty + th);
+      D.text(tb, xx + 0.12 * k, ty + th - 0.2 * k, 0.08 * k, lb); const v = String(val).toUpperCase(), ww = xn - xx - 0.3 * k; let hv = 0.12, L = wrapLines(v, hv * k, ww);
+      if (L.length > 2) { hv = 0.09; L = wrapLines(v, hv * k, ww); }   // a value of three lines or more at 0.09 in
+      L.forEach((t, j) => D.text(tb, xx + 0.12 * k, ty + (L.length > 1 ? 0.84 : 0.7) * k - j * 1.6 * hv * k, hv * k, t)); });
+    const foot = `GENERATED BY STEEL BRIDGE DESIGN ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
+      + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : '');   // SBPS-3: half-size print (opt.half)
+    if (!pB) D.text(tb, ox + 0.9 * k, ty + 0.25 * k, 0.08 * k, foot);
+    else { const L = wrapLines(foot, 0.07 * k, cX(cells[1][0]) - ox - 1.0 * k); L.forEach((t, i) => D.text(tb, ox + 0.87 * k, ty + 0.1 * k + (L.length - 1 - i) * 0.11 * k, 0.07 * k, t)); }   // SBTB: 0.07 in, 0.11 in apart
     return { n: S.n, title: S.title, id: S.id, k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper };
   }
 
@@ -789,20 +886,35 @@
     const add = (id, title, fn, c, kmin, grp, kOf) => list.push({ id, title, fn, c: { ...C, ...(c || {}) }, kmin, grp, kOf });   // SBTXT: grp (the sheets of a split drawing, for opt.only), kOf (at the scale of that sheet)
     const NOR = 'RESULTS NOT CALCULATED (DRAWINGS TAB: CALCULATE RESULTS)', anOk = pg => RS && RS.pg[pg] && RS.pg[pg].an;
     add('cover', 'COVER AND SHEET INDEX', cover, {}, 1);
-    const B = opt.paper === 'B', [pwB, phB] = PAPER.B, awB = pwB - 2.25, ahB = phB - 4.55;   // SBTXT: paper B, the plan and the section on numbered sheets (see blockPages)
+    const B = opt.paper === 'B', [pwB, phB] = PAPER.B, awB = pwB - 2.25, ahB = AREA_H('B');   // SBTB: 7.75 in   // SBTXT: paper B, the plan and the section on numbered sheets (see blockPages)
     const addSplit = (id, title, fn, kmin, pages) => { const n = pages.length + 1; add(id, `${title} (1 OF ${n})`, fn, { split: true }, kmin, id);
       pages.forEach((items, i) => add(`${id}${i + 2}`, `${title} (${i + 2} OF ${n})`, pageFn(items), {}, kmin, id, id)); };
     if (B) addSplit('plan', 'FRAMING PLAN', (D_, C_) => DW().plan(G, D_, { k: D_.k, RS, noTables: true }), 48, blockPages(planBlocks(G), awB, ahB));
     else add('plan', 'FRAMING PLAN', (D_, C_) => DW().plan(G, D_, { k: D_.k, RS }), {}, 48);
-    add('erect', 'ERECTION DIAGRAM AND GIRDER LAYOUT', erect, {}, 48);
-    add('elev', 'GIRDER ELEVATION AND CAMBER', elev, { gi: 0, one: false }, 48);
-    G.girders.forEach(g => add(`gelev${g.i + 1}`, `GIRDER ${g.label} ELEVATION`, elev, { gi: g.i, one: true }, 48));
+    /* SBELB (2026-12-04, engineer: on 11 x 17 "the girder elevation views are all screwed up. Please review all the sheets"): on paper B a
+       sheet whose text and tables (the same size on paper at every scale) are taller or wider than the drawing area fitted no scale of the
+       list and fell to 1" = 100'-0", its drawing shrunk to a sliver under full-size text (the elevation of a 55 ft span 0.55 in long). On B
+       such sheets are split as SBTXT splits the plan and the section, numbered "(1 OF n)": the drawing alone on the first at the smallest
+       scale of the list at which it fits, the rest on the sheets after it at the same scale (the plotted graphics) or as tables in columns
+       (blockPages). A sheet that fits stays one sheet. Paper D unchanged. fitK: the scale at which fn fits paper B's drawing area (null: none). */
+    const fitK = (fn, c, kmin) => { const D2 = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true });
+      for (const k of DW().SCALES) { if (k < kmin) continue; D2.E.length = 0; D2.k = k; D2.h = DW().TXT * k; fn(D2, { ...C, ...c }); const b = D2.bbox(0); if (!isFinite(b[0]) || ((b[2] - b[0]) / k <= awB && (b[3] - b[1]) / k <= ahB)) return k; } return null; };
+    const addParts = (id, title, parts, kmin) => { const n = parts.length; parts.forEach((q, i) => add(i ? `${id}p${i + 1}` : id, n > 1 ? `${title} (${i + 1} OF ${n})` : title, q.fn, q.c, kmin, id, i ? id : undefined)); };
+    const tabFn = tabs => tabs.length ? blockPages(tabs.map(q => ({ t: 'table', ...q })), awB, ahB).map(pg => ({ fn: pageFn(pg), c: {} })) : [];
+    if (B) { const D2 = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }); D2.k = 48; D2.h = DW().TXT * 48;   // the erection tables (erect's data)
+      addParts('erect', 'ERECTION DIAGRAM AND GIRDER LAYOUT', [{ fn: erect, c: { noTables: true } }, ...tabFn(erect(D2, C).tabs)], 48); }
+    else add('erect', 'ERECTION DIAGRAM AND GIRDER LAYOUT', erect, {}, 48);
+    // paper B: the elevation with its plate schedule where they fit together (else the schedule after it), the moment envelope and camber diagram, the tables
+    const elevB = (id, title, c) => { const g = G.girders[c.gi], r = RS && RS.pg[g.pg], A = r && r.an, noSched = !fitK(elev, { ...c, part: 'el' }, 48);
+      addParts(id, title, [{ fn: elev, c: { ...c, part: 'el', noSched } }, ...(A ? [{ fn: elev, c: { ...c, part: 'gr' } }] : []), ...tabFn([...(noSched ? [DW().schedOf(G, g)] : []), ...(A ? camTabs({ ...C, ...c }, A) : [])])], 48); };
+    if (B) elevB('elev', 'GIRDER ELEVATION AND CAMBER', { gi: 0, one: false }); else add('elev', 'GIRDER ELEVATION AND CAMBER', elev, { gi: 0, one: false }, 48);
+    G.girders.forEach(g => { if (B) elevB(`gelev${g.i + 1}`, `GIRDER ${g.label} ELEVATION`, { gi: g.i, one: true }); else add(`gelev${g.i + 1}`, `GIRDER ${g.label} ELEVATION`, elev, { gi: g.i, one: true }, 48); });
     if (B) addSplit('sec', 'TYPICAL SECTION AND NOTES', section, 12, blockPages(secBlocks(G, RS), awB, ahB)); else add('sec', 'TYPICAL SECTION AND NOTES', section, {}, 12);
     // GSEC (2026-12-01, engineer request): the girder section and its loads, one sheet per girder type in use (its design line); the load
     // tables beside the sections on paper D where they fit, else (and on paper B) each section on a sheet of its own and the tables on the sheets after them
     [...new Set(G.girders.map(g => g.pg))].forEach(pg => { const gt = P.girders[pg], title = `GIRDER SECTION AND LOADS, ${str(gt.label || gt.id).toUpperCase()}`, id = `gsec${pg}`;
       let V; try { V = gsecData(P, pg, RS); } catch (e) { skip(title, str(e.message).toUpperCase().slice(0, 80)); return; }
-      const bl = gsecBlocks(V), [pw, ph] = PAPER[B ? 'B' : 'D'], aw = pw - 2.25, ah = ph - 4.55;
+      const bl = gsecBlocks(V), [pw, ph] = PAPER[B ? 'B' : 'D'], aw = pw - 2.25, ah = AREA_H(B ? 'B' : 'D');
       if (!B && gsecColsW(bl, ah - 0.3) <= aw - 14) add(id, title, D_ => { const b = gsecViews(D_, V); gsecCols(D_, bl, b[2] + 6 * D_.h, b[3], (ah - 0.3) * D_.k); }, {}, 4);
       else { const pages = blockPages(bl, aw, ah), parts = [...V.secs.map(q => D_ => gsecViews(D_, { ...V, secs: [q] })), ...pages.map(pageFn)], n = parts.length;   // one section a sheet, then the tables
         parts.forEach((fn, i) => add(i ? `${id}${i + 1}` : id, `${title} (${i + 1} OF ${n})`, fn, {}, 4, id, i ? id : undefined)); } });
@@ -810,21 +922,29 @@
       if (!RS) skip('FIELD SPLICE', NOR);
       else RS.pgs.forEach(pg => { const r = RS.pg[pg], L = (r.spl && r.spl.list) || [], ln = linesOf(G, pg);
         if (!r.spl) { skip(`FIELD SPLICES ${ln.join(', ')}`, str(r.err.spl || r.err.an || 'NOT DESIGNED').toUpperCase()); return; }
-        L.forEach((s, k) => { if (s.R && s.R.fl && !(s.R.errors && s.R.errors.length)) add(`spl${pg}_${k}`, `FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, FS(splice), { R: s.R, name: `FS${k + 1} AT ${f2(s.x)} FT`, lines: `GIRDERS ${ln.join(', ')}` }, 3);
+        L.forEach((s, k) => { const id = `spl${pg}_${k}`, title = `FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, c = { R: s.R, name: `FS${k + 1} AT ${f2(s.x)} FT`, lines: `GIRDERS ${ln.join(', ')}` };
+          if (s.R && s.R.fl && !(s.R.errors && s.R.errors.length)) { if (B && !(fitK(FS(splice), c, 3) <= 24)) ['pl', 'el'].forEach((part, i) => add(i ? `${id}p2` : id, `${title} (${i + 1} OF 2)`, FS(splice), { ...c, part }, 3, id));   // SBELB: paper B, plans and elevation on two sheets
+            else add(id, title, FS(splice), c, 3); }
           else skip(`FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, str((s.R && s.R.errors || []).join(' ') || 'NOT DESIGNED').toUpperCase().slice(0, 80)); }); });
     } else skip('FIELD SPLICE', 'NO FIELD SPLICES IN THE FRAMING');
     if (!RS) skip('ANALYSIS DIAGRAMS', NOR);
     else RS.pgs.forEach(pg => { const ln = linesOf(G, pg), ext = G.girders.some(g => g.pg === pg && g.ext);
-      if (anOk(pg)) add(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, diag, { A: RS.pg[pg].an, name: ln.join(', ') }, 48); else skip(`ANALYSIS DIAGRAMS ${ln.join(', ')}`, str(RS.pg[pg].err.an || RS.pg[pg].err.all || 'NO ANALYSIS').toUpperCase().slice(0, 80)); });
-    if (RS && RS.pgs.some(pg => (RS.pg[pg].gov || []).length)) add('summ', 'DESIGN SUMMARY', summary, {}, 1); else skip('DESIGN SUMMARY', RS ? 'NO CHECK RESULTS' : NOR);
-    if (RS && RS.pgs.some(anOk)) add('reac', 'BEARING REACTIONS', reac, {}, 1); else skip('BEARING REACTIONS', RS ? 'THE STRUCTURAL ANALYSIS HAS INPUT ERRORS' : NOR);
+      if (anOk(pg) && B) addParts(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, ['ms', 'df'].map(part => ({ fn: diag, c: { A: RS.pg[pg].an, name: ln.join(', '), part } })), 48);   // SBELB: paper B, two sheets
+      else if (anOk(pg)) add(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, diag, { A: RS.pg[pg].an, name: ln.join(', ') }, 48); else skip(`ANALYSIS DIAGRAMS ${ln.join(', ')}`, str(RS.pg[pg].err.an || RS.pg[pg].err.all || 'NO ANALYSIS').toUpperCase().slice(0, 80)); });
+    /* SBELB: paper B, a sheet of text (summary, reactions) whose table does not fit at full size: the table over numbered sheets; the stud detail
+       where the detail and its pitch table fit only above 1" = 2'-0": the detail alone, the table on the sheets after it */
+    const addText = (id, title, fn, tab) => { if (!B || fitK(fn, {}, 1) === 1) add(id, title, fn, {}, 1); else addParts(id, title, tabFn([tab]), 1); };
+    if (RS && RS.pgs.some(pg => (RS.pg[pg].gov || []).length)) addText('summ', 'DESIGN SUMMARY', summary, summTab(C)); else skip('DESIGN SUMMARY', RS ? 'NO CHECK RESULTS' : NOR);
+    if (RS && RS.pgs.some(anOk)) addText('reac', 'BEARING REACTIONS', reac, reacTab(C)); else skip('BEARING REACTIONS', RS ? 'THE STRUCTURAL ANALYSIS HAS INPUT ERRORS' : NOR);
     if (RS && RS.pgs.some(pg => RS.pg[pg].fat && RS.pg[pg].fat.FR && (RS.pg[pg].fat.FR.rows || []).length)) add('fat', 'FATIGUE AND FRACTURE', fat, {}, 1); else skip('FATIGUE AND FRACTURE', RS ? 'NO FATIGUE DETAILS' : NOR);
     if (G.deck.ohL > 0) add('oh', 'DECK OVERHANG', FS(overhang), {}, 4); else skip('DECK OVERHANG', 'NO LEFT DECK OVERHANG');
     if (((G.stf || {}).bearing || {}).types) add('bs', 'BEARING STIFFENER DETAILS', bs, {}, 4); else skip('BEARING STIFFENER DETAILS', 'NO BEARING STIFFENER TYPES');
     if (window.SBDCrossframes && G.nb > 1) add('cf', G.cf.dia ? 'DIAPHRAGM DETAILS' : 'CROSS-FRAME DETAILS', cf, {}, 4); else skip('CROSS-FRAME DETAILS', 'ONE GIRDER');
     if (G.girders.some(g => g.cps.length || g.stiff.length)) add('ts', 'STIFFENER AND CONNECTION PLATE DETAILS', ts, {}, 4); else skip('STIFFENER AND CONNECTION PLATE DETAILS', 'NO CONNECTION PLATES OR STIFFENERS');
-    if (studZones(C)) add('sc', 'SHEAR CONNECTOR DETAILS', FS(sc), {}, 3); else skip('SHEAR CONNECTOR DETAILS', RS ? 'NO STUD PITCH ZONES' : `NO STUD PITCH ZONES ENTERED; ${NOR}`);
-    add('std', 'STANDARD DETAILS AND STAGING NOTES', std, {}, 3);
+    if (studZones(C) && B && !(fitK(sc, {}, 3) <= 24)) addParts('sc', 'SHEAR CONNECTOR DETAILS', [{ fn: FS(sc), c: { noTable: true } }, ...tabFn([scTab(C)])], 3);
+    else if (studZones(C)) add('sc', 'SHEAR CONNECTOR DETAILS', FS(sc), {}, 3); else skip('SHEAR CONNECTOR DETAILS', RS ? 'NO STUD PITCH ZONES' : `NO STUD PITCH ZONES ENTERED; ${NOR}`);
+    if (B && !fitK(std, {}, 3)) addParts('std', 'STANDARD DETAILS AND STAGING NOTES', ['a', 'b'].map(part => ({ fn: std, c: { part } })), 3);   // SBELB: paper B, two sheets where one does not fit
+    else add('std', 'STANDARD DETAILS AND STAGING NOTES', std, {}, 3);
     if (!RS) skip('FLANGE TRANSITION DETAILS', NOR); else if (trGroups(C).length) add('wt', 'FLANGE TRANSITION DETAILS', wt, {}, 3); else skip('FLANGE TRANSITION DETAILS', 'NO SHOP FLANGE TRANSITIONS');
     const only = opt.only ? list.filter(s => opt.only.includes(s.grp || s.id)) : list;
     only.forEach(s => C.list.push(s.title));

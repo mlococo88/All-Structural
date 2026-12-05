@@ -5,6 +5,10 @@
 
    model(bundle, opt) -> report model; opt = { detail: 'gov' (the governing location of each check group, default) | 'all' (every
    station, worked steps opened on demand), include: { key: false } to leave a section out (default all) }.
+   SPD (2026-12-04, speed only): opt.cells = true, the model report/summary.js cells() builds for the Summary's cells, which read only its
+     governing rows (model.gov) and the warning notes of its sections: without the parts that write neither (the factored diagrams of the
+     Analysis section, the Basis of design and bill of materials sections, the summary figure, the "Girder checked" notes, the figure
+     numbers, the References), and summary(), exec() and basis() share one applicability(P) (apOf). Every other model is as before.
    RPX (2026-11-23; engineer 2026-11-23: the Report extras of the Prestressed Bridge app), display only:
      opt.figures = { <section key>: [{ caption, svg }] } (ui/report.js figures(): each output tab's own graphics, drawn by the tab's own code
        from the module results of the bundle; none in Node): a last subsection "Graphics of the … tab" in that section;
@@ -181,6 +185,8 @@
       sub('d', `Dead loads per girder (klf), ${LD.METHODS[D.method] || D.method}`, [tbl(['Girder', 'Class', 'Deck', 'Haunch', 'SIP', 'DC1', 'DC2', 'DW'],
         gs.map(i => [`G${i + 1}`, LD.CLS[D.cls[i]] || D.cls[i], N(D.deck[i], 4), N(D.haunch[i], 4), N(D.sip[i], 4), { ...N(D.dc1[i], 4), key: `dl.G${i + 1}.DC1` }, { ...N(D.dc2[i], 4), key: `dl.G${i + 1}.DC2` }, { ...N(D.dw[i], 4), key: `dl.G${i + 1}.DW` }])),
         kv([[`Girder steel, ${R.girderLabel} (average)`, `${f(R.steel.avg, 4)} klf`, `dl.steel.${R.girderId}.avg`], ['Deck width', `${f(D.Wd, 2)} ft`], ['Live-load faces L / R', `${f(R.ll.L.r, 2)} / ${f(R.ll.R.r, 2)} ft`, 'xs.rL']]),
+        // SBMD (2026-12-05; CLAUDE.md §6): the MassDOT 3.5.3 rule by beam class
+        ...(D.method === 'massdot' ? [note(`${LD.MD353_NOTE} Each girder's share of each line load is worked in the steps below.`)] : []),
         // GD14 (engineer's decision 2026-12-03): "two adjacent beams", a load outside the exterior girder: the relief on the first interior girder ignored
         ...(() => { const tw = D.per.filter(q => q.dist === 'two' && (q.x < D.ub[0] - 1e-9 || q.x > D.ub[D.N - 1] + 1e-9)); return tw.length ? [note(`Two adjacent beams, a load outside the exterior girder (${tw.map(q => q.desc).join('; ')}; worked in the steps below): the exterior girder takes P(1 + a/S); the negative share (relief) −P·a/S that the lever rule gives the first interior girder is ignored, taken as 0 (engineer's decision 2026-12-03, conservative; AASHTO LRFD 10th Ed. Art. 4.6.2.2.1 lever rule).`)] : []; })(),
         // BARG (2026-11-24): a barrier entered by its geometry: its area, weight, width at the deck and load point (the centroid), each worked in the steps below
@@ -271,7 +277,7 @@
       A.crack.length ? note(`Cracked zones: ${A.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} [[an.crack]].`) : null]));
     // SBFD (2026-11-19): the factored diagrams, the check modules' own demands at their locations (ui/factored.js; display only). The module
     // results of this report are taken where they are this project's analysis (not Custom); otherwise built here from the analysis
-    if (window.SBDFactoredUI) { const cu = B.custom || {}; let FD = null;
+    if (window.SBDFactoredUI && !X.cells) { const cu = B.custom || {}; let FD = null;   // SPD: not in the Summary's cells model (opt.cells; nothing of it reaches a cell)
       try { FD = window.SBDFactoredUI.compute(B.P, B.g, A, { flex: !cu.flex && B.flex && !B.flex.err ? B.flex : null, shear: !cu.shear && B.shear && !B.shear.err ? B.shear : null, cn: !cu.cn && B.cn && !B.cn.err ? B.cn : null }); } catch (e) { FD = null; }
       if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f, incl: k => IN(k, FD) }))); }
     const rr = (k, o) => o.R[k];
@@ -282,7 +288,7 @@
     // DEFL (2026-11-09): the LL deflection check (SA3) and the dead-load deflections are in the Deflection section (defl() below)
     if (!DEFL_ON() && A.lld) { govLL(A, X);   // without ui/deflection.js (some Node tests): as before DEFL
       subs.push(sub('d', 'Live load deflection (SA3, 2.5.2.6.2)', [tbl(['Span', 'x (ft)', '$\\Delta_{LL}$ (in)', 'Limit (in)', 'Ratio', 'Status'], A.lld.map(q => [String(q.k + 1), N(q.x, 1), { ...N(q.d, 3), key: 'an.defl.LL' + (q.k + 1) }, { ...N(q.lim, 3), key: 'an.defl.lim' + (q.k + 1) },
-        { ...R3(q.d / q.lim), t: f(q.d / q.lim, 2) }, { pass: 'OK', fail: 'Exceeds', warn: 'Exceeds the preferred limit', na: 'Reported (exterior)' }[q.status] || q.status]))])); }
+        { ...R3(q.d / q.lim), t: f(q.d / q.lim, 2) }, { pass: 'OK', fail: 'Exceeds', warn: 'Exceeds the preferred limit', na: 'Reported (exterior)', review: 'Exceeds the optional criterion (REVIEW)' }[q.status] || q.status]))])); }
     if (DEFL_ON()) subs.push(sub('d', 'Deflection', [note(`The live load deflection check (SA3) and the dead-load deflections and camber are in the Deflection section${A.lld && A.lld.length ? ' [[an.defl.LL1]]' : ''} [[an.camber.s1]], as on the [[tab:defl|Deflection tab]].`)]));
     if (A.seq) { const Q = A.seq;
       subs.push(sub('q', 'Deck placement sequence (SA7, 6.10.3.4.1)', [kv([['Pours, in order', Q.pours.map((q, k) => `${k + 1}: ${f(q.a, 1)}–${f(q.b, 1)} ft`).join('; ')], ['Largest noncomposite moment $M_{DCc}$', `${f(Math.max(...Q.MDCc), 1)} kip-ft`, 'an.seq.MDCc'],
@@ -303,14 +309,18 @@
   const govLL = (A, X) => X.gov.push(...A.lld.map(q => ({ mod: 'Analysis', check: 'SA3 LL deflection, $\\Delta_{LL}$ ≤ L/' + q.ratio, loc: `span ${q.k + 1}, x = ${f(q.x, 1)} ft`, r: q.d / q.lim, key: 'an.defl.LL' + (q.k + 1), status: q.status, grp: 'Analysis: SA3 live-load deflection' })).filter(q => q.status !== 'na').sort((a, b) => b.r - a.r).slice(0, 1));
   function defl(B, X) {
     const A = B.an, DU = window.SBDDeflectionUI, Mo = DU && window.SBDSheets ? DU.model(A) : null; if (!Mo) throw new Error('the Deflection tab (ui/deflection.js, engine/sheets.js) is not loaded');
-    const subs = [], ST = { pass: 'OK', fail: 'Exceeds', warn: 'Exceeds the preferred limit', na: 'Reported (exterior)' }, S = A.settings, P = B.P, O = Mo.ll[0] && Mo.ll[0].own;
+    const subs = [], ST = { pass: 'OK', fail: 'Exceeds', warn: 'Exceeds the preferred limit', na: 'Reported (exterior)', review: 'Exceeds the optional criterion (REVIEW)' }, S = A.settings, P = B.P, O = Mo.ll[0] && Mo.ll[0].own;
     if (A.lld) { govLL(A, X);
       const why = O ? `Limit: owner rule ${O.cite} (OWN19, mandatory): ${O.rule.text}. Sidewalk or pedestrians: ${O.sw ? 'yes' : 'no'} (${O.swHow === 'cross-section sidewalks' ? 'a sidewalk on the cross-section' : 'entered in [[tab:set:analysis.deflSidewalk|Settings › Analysis and limit states]]'}), so L/${O.req}${O.uR > O.req ? `; the entered L/${O.uR} is stricter and is used` : ''}.${O.rep ? ' Applied to the typical interior beam only: this girder is exterior, so it is reported, not checked.' : ''}`
-        : `Limit: no owner rule for the live load deflection (owner ${(P.ownerRules || {}).owner || 'AASHTO'}): the optional criterion of 2.5.2.6.2, L/${S.deflLimit} as entered ([[tab:set:analysis.deflLimit|Settings › Analysis and limit states]]). 2.5.2.6.2 gives L/800 for vehicular load and L/1000 for vehicular and pedestrian load; with no owner rule the sidewalk setting does not change the limit, so L/1000 applies only when entered.`;
+        : `Limit: no owner rule for the live load deflection (owner ${(P.ownerRules || {}).owner || 'AASHTO'}): the optional criterion of 2.5.2.6.2, L/${S.deflLimit} as entered ([[tab:set:analysis.deflLimit|Settings › Analysis and limit states]]). 2.5.2.6.2 gives L/800 for vehicular load and L/1000 for vehicular and pedestrian load; with no owner rule the sidewalk setting does not change the limit, so L/1000 applies only when entered. The criteria of 2.5.2.6.2 are optional and no owner rule mandates one here, so a deflection over the limit is information: REVIEW in the verdict, not FAIL (an owner rule that mandates the limit, RIDOT or MassDOT, makes it FAIL).`;
       subs.push(sub('d', 'Live load deflection (SA3, 2.5.2.6.2, 3.6.1.3.2)', [tbl(['Span', 'L (ft)', 'x (ft)', '$g_{\\Delta}$', 'Per lane (in)', 'Governing case', '$\\Delta_{LL}$ (in)', 'Limit (in)', 'D/C', 'Status'],
         Mo.ll.map(q => [String(q.k + 1), N(q.L, 2), N(q.x, 1), N(q.gD, 3), N(q.perLane, 3), q.case || '—', { ...N(q.d, 3), key: 'an.defl.LL' + (q.k + 1) }, { ...N(q.lim, 3), key: 'an.defl.lim' + (q.k + 1) }, R3(q.dc), ST[q.status] || q.status])),
         note(why),
-        note(`$\\Delta_{LL} = g_{\\Delta}\\max(\\Delta_{truck}(1 + IM),\\ 0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})$, IM ${f(S.im, 0)} % on the truck, per lane; the larger of the two cases is kept at each section and named (Governing case); the two are not listed side by side. D/C = $\\Delta_{LL}/\\Delta_{lim}$. $g_{\\Delta}$: all lanes loaded, all girders deflecting equally (2.5.2.6.2), ${A.df && A.df.src}; worked on the [[tab:loads|Loads & LLDF tab]]. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).`),
+        // SBDL2 (2026-12-03): both loading cases of 3.6.1.3.2, the governing one marked (engine R.lld[].both; steps an.defl.tr<k>, an.defl.ln<k>)
+        ...(Mo.ll.some(q => q.both) ? [tbl(['Span', '$g_{\\Delta}$', '(a) x (ft)', '(a) truck with IM alone (in)', '(b) x (ft)', '(b) 25 % truck with IM + lane (in)', 'Governs'],
+          Mo.ll.filter(q => q.both).map(q => { const T = q.both.T, Lc = q.both.L, k1 = q.k + 1; return [String(k1), N(q.gD, 3), N(T.x, 1), { ...N(T.d, 3), key: 'an.defl.tr' + k1 }, Lc ? N(Lc.x, 1) : '—', Lc ? { ...N(Lc.d, 3), key: 'an.defl.ln' + k1 } : '—', q.both.gov === 'L' ? '(b)' : '(a)']; }),
+          { caption: 'Live load deflection, both loading cases (3.6.1.3.2), each × g_Δ at its own largest station of the span; the larger is Δ_LL above' })] : []),
+        note(`$\\Delta_{LL} = g_{\\Delta}\\max(\\Delta_{truck}(1 + IM),\\ 0.25\\Delta_{truck}(1 + IM) + \\Delta_{lane})$, IM ${f(S.im, 0)} % on the truck, per lane; the larger of the two cases is kept at each section and named (Governing case); both cases are listed in the table above, each worked in its own step (the steps an.defl.tr and an.defl.ln of each span). D/C = $\\Delta_{LL}/\\Delta_{lim}$. $g_{\\Delta}$: all lanes loaded, all girders deflecting equally (2.5.2.6.2), ${A.df && A.df.src}; worked on the [[tab:loads|Loads & LLDF tab]]. Truck axles that do not add to the deflection are neglected (3.6.1.3.1).`),
         // CAMG (2026-11-23): the check of the governing span in one line, with the analysis' own steps of that span and its own note (nothing
         // about the method is written here: whatever steps and note the engine gives are listed and quoted)
         ...(() => { const gv = Mo.ll.filter(q => q.status !== 'na').sort((a, b) => b.dc - a.dc)[0] || Mo.ll[0]; if (!gv) return [];
@@ -729,7 +739,7 @@
         ? { cells: [q.name, `${dkBar(q.A)} at ${f(q.s, 2)} in`, { t: f(q.As, 3), n: true, key: k(`dk.ts.${q.k}.As`) }, R3(q.rA, k(`dk.ts.${q.k}.rA`)), R3(q.rs, k(`dk.ts.${q.k}.rs`)), q.ok ? 'OK' : 'NG'], cls: q.ok ? '' : 'gov' }
         : { cells: [q.name, { t: 'Not checked: bars not entered', span: 5 }] }))]));
     out.push(sub('cr', 'DK6 Crack control of the transverse bars (Art. 5.6.7, Service I)', [
-      note(`$s \\le 700\\gamma_{e}/(\\beta_{s} f_{ss}) - 2d_{c}$ (Eq. 5.6.7-1) and $f_{ss} \\le 0.60 f_{y}$ = ${f(C.lim, 2)} ksi; Class ${C.cls} exposure, $\\gamma_{e}$ = ${f(C.ge, 2)} [[${k('dk.cr.ge')}]] (Decision pending engineer review: Class 1 by default, an input); $\\beta_{s} = 1 + d_{c}/(0.7(h - d_{c}))$ (Eq. 5.6.7-2); n = ${f(C.n, 3)} [[${k('dk.cr.n')}]]; applies where $f_{t} > 0.8 f_{r}$, $f_{r}$ = ${f(C.fr, 4)} ksi [[${k('dk.cr.fr')}]]. Service I moments: the unfactored moments of DK1 to DK3 at 1.0 (η = 1.0${C.mLL !== 1 ? `; the owner's m = ${f(C.mLL, 2)} on the live load, Decision pending engineer review` : ''}). $f_{ss}$ from the cracked transformed 12 in strip. $d_{c}$ and h within the structural slab $t_{s}$, as the Strength I depth d: top bars $d_{c}$ = $c_{t}$ + $d_{b}$/2 and h = $t_{s}$ (Engineer decision 2026-11-24: exclude the sacrificial wearing surface), bottom bars $d_{c}$ = $c_{b}$ + $d_{b}$/2 and h = $t_{s}$ (Decision pending engineer review, conservative).`),
+      note(`$s \\le 700\\gamma_{e}/(\\beta_{s} f_{ss}) - 2d_{c}$ (Eq. 5.6.7-1) and $f_{ss} \\le 0.60 f_{y}$ = ${f(C.lim, 2)} ksi; Class ${C.cls} exposure, $\\gamma_{e}$ = ${f(C.ge, 2)} [[${k('dk.cr.ge')}]] (engineer decision 2026-12-03: Class 1 by default, an input); $\\beta_{s} = 1 + d_{c}/(0.7(h - d_{c}))$ (Eq. 5.6.7-2); n = ${f(C.n, 3)} [[${k('dk.cr.n')}]]; applies where $f_{t} > 0.8 f_{r}$, $f_{r}$ = ${f(C.fr, 4)} ksi [[${k('dk.cr.fr')}]]. Service I moments: the unfactored moments of DK1 to DK3 at 1.0 (η = 1.0${C.mLL !== 1 ? `; the owner's m = ${f(C.mLL, 2)} on the live load, engineer decision 2026-12-03` : ''}). $f_{ss}$ from the cracked transformed 12 in strip. $d_{c}$ and h within the structural slab $t_{s}$, as the Strength I depth d: top bars $d_{c}$ = $c_{t}$ + $d_{b}$/2 and h = $t_{s}$ (Engineer decision 2026-11-24: exclude the sacrificial wearing surface), bottom bars $d_{c}$ = $c_{b}$ + $d_{b}$/2 and h = $t_{s}$ (engineer decision 2026-12-03, conservative).`),
       tbl(['Section, bars', '$M_{s}$ (kip-ft/ft)', '$f_{ss}$ (ksi)', '$d_{c}$ (in)', '$\\beta_{s}$', '$s_{max}$ (in)', 's (in)', 'Ratio', 'Status'], C.cases.map(q => { const p = `dk.${q.key}.`;
         return q.app ? { cells: [q.name, { t: f(q.Ms, 3), n: true, key: k(p + 'Ms') }, { t: f(q.fss, 2), n: true, key: k(p + 'fss') }, { t: f(q.dc, 3), n: true, key: k(p + 'dc') }, { t: f(q.bs, 3), n: true, key: k(p + 'bs') }, { t: f(q.smax, 2), n: true, key: k(p + 'smax') }, N(q.s, 2), R3(q.r, k(p + (q.by === 'stress' ? 'fl' : 's'))), q.ok ? 'OK' : 'NG'], cls: q.ok ? '' : 'gov' }
           : { cells: [q.name, { t: f(q.Ms, 3), n: true, key: k(p + 'Ms') }, { t: `Not required: $f_{t}$ = ${f(q.ft, 3)} ≤ 0.8$f_{r}$ (${f(0.8 * C.fr, 3)} ksi)`, span: 5, key: k(p + 'app') }, '—', 'OK'] }; }), { wide: true })]));
@@ -766,7 +776,7 @@
     if (gi) X.gov.push({ mod: 'Rating', grp: 'Rating: Inventory RF', check: `Inventory RF, ${tt(gi.title)}`, loc: gi.name, rf: gi.inv, key: K(rk(gi), rfStep(gi)) });
     if (go) X.gov.push({ mod: 'Rating', grp: 'Rating: Operating RF', check: `Operating RF, ${tt(go.title)}`, loc: go.name, rf: go.opr, key: K(rk(go), rfStep(go)) });
     const sel = [...new Set([gi, go, ...GRP.map(([k]) => s.by[k])].filter(q => q && !q.oos))];
-    subs.push(sub('gov', 'Governing rating factors (HL-93 design load)', [note(`${fromHtml(R.what)} LRFR (MBE 6A.4.2): RF = (C − $\\gamma_{DC}$DC − $\\gamma_{DW}$DW ± $\\gamma_{P}$P)/($\\gamma_{LL}$(LL+IM)), flexure C = $\\phi_{c}\\phi_{s}\\phi R_{n}$ with $\\phi_{c}\\phi_{s}$ ≥ 0.85; shear C = $\\phi_{c}\\phi_{v}V_{n}$ ($\\phi_{s}$ = 1.0 for shear, MBE 4th Ed. Art. 6A.4.2.4, p. 6-25); Service II C = $f_{R}$ = 0.95$F_{yf}$ for composite sections (no $R_{h}$) and 0.80$R_{h}F_{yf}$ for noncomposite (Art. 6A.6.4.2.2, p. 6-66); Strength I $\\gamma_{LL}$ 1.75 Inventory, 1.35 Operating; Service II 1.30 / 1.00 (Table 6A.4.2.2-1). $\\phi_{c}$ = ${f(B.P.rating ? B.P.rating.phiC : 1, 2)}, $\\phi_{s}$ = ${f(B.P.rating ? B.P.rating.phiS : 1, 2)}. As on the [[tab:rt|Rating tab]].`),
+    subs.push(sub('gov', 'Governing rating factors (HL-93 design load)', [note(`${fromHtml(R.what)} LRFR (MBE 6A.4.2): RF = (C − $\\gamma_{DC}$DC − $\\gamma_{DW}$DW ± $\\gamma_{P}$P)/($\\gamma_{LL}$(LL+IM)), flexure C = $\\phi_{c}\\phi_{s}\\phi R_{n}$ with $\\phi_{c}\\phi_{s}$ ≥ 0.85; shear C = $\\phi_{c}\\phi_{v}V_{n}$ ($\\phi_{s}$ = 1.0 for shear, MBE 4th Ed. Art. 6A.4.2.4, p. 6-25); Service II C = $f_{R}$ = 0.95$F_{yf}$ for composite sections (no $R_{h}$) and 0.80$R_{h}F_{yf}$ for noncomposite (Art. 6A.6.4.2.2, p. 6-66), with no flange lateral bending term $f_{\\ell}$/2 (the article leaves it to the Owner; omitted for straight girders, which is all this app models; the design check GS12 keeps it); Strength I $\\gamma_{LL}$ 1.75 Inventory, 1.35 Operating; Service II 1.30 / 1.00 (Table 6A.4.2.2-1). $\\phi_{c}$ = ${f(B.P.rating ? B.P.rating.phiC : 1, 2)}, $\\phi_{s}$ = ${f(B.P.rating ? B.P.rating.phiS : 1, 2)}. As on the [[tab:rt|Rating tab]].`),
       R.ph.floor ? note(`$\\phi_{c}\\phi_{s}$ = ${f(R.ph.prod, 3)} < 0.85: 0.85 is used at the Strength limit state (MBE Eq. 6A.4.2.1-3).`, true) : null,
       s.oos ? note('A positive-flexure location has its plastic neutral axis below the web: its flexure is not rated (out of scope).', true) : null,
       tbl(['Group', 'Governing location and check', 'Inventory RF', 'Operating RF'], GRP.filter(([k]) => s.by[k]).map(([k, t]) => { const q = s.by[k]; return [t, `${q.name}: ${tt(q.title)}`, { t: rf(q.inv), cls: rcls(q.inv), n: true, key: K(rk(q), rfStep(q)) }, q.kind === 'fat' ? '—' : { t: rf(q.opr), cls: rcls(q.opr), n: true }]; })),
@@ -817,15 +827,25 @@
     try { const g = G.summary({ gov: X.gov }, B.P, { gi: B.g }); return { type: 'figure', svg: (window.SBDGraphics && window.SBDGraphics.tightSvg ? window.SBDGraphics.tightSvg : (DD, o) => D.toSVG(DD, o))(g.D, { i0: g.i0, i1: g.i1, bg: '#fff', title: g.title, width: '100%' }), caption: `Governing check of each group along ${gLn(B)} (the rows of the table below; ratio, or rating factor RF).` }; }
     catch (e) { return null; }
   }
+  /* apOf(P, X, must) (SPD, 2026-12-04, speed only): engine/analysis.js applicability(P), the same call as before (summary(), exec(), basis();
+     must: basis(), which called it without the check that it is loaded: an error, caught there, as before). In the Summary's cells model
+     (opt.cells, report/summary.js cells()) the three sections share one call per model (the same P; they only read it): X.ap. */
+  function apOf(P, X, must) {
+    const AN = window.SBDAnalysis;
+    if (!must && !(AN && AN.applicability)) return null;
+    if (!X || !X.cells) return AN.applicability(P);
+    if (!X.ap) X.ap = { v: AN.applicability(P) };
+    return X.ap.v;
+  }
   function summary(B, X, built) {
     const rows = X.gov.map(q => q.rf != null
       ? { cells: [q.mod, q.check, q.loc, { t: `RF ${isFinite(q.rf) ? f(q.rf, 2) : '—'}`, n: true, cls: !isFinite(q.rf) ? '' : q.rf < 1 - 1e-9 ? 'ng' : q.rf < 1.1 ? 'hi' : 'ok', key: q.key }, isFinite(q.rf) ? (q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : '—'] }
-      : { cells: [q.mod, q.check, q.loc, R3(q.r, q.key), q.status === 'warn' ? 'Warning' : okT(q.r)], cls: q.r > 1 + 1e-9 ? 'gov' : '' });
+      : { cells: [q.mod, q.check, q.loc, R3(q.r, q.key), q.status === 'warn' ? 'Warning' : q.status === 'review' ? 'REVIEW' : okT(q.r)], cls: q.r > 1 + 1e-9 && q.status !== 'review' ? 'gov' : '' });
     const errs = Object.entries(B.err).filter(([k]) => built.includes(k) || k === 'all');
     const top = X.gov.filter(q => q.rf == null && isFinite(q.r)).reduce((a, q) => (!a || q.r > a.r ? q : a), null);
     // F6 (2026-11-19): span-to-depth guidance, informational only (engine/autodesign.js depthFlag; not a check, not in any ratio or status)
     // SA4 (2026-11-19): applicability of the line-girder analysis (engine/analysis.js applicability), near the front with its worked steps
-    let AP = null; try { AP = window.SBDAnalysis && window.SBDAnalysis.applicability ? window.SBDAnalysis.applicability(B.P) : null; } catch (e) { AP = null; }
+    let AP = null; try { AP = apOf(B.P, X); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(B.P) where loaded, else null)
     const apLv = { fail: 'FAIL: refined analysis required', warn: 'WARNING: line-girder results approximate; a 2D grid or 3D analysis is recommended', note: 'NOTE: skew effects a line-girder analysis cannot compute' };
     const apNote = AP && AP.level !== 'ok' ? note(`Applicability of the line-girder analysis (SA4): ${['fail', 'warn', 'note'].filter(k => AP.items.some(q => q.level === k)).map(k => `${apLv[k]} (${AP.items.filter(q => q.level === k).map(q => `${q.title}, ${q.val}${q.step ? ` [[${q.step}]]` : ''}`).join('; ')})`).join('. ')}. ${AP.level === 'fail' ? 'A FAIL counts in the Summary tab\'s verdict.' : 'Warnings and notes do not change the verdict.'}`, AP.level !== 'note') : null;
     const apSub = AP ? sub('ap', 'Applicability of the line-girder analysis (SA4; 4.6.2.2, C6.10.1)', [tbl(['Item', 'This bridge', 'Result', 'Status'], AP.items.map(q => [q.title, q.val, q.msg, { fail: 'FAIL', warn: 'WARNING', note: 'NOTE', ok: 'OK' }[q.level]])), steps('', AP.steps)]) : null;
@@ -847,8 +867,8 @@
       apNote,
       note(`Each ratio links to the step that works it. Ratio = demand / capacity (OK ≤ 1.0); rating factors RF (OK ≥ 1.0). Demands: ${B.src === 'file' ? `the hand-off file ${B.plName || ''} for flexure, shear, fatigue, constructibility and rating; this project for the rest` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)}; this project's analysis for the rest` : "this project's analysis"}. ${ED}.`),
       top ? note(`Largest ratio: ${f(top.r, 3)} (${top.mod}, ${top.check}, ${top.loc})${top.key ? ` [[${top.key}]]` : ''}.`) : null,
-      note('Every girder at once, with the overall verdict and a link from each value to the tab that works it: the [[tab:sum|Summary tab]]. There a rating factor RF < 1.0 counts as FAIL, and a check with a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit) as REVIEW.'),   // Summary tab (2026-11-09)
-      summaryFig(B, X),
+      note('Every girder at once, with the overall verdict and a link from each value to the tab that works it: the [[tab:sum|Summary tab]]. There a rating factor RF < 1.0 counts as FAIL, and a check with a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit) as REVIEW, as does a live load deflection over the optional criterion of 2.5.2.6.2 where no owner rule mandates a limit.'),   // Summary tab (2026-11-09)
+      X.cells ? null : summaryFig(B, X),   // SPD: not in the Summary's cells model (a figure; it only reads X.gov)
       tbl(['Module', 'Check', 'Location', 'Ratio / RF', 'Status'], rows, { wide: true }),
       ...X.warn.map(w => note(w, true)),
       dfNote,
@@ -944,8 +964,8 @@
       flexCats(Gr).forEach(({ t, b }) => rows.push({ cat: t, check: `${b.c.id} ${tt(b.c.title)}`, loc: at(b.r, 2) + (wk(b.r) ? '' : X.on && !X.on('flex') ? ' (section not included)' : ' (Flexure section, results table)'), r: b.c.ratio, key: wk(b.r) ? K(scOf(b.r), b.c.step) : null }));   // linked where the location is worked in this report
     }
     X.gov.forEach(q => { if (q.mod === 'Flexure') return; rows.push({ cat: q.grp || q.mod, check: q.check, loc: q.loc, r: q.r, rf: q.rf, key: q.key, status: q.status }); });
-    const st = q => q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';
-    let AP = null; try { AP = window.SBDAnalysis && window.SBDAnalysis.applicability ? window.SBDAnalysis.applicability(B.P) : null; } catch (e) { AP = null; }
+    const st = q => q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.status === 'review' ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';   // SBDLV: 'review' (an LL deflection over the optional criterion, no owner rule)
+    let AP = null; try { AP = apOf(B.P, X); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(B.P) where loaded, else null)
     let DF = null; try { DF = window.SBDAutoDesign && window.SBDAutoDesign.depthFlag ? window.SBDAutoDesign.depthFlag(B.P, B.g) : null; } catch (e) { DF = null; }
     const nFail = rows.filter(q => st(q) === 'FAIL').length + (AP && AP.level === 'fail' ? 1 : 0), nRev = rows.filter(q => st(q) === 'REVIEW' || st(q) === 'Warning').length;
     const out = [];   // not in the verdict
@@ -958,7 +978,7 @@
     const notes = out.some(q => q[1] !== 'meets the optional guidance') || nRev > 0;
     const verdict = nFail ? 'FAIL' : notes ? 'PASS WITH NOTES' : 'PASS';
     const top = rows.filter(q => q.rf == null).reduce((a, q) => (!a || grv(q.r) > grv(a.r) ? q : a), null), low = rows.filter(q => q.rf != null && isFinite(q.rf)).reduce((a, q) => (!a || q.rf < a.rf ? q : a), null);
-    const items = [{ type: 'figure', plain: true, svg: banner(verdict, `${G}: ${nFail} FAIL, ${nRev} REVIEW / warning, ${rows.length - nFail - nRev + (AP && AP.level === 'fail' ? 1 : 0)} OK of ${rows.length} check groups${AP && AP.level === 'fail' ? ' + analysis applicability FAIL' : ''}`), caption: 'Verdict of this girder: FAIL where any check group exceeds 1.0 (or a rating factor is below 1.0) or the line-girder analysis is not applicable (SA4 FAIL); PASS WITH NOTES where a check has a warning, a ratio is not a number (REVIEW) or an item below is flagged; else PASS.' },
+    const items = [{ type: 'figure', plain: true, svg: banner(verdict, `${G}: ${nFail} FAIL, ${nRev} REVIEW / warning, ${rows.length - nFail - nRev + (AP && AP.level === 'fail' ? 1 : 0)} OK of ${rows.length} check groups${AP && AP.level === 'fail' ? ' + analysis applicability FAIL' : ''}`), caption: 'Verdict of this girder: FAIL where any check group exceeds 1.0 (or a rating factor is below 1.0) or the line-girder analysis is not applicable (SA4 FAIL); PASS WITH NOTES where a check has a warning, a ratio is not a number (REVIEW), the live load deflection exceeds the optional criterion of 2.5.2.6.2 with no owner rule that mandates it (REVIEW) or an item below is flagged; else PASS.' },
       top ? note(`Governing D/C: ${f(top.r, 3)} (${top.cat}; ${top.check}, ${top.loc})${top.key ? ` [[${top.key}]]` : ''}.${low ? ` Lowest rating factor: ${f(low.rf, 2)} (${low.check}, ${low.loc})${low.key ? ` [[${low.key}]]` : ''}.` : ''}`) : null,
       X.lines && X.lines.list && X.lines.list.length > 1 ? note(`${gName(B.girder)} is on ${X.lines.list.length} lines; this report works line G${X.lines.j + 1} in full, ${X.lines.auto ? 'its governing line (the highest controlling demand / capacity ratio of its checks)' : 'its design line'}${sumOn ? '; every line of the type: see [[sum.ln]]' : ''}.`) : null,   // SBGL
       AP && AP.level === 'fail' ? note(`Line-girder analysis not applicable (SA4 FAIL): ${AP.items.filter(q => q.level === 'fail').map(q => `${q.title}, ${q.val}`).join('; ')}: refined analysis required${sumOn ? ' [[ap.th]]' : ''}.`, true) : null,
@@ -975,13 +995,14 @@
     const wcE = m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, MR = window.SBDSections.modularRatio(m.concrete.fc, wcE, m.concrete.K1, m.concrete.nRule);
     const AS = window.SBDAnalysis ? window.SBDAnalysis.settings(P) : { im: 33, imf: 15 }, FA = window.SBDFatigue, FS = FA ? FA.settings(P.fatigue || window.SBDModel.defaultFatigue()) : null, fa = P.fatigue || {};
     const PHI = (window.SBDSplices && window.SBDSplices.PHI) || {}, sh = window.SBDShear ? window.SBDShear.PHIV : 1.0;
-    let AP = null; try { AP = window.SBDAnalysis.applicability(P); } catch (e) { AP = null; }
+    let AP = null; try { AP = apOf(P, X, true); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(P))
     const lv = { fail: 'FAIL (refined analysis required)', warn: 'WARNING (results approximate)', note: 'NOTE (skew effects listed)', ok: 'within the limits' };
     return { title: 'Basis of design', subs: [
       sub('spec', 'Specification and owner', [kv([['Design specification', ED], ['Shear connectors (studs)', '10th Ed. provisions only (Art. 6.10.10); a 9th Ed. design has different stud requirements, not shown (Fatigue & studs section)'], ['Load rating', 'AASHTO MBE 4th Ed. (2026)'], ['Owner profile', lf.o || 'AASHTO', 'own.eta'], ['Load modifier η (maximum / minimum Strength factors)', `${f(lf.eta, 3)} / ${f(lf.etaN, 3)}`, 'own.eta'], ['Design load multiplier m on LL+IM', f(lf.m, 2), 'own.m'], ['Haunch in section properties', lf.h0 ? '0 (owner rule)' : 'as entered']])]),
       sub('mat', 'Materials', [kv([['Steel $F_{y}$, top / bottom flange, web', `${Gd[m.steel.top].Fy} / ${Gd[m.steel.bot].Fy} / ${Gd[m.steel.web].Fy} ksi (${m.steel.top} / ${m.steel.bot} / ${m.steel.web})`], ['$E_{s}$', `${f(m.Es || 29000, 0)} ksi`], ["$f'_{c}$", `${f(m.concrete.fc, 2)} ksi`],
         ['$E_{c}$', `${f(MR.Ec, 0)} ksi = 120,000 K₁ w_c² f′c^0.33 (Eq. 5.4.2.4-1; $w_{c}$${m.concrete.wcE > 0 ? ' for $E_{c}$' : ''} ${f(wcE, 3)} kcf, $K_{1}$ ${f(m.concrete.K1, 2)})`, 'n.Ec'], ['Modular ratio n', `${f(MR.n, 3)}${MR.rule === 'round' ? ` → ${MR.n}` : ''} (Art. 6.10.1.1.1b)`, 'n.n'],
-        ['Unit weights', `steel 490 pcf (Table 3.5.1-1); concrete $w_{c}$ ${f(m.concrete.wc, 3)} kcf (dead load)`], ['Deck rebar $F_{yr}$', `${f(m.rebar.Fyr, 0)} ksi`]])]),
+        ['Unit weights', `steel 490 pcf (Table 3.5.1-1); concrete $w_{c}$ ${f(m.concrete.wc, 3)} kcf (dead load)`], ['Deck rebar $F_{yr}$', `${f(m.rebar.Fyr, 0)} ksi`]])]
+        .concat((() => { const h = window.SBDOwners && window.SBDOwners.hps ? window.SBDOwners.hps(P) : null; return h ? [note(`Warning (not a failure): ${h.msg}`, true)] : []; })())),   // HPSW (2026-12-03): RIDOT BDM 6.2.1
       sub('phi', 'Resistance factors (Art. 6.5.4.2)', [tbl(['Resistance', 'φ'], [['Flexure $\\phi_{f}$', '1.00'], ['Shear $\\phi_{v}$', f(sh, 2)], ['Shear connectors $\\phi_{sc}$', '1.00'], ['Axial compression $\\phi_{c}$ (cross-frames)', f(PHI.c != null ? PHI.c : 0.9, 2)], ['Tension, yielding / fracture $\\phi_{y}$ / $\\phi_{u}$', `${f(PHI.y != null ? PHI.y : 0.95, 2)} / ${f(PHI.u != null ? PHI.u : 0.8, 2)}`], ['Bolts in shear $\\phi_{s}$, bearing $\\phi_{bb}$', `${f(PHI.s != null ? PHI.s : 0.8, 2)} / ${f(PHI.bb != null ? PHI.bb : 0.8, 2)}`], ['Weld metal $\\phi_{e2}$ (fillet, shear)', f(window.SBDWelds && window.SBDWelds.PHI_VU != null ? window.SBDWelds.PHI_VU : 0.8, 2)]])]),
       sub('lc', 'Load combinations used (Tables 3.4.1-1, 3.4.1-2; owner η and m applied)', [tbl(['Combination', 'γ_DC (max / min)', 'γ_DW (max / min)', 'γ_LL+IM', 'Use'], [
         ['Strength I', `${f(G.dc, 3)} / ${f(G.dcMin, 3)}`, `${f(G.dw, 3)} / ${f(G.dwMin, 3)}`, f(G.ll, 3), 'flexure, shear, stiffeners, splices, welds, studs (strength)'],
@@ -1157,13 +1178,13 @@
   const NEED = { loads: 'loads', an: 'an', defl: 'an', sec: 'sec', flex: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', frm: 'frm', spl: 'spl', wd: 'wd', dk: 'dk', rt: 'rating' };
   function model(B, opt) {
     opt = opt || {};
-    const inc = opt.include || null, on = k => !inc || inc[k] !== false, X = { detail: opt.detail === 'all' ? 'all' : 'gov', have: new Map(), gov: [], warn: [], on, anch: new Set(), made: new Set(), lines: opt.lines || null };   // lines: SBGL (2026-11-25), the type's lines (ui/report.js)   // made: SBRF-7, the sections written so far (a link only into one of them)   // on, anch: BOM2 (2026-11-23), the bill of materials links only into the subsections written in this report (BOM_ANCH)
+    const inc = opt.include || null, on = k => !inc || inc[k] !== false, X = { detail: opt.detail === 'all' ? 'all' : 'gov', cells: !!opt.cells, have: new Map(), gov: [], warn: [], on, anch: new Set(), made: new Set(), lines: opt.lines || null };   // lines: SBGL (2026-11-25), the type's lines (ui/report.js)   // made: SBRF-7, the sections written so far (a link only into one of them)   // on, anch: BOM2 (2026-11-23), the bill of materials links only into the subsections written in this report (BOM_ANCH)
     const P = B.P, p = P.project || {}, secs = [], built = [], dropped = [];
     const dataOf = { loads: B.loads, an: B.src === 'file' ? B.pl : B.an, defl: B.src === 'file' ? null : B.an, sec: B.sec, flex: B.flex, shear: B.shear, fat: B.fat, cn: B.cn, frm: B.frm, spl: B.spl, wd: B.wd, dk: B.dk, rt: B.rating };
     (B.dkOn ? SECTIONS_DK : SECTIONS).forEach(([k, label]) => {
       if (k === 'dk' && !B.dk) X.gov.push({ mod: 'Deck', grp: DK_GRP, check: 'Deck design: not calculated', loc: B.err.dk || 'input error', r: NaN, key: null });   // DK: an input error is REVIEW, not silence
       if (k === 'sum' || k === 'exec' || k === 'sign') return;   // built after the modules (exec, sum) or last (sign)
-      if (k === 'basis' || k === 'bom') { if (on(k)) { let s0; try { s0 = (k === 'basis' ? basis : bom)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
+      if (k === 'basis' || k === 'bom') { if (on(k) && !X.cells) {   /* SPD: not in the Summary's cells model (they write nothing a cell reads) */ let s0; try { s0 = (k === 'basis' ? basis : bom)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
       const want = on(k);
       if (k === 'proj') { if (want) { const s0 = proj(B, X), v3 = snapSub({ snap3d: opt.snap3d }); if (v3) s0.subs.push(v3); secs.push({ id: k, ...s0 }); X.made.add(k); } return; }   // RPX: + the 3D view captured
       if (k === 'defl' && !DEFL_ON()) return;
@@ -1208,9 +1229,9 @@
         : it.type === 'table' ? { ...it, rows: it.rows.map(r => (Array.isArray(r) ? r.map(cell) : { ...r, cells: r.cells.map(cell) })) }
         : it.type === 'kv' ? { ...it, rows: it.rows.map(r => (r[2] && !have.has(r[2]) ? [r[0], r[1], null] : r)) } : it); }); } });   // exec and basis (PR3)
     const girder = B.girder;
-    glNotes(B, X, secs);   // SBGN: "Girder checked: …" under each girder section's heading
-    numberFigs(secs);   // RPX: Figure n.m
-    return { refs: refsOf(secs, P), title: 'Steel Bridge Design', subtitle: `Calculation report: ${gLn(B)}${X.lines && X.lines.auto && X.lines.list.length > 1 ? ' (governing line)' : ''}${p.name ? ', ' + p.name : ''}`, code: `${ED}; MBE 4th Ed. (2026) (load rating). ${X.detail === 'all' ? 'Every station worked.' : 'Governing location of each check worked.'}`,
+    if (!X.cells) { glNotes(B, X, secs);   // SBGN: "Girder checked: …" under each girder section's heading
+      numberFigs(secs); }   // RPX: Figure n.m   // SPD: neither in the Summary's cells model (section notes and figure captions only)
+    return { refs: X.cells ? [] : refsOf(secs, P), title: 'Steel Bridge Design', subtitle: `Calculation report: ${gLn(B)}${X.lines && X.lines.auto && X.lines.list.length > 1 ? ' (governing line)' : ''}${p.name ? ', ' + p.name : ''}`, code: `${ED}; MBE 4th Ed. (2026) (load rating). ${X.detail === 'all' ? 'Every station worked.' : 'Governing location of each check worked.'}`,   // SPD: refs: none in the Summary's cells model
       info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Owner', window.SBDModel.clientName(P)]],
       head: { left: `${p.name || 'Steel Bridge Design'}${p.number ? ' (' + p.number + ')' : ''}\n${gLn(B)}`, right: `Computed by: ${p.designer || '—'}  Date: ${p.date || '—'}\nChecked by: ${p.checker || '—'}`, foot: `Steel Bridge Design, ${ED}` },
       sections: secs, gov: X.gov };
@@ -1261,7 +1282,7 @@
     const top = ov.top, low = ov.low, CD = window.SBDCustomDemands, cu = CD && CD.srcGet ? ['flex', 'shear', 'cn', 'fat', 'rt', 'spl', 'wt'].filter(k => CD.srcGet(P, k) === 'custom') : [];
     const Ua = window.SBDModel.unassigned ? window.SBDModel.unassigned(P) : [];
     const items = [{ type: 'figure', plain: true, svg: banner(verdict, `Every girder: ${n.fail} FAIL, ${n.review} REVIEW, ${n.pass} PASS${n.na ? `, ${n.na} n/a` : ''} (${T.length} girder type${T.length === 1 ? '' : 's'} × ${COLS.length} limit states)${apFail ? ' + analysis applicability FAIL' : ''}`),
-        caption: 'Verdict of the bridge, by the rules of the [[tab:sum|Summary tab]]: FAIL where a demand / capacity ratio exceeds 1.0, a rating factor RF is below 1.0, or the line-girder analysis is not applicable (SA4 FAIL); else REVIEW where a ratio is not a number or a module item has a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit); else PASS. Counts: one per girder type and limit state (the columns of the Summary tab).' },
+        caption: 'Verdict of the bridge, by the rules of the [[tab:sum|Summary tab]]: FAIL where a demand / capacity ratio exceeds 1.0, a rating factor RF is below 1.0, or the line-girder analysis is not applicable (SA4 FAIL); else REVIEW where a ratio is not a number or a module item has a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit, or a live load deflection over the optional criterion of 2.5.2.6.2 where no owner rule mandates a limit); else PASS. Counts: one per girder type and limit state (the columns of the Summary tab).' },
       top ? note(`Governing D/C: ${nf(top.q.r)} (${top.c.head}; ${top.G.deck ? '' : 'girder '}${gl(top.G, top.q)}, ${chk(top.c, top.q)}, ${top.q.loc}) [[per.g${kOf(top.G, top.q)}]].${low ? ` Lowest rating factor: ${f(low.q.rf, 2)} (${low.c.head.replace('Rating, ', '')}; girder ${gl(low.G, low.q)}, ${low.q.loc}) [[per.g${kOf(low.G, low.q)}]].` : ''}`, top.q.r > 1 + 1e-9) : low ? note(`Lowest rating factor: ${f(low.q.rf, 2)} (girder ${gl(low.G, low.q)}, ${low.q.loc}) [[per.g${kOf(low.G, low.q)}]].`, low.q.rf < 1 - 1e-9) : null,
       apFail ? note(`Line-girder analysis not applicable (SA4 FAIL): ${AP.items.filter(q => q.level === 'fail').map(q => `${q.title}, ${q.val}`).join('; ')}: refined analysis required (worked in each girder's report, Summary section, and on the [[tab:an|Analysis tab]]).`, true) : null,
       ov.nan.length ? note(`Not evaluated (ratio not a number; counted as REVIEW): ${ov.nan.map(z => `${z.c.head}, girder ${gl(z.G, z.q)}, ${z.q.loc}: ${chk(z.c, z.q)}, ratio ${nf(z.q.r)}`).join('; ')}.`, true) : null,
@@ -1309,14 +1330,14 @@
     const subs = [sub('tbl', 'Governing ratio of each check group, every girder', [
       note(`Each cell is the governing demand / capacity ratio of that check group on that girder (OK ≤ 1.0), or its rating factor RF (OK ≥ 1.0), from the girder's own calculation report (Report tab, scope "Selected girder", where each value is worked). ◆ marks the controlling girder of each group (the largest ratio, the smallest RF). Demands: this project's analysis of each girder. ${ED}.`),
       top ? note(`Controlling girder: ${top.G.label}, largest ratio ${f(top.q.r, 3)} (${top.q.mod}, ${top.q.check}, ${top.q.loc}).`, top.q.r > 1 + 1e-9) : null,
-      note('The same values, with the overall verdict and a link from each value to the tab that works it: the [[tab:sum|Summary tab]]. There a rating factor RF < 1.0 counts as FAIL, and a check with a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit) as REVIEW.'),   // Summary tab (2026-11-09)
+      note('The same values, with the overall verdict and a link from each value to the tab that works it: the [[tab:sum|Summary tab]]. There a rating factor RF < 1.0 counts as FAIL, and a check with a Warning status (welds, cross-frames, deflection over the owner\'s preferred limit) as REVIEW, as does a live load deflection over the optional criterion of 2.5.2.6.2 where no owner rule mandates a limit.'),   // Summary tab (2026-11-09)
       low ? note(`Lowest rating factor: ${low.G.label}, ${low.q.check.replace(/,.*$/, '')} ${f(low.q.rf, 2)} (${low.q.loc}).`, low.q.rf < 1 - 1e-9) : null,
       tbl(head, rows, { wide: true }),
       errs.length ? note('Not in this summary: ' + errs.map(G => `${G.label}: ${Object.entries(G.err).map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]} ${v}`).join('; ')}`).join(' | '), true) : null])];
     const per = list.map((G, k) => ({ key: 'per.g' + k, ...sub('g' + k, `Girder ${G.label}${top && G === top.G ? ' (controls)' : ''}`, [
       tbl(['Module', 'Check', 'Location', 'Ratio / RF', 'Status'], (G.rows || []).map(q => q.rf != null
         ? [q.mod, q.check, q.loc, { t: `RF ${isFinite(q.rf) ? f(q.rf, 2) : '—'}`, n: true, cls: !isFinite(q.rf) ? '' : q.rf < 1 - 1e-9 ? 'ng' : q.rf < 1.1 ? 'hi' : 'ok' }, isFinite(q.rf) ? (q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : '—']
-        : { cells: [q.mod, q.check, q.loc, R3(q.r), q.status === 'warn' ? 'Warning' : okT(q.r)], cls: q.r > 1 + 1e-9 ? 'gov' : '' }), { wide: true })]) }));
+        : { cells: [q.mod, q.check, q.loc, R3(q.r), q.status === 'warn' ? 'Warning' : q.status === 'review' ? 'REVIEW' : okT(q.r)], cls: q.r > 1 + 1e-9 && q.status !== 'review' ? 'gov' : '' }), { wide: true })]) }));
     // EXA, BOM2 (2026-11-23): the Executive summary first, the bill of materials last (each only when every girder's data is there)
     let EX = null, BM = null; try { EX = allExec(P, list); } catch (e) { EX = { id: 'exec', title: 'Executive summary', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; }
     try { BM = allBom(P, list); } catch (e) { BM = { id: 'bom', title: 'Steel bill of materials', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; }

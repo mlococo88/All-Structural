@@ -326,6 +326,8 @@
   #sbDashCol .sdList a.sd-fail{color:#991B1B;font-weight:700} #sbDashCol .sdList a.sd-review{color:#92400E} #sbDashCol .sdList a.sd-pass{color:#065F46} #sbDashCol .sdList a.sd-na,#sbDashCol .sdList a.sd-notrun{color:#64748b} #sbDashCol .sdOldV{font-style:italic}
   #sbDashCol .sdNote{font-size:8pt;color:#64748b;margin:6px 0}
   #sbDashCol .sdAuto{display:flex;align-items:center;gap:4px;margin-top:5px;color:#475569;cursor:pointer} #sbDashCol .sdAuto input{margin:0}   /* SBAR: the auto-refresh box */
+  #sbDashCol .sdGaRow{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:0 4px 3px 0;font-size:7.5pt;color:#475569} #sbDashCol .sdGa{display:inline-flex;align-items:center;gap:3px;cursor:pointer} #sbDashCol .sdGa input{margin:0;width:11px;height:11px}
+  #sbDashCol .sdChip.sdOffC{border-left-color:#64748B;background:#F1F5F9} #sbDashCol .sdOffC .sdVal{font-weight:700;color:#334155} #sbDashCol .sdUpd{font-size:7.5pt;padding:0 6px} #sbDashCol .sdVerd b.sd-off{color:#fff;background:#64748B}   /* GAU: the per-group Auto-update box, a group not updated */
   @media print{#sbDashCol{display:none!important}}
   /* SBW (2026-11-09): the full screen width (no 1500 px cap) and the splitter between the input and output panels (ui/splitter.js).
      --sbIn: the input panel's share of the width beside the check summary column (default .33; set on #main only after a drag, from the
@@ -422,6 +424,14 @@
   const grades = Object.keys(M.GRADES).map(k => [k, `${k} (F_y ${M.GRADES[k].Fy} ksi)`]);
   /* wsCard(): the uncoated weathering steel input (UWS, 2026-12-02; materials.wsUncoated, owner rule ws.sac): shown when the owner has the
      rule (RIDOT). Automatic: on with a weathering grade; Yes / No: as chosen. Absent in a project saved before: No (results unchanged). */
+  /* hpsNote(): HPSW (2026-12-03, engineer decision): the owner's HPS steel rule (RIDOT BDM 6.2.1, engine/owners.js hps): a warning when a plate
+     is an HPS grade, else a note of the rule when the owner has it; nothing for the other owners */
+  function hpsNote() {
+    const r = OWN.rule((P.ownerRules || {}).owner, 'steel.hps'); if (!r) return '';
+    const h = OWN.hps(P);
+    return h ? `<div class="alert" id="mat-hps"><b>Warning</b> (not a failure): ${esc(h.msg)}</div>`
+      : `<p class="note" id="mat-hps">${esc(OWN.cite(r))}: HPS steel (HPS50W, HPS70W) only with the written approval of the State Bridge Engineer; a warning is shown when a plate is an HPS grade (the checks use the grade as entered).</p>`;
+  }
   function wsCard() {
     const r = OWN.rule((P.ownerRules || {}).owner, 'ws.sac'); if (!r) return '';
     const W = M.wsOf(P), m = M.wsMode(P), v = r.value, fr = x => U.frac(x);
@@ -487,7 +497,7 @@
         <tr><td class="lft">Tabulated (${esc(A.VERSION)})</td><td>${f3(sh.d)}</td><td>${f3(sh.bf)}</td><td>${f3(sh.tf)}</td><td>${f3(sh.tw)}</td><td>${U.fmt(sh.A, 2)}</td><td>${U.fmtInt(sh.Ix)}</td><td>${U.fmt(sh.Sx, 1)}</td><td>${U.fmt(sh.Zx, 1)}</td><td>${U.fmt(sh.W, 1)}</td></tr>
         <tr><td class="lft">Three plates used in the checks (web D = d − 2t<sub>f</sub> = ${U.fmt(pr.pl.D, 4)} in${pr.cut ? `; flanges t<sub>f,eq</sub> = ${U.fmt(pr.t, 4)} in, reduced so that A, I, S, Z do not exceed the tabulated values` : ''})</td><td>${pr.cut ? U.fmt(pr.d3, 4) : f3(sh.d)}</td><td>${f3(sh.bf)}</td><td>${pr.cut ? U.fmt(pr.t, 4) : f3(sh.tf)}</td><td>${f3(sh.tw)}</td><td>${U.fmt(pr.A3, 2)}</td><td>${U.fmtInt(pr.I3)}</td><td>${U.fmt(pr.S3, 1)}</td><td>${U.fmt(pr.Z3, 1)}</td><td>${U.fmt(pr.W3, 1)}</td></tr>
         <tr><td class="lft">Three plates / tabulated</td><td></td><td></td><td></td><td></td><td>${f3(pr.rA)}</td><td>${f3(pr.rI)}</td><td>${f3(pr.rS)}</td><td>${f3(pr.rZ)}</td><td></td></tr></tbody></table></div>
-        <p class="note">The checks take ${esc(sh.name)} as three plates (the fillets are left out${pr.cut ? '; the flanges a little thinner than tabulated so that the plates are not stiffer than the tabulated shape' : ''}); the girder weight is the tabulated ${U.fmt(sh.W, 1)} lb/ft. Worked in <b>Section properties</b>, topic "Rolled shape". One steel grade (Materials tab); no flange-to-web welds; cover plates are not modelled.
+        <p class="note">The checks take ${esc(sh.name)} as three plates (the fillets are left out${pr.cut ? '; the flanges a little thinner than tabulated so that the plates are not stiffer than the tabulated shape' : ''}); the girder weight is the tabulated ${U.fmt(sh.W, 1)} lb/ft. Worked in <b>Section properties</b>, topic "Rolled shape". One steel grade (Materials tab); no flange-to-web welds; cover plates are not modelled. Web thickness t<sub>w</sub> = ${f3(sh.tw)} in ${sh.tw >= 0.25 - 1e-9 ? '≥' : '<b>&lt;</b>'} 0.25 in, the minimum for the web of a rolled beam (AASHTO LRFD 10th Ed. Art. 6.7.3; Flexure tab, GS1).
         Set the flange fatigue category for the rolled section (base metal, Category A, unless a detail governs) on the Fatigue &amp; studs tab.</p>
         <button type="button" id="rl_all"${g.segments.length < 2 ? ' hidden' : ''}>Use ${esc(sh.name)} on every segment of this type</button>
         <div class="fRow"><label for="rl_nmin">W-shape search: nominal depth from / to</label><input type="number" step="1" id="rl_nmin" value="${esc(rlNom.min)}" placeholder="any" style="width:70px"><input type="number" step="1" id="rl_nmax" value="${esc(rlNom.max)}" placeholder="any" style="width:70px"><span class="unit">in</span></div>
@@ -510,21 +520,31 @@
     setTimeout(step, 0);
   }
   /* BEFF (2026-11-25; engineer's choice "Calculated, optional override"): the selected type's b_eff. "Override b_eff" off (default): each
-     line of the type takes its own tributary width (SBDModel.beffOf, AASHTO LRFD 10th Ed. Art. 4.6.2.6.1), worked here per line (steps
-     beff.G<j>, ids beff-G<j> for the links of the output tabs and the Cross-section tab); on: the entered value on every line, as before. */
-  function beffGo(v) {   // 'gi:j': the Girders & plates tab, type gi, scrolled to the worked b_eff of line j
-    const [gi, j] = String(v).split(':').map(Number); if (P.girders[gi] && gi !== ui.g) { ui.g = gi; ui.seg = 0; delAsk = null; markStale(); }
-    ui.itab = 'gird'; saveUi(); drawInputs(); const t = document.getElementById('beff-G' + (j + 1)) || $('beffWork'); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; }
+     line of the type takes its own tributary width (SBDModel.beffOf, AASHTO LRFD 10th Ed. Art. 4.6.2.6.1); on: the entered value on every
+     line, as before. IOUT (2026-12-04, engineer: the worked steps belong on the output tabs): the worked b_eff of each line (steps beff.G<j>,
+     ids beff-G<j> for the links) is on the Section properties output tab (beffOutCard); the Girders & plates tab keeps the inputs and one
+     line of the values, linked to it (beffCard). Display only. */
+  function beffGo(v) {   // 'gi:j': the Section properties tab, type gi, scrolled to the worked b_eff of line j
+    const [gi, j] = String(v).split(':').map(Number); if (P.girders[gi] && gi !== ui.g) { ui.g = gi; ui.seg = 0; delAsk = null; drawInputs(); }
+    ui.otab = 'sec'; saveUi(); calc(); outTop0(); const t = document.getElementById('beff-G' + (j + 1)) || $('beffWork'); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; }
   }
+  // BEFF-2 (engineer's decision 2026-11-30): the lines with no girder type that take type gi's plates (engine/drawings.js plateGirderOf, the
+  // rule of the analysis and the Deflection tab), each with its own b_eff
+  function beffNoType(gi) { const D = window.SBDDrawings, nbL = P.xs ? M.lineTypes(P).length : 0; return D && D.plateGirderOf && M.unassigned && nbL ? M.unassigned(P).filter(j => D.plateGirderOf(P, j, nbL) === gi) : []; }
   function beffCard(gi) {
-    const g = P.girders[gi], ov = M.beffOvOf(P, g), L = M.typeLines(P, gi), Ls = L.length ? L : [M.designLine(P, g)];
-    const li = j => { const st = M.beffStep(P, g, j); return `<li id="beff-G${j + 1}"><div class="lbl">${window.SBDSub ? window.SBDSub.html(st.label) : esc(st.label)}<span class="ref">${esc(st.ref)}</span></div><div>${ST.line(st, true)}</div>${st.note ? `<div class="nt">${esc(st.note)}</div>` : ''}</li>`; };
-    // BEFF-2 (engineer's decision 2026-11-30): the lines with no girder type that take this type's plates (engine/drawings.js plateGirderOf, the
-    // rule of the analysis and the Deflection tab), each with its own b_eff, worked here too (the Deflection tab links to it)
-    const D = window.SBDDrawings, nbL = P.xs ? M.lineTypes(P).length : 0, Bw = D && D.plateGirderOf && M.unassigned && nbL ? M.unassigned(P).filter(j => D.plateGirderOf(P, j, nbL) === gi) : [];
-    return `<div class="fRow"><label for="i_beffOv">Override b<sub>eff</sub></label><input type="checkbox" id="i_beffOv" data-beffov="${gi}"${ov ? ' checked' : ''}><span class="unit">${ov ? 'the value below on every line of the type' : 'off: each line its own tributary width (4.6.2.6.1), worked below'}</span></div>
+    const g = P.girders[gi], ov = M.beffOvOf(P, g), L = M.typeLines(P, gi), Ls = L.length ? L : [M.designLine(P, g)], Bw = beffNoType(gi);
+    const val = j => `<a href="#" data-beffgo="${gi}:${j}" title="The worked b_eff of ${lnName(j)} (Section properties tab, 4.6.2.6.1)">${lnName(j)} ${U.fmt(M.beffOf(P, g, j), 2)} in</a>`;
+    return `<div class="fRow"><label for="i_beffOv">Override b<sub>eff</sub></label><input type="checkbox" id="i_beffOv" data-beffov="${gi}"${ov ? ' checked' : ''}><span class="unit">${ov ? 'the value below on every line of the type' : 'off: each line its own tributary width (4.6.2.6.1)'}</span></div>
       <div class="fRow"><label for="i_girders.${gi}.beff">Effective flange width b<sub>eff</sub> (override)</label><input type="number" step="any" id="i_girders.${gi}.beff" data-path="girders.${gi}.beff" data-kind="num" value="${esc(g.beff)}"${ov ? '' : ' disabled title="Tick Override b_eff to use an entered value"'}><span class="unit">in</span></div>
-      <div id="beffWork"><div class="note"><b>b<sub>eff</sub> on each line of ${esc(tyName(gi))}</b>${ov ? ' (entered value)' : ''}:</div><ul class="steps">${Ls.map(li).join('')}</ul>${Bw.length ? `<div class="note"><b>Line${Bw.length > 1 ? 's' : ''} with no girder type that take${Bw.length > 1 ? '' : 's'} the plates of ${esc(tyName(gi))}</b> (live-load stiffness, Deflection tab): ${Bw.length > 1 ? 'each its' : 'its'} own b<sub>eff</sub>${ov ? ' (here the entered value, Override b<sub>eff</sub>)' : ''} (engineer's decision BEFF-2, 2026-11-30):</div><ul class="steps">${Bw.map(li).join('')}</ul>` : ''}</div>`;
+      <p class="note" id="beffLine">b<sub>eff</sub> on each line of ${esc(tyName(gi))} (${ov ? 'entered value' : 'calculated'}): ${Ls.map(val).join(', ')}${Bw.length ? `; line${Bw.length > 1 ? 's' : ''} with no girder type that take${Bw.length > 1 ? '' : 's'} its plates (Deflection tab), ${Bw.length > 1 ? 'each its' : 'its'} own: ${Bw.map(val).join(', ')}` : ''}. Worked: <a href="#" data-beffgo="${gi}:${Ls[0]}">Section properties tab</a>, card "Effective flange width".</p>`;
+  }
+  /* beffOutCard() (IOUT, 2026-12-04): on the Section properties tab, the worked b_eff of every line of the selected type and of the lines with
+     no type that take its plates (BEFF-2): the steps and ids the Girders & plates tab showed before */
+  function beffOutCard() {
+    const gi = Math.min(ui.g, P.girders.length - 1), g = P.girders[gi], ov = M.beffOvOf(P, g), L = M.typeLines(P, gi), Ls = L.length ? L : [M.designLine(P, g)], Bw = beffNoType(gi);
+    const li = j => { const st = M.beffStep(P, g, j); return `<li id="beff-G${j + 1}"><div class="lbl">${window.SBDSub ? window.SBDSub.html(st.label) : esc(st.label)}<span class="ref">${esc(st.ref)}</span></div><div>${ST.line(st, true)}</div>${st.note ? `<div class="nt">${esc(st.note)}</div>` : ''}</li>`; };
+    return card('Effective flange width b<sub>eff</sub>', `<div id="beffWork"><div class="note"><b>b<sub>eff</sub> on each line of ${esc(tyName(gi))}</b>${ov ? ' (entered value)' : ''}:</div><ul class="steps">${Ls.map(li).join('')}</ul>${Bw.length ? `<div class="note"><b>Line${Bw.length > 1 ? 's' : ''} with no girder type that take${Bw.length > 1 ? '' : 's'} the plates of ${esc(tyName(gi))}</b> (live-load stiffness, Deflection tab): ${Bw.length > 1 ? 'each its' : 'its'} own b<sub>eff</sub>${ov ? ' (here the entered value, Override b<sub>eff</sub>)' : ''} (engineer's decision BEFF-2, 2026-11-30):</div><ul class="steps">${Bw.map(li).join('')}</ul>` : ''}</div>
+      <p class="note">Override b<sub>eff</sub> and its entered value: <a href="#" data-goto="gird">Girders &amp; plates tab</a>. The properties above use the b<sub>eff</sub> of the line chosen above the tab.</p>`);
   }
   function typesCard() {
     const nb = P.xs ? M.lineTypes(P).length : 0, gi0 = Math.min(ui.g, P.girders.length - 1), g = P.girders[gi0], L = M.typeLines(P, gi0);
@@ -545,7 +565,7 @@
   function lineTypeCard() {
     const LT = M.lineTypes(P); if (!LT.length) return '';
     return card('Girder type of each line', `${unassignedNote()}<div class="tscroll"><table class="tbl"><thead><tr><th>Line</th><th class="lft">Girder type</th><th>Tributary width (in)</th></tr></thead><tbody>
-      ${LT.map((t, j) => `<tr><td>${lnName(j)}${M.isExtLine(P, j) ? ' (exterior)' : ''}</td><td class="lft"><select data-ltype="${j}" aria-label="girder type of line ${lnName(j)}">${t.length === 1 ? '' : `<option value="" selected>${t.length ? esc(t.map(tyName).join(' + ')) + ' (conflict)' : '— none —'}</option>`}${P.girders.map((q, gi) => `<option value="${gi}"${t.length === 1 && t[0] === gi ? ' selected' : ''}>${esc(tyName(gi))}</option>`).join('')}</select></td><td>${t.length === 1 ? `<a href="#" data-beffgo="${t[0]}:${j}" title="The worked b_eff of ${lnName(j)} (Girders &amp; plates tab)">${U.fmt(M.tribBeff(P.xs, j), 1)}</a>${M.beffOvOf(P, P.girders[t[0]]) ? ` <span class="note">(type uses ${U.fmt(+P.girders[t[0]].beff, 1)}, override)</span>` : ''}` : U.fmt(M.tribBeff(P.xs, j), 1)}</td></tr>`).join('')}
+      ${LT.map((t, j) => `<tr><td>${lnName(j)}${M.isExtLine(P, j) ? ' (exterior)' : ''}</td><td class="lft"><select data-ltype="${j}" aria-label="girder type of line ${lnName(j)}">${t.length === 1 ? '' : `<option value="" selected>${t.length ? esc(t.map(tyName).join(' + ')) + ' (conflict)' : '— none —'}</option>`}${P.girders.map((q, gi) => `<option value="${gi}"${t.length === 1 && t[0] === gi ? ' selected' : ''}>${esc(tyName(gi))}</option>`).join('')}</select></td><td>${t.length === 1 ? `<a href="#" data-beffgo="${t[0]}:${j}" title="The worked b_eff of ${lnName(j)} (Section properties tab)">${U.fmt(M.tribBeff(P.xs, j), 1)}</a>${M.beffOvOf(P, P.girders[t[0]]) ? ` <span class="note">(type uses ${U.fmt(+P.girders[t[0]].beff, 1)}, override)</span>` : ''}` : U.fmt(M.tribBeff(P.xs, j), 1)}</td></tr>`).join('')}
       </tbody></table></div><p class="note">The plates of each type: <a href="#" data-itgo="gird">Girders &amp; plates tab</a>. A line moves to the type chosen here.</p>`);
   }
   /* SB-2: the Loads tab's per-girder cards (dead loads, construction live load, distribution factors: ui/analysis.js inputs) are those of the
@@ -596,11 +616,12 @@
       xsec: xsp.girders + lineTypeCard()   // SB-2: the girder type of each line
         + card('Deck', `${sel('deck.composite', 'Composite', [['true', 'Yes'], ['false', 'No (noncomposite)']])}${num('deck.ts', 'Structural slab t<sub>s</sub>', 'in')}${num('deck.tdeck', 'Total deck thickness', 'in')}${num('deck.haunch', 'Haunch', 'in')}
           ${window.SBDDeckUI ? window.SBDDeckUI.reinf(P) : ''}
-          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (default)'], ['true', 'Include (App. D6.1)']])}
+          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (conservative)'], ['true', 'Include (App. D6.1)']])}
+          <p class="note">Deck rebar in positive M<sub>p</sub>: Include counts the longitudinal deck bars within b<sub>eff</sub> (P<sub>rt</sub> = F<sub>yr</sub>A<sub>rt</sub>, P<sub>rb</sub> = F<sub>yr</sub>A<sub>rb</sub>) in the positive-flexure plastic moment, as App. D6.1 allows; Exclude (the default) leaves them out, which is conservative. Negative flexure always counts them. Worked: <a href="#" data-gotab="flex">Flexure tab</a>, the positive M<sub>p</sub> steps (step "Deck reinforcement in positive flexure" when excluded).</p></p>
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
-      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}`)
+      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}${hpsNote()}`)
         + card('Deck concrete and reinforcement', `${num('materials.concrete.fc', 'f′<sub>c</sub>', 'ksi')}${num('materials.concrete.wc', 'w<sub>c</sub>', 'kcf')}${xsp.wcE}${num('materials.concrete.K1', 'K<sub>1</sub>', '')}
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
           <p class="note">Slab thickness, haunch and the deck's bars: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
@@ -656,7 +677,7 @@
   function gotoErr(e) {
     if (!e) return;
     if (SET() && SET().goErr(e)) return;   // SET: a moved input: the Settings window at its row
-    if (e.host) { ui.otab = e.host; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; setTimeout(() => ICU().focus(e, icO()), 0); return; }
+    if (e.host) { ui.otab = e.host; saveUi(); drawOut(); outTop0(); setTimeout(() => ICU().focus(e, icO()), 0); return; }
     const m = e.path.match(/^girders\.(\d+)(?:\.segments\.(\d+))?/), gi = m ? +m[1] : null;
     if (gi != null && P.girders[gi] && gi !== ui.g) { ui.g = gi; ui.seg = m[2] != null ? Math.min(+m[2], P.girders[gi].segments.length - 1) : 0; stale = true; }
     ui.itab = tabOf(e.path); saveUi(); drawInputs(); drawOut();
@@ -695,6 +716,8 @@
     const og = e.target.closest('[data-gotab]'); if (og) { e.preventDefault(); const b = document.querySelector(`#tabBar [data-otab="${og.dataset.gotab}"]`); if (b) b.click(); return; }   // AIN: a link to an output tab
     const lr = e.target.closest('[data-lovreset]'); if (lr) { const gi = Math.min(ui.g, P.girders.length - 1), j = +lr.dataset.lovreset; if (confirm(`Reset line ${lnName(j)} to the girder type ${tyName(gi)}? Every value entered for this line only is removed.`)) { M.lineOvReset(P, gi, j); changed(true); } return; }   // SBLO
     const bg = e.target.closest('[data-beffgo]'); if (bg) { e.preventDefault(); beffGo(bg.dataset.beffgo); return; }   // BEFF: the worked b_eff of a line
+    const os = e.target.closest('[data-ogstep]'); if (os) { e.preventDefault(); ui.otab = 'loads'; saveUi(); calc(); outTop0();   // IOUT (2026-12-04): an owner geometry warning's worked step, on the Loads & LLDF tab (ui/loads.js geoOut)
+      const t = document.getElementById('st-' + os.dataset.ogstep) || $('ld-og'); if (t) { const d = t.closest('details'); if (d) d.open = true; t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } return; }
     const ig = e.target.closest('[data-itgo]'); if (ig) { e.preventDefault(); ui.itab = ig.dataset.itgo; saveUi(); drawInputs(); $('inputPanel').scrollTop = 0; return; }   // TABR: a link to another input tab
     if (UL.onClick(e, P)) { changed(true); const od = UL.takeOwnerDefaults(); if (od) showOwnDef(od); return; }
     if (window.SBDShearUI.onClick(e, P, ui)) { changed(true); return; }
@@ -924,6 +947,7 @@
   function autoRun() {
     const t = ui.otab || 'sec', delay = autoNow ? 0 : AUTO_MS; autoNow = false; clearTimeout(autoT); autoPend = false; autoMsg(t, '');
     if (IC().blocked(P)) { $('autoBar').hidden = true; return; }   // SBINV: nothing runs while an input error exists; the change that fixes it runs the tab
+    if (gaTab(t)) return;   // GAU: Auto-update off for this tab's check group: not run by itself
     if (autoBusy || !autoStale(t, autoBtn(t)) || autoLast[t] === autoKey(t)) return;
     if (delay) autoMsg(t, 'Inputs changed — updating…');
     autoPend = true;
@@ -932,11 +956,43 @@
       autoMsg(t, 'Calculating…'); autoBusy = true;
       requestAnimationFrame(() => setTimeout(() => { try { b.click(); } finally { autoBusy = false; } if ((ui.otab || 'sec') === t) autoWatch(t); }, 0)); }, delay);
   }
+  /* GAU (2026-12-04, engineer's request; ui/summary.js GAU): an output tab whose check group has its Auto-update box off (left check
+     summary, Summary tab) is not run by itself after an input change: its own out-of-date banner (the results withheld, as before) reads
+     OUT OF DATE with the group named, and its button reads "Update now" (the same button: the tab's own calculation; it also updates the
+     group's Summary values for this project state, SBDSummaryUI.update). With the box on, nothing changes. The Cross-frames tab works its
+     results whenever it is drawn (always current); the Analysis, Section properties, Loads, Drawings, Report and Nomenclature tabs are not
+     check groups and run as before. */
+  const GA_TAB = { flex: 'flex', rt: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', spl: 'spl', wt: 'wd', defl: 'an' };
+  const SUI = () => window.SBDSummaryUI;
+  function gaTab(t) {
+    const k = GA_TAB[t]; if (!k || !SUI() || !SUI().gaOk || SUI().gaOk(k, P)) return false;
+    const b = autoBtn(t); if (!autoStale(t, b)) return true;
+    const st = b.closest('.alert.stale'), m = window.SBDSummary.MODS.find(q => q.k === k);
+    if (!st.querySelector('.gaOffNote')) { st.insertAdjacentHTML('afterbegin', `<b class="gaOffNote">OUT OF DATE: Auto-update is off for ${esc(SUI().gaName(m, P))} (check summary), so ${t === 'rt' || t === 'flex' ? 'these results were' : 'this tab was'} not recomputed after the last input change.&nbsp;</b>`); b.textContent = 'Update now'; }
+    return true;
+  }
+  $('out').addEventListener('click', e => { const t = ui.otab || 'sec', k = GA_TAB[t], b = k && autoBtn(t);
+    if (b && e.target === b && SUI() && SUI().gaOk && !SUI().gaOk(k, P)) SUI().update(P, k); }, true);   // GAU: Update now on the tab (before the tab's own handler runs it)
+  if (SUI() && SUI().onGa) SUI().onGa(() => { autoNow = true; autoRun(); });   // GAU: a box turned on, or Update now from a card: the open tab follows
   // a tab that calculates in steps (the Analysis tab, the Drawings) shows its own progress; the status clears when the tab is no longer out of date
   function autoWatch(t) { const b = autoBtn(t); if (autoStale(t, b) || /Calculating/.test(($('out').querySelector('.alert:not(.stale)') || {}).textContent || '') || (b && b.disabled)) { setTimeout(() => (ui.otab || 'sec') === t && autoWatch(t), 250); return; } autoMsg(t, ''); }
-  function drawOut() { drawOut0(); autoRun(); if (window.SBDDashUI) window.SBDDashUI.refresh(); if (window.SBDHandoffUI) window.SBDHandoffUI.staleRefresh(); }   // SHO: the hand-off stale banner follows the project   // DASH: the left check summary follows the project
+  /* KEEPV (2026-12-04, engineer's request): a redraw of the same output tab (an input change, then its results recalculated) keeps the
+     output pane's scroll position. While out of date a tab is drawn short (its Calculate banner), which clamped the scroll to the top;
+     the position is now put back each time the tab's content changes size, until the user scrolls, clicks or types in the output pane
+     (or the page, where the two panels are stacked), the pane scrolls elsewhere while its content is tall enough to hold the kept
+     position (a link, a script), or another tab is chosen. Session only, display only. */
+  const KV = { t: null, on: false, top: 0 };
+  const kvEl = () => (getComputedStyle($('outputPanel')).overflowY === 'visible' ? document.scrollingElement : $('outputPanel'));
+  function kvApply() { if (!KV.on || (ui.otab || 'sec') !== KV.t) return; const se = kvEl(); if (se.scrollTop !== KV.top) se.scrollTop = KV.top; }
+  function kvKeep() { const t = ui.otab || 'sec'; if (t !== KV.t) { KV.t = t; KV.on = false; return; } if (!KV.on) { KV.on = true; KV.top = kvEl().scrollTop; } }
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(k => document.addEventListener(k, e => { if (KV.on && (kvEl() !== $('outputPanel') || $('outputPanel').contains(e.target))) KV.on = false; }, { capture: true, passive: true }));
+  const kvScroll = () => { if (!KV.on) return; const se = kvEl(), st = se.scrollTop; if (Math.abs(st - KV.top) > 1 && !(st < KV.top && st >= se.scrollHeight - se.clientHeight - 1)) KV.on = false; };   // not a clamp (the content too short): moved by the user or a script
+  $('outputPanel').addEventListener('scroll', kvScroll, { passive: true }); window.addEventListener('scroll', kvScroll, { passive: true });
+  new ResizeObserver(kvApply).observe($('out'));
+  const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
+  function drawOut() { kvKeep(); drawOut0(); autoRun(); kvApply(); if (window.SBDDashUI) window.SBDDashUI.refresh(); if (window.SBDHandoffUI) window.SBDHandoffUI.staleRefresh(); }   // SHO: the hand-off stale banner follows the project   // DASH: the left check summary follows the project
   /* gotoOut(tab, gi): an output tab with girder gi selected (as the Girder select of the Girders & plates tab); the Summary tab's links and the left check summary */
-  function gotoOut(t, gi, ln) { if (Number.isInteger(ln) && ln !== lnSel()) { ui.ln = ln; stale = true; if (gi == null || gi === ui.g) drawInputs(); } if (gi != null && gi !== ui.g && P.girders[gi]) { ui.g = gi; ui.seg = 0; stale = true; drawInputs(); } ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; }
+  function gotoOut(t, gi, ln) { if (Number.isInteger(ln) && ln !== lnSel()) { ui.ln = ln; stale = true; if (gi == null || gi === ui.g) drawInputs(); } if (gi != null && gi !== ui.g && P.girders[gi]) { ui.g = gi; ui.seg = 0; stale = true; drawInputs(); } ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); }
   $('bRerun').addEventListener('click', () => { const t = ui.otab || 'sec', b = autoBtn(t); if (!b) return; autoMsg(t, 'Calculating…'); requestAnimationFrame(() => setTimeout(() => { b.click(); autoWatch(t); }, 0)); });
   // a tab's own redraw (a choice on the tab: demand source, girder, options) runs it at once; skipped while a run is pending or running
   new MutationObserver(() => { if (autoBusy || autoPend) return; autoNow = true; autoRun(); }).observe($('out'), { childList: true });
@@ -1003,19 +1059,19 @@
     if (ui.otab === 'rt') { window.SBDRatingUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Rating tab (ui/rating.js)
     if (ui.otab === 'wt') { window.SBDWeldsUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Welds tab (ui/welds.js)
     if (ui.otab === 'dk') { window.SBDDeckUI.render($('out'), { P, changed: r => changed(r) }); return; }   // Deck tab (ui/deck.js; DK, 2026-11-23): the bridge's deck, not one girder's
-    if (ui.otab === 'rpt') { ui.rpt = ui.rpt || {}; window.SBDReportUI.render($('out'), { P: loadsView(), base: P, g: ui.g, opts: ui.rpt, save: saveUi, goto: t => { if (/^set:/.test(t)) { if (window.SBDSettings) window.SBDSettings.open(t.slice(4)); return; }   /* SKOFF (2026-12-01): [[tab:set:<path>|…]] opens the Settings window at that input */ const q = /^([a-z0-9]+)@(\d+)$/.exec(t); if (q) { gotoOut(q[1], ui.g, +q[2]); return; } ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; } }); return; }   // Report tab (ui/report.js; its choices kept in ui.rpt); '<tab>@<j>' (SBGN, 2026-11-28): that tab with line j chosen above it (the report's "Girder checked" links)
+    if (ui.otab === 'rpt') { ui.rpt = ui.rpt || {}; window.SBDReportUI.render($('out'), { P: loadsView(), base: P, g: ui.g, opts: ui.rpt, save: saveUi, goto: t => { if (/^set:/.test(t)) { if (window.SBDSettings) window.SBDSettings.open(t.slice(4)); return; }   /* SKOFF (2026-12-01): [[tab:set:<path>|…]] opens the Settings window at that input */ const q = /^([a-z0-9]+)@(\d+)$/.exec(t); if (q) { gotoOut(q[1], ui.g, +q[2]); return; } ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); } }); return; }   // Report tab (ui/report.js; its choices kept in ui.rpt); '<tab>@<j>' (SBGN, 2026-11-28): that tab with line j chosen above it (the report's "Girder checked" links)
     if (ui.otab === 'dwg') { window.SBDDrawingsUI.render($('out'), { P, g: ui.g, ui, saveUi, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); } }); return; }   // Drawings tab (ui/drawings.js)
     /* Summary tab (ui/summary.js, 2026-11-09; display only): runs the modules out of date itself (now: selected now, else after 600 ms of quiet);
        goto(tab, gi): a cell's link opens that output tab with that girder selected (as the Girder select of the Girders & plates tab) */
     if (ui.otab === 'sum') { window.SBDSummaryUI.render($('out'), { P, ui, now: autoNow, open: () => ui.otab === 'sum',
       goto: gotoOut, inTab: t => { ui.itab = t; saveUi(); drawInputs(); $('inputPanel').scrollTop = 0; },   // GFXS: the graphics' links to the input tabs
-      report: () => { ui.rpt = ui.rpt || {}; ui.rpt.scope = 'all'; ui.otab = 'rpt'; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; } }); return; }
+      report: () => { ui.rpt = ui.rpt || {}; ui.rpt.scope = 'all'; ui.otab = 'rpt'; saveUi(); drawOut(); outTop0(); } }); return; }
     if (ui.otab === '3d') { window.SBD3DUI.render($('out'), { P, ui, saveUi }); return; }   // 3D view tab (ui/view3d.js)
-    if (ui.otab === 'nm') { window.SBDNomenUI.render($('out'), { P: loadsView(), g: ui.g, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; } }); return; }   // Nomenclature tab (ui/nomen.js; NOM, 2026-11-23)
+    if (ui.otab === 'nm') { window.SBDNomenUI.render($('out'), { P: loadsView(), g: ui.g, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); } }); return; }   // Nomenclature tab (ui/nomen.js; NOM, 2026-11-23)
     const g = P.girders[ui.g] || P.girders[0], s = g && g.segments[ui.seg];
     let h = `<div class="alert stale"${stale ? '' : ' hidden'}><span>Results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="bCalc">Calculate</button></div>`;
     if (L.note) h += `<div class="alert">${esc(L.note)}</div>`;
-    if (ui.otab === 'loads') { $('out').innerHTML = h + UL.output(R && !stale && !R.errors ? R.loads : null, ui, R && !stale && R.errors); if (UL.after) UL.after($('out'), P, R && !stale && !R.errors ? R.loads : null, ui); return; }
+    if (ui.otab === 'loads') { $('out').innerHTML = h + UL.output(R && !stale && !R.errors ? R.loads : null, ui, R && !stale && R.errors, P); if (UL.after) UL.after($('out'), P, R && !stale && !R.errors ? R.loads : null, ui); return; }
     h += `<div class="fRow"><label>Location</label><span>${esc(g ? g.label || g.id : '')}, segment ${ui.seg + 1}${s ? ` (x = ${U.fmt(s.x0, 2)} to ${U.fmt(s.x1, 2)} ft)` : ''}${s && rlName(s) ? `: rolled shape <b>${esc(rlName(s))}</b>, as three plates (<a class="wk" href="#st-rolled.D">see work</a>)` : ''}</span></div>
       <div class="fRow"><label for="o_region">Flexure region</label><select id="o_region"><option value="pos"${ui.region === 'pos' ? ' selected' : ''}>Positive (top flange in compression)</option><option value="neg"${ui.region === 'neg' ? ' selected' : ''}>Negative (bottom flange in compression)</option></select></div>`;
     if (R && R.errors) h += `<div class="alert err"><b>Input errors.</b><ul>${R.errors.map(e => `<li>${esc(e.msg)}</li>`).join('')}</ul></div>`;
@@ -1026,13 +1082,14 @@
       h += card('Section properties', `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th>A (in²)</th><th>ȳ from bottom (in)</th><th>I (in⁴)</th><th>S top of steel (in³)</th><th>S bottom (in³)</th><th></th></tr></thead><tbody>
         ${row('Steel', c.s, 'sec.s')}${row('Long-term 3n', c.c3, 'sec.c3')}${row('Short-term n', c.cn, 'sec.cn')}${c.comp ? row('Steel + rebar', c.cr, 'sec.cr') : ''}</tbody></table></div>
         ${c.comp ? '' : '<p class="note">Noncomposite girder: the steel section alone, no deck and no deck reinforcement in any property or in M<sub>p</sub> (6.10.1.1.1a), as on the Flexure tab.</p>'}
-        <div class="kv">${kv('n', U.fmt(R.nr.n, 3), 'n.n')}${c.comp ? `<div><span>b<sub>eff</sub> (${lnName(R.bj)})</span><span>${U.fmt(R.beff, 2)} in <a class="wk" href="#" data-beffgo="${ui.g}:${R.bj}" title="Worked on the Girders &amp; plates tab (4.6.2.6.1)">§ b<sub>eff</sub></a></span></div>` : ''}${kv('d (steel)', U.fmt(c.s.d, 3) + ' in', 'sec.s.d')}${kv(`M<sub>p</sub> (${c.region === 'pos' ? 'positive' : 'negative'})`, U.fmt(c.Mp, 1) + ' kip-ft', `pl.${c.region}.Mp`)}
+        <div class="kv">${kv('n', U.fmt(R.nr.n, 3), 'n.n')}${c.comp ? `<div><span>b<sub>eff</sub> (${lnName(R.bj)})</span><span>${U.fmt(R.beff, 2)} in <a class="wk" href="#" data-beffgo="${ui.g}:${R.bj}" title="Worked below, card Effective flange width (4.6.2.6.1)">§ b<sub>eff</sub></a></span></div>` : ''}${kv('d (steel)', U.fmt(c.s.d, 3) + ' in', 'sec.s.d')}${kv(`M<sub>p</sub> (${c.region === 'pos' ? 'positive' : 'negative'})`, U.fmt(c.Mp, 1) + ' kip-ft', `pl.${c.region}.Mp`)}
         ${kv('PNA y<sub>p</sub> from bottom', U.fmt(c.yp, 3) + ' in', `pl.${c.region}.yp`)}${kv('D6.1 case', esc(c.pl.cs), '')}${kv('D<sub>cp</sub>', U.fmt(c.Dcp, 3) + ' in', `pl.${c.region}.Dcp`)}
         ${c.region === 'pos' && c.Dp != null ? kv('D<sub>t</sub> / D<sub>p</sub>', `${U.fmt(c.Dt, 3)} / ${U.fmt(c.Dp, 3)} in`, 'pl.pos.Dp') : ''}${c.region === 'neg' && c.comp ? kv('D<sub>c</sub> (steel + rebar)', U.fmt(c.Dc, 3) + ' in', 'dc.steelrebar.bot.Dc') : ''}
         ${kv('D<sub>c</sub> steel, top / bottom in comp.', `${U.fmt(c.DcSteel.top, 3)} / ${U.fmt(c.DcSteel.bot, 3)} in`, 'dc.steel.top.Dc')}${kv('R<sub>h</sub>', U.fmt(c.Rh, 3), !c.comp ? 'rh.s.Rh' : c.region === 'pos' ? 'rh.cn.Rh' : 'rh.cr.Rh')}</div>
         ${c.pl.below ? '<div class="alert err">The plastic neutral axis falls below the web: outside Table D6.1-1 and D6.3.2 (see the work).</div>' : ''}
         ${R.lf.h0 ? `<div class="alert">Haunch taken as 0 in the composite properties (${esc(R.lf.cite.h)}; owner rule): see the Loads &amp; LLDF tab. Its weight stays in DC1.</div>` : ''}${R.nr.wc !== P.materials.concrete.wc ? `<div class="alert">E<sub>c</sub> from w<sub>c</sub> = ${U.fmt(R.nr.wc, 3)} kcf (w<sub>c</sub> for E<sub>c</sub>, Materials input tab).</div>` : ''}
         ${R.warnings.length ? `<div class="alert">${R.warnings.map(w => esc(w.msg)).join('<br>')}</div>` : ''}${R.W ? `<div class="alert" id="sec-ws">Uncoated weathering steel (${esc(OWN.cite(R.W.rule))}): these properties are of the design plates, less the sacrificial thickness: web ${U.fmt(R.s.tw, 4)} − ${U.fmt(R.W.w, 4)} = ${U.fmt(R.s.tw - R.W.w, 4)} in ${wk('ws.tw', '§')}, top flange ${U.fmt(R.s.topT, 4)} − ${U.fmt(R.W.t, 4)} = ${U.fmt(R.s.topT - R.W.t, 4)} in ${wk('ws.topT', '§')}, bottom flange ${U.fmt(R.s.botT, 4)} − ${U.fmt(R.W.b, 4)} = ${U.fmt(R.s.botT - R.W.b, 4)} in ${wk('ws.botT', '§')}. Every strength, service, fatigue and constructibility check and every deflection uses them; the girder self-weight, the stiffness for moments, shears and reactions, drawings and quantities use the plates as ordered. Setting: Materials tab.</div>` : ''}`);
+      h += beffOutCard();   // IOUT (2026-12-04): the worked b_eff of each line, moved here from the Girders & plates input tab
       h += card('Worked steps', `<p class="note">Each value above links here (§). AASHTO LRFD 10th Ed. (2024). y is measured up from the bottom of the steel.</p>${stepsHtml(R.nr.steps.concat(window.SBDRolled ? window.SBDRolled.steps(R.s) : [], R.wsSt || [], c.steps))}`);   // ROLL: a rolled segment's shape, tabulated values and three plates first
     }
     $('out').innerHTML = h;

@@ -4,8 +4,8 @@
 //      of every saved design (the 19 harness B designs, each girder line of each) are byte-identical to PR 2b's (PSBDesign.one) and so is
 //      computeAll (independent exact comparison).
 //   2. A new project: Interior and Exterior per span; each cell = the old app's 'pl' design of that girder × span (PSBDesign.one).
-//   3. Overrides (effBase / diffOvr / setOvr / resetKey), the same shape per span (PS-8), assignments (setLines, addType, deleteType, fill),
-//      the girder count (renumber, SB-14) and span count (syncSpans) changes, the input checks (two types on a line, SB-15; shapes; a type's
+//   3. Overrides (effBase / diffOvr / setOvr / resetKey), each type its own shape (PSMIX 2026-12-03; before PS-8: one per span), assignments (setLines, addType, deleteType, fill),
+//      the girder count (renumber, SB-14) and span count (syncSpans) changes, the input checks (two types on a line, SB-15; mixed shapes a warning; a type's
 //      own field errors), malformed stored types kept (typesBad).
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -74,7 +74,7 @@ test('new project: Interior S1 on G2–G4, Exterior S1 on G1, G5; the shown cell
   assert.deepEqual(J(B.newTypes(Q)), [{ id: 'T1', label: 'Exterior S1', span: 1, lines: [1, 2], ovr: {} }, { id: 'T2', label: 'Exterior S2', span: 2, lines: [1, 2], ovr: {} }]);
 });
 
-test('overrides: a type\'s own inputs = base ⊕ ovr; setOvr keeps only differences; a shape entered for one type goes to every type of its span (PS-8); reset', () => {
+test('overrides: a type\'s own inputs = base ⊕ ovr; setOvr keeps only differences; a shape entered for one type is its own (PSMIX; before PS-8: every type of its span); reset', () => {
   const P = M.newProject();
   const V = B.effBase(P, 1); V.mat.fc = 9; V.rows = [{ n: 12, y: 2, dbnd: 0, nd: 0 }]; V.harp.n = 8;
   B.setOvr(P, 1, V);
@@ -84,12 +84,14 @@ test('overrides: a type\'s own inputs = base ⊕ ovr; setOvr keeps only differen
   assert.equal(D.cellInputs(P, 0, 2).mat.fc, P.base.mat.fc, 'the other type unchanged');
   // a value set back to the base's: no longer an override
   const V2 = B.effBase(P, 1); V2.mat.fc = P.base.mat.fc; B.setOvr(P, 1, V2); assert.equal('mat.fc' in P.types[1].ovr, false);
-  // shape: PS-8
+  // shape: PSMIX (2026-12-03): the type's own; a span of mixed shapes is a warning (4.6.2.2.1), not an input error (before: PS-8)
   const V3 = B.effBase(P, 1); V3.girder = 'PCI BT-63'; B.setOvr(P, 1, V3);
-  assert.equal(P.types[0].ovr.girder, 'PCI BT-63'); assert.deepEqual(J(errs(P)), []);
-  P.types[0].ovr.girder = 'PCI BT-72';
-  assert.ok(errs(P).some(x => /different girder shapes/.test(x.msg) && x.path === 'types.1.ovr.girder'));
-  B.resetKey(P, 0, 'girder'); assert.equal('girder' in P.types[1].ovr, false, 'reset a shape key: every type of the span');
+  assert.equal(P.types[1].ovr.girder, 'PCI BT-63'); assert.equal('girder' in P.types[0].ovr, false, 'the other type of the span keeps its shape');
+  assert.deepEqual(J(errs(P)), []);
+  assert.ok(B.checks(P).warnings.some(x => /different girder sections/.test(x.msg) && /4\.6\.2\.2\.1/.test(x.msg) && x.path === 'types.1.ovr.girder'));
+  assert.equal(D.cellInputs(P, 1, 1).girder, 'PCI BT-63'); assert.equal(D.cellInputs(P, 0, 2).girder, P.base.girder, 'each line its own type\'s section');
+  P.types[0].ovr.girder = 'PCI BT-63'; assert.ok(!B.checks(P).warnings.some(x => /different girder sections/.test(x.msg)), 'the same shape: no warning');
+  B.resetKey(P, 1, 'girder'); assert.equal('girder' in P.types[1].ovr, false); assert.equal(P.types[0].ovr.girder, 'PCI BT-63', 'reset a shape key: this type only');
   B.resetKey(P, 1, 'rows'); assert.equal('rows' in P.types[1].ovr, false);
   assert.equal(B.ovrKeyOf('base.rows.0.n'), 'rows'); assert.equal(B.ovrKeyOf('base.loads.diaph.1.a'), 'loads.diaph'); assert.equal(B.ovrKeyOf('base.mat.fc'), 'mat.fc');
 });

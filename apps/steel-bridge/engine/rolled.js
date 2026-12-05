@@ -2,7 +2,7 @@
    Classic script, no DOM. Needs window.SharedAiscW (shared/aisc-w.js, the AISC Shapes Database v16.0 W table) and, for the worked
    steps, window.SharedSteps (shared/steps.js). Created 2026-11-23 (engineer request: a rolled-beam girder picked from a list).
 
-   How a rolled shape is modelled (Decision, pending engineer review; fixlog/steel-bridge.md "ROLL"):
+   How a rolled shape is modelled (fixlog/steel-bridge.md "ROLL"; accepted by the engineer 2026-12-03, ROLLTW):
    A plate segment may carry the OPTIONAL field  segments[i].shape  (the designation, e.g. "W36X135"). Picking a shape writes its
    EQUIVALENT THREE PLATES into the segment's existing plate fields:
        top and bottom flange  b_f × t_f          (topB = botB = b_f, topT = botT = t_f)
@@ -11,7 +11,7 @@
    camber, drawings, the MIDAS .lga export, the hand-offs) reads the same plate fields as before and runs unchanged. The web-to-flange
    fillets of the rolled shape are not in the three plates: the area and the moment of inertia of the three plates are the tabulated
    A and I_x less the fillets (for the 289 shapes: A between −2.7 % and +0.5 %, I_x between −4.1 % and +0.7 % of the tabulated values;
-   above 0 only where the tabulated dimensions are rounded up). ROLL-CAP (2026-11-24, pending engineer review): for the 23 shapes whose
+   above 0 only where the tabulated dimensions are rounded up). ROLL-CAP (2026-11-24, accepted 2026-12-03): for the 23 shapes whose
    three plates would exceed the tabulated A, I_x, S_x or Z_x, both flanges are taken minimally thinner (tfEq below) so that none of the
    four exceeds the tabulated value; steps() shows the tabulated and three-plate values and their ratios for the shape picked.
    What differs for a rolled segment (each read through this file):
@@ -35,7 +35,7 @@
   /* plates0(sh): the three plates of ROLL as first released (PR #1680, 2026-11-23): D = d − 2 t_f (rounded to 0.0001 in, clear of the
      binary noise of the subtraction), t_w, b_f × t_f both flanges. Kept to recognise and migrate a segment saved with them (migrate). */
   function plates0(sh) { return { D: r4(sh.d - 2 * sh.tf), tw: sh.tw, topB: sh.bf, topT: sh.tf, botB: sh.bf, botT: sh.tf }; }
-  /* ROLL-CAP (2026-11-24; Decision, pending engineer review): the three plates are never stiffer than the tabulated shape.
+  /* ROLL-CAP (2026-11-24; accepted by the engineer 2026-12-03): the three plates are never stiffer than the tabulated shape.
      geo(sh, D, t): the three plates with web D × t_w and flanges b_f × t: { A3, I3, S3 (= 2 I3 / d3), Z3, d3 (= D + 2t) }.
      tfEq(sh): the flange thickness of the equivalent plates: the tabulated t_f when the three plates with it have A, I_x, S_x and Z_x
      all at most the tabulated values (266 of the 289 shapes); otherwise the largest t (to 0.0001 in, rounded down) for which all four
@@ -131,6 +131,15 @@
     return [{ path: 'materials.steel.web', msg: `A rolled shape is one grade of steel: set the top flange, bottom flange and web to the same grade (now ${st.top} / ${st.bot} / ${st.web}), or set every segment to Plate girder.` }];
   }
 
+  /* ROLLTW (2026-12-03, engineer decision): AASHTO LRFD 10th Ed. Art. 6.7.3, the web of a rolled beam not less than 0.25 in (the
+     5/16 in minimum of structural steel excepts the webs of rolled shapes). webs(g): [{ x0, x1, name, tw }] of the rolled segments of
+     girder type g (state 'rolled'; t_w the tabulated web thickness, as ordered); [] for a plate girder. Read by engine/proportions.js
+     (check GS1 'twr') through prj.rolled, which the callers of engine/flexure.js set from this list. */
+  const TW_MIN = 0.25;
+  function webs(g) {
+    return ((g && g.segments) || []).map(s => { const sh = shapeOf(s); return sh ? { x0: +s.x0, x1: +s.x1, name: sh.name, tw: sh.tw } : null; }).filter(Boolean);
+  }
+
   /* props(sh): the three-plate values next to the tabulated ones: { pl, t (flange thickness of the plates, tfEq), cut (t < t_f), A3, I3,
      S3 (= 2 I3 / d3), Z3, d3 (depth of the three plates, D + 2t), rA (A3 / A), rI (I3 / I_x), rS (S3 / S_x), rZ (Z3 / Z_x), W3 (three
      plates at 490 pcf, lb/ft) }. A3 and I3 of a shape that is not cut: the expressions of the first release, unchanged. */
@@ -159,12 +168,12 @@
     w.add({ id: 'W', label: 'Nominal weight (tabulated): the girder steel weight of this segment', sym: 'W', eq: '', sub: '', value: sh.W, unit: 'lb/ft', d: 1, ref,
       note: 'Used for the girder dead load and the quantities, in place of the three plates at 490 pcf.' });
     w.add({ id: 'D', label: 'Web depth of the equivalent three-plate section: the clear distance between the flanges', sym: 'D', eq: 'd - 2t_{f}', sub: `${n(sh.d, 3)} - 2(${n(sh.tf, 3)})`, value: q.pl.D, unit: 'in', d: 4,
-      note: 'Decision (pending engineer review): the checks take the rolled shape as three plates, flanges b_f × t_f and web D × t_w. D is not reduced for the fillets: the larger D gives the larger web slenderness and the smaller shear buckling resistance.' });
+      note: 'The checks take the rolled shape as three plates, flanges b_f × t_f and web D × t_w; the fillets are left out. D is not reduced for the fillets: the larger D gives the larger web slenderness and the smaller shear buckling resistance. The web thickness is checked against the 0.25 in minimum of a rolled beam (Art. 6.7.3; Flexure tab, GS1).' });
     const tf = q.cut ? 't_{f,eq}' : 't_{f}', t = q.t;
     if (q.cut) {
       w.add({ id: 'tfe', label: 'Flange thickness of the equivalent plates, reduced so that the three plates are not stiffer than the tabulated shape', sym: 't_{f,eq}', eq: '\\max t \\le t_{f}: A_{3}, I_{3}, S_{3}, Z_{3} \\le A, I_{x}, S_{x}, Z_{x}',
         sub: `t_{f} = ${n(sh.tf, 3)}\\text{ gives } \\frac{A_{3}}{A}, \\frac{I_{3}}{I_{x}}, \\frac{S_{3}}{S_{x}}, \\frac{Z_{3}}{Z_{x}} = ${[geo(sh, q.pl.D, sh.tf)].map(g0 => [g0.A3 / sh.A, g0.I3 / sh.Ix, g0.S3 / sh.Sx, g0.Z3 / sh.Zx].map(v => n(v, 4)).join(', '))[0]}`, value: t, unit: 'in', d: 4,
-        note: `Decision (pending engineer review), ROLL-CAP: with the tabulated t_f the three plates exceed a tabulated value (the tabulated dimensions of ${sh.name} are rounded), so both flanges are taken ${n(sh.tf - t, 4)} in thinner: the largest thickness, to 0.0001 in, for which A, I, S and Z are all at most the tabulated values. D and t_w are not changed. Thinner flanges are on the safe side for every check.` });
+        note: `ROLL-CAP: with the tabulated t_f the three plates exceed a tabulated value (the tabulated dimensions of ${sh.name} are rounded), so both flanges are taken ${n(sh.tf - t, 4)} in thinner: the largest thickness, to 0.0001 in, for which A, I, S and Z are all at most the tabulated values. D and t_w are not changed. Thinner flanges are on the safe side for every check.` });
       w.add({ id: 'd3', label: 'Depth of the three plates', sym: 'd_{3}', eq: 'D + 2t_{f,eq}', sub: `${n(q.pl.D, 4)} + 2(${n(t, 4)})`, value: q.d3, unit: 'in', d: 4 });
     }
     w.add({ id: 'A3', label: 'Area of the three plates (fillets left out)', sym: 'A_{3}', eq: `2b_{f}${tf} + Dt_{w}`, sub: `2(${n(sh.bf, 3)})(${n(t, q.cut ? 4 : 3)}) + ${n(q.pl.D, 4)}(${n(sh.tw, 3)})`, value: q.A3, unit: 'in^{2}', d: 2 });
@@ -220,5 +229,5 @@
     return { found: null, tried, nFull, nSkip };
   }
 
-  window.SBDRolled = { STEEL_PLF, KEYS, plates0, geo, tfEq, plates, migrate, state, shapeOf, isRolled, label, girderRolled, anyRolled, apply, clear, wtA, plf, warnings, hybridErr, props, steps, candidates, withShape, lightest };
+  window.SBDRolled = { STEEL_PLF, KEYS, TW_MIN, webs, plates0, geo, tfEq, plates, migrate, state, shapeOf, isRolled, label, girderRolled, anyRolled, apply, clear, wtA, plf, warnings, hybridErr, props, steps, candidates, withShape, lightest };
 })();

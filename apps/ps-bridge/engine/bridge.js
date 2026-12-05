@@ -3,14 +3,17 @@
    (apps/steel-bridge/engine/model.js typeLines / lineTypes / setLines / addType / deleteType / renumberLines, SB-2, SB-14, SB-15; written
    for this app, not a copy: here a type belongs to one span and holds a sparse override of the base design instead of plates).
 
-   A GIRDER TYPE is one prestressed girder design of one span (PS-8: interior and exterior design per span, the same shape for every girder
-   of a span, an optional per-girder override = a type on one line), stored in the project (engine/model.js, optional field of schema v1):
+   A GIRDER TYPE is one prestressed girder design of one span (PS-8: interior and exterior design per span, an optional per-girder
+   override = a type on one line; PSMIX 2026-12-03: each type its own shape), stored in the project (engine/model.js, optional field of schema v1):
      P.types = [{ id: 'T<n>', label, span (1-based), lines: [g, …] (1-based girder lines of xs.nb), ovr: { '<engine path>': value, … } }]
    ovr: the inputs of this type that differ from the base design P.base (engine paths without "base.", e.g. 'rows', 'harp.n', 'mat.fc';
    a table is one path). The type's inputs are base ⊕ ovr (effBase); the bridge then sets the line's values (engine/design.js inputs: span L,
    S, nGirders, position, overhang, skew, continuity). Each type is checked on every line assigned to it; the worst line governs (PR 3a-2).
-   The shape (girder, cust.*, ovr.* of the base) is the same for every type of a span (PS-8): an edit for one type is written to every type
-   of its span (sameShape) and a difference is an input error (checks).
+   The shape (girder, cust.*, ovr.* of the base) is each type's own (PSMIX, engineer 2026-12-03: "I could have 3ft wide deck beams mixed
+   with 4ft wide deck beams"; before, PS-8: the same for every type of a span, an edit written to every type of the span by sameShape and a
+   difference an input error). Each line is computed with its own type's section; the girder positions and spacings are the cross-section
+   inputs. A span with types of different shapes gets a warning (checks): the approximate live-load distribution methods are for beams of
+   about the same stiffness (AASHTO LRFD 10th Ed. 4.6.2.2.1).
 
    A project saved before the bridge level (no types) is migrated on load (migrate): its one design girder P.design = { g, s } becomes type
    T1 on that line with no override, so its results are byte-identical (tests/engine/psbridge-types.test.mjs); the other lines have no type
@@ -24,7 +27,7 @@
   const nbOf = P => { const n = P && P.xs ? P.xs.nb : 0; return Number.isInteger(n) && n > 0 && n < 100 ? n : 0; };
   const nsOf = P => ((P && P.spans && P.spans.lengths) || []).length;
   const isExt = (P, g) => g === 1 || g === nbOf(P);
-  /* the girder shape keys of the base design (the same for every type of a span, PS-8) */
+  /* the girder shape keys of the base design (PSMIX: each type's own; the shape compared in checks) */
   const SHAPE = ['girder', 'cust', 'ovr'];
   const isShapeKey = k => SHAPE.some(s => k === s || k.indexOf(s + '.') === 0);
   const getK = (o, k) => k.split('.').reduce((q, p) => q == null ? q : q[p], o);
@@ -95,25 +98,16 @@
     })(base, eff, '');
     return out;
   }
-  /* setOvr(P, k, eff): type k takes the overrides of eff (its edited inputs) against the base; its shape overrides are written to every
-     type of its span (PS-8). Returns the type. */
+  /* setOvr(P, k, eff): type k takes the overrides of eff (its edited inputs) against the base. Returns the type. (PSMIX 2026-12-03: its
+     shape overrides stay its own; before, PS-8, sameShape wrote them to every type of its span.) */
   function setOvr(P, k, eff) {
     const T = P.types[k], o = diffOvr(P.base, eff); T.ovr = o;
-    sameShape(P, k);
     return T;
   }
-  /* sameShape(P, k): every type of type k's span takes k's shape overrides (or none) */
-  function sameShape(P, k) {
-    const T = P.types[k];
-    P.types.forEach((q, j) => { if (j === k || q.span !== T.span) return;
-      Object.keys(q.ovr).filter(isShapeKey).forEach(key => { delete q.ovr[key]; });
-      Object.keys(T.ovr).filter(isShapeKey).forEach(key => { q.ovr[key] = clone(T.ovr[key]); }); });
-  }
-  /* resetKey(P, k, key): type k follows the base for key (and every key below it); a shape key for every type of the span */
+  /* resetKey(P, k, key): type k follows the base for key (and every key below it) (PSMIX: a shape key for this type only) */
   function resetKey(P, k, key) {
     const T = P.types[k], hit = q => q === key || q.indexOf(key + '.') === 0;
     Object.keys(T.ovr).filter(hit).forEach(q => { delete T.ovr[q]; });
-    if (isShapeKey(key)) sameShape(P, k);
   }
   /* ovrKeyOf(path): the override key a field or table cell path (base.…) is stored under: a table (rows, loads.diaph, rateVeh) is one key */
   function ovrKeyOf(path) {
@@ -226,7 +220,15 @@
   const snapshot = P => { const o = {}; for (let s = 1; s <= nsOf(P); s++) o[s] = lineTypes(P, s); return o; };
 
   /* checks(P): { errors: [{ path, msg }], warnings } — the girder types (blocking input errors, the steel app's rule SB-15):
-     a line of a span with two or more types; the types of one span with different shapes (PS-8); a project with no checked line. */
+     a line of a span with two or more types; a project with no checked line. Warnings: lines with no type; a span whose types have
+     different shapes (PSMIX 2026-12-03, before an error, PS-8), unless every type of the span is an adjacent box beam or deck slab. */
+  /* adjFG(P, k): type k's girder (its span) is an adjacent box beam or deck slab (types f / g: PSBLldfFG.isFG, not NEXT); PSMIX
+     engineer decision 2026-12-03: a span of adjacent beams may mix widths / sections (e.g. 3 ft and 4 ft deck beams) with no warning */
+  function adjFG(P, k) {
+    const D = window.PSBDesign, F = window.PSBLldfFG, g = typeLines(P, k)[0];
+    if (!D || !F || !g) return false;
+    try { return F.isFGInputs(D.cellInputs(P, k, g)); } catch (e) { return false; }
+  }
   function checks(P) {
     const errors = [], warnings = [], E = (path, msg) => errors.push({ path, msg });
     if (!hasTypes(P) || !nbOf(P) || !nsOf(P)) return { errors, warnings };
@@ -237,7 +239,7 @@
       if (ks.length > 1) {
         const sh = k => JSON.stringify(SHAPE.map(key => getK(effBase(P, k), key)));
         const a = sh(ks[0]), bad = ks.filter(k => sh(k) !== a);
-        if (bad.length) E(`types.${bad[0]}.ovr.girder`, `Span ${s}: the girder types ${[ks[0], ...bad].map(k => T[k].label).join(', ')} have different girder shapes. Every girder of a span has the same shape (PS-8): choose the shape once for the span.`);
+        if (bad.length && !ks.every(k => adjFG(P, k))) warnings.push({ path: `types.${bad[0]}.ovr.girder`, msg: `Span ${s}: the girder types ${[ks[0], ...bad].map(k => T[k].label).join(', ')} have different girder sections. Each line is designed with its own type's section (its own A, I, width and depth; distribution factor, dead load and checks); the approximate live-load distribution methods are for beams of about the same stiffness (AASHTO LRFD 10th Ed. 4.6.2.2.1): review the distribution factors (or enter them). The girder positions and bays are the Cross-section tab's inputs: for adjacent beams of different widths enter each bay as the beams' centre-to-centre distance.` });   // PSMIX (2026-12-03): a warning, before an input error (PS-8)
       }
     }
     if (!cells(P).length) E('types', 'No girder line has a girder type: assign the lines to a type (Girders & strands tab, Girder types).');
@@ -272,5 +274,5 @@
   }
 
   window.PSBBridge = { results, nextId, SHAPE, isShapeKey, validTypes, hasTypes, types, typeLines, lineTypes, typeAt, spanTypes, unassigned, cells, shown, effBase, diffOvr,
-    setOvr, sameShape, resetKey, ovrKeyOf, setLines, assignLine, addType, deleteType, fill, newTypes, migrate, syncSpans, renumber, snapshot, checks, posLabel, sel };
+    setOvr, resetKey, ovrKeyOf, setLines, assignLine, addType, deleteType, fill, newTypes, migrate, syncSpans, renumber, snapshot, checks, posLabel, sel };
 })();

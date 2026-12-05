@@ -223,3 +223,22 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - Tools that load shared/dxf.js: BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge (the only one that uses `o.bg`).
 ### Other copies
 - None.
+
+## 2026-12-05 — branch dxf-svg-unicode (DXUN) — SVG preview / printed sheets show the characters of `\U+XXXX` text escapes   [display only]
+### Problem
+- `str` writes every non-ASCII character of a text as the DXF escape `\U+XXXX` (correct in the DXF: CAD decodes it). `toSVG` (the Drawings tab previews, and `sheetSVG` / `printSheets`, the printed sheets) drew the escaped text as it is, so e.g. Steel Bridge CF3 "ℓ/r ≤ 140" in the DESIGN SUMMARY showed as `\U+2113/r \U+2264 140`. Display only (pending/steel-bridge.md note of 2026-12-04, SBELB).
+### Where / before / after (shared/dxf.js, `function toSVG`, anchor `esc = s => String(s)`)
+- Before: `esc = s => String(s).replace(/%%d/g, '°')…`
+- After: `esc = s => String(s).replace(/\\U\+([0-9A-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%d/g, '°')…` (decoded first, then the `%%d` / `%%c` / `%%p` codes and the XML escapes as before). `str` escapes UTF-16 code units, so a character outside the BMP (two escapes, its surrogate halves) is joined back by `fromCharCode`.
+- API header comment of `toSVG`: one clause added.
+- `str`, `write` / `toDXF` (the DXF) unchanged.
+### Governing provision
+- None (drawing text display; no value computed or changed).
+### Check case
+- `D.text('T', 0, 0, 1, 'CF3 ℓ/r ≤ 140, Δ = 0.5 in, φ = 0.9, 15° ±1 a&b')`: DXF text `CF3 \U+2113/r \U+2264 140, \U+0394 = 0.5 in, \U+03C6 = 0.9, 15%%d %%p1 a&b` (before and after); SVG text before `CF3 \U+2113/r \U+2264 140, \U+0394 …`, after `CF3 ℓ/r ≤ 140, Δ = 0.5 in, φ = 0.9, 15° ±1 a&amp;b`.
+### How verified
+- `tests/engine/dxf-svg-unicode.test.mjs` (DXUN): toSVG and sheetSVG show ℓ ≤ Δ φ (and a non-BMP character), no `\U+` left; the DXF keeps the escapes.
+- Byte-identity: a Node script loads origin/main's `shared/dxf.js` and this one in two contexts and builds the same 400 random drawings (lines, circles, dimensions, texts with ASCII, ° ± Ø × − quotes, ℓ ≤ Δ φ ½ and a non-BMP character): toDXF identical in all 400; with ASCII-only texts toSVG identical too (400/400); with non-ASCII texts only the SVG text differs. Existing DXF baselines (tests/smoke/steel-bridge-dxf-unchanged.mjs, engine tests) unchanged.
+- Tools that load shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge; all use toSVG / sheetSVG through the same `esc`, so each one's previews show the characters.
+### Other copies
+- None.

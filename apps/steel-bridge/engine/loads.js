@@ -43,9 +43,11 @@
   const CATS = { DC2: 'DC2', DW: 'DW', DC1: 'DC1', PL: 'Pedestrian LL', UT: 'Utility (noncomposite, DW factors)', UF: 'Future utility allowance (noncomposite, γ 1.25/0)' };
   const ROW_EXTRA = [['name', 'Description', 'text'], ['cat', 'Category', 'sel'], ['x', 'Location from left deck edge', 'num', { min: 0 }], ['plf', 'Line load', 'num', { min: 0 }], ['dist', 'Distribution', 'sel']];
   const ROW_OVL = [['name', 'Description', 'text'], ['mode', 'Entered as', 'sel'], ['psf', 'Weight', 'num', { min: 0, opt: true }], ['thk', 'Thickness', 'num', { min: 0, opt: true }], ['gam', 'Unit weight', 'num', { min: 0, opt: true }]];
-  const DIST = { pilecap: 'MassDOT pile-cap', equal: 'Equal', two: 'Two adjacent', r64: 'RIDOT 60/40' };
+  const DIST = { pilecap: 'MassDOT pile-cap', equal: 'Equal', two: 'Two adjacent', r64: 'RIDOT 60/40', md353: 'MassDOT 3.5.3 (by beam class)' };   // md353: SBMD (2026-12-05), the 'massdot' method's rule for DC2 / PL rows
   const CLS = { 'ext-curb': 'Exterior safety curb beam', interior: 'Interior beam', 'first-int': '1st interior roadway beam', 'ext-sw': 'Exterior sidewalk beam', 'int-sw': 'Interior sidewalk beam', 'median-int': 'Median beam (continuous slab, interior)', 'median-ext': 'Median beam (joint, exterior)' };
-  const METHODS = { massdot: 'MassDOT 3.5.3 (pile-cap for superimposed DC; wearing surface equally)', aashto: 'Typical AASHTO (all loads equally to all beams)', ridot: 'RIDOT BDM 3.3.1 (barriers and sidewalks 60% fascia beams, 40% interior beams)' };
+  const METHODS = { massdot: 'MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)', aashto: 'Typical AASHTO (all loads equally to all beams)', ridot: 'RIDOT BDM 3.3.1 (barriers and sidewalks 60% fascia beams, 40% interior beams)' };
+  /* SBMD (2026-12-05; CLAUDE.md §6): the 'massdot' method's rule, stated on the Loads tab (Distribution card, Dead loads per girder) and in the report */
+  const MD353_NOTE = 'MassDOT 3.5.3, by beam class (MassDOT LRFD Bridge Manual Part I 3.5.3.4 and 3.5.3.5, paraphrased): the superimposed dead loads (curbs, railings, barriers, sidewalk slabs and fences, the median, and added DC2 rows on "Follows the method") and the pedestrian load go to each beam by its class (Fig. 3.5.3-1, the Class column). The exterior beams, the 1st interior roadway beams, the sidewalk beams and the median beams take the pile-cap share P/N_b + max(0, P·e·c_i/Σc²); every other interior beam takes an equal share P/N_b; under the pedestrian load the exterior safety-curb beam also takes P/N_b. The wearing surface and overlays are shared equally. A row set to "MassDOT pile-cap" by hand keeps the pile-cap share on every beam, and DC1 and utility rows on "Follows the method" take the pile-cap share.';
   const STEEL_PLF = 490 / 144;   // lb per ft per in² of steel: 490 pcf / 144 in²/ft² = 3.4028 (Table 3.5.1-1; SB2-A2, 2026-10-29: GirderDetail's SA_PLF rounds it to 3.4)
 
   /* optional cross-section inputs (GirderDetail dfXsIn): appurtenance concrete w_c, sidewalk fences, wearing surface by thickness, overlays */
@@ -133,7 +135,8 @@
      p: { Nb, OL, ts (deck thickness for the weight, in), fL, fR }; geo: SBDLldf.geometry; a: the dead-load inputs (dl with numbers,
      fws, uwc, uwcA, hh, sip, bf (top flange width, in), edges (edgeLoads), extra, fences, ws, ovl, ovr (overrides), bcls (beam classes)).
      Deck: tributary width (half bays, the overhang on the exterior girder) × t × w_c; haunch h × b_f × w_c; SIP forms on the clear bays.
-     Line loads by method: 'massdot' pile-cap P/N + max(0, P e c_i / Σc²) (wearing surface equally); 'aashto' equally; 'ridot' 60/40;
+     Line loads by method: 'massdot' by beam class ('md353', SBMD 2026-12-05) for the DC2 and pedestrian rows, the pile-cap analogy
+     P/N + max(0, P e c_i / Σc²) for its other rows (wearing surface equally); 'aashto' equally; 'ridot' 60/40;
      'two' the two adjacent girders (a load outside an exterior girder levered about the first interior one). */
   function dead(p, geo, a) {
     const N = p.Nb, ub = geo.pos.map(x => p.OL + x), Wd = geo.Wdeck, uc = a.uwc, ua = a.uwcA > 0 ? a.uwcA : uc, F = [];
@@ -154,7 +157,7 @@
     F.forEach(L => { const o = OV[L.id]; if (!o || /^(u\d|ovl|ped)/.test(L.id)) return; const ch = [];
       if (o.x != null && isFinite(o.x)) { L.xAuto = L.x; L.x = +o.x; ch.push('x'); }
       if (o.plf != null && isFinite(o.plf)) { L.plfAuto = L.plf; L.plf = +o.plf; ch.push('plf'); }
-      if (o.dist && DIST[o.dist]) { L.distAuto = L.forceEqual || a.method === 'aashto' ? 'equal' : a.method === 'ridot' ? (L.cat === 'DW' ? 'equal' : L.cat === 'PL' ? 'two' : 'r64') : 'pilecap'; L.dist = o.dist; ch.push('dist'); }
+      if (o.dist && DIST[o.dist]) { L.distAuto = L.forceEqual || a.method === 'aashto' ? 'equal' : a.method === 'ridot' ? (L.cat === 'DW' ? 'equal' : L.cat === 'PL' ? 'two' : 'r64') : (L.cat === 'DC2' || L.cat === 'PL' ? 'md353' : 'pilecap'); L.dist = o.dist; ch.push('dist'); }   // SBMD: md353
       if (ch.length) L.ovr = ch; });
     // classification (MassDOT Fig. 3.5.3-1)
     const cls = new Array(N).fill('interior'), sw = new Array(N).fill(false), inR = (x, f) => x >= f.x0 - 0.02 && x <= f.x1 + 0.02;
@@ -185,7 +188,16 @@
       if (!rest.length) car.forEach(i => r[i] += L.plf / car.length); else { car.forEach(i => r[i] += 0.6 * L.plf / car.length); rest.forEach(i => r[i] += 0.4 * L.plf / rest.length); }
       r.car = car; r.rest = rest; return r; };
     const rAuto = L => method === 'ridot' ? (L.cat === 'DW' ? 'equal' : L.cat === 'PL' || L.cat === 'DC1' || L.cat === 'UT' || L.cat === 'UF' ? 'two' : 'r64') : null;
-    const per = F.map(L => { const dist = L.dist && L.dist !== 'auto' ? L.dist : (L.forceEqual ? 'equal' : rAuto(L) || (method === 'massdot' ? (L.dist === 'auto' && L.cat === 'DW' ? 'equal' : 'pilecap') : 'equal')), r = dist === 'equal' ? equal(L.plf) : dist === 'two' ? two(L.plf, L.x) : dist === 'r64' ? r64(L) : pile(L.plf, L.x);
+    /* SBMD (2026-12-05, engineer's decision 2026-12-03; CLAUDE.md §4): MassDOT Bridge Manual Part I 3.5.3.4 (superimposed DC) and 3.5.3.5
+       (pedestrian LL) by beam class, the rule 'md353' of lldf.html (LLMD I4, 2026-12-01): per girder class cls[i] (Fig. 3.5.3-1, the
+       Beam class overrides included) the pile-cap share for the exterior safety-curb beam, the 1st interior roadway beam, the exterior and
+       interior sidewalk beams and the median beams; P/N_b for every other interior beam, and for the exterior safety-curb beam under the
+       pedestrian load (3.5.3.5). The 'massdot' method's rule for a DC2 or PL row that follows the method (the cross-section rows, an added
+       row on "Follows the method"); its DC1 / UT / UF rows keep the pile cap. A row set to "MassDOT pile-cap" by hand (an added row's rule,
+       or a load override's rule) keeps the plain pile cap. Before: 'pilecap' for every such row. */
+    const md353 = L => { const pc = pile(L.plf, L.x), ped = L.cat === 'PL', r = ub.map((x, i) => cls[i] === 'interior' || (ped && cls[i] === 'ext-curb') ? L.plf / N : pc[i]); return r; };
+    const mAuto = L => method === 'massdot' && (L.cat === 'DC2' || L.cat === 'PL') ? 'md353' : null;
+    const per = F.map(L => { const dist = L.dist && L.dist !== 'auto' ? L.dist : (L.forceEqual ? 'equal' : rAuto(L) || (method === 'massdot' ? (L.dist === 'auto' && L.cat === 'DW' ? 'equal' : mAuto(L) || 'pilecap') : 'equal')), r = dist === 'equal' ? equal(L.plf) : dist === 'two' ? two(L.plf, L.x) : dist === 'r64' ? r64(L) : dist === 'md353' ? md353(L) : pile(L.plf, L.x);
       (L.cat === 'DC1' ? dc1 : L.cat === 'DW' ? dw : L.cat === 'PL' ? pl : L.cat === 'UT' ? ut : L.cat === 'UF' ? uf : dc2).forEach((_, i, arr) => arr[i] += r[i]);
       const out = { ...L, dist, ...(L.dist === 'auto' ? { byMethod: true } : {}), e: L.x - xbar, r: r.slice() }; if (r.car) { out.car = r.car; out.rest = r.rest; } return out; });
     const R = { N, ub, xbar, c, S2, trib, deck, haunch, sip, bf, bays, hhIn: a.hh || 0, uc, sipq: a.sip || 0, dc1, dc2, dw, pl, ...(ut.some(v => v !== 0) || uf.some(v => v !== 0) ? { ut, uf } : {}), cls, method, per, Wd, ...(a.bcls ? { clsAuto } : {}) };
@@ -197,7 +209,7 @@
   function deadSteps(R, p, a) {
     const w = St().work('dl'), N = R.N, ref3 = `${ED} Art. 3.5.1`;
     w.add({ id: 'xbar', label: 'Centroid of the girder lines from the left deck edge', sym: '\\bar{x}', eq: '\\frac{\\sum x_{i}}{N_{b}}', sub: `\\frac{${R.ub.map(n2).join(' + ')}}{${N}}`, value: R.xbar, unit: 'ft', d: 3 });
-    if (R.method === 'massdot' || R.per.some(L => L.dist === 'pilecap')) w.add({ id: 'S2', label: 'Sum of the squared girder offsets (pile-cap method)', sym: '\\sum c^{2}', eq: '\\sum (x_{i} - \\bar{x})^{2}', sub: R.c.map(x => `(${n2(x)})^{2}`).join(' + '), value: R.S2, unit: 'ft^{2}', d: 2, ref: 'MassDOT Bridge Manual Part I 3.5.3' });
+    if (R.method === 'massdot' || R.per.some(L => L.dist === 'pilecap' || L.dist === 'md353')) w.add({ id: 'S2', label: 'Sum of the squared girder offsets (pile-cap method)', sym: '\\sum c^{2}', eq: '\\sum (x_{i} - \\bar{x})^{2}', sub: R.c.map(x => `(${n2(x)})^{2}`).join(' + '), value: R.S2, unit: 'ft^{2}', d: 2, ref: 'MassDOT Bridge Manual Part I 3.5.3' });
     R.per.forEach(L => {
       const d = L.def || {}, id = 'load.' + L.id, ovr = L.ovr && L.ovr.includes('plf');
       if (ovr) w.add({ id, label: `${L.desc} (${L.cat}): line load entered as an override`, sym: 'w', eq: '', sub: '', value: L.plf, unit: 'klf', d: 4, note: `Computed: ${n4(L.plfAuto)} klf.` });
@@ -219,6 +231,9 @@
         const r = L.r[i], P = n4(L.plf), base = { id: `${g}.${L.id}`, label: `${g}: share of the ${L.desc.toLowerCase()} (${L.cat}, ${DIST[L.dist] || L.dist})`, value: r, unit: 'klf', d: 4 };
         if (L.dist === 'equal') w.add({ ...base, sym: 'w', eq: '\\frac{P}{N_{b}}', sub: `\\frac{${P}}{${N}}`, ref: `${ED} Art. 4.6.2.2.1` });
         else if (L.dist === 'pilecap') w.add({ ...base, sym: 'w', eq: '\\frac{P}{N_{b}} + \\max(0, \\frac{Pec_{i}}{\\sum c^{2}})', sub: `\\frac{${P}}{${N}} + \\max(0, \\frac{${P}(${n3(L.e)})(${n3(R.c[i])})}{${n2(R.S2)}})`, ref: 'MassDOT Bridge Manual Part I 3.5.3' });
+        else if (L.dist === 'md353') { const k = R.cls[i], ped = L.cat === 'PL', eqS = k === 'interior' || (ped && k === 'ext-curb'), sec = ped ? '3.5.3.5' : '3.5.3.4', kn = CLS[k] || k;   // SBMD (2026-12-05): by beam class, worked
+          w.add({ ...base, sym: 'w', eq: eqS ? '\\frac{P}{N_{b}}' : '\\frac{P}{N_{b}} + \\max(0, \\frac{Pec_{i}}{\\sum c^{2}})', sub: eqS ? `\\frac{${P}}{${N}}` : `\\frac{${P}}{${N}} + \\max(0, \\frac{${P}(${n3(L.e)})(${n3(R.c[i])})}{${n2(R.S2)}})`, ref: `MassDOT Bridge Manual Part I ${sec}`,
+            note: `${g} is the ${kn.charAt(0).toLowerCase() + kn.slice(1)} (Fig. 3.5.3-1): ${eqS ? (k === 'interior' ? 'an interior beam beyond the 1st interior roadway beam takes an equal share P/N_b' : 'under the pedestrian load the exterior safety-curb beam takes an equal share P/N_b') : 'it takes the pile-cap share'} (MassDOT ${sec}, by beam class).` }); }
         else if (L.dist === 'r64') { const inC = (L.car || []).includes(i), inRest = (L.rest || []).includes(i), nc = (L.car || []).length, nr = (L.rest || []).length;
           w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1' }); }
         else { const lo = L.x <= R.ub[0], ie = lo ? 0 : N - 1, inn = lo ? 1 : N - 2, S1 = N > 1 ? Math.abs(R.ub[inn] - R.ub[ie]) : 0, ao = lo ? R.ub[0] - L.x : L.x - R.ub[N - 1];   // GD14 (2026-12-03): outside the exterior girder, worked
@@ -318,7 +333,7 @@
      Q3: case 2 counts the pedestrian load as a loaded lane for the multiple presence factor (AASHTO LRFD 10th Ed. Art. 3.6.1.1.2, C3.6.1.1.2;
          RIDOT BDM 3.4.1.1.2): on every girder that takes w_PL > 0 in case 2, the lever rule and the rigid cross-section use m for N + 1
          lanes (shared/lldf.js p.pedLane, engine/lldf.js pedJ); the approximate equations (m built in), fatigue and g_Δ (no pedestrian load) are
-         unchanged. Decision (pending engineer review): m is applied to LL+IM only, not to the pedestrian load (as before: γ_LL on PL); case 2
+         unchanged. Decision (engineer, 2026-12-03, fixlog SBAPPR5): m is applied to LL+IM only, not to the pedestrian load (as before: γ_LL on PL); case 2
          with the vehicles alone (m for N lanes, no PL) is not worked separately: case 1 carries the same trucks on a wider roadway, with
          d_e no smaller, so it is not less than it. */
   /* MCURB (engineer's decision 2026-12-03; CLAUDE.md §4): MassDOT, a mountable sidewalk (a curb lower than 12 in: the 12 in rule, or as
@@ -354,7 +369,7 @@
       sub: `\text{base (fence): } ${n2(R0.ll.L.r)},\ ${n2(R0.ll.R.r)};\ \text{case 1: } ${n2(c1.ll.L.r)},\ ${n2(c1.ll.R.r)}`, value: g1.roadway, unit: 'ft', d: 2, ref: `${cite}`,
       note: 'Case 1 has its own faces, geometry and distribution factors (steps c1.*). The fence weight stays in the dead loads. The Loads tables, the deck, the drawings and the .lga export keep the faces with the fence.' });
     if (c2.pedJ) w.add({ id: 'pedm', label: `Case 2: the pedestrian load counts as one loaded lane for the multiple presence factor on ${c2.pedJ.map((v, j) => (v ? `G${j + 1}` : null)).filter(Boolean).join(', ')} (the girders that take w_PL)`, sym: 'm', eq: 'm(N + 1)', sub: '', value: c2.pedJ.filter(v => v).length, unit: 'girders', d: 0,
-      ref: CURB2_M[own], note: 'In the lever rule and the rigid cross-section, where m is applied explicitly (steps c2.df.*: "and the pedestrian load as one more loaded lane"). The approximate equations already contain m and are not changed; fatigue (one truck) and the deflection factor (no pedestrian load) are not changed. m is applied to LL+IM; the pedestrian load keeps γ_LL without m (decision pending engineer review).' });
+      ref: CURB2_M[own], note: 'In the lever rule and the rigid cross-section, where m is applied explicitly (steps c2.df.*: "and the pedestrian load as one more loaded lane"). The approximate equations already contain m and are not changed; fatigue (one truck) and the deflection factor (no pedestrian load) are not changed. m is applied to LL+IM; the pedestrian load keeps γ_LL without m (engineer decision 2026-12-03).' });
     c1.case = 1; c2.case = 2;
     R0.cases = { cite, mCite: CURB2_M[own], own, sides, c1, c2, c1fence, NL: [g1.NL, g2.NL], w: [g1.roadway, g2.roadway], steps: w.steps };
     return R0;
@@ -439,5 +454,5 @@
     const pl = (c2.dead.steps || []).filter(q => (js || []).some(j => new RegExp(`\\.G${j + 1}\\.PL$`).test(q.id))); out.push(...pl.map(pre));
     return out;
   }
-  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, caseSteps, girder, segDC1, segSteps, fromModel };
+  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, caseSteps, girder, segDC1, segSteps, fromModel };
 })();

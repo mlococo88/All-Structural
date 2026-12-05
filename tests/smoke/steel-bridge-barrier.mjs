@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Browser smoke test of "Barrier weight from: Geometry" (BARG, 2026-11-24; shared/barrier.js, ui/loads.js), headless Chromium (tests/lib.mjs):
 //   1. Cross-section tab, both deck edges: Geometry, a rectangle 12 in × 42 in (a made-up project): the width at the deck 1.000 ft, the weight
-//      0.5250 klf and the centroid 0.500 ft shown read-only, worked beside the inputs with a sketch.
+//      0.5250 klf and the centroid 0.500 ft shown read-only beside the inputs with a sketch and a link to the work (IOUT, 2026-12-04: the
+//      worked steps only on the Loads & LLDF tab, step 2).
 //   2. The Loads & LLDF tab works the barrier (step dl.load.barL: 504.00/144(0.150) = 0.5250 klf) and its DC2 per girder equals the project
 //      with 1.00 ft and 0.525 klf typed (Entered).
 //   3. Back to Entered: the typed fields again. 0 console errors.
@@ -25,8 +26,9 @@ try {
   const ro = await p.evaluate(() => [...document.querySelectorAll('#inPanes input[readonly][title="Computed from the barrier geometry"]')].map(e => e.value));
   assert.deepEqual(ro, ['1.000', '0.5250', '0.500', '1.000', '0.5250', '0.500'], JSON.stringify(ro));
   assert.equal(await p.evaluate(() => document.querySelectorAll('#inPanes svg[aria-label="Barrier cross-section sketch"]').length), 2);
-  assert.match(await p.evaluate(() => document.querySelector('#inPanes').textContent), /504\.00\/144\(0\.150\) = 0\.5250 klf|504\.00/);
-  console.log('  ok   Geometry 12 × 42 in both sides: 1.000 ft, 0.5250 klf, x̄ 0.500 ft shown read-only, worked, sketched');
+  assert.equal(await p.evaluate(() => document.querySelectorAll('#inPanes .steps').length), 0, 'IOUT: no worked steps on the input tab');
+  assert.equal(await p.evaluate(() => document.querySelectorAll('#inPanes a[data-gotab="loads"][title*="dl.load.barL"]').length), 1, 'the link to the work');
+  console.log('  ok   Geometry 12 × 42 in both sides: 1.000 ft, 0.5250 klf, x̄ 0.500 ft shown read-only, sketched, linked to the work');
   if (SHOT) { const el = p.locator('#inPanes section.sec', { hasText: 'Barrier weight from' }).first(); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: SHOT }); }
   await p.click('#tabBar [data-otab="loads"]');
   await p.waitForFunction(() => document.getElementById('st-dl.load.barL'), null, { timeout: 120000 });

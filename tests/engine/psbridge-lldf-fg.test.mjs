@@ -38,14 +38,19 @@ test('PS-35 (1) BI-36 (27in), 60 ft, no topping, 5 beams: type (g) by hand (J of
   const m1 = k * (b / (33.3 * L)) ** 0.5 * IJ ** 0.25, m2 = k * (b / 305) ** 0.6 * (b / (12 * L)) ** 0.2 * IJ ** 0.06;
   const v1 = (b / (130 * L)) ** 0.15 * IJ ** 0.05, v2 = (b / 156) ** 0.4 * (b / (12 * L)) ** 0.1 * IJ ** 0.05 * 1.0;
   near(R.df.m1, m1); near(R.df.m2, m2); near(R.df.v1, v1); near(R.df.v2, v2);
-  near(R.dfm, Math.max(m1, m2)); near(R.dfv, Math.max(v1, v2)); near(R.dfm, 0.263925, 1e-5); near(R.dfv, 0.432897, 1e-5);
+  // NL1-FG (2026-12-03): 5 beams at 3 ft, overhangs 1.5 ft: the roadway gives one design lane (inputs.nl1), so the one-lane column is used;
+  // the rule of two or more lanes (max of one lane and two or more, as before) is kept in df.nl1.pre and checked here as before
+  assert.ok(inp.nl1 && R.df.nl1, 'one design lane');
+  near(R.df.nl1.pre.dfm, Math.max(m1, m2)); near(R.df.nl1.pre.dfv, Math.max(v1, v2)); near(R.df.nl1.pre.dfm, 0.263925, 1e-5); near(R.df.nl1.pre.dfv, 0.432897, 1e-5);
+  near(R.dfm, m1); near(R.dfv, v1); near(R.dfm, 0.209549, 1e-5);
   // before (the moved engine's type (k), K_g / 12 L t_s³ with t_s = 0 guarded to 1e-6)
   const R0 = engineOnly(inp); near(R0.dfm, 2.017459, 1e-6); assert.ok(R0.dfm > 1.7);
   near(f.engine.dfm, R0.dfm);
   // exterior G1 (d_e = 2.0 ft): e_M1 = 1.125 + 2/30, e_M2 = 1.04 + 2/25, e_V1 = 1.25 + 2/20, e_V2 = 1 + ((2 + 35.5/12 − 2)/40)^0.5; 48/b → 1.0
   const X = run(proj('AASHTO BI-36 (27in)', 0, 60, 5, 1)).R, fx = X.df.fg;
   assert.equal(X.df.ext, true); near(fx.eM1, 1.125 + 2 / 30); near(fx.eM2, 1.04 + 2 / 25); near(fx.eV1, 1.35); near(fx.eV2, 1 + Math.sqrt((2 + 35.5 / 12 - 2) / 40)); near(fx.f48, 1);
-  near(X.dfm, Math.max((1.125 + 2 / 30) * m1, 1.12 * m2)); near(X.dfv, Math.max(1.35 * v1, (1 + Math.sqrt((35.5 / 12) / 40)) * v2));
+  near(X.df.nl1.pre.dfm, Math.max((1.125 + 2 / 30) * m1, 1.12 * m2)); near(X.df.nl1.pre.dfv, Math.max(1.35 * v1, (1 + Math.sqrt((35.5 / 12) / 40)) * v2));
+  near(X.dfm, (1.125 + 2 / 30) * m1); near(X.dfv, 1.35 * v1);   // NL1-FG: one design lane: e_M1 g_M1, e_V1 g_V1
   assert.equal(X.df.lever, 0); assert.equal(X.df.rigid, 0); near(X.df.rigid1, (1.125 + 2 / 30) * m1);
   // fatigue: interior g_M1 / 1.2; exterior e_M1 g_M1 / 1.2
   near(R.fat.dfFat, m1 / 1.2); near(X.fat.dfFat, (1.125 + 2 / 30) * m1 / 1.2);
@@ -58,8 +63,10 @@ test('PS-35 (2) BIII-36 (39in), 60 ft, 6 in topping: type (f), composite I_c and
   const tw = 6, tb = 5.5, tt = 5.5, tT = tt + n * 6, yT = (tt * (39 - tt / 2) + n * 6 * (39 + 3)) / tT, b0 = 35.5 - 6, h0 = yT - tb / 2, A0 = b0 * h0, S = b0 / tT + b0 / tb + 2 * h0 / tw;
   near(f.jw.tw, tw); near(f.jw.tT, tT); near(f.jw.yT, yT); near(f.J, 4 * A0 * A0 / S);
   const IJ = cp.Ic / f.J, k = 2.5 * 5 ** -0.2, b = 35.5, L = 60;
-  near(R.df.m2, k * (b / 305) ** 0.6 * (b / (12 * L)) ** 0.2 * IJ ** 0.06); near(R.dfm, Math.max(R.df.m1, R.df.m2));
-  near(R.dfv, Math.max((b / (130 * L)) ** 0.15 * IJ ** 0.05, (b / 156) ** 0.4 * (b / (12 * L)) ** 0.1 * IJ ** 0.05));
+  near(R.df.m2, k * (b / 305) ** 0.6 * (b / (12 * L)) ** 0.2 * IJ ** 0.06); near(R.df.nl1.pre.dfm, Math.max(R.df.m1, R.df.m2));
+  near(R.df.nl1.pre.dfv, Math.max((b / (130 * L)) ** 0.15 * IJ ** 0.05, (b / 156) ** 0.4 * (b / (12 * L)) ** 0.1 * IJ ** 0.05));
+  // NL1-FG (2026-12-03): the 16 ft roadway gives one design lane: g_M1, g_V1
+  near(R.dfm, k * (b / (33.3 * L)) ** 0.5 * IJ ** 0.25); near(R.dfv, (b / (130 * L)) ** 0.15 * IJ ** 0.05);
 });
 
 test('PS-35 (3) SIV-48 (21in), 50 ft, 6 beams: the voided slab as one closed cell (plate voids); I < 40,000 in⁴: shear = max(shear eq., moment), flagged', () => {

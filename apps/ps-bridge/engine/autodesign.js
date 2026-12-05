@@ -11,9 +11,11 @@
    deflection, handling and deck when on, the owner limits) and the input check reports no strand-pattern error.
 
    The variables (each Auto or Lock, P.autodesign.vars; Lock keeps the entered value):
-     section  the girder shape of the span (PS-8: every type of a span has one shape): the library sections of the owner's group and of the
+     section  the girder shape of the span (one section for every type of the span): the library sections of the owner's group and of the
               shape's family (sections()), lightest first (or shallowest first); a section property override (base.ovr.on) or a Custom
-              shape locks it
+              shape locks it. PSMIX (2026-12-03): a span whose types have different sections (each type its own shape) keeps each
+              type's own section (mixedOf): the other variables are searched on it; the uniform designs (one design for the span or
+              the bridge) are not possible there (why); the What-if heavier / lighter section moves each type within its own family
      strands  the total strand count N and the straight rows: rows bottom-up on the section's row grid (PS-41 for MassDOT: 2.25 / 2.5 in,
               then every 2 in; else 2 in, then every 2 in), each row filled to its capacity in symmetric pairs (PS-12) before the next; the
               capacity of a row = the largest even count that fits (the input check's PS-28 rule); rows with a capacity below 4 are not used
@@ -86,15 +88,15 @@
        vars.relAs  'lock' (the default: the entered A_s of the release tension check kept) or 'auto': the bonded steel of the release
                    tension check (the engine's existing input base.opt.relAs, 5.9.2.3.1b, only where "Bonded reinforcement at release
                    tension" is Yes) is the least on a 0.05 in² grid that carries the engine's required A_s,req (÷ the target ratio), at
-                   most relAsMax (default 2.0 in², a placeholder for the engineer to set: Decision PSAD-E2). Trials are judged with
+                   most relAsMax (default 2.0 in², set by the engineer 2026-12-03: Decision PSAD-E2). Trials are judged with
                    A_s = relAsMax; the candidate is then judged again with its own A_s (evalFinal).
        mdStd       false (the default) or true: "MassDOT Part II standard pattern": for the MassDOT deck beams (engine/md-strands.js, dwg
                    10.1.7 / 10.1.8) the straight rows are the sheet's rows, each at most the sheet's count of locations (and what the strand
                    fit allows: Decision PSAD-E3), and top strands (vars.top Auto) only at the sheet's top row. */
   const REL_N = 'Release tens. steel (5.9.2.3.1b)';
   /* PSAD-G (2026-12-01, the engineer's "Do all your recommendations": a cost objective). objective 'cost': the candidates of a span ranked by
-     an editable cost (P.autodesign.cost, saved in the project; every default below is a PLACEHOLDER for the engineer to set, Decision
-     PSAD-G1, pending engineer review), per girder of the span:
+     an editable cost (P.autodesign.cost, saved in the project; every default below approved by the engineer 2026-12-03, editable in the
+     Settings window: Decision PSAD-G1), per girder of the span:
        concrete   A L_g / 27 (CY; A in ft², L_g = L + 2 × the girder end past the bearing, ft) × (conc + concKsi × max(0, f′c − concRef)) $/CY
        strand     N × L_g × strand $/ft (every strand, top strands included)
        drape      n_h × drape $ per draped strand, plus hd $ per hold-down point (two per girder with draped strands)
@@ -168,9 +170,9 @@
      members (box beams, deck slabs) of the same nominal width (their width sets the girder lines). Locked, a Custom shape or a section
      property override: the current shape only. Sorted by the objective (A then h, or h then A; then the library order). A and h are the
      engine's girderGross of the span's first line. */
-  function sections(P, s, o) {
+  function sections(P, s, o, kk) {   // kk (PSMIX): the girder type whose shape decides (default the span's first type)
     const BR = window.PSBBridge, ks = BR.spanTypes(P, s).filter(k => BR.typeLines(P, k).length); if (!ks.length) return { list: [], why: 'no girder type with a line' };
-    const k0 = ks[0], b = BR.effBase(P, k0), cur = b.girder, f = family(cur);
+    const k0 = kk != null ? kk : ks[0], b = BR.effBase(P, k0), cur = b.girder, f = family(cur);
     const one = name => { const inp = lineInputs(P, k0, BR.typeLines(P, k0)[0], Object.assign(J(b), { girder: name })); let A = NaN, h = NaN;
       try { const g = girderGross(inp); A = +g.A; h = +g.h; } catch (e) { /* not a shape the engine can compute: left out */ }
       return { name, A, h }; };
@@ -190,6 +192,15 @@
     L.sort((a, c) => o.objective === 'depth' ? (a.h - c.h || a.A - c.A || ord(a.name) - ord(c.name)) : (a.A - c.A || a.h - c.h || ord(a.name) - ord(c.name)));
     return { list: L, why: `${owner === 'MassDOT' ? 'the MassDOT sections' : 'the library sections other than MassDOT\'s'} of the ${({ I: 'I-girder and bulb tee', dbt: 'deck bulb tee', next: 'NEXT F', nextd: 'NEXT D', spread: 'spread box beam', adj: 'adjacent box beam', slab: 'deck slab' })[f.fam]} family${f.width != null ? `, ${f.width} in wide (the girder lines are set by the width)` : ''}` };
   }
+
+  /* mixedOf(P, ks) (PSMIX 2026-12-03): the girder types ks of a span have different shapes (girder, cust, ovr): '' when one shape, else
+     their sections named ("Interior S1: AASHTO SII-36, Exterior S1: AASHTO SII-48") */
+  function mixedOf(P, ks) {
+    const BR = window.PSBBridge, sig = k => { const b = BR.effBase(P, k); return JSON.stringify([b.girder, b.cust, b.ovr]); };
+    if (ks.length < 2 || ks.every(k => sig(k) === sig(ks[0]))) return '';
+    return ks.map(k => `${BR.types(P)[k].label}: ${BR.effBase(P, k).girder}`).join(', ');
+  }
+  const ownSec = (P, k) => window.PSBBridge.effBase(P, k).girder;
 
   /* ---------- the engine calls (the page's own) ---------- */
   /* lineInputs(P, k, g, eff): the engine inputs of girder type k on line g with its inputs eff (= PSBDesign.cellInputs with eff for the type's
@@ -858,7 +869,7 @@
      blank = no limit (the default): a section whose girder, on any line of the girder type, weighs more than shipW or is longer than shipL
      is not searched for that type. The girder: L_g = L + 2 × the girder end past the bearing (ft), its weight w_sw × L_g (w_sw = A / 144 ×
      w_c for load, the engine's girderGross: the same weight as the candidate's W). shipWhy(P, k, girder, o): null or { n, r, v, lim, g,
-     txt } (r = value / limit). Decision PSAD-H1 (pending engineer review): the precast weight alone (no rigging, no strands' extra). */
+     txt } (r = value / limit). Decision PSAD-H1 (engineer, 2026-12-03): the precast weight alone (no rigging, no strands' extra). */
   function shipWhy(P, k, girder, o) {
     if (!(isNum(o.shipW) && o.shipW > 0) && !(isNum(o.shipL) && o.shipL > 0)) return null;
     const BR = window.PSBBridge, e = Object.assign(J(BR.effBase(P, k)), { girder }), oh = +(e.opt && e.opt.endOh) || 0; let worst = null;
@@ -1009,9 +1020,11 @@
       out.txt = applyLayout(Q, n).join('; '); out.nb = n; return out; }
     if (c === 'sec+' || c === 'sec-') { const sp = []; const o2 = Object.assign({}, o, { vars: Object.assign({}, o.vars, { section: 'auto' }) });
       for (let s = 1; s <= P.spans.lengths.length; s++) { const ks = BR.spanTypes(P, s).filter(k => BR.typeLines(P, k).length); if (!ks.length) continue;
-        const L = sections(P, s, o2).list, cur = BR.effBase(P, ks[0]).girder, i = L.findIndex(q => q.name === cur), j = i + (c === 'sec+' ? 1 : -1);
-        if (i < 0 || j < 0 || j >= L.length) { sp.push(`span ${s}: no ${c === 'sec+' ? 'heavier' : 'lighter'} section in the family after ${cur}`); continue; }
-        ks.forEach(k => { const e = BR.effBase(Q, k); e.girder = L[j].name; BR.hasTypes(Q) ? BR.setOvr(Q, k, e) : (Q.base = e); }); sp.push(`span ${s}: ${cur} → ${L[j].name}`); }
+        const mx = !!mixedOf(P, ks);   // PSMIX: each type within its own family (one move for the span when they share a shape)
+        for (const kq of (mx ? ks : [ks[0]])) {
+          const L = sections(P, s, o2, kq).list, cur = BR.effBase(P, kq).girder, i = L.findIndex(q => q.name === cur), j = i + (c === 'sec+' ? 1 : -1), who = mx ? `${BR.types(P)[kq].label}, ` : '';
+          if (i < 0 || j < 0 || j >= L.length) { sp.push(`span ${s}: ${who}no ${c === 'sec+' ? 'heavier' : 'lighter'} section in the family after ${cur}`); continue; }
+          (mx ? [kq] : ks).forEach(k => { const e = BR.effBase(Q, k); e.girder = L[j].name; BR.hasTypes(Q) ? BR.setOvr(Q, k, e) : (Q.base = e); }); sp.push(`span ${s}: ${who}${cur} → ${L[j].name}`); } }
       out.txt = sp.join('; '); if (!/→/.test(out.txt)) out.why = out.txt; return out; }
     const sz = c === 's0.5' ? '0.5 in' : '0.6 in', ch = [];
     BR.types(P).forEach((T, k) => { const e = BR.effBase(Q, k); if (!e.str || e.str.size === sz) return; ch.push(`${T.label}: ${e.str.size} → ${sz}`); e.str = Object.assign({}, e.str, { size: sz }); BR.setOvr(Q, k, e); });
@@ -1062,9 +1075,10 @@
       allK.forEach(k => { out.cur[k] = evalCurrent(P, k, ctx); });
       const s1 = (allK.length ? BR.types(P)[allK[0]].span : 1), S = sections(P, s1, o), fam0 = family(BR.effBase(P, allK[0]).girder).fam;
       const bad = allK.find(k => family(BR.effBase(P, k).girder).fam !== fam0);
+      const mixB = (() => { for (let s = 1; s <= P.spans.lengths.length; s++) { const m = mixedOf(P, BR.spanTypes(P, s).filter(k => BR.typeLines(P, k).length)); if (m) return `span ${s} (${m})`; } return ''; })();   // PSMIX
       const sps = []; for (let s = 1; s <= P.spans.lengths.length; s++) { const ks = BR.spanTypes(P, s).filter(k => BR.typeLines(P, k).length); if (ks.length) sps.push({ s, why: `${S.why} (one section and one strand pattern for the bridge)`, types: ks, sections: [], cands: [] }); }
       out.spans = sps;
-      if (bad != null) { out.uni.why = 'the spans have shapes of different families: one section for the bridge is not possible'; sps.forEach(sp => { sp.blocked = []; }); }
+      if (bad != null || mixB) { out.uni.why = bad != null ? 'the spans have shapes of different families: one section for the bridge is not possible' : `the girder types of ${mixB} have different sections: one design for the bridge is not possible (each type keeps its own section; choose no uniformity)`; sps.forEach(sp => { sp.blocked = []; }); }
       else for (const sec of S.list) {
         const al = sps.map(sp => alone(sp.s, sec.name)).find(Boolean);
         if (al) { sps.forEach(sp => sp.sections.push({ name: sec.name, A: sec.A, h: sec.h, pass: false, types: sp.types.map(kk => ({ k: kk, res: { girder: sec.name, best: null, trials: 0, closest: null, why: `not searched: ${al}`, level: null } })) })); continue; }
@@ -1081,11 +1095,14 @@
       if (multi) useN(P.xs.nb);
       const ks = BR.spanTypes(P, s).filter(k => BR.typeLines(P, k).length); if (!ks.length) continue;
       ks.forEach(k => { out.cur[k] = evalCurrent(P, k, ctx); });
-      const ref = o.mode === 'refine', S = sections(P, s, ref ? Object.assign({}, o, { vars: Object.assign({}, o.vars, { section: 'lock' }) }) : o), sp = { s, why: ref ? S.why.replace(/\(locked\)/, '(Refine keeps the section)') : S.why, types: ks, sections: [], cands: [] };
+      const ref = o.mode === 'refine', mix = mixedOf(P, ks), lockO = Object.assign({}, o, { vars: Object.assign({}, o.vars, { section: 'lock' }) });
+      // PSMIX: a span of different sections keeps each type's own (one entry named by them; A and h of the first type's)
+      const S = mix ? (() => { const L0 = sections(P, s, lockO, ks[0]).list[0] || {}; return { list: [{ name: [...new Set(ks.map(k => ownSec(P, k)))].join(' / '), A: L0.A, h: Math.max(...ks.map(k => (sections(P, s, lockO, k).list[0] || {}).h).filter(isNum)), own: true }], why: `each girder type keeps its own section (${mix})` }; })()
+        : sections(P, s, ref ? lockO : o), sp = { s, why: ref && !mix ? S.why.replace(/\(locked\)/, '(Refine keeps the section)') : S.why, types: ks, sections: [], cands: [] };
       out.spans.push(sp);
       if (ref) {   // Refine: the current section; span candidate i = each type's design i of its list (its last when shorter)
         const sec = S.list[0], R = {};
-        for (const k of ks) { R[k] = yield* refine(P, k, sec ? sec.name : BR.effBase(P, k).girder, o, ctx, log); if (!R[k].best || ctx.stopped) break; }
+        for (const k of ks) { R[k] = yield* refine(P, k, sec && !sec.own ? sec.name : ownSec(P, k), o, ctx, log); if (!R[k].best || ctx.stopped) break; }   // PSMIX: each type's own section when they differ
         const ok = ks.every(k => R[k] && R[k].best), n = ok ? Math.max(...ks.map(k => R[k].list.length)) : 1;
         for (let i = 0; i < n; i++) { const ent = { name: sec ? sec.name : '', A: sec ? sec.A : NaN, h: sec ? sec.h : NaN, pass: ok, ri: i, types: ks.filter(k => R[k]).map(k => ({ k, res: ok ? Object.assign({}, R[k], { best: R[k].list[Math.min(i, R[k].list.length - 1)] }) : R[k] })) };
           sp.sections.push(ent); if (ok) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); } }
@@ -1103,7 +1120,7 @@
           ksn.forEach(k => { kAll.add(k); if (sp.labels[k] == null) sp.labels[k] = BR.types(Q)[k].label; });
           const ent = { name: j.sec.name, A: j.sec.A, h: j.sec.h, pass: true, types: [], nb: j.n, S: Q.xs.bays[0] };
           sp.sections.push(ent);
-          for (const k of ksn) { const res = yield* searchFor(Q, k, j.sec.name, o, ctx, log); ent.types.push({ k, res }); if (!res.best) { ent.pass = false; break; } if (ctx.stopped) break; }
+          for (const k of ksn) { const res = yield* searchFor(Q, k, j.sec.own ? ownSec(Q, k) : j.sec.name, o, ctx, log); ent.types.push({ k, res }); if (!res.best) { ent.pass = false; break; } if (ctx.stopped) break; }
           if (ctx.stopped) { ent.pass = ent.pass && ent.types.length === ksn.length; break; }
           if (ent.pass) { ent.W = ent.types.reduce((a, q) => a + q.res.best.W, 0); sp.cands.push(ent); if (sp.cands.length >= lim) break; }
         }
@@ -1118,6 +1135,7 @@
         const ent = { name: sec.name, A: sec.A, h: sec.h, pass: true, types: [] };
         sp.sections.push(ent);
         if (uni === 'types') {   // PSAD-D: one design for every type of the span (judged on all their lines)
+          if (sec.own) { ks.forEach(kk => ent.types.push({ k: kk, res: { girder: ownSec(P, kk), best: null, trials: 0, closest: null, why: `not searched: the girder types of the span have different sections (${mix}), one design for the span is not possible`, level: null } })); ent.pass = false; continue; }   // PSMIX
           const al = alone(s, sec.name); if (al) { ks.forEach(kk => ent.types.push({ k: kk, res: { girder: sec.name, best: null, trials: 0, closest: null, why: `not searched: ${al}`, level: null } })); ent.pass = false; continue; }
           ctx.group = ks; const res = yield* searchOf(P, ks[0], sec.name); ctx.group = null;
           ks.forEach(kk => ent.types.push({ k: kk, res: perType(res, kk) })); if (!res.best) ent.pass = false;
@@ -1126,7 +1144,7 @@
           continue;
         }
         for (const k of ks) {
-          const res = yield* searchFor(P, k, sec.name, o, ctx, log);
+          const res = yield* searchFor(P, k, sec.own ? ownSec(P, k) : sec.name, o, ctx, log);   // PSMIX: each type's own section
           ent.types.push({ k, res });
           if (!res.best) { ent.pass = false; break; }   // the other types of the span need not be run on this section
           if (ctx.stopped) break;
@@ -1161,8 +1179,8 @@
   function runSync(P, o) { const it = run(P, o); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
 
   /* apply(P, Res, choice): choice = { <span>: index into that span's cands } (default 0): every girder type of each span takes its candidate's
-     section, strand rows, draped strands, f′c and f′ci as its own inputs (PSBBridge.setOvr: the override against the base design; the shape
-     for every type of the span, PS-8). Other inputs are not changed. Returns { changed: [{ k, label, from, to }], note }. */
+     section, strand rows, draped strands, f′c and f′ci as its own inputs (PSBBridge.setOvr: the override against the base design; each
+     type's own section, PSMIX). Other inputs are not changed. Returns { changed: [{ k, label, from, to }], note }. */
   function apply(P, Res, choice) {
     const BR = window.PSBBridge, out = [], pickOf = sp => sp.cands[choice && choice[sp.s] != null ? choice[sp.s] : (Res.sel && Res.sel[sp.s]) || 0];
     // PSAD-B: a candidate at another girder count: every span's choice must have the same count; the layout first (one step with the designs)
@@ -1183,5 +1201,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { H_LO, H_HI, haunchOf, haunchChecks, CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
+  window.PSBAutoDesign = { mixedOf, H_LO, H_HI, haunchOf, haunchChecks, CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
 })();

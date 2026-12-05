@@ -27,6 +27,10 @@
    deflection(R, opt)      LL deflection envelope at the 1/20 points from analyze() result R.
                            opt: {mode:'lrfd'|'veh', DF, useIM, neglect}. neglect (optional, added 2026-10-29; default off):
                            axles that do not add to the deflection sought are left out (3.6.1.3.1).
+                           byCase (optional, added 2026-12-03, apps/steel-bridge SBDL2; default off; mode 'lrfd' only): each
+                           res[i] also has byC = { T, L }, the largest downward value of each 3.6.1.3.2 case kept apart:
+                           T the design truck with IM alone, L 25 % of the truck with IM + the lane load; each { dn, dnG, tr, ln }
+                           (tr the truck part, ln the lane part of dn: dn = tr + ln). Off: the result is exactly as before.
    absScan(R, analyzeFn)   absolute maxima per span (extra output sections; analyzeFn defaults to analyze).
    staticAnalysis(spec)    dead-load / uniform-load analysis of the same variable-EI beam, any number of spans
                            (added 2026-10-29): moments, shears, reactions and deflections at stations. See its header.
@@ -480,7 +484,8 @@ function deflection(R,opt){
   svs.forEach(sv=>{const c=R.stepCase('p',sv,null),lab=m.short+(sv!=null?` s=${sv}`:'');
     if(mode==='lrfd'){cases.push({c,aS:1,lane:false,trail:null,lab});if(laneOn)cases.push({c,aS:0.25,lane:true,trail:null,lab:`25% ${lab} + lane`});}
     else cases.push({c,aS:1,lane:laneOn,trail:c.trail,lab});});
-  const res=secs.map(()=>({dn:0,dnG:null,up:0,upG:null}));
+  const byC=!!opt.byCase&&mode==='lrfd';   // SBDL2 (2026-12-03, opt-in): the two 3.6.1.3.2 cases kept apart as well
+  const res=secs.map(()=>byC?{dn:0,dnG:null,up:0,upG:null,byC:{T:{dn:0,dnG:null,tr:0,ln:0},L:{dn:0,dnG:null,tr:0,ln:0}}}:{dn:0,dnG:null,up:0,upG:null});
   cases.forEach(cc=>{
     const offs=cc.c.offs,loads=cc.c.loads,nA=offs.length,Lv=offs[nA-1],tr=cc.trail,ext=Lv+(tr?tr.gap:0)+m.step;
     for(const dir of m.dirs)for(let p=-ext;p<=Lt+ext+1e-9;p+=m.step){
@@ -498,7 +503,8 @@ function deflection(R,opt){
         if(cc.lane){const w=m.udl.w*uf;uDn+=m.udl.mode==='lane'?w*D[si].ln:w*D[si].end;uUp+=m.udl.mode==='lane'?w*D[si].lp:w*D[si].end;}
         const vd=DF*(vD+uDn),vu=DF*(vU+uUp),r=res[si];
         if(vd<r.dn-1e-12){r.dn=vd;r.dnG={lab:cc.lab,p,dir};}
-        if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}});
+        if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}
+        if(byC){const q=r.byC[cc.lane?'L':'T'];if(vd<q.dn-1e-12){q.dn=vd;q.dnG={lab:cc.lab,p,dir};q.tr=DF*vD;q.ln=DF*uDn;}}});
     }});
   return {secs,res};
 }

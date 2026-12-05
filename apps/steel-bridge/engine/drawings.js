@@ -55,7 +55,7 @@
      concrete"; display only): a railing or fence over a barrier or a curb stands on its top surface (topAt below), in every renderer that
      reads these items (Drawings tab and sheets DXF, the Loads & LLDF graphic and its DXF, the 3D view). The top is that of the schematic
      barrier outline BAR_SCH (w = the barrier width at the deck by 34 in, the shape the Drawings tab draws); the Loads & LLDF graphic and the
-     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (pending engineer review: beyond it, on the sloped traffic
+     3D view draw the barrier as a 34 in block, the same top over the flat 0.42 w (schematic, accepted by the engineer 2026-12-02, fixlog SBAPPR3, GD21: beyond it, on the sloped traffic
      face, they show the post starting below the block's top). */
   const APP_H = { bar: 34, rail: 42 };
   /* the schematic barrier outline as fractions [u / w, y / h] (u from the deck edge toward the roadway): the shape the DXF has drawn since
@@ -472,7 +472,8 @@
        but placed after the dimensions (placeLabels below): the same texts, sizes and justification, each in the first of up to three rows above
        the girder (top flange, web, notes) or two below (bottom flange, web, notes) where its box crosses no line and no text, its middle within its
        segment or a quarter of its width beyond (notes: within 8 h left / 12 h right of where it was), clear of the strips the tag leaders cross. Elsewhere (paper D): as before. */
-    const compact = yTop + tmax + bmax < 2.5 * h, LB = [];
+    // SBELB (2026-12-04): opt.compactH (paper B: 8) the girder depth, in text heights, under which the labels are placed clear (default 2.5)
+    const compact = yTop + tmax + bmax < (opt.compactH || 2.5) * h, LB = [];
     const lab = (x, y, hh, t, j, o) => { if (!compact) return D.text(ly.t, x, y, hh, t, j); const w = txW(t, hh); LB.push({ x, y, hh, t, j, c: j === 1 ? x : j === 2 ? x - w / 2 : x + w / 2, w, ...o, lo: o.lo - (o.seg ? 0.25 * w : 0), hi: o.hi + (o.seg ? 0.25 * w : 0) }); };
     S.forEach(s => { D.rect(ly.p, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s) + s.topT * v); lab(X((s.s0 + s.s1) / 2), yTop + tmax + 0.6 * h, h * 0.8, rlNm(s) ? `${rlNm(s)} (ROLLED SHAPE)` : `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, 1, { side: 1, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
     S.forEach(s => { D.rect(ly.p, X(s.s0), yB - s.botT * v, X(s.s1), yB); if (!rlNm(s)) lab(X((s.s0 + s.s1) / 2), yB - bmax - 1.6 * h, h * 0.8, `BOT. FL. ${frac(s.botB)} x ${frac(s.botT)}`, 1, { side: 0, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
@@ -489,10 +490,17 @@
       lab(X(g.stiff[0]) + 0.4 * h, yB + Dat(g.stiff[0]) * 0.4, h * 0.7, 'TRANS. STIFF. AS SHOWN (TYP.)', 0, { side: 2, lo: X(g.stiff[0]) - 8 * h, hi: X(g.stiff[0]) + 12 * h }); }
     // stud zones
     const yS = yTop + tmax + 4 * h;
+    /* SBELB (2026-12-04): paper B (opt.compactH), where a zone's text is longer than its zone (the texts ran together into a black bar): the zones' ticks
+       alone and a note naming the pitch table (opt.studRef, the shear connector sheet) with the steel note under the title (over the zones the splices'
+       extension lines ran through it); otherwise (and on paper D) each zone's text over it */
+    const zT = z => `${z.nr} STUDS @ ${dIn(z.p)}`, zOne = !!opt.compactH && g.studs.some(z => X_().str(zT(z)).length * 0.9 * 0.75 * h > X(z.s1) - X(z.s0) - 0.4 * h);
     g.studs.forEach(z => { const x1 = X(z.s0), x2 = X(z.s1); D.line(ly.sc, x1, yS, x2, yS); D.line(ly.sc, x1, yS - 0.4 * h, x1, yS + 0.4 * h); D.line(ly.sc, x2, yS - 0.4 * h, x2, yS + 0.4 * h);
-      D.text(ly.t, (x1 + x2) / 2, yS + 0.4 * h, h * 0.75, `${z.nr} STUDS @ ${dIn(z.p)}`, 1); });
+      if (!zOne) D.text(ly.t, (x1 + x2) / 2, yS + 0.4 * h, h * 0.75, zT(z), 1); });
     if (!g.studs.length) D.text(ly.t, 0, yS, h * 0.75, 'STUD PITCH ZONES: NONE ENTERED (FATIGUE & STUDS INPUT TAB).');
-    g.spl.forEach((s, k) => { D.line(ly.s, X(s), yB - bmax - h, X(s), yB + yTop + tmax + h); D.text(ly.t, X(s), yB + yTop + tmax + 6.6 * h, h * 0.8, `FS${k + 1}`, 1); });
+    // SBELB (2026-12-04): bc, paper B with the labels placed clear (compactH): the FS mark beside the splice's extension line (centred on it, the line ran through it),
+    // the span dimensions' extension lines from under the bottom-flange chain (they ran through its texts at a pier), the web depth written beside its dimension
+    const bc = compact && !!opt.compactH;
+    g.spl.forEach((s, k) => { D.line(ly.s, X(s), yB - bmax - h, X(s), yB + yTop + tmax + h); D.text(ly.t, X(s) + (bc ? 0.3 * h : 0), yB + yTop + tmax + 6.6 * h, h * 0.8, `FS${k + 1}`, bc ? 0 : 1); });
     g.spl.forEach((s, k) => splElev(D, splR(opt.RS, g, k), X(s), yB, segAt(S, s - 1e-6), segAt(S, s + 1e-6), v, h));
     g.bear.forEach(bx => { const tb = segAt(S, bx).botT * v; D.pline(ly.b, [[X(bx), yB - tb], [X(bx) - h * 0.7, yB - tb - h * 1.2], [X(bx) + h * 0.7, yB - tb - h * 1.2]], true); });
     // dimensions
@@ -501,8 +509,9 @@
     D.chainH(ly.d, brk([...topBrk, X(S[S.length - 1].s1)]), yB + yTop + tmax + 9 * h, yB + yTop + tmax);
     D.chainH(ly.d, [X(g.bear[0]), ...g.spl.map(X), X(g.bear[g.bear.length - 1])], yB + yTop + tmax + 12 * h, yB + yTop);
     D.chainH(ly.d, brk([...botBrk, X(S[S.length - 1].s1)]), yB - bmax - 4.5 * h, yB - bmax);
-    G.spans.forEach((_, k) => D.dimH(ly.d, X(g.bear[k]), X(g.bear[k + 1]), yB - bmax - 7.5 * h, yB - bmax - 1.4 * h, `SPAN ${k + 1} = <>`));
-    D.dimV(ly.d, yB, yB + Dw(S[0]), -4 * h, 0, v === 1 ? 'D = <>' : `D = ${dIn(S[0].D)}`);
+    G.spans.forEach((_, k) => D.dimH(ly.d, X(g.bear[k]), X(g.bear[k + 1]), yB - bmax - 7.5 * h, yB - bmax - (bc ? 5.9 : 1.4) * h, `SPAN ${k + 1} = <>`));
+    if (!bc) D.dimV(ly.d, yB, yB + Dw(S[0]), -4 * h, 0, v === 1 ? 'D = <>' : `D = ${dIn(S[0].D)}`);
+    else { D.dimV(ly.d, yB, yB + Dw(S[0]), -4 * h, 0, ' '); D.text(ly.t, -4.6 * h, yB + Dw(S[0]) / 2 - 0.4 * h, h * 0.8, `D = ${dIn(S[0].D)}`, 2); }
     // LDRO (2026-12-02): the tags clear of the texts drawn so far (tag o); between the plate schedule (below) and the title notes (above).
     // Compact (paper B): the tags first, above the girder under the stud zones (2.5 h to 9 h out), FS from the top of the splice line
     const yT = yB + yTop + tmax, yBo = yB - bmax;
@@ -522,16 +531,29 @@
             const B = txBox(q.t, c, y, q.hh, 1); if (B[0] >= xL && B[2] <= xR && clearOf(Sc, [B], [], [], 0.15 * h)) { pick = { c, y, B }; break; } } }
         if (!pick) pick = { c: q.c, y: q.y, B: txBox(q.t, q.c, q.y, q.hh, 1) };
         D.text(ly.t, q.j === 1 ? pick.c : q.j === 2 ? pick.c + q.w / 2 : pick.c - q.w / 2, pick.y, q.hh, q.t, q.j); sceneAdd(Sc, [pick.B], []); yLow = Math.min(yLow, pick.B[1]); }); }
-    D.text(ly.t, 0, yB + yTop + tmax + 16 * h, h * 1.6, `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
-    D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h, h * 0.8, `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.`);
-    // plate schedule
+    // SBELB (2026-12-04): opt.noteW (paper B): the steel note in lines no wider than noteW (it was 14.2 in long, wider than paper B's drawing area with the
+    // tags left of the girder at every scale), the title raised by the added lines
+    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
+    const NL = opt.noteW ? wrapW(nt, h * 0.8, opt.noteW) : [nt], up = (NL.length - 1) * 1.2 * h;
+    D.text(ly.t, 0, yB + yTop + tmax + 16 * h + up, h * 1.6, `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
+    NL.forEach((q, i) => D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h + up - i * 1.2 * h, h * 0.8, q));
+    // plate schedule (SBELB, 2026-12-04: its rows in schedOf; opt.noSched: left out, paper B, where the sheets put it on a sheet after the elevation)
+    const sc = schedOf(G, g);
+    if (!opt.noSched) table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower
+      sc.cols, sc.rows, sc.title);
+    return { id: 'elev', title: `Girder ${g.label} elevation`, i0, i1: D.mark(), k: D.k, h: D.h, gi: g.i };
+  }
+  /* wrapW(s, hh, w): s in lines no wider than w at 0.9 hh a character (SharedDxf bbox's estimate, by which the sheets are fitted) (SBELB) */
+  function wrapW(s, hh, w) { const W = t => X_().str(t).length * 0.9 * hh; if (W(s) <= w) return [s]; const out = []; let cur = '';
+    String(s).split(' ').forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (cur && W(t) > w) { out.push(cur); cur = wd; } else cur = t; }); if (cur) out.push(cur); return out; }
+  /* schedOf(G, g): the plate schedule of girder line g (the elevation's table): { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from elevation) */
+  function schedOf(G, g) {
+    const S = g.segs, X = x => x * 12;
     const sched = []; [['TOP FLANGE', s => [s.topB, s.topT], G.mat.top], ['WEB', s => [s.D, s.tw], G.mat.web], ['BOTTOM FLANGE', s => [s.botB, s.botT], G.mat.bot]].forEach(([n, fz, gr]) => {
       let run = null; S.forEach(s => { if (rlNm(s)) { if (run) sched.push(run); run = null; return; }   // ROLL: a rolled segment is one row of the schedule (below), not three plates
         const z = fz(s); if (run && run.z[0] === z[0] && run.z[1] === z[1]) run.s1 = s.s1; else { if (run) sched.push(run); run = { n, z, s0: s.s0, s1: s.s1, gr }; } }); if (run) sched.push(run); });
     { let rr = null; S.forEach(s => { const nm = rlNm(s); if (!nm) { if (rr) sched.push(rr); rr = null; return; } if (rr && rr.nm === nm) rr.s1 = s.s1; else { if (rr) sched.push(rr); rr = { n: 'ROLLED SHAPE', nm, s0: s.s0, s1: s.s1, gr: G.mat.web }; } }); if (rr) sched.push(rr); }   // ROLL (2026-11-23)
-    table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower
-      ['PLATE', 'FROM', 'TO', 'LENGTH', 'SIZE (IN)', 'GRADE'], sched.map(r => [r.n, dFI(X(r.s0)), dFI(X(r.s1)), dFI(X(r.s1 - r.s0)), r.nm || `${frac(r.z[0])} x ${frac(r.z[1])}`, r.gr]), 'PLATE SCHEDULE (STATIONS FROM CL BRG. ABUT. 1, ALONG THE GIRDER)');
-    return { id: 'elev', title: `Girder ${g.label} elevation`, i0, i1: D.mark(), k: D.k, h: D.h, gi: g.i };
+    return { cols: ['PLATE', 'FROM', 'TO', 'LENGTH', 'SIZE (IN)', 'GRADE'], rows: sched.map(r => [r.n, dFI(X(r.s0)), dFI(X(r.s1)), dFI(X(r.s1 - r.s0)), r.nm || `${frac(r.z[0])} x ${frac(r.z[1])}`, r.gr]), title: 'PLATE SCHEDULE (STATIONS FROM CL BRG. ABUT. 1, ALONG THE GIRDER)' };
   }
 
   /* ---------- 3: typical cross-section (GirderDetail dxfSection + dxfApp) ---------- */
@@ -567,7 +589,7 @@
       let t = r ? r.t : o.txt ? o.txt(a, b, n, d) : n > 1 ? `${n}@${D.fmt(d)}` : D.fmt(b - a), w = tW(t, h); const mid = (a + b) / 2;
       lines.push(a, b); let fits = w + 0.8 * h <= b - a && !hitX(mid - w / 2 - 0.3 * h, mid + w / 2 + 0.3 * h, obst);
       /* DIM16: the note (0.7 h) under the dimension line where the text is inside its run (dir −1), else after the text; not on the framing
-         plan's crowded chains (o.strict): there the text gives n@s = the sum only (decision pending engineer review, fixlog DIM16) */
+         plan's crowded chains (o.strict): there the text gives n@s = the sum only (engineer decision 2026-12-02, fixlog DIM16, SBAPPR3) */
       if (r && r.note && !o.strict) {
         const wn = tW(r.note, 0.7 * h), yn = y - 1.1 * h;
         if (dir < 0 && fits && wn + 0.8 * h <= b - a && !hitX(mid - wn / 2 - 0.3 * h, mid + wn / 2 + 0.3 * h, obst)) { D.text(l, mid, yn, 0.7 * h, r.note, 1); boxes.push([mid - wn / 2, yn - 0.07 * h, mid + wn / 2, yn + 0.58 * h]); }
@@ -739,5 +761,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();

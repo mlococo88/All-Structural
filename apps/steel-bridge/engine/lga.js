@@ -19,7 +19,7 @@
      summary = { written: [text], approx: [text], info: [text] }.
 
    Conversions (MIDAS -> app; the export does the reverse):
-     t_deck = structural slab t_s; t_deck + t_wear_integral = total deck thickness (engineer's reading, 2026-11-19; pending review);
+     t_deck = structural slab t_s; t_deck + t_wear_integral = total deck thickness (engineer's reading, 2026-11-19; accepted 2026-12-03, fixlog SBAPPR4, LGA D1–D9);
      d_haunch (top of WEB to deck soffit) - the thickest top flange t_f = haunch (top of STEEL to deck soffit);
      bar area A_b at spacing s within b_eff: A_r = floor(b_eff / s) A_b (whole bars; b_eff of the interior design line); centroid = cover + d_b/2;
      export of the deck bars (SBLB-LGA, 2026-12-03): the bars picked on the Deck card are written as picked (size, spacing; cover = centroid
@@ -68,7 +68,7 @@
   const arr = v => Array.isArray(v) ? v : [];
   const labelsOf = nb => Array.from({ length: nb }, (_, j) => 'G' + (j + 1));
   const barOfArea = A => { let best = null; Object.keys(BARS).forEach(k => { if (best == null || Math.abs(BARS[k][0] - A) < Math.abs(BARS[best][0] - A)) best = k; }); return best; };
-  const gradeOf = Fy => Fy >= 69.5 ? 'HPS70W' : Fy <= 36.5 ? '36' : '50';   // Decision (pending engineer review): Fy 50 -> grade '50' (F_u 65), not 50W (F_u 70)
+  const gradeOf = Fy => Fy >= 69.5 ? 'HPS70W' : Fy <= 36.5 ? '36' : '50';   // Decision (engineer, 2026-12-03, fixlog SBAPPR4, LGA D1–D9): Fy 50 -> grade '50' (F_u 65), not 50W (F_u 70)
   const lanesOf = w => (w >= 20 && w <= 24) ? 2 : Math.max(1, Math.floor(w / 12 + 1e-9));   // AASHTO LRFD 10th Ed. Art. 3.6.1.1.1
   const pOf = nl => nl <= 1 ? 1.0 : nl === 2 ? 0.85 : 0.80;   // Table 3.6.1.4.2-1
   const supOf = spans => { const s = [0]; spans.forEach(L => s.push(+(s[s.length - 1] + +L).toFixed(6))); return s; };

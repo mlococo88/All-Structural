@@ -133,7 +133,23 @@
       <select id="i_base.owner" data-path="base.owner" data-kind="owner">${P_.OWN_LIST.slice().reverse().map(k => `<option value="${k}"${k === o ? ' selected' : ''}>${k === 'AASHTO' ? 'AASHTO (no owner rules)' : `${k} (${esc(P_.OWN_RULES.owners[k].short)})`}</option>`).join('')}</select></div>
       ${rows}<p class="note">${esc(ow.manual || o)}${o !== 'AASHTO' ? ` (AASHTO LRFD ${esc(ow.aashto || '')} basis). ${esc(P_.OWN_RULES.note)}` : ': every input, factor and check is the tool\'s own.'} Strength I load modifier η = η<sub>D</sub>·η<sub>R</sub>·η<sub>I</sub> = ${fmt(OL.etaD, 2)} × ${fmt(OL.etaR, 2)} × ${fmt(OL.etaI, 2)} = <b>${fmt(OL.eta, 4)}</b>${rM ? `; LL+IM × <b>${fmt(OL.mLL, 2)}</b>` : ''} (worked on the Loads &amp; LLDF output tab).</p>
       ${rules.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">Applied here</th></tr></thead><tbody>${rules.map(r => `<tr id="own-rule-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}</td><td class="lft">${esc(K[r.kind] || r.kind)}</td><td class="lft">${applied(r)}</td></tr>`).join('')}</tbody></table></div>` : ''}${geoRules(P, o)}`);
-    return own;
+    // STAB (2026-12-04): the stress limit inputs (release compression factor, corrosion exposure) moved to the Stresses input tab; the owner's
+    // defaults for them stay listed in the table above
+    const stN = `<p class="note" id="ownStressNote">The stress limit inputs (release compression factor, corrosion exposure, bonded release steel, Service III γ<sub>LL</sub>) and every stress limit in force are on the <a href="#" data-goin="stress">Stresses input tab</a>; the owner's defaults for them are listed above.</p>`;
+    // LLDL (2026-12-04): RIDOT's live-load deflection limit is applied by engine/lldef.js (the frozen owner rules table above does not hold it)
+    const llN = o === 'RIDOT' ? `<p class="note" id="ownLLDefNote">RIDOT BDM 2.4.2.6, live-load deflection (a check, every girder line): L/800; L/1000 when the bridge carries a pedestrian load (a sidewalk wider than 2.0 ft with the pedestrian load entered, <a href="#" data-goin="xsec">Cross-section tab</a>). Applied in the LL deflection check (Camber &amp; deflection tab); a stricter limit can be entered on the <a href="#" data-goin="loads" data-psset="base.opt.llDefDen">Loads tab</a>.</p>` : '';
+    return own.replace(/<\/div><\/section>$/, stN + llN + '</div></section>');
+  }
+  /* STAB (2026-12-04): the Stresses input tab's one-line result: the limits in force of the design shown (the girder type in scope: its first
+     line), read from the engine result R, and a link to the table and the worked steps on the Stresses output tab (STLO, engineer 2026-12-04:
+     "Move table to output tab": an input tab keeps its inputs, a one-line result and a link). Display only: every value is R.lim / R.phiw. */
+  function stressCard(P, R) {
+    const lnk = '<a href="#" data-gotab="str" data-stlim="1">Stresses output tab, "Stress limits in force"</a>';
+    const scope = '<p class="note">The inputs on this tab take values per girder type, as the Loads tab (the "Entered values for" choice above); the exposure and the release factor are normally the same for every type. The owner\'s own rules are listed on the <a href="#" data-goin="own">Owner rules tab</a>; the release compression factor and the corrosion exposure are also in Settings (Owner and load modifiers).</p>';
+    if (!R || !R.lim) return card('stlimin', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', `<p class="note">Shown when the inputs have no error. The limits, what set each one and their worked steps: ${lnk}.</p>${scope}`);
+    const L = R.lim, f = x => fmt(x, 3), phi = R.phiw ? R.phiw.phi : 1;
+    const line = `Release ${f(L.relC)} / −${f(L.relT)}; service ${f(L.srvC1)} (permanent) / ${f(L.srvC2)} (+ transient${phi < 1 ? `, φ<sub>w</sub> = ${fmt(phi, 3)}` : ''}); Service III −${f(L.srvT)}; deck ${f(L.dkC2)} ksi (+ compression, − tension)`;
+    return card('stlimin', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', `<p class="note" id="stLimLine">${line}. The table (expression, what set each limit, the article) and the worked steps: ${lnk}.</p>${scope}`);
   }
   /* the Project tab's assumptions (engineer rule: every assumption is a note in its tab and in the Report) */
   function assumptions(P) {
@@ -143,7 +159,7 @@
       'The bridge gives each type on each line its span length, girder spacing, number of girders, position (G1 and the last girder exterior), the support skew of its span, the deck overhang on its side and the continuity (as the old app\'s bridge bar).',
       'Unequal bays (PS-9; plan §7 item 3): each girder line takes as its spacing S the bay next to it (G1 and the last girder) or the mean of its two bays (an interior girder: its tributary width), the rule of the Steel Bridge app (shared/lldf.js); the engine then uses that S for its distribution factors, b<sub>eff</sub> and the deck weight. The exterior girder\'s rigid-section check (C4.6.2.2.2d) in the engine takes the girders at an equal spacing S (the exterior bay): with unequal bays it is an approximation.',
       'Different skews at the two supports of a span: the larger |θ| (the obtuse-corner shear correction, 4.6.2.2.3c); below 30° the moment DF has no skew reduction (Table 4.6.2.2.2e-1), so one θ is exact; 30° or more with the DF computed is an input error (enter equal skews or the DF).',
-      'Every girder of a span has the same shape (PS-8); the deck, the diaphragms, the owner rules and the continuity steel are entered once for the bridge.'
+      'Each girder type has its own section (a span may mix sections, e.g. 3 ft and 4 ft wide deck beams: each line designed with its own; AASHTO LRFD 10th Ed. 4.6.2.2.1: the approximate distribution methods are for beams of about the same stiffness, a mixed span is noted, except one of adjacent box beams and deck slabs only); the deck, the diaphragms, the owner rules and the continuity steel are entered once for the bridge.'
     ] : [
       `One girder design: G${d.g} (${d.g === 1 || d.g === nb ? 'exterior' : 'interior'}) in span ${d.s} (Girders &amp; strands tab): this project has no valid girder types. With girder types (Girders &amp; strands tab, PS-8) every type is checked on every line assigned to it.`,
       'The bridge gives the design its span length, girder spacing, number of girders, position (G1 and the last girder exterior), the support skew of its span, the deck overhang on its side and the continuity (as the old app\'s bridge bar; Girders &amp; strands tab, Design girder card).',
@@ -183,6 +199,7 @@
       if (c.id === 'shape' && want('rows')) h += rowsCard(P);
     });
     if (tab === 'dd') h = card('diaph', 'Diaphragms (DC1 point loads)', 'entered once (PS-14)', table('base.loads.diaph', P) + '<p class="note">Point loads on the non-composite simple span of the design girder, from the left ℄ bearing; the same diaphragms apply to every girder line (PS-14).</p>') + h;
+    if (tab === 'stress') h += stressCard(P, R);   // STAB (2026-12-04)
     if (tab === 'loads') h += card('veh', 'Legal / permit vehicles', 'MBE 4th Ed. (2026) 6A.4.4, 6A.4.5, Strength I', table('base.rateVeh', P) + '<p class="note">Fully factored live-load moment and shear per vehicle (DF, IM, MPF and the LRFR live-load factor applied, from your own analysis); the app supplies the capacity and the dead loads.</p>')
       ;   // batch D1 (2026-11-15): the MIDAS / custom demands are the Demands card of ui/demands.js (above the Loads cards)
     return h;

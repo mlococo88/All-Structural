@@ -7,7 +7,9 @@
 //     at 30 % under the stipple, steel blue at 85 %; the layers' ACI colours (8, 43, 152; 7; 250);
 //  2. 'off' is byte-identical to the drawings before the setting: every sheet of the dxf-sheets sets (5 projects, paper D and B) hashed as
 //     tests/baselines/dxf-sheets-off.json (= tests/baselines/dxf-sheets.json before SFIL, origin/ccr-1f996397-a4f582); and in every mode
-//     every non-fill entity is that of 'off', in order;
+//     every non-fill entity is that of 'off', in order; SBMD (2026-12-05): the 10 girder section sheet entries (gsec*, D and B)
+//     re-recorded by a one-off script with this test's hash: their entities diffed against origin/main first, only the dead-load
+//     table's method label and distribution column ("MASSDOT 3.5.3 (BY BEAM CLASS)") and that column's width changed (fixlog SBMD);
 //  3. the fills are behind: every fill / hatch entity comes before (in the DXF and the entity list) each outline it lies in, and the
 //     preview draws them first (the SVG has every fill before its first line);
 //  4. the haunch: a concrete fill from each top flange's top to the deck's bottom, the width of the flange (typical section, girder section);
@@ -91,6 +93,12 @@ test('SFIL 2: off is byte-identical to the drawings before the setting (every sh
         assert.ok(Bm.D.E.slice(s.i0, s.i1).filter(e => e.bg).every(e => /-(FILL|HATCH)$/.test(e.l)), `${name} ${mode} ${s.id}: fill layers`); });
       assert.deepEqual(Object.keys(Bm.D.L).filter(l => !(l in B.D.L)).filter(l => !/-(FILL|HATCH)$/.test(l)), [], `${name} ${mode}: only fill layers added`); }
   }
+  // RECORD_DXF_OFF=1 (SBTB2, 2026-12-04): re-record the paper-B entries only; every paper-D entry must still match (a paper-B drawing change
+  // such as SBELB #1845 / SBTB #1848 moves them; off stays byte-identical to the coloured drawings without fills, which the modes check above)
+  if (process.env.RECORD_DXF_OFF) { const dD = Object.keys(want).filter(k => k.split('|')[1] === 'D' && want[k] !== got[k]); assert.deepEqual(dD, [], 'paper D changed: not re-recorded');
+    const keep = Object.fromEntries(Object.entries(want).filter(([k]) => k.split('|')[1] === 'D')), out = { ...keep };
+    Object.keys(got).filter(k => k.split('|')[1] === 'B').forEach(k => { out[k] = got[k]; });
+    fs.writeFileSync(path.join(ROOT, 'tests/baselines/dxf-sheets-off.json'), '{' + Object.entries(out).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '}\n'); return; }
   const diff = Object.keys(want).filter(k => want[k] !== got[k]); assert.deepEqual(diff, [], 'off: DXF changed');
   assert.equal(Object.keys(got).length, Object.keys(want).length, 'the same sheets');
 });

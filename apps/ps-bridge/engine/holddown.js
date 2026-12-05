@@ -54,7 +54,10 @@
   // rigid-section and LL-O wrappers; it changes no NEXT, box or slab factor; SH-SP swaps computeAll, independent of it); no inputs.lever: coreSP
   // DE-1 (2026-12-01, §4): the same wrapper also limits an exterior type (k) d_e below −1.0 ft to −1.0 ft in e_M, e_V (Art. 4.6.2.2.2d)
   const engineLV = inp => (window.PSBLldfLever && inp && (inp.lever || (window.PSBLldfLever.wantsRun ? window.PSBLldfLever.wantsRun(inp) : window.PSBLldfLever.needDE(inp))) ? window.PSBLldfLever.run(inp, coreSP) : coreSP(inp));
-  const compute0 = inp => apply(inp, relT(inp, engineLV(inp)));
+  // SCF (2026-12-04, §4): base.opt.flexStrain true: the engine runs with the strain-compatibility flexure() (engine/strcomp.js run swaps the
+  // global flexure, outermost on the engine run, so every flexure() call of each wrapper's run gets it); absent / false: engineLV itself
+  const engineSC = inp => (window.PSBStrComp && window.PSBStrComp.on(inp) ? window.PSBStrComp.run(inp, engineLV) : engineLV(inp));
+  const compute0 = inp => apply(inp, relT(inp, engineSC(inp)));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load
@@ -89,6 +92,19 @@
   const compute8 = inp => (window.PSBHaunch && window.PSBHaunch.run ? window.PSBHaunch.run(inp, compute7) : compute7(inp));
   // INCL-1 (2026-12-01, engineer "use your judgement"; §4): the Analysis table's Strength I minimum branch (M_u −, V_u −) with γ_p min
   // (0.90 DC, 0.65 DW) where the permanent load reduces the effect, Table 3.4.1-2 (engine/strmin.js); no check reads those two columns
-  const compute = inp => { const R = compute8(inp); return window.PSBStrMin ? window.PSBStrMin.apply(inp, R) : R; };
+  const compute9 = inp => { const R = compute8(inp); return window.PSBStrMin ? window.PSBStrMin.apply(inp, R) : R; };
+  // PCR (2026-12-03, engineer: deck crack control at the pier, next to build; §4): crack control of the deck bars over an interior support,
+  // AASHTO LRFD 10th Ed. 5.6.7 at Service I (engine/piercrack.js: R.pcr, and two checks only when a bar spacing is entered); without
+  // continuity: the result as before
+  const compute10 = inp => { const R = compute9(inp); return window.PSBPierCrack ? window.PSBPierCrack.apply(inp, R) : R; };
+  // PHIW (2026-12-04, engineer "add the phi_w check too"; §4): the 0.60 φ_w f′c Service I compression limit of a box beam's walls (AASHTO
+  // LRFD 10th Ed. Table 5.9.2.3.2a-1, Art. 5.6.4.7; engine/phiw.js); φ_w = 1.0 (every other section, every standard box): the result as before
+  const compute11 = inp => { const R = compute10(inp); return window.PSBPhiW ? window.PSBPhiW.apply(inp, R) : R; };
+  // LLDEF (2026-12-04, engineer "switch LL deflection to the AASHTO deflection factor"; §4): the live-load deflection with g_Δ = m N_L / N_b
+  // and the 3.6.1.3.2 load (truck with IM, or 25 % of it + lane), AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (engine/lldef.js), in place of the
+  // engine's M_LL DF_M equivalent uniform load
+  // HCMP (2026-12-05): the handling compression checks, after φ_w (engine/handcomp.js)
+  const compute12 = inp => { const R = compute11(inp); return window.PSBHandComp ? window.PSBHandComp.apply(inp, R) : R; };
+  const compute = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

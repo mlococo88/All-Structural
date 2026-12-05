@@ -151,9 +151,13 @@ test('LL-O: entered factors, imported live load and box beams (types f / g) are 
   const b0 = cell(W, box(null), 2), b1 = cell(W, box({ skewV: 'ext' }), 2);
   assert.ok(b0.R.df.fg && b0.R.df.skV > 1); assert.equal(b1.R.dfv, b0.R.dfv); assert.equal(b1.R.df.opt.fgKeep, true); assert.equal(b1.R.df.opt.cV, b0.R.df.skV);
   assert.equal(JSON.stringify(b1.R.checks), JSON.stringify(b0.R.checks));
-  // box beams with "exterior not less than interior": max of the type (g) exterior and interior factors
+  // box beams with "exterior not less than interior": NOT raised (PSMIX, engineer 2026-12-03: adjacent beams keep their own factors;
+  // before: max of the type (g) exterior and interior factors)
   const x0 = cell(W, box(null), 1), x1 = cell(W, box({ extMin: true }), 1), xi = cell(W, box(null), 2);
-  near(x1.R.dfm, Math.max(x0.R.dfm, xi.R.dfm), 1e-12, 'box DF_M'); near(x1.R.dfv, Math.max(x0.R.dfv, xi.R.dfv), 1e-12, 'box DF_V');
+  assert.equal(x1.R.dfm, x0.R.dfm, 'box DF_M'); assert.equal(x1.R.dfv, x0.R.dfv, 'box DF_V'); assert.equal(x1.R.df.opt.extMinOff, true); assert.ok(!x1.R.df.opt.int);
+  assert.ok(xi.R.dfm < x0.R.dfm && xi.R.dfv < x0.R.dfv, 'this case: the exterior factors were the larger before too');
+  const Kx = W.PSBWorked.loads(x1.i, x1.R), px = Kx.steps.find(q => q.id === 'ld.lo.pol'); assert.ok(px && /not applied to adjacent/.test(px.label)); near(px.value, x0.R.dfm, 0);
+  assert.equal(JSON.stringify(x1.R.checks), JSON.stringify(x0.R.checks));
 });
 
 test('LL-O: the worked steps reproduce the engine (ld.lo.*, ld.dfm, ld.dfv); the applicability check tests S_int; the texts', () => {

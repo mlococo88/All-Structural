@@ -67,6 +67,11 @@
     'engine/holddown.js',    // PR 2d-3: the optional hold-down check for AASHTO / RIDOT (PS-10), an engine addition after computeAll (§4)
     'engine/strmin.js',      // INCL-1 (2026-12-01): the Analysis table's Strength I minimum (M_u −, V_u −) with γ_p min where it governs (Table 3.4.1-2; §4, no check reads it)
     'engine/pierblock.js',   // PS-34: the pier compression block against the family's thickness (NEXT stems, box bottom slab, slabs; a warning only)
+    'engine/piercrack.js',   // PCR: crack control of the deck bars over the pier (5.6.7, Service I; checks only with a bar spacing entered)
+    'engine/handcomp.js',    // HCMP (2026-12-05): handling compression, min(c f′ci, 0.60 φ_w f′c at shipping) (Tables 5.9.2.3.1a-1, 5.9.2.3.2a-1; §4)
+    'engine/phiw.js',        // PHIW (2026-12-04): φ_w on the 0.60 f′c Service I compression limit of a box beam's walls (Table 5.9.2.3.2a-1, 5.6.4.7; §4)
+    'engine/lldef.js',       // LLDEF (2026-12-04): the live-load deflection with g_Δ = m N_L / N_b and the 3.6.1.3.2 load (2.5.2.6.2; §4)
+    'engine/strcomp.js',     // SCF (2026-12-04): strain-compatibility flexure, an option (base.opt.flexStrain), off by default
     'engine/demands.js',     // batch D1 (2026-11-15): the demand source of each girder type (this app / custom table; NOMCT 2026-11-25: saved imported demands converted or kept read only)
     'engine/design.js',      // PR 2b: the one girder design and its engine inputs (base + the bridge values, PBD.applyBridge)
     'engine/bridge.js',      // PR 3a-1: the girder types on the girder lines of each span (PS-8)
@@ -140,6 +145,7 @@
     '../../shared/dxf.js',  // item 10: the DXF R12 writer, previews and sheet printing (shared, unchanged; also used by the steel app's Drawings tab)
     'ui/ratioelev.js', // 2026-11-15 (batch B): the girder elevation coloured by governing ratio (Flexure, Shear tabs)
     'ui/svgdxf.js',   // 2026-11-15 (batch B): Download DXF of each result graphic as drawn (window.PSBGraphics, on shared/dxf.js)
+    'ui/fills.js',    // PSFIL (2026-12-03): the section fills of the Drawings tab sheets (window.PSBFills; the Steel Bridge app's SFIL)
     'ui/sheets.js',   // item 10: the drawing set (part 1: typical section of each span, framing plan; part 2: girder elevation, strand pattern, schedule) with border and title block (adapted from the steel app's sheets)
     'ui/drawings.js', // item 10, part 1: the Drawings tab (previews, Download DXF, Print; the steel app's Drawings tab pattern)
     'ui/sumelev.js',  // 2026-11-14 (item 8a): the Summary's girder elevation of each girder type (picker; the governing checks where they govern)
@@ -463,7 +469,7 @@
 
   /* ---------- tabs (docs/ps-bridge-plan.md §2.2 and §2.3) ---------- */
   const TABS = [['proj', 'Project'], ['layout', 'Bridge layout'], ['xsec', 'Cross-section'], ['gird', 'Girders & strands'], ['mat', 'Materials'],
-    ['dd', 'Diaphragms / deck'], ['loads', 'Loads'], ['own', 'Owner rules'], ['ad', 'Auto design']];
+    ['dd', 'Diaphragms / deck'], ['loads', 'Loads'], ['stress', 'Stresses'], ['own', 'Owner rules'], ['ad', 'Auto design']];   // STAB (2026-12-04): the Stresses input tab
   const OTABS = [['sum', 'Summary'], ['sec', 'Section properties'], ['lds', 'Loads & LLDF'], ['an', 'Analysis'], ['loss', 'Losses'], ['str', 'Stresses'],
     ['flex', 'Flexure'], ['shear', 'Shear'], ['end', 'End zone & hold-down'], ['camb', 'Camber & deflection'], ['hand', 'Handling'], ['deck', 'Deck'],
     ['rt', 'Rating'], ['rpt', 'Report'], ['dwg', 'Drawings'], ['ad', 'Auto design'], ['cmp', 'Compare'], ['nom', 'Nomenclature'], ['3d', '3D view']];   // cmp, nom: batch G4, G6
@@ -515,6 +521,7 @@
       mat: TY.scopeBar(P, ui, 'mat') + IN.cards('mat', V),
       dd: IN.cards('dd', P),
       loads: TY.scopeBar(P, ui, 'loads') + DMUI.card(P, ui) + IN.cards('loads', V),   // batch D1: the demand source of the girder type in scope
+      stress: TY.scopeBar(P, ui, 'stress') + IN.cards('stress', V, stressRes(sk)),   // STAB (2026-12-04): the stress inputs and the limits in force (ui/inputs.js stressCard)
       own: IN.cards('own', P, ownRes()),
       ad: window.PSBAutoDesignUI.inputs(P)   // item A (2026-11-14): settings and Run (ui/autodesign.js)
     };
@@ -564,6 +571,8 @@
     try { return window.PSBPlan.card(P); } catch (e) { console.warn(e); return card('Plan', `<div class="alert err">The plan could not be drawn: ${esc(e.message)}</div>`); }
   }
   /* the engine result for the Owner rules tab (the owner's material checks in its rules table), when the inputs have no error */
+  /* STAB: the engine result the Stresses input tab's "limits in force" reads: the girder type in scope (its first line) or the design shown */
+  const stressRes = sk => { if (window.PSBInputCheck.collect(P).errors.length) return null; const rc = sk >= 0 ? scopeResult() : result(); return rc && rc.R && !rc.R.error ? rc.R : null; };
   const ownRes = () => { if (window.PSBInputCheck.collect(P).errors.length) return null; const rc = result(); return rc.R.error ? null : rc.R; };
   function drawInputs() {
     $('inTabs').innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-itab="${k}" aria-selected="${ui.itab === k}">${t}<span class="inDot"></span></button>`).join('');
@@ -696,7 +705,7 @@
     if (go) { e.preventDefault(); goIn(go.dataset.goin, panelTop); return; }   // GSUB: 'tab@target'
     { const gb = t.closest('[data-gsub]'); if (gb) { e.preventDefault(); gsubTo(gb.dataset.gsub); return; } }   // GSUB: a Girders & strands sub-tab
     { const sg = t.closest('[data-sumgo]'); if (sg) { e.preventDefault(); const [k, g, tab, st] = sg.dataset.sumgo.split('|'); if (k !== '' && P.types && P.types[+k]) pick(+k, +g); gotoStep(tab, st); return; } }   // NX-1: the Cross-section tab's NEXT F line card: that type and line, its tab at the worked step
-    { const gt = t.closest('[data-gotab]'); if (gt) { e.preventDefault(); gotoOut(gt.dataset.gotab); return; } }   // PS-35: an input note's link to an output tab (the Loads input tab's J note)
+    { const gt = t.closest('[data-gotab]'); if (gt) { e.preventDefault(); const h = gt.getAttribute('href') || ''; if (/^#st-/.test(h)) gotoStep(gt.dataset.gotab, h.slice(4)); else { gotoOut(gt.dataset.gotab); const c = gt.dataset.stlim && document.querySelector('#out #card-stlim'); if (c) c.scrollIntoView({ block: 'start' }); } return; } }   // STLO: the limits table on the Stresses output tab   // PS-35; STAB: a link to a worked step (the Stresses input tab's limits): an input note's link to an output tab (the Loads input tab's J note)
     if (LGUI.onClick(e, lgCtx)) return;
     if (DMUI.onClick(e, P, ui, dmCtx)) return;   // batch D1
     if (HOUI.onClick(e, hoCtx)) return;
@@ -857,7 +866,7 @@
       catch (e) { $('rptHost').innerHTML = `<div class="alert err" role="alert">Report error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     if (ui.otab === 'ad' && $('adHost')) { try { window.PSBAutoDesignUI.render($('adHost'), adCtx()); } catch (e) { $('adHost').innerHTML = `<div class="alert err" role="alert">Auto design error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     // item 10, part 1: the Drawings tab (display and export only; its choices kept in ui.dwg, psb2.ui)
-    if (ui.otab === 'dwg' && $('dwgHost')) { try { window.PSBDrawingsUI.render($('dwgHost'), { P, ui, saveUi, goto: t => gotoOut(t), goin: t => goIn(t, panelTop), res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)), all: () => allResults(true) });   /* res (part 2): the girder types' engine results (the page's cache); all (batch H1): every type on every line, for the design summary sheet */ }
+    if (ui.otab === 'dwg' && $('dwgHost')) { try { window.PSBDrawingsUI.render($('dwgHost'), { P, ui, saveUi, goto: t => gotoOut(t), goin: t => goIn(t, panelTop), res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)), all: () => allResults(true), changed: () => changed() });   /* res (part 2): the girder types' engine results (the page's cache); all (batch H1): every type on every line, for the design summary sheet */ }
       catch (e) { $('dwgHost').innerHTML = `<div class="alert err" role="alert">Drawings error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     // PR 3c: the 3D view of the bridge (display only; its layer and camera choices kept in ui.v3d, psb2.ui)
     if (ui.otab === '3d' && $('v3dHost')) { try { window.PSB3DUI.render($('v3dHost'), { P, ui, saveUi, res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)) });   /* res (PR 8b): each girder type × line's engine result, for the diagrams (cached, cellR) */ } catch (e) { $('v3dHost').innerHTML = `<div class="alert err" role="alert">3D view error: ${esc(e && e.message)}</div>`; console.warn(e); } }
