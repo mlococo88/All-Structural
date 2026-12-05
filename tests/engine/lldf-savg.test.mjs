@@ -1,7 +1,8 @@
-// LLDF-SAVG (2026-12-03, engineer's decision; CLAUDE.md §4): lldf.html evaluates every S-based approximate equation at the average
-// spacing S_avg = ΣS_i / (N_b − 1) (AASHTO LRFD 10th Ed. Art. C4.6.2.2.1, a representative spacing for non-uniform girders). The
-// basis is an opt-in flag of shared/lldf.js (p.spacingBasis = "avg"), set by lldf.html's readInputs only; without it (the steel
-// bridge app) every member keeps its own spacing as before. Geometry-based methods (lever rule, rigid section, d_e, W_e) are unchanged.
+// LLDF-SAVG (2026-12-03; CLAUDE.md §4): shared/lldf.js has an opt-in flag p.spacingBasis = "avg" that evaluates every S-based
+// approximate equation at S_avg = ΣS_i / (N_b − 1) (AASHTO LRFD 10th Ed. C4.6.2.2.1). LLDF-PG (engineer 2026-12-05): lldf.html no
+// longer sets it, so every caller (lldf.html, the steel bridge app) uses each girder's own spacing: an interior girder the average of
+// its two adjacent bays, an exterior girder its one adjacent bay. The flag stays in the shared file, tested here, unused.
+// Geometry-based methods (lever rule, rigid section, d_e, W_e) are unchanged.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,9 +55,23 @@ test('LLDF-SAVG: type (d) exterior web W_e = min(O + S/2, S) keeps the actual ad
   c(b.members[2].S, 9.5, 'W3 S', 1e-12);
 });
 
-test('LLDF-SAVG: only lldf.html sets the flag (the steel bridge app adapter does not)', () => {
+test('LLDF-PG (engineer 2026-12-05): lldf.html no longer sets the flag, so each girder keeps its own spacing; the 25 % flag limit stays (the steel bridge app adapter does not set it either)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'lldf.html'), 'utf8');
-  assert.match(html, /spacingBasis:"avg",spacingFlagPct:spVarLim\(\)/);
+  assert.ok(!/spacingBasis:"avg"/.test(html), 'lldf.html readInputs sets no spacingBasis');
+  assert.match(html, /spacingFlagPct:spVarLim\(\)/);
   const steel = fs.readFileSync(path.join(ROOT, 'apps/steel-bridge/engine/lldf.js'), 'utf8');
   assert.ok(!/spacingBasis/.test(steel), 'the steel adapter keeps the per-member spacing');
+});
+
+test('LLDF-PG check case: type k, N_b = 5, bays 8 / 10 / 12 / 8 ft, L = 120 ft, t_s = 8 in, K_g = 1,255,067 in^4, per girder', () => {
+  // S per girder: B1 8 (adjacent bay), B2 (8+10)/2 = 9, B3 (10+12)/2 = 11, B4 (12+8)/2 = 10, B5 8
+  // Interior moment, 2+ lanes (Table 4.6.2.2.2b-1): 0.075 + (S/9.5)^0.6 (S/L)^0.2 (K_g/12Lt_s^3)^0.1, (K_g/12Lt_s^3)^0.1 = 1.702294^0.1 = 1.054638
+  //   B2 S = 9: 0.075 + 0.968080 x 0.595679 x 1.054638 = 0.68317;  B3 S = 11: 0.075 + 1.091947 x 0.620072 x 1.054638 = 0.78908
+  //   B4 S = 10: 0.075 + 1.031254 x 0.608364 x 1.054638 = 0.73666  (at S_avg = 9.5 all three were 0.71006)
+  // Interior shear (Table 4.6.2.2.3a-1): 0.2 + S/12 - (S/35)^2 = 0.88388 / 1.01789 / 0.95170 (at S_avg 0.91799)
+  // Exterior: B1 lever rule 0.8250 and B5 rigid section 0.8259 govern, unchanged; B1's e x g_int baseline 0.075 + 0.902028 x 0.581811 x 1.054638 = 0.62848 at S = 8 (0.71006 at S_avg)
+  const r = SL.computeBridge({ ...base });
+  assert.deepEqual([...r.members.map(m => m.S)], [8, 9, 11, 10, 8]);
+  [[1, 0.68317, 0.88388], [2, 0.78908, 1.01789], [3, 0.73666, 0.95170]].forEach(([j, gm, gv]) => { c(r.members[j].gM, gm, `B${j + 1} g_M`); c(r.members[j].gV, gv, `B${j + 1} g_V`); });
+  c(r.members[0].gM, 0.8250, 'B1 g_M'); c(r.members[4].gM, 0.8259, 'B5 g_M'); c(r.members[0].emp.mom2, 0.62848, 'B1 interior baseline at S = 8');
 });
