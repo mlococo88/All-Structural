@@ -375,6 +375,31 @@
     return R0;
   }
 
+  /* deflCase(b0, p, R0) (DPAIR, engineer's decision 2026-12-07; CLAUDE.md §4): the live load DEFLECTION only, an owner without the two
+     live-load cases of cases() (not in CURB2: AASHTO, CTDOT) and a mountable sidewalk (the same test as cases(): llFaces' mountable rule,
+     a sidewalk wider than its barrier face). Its one live-load case (R0: the lanes between the barriers, trucks may be on the mountable
+     sidewalk) stays case 1 for every check; for the deflection pairing (engine/analysis.js, anchor "DPAIR") this adds case 2, the lanes
+     curb to curb (those sidewalks not mountable: their curb faces bound the roadway), the pedestrian load on the sidewalks, from which
+     only N_L, m and g_Δ are used. R0 is not changed (strength, service, fatigue, rating: as before). Returns null (none) or
+     { cite, own, sides, c2 (the loads module's result of case 2), NL: [N_L,1, N_L,2], w: [roadway 1, roadway 2], steps (ids xs.dcase.*) }. */
+  const DCASE = 'AASHTO LRFD 10th Ed. Art. 2.5.2.6.2, 3.6.1.6 (deflection only, engineer 2026-12-07)';
+  function deflCase(b0, p, R0) {
+    if (!R0 || (R0.errors && R0.errors.length) || R0.cases) return null;
+    const own = (R0.lf && R0.lf.o) || b0.owner; if (CURB2[own]) return null;
+    const sides = ['L', 'R'].filter(sd => { const q = R0.ll[sd], f = sd === 'L' ? R0.base.fL : R0.base.fR; return q.mount && q.sw > f + 1e-9; });
+    if (!sides.length) return null;
+    const dl2 = { ...p.dl }; sides.forEach(sd => { dl2['mount' + sd] = 'no'; dl2['mcase' + sd] = DCASE; });
+    const c2 = compute(b0, { ...p, noCases: true, dl: dl2 });
+    if (!c2 || (c2.errors && c2.errors.length)) return null;
+    const w = St().work('xs.dcase'), sdN = sd => (sd === 'L' ? 'left' : 'right'), g1 = R0.regions[0].geo, g2 = c2.regions[0].geo;
+    [[1, R0, g1], [2, c2, g2]].forEach(([k, C, G]) => {
+      w.add({ id: `w${k}`, label: `Deflection case ${k}: roadway width for the design lanes (${k === 1 ? `between the traffic faces as for every other check: the mountable ${sides.map(sdN).join(' and ')} sidewalk${sides.length > 1 ? 's' : ''} part of the roadway, trucks may be on ${sides.length > 1 ? 'them' : 'it'}` : `curb to curb: the ${sides.map(sdN).join(' and ')} sidewalk curb${sides.length > 1 ? 's' : ''} bound the roadway, pedestrians on the sidewalk${sides.length > 1 ? 's' : ''}`})`,
+        sym: `w_{${k}}`, eq: 'W_{deck} - r_{L} - r_{R}', sub: `${n2(G.Wdeck)} - ${n2(C.ll.L.r)} - ${n2(C.ll.R.r)}`, value: G.roadway, unit: 'ft', d: 2, ref: `${DCASE}; ${ED} Art. 3.6.1.1.1` });
+      w.add({ id: `NL${k}`, label: `Deflection case ${k}: number of design lanes`, sym: `N_{L,${k}}`, eq: G.twoHalf ? '2' : `\\lfloor w_{${k}}/12 \\rfloor`, sub: G.twoHalf ? '' : `\\lfloor ${n2(G.roadway)}/12 \\rfloor`, value: G.NL, unit: '', d: 0, ref: `${ED} Art. 3.6.1.1.1`,
+        note: G.twoHalf ? 'A roadway 20 to 24 ft wide: two design lanes, each half the roadway width (3.6.1.1.1).' : '' }); });
+    return { cite: DCASE, own, sides, c2, NL: [g1.NL, g2.NL], w: [g1.roadway, g2.roadway], steps: w.steps };
+  }
+
   /* girder(R, j): the loads of girder j (0-based) for the analysis and the cards: { label, type, cls, DC1, DC2, DW, PL, UT, UF, deck, haunch, sip,
      rows: [{ id, desc, cat, dist, w, wTotal, x }], df: per region { gM, gV, fatM, fatV } } */
   function girder(R, j) {
@@ -454,5 +479,5 @@
     const pl = (c2.dead.steps || []).filter(q => (js || []).some(j => new RegExp(`\\.G${j + 1}\\.PL$`).test(q.id))); out.push(...pl.map(pre));
     return out;
   }
-  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, caseSteps, girder, segDC1, segSteps, fromModel };
+  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
 })();
