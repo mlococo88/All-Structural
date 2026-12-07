@@ -85,6 +85,17 @@
     return { sup, cont: P.spans.continuity === 'continuous' && sup.length > 2, zAt: x => { const s = segAt(x); return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }; },
       chg: G.segments.slice(0, -1).map(s => s.x1), D: Math.max(...G.segments.map(s => s.D)), gNo: g + 1, gLab: runLab(P, g) || `G${g + 1}`, dem: null, frames: framesOf(P, { gi: g }, sup, ly) };
   }
+  /* stiffCount(P, g) (SBCOST, 2026-12-07; the report's Cost estimate): the intermediate transverse stiffeners of girder type g, Σ n of the
+     bays build() lays out on this project's analysis (engine/stiffeners.js girderBays with geom's analysis-payload inputs: the supports at
+     the span ends (as engine/analysis.js), continuous when there are more than two, D the deepest web, the cross-frames of framesOf with
+     line g, girder number g + 1), without running the analysis (the bays do not depend on the demands). Reads P; changes nothing. */
+  function stiffCount(P, g) {
+    const SB = window.SBDStiffeners, ly = (P.stiffeners || window.SBDModel.defaultStiffeners()).layout, G = P.girders[g];
+    if (!G || !(G.segments || []).length) return 0;
+    const sup = [0]; P.spans.lengths.map(Number).forEach(L => sup.push(sup[sup.length - 1] + L));
+    const bays = SB.girderBays(ly, Math.max(...G.segments.map(s => +s.D)), sup, sup.length > 2, sup, framesOf(P, { line: g }, sup, ly), g + 1);
+    return bays.reduce((a, b) => a + (+b.n || 0), 0);
+  }
   function onClick(e, P, ui) {
     if (e.target.id !== 'stf_fill') return false;
     if (ensure(P).layout.web === 'unstiffened') return false;   // UNSTF: the uniform layout of an unstiffened web has n = 0 in every bay; never written over the entries
@@ -353,5 +364,5 @@
     return [CD.step('shear', R.custom, kind === 'pan' ? (o.p + o.q) / 2 : o.x != null ? o.x : 0, kind === 'bs' ? { sup: k } : kind === 'pan' ? { range: [o.p, o.q] } : null)].concat(list);
   }
 
-  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, TOPICS, groups, stepsOf };
+  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, stiffCount, TOPICS, groups, stepsOf };
 })();

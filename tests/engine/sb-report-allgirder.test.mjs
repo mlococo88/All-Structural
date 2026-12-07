@@ -39,7 +39,7 @@ let one = null; const getOne = () => { if (!one) { const P = M.defaultProject();
 
 test('EXA: every-girder report = Executive summary, summary of every girder, governing checks of each girder, bill of materials; every link resolves', () => {
   const { A, doc } = getTwo();
-  assert.equal(A.sections.map(s => s.id).join(' '), 'exec all per bom');
+  assert.equal(A.sections.map(s => s.id).join(' '), 'exec all per bom cost');   // cost: SBCOST (2026-12-07)
   assert.deepEqual(J(doc.unresolved), []); assert.deepEqual(J(doc.dup), []);
 });
 

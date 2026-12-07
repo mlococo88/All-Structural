@@ -23,13 +23,15 @@
      shear Shear and stiffeners                                   fat   Fatigue and studs        cn    Constructibility (deck placement)
      frm   Framing and cross-frames                               spl   Field splices            wd    Welds (added 2026-10-30)
      rt    Load rating
+     cost  Cost estimate (added 2026-12-07, SBCOST: the girder steel priced by Auto design's price list and formula, engine/autodesign.js
+           costNow; after the Steel bill of materials, in both the girder's and the every-girder report; not in the cells model)
    Step anchors: key = scope + '/' + step id (shared/report.js); scope '' for the lists that appear once (loads, analysis, framing,
    owner rules), else one scope per location ('flex@12', 'sh.st@3', 'spl@0', …). */
 (function () {
   'use strict';
   const U = () => window.SharedUnits, f = (x, d) => U().fmt(x, d);
   const SECTIONS = [['exec', 'Executive summary'], ['basis', 'Basis of design'], ['sum', 'Summary'], ['proj', 'Project & owner'], ['loads', 'Cross-section & loads'], ['an', 'Analysis'], ['defl', 'Deflection'], ['sec', 'Section properties'], ['flex', 'Flexure'],
-    ['shear', 'Shear & stiffeners'], ['fat', 'Fatigue & studs'], ['cn', 'Constructibility'], ['frm', 'Framing & cross-frames'], ['spl', 'Splices'], ['wd', 'Welds'], ['rt', 'Rating'], ['bom', 'Steel bill of materials'], ['sign', 'Sign-off & revisions']];   // exec, basis, bom, sign: PR3 (2026-11-19)
+    ['shear', 'Shear & stiffeners'], ['fat', 'Fatigue & studs'], ['cn', 'Constructibility'], ['frm', 'Framing & cross-frames'], ['spl', 'Splices'], ['wd', 'Welds'], ['rt', 'Rating'], ['bom', 'Steel bill of materials'], ['cost', 'Cost estimate'], ['sign', 'Sign-off & revisions']];   // exec, basis, bom, sign: PR3 (2026-11-19); cost: SBCOST (2026-12-07)
   const K = (scope, id) => (scope ? scope + '/' + id : String(id));
   const rc = r => !isFinite(r) ? '' : r > 1 + 1e-9 ? 'ng' : r >= 0.9 ? 'hi' : 'ok';
   const okT = r => !isFinite(r) ? '—' : r > 1 + 1e-9 ? 'NG' : 'OK';
@@ -1128,6 +1130,71 @@
       bomTotals(P, PL, [{ who: `${G}`, gi: B.g, n: PL.nLs[B.g] || 1, it }], it.xf, rest), ...(B.dk ? [bomDeck(P, B.dk)].filter(Boolean) : [])].concat(
       (PL.nLs[B.g] || 1) > 1 ? [sub('n', 'Lines of this girder type', [note(`Girder ${G} is on ${PL.nLs[B.g]} lines: its stiffeners, connection plates and splice plates are counted here as those of the reported line on each of them. The every-girder report (Report tab, scope "Every girder") lists each line's own.`)])] : []) };
   }
+  /* ---------- Cost estimate (SBCOST, 2026-12-07, engineer's request: "Girder steel, as Auto design"; a new reported value, no check) ----------
+     costSec(P, cnt, X): the girder steel priced with Auto design's price list (P.autodesign.cost, engine/autodesign.js DEF.cost) and its cost
+     formula, engine/autodesign.js costNow (costOf, candSteps; not a second formula here): C = c_s W + N(c_tr n_tr + c_sp n_sp + c_st n_st).
+     What is priced (typeScope): a project without line assignments (saved before girder types) as the "now" row of the Auto design
+     Candidates table: girder 1's plates on N_b lines, n_st the mean of the girders' counts, rounded (engine/autodesign.js evaluate); with
+     girder types assigned to lines, each type on its lines (the "now" row of that type's run, × its lines / N_b), the costs added.
+     cnt(t) -> { n, mod }: the intermediate stiffeners of type t, mod true when taken from the Shear & stiffeners results of this report. */
+  const grp = x => (isFinite(x) ? `${Math.round(x) < 0 ? '−' : ''}${String(Math.abs(Math.round(x))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}` : '—');   // whole dollars or pounds, thousands separated
+  const money = x => `${grp(x)} dollars`;   // "dollars", not the sign: $ opens notation in the report's text (as the PS Bridge report)
+  function costSec(P, cnt, X) {
+    const AD = window.SBDAutoDesign, M = window.SBDModel, title = 'Cost estimate';
+    if (!AD || !AD.costNow) return { title, subs: [sub('n', 'Not available', [note('engine/autodesign.js is not loaded.', true)])] };
+    const nb = Math.round(+((P.xs || {}).nb)) || 0, G = P.girders || [], each = AD.typeScope(P) === 'each', ST = AD.settings(P).cost;
+    const units = each ? G.map((g, t) => { const ln = M.typeLines(P, t), c = cnt(t); return { t, g, n: ln.length || 1, ln, nst: c.n, mod: c.mod }; })
+      : (() => { const cs = G.map((g, t) => cnt(t)); return [{ t: 0, g: G[0], n: nb, ln: null, nst: Math.round(cs.reduce((a, c) => a + c.n, 0) / (cs.length || 1)), mod: cs.length === 1 && cs[0].mod, cs }]; })();
+    units.forEach(u => { const r = AD.costNow(P, u.nst, each ? { t: u.t, n: u.n } : null); u.L = r.L; u.c = r.c; u.sc = each ? 'cost.t' + u.t : 'cost';
+      u.steps = each ? r.steps.map(s => ({ ...s, label: String(s.label).replace('all girders of the cross-section', `the ${u.n} line${u.n > 1 ? 's' : ''} of the type`), eq: String(s.eq || '').replace(/N_\{b\}/g, 'N_{t}') })) : r.steps; });
+    const tot = units.reduce((a, u) => a + u.c.total, 0), pr = '[[cost.price]]';
+    const who = u => each ? `${gName(u.g)} on ${u.ln.length ? u.ln.map(j => 'G' + (j + 1)).join(', ') : 'its design line (no line assigned)'}` : `${gName(u.g)} plates on all ${nb} girder lines`;
+    const Nsym = each ? '$N_{t}$' : '$N_{b}$';
+    const price = { key: 'cost.price', ...sub('p', 'Price list (Auto design)', [
+      kv([['Steel, $c_{s}$', `${f(+ST.steel, 2)} dollars per lb`], ['Flange transition, $c_{tr}$', `${money(+ST.trans)} each`], ['Field splice, $c_{sp}$', `${money(+ST.splice)} each (per girder line)`], ['Intermediate stiffener, $c_{st}$', `${money(+ST.stiff)} each`]]),
+      note(`The prices are Auto design's price list (its "Lowest cost" objective), saved with the project: set them on the [[tab:ad|Auto design tab]] (input tab, Price list) or in [[tab:set:autodesign.cost.steel|Settings › Auto design › Costs]]. A price not entered takes the default (${money(AD.DEF.cost.trans)} per transition, ${money(AD.DEF.cost.splice)} per field splice, ${money(AD.DEF.cost.stiff)} per stiffener, ${f(AD.DEF.cost.steel, 2)} dollars per lb of steel).`)]) };
+    const rows = [];
+    units.forEach(u => { const c = u.c, k = K(u.sc, 'ad.cost'), lab = units.length > 1 ? `${gName(u.g)}: ` : '';
+      rows.push([`${lab}Girder steel, flanges and web (W)`, { t: `${grp(c.w)} lb`, n: true, key: K(u.sc, 'ad.w') }, `${f(+ST.steel, 2)} per lb`, { t: grp(+ST.steel * c.w), n: true }]);
+      rows.push([`${lab}Flange transitions`, { t: `${u.n} × ${c.nTr} = ${u.n * c.nTr}`, n: true }, `${grp(+ST.trans)} each`, { t: grp(+ST.trans * u.n * c.nTr), n: true }]);
+      rows.push([`${lab}Field splices`, { t: `${u.n} × ${c.nSpl} = ${u.n * c.nSpl}`, n: true }, `${grp(+ST.splice)} each`, { t: grp(+ST.splice * u.n * c.nSpl), n: true }]);
+      rows.push([`${lab}Intermediate stiffeners`, { t: `${u.n} × ${c.nStiff} = ${u.n * c.nStiff}`, n: true }, `${grp(+ST.stiff)} each`, { t: grp(+ST.stiff * u.n * c.nStiff), n: true }]);
+      if (units.length > 1) rows.push({ cells: [`${gName(u.g)}: subtotal`, '', '', { t: grp(c.total), n: true, key: k }], cls: 'gov' }); });
+    rows.push({ cells: ['Total, girder steel', '', '', { t: grp(tot), n: true, key: units.length === 1 ? K(units[0].sc, 'ad.cost') : null }], cls: 'gov' });
+    const nstWhy = u => u.mod && X && X.allRep ? 'the stiffener bays of the Shear & stiffeners results of that girder\'s own report' : u.mod ? `the stiffener bays of the Shear & stiffeners results of this report${X && X.anch && X.anch.has('bom.ts') ? ', its transverse stiffeners listed in [[bom.ts]]' : ''}`
+      : `the stiffener bays the Shear & stiffeners layout gives ${gName(G[u.t])} (the same layout rule, without its analysis; [[tab:shear|Shear & stiffeners tab]])`;
+    const subs = [price];
+    units.forEach((u, i) => subs.push(sub('c' + i, `Girder steel: ${who(u)}`, [
+      kv([['Girder lines priced, ' + Nsym, String(u.n)], ['Flange transitions per girder, $n_{tr}$', String(u.c.nTr)], ['Field splices per girder, $n_{sp}$', `${u.c.nSpl}${u.L.spl.length ? ` (at ${u.L.spl.map(x => f(x, 2)).join(', ')} ft)` : ''}`],
+        ['Intermediate stiffeners per girder, $n_{st}$', each || u.cs.length === 1 ? `${u.nst}: ${nstWhy(u)}` : `${u.nst} = round(mean of ${u.cs.map(c => c.n).join(', ')}), the counts of the ${u.cs.length} girders (as Auto design)`]]),
+      steps(u.sc, u.steps)])));
+    subs.push(sub('t', 'Quantities, prices and amounts', [tbl(['Item', 'Quantity', 'Unit price (dollars)', 'Amount (dollars)'], rows, { caption: `Amount = quantity × unit price; the steel weight W and the cost C are worked above${units.length > 1 ? ' for each girder type' : ''} (C = the sum of its amounts). Prices: see ${pr}.` })]));
+    subs.push(sub('n', 'Scope and assumptions', [
+      note(`A preliminary estimate of the girder steel only, by Auto design's price list (${pr}) and its cost formula: the cost of the current design is the number its Candidates table shows in the "now" row ([[tab:ad|Auto design tab]]) for the same project${each && units.length > 1 ? ', here added up over the girder types (below)' : ''}. It is not a bid price or an engineer's estimate of probable construction cost.`),
+      note(`What is priced: W = the plate weight of the flanges and the web, ($b_{t}t_{t} + b_{b}t_{b} + Dt_{w}$) × 3.403 lb/ft per in² (0.490 kcf steel) × the length of each plate segment, as entered (Girders & plates tab), on every girder line priced; a rolled shape is priced by its three equivalent plates, not its tabulated weight. Lump prices: each flange transition (a change of thickness or width of the top or of the bottom flange away from a field splice; a top and a bottom change at one station count 2), each field splice of each girder line, each intermediate transverse stiffener location (a pair on both sides of the web counts once).`),
+      note(`What is NOT included: cross-frames or diaphragms and their connection plates, gussets and bolts; bearing stiffeners; the weight of the splice plates, the splice bolts and fill plates (only the lump price per field splice); the weight of the intermediate stiffeners (only their lump price); the analysis detail allowance; shear studs; welds; lateral bracing; bearings and sole plates; the deck, its reinforcement, haunches and forms; paint or coating; shop drawings, shipping and erection; contingencies. The weights of most of these are in the Steel bill of materials${X && X.on && X.on('bom') ? ' (previous section)' : ''}.`),
+      each ? note(`Girder types assigned to lines (Girders & plates tab): each type is priced on its own lines, $N_{t}$ = the number of its lines (a type with no line assigned: its design line, 1), as the Steel bill of materials counts them, and the costs are added. Auto design's run of a type shows in its "now" row the type's plates on all $N_{b}$ = ${nb} lines (${units.map(u => `${gName(u.g)}: ${money(u.c.total / u.n * nb)}`).join('; ')}): here that cost × $N_{t}$ / $N_{b}$. $n_{st}$ of a type is its count in the Shear & stiffeners layout; Auto design counts it on each line of the type and takes the mean, the same where every line of the type has the same stiffener layout.${M.unassigned && M.unassigned(P).length ? ` Lines without a girder type (${M.unassigned(P).map(j => 'G' + (j + 1)).join(', ')}) are not priced.` : ''}`)
+        : note(`No girder lines assigned to types (a project saved before girder types): priced as Auto design prices the current design, girder 1's plates (${gName(G[0])}) on all $N_{b}$ = ${nb} girder lines${G.length > 1 ? `; the plates of the other girder${G.length > 2 ? 's' : ''} (${G.slice(1).map(gName).join(', ')}) are not priced, and $n_{st}$ is the mean of every girder's count, rounded` : ''}. The Steel bill of materials counts each girder on its design line, so its plate total can differ from W here.`),
+      note('Every quantity is that of the current inputs; nothing here enters a check, a ratio or the verdict.')]));
+    return { title, subs, total: tot };
+  }
+  /* nstMod(B): Σ n of the stiffener bays of B's Shear & stiffeners result (the count Auto design's evaluate takes), when that result is
+     this project's analysis (not a hand-off file, not Custom demands); else null. stiffCount: ui/shear.js, the same bays without the analysis */
+  const nstMod = B => (B && B.src === 'analysis' && !(B.custom && B.custom.shear) && B.shear && Array.isArray(B.shear.bays) ? B.shear.bays.reduce((a, q) => a + (+q.n || 0), 0) : null);
+  const SCNT = () => (window.SBDShearUI && window.SBDShearUI.stiffCount ? window.SBDShearUI.stiffCount : null);
+  const costNA = t => ({ title: 'Cost estimate', subs: [sub('n', 'Not available', [note(t, true)])] });
+  /* cost(B, X): the Cost estimate section of the girder's report: the reported type's n_st from its Shear & stiffeners result, the others' by stiffCount */
+  function cost(B, X) {
+    const m = nstMod(B), C = SCNT(); if (!C) return costNA('ui/shear.js is not loaded.');
+    const s = costSec(B.P, t => (t === B.g && m != null ? { n: m, mod: true } : { n: C(B.P, t), mod: false }), X); delete s.total; return s;
+  }
+  /* allCost(P, list): the Cost estimate of the every-girder report: each type's n_st from its first line's report (govRows nst), else stiffCount;
+     null, as allBom, unless every girder's report data is there (bom) */
+  function allCost(P, list) {
+    if (!list.length || !list.every(G => G.bom)) return null;
+    const C = SCNT(); if (!C) return { id: 'cost', ...costNA('ui/shear.js is not loaded.') };
+    const s = costSec(P, t => { const G = list.find(q => q.gi === t && q.nst != null); return G ? { n: G.nst, mod: true } : { n: C(P, t), mod: false }; }, { allRep: true }); delete s.total; return { id: 'cost', ...s };
+  }
   /* dfFigs(B): the cross-section with the wheel positions of each LLDF case (ui/gfxa.js loadsGraphic, the tab's own drawing), exterior girder G1 and the reported girder,
      every region of R.regions (SBSIMP 2026-12-02, display only: was regions[0] only) */
   function dfFigs(B) {
@@ -1184,7 +1251,7 @@
     (B.dkOn ? SECTIONS_DK : SECTIONS).forEach(([k, label]) => {
       if (k === 'dk' && !B.dk) X.gov.push({ mod: 'Deck', grp: DK_GRP, check: 'Deck design: not calculated', loc: B.err.dk || 'input error', r: NaN, key: null });   // DK: an input error is REVIEW, not silence
       if (k === 'sum' || k === 'exec' || k === 'sign') return;   // built after the modules (exec, sum) or last (sign)
-      if (k === 'basis' || k === 'bom') { if (on(k) && !X.cells) {   /* SPD: not in the Summary's cells model (they write nothing a cell reads) */ let s0; try { s0 = (k === 'basis' ? basis : bom)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
+      if (k === 'basis' || k === 'bom' || k === 'cost') { if (on(k) && !X.cells) {   /* SPD: not in the Summary's cells model (they write nothing a cell reads) */ let s0; try { s0 = (k === 'basis' ? basis : k === 'bom' ? bom : cost)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
       const want = on(k);
       if (k === 'proj') { if (want) { const s0 = proj(B, X), v3 = snapSub({ snap3d: opt.snap3d }); if (v3) s0.subs.push(v3); secs.push({ id: k, ...s0 }); X.made.add(k); } return; }   // RPX: + the 3D view captured
       if (k === 'defl' && !DEFL_ON()) return;
@@ -1248,6 +1315,7 @@
     if (SM && SM.cells && SM.MODS && B.src !== 'file' && !B.custom) { try { const parts = {}; SM.MODS.forEach(m => { parts[m.k] = m.k === 'an' ? B : {}; });
       const G = SM.cells(B.P, B.g, parts), D = G.depth; out.sum = { gi: G.gi, label: G.label, cells: G.cells, warn: G.warn, notes: [], err: G.err, gov: [], ...(D ? { depth: { flagged: !!D.flagged, comp: D.comp, rows: (D.rows || []).map(q => ({ k: q.k, need: q.need, have: q.have })) } } : {}) }; } catch (e) { /* no Executive summary for this build */ } }
     try { out.bom = bomItems(B); } catch (e) { /* no bill of materials items */ }
+    out.nst = nstMod(B);   // SBCOST (2026-12-07): its intermediate stiffeners, for the every-girder Cost estimate
     return out;
   }
   /* ---------- every girder: Executive summary and bill of materials (EXA, BOM2; 2026-11-23, engineer's request; display only) ----------
@@ -1341,7 +1409,8 @@
     // EXA, BOM2 (2026-11-23): the Executive summary first, the bill of materials last (each only when every girder's data is there)
     let EX = null, BM = null; try { EX = allExec(P, list); } catch (e) { EX = { id: 'exec', title: 'Executive summary', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; }
     try { BM = allBom(P, list); } catch (e) { BM = { id: 'bom', title: 'Steel bill of materials', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; }
-    const allSecs = numberFigs([EX ? { id: EX.id, title: EX.title, subs: EX.subs } : null, { id: 'all', title: 'Summary of every girder', subs }, { id: 'per', title: 'Governing checks of each girder', subs: per }, BM].filter(Boolean));   // RPX: Figure n.m
+    let CS = null; try { CS = allCost(P, list); } catch (e) { CS = { id: 'cost', ...costNA('Report error: ' + (e && e.message)) }; }   // SBCOST (2026-12-07): after the bill of materials
+    const allSecs = numberFigs([EX ? { id: EX.id, title: EX.title, subs: EX.subs } : null, { id: 'all', title: 'Summary of every girder', subs }, { id: 'per', title: 'Governing checks of each girder', subs: per }, BM, CS].filter(Boolean));   // RPX: Figure n.m
     return { refs: [['AASHTO LRFD', 'AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024). The articles are cited step by step in each girder\'s own report (Report tab, scope "Selected girder": its References list them).'], ['MBE', 'AASHTO Manual for Bridge Evaluation, 4th Ed. (2026), Section 6 Part A (LRFR): the load rating rows.']],
       title: 'Steel Bridge Design', subtitle: `Calculation report: every girder (governing ratios)${p.name ? ', ' + p.name : ''}`, code: `${ED}; MBE 4th Ed. (2026) (load rating). Governing ratio of each check group, every girder; each value is worked in that girder's own report.`,
       info: [['Project No', p.number], ['Computed by', p.designer], ['Date', p.date], ['Project', p.name], ['Checked by', p.checker], ['Owner', window.SBDModel.clientName(P)]],

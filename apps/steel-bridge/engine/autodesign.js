@@ -235,6 +235,14 @@
     (extra || []).forEach(s => w.steps.push(s));
     return w.steps;
   }
+  /* costNow(P, nStiff, o) (SBCOST, 2026-12-07; the report's Cost estimate): the current design priced as the "now" row of the Candidates
+     table prices it, run() cur: costOf(layoutOf(P), settings(P), nStiff), girder 1's plates on N_b girder lines. o (optional): { t: girder
+     type t's plates in place of girder 1's (layoutOf of the project with that type alone: the "now" row of type t's run, typeProject), n: the
+     number of girder lines priced in place of N_b }. Returns { L, S, c (costOf), steps (candSteps) }. Nothing is changed. */
+  function costNow(P, nStiff, o) {
+    o = o || {}; const S = settings(P), L0 = layoutOf(o.t == null ? P : { ...P, girders: [P.girders[o.t]] }), L = o.n != null ? { ...L0, nb: o.n } : L0, c = costOf(L, S, nStiff);
+    return { L, S, c, steps: candSteps(L, S, c) };
+  }
 
   /* ---------- span-to-depth guidance (AASHTO LRFD 10th Ed. Art. 2.5.2.6.3, Table 2.5.2.6.3-1, p. 2-14: optional criteria) ----------
      depthGuide(spans, cont): the steel I-girder rows of the table, L = the longest span (ft): depth of the I-beam portion of a composite
@@ -1096,5 +1104,5 @@
   }
   /* applyJoint(P, J): the girders of the joint run (every type's best plates, J.G) for P, and the girders before for Undo: { girders, undo } */
   function applyJoint(P, J) { const keep = clone(P.girders); return { girders: P.girders.map((g, t) => ({ ...clone(g), segments: clone(J.G[t].segments) })), undo: { girders: keep } }; }
-  window.SBDAutoDesign = { beffResetNote, depthGuide, depthFlag, TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
+  window.SBDAutoDesign = { beffResetNote, depthGuide, depthFlag, TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, candSteps, costNow, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
 })();
