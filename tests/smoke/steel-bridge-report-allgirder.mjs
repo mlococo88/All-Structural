@@ -40,7 +40,7 @@ for (const [vw, vh] of [[1400, 1000], [390, 844]]) {
     const a = await p.evaluate(() => { const doc = document.querySelector('.rp-doc'), h = [...doc.querySelectorAll('.rp-h1')].map(x => x.textContent.trim()), sv = doc.querySelector('figure svg[role="img"]'), tb = doc.querySelector('.rp-tbl');
       return { h, verdict: sv && sv.getAttribute('aria-label'), sub: sv ? sv.querySelectorAll('text')[1].textContent : '', rows: tb.querySelectorAll('tbody tr').length, see: tb.querySelectorAll('tbody a.rp-see, tbody a[href^="#"]').length,
         go: [...tb.querySelectorAll('tbody a.rp-go')].map(x => x.dataset.rpgoto), txt: doc.textContent, bad: doc.querySelectorAll('.rp-bad').length, kErr: doc.querySelectorAll('.katex-error').length }; });
-    assert.match(a.h[0], /^1\. Executive summary/); assert.match(a.h[1], /Summary of every girder/); assert.match(a.h[a.h.length - 1], /Steel bill of materials/);
+    assert.match(a.h[0], /^1\. Executive summary/); assert.match(a.h[1], /Summary of every girder/); assert.match(a.h[a.h.length - 2], /Steel bill of materials/); assert.match(a.h[a.h.length - 1], /Cost estimate/);   // SBCOST (2026-12-07): the Cost estimate after the bill of materials
     assert.match(a.verdict, /^(PASS|FAIL|REVIEW)$/); assert.equal(a.rows, 14, 'one row per limit state'); assert.equal(a.bad, 0, 'unresolved §'); assert.equal(a.kErr, 0);
     assert.equal(a.go.length, 14); assert.ok(a.go.includes('flex') && a.go.includes('rt')); assert.ok(a.see >= 14, `${a.see} links in the table`);
     ['Governing D/C:', 'Not included in the verdict', 'Governing girder', 'Girder and bridge totals', 'Cross-frames (bridge)'].forEach(t => assert.ok(a.txt.includes(t), t));
