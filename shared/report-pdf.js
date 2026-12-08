@@ -18,7 +18,7 @@
      - tables: column widths from their content (min / max content widths, wrapped to the page), the header row repeated on every page,
        a row never split; the cell colours of the screen;
      - figures: the report's SVG (the figure HTML is laid out off screen with the page's styles, the computed styles written onto a copy of
-       each SVG, text set in the embedded sans font), its legends and captions as text; an <img> (the 3D view capture) as its PNG;
+       each SVG, text set in the embedded sans font), its legends and captions as text; an <img> (the 3D view capture) as its PNG, an SVG <img> as inline SVG (vectors);
      - headings kept with what follows; a section starts a new page when less than 2.35 in is left (the print rule PGB).
    Text notation in titles, notes and cells ($…$) is set as the screen does it, by SharedSteps' built-in renderer (subscripts,
    superscripts, Greek), as text.
@@ -45,7 +45,7 @@
                                   opt.file: the PDF's file name (default "report.pdf"). Call after each SharedReport.mount.
      layout                    -> the pure pieces (no DOM, no library; tests/engine/report-pdf.test.mjs):
                                   tokens(text), atomize(runs, measure), breakLines(atoms, width, measure), colWidths(min, max, avail, wide),
-                                  paginate(blocks, bodyH), fileName(s), utf16(s) */
+                                  paginate(blocks, bodyH), fileName(s), utf16(s), splitTex(tex), FALLBACK (character -> stand-in) */
 (function () {
   'use strict';
   const VERSIONS = { jspdf: '2.5.1', svg2pdf: '2.2.3', mathjax: '3.2.2' };
@@ -74,6 +74,31 @@
     if (p.length > 2 && p[0] === '$' && p[p.length - 1] === '$') return { k: 'tex', t: p.slice(1, -1) };
     return { k: 'text', t: p };
   });
+  /* a TeX part split before its operators at brace depth 0 (+, −, =, ≤, ≥, <, >, ×, ·; never inside { }, \left … \right or
+     \begin{…} … \end{…} (cases, gathered, …; RPFIX 2026-12-08: an environment was cut, MathJax could not set the pieces)), so a long
+     substituted line wraps at an operator, the operator starting the next line; [t] when it has no such place. Each piece is trimmed;
+     a TeX control space "\ " left at a piece's end is written "~" (RPFIX 2026-12-08: trimmed to a lone "\", SharedSteps threw on it). */
+  const texTrim = x => { x = x.trim(); const m = /\\+$/.exec(x); return m && m[0].length % 2 ? x.slice(0, -1) + '~' : x; };
+  function splitTex(t) {
+    const out = []; let d = 0, a = 0;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === '\\') { const m = /^\\([A-Za-z]+|.)/.exec(t.slice(i)); const w = m ? m[1] : '';
+        if (w === 'left' || w === 'begin') d++; else if (w === 'right' || w === 'end') d--;   // \begin{…} … \end{…}: one environment, never split (RPFIX)
+        else if (d === 0 && /^(le|ge|leq|geq|lt|gt|ne|times|cdot|minus)$/.test(w) && i > a && t.slice(a, i).trim()) { out.push(t.slice(a, i)); a = i; }
+        i += m ? m[0].length - 1 : 0; continue; }
+      if (c === '{') { d++; continue; } if (c === '}') { d--; continue; }
+      if (d === 0 && /[+\-=<>]/.test(c) && i > a) { const before = t.slice(a, i).trim(); if (before && !/[+\-=(\[{^_,<>]$/.test(before)) { out.push(t.slice(a, i)); a = i; } }
+    }
+    out.push(t.slice(a));
+    return out.map(texTrim).filter(Boolean);
+  }
+  /* PDF text: a character the embedded fonts lack is written as one they have (RPFIX 2026-12-08), else "?" (listed in the warnings).
+     Used only where the font has no glyph (STANDIN, in build, is used always). */
+  const FALLBACK = { '⇒': '→', '⇐': '←', '↗': '↑', '↖': '↑', '↘': '↓', '↙': '↓', '∥': '||', '⚠': '(!)', 'ℹ': '(i)', '⊕': '(+)', '∮': '∫',
+    '∝': '~', 'ᵀ': 'T', '\u20d7': '', '◀': '◄', '▶': '►', '⊗': '(x)', '⊥': 'perp.', '★': '*', '◆': '◊', '▸': '›', 'ᴄ': 'C', 'ʀ': 'R', 'ᴛ': 'T', 'ᶠ': 'f',
+    'ₕ': 'h', 'ₖ': 'k', 'ₗ': 'l', 'ₘ': 'm', 'ₙ': 'n', 'ₚ': 'p', 'ₛ': 's', 'ₜ': 't', 'ᵢ': 'i', 'ⱼ': 'j', 'ᵣ': 'r', 'ᵤ': 'u', 'ᵥ': 'v',
+    'ᵦ': 'β', 'ᵧ': 'γ', 'ᵨ': 'ρ', 'ᵩ': 'φ', 'ᵪ': 'χ', 'ⁱ': 'i', '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', '⁺': '+', '⁼': '=', '⁽': '(', '⁾': ')' };
   /* atoms: words (one or more fragments, no break inside), glue (a breakable space) and hard breaks. A run is { t, f, s, z, dy, c, … } (text)
      or { box: { w, asc, desc }, … }, or { br: true }. measure(run) -> the width of run.t. */
   const metr = r => r.box ? { asc: r.box.asc - (r.dy || 0), desc: r.box.desc + (r.dy || 0) } : { asc: 0.93 * r.z - (r.dy || 0), desc: 0.27 * r.z + (r.dy || 0) };
@@ -231,7 +256,7 @@
       try { doc.setFont(FAM.serif, 'normal'); const md = doc.getFont().metadata; ok = !!(md && md.characterToGlyph && md.characterToGlyph(ch.codePointAt(0))); } catch (e) { ok = true; }
       glyph.set(ch, ok); return ok; };
     const clean = t => { let o = ''; for (const ch of String(t)) { const c = ch.codePointAt(0); if (c < 32 || (c >= 127 && c < 160)) { o += ' '; continue; }
-      if (STANDIN[ch] != null) { o += STANDIN[ch]; continue; } if (c < 128 || has(ch)) o += ch; else { miss.add(ch); o += '?'; } } return o; };
+      if (STANDIN[ch] != null) { o += STANDIN[ch]; continue; } if (c < 128 || has(ch)) o += ch; else if (FALLBACK[ch] != null) o += FALLBACK[ch]; else { miss.add(ch); o += '?'; } } return o; };
     const UW = new Map();
     const measure = r => { const k = r.f + r.s + '|' + r.t; let u = UW.get(k); if (u == null) { doc.setFont(FAM[r.f], r.s); u = doc.getStringUnitWidth(r.t); UW.set(k, u); } return u * r.z; };
     const R = (t, o) => ({ t: clean(t), f: 'serif', s: 'normal', z: Z.body, dy: 0, c: C.ink, ...(o || {}) });
@@ -312,11 +337,18 @@
 
     /* ---------- MathJax: TeX -> SVG boxes ---------- */
     const MJ = L.MathJax, EQ = new Map(); let nEq = 0, eqErr = 0;
+    /* the page's own MathJax may cache glyphs ("global": <use> of defs outside the SVG; "local": defs inside it), which svg2pdf cannot
+       draw: each conversion here runs with fontCache "none" (glyphs as paths) and the page's setting is put back at once (RPFIX
+       2026-12-08; the conversion is synchronous, so the page's own typesetting never sees the change) */
+    const OJ = MJ.startup && (MJ.startup.output || (MJ.startup.document && MJ.startup.document.outputJax));
     function tex(t) {
       let e = EQ.get(t); if (e) return e;
       let svg = null, err = false;
-      try { const node = MJ.tex2svg('\\displaystyle ' + t, { display: false }); svg = node.querySelector('svg'); err = !!(svg && svg.querySelector('[data-mjx-error], merror, [data-mml-node="merror"]')); }
+      const fc = OJ && OJ.options ? OJ.options.fontCache : null;
+      try { if (fc != null) OJ.options.fontCache = 'none';
+        const node = MJ.tex2svg('\\displaystyle ' + t, { display: false }); svg = node.querySelector('svg'); err = !!(svg && svg.querySelector('[data-mjx-error], merror, [data-mml-node="merror"]')); }
       catch (x) { err = true; }
+      finally { if (fc != null) OJ.options.fontCache = fc; }
       if (!svg || err) { eqErr++; warnings.push('equation not set by MathJax (text instead): ' + t.slice(0, 80)); e = { err: true }; EQ.set(t, e); return e; }
       const vb = (svg.getAttribute('viewBox') || '0 0 0 0').split(/[\s,]+/).map(Number);
       svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style'); svg.removeAttribute('role'); svg.removeAttribute('focusable');
@@ -333,22 +365,6 @@
       window.katex = { renderToString: t => { parts.push(String(t).replace(/^\\displaystyle /, '')); return '\u0001' + (parts.length - 1) + '\u0002'; } };
       let h; try { h = ST.line({ ...s, value: null, unit: '' }, true); } finally { window.katex = K; }
       return String(h).split(/\u0001(\d+)\u0002/).map((x, i) => (i % 2 ? { tex: parts[+x] } : { html: x })).filter(p => p.tex != null || p.html);
-    }
-    /* a TeX part split before its operators at brace depth 0 (+, −, =, ≤, ≥, <, >, ×, ·; never inside { } or \left … \right), so a long
-       substituted line wraps at an operator, the operator starting the next line; [t] when it has no such place */
-    function splitTex(t) {
-      const out = []; let d = 0, a = 0;
-      for (let i = 0; i < t.length; i++) {
-        const c = t[i];
-        if (c === '\\') { const m = /^\\([A-Za-z]+|.)/.exec(t.slice(i)); const w = m ? m[1] : '';
-          if (w === 'left') d++; else if (w === 'right') d--;
-          else if (d === 0 && /^(le|ge|leq|geq|lt|gt|ne|times|cdot|minus)$/.test(w) && i > a && t.slice(a, i).trim()) { out.push(t.slice(a, i)); a = i; }
-          i += m ? m[0].length - 1 : 0; continue; }
-        if (c === '{') { d++; continue; } if (c === '}') { d--; continue; }
-        if (d === 0 && /[+\-=<>]/.test(c) && i > a) { const before = t.slice(a, i).trim(); if (before && !/[+\-=(\[{^_,<>]$/.test(before)) { out.push(t.slice(a, i)); a = i; } }
-      }
-      out.push(t.slice(a));
-      return out.map(x => x.trim()).filter(Boolean);
     }
     let eqSplit = 0, eqScaled = 0, eqMinK = 1;
     const fit = (b, avail) => { if (b.w <= avail) return b; const k = avail / b.w; eqScaled++; eqMinK = Math.min(eqMinK, k); return { ...b, w: b.w * k, asc: b.asc * k, desc: b.desc * k }; };
@@ -408,9 +424,42 @@
       return cp;
     }
     const BIG = el => el.tagName.toLowerCase() === 'svg' && !el.classList.contains('va-mini') && el.getBoundingClientRect().width > 60;
-    function figure(it) {
+    /* an <img> whose source is SVG (data:image/svg+xml, or a .svg file) cannot be written as a PNG (RPFIX 2026-12-08: it was skipped with
+       a warning): a data: SVG is put in its place as inline <svg> at the image's size (drawn as vectors, its text in the embedded font);
+       a .svg file is drawn into a canvas (a PNG; skipped with a warning when the browser does not allow it) */
+    const SVGSRC = /^data:image\/svg\+xml/i, SVGFILE = /\.svg(?:[?#]|$)/i;
+    async function svgImgs(root) {
+      for (const n of root.querySelectorAll('img')) {
+        const src = n.getAttribute('src') || ''; if (!SVGSRC.test(src) && !SVGFILE.test(src)) continue;
+        if (!SVGSRC.test(src) && !n.complete) await Promise.race([new Promise(r => { n.onload = n.onerror = r; }), new Promise(r => setTimeout(r, 3000))]);
+        svgImg(n, src);
+      }
+    }
+    function svgImg(n, src) {
+      const r = n.getBoundingClientRect(), aw = parseFloat(n.getAttribute('width')), ah = parseFloat(n.getAttribute('height'));
+      if (SVGSRC.test(src)) {
+        let txt = ''; try { const i = src.indexOf(','), head = src.slice(0, i); txt = /;base64/i.test(head) ? decodeURIComponent(escape(atob(src.slice(i + 1)))) : decodeURIComponent(src.slice(i + 1)); } catch (e) { warnings.push('an SVG image could not be read'); return; }
+        const s = new DOMParser().parseFromString(txt, 'image/svg+xml').documentElement;
+        if (!s || s.tagName.toLowerCase() !== 'svg' || s.querySelector('parsererror')) { warnings.push('an SVG image could not be read'); return; }
+        const sw = parseFloat(s.getAttribute('width')), sh = parseFloat(s.getAttribute('height'));
+        if (!s.getAttribute('viewBox') && sw && sh) s.setAttribute('viewBox', `0 0 ${sw} ${sh}`);
+        const vb = (s.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+        let w = r.width || aw || sw || vb[2] || 300, h = r.height || ah || (vb[2] ? w * vb[3] / vb[2] : sh || 150);
+        if (!r.height && ah && !aw && vb[3]) w = h * vb[2] / vb[3];
+        const el = document.importNode(s, true); el.setAttribute('width', String(w)); el.setAttribute('height', String(h));
+        if (n.getAttribute('style')) el.setAttribute('style', n.getAttribute('style')); else el.removeAttribute('style');
+        if (n.getAttribute('class')) el.setAttribute('class', n.getAttribute('class'));
+        n.parentNode.replaceChild(el, n); return; }
+      try { if (!n.complete || !n.naturalWidth) throw new Error('not loaded');
+        const w = r.width || aw || n.naturalWidth, h = r.height || ah || n.naturalHeight, c = document.createElement('canvas');
+        c.width = Math.round(w * 3); c.height = Math.round(h * 3); c.getContext('2d').drawImage(n, 0, 0, c.width, c.height);
+        const png = c.toDataURL('image/png'); n.style.width = w + 'px'; n.style.height = h + 'px'; n.setAttribute('src', png); }
+      catch (e) { warnings.push('an SVG image file not written: ' + src.slice(0, 80)); }
+    }
+    async function figure(it) {
       const host = stageEl().firstChild; host.innerHTML = `<figure class="rp-fig" style="margin:0">${it.svg || ''}</figure>`;
       const fig = host.firstChild, parts = [], k = 0.75;   // CSS px -> pt
+      await svgImgs(fig);
       const box = (n, st) => { const r = n.getBoundingClientRect(); if (!r.width || !r.height) return null; let w = r.width * k, h = r.height * k;
         const cap = (st && st.z ? st.z : 9) * 1.1; if (h > cap) { w *= cap / h; h = cap; }   // a swatch in a legend line: at most the text's height
         if (n.tagName.toLowerCase() === 'img') return { kind: 'img', src: n.src, w, asc: h * 0.8, desc: h * 0.2 };
@@ -533,7 +582,7 @@
       return out;
     }
     async function figureBlocks(it) {
-      const parts = figure(it), out = [];
+      const parts = await figure(it), out = [];
       let maxH = BODY_H * 0.8;
       parts.forEach(p => {
         if (p.svg || p.img) { let w = Math.min(p.w, W), h = p.h * w / p.w; if (h > maxH) { w *= maxH / h; h = maxH; }
@@ -886,5 +935,5 @@
     return { run, line, button: btn };
   }
 
-  window.SharedReportPdf = { VERSIONS, URLS, load, build, save, attach, layout: { tokens, atomize, breakLines, colWidths, paginate, fileName, utf16 } };
+  window.SharedReportPdf = { VERSIONS, URLS, load, build, save, attach, layout: { tokens, atomize, breakLines, colWidths, paginate, fileName, utf16, splitTex, FALLBACK } };
 })();

@@ -70,3 +70,50 @@ test('report-pdf: outline titles as UTF-16BE, file names', () => {
   assert.deepEqual(J(W.VERSIONS), { jspdf: '2.5.1', svg2pdf: '2.2.3', mathjax: '3.2.2' });
   assert.ok(W.URLS.jspdf[0].startsWith('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/'), 'cdnjs first');
 });
+
+// RPFIX (2026-12-08): a TeX control space "\ " just before the operator a long equation is split at stayed as a lone "\" at the end of
+// the piece (each piece was trimmed), and SharedSteps.toText / render threw on it, so no PDF was written. The piece now ends in "~".
+test('report-pdf: splitTex keeps a control space before the split operator ("\\ " -> "~"), never a lone "\\"', () => {
+  const ST = loadShared('steps.js').SharedSteps;
+  const t = 'D\\sqrt{q_z} = 1.2\\sqrt{28.3} = 6.38\\ >\\ 2.5\\ \\text{psf} + 3\\ -\\ 4';
+  const P = LY.splitTex(t);
+  assert.deepEqual(J(P), ['D\\sqrt{q_z}', '= 1.2\\sqrt{28.3}', '= 6.38~', '>\\ 2.5\\ \\text{psf}', '+ 3~', '-\\ 4']);
+  P.forEach(x => { assert.ok(!/(^|[^\\])(\\\\)*\\$/.test(x), 'no lone trailing \\: ' + x); assert.doesNotThrow(() => ST.toText(x), x); });
+  assert.throws(() => ST.toText('6.38\\'), 'the old piece (a lone "\\") is what SharedSteps threw on');
+  // unchanged: a TeX line break "\\" at a piece's end (an even number of backslashes) and the plain split
+  assert.deepEqual(J(LY.splitTex('a \\\\ + b')), ['a \\\\', '+ b']);
+  assert.deepEqual(J(LY.splitTex('M_u = 1.25(10) + 1.75(20) \\le \\phi M_n')), ['M_u', '= 1.25(10)', '+ 1.75(20)', '\\le \\phi M_n']);
+});
+
+// RPFIX (2026-12-08): \begin{cases} … \end{cases} / \begin{gathered} … \end{gathered} were cut at operators inside the environment,
+// so MathJax could not set the pieces. An environment is now one unit (split only around it; a part that is all one environment is
+// not split and is scaled down when too wide).
+test('report-pdf: splitTex never splits inside \\begin{…} … \\end{…}', () => {
+  const cases = 's = \\begin{cases} 2d_b + 1 & n \\le 4 \\\\ \\lfloor (n-2)/2 \\rfloor & n > 4 \\end{cases}';
+  assert.deepEqual(J(LY.splitTex(cases)), ['s', '= \\begin{cases} 2d_b + 1 & n \\le 4 \\\\ \\lfloor (n-2)/2 \\rfloor & n > 4 \\end{cases}']);
+  const g = '\\begin{gathered} t = \\sqrt{\\frac{2 M}{0.9 F_y}} = \\sqrt{\\frac{2(4.5)}{0.9(36)}} \\\\ = 0.527 + 0 \\end{gathered}';
+  assert.deepEqual(J(LY.splitTex(g)), [g]);
+  assert.deepEqual(J(LY.splitTex('a + \\begin{gathered} b = c \\end{gathered} - d')), ['a', '+ \\begin{gathered} b = c \\end{gathered}', '- d']);
+});
+
+// RPFIX (2026-12-08): characters the embedded fonts lack were written as "?". Each now has a stand-in the fonts have (read from the
+// fonts' own cmap tables here), applied only where the font has no glyph.
+test('report-pdf: FALLBACK covers the missing glyphs with characters the embedded fonts have', () => {
+  const F = loadShared('report-pdf-fonts.js').SharedReportPdfFonts;
+  const cmap = b => { const n = b.readUInt16BE(4); let off; for (let i = 0; i < n; i++) { const r = 12 + 16 * i; if (b.toString('latin1', r, r + 4) === 'cmap') off = b.readUInt32BE(r + 8); }
+    const set = new Set(), nt = b.readUInt16BE(off + 2);
+    for (let i = 0; i < nt; i++) { const so = off + b.readUInt32BE(off + 8 * i + 8); if (b.readUInt16BE(so) !== 4) continue;   // format 4 (BMP)
+      const sc = b.readUInt16BE(so + 6) / 2, E = so + 14, S = E + 2 * sc + 2, D = S + 2 * sc, O = D + 2 * sc;
+      for (let s = 0; s < sc; s++) { const end = b.readUInt16BE(E + 2 * s), st = b.readUInt16BE(S + 2 * s), dl = b.readInt16BE(D + 2 * s), ro = b.readUInt16BE(O + 2 * s);
+        for (let c = st; c <= end && c !== 0xffff; c++) { let g = ro ? b.readUInt16BE(O + 2 * s + ro + 2 * (c - st)) : c + dl; if (ro && g) g += dl; if (g & 0xffff) set.add(c); } } }
+    return set; };
+  const faces = Object.entries(F.files).map(([k, v]) => [k, cmap(Buffer.from(v, 'base64'))]);
+  const inAll = ch => ch.codePointAt(0) < 128 || faces.every(([, s]) => s.has(ch.codePointAt(0)));
+  assert.ok(inAll('→') && inAll('φ') && inAll('◄') && !inAll('⇒'), 'cmap read');
+  for (const ch of '⇒∥↗⚠ℹ⊕∮∝ᵀₕᵧᵤₗₜₘₙₚₛₖᵢⱼᵥᵣᵨ◀⊗★◆⊥▸ᴄʀᴛᶠ') assert.ok(LY.FALLBACK[ch] != null, 'a fallback for ' + ch);
+  for (const [ch, to] of Object.entries(LY.FALLBACK)) {
+    assert.ok(!inAll(ch), `${ch} is not in the fonts (a fallback is used only where the font has no glyph)`);
+    for (const c of to) assert.ok(inAll(c), `${ch} -> ${to}: ${c} is in every embedded face`); }
+  assert.ok(inAll('ₑ') && inAll('ₓ'), 'ₑ and ₓ are in the fonts (no fallback needed)');
+  assert.equal(LY.FALLBACK['⇒'], '→'); assert.equal(LY.FALLBACK['∥'], '||'); assert.equal(LY.FALLBACK['ₙ'], 'n'); assert.equal(LY.FALLBACK['ᵧ'], 'γ');
+});
