@@ -12,6 +12,8 @@
 //    square, the tension checks on the smallest.
 // 4. the Input & Schematics card (figure + comparison) renders, leaves S and CC as they were, its worked lines typeset,
 //    and the Report contains the card; an anchor outside the square is blocked.
+// 5. BCSQ-CAP (engineer decision 2026-12-08): the chord square side is limited to √π·R = 0.886D; the logged check
+//    case pinned with literal values (s 33.94 → 31.90 in, φN_cbg 50.29 → 46.65 kip; exact circle 30.04 kip unchanged).
 // One browser at a time. Exit code 0 when every check passes.
 import fs from 'fs';
 import os from 'os';
@@ -81,6 +83,8 @@ async function checks(src) {
         out.hand[m] = { hef: tb.hef, ca: tb.ca, ANc: tb.ANc, ANco: tb.ANco, psi: tb.psi_ed, Nb: tb.Nb, Ncbg: tb.Ncbg, phi: tb.phiNcbg, alt: tb.alt ? tb.alt.phiNcbg : null,
           Tg: c.Tu_group, cases: vc.cases ? vc.cases.map(k => [k.id, k.ca1, k.sb.AVc, k.sb.phiVcbg]) : [], sbk: { ca1: cap.sbk.ca1, AVc: cap.sbk.AVc, phi: cap.sbk.phiVcbg, edge: cap.sbk.govEdge },
           errs: VALIDATION.errs.map(e => e.msg) };
+        { const E = bpEqSquares(); out.hand[m].sq = E.dirs.map(d => [d.name, d.sc, d.s, d.capped]); out.hand[m].sCap = E.sCap;
+          out.hand[m].stepLines = (bpSqSteps('T')[0] || { lines: [] }).lines.join(' '); }
         texCheck('hand ' + m, tb.steps); texCheck('hand ' + m, cap.sbk.steps);
       }
       /* 3. per-direction chord squares: plate offset x = +3 → rows at x = +9 / −3 and y = ±6 */
@@ -116,6 +120,21 @@ async function checks(src) {
       out.blocked = ['inscribed', 'chord'].map(m => { run({ m, patch: wide }); return VALIDATION.errs.filter(e => /square/.test(e.msg)).map(e => e.msg); }).flat();
       run({ m: 'exact', patch: wide });
       out.notBlockedExact = VALIDATION.errs.length === 0;
+      /* 6. BCSQ-W: chord vs exact-circle warning (display only) */
+      out.warn = {};
+      for (const m of ['chord', 'exact', 'inscribed']) {
+        run({ m, combos: [{ name: 'U', P: 40, Vx: 10, Vy: 0, Mx: 0, My: 0 }] }); validateInputs();
+        const phi = comboCapacities(CC, CC.combos[0]).tb.phiNcbg, vphi = comboCapacities(CC, CC.combos[0]).sbk.phiVcbg, sBefore = JSON.stringify(S);
+        const cmp = bpChordExactCmp();
+        const phiAfter = comboCapacities(CC, CC.combos[0]).tb.phiNcbg, restoredS = JSON.stringify(S) === sBefore;
+        const page = id => { const p = document.getElementById(id); return p ? p.textContent : ''; };
+        S.detailCombo = 0; S.ui.tab = 'tabConc'; buildOutput(); const conc = page('page_tabConc');
+        S.ui.tab = 'tabSummary'; buildOutput(); const summ = page('page_tabSummary');
+        let rep = ''; try { buildPrintReport(); const h = document.getElementById('printReport'); rep = h ? h.textContent : ''; if (h) h.innerHTML = ''; } catch (e) { rep = 'ERR ' + e; }
+        const chk = conc.match(/Chord-square φN_cbg[^;]*/);
+        out.warn[m] = { warns: VALIDATION.warns.filter(t => /Chord-square/.test(t)), cmp: cmp && { N: cmp.rows[0].N, V: cmp.rows[0].V }, phi, vphi, phiAfter, restoredS,
+          conc: chk ? chk[0] : null, concNote: /Chord method check against the exact circle/.test(conc), summ: /Chord-square φN_cbg/.test(summ), rep: /Chord-square φN_cbg/.test(rep), repErr: rep.startsWith('ERR') ? rep : null };
+      }
       return out; }, { BUILD });
     if (args.shots) {
       fs.mkdirSync(args.shots, { recursive: true });
@@ -148,7 +167,8 @@ function squareHand(s) {   /* 4 anchors at (±6, ±6) on a concentric square s �
   const Ncbg = Math.min(ANc / ANco, 4) * psi * Nb;
   return { s, ca, hef, ANc, ANco, psi, Nb, Ncbg, phi: 0.7 * Ncbg };
 }
-const R = 18, sChord = 2 * Math.sqrt(R * R - 36), sIns = 36 / Math.SQRT2;
+/* BCSQ-CAP (engineer decision 2026-12-08): each chord square side is limited to √π·R (the equal-area square) */
+const R = 18, sCap = Math.sqrt(Math.PI) * R, sChordRaw = 2 * Math.sqrt(R * R - 36), sChord = Math.min(sChordRaw, sCap), sIns = 36 / Math.SQRT2;
 const H = { chord: squareHand(sChord), inscribed: squareHand(sIns) };
 { /* exact circle, BC-8 "lesser": the full h_ef = 12 governs here (worked both ways) */
   const ca = R - 6 * Math.SQRT2, ANc = Math.PI * R * R;   // union of the 1.5h_ef squares covers the whole disc for both h_ef
@@ -183,7 +203,7 @@ for (const m of ['exact', 'chord', 'inscribed']) {
   if (g.errs.length) { fail = true; console.log(`  FAIL ${m}: validation errors ${g.errs.join(' | ')}`); }
 }
 console.log('3. chord squares per direction, plate offset x = +3 (rows at x = +9, −3; y = ±6)');
-{ const d = r.dir, sOf = o => 2 * Math.sqrt(R * R - o * o), want = { '+x': sOf(9), '-x': sOf(-3), '+y': sOf(6), '-y': sOf(-6) };
+{ const d = r.dir, sOf = o => Math.min(2 * Math.sqrt(R * R - o * o), sCap), want = { '+x': sOf(9), '-x': sOf(-3), '+y': sOf(6), '-y': sOf(-6) };
   d.s.forEach(([n, o, s]) => chk(`s_${n} (o = ${o})`, s, want[n], 1e-9));
   chk('s for tension = smallest (+x)', d.sMin, sOf(9), 1e-9);
   chk('tension square: c_a,+x = s/2 − 9', d.g.xp, sOf(9) / 2 - 9, 1e-9); chk('tension square: c_a,−x = s/2 − 3', d.g.xn, sOf(9) / 2 - 3, 1e-9);
@@ -204,5 +224,41 @@ console.log('4. card, comparison, report, validation');
   t('anchors outside the inscribed / chord square: blocked', r.blocked.length === 2, r.blocked.join(' | '));
   t('same layout, exact circle: not blocked', r.notBlockedExact);
   t('worked lines typeset (KaTeX)', r.tex.length === 0, r.tex.slice(0, 5).join(' || ')); }
+/* 5. BCSQ-CAP (engineer decision 2026-12-08; ACI 318-19 §17.6.2.1 / §17.7.2.1): the chord square side is limited to
+   √π·R = 0.886D (equal area to the circle). Pinned check case (fixlog BCSQ-CAP): Ø36 pier, 4 anchors at (±6, ±6), h_ef 12,
+   f'c 4 ksi cracked, uplift 40 kip. Before the limit: s = 2√(18² − 6²) = 33.941 in, A_Nc = 1152.0 in², φN_cbg = 50.29 kip.
+   After: s = √π·18 = 31.904 in, c_a = 9.952, h'_ef = 6.635, A_Nc = 1017.88 in² (= πR²), A_Nco = 396.18 in², ψ_ed,N = 1,
+   N_b = 25.940 kip, N_cbg = 66.647 kip, φN_cbg = 46.65 kip. Exact circle unchanged: φN_cbg = 30.04 kip. */
+console.log('5. BCSQ-CAP pinned check case: chord square limited to √π·R');
+{ const g = r.hand.chord, e = r.hand.exact, ins = r.hand.inscribed;
+  const t = (name, ok, extra) => { if (!ok) fail = true; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' ' + extra : ''}`); };
+  chk('√π·R (in)', g.sCap, 31.904169, 1e-5);
+  chk('chord before the limit 2√(18² − 6²) (in)', g.sq[0][1], 33.941125, 1e-5);
+  t('all four chord squares limited to √π·R', g.sq.every(q => q[3] === true && Math.abs(q[2] - g.sCap) < 1e-12));
+  chk('s = 2(c_a + 6) (in)', 2 * (g.ca + 6), 31.904169, 1e-5);
+  chk('c_a,min (in)', g.ca, 9.952085, 1e-5); chk("h'_ef (in)", g.hef, 6.634723, 1e-5);
+  chk('A_Nc (in²) = πR²', g.ANc, 1017.876020, 1e-4); chk('A_Nco (in²)', g.ANco, 396.175956, 1e-4);
+  chk('ψ_ed,N', g.psi, 1, 1e-9); chk('N_b (kip)', g.Nb, 25.940327, 1e-5);
+  chk('N_cbg (kip)', g.Ncbg, 66.647246, 1e-4); chk('φN_cbg (kip) (before 50.29)', g.phi, 46.653072, 1e-4);
+  chk('exact circle φN_cbg unchanged (kip)', e.phi, 30.04, 0.005);
+  chk('inscribed square s = D/√2, not limited (0.707D < 0.886D) (in)', 2 * (ins.ca + 6), 25.455844, 1e-5);
+  chk('inscribed φN_cbg unchanged (kip)', ins.phi, 36.12, 0.005);
+  t('worked step shows min(chord, √π·R)', /\\min\\left\(2\\sqrt\{18\.000\^2-\(6\.000\)\^2\},\\ 31\.904\\right\)=\\min\(33\.941,\\ 31\.904\)=31\.904/.test(g.stepLines), g.stepLines.slice(0, 300)); }
+/* 6. BCSQ-W (engineer decision 2026-12-08): chord method → also the exact circle; warning when the chord-square φN_cbg / φV_cbg
+   exceeds the exact-circle value by more than 10 %. Display only. Check case (above): chord φN_cbg 46.65 vs exact 30.04 kip
+   (+55 %) → warning; φV_cbg 15.70 vs 16.60 kip (−5 %) → none; exact and inscribed → no warning. */
+console.log('6. BCSQ-W: chord-square vs exact-circle warning (display only)');
+{ const w = r.warn, t = (name, ok, extra) => { if (!ok) fail = true; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' ' + extra : ''}`); };
+  const c = w.chord, want = 'Chord-square φN_cbg = 46.65 kip is 55% above the exact-circle 30.04 kip (combination U; the square\'s §17.6.2.1.2 h′_ef reduction (6.63 in against 12.00 in) shrinks A_Nco); consider the Exact circle method.';
+  chk('chord: exact-circle φN_cbg of the same combination (kip)', c.cmp && c.cmp.N && c.cmp.N.ex, 30.043702, 1e-4);
+  chk('chord: excess φN_cbg', c.cmp && c.cmp.N && c.cmp.N.r, 46.653072 / 30.043702 - 1, 1e-6);
+  t('chord: the warning text (validation list)', c.warns.length === 1 && c.warns[0] === want, JSON.stringify(c.warns));
+  chk('chord: φV_cbg chord vs exact, excess (below 10 %, no warning)', c.cmp && c.cmp.V && c.cmp.V.r, 15.697 / 16.603 - 1, 2e-3);
+  t('chord: warning on the Concrete Embedment card, with the note', !!c.conc && c.concNote, c.conc || '');
+  t('chord: warning on the Summary', c.summ); t('chord: warning in the Report', c.rep && !c.repErr, c.repErr || '');
+  chk('chord: φN_cbg unchanged by the comparison (kip)', c.phiAfter, 46.653072, 1e-4); t('chord: S restored', c.restoredS);
+  for (const m of ['exact', 'inscribed']) { const x = w[m];
+    t(`${m}: no comparison, no warning (validation, Concrete card, Summary, Report)`, x.cmp === null && x.warns.length === 0 && !x.conc && !x.concNote && !x.summ && !x.rep); }
+  chk('exact: φN_cbg unchanged (kip)', w.exact.phi, 30.043702, 1e-4); chk('inscribed: φN_cbg unchanged (kip)', w.inscribed.phi, 36.122429, 1e-4); }
 console.log(fail ? 'FAIL' : 'PASS');
 process.exit(fail ? 1 : 0);

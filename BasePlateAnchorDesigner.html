@@ -1133,7 +1133,7 @@ function defaultState(){
            shape:"rect", D:36, circHefReduce:"lesser",
            /* BCSQ (2026-11-18, engineer request): how a circular pier is modelled for the anchor concrete checks,
               circModel: "exact" (the circle, BC-2; default — a save without the field reads as "exact") | "chord"
-              (equivalent square, side = the chord of the circle through the anchor row nearest the edge checked) |
+              (equivalent square, side = the chord of the circle through the anchor row nearest the edge checked, ≤ √π·R) |
               "inscribed" (square of side D/√2). See bpCircModel(). The field is NOT in the defaults: it is written only
               when the user picks a method, so the saved data of every project that never picks one is unchanged. */
            /* BC-5 (2026-11-01): the pier cage of a circular pier as anchor reinforcement (bpCageTension / bpCageShear) */
@@ -1996,11 +1996,16 @@ function bpPierPts(pts){ const C=S.conc, ox=C.plate_off_x||0, oy=C.plate_off_y||
                  that edge (pier coordinates: max x for +x, min x for −x, …); s_d = 2√(R² − o_d²). The square is
                  CONCENTRIC with the pier, so at that row the side edge distances equal the true ones (the chord ends
                  lie on the circle).
+                 BCSQ-CAP (engineer decision 2026-12-08): each s_d is limited to the equal-area square,
+                 s_d = min(2√(R² − o_d²), √π·R), √π·R = 0.886D (s² ≤ πR²), so the equivalent square is never larger
+                 than the pier itself (A_Nc ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1, §17.7.2.1:
+                 the projected area is limited by the member edges). The exact circle and the inscribed square
+                 (0.707D < 0.886D) are not affected.
    - "inscribed" square of side D/√2 = 0.707D, concentric with the pier.
    Both squares go through the RECTANGULAR code paths (a pedestal Bx = By = s with the same plate offset): c_a, A_Nc,
    A_Vc, ψ_ed, §17.6.2.1.2 (the rectangular rule, as for any rectangular pedestal; conc.circHefReduce is the circle's
    by-analogy option and governs the "exact" method only), §17.7.2.1.2, side-face blowout, pryout.
-   Decisions pending engineer review (2026-11-18), "chord":
+   Decisions (2026-11-18; accepted by the engineer 2026-12-08 with the √π·R limit, BCSQ-CAP), "chord":
    (1) a check toward one edge (shear breakout toward +x, −x, +y or −y and its §17.7.2.1(c) parallel check) uses the
        square of that edge's direction, s_d;
    (2) the checks that involve every edge at once (tension breakout A_Nc / ψ_ed,N / §17.6.2.1.2, pryout, side-face
@@ -2016,15 +2021,16 @@ let __bpSqDir=null;   /* internal ("chord"): the edge direction whose square is 
 function bpEqSquares(){
   const R=bpPierR(), D=2*R, q=bpPierPts(anchorCoords());
   const chord=o=>{ const r=R*R-o*o; return r>0? 2*Math.sqrt(r) : 0; };
+  const sCap=Math.sqrt(Math.PI)*R;   /* BCSQ-CAP (engineer decision 2026-12-08): the equal-area square, √π·R = 0.886D */
   const xs=q.map(p=>p.x), ys=q.map(p=>p.y);
   const dirs=[["+x","x",Math.max(...xs)],["-x","x",Math.min(...xs)],["+y","y",Math.max(...ys)],["-y","y",Math.min(...ys)]]
-    .map(([name,ax,o])=>{ const s=chord(o), sg=name[0]==="+"? 1 : -1;
-      return {name,ax,o,s,ca:s/2-sg*o}; });   /* ca: the row's distance to that edge of its own square */
+    .map(([name,ax,o])=>{ const sc=chord(o), s=Math.min(sc,sCap), sg=name[0]==="+"? 1 : -1;
+      return {name,ax,o,sc,s,capped:sc>sCap,ca:s/2-sg*o}; });   /* sc: the chord; s: the square side (≤ √π·R); ca: the row's distance to that edge of its own square */
   const by={}; dirs.forEach(d=>{ by[d.name]=d; });
   const gov=dirs.reduce((m,d)=>(d.s<m.s-1e-12)? d : m, dirs[0]);
   const sIns=D/Math.SQRT2;
   const inside=s=>q.every(p=>Math.abs(p.x)<s/2-1e-9 && Math.abs(p.y)<s/2-1e-9);
-  return {R,D,q,dirs,by,sMin:gov.s,govDir:gov.name,sIns,inside};
+  return {R,D,q,dirs,by,sMin:gov.s,govDir:gov.name,sIns,sCap,inside};
 }
 /* BCSQ: the worked step of the equivalent square a check uses (kind "T": the tension checks, the smallest s_d;
    kind "V": shear breakout toward edge dir). Empty for the exact circle and for a rectangular pedestal. */
@@ -2037,15 +2043,17 @@ function bpSqSteps(kind, dir){
       vars:[["s",fmt(sq,3)+" in","side of the inscribed square (0.707D)"],
             ["model","","The checks below take a rectangular pedestal "+fmt(sq,3)+" × "+fmt(sq,3)+" in with the same plate offset: edge distances, A_Nc, A_Vc and §17.6.2.1.2 / §17.7.2.1.2 follow the rectangular rules. "+see]]}]; }
   const d=(kind==="V" && dir && E.by[dir])? E.by[dir] : E.by[E.govDir], f=v=>fmt(v,3);
-  const chordLine=o=>"s_{"+o.name+"}=2\\sqrt{R^2-o_{"+o.name+"}^2}=2\\sqrt{"+f(R)+"^2-("+f(o.o)+")^2}="+f(o.s)+"\\ \\text{in}";
-  const lines=["R=\\frac{D}{2}="+f(R)+"\\ \\text{in};\\quad o_{d}=\\text{offset of the outermost anchor row parallel to edge }d\\text{ from the pier centre}"];
+  const chordLine=o=>"s_{"+o.name+"}=\\min\\left(2\\sqrt{R^2-o_{"+o.name+"}^2},\\ \\sqrt{\\pi}\\,R\\right)=\\min\\left(2\\sqrt{"+f(R)+"^2-("+f(o.o)+")^2},\\ "+f(E.sCap)+"\\right)=\\min("+f(o.sc)+",\\ "+f(E.sCap)+")="+f(o.s)+"\\ \\text{in}"+(o.capped?"\\ (\\text{limited to }\\sqrt{\\pi}\\,R)":"");
+  const lines=["R=\\frac{D}{2}="+f(R)+"\\ \\text{in};\\quad o_{d}=\\text{offset of the outermost anchor row parallel to edge }d\\text{ from the pier centre}",
+    "\\sqrt{\\pi}\\,R=\\sqrt{\\pi}\\times"+f(R)+"="+f(E.sCap)+"\\ \\text{in}=0.886D\\quad(\\text{equal-area square: }s^2=\\pi R^2="+fmt(Math.PI*R*R,1)+"\\ \\text{in}^2)"];
   if(kind==="V") lines.push(chordLine(d));
   else { E.dirs.forEach(o=>lines.push(chordLine(o)));
     lines.push("s=\\min(s_{+x},s_{-x},s_{+y},s_{-y})=\\min("+E.dirs.map(o=>f(o.s)).join(",\\ ")+")="+f(E.sMin)+"\\ \\text{in}\\ (\\text{edge }"+E.govDir+")"); }
   const sq=(kind==="V")? d.s : E.sMin;
   return [{title:"Circular pier Ø"+fmt(E.D,2)+" in modelled as the equivalent square — chord through the anchor row (user setting)",ref:"Pedestal input “Circular pier modelled as”; ACI 318-19 §17.6.2.1, §17.7.2.1 applied to the square",
     lines,
-    vars:[["s",f(sq)+" in",kind==="V"? ("side of the square for the "+d.name+" edge (the chord of the pier circle along the anchor row nearest that edge)") : "the smallest of the four chords: the tension checks involve every edge at once (decision pending engineer review: conservative)"],
+    vars:[["s_{max}=\\sqrt{\\pi}\\,R",f(E.sCap)+" in","limit on each square side: the equal-area square √π·R = 0.886D (s² ≤ πR²), so the equivalent square is never larger than the pier itself (A_Nc ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1, §17.7.2.1: the projected area is limited by the edges of the member)"],
+          ["s",f(sq)+" in",kind==="V"? ("side of the square for the "+d.name+" edge (the chord of the pier circle along the anchor row nearest that edge)") : "the smallest of the four chords: the tension checks involve every edge at once, so the smallest square is used (conservative)"],
           ["model","","The checks below take a rectangular pedestal "+f(sq)+" × "+f(sq)+" in, concentric with the pier, with the same plate offset: edge distances, "+(kind==="V"?"A_Vc, ψ_ed,V and §17.7.2.1.2":"A_Nc, ψ_ed,N and §17.6.2.1.2 (the rectangular rule)")+" follow the rectangular rules. "+see]]}];
 }
 /* the side of the equivalent square in force (null: not a square method) */
@@ -3022,7 +3030,7 @@ function shearBreakout(nV, ca1, ha, shearDir, caOffset, condA, rowPts){
   const phi = (condA===true)?0.75:0.70;
   /* Evaluate breakout toward each of the four edges; the smallest governs (corner check §17.7.2). */
   /* BCSQ (2026-11-18): circular pier, "chord" — each edge is evaluated on the equivalent square of its own direction
-     (decision pending engineer review); every other case: gOf(name) = g, unchanged */
+     (BCSQ-1a); every other case: gOf(name) = g, unchanged */
   const gOf = bpCircModel()==="chord"? (nm=>bpWithSqDir(nm, anchorGeom)) : (()=>g);
   const gE={"+x":gOf("+x"),"-x":gOf("-x"),"+y":gOf("+y"),"-y":gOf("-y")};
   const edgeList=[
@@ -6238,12 +6246,12 @@ function buildInputPanel(){
       /* BCSQ (2026-11-18, engineer request): how the pier is modelled for the anchor concrete checks */
       fRow(body,"Circular pier modelled as",selInput([["exact","Exact circle (default)"],["chord","Equivalent square — chord through the anchor row"],["inscribed","Inscribed square (0.707 D)"]],
         ()=>bpCircModel(),v=>{ S.conc.circModel=v; },o=>o[1],o=>o[0]),"",
-        "<b>Exact circle</b>: A<sub>Nc</sub>, A<sub>Vc</sub> clipped by the circle, c<sub>a</sub> to the circle. <b>Equivalent square — chord</b>: for each edge checked, a square concentric with the pier whose side is the chord of the circle through the anchor row nearest that edge, s = 2√(R² − o²); tension checks use the smallest. <b>Inscribed square</b>: side D/√2. The squares use the rectangular rules (§17.6.2.1.2 and §17.7.2.1.2 as for a rectangular pedestal). Derivation, figure and a comparison of the three: Input & Schematics tab.");
+        "<b>Exact circle</b>: A<sub>Nc</sub>, A<sub>Vc</sub> clipped by the circle, c<sub>a</sub> to the circle. <b>Equivalent square — chord</b>: for each edge checked, a square concentric with the pier whose side is the chord of the circle through the anchor row nearest that edge, s = 2√(R² − o²), limited to the equal-area square √π·R = 0.886D; tension checks use the smallest. <b>Inscribed square</b>: side D/√2. The squares use the rectangular rules (§17.6.2.1.2 and §17.7.2.1.2 as for a rectangular pedestal). Derivation, figure and a comparison of the three: Input & Schematics tab.");
       /* BC-8 (2026-11-06): three choices in the same saved field ("lesser" | true | false) */
       fRow(body,"h_ef for a circular pier"+(bpCircModel()!=="exact"? " (exact circle only)" : ""),selInput([["lesser","Lesser of reduced / not reduced (default)"],["reduced","Reduced (§17.6.2.1.2 by analogy)"],["full","Not reduced"]],
         ()=>bpHefMode(),v=>{ S.conc.circHefReduce=(v==="lesser")? "lesser" : (v==="reduced"); },o=>o[1],o=>o[0]),"",
         "ACI 318-19 §17.6.2.1.2 is written for anchors within 1.5h<sub>ef</sub> of three or more <b>straight</b> edges. Applied here by analogy: the circle counts when it lies within 1.5h<sub>ef</sub> of the anchor group over at least 270° of its circumference; h′<sub>ef</sub> = max(c<sub>a,max</sub>/1.5, s/3). <b>Default: the lesser of the two</b> — the breakout is worked with the reduced h′<sub>ef</sub> and with the full h<sub>ef</sub> for every combination and the smaller φN<sub>cbg</sub> is used (pryout takes its own minimum the same way, so it may use the other h<sub>ef</sub>). Choosing “Reduced” accepts the analogy outright; “Not reduced” uses the full h<sub>ef</sub>. It lowers N<sub>b</sub> and A<sub>Nco</sub> and raises A<sub>Nc</sub>/A<sub>Nco</sub>; the net effect on φN<sub>cbg</sub> (usually an increase, i.e. the less conservative result — R17.6.2.1.2 calls the unreduced result overly conservative) is shown with both values in the Concrete Embedment tab. Engineer decision 2026-11-06: the lesser of the two by default (a saved project keeps the choice it was saved with: reduced or not reduced).");
-      if(bpCircModel()!=="exact") body.appendChild(el("div","note","Circular pier modelled as "+(bpCircModel()==="chord"? "the equivalent square (chord through the anchor row)" : "the inscribed square (0.707D)")+": the anchor concrete checks take a rectangular pedestal s × s concentric with the pier (rectangular rules). The rectangular anchor / pedestal reinforcement inputs do not apply; enter the pier cage below to credit it (§17.5.2.1).")); else   /* BCSQ */
+      if(bpCircModel()!=="exact") body.appendChild(el("div","note","Circular pier modelled as "+(bpCircModel()==="chord"? "the equivalent square (chord through the anchor row)" : "the inscribed square (0.707D)")+": the anchor concrete checks take a rectangular pedestal s × s concentric with the pier (rectangular rules)."+(bpCircModel()==="chord"? " Each square side is limited to √π·R = 0.886D, the square of the same area as the pier (s² ≤ πR²), so the equivalent square is never larger than the pier itself (A_Nc ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1, §17.7.2.1: the projected area is limited by the member edges; engineer decision 2026-12-08)." : "")+" The rectangular anchor / pedestal reinforcement inputs do not apply; enter the pier cage below to credit it (§17.5.2.1).")); else   /* BCSQ */
       body.appendChild(el("div","note","Circular pier: A_Nc / A_Vc are the projected areas clipped by the circle (exact), c_a is measured to the circle (radial for ψ_ed,N and side-face blowout), and shear breakout uses the tangent-edge model (the edge is the tangent to the circle where the shear direction meets it). The rectangular anchor / pedestal reinforcement inputs do not apply; enter the pier cage below to credit it (§17.5.2.1)."));
       /* BC-5 (2026-11-01): the pier cage as anchor reinforcement */
       const K=S.conc.cage;
@@ -6303,7 +6311,7 @@ function buildInputPanel(){
     const caNote=el("div","note");
     if(bpCircPier() && !bpCircCalc()){ const E=bpEqSquares(), m=bpCircModel();   /* BCSQ */
       caNote.innerHTML="Radial edge distances to the circle, c<sub>a,i</sub> = R − r<sub>i</sub>: "+g.circ.caRad.map((c,i)=>(i+1)+": "+fmt(c,2)+"″").join(", ")+" (c<sub>a,min</sub> = "+fmt(g.circ.caRadMin,2)+"″, installation limits). "+
-        (m==="chord"? "Equivalent squares (chord through the outermost row): s<sub>+x</sub> / s<sub>−x</sub> / s<sub>+y</sub> / s<sub>−y</sub> = "+E.dirs.map(d=>fmt(d.s,2)+"″").join(" / ")+"; tension checks: s = "+fmt(E.sMin,2)+"″" : "Inscribed square s = D/√2 = "+fmt(E.sIns,2)+"″")+
+        (m==="chord"? "Equivalent squares (chord through the outermost row): s<sub>+x</sub> / s<sub>−x</sub> / s<sub>+y</sub> / s<sub>−y</sub> = "+E.dirs.map(d=>fmt(d.s,2)+"″").join(" / ")+" (each ≤ √π·R = "+fmt(E.sCap,2)+"″)"+"; tension checks: s = "+fmt(E.sMin,2)+"″" : "Inscribed square s = D/√2 = "+fmt(E.sIns,2)+"″")+
         ". Edge distances to that square: c<sub>a,+x</sub>="+fmt(g.ca_x_pos,2)+"″, c<sub>a,−x</sub>="+fmt(g.ca_x_neg,2)+"″, c<sub>a,+y</sub>="+fmt(g.ca_y_pos,2)+"″, c<sub>a,−y</sub>="+fmt(g.ca_y_neg,2)+"″."; } else
     if(bpCircPier()) caNote.innerHTML="Radial edge distances to the circle, c<sub>a,i</sub> = R − r<sub>i</sub>: "+g.circ.caRad.map((c,i)=>(i+1)+": "+fmt(c,2)+"″").join(", ")+" (c<sub>a,min</sub> = "+fmt(g.circ.caRadMin,2)+"″). Along ±x / ±y to the circle: "+fmt(g.ca_x_pos,2)+"″ / "+fmt(g.ca_x_neg,2)+"″ / "+fmt(g.ca_y_pos,2)+"″ / "+fmt(g.ca_y_neg,2)+"″."; else
     caNote.innerHTML="Resulting anchor edge distances to concrete: "+
@@ -7866,6 +7874,11 @@ function buildSummary(pg){
     const w=el("div","errBox noPrint"); w.innerHTML="<b>"+BP_PED_UNCONF+"</b> ";
     const b=el("button",null,"Open 7a. Pedestal Reinforcement \u2197"); b.addEventListener("click",e=>{ e.preventDefault(); bpadGoInSec("inPed"); });
     w.appendChild(b); pg.appendChild(w); }
+  if(bpCircModel()==="chord"){   /* BCSQ-W (engineer decision 2026-12-08): chord method vs the exact circle (display only) */
+    const ws=bpChordWarnAll(bpChordExactCmp());
+    ws.forEach(t=>{ const w=el("div","warnBox",t+" "); const b=el("button","noPrint","Open Concrete Embedment ↗");
+      b.addEventListener("click",e=>{ e.preventDefault(); S.ui.tab="tabConc"; autosave(); buildTabs(); }); w.appendChild(b); pg.appendChild(w); });
+    if(ws.length) pg.appendChild(el("div","note",BP_CHORD_WARN_NOTE)); }
   if(Array.isArray(S.groups) && S.groups.length>1 && typeof bpGroupResultFor==="function"){   /* BC-3: every anchor group of the project */
     mkSection("smGroups","Anchor Groups in this Project",body=>{
       const t=el("table","tbl"); const hd=el("tr"); ["Group","Governing D/C","Check","Combination",""].forEach(x=>hd.appendChild(el("th",null,x))); t.appendChild(hd);
@@ -8182,6 +8195,45 @@ function bpCircCompare(){
   } finally { if(had) S.conc.circModel=keep; else delete S.conc.circModel; CC=CC0; }
   return rows;
 }
+/* BCSQ-W (engineer decision 2026-12-08, BCSQ-2 follow-up): with the chord method selected, the design is also worked
+   with the exact circle and a WARNING is shown where the chord-square φN_cbg or φV_cbg exceeds the exact-circle value by
+   more than 10 % (BP_CHORD_WARN). Display only: the capacities, DCRs and verdicts stay those of the selected method.
+   Returns null unless the pier is round and "chord" is selected; else per combination {name, N:{ch,ex,r,hefCh,hefEx}|null,
+   V:{ch,ex,r}|null} (null where the combination has no tension / shear demand), and the worst of each. S and CC are restored. */
+const BP_CHORD_WARN=0.10;
+function bpChordExactCmp(){
+  if(bpCircModel()!=="chord") return null;
+  const keep=S.conc.circModel, CC0=CC;
+  try{
+    const run=()=>{ const cc=computeAll(); CC=cc;
+      return cc.combos.map(c=>{ const cap=comboCapacities(cc,c), vd=(cap.sbkDem!==undefined? cap.sbkDem : c.Vres)||0;
+        return {name:c.name,T:c.Tu_group||0,V:vd,N:cap.tb.phiNcbg,hef:cap.tb.hef,Vc:cap.sbk.phiVcbg}; }); };
+    const ch=run(); S.conc.circModel="exact"; const ex=run();
+    const rows=ch.map((a,i)=>{ const b=ex[i];
+      return {name:a.name,
+        N:(a.T>1e-9 && b && b.N>0)? {ch:a.N,ex:b.N,r:a.N/b.N-1,hefCh:a.hef,hefEx:b.hef} : null,
+        V:(a.V>1e-9 && b && b.Vc>0)? {ch:a.Vc,ex:b.Vc,r:a.Vc/b.Vc-1} : null}; });
+    const worst=k=>rows.reduce((m,x)=>(x[k] && (!m || x[k].r>m[k].r))? x : m, null);
+    return {rows,wN:worst("N"),wV:worst("V")};
+  } catch(e){ return null; }
+  finally { S.conc.circModel=keep; CC=CC0; }
+}
+/* the warning texts of one combination's comparison row (empty when within 10 %) */
+function bpChordWarnTexts(row){
+  if(!row) return [];
+  const Fu=forceUnit(), ff=forceFactor(), pc=r=>fmt(100*r,0)+"%", out=[];
+  if(row.N && row.N.r>BP_CHORD_WARN) out.push("Chord-square φN_cbg = "+fmt(row.N.ch*ff,2)+" "+Fu+" is "+pc(row.N.r)+" above the exact-circle "+fmt(row.N.ex*ff,2)+" "+Fu+" (combination "+row.name+"; "+
+    (row.N.hefCh<row.N.hefEx-1e-9? "the square's §17.6.2.1.2 h′_ef reduction ("+fmt(row.N.hefCh,2)+" in against "+fmt(row.N.hefEx,2)+" in) shrinks A_Nco" : "the square's projected area and edge distances differ from the circle's")+"); consider the Exact circle method.");
+  if(row.V && row.V.r>BP_CHORD_WARN) out.push("Chord-square φV_cbg = "+fmt(row.V.ch*ff,2)+" "+Fu+" is "+pc(row.V.r)+" above the exact-circle "+fmt(row.V.ex*ff,2)+" "+Fu+" (combination "+row.name+"; the square's straight edges against the circle's tangent-edge model); consider the Exact circle method.");
+  return out;
+}
+/* the warnings for the whole design: the combination with the largest excess for φN_cbg and for φV_cbg */
+function bpChordWarnAll(cmp){
+  if(!cmp) return [];
+  const n=cmp.wN? bpChordWarnTexts({name:cmp.wN.name,N:cmp.wN.N,V:null}) : [], v=cmp.wV? bpChordWarnTexts({name:cmp.wV.name,N:null,V:cmp.wV.V}) : [];
+  return n.concat(v);
+}
+const BP_CHORD_WARN_NOTE="Chord method check against the exact circle: with “Equivalent square — chord through the anchor row” selected, the design is also worked with the exact circle and a warning is shown wherever the chord-square φN_cbg or φV_cbg exceeds the exact-circle value of the same combination by more than 10 % (engineer decision 2026-12-08). The square can give more than the circle because the rectangular §17.6.2.1.2 rule (ACI 318-19) reduces h_ef on the square, which shrinks A_Nco. The warning changes no capacity, DCR or verdict: the selected method governs.";
 /* plan figure: the pier circle, the anchors, the chords through the outermost rows (red), the chord square(s) and the
    inscribed square; the selected method's square drawn heavier */
 function bpCircModelFigure(body){
@@ -8200,14 +8252,14 @@ function bpCircModelFigure(body){
     const h=d.s/2, gov=Math.abs(d.s-E.sMin)<1e-9;
     tip(rect(s,X(-h),Y(h),2*h*sc,2*h*sc,"none","#2e7d32",(m==="chord"&&gov)?2.4:1,(m==="chord"&&gov)?null:"7 3"),
       "Chord square s = "+fmt(d.s,3)+"″ (edge "+E.dirs.filter(o=>Math.abs(o.s-d.s)<1e-6).map(o=>o.name).join(", ")+")"+(gov?" — the smallest: tension checks":"")); });
-  E.dirs.forEach((d,i)=>{ const h=d.s/2;
-    const a=d.ax==="x"? [X(d.o),Y(-h),X(d.o),Y(h)] : [X(-h),Y(d.o),X(h),Y(d.o)];
-    tip(line(s,a[0],a[1],a[2],a[3],"#c62828",1.8),"Chord through the outermost anchor row toward "+d.name+": o = "+fmt(d.o,3)+"″, s = 2√(R² − o²) = "+fmt(d.s,3)+"″");
+  E.dirs.forEach((d,i)=>{ const h=d.s/2, hc=d.sc/2;   /* the chord itself runs to the circle; the square side is s (≤ √π·R) */
+    const a=d.ax==="x"? [X(d.o),Y(-hc),X(d.o),Y(hc)] : [X(-hc),Y(d.o),X(hc),Y(d.o)];
+    tip(line(s,a[0],a[1],a[2],a[3],"#c62828",1.8),"Chord through the outermost anchor row toward "+d.name+": o = "+fmt(d.o,3)+"″, chord 2√(R² − o²) = "+fmt(d.sc,3)+"″, s = min(chord, √π·R) = "+fmt(d.s,3)+"″");
     const lx=d.ax==="x"? X(d.o)+(d.name[0]==="+"?4:-4) : X(h)-4, ly=d.ax==="x"? Y(h)+12+i*0 : Y(d.o)+(d.name[0]==="+"?-4:12);
     txt(s,lx,ly,"s"+d.name+" = "+fmt(d.s,2)+"″","lblTxt",(d.ax==="x"? (d.name[0]==="+"?"start":"end") : "end"),10,"#c62828"); });
   E.q.forEach((p,i)=>{ tip(circ(s,X(p.x),Y(p.y),Math.max(3,(+S.anchor.dia||1)/2*sc),"#333","#000",0.8),"Anchor "+(i+1)+" ("+fmt(p.x,2)+", "+fmt(p.y,2)+")″, pier coordinates"); });
   txt(s,W/2,16,"Plan (pier coordinates), Ø"+fmt(2*R,2)+"″ pier","lblTxt","middle",11,"#333");
-  txt(s,W/2,30,"red: chords through the outermost anchor rows · green: chord square · blue: inscribed square","lblTxt","middle",10,"#333");
+  txt(s,W/2,30,"red: chords through the outermost anchor rows · green: chord square (side ≤ √π·R = "+fmt(E.sCap,2)+"″) · blue: inscribed square","lblTxt","middle",10,"#333");
   { const h=E.sMin/2; txt(s,X(h)-4,Y(-h)-5,"chord square s = "+fmt(E.sMin,2)+"″","lblTxt","end",10,"#2e7d32"); }
   txt(s,W/2,H-10,"Selected: "+(BP_CIRC_MODELS.find(o=>o[0]===m)||["",""])[1]+" (drawn solid and heavier)","lblTxt","middle",10,"#333");
   body.appendChild(svgWithControls(s));
@@ -8220,20 +8272,25 @@ function bpCircModelCard(body){
     "for a square the rectangular §17.6.2.1.2 rule applies as for any rectangular pedestal (three or more edges within 1.5h<sub>ef</sub>: h′<sub>ef</sub> = max(c<sub>a,max</sub>/1.5, s/3)). "+
     "Concrete bearing (A<sub>2</sub>), the installation edge distance (§17.9) and the pier cage stay on the true circle."));
   /* derivation */
-  const chordLines=["R=\\frac{D}{2}=\\frac{"+f(E.D)+"}{2}="+f(R)+"\\ \\text{in}"].concat([].concat(...E.dirs.map(d=>[
-    "\\text{edge }"+d.name+":\\ o="+f(d.o)+"\\ \\text{in},\\quad s_{"+d.name+"}=2\\sqrt{R^2-o^2}=2\\sqrt{"+f(R)+"^2-("+f(d.o)+")^2}="+f(d.s)+"\\ \\text{in}",
+  const chordLines=["R=\\frac{D}{2}=\\frac{"+f(E.D)+"}{2}="+f(R)+"\\ \\text{in}",
+    "s_{max}=\\sqrt{\\pi}\\,R=\\sqrt{\\pi}\\times"+f(R)+"="+f(E.sCap)+"\\ \\text{in}=0.886D\\quad(s_{max}^2=\\pi R^2="+fmt(Math.PI*R*R,1)+"\\ \\text{in}^2)"].concat([].concat(...E.dirs.map(d=>[
+    "\\text{edge }"+d.name+":\\ o="+f(d.o)+"\\ \\text{in},\\quad s_{"+d.name+"}=\\min\\left(2\\sqrt{R^2-o^2},\\ s_{max}\\right)=\\min\\left(2\\sqrt{"+f(R)+"^2-("+f(d.o)+")^2},\\ "+f(E.sCap)+"\\right)=\\min("+f(d.sc)+",\\ "+f(E.sCap)+")="+f(d.s)+"\\ \\text{in}"+(d.capped?"\\ (\\text{limited})":""),
     "c_{a,"+d.name+"}=\\frac{s_{"+d.name+"}}{2}"+(d.name[0]==="+"?"-":"+")+"("+f(d.o)+")="+f(d.ca)+"\\ \\text{in}"])))
     .concat(["s_{T}=\\min(s_{+x},s_{-x},s_{+y},s_{-y})="+f(E.sMin)+"\\ \\text{in (edge "+E.govDir+"; tension checks)}"]);
-  renderSteps(body,[{title:"Equivalent square — chord through the anchor row",ref:"engineer's method (2026-11-18); interpretation pending engineer review",
+  renderSteps(body,[{title:"Equivalent square — chord through the anchor row",ref:"engineer's method (2026-11-18); each edge checked on its own chord square, the all-edge checks on the smallest",
       lines:chordLines,
       vars:[["o","","signed offset from the pier centre of the outermost anchor row parallel to the edge (pier coordinates: plate coordinates + plate offset)"],
-            ["s_d","","the chord of the pier circle along that row = the side of a square concentric with the pier; at the row the side edge distances equal the true ones (the chord ends lie on the circle)"],
+            ["s_d","","the chord of the pier circle along that row = the side of a square concentric with the pier; at the row the side edge distances equal the true ones (the chord ends lie on the circle), unless the chord is limited to s_max"],
+            ["s_{max}",f(E.sCap)+" in","limit on each square side: √π·R = 0.886D, the square of the same area as the pier (s² ≤ πR²), so the equivalent square is never larger than the pier itself (A_Nc ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1, §17.7.2.1: the projected area is limited by the edges of the member; engineer decision 2026-12-08). A chord longer than s_max (anchor row within 0.463R of the centre) would make the square larger than the pier."],
             ["c_a","","distance from that row to the edge of its own square"],
-            ["rule","","a check toward one edge (shear breakout toward +x, −x, +y or −y, and its parallel check) uses that edge's square; the checks that involve every edge at once (tension breakout, pryout, side-face blowout) use the smallest square s_T (decision pending engineer review: conservative)"]]},
+            ["rule","","a check toward one edge (shear breakout toward +x, −x, +y or −y, and its parallel check) uses that edge's square; the checks that involve every edge at once (tension breakout, pryout, side-face blowout) use the smallest square s_T (conservative)"]]},
     {title:"Inscribed square",ref:"square of side 0.707D concentric with the pier",
       lines:["s=\\frac{D}{\\sqrt{2}}=\\frac{"+f(E.D)+"}{\\sqrt{2}}="+f(E.sIns)+"\\ \\text{in};\\quad c_{a,+x}="+f(E.sIns/2-E.by["+x"].o)+",\\ c_{a,-x}="+f(E.sIns/2+E.by["-x"].o)+",\\ c_{a,+y}="+f(E.sIns/2-E.by["+y"].o)+",\\ c_{a,-y}="+f(E.sIns/2+E.by["-y"].o)+"\\ \\text{in}"],
       vars:[]}]);
-  if(E.sMin*E.sMin>Math.PI*R*R) body.appendChild(elH("div","warnBox","The chord square for the tension checks (s² = "+fmt(E.sMin*E.sMin,1)+" in²) is LARGER than the pier cross-section (πR² = "+fmt(Math.PI*R*R,1)+" in²): its projected areas can exceed those of the exact circle (unconservative relative to the exact circle; see the comparison below)."));
+  { const cp=E.dirs.filter(d=>d.capped);   /* BCSQ-CAP (engineer decision 2026-12-08) */
+    body.appendChild(elH("div","note","<b>Limit on the chord square:</b> each side s<sub>d</sub> is limited to √π·R = 0.886D = "+fmt(E.sCap,2)+"″, the square of the same area as the pier (s² ≤ πR² = "+fmt(Math.PI*R*R,1)+" in²), so the equivalent square is never larger than the pier itself (A<sub>Nc</sub> ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1 and §17.7.2.1: the projected area is limited by the edges of the member). "+
+      (cp.length? "Here the chord exceeds the limit toward "+cp.map(d=>d.name+" ("+fmt(d.sc,2)+"″)").join(", ")+": those squares are "+fmt(E.sCap,2)+"″." : "Here no chord exceeds the limit.")+
+      " The exact circle and the inscribed square (0.707D) are not affected.")); }
   bpCircModelFigure(body);
   /* comparison */
   const rows=bpCircCompare()||[], Fu=forceUnit(), ff=forceFactor();
@@ -8255,6 +8312,7 @@ function bpCircModelCard(body){
   lines.forEach(([lab,fn])=>{ const tr=el("tr"); tr.appendChild(el("td","lft",lab)); rows.forEach(r=>{ const td=el("td",null,val(r,fn)); if(r.sel) td.style.fontWeight="bold"; tr.appendChild(td); }); t.appendChild(tr); });
   body.appendChild(t);
   body.appendChild(elH("div","note","Each column is the whole design worked with that method (every combination; the φN<sub>cbg</sub> and φV<sub>cbg</sub> shown are those of the combination with the largest breakout ratio). Only the selected method drives the checks, the Summary and the Report; the others are shown for comparison. The worked derivations of the selected method are on the Concrete Embedment tab."));
+  body.appendChild(el("div","note",BP_CHORD_WARN_NOTE));   /* BCSQ-W */
   bpadWorkedIn(body,[{card:"coTB",ci:S.detailCombo},{card:"coVB",ci:S.detailCombo}]);
 }
 function comboSelectorNote(pg){
@@ -8548,6 +8606,11 @@ function buildAnchorTab(pg){
 function buildConcTab(pg){
   comboSelector(pg);
   const c=CC.combos[S.detailCombo], cap=comboCapacities(CC,c);
+  const bpCW=bpChordExactCmp(), bpCWrow=bpCW? bpCW.rows[S.detailCombo] : null;   /* BCSQ-W: chord method vs the exact circle (display only) */
+  const bpCWshow=(body,kind)=>{ if(!bpCW) return; const row=bpCWrow? {name:bpCWrow.name,N:kind==="N"?bpCWrow.N:null,V:kind==="V"?bpCWrow.V:null} : null;
+    bpChordWarnTexts(row).forEach(t=>body.appendChild(el("div","warnBox",t)));
+    const x=row&&row[kind], sym=kind==="N"?"φN_cbg":"φV_cbg";
+    body.appendChild(el("div","note",(x? "Exact circle, same combination: "+sym+" = "+fmt(x.ex*forceFactor(),2)+" "+forceUnit()+" (chord square "+fmt(x.ch*forceFactor(),2)+" "+forceUnit()+", "+(x.r>=0?"+":"")+fmt(100*x.r,1)+" %). " : "")+BP_CHORD_WARN_NOTE)); };
   mkSection("coBrg","1. Concrete Bearing",body=>{ const b=bearingCheck(CC); renderSteps(body,b.steps);
     if(b.na) body.appendChild(el("div","okBox","Not applicable — open stand-off (no grout). Compression is carried by the anchor rods; see the rod compression check on the Anchor Bolts tab."));
     else if(b.basis==="moment") dcrBox(body,b.dcr,false,null);   /* DG1 Y-solution utilisation — not a stress ratio */
@@ -8592,7 +8655,8 @@ function buildConcTab(pg){
       dcrBox(body,c.Tu_group/cap.tb.phiNcbg,false,
         {load:c.Tu_group*forceFactor(),cap:cap.tb.phiNcbg*forceFactor(),unit:forceUnit(),
          loadSym:"N_ua",capSym:"\u03c6N_cbg",
-         basis:"ANCHOR GROUP, "+cap.nT+" anchors in tension \u2014 one shared breakout cone (\u00a717.6.2)"}); },pg);
+         basis:"ANCHOR GROUP, "+cap.nT+" anchors in tension \u2014 one shared breakout cone (\u00a717.6.2)"});
+      bpCWshow(body,"N"); },pg);
     mkSection("coSFB","4. Side-Face Blowout",body=>{ renderSteps(body,cap.sfb.steps);
       if(cap.sfb.na){ body.appendChild(el("div","warnBox","Not applicable — see condition above.")); }
       else if(cap.sfb.circ) dcrBox(body,cap.sfb.demand/cap.sfb.phiNsb,false,   /* BC-2: the governing edge chain */
@@ -8625,7 +8689,8 @@ function buildConcTab(pg){
       dcrBox(body,vd/cap.sbk.phiVcbg,false,
         {load:vd*forceFactor(),cap:cap.sbk.phiVcbg*forceFactor(),unit:forceUnit(),
          loadSym:"V_ua",capSym:"\u03c6V_cbg",
-         basis:"ANCHOR GROUP \u2014 one breakout wedge at the governing edge (\u00a717.7.2)"+(cap.sbk.torsion?"; torsion: the governing direction's case demand":"")}); } },pg);
+         basis:"ANCHOR GROUP \u2014 one breakout wedge at the governing edge (\u00a717.7.2)"+(cap.sbk.torsion?"; torsion: the governing direction's case demand":"")}); }
+      bpCWshow(body,"V"); },pg);
   } else {
     mkSection("coVBna","5. Concrete Breakout — Shear",body=>{
       body.appendChild(el("div","warnBox",cap.cageVSub? "The pier cage ties / spiral replace the concrete breakout in shear (§17.5.2.1(b)): see “Pier Cage as Anchor Reinforcement” above." : (S.vRebar.pieceType==="closedtie")?   /* RPT-1: ties are not hairpins */
@@ -13929,6 +13994,9 @@ function validateInputs(){
      configuration is worse than no table. Non-blocking errors still display. */
   const norm=errs.map(e=> (typeof e==="string")? {msg:e, block:false, code:null} : e);
   const blockers=norm.filter(e=>e.block);
+  /* BCSQ-W (engineer decision 2026-12-08): chord method vs the exact circle, the combinations with the largest excess
+     (display only; no capacity, DCR or verdict changes) */
+  if(!blockers.length && bpCircModel()==="chord") bpChordWarnAll(bpChordExactCmp()).forEach(t=>warns.push(t));
   if(box){
     box.innerHTML="";
     norm.forEach(e=>{ const d=el("div","valErr");
