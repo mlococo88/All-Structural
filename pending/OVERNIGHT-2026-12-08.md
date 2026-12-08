@@ -37,7 +37,16 @@ No computed engineering result changed in any of these. The changes are display,
 
 PS Bridge was skipped tonight because another chat is working on it.
 
-## Questions that need the engineer
+## Answers (engineer, 2026-12-08, main chat and the overnight chat)
+
+- Q1 HYB-1: built in #1919. Q2 Cb cap: built in #1917. Q3 Pile soft soil: built in #1911; the Pile feature list stays future updates. Q4 RW hooks: #1913 used λrc = 1.0; replaced by "closest to AASHTO" (λrc per Eq. 5.10.8.2.1c-2 at the hook, all three hooks; #1935). Q5 BCSQ: built in #1918.
+- Q6 Abutment: shear key / keeper, cut-off, FR, wind built in #1916; keeper φ = 1.0 in Extreme Event I, a bigger default keeper and a check of the PTFE table are being built; the site class in the SubLoads hand-off is being built; Strength II permit, compaction / Boussinesq, computed p_WS and factored FR stay future updates; the cut-off is confirmed as built.
+- Q7 SubLoads R_d: built in #1914. Q8 Crane paper B: continuation sheets #1915; the one-sheet limit becomes 1" = 30'-0" (1:360).
+- Q9 Housekeeping: Bearing item closed (#1912); Garage: no SNBI citation; MIDAS model inspector: verification item closed.
+- Q10 Steel Beam AISC pins: checked against the local AISC v16 Design Examples (#1921).
+- Blocked worked examples: compared from the local reference PDFs instead (#1921–#1934).
+
+## Questions that need the engineer (as asked overnight)
 
 Each one is written under its item in the app's pending log, marked "Proposed (overnight run 2026-12-08, awaiting engineer)".
 

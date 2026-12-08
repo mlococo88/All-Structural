@@ -6,6 +6,7 @@ Open items, decisions for the engineer and notes from other chats for `Pile Desi
 
 - **Pile Designer — open items (review 2026-10-20, see scratchpad pdrev/review.md):** Nordlund/β/CPT/rock-socket static methods; neutral plane, downdrag settlement and group settlement (10.7.2.3); group uplift (10.7.3.11); battered piles; pipe, concrete-filled and prestressed piles; liquefaction/seismic; pier pile-cap design (no tool covers it); §6 work for H-pile modules 01/03–09; resistance-vs-depth and P-M figures; interactive figures like the abutment's.
   - Proposed (overnight run 2026-12-08, awaiting engineer): these are new features, not fixes, and each needs its own scope decision. Suggested order, highest value first: (1) neutral plane and downdrag (10.7.3.7): it changes the required driving resistance the tool already reports; (2) group uplift (10.7.3.11) for H-piles (the micropile module already has it, PDA-M6a); (3) Nordlund and β static methods for H-piles in sand (10.7.3.8.6), so the SPT method is no longer the only one; (4) the resistance-vs-depth figure; (5) the rest (pipe and prestressed piles, battered piles, seismic, pier cap) as separate tools or modules.
+  - Engineer 2026-12-08: **keep all as future updates** (none built now).
 
 ## Notes from other chats
 
