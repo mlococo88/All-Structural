@@ -5,6 +5,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 ## Open (2026-12-03)
 
 - None beyond the known limit below.
+- **HYB-1 [CALC] Web yield strength of a hybrid girder whose web is stronger than a flange (2026-12-08).** The engineer recalled that Art. 6.10.1.3 limits the web F_y used in calculations to 120 % of the lower-strength flange's F_y where the web is the stronger. No copy of that text is in the repo and the app applies no such limit: F_yw is used as entered in shear (6.10.9), the web bend-buckling limit (F_yw/0.7), F_yr, the plastic moment (P_w) and ρ of R_h. Example: an HPS70W web with 50W flanges would use 1.2(50) = 60 ksi in place of 70. Applying it would change results (§4). Also to decide: should the new Art. 6.10.1.3 minimum web yield requirement (report section "Hybrid girder", HYB) enter the verdict, the Summary and the Executive summary (today it is shown only in that section and on the card)? See `fixlog/steel-bridge.md` 2026-12-08 HYB.
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 
