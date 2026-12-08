@@ -3332,3 +3332,15 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **How verified:** `tests/smoke/bsl-drawings-select.mjs` (new: the check case, the thumbnail click still previews, range "8-10, 12, x, 99", None / All, kept across paper D and back, P and storage unchanged, 0 console errors); `tests/smoke/bsl-drawings.mjs`, `bsl-layout.mjs`.
 - **Saved data:** none (§5): no new key; `subloads_dwgSheet_v1`, `subloads_dwgPaper_v1` as before.
 - **Other copies:** Steel Bridge `apps/steel-bridge/ui/drawings.js` (SBSEL) has its own; not shared.
+
+## 2026-12-08 — SLPDF: "Save PDF" on the Report tab (bookmarked PDF of the calculation report, shared/report-pdf.js)   [display only; no computed result changes]
+- **Why:** pending log note 2026-12-08 (steel-bridge chat, item 7): a bookmarked PDF of the calculation report, as Steel Bridge and PS Bridge write it (PDFX, fixlog/shared-report-pdf entries in those apps' logs).
+- **Where / before → after:**
+  1. Head, after `<script src="shared/report.js"></script>`: new `<script src="shared/report-pdf.js"></script>` (the shared file; its jsPDF 2.5.1, svg2pdf.js 2.2.3 and MathJax 3.2.2, pinned and approved 2026-11-30, are loaded from cdnjs / jsDelivr only on the first "Save PDF").
+  2. `slrRender`, after `SLR.api = SharedReport.mount(T, M, { … }); SLR.doc = SLR.api.doc; slxWire(T);`: new `if (window.SharedReportPdf) window.SharedReportPdf.attach(T, M, { file: \`${fname()}-report\` });`.
+  3. Manual, Phase 7 paragraph, after "its Include boxes choose the calculation package's chapters and units it holds.": a sentence on Save PDF.
+- **Decision (UI, stated in the Manual):** Print report is kept (this tool's print path, Ctrl+P from any tab, is unchanged); "Save PDF" is added right after it, not in its place as in Steel / PS Bridge. The PDF is the report shown (its Include boxes apply). File name `<project>-report.pdf`.
+- **Governing provision:** none (display only).
+- **Check case:** built-in project, Report tab: Save PDF writes `Example_three-span_continuous-report.pdf`, 145 pages, 19 § sections / 168 subsections bookmarked, 248 equations set, every number of the report text in the PDF's text.
+- **How verified:** `tests/smoke/bsl-report-pdf.mjs` (new; the check case: button after Print report, no library at start-up, outline = the § sections and subsections, each bookmark's page holds its title, internal links, text, 0 console errors).
+- **Saved data:** none (§5): no key. **Other copies:** none (shared file unchanged).
