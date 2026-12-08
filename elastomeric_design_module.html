@@ -10,6 +10,7 @@
 <!-- EDRP: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- EDPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <!-- PLIB (2026-11-02): saved-project rename / duplicate and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -2044,7 +2045,8 @@ const EDM_REFS=[
    (equation -> substituted values -> result), grouped by topic with SharedSteps.group. Every value shown is a value the
    tool has already computed (LAST = computeEDM(), its dashboard D/C values, thermalMovement() and the girder run of the
    Girder Run tab); only the substitution strings are formatted here. Nothing is saved: the Report tab is not stored in
-   S.ui.tab (EDR.on, memory only) and the report is rebuilt from LAST whenever the tab is shown or the inputs change. */
+   S.ui.tab (EDR.on, memory only) and the report is rebuilt from LAST whenever the tab is shown or the inputs change. EDPDF (2026-12-08): "Save PDF"
+   in the report bar writes the same model as a bookmarked PDF (shared/report-pdf.js); Print report is kept. */
 const EDR={on:false,closed:new Set(),api:null,doc:null};
 const edrN=(x,d)=>SharedSteps.n(+x,d==null?2:d);
 const edrA=x=>edrN(Math.abs(+x),4);
@@ -2360,6 +2362,10 @@ function edrRender(){
   if(!LAST){ T.innerHTML=""; EDR.api=null; EDR.doc=null; return; }
   let M; try{ M=edrModel(); }catch(e){ T.innerHTML='<div class="warn-item err">Report error: '+esc(e&&e.message)+'</div>'; EDR.api=null; EDR.doc=null; return; }
   EDR.api=SharedReport.mount(T,M,{closed:EDR.closed,onGoto:edrGoto}); EDR.doc=EDR.api.doc;
+  /* EDPDF (2026-12-08, as Steel and PS Bridge PDFX, Base Plate BPPDF, Section Property SPPDF): "Save PDF" after Print report in the report bar:
+     the same report model as a PDF with bookmarks of the § sections and subsections, contents with page numbers and the "see §" links
+     (shared/report-pdf.js); Print report and Ctrl+P are kept; display only */
+  if(window.SharedReportPdf) SharedReportPdf.attach(T,M,{file:(String((S.proj&&S.proj.name)||"").trim()||"bearing_assembly")+"-report"});
 }
 /* [[tab:name|text]] links of the report: "des", "in:o-geom" (tab-<name>, then the card or check block) */
 function edrGoto(name){ const [t,c]=String(name).split(":"); EDR.on=false; edmGoto("tab-"+t,c||null); if(!c) window.scrollTo(0,(document.getElementById("tabbar").getBoundingClientRect().top+window.scrollY-10)); }
