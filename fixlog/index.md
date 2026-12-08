@@ -4748,3 +4748,105 @@ Pending log items (pending/index.md): "§6 worked Fnc/Mnc still shown as a label
 - New `tests/smoke/index-fnc.mjs` (seeds 5 Steel Calc zones over the `lfr` case of index-report.mjs): check-case values, worked lines, 5 "Show the work" boxes and 1 rolled hint on the cards, the Report §4 subsection, "Save PDF" after Print report with no library loaded at start-up, and with `--pdf` the PDF (`Three Span-report.pdf`, 43 pages, outline = the 7 § sections, §4 lines in its text); stored cfg and zones unchanged; 0 console errors. Passes.
 - check-syntax: all scripts pass. Smokes index-mbe4-values, index-ps-ft-dt, index-pslink-removed: all passed. `tests/smoke/list-input.mjs --part index`: results, page text and saved data identical to its base (the new lines sit in closed boxes and on the Report step, which it does not read). Engine tests named by `tests/engine/affected.mjs` (34 files, QUICK=1, batches of 10): 305 passed, 0 failed.
 - **Saved data:** none (§5): no key, no field written. **Other copies:** none.
+
+## 2026-12-08 — PR: claude/index-cb-cap (IXCB3) — the Cb helper caps Cb at 3.0 without Rm too   [§4 calculation change, engineer decision 2026-12-08; no saved key or format change]
+Engineer decision 2026-12-08 (relayed by the coordinator): cap Cb at 3.0 in every case, not only when Rm is applied. Closes the pending item "Cb ≤ 3.0 cap applied only with Rm" (the #347 entry's open item "The 3.0 limit on Cb", above; the overnight run's proposal of 2026-12-08). The pending log now carries one narrower question instead: whether a Cb typed in the zone's Cb box (or applied before this change) should also be capped (see "Decision" below).
+
+### §4 callout
+- **What changes:** the Cb helper on the Steel Calc and Composite zone cards (`steelCbCalc`). Without Rm (Composite zones; Steel Calc zones with "reverse curvature" off, or ticked but Rm not applied because Msmall/Mlarge ≥ 0 or Lb / x_inf / plates are missing), the helper's Cb was the bare Eq. 6.10.8.2.3b-1 value, up to 5.0. It is now capped at 3.0. With Rm, the cap on Rm·Cb is unchanged.
+- **Before / after expression (helper result, the value "apply Cb" copies into the zone's Cb):**
+  - Before: without Rm, Cb = 12.5·Mmax/(2.5·Mmax + 3·MA + 4·MB + 3·MC); with Rm, Cb = min(Rm·Cb, 3.0).
+  - After: without Rm, Cb = min(12.5·Mmax/(2.5·Mmax + 3·MA + 4·MB + 3·MC), 3.0); with Rm, Cb = min(Rm·Cb, 3.0) (unchanged).
+- **Governing provision:** AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024), Eq. 6.10.8.2.3b-1 with C6.10.8.2.3b (the edition the tool already uses for Cb and Rm, #347). For reference, the same equation in AISC 360-05 Eq. F1-1 carried the limit Rm·Cb ≤ 3.0 on the whole expression. More conservative: Cb only goes down, and only where the bare equation exceeds 3.0 (moments near zero at the quarter points).
+- **Worked check case** (#347 case-1 plates; Steel Calc zone): d = 68 in, tw = 0.4375 in, flanges 16 × 1.0 in top and bottom, Fy = 50 ksi, Lb = 60 ft = 720 in; helper moments Mmax = 1000, MA = 200, MB = 100, MC = 0 (any one unit), no Rm.
+  - Cb = 12.5 × 1000/(2.5 × 1000 + 3 × 200 + 4 × 100 + 3 × 0) = 12500/3500 = **3.571**.
+  - Before: helper Cb = **3.571** ("apply" stored 3.571). After: Cb = min(3.571, 3.0) = **3.000**.
+  - Section (unchanged): rt = 4.050 in, Rb = 0.98592, Fmax = Rb·Rh·Fyc = 49.296 ksi, Lp = 107.28 in, Lr = π × 4.050 × √(29000/25) = 433.32 in, Sxc = Sxt = 1364.6 in³; FLB: λf = 16/(2 × 1.0) = 8.00 ≤ λpf = 9.15 → Fnc = 49.30 ksi; TFY Mnt = 50 × 1364.6 = 68230 kip·in.
+  - LTB, Lb = 720 in > Lr → Fnc = Cb·Rb·π²·E/(Lb/rt)² ≤ Fmax; Rb·π²·E/(Lb/rt)² = 0.98592 × π² × 29000/(720/4.050)² = 8.927 ksi.
+    - Before: Fnc = 3.571 × 8.927 = **31.88 ksi**; Mnc = 31.88 × 1364.6 = 43504 kip·in; Mn⁺ = Mn⁻ = **3625.3 ft·k**.
+    - After: Fnc = 3.000 × 8.927 = **26.78 ksi**; Mnc = 26.78 × 1364.6 = 36547 kip·in; Mn⁺ = Mn⁻ = **3045.6 ft·k** (−16.0 %).
+  - (With the unrounded bare Cb 3.5714 the zone would give 3625.7 ft·k; "apply" always stored the 3-decimal value.)
+- **Cases with Cb ≤ 3.0 are unchanged.** How checked:
+  - The new code runs only when Rm is not applied and the bare Cb > 3.0; everything else in `steelCbCalc` is as before, and `steelIFlexure` / `steelZoneCaps` are not touched (the zone still uses its Cb input).
+  - `steelCbCalc` from main (4eabc0b6) and from the branch, run in Node on 200 000 random zones (both zone types, Rm on/off, random moments, 30 % with near-zero quarter-point moments): 146 430 results identical (text and values); the other 53 570 all have Rm not applied and bare Cb > 3.0, with Cb 3.000 after; 0 other differences.
+  - #347 check case 5: Cb = 1.667 and the Rm = 1.0 case 2.273 as before (smoke); every Rm-applied zone of the sweep is identical (the Rm·Cb cap is untouched).
+  - The #347 / IXFNC zone values 4464.8, 2168.7 and 2537.7 ft·k are unchanged (smoke `tests/smoke/index-fnc.mjs`); `tests/smoke/list-input.mjs --part index`: identical to base.
+
+### Where and before/after code
+- **`steelCbCalc(z)`**, just before `return {ok:true, Cb0, Rm, Cb: +Cb.toFixed(3), txt, why};`. Before: nothing. After:
+```js
+  // IXCB3 (engineer decision 2026-12-08): Cb capped at 3.0 without Rm as well (Rm·Cb ≤ 3.0 above, unchanged)
+  if (Rm == null && Cb0 > 3.0) {
+    Cb = 3.0;
+    txt += '; Cb ≤ 3.0 (cap, as Rm·Cb ≤ 3.0 of C6.10.8.2.3b) → Cb = min('+Cb0.toFixed(3)+', 3.0) = '+Cb.toFixed(3);
+  }
+```
+  The comment above the function gains the line `IXCB3 (engineer decision 2026-12-08): without Rm too, Cb is not above 3.0 (Cb = min(Cb, 3.0)).`
+- **`steelCbTxt(z)`** (display). Before: `return 'Cb = '+(+z.Cb)+' (entered)';`. After: `return 'Cb = '+(+z.Cb)+' (entered'+(+z.Cb > 3.0 ? '; above 3.0, the cap the Cb helper applies' : '')+')';`
+- **`IXASM_ZN.cb`** (note on the zone card's Cb helper and in Report §4 "Basis of the computed zone types"). Before: `'Without Rm, Cb from Eq. 6.10.8.2.3b-1 is not capped (it can reach 5.0); with Rm, Rm·Cb is capped at 3.0 (C6.10.8.2.3b).'` After: `'The Cb helper caps Cb at 3.0 in every case (AASHTO LRFD 10th Ed. Eq. 6.10.8.2.3b-1 with C6.10.8.2.3b): without Rm, Cb = min(Cb, 3.0), where the bare equation can reach 5.0 (moments near zero at the quarter points); with Rm, Rm·Cb is capped at 3.0. A Cb typed in the Cb box, or applied before this cap (2026-12-08), is used as entered; a value above 3.0 is flagged on the basis line.'`
+
+### Show the work and notes (CLAUDE.md §6)
+- The helper line on the zone card, and the zone's basis line (card and Report §4 "Steel zones: flexural and shear resistance worked", IXFNC) when the capped value is the one applied, now end `… = 3.571 (Eq. 6.10.8.2.3b-1); Cb ≤ 3.0 (cap, as Rm·Cb ≤ 3.0 of C6.10.8.2.3b) → Cb = min(3.571, 3.0) = 3.000`. The IXFNC LTB line then works Fnc with 3.000 (`3.000×0.986×π²×29000/(720.00/4.050)² = 26.78 ksi`).
+- The note `IXASM_ZN.cb` (above) states the cap on the card and in Report §4.
+
+### Decision (stated in the tool, IXASM_ZN.cb)
+- The cap is on the helper result, as the pending item asked. A Cb typed in the zone's Cb box, or applied from the helper before this change (e.g. a saved 3.571), is still used as entered; the basis line flags a value above 3.0 ("entered; above 3.0, the cap the Cb helper applies") and the helper shows the capped value without "✓ applied", so clicking "apply Cb = 3.000" brings the zone in line. Whether the zone should also cap an entered Cb is left open in pending/index.md.
+
+### Saved data
+None (§5): no key, no field, no format. Saved zones keep their stored Cb.
+
+### How verified
+- `node tests/check-syntax.mjs`: all scripts pass.
+- `tests/smoke/index-fnc.mjs --pdf` (extended): the helper gives 3.571 → 3.000 with the cap worked; 1.667 and the Rm = 1.0 case 2.273 as before; the check case Mn⁺ = Mn⁻ = 3045.6 ft·k with Cb = 3.000 (worked Fnc 26.78 ksi on the IXFNC line, cap step on the basis line) and 3625.3 ft·k with Cb = 3.571 entered (flagged); the new note in Report §4; #347 values 4464.8 / 2168.7 / 2537.7 ft·k unchanged; PDF as before. 11 checks passed.
+- Smokes index-mbe4-values and index-ps-ft-dt: all passed. `tests/smoke/list-input.mjs --part index`: default and custom identical to base (hashes 9ea07ce145a2, 9a9cefd6ead6).
+- Engine tests named by `tests/engine/affected.mjs` (36 files, QUICK=1, batches of 10): 311 passed, 0 failed.
+- **Other copies:** none.
+
+## 2026-12-08 — PR: claude/index-cb-cap (IXCB3b) — the zone caps an entered Cb at 3.0 too   [§4 calculation change, engineer decision 2026-12-08 (follow-up to IXCB3); no saved key or format change]
+Engineer decision 2026-12-08, relayed by the coordinator: cap an entered Cb at 3.0 too, in every case, so saved zones with Cb > 3.0 (e.g. a 3.571 applied from the helper before IXCB3) get the capped value. This replaces the IXCB3 "Decision" above (entered Cb used as entered and flagged) and closes the pending question it left open.
+
+### §4 callout
+- **What changes:** the Cb a Steel Calc or Composite zone passes to the flexural resistance (`steelZoneCaps` → `steelIFlexure`, both Mn⁺ and Mn⁻, App. A6 and 6.10.8 paths). Only zones whose Cb input is above 3.0 change.
+- **Before / after expression (zone Cb used for Fnc / Mnc):**
+  - Before: Cb = entered Cb (blank or 0 → 1.0); a value above 3.0 was used as entered.
+  - After: Cb = min(entered Cb, 3.0) (blank or 0 → 1.0, as before).
+- **Governing provision:** AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024), Eq. 6.10.8.2.3b-1 with C6.10.8.2.3b (Cb not taken above 3.0, as the IXCB3 helper cap; for reference AISC 360-05 Eq. F1-1, Rm·Cb ≤ 3.0). More conservative: Mn only goes down, and only where LTB governs with Cb > 3.0.
+- **Worked check case** (#347 case-1 plates; Steel Calc zone): d = 68 in, tw = 0.4375 in, flanges 16 × 1.0 in top and bottom, Fy = 50 ksi, Lb = 60 ft = 720 in, **Cb = 3.571 entered** (e.g. applied from the helper before IXCB3).
+  - Section (unchanged): rt = 4.050 in, Rb = 0.98592, Fmax = 49.296 ksi, Lp = 107.28 in, Lr = 433.32 in, Sxc = Sxt = 1364.6 in³; FLB Fnc = 49.30 ksi (λf = 8.00 ≤ λpf = 9.15); TFY Mnt = 68230 kip·in.
+  - LTB, Lb = 720 in > Lr: Fnc = Cb·Rb·π²·E/(Lb/rt)²; Rb·π²·E/(Lb/rt)² = 0.98592 × π² × 29000/(720/4.050)² = 8.927 ksi.
+  - Before: Cb = 3.571 → Fnc = 31.88 ksi, Mnc = 43504 kip·in, Mn⁺ = Mn⁻ = **3625.3 ft·k**.
+  - After: Cb = min(3.571, 3.0) = 3.000 → Fnc = 26.78 ksi, Mnc = 36547 kip·in, Mn⁺ = Mn⁻ = **3045.6 ft·k** (−16.0 %).
+- **Zones with Cb ≤ 3.0 are unchanged.** How checked:
+  - min(Cb, 3.0) = Cb for every Cb ≤ 3.0, and the basis-line text takes its old branch for Cb ≤ 3.0 (`+z.Cb > 3.0` false), so the value passed to `steelIFlexure` and the text are as before; nothing else changed.
+  - Smoke: the same zone with Cb = 2.5 entered gives Fnc = 2.500 × 8.927 = 22.32 ksi, Mn⁺ = **2538.0 ft·k**, the value main (4eabc0b6) gives (run in Node from main's functions: 2538.0); the #347 values 4464.8, 2168.7, 2537.7 ft·k (Cb blank) unchanged; `tests/smoke/list-input.mjs --part index` identical to base.
+
+### Where and before/after code
+- **`steelZoneCaps(z)`** (anchor `const s = steelPlateSection(z), lbOK = capLbKnown(z)`). Before:
+```js
+  const s = steelPlateSection(z), lbOK = capLbKnown(z), Lb = lbOK ? +z.Lb*12 : 0, Cb = +z.Cb||1;
+```
+  After:
+```js
+  // IXCB3b (engineer decision 2026-12-08): the zone's Cb, entered or applied, is not taken above 3.0 (Eq. 6.10.8.2.3b-1 / C6.10.8.2.3b)
+  const s = steelPlateSection(z), lbOK = capLbKnown(z), Lb = lbOK ? +z.Lb*12 : 0, Cb = Math.min(+z.Cb||1, 3.0);
+```
+- **`steelCbTxt(z)`** (basis line). Before (IXCB3): `return 'Cb = '+(+z.Cb)+' (entered'+(+z.Cb > 3.0 ? '; above 3.0, the cap the Cb helper applies' : '')+')';` After:
+```js
+  // IXCB3b (engineer decision 2026-12-08): an entered Cb above 3.0 is capped at 3.0 (steelZoneCaps); worked here
+  if (+z.Cb > 3.0) return 'Cb = min('+(+z.Cb)+', 3.0) = 3.000 (cap, Eq. 6.10.8.2.3b-1 / C6.10.8.2.3b; entered '+(+z.Cb)+')';
+  return 'Cb = '+(+z.Cb)+' (entered)';
+```
+- **`IXASM_ZN.cb`** (zone card Cb helper and Report §4 basis notes). The last sentence, before: `A Cb typed in the Cb box, or applied before this cap (2026-12-08), is used as entered; a value above 3.0 is flagged on the basis line.` After: `The zone also takes a Cb typed in the Cb box, or applied before this cap (2026-12-08), as min(Cb, 3.0); the basis line works the cap.`
+
+### Show the work (CLAUDE.md §6)
+- Basis line (zone card and Report §4 IXFNC subsection): `Cb = min(3.571, 3.0) = 3.000 (cap, Eq. 6.10.8.2.3b-1 / C6.10.8.2.3b; entered 3.571)`.
+- The IXFNC worked LTB line uses the capped value: `… Fnc = Cb·Rb·π²·E/(Lb/rt)² ≤ Rb·Rh·Fyc = 3.000×0.986×π²×29000/(720.00/4.050)² = 26.78 ksi`, and the Mn line ends on 3045.6 ft·k.
+
+### Saved data
+None (§5): the stored Cb is not rewritten (a saved 3.571 stays 3.571 in `mct_cap_zones_v1`); the cap is applied when the zone is computed.
+
+### How verified
+- `node tests/check-syntax.mjs`: all scripts pass.
+- `tests/smoke/index-fnc.mjs --pdf` (extended): Cb = 3.571 entered → Mn⁺ = Mn⁻ = 3045.6 ft·k, basis line with the cap worked, IXFNC line at 3.000 / 26.78 ksi; Cb = 2.5 entered → 2538.0 ft·k with 2.500 on the worked line; IXCB3 helper checks and the #347 values as before; PDF as before. 12 checks passed.
+- Smokes index-mbe4-values and index-ps-ft-dt: all passed. `tests/smoke/list-input.mjs --part index`: default and custom identical to base (hashes 9ea07ce145a2, 9a9cefd6ead6). Engine tests named by `tests/engine/affected.mjs` (36 files, QUICK=1, batches of 10): 311 passed, 0 failed.
+- **Other copies:** none.

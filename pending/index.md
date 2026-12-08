@@ -4,9 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `index.htm
 
 ## Open
 
-- **index (MCT) [CALC]:** Cb ≤ 3.0 cap applied only with Rm (Steel Calc / Composite zones, `steelCbCalc`; fixlog #347 open item). Without Rm, Eq. 6.10.8.2.3b-1 can give up to 5.0. Engineer to confirm whether the helper should also cap Cb at 3.0 without Rm.
-  - Proposed (overnight run 2026-12-08, awaiting engineer): cap Cb at 3.0 in every case, with and without Rm. Provision: AASHTO LRFD 10th Ed. Eq. 6.10.8.2.3b-1 with C6.10.8.2.3b; the same equation in AISC 360-05 Eq. F1-1 carried the limit Rm·Cb ≤ 3.0 on the whole expression. Reason: conservative, and it only lowers Cb where the bare equation exceeds 3.0 (near-zero quarter-point moments), the range where that limit was applied historically. Please check against the 10th Ed. text before deciding.
-
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->

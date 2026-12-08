@@ -2139,7 +2139,7 @@ const IXASM_RT = {
 };
 /* IXASM: computed capacity-zone types (zone cards and Report §4). */
 const IXASM_ZN = {
-  cb: 'Without Rm, Cb from Eq. 6.10.8.2.3b-1 is not capped (it can reach 5.0); with Rm, Rm·Cb is capped at 3.0 (C6.10.8.2.3b).',
+  cb: 'The Cb helper caps Cb at 3.0 in every case (AASHTO LRFD 10th Ed. Eq. 6.10.8.2.3b-1 with C6.10.8.2.3b): without Rm, Cb = min(Cb, 3.0), where the bare equation can reach 5.0 (moments near zero at the quarter points); with Rm, Rm·Cb is capped at 3.0. The zone also takes a Cb typed in the Cb box, or applied before this cap (2026-12-08), as min(Cb, 3.0); the basis line works the cap.',
   comp: 'Mn⁺ is the compact-section resistance of AASHTO LRFD 10th Ed. Art. 6.10.7.1.2 (Mp, reduced by Eq. 6.10.7.1.2-2 when Dp > 0.1·Dt). The continuous-span limit Mn ≤ 1.3·Rh·My (Eq. 6.10.7.1.2-3) is not applied, and a section whose web is not compact (Art. 6.10.6.2.2) is flagged, not computed by Art. 6.10.7.2.',
   ps: 'β₁ is always taken from f\'c (AASHTO LRFD 10th Ed. Art. 5.6.2.2); a value typed in the β₁ box is shown but not used. Mild steel is taken at fs = fy (tension) and f\'s = fy (compression), and counts only with its depth (ds, ds\') entered.',
   arema: 'Fb_N is kept between 0.10·Fy and 0.55·Fy (the lower bound is set in this tool); an Fb entered as an override is used as entered.',
@@ -9009,6 +9009,7 @@ function steelVnWorkTxt(v, s, Fy) {
    absolute values typed by the engineer (z.cbMmax, cbMA, cbMB, cbMC). Steel Calc (noncomposite) zones may
    tick z.cbRev (reverse curvature) to apply Rm of C6.10.8.2.3b: Rm = 1.0 when -0.5 < Msmall/Mlarge < 0
    and x_inf <= 3Lb/8, otherwise Rm = 0.5 + 2.0·ρTop² with ρTop = Iy,top/Iy; Rm·Cb not above 3.0.
+   IXCB3 (engineer decision 2026-12-08): without Rm too, Cb is not above 3.0 (Cb = min(Cb, 3.0)).
    Returns null when the moments are not entered. The result is only used when "apply" copies it into Cb. */
 function steelCbCalc(z) {
   const n = v => (v===''||v==null||!isFinite(+v)) ? null : Math.abs(+v);
@@ -9035,6 +9036,11 @@ function steelCbCalc(z) {
         +IyT.toFixed(1)+'/'+Iy.toFixed(1)+')')+'; Cb = min(Rm·Cb, 3.0) = '+Cb.toFixed(3);
     }
   }
+  // IXCB3 (engineer decision 2026-12-08): Cb capped at 3.0 without Rm as well (Rm·Cb ≤ 3.0 above, unchanged)
+  if (Rm == null && Cb0 > 3.0) {
+    Cb = 3.0;
+    txt += '; Cb ≤ 3.0 (cap, as Rm·Cb ≤ 3.0 of C6.10.8.2.3b) → Cb = min('+Cb0.toFixed(3)+', 3.0) = '+Cb.toFixed(3);
+  }
   return {ok:true, Cb0, Rm, Cb: +Cb.toFixed(3), txt, why};
 }
 // Cb as used by the zone, for the basis line: worked when it is the applied helper value.
@@ -9042,6 +9048,8 @@ function steelCbTxt(z) {
   if (z.Cb==null || z.Cb==='' || !(+z.Cb>0)) return 'Cb = 1.0 (blank)';
   const c = steelCbCalc(z);
   if (c && c.ok && Math.abs(c.Cb - (+z.Cb)) < 5e-4) return c.txt;
+  // IXCB3b (engineer decision 2026-12-08): an entered Cb above 3.0 is capped at 3.0 (steelZoneCaps); worked here
+  if (+z.Cb > 3.0) return 'Cb = min('+(+z.Cb)+', 3.0) = 3.000 (cap, Eq. 6.10.8.2.3b-1 / C6.10.8.2.3b; entered '+(+z.Cb)+')';
   return 'Cb = '+(+z.Cb)+' (entered)';
 }
 
@@ -9071,7 +9079,8 @@ function capLbKnown(z) { return z.Lb!=null && z.Lb!=='' && isFinite(+z.Lb) && +z
    and carry a warning instead; nothing is assumed in place of a missing input. */
 function steelZoneCaps(z) {
   const Fy = +z.Fy||50, warn = [], basis = {};
-  const s = steelPlateSection(z), lbOK = capLbKnown(z), Lb = lbOK ? +z.Lb*12 : 0, Cb = +z.Cb||1;
+  // IXCB3b (engineer decision 2026-12-08): the zone's Cb, entered or applied, is not taken above 3.0 (Eq. 6.10.8.2.3b-1 / C6.10.8.2.3b)
+  const s = steelPlateSection(z), lbOK = capLbKnown(z), Lb = lbOK ? +z.Lb*12 : 0, Cb = Math.min(+z.Cb||1, 3.0);
   const need = !s ? 'enter d, tw and the four flange plates' + (lbOK ? '' : ' and Lb')
                   : 'enter Lb (unbraced length of the compression flange)';
   const flex = (comp, Zx) => {
