@@ -13,6 +13,7 @@
 <script>window.addEventListener("beforeprint",function(){try{if(window.archPrintPrep)window.archPrintPrep();}catch(e){}});</script>
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- ARPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use), as Steel / PS Bridge -->
 <!-- PLIB (2026-11-02): saved-project list (Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -14361,6 +14362,27 @@ function archRenderReport(p){
   const top=$("outTop");
   ARPT.api=SharedReport.mount(T,mdl,{closed:ARPT.closed,onGoto:archRptGoto,stick:top?top.offsetHeight:0,controls:arxControls()});
   ARPT.doc=ARPT.api.doc; arxWire(T);
+  arpdfAttach(T,mdl);   /* ARPDF: "Save PDF" after Print report */
+}
+/* ARPDF (2026-12-08): "Save PDF" after Print report (kept): the same report model written as a PDF with bookmarks of the § sections
+   and subsections, contents with page numbers and "see §" links (shared/report-pdf.js, as Steel / PS Bridge PDFX, Pile Designer PDPDF).
+   Display only: no computed value, no saved data, no localStorage key. File name: the title block's project, else "stone-arch",
+   then "-report". The two signs the PDF's embedded fonts do not have (they would print as "?" in the searchable text the PDF writes
+   over each equation) are written otherwise in a copy of the model given to the PDF only: \forall (∀) as "for all", \Rightarrow (⇒)
+   as \to (→); two equations of the Model section use them (unit load vector, K U = F → U = K⁻¹F); and the figure label
+   "consist continues ▶" (railroad section figure) as "consist continues →". The screen report and its model are unchanged. */
+const ARPDF_CH={"∀":"for all ","⇒":"→","▶":"→"};
+const ARPDF_RE=new RegExp("["+Object.keys(ARPDF_CH).join("")+"]","g");
+function arpdfText(v){
+  if(typeof v==="string")return v.replace(/\\forall\b\s*/g,"\\text{for all }").replace(/\\Rightarrow\b/g,"\\to").replace(ARPDF_RE,c=>ARPDF_CH[c]);
+  if(Array.isArray(v))return v.map(arpdfText);
+  if(v&&typeof v==="object"){const o={};for(const k of Object.keys(v))o[k]=arpdfText(v[k]);return o;}
+  return v;
+}
+function arpdfAttach(T,mdl){
+  if(!window.SharedReportPdf||!T||!mdl)return;
+  const pj=(($("tbProject")&&$("tbProject").value)||"").trim();
+  try{SharedReportPdf.attach(T,arpdfText(mdl),{file:(pj||"stone-arch")+"-report"});}catch(e){console.error(e);}
 }
 /* [[tab:name~card~heading|text]] links of the report: the tab, with the panel (archGoto) */
 function archRptGoto(name){const [tab,card,sub]=String(name).split("~");if(card)archGoto(tab,card,sub||null);else{activeTab=tab;render();autosave();const sc=$("outPanel");if(sc)sc.scrollTop=0;}}
