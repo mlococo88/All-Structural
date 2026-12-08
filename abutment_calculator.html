@@ -691,13 +691,16 @@ const HEQ_TABLE_DEFAULT = [{H:5,heq:4.0},{H:10,heq:3.0},{H:20,heq:2.0}];
 
 const LOAD_TYPES = ["DC","DW","LL","BR","TU","CRSH","WS","WL","CE","FR"]; // girder matrix rows (ABCF 2026-12-03: + CE, FR; an older save gets zero rows)
 /* ABFR (2026-12-08): design coefficient of friction of PTFE sliding surfaces, AASHTO LRFD 10th Ed. Table 14.7.2.5-1, by PTFE type, temperature
-   (°F) and average bearing pressure (columns 0.5, 1.0, 2.0, ≥ 3.0 ksi; linear between the columns, the end column outside them) */
+   (°F) and average bearing pressure (columns 0.5, 1.0, 2.0, ≥ 3.0 ksi; linear between the columns, the end column outside them).
+   ABPTFE (2026-12-08): checked against the printed 10th Ed. table: woven −13 °F and coldest rows corrected; the coldest row is −49 °F in the table
+   (its saved key stays "-40", shown as −49 °F by PTFE_TLBL, so saved projects keep their choice). */
 const PTFE_P=[0.5,1.0,2.0,3.0];
 const PTFE_MU={
   dimpled:{lbl:"Dimpled lubricated PTFE", T:{"68":[0.04,0.03,0.025,0.02], "-13":[0.06,0.045,0.04,0.03], "-40":[0.10,0.075,0.06,0.05]}},
-  unfilled:{lbl:"Unfilled PTFE sheet", T:{"68":[0.08,0.07,0.05,0.03], "-13":[0.20,0.18,0.13,0.10], "-40":[0.20,0.18,0.13,0.10]}},
+  unfilled:{lbl:"Unfilled or dimpled unlubricated PTFE", T:{"68":[0.08,0.07,0.05,0.03], "-13":[0.20,0.18,0.13,0.10], "-40":[0.20,0.18,0.13,0.10]}},
   filled:{lbl:"Filled PTFE sheet", T:{"68":[0.24,0.17,0.09,0.06], "-13":[0.44,0.32,0.25,0.20], "-40":[0.65,0.55,0.45,0.35]}},
-  woven:{lbl:"Woven PTFE fiber", T:{"68":[0.08,0.07,0.06,0.045], "-13":[0.11,0.10,0.09,0.07], "-40":[0.14,0.13,0.12,0.10]}}};
+  woven:{lbl:"Woven PTFE", T:{"68":[0.08,0.07,0.06,0.045], "-13":[0.20,0.18,0.13,0.10], "-40":[0.20,0.18,0.13,0.10]}}};
+const PTFE_TLBL={"68":"68","-13":"−13","-40":"−49"};   // ABPTFE: displayed temperature (°F) of each saved key
 function frMuOf(f){ f=f||{};
   if(f.type==="user"||!PTFE_MU[f.type]) return {mu:Math.max(0,+f.mu||0), src:"user", lbl:"entered"};
   const t=PTFE_MU[f.type], tk=t.T[String(f.temp)]? String(f.temp) : "-13", row=t.T[tk], p=+f.p||0;
@@ -958,7 +961,7 @@ function defaultState(){
     frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 },   // ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
     wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
-    keeper:{ on:0, b:12, L:24, bar:"5", n:4, nk:1, prep:"roughened", Vu:0 },   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none)
+    keeper:{ on:0, b:18, L:24, bar:"5", n:6, nk:1, prep:"roughened", Vu:0 },   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none); ABKEYDEF (2026-12-08): default 18 × 24 in, 6 #5 (was 12 × 24 in, 4 #5) so a new project passes; a saved keeper keeps its own values
     bwLL:{ mode:"wheel" },          // ABCHK: live load on top of the backwall (FHWA LRFD steel girder example, Design Step 7.5): "wheel" (design truck wheels on an equivalent strip) | "off"
     assumptions:"1. Backfill is free-draining granular material; hydrostatic pressure behind the wall is not developed above the modeled water table.\n2. Vertical component of live-load surcharge over the heel is neglected where it would increase stability (conservative) and included where it increases demand.\n3. Passive resistance in front of the toe is neglected unless explicitly enabled.\n4. Piles (if used) are vertical with a rigid cap; lateral pile analysis (p–y / LPILE) is performed outside this tool.",
     ui:{collapse:{}, tab:"tab-loads", rxView:"DC", vmSel:"ls:Strength I",
@@ -2646,7 +2649,7 @@ function buildInputs(){
     <div class="subhead">Bearing friction FR from μ (sliding bearings) [3.13, 14.6.3, T.14.7.2.5-1]</div>
     ${selRow("Compute FR = μ·(DC + DW) at this abutment","frCalc.on",[[0,"Off (FR from the reaction rows, panel I-5)"],[1,"On (sliding bearings here)"]],{rebuild:true})}
     ${+S.frCalc.on?`${selRow("Sliding surface","frCalc.type",Object.keys(PTFE_MU).map(k=>[k,PTFE_MU[k].lbl+" (T.14.7.2.5-1)"]).concat([["user","μ entered"]]),{rebuild:true})}
-    ${S.frCalc.type==="user"?inpRow("Coefficient of friction μ","frCalc.mu","–"):`${selRow("Temperature","frCalc.temp",[["68","68 °F"],["-13","−13 °F"],["-40","−40 °F"]])}
+    ${S.frCalc.type==="user"?inpRow("Coefficient of friction μ","frCalc.mu","–"):`${selRow("Temperature","frCalc.temp",Object.keys(PTFE_TLBL).map(k=>[k,PTFE_TLBL[k]+" °F"]))}
     ${inpRow("Average bearing pressure on the PTFE","frCalc.p","ksi",{title:"Columns 0.5, 1.0, 2.0 and ≥ 3.0 ksi of Table 14.7.2.5-1; linear between them."})}`}
     <div class="in-note">FR = μ × (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>) of this abutment, unfactored, toward the toe at the seat, γ = 1.00 (Tab 1 §1.6b); it replaces the FR rows of panel I-5. Turn on only where the bearings here slide (PTFE / stainless steel); elastomeric pads are TU / CR·SH (panel I-6b).</div>`:""}
     ${iabType()==="integral"?"":`<div class="subhead">Keeper block / shear key on the seat (transverse) [5.7.4.3, 14.6.3, 3.10.9]</div>
@@ -2655,7 +2658,7 @@ function buildInputs(){
     ${selRow("Bars crossing the interface, size","keeper.bar",Object.keys(BARS).map(k=>[k,"#"+k]))}${inpRow("&nbsp;&nbsp;number of bars","keeper.n","–")}
     ${inpRow("Blocks resisting the force together","keeper.nk","–",{title:"1 = one block takes the whole transverse force in each direction."})}
     ${selRow("Interface (block cast on the seat)","keeper.prep",[["roughened","Against hardened concrete, roughened ¼ in"],["smooth","Against hardened concrete, not roughened"],["monolithic","Cast monolithically"]])}
-    ${inpRow("Design force entered (0 = computed only)","keeper.Vu","kip",{title:"Used when larger than the computed force (strength transverse, Extreme Event I, minimum connection force)."})}
+    ${inpRow("Design force entered (0 = computed only)","keeper.Vu","kip",{title:"Taken as a strength force (φ = 0.90); used when it governs over the computed forces (strength transverse, Extreme Event I and the minimum connection force with φ = 1.0)."})}
     <div class="in-note">Interface shear of the block on the seat by shear friction, P<sub>c</sub> = 0 (Tab 5 §5.6b). The design force is the largest of the factored transverse superstructure force (strength), the transverse seismic force and the minimum connection force (Tab 3 §3.6), or the force entered.</div>`:""}`}
   `);
 
@@ -5042,7 +5045,9 @@ function computeAll(){
      Design force (transverse, at the seat) = the largest of: the factored transverse superstructure force of the strength limit states (Σγ·H_y of the
      superstructure groups, every permutation) [14.6.3]; Extreme Event I, the transverse superstructure inertia EQ_sup,t [3.10.9.1]; the minimum
      connection force F_conn,T [3.10.9.2]; an entered force. Shared by n_k blocks acting together. A_cv = b × L (the block footprint), A_vf = the bars
-     crossing it, P_c = 0, f_y ≤ 60 ksi, φ = 0.90 [5.5.4.2] in every limit state. */
+     crossing it, P_c = 0, f_y ≤ 60 ksi. φ = 0.90 [5.5.4.2] for the strength and entered forces; ABKEYPHI (2026-12-08, engineer decision):
+     φ = 1.0 for the Extreme Event I forces (EQ_sup,t and the seismic connection force F_conn,T) [1.3.2.1]; the governing force is the one with the
+     largest D/C. */
   { const kp=S.keeper||{};
     if(+kp.on&&iabType()!=="integral"){
       const PREPK={monolithic:{c:0.40,mu:1.4,K1:0.25,K2:1.5,name:"cast monolithically"}, roughened:{c:0.24,mu:1.0,K1:0.25,K2:1.5,name:"against hardened concrete, roughened ¼ in"},
@@ -5054,9 +5059,11 @@ function computeAll(){
       ["Strength I","Strength III","Strength V"].forEach(ls=>{ (R.permTables[ls]||[]).forEach(row=>{ let Hy=0; Object.keys(row.gset||{}).forEach(k=>{ if(supK.has(k)&&groups[k]) Hy+=row.gset[k]*groups[k].Hy; });
         if(Math.abs(Hy)>str.V+1e-12) str={V:Math.abs(Hy), ls, lbl:row.lbl}; }); });
       const eeT=(S.seismic.on&&R.seis&&isFinite(R.seis.EQtSup))? R.seis.EQtSup : 0, fC=R.seismic? (R.seismic.lon? R.seismic.lon.FconnT : R.seismic.Fconn) : 0, ent=Math.max(0,+kp.Vu||0);
-      const cand=[["str",str.V],["ee",eeT],["conn",fC],["ent",ent]], gov=cand.reduce((a,b)=>b[1]>a[1]+1e-12?b:a,["none",0]);
-      const VuT=gov[1], Vu=VuT/nk, Vraw=pr.c*Acv+pr.mu*(Avf*fyK), Vcap=Math.min(pr.K1*fc*Acv, pr.K2*Acv), Vn=Math.min(Vraw,Vcap), phiVn=0.90*Vn, AvfMin=0.05*Acv/fyK;
-      R.keeper={on:true, pr, prep:kp.prep||"roughened", bar:kp.bar, nb, nk, bK, LK, Acv, Avf, fyK, fc, str, eeT, fC, ent, gov:gov[0], VuT, Vu, Vraw, Vcap, Vn, phiVn, capGov:Vraw>Vcap,
+      const Vraw=pr.c*Acv+pr.mu*(Avf*fyK), Vcap=Math.min(pr.K1*fc*Acv, pr.K2*Acv), Vn=Math.min(Vraw,Vcap), AvfMin=0.05*Acv/fyK;
+      const PHI_K={str:0.90, ee:1.0, conn:1.0, ent:0.90};   // ABKEYPHI: [5.5.4.2] strength; [1.3.2.1] extreme event
+      const cand=[["str",str.V],["ee",eeT],["conn",fC],["ent",ent]], gov=cand.reduce((a,b)=>{ const r=x=>x[1]>0? x[1]/PHI_K[x[0]] : 0; return r(b)>r(a)+1e-12?b:a; },["none",0]);
+      const VuT=gov[1], Vu=VuT/nk, phiK=PHI_K[gov[0]]||0.90, phiVn=phiK*Vn, phiVnS=0.90*Vn, phiVnE=1.0*Vn;
+      R.keeper={on:true, pr, prep:kp.prep||"roughened", bar:kp.bar, nb, nk, bK, LK, Acv, Avf, fyK, fc, str, eeT, fC, ent, gov:gov[0], VuT, Vu, Vraw, Vcap, Vn, phiK, phiVn, phiVnS, phiVnE, capGov:Vraw>Vcap,
         AvfMin, minOK:Avf>=AvfMin-1e-12, dc:phiVn>0? Vu/phiVn : Infinity};
       if(!(Acv>0)) warn("Keeper block (panel I-10): enter the block width and length (the interface area A_cv); Tab 5 §5.6b.","err");
       if(!(VuT>0)) warn("Keeper block (panel I-10): no transverse design force at the seat (no transverse superstructure load, Extreme Event I off or no connection force, none entered); Tab 5 §5.6b."); } }
@@ -7292,7 +7299,7 @@ function ceFrHTML(R){
       `\\gamma_{CE} = \\gamma_{LL}\\,m:\\ \\text{Strength I } ${gl("Strength I")},\\ \\text{Strength III } 0,\\ \\text{Strength V } ${gl("Strength V")},\\ \\text{Service I } ${gl("Service I")}${L["Extreme Event I"]?`,\\ \\text{Extreme Event I } \\gamma_{EQ} = ${fmtT(L["Extreme Event I"].LL,2)}`:""}`); }
   const FC=R.frCalc;
   if(G.FR&&FC){ rows.push(["FR = μ·(DC + DW), computed",0,FC.H,0,0]);   // ABFR (2026-12-08)
-    eqs.push(...(FC.src==="table"?[`\\mu:\\ \\text{${esc(FC.lbl)}, } T = ${FC.temp}\\ ^{\\circ}\\text{F},\\ p = ${fmtT(FC.p,2)}\\ \\text{ksi} \\;\\Rightarrow\\; `+(FC.i0>=0?`\\mu = ${fmtT(FC.row[FC.i0],3)} + \\dfrac{${fmtT(FC.p,2)} - ${fmtT(PTFE_P[FC.i0],1)}}{${fmtT(PTFE_P[FC.i0+1],1)} - ${fmtT(PTFE_P[FC.i0],1)}}(${fmtT(FC.row[FC.i0+1],3)} - ${fmtT(FC.row[FC.i0],3)}) = ${fmtT(FC.mu,4)}`:`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{column } ${FC.p<=PTFE_P[0]?"0.5":"\\ge 3.0"}\\ \\text{ksi})`)]:[`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{entered})`]),
+    eqs.push(...(FC.src==="table"?[`\\mu:\\ \\text{${esc(FC.lbl)}, } T = ${String(PTFE_TLBL[FC.temp]||FC.temp).replace("−","-")}\\ ^{\\circ}\\text{F},\\ p = ${fmtT(FC.p,2)}\\ \\text{ksi} \\;\\Rightarrow\\; `+(FC.i0>=0?`\\mu = ${fmtT(FC.row[FC.i0],3)} + \\dfrac{${fmtT(FC.p,2)} - ${fmtT(PTFE_P[FC.i0],1)}}{${fmtT(PTFE_P[FC.i0+1],1)} - ${fmtT(PTFE_P[FC.i0],1)}}(${fmtT(FC.row[FC.i0+1],3)} - ${fmtT(FC.row[FC.i0],3)}) = ${fmtT(FC.mu,4)}`:`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{column } ${FC.p<=PTFE_P[0]?"0.5":"\\ge 3.0"}\\ \\text{ksi})`)]:[`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{entered})`]),
       `FR = \\mu\\,(\\Sigma P_{DC}${FC.Wdia>0?" + W_{dia}":""} + \\Sigma P_{DW}) = ${fmtT(FC.mu,4)}\\,(${fmtT(FC.DC)}${FC.Wdia>0?` + ${fmtT(FC.Wdia)}`:""} + ${fmtT(FC.DW)}) = ${fmtT(FC.H,3)}\\ \\text{kip}\\,, \\quad M_{h,FR} = FR\\,z_{seat} = (${fmtT(FC.H,3)})(${fmtT(zB)}) = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
       `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
   else if(G.FR){ rows.push(["FR (bearing friction)",a.FR.P,a.FR.Vx,a.FR.Vy,a.FR.MtP]);
@@ -8613,17 +8620,17 @@ function renderTabStruct(R){
       ${eqB("Transverse design force at the seat","AASHTO LRFD 10th Ed. 14.6.3, 3.10.9.1, 3.10.9.2, Table 3.4.1-1",[
         `V_{str} = \\max_{\\text{Str I, III, V}} \\left|\\Sigma\\,\\gamma_i H_{y,i}\\right|_{\\text{superstructure}} = ${t(K.str.V,3)}\\ \\text{kip}${K.str.ls?`\\ (${esc(K.str.ls)})`:""}`,
         `V_{EE} = EQ_{sup,t} = ${S.seismic.on?t(K.eeT,3)+"\\ \\text{kip}":"\\text{— (Extreme Event I off)}"}\\,, \\quad F_{conn,T} = ${K.fC>0?t(K.fC,3)+"\\ \\text{kip}":"\\text{—}"}\\,, \\quad V_{ent} = ${t(K.ent,2)}\\ \\text{kip}`,
-        `V_u = \\dfrac{\\max(V_{str},\\ V_{EE},\\ F_{conn,T},\\ V_{ent})}{n_k} = \\dfrac{${t(K.VuT,3)}}{${K.nk}} = ${t(K.Vu,3)}\\ \\text{kip per block}`],
+        `\\text{governing: }\\max\\left(\\dfrac{V_{str}}{0.90},\\ \\dfrac{V_{EE}}{1.0},\\ \\dfrac{F_{conn,T}}{1.0},\\ \\dfrac{V_{ent}}{0.90}\\right) \\Rightarrow\\ V_u = \\dfrac{${t(K.VuT,3)}}{${K.nk}} = ${t(K.Vu,3)}\\ \\text{kip per block}\\,, \\quad \\varphi = ${t(K.phiK,2)}`],
         abNL("Force:",[["Strength:","the transverse force the bearings bring to the seat: γ·H<sub>y</sub> of WS, WL, BR, TU, CR·SH, CE and FR (the superstructure groups, every permutation of Strength I, III and V; Tab 2); the whole of it to the keeper (no share to the bearings' shear stiffness)."],
           ["Extreme Event I:","the transverse superstructure inertia A<sub>s</sub>(DC + DW)·s<sub>EQ,t</sub> (or the analysis force), Tab 3 <span class=\"xlink\" data-jump=\"tab-stab|o-mo\">§3.6a</span>."],
           ["Minimum:","the connection force of 3.10.9 (Tab 3 <span class=\"xlink\" data-jump=\"tab-stab|o-seis\">§3.6</span>), transverse."]]))}
-      ${eqB("Interface shear resistance of the block on the seat","AASHTO LRFD 10th Ed. 5.7.4.3 (Eqs. 5.7.4.3-3, -4, -5), 5.7.4.4, 5.5.4.2",[
+      ${eqB("Interface shear resistance of the block on the seat","AASHTO LRFD 10th Ed. 5.7.4.3 (Eqs. 5.7.4.3-3, -4, -5), 5.7.4.4, 5.5.4.2, 1.3.2.1",[
         `A_{cv} = bL = (${t(K.bK,1)})(${t(K.LK,1)}) = ${t(K.Acv,1)}\\ \\text{in}^2\\,, \\quad A_{vf} = n A_b = ${K.nb}(${t(bK.Ab,2)}) = ${t(K.Avf,3)}\\ \\text{in}^2\\,, \\quad f_y = \\min(${t(+S.mat.fy,1)},\\ 60) = ${t(K.fyK,1)}\\ \\text{ksi}`,
         `V_{ni} = cA_{cv} + \\mu(A_{vf}f_y + P_c) = ${t(pr.c,3)}(${t(K.Acv,1)}) + ${t(pr.mu,2)}((${t(K.Avf,3)})(${t(K.fyK,1)}) + 0) = ${t(K.Vraw,2)}\\ \\text{kip}`,
         `V_{ni} \\le \\min(K_1f'_cA_{cv},\\ K_2A_{cv}) = \\min(${t(pr.K1,2)}(${t(K.fc,1)})(${t(K.Acv,1)}),\\ ${t(pr.K2,1)}(${t(K.Acv,1)})) = ${t(K.Vcap,2)}\\ \\text{kip}${K.capGov?"\\ (\\text{governs})":""}`,
-        `\\varphi V_{ni} = 0.90(${t(K.Vn,2)}) = ${t(K.phiVn,2)}\\ \\text{kip}`],
+        `\\varphi V_{ni} = 0.90(${t(K.Vn,2)}) = ${t(K.phiVnS,2)}\\ \\text{kip (strength, entered force)}\\,, \\quad \\varphi V_{ni} = 1.0(${t(K.Vn,2)}) = ${t(K.phiVnE,2)}\\ \\text{kip (Extreme Event I)}`],
         abNL("Interface: "+esc(pr.name)+" — c = "+fmt(pr.c,3)+" ksi, μ = "+fmt(pr.mu,2)+", K₁ = "+fmt(pr.K1,2)+", K₂ = "+fmt(pr.K2,1)+" ksi [5.7.4.4].",[["P<sub>c</sub> = 0:","no permanent compression across the block's interface is counted."],
-          ["φ = 0.90","in every limit state, Extreme Event I included (as the stem-base shear friction, §5.5)."],["Not checked here:","the block's own flexure and the anchorage (hooks) of the bars on each side of the interface, and the anchor bolts (14.8.3)."]]))}
+          ["φ = 0.90","for the strength force and the entered force [5.5.4.2]; φ = 1.0 for the Extreme Event I forces, EQ<sub>sup,t</sub> and the seismic connection force F<sub>conn,T</sub> [1.3.2.1] (engineer decision 2026-12-08). The force with the largest V/φ governs."],["Not checked here:","the block's own flexure and the anchorage (hooks) of the bars on each side of the interface, and the anchor bolts (14.8.3)."]]))}
       ${checkLine("Keeper block shear friction",`\\dfrac{V_u}{\\varphi V_{ni}} = \\dfrac{${t(K.Vu,3)}}{${t(K.phiVn,2)}}`,K.dc)}
       <div class="checkline ${K.minOK?"pass":"fail"}"><span class="flagchip ${K.minOK?"pass":"fail"}">${K.minOK?"PASS":"FAIL"}</span>
         Minimum interface steel A<sub>vf</sub> = ${fmt(K.Avf,3)} in² ${K.minOK?"≥":"<"} 0.05·A<sub>cv</sub>/f<sub>y</sub> = ${fmt(K.AvfMin,3)} in² [5.7.4.2]</div>`); }
