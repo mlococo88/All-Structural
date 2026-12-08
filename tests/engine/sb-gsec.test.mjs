@@ -99,3 +99,58 @@ test('GSEC: with results, the LL+IM table equals the Analysis tab (an.M.LL.s<k>,
   want.forEach(([id, d, u]) => assert.ok(tx.includes(`${f(st(id), d)} ${u}`), `${id} ${f(st(id), d)} ${u}`));
   assert.ok(!s.over); console.log(`       built-in: ${want.length} LL+IM values = the Analysis tab's (span 1 +M ${f(st('an.M.LL.s1'), 1)} kip-ft, pier 1 ${f(st('an.M.LL.p1'), 1)} kip-ft)`);
 });
+
+// GSALL (2026-12-08, engineer: "draw every distinct plate set along the girder"): one section per distinct plate set over all of the type's
+// plate segments (not only those at the LLDF sections), in the order of its first station, each with every station range where it occurs
+// and the regions it serves; properties: negative for a set in a pier zone (support ± 0.2 of each adjacent span, the LLDF pier region) and at
+// no span's LLDF section; positive for a set at a span section (the piers whose zone it enters noted); positive flexure ("other") for a set
+// at no span section and in no pier zone. Hand check (built-in spans 110 / 140 / 110 ft): pier 1 zone 110 - 0.2(110) = 88 ft to
+// 110 + 0.2(140) = 138 ft; pier 2 zone 250 - 28 = 222 ft to 250 + 22 = 272 ft; span sections at 55, 180, 305 ft.
+const pl = (x0, x1, o) => ({ x0, x1, D: 60, tw: 0.5625, topB: 16, topT: 0.75, botB: 16, botT: 1.125, ...o });
+const st = x => (x === 0 ? `0'-0"` : X.fmtFtIn16(x * 12));   // the stations here are whole feet: 0'-0", 88'-0"
+const PIER = { topB: 18, topT: 1.5, botB: 18, botT: 2 }, MID = { topB: 18, topT: 1, botB: 18, botT: 1.5 }, END = { botT: 0.875 };
+test('GSALL: every distinct plate set along the girder is drawn once, with its station ranges, regions and the right properties', () => {
+  const tr = J(M.defaultProject());   // a thinner bottom flange at both ends, intermediate plates either side of each pier plate
+  tr.girders[0].segments = [pl(0, 20, END), pl(20, 88), pl(88, 100, MID), pl(100, 120, PIER), pl(120, 128, MID), pl(128, 232), pl(232, 244, MID), pl(244, 260, PIER), pl(260, 272, MID), pl(272, 340), pl(340, 360, END)];
+  const un = J(M.defaultProject()); un.girders[0].segments = [pl(0, 360)];   // one plate set: the pier sections have the span's plates
+  const sp = J(M.defaultProject()); sp.spans = { lengths: [120], continuity: 'simple' }; sp.girders[0].segments = [pl(0, 30, END), pl(30, 90), pl(90, 120, END)]; sp.xs.skews = [0, 0];
+  const want = {
+    built: [{ kind: 'pos', other: false, ranges: [[0, 88], [128, 232], [272, 360]], spans: ['Span 1', 'Span 2', 'Span 3'], piers: ['Pier 1', 'Pier 2'], negAt: [] },
+      { kind: 'neg', other: false, ranges: [[88, 128], [232, 272]], spans: [], piers: ['Pier 1', 'Pier 2'], negAt: [] }],
+    trans: [{ kind: 'pos', other: true, ranges: [[0, 20], [340, 360]], spans: [], piers: [], negAt: [] },
+      { kind: 'pos', other: false, ranges: [[20, 88], [128, 232], [272, 340]], spans: ['Span 1', 'Span 2', 'Span 3'], piers: ['Pier 1', 'Pier 2'], negAt: [] },
+      { kind: 'neg', other: false, ranges: [[88, 100], [120, 128], [232, 244], [260, 272]], spans: [], piers: ['Pier 1', 'Pier 2'], negAt: [] },
+      { kind: 'neg', other: false, ranges: [[100, 120], [244, 260]], spans: [], piers: ['Pier 1', 'Pier 2'], negAt: [] }],
+    uniform: [{ kind: 'pos', other: false, ranges: [[0, 360]], spans: ['Span 1', 'Span 2', 'Span 3'], piers: ['Pier 1', 'Pier 2'], negAt: ['Pier 1', 'Pier 2'] }],
+    simple: [{ kind: 'pos', other: true, ranges: [[0, 30], [90, 120]], spans: [], piers: [], negAt: [] }, { kind: 'pos', other: false, ranges: [[30, 90]], spans: ['Span 1'], piers: [], negAt: [] }] };
+  let nS = 0;
+  for (const [name, P] of [['built', J(M.defaultProject())], ['trans', tr], ['uniform', un], ['simple', sp]]) {
+    const V = SH.gsecData(P, 0, null), T = tabs(P, 0), segs = V.g.segments, w = name;
+    assert.deepEqual(J(V.secs.map(q => ({ kind: q.kind, other: q.other, ranges: q.ranges, spans: q.spans, piers: q.piers, negAt: q.negAt }))), want[name], w + ': sections');
+    // every segment in exactly one section, with that section's plates; the sets distinct; in order of first station
+    const all = V.secs.flatMap(q => q.segs).sort((a, b) => a - b); assert.deepEqual(J(all), segs.map((_, i) => i), w + ': every segment once');
+    V.secs.forEach(q => q.segs.forEach(i => ['D', 'tw', 'topB', 'topT', 'botB', 'botT'].forEach(k => assert.equal(segs[i][k], q.p[k], `${w} seg ${i + 1} ${k}`))));
+    assert.equal(new Set(V.secs.map(q => q.key)).size, V.secs.length, w + ': distinct');
+    V.secs.slice(1).forEach((q, i) => assert.ok(q.first > V.secs[i].first, w + ': order'));
+    V.secs.forEach(q => assert.deepEqual(J(q.regs), J(q.kind === 'pos' ? q.spans : q.piers), w + ': regs'));
+    // the properties: the Section properties tab's card for those plates and that region
+    for (const q of V.secs) { const c = T.card(q.p, q.kind); assert.equal(q.c.region, q.kind, w); ['Mp', 'yp', 'Dcp', 'Rh'].forEach(p => close(q.c[p], c[p], 0, `${w} ${q.kind} ${p}`));
+      ['s', 'c3', 'cn', 'cr'].forEach(k => { if (c[k]) ['A', 'yb', 'I'].forEach(p => close(q.c[k][p], c[k][p], 0, `${w} ${k}.${p}`)); }); }
+    // the sheets: each section drawn once (its title), its ranges and regions on it; paper D and B fit, no text over a text
+    const G = DW.model(P); assert.equal(G.errors.length, 0, w + ': ' + G.errors.join(' '));
+    for (const paper of ['D', 'B']) {
+      const B = SH.build(G, null, { paper, date: '2026-12-08' }), ss = B.sheets.filter(s => /^gsec0/.test(s.id)), tx = ss.flatMap(s => texts(B, s)), txt = tx.join(' ');
+      ss.forEach(s => { assert.ok(!s.over, `${w} ${paper} ${s.id} fits`); const ov = textOverlaps({ E: B.D.E.slice(s.i0, s.iC) }, X); assert.deepEqual(ov.map(describe), [], `${w} ${paper} ${s.id}: text overlaps`); });
+      const isHead = t => /^(POSITIVE MOMENT SECTION|NEGATIVE MOMENT \(PIER\) SECTION|GIRDER SECTION \(PROPERTIES FOR POSITIVE FLEXURE\)),/.test(t);
+      assert.deepEqual(tx.filter(isHead).map(t => t.split(',')[0]), V.secs.map(q => q.other ? 'GIRDER SECTION (PROPERTIES FOR POSITIVE FLEXURE)' : q.kind === 'pos' ? 'POSITIVE MOMENT SECTION' : 'NEGATIVE MOMENT (PIER) SECTION'), `${w} ${paper}: one title per section, in order`);
+      V.secs.forEach(q => { assert.ok(txt.includes(`STATIONS FROM CL BRG. ABUT. 1: ${q.ranges.map(([a, b]) => `${st(a)} TO ${st(b)}`).join(', ')}`), `${w} ${paper}: ranges ${JSON.stringify(q.ranges)}`);
+        if (q.other) assert.ok(txt.includes('AT NO SPAN LLDF SECTION AND IN NO PIER ZONE: THE PROPERTIES ARE FOR POSITIVE FLEXURE'), w + ': other note');
+        else if (q.kind === 'neg') assert.ok(txt.includes(`${q.piers.join(', ').toUpperCase()} (NEGATIVE MOMENT`), w + ': piers');
+        else { assert.ok(txt.includes(`${q.spans.join(', ').toUpperCase()} (POSITIVE MOMENT)`), w + ': spans'); if (q.piers.length) assert.ok(txt.includes(`ALSO IN THE ${q.piers.join(', ').toUpperCase()} ZONE`), w + ': piers noted'); } });
+      assert.ok(txt.includes('SECTIONS: ONE PER DISTINCT PLATE SET ALONG THE GIRDER'), w + ': the note');
+      if (paper === 'B') ss.forEach(s => assert.ok(texts(B, s).filter(isHead).length <= 1, `${w} B ${s.id}: one section a sheet`));
+      nS += ss.length;
+    }
+  }
+  console.log(`       4 projects: every distinct plate set drawn once with its station ranges and regions (transitions: 4 sections, end segments positive flexure, intermediate pier plates negative); ${nS} sheets fit D and B, no text overlap`);
+});

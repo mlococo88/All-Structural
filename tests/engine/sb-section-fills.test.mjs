@@ -10,6 +10,7 @@
 //     every non-fill entity is that of 'off', in order; SBMD (2026-12-05): the 10 girder section sheet entries (gsec*, D and B)
 //     re-recorded by a one-off script with this test's hash: their entities diffed against origin/main first, only the dead-load
 //     table's method label and distribution column ("MASSDOT 3.5.3 (BY BEAM CLASS)") and that column's width changed (fixlog SBMD);
+//     GSALL (2026-12-08): the gsec* entries re-recorded with RECORD_DXF_OFF='gsec*' (every distinct plate set drawn; fixlog GSALL);
 //  3. the fills are behind: every fill / hatch entity comes before (in the DXF and the entity list) each outline it lies in, and the
 //     preview draws them first (the SVG has every fill before its first line);
 //  4. the haunch: a concrete fill from each top flange's top to the deck's bottom, the width of the flange (typical section, girder section);
@@ -95,6 +96,12 @@ test('SFIL 2: off is byte-identical to the drawings before the setting (every sh
   }
   // RECORD_DXF_OFF=1 (SBTB2, 2026-12-04): re-record the paper-B entries only; every paper-D entry must still match (a paper-B drawing change
   // such as SBELB #1845 / SBTB #1848 moves them; off stays byte-identical to the coloured drawings without fills, which the modes check above)
+  // RECORD_DXF_OFF=<ids> (GSALL, 2026-12-08; as dxf-sheets RECORD_DXF=<ids>, "gsec*": every id starting with gsec): re-record those sheets
+  // only (D and B; entries of those ids no longer built are dropped); every other entry must still match
+  if (process.env.RECORD_DXF_OFF && process.env.RECORD_DXF_OFF !== '1') { const ids = process.env.RECORD_DXF_OFF.split(','), sel = k => { const id = k.split('|')[2]; return ids.some(i => (i.endsWith('*') ? id.startsWith(i.slice(0, -1)) : id === i)); };
+    const dO = Object.keys(want).filter(k => !sel(k) && want[k] !== got[k]); assert.deepEqual(dO, [], 'other sheets changed: not re-recorded');
+    const out = Object.fromEntries(Object.entries(want).filter(([k]) => !sel(k) || k in got)); Object.keys(got).filter(sel).forEach(k => { out[k] = got[k]; });
+    fs.writeFileSync(path.join(ROOT, 'tests/baselines/dxf-sheets-off.json'), '{' + Object.entries(out).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '}\n'); return; }
   if (process.env.RECORD_DXF_OFF) { const dD = Object.keys(want).filter(k => k.split('|')[1] === 'D' && want[k] !== got[k]); assert.deepEqual(dD, [], 'paper D changed: not re-recorded');
     const keep = Object.fromEntries(Object.entries(want).filter(([k]) => k.split('|')[1] === 'D')), out = { ...keep };
     Object.keys(got).filter(k => k.split('|')[1] === 'B').forEach(k => { out[k] = got[k]; });
