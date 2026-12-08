@@ -32,7 +32,7 @@ A fine-grained personal access token lets the tools write to that one repository
 4. **Token name:** for example `Structural tools sync`.
 5. **Expiration:** pick a date, for example 90 days or 1 year. When it expires, sync stops and the dialog says the token was refused. Make a new token and paste it in again (step 3).
 6. **Resource owner:** your account.
-7. **Repository access:** choose **Only select repositories**, then pick `structural-projects` only.
+7. **Repository access:** choose **Only select repositories**, then pick `structural-projects` only. If you use the Crane Pick app's crane library (**Load crane library from GitHub**), also pick `Structural_References`: `apps/crane-pick` reads it with this same token and only needs Contents: Read there.
 8. **Permissions** (Repository permissions): find **Contents** and set it to **Read and write**. Leave everything else at **No access**. GitHub adds **Metadata: Read-only** by itself; that is expected.
 9. Click **Generate token**.
 10. Copy the token (it starts with `github_pat_`). GitHub shows it **only once**. Keep it in your password manager if you want to use it on another device; otherwise make a new token for each device.
@@ -119,6 +119,24 @@ Tools that have the standard save controls (a **Save and open** card first in th
 - Getting a GitHub version, choosing after a conflict, opening a GitHub-only project and deleting are done in the app: click the project (or the app's name) to open the app, then **Saved projects…**. Clicking does not load the project.
 - With sync off, the panel only reads this browser's lists: no request to GitHub and nothing written.
 - Apps on the home page list: those in `shared/project-registry.js`. An app whose sync is added later appears there once it has an entry. An entry marked list-only shows the projects and their status but leaves uploading to the app ("open the app to sync").
+
+## When the token expires (2026-11-15)
+
+Nothing is lost when the token expires. Every Save still goes to the browser's list; GitHub refuses the uploads, so they are marked **waiting to upload** and go up by themselves once a new token is pasted. Files already on GitHub stay there.
+
+- **Tell the tools the date.** In **Cloud sync (GitHub)…**, fill in **Token expires on** with the date GitHub showed when you made the token (also listed on github.com under Settings → Developer settings → Fine-grained tokens). If the browser is allowed to read the date from GitHub's replies it fills itself in, but a date you enter always wins.
+- **Warning.** From 14 days before that date, a yellow banner at the top of every tool says how many days are left. **Remind me tomorrow** hides it for the rest of the day.
+- **Expired or refused.** Once the date has passed, or as soon as GitHub refuses the token (expired, revoked or changed), the banner turns red and says sync is paused.
+- **Reset it** (the banner lists the same steps, with a button that opens the settings):
+  1. On github.com: your picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens**. Open the sync token and click **Regenerate token** (it keeps the repositories and permissions), or **Generate new token** as in step 2 above:
+     - **Repository access:** **Only select repositories** = `structural-projects`; also `Structural_References` if you use the Crane Pick app's crane library (it only needs Contents: Read there).
+     - **Permissions:** **Contents: Read and write** (GitHub applies the one Contents setting to each repository picked); everything else **No access**.
+  2. Pick the new **Expiration** (for example 1 year) and copy the token (starts with `github_pat_`; shown once).
+  3. In any tool: **Open Cloud sync settings** (or **Saved projects…** → **Cloud sync (GitHub)…**), paste it into **Fine-grained access token**, enter the new **Token expires on** date, click **Test connection**, then **Close**.
+  4. Paste the token into each browser you use, on every computer (step 3 once per browser). One paste covers every tool in that browser (the setting is shared).
+- GitHub also emails the account about a week before a token expires.
+
+The date and the "refused" mark are kept in a new browser key, `bridgeSuite.v1.githubSync.tokenExpiry` (no tool key or format changes).
 
 ## Removing the token
 
