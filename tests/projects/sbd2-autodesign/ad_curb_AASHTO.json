@@ -1,0 +1,1030 @@
+{
+ "name": "curb_AASHTO",
+ "why": [
+  "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.026; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.026; stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
+  "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.009; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.285; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.232; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 156.67 ft, bottom flange, G1 (G1): 1.083",
+  "heavier by 2.9 %: the legacy design places its own field splices (80, 140, 220, 280 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+ ],
+ "current": {
+  "w": 436031.9444444444,
+  "pass": false,
+  "passX": false,
+  "failKeys": [
+   "fatigue FA1"
+  ],
+  "ratio": 1.2189013040193863,
+  "gov": "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1)",
+  "fails": [
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.219",
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.164",
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 180.00 ft, bottom flange, G1 (G1): 1.037",
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, transverse stiffener weld toe on the web, G1 (G1): 1.033"
+  ],
+  "prop": "",
+  "D": 60
+ },
+ "legacy": {
+  "what": "Preliminary sizing Full design",
+  "w": 404556.25,
+  "pass": false,
+  "passX": false,
+  "failKeys": [
+   "flexure GS7",
+   "stiffeners BS6",
+   "rating RT1",
+   "fatigue FA1"
+  ],
+  "ratio": 1.1851851851851851,
+  "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+  "fails": [
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.026",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.026",
+   "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
+   "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185"
+  ],
+  "prop": "",
+  "D": 69,
+  "splices": [
+   80,
+   140,
+   220,
+   280
+  ],
+  "legacyCost": 1606352.1875,
+  "spacing": 25,
+  "spPier": 22.5,
+  "webType": "stiffened",
+  "passedLegacy": true
+ },
+ "st": {
+  "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+  "w": 432169.7916666666,
+  "pass": false,
+  "passX": false,
+  "failKeys": [
+   "flexure GS7",
+   "fatigue FA1",
+   "rating RT1"
+  ],
+  "ratio": 1.2852766950314238,
+  "gov": "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1)",
+  "fails": [
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.009",
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.285",
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.232",
+   "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 156.67 ft, bottom flange, G1 (G1): 1.083"
+  ],
+  "prop": "",
+  "D": 60
+ },
+ "ad": {
+  "pass": true,
+  "blocked": false,
+  "blockers": [],
+  "w": 416323.4809027778,
+  "D": 72,
+  "nb": 5,
+  "ratio": 1,
+  "gov": "stiffeners TS2 Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, stiffener at 7.33 ft (Type A), 16t_p",
+  "minLines": null,
+  "nTr": 6,
+  "segments": [
+   {
+    "x0": 0,
+    "x1": 55,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.75,
+    "botB": 15,
+    "botT": 0.75
+   },
+   {
+    "x0": 55,
+    "x1": 82,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.75,
+    "botB": 15,
+    "botT": 1.25
+   },
+   {
+    "x0": 82,
+    "x1": 95,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.875,
+    "botB": 19,
+    "botT": 0.875
+   },
+   {
+    "x0": 95,
+    "x1": 127,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.875,
+    "botB": 19,
+    "botT": 1.5
+   },
+   {
+    "x0": 127,
+    "x1": 145,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.875,
+    "botB": 19,
+    "botT": 0.875
+   },
+   {
+    "x0": 145,
+    "x1": 215,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.75,
+    "botB": 15,
+    "botT": 1.125
+   },
+   {
+    "x0": 215,
+    "x1": 250,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.875,
+    "botB": 19,
+    "botT": 1.25
+   },
+   {
+    "x0": 250,
+    "x1": 260,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.875,
+    "botB": 19,
+    "botT": 1.625
+   },
+   {
+    "x0": 260,
+    "x1": 278,
+    "D": 72,
+    "tw": 0.5,
+    "topB": 17,
+    "topT": 0.875,
+    "botB": 19,
+    "botT": 0.875
+   },
+   {
+    "x0": 278,
+    "x1": 303,
+    "D": 72,
+    "tw": 0.5625,
+    "topB": 17,
+    "topT": 0.75,
+    "botB": 15,
+    "botT": 1.25
+   },
+   {
+    "x0": 303,
+    "x1": 360,
+    "D": 72,
+    "tw": 0.5625,
+    "topB": 17,
+    "topT": 0.75,
+    "botB": 15,
+    "botT": 0.75
+   }
+  ],
+  "det": {
+   "stiffeners": {
+    "layout": {
+     "web": "stiffened",
+     "mode": "uniform",
+     "doRatio": 1.75,
+     "bays": [],
+     "frames": {
+      "Lb": 25
+     }
+    },
+    "transverse": {
+     "gS": "50W",
+     "Fexx": 70,
+     "types": {
+      "A": {
+       "name": "Intermediate stiffener",
+       "role": "int",
+       "sides": "1",
+       "bt": 5,
+       "tp": 0.3125,
+       "w": 0.25,
+       "gap": 2.75,
+       "wf": 0.3125,
+       "c": 1,
+       "Fcp": 20
+      },
+      "B": {
+       "name": "Connection plate",
+       "role": "cp",
+       "sides": "1",
+       "bt": 5,
+       "tp": 0.3125,
+       "w": 0.25,
+       "gap": 2.75,
+       "wf": 0.3125,
+       "c": 1,
+       "Fcp": 20
+      }
+     }
+    },
+    "bearing": {
+     "gS": "50W",
+     "Fexx": 70,
+     "ed": 9,
+     "types": {
+      "A": {
+       "name": "Abutment",
+       "np": 1,
+       "bt": 5.5,
+       "tp": 0.5,
+       "c": 1,
+       "sp": 12,
+       "w": 0.25,
+       "conn": "milled"
+      },
+      "B": {
+       "name": "Pier",
+       "np": 1,
+       "bt": 8,
+       "tp": 0.75,
+       "c": 1,
+       "sp": 12,
+       "w": 0.25,
+       "conn": "milled"
+      }
+     }
+    }
+   },
+   "crossframes": {
+    "type": "X",
+    "h": "",
+    "dMinXF": 48,
+    "gA": "36",
+    "gG": "50",
+    "primary": "auto",
+    "dia": {
+     "on": "no",
+     "shape": "W21x44",
+     "d": 20.7,
+     "bf": 6.5,
+     "tf": 0.45,
+     "tw": 0.35,
+     "gr": "50",
+     "nb": 4,
+     "pitch": 3,
+     "ecc": 3.5,
+     "end": "no",
+     "Rj": 0,
+     "aj": 12,
+     "P": 0
+    },
+    "wind": {
+     "V": 130,
+     "Kz": 1,
+     "G": 1,
+     "Cd": 1.3
+    },
+    "mem": {
+     "top": {
+      "sec": "L5x5x3/8",
+      "b1": 5,
+      "b2": 5,
+      "t": 0.375
+     },
+     "bot": {
+      "sec": "L5x5x3/8",
+      "b1": 5,
+      "b2": 5,
+      "t": 0.375
+     },
+     "diag": {
+      "sec": "L5x5x3/8",
+      "b1": 5,
+      "b2": 5,
+      "t": 0.375
+     }
+    },
+    "conn": {
+     "d": "0.875",
+     "gr": "A325",
+     "thr": "incl",
+     "n": 2,
+     "s": 3,
+     "e": 1.5,
+     "tg": 0.5
+    },
+    "user": {
+     "StrI": {
+      "top": 0,
+      "bot": 0,
+      "diag": 0
+     },
+     "Con": {
+      "top": 0,
+      "bot": 0,
+      "diag": 0
+     },
+     "Fat": {
+      "top": 0,
+      "bot": 0,
+      "diag": 0
+     }
+    },
+    "userMode": {
+     "StrI": "add",
+     "Con": "add"
+    },
+    "fatCat": "B",
+    "sb": {
+     "on": "yes",
+     "full": "auto",
+     "Mu": "",
+     "Cb": 1,
+     "bs": 5,
+     "tsp": 0.5
+    },
+    "weight": {
+     "mode": "auto",
+     "allow": 10,
+     "Wi": "",
+     "We": ""
+    }
+   },
+   "studs": {
+    "d": 0.875,
+    "h": 6,
+    "st": 4,
+    "Fu": 60,
+    "Qn10": 0,
+    "gamFat": 1.75,
+    "skew": "auto",
+    "Frc": 25,
+    "wv": 48,
+    "splX": "",
+    "splL": 0,
+    "splC": 3,
+    "beffMode": "girder",
+    "zones": [
+     {
+      "x1": 0,
+      "x2": 11,
+      "nr": 4,
+      "p": 12
+     },
+     {
+      "x1": 11,
+      "x2": 22,
+      "nr": 4,
+      "p": 14
+     },
+     {
+      "x1": 22,
+      "x2": 33,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 33,
+      "x2": 44,
+      "nr": 4,
+      "p": 17
+     },
+     {
+      "x1": 44,
+      "x2": 55,
+      "nr": 4,
+      "p": 16.5
+     },
+     {
+      "x1": 55,
+      "x2": 66,
+      "nr": 4,
+      "p": 17
+     },
+     {
+      "x1": 66,
+      "x2": 77,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 77,
+      "x2": 88,
+      "nr": 4,
+      "p": 14.5
+     },
+     {
+      "x1": 88,
+      "x2": 99,
+      "nr": 4,
+      "p": 14
+     },
+     {
+      "x1": 99,
+      "x2": 110,
+      "nr": 4,
+      "p": 12.5
+     },
+     {
+      "x1": 110,
+      "x2": 124,
+      "nr": 4,
+      "p": 12.5
+     },
+     {
+      "x1": 124,
+      "x2": 138,
+      "nr": 4,
+      "p": 13
+     },
+     {
+      "x1": 138,
+      "x2": 152,
+      "nr": 4,
+      "p": 14.5
+     },
+     {
+      "x1": 152,
+      "x2": 166,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 166,
+      "x2": 180,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 180,
+      "x2": 194,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 194,
+      "x2": 208,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 208,
+      "x2": 222,
+      "nr": 4,
+      "p": 15.5
+     },
+     {
+      "x1": 222,
+      "x2": 236,
+      "nr": 4,
+      "p": 13.5
+     },
+     {
+      "x1": 236,
+      "x2": 250,
+      "nr": 4,
+      "p": 12
+     },
+     {
+      "x1": 250,
+      "x2": 261,
+      "nr": 4,
+      "p": 12.5
+     },
+     {
+      "x1": 261,
+      "x2": 272,
+      "nr": 4,
+      "p": 14
+     },
+     {
+      "x1": 272,
+      "x2": 283,
+      "nr": 4,
+      "p": 14.5
+     },
+     {
+      "x1": 283,
+      "x2": 294,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 294,
+      "x2": 305,
+      "nr": 4,
+      "p": 17
+     },
+     {
+      "x1": 305,
+      "x2": 316,
+      "nr": 4,
+      "p": 16.5
+     },
+     {
+      "x1": 316,
+      "x2": 327,
+      "nr": 4,
+      "p": 17
+     },
+     {
+      "x1": 327,
+      "x2": 338,
+      "nr": 4,
+      "p": 16
+     },
+     {
+      "x1": 338,
+      "x2": 349,
+      "nr": 4,
+      "p": 14
+     },
+     {
+      "x1": 349,
+      "x2": 360,
+      "nr": 4,
+      "p": 12
+     }
+    ]
+   },
+   "welds": {
+    "Fexx": 70,
+    "w": "",
+    "gam": {
+     "dc": 1.25,
+     "dw": 1.5,
+     "ll": 1.75,
+     "fat": 1.75
+    },
+    "ground": "yes"
+   },
+   "splices": {
+    "code": "10",
+    "bolts": {
+     "d": "0.875",
+     "gr": "A325",
+     "thr": "excl",
+     "cls": "B",
+     "prep": "drilled",
+     "edge": "cut",
+     "gap": 0.5,
+     "long": "flange",
+     "eccS": "incl",
+     "eccV": "excl",
+     "minLines": 2,
+     "c1": "",
+     "stitch": "req"
+    },
+    "gam": {
+     "dcMax": 1.25,
+     "dcMin": 0.9,
+     "dwMax": 1.5,
+     "dwMin": 0.65,
+     "llS": 1.75,
+     "llSv": 1.3,
+     "fat": 1.75,
+     "dc1C": 1.25,
+     "clC": 1.5
+    },
+    "clr": {
+     "cw": 0.5,
+     "cv": 1.5
+    },
+    "prs": "no",
+    "gP": "",
+    "auto": true,
+    "plates": []
+   }
+  },
+  "oh": null,
+  "detRows": [
+   {
+    "id": "cf",
+    "label": "Cross-frames",
+    "value": "X-frames, L5x5x3/8, 2 bolts per member end",
+    "how": "the current type and bolts first, then the lightest angle of the list passing CF1–CF11 on every girder"
+   },
+   {
+    "id": "tsSp",
+    "label": "Transverse stiffener spacing",
+    "value": "d_o/D = 1.75",
+    "how": "the widest of the list passing the shear checks (6.10.9), TS4 and TS5 on every girder"
+   },
+   {
+    "id": "tsA",
+    "label": "Intermediate stiffener (type A)",
+    "value": "5 × 5/16 in, web weld 1/4 in, cutoff 2.75 in",
+    "how": "the least plate area passing TS1–TS3, TS6–TS8 on every girder; welds the least passing"
+   },
+   {
+    "id": "tsB",
+    "label": "Connection plate (type B)",
+    "value": "5 × 5/16 in, web weld 1/4 in, flange welds 5/16 in",
+    "how": "the least plate area passing TS1–TS3, TS7, TS8, CP1 on every girder; welds the least passing"
+   },
+   {
+    "id": "bsA",
+    "label": "Bearing stiffeners, abutments (type A)",
+    "value": "1 pair(s) 5.5 × 1/2 in, weld 1/4 in",
+    "how": "the least steel passing BS1–BS3, BS6, BS7 on every girder, then the least weld passing BS4, BS5"
+   },
+   {
+    "id": "bsB",
+    "label": "Bearing stiffeners, piers (type B)",
+    "value": "1 pair(s) 8 × 3/4 in, weld 1/4 in",
+    "how": "the least steel passing BS1–BS3, BS6, BS7 on every girder, then the least weld passing BS4, BS5"
+   },
+   {
+    "id": "studs",
+    "label": "Stud pitch zones",
+    "value": "30 zones, pitch 12 to 17 in, 4 per row",
+    "how": "the analysis zones (span tenths), each pitch the largest on 1/2 in passing SC1–SC3 on every girder"
+   },
+   {
+    "id": "weld",
+    "label": "Flange-to-web fillet weld",
+    "value": "the Table 6.13.3.4-1 minimum at each location",
+    "how": "the least size passing FW1–FW4 on every girder"
+   }
+  ],
+  "mods": [
+   {
+    "mod": "flexure",
+    "id": "GS7",
+    "title": "Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc",
+    "r": 0.9799015965560628,
+    "x": 250.01,
+    "gl": "G1",
+    "tab": "flex",
+    "step": "fx.fnc.ok",
+    "fail": false
+   },
+   {
+    "mod": "fatigue",
+    "id": "FA1",
+    "title": "Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Bottom flange shop transition at 55.00 ft, G1",
+    "r": 0.9981461534048133,
+    "gl": "G1",
+    "tab": "fat",
+    "step": "fa15.ok",
+    "fail": false
+   },
+   {
+    "mod": "shear",
+    "id": "GS11",
+    "title": "Shear, V_u ≤ φ_vV_n",
+    "r": 0.7347371244512659,
+    "x": 0.01,
+    "gl": "G2",
+    "tab": "shear",
+    "step": "sh.ok",
+    "fail": false
+   },
+   {
+    "mod": "constructibility",
+    "id": "GS15",
+    "title": "Deck placement, top flange (tension), f_bu + f_ℓ ≤ φ_fR_hF_yt",
+    "r": 0.5150687124405997,
+    "x": 110.01,
+    "gl": "G2",
+    "tab": "cn",
+    "step": "cn.tens.ok",
+    "fail": false
+   },
+   {
+    "mod": "stiffeners",
+    "id": "TS2",
+    "title": "Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, stiffener at 7.33 ft (Type A), 16t_p",
+    "r": 1,
+    "gl": "G2",
+    "tab": "shear",
+    "step": "ts0.bmax",
+    "fail": false
+   },
+   {
+    "mod": "studs",
+    "id": "SC2",
+    "title": "Number of connectors for strength, n ≥ P/Q_r — Pier 2 to max. positive, Span 3",
+    "r": 0.920476566543118,
+    "gl": "G2",
+    "tab": "fat",
+    "step": "scr4.ok",
+    "fail": false
+   },
+   {
+    "mod": "cross-frames",
+    "id": "CF3",
+    "title": "Slenderness limits (ℓ/r ≤ 140 compression, ≤ 240 tension) — Diagonals (L5x5x3/8)",
+    "r": 0.9434813436343993,
+    "gl": "G2",
+    "tab": "cf",
+    "step": "cf.diag.sl",
+    "fail": false
+   },
+   {
+    "mod": "splices",
+    "id": "DT2",
+    "title": "Maximum spacing for sealing — Web plate, column at plate end",
+    "r": 1,
+    "gl": "G2",
+    "tab": "spl",
+    "step": "sp.DT2.2",
+    "fail": false
+   },
+   {
+    "mod": "rating",
+    "id": "RT1",
+    "title": "HL-93 inventory rating factor 1.036 ≥ 1.0 (flex neg, x = 250.01 ft)",
+    "r": 0.965420374505471,
+    "x": 250.01,
+    "gl": "G1",
+    "tab": "rt",
+    "fail": false
+   },
+   {
+    "mod": "welds",
+    "id": "FW4",
+    "title": "Minimum fillet weld size — Abut. 1, top",
+    "r": 1,
+    "gl": "G2",
+    "tab": "wt",
+    "step": "wf0.wminT",
+    "fail": false
+   }
+  ]
+ },
+ "screened": [
+  {
+   "nb": 5,
+   "D": 47,
+   "minLines": null,
+   "pass": true,
+   "w": 467618.2291666668,
+   "cost": 1681104.6875000005,
+   "ratio": 0.9688924008827899,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 57,
+   "minLines": null,
+   "pass": true,
+   "w": 437835.41666666674,
+   "cost": 1581256.2500000002,
+   "ratio": 0.9593620100690128,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 67,
+   "minLines": null,
+   "pass": true,
+   "w": 444889.8003472222,
+   "cost": 1552919.4010416665,
+   "ratio": 0.9651031042126461,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 77,
+   "minLines": null,
+   "pass": true,
+   "w": 442512.109375,
+   "cost": 1528536.328125,
+   "ratio": 0.9828078034284868,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 87,
+   "minLines": null,
+   "pass": true,
+   "w": 505293.359375,
+   "cost": 1701880.078125,
+   "ratio": 0.9534065978507863,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 57,
+   "minLines": null,
+   "pass": true,
+   "w": 416015.1041666666,
+   "cost": 1515795.3125,
+   "ratio": 0.9906753032816225,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 52,
+   "minLines": null,
+   "pass": true,
+   "w": 430549.21875,
+   "cost": 1561647.65625,
+   "ratio": 0.9947089475251714,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 55,
+   "minLines": null,
+   "pass": true,
+   "w": 427074.13194444444,
+   "cost": 1535472.3958333333,
+   "ratio": 0.9908247256850866,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 60,
+   "minLines": null,
+   "pass": true,
+   "w": 432952.4305555555,
+   "cost": 1539607.2916666665,
+   "ratio": 0.9972721423598003,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 62,
+   "minLines": null,
+   "pass": true,
+   "w": 429962.23958333326,
+   "cost": 1532886.7187499998,
+   "ratio": 0.983587900437319,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 77,
+   "minLines": null,
+   "pass": true,
+   "w": 438800.9548611111,
+   "cost": 1517402.8645833335,
+   "ratio": 0.9920179023014583,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 72,
+   "minLines": null,
+   "pass": true,
+   "w": 416323.4809027778,
+   "cost": 1449970.4427083335,
+   "ratio": 0.9961401228817156,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 75,
+   "minLines": null,
+   "pass": true,
+   "w": 428016.2760416666,
+   "cost": 1485048.828125,
+   "ratio": 0.9891579481197588,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 80,
+   "minLines": null,
+   "pass": true,
+   "w": 453105.3819444444,
+   "cost": 1552816.145833333,
+   "ratio": 0.9776516011929272,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 82,
+   "minLines": null,
+   "pass": true,
+   "w": 465368.1423611111,
+   "cost": 1582104.4270833335,
+   "ratio": 0.9955546210628498,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 57,
+   "minLines": 1,
+   "pass": true,
+   "w": 416015.1041666666,
+   "cost": 1515795.3125,
+   "ratio": 0.9906753032816225,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 72,
+   "minLines": 1,
+   "pass": true,
+   "w": 416323.4809027778,
+   "cost": 1449970.4427083335,
+   "ratio": 0.9961401228817156,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  }
+ ],
+ "legacyW": 404556.25,
+ "legacyWhat": "Preliminary sizing Full design",
+ "seconds": 1031
+}
