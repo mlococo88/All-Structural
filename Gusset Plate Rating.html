@@ -13,6 +13,7 @@
 <script>window.addEventListener('beforeprint', function () { try { gprPrintPrep(); } catch (e) { } });</script>
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- GPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <!-- PLIB (2026-11-02): saved-project list (Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -4109,6 +4110,19 @@ function gprModel() {
       foot: `${mt.projectName || ''}, ${mt.joint || ''} (Gusset Plate Rating)` },
     sections: secs };
 }
+/* GPPDF: the model given to "Save PDF" is a copy of the Report tab's model in which each step's TeX control space "\ " is written "~"
+   (the same space in KaTeX and MathJax). shared/report-pdf.js splits a long equation before an operator and trims each part, which
+   leaves a lone "\" where a control space stood before the operator ("…\ \times 2…"); that part could not be set or written as text.
+   The screen report is not changed. */
+function gprPdfModel(M) {
+  const sp = t => typeof t === 'string' ? t.replace(/(^|[^\\])((?:\\\\)*)\\ /g, '$1$2~') : t;
+  const item = it => it && it.type === 'steps' && Array.isArray(it.steps) ? { ...it, steps: it.steps.map(st => ({ ...st, sym: sp(st.sym), eq: sp(st.eq), sub: sp(st.sub) })) } : it;
+  return { ...M, sections: (M.sections || []).map(sc => ({ ...sc, subs: (sc.subs || []).map(sb => ({ ...sb, items: (sb.items || []).map(item) })) })) };
+}
+/* GPPDF: this page's MathJax (the other tabs) keeps its glyphs in one global cache, so an equation it sets for the PDF would point
+   (<use>) at glyphs outside its own SVG, which svg2pdf cannot follow. "Save PDF" switches the page's MathJax to writing each glyph as
+   a path (fontCache "none") before shared/report-pdf.js sets the equations; equations on screen look the same either way. */
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rpdf="go"]') && window.MathJax && MathJax.startup && MathJax.startup.output && MathJax.startup.output.options) MathJax.startup.output.options.fontCache = 'none'; }, true);
 async function renderReport2Tab() {
   const host = $('#tab-report2'); if (!host) return;
   if (!window.SharedReport || !window.SharedSteps) { host.innerHTML = `<div class="alert fail"><b>shared/report.js or shared/steps.js is not loaded:</b> keep the shared folder next to this file.</div>`; return; }
@@ -4118,7 +4132,11 @@ async function renderReport2Tab() {
   const controls = `<div class="crv-tog" role="group" aria-label="Report sections">${CR_OPTS.map(chip).join('')}${GP3D.reportChip()}</div><label class="crv-det">Detail <select data-gprdet="1"><option value="full"${o.detail === 'full' ? ' selected' : ''}>Every rating case worked</option><option value="gov"${o.detail === 'gov' ? ' selected' : ''}>Lowest rating case only</option></select></label>`;
   const sc = $('.tab-panels'), keep = sc ? sc.scrollTop : 0;
   GPRP.api = SharedReport.mount(host, M, { closed: GPRP.closed, controls, onGoto: name => setOTab(name) });
-  GPRP.doc = GPRP.api.doc; if (sc) sc.scrollTop = keep;
+  GPRP.doc = GPRP.api.doc;
+  /* GPPDF (2026-12-08, as Steel and PS Bridge PDFX): "Save PDF" after Print report, the same report model as a PDF with bookmarks of the
+     § sections and subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only */
+  if (window.SharedReportPdf) SharedReportPdf.attach(host, gprPdfModel(M), { file: String(P.meta.projectName || P.meta.joint || 'gusset').replace(/[^\w.-]+/g, '_') + '-report' });
+  if (sc) sc.scrollTop = keep;
 }
 document.addEventListener('change', e => {
   const t = e.target.closest && e.target.closest('[data-gprtog]'); if (t) { P.ui.rpt[t.dataset.gprtog] = t.checked; autosave(); CR_STALE = true; renderReport2Tab(); return; }
