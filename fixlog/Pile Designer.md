@@ -22058,3 +22058,18 @@ index c74202e..b092352 100644
          data: [
            ...pyRes.curves.map((c2, i2) => {
 ```
+
+## 2026-12-08 — overnight pending-log run (PDPDF) — Report tab "Save PDF": the calculation report as a bookmarked PDF (shared/report-pdf.js, as Steel / PS Bridge PDFX, Retaining Wall RWPDF; note from the steel-bridge chat, 2026-12-08)   [display only; no computed result, input, saved project, storage key or format change]
+
+- **Why:** the steel-bridge chat's drawing / report upgrades (2026-12-08) asked every tool with a calculation report in § sections to offer the one-step bookmarked PDF. The other upgrades in that note do not apply here: Pile Designer has no DXF drawings, no shared/dxf.js drawing, no 11x17 title block and no sheet set (LDRA, DIM16, LDRO, SFIL, SBTB, SBSEL: not applicable).
+- **Where:** page head, after `<script src="shared/report.js"></script>`; `PdReportTab` (anchor `PDRP.doc = api.doc; PDRP.last = { I, r, pyRes, pcr };`); `pdrBuildNow` (anchor `const api = SharedReport.mount(box, M.model, { closed: PDRP.closed });`); new functions before the `/* PDRX (2026-11-02): Print from any output tab.` comment.
+- **Before:** the Report tab's bar had Print report only.
+- **After:**
+  - `<script src="shared/report-pdf.js"></script>` after shared/report.js.
+  - after each `SharedReport.mount` (the Report tab, and `pdrBuildNow` for printing from another tab): `pdpdfAttach(box, M.model, I)`, which calls `SharedReportPdf.attach(box, pdpdfModel(model), { file: '<project name or pile-design>-report' })`. "Save PDF" comes right after Print report (kept).
+  - `pdpdfModel(M)`: a copy of the model in which each Plotly chart figure (`<img src="data:image/svg+xml,…">` from `pdrPlotImages`) holds the SVG markup itself (the PDF writer draws an `<img>` as a PNG only), then `pdpdfText` over every string of the copy: the small-letter subscripts and signs the PDF's embedded fonts lack (they would print as "?") written as plain letters, `PDPDF_CH` = ₕ ᵧ ᵤ ₗ ₜ ₘ ₑ ₙ ₚ ₛ ₖ ᵢ ⱼ ᵥ ₓ ᶠ ᵣ → h y u l t m e n p s k i j v x f r; ᴄ ʀ ᴛ → C R T; ∥ → ||; ⚠ → !; ▸ → ›. The screen report and the model `M` are unchanged.
+  - Libraries (jsPDF 2.5.1, svg2pdf.js 2.2.3, MathJax 3.2.2, pinned, approved 2026-11-30 for shared/report-pdf.js) load on the first click only; no library is loaded at page load.
+- **Check case:** new project (micropile): 9 sections, 38 subsections → 25 pages, 164 equations (0 not set), 0 warnings, outline 9 / 47 entries, 70 internal links. Driven Steel H-Pile: 19 pages, 53 equations, 0 warnings. Integral Abutment: 8 pages, 13 equations, 0 warnings (before the stand-ins: "characters not in the embedded fonts: ₕ ᵧ ᵤ ₗ ₜ ₘ ᴄ ʀ ⚠ ▸ ᶠ ᵣ" and "ᴛ ∥").
+- **How verified:** new smoke `tests/smoke/pile-report-pdf.mjs` (headless Chromium, file://, the three pile types: the button after Print report, no library before the click, the PDF downloaded as `pile-design-report.pdf`, every equation set, no figure or character warning; pdf.js: PageMode UseOutlines, outline top level = the § sections in order, every subsection under its section, each bookmark's page holds its title, internal links, embedded fonts only, every section title in the text; 0 console errors; no new localStorage key). Page 11 of the H-pile PDF looked at as an image: the deflection / moment / shear chart drawn as vectors with its caption. `node tests/check-syntax.mjs`: pass.
+- **Other copies:** Retaining Wall Designer `rwpdfModel` does the same chart conversion (with its own two stand-ins); not shared (CLAUDE.md §3: no drive-by move into shared/).
+- **Open items:** none.
