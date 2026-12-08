@@ -384,6 +384,109 @@
     return { title: 'Section properties', note: `Plates of ${gName(B.girder)}; y up from the bottom of the steel. As on the [[tab:sec|Section properties tab]]; the flexure and constructibility steps below repeat the properties of each location.`, subs };
   }
 
+  /* ---------- 5a. hybrid girder (HYB, 2026-12-08, engineer's request; report only) ----------
+     hybOf(P): the project's grades (P.materials.steel: one top flange, one bottom flange and one web grade for every girder type and segment)
+     and on: the project has a hybrid section, a built-up (plate) segment whose web F_y differs from the F_y of a flange (grades of one F_y,
+     e.g. 50, 50W and HPS50W, are not hybrid). A rolled segment is one grade (engine/rolled.js hybridErr: an input error otherwise), never
+     hybrid. The section (key hyb, after Section properties; sectionsOf) is written only for such a project and not in the Summary's cells
+     model; model() builds it after every module, so that it links only to steps written in this report. Nothing is calculated here except
+     the new Art. 6.10.1.3 requirement (engine/sections.js webMin, shown only here and on the Section properties tab): every R_h is the
+     section card's worked steps (the same step objects, quoted) or a module's own step, linked. */
+  const HYB_SEC = ['hyb', 'Hybrid girder'];
+  function hybOf(P) {
+    const G = (window.SBDModel || {}).GRADES || {}, st = ((P || {}).materials || {}).steel || {}, Fy = k => (G[st[k]] || {}).Fy, RL = window.SBDRolled;
+    const m = { gt: st.top, gb: st.bot, gw: st.web, Fyt: Fy('top'), Fyb: Fy('bot'), Fyw: Fy('web'), rolled: s => !!(RL && RL.isRolled && RL.isRolled(s)) };
+    m.diff = [m.Fyt, m.Fyb, m.Fyw].every(v => typeof v === 'number' && isFinite(v)) && (m.Fyw !== m.Fyt || m.Fyw !== m.Fyb);
+    m.on = m.diff && ((P || {}).girders || []).some(g => ((g && g.segments) || []).some(s => !m.rolled(s)));
+    return m;
+  }
+  /* rhVals(list, tag): the R_h steps rh.<tag>.* of a card or location (engine/sections.js hybrid) and their values */
+  function rhVals(list, tag) {
+    const L = (list || []).filter(t => String(t.id).startsWith(`rh.${tag}.`)), v = id => { const t = L.find(q => q.id === `rh.${tag}.${id}`); return t ? t.value : null; };
+    return L.length ? { steps: L, Rh: v('Rh'), Dn: v('Dn'), fn: v('fn'), beta: v('beta'), rho: v('rho') } : null;
+  }
+  function hyb(B, X, secs) {
+    const P = B.P, S = B.sec, m = hybOf(P), Mo = window.SBDModel, SEC = window.SBDSections, OW = window.SBDOwners, subs = [];
+    if (!S) return { title: 'Hybrid girder', subs: [sub('n', 'Not available', [note(B.err.sec || B.err.all || 'Section properties not calculated.', true)])] };
+    const gr = (g, F) => `${g} (${f(F, 0)} ksi)`, ref = t => String(t || '').replace(/AASHTO LRFD 10th Ed\.( \(2024\))? /, '');
+    // the steps written in this report (a link only to one of them), with their section, scope and subsection title
+    const have = new Set(), at0 = [];
+    secs.forEach(sc => (sc.subs || []).forEach(q => (q.items || []).forEach(it => { if (!it || it.type !== 'steps') return; (it.steps || []).forEach(t => { const k = K(it.scope, t.id); have.add(k); at0.push({ sec: sc.id, scope: it.scope, sub: q.title, t, k }); }); })));
+    const lk = k => (k && have.has(k) ? ` [[${k}]]` : '');
+    const locN = a => `${String(a.sub || '').replace(/ \(governing[^)]*\)$/, '')}${/~$/.test(a.scope) ? ' (other sign case)' : ''}`;   // a worked location's name (its subsection title)
+    // 1. where the girder is hybrid
+    const segRows = [];
+    (P.girders || []).forEach(g => (g.segments || []).forEach((s, i) => { const rl = m.rolled(s), hy = !rl && m.diff;
+      segRows.push({ cells: [`${gName(g)}${g === B.girder ? ' (this report)' : ''}`, `${i + 1}`, `${f(s.x0, 2)}–${f(s.x1, 2)}`, rl ? `Rolled ${rlNm(s)}` : 'Built-up (plates)', gr(m.gt, m.Fyt), gr(m.gb, m.Fyb), gr(m.gw, m.Fyw), hy ? 'Yes' : rl ? 'No (rolled shape: one grade)' : 'No'], cls: hy && g === B.girder ? 'gov' : '' }); }));
+    subs.push(sub('w', 'Where the girder is hybrid', [
+      note(`A hybrid section here is a built-up (plate) segment whose web yield strength $F_{yw}$ differs from the yield strength of a flange (Art. 6.10.1.3, hybrid sections); grades of one yield strength (e.g. 50, 50W and HPS50W) are not hybrid. The steel grades are the project's (Materials input tab): one top flange, one bottom flange and one web grade for every girder type and segment. A rolled shape is one piece of one grade: a project with a rolled segment must have one grade for the flanges and the web (an input error otherwise), so a rolled segment is never hybrid.`),
+      tbl(['Girder type', 'Segment', 'x (ft)', 'Section', 'Top flange $F_{yt}$', 'Bottom flange $F_{yb}$', 'Web $F_{yw}$', 'Hybrid'], segRows, { wide: true, caption: 'Every girder type and plate segment of the project (Girders & plates tab); the grades of the Materials tab' })]));
+    // 2. material limits (Art. 6.10.1.3)
+    const WM = SEC.webMin({ Fyt: m.Fyt, Fyb: m.Fyb, Fyw: m.Fyw }), up = m.Fyw > Math.min(m.Fyt, m.Fyb);
+    subs.push(sub('lim', 'Material limits for hybrid sections (Art. 6.10.1.3)', [
+      note(`Requirement for the web of a hybrid section: $F_{yw}$ not less than the larger of 70 percent of the yield strength of the higher-strength flange and 36 ksi. Checked here as a requirement (pass or fail, no ratio). It is shown in this section and on the [[tab:sec|Section properties tab]] only: no other check, ratio, summary or verdict of this report reads it.`),
+      steps('hyb', WM.steps),
+      WM.ok ? null : note(`The web grade ${m.gw} (${f(m.Fyw, 0)} ksi) is below the Art. 6.10.1.3 minimum of ${f(WM.need, 2)} ksi for these flanges: choose a stronger web grade or weaker flanges on the Materials input tab. The checks of this report use the grades as entered.`, true),
+      note(`Web yield strength used in the calculations: $F_{yw}$ = ${f(m.Fyw, 0)} ksi as entered, in every check (shear 6.10.9, web bend-buckling $F_{yw}$/0.7, $F_{yr}$, the plastic moment, R_h's ρ). Where the web is stronger than a flange, this app applies no limit on the web yield strength relative to the flanges.${up ? ` This project: web ${f(m.Fyw, 0)} ksi, ${m.Fyw > m.Fyt ? `top flange ${f(m.Fyt, 0)} ksi` : ''}${m.Fyw > m.Fyt && m.Fyw > m.Fyb ? ', ' : ''}${m.Fyw > m.Fyb ? `bottom flange ${f(m.Fyb, 0)} ksi` : ''}.` : ''}`, up)]));
+    // 3. R_h of each segment and use (the section card's steps, quoted)
+    const rhCases = [];   // { seg, s, use, tag, V, scope, key, uses }
+    const tags = c => (c.comp ? [[c.region === 'pos' ? 'cn' : 'cr', c.region === 'pos' ? 'Positive flexure: short-term composite section (n)' : 'Negative flexure: steel + deck reinforcement (cracked)'], ['s', 'Steel section: deck placement (constructibility), deck overhang']] : [['s', 'Noncomposite girder: steel section (flexure, deck placement, deck overhang)']]);
+    const done = new Set();
+    S.cards.forEach(q => tags(q.c).forEach(([tag, use]) => { const id = `${q.i}.${tag}`; if (done.has(id)) return; done.add(id);
+      const V = rhVals(q.c.steps, tag); if (!V) return; rhCases.push({ seg: q.i, s: q.seg, region: q.region, comp: q.c.comp, tag, use, V, scope: `hyb@${q.i}.${tag}`, card: `sec@${q.i}.${q.region}` }); }));
+    const items3 = [note('Art. 6.10.1.10.1, as worked by the app (engine/sections.js hybrid): $R_{h}$ = 1.0 for a homogeneous section or a web at least as strong as both flanges; otherwise ρ = min($F_{yw}$/$f_{n}$, 1.0), β = 2$D_{n}t_{w}$/$A_{fn}$ and $R_{h}$ = (12 + β(3ρ − ρ³))/(12 + 2β) (Eqs. 6.10.1.10.1-1, -2). $D_{n}$: the larger of the distances from the elastic neutral axis to the inside faces of the flanges; $A_{fn}$: the area of the flange on that side (the deck reinforcement is not added: the article permits it, it does not require it); $f_{n}$: the yield strength of that flange where it yields first, else its elastic stress when the opposite flange yields first ($F_{y,o}c_{n}/c_{o}$, c the outer fibre\'s distance from the neutral axis; the deck bars\' first yield not considered). The neutral axis is that of the section carrying the moment: positive flexure, the short-term composite section; negative flexure, the steel section with the deck reinforcement; deck placement, the deck overhang and a noncomposite girder, the steel section. The steps below are those of the Section properties cards, quoted (not computed again).')];
+    rhCases.forEach(r => { const it = steps(r.scope, r.V.steps); it.topic = { title: `Segment ${r.seg + 1} (x = ${f(r.s.x0, 2)} to ${f(r.s.x1, 2)} ft): ${r.use}` }; items3.push(it); });
+    subs.push(sub('rh', 'Hybrid factor $R_{h}$ of each segment (Art. 6.10.1.10.1)', items3));
+    // 4. where R_h enters the checks (each step of the modules written in this report whose expression has R_h), and where it does not
+    const grp = new Map(), quote = [];
+    at0.forEach(a => { const t = a.t, id = String(t.id); if (a.sec === 'hyb' || /(^|\.)rh\./.test(id) || !['flex', 'cn', 'spl', 'rt'].includes(a.sec) || (a.sec === 'rt' && !/^rt\./.test(id))) return;
+      if (/(^|\.)Rh$/.test(id) && a.sec !== 'rt' && !/R_\{h\}/.test(String(t.eq || ''))) { quote.push(a); return; }   // the rating's rt.Rh is a stress limit, not an R_h value
+      if (!/R_\{h\}/.test(`${t.sym || ''} ${t.eq || ''}`)) return;
+      const k = `${a.sec}|${id}`; if (!grp.has(k)) grp.set(k, { a, L: [] }); grp.get(k).L.push(a); });
+    const where = L => { const seen = new Set(); return L.filter(a => (seen.has(a.k) ? false : seen.add(a.k))).map(a => `${locN(a)}${lk(a.k)}`).join('; '); };
+    const SECN = { flex: 'Flexure', cn: 'Constructibility', spl: 'Field splices', rt: 'Rating' };
+    const cut = t => String(t || '').replace(/\s*\([^()]*=[^()]*\)\s*$/, '');
+    const useRows = [...grp.values()].map(({ a, L }) => [`${SECN[a.sec]}: ${tt(cut(a.t.label))}`, `$${a.t.sym || ''} ${a.t.eq || ''}$`, ref(a.t.ref), where(L)]);
+    const qRows = Object.entries(SECN).map(([k, nm]) => { const L = quote.filter(a => a.sec === k); return L.length ? [nm, L.map(a => `${locN(a)}: ${f(a.t.value, 3)}${lk(a.k)}`).join('; ')] : null; }).filter(Boolean);
+    const fnd = re => at0.find(a => re.test(K(a.scope, a.t.id)));
+    const shV = fnd(/^sh\.[^/]*\/[a-z.]*Vp$/), plM = fnd(/^sec@[^/]*\/pl\.(pos|neg)\.Mp$/), rtS = at0.find(a => a.sec === 'rt' && /^rt\./.test(a.t.id) && /R_h not applied/.test(a.t.label || ''));
+    const OHN = B.cn && B.cn.oh && B.cn.oh.rows && B.cn.oh.rows.length;
+    subs.push(sub('use', 'Where $R_{h}$ enters the checks', [
+      note('Every step of this report\'s flexure, constructibility, field splice and rating work whose expression contains $R_{h}$, with the locations where it is worked (the value of $R_{h}$ at each location: the next table; how it is worked: the previous subsection). Flexure: the flange nominal resistances $F_{nc}$, $F_{nt}$ and the moment caps (Arts. 6.10.7, 6.10.8, App. A6), the Service II flange limit 0.95$R_{h}F_{yf}$ (0.80 noncomposite; Art. 6.10.4.2.2) and the cap $R_{h}F_{yc}$ of the web bend-buckling resistance (Art. 6.10.1.9.1); constructibility (deck placement, Art. 6.10.3.2): the steel section\'s $R_{h}$, computed, not taken as 1.0. Load rating: the flexural capacities are the flexure module\'s (the same $R_{h}$); a step of the rating\'s own work is listed where its expression has $R_{h}$.'),
+      useRows.length ? tbl(['Check', 'Expression (as worked)', 'Reference', 'Worked at'], useRows, { wide: true }) : note('No step of the sections written in this report contains $R_{h}$ (the sections may be left out of this report).'),
+      qRows.length ? tbl(['Module', '$R_{h}$ used at each worked location'], qRows, { caption: 'The value each module quotes at its worked locations (flexure: the location\'s composite or cracked section, worked in its own steps as on the section card; constructibility: the steel section)' }) : null,
+      note(`Deck overhang brackets (Constructibility tab, OH1 to OH4: $\\phi_{f}R_{h}F_{yc}$, $R_{h}F_{yt}$, $F_{crw}$ ≤ $R_{h}F_{yc}$): the $R_{h}$ of the steel section of each row, computed as at deck placement${OHN ? ' (the overhang rows of the Constructibility section)' : '; this project has no overhang bracket check'}. Field splices: the slip check divides the flange stress by the $R_{h}$ of the smaller steel section at the splice, $P_{s}$ = |$f_{s}$|/$R_{h}$ $A_{g}$ (and the 8th Edition flange design stresses), computed with the same function: see the [[tab:spl|Field splices tab]].`),
+      tbl(['Not used in', 'Why', 'Worked at'], [
+        ['Shear (Art. 6.10.9)', '$V_{p}$ = 0.58$F_{yw}Dt_{w}$ and C use the web\'s own $F_{yw}$; no $R_{h}$', shV ? `${shV.sub}${lk(shV.k)}` : '—'],
+        ['Web bend-buckling, the other limit (Art. 6.10.1.9.1)', '$F_{yw}$/0.7 with the web\'s own $F_{yw}$ (only the cap $R_{h}F_{yc}$ has $R_{h}$, above)', '—'],
+        ['Plastic moment (App. D6.1)', 'each element\'s own $F_{y}$ ($P_{w}$ = $F_{yw}Dt_{w}$, $P_{c}$, $P_{t}$ with the flange grades); no $R_{h}$', plM ? `${plM.sub}${lk(plM.k)}` : '—'],
+        ['Load rating, Service II, composite (MBE 4th Ed. Art. 6A.6.4.2.2)', '$f_{R}$ = 0.95$F_{yf}$ without $R_{h}$, as the app states (the design check of the Flexure section keeps 0.95$R_{h}F_{yf}$)', rtS ? `${rtS.sub}${lk(rtS.k)}` : '—'],
+        ['Fatigue, shear connectors, welds, stiffeners, cross-frames', 'stress ranges, forces and the plates\' own grades; no $R_{h}$', '—']], { caption: 'Where the hybrid factor is not applied' })]));
+    // 5. owner rules
+    const own = ((P.ownerRules || {}).owner) || 'AASHTO', rC = OW && OW.rule ? OW.rule(own, 'hybrid') : null, hp = OW && OW.hps ? OW.hps(P) : null;
+    subs.push(sub('own', 'Owner rules', [
+      rC ? note(`WARNING (not a check; no verdict changes): ${OW.cite(rC)}: ${rC.text}. This project's girder is hybrid (web ${m.gw}, flanges ${m.gt} / ${m.gb}): obtain the owner's approval or use one grade.`, true) : null,
+      hp ? note(`Warning (not a failure): ${hp.msg}`, true) : null,
+      !rC && !hp ? note(`No owner rule on hybrid girders or high performance steel applies to this project (owner: ${own}). The rules this app has: CTDOT, hybrid I-girders to be avoided (approval required; a warning); RIDOT, HPS grades only with the State Bridge Engineer's written approval (a warning).`) : null]));
+    // 6. summary
+    const fl = (r, mode) => { const sc = r.region === 'pos' ? 'cn' : 'cr', L = at0.filter(a => a.sec === (mode === 'cn' ? 'cn' : 'flex') && (mode === 'cn' ? a.t.id === 'cn.Rh' : a.t.id === 'fx.Rh'));   // mode 'cn': deck placement; 'flex': the region's flexure locations; 'flexAll': every flexure location (noncomposite)
+      return L.filter(a => { const rows = mode === 'cn' ? (B.cn || {}).rows : (B.flex || {}).rows, mm = /^(?:cn|flex)@(\d+)~?$/.exec(a.scope), row = mm && rows ? rows[+mm[1]] : null; if (!row) return false;
+        const seg = r.s; if (!(row.x >= seg.x0 - 1e-9 && row.x <= seg.x1 + 1e-9)) return false; return mode !== 'flex' ? true : (sc === 'cn') === !!row.pos; }); };
+    const useOf = r => { const c = r.tag === 's' ? (r.comp ? [] : fl(r, 'flexAll')).concat(fl(r, 'cn')) : fl(r, 'flex'), w = c.map(a => `${locN(a)}${lk(a.k)}`).join('; ');
+      const what = r.tag === 'cn' ? 'Flexure, positive: $F_{nt}$, $F_{nc}$ / $M_{n}$ caps, Service II' : r.tag === 'cr' ? 'Flexure, negative: $F_{nc}$ (FLB, LTB), $F_{nt}$, Service II, $F_{crw}$' : !r.comp ? 'Flexure (noncomposite), deck placement GS14, GS15, deck overhang' : 'Deck placement GS14, GS15 (constructibility), deck overhang';
+      return `${what}${w ? `; worked at ${w}` : ''}`; };
+    const d = (v, n) => (v == null ? '—' : f(v, n));
+    const sumRows = rhCases.map(r => ({ cells: [`${r.seg + 1} (x = ${f(r.s.x0, 2)}–${f(r.s.x1, 2)} ft)`, r.use, d(r.V.Dn, 3), d(r.V.fn, 2), d(r.V.beta, 3), d(r.V.rho, 3), { t: f(r.V.Rh, 3), n: true, key: K(r.scope, `rh.${r.tag}.Rh`) }, useOf(r)], cls: r.V.Rh < 1 - 1e-12 ? 'gov' : '' }));
+    // the worked flexure locations whose R_h is not a section card's (a negative-flexure location in a segment without a negative card): from the location's own steps
+    const cardOf = new Set(rhCases.map(r => `${r.seg}.${r.tag}`)), segOf = x => (B.girder.segments || []).findIndex(s => x >= s.x0 - 1e-9 && x <= s.x1 + 1e-9);
+    at0.filter(a => a.sec === 'flex' && /^rh\.c[nr]\.Rh$/.test(a.t.id)).forEach(a => { const mm = /^flex@(\d+)$/.exec(a.scope), row = mm ? (B.flex.rows || [])[+mm[1]] : null; if (!row) return;
+      const tag = a.t.id.split('.')[1], i = segOf(row.x); if (i >= 0 && cardOf.has(`${i}.${tag}`)) return;
+      const V = rhVals(at0.filter(b => b.scope === a.scope).map(b => b.t), tag);
+      sumRows.push({ cells: [`${i >= 0 ? i + 1 : '—'} (${locN(a)})`, tag === 'cn' ? 'Positive flexure at this location (its own section, worked in its steps)' : 'Negative flexure at this location (steel + deck reinforcement of these plates; no negative-flexure card for the segment)', d(V.Dn, 3), d(V.fn, 2), d(V.beta, 3), d(V.rho, 3), { t: f(V.Rh, 3), n: true, key: a.k }, `Flexure at this location${lk(K(a.scope, 'fx.Rh'))}`], cls: V.Rh < 1 - 1e-12 ? 'gov' : '' }); });
+    subs.push(sub('sum', 'Summary of $R_{h}$', [tbl(['Segment', 'Region / use', '$D_{n}$ (in)', '$f_{n}$ (ksi)', 'β', 'ρ', '$R_{h}$', 'Used by (worked at)'], sumRows, { wide: true, caption: '— : $R_{h}$ = 1.0 without the formula (homogeneous, or a web at least as strong as both flanges). Each $R_{h}$ links to its worked steps (subsection above); each location to the step that quotes it.' })]));
+    return { title: 'Hybrid girder', note: `${gName(B.girder)}: web ${m.gw} (${f(m.Fyw, 0)} ksi), top flange ${m.gt} (${f(m.Fyt, 0)} ksi), bottom flange ${m.gt === m.gb ? 'the same' : `${m.gb} (${f(m.Fyb, 0)} ksi)`}. As the Hybrid girder card of the [[tab:sec|Section properties tab]]. Nothing is computed again here: each $R_{h}$ is the Section properties card's worked value, quoted with its steps; the 6.10.1.3 requirement is the only check added.`, subs };
+  }
+
   const FXC = id => /^GS1[23]$/.test(id) ? 'svc' : /^GS([1-4]|22)$/.test(id) ? 'prop' : 'str';   // report/summary.js FLEX_CLS
   const grv = r => (isFinite(r) ? r : Infinity);
   /* flexCats(Gr): the Executive summary's flexure rows (PR3): per category (Strength I M+, M−, Service II, proportions) the location and check
@@ -1250,7 +1353,11 @@
   /* sectionsOf(P) (DK): SECTIONS, with "Deck slab" before the Rating where the project has the deck design switched on (else SECTIONS itself) */
   const DK_SEC = ['dk', 'Deck slab'], dkOn = P => !!(window.SBDDeck && window.SBDDeck.isOn && window.SBDDeck.isOn(P));
   const SECTIONS_DK = [].concat(...SECTIONS.map(s => (s[0] === 'rt' ? [DK_SEC, s] : [s])));
-  const sectionsOf = P => (dkOn(P) ? SECTIONS_DK : SECTIONS);
+  /* HYB (2026-12-08): + "Hybrid girder" after Section properties where the project has a hybrid section (hybOf(P).on); else the lists as before */
+  const withHyb = L => { const i = L.findIndex(s => s[0] === 'sec'); return [...L.slice(0, i + 1), HYB_SEC, ...L.slice(i + 1)]; };
+  const SECTIONS_HYB = withHyb(SECTIONS), SECTIONS_DK_HYB = withHyb(SECTIONS_DK);
+  const listOf = (dk, hy) => (dk ? (hy ? SECTIONS_DK_HYB : SECTIONS_DK) : (hy ? SECTIONS_HYB : SECTIONS));
+  const sectionsOf = P => listOf(dkOn(P), hybOf(P).on);
   const BOM_ANCH = { shear: { ts: 'bom.ts', bs: 'bom.bs' }, spl: { list: 'bom.spl' } };   // section: { sub id: anchor key }
   const NEED = { loads: 'loads', an: 'an', defl: 'an', sec: 'sec', flex: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', frm: 'frm', spl: 'spl', wd: 'wd', dk: 'dk', rt: 'rating' };
   function model(B, opt) {
@@ -1258,9 +1365,11 @@
     const inc = opt.include || null, on = k => !inc || inc[k] !== false, X = { detail: opt.detail === 'all' ? 'all' : 'gov', cells: !!opt.cells, have: new Map(), gov: [], warn: [], on, anch: new Set(), made: new Set(), lines: opt.lines || null };   // lines: SBGL (2026-11-25), the type's lines (ui/report.js)   // made: SBRF-7, the sections written so far (a link only into one of them)   // on, anch: BOM2 (2026-11-23), the bill of materials links only into the subsections written in this report (BOM_ANCH)
     const P = B.P, p = P.project || {}, secs = [], built = [], dropped = [];
     const dataOf = { loads: B.loads, an: B.src === 'file' ? B.pl : B.an, defl: B.src === 'file' ? null : B.an, sec: B.sec, flex: B.flex, shear: B.shear, fat: B.fat, cn: B.cn, frm: B.frm, spl: B.spl, wd: B.wd, dk: B.dk, rt: B.rating };
-    (B.dkOn ? SECTIONS_DK : SECTIONS).forEach(([k, label]) => {
+    let hybS = null;   // HYB (2026-12-08): the Hybrid girder section, written after every module (it links only to steps written in this report)
+    listOf(B.dkOn, hybOf(P).on).forEach(([k, label]) => {
       if (k === 'dk' && !B.dk) X.gov.push({ mod: 'Deck', grp: DK_GRP, check: 'Deck design: not calculated', loc: B.err.dk || 'input error', r: NaN, key: null });   // DK: an input error is REVIEW, not silence
       if (k === 'sum' || k === 'exec' || k === 'sign') return;   // built after the modules (exec, sum) or last (sign)
+      if (k === 'hyb') { if (on(k) && !X.cells) { hybS = { id: k, title: label, subs: [] }; secs.push(hybS); } return; }   // HYB: not in the Summary's cells model (no cell reads it)
       if (k === 'basis' || k === 'bom' || k === 'cost') { if (on(k) && !X.cells) {   /* SPD: not in the Summary's cells model (they write nothing a cell reads) */ let s0; try { s0 = (k === 'basis' ? basis : k === 'bom' ? bom : cost)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
       const want = on(k);
       if (k === 'proj') { if (want) { const s0 = proj(B, X), v3 = snapSub({ snap3d: opt.snap3d }); if (v3) s0.subs.push(v3); secs.push({ id: k, ...s0 }); X.made.add(k); } return; }   // RPX: + the 3D view captured
@@ -1280,6 +1389,7 @@
       [...X.have.keys()].forEach(r => { if (!h0.has(r)) X.have.delete(r); });
       dropped.push(s);
     });
+    if (hybS) { let s0; try { s0 = hyb(B, X, secs); } catch (e) { s0 = { title: 'Hybrid girder', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } Object.assign(hybS, s0); X.made.add('hyb'); }   // HYB
     // references from the sections shown into a section left out: the link is removed and the text says where the work is
     if (dropped.length) {
       const gone = new Set(); dropped.forEach(s => s.subs.forEach(q => q.items.forEach(it => { if (it.type === 'steps') it.steps.forEach(t => gone.add(K(it.scope, t.id))); })));
@@ -1428,5 +1538,5 @@
       sections: allSecs, top, low, ctl: C, verdict: EX && EX.verdict, ov: EX && EX.ov };
   }
 
-  window.SBDReportBuild = { SECTIONS, sectionsOf, model, govRows, allModel, bomItems, citedRefs, refsOf, numberFigs, FIG_TAB };
+  window.SBDReportBuild = { SECTIONS, sectionsOf, hybOf, model, govRows, allModel, bomItems, citedRefs, refsOf, numberFigs, FIG_TAB };
 })();

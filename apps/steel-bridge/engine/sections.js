@@ -338,6 +338,18 @@
     return { Rh, beta, rho, Dn, fn, steps: w.steps };
   }
 
+  /* webMin(mat): HYB (2026-12-08, engineer's request "Hybrid girder" report section): the material requirement for the web of a hybrid
+     section, AASHTO LRFD 10th Ed. Art. 6.10.1.3: F_yw ≥ max(0.70F_yf,max, 36 ksi), F_yf,max the larger flange F_y (as the archived
+     Steel Bridge Design's W5 check). A NEW requirement check (pass / fail, no ratio), shown only in the report's Hybrid girder section and
+     on the Section properties tab's Hybrid girder card: no other check, ratio, verdict or result reads it. Returns { need, ok, Fmax, steps }. */
+  function webMin(mat) {
+    const w = St().work('hyb'), Fmax = Math.max(mat.Fyt, mat.Fyb), need = Math.max(0.7 * Fmax, 36), ok = mat.Fyw >= need - 1e-9;
+    w.add({ id: 'Fyw', label: 'Hybrid section: minimum web yield strength (requirement)', sym: 'F_{yw}', eq: '\\ge \\max(0.70F_{yf,max}, 36\\ \\text{ksi})',
+      sub: `${n2(mat.Fyw)} ${ok ? '\\ge' : '<'} \\max(0.70(${n2(Fmax)}), 36) = ${n2(need)}`, value: ok ? 'OK' : 'NG', unit: '', ref: `${ED} Art. 6.10.1.3`, ok,
+      note: `F_yf,max = ${n2(Fmax)} ksi, the larger of the top (${n2(mat.Fyt)}) and bottom (${n2(mat.Fyb)}) flange yield strengths. A requirement (no ratio): shown with the hybrid girder only; no other check, ratio or verdict reads it.` });
+    return { need, ok, Fmax, steps: w.steps };
+  }
+
   /* ---------- the section card ---------- */
   /* card(p, deck, mat, n, opt): everything GirderDetail's Girder section module works out from the section alone,
      for one location: steel s, long-term c3, short-term cn, steel + rebar cr (A, ȳ, I, S top and bottom of steel),
@@ -373,5 +385,5 @@
       note: `${dm(p[k])} in as ordered (self-weight, stiffness for moments and shears, drawings and quantities); ${dm(p[k] - W[wk])} in in every strength, service, fatigue and constructibility check and every deflection.` }));
     return w.steps;
   }
-  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, rebarIn, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, card, netSteps };
+  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, rebarIn, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, webMin, card, netSteps };
 })();
