@@ -4850,3 +4850,11 @@ None (§5): the stored Cb is not rewritten (a saved 3.571 stays 3.571 in `mct_ca
 - `tests/smoke/index-fnc.mjs --pdf` (extended): Cb = 3.571 entered → Mn⁺ = Mn⁻ = 3045.6 ft·k, basis line with the cap worked, IXFNC line at 3.000 / 26.78 ksi; Cb = 2.5 entered → 2538.0 ft·k with 2.500 on the worked line; IXCB3 helper checks and the #347 values as before; PDF as before. 12 checks passed.
 - Smokes index-mbe4-values and index-ps-ft-dt: all passed. `tests/smoke/list-input.mjs --part index`: default and custom identical to base (hashes 9ea07ce145a2, 9a9cefd6ead6). Engine tests named by `tests/engine/affected.mjs` (36 files, QUICK=1, batches of 10): 311 passed, 0 failed.
 - **Other copies:** none.
+
+## 2026-12-08 — IXPUB: verification of the Steel Calc / Composite zones against published worked examples   [TEST and pending log only; no tool change, no computed result changes]
+
+- **What:** new `tests/engine/index-published.test.mjs`. It runs the page's own code from `const STEEL_E = 29000;` to the comment `/* App. A6 gate for the optional composite plastic` in a Node vm (`steelPlateSection`, `steelIFlexure`, `steelIVn`, `compPlasticPos`, `steelZoneCaps`) on: FHWA-IF-12-052 (Design Example 2A, 5th Ed.) Section 1 (14 x 3/4, 42 x 7/16, 16 x 1-1/4; L_b 20 ft, C_b 1.02) and Section 2 (14 x 1-1/8, 42 x 1/2, 16 x 1-1/4; L_b 10 ft, C_b 1.30), steel alone, and the Section 1 composite M_p / M_n; FHWA-NHI-15-058 (7th Ed.) composite positive M_p and pier V_n. Numbers only are cited.
+- **Matched:** λ_f, λ_pf, D_c, D_cp, R_pt, r_t, h, M_p; Section 2 M_n⁻ 4098 kip-ft; V_n 263.2, 392.8, 305.6, 515.8 kip; composite M_p 6418 / M_n 6235 kip-ft (b 96 in) and 7535.4 kip-ft.
+- **Differences (pinned with the reason):** 5th/7th → 10th Ed. L_p (1.0 → 1.1) and LTB F_yr (35 → 25 ksi): Section 1 M_nc(LTB) 2214 → 2119.6 kip-ft. Example inconsistencies: Section 1 J without the 0.63 terms; Section 2 S_xc 958.6 vs I/c 951.3; Section 1 P_s computed with b = 96 in, not 102 in. D_t with the haunch (same M_n).
+- **[CALC] (existing N7, not changed):** no Mn ≤ 1.3R_hM_y in the Composite zone; NHI-15-058 positive section: 7535.4 kip-ft against the example's 6080. Written into `pending/index.md`.
+- **How verified:** `node tests/engine/run.mjs index-published` (4 tests pass).
