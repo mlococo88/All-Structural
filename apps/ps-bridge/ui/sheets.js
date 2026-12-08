@@ -24,6 +24,14 @@
   'use strict';
   const X_ = () => window.SharedDxf;
   const PAPER = { D: [34, 22], B: [17, 11] };
+  /* SBTB (2026-12-08, the Steel Bridge app's SBTB of 2026-12-04, apps/steel-bridge/engine/sheets.js; engineer 2026-12-05 "do it"): the
+     title block's height (in) and the drawing area's height (in, plotted) of a paper: D 2.6 in and 22 - 4.55 = 17.45 in as before; B 1.3 in
+     (was 2.6 in, paper D's) and 11 - 3.25 = 7.75 in (was 6.45 in): the area's top 1.0 in below the paper edge and its bottom 0.45 in above
+     the title block, as on D. tWs / wrapLines: the steel app's (a text's width as SharedDxf's bbox; words wrapped to a width). */
+  const TBH = p => p === 'B' ? 1.3 : 2.6, AREA_H = p => (PAPER[p] || PAPER.D)[1] - (p === 'B' ? 3.25 : 4.55);
+  const tWs = (s, hh) => X_().str(s).length * 0.9 * hh;
+  function wrapLines(s, hh, w) { if (!(w < Infinity) || tWs(s, hh) <= w) return [s]; const out = []; let cur = '';
+    String(s).split(' ').forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (cur && tWs(t, hh) > w) { out.push(cur); cur = wd; } else cur = t; }); if (cur) out.push(cur); return out; }
   // from apps/steel-bridge/engine/drawings.js (SCALES, SCALE_NAME, TXT)
   const SCALES = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 120, 240, 360, 480, 600, 720, 960, 1200];
   const SCALE_NAME = { 1: 'FULL SIZE', 2: '6" = 1\'-0"', 3: '4" = 1\'-0"', 4: '3" = 1\'-0"', 6: '2" = 1\'-0"', 8: '1 1/2" = 1\'-0"', 12: '1" = 1\'-0"', 16: '3/4" = 1\'-0"', 24: '1/2" = 1\'-0"',
@@ -194,7 +202,10 @@
     if (m.hp) { const a = m.hp.a, ye = Y(m.hp.yEnd), ym = Y(m.hp.yMid), sl = (ym - ye) / (a * 12);
       D.pline(lH, [[0, ye + sl * (-oh)], [X(0), ye], [X(a), ym], [X(m.L - a), ym], [X(m.L), ye], [Lg, ye + sl * (-oh)]], false);
       [a, m.L - a].forEach(x => D.circle(lH, X(x), ym, 0.5 * h));
-      D.text(lT, -1.5 * h, ye - 0.4 * h, 0.8 * h, `${m.nh} DRAPED, Y END ${f2(m.hp.yEnd)} IN`, 2);
+      // SBELB (2026-12-08): paper B, the label under the girder's left end (left of the girder it widened the sheet by about 2 in: a 120 ft
+      // girder fell from 1:120 to 1:240); paper D as before
+      if (C.paperB) D.text(lT, 0, -2.4 * h, 0.8 * h, `${m.nh} DRAPED, Y END ${f2(m.hp.yEnd)} IN`, 0);
+      else D.text(lT, -1.5 * h, ye - 0.4 * h, 0.8 * h, `${m.nh} DRAPED, Y END ${f2(m.hp.yEnd)} IN`, 2);
       D.text(lT, Lg / 2, ym + 1.2 * h, 0.8 * h, `Y MID ${f2(m.hp.yMid)} IN`, 1);
       D.dimH(lD, X(0), X(a), -5 * h, 0, 'HOLD-DOWN <> FROM CL BRG');
       D.dimH(lD, 0, X(a), -8 * h, 0, '<> FROM GIRDER END'); }
@@ -212,11 +223,16 @@
     const k = D.k, lT = D.layer('TEXT', 7), lL = D.layer('TBL', 8), TT = C.types;
     const cols = [['TYPE', 11], ['SPAN', 4], ['LINES', 10], ['SECTION', 18], ['L (FT)', 7], ['STRANDS', 9], ['STRAIGHT ROWS (N AT Y IN)', 26], ['DEBONDED (N, FT)', 14],
       ['DRAPED (N, Y END / Y MID IN)', 18], ['HOLD-DOWN FROM CL BRG / END (FT)', 18], ["F'C / F'CI (KSI)", 13], ['CAMBER REL. / ERECT. (IN)', 15], ['WEIGHT (KIP)', 9]];
-    const U = 0.14, nat = cols.reduce((a, q) => a + q[1], 0) * U, f = Math.min(1, C.aw / nat), th = 0.14 * f * k, cw = cols.map(q => q[1] * U * f * k), rh = 0.45 * f * k;   // U: in per character at 0.14 in text
     const rows = TT.map(m => [m.label, String(m.span), m.lines.map(g => 'G' + g).join(' '), m.girder, f2(m.L), `${m.N} ${String(m.size).replace(/\s*in$/i, '"')}`,
       m.rows.map(q => `${q.n}@${f2(q.y)}`).join(', '), m.rows.filter(q => q.nd > 0 && q.dbnd > 0).map(q => `${q.nd}x${f2(q.dbnd)}`).join(', ') || '-',
       m.hp ? `${m.nh}, ${f2(m.hp.yEnd)} / ${f2(m.hp.yMid)}` : '-', m.hp ? `${f2(m.hp.a)} / ${f2(m.hp.a + m.oh / 12)}` : '-', `${f2(m.fc)} / ${f2(m.fci)}`,
       `${f2(m.cam.rel)} / ${f2(m.cam.erect)}`, f2(m.W, 1)]);
+    const U = 0.14, nat = cols.reduce((a, q) => a + q[1], 0) * U;   // U: in per character at 0.14 in text
+    /* SBELB (2026-12-08): the fit factor f on the table's true right edge (a cell's text, cut to its column's mx characters, may run past its
+       column, the last one past the table): ext1 at f = 1; all scales with f. Paper B: the last column ran past 14.75 in and the sheet fitted
+       no scale (1:1200, over). Paper D: ext1 below the 31.75 in area, f = 1 as before (unchanged) */
+    let ext1 = nat; [cols.map(q => q[0]), ...rows].forEach(r => { let x0 = 0; r.forEach((t, j) => { const w = cols[j][1] * U, mx = Math.floor(w / (0.75 * 0.14)); ext1 = Math.max(ext1, x0 + 0.4 * 0.14 + Math.min(String(t).length, Math.max(3, mx)) * 0.9 * 0.14); x0 += w; }); });
+    const f = Math.min(1, C.aw / ext1), th = 0.14 * f * k, cw = cols.map(q => q[1] * U * f * k), rh = 0.45 * f * k;
     const W = cw.reduce((a, b) => a + b, 0), nR = rows.length + 1;
     for (let i = 0; i <= nR; i++) D.line(lL, 0, -i * rh, W, -i * rh);
     let x = 0; D.line(lL, 0, 0, 0, -nR * rh); cw.forEach(w => { x += w; D.line(lL, x, 0, x, -nR * rh); });
@@ -224,7 +240,9 @@
     D.text(lT, 0, 0.5 * rh, 1.4 * th, 'STRAND AND GIRDER SCHEDULE', 0);
     const notes = ['ONE ROW PER GIRDER TYPE (EACH TYPE IS THE SAME GIRDER ON EVERY LINE LISTED). L: CL BEARING TO CL BEARING. HOLD-DOWN: THE TWO POINTS ARE SYMMETRIC ABOUT MIDSPAN, MEASURED FROM EACH CL BEARING AND FROM EACH GIRDER END (PS-13).',
       'CAMBER AT MIDSPAN AT RELEASE AND AT ERECTION, UPWARD POSITIVE (CAMBER & DEFLECTION TAB). WEIGHT: ONE GIRDER, W_SW X GIRDER LENGTH. STRANDS AND ROWS: GIRDERS & STRANDS TAB; F\'C / F\'CI: MATERIALS TAB.'];
-    wrap(notes, Math.floor(W / k / (0.12 * f))).forEach((t, i) => D.text(lT, 0, -(nR + 1.5 + 1.8 * i) * rh, th, t, 0));
+    // SBELB (2026-12-08): the notes' line length also capped at the drawing area's width (C.aw; a character 0.9 × th wide, as the fit's bbox):
+    // on paper B the lines ran just past 14.75 in and the sheet fitted no scale (1:1200, over); paper D's cap is wider than before (unchanged)
+    wrap(notes, Math.floor(Math.min(W / k / (0.12 * f), C.aw / (0.9 * 0.14 * f)))).forEach((t, i) => D.text(lT, 0, -(nR + 1.5 + 1.8 * i) * rh, th, t, 0));
   }
 
   /* ---------- part 3 (2026-11-15, batch H): the sheets of tables and notes (cover and sheet index, general notes, design summary, …) ----------
@@ -503,17 +521,28 @@
   /* one sheet (adapted copy of the steel app's sheet()): the smallest plot scale (not below S.kmin) at which the drawing fits the drawing
      area; the drawing placed top left at x offset ox; border, inner border and title block at the plot scale */
   function sheet(D, S, ox, C) {
-    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55, i0 = D.mark(); let k = null, b = null;
+    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(S.paper), i0 = D.mark(); let k = null, b = null;   // SBTB: paper B 7.75 in
     for (const kk of SCALES) { if (kk < (S.kmin || 1)) continue; D.E.length = i0; D.k = kk; D.h = TXT * kk; S.fn(D, S.c); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; if ((b[2] - b[0]) / kk <= aw && (b[3] - b[1]) / kk <= ah) { k = kk; break; } }
     const over = !k; if (!k) k = D.k;
     const W = pw * k, H = ph * k; D.move(i0, ox + 1.25 * k - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
     const pj = C.P.project || {}, cells = [[0.75, 'PROJECT', pj.name || ''], [9, 'PROJECT NO.', pj.number || ''], [13, 'SHEET TITLE', S.title], [24, 'SCALE', scaleName(k) + (S.half ? ' (HALF SIZE)' : '')], [28, 'DESIGNED / CHECKED', `${pj.designer || '-'} / ${pj.checker || '-'}`], [31, 'SHEET', `${S.n} OF ${S.of}`]];
     const tb = D.layer('TBLK', 7), bd = D.layer('BRDR', 7);
     if (!S.half) X_().sheetBorder(D, bd, ox, W, H, k); D.rect(bd, ox + 0.75 * k, 0.5 * k, ox + W - 0.5 * k, H - 0.5 * k);
-    const ty = 0.5 * k, th = 2.6 * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
-    const sx = pw / 34; cells.forEach(([cx, lb, val], i) => { const xx = ox + cx * k * sx; if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
-    D.text(tb, ox + 0.9 * k, ty + 0.25 * k, 0.08 * k, `GENERATED BY PRESTRESSED BRIDGE DESIGN (NEW APP) ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
-      + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : ''));
+    const ty = 0.5 * k, th = TBH(S.paper) * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
+    /* SBELB / SBTB (2026-12-08, the steel app's): paper B, the cells spread over the inner border's width (0.75 in to the paper width less
+       0.5 in; they were scaled from the left paper edge), the title block 1.3 in tall: labels 0.08 in, values 0.12 in in up to two lines
+       within their cell (a value of three lines or more at 0.09 in), the footer 0.07 in in lines 0.11 in apart within the PROJECT cell;
+       paper D as before (same cells, same texts) */
+    const sx = pw / 34, pB = S.paper === 'B', cX = cx => pB ? ox + (0.75 + (cx - 0.75) * (pw - 1.25) / 32.75) * k : ox + cx * k * sx;
+    if (!pB) cells.forEach(([cx, lb, val], i) => { const xx = cX(cx); if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
+    else cells.forEach(([cx, lb, val], i) => { const xx = cX(cx), xn = i + 1 < cells.length ? cX(cells[i + 1][0]) : x1; if (i) D.line(tb, xx, ty, xx, ty + th);
+      D.text(tb, xx + 0.12 * k, ty + th - 0.2 * k, 0.08 * k, lb); const v = String(val).toUpperCase(), ww = xn - xx - 0.3 * k; let hv = 0.12, L = wrapLines(v, hv * k, ww);
+      if (L.length > 2) { hv = 0.09; L = wrapLines(v, hv * k, ww); }
+      L.forEach((t, j) => D.text(tb, xx + 0.12 * k, ty + (L.length > 1 ? 0.84 : 0.7) * k - j * 1.6 * hv * k, hv * k, t)); });
+    const foot = `GENERATED BY PRESTRESSED BRIDGE DESIGN (NEW APP) ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
+      + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : '');
+    if (!pB) D.text(tb, ox + 0.9 * k, ty + 0.25 * k, 0.08 * k, foot);
+    else { const L = wrapLines(foot, 0.07 * k, cX(cells[1][0]) - ox - 1.0 * k); L.forEach((t, i) => D.text(tb, ox + 0.87 * k, ty + 0.1 * k + (L.length - 1 - i) * 0.11 * k, 0.07 * k, t)); }
     return { n: S.n, title: S.title, id: S.id, s: S.c.s, k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper };
   }
 
@@ -524,8 +553,8 @@
   function build(P, opt) {
     opt = opt || {}; const D = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }), errors = [], miss = [];
     D.fillMode = opt.fill || (window.PSBFills ? window.PSBFills.modeOf(P) : 'off');   // PSFIL (2026-12-03): the section fills (opt.fill: a mode in place of the project's)   // DIM16 (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
-    const C = { P, date: opt.date || new Date().toISOString().slice(0, 10) }, list = [];
-    const [pw, ph] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = ph - 4.55;
+    const C = { P, date: opt.date || new Date().toISOString().slice(0, 10), paperB: opt.paper === 'B' }, list = [];   // SBELB: paperB
+    const [pw, ph] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(opt.paper);   // SBTB: paper B 7.75 in
     const memo = new Map(), resI = inp => { const key = JSON.stringify(inp); if (!memo.has(key)) { let R; try { R = window.PSBHoldDown.compute(JSON.parse(key)); } catch (e) { R = { error: e.message }; } memo.set(key, R); } return memo.get(key); };
     const o2 = { ...opt, res: opt.res || ((k, g) => resI(window.PSBDesign.cellInputs(P, k, g))) };
     /* the sheets of a list of blocks: one sheet, or "(i OF n)" when they need more */
@@ -583,6 +612,6 @@
     return { D, sheets, miss, errors };
   }
 
-  window.PSBSheets = { PAPER, SCALES, SCALE_NAME, TXT, build, sheet, section, plan, typeModels, elevation, strands, schedule,
+  window.PSBSheets = { PAPER, TBH, AREA_H, SCALES, SCALE_NAME, TXT, build, sheet, section, plan, typeModels, elevation, strands, schedule,
     blockPages, blockBox, coverBlocks, notesModel, summaryRows, summaryBlocks, reacBlocks, diag, plot, camber, endzone, diaphragms, diaphBlocks, deck };
 })();
