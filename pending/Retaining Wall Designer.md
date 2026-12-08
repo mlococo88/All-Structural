@@ -4,8 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `Retaining
 
 ## Open
 
-- **Retaining Wall:** stem hook uses λrc from the stem bar's cover (straight ℓd shorter with the 0.3 floor); confirm.
-  - Proposed (overnight run 2026-12-08, awaiting engineer): keep λrc in the hook's ℓd (AASHTO LRFD 10th Ed. Art. 5.10.8.2.4a: ℓdh = ℓd + R + db/2 with ℓd from Eq. 5.10.8.2.1a-1, which carries λrc of Art. 5.10.8.2.1c, 0.3 ≤ λrc ≤ 1.0), because the hooked development length is built from the same modified ℓd; but take c_b where the hook is (the S1D dowel in the footing: min(footing cover to the bar centre, s/2)) rather than the stem cover. Check: #4 @ 6 in, stem cover 2 in: c_b = min(2.25, 3) = 2.25, λrc = 0.5/2.25 = 0.22 → 0.3; footing cover 3 in: c_b = min(3.25, 3) = 3, 0.17 → 0.3 (no change). #8 @ 12 in: stem c_b = 2.5, λrc = 0.40; footing c_b = 3.5, 0.29 → 0.3 (the footing cover gives a shorter hook: less conservative, so the engineer's call). λrc = 1.0 (ignoring confinement) is the conservative alternative if the engineer prefers not to credit it in a hook.
+- **[CALC] Toe F2 and key K1 hooks (AASHTO):** the stem S1D hook now takes λrc = 1.0 in its ℓd (engineer 2026-12-08, RWHK in the fix log), but the toe F2 hook (when ticked) and the shear-key K1 hooks still take λrc of their straight bar (db/c_b, ≥ 0.3) in the hook's ℓd (Art. 5.10.8.2.4a with 5.10.8.2.1c). Question for the engineer: apply λrc = 1.0 to these hooks too?
 
 ## Notes from other chats
 

@@ -2180,8 +2180,9 @@ function devLengthAASHTO(db, fy, fc, top, cover_to_ctr, spacing=Infinity) {
 // AASHTO LRFD 10th Ed. §5.10.8.2.4a — standard hook (in): ℓdh = ℓd + R + db/2 ≥ max(8db, 6 in)  (Eq. 5.10.8.2.4a-1),
 //   ℓd from Eqs. 5.10.8.2.1a-1/-2 with Fh = db·R·v·f'c (Eq. 5.10.8.2.4a-2), v = 0.85 − f'c/20, 0.45 ≤ v ≤ 0.65
 //   (Table 5.8.2.5.3a-1, CTT node); R = minimum standard bend D/2 + db/2 (Table 5.10.2.3-1). Vertical stem bar
-//   (λrl = 1.0), uncoated (λcf = 1.0), λrc as for the straight stem bar (§5.10.8.2.1c, c_b = min(cover to centre, s/2),
-//   βt = 0, ktr = 0; as in ACI Rebar Development Length.html), no tie reduction (5.10.8.2.4b), λer = λ = 1.0.
+//   (λrl = 1.0), uncoated (λcf = 1.0), λrc passed by the caller (stem S1D dowel: 1.0, no cover / confinement reduction,
+//   engineer 2026-12-08 (RWHK); toe F2 and key K1: λrc of the straight bar, §5.10.8.2.1c, c_b = min(cover to centre, s/2),
+//   βt = 0, ktr = 0), no tie reduction (5.10.8.2.4b), λer = λ = 1.0.
 function hookAASHTOParts(bar, fy, fc, lam_rc=1.0) {
   const db = bar.db, Ab = bar.Ab;
   const fcA = Math.min(fc/1000, 15), fc4 = Math.pow(fcA, 0.25);
@@ -2199,7 +2200,7 @@ function hookAASHTOParts(bar, fy, fc, lam_rc=1.0) {
 // Standard 90° hook development length (in)
 //  ACI 318-19 §25.4.3.1: ℓdh = (fy·ψe·ψr·ψo·ψc / (55λ√f'c))·db^1.5 ≥ max(8db, 6 in)
 //    ψr = 1.6 (no confining ties), ψo = 1.0 (bar inside the wall), ψc = f'c/15000 + 0.6 (f'c < 6000)
-//  AASHTO LRFD 10th Ed. §5.10.8.2.4a: see hookAASHTOParts (needs the bar's area and size, and λrc of the straight bar)
+//  AASHTO LRFD 10th Ed. §5.10.8.2.4a: see hookAASHTOParts (needs the bar's area and size, and the λrc to use)
 function hookDevLength(db, fy, fc, isAASHTO, bar, lam_rc=1.0) {
   let ldh;
   if (isAASHTO) {
@@ -3369,10 +3370,13 @@ function calcAll(inp) {
     ? devLengthAASHTO(sel_stem.bar.db, inp.fy, inp.fc, false, inp.cov_stem + sel_stem.bar.db / 2, sel_stem.spacing)
     : devLength(sel_stem.bar.db, inp.fy, inp.fc, 1.0, 1.0, inp.cov_stem + sel_stem.bar.db / 2, 1.0, sel_stem.spacing);
   // Stem bars anchored into the footing with a standard 90° hook — must fit in t_f
-  // AASHTO 10th Ed.: the hook's straight portion takes λrc of the straight stem bar (same c_b)
+  // AASHTO 10th Ed. Art. 5.10.8.2.4a: the hook's ℓd (Eq. 5.10.8.2.1a-1) is taken with λrc = 1.0, no cover / confinement
+  // reduction of Art. 5.10.8.2.1c for the hooked stem bars (RWHK, engineer 2026-12-08; was λrc of the straight stem bar, ≥ 0.3).
+  // The straight ℓd of S1 (ldA_stem, ld_stem) and the lap keep λrc of Art. 5.10.8.2.1c. ACI: no such factor in Eq. 25.4.3.1 (unchanged).
+  const RWHK_LAM_RC = 1.0;
   const ldA_stem   = isAASHTO ? devLengthAASHTOParts(sel_stem.bar.db, inp.fy, inp.fc, false, inp.cov_stem + sel_stem.bar.db / 2, sel_stem.spacing) : null;
-  const ldh_stem   = hookDevLength(sel_stem.bar.db, inp.fy, inp.fc, isAASHTO, sel_stem.bar, ldA_stem ? ldA_stem.lam_rc : 1.0);
-  const ldhA_stem  = isAASHTO ? hookAASHTOParts(sel_stem.bar, inp.fy, inp.fc, ldA_stem.lam_rc) : null;   // worked values for Step 5 (display)
+  const ldh_stem   = hookDevLength(sel_stem.bar.db, inp.fy, inp.fc, isAASHTO, sel_stem.bar, RWHK_LAM_RC);
+  const ldhA_stem  = isAASHTO ? hookAASHTOParts(sel_stem.bar, inp.fy, inp.fc, RWHK_LAM_RC) : null;   // worked values for Step 5 (display)
   const ldh_avail  = inp.tf - cov_bot;                         // hook bears on the bottom mat (RWPB: at c_c on piles too)
   const hook_ok    = ldh_stem <= ldh_avail;
   if (!hook_ok) warnings.push(`Stem bar hook: ℓdh = ${f(ldh_stem,1)}" > available ${f(ldh_avail,1)}" in footing — thicken footing or use smaller bars.`);
@@ -6535,13 +6539,14 @@ function renderStem(r) {
     [{sym:'f_y', desc:'steel yield strength', val:F(inp.fy/1000,0), unit:'ksi'},
      {sym:'d_b', desc:'S1 bar diameter', val:F(r.sel_stem.bar.db,3), unit:'in'},
      {sym:'\\ell_d', desc:'tension development length', val:F(r.ld_stem,1), unit:'in'}]);
-  if (r.isAASHTO) h += eq('Stem bar standard hook (λrl = λcf = 1.0, λrc as the straight bar above, no tie reduction; R = minimum standard bend)',
-    `R = \\frac{D}{2} + \\frac{d_b}{2} = \\frac{${r.ldhA_stem.Dmin}(${F(r.ldhA_stem.db,3)})}{2} + \\frac{${F(r.ldhA_stem.db,3)}}{2} = ${F(r.ldhA_stem.R,3)}\\ \\text{in};\\quad v = 0.85 - \\frac{f'_c}{20} = ${F(r.ldhA_stem.v,3)}\\ (0.45 \\le v \\le 0.65);\\quad F_h = d_b R v f'_c = ${F(r.ldhA_stem.db,3)}(${F(r.ldhA_stem.R,3)})(${F(r.ldhA_stem.v,3)})(${F(r.ldhA_stem.fcA,2)}) = ${F(r.ldhA_stem.Fh,2)}\\ \\text{kip};\\quad \\ell_{db} = 0.17(${F(r.ldhA_stem.db,3)})\\left(\\frac{${F(inp.fy/1000,1)} - ${F(r.ldhA_stem.Fh,2)}/${F(r.ldhA_stem.Ab,2)}}{1.97(1.0)(${F(r.ldhA_stem.fc4,4)})}\\right)^2 = ${F(r.ldhA_stem.ldb,1)}\\ \\text{in};\\quad \\ell_d = \\ell_{db}\\lambda_{rl}\\lambda_{cf}\\lambda_{rc} = ${F(r.ldhA_stem.ldb,1)}(1.0)(1.0)(${F(r.ldhA_stem.lam_rc,3)}) = ${F(r.ldhA_stem.ld,1)}\\ \\text{in};\\quad \\ell_{dh} = \\max(\\ell_d + R + \\tfrac{d_b}{2},\\ 8d_b,\\ 6) = \\max(${F(r.ldhA_stem.ld,1)} + ${F(r.ldhA_stem.R,3)} + ${F(r.ldhA_stem.db/2,3)},\\ ${F(8*r.ldhA_stem.db,2)},\\ 6) = ${F(r.ldhA_stem.ldh,1)}\\ \\text{in}`,
+  if (r.isAASHTO) h += eq('Stem bar standard hook (λrl = λcf = 1.0, λrc = 1.0: no cover / confinement reduction for the hook, no tie reduction; R = minimum standard bend)',
+    `R = \\frac{D}{2} + \\frac{d_b}{2} = \\frac{${r.ldhA_stem.Dmin}(${F(r.ldhA_stem.db,3)})}{2} + \\frac{${F(r.ldhA_stem.db,3)}}{2} = ${F(r.ldhA_stem.R,3)}\\ \\text{in};\\quad v = 0.85 - \\frac{f'_c}{20} = ${F(r.ldhA_stem.v,3)}\\ (0.45 \\le v \\le 0.65);\\quad F_h = d_b R v f'_c = ${F(r.ldhA_stem.db,3)}(${F(r.ldhA_stem.R,3)})(${F(r.ldhA_stem.v,3)})(${F(r.ldhA_stem.fcA,2)}) = ${F(r.ldhA_stem.Fh,2)}\\ \\text{kip};\\quad \\ell_{db} = 0.17(${F(r.ldhA_stem.db,3)})\\left(\\frac{${F(inp.fy/1000,1)} - ${F(r.ldhA_stem.Fh,2)}/${F(r.ldhA_stem.Ab,2)}}{1.97(1.0)(${F(r.ldhA_stem.fc4,4)})}\\right)^2 = ${F(r.ldhA_stem.ldb,1)}\\ \\text{in};\\quad \\lambda_{rc} = 1.0;\\quad \\ell_d = \\ell_{db}\\lambda_{rl}\\lambda_{cf}\\lambda_{rc} = ${F(r.ldhA_stem.ldb,1)}(1.0)(1.0)(${F(r.ldhA_stem.lam_rc,1)}) = ${F(r.ldhA_stem.ld,1)}\\ \\text{in};\\quad \\ell_{dh} = \\max(\\ell_d + R + \\tfrac{d_b}{2},\\ 8d_b,\\ 6) = \\max(${F(r.ldhA_stem.ld,1)} + ${F(r.ldhA_stem.R,3)} + ${F(r.ldhA_stem.db/2,3)},\\ ${F(8*r.ldhA_stem.db,2)},\\ 6) = ${F(r.ldhA_stem.ldh,1)}\\ \\text{in}`,
     '§5.10.8.2.4a, Eqs. 5.10.8.2.4a-1, -2; Table 5.8.2.5.3a-1; Table 5.10.2.3-1');
   h += eqCheck('Stem bar standard hook into footing',
     `\\ell_{dh} = ${F(r.ldh_stem,1)}\\ \\text{in} \\leq t_f - c_{c} = ${F(r.ldh_avail,1)}\\ \\text{in}`, r.hook_ok,
     r.isAASHTO ? '\u00a75.10.8.2.4a' : 'ACI 25.4.3.1',
-    [{sym:'\\ell_{dh}', desc: r.isAASHTO ? 'hook development ℓdh = ℓd + R + d_b/2 (10th Ed.), no tie reduction' : 'hook development, ψr = 1.6, ψc = f\'c/15000+0.6', val:F(r.ldh_stem,1), unit:'in'}]);
+    [{sym:'\\ell_{dh}', desc: r.isAASHTO ? 'hook development ℓdh = ℓd + R + d_b/2 (10th Ed.), λrc = 1.0, no tie reduction' : 'hook development, ψr = 1.6, ψc = f\'c/15000+0.6', val:F(r.ldh_stem,1), unit:'in'}]);
+  if (r.isAASHTO) h += `<div class="alert info" style="margin:4px 0 8px;">ℹ Stem hook basis: the development length ℓ<sub>d</sub> inside the S1D hook (Art. 5.10.8.2.4a, Eq. 5.10.8.2.1a-1) is taken with λ<sub>rc</sub> = 1.0, i.e. no reduction for cover or confinement of Art. 5.10.8.2.1c (which would allow λ<sub>rc</sub> = d<sub>b</sub>/c<sub>b</sub> = ${F(r.ldA_stem.lam_rc,3)} here, not less than 0.3); conservative. The straight ℓ<sub>d</sub> of S1 above and the dowel lap keep λ<sub>rc</sub> = ${F(r.ldA_stem.lam_rc,3)}.</div>`;   // RWHK (2026-12-08)
   // RWDS (2026-11-07): dowel S1D – S1 tension lap at the construction joint
   h += eqCheck('Stem dowel lap with S1 at the construction joint — Class ' + (r.lap_classA ? 'A' : 'B') + ' (A_s,prov/A_s,req = ' + F(r.lap_ratio,2) + (r.lap_ratio >= 2 ? ' ≥ 2' : ' < 2') + '; ' + r.lap_pct + ' % of the bars spliced at one level' + (r.lap_pct > 50 ? ' > 50 %' : '') + ')',
     `\\ell_{st} = \\max(${r.lap_classA ? '1.0' : '1.3'}\\,\\ell_d,\\; 12) = \\max(${r.lap_classA ? '1.0' : '1.3'}(${F(r.lap_ld_a,2)}),\\; 12) = \\boxed{${F(r.lst_stem,1)}\\ \\text{in}} ${r.lap_ok ? '\\leq' : '>'} H_s = ${F(r.lap_avail,0)}\\ \\text{in}`, r.lap_ok,
@@ -11487,7 +11492,8 @@ function rwrModel(r) {
         rwrS({ id: 'v', label: 'Hook bearing factor (0.45 ≤ v ≤ 0.65)', sym: 'v', eq: '0.85 \\minus \\frac{' + RWR_FC + '}{20}', sub: '', value: H.v, unit: '', d: 3 }),
         rwrS({ id: 'Fh', label: 'Hook bearing force', sym: 'F_{h}', eq: 'd_{b} R v ' + RWR_FC, sub: '(' + rwrN(H.db, 3) + ')(' + rwrN(H.R, 3) + ')(' + rwrN(H.v, 3) + ')(' + rwrN(H.fcA, 2) + ')', value: H.Fh, unit: 'kip', d: 2 }),
         rwrS({ id: 'ldbh', label: 'Basic development length of the hooked bar', sym: '\\ell_{db}', eq: '0.17\\,d_{b}\\left(\\frac{f_{y} \\minus F_{h}/A_{b}}{1.97\\,\\lambda\\,(' + RWR_FC + ')^{0.25}}\\right)^{2}', sub: '0.17(' + rwrN(H.db, 3) + ')\\left(\\frac{' + rwrN(inp.fy / 1000, 1) + ' \\minus ' + rwrN(H.Fh, 2) + '/' + rwrN(H.Ab, 2) + '}{1.97(1.0)(' + rwrN(H.fc4, 4) + ')}\\right)^{2}', value: H.ldb, unit: 'in', d: 1, ref: AA('Eq. 5.10.8.2.4a-1, -2') }),
-        rwrS({ id: 'ldH', label: 'Development length of the hooked bar', sym: '\\ell_{d}', eq: '\\ell_{db}\\lambda_{rl}\\lambda_{cf}\\lambda_{rc}', sub: rwrN(H.ldb, 1) + '(1.0)(1.0)(' + rwrN(H.lam_rc, 3) + ')', value: H.ld, unit: 'in', d: 1 }),
+        rwrS({ id: 'ldH', label: 'Development length of the hooked bar (λ_rc = 1.0: no cover / confinement reduction for the hook)', sym: '\\ell_{d}', eq: '\\ell_{db}\\lambda_{rl}\\lambda_{cf}\\lambda_{rc}', sub: rwrN(H.ldb, 1) + '(1.0)(1.0)(' + rwrN(H.lam_rc, 1) + ')', value: H.ld, unit: 'in', d: 1, ref: AA('Art. 5.10.8.2.4a, Eq. 5.10.8.2.1a-1'),
+          note: 'λ_rc = 1.0 in the hook: the reduction for cover and confinement of Art. 5.10.8.2.1c (d_b/c_b = ' + rwrN(L.lam_rc_raw, 3) + ', limited to ' + rwrN(L.lam_rc, 3) + ', used for the straight ℓ_d above and the dowel lap) is not taken for the hooked stem bars; conservative' }),   // RWHK (2026-12-08)
         rwrS({ id: 'ldh', label: 'Hook development length (no tie reduction)', sym: '\\ell_{dh}', eq: '\\max(\\ell_{d} + R + \\frac{d_{b}}{2},\\; 8d_{b},\\; 6)', sub: '\\max(' + rwrN(H.ld, 1) + ' + ' + rwrN(H.R, 3) + ' + ' + rwrN(H.db / 2, 3) + ',\\; ' + rwrN(8 * H.db, 2) + ',\\; 6)', value: r.ldh_stem, unit: 'in', d: 1, ref: AA('Art. 5.10.8.2.4a') }));
     } else {
       T5.push(rwrS({ id: 'ld', label: 'Tension development length (ψ_t = 1.0, ψ_e = 1.0, ψ_s = ' + (ss.bar.db <= 0.75 ? '0.8' : '1.0') + ', ψ_g = ' + (inp.fy <= 60000 ? '1.0' : (inp.fy <= 80000 ? '1.15' : '1.3')) + '; c_b = min(cover to the bar centre, s/2))', sym: '\\ell_{d}', eq: '\\frac{3}{40}\\,\\frac{f_{y}\\,\\psi_{t}\\psi_{e}\\psi_{s}\\psi_{g}}{\\lambda\\sqrt{' + RWR_FC + '}\\left(\\frac{c_{b} + K_{tr}}{d_{b}}\\right)}\\,d_{b}', sub: '', value: r.ld_stem, unit: 'in', d: 1, ref: 'ACI 318-19 §25.4.2.4' }));
@@ -12226,7 +12232,7 @@ const RWMAN_PARTS = [
     ['2 Effective depth', 'd = t_stem − cover − d_b/2 (back-face cover input).', 'Same.'],
     ['[[go:card:stemFlex|3 Flexure]]', 'φ = 0.90; A_s ≥ the minimum (ACI 318-19 §7.6.1.1 / §13.3.7); bars chosen at ≤ 18 in.', 'φ = 0.90 (tension-controlled check); minimum reinforcement Art. 5.6.3.3 (M_cr or 1.33M_u).'],
     ['[[go:card:stemShear|4 Shear]]', 'V_c = 8λ_sρ_w^⅓√f′c·b·d (Table 22.5.5.1(c)), φ 0.75; shear friction at the stem–footing joint (§22.9, μ 0.6, A_vf = S1D dowels).', 'β = 2.0 where Art. 5.7.3.4.1 permits (h < 16 in; the 3d_v rule for footings only), else the general procedure (Art. 5.7.3.4.2); option for either everywhere. Optional interface shear Art. 5.7.4.3.'],
-    ['[[go:card:stemDev|5 Development, dowel lap]]', 'ℓ_d of S1 (§25.4.2); the S1D dowel’s 90° hook ℓ_dh ≤ t_f − bottom cover (§25.4.3.1); Class B lap ℓ_st = 1.3ℓ_d of S1D with S1 (Table 25.5.2.1).', 'ℓ_d Art. 5.10.8.2.1a with λ_rc; hook Art. 5.10.8.2.4a; Class B lap Art. 5.10.8.4.3a.'],
+    ['[[go:card:stemDev|5 Development, dowel lap]]', 'ℓ_d of S1 (§25.4.2); the S1D dowel’s 90° hook ℓ_dh ≤ t_f − bottom cover (§25.4.3.1); Class B lap ℓ_st = 1.3ℓ_d of S1D with S1 (Table 25.5.2.1).', 'ℓ_d Art. 5.10.8.2.1a with λ_rc; hook Art. 5.10.8.2.4a with λ_rc = 1.0 in its ℓ_d (no cover / confinement reduction); Class B lap Art. 5.10.8.4.3a.'],
     ['[[go:card:stemTS|6 T&S]]', 'S2 horizontal, both faces (§24.4.3.2).', 'S2 horizontal and S4 front-face vertical, each face A_s ≥ 1.30bh/(2(b + h)f_y) within the article’s bounds, f_y ≤ 75 ksi (Art. 5.10.6).'],
     ['[[go:card:stemMid|Mid 1–2]]', 'Demands at mid-height, S3 flexure and shear.', 'Same, with EE I / II.'],
     ['[[go:card:stemS13|Mid 3]]', 'S3–S1 Class B lap (§25.5.2.2); S1 runs from the joint to mid-height plus the lap, and its end is checked beyond the point where S3 alone suffices (§7.7.3.3); M_u ≤ φM_n of the bars present along the height (§13.3.6.3).', 'Same rules (ACI §25.5.2.2 adopted with Art. 5.10.8.4.3a / 5.10.8.1.2a).'] ] } },
@@ -12377,7 +12383,8 @@ const RWMAN_PARTS = [
     ['RW2L4', 'Crack control', 'S4 and K1 not checked.'],
     ['RW2L8', 'ACI joint shear friction', 'μ = 0.6 (not roughened); permanent compression across the joint not added.'],
     ['RWPB', 'Pile bottom mat', 'Punching keeps the abutment’s depth over the pile heads (t_f − embedment − clear − d_b); no bar-to-pile clearance check; the abutment calculator still lifts its mat.'],
-    ['RWTE', 'Pile cap thickness', 'Input limit t_f > embedment + clear + 2 in; the ACI d_p ≥ 12 in stays a check row.'] ] } } ] },
+    ['RWTE', 'Pile cap thickness', 'Input limit t_f > embedment + clear + 2 in; the ACI d_p ≥ 12 in stays a check row.'],
+    ['RWHK', 'AASHTO stem hook λ_rc', 'The ℓ_d inside the S1D dowel hook (Art. 5.10.8.2.4a) takes λ_rc = 1.0: no cover / confinement reduction of Art. 5.10.8.2.1c (engineer, 2026-12-08); the straight ℓ_d of S1 and the lap keep λ_rc ≥ 0.3. The toe F2 and key K1 hooks still take λ_rc of their straight bar.'] ] } } ] },
 ];
 /* ---- rendering ---- */
 function rwmanEsc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
