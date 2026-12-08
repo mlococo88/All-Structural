@@ -5785,3 +5785,14 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Saved data (§5):** none of the project / autosave / export changed; one new per-browser key `bpad_dwgFill_v1` (prefixed for this tool).
 - **Other copies:** none.
 - **Open items:** the bookmarked PDF of the calculation report (shared/report-pdf.js) stays in the pending log.
+
+## 2026-12-08 — BPPDF: Report tab "Save PDF" — the calculation report as a bookmarked PDF (shared/report-pdf.js, as Steel and PS Bridge PDFX; note (7) from the steel-bridge chat, 2026-12-08)   [display only; no computed result changes]
+- **Where (`BasePlateAnchorDesigner.html`):**
+  1. Script tags: after `<script src="shared/report.js"></script>` added `<script src="shared/report-pdf.js"></script>` (jsPDF 2.5.1, svg2pdf.js 2.2.3, MathJax 3.2.2 and the fonts are loaded by that file on the first click only, pinned there; the libraries approved for the report PDF 2026-11-30).
+  2. `bprReportTab`, after `BPRP.doc=BPRP.api.doc; bprWire(host);`: `if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:((S.proj&&S.proj.name)||'baseplate')+'-report'});` — a "Save PDF" button in the report bar after Print report (Print report and the header's Print / PDF Report are kept in this tool: judgment call, nothing removed).
+- **What it writes:** the Report tab's model (the same § numbering): cover, Contents with page numbers, bookmarks of the 14 § sections and their subsections, "see §" links, the worked steps set by MathJax.
+- **Known (shared file, not changed; note in pending/BasePlateAnchorDesigner.md):** the multi-line steps of this tool (`bprStep`, `\begin{gathered}…\end{gathered}`: the base-plate thickness steps) are cut by `splitTex` and written as text in the PDF (4 in the default project); ∝ and ⇒ are not in the embedded fonts ("?").
+- **Governing provision:** none (output format).
+- **Check case (default project):** Save PDF → `Untitled-report.pdf`, 56 pages, 79 equations (75 set by MathJax, 4 multi-line steps as text), outline 14 sections / 86 subsections, PageMode UseOutlines.
+- **How verified:** `node tests/smoke/bpad-report-pdf.mjs` (new: the button, the download, the outline = the § sections in order with every subsection, each bookmark's page holds its title, only the known warnings, no console errors).
+- **Saved data (§5):** none (no key; report-pdf.js writes none). **Other copies:** none.

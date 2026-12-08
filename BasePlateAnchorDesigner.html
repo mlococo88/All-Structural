@@ -12,6 +12,7 @@
 <!-- RPT-4: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- BPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <script src="shared/anchor-geom.js"></script>
 <!-- PLIB (2026-11-02): saved-project list (Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -7295,6 +7296,9 @@ function bprReportTab(pg){
     let M; try{ M=bprModel(); }catch(e){ host.innerHTML=""; host.appendChild(el("div","errBox","Report error: "+sbdEscB(e&&e.message))); return; }
     BPRP.api=SharedReport.mount(host,M,{closed:BPRP.closed,onGoto:bprGoto,controls:bprControls(),spy:true,stick:(sc&&tb)? tb.offsetHeight : 0});
     BPRP.doc=BPRP.api.doc; bprWire(host);
+    /* BPPDF (2026-12-08, as Steel and PS Bridge PDFX): "Save PDF" after Print report: the same report model as a PDF with bookmarks of the § sections and
+       subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only */
+    if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:((S.proj&&S.proj.name)||'baseplate')+'-report'});
     if(sc) sc.scrollTop=keep;
     if(BP_RPT_PENDING){ const [t,ci,card]=BP_RPT_PENDING.split("|"); BP_RPT_PENDING=null;
       const m=window.BPRP_CARDMAP||{}, id=m[t+"|"+ci+"|"+card]||m[t+"||"+card]||m[t+"|"+(window.BPAD_GI)+"|"+card]; if(id) BPRP.api.go(id); }
