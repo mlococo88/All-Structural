@@ -15,9 +15,11 @@
 //     = 0.0164 in; H_EQ = 0.15 x 78.4 = 11.8 kip, 5.9 kip per bolt. All match to the example's rounding.
 //     Differences (explained): (1) compressive deflection: the example reads the strains from the design chart (Fig. C14.7.6.3.3-1: interior
 //     0.025 LL / 0.015 DL, covers 0.0225 / 0.015) and sums covers + interior layers: delta_L 0.086, delta_d 0.052, creep 0.013, total 0.151 in.
-//     The app uses the linear Eq. C14.7.5.3.6-1, eps = sigma/(4.8 G S^2) with G = 0.095, over the interior layers only: delta_L 0.0371,
-//     delta_d 0.0263, delta_lt 0.0329 in; per-layer eps(DL+LL) 0.0211 <= 0.09 (example 0.04 from the chart). Both methods are allowed by
-//     C14.7.5.3.6 (which notes they diverge for S > 6); the covers left out of the sum are a note in the pending log (low effect: +0.0028 in here).
+//     The app uses the linear Eq. C14.7.5.3.6-1, eps = sigma/(4.8 G S^2) with G = 0.095, and (since EDCOV, 2026-12-08, engineer decision) sums
+//     covers + interior layers as the example does, each cover with its own shape factor S_c = 14x15/(2x0.25x29) = 14.48: delta_L 0.0398,
+//     delta_d 0.0283, delta_lt 0.0354 in (before EDCOV, interior layers only: 0.0371 / 0.0263 / 0.0329); per-layer eps(DL+LL) 0.0211 <= 0.09
+//     (example 0.04 from the chart). Both strain methods are allowed by C14.7.5.3.6 (which notes they diverge for S > 6), so the app's deflections
+//     stay below the example's chart values; the layers summed now match the example.
 //     (2) Cover limit: 7th Ed. 0.7 h_ri = 0.26 in; 10th Ed. max(0.7 h_ri, 5/16 in) = 0.3125 in (edition); both pass with 0.25 in.
 //     (3) Method A has no rotation check since 2009 (both): the app shows the pre-2009 uplift ratio as information only.
 // [B] Inputs: L 7.5 x W 24 in, 2 interior layers 0.5 in, covers 0.25 in, laminates 0.120 in (Fy 36 ksi), G 0.150 ksi; Service I P_DL 160.6,
@@ -70,11 +72,14 @@ try {
   near(A.anch.Heq, 11.8, 0.05, 'H_EQ = 0.15 P_DL (pub 11.8)'); near(A.anch.vEq, 5.9, 0.05, 'per bolt (pub 5.9)');
   ok(`[A] Method A: S ${a.S.toFixed(3)}, S²/n ${a.appA.S2n.toFixed(2)}, σ_s ${a.sigTL.toFixed(3)} ≤ 1.25GS ${a.methodA.sigGS.toFixed(3)}, h_total ${a.stabT.hTot.toFixed(4)}, h_s ${a.reinf.hsService.toFixed(4)} / ${a.reinf.hsFatigue.toFixed(4)}, H_EQ ${A.anch.Heq.toFixed(2)} kip: match`);
   // explained differences, pinned to the app's values
-  near(a.defl.dL, 0.0371, 0.0001, 'δ_L app (Eq. C14.7.5.3.6-1, interior layers; pub 0.086 from the chart incl. covers)');
-  near(a.defl.dD, 0.0263, 0.0001, 'δ_d app (pub 0.052)'); near(a.defl.dLT, 0.0329, 0.0001, 'δ_lt app (pub δ_d + creep 0.065)');
+  // EDCOV: covers + interior layers, as the example (pub 0.086 / 0.052 / 0.065 from the chart strains); the strain values differ (linear Eq. C14.7.5.3.6-1)
+  const Sc = 14 * 15 / (2 * 0.25 * 29), kc = 4.8 * 0.095 * Sc * Sc, kI = 4.8 * 0.095 * a.S * a.S;
+  near(a.defl.Sc, 14.48, 0.005, 'S_c cover (Eq. 14.7.5.1-1, h = 0.25)'); assert.equal(a.defl.nC, 2, 'two cover layers');
+  near(a.defl.dL, 0.526 / kI * 3.0 + 2 * 0.526 / kc * 0.25, 0.0001, 'δ_L by hand (interior + covers)'); near(a.defl.dL, 0.0398, 0.0001, 'δ_L app 0.0398 (was 0.0371)');
+  near(a.defl.dD, 0.0283, 0.0001, 'δ_d app (pub 0.052; was 0.0263)'); near(a.defl.dLT, 0.0354, 0.0001, 'δ_lt app (pub δ_d + creep 0.065; was 0.0329)');
   near(a.defl.eTL, 0.899 / (4.8 * 0.095 * a.S * a.S), 1e-4, 'ε(DL+LL) per layer'); assert.equal(A.dash.deflA.pass, true);
   near(a.coverMax, 0.3125, 1e-9, '10th Ed. cover limit (7th Ed. 0.26)');
-  ok(`[A] explained differences pinned: δ_L ${a.defl.dL.toFixed(4)} / δ_d ${a.defl.dD.toFixed(4)} in (linear Eq. C14.7.5.3.6-1, interior layers; the example uses the chart), cover limit 0.3125 (10th Ed.)`);
+  ok(`[A] explained differences pinned: δ_L ${a.defl.dL.toFixed(4)} / δ_d ${a.defl.dD.toFixed(4)} in (linear Eq. C14.7.5.3.6-1, interior + cover layers as the example; the example uses the chart), cover limit 0.3125 (10th Ed.)`);
 
   // [B] FHWA-NHI-15-058 prestressed example, Design Step 6.1, Method B
   const B = await run({ method: 'B', geom: { L: 7.5, W: 24, hri: 0.5, nLayer: 2, cover: 0.25, tSteel: 0.12, edge: 0.25 }, mat: { G: 0.150, Fy: 36 },

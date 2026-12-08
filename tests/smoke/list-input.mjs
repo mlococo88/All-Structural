@@ -246,6 +246,10 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
     for (const id of ids) { await p.evaluate(id => setOTab(id), id); await p.waitForTimeout(400);
       out.tabs[id] = await p.evaluate(id => { const e = document.getElementById('tab-' + id); if (!e) return null; const k = e.cloneNode(true);
         k.querySelectorAll('[data-sli],script,style').forEach(x => x.remove()); return k.innerText; }, id); }
+    // VERIFY (2026-12-08, #1929, display text only): the chord-splice Method section lost its stale "verify" badge, and φcs's
+    // "(least certain; RIDOT: 0.65)" now cites "(MBE 4th Ed. 6A.6.3; RIDOT: 0.65)"; both sides are read in the new wording
+    if (out.tabs.method) out.tabs.method = out.tabs.method.replace(/Chord spliced at the joint verify(?=Each chord member)/, 'Chord spliced at the joint')
+      .replace(/the MBE rating value \(least certain; RIDOT: 0\.65\)/, 'the MBE rating value (MBE 4th Ed. 6A.6.3; RIDOT: 0.65)');
     out.side = await p.evaluate(() => { const k = document.getElementById('ipane-members').cloneNode(true);
       k.querySelectorAll('[data-sli],script,style,.lbl-note').forEach(x => x.remove()); return k.innerText; });
     return out;
