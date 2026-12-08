@@ -120,6 +120,30 @@ for (const c of cases) {
   const e = Math.max(...a.R.map((q, i) => Math.abs(q.v * 1000 - c.R[i].v) / 1000)), em = Math.abs(a.R[0].m * 12000 - c.R[0].m) / Math.abs(a.R[0].m * 12000);
   ok(e < 1e-6 && em < 1e-9, `units: kip-ft and lb-in give the same reactions and fixed-end moment (max diff ${e.toExponential(1)} kip, M ${em.toExponential(1)})`);
 }
+// 4. published continuous-beam coefficients (overnight pending-log run 2026-12-08, SMVER; pending "Verification against published
+//    worked examples"). AISC Steel Construction Manual (15th ed.), Table 3-23 "Shears, Moments and Deflections", continuous-beam cases:
+//    two equal spans with a concentrated load at the centre of each span, two equal spans with a concentrated load at the centre of one
+//    span, and three equal spans with a uniform load (coefficients also tabulated by The Engineering ToolBox, "Continuous Beams - Moment and
+//    Reaction Support Forces", https://www.engineeringtoolbox.com/continuous-beam-moment-reaction-support-forces-distributed-point-loads-d_1988.html).
+//    Coefficients cited, not copied text; each is the exact three-moment result (fractions below). Tolerances as section 1 (closed forms)
+//    except the positive-moment peaks (1e-4: the end-span peak at 0.4L = 8 ft falls between stations, read 47.998) and the deflection
+//    coefficient, which the source rounds to 2 figures (exact 0.00688 wL⁴/EI; tolerance 0.5 %).
+{
+  const xAt = (arr, a, b, f) => f(...arr.filter(q => q.x > a + 1e-9 && q.x < b - 1e-9).map(q => q.y));
+  // two equal spans 20 ft, P = 10 kips at the centre of each: R_A = 5P/16, R_B = 11P/8, M_B = -3PL/16, M+ = 5PL/32 under the loads
+  let t = await run(proj([20, 20], ['pin', 'roller', 'roller'], [{ type: 'point', mag: 10, pos: 10, si: 0 }, { type: 'point', mag: 10, pos: 10, si: 1 }]));
+  ok(rel(t.R[0].v, 3.125, 14) < 1e-9 && rel(t.R[1].v, 13.75, 14) < 1e-9 && rel(ext(t.mo).min, -37.5, 37.5) < 1e-9 && rel(ext(t.mo).max, 31.25, 37.5) < 1e-9,
+    `AISC 3-23, 2 equal spans, P at each centre: R_A 0.3125P = 3.125, R_B 1.375P = 13.75, M_B -0.1875PL = -37.5, M+ 0.156PL = 31.25 (${t.R[0].v.toFixed(4)}, ${t.R[1].v.toFixed(4)}, ${ext(t.mo).min.toFixed(4)}, ${ext(t.mo).max.toFixed(4)})`);
+  // two equal spans 20 ft, P = 10 kips at the centre of span 1 only: R_A = 13P/32, R_B = 11P/16, R_C = -3P/32, M_B = -3PL/32, M under the load = 13PL/64
+  t = await run(proj([20, 20], ['pin', 'roller', 'roller'], [{ type: 'point', mag: 10, pos: 10, si: 0 }]));
+  ok(rel(t.R[0].v, 4.0625, 7) < 1e-9 && rel(t.R[1].v, 6.875, 7) < 1e-9 && rel(t.R[2].v, -0.9375, 7) < 1e-9 && rel(ext(t.mo).min, -18.75, 40.6) < 1e-9 && rel(ext(t.mo).max, 40.625, 40.6) < 1e-9,
+    `AISC 3-23, 2 equal spans, P at one centre: R_A 13P/32 = 4.0625, R_B 11P/16 = 6.875, R_C -3P/32 = -0.9375, M_B -3PL/32 = -18.75, M 13PL/64 = 40.625 (${t.R.map(q => q.v.toFixed(4)).join(', ')}, ${ext(t.mo).min.toFixed(4)}, ${ext(t.mo).max.toFixed(4)})`);
+  // three equal spans 20 ft, w = 1.5 klf: R_A = 0.4wL = 12, R_B = 1.1wL = 33, M_B = -0.10wL² = -60, M+ end 0.08wL² = 48, centre 0.025wL² = 15, δ end span 0.0069wL⁴/EI
+  t = await run(proj([20, 20, 20], ['pin', 'roller', 'roller', 'roller'], [{ type: 'uniform', mag: 1.5, allSpans: true }]));
+  const dRef = 0.0069 * 1.5 * 20 ** 4 / EI;
+  ok(rel(t.R[0].v, 12, 33) < 1e-9 && rel(t.R[1].v, 33, 33) < 1e-9 && rel(ext(t.mo).min, -60, 60) < 1e-9 && rel(ext(t.mo).max, 48, 60) < 1e-4 && rel(xAt(t.mo, 20, 40, Math.max), 15, 60) < 1e-4 && rel(ext(t.de).abs, dRef, dRef) < 5e-3,
+    `AISC 3-23, 3 equal spans, UDL: R_A 0.4wL = 12, R_B 1.1wL = 33, M_B -0.10wL² = -60, M+ 0.08wL² = 48 (end) / 0.025wL² = 15 (centre), δ 0.0069wL⁴/EI = ${dRef.toFixed(5)} (${t.R[0].v.toFixed(4)}, ${t.R[1].v.toFixed(4)}, ${ext(t.mo).min.toFixed(4)}, ${ext(t.mo).max.toFixed(4)}, ${xAt(t.mo, 20, 40, Math.max).toFixed(4)}, ${ext(t.de).abs.toFixed(5)})`);
+}
 const ce = errs.filter(e => !/^Failed to load resource/.test(e));
 ok(!ce.length, 'no console errors' + (ce.length ? ': ' + ce.slice(0, 3).join(' | ') : ''));
 await b.close();
