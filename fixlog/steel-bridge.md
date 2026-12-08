@@ -13877,3 +13877,18 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Screenshot check with D = 14 in: case 1 0.786 / 0.672 = 1.169, with the note.
 - **How verified:** sb-defl-pair, deflection-tab, sb-defl-cases, sb-defl-verdict, sb-ridot-curb and sb-massdot-curb pass. The Deflection tab was rendered in Chromium.
 - **Open items:** none.
+
+## 2026-12-08 — DFORG: Deflection tab organized in two parts (engineer: "the output in the deflection tab should be split a little more clear")   [display only; no computed result changes]
+- **Engineer's choice (2026-12-08):** "Two parts, LL first", with the basis notes collapsible.
+- **Where:** `apps/steel-bridge/ui/deflection.js`.
+  - `render` builds the tab in parts, each with a heading (`part(id, t)`: `df-p-ll`, `df-p-dl`, `df-p-nt`):
+    1. **Live load deflection (SA3):** the result card (`#df-ll`, the same table and columns as before); a one-line pointer to the lane cases; the entered-limit note (DPOV, moved here from the lane-case card); the work per span. Then card A, lane cases (`#df-pair`; only with a mountable sidewalk); card B, loading cases (`#df-both`). Then the Basis card (`#df-basis`, a `<details>`, closed by default and kept as left while the tab is open), which holds the Limit, Loading, Stiffness (`#df-bridge-ei`) and g_Δ paragraphs.
+    2. **Dead-load deflections and camber:** card C, this girder (`#df-dl`); card D, every girder (`#df-all`, moved here from the top of the tab).
+    3. **Notes and worked steps:** `#df-notes`, `#df-steps`.
+  - Before, the order was: every girder's camber, the LL card (table, then the long Limit, Loading, Stiffness and g_Δ paragraphs, then the work), the lane cases, the loading cases, the dead loads, the notes, the steps.
+  - `llHtml` returns `{ res, basis }` (was one card). `pairHtml(Mo, P, ttl)` and `bothHtml(Mo, ttl)` take the lettered titles. `pre(h, t)` adds a card's letter. In the lane-case table, case 1's limit cell shows "(entered; owner L/800: note above)" when the entered L/… governs.
+- **Text:** the same as before, except "(see the card "Live load deflection, the two lane cases" below)", which now reads "(card A, "Lane cases", above)".
+- **Tests:**
+  - `tests/smoke/steel-bridge-skewv-defl.mjs` opens the Basis card before it reads `#df-bridge-ei`.
+  - Passing: steel-bridge-deflection (the numbers equal the engine's, every-station view, girder selector, 390 px), steel-bridge-skewv-defl, deflection-tab.test.mjs, sb-defl-pair.test.mjs.
+- **Open items:** none.
