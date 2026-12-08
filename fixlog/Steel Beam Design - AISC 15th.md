@@ -4283,3 +4283,17 @@ index ea4ace2..89f7db7 100644
   4. G.1A, W24X62 strong-axis shear: φv = 1.00, Cv1 = 1.0, φVn = 0.6(50)(23.7)(0.430) = 305.7 kips (published 306). **Match.**
 - No difference found: no [CALC] item. The pending item stays open for further examples (composite beam I.1, HSS F.7/F.8, members in combined forces H.1) once the PDF can be read.
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-08 — verification against the local AISC Design Examples PDF (SBVER2) — F.1 numbers checked, F.2 and G.2 added   [tests only; no tool change]
+- **Request:** engineer 2026-12-08 (verify all apps against the local reference PDFs); follows SBVER, whose published numbers came from search summaries.
+- **Source:** AISC, "Design Examples", V16.0 Companion to the Steel Construction Manual, Vol. 1 (local licensed copy), LRFD. Numbers and citations only. The v16.0 examples use AISC 360-22; the equations involved (F1-1, F2-1 to F2-6, F2-8b, G1, G2-1 to G2-3) are the same in AISC 360-16, the tool's edition.
+- **Test:** `tests/engine/sbeam-published.test.mjs` (header source changed to the v16.0 PDF; three tests added; the F.1-2 test now pins the published value).
+  1. F.1-1A (page F-8): φMn = 379 kip-ft. **Confirmed** (tool 378.75).
+  2. F.1-2B (pages F-10, F-11): published Lp 5.83 ft, Lr 16.9 ft, Lb 11.7 ft, Mn 4,060 kip-in = 338 kip-ft, **φMn 304 kip-ft** (the SBVER comment cited a non-AISC hand check of 306.66; the test now pins 304 ± 1.5). Tool 305.4 kip-ft (unrounded Lb 11.667 ft, Lp 69.94 in, Lr 203.35 in). With the published rounded Lb/Lp/Lr, F2-2 gives 4,062 kip-in (published 4,060): difference = rounding only. F.1-2A chart value ≈ 302 (Cb = 1 taken). **Match within rounding.**
+  3. F.1-3B (pages F-14, F-15): Cb 1.30, Fcr 43.2 ksi, Mn 320 kip-ft, φMn 288 kip-ft. **Confirmed** (tool 43.17 ksi, 287.8 kip-ft).
+  4. G.1A/B (pages G-3, G-4): W24X62, Aw 10.2 in², φvVn 306 kips. **Confirmed** (tool 305.7).
+  5. New, F.2-1B (page F-18): C15X33.9 A992 continuously braced, Mp = 2,540 kip-in, published φMn 191 kip-ft; tool 190.5. **Match** (published rounds Mn to 212 kip-ft before × 0.9).
+  6. New, F.2-2B (pages F-20, F-21): C15X33.9, Lb 5.00 ft, Cb 1.00; published Lp 3.18 ft, Lr 11.2 ft, Mn 2,300 kip-in, φMn 173 kip-ft; tool Lp 38.19 in = 3.18 ft, Lr 134.48 in = 11.21 ft, Mn 2,297.6 kip-in, φMn 172.3 kip-ft. **Match within rounding.**
+  7. New, G.2B (pages G-5, G-6): C15X33.9 shear, Aw 6.00 in², Cv1 1.0, Vn 180 kips, φv 0.90 (channel, not G2.1(a)), φVn 162 kips. **Exact match.**
+- No difference that points to a wrong result: no [CALC] item.
+- **Formulas, factors, units, code references, saved data:** none changed.

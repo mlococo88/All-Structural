@@ -3786,3 +3786,12 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **Finding:** no difference points to a wrong result; all are the plate model's stated simplifications (Section and Method tabs). No [CALC] item.
 - **Not found / not reachable:** AISC Design Examples (e.g. E.12, built-up I-shape with unequal flanges) and textbook built-up / transformed-section worked examples: aisc.org and studylib.net could not be reached from the session (network settings). The item stays open in the pending log for those.
 - **How verified:** `QUICK=1 node tests/engine/run.mjs spc-aisc-verify.test.mjs`: 5 passed.
+
+## 2026-12-08 — verification against published built-up examples (SPVER2) — AISC Design Examples E.12 and F.14 pinned   [tests only; no tool change]
+- **Request:** engineer 2026-12-08 (verify all apps against the local reference PDFs); follows SPVER (rolled shapes against Manual Part 1).
+- **Source:** AISC, "Design Examples", V16.0 Companion to the Steel Construction Manual, Vol. 1 (local licensed copy): E.12 built-up I-shape with different flange sizes (pp. E-70 to E-74) and F.14 plate girder (pp. F-65 to F-67). Numbers and citations only.
+- **Test:** new `tests/engine/spc-published.test.mjs` (`SPC.analyze`, `SPC.buckling`, three plate parts each).
+  1. E.12 (flanges PL ¾ × 5 and PL ¾ × 8, web PL ⅜ × 10½): A 13.69 (published 13.7), ȳ 6.925 (6.91), Ix 333.4 (334), Iy 39.86 (39.9), rx 4.936 (4.94), ry 1.707 (1.71) — **match** within the example's rounding (it rounds the inside-flange centroid to 11.6 in). J 2.026 (2.01): the tool's thin-wall web runs between flange centre lines (11.25 in), the example uses the clear web (10.5 in), +0.7 %. Cw 794.7 (802) and shear-centre yo 2.493 (2.55), ro² 33.49 (33.8), H 0.8144 (0.808): the example rounds ho to 11.3 in (11.25) and ȳ to 6.91; with those rounded values the same formulas give the published numbers (checked in the test). **Rounding / model length only.**
+  2. F.14 (flanges PL 2 × 14, web PL ½ × 62): Ix 67,293 (67,300), Sx 2,039.2 (2,040), Zx 2,272.5 (2,270), J 77.33 (77.3), ho 64.0 (64.0). **Match.**
+- No difference that points to a wrong result: no [CALC] item.
+- **Formulas, factors, units, code references, saved data:** none changed.
