@@ -10,6 +10,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><!-- LPSV (2026-11-02): the sign 3D view (Geometry tab); the suite's pinned r128 -->
 <script src="shared/steps.js"></script><!-- LPRP: worked steps and the shared report viewer (Report tab) -->
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script><!-- LPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <script src="shared/dxf.js"></script><!-- LPDW: DXF writer and drawing preview (Drawings tab, Geometry elevation) -->
 <!-- PLIB (2026-11-02): saved-project list (Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -378,7 +379,7 @@
     .card{box-shadow:none;break-inside:avoid}
     body{background:#fff}
   }
-  .lpdBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px} .lpdHead{margin:6px 0} .lpdBox{border:1px solid var(--line);background:#fff}
+  .lpdBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px} .lpdSel{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;margin:0 0 6px;font-size:13px} .lpdSelCk{white-space:nowrap} .lpdHead{margin:6px 0} .lpdBox{border:1px solid var(--line);background:#fff}
   /* D11 links (CLAUDE.md §6): "Worked in: → Tab · Card" on screen, "see §n.k" in the report */
   .wkLink{font-size:11.5px;color:var(--slate-600);margin:4px 0 2px} a.wkA{color:var(--steel);text-decoration:none;cursor:pointer} a.wkA:hover{text-decoration:underline}
   td>a.wkA{font-size:11.5px}
@@ -1814,7 +1815,7 @@ function cfPoleWorkedHTML(inp){
   let H=`<div class="step-label">Pole/post force coefficient C<sub>f</sub> <span class="eq-ref">[ASCE 7-16 Fig. 29.4-1]</span></div>`;
   H+=`<p class="eq-why">${inp.cfPoleMode==='auto'?'Auto (used):':'Manual C<sub>f</sub> = '+fmt(inp.cfPole,2)+' is used; the Fig. 29.4-1 value is shown for comparison:'} ${a.shape==='round'?(inp.cfPoleSurf==='poly'?'multi-sided section (hexagonal/octagonal row).':'round section; the row depends on D√q<sub>z</sub> (q<sub>z</sub> of Eq. 26.10-1 at mid-height, without K<sub>d</sub>).'):(a.shape==='rect'?'rectangular HSS: the square row with D = least dimension (Fig. 29.4-1 has no rectangle row).':'square HSS, wind normal to a face.')} D = mean outside ${a.shape==='rect'?'least dimension':'width'}; h = ${inp.mode==='sign'?'post height (grade to top of panel)':'pole height'}.</p>`;
   if(a.shape==='round' && inp.cfPoleSurf!=='poly')
-    H+=g(`q_z(h/2) = 0.00256\\,K_z(${fmt(a.zg!==undefined?a.zg:a.zq,1)})\\,K_{zt}K_eV^2 = 0.00256(${fmt(a.Kzq,3)})(${fmt(inp.Kzt,2)})(1.00)(${inp.V})^2 = ${fmt(a.qz,1)}\\ \\text{psf}\\qquad D\\sqrt{q_z} = ${fmt(a.D,3)}\\sqrt{${fmt(a.qz,1)}} = ${fmt(a.Dsq,2)}\\ ${a.Dsq>2.5?'>':'\\le'}\\ 2.5`);
+    H+=g(`q_z(h/2) = 0.00256\\,K_z(${fmt(a.zg!==undefined?a.zg:a.zq,1)})\\,K_{zt}K_eV^2 = 0.00256(${fmt(a.Kzq,3)})(${fmt(inp.Kzt,2)})(1.00)(${inp.V})^2 = ${fmt(a.qz,1)}\\ \\text{psf}\\qquad D\\sqrt{q_z} = ${fmt(a.D,3)}\\sqrt{${fmt(a.qz,1)}} = ${fmt(a.Dsq,2)}\\;${a.Dsq>2.5?'>':'\\le'}\\;2.5`);   // LPPDF: \; (was a "\ " space, which the PDF writer's line split left as a lone trailing "\")
   H+=g(`h/D = ${fmt(a.h,2)}/${fmt(a.D,3)} = ${fmt(a.hD,1)}\\qquad C_f(h/D{=}1,7,25) = ${a.vals.map(v=>fmt(v,1)).join(',\\ ')}\\ \\Rightarrow\\ C_f = ${fmt(a.cf,3)}`);
   H+=`<p class="eq-result">C<sub>f</sub> (Fig. 29.4-1, ${a.lbl}) = ${fmt(a.cf,3)}${inp.cfPoleMode==='auto'?' — used':' — not used (manual '+fmt(inp.cfPole,2)+')'}.</p>`;
   return H;
@@ -8581,6 +8582,9 @@ function lprRender(){
   if($('lppInErr')&&$('lppInErr').classList.contains('on')){ T.innerHTML='<div class="flag bad">No results: correct the input errors.</div>'; LPRP.api=null; LPRP.doc=null; return; }
   let M; try{ M=lprModel(); }catch(e){ T.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; LPRP.api=null; LPRP.doc=null; return; }
   LPRP.api=SharedReport.mount(T,M,{closed:LPRP.closed,onGoto:lprGoto}); LPRP.doc=LPRP.api.doc;
+  // LPPDF (2026-12-08, as Steel and PS Bridge PDFX): "Save PDF" after Print report: the same report model as a PDF with bookmarks of the
+  // § sections and subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only
+  if(window.SharedReportPdf) SharedReportPdf.attach(T,M,{file:(activeProject||'light_pole')+'-report'});
 }
 function lprGoto(name){ const w=/^wk:([^:]+):(\d+)$/.exec(name||''); if(w){ lppGoto(w[1],w[2]); return; }   // LPRX: a "→ Tab · Card" link
   if(lppOutTabValid(name)){ switchTab(name); lppOutToTop(); } }
@@ -8594,8 +8598,36 @@ function lprRefresh(){ if(lprActive()) lprRender(); }
 // size in inches; each sheet is a B-size sheet (17 × 11 in) at its plot scale with border and title block (no owner cell), side by
 // side. The Geometry tab's elevation is the same elevation view, to scale (it replaces the schematic whose shaft width was clamped).
 // Nothing is saved except the chosen sheet (per-browser UI key lpp_dwgSheet_v1).
+// LPDW2 (2026-12-08, the Steel Bridge drawing upgrades): dimensions to 1/16 in with filled arrowheads (DIM16, LDRA), an arrowhead on the
+// callout leader (LDRO checked), section fills of the shaft concrete (SFIL; per-browser key lpp_dwgFill_v1, written only for 'off'), and
+// the ticked sheets printed or written as one DXF (SBSEL; the selection in memory only).
 const LPDW_SCALES=[[4,'3" = 1\'-0"'],[6,'2" = 1\'-0"'],[8,'1 1/2" = 1\'-0"'],[12,'1" = 1\'-0"'],[16,'3/4" = 1\'-0"'],[24,'1/2" = 1\'-0"'],[32,'3/8" = 1\'-0"'],[48,'1/4" = 1\'-0"'],[64,'3/16" = 1\'-0"'],[96,'1/8" = 1\'-0"'],[192,'1/16" = 1\'-0"']];
-const LPDW={W:17,H:11,m:0.375,tbH:1.0,key:'lpp_dwgSheet_v1',cur:null,B:null};
+const LPDW={W:17,H:11,m:0.375,tbH:1.0,key:'lpp_dwgSheet_v1',cur:null,B:null,fillKey:'lpp_dwgFill_v1',sel:new Set()};   // LPDW2: fillKey, sel (sheet ids, in memory only)
+// LPDW2: the drawing of the sheets and of the Geometry elevation (DIM16 feet-inch dimensions to 1/16 in, LDRA arrowheads); D.fillMode for the fills
+function lpdDrawing(){ const D=SharedDxf.drawing({prefix:'S-',fmt:SharedDxf.fmtFtIn16,close:true,dimArrows:true}); D.fillMode=lpdFillMode(); return D; }
+// LPDW2 (SFIL): 'color' (default) or 'off' (outlines only: the sheets as before), per browser
+function lpdFillMode(){ try{ return localStorage.getItem(LPDW.fillKey)==='off'?'off':'color'; }catch(e){ return 'color'; } }
+// LPDW2 (SFIL): the concrete of the shaft filled behind its outline (grey #8f9aa5 at 50 % on screen, as the Steel Bridge concrete); DXF: SOLIDs
+// on S-CONC-FILL (ACI 8, opaque in CAD), written before the outline. pts: a convex polygon; more than 4 corners → a fan of triangles
+// from its centre (the first carries the preview polygon, the others are not drawn on screen)
+function lpdFill(D,pts){ if(D.fillMode!=='color'||!pts||pts.length<3) return; const lay=D.layer('CONC-FILL',8), o={bg:true,color:'#8f9aa5',opacity:0.5};
+  if(pts.length<=4){ D.solid(lay,pts,o); return; }
+  const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length, cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+  pts.forEach((p,i)=>{ const q=pts[(i+1)%pts.length]; D.solid(lay,[[cx,cy],p,q],i?Object.assign({noPreview:true},o):Object.assign({poly:pts},o)); }); }
+const lpdFillRect=(D,x0,y0,x1,y1)=>lpdFill(D,[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]);
+const lpdFillCircle=(D,x,y,r)=>lpdFill(D,Array.from({length:32},(_,i)=>[x+r*Math.cos(i*Math.PI/16),y+r*Math.sin(i*Math.PI/16)]));
+// LPDW2 (LDRA, as Steel Bridge SBDDrawings.arrow): a filled arrowhead (opaque SOLID) at the tip of a leader drawn from 'from', 0.75 h long, 0.3 h each side
+function lpdArrow(D,l,tip,from){ const dx=tip[0]-from[0], dy=tip[1]-from[1], Ln=Math.hypot(dx,dy); if(Ln<1e-9) return;
+  const ux=dx/Ln, uy=dy/Ln, len=Math.min(0.75*D.h,Ln), w=0.3*D.h*len/(0.75*D.h), bx=tip[0]-ux*len, by=tip[1]-uy*len;
+  D.solid(l,[[tip[0],tip[1]],[bx-uy*w,by+ux*w],[bx+uy*w,by-ux*w]],{opaque:true}); }
+// LPDW2 (SBSEL): "1-3, 5" → { nums, bad }; [1,2,3,5] → "1-3, 5"; the DXF of some sheets of the built drawing (their own entity ranges, the
+// full set's layers, linetypes and dimension styles; each sheet at its model-space place with its "n OF N" of the full set)
+function lpdRange(t){ const nums=new Set(), bad=[];
+  String(t||'').replace(/[–—]/g,'-').split(/[\s,;]+/).filter(Boolean).forEach(tok=>{ const m=/^(\d+)(?:-(\d+))?$/.exec(tok); if(!m){ bad.push(tok); return; }
+    let a=+m[1], b=m[2]!=null?+m[2]:a; if(a>b){ const q=a; a=b; b=q; } for(let i=a;i<=b&&i-a<1000;i++) nums.add(i); });
+  return {nums:[...nums].sort((a,b)=>a-b),bad}; }
+function lpdRuns(ns){ const o=[]; let i=0; while(i<ns.length){ let j=i; while(j+1<ns.length&&ns[j+1]===ns[j]+1) j++; o.push(j>i?ns[i]+'-'+ns[j]:String(ns[i])); i=j+1; } return o.join(', '); }
+function lpdSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...list.map(s=>D.E.slice(s.i0,s.i1))); D2.L=D.L; D2.lt=D.lt; D2.ds=D.ds; return D2.toDXF({ltscale:1}); }
 function lpdLayers(D){ return {conc:D.layer('CONC',7),pole:D.layer('POLE',4),arm:D.layer('ARM',4),fix:D.layer('FIXT',2),cab:D.layer('CABLE',5,'DASHED'),
   bar:D.layer('REBAR',1),dim:D.layer('DIMS',3),txt:D.layer('TEXT',7),cl:D.layer('CNTR',8,'CENTER'),soil:D.layer('SOIL',30),plate:D.layer('PLATE',6),bolt:D.layer('BOLT',30),tb:D.layer('TBLK',7),br:D.layer('BRDR',7),sign:D.layer('SIGN',2)}; }
 // geometry of one stack's shaft (inches): bars at their circle / square, ties
@@ -8615,6 +8647,7 @@ function lpdElevation(D, L, k, ctx){
   posts.forEach((px,pi)=>{
     const st=ctx.stacks[Math.min(pi,ctx.stacks.length-1)], sh=lpdShaft(st,inp);
     // shaft
+    lpdFillRect(D, px-sh.b/2, -sh.d, px+sh.b/2, Pz);   // LPDW2 (SFIL)
     D.rect(L.conc, px-sh.b/2, -sh.d, px+sh.b/2, Pz);
     const xr=sh.sq ? sh.rbar : sh.rbar;
     D.line(L.bar, px-xr, -sh.d+sh.cover, px-xr, Pz-2, D.ltype('HIDDEN')); D.line(L.bar, px+xr, -sh.d+sh.cover, px+xr, Pz-2, D.ltype('HIDDEN'));
@@ -8681,6 +8714,7 @@ function lpdPlan(D, L, k, ctx){
 // SHAFT SECTION (one per distinct shaft)
 function lpdSection(D, L, k, ctx, si){
   const inp=ctx.inp, h=0.1*k, sh=lpdShaft(ctx.stacks[si], inp), b=sh.b;
+  if(sh.sq) lpdFillRect(D, -b/2, -b/2, b/2, b/2); else lpdFillCircle(D, 0, 0, b/2);   // LPDW2 (SFIL): the cut concrete
   if(sh.sq) D.rect(L.conc, -b/2, -b/2, b/2, b/2); else D.circle(L.conc, 0, 0, b/2);
   const rt=sh.rbar+sh.bar.d/2+sh.tie.d/2;
   if(sh.sq) D.rect(L.bar, -rt, -rt, rt, rt); else D.circle(L.bar, 0, 0, rt);
@@ -8729,16 +8763,19 @@ function lpsvGeom(ctx){
 }
 function lpsvUniq(v){ const o=[]; v.forEach(x=>{ if(!o.some(y=>Math.abs(y-x)<0.05)) o.push(x); }); return o.sort((a,b)=>a-b); }
 // shaft, bars, rods and plate of one post in an elevation; u = horizontal model coordinate of the post axis; off = rod offsets
-function lpsvElevStack(D,L,k,G,st,u,rodOff,wPost,embLbl){
+// LPDW2 (LDRO, 2026-12-08): side = +1 puts the embedment / projection dimensions right of the shaft (default left); side = 0 leaves them out
+function lpsvElevStack(D,L,k,G,st,u,rodOff,wPost,embLbl,side){
   const sh=lpdShaft(st,G.inp), Pz=G.Pz;   // LPPJ: Pz = 0 → as before
+  lpdFillRect(D, u-sh.b/2, -sh.d, u+sh.b/2, Pz);   // LPDW2 (SFIL)
   D.rect(L.conc, u-sh.b/2, -sh.d, u+sh.b/2, Pz);
   D.line(L.bar, u-sh.rbar, -sh.d+sh.cover, u-sh.rbar, Pz-2, D.ltype('HIDDEN')); D.line(L.bar, u+sh.rbar, -sh.d+sh.cover, u+sh.rbar, Pz-2, D.ltype('HIDDEN'));
   rodOff.forEach(o=>{ D.line(L.bolt, u+o, Pz-G.hef, u+o, Pz, D.ltype('HIDDEN')); D.line(L.bolt, u+o, Pz, u+o, Pz+G.tP+G.rodUp); });
   if(G.bp>0) D.rect(L.plate, u-G.bp/2, Pz, u+G.bp/2, Pz+G.tP);
   D.rect(L.pole, u-wPost/2, Pz+G.tP, u+wPost/2, G.H);
   D.line(L.cl, u, -sh.d-0.3*k, u, G.H+0.3*k, D.ltype('CENTER'));
-  D.dimV(L.dim, -sh.d, 0, u-sh.b/2-0.6*k, u-sh.b/2, embLbl+' = <>');
-  if(Pz>0) D.dimV(L.dim, 0, Pz, u-sh.b/2-0.6*k, u-sh.b/2, 'p = <>');
+  const sd=side==null?-1:side, xd=u+sd*(sh.b/2+0.6*k), xe=u+sd*sh.b/2;
+  if(sd){ D.dimV(L.dim, -sh.d, 0, xd, xe, embLbl+' = <>');
+    if(Pz>0) D.dimV(L.dim, 0, Pz, xd, xe, 'p = <>'); }
   D.dimH(L.dim, u-sh.b/2, u+sh.b/2, -sh.d-0.5*k, -sh.d, (sh.sq?'b = <> SQ':'b = <> DIA'));
   return sh;
 }
@@ -8753,10 +8790,13 @@ function lpsvFront(D,L,k,ctx){
   const G=lpsvGeom(ctx), inp=G.inp, h=0.1*k, emb=ctx.code==='lts'?'L':'d';
   const rodOff=lpsvUniq(G.ang.map(a=>G.R*Math.sin(a)));
   let sh=null; const shs=[];
-  G.posts.forEach((u,pi)=>{ sh=lpsvElevStack(D,L,k,G,ctx.stacks[Math.min(pi,ctx.stacks.length-1)],u,rodOff,G.wY,emb); shs.push(sh); });
+  // LPDW2 (LDRO): the second post's embedment dimension was drawn 0.6 in left of its shaft, over the first shaft when the posts are close;
+  // now it is left out when both shafts are as deep (the first post's dimension serves), else drawn right of the second shaft
+  const d0=ctx.stacks[0].found.d, rightDim=G.two&&ctx.stacks.length>1&&Math.abs(ctx.stacks[1].found.d-d0)>1e-6;
+  G.posts.forEach((u,pi)=>{ sh=lpsvElevStack(D,L,k,G,ctx.stacks[Math.min(pi,ctx.stacks.length-1)],u,rodOff,G.wY,emb,pi?(rightDim?1:0):-1); shs.push(sh); });
   const same=shs.every(s=>Math.abs(s.d-shs[0].d)<1e-6&&s.n===shs[0].n&&s.bar.n===shs[0].bar.n);
   const uL=G.posts[G.posts.length-1], bmax=Math.max(...shs.map(s=>s.b)), dmax=Math.max(...shs.map(s=>s.d));
-  D.text(L.txt, uL+bmax/2+0.15*k, -dmax/2, h, lpsvCageTxt(sh, G.two&&same), 0);
+  D.text(L.txt, uL+bmax/2+(rightDim?1.0:0.15)*k, -dmax/2, h, lpsvCageTxt(sh, G.two&&same), 0);
   // panel
   D.rect(L.sign, -G.B/2, G.clr, G.B/2, G.H);
   D.text(L.txt, G.two?0:-(G.B/4+G.wY/4), G.clr+G.s/2-h/2, h, 'SIGN PANEL '+fmt(inp.signB,2)+'\' x '+fmt(inp.signS,2)+'\'', 1);
@@ -8769,6 +8809,7 @@ function lpsvFront(D,L,k,ctx){
   const xr=Math.max(G.B/2, uL+bmax/2)+0.3*k;
   D.text(L.txt, xr, G.clr*0.55, h, lpsvPostTxt(inp)+(G.two?' (EACH)':''), 0);
   D.line(L.txt, xr-0.05*k, G.clr*0.55+h*0.4, uL+G.wY/2, G.clr*0.55+h*0.4);   // leader to the post
+  lpdArrow(D, L.txt, [uL+G.wY/2, G.clr*0.55+h*0.4], [xr-0.05*k, G.clr*0.55+h*0.4]);   // LPDW2 (LDRA): its arrowhead on the post
   D.text(L.txt, xr, G.clr*0.55-0.2*k, h, 'BASE PL '+(inp.bpShape==='square'?fmt(inp.bpB,2)+'" SQ':'Ø'+fmt(inp.bpDia,2)+'"')+' x '+fmt(inp.bpT,3)+'", ('+Math.round(inp.boltQty)+') '+fmt(inp.boltDia,3)+'" RODS', 0);
   lpsvGrade(D,L,k, xl-1.4*k, Math.max(xr+3*k, uL+bmax/2+2*k), h);
   D.text(L.txt, xl-1.4*k, -dmax-1.2*k, 0.14*k, 'FRONT ELEVATION', 0);
@@ -8823,7 +8864,7 @@ function lpsvPlan(D,L,k,ctx){
 }
 function lpdBuild(cx){   // cx: the sign context of the active code mode (lpsvData, LPSV 2026-11-02); otherwise the IBC Summary context
   const ctx=cx||LPP_SUMCTX; if(!ctx) throw new Error('no results yet');
-  const D=SharedDxf.drawing({prefix:'S-'}), S=[], L=lpdLayers(D), proj=activeProject||'';
+  const D=lpdDrawing(), S=[], L=lpdLayers(D), proj=activeProject||'';   // LPDW2: DIM16, LDRA, fills
   if(ctx.mode==='sign') L.wind=D.layer('WIND',1);   // LPSV: the governing wind arrow (sign sheets)
   const AW=LPDW.W-2*LPDW.m-0.5, AH=LPDW.H-2*LPDW.m-LPDW.tbH-0.6;
   let ox=0;
@@ -8895,10 +8936,21 @@ function lpdRender(){
   T.innerHTML='<div class="lpdBar"><label>Sheet <select id="lpdSheet">'+B.S.map((s,j)=>'<option value="'+s.id+'"'+(s===cur?' selected':'')+'>'+(j+1)+'. '+lppEsc(s.title)+'</option>').join('')+'</select></label> '+
     '<button type="button" class="btn mini ghost" id="lpdDxf">Download DXF ('+B.S.length+' sheets)</button> '+
     '<button type="button" class="btn mini ghost" id="lpdPrint1" title="Print the sheet shown: one 11 x 17 in landscape page at its plot scale">Print sheet</button> '+
-    '<button type="button" class="btn mini ghost" id="lpdPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button></div>'+
+    '<button type="button" class="btn mini ghost" id="lpdPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button> '+
+    '<label title="The concrete of the drilled shaft in the elevations and the shaft section (screen, print and DXF); remembered in this browser">Section fills <select id="lpdFill"><option value="color"'+(lpdFillMode()==='color'?' selected':'')+'>Colour</option><option value="off"'+(lpdFillMode()==='off'?' selected':'')+'>Off</option></select></label></div>'+
+    // LPDW2 (SBSEL, 2026-12-08): tick sheets to print or download only those
+    '<div class="lpdSel"><span id="lpdSelN"></span> · <button type="button" class="btn mini ghost" id="lpdSelAll">All</button> <button type="button" class="btn mini ghost" id="lpdSelNone">None</button> · '+
+      B.S.map((s,j)=>'<label class="lpdSelCk"><input type="checkbox" data-lpsel="'+s.id+'"'+(LPDW.sel.has(s.id)?' checked':'')+'> '+(j+1)+'. '+lppEsc(s.title)+'</label>').join(' ')+
+      ' · <label>Sheets <input type="text" id="lpdRng" size="8" placeholder="1-2, 4"></label> <button type="button" class="btn mini ghost" id="lpdRngGo">Tick</button> <span id="lpdRngMsg" class="tbl-note"></span> · '+
+      '<button type="button" class="btn mini ghost" id="lpdPrintSel" title="Print the ticked sheets, in sheet order: one 11 x 17 in landscape page per sheet, each at its plot scale">Print selected (0)</button> '+
+      '<button type="button" class="btn mini ghost" id="lpdDxfSel" title="One DXF file with only the ticked sheets, each where it is in the full file">Download DXF of selected (0)</button></div>'+
     '<p class="tbl-note">'+lppEsc(SharedDxf.PRINT_NOTE)+'</p>'+
-    '<div class="tbl-note lpNL">'+lpNL('One DXF file (AutoCAD R12, model space, full size in inches):',[['Sheets:','each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],['Layers:','S-CONC, S-POLE, S-ARM, S-FIXT, S-CABLE, S-REBAR, S-DIMS, S-TEXT, S-CNTR, S-SOIL, S-PLATE, S-BOLT, S-SIGN, S-TBLK, S-BRDR'+(cx?', S-WIND':'')+'.'],   // LPNL
-      cx?['Values:','from the '+(cx.code==='lts'?'AASHTO LRFDLTS results (embedment L by Broms, shaft cage per ACI 318-19: Shaft tab)':'IBC 2021 · ASCE 7-16 results (embedment d per IBC §1807.3, shaft cage per ACI 318-19: Shaft tab)')+'; the panel thickness, the rod projection and the plate standoff are not inputs and are drawn nominal.']:null])+'</div>'+
+    '<div class="tbl-note lpNL">'+lpNL('One DXF file (AutoCAD R12, model space, full size in inches):',[['Sheets:','each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],['Layers:','S-CONC, S-POLE, S-ARM, S-FIXT, S-CABLE, S-REBAR, S-DIMS, S-TEXT, S-CNTR, S-SOIL, S-PLATE, S-BOLT, S-SIGN, S-TBLK, S-BRDR'+(cx?', S-WIND':'')+(lpdFillMode()==='color'?', S-CONC-FILL':'')+'.'],   // LPNL
+      cx?['Values:','from the '+(cx.code==='lts'?'AASHTO LRFDLTS results (embedment L by Broms, shaft cage per ACI 318-19: Shaft tab)':'IBC 2021 · ASCE 7-16 results (embedment d per IBC §1807.3, shaft cage per ACI 318-19: Shaft tab)')+'; the panel thickness, the rod projection and the plate standoff are not inputs and are drawn nominal.']:null,
+      ['Dimensions:','in feet and inches to the nearest 1/16 in, with filled arrowheads; texts and notes keep their own rounding (e.g. the cage tie spacing).'],   // LPDW2 (DIM16, LDRA)
+      ['Leaders:','a callout leader ends in a filled arrowhead on the part it names.'],
+      ['Section fills:','the concrete of the drilled shaft (grey) in the elevations and the shaft section, behind the outlines; in the DXF SOLIDs on S-CONC-FILL (opaque in CAD: freeze that layer to hide them). Off draws the outlines only. The plan and the base plate are not filled.'],
+      ['Selection:','tick sheets (All / None, or a range such as 1-2, 4) to print or download only those, in sheet order; the ticks are kept while the tool is open (not saved). The DXF of selected keeps each sheet where it is in the full file and its sheet number of the full set; the full-set DXF is unchanged.']])+'</div>'+
     '<div class="lpdHead"><b>'+(B.S.indexOf(cur)+1)+'. '+lppEsc(cur.title)+'</b> · scale '+lppEsc(scName(cur.k))+(cur.over?' · <span style="color:#b71c1c">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
     '<div class="lpdBox"></div><p class="tbl-note">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</p>';
   SharedDxf.viewer(T.querySelector('.lpdBox'), lpdSheetSVG(B,cur), {height:'64vh'});
@@ -8910,12 +8962,35 @@ function lpdRender(){
   const prt=list=>SharedDxf.printSheets(list.map(s=>({svg:SharedDxf.sheetSVG(B.D,s),title:s.title})),{paper:[LPDW.W,LPDW.H]});
   T.querySelector('#lpdPrint1').addEventListener('click',()=>prt([cur]));
   T.querySelector('#lpdPrintAll').addEventListener('click',()=>prt(B.S));
+  // LPDW2 (SFIL): the fills choice ('off' stored, 'color' = the key removed)
+  T.querySelector('#lpdFill').addEventListener('change',e=>{ try{ if(e.target.value==='off') localStorage.setItem(LPDW.fillKey,'off'); else localStorage.removeItem(LPDW.fillKey); }catch(er){} lpdRender(); });
+  // LPDW2 (SBSEL): the ticked sheets of the current set, in sheet order; counts and buttons updated in place (no redraw)
+  const selList=()=>B.S.filter(s=>LPDW.sel.has(s.id));
+  const refreshSel=()=>{ const n=selList().length;
+    T.querySelector('#lpdSelN').textContent=n+' of '+B.S.length+' sheets selected';
+    T.querySelector('#lpdPrintSel').textContent='Print selected ('+n+')'; T.querySelector('#lpdPrintSel').disabled=!n;
+    T.querySelector('#lpdDxfSel').textContent='Download DXF of selected ('+n+')'; T.querySelector('#lpdDxfSel').disabled=!n;
+    T.querySelectorAll('input[data-lpsel]').forEach(c=>{ c.checked=LPDW.sel.has(c.dataset.lpsel); }); };
+  T.querySelectorAll('input[data-lpsel]').forEach(c=>c.addEventListener('change',()=>{ if(c.checked) LPDW.sel.add(c.dataset.lpsel); else LPDW.sel.delete(c.dataset.lpsel); refreshSel(); }));
+  const setAll=on=>{ B.S.forEach(s=>{ if(on) LPDW.sel.add(s.id); else LPDW.sel.delete(s.id); }); refreshSel(); };
+  T.querySelector('#lpdSelAll').addEventListener('click',()=>setAll(true));
+  T.querySelector('#lpdSelNone').addEventListener('click',()=>setAll(false));
+  const rngGo=()=>{ const r=lpdRange(T.querySelector('#lpdRng').value), miss=r.nums.filter(k=>k<1||k>B.S.length);
+    r.nums.forEach(k=>{ if(k>=1&&k<=B.S.length) LPDW.sel.add(B.S[k-1].id); }); refreshSel();
+    T.querySelector('#lpdRngMsg').textContent=(miss.length?'no sheet '+miss.join(', ')+'. ':'')+(r.bad.length?'not read: '+r.bad.join(' '):''); };
+  T.querySelector('#lpdRngGo').addEventListener('click',rngGo);
+  T.querySelector('#lpdRng').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); rngGo(); } });
+  T.querySelector('#lpdPrintSel').addEventListener('click',()=>{ const l=selList(); if(l.length) prt(l); });
+  T.querySelector('#lpdDxfSel').addEventListener('click',()=>{ const l=selList(); if(!l.length) return; const txt=lpdSubsetDXF(B.D,l), chk=SharedDxf.validate(txt);
+    if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
+    SharedDxf.download(txt, (activeProject||'light_pole').replace(/[^\w.-]+/g,'_')+'_sheets_'+lpdRuns(l.map(s=>B.S.indexOf(s)+1)).replace(/, /g,'_')+'.dxf'); });
+  refreshSel();
 }
 function lpdActive(){ const p=$('page-drawings'); return !!(p&&p.classList.contains('on')); }
 // The Geometry tab's elevation, to scale: the same elevation view (no sheet), as SVG
 function lpdElevGeometry(){
   const box=$('elevDraw'); if(!box||!window.SharedDxf||!LPP_SUMCTX) return false;
-  const D=SharedDxf.drawing({prefix:'S-'}), L=lpdLayers(D);
+  const D=lpdDrawing(), L=lpdLayers(D);   // LPDW2: as the sheets
   const ctx=LPP_SUMCTX, ext=Math.max(ctx.inp.H*12, ctx.inp.b*12*3), k=Math.max(4, ext/16);   // screen: larger text than the sheets
   D.k=k; D.h=0.1*k; lpdElevation(D,L,k,ctx);
   box.innerHTML=SharedDxf.toSVG(D,{bg:'#fff',pad:0.04*ext,title:'Elevation, to scale'});
@@ -9654,7 +9729,7 @@ function ltsReportModel(){
 function ltsReportRender(){
   const host=$('ltsRptHost'); if(!host) return;
   if(!window.SharedReport||!window.SharedSteps){ host.innerHTML='<div class="flag bad">shared/report.js or shared/steps.js is not loaded.</div>'; return; }
-  try{ SharedReport.mount(host,ltsReportModel(),{onGoto:lprGoto}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }
+  try{ const M=ltsReportModel(); SharedReport.mount(host,M,{onGoto:lprGoto}); if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:(activeProject||'light_pole')+'-lrfdlts-report'}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }   // LPPDF: Save PDF
 }
 // ================= PROJECT MANAGEMENT + AUTOSAVE =================
 const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','cfLum','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
