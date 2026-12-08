@@ -24,8 +24,8 @@ Checked against the code 2026-12-03. Done since the 2026-10-20 review and remove
   - Engineer 2026-12-08: FR from the factored load is a FUTURE UPDATE.
 - **Wind on the substructure: pressure entered (ABWSS, 2026-12-08).** WS on the abutment (3.8.1.2.4) is built (off by default, panel I-8) with the design pressure p_WS entered at the Strength III wind speed (default 0.040 ksf, the proposal's value). Open: whether the tool should compute p_WS by Eq. 3.8.1.2.1-1 (P_z = 2.56×10⁻⁶ V² K_z G C_D, C_D for the substructure) from V_III, and whether the backwall / footing / wing faces should be loaded automatically (now through the added area).
   - Engineer 2026-12-08: computed p_WS is a FUTURE UPDATE.
-- **Hand-offs:** SubLoads sends A_s but not the site class or the owner, so k_h0 = 1.2·A_s for Site Class A, B, B/C must be selected here by hand. Independent wingwall → Retaining Wall Designer hand-off not built.
-  - Proposed (overnight run 2026-12-08, awaiting engineer): SubLoads to send the site class (and owner) in the abutmentLoads definition block (additive field, HANDOFF.md §4.5) so k_h0 = 1.2·A_s is set automatically; the independent-wingwall → Retaining Wall Designer hand-off as a new channel. Reason: removes a manual step; needs the SubLoads side (note there).
+- **Hand-offs:** independent wingwall → Retaining Wall Designer hand-off not built. (The site class and owner from SubLoads: built 2026-12-08, engineer decision; fix log ABSC.)
+  - Proposed (overnight run 2026-12-08, awaiting engineer): the independent-wingwall → Retaining Wall Designer hand-off as a new channel.
 
 ## Notes from other chats
 

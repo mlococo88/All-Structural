@@ -3020,7 +3020,7 @@ function abutHandoffPayload() {
       'LL+IM values are total bearing reactions per girder with IM and multiple presence already included (not per lane).',
       'Vx is + toward the span (toward the toe); Vy and girder offsets y are + to the left looking ahead station; P is + downward.',
       'Horizontal forces are already this abutment\'s share (stiffness distribution in SubLoads), split equally among the girders.',
-      'Earth pressure is not sent: the abutment calculator computes it. Each abutment carries a definition block (geometry, lengths, elevations, soil and backfill, approach slab, seismic settings); the calculator owns the soil and backfill, so its pull offers them unticked.'].concat(j.abutments.filter(a => a.error).map(a => `${a.name} was not exported: ${a.error}`)) });
+      'Earth pressure is not sent: the abutment calculator computes it. Each abutment carries a definition block (geometry, lengths, elevations, soil and backfill, approach slab, seismic settings, the site class and the owner); the calculator owns the soil and backfill, so its pull offers them unticked.'].concat(j.abutments.filter(a => a.error).map(a => `${a.name} was not exported: ${a.error}`)) });
   return { p, n: good.length };
 }
 /* ABX (2026-11-11): the abutment definition of unit k (shared/abutment-def.js fromSubLoads: the canonical definition the abutment calculator
@@ -3034,7 +3034,8 @@ function abutDefOf(k) {
     abut: u.abut, ftg: u.ftg, Lab: R.capLen, Lftg: abFtgL(R), stemTop: R.stemTop, bwTop: R.bwTop, topFtg: nz(u.topFtg), ftgBot: R.ftgBot, ground: nz(u.ground), deckZ: S.deckZ,
     hbIn: nz(u.hb), hpIn: nz(u.hp), br: { d: nz(b.d), haunch: nz(b.haunch), ts: nz(b.ts), wc: nz(b.wc) || 0.150, khR: nz(b.khR), kv: nz(b.kv), hEQr: nz(b.hEQr) || 0.6, hEQmode: paeLocOf(), hAEr: b.hAEr }, As: S0.As,
     earth: e, aslW: num(e.asW) > 0 ? num(e.asW) : G.Wd, elast: u.elast, brgType: S.rows[0].fx.brg,
-    lsRem: e.asOn === 'yes' ? lsSlabRem(e) : null, lsRef: lsSlabRef() + (isMass() ? ', automatic' : ', the permitted reduction (option)') });   // ABXM: the seismic earth pressure location (SLPL) and the LS rule with the slab (SLLS)
+    lsRem: e.asOn === 'yes' ? lsSlabRem(e) : null, lsRef: lsSlabRef() + (isMass() ? ', automatic' : ', the permitted reduction (option)'),   // ABXM: the seismic earth pressure location (SLPL) and the LS rule with the slab (SLLS)
+    siteClass: String(S0.sc || ''), owner: String(b.owner || 'aashto') });   // SLSC (2026-12-08, engineer decision): the site class (k_h0 = 1.2·A_s for A, B, B/C, 11.6.5.2.1) and the owner, additive (HANDOFF.md §4.5)
 }
 (function patchAbxHandoff() {
   const g = document.querySelector('.hdr-group'), ax = document.getElementById('btn-abx');

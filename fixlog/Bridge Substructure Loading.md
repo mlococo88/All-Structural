@@ -3383,3 +3383,12 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **Check case:** BR = 0.25 × 72 × (4 × 0.65) = 46.8 kip (pub 46.8; 5 % truck + lane 0.05(72 + 0.64 × 220) = 10.6, tandem + lane 9.54), arm 6 + 7.0 = 13.0 ft; WS transverse 0.050 × 10.5 × 220 × ½ = 57.8 kip at 0°, × 0.88 / 0.82 / 0.66 / 0.34 at 15° to 60°; longitudinal 0.050 × 0.38 × 10.5 × 220 = 43.9 kip at 60°; on the pier axes 57.75 cos 20° = 54.3, 57.75 sin 20° = 19.8 (0°), 43.89 cos 20° + 19.64 sin 20° = 48.0 (60°); WL 0.100 × 110 = 11.0 kip; TU at the pier 0; columns π 1.75² × 0.150 × 18 = 25.98 kip (pub 25.9 from 1.44 kip/ft), footings 64.8 kip.
 - **How verified:** `node tests/smoke/bsl-published.mjs` (8 groups, 0 console errors).
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-08 — commit: subloads-siteclass (SLSC) — the abutment hand-off sends the site class and the owner in the definition block (additive, HANDOFF.md §4.5)   [no SubLoads result changes; the receiver's k_h0, see fixlog/abutment_calculator.md ABSC]
+- **Request:** engineer decision 2026-12-08 (pending log note of 2026-12-03 from the abutment calculator chat, item (1)). Cross-tool PR with `abutment_calculator.html` (ABSC) and `shared/abutment-def.js`.
+- **Where:** `abutDefOf(k)` (anchor `siteClass: String(S0.sc || ''), owner: String(b.owner || 'aashto')`): before, the `SharedAbutmentDef.fromSubLoads({ … lsRef: … })` call ended at `lsRef`; after, it also passes `siteClass: String(S0.sc || '')` (`eqSite().sc` = `P.br.eqSiteClass`) and `owner: String(b.owner || 'aashto')`. The payload note on the definition block lists "the site class and the owner".
+- **Before / after:** the definition block gains `seismic.siteClass` and `owner` (format in the shared file's header). SubLoads' own results are unchanged (its k_h0 already used the site class, 11.6.5.2.1). "Export abutments" (`abutExportData`) unchanged.
+- **Check case:** SubLoads example, site class B, owner AASHTO: `definition.seismic.siteClass = "B"`, `definition.owner = "AASHTO"`; owner MassDOT: `"MassDOT"`; `schemaVersion` 1.
+- **Saved data (§5):** none (no SubLoads input or key changed; the hand-off is additive).
+- **How verified:** `tests/smoke/abutment-subloads-siteclass.mjs` (part A, D), `tests/smoke/abutment-subloads-exchange.mjs`, `bsl-fdx-copies.mjs`, `bsl-inputcheck.mjs`.
+- **Other copies:** none.

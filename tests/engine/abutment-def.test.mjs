@@ -205,3 +205,20 @@ test('abutment-def: round trip of the bridge-wide seismic location and the LS op
     assert.equal(zc(B), zc({ hEQmode: m, hEQr: r, hAEr: a || 0.5 }), m + ' ' + r + ' ' + a); assert.equal(e.lsRed, ls, 'LS ' + ls);
   }));
 });
+
+// ABSC (2026-12-08, engineer decision; HANDOFF.md §4.5): SubLoads adds the site class and the owner, additively
+test('abutment-def: site class and owner from SubLoads (additive; a caller without them gives the definition as before)', () => {
+  const d0 = D.fromSubLoads(SL());
+  assert.equal('siteClass' in d0.seismic, false); assert.equal('owner' in d0, false);
+  const x = Object.assign(SL(), { siteClass: 'B/C', owner: 'massdot' }), d = D.fromSubLoads(x);
+  assert.equal(d.seismic.siteClass, 'B/C'); assert.equal(d.owner, 'MassDOT');
+  const strip = v => { const c = J(v); delete c.seismic.siteClass; delete c.owner; return c; };
+  assert.deepEqual(strip(d), J(d0), 'nothing else changes');
+  assert.equal(D.validate(d).ok, true);
+  assert.equal(D.fromSubLoads(Object.assign(SL(), { siteClass: '', owner: 'aashto' })).seismic.siteClass, '');
+  assert.equal(D.fromSubLoads(Object.assign(SL(), { siteClass: 'Z', owner: 'other' })).seismic.siteClass, '', 'an unknown site class is sent as not selected');
+  assert.equal(D.fromSubLoads(Object.assign(SL(), { siteClass: 'A', owner: 'other' })).owner, null);
+  assert.deepEqual(J(D.SITE_CLASSES), ['A', 'B', 'B/C', 'C', 'C/D', 'D', 'D/E', 'E', 'F']);
+  // the calculator's mapping (toAbutment) is unchanged by the new fields: the calculator reads them in its pull (Seismic A_s group, owner group)
+  assert.deepEqual(J(D.toAbutment(d, {}).groups), J(D.toAbutment(d0, {}).groups));
+});

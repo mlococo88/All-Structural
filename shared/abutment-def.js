@@ -27,6 +27,9 @@
        seismic:{ As, khR, kv, hEQr, hEQmode:'sw'|'static'|'comb'|'nonyield'|'ratio', hAEr } | null,   // the seismic earth pressure location
                                                            // (the calculator's panel I-11 values; 'ratio' = its earlier option, ΔP_AE at hEQr·H);
                                                            // hAEr = the option (c) ratio; no hAEr key = an earlier hand-off (location not stated)
+                                                           // siteClass (SubLoads only, added 2026-12-08, ABSC): the site class of the ground motion,
+                                                           // 'A' … 'F' [T.3.10.3.1-1] or '' (not selected); no key = an earlier hand-off
+       owner (SubLoads only, added 2026-12-08, ABSC): 'AASHTO' | 'MassDOT' (SubLoads' owner requirements) or null; no key = an earlier hand-off
        concrete:{ gc } | null, pad:{ L, W, G, hrt } | null,
        info:{ kRule, lsRed, wingwalls:[text], battered, refined:[text] } }   // information only: never applied
    Refined Abutment Calculator data is never put in it: backwall offset / stem shelf, batter detail beyond t_top / t_bot, the Coulomb heel
@@ -34,7 +37,7 @@
    resistances, reinforcement, owner rules, integral and semi-integral types.
 
    API
-     SCHEMA, UNITS, VER, OWNER{group: 'abutment'|'bridge'}
+     SCHEMA, UNITS, VER, OWNER{group: 'abutment'|'bridge'}, SITE_CLASSES
      fromSubLoads(x) -> definition   (x: plain values read by SubLoads for one abutment unit; see below)
      fromLoads(a, p) -> definition   (an abutmentLoads abutment without a definition block: the geometry, elevations and bearings it carries)
      fromAbutment(S, ctx) -> definition   (S: the Abutment Calculator state; ctx: { ap, name } computed values it does not store)
@@ -73,7 +76,10 @@
   /* ---------- builders ---------- */
   /* fromSubLoads(x): x = { name, end, skewDeg, spanL, abut:{ L, Lftg, stemT, brgA, bwT, toe }, ftg:{ type, W, t }, Lab, Lftg (effective),
        stemTop, bwTop, topFtg, ftgBot, ground, deckZ, hbIn, hpIn, br:{ d, haunch, ts, wc, khR, kv, hEQr, hEQmode, hAEr }, As, earth (filled), aslW (effective
-       approach-slab width), elast:{ L, W, G, hrt }, brgType, lsRem (SubLoads lsSlabRem: LS removed with the slab), lsRef (its rule) } */
+       approach-slab width), elast:{ L, W, G, hrt }, brgType, lsRem (SubLoads lsSlabRem: LS removed with the slab), lsRef (its rule),
+       siteClass (its br.eqSiteClass), owner (its br.owner: 'aashto' | 'massdot') }; ABSC (2026-12-08): seismic.siteClass and owner are written
+       only when x carries them (additive: a caller without them gives the definition as before) */
+  const SITE_CLASSES = ['A', 'B', 'B/C', 'C', 'C/D', 'D', 'D/E', 'E', 'F'], OWN_SL = { aashto: 'AASHTO', massdot: 'MassDOT' };
   function fromSubLoads(x) {
     const a = x.abut || {}, f = x.ftg || {}, e = x.earth || {}, b = x.br || {}, tS = nz(a.stemT), toe = nz(a.toe), W = nz(f.W);
     const soilHe = pos(e.soilH) ? num(e.soilH) : x.bwTop - x.topFtg;
@@ -93,7 +99,9 @@
         constrFill: r4(nz(e.constrFill)), gLLc: r4(nz(e.gLLc)) },
       approachSlab: { on: e.asOn === 'yes', W: r4(x.aslW), WAuto: !pos(e.asW), L: r4(nz(e.asL)), t: r4(nz(e.asT) / 12), sharePct: r4(nz(e.asPct)), RDC: null, LL: e.asLL === 'yes' ? 'yes' : 'no',
         lsRed: lsSL, lsRule: lsSL == null ? null : String(x.lsRef || 'AASHTO LRFD 10th Ed. Art. 3.11.6.5') },
-      seismic: { As: isN(x.As) ? r4(x.As) : null, khR: r4(nz(b.khR)), kv: r4(nz(b.kv)), hEQr: r4(nz(b.hEQr) || 0.6), hEQmode: LOC_SL.indexOf(b.hEQmode) >= 0 ? b.hEQmode : 'sw', hAEr: r4(num(b.hAEr) > 0 ? num(b.hAEr) : 0.5) },
+      seismic: { As: isN(x.As) ? r4(x.As) : null, khR: r4(nz(b.khR)), kv: r4(nz(b.kv)), hEQr: r4(nz(b.hEQr) || 0.6), hEQmode: LOC_SL.indexOf(b.hEQmode) >= 0 ? b.hEQmode : 'sw', hAEr: r4(num(b.hAEr) > 0 ? num(b.hAEr) : 0.5),
+        ...('siteClass' in x ? { siteClass: SITE_CLASSES.indexOf(x.siteClass) >= 0 ? x.siteClass : '' } : {}) },   // ABSC
+      ...('owner' in x ? { owner: OWN_SL[x.owner] || null } : {}),   // ABSC
       concrete: { gc: r4(nz(b.wc) || 0.150) },
       pad: x.brgType === 'elast' ? { L: r4(nz((x.elast || {}).L)), W: r4(nz((x.elast || {}).W)), G: r4(nz((x.elast || {}).G)), hrt: r4(nz((x.elast || {}).hrt)) } : null,
       info: { kRule: e.method === 'atrest' ? 'at rest (k0 = 1 − sin φ)' : 'active', lsRed: lsSL, wingwalls: [], battered: false, refined: [] } };
@@ -364,6 +372,6 @@
     catch (e) { return ''; }
   }
 
-  const API = { VER, SCHEMA, UNITS, OWNER, fromSubLoads, fromLoads, fromAbutment, validate, checkPayload, toAbutment, toSubLoads, rows, summary, hash, fmt };
+  const API = { VER, SCHEMA, UNITS, OWNER, SITE_CLASSES, fromSubLoads, fromLoads, fromAbutment, validate, checkPayload, toAbutment, toSubLoads, rows, summary, hash, fmt };
   if (typeof window !== 'undefined') window.SharedAbutmentDef = API;
 })();
