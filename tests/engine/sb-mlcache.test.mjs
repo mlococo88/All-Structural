@@ -50,7 +50,9 @@ function check([name, mk, gi]) {
   assert.equal(J(R2), j0, `${name}: result with the cache (hit) = without`);
   assert.equal(J(V1), J(V0), `${name}: rating vehicle run (miss) = without`);
   assert.equal(J(V2), J(V0), `${name}: rating vehicle run (hit) = without`);
-  assert.ok(tHit < tMiss / 4 || tMiss < 200, `${name}: the hit is much faster (${tHit.toFixed(0)} ms vs ${tMiss.toFixed(0)} ms)`);
+  // MLCT (2026-12-08, engineer 2026-12-05): the cache is proven by the call counts above (no miss, every run a hit); the time is only a
+  // loose check (a hit not slower than a miss), since a 4x ratio failed once on a loaded CI machine (run 47397159664).
+  assert.ok(tHit < tMiss || tMiss < 200, `${name}: the hit is not slower than the miss (${tHit.toFixed(0)} ms vs ${tMiss.toFixed(0)} ms)`);
   console.log(`      ${name}: ${j0.length} chars identical; miss ${tMiss.toFixed(0)} ms, hit ${tHit.toFixed(0)} ms (${h2 - h1} hits)`);
 }
 

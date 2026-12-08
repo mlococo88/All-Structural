@@ -13539,3 +13539,6 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 
 ## 2026-12-08 — SBCOST-T: `tests/smoke/steel-bridge-deck.mjs` counts 20 report sections (SBCOST #1869 added "Cost estimate")   [tests only]
 - CI on main went red after #1869 (smokes shard 13: `steel-bridge-deck.mjs`, `assert.equal(rp.secs.length, 19, …)`): the smoke still counted 19 report sections; the report has 20 since the Cost estimate section. Before: `assert.equal(rp.secs.length, 19, rp.secs.join(' | '));` → after: `assert.equal(rp.secs.length, 20, rp.secs.join(' | '));` (and the `ok(…)` text). No app change; the smoke passes locally.
+
+## 2026-12-08 — MLCT: `tests/engine/sb-mlcache.test.mjs` timing check loosened (engineer 2026-12-05)   [tests only]
+- The test asserted the cached `analyzeGirder` is at least 4× faster than the first call; on CI (run 47397159664) it failed once from machine load (218 ms vs 844 ms). The cache itself is proven by the call counts the test already asserts (the second call has no miss; every moving-load run is a hit). Before: `assert.ok(tHit < tMiss / 4 || tMiss < 200, …)` → after: `assert.ok(tHit < tMiss || tMiss < 200, …)` (a hit not slower than a miss). No app change. Pending item closed.
