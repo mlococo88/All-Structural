@@ -15,7 +15,9 @@
          DF_ext: the exterior factor as before (after its skew factors). DF_int: the interior girder's factor by the same equations
          (4.6.2.2.2b / 4.6.2.2.3a, × its skew factors; with option (b) on, the interior shear factor has no skew correction), computed with
          this girder type's own section, span and slab (its K_g, or I and J) and the interior girder spacing S_int = the largest spacing
-         of the bridge's interior lines (engine/design.js lineS; equal bays: S). The Steel Bridge app compares with the largest interior
+         of the bridge's interior lines (engine/design.js lineS; equal bays: S). PSMIX (engineer 2026-12-05, §4): where the interior line of
+         S_int nearest this girder carries another girder type, the interior factor is that type's own: its inputs (inputs.lldf.int, from
+         engine/design.js mix), its gross section (girderGross) and composite section (compositeProps). The Steel Bridge app compares with the largest interior
          factor of the region in the same way. Not raised: the fatigue factor (as the Steel Bridge app, whose policy step raises g_M and
          g_V only). A bridge with two girders has no interior line: no change. A NEXT beam: the engine gave every beam the interior
          equations, so nothing was raised; a NEXT F per stem (NX-1, engine/lldf-next.js) is compared as any other girder.
@@ -63,7 +65,7 @@
   function of(inp) {
     const q = inp && inp.lldf; if (!q || !inp.loads || !inp.loads.dfAuto || inp.external) return null;
     const skewExt = q.skewV === 'ext', extMin = q.extMin === true; if (!skewExt && !extMin) return null;
-    return { skewExt, extMin, Sint: isNum(+q.Sint) && +q.Sint > 0 ? +q.Sint : null };
+    return { skewExt, extMin, Sint: isNum(+q.Sint) && +q.Sint > 0 ? +q.Sint : null, int: q.int && q.int.inp ? q.int : null };   // PSMIX: the interior line's own inputs (another type)
   }
   /* adjust(df, inp, g, cp, base): the engine's distFactors result df (after the rigid section on the real lines) with the options;
      base(inp, g, cp): the distFactors below this wrapper (the engine's, with types (f) / (g)), for the interior girder's factors */
@@ -75,11 +77,13 @@
     if (noSkewInt && !ext) { info.skewOff = true; info.cV = 1; out.dfv = df.dfvRaw; }
     if (o.extMin && ext && fg) info.extMinOff = true;   // PSMIX (engineer, 2026-12-03): adjacent box beams / deck slabs (types f / g) are not raised to the interior's
     else if (o.extMin && ext && o.Sint && typeof base === 'function') {
-      const ii = Object.assign({}, inp, { S: o.Sint, loads: Object.assign({}, inp.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
-      const RGi = W.PSBRigid, di = RGi && RGi.oneLane ? RGi.oneLane(base(ii, g, cp), ii) : base(ii, g, cp);   // NL1: the interior comparison with one design lane too
+      // PSMIX (engineer 2026-12-05): the interior line of another girder type: its own inputs, section and composite section (engine/design.js mix)
+      const X = o.int, src = X ? X.inp : inp, ii = Object.assign({}, src, { S: o.Sint, loads: Object.assign({}, src.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
+      const gi = X ? W.girderGross(ii) : g, cpi = X ? W.compositeProps(ii, gi) : cp;
+      const RGi = W.PSBRigid, di = RGi && RGi.oneLane ? RGi.oneLane(base(ii, gi, cpi), ii) : base(ii, gi, cpi);   // NL1: the interior comparison with one design lane too
       if (di && isNum(di.dfm) && isNum(di.dfv)) {
         const cVi = noSkewInt ? 1 : di.skV, dfvI = di.dfvRaw * cVi;
-        info.int = { S: di.isNext ? di.Sf : o.Sint, m1: di.m1, m2: di.m2, v1: di.v1, v2: di.v2, gM: di.dfmRaw, gV: di.dfvRaw, skM: di.skM, skV: cVi, skVtab: di.skV, dfm: di.dfmRaw * di.skM, dfv: dfvI, fg: !!di.fg, isNext: !!di.isNext, lv: di.lv ? di.lv.rule : '' };   // lv: LV-3, the lever rule rules (engine/lldf-lever.js)
+        info.int = { S: di.isNext ? di.Sf : o.Sint, m1: di.m1, m2: di.m2, v1: di.v1, v2: di.v2, gM: di.dfmRaw, gV: di.dfvRaw, skM: di.skM, skV: cVi, skVtab: di.skV, dfm: di.dfmRaw * di.skM, dfv: dfvI, fg: !!di.fg, isNext: !!di.isNext, type: X ? X.type : null, gInt: X ? X.g : null, lv: di.lv ? di.lv.rule : '' };   // lv: LV-3, the lever rule rules (engine/lldf-lever.js)
         if (info.int.dfm > df.dfm) { out.dfm = info.int.dfm; info.policyM = true; }
         if (info.int.dfv > df.dfv) { out.dfv = info.int.dfv; info.policyV = true; }
       }
@@ -105,7 +109,7 @@
   function noteHTML(P) {
     const o = ofProject(P);
     return `<b>${TXT.skewV}</b> (AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c, Table 4.6.2.2.3c-1). <b>${TXT.all}</b> (default): the correction c<sub>V</sub> on the shear distribution factor of every girder line. <b>${TXT.ext}</b>: on the exterior girder lines only; an interior I-girder, bulb tee or NEXT beam takes DF<sub>V</sub> = g<sub>V</sub> (no correction). Box beams and deck slabs (adjacent beams, types f / g) keep the correction on every beam with either choice. `
-      + `<b>${TXT.extMin}</b> (owner / engineer policy; default No): Yes: an exterior girder's DF<sub>M</sub> and DF<sub>V</sub> are not taken less than the interior girder's, computed by the interior equations (4.6.2.2.2b, 4.6.2.2.3a) with the exterior girder type's own section and the largest interior girder spacing; the fatigue factor is not raised; adjacent box beams and deck slabs (types f / g) are not raised either: each keeps its own factors, so the exterior beams may be smaller or narrower than the interior ones. `
+      + `<b>${TXT.extMin}</b> (owner / engineer policy; default No): Yes: an exterior girder's DF<sub>M</sub> and DF<sub>V</sub> are not taken less than the interior girder's, computed by the interior equations (4.6.2.2.2b, 4.6.2.2.3a) with the exterior girder type's own section and the largest interior girder spacing (where the interior line of that spacing nearest the exterior girder carries another girder type: that type's own section, slab and materials); the fatigue factor is not raised; adjacent box beams and deck slabs (types f / g) are not raised either: each keeps its own factors, so the exterior beams may be smaller or narrower than the interior ones. `
       + `Both as the Steel Bridge app (its Loads tab, Distribution). They apply to the factors this app computes: not to entered factors, nor to imported live load. Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a> (steps "Distribution factors used").`
       + (o.skewExt || o.extMin ? ` <b>On now:</b> ${[o.skewExt ? `${TXT.skewV}: ${TXT.ext}` : '', o.extMin ? TXT.extMin : ''].filter(Boolean).join('; ')}.` : '');
   }
@@ -128,16 +132,16 @@
         note: 'This exterior beam is an adjacent box beam or deck slab (types f / g): the option does not apply to it, so its factors are its own (the exterior equations of Tables 4.6.2.2.2d-1 and 4.6.2.2.3b-1); adjacent beams may be narrower or smaller on the exterior than inside (engineer decision, 2026-12-03).' });
       else if (!i) add({ id: 'lo.pol', label: `Option "${TXT.extMin}": no interior girder line`, sym: 'DF', value: R.dfm, unit: 'lanes', d: 4, note: 'The bridge has no interior girder line (two girders): the exterior factors are unchanged.' });
       else {
-        const same = Math.abs(i.S - (df.isNext ? df.Sf : +inp.S)) <= 1e-9, tI = A10 + 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1';
+        const same = !i.type && Math.abs(i.S - (df.isNext ? df.Sf : +inp.S)) <= 1e-9, tI = A10 + 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1';
         add({ id: 'lo.Sint', label: 'Interior girder spacing for the comparison (the largest spacing of the interior lines)', sym: 'S_{int}', value: i.S, unit: 'ft', d: 3, ref: A10 + 'Art. 4.6.2.2.1',
-          note: `Option "${TXT.extMin}" (Cross-section tab; owner / engineer policy, as the Steel Bridge app). The interior factors below are the interior equations with this girder type's own section, span and slab and S = S_int${same ? ' (= this line\'s S: g_M1, g_M2, g_V1, g_V2 are the steps above)' : ''}.` });
+          note: `Option "${TXT.extMin}" (Cross-section tab; owner / engineer policy, as the Steel Bridge app). The interior factors below are the interior equations with ${i.type ? `the section, slab and materials of girder type ${i.type} on interior line G${i.gInt} (the interior line of S_int nearest this girder; PSMIX, engineer 2026-12-05: a span of mixed girder types compares with the interior type's own factor)` : 'this girder type\'s own section, span and slab'} and S = S_int${same ? ' (= this line\'s S: g_M1, g_M2, g_V1, g_V2 are the steps above)' : ''}.` });
         if (i.fg) {
           add({ id: 'lo.gMi', label: 'Interior beam, moment factor before skew (the interior equations, types f / g)', sym: 'g_{M,int}', eq: '\\max(g_{M1}, g_{M2})', sub: `\\max(${n(i.m1, 4)}, ${n(i.m2, 4)})`, value: i.gM, unit: '', d: 4, ref: tI }, Math.max(i.m1, i.m2));
           add({ id: 'lo.gVi', label: 'Interior beam, shear factor before skew (the interior equations, types f / g)', sym: 'g_{V,int}', value: i.gV, unit: '', d: 4, ref: tI, note: `The larger of the two shear equations (${n(i.v1, 4)}, ${n(i.v2, 4)}), and of the moment factor where I or J is outside the shear table's range (4.6.2.2.3a).` });
         } else {
           if (!same && !i.lv) {
-            add({ id: 'lo.m1i', label: 'Interior girder at S_int: moment DF, one lane loaded', sym: 'g_{M1,int}', value: i.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: 'The equation of step g_M1 with S = S_int.' });
-            add({ id: 'lo.m2i', label: 'Interior girder at S_int: moment DF, two or more lanes loaded', sym: 'g_{M2,int}', value: i.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: 'The equation of step g_M2 with S = S_int.' });
+            add({ id: 'lo.m1i', label: 'Interior girder at S_int: moment DF, one lane loaded', sym: 'g_{M1,int}', value: i.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: `The equation of step g_M1 with S = S_int${i.type ? ` and the longitudinal stiffness K_g of girder type ${i.type}` : ''}.` });
+            add({ id: 'lo.m2i', label: 'Interior girder at S_int: moment DF, two or more lanes loaded', sym: 'g_{M2,int}', value: i.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: `The equation of step g_M2 with S = S_int${i.type ? ` and the longitudinal stiffness K_g of girder type ${i.type}` : ''}.` });
             add({ id: 'lo.v1i', label: 'Interior girder at S_int: shear DF, one lane loaded', sym: 'g_{V1,int}', eq: '0.36 + \\frac{S_{int}}{25}', sub: `0.36 + \\frac{${n(i.S, 3)}}{25}`, value: i.v1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.36 + i.S / 25);
             add({ id: 'lo.v2i', label: 'Interior girder at S_int: shear DF, two or more lanes loaded', sym: 'g_{V2,int}', eq: '0.2 + \\frac{S_{int}}{12} - \\left(\\frac{S_{int}}{35}\\right)^{2}', sub: `0.2 + \\frac{${n(i.S, 3)}}{12} - \\left(\\frac{${n(i.S, 3)}}{35}\\right)^{2}`, value: i.v2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.2 + i.S / 12 - Math.pow(i.S / 35, 2));
           }

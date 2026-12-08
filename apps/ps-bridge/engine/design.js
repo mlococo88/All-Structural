@@ -128,9 +128,39 @@
   /* cellInputs(P, k, g): the engine inputs of girder type k (engine/bridge.js) on girder line g of its span: the type's inputs (the base
      design with the type's overrides, PSBBridge.effBase) with the bridge values of that line and span, by the same code as the one design
      girder (one()). A type with no override on the design girder's line gives exactly one(P). */
-  function cellInputs(P, k, g) {
+  function cellInputs(P, k, g, noMix) {
     const B = window.PSBBridge, T = B.types(P)[k];
-    return withDemands(P, T, one(Object.assign({}, P, { base: B.effBase(P, k), design: { g, s: T.span }, types: undefined })));
+    const o = withDemands(P, T, one(Object.assign({}, P, { base: B.effBase(P, k), design: { g, s: T.span }, types: undefined })));
+    return noMix ? o : mix(P, k, g, o);
+  }
+  /* mix(P, k, g, o) (PSMIX, engineer 2026-12-05; §4): a span whose girder lines carry girder types other than this line's type k.
+     (1) LL-O "Exterior not less than interior" (engine/lldf-opt.js, o.lldf.extMin on an exterior line): the interior girder for the
+         comparison is the interior line of the largest spacing (S_int), the one nearest to this line where several have it; when that line
+         carries another type, its own engine inputs go with the option (o.lldf.int = { g, type, inp }) and the interior factor is that
+         type's own (its section, slab and materials) instead of this type's section at S_int. Same type: nothing added (as before).
+     (2) The deck distribution steel (engine/deckdist.js, with a deck design on): where a neighbouring line (g ± 1) carries a type of
+         another top flange width, o.deckNbr = { bf (in, the wider of such neighbours' top flanges), g, type }: the clear span of the bay
+         is S − (b_f,own + b_f,nbr) / 2. Same width everywhere: nothing added (as before).
+     The neighbour's inputs are built with noMix (no recursion). */
+  function mix(P, k, g, o) {
+    const B = window.PSBBridge, TT = B.types(P), s = TT[k].span, nb = P.xs.nb, cs = B.cells(P).filter(c => c.s === s);
+    const kAt = j => { const c = cs.find(z => z.g === j); return c ? c.k : k; };
+    if (cs.every(c => c.k === k)) return o;
+    const q = o.lldf;
+    if (q && q.extMin && isNum(q.Sint) && (g === 1 || g === nb) && nb >= 3) {
+      const js = []; for (let j = 2; j <= nb - 1; j++) js.push(j);
+      js.sort((a, b) => Math.abs(a - g) - Math.abs(b - g));
+      const j = js.find(z => Math.abs(+lineS(P, z) - q.Sint) <= 1e-9), kj = j ? kAt(j) : k;
+      if (kj !== k) q.int = { g: j, type: TT[kj].label || TT[kj].id, inp: cellInputs(P, kj, j, true) };
+    }
+    if (o.deck && o.deck.on && typeof window.girderGross === 'function') {
+      const bf = i => { try { const G = window.girderGross(i); return G && +G.btf; } catch (e) { return NaN; } }, own = bf(o);
+      let best = null;
+      [g - 1, g + 1].filter(j => j >= 1 && j <= nb).forEach(j => { const kj = kAt(j); if (kj === k) return;
+        const b = bf(cellInputs(P, kj, j, true)); if (isNum(b) && b > 0 && Math.abs(b - own) > 1e-9 && (!best || b > best.bf)) best = { bf: b, g: j, type: TT[kj].label || TT[kj].id }; });
+      if (best) o.deckNbr = best;
+    }
+    return o;
   }
   /* one(P): the engine inputs of the design girder P.design (PR 2b; unchanged) */
   /* nxTrib(P, g, inp): NX-O2 (engineer 2026-11-26): the deck tributary widths of the two stems of NEXT beam line g (ft): the stems at the
