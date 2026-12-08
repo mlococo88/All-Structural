@@ -353,6 +353,20 @@ const AUD = [
     ['/RETAINED GRADE \\(BEHIND\\)/.test(buildElevationSVG(R)) && /h_p=3\\.00/.test(buildElevationSVG(R)) && rw3Cases(R).find(c => c.key === "EV").items[0].y === R.H_ret', 'grade on the elevation; soil load arrow on the grade (3D)']]],
   ['RWHP an autosave without h_proj opens with h_p = 0', {}, [['document.getElementById("h_proj").value === "0" && R.h_p === 0', 'h_p = 0']], { strip: ['h_proj'] }],
   ['RWEC AASHTO unchanged by the ACI select', { design_basis: 'AASHTO', aci_ecc_limit: 'b6' }, [['R.ecc_lim_aci === null && /e=1\\.43/.test(R.checks.ecc.val)', 'AASHTO e check as before']]],
+  // RWHK (engineer 2026-12-08): AASHTO 10th Art. 5.10.8.2.4a, the S1D hook's ℓd takes λrc = 1.0 (no cover / confinement reduction of
+  // Art. 5.10.8.2.1c); the straight ℓd of S1 and the lap keep λrc. Before: λrc 0.30 → ℓdh 12.17 in (D/C 0.812); #8 @ 12: λrc 0.40 → 24.59 in (D/C 1.639).
+  ['RWHK AASHTO default #5 @ 7: hook λrc 1.0, ℓdh 34.74 > 15.0 in, D/C 2.316 FAIL', { design_basis: 'AASHTO' }, [
+    ['R.sel_stem.bar.num === 5 && R.sel_stem.spacing === 7 && R.ldhA_stem.lam_rc === 1 && Math.abs(R.ldhA_stem.Fh - 3.5547) < 1e-4 && Math.abs(R.ldhA_stem.ldb - 32.2437) < 1e-4 && Math.abs(R.ldhA_stem.ld - 32.2437) < 1e-4', 'F_h 3.555 kip, ℓ_db 32.24, ℓ_d = ℓ_db(1.0) = 32.24 in'],
+    ['Math.abs(R.ldh_stem - 34.7437) < 1e-4 && R.ldh_avail === 15 && !R.hook_ok && !R.checks.stemHook.ok && Math.abs(R.ldh_stem / R.ldh_avail - 2.3162) < 1e-4', 'ℓ_dh = 32.24 + 2.1875 + 0.3125 = 34.74 in > 15.0 in, FAIL, D/C 2.316'],
+    ['Math.abs(R.ldA_stem.lam_rc - 0.3) < 1e-12 && Math.abs(R.ld_stem - 14.7839) < 1e-4 && Math.abs(R.lst_stem - 19.2191) < 1e-4', 'straight ℓ_d (λ_rc 0.30) 14.78 in and lap ℓ_st 19.22 in unchanged'],
+    ['/Stem hook basis/.test(T.stem) && /λrc = 1\\.0: no cover \\/ confinement reduction/.test(T.stem)', 'Stem Step 5: the hook basis note and λrc = 1.0 in the title'],
+    ['/λ_?rc = 1\\.0 in the hook/.test(P) && /no cover \\/ confinement reduction for the hook/.test(P)', 'Report Step 5: the λ_rc = 1.0 step and its note']]],
+  ['RWHK AASHTO #8 @ 12: hook λrc 1.0 (straight 0.40), ℓdh 55.48 > 15.0 in, D/C 3.699', { design_basis: 'AASHTO', ovr_bar_s1: 8, ovr_spc_s1: 12 }, [
+    ['R.sel_stem.bar.num === 8 && R.sel_stem.spacing === 12 && Math.abs(R.ldA_stem.cb - 2.5) < 1e-12 && Math.abs(R.ldA_stem.lam_rc - 0.4) < 1e-12 && Math.abs(R.ld_stem - 31.5391) < 1e-4', 'straight: c_b 2.5, λ_rc 0.40, ℓ_d 31.54 in (unchanged)'],
+    ['R.ldhA_stem.lam_rc === 1 && Math.abs(R.ldhA_stem.R - 3.5) < 1e-12 && Math.abs(R.ldhA_stem.Fh - 9.1) < 1e-9 && Math.abs(R.ldhA_stem.ldb - 51.4790) < 1e-4 && Math.abs(R.ldh_stem - 55.4790) < 1e-4', 'hook: R 3.5, F_h 9.10, ℓ_db = ℓ_d 51.48, ℓ_dh 55.48 in'],
+    ['!R.checks.stemHook.ok && Math.abs(R.ldh_stem / R.ldh_avail - 3.6986) < 1e-4', 'FAIL, D/C 3.699']]],
+  ['RWHK ACI #8 @ 12: hook unchanged (Eq. 25.4.3.1 has no λrc), ℓdh 23.92 in', { ovr_bar_s1: 8, ovr_spc_s1: 12 }, [
+    ['R.ldhA_stem === null && Math.abs(R.ldh_stem - 23.9183) < 1e-4 && !/Stem hook basis/.test(T.stem)', 'ACI ℓ_dh 23.92 in, no AASHTO note']]],
 ];
 for (const [name, set, tests, opt] of AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD))) {
   let ls = null;
