@@ -4,12 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `BasePlate
 
 ## Open
 
-| Priority | Item | Tool | What to confirm | Where |
-|---|---|---|---|---|
-| 7 | Circular pier as an equivalent square — chord through the anchor row (BCSQ, 2026-11-18) | Base Plate & Anchor Designer | Interpretation of the sketch: s_d = 2√(R² − o_d²) for each edge, square concentric with the pier; shear toward an edge on that edge's square, tension / pryout / side-face blowout on the smallest; rectangular §17.6.2.1.2 for the squares (circHefReduce for the exact circle only); bearing, §17.9 and the pier cage on the true circle. **Finding:** the chord square can be larger than the pier (Ø36, anchors ±6: s² = 1152 > πR² = 1018 in²) and then gives a higher φN_cbg than the exact circle (50.29 vs 30.04 kip). Default stays "Exact circle". | fixlog/BasePlateAnchorDesigner.md BCSQ |
-
-- BCSQ — Proposed (overnight run 2026-12-08, awaiting engineer): keep "Exact circle" as the default and, for the chord method, cap each equivalent square at the area of the pier (side s_d ≤ √π·R = 0.886 D, the equal-area square) so the projected areas A_Nc / A_Vc never count concrete that is not there (ACI 318-19 §17.6.2.1 and §17.7.2.1: the projected area is limited by the member's edges); with the cap the worked case (Ø36, anchors ±6) gives s = 31.90 in instead of 33.94 in and no longer exceeds the exact circle's φN_cbg by 67 %. Accept BCSQ-1 … BCSQ-4 otherwise as built.
-
 ## Known limits (no action planned)
 
 - Base Plate & Anchor built-in PROFIS check tab: msa3a (φN_cbg −42%, φV_cbg +127%) and struct2v1 (φN_cbg +17%, φV_cbg +52%) differ from their PROFIS 3.1.34 targets on main; to be reviewed. The struct2 cases also predate the 3.1.36 open stand-off behaviour (BP-C1).

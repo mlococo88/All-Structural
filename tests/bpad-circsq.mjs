@@ -12,6 +12,8 @@
 //    square, the tension checks on the smallest.
 // 4. the Input & Schematics card (figure + comparison) renders, leaves S and CC as they were, its worked lines typeset,
 //    and the Report contains the card; an anchor outside the square is blocked.
+// 5. BCSQ-CAP (engineer decision 2026-12-08): the chord square side is limited to √π·R = 0.886D; the logged check
+//    case pinned with literal values (s 33.94 → 31.90 in, φN_cbg 50.29 → 46.65 kip; exact circle 30.04 kip unchanged).
 // One browser at a time. Exit code 0 when every check passes.
 import fs from 'fs';
 import os from 'os';
@@ -81,6 +83,8 @@ async function checks(src) {
         out.hand[m] = { hef: tb.hef, ca: tb.ca, ANc: tb.ANc, ANco: tb.ANco, psi: tb.psi_ed, Nb: tb.Nb, Ncbg: tb.Ncbg, phi: tb.phiNcbg, alt: tb.alt ? tb.alt.phiNcbg : null,
           Tg: c.Tu_group, cases: vc.cases ? vc.cases.map(k => [k.id, k.ca1, k.sb.AVc, k.sb.phiVcbg]) : [], sbk: { ca1: cap.sbk.ca1, AVc: cap.sbk.AVc, phi: cap.sbk.phiVcbg, edge: cap.sbk.govEdge },
           errs: VALIDATION.errs.map(e => e.msg) };
+        { const E = bpEqSquares(); out.hand[m].sq = E.dirs.map(d => [d.name, d.sc, d.s, d.capped]); out.hand[m].sCap = E.sCap;
+          out.hand[m].stepLines = (bpSqSteps('T')[0] || { lines: [] }).lines.join(' '); }
         texCheck('hand ' + m, tb.steps); texCheck('hand ' + m, cap.sbk.steps);
       }
       /* 3. per-direction chord squares: plate offset x = +3 → rows at x = +9 / −3 and y = ±6 */
@@ -148,7 +152,8 @@ function squareHand(s) {   /* 4 anchors at (±6, ±6) on a concentric square s �
   const Ncbg = Math.min(ANc / ANco, 4) * psi * Nb;
   return { s, ca, hef, ANc, ANco, psi, Nb, Ncbg, phi: 0.7 * Ncbg };
 }
-const R = 18, sChord = 2 * Math.sqrt(R * R - 36), sIns = 36 / Math.SQRT2;
+/* BCSQ-CAP (engineer decision 2026-12-08): each chord square side is limited to √π·R (the equal-area square) */
+const R = 18, sCap = Math.sqrt(Math.PI) * R, sChordRaw = 2 * Math.sqrt(R * R - 36), sChord = Math.min(sChordRaw, sCap), sIns = 36 / Math.SQRT2;
 const H = { chord: squareHand(sChord), inscribed: squareHand(sIns) };
 { /* exact circle, BC-8 "lesser": the full h_ef = 12 governs here (worked both ways) */
   const ca = R - 6 * Math.SQRT2, ANc = Math.PI * R * R;   // union of the 1.5h_ef squares covers the whole disc for both h_ef
@@ -183,7 +188,7 @@ for (const m of ['exact', 'chord', 'inscribed']) {
   if (g.errs.length) { fail = true; console.log(`  FAIL ${m}: validation errors ${g.errs.join(' | ')}`); }
 }
 console.log('3. chord squares per direction, plate offset x = +3 (rows at x = +9, −3; y = ±6)');
-{ const d = r.dir, sOf = o => 2 * Math.sqrt(R * R - o * o), want = { '+x': sOf(9), '-x': sOf(-3), '+y': sOf(6), '-y': sOf(-6) };
+{ const d = r.dir, sOf = o => Math.min(2 * Math.sqrt(R * R - o * o), sCap), want = { '+x': sOf(9), '-x': sOf(-3), '+y': sOf(6), '-y': sOf(-6) };
   d.s.forEach(([n, o, s]) => chk(`s_${n} (o = ${o})`, s, want[n], 1e-9));
   chk('s for tension = smallest (+x)', d.sMin, sOf(9), 1e-9);
   chk('tension square: c_a,+x = s/2 − 9', d.g.xp, sOf(9) / 2 - 9, 1e-9); chk('tension square: c_a,−x = s/2 − 3', d.g.xn, sOf(9) / 2 - 3, 1e-9);
@@ -204,5 +209,25 @@ console.log('4. card, comparison, report, validation');
   t('anchors outside the inscribed / chord square: blocked', r.blocked.length === 2, r.blocked.join(' | '));
   t('same layout, exact circle: not blocked', r.notBlockedExact);
   t('worked lines typeset (KaTeX)', r.tex.length === 0, r.tex.slice(0, 5).join(' || ')); }
+/* 5. BCSQ-CAP (engineer decision 2026-12-08; ACI 318-19 §17.6.2.1 / §17.7.2.1): the chord square side is limited to
+   √π·R = 0.886D (equal area to the circle). Pinned check case (fixlog BCSQ-CAP): Ø36 pier, 4 anchors at (±6, ±6), h_ef 12,
+   f'c 4 ksi cracked, uplift 40 kip. Before the limit: s = 2√(18² − 6²) = 33.941 in, A_Nc = 1152.0 in², φN_cbg = 50.29 kip.
+   After: s = √π·18 = 31.904 in, c_a = 9.952, h'_ef = 6.635, A_Nc = 1017.88 in² (= πR²), A_Nco = 396.18 in², ψ_ed,N = 1,
+   N_b = 25.940 kip, N_cbg = 66.647 kip, φN_cbg = 46.65 kip. Exact circle unchanged: φN_cbg = 30.04 kip. */
+console.log('5. BCSQ-CAP pinned check case: chord square limited to √π·R');
+{ const g = r.hand.chord, e = r.hand.exact, ins = r.hand.inscribed;
+  const t = (name, ok, extra) => { if (!ok) fail = true; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' ' + extra : ''}`); };
+  chk('√π·R (in)', g.sCap, 31.904169, 1e-5);
+  chk('chord before the limit 2√(18² − 6²) (in)', g.sq[0][1], 33.941125, 1e-5);
+  t('all four chord squares limited to √π·R', g.sq.every(q => q[3] === true && Math.abs(q[2] - g.sCap) < 1e-12));
+  chk('s = 2(c_a + 6) (in)', 2 * (g.ca + 6), 31.904169, 1e-5);
+  chk('c_a,min (in)', g.ca, 9.952085, 1e-5); chk("h'_ef (in)", g.hef, 6.634723, 1e-5);
+  chk('A_Nc (in²) = πR²', g.ANc, 1017.876020, 1e-4); chk('A_Nco (in²)', g.ANco, 396.175956, 1e-4);
+  chk('ψ_ed,N', g.psi, 1, 1e-9); chk('N_b (kip)', g.Nb, 25.940327, 1e-5);
+  chk('N_cbg (kip)', g.Ncbg, 66.647246, 1e-4); chk('φN_cbg (kip) (before 50.29)', g.phi, 46.653072, 1e-4);
+  chk('exact circle φN_cbg unchanged (kip)', e.phi, 30.04, 0.005);
+  chk('inscribed square s = D/√2, not limited (0.707D < 0.886D) (in)', 2 * (ins.ca + 6), 25.455844, 1e-5);
+  chk('inscribed φN_cbg unchanged (kip)', ins.phi, 36.12, 0.005);
+  t('worked step shows min(chord, √π·R)', /\\min\\left\(2\\sqrt\{18\.000\^2-\(6\.000\)\^2\},\\ 31\.904\\right\)=\\min\(33\.941,\\ 31\.904\)=31\.904/.test(g.stepLines), g.stepLines.slice(0, 300)); }
 console.log(fail ? 'FAIL' : 'PASS');
 process.exit(fail ? 1 : 0);

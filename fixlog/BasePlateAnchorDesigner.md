@@ -5796,3 +5796,50 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Check case (default project):** Save PDF → `Untitled-report.pdf`, 56 pages, 79 equations (75 set by MathJax, 4 multi-line steps as text), outline 14 sections / 86 subsections, PageMode UseOutlines.
 - **How verified:** `node tests/smoke/bpad-report-pdf.mjs` (new: the button, the download, the outline = the § sections in order with every subsection, each bookmark's page holds its title, only the known warnings, no console errors).
 - **Saved data (§5):** none (no key; report-pdf.js writes none). **Other copies:** none.
+
+## 2026-12-08 — BCSQ-CAP: circular pier, "Equivalent square — chord through the anchor row": each square side limited to √π·R = 0.886D (equal area to the pier) (engineer decision 2026-12-08; closes pending item BCSQ)   [§4: calculation change, chord method only; more conservative where it applies]
+
+### BCSQ-CAP. `bpEqSquares()`: s_d = min(2√(R² − o_d²), √π·R)
+- **Engineer decision (2026-12-08):** for a circular pier modelled by the chord (equivalent-square) method, limit each equivalent square side to √π·R = 0.886D (the square of equal area to the circle). "Exact circle" stays the default and is unchanged. This closes pending item BCSQ (the finding that the chord square could be larger than the pier, Ø36 / anchors ±6: s² = 1152 > πR² = 1017.9 in²); Decisions BCSQ-1 … BCSQ-4 otherwise stay as built (overnight proposal 2026-12-08: "accept BCSQ-1 … BCSQ-4 otherwise as built").
+- **Governing provision:** ACI 318-19 §17.6.2.1 (A_Nc, the projected concrete failure area, limited by the edges of the member; Fig. R17.6.2.1(b)) and §17.7.2.1 (A_Vc, likewise; Fig. R17.7.2.1(b)). The limit applies those provisions to the equivalent square: the square that stands for the pier may not be larger in area than the pier. No equation, factor or unit of Ch. 17 changed; only the side of the chord square fed to the existing rectangular-pedestal code.
+- **Before / after expression:**
+  - before: s_d = 2·√(R² − o_d²)
+  - after: s_d = min(2·√(R² − o_d²), √π·R), √π·R = 1.7725·R = 0.8862·D (s_d² ≤ πR²). The limit acts when the outermost anchor row toward edge d lies within |o_d| < R·√(1 − π/4) = 0.4633R of the pier centre. c_a,d = s_d/2 ∓ o_d as before, now from the limited s_d (so where the limit acts the chord ends no longer lie on the square's sides).
+- **Where (all in `BasePlateAnchorDesigner.html`):**
+  1. `bpEqSquares()`, anchor `const chord=o=>{ const r=R*R-o*o; return r>0? 2*Math.sqrt(r) : 0; };`.
+     Before:
+     ```js
+       const xs=q.map(p=>p.x), ys=q.map(p=>p.y);
+       const dirs=[["+x","x",Math.max(...xs)],["-x","x",Math.min(...xs)],["+y","y",Math.max(...ys)],["-y","y",Math.min(...ys)]]
+         .map(([name,ax,o])=>{ const s=chord(o), sg=name[0]==="+"? 1 : -1;
+           return {name,ax,o,s,ca:s/2-sg*o}; });   /* ca: the row's distance to that edge of its own square */
+     ...
+       return {R,D,q,dirs,by,sMin:gov.s,govDir:gov.name,sIns,inside};
+     ```
+     After:
+     ```js
+       const sCap=Math.sqrt(Math.PI)*R;   /* BCSQ-CAP (engineer decision 2026-12-08): the equal-area square, √π·R = 0.886D */
+       const xs=q.map(p=>p.x), ys=q.map(p=>p.y);
+       const dirs=[["+x","x",Math.max(...xs)],["-x","x",Math.min(...xs)],["+y","y",Math.max(...ys)],["-y","y",Math.min(...ys)]]
+         .map(([name,ax,o])=>{ const sc=chord(o), s=Math.min(sc,sCap), sg=name[0]==="+"? 1 : -1;
+           return {name,ax,o,sc,s,capped:sc>sCap,ca:s/2-sg*o}; });   /* sc: the chord; s: the square side (≤ √π·R); ca: the row's distance to that edge of its own square */
+     ...
+       return {R,D,q,dirs,by,sMin:gov.s,govDir:gov.name,sIns,sCap,inside};
+     ```
+     Every chord-method check takes its square from here (`bpSqSide` → `bpPedDims` → `anchorGeom`, `breakoutExtents`, `shearCases`, `shearBreakout`; the BCSQ-4 validation; the comparison), so the limit reaches tension breakout, pryout, side-face blowout and shear breakout alike.
+  2. `bpSqSteps()` (the worked step at the top of the Concrete Embedment breakout cards, also in the Report), anchor `const chordLine=o=>`: before `s_{d}=2\sqrt{R^2-o_{d}^2}=2\sqrt{18.000^2-(6.000)^2}=33.941 in`; after a line `\sqrt{\pi}\,R=\sqrt{\pi}\times18.000=31.904 in=0.886D (equal-area square: s^2=\pi R^2=1017.9 in^2)` and per edge `s_{d}=\min(2\sqrt{R^2-o_{d}^2},\ \sqrt{\pi}\,R)=\min(2\sqrt{18.000^2-(6.000)^2},\ 31.904)=\min(33.941,\ 31.904)=31.904 in (limited to \sqrt{\pi}\,R)` (symbolic → values → result); a new "where" row `s_max = √π·R` stating the limit and its basis.
+  3. `bpCircModelCard()` (Input & Schematics, card "Circular Pier — Modelling Method", printed in the Report): the derivation gains `s_max = √π·R = …` and per edge `s_d = min(2√(R² − o²), s_max) = min(…, …) = …`; a "where" row `s_max`; the warning box "The chord square for the tension checks (s² = …) is LARGER than the pier cross-section …" (anchor `if(E.sMin*E.sMin>Math.PI*R*R)`) is replaced by a note "Limit on the chord square: …" that names the edges where the chord exceeds the limit (the warning can no longer occur).
+  4. `bpCircModelFigure()`: the red chord is drawn at its true length (`d.sc`, to the circle); the green square at the limited side; legend "green: chord square (side ≤ √π·R = …)".
+  5. Notes (CLAUDE.md §6): Pedestal input, the help of the select "Circular pier modelled as" ("…, s = 2√(R² − o²), limited to the equal-area square √π·R = 0.886D; …"); the note under it for the chord method (the limit, its reason and ACI 318-19 §17.6.2.1, §17.7.2.1); the edge-distance readout ("(each ≤ √π·R = …″)"); the BCSQ helpers' header comment and the `defaultState()` comment.
+- **Check case (the logged BCSQ case; tests/bpad-circsq.mjs §2 and §5):** Ø36 in pier (R = 18), 4 × 1 in F1554 Gr 55 heavy-hex headed anchors at (±6, ±6), h_ef = 12 in, f′c = 4 ksi cracked (λ_a = 1), H = 60 in, no supplementary reinforcement, uplift 40 kip (e′_N = 0), V_x = 10 kip, chord method.
+  - √π·R = 1.77245 × 18 = **31.904 in**; chord 2√(18² − 6²) = 2√288 = 33.941 in > 31.904 → limited on all four edges.
+  - **Before:** s = 33.941 in; c_a = 33.941/2 − 6 = 10.971 in; four edges within 1.5h_ef = 18 → §17.6.2.1.2: h′_ef = max(10.971/1.5, 12/3) = 7.314 in; A_Nc = (12 + 2·10.971)² = 1152.0 in²; A_Nco = 9·7.314² = 481.41 in²; ψ_ed,N = 1.000; N_b = 24·√4000·7.314^1.5 = 30.023 kip; N_cbg = (1152.0/481.41)·1.0·30.023 = 71.843 kip; **φN_cbg = 0.70·71.843 = 50.29 kip**. Shear toward +x (governing Case 2, rear row): c_a1 = 22.971 in, A_Vc = 1169.47 in², **φV_cbg = 17.19 kip**.
+  - **After:** s = 31.904 in; c_a = 31.904/2 − 6 = 9.952 in; h′_ef = max(9.952/1.5, 4) = 6.635 in; A_Nc = (12 + 2·9.952)² = 31.904² = 1017.88 in² (= πR²); A_Nco = 9·6.635² = 396.18 in²; ψ_ed,N = 1.000 (c_a = 1.5h′_ef); N_b = 24·√4000·6.635^1.5 = 25.940 kip; N_cbg = (1017.88/396.18)·1.0·25.940 = 66.647 kip; **φN_cbg = 0.70·66.647 = 46.65 kip** (−7.2 %). Shear toward +x (Case 2): c_a1 = 9.952 + 12 = 21.952 in, A_Vc = 31.904 × 1.5·21.952 = 1050.54 in², **φV_cbg = 15.70 kip** (−8.7 %).
+  - Exact circle (default), same case: φN_cbg = 30.04 kip before and after (unchanged). Inscribed square (0.707D = 25.456 in < 31.904): unchanged, φN_cbg = 36.12 kip.
+  - **Finding for the engineer (not changed):** with the limit, A_Nc of the chord square equals the circle's (1017.88 in²), but the chord square still gives a higher φN_cbg than the exact circle (46.65 vs 30.04 kip, +55 %), because on the square the rectangular §17.6.2.1.2 rule reduces h_ef (h′_ef = 6.635 in, A_Nco 396 in²) while the exact circle under BC-8 "lesser" keeps the full h_ef = 12 in here (A_Nco 1296 in²). That is BCSQ-2 as built.
+  - Per-direction case (plate offset x = +3; tests/bpad-circsq.mjs §3): s_+x = 2√(324 − 81) = 31.177 in (below the limit, unchanged, governs tension); s_−x = 35.496 → 31.904 in, s_±y = 33.941 → 31.904 in; shear toward −x: c_a1 = 31.904/2 − 3 = 12.952 in (before 35.496/2 − 3 = 14.748 in).
+- **Unchanged: exact circle and non-circular piers, and how checked.** `bpEqSquares()` acts on the checks only through `bpSqSide()`, which returns null unless `bpCircModel()` is "chord" or "inscribed"; `bpCircModel()` is "exact" for every rectangular pedestal (`!bpCircPier()`) and for every round pier that has not picked a square (the default; every save without `conc.circModel`). The inscribed square takes `E.sIns`, not the chords. Checked: tests/bpad-circsq.mjs §1 (6 round-pier saves without the field: computeAll, comboCapacities, allChecks and validation identical, origin/main vs this branch; a save without the field = "exact") and §2/§5 (exact circle 30.04 kip, inscribed 36.12 kip, as before); `node tests/smoke/list-input.mjs --part bpad` (default and custom rectangular projects: results, page text and saved data identical); tests/bpad-circle.mjs (exact-circle cases), tests/bpad-profis.mjs, tests/anchor-parity.mjs PASS.
+- **Saved data (§5):** none changed (no key, no field, no format).
+- **How verified:** `node tests/bpad-circsq.mjs` PASS (§2 and §3 hand values with the limit; new §5 pins the case above with literal values, including the worked-step line `min(33.941, 31.904) = 31.904`; the same test with `--b origin/main` fails §2 and §5, as it should). `node tests/check-syntax.mjs`, the smokes bpad-circle, bpad-profis, anchor-parity, bpad-drawings, bpad-report-pdf, lightpole-anchor-handoff, list-input --part bpad and the engine tests from tests/engine/affected.mjs pass.
+- **Other copies:** none (shared/anchor-geom.js not involved).
+- **Open items:** none for BCSQ (removed from pending/BasePlateAnchorDesigner.md). The existing BCSQ-1 notes still read "decision pending engineer review" (text left as built).
