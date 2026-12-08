@@ -5,8 +5,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 ## Open (2026-12-03)
 
 - None beyond the known limit below.
-- **HYB-1 [CALC] Web yield strength of a hybrid girder whose web is stronger than a flange (2026-12-08).** The engineer recalled that Art. 6.10.1.3 limits the web F_y used in calculations to 120 % of the lower-strength flange's F_y where the web is the stronger. No copy of that text is in the repo and the app applies no such limit: F_yw is used as entered in shear (6.10.9), the web bend-buckling limit (F_yw/0.7), F_yr, the plastic moment (P_w) and ρ of R_h. Example: an HPS70W web with 50W flanges would use 1.2(50) = 60 ksi in place of 70. Applying it would change results (§4). Also to decide: should the new Art. 6.10.1.3 minimum web yield requirement (report section "Hybrid girder", HYB) enter the verdict, the Summary and the Executive summary (today it is shown only in that section and on the card)? See `fixlog/steel-bridge.md` 2026-12-08 HYB.
-  - Proposed (overnight run 2026-12-08, awaiting engineer): (a) apply the limit as a cap on the value used, F_yw,calc = min(F_yw, 1.20 F_y of the lower-strength flange), in every place listed above (shear 6.10.9, bend-buckling, F_yr, P_w of M_p, ρ of R_h), with a warning naming the cap and the entered grade; the provision to cite is AASHTO LRFD Art. 6.10.1.3 (hybrid sections), but its exact wording and edition (9th / 10th Ed.) must first be confirmed from the engineer's copy, since no copy is in the repo and the overnight run could not open one. Reason: the web's extra strength cannot be developed with the flanges yielding first, so using the full F_yw overstates shear and web resistance; the cap only ever lowers resistance. (b) Yes, put the Art. 6.10.1.3 minimum-web requirement (F_yw ≥ max(0.70 F_yf,higher, 36 ksi)) into the verdict, the Summary and the Executive summary as an N.G. when failed: it is a "shall" material requirement of the same article, and today a failing section can show an overall OK.
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 
@@ -14,6 +12,8 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 
 **Calculation questions (Q)**
 - Known limit (engineer 2026-12-03: build when a project needs it): noncomposite girder in reverse curvature, LTB of both flanges (6.10.8.2.3 / A6.3.3) not built (C-26 / O13).
+
+**Decided 2026-12-08 (engineer):** HYB-1, hybrid girders: (a) the web yield strength used in every calculation is min(F_yw, 1.20 F_y of the lower-strength flange), with a warning where the cap applies (AASHTO LRFD 10th Ed. Art. 6.10.1.3); (b) the Art. 6.10.1.3 minimum web yield strength now enters the verdict, the Summary and the Executive summary (N.G. when it fails). Built: fixlog/steel-bridge.md 2026-12-08 HYB-1. The minimum-web requirement and the App. A6 condition F_yw ≤ 70 ksi use the web grade as specified (stated in the tool).
 
 **Decided 2026-12-05 (engineer):** LLDF spacing stays per girder (interior: average of the two adjacent bays; exterior: the adjacent bay), as built; lldf.html is to change back to this (note in pending/lldf.md).
 

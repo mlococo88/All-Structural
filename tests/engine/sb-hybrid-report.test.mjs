@@ -2,7 +2,9 @@
 // The section (key hyb, after Section properties) is written only for a project with a hybrid section: a plate segment whose web F_y differs
 // from a flange's (report/builders.js hybOf). It quotes the section cards' R_h steps (engine/sections.js hybrid, the same step objects), lists
 // every step of the flexure, constructibility, splice and rating work whose expression has R_h, and adds one NEW requirement check,
-// AASHTO LRFD 10th Ed. Art. 6.10.1.3 (engine/sections.js webMin: F_yw ≥ max(0.70F_yf,max, 36 ksi); pass / fail, no ratio, read by nothing else).
+// AASHTO LRFD 10th Ed. Art. 6.10.1.3 (engine/sections.js webMin: F_yw ≥ max(0.70F_yf,max, 36 ksi); pass / fail, no ratio). HYB-1 (engineer
+// decision 2026-12-08): that requirement now enters the verdict (Executive summary, Summary of governing ratios, Summary tab), linked to its
+// step in this section; the web F_y used is capped at 1.20 F_yf,min (worked here as hyb/fyw.Fywu; tests/engine/sb-hyb-cap.test.mjs).
 //   CHECK CASE (the built-in bridge, top flange 50W, bottom flange HPS70W, web 50W): segment 1 (16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8
 //   bottom), positive flexure, short-term composite: D_n = 53.975 in (bottom), β = 2(53.975)(0.5625)/18.00 = 3.3734, the bottom flange
 //   yields first: f_n = 70 ksi, ρ = 50/70 = 0.71429, R_h = (12 + 3.3734(3(0.71429) − 0.71429³))/(12 + 2(3.3734)) = 17.9993/18.7469 = 0.96013
@@ -53,7 +55,10 @@ test('HYB: grades table, the Art. 6.10.1.3 requirement (new check) and the F_yw 
   const w = SEC.webMin({ Fyt: 50, Fyb: 70, Fyw: 50 }); assert.equal(w.need, 49); assert.equal(w.ok, true);
   const n = SEC.webMin({ Fyt: 70, Fyb: 70, Fyw: 36 }); assert.equal(n.need, 49); assert.equal(n.ok, false); assert.equal(n.steps[0].value, 'NG');
   assert.equal(SEC.webMin({ Fyt: 50, Fyb: 50, Fyw: 36 }).need, 36, '0.70(50) = 35 < 36: 36 governs');
-  assert.ok(subOf(Md, 'lim').items.some(i => i && i.type === 'note' && /as entered, in every check/.test(i.text) && /no limit on the web yield strength/.test(i.text)));
+  // HYB-1 (2026-12-08): the note on the web F_y used (min(F_yw,spec, 1.20F_yf,min); 50W web, flanges 50W / HPS70W: 50 ksi, not limited) and the verdict
+  assert.ok(subOf(Md, 'lim').items.some(i => i && i.type === 'note' && /min\(\$F_\{yw,spec\}\$, 1\.20\$F_\{yf,min\}\$\) = 50\.00 ksi \(the web is not stronger than a flange: not limited\)/.test(i.text)));
+  assert.ok(subOf(Md, 'lim').items.some(i => i && i.type === 'note' && /It enters the verdict/.test(i.text)));
+  assert.ok(!subOf(Md, 'lim').items.some(i => i && i.type === 'note' && /WARNING: web yield strength limited/.test(i.text)), 'no cap warning: the web is not the stronger');
 });
 
 test('HYB: R_h quoted from the section cards (the same step objects and values) and the summary table, hand check', () => {
@@ -88,21 +93,32 @@ test('HYB: where R_h enters (every module step with R_h, linked) and where it do
   assert.deepEqual(J(doc.unresolved), []);
 });
 
-test('HYB: owner rules (CTDOT hybrid warning, RIDOT HPS warning) and the failing 6.10.1.3 requirement; nothing else reads them', () => {
+test('HYB: owner rules (CTDOT hybrid warning, RIDOT HPS warning) and the failing 6.10.1.3 requirement, now in the verdict (HYB-1)', () => {
   const C = build(prj('HPS70W', 'HPS70W', '36', 'CTDOT')), own = subOf(C.Md, 'own').items;
   assert.ok(own.some(i => i.warn && /^WARNING .*CTDOT BRSDM V2 6\.10\.1\.3: Hybrid I-girders should be avoided/.test(i.text)));
   assert.equal(subOf(C.Md, 'lim').items.find(i => i && i.type === 'steps').steps[0].value, 'NG');
-  assert.ok(subOf(C.Md, 'lim').items.some(i => i && i.warn && /below the Art\. 6\.10\.1\.3 minimum of 49\.00 ksi/.test(i.text)));
-  assert.ok(!C.Md.gov.some(q => /6\.10\.1\.3|Hybrid/.test(`${q.grp} ${q.check}`)), 'not in the Summary or the Executive summary');
+  assert.ok(subOf(C.Md, 'lim').items.some(i => i && i.warn && /below the Art\. 6\.10\.1\.3 minimum of 49\.00 ksi/.test(i.text) && /This fails the verdict/.test(i.text)));
+  assert.ok(!C.Md.gov.some(q => /6\.10\.1\.3|Hybrid/.test(`${q.grp} ${q.check}`)), 'not a governing ratio row (no ratio)');
+  // HYB-1 (engineer decision 2026-12-08): the N.G. is a FAIL row of the Executive summary and of the Summary of governing ratios, linked to its step
+  const exT = C.Md.sections.find(s => s.id === 'exec').subs[0].items.find(i => i && i.type === 'table'), exR = exT.rows.find(r => /Art\. 6\.10\.1\.3/.test(r.cells[0]));
+  assert.ok(exR, 'Executive summary row'); assert.equal(exR.cells[5], 'FAIL'); assert.equal(exR.cells[4].t, 'N.G.'); assert.equal(exR.cells[4].key, 'hyb/hyb.Fyw'); assert.equal(exR.cls, 'gov');
+  const smT = C.Md.sections.find(s => s.id === 'sum').subs[0].items.find(i => i && i.type === 'table'), smR = smT.rows.find(r => r.cells[0] === 'Hybrid girder');
+  assert.ok(smR, 'Summary of governing ratios row'); assert.equal(smR.cells[4], 'NG'); assert.equal(smR.cells[3].t, 'N.G.');
+  assert.deepEqual(J(C.doc.unresolved), []);
   const R = build(prj('50W', '50W', 'HPS70W', 'RIDOT')); assert.ok(subOf(R.Md, 'own').items.some(i => i.warn && /RIDOT BDM 6\.2\.1: High performance steel .*HPS70W \(web\)/.test(i.text)));
-  assert.ok(subOf(R.Md, 'lim').items.some(i => i && i.warn && /This project: web 70 ksi, top flange 50 ksi, bottom flange 50 ksi/.test(i.text)));
+  // HYB-1: HPS70W web with 50W flanges: the cap applies (F_yw used 60 ksi), a WARNING and the worked step hyb/fyw.Fywu
+  assert.ok(subOf(R.Md, 'lim').items.some(i => i && !i.warn && i.type === 'note' && /This project: web 70 ksi, top flange 50 ksi, bottom flange 50 ksi/.test(i.text) && /= 60\.00 ksi \(limited\)/.test(i.text)));
+  assert.ok(subOf(R.Md, 'lim').items.some(i => i && i.warn && /WARNING: web yield strength limited/.test(i.text) && /\[\[hyb\/fyw\.Fywu\]\]/.test(i.text)));
+  const st = subOf(R.Md, 'lim').items.find(i => i && i.type === 'steps').steps; assert.deepEqual(J(st.map(s => s.id)), ['hyb.Fyw', 'fyw.Fywu']); assert.equal(st[1].value, 60);
   assert.ok(subOf(hy().Md, 'own').items.some(i => !i.warn && /No owner rule on hybrid girders/.test(i.text)));
 });
 
 test('HYB: every other section unchanged (the section left out), the Summary\'s cells model, the default project', () => {
   const { B } = hy(), Md = RB.model(B, { detail: 'gov' }), off = RB.model(B, { detail: 'gov', include: { hyb: false } });   // fresh models (SharedReport.build marks the items of the one it builds)
   assert.ok(!off.sections.some(s => s.id === 'hyb'), 'left out when unticked');
-  assert.equal(figN(Md.sections.filter(s => s.id !== 'hyb')), figN(off.sections), 'every other section the same (figure numbers aside)');
+  // HYB-1: with the section left out, the Art. 6.10.1.3 rows of the Executive summary and the Summary keep their value without a link
+  const noLk = s => s.replace(/"key":"hyb\/hyb\.Fyw"/g, '"key":null');
+  assert.equal(noLk(figN(Md.sections.filter(s => s.id !== 'hyb'))), figN(off.sections), 'every other section the same (figure numbers aside)');
   assert.equal(JSON.stringify(Md.gov), JSON.stringify(off.gov));
   assert.ok(!RB.model(B, { detail: 'gov', cells: true }).sections.some(s => s.id === 'hyb'), 'not in the Summary\'s cells model');
   const D = build(prj()); assert.ok(!sec(D.Md)); assert.deepEqual(J(D.Md.sections.map(s => s.id)), J(RB.SECTIONS.map(s => s[0])));

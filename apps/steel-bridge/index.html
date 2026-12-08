@@ -426,6 +426,15 @@
      rule (RIDOT). Automatic: on with a weathering grade; Yes / No: as chosen. Absent in a project saved before: No (results unchanged). */
   /* hpsNote(): HPSW (2026-12-03, engineer decision): the owner's HPS steel rule (RIDOT BDM 6.2.1, engine/owners.js hps): a warning when a plate
      is an HPS grade, else a note of the rule when the owner has it; nothing for the other owners */
+  /* fywNote() (HYB-1, engineer decision 2026-12-08): on the Materials tab, a warning where the web F_y used in the calculations is limited
+     to 1.20 F_yf,min (AASHTO LRFD 10th Ed. Art. 6.10.1.3), and an N.G. where the Art. 6.10.1.3 minimum web yield strength is not met
+     (hybrid project only, report/builders.js hybOf); '' otherwise */
+  function fywNote() {
+    const RB = window.SBDReportBuild, h = RB && RB.hybOf ? RB.hybOf(P) : null; if (!h || !h.on) return '';
+    const w = M.webFyOf(P), WM = SEC.webMin({ Fyt: h.Fyt, Fyb: h.Fyb, Fyw: h.Fyw });
+    return (w && w.capped ? `<div class="alert" id="mat-fyw"><b>Warning</b>: web yield strength limited (Art. 6.10.1.3: not more than 120 % of the lower-strength flange's F<sub>y</sub> where the web is stronger). Every calculation uses F<sub>yw</sub> = min(${U.fmt(w.FywIn, 0)}, 1.20 × ${U.fmt(w.FyfMin, 0)}) = ${U.fmt(w.Fyw, 2)} ksi for the ${esc(w.gw)} web (worked on the Section properties tab, Hybrid girder card).</div>` : '')
+      + (WM.ok ? '' : `<div class="alert err" id="mat-webmin"><b>N.G.</b>: web ${esc(h.gw)} (${U.fmt(WM.Fyw, 0)} ksi) &lt; the Art. 6.10.1.3 minimum max(0.70 × ${U.fmt(WM.Fmax, 0)}, 36) = ${U.fmt(WM.need, 2)} ksi for these flanges: this fails the verdict.</div>`);
+  }
   function hpsNote() {
     const r = OWN.rule((P.ownerRules || {}).owner, 'steel.hps'); if (!r) return '';
     const h = OWN.hps(P);
@@ -552,13 +561,14 @@
      what F_yw the checks use, where R_h is and is not used, and the CTDOT owner warning. Display only: nothing else is computed. */
   function hybCard(R) {
     const RB = window.SBDReportBuild, h = RB && RB.hybOf ? RB.hybOf(P) : null; if (!h || !h.on || !R || !R.c) return '';
-    const c = R.c, OW = window.SBDOwners, own = (P.ownerRules || {}).owner, rC = OW && OW.rule ? OW.rule(own, 'hybrid') : null, WM = SEC.webMin({ Fyt: h.Fyt, Fyb: h.Fyb, Fyw: h.Fyw }), up = h.Fyw > Math.min(h.Fyt, h.Fyb);
+    const c = R.c, OW = window.SBDOwners, own = (P.ownerRules || {}).owner, rC = OW && OW.rule ? OW.rule(own, 'hybrid') : null, WM = SEC.webMin({ Fyt: h.Fyt, Fyb: h.Fyb, Fyw: h.Fyw }), up = h.Fyw > Math.min(h.Fyt, h.Fyb), fw = M.webFyOf(P);   // HYB-1: fw, the web F_y used (Art. 6.10.1.3 cap)
     const kv = (k, v, id) => `<div><span>${k}</span><span>${v}${id ? ' ' + wk(id, '§') : ''}</span></div>`, go = (t, nm) => `<a href="#" data-otabgo="${t}">${nm}</a>`, g = (gr, F) => `${esc(gr)} (${U.fmt(F, 0)} ksi)`;
     return card('Hybrid girder', `<p class="note">Web ${g(h.gw, h.Fyw)}, top flange ${g(h.gt, h.Fyt)}, bottom flange ${g(h.gb, h.Fyb)} (Materials input tab): a hybrid section, the web yield strength differing from a flange's (Art. 6.10.1.3). One set of grades for every girder type and plate segment; a rolled segment must be one grade.</p>
       <div class="kv">${kv(`R<sub>h</sub>, ${!c.comp ? 'steel section (noncomposite)' : c.region === 'pos' ? 'short-term composite section (positive flexure)' : 'steel + deck reinforcement (negative flexure)'}`, U.fmt(c.Rh, 3), !c.comp ? 'rh.s.Rh' : c.region === 'pos' ? 'rh.cn.Rh' : 'rh.cr.Rh')}${c.comp ? kv('R<sub>h</sub>, steel section (deck placement, deck overhang)', U.fmt(c.RhSteel, 3), 'rh.s.Rh') : ''}</div>
       <ul class="steps">${WM.steps.map(stepLi).join('')}</ul>
-      ${WM.ok ? '' : `<div class="alert err">The web grade ${esc(h.gw)} is below the Art. 6.10.1.3 minimum of ${U.fmt(WM.need, 2)} ksi for these flanges. The checks use the grades as entered.</div>`}
-      <p class="note">Art. 6.10.1.3 requirement above: F<sub>yw</sub> ≥ max(0.70F<sub>yf,max</sub>, 36 ksi), a pass / fail requirement shown here and in the Report's Hybrid girder section only; no other check, ratio or verdict reads it. Every check uses F<sub>yw</sub> = ${U.fmt(h.Fyw, 0)} ksi as entered: where the web is stronger than a flange, no limit on the web yield strength relative to the flanges is applied${up ? ' (this project: the web is stronger than a flange)' : ''}.</p>
+      ${WM.ok ? '' : `<div class="alert err">N.G.: the web grade ${esc(h.gw)} (${U.fmt(WM.Fyw, 0)} ksi) is below the Art. 6.10.1.3 minimum of ${U.fmt(WM.need, 2)} ksi for these flanges. This fails the verdict (Summary tab, check summary, Report's Executive summary): choose a stronger web grade or weaker flanges on the Materials input tab.</div>`}
+      ${fw && fw.capped ? `<div class="alert">Warning: web yield strength limited (Art. 6.10.1.3). Every calculation uses F<sub>yw</sub> = min(${U.fmt(fw.FywIn, 0)}, 1.20 × ${U.fmt(fw.FyfMin, 0)}) = ${U.fmt(fw.Fyw, 2)} ksi in place of ${U.fmt(fw.FywIn, 0)} ksi (${esc(h.gw)}) ${R.c.steps.some(q => q.id === 'fyw.Fywu') ? wk('fyw.Fywu', '§') : ''}.</div>` : ''}
+      <p class="note">Art. 6.10.1.3 requirement above: F<sub>yw</sub> ≥ max(0.70F<sub>yf,max</sub>, 36 ksi) with the web grade as specified, a pass / fail requirement (no ratio): an N.G. fails the verdict (Summary tab, the check summary on the left, the Report's Executive summary and Summary). Web yield strength used in the calculations (Art. 6.10.1.3: where the web is of a higher-strength steel than a flange, not more than 120 % of the lower-strength flange's yield strength): F<sub>yw</sub> = min(F<sub>yw,spec</sub>, 1.20F<sub>yf,min</sub>) = ${U.fmt(fw ? fw.Fyw : h.Fyw, 2)} ksi${up ? (fw && fw.capped ? ' (limited: this project\'s web is stronger than 1.20 times the lower-strength flange)' : ' (not limited here)') : ' (the web is not stronger than a flange: not limited)'}, in every check that uses F<sub>yw</sub> (shear 6.10.9, web bend-buckling F<sub>yw</sub>/0.7, F<sub>yr</sub>, the plastic moment's P<sub>w</sub>, ρ of R<sub>h</sub>, stiffeners, studs, field splices). The minimum-web requirement above and the App. A6 condition F<sub>yw</sub> ≤ 70 ksi use the grade as specified.</p>
       <p class="note">R<sub>h</sub> (Art. 6.10.1.10.1, worked below) enters: ${go('flex', 'Flexure tab')}: F<sub>nc</sub> = R<sub>b</sub>R<sub>h</sub>F<sub>yc</sub>, F<sub>nt</sub> = R<sub>h</sub>F<sub>yt</sub>, M<sub>n</sub> ≤ 1.3R<sub>h</sub>M<sub>y</sub>, Service II 0.95R<sub>h</sub>F<sub>yf</sub>, F<sub>crw</sub> ≤ R<sub>h</sub>F<sub>yc</sub>; ${go('cn', 'Constructibility tab')}: deck placement GS14, GS15 and the overhang brackets, with the steel section's R<sub>h</sub>; ${go('spl', 'Field splices tab')}: the slip force |f<sub>s</sub>|/R<sub>h</sub> A<sub>g</sub>. Not used: shear (0.58F<sub>yw</sub>Dt<sub>w</sub>), the plastic moment (each plate's own F<sub>y</sub>), the rating's Service II limit for composite sections (MBE 6A.6.4.2.2, ${go('rt', 'Rating tab')}), fatigue. The Report's Hybrid girder section works R<sub>h</sub> for every segment and links every check that uses it.</p>
       ${rC ? `<div class="alert">Warning (not a check): ${esc(OW.cite(rC))}: ${esc(rC.text)}.</div>` : ''}`);
   }
@@ -637,7 +647,7 @@
           <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
         + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
         + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
-      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}${hpsNote()}`)
+      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}${hpsNote()}${fywNote()}`)
         + card('Deck concrete and reinforcement', `${num('materials.concrete.fc', 'f′<sub>c</sub>', 'ksi')}${num('materials.concrete.wc', 'w<sub>c</sub>', 'kcf')}${xsp.wcE}${num('materials.concrete.K1', 'K<sub>1</sub>', '')}
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
           <p class="note">Slab thickness, haunch and the deck's bars: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
@@ -938,7 +948,7 @@
     const wsSt = W ? SEC.netSteps(s, W, OWN.cite(W.rule)) : [];
     const bj = window.SBDAnalysis ? window.SBDAnalysis.lineOf(PV, PV.girders[ui.g]) : M.designLine(P, g), beff = M.beffOf(PV, PV.girders[ui.g], bj);   // BEFF (2026-11-25): the b_eff of the line shown
     const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff, rebar: M.deckRebar(P) };   // SBLB: the longitudinal bars (A_r on this line's b_eff, engine/sections.js rebarIn)
-    const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
+    const mat = M.fywMat(P, { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc });   // HYB-1 (2026-12-08): F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3)
     R = { g, s, nr, lf, beff, bj, W, wsSt, c: SEC.card(plates, deck, mat, nr.n, { region: ui.region, rebarInPositive: d.rebarInPositiveMp }), warnings: v.warnings, loads: UL.calc(PV, ui.g) };
     stale = false; drawOut();
   }

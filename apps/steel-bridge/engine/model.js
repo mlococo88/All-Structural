@@ -223,6 +223,40 @@
   // steel grades: F_y, F_u (ksi), as GirderDetail's GD_GR (ASTM A709)
   const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 } };
 
+  /* ---------- web yield strength used in the calculations (HYB-1, engineer decision 2026-12-08) ----------
+     AASHTO LRFD 10th Ed. Art. 6.10.1.3 (hybrid sections; paraphrased): where the web is of a higher-strength steel than a flange, the web
+     yield strength used in the calculations is not to exceed 120 percent of the yield strength of the lower-strength flange.
+     webFy(Fyt, Fyb, Fyw) -> { Fyw (used: min(F_yw, 1.20 F_yf,min)), FywIn (as specified), Fyt, Fyb, FyfMin, cap (1.20 F_yf,min), capped }.
+     Every strength, service, fatigue and constructibility calculation that reads the web F_y uses .Fyw; the Art. 6.10.1.3 minimum-web
+     requirement (engine/sections.js webMin), the App. A6 condition "F_yw ≤ 70 ksi" and the grade shown in drawings and exports use the
+     grade as specified. A web not stronger than both flanges' minimum by more than 20 % (every homogeneous section): .Fyw === F_yw
+     exactly (Math.min of F_yw and a larger number), so its results are unchanged bit for bit.
+     webFyOf(P): the same for the project's grades (P.materials.steel), with the grade keys gt, gb, gw; null when a grade is unknown.
+     fywMat(P, mat): mat (a { Fyt, Fyb, Fyw, … } object built from the project's grades) with Fyw the value used and, only where the cap
+     applies, mat.fyw = the webFy object (the modules then add the worked step of the cap, engine/sections.js fywSteps); a section whose cap
+     does not apply gets the same keys and values as before. */
+  const FYW_CAP = 1.20;
+  function webFy(Fyt, Fyb, Fyw) {
+    const FyfMin = Math.min(Fyt, Fyb), cap = FYW_CAP * FyfMin, used = Math.min(Fyw, cap);
+    return { Fyw: used, FywIn: Fyw, Fyt, Fyb, FyfMin, cap, capped: Fyw > cap + 1e-9 };
+  }
+  function webFyOf(P) {
+    const st = ((P && P.materials) || {}).steel || {}, g = k => GRADES[st[k]];
+    if (!g('top') || !g('bot') || !g('web')) return null;
+    return { ...webFy(g('top').Fy, g('bot').Fy, g('web').Fy), gt: st.top, gb: st.bot, gw: st.web };
+  }
+  function fywMat(P, mat) {
+    const w = webFyOf(P); if (!w || !w.capped) return mat;
+    return { ...mat, Fyw: w.Fyw, fyw: w };
+  }
+  /* capMat(mat, fw): the same for a mat object of a hand-off payload (engine fromPayload paths: F_yt = F_yb = the payload's F_yf, F_yw):
+     fw, when given (the caller's SBDModel.webFyOf(P) for this project's own analysis payload), else webFy(mat.Fyt, mat.Fyb, mat.Fyw).
+     Returns mat itself where the cap does not apply. */
+  function capMat(mat, fw) {
+    const w = fw !== undefined && fw !== null ? fw : webFy(mat.Fyt, mat.Fyb, mat.Fyw); if (!w || !w.capped) return mat;
+    return { ...mat, Fyw: w.Fyw, fyw: w };
+  }
+
   /* ---------- uncoated weathering steel (UWS, 2026-12-02; engineer request 2026-12-02; owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2) ----------
      WS_GRADES: the weathering grades of GRADES. wsMode(P): materials.wsUncoated, 'auto' | 'yes' | 'no' (absent or anything else: 'no', so a
      project saved before is unchanged). wsOf(P): null when off, else { t, w, b, s (sacrificial thickness of the top flange, web, bottom
@@ -862,5 +896,5 @@
      (ownerRules.owner) when it is not AASHTO, else '' (as before the owner card moved to the Project tab). Display only; nothing computed or saved. */
   const clientName = P => { const t = String(((P || {}).project || {}).owner == null ? '' : P.project.owner).trim(), o = ((P || {}).ownerRules || {}).owner;
     return t || (o && o !== 'AASHTO' ? o : ''); };
-  window.SBDModel = { deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
+  window.SBDModel = { deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, FYW_CAP, webFy, webFyOf, fywMat, capMat, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
 })();

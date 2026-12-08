@@ -188,7 +188,9 @@
     });
 
     /* ---- web shear resistance of the smaller section ---- */
-    const tw = sm.tw, FyW = gW.Fy, stiffW = S.web === 'stiffened' && num(S.do) <= 3 * D + 1e-9, k = stiffW ? 5 + 5 / (num(S.do) / D) ** 2 : 5, r = Math.sqrt(ES * k / FyW), lam = D / tw;
+    // HYB-1 (2026-12-08): the web F_y used ≤ 1.20 F_yf,min (Art. 6.10.1.3): S.fyw (the project's, SBDModel.webFyOf), else from S.gF / S.gW
+    const fwS = S.fyw && S.fyw.gw === S.gW ? S.fyw : window.SBDModel && window.SBDModel.webFy ? window.SBDModel.webFy(gF.Fy, gF.Fy, gW.Fy) : null, fyw = fwS && fwS.capped ? fwS : null;
+    const tw = sm.tw, FyW = fyw ? fyw.Fyw : gW.Fy, stiffW = S.web === 'stiffened' && num(S.do) <= 3 * D + 1e-9, k = stiffW ? 5 + 5 / (num(S.do) / D) ** 2 : 5, r = Math.sqrt(ES * k / FyW), lam = D / tw;
     const Cv = A610_shearC(lam, r, ES, k, FyW), Vp = A610_Vp(FyW, D, tw);
     let Vn, vnExpr;
     if (stiffW) {   // 6.10.9.1: interior panels with d_o > 3D are unstiffened
@@ -333,7 +335,7 @@
       const fp = fAt(Math.abs(M('dMp')), 'cn'), fn = fAt(-Math.abs(M('dMn')), 'r'), gf = g('fat');
       fat = { gf, fp, fn, top: gf * (Math.abs(fp.top) + Math.abs(fn.top)), bot: gf * (Math.abs(fp.bot) + Math.abs(fn.bot)) };
     }
-    return { errors: [], env: E, plAdj: Object.values(plE), D, secL, secR, pL, pR, smSide, sm, ps, sec, yT, yB, comp, combos, flg, fl, web, fat, bolt, Fub, thrF, Ks, Kh, Pt, Rp, emin, gap, gF, gW, gP, Rh, Fy, Fu, tw,
+    return { errors: [], env: E, plAdj: Object.values(plE), D, secL, secR, pL, pR, smSide, sm, ps, sec, yT, yB, comp, combos, flg, fl, web, fat, bolt, Fub, thrF, Ks, Kh, Pt, Rp, emin, gap, gF, gW, gP, ...(fyw ? { fyw } : {}), Rh, Fy, Fu, tw,
       k, Cv, Vp, Vn, phVn, vnExpr, lam, P, MR, code, Pfy, Apos, Aneg, AwPos, mPos, mNeg, mNc, Prs, Fyr, usePrs, yr_, eS, eV, hh, hh0, dn, rOv, g, gO };
   }
 
@@ -619,9 +621,10 @@
         value: c.V, unit: 'kip', d: 2, ref: `${ED} Table 3.4.1-1`, note: c.vUt ? `Includes the utilities ${n2(c.vUt.a)}(${n2(c.vUt.vT)}) + ${n2(c.vUt.b)}(${n2(c.vUt.vF)}).` : (R.plAdj.some(q => q.k === 'VLL') ? 'V_LL: see sp.pl.VLL.' : '') });
     });
     const vx = R.vnExpr;
+    { const fs = window.SBDSections && R.fyw ? window.SBDSections.fywStep(R.fyw) : null; if (fs) w.add({ ...fs, id: 'web.Fywu' }); }   // HYB-1 (2026-12-08): the web F_y of V_p, Art. 6.10.1.3
     w.add({ id: 'Vn', label: `Nominal shear resistance of the smaller web (${R.P.sec.web === 'stiffened' && !vx.over3D ? `stiffened, d_o = ${n2(num(R.P.sec.do))} in` : 'unstiffened'}${vx.over3D ? ', d_o > 3D treated as unstiffened (6.10.9.1)' : ''})`, sym: 'V_{n}', eq: vx.eq === '6.10.9.2-1' ? 'CV_{p}' : vx.eq === '6.10.9.3.2-2' ? 'V_{p}(C + \\frac{0.87(1 - C)}{\\sqrt{1 + (d_{o}/D)^{2}}})' : 'V_{p}(C + \\frac{0.87(1 - C)}{\\sqrt{1 + (d_{o}/D)^{2}} + d_{o}/D})',
       sub: vx.eq === '6.10.9.2-1' ? `${n4(vx.C)}(${n2(vx.Vp)})` : `${n2(vx.Vp)}(${n4(vx.C)} + \\frac{0.87(1 - ${n4(vx.C)})}{\\sqrt{1 + ${n3(vx.dD)}^{2}}${vx.eq === '6.10.9.3.2-8' ? ` + ${n3(vx.dD)}` : ''}})`, value: R.Vn, unit: 'kip', d: 2, ref: `${ED} Eq. ${vx.eq}`,
-      note: `k = ${n3(vx.k)}, D/t_w = ${n2(R.lam)}, C = ${n4(vx.C)} (Eq. 6.10.9.3.2-4 to -6), V_p = 0.58F_ywDt_w = 0.58(${R.gW.Fy})(${n2(R.D)})(${n4(R.tw)}) = ${n2(vx.Vp)} kip.` });
+      note: `k = ${n3(vx.k)}, D/t_w = ${n2(R.lam)}, C = ${n4(vx.C)} (Eq. 6.10.9.3.2-4 to -6), V_p = 0.58F_ywDt_w = 0.58(${R.fyw ? n2(R.fyw.Fyw) : R.gW.Fy})(${n2(R.D)})(${n4(R.tw)}) = ${n2(vx.Vp)} kip.` });
     w.add({ id: 'Vr', label: 'Factored shear resistance of the smaller web', sym: 'V_{r}', eq: '\\phi_{v}V_{n}', sub: `1.0(${n2(R.Vn)})`, value: R.phVn, unit: 'kip', d: 2, ref: X10 ? `${ED} Art. 6.13.6.1.3c, 6.10.9.1` : `${ED} Art. 6.10.9.1` });
     if (X10) {
       ['top', 'bot'].forEach(k => { const q = R.Pfy[k], nh = k === 'top' ? 2 * R.fl.top.nl : 2 * R.fl.bot.nl;
@@ -836,15 +839,15 @@
     const p = clone(DEF), dm = opt.dem ? opt.dem(x) : demandsAt(arraysFromAnalysis(AR), x);   // opt.dem(x): demands given (custom demands PR: { dem, xi, custom })
     const pick = q => ({ tw: q.tw, topB: q.topB, topT: q.topT, botB: q.botB, botT: q.botT });
     const GR = (window.SBDModel && window.SBDModel.GRADES) || GD_GR, smP = (() => { const a = steelProps(sc.L.D, sc.L), b = steelProps(sc.L.D, sc.R); return a.I <= b.I ? sc.L : sc.R; })();
-    let Rh = 1; const SEC = window.SBDSections;
+    let Rh = 1; const SEC = window.SBDSections, fwP = window.SBDModel && window.SBDModel.webFyOf ? window.SBDModel.webFyOf(P) : null;   // HYB-1: the web F_y used (Art. 6.10.1.3)
     if (SEC && SEC.hybrid && SEC.steelCore) { const q = { D: sc.L.D, tw: smP.tw, topB: smP.topB, topT: smP.topT, botB: smP.botB, botT: smP.botT }, F = k => (GR[ms[k]] || GD_GR['50']).Fy;
-      Rh = SEC.hybrid(q, SEC.steelCore(q), { Fyt: F('top'), Fyb: F('bot'), Fyw: F('web') }, 'spl').Rh; }
+      Rh = SEC.hybrid(q, SEC.steelCore(q), { Fyt: F('top'), Fyb: F('bot'), Fyw: fwP ? fwP.Fyw : F('web') }, 'spl').Rh; }
     const SB = window.SBDStiffeners, ly = (P.stiffeners || {}).layout || {};
     let web = 'unstiffened', dO = 60;
     if (SB && ly.web === 'stiffened' && AR.sup) { const fr = ly.frames || {}, ints = Array.isArray(fr.at) ? fr.at.map(Number) : SB.framesDefault(AR.sup, +fr.Lb || 25);
       const supX = AR.sup, D = Math.max(...g.segments.map(s => s.D));
       try { const pans = SB.girderBays(ly, D, supX, AR.cont, supX, ints, gi + 1).flatMap(SB.bayPanels), pn = pans.find(q => x >= q.p - 1e-9 && x <= q.q + 1e-9); if (pn && pn.d > 0) { web = 'stiffened'; dO = pn.d; } } catch (e) { warn.push('Stiffener panel at the splice not found: unstiffened web assumed.'); } }
-    p.sec = { ...p.sec, D: sc.L.D, gF: ms.top || '50W', gW: ms.web || '50W', gP: S.gP || ms.top || '50W', L: pick(sc.L), R: pick(sc.R), Rh, ts: d.ts, hh: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar, dr, web, do: dO,
+    p.sec = { ...p.sec, D: sc.L.D, gF: ms.top || '50W', gW: ms.web || '50W', ...(fwP && fwP.capped ? { fyw: fwP } : {}), gP: S.gP || ms.top || '50W', L: pick(sc.L), R: pick(sc.R), Rh, ts: d.ts, hh: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar, dr, web, do: dO,
       fc: m.concrete.fc, wc: m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, K1: m.concrete.K1, nRule: m.concrete.nRule, code: S.code, Fyr: (m.rebar || {}).Fyr || 60, prs: S.prs, same: { top: false, web: false, bot: false } };
     p.dem = dm.dem; p.gam = S.gam; p.bolts = S.bolts; p.clr = S.clr;
     const own = S.plates.find(q => q && Math.abs(+q.x - x) < 1e-6 && (q.g == null || +q.g === gi));

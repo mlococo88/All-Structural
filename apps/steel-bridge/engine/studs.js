@@ -84,7 +84,8 @@
       z.fat = FA().studLimit(FA().nRange(z.x1, z.x2, true, anyPier, FS.B), d, Zr, gf, FS.set); z.Zr = z.fat.Zr;
       z.Vfat = z.fat.gam * z.Vfr * z.Q / z.I; z.Vsr = Math.hypot(z.Vfat, z.Ffat); z.preq = z.Vsr > 0 ? z.nr * z.Zr / z.Vsr : Infinity; z.pmax = z.D >= 24 ? 48 : 24;
       z.edge = (z.topB - (z.nr - 1) * g('st') - d) / 2; });
-    const Fyf = GRADES[p.gF].Fy, Fyw = GRADES[p.gW].Fy;
+    // HYB-1 (2026-12-08): the web F_y used ≤ 1.20 F_yf,min (Art. 6.10.1.3): p.fyw (SBDModel.webFyOf of the project, both flanges), else from p.gF / p.gW (one flange grade)
+    const Fyf = GRADES[p.gF].Fy, MDL = window.SBDModel, fw0 = p.fyw && p.fyw.gw === p.gW ? p.fyw : MDL && MDL.webFy ? MDL.webFy(Fyf, Fyf, GRADES[p.gW].Fy) : null, fyw = fw0 && fw0.capped ? fw0 : null, Fyw = fyw ? fyw.Fyw : GRADES[p.gW].Fy;
     regions.forEach(r => { r.Pc = 0.85 * fc * dk.beff * dk.ts; r.Ps = Fyw * r.D * r.tw + Fyf * (r.topB * r.topT + r.botB * r.botT); r.Pp = Math.min(r.Pc, r.Ps);
       if (r.kind === 'pier') { r.Pnc = 0.45 * fc * dk.beff * dk.ts; r.Pns = Fyw * r.pD * r.ptw + Fyf * (r.ptopB * r.ptopT + r.pbotB * r.pbotT); r.Pn = Math.min(r.Pnc, r.Pns); } else r.Pn = 0;
       r.P = r.Pp + r.Pn; r.nreq = r.P / Qr;
@@ -94,7 +95,7 @@
     const splX = String(p.splX || '').split(/[,;\s]+/).map(Number).filter(v => isFinite(v) && v > 0), halfL = (nm(p.splL) || 0) / 2 + (nm(p.splC) || 0) / 12;
     const gaps = halfL > 0 ? splX.map(x => ({ x, a: x - halfL, b: x + halfL })) : [];
     regions.forEach(r => { r.lost = 0; gaps.forEach(gp => zones.forEach(z => { const L = Math.max(0, Math.min(z.x2, r.x2, gp.b) - Math.max(z.x1, r.x1, gp.a)); if (L > 0) r.lost += z.nr * Math.ceil(L * 12 / z.p - 1e-6); })); r.nnet = r.nprov - r.lost; });
-    return { errors: [], gaps, MR, zones, regions, d, Asc, QnE, Qn10, Qn, phiSc, Qr, Zr, fc, gf, Ffat, dk, h: g('h'), st: g('st'), tdeck: g('tdeck'), Fu: g('Fu'), Fyf, Fyw, Frc: g('Frc'), wv: g('wv'), skew: p.skew === 'yes', beffMode: p.beffMode === 'girder' ? 'girder' : 'bridge', env: E };
+    return { errors: [], gaps, MR, zones, regions, d, Asc, QnE, Qn10, Qn, phiSc, Qr, Zr, fc, gf, Ffat, dk, h: g('h'), st: g('st'), tdeck: g('tdeck'), Fu: g('Fu'), Fyf, Fyw, ...(fyw ? { fyw } : {}), Frc: g('Frc'), wv: g('wv'), skew: p.skew === 'yes', beffMode: p.beffMode === 'girder' ? 'girder' : 'bridge', env: E };
   }
 
   /* checks(R): GM.sc.checks(R). Each check { id, grp, title, ref, items: [{ loc, r, st, demand, capacity, step }], naWhy, status, gov }. */
@@ -166,12 +167,12 @@
       if (z.nr > 1) wz.add({ id: 'st', label: 'Transverse spacing (SC4)', sym: 's_{t} \\ge 4d', eq: '', sub: `${n2(R.st)} ${ge(R.st, 4 * d) ? '\\ge' : '\\lt'} 4(${n3(d)}) = ${n2(4 * d)}`, value: 4 * d / R.st, unit: '', d: 3, ref: `${ED} Art. 6.10.10.1.3`, ok: ge(R.st, 4 * d) });
       wz.add({ id: 'edge', label: 'Clear distance to the flange edge (SC4)', sym: '\\frac{b_{f} - (n - 1)s_{t} - d}{2} \\ge 1.0', eq: '', sub: `\\frac{${n2(z.topB)} - (${z.nr} - 1)(${n2(R.st)}) - ${n3(d)}}{2} = ${n2(z.edge)}`, value: 1 / z.edge, unit: '', d: 3, ref: `${ED} Art. 6.10.10.1.3`, ok: ge(z.edge, 1) });
       out.push(...wz.steps); });
-    R.regions.forEach(r => { const wr = St().work('scr' + r.i);
+    R.regions.forEach(r => { const wr = St().work('scr' + r.i); { const fs = SEC().fywStep(R.fyw); if (fs) wr.add(fs); }   // HYB-1: the web F_y of P_2p, P_2n (Art. 6.10.1.3)
       wr.add({ id: 'Pc', label: `${r.name} (${n2(r.x1)}–${n2(r.x2)} ft): concrete deck force`, sym: 'P_{1p}', eq: '0.85f\\prime_{c}b_{eff}t_{s}', sub: `0.85(${n2(R.fc)})(${n2(R.dk.beff)})(${n2(R.dk.ts)})`, value: r.Pc, unit: 'kip', d: 1, ref: `${ED} Eq. 6.10.10.4.2-2` });
-      wr.add({ id: 'Ps', label: 'Steel section force at the point of maximum positive moment', sym: 'P_{2p}', eq: 'F_{yw}Dt_{w} + F_{yf}(b_{t}t_{t} + b_{c}t_{c})', sub: `${n0(R.Fyw)}(${n2(r.D)})(${n3(r.tw)}) + ${n0(R.Fyf)}(${n2(r.topB)}(${n3(r.topT)}) + ${n2(r.botB)}(${n3(r.botT)}))`, value: r.Ps, unit: 'kip', d: 1, ref: `${ED} Eq. 6.10.10.4.2-3` });
+      wr.add({ id: 'Ps', label: 'Steel section force at the point of maximum positive moment', sym: 'P_{2p}', eq: 'F_{yw}Dt_{w} + F_{yf}(b_{t}t_{t} + b_{c}t_{c})', sub: `${(R.fyw ? n2 : n0)(R.Fyw)}(${n2(r.D)})(${n3(r.tw)}) + ${n0(R.Fyf)}(${n2(r.topB)}(${n3(r.topT)}) + ${n2(r.botB)}(${n3(r.botT)}))`, value: r.Ps, unit: 'kip', d: 1, ref: `${ED} Eq. 6.10.10.4.2-3` });
       wr.add({ id: 'Pp', label: 'Longitudinal force at the point of maximum positive moment', sym: 'P_{p}', eq: '\\min(P_{1p}, P_{2p})', sub: `\\min(${n2(r.Pc)}, ${n2(r.Ps)})`, value: r.Pp, unit: 'kip', d: 1, ref: `${ED} Art. 6.10.10.4.2` });
       if (r.kind === 'pier') { wr.add({ id: 'Pnc', label: 'Concrete deck force over the interior support', sym: 'P_{1n}', eq: '0.45f\\prime_{c}b_{eff}t_{s}', sub: `0.45(${n2(R.fc)})(${n2(R.dk.beff)})(${n2(R.dk.ts)})`, value: r.Pnc, unit: 'kip', d: 1, ref: `${ED} Eq. 6.10.10.4.2-8` });
-        wr.add({ id: 'Pns', label: 'Steel section force at the interior support', sym: 'P_{2n}', eq: 'F_{yw}Dt_{w} + F_{yf}(b_{t}t_{t} + b_{c}t_{c})', sub: `${n0(R.Fyw)}(${n2(r.pD)})(${n3(r.ptw)}) + ${n0(R.Fyf)}(${n2(r.ptopB)}(${n3(r.ptopT)}) + ${n2(r.pbotB)}(${n3(r.pbotT)}))`, value: r.Pns, unit: 'kip', d: 1, ref: `${ED} Eq. 6.10.10.4.2-7` });
+        wr.add({ id: 'Pns', label: 'Steel section force at the interior support', sym: 'P_{2n}', eq: 'F_{yw}Dt_{w} + F_{yf}(b_{t}t_{t} + b_{c}t_{c})', sub: `${(R.fyw ? n2 : n0)(R.Fyw)}(${n2(r.pD)})(${n3(r.ptw)}) + ${n0(R.Fyf)}(${n2(r.ptopB)}(${n3(r.ptopT)}) + ${n2(r.pbotB)}(${n3(r.pbotT)}))`, value: r.Pns, unit: 'kip', d: 1, ref: `${ED} Eq. 6.10.10.4.2-7` });
         wr.add({ id: 'Pn', label: 'Longitudinal force over the interior support', sym: 'P_{n}', eq: '\\min(P_{1n}, P_{2n})', sub: `\\min(${n2(r.Pnc)}, ${n2(r.Pns)})`, value: r.Pn, unit: 'kip', d: 1, ref: `${ED} Art. 6.10.10.4.2` }); }
       wr.add({ id: 'P', label: 'Total nominal shear force in the region (straight girder, F_p = 0)', sym: 'P', eq: r.kind === 'pier' ? 'P_{p} + P_{n}' : 'P_{p}', sub: r.kind === 'pier' ? `${n2(r.Pp)} + ${n2(r.Pn)}` : n2(r.Pp), value: r.P, unit: 'kip', d: 1, ref: r.kind === 'pier' ? `${ED} Eq. 6.10.10.4.2-5` : `${ED} Eq. 6.10.10.4.2-1` });
       wr.add({ id: 'nreq', label: 'Number of shear connectors required', sym: 'n', eq: '\\frac{P}{Q_{r}}', sub: `\\frac{${n2(r.P)}}{${n2(R.Qr)}}`, value: r.nreq, unit: '', d: 2, ref: `${ED} Eq. 6.10.10.4.1-2` });
@@ -206,7 +207,7 @@
     const gr = k => (GRADES[k] ? k : '50');
     const p = { splX: gaps.map(o => o.x).join(', '), splL: gaps.length ? 2 * (halfL - splC / 12) : 0, splC, d: String(sd.d), h: sd.h, st: sd.transverseSpacing, Fu: sd.Fu, fc: +m.fc, wc: +m.wc || 0.15, K1: 1, nRule: 'exact', Qn10: q.QnEntered ? q.Qn : 0,
       ts: dk.ts, hh: dk.haunch, tdeck: dk.ts + 0.5, beff: q.beff, gF: gr(m.gradeFlange), gW: gr(m.gradeWeb), gam: { fat: opt.fI > 0 ? +opt.fI : q.gamI || 1.75 }, skew: ((g.skew || {}).max || 0) > 20 ? 'yes' : 'no', Frc: 25, wv: 48,
-      zones: zs, regions: rg, ...(opt.beffMode === 'girder' ? { beffMode: 'girder', beffG: dk.beff } : {}) };
+      zones: zs, regions: rg, ...(opt.beffMode === 'girder' ? { beffMode: 'girder', beffG: dk.beff } : {}), ...(opt.fyw ? { fyw: opt.fyw } : {}) };   // HYB-1: opt.fyw, the project's web F_y used (SBDModel.webFyOf)
     const F = D0.fatigue || {}, zII = q.zones.find(z => z.lim === 'II'), spans = (pl.member || {}).spans || sup.slice(1).map((x, k) => x - sup[k]);
     const set = FA().settings({ limit: F.limit || 'auto', ADTT: F.ADTT, p: F.p, life: F.life, gam: { fI: opt.fI > 0 ? +opt.fI : 1.75, fII: zII ? zII.gam : 0.80 } });
     const ro = pl.ownerRules || {}, owner = ro.owner || 'AASHTO';

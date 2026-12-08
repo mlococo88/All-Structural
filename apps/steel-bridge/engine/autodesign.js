@@ -419,7 +419,7 @@
       const d = FX().fromPayload(pl, { owner: own.owner, rebar: window.SBDModel.deckRebar(P), lf: OW().loadFactors(own.owner, own.eta, (P.xs || {}).nb),   // lf: owner η, m (sb-ped-owner PR, as the Flexure tab)
         ...(Fr ? { braces: Fr.braces, lenOf: Fr.lenOf } : brNo ? { braces: brNo } : {}) }), m = P.materials, G = MD().GRADES;
       const nr = SEC().modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
-      Object.assign(d.prj, { n: nr.n, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }, rebarInPositive: !!P.deck.rebarInPositiveMp });
+      Object.assign(d.prj, { n: nr.n, mat: MD().fywMat(P, { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }), rebarInPositive: !!P.deck.rebarInPositiveMp });
       d.prj.deck.tdeck = P.deck.tdeck; if (P.deck.composite === false) d.prj.deck.composite = false;
       d.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];   // ROLLTW (2026-12-03): GS1 t_w ≥ 0.25 in of a rolled shape (6.7.3), as the Flexure tab
       d.locs.forEach(L => { L.fl = DF ? DF.fl || 0 : 0; if (DF) Object.assign(L, DF.locFl(L.x)); });   // F3 (2026-11-19): f_ℓ,skew per location (as the Flexure tab)

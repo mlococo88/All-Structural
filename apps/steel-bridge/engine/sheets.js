@@ -706,7 +706,7 @@
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
     const beff = MD.beffOf(PV, g, j), comp = d.composite !== false;
     const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff, rebar: MD.deckRebar(P) };   // index.html calc()
-    const mat = { Fyt: GR[m.steel.top].Fy, Fyb: GR[m.steel.bot].Fy, Fyw: GR[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
+    const mat = MD.fywMat(P, { Fyt: GR[m.steel.top].Fy, Fyb: GR[m.steel.bot].Fy, Fyw: GR[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc });   // HYB-1: F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3), as index.html calc()
     const rb = MD.rebarAt(P, beff), dd = { ...(MD.LB_DEF || {}), ...((P.deckDesign && typeof P.deckDesign === 'object') ? P.deckDesign : {}) };
     const tr = { top: +dd.barTop > 0 ? +dd.barTop : 0, bot: +dd.barBot > 0 ? +dd.barBot : 0, sTop: +dd.sTop > 0 ? +dd.sTop : null, sBot: +dd.sBot > 0 ? +dd.sBot : null, on: !!(P.deckDesign && P.deckDesign.on === true) };
     // loads and factors (ui/loads.js calc with this type)

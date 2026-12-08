@@ -115,7 +115,7 @@
     const lf = OWN.loadFactors(P.ownerRules.owner, P.ownerRules.eta, (P.xs || {}).nb);
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
     const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: M.beffOf ? M.beffOf(P, gd) : gd.beff, rebar: M.deckRebar(P) };   // SBLB (2026-12-01): the longitudinal bars   // BEFF (2026-11-25)
-    const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
+    const mat = M.fywMat(P, { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc });   // HYB-1 (2026-12-08): F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3), as index.html calc()
     const piers = (sup || []).slice(1, -1), cont = P.spans.continuity !== 'simple' && piers.length > 0;
     const cards = [];
     const WS = M.wsOf ? M.wsOf(P) : null;   // UWS: the design (net) plates of uncoated weathering steel

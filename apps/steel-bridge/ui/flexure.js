@@ -46,6 +46,7 @@
      Rating, Loads, ...): each tab takes the ones its list holds, the rest are left out when empty. */
   const A = '10th Ed. Art. ';
   const TP = {
+    fyw: { key: 'fyw', title: 'Web yield strength used (hybrid section)', ref: A + '6.10.1.3', ids: /(^|\.)Fywu$/, res: /(^|\.)Fywu$/ },   // HYB-1 (2026-12-08): engine/sections.js fywStep, only where the cap applies
     own: { key: 'own', title: 'Owner load rules (η, m, haunch)', ref: '', ids: /^(own\.|fx\.own\.)/, res: /^own\.eta$/ },
     n: { key: 'n', title: 'Modular ratio and deck modulus', ref: A + '6.10.1.1.1b', ids: /^n\./, res: /^n\.n$/ },
     roll: { key: 'roll', title: 'Rolled shape: tabulated values and the three plates used', ref: '', ids: /^rolled\./, res: /^rolled\.rI$/, info: /./ },   // ROLL (2026-11-23): engine/rolled.js steps (a rolled segment only)
@@ -72,7 +73,7 @@
     a6: { key: 'a6', title: 'Appendix A6 (web compact or noncompact)', ref: A + '6.10.6.2.3, App. A6', ids: /^fx\.a\d/, info: /^fx\.a\d+\.(ok|crw)$/ },
     prop: { key: 'prop', title: 'Cross-section proportions and minimum deck reinforcement (GS1–GS4)', ref: A + '6.10.2, 6.10.1.7', ids: /^fx\.gs(1|2|3|4|22)(\.|$)/ }   // engine/proportions.js (B3)
   };
-  const TOPICS = { sec: ['own', 'n', 'roll', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh'].map(k => TP[k]), x: ['own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh', 'prop', 'dem', 'web', 'svc', 'fat', 'lat', 'yld', 'mn', 'rev', 'rb', 'flb', 'ltb', 'fnc', 'chk', 'a6'].map(k => TP[k]) };
+  const TOPICS = { sec: ['fyw', 'own', 'n', 'roll', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh'].map(k => TP[k]), x: ['fyw', 'own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh', 'prop', 'dem', 'web', 'svc', 'fat', 'lat', 'yld', 'mn', 'rev', 'rb', 'flb', 'ltb', 'fnc', 'chk', 'a6'].map(k => TP[k]) };
   /* propHtml(rows): the proportion limits over the girder (engine/proportions.js summary): the largest ratio of each of GS1–GS4 with its
      location (a link selects it), and the warnings (GS4 top-layer share, GS22) */
   function propHtml(rows) {
@@ -164,7 +165,7 @@
       if (C && C.mode === 'fac') { delete fopt.lf; fopt.G = FAC1; }   // factored as entered: no load factor, η or m (the region and C_b from the factored M_u)
       const F = FX.fromPayload(plR, fopt);
       if (C) F.locs = cust(F.locs, C, plR);
-      F.prj.mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
+      F.prj.mat = window.SBDModel.fywMat(P, { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc });   // HYB-1: F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3)
       F.prj.deck = { composite: d.composite !== false, ts: d.ts, tdeck: d.tdeck, haunch: OW.haunchInProps(d.haunch, lf), rebar: window.SBDModel.deckRebar(P) };   // SBLB: the longitudinal bars (A_r on each location's b_eff)
       F.prj.n = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule).n;
       F.prj.rebarInPositive = !!d.rebarInPositiveMp;
@@ -180,7 +181,7 @@
     const OW = window.SBDOwners, own = P.ownerRules || {}, lf = OW ? OW.loadFactors(own.owner, own.eta, P.xs && P.xs.nb) : null, hP = OW ? OW.haunchInProps(d.haunch, lf) : d.haunch;
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
     const nc = d.composite === false;   // noncomposite: 6.10.8 / App. A6 in both regions, steel section alone (engine/flexure.js)
-    const prj = { deck: { composite: !nc, ts: d.ts, tdeck: d.tdeck, haunch: hP, rebar: window.SBDModel.deckRebar(P) }, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc },
+    const prj = { deck: { composite: !nc, ts: d.ts, tdeck: d.tdeck, haunch: hP, rebar: window.SBDModel.deckRebar(P) }, mat: window.SBDModel.fywMat(P, { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }),
       n: nr.n, rebarInPositive: !!d.rebarInPositiveMp, G: lf ? FX.factorsOwner(lf, { fat: fatI(P) }) : FX.factors({ fat: fatI(P) }), a6: { method: S.method, skews: [S.skew], curved: false }, rolled: window.SBDRolled ? window.SBDRolled.webs(g) : [] };   // ROLLTW (2026-12-03)
     const GS = window.SBDModel.wsSegments(P, g.segments), segAt = x => GS.find(s => x >= s.x0 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates
     const DX = window.SBDFraming.design(P, ctx.g, { fl: flIn });   // f_ℓ entered, else from the project's skews (SB2-W1); L_b, C_b as entered here

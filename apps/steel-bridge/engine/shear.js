@@ -113,7 +113,7 @@
      Returns { name, x, sh, Vu, VuP, VuF, VuC, V, checks, gov, steps }. */
   function location(L, prj) {
     const G = factors(prj.G), p = L.plates, Fyw = prj.mat.Fyw, V0 = L.V || {}, num = v => +v || 0;
-    const r = { name: L.name, x: L.x, D: p.D, tw: p.tw, topB: p.topB, topT: p.topT, botB: p.botB, botT: p.botT, Fyw, do: num(L.do), end: !!L.end };
+    const r = { name: L.name, x: L.x, D: p.D, tw: p.tw, topB: p.topB, topT: p.topT, botB: p.botB, botT: p.botT, Fyw, ...(prj.mat.fyw ? { fyw: prj.mat.fyw } : {}), do: num(L.do), end: !!L.end };   // HYB-1: fyw, the Art. 6.10.1.3 cap where it applies (worked step)
     const v = { VDC1: num(V0.DC1), VDC2: num(V0.DC2), VDW: num(V0.DW), VLL: num(V0.LL), VUT: num(V0.UT), VUF: num(V0.UF), VCL: num(V0.CL), Vf: num(V0.f) };
     const P = L.Vpan ? { VDC1p: num(L.Vpan.DC1), VDC2p: num(L.Vpan.DC2), VDWp: num(L.Vpan.DW), VLLp: num(L.Vpan.LL), VUTp: num(L.Vpan.UT), VUFp: num(L.Vpan.UF) } : null;
     Object.assign(r, v, P || {}); r.ut = !!(v.VUT || v.VUF);
@@ -141,6 +141,7 @@
   }
   function worked(r) {
     const w = St().work('sh'), G = r.G, Fyw = r.Fyw, tbl = `${ED} Tables 3.4.1-1, 3.4.1-2`;
+    { const fs = window.SBDSections && r.fyw ? window.SBDSections.fywStep(r.fyw) : null; if (fs) w.add(fs); }   // HYB-1 (2026-12-08): the web F_y used, Art. 6.10.1.3
     const utT = (s, k) => r.ut ? ` + ${fG(G.dw)}(${n2(r['VUT' + s])})_{UT} + ${fG(G.dc)}(${n2(r['VUF' + s])})_{UF}` : '';   // fG (sb-panel-eta PR): 1.3125, not 1.31
     // GD45 (sb-ped-owner PR): the pedestrian part of V_LL+IM without the owner multiplier m
     (r.plAdj || []).forEach(a => w.add({ id: 'pl.' + a.k, label: `${a.k === 'VLLp' ? 'Largest LL+IM shear in the web panel' : 'LL+IM shear'} used: m not on the pedestrian part`, sym: 'V_{LL+IM,used}', eq: 'V_{LL+IM+PL} - V_{PL} + \\frac{V_{PL}}{m}',
@@ -176,7 +177,8 @@
       const tw = opt.twAt(pn.p, pn.q), rat = opt.rat(pn.p, pn.q), V = tsVn(opt.D, tw, opt.Fyw, pn.d, pn.end, rat, tfa), Vu = opt.vu ? opt.vu(pn.p, pn.q) : 0;
       const q = { i, ...pn, ...V, tw, rat, Vu, phVn: PHIV * V.Vn, r: Vu / Math.max(PHIV * V.Vn, 1e-9) };
       Object.defineProperty(q, 'steps', { enumerable: false, configurable: true, get() {
-        const w = St().work('pn'); w.add({ id: 'd', label: `Panel ${n2(pn.p)}–${n2(pn.q)} ft${pn.end ? ' (end panel)' : ''}`, sym: 'd_{o}', eq: '12(x_{2} - x_{1})', sub: `12(${n3(pn.q)} - ${n3(pn.p)})`, value: pn.d, unit: 'in', d: 2, ref: `${ED} Art. 6.10.9.1` });
+        const w = St().work('pn'); { const fs = window.SBDSections && opt.fyw ? window.SBDSections.fywStep(opt.fyw) : null; if (fs) w.add(fs); }   // HYB-1: the web F_y used (Art. 6.10.1.3)
+        w.add({ id: 'd', label: `Panel ${n2(pn.p)}–${n2(pn.q)} ft${pn.end ? ' (end panel)' : ''}`, sym: 'd_{o}', eq: '12(x_{2} - x_{1})', sub: `12(${n3(pn.q)} - ${n3(pn.p)})`, value: pn.d, unit: 'in', d: 2, ref: `${ED} Art. 6.10.9.1` });
         const id = panelSteps(w, 'v', { ...V, tfa: V.tfa || undefined, rat }, { D: opt.D, tw, Fyw: opt.Fyw, doIn: pn.d, end: pn.end, flgA: 2 * opt.D * tw / rat });
         const T = opt.vuAt && opt.vu ? opt.vuAt(pn.p, pn.q) : null;   // sb-panel-eta PR: the terms of V_u at the station that gives it
         if (T && T.q && T.m !== 1) w.add({ id: 'pl', label: 'LL+IM shear used: m not on the pedestrian part', sym: 'V_{LL+IM,used}', eq: 'V_{LL+IM+PL} - V_{PL} + \\frac{V_{PL}}{m}',
@@ -256,7 +258,9 @@
     sup.slice(1, -1).forEach(v => add(v + 0.01)); list.sort((a, b) => a - b);
     const ends = cont ? [sup[0], sup[sup.length - 1]] : sup;
     const locs = list.map(x => { const V = dem.at(x); return { name: `x = ${x.toFixed(2)} ft`, x, plates: dem.zAt(x), do: doIn, end: doIn > 0 && ends.some(s => Math.abs(x - s) <= doFt + 1e-6), V, ...(V.plLL ? { pl: { VLL: [V.plLL, V.LL] } } : {}) }; });   // pl: GD45
-    return { prj: { mat: { Fyw: +m.Fyw || 50 }, G }, locs, dem, doIn };
+    // HYB-1 (2026-12-08): the web F_y used ≤ 1.20 F_yf (Art. 6.10.1.3) where the payload states the flange F_y (girderDetail.materials.Fyf), or opt.fyw
+    const Fw0 = +m.Fyw || 50, MDL = window.SBDModel, fw = MDL && MDL.capMat && (opt.fyw || +m.Fyf > 0) ? MDL.capMat({ Fyt: +m.Fyf, Fyb: +m.Fyf, Fyw: Fw0 }, opt.fyw).fyw : null;
+    return { prj: { mat: fw ? { Fyw: fw.Fyw, fyw: fw } : { Fyw: Fw0 }, G }, locs, dem, doIn };
   }
 
   window.SBDShear = { ES, PHIV, shearC, plasticShear, webShear, tsVn, panelSteps, factors, factorsOwner, plAdjust, location, panels, demands, fromPayload };
