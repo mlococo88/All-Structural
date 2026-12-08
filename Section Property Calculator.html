@@ -12,6 +12,7 @@
 <script>window.addEventListener("beforeprint",function(){try{if(window.spcPrintPrep)window.spcPrintPrep();}catch(e){}});</script>
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- SPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <!-- PLIB (2026-11-02): saved-project list dialog (Open / Rename / Duplicate / Delete), shared with the other tools -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -7128,7 +7129,7 @@ function buildManual(pg) {
       ['Import JSON', 'refuses another schema or a newer version.'],
       ['Optional fields (Phase 2a, written only once used):', `a part's density <code>rho</code> (lb/ft³; absent = steel 490), the stress loads <code>stress: {P, Mx, My}</code> (kip, kip-in; absent = 0), and the overlay switches <code>settings.showKern</code>, <code>settings.showEllipse</code>.`],
       ['Phase 2b:', `the shear flow inputs <code>sf: {Vx, Vy, basis, conn}</code> (kip; <code>conn</code> = connector inputs per contact, keyed like <code>contacts.off</code>; absent = no loads, no connectors).`]]),
-    `<b>This browser:</b> autosave <code>${LS_AUTO}</code>, named projects <code>${LS_PROJ}</code>, selected input tab <code>${LS_INTAB}</code>, DXF export options <code>${LS_DXF}</code>. All keys start with <code>spc_</code>.`,
+    `<b>This browser:</b> autosave <code>${LS_AUTO}</code>, named projects <code>${LS_PROJ}</code>, selected input tab <code>${LS_INTAB}</code>, DXF export options <code>${LS_DXF}</code>, Drawings tab sheet <code>spc_dwgSheet_v1</code> and section fills <code>spc_dwgFill_v1</code> (written only for Off). All keys start with <code>spc_</code>.`,
     '<b>Shared project info</b> (bridgeSuite.v1.projectMeta): Project, Job #, Client, Prepared by, Checked by and Date are shared and received. No other hand-offs in Phase 1.']);
   H('Limitations');
   UL([NL('Thin-wall torsion is approximate: verify J and C<sub>w</sub> for thick or unusual sections.', [['Stocky elements', '(b/t &lt; 10) are flagged.'],
@@ -7318,18 +7319,60 @@ function exportDxf(O) {
    tool's own result (R) formatted as the Section and Properties tabs show it (nf, un). Model space, full size in the display
    units (in, or mm with metric scales). The Export DXF dialog (MASSPROP check) is unchanged.
    Saved: the chosen sheet (per browser, key spc_dwgSheet_v1); the open output tab is kept in M.ui.outTab as for the other tabs.
+   SPDW2 (2026-12-08, the Steel Bridge drawing upgrades LDRA, DIM16, LDRO, SFIL, SBSEL carried over): filled arrowheads on the dimensions
+   and the part-label leaders; the overall dimensions in inches to the nearest 1/16 in (the centroid dimensions keep the tool's decimals);
+   the part-label column kept above the dimensions below the section; section fills of the parts (per browser, key spc_dwgFill_v1:
+   'off' written, else colour); sheet selection for print and DXF (in memory only).
    Title block: the Project fields (Project, Job #, Prepared by, Date, Checked by), which the shared project info fills.
    ===================================================================== */
 const SPDW_IN = [[1, 'FULL SIZE'], [2, '6" = 1\'-0"'], [4, '3" = 1\'-0"'], [8, '1 1/2" = 1\'-0"'], [12, '1" = 1\'-0"'], [16, '3/4" = 1\'-0"'], [24, '1/2" = 1\'-0"'], [32, '3/8" = 1\'-0"'], [48, '1/4" = 1\'-0"'], [96, '1/8" = 1\'-0"']];
 const SPDW_MM = [[1, '1:1'], [2, '1:2'], [5, '1:5'], [10, '1:10'], [20, '1:20'], [25, '1:25'], [50, '1:50'], [100, '1:100']];
-const SPDW = { W: 17, H: 11, m: 0.375, tbH: 1.0, key: 'spc_dwgSheet_v1', cur: null, B: null };
+const SPDW = { W: 17, H: 11, m: 0.375, tbH: 1.0, key: 'spc_dwgSheet_v1', cur: null, B: null, sel: new Set() };   /* sel: SPDW2 sheet selection (ids), in memory only */
+/* SPDW2 (DIM16 as the Steel Bridge sheets, in inches as the Base Plate sheets BPDW2): a dimension's measured length to the nearest 1/16 in (21.4" -> 21 3/8") */
+const spdwIn16 = v => SharedDxf.frac(Math.round(Math.abs(v) * 16) / 16, 16) + '"';
+/* SPDW2 (LDRA as the Steel Bridge sheets, SBDDrawings.arrow): a filled arrowhead (opaque SOLID) at the tip of a leader drawn from 'from' to 'tip',
+   0.75 h long and 0.3 h each side (h = the sheet's text height D.h), never longer than the leader */
+function spdwArrow(D, l, tip, from) { const dx = tip[0] - from[0], dy = tip[1] - from[1], L = Math.hypot(dx, dy); if (L < 1e-9) return;
+  const ux = dx / L, uy = dy / L, len = Math.min(0.75 * D.h, L), w = 0.3 * D.h * len / (0.75 * D.h), bx = tip[0] - ux * len, by = tip[1] - uy * len;
+  D.solid(l, [[tip[0], tip[1]], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]], { opaque: true }); }
+/* SPDW2 (SFIL as the Steel Bridge sheets; the band cut adapted from PS Bridge ui/fills.js PSBFills.bands / keyhole): section fills of the parts
+   on the SECTION AND PROPERTIES sheet, per browser (key spc_dwgFill_v1): 'color' (default) or 'off' (outlines only, the sheet as before).
+   Parts with n = 1 steel blue, parts with n != 1 (transformed, e.g. concrete) grey; holes and tube voids left open. DXF R12 (no HATCH, no
+   transparency): each region cut into horizontal bands at its vertex levels, each band's inside spans 3- or 4-corner SOLIDs on SPC-PARTS-FILL /
+   SPC-PARTS-N-FILL, written before the outlines (opaque in CAD: freeze those layers to hide them); the preview draws the region's outline
+   (holes joined by a zero-width cut) at 50 % opacity behind everything. Display and export only. */
+const SPDW_FILL = { s: { c: '#2f6db3', aci: 152 }, n: { c: '#8f9aa5', aci: 8 } };
+const spdwFillMode = () => lsGet('spc_dwgFill_v1') === 'off' ? 'off' : 'color';
+const spdwArea = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+function spdwBands(rings) {
+  const edges = []; rings.forEach(R => R.forEach((p, i) => { const q = R[(i + 1) % R.length]; if (Math.abs(p[1] - q[1]) > 1e-12) edges.push(p[1] < q[1] ? [p, q] : [q, p]); }));
+  const ys = [...new Set(rings.flatMap(R => R.map(p => p[1])))].sort((a, b) => a - b), out = [];
+  const xAt = (e, y) => e[0][0] + (e[1][0] - e[0][0]) * (y - e[0][1]) / (e[1][1] - e[0][1]);
+  for (let j = 0; j + 1 < ys.length; j++) {
+    const ya = ys[j], yb = ys[j + 1]; if (yb - ya < 1e-9) continue; const ym = (ya + yb) / 2;
+    const X = edges.filter(e => e[0][1] <= ya + 1e-12 && e[1][1] >= yb - 1e-12).map(e => ({ m: xAt(e, ym), a: xAt(e, ya), b: xAt(e, yb) })).sort((u, v) => u.m - v.m);
+    for (let k = 0; k + 1 < X.length; k += 2) { const L = X[k], Rr = X[k + 1]; if (Rr.m - L.m < 1e-12) continue;
+      const Q = [[L.a, ya], [Rr.a, ya], [Rr.b, yb], [L.b, yb]];
+      out.push(Math.abs(Q[0][0] - Q[1][0]) < 1e-12 ? [Q[0], Q[2], Q[3]] : Math.abs(Q[2][0] - Q[3][0]) < 1e-12 ? [Q[0], Q[1], Q[2]] : Q); }
+  }
+  return out;
+}
+/* SPDW2 (SBSEL as the Steel Bridge Drawings tab, BPDW2): "1-3, 4" -> { nums, bad }; [1,2,3,5] -> "1-3, 5"; the DXF of some sheets of the built
+   drawing (their own entity ranges, written by the same writer; each sheet at its model-space place and with its "n OF N" of the full set) */
+function spdwRange(t) { const nums = new Set(), bad = [];
+  String(t || '').replace(/[–—]/g, '-').split(/[\s,;]+/).filter(Boolean).forEach(tok => { const m = /^(\d+)(?:-(\d+))?$/.exec(tok); if (!m) { bad.push(tok); return; }
+    let a = +m[1], b = m[2] != null ? +m[2] : a; if (a > b) { const q = a; a = b; b = q; } for (let i = a; i <= b && i - a < 1000; i++) nums.add(i); });
+  return { nums: [...nums].sort((a, b) => a - b), bad }; }
+function spdwRuns(ns) { const o = []; let i = 0; while (i < ns.length) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; o.push(j > i ? ns[i] + '-' + ns[j] : String(ns[i])); i = j + 1; } return o.join(', '); }
+function spdwSubsetDXF(B, list) { const D2 = SharedDxf.drawing(); D2.E = [].concat(...list.map(s => B.D.E.slice(s.i0, s.i1))); D2.L = B.D.L; D2.lt = B.D.lt; D2.ds = B.D.ds; return D2.toDXF({ ltscale: 1, insunits: B.mm ? 4 : 1 }); }
 const spdwU = s => String(s == null ? '' : s).replace(/²/g, '^2').replace(/³/g, '^3').replace(/⁴/g, '^4').replace(/⁶/g, '^6').replace(/<[^>]+>/g, '').replace(/·/g, ':').replace(/x̄/g, 'XBAR').replace(/ȳ/g, 'YBAR').replace(/θ/g, 'THETA').replace(/r̄/g, 'R');
 function spdwBuild() {
   if (!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
   if (!R || !R.ok) throw new Error('no results (input errors)');
   const mm = unitSys() === 'mm', f = mm ? 25.4 : 1, pu = mm ? 25.4 : 1, SC = mm ? SPDW_MM : SPDW_IN, uL = mm ? 'mm' : 'in';
   const fmtL = v => nf(v / f, 'L') + (mm ? ' mm' : '"');   // dimension text as the tool shows lengths (model units in -> internal in)
-  const D = SharedDxf.drawing({ prefix: 'SPC-', fmt: fmtL }), S = [], p = M.project || {};
+  const D = SharedDxf.drawing({ prefix: 'SPC-', fmt: mm ? fmtL : spdwIn16, dimArrows: true }), S = [], p = M.project || {};   /* SPDW2: DIM16 (inches to 1/16), LDRA arrowheads */
+  const fillOn = spdwFillMode() === 'color';
   const L = { part: D.layer('PARTS', 7), partn: D.layer('PARTS-N', 3), hole: D.layer('HOLES', 1), cen: D.layer('CENTROID', 6), ax: D.layer('AXES', 6, 'CENTER'), dim: D.layer('DIMS', 3), txt: D.layer('TEXT', 7), tbl: D.layer('TABLE', 7), tb: D.layer('TBLK', 7), br: D.layer('BRDR', 7) };
   const scName = k => (SC.find(q => q[0] === k) || [0, '1:' + k])[1];
   const AW = SPDW.W - 2 * SPDW.m - 0.5, AH = SPDW.H - 2 * SPDW.m - SPDW.tbH - 0.6;
@@ -7381,6 +7424,21 @@ function spdwBuild() {
   /* ---------- 1. SECTION AND PROPERTIES ---------- */
   sheet('sec', 'SECTION AND PROPERTIES', P => {
     const h = 0.09 * P, i0 = D.mark();
+    /* SPDW2 (SFIL): the fills first (behind the outlines in the DXF too): each material ring of each part, minus every hole or void ring
+       whose first point lies in it (round parts as 48-sided polygons) */
+    if (fillOn) {
+      const ringOf = pr => { let R0 = pr.k === 'circ' ? Array.from({ length: 48 }, (_, i) => [pr.c[0] + pr.r * Math.cos(Math.PI * i / 24), pr.c[1] + pr.r * Math.sin(Math.PI * i / 24)]) : pr.pts;
+        R0 = R0.map(toM).filter((v, i, a) => !(i && Math.hypot(v[0] - a[i - 1][0], v[1] - a[i - 1][1]) < 1e-9 * f));
+        while (R0.length > 1 && Math.hypot(R0[0][0] - R0[R0.length - 1][0], R0[0][1] - R0[R0.length - 1][1]) < 1e-9 * f) R0.pop();
+        return R0.length >= 3 && Math.abs(spdwArea(R0)) > 1e-12 ? R0 : null; };
+      const voids = []; R.parts.forEach(q => q.G.prims.forEach(pr => { if (pr.s < 0) { const r0 = ringOf(pr); if (r0) voids.push(r0); } }));
+      const inR = (x, y, P0) => { let c = false; for (let i = 0, j = P0.length - 1; i < P0.length; j = i++) { const a = P0[i], b = P0[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+      R.parts.forEach(q => { const nn = Math.abs(q.n - 1) > 1e-12, K = nn ? SPDW_FILL.n : SPDW_FILL.s, lay = D.layer(nn ? 'PARTS-N-FILL' : 'PARTS-FILL', K.aci);
+        q.G.prims.forEach(pr => { if (!(pr.s > 0)) return; const O = ringOf(pr); if (!O) return; const H = voids.filter(v => inR(v[0][0], v[0][1], O));
+          const ccw = spdwArea(O) < 0 ? O.slice().reverse() : O; let pp = ccw.concat([ccw[0]]);
+          H.forEach(v => { const cw = spdwArea(v) > 0 ? v.slice().reverse() : v; pp = pp.concat(cw, [cw[0], ccw[0]]); });
+          spdwBands([O, ...H]).forEach((Q, i) => D.solid(lay, Q, i ? { bg: true, color: K.c, opacity: 0.5, noPreview: true } : { bg: true, color: K.c, opacity: 0.5, poly: pp })); }); });
+    }
     R.parts.forEach(q => { const ly = Math.abs(q.n - 1) > 1e-12 ? L.partn : L.part;
       q.G.prims.forEach(pr => { const l = pr.s < 0 ? L.hole : ly;
         if (pr.k === 'circ') { const c = toM(pr.c); D.circle(l, c[0], c[1], pr.r * f); return; }
@@ -7392,16 +7450,28 @@ function spdwBuild() {
     const cs = 0.12 * P; D.line(L.cen, c[0] - cs, c[1], c[0] + cs, c[1]); D.line(L.cen, c[0], c[1] - cs, c[0], c[1] + cs); D.circle(L.cen, c[0], c[1], 0.04 * P);
     const th = R.thp || 0, rot = Math.abs(Math.sin(2 * th)) > 1e-6;
     if (rot) { const a = 0.6 * ext; [[R.u1, '1'], [R.u2, '2']].forEach(([u, n]) => { D.line(L.ax, c[0] - a * u[0], c[1] - a * u[1], c[0] + a * u[0], c[1] + a * u[1], D.ltype('CENTER')); D.text(L.cen, c[0] + (a + 0.12 * P) * u[0], c[1] + (a + 0.12 * P) * u[1] - h / 2, h, n, 1); }); }
-    D.text(L.cen, c[0] + 0.18 * P, c[1] + 0.06 * P, 0.08 * P, 'CENTROID', 0);
-    // dimensions: overall extents, and the centroid from the bottom and the left extreme fibres (c_bottom, c_left, Properties tab)
-    D.dimH(L.dim, bb[0], c[0], bb[1] - 0.45 * P, bb[1], '<> (C LEFT)');
-    D.dimH(L.dim, bb[0], bb[2], bb[1] - 0.85 * P, bb[1]);
-    D.dimV(L.dim, bb[1], c[1], bb[2] + 0.45 * P, bb[2], '<> (C BOTTOM)');
-    D.dimV(L.dim, bb[1], bb[3], bb[2] + 0.85 * P, bb[2]);
     // part labels: a column to the left, with leaders to each part's centroid
     const lab = R.parts.map(q => ({ q, c: toM(q.geo.c), s: spdwU(((q.pt.lbl || q.pt.id) + ': ' + partDesc(q.pt) + (Math.abs(q.n - 1) > 1e-12 ? ', n = ' + q.n : '') + (q.use ? ', AISC TAB.' : '')).toUpperCase()) })).sort((a, b) => b.c[1] - a.c[1]);
-    const xl = bb[0] - 0.6 * P, gap = 0.28 * P, yTop = (bb[1] + bb[3]) / 2 + (lab.length - 1) * gap / 2;
-    lab.forEach((o, j) => { const y = yTop - j * gap; D.text(L.txt, xl, y - 0.04 * P, 0.08 * P, o.s, 2); D.line(L.txt, xl + 0.05 * P, y, o.c[0], o.c[1]); D.circle(L.txt, o.c[0], o.c[1], 0.02 * P); });
+    /* SPDW2 (LDRO): the column is kept no lower than the section's bottom (it was centred on the section: a long column on a shallow section
+       reached down to the dimensions below it, and its leaders crossed them); each leader ends in a filled arrowhead (LDRA) on the part's
+       centroid in place of the small circle */
+    const xl = bb[0] - 0.6 * P, gap = 0.28 * P, yTop = Math.max((bb[1] + bb[3]) / 2 + (lab.length - 1) * gap / 2, bb[1] + (lab.length - 1) * gap);
+    /* SPDW2 (LDRO): the CENTROID label goes to the first of four places beside the marker (up right as before, down right, up left, down left)
+       that no part leader crosses (where every place is crossed: up right, as before) */
+    const ldr = lab.map((o, j) => [[xl + 0.05 * P, yTop - j * gap], o.c]), cw = 'CENTROID'.length * 0.08 * P * 0.9, chh = 0.08 * P;
+    const segX = (p1, p2, p3, p4) => { const d = (a, q, r) => (q[0] - a[0]) * (r[1] - a[1]) - (q[1] - a[1]) * (r[0] - a[0]); return d(p1, p2, p3) * d(p1, p2, p4) < 0 && d(p3, p4, p1) * d(p3, p4, p2) < 0; };
+    const boxHit = (x0, y0) => { const B4 = [[x0, y0], [x0 + cw, y0], [x0 + cw, y0 + chh], [x0, y0 + chh]];
+      return ldr.some(([a, q]) => (Math.min(a[0], q[0]) <= x0 + cw && Math.max(a[0], q[0]) >= x0 && Math.min(a[1], q[1]) <= y0 + chh && Math.max(a[1], q[1]) >= y0) && ([0, 1, 2, 3].some(i => segX(a, q, B4[i], B4[(i + 1) % 4])) || (q[0] > x0 && q[0] < x0 + cw && q[1] > y0 && q[1] < y0 + chh))); };
+    const cand = [[c[0] + 0.18 * P, c[1] + 0.06 * P, 0], [c[0] + 0.18 * P, c[1] - 0.14 * P, 0], [c[0] - 0.18 * P, c[1] + 0.06 * P, 2], [c[0] - 0.18 * P, c[1] - 0.14 * P, 2]];
+    const cpos = cand.find(([x, y, j]) => !boxHit(j === 2 ? x - cw : x, y)) || cand[0];
+    D.text(L.cen, cpos[0], cpos[1], 0.08 * P, 'CENTROID', cpos[2]);
+    // dimensions: overall extents, and the centroid from the bottom and the left extreme fibres (c_bottom, c_left, Properties tab)
+    // SPDW2: the centroid dimensions quote a computed result, so they keep the tool's decimals (fmtL); the overall dimensions are to 1/16 in (D.fmt)
+    D.dimH(L.dim, bb[0], c[0], bb[1] - 0.45 * P, bb[1], fmtL(c[0] - bb[0]) + ' (C LEFT)');
+    D.dimH(L.dim, bb[0], bb[2], bb[1] - 0.85 * P, bb[1]);
+    D.dimV(L.dim, bb[1], c[1], bb[2] + 0.45 * P, bb[2], fmtL(c[1] - bb[1]) + ' (C BOTTOM)');
+    D.dimV(L.dim, bb[1], bb[3], bb[2] + 0.85 * P, bb[2]);
+    lab.forEach((o, j) => { const y = yTop - j * gap; D.text(L.txt, xl, y - 0.04 * P, 0.08 * P, o.s, 2); D.line(L.txt, xl + 0.05 * P, y, o.c[0], o.c[1]); spdwArrow(D, L.txt, o.c, [xl + 0.05 * P, y]); });
     const sb = D.bbox(i0);
     D.text(L.txt, (sb[0] + sb[2]) / 2, sb[1] - 0.4 * P, 0.16 * P, 'SECTION', 1);
     D.text(L.txt, (sb[0] + sb[2]) / 2, sb[1] - 0.62 * P, 0.09 * P, ('SCALE ' + scName(P / pu) + ';  ' + (mm ? 'MM' : 'INCHES') + ';  +X RIGHT, +Y UP, AS ENTERED' + (R.anyN ? ';  TRANSFORMED SECTION (n)' : '')).toUpperCase(), 1);
@@ -7442,20 +7512,50 @@ function buildDwg(pg) {
   T.innerHTML = '<div class="spdwBar"><label>Sheet <select id="spdwSheet">' + B.S.map((s, j) => '<option value="' + s.id + '"' + (s === cur ? ' selected' : '') + '>' + (j + 1) + '. ' + esc(s.title) + '</option>').join('') + '</select></label> ' +
     '<button type="button" class="btn" id="spdwDxf">Download DXF (' + B.S.length + ' sheets)</button> ' +
     '<button type="button" class="btn" id="spdwPrint1" title="Print the sheet shown: one 11 x 17 in landscape page at its plot scale">Print sheet</button> ' +
-    '<button type="button" class="btn" id="spdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets (' + B.S.length + ')</button></div>' +
+    '<button type="button" class="btn" id="spdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets (' + B.S.length + ')</button> ' +
+    '<button type="button" class="btn" id="spdwPrintSel" title="Print the ticked sheets (sheet index below), in sheet order: one 11 x 17 in page each at its plot scale">Print selected (0)</button> ' +
+    '<button type="button" class="btn" id="spdwDxfSel" title="One DXF file with only the ticked sheets, each where it is in the full file">Download DXF of selected (0)</button> ' +
+    '<label title="Section fills of the parts on the SECTION AND PROPERTIES sheet (screen, print and DXF); remembered in this browser">Section fills <select id="spdwFill"><option value="color">Colour</option><option value="off">Off</option></select></label></div>' +
     '<div class="hint">' + esc(SharedDxf.PRINT_NOTE) + '</div>' +
     '<div class="hint spNL">' + spNL('One DXF file (AutoCAD R12, model space, full size in ' + (B.mm ? 'millimetres' : 'inches') + '):', [['Sheets:', 'each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],
-      ['Layers', 'SPC-PARTS, SPC-PARTS-N, SPC-HOLES, SPC-CENTROID, SPC-AXES, SPC-DIMS, SPC-TEXT, SPC-TABLE, SPC-TBLK, SPC-BRDR.'], ['Export DXF:', 'the <b>Export DXF</b> button at the top (the geometry for the AutoCAD MASSPROP check) is unchanged.'],
-      ['Title block:', 'the Project fields (Project, Job #, Prepared by, Date, Checked by, Member).']]) + '</div>' +
+      ['Layers', 'SPC-PARTS, SPC-PARTS-N, SPC-HOLES, SPC-CENTROID, SPC-AXES, SPC-DIMS, SPC-TEXT, SPC-TABLE, SPC-TBLK, SPC-BRDR; with section fills SPC-PARTS-FILL and SPC-PARTS-N-FILL.'], ['Export DXF:', 'the <b>Export DXF</b> button at the top (the geometry for the AutoCAD MASSPROP check) is unchanged.'],
+      ['Title block:', 'the Project fields (Project, Job #, Prepared by, Date, Checked by, Member).'],
+      ['Dimensions:', 'with filled arrowheads. The overall width and depth ' + (B.mm ? 'in millimetres as the tool shows lengths' : 'in inches to the nearest 1/16 in (e.g. a 21.4 in depth reads 21 3/8")') + '; the centroid dimensions (C LEFT, C BOTTOM) quote the computed centroid as the Properties tab shows it, not rounded to a drafting fraction.'],
+      ['Leaders:', 'each part label\'s leader ends in a filled arrowhead on the part\'s centroid. The label column is kept no lower than the bottom of the section, so no leader crosses the dimensions below it.'],
+      ['Section fills:', 'each part filled behind the outlines on the SECTION AND PROPERTIES sheet: parts with n = 1 blue, transformed parts (n ≠ 1, e.g. concrete) grey; holes and tube voids left open. In the DXF the fills are SOLIDs on SPC-PARTS-FILL and SPC-PARTS-N-FILL (each region cut into horizontal bands; opaque in CAD: freeze those layers to hide them). Off draws the outlines only. Display only: the fills are not used in any calculation (overlapping parts show darker where they overlap).'],
+      ['Selection:', 'tick sheets in the index (All / None, or a range such as 1-2) to print or download only those, in sheet order; the selection is kept while the tool is open (not saved). The DXF of selected keeps each sheet where it is in the full file and its sheet number of the full set; the full-set DXF is unchanged.']]) + '</div>' +
     '<div class="spdwHead"><b>' + (B.S.indexOf(cur) + 1) + '. ' + esc(cur.title) + '</b> · scale ' + esc(scTxt(cur)) + (cur.over ? ' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>' : '') + '</div>' +
     '<div class="spdwBox"></div><div class="hint">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</div>' +
-    '<div class="tscroll"><table class="tbl spdwIdx"><tr><th>No.</th><th class="lft">Sheet</th><th>Scale</th><th class="lft">Worked in</th></tr>' + B.S.map((s, j) =>
-      '<tr data-spdw="' + s.id + '"' + (s === cur ? ' class="on"' : '') + '><td>' + (j + 1) + '</td><td class="lft">' + esc(s.title) + '</td><td>' + esc(scTxt(s)) + '</td><td class="lft">' + (s.src ? '<a href="#" data-spdwgo="' + s.src[0] + '">' + esc(s.src[1]) + ' tab</a>' : '—') + '</td></tr>').join('') + '</table></div>';
+    '<div class="spdwBar"><span id="spdwSelN">0 of ' + B.S.length + ' sheets selected</span> · <button type="button" class="btn sm" id="spdwSelAllB">All</button> <button type="button" class="btn sm" id="spdwSelNone">None</button> · ' +
+      '<label>Sheets <input type="text" id="spdwRng" size="10" style="width:7em" placeholder="1-2"></label> <button type="button" class="btn sm" id="spdwRngGo">Tick</button> <span id="spdwRngMsg" class="hint"></span></div>' +
+    '<div class="tscroll"><table class="tbl spdwIdx"><tr><th><input type="checkbox" id="spdwSelAll" title="All / none"></th><th>No.</th><th class="lft">Sheet</th><th>Scale</th><th class="lft">Worked in</th></tr>' + B.S.map((s, j) =>
+      '<tr data-spdw="' + s.id + '"' + (s === cur ? ' class="on"' : '') + '><td><label><input type="checkbox" data-spsel="' + s.id + '"' + (SPDW.sel.has(s.id) ? ' checked' : '') + '></label></td><td>' + (j + 1) + '</td><td class="lft">' + esc(s.title) + '</td><td>' + esc(scTxt(s)) + '</td><td class="lft">' + (s.src ? '<a href="#" data-spdwgo="' + s.src[0] + '">' + esc(s.src[1]) + ' tab</a>' : '—') + '</td></tr>').join('') + '</table></div>';
   T.appendChild(spcWorkedIn([['cTab', 'A'], ['cCen', 'x̄, ȳ'], ['cI', 'I<sub>x</sub>, I<sub>y</sub>, I<sub>xy</sub>, S, r<sub>x</sub>, r<sub>y</sub>'], ['cP', 'I<sub>1</sub>, I<sub>2</sub>, θ<sub>p</sub>, r<sub>min</sub>'], ['plZx', 'Z<sub>x</sub>'], ['plZy', 'Z<sub>y</sub>'], ['tJ', 'J'], ['tCw', 'C<sub>w</sub>, shear centre']]));
   SharedDxf.viewer(T.querySelector('.spdwBox'), SharedDxf.sheetSVG(B.D, cur), { height: '64vh' });
   const pick = id => { SPDW.cur = id; lsSet(SPDW.key, id); renderTab(); };
   T.querySelector('#spdwSheet').addEventListener('change', e => pick(e.target.value));
-  T.querySelectorAll('tr[data-spdw]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a')) return; pick(tr.dataset.spdw); }));
+  T.querySelectorAll('tr[data-spdw]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, label, input')) return; pick(tr.dataset.spdw); }));
+  /* SPDW2 (SBSEL): ticked sheets, in sheet order; updated in place (no redraw); ids no longer in the set (fewer parts pages) are dropped */
+  [...SPDW.sel].forEach(id => { if (!B.S.some(s => s.id === id)) SPDW.sel.delete(id); });
+  const selList = () => B.S.filter(s => SPDW.sel.has(s.id));
+  const refreshSel = () => { const n = selList().length;
+    T.querySelector('#spdwSelN').textContent = n + ' of ' + B.S.length + ' sheets selected';
+    T.querySelector('#spdwPrintSel').textContent = 'Print selected (' + n + ')'; T.querySelector('#spdwPrintSel').disabled = !n;
+    T.querySelector('#spdwDxfSel').textContent = 'Download DXF of selected (' + n + ')'; T.querySelector('#spdwDxfSel').disabled = !n;
+    T.querySelectorAll('input[data-spsel]').forEach(c => { c.checked = SPDW.sel.has(c.dataset.spsel); });
+    const all = T.querySelector('#spdwSelAll'); all.checked = n === B.S.length; all.indeterminate = n > 0 && n < B.S.length; };
+  T.querySelectorAll('input[data-spsel]').forEach(c => c.addEventListener('change', () => { if (c.checked) SPDW.sel.add(c.dataset.spsel); else SPDW.sel.delete(c.dataset.spsel); refreshSel(); }));
+  const setAll = on => { B.S.forEach(s => { if (on) SPDW.sel.add(s.id); else SPDW.sel.delete(s.id); }); refreshSel(); };
+  T.querySelector('#spdwSelAll').addEventListener('change', e => setAll(e.target.checked));
+  T.querySelector('#spdwSelAllB').addEventListener('click', () => setAll(true));
+  T.querySelector('#spdwSelNone').addEventListener('click', () => setAll(false));
+  const rngGo = () => { const r = spdwRange(T.querySelector('#spdwRng').value), miss = r.nums.filter(k => k < 1 || k > B.S.length);
+    r.nums.forEach(k => { if (k >= 1 && k <= B.S.length) SPDW.sel.add(B.S[k - 1].id); }); refreshSel();
+    T.querySelector('#spdwRngMsg').textContent = (miss.length ? 'no sheet ' + miss.join(', ') + '. ' : '') + (r.bad.length ? 'not read: ' + r.bad.join(' ') : ''); };
+  T.querySelector('#spdwRngGo').addEventListener('click', rngGo);
+  T.querySelector('#spdwRng').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rngGo(); } });
+  const fs = T.querySelector('#spdwFill'); fs.value = spdwFillMode();
+  fs.addEventListener('change', () => { if (fs.value === 'off') lsSet('spc_dwgFill_v1', 'off'); else { try { localStorage.removeItem('spc_dwgFill_v1'); } catch (e) { } } renderTab(); });
   T.querySelectorAll('a[data-spdwgo]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); setOutTab(a.dataset.spdwgo); }));
   T.querySelector('#spdwDxf').addEventListener('click', () => { const txt = B.D.toDXF({ ltscale: 1, insunits: B.mm ? 4 : 1 }), chk = SharedDxf.validate(txt);
     if (!chk.ok) { alert('The DXF file failed its structure check:\n' + chk.errors.slice(0, 8).join('\n')); return; }
@@ -7463,6 +7563,11 @@ function buildDwg(pg) {
   const prt = list => SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [SPDW.W, SPDW.H] });
   T.querySelector('#spdwPrint1').addEventListener('click', () => prt([cur]));
   T.querySelector('#spdwPrintAll').addEventListener('click', () => prt(B.S));
+  T.querySelector('#spdwPrintSel').addEventListener('click', () => { const L = selList(); if (L.length) prt(L); });
+  T.querySelector('#spdwDxfSel').addEventListener('click', () => { const L = selList(); if (!L.length) return; const txt = spdwSubsetDXF(B, L), chk = SharedDxf.validate(txt);
+    if (!chk.ok) { alert('The DXF file failed its structure check:\n' + chk.errors.slice(0, 8).join('\n')); return; }
+    SharedDxf.download(txt, dxfFileName().replace(/\.dxf$/, '') + '_sheets_' + spdwRuns(L.map(s => B.S.indexOf(s) + 1)).replace(/, /g, '_') + '.dxf'); });
+  refreshSel();
 }
 
 /* =====================================================================
@@ -7735,7 +7840,8 @@ function spxApply(model) {
    only the substitution strings are formatted (nt, as the Calc detail tab). The long parts, part-geometry and
    parallel-axis tables start closed (lazy tables of shared/report.js: opened on a click, printed in full). Nothing is saved:
    the report is rebuilt from R whenever the tab is shown. SPRX (2026-11-03): the D11 print report is retired; "Print report" (header)
-   prints this Report from any tab, and what the print report printed is added to it (spxApply).
+   prints this Report from any tab, and what the print report printed is added to it (spxApply). SPPDF (2026-12-08): "Save PDF" in the report bar
+   writes the same model as a bookmarked PDF (shared/report-pdf.js); Print report is kept.
    ===================================================================== */
 const SPRP = { closed: new Set(), api: null, doc: null };
 const sprU = k => String(un(k) || '').replace(/²/g, '^{2}').replace(/³/g, '^{3}').replace(/⁴/g, '^{4}').replace(/⁶/g, '^{6}').replace(/·/g, '-');   // display unit as step notation
@@ -7864,6 +7970,9 @@ function buildReport(pg) {
   const tb = $('tabBar'), stick = tb && getComputedStyle(tb).position === 'sticky' ? tb.offsetHeight : 0;
   SPRP.api = SharedReport.mount(pg, o.model, { closed: SPRP.closed, onGoto: sprGoto, stick, controls: spxControls() });   /* SPRX: the Include boxes */
   SPRP.doc = SPRP.api.doc; spxWire(pg);
+  /* SPPDF (2026-12-08, as Steel and PS Bridge PDFX, Base Plate BPPDF): "Save PDF" after Print report in the report bar: the same report model as a
+     PDF with bookmarks of the § sections and subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only */
+  if (window.SharedReportPdf) SharedReportPdf.attach(pg, o.model, { file: ((M.project && M.project.name || '').trim() || 'section_properties') + '-report' });
 }
 /* [[tab:…]] links of the report: an output tab (as its tab button) */
 function sprGoto(name) {
