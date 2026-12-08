@@ -4,7 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 
 ## Open (2026-12-03)
 
-- 2026-12-05, from the PS Bridge chat: `tests/engine/sb-mlcache.test.mjs` asserts the cached analysis is at least 4× faster than uncached; on CI (run 47397159664) it failed once from timing noise (218 ms vs 844 ms needed 4×) and passed on a rerun. Engineer 2026-12-05: note it here: loosen or stabilise the timing check (e.g. compare call counts, or a median of repeats) so CI does not fail on machine load. Test-only.
+- None beyond the known limit below.
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 
