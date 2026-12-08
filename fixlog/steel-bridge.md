@@ -13859,3 +13859,21 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Legacy (Preliminary sizing Full design): 406,113 lb, D 66 in. It fails GS7 at 110.01 ft G2 (1.027) and BS6 at Pier 1 G1.
   - Auto: 413,361 lb, D 70 in, passes; ratio 1.0178.
 - **Open items:** none.
+
+## 2026-12-08 — DPOV: LL deflection case 1 at an entered L/… stricter than the owner's vehicular limit, said plainly (display only)   [no computed result changes]
+- **Why:** the engineer saw case 1 (vehicles on the mountable sidewalk) checked at L/1000 on a RIDOT project. The project's "LL deflection limit L/" (Loads tab) was 1000, and DPAIR's rule takes rq1 = max(owner vehicular L/800, entered). The engineer chose to keep that rule as built on 2026-12-08: the entered value governs wherever it is stricter. The only change is that the tool now says so where the limit is shown.
+- **Where / before / after:**
+  1. `apps/steel-bridge/ui/deflection.js` `pairHtml`: `const O = L[0].own || null, ov = !!(O && O.uR > O.veh);`. When `ov` is set:
+     - the case 1 Δ_lim cell adds "(the entered L/… is stricter than the owner's vehicular L/…: Loads tab, LL deflection limit L/)";
+     - an `alert warn` under the table says which limit is used, why, and that entering the owner's value checks case 1 at L/800.
+     - Before: only the step note said it.
+  2. `report/builders.js` `defl`: the same text in the case 1 limit cell, and the same note before the rule note.
+  3. `engine/analysis.js` `pairWhy`:
+     - before: `its g_Δ against the vehicular limit L/${O.rqV}` (it read "the vehicular limit L/1000");
+     - after: with an entered value stricter than `O.veh`, "the entered L/1000 (stricter than the owner's vehicular limit L/800, so it is used)"; otherwise as before.
+- **Check case:** `tests/engine/sb-defl-pair.test.mjs` "DPOV". The bridge is RIDOT, 10 girders, 8 in mountable sidewalks, 56 ft span.
+  - Entered L/1000: both cases are at L/1000 (unchanged), and the text names the entered value.
+  - Entered L/800: case 1 is at L/800, with the text as before.
+  - Screenshot check with D = 14 in: case 1 0.786 / 0.672 = 1.169, with the note.
+- **How verified:** sb-defl-pair, deflection-tab, sb-defl-cases, sb-defl-verdict, sb-ridot-curb and sb-massdot-curb pass. The Deflection tab was rendered in Chromium.
+- **Open items:** none.
