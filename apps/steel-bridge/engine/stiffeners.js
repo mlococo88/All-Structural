@@ -76,7 +76,7 @@
      sides: '1' | '2', bt, tp, w, gap, wf, c, Fcp } }, rows: [ TS_ROWSPEC fields, optional ut: { VUT, VUF, VUTb, … }, pl ] }.
      Returns { errors } or { errors: [], rows, types, Fyw, Fys, Fexx, g }. */
   function transverse(p, env) {
-    const E = env0(env), errors = [], Fyw = GRADES[p.gW].Fy, Fys = GRADES[p.gS].Fy, Fexx = nm(p.Fexx), L = E.lf, gO = k => k === 'dc' || k === 'dw' ? L.eta : k === 'll' ? L.eta * L.m : 1, g = k => nm(p.gam[k]) * gO(k);   // OWN6/OWN7 (OWN_K.ts)
+    const E = env0(env), errors = [], fyw = p.fyw && p.fyw.capped && p.fyw.gw === p.gW ? p.fyw : null, Fyw = fyw ? fyw.Fyw : GRADES[p.gW].Fy, Fys = GRADES[p.gS].Fy, Fexx = nm(p.Fexx), L = E.lf, gO = k => k === 'dc' || k === 'dw' ? L.eta : k === 'll' ? L.eta * L.m : 1, g = k => nm(p.gam[k]) * gO(k);   // OWN6/OWN7 (OWN_K.ts)
     const types = {}; Object.entries(p.types).forEach(([k, t]) => { const q = { k, name: t.name, role: t.role, sides: +t.sides }; ['bt', 'tp', 'w', 'gap', 'wf', 'c', 'Fcp'].forEach(f => { q[f] = nm(t[f]); if (!(q[f] >= 0)) errors.push(`Type ${k}: "${f}" must be zero or positive.`); }); if (!(q.bt > 0 && q.tp > 0 && q.w > 0)) errors.push(`Type ${k}: width, thickness, and weld size must be positive.`);
       { const sW = E.ws; if (sW && q.tp > 0) { q.tpF = q.tp; q.ws = sW; q.tp = q.tp - sW; if (!(q.tp > 0)) errors.push(`Type ${k}: the plate must be thicker than the ${frac(sW)} in sacrificial thickness (uncoated weathering steel).`); } }   // GD59: design (net) thickness
       types[k] = q; });
@@ -106,7 +106,7 @@
       r.fat = g('fat') * r.df;
       r.Rcp = t.sides * 2 * 0.6 * 0.80 * Fexx * 0.707 * t.wf * Math.max(t.bt - t.c, 0);
     });
-    const R = { errors: [], rows, types, Fyw, Fys, Fexx, g: { dc: g('dc'), dw: g('dw'), ll: g('ll'), fat: g('fat') }, env: E };
+    const R = { errors: [], rows, types, Fyw, ...(fyw ? { fyw } : {}), Fys, Fexx, g: { dc: g('dc'), dw: g('dw'), ll: g('ll'), fat: g('fat') }, env: E };
     return R;
   }
 
@@ -161,6 +161,7 @@
   /* transverseSteps(R, r): the worked steps of one row of transverse(). */
   function transverseSteps(R, r) {
     const w = St().work('ts' + r.i), t = r.t, g = R.g, Fyw = R.Fyw, Fys = R.Fys, tbl = `${ED} Tables 3.4.1-1, 3.4.1-2`, okS = (a, b) => ge(b, a);
+    { const fs = window.SBDSections && R.fyw ? window.SBDSections.fywStep(R.fyw) : null; if (fs) w.add(fs); }   // HYB-1 (2026-12-08): the web F_y used, Art. 6.10.1.3
     (r.plAdj || []).forEach(a => w.add({ id: 'pl.' + a.k, label: `${a.k} used: the owner multiplier m not on the pedestrian part`, sym: 'V_{LL+IM}', eq: 'v - q_{PL} + \\frac{q_{PL}}{m}', sub: `${n2(a.v0)} - ${n2(a.q)} + \\frac{${n2(a.q)}}{${n2(a.q / (a.v - a.v0 + a.q))}}`, value: a.v, unit: 'kip', d: 2, ref: `${ED} Art. 3.6.1.6, Table 3.4.1-1`, note: 'GirderDetail GD45: γ_LL ηm × it = γ_LL ηm (LL+IM) + γ_LL η PL (sb-ped-owner PR).' }));
     w.add({ id: 'bmin', label: 'Minimum projecting width (TS1)', sym: 'b_{t} \\ge 2.0 + \\frac{D}{30}', eq: '', sub: `${n2(t.bt)} ${okS(2 + r.D / 30, t.bt) ? '\\ge' : '\\lt'} 2.0 + \\frac{${n2(r.D)}}{30} = ${n2(2 + r.D / 30)}`, value: (2 + r.D / 30) / t.bt, unit: '', d: 3, ref: `${ED} Eq. 6.10.11.1.2-1`, ok: okS(2 + r.D / 30, t.bt) });
     w.add({ id: 'bmax', label: 'Projecting width, upper limit (TS2)', sym: 'b_{t} \\le 16t_{p}', eq: '', sub: `${n2(t.bt)} ${okS(t.bt, 16 * t.tp) ? '\\le' : '\\gt'} 16(${n4(t.tp)}) = ${n2(16 * t.tp)}`, value: t.bt / (16 * t.tp), unit: '', d: 3, ref: `${ED} Eq. 6.10.11.1.2-2`, ok: okS(t.bt, 16 * t.tp), note: t.ws ? `t_p is the design thickness ${frac(t.tpF)} − ${frac(t.ws)} in (sacrificial, uncoated weathering steel).` : '' });
@@ -227,7 +228,7 @@
       ['RDC1', 'RDC2', 'RDW', 'RLL'].forEach(f => { if (!isFinite(num(r[f]))) errors.push(`${lbl}: "${f}" must be a number.`); });
       if (!types[r.type]) errors.push(`${lbl}: stiffener type must be A or B.`); });
     if (errors.length) return { errors };
-    const L = E.lf, gO = k => k === 'dc' || k === 'dw' ? L.eta : k === 'll' ? L.eta * L.m : 1, g = k => num(B.gam[k]) * gO(k), Fys = gS.Fy, Fyw = gW.Fy, rootE = Math.sqrt(ES / Fys);   // OWN6/OWN7 (OWN_K.bstf)
+    const L = E.lf, gO = k => k === 'dc' || k === 'dw' ? L.eta : k === 'll' ? L.eta * L.m : 1, g = k => num(B.gam[k]) * gO(k), Fys = gS.Fy, fyw = B.fyw && B.fyw.capped && B.fyw.gw === B.gW ? B.fyw : null, Fyw = fyw ? fyw.Fyw : gW.Fy, rootE = Math.sqrt(ES / Fys);   // OWN6/OWN7 (OWN_K.bstf)
     const rows = B.rows.map((r0, i) => {
       const r = { i, name: r0.name || `Bearing ${i + 1}`, type: r0.type }; ['tw', 'bft', 'bfb', 'tfb', 'ed', 'RDC1', 'RDC2', 'RDW', 'RLL'].forEach(f => r[f] = num(r0[f]));
       const t = types[r.type], tw = r.tw;
@@ -258,7 +259,7 @@
       r.wMin = Math.max(tw, t.tpF ?? t.tp) > 0.75 ? 0.3125 : 0.25;
       return r;
     });
-    return { errors: [], D, Fys, Fyw, Fexx, types, rows, rootE, gS, gW, g: { dc: g('dc'), dw: g('dw'), ll: g('ll') }, env: E };
+    return { errors: [], D, Fys, Fyw, ...(fyw ? { fyw } : {}), Fexx, types, rows, rootE, gS, gW, g: { dc: g('dc'), dw: g('dw'), ll: g('ll') }, env: E };
   }
   /* bearingChecks(R): bsChecks(R). */
   function bearingChecks(R) {
@@ -289,6 +290,7 @@
   /* bearingSteps(R, r): the worked steps of one bearing (with its stiffener type's BS1). */
   function bearingSteps(R, r) {
     const t = R.types[r.type], w = St().work('bs' + r.i), g = R.g, okS = (d, c) => ge(c, d), tbl = `${ED} Tables 3.4.1-1, 3.4.1-2`;
+    { const fs = window.SBDSections && R.fyw ? window.SBDSections.fywStep(R.fyw) : null; if (fs) w.add(fs); }   // HYB-1 (2026-12-08): the web F_y used, Art. 6.10.1.3
     (r.plAdj || []).forEach(a => w.add({ id: 'pl.' + a.k, label: `${a.k} used: the owner multiplier m not on the pedestrian part`, sym: 'R_{LL+IM}', eq: 'v - q_{PL} + \\frac{q_{PL}}{m}', sub: `${n2(a.v0)} - ${n2(a.q)} + \\frac{${n2(a.q)}}{${n2(a.q / (a.v - a.v0 + a.q))}}`, value: a.v, unit: 'kip', d: 2, ref: `${ED} Art. 3.6.1.6, Table 3.4.1-1`, note: 'GirderDetail GD45: γ_LL ηm × it = γ_LL ηm (LL+IM) + γ_LL η PL (sb-ped-owner PR).' }));
     const wt = St().work('bsT' + t.k), lim = 0.48 * t.tp * R.rootE;
     wt.add({ id: 'b', label: `Type ${t.k}: projecting width (BS1)`, sym: 'b_{t} \\le 0.48t_{p}\\sqrt{\\frac{E}{F_{ys}}}', eq: '', sub: `${n2(t.bt)} ${okS(t.bt, lim) ? '\\le' : '\\gt'} 0.48(${n4(t.tp)})\\sqrt{\\frac{29{,}000}{${n2(R.Fys)}}} = ${n2(lim)}`, value: t.bt / lim, unit: '', d: 3, ref: `${ED} Eq. 6.10.11.2.2-1`, ok: okS(t.bt, lim), note: 'Prevents local buckling of the plates, so the column check uses Q = 1.' });

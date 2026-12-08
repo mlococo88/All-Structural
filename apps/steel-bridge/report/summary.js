@@ -70,6 +70,15 @@
     const gov = cells.filter(q => q.r != null).reduce((a, q) => (!a || gr(q.r) > gr(a.r) ? q : a), null) || cells[0];
     return { R, cells, st, gov };
   }
+  /* HYB-1 (engineer decision 2026-12-08): hybCell(P): the AASHTO LRFD 10th Ed. Art. 6.10.1.3 minimum web yield strength of a hybrid project
+     (report/builders.js hybReq: F_yw ≥ max(0.70F_yf,max, 36 ksi), the grades as specified; a requirement, no ratio), null for a project
+     without a hybrid section. Not a column of the girder table (the grades are the project's, one set for every girder type): overall()
+     counts it once for the bridge, after at least one girder module has run (as the deck slab), PASS or FAIL (N.G.), and returns it as .hyb.
+     A project without a hybrid section: nothing changes. */
+  function hybCell(P) {
+    const RB = W().SBDReportBuild; let H = null; try { H = RB && RB.hybReq ? RB.hybReq(P) : null; } catch (e) { H = null; }
+    return H ? { st: H.ok ? 'pass' : 'fail', r: null, ok: H.ok, value: H.value, mod: 'Hybrid girder', check: H.check, loc: H.loc, tab: 'sec', need: H.need, Fyw: H.Fyw } : null;
+  }
   /* SBDIA (2026-11-10): with a rolled or channel diaphragm as the intermediate bracing (crossframes.dia.on = 'yes') the Cross-frames column
      and chip read "Diaphragms" (checks CF10, CF11, CFD, CFE; CF1 to CF9 are not made). Display only: the column id 'cf' and the group key
      'Cross-frames' (data-sdgrp, the Report's governing group) are unchanged. label(c, P): the column as shown; grpLabel(grp, P): the chip name. */
@@ -170,8 +179,11 @@
       if (q.r != null && !isFinite(q.r)) nan.push({ G: DECK_G, c: DECK_COL, q });
       if (q.r != null && isFinite(q.r) && (!top || q.r > top.q.r)) top = { G: DECK_G, c: DECK_COL, q }; });
     if (deckIn) byCol.deck = { G: DECK_G, c: DECK_COL, q: deck.gov };
+    // HYB-1 (2026-12-08): the Art. 6.10.1.3 minimum web yield strength of a hybrid project, once for the bridge (pass / fail), when a girder module has run
+    const hyb = hybCell(P), hybIn = !!hyb && ran;
+    if (hybIn) n[hyb.st] = (n[hyb.st] || 0) + 1;
     const verdict = n.fail ? 'FAIL' : n.review ? 'REVIEW' : n.pass ? 'PASS' : '—';
-    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}) };
+    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}), ...(hyb ? { hyb, hybIn } : {}) };
   }
   /* grpStat(list, grp): one chip of the left summary: the columns of a module group over every girder */
   function grpStat(list, grp) {
@@ -231,5 +243,5 @@
     const best = rs.slice().sort(cmp)[0];
     return { j: best.j, r: best.v.length ? best.v[0].r : NaN, col: best.v.length ? best.v[0].c.id : null, ratios: rs.map(q => ({ j: q.j, r: q.v.length ? q.v[0].r : NaN })) };
   }
-  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G };
+  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell };
 })();

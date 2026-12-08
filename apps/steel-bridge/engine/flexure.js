@@ -353,10 +353,11 @@
       const Myc = pos ? r.yT.My : r.yB.My, Myt = pos ? r.yB.My : r.yT.My, Iyc = tfc * bfc ** 3 / 12, Iyt = tft * bft ** 3 / 12, lw = 2 * Dc / r.tw;
       const brg = prj.a6 || {}, skA = Array.isArray(brg.skews) ? brg.skews.map(v => Math.abs(+v || 0)) : [], skM = skA.length ? Math.max(...skA) : 0;
       const awcP = 2 * Dc * r.tw / (bfc * tfc), crwP = crwOf(awcP), lrwP = crwP * Math.sqrt(ES / Fyc), lrw = lrwP;   // App. A6 λ_rw (Eqs. A6.1-3, -4) = the permission's (SB2-O6)
+      const FywS = mat.fyw ? mat.fyw.FywIn : Fyw;   // HYB-1: the App. A6 limit F_yw ≤ 70 ksi on the web grade as specified (not the capped value used)
       const A6 = { Myc, Myt, My: Math.min(Myc, Myt), Iyc, Iyt, lrw, lw, awcP, crwP, lrwP, skM, curved: !!brg.curved, why: [], cond: {} };
-      A6.cond = { skew: !(skM > 20), straight: !brg.curved, FyF: !(Math.max(Fyt, Fyb) > 70), FyW: !(Fyw > 70), web: !(lw >= lrwP), Iy: !(Iyc / Iyt < 0.3), prism: !r.lt.npr };
+      A6.cond = { skew: !(skM > 20), straight: !brg.curved, FyF: !(Math.max(Fyt, Fyb) > 70), FyW: !(FywS > 70), web: !(lw >= lrwP), Iy: !(Iyc / Iyt < 0.3), prism: !r.lt.npr };
       if (skM > 20) A6.why.push(`a support is skewed ${skM.toFixed(0)}° from normal (more than 20°)`); if (brg.curved) A6.why.push('the bridge is horizontally curved');
-      if (Math.max(Fyt, Fyb) > 70) A6.why.push('a flange has F_y > 70 ksi'); if (Fyw > 70) A6.why.push('the web has F_y > 70 ksi');
+      if (Math.max(Fyt, Fyb) > 70) A6.why.push('a flange has F_y > 70 ksi'); if (FywS > 70) A6.why.push('the web has F_y > 70 ksi');
       if (lw >= lrwP) A6.why.push(`the web is slender (2D_c/t_w = ${lw.toFixed(2)} ≥ λ_rw = ${lrwP.toFixed(2)}, c_rw = ${crwP.toFixed(3)})`); if (Iyc / Iyt < 0.3) A6.why.push(`I_yc/I_yt = ${(Iyc / Iyt).toFixed(3)} < 0.3`);
       if (r.lt.npr) A6.why.push(r.lt.npr.kind === 'simp' ? 'the unbraced length is nonprismatic (the simplification of 6.10.8.2.3c is used): Appendix A6 is not used, and 6.10.8 governs (conservative)' : 'the unbraced length is nonprismatic (6.10.8.2.3c): Appendix A6 is not used, and 6.10.8 with C_b = 1.0 and F_e = γ_e f_bu governs');
       A6.ok = !A6.why.length;
@@ -665,7 +666,7 @@
     const Lb = opt.Lb != null ? opt.Lb : (g.bracing && g.bracing.Lb) || 25;
     const braces = opt.braces || (() => { const b = []; sup.slice(0, -1).forEach((x0, k) => { const x1 = sup[k + 1], n = Math.max(1, Math.ceil((x1 - x0) / Lb - 1e-9)); for (let j = 0; j < n; j++) b.push(x0 + (x1 - x0) * j / n); }); b.push(Lend); return b; })();
     const top = (dk.Ar || 0), deck = { ts: dk.ts, tdeck: dk.ts + 0.5, haunch: hP, rebar: opt.rebar || { top: { A: top, c: dk.ts / 2 }, bot: { A: 0, c: dk.ts / 2 } }, ...(opt.rebar ? {} : { arHandoff: true }) };   // arHandoff: A_r is the hand-off's (B3: GS4 not evaluated on it)
-    const Fy = { Fyt: +m.Fyf || 50, Fyb: +m.Fyf || 50, Fyw: +m.Fyw || 50, Fyr: 60, fc: +m.fc };
+    const Fy0 = { Fyt: +m.Fyf || 50, Fyb: +m.Fyf || 50, Fyw: +m.Fyw || 50, Fyr: 60, fc: +m.fc }, MDL = window.SBDModel, Fy = MDL && MDL.capMat ? MDL.capMat(Fy0, opt.fyw) : Fy0;   // HYB-1 (2026-12-08): F_yw used ≤ 1.20 F_yf,min, Art. 6.10.1.3 (opt.fyw: the project's, SBDModel.webFyOf)
     const prj = { deck, mat: Fy, n: SEC().modularRatio(+m.fc, +m.wc || 0.15, 1, 'exact').n, wc: +m.wc || 0.15, rebarInPositive: false, G, a6: { method: 'auto', skews: ((g.skew || {}).bySupport || []).slice(), curved: false } };
     const cont = sup.length > 2;
     const locs = list.map((x, k) => {

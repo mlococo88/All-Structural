@@ -338,16 +338,33 @@
     return { Rh, beta, rho, Dn, fn, steps: w.steps };
   }
 
+  /* fywStep(d): HYB-1 (engineer decision 2026-12-08): the worked step of the web yield strength used in the calculations of a hybrid
+     section whose web is stronger than 1.20 times the lower-strength flange, AASHTO LRFD 10th Ed. Art. 6.10.1.3 (paraphrased: the web
+     yield strength used in the calculations is not to exceed 120 percent of the yield strength of the lower-strength flange).
+     d: SBDModel.webFy() (mat.fyw, set only where the cap applies). Returns a plain step object (id 'Fywu', without a prefix: the caller adds
+     it to its own work, w.add(fywStep(d)), so that each module shows the value it uses where it uses it), or null when d does not cap.
+     fywSteps(d): the same step alone in work 'fyw' (id 'fyw.Fywu'), [] when d does not cap. */
+  function fywStep(d) {
+    if (!d || !d.capped) return null;
+    return { id: 'Fywu', label: 'Web yield strength used in the calculations (hybrid section: limited to 120 % of the lower-strength flange)', sym: 'F_{yw}',
+      eq: '\\min(F_{yw,spec}, 1.20F_{yf,min})', sub: `\\min(${n2(d.FywIn)}, 1.20(${n2(d.FyfMin)}))`, value: d.Fyw, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.1.3`,
+      note: `F_yw,spec = ${n2(d.FywIn)} ksi (the web grade as specified); F_yf,min = ${n2(d.FyfMin)} ksi, the smaller of the top (${n2(d.Fyt)}) and bottom (${n2(d.Fyb)}) flange yield strengths. Art. 6.10.1.3: where the web is of a higher-strength steel than a flange, the web yield strength used in the calculations is not to exceed 1.20 F_yf,min. Used for every F_yw of the calculations (shear 6.10.9, web bend-buckling F_yw/0.7, F_yr, the plastic moment's P_w, ρ of R_h, stiffeners, studs, splices); the Art. 6.10.1.3 minimum-web requirement and the App. A6 condition F_yw ≤ 70 ksi use the grade as specified.` };
+  }
+  function fywSteps(d) { const s = fywStep(d); if (!s) return []; const w = St().work('fyw'); w.add(s); return w.steps; }
+
   /* webMin(mat): HYB (2026-12-08, engineer's request "Hybrid girder" report section): the material requirement for the web of a hybrid
      section, AASHTO LRFD 10th Ed. Art. 6.10.1.3: F_yw ≥ max(0.70F_yf,max, 36 ksi), F_yf,max the larger flange F_y (as the archived
-     Steel Bridge Design's W5 check). A NEW requirement check (pass / fail, no ratio), shown only in the report's Hybrid girder section and
-     on the Section properties tab's Hybrid girder card: no other check, ratio, verdict or result reads it. Returns { need, ok, Fmax, steps }. */
+     Steel Bridge Design's W5 check). A requirement check (pass / fail, no ratio), worked in the report's Hybrid girder section and on the
+     Section properties tab's Hybrid girder card. HYB-1 (engineer decision 2026-12-08): it enters the verdict (an N.G. fails it), the Summary
+     tab, the left check summary and the Executive summary (report/summary.js hybCell, report/builders.js exec, summary, allExec); F_yw here
+     is the web grade as specified (mat.FywIn where given, else mat.Fyw), not the capped value used in the calculations (fywStep).
+     Returns { need, ok, Fmax, Fyw, steps }. */
   function webMin(mat) {
-    const w = St().work('hyb'), Fmax = Math.max(mat.Fyt, mat.Fyb), need = Math.max(0.7 * Fmax, 36), ok = mat.Fyw >= need - 1e-9;
+    const Fyw = mat.FywIn != null ? mat.FywIn : mat.Fyw, w = St().work('hyb'), Fmax = Math.max(mat.Fyt, mat.Fyb), need = Math.max(0.7 * Fmax, 36), ok = Fyw >= need - 1e-9;
     w.add({ id: 'Fyw', label: 'Hybrid section: minimum web yield strength (requirement)', sym: 'F_{yw}', eq: '\\ge \\max(0.70F_{yf,max}, 36\\ \\text{ksi})',
-      sub: `${n2(mat.Fyw)} ${ok ? '\\ge' : '<'} \\max(0.70(${n2(Fmax)}), 36) = ${n2(need)}`, value: ok ? 'OK' : 'NG', unit: '', ref: `${ED} Art. 6.10.1.3`, ok,
-      note: `F_yf,max = ${n2(Fmax)} ksi, the larger of the top (${n2(mat.Fyt)}) and bottom (${n2(mat.Fyb)}) flange yield strengths. A requirement (no ratio): shown with the hybrid girder only; no other check, ratio or verdict reads it.` });
-    return { need, ok, Fmax, steps: w.steps };
+      sub: `${n2(Fyw)} ${ok ? '\\ge' : '<'} \\max(0.70(${n2(Fmax)}), 36) = ${n2(need)}`, value: ok ? 'OK' : 'NG', unit: '', ref: `${ED} Art. 6.10.1.3`, ok,
+      note: `F_yw = ${n2(Fyw)} ksi, the web grade as specified; F_yf,max = ${n2(Fmax)} ksi, the larger of the top (${n2(mat.Fyt)}) and bottom (${n2(mat.Fyb)}) flange yield strengths. A requirement (pass / fail, no ratio): an N.G. fails the verdict (Summary tab, check summary, Executive summary).` });
+    return { need, ok, Fmax, Fyw, steps: w.steps };
   }
 
   /* ---------- the section card ---------- */
@@ -367,7 +384,7 @@
     const pl = plastic(p, dk, mat, { region: pos ? 'pos' : 'neg', rebarInPositive: !!opt.rebarInPositive });
     const dcS = { top: dc(p, s, 'top', 'steel'), bot: dc(p, s, 'bot', 'steel') }, dcR = comp ? dc(p, cr, 'bot', 'steel + rebar') : dcS.bot;
     const rhS = hybrid(p, s, mat, 's'), rh = comp ? hybrid(p, pos ? (cn || s) : cr, mat, pos ? 'cn' : 'cr') : rhS;
-    const steps = [].concat(s.steps, c3 ? c3.steps : [], cn ? cn.steps : [], comp ? cr.steps : [], pl.steps, dcS.top.steps, dcS.bot.steps, comp ? dcR.steps : [], comp ? rh.steps : [], rhS.steps);
+    const steps = [].concat(fywSteps(mat.fyw), s.steps, c3 ? c3.steps : [], cn ? cn.steps : [], comp ? cr.steps : [], pl.steps, dcS.top.steps, dcS.bot.steps, comp ? dcR.steps : [], comp ? rh.steps : [], rhS.steps);
     return { region: pos ? 'pos' : 'neg', comp, s, c3, cn, cr, pl, Dc: pos ? null : dcR.Dc, DcSteel: { top: dcS.top.Dc, bot: dcS.bot.Dc }, DcRebar: dcR.Dc,
       Rh: rh.Rh, RhSteel: rhS.Rh, Dt: pl.Dt, Dp: pl.Dp, Dcp: pl.Dcp, Mp: pl.Mp, yp: pl.yp, steps };
   }
@@ -385,5 +402,5 @@
       note: `${dm(p[k])} in as ordered (self-weight, stiffness for moments and shears, drawings and quantities); ${dm(p[k] - W[wk])} in in every strength, service, fatigue and constructibility check and every deflection.` }));
     return w.steps;
   }
-  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, rebarIn, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, webMin, card, netSteps };
+  window.SBDSections = { ES, modularRatio, steelCore, addPart, steel, composite, rebarIn, withRebar, plasticNumeric, d61pos, d61neg, plastic, dc, hybrid, webMin, fywStep, fywSteps, card, netSteps };
 })();

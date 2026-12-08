@@ -13595,3 +13595,127 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 ## 2026-12-08 — overnight pending-log run (SBVER search; HYB-1 proposal)   [pending log only; no tool change, no computed result changes]
 - **Verification against published worked examples:** searched for FHWA NHI-04-041 (LRFD Steel Girder Superstructure Design Example, Design Step 3.8), FHWA Steel Bridge Design Handbook Design Example 2A (FHWA-HIF-16-002; NSBA B952-22) and WisDOT Bridge Manual Ch. 24. No source could be opened from the session's network (all PDF hosts blocked) and search summaries did not give a full input set, so no test was added; the hosts and the plan are recorded under the item in `pending/steel-bridge.md`, which stays open.
 - **HYB-1 ([CALC]):** no code change; a proposal (cap F_yw used at 1.20 F_y of the lower-strength flange after the engineer confirms the Art. 6.10.1.3 wording and edition; the 6.10.1.3 minimum-web requirement into the verdict) written under the item in `pending/steel-bridge.md`.
+## 2026-12-08 — HYB-1: hybrid girder, web yield strength used capped at 1.20 F_yf,min; the Art. 6.10.1.3 minimum web requirement enters the verdict (engineer decision 2026-12-08)   [CALC: results change for a hybrid project whose web is stronger than 1.20 × the lower-strength flange; VERDICT: a failing minimum-web requirement now fails the verdict; no change for any other project]
+- **Decision (engineer, 2026-12-08):** (a) cap the web yield strength used in all calculations at min(F_yw, 1.20 × F_y of the lower-strength flange), with a warning where the cap applies, everywhere F_yw enters; (b) the Art. 6.10.1.3 minimum-web check (`engine/sections.js` `webMin`) feeds the verdict, the Summary and the Executive summary, shown N.G. when it fails. Closes HYB-1 in `pending/steel-bridge.md`.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 6.10.1.3, hybrid sections. Paraphrased in the tool: where the web is of a higher-strength steel than a flange, the web yield strength used in the calculations is not to exceed 120 percent of the yield strength of the lower-strength flange; the web yield strength is not to be less than the larger of 70 percent of the higher-strength flange's yield strength and 36 ksi. The edition is the one the app already cites (`ED`).
+- **§4 callout (before → after):**
+  1. **Web yield strength used, in every calculation.**
+     - Before: `F_yw` = the web grade's F_y as entered.
+     - After: `F_yw = min(F_yw,spec, 1.20 F_yf,min)`, where `F_yf,min = min(F_yt, F_yb)`. Constant: `FYW_CAP = 1.20`.
+     - Where it enters:
+       - V_p = 0.58F_ywDt_w and C (Eq. 6.10.9.3.2-3 to -6), in shear stations, panels, constructibility shear 6.10.3.3, fatigue V_cr 6.10.5.3 and rating shear
+       - web bend-buckling F_crw ≤ F_yw/0.7 (Eq. 6.10.1.9.1-1)
+       - F_yr = max(min(0.7F_yc, F_yw), 0.5F_yc) (6.10.8.2)
+       - P_w = F_ywDt_w of M_p (App. D6.1), and through it D_cp
+       - ρ = F_yw/f_n of R_h (6.10.1.10.1)
+       - transverse and bearing stiffeners (6.10.11.1, 6.10.11.2: the web's F_yw)
+       - studs P_2p / P_2n (Eq. 6.10.10.4.2-2, -8)
+       - the field splice web shear V_n (6.13.6.1.4b) and the splice's R_h
+  2. **Art. 6.10.1.3 minimum web yield strength.**
+     - Before: a requirement shown only in the report's Hybrid girder section and on the Hybrid girder card ("no other check, ratio or verdict reads it").
+     - After: the same requirement, `F_yw,spec ≥ max(0.70 F_yf,max, 36 ksi)`, is counted once for the bridge in the verdict. An N.G. is a FAIL. It appears in:
+       - the Summary tab
+       - the left check summary, as the chip "Hybrid web (6.10.1.3)"
+       - the Report Executive summary, row "Hybrid girder: web material (Art. 6.10.1.3)"
+       - the Summary of governing ratios, row "Hybrid girder"
+       - the every-girder Executive summary
+     - It is a pass / fail item with no ratio. It never decides the verdict alone: like the deck slab, it is counted only after a girder module has run.
+  3. **Decisions stated in the tool** (on the card, the Materials tab and the report's Hybrid girder section 'lim'):
+     - The minimum-web requirement and the App. A6 condition F_yw ≤ 70 ksi (`engine/flexure.js`, `A6.cond.FyW`) use the web grade as specified, not the capped value.
+     - Hand-off payload paths (GirderDetail files) take F_yt = F_yb = the file's F_yf, as before, and apply the cap with that value.
+     - This project's own payloads use the project's grades.
+- **CHECK CASE 1: the cap binds.** The built-in bridge with flanges 50W / 50W and web HPS70W (`tests/engine/sb-hyb-cap.test.mjs`).
+  - **F_yw used:** min(70, 1.20 × 50) = min(70, 60) = **60.00 ksi** (before: 70).
+  - **Segment 1, positive flexure, composite.** Plates 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom. P_s = 0.85(4.00)(114.00)(8) = 3100.8 kip, P_c = 50(16)(0.75) = 600 kip, P_t = 50(16)(1.125) = 900 kip.
+    - P_w = F_ywDt_w: 70(60)(0.5625) = 2362.5 kip before → 60(60)(0.5625) = **2025.0 kip** after.
+    - The PNA is in the top flange (P_t + P_w + P_c ≥ P_s). Ȳ = (t_c/2)[(P_w + P_t − P_s)/P_c + 1]:
+      - before: 0.375[(2362.5 + 900 − 3100.8)/600 + 1] = 0.476063 in
+      - after: 0.375[(2025 + 900 − 3100.8)/600 + 1] = **0.265125 in**
+    - M_p: 12206.38 kip-ft → **11351.96 kip-ft**.
+    - The governing positive M_n at x = 0.01 ft is 10436.61 kip-ft before and after, because M_p does not govern there.
+  - **Negative segments:** P_w 2362.5 → 2025 kip, M_p 13091.21 → 12665.21 kip-ft, D_cp 32.747 → 33.205 in.
+  - **R_h** = 1.0 before and after (the web, 60 ksi, is at least as strong as both 50 ksi flanges).
+  - **Shear at x = 110.01 ft.** Interior stiffened panel, d_o = 59.4 in, flanges 18 × 1.5 / 18 × 2. 2Dt_w/(b_fc t_fc + b_ft t_ft) = 67.5/63 = 1.07 ≤ 2.5, so Eq. 6.10.9.3.2-2 applies.
+    - k = 5 + 5/(59.4/60)² = 10.1015; D/t_w = 106.67.
+    - D/t_w exceeds 1.40√(Ek/F_yw) (90.6 before, 97.8 after), so C = 1.57/(D/t_w)² × (Ek/F_yw):
+      - before: 1.57/11377.8 × 4184.9 = 0.57747
+      - after: 1.57/11377.8 × 4882.4 = **0.67371**
+    - V_p = 0.58F_ywDt_w: 0.58(70)(60)(0.5625) = 1370.25 kip → 0.58(60)(60)(0.5625) = **1174.50 kip**.
+    - V_cr = CV_p = 791.28 kip before and after.
+    - V_n = V_p[C + 0.87(1 − C)/√(1 + (d_o/D)²)]:
+      - before: 1370.25[0.57747 + 0.87(0.42253)/1.40716] = 1149.24 kip
+      - after: 1174.50[0.67371 + 0.87(0.32629)/1.40716] = **1028.21 kip**
+    - With V_u = 396.01 kip, the ratio goes from 0.345 to 0.385. This station now governs shear. Before, the end panel at x = 355 ft governed, with V_n = CV_p = 791.28 kip before and after.
+  - **Overall flexure governing ratio:** unchanged (GS7 F_nc, x = 250.01 ft, 1.2305). The changes are in M_p, D_cp, shear, stiffeners, studs, splices and rating shear.
+- **CHECK CASE 2: the cap does not bind.**
+  - Top 50W, bottom HPS70W, web 50W: F_yf,min = 50 and 1.20 × 50 = 60 ≥ 50, so F_yw used = **50 ksi**. There is no warning and no cap step, and every result is identical (see How verified).
+  - Flanges HPS70W / HPS70W, web 36: 36 < 1.20 × 70, so there is no cap and every result is identical. However, the minimum-web requirement fails: 36 < max(0.70 × 70, 36) = 49.00 ksi, **N.G.**, so the verdict is now **FAIL**. Before, the N.G. was shown only in the Hybrid girder section, and the overall verdict could read PASS.
+  - Flanges 50W, web HPS70W: 70 ≥ max(0.70 × 50, 36) = 36, OK.
+- **Where / before / after** (anchors):
+  1. **`engine/model.js`**, after `GRADES` (anchor `const FYW_CAP = 1.20;`). New functions:
+     - `webFy(Fyt, Fyb, Fyw)` returns `{ Fyw: min(Fyw, 1.2·min(Fyt, Fyb)), FywIn, Fyt, Fyb, FyfMin, cap, capped }`.
+     - `webFyOf(P)` does the same from the project's grades and adds `gt, gb, gw`; it returns null for an unknown grade.
+     - `fywMat(P, mat)` returns mat itself unless capped; when capped it returns `{ ...mat, Fyw: used, fyw }`.
+     - `capMat(mat, fw)` does the same for payload mats.
+     - Export: before `… KEYS, GRADES, OWNERS, …` → after `… KEYS, GRADES, FYW_CAP, webFy, webFyOf, fywMat, capMat, OWNERS, …`.
+  2. **`engine/sections.js`.**
+     - New `fywStep(d)` / `fywSteps(d)` before `function webMin(mat)`: step id `Fywu`, `F_{yw} = \min(F_{yw,spec}, 1.20F_{yf,min})`, ref `AASHTO LRFD 10th Ed. Art. 6.10.1.3`.
+     - `webMin`: before `ok = mat.Fyw >= need - 1e-9` → after `const Fyw = mat.FywIn != null ? mat.FywIn : mat.Fyw, … ok = Fyw >= need - 1e-9`. It now returns `Fyw`, and its note says an N.G. fails the verdict.
+     - `card()`: before `const steps = [].concat(s.steps, …` → after `const steps = [].concat(fywSteps(mat.fyw), s.steps, …`.
+  3. **Project mats** wrapped in `M.fywMat(P, { Fyt: …, Fyb: …, Fyw: …, Fyr: …, fc: … })`:
+     - `index.html` `calc()` (anchor `const mat = M.fywMat(P,`)
+     - `report/data.js` `sections()`
+     - `ui/flexure.js`: `F.prj.mat = window.SBDModel.fywMat(P,` and the custom `prj` `mat:`
+     - `engine/autodesign.js` (`mat: MD().fywMat(P,`)
+     - `engine/sheets.js` (`const mat = MD.fywMat(P,`)
+  4. **Payload paths:**
+     - `engine/flexure.js` `fromPayload`: before `const Fy = { Fyt: +m.Fyf || 50, … }` → after `const Fy0 = {…}, MDL = window.SBDModel, Fy = MDL && MDL.capMat ? MDL.capMat(Fy0, opt.fyw) : Fy0`.
+     - `engine/constructibility.js` `fromAnalysis` / `fromPayload`: `mat0` → `capMat(mat0[, opt.fyw])`; the overhang `mat` carries `fyw`.
+     - `engine/shear.js` `fromPayload`: before `return { prj: { mat: { Fyw: +m.Fyw || 50 }, G }, …` → after `mat: fw ? { Fyw: fw.Fyw, fyw: fw } : { Fyw: Fw0 }`.
+  5. **App. A6**, `engine/flexure.js`: before `FyW: !(Fyw > 70)` / `if (Fyw > 70) A6.why.push(…)` → after `const FywS = mat.fyw ? mat.fyw.FywIn : Fyw;` with `FyW: !(FywS > 70)` and `if (FywS > 70) …`. The value does not change: before HYB-1, F_yw was already the grade's.
+  6. **Grade-string modules.** The descriptor `fyw` is used only when `capped` and `fyw.gw` is the module's web grade.
+     - `engine/stiffeners.js` `transverse`: before `Fyw = GRADES[p.gW].Fy` → after `fyw = p.fyw && p.fyw.capped && p.fyw.gw === p.gW ? p.fyw : null, Fyw = fyw ? fyw.Fyw : GRADES[p.gW].Fy`. `bearing` does the same on `B.fyw`.
+     - `engine/fatigue.js` `compute`: the same on `p.fyw`.
+     - `engine/studs.js` `compute`: before `const Fyf = GRADES[p.gF].Fy, Fyw = GRADES[p.gW].Fy;` → after `fw0 = p.fyw (gw match) else webFy(Fyf, Fyf, GRADES[p.gW].Fy)` and `Fyw = fyw ? fyw.Fyw : …`. The P_2p / P_2n subs print with `n2` where capped.
+     - `engine/splices.js` `compute`: before `FyW = gW.Fy` → after `fwS = S.fyw (gw match) else webFy(gF.Fy, gF.Fy, gW.Fy)` and `FyW = fyw ? fyw.Fyw : gW.Fy`; the worked step `web.Fywu` comes before V_n. In `girder()`, R_h uses `fwP.Fyw`, and `p.sec` carries `fyw`.
+     - Callers:
+       - `ui/shear.js`: before `const Fyw = M.GRADES[P.materials.steel.web].Fy` → after `const FW = M.webFyOf(P), fyw = FW && FW.capped ? FW : null, Fyw = fyw ? fyw.Fyw : …`. `fyw` is passed to `SH.panels`, `SH.location`, `SB.transverse` and `SB.bearing`.
+       - `ui/fatigue.js`: `faIn` and the studs' `scIn` get `fyw` where capped; this project's own payloads pass `opt.fyw` to `FX.fromPayload` / `SC.fromPayload`.
+  7. **Worked step of the cap.** `fywStep` is added where each module uses F_yw:
+     - section cards, and so every flexure location
+     - constructibility worked steps and overhang rows
+     - shear stations (`engine/shear.js` `location` worked) and panels (`pn`)
+     - transverse and bearing stiffeners
+     - fatigue special loading, before V_u
+     - stud regions
+     - splice web shear
+     - `ui/flexure.js` adds the topic `TP.fyw` ('Web yield strength used (hybrid section)', Art. 6.10.1.3), first in `TOPICS.sec` and `TOPICS.x`.
+  8. **Verdict.**
+     - `report/builders.js`:
+       - new `fywTxt(P)` (materials lines) and `hybReq(P)` (exported)
+       - `hyb()` 'lim' subsection: `steps('hyb', WM.steps.concat(SEC.fywSteps(FW)))`, the N.G. note ("This fails the verdict"), a WARNING note where capped (link `[[hyb/fyw.Fywu]]`), and the rewritten note on the F_yw used
+       - `exec()`: a row `{ cat: 'Hybrid girder: web material (Art. 6.10.1.3)', req, ok, key: 'hyb/hyb.Fyw' }`. In `st()`, before `const st = q => q.rf != null ? …` → after `const st = q => q.req != null ? (q.ok ? 'OK' : 'FAIL') : q.rf != null ? …`. The governing-D/C filter excludes `req` rows.
+       - `summary()`: a 'Hybrid girder' row; `allExec()`: an `ov.hybIn` row. The captions name the hybrid N.G.
+     - `report/summary.js`: new `hybCell(P)`. In `overall()`, after the deck block: `const hyb = hybCell(P), hybIn = !!hyb && ran; if (hybIn) n[hyb.st]++`; it returns `hyb, hybIn`.
+     - `ui/summary.js`: `gotoCell` sends `id === 'hyb'` to the Section properties tab; new section `#sum-hyb`; the overview's steel line adds the F_yw used where capped.
+     - `ui/dash.js`: chip "Hybrid web (6.10.1.3)" after the deck chip.
+     - `index.html`: new `fywNote()` on the Materials steel card (`#mat-fyw` warning, `#mat-webmin` N.G.). `hybCard` adds the cap warning (link to `fyw.Fywu`), "This fails the verdict", and the rewritten note.
+- **Notes stated in the tool:**
+  - the Hybrid girder card and the report's section 'lim': F_yw used = min(F_yw,spec, 1.20F_yf,min) in every check; the minimum-web requirement and A6 use the grade as specified; an N.G. fails the verdict
+  - the Materials tab: the warning or the N.G.
+  - the step `Fywu` note, which lists each use
+  - the Summary tab's Hybrid girder section
+  - the report's materials lines
+- **How verified:**
+  - **Before / after script** (scratch, not committed). The HEAD files (`4eabc0b6`) and the new files were loaded side by side in Node, and `SBDReportData.compute(P, 0)` was run for every module: loads, analysis, sections, flexure, rating, shear, fatigue, constructibility, framing, splices, welds. Every numeric, boolean and string leaf was compared, excluding the timings `B.t`.
+    - Default project (50W), 50W/HPS70W/50W, HPS70W/50W/50W, 50W/50W/50 and HPS70W/HPS70W/36 (top/bottom/web): **0 numeric and 0 string differences** each. They are identical bit for bit because `Math.min(F_yw, cap)` returns F_yw itself, and `fywMat` / `capMat` return the same object.
+    - 50W/50W/HPS70W: differences in sections, flexure, rating, shear, fatigue (special loading and studs), constructibility and splices, as listed in check case 1.
+  - **Tests.** `tests/engine/sb-hyb-cap.test.mjs` (new) pins check cases 1 and 2 and the verdict. `tests/engine/sb-hybrid-report.test.mjs` is updated for:
+    - the new notes
+    - the cap warning and step
+    - the Executive summary and Summary rows (FAIL for HPS70W/HPS70W/36)
+    - the left-out comparison (the rows keep their value without the link)
+- **Saved data:** none changed (§5). There is no new storage key or saved field; the cap is computed from the saved grades.
+- **Other copies:** none in this repo (PS Bridge has no steel hybrid girder). The archived single-file app is not maintained.
+- **Open items:** none.
+- **Edge note** (no such case in the built-in bridge): with flanges of very different grades (e.g. 36 and HPS70W) and a stronger web, the capped F_yw can fall below 0.7F_yc. F_yr = min(0.7F_yc, F_yw) and the bend-buckling limit F_yw/0.7 then also change. That follows the decision (every F_yw).

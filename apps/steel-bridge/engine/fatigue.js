@@ -223,7 +223,7 @@
       if (!blank(ev.ADTTlim) && nm(ev.ADTTlim) < nm(ev.ADTT)) errors.push('Evaluation: the ADTT_SL limit must be at least the present ADTT_SL.'); }
     if (errors.length) return { errors };
     const MR = SEC().modularRatio(g('fc'), g('wc'), g('K1'), p.nRule), dk = { ts: g('ts'), hh: hP(E, g('hh')), beff: g('beff'), n: MR.n, Ar: g('Ar'), dr: g('dr') };
-    const gI = nm(p.gam.fI), gII = nm(p.gam.fII), ADTTSL = g('p') * g('ADTT'), life = g('life'), Fyw = GRADES[p.gW].Fy;
+    const gI = nm(p.gam.fI), gII = nm(p.gam.fII), ADTTSL = g('p') * g('ADTT'), life = g('life'), fyw = p.fyw && p.fyw.capped && p.fyw.gw === p.gW ? p.fyw : null, Fyw = fyw ? fyw.Fyw : GRADES[p.gW].Fy;   // HYB-1 (2026-12-08): p.fyw (SBDModel.webFyOf), the web F_y used ≤ 1.20 F_yf,min (Art. 6.10.1.3)
     const rC = E.rule('fat.catC');
     rows.forEach(r => {
       const det = DET.find(d => d[0] === r.det) || DET[DET.length - 1]; r.cat = det[1] || r.cat; r.detTxt = det[2];
@@ -252,7 +252,7 @@
       if (evOn) { const q = evalRow(r, ev, { gI, gII, p: g('p') }); if (q.err) errors.push(`${r.name}: ${q.err}`); else r.ev = q; }
     });
     if (errors.length) return { errors };
-    return { errors: [], MR, dk, rows, ADTTSL, gI, gII, life, Fyw, p, env: E,
+    return { errors: [], MR, dk, rows, ADTTSL, gI, gII, life, Fyw, ...(fyw ? { fyw } : {}), p, env: E,
       ev: evOn ? { on: true, yearOpen: nm(ev.yearOpen), yearEval: nm(ev.yearEval), ADTT: nm(ev.ADTT), g: nm(ev.g), Rs: nm(ev.Rs), target: nm(ev.target), level: ev.level,
         ADTT0: blank(ev.ADTT0) ? null : nm(ev.ADTT0), ADTTall: blank(ev.ADTTall) ? null : nm(ev.ADTTall), nL: nm(ev.nL), Rp: blank(ev.Rp) ? null : nm(ev.Rp), wim: ev.wim === 'yes', ADTTlim: blank(ev.ADTTlim) ? null : nm(ev.ADTTlim), method: 'MBE 4th Ed.' } : { on: false } };
   }
@@ -323,7 +323,8 @@
     else w.add({ id: 'res', label: 'Nominal fatigue resistance, Fatigue I', sym: '(\\Delta F)_{n}', eq: '(\\Delta F)_{TH}', sub: n2(r.th), value: r.res, unit: 'ksi', d: 2, ref: `${ED} Eq. 6.6.1.2.5-1, Table 6.6.1.2.3-1` });
     w.add({ id: 'dem', label: `Factored stress range, Fatigue ${r.lim}`, sym: '\\gamma(\\Delta f)', eq: '\\gamma\\Delta f', sub: `${n2(r.gam)}(${n2(r.df)})`, value: r.dem, unit: 'ksi', d: 2, ref: `${ED} Table 3.4.1-1` });
     w.add({ id: 'ok', label: `Load-induced fatigue (FA1)${r.exempt ? ': exempt under the net-tension rule' : ''}`, sym: '\\frac{\\gamma(\\Delta f)}{(\\Delta F)_{n}}', eq: '', sub: `\\frac{${n2(r.dem)}}{${n2(r.res)}}`, value: r.dem / r.res, unit: '', d: 3, ref: `${ED} Eq. 6.6.1.2.2-1`, ok: r.exempt || okS(r.dem, r.res) });
-    if (r.sh) { w.add({ id: 'Vu', label: 'Special fatigue loading: unfactored permanent shear plus the Fatigue I shear', sym: 'V_{u}', eq: `V_{perm}${r.VUTF != null ? ' + V_{UT+UF}' : ''} + \\gamma_{I}V_{fat}`, sub: `${n2(r.Vp)}${r.VUTF != null ? ` + ${n2(r.VUTF)}` : ''} + ${n2(R.gI)}(${n2(r.Vf)})`, value: r.Vu, unit: 'kip', d: 2, ref: `${ED} Art. 6.10.5.3` });
+    if (r.sh) { { const fs = SEC().fywStep(R.fyw); if (fs) w.add(fs); }   // HYB-1: the web F_y of V_p (Art. 6.10.1.3)
+      w.add({ id: 'Vu', label: 'Special fatigue loading: unfactored permanent shear plus the Fatigue I shear', sym: 'V_{u}', eq: `V_{perm}${r.VUTF != null ? ' + V_{UT+UF}' : ''} + \\gamma_{I}V_{fat}`, sub: `${n2(r.Vp)}${r.VUTF != null ? ` + ${n2(r.VUTF)}` : ''} + ${n2(R.gI)}(${n2(r.Vf)})`, value: r.Vu, unit: 'kip', d: 2, ref: `${ED} Art. 6.10.5.3` });
       w.add({ id: 'Vcr', label: `Shear buckling resistance (d_o = ${n2(r.do)} in, k = ${n3(r.sh.k)})`, sym: 'V_{cr}', eq: 'CV_{p}', sub: `${n3(r.sh.C)}(${n2(r.sh.Vp)})`, value: r.sh.Vcr, unit: 'kip', d: 2, ref: `${ED} Eq. 6.10.9.3.3-1` });
       w.add({ id: 'okV', label: 'Special fatigue requirement for webs (FA3)', sym: 'V_{u} \\le V_{cr}', eq: '', sub: `${n2(r.Vu)} ${lt[okS(r.Vu, r.sh.Vcr)]} ${n2(r.sh.Vcr)}`, value: r.Vu / r.sh.Vcr, unit: '', d: 3, ref: `${ED} Eq. 6.10.5.3-1`, ok: okS(r.Vu, r.sh.Vcr) }); }
     if (r.ev) { const V = R.ev, e = r.ev, lv = e.lives[V.level], LNM = { min: 'minimum', E1: 'Evaluation 1', E2: 'Evaluation 2', mean: 'mean' }[V.level];

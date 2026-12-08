@@ -145,6 +145,7 @@
   /* worked(r): the steps of one location (ids cn.*), then the steel section's (sec.s.*) */
   function worked(r) {
     const w = St().work('cn'), G = r.G, s = r.s, cF = r.conC, tF = r.conT, lt = r.ltC, up = r.con.up, tbl = `${ED} Art. 3.4.2.1`;
+    { const fs = SEC().fywStep(r.mat && r.mat.fyw); if (fs) w.add(fs); }   // HYB-1 (2026-12-08): the web F_y used, Art. 6.10.1.3 (only where the cap applies)
     const seq = r.MDCc !== 0, sN = q => (q.side > 0 ? 'positive' : 'negative');
     // SBTS (2026-11-10): the sign case of this row and, where both signs occur, the other case and which governs (6.10.3.4.1)
     const csN = !(seq && r.side) ? '' : ` M_DCc of this case: the ${sN(r)}-side envelope, the largest ${sN(r)} noncomposite moment of the deck placement sequence here (M_DC1 and every pour stage).`
@@ -354,12 +355,13 @@
         ...[c, tf].map(f => ck({ id: 'OH5', key: 'fl.' + f.lab, flange: f.lab, title: `Flange lateral bending, ${f.lab} flange, f_ℓ ≤ 0.6F_yf`, ref: `${ED} Eq. 6.10.1.6-1`, demand: f.fl, capacity: 0.6 * Fyf, step: `oh.fl.${f.lab}.ok`, ...(r.und && f === c ? { ng: FX().AMP_NG } : {}) }))];
       r.gov = FX().govern(r.checks);   // SB2-R2
       return r; });
-    const R = { ...B, errors: [], rows: out, Rh, rhC, FyT: mat.Fyt, FyB: mat.Fyb, RhIn: +q.Rh, Cb, CbIn: +q.Cb, Fyf, Fyw };   // OHRH: Rh null when computed per row (r.Rh); RhIn the entered value   // SBCB: CbIn as entered
+    const R = { ...B, errors: [], rows: out, Rh, rhC, FyT: mat.Fyt, FyB: mat.Fyb, RhIn: +q.Rh, Cb, CbIn: +q.Cb, Fyf, Fyw, ...(mat.fyw ? { fyw: mat.fyw } : {}) };   // HYB-1: fyw where the web F_y used is limited (Art. 6.10.1.3)   // OHRH: Rh null when computed per row (r.Rh); RhIn the entered value   // SBCB: CbIn as entered
     out.forEach(r => Object.defineProperty(r, 'steps', { enumerable: false, configurable: true, get() { const st = ohWorked(R, r); Object.defineProperty(r, 'steps', { value: st, enumerable: false }); return st; } }));
     return R;
   }
   function ohWorked(R, r) {
     const w = St().work('oh'), L = R.L, c = r.c, tf = r.tf, s = r.s, ref = `${ED} Art. C6.10.3.4`;
+    { const fs = SEC().fywStep(R.fyw); if (fs) w.add(fs); }   // HYB-1 (2026-12-08): the web F_y used, Art. 6.10.1.3 (only where the cap applies)
     if (!R.given) {
       w.add({ id: 'wu', label: 'Factored load on the overhang brackets (deck × γ_DC; forms, screed rail, railing, walkway and construction LL × γ construction)', sym: 'w_{u}', eq: '\\gamma_{DC}w_{deck} + \\gamma_{CL}(w_{form} + w_{screed} + w_{rail} + w_{walk} + w_{CLL})',
         sub: `${nf(R.gd)}(${n4(L.deck)}) + ${nf(R.gc)}(${n4(L.form)} + ${n4(L.screed)} + ${n4(L.rail)} + ${n4(L.walk)} + ${n4(L.cll)})`, value: R.wu, unit: 'kip/ft', d: 4, ref: `${ED} Art. 3.4.2.1`,
@@ -453,14 +455,14 @@
     const Lb = opt.Lb != null ? opt.Lb : (g.bracing && g.bracing.Lb) || 25;
     const braces = opt.braces || (() => { const b = []; sup.slice(0, -1).forEach((x0, k) => { const x1 = sup[k + 1], n = Math.max(1, Math.ceil((x1 - x0) / Lb - 1e-9)); for (let j = 0; j < n; j++) b.push(x0 + (x1 - x0) * j / n); }); b.push(Lend); return b; })();
     const dem = SH().demands(pl), ts = ((g.details || {}).transverseStiffener || {}), doIn = opt.do != null ? +opt.do : (ts.spacings && +ts.spacings[0]) || 0, doFt = doIn / 12, cont = sup.length > 2, ends = cont ? [sup[0], sup[sup.length - 1]] : sup;
-    const mat = { Fyt: +m.Fyf || 50, Fyb: +m.Fyf || 50, Fyw: +m.Fyw || 50 }, prj = { mat, G: opt.lf ? factorsOwner(opt.lf, opt.G) : factors(opt.G) };   // ETAC: opt.lf, the project's owner η (the app passes it)
+    const mat0 = { Fyt: +m.Fyf || 50, Fyb: +m.Fyf || 50, Fyw: +m.Fyw || 50 }, mat = window.SBDModel && window.SBDModel.capMat ? window.SBDModel.capMat(mat0, opt.fyw) : mat0, prj = { mat, G: opt.lf ? factorsOwner(opt.lf, opt.G) : factors(opt.G) };   // ETAC: opt.lf, the project's owner η (the app passes it)
     const at = A => x => FX().feAt(xs, A, x), D = Math.max(...zones.map(z => z.web.depth));
     const locs = list.map(x => { const br = bracingC(x, env, { braces, L: Lend, secAt: zAt, D: zAt(x).D, impl: opt.impl, sp: Lb, G: prj.G }), v = dem.at(x);
       return { name: `x = ${x.toFixed(2)} ft`, x, plates: zAt(x), M: { DC1: at(env.MDC1)(x), DCc: hasDCc ? at(env.MDCc)(x) : 0, CL: at(env.MCL)(x) }, V: { DC1: v.DC1, CL: v.CL },
         LbC: br.LbC, CbC: br.CbC, Cb: 1, nprC: br.nprC, seg: br.seg, cbParts: br.cbParts, kParts: br.kParts, mSrc: br.mSrc, flC: opt.flC || 0, do: doIn, end: doIn > 0 && ends.some(s => Math.abs(x - s) <= doFt + 1e-6) }; });
     const ext = g.position === 'exterior', st = ((g.checks || {}).constr || {}).oh;
     const ohP = opt.oh ? { ...opt.oh, gam: { dc: prj.G.cdc, cl: prj.G.ccl } } : (st && st.inputs ? { Rh: st.inputs.Rh, Cb: st.inputs.Cb, gam: { dc: st.inputs.gDC, cl: st.inputs.gCL }, a: st.inputs.a, hb: st.inputs.hb, loads: { wu: st.inputs.wu, Fl: st.inputs.Fl, Pl: st.inputs.Pl } } : { gam: { dc: prj.G.cdc, cl: prj.G.ccl } });   // ETAC: the bracket factors = the deck placement factors (a file's stored loads as given)
-    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: ohP, mat: { Fyf: st && st.inputs && +st.inputs.Fy || mat.Fyt, Fyw: mat.Fyw } } : null;
+    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: ohP, mat: { Fyf: st && st.inputs && +st.inputs.Fy || mat.Fyt, Fyw: mat.Fyw, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;
     return { prj, locs, env, supports: sup, braces, oh, ext, Lb, D };
   }
 
@@ -474,7 +476,7 @@
   function fromAnalysis(P, gi, AR, opt) {
     opt = opt || {};
     const g = P.girders[gi], GR = (window.SBDModel && window.SBDModel.GRADES) || {}, ms = P.materials.steel || {}, Fy = k => (GR[ms[k]] || {}).Fy || 50;
-    const mat = { Fyt: Fy('top'), Fyb: Fy('bot'), Fyw: Fy('web') }, prj = { mat, G: opt.G ? factors(opt.G) : projFactors(P) };   // ETAC (2026-11-01): the project's factors with the owner's η (was factors(): no η)
+    const mat0 = { Fyt: Fy('top'), Fyb: Fy('bot'), Fyw: Fy('web') }, mat = window.SBDModel && window.SBDModel.capMat ? window.SBDModel.capMat(mat0) : mat0, prj = { mat, G: opt.G ? factors(opt.G) : projFactors(P) };   // ETAC (2026-11-01): the project's factors with the owner's η (was factors(): no η)   // HYB-1 (2026-12-08): F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3)
     const xs = AR.x, sup = AR.sup, Lend = AR.Lt, segs = window.SBDModel && window.SBDModel.wsSegments ? window.SBDModel.wsSegments(P, g.segments) : g.segments;   // UWS: the design (net) plates
     const zAt = x => { const s = segs.find(q => x >= q.x0 - 1e-9 && x < q.x1) || segs[segs.length - 1]; return plates(s); };
     const chg = segs.slice(0, -1).map(s => s.x1).filter(x => { const a = zAt(x - 0.01), b = zAt(x + 0.01); return ['D', 'tw', 'topB', 'topT', 'botB', 'botT'].some(k => a[k] !== b[k]); });
@@ -507,7 +509,7 @@
       return { name: `x = ${x.toFixed(2)} ft`, x, plates: zAt(x), M: { DC1: MD, DCc: sd ? (sd > 0 ? vP : vN) : MDCc ? at(MDCc)(x) : 0, CL: at(env.MCL)(x) }, V: { DC1: vAt(st.DC1, x), CL: vAt(st.CL, x) },
         Cb: 1, ...brF(br), ...(sd ? { side: sd } : {}), ...(alt ? { alt } : {}), flC: opt.flC || 0, do: pn ? pn.d : 0, end: pn ? pn.end : false }; });
     const ext = g.position === 'exterior';
-    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
+    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
     return { prj, locs, env, supports: sup, braces, oh, ext, Lb, D, seq: !!MDCc, sides };
   }
 
