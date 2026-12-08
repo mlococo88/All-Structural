@@ -55,3 +55,12 @@ sync, records persist across a reload.
 
 **How verified**: `node tests/check-syntax.mjs`; Playwright from `file://`: 1,255 rows; sort by NBI puts `L6-4-FG-IT` (3) first;
 Needs attention filter 7 rows; row click opens its details; view remembered after reload; no horizontal page scroll at 400 px.
+
+## 2026-12-08 — overnight pending-log run (GAVER) — condition scale pinned against FHWA / 23 CFR 490   [tests only; no tool change]
+- **Request:** pending note 2026-12-08 (steel-bridge chat, engineer's request for all apps): verify against published worked examples.
+- **What the tool computes:** no capacity, load or rating calculation; the only rule with engineering meaning is the condition scale (NBI 0–9 names and the Good / Fair / Poor / Serious-or-worse bands used for colours, counts, the filter and the "Needs attention (NBI ≤ 4)" list). No published parking-structure worked example applies to that.
+- **Test:** new `tests/engine/garage-nbi-published.test.mjs` (the page's own `NBI`, `cat`, `CAT_LABEL` run in Node).
+  - Sources (cited, not copied): FHWA Recording and Coding Guide (FHWA-PD-96-001, 1995), Items 58–60 scale names, https://www.fhwa.dot.gov/bridge/mtguide.pdf; 23 CFR 490.409 (lowest rating ≥ 7 Good, 5–6 Fair, ≤ 4 Poor), https://www.ecfr.gov/current/title-23/chapter-I/subchapter-E/part-490/subpart-D/section-490.409 (bands confirmed in FHWA's PM2 outline and NBI condition tables found by search).
+  - Result: the ten names **match** the Coding Guide scale; the bands **match** 23 CFR 490.409 (the tool's "poor" 4 and "serious or worse" 0–3 together are the CFR's Poor; the split at 3 only darkens the colour).
+- No difference found: no [CALC] item. Observation for the engineer (pending log): the Specifications for the National Bridge Inventory (SNBI, 2022) now replace the Coding Guide for NBI submittals; the 0–9 condition scale is kept there.
+- **Formulas, factors, units, code references, saved data:** none changed.
