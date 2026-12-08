@@ -124,8 +124,9 @@
       const ks = tabStep(best.key);
       // a Warning item of the module (Welds TR4, a cross-frame warning) that is not the governing ratio: REVIEW, the value unchanged
       const wItems = c.id === 'wd' && B.wd && B.wd.C ? B.wd.C : c.id === 'cf' && B.frm && B.frm.C ? B.frm.C : null, nW = wItems ? wItems.reduce((a, k) => a + k.items.filter(it => it.st === 'warn').length, 0) : 0;
+      // F-4 (2026-12-08): a row with status 'fail' and no ratio (a framing check X1–X5 that fails, report/builders.js frm): FAIL
       // SBDLV (2026-12-03): an LL deflection over the optional criterion with no owner rule (engine status 'review'): REVIEW, not FAIL
-      out.cells[c.id] = { st: best.status === 'review' && isFinite(v) ? 'review' : stOf(v, c.rf, best.status === 'warn' || nW > 0), nWarn: nW, r: c.rf ? null : best.r, rf: c.rf ? best.rf : null, mod: best.mod, check: best.check, loc: best.loc, tab: c.tab, key: best.key || null, scope: ks.scope, step: ks.step, grp: best.grp };
+      out.cells[c.id] = { st: best.status === 'fail' ? 'fail' : best.status === 'review' && isFinite(v) ? 'review' : stOf(v, c.rf, best.status === 'warn' || nW > 0), nWarn: nW, r: c.rf ? null : best.r, rf: c.rf ? best.rf : null, mod: best.mod, check: best.check, loc: best.loc, tab: c.tab, key: best.key || null, scope: ks.scope, step: ks.step, grp: best.grp };
     });
     // warnings of the modules (the Report's own list) and those not in a group's ratio
     if (M && M.sections) M.sections.forEach(s => (s.subs || []).forEach(q => (q.items || []).forEach(it => { if (it.type === 'note' && it.warn && /^Welds: |Not evaluated/.test(it.text || '')) out.warn.push(it.text); })));

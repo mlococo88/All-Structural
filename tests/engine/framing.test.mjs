@@ -174,3 +174,28 @@ test('forGirder / girderBraces: analysis stations, the girder\'s own lengths, su
   // skew f_l (C6.10.1): 45° > 20°: exterior 1.25(7.5) = 9.375 → 9.38 ksi (rounded to 0.01 as Preliminary sizing), interior 1.25(10) = 12.5 ksi
   assert.equal(FRM.flSkew(P.bridge.skews, true).fl, 9.38); assert.equal(FRM.flSkew(P.bridge.skews, false).fl, 12.5); assert.equal(FRM.flSkew([15, 20], false).fl, 0);
 });
+
+/* F-4 (2026-12-08): xChecks X1–X5 = Preliminary sizing's own framingChecks X1–X5 on the same inputs: for every recording × variation, each
+   check's items in the same order with the same status (the MassDOT skew warnings over 40° / 50° of the old X1 are the owner geometry
+   warnings of this app, OGW, and are left out of the comparison), the same not-applicable cases, and the same values (the numbers of the
+   old cells against this check's step values). */
+test('Framing checks X1–X5 (xChecks) = Preliminary sizing framingChecks: statuses, item order and values (recordings × variations)', () => {
+  const { L } = pl(); if (!L.ctx.esc) L.ctx.esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));   // the page's HTML escape (a DOM-side helper, not in pl-src)
+  const FC = L.ev('framingChecks'); let n = 0, items = 0, nonPass = 0;
+  for (const f of recs()) { const [pr, ow] = f.replace('.json', '').split('_');
+    for (const [lbl, P] of variations(plProject(pr, ow))) {
+      let old; try { old = L.run(() => { const m = L.ev('buildModel')(P); const FR = L.ev('framingLayout')(P, m); return J(FC(m, FR, P).filter(c => /^X[1-5]$/.test(c.id)).map(c => ({ id: c.id, naWhy: c.naWhy || null, items: c.items.filter(it => !/^Bridge, largest support skew/.test(it.loc)).map(it => ({ loc: it.loc, st: it.st, cells: it.cells })) }))); }); } catch (e) { continue; }   // an input Preliminary sizing rejects (none expected: n is asserted below)
+      const r = plRun(P), Pf = pIn(P), m = mIn(r.m), FR = FRM.layout(Pf, m), w = W.SharedSteps.work('fr'), X = FRM.xChecks(FR, m, Pf, w), S = new Map(w.steps.map(s => [s.id, s]));
+      assert.deepEqual(J(X.map(c => c.id)), ['X1', 'X2', 'X3', 'X4', 'X5'], `${f} ${lbl}`);
+      for (const c of X) { const o = old.find(q => q.id === c.id), where = `${f} ${lbl} ${c.id}`;
+        assert.equal(c.items.length, o.items.length, `${where}: items ${c.items.length} vs ${o.items.length}`);
+        assert.equal(!c.items.length && !!c.naWhy, !o.items.length && !!o.naWhy, `${where}: n/a`);
+        c.items.forEach((it, j) => { const q = o.items[j], s = S.get(it.step); assert.equal(it.st, q.st, `${where} item ${j} (${it.loc} / ${q.loc})`); assert.ok(s, `${where} step ${it.step}`);
+          const num = v => +String(v).replace(/[^\d.\-]/g, ''), cl = q.cells;   // the old value cell: X2 [G, L_b, r], X3 [d, s, d_min], X4 [feature, s, d], X5 [G, d_1, 4b_f, 0.4L_b]
+          const ov = c.id === 'X2' ? num(cl[1]) : c.id === 'X3' ? num(cl[0]) : c.id === 'X4' ? num(cl[2]) : c.id === 'X5' ? num(cl[1]) : null;
+          if (ov != null) assert.ok(Math.abs(s.value - ov) <= 0.005 + 1e-9, `${where} item ${j}: ${s.value} vs ${ov}`);
+          items++; if (it.st !== 'pass') nonPass++; }); }
+      n++; } }
+  console.log(`       framing checks: ${n} layouts, ${items} X items identical in status and value (${nonPass} not pass)`);
+  assert.ok(n >= 1000 && nonPass > 0, `${n} layouts, ${nonPass} non-pass`);
+});
