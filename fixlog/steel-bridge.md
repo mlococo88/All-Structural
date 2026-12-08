@@ -13592,3 +13592,6 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Saved data:** none changed (§5): no new storage key; the Report tab's section choice (`ui.rpt.inc`) stores unticked keys only, so `hyb` is on by default.
 - **Other copies:** none. PS Bridge has no steel hybrid girder (no note in `pending/ps-bridge.md`).
 - **Open items:** HYB-1 ([CALC], `pending/steel-bridge.md`).
+## 2026-12-08 — overnight pending-log run (SBVER search; HYB-1 proposal)   [pending log only; no tool change, no computed result changes]
+- **Verification against published worked examples:** searched for FHWA NHI-04-041 (LRFD Steel Girder Superstructure Design Example, Design Step 3.8), FHWA Steel Bridge Design Handbook Design Example 2A (FHWA-HIF-16-002; NSBA B952-22) and WisDOT Bridge Manual Ch. 24. No source could be opened from the session's network (all PDF hosts blocked) and search summaries did not give a full input set, so no test was added; the hosts and the plan are recorded under the item in `pending/steel-bridge.md`, which stays open.
+- **HYB-1 ([CALC]):** no code change; a proposal (cap F_yw used at 1.20 F_y of the lower-strength flange after the engineer confirms the Art. 6.10.1.3 wording and edition; the 6.10.1.3 minimum-web requirement into the verdict) written under the item in `pending/steel-bridge.md`.
