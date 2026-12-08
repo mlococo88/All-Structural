@@ -17761,3 +17761,15 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Saved data (§5):** none changed. New per-browser key `abutcalc_dwgFill_v1` (prefixed for this tool; display only).
 - **Other copies:** none.
 - **Pending log:** the sheet-selection note and items (1)–(5) of the drawing-upgrades note closed here; the 2026-12-03 note on `tests/smoke/abutment-subloads-exchange.mjs` (B2 information row) removed as already fixed by ABCF2 (2026-12-03, above): the smoke passes on main (run 2026-12-08, 0 failures).
+
+## 2026-12-08 — overnight run: "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (ABPDF; shared/report-pdf.js as Steel / PS Bridge PDFX)   [display / export only: no computed result, no saved data]
+- **Why:** pending/abutment_calculator.md note of 2026-12-08 from the steel-bridge chat, item (7): the bookmarked PDF of the calculation report, its outline from the report's § headings.
+- **Where (`abutment_calculator.html`):**
+  1. Script tags, after `<script src="shared/report.js"></script>`: added `<script src="shared/report-pdf.js"></script>` (the libraries jsPDF 2.5.1, svg2pdf.js 2.2.3, MathJax 3.2.2 and the fonts are loaded by that file on the first "Save PDF", from cdnjs, else jsDelivr; approved for the shared file 2026-11-30; nothing loaded at page load).
+  2. `abrRender`, after `ABRP.api=SharedReport.mount(T,M,{closed:ABRP.closed,onGoto:abrGoto,controls:abxControls()}); ABRP.doc=ABRP.api.doc;` added `if(window.SharedReportPdf) SharedReportPdf.attach(T,M,{file:String((S.proj&&S.proj.name)||"abutment")+"-report"});`.
+- **Decision (UI, stated on the button's title by the shared file):** Print report is kept in this tool (Steel / PS Bridge removed theirs); "Save PDF" sits after it. File name `<project>-report.pdf`.
+- **Governing provision:** none (export only; the PDF is the report model the tab shows).
+- **Check case:** built-in project: 21 § sections, 89 subsections; the PDF 93 pages, 636 equations all set by MathJax; outline top level = the 21 sections in order, every subsection under its section, each bookmark's page holds its title.
+- **How verified:** new `tests/smoke/abutment-report-pdf.mjs` (the check case; no PDF library before use; no new localStorage key; no console errors).
+- **Saved data (§5):** none. **Other copies:** none (shared/report-pdf.js unchanged).
+- **Pending log:** the drawing-upgrades note closed (its last item); proposals written under each open item (overnight run 2026-12-08, awaiting engineer); the verification item: searched, sources not reachable from the session, left open.

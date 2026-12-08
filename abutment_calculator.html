@@ -27,6 +27,7 @@
 <script src="shared/steps.js"></script>
 <script src="shared/pile-group.js"></script>   <!-- 8h (2026-11-07): rigid-cap pile-group statics (pileReaction, C-8 group properties), shared with the Retaining Wall Designer -->
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- ABPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the report (as Steel / PS Bridge, PDFX); jsPDF, svg2pdf, MathJax and the fonts loaded on first use -->
 <script src="shared/dxf.js"></script>   <!-- ABDW (2026-11-10): the Drawings tab (DXF sheets, preview and print), shared DXF R12 writer -->
 <!-- PLIB (2026-11-02): saved-project rename / duplicate, Redo and Ctrl+Z / Ctrl+Y, shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -12109,6 +12110,7 @@ function abrRender(){
   if(!window.LAST_R){ T.innerHTML=""; ABRP.api=null; ABRP.doc=null; return; }
   let M; try{ M=abrModel(); }catch(e){ console.error(e); T.innerHTML='<div class="note-box">Report error: '+esc(e&&e.message)+'</div>'; ABRP.api=null; ABRP.doc=null; return; }
   ABRP.api=SharedReport.mount(T,M,{closed:ABRP.closed,onGoto:abrGoto,controls:abxControls()}); ABRP.doc=ABRP.api.doc;
+  if(window.SharedReportPdf) SharedReportPdf.attach(T,M,{file:String((S.proj&&S.proj.name)||"abutment")+"-report"});   /* ABPDF (2026-12-08): "Save PDF" after Print report (kept): the PDF's bookmarks are the report's § sections and subsections */
   abxWire(T); abxImages(window.LAST_R);   /* ABRX: the Include boxes; the chart images and the 3D snapshot (then rebuilt) */
 }
 /* [[tab:<tab id>~<panel id>|…]] links of the report: the tool's tab and panel (gotoPanel) */
