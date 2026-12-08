@@ -151,3 +151,10 @@ test('the Deflection tab model and the report: both lane cases, the rule note, e
     const doc = W2.SharedReport.build(Mr); assert.equal(doc.unresolved.length, 0, `${ow}: ${JSON.stringify(doc.unresolved.slice(0, 3))}`);
     assert.ok(!/NaN|undefined|\[object/.test(W2.SharedReport.text(doc)), `${ow}: bad text`); }
 });
+
+test('DPOV (2026-12-08, engineer: kept as built): an entered L/1000 stricter than the vehicular L/800 governs case 1, and the rule text says so', () => {
+  const R = an(proj('RIDOT', { an: { deflLimit: 1000 } })), q = R.lld[0], [c1, c2] = q.pair;
+  assert.equal(c1.rq, 1000); assert.equal(c2.rq, 1000); assert.equal(q.own.uR, 1000); assert.equal(q.own.veh, 800);
+  const why = AN.pairWhy(q); assert.match(why, /the entered L\/1000 \(stricter than the owner's vehicular limit L\/800, so it is used\)/);
+  const R8 = an(proj('RIDOT', { an: { deflLimit: 800 } })); assert.equal(R8.lld[0].pair[0].rq, 800); assert.match(AN.pairWhy(R8.lld[0]), /against the vehicular limit L\/800\./);
+});
