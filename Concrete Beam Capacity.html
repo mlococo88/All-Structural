@@ -10569,10 +10569,13 @@ function calcHook(inp,f){
     const ldb = 0.17*f.db*Math.pow(Math.max(num,0)/den, 2);   // num <= 0: the hook alone develops the bar, l_db = 0
     const ld = ldb*rlcf*lam_rc_h;
     const ldh_eq = ld + R + f.db/2;
-    const ldh_calc = ldh_eq*conf;
+    // RBDX (2026-12-08, engineer): #14 and #18 are outside 5.10.8.2.4 (validated for #11 and smaller); per the 10th Ed.
+    // commentary (p. 5-195, C5.10.8.2.4, after ACI 318-19) l_dh of Eq. 5.10.8.2.4a-1 is doubled, then the 8db / 6 in. minimums.
+    const big = f.bigHook ? 2.0 : 1.0;
+    const ldh_calc = ldh_eq*conf*big;
     const min1=8*f.db, min2=6;
     const ldh=Math.max(ldh_calc,min1,min2);
-    return {Dmin,Rmin,Rentered,R,v_raw,v,Fh,cf,rlcf,ties,conf,lam_rc_h,lam_rc_h_raw,num,den,ldb,ld,ldh_eq,
+    return {Dmin,Rmin,Rentered,R,v_raw,v,Fh,cf,rlcf,ties,conf,big,lam_rc_h,lam_rc_h_raw,num,den,ldb,ld,ldh_eq,
             ldh_calc,min1,min2,ldh,gov: ldh===ldh_calc?&quot;calc&quot;:(ldh===min1?&quot;8db&quot;:&quot;6in&quot;)};
   } else {
     const ldh_calc = (inp.fy*f.psiE_h*f.psiR*f.psiO*f.psiC_h)/(55*f.lambda*f.sqrtFc)*Math.pow(f.db,1.5);   // no A_s,req/A_s,prov: ACI 318-19 25.4.10.1 does not list 25.4.3.1 and 25.4.10.2(d) bars it for hooked bars
@@ -10955,7 +10958,7 @@ function validate(inp,f){
     if (f.lam_rlcf_capped) w.push(`λ_rl·λ_cf = ${fmt(f.lam_rl*f.lam_cf,2)} exceeds 1.7; capped (AASHTO 5.10.8.2.1b).`);
     if (f.lam_rc_bounded) w.push(`λ_rc = ${fmt(f.lam_rc_raw,3)} fell outside 0.3–1.0 and was bounded (AASHTO Eq. 5.10.8.2.1c-1).`);
     if (f.betaTAdj) w.push(`β_t must be between −1 and 0 (AASHTO 5.10.8.2.1c); β_t = ${fmt(f.betaT,2)} is used.`);
-    if (f.bigHook) w.push(`AASHTO 5.10.8.2.4: standard hook provisions apply to #11 and smaller bars; the hook length shown for #${inp.barSize} is outside their scope (computed with the same equations, with no increase applied).`);
+    if (f.bigHook) w.push(`AASHTO 5.10.8.2.4: standard hook provisions apply to #11 and smaller bars. For #${inp.barSize}, l_dh of Eq. 5.10.8.2.4a-1 is doubled as a conservative estimate (commentary C5.10.8.2.4, p. 5-195, after ACI 318-19), whatever confinement and cover are provided.${(f.barNum>14&amp;&amp;f.fy_ksi>=75)?' The same commentary (CRSI guidance, worker safety): bars larger than #14 of Grade 75 or higher should not be bent.':''}`);
     { const hk = calcHook(inp,f);
       if (hk.Rentered &amp;&amp; hk.R < hk.Rmin - 1e-9) w.push(`Bend radius R = ${fmt(hk.R,3)} in. is less than the minimum standard bend for #${inp.barSize} (R = D/2 + d_b/2 = ${fmt(hk.Rmin,3)} in., Table 5.10.2.3-1); the entered R is used.`);
       if (hk.num <= 0) w.push(`Hook: F_h/A_b = ${fmt(hk.Fh/f.Ab,2)} ksi ≥ λ_er·f_y; the straight portion l_d of Eq. 5.10.8.2.1a-2 is taken as 0.`); }
@@ -11257,7 +11260,7 @@ function tabHook(inp,f){
 /* ---- AASHTO hook branch (AASHTO LRFD 10th Ed. 5.10.8.2.4) ---- */
 function tabHookAASHTO(inp,f,h){
   return hero(&quot;Standard Hook Development&quot;,&quot;AASHTO LRFD 10th Ed. (2024) §5.10.8.2.4a&quot;,`${fmt(h.ldh,2)} in`,&quot;Required l_dh&quot;)
-  + `<div class=&quot;narr rbNL&quot;><div class=&quot;rbNLl&quot;>The 10th Edition develops a hooked bar with the straight-bar equation:</div><ul class=&quot;rbNLu&quot;><li><b class=&quot;rbNLk&quot;>Hook force:</b> bearing inside the bend carries a force F_h = d_b·R·v·f'c, so the straight lead-in only has to develop the rest of the bar stress (λ_er·f_y − F_h/A_b).</li><li><b class=&quot;rbNLk&quot;>l_dh:</b> that straight length plus the bend, R + d_b/2, measured from the critical section to the outside of the hook.</li><li><b class=&quot;rbNLk&quot;>Applies to:</b> standard hooks (§5.10.2.1) of #11 bars and smaller, f'c up to 15 ksi (normal weight).</li></ul></div>`
+  + `<div class=&quot;narr rbNL&quot;><div class=&quot;rbNLl&quot;>The 10th Edition develops a hooked bar with the straight-bar equation:</div><ul class=&quot;rbNLu&quot;><li><b class=&quot;rbNLk&quot;>Hook force:</b> bearing inside the bend carries a force F_h = d_b·R·v·f'c, so the straight lead-in only has to develop the rest of the bar stress (λ_er·f_y − F_h/A_b).</li><li><b class=&quot;rbNLk&quot;>l_dh:</b> that straight length plus the bend, R + d_b/2, measured from the critical section to the outside of the hook.</li><li><b class=&quot;rbNLk&quot;>Applies to:</b> standard hooks (§5.10.2.1) of #11 bars and smaller, f'c up to 15 ksi (normal weight).</li><li><b class=&quot;rbNLk&quot;>#14 and #18:</b> outside that scope; l_dh of Eq. 5.10.8.2.4a-1 is doubled (commentary C5.10.8.2.4, after ACI 318-19), whatever confinement and cover are provided.</li></ul></div>`
   + hookSchematic(inp,f,h)
   + subsec(&quot;1. Hook Force&quot;,&quot;Eq. 5.10.8.2.4a-2&quot;, varTable([
       [&quot;d_b&quot;,&quot;Bar diameter (#&quot;+inp.barSize+&quot;)&quot;,fmt(f.db,3),&quot;in&quot;],
@@ -11308,9 +11311,10 @@ function tabHookAASHTO(inp,f,h){
         `l_d = ${fmt(h.ld,2)}\\ \\text{in}`))
   + subsec(&quot;4. Hook Development Length&quot;,&quot;Eq. 5.10.8.2.4a-1&quot;,
       note(`<p>The result is measured from the critical section to the outside face of the hook. The 12 in. minimum of straight bars does not apply to the straight portion; l_dh itself is at least 8d_b and 6 in.${f.fy_ksi>75?&quot; f_y > 75 ksi: ties per §5.10.8.2.4b are required (§5.10.8.2.4).&quot;:&quot;&quot;}${(f.fc_ksi>10&amp;&amp;!inp.lightweight)?&quot; f'c > 10 ksi: ties of #3 or larger at no more than 3d_b along l_dh, at least three, are required (§5.10.8.2.4b).&quot;:&quot;&quot;}</p>`)
-    + eqBlock(&quot;Hooked bar development length&quot;,&quot;Eq. 5.10.8.2.4a-1&quot;+(h.ties?&quot;, §5.10.8.2.4b&quot;:&quot;&quot;),
-        &quot;l_{dh} = &quot;+(h.ties?&quot;0.8\\,&quot;:&quot;&quot;)+&quot;\\left(l_d + R + \\dfrac{d_b}{2}\\right)&quot;,
-        `${h.ties?&quot;0.8\\times&quot;:&quot;&quot;}\\left(${fmt(h.ld,2)} + ${fmt(h.R,3)} + \\dfrac{${fmt(f.db,3)}}{2}\\right)`,
+    + (h.big>1?note(`<p><b>#${inp.barSize}:</b> the hook provisions of §5.10.8.2.4 are validated for #11 and smaller bars only. Following ACI 318-19, the commentary (C5.10.8.2.4, p. 5-195) gives a conservative estimate for #14 and #18 bars by doubling l_dh of Eq. 5.10.8.2.4a-1; it is doubled here, whatever confinement and cover are provided (no 0.8 tie factor).</p>`):&quot;&quot;)
+    + eqBlock(&quot;Hooked bar development length&quot;,&quot;Eq. 5.10.8.2.4a-1&quot;+(h.ties?&quot;, §5.10.8.2.4b&quot;:&quot;&quot;)+(h.big>1?&quot;, C5.10.8.2.4 (#14/#18 doubled)&quot;:&quot;&quot;),
+        &quot;l_{dh} = &quot;+(h.ties?&quot;0.8\\,&quot;:&quot;&quot;)+(h.big>1?&quot;2.0\\,&quot;:&quot;&quot;)+&quot;\\left(l_d + R + \\dfrac{d_b}{2}\\right)&quot;,
+        `${h.ties?&quot;0.8\\times&quot;:&quot;&quot;}${h.big>1?&quot;2.0\\times&quot;:&quot;&quot;}\\left(${fmt(h.ld,2)} + ${fmt(h.R,3)} + \\dfrac{${fmt(f.db,3)}}{2}\\right)`,
         `l_{dh,calc} = ${fmt(h.ldh_calc,2)}\\ \\text{in}`)
     + eqBlock(&quot;Minimum length governs&quot;,&quot;§5.10.8.2.4a&quot;,
         &quot;l_{dh} = \\max\\!\\left(l_{dh,calc},\\ 8d_b,\\ 6\\ \\text{in}\\right)&quot;,
@@ -11577,7 +11581,7 @@ function tabBatch(inp,f){
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <div class=&quot;hint rbNL&quot; style=&quot;margin-top:8px&quot;><div class=&quot;rbNLl&quot;>All lengths in inches.</div><ul class=&quot;rbNLu&quot;><li><b class=&quot;rbNLk&quot;>Tension splice:</b> uses Class ${inp.tensClass}.</li><li><b class=&quot;rbNLk&quot;>Excess reinforcement:</b> ${inp.useExcess?`reduction (×${fmt(f.excess,3)}) applied to development lengths but not splices${f.AASHTO?&quot;&quot;:&quot; or hooks (ACI 25.4.10.2(d))&quot;}, per code.`:&quot;no excess-reinforcement reduction applied.&quot;}</li><li><b class=&quot;rbNLk&quot;>*N/P:</b> ${f.AASHTO?&quot;in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).&quot;:&quot;lap splice not permitted for #14/#18 bars (ACI 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3).&quot;}</li></ul></div>`)
+      <div class=&quot;hint rbNL&quot; style=&quot;margin-top:8px&quot;><div class=&quot;rbNLl&quot;>All lengths in inches.</div><ul class=&quot;rbNLu&quot;><li><b class=&quot;rbNLk&quot;>Tension splice:</b> uses Class ${inp.tensClass}.</li><li><b class=&quot;rbNLk&quot;>Excess reinforcement:</b> ${inp.useExcess?`reduction (×${fmt(f.excess,3)}) applied to development lengths but not splices${f.AASHTO?&quot;&quot;:&quot; or hooks (ACI 25.4.10.2(d))&quot;}, per code.`:&quot;no excess-reinforcement reduction applied.&quot;}</li><li><b class=&quot;rbNLk&quot;>*N/P:</b> ${f.AASHTO?&quot;in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).&quot;:&quot;lap splice not permitted for #14/#18 bars (ACI 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3).&quot;}</li>${f.AASHTO?`<li><b class=&quot;rbNLk&quot;>Hook #14/#18:</b> l_dh of Eq. 5.10.8.2.4a-1 doubled (AASHTO C5.10.8.2.4, after ACI 318-19; 5.10.8.2.4 covers #11 and smaller).</li>`:&quot;&quot;}</ul></div>`)
   + rebarWorkedIn(rebarLenCards(),&quot;&quot;,&quot;Selected bar (#&quot;+inp.barSize+&quot;) worked in: &quot;)
   + note(`<div class=&quot;rbNLp rbNL&quot;><div class=&quot;rbNLl&quot;>This schedule is the single most-used output for detailing.</div><ul class=&quot;rbNLu&quot;><li><b class=&quot;rbNLk&quot;>Look-up:</b> it lets you look up any bar's development and splice length at a glance for the current concrete/steel combination, rather than re-running each bar individually.</li><li><b class=&quot;rbNLk&quot;>Consistent:</b> because every value obeys the same modification factors you set, it stays consistent with the detailed tabs.</li></ul></div>`);
 }
@@ -12333,7 +12337,7 @@ function rbrHook(inp,f){
         value:h.ldb,unit:'in',ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1a-2',note:h.num<=0?'bracket ≤ 0: the hook develops the bar, l_db = 0':'(f′c)^0.25: see §fc4'}),
       rbS({id:'ld',label:'Straight portion of the hooked bar',sym:'l_{d}',eq:'l_{db}\\, \\lambda_{rl}\\lambda_{cf}\\, \\lambda_{rc}',sub:rbN(h.ldb)+'\\times '+rbN(h.rlcf)+'\\times '+rbN(h.lam_rc_h,4),value:h.ld,unit:'in',ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1a-1'})]});
     T.push({title:'Hook development length',ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.4a-1',steps:[
-      rbS({id:'ldhcalc',label:'Hooked bar development length',sym:'l_{dh,calc}',eq:(h.ties?'0.8\\, ':'')+'(l_{d} + R + \\frac{d_{b}}{2})',sub:(h.ties?'0.8\\times ':'')+'('+rbN(h.ld)+' + '+rbN(h.R,3)+' + \\frac{'+rbN(f.db,3)+'}{2})',value:h.ldh_calc,unit:'in',ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.4a-1'+(h.ties?', 5.10.8.2.4b':'')}),
+      rbS({id:'ldhcalc',label:'Hooked bar development length'+(h.big>1?' (#'+inp.barSize+': doubled, a conservative estimate outside the #11-and-smaller scope of 5.10.8.2.4)':''),sym:'l_{dh,calc}',eq:(h.ties?'0.8\\, ':'')+(h.big>1?'2.0\\, ':'')+'(l_{d} + R + \\frac{d_{b}}{2})',sub:(h.ties?'0.8\\times ':'')+(h.big>1?'2.0\\times ':'')+'('+rbN(h.ld)+' + '+rbN(h.R,3)+' + \\frac{'+rbN(f.db,3)+'}{2})',value:h.ldh_calc,unit:'in',ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.4a-1'+(h.ties?', 5.10.8.2.4b':'')+(h.big>1?'; C5.10.8.2.4 (p. 5-195), after ACI 318-19':'')}),
       rbS({id:'min1',label:'Minimum 8 d_b',sym:'8 d_{b}',eq:'',sub:'8\\times '+rbN(f.db,3),value:h.min1,unit:'in'}),
       rbS({id:'ldh',label:'Hooked bar development length (minimum 8 d_b and 6 in.)',sym:'l_{dh}',eq:'\\max(l_{dh,calc},\\, 8 d_{b},\\, 6\\, \\text{in.})',sub:'\\max('+rbN(h.ldh_calc)+',\\, '+rbN(h.min1)+',\\, 6)',value:h.ldh,unit:'in',ref:'AASHTO LRFD 10th Ed. 5.10.8.2.4a',note:gov})]});
   }
@@ -12513,7 +12517,7 @@ function rbrModel(){
       {type:'table',head:['Bar','$d_{b}$ (in.)','Tension $l_{d}$','Hook $l_{dh}$','Comp. $l_{dc}$','Tens. splice ('+inp.tensClass+')','Comp. splice'],rows,wide:true},
       ...rbrNL('All lengths in inches, rounded to 0.1 in., computed with the inputs above for each bar size (bold: the selected #'+inp.barSize+'; its lengths are worked in [[td/ld]], [[hk/ldh]], [[cd/ldc]], [[ts/lst]], [[cs/lsc]]).',   /* RBNL */
         [['Excess reinforcement:',inp.useExcess?'reduction (×'+rbN(f.excess,3)+') applied to development lengths, not to splices'+(A?'':' or hooks (ACI 318-19 25.4.10.2(d))')+'.':'no excess reinforcement reduction applied.'],
-         ['*N/P:',A?'in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).':'lap splice not permitted for #14/#18 bars (ACI 318-19 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3).']]),
+         ['*N/P:',A?'in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).':'lap splice not permitted for #14/#18 bars (ACI 318-19 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3).']].concat(A?[['Hook #14/#18:','l_dh of Eq. 5.10.8.2.4a-1 doubled (AASHTO LRFD 10th Ed. C5.10.8.2.4, after ACI 318-19; 5.10.8.2.4 covers #11 and smaller).']]:[])),
       {type:'note',text:tabLink('batch','On screen: Bar Schedule tab')}]}].concat(rbCommSub(tabBatch(inp,f)))});
   }
   /* 8. references */
