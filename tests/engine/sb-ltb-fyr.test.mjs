@@ -143,10 +143,15 @@ test('(c) App. A6, rolled W21X48 on a rolled-shape segment: k_c = 0.76, F_yr (LT
   // the worked steps say rolled / built-up
   const kc = step(R, 'fx.a6.kc'), fy = step(R, 'fx.a6.FyrL'); assert.equal(kc.value, 0.76); assert.match(kc.eq, /rolled/); assert.equal(fy.value, 35); assert.match(fy.eq, /0\.7F_\{yc\}/);
   const kcB = step(B, 'fx.a6.kc'), fyB = step(B, 'fx.a6.FyrL'); assert.match(kcB.ref, /Eq\. A6\.3\.2-6/); assert.equal(fyB.value, 25); assert.match(fyB.eq, /0\.5F_\{yc\}/);
-  // off the rolled segment (x ≥ x1): built-up
-  const off = FX.location({ name: 'R', x: 60, region: 'neg', plates: pl, beff: 96, M: { DC1: -100, DC2: -15, DW: -20, LLp: 0, LLn: -150 }, Lb: 12, Cb: 1 },
-    { mat, deck: { ts: 8, tdeck: 8, haunch: 2, rebar: { top: { A: 10, c: 4 } } }, n: 8, rolled: [{ x0: 0, x1: 60, name: 'W21X48', tw: sh.tw }] });
-  assert.equal(off.A6.rolled, false);
+  // SBLTB2 (engineer 2026-12-08): a rolled segment covers x0 ≤ x ≤ x1; at a joint with a built-up (plate) segment the built-up values govern
+  const atX = (x, rolled, plateSegs) => FX.location({ name: 'R', x, region: 'neg', plates: pl, beff: 96, M: { DC1: -100, DC2: -15, DW: -20, LLp: 0, LLn: -150 }, Lb: 12, Cb: 1 },
+    { mat, deck: { ts: 8, tdeck: 8, haunch: 2, rebar: { top: { A: 10, c: 4 } } }, n: 8, rolled, plateSegs }).A6;
+  const W1 = { x0: 0, x1: 60, name: 'W21X48', tw: sh.tw }, W2 = { x0: 60, x1: 120, name: 'W21X48', tw: sh.tw };
+  const J60 = atX(60, [W1], [{ x0: 60, x1: 120 }]); assert.equal(J60.rolled, false, 'rolled / plate joint: built-up'); assert.equal(J60.FyrL, 25); near(J60.kc, b.kc, 1e-12, 'k_c built-up at the joint');
+  assert.equal(atX(0, [W1], [{ x0: 60, x1: 120 }]).rolled, true, 'girder end of a rolled segment: rolled');
+  assert.equal(atX(60, [W1, W2], []).rolled, true, 'rolled / rolled joint: rolled');
+  assert.equal(atX(61, [W1], [{ x0: 60, x1: 120 }]).rolled, false, 'on the plate segment: built-up');
+  assert.equal(atX(60, [W1]).rolled, true, 'no plate segment given: the rolled end is rolled');
 });
 
 test('unchanged: FLB, the elastic F_cr (L_b > L_r), and L_b ≤ L_p', () => {

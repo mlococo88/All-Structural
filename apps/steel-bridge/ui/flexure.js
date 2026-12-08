@@ -170,6 +170,7 @@
       F.prj.n = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule).n;
       F.prj.rebarInPositive = !!d.rebarInPositiveMp;
       F.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];   // ROLLTW (2026-12-03): GS1 t_w ≥ 0.25 in of a rolled shape (6.7.3)
+      F.prj.plateSegs = window.SBDRolled ? ((P.girders[gi] || {}).segments || []).filter(s => !window.SBDRolled.shapeOf(s)).map(s => ({ x0: +s.x0, x1: +s.x1 })) : [];   // SBLTB2 (2026-12-08): built-up wins at a rolled / plate joint (A6 k_c, LTB F_yr)
       F.prj.a6.method = meth;
       const AR = A.R;
       if (C) return { prj: F.prj, locs: F.locs, supports: F.supports, fl: D.fl, flS: D.flS, frB: D.br, D, custom: C,

@@ -13809,3 +13809,33 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Saved data:** none changed (§5): no storage key or project field; `prj.rolled` is built at run time from the saved segments.
 - **Other copies:** `index.html` (MIDAS MCT generator) already uses 0.5F_yc and k_c = 0.76 for rolled shapes (fixlog/index.md #347). GirderDetail's archived copy is not maintained (the parity tests patch its text, above). `apps/ps-bridge/engine/pbd-model.js` has no steel LTB.
 - **Open items:** none from this decision. Notes: the overhang OH2 inline LTB (`overhang`) is changed under decision 1 as an `ltbFnc`-equivalent caller; `rolledAt` takes a segment as x0 ≤ x < x1 (a location at a segment end x1 belongs to the next segment, as its plates do).
+
+
+## 2026-12-08 — SBLTB2: App. A6 rolled / built-up choice at a segment joint (engineer decision 2026-12-08)   [calculation change (§4); more conservative; follow-up to SBLTB]
+- **Engineer (2026-12-08):** (1) the overhang OH2 LTB takes F_yr = 0.5F_yc like every 6.10.8.2.3 caller: kept as built in SBLTB (no change here). (2) At a location shared by a rolled-shape segment and a built-up (plate) segment, use the built-up values (conservative). Closes SBLTB's open notes on OH2 and on the segment boundary.
+- **Governing provision:** AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024), Art. A6.3.2 (k_c = 0.76 for rolled shapes; Eq. A6.3.2-6 for built-up sections) and Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5 (F_yr = 0.7F_yc rolled, 0.5F_yc welded). The spec does not say which applies exactly at a section change; the built-up values are the more conservative.
+- **Where (to re-apply by hand):**
+  1. `engine/flexure.js`, `rolledAt` (anchor `const rolledAt = (r, prj) =>`). Before:
+     ```js
+     const rolledAt = (r, prj) => { const L = prj && Array.isArray(prj.rolled) ? prj.rolled : []; return r.x == null ? null : L.find(q => r.x >= q.x0 - 1e-9 && r.x < q.x1 - 1e-9) || null; };
+     ```
+     After:
+     ```js
+     const rolledAt = (r, prj) => { const L = prj && Array.isArray(prj.rolled) ? prj.rolled : [], W = prj && Array.isArray(prj.plateSegs) ? prj.plateSegs : [];
+       if (r.x == null) return null; const on = q => r.x >= q.x0 - 1e-9 && r.x <= q.x1 + 1e-9;
+       return W.some(on) ? null : L.find(on) || null; };
+     ```
+  2. The two callers that set `prj.rolled` also set `prj.plateSegs` (the girder's segments that are not rolled shapes, `[{ x0, x1 }]`): `ui/flexure.js` after `F.prj.rolled = …` and `engine/autodesign.js` after `d.prj.rolled = …`:
+     ```js
+     F.prj.plateSegs = window.SBDRolled ? ((P.girders[gi] || {}).segments || []).filter(s => !window.SBDRolled.shapeOf(s)).map(s => ({ x0: +s.x0, x1: +s.x1 })) : [];
+     ```
+  3. Notes (§6): `FYR_NOTE.a6` and `FYR_NOTE.basis` (Flexure tab, Report, steps) end with "At a joint between a rolled-shape segment and a built-up (plate) segment, the built-up values are used (conservative)."
+- **§4 callout (before → after):** the section type used for App. A6 k_c and the A6 LTB F_yr at location x.
+  - Before: rolled when x0 ≤ x < x1 of a rolled segment (a point at a rolled segment's end x1 took the next segment; at its start x0 it was rolled even when the previous segment is built-up).
+  - After: rolled when x0 ≤ x ≤ x1 of a rolled segment and no built-up segment covers x. So: at a rolled / built-up joint → built-up; at a rolled / rolled joint and at a girder end of a rolled segment → rolled.
+  - **Check case** (tests/engine/sb-ltb-fyr.test.mjs, case (c) plates, W21X48 equivalent plates, Grade 50, L_b = 12 ft, C_b = 1.0; rolled segment 0–60 ft, plate segment 60–120 ft):
+    - x = 60 ft (the joint), before: x = x1 of the rolled segment → not rolled (built-up) by the old half-open rule; at a joint x = 60 where the rolled segment is 60–120 and the plate 0–60, before: rolled (k_c 0.76, F_yr 35 ksi, M_nc,LTB 431.708 kip-ft, GS9 1.0105). After: built-up in both arrangements: k_c = 4/√(19.74/0.35) = 0.532624, F_yr (LTB) = 0.5(50) = 25 ksi, L_r = 214.337 in, M_nc,LTB = 408.179 kip-ft, GS9 = 436.25/408.179 = 1.0688.
+    - x = 0 (girder end of the rolled segment): rolled, as before. x = 60 between two rolled segments: rolled (before: rolled, the next segment). x = 61 on the plate segment: built-up, as before.
+- **Saved data:** none changed (§5); `prj.plateSegs` is built at run time from the saved segments.
+- **Tests:** `tests/engine/sb-ltb-fyr.test.mjs` case (c): the joint, girder-end, rolled/rolled and plate-segment cases above. Also run: `sb-rolled`, `flexure`, `flexure-nc`, `autodesign`, `autodesign-types`, `autodesign-joint` (QUICK=1: 44 passed, 3 skipped), `tests/smoke/steel-bridge-rolled.mjs` (ok), `node tests/check-syntax.mjs` (all pass).
+- **Other copies:** none (`engine/proportions.js` GS1 keeps its own inclusive rule for the rolled web t_w check, unchanged).

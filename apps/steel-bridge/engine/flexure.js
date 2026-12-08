@@ -57,8 +57,8 @@
   const FYR_NOTE = {
     flb: 'Used in the flange local buckling resistance only (Art. 6.10.8.2.2). Lateral-torsional buckling uses F_yr = 0.5F_yc (Art. 6.10.8.2.3a; step F_yr, LTB).',
     ltb: 'Longitudinally unstiffened web: F_yr = 0.5F_yc in the inelastic lateral-torsional buckling equation and in L_r (Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5). The F_yr of flange local buckling, min(0.7F_yc, F_yw) ≥ 0.5F_yc (Art. 6.10.8.2.2), is not used for LTB.',
-    a6: 'App. A6 (10th Ed.): flange local buckling (Art. A6.3.2) uses F_yr = min(0.7F_yc, R_h·F_yt·S_xt/S_xc, F_yw) ≥ 0.5F_yc, with k_c = 0.76 for a rolled shape and k_c = 4/√(D/t_w) (0.35 ≤ k_c ≤ 0.76, Eq. A6.3.2-6) for a built-up (welded) section; lateral-torsional buckling (Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5) uses F_yr = 0.5F_yc for a welded section and 0.7F_yc for a rolled shape. A location is a rolled shape when it is on a rolled-shape (W) segment of the girder (Girders tab).',
-    basis: 'Compression-flange resistance, AASHTO LRFD 10th Ed.: 6.10.8 flange local buckling uses F_yr = min(0.7F_yc, F_yw) ≥ 0.5F_yc (Art. 6.10.8.2.2); 6.10.8 lateral-torsional buckling uses F_yr = 0.5F_yc (longitudinally unstiffened web, Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5) in the inelastic equation and in L_r. App. A6: flange local buckling F_yr = min(0.7F_yc, R_h·F_yt·S_xt/S_xc, F_yw) ≥ 0.5F_yc with k_c = 0.76 for a rolled shape, Eq. A6.3.2-6 for a built-up section (Art. A6.3.2); lateral-torsional buckling F_yr = 0.5F_yc welded, 0.7F_yc rolled (Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5). A location is rolled when it is on a rolled-shape segment (Girders tab).'
+    a6: 'App. A6 (10th Ed.): flange local buckling (Art. A6.3.2) uses F_yr = min(0.7F_yc, R_h·F_yt·S_xt/S_xc, F_yw) ≥ 0.5F_yc, with k_c = 0.76 for a rolled shape and k_c = 4/√(D/t_w) (0.35 ≤ k_c ≤ 0.76, Eq. A6.3.2-6) for a built-up (welded) section; lateral-torsional buckling (Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5) uses F_yr = 0.5F_yc for a welded section and 0.7F_yc for a rolled shape. A location is a rolled shape when it is on a rolled-shape (W) segment of the girder (Girders tab). At a joint between a rolled-shape segment and a built-up (plate) segment, the built-up values are used (conservative).',
+    basis: 'Compression-flange resistance, AASHTO LRFD 10th Ed.: 6.10.8 flange local buckling uses F_yr = min(0.7F_yc, F_yw) ≥ 0.5F_yc (Art. 6.10.8.2.2); 6.10.8 lateral-torsional buckling uses F_yr = 0.5F_yc (longitudinally unstiffened web, Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5) in the inelastic equation and in L_r. App. A6: flange local buckling F_yr = min(0.7F_yc, R_h·F_yt·S_xt/S_xc, F_yw) ≥ 0.5F_yc with k_c = 0.76 for a rolled shape, Eq. A6.3.2-6 for a built-up section (Art. A6.3.2); lateral-torsional buckling F_yr = 0.5F_yc welded, 0.7F_yc rolled (Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5). A location is rolled when it is on a rolled-shape segment (Girders tab). At a joint between a rolled-shape segment and a built-up (plate) segment, the built-up values are used (conservative).'
   };
 
   /* ---------- load factors ---------- */
@@ -224,9 +224,12 @@
   /* rbFactor: R_b, 6.10.1.10.2 (Eq. 6.10.1.10.2-3), λ_rw = c_rw√(E/F_yc) (Eq. 6.10.1.10.2-5, c_rw Eq. -8), a_wc = 2D_ct_w/(b_fct_fc). */
   function rbFactor(Dc, tw, bfc, tfc, Fyc) { const lw = 2 * Dc / tw, awc = 2 * Dc * tw / (bfc * tfc), crw = crwOf(awc), lrw = crw * Math.sqrt(ES / Fyc); return { lrw, crw, lw, awc, Rb: lw <= lrw ? 1 : Math.min(1, 1 - awc / (1200 + 300 * awc) * (lw - lrw)) }; }
   /* rolledAt(r, prj): the rolled-shape segment at the location (prj.rolled: [{ x0, x1, name, tw }], engine/rolled.js webs; set by the
-     callers, as for GS1 of engine/proportions.js), or null. A segment covers x0 ≤ x < x1, as the plates of the location (the segment
-     that starts at x). SBLTB (2026-12-08): App. A6 k_c and the LTB F_yr of a rolled shape. */
-  const rolledAt = (r, prj) => { const L = prj && Array.isArray(prj.rolled) ? prj.rolled : []; return r.x == null ? null : L.find(q => r.x >= q.x0 - 1e-9 && r.x < q.x1 - 1e-9) || null; };
+     callers, as for GS1 of engine/proportions.js), or null. SBLTB (2026-12-08): App. A6 k_c and the LTB F_yr of a rolled shape.
+     SBLTB2 (engineer 2026-12-08): a rolled segment covers x0 ≤ x ≤ x1, but at a joint with a built-up (plate) segment the built-up
+     values govern (conservative): null when a plate segment of prj.plateSegs ([{ x0, x1 }], set by the callers) also covers x. */
+  const rolledAt = (r, prj) => { const L = prj && Array.isArray(prj.rolled) ? prj.rolled : [], W = prj && Array.isArray(prj.plateSegs) ? prj.plateSegs : [];
+    if (r.x == null) return null; const on = q => r.x >= q.x0 - 1e-9 && r.x <= q.x1 + 1e-9;
+    return W.some(on) ? null : L.find(on) || null; };
   /* ltbFnc: F_nc, 6.10.8.2.2 (FLB) and 6.10.8.2.3 (LTB, Eqs. a-1 to a-5, b-2, b-3); o.rt optional (Eq. c-3).
      F_yr: Fyr (FLB, Art. 6.10.8.2.2) = min(0.7F_yc, F_yw) ≥ 0.5F_yc; FyrL (LTB, Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5, longitudinally
      unstiffened web) = 0.5F_yc (SBLTB, engineer decision 2026-12-08; before: the FLB value in the LTB equation and in L_r as well). */

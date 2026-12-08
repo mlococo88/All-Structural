@@ -422,6 +422,7 @@
       Object.assign(d.prj, { n: nr.n, mat: MD().fywMat(P, { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }), rebarInPositive: !!P.deck.rebarInPositiveMp });
       d.prj.deck.tdeck = P.deck.tdeck; if (P.deck.composite === false) d.prj.deck.composite = false;
       d.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];   // ROLLTW (2026-12-03): GS1 t_w ≥ 0.25 in of a rolled shape (6.7.3), as the Flexure tab
+      d.prj.plateSegs = window.SBDRolled ? ((P.girders[gi] || {}).segments || []).filter(s => !window.SBDRolled.shapeOf(s)).map(s => ({ x0: +s.x0, x1: +s.x1 })) : [];   // SBLTB2 (2026-12-08): built-up wins at a rolled / plate joint (A6 k_c, LTB F_yr)
       d.locs.forEach(L => { L.fl = DF ? DF.fl || 0 : 0; if (DF) Object.assign(L, DF.locFl(L.x)); });   // F3 (2026-11-19): f_ℓ,skew per location (as the Flexure tab)
       const Gr = FX().girder(d.locs, d.prj, { supports: d.supports }); mods['flex' + gi] = Gr;
       Gr.rows.forEach(r => r.checks.forEach(c => { if (!c.inUse || !isFinite(c.ratio)) return; const o = { ...gm, mod: 'flexure', tab: 'flex', id: c.id, title: c.title, r: c.ratio, x: r.x, step: c.step, part: partOf(c, r.pos) }; hits.push(o); take(o); }));
