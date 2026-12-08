@@ -17773,3 +17773,68 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-report-pdf.mjs` (the check case; no PDF library before use; no new localStorage key; no console errors).
 - **Saved data (§5):** none. **Other copies:** none (shared/report-pdf.js unchanged).
 - **Pending log:** the drawing-upgrades note closed (its last item); proposals written under each open item (overnight run 2026-12-08, awaiting engineer); the verification item: searched, sources not reachable from the session, left open.
+
+## 2026-12-08 — commit: abutment-fr-ws-sub (ABFR, ABWSS) — bearing friction FR = μ·(DC + DW) [3.13, 14.6.3, Table 14.7.2.5-1] and wind on the substructure WS [3.8.1.2.4], both opt-in   [§4: results change only for a project that turns an option on; saved projects unchanged; additive inputs `frCalc`, `wsSub`]
+- **Request:** engineer decision 2026-12-08 (pending log item "PTFE / sliding bearing friction coefficient … WS on the substructure"): build FR = μ·(DC + DW) with the bearing type / μ as an input, and WS on the substructure per 3.8.1.2.4; additive, opt-in.
+- **Where (all in `abutment_calculator.html`):**
+  - New globals before `LT_LABEL`: `PTFE_P`, `PTFE_MU` (Table 14.7.2.5-1 transcription), `frMuOf(f)` (anchor `function frMuOf(f){`).
+  - `defaultState`: `frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 }`, `wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 }`; `migrate` fills both (anchor `["frCalc","wsSub"].forEach(k=>{ if(!S[k]`).
+  - `computeAll`, after the ABCF block (anchor `/* ABFR (2026-12-08, engineer decision)`): when `frCalc.on`, `R.frCalc` and `groups.FR = {cls:"FR", Hx:μ·(groups.DCsup.V + groups.DW.V), Mh:Hx·z_seat, calc:true}` (replaces the FR rows of panel I-5, warning when those rows have values); when `wsSub.on`, `R.wsSub` and `groups.WSsub = {cls:"WS", Hy:p·A, Mt:p·ΣA·z}`. Neither key is set when off (LAST_R unchanged).
+  - Input ID (C-21): `frCalc` / `wsSub` left out while off. Input handler: `frCalc.type`, `frCalc.temp` kept as strings.
+  - Panel I-10 "Bearing friction FR from μ", panel I-8 "Wind on the substructure" (inputs and notes); Tab 1 §1.6b (`ceFrHTML`) works the computed FR; new Tab 1 §1.6c `wsSubHTML`; per-bearing loads (`perBearingLoads`, anchor `f=R.frCalc? {P:0, Vx:R.frCalc.perG[i]`) and the report girder table use the computed FR.
+- **Before / after:** before: FR only as entered / imported reactions (panel I-5); no wind on the abutment itself. After (only when turned on):
+  - FR = μ (ΣP_DC + W_dia + ΣP_DW), unfactored, H_x toward the toe at z_seat, γ_FR = 1.00 (× η at strength) in every limit state with the superstructure, reversed with BR / TU (as ABCF). μ from Table 14.7.2.5-1 by PTFE type (dimpled lubricated, unfilled, filled, woven), temperature (68, −13, −40 °F) and average bearing pressure (0.5, 1.0, 2.0, ≥ 3.0 ksi; linear between the columns, the end column outside them), or entered.
+  - WS on the substructure: H_y = p_WS (A_st + A_add), A_st = h_exp (t(z_low) + t_st)/2 (the stem end face over the exposed height below the seat; trapezoid centroid), M_t = p_WS (A_st z_st + A_add z_add); class WS (γ_WS of Strength III, Strength V × (V_V/V_III)², Service I × (V_svc/V_III)², as the WS reactions; 0 in Strength I, Extreme Event I, construction stage). The longitudinal component on the stem front face (toward the backfill) is not applied (it relieves every check).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024): 3.13 (FR), 14.6.3 (bearing forces on the substructure), Table 14.7.2.5-1 (PTFE design coefficients of friction), Table 3.4.1-1 (γ_FR = 1.00; γ_WS), 3.8.1.2.4 (wind applied directly to the substructure), Table 3.8.1.1.2-1 (wind speed per limit state, as the existing WS scaling).
+- **Check case (default project: 6 girders, DC 85 and DW 12 kip each, z_seat = 17 ft, L_ab = 44 ft, h_stem = 14 ft, t_st = t_sb = 4.5 ft, t_f = 3 ft):**
+
+  | Result | Before (off) | After (on) |
+  |---|---|---|
+  | μ, dimpled lubricated PTFE, −13 °F, p = 2.0 ksi | — | 0.04 (table column 2.0 ksi) |
+  | FR = μ(ΣP_DC + ΣP_DW) | — | 0.04 (510 + 72) = 23.28 kip; 3.88 kip per girder |
+  | M_h,FR = FR·z_seat | — | 23.28 × 17 = 395.76 kip-ft |
+  | Stem M_u at the base, Strength I | 112.0618 kip-ft/ft | 112.0618 + 23.28/44 × 14 = 119.4691 kip-ft/ft |
+  | Eccentricity D/C (Strength I) | 0.6420 | 0.6953 |
+  | Bearing D/C | 0.8804 | 0.9069 |
+  | μ interpolation: filled PTFE, −40 °F, 1.5 ksi | — | 0.55 + (1.5 − 1.0)/(2.0 − 1.0)(0.45 − 0.55) = 0.500 |
+  | WS sub, p = 0.040 ksf, h_exp = 14 ft: A_st, z_st | — | 14 (4.5 + 4.5)/2 = 63 ft²; 3 + 0 + 7 = 10 ft |
+  | H_y, M_t | — | 0.040 × 63 = 2.52 kip; 2.52 × 10 = 25.2 kip-ft |
+  | Strength III largest \|H_y\| | 6 × 2.5 = 15.00 kip | 15 + 2.52 = 17.52 kip |
+
+- **Values that change (saved projects):** none. A saved project has no `frCalc` / `wsSub`; `migrate` adds them off; LAST_R JSON identical to the previous file (tests/smoke/abutment-pile-group-parity.mjs, 14/14 identical against HEAD; tests/smoke/abutment-fr-ws-sub.mjs, an old save without the keys: identical results and Input ID).
+- **Saved data (§5):** additive objects `frCalc`, `wsSub` (off by default). No key renamed; no localStorage key added.
+- **Assumptions stated in the tool (Tab 1 §1.6b, §1.6c; panels I-10, I-8):** FR with the unfactored permanent reactions and γ_FR = 1.00 (Table 3.4.1-1), every bearing at this abutment sliding, along the girders; 14.6.3.1's H_u = μP_u with the factored reaction gives a larger force (bearing design); pressures below 0.5 ksi take the 0.5 ksi coefficient (warning). Wind: p_WS entered at the Strength III speed; end face of the stem only, other exposed areas by the added area; longitudinal not applied.
+- **How verified:** new `tests/smoke/abutment-fr-ws-sub.mjs` (the check case, μ interpolation, old save, inputs and Report §1.6c, no page errors); `tests/smoke/abutment-pile-group-parity.mjs` against HEAD (14/14 identical); `node tests/check-syntax.mjs`.
+- **Other copies:** none. SubLoads unchanged (it still sends FR as reactions; when FR from μ is on here, those rows are not used, warning shown).
+- **Open items:** the Table 14.7.2.5-1 values were transcribed in this session without the printed table at hand: to be checked against the engineer's 10th Ed. copy (pending log). Whether 3.8.1.2.4's base pressure for the abutment should be computed here (Eq. 3.8.1.2.1-1 with K_z, G, C_D) rather than entered: pending log.
+
+## 2026-12-08 — commit: abutment-cutoff-keeper (ABCUT, ABKEY) — stem bar cut-off check [5.10.8.1.2a] and keeper block / shear key by shear friction [5.7.4.3] with the 14.6.3 / 3.10.9 force, both opt-in   [§4: new checks only when turned on; no existing result changes; additive inputs `stemCut`, `keeper`]
+- **Request:** engineer decision 2026-12-08 (pending log items "Stem bar cut-offs …" and "Keeper blocks / anchor bolts / shear key …").
+- **Where (all in `abutment_calculator.html`):**
+  - `defaultState`: `stemCut:{ on:0, frac:50, zc:0 }`, `keeper:{ on:0, b:12, L:24, bar:"5", n:4, nk:1, prep:"roughened", Vu:0 }`; `migrate` fills both (anchor `["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(!S[k]`); Input ID leaves them out while off; `keeper.prep`, `keeper.bar` kept as strings.
+  - `computeAll`, before the ABCHK dowel block (anchors `/* ABCUT (2026-12-08, engineer decision)` and `/* ABKEY (2026-12-08, engineer decision)`): `R.stemCut`, `R.keeper`; dashboard rows `stemCut`, `stemCutCont`, `stemCutFrac`, `stemCutMin`, `keeper`, `keeperMin` (`DASH_ANCHOR` → `o-str-stemcut`, `o-str-keeper`).
+  - Panels I-9 (cut-off: share cut, z_c) and I-10 (keeper: b, L, bars, n_k, interface, entered force); Tab 5 §5.2c `o-str-stemcut` and §5.6b `o-str-keeper` (worked steps, notes; in the Report's "Calculation by tab" and its ranked checks); §5.2b's "Bars" note links to §5.2c when the cut-off is on.
+- **Before / after:** before: stem designed at the base only (all bars full height, no cut-off check); keeper blocks / shear keys notes only. After (only when turned on):
+  - Cut-off: A_s,r = (1 − f) A_s; φM_n,r(z) = φ A_s,r f_y (d(z) − a/2)/12 with d(z) of the battered stem and φ from ε_t (5.5.4.2, 5.6.2.1); M_u(z) = the envelope over every limit state of §5.2 of the §5.2b profile expression (`stemProfAt`); z_t = the highest z with M_u(z) > φM_n,r(z) (400 stations + bisection; 0 when none). Checks: z_c ≥ max(z_t + ℓ_ext/12, ℓ_d/12), ℓ_ext = max(d(z_t), 15 d_b, h_stem/20); continuing bars ℓ_d ≤ 12(h_stem − z_t); f ≤ 50 %; φM_n,r(z_c) ≥ min(M_cr, 1.33 M_u(z_c)) (5.6.3.3).
+  - Keeper: V_u = max(V_str, EQ_sup,t, F_conn,T, V_entered)/n_k, V_str = max over every permutation of Strength I, III, V of |Σ γ H_y| of the superstructure groups (14.6.3), EQ_sup,t = the transverse superstructure inertia (3.10.9.1; Extreme Event I on), F_conn,T = the minimum connection force of Tab 3 §3.6 (3.10.9.2); V_ni = c A_cv + μ(A_vf f_y + P_c), P_c = 0, f_y ≤ 60 ksi, ≤ min(K_1 f'c A_cv, K_2 A_cv); φ = 0.90; c, μ, K_1, K_2 of 5.7.4.4 by interface; A_vf ≥ 0.05 A_cv/f_y (5.7.4.2).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024): 5.10.8.1.2a (extension past the theoretical cut-off point: d, 15 d_b, 1/20 of the clear span; continuing bars ℓ_d; at most 50 % terminated at a section), 5.10.8.2.1a (ℓ_d), 5.6.3.2, 5.6.3.3, 5.6.2.1, 5.5.4.2; 5.7.4.2, 5.7.4.3 (Eqs. 5.7.4.3-3, -4, -5), 5.7.4.4; 14.6.3; 3.10.9.1, 3.10.9.2; Table 3.4.1-1.
+- **Check case 1, cut-off (default project with the stem bars #9 @ 18 in; f'c = 4 ksi, f_y = 60 ksi, t = 4.5 ft both ends, c_wall = 2 in, h_stem = 14 ft; 50 % cut at z_c = 8 ft):**
+  - A_s = 1.00·12/18 = 0.6667, A_s,r = 0.3333 in²/ft; d = 54 − 2 − 1.128/2 = 51.436 in; a = 0.3333·60/(0.85·4·12) = 0.4902 in; ε_t = 0.2646 → φ = 0.90; φM_n,r = 0.9·0.3333·60·(51.436 − 0.2451)/12 = 76.786 kip-ft/ft (the same at every height: no batter).
+  - z_t = 3.0628 ft, where M_u(z) of Strength I (the §5.2b expression; 112.0618 at the base) falls to 76.786.
+  - ℓ_ext = max(51.436, 15·1.128 = 16.92, 12·14/20 = 8.40) = 51.436 in; z_req,1 = 3.0628 + 51.436/12 = 7.3491 ft; ℓ_d = 39.128 in (§5.2) → z_req,2 = 3.2607 ft; z_req = 7.3491 ft.
+  - D/C location = 7.3491/8 = 0.9186; continuing bars = 39.128/(12(14 − 3.0628)) = 39.128/131.247 = 0.2981; share = 0.50/0.50 = 1.000.
+  - Minimum steel at z_c: S_c = 12·54²/6 = 5832 in³, M_cr = 0.67·1.6·0.48·5832/12 = 250.08; M_u(8) = 39.323; M_u,min = min(250.08, 1.33·39.323 = 52.300) = 52.300; D/C = 52.300/76.786 = 0.6811.
+  - Default bars #9 @ 9 in: the continuing half (φM_n,r = 0.9·0.6667·60·(51.436 − 0.4902)/12 = 152.84) exceeds M_u everywhere: z_t = 0, z_req = max(51.436, 39.128)/12 = 4.2863 ft, D/C at z_c = 8 ft: 0.5358.
+  - Before: no such check (rows absent). After: the four rows above, only with the cut-off on.
+- **Check case 2, keeper (default project; block 12 × 24 in, 4 #5, roughened ¼ in, one block; Zone 1, A_s = 0.15, multispan):**
+  - A_cv = 288 in², A_vf = 4·0.31 = 1.24 in², f_y = 60 ksi; V_ni = 0.24·288 + 1.0·(1.24·60 + 0) = 69.12 + 74.40 = 143.52 kip; cap = min(0.25·4·288 = 288, 1.5·288 = 432) = 288; φV_ni = 0.90·143.52 = 129.168 kip.
+  - V_str = 6·2.5 (WS V_y) + 6·1.0 (WL V_y) = 21 kip (Strength V, γ_WS = γ_WL = 1.00); F_conn,T = 0.25·(510 + 72 + 0·420) = 145.5 kip (3.10.9.2, A_s ≥ 0.05); with Extreme Event I on, EQ_sup,t = 0.15·582 = 87.3 kip.
+  - V_u = 145.5 kip; D/C = 145.5/129.168 = 1.1264 (FAIL: more bars or a larger block). Minimum steel 0.05·288/60 = 0.24 ≤ 1.24 in² (D/C 0.194).
+  - Before: notes only. After: the two rows, only with the keeper on.
+- **Values that change (saved projects):** none. `stemCut` / `keeper` absent in a saved project → added off by `migrate`; LAST_R identical (tests/smoke/abutment-cutoff-keeper.mjs, old save; tests/smoke/abutment-pile-group-parity.mjs). The stem design at the base is unchanged by the cut-off (M_u 112.0618).
+- **Saved data (§5):** additive objects `stemCut`, `keeper` (off by default). No key renamed, no localStorage key added.
+- **Assumptions stated in the tool (Tab 5 §5.2c, §5.6b; panels I-9, I-10):** cut-off: the largest of d, 15 d_b and h_stem/20 (the cantilever's span); the cut bars developed from the top of the footing; the continuing bars run to the top of the stem; M_u(z) from the §5.2b expression (h_eq and the bearing eccentric moment at their base values), every limit state; the shear condition for bars cut in a tension zone and the dowel lap are not checked here. Keeper: P_c = 0; f_y ≤ 60 ksi; φ = 0.90 in every limit state (Extreme Event I included); the whole transverse superstructure force to the keeper; the block's flexure, bar anchorage and anchor bolts not checked.
+- **How verified:** new `tests/smoke/abutment-cutoff-keeper.mjs` (both check cases, z_c not entered → FAIL row, old save, inputs, Report §5.2c / §5.6b, no page errors); `tests/smoke/abutment-pile-group-parity.mjs` against the previous commit; `node tests/check-syntax.mjs`.
+- **Other copies:** none.
+- **Open items (pending log):** the 15 d_b reading (the overnight proposal said 12 d_b, the ACI value), φ in Extreme Event I, the share of the transverse force to the keepers; anchor bolts and pedestals not designed.
+- **Follow-up (same branch):** `tests/smoke/abutment-rx-table.mjs` opens a project saved by this file in main's file and compares the Input ID; main does not know the new keys (`frCalc`, `wsSub`, `stemCut`, `keeper`) and would hash them, so the test now leaves them out of main's copy (as it does `geom.brgFront`, ABBF2). This file leaves them out of the Input ID while off, so an old project keeps its ID here; a project saved by this file and opened in an older copy shows a different ID there (no result changes).
