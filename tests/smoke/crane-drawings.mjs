@@ -4,7 +4,8 @@
 //   1. a project with a single pick (crane A, boom 60, pick 30 ft over the front: 56.4 % of chart; timber mat 4 x 4 x 12 in, q_a 4 ksf: front
 //      float 41.08 kip), a tandem girder lift (the C5 hand case: 88.9 % / 74.1 %) and a trucking route delivering the girder;
 //   2. Summary tab: one row per crane of each lift + the route = the engine values; its links (worked, Report, drawing, map);
-//   3. Drawings tab: every sheet renders (cover, notes, lift plan, tandem plan, rigging, ground, route), the index links, paper B,
+//   3. Drawings tab: every sheet renders (cover, notes, lift plan, tandem plan, rigging, ground, route), the index links, paper B (CPB:
+//      the sheets that do not fit split over numbered sheets; every B sheet inside its drawing area),
 //      Download DXF (valid, structure check), Print all = one page per sheet, Print sheet = 1;
 //   4. Report: §1 Summary (the lift table, § links), §2 Basis, the section order, figures numbered, no unresolved keys, no NaN;
 //   5. 390 px: no page-wide horizontal scroll; 0 console errors.
@@ -78,9 +79,30 @@ try {
   const pr = await p.evaluate(() => { let pages = []; window.print = () => { pages.push(document.querySelectorAll('#sdx-print .sdx-sheet').length); };
     document.getElementById('dwg_printAll').click(); document.getElementById('dwg_print1').click(); window.dispatchEvent(new Event('afterprint')); return { pages, r: CranePickDrawingsUI.lastPrint.pages }; });
   assert.deepEqual(pr.pages, [11, 1]);
-  await p.selectOption('#dwg_paper', 'B'); await p.waitForTimeout(300); assert.equal((await p.$$eval('#dwg_sheet option', o => o.length)), 11); assert.match(await p.$eval('[data-opane=dwg] .secHead', h => h.textContent), /11 sheets/);   // 2026-11-17: + the vehicle sheet (the cover index then needed a second B sheet); SBTB (2026-12-08): the B drawing area 7.75 in tall (was 6.45 in), the cover fits one sheet again
+  // paper B. CPB (2026-12-08, engineer: lift plans are printed on 11 x 17): before, 7 of the 11 B sheets (cover, lift plan, tandem plan,
+  // ground, 3 crane sheets) did not fit the 14.75 x 7.75 in area at any scale (drawn at 1" = 400'-0", tables into the title block); now
+  // they are split over numbered sheets "(i OF n)", the drawing first, its tables and notes after: 23 sheets, every one inside its area
+  await p.selectOption('#dwg_paper', 'B'); await p.waitForTimeout(300);
+  const idsB = await p.$$eval('#dwg_sheet option', o => o.map(x => x.value));
+  assert.deepEqual(idsB, ['cover', 'cover2', 'notes', 'lift-k1', 'lift-k1p2', 'tlift-t1', 'tlift-t1p2', 'tlift-t1p3', 'rig-t1', 'ground', 'groundp2', 'groundp3', 'route-0', 'routeveh-0',
+    'crane-u0', 'crane-u0p2', 'crane-u0p3', 'crane-u1', 'crane-u1p2', 'crane-u1p3', 'crane-u2', 'crane-u2p2', 'crane-u2p3']);
+  assert.match(await p.$eval('[data-opane=dwg] .secHead', h => h.textContent), /23 sheets/);
+  const fitB = await p.evaluate(() => { const B = CranePickDrawingsUI.last, DS = CranePickDrawSet, [pw, ph] = DS.PAPER.B, aw = pw - 2.25, ah = DS.AREA_H('B'), bad = [];
+    B.sheets.forEach(s => { const k = s.k, b = SharedDxf.bbox(B.D.E, s.i0, s.iC), x0 = (b[0] - s.ox) / k, x1 = (b[2] - s.ox) / k, y0 = b[1] / k, y1 = b[3] / k;
+      // the drawing (everything but the border and the title block) inside the drawing area: x 1.25 to 16.0 in, y 2.25 to 10.0 in (above 0.5 + 1.3 + 0.45)
+      if (s.over || x0 < 1.25 - 1e-6 || x1 > 1.25 + aw + 1e-6 || y0 < ph - 1 - ah - 1e-6 || y1 > ph - 1 + 1e-6) bad.push(`${s.n} ${s.id} 1:${k}${s.over ? ' over' : ''} x ${x0.toFixed(2)}-${x1.toFixed(2)} y ${y0.toFixed(2)}-${y1.toFixed(2)}`); });
+    const t = id => B.sheets.find(s => s.id === id), cov = B.D.E.slice(t('cover').i0, t('cover').iC).filter(e => e.t === 'TEXT').map(e => e.s);
+    return { bad, k: Object.fromEntries(B.sheets.map(s => [s.id, s.k])), titles: B.sheets.map(s => s.title), of: B.sheets.map(s => B.D.E.slice(s.iC, s.i1).filter(e => e.l === 'C-TBLK' && e.t === 'TEXT' && /^\d+ OF \d+$/.test(e.s)).map(e => e.s).join()).join(' / '), cov };
+  });
+  assert.deepEqual(fitB.bad, [], 'every paper-B sheet inside its drawing area');
+  assert.ok(fitB.k['lift-k1'] <= 480 && fitB.k['tlift-t1'] <= 480 && fitB.k.ground <= 480 && fitB.k['crane-u0'] <= 480, 'the plans no longer at 1:4800 ' + JSON.stringify(fitB.k));
+  assert.deepEqual([fitB.titles[3], fitB.titles[4], fitB.titles[7]], ['LIFT PLAN: Pick 1 (1 OF 2)', 'LIFT PLAN: Pick 1 (2 OF 2)', 'TANDEM LIFT PLAN: Tandem 1 (3 OF 3)']);
+  assert.ok(fitB.of.split(' / ').every((q, i) => q === `${i + 1} OF 23`), 'title blocks: SHEET n OF 23 ' + fitB.of);
+  ['LIFT PLAN: PICK 1 (2 OF 2)', 'CRANE: CRANE 2 (FAKECO TEST-AT 100 (FAKE TEST DATA)) (3 OF 3)', 'LIFT SUMMARY (GOVERNING % OF CHART PER CRANE) (COLUMNS 1 OF 2)'].forEach(t => assert.ok(fitB.cov.includes(t), 'the cover lists ' + t));
+  const prB = await p.evaluate(() => { const pages = []; window.print = () => { pages.push(document.querySelectorAll('#sdx-print .sdx-sheet').length); }; document.getElementById('dwg_printAll').click(); window.dispatchEvent(new Event('afterprint')); return pages; });
+  assert.deepEqual(prB, [23]);
   await p.selectOption('#dwg_paper', 'D'); await p.waitForTimeout(200);
-  ok(`Drawings tab: 11 sheets render (cover, notes, lift plan, tandem plan, rigging, ground, route, route vehicle and load, 3 crane sheets (C9)); index links to the tabs / Report §; Download DXF valid (${dx.text} TEXT, ${dx.layers} layers); Print all = 11 pages, Print sheet = 1; paper B (11 sheets)`);
+  ok(`Drawings tab: 11 sheets render (cover, notes, lift plan, tandem plan, rigging, ground, route, route vehicle and load, 3 crane sheets (C9)); index links to the tabs / Report §; Download DXF valid (${dx.text} TEXT, ${dx.layers} layers); Print all = 11 pages, Print sheet = 1; paper B (CPB): 23 sheets, every one inside its 14.75 x 7.75 in area (lift plan 1:${fitB.k['lift-k1']}, tandem plan 1:${fitB.k['tlift-t1']}, ground 1:${fitB.k.ground}, crane 1:${fitB.k['crane-u0']}), the cover index lists the continuation sheets, Print all = 23 pages`);
 
   // 4. Report
   const rp = await p.evaluate(() => { const m = CranePickReport.model(CranePickApp.P), d = SharedReport.build(m); return { secs: m.sections.map(s => s.title), un: d.unresolved, dup: d.dup, text: SharedReport.text(d), head: m.head }; });

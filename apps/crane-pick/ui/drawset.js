@@ -11,7 +11,8 @@
    build(P, ctx, opt) -> { D, sheets: [{ n, id, title, k, W, H, ox, i0, iC, i1, over, src }], miss, errors } (shared/dxf.js display list)
      ctx = { evalPick(k) (CranePickPlace.evalPick), evalT(t) (CranePickTandemUI.evalT), evalRoute(r) (CranePickRouteUI.evalRoute, C6), sections (CranePickElevView.sections, optional: the
      site items an elevation crosses), ref(key) -> '§x.y' | null (Report numbering, optional), date }
-     opt = { paper: 'D' | 'B', half (the half-size print of paper D) }.
+     opt = { paper: 'D' | 'B', half (the half-size print of paper D) }. Paper B (CPB, 2026-12-08): a sheet that does not fit the drawing area
+     at any scale is split over numbered sheets "(i OF n)" (splitB: the drawing first, its tables and notes after); paper D is not split.
    Sheets: cover (sheet index, lift summary, revisions), general notes, a lift plan per single pick (plan to scale, elevation at the pick
    and at the set, data table, flags), a lift plan per girder lift (plan, elevation at each crane's governing step, data table) followed by
    its rigging / load-share sheet, the ground sheet (float / track loads, mats, bearing, stress at depth, float and mat outlines in plan),
@@ -153,18 +154,21 @@
     const bot = hy - rows.length * rh; xs.forEach(xv => D.line(lL, xv, top, xv, bot));
     return { w: W, y: bot - 1.2 * h };
   }
-  function notesBlk(D, lT, x, y, title, lines, wc, plain) {
-    const h = D.h; wc = wc || 90; if (title) D.text(lT, x, y, h, U(title)); let yy = y - (title ? 1.8 * h : 0);
+  function notesBlk(D, lT, x, y, title, lines, wc, plain, n0) {   // n0 (CPB, paper B): the number of the notes before these (a notes block continued on the next sheet)
+    const h = D.h; wc = wc || 90; n0 = n0 || 0; if (title) D.text(lT, x, y, h, U(title)); let yy = y - (title ? 1.8 * h : 0);
     lines.forEach((s, i) => { const out = wrap([asc(s).toUpperCase()], wc).map(U);
-      out.forEach((ln, j) => { D.text(lT, x + (j && !plain ? 2.2 * h : 0), yy, h * 0.8, j || plain ? ln : `${i + 1}. ${ln}`); yy -= 1.35 * h; }); yy -= 0.3 * h; });
+      out.forEach((ln, j) => { D.text(lT, x + (j && !plain ? 2.2 * h : 0), yy, h * 0.8, j || plain ? ln : `${n0 + i + 1}. ${ln}`); yy -= 1.35 * h; }); yy -= 0.3 * h; });
     return yy;
   }
   function headBlk(D, lT, x, y, lines) { let yy = y; lines.forEach(([sz, t]) => { D.text(lT, x, yy, sz * D.h, U(t)); yy -= (sz + 0.7) * D.h; }); return yy; }
   const blockDraw = (D, b, x, y) => { const lT = D.layer('TEXT', 7), lL = D.layer('TBL', 8);
-    return b.t === 'notes' ? notesBlk(D, lT, x, y, b.title, b.lines, b.wc, b.plain) : b.t === 'head' ? headBlk(D, lT, x, y, b.lines) : table(D, lL, lT, x, y, b.cols, b.rows, b.title); };
+    return b.t === 'notes' ? notesBlk(D, lT, x, y, b.title, b.lines, b.wc, b.plain, b.n0) : b.t === 'head' ? headBlk(D, lT, x, y, b.lines) : table(D, lL, lT, x, y, b.cols, b.rows, b.title); };
   function blockBox(b) { const D = X_().drawing({ prefix: 'C-' }); D.k = 1; D.h = TXT; blockDraw(D, b, 0, 0); return D.bbox(0); }
-  function blockPages(blocks, aw, ah) {
+  /* CPB (2026-12-08, paper B): splitB = true also splits a notes block taller than the area over its lines ("(CONTINUED)", the numbering
+     carried on) and a table wider than the area over its columns (colSplit); paper D calls it without (as before) */
+  function blockPages(blocks, aw, ah, splitB) {
     const gapY = 0.25, gapX = 0.5, list = [];
+    if (splitB) blocks = [].concat(...blocks.map(b => b.t === 'table' ? colSplit(b, aw) : b.t === 'notes' ? notesSplit(b, ah) : [b]));
     blocks.forEach(b => { if (b.t !== 'table') { list.push(b); return; } let rows = b.rows, first = true;
       if (!rows.length) { list.push(b); return; }
       while (rows.length) { let n = rows.length; const part = m => ({ ...b, page: first && b.page, title: first ? b.title : `${b.title} (CONTINUED)`, rows: rows.slice(0, m) }); const H = m => { const q = blockBox(part(m)); return q[3] - q[1]; };
@@ -176,6 +180,27 @@
       if (cx > 0 && cx + w > aw) { pages.push([]); cx = 0; cy = 0; cw = 0; }
       pages[pages.length - 1].push({ b, x: cx - q[0], y: -cy - q[3] }); cy += hh + gapY; cw = Math.max(cw, w); });
     return pages;
+  }
+  /* CPB: a table wider than the width w (plotted, in) as tables of its columns, each with the first b.key columns (default 1: the item the
+     row is about) repeated, titled "(COLUMNS i OF n)", the columns shared out so the parts are about as wide (the fewest parts that fit);
+     a table that fits is returned as it is */
+  function colSplit(b, w) {
+    const W = q => { const r = blockBox(q); return r[2] - r[0]; }; if (W(b) <= w) return [b];
+    const nk = Math.min(b.key || 1, b.cols.length - 1), sub = ix => ({ ...b, cols: ix.map(i => b.cols[i]), rows: b.rows.map(r => ix.map(i => r[i])) }), keys = [...Array(nk).keys()];
+    const fill = lim => { const out = []; let cur = [];
+      for (let i = nk; i < b.cols.length; i++) { const t = [...cur, i]; if (cur.length && W(sub([...keys, ...t])) > lim) { out.push(cur); cur = [i]; } else cur = t; }
+      if (cur.length) out.push(cur); return out; };
+    let groups = fill(w); for (let lim = w - 0.25; lim > 0.5; lim -= 0.25) { const g = fill(lim); if (g.length > groups.length) break; groups = g; }   // the same number of parts, the widths evened out
+    return groups.map((g, j) => ({ ...sub([...keys, ...g]), title: `${b.title} (COLUMNS ${j + 1} OF ${groups.length})`, page: j ? false : b.page }));
+  }
+  /* CPB: a notes block taller than the height ah over blocks of its notes that fit, the title of the later ones "(CONTINUED)" and their
+     numbers carried on (n0); a note taller than ah alone stays one block */
+  function notesSplit(b, ah) {
+    const H = q => { const r = blockBox(q); return r[3] - r[1]; }; if (H(b) <= ah) return [b];
+    const out = []; let i = 0;
+    while (i < b.lines.length) { let n = b.lines.length - i; const part = m => ({ ...b, title: i && b.title ? `${b.title} (CONTINUED)` : b.title, lines: b.lines.slice(i, i + m), n0: (b.n0 || 0) + i });
+      while (n > 1 && H(part(n)) > ah) n--; out.push(part(n)); i += n; }
+    return out;
   }
   const pageFn = items => (D) => items.forEach(p => blockDraw(D, p.b, p.x * D.k, p.y * D.k));
   /* sheet(D, S, ox, C): the drawing S.fn at the smallest plot scale (from S.kmin) at which it fits the drawing area, its border and title
@@ -442,20 +467,30 @@
     rows.push(['WORKED', `${seeRef(C, 'tandem-' + t.id)} (LIFT, LOAD SHARE, GROUND)`]);
     return rows;
   }
-  /* a view sheet: the plan, the elevations under it, the data table and the flags to the right */
+  /* a view sheet: the plan, the elevations under it, the data table and the flags to the right.
+     CPB (2026-12-08, paper B): C.part 'view' draws the plan and the elevations only, 'plan' the plan only, 'elev' the elevations only (side by
+     side); the table, the flags and the notes then go on the sheets after it (viewBlocks, blockPages). No C.part: the whole sheet as before. */
   function viewSheet(D, C) {
-    const h = D.h, i0 = D.mark(); C.planFn(D, C); let x = D.bbox(i0)[2] + 5 * h; const top = D.bbox(i0)[3];
+    const h = D.h, part = C.part;
+    if (part === 'elev') { let x = 0; (C.elevs || []).forEach(fn => { const j0 = D.mark(); if (!fn(D, C)) { D.E.length = j0; return; } const b = D.bbox(j0); D.move(j0, x - b[0], -b[3]); x = D.bbox(j0)[2] + 5 * h; }); return; }
+    const i0 = D.mark(); C.planFn(D, C); if (part === 'plan') return; let x = D.bbox(i0)[2] + 5 * h; const top = D.bbox(i0)[3];
     // 2026-11-17 (QA: the plan was small beside two tall elevations): the elevations stacked in one column right of the plan, so the
     // sheet scale (the same for plan and elevations) grows and the crane / outriggers read clearly
     let yTop = top;
     (C.elevs || []).forEach(fn => { const j0 = D.mark(); if (!fn(D, C)) { D.E.length = j0; return; } const b = D.bbox(j0);
       if (C.stackElev) { D.move(j0, x - b[0], yTop - b[3]); yTop = D.bbox(j0)[1] - 4 * h; } else { D.move(j0, x - b[0], top - b[3]); x = D.bbox(j0)[2] + 5 * h; } });
+    if (part === 'view') return;
     const ba = D.bbox(i0), t0 = D.mark(), rows = C.rowsFn(C);
     let yy = table(D, D.layer('TBL', 8), D.layer('TEXT', 7), 0, 0, ['ITEM', 'VALUE'], rows, C.tableTitle || 'LIFT DATA').y;
     const fl = (C.flagText || []).concat((C.flags || []).filter(f => f.level !== 'info' && !f.p).map(f => f.text));
     yy = notesBlk(D, D.layer('TEXT', 7), 0, yy - h, fl.length ? 'FLAGS' : 'FLAGS: NONE', fl, 90);
     notesBlk(D, D.layer('TEXT', 7), 0, yy - h, 'NOTES', C.notes || [], 90);
     const bt = D.bbox(t0); D.move(t0, ba[0] - bt[0], ba[1] - 4 * h - bt[3]);
+  }
+  /* CPB: the blocks of a view sheet's table, flags and notes (the same texts as viewSheet; C.flagText is set by the plan, drawn first) */
+  function viewBlocks(C) {
+    const fl = (C.flagText || []).concat((C.flags || []).filter(f => f.level !== 'info' && !f.p).map(f => f.text));
+    return [{ t: 'table', title: C.tableTitle || 'LIFT DATA', cols: ['ITEM', 'VALUE'], rows: C.rowsFn(C) }, { t: 'notes', title: fl.length ? 'FLAGS' : 'FLAGS: NONE', lines: fl, wc: 90 }, { t: 'notes', title: 'NOTES', lines: C.notes || [], wc: 90 }];
   }
   /* ---------- the rigging / load-share sheet of a girder lift ---------- */
   const stepText = s => { const tt = x => (window.SharedSteps && window.SharedSteps.toText ? window.SharedSteps.toText(x) : String(x || '')); const v = typeof s.value === 'number' ? fmt(s.value, s.d == null ? 2 : s.d) : String(s.value);
@@ -510,8 +545,10 @@
       D.text(lT, V.X(p.x) + (right ? 1 : -1) * 1.2 * h, V.Y(p.y) + yo - 1.1 * h, 0.7 * h, U(`Q_G ${fmt(x.br && x.br.qg, 0)} PSF${x.br && x.br.ratio != null ? ' (' + fmt(x.br.ratio, 2) + ')' : ''}${gs.est ? ' EST.' : ''}`), right ? 0 : 2); void L; });
     frameLayer(D, V, P, `GROUND: ${gs.u.name}`);
   }
-  function groundTables(D, C) {
-    const { P, gm } = C.gr, h = D.h, lL = D.layer('TBL', 8), lT = D.layer('TEXT', 7), MT = (GR() && GR().MAT_TYPES) || {};
+  /* the ground sheet's tables and notes as blocks (CPB, 2026-12-08: one source for paper D, groundTables, and for paper B's continuation
+     sheets, blockPages); key: the columns repeated when paper B splits a table over its columns */
+  function groundBlocks(C) {
+    const { P, gm } = C.gr, MT = (GR() && GR().MAT_TYPES) || {};
     const rows = [], mats = [], dz = [];
     gm.forEach(s => {
       if (!s.sup) { rows.push([s.u.name, '-', 'NOT COMPUTED: ' + String(s.none || '').slice(0, 70), '', '', '', '', '', '', '', '']); return; }
@@ -522,17 +559,25 @@
       s.list.forEach(x => { if (x.g.mode === 'none') return; x.g.depth.forEach(d => dz.push([x.name, d.name, d.none ? '-' : fmt(d.z, 2), d.none ? String(d.none).slice(0, 50) : fmt(d.ds, 0), d.none || d.far ? '-' : fmt(d.theta, 0), d.cap ? fmt(d.cap, 0) : 'NOT ENTERED', d.ratio == null ? '-' : fmt(d.ratio, 2), 'THIS CRANE'])); });
     });
     const pairs = new Set(); gm.forEach(s => s.list.forEach(x => { if (!x.pair || pairs.has(x.key)) return; pairs.add(x.key); x.pair.filter(d => !d.none && !d.far).forEach(d => dz.push([x.name.replace(/ \(crane \d\)$/, ''), d.name, Array.isArray(d.z) ? d.z.map(v => fmt(v, 2)).join(' / ') : fmt(d.z, 2), fmt(d.ds, 0), 'STEP ' + d.j, d.cap ? fmt(d.cap, 0) : 'NOT ENTERED', d.ratio == null ? '-' : fmt(d.ratio, 2), 'BOTH CRANES (SUM)'])); }));
-    let y = table(D, lL, lT, 0, 0, ['SETUP', 'FLOAT / TRACK', 'LOAD (KIP)', 'Q MAX TRACK (PSF)', 'GOVERNING LIFT', 'SLEW (DEG)', 'R (FT)', 'Q_G (PSF)', 'Q_A (PSF)', 'Q_G / Q_A', 'MAT M / V RATIOS', 'METHOD'], rows, 'FLOAT / TRACK LOADS AND BEARING (LARGEST OVER THE LIFTS OF EACH SETUP)').y;
-    y = table(D, lL, lT, 0, y - h, ['SETUP', 'MAT', 'SIZE', 'MATERIAL', 'UNIT WEIGHT', 'SPREAD', 'ALLOWABLE BEARING'], mats, 'MAT SPECIFICATION AND ALLOWABLE BEARING PRESSURE').y;
+    const out = [{ t: 'table', key: 2, cols: ['SETUP', 'FLOAT / TRACK', 'LOAD (KIP)', 'Q MAX TRACK (PSF)', 'GOVERNING LIFT', 'SLEW (DEG)', 'R (FT)', 'Q_G (PSF)', 'Q_A (PSF)', 'Q_G / Q_A', 'MAT M / V RATIOS', 'METHOD'], rows, title: 'FLOAT / TRACK LOADS AND BEARING (LARGEST OVER THE LIFTS OF EACH SETUP)' },
+      { t: 'table', cols: ['SETUP', 'MAT', 'SIZE', 'MATERIAL', 'UNIT WEIGHT', 'SPREAD', 'ALLOWABLE BEARING'], rows: mats, title: 'MAT SPECIFICATION AND ALLOWABLE BEARING PRESSURE' }];
     const loc = []; gm.forEach(s => supportRows(P, s.u).forEach(r => loc.push([s.u.name, r[0], r[1]])));
-    if (loc.length) y = table(D, lL, lT, 0, y - h, ['SETUP', 'SUPPORT', 'LOCATION (X ALONG CARRIER, Y ACROSS, FROM THE CENTRE OF ROTATION; STATE PLANE)'], loc, 'FLOAT / TRACK LOCATIONS (STAKE-OUT)').y;
-    if (dz.length) y = table(D, lL, lT, 0, y - h, ['LIFT', 'BURIED ITEM', 'Z (FT)', 'DELTA SIGMA_Z (PSF)', 'SLEW / STEP', 'ALLOWABLE (PSF)', 'RATIO', 'FROM'], dz, 'STRESS AT DEPTH (BOUSSINESQ)').y;
-    notesBlk(D, lT, 0, y - h, 'NOTES', ['METHOD: "ENTERED DATA" = RIGID-BODY STATICS WITH THE WEIGHTS AND CGS ON THE CRANE CARD; "ESTIMATE" = THE BOUNDING ESTIMATE: VERIFY WITH THE MANUFACTURER\'S OUTRIGGER CALCULATOR.',
-      `WORKED: ${seeRef(C, 'ground')} (SINGLE PICKS) AND ${seeRef(C, 'tandem')} (GIRDER LIFTS); BASIS ${seeRef(C, 'ground-basis')}.`, 'ALLOWABLE BEARING PRESSURES FROM THE GEOTECHNICAL ENGINEER (GROUND INPUT TAB).'], 110);
+    if (loc.length) out.push({ t: 'table', key: 2, cols: ['SETUP', 'SUPPORT', 'LOCATION (X ALONG CARRIER, Y ACROSS, FROM THE CENTRE OF ROTATION; STATE PLANE)'], rows: loc, title: 'FLOAT / TRACK LOCATIONS (STAKE-OUT)' });
+    if (dz.length) out.push({ t: 'table', key: 2, cols: ['LIFT', 'BURIED ITEM', 'Z (FT)', 'DELTA SIGMA_Z (PSF)', 'SLEW / STEP', 'ALLOWABLE (PSF)', 'RATIO', 'FROM'], rows: dz, title: 'STRESS AT DEPTH (BOUSSINESQ)' });
+    out.push({ t: 'notes', title: 'NOTES', lines: ['METHOD: "ENTERED DATA" = RIGID-BODY STATICS WITH THE WEIGHTS AND CGS ON THE CRANE CARD; "ESTIMATE" = THE BOUNDING ESTIMATE: VERIFY WITH THE MANUFACTURER\'S OUTRIGGER CALCULATOR.',
+      `WORKED: ${seeRef(C, 'ground')} (SINGLE PICKS) AND ${seeRef(C, 'tandem')} (GIRDER LIFTS); BASIS ${seeRef(C, 'ground-basis')}.`, 'ALLOWABLE BEARING PRESSURES FROM THE GEOTECHNICAL ENGINEER (GROUND INPUT TAB).'], wc: 110 });
+    return out;
   }
+  function groundTables(D, C) {   // paper D (and paper B where the ground sheet fits whole): the blocks one under the other, as before
+    const h = D.h, lL = D.layer('TBL', 8), lT = D.layer('TEXT', 7); let y = 0;
+    groundBlocks(C).forEach((b, i) => { const y0 = i ? y - h : 0; y = b.t === 'table' ? table(D, lL, lT, 0, y0, b.cols, b.rows, b.title).y : notesBlk(D, lT, 0, y0, b.title, b.lines, b.wc); });
+  }
+  /* CPB (2026-12-08, paper B): C.part 'panels' draws the plan panels only (C.only: the indexes of the setups to draw), the tables then on
+     the sheets after it (groundBlocks, blockPages); no C.part: the whole sheet as before */
   function groundSheet(D, C) {
     const h = D.h, i0 = D.mark(); let x = 0, top = null;
-    C.gr.gm.forEach(gs => { const j0 = D.mark(); groundPanel(D, C, gs); const b = D.bbox(j0); if (top == null) top = b[3]; D.move(j0, x - b[0], top - b[3]); x = D.bbox(j0)[2] + 5 * h; });
+    C.gr.gm.forEach((gs, gi) => { if (C.only && !C.only.includes(gi)) return; const j0 = D.mark(); groundPanel(D, C, gs); const b = D.bbox(j0); if (top == null) top = b[3]; D.move(j0, x - b[0], top - b[3]); x = D.bbox(j0)[2] + 5 * h; });
+    if (C.part === 'panels') return;
     const bp = D.bbox(i0), t0 = D.mark(); groundTables(D, C); const bt = D.bbox(t0); D.move(t0, bp[0] - bt[0], bp[1] - 4 * h - bt[3]);
   }
 
@@ -658,14 +703,53 @@
     const r = sheet(D, S, 0, C); r.aerial = S.c.aerial; return { D, sheets: [r] };
   }
 
+  /* ---------- CPB (2026-12-08, engineer: lift plans are printed on 11 x 17): paper B continuation sheets ----------
+     On paper B (17 x 11, drawing area 14.75 x 7.75 in) a sheet whose tables and notes (0.10 in text, the same size on paper at every scale)
+     do not fit the area beside its drawing at any scale of the list fell to 1" = 400'-0" and still ran into the title block. Such a sheet
+     (one with partsB) is split, as Steel Bridge's SBELB: its drawing alone on the first sheet at the smallest scale at which it fits (the
+     plan and the elevations together where they fit at 1" = 40'-0" or larger, else the plan and the elevations on sheets of their own, the
+     elevations at the plan's scale or the next that fits), its tables, flags and notes on the sheets after it (blockPages: tables split by
+     rows and, where wider than the area, by columns; notes by lines), numbered "TITLE (i OF n)"; the first keeps the sheet's id (links,
+     the Summary tab's drawing link). A sheet that fits stays one sheet. Paper D is not split. Display / export only. */
+  const KVIEW = 480;   // the largest plot scale (1:480, 1" = 40'-0") at which a plan and its elevations stay together on one paper-B sheet
+  function fitKB(fn, c, kmin, aw, ah) {
+    const D2 = X_().drawing({ prefix: 'C-', dimArrows: true });
+    for (const k of SCALES) { if (k < (kmin || 1)) continue; D2.E.length = 0; D2.k = k; D2.h = TXT * k; fn(D2, c); const b = D2.bbox(0); if (!isFinite(b[0]) || ((b[2] - b[0]) / k <= aw && (b[3] - b[1]) / k <= ah)) return k; }
+    return null;
+  }
+  function viewParts(S, X) {
+    const v = { ...S.c, part: 'view' }, kv = X.fitK(viewSheet, v, S.kmin), gfx = kv && kv <= KVIEW ? [{ c: v }] : [{ c: { ...S.c, part: 'plan' } }, ...(X.any(viewSheet, { ...S.c, part: 'elev' }) ? [{ c: { ...S.c, part: 'elev' }, kAt: 0 }] : [])];   // no sheet for elevations that cannot be drawn
+    return [...gfx, ...X.pages(viewBlocks(S.c))];
+  }
+  function groundParts(S, X) {
+    // the setups' plan panels side by side, as many on a sheet as fit at the scale of the first of them alone (in setup order)
+    const pc = only => ({ ...S.c, part: 'panels', only }), grp = [];
+    S.c.gr.gm.forEach((g, i) => { const last = grp[grp.length - 1];
+      if (last) { const k1 = X.fitK(groundSheet, pc([last[0]]), S.kmin), k2 = X.fitK(groundSheet, pc([...last, i]), S.kmin); if (k2 && (!k1 || k2 <= k1)) { last.push(i); return; } }
+      grp.push([i]); });
+    return [...grp.map(q => ({ c: pc(q.length === S.c.gr.gm.length ? null : q) })), ...X.pages(groundBlocks(S.c))];
+  }
+  /* splitB(list, C, aw, ah): each sheet with partsB(S, X) that does not fit the area at any scale -> its parts as sheets "(i OF n)"; a part
+     { fn (default S.fn), c, kmin (default S.kmin), noScale, kAt (the index of the part whose scale it starts from) } */
+  function splitB(list, C, aw, ah) {
+    const X = { aw, ah, fitK: (fn, c, kmin) => fitKB(fn, c, kmin, aw, ah), fits: (fn, c) => { const D2 = X_().drawing({ prefix: 'C-', dimArrows: true }); D2.k = 1; D2.h = TXT; fn(D2, c); const b = D2.bbox(0); return !isFinite(b[0]) || (b[2] - b[0] <= aw && b[3] - b[1] <= ah); },
+      any: (fn, c) => { const D2 = X_().drawing({ prefix: 'C-', dimArrows: true }); D2.k = 48; D2.h = TXT * 48; fn(D2, c); return D2.E.length > 0; },
+      pages: blocks => blockPages(blocks, aw, ah, true).map(items => ({ fn: pageFn(items), c: { ...C }, kmin: 1, noScale: true })) };
+    return [].concat(...list.map(S => {
+      if (!S.partsB || X.fitK(S.fn, S.c, S.kmin)) return [S];
+      const parts = S.partsB(S, X), n = parts.length, idOf = i => i ? `${S.id}p${i + 1}` : S.id;
+      return parts.map((q, i) => ({ ...S, id: idOf(i), title: n > 1 ? `${S.title} (${i + 1} OF ${n})` : S.title, fn: q.fn || S.fn, c: q.c, kmin: q.kmin || S.kmin, noScale: !!q.noScale, kAt: q.kAt != null ? idOf(q.kAt) : null, partsB: null, aerial: i ? false : S.aerial }));
+    }));
+  }
+
   /* ---------- the set ---------- */
   const EXTRA = [];   // addSheets(fn): fn(P, ctx, C) -> [{ id, title, fn(D, C), c, kmin, src }] | null (sheets of other modules, after the route sheets)
   /* (C6 merged before C7: the route sheets are drawn here, routeSheet; addSheets stays for later modules.) */
   function addSheets(fn) { if (typeof fn === 'function') EXTRA.push(fn); }
   function build(P, ctx, opt) {
     opt = opt || {}; ctx = ctx || {}; const D = X_().drawing({ prefix: 'C-', dimArrows: true }), errors = [], miss = [];
-    const C = { P, date: ctx.date || new Date().toISOString().slice(0, 10), ref: ctx.ref, sections: ctx.sections }, list = [];
-    const [pw] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(opt.paper);   // SBTB: paper B 7.75 in
+    const C = { P, date: ctx.date || new Date().toISOString().slice(0, 10), ref: ctx.ref, sections: ctx.sections }; let list = [];
+    const [pw] = PAPER[opt.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(opt.paper), B = opt.paper === 'B';   // SBTB: paper B 7.75 in
     const sum = summary(P, ctx);
     // a lift plan sheet per single pick
     sum.filter(r => r.kind === 'pick').forEach(r => {
@@ -673,7 +757,7 @@
       const { ev, u } = r, k = (P.picks || []).find(x => x.id === r.id), f = LF().footprint(r.c.def, u), pts = [u, k.pick, k.set].concat(ev.path.pts);
       if (isNum(f.tail)) pts.push({ x: u.x - f.tail, y: u.y - f.tail }, { x: u.x + f.tail, y: u.y + f.tail }); [].concat(f.body ? [f.body] : [], f.tracks).forEach(q => pts.push(...q)); f.floatC.forEach(q => pts.push(q));
       const pick = { P, k, u, c: r.c, ev, w: windowOf(pts) };
-      list.push({ id: 'lift-' + k.id, title: `LIFT PLAN: ${k.name}`, fn: viewSheet, kmin: 48, c: { ...C, pick, planFn: pickPlan, elevs: [(D2, C2) => pickElev(D2, C2, 'pick'), (D2, C2) => pickElev(D2, C2, 'set')], rowsFn: pickRows, stackElev: true, flags: ev.flags,
+      list.push({ id: 'lift-' + k.id, title: `LIFT PLAN: ${k.name}`, fn: viewSheet, kmin: 48, partsB: viewParts, c: { ...C, pick, planFn: pickPlan, elevs: [(D2, C2) => pickElev(D2, C2, 'pick'), (D2, C2) => pickElev(D2, C2, 'set')], rowsFn: pickRows, stackElev: true, flags: ev.flags,
         notes: ['PLAN TO SCALE, GRID NORTH UP. P: PICK, S: SET, G: CAPACITY-GOVERNING POINT ON THE SWING; BOOM AT THE PICK (SOLID), THE SET (DASHED) AND THE GOVERNING POINT (CENTER LINE); SWING PATH; TAIL-SWING CIRCLE (PHANTOM); MATS WHERE ENTERED; F1...: RED / AMBER 3D CLEARANCE FLAGS (CLOSEST POINT, DASHED TO THE ITEM).',
           'ELEVATIONS ALONG THE BOOM AT THE PICK AND THE SET, TO THE SAME SCALE. VALUES: THE APP\'S ENGINE (PICKS TAB, LIFTS TAB, REPORT).'] },
         src: [['out', 'picks', 'Picks tab'], ['in', 'lifts', 'Lifts input tab'], ['rpt', 'pick-' + k.id, 'Report §Lifts']] });
@@ -687,7 +771,7 @@
       t.slots.slice(0, nC(t)).forEach(id => { const u = setupOf(P, id), c = craneOf(P, u); if (!u || !c) return; pts.push(u); const f = LF().footprint(c.def, u); if (isNum(f.tail)) pts.push({ x: u.x - f.tail, y: u.y - f.tail }, { x: u.x + f.tail, y: u.y + f.tail }); f.floatC.forEach(q => pts.push(q)); });
       const ob = rr.sh.ob; [t.pick, t.set].forEach(q => T().outline(t, q, ob).box.forEach(p => pts.push(p)));
       const tl = { P, t, r: rr, w: windowOf(pts) }, govs = rr.gov.map((g, i) => i).filter((i, j, a) => !j || rr.gov[i].i !== rr.gov[0].i);
-      list.push({ id: 'tlift-' + t.id, title: `${rr.single ? 'GIRDER LIFT' : 'TANDEM LIFT'} PLAN: ${t.name}`, fn: viewSheet, kmin: 48, c: { ...C, tl, planFn: tandemPlan, elevs: govs.map(i => (D2, C2) => tandemElev(D2, C2, i)), rowsFn: tandemRows, flags: rr.flags, tableTitle: 'LIFT DATA',
+      list.push({ id: 'tlift-' + t.id, title: `${rr.single ? 'GIRDER LIFT' : 'TANDEM LIFT'} PLAN: ${t.name}`, fn: viewSheet, kmin: 48, partsB: viewParts, c: { ...C, tl, planFn: tandemPlan, elevs: govs.map(i => (D2, C2) => tandemElev(D2, C2, i)), rowsFn: tandemRows, flags: rr.flags, tableTitle: 'LIFT DATA',
         notes: ['PLAN TO SCALE, GRID NORTH UP. GIRDER ON THE TRUCK (PICK) AND ON THE BEARINGS (SET), THE PATH OF ITS CENTRE (DASHED), W1...: WAYPOINTS; EACH CRANE\'S BOOM AT ITS GOVERNING STEP (CENTER LINE) TO ITS HOOK H1 / H2; F1...: 3D CLEARANCE FLAGS.',
           `ELEVATION IN THE VERTICAL PLANE THROUGH ${nC(t) > 1 ? 'BOTH CRANES' : 'THE CRANE AND ITS HOOK'}, AT THE GOVERNING STEP, TO THE SAME SCALE.`] },
         src: [['in', 'lifts', 'Lifts input tab (girder lift)'], ['out', 'picks', 'Picks tab (girder lifts)'], ['rpt', 'tandem-' + t.id, 'Report §Tandem lifts']] });
@@ -698,7 +782,7 @@
     // the ground sheet
     const gm = groundModel(P, ctx);
     if (gm.length) {
-      list.push({ id: 'ground', title: 'GROUND: OUTRIGGER / TRACK LOADS, MATS, BEARING', fn: groundSheet, kmin: 24, c: { ...C, gr: { P, gm } }, src: [['out', 'ground', 'Ground tab'], ['in', 'ground', 'Ground input tab'], ['rpt', 'ground', 'Report §Ground']] }); }
+      list.push({ id: 'ground', title: 'GROUND: OUTRIGGER / TRACK LOADS, MATS, BEARING', fn: groundSheet, kmin: 24, partsB: groundParts, c: { ...C, gr: { P, gm } }, src: [['out', 'ground', 'Ground tab'], ['in', 'ground', 'Ground input tab'], ['rpt', 'ground', 'Report §Ground']] }); }
     else if (sum.length) miss.push(['GROUND', 'NO GROUND RESULT (NO CRANE SETUP WITH A LIFT)']);
     // C6: a sheet per trucking route
     if (window.CranePickRoute) sum.filter(r => r.kind === 'route').forEach(r => {
@@ -709,23 +793,25 @@
     });
     EXTRA.forEach(fn => { try { (fn(P, ctx, C) || []).forEach(s => list.push(Object.assign({ kmin: 1, c: { ...C } }, s))); } catch (e) { miss.push(['ADDED SHEET', String(e.message)]); } });
     if (!sum.length) miss.push(['LIFT PLAN SHEETS', 'NO LIFT YET (LIFTS TAB)']);
+    if (B) list = splitB(list, C, aw, ah);   // CPB (2026-12-08): paper B, the sheets that do not fit as numbered sheets
     // the general notes (second) and the cover with the sheet index (first): the cover's own sheets counted in the index
     // the aerial site plan of the whole site: first after the general notes (the per-lift aerial sheets follow each lift's plan sheet)
     const sw = opt.aerial ? siteWindow(P, ctx) : null;
     if (sw) list.unshift({ id: 'aerial', title: 'SITE PLAN - AERIAL', fn: aerialSheet, kmin: 48, aerial: true, c: { ...C, ae: { P, w: sw, ctx, title: 'SITE PLAN - AERIAL' }, notes: AERIAL_NOTES },
       src: [['out', 'plan', 'Plan tab (map)'], ['in', 'items', 'Site items input tab'], ['rpt', 'aerial', 'Report §Site plan (aerial)']] });
-    const head = [], notesL = [], npg = blockPages(notesBlocks(P, ctx), aw, ah);
+    const head = [], notesL = [], npg = blockPages(notesBlocks(P, ctx), aw, ah, B);
     npg.forEach((items, i) => notesL.push({ id: i ? `notes${i + 1}` : 'notes', title: npg.length > 1 ? `GENERAL NOTES (${i + 1} OF ${npg.length})` : 'GENERAL NOTES', fn: pageFn(items), c: { ...C }, kmin: 1, noScale: true, src: [['in', 'cranes', 'Cranes & setups input tab'], ['in', 'lifts', 'Lifts input tab (settings)'], ['rpt', 'basis', 'Report §Basis']] }));
     let nC0 = 1, cpg = null;
     for (let it = 0; it < 5; it++) {
       const titles = [...Array.from({ length: nC0 }, (_, i) => [nC0 > 1 ? `COVER AND SHEET INDEX (${i + 1} OF ${nC0})` : 'COVER AND SHEET INDEX', i ? `cover${i + 1}` : 'cover']), ...notesL.map(q => [q.title, q.id]), ...list.map(q => [q.title, q.id])];
-      cpg = blockPages(coverBlocks(P, sum, titles.map(([tt, id], i) => [i + 1, tt, id]), miss, C.date), aw, ah); if (cpg.length === nC0) break; nC0 = cpg.length;
+      cpg = blockPages(coverBlocks(P, sum, titles.map(([tt, id], i) => [i + 1, tt, id]), miss, C.date), aw, ah, B); if (cpg.length === nC0) break; nC0 = cpg.length;
     }
     cpg.forEach((items, i) => head.push({ id: i ? `cover${i + 1}` : 'cover', title: cpg.length > 1 ? `COVER AND SHEET INDEX (${i + 1} OF ${cpg.length})` : 'COVER AND SHEET INDEX', fn: pageFn(items), c: { ...C }, kmin: 1, noScale: true, src: [['out', 'summary', 'Summary tab'], ['in', 'proj', 'Project input tab (title block)']] }));
     const all = [...head, ...notesL, ...list];
     let ox = 0; const sheets = [];
-    all.forEach((S, i) => { const m0 = D.mark(); try { const S2 = { ...S, paper: opt.paper || 'D', n: i + 1, of: all.length, half: !!opt.half }, r = sheet(D, S2, ox, C); if (S.aerial && S.c.aerial) r.aerial = S.c.aerial; sheets.push(r); ox += r.W + 2 * r.k * 12; } catch (e) { D.E.length = m0; errors.push(`${S.title}: ${e.message}`); } });
+    // CPB: kAt, a part drawn at least at the scale of an earlier part (paper B; null on paper D: kmin as before)
+    all.forEach((S, i) => { const m0 = D.mark(); try { const kAt = S.kAt ? (sheets.find(q => q.id === S.kAt) || {}).k : null, S2 = { ...S, kmin: Math.max(S.kmin || 1, kAt || 1), paper: opt.paper || 'D', n: i + 1, of: all.length, half: !!opt.half }, r = sheet(D, S2, ox, C); if (S.aerial && S.c.aerial) r.aerial = S.c.aerial; sheets.push(r); ox += r.W + 2 * r.k * 12; } catch (e) { D.E.length = m0; errors.push(`${S.title}: ${e.message}`); } });
     return { D, sheets, miss, errors, summary: sum };
   }
-  window.CranePickDrawSet = { PAPER, TBH, AREA_H, arrowHead, SCALES, SCALE_NAME, TXT, summary, notesModel, govClr, groundSum, groundModel, build, buildView, siteWindow, aerialPlan, addSheets, clip, windowOf, pctText, clrText, grText, stepText };
+  window.CranePickDrawSet = { PAPER, TBH, AREA_H, arrowHead, blockPages, SCALES, SCALE_NAME, TXT, summary, notesModel, govClr, groundSum, groundModel, build, buildView, siteWindow, aerialPlan, addSheets, clip, windowOf, pctText, clrText, grText, stepText };
 })();

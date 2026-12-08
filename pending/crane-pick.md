@@ -4,8 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/cran
 
 ## Open
 
-- **Paper B (17 x 11) sheets that do not fit** (display only; found in the overnight run 2026-12-08, fixlog SBTB entry): with the smoke project of `tests/smoke/crane-drawings.mjs`, 7 of the 11 paper-B sheets (cover, lift plan, girder-lift plan, ground, the three crane sheets) do not fit the 15.75 x 7.75 in drawing area even at 1:4800, because their tables and note blocks (0.10 in text, so their plotted size does not shrink with the scale) are wider or taller than the area; on the lift plan the table's notes run into the title block and the plan itself is drawn at 1:4800. It was so before the 1.3 in title block too (7 of 12). Suggested: on paper B put the data table, flags and notes of a view sheet (and the cover's wide summary table) on a continuation sheet "(n OF m)", as Steel Bridge does for its paper-B elevations (SBELB), so the plan and elevations get the sheet to themselves. Question for the engineer: is paper B used for these lift plans, or is paper D (printed half size on 11 x 17) the set that matters?
-
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->
