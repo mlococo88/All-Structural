@@ -19,6 +19,7 @@
 <script>window.addEventListener("beforeprint",function(){try{if(window.ixxPrintPrep)window.ixxPrintPrep();}catch(e){}});</script>
 <script src="shared/report.js"></script>
 <script>window.addEventListener("beforeprint",function(){try{if(window.ixxPrintFill)window.ixxPrintFill();}catch(e){}});</script>
+<script src="shared/report-pdf.js"></script>   <!-- IXPDF (2026-12-08): "Save PDF" on the Report step, a bookmarked PDF of the report (as Steel / PS Bridge, PDFX); jsPDF, svg2pdf, MathJax and the fonts loaded on first use -->
 <script src="shared/list-input.js"></script>
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -8873,14 +8874,16 @@ function steelIFlexure(s, o) {
     // LTB Fyr (10th Ed. A6.3.3.1, Eqs. A6.3.3.1-2 and -5): 0.5Fyc welded, 0.7Fyc rolled
     const FyrL = (rolled ? 0.7 : 0.5)*Fy, redL = 1 - FyrL*Sxc/RM;
     const Lr = 1.95*rt*(E/FyrL)*Math.sqrt(s.J/(Sxc*h))*Math.sqrt(1 + Math.sqrt(1 + 6.76*Math.pow(FyrL*Sxc*h/(E*s.J),2)));
-    let Mltb;
+    let Mltb, Fcr = null;
     if (Lb <= Lp) Mltb = RM;
     else if (Lb <= Lr) Mltb = Math.min(Cb*(1 - redL*(Lb-Lp)/(Lr-Lp))*RM, RM);
-    else { const Fcr = Cb*Math.PI*Math.PI*E/Math.pow(Lb/rt,2)*Math.sqrt(1 + 0.078*s.J/(Sxc*h)*Math.pow(Lb/rt,2));
+    else { Fcr = Cb*Math.PI*Math.PI*E/Math.pow(Lb/rt,2)*Math.sqrt(1 + 0.078*s.J/(Sxc*h)*Math.pow(Lb/rt,2));
            Mltb = Math.min(Fcr*Sxc, RM); }
     const Mnt = Rpt*Myt;
     const Mn = Math.max(0, Math.min(Mflb, Mltb, Mnt));
+    // IXFNC (2026-12-08): the intermediate values are also returned, for the worked lines (steelFlexWorkTxt); display only
     return { Mn, method:'A6', webCompact, Rpc, Rpt, Lp, Lr, rt, Dc, Dcp, Mp, Myc, rolled, kc, FL, FyrL, J:s.J, Sxc, h, Fy,
+             Sxt, Myt, RM, lamF, lamPf, lamRf, Mflb, Mltb, Mnt, Fcr, Lb, Cb, bfc, tfc,
              gov: Mn >= 0.9999*Mp ? 'Mp' : Mn===Mnt ? 'TFY' : Mn===Mflb ? 'FLB' : 'LTB' };
   }
   // 6.10.8 — compression flange (6.10.8.2) and tension flange yielding (6.10.8.3)
@@ -8899,7 +8902,9 @@ function steelIFlexure(s, o) {
   else Fltb = Math.min(Cb*Rb*Math.PI*Math.PI*E/Math.pow(Lb/rt,2), Fmax);
   const Mnc = Math.min(Fflb, Fltb)*Sxc, Mnt = Rh*Fy*Sxt;
   const Mn = Math.max(0, Math.min(Mnc, Mnt));
+  // IXFNC (2026-12-08): the intermediate values are also returned, for the worked lines (steelFlexWorkTxt); display only
   return { Mn, method:'6.10.8', Rb, Lp, Lr, rt, Dc, Dcp, Mp, Myc, Fyr, FyrL, Fy,
+           Sxc, Sxt, awc, lamRw, Fmax, lamF, lamPf, lamRf, Fflb, Fltb, Mnc, Mnt, Lb, Cb, bfc, tfc, tw:s.tw,
            gov: Mn===Mnt ? 'TFY' : Fflb<=Fltb ? 'FLB' : 'LTB' };
 }
 
@@ -8937,6 +8942,67 @@ function steelFyrTxt(r) {
   }
   return 'LTB Fyr = 0.5·Fyc = '+f(r.FyrL)+' ksi, Lr = π·rt·√(E/Fyr) = π×'+r.rt.toFixed(3)+'×√('+STEEL_E+'/'+f(r.FyrL)+') = '
     +r.Lr.toFixed(1)+' in = '+ft(r.Lr)+' ft; FLB Fyr = min(0.7·Fyc, Fyw) ≥ 0.5·Fyc = '+f(r.Fyr)+' ksi';
+}
+
+/* IXFNC (2026-12-08, CLAUDE.md §6 show the work): the flexural resistance worked, symbol → values → result, from the values
+   steelIFlexure computed (10th Ed.: App. A6.3.2 FLB, A6.3.3.1 LTB, A6.4 TFY; 6.10.8.2.2 FLB, 6.10.8.2.3a LTB, 6.10.8.3 TFY).
+   Display only: no value here is used by the rating. Moments in kip·in as computed; the result also in ft·k (Mn/12). */
+function steelFlexWorkTxt(r) {
+  const k = v => (+v).toFixed(0), f = v => (+v).toFixed(2), f3 = v => (+v).toFixed(3), g = v => String(+(+v).toFixed(4)), E = STEEL_E;
+  const Lb = 'Lb = '+f(r.Lb)+' in', out = [];
+  if (r.method === 'A6') {
+    out.push('Rpc·Myc = '+f3(r.Rpc)+'×'+k(r.Myc)+' = '+k(r.RM)+' kip·in (Myc = Fyc·Sxc = '+(+r.Fy)+'×'+f(r.Sxc)+'; '
+      +(r.webCompact ? 'compact web, Rpc = Mp/Myc, A6.2.1' : 'noncompact web, Rpc of A6.2.2')+')');
+    let flb = 'FLB (A6.3.2): λf = bfc/(2·tfc) = '+f(r.bfc)+'/(2×'+g(r.tfc)+') = '+f(r.lamF)+', λpf = 0.38·√(E/Fyc) = '+f(r.lamPf);
+    if (r.lamF <= r.lamPf) flb += '; λf ≤ λpf → Mnc = Rpc·Myc = '+k(r.Mflb)+' kip·in';
+    else flb += ', λrf = 0.95·√(E·kc/FL) = 0.95×√('+E+'×'+f3(r.kc)+'/'+f(r.FL)+') = '+f(r.lamRf)
+      +'; Mnc = [1 − (1 − FL·Sxc/(Rpc·Myc))·(λf − λpf)/(λrf − λpf)]·Rpc·Myc = [1 − (1 − '+f(r.FL)+'×'+f(r.Sxc)+'/'+k(r.RM)+')×('
+      +f(r.lamF)+' − '+f(r.lamPf)+')/('+f(r.lamRf)+' − '+f(r.lamPf)+')]×'+k(r.RM)+' = '+k(r.Mflb)+' kip·in';
+    out.push(flb);
+    let ltb = 'LTB (A6.3.3.1): '+Lb;
+    if (r.Lb <= r.Lp) ltb += ' ≤ Lp = '+f(r.Lp)+' in → Mnc = Rpc·Myc = '+k(r.Mltb)+' kip·in';
+    else if (r.Lb <= r.Lr) ltb += ', Lp < Lb ≤ Lr = '+f(r.Lr)+' in → Mnc = Cb·[1 − (1 − Fyr·Sxc/(Rpc·Myc))·(Lb − Lp)/(Lr − Lp)]·Rpc·Myc ≤ Rpc·Myc = '
+      +f3(r.Cb)+'×[1 − (1 − '+f(r.FyrL)+'×'+f(r.Sxc)+'/'+k(r.RM)+')×('+f(r.Lb)+' − '+f(r.Lp)+')/('+f(r.Lr)+' − '+f(r.Lp)+')]×'+k(r.RM)
+      +' = '+k(r.Mltb)+' kip·in';
+    else ltb += ' > Lr = '+f(r.Lr)+' in → Fcr = Cb·π²·E/(Lb/rt)²·√(1 + 0.078·J/(Sxc·h)·(Lb/rt)²) = '+f3(r.Cb)+'×π²×'+E+'/('+f(r.Lb)+'/'+f3(r.rt)+')²×√(1 + 0.078×'
+      +f(r.J)+'/('+f(r.Sxc)+'×'+f(r.h)+')×('+f(r.Lb)+'/'+f3(r.rt)+')²) = '+f(r.Fcr)+' ksi; Mnc = Fcr·Sxc ≤ Rpc·Myc = min('+k(r.Fcr*r.Sxc)+', '+k(r.RM)+') = '
+      +k(r.Mltb)+' kip·in';
+    out.push(ltb);
+    out.push('TFY (A6.4): Mnt = Rpt·Myt = '+f3(r.Rpt)+'×'+(+r.Fy)+'×'+f(r.Sxt)+' = '+k(r.Mnt)+' kip·in');
+    out.push('Mn = min(FLB, LTB, TFY) = min('+k(r.Mflb)+', '+k(r.Mltb)+', '+k(r.Mnt)+') = '+k(r.Mn)+' kip·in = '+(r.Mn/12).toFixed(1)+' ft·k');
+    return out;
+  }
+  out.push('Rb (6.10.1.10.2): 2·Dc/tw = 2×'+f(r.Dc)+'/'+g(r.tw)+' = '+f(2*r.Dc/r.tw)+(2*r.Dc/r.tw <= r.lamRw ? ' ≤ λrw = 5.7·√(E/Fyc) = '+f(r.lamRw)+' → Rb = 1.0'
+    : ' > λrw = '+f(r.lamRw)+', awc = 2·Dc·tw/(bfc·tfc) = '+f3(r.awc)+' → Rb = 1 − awc/(1200 + 300·awc)·(2·Dc/tw − λrw) = '+f3(r.Rb))
+    +'; Rb·Rh·Fyc = '+f(r.Fmax)+' ksi (Rh = 1)');
+  let flb = 'FLB (6.10.8.2.2): λf = bfc/(2·tfc) = '+f(r.bfc)+'/(2×'+g(r.tfc)+') = '+f(r.lamF)+', λpf = 0.38·√(E/Fyc) = '+f(r.lamPf);
+  if (r.lamF <= r.lamPf) flb += '; λf ≤ λpf → Fnc = Rb·Rh·Fyc = '+f(r.Fflb)+' ksi';
+  else flb += ', λrf = 0.56·√(E/Fyr) = 0.56×√('+E+'/'+f(r.Fyr)+') = '+f(r.lamRf)+'; Fnc = [1 − (1 − Fyr/(Rh·Fyc))·(λf − λpf)/(λrf − λpf)]·Rb·Rh·Fyc = [1 − (1 − '
+    +f(r.Fyr)+'/'+(+r.Fy)+')×('+f(r.lamF)+' − '+f(r.lamPf)+')/('+f(r.lamRf)+' − '+f(r.lamPf)+')]×'+f(r.Fmax)+' = '+f(r.Fflb)+' ksi';
+  out.push(flb);
+  let ltb = 'LTB (6.10.8.2.3a): '+Lb;
+  if (r.Lb <= r.Lp) ltb += ' ≤ Lp = '+f(r.Lp)+' in → Fnc = Rb·Rh·Fyc = '+f(r.Fltb)+' ksi';
+  else if (r.Lb <= r.Lr) ltb += ', Lp < Lb ≤ Lr = '+f(r.Lr)+' in → Fnc = Cb·[1 − (1 − Fyr/(Rh·Fyc))·(Lb − Lp)/(Lr − Lp)]·Rb·Rh·Fyc ≤ Rb·Rh·Fyc = '
+    +f3(r.Cb)+'×[1 − (1 − '+f(r.FyrL)+'/'+(+r.Fy)+')×('+f(r.Lb)+' − '+f(r.Lp)+')/('+f(r.Lr)+' − '+f(r.Lp)+')]×'+f(r.Fmax)+' = '+f(r.Fltb)+' ksi';
+  else ltb += ' > Lr = '+f(r.Lr)+' in → Fnc = Cb·Rb·π²·E/(Lb/rt)² ≤ Rb·Rh·Fyc = '+f3(r.Cb)+'×'+f3(r.Rb)+'×π²×'+E+'/('+f(r.Lb)+'/'+f3(r.rt)+')² = '+f(r.Fltb)+' ksi';
+  out.push(ltb);
+  out.push('Mnc = min(Fnc,FLB, Fnc,LTB)·Sxc = '+f(Math.min(r.Fflb, r.Fltb))+'×'+f(r.Sxc)+' = '+k(r.Mnc)+' kip·in; TFY (6.10.8.3): Mnt = Rh·Fyt·Sxt = '
+    +(+r.Fy)+'×'+f(r.Sxt)+' = '+k(r.Mnt)+' kip·in');
+  out.push('Mn = min(Mnc, Mnt) = min('+k(r.Mnc)+', '+k(r.Mnt)+') = '+k(r.Mn)+' kip·in = '+(r.Mn/12).toFixed(1)+' ft·k');
+  return out;
+}
+// IXFNC: the shear resistance worked (10th Ed. 6.10.9.2 unstiffened, 6.10.9.3.2 stiffened interior panel); display only.
+function steelVnWorkTxt(v, s, Fy) {
+  const f = v => (+v).toFixed(2), f3 = v => (+v).toFixed(3), g = v => String(+(+v).toFixed(4));
+  // stiffened interior panel, as steelIVn: 2·D·tw/(bfc·tfc + bft·tft) ≤ 2.5 → Vp·[C + 0.87(1 − C)/√(1 + (do/D)²)], else /(√(1 + (do/D)²) + do/D)
+  const stf = () => { const q = v.k > 5 ? Math.sqrt(5/(v.k-5)) : 0,   // do/D back from k = 5 + 5/(do/D)²
+    ra = 2*s.D*s.tw/(s.bft*s.tft + s.bfb*s.tfb), sq = Math.sqrt(1+q*q);
+    return '2·D·tw/(bfc·tfc + bft·tft) = '+f(ra)+(ra <= 2.5 ? ' ≤ 2.5 → Vp·[C + 0.87(1 − C)/√(1 + (do/D)²)] = '+f(v.Vp)+'×['+f3(v.C)+' + 0.87×(1 − '+f3(v.C)+')/'+f3(sq)+']'
+      : ' > 2.5 → Vp·[C + 0.87(1 − C)/(√(1 + (do/D)²) + do/D)] = '+f(v.Vp)+'×['+f3(v.C)+' + 0.87×(1 − '+f3(v.C)+')/('+f3(sq)+' + '+f3(q)+')]')
+      +' (6.10.9.3.2, interior panel; do/D = '+f3(q)+')'; };
+  return 'Vp = 0.58·Fyw·D·tw = 0.58×'+(+Fy)+'×'+f(s.D)+'×'+g(s.tw)+' = '+f(v.Vp)+' kip; k = '+(v.stiff ? '5 + 5/(do/D)² = '+f3(v.k) : '5 (unstiffened)')
+    +'; D/tw = '+f(s.D/s.tw)+' → C = '+f3(v.C)+' (6.10.9.3.2); Vn = '+(v.stiff ? stf() : 'C·Vp (6.10.9.2) = '+f3(v.C)+'×'+f(v.Vp))
+    +' = '+f(v.Vn)+' kip, Vn = '+(+v.Vn).toFixed(1)+' kip as used';
 }
 
 /* Cb helper (10th Ed. Eq. 6.10.8.2.3b-1): Cb = 12.5·Mmax / (2.5·Mmax + 3·MA + 4·MB + 3·MC), moments as
@@ -8979,6 +9045,24 @@ function steelCbTxt(z) {
   return 'Cb = '+(+z.Cb)+' (entered)';
 }
 
+/* IXROL (2026-12-08): a zone with no "Rolled shape" setting (z.rolled never set: saved before the box existed, 2026-10-19, or
+   plates typed by hand) whose plates match a shape of the rolled-shape table (equal flanges; d, bf within 0.005 in, tf, tw
+   within 0.0005 in) → that shape's name, for a hint on the zone card and in the Report; else null. Nothing is changed: the zone
+   is still read as welded (App. A6 LTB Fyr = 0.5·Fyc, kc = 4/√(D/tw)) until the box is ticked. Display only. */
+function capRolledMatch(z) {
+  if (!z || z.rolled != null || (z.type!=='quickcalc' && z.type!=='composite')) return null;
+  const n = v => +v||0, d = n(z.d), tw = n(z.tw), bf = n(z.bfTop), tf = n(z.tfTop);
+  if (!(d>0 && tw>0 && bf>0 && tf>0) || Math.abs(bf-n(z.bfBot))>1e-6 || Math.abs(tf-n(z.tfBot))>1e-6) return null;
+  for (const k of Object.keys(ROLLED_SHAPES)) { const r = ROLLED_SHAPES[k];
+    if (Math.abs(r.d-d)<=0.005 && Math.abs(r.bf-bf)<=0.005 && Math.abs(r.tf-tf)<=0.0005 && Math.abs(r.tw-tw)<=0.0005) return k; }
+  return null;
+}
+function capRolledHint(z) {
+  const k = capRolledMatch(z);
+  return k ? 'The plates match the rolled shape '+k+', but this zone has no Rolled shape setting (saved before the box existed, or typed in), '
+    +'so it is read as welded: App. A6 LTB Fyr = 0.5·Fyc and FLB kc = 4/√(D/tw). Tick "Rolled shape" if it is that rolled shape (Fyr = 0.7·Fyc, kc = 0.76).' : null;
+}
+
 // Unbraced length entered? Blank means unknown (not "braced"): the AASHTO path needs it.
 function capLbKnown(z) { return z.Lb!=null && z.Lb!=='' && isFinite(+z.Lb) && +z.Lb >= 0; }
 
@@ -8993,7 +9077,8 @@ function steelZoneCaps(z) {
   const flex = (comp, Zx) => {
     const r = steelIFlexure(s, {Fy, comp, Lb, Cb, Mp: Zx>0 ? Fy*Zx : 0, rolled: !!z.rolled});
     return { Mn: +(r.Mn/12).toFixed(1), txt: (r.method==='A6'?'App. A6':'6.10.8')+' ('+r.gov+'; '
-      +steelLpTxt(r.rt, Fy, r.Lp)+', Lb = '+(Lb/12).toFixed(2)+' ft; '+steelFyrTxt(r)+'; '+steelCbTxt(z)+')' };
+      +steelLpTxt(r.rt, Fy, r.Lp)+', Lb = '+(Lb/12).toFixed(2)+' ft; '+steelFyrTxt(r)+'; '+steelCbTxt(z)+')',
+      work: steelFlexWorkTxt(r) };   // IXFNC (2026-12-08): Fnc / Mnc worked (display only)
   };
   let MnPos, MnNeg, Vn;
   if (z.type === 'composite') {
@@ -9008,7 +9093,7 @@ function steelZoneCaps(z) {
       MnNeg = computeCompositeMnNeg(z); basis.neg = 'App. A6 — composite Mp (steel + rebar; Lb = '+(Lb/12).toFixed(2)
         +' ft ≤ '+steelLpTxt(gate.rt, Fy, gate.Lp)+')';
     } else if (s && lbOK) {
-      const f = flex('bot', +z.ZxNeg||0); MnNeg = f.Mn; basis.neg = f.txt+' — steel only';
+      const f = flex('bot', +z.ZxNeg||0); MnNeg = f.Mn; basis.neg = f.txt+' — steel only'; basis.negW = f.work;
       if (z.useCompNeg) warn.push('Mn⁻: composite plastic moment not used — '+(gate?gate.why:'')+'; steel section only');
     } else {
       MnNeg = z.ZxNeg>0 ? Fy*z.ZxNeg/12 : (z.MnNeg||0);
@@ -9019,7 +9104,7 @@ function steelZoneCaps(z) {
   } else {
     if (s && lbOK) {
       const fp = flex('top', +z.ZxPos||0), fn = flex('bot', +z.ZxNeg||0);
-      MnPos = fp.Mn; basis.pos = fp.txt; MnNeg = fn.Mn; basis.neg = fn.txt;
+      MnPos = fp.Mn; basis.pos = fp.txt; MnNeg = fn.Mn; basis.neg = fn.txt; basis.posW = fp.work; basis.negW = fn.work;
     } else {
       MnPos = z.ZxPos>0 ? Fy*z.ZxPos/12 : z.MnPos;
       MnNeg = z.ZxNeg>0 ? Fy*z.ZxNeg/12 : z.MnNeg;
@@ -9030,7 +9115,7 @@ function steelZoneCaps(z) {
   }
   if (s) {
     const v = steelIVn(s, Fy, z.do); Vn = +v.Vn.toFixed(1);
-    basis.v = '6.10.9 C='+v.C.toFixed(3)+(v.stiff?' (stiffened)':' (unstiffened)');
+    basis.v = '6.10.9 C='+v.C.toFixed(3)+(v.stiff?' (stiffened)':' (unstiffened)'); basis.vW = steelVnWorkTxt(v, s, Fy);
   } else {
     Vn = z.Aw>0 ? 0.6*Fy*z.Aw : (z.Vn||0);
     basis.v = z.Aw>0 ? '0.6·Fy·Aw (not checked)' : 'entered';
@@ -10442,6 +10527,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
           <input type="checkbox" checked={!!z.rolled} onChange={e=>updateCapZone(z.id,'rolled',e.target.checked)}/>
           Rolled shape — App. A6 only: LTB Fyr = 0.7·Fyc and FLB kc = 0.76 (off = welded / built-up: Fyr = 0.5·Fyc, kc = 4/√(D/tw))
         </label>
+        {capRolledHint(z)&&<div data-ixrol="1" style={{marginTop:'3px',color:'#b45309'}}>⚠ {capRolledHint(z)}</div>}
         <div style={{marginTop:'6px',fontWeight:600}}>Cb helper — Eq. 6.10.8.2.3b-1 (optional; the zone uses the Cb input above, for Mn⁺ and Mn⁻)</div>
         <div style={{color:'#6b7280'}}>Factored moments, absolute values, any one unit: Mmax = largest in Lb; MA, MB, MC at ¼, ½, ¾ of Lb (see 6.10.8.2.3b for which envelope values to use). {IXASM_ZN.cb}</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'5px',marginTop:'4px'}}>
@@ -10467,6 +10553,14 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
           : <div style={{marginTop:'4px',color:'#b91c1c'}}>{c.why}</div>)}
       </div>);
   };
+  // IXFNC (2026-12-08, CLAUDE.md §6): Mn⁺, Mn⁻ and Vn of a Steel Calc / Composite zone worked (steelFlexWorkTxt, steelVnWorkTxt);
+  // closed by default; display only. The same lines are in the Report, §4 Capacity zones.
+  const capWorkBox = b => (b&&(b.posW||b.negW||b.vW)) ? (
+    <details style={{marginTop:'4px',color:'#374151'}} data-ixfnc="1">
+      <summary style={{cursor:'pointer',color:'#1d4ed8'}}>Show the work: Fnc / Mnc / Mn{b.vW?' and Vn':''} worked</summary>
+      {[['Mn⁺ (compression flange top)',b.posW],['Mn⁻ (compression flange bottom'+(b.negW&&!b.posW?', steel only':'')+')',b.negW],['Vn',b.vW?[b.vW]:null]].filter(x=>x[1]).map(([t,L])=>(
+        <div key={t} style={{marginTop:'3px'}}><b>{t}</b>{L.map((l,i)=><div key={i} style={{paddingLeft:'10px'}}>{l}</div>)}</div>))}
+    </details>) : null;
   const syncCapToSecZones = () => {
     if (!cfg?.sectionZones?.length) return;
     const DLL = cfg.deadLoadLabels||{};
@@ -13071,6 +13165,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                         {cap._basis&&<div style={{color:'#9ca3af',marginTop:'2px'}}>
                           basis: Mn⁺ {cap._basis.pos} · Mn⁻ {cap._basis.neg} · Vn {cap._basis.v}
                         </div>}
+                        {capWorkBox(cap._basis)}
                         {(cap._warn||[]).map((w,k)=><div key={k} style={{color:'#b91c1c',fontWeight:600,marginTop:'2px'}}>⚠ {w}</div>)}
                       </div>
                       {/* Sx for Service II / Fatigue */}
@@ -13236,6 +13331,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                             Mn⁺ = {MnPos.toFixed(1)} ft·k &nbsp;·&nbsp; Mn⁻ = {MnNeg.toFixed(1)} ft·k &nbsp;·&nbsp; Vn = {Vn.toFixed(1)} kips
                             <br/>
                             <span style={STYLES.dimText}>φMn⁺ = {(phiC*phiS*ratingPhiF*MnPos).toFixed(1)} &nbsp; φVn = {(phiC*phiSV*ratingPhiV*Vn).toFixed(1)}</span>
+                            {capWorkBox(cc.basis)}
                           </> : <>
                             Mn⁺ cannot be computed — enter d, tw and Zx⁺ (or the four flange plate dimensions),
                             plus f&#39;c, beff and ts. Nothing is being assumed in their place.
@@ -18243,6 +18339,22 @@ function ixasmZoneNotes(zones){
   if(has('arema')) it.push(['AREMA:',IXASM_ZN.arema]);
   return it.length?ixasmNotes({lead:'Basis of the computed zone types:',items:it}):[];
 }
+/* IXFNC (2026-12-08, CLAUDE.md §6 show the work): per Steel Calc / Composite zone, Mn⁺, Mn⁻ and Vn as steelZoneCaps computes them
+   for the rating, with the flexural resistance worked (Fnc / Mnc: FLB, LTB, TFY) and Vn worked; display only */
+function ixfncSubs(zones){
+  const st=(zones||[]).map((z,i)=>({z,i})).filter(o=>o.z.type==='quickcalc'||o.z.type==='composite');
+  if(!st.length) return [];
+  const it=[];
+  st.forEach(({z,i})=>{ let c; try{ c=steelZoneCaps(z); }catch(e){ return; } const b=c.basis||{}, f=v=>(+v||0).toFixed(1);
+    it.push({type:'note',text:'Zone '+(i+1)+' ('+(z.type==='composite'?'Composite':'Steel Calc')+', x = '+(+z.startX).toFixed(2)+' to '+(+z.endX).toFixed(2)+' ft): M_n+ = '+f(c.MnPos)+' kip-ft, M_n− = '+f(c.MnNeg)+' kip-ft, V_n = '+f(c.Vn)+' kip (the values the rating uses).'});
+    [['M_n+',b.pos,b.posW],['M_n−',b.neg,b.negW],['V_n',b.v,b.vW?[b.vW]:null]].forEach(([t,bs,L])=>{
+      it.push({type:'note',text:'• '+t+' basis: '+(bs||'—')});
+      (L||[]).forEach(l=>it.push({type:'note',text:'  – '+l})); });
+    (c.warn||[]).forEach(w=>it.push({type:'note',warn:true,text:'⚠ '+w}));
+    const h=capRolledHint(z); if(h) it.push({type:'note',warn:true,text:'⚠ '+h}); });
+  it.push({type:'note',text:'Kip·in values are as computed; M_n in kip-ft = M_n/12, rounded to 0.1. The same lines are on each zone card of the [[tab:AASHTO Rating|AASHTO Rating step]] ("Show the work").'});
+  return [{title:'Steel zones: flexural and shear resistance worked',items:it}];
+}
 /* IXPSD: per PS Conc zone, the Service III tension limit with the coefficient the check uses, and Dt of the ductility line */
 function ixpsdNotes(cfg, zones){
   const ps=(zones||[]).map((z,i)=>[z,i]).filter(([z])=>z.type==='psconc'); if(!ps.length) return [];
@@ -18327,7 +18439,7 @@ function idxrModel(cfg, rs, rows, zones, combos){
   /* ---------- 4. Capacity zones ---------- */
   if((zones||[]).length) secs.push({title:'Capacity zones',subs:[{title:'Nominal resistances by zone',items:[{type:'table',head:['From (ft)','To (ft)','Type','M_n+ (kip-ft)','M_n− (kip-ft)','V_n (kip)','F_y (ksi)'],rows:zones.map(z=>[cell(+z.startX,2),cell(+z.endX,2),plain(z.type),cell(+z.MnPos,1),cell(+z.MnNeg,1),cell(+z.Vn,1),cell(+z.Fy,0)])},
     {type:'note',text:'Zones of a computed type (quick-calc, AREMA, design hand-off) show their entered values here; the resistance used at a node is C/(φ_c φ_s φ) in §3. Entered on the [[tab:AASHTO Rating|AASHTO Rating step]].'},
-    ...ixasmZoneNotes(zones), ...ixpsdNotes(cfg, zones)]}]});
+    ...ixasmZoneNotes(zones), ...ixpsdNotes(cfg, zones)]}, ...ixfncSubs(zones)]});
   /* ---------- 5. Notes and references ---------- */
   secs.push({title:'Notes and references',subs:[{title:'Notes',items:[{type:'note',text:'Retired report windows:'},   /* IXNL: a lead and "• " lines */
       {type:'note',text:'• Retired (IXRX, 2026-11-03): the report windows of "Generate Report" (sidebar), "Print AREMA Report" (AREMA Rating step) and the Report Card (AASHTO Rating step).'},
@@ -18354,6 +18466,9 @@ function StepReport({cfg, rows, reportState, zones, combos, setStep, mctOutput, 
     catch(e){ T.innerHTML='<div style="color:#b91c1c">Report error: '+String(e&&e.message).replace(/[<>&]/g,'')+'</div>'; window.IDRP=null; console.warn('idrp',e); return; }
     const api=SharedReport.mount(T,M,{closed:keep.current.closed,controls:ixxControls(cfg,rx),onGoto:name=>{ const i=STEPS.indexOf(name); if(i>=0&&setStep) setStep(i); }});
     ixxWire(T,cfg,set,()=>setIncV(v=>v+1));
+    /* IXPDF (2026-12-08): "Save PDF" after Print report (a bookmarked PDF of the report shown: § sections and subsections, contents,
+       "see §" links; shared/report-pdf.js); Print report is kept; display only */
+    if(window.SharedReportPdf) window.SharedReportPdf.attach(T,M,{file:String(cfg.projectName||'MCT').trim()+'-report'});
     window.IDRP={doc:api.doc,api,model:M};
   },[cfg, rows, reportState, zones, combos, mctOutput, incV]);
   /* Ctrl+P / the browser's Print: ixxPrintFill (an inline beforeprint script after shared/report.js) prints the report alone (shared/
