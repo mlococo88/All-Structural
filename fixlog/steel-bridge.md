@@ -13719,3 +13719,11 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Other copies:** none in this repo (PS Bridge has no steel hybrid girder). The archived single-file app is not maintained.
 - **Open items:** none.
 - **Edge note** (no such case in the built-in bridge): with flanges of very different grades (e.g. 36 and HPS70W) and a stronger web, the capped F_yw can fall below 0.7F_yc. F_yr = min(0.7F_yc, F_yw) and the bend-buckling limit F_yw/0.7 then also change. That follows the decision (every F_yw).
+
+## 2026-12-08 — SBPUB: verification against a published worked example (FHWA-NHI-15-058, steel example, Design Step 3)   [TEST and pending log only; no tool change, no computed result changes]
+
+- **What:** new `tests/engine/sb-published.test.mjs`. It runs the engine (`SBDSections.card`, `SBDFlexure.location`, `SBDShear.webShear`, `SBDLldf.Kg` / `emp`, `SBDFatigue.limitState`) on the interior girder of FHWA-NHI-15-058 (Aug. 2015, AASHTO LRFD 7th Ed.), positive section at 0.4L (14 x 3/4, 54 x 1/2, 14 x 7/8) and pier section (14 x 2-1/2, 54 x 1/2, 14 x 2-3/4), b_eff = 117 in, t_s = 8 in, n = 8, haunch 3.5 in above the web, deck bars 14.508 in^2. Numbers only are cited; no text copied.
+- **Matched:** Tables 3-4 / 3-5 properties; M_p 7535.4 (published 7538 from rounded arms), M_y 4677, M_n = 1.3R_hM_y = 6080 kip-ft; flange stresses (Strength I 56.95 / -26.12 and pier 48.67 / 44.14 ksi; Service II 43.35 / -20.62 ksi); D_c 30.39 in, R_b 1.0, F_nc 50 ksi (C_b 1.294 entered); V_n 305.6 / 515.8 kip; K_g and the interior distribution factors; C' fatigue (Fatigue I, 12.0 ksi).
+- **Differences (pinned with the reason):** 7th → 10th Ed.: L_p factor 1.0 → 1.1, C_b equation, fatigue γ (ADTT threshold 745 → 974; range 11.24 → 13.11 ksi). Assumption: D_t of M_n counts the haunch (66.375 vs 63.625 in; same M_n). The example's L_r (23.98 ft) is close to π r_t √(E/F_yc).
+- **[CALC] found, not changed (§4):** SBPUB-1 in `pending/steel-bridge.md`: `ltbFnc` uses F_yr = min(0.7F_yc, F_yw) ≥ 0.5F_yc for LTB; the 10th Ed. Art. 6.10.8.2.3a takes 0.5F_yc (pier check case: F_nc 41.40 vs 38.61 ksi at C_b = 1.0). The test pins the app's value.
+- **How verified:** `node tests/engine/run.mjs sb-published` (6 tests pass).
