@@ -41,7 +41,7 @@
     { id: 'fat', grp: 'Fatigue', head: 'Fatigue', short: 'Fatigue', tab: 'fat', what: 'FA1–FA3, GS17' },
     { id: 'studs', grp: 'Studs', head: 'Studs', short: 'Studs', tab: 'fat', what: 'SC1, SC2' },
     { id: 'cn', grp: 'Constructibility', head: 'Constructibility', short: 'Constr.', tab: 'cn', what: 'GS14–GS16, OH' },
-    { id: 'cf', grp: 'Cross-frames', head: 'Cross-frames / diaphragms', short: 'X-frames', tab: 'cf', what: 'CF1–CF11' },
+    { id: 'cf', grp: 'Cross-frames', head: 'Cross-frames / diaphragms', short: 'X-frames', tab: 'cf', what: 'CF1–CF11, X1–X5' },
     { id: 'spl', grp: 'Field splices', head: 'Field splices', short: 'Splices', tab: 'spl', what: 'flange, web' },
     { id: 'wd', grp: 'Welds', head: 'Welds', short: 'Welds', tab: 'wt', what: 'FW1–FW4, TR1–TR4' },
     { id: 'defl', grp: 'Deflection', head: 'LL deflection', short: 'Defl.', tab: 'defl', what: 'SA3' },   // tab 'defl' since DEFL (2026-11-09): the Deflection tab works SA3 (before: 'an')

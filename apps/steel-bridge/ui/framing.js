@@ -225,7 +225,8 @@
     const L = FRM.compute(P); if (L.errors.length) return { err: L.errors.join(' ') };
     let A = null; if (AN) { try { A = AN.analyzeGirder(P, gi, { ll: false }); } catch (e) { A = null; } }
     const I = CF.inputsOf(P, { L, A, gi }), env = CF.envOf(P), R = CF.compute(I.p, env);
-    const C = R.errors ? (R.errors.length ? null : CF.checks(R)) : null;
+    // F-4 (2026-12-08): the framing checks X1–X5 of the layout (engine/framing.js xChecks) follow CF1–CF11 in the same list (tab, Summary, Report, Auto design)
+    const C = R.errors ? (R.errors.length ? null : [...CF.checks(R), ...(L.X || [])]) : null;
     const G = P.girders[gi] || P.girders[0], line = Math.min(FRM.lineOf(P, G), L.FR.girders.length - 1), ext = line === 0 || line === L.FR.girders.length - 1;
     const fl = FRM.flSkew(L.m.skews, ext, P.framing, FRM.flLayout(P, line, L, ext, FRM.settings(P))), XF = CF.pointLoads(P, gi, { L }), br = FRM.girderBraces(P, gi, L);
     // SB-23 (2026-11-13; the engineer's request for this DXF change): the tab graphic's Download DXF draws one cross-frame per distinct bay depth,
@@ -299,7 +300,7 @@
      and leave out the truss model of the angle cross-frame (member forces, its elevation, its steps). Display only: no value changes.
      ckHead(C): the checks heading, as before for a cross-frame. */
   const isDia = q => !!q && window.SBDCrossframes.cfDiaOn(q.crossframes || q);
-  const ckHead = (C, dOn) => dOn ? `Checks (${C.map(c => c.id).join(', ')})` : `Checks (CF1 to CF11${C.some(c => c.id === 'CFD') ? ', CFD, CFE' : ''})`;
+  const ckHead = (C, dOn) => dOn ? `Checks (${C.map(c => c.id).join(', ')})` : `Checks (CF1 to CF11${C.some(c => c.id === 'CFD') ? ', CFD, CFE' : ''}${C.some(c => c.id === 'X1') ? ', X1 to X5' : ''})`;
   /* SBCKN (2026-11-13; display only, CLAUDE.md §6): the check table shows an item's demand and resistance (or its first two text cells), so
      two things the engine writes were never shown: CF10's recommendation and the bracing in use (its item's third and fourth cells: the
      cross-frame or diaphragm, which shape, by bay depth group with girder types, SB-22) and every check's note (c.note: the basis and
