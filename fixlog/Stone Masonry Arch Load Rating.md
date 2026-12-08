@@ -1858,3 +1858,14 @@ function transDisp(w,n,c,cap){
 - **How verified:** new smoke `tests/smoke/arch-report-pdf.mjs` (headless Chromium, file://, highway and railroad: the button after Print report, no library before the click, `stone-arch-report.pdf` downloaded, every equation set, no figure or character warning; pdf.js: PageMode UseOutlines, outline top level = the § sections in order, every subsection under its section, each bookmark's page holds its title, internal links, embedded fonts only, every section title in the text; 0 console errors; no new localStorage key). Page 13 of the highway PDF looked at as an image: the longitudinal section figure drawn as vectors with its caption. `node tests/check-syntax.mjs`: pass.
 - **Other copies:** Pile Designer `pdpdfText` and Retaining Wall `rwpdfModel` do the same kind of PDF-only stand-ins with their own characters; not shared (CLAUDE.md §3: no drive-by move into shared/).
 - **Open items:** none.
+
+## 2026-12-08 — overnight pending-log run (ARVER) — Verification of the frame model against published closed-form arch results   [test only; no tool code change]
+
+- **Why:** note from the steel-bridge chat (2026-12-08): verify each tool against published worked examples.
+- **What:** new smoke `tests/smoke/arch-published-examples.mjs`. It reads the tool's own influence coefficients (`M.ILC`, `M.ILM` at the crown, the ones the rating superposes) on a parabolic arch (input: clear span 60 ft, rise 12 ft, uniform ring, shear deformation off, 48 elements; L and f taken from the axis nodes) and compares:
+  - [A] two-hinged parabolic arch, H = 5Pa(L³ − 2La² + a³)/(8fL³) (least work, I = I0 sec θ, rib shortening neglected; NPTEL / IIT Kharagpur Structural Analysis II, Module 5): H(L/4) +0.25 %, H(L/2) −0.66 %. Worked example from course notes (RCET Structural Analysis II: span 60, rise 12, 8 kN at 15 from the left hinge): H = 5.566 by the formula (hand value); tool 5.584 at a = L/4 on its L/f = 5.003 axis (+0.31 %; formula at the same L/f 5.570).
+  - [B] fixed parabolic arch, H = 15Pa²b²/(4fL³): H(L/4) +0.91 %, H(L/2) −1.55 %.
+  - [C] uniform load per horizontal foot (funicular): H = wL²/8f within −0.04 % (two-hinged) and −0.15 % (fixed), crown moment 1–1.5 % of H·d; with a 24 in ring and rib shortening, H = (wL²/8f)/(1 + (15/8)I/(Af²)) within −0.07 %.
+- **Differences explained:** the tool's ring is uniform along the arc (constant I and A), the formulas [A] and [B] assume I = I0 sec θ; the tool includes rib shortening. Both effects are of the size seen; [C], which does not depend on the I distribution, agrees to 0.15 %. No difference points to a wrong result; no [CALC] item.
+- **Not found:** a usable published masonry-arch rating example by this tool's method (MassDOT §7.2.7 elastic, allowable stress); MEXE, CS 454 / BD 21 and RING / Archie-M examples use other methods. Recorded in the pending log.
+- **How verified:** `node tests/smoke/arch-published-examples.mjs`: 7 checks pass, 0 console errors.
