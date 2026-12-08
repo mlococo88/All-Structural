@@ -204,3 +204,13 @@ Engineer confirmed the MCB5 build ran end to end in Civil NX ("That worked"), th
   close its moving-load envelope is to the check (HL-93TRK is assumed to include the lane load, as the Civil NX HL-93 vehicles do).
 ### Open items
 - Lane Supports (`/db/MLSP`, `/db/MLSR`) for the 90% two-truck case in Civil NX; fatigue truck; pedestrian load.
+
+## 2026-12-08 — overnight pending-log run (MCBVER) — check solver and HL-93 envelope pinned against published values   [tests only; no tool change]
+- **Request:** pending note 2026-12-08 (steel-bridge chat, engineer's request for all apps): verify against published worked examples.
+- **Test:** new `tests/engine/midas-cb-published.test.mjs`: the page's own `buildModel`, `makeSolver`, `solveState`, `outPoints`, `hl93Envelope` (the text from `function depthAt(` to `function showSectInfo(`) run in Node; prismatic girder. MIDAS itself is not run (no Civil NX in the test environment); this checks the tool's independent check solver, which the MIDAS results are compared against.
+  - Sources (cited, not copied; pages not opened from the session's network, numbers from search summaries, re-derived by hand in the test): AISC Manual 15th Ed. Table 3-23 (also https://www.engineeringtoolbox.com/continuous-beam-moment-reaction-support-forces-distributed-point-loads-d_1988.html); Caltrans Bridge Design Memo 4.7 (Oct. 2023) Table 4.7.2, HL-93 simple-span maxima (https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/bridgedesignmemos/04/202310-bdm0407maximummomentsandshearsforhl-93andp15loads-a11y.pdf).
+  1. Three equal 50 ft spans, w = 1 klf: R 20 / 55 / 55 / 20 k (0.4, 1.1 wL), M_B −250 k-ft (−0.10wL²), M+ 200 (0.08wL² at 0.4L) and 62.5 (0.025wL²). Tool: exact to 1e-9. **Match.**
+  2. Two equal 50 ft spans: 18.75 / 62.5 k, M_B −312.5 k-ft. **Match.**
+  3. HL-93, one lane, simple span (DF 1, MPF 1): 30 ft midspan M 397.00 / 504.25 k-ft (table 397.0 / 504.3), end V 59.20 / 75.57 k (59.2 / 75.6); 100 ft M 2320.00 / 2821.60 (2320.0 / 2821.6), V 97.28 / 118.82 (97.3 / 118.8), without / with IM 33 %. **Match** to the table's rounding.
+- No difference found: no [CALC] item. Not covered: continuous-span HL-93 envelopes (negative moment with the 90 % two-truck case, AASHTO 3.6.1.3.1): no published continuous-span table was readable; the pending item stays open for it and for a MIDAS-run comparison.
+- **Formulas, factors, units, code references, saved data:** none changed.
