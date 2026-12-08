@@ -23,6 +23,11 @@
 //    SBMD (2026-12-05) re-recorded the girder section sheets only (RECORD_DXF='gsec*'; 10 entries, every project, D and B): the dead-load
 //    table's title (the MassDOT method's label) and its distribution column ("MASSDOT 3.5.3 (BY BEAM CLASS)", was "MASSDOT PILE-CAP"), the
 //    column wider for it; the entities were diffed against origin/main first: no other text or number changed (fixlog SBMD).
+//    GSALL (2026-12-08) re-recorded the girder section sheets only (RECORD_DXF='gsec*'; also dxf-sheets-off.json, RECORD_DXF_OFF='gsec*'):
+//    every distinct plate set drawn, each with its station ranges and regions, two notes added; the two payload projects gain a section
+//    (their intermediate plates near the piers), their paper-D sheet split in two at 1:16 (was one at 1:32) and one more B sheet. Diffed
+//    against origin/main first (texts of every gsec sheet): only the section titles' region and station lines, the notes and, on the payloads,
+//    the new section and the sheet numbering changed; no other entry changed (fixlog GSALL).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).

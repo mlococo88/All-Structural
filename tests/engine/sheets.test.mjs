@@ -54,7 +54,7 @@ function checkSet(P, name) {
   const R = X.parse(t), nb = G.nb, pgs = RS.pgs, ids = B.sheets.map(s => s.id), ent = R.entities;
   assert.equal(ent.length, B.D.E.length, `${name}: one file entity per drawing entity`);
   // the sheet list: GirderDetail's order; one elevation per girder; splice sheets per plate girder and splice; diagrams per plate girder
-  const want = ['cover', 'plan', 'erect', 'elev', ...G.girders.map(g => `gelev${g.i + 1}`), 'sec', ...[...new Set(G.girders.map(g => g.pg))].map(pg => `gsec${pg}`)];   // GSEC: one girder section sheet per girder type in use
+  const want = ['cover', 'plan', 'erect', 'elev', ...G.girders.map(g => `gelev${g.i + 1}`), 'sec', ...[...new Set(G.girders.map(g => g.pg))].flatMap(pg => [`gsec${pg}`, ...ids.filter(i => new RegExp(`^gsec${pg}\\d+$`).test(i))])];   // GSEC: one girder section sheet per girder type in use; GSALL (2026-12-08): with its continuation sheets (gsec<pg><n>) where the sections and tables do not fit one
   pgs.forEach(pg => (RS.pg[pg].spl ? RS.pg[pg].spl.list : []).forEach((s, k) => { if (s.R && s.R.fl && !(s.R.errors || []).length) want.push(`spl${pg}_${k}`); }));
   pgs.forEach(pg => { if (RS.pg[pg].an) want.push(`diag${pg}`); }); want.push('summ', 'reac', 'fat');
   if (G.deck.ohL > 0) want.push('oh'); want.push('bs', 'cf', 'ts', 'sc', 'std'); if (pgs.some(pg => RS.pg[pg].wt && RS.pg[pg].wt.R.tr.length)) want.push('wt');
