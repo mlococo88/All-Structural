@@ -13905,6 +13905,7 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
     - after: `const C = R.errors ? (R.errors.length ? null : [...CF.checks(R), ...(L.X || [])]) : null;`
     - `ckHead` adds ", X1 to X5".
   - `apps/steel-bridge/report/builders.js` `frm`, after the governing row: a failing X item (it has no ratio) is pushed as a governing row `{ r: Infinity, status: 'fail' }`.
+  - `ui/framing.js` TOPICS: new worked-steps topic 'xck' (`/^fr\.x[1-5]\./`), "Framing checks X1–X5".
   - `report/summary.js` `cells`:
     - before: `st: best.status === 'review' && isFinite(v) ? 'review' : stOf(…)`
     - after: `st: best.status === 'fail' ? 'fail' : best.status === 'review' && isFinite(v) ? 'review' : stOf(…)`
