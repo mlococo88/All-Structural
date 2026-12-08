@@ -814,7 +814,22 @@
   const TABUI = { sec: () => window.PSBUiSection, lds: () => window.PSBUiLoads, an: () => window.PSBUiAnalysis, loss: () => window.PSBUiLosses, str: () => window.PSBUiStresses, flex: () => window.PSBUiFlexure, shear: () => window.PSBUiShear,
     end: () => window.PSBUiEndZone, camb: () => window.PSBUiCamber, hand: () => window.PSBUiHandling, deck: () => window.PSBUiDeck, rt: () => window.PSBUiRating, cmp: () => window.PSBUiCompare, nom: () => window.PSBUiNomen };   // cmp, nom: batch G4, G6
   let ctxOut = null;
-  function drawOut() {
+  /* KEEPV (2026-12-08, the Steel Bridge app's, fixlog/steel-bridge.md KEEPV; pending note of 2026-12-04, engineer 2026-12-05 "do it"): a
+     redraw of the same output tab (an input change) keeps the output pane's scroll position. The position is put back each time the tab's
+     content changes size, until the user scrolls, clicks or types in the output pane (or the page, where the two panels are stacked), the
+     pane scrolls elsewhere while its content is tall enough to hold the kept position (a link, a script), or another tab is chosen.
+     Session only, display only. */
+  const KV = { t: null, on: false, top: 0 };
+  const kvEl = () => (getComputedStyle($('outputPanel')).overflowY === 'visible' ? document.scrollingElement : $('outputPanel'));
+  function kvApply() { if (!KV.on || ui.otab !== KV.t) return; const se = kvEl(); if (se.scrollTop !== KV.top) se.scrollTop = KV.top; }
+  function kvKeep() { const t = ui.otab; if (t !== KV.t) { KV.t = t; KV.on = false; return; } if (!KV.on) { KV.on = true; KV.top = kvEl().scrollTop; } }
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(k => document.addEventListener(k, e => { if (KV.on && (kvEl() !== $('outputPanel') || $('outputPanel').contains(e.target))) KV.on = false; }, { capture: true, passive: true }));
+  const kvScroll = () => { if (!KV.on) return; const se = kvEl(), st = se.scrollTop; if (Math.abs(st - KV.top) > 1 && !(st < KV.top && st >= se.scrollHeight - se.clientHeight - 1)) KV.on = false; };   // not a clamp (the content too short): moved by the user or a script
+  $('outputPanel').addEventListener('scroll', kvScroll, { passive: true }); window.addEventListener('scroll', kvScroll, { passive: true });
+  new ResizeObserver(kvApply).observe($('out'));
+  const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
+  function drawOut() { kvKeep(); drawOut0(); kvApply(); }
+  function drawOut0() {
     $('tabBar').innerHTML = OTABS.map(([k, t]) => `<button type="button" role="tab" data-otab="${k}" aria-selected="${ui.otab === k}">${t}</button>`).join('');
     let h = '';
     if (L.note) h += `<div class="alert err">${esc(L.note)}</div>`;
@@ -872,7 +887,7 @@
     if (ui.otab === '3d' && $('v3dHost')) { try { window.PSB3DUI.render($('v3dHost'), { P, ui, saveUi, res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)) });   /* res (PR 8b): each girder type × line's engine result, for the diagrams (cached, cellR) */ } catch (e) { $('v3dHost').innerHTML = `<div class="alert err" role="alert">3D view error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     if (window.PSBDashUI) window.PSBDashUI.refresh();
   }
-  const gotoOut = t => { if (WI.isOn()) WI.set(false); ui.otab = t; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; };   // WIDE: an output tab needs the output panel: wide mode off first
+  const gotoOut = t => { if (WI.isOn()) WI.set(false); ui.otab = t; saveUi(); drawOut(); outTop0(); };   // WIDE: an output tab needs the output panel: wide mode off first
   /* gotoStep(tab, id): that output tab, then the worked step id with its topic opened (the check summary chips, PR 2c-1) */
   const gotoStep = (t, id) => { gotoOut(t); if (id) { const el = window.SharedSteps.reveal($('out'), id); if (el) el.scrollIntoView({ block: 'center' }); } };
   $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-otab]'); if (b) gotoOut(b.dataset.otab); });
