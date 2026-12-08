@@ -1,5 +1,5 @@
 {
- "written": "2026-12-08T14:05:46.638Z",
+ "written": "2026-12-08T15:35:37.923Z",
  "pending": [
   "builtin_MassDOT",
   "builtin_CTDOT",
@@ -11,7 +11,6 @@
   "curb_CTDOT",
   "util_MassDOT",
   "util_CTDOT",
-  "xsA_AASHTO",
   "xsA_RIDOT",
   "xsA_MassDOT",
   "xsA_CTDOT",
@@ -313,6 +312,62 @@
    "why": [
     "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.001; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.042; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 108.00 ft (G2): 1.018; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.085",
     "heavier by 10.5 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "xsA_AASHTO",
+   "legacyW": 406113.02083333343,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 406113.02083333343,
+    "pass": false,
+    "passX": false,
+    "D": 66,
+    "gov": "rating RT1 HL-93 inventory rating factor 0.582 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.038",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.082",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.127",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.174"
+    ]
+   },
+   "st": {
+    "w": 447618.40277777775,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = +0.375 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.143",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.101",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G2): 1.058",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G2): 1.017"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.00 ft (G2): 1.027",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.077",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.017",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.058"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 447797.0486111112,
+    "D": 65,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS2 Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, stiffener at 220.00 ft (Type A), b_f/4",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.038; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.082; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.127; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.174",
+    "ST-Girder Optimize (Δt_fb = +0.375 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.143; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.101; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G2): 1.058; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G2): 1.017",
+    "heavier by 10.3 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
    ]
   }
  ]
