@@ -3773,3 +3773,16 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **Check case (default project):** Save PDF → `section_properties-report.pdf`, 27 pages, 135 equations (all set by MathJax), outline 10 sections / 20 subsections, PageMode UseOutlines.
 - **How verified:** `node tests/smoke/spc-report-pdf.mjs` (new: the button after Print report, no library loaded before use, the download, the outline = the § sections in order with every subsection, each bookmark's page holds its title, only the known font warning, no console errors). `node tests/smoke/dxf-print-sheets.mjs --tool spc` (Ctrl+P still prints the Report, 26 letter pages, no sheet).
 - **Saved data (§5):** none (no key; report-pdf.js writes none). **Other copies:** none.
+
+## 2026-12-08 — SPVER: verification against published tabulated properties (AISC Manual 16th Ed. Part 1 / Shapes Database v16.0)   [test only; no code change]
+- **Request:** pending item "Verification against published worked examples" (steel-bridge chat, 2026-12-08). Bounded overnight effort.
+- **New test:** `tests/engine/spc-aisc-verify.test.mjs` loads the tool's engine block (from `/* AISC Shapes Database v16.0` to `/* SPC-ENGINE-END */`) in a Node vm and runs `SPC.analyze` on single shapes (plate model, "Use AISC tabulated" off). Published values typed in the test from the Manual tables (not read from the tool's copy of the database).
+- **Results (tool vs published; hand check of the tool's own model exact in every case):**
+  - W36X135: A 39.372 vs 39.9 (−1.3 %; with the four root fillets 4(1 − π/4)(0.75)² = 0.483 in² → 39.855, −0.1 %); Ix 7713.3 vs 7800 (−1.1 %); Iy 228.1 vs 225 (+1.4 %, b_f 12.0 is the rounded detailing value); Zx 503.6 vs 509 (−1.1 %); J 6.451 vs 7.00 (−7.9 %, thin-wall Σbt³/3 without the fillet terms of AISC Design Guide 9); Cw 68,924 vs 68,100 (+1.2 %).
+  - HSS10X6X1/2 (t_des 0.465, corner radius 2t): A 13.457 vs 13.5; Ix 171.29 vs 171; Iy 76.77 vs 76.8; Zx 42.99 vs 43.0; Zy 30.09 vs 30.1; J 176.14 vs 176 (all within 0.3 %).
+  - Pipe6STD: A 5.218 vs 5.20; I 26.46 vs 26.5; Z 10.58 vs 10.6; J 52.92 vs 52.9.
+  - L4X4X1/2: A 3.75 vs 3.75; x̄ 1.183 vs 1.18; Ix 5.562 vs 5.52 (+0.75 %, toe radii and fillet). 2L4X4X1/2 (3/8 in): A 7.50; Ix 11.12 vs 11.0 (+1.1 %); Iy 25.22 vs 25.1 (+0.5 %).
+  - WT18X67.5: A 19.686 vs 19.9 (−1.1 %); ȳ 5.009 vs 4.96 (+1.0 %; with the two root fillets 4.960); Ix 635.9 vs 637; Iy 114.1 vs 113; J 3.225 vs 3.48 (−7.3 %); Cw 0 (thin-wall: flange and stem meet at one point) vs 37.3 (Design Guide 9 thick-wall value) — already stated on the Torsion tab ("Elements meeting at one point").
+- **Finding:** no difference points to a wrong result; all are the plate model's stated simplifications (Section and Method tabs). No [CALC] item.
+- **Not found / not reachable:** AISC Design Examples (e.g. E.12, built-up I-shape with unequal flanges) and textbook built-up / transformed-section worked examples: aisc.org and studylib.net could not be reached from the session (network settings). The item stays open in the pending log for those.
+- **How verified:** `QUICK=1 node tests/engine/run.mjs spc-aisc-verify.test.mjs`: 5 passed.
