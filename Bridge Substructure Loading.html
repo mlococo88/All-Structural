@@ -500,7 +500,11 @@ const f3 = v => isFinite(v) ? v.toFixed(3) : '—';
 const rad = d => d * Math.PI / 180;
 const today = () => new Date().toISOString().slice(0, 10);
 const ftin = ft => { if (!isFinite(ft)) return '—'; const s = ft < 0 ? '-' : ''; let a = Math.abs(ft), f = Math.floor(a + 1e-9), i = (a - f) * 12; i = Math.round(i * 4) / 4; if (i >= 12) { f += 1; i = 0; } return `${s}${f}'-${i % 1 ? i.toFixed(2).replace(/0$/, '') : i}"`; };
-const ftin16 = ft => (window.SharedDxf && SharedDxf.fmtFtIn16 && isFinite(ft)) ? SharedDxf.fmtFtIn16(ft * 12) : ftin(ft);   // SLD16 (2026-12-08, display only): the drawings' dimension text, feet-inches to the nearest 1/16 in (shared/dxf.js, as Steel Bridge DIM16)
+function ftin16(ft) {   // SLD16 (2026-12-08, display only): the drawings' dimension text, feet-inches to the nearest 1/16 in (as Steel Bridge DIM16), always ft'-in as ftin: 7'-3 5/8", 46'-0 13/16", 0'-9"; a value that rounds to zero reads 0'-0"
+  if (!isFinite(ft)) return '—'; const a = Math.round(Math.abs(ft) * 192) / 16, s = ft < 0 && a > 0 ? '-' : ''; let f = Math.floor(a / 12 + 1e-9), r = a - f * 12; if (r >= 12 - 1e-9) { f++; r = 0; }
+  const w = Math.floor(r + 1e-9); let n = Math.round((r - w) * 16), d = 16; while (n && n % 2 === 0) { n /= 2; d /= 2; }
+  return `${s}${f}'-${w}${n ? ` ${n}/${d}` : ''}"`;
+}
 
 const TYPES = [['mcb', 'Multi-column bent'], ['ham', 'Hammerhead'], ['wall', 'Wall pier'], ['pile', 'Pile bent'], ['abut', 'Abutment']];
 const TYPE_NAME = Object.fromEntries(TYPES);
