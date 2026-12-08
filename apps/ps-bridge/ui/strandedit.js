@@ -86,7 +86,7 @@
     const half = halfPolygon(g), poly = half.concat(half.slice().reverse().map(p => [-p[0], p[1]]));
     const bmax = Math.max(+g.bbf || 0, +g.btf || 0, +g.w || 0), pad = 16, sc = Math.min((W - 2 * pad) / bmax, 300 / g.h), H = g.h * sc + 2 * pad, cx = W / 2;
     const X = x => cx + x * sc, Y = y => pad + (g.h - y) * sc;
-    const ssLike = { rows: rows.map(r => ({ n: +r.n || 0, y: +r.y, nd: +r.nd || 0, dbnd: +r.dbnd || 0 })), nh: ss.nh, hp: ss.hp };
+    const ssLike = { rows: rows.map(r => Object.assign({ n: +r.n || 0, y: +r.y, nd: +r.nd || 0, dbnd: +r.dbnd || 0 }, r.pos ? { pos: r.pos } : {})), nh: ss.nh, hp: ss.hp };   // 4b: the row's placement
     const cg = ss.nh > 0 ? (end ? +ss.hp.yEnd : +ss.hp.yMid) : 0, pts = SG.xy({ g, ss: ssLike }, cg), rad = Math.max(3, (ss.st.db / 2) * sc);
     let h = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strand pattern at ${end ? 'the end' : 'midspan'}: click a strand to edit its row" style="max-width:100%;touch-action:manipulation">`;
     h += `<polygon points="${poly.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="#F2F5F8" stroke="#16212E" stroke-width="1.4"/>`;
@@ -110,7 +110,7 @@
     if (r) h += `<div class="alert" id="seRow" style="background:#F7FAFF;border-color:#2563EB"><b>Row ${S.sel + 1}: ${r.n} strands at y = ${fx(+r.y, 2)} in</b>${+r.nd > 0 && +r.dbnd > 0 ? ` · ${r.nd} debonded ${fx(+r.dbnd, 2)} ft` : ''}
       <div class="fRow" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" data-se="debond">${+r.nd > 0 ? '↻ Debond the next ' + pr + ' (cycles to none)' : '⌁ Debond a ' + pr}</button><button type="button" data-se="up">↑ Row +1 in</button><button type="button" data-se="down">↓ Row −1 in</button>
       <button type="button" data-se="remove">✕ Remove a ${pr}</button>${+r.nd > 0 || +r.dbnd > 0 ? '<button type="button" data-se="clear">Clear debonding on this row</button>' : ''}<button type="button" data-se="done">Done</button></div>
-      <p class="note">Debonding takes the outermost strands of the row first; a row with no debonded length gets 10 % of the span, rounded to 1 ft (edit it in the table). Hollow: debonded (at ℄ bearing).</p></div>`;
+      <p class="note">Debonding takes the strands inside the outermost ones first, in symmetric pairs (the outermost stay bonded, AASHTO LRFD 10th Ed. 5.9.4.3.3); a row with no debonded length gets 10 % of the span, rounded to 1 ft (edit it in the table). Hollow: debonded (at ℄ bearing).</p></div>`;
     h += `<p class="note">Click a strand to debond, move or remove strands of its row; "+ Add strands" shows the 2 in grid slots where one more strand still fits (the input check: inside the concrete, 2 in from its edges, 1.25 in from a void). Each edit changes the table above and is one step of Undo. The draped strands are edited in the table.</p>`;
     if (ctx.msg) h += `<div class="alert err" role="alert" id="seErr">${esc(ctx.msg)}</div>`;
     if (log.length) h += `<div id="seLog" style="margin-top:8px;border:1px solid #CBD5E1;border-radius:5px"><div style="display:flex;justify-content:space-between;align-items:center;background:#F0FBF3;padding:4px 8px"><b style="font-size:9pt;color:#15803D">Strand edits from the graphic (${log.length})</b><button type="button" data-se="clearlog">Clear log</button></div>

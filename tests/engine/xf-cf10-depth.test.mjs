@@ -30,7 +30,7 @@ test('projects saved before girder types and equal depths: the section as before
     const { I, Env, TR } = rec(P, gi), b = before(I.p, Env);
     assert.equal(TR.ch, b.ch); assert.equal(TR.w, b.w); assert.ok(!TR.grp, 'one section');
     if (TR.req != null) assert.ok(Math.abs(TR.req - b.req) < 1e-12, `req ${TR.req} = ${b.req}`);
-    const R = CF.compute(I.p, Env); assert.ok(!R.steps.some(s => s.id === 'cf.type'), 'equal depths: no SB-22 step'); assert.ok(!/SB-22/.test(CF.checks(R).find(c => c.id === 'CF10').note));
+    const R = CF.compute(I.p, Env); const ty = R.steps.find(s => s.id === 'cf.type'); assert.ok(ty && !/SB-22/.test(ty.note) && /^(cross-frame|diaphragm)$/.test(ty.value), 'equal depths: no SB-22 step (cf.type is SBLK\'s CF10 comparison, #1711)'); assert.ok(!/SB-22/.test(CF.checks(R).find(c => c.id === 'CF10').note));
   }
   const { TR } = rec(sh, 0); assert.equal(TR.deep, false); assert.equal(TR.w, 'W27x84'); assert.equal(TR.rec, 'rolled diaphragm W27x84', 'equal D = 30: 0.75 × 31.88 = 23.91 in → W27x84 (W24x76 is 23.90)');
   assert.ok(!('req' in rec(M.defaultProject(), 0).TR), 'saved before girder types: no SB-22 fields');
@@ -41,7 +41,7 @@ test('the hand check: Interior D = 60, Exterior 66 (req 50.91 in) and 54 (46.41 
     const { I, Env, TR } = rec(two(60, De), gi), b = before(I.p, Env);
     assert.ok(Math.abs(TR.req - req) < 5e-3, `${De}: ${TR.req}`); assert.equal(TR.deep, true); assert.match(TR.rec, /^K \(bottom\)-frame/);
     assert.equal(TR.ch, undefined); assert.equal(TR.w, undefined); assert.equal(b.ch, undefined); assert.equal(b.w, undefined, 'before: none either (0.75 × d ≥ 41.91 in > W36x135 35.6 in)');
-    const R = CF.compute(I.p, Env); assert.ok(!R.steps.some(s => s.id === 'cf.type'), 'no section recommended: no step');
+    const R = CF.compute(I.p, Env); const ty = R.steps.find(s => s.id === 'cf.type'); assert.ok(ty && !/SB-22/.test(ty.note) && ty.value === 'cross-frame', 'no section recommended: no SB-22 step (cf.type is SBLK\'s CF10 comparison, #1711)');
   }
 });
 
@@ -63,7 +63,9 @@ test('three types (Exterior 30, Mid 36, Core 42): W36x135 does not fit the Exter
   const P = c0(three(30, 36, 42));   // SB-25: c = 0, the fit of #1490
   for (const gi of P.girders.map((_, i) => i)) {
     const { TR } = rec(P, gi);
-    assert.ok(Math.abs(TR.req - 0.75 * 43.88) < 1e-9); assert.equal(TR.w, 'W36x135', 'the one section for every bay (the Diaphragm switch default)');
+    // SBGF (engineer decision 2026-12-03): the one (default) section fits every group, d ≤ the least D_0 − c = 30 in: the nearest W30x99 (was W36x135, 35.60 in > 30 in);
+    // the section with no fit limit stays TR.w0 (tests/engine/sb-dia-grp-fit.test.mjs)
+    assert.ok(Math.abs(TR.req - 0.75 * 43.88) < 1e-9); assert.equal(TR.w, 'W30x99', 'the one section for every bay (the Diaphragm switch default), fits every group'); assert.equal(TR.w0, 'W36x135');
     assert.equal(JSON.stringify(TR.grp.map(g => [g.bays.join(), g.top, +g.req.toFixed(2), g.w && g.w[0]])), JSON.stringify([['0,4', 30, 28.41, 'W30x99'], ['1,3', 36, 32.91, 'W36x135'], ['2', 42, 32.91, 'W36x135']]));
     assert.equal(TR.rec, 'by bay depth (one section does not fit every bay): G1–G2, G5–G6: rolled diaphragm W30x99; G2–G3, G4–G5: rolled diaphragm W36x135; G3–G4: rolled diaphragm W36x135');
   }

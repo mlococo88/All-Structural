@@ -13,7 +13,8 @@
    Brace points (L_b, C_b) and f_ℓ (added 2026-10-30, paths PR; engineer's decisions SB2-W1, SB2-W2): one source for every path,
    engine/framing.js design(): the brace points of the Framing &amp; bracing tab (the girder's bearings and cross-frames; a project without framing keeps
    the stiffener layout's cross-frames, a file of another bridge its own spacing), and f_ℓ as entered on this tab (saved in the project,
-   P.flexure.fl) or else from skew (C6.10.1: 1.25 × 10 / 7.5 ksi interior / exterior where a support is skewed more than 20°). The Rating tab
+   P.flexure.fl) or else from skew (C6.10.1: by the cross-frame layout, engine/framing.js flLayout; split between dead and live load per
+   location with the Strength I / Service II factors, engine/flexure.js location(); F2/F3 2026-11-19, before: 1.25 × 10 / 7.5 ksi for both). The Rating tab
    takes its flexure from build() here, and the Constructibility tab the same brace points and skew f_ℓ (its own entry, P.constr.flC).
    Before, the analysis path took the stiffener layout's cross-frames and f_ℓ = 0 unless entered (the file path: framing and skew f_ℓ).
    The demand source and the other choices live in memory for this page view; f_ℓ entered is saved with the project.
@@ -26,8 +27,9 @@
   /* f_ℓ entered for the girder design (ksi; saved in the project, P.flexure.fl; 0 or blank: none, the skew value is used) */
   const flEntered = P => { const v = +((P && P.flexure) || {}).fl; return isFinite(v) && v > 0 ? v : 0; };
   /* the sentence that states f_ℓ and where it comes from (equation, values, result: C6.10.1, engine/framing.js flSkew) */
-  const flText = D => D.flSrc === 'entered' ? `f<sub>ℓ</sub> = ${fmt(D.fl, 2)} ksi as entered on the Flexure tab`
-    : `f<sub>ℓ</sub> from skew (C6.10.1, in lieu of a refined analysis): largest support skew ${fmt(D.flS.skMax, 1)}° ${D.flS.skMax > 20 + 1e-9 ? `&gt; 20°: f<sub>ℓ</sub> = γf<sub>ℓ,skew</sub> = ${esc(D.flS.steps[0].sub)} = ${fmt(D.fl, 2)} ksi` : '≤ 20°: f<sub>ℓ</sub> = 0'} (worked on the <a href="#" data-gotab="cf">Cross-frames tab</a>)`;
+  const flText = D => D.flSrc === 'entered' ? `f<sub>ℓ</sub> = ${fmt(D.fl, 2)} ksi as entered on the Flexure tab (Strength I and Service II)`
+    : D.flS && D.flS.off ? `f<sub>ℓ</sub> = 0 (Strength I and Service II): ${esc(window.SBDFraming.flWhy(D.flS))} (<a href="#" data-sbset="framing.flSkOn">Settings</a>; the estimate is worked on the <a href="#" data-gotab="cf">Cross-frames tab</a>)`   // SKOFF (2026-12-01)
+    : `f<sub>ℓ</sub> from skew (C6.10.1, p. 6-160, in lieu of a refined analysis): ${esc(window.SBDFraming.flWhy(D.flS))}. The unfactored f<sub>ℓ,skew</sub> is split at each location between dead and live load in the proportion of their unfactored stresses, each part with its load factor: Strength I f<sub>ℓ</sub> and Service II f<sub>ℓ,SII</sub> (GS12), steps fx.flp at each location (worked on the <a href="#" data-gotab="cf">Cross-frames tab</a>)`;
   const fmt = (x, d) => window.SharedUnits.fmt(x, d);
   /* the demand source: the one chosen (S.src), else the default: this project's analysis when the project is complete, else the example */
   const rdOf = ctx => (window.SBDAnalysis && window.SBDAnalysis.ready ? window.SBDAnalysis.ready(ctx.P, ctx.P.girders[ctx.g] ? ctx.g : 0) : { ok: false, why: ['The analysis module is not loaded.'] });
@@ -46,6 +48,7 @@
   const TP = {
     own: { key: 'own', title: 'Owner load rules (η, m, haunch)', ref: '', ids: /^(own\.|fx\.own\.)/, res: /^own\.eta$/ },
     n: { key: 'n', title: 'Modular ratio and deck modulus', ref: A + '6.10.1.1.1b', ids: /^n\./, res: /^n\.n$/ },
+    roll: { key: 'roll', title: 'Rolled shape: tabulated values and the three plates used', ref: '', ids: /^rolled\./, res: /^rolled\.rI$/, info: /./ },   // ROLL (2026-11-23): engine/rolled.js steps (a rolled segment only)
     steel: { key: 'steel', title: 'Steel section properties', ref: A + '6.10.1.1.1a', ids: /^sec\.s\./, res: /^sec\.s\.I$/ },
     c3: { key: 'c3', title: 'Composite section, long-term (3n)', ref: A + '6.10.1.1.1b', ids: /^sec\.c\d+\./, res: /^sec\.c\d+\.I$/ },
     cn: { key: 'cn', title: 'Composite section, short-term (n)', ref: A + '6.10.1.1.1b', ids: /^sec\.cn\./, res: /^sec\.cn\.I$/ },
@@ -57,9 +60,9 @@
     web: { key: 'web', title: 'Web bend-buckling resistance', ref: A + '6.10.1.9.1', ids: /^fx\.(DcS|Fcrw)$/, res: /^fx\.Fcrw$/ },
     svc: { key: 'svc', title: 'Service II: permanent deformations', ref: A + '6.10.4.2.2', ids: /^fx\.(svt\.ok|svb\.ok|web\.)/ },
     fat: { key: 'fat', title: 'Fatigue I stress range', ref: A + '6.6.1.2, 6.10.5.1', ids: /^fx\.fat[TB]$/, res: /^fx\.fatT$/ },
-    lat: { key: 'lat', title: 'Flange lateral bending', ref: A + '6.10.1.6', ids: /^(flsk\.|fx\.flim\.)/ },
+    lat: { key: 'lat', title: 'Flange lateral bending', ref: A + '6.10.1.6', ids: /^(flsk\.|fx\.(flim|flp)\.)/ },
     yld: { key: 'yld', title: 'Yield moment and compactness', ref: A + '6.10.7.1.1', ids: /^fx\.(MyT|MyB|Rh|Dp|cmp|My|Sxt)$/, res: /^fx\.My$/, info: /^fx\.cmp$/ },
-    mn: { key: 'mn', title: 'Compact positive flexure: nominal resistance and ductility', ref: A + '6.10.7.1.2, 6.10.7.3', ids: /^fx\.(Mn\d*|cap\d*|mn\.ok|duct\.ok)$/ },
+    mn: { key: 'mn', title: 'Compact positive flexure: nominal resistance and ductility', ref: A + '6.10.7.1.2, 6.10.7.3', ids: /^fx\.(Mn\d*|cap\d*|mn\.ok|DtD|duct\.ok)$/ },
     rev: { key: 'rev', title: 'Opposite extreme (moment reversal)', ref: '', ids: /^fx\.rev$/, info: /./ },
     rb: { key: 'rb', title: 'Web load-shedding factor', ref: A + '6.10.1.10.2', ids: /^fx\.(Dc|Rb)$/, res: /^fx\.Rb$/ },
     flb: { key: 'flb', title: 'Flange local buckling', ref: A + '6.10.8.2.2', ids: /^fx\.(Fyr|FLB)$/, res: /^fx\.FLB$/ },
@@ -69,7 +72,7 @@
     a6: { key: 'a6', title: 'Appendix A6 (web compact or noncompact)', ref: A + '6.10.6.2.3, App. A6', ids: /^fx\.a\d/, info: /^fx\.a\d+\.(ok|crw)$/ },
     prop: { key: 'prop', title: 'Cross-section proportions and minimum deck reinforcement (GS1–GS4)', ref: A + '6.10.2, 6.10.1.7', ids: /^fx\.gs(1|2|3|4|22)(\.|$)/ }   // engine/proportions.js (B3)
   };
-  const TOPICS = { sec: ['own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh'].map(k => TP[k]), x: ['own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh', 'prop', 'dem', 'web', 'svc', 'fat', 'lat', 'yld', 'mn', 'rev', 'rb', 'flb', 'ltb', 'fnc', 'chk', 'a6'].map(k => TP[k]) };
+  const TOPICS = { sec: ['own', 'n', 'roll', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh'].map(k => TP[k]), x: ['own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh', 'prop', 'dem', 'web', 'svc', 'fat', 'lat', 'yld', 'mn', 'rev', 'rb', 'flb', 'ltb', 'fnc', 'chk', 'a6'].map(k => TP[k]) };
   /* propHtml(rows): the proportion limits over the girder (engine/proportions.js summary): the largest ratio of each of GS1–GS4 with its
      location (a link selects it), and the warnings (GS4 top-layer share, GS22) */
   function propHtml(rows) {
@@ -135,7 +138,7 @@
       const own = (pl.ownerRules || {}).owner;
       // the owner load rules the file states (ownerRules: eta max/min, llMultiplier m; GirderDetail's own checks apply them; sb-ped-owner PR)
       const ro = pl.ownerRules || {}, re = ro.eta || {}, lfF = { eta: +re.max > 0 ? +re.max : 1, etaN: +re.min > 0 ? +re.min : 1, m: ro.llMultiplier && +ro.llMultiplier.m > 0 ? +ro.llMultiplier.m : 1, o: ro.owner || '' };
-      const F = FX.fromPayload(pl, { fl, lf: lfF, G: { fat: fatI(P) }, ...(own ? { owner: own } : {}), ...(frB ? { braces: frB.braces, lenOf: frB.lenOf } : {}) });
+      const F = FX.fromPayload(pl, { fl, locFl: D.locFl, lf: lfF, G: { fat: fatI(P) }, ...(own ? { owner: own } : {}), ...(frB ? { braces: frB.braces, lenOf: frB.lenOf } : {}) });
       F.prj.a6.method = meth;
       return { prj: F.prj, locs: F.locs, supports: F.supports, fl, flS: D.flS, frB, D, what: `${esc(plName)}: ${F.locs.length} stations (every station GirderDetail checks); plates, deck and skews from the file; L<sub>b</sub>, C<sub>b</sub> ${frB ? `from this project's framing, girder G${frB.line + 1} (its own bearings and cross-frames; Cross-frames tab)` : `from its cross-frame spacing ${fmt(F.Lb, 2)} ft (the file is not of this project's bridge, or the project has no framing)`}; ${flText(D)}.` };
     }
@@ -152,7 +155,7 @@
       // multiplier m is kept off it; fromPayload does not add M_PL again (SB2-R1). The owner load rules η, m: factorsOwner (OWN6/OWN7)
       const plR = A.pl, sup = (plR.member || {}).supports || [], own = (P.ownerRules || {}).owner || 'AASHTO', lf = OW.loadFactors(own, (P.ownerRules || {}).eta, (P.xs || {}).nb);
       // brace points and f_ℓ: engine/framing.js design() (SB2-W1, SB2-W2): the Framing &amp; bracing tab, f_ℓ entered or from skew
-      const D = window.SBDFraming.design(P, gi, { fl: flIn }), fopt = { owner: own, rebar: d.rebar, fl: D.fl, lf, G: { fat: fatI(P) } };
+      const D = window.SBDFraming.design(P, gi, { fl: flIn }), fopt = { owner: own, rebar: window.SBDModel.deckRebar(P), fl: D.fl, locFl: D.locFl, lf, G: { fat: fatI(P) } };
       let bTxt;
       if (D.br) { fopt.braces = D.braces; fopt.lenOf = D.lenOf; bTxt = `the Framing &amp; bracing tab: G${D.br.line + 1}'s bearings and cross-frames (${D.braces.length} brace points; Cross-frames tab)`; }
       else { const fr = ((P.stiffeners || {}).layout || {}).frames || {};   // no framing (Framing &amp; bracing tab) or its layout has errors: the stiffener layout's cross-frames, as before
@@ -162,9 +165,10 @@
       const F = FX.fromPayload(plR, fopt);
       if (C) F.locs = cust(F.locs, C, plR);
       F.prj.mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
-      F.prj.deck = { composite: d.composite !== false, ts: d.ts, tdeck: d.tdeck, haunch: OW.haunchInProps(d.haunch, lf), rebar: d.rebar };
+      F.prj.deck = { composite: d.composite !== false, ts: d.ts, tdeck: d.tdeck, haunch: OW.haunchInProps(d.haunch, lf), rebar: window.SBDModel.deckRebar(P) };   // SBLB: the longitudinal bars (A_r on each location's b_eff)
       F.prj.n = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule).n;
       F.prj.rebarInPositive = !!d.rebarInPositiveMp;
+      F.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];   // ROLLTW (2026-12-03): GS1 t_w ≥ 0.25 in of a rolled shape (6.7.3)
       F.prj.a6.method = meth;
       const AR = A.R;
       if (C) return { prj: F.prj, locs: F.locs, supports: F.supports, fl: D.fl, flS: D.flS, frB: D.br, D, custom: C,
@@ -176,12 +180,13 @@
     const OW = window.SBDOwners, own = P.ownerRules || {}, lf = OW ? OW.loadFactors(own.owner, own.eta, P.xs && P.xs.nb) : null, hP = OW ? OW.haunchInProps(d.haunch, lf) : d.haunch;
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
     const nc = d.composite === false;   // noncomposite: 6.10.8 / App. A6 in both regions, steel section alone (engine/flexure.js)
-    const prj = { deck: { composite: !nc, ts: d.ts, tdeck: d.tdeck, haunch: hP, rebar: d.rebar }, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc },
-      n: nr.n, rebarInPositive: !!d.rebarInPositiveMp, G: lf ? FX.factorsOwner(lf, { fat: fatI(P) }) : FX.factors({ fat: fatI(P) }), a6: { method: S.method, skews: [S.skew], curved: false } };
-    const segAt = x => g.segments.find(s => x >= s.x0 && x < s.x1) || g.segments[g.segments.length - 1];
+    const prj = { deck: { composite: !nc, ts: d.ts, tdeck: d.tdeck, haunch: hP, rebar: window.SBDModel.deckRebar(P) }, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc },
+      n: nr.n, rebarInPositive: !!d.rebarInPositiveMp, G: lf ? FX.factorsOwner(lf, { fat: fatI(P) }) : FX.factors({ fat: fatI(P) }), a6: { method: S.method, skews: [S.skew], curved: false }, rolled: window.SBDRolled ? window.SBDRolled.webs(g) : [] };   // ROLLTW (2026-12-03)
+    const GS = window.SBDModel.wsSegments(P, g.segments), segAt = x => GS.find(s => x >= s.x0 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates
     const DX = window.SBDFraming.design(P, ctx.g, { fl: flIn });   // f_ℓ entered, else from the project's skews (SB2-W1); L_b, C_b as entered here
     const cont = P.spans.continuity === 'continuous' && P.spans.lengths.length > 1;
-    const locs = EX.filter(e => cont || e.region === 'pos').map(e => { const s = segAt(e.x); return { name: e.name, x: e.x, region: e.region, cont, plates: { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, beff: g.beff, Lb: S.Lb, Cb: S.Cb, fl: DX.fl, flT: nc ? S.flT : 0, M: e.M }; });
+    const bOf = (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff);   // BEFF (2026-11-25): this line's b_eff (calculated, or the type's override)
+    const locs = EX.filter(e => cont || e.region === 'pos').map(e => { const s = segAt(e.x); return { name: e.name, x: e.x, region: e.region, cont, plates: { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, beff: bOf, Lb: S.Lb, Cb: S.Cb, fl: DX.fl, ...DX.locFl(e.x), flT: nc ? S.flT : 0, M: e.M }; });
     return { prj, locs, supports: null, fl: DX.fl, flS: DX.flS, frB: null, D: DX, what: `Example demands: GirderDetail's built-in Girder section moments, on ${esc(g.label || g.id)} (its plates at x = 44 and 109.99 ft). L<sub>b</sub> = ${fmt(S.Lb, 2)} ft, C<sub>b</sub> = ${fmt(S.Cb, 2)} as entered; ${flText(DX)}.`
       + (lf && lf.h0 && !nc ? ` Haunch taken as 0 in the section properties (${esc(lf.cite.h)}; owner rule OWN8), as on the Section properties tab.` : '')
       + (nc ? ' <b>Noncomposite girder:</b> every load on the steel section alone, no deck rebar; 6.10.8 or App. A6 (6.10.6.2.3) in both regions, top flange in compression in positive flexure; Service II Eq. 6.10.4.2.2-3.' : '') };
@@ -203,7 +208,8 @@
     return { ...window.SBDFlexure.girder(I.locs, I.prj, { supports: I.supports }), prj: I.prj, what: I.what, fl: I.fl, flS: I.flS, frB: I.frB, D: I.D, custom: I.custom || null };
   }
 
-  const stepLi = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`;
+  /* SBNG (2026-11-24): a step that a failing check row of this location links to (c.step) red with "NG" (ui/sub.js mark); display only */
+  const stepLi = (s, ST) => { const k = window.SBDSub.mark(s, ST); return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>` };
   function render(host, ctx) {
     css();
     const stale = (!S.R && !S.err) || S.key !== key(ctx), src = srcOf(ctx), rd = rdOf(ctx);   // SPERR2: a run that ended in an error is current (its message shows), not out of date
@@ -217,18 +223,20 @@
         : src === 'analysis' || src === 'custom' ? '' : `<div class="fRow"><label for="fx_Lb">L<sub>b</sub>, ${nc ? 'both flanges' : 'bottom flange'}</label><input type="number" step="any" id="fx_Lb" value="${S.Lb}"><span class="unit">ft</span></div>
            <div class="fRow"><label for="fx_Cb">C<sub>b</sub></label><input type="number" step="any" id="fx_Cb" value="${S.Cb}"><span class="unit"></span></div>
            <div class="fRow"><label for="fx_skew">Largest support skew</label><input type="number" step="any" id="fx_skew" value="${S.skew}"><span class="unit">° (6.10.6.2.3)</span></div>`}
-      <div class="fRow"><label for="fx_fl">f<sub>ℓ</sub>, discretely braced flange (first order; blank or 0: from skew, C6.10.1; also used by the Rating tab; saved)</label><input type="number" step="any" min="0" id="fx_fl" value="${flEntered(ctx.P) || ''}" placeholder="${fmt(window.SBDFraming.design(ctx.P, ctx.g).fl, 2)} (skew)"><span class="unit">ksi</span></div>
+      ${(() => { const skOn = window.SBDFraming.skOn((ctx.P || {}).framing);   // SKOFF (2026-12-01): the note of the input says what blank or 0 means with the setting on and off
+        return `<div class="fRow"><label for="fx_fl">f<sub>ℓ</sub>, discretely braced flange (first order; blank or 0: ${skOn ? 'from skew, C6.10.1' : 'none, the C6.10.1 skew estimate is off in <a href="#" data-sbset="framing.flSkOn">Settings</a>'}; also used by the Rating tab; saved)</label><input type="number" step="any" min="0" id="fx_fl" value="${flEntered(ctx.P) || ''}" placeholder="${skOn ? `${fmt(window.SBDFraming.design(ctx.P, ctx.g).fl, 2)} (skew)` : '0 (off)'}"><span class="unit">ksi</span></div>`; })()}
       ${nc ? `<div class="fRow"><label for="fx_flT">f<sub>ℓ</sub>, top flange (first order)</label><input type="number" step="any" id="fx_flT" value="${S.flT}"><span class="unit">ksi (noncomposite)</span></div>` : ''}
       <div class="fRow"><label for="fx_m">${nc ? 'Flexure (noncomposite)' : 'Negative flexure'}</label><select id="fx_m">${opt('auto', 'Appendix A6 where permitted, else 6.10.8', S.method)}${opt('6108', '6.10.8 only', S.method)}</select></div>
-      <p class="note">Load factors AASHTO LRFD 10th Ed. Tables 3.4.1-1, -2: Strength I γ<sub>DC</sub> 1.25/0.90, γ<sub>DW</sub> 1.50/0.65 by the sign of each moment, LL+IM 1.75; Service II 1.30; Fatigue I ${fmt(fatI(ctx.P), 2)} (<a href="#" data-goto="fs">Fatigue &amp; studs inputs</a>; a factored Custom table: as entered). φ<sub>f</sub> = 1.0. Owner load rules (<a href="#" data-gotab="loads">Loads &amp; LLDF</a>; a file: its ownerRules): η on the Strength I factors (1/η on the minimum ones), m on HL-93 LL+IM at Strength I and Service II, not on the pedestrian load; worked in each location's steps. The demand source and f<sub>ℓ</sub> are saved with the project (a hand-off file is not), the other choices here are not.</p>
+      <p class="note">Load factors AASHTO LRFD 10th Ed. Tables 3.4.1-1, -2: Strength I γ<sub>DC</sub> 1.25/0.90, γ<sub>DW</sub> 1.50/0.65 by the sign of each moment, LL+IM 1.75; Service II 1.30; Fatigue I ${fmt(fatI(ctx.P), 2)} (<a href="#" data-goto="fs" data-sbset="fatigue.gam.fI">Settings › Analysis and limit states</a>; a factored Custom table: as entered). φ<sub>f</sub> = 1.0. Owner load rules (<a href="#" data-gotab="loads">Loads &amp; LLDF</a>; a file: its ownerRules): η on the Strength I factors (1/η on the minimum ones), m on HL-93 LL+IM at Strength I and Service II, not on the pedestrian load; worked in each location's steps. The demand source and f<sub>ℓ</sub> are saved with the project (a hand-off file is not), the other choices here are not.</p>
       <p class="note">Constructibility (deck placement, 6.10.3: GS14–GS16, overhang brackets OH1–OH5) is checked with the construction-stage loads on the <a href="#" data-gotab="cn">Constructibility tab</a>.</p></div></section>`;
+    if (window.SBDFramingUI && window.SBDFramingUI.skewOffHtml) h += window.SBDFramingUI.skewOffHtml(ctx.P, { id: 'fx-skoff', fl: flEntered(ctx.P), what: 'Flexure' });   // SKOFF (2026-12-01): '' with the setting on
     if (src === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(ctx.P, 'flex', ctx.g);   // the entered rows (ui/demands.js)
     h += `<div class="alert stale"${stale ? '' : ' hidden'}><span>Flexure results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="fx_calc">Calculate</button></div>`;
     if (S.err && !stale) h += `<div class="alert err">${esc(S.err)}</div>`;
     else if (S.R && !stale) {
       const R = S.R, rows = R.rows, gv = R.gov;
       h += '<div id="gfx_fx"></div>';   // graphics (ui/gfxa.js)
-      h += `<section class="sec"><div class="secHead">Flexure results by location</div><div class="secBody"><p class="note">${R.what}</p>
+      h += `<section class="sec"><div class="secHead">Flexure results by location</div><div class="secBody"><p class="note">${R.what}</p>${window.SBDSub && window.SBDSub.beffNote ? window.SBDSub.beffNote(ctx.P, ctx.g || 0) : ''}
         ${gv ? `<p>Governing: <b>${esc(gv.name)}</b>${gv.x != null && !/x = /.test(gv.name) ? ` (x = ${fmt(gv.x, 2)} ft)` : ''}, ${esc(gv.gov.id)} ${tt(gv.gov.title)}: ratio <b>${rtx(gv.gov)}</b>.</p>` : ''}
         ${propHtml(rows)}
         ${R.oos ? '<div class="alert">A positive-flexure location has its plastic neutral axis below the web (outside Table D6.1-1): GS5 and GS6 are not reported for that span.</div>' : ''}
@@ -239,14 +247,14 @@
       const r = rows[S.sel] || rows[0];
       if (r) {
         h += `<section class="sec"><div class="secHead">${esc(r.name)}${r.x != null && !/x = /.test(r.name) ? `, x = ${fmt(r.x, 2)} ft` : ''}: checks</div><div class="secBody"><div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Check</th><th>Demand</th><th>Capacity</th><th>Ratio</th><th class="lft">AASHTO LRFD 10th Ed.</th><th></th></tr></thead><tbody>
-          ${r.checks.map(c => isFinite(c.ratio) || c.ng ? `<tr${r.gov === c ? ' class="fx-gov"' : ''}><td class="lft">${esc(c.id)} ${tt(c.title)}${c.inUse ? '' : ' <span class="fx-na">(not the method in use)</span>'}</td><td>${fmt(c.demand, 2)} ${esc(c.unit)}</td><td>${fmt(c.capacity, 2)} ${esc(c.unit)}</td><td class="${c.inUse || c.ng ? cls(c.ratio) : ''}">${rtx(c)}</td><td class="lft">${esc(c.ref.replace('AASHTO LRFD 10th Ed. ', ''))}</td><td><a class="wk" href="#st-${esc(c.step)}">§</a></td></tr>`
+          ${r.checks.map(c => isFinite(c.ratio) || c.ng ? `<tr${r.gov === c ? ' class="fx-gov"' : ''}><td class="lft">${esc(c.id)} ${tt(c.title)}${c.inUse ? '' : ' <span class="fx-na">(not the method in use)</span>'}${c.note ? `<div class="fx-na">${esc(c.note)}</div>` : ''}</td><td>${fmt(c.demand, 2)} ${esc(c.unit)}</td><td>${fmt(c.capacity, 2)} ${esc(c.unit)}</td><td class="${c.inUse || c.ng ? cls(c.ratio) : ''}">${rtx(c)}</td><td class="lft">${esc(c.ref.replace('AASHTO LRFD 10th Ed. ', ''))}</td><td><a class="wk" href="#st-${esc(c.step)}">§</a></td></tr>`
             : `<tr><td class="lft">${esc(c.id)} ${tt(c.title)}</td><td colspan="3" class="lft fx-na">${window.SBDSub.html(c.na || '')}</td><td class="lft">${esc(c.ref.replace('AASHTO LRFD 10th Ed. ', ''))}</td><td>${c.step ? `<a class="wk" href="#st-${esc(c.step)}">§</a>` : ''}</td></tr>`).join('')}
           </tbody></table></div>
           <div class="kv"><div><span>M<sub>u</sub> / M<sub>s</sub></span><span>${fmt(r.Mu, 1)} / ${fmt(r.Ms, 1)} kip-ft <a class="wk" href="#st-fx.Mu">§</a></span></div>
           ${r.p7 ? `<div><span>Section</span><span>${r.below ? 'PNA below the web' : r.compact ? 'compact' : 'noncompact'} <a class="wk" href="#st-fx.cmp">§</a></span></div>` : `<div><span>F<sub>nc</sub> (FLB / LTB)</span><span>${fmt(r.lt.FLB, 2)} / ${fmt(r.lt.LTB, 2)} ksi <a class="wk" href="#st-fx.Fnc">§</a></span></div><div><span>App. A6</span><span>${r.A6.ok ? (r.useA6 ? 'permitted, used' : 'permitted, not selected') : 'not permitted'} <a class="wk" href="#st-fx.a6.ok">§</a></span></div>`}
           <div><span>D<sub>c</sub> (Service II)</span><span>${fmt(r.DcS, 3)} in <a class="wk" href="#st-fx.DcS">§</a></span></div><div><span>Fatigue I Δf top / bottom</span><span>${fmt(r.dfT, 2)} / ${fmt(r.dfB, 2)} ksi <a class="wk" href="#st-fx.fatT">§</a></span></div></div></div></section>`;
         h += `<section class="sec"><div class="secHead">Worked steps, ${esc(r.name)}</div><div class="secBody"><p class="note">Flexure steps first, then the section properties of this location (also on the Section properties tab). AASHTO LRFD 10th Ed. (2024); y up from the bottom of the steel; tension +.</p>
-          ${window.SharedSteps.groupsHTML(groups('x', stepsOf(R, r)), { open: OPEN, item: stepLi })}</div></section>`;
+          ${window.SharedSteps.groupsHTML(groups('x', stepsOf(R, r)), { open: OPEN, item: (ST => q => stepLi(q, ST))(window.SBDSub.stepSt(window.SBDSub.rows(r.checks))) })}</div></section>`;
       }
     }
     host.innerHTML = h;

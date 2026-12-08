@@ -38,17 +38,26 @@
     { id: 'srv', name: 'Service stresses', tab: 'str', checks: [['Srv comp (perm)', 'st.s1'], ['Srv comp (full)', 'st.s2'], ['Srv tens (top)', 'st.s2t'], ['Srv III tens', 'st.s3'], ['Deck comp', 'st.dk'],
       ['Srv III top tens (pier, 5.12.3.3.5)', 'st.pier.s3TopN'], ['Top tens. steel (pier, 5.12.3.3.5)', 'st.pier.AsTop'], ['Srv comp (bot, −M, 5.12.3.3.5)', 'st.pier.fBot']] },
     { id: 'fat', name: 'Fatigue I', tab: 'str', checks: [['Fatigue I (strand)', 'st.fat.dfs'], ['Fatigue I (concrete, 5.5.3.1)', 'st.fat.cTop']] },
-    { id: 'flex', name: 'Flexure', tab: 'flex', checks: [['Flexure', 'fx.gov'], ['Min reinf', 'fx.min.r'], ['Neg flexure (pier)', 'fx.pier.r'], ['Pos. moment connection (5.12.3.3.8)', 'fx.conn.r']] },
-    { id: 'shear', name: 'Shear', tab: 'shear', checks: [['Shear', 'sh.gov'], ['Long. reinf (5.7.3.5)', 'sh.Tr'], ['Interface shear (5.7.4)', 'sh.ifr']] },
+    { id: 'flex', name: 'Flexure', tab: 'flex', checks: [['Flexure', 'fx.gov'], ['Min reinf', 'fx.min.r'], ['Neg flexure (pier)', 'fx.pier.r'], ['Pos. moment connection (5.12.3.3.8)', 'fx.conn.r'], ['Deck crack control (pier, 5.6.7)', 'fx.pcr.r'], ['Deck bar stress (pier, 5.6.7)', 'fx.pcr.fssr']] },   // PCR (2026-12-03)
+    { id: 'shear', name: 'Shear', tab: 'shear', checks: [['Shear', 'sh.gov'], ['Stirrup spacing (5.7.2.5, 5.7.2.6)', 'sh.spr'], ['Long. reinf (5.7.3.5)', 'sh.Tr'], ['Interface shear (5.7.4)', 'sh.ifr']] },   // SH-SP (2026-11-25): the spacing check
     { id: 'end', name: 'End zone & hold-down', tab: 'end', checks: [['Splitting steel (5.9.4.4)', 'ez.dc'], ['Confinement steel (5.9.4.4.2)', 'ez.conf.gov'], ['Release tens. steel (5.9.2.3.1b)', 'ez.rel.dc'],
       ['Hold-down force (MassDOT 3.7.2.2)', 'ez.hd.r'], ['Hold-down force (CTDOT 5.9.1.6)', 'ez.hd.r'], ['Hold-down force (PS-10)', 'ez.hd.r'], ['Debonded strands (CTDOT 5.9.4.3.3)', 'ez.db.r']] },
+    // AP-B (2026-11-23): the line-girder analysis' applicability (engine/applicability.js): the check exists only when a computed
+    // distribution factor is outside its range of applicability (a FAIL, as the Steel Bridge app's SA4); else no chip
+    { id: 'ap', name: 'LLDF applicability', tab: 'lds', checks: [['LLDF range of applicability (4.6.2.2)', 'ld.ap.r']] },
+    // UT-N (2026-11-23): a girder with a future utility allowance (engine/ut.js) is also computed with the allowance absent; a check whose
+    // ratio is larger then is in R.checks as "UF absent: <check>" (its own value, limit, PASS / FAIL). This group lists them (filled below
+    // from the names of every other group); no such check: no chip
+    { id: 'uf', name: 'Future utility allowance absent', tab: 'lds', checks: [] },
     { id: 'camb', name: 'Camber & deflection', tab: 'camb', checks: [['LL deflection', 'cb.ll.r']] },
-    { id: 'hand', name: 'Handling', tab: 'hand', off: 'loads', checks: [['Lifting stress', 'hn.lift.r'], ['Lifting FS (crack, screening)', 'hn.FSl.r'], ['Hauling FS (crack, screening)', 'hn.FSh.r']] },
+    { id: 'hand', name: 'Handling', tab: 'hand', off: 'loads', checks: [['Lifting stress', 'hn.lift.r'], ['Lifting FS (crack, screening)', 'hn.FSl.r'], ['Hauling FS (crack, screening)', 'hn.FSh.r'], ['Lifting compression (handling)', 'hn.cmp.lift'], ['Hauling compression (handling)', 'hn.cmp.haul'], ['Hauling tension (handling)', 'hn.haul.r']] },
     { id: 'deck', name: 'Deck', tab: 'deck', off: 'dd', checks: [['Deck +M', 'dk.pos.r'], ['Deck −M', 'dk.neg.r'], ['Deck overhang', 'dk.oh.r']] },
     // the owner's limits (engine PBD-E checks): on the Owner rules input tab (input: the tab; each check's st = its row of the rules table):
     // the material limits and (2026-11-13) the RIDOT girder age at continuity
     { id: 'mat', name: 'Owner limits', tab: 'own', input: true, checks: [['Girder f′c (RIDOT 5.2.1)', 'own-rule-fc.min'], ['Girder f′c (CTDOT 5.9.1.2)', 'own-rule-fc.range'],
       ['Release strength f′ci (MassDOT 3.7.2.1)', 'own-rule-fci.max'], ['Release strength f′ci (CTDOT 5.9.1.2)', 'own-rule-fci.range'], ['Girder age at continuity (RIDOT 5.6.3.3)', 'own-rule-cont.age']] }];
+  { const U = GROUPS.find(g => g.id === 'uf'), pre = window.PSBUT ? window.PSBUT.PRE : 'UF absent: ';
+    GROUPS.forEach(gp => { if (gp !== U) gp.checks.forEach(([n]) => U.checks.push([pre + n, 'ld.ut.abs'])); }); }
   /* the Rating chip: the HL-93 inventory rating factors (not checks), the lowest governs. E1 (2026-11-15): the lowest of each group over every
      station of the girder (engine/rating-along.js; before, the engine's governing stations only: R.rating, R.shrRating, R.svcRating, kept as
      ENG for the Report's §1 column and as the fallback without that file). Each entry [name, R -> RF (undefined: none), step id, R -> the
@@ -66,6 +75,8 @@
   /* PR 3a-2: the girder type and line of an entry (several cells only) */
   const on = z => z && z.cell && D.many ? ` — ${z.cell.label} on G${z.cell.g}` : '';
   const fx = (v, d) => typeof v === 'number' && isFinite(v) ? v.toFixed(d) : v === Infinity ? '∞' : '—';
+  // SH-SP (2026-11-25): a failing check that says why (the stirrup spacing check: "NG — stirrup spacing 18 in > 9.47 in at x = …")
+  const why = c => (!c.pass && c.why ? ` (${esc(c.why)})` : '');
   /* the checks of a group in R (those the engine made for this design) and the governing one (largest ratio). PR 3a-2: with the results of
      every girder type × line (A = PSBBridge.results), one entry per type and check, its worst line (SB-5: one count per type per check),
      each naming its type and line (cell) */
@@ -111,13 +122,13 @@
       if (gp.pr) return `<div class="sdChip sd-notrun"><span></span><a href="#" class="sdMain" data-sdtab="${gp.tab}" title="Not built yet: comes in PR ${gp.pr} (docs/ps-bridge-plan.md §5)"><span class="sdName">${esc(gp.name)}</span><span class="sdVal">not run</span><span class="sdSt">PR ${gp.pr}</span></a></div>`;
       if (q.st === 'na') return gp.off ? `<div class="sdChip sd-notrun" data-sdgrp="${gp.id}"><span></span><a href="#" class="sdMain" data-sdin="${gp.off}" title="Off for this design: turn it on on its input tab"><span class="sdName">${esc(gp.name)}</span><span class="sdVal">off</span><span class="sdSt">input</span></a></div>` : '';
       const op = D.open.has(gp.id), g = q.gov;
-      const rows = q.all.map(z => `<li><a href="#" ${go(gp, z.st, z.cell)} class="sd-${stC(z.c)}">${esc(z.c.n + on(z))}: ${fx(z.c.r, 3)}</a></li>`).join('');
+      const rows = q.all.map(z => `<li><a href="#" ${go(gp, z.st, z.cell)} class="sd-${stC(z.c)}">${esc(z.c.n + on(z))}: ${fx(z.c.r, 3)}${why(z.c)}</a></li>`).join('');
       return `<div class="sdChip sd-${q.st}${q.st === 'pass' && fin(g.c.r) && g.c.r >= 0.9 ? ' sd-hi' : ''}" data-sdgrp="${gp.id}"><button type="button" class="sdX" data-sdx="${gp.id}" aria-expanded="${op}" title="${op ? 'Hide' : 'Show'} each check">${op ? '▾' : '▸'}</button><a href="#" class="sdMain" ${go(gp, g.st, g.cell)} title="${esc(`${g.c.n}${on(g)}: ${fx(g.c.v, 3)} vs ${fx(g.c.lim, 3)} ${g.c.u}${gp.input ? ' (Owner rules tab)' : ` at x = ${fx(g.c.loc, 2)} ft`}`)}">
         <span class="sdName">${esc(gp.name)}</span><span class="sdVal">${fx(g.c.r, 3)}</span><span class="sdSt">${LBL[q.st]}</span></a>${op ? `<ul class="sdList">${rows}</ul>` : ''}</div>`;
     }).join('') + rtChip(R, A);
     const verd = nF ? 'fail' : nR ? 'review' : 'pass';
     o.el.innerHTML = head(cnt)
-      + `<div class="sdVerd"><b class="sd-${verd}">${LBL[verd]}</b>${top ? ` · max ratio ${fx(top.c.r, 3)}` : ''}</div>${top ? `<div class="sdGov">Governing: <a href="#" ${go(top.gp, top.st, top.cell)}>${esc(top.c.n + on(top))}: ${fx(top.c.r, 3)}</a></div>` : ''}
+      + `<div class="sdVerd"><b class="sd-${verd}">${LBL[verd]}</b>${top ? ` · max ratio ${fx(top.c.r, 3)}` : ''}</div>${top ? `<div class="sdGov">Governing: <a href="#" ${go(top.gp, top.st, top.cell)}>${esc(top.c.n + on(top))}: ${fx(top.c.r, 3)}${why(top.c)}</a></div>` : ''}
         <div class="sdRun">${A ? `${A.types.length} girder type${A.types.length === 1 ? '' : 's'} on ${A.n} line${A.n === 1 ? '' : 's'} (every span); each counted once per check, its worst line.` : runTxt(o)}</div>`
       + `<div id="sbDash">${chips}</div><p class="sdNote">Each chip: the governing ratio of its checks${A && A.n > 1 ? ' over every girder type and line (the type and line named)' : ''} (demand / capacity, OK ≤ 1.0; amber 0.90 to 1.00), the engine's value. Click: its tab with that type and line, and the worked step of the value. Summary tab: every type and line.</p>`;
   }
@@ -127,7 +138,7 @@
     const r = o.run ? o.run() : null;
     if (r && r.busy) return `Running every girder type × line (${r.i} / ${r.n})… Until then the chips are those of the girder type and line shown. <button type="button" data-sumrun="stop">Stop</button>`;
     if (r && r.stopped) return `Stopped (${r.i} of ${r.n} girder type × line results): the chips are those of the girder type and line shown only. <button type="button" data-sumrun="run">Run all</button>`;
-    return 'In development: the checks of the design girder only.';
+    return 'The checks of the girder type and line shown.';   // switch-over (2026-11-28): was 'In development: the checks of the design girder only.'
   }
   /* the Rating chip (not a check): the lowest of the HL-93 inventory rating factors; 99 = not applicable */
   function rtChip(R, A) {

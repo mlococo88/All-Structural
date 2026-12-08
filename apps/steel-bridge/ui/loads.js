@@ -64,12 +64,18 @@
     const opt = (path, label, unit, note) => `<div class="fRow"><label for="i_${path}">${label}</label><input type="number" step="any" id="i_${path}" data-path="${path}" data-kind="xopt" value="${esc(get(P, path) == null ? '' : get(P, path))}" placeholder="${esc(note || '')}"><span class="unit">${unit || ''}</span></div>`;
     const list = (path, label, unit) => `<div class="fRow"><label for="i_${path}">${label}</label><input type="text" id="i_${path}" data-path="${path}" data-kind="xlist" value="${esc((get(P, path) || []).join(', '))}" style="width:180px"><span class="unit">${unit}</span></div>`;
     const tf = [['false', 'No'], ['true', 'Yes']];
-    const edge = sd => { const k = `xs.edges.${sd}.`, e = x.edges[sd], s = sd === 'L' ? 'Left' : 'Right';
-      return `${h.sel(k + 'type', `${s} deck edge`, [['barrier', 'Barrier'], ['curb', 'Curb and railing']])}
-        ${e.type === 'curb' ? `${h.num(k + 'cw', `${s} curb width`, 'in')}${h.num(k + 'ch', `${s} curb height`, 'in')}${h.num(k + 'rw', `${s} railing weight`, 'klf')}${h.num(k + 'rp', `${s} railing load point from edge`, 'ft')}${opt(k + 'rf', `${s} railing traffic face from edge`, 'ft', 'blank = load point')}`
-          : `${h.num(k + 'bw', `${s} barrier width at deck`, 'ft')}${h.num(k + 'bwt', `${s} barrier weight`, 'klf')}`}${opt(k + 'face', `${s} edge to traffic face`, 'ft', 'optional')}`; };
-    const sw = sd => { const k = `xs.sidewalks.${sd}.`, s = sd === 'L' ? 'Left' : 'Right';
-      return `${h.num(k + 'w', `${s} sidewalk width`, 'ft')}${h.num(k + 't', `${s} sidewalk thickness`, 'in')}${opt(k + 'fence', `${s} sidewalk railing / fence`, 'klf', 'none')}${opt(k + 'fenceX', `${s} fence from deck edge`, 'ft', 'none')}`; };
+    /* SWGRP (2026-11-24, engineer: "separate the left and right sidewalk … Same with the deck edges"; display only): each side under its own
+       sub-heading, the labels without the side; the side stays in the label as hidden text (screen readers, the input-check banner). Same
+       ids, paths and kinds. */
+    const sdh = t => `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${t}: </span>`;
+    const edge = sd => { const k = `xs.edges.${sd}.`, e = x.edges[sd], s = sdh(`${sd === 'L' ? 'Left' : 'Right'} deck edge`);
+      return `<h4 class="sub">${sd === 'L' ? 'Left' : 'Right'} deck edge</h4>${h.sel(k + 'type', `${s}Edge type`, [['barrier', 'Barrier'], ['curb', 'Curb and railing']])}
+        ${e.type === 'curb' ? `${h.num(k + 'cw', `${s}Curb width`, 'in')}${h.num(k + 'ch', `${s}Curb height`, 'in')}${h.num(k + 'rw', `${s}Railing weight`, 'klf')}${h.num(k + 'rp', `${s}Railing load point from edge`, 'ft')}${opt(k + 'rf', `${s}Railing traffic face from edge`, 'ft', 'blank = load point')}`
+          : barrierRows(P, h, sd, k, e, s)}${opt(k + 'face', `${s}Edge to traffic face`, 'ft', 'optional')}`; };
+    const sw = sd => { const k = `xs.sidewalks.${sd}.`, s = sdh(`${sd === 'L' ? 'Left' : 'Right'} sidewalk`);
+      // RCURB (sb-ridot-curb PR, 2026-11-25; engineer decision 2026-11-26, RCURB Q1): "Mountable by vehicles" per sidewalk; absent = Automatic (the 12 in rule, as before)
+      const mo = (x.sidewalks[sd] || {}).mount, mv = mo === 'yes' || mo === 'no' ? mo : 'auto';
+      return `<h4 class="sub">${sd === 'L' ? 'Left' : 'Right'} sidewalk</h4>${h.num(k + 'w', `${s}Width`, 'ft')}${h.num(k + 't', `${s}Thickness`, 'in')}${h.sel(k + 'mount', `${s}Mountable by vehicles`, [['auto', 'Automatic (RIDOT: no thicker than the mountable curb height; others: thinner than 12 in)'], ['yes', 'Yes, mountable'], ['no', 'No, not mountable']], mv)}${opt(k + 'fence', `${s}Railing / fence`, 'klf', 'none')}${opt(k + 'fenceX', `${s}Fence from deck edge`, 'ft', 'none')}`; };
     const cats = Object.entries(LD().CATS), dists = [['auto', 'Follows the method'], ['pilecap', 'MassDOT pile-cap'], ['equal', 'Equal (all beams)'], ['two', 'Two adjacent beams']];
     const cell = (path, kind, v, w) => `<td><input type="${kind === 'text' ? 'text' : 'number'}" step="any" data-path="${path}" data-kind="${kind}" value="${esc(v)}" style="width:${w || 62}px"></td>`;
     const scell = (path, opts, v) => `<td><select data-path="${path}" data-kind="sel" style="width:auto">${opts.map(([k, t]) => `<option value="${esc(k)}"${String(v) === String(k) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td>`;
@@ -82,18 +88,86 @@
     return {
       girders: h.card('Girders and overhangs', `${h.sel('xs.spMode', 'Girder spacing', [['individual', 'Individual spacings'], ['equal', 'Equal spacing']], x.spMode === 'equal' ? 'equal' : 'individual')}${h.num('xs.nb', 'Number of girders N<sub>b</sub>', '')}${x.spMode === 'equal' ? equalRows(P, h) : list('xs.bays', 'Girder spacings', 'left to right')}${h.num('xs.ohL', 'Left overhang (girder ℄ to deck edge)', 'ft')}${h.num('xs.ohR', 'Right overhang', 'ft')}
         <p class="note">Deck thickness, haunch and deck reinforcement: Deck card below. f′c and w<sub>c</sub>: Materials tab. Support skews: Bridge layout tab. The LLDF regions take their sections from the girder selected on the Girders &amp; plates tab.</p>`),
-      edges: h.card('Deck edges', `${edge('L')}<hr>${edge('R')}<p class="note">Distances from the deck edge. A curb lower than 12 in is mountable (the railing face governs); an entered edge to traffic face governs.</p>`),
-      sidewalks: h.card('Sidewalks and median', `${sw('L')}${sw('R')}${h.num('xs.sidewalks.ped', 'Pedestrian load', 'psf')}${h.num('xs.median.w', 'Raised median width', 'ft')}${h.num('xs.median.t', 'Median thickness', 'in')}${h.sel('xs.median.joint', 'Longitudinal joint at the median', tf, String(!!x.median.joint))}${opt('xs.wcA', 'Curb / sidewalk / median concrete', 'kcf', 'blank = w_c')}
-        <p class="note">A sidewalk thinner than 12 in is mountable and does not move the live-load traffic face.</p>`),
+      edges: h.card('Deck edges', `${edge('L')}${edge('R')}<p class="note">Distances from the deck edge. A curb lower than 12 in is mountable (the railing face governs); an entered edge to traffic face governs.</p>`),
+      sidewalks: h.card('Sidewalks and median', `${sw('L')}${sw('R')}<h4 class="sub">Pedestrian load and median</h4>${h.num('xs.sidewalks.ped', 'Pedestrian load', 'psf')}${opt('xs.sidewalks.mountH', 'Mountable sidewalk curb height (RIDOT)', 'in', `blank = ${LD().MOUNT_H} in`)}${opt('xs.sidewalks.curbW', 'Sidewalk curb width (owner width checks)', 'in', 'blank = 6 in')}${opt('xs.sidewalks.curbH', 'Approach curb reveal (CTDOT curb check)', 'in', 'blank = 6 in')}${h.num('xs.median.w', 'Raised median width', 'ft')}${h.num('xs.median.t', 'Median thickness', 'in')}${h.sel('xs.median.joint', 'Longitudinal joint at the median', tf, String(!!x.median.joint))}${opt('xs.wcA', 'Curb / sidewalk / median concrete', 'kcf', 'blank = w_c')}
+        <p class="note">A mountable sidewalk does not move the live-load traffic face. Automatic: owner RIDOT, a sidewalk no thicker than the mountable curb height (blank = ${LD().MOUNT_H} in, engineer's setting); other owners, thinner than 12 in. Owner RIDOT or MassDOT, a mountable sidewalk: two live-load cases, the more severe governs (RIDOT BDM 3.4.1.1.1; MassDOT: AASHTO 3.6.1.6, engineer's decision 2026-12-03: lanes on the whole roadway between the barriers, a railing or fence on the sidewalk ignored, without the pedestrian load; lanes curb to curb with it, the pedestrian load counted as a loaded lane for m), Loads &amp; LLDF tab.</p>`),
       ws: h.card('Wearing surface, forms and steel', `${h.sel('xs.ws.mode', 'Wearing surface entered as', [['psf', 'Weight (psf)'], ['thk', 'Thickness × unit weight']])}${x.ws.mode === 'thk' ? `${opt('xs.ws.thk', 'Wearing surface thickness', 'in')}${opt('xs.ws.gam', 'Wearing surface unit weight', 'kcf')}` : h.num('xs.ws.psf', 'Future wearing surface', 'psf')}
         ${ovl}${h.num('xs.sip', 'Stay-in-place forms', 'psf')}${h.num('xs.allow', 'Steel detail allowance', '%')}`),
       extra: h.card('Utilities and other line loads', extra),
-      dist: h.card('Distribution', `${h.sel('xs.dlMethod', 'Dead load distribution', Object.entries(LD().METHODS))}${h.num('xs.lldf.gap', 'Gap between adjacent trucks', 'ft')}
+      dist: h.card('Distribution', `${h.sel('xs.dlMethod', 'Dead load distribution', Object.entries(LD().METHODS))}${(x.dlMethod || 'massdot') === 'massdot' ? `<p class="note" id="ld-md353-note">${esc(LD().MD353_NOTE)}</p>` : ''}${h.num('xs.lldf.gap', 'Gap between adjacent trucks', 'ft')}
         ${h.sel('xs.lldf.kg', 'K<sub>g</sub>', [['max', 'At the region section'], ['avg', 'Length-weighted over the region'], ['simple', 'Simplified terms (Table 4.6.2.2.1-3)']])}
-        ${h.sel('xs.lldf.skewV', 'Shear skew correction', [['all', 'All girders'], ['ext', 'Exterior girders only']])}${h.sel('xs.lldf.extMin', 'Exterior not less than interior', tf, String(!!x.lldf.extMin))}`),
+        ${h.sel('xs.lldf.skewV', 'Shear skew correction', [['all', 'All girders'], ['ext', 'Exterior girders only']])}
+        ${h.sel('xs.lldf.skewVx', 'Shear skew correction along the girder', [['whole', 'Whole length'], ['taper', 'Tapered: full at the support, 1.0 at mid-span']], x.lldf.skewVx === 'taper' ? 'taper' : 'whole').replace('<div class="fRow">', '<div class="fRow" style="flex-wrap:wrap">').replace('<select ', '<select style="flex:1 1 100%;max-width:100%" ')}${h.sel('xs.lldf.extMin', 'Exterior not less than interior', tf, String(!!x.lldf.extMin))}
+        <p class="note" id="ld-skewvx-note"><b>Shear skew correction along the girder</b> (AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c). <b>Whole length</b> (default): the correction r<sub>V</sub> of Table 4.6.2.2.3c-1 on the shear distribution factor at every station of the span (the conservative reading). <b>Tapered</b>: r<sub>V</sub> in full at each support of every span, decreasing linearly to 1.0 at mid-span, r<sub>V</sub>(x) = 1 + (r<sub>V</sub> − 1)(1 − x/(L/2)); the article applies the correction between the support at the obtuse corner and mid-span and permits this linear decrease whatever the end condition (simple or continuous). An "end region only" option is not offered: the article gives no end region shorter than support to mid-span. The reactions and bearing stiffeners keep the support value; the factor at a station is worked on the <a href="#" data-gotab="an">Analysis tab</a> (steps g<sub>V</sub>(x)). An entered or pulled shear factor is not tapered.</p>`),
+      geom: geoCard(P, h),   // OGW (2026-11-30): the owner's geometry warnings (RIDOT; engine/ownergeo.js), display only
       skews: list('xs.skews', 'Support skews', 'one per support line'),
       wcE: opt('materials.concrete.wcE', 'w<sub>c</sub> for E<sub>c</sub> only', 'kcf', 'blank = w_c')
     };
+  }
+  /* geoCard(P, h) (OGW, 2026-11-30; engineer's decisions 2026-11-30; CLAUDE.md §6): the owner's geometry WARNINGS (engine/ownergeo.js on
+     shared/owner-geometry.js: RIDOT, CTDOT, MassDOT), each with its worked step; '' for AASHTO. Warnings and advisories only: not a check,
+     no ratio, status or verdict. The same items: the Summary tab's warnings and the Report's Summary section.
+     IOUT (2026-12-04, engineer: the worked steps belong on the output tabs): the Cross-section tab keeps the CTDOT input and the warnings, one
+     line each, each linked (data-ogstep, index.html) to its worked step; the worked steps and the notes are on the Loads & LLDF output tab
+     (geoOut, card "Owner geometry warnings", after the owner load rules). Display only. */
+  const geoOf = P => { const G = window.SBDOwnerGeo; try { return G ? G.check(P) : null; } catch (e) { return null; } };
+  const geoList = (R, go) => { const lst = (lv, t) => { const L = R.items.filter(q => q.level === lv); return L.length ? `<div class="alert"${lv === 'advisory' ? ' style="border-color:var(--color-border)"' : ''}><b>${t}</b><ul>${L.map(q => `<li>${esc(q.text)}${go(q.step)}</li>`).join('')}</ul></div>` : ''; };
+    return R.items.length ? lst('warning', `${esc(R.owner)} geometry warnings (warnings only: not in any ratio, status or verdict)`) + lst('advisory', `${esc(R.owner)} geometry advisories`) : '<p class="note"><b>No owner geometry warning.</b></p>'; };
+  function geoCard(P, h) {
+    const R = geoOf(P); if (!R) return '';
+    const ws = geoList(R, id => (id ? ` <a href="#" data-ogstep="${esc(id)}" title="Worked on the Loads &amp; LLDF tab, step ${esc(id)}">worked</a>` : ''));
+    const ct = R.owner === 'CTDOT' ? h.sel('xs.ctState', 'State-maintained highway, 2 or more lanes (CTDOT 28 ft roadway)', [['yes', 'Yes (default)'], ['no', 'No']], P.xs.ctState === 'no' ? 'no' : 'yes') : '';
+    return h.card(`Owner geometry warnings (${esc(R.edition)})`, `<div id="xs-og">${ct}${ws}
+      <p class="note">Worked (each limit: symbol, values, result), with the notes: <a href="#" data-ogstep="">Loads &amp; LLDF tab</a>, card "Owner geometry warnings". The sidewalk curb width and the approach curb reveal: the Sidewalks card or <a href="#" data-sbset="own">Settings › Owner and load modifiers</a>.</p></div>`);
+  }
+  /* geoOut(P) (IOUT, 2026-12-04): the Loads & LLDF tab's "Owner geometry warnings" card: the warnings, the notes and the worked steps (ids
+     st-og.*), as the Cross-section tab showed them before; '' for AASHTO */
+  function geoOut(P) {
+    const R = geoOf(P); if (!R) return '';
+    const ws = geoList(R, id => (id ? ` <a href="#st-${esc(id)}">worked: ${esc(id)}</a>` : ''));
+    return card(`Owner geometry warnings (${esc(R.edition)})`, `<div id="ld-og">${ws}${R.notes.length ? `<ul class="note">${R.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      <details class="sg-t"${R.items.length ? ' open' : ''}><summary>Worked steps (each limit: symbol, values, result)</summary><ul class="steps">${R.steps.map(stepLi).join('')}</ul></details>
+      <p class="note">The owner's geometry rules of the cross-section and layout (shared/owner-geometry.js; the rule list, limits and articles: Report, Summary section). The fascia girder depth d = D + t<sub>ft</sub> + t<sub>fb</sub> of the plate girder on the edge line (its shallowest segment). Inputs: <a href="#" data-goto="xsec">Cross-section tab</a> (girders, overhangs, deck edges, sidewalks; the warnings are listed there too); the sidewalk curb width and the approach curb reveal: the Sidewalks card or Settings › Owner and load modifiers. Also in the Summary tab's warnings and the Report's Summary section ("Owner geometry warnings").</p></div>`);
+  }
+  /* BARG (2026-11-24; engineer: "RIDOT has a barrier that is a rectangle shape, not an F-shape barrier. Can I enter the barrier geometry …
+     and let the app calculate the weight directly?"): per deck edge "Barrier weight from": Entered (absent: the typed width and weight, as
+     before) or Geometry (bMode 'geom': the shape's inputs bShape, bDims { b, h, bt } in, bPts [[x, y]] in, bGam kcf; shared/barrier.js).
+     With Geometry the width at the deck and the weight are computed, shown read-only in place of the two typed fields, worked here and on the
+     Loads & LLDF tab (step dl.load.bar<L|R>), and written into bw and bwt as well (so the hand-offs and the .lga export read them). The
+     engine (engine/loads.js edgeIn) computes them again from the shape; the load acts at the centroid x̄ (engineer 2026-11-24). */
+  const BMODES = [['entered', 'Entered'], ['geom', 'Geometry']];
+  function barrierRows(P, h, sd, k, e, s) {
+    const B = window.SharedBarrier, geo = e.bMode === 'geom' && B, mode = h.sel(k + 'bMode', `${s}Barrier weight from`, BMODES, geo ? 'geom' : 'entered');
+    if (!geo) return `${B ? mode : ''}${h.num(k + 'bw', `${s}Barrier width at deck`, 'ft')}${h.num(k + 'bwt', `${s}Barrier weight`, 'klf')}`;
+    const sp = B.spec(e), G = B.compute(sp), v = p => { const x = get(P, k + p); return x == null || (typeof x === 'number' && !isFinite(x)) ? '' : x; };
+    const gnum = (p, label, unit, ph) => `<div class="fRow"><label for="i_${k}${p}">${s}${label}</label><input type="number" step="any" id="i_${k}${p}" data-path="${k}${p}" data-kind="bgeo" value="${esc(v(p))}"${ph ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit}</span></div>`;
+    const ro = (label, val, unit) => `<div class="fRow"><label>${s}${label}</label><input type="text" readonly tabindex="-1" value="${esc(val)}" style="background:#f1f5f9;color:#475569" title="Computed from the barrier geometry"><span class="unit">${unit}</span></div>`;
+    let o = mode + h.sel(k + 'bShape', `${s}Barrier shape`, B.SHAPES, sp.shape);
+    if (sp.shape === 'poly') o += `<div class="fRow"><label for="i_${k}bPts">${s}Points x, y (in)</label><input type="text" id="i_${k}bPts" data-path="${k}bPts" data-kind="bgeo" value="${esc(B.ptsText(e.bPts))}" style="width:220px" placeholder="0, 0; 12, 0; 12, 42; 0, 42"></div>
+      <p class="note">In order around the outline, separated by semicolons: x from the deck edge (toward the roadway), y up from the top of the deck; at least 3 points, an edge on the deck (y = 0), not crossing itself.</p>`;
+    else o += gnum('bDims.b', sp.shape === 'slope' ? 'Base width b (on the deck)' : 'Barrier width b', 'in') + (sp.shape === 'slope' ? gnum('bDims.bt', 'Top width b<sub>t</sub>', 'in') : '') + gnum('bDims.h', 'Barrier height h', 'in');
+    o += gnum('bGam', 'Unit weight γ', 'kcf', `blank = ${B.GAMMA.toFixed(3)}`);
+    if (!G.ok) return o + `<div class="alert">${G.errors.map(x => esc(x.msg.charAt(0).toUpperCase() + x.msg.slice(1)) + '.').join(' ')}</div>`;
+    // IOUT (2026-12-04): the worked steps of the area, width, weight and centroid are on the Loads & LLDF tab only (steps dl.load.bar<L|R>.geo.*,
+    // engine/loads.js); here the shape drawing and the three computed values, linked to them
+    const link = `<a href="#" data-gotab="loads" title="Loads &amp; LLDF tab, Barriers and wearing surface (DC2, DW), step dl.load.bar${sd}">Loads &amp; LLDF tab</a>`;
+    return o + ro('Barrier width at deck', f(G.bDeck, 3), 'ft') + ro('Barrier weight', f(G.w, 4), 'klf') + ro('Centroid x̄ (load point)', f(G.xc, 3), 'ft')
+      + `<div>${B.svg(G, { w: 170, side: sd })}</div>
+      <p class="note">Computed from the geometry (read-only); the DC2 line load acts at the centroid x̄ from the deck edge. Worked (area, width at the deck, weight, centroid) with the dead loads on the ${link} (step dl.load.bar${sd}).</p>`;
+  }
+  /* barrierChange(P, sd, key, el): an input of the barrier geometry (BARG); true = handled */
+  function barrierChange(P, sd, key, el) {
+    const B = window.SharedBarrier, e = P.xs.edges[sd], v = el.value, nv = () => (v.trim() === '' ? null : Number(v));
+    if (key === 'bMode') { e.bMode = v === 'geom' ? 'geom' : 'entered';
+      if (e.bMode === 'geom') { if (!e.bShape) e.bShape = 'rect'; if (!e.bDims) e.bDims = { b: +e.bw > 0 ? Math.round(+e.bw * 12 * 1e4) / 1e4 : null, h: null }; if (e.bGam == null) e.bGam = B ? B.GAMMA : 0.15; } }
+    else if (key === 'bShape') { const prev = B ? B.outline({ ...B.spec(e) }) : null; e.bShape = ['rect', 'slope', 'poly'].includes(v) ? v : 'rect'; e.bDims = e.bDims || { b: null, h: null };
+      if (e.bShape === 'slope' && e.bDims.bt == null) e.bDims.bt = e.bDims.b;
+      if (e.bShape === 'poly' && !(Array.isArray(e.bPts) && e.bPts.length) && prev && prev.length >= 3 && prev.every(q => isFinite(q[0]) && isFinite(q[1]))) e.bPts = prev.map(q => [q[0], q[1]]); }
+    else if (key === 'bPts') e.bPts = B ? B.parsePts(v) : [];
+    else if (key === 'bGam') e.bGam = nv();
+    else { e.bDims = e.bDims || {}; e.bDims[key.slice(6)] = nv(); }
+    if (e.bMode === 'geom' && B) { const G = B.compute(B.spec(e)); if (G.ok) { e.bw = G.bDeck; e.bwt = G.w; } }   // the computed values in the two fields (hand-offs, .lga export)
+    return true;
   }
   /* EQSP (2026-11-09; engineer's definition 2026-11-09): equal girder spacing. The engineer enters the exterior girder spacing W_cc (℄ to ℄ of
      the two exterior girders); S = W_cc / (N_b − 1) (SBDModel.equalSpacing) is written into every xs.bays entry, which everything computed
@@ -112,6 +186,7 @@
   /* onChange(el, P): the kinds this tab adds; true = handled */
   function onChange(el, P) {
     const path = el.dataset.path, k = el.dataset.kind; if (!path) return false;
+    { const m = /^xs\.edges\.([LR])\.(bMode|bShape|bDims\.(?:b|bt|h)|bPts|bGam)$/.exec(path); if (m && P.xs.edges && P.xs.edges[m[1]]) return barrierChange(P, m[1], m[2], el); }   // BARG
     if (k === 'xlist') { setp(P, path, el.value.split(/[,;\s]+/).filter(Boolean).map(Number)); return true; }
     if (k === 'xopt') { setp(P, path, el.value.trim() === '' ? null : Number(el.value)); return true; }
     if (path === 'xs.nb') { const n = Math.round(Number(el.value)), B = P.xs.bays || []; P.xs.nb = n;
@@ -142,6 +217,8 @@
       const g = P.girders[gi] || P.girders[0], { b, p } = LD().fromModel(P, { girder: P.girders.indexOf(g) }), R = LD().compute(b, p);
       if (R.errors.length) return { errors: R.errors };
       R.steel = LD().steelWeight(g.segments, b.allow, g.id); R.girderLabel = g.label || g.id; R.girderId = g.id; R.ranges = window.SBDLldf.ranges(R, b.tsDeck, b.nb);
+      // SBSW (2026-11-19, show the work of A2): haunch, SIP and DC1 with each plate segment's top flange, as the analysis takes them (display only)
+      R.segDC1 = LD().segDC1(R.dead, g.segments); R.dead.steps = LD().segSteps(R.dead, g.segments);
       return R;
     } catch (e) { return { errors: [`The loads could not be computed: ${e.message}`] }; }
   }
@@ -154,14 +231,14 @@
     { key: 'geo', title: 'Cross-section geometry and live-load faces', ref: A + '3.6.1.1.1, 4.6.2.2.1', ids: /^(xs\.(?!n$)|df\.geo\.)/ },
     { key: 'n', title: 'Modular ratio for the stiffness parameter', ref: A + '4.6.2.2.1', ids: /^(n\.|xs\.n$)/, res: /^n\.n$/ },
     { key: 'steel', title: 'Girder steel self-weight (DC1)', ref: A + '3.5.1', ids: /^dl\.steel\./, res: /\.avg$/ },
-    { key: 'dc1', title: 'Deck, haunch and forms (DC1)', ref: A + '3.3.2, 3.5.1', ids: /^dl\.G\d+\.(trib|deck|haunch|sip|DC1)$/, res: /\.DC1$/ },
+    { key: 'dc1', title: 'Deck, haunch and forms (DC1)', ref: A + '3.3.2, 3.5.1', ids: /^dl\.G\d+\.(trib|deck|haunch|sip|DC1)(\.b\d+)?$/, res: /\.DC1$/ },   // SBSW: .b<k> per top flange width
     { key: 'dc2', title: 'Barriers and wearing surface (DC2, DW)', ref: A + '3.3.2, 3.5.1', ids: /^dl\.(xbar|S\d+$|load\.|G\d+\.(barL|barR|ws|DC2|DW)$)/, res: /\.DW$/ },
     { key: 'kg', title: 'Longitudinal stiffness parameter', ref: A + '4.6.2.2.1', ids: /^df\.[sp]\d+\.(eg|Kg\d*|KgAvg)$/, res: /\.Kg$/ },
     { key: 'int', title: 'Interior girder equations (one and two lanes)', ref: A + '4.6.2.2.2b, 4.6.2.2.3a', ids: /^df\.[sp]\d+\.G\d+\.(S|kterm|mom\d*|shr\d*)$/ },
     { key: 'lev', title: 'Lever rule', ref: A + '4.6.2.2.2d, 4.6.2.2.3b', ids: /^df\.[sp]\d+\.G\d+\.lev\d*\./ },
     { key: 'ext', title: 'Exterior girder: correction factor e', ref: A + '4.6.2.2.2d, 4.6.2.2.3b', ids: /^df\.[sp]\d+\.G\d+\.(de|eM|eV|mE|vE)$/ },
     { key: 'rig', title: 'Rigid cross-section (special analysis)', ref: A + 'C4.6.2.2.2d', ids: /^df\.[sp]\d+\.G\d+\.rig/ },
-    { key: 'skew', title: 'Skew reduction and correction', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^df\.[sp]\d+\.(scfM|scfV)$/ },
+    { key: 'skew', title: 'Skew reduction and correction', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^df\.[sp]\d+\.(scfM|scfV|rVx)$/ },
     { key: 'gov', title: 'Distribution factors used (moment, shear)', ref: A + '4.6.2.2', ids: /^df\.[sp]\d+\.G\d+\.g[MV]\d*$/, res: /\.gM$/ },
     { key: 'fat', title: 'Fatigue factors (one lane, multiple presence removed)', ref: A + '3.6.1.4, 4.6.2.2.2b', ids: /^df\.[sp]\d+\.G\d+\.fat/ },
     { key: 'def', title: 'Deflection distribution factor', ref: A + '2.5.2.6.2', ids: /^df\.[sp]\d+\.gDef$/ }] };
@@ -169,7 +246,28 @@
   const stepsHtml = (list, kind) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: stepLi });
   const wk = (id, t, sel) => `<a class="wk" href="#st-${esc(id)}"${sel && sel.lg != null ? ` data-lg="${sel.lg}"` : ''}${sel && sel.lr != null ? ` data-lr="${sel.lr}"` : ''}>${t || '§'}</a>`;
   const card = (t, b) => `<section class="sec"><div class="secHead">${t}</div><div class="secBody">${b}</div></section>`;
-  function output(R, ui, errors) {
+  /* segCard(R, lg): SBSW (2026-11-19; CLAUDE.md §6): where the plates' top flange width varies, the haunch, SIP forms and DC1 of girder lg
+     per width, as the analysis takes them (A2, engine/analysis.js wetCorr; worked in steps dl.G<i>.*.b<k>). Display only. */
+  function segCard(R, lg) {
+    const rows = (R.segDC1 || [])[lg] || [], D = R.dead, g = `G${lg + 1}`; if (!rows.some(r => !r.base)) return '';
+    const xr = r => r.xr.map(([a, b]) => `${f(a, 2)}–${f(b, 2)}`).join(', ');
+    return `<p class="note" id="ld-segdc1"><b>${g}, DC1 with each plate segment's top flange (${esc(R.girderLabel)}'s plates), as the analysis takes it.</b> The table above works the haunch and the SIP forms with b<sub>f,0</sub> = ${f(D.bf * 12, 2)} in (the first region's top flange); the analysis adds the difference over each segment of another width (<a href="#" data-gotab="an">Analysis tab</a>, wet deck).</p>
+      <div class="tscroll"><table class="tbl"><thead><tr><th>b<sub>f</sub> (in)</th><th class="lft">Segments x (ft)</th><th>Haunch</th><th>SIP</th><th>DC1</th></tr></thead><tbody>${rows.map((r, k) => `<tr><td>${f(r.topB, 2)}</td><td class="lft">${xr(r)}</td><td>${f(r.haunch, 4)} ${wk(r.base ? `dl.${g}.haunch` : `dl.${g}.haunch.b${k}`, '', { lg })}</td><td>${f(r.sip, 4)} ${wk(r.base ? `dl.${g}.sip` : `dl.${g}.sip.b${k}`, '', { lg })}</td><td>${f(r.dc1, 4)} ${wk(r.base ? `dl.${g}.DC1` : `dl.${g}.DC1.b${k}`, '', { lg })}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  /* casesCard(R, lg) (RCURB, sb-ridot-curb PR, 2026-11-25; CLAUDE.md §4, §6): RIDOT BDM 3.4.1.1.1 with a mountable sidewalk: the two live-load
+     cases (engine/loads.js cases): the faces, roadway, lanes, this girder's factors and w_PL of each, and case 2's worked steps (case 1 is the rest
+     of this tab). Which case governs at each station and effect is worked on the Analysis tab (steps an.case.*). '' without cases. */
+  function casesCard(R, lg) {
+    const C = R.cases; if (!C) return '';
+    const c2 = C.c2, sdN = sd => (sd === 'L' ? 'left' : 'right'), sp = (RR, k) => RR.regions.find(q => q.id === 's0').members[k];
+    const row = (n, RR, pl) => { const m = sp(RR, lg); return `<tr><td class="lft">Case ${n}</td><td>${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}</td><td>${f(RR.regions[0].geo.roadway, 2)} ${wk(`xs.case.w${n}`)}</td><td>${RR.regions[0].geo.NL} ${wk(`xs.case.NL${n}`)}</td><td>${f(m.gM, 4)}${n === 2 ? ` ${wk(`c2.df.s0.G${lg + 1}.gM`)}` : C.c1fence ? ` ${wk(`c1.df.s0.G${lg + 1}.gM`)}` : ` ${wk(`df.s0.G${lg + 1}.gM`)}`}</td><td>${f(m.gV, 4)}</td><td>${f(m.fatM, 4)}</td><td>${f(RR.regions.find(q => q.id === 's0').gDef, 4)}</td><td>${f(pl, 4)}</td><td class="lft">${esc(m.method)}</td></tr>`; };
+    const list = LD().caseSteps(R, [lg]);
+    return card(`${esc(C.cite)}: two live-load cases (mountable ${C.sides.map(sdN).join(' and ')} sidewalk${C.sides.length > 1 ? 's' : ''}), G${lg + 1}`, `<p class="note">With a sidewalk the more severe of two cases governs (${esc(C.cite)}): <b>case 1</b>, the design lanes on the whole roadway between the barriers (the mountable sidewalk part of it; a railing or fence on the sidewalk ignored), no pedestrian load; <b>case 2</b>, the lanes on the curb-to-curb roadway, the pedestrian load on the sidewalks, counted as one loaded lane for the multiple presence factor m on the girders that take it (${esc(C.mCite || 'RIDOT BDM 3.4.1.1.2; AASHTO 3.6.1.1.2')}), in the lever rule and the rigid cross-section. Vehicles can mount the sidewalk, so the pedestrian load does not act with them in case 1 (AASHTO LRFD 10th Ed. Art. 3.6.1.6). ${C.c1fence ? 'The rest of this tab works the lanes with the fence as a traffic face (the Loads tables, the deck, the drawings); case 1 without it is worked in the steps below (c1.*).' : 'The rest of this tab works case 1.'} At every station and for each effect the analysis takes the case with the larger factored live load (<a href="#" data-gotab="an">Analysis tab</a>, steps an.case.*).</p>
+      <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Case</th><th>Faces L / R (ft)</th><th>Roadway (ft)</th><th>N<sub>L</sub></th><th>g<sub>M</sub></th><th>g<sub>V</sub></th><th>g<sub>fat,M</sub></th><th>g<sub>Δ</sub></th><th>w<sub>PL</sub> (klf)</th><th class="lft">Method (span 1)</th></tr></thead><tbody>
+      ${row(1, C.c1fence ? C.c1 : R, 0)}${row(2, c2, c2.dead.pl[lg] || 0)}</tbody></table></div>
+      <details class="sg-t"><summary>Worked steps of the two cases (lanes; case 2: faces, geometry, the factors of G${lg + 1}, its pedestrian load)</summary><ol class="steps">${list.map(stepLi).join('')}</ol></details>`);
+  }
+  function output(R, ui, errors, P) {   // P (IOUT): the project, for the owner geometry card (geoOut)
     if (errors && errors.length) return `<div class="alert err"><b>Input errors.</b><ul>${errors.map(e => `<li>${esc(e.msg || e)}</li>`).join('')}</ul></div>`;
     if (!R) return '';
     if (R.errors && R.errors.length) return `<div class="alert err"><b>Loads.</b><ul>${R.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
@@ -181,11 +279,14 @@
     h += card('Owner load rules', `<div class="kv"><div><span>Owner</span><span>${esc(L.o || 'AASHTO')}</span></div><div><span>η (max. Strength factors)</span><span>${f(L.eta, 3)} ${wk('own.eta')}</span></div><div><span>η (min. Strength factors)</span><span>${f(L.etaN, 3)} ${wk('own.etaN')}</span></div>
       <div><span>Design load multiplier m</span><span>${f(L.m, 2)} ${wk('own.m')}</span></div><div><span>Haunch in section properties</span><span>${L.h0 ? '0 (owner rule)' : 'as entered'} ${wk('own.h0')}</span></div></div>
       <p class="note">m and η apply to the factored demands of later modules; the haunch rule applies here (K<sub>g</sub>) and to the section properties.</p>`);
+    if (P) h += geoOut(P);   // IOUT (2026-12-04): the owner geometry warnings, worked (moved here from the Cross-section input tab)
     const D = R.dead, row = i => `<tr${i === lg ? ' class="sel"' : ''}><td class="lft">G${i + 1}</td><td class="lft">${esc(LD().CLS[D.cls[i]] || D.cls[i])}</td><td>${f(D.deck[i], 4)}</td><td>${f(D.haunch[i], 4)}</td><td>${f(D.sip[i], 4)}</td><td>${f(D.dc1[i], 4)} ${wk(`dl.G${i + 1}.DC1`, '', { lg: i })}</td><td>${f(D.dc2[i], 4)} ${wk(`dl.G${i + 1}.DC2`, '', { lg: i })}</td><td>${f(D.dw[i], 4)} ${wk(`dl.G${i + 1}.DW`, '', { lg: i })}</td>${D.pl.some(v => v) ? `<td>${f(D.pl[i], 4)}</td>` : ''}${D.ut ? `<td>${f(D.ut[i], 4)}</td><td>${f(D.uf[i], 4)}</td>` : ''}</tr>`;
     h += card(`Dead loads per girder (klf), ${esc(LD().METHODS[D.method])}`, `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Girder</th><th class="lft">Class</th><th>Deck</th><th>Haunch</th><th>SIP</th><th>DC1</th><th>DC2</th><th>DW</th>${D.pl.some(v => v) ? '<th>PL</th>' : ''}${D.ut ? '<th>UT</th><th>UF</th>' : ''}</tr></thead><tbody>${Array.from({ length: N }, (_, i) => row(i)).join('')}</tbody></table></div>
       <div class="kv"><div><span>Girder steel, ${esc(R.girderLabel)} (average)</span><span>${f(R.steel.avg, 4)} klf ${wk(`dl.steel.${R.girderId}.avg`)}</span></div>
       <div><span>Steel range along the girder</span><span>${f(R.steel.min, 4)} to ${f(R.steel.max, 4)} klf</span></div><div><span>Deck width</span><span>${f(D.Wd, 2)} ft</span></div><div><span>Live-load faces L / R</span><span>${f(R.ll.L.r, 2)} / ${f(R.ll.R.r, 2)} ft ${wk('xs.rL')}</span></div></div>
-      <p class="note">DC1 excludes the girder self-weight (separate, per plate segment) and the cross-frames (point loads from the framing and the cross-frame weights, <a href="#" data-goto="framing">Framing &amp; bracing tab</a>); both are added in the analysis (Analysis tab). Line loads: ${D.per.map(q => `${esc(q.desc)} ${f(q.plf, 4)} klf at x = ${f(q.x, 2)} ft (${esc(q.cat)}, ${esc(LD().DIST[q.dist] || q.dist)}) ${wk('dl.load.' + q.id)}`).join('; ') || 'none'}.</p>`);
+      ${segCard(R, lg)}${D.method === 'massdot' ? `<p class="note" id="ld-md353-out">${esc(LD().MD353_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : ''}
+      <p class="note">DC1 excludes the girder self-weight (separate, per plate segment) and the cross-frames (point loads from the framing and the cross-frame weights, <a href="#" data-goto="framing">Framing &amp; bracing tab</a>); both are added in the analysis (Analysis tab). Line loads: ${D.per.map(q => `${esc(q.desc)} ${f(q.plf, 4)} klf at x = ${f(q.x, 2)} ft (${esc(q.cat)}, ${esc(LD().DIST[q.dist] || q.dist)}) ${wk('dl.load.' + q.id)}`).join('; ') || 'none'}.</p>${(() => { const tw = D.per.filter(q => q.dist === 'two' && (q.x < D.ub[0] - 1e-9 || q.x > D.ub[D.N - 1] + 1e-9));   // GD14 (engineer 2026-12-03)
+        return tw.length ? `<p class="note" id="ld-two-relief"><b>Two adjacent beams, a load outside the exterior girder</b> (${tw.map(q => `${esc(q.desc)} ${wk('dl.load.' + q.id)}`).join('; ')}): the exterior girder takes P(1 + a/S); the negative share (relief) −P·a/S that the lever rule gives the first interior girder is ignored, taken as 0 (engineer's decision 2026-12-03, conservative; AASHTO LRFD 10th Ed. Art. 4.6.2.2.1 lever rule).</p>` : ''; })()}`);
     const geo = R.regions[0].geo, rows = R.regions.map((q, k) => q.members.map((m, j) => `<tr${j === lg && q === rg ? ' class="sel"' : ''}><td class="lft">${esc(q.label)}</td><td class="lft">${esc(m.label)} (${m.type === 'ext' ? 'ext.' : 'int.'})</td><td>${f(m.gM, 4)} ${wk(`df.${q.id}.G${j + 1}.gM`, '', { lg: j, lr: k })}</td><td>${q.kind === 'span' ? f(m.gV, 4) : '—'}</td><td>${f(m.fatM, 4)}</td><td>${q.kind === 'span' ? f(m.fatV, 4) : '—'}</td><td class="lft">${esc(m.method)}</td></tr>`).join('')).join('');
     h += card('Live-load distribution factors (lanes per girder)', `<div class="kv"><div><span>Design lanes N<sub>L</sub></span><span>${geo.NL} ${wk('df.geo.NL')}</span></div><div><span>Roadway</span><span>${f(geo.roadway, 2)} ft ${wk('df.geo.w')}</span></div><div><span>d<sub>e</sub> left / right</span><span>${f(geo.deL, 2)} / ${f(geo.deR, 2)} ft ${wk('df.geo.deL')}</span></div><div><span>Deflection factor</span><span>${f(R.regions[0].gDef, 4)} ${wk(`df.${R.regions[0].id}.gDef`, '', { lr: 0 })}</span></div></div>
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Region</th><th class="lft">Girder</th><th>g<sub>M</sub></th><th>g<sub>V</sub></th><th>g<sub>fat,M</sub></th><th>g<sub>fat,V</sub></th><th class="lft">Method</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -195,6 +296,7 @@
       <li><b>Moment skew reduction</b> r<sub>M</sub>, judged per span: none in a span whose two support lines differ by more than 10°, and none in a pier region where either adjacent span's two support lines do (Art. 4.6.2.2.2e).</li>
       <li><b>Exterior girder fatigue factor:</b> not less than the rigid cross-section value (Art. 4.6.2.2.2d, Eq. C4.6.2.2.2d-1), one lane, ÷ 1.2 (Art. 3.6.1.4.3b).</li></ul>
       ${R.ranges.filter(q => !q.ok).length ? `<div class="alert">Outside the range of applicability (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${R.ranges.filter(q => !q.ok).map(q => `${esc(q.region)} ${esc(q.name)} = ${f(q.value, q.key === 'Kg' ? 0 : 2)}`).join('; ')}.</div>` : ''}`);
+    h += casesCard(R, lg);   // RCURB (sb-ridot-curb PR)
     const deadG = D.steps.filter(s => !/^dl\.G\d+\./.test(s.id) || s.id.startsWith(`dl.${g}.`));
     h += card(`Worked steps: ${g}, ${esc(rg.label)}`, `<p class="note">AASHTO LRFD 10th Ed. (2024). Distances from the left deck edge.</p>${stepsHtml([...ownSteps, ...R.steps, ...deadG, ...R.steel.steps, ...rg.steps, ...rg.members[lg].steps])}`);
     return h;

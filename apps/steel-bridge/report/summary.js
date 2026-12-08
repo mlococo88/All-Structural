@@ -24,7 +24,7 @@
   /* the modules, in run order: k = report/data.js want key; cols = the Summary columns it fills; tab = its output tab */
   const MODS = [
     { k: 'an', name: 'Analysis', tab: 'an', cols: ['defl'] },
-    { k: 'flex', name: 'Flexure and rating', tab: 'flex', cols: ['flexStr', 'flexSvc', 'flexProp', 'rtInv', 'rtOpr'] },   // compute() builds the rating with the flexure (one object)
+    { k: 'flex', name: 'Flexure and rating', tab: 'flex', cols: ['flexStr', 'flexSvc', 'flexProp', 'rtInv', 'rtOpr', 'rtVeh'] },   // compute() builds the rating with the flexure (one object)
     { k: 'shear', name: 'Shear & stiffeners', tab: 'shear', cols: ['shear', 'stiff'] },
     { k: 'fat', name: 'Fatigue & studs', tab: 'fat', cols: ['fat', 'studs'] },
     { k: 'cn', name: 'Constructibility', tab: 'cn', cols: ['cn'] },
@@ -47,7 +47,29 @@
     { id: 'defl', grp: 'Deflection', head: 'LL deflection', short: 'Defl.', tab: 'defl', what: 'SA3' },   // tab 'defl' since DEFL (2026-11-09): the Deflection tab works SA3 (before: 'an')
     { id: 'rtInv', grp: 'Rating', head: 'Rating, Inventory RF', short: 'RF Inv.', tab: 'rt', rf: true },
     { id: 'rtOpr', grp: 'Rating', head: 'Rating, Operating RF', short: 'RF Opr.', tab: 'rt', rf: true }];
+  // VEH_COL (2026-11-23): the lowest rating factor of the legal and permit vehicles ticked on the Rating tab; a column only of a project with such
+  // vehicles (cols(P), vehOn(P)): without them COLS is the list, no cell is made and every count, table and verdict is as before. RF < 1.0: FAIL, as
+  // the HL-93 columns. ALL: COLS and this column (the loops that take whatever cells exist).
+  const VEH_COL = { id: 'rtVeh', grp: 'Rating', head: 'Rating, legal / permit RF', short: 'RF L/P', tab: 'rt', rf: true }, ALL = [...COLS, VEH_COL];
+  const vehOn = P => { const v = ((P || {}).rating || {}).veh; return !!v && ((Array.isArray(v.on) && v.on.length > 0) || !!(v.permit && v.permit.key)); };
+  const cols = P => (vehOn(P) ? ALL : COLS);
   const GROUPS = [...new Set(COLS.map(c => c.grp))];
+  /* DK (2026-11-23): the deck slab design (engine/deck.js; the bridge's deck, not a girder's) joins the verdict only where the project has it
+     switched on (P.deckDesign.on). It is not a column of the girder table: deckOf(P) -> null (off), or { R, cells, st, gov } with one cell per
+     check DK1–DK6 (a ratio over 1.0: fail; DK4 to DK6 with their demand / limit pair dem, cap, DKTS 2026-11-24), or one REVIEW cell when its inputs are in error. overall() counts those cells once for the bridge
+     (after at least one girder module has run, so that the verdict is never the deck's alone) and returns them as .deck. DECK_COL / DECK_G:
+     the column and "girder" of such a cell where a governing check is named (tab 'dk'). A project without deck design: nothing changes. */
+  const DECK_COL = { id: 'deck', grp: 'Deck', head: 'Deck slab', short: 'Deck', tab: 'dk', what: 'DK1–DK6' }, DECK_G = { gi: 0, label: 'bridge deck', deck: true, cells: {} };
+  function deckOf(P) {
+    const DK = W().SBDDeck; if (!DK || !DK.isOn || !DK.isOn(P)) return null;
+    let R; try { R = DK.calc(P); } catch (e) { R = { on: true, err: 'Calculation error: ' + (e && e.message) }; }
+    const cells = R.err ? [{ st: 'review', r: null, mod: 'Deck', check: 'Deck design: input error', loc: R.err, tab: 'dk', why: R.err }]
+      : R.checks.map(c => ({ st: stOf(c.r, false, false), r: c.r, mod: 'Deck', check: `${c.id} ${c.title}`, loc: c.loc, tab: 'dk', step: c.step, id: c.id, Mu: c.Mu, phiMn: c.phiMn,
+          ...(c.Mu == null ? { req: c.req, prov: c.prov, unit: c.unit, dem: c.dem || null, cap: c.cap || null } : {}) }));   // DKTS (2026-11-24): DK4 to DK6 show their demand / limit (before: '—')
+    const rank = { fail: 3, review: 2, pass: 1 }, st = cells.reduce((a, q) => (rank[q.st] > rank[a] ? q.st : a), 'pass');
+    const gov = cells.filter(q => q.r != null).reduce((a, q) => (!a || gr(q.r) > gr(a.r) ? q : a), null) || cells[0];
+    return { R, cells, st, gov };
+  }
   /* SBDIA (2026-11-10): with a rolled or channel diaphragm as the intermediate bracing (crossframes.dia.on = 'yes') the Cross-frames column
      and chip read "Diaphragms" (checks CF10, CF11, CFD, CFE; CF1 to CF9 are not made). Display only: the column id 'cf' and the group key
      'Cross-frames' (data-sdgrp, the Report's governing group) are unchanged. label(c, P): the column as shown; grpLabel(grp, P): the chip name. */
@@ -57,7 +79,7 @@
   const modOf = col => MODS.find(m => m.cols.includes(col));
   /* the Report's governing groups (report/builders.js model().gov[].grp) of each column */
   const GRP = { shear: /^Shear & stiffeners: (Web panels|Stations)$/, stiff: /^Shear & stiffeners: (Transverse|Bearing) stiffeners$/, fat: /^Fatigue & studs: (Fatigue details|Flanges, every station)$/,
-    studs: /^Fatigue & studs: Studs$/, cn: /^Constructibility/, cf: /^Cross-frames$/, spl: /^Field splices$/, wd: /^Welds: /, defl: /^Analysis: SA3/, rtInv: /^Rating: Inventory RF$/, rtOpr: /^Rating: Operating RF$/ };
+    studs: /^Fatigue & studs: Studs$/, cn: /^Constructibility/, cf: /^Cross-frames$/, spl: /^Field splices$/, wd: /^Welds: /, defl: /^Analysis: SA3/, rtInv: /^Rating: Inventory RF$/, rtOpr: /^Rating: Operating RF$/, rtVeh: /^Rating: Legal and permit RF$/ };
   const FLEX_CLS = id => /^GS1[23]$/.test(id) ? 'flexSvc' : /^GS([1-4]|22)$/.test(id) ? 'flexProp' : 'flexStr';
   const gr = r => (isFinite(r) ? r : Infinity);   // engine/flexure.js gr(): a ratio that is not a number governs
 
@@ -81,9 +103,9 @@
     const B = { P, g: gi, src: 'analysis', pl: null, plName: '', err: {}, girder: P.girders[gi] || P.girders[0], t: {}, custom: null };
     Object.values(parts || {}).forEach(p => { Object.assign(B.err, p.err || {}); if (p.custom) B.custom = p.custom; Object.keys(p).forEach(q => { if (!['k', 'err', 't', 'custom', 'src'].includes(q)) B[q] = p[q]; }); });
     out.err = { ...B.err };
-    let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov' }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
+    let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov', cells: true }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
     const gov = M ? M.gov : []; out.gov = gov;   // the Report's governing rows (the girder elevation figure, engine/tabgraphics-b.js summary)
-    COLS.forEach(c => {
+    cols(P).forEach(c => {
       const m = modOf(c.id);
       if (!parts || !parts[m.k]) { out.cells[c.id] = { st: 'notrun', tab: c.tab }; return; }
       if (/^flex/.test(c.id)) { out.cells[c.id] = flexCell(B, c); return; }
@@ -93,7 +115,8 @@
       const ks = tabStep(best.key);
       // a Warning item of the module (Welds TR4, a cross-frame warning) that is not the governing ratio: REVIEW, the value unchanged
       const wItems = c.id === 'wd' && B.wd && B.wd.C ? B.wd.C : c.id === 'cf' && B.frm && B.frm.C ? B.frm.C : null, nW = wItems ? wItems.reduce((a, k) => a + k.items.filter(it => it.st === 'warn').length, 0) : 0;
-      out.cells[c.id] = { st: stOf(v, c.rf, best.status === 'warn' || nW > 0), nWarn: nW, r: c.rf ? null : best.r, rf: c.rf ? best.rf : null, mod: best.mod, check: best.check, loc: best.loc, tab: c.tab, key: best.key || null, scope: ks.scope, step: ks.step, grp: best.grp };
+      // SBDLV (2026-12-03): an LL deflection over the optional criterion with no owner rule (engine status 'review'): REVIEW, not FAIL
+      out.cells[c.id] = { st: best.status === 'review' && isFinite(v) ? 'review' : stOf(v, c.rf, best.status === 'warn' || nW > 0), nWarn: nW, r: c.rf ? null : best.r, rf: c.rf ? best.rf : null, mod: best.mod, check: best.check, loc: best.loc, tab: c.tab, key: best.key || null, scope: ks.scope, step: ks.step, grp: best.grp };
     });
     // warnings of the modules (the Report's own list) and those not in a group's ratio
     if (M && M.sections) M.sections.forEach(s => (s.subs || []).forEach(q => (q.items || []).forEach(it => { if (it.type === 'note' && it.warn && /^Welds: |Not evaluated/.test(it.text || '')) out.warn.push(it.text); })));
@@ -105,6 +128,8 @@
     if (B.wd && B.wd.C) B.wd.C.forEach(c => c.items.forEach(it => { if (it.st === 'warn' || it.st === 'adv') out.warn.push(`Welds: ${c.id} ${it.loc}: ${it.st === 'warn' ? 'Warning' : 'Advisory'}${it.note ? ' (' + it.note + ')' : ''}.`); }));
     if (B.spl && B.spl.list) B.spl.list.forEach(s => (s.warn || []).forEach(w => out.warn.push(`Field splices: ${s.name}: ${w}`)));
     out.warn = [...new Set(out.warn)];
+    // F6 (2026-11-19): span-to-depth guidance (2.5.2.6.3, optional): a note only; not a column, chip, ratio, status or verdict count
+    { const AD = W().SBDAutoDesign; if (AD && AD.depthFlag) { try { const q = AD.depthFlag(P, gi); if (q) out.depth = q; } catch (e) { /* informational only */ } } }
     return out;
   }
   function errOf(B, k, col) {
@@ -119,7 +144,7 @@
   function flexCell(B, c) {
     const F = B.flex; if (!F || F.err) return { st: 'na', tab: 'flex', why: (F && F.err) || B.err.flex || B.err.rt || B.err.an || 'Not calculated.' };
     let best = null;
-    F.rows.forEach((r, i) => r.checks.forEach(k => { if (!(k.inUse && k.na == null && k.ratio !== undefined) || FLEX_CLS(k.id) !== c.id) return; if (!best || gr(k.ratio) > gr(best.k.ratio)) best = { r, i, k }; }));
+    F.rows.forEach((r, i) => r.checks.forEach(k => { if (!(k.inUse && k.na == null && k.ratio !== undefined) || FLEX_CLS(k.id) !== c.id) return; if (!best || gr(k.ratio) > gr(best.k.ratio) || (gr(k.ratio) === gr(best.k.ratio) && W().SBDFlexure.rowCmp(r, best.r, q => FLEX_CLS(q.id) === c.id) > 0)) best = { r, i, k }; }));   // DUCT: a tie, the next ratio
     if (!best) return { st: 'na', tab: 'flex', why: c.id === 'flexSvc' ? 'No Service II check in use.' : 'No check in use.' };
     const f = (x, d) => W().SharedUnits.fmt(x, d);
     return { st: stOf(best.k.ratio, false, false), r: best.k.ratio, mod: 'Flexure', check: `${best.k.id} ${best.k.title}`, loc: `${best.r.name}${best.r.x != null && !/x = /.test(best.r.name) ? `, x = ${f(best.r.x, 2)} ft` : ''}`,
@@ -132,19 +157,25 @@
   function overall(P, list) {
     const n = { pass: 0, fail: 0, review: 0, na: 0, notrun: 0 }, nan = []; let top = null, low = null;
     const byCol = {};
-    list.forEach(G => COLS.forEach(c => { const q = G.cells[c.id]; if (!q) return; n[q.st] = (n[q.st] || 0) + 1;
+    list.forEach(G => ALL.forEach(c => { const q = G.cells[c.id]; if (!q) return; n[q.st] = (n[q.st] || 0) + 1;
       if (q.r != null && !isFinite(q.r) && q.st !== 'notrun') nan.push({ G, c, q });
       if (q.r != null && isFinite(q.r) && (!top || q.r > top.q.r)) top = { G, c, q };   // the governing check: the largest ratio that is a number (one that is not: REVIEW, listed apart)
       if (q.rf != null && isFinite(q.rf) && (!low || q.rf < low.q.rf)) low = { G, c, q };
       const b = byCol[c.id], v = c.rf ? q.rf : q.r;
       if (q.st === 'notrun' || q.st === 'na') { if (!b) byCol[c.id] = { G, c, q }; return; }
       if (!b || b.q.st === 'notrun' || b.q.st === 'na' || (c.rf ? v < (b.c.rf ? b.q.rf : b.q.r) : gr(v) > gr(b.q.r))) byCol[c.id] = { G, c, q }; }));
+    // DK: the deck slab checks, once for the bridge, when the project has them on and a girder module has run
+    const deck = deckOf(P), ran = list.some(G => Object.values(G.cells || {}).some(q => q && q.st !== 'notrun')), deckIn = !!deck && ran;
+    if (deckIn) deck.cells.forEach(q => { n[q.st] = (n[q.st] || 0) + 1;
+      if (q.r != null && !isFinite(q.r)) nan.push({ G: DECK_G, c: DECK_COL, q });
+      if (q.r != null && isFinite(q.r) && (!top || q.r > top.q.r)) top = { G: DECK_G, c: DECK_COL, q }; });
+    if (deckIn) byCol.deck = { G: DECK_G, c: DECK_COL, q: deck.gov };
     const verdict = n.fail ? 'FAIL' : n.review ? 'REVIEW' : n.pass ? 'PASS' : '—';
-    return { n, top, low, nan, byCol, verdict, gov: top || low };
+    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}) };
   }
   /* grpStat(list, grp): one chip of the left summary: the columns of a module group over every girder */
   function grpStat(list, grp) {
-    const cols = COLS.filter(c => c.grp === grp), all = [];
+    const cols = ALL.filter(c => c.grp === grp && (c !== VEH_COL || list.some(G => G.cells[c.id]))), all = [];
     list.forEach(G => cols.forEach(c => { const q = G.cells[c.id]; if (q) all.push({ G, c, q }); }));
     const run = all.filter(z => z.q.st !== 'notrun'), real = run.filter(z => z.q.st !== 'na');
     const rf = cols.every(c => c.rf);
@@ -174,17 +205,31 @@
     if (!J.length) return null;
     if (J.length === 1) return J[0].G;   // one line: its summary unchanged (the line is the type's design line, or the only one)
     const out = { gi, label: lab, cells: {}, warn: [], notes: [], err: {}, lines: J.map(q => q.j), byLine: J.map(q => ({ j: q.j, cells: q.G.cells })) };
-    COLS.forEach(c => { let b = null;
+    ALL.forEach(c => { let b = null;
       J.forEach(q => { const x = q.G.cells[c.id]; if (!x) return; const v = c.rf ? x.rf : x.r;
         const rank = z => z.st === 'notrun' ? 0 : z.st === 'na' ? 1 : 2;
         if (!b || rank(x) > rank(b.x) || (rank(x) === 2 && rank(b.x) === 2 && (c.rf ? v < b.x.rf : gr(v) > gr(b.x.r)))) b = { x, j: q.j }; });
       if (b) out.cells[c.id] = { ...b.x, ln: b.j }; });
     const top = J.reduce((b, q) => { const r = Math.max(-Infinity, ...COLS.filter(c => !c.rf).map(c => { const x = q.G.cells[c.id]; return x && x.st !== 'notrun' && x.st !== 'na' ? gr(x.r) : -Infinity; })); return !b || r > b.r ? { q, r } : b; }, null);
-    out.gov = (top ? top.q.G : J[0].G).gov; out.govLine = top ? top.q.j : J[0].j;
+    out.gov = (top ? top.q.G : J[0].G).gov; out.govLine = top ? top.q.j : J[0].j; if (J[0].G.depth) out.depth = J[0].G.depth;   // F6: per girder type
     const wl = new Map(); J.forEach(q => (q.G.warn || []).forEach(w => { if (!wl.has(w)) wl.set(w, []); wl.get(w).push(q.j); }));   // a warning of several lines listed once, with its lines
     wl.forEach((js, w) => out.warn.push(`${js.map(j => 'G' + (j + 1)).join(', ')}: ${w}`));
     J.forEach(q => { Object.entries(q.G.err || {}).forEach(([k, v]) => { if (!out.err[k]) out.err[k] = v; }); });
     return out;
   }
-  window.SBDSummary = { units, merge, weight, MODS, COLS, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel };
+  /* govLine(byLine) (SBGL, 2026-11-25, engineer's request; display only): the governing line of a girder type from the Summary cells of each
+     of its lines (byLine: [{ j, cells }], merge()'s byLine or one entry per line): the line with the highest controlling ratio (the largest
+     demand / capacity of the type's checks, the D/C columns; a ratio not a number counts as the largest, as in merge(); the rating factor
+     columns are not ratios and are left out); on a tie the next largest ratio of each line decides, and so on; a full tie: the first line.
+     null while a line has a check not run yet (the governing line is not known) or with no line. Returns { j, r, col, ratios }. */
+  function govLine(byLine) {
+    const L = (byLine || []).filter(q => q && q.cells); if (!L.length) return null;
+    if (L.some(q => Object.values(q.cells).some(x => x && x.st === 'notrun'))) return null;
+    const rs = L.map(q => { const v = COLS.filter(c => !c.rf).map(c => { const x = q.cells[c.id]; return x && x.st !== 'na' && x.r != null ? { r: gr(x.r), c } : null; }).filter(Boolean).sort((a, b) => b.r - a.r);
+      return { j: q.j, v }; });
+    const cmp = (a, b) => { for (let i = 0; i < Math.max(a.v.length, b.v.length); i++) { const x = a.v[i] ? a.v[i].r : -Infinity, y = b.v[i] ? b.v[i].r : -Infinity; if (x !== y) return y - x > 0 ? 1 : -1; } return a.j - b.j; };
+    const best = rs.slice().sort(cmp)[0];
+    return { j: best.j, r: best.v.length ? best.v[0].r : NaN, col: best.v.length ? best.v[0].c.id : null, ratios: rs.map(q => ({ j: q.j, r: q.v.length ? q.v[0].r : NaN })) };
+  }
+  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G };
 })();

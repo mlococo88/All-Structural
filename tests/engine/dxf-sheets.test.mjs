@@ -9,6 +9,25 @@
 //    list too (the section sheet kept its scale, so the sheets after it did not move). SBTXT (2026-11-11) re-recorded every sheet (RECORD_DXF=1):
 //    the paper-D framing plans (labels moved) and on paper B the split plan and section sheets, the cover (sheet index) and the sheet numbers
 //    of every later sheet; every other D sheet identical (fixlog/steel-bridge.md SBTXT lists them).
+//    LDRA (2026-12-02) re-recorded every sheet (RECORD_DXF=1): filled arrowheads on the leaders and dimensions; the entity lists
+//    were diffed first: only arrowhead SOLIDs added, the weld symbols' two-line arrowheads removed, the dimensions flagged (fixlog LDRA).
+//    SFIL (2026-12-02) re-recorded every sheet (RECORD_DXF=1): the section fills, default Color. Diffed first: with fill 'off' every sheet
+//    hashed as the baseline before (196 of 196); in each mode (color, hatch, both) every sheet's entities other than the fill / hatch (bg)
+//    entities are those of 'off', in order, and the bg entities and the only new layers are *-FILL / *-HATCH (every sheet's hash changes
+//    because the set's layer table gains those layers; fills on the sec, gsec, oh and cf sheets of these sets).
+//    SBELB (2026-12-04) re-recorded every sheet (RECORD_DXF=1): paper B only (drawings split over "(1 OF n)" sheets, the title block cells,
+//    the cover's index in columns; 161 B entries changed, 60 new); no paper-D entry changed (fixlog SBELB).
+//    SBTB (2026-12-04) re-recorded every sheet (RECORD_DXF=1): paper B only, the title block 1.3 in tall (was 2.6 in) and the drawing
+//    area 7.75 in tall (was 6.45 in): every B entry changed (167), 30 B sheets fewer (fewer table pages), some B scales larger; no paper-D
+//    entry changed (168 of 168 identical; fixlog SBTB).
+//    SBMD (2026-12-05) re-recorded the girder section sheets only (RECORD_DXF='gsec*'; 10 entries, every project, D and B): the dead-load
+//    table's title (the MassDOT method's label) and its distribution column ("MASSDOT 3.5.3 (BY BEAM CLASS)", was "MASSDOT PILE-CAP"), the
+//    column wider for it; the entities were diffed against origin/main first: no other text or number changed (fixlog SBMD).
+//    GSALL (2026-12-08) re-recorded the girder section sheets only (RECORD_DXF='gsec*'; also dxf-sheets-off.json, RECORD_DXF_OFF='gsec*'):
+//    every distinct plate set drawn, each with its station ranges and regions, two notes added; the two payload projects gain a section
+//    (their intermediate plates near the piers), their paper-D sheet split in two at 1:16 (was one at 1:32) and one more B sheet. Diffed
+//    against origin/main first (texts of every gsec sheet): only the section titles' region and station lines, the notes and, on the payloads,
+//    the new section and the sheet numbering changed; no other entry changed (fixlog GSALL).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).
@@ -41,21 +60,42 @@ export function projects() {
 // one sheet as its own DXF: its entities with the set's tables
 function sheetDxf(D, s) { const D2 = X.drawing({ prefix: 'S-' }); D2.E = D.E.slice(s.i0, s.i1); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds; return D2.toDXF({ ltscale: 1 }); }
 
+// GSEC (2026-12-01): the girder section sheets (ids gsec<pg>, gsec<pg><n>) are new: recorded with RECORD_DXF='gsec*'. Every other sheet is
+// compared as before, built with the new sheets left out (opt.only: every other id), so its numbering, the cover's index and its offset
+// are those of the set before; and in the whole set (with the new sheets) every other sheet is shown to differ from that only by its
+// "n OF N" text, its x offset (whole sheets moved right) and, on the cover, the index rows of the new sheets.
+const isNew = id => /^gsec/.test(id);
 test('SBXS: every sheet other than the typical section is byte-identical to origin/main (SHA-256 of each sheet as its own DXF)', () => {
-  const got = {};
+  const got = {}; let nCmp = 0;
   for (const [name, P] of projects()) for (const paper of ['D', 'B']) {
     const G = DW.model(P); assert.equal(G.errors.length, 0, name + ': ' + G.errors.join(' '));
-    const B = SH.build(G, null, { paper, date: '2026-11-10' });
-    B.sheets.forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
+    const B = SH.build(G, null, { paper, date: '2026-11-10' }), old = B.sheets.filter(s => !isNew(s.id)).map(s => s.id);
+    const B0 = SH.build(G, null, { paper, date: '2026-11-10', only: old });
+    assert.deepEqual(B0.sheets.map(s => s.id), old, `${name} ${paper}: the set without the new sheets`);
+    assert.ok(B.sheets.some(s => isNew(s.id)), `${name} ${paper}: a girder section sheet`);
+    B0.sheets.forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B0.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
+    B.sheets.filter(s => isNew(s.id)).forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
+    // the whole set: each other sheet = the same sheet of B0, moved by the offset, apart from "n OF N" (and the cover's index)
+    B0.sheets.forEach(s0 => { const s = B.sheets.find(q => q.id === s0.id), E0 = B0.D.E.slice(s0.i0, s0.i1), E = B.D.E.slice(s.i0, s.i1), dx = s.ox - s0.ox, w = `${name} ${paper} ${s.id}`;
+      // the cover may change scale: with the new sheets a too-long index moves the "not in this set" list (paper B, 11 girders: from 1:1200, not fitting, to full size)
+      if (s.id === 'cover') { assert.ok(!s.over, w + ': fits'); const T = E.filter(e => e.t === 'TEXT').map(e => e.s); B.sheets.filter(q => isNew(q.id)).forEach(q => assert.ok(T.includes(X.str(q.title)), `${w}: index lists ${q.title}`)); return; }
+      assert.equal(s.k, s0.k, w + ': scale'); assert.equal(E.length, E0.length, w + ': entity count');
+      E.forEach((e, i) => { const f = E0[i]; assert.equal(e.t, f.t, w); assert.equal(e.l, f.l, w);
+        if (e.t === 'TEXT' && /^\d+ OF \d+$/.test(e.s)) { assert.equal(e.s, `${s.n} OF ${B.sheets.length}`, w); assert.equal(f.s, `${s0.n} OF ${B0.sheets.length}`, w); }
+        else if (e.t === 'TEXT' || e.t === 'DIM') assert.equal(e.s, f.s, w);
+        e.pts.forEach((p, k) => { close(p[0] - dx, f.pts[k][0], 1e-6, w + ' x'); close(p[1], f.pts[k][1], 1e-6, w + ' y'); }); });
+      nCmp++; });
   }
   const n = Object.keys(got).length; assert.ok(n > 100, 'cases ' + n);
-  // RECORD_DXF=1 records every sheet; RECORD_DXF=<ids> (comma-separated sheet ids, e.g. "sec" for SBXS, "plan,erect" for SBFLIP) only those sheets
+  // RECORD_DXF=1 records every sheet; RECORD_DXF=<ids> (comma-separated sheet ids, e.g. "sec" for SBXS, "plan,erect" for SBFLIP; "gsec*": every
+  // id starting with gsec) only those sheets (added when new)
+  const sel = (ids, k) => { const id = k.split('|')[2]; return ids.some(i => (i.endsWith('*') ? id.startsWith(i.slice(0, -1)) : id === i)); };
   if (process.env.RECORD_DXF) { const ids = process.env.RECORD_DXF === '1' ? null : process.env.RECORD_DXF.split(','), keep = ids ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : null;
-    const out = keep ? Object.fromEntries(Object.entries(keep).map(([k, v]) => [k, ids.includes(k.split('|').pop()) ? got[k] : v])) : got;
+    const out = keep ? { ...keep } : got; if (keep) Object.keys(got).forEach(k => { if (sel(ids, k)) out[k] = got[k]; });
     fs.writeFileSync(BASE, JSON.stringify(out, null, 0).replace(/,"/g, ',\n"') + '\n'); console.log(`       recorded ${n} sheet hashes${keep ? ` (the "${ids.join('", "')}" sheets only)` : ''} in ${path.relative(ROOT, BASE)}`); return; }
-  const want = JSON.parse(fs.readFileSync(BASE, 'utf8')), diff = Object.keys(want).filter(k => want[k] !== got[k]), miss = Object.keys(want).filter(k => !(k in got));
-  assert.deepEqual(miss, [], 'sheets not built'); assert.deepEqual(diff, [], 'DXF changed');
-  console.log(`       ${n / 2} sheets identical to the baseline (${Object.keys(want).filter(k => /\|sec$/.test(k)).length} typical-section sheets re-recorded for SBXS, ${Object.keys(want).filter(k => /\|(plan|erect)$/.test(k)).length} framing-plan and erection sheets for SBFLIP; SBTXT: every sheet re-recorded (RECORD_DXF=1): the D plans, every B sheet (numbering), the B plan and section split)`);
+  const want = JSON.parse(fs.readFileSync(BASE, 'utf8')), diff = Object.keys(want).filter(k => want[k] !== got[k]), miss = Object.keys(want).filter(k => !(k in got)), extra = Object.keys(got).filter(k => !(k in want));
+  assert.deepEqual(miss, [], 'sheets not built'); assert.deepEqual(diff, [], 'DXF changed'); assert.deepEqual(extra, [], 'sheets not in the baseline');
+  console.log(`       ${n / 2} sheets identical to the baseline (${Object.keys(want).filter(k => /\|gsec\d*$/.test(k)).length} girder section sheets recorded for GSEC; ${nCmp} other sheets in the whole set equal to the set without them but for "n OF N" and the offset); SBXS, SBFLIP, SBTXT re-recordings as before`);
 });
 
 import { textOverlaps, textLineHits, describe, describeHit } from './overlap.mjs';

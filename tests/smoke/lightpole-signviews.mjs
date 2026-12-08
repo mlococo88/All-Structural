@@ -3,7 +3,7 @@
 // Drawings tab, monopost and two-post, IBC and LRFDLTS modes, at 1280 and 390 px. Headless Chromium (three.js r128 and KaTeX served
 // from tests/libs). Checks per case: no console / page errors; the Drawings sheets build (front, side, plan, section(s), plate, notes),
 // the DXF passes SharedDxf.validate and has no NaN / undefined; no text of a sheet overlaps another text (tests/engine/overlap.mjs);
-// the sheet values are the tool's results (embedment d or L, bars); the 3D canvas renders (non-blank pixels) with the layer toggles,
+// the sheet values are the tool's results (embedment d or L to 1/16 in since LPDW2, bars); the 3D canvas renders (non-blank pixels) with the layer toggles,
 // views and Save PNG; no horizontal page scroll; the pole mode has no 3D card. Display only: nothing here checks or changes a result.
 //   node tests/smoke/lightpole-signviews.mjs [--shots <dir>]
 import fs from 'fs';
@@ -69,7 +69,7 @@ for (const vw of [1280, 390]) for (const [name, mut] of Object.entries(CASES)) {
       check(r.sheets && r.sheets.map(s => s.id).join(',').startsWith('elev,side,plan,sec0'), `${tag}: sheets ${r.sheets && r.sheets.map(s => s.id + '@' + s.k).join(' ')}`);
       check(r.sheets && r.sheets.every(s => !s.over), `${tag}: every sheet fits at a standard scale`);
       check(r.dxfOk && !r.nan, `${tag}: DXF valid, no NaN/undefined ${r.dxfErr.join('; ')}`);
-      const d0 = X.fmtFtIn(r.d[0] * 12), lbl = name.startsWith('lts') ? 'L = ' : 'd = ';
+      const d0 = X.fmtFtIn16(r.d[0] * 12), lbl = name.startsWith('lts') ? 'L = ' : 'd = ';
       check(r.allText.includes(lbl + d0), `${tag}: the embedment of the results is dimensioned (${lbl}${d0})`);
       check(r.allText.includes(r.bars[0].replace(/^\(\d+\) /, m => m) + ' VERT.'), `${tag}: the cage of the results is called out (${r.bars[0]})`);
       for (const s of r.sheets) { const D = { E: s.E, h: 0.1 * s.k }, ov = textOverlaps(D, X); check(!ov.length, `${tag}: sheet ${s.id}: no text overlaps${ov.length ? ' — ' + ov.slice(0, 3).map(describe).join('; ') : ''}`); }

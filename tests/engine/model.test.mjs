@@ -19,13 +19,14 @@ test('default project: valid, schema v1, keys prefixed sbd2.', () => {
 
 test('validation: bad inputs are reported with their path', () => {
   const p = M.defaultProject();
-  p.spans.lengths[1] = -5; p.girders[0].segments[1].x0 = 90; p.girders[0].segments[2].tw = 0; p.deck.rebar.top.c = 9; p.materials.steel.web = 'A992';
+  p.spans.lengths[1] = -5; p.girders[0].segments[1].x0 = 90; p.girders[0].segments[2].tw = 0; p.deck.rebar = { top: { A: 6.6, c: 9 }, bot: { A: 3.2, c: 1.75 } }; delete p.deckDesign; delete p.deck.longBars; p.materials.steel.web = 'A992';   // SBLB: deck.rebar, a layer as saved (legacy)
   const paths = M.validate(p).errors.map(e => e.path);
   ['spans.lengths.1', 'girders.0.segments.1.x0', 'girders.0.segments.2.tw', 'deck.rebar.top.c', 'materials.steel.web'].forEach(k => assert.ok(paths.includes(k), k));
 });
 
 test('save / load round trip; nothing written outside sbd2.*', () => {
   const s = store({ 'stgirder.session': 'x' }), p = M.defaultProject(); p.project.name = 'Test bridge';
+  p.girders.forEach(g => { g.beffOv = false; });   // BEFF (2026-11-25): the flag as the app now saves it (the load writes it on a project saved without it)
   assert.equal(M.save(s, p), true);
   assert.deepEqual([...s.m.keys()].sort(), ['sbd2.project.current', 'stgirder.session']);
   const r = M.load(s); assert.equal(r.source, 'saved'); assert.deepEqual(plain(r.project), plain(p));
@@ -40,7 +41,8 @@ test('an unreadable saved project is kept under a backup key, not lost', () => {
 });
 
 test('JSON export / import; newer versions refused; old GirderDetail and ST-Girder files refused without engine/legacy.js', () => {
-  const p = M.defaultProject(), r = M.importJSON(M.exportJSON(p));
+  const p = M.defaultProject(); p.girders.forEach(g => { g.beffOv = false; });   // BEFF (2026-11-25): the flag as the app now saves it (the load writes it on a project saved without it)
+  const r = M.importJSON(M.exportJSON(p));
   assert.equal(r.ok, true); assert.deepEqual(plain(r.project), plain(p));
   assert.equal(M.importJSON(JSON.stringify({ ...p, version: 2 })).ok, false);
   assert.equal(M.importJSON('nope').ok, false);

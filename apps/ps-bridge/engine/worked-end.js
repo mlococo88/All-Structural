@@ -22,6 +22,38 @@
   const ckIx = (R, name) => R.checks.findIndex(c => c.n === name);
   const rowAt = (R, x) => R.grid.reduce((b, r) => Math.abs(r.x - x) < Math.abs(b.x - x) ? r : b, R.grid[0]);
 
+  /* EZNI (2026-11-25, engineer: "no calculus in the app output"): the concrete tensile force of 5.9.2.3.1b worked by parts instead of
+     as an integral. EZX (2026-11-25, engineer: "Merge, then exact"): the parts are the engine's value now; they are computed by
+     engine/reltension.js (PSBRelTension.parts, moved there from this file unchanged), which also puts their sum into R. tensionParts
+     here is that function (kept under this name for the tests and callers of PR #1714).
+     tensionSteps(add, o) adds the steps: the tension depth (o.P + '.c'), one per part (o.P + '.p1' …: F_i = A_i f_i, the area, centroid
+       and stress at the centroid worked in the note) and the total (o.P: T = F_1 + F_2 + …, value o.T the engine's, o.path its R path);
+       o = { P, G, fTop, fBot, T, sym, label, x, src (where the fibre stresses are worked: a sentence), what (default 'Release fibre stresses'), ref, path }. Returns the parts. */
+  const tensionParts = (G, fTop, fBot) => window.PSBRelTension.parts(G, fTop, fBot);
+  function tensionSteps(add, o) {
+    const { n, par } = PW(), tp = tensionParts(o.G, o.fTop, o.fBot), G = o.G, h = G.h, fib = tp.from, w = fib === 'top' ? 'below the top' : 'above the soffit';
+    const stress = `f_top = ${n(o.fTop, 3)} ksi, f_bot = ${n(o.fBot, 3)} ksi (+ = compression)`;
+    if (!fib) { add({ id: o.P, label: o.label, sym: o.sym, eq: '', sub: '', value: o.T, unit: 'kip', d: 1, ref: o.ref, note: `No fibre in tension: ${stress}, ${o.src}` }, undefined, o.path); return tp; }
+    const ft = -tp.ft, fo = tp.fo, Ft = fib === 'top' ? 'f_{top}' : 'f_{bot}', Fo = fib === 'top' ? 'f_{bot}' : 'f_{top}', cs = fib === 'top' ? 'c_{top}' : 'c_{bot}';
+    if (tp.full) add({ id: o.P + '.c', label: `Depth of the tension zone (x = ${n(o.x, 2)} ft): both fibres in tension, the whole depth`, sym: cs, eq: 'h', sub: n(h, 2), value: tp.c, unit: 'in', d: 2,
+      note: `${o.what || 'Release fibre stresses'} ${stress}, ${o.src}` }, h);
+    else add({ id: o.P + '.c', label: `Depth of the tension zone ${w} (x = ${n(o.x, 2)} ft; fibre stresses linear over the depth)`, sym: cs, eq: `\\frac{h\\,|${Ft}|}{|${Ft}| + |${Fo}|}`,
+      sub: `\\frac{${n(h, 2)}(${n(ft, 3)})}{${n(ft, 3)} + ${n(fo, 3)}}`, value: tp.c, unit: 'in', d: 2, note: `${o.what || 'Release fibre stresses'} ${stress}, ${o.src}` }, h * ft / (ft + fo));
+    const fEq = (q, i) => tp.full ? `f_${i} = |${fib === 'top' ? 'f_top' : 'f_bot'}| + (|${fib === 'top' ? 'f_bot' : 'f_top'}| − |${fib === 'top' ? 'f_top' : 'f_bot'}|) ȳ_${i} / h = ${n(ft, 3)} + (${n(-fo, 3)} − ${n(ft, 3)})(${n(q.dbar, 3)})/${n(h, 2)}`
+      : `f_${i} = |${fib === 'top' ? 'f_top' : 'f_bot'}|(1 − ȳ_${i}/c) = ${n(ft, 3)}(1 − ${n(q.dbar, 3)}/${n(tp.c, 3)})`;
+    tp.parts.forEach((q, j) => { const i = j + 1;
+      const aTxt = q.k === 1 ? `A_${i} = (b_a + b_b)/2 × t = (${n(q.ba, 2)} + ${n(q.bb, 2)})/2 × ${n(q.t, 3)} = ${n(q.A, 2)} in² (b_a, b_b: the outline's widths at ${n(q.da, 2)} and ${n(q.db, 2)} in)`
+        : `A_${i} = ${n(q.A, 2)} in²: the outline's ${q.k} straight-sided pieces between these depths (a curved fillet), each (b_a + b_b)/2 × t, summed`;
+      const yTxt = q.k === 1 ? `centroid ȳ_${i} = d_a + t(b_a + 2b_b)/(3(b_a + b_b)) = ${n(q.da, 3)} + ${n(q.t, 3)}(${n(q.ba, 2)} + 2(${n(q.bb, 2)}))/(3(${n(q.ba, 2)} + ${n(q.bb, 2)})) = ${n(q.dbar, 3)} in ${w}`
+        : `centroid ȳ_${i} = Σ A ȳ / Σ A over the pieces = ${n(q.dbar, 3)} in ${w}`;
+      add({ id: `${o.P}.p${i}`, label: `Tension zone, part ${i}: ${q.name}, ${n(q.da, 2)} to ${n(q.db, 2)} in ${w}`, sym: `F_{${i}}`, eq: `A_{${i}}\\,f_{${i}}`, sub: `${n(q.A, 2)}(${n(q.f, 4)})`, value: q.F, unit: 'kip', d: 2,
+        note: `${aTxt}; ${yTxt}; ${fEq(q, i)} = ${n(q.f, 4)} ksi (tension at the centroid). F = A f(centroid) is exact for a stress linear over the depth.` }, q.A * q.f); });
+    add({ id: o.P, label: o.label, sym: o.sym, eq: tp.parts.map((q, j) => `F_{${j + 1}}`).join(' + '), sub: tp.parts.map(q => n(q.F, 2)).join(' + '), value: o.T, unit: 'kip', d: 1, ref: o.ref,
+      note: 'The sum of the parts is the engine\'s value (EZX, 2026-11-25: summed exactly by parts, engine/reltension.js). ' + (G.isNext ? 'NEXT: the flange and the two stems; the gap between the stems is not concrete (EZN, 2026-11-25).' : 'Gross outline: voids ignored, which over-states T.') }, tp.T, o.path);
+    void par;
+    return tp;
+  }
+
   function endzone(inp, R) {
     const { kit, n, g, par } = PW(), K = kit('ez'), add = K.add;
     const G = R.g, ss = R.ss, L = R.L, o = inp.opt, Pi = ss.Aps * R.fpi;
@@ -53,12 +85,14 @@
         note: 'A detailing rule, not a force check; the bars must also be shaped to enclose the strands (a detail the app cannot verify).' }, Math.max(cf.parts[0].r, cf.parts[1].r, cf.parts[2].r), `checks.${kC}.r`);
     }
     // bonded release-tension steel (5.9.2.3.1b)
+    let relParts = null;   // EZNI: the parts of T_top / T_bot (tensionParts), for the card's table (ui/endzone.js); display only
     if (o.relBondedReinf) {
       const rs = R.relSteel, kR = ckIx(R, 'Release tens. steel (5.9.2.3.1b)'), cT = R.checks[ckIx(R, 'Release tens')], cB = R.checks[ckIx(R, 'Release tens (+M, bot)')], rT = rowAt(R, cT.loc), rB = rowAt(R, cB.loc);
       add({ id: 'rel.fs', label: 'Stress in the bonded steel', sym: 'f_{s}', eq: '\\min(0.5\\,f_{y},\\ 30)', sub: `\\min(0.5(${n(+o.relFy || 60, 0)}),\\ 30)`, value: rs.fs, unit: 'ksi', d: 1, ref: A10 + 'Table 5.9.2.3.1b-1' }, Math.min(0.5 * (+o.relFy || 60), 30), 'relSteel.fs');
-      add({ id: 'rel.Ttop', label: `Concrete tensile force at release, top tension (x = ${n(rT.x, 2)} ft)`, sym: 'T_{top}', eq: '\\int_{f<0} (-f)\\,b(y)\\,dy', sub: `f_{top} = ${par(rT.relTop, 3)},\\ f_{bot} = ${par(rT.relBot, 3)}\\ \\text{ksi}`, value: rs.Ttop, unit: 'kip', d: 1, ref: A10 + 'Table 5.9.2.3.1b-1',
-        note: 'Fibre stresses linear over the girder depth (release, Stresses tab); the tension area integrated over the section width at 240 strips (the engine\'s).' }, undefined, 'relSteel.Ttop');
-      add({ id: 'rel.Tbot', label: `Concrete tensile force at release, bottom tension (x = ${n(rB.x, 2)} ft)`, sym: 'T_{bot}', eq: '\\int_{f<0} (-f)\\,b(y)\\,dy', sub: `f_{top} = ${par(rB.relTop, 3)},\\ f_{bot} = ${par(rB.relBot, 3)}\\ \\text{ksi}`, value: rs.Tbot, unit: 'kip', d: 1 }, undefined, 'relSteel.Tbot');
+      const src = 'the release stresses of the Stresses tab at this station (§st.rt and §st.rtb).', ref = A10 + 'Table 5.9.2.3.1b-1';
+      relParts = {};
+      relParts.top = tensionSteps(add, { P: 'rel.Ttop', G, fTop: rT.relTop, fBot: rT.relBot, T: rs.Ttop, sym: 'T_{top}', x: rT.x, src, ref, path: 'relSteel.Ttop', label: `Concrete tensile force at release, top tension (x = ${n(rT.x, 2)} ft)` });
+      relParts.bot = tensionSteps(add, { P: 'rel.Tbot', G, fTop: rB.relTop, fBot: rB.relBot, T: rs.Tbot, sym: 'T_{bot}', x: rB.x, src, ref: '', path: 'relSteel.Tbot', label: `Concrete tensile force at release, bottom tension (x = ${n(rB.x, 2)} ft)` });
       add({ id: 'rel.As', label: `Bonded steel required (governing: ${rs.where})`, sym: 'A_{s,req}', eq: '\\frac{\\max(T_{top}, T_{bot})}{f_{s}}', sub: `\\frac{${n(rs.T, 2)}}{${n(rs.fs, 1)}}`, value: rs.AsReq, unit: 'in^{2}', d: 2, ref: A10 + 'Table 5.9.2.3.1b-1' }, rs.fs > 0 ? rs.T / rs.fs : 0, 'relSteel.AsReq');
       add({ id: 'rel.dc', label: 'Ratio, bonded release-tension steel', sym: 'D/C', eq: '\\frac{A_{s,req}}{A_{s,prov}}', sub: `\\frac{${n(rs.AsReq, 3)}}{${n(rs.AsProv, 2)}}`, value: R.checks[kR].r, unit: '', d: 3, ok: R.checks[kR].pass,
         note: 'The 0.24√f′ci release tension limit is used only with this steel (Stresses tab).' }, rs.AsReq > 1e-9 ? (rs.AsProv > 0 ? rs.AsReq / rs.AsProv : 99) : 0, `checks.${kR}.r`);
@@ -92,7 +126,8 @@
       if (!(inp.cont && inp.cont.on)) add({ id: 'db.max', label: 'Longest debond length, simple span (display; the engine checks it as a warning)', sym: 'x_{db,max}', eq: '\\min\\left(0.20\\,L,\\ \\frac{L}{2} - \\frac{\\ell_{d}}{12}\\right)', sub: `\\min\\left(0.20(${n(L, 2)}),\\ \\frac{${n(L, 2)}}{2} - \\frac{${n(R.ldDebond, 1)}}{12}\\right)`, value: Math.min(0.2 * L, L / 2 - R.ldDebond / 12), unit: 'ft', d: 2, ref: A10 + '5.9.4.3.3(G)' });
     }
     void g;
-    return K.done();
+    const out = K.done(); if (relParts) out.relParts = relParts;
+    return out;
   }
 
   function camber(inp, R) {
@@ -111,7 +146,10 @@
     }
     add({ id: 'dPS', label: 'Prestress camber at midspan', sym: '\\Delta_{ps}', eq: ss.nh > 0 ? '\\Delta_{ps,s} + \\Delta_{ps,h}' : '\\Delta_{ps,s}', sub: ss.nh > 0 ? `${n(rv.d1, 4)} + ${n(rv.d2, 4)}` : n(rv.d1, 4), value: c.dPS, unit: 'in', d: 3, note: 'Upward. E_ci and the gross girder section I_g (release).' }, rv.d1 + rv.d2, 'cam.dPS');
     add({ id: 'dSW', label: 'Self-weight deflection (bare girder, release)', sym: '\\Delta_{sw}', eq: '\\frac{5\\,w_{g}L^{4}}{384\\,E_{ci}I_{g}}', sub: `\\frac{5(${n(R.wG / 12, 5)})(${n(Lin, 0)})^{4}}{384(${n(Eci, 0)})(${g(Ig, 0)})}`, value: c.dSW, unit: 'in', d: 3, note: 'Downward; w_g in kip/in.' }, 5 * (R.wG / 12) * Math.pow(Lin, 4) / (384 * Eci * Ig), 'cam.dSW');
-    add({ id: 'dDK', label: 'Deck and haunch deflection (DC1 on the bare girder)', sym: '\\Delta_{dk}', eq: '\\frac{5\\,w_{dk}L^{4}}{384\\,E_{c}I_{g}}', sub: `\\frac{5(${n(R.wDk / 12, 5)})(${n(Lin, 0)})^{4}}{384(${n(Ec, 0)})(${g(Ig, 0)})}`, value: c.dDK, unit: 'in', d: 3, note: 'Downward; the wet deck on the girder alone, final girder modulus E_c.' }, 5 * (R.wDk / 12) * Math.pow(Lin, 4) / (384 * Ec * Ig), 'cam.dDK');
+    // UT-N: the future utility allowance (R.ut.wUF, engine/ut.js) is not in the camber: w_dk = w_DC1 − w_UF (§ld.ut.cam); none: w_DC1 as before
+    const wUF = R.ut && R.ut.wUF ? R.ut.wUF : 0, wdk = wUF ? R.wDk - wUF : R.wDk;
+    add({ id: 'dDK', label: 'Deck and haunch deflection (DC1 on the bare girder)', sym: '\\Delta_{dk}', eq: wUF ? '\\frac{5(w_{DC1} - w_{UF})L^{4}}{384\\,E_{c}I_{g}}' : '\\frac{5\\,w_{dk}L^{4}}{384\\,E_{c}I_{g}}', sub: `\\frac{5(${n(wdk / 12, 5)})(${n(Lin, 0)})^{4}}{384(${n(Ec, 0)})(${g(Ig, 0)})}`, value: c.dDK, unit: 'in', d: 3,
+      note: 'Downward; the wet deck on the girder alone, final girder modulus E_c.' + (wUF ? ` w_DC1 − w_UF = ${n(R.wDk, 4)} − ${n(wUF, 4)} = ${n(wdk, 4)} klf: the future utility allowance is not in the camber (§ld.ut.cam, Loads & LLDF tab).` : '') + (R.ut && R.ut.wUT ? ' w_DC1 includes the utility on the noncomposite section (§ld.ut.wNC).' : '') }, 5 * (wdk / 12) * Math.pow(Lin, 4) / (384 * Ec * Ig), 'cam.dDK');
     if (c.dDia > 1e-4) { const D = (inp.loads.diaph || []).filter(d => +d.P > 0 && +d.a * 12 >= 0 && +d.a * 12 <= Lin).map(d => { const a0 = +d.a * 12; return { P: +d.P, a: a0 > Lin / 2 ? Lin - a0 : a0 }; });
       add({ id: 'dDia', label: 'Diaphragm point loads (DC1 on the bare girder)', sym: '\\Delta_{dia}', eq: '\\sum \\frac{P\\,a(3L^{2} - 4a^{2})}{48\\,E_{c}I_{g}}', sub: D.map(q => `\\frac{${n(q.P, 2)}(${n(q.a, 1)})(3(${n(Lin, 0)})^{2} - 4(${n(q.a, 1)})^{2})}{48(${n(Ec, 0)})(${g(Ig, 0)})}`).join(' + '), value: c.dDia, unit: 'in', d: 3, note: 'a from the nearer bearing.' },
         D.reduce((s, q) => s + q.P * q.a * (3 * Lin * Lin - 4 * q.a * q.a) / (48 * Ec * Ig), 0), 'cam.dDia'); }
@@ -124,15 +162,45 @@
     add({ id: 'final', label: 'Final long-term camber', sym: '\\Delta_{final}', eq: `C_{ps,F}\\Delta_{ps} - C_{sw,F}\\Delta_{sw} - C_{dk,F}${c.dDia > 1e-4 ? '(\\Delta_{dk} + \\Delta_{dia})' : '\\Delta_{dk}'} - C_{sd,F}\\Delta_{sd}`, sub: `${n(+m.psF, 2)}(${n(c.dPS, 4)}) - ${n(+m.swF, 2)}(${n(c.dSW, 4)}) - ${n(+m.dkF, 2)}(${n(dk, 4)}) - ${n(+m.sdF, 2)}(${n(c.dSD, 4)})`, value: c.final, unit: 'in', d: 3, ref: 'PCI Design Handbook' },
       m.psF * c.dPS - m.swF * c.dSW - m.dkF * c.dDK - m.dkF * c.dDia - m.sdF * c.dSD, 'cam.final');
     const MLLd = c.MLLd != null ? c.MLLd : R.MLL, den = c.llDen || 800, kL = ckIx(R, 'LL deflection');
+    // LLDEF (2026-12-04, §4): g_Δ and the 3.6.1.3.2 load (engine/lldef.js) in place of the engine's equivalent uniform load; a result
+    // without R.lldef (the module not loaded): the engine's step as before
+    if (!(window.PSBLLDef && window.PSBLLDef.steps(add, R, { n, g })))
     add({ id: 'dLL', label: 'Live-load deflection (equivalent uniform load, composite section)', sym: '\\Delta_{LL}', eq: '\\frac{5\\,M_{LL}L^{2}}{48\\,E_{c}I_{c}}', sub: `\\frac{5(${g(MLLd * 12, 0)})(${n(Lin, 0)})^{2}}{48(${n(Ec, 0)})(${g(Ic, 0)})}`, value: c.dLL, unit: 'in', d: 3, ref: A10 + '2.5.2.6.2',
       note: `M_LL = ${n(MLLd, 1)} kip-ft per girder (LL + IM with DF_M)${c.MLLd != null ? '; simple-span estimate on a continuous unit' : ''}.` }, 5 * (MLLd * 12) * Lin * Lin / (48 * Ec * Ic), 'cam.dLL');
-    add({ id: 'llLim', label: `Live-load deflection limit${c.llDen ? ' (MassDOT 3.5.6.1)' : ''}`, sym: '\\Delta_{lim}', eq: `\\frac{L}{${den}}`, sub: `\\frac{${n(Lin, 0)}}{${den}}`, value: c.llLim, unit: 'in', d: 3, ref: c.llDen ? 'MassDOT 3.5.6.1' : A10 + '2.5.2.6.2' }, Lin / den, 'cam.llLim');
+    // LLDL (2026-12-04): the limit's source from engine/lldef.js (R.lldef.lim: entered, RIDOT 2.4.2.6, MassDOT 3.5.6.1 or AASHTO); without it as before
+    const lim = R.lldef && R.lldef.lim, LDF = window.PSBLLDef, REF = { RIDOT: 'RIDOT BDM 2.4.2.6', MassDOT: 'MassDOT 3.5.6.1', entered: 'entered (Loads tab)', aashto: A10 + '2.5.2.6.2' };
+    if (lim && LDF) add({ id: 'llLim', label: `Live-load deflection limit (${lim.src === 'aashto' ? 'AASHTO' : lim.src === 'entered' ? 'entered' : lim.src})`, sym: '\\Delta_{lim}', eq: `\\frac{L}{${den}}`, sub: `\\frac{${n(Lin, 0)}}{${den}}`, value: c.llLim, unit: 'in', d: 3, ref: REF[lim.src],
+      note: LDF.limitText(lim) + '.' }, Lin / den, 'cam.llLim');
+    else add({ id: 'llLim', label: `Live-load deflection limit${c.llDen ? ' (MassDOT 3.5.6.1)' : ''}`, sym: '\\Delta_{lim}', eq: `\\frac{L}{${den}}`, sub: `\\frac{${n(Lin, 0)}}{${den}}`, value: c.llLim, unit: 'in', d: 3, ref: c.llDen ? 'MassDOT 3.5.6.1' : A10 + '2.5.2.6.2' }, Lin / den, 'cam.llLim');
     add({ id: 'll.r', label: 'Ratio, live-load deflection', sym: 'D/C', eq: '\\frac{\\Delta_{LL}}{\\Delta_{lim}}', sub: `\\frac{${n(c.dLL, 3)}}{${n(c.llLim, 3)}}`, value: R.checks[kL].r, unit: '', d: 3, ok: R.checks[kL].pass }, c.dLL / c.llLim, `checks.${kL}.r`);
     const hM = R.haunch[5];
+    if (R.hp && window.PSBHaunch) {
+      // HP (2026-11-25, §4; engine/haunch.js): t_h is the minimum haunch at midspan; the haunch grows toward the bearings by the camber at deck
+      // placement, t_h(x) = max(t_h + Δ_deck(1 − ψ), 0.5), for every Δ_deck (engineer 2026-11-26: Δ_deck < 0, t_h stays at midspan; the sag warning)
+      const HP = window.PSBHaunch, h0 = R.haunch[0], neg = c.afterDeck < 0;
+      const eqOf = psi => `\\max(t_{h} + \\Delta_{deck}(1 - \\psi),\\ 0.5),\\ \\psi = ${psi}`;
+      const subOf = (psi, k) => `\\max(${n(+inp.th, 2)} + ${neg ? '(' + n(c.afterDeck, 3) + ')' : n(c.afterDeck, 3)}(1 - ${k}),\\ 0.5)`;
+      const nt = 'The entered t_h is the minimum haunch, at midspan at the girder centreline (straight grade; no vertical curve or cross slope); Δ_deck: §cb.deck. Along the girder: the tenth-point table.'
+        + (neg ? ' Δ_deck < 0: the girder sags at deck placement (see the warning); t_h stays at midspan and the haunch at the bearings is thinner than t_h.' : '');
+      add({ id: 'haunch', label: 'Haunch at midspan', sym: 't_{h,mid}', eq: eqOf(1), sub: subOf(1, 1), value: hM.buildup, unit: 'in', d: 2, note: nt }, HP.profile(+inp.th, c.afterDeck, hM.par), 'haunch.5.buildup');
+      add({ id: 'haunchBrg', label: 'Haunch at the bearings', sym: 't_{h,brg}', eq: eqOf(0), sub: subOf(0, 0), value: h0.buildup, unit: 'in', d: 2,
+        note: [R.hp.sag ? 'Thinner than t_h: the girder sags at deck placement (Δ_deck < 0; the design warning).' : '', R.hp.warn ? 'Thicker than 4 in: RIDOT BDM 9.4.6 (reinforce the haunch where it is thicker than 4 in).' : ''].filter(Boolean).join(' ') }, HP.profile(+inp.th, c.afterDeck, h0.par), 'haunch.0.buildup');
+      const T = R.hp.tol;
+      if (T) {   // HCT (engineer 2026-11-26; engine/haunch.js tolOf): the camber tolerance, ± p % of the predicted (erection) camber
+        add({ id: 'tolC', label: `Camber tolerance: ± ${n(T.p, 1)} % of the predicted camber`, sym: '\\delta_{C}', eq: '\\frac{p}{100}\\,|\\Delta_{erect}|', sub: `\\frac{${n(T.p, 1)}}{100}\\,|${n(T.C, 3)}|`, value: T.dC, unit: 'in', d: 3,
+          note: 'p: the Cross-section input (Deck and haunch); Δ_erect: the erection camber (§cb.erect), the girder camber at deck placement before the deck load. The fabricated camber may be Δ_erect ± δ_C.' }, T.p * Math.abs(T.C) / 100);
+        [['hi', 'High', '-', '+'], ['lo', 'Low', '+', '-']].forEach(([k, L, sm, sb]) => {
+          add({ id: `tol.${k}.mid`, label: `${L} camber: haunch at midspan (the seats and the bearing haunch set for the predicted camber)`, sym: `t_{h,mid,${k}}`, eq: `t_{h} ${sm} \\delta_{C}`, sub: `${n(+inp.th, 2)} ${sm} ${n(T.dC, 3)}`, value: T[k].mid, unit: 'in', d: 2,
+            note: k === 'hi' ? `The girder top rises by δ_C at midspan against a deck soffit set for the predicted camber.${T.hi.mid < 0 ? ' Below 0: the girder top is above the deck soffit.' : ''}` : 'The girder top is δ_C lower at midspan than predicted.' }, +inp.th + (k === 'hi' ? -1 : 1) * T.dC);
+          add({ id: `tol.${k}.brg`, label: `${L} camber: haunch at the bearings that keeps t_h at midspan`, sym: `t_{h,brg,${k}}`, eq: `\\max(t_{h} + \\Delta_{deck} ${sb} \\delta_{C},\\ 0.5)`, sub: `\\max(${n(+inp.th, 2)} + ${neg ? '(' + n(c.afterDeck, 3) + ')' : n(c.afterDeck, 3)} ${sb} ${n(T.dC, 3)},\\ 0.5)`, value: T[k].brgKeep, unit: 'in', d: 2 },
+            Math.max(+inp.th + c.afterDeck + (k === 'hi' ? 1 : -1) * T.dC, 0.5));
+        });
+      }
+    } else
     add({ id: 'haunch', label: 'Haunch build-up at midspan', sym: 't_{h,mid}', eq: '\\max(t_{h} + \\Delta_{deck},\\ 0.5)', sub: `\\max(${n(+inp.th, 2)} + ${n(c.afterDeck, 3)},\\ 0.5)`, value: hM.buildup, unit: 'in', d: 2,
       note: 'Shaped along the girder by 4x(L − x)/L² (the tenth-point table).' }, Math.max(+inp.th + c.afterDeck * hM.par, 0.5), 'haunch.5.buildup');
     return K.done();
   }
 
-  window.PSBWorkedEnd = { endzone, camber };
+  window.PSBWorkedEnd = { endzone, camber, tensionParts, tensionSteps };   // tensionParts: EZNI (2026-11-25), also for tests/engine/psbridge-ez-noint.test.mjs
 })();

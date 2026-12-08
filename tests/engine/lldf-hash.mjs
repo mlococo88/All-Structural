@@ -19,7 +19,7 @@ export const BASE_REV = 'de72d9e';   // origin/main before the move (lldf.html w
 
 const between = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('marker not found: ' + a.slice(0, 40)); return src.slice(i, j); };
 const START = '/* ---------- formatting helpers ---------- */', END = '/* ==================================================================\n   Presentation layer';
-const nFromFc = html => between(html, 'function nFromFc(fcB,fcD){', 'function readInputs(){');
+const nFromFc = html => between(html, 'function nFromFc(fcB,fcD', 'function readInputs(){');   // (fcB,fcD){ before LLCT, (fcB,fcD,ct){ after
 const presets = html => between(html, 'const SECTIONS={', 'function applySection(key){');
 
 function context(html, shared) {
@@ -76,6 +76,10 @@ export function cases(SECTIONS, boxJest, rectJ) {
   return C;
 }
 
+// LLWD (2026-12-01, display only): the K_g stiffness-term substitution and the t_s variable print t_s as entered (was rounded to an
+// integer: 8.5 showed 9). Both sides are compared with t_s written as the case's value, so every other character is still compared.
+const normTs = (steps, ts) => JSON.parse(JSON.stringify(steps, (k, v) => typeof v === 'string' && k === 'tex' ? v.replace(/(12\\times[\d.,{}]+\\times)[\d.]+(\^3)/g, `$1${ts}$2`) : v)
+  .replace(/"s":"t_s","d":"slab thickness","v":"[\d.]+"/g, `"s":"t_s","d":"slab thickness","v":"${ts}"`));
 function runAll(ctx, C) {
   const E = ctx.__E, out = [];
   for (const c of C) {
@@ -84,9 +88,13 @@ function runAll(ctx, C) {
     const o = { name: c.name };
     try {
       const R = E.computeBridge(p); o.R = R;
+      // LLWD (2026-12-01, I7): two warnings added on purpose (the skew shear correction's S and d ranges, Table 4.6.2.2.3c-1); left out on both sides
+      // LLDF-SAVG (2026-12-03): the uneven-spacing flag (a bay more than 25 % from S_avg) added on purpose; left out on both sides. The
+      // S_avg basis itself is lldf.html's readInputs flag (p.spacingBasis), which these cases do not set, so every number is still compared.
+      if (R.warnings) R.warnings = R.warnings.filter(w => !/of the skew shear correction for (spread boxes|adjacent boxes)/.test(w.msg) && !/^Beam spacing varies by up to /.test(w.msg));
       o.lever = R.members.map(m => E.leverAll(p, R.geo, m.j)); o.multi = R.members.map(m => E.leverMulti(p, R.geo, m.j));
       o.rig = ['L', 'R'].map(s => E.rigidMethod(p, R.geo, s));
-      o.steps = R.members.map(m => E.memberSteps(p, R.geo, R.Kg, R.skew, m));
+      o.steps = normTs(R.members.map(m => E.memberSteps(p, R.geo, R.Kg, R.skew, m)), p.ts);
     } catch (e) { o.err = String(e && e.message); o.inErr = E.inputErrors(p); }
     o.designL = ['s0', 'p0', 's1', 'p1'].map(r => E.designL(p.spans, r));
     out.push(o);

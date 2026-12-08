@@ -50,8 +50,8 @@
   const ES = 29000, ED = 'AASHTO LRFD 10th Ed.';
   const St = () => window.SharedSteps, SEC = () => window.SBDSections;
   const n2 = x => St().n(x, 2), n3 = x => St().n(x, 3), n4 = x => St().n(x, 4), g0 = x => St().g(x, 0), g1 = x => St().g(x, 1);
-  const pa = x => (x < 0 ? `(${n2(x)})` : n2(x));
-  const pp = x => `(${n2(x)})`;   // a factor times a moment: always in parentheses, 1.25(1450.00) (SB2-C1, display only)
+  const pa = x => (x < 0 ? `(${n2(x)})` : n2(x));   // a term of a sum: a negative value in parentheses, M_DC1 + M_DC2 = 1450.00 + (−12.75)
+  const pp = x => `(${n2(x)})`;   // a factor times a moment: always in parentheses, 1.25(1450.00) (SB2-C1, display only; SBRF-1, 2026-11-25: also the moment reversal step, which used pa and printed "0.860.19")
   const r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2), r3 = v => +(+v).toFixed(3);
 
   /* ---------- load factors ---------- */
@@ -158,13 +158,25 @@
              FyF (flange F_y), G, lenOf (optional, added with the framing PR: lenOf(a, b) = the girder's own length between analysis stations a and b,
              SBDFraming.girderBraces; Preliminary sizing's L = p1 − p0 in the girder's own stations; default b − a) }.
      Returns the row fields { Lb, Cb, lbB, lbT, npr, lbK, lbIr, nprWhy, geA, nprG, seg: { xa, xb }, cbParts }. */
+  /* sideSegs(bp, x): the unbraced segment(s) [x_a, x_b] whose L_b and C_b the location at x takes; bp = the sorted brace points (ft, points
+     closer than 0.25 ft merged). A3 (2026-11-19; AASHTO LRFD 10th Ed. Art. 6.10.8.2.3, L_b of the unbraced length containing the section): a
+     point within 0.25 ft of a brace point takes the unbraced segment on its own side (x left of the brace: the segment ending there; right:
+     the one starting there); only a point at the brace itself (|x − brace| ≤ 0.001 ft) takes both, and the caller keeps the governing one
+     (6.10.1.6). Before A3: both adjacent segments at any point within 0.25 ft, e.g. x = 139.99 ft (left of an interior support at 140) took
+     the next span's L_b. SBCA (2026-11-19): moved out of bracing() unchanged so that Constructibility's bracingC uses the same rule. */
+  function sideSegs(bp, x) {
+    const ib = bp.findIndex(v => Math.abs(v - x) < 0.25), Lg = bp[bp.length - 1], segs = [];
+    if (ib >= 0) { const lf = x < bp[ib] - 1e-3, rt = x > bp[ib] + 1e-3;
+      if (ib > 0 && !rt) segs.push([bp[ib - 1], bp[ib]]); if (ib < bp.length - 1 && !lf) segs.push([bp[ib], bp[ib + 1]]);
+      if (!segs.length) segs.push(ib > 0 ? [bp[ib - 1], bp[ib]] : [bp[ib], bp[ib + 1]]); }
+    else segs.push([[...bp].reverse().find(v => v < x) ?? 0, bp.find(v => v > x) ?? Lg]);
+    return segs;
+  }
   function bracing(x, env, opt) {
     const I = opt.impl || {}, feCb_ = I.feCb || feCb, feNpr_ = I.feNpr || feNpr, feGe_ = I.feGe || feGe, feGeA_ = I.feGeA || feGeA, feGov_ = I.feGov || feGov, feAt_ = I.feAt || feAt;
     const xs = env.xs, N = xs.length, Lend = opt.L, region = opt.region, G = opt.G || factors();
     const bp = [...new Set(opt.braces.map(v => +(+v).toFixed(3)))].sort((p1, p2) => p1 - p2).filter((v, k, arr) => k === 0 || v - arr[k - 1] > 0.25);
-    const ib = bp.findIndex(v => Math.abs(v - x) < 0.25), Lg = bp[bp.length - 1], segs = [];
-    if (ib >= 0) { if (ib > 0) segs.push([bp[ib - 1], bp[ib]]); if (ib < bp.length - 1) segs.push([bp[ib], bp[ib + 1]]); }
-    else segs.push([[...bp].reverse().find(v => v < x) ?? 0, bp.find(v => v > x) ?? Lg]);
+    const segs = sideSegs(bp, x);   // A3 (2026-11-19): the segment on the point's own side (sideSegs; SBCA 2026-11-19: moved into a helper, same code)
     const node = q => { let b = 0; xs.forEach((v, i) => { if (Math.abs(v - q) < Math.abs(xs[b] - q)) b = i; }); return b; }, i = node(x);
     const secAt = q => opt.secAt(Math.min(Math.max(q, 1e-6), Lend - 1e-6));
     // Preliminary sizing's own section and stress for γ_e and the governing section (stP, crk, fBotN, rbN): the deck rebar Ar at yr
@@ -222,13 +234,28 @@
   function guard(c) { if (!c || c.na != null || isFinite(c.ratio) || c.ratio === undefined) return c; c.ok = false; if (!c.ng) c.ng = Number.isNaN(c.ratio) ? 'error: ratio is NaN (calculation error; see the worked steps)' : 'NG: ratio unbounded'; return c; }
   const gr = c => (!c ? -Infinity : isFinite(c.ratio) ? c.ratio : Infinity);
   function govern(checks) { return checks.filter(c => c.inUse && c.na == null && c.ratio !== undefined).map(guard).reduce((b, c) => (!b || gr(c) > gr(b) ? c : b), null); }
+  /* DUCT (2026-12-01, display only): rowCmp(a, b, pick) compares two locations by their ratios in use (pick: a filter of the checks), each list
+     sorted from the largest, item by item: > 0 when a ranks higher; without pick, first the checks of the governing check's limit state
+     (Strength I GS5–GS10, Service II GS12–GS13, proportions GS1–GS4/GS22, as report/summary.js FLEX_CLS), then every check. Where two
+     locations have the same governing ratio, the next ratio decides (GS5 ductility, D_p/0.42D_t, is the same at every location of a
+     prismatic segment: the location shown is then where the moment check GS6 is largest, not the first station of the segment near a
+     bearing with M_u ≈ 0). A tie at a ratio that is not finite (NaN or ∞, SB2-R2) is left as before (0: the first location). No ratio or
+     check changes. */
+  const lsOf = id => (/^GS1[23]$/.test(id) ? 'svc' : /^GS([1-4]|22)$/.test(id) ? 'prop' : 'str');
+  function rowCmp(a, b, pick) {
+    if (!pick && a.gov && b.gov && lsOf(a.gov.id) === lsOf(b.gov.id)) { const ls = lsOf(a.gov.id), k = rowCmp(a, b, q => lsOf(q.id) === ls); if (k) return k; }
+    const rk = r => r.checks.filter(c => c.inUse && c.na == null && c.ratio !== undefined && (!pick || pick(c))).map(gr).sort((x, y) => (x === y ? 0 : x < y ? 1 : -1)), A = rk(a), B = rk(b);
+    if (A[0] === Infinity && B[0] === Infinity) return 0;
+    for (let i = 0; i < Math.max(A.length, B.length); i++) { const x = i < A.length ? A[i] : -Infinity, y = i < B.length ? B[i] : -Infinity; if (x !== y) return x > y ? 1 : -1; }
+    return 0;
+  }
   /* fcrw: F_crw, 6.10.1.9.1 (Eqs. 6.10.1.9.1-1, -2); k = 7.2 where both edges of the web are in compression (S2-2). */
   function fcrw(D, tw, Dc, Rh, Fyc, Fyw, both) { const b2 = both === true || Dc > D, k = b2 ? 7.2 : 9 / (Dc / D) ** 2; return { k, both: b2, F: Math.min(0.9 * ES * k / (D / tw) ** 2, Rh * Fyc, Fyw / 0.7), Fe: 0.9 * ES * k / (D / tw) ** 2 }; }
 
   /* ---------- one location ---------- */
   function location(L, prj, cache) {
     const S = SEC(), G = factors(prj.G), pos = L.region === 'pos', p = L.plates, mat = prj.mat, Fyt = mat.Fyt, Fyb = mat.Fyb, Fyw = mat.Fyw;
-    const dk = prj.deck, nc = dk.composite === false, ts = dk.ts, hh = dk.haunch, rb = nc ? {} : (dk.rebar || {}), Art = (rb.top && rb.top.A) || 0, Arb = (rb.bot && rb.bot.A) || 0, crt = (rb.top && rb.top.c) || 0, crb = (rb.bot && rb.bot.c) || 0;
+    const dk = prj.deck, nc = dk.composite === false, ts = dk.ts, hh = dk.haunch, rb = nc ? {} : S.rebarIn(dk.rebar, L.beff), Art = (rb.top && rb.top.A) || 0, Arb = (rb.bot && rb.bot.A) || 0, crt = (rb.top && rb.top.c) || 0, crb = (rb.bot && rb.bot.c) || 0;
     // the section card (engine/sections.js) depends only on the section, deck, materials and region: one per distinct section in a girder
     const ckey = cache && JSON.stringify([p.D, p.tw, p.topB, p.topT, p.botB, p.botT, L.beff, pos, nc]);
     // noncomposite: no c3/cn, no deck in M_p, no deck rebar (6.10.1.1.1a: the steel section alone)
@@ -267,6 +294,22 @@
       r.Mu = A.DC1 + A.DC2 + A.DW + A.LL + A.UT + A.UF; r.Ms = B.DC1 + B.DC2 + B.DW + B.LL + B.UT + B.UF; r.Mrev = null; r.rev = false;
       r.MD1 = A.DC1 + A.UT + A.UF; r.MD2 = A.DC2 + A.DW;
     }
+    // f_ℓ from skew (F2/F3, 2026-11-19; AASHTO LRFD 10th Ed. C6.10.1, p. 6-160): L.flSk is the unfactored estimate at this location
+    // (engine/framing.js design locFl). C6.10.1 suggests splitting it between dead and live load in the proportion of the unfactored
+    // major-axis stresses at the section; each part then takes its load factor: f_ℓ = f_ℓ,skew Σγ_i|f_i| / Σ|f_i| over DC1, DC2, DW, UT, UF
+    // and LL+IM at the bottom of the steel (the flange f_ℓ is applied to), with the Strength I factors (r.fl) and the Service II factors
+    // (r.flSv, Eqs. 6.10.4.2.2-2, -3). Before: r.fl = r.flSv = 1.25 f_ℓ,skew for both. Factored demands (no unfactored parts): r.fl as
+    // passed (γ f_ℓ,skew) and r.flSv = f_ℓ,skew (engineer decision 2026-12-03, fixlog SBAPPR5). f_ℓ entered (no L.flSk): the value for both, as before.
+    r.flSv = r.fl;
+    if (L.flSk != null && isFinite(+L.flSk)) {
+      r.flSk = +L.flSk;
+      if (!F) {
+        const ks = ['DC1', 'DC2', 'DW', 'UT', 'UF', 'LL'], a = k => Math.abs(r.stg[k].bot), gS = { ...r.gm, LL: G.ll }, gV = { DC1: 1, DC2: 1, DW: 1, UT: 1, UF: r.svU, LL: G.sll };
+        const sum = ks.reduce((t, k) => t + a(k), 0), kS = sum > 1e-9 ? ks.reduce((t, k) => t + gS[k] * a(k), 0) / sum : r.gm.DC1, kV = sum > 1e-9 ? ks.reduce((t, k) => t + gV[k] * a(k), 0) / sum : 1;
+        r.flp = { ks, a: Object.fromEntries(ks.map(k => [k, a(k)])), gS, gV, sum, kS, kV };
+        r.fl = r.flSk * kS; r.flSv = r.flSk * kV;
+      } else r.flSv = r.flSk;
+    }
     // compression and tension flange; fl: their first-order lateral bending (composite: the bottom flange only)
     r.cF = pos ? { lab: 'top', b: p.topB, t: p.topT, Fy: Fyt, f: -r.str.top, fl: r.flT } : { lab: 'bottom', b: p.botB, t: p.botT, Fy: Fyb, f: -r.str.bot, fl: r.fl };
     r.tF = pos ? { lab: 'bottom', b: p.botB, t: p.botT, Fy: Fyb, f: r.str.bot, fl: r.fl } : { lab: 'top', b: p.topB, t: p.topT, Fy: Fyt, f: r.str.top, fl: r.flT };
@@ -281,6 +324,7 @@
     const yp = r.pl.yp;
     if (r.p7) {
       r.Dp = r.Dt - yp; r.My = Math.min(r.yT.My, r.yB.My); r.Sxt = r.yB.My * 12 / Fyb;
+      r.DtD = d + ts; r.ductNG = r.Dp > 0.42 * r.DtD + 1e-9;   // DUCT-Q2 (engineer 2026-12-01): D_t of the ductility check GS5 with the haunch neglected (C6.10.7.3); M_n keeps r.Dt
       r.cmp = { Fy: Fyt <= 70 && Fyb <= 70, Dtw: r.D / r.tw <= 150, web: 2 * r.Dcp / r.tw <= 3.76 * Math.sqrt(ES / Fyt), lim: 3.76 * Math.sqrt(ES / Fyt) };
       r.compact = r.cmp.Fy && r.cmp.Dtw && r.cmp.web;
       r.Mn0 = r.Dp <= 0.1 * r.Dt ? r.pl.Mp : r.pl.Mp * (1.07 - 0.7 * r.Dp / r.Dt); r.cap13 = r.cont ? 1.3 * r.Rh * r.My : Infinity; r.Mn = Math.min(r.Mn0, r.cap13);
@@ -369,6 +413,8 @@
     return [r.pos ? t : c, r.pos ? c : t].map((q, k) => ({ ...q, key: k ? 'flT' : 'fl', st: k ? 'flimT' : 'flim' }));   // bottom flange first (key fl), then top (flT)
   }
   /* ---------- checks: value, capacity, ratio, reference ---------- */
+  /* DUCT-Q1 (engineer 2026-12-01): GS6 stays shown where GS5 fails, with this note on its check row and steps (fx.Mn0, fx.mn.ok) */
+  const DUCT_NOTE = 'Eq. 6.10.7.1.2-2 is calibrated only up to the ductility limit of Art. 6.10.7.3 (C6.10.7.1.2); ductility is NG, so this M_n is for information.';
   const ck = (o) => ({ ratio: o.demand / o.capacity, ok: o.capacity >= o.demand - 1e-9, inUse: true, ...o });
   function checksOf(r, prj) {
     const out = [], Fyt = prj.mat.Fyt, Fyb = prj.mat.Fyb, nc = r.nc;
@@ -377,9 +423,9 @@
         out.push({ id: 'GS5', key: 'duct', title: 'Ductility', ref: `${ED} Art. 6.10.7.3`, na: 'The plastic neutral axis falls below the web: outside Table D6.1-1; M_p, D_p, D_cp and compactness are not reported.', inUse: false, ratio: NaN, step: 'pl.pos.yp' });
         out.push({ id: 'GS6', key: 'mn', title: 'Positive flexure resistance', ref: `${ED} Art. 6.10.7.1, 6.10.7.2`, na: 'Out of scope (PNA below the web).', inUse: false, ratio: NaN, step: 'pl.pos.yp' });
       } else {
-        out.push(ck({ id: 'GS5', key: 'duct', title: 'Ductility, D_p ≤ 0.42D_t', ref: `${ED} Eq. 6.10.7.3-1`, demand: r.Dp, capacity: 0.42 * r.Dt, unit: 'in', step: 'fx.duct.ok' }));
+        out.push(ck({ id: 'GS5', key: 'duct', title: 'Ductility, D_p ≤ 0.42D_t', ref: `${ED} Eq. 6.10.7.3-1`, demand: r.Dp, capacity: 0.42 * r.DtD, unit: 'in', step: 'fx.duct.ok' }));
         if (r.compact) { const dem = Math.abs(r.Mu) + r.fl * r.Sxt / 3 / 12;
-          out.push(ck({ id: 'GS6', key: 'mn', title: 'Compact section, M_u + f_ℓS_xt/3 ≤ φ_fM_n', ref: `${ED} Eq. 6.10.7.1.1-2, 6.10.7.1.2`, demand: dem, capacity: r.Mn, unit: 'kip-ft', step: 'fx.mn.ok' })); }
+          out.push(ck({ id: 'GS6', key: 'mn', title: 'Compact section, M_u + f_ℓS_xt/3 ≤ φ_fM_n', ref: `${ED} Eq. 6.10.7.1.1-1, 6.10.7.1.2`, demand: dem, capacity: r.Mn, unit: 'kip-ft', step: 'fx.mn.ok', ...(r.ductNG ? { note: DUCT_NOTE } : {}) })); }
         else { const fc = Math.max(r.cF.f, 0), ft = Math.max(r.tF.f, 0) + r.fl / 3, capT = r.Rh * Fyb;
           out.push(ck({ id: 'GS6', key: 'ncC', title: 'Noncompact, compression flange, f_bu ≤ φ_fF_nc', ref: `${ED} Eq. 6.10.7.2.1-1, 6.10.7.2.2`, demand: fc, capacity: r.FncP, unit: 'ksi', step: 'fx.ncC.ok' }));
           out.push(ck({ id: 'GS6', key: 'ncT', title: 'Noncompact, tension flange, f_bu + f_ℓ/3 ≤ φ_fR_hF_yt', ref: `${ED} Eq. 6.10.7.2.1-2`, demand: ft, capacity: capT, unit: 'ksi', step: 'fx.ncT.ok' })); }
@@ -402,9 +448,9 @@
     }
     if (nc) flLims(r).forEach(q => { if (q.fl > 0) out.push(ck({ id: 'GS10', key: q.key, title: `Flange lateral bending, ${q.lab} flange, f_ℓ ≤ 0.6F_yf`, ref: `${ED} Eq. 6.10.1.6-1`, demand: q.fl, capacity: 0.6 * q.Fy, unit: 'ksi', step: `fx.${q.st}.ok`, ...(q.und ? { ng: AMP_NG } : {}) })); });
     else { const fS = r.pos ? r.fl : r.am.fl; if (fS > 0) out.push(ck({ id: 'GS10', key: 'fl', title: 'Flange lateral bending, f_ℓ ≤ 0.6F_yf', ref: `${ED} Eq. 6.10.1.6-1`, demand: fS, capacity: 0.6 * Fyb, unit: 'ksi', step: 'fx.flim.ok', ...(!r.pos && r.am.und ? { ng: AMP_NG } : {}) })); }
-    if (nc) [['top', r.svc.top, Fyt, Math.max(r.flT, 0)], ['bottom', r.svc.bot, Fyb, Math.max(r.fl, 0)]].forEach(([f, v, Fy, fl]) => {   // noncomposite: both flanges, Eq. 6.10.4.2.2-3
+    if (nc) [['top', r.svc.top, Fyt, Math.max(r.flT, 0)], ['bottom', r.svc.bot, Fyb, Math.max(r.flSv, 0)]].forEach(([f, v, Fy, fl]) => {   // noncomposite: both flanges, Eq. 6.10.4.2.2-3; F2: f_ℓ at Service II (r.flSv)
       out.push(ck({ id: 'GS12', key: 'sv' + f[0], title: `Service II, ${f} flange (noncomposite), ${fl > 0 ? 'f_f + f_ℓ/2' : 'f_f'} ≤ 0.80R_hF_yf`, ref: `${ED} Eq. 6.10.4.2.2-3`, demand: Math.abs(v) + fl / 2, capacity: 0.80 * r.Rh * Fy, unit: 'ksi', step: `fx.sv${f[0]}.ok` })); });
-    else [['top', r.svc.top, Fyt, 0], ['bottom', r.svc.bot, Fyb, Math.max(r.fl, 0)]].forEach(([f, v, Fy, fl]) => {
+    else [['top', r.svc.top, Fyt, 0], ['bottom', r.svc.bot, Fyb, Math.max(r.flSv, 0)]].forEach(([f, v, Fy, fl]) => {   // F2: f_ℓ at Service II (r.flSv)
       out.push(ck({ id: 'GS12', key: 'sv' + f[0], title: `Service II, ${f} flange, ${fl > 0 ? 'f_f + f_ℓ/2' : 'f_f'} ≤ 0.95R_hF_yf`, ref: `${ED} Eq. 6.10.4.2.2-${f === 'top' ? 1 : 2}`, demand: Math.abs(v) + fl / 2, capacity: 0.95 * r.Rh * Fy, unit: 'ksi', step: `fx.sv${f[0]}.ok` })); });
     if (!(r.p7 && r.D / r.tw <= 150)) { const fcS = Math.max(r.svcC, 0); out.push(ck({ id: 'GS13', key: 'web', title: 'Service II, web bend-buckling, f_c ≤ F_crw', ref: `${ED} Eq. 6.10.4.2.2-4; 6.10.1.9.1`, demand: fcS, capacity: r.webS.F, unit: 'ksi', step: 'fx.web.ok' })); }
     else out.push({ id: 'GS13', key: 'web', title: 'Service II, web bend-buckling', ref: `${ED} Art. 6.10.4.2.2`, na: 'Not required: composite section in positive flexure with D/t_w ≤ 150.', inUse: false, ratio: NaN, step: 'fx.web.na' });
@@ -431,9 +477,12 @@
       [['DC1', 'dc', 'dcMin', r.MDC1], ['DC2', 'dc', 'dcMin', r.MDC2], ['DW', 'dw', 'dwMin', r.MDW]].forEach(([k, mx, mn, Mm]) =>
         w.add({ id: 'gam.' + k, label: `γ_p for ${k}: maximum where it adds to the ${pos ? 'positive' : 'negative'} moment, minimum where it relieves it`, sym: `\\gamma_{${k}}`, eq: '', sub: `M_{${k}} = ${n2(Mm)}\\text{ kip-ft}`, value: r.gm[k], unit: '', d: 2, ref: tbl }));
       if (r.ut) [['UT', r.MUT], ['UF', r.MUF]].forEach(([k, Mm]) => w.add({ id: 'gam.' + k, label: `γ for ${k === 'UT' ? 'existing utilities (DW factors)' : 'future utility allowance (γ_DC max, 0 min)'}`, sym: `\\gamma_{${k}}`, eq: '', sub: `M_{${k}} = ${n2(Mm)}`, value: r.gm[k], unit: '', d: 2, ref: tbl }));
-      w.add({ id: 'Mu', label: 'Strength I factored moment', sym: 'M_{u}', eq: '\\gamma_{DC1}M_{DC1} + \\gamma_{DC2}M_{DC2} + \\gamma_{DW}M_{DW} + 1.75M_{LL+IM}' + (r.ut ? ' + \\gamma_{UT}M_{UT} + \\gamma_{UF}M_{UF}' : ''),
+      // SBRF-2 (2026-11-25, display only): with the owner's η / m (the steps own.ll, own.sll above) the LL+IM factor is written γ_LL (= 1.75ηm) and
+      // γ_LL,SII (= 1.30m), the factors the substitution uses; before, the equation read 1.75 / 1.30 while the numbers were 2.205 / 1.56
+      const ow = !!(G.own && (G.own.eta !== 1 || G.own.etaN !== 1 || G.own.m !== 1)), gLL = ow ? '\\gamma_{LL}' : '1.75', gSL = ow ? '\\gamma_{LL,SII}' : '1.30';
+      w.add({ id: 'Mu', label: 'Strength I factored moment', sym: 'M_{u}', eq: `\\gamma_{DC1}M_{DC1} + \\gamma_{DC2}M_{DC2} + \\gamma_{DW}M_{DW} + ${gLL}M_{LL+IM}` + (r.ut ? ' + \\gamma_{UT}M_{UT} + \\gamma_{UF}M_{UF}' : ''),
         sub: `${n2(r.gm.DC1)}${pp(r.MDC1)} + ${n2(r.gm.DC2)}${pp(r.MDC2)} + ${n2(r.gm.DW)}${pp(r.MDW)} + ${G.own ? n3(G.ll) : n2(G.ll)}${pp(r.MLL)}` + (r.ut ? ` + ${n2(r.gm.UT)}${pp(r.MUT)} + ${n2(r.gm.UF)}${pp(r.MUF)}` : ''), value: r.Mu, unit: 'kip-ft', d: 1, ref: `${ED} Eq. 3.4.1-1` });
-      w.add({ id: 'Ms', label: 'Service II moment', sym: 'M_{s}', eq: 'M_{DC1} + M_{DC2} + M_{DW} + 1.30M_{LL+IM}', sub: `${pa(r.MDC1)} + ${pa(r.MDC2)} + ${pa(r.MDW)} + ${n2(G.sll)}${pp(r.MLL)}` + (r.ut ? ` + ${pa(r.MUT)} + ${r.svU}${pp(r.MUF)}` : ''), value: r.Ms, unit: 'kip-ft', d: 1, ref: tbl });
+      w.add({ id: 'Ms', label: 'Service II moment', sym: 'M_{s}', eq: `M_{DC1} + M_{DC2} + M_{DW} + ${gSL}M_{LL+IM}`, sub: `${pa(r.MDC1)} + ${pa(r.MDC2)} + ${pa(r.MDW)} + ${n2(G.sll)}${pp(r.MLL)}` + (r.ut ? ` + ${pa(r.MUT)} + ${r.svU}${pp(r.MUF)}` : ''), value: r.Ms, unit: 'kip-ft', d: 1, ref: tbl });
     } else {
       w.add({ id: 'Mu', label: 'Strength I factored moment (factored demands as given)', sym: 'M_{u}', eq: '\\sum M_{u,i}', sub: ['DC1', 'DC2', 'DW', 'LL', 'UT', 'UF'].map(k => pa(r.fA[k])).join(' + '), value: r.Mu, unit: 'kip-ft', d: 1, ref: `${ED} Eq. 3.4.1-1` });
       w.add({ id: 'Ms', label: 'Service II moment (factored demands as given)', sym: 'M_{s}', eq: '\\sum M_{s,i}', sub: ['DC1', 'DC2', 'DW', 'LL', 'UT', 'UF'].map(k => pa(r.fB[k])).join(' + '), value: r.Ms, unit: 'kip-ft', d: 1, ref: tbl });
@@ -448,6 +497,20 @@
     ['top', 'bot'].forEach(f => w.add({ id: `svc.${f}`, label: `Service II stress, ${f === 'top' ? 'top' : 'bottom'} of steel (tension +)`, sym: `f_{f,${f}}`, eq: r.factored ? '\\sum f_{s,i}' : 'f_{DC1} + f_{DC2} + f_{DW} + 1.30f_{LL+IM}',
       sub: r.factored ? ['DC1', 'DC2', 'DW', 'LL', 'UT', 'UF'].map(k => n2(r.stgS[k][f])).join(' + ') : `${n2(r.stg.DC1[f])} + ${n2(r.stg.DC2[f])} + ${n2(r.stg.DW[f])} + ${n2(G.sll)}(${n2(r.stg.LL[f])})` + (r.ut ? ` + ${n2(r.stg.UT[f])} + ${r.svU}(${n2(r.stg.UF[f])})` : ''),
       value: r.svc[f], unit: 'ksi', d: 2, ref: tbl }));
+    // F2/F3 (2026-11-19): f_ℓ from skew split between dead and live load and factored (C6.10.1; location() above)
+    if (r.flSk != null) {
+      const ref = `${ED} C6.10.1 (p. 6-160); Table 3.4.1-1`, lead = `f_ℓ,skew = ${n2(r.flSk)} ksi at this location (unfactored; the cross-frame layout case and brace points: Framing & bracing tab, steps flsk).`;
+      if (!r.factored) {
+        const P_ = r.flp, nm = { DC1: 'DC1', DC2: 'DC2', DW: 'DW', UT: 'UT', UF: 'UF', LL: 'LL+IM' }, on = P_.ks.filter(k => P_.a[k] > 1e-9);
+        const den = on.length ? on.map(k => n2(P_.a[k])).join(' + ') : '0', num = g => on.length ? on.map(k => `${n2(g[k])}(${n2(P_.a[k])})`).join(' + ') : '';
+        const nt = `${lead} |f_i|: unfactored bottom-of-steel stresses of each load (${on.map(k => `${nm[k]} ${n2(P_.a[k])}`).join(', ') || 'all zero'} ksi), so the dead-load share is ${n2(P_.sum > 1e-9 ? (P_.sum - P_.a.LL) / P_.sum * 100 : 100)} %.${P_.sum > 1e-9 ? '' : ' No stress here: the DC1 factor is used.'}`;
+        w.add({ id: 'flp.S', label: 'Flange lateral bending from skew, Strength I: the estimate split between dead and live load in the proportion of their unfactored stresses, each part with its load factor', sym: 'f_{\\ell}', eq: 'f_{\\ell,skew}\\frac{\\sum \\gamma_{i}|f_{i}|}{\\sum |f_{i}|}', sub: P_.sum > 1e-9 ? `${n2(r.flSk)}\\frac{${num(P_.gS)}}{${den}}` : `${n2(P_.gS.DC1)}(${n2(r.flSk)})`, value: r.fl, unit: 'ksi', d: 2, ref, note: nt });
+        w.add({ id: 'flp.V', label: 'Flange lateral bending from skew, Service II: the same split with the Service II load factors', sym: 'f_{\\ell,SII}', eq: 'f_{\\ell,skew}\\frac{\\sum \\gamma_{i,SII}|f_{i}|}{\\sum |f_{i}|}', sub: P_.sum > 1e-9 ? `${n2(r.flSk)}\\frac{${num(P_.gV)}}{${den}}` : n2(r.flSk), value: r.flSv, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160); Art. 6.10.4.2.2; Table 3.4.1-1`, note: 'Used in GS12 (f_f + f_ℓ/2). Before 2026-11-19 Service II took the factored 1.25 f_ℓ,skew.' });
+      } else {
+        w.add({ id: 'flp.S', label: 'Flange lateral bending from skew, Strength I (factored demands: no unfactored parts to split by)', sym: 'f_{\\ell}', eq: '\\gamma f_{\\ell,skew}', sub: `${n2(r.flSk > 0 ? r.fl / r.flSk : 0)}(${n2(r.flSk)})`, value: r.fl, unit: 'ksi', d: 2, ref, note: `${lead} γ f_ℓ,skew as for deck placement (engineer decision 2026-12-03).` });
+        w.add({ id: 'flp.V', label: 'Flange lateral bending from skew, Service II (factored demands): unfactored estimate', sym: 'f_{\\ell,SII}', eq: 'f_{\\ell,skew}', sub: '', value: r.flSv, unit: 'ksi', d: 2, ref: `${ED} C6.10.1 (p. 6-160); Art. 6.10.4.2.2`, note: 'Factored demands have no unfactored parts to split by: Service II takes the unfactored estimate f_ℓ,skew (engineer decision 2026-12-03).' });
+      }
+    }
     // yield moments, D6.2.1 (noncomposite) / D6.2.2 / D6.2.3
     if (nc) [['T', r.yT, 'top', Fyt, 'S_{top}'], ['B', r.yB, 'bottom', Fyb, 'S_{bot}']].forEach(([k, y, f, Fy, Ss]) => w.add({ id: `My${k}`, label: `Yield moment, ${f} flange (noncomposite: steel section)`, sym: `M_{y,${f}}`,
       eq: `\\frac{F_{y}${Ss}}{12}`, sub: `\\frac{${n2(Fy)}(${g0(y.S1)})}{12}`, value: y.My, unit: 'kip-ft', d: 1, ref: `${ED} App. D6.2.1`, note: `S of the steel section: see ${k === 'T' ? 'sec.s.St' : 'sec.s.Sb'}.` }));
@@ -461,17 +524,19 @@
     if (r.p7) {
       if (!r.below) {
         w.add({ id: 'Dp', label: 'Distance from the top of the deck to the PNA', sym: 'D_{p}', eq: 'D_{t} - y_{p}', sub: `${n3(r.Dt)} - ${n3(r.pl.yp)}`, value: r.Dp, unit: 'in', d: 3, ref: `${ED} Art. 6.10.7.1.2` });
-        w.add({ id: 'duct.ok', label: 'Ductility', sym: 'D_{p}', eq: '\\le 0.42D_{t}', sub: `${n3(r.Dp)} \\le 0.42(${n3(r.Dt)}) = ${n3(0.42 * r.Dt)}`, value: okv(r.Dp, 0.42 * r.Dt), unit: '', ref: `${ED} Eq. 6.10.7.3-1`, ok: r.Dp <= 0.42 * r.Dt + 1e-9 });
+        w.add({ id: 'DtD', label: 'Total depth of the composite section for the ductility check, haunch neglected', sym: 'D_{t}', eq: 'd + t_{s}', sub: `${n3(r.d)} + ${n3(prj.deck.ts)}`, value: r.DtD, unit: 'in', d: 3, ref: `${ED} Art. 6.10.7.3, C6.10.7.3`,
+          note: `C6.10.7.3 permits D_t to be found conservatively by neglecting the haunch (h_h = ${n3(prj.deck.haunch)} in in the section properties). D_p is measured on the section with its haunch (fx.Dp); M_n (Eqs. 6.10.7.1.2-1, -2) uses D_t = ${n3(r.Dt)} in with the haunch (pl.pos.Dt).` });
+        w.add({ id: 'duct.ok', label: 'Ductility', sym: 'D_{p}', eq: '\\le 0.42D_{t}', sub: `${n3(r.Dp)} \\le 0.42(${n3(r.DtD)}) = ${n3(0.42 * r.DtD)}`, value: okv(r.Dp, 0.42 * r.DtD), unit: '', ref: `${ED} Eq. 6.10.7.3-1`, ok: !r.ductNG, note: 'D_t: fx.DtD (haunch neglected, C6.10.7.3).' });
         w.add({ id: 'cmp', label: 'Compact section: F_y ≤ 70 ksi, D/t_w ≤ 150, 2D_cp/t_w ≤ 3.76√(E/F_yc)', sym: '\\frac{2D_{cp}}{t_{w}}', eq: '\\le 3.76\\sqrt{\\frac{E}{F_{yc}}}', sub: `\\frac{2(${n3(r.Dcp)})}{${n4(r.tw)}} = ${n2(2 * r.Dcp / r.tw)} \\le ${n2(r.cmp.lim)};\\ \\frac{D}{t_{w}} = ${n2(r.D / r.tw)}`,
           value: r.compact ? 'compact' : 'noncompact', unit: '', ref: `${ED} Art. 6.10.6.2.2, Eq. 6.10.6.2.2-1`, note: `F_y ≤ 70: ${r.cmp.Fy ? 'yes' : 'no'}; D/t_w ≤ 150: ${r.cmp.Dtw ? 'yes' : 'no'}; web: ${r.cmp.web ? 'yes' : 'no'}. D_cp: see pl.pos.Dcp.` });
         if (r.compact) {
           w.add({ id: 'My', label: 'Yield moment, the lesser of the two flanges', sym: 'M_{y}', eq: '\\min(M_{y,top}, M_{y,bottom})', sub: `\\min(${n2(r.yT.My)}, ${n2(r.yB.My)})`, value: r.My, unit: 'kip-ft', d: 1, ref: `${ED} App. D6.2.2` });
           w.add({ id: 'Mn0', label: 'Nominal flexural resistance, compact', sym: 'M_{n}', eq: r.Dp <= 0.1 * r.Dt ? 'M_{p}\\ (D_{p} \\le 0.1D_{t})' : 'M_{p}(1.07 - 0.7\\frac{D_{p}}{D_{t}})',
-            sub: r.Dp <= 0.1 * r.Dt ? g1(r.pl.Mp) : `${g1(r.pl.Mp)}(1.07 - 0.7\\frac{${n3(r.Dp)}}{${n3(r.Dt)}})`, value: r.Mn0, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. 6.10.7.1.2-1, -2` });
+            sub: r.Dp <= 0.1 * r.Dt ? g1(r.pl.Mp) : `${g1(r.pl.Mp)}(1.07 - 0.7\\frac{${n3(r.Dp)}}{${n3(r.Dt)}})`, value: r.Mn0, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. 6.10.7.1.2-1, -2`, ...(r.ductNG ? { note: DUCT_NOTE } : {}) });
           if (r.cont) w.add({ id: 'cap13', label: 'Continuous span limit', sym: '1.3R_{h}M_{y}', eq: '', sub: `1.3(${n3(r.Rh)})(${n2(r.My)})`, value: r.cap13, unit: 'kip-ft', d: 1, ref: `${ED} Eq. 6.10.7.1.2-3` });
           w.add({ id: 'Sxt', label: 'Elastic section modulus to the tension flange', sym: 'S_{xt}', eq: '\\frac{M_{yt}}{F_{yt}}', sub: `\\frac{${n2(r.yB.My)}(12)}{${n2(Fyb)}}`, value: r.Sxt, unit: 'in^{3}', d: 0, ref: `${ED} Art. 6.10.7.1.1` });
           const dem = Math.abs(r.Mu) + r.fl * r.Sxt / 3 / 12;
-          w.add({ id: 'mn.ok', label: 'Strength I, compact positive flexure', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}M_{n}', sub: `${n2(Math.abs(r.Mu))} + \\frac{1}{3}(${n2(r.fl)})\\frac{${g0(r.Sxt)}}{12} = ${n2(dem)} \\le ${n2(r.Mn)}`, value: okv(dem, r.Mn), unit: '', ref: `${ED} Eq. 6.10.7.1.1-2`, ok: dem <= r.Mn + 1e-9 });
+          w.add({ id: 'mn.ok', label: 'Strength I, compact positive flexure', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}M_{n}', sub: `${n2(Math.abs(r.Mu))} + \\frac{1}{3}(${n2(r.fl)})\\frac{${g0(r.Sxt)}}{12} = ${n2(dem)} \\le ${n2(r.Mn)}`, value: okv(dem, r.Mn), unit: '', ref: `${ED} Eq. 6.10.7.1.1-1`, ok: dem <= r.Mn + 1e-9, ...(r.ductNG ? { note: DUCT_NOTE } : {}) });
         } else {
           const fc = Math.max(r.cF.f, 0), ft = Math.max(r.tF.f, 0) + r.fl / 3, capT = r.Rh * Fyb;
           w.add({ id: 'Fnc', label: 'Noncompact: compression-flange resistance (R_b = 1.0)', sym: 'F_{nc}', eq: 'R_{b}R_{h}F_{yc}', sub: `1.0(${n3(r.Rh)})(${n2(Fyt)})`, value: r.FncP, unit: 'ksi', d: 2, ref: `${ED} Eq. 6.10.7.2.2-1` });
@@ -535,7 +600,7 @@
     else { const fS = pos ? r.fl : r.am.fl; if (fS > 0) w.add({ id: 'flim.ok', label: 'Flange lateral bending limit', sym: 'f_{\\ell}', eq: '\\le 0.6F_{yf}', sub: `${n2(fS)} \\le 0.6(${n2(Fyb)})`, value: okv(fS, 0.6 * Fyb), unit: '', ref: `${ED} Eq. 6.10.1.6-1`, ok: fS <= 0.6 * Fyb + 1e-9 }); }
     // Service II
     const kS = nc ? 0.80 : 0.95;   // noncomposite: both flanges, Eq. 6.10.4.2.2-3
-    [['t', 'top', r.svc.top, Fyt, nc ? Math.max(r.flT, 0) : 0], ['b', 'bottom', r.svc.bot, Fyb, Math.max(r.fl, 0)]].forEach(([k, f, v, Fy, fl]) => { const a = Math.abs(v) + fl / 2, cap = kS * r.Rh * Fy;
+    [['t', 'top', r.svc.top, Fyt, nc ? Math.max(r.flT, 0) : 0], ['b', 'bottom', r.svc.bot, Fyb, Math.max(r.flSv, 0)]].forEach(([k, f, v, Fy, fl]) => { const a = Math.abs(v) + fl / 2, cap = kS * r.Rh * Fy;
       w.add({ id: `sv${k}.ok`, label: `Service II permanent deformations, ${f} flange${nc ? ' (noncomposite)' : ''}`, sym: fl > 0 ? '|f_{f}| + \\frac{f_{\\ell}}{2}' : '|f_{f}|', eq: `\\le ${n2(kS)}R_{h}F_{yf}`, sub: `${fl > 0 ? `${n2(Math.abs(v))} + \\frac{${n2(fl)}}{2} = ${n2(a)}` : n2(a)} \\le ${n2(kS)}(${n3(r.Rh)})(${n2(Fy)}) = ${n2(cap)}`, value: okv(a, cap), unit: '', ref: `${ED} Eq. 6.10.4.2.2-${nc ? 3 : k === 't' ? 1 : 2}`, ok: a <= cap + 1e-9 }); });
     { const fcS = Math.max(r.svcC, 0);
       w.add({ id: 'DcS', label: `Depth of the web in compression from the Service II stresses${nc ? ' (noncomposite: the elastic D_c of the steel section)' : pos ? ' (composite, positive flexure)' : ''}`, sym: 'D_{c}', eq: '\\frac{f_{c}}{f_{c} + |f_{t}|}d - t_{fc} \\ge 0', sub: `\\frac{${n2(fcS)}}{${n2(fcS)} + ${n2(Math.abs(r.svcT))}}(${n3(r.d)}) - ${n4(pos ? r.topT : r.botT)}`, value: r.DcS, unit: 'in', d: 3, ref: `${ED} App. D6.3.1, Eq. D6.3.1-1` });
@@ -546,7 +611,7 @@
     // Fatigue I stress ranges
     [['T', 'top', r.d, r.dfT], ['B', 'bottom', 0, r.dfB]].forEach(([k, f, y, v]) => w.add({ id: `fat${k}`, label: nc ? `Fatigue I stress range, ${f} of steel (noncomposite: steel section)` : `Fatigue I stress range, ${f} of steel (positive on n, negative on ${r.minR ? 'n: 6.6.1.2.1 rebar ≥ 1%' : 'steel + rebar'})`, sym: `(\\Delta f)_{${f}}`, eq: '\\gamma(|f(M_{fat}^{+})| + |f(M_{fat}^{-})|)',
       sub: `${n2(r.gfat)}(|f(${n2(r.MfP)})| + |f(${n2(r.MfN)})|)`, value: v, unit: 'ksi', d: 2, ref: `${ED} Table 3.4.1-1, Art. 6.6.1.2.1, 6.10.1.1.1c`, note: 'Resistance (ΔF)_n: the fatigue module.' }));
-    if (!r.factored) w.add({ id: 'rev', label: 'Strength I opposite extreme (moment reversal)', sym: 'M_{u,opp}', eq: '\\gamma_{p}M_{DC1} + \\gamma_{p}M_{DC2} + \\gamma_{p}M_{DW} + 1.75M_{LL,opp}', sub: `${n2(r.gmO.DC1)}${pa(r.MDC1)} + ${n2(r.gmO.DC2)}${pa(r.MDC2)} + ${n2(r.gmO.DW)}${pa(r.MDW)} + ${n2(G.ll)}${pa(r.MLLo)}`,
+    if (!r.factored) w.add({ id: 'rev', label: 'Strength I opposite extreme (moment reversal)', sym: 'M_{u,opp}', eq: `\\gamma_{p}M_{DC1} + \\gamma_{p}M_{DC2} + \\gamma_{p}M_{DW} + ${G.own && (G.own.eta !== 1 || G.own.etaN !== 1 || G.own.m !== 1) ? '\\gamma_{LL}' : '1.75'}M_{LL,opp}`, sub: `${n2(r.gmO.DC1)}${pp(r.MDC1)} + ${n2(r.gmO.DC2)}${pp(r.MDC2)} + ${n2(r.gmO.DW)}${pp(r.MDW)} + ${n2(G.ll)}${pp(r.MLLo)}`,
       value: r.Mrev, unit: 'kip-ft', d: 1, ref: tbl, note: r.rev ? `Reverses: also check this section in ${pos ? 'negative' : 'positive'} flexure.` : 'Same sign as M_u: no reversal.', ok: !r.rev });
     return [].concat(w.steps, c.steps);
   }
@@ -563,7 +628,7 @@
       rows.forEach(r => { if (r.pos && (r.below || all || spOf(r.x) == null || ks.has(spOf(r.x)))) { r.oos = true;
         r.checks.forEach(c => { if (c.id === 'GS5' || c.id === 'GS6') { c.inUse = false; c.ratio = NaN; c.na = 'Out of scope: a positive-flexure location of this span has its PNA below the web (Table D6.1-1).'; } });
         r.gov = govern(r.checks); } }); }
-    const gov = rows.reduce((b, r) => (r.gov && (!b || gr(r.gov) > gr(b.gov)) ? r : b), null);
+    const gov = rows.reduce((b, r) => (r.gov && (!b || gr(r.gov) > gr(b.gov) || (gr(r.gov) === gr(b.gov) && rowCmp(r, b) > 0)) ? r : b), null);   // DUCT: a tie, the next ratio
     return { rows, oos: bad.length > 0, gov };
   }
 
@@ -573,7 +638,7 @@
      (linear between the payload stations), plates, region (Strength I max ≥ |min| at the nearest station: positive) and, from
      bracing(), L_b, C_b and the nonprismatic data with brace points every ≤ L_b in each span (the payload has the cross-frame
      spacing, not the stations; with a project that has framing, the caller passes that girder's own brace points: braces and lenOf from
-     SBDFraming.forGirder, SB2-O9). opt: { G, Lb (ft), braces, lenOf, fl, rebar (two layers, instead of the payload's A_r at mid-depth), xs (stations to check; default every payload station), impl, owner (the payload's
+     SBDFraming.forGirder, SB2-O9). opt: { G, Lb (ft), braces, lenOf, fl, locFl (F3, 2026-11-19: x → { fl, flSk }, SBDFraming design locFl; overrides fl), rebar (two layers, instead of the payload's A_r at mid-depth), xs (stations to check; default every payload station), impl, owner (the payload's
      owner, which the payload does not state: with window.SBDOwners loaded, OWN8 takes the haunch as 0 in every section property
      for RIDOT and MassDOT, as the Section properties tab and GirderDetail gdHP do) }. n = E_s/E_c exact from f′c, w_c,
      K_1 = 1 (the payload's n is the same, rounded); the deck rebar A_r is one layer at slab mid-depth (as the payload states it). Returns { prj, locs, env, supports, braces }. */
@@ -612,10 +677,10 @@
       const npr = br.npr ? { kind: br.npr, b: br.lbB, t: br.lbT, K: br.lbK, geA: br.geA || null, gov: br.nprG || null, Ir: br.lbIr, why: br.nprWhy } : null;
       const Mx = { DC1: at(env.MDC1), DC2: at(env.MDC2), DW: at(env.MDW), LLp: Math.max(0, at(env.Mp)), LLn: Math.min(0, at(env.Mn)), UT: at(env.MUT), UF: at(env.MUF), FATp: at(env.MfP), FATn: at(env.MfN) };
       const qp = Mx.LLp > 0 ? at(env.Pp) : 0, qn = Mx.LLn < 0 ? at(env.Pn) : 0, plT = {}; if (qp) plT.LLp = [qp, Mx.LLp]; if (qn) plT.LLn = [qn, Mx.LLn];   // GD45: the pedestrian parts
-      return { name: `x = ${x.toFixed(2)} ft`, x, region, cont, plates: zAt(x), beff: dk.beff, Lb: br.Lb, Cb: br.Cb, fl: opt.fl || 0, npr, seg: br.seg, cbParts: br.cbParts, M: Mx, ...(qp || qn ? { pl: plT } : {}) };
+      return { name: `x = ${x.toFixed(2)} ft`, x, region, cont, plates: zAt(x), beff: dk.beff, Lb: br.Lb, Cb: br.Cb, fl: opt.fl || 0, ...(opt.locFl ? opt.locFl(x) : {}), npr, seg: br.seg, cbParts: br.cbParts, M: Mx, ...(qp || qn ? { pl: plT } : {}) };
     });
     return { prj, locs, env, supports: sup, braces, Lb, lf: lfO };
   }
 
-  window.SBDFlexure = { ES, AMP_NG, guard, gr, govern, crwOf, factors, factorsOwner, envelopeStrI, feAt, feCb, feNpr, feGe, feGeA, feGov, bracing, rbFactor, ltbFnc, ampFl, fcrw, gsGov, location, girder, fromPayload };
+  window.SBDFlexure = { ES, AMP_NG, guard, gr, govern, rowCmp, crwOf, factors, factorsOwner, envelopeStrI, feAt, feCb, feNpr, feGe, feGeA, feGov, sideSegs, bracing, rbFactor, ltbFnc, ampFl, fcrw, gsGov, location, girder, fromPayload };
 })();

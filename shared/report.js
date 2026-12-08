@@ -46,6 +46,8 @@
      mount(host, model, opt)    -> the viewer in host: bar (opt.controls HTML + search, Expand all, Collapse all, Print), nav tree, doc.
                                    opt.onGoto(name) for [[tab:…]] links; opt.stick: the height of the host page's own sticky header
                                    above the viewer (the bar sticks below it); opt.closed (a Set of closed heading ids, kept between mounts).
+                                   opt.print (PDFX 2026-11-30, optional): false leaves the Print report button out of the bar (Steel Bridge and
+                                   PS Bridge, whose bar has "Save PDF" of shared/report-pdf.js instead); absent or true: as before.
                                    opt.spy (2026-11-01, optional): the nav tree highlights the heading being read and keeps it in view
                                    (scroll-spy on the scrolling column that holds the viewer, else the page).
                                    Returns { doc, print(), jump(key), go(anchorId) } (go: a section / subsection / step anchor id, e.g. 'rp-s3-2').
@@ -54,6 +56,8 @@
                                    ▲ ▼ / Enter / Shift+Enter to step through them, Esc to clear; a lazy item not yet opened is searched in its
                                    model text and opened when a step reaches it. Display only.
      print(doc)                 -> prints the whole report (every section open, lazy items filled), alone on the page
+     printLive()                -> print(doc) of the viewer mounted last (PDFX 2026-11-30: for a page whose bar has no Print report, and the
+                                   tests of its print layout); false when none is mounted
      ref(doc, key)              -> '§x.y' or null
      css()                      -> injects the viewer's styles (mount and print do it themselves)
    Added 2026-11-01 for the Gusset Plate Rating migration (its own viewer was the model of this one), all optional:
@@ -379,7 +383,7 @@ details.rp-lz{border-top:0.4pt solid #bbb;padding:2pt 0;} details.rp-lz>summary{
     css(); opt = opt || {};
     const doc = build(model), closed = opt.closed || new Set();
     host.innerHTML = `<div class="rp"><div class="rp-bar">${opt.controls || ''}<span class="rp-sp"></span><span class="rp-qw"><input type="search" class="rp-q" placeholder="Search the report" aria-label="Search the report" title="Enter: next match · Shift+Enter: previous · Esc: clear"><button type="button" class="rp-qb" data-rpq="-1" aria-label="Previous match" title="Previous match (Shift+Enter)" hidden>▲</button><button type="button" class="rp-qb" data-rpq="1" aria-label="Next match" title="Next match (Enter)" hidden>▼</button><span class="rp-qs" role="status" aria-live="polite"></span></span>
-      <button type="button" data-rpact="exp">Expand all</button><button type="button" data-rpact="col">Collapse all</button><button type="button" class="primary" data-rpact="print">Print report</button></div>
+      <button type="button" data-rpact="exp">Expand all</button><button type="button" data-rpact="col">Collapse all</button>${opt.print === false ? '' : '<button type="button" class="primary" data-rpact="print">Print report</button>'}</div>
       <div class="rp-body"><nav class="rp-toc" aria-label="Report contents">${doc.toc.map(s => `${s.part ? `<a href="#${s.part.id}" data-rpto="${s.part.id}" class="rp-l0">${esc(s.part.title)}</a>` : ''}<a href="#${s.id}" data-rpto="${s.id}" class="rp-l1">${s.n}. ${esc(s.title)}</a>${s.subs.map(q => `<a href="#${q.id}" data-rpto="${q.id}" class="rp-l2">${q.n} ${rich(doc, q.title, true)}</a>${(q.items || []).map(it => `<a href="#${it.anchor}" data-rpto="${it.anchor}" class="rp-l3">${rich(doc, it.title, true)}</a>${it.tops.map((t, k) => `<a href="#${t.anchor}" data-rpto="${t.anchor}" class="rp-l4">${k + 1}. ${esc(t.title)}</a>`).join('')}`).join('')}`).join('')}`).join('')}</nav>
       <article class="rp-doc">${html(doc, { lazy: true, closed })}</article></div></div>`;
     const root = host.querySelector('.rp'); if (opt.stick) root.style.setProperty('--rp-stick', opt.stick + 'px');
@@ -387,7 +391,28 @@ details.rp-lz{border-top:0.4pt solid #bbb;padding:2pt 0;} details.rp-lz>summary{
     const size = () => { if (bar.offsetHeight) root.style.setProperty('--rp-top', (bar.offsetHeight + 8) + 'px'); }; size();
     const open = el => { let p = el.closest('.rp-closed'); while (p) { p.classList.remove('rp-closed'); closed.delete((p.querySelector('.rp-h1,.rp-h2') || {}).id); p = p.parentElement && p.parentElement.closest('.rp-closed'); } };
     const flash = el => { el.classList.remove('rp-flash'); void el.offsetWidth; el.classList.add('rp-flash'); setTimeout(() => el.classList.remove('rp-flash'), 1700); };
-    const go = id => { const el = root.querySelector('#' + id); if (!el) return false; open(el); el.scrollIntoView({ block: 'start' }); flash(el); return true; };
+    const go = id => { const el = root.querySelector('#' + id); if (!el) return false; open(el); el.scrollIntoView({ block: 'start' }); flash(el); settle(el); return true; };
+    /* RGS (2026-11-20, display only): a § link scrolled once, so a target below figures, equations or subsections still being laid out
+       (content-visibility, KaTeX, images) could stop short of it. As the search does (step), the target is scrolled to again while the
+       layout settles: each frame its top is compared with where the scroll put it and, if it moved, it is scrolled to again; the frames
+       stop once it has not moved for 3 of them (at most 60), and restart when the report changes size (a late image), for at most 2 s.
+       The next § link, or the reader's own wheel, touch, key or pointer, ends it. */
+    let unsettle = null;
+    function settle(el) {
+      if (unsettle) unsettle();
+      if (typeof requestAnimationFrame === 'undefined') return;
+      const UI = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+      let raf = 0, n = 0, still = 0, y = el.getBoundingClientRect().top, ro = null;
+      const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; clearTimeout(tm); if (ro) ro.disconnect(); UI.forEach(t => window.removeEventListener(t, stop, true)); if (unsettle === stop) unsettle = null; };
+      const tick = () => { raf = 0; if (!el.isConnected) { stop(); return; }
+        const t = el.getBoundingClientRect().top; if (Math.abs(t - y) > 1) { el.scrollIntoView({ block: 'start' }); y = el.getBoundingClientRect().top; still = 0; } else still++;
+        if (still < 3 && ++n < 60) raf = requestAnimationFrame(tick); };
+      const kick = () => { if (!raf && unsettle === stop) { still = 0; n = 0; raf = requestAnimationFrame(tick); } };
+      const tm = setTimeout(stop, 2000); unsettle = stop;
+      UI.forEach(t => window.addEventListener(t, stop, { capture: true, passive: true }));
+      if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(kick); ro.observe(art); }
+      raf = requestAnimationFrame(tick);
+    }
     function jump(key) {
       const e = doc.index.get(key); if (!e) return false;
       if (e.lz != null) { const d = art.querySelector(`details.rp-lz[data-rplz="${e.lz}"]`); if (d) { fillOne(d); d.open = true; } }
@@ -612,5 +637,6 @@ details.rp-lz{border-top:0.4pt solid #bbb;padding:2pt 0;} details.rp-lz>summary{
     window.addEventListener('afterprint', () => { document.body.classList.remove('rp-printing'); setPage(null); const b = document.getElementById('rp-print'); if (b) b.innerHTML = ''; });
   }
 
-  window.SharedReport = { build, html, text, mount, print, ref, keyOf, css };
+  const printLive = () => { if (!LIVE || !LIVE.doc) return false; print(LIVE.doc); return true; };   // PDFX (2026-11-30)
+  window.SharedReport = { build, html, text, mount, print, printLive, ref, keyOf, css };
 })();

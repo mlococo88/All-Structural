@@ -76,6 +76,19 @@ textarea{width:100%;font-family:inherit;font-size:11px;border:1px solid #aab;pad
 .pedcard{border:1px solid #b9c4d0;margin:6px 0;background:#fdfdfd}
 .pedcard>summary{background:#f0f4f8;padding:4px 8px;cursor:pointer;font-weight:bold}
 .pedbody{padding:6px 8px}
+/* SFRU (2026-11-16): the element cards of Reinforcement > Pedestal Reinforcement & Dowels */
+.sfdPedRbH{background:#f0f4f8;padding:4px 8px;font-weight:bold;border-bottom:1px solid #d5dde6}
+.sfdPedRbT{font-weight:normal;font-size:11px;color:#444;margin-left:8px}
+.sfdRbSec{font-weight:bold;font-size:11px;margin:8px 0 2px 0;padding-top:5px;border-top:1px solid #e1e7ee}
+.sfdRbBody>.sfdRbSec:first-child{margin-top:0;padding-top:0;border-top:0}
+.sfdRbPair{display:flex;flex-wrap:wrap;gap:4px 14px;margin:3px 0;align-items:flex-start}
+.sfdDwSumT{flex:1 1 180px;min-width:0}
+.sfdRbPair>div{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%}
+.sfdRbPair input,.sfdRbPair select{font-family:inherit;font-size:11px;padding:2px 4px;border:1px solid #aab;background:#fff}
+.sfdRbPair input{width:70px}
+.sfdRbPair select{width:auto;max-width:100%}
+.sfdRbPair .unit{margin-left:5px;color:#333;font-style:italic}
+.sfdRbExp{flex:1 1 220px}
 table.tbl{border-collapse:collapse;background:#fff;margin:4px 0;font-size:11px}
 table.tbl th,table.tbl td{border:1px solid #98a4b0;padding:3px 7px;text-align:right;line-height:1.35}
 table.tbl th{background:#e9eef4;text-align:center}
@@ -126,6 +139,7 @@ body.sfdStale .tabbar button:not([data-tab="tab-manual"])::after{content:" \26A0
 /* SFDW: Drawings tab */
 .sfdwBar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:2px 0 6px}
 .sfdwBar select{width:auto;max-width:100%}
+.sfdwBar input[type=text]{width:9em;max-width:100%} .sfdwIdx input[type=checkbox]{width:auto;margin:0;cursor:pointer} .sfdwIdx td:first-child label{display:block;padding:2px 4px;cursor:pointer}   /* SFDA (SBSEL) */
 .sfdwBox{border:1px solid #98a4b0;background:#fff;margin:6px 0}
 .sfdwHead{margin:8px 0 2px;font-size:12px}
 .sfdwIdx tr[data-sfdw]{cursor:pointer} .sfdwIdx tr.on{background:#eef4ff}
@@ -989,7 +1003,7 @@ function refreshVis(){
  $$('.sm-direct').forEach(e=>e.style.display=sm==='direct'?'flex':'none');
  $$('.qa-over').forEach(e=>e.style.display=(sm==='vesic'&&state.soil.qaOverride==='on')?'flex':'none');
  $$('.mu-user').forEach(e=>e.style.display=state.stab.muMode==='user'?'flex':'none');
- $$('.sfdWallOnly').forEach(e=>{const q=state.peds[+e.dataset.ped];e.style.display=(q&&q.elemType==='wall')?'':'none';});   /* SFWC: wall-only inputs */
+ sfdWallOnlyVis();   /* SFWC: wall-only inputs */
  sfdRbVis();   /* SFWS / SFHB */
  $$('.sfdLdU').forEach(e=>{const q=state.peds[+e.dataset.ped];if(q)e.textContent=sfdLdUnit(q,e.dataset.cm);});   /* SFWP: units follow the entry and the wall axis */
  $$('.sfdWpNote').forEach(e=>{const q=state.peds[+e.dataset.ped],h=q?sfdWallPfNote(q):'';e.innerHTML=h;e.style.display=h?'':'none';});
@@ -1013,6 +1027,10 @@ function refreshVis(){
    h > 0: sfdWallChk) has no ties: the Tie bar / Tie spc inputs are hidden unless ties apply to it: the horizontal bars are entered
    as "same as ties", or A_st > 0.01 A_g (11.7.4.1, pd.wTieReq). The stored tie fields are kept. SFWS: a Wall with a spacing hides the
    n-per-face and the entry-mode inputs and shows s_v. Display only. */
+/* SFRU (2026-11-16): the wall-only rows of the Pedestals & Loads card, also set when the cards are built (buildPedCards): before, only
+   refreshVis set them, so after a rebuild without it (page load, open / import / new project, add or remove a pedestal) a Pedestal
+   showed the wall inputs until the next input change. Display only. */
+function sfdWallOnlyVis(){$$('.sfdWallOnly').forEach(e=>{const q=state.peds[+e.dataset.ped];e.style.display=(q&&q.elemType==='wall')?'':'none';});}
 function sfdWallChk(q){if(!q||q.elemType!=='wall'||!(num(q.h)>0))return false;const a=num(q.bx),b=num(q.by),t=Math.min(a,b);return t>0&&Math.max(a,b)/t>3+1e-9;}
 function sfdWallTies(i){const q=state.peds[i];if(!sfdWallChk(q))return true;if(((q.wallIn||{}).hSize)==='sameTie')return true;
  const pd=P2&&P2.pedDes&&P2.pedDes[i];return !!(pd&&pd.wTieReq);}
@@ -1020,7 +1038,11 @@ function sfdRbVis(){
  document.querySelectorAll('.sfdPedRb').forEach(rb=>{const i=+rb.dataset.ped,q=state.peds[i];if(!q)return;
   const wl=q.elemType==='wall', ws=sfdWallSpc(q)>0, tie=sfdWallTies(i), wc=sfdWallChk(q);
   const sh=(sel,on)=>rb.querySelectorAll(sel).forEach(e=>{e.style.display=on?'':'none';});
-  sh('.sfdNCol',!(wl&&ws));sh('.sfdModeTbl',!(wl&&ws));sh('.sfdWsCol',wl);sh('.sfdTieCol',tie);sh('.sfdLbP',!wc);sh('.sfdLbW',wc);
+  const B=sfdPedBars(i), DB=sfdDowelBars(i), rf=q.reinf||{};   /* SFRU: only the inputs that apply are shown (hidden, not greyed) */
+  sh('.sfdNCol',B.mode==='faces');sh('.sfdNTot',B.mode==='total');sh('.sfdNSpc',B.mode==='spacing'&&!(wl&&ws));sh('.sfdModeTbl',!(wl&&ws));sh('.sfdWsCol',wl);sh('.sfdTieCol',tie);sh('.sfdLbP',!wc);sh('.sfdLbW',wc);
+  sh('.sfdHzRow',wl);sh('.sfdHPosRow',wl&&(q.wallIn||{}).hSize!=='sameTie');sh('.sfdS2P',!wl);sh('.sfdS2W',wl);sh('.sfdS2T',wl&&tie);sh('.sfdDwSep',!DB.fromLong);sh('.sfdDwSum',DB.fromLong);
+  rb.querySelectorAll('.sfdDwSumT').forEach(x=>{x.textContent=DB.n+' #'+DB.size+' ('+(wl?'vertical':'longitudinal')+' bars, continuous into the footing), '+(rf.dowelHook==='hook90'?'hooked 90\u00b0 in the footing':'straight in the footing');});
+  rb.querySelectorAll('.sfdPedRbT').forEach(x=>{const d=v=>String(+num(v).toFixed(2));x.textContent=(wl?'Wall':'Pedestal')+' \u00b7 '+d(q.bx)+' \u00d7 '+d(q.by)+' ft'+(num(q.h)>0?', h = '+d(q.h)+' ft':', bearing patch (h = 0)');});
   rb.querySelectorAll('.sfdHPos').forEach(x=>{const st=(q.wallIn||{}).hSize==='sameTie';x.disabled=st;x.value=st?'out':((q.wallIn||{}).hPos==='in'?'in':'out');x.title=st?'\u201cSame as ties\u201d: the ties enclose the vertical bars, so these bars are outside (the stored choice is kept)':'';});
   const hin=sfdHzIn(q);sh('.sfdLbWo',!hin);sh('.sfdLbWi',hin);});   /* SFHP */
 }
@@ -1094,76 +1116,63 @@ function buildPedCards(){
   /* SFTQ (2026-11-07): factored torsion T_u, a direct factored value used in every LRFD combination (both load modes); 0 / blank = not checked */
   {const r=el('div','row','<label>Factored torsion T<sub>u</sub></label><input type="number" step="any" data-path="peds.'+i+'.Tu" data-num placeholder="0"><span class="unit">k-ft</span><span class="hint">Pedestal only: factored (LRFD) torsion about the vertical axis, used as entered in every strength combination; checked against the ACI 318-19 22.7 threshold \u03c6T<sub>th</sub>. Blank / 0 = not checked</span>');b.appendChild(r);
    r.querySelector('input').value=num(p.Tu)?p.Tu:'';}
-  const rb=el('div','pedbody sfdPedRb');rb.dataset.ped=i;   /* SFDB: moved from the pedestal card to the Reinforcement tab */
-  const rh=el('div','sfdPedRbH',' <b style="font-size:11px">'+sfEsc(p.label)+'</b>');rh.style.marginTop='6px';rb.appendChild(rh);
-  const rt=document.createElement('table');rt.className='tbl';rt.style.fontSize='11px';
-  /* SFWS / SFHB (2026-11-11): for a Wall the n-per-face columns give way to the spacing s_v (each face), and the tie columns are hidden
-     unless ties apply (sfdRbVis); the stored fields are kept */
-  rt.innerHTML='<tr><th><span class="sfdLbP">Long. bar</span><span class="sfdLbW" style="display:none">Vertical bar</span></th><th class="sfdNCol">n along x-face</th><th class="sfdNCol">n along y-face</th><th class="sfdWsCol" style="display:none" title="Wall: centre-to-centre spacing of the vertical bars on each face; bars per face = ceil(L_c/s) + 1, L_c = b \u2212 2\u00b7cover \u2212 d_b">Vertical spc s<sub>v</sub> (in), each face</th><th class="sfdTieCol">Tie bar</th><th class="sfdTieCol">Tie spc (in)</th><th title="Clear cover to the longitudinal (vertical) bars">Cover (in)</th></tr>';
-  const rr=document.createElement('tr');
-  function cell(html,cls){const td=document.createElement('td');td.innerHTML=html;if(cls)td.className=cls;return td;}
-  const selL=cell('<select data-path="peds.'+i+'.reinf.longSize" class="barsel">'+barOptions()+'</select>');selL.querySelector('select').dataset.filled='1';
-  const selT=cell('<select data-path="peds.'+i+'.reinf.tieSize" class="barsel">'+barOptions()+'</select>','sfdTieCol');selT.querySelector('select').dataset.filled='1';
-  rr.appendChild(selL);
-  rr.appendChild(cell('<input type="number" step="1" data-path="peds.'+i+'.reinf.nx" data-num style="width:44px">','sfdNCol'));
-  rr.appendChild(cell('<input type="number" step="1" data-path="peds.'+i+'.reinf.ny" data-num style="width:44px">','sfdNCol'));
-  {const c=cell('<input type="number" step="0.5" min="0" data-path="peds.'+i+'.reinf.wallSpc" placeholder="enter" style="width:56px">','sfdWsCol');c.style.display='none';rr.appendChild(c);}
-  rr.appendChild(selT);
-  rr.appendChild(cell('<input type="number" step="0.5" data-path="peds.'+i+'.reinf.tieSpc" data-num style="width:52px">','sfdTieCol'));
-  rr.appendChild(cell('<input type="number" step="0.25" data-path="peds.'+i+'.reinf.cover" data-num style="width:52px">'));
-  rt.appendChild(rr);rb.appendChild(rt);
-  {const x=rr.querySelector('[data-path$=".wallSpc"]'),v=state.peds[i].reinf.wallSpc;x.value=(v==null?'':v);}
-  /* SFTC: exposure of the pedestal, for the clear cover to the ties (ACI 318-19 Table 20.5.1.3.1) */
-  const et=document.createElement('table');et.className='tbl';et.style.fontSize='11px';
-  et.innerHTML='<tr><th title="ACI 318-19 Table 20.5.1.3.1: sets the minimum clear cover to the ties (wall: to the horizontal bars, or to the vertical bars where the horizontal bars are inside them)">Exposure (<span class="sfdLbP">tie cover</span><span class="sfdLbW" style="display:none"><span class="sfdLbWo">cover to the horizontal bars</span><span class="sfdLbWi" style="display:none">cover to the vertical bars, horizontal bars inside</span></span>, ACI Table 20.5.1.3.1)</th></tr>';
-  const er=document.createElement('tr');
-  er.appendChild(cell('<select data-path="peds.'+i+'.reinf.exposure" style="width:auto;max-width:100%">'+Object.keys(SFTC_EXP).map(k=>'<option value="'+k+'">'+SFTC_EXP[k][0]+'</option>').join('')+'</select>'));
-  et.appendChild(er);rb.appendChild(et);
-  {const s=er.querySelector('select');s.value=state.peds[i].reinf.exposure||'weather';}
-  /* SFRQ: how the longitudinal bars are entered: n per face (as before), a total quantity, or a spacing */
-  const mt=document.createElement('table');mt.className='tbl sfdModeTbl';mt.style.fontSize='11px';
-  mt.innerHTML='<tr><th>Long. bars entered as</th><th>Total qty</th><th>Spacing c-c (in)</th></tr>';
-  const mr=document.createElement('tr');
-  mr.appendChild(cell('<select data-path="peds.'+i+'.reinf.longMode" style="width:auto"><option value="faces">n per face</option><option value="total">Total quantity</option><option value="spacing">Spacing</option></select>'));
-  mr.appendChild(cell('<input type="number" step="1" min="0" data-path="peds.'+i+'.reinf.nTot" data-num style="width:52px">'));
-  mr.appendChild(cell('<input type="number" step="0.5" data-path="peds.'+i+'.reinf.longSpc" data-num style="width:52px">'));
-  mt.appendChild(mr);rb.appendChild(mt);
-  const pbi=el('div','note sfdPbInfo');pbi.dataset.ped=i;pbi.style.fontSize='10.5px';rb.appendChild(pbi);
-  /* SFWC (2026-11-06): wall horizontal (transverse) bars, one bar in each of the two curtains (one near each face) at s;
-     'sameTie' = the tie size and spacing above (the long legs of the perimeter ties are the horizontal bars); SFWH: blank = input needed */
-  {const wt=document.createElement('table');wt.className='tbl sfdWallOnly';wt.dataset.ped=i;wt.style.fontSize='11px';
-   wt.innerHTML='<tr><th title="Wall only (ACI 318-19 11.6, 11.5.4.3): horizontal bar in each of the two curtains (one near each face); blank = input needed">Wall horizontal bar (each face)</th><th title="Wall only: spacing of the horizontal bars; blank = the tie spacing with &quot;same as ties&quot;, otherwise input needed">Horizontal spc (in)</th><th title="Wall only (SFHP): where the horizontal bars sit on each face. The cover c is the clear cover to the vertical bars either way (d of the wall checks unchanged). Outside: cover checked to the horizontal bars, c \u2212 d_b,h. Inside: the vertical bars are the outermost bars, cover c checked against the vertical bar size (ACI 318-19 Table 20.5.1.3.1). &quot;Same as ties&quot; is always outside.">Horizontal bars</th></tr>';
-   const wr=document.createElement('tr');
-   wr.appendChild(cell('<select data-path="peds.'+i+'.wallIn.hSize" style="width:auto" title="Blank = input needed: the wall checks that need \u03c1_t show REVIEW until the horizontal bars are entered (SFWH)"><option value="">\u2014 enter \u2014</option><option value="sameTie">same as ties</option>'+BAR_SIZES.filter(z=>z>0).map(z=>'<option value="'+z+'">#'+z+'</option>').join('')+'</select>'));
-   wr.appendChild(cell('<input type="number" step="0.5" min="0" data-path="peds.'+i+'.wallIn.hSpc" placeholder="ties" style="width:56px">'));
-   wr.appendChild(cell('<select class="sfdHPos" data-path="peds.'+i+'.wallIn.hPos" style="width:auto"><option value="out">Outside the vertical bars</option><option value="in">Inside the vertical bars</option></select>'));   /* SFHP: absent = outside */
-   wt.appendChild(wr);rb.appendChild(wt);
-   const wi=state.peds[i].wallIn||{};wr.querySelector('select').value=String(wi.hSize||'');wr.querySelector('input').value=(wi.hSpc==null?'':wi.hSpc);wr.querySelector('.sfdHPos').value=wi.hPos==='in'?'in':'out';}
-  mr.querySelectorAll('select,input').forEach(x=>{const v=getPath(state,x.dataset.path);x.value=(v===undefined||v===null)?'':v;});
-  const dt=document.createElement('table');dt.className='tbl';dt.style.fontSize='11px';
-  const dlw=el('div','',' <label title="SFDB: the dowel size, count and layout are those of the pedestal longitudinal bars, which run continuously into the footing (no lap at the joint)"><input type="checkbox" data-path="peds.'+i+'.reinf.dowelLong"> Pedestal longitudinal bars act as the dowels</label>');dlw.style.fontSize='11px';rb.appendChild(dlw);
-  dlw.querySelector('input').checked=state.peds[i].reinf.dowelLong===true;
-  dt.innerHTML='<tr><th>Dowel bar</th><th>Dowel count</th><th title="Standard 90\u00b0 hook at the footing end of the dowels (SFDO): develops tension (ACI 318-19 25.4.3) but not compression (25.4.1.2)">Hooked end in footing</th><th title="Dowel projection above the footing top (in); blank = the required projection computed by the tool">Projection (in)</th><th title="Footing top under the pedestal (construction joint), for shear friction mu, ACI 318-19 Table 22.9.4.2 (SFSF)">Joint surface</th></tr>';
-  const dr=document.createElement('tr');
-  const selD=cell('<select data-path="peds.'+i+'.reinf.dowelSize" class="barsel">'+barOptions()+'</select>');selD.querySelector('select').dataset.filled='1';
-  dr.appendChild(selD);
-  dr.appendChild(cell('<input type="number" step="1" data-path="peds.'+i+'.reinf.dowelN" data-num style="width:52px">'));
-  dr.appendChild(cell('<label><input type="checkbox" data-path="peds.'+i+'.reinf.dowelHook" data-on="hook90" data-off="straight"> hooked</label>'));   /* SFDO; SFDB: checkbox (same field and values) */
-  dr.appendChild(cell('<input type="number" step="1" min="0" data-path="peds.'+i+'.reinf.dowelProj" placeholder="auto" style="width:56px">'));
-  dr.appendChild(cell('<select data-path="peds.'+i+'.reinf.sfJoint" style="width:auto"><option value="rough">Roughened \u00bc in (\u03bc = 1.0\u03bb)</option><option value="smooth">Not roughened (\u03bc = 0.6\u03bb)</option></select>'));   /* SFSF */
-  dt.appendChild(dr);rb.appendChild(dt);
+  /* SFRU (2026-11-16, engineer: display only): the element's reinforcement inputs as one card, numbered sections in the order
+     1 longitudinal (vertical) bars, 2 ties / horizontal bars, 3 cover, 4 dowels into the footing, 5 bars provided (sfdPbInfo);
+     only the inputs that apply are shown (sfdRbVis); a hidden input keeps its stored value. The data-paths, attributes, initial
+     values, hints and titles are those of the SFDB / SFRQ / SFWS / SFHB / SFHP / SFTC / SFDO / SFSF tables this replaces. */
+  const rb=el('div','pedcard sfdPedRb');rb.dataset.ped=i;   /* SFDB: moved from the pedestal card to the Reinforcement tab */
+  rb.appendChild(el('div','sfdPedRbH','<b>'+sfEsc(p.label)+'</b><span class="sfdPedRbT"></span>'));
+  const rbb=el('div','pedbody sfdRbBody');rb.appendChild(rbb);
+  const sec=html=>rbb.appendChild(el('div','sfdRbSec',html));
+  const rw=(cls,lbl,ctl,unit,hint,title)=>rbb.appendChild(el('div','row'+(cls?' '+cls:''),'<label'+(title?' title="'+title+'"':'')+'>'+lbl+'</label>'+ctl+(unit?'<span class="unit">'+unit+'</span>':'')+(hint?'<span class="hint">'+hint+'</span>':'')));
+  const RP='peds.'+i+'.reinf.', WP='peds.'+i+'.wallIn.';
+  /* 1. longitudinal (vertical) bars: SFRQ entry mode first, then only its boxes; SFWS: a Wall with a spacing shows s_v only */
+  sec('1. <span class="sfdLbP">Longitudinal bars</span><span class="sfdLbW" style="display:none">Vertical bars</span>');
+  rw('','Bar size','<select data-path="'+RP+'longSize" class="barsel" data-filled="1">'+barOptions()+'</select>');
+  rw('sfdModeTbl','Entered as','<select data-path="'+RP+'longMode" style="width:auto"><option value="faces">n per face</option><option value="total">Total quantity</option><option value="spacing">Spacing</option></select>');
+  rw('sfdNCol','n along x-face','<input type="number" step="1" data-path="'+RP+'nx" data-num>');
+  rw('sfdNCol','n along y-face','<input type="number" step="1" data-path="'+RP+'ny" data-num>');
+  rw('sfdNTot','Total qty','<input type="number" step="1" min="0" data-path="'+RP+'nTot" data-num>');
+  rw('sfdNSpc','Spacing c-c','<input type="number" step="0.5" data-path="'+RP+'longSpc" data-num>','in');
+  rw('sfdWsCol','Vertical spc s<sub>v</sub>, each face','<input type="number" step="0.5" min="0" data-path="'+RP+'wallSpc" placeholder="enter">','in','','Wall: centre-to-centre spacing of the vertical bars on each face; bars per face = ceil(L_c/s) + 1, L_c = b − 2·cover − d_b');
+  /* 2. ties (pedestal) or the wall's horizontal bars (SFWC; SFWH blank = input needed; SFHP position), wall ties only where they apply (SFHB) */
+  sec('2. <span class="sfdS2P">Ties</span><span class="sfdS2W" style="display:none">Horizontal bars</span><span class="sfdS2T" style="display:none"> and ties</span>');
+  rw('sfdHzRow','Horizontal bar (each face)','<select data-path="'+WP+'hSize" style="width:auto" title="Blank = input needed: the wall checks that need ρ_t show REVIEW until the horizontal bars are entered (SFWH)"><option value="">— enter —</option><option value="sameTie">same as ties</option>'+BAR_SIZES.filter(z=>z>0).map(z=>'<option value="'+z+'">#'+z+'</option>').join('')+'</select>','','','Wall only (ACI 318-19 11.6, 11.5.4.3): horizontal bar in each of the two curtains (one near each face); blank = input needed');
+  rw('sfdHzRow','Horizontal spacing','<input type="number" step="0.5" min="0" data-path="'+WP+'hSpc" placeholder="ties">','in','','Wall only: spacing of the horizontal bars; blank = the tie spacing with &quot;same as ties&quot;, otherwise input needed');
+  rw('sfdHzRow sfdHPosRow','Horizontal bars','<select class="sfdHPos" data-path="'+WP+'hPos" style="width:auto"><option value="out">Outside the vertical bars</option><option value="in">Inside the vertical bars</option></select>','','','Wall only (SFHP): where the horizontal bars sit on each face. The cover c is the clear cover to the vertical bars either way (d of the wall checks unchanged). Outside: cover checked to the horizontal bars, c − d_b,h. Inside: the vertical bars are the outermost bars, cover c checked against the vertical bar size (ACI 318-19 Table 20.5.1.3.1). &quot;Same as ties&quot; is always outside.');   /* SFHP: absent = outside */
+  rw('sfdTieCol','Tie bar','<select data-path="'+RP+'tieSize" class="barsel" data-filled="1">'+barOptions()+'</select>');
+  rw('sfdTieCol','Tie spacing','<input type="number" step="0.5" data-path="'+RP+'tieSpc" data-num>','in');
+  /* 3. cover and exposure side by side (SFTC), with the minimum clear cover of that exposure from the design (sfdPedBarInfo) */
+  sec('3. Cover');
+  rbb.appendChild(el('div','sfdRbPair','<div><label title="Clear cover to the longitudinal (vertical) bars">Clear cover</label><span><input type="number" step="0.25" data-path="'+RP+'cover" data-num><span class="unit">in</span></span></div>'
+   +'<div class="sfdRbExp"><label title="ACI 318-19 Table 20.5.1.3.1: sets the minimum clear cover to the ties (wall: to the horizontal bars, or to the vertical bars where the horizontal bars are inside them)">Exposure (<span class="sfdLbP">tie cover</span><span class="sfdLbW" style="display:none"><span class="sfdLbWo">cover to the horizontal bars</span><span class="sfdLbWi" style="display:none">cover to the vertical bars, horizontal bars inside</span></span>, ACI Table 20.5.1.3.1)</label><select data-path="'+RP+'exposure">'+Object.keys(SFTC_EXP).map(k=>'<option value="'+k+'">'+SFTC_EXP[k][0]+'</option>').join('')+'</select></div>'));
+  {const n=el('div','note sfdCovMin');n.style.fontSize='10.5px';n.style.display='none';rbb.appendChild(n);}
+  /* 4. dowels into the footing (SFDB, SFDO); joint surface for shear friction (SFSF) on its own row, always shown */
+  sec('4. Dowels into footing');
+  rbb.appendChild(el('div','row','<label style="width:auto" title="SFDB: the dowel size, count and layout are those of the pedestal longitudinal bars, which run continuously into the footing (no lap at the joint)"><input type="checkbox" data-path="'+RP+'dowelLong"> <span class="sfdLbP">Pedestal longitudinal bars act as the dowels</span><span class="sfdLbW" style="display:none">Wall vertical bars act as the dowels</span></label>'));
+  rw('sfdDwSum','Dowels','<span class="sfdDwSumT"></span>');
+  rw('sfdDwSep','Dowel bar','<select data-path="'+RP+'dowelSize" class="barsel" data-filled="1">'+barOptions()+'</select>');
+  rw('sfdDwSep','Dowel count','<input type="number" step="1" data-path="'+RP+'dowelN" data-num>');
+  rw('','Hooked end in footing','<label style="width:auto"><input type="checkbox" data-path="'+RP+'dowelHook" data-on="hook90" data-off="straight"> hooked</label>','','','Standard 90° hook at the footing end of the dowels (SFDO): develops tension (ACI 318-19 25.4.3) but not compression (25.4.1.2)');   /* SFDO; SFDB: checkbox (same field and values) */
+  rw('sfdDwSep','Projection','<input type="number" step="1" min="0" data-path="'+RP+'dowelProj" placeholder="auto">','in','','Dowel projection above the footing top (in); blank = the required projection computed by the tool');
+  rw('','Joint surface (shear friction μ)','<select data-path="'+RP+'sfJoint" style="width:auto;max-width:100%"><option value="rough">Roughened ¼ in (μ = 1.0λ)</option><option value="smooth">Not roughened (μ = 0.6λ)</option></select>','','','Footing top under the pedestal (construction joint), for shear friction mu, ACI 318-19 Table 22.9.4.2 (SFSF)');   /* SFSF */
+  /* 5. the bars provided, worked (sfdPedBarInfo) */
+  sec('5. Bars provided');
+  const pbi=el('div','note sfdPbInfo');pbi.dataset.ped=i;pbi.style.fontSize='10.5px';rbb.appendChild(pbi);
   if(rc)rc.appendChild(rb);else b.appendChild(rb);
-  // set current values on the just-created selects/inputs
-  [selL,selT,selD].forEach(td=>{const s=td.querySelector('select');s.value=getPath(state,s.dataset.path);});
-  [...rr.querySelectorAll('input'),...dr.querySelectorAll('input:not([type=checkbox])')].forEach(inp=>{const v=getPath(state,inp.dataset.path);inp.value=(v===undefined||v===null)?'':v;});
-  {const s=dr.querySelector('input[data-path$="dowelHook"]');s.checked=state.peds[i].reinf.dowelHook==='hook90';}
-  {const s=dr.querySelector('select[data-path$="sfJoint"]');s.value=state.peds[i].reinf.sfJoint==='smooth'?'smooth':'rough';}
+  // set the current values (as the tables did: null / absent = blank; the defaults below as before)
+  rbb.querySelectorAll('[data-path]').forEach(x=>{const v=getPath(state,x.dataset.path);
+   if(x.type==='checkbox')x.checked=x.dataset.on!==undefined?v===x.dataset.on:v===true;else x.value=(v===undefined||v===null)?'':v;});
+  {const rf=state.peds[i].reinf,wi=state.peds[i].wallIn||{},q=s=>rbb.querySelector('[data-path="'+s+'"]');
+   q(RP+'exposure').value=rf.exposure||'weather';q(RP+'sfJoint').value=rf.sfJoint==='smooth'?'smooth':'rough';
+   q(RP+'dowelLong').checked=rf.dowelLong===true;q(RP+'dowelHook').checked=rf.dowelHook==='hook90';
+   q(WP+'hSize').value=String(wi.hSize||'');q(WP+'hSpc').value=(wi.hSpc==null?'':wi.hSpc);q(WP+'hPos').value=wi.hPos==='in'?'in':'out';}
   const del=el('button','danger','Remove pedestal');del.type='button';
   del.addEventListener('click',()=>{state.peds.splice(i,1);buildPedCards();sfdAnalyzeReq();saveAuto();});
   b.appendChild(del);
   d.appendChild(b);c.appendChild(d);
  });
- sfdRbVis();   /* SFWS / SFHB */
+ sfdWallOnlyVis();sfdRbVis();   /* SFWS / SFHB; SFRU: wall-only rows */
 }
 function rowInput(lbl,path,kind,unit,val){
  const r=el('div','row');const l=document.createElement('label');l.textContent=lbl;r.appendChild(l);
@@ -1447,12 +1456,17 @@ function sfdPedBarInfo(){
    b.wall?['Bars per face (wall, '+longF+'-face along \u2113<sub>w</sub>):','n = ceil(L<sub>c</sub>/s<sub>v</sub>) + 1 = ceil('+f2(Lc)+'/'+f2(b.s)+') + 1 = '+nF+'; spacing provided L<sub>c</sub>/(n \u2212 1) = '+f2(Lc)+'/'+(nF-1)+' = '+f2(nF>1?Lc/(nF-1):0)+' in \u2264 s<sub>v</sub>; the end faces by the same rule ('+(longF==='y'?b.nx:b.ny)+' bars). The first and last bars are the corner bars at cover + d<sub>b</sub>/2 from the wall ends.']
     :b.mode==='spacing'?['Bars per face:','ceil(L<sub>c</sub>/s) + 1.']:b.mode==='total'?['Split:','so the two faces have spacings as equal as possible.']:null,
    wl&&!b.wall?['Saved wall entry kept:','no single spacing gives the same bars as this saved entry, so it is used as saved; enter s<sub>v</sub> to define the vertical bars by spacing.']:null,   /* SFWS */
-   wc?['Horizontal bars:',hzI&&!hzI.need?'#'+hzI.size+' @ '+f2(hzI.s)+' in, each face'+(hzI.fromTie?' (same as ties; ties enclose the vertical bars, so always outside)':'')+(hzI.inside?', inside the vertical bars (the vertical bars are the outermost bars: cover c checked against the vertical bar size; d of the wall checks unchanged).':', outside the vertical bars (cover check c \u2212 d<sub>b,h</sub>).'):'not entered (Wall horizontal bar below).']:null,
+   wc?['Horizontal bars:',hzI&&!hzI.need?'#'+hzI.size+' @ '+f2(hzI.s)+' in, each face'+(hzI.fromTie?' (same as ties; ties enclose the vertical bars, so always outside)':'')+(hzI.inside?', inside the vertical bars (the vertical bars are the outermost bars: cover c checked against the vertical bar size; d of the wall checks unchanged).':', outside the vertical bars (cover check c \u2212 d<sub>b,h</sub>).'):'not entered (2. Horizontal bars, above).']:null,
    wc?['Ties:',sfdWallTies(i)?((q.wallIn||{}).hSize==='sameTie'?'the horizontal bars are entered as \u201csame as ties\u201d: the tie inputs give them.':'required: A<sub>st</sub> &gt; 0.01A<sub>g</sub> (ACI 318-19 11.7.4.1).'):'none: a wall needs ties only where A<sub>st</sub> &gt; 0.01A<sub>g</sub> (ACI 318-19 11.7.4.1); the tie inputs are hidden and kept as stored.']:null,   /* SFHB */
    DB.fromLong?['Dowels:','the '+DB.n+' #'+DB.size+' '+(wl?'vertical':'longitudinal')+' bars, continuous into the footing.']:null,
    P2&&P2.dowels&&P2.dowels[i]&&!P2.dowels[i].isPatch?['Dowels and shear friction worked in:',sfdLink('o-fd-bear','',['tab-footdes','5.6 Concrete Bearing & Dowels'])+'.']:null,   /* SFLK */
    P2&&P2.pedDes&&P2.pedDes[i]&&!P2.pedDes[i].isPatch?['Cover:',sftcTxt(P2.pedDes[i])]:null,
    P2&&P2.pedDes&&P2.pedDes[i]&&!P2.pedDes[i].isPatch?['Worked in:',sfdElLink(i)]:null]);});   /* SFWD */
+ /* SFRU: under the cover input, the minimum clear covers of the chosen exposure as the design found them (pd, SFCV / SFTC); none for a bearing patch */
+ $$('.sfdCovMin').forEach(n=>{const i=+n.closest('.sfdPedRb').dataset.ped,pd=P2&&P2.pedDes&&P2.pedDes[i],q=state.peds[i];
+  if(!q||!pd||pd.isPatch||!SFTC_EXP[pd.exposure]){n.style.display='none';n.innerHTML='';return;}
+  const k=pd.trKind,tr=k==='horizIn'?'the vertical bars (horizontal bars inside, #'+(pd.trSize||0)+' row)':k==='horiz'?'the horizontal bars, c \u2212 d<sub>b,h</sub>':k==='tieNoH'?'the transverse bars (tie input), c \u2212 d<sub>b,tie</sub>':'the ties, c \u2212 d<sub>b,tie</sub>';
+  n.innerHTML='Minimum clear cover, '+SFTC_EXP[pd.exposure][1]+' (ACI 318-19 Table 20.5.1.3.1): '+f2(pd.vertCovMin)+' in to the '+(q.elemType==='wall'?'vertical':'longitudinal')+' bars; '+f2(pd.tieCovMin)+' in to '+tr+'. Checked in 5 below.';n.style.display='';});
  sfdRbVis();   /* SFHB */
 }
 /* SFTC: one line for the clear cover to the ties */
@@ -4821,11 +4835,11 @@ function sfrModel(){
     S({id:'phi',label:'Strength reduction factor (by ε_t = '+sfrN(cb.eps_t,4)+'; ε_ty = '+(P2.fy>60000?'f_y/E_s = '+sfrN(sfdEty(P2.fy),5):'0.002')+', tension-controlled at ε_t ≥ ε_ty + 0.003)',sym:'\\phi',eq:'',sub:'',value:cb.phi,unit:'',d:3,ref:'ACI 318-19 Table 21.2.2',...(P2.fy<60000?{note:'Below Grade 60 this tool keeps ε_ty = 0.002, the value ACI 318-19 21.2.2.1 permits for Grade 60, rather than the smaller f_y/E_s: the larger ε_ty never gives a higher φ (conservative).'}:{})}),
     S({id:'phiMn',label:'Design flexural strength',sym:'\\phi M_{n}',eq:'\\phi A_{s} f_{y} (d \\minus a/2)',sub:sfrN(cb.phi,3)+'\\cdot'+sfrN(cb.As,3)+'\\cdot'+sfrN(P2.fy/1000,0)+'\\cdot('+sfrN(des.dBot,3)+' \\minus '+sfrN(cb.a/2,3)+')/12',value:cb.phiMn/12,unit:'kip-ft',ref:'ACI 318-19 22.3'}),
     S({id:'DCRb',label:'Flexure, bottom: demand / capacity'+(des.strip&&des.strip.applies?' (full width; the strip check under each pedestal follows)':''),sym:'DCR',eq:'\\frac{M_{u}}{\\phi M_{n}}',sub:'\\frac{'+sfrN(des.MuPos)+'}{'+sfrN(cb.phiMn/12)+'}',value:des.dcrBotFull,unit:'',d:3,ok:des.dcrBotFull<=1+1e-9}),
-    S({id:'tcB',label:'Bottom bars tension-controlled (nonprestressed slab; ε_ty = '+sfrN(des.epsTC-0.003,5)+')',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'0.003\\,\\frac{d \\minus c}{c} \\ge \\epsilon_{ty} + 0.003',sub:'0.003\\cdot\\frac{'+sfrN(des.dBot,3)+' \\minus '+sfrN(cb.a/beta1(P2.fc),3)+'}{'+sfrN(cb.a/beta1(P2.fc),3)+'} = '+sfrN(cb.eps_t,5)+(des.tcBotOK?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:cb.eps_t,unit:'',d:5,ok:!!des.tcBotOK,ref:'ACI 318-19 7.3.3.1, 8.3.3.1, Table 21.2.2 (via 13.3.2.1, 13.3.3.1, 13.3.4.1)'})];   /* SFTX; SFET */
+    S({id:'tcB',label:'Bottom bars tension-controlled (nonprestressed slab; ε_ty = '+sfrN(des.epsTC-0.003,5)+')',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'0.003\\,\\frac{d \\minus c}{c} \\ge \\epsilon_{ty} + 0.003',sub:'0.003\\cdot\\frac{'+sfrN(des.dBot,3)+' \\minus '+sfrN(cb.a/beta1(P2.fc),3)+'}{'+sfrN(cb.a/beta1(P2.fc),3)+'} = '+sfrN(cb.eps_t,5)+(des.tcBotOK?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:cb.eps_t,unit:'',d:5,ratio:false,ok:!!des.tcBotOK,ref:'ACI 318-19 7.3.3.1, 8.3.3.1, Table 21.2.2 (via 13.3.2.1, 13.3.3.1, 13.3.4.1)'})];   /* SFTX; SFET */
     if(des.MuNeg>0.01){
      fl.push(S({id:'MuN',label:'Factored moment, top (hogging)',sym:'M_{u}^{\\minus}',eq:'',sub:'',value:des.MuNeg,unit:'kip-ft',note:des.govNeg?'governing combination: '+des.govNeg.cb.name:''}));
      if(des.topProvided)fl.push(S({id:'phiMnT',label:'Design flexural strength, top (d = d_top,'+dir+')',sym:'\\phi M_{n,top}',eq:'\\phi A_{s} f_{y} (d \\minus a/2)',sub:sfrN(des.capTop.phi,3)+'\\cdot'+sfrN(des.capTop.As,3)+'\\cdot'+sfrN(P2.fy/1000,0)+'\\cdot('+sfrN(des.dTop,3)+' \\minus '+sfrN(des.capTop.a/2,3)+')/12',value:des.capTop.phiMn/12,unit:'kip-ft',ref:'ACI 318-19 22.3'}));   /* SFTD */
-     if(des.topProvided)fl.push(S({id:'tcT',label:'Top bars tension-controlled',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'\\ge \\epsilon_{ty} + 0.003',sub:sfrN(des.capTop.eps_t,5)+(des.tcTopOK?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:des.capTop.eps_t,unit:'',d:5,ok:!!des.tcTopOK,ref:'ACI 318-19 7.3.3.1, 8.3.3.1'}));   /* SFET */
+     if(des.topProvided)fl.push(S({id:'tcT',label:'Top bars tension-controlled',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'\\ge \\epsilon_{ty} + 0.003',sub:sfrN(des.capTop.eps_t,5)+(des.tcTopOK?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:des.capTop.eps_t,unit:'',d:5,ratio:false,ok:!!des.tcTopOK,ref:'ACI 318-19 7.3.3.1, 8.3.3.1'}));   /* SFET */
      if(des.topProvided)fl.push(S({id:'DCRt',label:'Flexure, top: demand / capacity',sym:'DCR',eq:'\\frac{M_{u}^{\\minus}}{\\phi M_{n,top}}',sub:'\\frac{'+sfrN(des.MuNeg)+'}{'+sfrN(des.capTop.phiMn/12)+'}',value:des.dcrTop,unit:'',d:3,ok:des.dcrTop<=1+1e-9}));
      else fl.push(S({id:'AsTreq',label:'Top steel required (no top mat entered: provide top bars)',sym:'A_{s,top,req}',eq:'',sub:'',value:Math.max(des.reqTop,des.AsMinPerFt),unit:'in^{2}/ft',d:3,note:'A_s,req for M_u⁻ = '+sfrN(des.reqTop,3)+' in²/ft, not less than A_s,min'}));
     }
@@ -4839,7 +4853,7 @@ function sfrModel(){
       S({id:k+'As',label:r.label+': bottom '+dir+'-bars in the strip',sym:'A_{s,strip}',eq:'A_{s}/\\text{ft} \\cdot b_{s}',sub:sfrN(des.AsBot,3)+'\\cdot'+sfrN(r.bs,3),value:r.As,unit:'in^{2}',d:3}),
       S({id:k+'phiMn',label:r.label+': design flexural strength of the strip',sym:'\\phi M_{n,strip}',eq:'\\phi A_{s} f_{y} (d \\minus a/2),\\; a = \\frac{A_{s} f_{y}}{0.85 '+SFR_FC+' b_{s}}',sub:sfrN(r.cap.phi,3)+'\\cdot'+sfrN(r.As,3)+'\\cdot'+sfrN(P2.fy/1000,0)+'\\cdot('+sfrN(des.dBot,3)+' \\minus '+sfrN(r.cap.a/2,3)+')/12',value:r.cap.phiMn/12,unit:'kip-ft',ref:'ACI 318-19 22.3'}),
       S({id:k+'dcr',label:r.label+': strip flexure demand / capacity',sym:'DCR',eq:'\\frac{M_{u,strip}}{\\phi M_{n,strip}}',sub:'\\frac{'+sfrN(r.M)+'}{'+sfrN(r.cap.phiMn/12)+'}',value:r.dcr,unit:'',d:3,ok:r.dcr<=1+1e-9}),
-      S({id:k+'tc',label:r.label+': strip bars tension-controlled',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'\\ge \\epsilon_{ty} + 0.003',sub:sfrN(r.cap.eps_t,5)+(r.cap.eps_t>=des.epsTC-1e-12?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:r.cap.eps_t,unit:'',d:5,ok:r.cap.eps_t>=des.epsTC-1e-12,ref:'ACI 318-19 7.3.3.1, 8.3.3.1'})];})});}   /* SFET */
+      S({id:k+'tc',label:r.label+': strip bars tension-controlled',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'\\ge \\epsilon_{ty} + 0.003',sub:sfrN(r.cap.eps_t,5)+(r.cap.eps_t>=des.epsTC-1e-12?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:r.cap.eps_t,unit:'',d:5,ratio:false,ok:r.cap.eps_t>=des.epsTC-1e-12,ref:'ACI 318-19 7.3.3.1, 8.3.3.1'})];})});}   /* SFET */
    T.push({title:'Minimum steel',ref:sfrCombined()?'ACI 318-19 13.3.4.1, 8.6.1.1, 24.4.3.2':'ACI 318-19 7.6.1.1, 24.4.3.2',steps:[   /* SFPR: combined footing, Chapter 8 */
     S({id:'Asmin',label:'Shrinkage and temperature minimum',sym:'A_{s,min}',eq:'0.0018 \\cdot 12 h',sub:'0.0018\\cdot 12\\cdot'+sfrN(tin),value:des.AsMinPerFt,unit:'in^{2}/ft',d:3}),
     S({id:'Asprov',label:'Provided, bottom (per ft)',sym:'A_{s,prov}',eq:'\\ge A_{s,min}',sub:sfrN(des.AsBot,3)+(des.asMinBotOK?' \\ge ':' \\lt ')+sfrN(des.AsMinPerFt,3),value:des.AsBot,unit:'in^{2}/ft',d:3,ok:!!des.asMinBotOK}),
@@ -4925,7 +4939,7 @@ function sfrModel(){
     S({id:sc+'.DCRe',label:'Bearing with the dowels: demand / capacity',sym:'DCR',eq:'\\frac{P_{u}}{\\phi B_{n} + \\phi f_{y} A_{s,dow}}',sub:'\\frac{'+sfrN(bz.PuMax)+'}{'+sfrN(bz.phiPn)+' + 0.65\\cdot'+sfrN(P2.fy/1000,0)+'\\cdot'+sfrN(bz.AsDowProv,3)+'}',value:bz.dcrEff,unit:'',d:3,ok:bz.dcrEff<=1+1e-9})]:[])];   /* SFBX */
    if(!bz.isPatch)st.push(
     ...(bz.wall&&bz.wall.applied?(w=>[   /* SFWL: wall-foundation interface, 16.3.4.2 -> 11.6.1 */
-     S({id:sc+'.wlt',label:'Wall by definition: horizontal length / thickness (l_w along '+w.dir+')',sym:'\\ell_{w}/t',eq:'\\gt 3',sub:sfrN(w.lw,1)+'/'+sfrN(w.tw,1),value:w.lt,unit:'',d:2,ok:true,ref:'ACI 318-19 2.3'}),
+     S({id:sc+'.wlt',label:'Wall by definition: horizontal length / thickness (l_w along '+w.dir+')',sym:'\\ell_{w}/t',eq:'\\gt 3',sub:sfrN(w.lw,1)+'/'+sfrN(w.tw,1),value:w.lt,unit:'',d:2,ratio:false,ok:true,ref:'ACI 318-19 2.3'}),
      S({id:sc+'.wac',label:'α_c from h_w/ℓ_w = '+sfrN(w.hw,1)+'/'+sfrN(w.lw,1)+' = '+sfrN(w.hwlw,3)+' (3 at ≤ 1.5, 2 at ≥ 2.0, linear between)'+(w.gov&&w.gov.ten?'; net tension in '+w.gov.name+': α_c = 2(1 + N_u/(500A_g)) ≥ 0 = '+sfrN(w.gov.ac,3):''),sym:'\\alpha_{c}',eq:'',sub:'',value:w.ac0,unit:'',d:3,ref:'ACI 318-19 11.5.4.3, 11.5.4.4'}),
      S({id:sc+'.wthr',label:'Condition of 11.6.1: in-plane V_u ≤ 0.5φα_cλ√f′c A_cv, A_cv = t ℓ_w (governing: '+(w.gov?w.gov.name:'—')+'); which case of 11.6 is the code minimum (the larger of Table 11.6.1 and 11.6.2 governs for every wall, engineer 2026-11-06)',sym:'0.5\\phi\\alpha_{c}\\lambda\\sqrt{'+SFR_FC+'}A_{cv}',eq:'',sub:'0.5\\cdot 0.75\\cdot'+sfrN(w.gov?w.gov.ac:w.ac0,3)+'\\cdot'+sfrN(w.lam)+'\\cdot'+sfrN(w.sq)+'\\cdot'+sfrN(w.Acv,0)+'/1000',value:w.gov?w.gov.thr:0,unit:'kip',note:'V_u,in-plane = '+sfrN(w.gov?w.gov.Vin:0)+' kip'+(w.t1161?' ≤ limit':' > limit')+'. '+sfdWallCaseTxt(w),ref:'ACI 318-19 11.6.1'}),   /* SFWM */
      S({id:sc+'.dow',chk:'dowel minimum (wall)',label:'Dowels: '+sfdDowelBars(i).n+' #'+bz.dSize+(sfdDowelBars(i).fromLong?' (longitudinal bars)':'')+' vs ρ_l A_g, ρ_l = the larger of Table 11.6.1 (cast-in-place, deformed bars '+(w.ds<=5?'No. 5 and smaller, f_y '+(P2.fy>=60000?'≥':'<')+' 60 000 psi':'larger than No. 5')+': '+sfrN(w.rhoL,4)+') and 11.6.2 ('+sfrN(w.e1162.rl,5)+', worked under the wall\'s Pedestal design, Wall reinforcement): '+(w.dow1162?'11.6.2':'Table 11.6.1')+' governs',sym:'A_{s,dow}',eq:'\\ge \\rho_{\\ell} A_{g}',sub:'\\max('+sfrN(w.rhoL,4)+',\\,'+sfrN(w.e1162.rl,5)+')\\cdot'+sfrN(w.Ag,0)+' = '+sfrN(bz.AsDowMin)+(bz.dowelOK?' \\le ':' \\gt ')+sfrN(bz.AsDowProv),value:bz.AsDowProv,unit:'in^{2}',ok:!!bz.dowelOK,ref:'ACI 318-19 16.3.4.2, 11.6.1, Table 11.6.1, 11.6.2, Eq. 11.6.2',note:'with the area required for interface tension: §p'+i+'.AsGov'+sfdWallBoundTxt(w)})])(bz.wall):[
@@ -4993,7 +5007,7 @@ function sfrModel(){
    if(pd.isPatch){subs.push({key:'S-pd'+i,title:pd.label+' (bearing patch, h = 0)',items:[{type:'note',text:'A zero-height element is a bearing patch, not a member: no member checks (Chapter 10). Its load and bearing are in [[S-fd]].'}]});return;}
    T.push({title:'Longitudinal steel',ref:'ACI 318-19 10.6.1.1, 10.7.3.1, 25.2.3',steps:[
     S({id:'Ast',label:'Longitudinal bars: '+sfdPedBarTxt(i),sym:'A_{st}',eq:'n A_{b}',sub:pd.nBars+'\\cdot'+sfrN(BAR_AREA[rf.longSize||0]),value:pd.Ast,unit:'in^{2}'}),
-    S({id:'rho',label:'Steel ratio ('+(pd.isPedestal?'pedestal: upper limit 8% only':'column: 1% to 8%')+')',sym:'\\rho_{g}',eq:'\\frac{A_{st}}{A_{g}}',sub:'\\frac{'+sfrN(pd.Ast)+'}{'+sfrN(pd.Ag,1)+'}',value:pd.rho,unit:'',d:4,ok:!!pd.rhoOK}),
+    S({id:'rho',label:'Steel ratio ('+(pd.isPedestal?'pedestal: upper limit 8% only':'column: 1% to 8%')+')',sym:'\\rho_{g}',eq:'\\frac{A_{st}}{A_{g}}',sub:'\\frac{'+sfrN(pd.Ast)+'}{'+sfrN(pd.Ag,1)+'}',value:pd.rho,unit:'',d:4,ratio:false,ok:!!pd.rhoOK}),
     S({id:'fit',label:'Bars and clear spacing (n ≥ 4; s_clear = (b − 2c − d_b)/(n_face − 1) − d_b ≥ max(1.5 d_b, 1.5 in, 4/3 d_agg) = '+sfrN(pd.clrMin)+' in; d_agg = '+sfrN(sfdDagg(),3)+' in; d_b = '+sfrN(pd.dbL,3)+' in, bar table)',sym:'s_{clear}',eq:'',sub:'s_{clear,x} = '+sfrN(pd.clrX)+',\\; s_{clear,y} = '+sfrN(pd.clrY),value:Math.min(pd.clrX,pd.clrY),unit:'in',ok:!!(pd.nBarsOK&&pd.barFitOK)})]});
    T.push({title:'Axial strength',ref:'ACI 318-19 22.4.2.1, 10.5.2',steps:[
     S({id:'P0',label:'Nominal axial strength',sym:'P_{0}',eq:'0.85 '+SFR_FC+' (A_{g} \\minus A_{st}) + f_{y} A_{st}',sub:'(0.85\\cdot'+sfrN(pd.fc,0)+'\\cdot('+sfrN(pd.Ag,1)+' \\minus '+sfrN(pd.Ast)+') + '+sfrN(pd.fy,0)+'\\cdot'+sfrN(pd.Ast)+')/1000',value:pd.P0,unit:'kip'}),
@@ -5044,7 +5058,7 @@ function sfrModel(){
      S({id:'slEc',label:'Modulus of elasticity of the concrete',sym:'E_{c}',eq:'57\\sqrt{'+SFR_FC+'}',sub:'57\\cdot\\sqrt{'+sfrN(pd.fc,0)+'}',value:57*Math.sqrt(pd.fc),unit:'ksi',ref:'ACI 318-19 19.2.2.1(b)',note:'Sway cantilever (fixed at the footing, free at the top, k = 2.0). Conservative assumptions: all of the first-order base moment is a sway moment (M_2ns = 0); δ_s for this pedestal alone (no story averaging); C_m = 1.0; β_ds = dead-load share of the base moment about that axis, β_dns = factored dead axial / P_u (both 1.0 in direct factored mode); M_2,min applied about each axis separately (the worse of the two is the demand point). E_c = 57,000√f′c psi (19.2.2.1(b)).'}),
      S({id:'slPu',label:'Factored axial load of the combination',sym:'P_{u}',eq:'',sub:'',value:z.P,unit:'kip',note:nm}),
      ...axs,
-     S({id:'slAmp',label:'Second-order / first-order moment (largest over all combinations: '+pd.slGov.name+')',sym:'\\delta_{s}\\delta',eq:'\\le 1.4',sub:'',value:isFinite(pd.slGov.amp)?pd.slGov.amp:'∞',unit:'',d:3,ok:!pd.slFail,ref:'ACI 318-19 6.2.5.3'})]});}
+     S({id:'slAmp',label:'Second-order / first-order moment (largest over all combinations: '+pd.slGov.name+')',sym:'\\delta_{s}\\delta',eq:'\\le 1.4',sub:'',value:isFinite(pd.slGov.amp)?pd.slGov.amp:'∞',unit:'',d:3,ratio:false,ok:!pd.slFail,ref:'ACI 318-19 6.2.5.3'})]});}
    {const X=P2.xties&&P2.xties[i];if(X&&!X.isPatch){   /* SFXT */
     const ln=(n,clr,r,f)=>S({id:'xt'+f,label:'b_'+f+' faces: '+n+' bars at s_clear = '+sfrN(clr)+' in ('+(n<=2?'corner bars only':(clr>6+1e-9?'> 6 in: every interior bar needs support':'≤ 6 in: alternate interior bars need support'))+')',chk:'crossties',sym:'n_{req}',eq:n<=2?'0':(clr>6+1e-9?'n \\minus 2':'(n \\minus 2)/2\\;\\text{, rounded down}'),sub:n<=2?'':(clr>6+1e-9?n+' \\minus 2':'('+n+' \\minus 2)/2'),value:r,unit:'',d:0,rev:r>0?'detail crossties':''});
     T.push({title:'Lateral support of the vertical bars (crossties)',ref:'ACI 318-19 25.7.2.3',steps:[ln(X.nx,X.clrX,X.reqX,'x'),ln(X.ny,X.clrY,X.reqY,'y'),
@@ -5141,8 +5155,8 @@ function sfrWallMinTopics(i,wI,S){const T=[];let wNote='';
      S({id:'w.rt2',label:'Minimum ρ_t by 11.6.2',sym:'\\rho_{t,min,62}',eq:'',sub:'',value:q.rt,unit:'',d:5,ref:'ACI 318-19 11.6.2(b)'}),
      S({id:'w.rl',label:'Governing minimum ρ_l: the larger of Table 11.6.1 and 11.6.2 ('+sfdWallGovTxt(w.rlBy)+')',sym:'\\rho_{\\ell,min}',eq:'\\max(\\rho_{\\ell,min,T},\\,\\rho_{\\ell,min,62})',sub:'\\max('+sfrN(w.tbl.rl,5)+',\\,'+sfrN(q.rl,5)+')',value:w.rlMin,unit:'',d:5,ref:'ACI 318-19 11.6.1, 11.6.2 (engineer, 2026-11-06)',note:sfdWallCaseTxt(w)}),
      S({id:'w.rt',label:'Governing minimum ρ_t: the larger of Table 11.6.1 and 11.6.2 ('+sfdWallGovTxt(w.rtBy)+')',sym:'\\rho_{t,min}',eq:'\\max(\\rho_{t,min,T},\\,\\rho_{t,min,62})',sub:'\\max('+(w.tbl.rt==null?'\\le 0.0025':sfrN(w.tbl.rt,5))+',\\,'+sfrN(q.rt,5)+')',value:w.rtMin,unit:'',d:5,ref:'ACI 318-19 11.6.1, 11.6.2 (engineer, 2026-11-06)'}));}
-    st.push(S({id:'w.rlc',chk:'wall ρ_l',label:'Vertical reinforcement ratio vs minimum',sym:'\\rho_{\\ell}',eq:'\\ge \\rho_{\\ell,min}',sub:sfrN(v.rho,5)+(w.rlOK?' \\ge ':' \\lt ')+sfrN(w.rlMin,5),value:v.rho,unit:'',d:5,ok:!!w.rlOK}),
-     (h.need?sfrNeed:S)({id:'w.rtc',chk:'wall ρ_t',label:'Horizontal reinforcement ratio vs minimum',sym:'\\rho_{t}',eq:'\\ge \\rho_{t,min}',...(h.need?{eq:'',sub:'\\text{input needed}\;(\\ge '+sfrN(w.rtMin,5)+')'}:{sub:sfrN(h.rho,5)+(w.rtOK?' \\ge ':' \\lt ')+sfrN(w.rtMin,5),value:h.rho,unit:'',d:5,ok:!!w.rtOK}),note:(h.need?SFWH_IN+'. ':'')+'The dowel minimum (16.3.4.2) uses ρ_l = '+sfdRhoTxt(w.rhoDow)+(w.dow1162?' (11.6.2, above; Table 11.6.1 with the dowel bar size gives '+w.rhoL+')':' (Table 11.6.1 with the dowel bar size)')+sfdWallBoundTxt(w)}));   /* SFWM; SFWH */
+    st.push(S({id:'w.rlc',chk:'wall ρ_l',label:'Vertical reinforcement ratio vs minimum',sym:'\\rho_{\\ell}',eq:'\\ge \\rho_{\\ell,min}',sub:sfrN(v.rho,5)+(w.rlOK?' \\ge ':' \\lt ')+sfrN(w.rlMin,5),value:v.rho,unit:'',d:5,ratio:false,ok:!!w.rlOK}),
+     (h.need?sfrNeed:S)({id:'w.rtc',chk:'wall ρ_t',label:'Horizontal reinforcement ratio vs minimum',sym:'\\rho_{t}',eq:'\\ge \\rho_{t,min}',...(h.need?{eq:'',sub:'\\text{input needed}\;(\\ge '+sfrN(w.rtMin,5)+')'}:{sub:sfrN(h.rho,5)+(w.rtOK?' \\ge ':' \\lt ')+sfrN(w.rtMin,5),value:h.rho,unit:'',d:5,ratio:false,ok:!!w.rtOK}),note:(h.need?SFWH_IN+'. ':'')+'The dowel minimum (16.3.4.2) uses ρ_l = '+sfdRhoTxt(w.rhoDow)+(w.dow1162?' (11.6.2, above; Table 11.6.1 with the dowel bar size gives '+w.rhoL+')':' (Table 11.6.1 with the dowel bar size)')+sfdWallBoundTxt(w)}));   /* SFWM; SFWH */
     T.push({title:'Wall reinforcement (minimum ρ_l, ρ_t)',ref:'ACI 318-19 11.6',steps:st});
     {const g=w.vGov;if(g)T.push({title:'Wall in-plane shear (governing: '+g.name+')',ref:'ACI 318-19 11.5.4',steps:[   /* SFWC-2 */
      S({id:'w.ac',label:'α_c: h_w/ℓ_w = '+sfrN(w.hwlw,3)+' (3 at ≤ 1.5, 2 at ≥ 2.0, linear between)'+(g.ten?'; net axial tension: α_c = 2(1 + N_u/(500A_g)) ≥ 0, N_u = '+sfrN(g.Nu)+' kip':''),sym:'\\alpha_{c}',eq:'',sub:'',value:g.ac,unit:'',d:3,ref:g.ten?'ACI 318-19 11.5.4.4':'ACI 318-19 11.5.4.3'}),
@@ -5198,7 +5212,7 @@ function sfrWallSub(i,pd,S){
   S({id:'wo.V',chk:'wall out-of-plane shear',label:'Out-of-plane shear per ft (V_u = '+sfrN(Math.abs(g.Vo))+' kip over b_eff,base = '+sfrN(g.LbV*12)+' in = '+sfrN(g.LbV,3)+' ft: V_u/b_eff,base = '+sfrN(g.vu)+' kip/ft; φ = 0.75)',sym:'\\frac{V_{u}}{\\phi V_{c}}',eq:'\\frac{V_{u}/b_{eff,base}}{\\phi V_{c}}',sub:'\\frac{'+sfrN(Math.abs(g.Vo))+'/'+sfrN(g.LbV,3)+'}{0.75\\cdot'+sfrN(g.Vc)+'}',value:fx(g.vr),unit:'',d:3,ok:!!o.vOK})]});}
  {const ip=o.ip,g=ip&&ip.gov;if(g)T.push({title:'In-plane axial and flexure, whole wall (governing: '+g.name+')',ref:'ACI 318-19 11.5.2.1, 22.4, 22.2, 21.2.2, 11.4.2.1; 6.2.5, 6.6.4',steps:[   /* SFWD-4 */
   S({id:'wi.Pmax',label:'Whole wall t × ℓ_w = '+sfrN(o.tw)+' × '+sfrN(o.lw)+' in, '+ip.nb+' vertical bars at their positions (A_st = '+sfrN(ip.As)+' in²): maximum design axial strength',sym:'\\phi P_{n,max}',eq:'0.65\\cdot 0.80 P_{0}',sub:'0.65\\cdot 0.80\\cdot'+sfrN(ip.S.P0),value:ip.S.phiPnMax,unit:'kip',ref:'ACI 318-19 11.4.2.1, 22.4.2.1'}),
-  S({id:'wi.klr',label:'In-plane slenderness (r = 0.3ℓ_w = '+sfrN(ip.r)+' in; k, ℓ_u as out of plane)'+(ip.slender?': slender, M_c = magnified':': neglected'),sym:'k\\ell_{u}/r',eq:'',sub:'\\frac{'+sfrN(o.k)+'\\cdot'+sfrN(o.lu)+'}{'+sfrN(ip.r)+'}',value:ip.klr,unit:'',d:2,ok:!ip.slFail,ref:'ACI 318-19 6.2.5.1, 6.6.4'}),
+  S({id:'wi.klr',label:'In-plane slenderness (r = 0.3ℓ_w = '+sfrN(ip.r)+' in; k, ℓ_u as out of plane)'+(ip.slender?': slender, M_c = magnified':': neglected'),sym:'k\\ell_{u}/r',eq:'',sub:'\\frac{'+sfrN(o.k)+'\\cdot'+sfrN(o.lu)+'}{'+sfrN(ip.r)+'}',value:ip.klr,unit:'',d:2,ratio:false,ok:!ip.slFail,ref:'ACI 318-19 6.2.5.1, 6.6.4'}),
   ...(g.mode==='ok'?[S({id:'wi.c',label:'Neutral axis at P_u = '+sfrN(g.P)+' kip (strain compatibility; a = '+sfrN(g.q.a)+' in, C_c = '+sfrN(g.q.Cc)+' kip, ε_t = '+sfrN(g.q.et,5)+', φ = '+sfrN(g.q.phi,3)+')',sym:'c',eq:'',sub:'',value:g.q.c,unit:'in',ref:'ACI 318-19 22.2, 21.2.2'}),
    S({id:'wi.Mn',label:'Design moment strength at P_u',sym:'\\phi M_{n}',eq:'',sub:'',value:g.q.phiMn,unit:'kip-ft'}),
    S({id:'wi.R',chk:'wall in-plane P–M',label:'In-plane axial and flexure (M_u,in = '+sfrN(g.Mi)+' kip-ft'+(ip.slender?', M_c magnified':'')+')',sym:'ratio',eq:'\\frac{M_{c}}{\\phi M_{n}}',sub:'\\frac{'+sfrN(g.Mc)+'}{'+sfrN(g.q.phiMn)+'}',value:g.ratio,unit:'',d:3,ok:g.ratio<=1+1e-9})]
@@ -5775,8 +5789,43 @@ window.addEventListener('afterprint',()=>{const t=SFX.back;SFX.back=null;if(t)se
    Model space, full size in inches; each sheet is a B-size sheet (17 × 11 in) at its plot scale with border and title
    block (no owner cell), placed side by side. Nothing is saved except the chosen sheet (per-browser UI key sfd_dwgSheet_v1). */
 const SFDW_SCALES=[[1,'1" = 1"'],[4,'3" = 1\'-0"'],[6,'2" = 1\'-0"'],[8,'1 1/2" = 1\'-0"'],[12,'1" = 1\'-0"'],[16,'3/4" = 1\'-0"'],[24,'1/2" = 1\'-0"'],[32,'3/8" = 1\'-0"'],[48,'1/4" = 1\'-0"'],[64,'3/16" = 1\'-0"'],[96,'1/8" = 1\'-0"'],[192,'1/16" = 1\'-0"']];
-const SFDW={W:17,H:11,m:0.375,tbH:1.0,key:'sfd_dwgSheet_v1',cur:null,B:null};
-const sfdwFI=v=>SharedDxf.fmtFtIn(v);
+const SFDW={W:17,H:11,m:0.375,tbH:1.0,key:'sfd_dwgSheet_v1',cur:null,B:null,fillKey:'sfd_dwgFill_v1',fill:null,sel:new Set(),rng:''};   /* SFDA: fill mode (per browser), the sheets ticked (memory only) */
+/* SFDA (2026-12-08; Steel Bridge SFIL): section fills of the concrete cut by a section: the footing and the pedestals of sections A-A and
+   B-B and the pedestal plan section of each pedestal detail (not the plan, the pedestal elevation, the schedule or the notes).
+   Off (outlines only, the sheets as before) / Color (concrete grey #8f9aa5, 50 %) / Hatch (black and white stipple of dots and small open
+   triangles, as AutoCAD AR-CONC) / Color + hatch (the grey at 30 % under the stipple); default Color. The choice is a per-browser UI
+   setting (key sfd_dwgFill_v1, written only when not Color), not part of the project. In the DXF (R12: no transparency) the colour is
+   an opaque SOLID on S-CONC-FILL / S-PED-FILL (ACI 8) and the stipple CIRCLE dots and closed POLYLINE triangles on S-CONC-HATCH /
+   S-PED-HATCH (ACI 7), each written before the view's other entities (behind them) and drawn first in the preview (shared/dxf.js
+   background entities). Drawing only: no computed value changes. */
+const SFDW_FILLS=[['off','Off (outlines only)'],['color','Color (50 % transparent)'],['hatch','Hatch (black and white)'],['both','Color + hatch']];
+function sfdwFillMode(){let v=SFDW.fill;if(!v){try{v=localStorage.getItem(SFDW.fillKey);}catch(e){v=null;}}return SFDW_FILLS.some(q=>q[0]===v)?v:'color';}
+/* the stipple inside the rectangle x0..x1, y0..y1 (model inches) at the plotted size of D.k: at most one element in a 0.08 in (plotted)
+   cell, placed and turned by a hash of the cell (12 % empty, 20 % an open triangle, else a dot), each only where it lies wholly inside;
+   adapted from the Steel Bridge app's stipple (apps/steel-bridge/engine/drawings.js, anchor `function stipple(D, l, P)`) for rectangles */
+function sfdwStipple(D,l,x0,y0,x1,y1){
+ const hsh=(i,j,n)=>{let x=Math.imul(i|0,374761393)^Math.imul(j|0,668265263)^Math.imul(n|0,2246822519|0);x=Math.imul(x^(x>>>13),1274126177);x^=x>>>16;return (x>>>0)/4294967296;};
+ let s=0.08*D.k;while(((x1-x0)/s+1)*((y1-y0)/s+1)>40000)s*=1.5;
+ const r=0.004*D.k,o={bg:true},ok=Q=>Q.every(q=>q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1);
+ for(let i=Math.floor(x0/s);i<=Math.ceil(x1/s);i++)for(let j=Math.floor(y0/s);j<=Math.ceil(y1/s);j++){
+  const u=n=>hsh(i,j,n),cx=(i+0.15+0.7*u(1))*s,cy=(j+0.15+0.7*u(2))*s;
+  if(u(3)<0.12)continue;
+  if(u(3)<0.32){const a=(0.014+0.008*u(4))*D.k,t=u(5)*2*Math.PI,T=[0,1,2].map(m=>[cx+a*Math.cos(t+m*2*Math.PI/3),cy+a*Math.sin(t+m*2*Math.PI/3)]);if(ok(T))D.pline(l,T,true,undefined,o);}
+  else if(ok([[cx-r,cy-r],[cx+r,cy+r]]))D.circle(l,cx,cy,r,o);}
+}
+/* the fill of a cut rectangle on <base>-FILL / <base>-HATCH in the current mode (call before the view's outline: it stays behind) */
+function sfdwFillRect(D,base,x0,y0,x1,y1){const m=sfdwFillMode();if(m==='off'||!(x1>x0)||!(y1>y0))return;
+ const P=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+ if(m!=='hatch')D.solid(D.layer(base+'-FILL',8),P,{bg:true,color:'#8f9aa5',opacity:m==='both'?0.3:0.5,poly:P});
+ if(m!=='color')sfdwStipple(D,D.layer(base+'-HATCH',7),x0,y0,x1,y1);}
+const sfdwFI=v=>SharedDxf.fmtFtIn16(v);   /* SFDA (2026-12-08): feet-inches to 1/16 in on the drawings (Steel Bridge DIM16) */
+const sfdwFI8=v=>SharedDxf.fmtFtIn(v);   /* SFDA: bar lengths in the reinforcement schedule stay to the nearest 1/8 in (its note) */
+/* SFDA (2026-12-08, the steel-bridge chat's drawing upgrades; Steel Bridge LDRA): a filled arrowhead (an opaque SOLID triangle) at tip,
+   pointing along the leader from `from`: 0.75 h long, 0.3 h each side (h = the sheet's text height D.h, so it plots 0.075 in long at
+   every scale), never longer than the leader. Drawing only. */
+function sfdwArrow(D,l,tip,from){const hh=D.h,dx=tip[0]-from[0],dy=tip[1]-from[1],L=Math.hypot(dx,dy);if(!(L>1e-9))return;
+ const len=Math.min(0.75*hh,L),w=0.3*hh*len/(0.75*hh),ux=dx/L,uy=dy/L,bx=tip[0]-ux*len,by=tip[1]-uy*len;
+ D.solid(l,[[tip[0],tip[1]],[bx-uy*w,by+ux*w],[bx+uy*w,by-ux*w]],{opaque:true});}
 const sfdwIn=v=>SharedDxf.fmtIn(v);
 /* the footing mats with their bar positions (in, across the width, from the footing centre line), as entered */
 function sfdwMats(){
@@ -5844,10 +5893,16 @@ function sfdwDowelNote(i,bz){const z=P2&&P2.dowels&&P2.dowels[i];
  if(!z||z.isPatch)return 'EMBED >= L_DC '+sfdwIn(bz.Ldc)+' (AVAIL. '+sfdwIn(bz.availEmb)+')';
  return 'EMBED '+sfdwIn(bz.availEmb)+' (L_DC '+sfdwIn(bz.Ldc)+(z.devTen?', '+(z.hook==='hook90'?'L_DH ':'L_D ')+sfdwIn(z.LftgReq):'')+')'+(z.hook==='hook90'?', 90 DEG HOOK':'')+'; PROJ. '+(z.cont?'CONTINUOUS (VERT BARS)':z.full?'FULL HEIGHT':sfdwIn(z.Lprov)+(z.devTen?' (CLASS B LAP)':' (COMPR. LAP)'));}
 function sfdwBuild(){
- const D=SharedDxf.drawing({prefix:'S-'}), S=[], m=state.meta||{};
+ const D=SharedDxf.drawing({prefix:'S-',dimArrows:true,fmt:SharedDxf.fmtFtIn16,close:true}), S=[], m=state.meta||{};   /* SFDA: filled arrowheads on the dimensions (LDRA), feet-inches to 1/16 in and chained runs with their sum (DIM16) */
  const L={out:D.layer('CONC',7),ped:D.layer('PED',7),bar:D.layer('REBAR',5),dim:D.layer('DIMS',3),txt:D.layer('TEXT',7),cl:D.layer('CNTR',8,'CENTER'),
   ld:D.layer('LOAD',1),soil:D.layer('SOIL',30),hid:D.layer('HIDDEN',8,'HIDDEN'),tb:D.layer('TBLK',7),br:D.layer('BRDR',7),cut:D.layer('CUT',6),
   lt:D.layer('LOAD-TEXT',7),lg:D.layer('LOAD-TABLE',7),la:D.layer('LOAD-ARW',1)};   /* SFDL: the pedestal loads (schedule, tags, section arrows) on their own layers */
+ /* SFDA (DIM16): a chained run that does not add up reads "n@d = sum"; its note "(TOTAL ..: SPACING EXACT ..)" (0.7 h, beside the
+    dimension line) is kept only where it fits along its run (its width at most the run's length); else the run's text alone (as the
+    Steel Bridge framing plan's chains), so the note never runs over the pedestal notes or the next view */
+ const sfdaFit=n0=>{for(let i=D.E.length-1;i>=n0;i--){const e=D.E[i],d=D.E[i-1];if(e.t==='TEXT'&&/SPACING EXACT/.test(e.s)&&d&&d.t==='DIM'&&e.s.length*e.hh*0.9>d.meas)D.E.splice(i,1);}};
+ const sfdaH=D.chainH,sfdaV=D.chainV;
+ D.chainH=(...a)=>{const n0=D.E.length;sfdaH(...a);sfdaFit(n0);};D.chainV=(...a)=>{const n0=D.E.length;sfdaV(...a);sfdaFit(n0);};
  const M=sfdwMats(), LV=sfdwLevels(M), B12=R.B*12, L12=R.L*12, t12=R.t*12, Df12=R.Df*12;
  const AW=SFDW.W-2*SFDW.m-0.5, AH=SFDW.H-2*SFDW.m-SFDW.tbH-0.6;   // drawing area (paper in)
  let ox=0;
@@ -6000,6 +6055,8 @@ function sfdwBuild(){
   const along=dir==='A'?'X':'Y', across=dir==='A'?'Y':'X', W=dir==='A'?B12:L12, cutAt=dir==='A'?yA:xB;
   return k=>{
    const h=0.1*k, x0=-W/2, x1=W/2;
+   sfdwFillRect(D,'CONC',x0,0,x1,t12);   /* SFDA: section fills first (behind everything the view draws) */
+   ped.forEach(p=>{if(!(dir==='A'?Math.abs(p.y*12-cutAt)<p.by*6-1e-6:Math.abs(p.x*12-cutAt)<p.bx*6-1e-6)||!(p.h>0))return;const c=(dir==='A'?p.x:p.y)*12,b=(dir==='A'?p.bx:p.by)*12;sfdwFillRect(D,'PED',c-b/2,t12,c+b/2,t12+p.h*12);});
    D.rect(L.out,x0,0,x1,t12);
    const g=Df12, ext=1.2*k;
    D.line(L.soil,x0-ext,g,x1+ext,g);T(L.soil,x0-ext,g+0.05*k,0.08*k,'GRADE',0);
@@ -6016,7 +6073,7 @@ function sfdwBuild(){
      if(alongW)W.zs.forEach(z=>D.line(L.bar,c-W.half,t12+z,c+W.half,t12+z));
      else W.zs.forEach(z=>[c-W.off,c+W.off].forEach(xb=>D.circle(L.bar,xb,t12+z,Math.max(W.db/2,0.012*k))));
      const zc=W.zs.map(z=>t12+z).reduce((a,z)=>Math.abs(z+0.14*k-g)>Math.abs(a+0.14*k-g)?z:a), xe=alongW?c-W.half*0.6:c-W.off, xt=c-b/2-0.25*k;   /* callout to the left of the element, leader to a bar */
-     D.pline(L.bar,[[xe,zc],[xt+0.05*k,zc+0.18*k],[xt,zc+0.18*k]]);T(L.txt,xt-0.04*k,zc+0.18*k-0.04*k,0.08*k,W.txt+(alongW?'':' ('+W.posTxt+')'),2);}   /* SFHP */
+     D.pline(L.bar,[[xe,zc],[xt+0.05*k,zc+0.18*k],[xt,zc+0.18*k]]);sfdwArrow(D,L.bar,[xe,zc],[xt+0.05*k,zc+0.18*k]);   /* SFDA */T(L.txt,xt-0.04*k,zc+0.18*k-0.04*k,0.08*k,W.txt+(alongW?'':' ('+W.posTxt+')'),2);}   /* SFHP */
     sfhkEnds(c,a,i,t12,LV.topOfBot);   /* SFHK */
     const lx=c+(dir==='A'?p.lex:p.ley)*12;D.line(L.ld,lx,t12+hh+0.55*k,lx,t12+hh+0.05*k);D.line(L.ld,lx,t12+hh+0.05*k,lx-0.04*k,t12+hh+0.14*k);D.line(L.ld,lx,t12+hh+0.05*k,lx+0.04*k,t12+hh+0.14*k);
     T(L.ld,lx,t12+hh+0.62*k,0.08*k,'P'+((dir==='A'?p.lex:p.ley)?' (e = '+sfdwFI((dir==='A'?p.lex:p.ley)*12)+')':''),1);
@@ -6040,7 +6097,7 @@ function sfdwBuild(){
    const lab={botX:'BOTTOM x-BARS',botY:'BOTTOM y-BARS',topX:'TOP x-BARS',topY:'TOP y-BARS'};
    const cx=x1+1.7*k;bars.sort((a,b)=>b.y-a.y);
    const step=0.22*k, ytop=t12/2+(bars.length-1)*step/2;
-   bars.forEach((q,j)=>{const ty=ytop-j*step;D.pline(L.bar,[[q.x,q.y],[cx-0.5*k,ty],[cx-0.08*k,ty]]);T(L.txt,cx,ty-h/2,h,lab[q.k]+': '+sfdMatTxt(q.k).replace('→','->').toUpperCase()+(sfdBarEnds(q.k)==='hooked'?', STD 90 DEG HOOK EA END':'')+(sfdPlainOn(q.k.slice(-1).toLowerCase())?' (NOMINAL: PLAIN CONCRETE DIR.)':''),0);});   /* SFPL */   /* SFBE */
+   bars.forEach((q,j)=>{const ty=ytop-j*step;D.pline(L.bar,[[q.x,q.y],[cx-0.5*k,ty],[cx-0.08*k,ty]]);sfdwArrow(D,L.bar,[q.x,q.y],[cx-0.5*k,ty]);   /* SFDA */T(L.txt,cx,ty-h/2,h,lab[q.k]+': '+sfdMatTxt(q.k).replace('→','->').toUpperCase()+(sfdBarEnds(q.k)==='hooked'?', STD 90 DEG HOOK EA END':'')+(sfdPlainOn(q.k.slice(-1).toLowerCase())?' (NOMINAL: PLAIN CONCRETE DIR.)':''),0);});   /* SFPL */   /* SFBE */
    /* dimensions */
    D.dimV(L.dim,0,t12,x0-0.45*k,x0);D.dimV(L.dim,0,g,x0-0.9*k,x0);D.dimH(L.dim,x0,x1,-0.55*k,0);
    T(L.txt,x0,-0.95*k,0.08*k,'COVER: '+sfdwIn(num(state.mat.coverBot))+' CLR BOTTOM, '+sfdwIn(num(state.mat.coverTop))+' CLR TOP, '+sfdwIn(sfdEndCover())+' CLR SIDES / ENDS',0);
@@ -6074,6 +6131,7 @@ function sfdwBuild(){
   sheet('ped'+i,'PEDESTAL DETAIL, '+String(p.label).toUpperCase(),k=>{
    const Lp=sfdwPedLayout(i), bx=p.bx*12, by=p.by*12, h=0.1*k, rf=Lp.rf;
    /* plan section */
+   sfdwFillRect(D,'PED',-bx/2,-by/2,bx/2,by/2);   /* SFDA: section fill first */
    D.rect(L.ped,-bx/2,-by/2,bx/2,by/2);
    if(!(Lp.W&&!Lp.W.ties))D.rect(L.bar,-Lp.tx,-Lp.ty,Lp.tx,Lp.ty);   /* SFHB: a wall shows no tie unless 11.7.4.1 requires ties */
    if(Lp.W&&Lp.W.ok){const W=Lp.W;   /* SFHB: the horizontal bars along each long face, outside the vertical bars (SFHP: or inside, W.off) */
@@ -6089,10 +6147,10 @@ function sfdwBuild(){
    T(L.txt,0,-by/2-1.3*k,0.14*k,'PLAN SECTION',1);
    /* elevation, to the right of the plan section and of its notes */
    const wN=Math.max(...nts.map(q=>q.length))*h*0.9, hh=p.h*12, ex=Math.max(bx/2+2.6*k,-bx/2+wN+1.2*k)+bx/2;
-   D.rect(L.ped,ex-bx/2,0,ex+bx/2,hh);D.line(L.out,ex-bx/2-0.6*k,0,ex+bx/2+0.6*k,0);T(L.txt,ex+bx/2+0.6*k,0.05*k,0.08*k,'TOP OF FTG',2);
+   D.rect(L.ped,ex-bx/2,0,ex+bx/2,hh);D.line(L.out,ex-bx/2-0.6*k,0,ex+bx/2+0.6*k,0);T(L.txt,ex+bx/2+0.7*k,-0.04*k,0.08*k,'TOP OF FTG',0);   /* SFDA: the label beyond the line's end (was over its right end, where the tie / bar chain dimension runs through it) */
    [ex-Lp.ax,ex+Lp.ax].forEach(xb=>D.line(L.bar,xb,sfhkBarBot(i,0,-(t12-LV.topOfBot)),xb,hh-Lp.cov));   /* SFHS */
    D.line(L.out,ex-bx/2-0.6*k,-(t12-LV.topOfBot),ex+bx/2+0.6*k,-(t12-LV.topOfBot),D.ltype('HIDDEN'));
-   T(L.txt,ex+bx/2+0.6*k,-(t12-LV.topOfBot)+0.05*k,0.08*k,'TOP OF BOT MAT',2);
+   T(L.txt,ex+bx/2+0.7*k,-(t12-LV.topOfBot)-0.04*k,0.08*k,'TOP OF BOT MAT',0);   /* SFDA */
    const zs=[];for(let j=0;j<Lp.nt;j++){const z=Math.min(j*Lp.ts,hh-Lp.cov);zs.push(z);D.line(L.bar,ex-Lp.tx,z,ex+Lp.tx,z);}
    if(Lp.W&&Lp.W.ok){const W=Lp.W;   /* SFHB: the elevation looks along y: the wall along x shows its horizontal bars as lines, along y as dots on each face */
     if(W.dir==='x')W.zs.forEach(z=>D.line(L.bar,ex-W.half,z,ex+W.half,z));else W.zs.forEach(z=>[ex-W.off,ex+W.off].forEach(xb=>D.circle(L.bar,xb,z,Math.max(W.db/2,0.012*k))));
@@ -6114,16 +6172,16 @@ function sfdwBuild(){
   /* SFBE: hooked bars: standard 90-degree hook at each end (bottom up, top down); length = the sum of the out-to-out dimensions,
      e.len (outside of the hooks at the end cover) + 2 legs of r_c + 12d_b + d_b/2 */
   const hkd=sfdBarEnds(k)==='hooked', G=sfdHookGeo(e.size), leg=G.rc+G.tail+e.db/2;
-  rows.push([mk[k][0],mk[k][1],'#'+e.size,String(e.pos.length),sfdwFI(hkd?e.len+2*leg:e.len),(e.mode==='qty'?e.n+' BARS -> @ '+sfdwIn(e.spc):'@ '+sfdwIn(e.spc))+' '+mk[k][2],(sfdPlainOn(k.slice(-1).toLowerCase())?'NOMINAL (PLAIN CONC.); ':'')+(hkd?'STD 90 DEG HOOK EA END '+(k.slice(0,3)==='bot'?'UP':'DOWN')+', LEG '+sfdwIn(leg):'STRAIGHT')+'; '+sfdwIn(e.c)+' END COVER'+(e.mode==='qty'?'; ENTERED AS QTY':'')]);});
+  rows.push([mk[k][0],mk[k][1],'#'+e.size,String(e.pos.length),sfdwFI8(hkd?e.len+2*leg:e.len),(e.mode==='qty'?e.n+' BARS -> @ '+sfdwIn(e.spc):'@ '+sfdwIn(e.spc))+' '+mk[k][2],(sfdPlainOn(k.slice(-1).toLowerCase())?'NOMINAL (PLAIN CONC.); ':'')+(hkd?'STD 90 DEG HOOK EA END '+(k.slice(0,3)==='bot'?'UP':'DOWN')+', LEG '+sfdwIn(leg):'STRAIGHT')+'; '+sfdwIn(e.c)+' END COVER'+(e.mode==='qty'?'; ENTERED AS QTY':'')]);});
  ped.forEach((p,i)=>{if(p.h<=0)return;const Lp=sfdwPedLayout(i),rf=Lp.rf,n='P'+(i+1),bz=(P2&&P2.bearing&&P2.bearing[i])||null;
-  rows.push([n+'V',String(p.label).toUpperCase()+' VERTICAL','#'+rf.longSize,String(Lp.PB.n),sfdwFI(Lp.h-Lp.cov),Lp.PB.nx+' PER x-FACE, '+Lp.PB.ny+' PER y-FACE','PED. HEIGHT LESS TOP COVER; EXTENSION INTO FTG BY DETAIL']);
+  rows.push([n+'V',String(p.label).toUpperCase()+' VERTICAL','#'+rf.longSize,String(Lp.PB.n),sfdwFI8(Lp.h-Lp.cov),Lp.PB.nx+' PER x-FACE, '+Lp.PB.ny+' PER y-FACE','PED. HEIGHT LESS TOP COVER; EXTENSION INTO FTG BY DETAIL']);
   const rv=rows[rows.length-1];   /* SFHB: the vertical-bar row */
   if(Lp.PB.wall)rv[5]='@ '+sfdwIn(Lp.PB.s)+' EF MAX ('+(Lp.W&&Lp.W.dir==='x'?Lp.PB.nx:Lp.PB.ny)+' PER FACE)';   /* SFWS */
-  if(Lp.tie>0&&!(Lp.W&&!Lp.W.ties))rows.push([n+'T',String(p.label).toUpperCase()+' TIES','#'+rf.tieSize,String(Lp.nt),sfdwFI(4*0+2*(2*Lp.tx)+2*(2*Lp.ty)),'@ '+sfdwIn(Lp.ts),'CLOSED TIE, PERIMETER ON CL; HOOKS NOT INCL.']);
-  if(Lp.W&&Lp.W.ok)rows.push([n+'H',String(p.label).toUpperCase()+' HORIZONTAL','#'+Lp.W.size,String(2*Lp.W.zs.length),sfdwFI(2*Lp.W.half),'@ '+sfdwIn(Lp.W.s)+' EF ('+Lp.W.zs.length+' PER FACE)','EF, '+Lp.W.posTxt+'; 1ST AT S/2 ABOVE FTG'+(Lp.W.fromTie?'; = TIES':'; NO LAPS')]);   /* SFHB */
+  if(Lp.tie>0&&!(Lp.W&&!Lp.W.ties))rows.push([n+'T',String(p.label).toUpperCase()+' TIES','#'+rf.tieSize,String(Lp.nt),sfdwFI8(4*0+2*(2*Lp.tx)+2*(2*Lp.ty)),'@ '+sfdwIn(Lp.ts),'CLOSED TIE, PERIMETER ON CL; HOOKS NOT INCL.']);
+  if(Lp.W&&Lp.W.ok)rows.push([n+'H',String(p.label).toUpperCase()+' HORIZONTAL','#'+Lp.W.size,String(2*Lp.W.zs.length),sfdwFI8(2*Lp.W.half),'@ '+sfdwIn(Lp.W.s)+' EF ('+Lp.W.zs.length+' PER FACE)','EF, '+Lp.W.posTxt+'; 1ST AT S/2 ABOVE FTG'+(Lp.W.fromTie?'; = TIES':'; NO LAPS')]);   /* SFHB */
   if(sfdDowelBars(i).fromLong){const z=P2&&P2.dowels&&P2.dowels[i];   /* SFDB: the vertical bars run into the footing as the dowels */
-   rv[6]='EXTEND INTO FTG AS DOWELS'+(z&&!z.isPatch?': '+sfdwDowelNote(i,P2.bearing[i]):'');if(z&&!z.isPatch)rv[4]=sfdwFI(Lp.h-Lp.cov+z.availEmb+(z.hook==='hook90'?12*z.db:0));}
-  else if(rf.dowelN>0)rows.push([n+'D',String(p.label).toUpperCase()+' DOWELS','#'+rf.dowelSize,String(rf.dowelN),(()=>{const z=P2&&P2.dowels&&P2.dowels[i];return z&&!z.isPatch&&!z.full?sfdwFI(z.availEmb+z.Lprov+(z.hook==='hook90'?12*z.db:0)):'—';})(),'—',bz?sfdwDowelNote(i,bz):'']);});
+   rv[6]='EXTEND INTO FTG AS DOWELS'+(z&&!z.isPatch?': '+sfdwDowelNote(i,P2.bearing[i]):'');if(z&&!z.isPatch)rv[4]=sfdwFI8(Lp.h-Lp.cov+z.availEmb+(z.hook==='hook90'?12*z.db:0));}
+  else if(rf.dowelN>0)rows.push([n+'D',String(p.label).toUpperCase()+' DOWELS','#'+rf.dowelSize,String(rf.dowelN),(()=>{const z=P2&&P2.dowels&&P2.dowels[i];return z&&!z.isPatch&&!z.full?sfdwFI8(z.availEmb+z.Lprov+(z.hook==='hook90'?12*z.db:0)):'—';})(),'—',bz?sfdwDowelNote(i,bz):'']);});
  sheet('sched','REINFORCEMENT SCHEDULE',k=>{
   const cols=[['MARK',0.7],['LOCATION',3.2],['SIZE',0.7],['NO.',0.6],['LENGTH',1.1],['SPACING / ARRANGEMENT',3.6],['NOTES',5.3]], rh=0.3, h=0.1;
   const Wt=cols.reduce((a,c)=>a+c[1],0), y0=0;
@@ -6185,32 +6243,71 @@ function renderDrawings(){
  T.innerHTML='<div class="sfdwBar"><label>Sheet <select id="sfdwSheet">'+B.S.map((s,j)=>'<option value="'+s.id+'"'+(s===cur?' selected':'')+'>'+(j+1)+'. '+sfEsc(s.title)+'</option>').join('')+'</select></label>'+
   '<button type="button" id="sfdwDxf">Download DXF ('+B.S.length+' sheets)</button>'+
   '<button type="button" id="sfdwPrint1" title="Print the sheet shown: one 11 x 17 in landscape page at its plot scale">Print sheet</button>'+
-  '<button type="button" id="sfdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button></div>'+
+  '<button type="button" id="sfdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button>'+
+  '<button type="button" id="sfdwPrintSel" title="Print the sheets ticked in the sheet index, in sheet order: one 11 x 17 in landscape page per sheet, each at its plot scale">Print selected (0)</button>'+   /* SFDA (SBSEL) */
+  '<button type="button" id="sfdwDxfSel" title="One DXF file holding only the sheets ticked in the sheet index">Download DXF of selected (0)</button>'+
+  '<label>Section fills <select id="sfdwFill">'+SFDW_FILLS.map(q=>'<option value="'+q[0]+'"'+(q[0]===sfdwFillMode()?' selected':'')+'>'+q[1]+'</option>').join('')+'</select></label></div>'+   /* SFDA (SFIL) */
   '<div class="note">'+sfEsc(SharedDxf.PRINT_NOTE)+'</div>'+
   '<div class="note sfNL">'+sfNL('One DXF file (AutoCAD R12, model space, full size in inches):',[   /* SFNL */
    ['Sheets:','each sheet is a B-size sheet (17 × 11 in) drawn at its plot scale inside its border and title block, side by side; plot each sheet at its scale.'],
    ['Layers:','S-CONC, S-PED, S-REBAR, S-DIMS, S-TEXT, S-CNTR, S-LOAD, S-SOIL, S-CUT, S-TBLK, S-BRDR; dimensions are DIMENSION entities.'],
    ['Preview:','drawn from the same entities as the file.'],
    ['Values:','geometry and bars as entered; every value is worked on the tab named in the index.'],
-   ['Dowel hooks:','the tails point toward the pedestal centre, face bars normal to their face and corner bars diagonally (as ACI 318-19 18.13.2.3 asks of column bars hooked in a foundation); each section shows the hook in its true shape in its plane.']])+'</div>'+
+   ['Dowel hooks:','the tails point toward the pedestal centre, face bars normal to their face and corner bars diagonally (as ACI 318-19 18.13.2.3 asks of column bars hooked in a foundation); each section shows the hook in its true shape in its plane.'],
+   ['Dimensions:','feet-inches to the nearest 1/16 in with filled arrowheads; a run of equal spaces that does not add up exactly reads "n@d = sum", with its total and exact spacing beside it where that note fits along the run. Callout leaders end at the bar in a filled arrowhead. Bar lengths in the reinforcement schedule are to the nearest 1/8 in.'],   /* SFDA */
+   ['Section fills:','the concrete cut by a section (footing and pedestals in sections A-A and B-B, the pedestal plan sections): '+({off:'off (outlines only)',color:'grey, 50 % transparent',hatch:'black and white stipple',both:'grey at 30 % under a stipple'})[sfdwFillMode()]+'. The choice is kept in this browser, not in the project. In the DXF the fills are opaque SOLIDs on S-CONC-FILL / S-PED-FILL and the stipple on S-CONC-HATCH / S-PED-HATCH: freeze those layers or set their transparency in CAD.'],
+   ['Selection:','tick sheets in the index (or type numbers and ranges, e.g. 2-4, 7) to print or download only those, in sheet order; each keeps its place and its sheet number of the full set. The ticks are kept while the page is open (not saved).']])+'</div>'+
   '<div class="sfdwHead"><b>'+(B.S.indexOf(cur)+1)+'. '+sfEsc(cur.title)+'</b> · scale '+sfEsc(scName(cur.k))+(cur.over?' · <span style="color:#b71c1c">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
   '<div class="sfdwBox"></div><div class="note">Wheel: zoom about the cursor · drag: pan · pinch on a touch screen · double-click: fit · + / − / Fit buttons.</div>'+
-  '<table class="tbl sfdwIdx"><tr><th>No.</th><th>Sheet</th><th>Scale</th><th>Worked on</th></tr>'+B.S.map((s,j)=>{const w=src(s.id);
-   return '<tr data-sfdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td>'+(j+1)+'</td><td style="text-align:left">'+sfEsc(s.title)+'</td><td>'+sfEsc(scName(s.k))+'</td><td style="text-align:left">'+(w?'<a href="#" data-sfdwgo="'+w[0]+'">'+w[1]+' tab</a>':'—')+'</td></tr>';}).join('')+'</table>';
+  '<div class="sfdwBar sfdwSelBar"><span id="sfdwSelN">0 of '+B.S.length+' sheets selected</span><button type="button" id="sfdwSelAll">All</button><button type="button" id="sfdwSelNone">None</button>'+   /* SFDA (SBSEL) */
+  '<label>Sheets <input type="text" id="sfdwRng" size="12" placeholder="2-4, 7" value="'+sfEsc(SFDW.rng)+'"></label><button type="button" id="sfdwRngGo">Tick</button><span id="sfdwRngMsg" class="note"></span></div>'+
+  '<table class="tbl sfdwIdx"><tr><th><input type="checkbox" id="sfdwSelHead" title="Tick all / none" aria-label="Tick all sheets"></th><th>No.</th><th>Sheet</th><th>Scale</th><th>Worked on</th></tr>'+B.S.map((s,j)=>{const w=src(s.id);
+   return '<tr data-sfdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td><label><input type="checkbox" data-sfdwsel="'+s.id+'" aria-label="Select sheet '+(j+1)+'"></label></td><td>'+(j+1)+'</td><td style="text-align:left">'+sfEsc(s.title)+'</td><td>'+sfEsc(scName(s.k))+'</td><td style="text-align:left">'+(w?'<a href="#" data-sfdwgo="'+w[0]+'">'+w[1]+' tab</a>':'—')+'</td></tr>';}).join('')+'</table>';
  SharedDxf.viewer(T.querySelector('.sfdwBox'),sfdwSheetSVG(B,cur),{height:'68vh'});
  const pick=id=>{SFDW.cur=id;try{localStorage.setItem(SFDW.key,id);}catch(e){}renderDrawings();};
  T.querySelector('#sfdwSheet').addEventListener('change',e=>pick(e.target.value));
- T.querySelectorAll('tr[data-sfdw]').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('a'))return;pick(tr.dataset.sfdw);}));
+ T.querySelectorAll('tr[data-sfdw]').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('a, label, input'))return;pick(tr.dataset.sfdw);}));   /* SFDA: a box does not preview the sheet */
  T.querySelectorAll('[data-sfdwgo]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();sfrGoto(a.dataset.sfdwgo);}));
- T.querySelector('#sfdwDxf').addEventListener('click',()=>{
-  const txt=B.D.toDXF({ltscale:1}),chk=SharedDxf.validate(txt);
+ /* SFDA (SBSEL): list null: the full set as before; else only those sheets: their entity ranges of the built drawing written by the same
+    writer (header extents, linetypes, dimension styles and blocks follow the entities; every layer of the set; each sheet at its place) */
+ const dxf=list=>{let txt;
+  if(!list)txt=B.D.toDXF({ltscale:1});else{const D2=SharedDxf.drawing();D2.E=[].concat(...list.map(s=>B.D.E.slice(s.i0,s.i1)));D2.L=B.D.L;D2.lt=B.D.lt;D2.ds=B.D.ds;txt=D2.toDXF({ltscale:1});}
+  const chk=SharedDxf.validate(txt);
   if(!chk.ok){alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n'));return;}
-  SharedDxf.download(txt,(state.meta.number||state.meta.project||'spread_footing').replace(/[^\w.-]+/g,'_')+'_drawings.dxf');});
+  SharedDxf.download(txt,(state.meta.number||state.meta.project||'spread_footing').replace(/[^\w.-]+/g,'_')+'_drawings'+(list?'_sheets_'+sfdwRuns(list.map(s=>B.S.indexOf(s)+1)):'')+'.dxf');};
+ T.querySelector('#sfdwDxf').addEventListener('click',()=>dxf(null));
  /* SFPS (2026-11-03): the sheets printed to 11 x 17 landscape pages at their plot scale (SharedDxf.printSheets); display only */
  const prt=list=>SharedDxf.printSheets(list.map(s=>({svg:SharedDxf.sheetSVG(B.D,s),title:s.title})),{paper:[SFDW.W,SFDW.H]});
  T.querySelector('#sfdwPrint1').addEventListener('click',()=>prt([cur]));
  T.querySelector('#sfdwPrintAll').addEventListener('click',()=>prt(B.S));
+ /* SFDA (SBSEL, the steel-bridge chat's request 2026-12-08): sheets ticked in the index, by id in memory (kept across redraws, not saved) */
+ const selList=()=>B.S.filter(s=>SFDW.sel.has(s.id));
+ const refreshSel=()=>{const n=selList().length,N=B.S.length;
+  T.querySelector('#sfdwSelN').textContent=n+' of '+N+' sheets selected';
+  T.querySelector('#sfdwPrintSel').textContent='Print selected ('+n+')';T.querySelector('#sfdwDxfSel').textContent='Download DXF of selected ('+n+')';
+  T.querySelector('#sfdwPrintSel').disabled=!n;T.querySelector('#sfdwDxfSel').disabled=!n;
+  T.querySelectorAll('input[data-sfdwsel]').forEach(c=>{c.checked=SFDW.sel.has(c.dataset.sfdwsel);});
+  const hd=T.querySelector('#sfdwSelHead');hd.checked=n===N&&N>0;hd.indeterminate=n>0&&n<N;};
+ T.querySelectorAll('input[data-sfdwsel]').forEach(c=>c.addEventListener('change',()=>{if(c.checked)SFDW.sel.add(c.dataset.sfdwsel);else SFDW.sel.delete(c.dataset.sfdwsel);refreshSel();}));
+ const all=on=>{B.S.forEach(s=>{if(on)SFDW.sel.add(s.id);else SFDW.sel.delete(s.id);});refreshSel();};
+ T.querySelector('#sfdwSelAll').addEventListener('click',()=>all(true));T.querySelector('#sfdwSelNone').addEventListener('click',()=>all(false));
+ T.querySelector('#sfdwSelHead').addEventListener('change',e=>all(e.target.checked));
+ const rng=()=>{const inp=T.querySelector('#sfdwRng');SFDW.rng=inp.value;const R0=sfdwParseRange(inp.value),miss=R0.nums.filter(n=>n<1||n>B.S.length);
+  R0.nums.forEach(n=>{if(n>=1&&n<=B.S.length)SFDW.sel.add(B.S[n-1].id);});refreshSel();
+  T.querySelector('#sfdwRngMsg').textContent=(miss.length?'No sheet '+miss.join(', ')+'. ':'')+(R0.bad.length?'Not read: '+R0.bad.join(', ')+'.':'');};
+ T.querySelector('#sfdwRngGo').addEventListener('click',rng);T.querySelector('#sfdwRng').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rng();}});
+ T.querySelector('#sfdwPrintSel').addEventListener('click',()=>{const l=selList();if(l.length)prt(l);});
+ T.querySelector('#sfdwDxfSel').addEventListener('click',()=>{const l=selList();if(l.length)dxf(l);});
+ refreshSel();
+ /* SFDA (SFIL): the fill mode, per browser (Color: the key removed) */
+ T.querySelector('#sfdwFill').addEventListener('change',e=>{const v=e.target.value;SFDW.fill=null;try{if(v==='color')localStorage.removeItem(SFDW.fillKey);else localStorage.setItem(SFDW.fillKey,v);}catch(x){SFDW.fill=v;}renderDrawings();});
 }
+/* SFDA (SBSEL): "2-4, 7" -> { nums: [2, 3, 4, 7], bad: [tokens not read] } (commas, semicolons or spaces; a range either way round; an en dash
+   read as a hyphen); sfdwRuns([2, 3, 4, 7]) -> "2-4_7" for the file name */
+function sfdwParseRange(t){const nums=[],bad=[];String(t||'').replace(/[\u2013\u2014]/g,'-').split(/[,;\s]+/).filter(Boolean).forEach(q=>{
+ let m=q.match(/^(\d+)-(\d+)$/);if(m){let a=+m[1],b=+m[2];if(a>b)[a,b]=[b,a];if(b-a>500){bad.push(q);return;}for(let n=a;n<=b;n++)nums.push(n);return;}
+ if(/^\d+$/.test(q)){nums.push(+q);return;}bad.push(q);});return {nums:[...new Set(nums)].sort((a,b)=>a-b),bad};}
+function sfdwRuns(ns){const s=[...new Set(ns)].sort((a,b)=>a-b),out=[];for(let i=0;i<s.length;){let j=i;while(j+1<s.length&&s[j+1]===s[j]+1)j++;out.push(j>i?s[i]+'-'+s[j]:String(s[i]));i=j+1;}return out.join('_');}
 </script>
 <script>
 /* ================= recalc & init ================= */

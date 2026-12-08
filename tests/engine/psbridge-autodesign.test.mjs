@@ -16,7 +16,7 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const W = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'autodesign'].map(n => path.join(APP, `engine/${n}.js`)),
+const W = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'autodesign'].map(n => path.join(APP, `engine/${n}.js`)),
   path.join(APP, 'ui/vizkit.js'), path.join(APP, 'ui/strands.js'));
 const M = W.PSBModel, B = W.PSBBridge, AD = W.PSBAutoDesign, J = v => JSON.parse(JSON.stringify(v));
 const load = P => M.importJSON(M.exportJSON(P)).project;
@@ -31,8 +31,13 @@ test('Auto design: a candidate is judged by the page\'s own engine inputs (lineI
 
 const RUNS = {};
 let total = 0;
-test('Auto design on the harness B designs: every candidate passes every check on every line; apply writes the types\' overrides only; time', () => {
-  for (const [name, P0] of CASES) {
+// QUICK=1 (run.mjs quick mode): the same assertions on 4 of the harness B designs (the two the determinism test below re-runs, a 3-span
+// continuous and a deck slab); at least one of them has a candidate. Full mode: every design, at least 8 with a candidate.
+const QUICK_CASES = ['default (BT-72, interior, simple)', 'continuous 3 spans, exterior G6 in span 2, skew 35°, restraint, haunch in the section',
+  'box BIII-36 (39in), CTDOT plate rows 16 + 16 strands and 4 top strands, 6 in topping, 80 ft, 10 boxes: passes', 'solid deck slab 18×48 with a 5 in topping, 40 ft, 6 slabs'];
+const harnessB = (cases, minCand) => () => {
+  assert.equal(cases.length, minCand === 8 ? CASES.length : QUICK_CASES.length, 'the cases named exist');
+  for (const [name, P0] of cases) {
     const P = load(P0), t = Date.now(), R = AD.runSync(P), ms = Date.now() - t; total += ms; RUNS[name] = { P, R };
     assert.ok(!R.stopped, `${name}: not stopped`);
     assert.ok(ms < 60000, `${name}: ${ms} ms`);
@@ -52,9 +57,11 @@ test('Auto design on the harness B designs: every candidate passes every check o
       });
     });
   }
-  console.log(`       (auto design: ${CASES.length} designs, ${(total / 1000).toFixed(1)} s in all; candidates: ${Object.values(RUNS).filter(q => q.R.spans.some(sp => sp.cands.length)).length})`);
-  assert.ok(Object.values(RUNS).filter(q => q.R.spans.some(sp => sp.cands.length)).length >= 8, 'most designs have a candidate');
-});
+  console.log(`       (auto design: ${cases.length} designs, ${(total / 1000).toFixed(1)} s in all; candidates: ${Object.values(RUNS).filter(q => q.R.spans.some(sp => sp.cands.length)).length})`);
+  assert.ok(Object.values(RUNS).filter(q => q.R.spans.some(sp => sp.cands.length)).length >= minCand, 'most designs have a candidate');
+};
+test('Auto design on the harness B designs: every candidate passes every check on every line; apply writes the types\' overrides only; time', harnessB(CASES, 8),
+  { quick: harnessB(CASES.filter(c => QUICK_CASES.includes(c[0])), 1) });
 
 test('Auto design: deterministic (two runs, the same result)', () => {
   ['default (BT-72, interior, simple)', 'box BIII-36 (39in), CTDOT plate rows 16 + 16 strands and 4 top strands, 6 in topping, 80 ft, 10 boxes: passes'].forEach(n => {

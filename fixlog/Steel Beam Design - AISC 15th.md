@@ -4272,3 +4272,14 @@ index ea4ace2..89f7db7 100644
 - **Saved data (§5):** no key or format change. A saved project with a narrow plate on a rect HSS now opens with the concentrated-force check FAIL (not covered) and the message instead of a result with a warning; its inputs are kept.
 - **Other copies:** none.
 - **Open items:** none. If the 360-22 face-plastification provision becomes available, the engineer may decide to add it (a §4 change).
+
+## 2026-12-08 — overnight pending-log run (SBVER) — AISC Design Examples (15th Ed. companion) pinned in an engine test   [tests only; no tool change]
+- **Request:** pending note 2026-12-08 (steel-bridge chat, engineer's request for all apps): verify against published worked examples.
+- **Test:** new `tests/engine/sbeam-published.test.mjs` (the page's own `sectionFor`, `flexFor`, `shearMajor` run in Node through `sbeam-source.mjs`).
+  - Source: AISC Design Examples, companion to the Steel Construction Manual 15th Ed. (v15.0/v15.1, AISC 360-16), LRFD; https://www.aisc.org/globalassets/aisc/manual/v15.1-companion/v15.1_vol-1_design-examples.pdf. Cited, not copied. The PDF could not be opened from the session's network: inputs confirmed from search summaries, results re-derived by hand in the test comments.
+  1. F.1-1A, W18X50 A992 continuously braced: φMn = 0.9 Fy Zx = 378.75 kip-ft (published 379). **Match.**
+  2. F.1-2A/B, braced at third points (Lb = 11.67 ft, Cb = 1.01): Lp = 5.83 ft (Table 3-2: 5.83), Lr = 16.95 ft (Table 3-2: 16.9); F2-2 φMn = 305.4 kip-ft. With the example's rounded Lb = 11.7 ft and Table 3-2 Lp/Lr the same equation gives 304.7, so the difference is rounding only. With the exact Cb = 1.0135 (F1-1) the tool gives 306.5, against 306.66 in an independent hand check found by search (Cb 1.014). **Match within rounding.**
+  3. F.1-3A/B, braced at midspan (Lb = 17.5 ft > Lr, Cb = 1.30): Fcr (F2-4) = 43.17 ksi (published 43.2), φMn = 287.8 kip-ft (published 288). **Match.**
+  4. G.1A, W24X62 strong-axis shear: φv = 1.00, Cv1 = 1.0, φVn = 0.6(50)(23.7)(0.430) = 305.7 kips (published 306). **Match.**
+- No difference found: no [CALC] item. The pending item stays open for further examples (composite beam I.1, HSS F.7/F.8, members in combined forces H.1) once the PDF can be read.
+- **Formulas, factors, units, code references, saved data:** none changed.

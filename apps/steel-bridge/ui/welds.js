@@ -77,13 +77,14 @@
       return { DC1: abs(st.DC1['V' + s]), DC2: abs(st.DC2['V' + s]), DW: abs(st.DW['V' + s]), UT: st.UT ? abs(st.UT['V' + s]) : zero, UF: st.UF ? abs(st.UF['V' + s]) : zero,
         LL: Vp.map((v, i) => Math.max(Math.abs(v), Math.abs(Vn[i]))), F: f['V' + s + 'pos'].map((v, i) => v - f['V' + s + 'neg'][i]),
         ...(q ? { PL: Vp.map((_, i) => Math.abs(big(i) ? q['V' + s + 'pos'][i] : q['V' + s + 'neg'][i])) } : {}) }; };
-    const segAt = x => { const s = g.segments.find(q => x >= q.x0 - 1e-9 && x < q.x1) || g.segments[g.segments.length - 1]; return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }; };
-    const fr = P.framing || {}, d = P.deck, m = P.materials, rb = d.rebar || {}, T = rb.top || { A: 0, c: 0 }, B = rb.bot || { A: 0, c: 0 }, Ar = (+T.A || 0) + (+B.A || 0);
+    const GS = window.SBDModel.wsSegments(P, g.segments), segAt = x => { const s = GS.find(q => x >= q.x0 - 1e-9 && x < q.x1) || GS[GS.length - 1]; return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT, ...(s.tF ? { tF: s.tF } : {}), ...(window.SBDRolled && window.SBDRolled.isRolled(s) ? { rolled: window.SBDRolled.label(s) } : {}) }; };   // ROLL (2026-11-23): a rolled segment has no flange-to-web weld
+    const fr = P.framing || {}, d = P.deck, m = P.materials, rb = window.SBDModel.rebarAt(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), T = rb.top || { A: 0, c: 0 }, B = rb.bot || { A: 0, c: 0 }, Ar = (+T.A || 0) + (+B.A || 0);
     const layers = [[+T.A || 0, +T.c || 0], [+B.A || 0, d.ts - (+B.c || 0)]];
     const D = { ...(CU ? CU.D0 : { x: R.x, sup: R.sup, V: { L: side('L'), R: side('R') }, PL: q ? true : undefined, MfP: Array.from(f.Mpos), MfN: Array.from(f.Mneg) }), segAt, segs: g.segments, splices: Array.isArray(fr.splices) ? fr.splices : [], tol: +fr.tol >= 0 ? +fr.tol : 0.5 };
-    const gen = { gF: m.steel.top, gW: m.steel.web, Fexx: Wd.Fexx, gam: projGam(P), ts: d.ts, hh: d.haunch, beff: g.beff, fc: m.concrete.fc, wc: m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, K1: m.concrete.K1, nRule: m.concrete.nRule,
+    const gen = { gF: m.steel.top, gW: m.steel.web, Fexx: Wd.Fexx, gam: projGam(P), ts: d.ts, hh: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), fc: m.concrete.fc, wc: m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, K1: m.concrete.K1, nRule: m.concrete.nRule,
       Ar, dr: Ar > 0 ? layers.reduce((s, q) => s + q[0] * q[1], 0) / Ar : 0, layers };
     const p = WT.fromDemands(D, { gen, w: Wd.w, ground: Wd.ground });
+    if (!p.fw.length && !p.tr.length && window.SBDRolled && window.SBDRolled.girderRolled(g)) return { err: `Welds: not applicable to ${g.label || g.id}. Every weld location is on a rolled shape (${[...new Set(g.segments.map(s => window.SBDRolled.label(s)).filter(Boolean))].join(', ')}): a rolled shape has no flange-to-web welds, and there is no shop flange transition.`, na: true };   // ROLL
     if (CU) { p.fw = p.fw.filter(r => !CU.miss.has(`${r.x}|${r.side}`)); p.tr = p.tr.filter(t => !CU.miss.has(`${t.x}|L`) || !CU.miss.has(`${t.x}|R`)); }   // only where a row is entered
     const own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OWN ? OWN.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0) : { eta: 1, etaN: 1, m: 1, h0: false };
     return { p, env: { lf }, an: R, g, custom: CU ? CU.C : null };
@@ -109,7 +110,7 @@
     st.textContent = `.fx-ok{background:#e7f4ec;} .fx-hi{background:#fdf3d8;} .fx-ng{background:#fbe1dd;font-weight:600;} .fx-list{max-height:320px;overflow:auto;} .fx-list tr{cursor:pointer;} .fx-na{color:#64748b;font-style:italic;}`;
     document.head.appendChild(st);
   }
-  const stepLi = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`;
+  const stepLi = (s, ST) => { const k = window.SBDSub.mark(s, ST); return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>` };
   const A = '10th Ed. Art. ', OPEN = new Set(), TPX = (...ks) => ks.map(k => window.SBDFlexureUI.TP[k]).filter(Boolean);
 
   /* ---------- topics of the worked steps (presentation spec A, 2026-10-31; as ui/shear.js): flange-to-web welds, then the shop flange transitions ---------- */
@@ -124,15 +125,15 @@
     { key: 'tsl', title: 'Thickness and width transitions (TR2, TR3)', ref: A + '6.13.6.2', ids: /^wt\d+\.(slT|slW)$/ },
     { key: 'tpr', title: 'Area and thickness proportions (TR4)', ref: A + '6.13.6.2', ids: /^wt\d+\.(pa|pt)$/ }] };
   const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
-  const stepsHtml = (list, kind) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: stepLi });
+  const stepsHtml = (list, kind, ST) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: q => stepLi(q, ST) });   // SBNG: ST, ui/sub.js stepSt
   const stCell = (st, r) => `<td class="${st === 'fail' ? 'fx-ng' : st === 'warn' ? 'fx-hi' : st === 'na' ? 'fx-na' : r != null ? cls(r) : 'fx-ok'}">${r != null && isFinite(r) ? fmt(r, 3) : { pass: 'OK', fail: 'Fail', warn: 'Warning', na: 'n/a' }[st] || esc(st)}</td>`;
 
   /* gamHtml(P): the project's load factors, read-only, with links to where they are set; the no-longer-used saved values of this tab */
   function gamHtml(P, file) {
     const G = projGam(P), O = oldGam(P), ro = (lbl, v, d, where) => `<div class="fRow"><label>${lbl}</label><span style="display:inline-block;min-width:5em;font-weight:600">${fmt(v, d)}</span><span class="unit">${where}</span></div>`;
-    const fl = '<a href="#" data-gotab="flex">Table 3.4.1-1 (as Flexure, Shear)</a>', ow = file ? "owner η and m: the hand-off file's" : '<a href="#" data-goin="proj">owner η and m: Project tab</a>';
+    const fl = '<a href="#" data-gotab="flex">Table 3.4.1-1 (as Flexure, Shear)</a>', ow = file ? "owner η and m: the hand-off file's" : '<a href="#" data-goin="proj" data-sbset="own">owner η and m: Settings › Owner and load modifiers</a>';
     return `<p class="note"><b>Load factors</b> (the project's, AASHTO LRFD 10th Ed.; read-only here, × the ${ow}, worked in the steps):</p>
-      ${ro(GAM_L.dc, G.dc, 2, fl)}${ro(GAM_L.dw, G.dw, 2, fl)}${ro(GAM_L.ll, G.ll, 2, fl)}${ro(GAM_L.fat, G.fat, 2, '<a href="#" data-goin="fs" data-gofld="fatigue.gam.fI">Fatigue &amp; studs inputs</a>')}
+      ${ro(GAM_L.dc, G.dc, 2, fl)}${ro(GAM_L.dw, G.dw, 2, fl)}${ro(GAM_L.ll, G.ll, 2, fl)}${ro(GAM_L.fat, G.fat, 2, '<a href="#" data-goin="fs" data-gofld="fatigue.gam.fI">Settings › Analysis and limit states</a>')}
       ${O.length ? `<div class="alert">This project has load factors saved from this tab's former inputs that differ from the project's and are <b>no longer used</b>: ${O.map(q => `${q.label} ${esc(q.was)} (now ${fmt(q.now, 2)})`).join('; ')}. They stay in the project file unchanged.</div>` : ''}`;
   }
   function render(host, ctx) {
@@ -152,7 +153,7 @@
     if (srcOf(P) === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(P, 'wt', ctx.g);   // the entered rows (ui/demands.js)
     h += `<div class="alert stale"${stale ? '' : ' hidden'}><span>Weld results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="wt_calc">Calculate</button></div>`;
     if (S.err && !stale) h += `<div class="alert err">${esc(S.err)}</div>`;
-    else if (S.R && !stale) h += results(S.R);
+    else if (S.R && !stale) h += results(S.R, ctx);
     host.innerHTML = h;
     window.SharedSteps.wire(host, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });
     const on = (id, ev, fn) => { const el = host.querySelector('#' + id); if (el) el.addEventListener(ev, fn); }, redraw = () => render(host, ctx), save = () => { if (ctx.changed) ctx.changed(); else redraw(); };
@@ -186,7 +187,7 @@
   const SUM = [['str', 'Strength (Strength I)', ['FW1', 'FW2']], ['fat', 'Fatigue (Fatigue I)', ['FW3', 'TR1']], ['det', 'Detailing limits (minimum size, transitions)', ['FW4', 'TR2', 'TR3', 'TR4']]];
   function strengthGov(C) { let b = null; C.filter(c => SUM[0][2].includes(c.id) && c.gov >= 0).forEach(c => { const it = c.items[c.gov]; if (it && typeof it.r === 'number' && (!b || RK(it) > RK(b.it) || (RK(it) === RK(b.it) && it.r > b.it.r))) b = { c, it }; }); return b; }
   const RK = it => ({ fail: 3, warn: 2, adv: 1 }[it.st] || 0);
-  function results(B) {
+  function results(B, ctx) {   // ctx: the tab's (BEFF, 2026-11-25: the b_eff link)
     const R = B.R, C = B.C, ck = id => C.find(c => c.id === id) || { items: [] }, WT = window.SBDWelds;
     const row = c => { if (!c.items.length || c.gov < 0) return ''; const it = c.items[c.gov]; return `<tr><td class="lft">${esc(c.id)} ${window.SBDSub.html(c.title)}</td><td class="lft">${window.SBDSub.html(it.loc)}</td>${stCell(it.st, typeof it.r === 'number' ? it.r : null)}<td class="lft" style="font-size:8.5pt">${esc(c.ref)}</td></tr>`; };
     const govRows = SUM.map(([k, t, ids]) => { const rs = C.filter(c => ids.includes(c.id)).map(row).join(''); return rs ? `<tr class="ad-grp"><th colspan="4" class="lft" style="background:#f1f5f9">${esc(t)}</th></tr>${rs}` : ''; }).join('')
@@ -195,7 +196,7 @@
     const head = sg ? `<p style="font-size:11pt;margin:4px 0 6px"><b>Governing strength check:</b> ${esc(sg.c.id)} ${window.SBDSub.html(sg.c.title)}, ${window.SBDSub.html(sg.it.loc)}: ratio <span class="${cls(sg.it.r)}" style="padding:0 6px">${rt3(sg.it.r)}</span></p>` : '';
     const stat = `<p class="note"><b>Status</b> (every item of every check, the detailing limits included): ${nF ? `<span class="fx-ng" style="padding:0 4px">${nF} item${nF > 1 ? 's' : ''} fail</span>` : 'all pass'}${nW ? `; ${nW} warning${nW > 1 ? 's' : ''}` : ''}.</p>`;
     let h = `<section class="sec"><div class="secHead">Welds: governing, ${esc(B.g.label || B.g.id)}</div><div class="secBody">
-      <p class="note">${B.what || ''}</p><p class="note">n = ${fmt(R.MR.n, 3)}; b<sub>eff</sub> = ${fmt(R.dk.beff, 2)} in; F<sub>u</sub> of the web ${fmt(R.Fuw, 0)} ksi; γ<sub>DC</sub> ${fmt(R.g.dc, 3)}, γ<sub>DW</sub> ${fmt(R.g.dw, 3)}, γ<sub>LL</sub> ${fmt(R.g.ll, 3)}${R.env.eta !== 1 || R.env.m !== 1 ? ` (× η ${fmt(R.env.eta, 3)}${R.env.m !== 1 ? `, m ${fmt(R.env.m, 2)}` : ''})` : ''}, γ<sub>fat</sub> ${fmt(R.g.fat, 2)}${R.env.h0 ? '; haunch 0 in the composite properties (owner rule)' : ''}.</p>
+      <p class="note">${B.what || ''}</p><p class="note">n = ${fmt(R.MR.n, 3)}; b<sub>eff</sub> = ${fmt(R.dk.beff, 2)} in${ctx && window.SBDSub && window.SBDSub.beffLink && ctx.P.xs ? ' (' + window.SBDSub.beffLink(ctx.P, ctx.g || 0, window.SBDAnalysis.lineOf(ctx.P, ctx.P.girders[ctx.g || 0]), 'worked') + ')' : ''}; F<sub>u</sub> of the web ${fmt(R.Fuw, 0)} ksi; γ<sub>DC</sub> ${fmt(R.g.dc, 3)}, γ<sub>DW</sub> ${fmt(R.g.dw, 3)}, γ<sub>LL</sub> ${fmt(R.g.ll, 3)}${R.env.eta !== 1 || R.env.m !== 1 ? ` (× η ${fmt(R.env.eta, 3)}${R.env.m !== 1 ? `, m ${fmt(R.env.m, 2)}` : ''})` : ''}, γ<sub>fat</sub> ${fmt(R.g.fat, 2)}${R.env.h0 ? '; haunch 0 in the composite properties (owner rule)' : ''}.</p>
       ${head}${stat}<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Check</th><th class="lft">Governing location</th><th>Ratio</th><th class="lft">Reference</th></tr></thead><tbody>${govRows}</tbody></table></div>
       ${C.filter(c => !c.items.length).map(c => `<p class="note">${esc(c.id)} ${window.SBDSub.html(c.title)}: ${esc(c.naWhy)}</p>`).join('')}</div></section>`;
     h += `<section class="sec"><div class="secHead">Welds: graphics</div><div class="secBody"><div data-gfxb="welds"></div><div data-gfxb="weld-detail"></div></div></section>`;   // drawn by ui/tabgraphics-b.js from the results below
@@ -210,7 +211,7 @@
         return `<tr data-wt="tr:${r.i}" class="${S.sel && S.sel.k === 'tr' && S.sel.i === r.i ? 'sel' : ''}"><td class="lft">${esc(r.name)}</td><td>${fmt(r.b1, 2)} × ${frac(r.t1)} to ${fmt(r.b2, 2)} × ${frac(r.t2)}</td><td>${r.cat}</td><td>${fmt(r.df, 2)}</td><td class="${cls(t1.r)}">${rt3(t1.r)}</td>${t2 ? `<td class="${cls(t2.r)}">${rt3(t2.r)}</td>` : '<td class="fx-na">n/a</td>'}${t3 ? stCell(t3.st, t3.r) : '<td class="fx-na">n/a</td>'}${stCell(t4.some(it => it.st === 'warn') ? 'warn' : 'pass')}</tr>`; }).join('')}
       </tbody></table></div><p class="note">TR1 is the butt splice in the smaller flange at mid-thickness; the Fatigue tab also checks the flange face at each shop transition (FA1, Category B, Fatigue I or II).</p></div></section>`;
     const sel = S.sel || { k: 'fw', i: 0 }, list = (sel.k === 'fw' ? R.fw : R.tr).find(r => r.i === sel.i);
-    if (list) h += `<section class="sec" id="wt-steps"><div class="secHead">Worked steps, ${esc(list.name)}</div><div class="secBody"><p class="note">AASHTO LRFD 10th Ed. (2024). The section properties used come first; y is measured up from the bottom of the steel.</p>${stepsHtml(stepsOf(B, sel.k, sel.i))}</div></section>`;
+    if (list) h += `<section class="sec" id="wt-steps"><div class="secHead">Worked steps, ${esc(list.name)}</div><div class="secBody"><p class="note">AASHTO LRFD 10th Ed. (2024). The section properties used come first; y is measured up from the bottom of the steel.</p>${stepsHtml(stepsOf(B, sel.k, sel.i), undefined, window.SBDSub.stepSt(window.SBDSub.items(B.C)))}</div></section>`;
     return h;
   }
 

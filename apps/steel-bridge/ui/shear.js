@@ -46,16 +46,23 @@
       ${h.num(`stiffeners.bearing.types.${k}.sp`, 'Pair spacing (c-c)', 'in')}${h.num(`stiffeners.bearing.types.${k}.w`, 'Fillet weld to web', 'in')}
       ${h.sel(`stiffeners.bearing.types.${k}.conn`, 'Bottom flange connection', [['milled', 'Milled to bear'], ['cjp', 'CJP groove weld'], ['fillet', 'Fillet welds only']])}`;
     const bays = (ly.bays || []).map((q, i) => [q, i]).filter(([q]) => q.g === g + 1);
+    /* UNSTF (2026-11-24, engineer): with the web unstiffened the stiffener spacing (mode, d_o/D) and the per-bay table are not used
+       (engine/stiffeners.js girderBays: n = 0 in every bay); they are shown greyed (a disabled fieldset), their saved values untouched, and
+       enabled again when the web is set back to Stiffened. A field with an input error (engine/model.js validate still checks them) stays
+       enabled so that it can be fixed. Type A stays enabled: the Example demands' built-in rows check a Type A stiffener whatever the layout. */
+    const off = ly.web === 'unstiffened', errP = off && window.SBDInputCheck ? window.SBDInputCheck.collect(P).errors.map(e => String(e.path || '')) : [];
+    const offIf = re => off && !errP.some(p => re.test(p)), fs = (dis, body) => `<fieldset class="stfOff"${dis ? ' disabled' : ''}>${body}</fieldset>`;
+    const offNote = off ? '<p class="note stfOffNote">Not used: the web is unstiffened; only the connection plates at the cross-frames bound the panels. Entries are kept for when you switch back to Stiffened.</p>' : '';
     return h.card('Stiffener layout (6.10.9.1)', `${h.sel('stiffeners.layout.web', 'Web', [['stiffened', 'Stiffened (transverse stiffeners)'], ['unstiffened', 'Unstiffened (connection plates only)']])}
-        ${h.sel('stiffeners.layout.mode', 'Stiffener spacing', [['uniform', 'Uniform d_o/D in every bay'], ['bays', 'Per cross-frame bay (table below)']])}${h.num('stiffeners.layout.doRatio', 'd<sub>o</sub>/D (uniform; bays without an entry)', '')}
+        ${offNote}${fs(offIf(/^stiffeners\.layout\.(mode|doRatio)$/), `${h.sel('stiffeners.layout.mode', 'Stiffener spacing', [['uniform', 'Uniform d_o/D in every bay'], ['bays', 'Per cross-frame bay (table below)']])}${h.num('stiffeners.layout.doRatio', 'd<sub>o</sub>/D (uniform; bays without an entry)', '')}`)}
         ${h.num('stiffeners.layout.frames.Lb', 'Intermediate cross-frames at most', 'ft apart')}
         <p class="note">A bay is the girder between consecutive bearings and intermediate cross-frames; the connection plates at the cross-frames act as stiffeners. Uniform: in each bay ⌈L/(d<sub>o</sub>/D·D)⌉ − 1 stiffeners, evenly spaced (Preliminary sizing). End panels (next to an abutment, or any bearing of a simple span) use V<sub>n</sub> = CV<sub>p</sub> (6.10.9.3.3); pier panels are interior panels with tension-field action (S2-4). Cross-frames: this girder's own frames from the Framing &amp; bracing tab (engine/framing.js; mapped to the analysis stations proportionally within each span); without framing, evenly at most the spacing below in each span.</p>`)
-      + h.card(`Per-bay stiffeners, ${esc((P.girders[g] || {}).label || 'G' + (g + 1))}`, `${bays.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Bay (ft)</th><th>n</th><th>e<sub>0</sub> (in)</th><th>e<sub>1</sub> (in)</th></tr></thead><tbody>
+      + h.card(`Per-bay stiffeners, ${esc((P.girders[g] || {}).label || 'G' + (g + 1))}`, `${offNote}${fs(offIf(/^stiffeners\.layout\.bays\b/), `${bays.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Bay (ft)</th><th>n</th><th>e<sub>0</sub> (in)</th><th>e<sub>1</sub> (in)</th></tr></thead><tbody>
           ${bays.map(([q, i]) => `<tr><td>${fmt(q.a, 2)}–${fmt(q.b, 2)}</td>${['n', 'e0', 'e1'].map(k => `<td><input type="number" step="${k === 'n' ? 1 : 'any'}" data-path="stiffeners.layout.bays.${i}.${k}" data-kind="num" value="${esc(q[k] == null ? '' : q[k])}" aria-label="bay ${i + 1} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="note">No per-bay entries for this girder.</p>'}
         <button type="button" id="stf_fill">${bays.length ? 'Reset' : 'Set'} this girder's bays from the uniform d<sub>o</sub>/D</button>
-        <p class="note">n intermediate stiffeners in the bay; e<sub>0</sub> / e<sub>1</sub> (optional): an end stiffener at that distance from the bay's start / end, the rest evenly spaced. Used when the spacing is "per cross-frame bay"; a bay without an entry takes the uniform d<sub>o</sub>/D.</p>`)
+        <p class="note">n intermediate stiffeners in the bay; e<sub>0</sub> / e<sub>1</sub> (optional): an end stiffener at that distance from the bay's start / end, the rest evenly spaced. Used when the spacing is "per cross-frame bay"; a bay without an entry takes the uniform d<sub>o</sub>/D.</p>`)}`)
       + h.card('Transverse stiffeners and connection plates (6.10.11.1)', `${h.sel('stiffeners.transverse.gS', 'Plate grade', grades)}${h.num('stiffeners.transverse.Fexx', 'Electrode F<sub>EXX</sub>', 'ksi')}
-        <h4 class="sub">Type A, intermediate stiffener</h4>${tsT('A')}<h4 class="sub">Type B, connection plate</h4>${tsT('B')}`)
+        <h4 class="sub">Type A, intermediate stiffener</h4>${off ? '<p class="note stfOffNote">With the web unstiffened, Type A is used only by the Example demands (the built-in rows on the Shear &amp; stiffeners tab).</p>' : ''}${tsT('A')}<h4 class="sub">Type B, connection plate</h4>${tsT('B')}`)
       + h.card('Bearing stiffeners (6.10.11.2)', `${h.sel('stiffeners.bearing.gS', 'Plate grade', grades)}${h.num('stiffeners.bearing.Fexx', 'Electrode F<sub>EXX</sub>', 'ksi')}${h.num('stiffeners.bearing.ed', 'Bearing ℄ to the girder end (abutments)', 'in')}
         <h4 class="sub">Type A, abutments</h4>${bsT('A')}<h4 class="sub">Type B, piers</h4>${bsT('B')}
         <p class="note">Stiffeners normal to the web, on both sides, full depth.</p>`);
@@ -67,17 +74,31 @@
     return b ? b.ints : (ly.frames && ly.frames.at) || window.SBDStiffeners.framesDefault(sup, (ly.frames && ly.frames.Lb) || 25); }
   // SB-16 (2026-11-13): an Auto design run copy (adLines: a girder type on one line) named by that line, not the run's girder number
   const runLab = (P, g) => { const G = (P.girders || [])[g]; return G && Array.isArray(G.adLines) && Number.isInteger(G.line) ? `G${G.line + 1}` : undefined; };
-  function geom(P, g, pl) {
+  /* GF (sb-panel-eta PR, 2026-11-25): the Strength I factors of the station checks (SBDShear.factorsOwner: the owner's η, m), so that the
+     panels' V_u (dem.vu) is factored as the stations' V_u; was demands(pl), the AASHTO factors without η, m */
+  function geom(P, g, pl, GF) {
     const st = ensure(P), SB = window.SBDStiffeners, ly = st.layout;
-    if (pl) { const sup = (pl.member || {}).supports || [], zones = (pl.section || {}).zones || [], dem = window.SBDShear.demands(pl);
+    if (pl) { const sup = (pl.member || {}).supports || [], zones = (pl.section || {}).zones || [], dem = window.SBDShear.demands(pl, GF);
       return { sup, cont: sup.length > 2, zAt: dem.zAt, chg: zones.slice(0, -1).map(z => z.endX), D: Math.max(...zones.map(z => z.web.depth)), gNo: +((pl.girderDetail || {}).girder) || g + 1, gLab: runLab(P, g), dem, frames: framesOf(P, { line: (+((pl.girderDetail || {}).girder) || g + 1) - 1 }, sup, ly) }; }
     const sup = [0]; P.spans.lengths.forEach(L => sup.push(+(sup[sup.length - 1] + +L).toFixed(6)));
-    const G = P.girders[g] || P.girders[0], segAt = x => G.segments.find(s => x >= s.x0 - 1e-9 && x < s.x1) || G.segments[G.segments.length - 1];
+    const G = P.girders[g] || P.girders[0], GS = window.SBDModel.wsSegments(P, G.segments), segAt = x => GS.find(s => x >= s.x0 - 1e-9 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates
     return { sup, cont: P.spans.continuity === 'continuous' && sup.length > 2, zAt: x => { const s = segAt(x); return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }; },
       chg: G.segments.slice(0, -1).map(s => s.x1), D: Math.max(...G.segments.map(s => s.D)), gNo: g + 1, gLab: runLab(P, g) || `G${g + 1}`, dem: null, frames: framesOf(P, { gi: g }, sup, ly) };
   }
+  /* stiffCount(P, g) (SBCOST, 2026-12-07; the report's Cost estimate): the intermediate transverse stiffeners of girder type g, Σ n of the
+     bays build() lays out on this project's analysis (engine/stiffeners.js girderBays with geom's analysis-payload inputs: the supports at
+     the span ends (as engine/analysis.js), continuous when there are more than two, D the deepest web, the cross-frames of framesOf with
+     line g, girder number g + 1), without running the analysis (the bays do not depend on the demands). Reads P; changes nothing. */
+  function stiffCount(P, g) {
+    const SB = window.SBDStiffeners, ly = (P.stiffeners || window.SBDModel.defaultStiffeners()).layout, G = P.girders[g];
+    if (!G || !(G.segments || []).length) return 0;
+    const sup = [0]; P.spans.lengths.map(Number).forEach(L => sup.push(sup[sup.length - 1] + L));
+    const bays = SB.girderBays(ly, Math.max(...G.segments.map(s => +s.D)), sup, sup.length > 2, sup, framesOf(P, { line: g }, sup, ly), g + 1);
+    return bays.reduce((a, b) => a + (+b.n || 0), 0);
+  }
   function onClick(e, P, ui) {
     if (e.target.id !== 'stf_fill') return false;
+    if (ensure(P).layout.web === 'unstiffened') return false;   // UNSTF: the uniform layout of an unstiffened web has n = 0 in every bay; never written over the entries
     const st = ensure(P), SB = window.SBDStiffeners, gm = geom(P, ui.g, null), uni = SB.girderBays({ ...st.layout, mode: 'uniform' }, gm.D, gm.sup, gm.cont, gm.sup, gm.frames, ui.g + 1);
     st.layout.bays = (st.layout.bays || []).filter(q => q.g !== ui.g + 1).concat(uni.map(B => ({ g: ui.g + 1, a: B.a, b: B.b, n: B.n })));
     return true;
@@ -104,11 +125,23 @@
         V_LLpos: -ll[k + 'neg'][i], V_LLneg: -ll[k + 'pos'][i], V_FATpos: -ft[k + 'neg'][i], V_FATneg: -ft[k + 'pos'][i], ...(q ? { V_PLpos: -q[k + 'neg'][i], V_PLneg: -q[k + 'pos'][i] } : {}) }; };
     const inner = new Set(R.supIdx.slice(1, -1)), stations = [];
     R.x.forEach((x, i) => { if (inner.has(i)) { stations.push({ x: x - 0.005, ...at(i, 'L') }, { x: x + 0.005, ...at(i, 'R') }); } else stations.push({ x, ...at(i, i === N - 1 ? 'L' : 'R') }); });
-    const zones = g.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const reactions = R.sup.map((_, k) => ({ DC1: st.DC1.R[k], DC2: st.DC2.R[k], DW: st.DW.R[k], UT: st.UT ? st.UT.R[k] : 0, UF: st.UF ? st.UF.R[k] : 0, LL: R.llR[k].max + (q ? q.R[k].max : 0), PL: q ? q.R[k].max : 0, gV: R.llR[k].gV, LLlane: R.llR[k].perLane.max }));
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, reactions, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyw: M.GRADES[P.materials.steel.web].Fy } } };
     return { pl, R };
+  }
+
+  /* extOf(P, gi, file): TS8X (2026-12-03): { ext, extWhy } for TS8 (engine/stiffeners.js env.ext): a hand-off file: its girderDetail.position
+     ('exterior' / 'interior'), else null (the row name decides, as GirderDetail); this project's girder type gi: exterior when one of its lines
+     (SBDModel.typeLines) is G1 or G_n (SBDModel.isExtLine) */
+  function extOf(P, gi, file) {
+    const M = window.SBDModel;
+    if (file) { const p = (file.girderDetail || {}).position; return p === 'exterior' || p === 'interior' ? { ext: p === 'exterior', extWhy: `the hand-off file states the girder ${p}` } : null; }
+    if (!M || !M.typeLines || !M.isExtLine) return null;
+    const L = M.typeLines(P, gi), nb = Math.round(+((P.xs || {}).nb)), E = L.filter(j => M.isExtLine(P, j)), nm = j => 'G' + (j + 1);
+    if (!L.length) return null;
+    return { ext: E.length > 0, extWhy: E.length ? `line ${E.map(nm).join(', ')} of this girder type is an exterior line (G1 or G${nb})` : `the lines of this girder type (${L.map(nm).join(', ')}) are interior lines; G1 and G${nb} are exterior` };
   }
 
   /* ---------- calculation ---------- */
@@ -118,7 +151,7 @@
   const fatI = P => { const v = +(((P && P.fatigue) || {}).gam || {}).fI; return v > 0 ? v : 1.75; };
   function build(ctx) {
     const P = ctx.P, M = window.SBDModel, SH = window.SBDShear, SB = window.SBDStiffeners, OW = window.SBDOwners, st = ensure(P), ly = st.layout, g = ctx.g || 0;
-    const own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OW.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0), env = { owner: own.owner, lf };
+    const own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OW.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0), env = { owner: own.owner, lf, ...(window.SBDModel.wsOf(P) ? { ws: window.SBDModel.wsOf(P).s } : {}) };   // UWS: stiffener plates less the sacrificial thickness (engine/stiffeners.js env.ws, GD59)
     const src = ctx.src || srcOf(ctx);   // ctx.src: the demand source chosen by the caller (the Report tab), else the tab's own choice
     let pl = ctx.pl !== undefined ? ctx.pl : src === 'file' ? S.pl : null, AR = null;   // ctx.pl: a payload given directly (tests)
     const Fyw = M.GRADES[P.materials.steel.web].Fy, G = SH.factorsOwner(lf, { fat: fatI(P) }), G0 = SH.factors();   // G0 (FONE, 2026-11-01): the stiffeners' Strength I γ before η, m (engine/stiffeners.js applies the owner's η, m: OWN_K.ts, bstf); was the literals 1.25, 1.50, 1.75
@@ -127,12 +160,12 @@
     // custom (added 2026-11-01, custom demands PR): the rows and reactions entered on this tab (ui/demands.js payload), the same path as a
     // file or the analysis; only the stations, panels, stiffeners and bearings that the entered rows reach are checked (custom() below)
     let C = null; if (ctx.pl === undefined && src === 'custom') { if (!window.SBDCustomDemands) return { err: 'ui/demands.js is not loaded.' }; C = window.SBDCustomDemands.payload(P, g, 'shear'); if (C.err) return { err: C.err }; pl = C.pl; }
-    const gm = geom(P, g, pl), D = gm.D;
+    const gm = geom(P, g, pl, G), D = gm.D;   // G: the owner's η, m on the panels' V_u too (sb-panel-eta PR)
     // sections along a range: both sides of every plate change inside (Preliminary sizing tsSecFns)
     const pts = (p, q) => { const xs = [p, q]; gm.chg.forEach(x => { if (x > p && x < q) xs.push(x - 1e-6, x + 1e-6); }); const Lt = gm.sup[gm.sup.length - 1]; return xs.map(x => Math.min(Math.max(x, 1e-6), Lt - 1e-6)); };
     const twAt = (p, q) => Math.min(...pts(p, q).map(x => gm.zAt(x).tw)), rat = (p, q) => Math.max(...pts(p, q).map(x => { const s = gm.zAt(x); return 2 * s.D * s.tw / (s.topB * s.topT + s.botB * s.botT); }));
     const bays = SB.girderBays(ly, D, gm.sup, gm.cont, gm.sup, gm.frames, gm.gNo), pans = bays.flatMap(SB.bayPanels);
-    const panels = SH.panels(pans, { D, Fyw, twAt, rat, vu: gm.dem ? gm.dem.vu : null });
+    const panels = SH.panels(pans, { D, Fyw, twAt, rat, vu: gm.dem ? gm.dem.vu : null, vuAt: gm.dem ? gm.dem.vuAt : null });
     const panAt = x => { const c = panels.rows.filter(q => x >= q.p - 0.05 && x <= q.q + 0.05); return c.length ? c.reduce((a, q) => (gm.dem ? q.r > a.r : q.d > a.d) ? q : a) : null; };
     let locs;
     if (pl) locs = SH.fromPayload(pl, { G }).locs;
@@ -145,6 +178,9 @@
     // transverse stiffeners: every intermediate stiffener and connection plate of the layout (file), GirderDetail's built-in rows (example)
     let tsRows = gm.dem ? SB.stiffenerRows(bays, gm.zAt, gm.dem, { label: gm.gLab || `G${gm.gNo}` }) : JSON.parse(JSON.stringify(SB.TS_DEFAULT.rows));
     if (C) tsRows = tsRows.filter(r => { const a = pans.find(q => Math.abs(q.q - r.x) <= 0.01), b = pans.find(q => Math.abs(q.p - r.x) <= 0.01); return a && b && inPan(C.xs, a) && inPan(C.xs, b); });   // both panels reached
+    // TS8X (2026-12-03, engineer decision): TS8's exterior (fascia) girder from the girder's lines (G1 or G_n, or any line of the type), not from
+    // the row name; a hand-off file of another bridge: its stated position (girderDetail.position), else the row name as GirderDetail did
+    { const ext = extOf(P, g, pl && !C && pl._schema !== 'sbd2-analysis' ? pl : null); if (ext) Object.assign(env, ext); }
     const TS = tsRows.length ? SB.transverse({ gW: P.materials.steel.web, gS: st.transverse.gS, Fexx: st.transverse.Fexx, gam: { dc: G0.dc, dw: G0.dw, ll: G0.ll, fat: fatI(P) }, types: st.transverse.types, rows: tsRows }, env) : null;
     // bearings: one per support
     let bsRows;
@@ -187,7 +223,7 @@
       + `<section class="sec"><div class="secHead">Shear &amp; stiffeners: demands</div><div class="secBody">
       <div class="fRow"><label for="sh_src">Demands</label><select id="sh_src">${opt('analysis', 'This project\'s analysis (Analysis tab)', src)}${opt('example', 'Example (GirderDetail built-in shears)', src)}${opt('file', 'Hand-off file (GirderDetail → ST-Girder)', src)}${window.SBDCustomDemands ? opt('custom', 'Custom (entered)', src) : ''}</select></div>
       ${src === 'file' ? `<div class="fRow"><label for="sh_file">File</label><input type="file" id="sh_file" accept=".json,application/json"><span class="unit">${esc(S.plName)}</span></div>` : ''}
-      <p class="note">Strength I γ<sub>DC</sub> 1.25, γ<sub>DW</sub> 1.50, LL+IM 1.75 (shears are magnitudes: the maximum factors; with the owner's η and m, Loads &amp; LLDF tab); special fatigue loading 6.10.5.3 and the stiffener weld toes (CP2): Fatigue I γ ${fmt(fatI(ctx.P), 2)} (<a href="#" data-goto="fs">Fatigue &amp; studs inputs</a>), permanent shear + γV<sub>fat</sub>; deck placement 1.25 V<sub>DC1</sub> + 1.50 V<sub>CL</sub>. φ<sub>v</sub> = 1.0. Stiffener inputs: Stiffeners tab. The demand source is saved with the project (a hand-off file is not).</p></div></section>`;
+      <p class="note">Strength I γ<sub>DC</sub> 1.25, γ<sub>DW</sub> 1.50, LL+IM 1.75 (shears are magnitudes: the maximum factors; with the owner's η and m, Loads &amp; LLDF tab); special fatigue loading 6.10.5.3 and the stiffener weld toes (CP2): Fatigue I γ ${fmt(fatI(ctx.P), 2)} (<a href="#" data-goto="fs" data-sbset="fatigue.gam.fI">Settings › Analysis and limit states</a>), permanent shear + γV<sub>fat</sub>; deck placement 1.25 V<sub>DC1</sub> + 1.50 V<sub>CL</sub>. φ<sub>v</sub> = 1.0. Stiffener inputs: Stiffeners tab. The demand source is saved with the project (a hand-off file is not).</p></div></section>`;
     if (src === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(ctx.P, 'shear', ctx.g);   // the entered rows and reactions (ui/demands.js)
     h += `<div class="alert stale"${stale ? '' : ' hidden'}><span>Shear results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="sh_calc">Calculate</button></div>`;
     if (S.err && !stale) h += `<div class="alert err">${esc(S.err)}</div>`;
@@ -222,7 +258,7 @@
   }
   const stepsHtml = list => `<ol class="steps">${list.map(s => stepLi(s, list)).join('')}</ol>`;
   /* one worked step; a "§id" in its note (engine/shear.js "See §p1.Vn.") becomes a link to that step of the same list (CLAUDE.md §6) */
-  const stepLi = (s, list) => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${noteHtml(s.note, list)}</div>` : ''}</li>`;
+  const stepLi = (s, list, ST) => { const k = window.SBDSub.mark(s, ST); return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${noteHtml(s.note, list)}</div>` : ''}</li>` };
   const noteHtml = (t, list) => esc(t).replace(/§([A-Za-z](?:[\w.]*\w)?)/g, (m, id) => { const q = (list || []).find(x => x.id === id || String(x.id).endsWith('.' + id)); return q ? `<a class="wk" href="#st-${esc(q.id)}" data-step="${esc(q.id)}">§${esc(id)}</a>` : m; });
 
   /* ---------- topics of the worked steps (presentation spec A, trial on this tab, 2026-10-31) ----------
@@ -248,7 +284,7 @@
       { key: 'weld', title: 'Stiffener-to-web welds', ref: A + '6.13.3.2.4b, 6.13.3.4', ids: /^(weld|weld\.ok|wmin)$/ },
       { key: 'own', title: 'Owner requirements', ref: '', ids: /^own$/ }],
     pan: [{ key: 'geo', title: 'Panel geometry', ref: '', ids: /^d$/ },
-      { key: 'dem', title: 'Demand: Strength I shear in the panel', ref: A + '6.10.9.3.1', ids: /^(Vu|src|cd\.src)$/ },
+      { key: 'dem', title: 'Demand: Strength I shear in the panel', ref: A + '6.10.9.3.1', ids: /^(pl|Vu|src|cd\.src)$/ },   // pl: sb-panel-eta PR
       { key: 'res', title: 'Nominal shear resistance', ref: A + '6.10.9.2, 6.10.9.3', ids: /^v\./ },
       { key: 'chk', title: 'Check', ref: A + '6.10.9.1', ids: /^ok$/ }],
     loc: [{ key: 'sec', title: 'Section: flange areas', ref: '', ids: /^flgA$/ },
@@ -269,6 +305,7 @@
     if (R.bsGov) gl.push([R.bsGov.it.r, `${window.SBDSub.html(R.bsGov.it.loc)}: ${esc(R.bsGov.c.id)} ${tt(R.bsGov.c.title)}`, go('bs', R.bsGov.i, R.bsGov.it.step), 'Bearing stiffeners']);
     const top = gl.reduce((a, b) => (!a || b[0] > a[0] ? b : a), null);
     h += `<section class="sec"><div class="secHead">Shear &amp; stiffeners: governing</div><div class="secBody"><p class="note">${R.what}</p>
+      ${R.AR && R.AR.skV && R.AR.skV.on && R.AR.skV.spans.some(q => q.rV > 1) ? `<p class="note" id="sh-skewvx">The LL+IM shear at each station uses the shear skew correction tapered to 1.0 at mid-span (4.6.2.2.3c; Loads input tab, Distribution): g<sub>V</sub>(x), worked on the <a href="#" data-gotab="an">Analysis tab</a> (steps an.gVx). The reactions and the bearing stiffeners keep the support value.</p>` : ''}
       ${top ? `<p>Governing ratio <b class="${cls(top[0])}">${fmt(top[0], 3)}</b>: ${top[1]} ${top[2]}</p>` : ''}
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Group</th><th class="lft">Governing item</th><th>Ratio</th><th></th></tr></thead><tbody>
       ${gl.map(q => `<tr><td class="lft">${q[3]}</td><td class="lft">${q[1]}</td><td class="${cls(q[0])}">${rt3(q[0])}</td><td>${q[2]}</td></tr>`).join('')}</tbody></table></div>
@@ -288,7 +325,7 @@
       </tbody></table></div></div></section>`;
     // transverse stiffeners
     if (R.TS && !R.TS.errors.length) { const byRow = R.TS.rows.map(() => ({ r: -1, id: '' })); R.tsC.forEach(c => c.items.forEach(it => { const k = R.TS.rows.findIndex(r => it.loc.startsWith(`${r.name} (Type ${r.type})`)); if (k >= 0 && isFinite(it.r) && it.r > byRow[k].r) byRow[k] = { r: it.r, id: c.id, st: it.st }; }));
-      h += `<section class="sec"><div class="secHead">Transverse stiffeners and connection plates (6.10.11.1)</div><div class="secBody"><p class="note">${R.gm.dem ? 'Every intermediate stiffener (Type A) and cross-frame connection plate (Type B) of the layout, with its two panels.' : 'GirderDetail\'s built-in rows.'} Checks: ${R.tsC.map(c => `${esc(c.id)} ${tt(c.title)}${c.naWhy ? ' (n/a)' : ''}`).join('; ')}.</p>
+      h += `<section class="sec"><div class="secHead">Transverse stiffeners and connection plates (6.10.11.1)</div><div class="secBody"><p class="note">${R.gm.dem ? 'Every intermediate stiffener (Type A) and cross-frame connection plate (Type B) of the layout, with its two panels. CP2 (fatigue at the weld toes) is not checked from these rows: the fatigue of the stiffener and connection-plate weld toes is checked on the <a href="#" data-gotab="fat">Fatigue &amp; studs tab</a> (detail Cp-stiff).' : 'GirderDetail\'s built-in rows.'} Checks: ${R.tsC.map(c => `${esc(c.id)} ${tt(c.title)}${c.naWhy ? ' (n/a)' : ''}`).join('; ')}.</p>
         <div class="tscroll fx-list"><table class="tbl"><thead><tr><th class="lft">Location</th><th>d<sub>o1</sub> / d<sub>o2</sub> (in)</th><th>I<sub>t</sub> / I<sub>req</sub> (in⁴)</th><th>Governing</th><th>Ratio</th></tr></thead><tbody>
         ${R.TS.rows.map((r, i) => `<tr data-sh="ts:${i}" class="${S.sel && S.sel.k === 'ts' && S.sel.i === i ? 'sel' : ''}${R.tsGov && R.tsGov.i === i ? ' fx-gov' : ''}"><td class="lft">${esc(r.name)} (Type ${esc(r.type)})${r.end === 'yes' ? ', end panel 1' : ''}</td><td>${fmt(r.do1, 2)} / ${fmt(r.do2, 2)}</td><td>${fmt(r.It, 2)} / ${fmt(r.Ireq, 2)}</td><td>${esc(byRow[i].id)}</td><td class="${byRow[i].st === 'fail' ? 'fx-ng' : cls(byRow[i].r)}">${fmt(byRow[i].r, 3)}</td></tr>`).join('')}
         </tbody></table></div></div></section>`; }
@@ -305,9 +342,16 @@
     else if (sel.k === 'ts' && R.TS && R.TS.rows[sel.i]) { const r = R.TS.rows[sel.i]; title = `${r.name} (Type ${r.type})`; list = stepsOf(R, 'ts', r); }
     else if (sel.k === 'bs' && R.BS.rows[sel.i]) { const r = R.BS.rows[sel.i]; title = `${r.name} (Type ${r.type})`; list = stepsOf(R, 'bs', r); }
     if (list.length) { const SS = window.SharedSteps, an = R.AR ? ' <a href="#" class="sg-see" data-gotab="an">worked on the Analysis tab</a>' : '';
+      /* SBNG (2026-11-24): the steps that a failing check links to, red with "NG" (ui/sub.js mark; display only): a station's check rows (GS11,
+         GS16, GS18: c.step), the stiffener checks (tsC, bsC items: it.step); a panel has no check item: its ratio step (pn.ok) where the
+         panel's ratio is above 1, as the Web panels table shows it red */
+      const SB_ = window.SBDSub, ST = SB_.stepSt(sel.k === 'loc' ? SB_.rows(R.stations[sel.i].checks) : sel.k === 'ts' ? SB_.items(R.tsC) : sel.k === 'bs' ? SB_.items(R.bsC)
+        : sel.k === 'pan' ? [{ step: (list.find(q => /^pn\.ok$/.test(String(q.id))) || {}).id, st: (q => typeof q.r === 'number' && (!isFinite(q.r) || q.r > 1 + 1e-9) ? 'fail' : '')(R.panels.rows[sel.i]) }] : []);
       // "see" links (CLAUDE.md §6): the shears and reactions of the demand topics are worked on the Analysis tab when the analysis is the source
+      // sb-panel-eta PR: a panel's and a station's V_u take the owner's η and m (γ in their steps): where they are worked
+      const own = ' <a href="#" class="sg-see" data-gotab="loads" title="Loads &amp; LLDF tab, Owner load rules: steps own.eta, own.m">η and m: Loads &amp; LLDF tab (Owner load rules)</a>';
       h += `<section class="sec"><div class="secHead">Worked steps, ${esc(title)}</div><div class="secBody"><p class="note">Click a row above, or a location on the graphic, to show its work. AASHTO LRFD 10th Ed. (2024); E = 29,000 ksi. Topics in the order of the check: geometry, demands, intermediate values by sub-article, resistance, ratio.</p>
-        ${SS.groupsHTML(groups(sel.k, list), { open: S.open, item: s => stepLi(s, list), see: t => (t.key === 'dem' && (sel.k === 'ts' || sel.k === 'bs' || sel.k === 'loc') ? an : '') })}</div></section>`; }
+        ${SS.groupsHTML(groups(sel.k, list), { open: S.open, item: s => stepLi(s, list, ST), see: t => (t.key === 'dem' && (sel.k === 'ts' || sel.k === 'bs') ? an : t.key === 'dem' && (sel.k === 'loc' || (sel.k === 'pan' && R.gm.dem)) ? an + own : '') })}</div></section>`; }
     return h;
   }
 
@@ -320,5 +364,5 @@
     return [CD.step('shear', R.custom, kind === 'pan' ? (o.p + o.q) / 2 : o.x != null ? o.x : 0, kind === 'bs' ? { sup: k } : kind === 'pan' ? { range: [o.p, o.q] } : null)].concat(list);
   }
 
-  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, TOPICS, groups, stepsOf };
+  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, stiffCount, TOPICS, groups, stepsOf };
 })();

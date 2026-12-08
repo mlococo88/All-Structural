@@ -128,7 +128,7 @@ for (const vw of [1400, 390]) {
     await p.selectOption('select[data-lt="1|3"]', String(k)); await p.waitForTimeout(300);
     Q = await p.evaluate(() => window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project);
     check(Q.types[k].lines.includes(3) && Q.types.filter(t => t.span === 1 && t.lines.includes(3)).length === 1, `G3 / span 1 moved to type ${k} (${JSON.stringify(Q.types.map(t => [t.span, t.lines]))})`);
-    await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(300);
+    await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="types"]'); await p.waitForTimeout(300);
     check(await p.evaluate(kk => { const b = document.querySelector(`input[data-ty="line"][data-k="${kk}"][data-g="3"]`); return !!(b && b.checked); }, k), 'the Girders & strands line box of G3 is ticked for that type');
   }
   check(pg.errs.length === 0, `${tag}: console errors ${pg.errs.slice(0, 3).join(' | ')}`);
@@ -149,7 +149,7 @@ for (const vw of [1400, 390]) {
   check(r.xsN === r.cells && r.plN === r.all, `${tag}: cross-section ${r.xsN}/${r.cells} sections, plan ${r.plN}/${r.all} girder lines`);
   check(r.hx > 40 && r.hx <= r.cap + 1 && r.hp > 40 && r.hp <= r.cap + 1, `${tag}: heights within the cap (${r.hx.toFixed(0)}, ${r.hp.toFixed(0)} ≤ ${r.cap.toFixed(0)})`);
   check(r.wx > 0.8 * r.wc, `${tag}: full width (${r.wx.toFixed(0)} of ${r.wc.toFixed(0)})`);
-  check(['in:xsec', 'in:gird', 'out:lds', 'in:layout', 'in:dd', 'out:3d'].every(k => r.links.includes(k)), `${tag}: links ${r.links.join(',')}`);
+  check(['in:xsec', 'in:gird@types', 'out:lds', 'in:layout', 'in:dd', 'out:3d'].every(k => r.links.includes(k)), `${tag}: links ${r.links.join(',')}`);
   check(!r.sideways, `${tag}: no sideways scroll`);
   if (args.shots) await (await p.$('#sum-gfx')).screenshot({ path: path.join(args.shots, `summary-gfx-${vw}.png`) });
   if (vw === 1400) {
@@ -159,9 +159,9 @@ for (const vw of [1400, 390]) {
     check(await p.evaluate(() => !document.querySelector('#inPanes [data-pane="layout"]').hidden && !!document.querySelector('#planFig svg')), 'the plan link opens the Bridge layout tab with its plan');
     await p.click('#tabBar [data-otab="rpt"]'); await p.waitForTimeout(2500);
     const q = await p.evaluate(() => { const t = (document.getElementById('rptHost') || {}).textContent || ''; const svg = [...document.querySelectorAll('#rptHost svg[aria-label^="Framing plan"]')].filter(e => e.getBoundingClientRect().width > 0);
-      return { fig: /Figure 2\.1: Framing plan/.test(t), n: svg.length, lines: svg[0] ? svg[0].querySelectorAll('line.xs-gl').length : 0, see: /cross-section of each worked girder's span[^.]*: see §4/.test(t) }; });
-    check(q.fig && q.n === 1 && q.lines === 10, `Report §2: Figure 2.1 framing plan (${q.n}, ${q.lines} lines)`);
-    check(q.see, 'Report §2: the cross-section "see §4" reference');
+      return { fig: /Figure 3\.1: Framing plan/.test(t), n: svg.length, lines: svg[0] ? svg[0].querySelectorAll('line.xs-gl').length : 0, see: /cross-section of each worked girder's span[^.]*: see §6/.test(t) }; });
+    check(q.fig && q.n === 1 && q.lines === 10, `Report §3: Figure 3.1 framing plan (${q.n}, ${q.lines} lines)`);
+    check(q.see, 'Report §3: the cross-section "see §6" reference');
   }
   check(pg.errs.length === 0, `${tag}: console errors ${pg.errs.slice(0, 3).join(' | ')}`);
   await pg.b.close();

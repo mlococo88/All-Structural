@@ -171,3 +171,37 @@ Tests: `node tests/engine/run.mjs lldf` (hash harness against lldf.html before t
 - `apps/steel-bridge` (type a): unchanged — 1,920-case step dump 293fb98c…; `node tests/engine/run.mjs lldf loads report` pass.
 - `lldf.html`: type (d) exterior fatigue g_M on the sheet, D11 print, Report tab and the DF hand-off; other types identical.
 - `Prestressed Bridge Design.html`, `index.html`: no shared/lldf.js; only a type (d) hand-off would carry the new value.
+
+## 2026-11-26 — PR: claude/sb-ridot-curb (PR #1730) (PEDM) — option p.pedLane: the pedestrian load counted as a loaded lane for the multiple presence factor (CALCULATION CHANGE for apps/steel-bridge only, engineer's answer 2026-11-26 Q3; lldf.html unchanged)
+- **Why:** the engineer's answer to #1730 Q3: in the RIDOT two-case check (apps/steel-bridge engine/loads.js `cases`, case 2: lanes curb to curb with the pedestrian load) the pedestrian load counts as one loaded lane for m (RIDOT BDM 3.4.1.1.2; AASHTO LRFD 10th Ed. Art. 3.6.1.1.2, which allows it, and C3.6.1.1.2).
+- **Where / before / after** (search `PEDM`):
+  - New `const pedM=p=>(p&&p.pedLane)?1:0;` after `function multiplePresence(nLanes)`.
+  - `leverConfig`: `const m=multiplePresence(N);` → `const m=multiplePresence(N+pedM(p));`, and the result adds `mLanes: N+1` when the option is on.
+  - `rigidMethod`: `m=multiplePresence(n)` → `m=multiplePresence(n+pedM(p))`; each trial adds `mLanes: n+1` when on.
+  - `memberDF(p,geo,Kg,skew,j)` renamed `memberDF0`; the new `memberDF` returns `memberDF0` unchanged without the option; with it, the factors of `memberDF0(p)` with the fatigue fields (`fatM`, `fatV`, `fatOneM`, `fatOneV`, `fatNote`) of `memberDF0({...p, pedLane:false})` (one fatigue truck, no pedestrian load), plus `pedLane: true` and `u` (that member without the option).
+  - `STEPS.lever` / `STEPS.rigid`: the label says "and the pedestrian load as one more loaded lane (m for N + 1 lanes)" and cites Art. 3.6.1.1.2, C3.6.1.1.2 when `mLanes` is set. `STEPS.member` / `finalSteps`: the fatigue steps take the values without the option (`fl1`, `fr1`).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 3.6.1.1.2 (the pedestrian load may be taken as one loaded lane), Table 3.6.1.1.2-1, C3.6.1.1.2; RIDOT BDM (April 2026) 3.4.1.1.2. m is applied explicitly only in the lever rule and the rigid cross-section (the approximate equations contain it), so only those change.
+- **Check case:** apps/steel-bridge, `tests/engine/sb-ridot-curb.test.mjs` (40 ft deck, 10 girders at 3.889 ft, RIDOT, case 2 with 2 lanes): exterior G1 rigid cross-section, 2 lanes: R = 2/10 + 17.5(8.5 − 3.5)/1,247.7 = 0.27013; m = 1.00 → 0.85 (2 lanes + the pedestrian lane): g = 0.27013 → 0.22961; 1 lane: m 1.20 → 1.00. G1 g_M (case 2) = max(lever 1 lane, e·g_int = 0.66011 × 0.39028 = 0.25763, rigid) = 0.27013 → **0.25763** (the e-factor now governs). Fatigue g_fat (one lane, ÷1.2): 0.21922 before and after.
+- **Who loads it, tests run (CLAUDE.md §3):** `lldf.html` (never sets `pedLane`: `node tests/engine/run.mjs lldf`, the hash harness against lldf.html before the move, passes: bit-identical); `apps/steel-bridge/index.html` (sets it only through engine/lldf.js `pedJ`, which only engine/loads.js `cases` sets, owner RIDOT with a mountable sidewalk: the steel engine tests and smokes, see the PR).
+- **Other copies:** none.
+
+## 2026-12-01 — PR: claude/lldf-kg (LLKG) — Table 4.6.2.2.1-3 columns (e) and (k) behind an optional `p.kgSimpleType`   [calculation option; no change for apps/steel-bridge]
+- **Where:** `const KG_SIMPLE={m:1.02,c1:1.03,v:0.97};` gains `KG_SIMPLE_BY={a:KG_SIMPLE,e:{m:1.05,c1:1.07,v:0.93},k:{m:1.09,c1:1.15,v:0.85}}` and `function kgSimpleOf(p)`; `skewFactors` (`KS=kgSimpleOf(p)`: `KG_SIMPLE.c1/.v` → `KS.c1/.v`; condition `BEAM_SLAB.has(p.type)&&Kg` → `…&&(Kg||(p.kgSimple&&p.kgSimpleType))`); `empiricalInterior(…,simple)` accepts a type letter (`true` = (a), as before); `memberDF` passes `p.kgSimple?(p.kgSimpleType||true):false`; `inputErrors` skips the K_g check when `p.kgSimple&&p.kgSimpleType`; steps `skew`/`emp`/`member` print the type's constants (`p.simpleType`); exports `KG_SIMPLE_BY`, `kgSimpleOf`.
+- **Governing provision:** AASHTO LRFD 10th Ed. Table 4.6.2.2.1-3 (Owner's concurrence, Art. 4.6.2.2.1).
+- **Check case:** type (k), θ 45°, S 9 ft, L 100 ft, simplified: k-term 1.09, c1 = 0.25(1.15)(0.09)^0.5 = 0.08625, r_V = 1 + 0.20(0.85)(1.0) = 1.17. Type (a) without `kgSimpleType`: 1.02 / 1.03 / 0.97 (unchanged). tests/engine/lldf.test.mjs LLKG.
+- **Tools that load this file:** lldf.html (uses the option), apps/steel-bridge (does not set it; results unchanged, its tests run in the gated run).
+
+## 2026-12-01 — PR: claude/lldf-owner (LLOW) — lldf.html sets the `p.pedLane` option (PEDM, #1730)   [header comment only]
+- **Where:** the file header's PEDM line gains "(LLOW 2026-12-01: lldf.html now sets it too, for owner RIDOT, case 2, on the girders that take the pedestrian load)". The code is #1730's, unchanged (it was ported verbatim while #1730 was open; #1730 has since merged and the port is now identical to main).
+- **Check case:** fixlog/lldf.md LLOW (B1 case 2: 0.6667 → 0.5667). **Tools that load this file:** lldf.html, apps/steel-bridge/index.html (unchanged).
+
+## 2026-12-04 — PR: lldf-interactive-xsec (LLDF-SAVG) — option `p.spacingBasis = "avg"`: every S-based approximate equation at the average spacing S_avg   [CALCULATION CHANGE for lldf.html only; apps/steel-bridge unchanged]
+- **Why:** the engineer's decision 2026-12-03 (fixlog/lldf.md LLDF-SAVG): with non-uniform spacing, use the average spacing in the LLDF equations; flag only large variations (in lldf.html).
+- **Where / before / after** (search `LLDF-SAVG`):
+  - New `function avgSpacing(p){ const n=p.spacings.length; return n?p.spacings.reduce((a,b)=>a+b,0)/n:0; }` before `memberSpacing`, exported.
+  - `memberSpacing(p,j)`: new first line `if(p.spacingBasis==="avg") return avgSpacing(p);`. Before and without the flag: `j===0` → `p.spacings[0]`, `j===N_b−1` → the last bay, else `(p.spacings[j-1]+p.spacings[j])/2`.
+  - `STEPS.member` (girders), the (b, c) and (d) blocks: the S step's label reads "… spacing (average of all bays, S_avg)" when the flag is set; otherwise as before.
+  - Unchanged: `geometry` (`Savg` was already the average, for the range check), the lever rule, the rigid method, d_e, the type (d) exterior W_e (`Sadj`, the actual adjacent cell) and the (b, c) exterior `bay`.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) C4.6.2.2.1 (a representative spacing where it is not uniform).
+- **Check case:** tests/engine/lldf-savg.test.mjs: type (k), bays 8 / 10 / 12 / 8 ft, L 120 ft, t_s 8 in, K_g 1,255,067 in⁴: interior g_M 0.6832 / 0.7891 / 0.7367 → 0.7101 (S_avg = 9.5 ft), g_V → 0.9180; exteriors unchanged. Uniform spacing: identical with and without the flag for every type.
+- **Who loads it, tests run (CLAUDE.md §3):** `lldf.html` (sets the flag: the changes above); `apps/steel-bridge/index.html` via engine/lldf.js (does not set it: results unchanged; the test asserts the adapter has no `spacingBasis`). The full engine run was run.

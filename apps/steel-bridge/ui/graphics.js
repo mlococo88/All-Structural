@@ -60,7 +60,7 @@
 
   /* a new drawing at text height h (drawing units): the linetypes scaled to the text, as the Drawings tab does */
   function newDrawing(h, prefix) {
-    const D = X_().drawing({ prefix: prefix == null ? 'S-' : prefix }); D.h = h; D.k = h / TXT;
+    const D = X_().drawing({ prefix: prefix == null ? 'S-' : prefix, dimArrows: true }); D.h = h; D.k = h / TXT;   // LDRA (2026-12-02): filled arrowheads on the dimensions
     // no text smaller than MINTXT of the drawing's text height (engineer's rule: readable at the page width without zooming); every text of every graphic is made by D.text
     const text0 = D.text; D.text = (l, x, y, hh, s2, j, rot) => text0(l, x, y, Math.max(hh, MINTXT * h), s2, j, rot);
     // dimensions: their text is TXT.dim * h (no larger than the labels) and their ticks, extension lines and offsets scale with it (the dimension style scales with D.k)
@@ -295,7 +295,7 @@
     const a = (x, y) => { if (fin(x) && fin(y)) { ex = [Math.min(ex[0], x), Math.min(ex[1], y), Math.max(ex[2], x), Math.max(ex[3], y)]; } };
     const txt = e => { const w = textW(e.s, e.hh), r = (e.rot || 0) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), sh = e.j === 2 ? -w : e.j === 1 ? -w / 2 : 0, ax = e.pts[0][0], ay = e.pts[0][1];
       [[sh, -0.2 * e.hh], [sh + w, -0.2 * e.hh], [sh + w, 0.85 * e.hh], [sh, 0.85 * e.hh]].forEach(([u, v]) => a(ax + u * c - v * sn, ay + u * sn + v * c)); };
-    D.E.slice(i0, i1).forEach(e => { if (e.t === 'TEXT') txt(e); else if (e.t === 'DIM') Xd.dimGeo(e).g.forEach(q => (q.t === 'TEXT' ? txt(q) : q.pts.forEach(p => a(p[0], p[1])))); else if (e.t === 'CIRCLE' || e.t === 'ARC') { a(e.pts[0][0] - e.r, e.pts[0][1] - e.r); a(e.pts[0][0] + e.r, e.pts[0][1] + e.r); } else e.pts.forEach(p => a(p[0], p[1])); });
+    D.E.slice(i0, i1).forEach(e => { if (e.t === 'TEXT') txt(e); else if (e.t === 'DIM') { const Q = Xd.dimGeo(e); Q.g.forEach(q => (q.t === 'TEXT' ? txt(q) : q.pts.forEach(p => a(p[0], p[1])))); (Q.x || []).forEach(p => a(p[0], p[1])); } else if (e.t === 'CIRCLE' || e.t === 'ARC') { a(e.pts[0][0] - e.r, e.pts[0][1] - e.r); a(e.pts[0][0] + e.r, e.pts[0][1] + e.r); } else e.pts.forEach(p => a(p[0], p[1])); });
     if (!fin(ex[0])) return svg; const m = 0.015 * Math.max(ex[2] - ex[0], ex[3] - ex[1]), vb = [ex[0] - m - x0, y1 - (ex[3] + m), ex[2] - ex[0] + 2 * m, ex[3] - ex[1] + 2 * m];
     return svg.replace(/viewBox="[^"]*"/, 'viewBox="' + vb.map(v => +v.toFixed(3)).join(' ') + '"');
   }

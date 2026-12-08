@@ -10,8 +10,8 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const W = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck'].map(n => path.join(APP, `engine/${n}.js`)));
-const W0 = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck'].map(n => path.join(APP, `engine/${n}.js`)));   // before PS-19 (with PS-35 in both)
+const W = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck'].map(n => path.join(APP, `engine/${n}.js`)));
+const W0 = loadShared('steps.js', ...PBDF, ...['sections', 'model', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck'].map(n => path.join(APP, `engine/${n}.js`)));   // before PS-19 (with PS-35 in both)
 const M = W.PSBModel, D = W.PSBDesign, RG = W.PSBRigid;
 const J = v => JSON.parse(JSON.stringify(v));
 const C = v => typeof v === 'number' ? (Object.is(v, -0) ? '-0' : String(v)) : v === null || typeof v !== 'object' ? (typeof v === 'function' ? '' : JSON.stringify(v))
@@ -21,8 +21,9 @@ test('equal bays: no rigidX, inputs and results byte-identical to before PS-19 (
   for (const [name, P0] of Object.entries(TAB_CASES(() => M.defaultProject()))) {
     const P = M.importJSON(M.exportJSON(P0)).project, P2 = W0.PSBModel.importJSON(M.exportJSON(P0)).project; W.PSBBridge.fill(P); W0.PSBBridge.fill(P2);
     W.PSBBridge.cells(P).forEach(c => { const a = D.cellInputs(P, c.k, c.g), b = W0.PSBDesign.cellInputs(P2, c.k, c.g);
-      assert.equal(a.rigidX, undefined); assert.equal(JSON.stringify(a), JSON.stringify(b), `${name} G${c.g}`);
-      if (c.g === 1) assert.equal(C(W.PSBHoldDown.compute(J(a))), C(W0.PSBHoldDown.compute(J(b))), `${name} G1 result`); });
+      assert.equal(a.rigidX, undefined); const a1 = Object.assign({}, a); delete a1.nl1;   // NL1 (2026-12-01): inputs.nl1 on a roadway of one lane (the tab box-beam design, 16 ft: types f / g are not changed by it)
+      assert.equal(JSON.stringify(a1), JSON.stringify(b), `${name} G${c.g}`);
+      if (c.g === 1) assert.equal(C(W.PSBHoldDown.compute(J(a1))), C(W0.PSBHoldDown.compute(J(b))), `${name} G1 result`); });   // NL1-FG (2026-12-03): a1 (no one-lane roadway): the tab box beam's one-lane factors are tested in psbridge-nl1
   }
   for (const [nb, S, de, NL] of [[5, 9, 2, 2], [6, 8.5, 1.25, 3], [4, 10, 3.5, 4], [7, 7, -0.5, 2]]) {
     const P = M.newProject(); delete P.xs.dl;   // PS-20: no cross-section barriers → d_e as entered

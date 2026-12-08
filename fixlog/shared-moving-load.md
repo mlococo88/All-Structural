@@ -372,3 +372,47 @@ results unchanged).
 - **Consumers (CLAUDE.md §3; every tool that loads shared/moving-load.js):** Moving Load Generator (shows `warnNL` with `mlNL`, MLNL-3: see `fixlog/Moving Load Generator.md`, same PR; `tests/smoke/phone-layout.mjs --tool mlg`, `tests/smoke/project-library.mjs --tool mlg`) and apps/steel-bridge (not edited: on hold; it reads `warn` only; `tests/smoke/steel-bridge-report.mjs` run).
 ### Other copies
 - None.
+
+## 2026-11-26 — PR: claude/moving-load-speed (PR #1738: https://github.com/mlococo88/All-Structural/pull/1738) (MLSP) — vJump's node test worked once per axle position (speed only; no computed result changed)
+- **Request (engineer, 2026-11-26, approved "Yes, merge once proven" for bit-identical speed changes only).**
+- **Where:** `analyze()`, new `atNodes(xp, lo, N0, N1, a)` (anchor `// MLSP (2026-11-26, speed only;`), right after `vJump`; used in `sweep(cfg)` and `refineAt(cfg, p, dir, list)`.
+- **Before:** in the inner loop over the active effects and the axles, every shear effect called `vJump(cutEl, cutL, f, xp, P)`, which returns null unless `!(Math.abs(xp - x[c]) > 1e-6)` for its cut node `c = cutL ? cutEl : cutEl + 1`:
+  `if(cutEl>=0){const vj=vJump(cutEl,cutL,f,XP[a],cfg.loads[a]);if(vj){…;continue;}}`
+- **After:** per axle position, `atNodes` writes the run of nodes `N0[a] … N1[a]` for which that condition holds (contiguous around xp: |xp − x[c]| is monotonic in c on each side of xp; found from the mesh interval `lo` of xp outward; NaN xp: every node, as vJump); vJump is called only for an effect whose cut node is in that run:
+  `if(cutEl>=0){const c=cutL?cutEl:cutEl+1,vj=c>=N0[a]&&c<=N1[a]?vJump(cutEl,cutL,f,XP[a],cfg.loads[a]):null;if(vj){…;continue;}}` (the same in refineAt with `ef.cutL`, `pos[a]`, `Pa[a]`).
+  vJump returns the same value as before where it is called, and null exactly where it is not, so every sum takes the same terms in the same order.
+- **Problem:** speed only (vJump about 9 % of a steel Auto design run's self time in the profile).
+- **Governing provision:** none (no formula, factor or result changed). §4 pure refactor.
+- **Check case / How verified:** `node tests/engine/run.mjs moving-load` (the 35 recorded parity cases hash identically, rail, HS20, Std. lane and HL-93 cases among them); the steel hash script (62 cases of steel analyses, evaluations, Auto design runs and 15 moving-load runs with their influence lines): every hash byte-identical on origin/main and this branch. CPU of analyze on the built-in steel project's two models (HL-93, fatigue), best of 3: 7379 ms → 6969 ms (−5.6 %).
+- **Consumers (CLAUDE.md §3; every tool that loads shared/moving-load.js):** Moving Load Generator (`tests/smoke/phone-layout.mjs --tool mlg`, `decimal-entry.mjs --tool mlg`, `project-library.mjs --tool mlg`: pass) and apps/steel-bridge (engine suite). No display change.
+### Other copies
+- None.
+
+## 2026-11-27 — PR: claude/sb-ss-statics (PR #1741: https://github.com/mlococo88/All-Structural/pull/1741) (SSIL) — simple spans: influence lines by statics (opt-in m.ilStatics), envelopes reused for another stiffness (opt.reuse)   [§4: results move ≤ 7.5e-9 relative]
+- **Request (engineer, 2026-11-26, "Yes, build it for review"; §4, not merged without the engineer's approval).**
+- **Where:** `analyze(m, opt)`, anchor `// SSIL (2026-11-26, opt-in m.ilStatics with m.simple;` (influence lines) and `// SSIL: opt.reuse,` (after `const res=effs.map(…)`); `sweep()` (`cfgs.push(cfg);if(RU)return;`), `refineAt()` (`if(RU)return;`), the Std. lane block (`if(m.stdLane&&!RU)`).
+- **Before (every model):** each influence ordinate by the stiffness solve: a unit load at node j (`b[fmap[2*j]] = -1`, `luSolve`), the effect from its element's end forces (`-k*(6*l*v1+4*l*l*t1-6*l*v2+2*l*l*t2)` for M, `k*(12*d[2*e]+6*l*d[2*e+1]-12*d[2*e+2]+6*l*d[2*e+3])` for V, `ΣK·d` for R; the hinged element at an interior support of simple spans released).
+- **After (only `m.simple && m.ilStatics`; every other model as before, bit for bit):** load 1 at node j in span k, a = x[support k], b = x[support k+1], L = b − a:
+  - R at a: (b − x_j)/L; R at b: (x_j − a)/L (an interior support: the sum of the two spans' parts); a load on a support: 1 there, 0 elsewhere;
+  - M at section x_s in span k: (b − x_s)(x_j − a)/L for x_j ≤ x_s, (x_s − a)(b − x_j)/L for x_j ≥ x_s; a section on a support: 0;
+  - V in element e of span k: −(x_j − a)/L for j ≤ e, (b − x_j)/L for j > e (the unit jump at the cut added in `ends` and the sweep, as before);
+  - a load in another span: 0.
+  `opt.reuse` (a result of the same model except `m.segs[].I`, so the same mesh, both with statics lines): its envelopes (`res`) are copied and the vehicle sweep, its refinement and the Std. lane case are skipped (they depend on the lines, the mesh and the loads only); the stiffness, LU factors (deflection) and everything else are the model's own.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 4.4 (acceptable methods of structural analysis: classical statics of a determinate simple span); loads unchanged, Arts. 3.6.1.2 (design truck, tandem, lane), 3.6.1.3 (application), 3.6.2.1 (IM).
+- **Check case (hand):** simple span L = 120 ft, HL-93 per lane: M at x = 60 ft: ordinates ξ/2 (ξ ≤ 60): truck 32 kip at 60 ft (30.0), 32 kip at 74 ft (23.0), 8 kip at 46 ft (23.0): 32(30) + 32(23) + 8(23) = 1,880 k-ft × 1.33 = 2,500.4; lane 0.64 × 120²/8 = 1,152 → 3,652.4 k-ft. Before 3,652.3999986625, after 3,652.4000000000. V at x = 0⁺: 32(1.000) + 32(106/120) + 8(92/120) = 32 + 28.2667 + 6.1333 = 66.400 × 1.33 = 88.312; lane 0.64 × 120/2 = 38.4 → 126.712 kip. Before 126.7119999331, after 126.7120000000.
+- **How verified:** see the steel-bridge SSIL entry (hash list and per-quantity differences); `node tests/engine/run.mjs simple-span` (2 new tests: the statics lines equal the stiffness lines to 1e-8 on 1 and 3 simple spans, this hand check to 1e-12, the flag ignored on continuous spans; opt.reuse gives a fresh run's envelopes, bit for bit, for another stiffness, and is not taken for other spans, without the flag or on continuous spans); `node tests/engine/run.mjs moving-load` (the 35 recorded parity cases: no case sets the flag, identical).
+- **Consumers (CLAUDE.md §3):** Moving Load Generator does not set `m.ilStatics`: its results are unchanged (its simple spans keep the stiffness-solve lines); apps/steel-bridge sets it (steel-bridge SSIL).
+### Other copies
+- None.
+
+## 2026-12-03 — branch sb-rating-defl (SBDL2) — deflection(): opt-in `byCase`, the two 3.6.1.3.2 cases kept apart   [no result change: opt-in, off by default]
+- **Request (engineer, 2026-12-03):** Steel Bridge shows the LL deflection of both loading cases (truck with IM alone; 25 % truck with IM + lane), the governing one marked. `deflection()` returned only the governing value per section.
+- **Where:** `deflection(R, opt)`, header comment (the `byCase` paragraph after `neglect`); anchor `const res=secs.map(` and the end of the per-section update `if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}`.
+- **Before:** `const res=secs.map(()=>({dn:0,dnG:null,up:0,upG:null}));` … `if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}});`
+- **After:** `const byC=!!opt.byCase&&mode==='lrfd';` `const res=secs.map(()=>byC?{dn:0,dnG:null,up:0,upG:null,byC:{T:{dn:0,dnG:null,tr:0,ln:0},L:{dn:0,dnG:null,tr:0,ln:0}}}:{dn:0,dnG:null,up:0,upG:null});` … `if(vu>r.up+1e-12){r.up=vu;r.upG={lab:cc.lab,p,dir};}` + `if(byC){const q=r.byC[cc.lane?'L':'T'];if(vd<q.dn-1e-12){q.dn=vd;q.dnG={lab:cc.lab,p,dir};q.tr=DF*vD;q.ln=DF*uDn;}}});` (T: the truck case, `cc.lane` false; L: 25 % truck + lane; tr / ln the truck and lane parts of that case's dn, dn = tr + ln). The governing dn, dnG, up, upG are computed exactly as before; byCase only records more.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.6.1.3.2 (deflection loading, the larger of the two cases), 2.5.2.6.2. No formula, factor or result changed (§4 pure addition).
+- **Check case:** built-in Steel Bridge project, span 2 (140 ft), per lane at x = 180 ft: T 1.3950 in; L 0.3487 + 0.7833 = 1.1320 in; governing dn = −1.3950 (as before). Simple 250 ft span (D = 96 in): T 6.5292, L 1.6323 + 6.8737 = 8.5060 in: L governs.
+- **How verified:** `tests/engine/moving-load.test.mjs` new test "deflection opt.byCase": on four span sets (with and without neglect) every field of the result without `byC` equals the result without byCase (JSON-identical), min(T.dn, L.dn) = dn, dn = tr + ln, T has no lane part, mode 'veh' adds nothing; the 35 recorded parity hashes unchanged (full moving-load file passes).
+- **Consumers (CLAUDE.md §3; every tool that loads shared/moving-load.js):** apps/steel-bridge (sets byCase: fixlog/steel-bridge.md SBDL2; engine suite) and Moving Load Generator.html (does not set it: output unchanged; smokes below).
+### Other copies
+- None.

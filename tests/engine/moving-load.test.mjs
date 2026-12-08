@@ -581,6 +581,21 @@ test('deflection opt.neglect (added 2026-10-29, Steel Bridge SB2-A4): default un
   console.log(`       20 + 20 + 20 ft, HL-93 truck per lane with IM: largest downward Δ ${mx(a).toFixed(5)} in (all axles) → ${mx(b).toFixed(5)} in (axles that add); ${more} of ${a.res.length} sections larger`);
 });
 
+test('deflection opt.byCase (added 2026-12-03, Steel Bridge SBDL2; opt-in): the two 3.6.1.3.2 cases apart; every other output unchanged', () => {
+  const S = sharedEngine(), run = (spans, o) => { const m = modelFrom(S.P, S.props, 'HL93-Truck', { spans }), R = S.analyze(m, {}); return S.deflection(R, { mode: 'lrfd', DF: 1, useIM: true, ...o }); };
+  const strip = D => JSON.stringify(plain({ ...D, res: D.res.map(({ byC, ...r }) => r) }));
+  for (const [sp, neglect] of [[[100, 120], true], [[20, 20, 20], true], [[60], false], [[110, 140, 110], true]]) {
+    const a = run(sp, { neglect }), b = run(sp, { neglect, byCase: true });
+    assert.ok(a.res.every(r => !('byC' in r)), 'off: no new field');
+    assert.equal(strip(b), JSON.stringify(plain(a)), `${sp}: dn, dnG, up, upG and the sections exactly as without byCase`);
+    b.res.forEach((r, i) => { const T = r.byC.T, L = r.byC.L;
+      assert.ok(Object.is(r.dn, Math.min(T.dn, L.dn)) || Math.abs(r.dn - Math.min(T.dn, L.dn)) < 1e-12, `${sp} section ${i}: governing = the larger downward case`);
+      assert.ok(Math.abs(T.dn - (T.tr + T.ln)) < 1e-12 && T.ln === 0, 'truck alone: no lane part'); assert.ok(Math.abs(L.dn - (L.tr + L.ln)) < 1e-12, 'case (b) = 0.25 truck + lane');
+      if (r.dnG) assert.equal(r.dnG.lab, (r.dn === L.dn && L.dn < T.dn ? L : r.dn === T.dn ? T : L).dnG.lab); });
+  }
+  const v = run([100, 120], { mode: 'veh', byCase: true }); assert.ok(v.res.every(r => !('byC' in r)), "mode 'veh': not applied");
+});
+
 test('H1 (2026-11-07): each axle placed exactly on each moment section; results only rise; review check cases', () => {
   const S = sharedEngine();
   const run = (spans, axleOnM, key = 'HL93-Truck', mo = {}) => S.analyze(modelFrom(S.P, S.props, key, { spans, m: { dfM: spans.map(() => 1), dfV: spans.map(() => 1), ...mo } }),

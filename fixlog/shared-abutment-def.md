@@ -62,3 +62,13 @@ and §4.15 (abutmentDef). Tests: `node tests/engine/run.mjs abutment-def` (Node)
   does not state the location: not mapped, information row / note. The LS state sent is the sender's effective rule (owner MassDOT / CTDOT:
   removed), not only its stored option.
 - **Other copies:** none.
+
+## 2026-12-03 — commit to main: abutment-ce-fr follow-up (ABCF2) — information row "Height of BR and CE"   [text only: no mapping, result, key or format change]
+- **Where:** `fromAbutment` information rows, anchor `// SLFH / the calculator: TU, FR, SH, WS, WL`.
+- **Before:** `info.push(['Height of BR (and CE)', 'at the bridge seat: its own BR without the 6 ft above-deck couple; an imported SubLoads BR keeps its couple P, with V_x at the seat', 'at the top of the bearings, with the couple of the 6 ft above-deck height (3.6.4, 3.6.3) at the bearings; the calculator has no CE', 'different definitions; not aligned by this pull']);`
+- **After:** `info.push(['Height of BR and CE', 'at the bridge seat: its own BR with the couple P_BR = BR·h/L of the 6 ft above-deck height (Tab 1 §1.6a); an imported SubLoads BR keeps its couple P, with V_x at the seat; CE as entered or imported, its couple P included, at the bridge seat (Tab 1 §1.6b)', 'at the top of the bearings, with the couple of the 6 ft above-deck height (3.6.4, 3.6.3) at the bearings', 'different definitions; not aligned by this pull']);`
+- **Problem:** the abutment calculator takes CE since ABCF (2026-12-03) and its own BR couple since AB-1 (2026-11-12); the row SubLoads shows in its "Pull abutment" dialog still said otherwise, and `tests/smoke/abutment-subloads-exchange.mjs` part B2 (updated by ABCF to the calculator's new label) failed on main (smoke shard 5).
+- **Governing provision:** AASHTO LRFD 10th Ed. 3.6.3, 3.6.4 (quoted only; nothing computed here).
+- **Check case:** SubLoads pull of a calculator abutment: the information row reads "Height of BR and CE"; every other row unchanged.
+- **How verified:** `node tests/engine/run.mjs abutment-def` (12 passed; the test only checks that a "Height of BR" row exists). Tools that load this file: `Bridge Substructure Loading.html`, `abutment_calculator.html` (their smoke tests run in CI).
+- **Other copies:** the calculator's own row in `abutment_calculator.html` (`r.push(["Height of BR and CE", …`), already updated by ABCF.

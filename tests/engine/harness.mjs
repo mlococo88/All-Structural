@@ -13,6 +13,10 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SHARED = path.join(ROOT, 'shared');
+// The old single-file Steel Bridge Design (GirderDetail + Preliminary sizing pl-src + ST-Girder st-src), archived 2026-11-19 (SBDA): the
+// parity tests read GirderDetail's, PlateLine's and ST-Girder's own code from this copy. The root "Steel Bridge Design.html" is now a redirect.
+export const SBD_ARCHIVE_FILE = 'archive/Steel Bridge Design (archived 2026-11-19).html';
+export const SBD_ARCHIVE = path.join(ROOT, SBD_ARCHIVE_FILE);
 
 export function loadShared(...files) {
   const ctx = { console };
@@ -53,4 +57,10 @@ export function plain(v) {
 }
 
 export const tests = [];
-export function test(name, fn) { tests.push({ name, fn }); }
+// test(name, fn[, { quick }]): `quick` says what quick mode (QUICK=1, see run.mjs) does with a heavy test. Full mode (the default)
+// always runs fn, every assertion.
+//   quick: 'skip'       quick mode skips the test; run.mjs prints "skip ... :: <name>  skipped (quick)"
+//   quick: <function>   quick mode runs this smaller version instead of fn (its assertions are a subset of fn's, on fewer cases)
+// A test file can also read QUICK itself, to build a smaller case list at load time (say so in the test's name).
+export const QUICK = process.env.QUICK === '1';
+export function test(name, fn, opts) { tests.push({ name, fn, quick: opts && opts.quick }); }

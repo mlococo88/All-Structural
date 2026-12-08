@@ -10,6 +10,9 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 const E = f => path.join(ROOT, 'apps/steel-bridge', f);
 const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', E('engine/model.js'), E('engine/sections.js'), E('engine/flexure.js'), E('engine/owners.js'), 'lldf.js', E('engine/lldf.js'), E('engine/loads.js'),
@@ -17,10 +20,10 @@ const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', E(
 const FA = U.SBDFatigue, near = (a, b, t, w) => assert.ok(Math.abs(a - b) <= t, `${w}: ${a} vs ${b}`);
 
 test('MBE 4th Ed. 7.2.3 (FA8): default project with the evaluation on — four bottom-flange transitions over the piers are not fatigue-prone', () => {
-  const P = U.SBDModel.defaultProject(); P.fatigue.ev = { ...FA.EV_DEF, on: 'yes' };
+  const P = asSaved(U.SBDModel.defaultProject()); P.fatigue.ev = { ...FA.EV_DEF, on: 'yes' };
   const R = U.SBDFatigueUI.build({ P, g: 0, src: 'analysis' }); assert.ok(!R.err, R.err);
   const r = R.FR.rows.find(q => q.name === 'Bottom flange shop transition at 88.00 ft, G1'), e = r.ev;
-  near(e.Rp, 1.007983, 1e-6, 'R_p'); near(e.ft0, 1.34895, 5e-6, 'f_LL,t'); near(e.dft, 1.08777, 5e-6, '(Δf)_tension'); near(2.2 * e.dft, 2.39310, 5e-5, '2.2(Δf)_tension'); near(e.fdc, 7.24431, 5e-6, 'f_DL,c');
+  near(e.Rp, 1.007983, 1e-6, 'R_p'); near(e.ft0, 1.34895, 5e-6, 'f_LL,t'); near(e.dft, 1.08777, 5e-6, '(Δf)_tension'); near(2.2 * e.dft, 2.39310, 5e-5, '2.2(Δf)_tension'); near(e.fdc, 7.24341,   /* A2 (2026-11-19): haunch and SIP forms with the pier segments' 18 in top flanges (DC1 +0.0017 klf over 88–128 and 232–272 ft): 7.24431 → 7.24341 */ 5e-6, 'f_DL,c');
   assert.equal(e.prone, false);
   const ck = id => R.FC.find(c => c.id === id);
   assert.ok(ck('FA8').items.find(it => it.step === `fa${r.i}.prone`).loc.includes('not fatigue-prone'));
@@ -42,6 +45,6 @@ test('MBE 4th Ed. 7.2.3 (FA8): entered stresses — a finite-life detail drops o
   FA.steps(q.R, q.r);
 });
 test('MBE 4th Ed. 7.2.3: the evaluation off — no FA8, results as before', () => {
-  const P = U.SBDModel.defaultProject(), R = U.SBDFatigueUI.build({ P, g: 0, src: 'analysis' });
+  const P = asSaved(U.SBDModel.defaultProject()), R = U.SBDFatigueUI.build({ P, g: 0, src: 'analysis' });
   assert.ok(!R.FC.some(c => ['FA5', 'FA6', 'FA8'].includes(c.id)));
 });

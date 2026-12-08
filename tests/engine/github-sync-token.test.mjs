@@ -91,3 +91,23 @@ test('token: with sync off nothing is written and no notice is shown', () => {
   assert.equal(s.getItem(EXP), null);
   assert.equal(G.tokenBanner(s), null);   // no document in Node: draws nothing
 });
+
+test('token: an old settings object (before TOKX, no date) reads and syncs unchanged; no tokenExpiry key is written', async () => {
+  const OLD = { owner: 'mlococo88', repo: 'structural-projects', branch: 'main', token: TOKEN, device: 'Laptop' };   // as saved before 2026-11-15
+  const gh = makeGitHubMock({ token: TOKEN }), s = mem({ 'bridgeSuite.v1.githubSync': JSON.stringify(OLD) });
+  assert.equal(G.configured(G.settings(s)), true);
+  const store = SP.mapStore(s, KEY), e = G.engine({ tool: 'spread-footing', label: 'Spread Footing', store, storage: s, fetch: gh.fetch });
+  e.init(); store.save('Pier 1', { a: 1 }); e.scan(); await e.flush(true, true);
+  assert.equal(gh.files.has('projects/spread-footing/Pier 1.json'), true);                  // uploads as before
+  assert.equal(s.getItem(EXP), null);                                                         // no date, no header: nothing written
+  assert.deepEqual(JSON.parse(s.getItem('bridgeSuite.v1.githubSync')), OLD);                 // the settings object is not rewritten
+  assert.equal(G.tokenNotice({ configured: true, now: NOW, ...G.tokenExpiry(s) }).level, 'unknown');   // no banner without a date
+});
+
+test('token: tokenNotice — the 14-day boundary and expiry in whole Eastern days, late in the evening', () => {
+  const late = Date.parse('2026-11-16T04:30:00Z');   // 23:30 on 2026-11-15 in New York (already 11-16 in UTC)
+  const n = d => G.tokenNotice({ configured: true, date: d, refusedAt: 0, snooze: '', now: late });
+  assert.deepEqual(plain(n('2026-11-29')), { level: 'soon', days: 14, date: '2026-11-29' });
+  assert.equal(n('2026-11-30').level, 'ok');
+  assert.equal(n('2026-11-15').level, 'soon'); assert.equal(n('2026-11-14').level, 'expired');
+});

@@ -6,7 +6,7 @@
 <!-- CBUST (2026-11-09): ask browsers to revalidate this page. Best effort only: Chrome, Edge and Firefox ignore http-equiv Cache-Control;
      the server's header (GitHub Pages: max-age=600) governs. The ?v= stamp below makes the scripts follow whichever index.html is loaded. -->
 <meta http-equiv="Cache-Control" content="no-cache">
-<title>Steel Bridge Design (new, in development)</title>
+<title>Steel Bridge Design</title>
 <!-- Steel Bridge Design, rebuild (docs/REBUILD_PLAN.md §5). Plain HTML/JS/CSS, classic scripts, opens from file://.
      Engine: engine/*.js (no DOM). Shared: ../../shared/*.js. Saved data: localStorage keys sbd2.* only (engine/model.js). -->
 <!-- KaTeX for the worked-step equations (shared/steps.js toHTML; approved 2026-10-29). Same pinned version and URL as GirderDetail
@@ -25,6 +25,8 @@
     '../../shared/steps.js',
     '../../shared/list-input.js',
     'engine/model.js',
+    '../../shared/aisc-w.js',   // ROLL (2026-11-23): the AISC W shapes (data), for the rolled-beam girder segments
+    'engine/rolled.js',   // ROLL: a rolled segment = its shape name + the equivalent three plates in the plate fields (no DOM)
     'engine/demandfile.js',
     'engine/library.js',
     // STDS-B (2026-11-06): the standard save (shared/projects-ui.js projectBar: header chip, Save, Saved projects…, the "Save and open" card,
@@ -45,6 +47,7 @@
     'engine/owners.js',
     '../../shared/lldf.js',
     'engine/lldf.js',
+    '../../shared/barrier.js',   // BARG (2026-11-24): a barrier's area, weight, width at the deck and centroid from its geometry (no DOM)
     'engine/loads.js',
     'ui/loads.js',
     'engine/shear.js',
@@ -53,6 +56,8 @@
     '../../shared/vehicles.js',
     '../../shared/moving-load.js',
     'engine/analysis.js',
+    '../../shared/owner-geometry.js',   // OGW (2026-11-30): the owner geometry rules (RIDOT, CTDOT, MassDOT; warnings only, shared with the PS app; no DOM)
+    'engine/ownergeo.js',   // OGW: this project's geometry for them (no DOM)
     'ui/analysis.js',
     'ui/deflection.js',
     'engine/fatigue.js',
@@ -72,18 +77,31 @@
     'ui/rating.js',
     'engine/welds.js',
     'ui/welds.js',
+    '../../shared/deck.js',   // DK (2026-11-23): the deck slab strip design, the method of the Prestressed Bridge Design app's deck module (no DOM)
+    'engine/deck.js',   // DK: the deck design from this project's cross-section, slab and materials (optional, off until switched on)
+    'ui/deck.js',   // DK: the Deck output tab and the Deck design card of the Cross-section input tab
+    'ui/factored.js',   // SBFD (2026-11-19): the factored diagrams of the Analysis tab and the Report (the check modules' demands; display only)
     'engine/inputcheck.js',   // SBINV (2026-11-10): every blocking input error in one list (collect); no results are shown while one exists
     '../../shared/report.js',
     'report/data.js',
     'report/builders.js',
     'report/summary.js',   // Summary tab (2026-11-09): every girder's governing values from the modules (no DOM)
     'ui/report.js',
+    '../../shared/report-review.js',   // 2026-11-23: the Report review tools, one shared copy (also used by the PS app); before ui/rpreview.js
+    '../../shared/report-pdf.js',   // PDFX (2026-11-30): "Save PDF" on the Report tab, in Print report's place (jsPDF, svg2pdf, MathJax and the fonts loaded on first use); PDFBM's shared/pdf-bookmarks.js removed
+    'ui/rpreview.js',   // Report review tools (2026-11-19): contents sidebar, markup mode, reviewed copy (2026-11-23: this app's name and keys for the shared tools)
+    'ui/nomen.js',   // NOM (2026-11-23): the Nomenclature tab (the symbols of the worked steps; display only)
     'ui/summary.js',
     'ui/dash.js',
     'ui/bridgexfer.js',
+    '../../shared/handoff-stale.js',   // SHO (2026-11-23): the hand-off stale check, the part shared with the PS Bridge app (no DOM)
+    'engine/hostale.js',   // SHO: this app's channels and its record of what the project last sent / loaded (no DOM; display only)
+    '../../shared/bearing-loads.js',   // BRG-HO (2026-11-24): the bearingLoads hand-off's shared part (service totals; also the bearing module and the PS Bridge app)
     'ui/handoffs.js',
     'ui/inputcheck.js',   // SBINV: the field marks, the tab counts and the banner (display only)
-    'ui/lists.js'
+    'ui/lists.js',
+    'engine/lga.js',   // LGA (2026-11-19): MIDAS Line Girder Analysis (.lga) import and export (no DOM)
+    'ui/lga.js'
   ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
 })();
 </script>
@@ -108,7 +126,9 @@
     'ui/tabgraphics-b.js',
     'ui/view3d.js',
     'ui/detail3d.js',
-    'ui/splitter.js'   // SBW (2026-11-09): the splitter between the input and output panels (display only)
+    'ui/splitter.js',   // SBW (2026-11-09): the splitter between the input and output panels (display only)
+    'ui/tips.js',   // TIP (2026-11-24): help tooltips on the key inputs (display only; nothing saved)
+    'ui/settings.js'   // SET (2026-11-26): the Settings window (gear button): the moved inputs' rows, copied from their tabs (display and layout only)
   ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
 })();
 </script>
@@ -137,6 +157,9 @@
   #hdr .allToolsLink{font-size:8.5pt;color:#C7D4E4;text-decoration:none;font-family:var(--font-ui);}
   #hdr .allToolsLink:hover{color:#fff;text-decoration:underline;}
   #main{flex:1 1 auto;display:flex;min-height:0;}
+  /* FOOT (2026-11-23; the PS Bridge app's footer): the app's name, design code and units, and the design-aid statement; not in the printed report */
+  #appFoot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding:3px 14px;border-top:1px solid var(--color-border);background:var(--slate-100);color:#475569;font-family:var(--font-ui);font-size:7.5pt;letter-spacing:.04em;text-transform:uppercase;}
+  @media print{ body:has(#tabBar [data-otab="rpt"][aria-selected="true"]) #appFoot{display:none!important;} }
   #inputPanel{flex:0 0 calc(100% * var(--sbIn,.33));max-width:calc(100% * var(--sbIn,.33));border-right:1px solid var(--color-border);overflow-y:auto;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--color-bg);padding:10px 12px 60px;font-family:var(--font-ui);font-size:9.5pt;}
   #outputPanel{flex:1 1 67%;min-width:0;overflow-y:auto;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px 80px;background:var(--paper);}
   @media screen and (max-width:899.98px){
@@ -184,6 +207,8 @@
        width (it was ~500 px beside a 230 px list); it may be wider than 8.5 in on a wide panel. shared/report.js unchanged; print unchanged.
      - Ctrl+P on the Report tab prints the report only, as "Print report" does: the app header and the Demands bar are not printed. */
   #out .rp-host{container-type:inline-size;}
+  /* RPX (2026-11-23): a tab graphic as a report figure (ui/report.js figures): the card's figure, legend and captions, static */
+  .rp-fig .rp-vk{background:#fff;padding:0;border:0;font-size:9.5pt;} .rp-fig .rp-vk .vk-fig svg{max-width:100%;height:auto;} .rp-fig .rp-vk .vk-figs{flex-wrap:nowrap;} .rp-fig .rp-vk .vk-figs>div{flex:0 1 auto;max-width:100%;} .rp-fig .rp-vk .vk-cap{display:block;}
   /* QA2 (2026-11-09): the 3D view's drop-downs (View, Diagram) as wide as their choice ("Whole bridge", "Moment: Strength I"), not cut at 110 px */
   #out .v3d-bar select{width:auto;max-width:100%;}
   @media screen{
@@ -205,14 +230,30 @@
   table.tbl th{background:#f1efe9;font-weight:bold;}
   table.tbl td.lft,table.tbl th.lft{text-align:left;}
   table.tbl td input{width:62px;font-size:9pt;padding:1px 3px;text-align:right;}
+  table.tbl td input.rl-ro{background:#eef0ec;color:#4b5561;}   /* ROLL: plate sizes set by a rolled shape (read-only) */
   table.tbl tr.sel{background:#eef4fb;}
   .tscroll{overflow-x:auto;}
+  /* SEGV (2026-12-02): plate segments as vertical blocks (Girders & plates tab), no horizontal scroll */
+  .segv{display:flex;flex-direction:column;gap:6px;margin:6px 0;}
+  .segb{border:1px solid var(--line);border-radius:4px;padding:4px 6px;}
+  .segb.sel{background:#eef4fb;border-color:#9db8d9;}
+  .segh,.segrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:2px 0;}
+  .segh b{margin-right:4px;} .segh .segx{margin-left:auto;} .segr{font-size:9pt;color:#4b5561;}
+  .segn{width:92px;font-size:9.5pt;color:#4b5561;}
+  .segf{display:inline-flex;align-items:center;gap:3px;font-size:9.5pt;}
+  .segf input{width:68px;font-size:9.5pt;padding:1px 3px;text-align:right;} .segf input.rl-ro{background:#eef0ec;color:#4b5561;} .segf .u{color:#6b7480;font-size:9pt;width:14px;} .segf>span:first-child{width:20px;text-align:right;}
   .fp-sc{overflow-x:auto;max-width:100%;} .fp-ex{display:block;font-family:var(--font-ui);font-size:9pt;margin:2px 0 4px;} @media print{.fp-sc svg{min-width:0!important;}}   /* SKP: the framing plan (ui/framing.js plan) */
   /* this app */
   .note{font-size:9pt;color:#475569;margin:4px 0;}
+  fieldset.stfOff{border:0;margin:0;padding:0;min-width:0} fieldset.stfOff:disabled{opacity:.5}   /* UNSTF (2026-11-24): the stiffener inputs not used by an unstiffened web (ui/shear.js) */
   /* HOC (2026-11-10): the Project tab's Hand-offs card (ui/handoffs.js) */
   #sbdHo .hoGrp{margin:10px 0 2px;font-family:var(--font-ui);font-size:8.5pt;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#334155;}
   #sbdHo .hoRow{border-top:1px solid var(--color-border);padding:6px 0 2px;}
+  /* SHO (2026-11-23): the hand-off stale banners (ui/handoffs.js staleRefresh): above the output tab's content and in the Hand-offs card; not printed */
+  #sbdHoBar,#hoStale .hoStaleN{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 10px;border:1px solid var(--color-border);border-left:4px solid var(--warn);background:#FFFBEB;padding:6px 9px;margin:6px 0;font-family:var(--font-ui);font-size:9pt;}
+  #sbdHoBar[hidden]{display:none;} #sbdHoBar>div:first-child,#hoStale .hoStaleN>div:first-child{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;} #sbdHoBar .nBtns,#hoStale .nBtns{display:flex;gap:6px;margin-left:auto;}
+  .hoStList{margin:3px 0 0;padding-left:18px;} .hoStList li{margin:2px 0;} .hoStList button{margin-left:6px;}
+  @media print{#sbdHoBar,#hoStale .hoStaleN{display:none!important;}}
   #sbdHo .hoWho{font-size:10pt;}
   #sbdHo .hoTool{color:#475569;font-size:9pt;}
   #sbdHo .fRow label{min-width:0;}
@@ -228,6 +269,7 @@
   .steps .ref{font-family:var(--font-ui);font-size:8pt;color:#64748b;margin-left:6px;}
   .steps .nt{font-family:var(--font-ui);font-size:8.5pt;color:var(--warn);}
   .steps .no{color:#94A3B8;}
+  .steps li.no.ng{color:var(--fail);background:#FEF2F2;border-left:3px solid var(--fail);padding-left:6px;} .steps li.no.ng .lbl{color:var(--fail);font-weight:600;} .steps li.no.wn{color:inherit;background:#FFFBEB;border-left:3px solid var(--warn);padding-left:6px;} .steps li.no.wn .lbl{color:var(--warn);font-weight:600;} .steps .ngTag{display:inline-block;font:700 8pt/1.3 var(--font-ui);padding:0 5px;border-radius:3px;background:var(--fail);color:#fff;} .steps .ngTag.wn{background:var(--warn);}   /* SBDFH (2026-11-24): a step whose check fails (red) or is a warning (amber), Cross-frames / Diaphragms tab (ui/framing.js stepLi) */
   .st-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:92%;margin:0 2px;}
   .st-frac>.st-num{border-bottom:1px solid currentColor;padding:0 2px;}
   .st-frac>.st-den{padding:0 2px;}
@@ -248,7 +290,7 @@
   body dialog.spLib,#hdrBtns button.spChip[data-sp]{font-family:var(--font-ui);}
   #toast{position:fixed;right:14px;top:84px;max-width:min(520px,calc(100vw - 28px));max-height:60vh;overflow:auto;z-index:50;background:#fff;border:1px solid var(--slate-400);border-left:4px solid var(--navy-800);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:8px 12px;font-family:var(--font-ui);font-size:9.5pt;}
   #toast[hidden]{display:none;} #toast.err{border-left-color:var(--fail);} #toast ul{margin:4px 0 6px;padding-left:18px;} #toast .tBtns{display:flex;gap:6px;justify-content:flex-end;margin-top:4px;} #toast .tFld{font-weight:600;} #toast .tArr{color:#475569;}
-  @media print{ #hdrBtns,#toast,#libDlg,.inTabs,#tabBar,#autoBar,#inputPanel{display:none!important;} html,body{overflow:visible;height:auto;} #app{height:auto;box-shadow:none;} #outputPanel{overflow:visible;}
+  @media print{ #hdrBtns,#toast,#libDlg,.inTabs,#tabBar,#autoBar,#gBar,#inputPanel{display:none!important;} html,body{overflow:visible;height:auto;} #app{height:auto;box-shadow:none;} #outputPanel{overflow:visible;}
     .steps li{break-inside:avoid;} .katex,.katex *{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .katex .frac-line,.katex .overline-line,.katex .underline-line{border-bottom-color:#000!important;min-height:1px;} .katex-display{overflow:visible;} }
   /* DASH (2026-11-09): the left check summary column (ui/dash.js), as the other apps' (RW/SF/LP #984/#988/#991, GirderDetail #1196): at the far
      left from 1200 px, 240 px (280 px from 1500 px), 42 px when shrunk; the input panel keeps a third of the rest. Not shown below 1200 px, not printed. */
@@ -283,6 +325,9 @@
   #sbDashCol .sdList{grid-column:2;margin:0 0 4px;padding:0 4px 0 0;list-style:none;font-size:8.5pt} #sbDashCol .sdList a{text-decoration:none} #sbDashCol .sdList a:hover{text-decoration:underline}
   #sbDashCol .sdList a.sd-fail{color:#991B1B;font-weight:700} #sbDashCol .sdList a.sd-review{color:#92400E} #sbDashCol .sdList a.sd-pass{color:#065F46} #sbDashCol .sdList a.sd-na,#sbDashCol .sdList a.sd-notrun{color:#64748b} #sbDashCol .sdOldV{font-style:italic}
   #sbDashCol .sdNote{font-size:8pt;color:#64748b;margin:6px 0}
+  #sbDashCol .sdAuto{display:flex;align-items:center;gap:4px;margin-top:5px;color:#475569;cursor:pointer} #sbDashCol .sdAuto input{margin:0}   /* SBAR: the auto-refresh box */
+  #sbDashCol .sdGaRow{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:0 4px 3px 0;font-size:7.5pt;color:#475569} #sbDashCol .sdGa{display:inline-flex;align-items:center;gap:3px;cursor:pointer} #sbDashCol .sdGa input{margin:0;width:11px;height:11px}
+  #sbDashCol .sdChip.sdOffC{border-left-color:#64748B;background:#F1F5F9} #sbDashCol .sdOffC .sdVal{font-weight:700;color:#334155} #sbDashCol .sdUpd{font-size:7.5pt;padding:0 6px} #sbDashCol .sdVerd b.sd-off{color:#fff;background:#64748B}   /* GAU: the per-group Auto-update box, a group not updated */
   @media print{#sbDashCol{display:none!important}}
   /* SBW (2026-11-09): the full screen width (no 1500 px cap) and the splitter between the input and output panels (ui/splitter.js).
      --sbIn: the input panel's share of the width beside the check summary column (default .33; set on #main only after a drag, from the
@@ -306,7 +351,7 @@
   <header id="hdr">
     <div class="titleRow">
       <div>
-        <h1>Steel Bridge Design <span style="font-weight:400;font-size:11pt">(new, in development)</span></h1>
+        <h1>Steel Bridge Design</h1>
         <div class="byline">AASHTO LRFD 10th Ed. (2024) <span id="saveState" aria-live="polite"></span></div>
         <a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a>
       </div>
@@ -321,6 +366,8 @@
         <button type="button" id="bExport" title="Save the open project as a .json file">Export JSON</button>
         <button type="button" id="bImport" title="A project of this app, or of the old Steel Bridge Design (GirderDetail, Preliminary sizing, ST-Girder)">Import JSON</button>
         <button type="button" id="bOld" title="Import the project the old Steel Bridge Design autosaved in this browser (read only: the old app's saved data is not changed)">From old app</button>
+        <button type="button" id="bLgaIn" title="Build the bridge from a MIDAS Civil NX Line Girder Analysis project file (.lga), with a report of every field">Import MIDAS (.lga)</button>
+        <button type="button" id="bLgaOut" title="Write the open project as a MIDAS Civil NX Line Girder Analysis project file (.lga)">Export to MIDAS (.lga)</button>
       </div>
     </div>
   </header>
@@ -332,11 +379,14 @@
     </aside>
     <div id="sbSplit" role="separator" aria-orientation="vertical" aria-controls="inputPanel outputPanel" aria-label="Width of the input and output panels (arrow keys move it, Home / End to the limits, double-click or Enter resets)" tabindex="0" title="Drag to change the width of the input and output panels; double-click to reset"></div><!-- SBW (2026-11-09): splitter, ui/splitter.js -->
     <main id="outputPanel">
-      <div id="tabBar" role="tablist"><button type="button" role="tab" aria-selected="false" data-otab="sum">Summary</button><button type="button" role="tab" aria-selected="true" data-otab="sec">Section properties</button><button type="button" role="tab" aria-selected="false" data-otab="flex">Flexure</button><button type="button" role="tab" aria-selected="false" data-otab="loads">Loads &amp; LLDF</button><button type="button" role="tab" aria-selected="false" data-otab="shear">Shear &amp; stiffeners</button><button type="button" role="tab" aria-selected="false" data-otab="fat">Fatigue &amp; studs</button><button type="button" role="tab" aria-selected="false" data-otab="an">Analysis</button><button type="button" role="tab" aria-selected="false" data-otab="defl">Deflection</button><button type="button" role="tab" aria-selected="false" data-otab="cn">Constructibility</button><button type="button" role="tab" aria-selected="false" data-otab="cf">Cross-frames</button><button type="button" role="tab" aria-selected="false" data-otab="spl">Field splices</button><button type="button" role="tab" aria-selected="false" data-otab="rt">Rating</button><button type="button" role="tab" aria-selected="false" data-otab="wt">Welds</button><button type="button" role="tab" aria-selected="false" data-otab="rpt">Report</button><button type="button" role="tab" aria-selected="false" data-otab="dwg">Drawings</button><button type="button" role="tab" aria-selected="false" data-otab="ad">Auto design</button><button type="button" role="tab" aria-selected="false" data-otab="3d">3D view</button></div>
+      <div id="tabBar" role="tablist"><button type="button" role="tab" aria-selected="false" data-otab="sum">Summary</button><button type="button" role="tab" aria-selected="true" data-otab="sec">Section properties</button><button type="button" role="tab" aria-selected="false" data-otab="flex">Flexure</button><button type="button" role="tab" aria-selected="false" data-otab="loads">Loads &amp; LLDF</button><button type="button" role="tab" aria-selected="false" data-otab="shear">Shear &amp; stiffeners</button><button type="button" role="tab" aria-selected="false" data-otab="fat">Fatigue &amp; studs</button><button type="button" role="tab" aria-selected="false" data-otab="an">Analysis</button><button type="button" role="tab" aria-selected="false" data-otab="defl">Deflection</button><button type="button" role="tab" aria-selected="false" data-otab="cn">Constructibility</button><button type="button" role="tab" aria-selected="false" data-otab="cf">Cross-frames</button><button type="button" role="tab" aria-selected="false" data-otab="spl">Field splices</button><button type="button" role="tab" aria-selected="false" data-otab="rt">Rating</button><button type="button" role="tab" aria-selected="false" data-otab="wt">Welds</button><button type="button" role="tab" aria-selected="false" data-otab="dk">Deck</button><button type="button" role="tab" aria-selected="false" data-otab="rpt">Report</button><button type="button" role="tab" aria-selected="false" data-otab="dwg">Drawings</button><button type="button" role="tab" aria-selected="false" data-otab="ad">Auto design</button><button type="button" role="tab" aria-selected="false" data-otab="3d">3D view</button><button type="button" role="tab" aria-selected="false" data-otab="nm">Nomenclature</button></div>
       <div id="gBar" hidden></div><!-- SB-2 PR 2: the girder type and line of the output tab --><div id="autoBar" hidden><span id="autoMsg" role="status" aria-live="polite"></span><button type="button" id="bRerun" title="Calculate this tab again now">Re-run</button></div>
+      <div id="sbdHoBar" role="status" hidden></div><!-- SHO (2026-11-23): hand-offs out of date since this project sent / loaded them (ui/handoffs.js; click only) -->
+      <div id="wsNote" hidden></div>
       <div id="out"></div>
     </main>
   </div>
+  <footer id="appFoot"><span>Steel Bridge Design · AASHTO LRFD 10th Ed. (2024) · MBE 4th Ed. (2026) (rating) · units: kip, ft, in, ksi</span><span>Design aid — independent verification by a licensed engineer required</span></footer>
 </div>
 <script>
 (function () {
@@ -353,7 +403,7 @@
   /* saved-project link (engine/library.js): cur.id = the library item the open project was last saved to / opened from; cur.text = its
      normalised file text then (null: not saved anywhere in the browser). The open project is "unsaved" when its normalised text differs. */
   const ensureAll = Q => { UL.ensure(Q); window.SBDShearUI.ensure(Q); window.SBDFatigueUI.ensure(Q); window.SBDFramingUI.ensure(Q); window.SBDSplicesUI.ensure(Q); window.SBDRatingUI.ensure(Q); };
-  const norm = Q => { const c = JSON.parse(JSON.stringify(Q)); ensureAll(c); return M.exportJSON(c); };
+  const norm = Q => { const c = M.carryRec(Q, JSON.parse(JSON.stringify(Q))); ensureAll(c); return M.exportJSON(c); };   // SHO: with the hand-off record (a hidden property, engine/model.js), as the file text
   let pb = null;   // STDS-B: the standard save controls (shared/projects-ui.js projectBar), made below
   let cur = { id: null, text: null }, autoFailed = false, snap = '', undoS = [], redoS = [], stepNo = 0, toastStep = -1;
   const UNDO_MAX = 100;   // steps kept in this session (the brief asks for at least 50)
@@ -372,12 +422,30 @@
   const sel = (path, label, opts, cur) => `<div class="fRow"><label for="i_${path}">${label}</label><select id="i_${path}" data-path="${path}" data-kind="sel">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(cur !== undefined ? cur : get(path)) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
   const card = (title, body) => `<section class="sec"><div class="secHead">${title}</div><div class="secBody">${body}</div></section>`;
   const grades = Object.keys(M.GRADES).map(k => [k, `${k} (F_y ${M.GRADES[k].Fy} ksi)`]);
+  /* wsCard(): the uncoated weathering steel input (UWS, 2026-12-02; materials.wsUncoated, owner rule ws.sac): shown when the owner has the
+     rule (RIDOT). Automatic: on with a weathering grade; Yes / No: as chosen. Absent in a project saved before: No (results unchanged). */
+  /* hpsNote(): HPSW (2026-12-03, engineer decision): the owner's HPS steel rule (RIDOT BDM 6.2.1, engine/owners.js hps): a warning when a plate
+     is an HPS grade, else a note of the rule when the owner has it; nothing for the other owners */
+  function hpsNote() {
+    const r = OWN.rule((P.ownerRules || {}).owner, 'steel.hps'); if (!r) return '';
+    const h = OWN.hps(P);
+    return h ? `<div class="alert" id="mat-hps"><b>Warning</b> (not a failure): ${esc(h.msg)}</div>`
+      : `<p class="note" id="mat-hps">${esc(OWN.cite(r))}: HPS steel (HPS50W, HPS70W) only with the written approval of the State Bridge Engineer; a warning is shown when a plate is an HPS grade (the checks use the grade as entered).</p>`;
+  }
+  function wsCard() {
+    const r = OWN.rule((P.ownerRules || {}).owner, 'ws.sac'); if (!r) return '';
+    const W = M.wsOf(P), m = M.wsMode(P), v = r.value, fr = x => U.frac(x);
+    const st = W ? `<b>On</b>${m === 'auto' ? ' (automatic: a weathering grade is used)' : ''}: every strength, service, fatigue and constructibility check uses the plates less ${fr(v.top)} in (top flange, web), ${fr(v.bot)} in (bottom flange) and ${fr(v.st)} in (stiffeners); every deflection (camber, LL deflection) also uses them; self-weight, the stiffness for moments, shears and reactions, drawings and quantities use the plates as ordered; Auto design adds the sacrificial thickness above the owner minimums. Worked: <a href="#" data-gotab="sec">Section properties tab</a>.`
+      : `<b>Off</b>${m === 'auto' ? ' (automatic: no weathering grade is used)' : ''}: the plates as entered in every check.`;
+    return `${sel('materials.wsUncoated', `Uncoated weathering steel <span class="note">(${esc(OWN.cite(r))}: sacrificial thickness)</span>`, [['auto', 'Automatic (on with a weathering grade)'], ['yes', 'Yes: design with the reduced plates'], ['no', 'No (coated, or not weathering steel)']], m)}
+      <p class="note" id="ws-status">${st}${W && !W.weath ? ' <b>Note:</b> no girder plate is a weathering grade.' : ''}</p>`;
+  }
   const TABS = [['proj', 'Project'], ['layout', 'Bridge layout'], ['xsec', 'Cross-section'], ['gird', 'Girders & plates'], ['mat', 'Materials'], ['framing', 'Framing & bracing'], ['loads', 'Loads'], ['stf', 'Stiffeners'], ['fs', 'Fatigue & studs'], ['spl', 'Splices'], ['ad', 'Auto design']];   // ad: the Auto design settings and Run (ADIN, 2026-11-09; its results stay on the Auto design output tab)
   if (!TABS.some(t => t[0] === ui.itab)) ui.itab = 'proj';   // an unknown saved tab: the first one
   /* tabOf(path): the input tab that holds an input path (error dots, links). The tab drawn with that data-path when there is one, else these
      rules (paths not drawn now: another girder, a field shown only for another choice, one span of the list). */
   const TAB_RULES = [[/^splices/, 'spl'], [/^(fatigue|studs)/, 'fs'], [/^stiffeners/, 'stf'], [/^crossframes\.wind\b/, 'loads'], [/^(framing|crossframes)\b/, 'framing'],
-    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck)\b/, 'xsec'], [/^(project|ownerRules)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\b/, 'ad']];
+    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules|drawings)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\b/, 'ad']];
   const tabOf = p => { const el = p && document.querySelector(`#inPanes [data-path="${String(p).replace(/["\\]/g, '\\$&')}"]`), pn = el && el.closest('[data-pane]');
     if (pn) return pn.dataset.pane; const r = TAB_RULES.find(q => q[0].test(p || '')); return r ? r[1] : 'mat'; };
   /* SB-2 (2026-11-12, engineer: girder types): each girders[] entry is a girder TYPE (its plates, b_eff, position, label) assigned to one or
@@ -396,18 +464,104 @@
     if (dup.length) h += `<div class="alert err">Line${dup.length > 1 ? 's' : ''} ${dup.map(j => `${lnName(j)} (${LT[j].map(tyName).map(esc).join(', ')})`).join('; ')}: more than one type on one line. Assign the line to one type (Cross-section tab, Girder type of each line).</div>`;
     return h;
   }
-  /* typeNotes(gi): the type's lines whose position (exterior / interior) or tributary width differs from the type's own inputs (the type's
-     position and b_eff are used on every line; a note only, nothing changed) */
+  /* typeNotes(gi): the type's lines whose position (exterior / interior) differs from the type's own input (the type's position is used on
+     every line; a note only, nothing changed). BEFF (2026-11-25): the tributary-width note is replaced by the worked b_eff (beffCard). */
   function typeNotes(gi) {
     const g = P.girders[gi], L = M.typeLines(P, gi), out = [];
     const pos = L.filter(j => M.isExtLine(P, j) !== (g.position === 'exterior')); if (pos.length) out.push(`Line${pos.length > 1 ? 's' : ''} ${lnList(pos)} ${pos.length > 1 ? 'are' : 'is'} ${g.position === 'exterior' ? 'interior' : 'exterior'}; this type's position is ${esc(g.position)} (used on every line).`);
-    const bw = L.map(j => [j, M.tribBeff(P.xs, j)]).filter(([, b]) => isFinite(b) && isFinite(+g.beff) && Math.abs(b - +g.beff) > 0.5);
-    if (bw.length) out.push(`Tributary width (4.6.2.6.1) ${bw.map(([j, b]) => `${lnName(j)} ${U.fmt(b, 1)} in`).join(', ')}; this type's b<sub>eff</sub> ${U.fmt(+g.beff, 1)} in is used on every line.`);
     if (!L.length) out.push('No line is assigned to this type: it is not checked on the bridge (the output tabs show it on its design line).');
     return out.length ? `<p class="note" data-sbtypes="notes">${out.join('<br>')}</p>` : '';
   }
   /* typesCard(): the Girder types card (Girders & plates tab): one row per type, its lines; Add / Copy / Delete; the selected type's lines
      as check boxes (checking a line moves it to this type; a line leaves a type only by being assigned to another, so it always keeps one) */
+  /* ---------- ROLL (2026-11-23): rolled-beam (W-shape) segments. engine/rolled.js holds the rules; this card picks the shape ---------- */
+  const rlName = s => (window.SBDRolled ? window.SBDRolled.label(s) : '');
+  let rlAsk = null, rlFind = '', rlRun = null, rlNom = { min: '', max: '' };   // page state, not saved: the segment set to "Rolled shape" before a shape is picked; the search text; the W-shape search
+  const rlKey = () => `${ui.g}.${Math.min(ui.seg, P.girders[ui.g].segments.length - 1)}`;
+  function rlOptions(cur) {
+    const A = window.SharedAiscW, f = rlFind.toUpperCase().replace(/\s+/g, '');
+    return '<option value="">Choose a shape…</option>' + A.groups().map(G => { const L = G.names.filter(n => !f || n.indexOf(f) >= 0 || n === cur);
+      return L.length ? `<optgroup label="W${G.nom}: nominal depth ${G.nom} in">${L.map(n => { const q = A.get(n); return `<option value="${n}"${n === cur ? ' selected' : ''}>${n} · d ${q.d} in · b_f ${q.bf} in · ${q.W} lb/ft</option>`; }).join('')}</optgroup>` : ''; }).join('');
+  }
+  function rolledCard(g) {
+    const RL = window.SBDRolled, A = window.SharedAiscW; if (!RL || !A) return '';
+    const i = Math.min(ui.seg, g.segments.length - 1), s = g.segments[i], q = RL.state(s), on = q.status !== 'plate' || rlAsk === rlKey(), sh = q.status === 'rolled' ? q.sh : null, pr = sh ? RL.props(sh) : null;
+    const f3 = v => U.fmt(v, 3), warn = q.status === 'unknown' || q.status === 'edited' || q.status === 'old' ? RL.warnings({ girders: [{ label: g.label, id: g.id, segments: g.segments.map((z, k) => (k === i ? z : {})) }] }).map(w => w.msg) : [];
+    const hyb = RL.hybridErr(P);
+    return card(`Section type of segment ${i + 1}: plate girder or rolled shape`, `
+      <div class="fRow"><label for="rl_type">Section type</label><select id="rl_type"><option value="plate"${on ? '' : ' selected'}>Plate girder (enter the plates)</option><option value="rolled"${on ? ' selected' : ''}>Rolled shape (AISC W shape)</option></select></div>
+      ${on ? `<div class="fRow"><label for="rl_find">Search the shapes</label><input type="text" id="rl_find" value="${esc(rlFind)}" placeholder="e.g. W36 or X135" autocomplete="off" spellcheck="false"><span class="unit"></span></div>
+      <div class="fRow"><label for="rl_shape">W shape</label><select id="rl_shape">${rlOptions(sh ? sh.name : '')}</select></div>` : ''}
+      ${warn.map(m => `<div class="alert">${esc(m)}</div>`).join('')}${hyb.map(e => `<div class="alert err">${esc(e.msg)} <a href="#" data-itgo="mat">Materials tab</a></div>`).join('')}
+      ${sh ? `<div class="tscroll"><table class="tbl" id="rl_tbl"><thead><tr><th class="lft">${esc(sh.name)}</th><th>d<br>in</th><th>b<sub>f</sub><br>in</th><th>t<sub>f</sub><br>in</th><th>t<sub>w</sub><br>in</th><th>A<br>in²</th><th>I<sub>x</sub><br>in⁴</th><th>S<sub>x</sub><br>in³</th><th>Z<sub>x</sub><br>in³</th><th>Weight<br>lb/ft</th></tr></thead><tbody>
+        <tr><td class="lft">Tabulated (${esc(A.VERSION)})</td><td>${f3(sh.d)}</td><td>${f3(sh.bf)}</td><td>${f3(sh.tf)}</td><td>${f3(sh.tw)}</td><td>${U.fmt(sh.A, 2)}</td><td>${U.fmtInt(sh.Ix)}</td><td>${U.fmt(sh.Sx, 1)}</td><td>${U.fmt(sh.Zx, 1)}</td><td>${U.fmt(sh.W, 1)}</td></tr>
+        <tr><td class="lft">Three plates used in the checks (web D = d − 2t<sub>f</sub> = ${U.fmt(pr.pl.D, 4)} in${pr.cut ? `; flanges t<sub>f,eq</sub> = ${U.fmt(pr.t, 4)} in, reduced so that A, I, S, Z do not exceed the tabulated values` : ''})</td><td>${pr.cut ? U.fmt(pr.d3, 4) : f3(sh.d)}</td><td>${f3(sh.bf)}</td><td>${pr.cut ? U.fmt(pr.t, 4) : f3(sh.tf)}</td><td>${f3(sh.tw)}</td><td>${U.fmt(pr.A3, 2)}</td><td>${U.fmtInt(pr.I3)}</td><td>${U.fmt(pr.S3, 1)}</td><td>${U.fmt(pr.Z3, 1)}</td><td>${U.fmt(pr.W3, 1)}</td></tr>
+        <tr><td class="lft">Three plates / tabulated</td><td></td><td></td><td></td><td></td><td>${f3(pr.rA)}</td><td>${f3(pr.rI)}</td><td>${f3(pr.rS)}</td><td>${f3(pr.rZ)}</td><td></td></tr></tbody></table></div>
+        <p class="note">The checks take ${esc(sh.name)} as three plates (the fillets are left out${pr.cut ? '; the flanges a little thinner than tabulated so that the plates are not stiffer than the tabulated shape' : ''}); the girder weight is the tabulated ${U.fmt(sh.W, 1)} lb/ft. Worked in <b>Section properties</b>, topic "Rolled shape". One steel grade (Materials tab); no flange-to-web welds; cover plates are not modelled. Web thickness t<sub>w</sub> = ${f3(sh.tw)} in ${sh.tw >= 0.25 - 1e-9 ? '≥' : '<b>&lt;</b>'} 0.25 in, the minimum for the web of a rolled beam (AASHTO LRFD 10th Ed. Art. 6.7.3; Flexure tab, GS1).
+        Set the flange fatigue category for the rolled section (base metal, Category A, unless a detail governs) on the Fatigue &amp; studs tab.</p>
+        <button type="button" id="rl_all"${g.segments.length < 2 ? ' hidden' : ''}>Use ${esc(sh.name)} on every segment of this type</button>
+        <div class="fRow"><label for="rl_nmin">W-shape search: nominal depth from / to</label><input type="number" step="1" id="rl_nmin" value="${esc(rlNom.min)}" placeholder="any" style="width:70px"><input type="number" step="1" id="rl_nmax" value="${esc(rlNom.max)}" placeholder="any" style="width:70px"><span class="unit">in</span></div>
+        <button type="button" id="rl_auto" title="Tries the W shapes from the lightest up on the rolled segments of this type and stops at the first that passes every check of Auto design's full evaluation">Find the lightest W shape that passes</button>
+        <div id="rl_autoOut">${rlRun && rlRun.g === ui.g ? rlRun.html : ''}</div>` : on ? '<p class="note">Pick a shape: its flange and web sizes fill the plate fields above (read-only). Until a shape is picked the segment stays a plate girder.</p>' : ''}`);
+  }
+  function rlSearch() {
+    const RL = window.SBDRolled, AD = window.SBDAutoDesign, gi = ui.g, out = () => $('rl_autoOut'); if (!RL || !AD || (rlRun && rlRun.busy)) return;
+    const IE = window.SBDInputCheck ? window.SBDInputCheck.collect(P).errors : []; if (IE.length) { alert(`The W-shape search cannot run: ${IE.length} input${IE.length > 1 ? 's need' : ' needs'} fixing first.`); return; }
+    const cS = {}, cF = {}, nm = k => { const v = parseFloat(($(k) || {}).value); return v > 0 ? v : 0; }; rlNom = { min: ($('rl_nmin') || {}).value || '', max: ($('rl_nmax') || {}).value || '' };
+    const Q0 = JSON.parse(JSON.stringify(P)), it = RL.lightest(Q0, gi, Q => { const E = AD.evaluate(Q, { level: 'full', ctx: cF }); return { pass: E.pass, ratio: E.ratio, gov: E.gov }; },
+      { nomMin: nm('rl_nmin'), nomMax: nm('rl_nmax'), skipAbove: 1.25, screen: Q => AD.evaluate(Q, { level: 'screen', ctx: cS }).ratio });
+    rlRun = { g: gi, busy: true, html: '<p class="note">Searching…</p>' };
+    const step = () => { let r; try { r = it.next(); } catch (e) { rlRun = { g: gi, html: `<div class="alert err">The W-shape search failed: ${esc(e && e.message)}</div>` }; if (out()) out().innerHTML = rlRun.html; return; }
+      if (!r.done) { rlRun.html = `<p class="note">Searching: ${esc(r.value.name)} (${r.value.i + 1} of ${r.value.n}, lightest first)… <button type="button" id="rl_stop">Stop</button></p>`; if (out()) out().innerHTML = rlRun.html; if (rlRun.stop) { rlRun = { g: gi, html: '<p class="note">Search stopped.</p>' }; if (out()) out().innerHTML = rlRun.html; return; } setTimeout(step, 0); return; }
+      const F = r.value.found, near = r.value.tried.filter(q => !q.skipped && !q.pass).slice(-4).reverse();
+      rlRun = { g: gi, found: F ? F.name : null, html: F ? `<div class="alert"><b>Lightest W shape that passes: ${esc(F.name)}</b> (${U.fmt(F.W, 0)} lb/ft; governing ratio ${U.fmt(F.ratio, 3)}${F.gov ? `, ${esc(F.gov.id || '')} ${window.SBDSub.html(F.gov.title || '')}` : ''}). ${r.value.tried.length} lighter or equal shapes tried, lightest first: ${r.value.nFull} checked in full, ${r.value.nSkip} left out by the quick check (flexure and shear ratio above 1.25). Full check: every module, as Auto design evaluates the project, with the detail inputs as entered (stiffeners, cross-frames, studs, splices). <button type="button" id="rl_use" class="primary">Use ${esc(F.name)}</button>${near.length ? `<br>Lighter shapes checked in full that do not pass (the heaviest ${near.length}): ${near.map(q => `${esc(q.name)}: ${q.gov ? `${esc(q.gov.id || '')} ${window.SBDSub.html(q.gov.title || '')}` : ''}${isFinite(q.ratio) ? ', ratio ' + U.fmt(q.ratio, 3) : ''}`).join('; ')}.` : ''}</div>`
+        : `<div class="alert err">No W shape of the list passes every check (${r.value.tried.length} tried: ${r.value.nFull} in full, ${r.value.nSkip} left out by the quick check). The span or the loads need a plate girder, or other inputs (girder spacing, bracing, stiffeners) must change.</div>` };
+      if (out()) out().innerHTML = rlRun.html; };
+    setTimeout(step, 0);
+  }
+  /* BEFF (2026-11-25; engineer's choice "Calculated, optional override"): the selected type's b_eff. "Override b_eff" off (default): each
+     line of the type takes its own tributary width (SBDModel.beffOf, AASHTO LRFD 10th Ed. Art. 4.6.2.6.1); on: the entered value on every
+     line, as before. IOUT (2026-12-04, engineer: the worked steps belong on the output tabs): the worked b_eff of each line (steps beff.G<j>,
+     ids beff-G<j> for the links) is on the Section properties output tab (beffOutCard); the Girders & plates tab keeps the inputs and one
+     line of the values, linked to it (beffCard). Display only. */
+  function beffGo(v) {   // 'gi:j': the Section properties tab, type gi, scrolled to the worked b_eff of line j
+    const [gi, j] = String(v).split(':').map(Number); if (P.girders[gi] && gi !== ui.g) { ui.g = gi; ui.seg = 0; delAsk = null; drawInputs(); }
+    ui.otab = 'sec'; saveUi(); calc(); outTop0(); const t = document.getElementById('beff-G' + (j + 1)) || $('beffWork'); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; }
+  }
+  // BEFF-2 (engineer's decision 2026-11-30): the lines with no girder type that take type gi's plates (engine/drawings.js plateGirderOf, the
+  // rule of the analysis and the Deflection tab), each with its own b_eff
+  function beffNoType(gi) { const D = window.SBDDrawings, nbL = P.xs ? M.lineTypes(P).length : 0; return D && D.plateGirderOf && M.unassigned && nbL ? M.unassigned(P).filter(j => D.plateGirderOf(P, j, nbL) === gi) : []; }
+  function beffCard(gi) {
+    const g = P.girders[gi], ov = M.beffOvOf(P, g), L = M.typeLines(P, gi), Ls = L.length ? L : [M.designLine(P, g)], Bw = beffNoType(gi);
+    const val = j => `<a href="#" data-beffgo="${gi}:${j}" title="The worked b_eff of ${lnName(j)} (Section properties tab, 4.6.2.6.1)">${lnName(j)} ${U.fmt(M.beffOf(P, g, j), 2)} in</a>`;
+    return `<div class="fRow"><label for="i_beffOv">Override b<sub>eff</sub></label><input type="checkbox" id="i_beffOv" data-beffov="${gi}"${ov ? ' checked' : ''}><span class="unit">${ov ? 'the value below on every line of the type' : 'off: each line its own tributary width (4.6.2.6.1)'}</span></div>
+      <div class="fRow"><label for="i_girders.${gi}.beff">Effective flange width b<sub>eff</sub> (override)</label><input type="number" step="any" id="i_girders.${gi}.beff" data-path="girders.${gi}.beff" data-kind="num" value="${esc(g.beff)}"${ov ? '' : ' disabled title="Tick Override b_eff to use an entered value"'}><span class="unit">in</span></div>
+      <p class="note" id="beffLine">b<sub>eff</sub> on each line of ${esc(tyName(gi))} (${ov ? 'entered value' : 'calculated'}): ${Ls.map(val).join(', ')}${Bw.length ? `; line${Bw.length > 1 ? 's' : ''} with no girder type that take${Bw.length > 1 ? '' : 's'} its plates (Deflection tab), ${Bw.length > 1 ? 'each its' : 'its'} own: ${Bw.map(val).join(', ')}` : ''}. Worked: <a href="#" data-beffgo="${gi}:${Ls[0]}">Section properties tab</a>, card "Effective flange width".</p>`;
+  }
+  /* beffOutCard() (IOUT, 2026-12-04): on the Section properties tab, the worked b_eff of every line of the selected type and of the lines with
+     no type that take its plates (BEFF-2): the steps and ids the Girders & plates tab showed before */
+  function beffOutCard() {
+    const gi = Math.min(ui.g, P.girders.length - 1), g = P.girders[gi], ov = M.beffOvOf(P, g), L = M.typeLines(P, gi), Ls = L.length ? L : [M.designLine(P, g)], Bw = beffNoType(gi);
+    const li = j => { const st = M.beffStep(P, g, j); return `<li id="beff-G${j + 1}"><div class="lbl">${window.SBDSub ? window.SBDSub.html(st.label) : esc(st.label)}<span class="ref">${esc(st.ref)}</span></div><div>${ST.line(st, true)}</div>${st.note ? `<div class="nt">${esc(st.note)}</div>` : ''}</li>`; };
+    return card('Effective flange width b<sub>eff</sub>', `<div id="beffWork"><div class="note"><b>b<sub>eff</sub> on each line of ${esc(tyName(gi))}</b>${ov ? ' (entered value)' : ''}:</div><ul class="steps">${Ls.map(li).join('')}</ul>${Bw.length ? `<div class="note"><b>Line${Bw.length > 1 ? 's' : ''} with no girder type that take${Bw.length > 1 ? '' : 's'} the plates of ${esc(tyName(gi))}</b> (live-load stiffness, Deflection tab): ${Bw.length > 1 ? 'each its' : 'its'} own b<sub>eff</sub>${ov ? ' (here the entered value, Override b<sub>eff</sub>)' : ''} (engineer's decision BEFF-2, 2026-11-30):</div><ul class="steps">${Bw.map(li).join('')}</ul>` : ''}</div>
+      <p class="note">Override b<sub>eff</sub> and its entered value: <a href="#" data-goto="gird">Girders &amp; plates tab</a>. The properties above use the b<sub>eff</sub> of the line chosen above the tab.</p>`);
+  }
+  /* hybCard(R) (HYB, 2026-12-08, engineer's request): on the Section properties tab, only for a project with a hybrid section (report/builders.js
+     hybOf: a plate segment whose web F_y differs from a flange's): the grades, this card's R_h (linked to its worked steps below), the new
+     Art. 6.10.1.3 requirement (engine/sections.js webMin; shown here and in the Report's Hybrid girder section only, no other check reads it),
+     what F_yw the checks use, where R_h is and is not used, and the CTDOT owner warning. Display only: nothing else is computed. */
+  function hybCard(R) {
+    const RB = window.SBDReportBuild, h = RB && RB.hybOf ? RB.hybOf(P) : null; if (!h || !h.on || !R || !R.c) return '';
+    const c = R.c, OW = window.SBDOwners, own = (P.ownerRules || {}).owner, rC = OW && OW.rule ? OW.rule(own, 'hybrid') : null, WM = SEC.webMin({ Fyt: h.Fyt, Fyb: h.Fyb, Fyw: h.Fyw }), up = h.Fyw > Math.min(h.Fyt, h.Fyb);
+    const kv = (k, v, id) => `<div><span>${k}</span><span>${v}${id ? ' ' + wk(id, '§') : ''}</span></div>`, go = (t, nm) => `<a href="#" data-otabgo="${t}">${nm}</a>`, g = (gr, F) => `${esc(gr)} (${U.fmt(F, 0)} ksi)`;
+    return card('Hybrid girder', `<p class="note">Web ${g(h.gw, h.Fyw)}, top flange ${g(h.gt, h.Fyt)}, bottom flange ${g(h.gb, h.Fyb)} (Materials input tab): a hybrid section, the web yield strength differing from a flange's (Art. 6.10.1.3). One set of grades for every girder type and plate segment; a rolled segment must be one grade.</p>
+      <div class="kv">${kv(`R<sub>h</sub>, ${!c.comp ? 'steel section (noncomposite)' : c.region === 'pos' ? 'short-term composite section (positive flexure)' : 'steel + deck reinforcement (negative flexure)'}`, U.fmt(c.Rh, 3), !c.comp ? 'rh.s.Rh' : c.region === 'pos' ? 'rh.cn.Rh' : 'rh.cr.Rh')}${c.comp ? kv('R<sub>h</sub>, steel section (deck placement, deck overhang)', U.fmt(c.RhSteel, 3), 'rh.s.Rh') : ''}</div>
+      <ul class="steps">${WM.steps.map(stepLi).join('')}</ul>
+      ${WM.ok ? '' : `<div class="alert err">The web grade ${esc(h.gw)} is below the Art. 6.10.1.3 minimum of ${U.fmt(WM.need, 2)} ksi for these flanges. The checks use the grades as entered.</div>`}
+      <p class="note">Art. 6.10.1.3 requirement above: F<sub>yw</sub> ≥ max(0.70F<sub>yf,max</sub>, 36 ksi), a pass / fail requirement shown here and in the Report's Hybrid girder section only; no other check, ratio or verdict reads it. Every check uses F<sub>yw</sub> = ${U.fmt(h.Fyw, 0)} ksi as entered: where the web is stronger than a flange, no limit on the web yield strength relative to the flanges is applied${up ? ' (this project: the web is stronger than a flange)' : ''}.</p>
+      <p class="note">R<sub>h</sub> (Art. 6.10.1.10.1, worked below) enters: ${go('flex', 'Flexure tab')}: F<sub>nc</sub> = R<sub>b</sub>R<sub>h</sub>F<sub>yc</sub>, F<sub>nt</sub> = R<sub>h</sub>F<sub>yt</sub>, M<sub>n</sub> ≤ 1.3R<sub>h</sub>M<sub>y</sub>, Service II 0.95R<sub>h</sub>F<sub>yf</sub>, F<sub>crw</sub> ≤ R<sub>h</sub>F<sub>yc</sub>; ${go('cn', 'Constructibility tab')}: deck placement GS14, GS15 and the overhang brackets, with the steel section's R<sub>h</sub>; ${go('spl', 'Field splices tab')}: the slip force |f<sub>s</sub>|/R<sub>h</sub> A<sub>g</sub>. Not used: shear (0.58F<sub>yw</sub>Dt<sub>w</sub>), the plastic moment (each plate's own F<sub>y</sub>), the rating's Service II limit for composite sections (MBE 6A.6.4.2.2, ${go('rt', 'Rating tab')}), fatigue. The Report's Hybrid girder section works R<sub>h</sub> for every segment and links every check that uses it.</p>
+      ${rC ? `<div class="alert">Warning (not a check): ${esc(OW.cite(rC))}: ${esc(rC.text)}.</div>` : ''}`);
+  }
   function typesCard() {
     const nb = P.xs ? M.lineTypes(P).length : 0, gi0 = Math.min(ui.g, P.girders.length - 1), g = P.girders[gi0], L = M.typeLines(P, gi0);
     const rows = P.girders.map((q, gi) => { const Lq = M.typeLines(P, gi); return `<tr class="${gi === gi0 ? 'sel' : ''}"><td><button type="button" data-gsel="${gi}" title="Select this type">${esc(tyName(gi))}</button></td><td>${esc(q.position)}</td><td class="lft">${Lq.length ? lnList(Lq) : '<i>none</i>'}</td><td>${Lq.length ? lnName(M.designLine(P, q)) : ''}</td></tr>`; }).join('');
@@ -420,14 +574,14 @@
       ${unassignedNote()}<div class="tscroll"><table class="tbl"><thead><tr><th>Type</th><th>Position</th><th class="lft">Lines</th><th>Design line</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div style="margin:4px 0"><button type="button" id="bAddType" title="A new type with the plates of ${esc(tyName(gi0))}, no line yet">Add type</button> <button type="button" id="bCopyType" title="A copy of ${esc(tyName(gi0))} (plates, b_eff, position), no line yet">Copy type</button> <button type="button" id="bDelType"${P.girders.length < 2 ? ' disabled title="The only type cannot be deleted"' : ''}>Delete type</button></div>${del}`)
       + card('Selected type', `${sel('_g', 'Girder type', P.girders.map((q, i) => [i, q.label || q.id]), gi0)}${num(`girders.${gi0}.label`, 'Label', '', { text: true })}
-          ${sel(`girders.${gi0}.position`, 'Position', [['interior', 'Interior'], ['exterior', 'Exterior']])}${cbs}${dsel}${num(`girders.${gi0}.beff`, 'Effective flange width b<sub>eff</sub>', 'in')}${typeNotes(gi0)}`);
+          ${sel(`girders.${gi0}.position`, 'Position', [['interior', 'Interior'], ['exterior', 'Exterior']])}${cbs}${dsel}${beffCard(gi0)}${typeNotes(gi0)}`);
   }
   /* lineTypeCard(): the Cross-section tab's "Girder type of each line" (a select per line; a line with no type, as a saved project's other
      lines, shows "— none —" until a type is chosen) */
   function lineTypeCard() {
     const LT = M.lineTypes(P); if (!LT.length) return '';
     return card('Girder type of each line', `${unassignedNote()}<div class="tscroll"><table class="tbl"><thead><tr><th>Line</th><th class="lft">Girder type</th><th>Tributary width (in)</th></tr></thead><tbody>
-      ${LT.map((t, j) => `<tr><td>${lnName(j)}${M.isExtLine(P, j) ? ' (exterior)' : ''}</td><td class="lft"><select data-ltype="${j}" aria-label="girder type of line ${lnName(j)}">${t.length === 1 ? '' : `<option value="" selected>${t.length ? esc(t.map(tyName).join(' + ')) + ' (conflict)' : '— none —'}</option>`}${P.girders.map((q, gi) => `<option value="${gi}"${t.length === 1 && t[0] === gi ? ' selected' : ''}>${esc(tyName(gi))}</option>`).join('')}</select></td><td>${U.fmt(M.tribBeff(P.xs, j), 1)}</td></tr>`).join('')}
+      ${LT.map((t, j) => `<tr><td>${lnName(j)}${M.isExtLine(P, j) ? ' (exterior)' : ''}</td><td class="lft"><select data-ltype="${j}" aria-label="girder type of line ${lnName(j)}">${t.length === 1 ? '' : `<option value="" selected>${t.length ? esc(t.map(tyName).join(' + ')) + ' (conflict)' : '— none —'}</option>`}${P.girders.map((q, gi) => `<option value="${gi}"${t.length === 1 && t[0] === gi ? ' selected' : ''}>${esc(tyName(gi))}</option>`).join('')}</select></td><td>${t.length === 1 ? `<a href="#" data-beffgo="${t[0]}:${j}" title="The worked b_eff of ${lnName(j)} (Section properties tab)">${U.fmt(M.tribBeff(P.xs, j), 1)}</a>${M.beffOvOf(P, P.girders[t[0]]) ? ` <span class="note">(type uses ${U.fmt(+P.girders[t[0]].beff, 1)}, override)</span>` : ''}` : U.fmt(M.tribBeff(P.xs, j), 1)}</td></tr>`).join('')}
       </tbody></table></div><p class="note">The plates of each type: <a href="#" data-itgo="gird">Girders &amp; plates tab</a>. A line moves to the type chosen here.</p>`);
   }
   /* SB-2: the Loads tab's per-girder cards (dead loads, construction live load, distribution factors: ui/analysis.js inputs) are those of the
@@ -465,35 +619,45 @@
           + '<p class="note">Client name: blank = the selected DOT\'s name (Bridge owner (DOT) rules, below) is used in the title block, the report and the drawings.</p>'
           + (window.SBDInputCheck ? `<p class="note">${esc(window.SBDInputCheck.NOTE)}</p>` : ''))   // SBINV: the input check rule (engineer rule 2026-11-10: decisions noted in the app)
         + UL.ownerCard(P, { num, sel, card, esc })   // moved here from the Cross-section & loads tab (UI only)
-        + (window.SBDHandoffUI ? window.SBDHandoffUI.card(P, ui) : ''),   // B2: hand-offs to and from the other tools (ui/handoffs.js)
+        + (window.SBDHandoffUI ? window.SBDHandoffUI.card(P, ui) : '')   // B2: hand-offs to and from the other tools (ui/handoffs.js)
+        // SFIL (2026-12-02, engineer request): the section fills of the drawings (drawings.fill; absent = Color). Shown in Settings › Detailing standards
+        + card('Drawings', `${sel('drawings.fill', 'Section fills', [['off', 'Off (outlines only)'], ['color', 'Color (50 % transparent)'], ['hatch', 'Hatch (black and white)'], ['both', 'Color + hatch']], window.SBDDrawings ? window.SBDDrawings.fills.modeOf(P) : 'color')}
+          <p class="note" id="dwg-fill-note">Section fills of the drawings (Drawings tab: the previews, the printed sheets and the DXF): the typical cross-section, the girder section sheet and the field splice, cross-frame / diaphragm, deck overhang and shear connector details. Filled: the deck slab and the haunch (concrete), the barriers, curbs, sidewalks and medians, and the girder plates; a hidden outline (the integral wearing surface) is not filled; the rebar, outlines, text and dimensions are drawn over the fills. <b>Color</b> (the default): concrete gray, barriers and the like tan, steel blue, 50 % transparent. <b>Hatch</b> (black and white): concrete and barriers stippled (dots and small triangles, as AutoCAD AR-CONC), steel plates solid dark (too thin for a diagonal hatch). <b>Color + hatch</b>: a light colour (30 %) under the stipple, steel solid blue. <b>Off</b>: outlines only. In the DXF (R12: no transparency, no hatch entity) the fills are opaque SOLIDs on their own layers (S-DECK-FILL, S-DECK-BARR-FILL, S-GRDR-FILL, …) and the stipple dots and triangles are on S-DECK-HATCH, S-DECK-BARR-HATCH, …: freeze those layers or set their transparency in CAD. Display only: no result changes.</p>`),
       // TABR (2026-11-09): the input tabs reorganised, display only (every input keeps its data-path, kind and handler; nothing computed changes)
       layout: card('Spans', `${sel('spans.continuity', 'Continuity', [['continuous', 'Continuous'], ['simple', 'Simple spans']])}
         <div class="fRow"><label for="i_spans">Span lengths</label><input type="text" id="i_spans" data-kind="spans" value="${esc(P.spans.lengths.join(', '))}" style="width:180px"><span class="unit"></span></div>
         <p class="note">One span per row (Enter adds a row). Total ${U.fmt(P.spans.lengths.reduce((a, b) => a + (+b || 0), 0), 2)} ft. The last plate segment of each girder must end there.</p>`)
-        + card('Support skews', `${xsp.skews}<p class="note">Left to right: abutment, piers, abutment. The cross-frame orientation and the flange lateral bending from skew: <a href="#" data-itgo="framing">Framing &amp; bracing tab</a>.</p>`)
+        + card('Support skews', `${xsp.skews}<p class="note">Left to right: abutment, piers, abutment. The cross-frame orientation: <a href="#" data-itgo="framing">Framing &amp; bracing tab</a>; the flange lateral bending from skew: <a href="#" data-sbset="det">Settings › Detailing standards</a>.</p>`)
         + card('Plan', window.SBDFramingUI.layoutPlan(P)),   // the framing plan of the Framing & bracing tab (ui/framing.js plan), for a look at the skews and spans
       xsec: xsp.girders + lineTypeCard()   // SB-2: the girder type of each line
         + card('Deck', `${sel('deck.composite', 'Composite', [['true', 'Yes'], ['false', 'No (noncomposite)']])}${num('deck.ts', 'Structural slab t<sub>s</sub>', 'in')}${num('deck.tdeck', 'Total deck thickness', 'in')}${num('deck.haunch', 'Haunch', 'in')}
-          ${num('deck.rebar.top.A', 'Top layer A<sub>rt</sub> (per girder)', 'in²')}${num('deck.rebar.top.c', 'Top layer, centroid below top of slab', 'in')}
-          ${num('deck.rebar.bot.A', 'Bottom layer A<sub>rb</sub> (per girder)', 'in²')}${num('deck.rebar.bot.c', 'Bottom layer, centroid above bottom of slab', 'in')}
-          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (default)'], ['true', 'Include (App. D6.1)']])}
-          <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>, w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-itgo="mat">Materials tab</a>.</p>`)
-        + xsp.edges + xsp.sidewalks,
-      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}`)
+          ${window.SBDDeckUI ? window.SBDDeckUI.reinf(P) : ''}
+          ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (conservative)'], ['true', 'Include (App. D6.1)']])}
+          <p class="note">Deck rebar in positive M<sub>p</sub>: Include counts the longitudinal deck bars within b<sub>eff</sub> (P<sub>rt</sub> = F<sub>yr</sub>A<sub>rt</sub>, P<sub>rb</sub> = F<sub>yr</sub>A<sub>rb</sub>) in the positive-flexure plastic moment, as App. D6.1 allows; Exclude (the default) leaves them out, which is conservative. Negative flexure always counts them. Worked: <a href="#" data-gotab="flex">Flexure tab</a>, the positive M<sub>p</sub> steps (step "Deck reinforcement in positive flexure" when excluded).</p></p>
+          <p class="note">The total deck thickness above the structural slab is dead load only. Deck concrete f′<sub>c</sub>: <a href="#" data-itgo="mat">Materials tab</a>; w<sub>c</sub> and the rebar F<sub>yr</sub>: <a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>.</p>`)
+        + (window.SBDDeckUI ? window.SBDDeckUI.inputs(P) : '')   // DK (2026-11-23): the optional transverse deck design (P.deckDesign; ui/deck.js)
+        + xsp.edges + xsp.sidewalks + xsp.geom,   // OGW (2026-11-30): the owner's geometry warnings (shared/owner-geometry.js), display only
+      mat: card('Steel (ASTM A709)', `${sel('materials.steel.top', 'Top flange', grades)}${sel('materials.steel.bot', 'Bottom flange', grades)}${sel('materials.steel.web', 'Web', grades)}${num('materials.Es', 'E<sub>s</sub>', 'ksi')}${wsCard()}${hpsNote()}`)
         + card('Deck concrete and reinforcement', `${num('materials.concrete.fc', 'f′<sub>c</sub>', 'ksi')}${num('materials.concrete.wc', 'w<sub>c</sub>', 'kcf')}${xsp.wcE}${num('materials.concrete.K1', 'K<sub>1</sub>', '')}
           ${sel('materials.concrete.nRule', 'Modular ratio n', [['exact', 'Exact (E_s/E_c)'], ['round', 'Rounded to an integer']])}${num('materials.rebar.Fyr', 'Rebar F<sub>yr</sub>', 'ksi')}
-          <p class="note">Slab thickness, haunch and the rebar areas: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
+          <p class="note">Slab thickness, haunch and the deck's bars: <a href="#" data-itgo="xsec">Cross-section tab</a>.</p>`),
       gird: typesCard()
-        + card(`Plate segments of ${esc(g.label || g.id)} (from the left end)`, `<div class="tscroll"><table class="tbl"><thead><tr><th></th><th>x<sub>0</sub><br>ft</th><th>x<sub>1</sub><br>ft</th><th>D<br>in</th><th>t<sub>w</sub><br>in</th><th>b<sub>t</sub><br>in</th><th>t<sub>t</sub><br>in</th><th>b<sub>b</sub><br>in</th><th>t<sub>b</sub><br>in</th><th></th></tr></thead><tbody>
-          ${g.segments.map((s, i) => `<tr class="${i === ui.seg ? 'sel' : ''}"><td><button type="button" data-seg="${i}" title="Show this segment's section properties">${i + 1}</button></td>${['x0', 'x1', 'D', 'tw', 'topB', 'topT', 'botB', 'botT'].map(k => `<td><input type="number" step="any" data-path="girders.${ui.g}.segments.${i}.${k}" data-kind="num" value="${esc(s[k])}" aria-label="segment ${i + 1} ${k}"></td>`).join('')}<td><button type="button" data-del="${i}" title="Remove this segment"${g.segments.length < 2 ? ' disabled' : ''}>×</button></td></tr>`).join('')}
-          </tbody></table></div><button type="button" id="bAddSeg">Add segment</button><p class="note">Segments are contiguous: each starts where the one before ends. Plate thicknesses may be typed as decimals (0.5625).</p>`),
+        + card(`Plate segments of ${esc(g.label || g.id)} (from the left end)`, `<div class="segv">   <!-- SEGV (2026-12-02, engineer request): one block per segment, stacked vertically, rows in the girder's order (top flange, web, bottom flange); the same inputs (data-path) as the table before -->
+          ${g.segments.map((s, i) => { const inp = (k, lab, u) => `<label class="segf"><span>${lab}</span><input type="number" step="any" data-path="girders.${ui.g}.segments.${i}.${k}" data-kind="num" value="${esc(s[k])}" aria-label="segment ${i + 1} ${k}"${rlName(s) && k !== 'x0' && k !== 'x1' ? ` readonly class="rl-ro" title="${esc(rlName(s))}: set by the rolled shape (Section type card below)"` : ''}><span class="u">${u}</span></label>`;
+            return `<div class="segb${i === ui.seg ? ' sel' : ''}"><div class="segh"><button type="button" data-seg="${i}" title="Show this segment's section properties">${i + 1}</button><b>Segment ${i + 1}</b>${rlName(s) ? ` <span class="segr">${esc(rlName(s))}</span>` : ''}<button type="button" class="segx" data-del="${i}" title="Remove this segment"${g.segments.length < 2 ? ' disabled' : ''}>×</button></div>
+              <div class="segrow"><span class="segn">Station</span>${inp('x0', 'x<sub>0</sub>', 'ft')}${inp('x1', 'x<sub>1</sub>', 'ft')}</div>
+              <div class="segrow"><span class="segn">Top flange</span>${inp('topB', 'b<sub>t</sub>', 'in')}${inp('topT', 't<sub>t</sub>', 'in')}</div>
+              <div class="segrow"><span class="segn">Web</span>${inp('D', 'D', 'in')}${inp('tw', 't<sub>w</sub>', 'in')}</div>
+              <div class="segrow"><span class="segn">Bottom flange</span>${inp('botB', 'b<sub>b</sub>', 'in')}${inp('botT', 't<sub>b</sub>', 'in')}</div></div>`; }).join('')}
+          </div><button type="button" id="bAddSeg">Add segment</button><p class="note">Segments are contiguous: each starts where the one before ends. Plate thicknesses may be typed as decimals (0.5625).${g.segments.some(rlName) ? ` Rolled shapes: ${g.segments.map((s, i) => (rlName(s) ? `segment ${i + 1} ${esc(rlName(s))}` : '')).filter(Boolean).join(', ')} (plate sizes set by the shape, shaded).` : ''}</p>`)
+        + rolledCard(g),
       framing: window.SBDFramingUI.inputs(P, { num, sel, card, esc }, ui),   // framing.* and crossframes.* (the wind card: Loads tab)
       loads: xsp.ws + xsp.extra + xsp.dist + window.SBDFramingUI.windCard(P, { num, sel, card, esc })
         + loadsPick() + window.SBDAnalysisUI.inputs(loadsView(), Math.min(ui.g, P.girders.length - 1), { lov: lovCtx() }),   // AIN (2026-11-09): the analysis inputs, moved here from the Analysis output tab
       stf: window.SBDShearUI.inputs(P, { num, sel, card, esc }, ui),
       fs: window.SBDFatigueUI.inputs(P, { num, sel, card, esc }, ui),
       spl: window.SBDSplicesUI.inputs(P, { num, sel, card, esc }, ui),
-      ad: ui.itab === 'ad' ? window.SBDAutoDesignUI.inputs(P, ui.g) : ''   // drawn when open (P.autodesign; no data-path inputs: data-ad / data-adv, ui/autodesign.js wire)
+      ad: ui.itab === 'ad' || setOpen() ? window.SBDAutoDesignUI.inputs(P, ui.g) : ''   // drawn when open (SET: also while the Settings window is open, which shows some of them) (P.autodesign; no data-path inputs: data-ad / data-adv, ui/autodesign.js wire)
     };
   }
   function drawInputs() {
@@ -502,7 +666,7 @@
     const p = panes();
     $('inPanes').innerHTML = TABS.map(([k]) => `<div class="pane" data-pane="${k}"${ui.itab === k ? '' : ' hidden'}>${p[k]}</div>`).join('');
     if (pb) pb.mount($('pbHost'));   // STDS-B
-    if (ui.itab === 'ad') window.SBDAutoDesignUI.wire(document.querySelector('#inPanes [data-pane="ad"]'), { P, changed: r => changed(r),
+    if (ui.itab === 'ad' || setOpen()) window.SBDAutoDesignUI.wire(document.querySelector('#inPanes [data-pane="ad"]'), { P, changed: r => changed(r),
       showOut: () => { ui.otab = 'ad'; saveUi(); drawOut(); }, done: () => { drawInputs(); if (ui.otab === 'ad') drawOut(); } });   // ADIN
     markErrors();
   }
@@ -510,22 +674,26 @@
      the blocking input errors (engine/inputcheck.js collect: the model checks, the loads module's input checks and those of the other
      engines on the entered values) mark their fields (ui/inputcheck.js) and count on their input tab; while one exists no output tab shows
      results (drawOut0). Its warnings are the model's, as before. */
-  const IC = () => window.SBDInputCheck, ICU = () => window.SBDInputCheckUI, icO = () => ({ P, ui, tabOf });
+  /* SET (2026-11-26): an input moved to the Settings window (ui/settings.js has) is counted and named there, not on the tab it was drawn on */
+  const SET = () => window.SBDSettings, setOpen = () => !!(SET() && SET().isOpen()), tabOfS = p => (SET() && SET().has(p) ? 'Settings' : tabOf(p));
+  const IC = () => window.SBDInputCheck, ICU = () => window.SBDInputCheckUI, icO = () => ({ P, ui, tabOf: tabOfS });
   let icErr = [];   // the errors listed now (the banner's links are their indices)
   function markErrors() {
     const v = IC().collect(P); icErr = v.errors;
     ICU().mark(v.errors, icO());
-    const cnt = {}; v.errors.forEach(e => { if (e.host) return; const t = tabOf(e.path); cnt[t] = (cnt[t] || 0) + 1; });
+    const cnt = {}; v.errors.forEach(e => { if (e.host) return; const t = tabOfS(e.path); cnt[t] = (cnt[t] || 0) + 1; });
     document.querySelectorAll('#inTabs [data-itab]').forEach(b => { const n = cnt[b.dataset.itab] || 0, d = b.querySelector('.inDot');
       b.classList.toggle('has-err', n > 0); if (d) d.textContent = n ? String(n) : '';
       if (n) b.title = `${n} input${n > 1 ? 's' : ''} to fix on this tab`; else b.removeAttribute('title'); });
+    if (SET()) SET().sync(v.errors);   // SET: the moved rows hidden on their tabs, copied into the open window
     return v;
   }
   /* gotoErr(e): a banner link: the field's input tab (its girder and segment when the field is one girder's), scrolled to and focused; a
      field on an output tab (e.host): that tab */
   function gotoErr(e) {
     if (!e) return;
-    if (e.host) { ui.otab = e.host; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; setTimeout(() => ICU().focus(e, icO()), 0); return; }
+    if (SET() && SET().goErr(e)) return;   // SET: a moved input: the Settings window at its row
+    if (e.host) { ui.otab = e.host; saveUi(); drawOut(); outTop0(); setTimeout(() => ICU().focus(e, icO()), 0); return; }
     const m = e.path.match(/^girders\.(\d+)(?:\.segments\.(\d+))?/), gi = m ? +m[1] : null;
     if (gi != null && P.girders[gi] && gi !== ui.g) { ui.g = gi; ui.seg = m[2] != null ? Math.min(+m[2], P.girders[gi].segments.length - 1) : 0; stale = true; }
     ui.itab = tabOf(e.path); saveUi(); drawInputs(); drawOut();
@@ -536,13 +704,21 @@
     const el = e.target;
     if (el.id === 'i__g' || el.id === 'i__gHo' || el.id === 'i__gLd') { ui.g = +el.value; ui.seg = 0; delete ui.ln; delAsk = null; saveUi(); drawInputs(); markStale(); return; }
     if (el.id === 'i__lnLd') { ui.ln = +el.value; saveUi(); drawInputs(); return; }   // SB-2: the line of the Loads tab's cards (display only)
+    if (el.id === 'rl_find' || el.id === 'rl_nmin' || el.id === 'rl_nmax') { if (el.id !== 'rl_find') rlNom[el.id === 'rl_nmin' ? 'min' : 'max'] = el.value; return; }   // ROLL: the search text (page state; the list is filtered on input)
+    if (el.id === 'rl_type' || el.id === 'rl_shape') { const g = P.girders[ui.g], s = g.segments[Math.min(ui.seg, g.segments.length - 1)], RL = window.SBDRolled;   // ROLL: plate girder / rolled shape of the selected segment
+      if (el.id === 'rl_type') { if (el.value === 'rolled') { rlAsk = rlKey(); drawInputs(); } else { rlAsk = null; if (s.shape != null) { RL.clear(s); changed(true); } else drawInputs(); } return; }
+      if (el.value && RL.apply(s, el.value)) { rlAsk = null; rlRun = null; changed(true); } return; }
     if (el.id === 'i__lovLd') { ui.lov = el.value === 'line'; saveUi(); drawInputs(); return; }   // SBLO: entered for the type or the line only (UI choice, sbd2.ui)
+    if (window.SBDDeckUI && window.SBDDeckUI.onChange(el, P)) { changed(true); return; }   // DK: the Deck design card (data-dk; ui/deck.js)
+    // SFIL (2026-12-02): drawings.fill saved only when not the default (Color); Color removes the field (and an empty drawings object), so a project that never changed it keeps its file as it was
+    if (el.dataset.path === 'drawings.fill') { if (el.value === 'color') { if (P.drawings) { delete P.drawings.fill; if (!Object.keys(P.drawings).length) delete P.drawings; } } else { P.drawings = P.drawings || {}; P.drawings.fill = el.value; } changed(true); return; }
     if (window.SBDAnalysisUI.onInputChange(el, P, Math.min(ui.g, P.girders.length - 1), { lov: lovOn() ? { j: lnSel() } : null })) { changed(true); return; }   // AIN: the analysis inputs (ui/analysis.js)
     if (el.dataset.path === 'xs.nb') { const LT0 = M.lineTypes(P), nb0 = LT0.length; if (UL.onChange(el, P)) { const ch = M.renumberLines(P, LT0); changed(true); if (ch) nbNotice(nb0, ch); else nbOffer(nb0); return; } }   // SB-2: N_b changed; SBNB (SB-14): typed projects re-assigned at once, with a notice and Undo
     if (UL.onChange(el, P)) { changed(true); return; }
     if (el.dataset.ltype != null) { if (el.value !== '') { M.assignLine(P, +el.dataset.ltype, +el.value); changed(true); } return; }   // SB-2: Cross-section tab, the type of a line
     if (el.dataset.gline != null) { if (el.checked) { M.assignLine(P, +el.dataset.gline, Math.min(ui.g, P.girders.length - 1)); changed(true); } return; }   // SB-2: a line checked on the selected type
     if (el.id === 'i_delTo') return;
+    if (el.dataset.beffov != null) { const g = P.girders[+el.dataset.beffov]; if (g) { g.beffOv = el.checked; if (el.checked && !(+g.beff > 0)) g.beff = M.beffOf(P, { ...g, beffOv: false }); changed(true); } return; }   // BEFF: Override b_eff (the stored value kept; a blank one takes the design line's width)
     if (el.dataset.kind === 'line') { const g = P.girders[ui.g]; if (el.value === '') delete g.line; else g.line = Number(el.value); changed(false); return; }   // SB2-A7
     if (window.SBDSplicesUI.onChange(el, P)) { changed(true); return; }
     if (window.SBDFramingUI.onChange(el, P)) { changed(true); return; }
@@ -550,11 +726,14 @@
     else if (el.dataset.path) { const k = el.dataset.kind, v = el.value;
       set(el.dataset.path, k === 'num' ? (v === '' ? NaN : Number(v)) : k === 'sel' ? (v === 'true' ? true : v === 'false' ? false : v) : v); }
     else return;
-    changed(/segments\.\d+\.x1$/.test(el.dataset.path || '') || el.dataset.kind === 'spans' || /label$/.test(el.dataset.path || '') || /^(ownerRules|xs\.(edges\.[LR]\.type|ws\.mode)|stiffeners\.layout\.(mode|web)|framing\.|crossframes\.|splices\.auto|fatigue\.gam\.fI$)/.test(el.dataset.path || ''));   // fatigue.gam.fI: the studs' read-only γ on the same input tab (SCGAM)
+    changed(/segments\.\d+\.x1$/.test(el.dataset.path || '') || el.dataset.kind === 'spans' || /label$/.test(el.dataset.path || '') || /^(ownerRules|materials\.(wsUncoated|steel\.)|xs\.(edges\.[LR]\.type|ws\.mode|allow$)|stiffeners\.layout\.(mode|web)|framing\.|crossframes\.|splices\.auto|fatigue\.gam\.fI$)/.test(el.dataset.path || ''));   // fatigue.gam.fI: the studs' read-only γ on the same input tab (SCGAM); xs.allow: the read-only detail allowance of the Analysis settings on the same tab (SBALLOW)
   });
   $('inPanes').addEventListener('click', e => {
     const og = e.target.closest('[data-gotab]'); if (og) { e.preventDefault(); const b = document.querySelector(`#tabBar [data-otab="${og.dataset.gotab}"]`); if (b) b.click(); return; }   // AIN: a link to an output tab
     const lr = e.target.closest('[data-lovreset]'); if (lr) { const gi = Math.min(ui.g, P.girders.length - 1), j = +lr.dataset.lovreset; if (confirm(`Reset line ${lnName(j)} to the girder type ${tyName(gi)}? Every value entered for this line only is removed.`)) { M.lineOvReset(P, gi, j); changed(true); } return; }   // SBLO
+    const bg = e.target.closest('[data-beffgo]'); if (bg) { e.preventDefault(); beffGo(bg.dataset.beffgo); return; }   // BEFF: the worked b_eff of a line
+    const os = e.target.closest('[data-ogstep]'); if (os) { e.preventDefault(); ui.otab = 'loads'; saveUi(); calc(); outTop0();   // IOUT (2026-12-04): an owner geometry warning's worked step, on the Loads & LLDF tab (ui/loads.js geoOut)
+      const t = document.getElementById('st-' + os.dataset.ogstep) || $('ld-og'); if (t) { const d = t.closest('details'); if (d) d.open = true; t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } return; }
     const ig = e.target.closest('[data-itgo]'); if (ig) { e.preventDefault(); ui.itab = ig.dataset.itgo; saveUi(); drawInputs(); $('inputPanel').scrollTop = 0; return; }   // TABR: a link to another input tab
     if (UL.onClick(e, P)) { changed(true); const od = UL.takeOwnerDefaults(); if (od) showOwnDef(od); return; }
     if (window.SBDShearUI.onClick(e, P, ui)) { changed(true); return; }
@@ -568,6 +747,10 @@
       if (id === 'bDelType') { delAsk = gi; drawInputs(); return; }
       if (id === 'bDelTypeNo') { delAsk = null; drawInputs(); return; }
       if (id === 'bDelTypeOk') { const to = $('i_delTo') ? +$('i_delTo').value : (gi ? 0 : 1); delAsk = null; if (M.deleteType(P, gi, to)) { ui.g = Math.min(to > gi ? to - 1 : to, P.girders.length - 1); ui.seg = 0; saveUi(); changed(true); } return; } }
+    if (e.target.id === 'rl_all') { const g = P.girders[ui.g], nm = rlName(g.segments[Math.min(ui.seg, g.segments.length - 1)]); if (nm) { g.segments.forEach(z => window.SBDRolled.apply(z, nm)); changed(true); } return; }   // ROLL
+    if (e.target.id === 'rl_auto') { rlSearch(); return; }
+    if (e.target.id === 'rl_stop') { if (rlRun) rlRun.stop = true; return; }
+    if (e.target.id === 'rl_use') { if (rlRun && rlRun.found && rlRun.g === ui.g) { const g = P.girders[ui.g], R0 = g.segments.some(z => rlName(z)); g.segments.forEach(z => { if (!R0 || rlName(z)) window.SBDRolled.apply(z, rlRun.found); }); rlRun = null; changed(true); } return; }
     const s = e.target.closest('[data-seg]'), d = e.target.closest('[data-del]');
     if (s) { ui.seg = +s.dataset.seg; saveUi(); drawInputs(); markStale(); return; }
     if (d) { const g = P.girders[ui.g], i = +d.dataset.del, S = g.segments; S.splice(i, 1); if (S[i]) S[i].x0 = i ? S[i - 1].x1 : 0; ui.seg = Math.min(ui.seg, S.length - 1); changed(true); return; }
@@ -584,10 +767,15 @@
     syncBar();
   }
   if (window.SBDCustomDemands && window.SBDCustomDemands.setLovTarget) window.SBDCustomDemands.setLovTarget(() => (lovOn() ? { gi: Math.min(ui.g, P.girders.length - 1), j: lnSel() } : null));   // SBLO (SB-10): the Custom demand edits for one line
-  if (window.SBDHandoffUI) window.SBDHandoffUI.init({ getP: () => P, ui: () => ui, changed: r => changed(r), lov: () => (lovOn() ? { gi: Math.min(ui.g, P.girders.length - 1), j: lnSel() } : null) });   // SBLO: the pull for one line   // B2: the LL & DL pull dialog applies after its confirm
+  if (window.SBDHandoffUI) window.SBDHandoffUI.init({ getP: () => P, ui: () => ui, changed: r => changed(r), lov: () => (lovOn() ? { gi: Math.min(ui.g, P.girders.length - 1), j: lnSel() } : null),
+    // SHO (2026-11-23): sent(): after a Send the record (engine/hostale.js) goes to the autosave and the card and banners are redrawn (no Undo step: the record is not in the project's own text);
+    // pick(gi, j): the girder type (and, for a line's own pull, the line) a stale banner's Load is for; goin(): the Hand-offs card
+    sent: () => { if (autosave) autoFailed = !M.save(LS, P); syncBar(); drawInputs(); window.SBDHandoffUI.staleRefresh(); },
+    pick: (gi, j) => { if (!P.girders[gi]) return; const ch = ui.g !== gi; ui.g = gi; if (ch) ui.seg = 0; if (j != null) { ui.lov = true; ui.ln = j; } else ui.lov = false; saveUi(); drawInputs(); if (ch) markStale(); },
+    goin: () => { ui.itab = 'proj'; saveUi(); drawInputs(); const c = $('sbdHo'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); } });   // SBLO: the pull for one line   // B2: the LL & DL pull dialog applies after its confirm
   /* ---------- undo / redo (session only: nothing is stored) ---------- */
   function restore(from, to) {
-    if (!from.length) return; to.push(snap); snap = from.pop(); P = JSON.parse(snap);
+    if (!from.length) return; to.push(snap); snap = from.pop(); P = M.carryRec(P, JSON.parse(snap));   // SHO: the hand-off record stays through Undo / Redo (a send happened)
     ui.g = Math.min(ui.g, P.girders.length - 1); ui.seg = Math.min(ui.seg, P.girders[ui.g].segments.length - 1);
     closeToast(); changed(true, true);
   }
@@ -701,7 +889,7 @@
   }
   const snapC = new Map();   // normalised text of a saved item, by id and saved time ("unsaved changes" and the start-up match)
   const SPUI = window.SharedProjectsUI, B_EX = $('bExport'), B_IM = $('bImport'), B_OLD = $('bOld');   // moved into the card (detached until the Project tab is drawn)
-  pb = SPUI.projectBar({ store: vStore, storage: LS, label: 'Steel Bridge Design (new app)', id: 'sbdLibDlg', askUnsaved: 'always',
+  pb = SPUI.projectBar({ store: vStore, storage: LS, label: 'Steel Bridge Design', id: 'sbdLibDlg', askUnsaved: 'always',
     snapshot: () => norm(P),
     snapOf: v => { const i = vItem(v); if (!i) return null; if (i.id === cur.id && cur.text != null) return cur.text;
       const k = i.id + '|' + i.saved; if (!snapC.has(k)) { const r = LIB.open(LS, i.id); snapC.set(k, r.ok ? norm(r.project) : null); } return snapC.get(k); },
@@ -715,7 +903,7 @@
     exportFile: v => { if (!v || v === vName(cur.id) || v === P.project.name) { exportFile(P); return; } const Q = JSON.parse(JSON.stringify(P)); Q.project.name = v; exportFile(Q); },
     importFile: () => $('fImport').click(),
     exportOne: v => { const i = vItem(v); if (!i) return; const t = LIB.text(LS, i.id); if (t != null) SPUI.download(String(i.name || 'steel-bridge').replace(/[^\w.-]+/g, '_') + '.sbd2.json', t); },
-    fileButtons: [B_EX, B_IM], extras: [B_OLD],
+    fileButtons: [B_EX, B_IM], extras: [B_OLD, $('bLgaIn'), $('bLgaOut')],
     header: $('hdrBtns'), chipBefore: $('hdrUR'), card: true,
     /* HDRS (2026-11-06, engineer: every app's header as in Spread Footing #884): the header has the chip only (no Save / Saved
        projects… buttons: they are in the "Save and open" card; Ctrl+S / Ctrl+Shift+S work from anywhere). A chip click opens the Project input tab (its tab button is clicked) and brings the card into view. */
@@ -724,11 +912,12 @@
     deleted: () => { if (cur.id && !LIB.list(LS).some(i => i.id === cur.id)) cur = { id: null, text: null }; syncBar(); },
     changed: () => syncBar(),
     ghNote: v => { const i = vItem(v); return i && v !== i.name ? '<span class="note" data-sp="gh-cell">not synced: a newer saved project has the same name (Rename this one to sync it)</span>' : ''; },
-    ...(store && window.SharedGitHubSync ? { cloud: { tool: 'steel-bridge-app', label: 'Steel Bridge Design (new app)', toFile: t => t, store: ghStore,   // no browser storage: no sync (as before)
+    ...(store && window.SharedGitHubSync ? { cloud: { tool: 'steel-bridge-app', label: 'Steel Bridge Design', toFile: t => t, store: ghStore,   // no browser storage: no sync (as before)
       fromFile: (j, n) => { const r = M.importJSON(JSON.stringify(j)); if (!r.ok) throw new Error(r.error); r.project.project.name = n; return r.project; } } } : {}) });
   $('pbMove').remove();
   $('bUndo').addEventListener('click', undo); $('bRedo').addEventListener('click', redo);
   document.addEventListener('input', e => { if (e.target && e.target.dataset) e.target.dataset.typing = '1'; }, true);
+  $('inPanes').addEventListener('input', e => { if (e.target.id !== 'rl_find') return; rlFind = e.target.value; const sl = $('rl_shape'); if (sl) sl.innerHTML = rlOptions(rlName(P.girders[ui.g].segments[Math.min(ui.seg, P.girders[ui.g].segments.length - 1)])); });   // ROLL: the shape list filtered as typed (page state)
   document.addEventListener('change', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
   document.addEventListener('blur', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
   document.addEventListener('keydown', e => {
@@ -745,10 +934,12 @@
     const g = P.girders[ui.g], s = g.segments[ui.seg] || g.segments[0], G = M.GRADES, m = P.materials, d = P.deck, PV = loadsView();   // SB-2 PR 2: the loads of the line chosen
     const lf = OWN.loadFactors(P.ownerRules.owner, P.ownerRules.eta, P.xs.nb);   // owner rules: OWN8 haunch, OWN17 w_c for E_c
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
-    const plates = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
-    const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: g.beff, rebar: d.rebar };
+    const W = M.wsOf(P), plates = M.netPlates({ D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, W);   // UWS: the design (net) plates of uncoated weathering steel
+    const wsSt = W ? SEC.netSteps(s, W, OWN.cite(W.rule)) : [];
+    const bj = window.SBDAnalysis ? window.SBDAnalysis.lineOf(PV, PV.girders[ui.g]) : M.designLine(P, g), beff = M.beffOf(PV, PV.girders[ui.g], bj);   // BEFF (2026-11-25): the b_eff of the line shown
+    const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff, rebar: M.deckRebar(P) };   // SBLB: the longitudinal bars (A_r on this line's b_eff, engine/sections.js rebarIn)
     const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
-    R = { g, s, nr, lf, c: SEC.card(plates, deck, mat, nr.n, { region: ui.region, rebarInPositive: d.rebarInPositiveMp }), warnings: v.warnings, loads: UL.calc(PV, ui.g) };
+    R = { g, s, nr, lf, beff, bj, W, wsSt, c: SEC.card(plates, deck, mat, nr.n, { region: ui.region, rebarInPositive: d.rebarInPositiveMp }), warnings: v.warnings, loads: UL.calc(PV, ui.g) };
     stale = false; drawOut();
   }
   const secOpen = new Set();
@@ -762,7 +953,7 @@
      the results are those of a manual run. The Re-run button presses it again on request. Auto design (heavy; its Run button on the Auto
      design input tab) and the Report (its Build button) stay manual. A run that leaves the tab out of date (an error) is not repeated until
      the project or the tab's choices change (autoLast). */
-  const AUTO_BTN = { sec: '#bCalc', loads: '#bCalc', flex: '#fx_calc', shear: '#sh_calc', an: '#anCalc', defl: '#df_calc', fat: '#fa_calc', cn: '#cn_calc', spl: '#sp_calc', rt: '#rt_calc', wt: '#wt_calc', dwg: '#dwg_calc' };
+  const AUTO_BTN = { sec: '#bCalc', loads: '#bCalc', flex: '#fx_calc', shear: '#sh_calc', an: '#anCalc', defl: '#df_calc', fat: '#fa_calc', cn: '#cn_calc', spl: '#sp_calc', rt: '#rt_calc', wt: '#wt_calc', dwg: '#dwg_calc', nm: '#nm_calc' };   // nm: the Nomenclature tab (NOM, 2026-11-23)
   const AUTO_MS = 600, autoLast = {};
   let autoT = null, autoNow = false, autoBusy = false, autoPend = false;
   const autoBtn = t => AUTO_BTN[t] ? $('out').querySelector(AUTO_BTN[t]) : null;
@@ -772,6 +963,7 @@
   function autoRun() {
     const t = ui.otab || 'sec', delay = autoNow ? 0 : AUTO_MS; autoNow = false; clearTimeout(autoT); autoPend = false; autoMsg(t, '');
     if (IC().blocked(P)) { $('autoBar').hidden = true; return; }   // SBINV: nothing runs while an input error exists; the change that fixes it runs the tab
+    if (gaTab(t)) return;   // GAU: Auto-update off for this tab's check group: not run by itself
     if (autoBusy || !autoStale(t, autoBtn(t)) || autoLast[t] === autoKey(t)) return;
     if (delay) autoMsg(t, 'Inputs changed — updating…');
     autoPend = true;
@@ -780,11 +972,43 @@
       autoMsg(t, 'Calculating…'); autoBusy = true;
       requestAnimationFrame(() => setTimeout(() => { try { b.click(); } finally { autoBusy = false; } if ((ui.otab || 'sec') === t) autoWatch(t); }, 0)); }, delay);
   }
+  /* GAU (2026-12-04, engineer's request; ui/summary.js GAU): an output tab whose check group has its Auto-update box off (left check
+     summary, Summary tab) is not run by itself after an input change: its own out-of-date banner (the results withheld, as before) reads
+     OUT OF DATE with the group named, and its button reads "Update now" (the same button: the tab's own calculation; it also updates the
+     group's Summary values for this project state, SBDSummaryUI.update). With the box on, nothing changes. The Cross-frames tab works its
+     results whenever it is drawn (always current); the Analysis, Section properties, Loads, Drawings, Report and Nomenclature tabs are not
+     check groups and run as before. */
+  const GA_TAB = { flex: 'flex', rt: 'flex', shear: 'shear', fat: 'fat', cn: 'cn', spl: 'spl', wt: 'wd', defl: 'an' };
+  const SUI = () => window.SBDSummaryUI;
+  function gaTab(t) {
+    const k = GA_TAB[t]; if (!k || !SUI() || !SUI().gaOk || SUI().gaOk(k, P)) return false;
+    const b = autoBtn(t); if (!autoStale(t, b)) return true;
+    const st = b.closest('.alert.stale'), m = window.SBDSummary.MODS.find(q => q.k === k);
+    if (!st.querySelector('.gaOffNote')) { st.insertAdjacentHTML('afterbegin', `<b class="gaOffNote">OUT OF DATE: Auto-update is off for ${esc(SUI().gaName(m, P))} (check summary), so ${t === 'rt' || t === 'flex' ? 'these results were' : 'this tab was'} not recomputed after the last input change.&nbsp;</b>`); b.textContent = 'Update now'; }
+    return true;
+  }
+  $('out').addEventListener('click', e => { const t = ui.otab || 'sec', k = GA_TAB[t], b = k && autoBtn(t);
+    if (b && e.target === b && SUI() && SUI().gaOk && !SUI().gaOk(k, P)) SUI().update(P, k); }, true);   // GAU: Update now on the tab (before the tab's own handler runs it)
+  if (SUI() && SUI().onGa) SUI().onGa(() => { autoNow = true; autoRun(); });   // GAU: a box turned on, or Update now from a card: the open tab follows
   // a tab that calculates in steps (the Analysis tab, the Drawings) shows its own progress; the status clears when the tab is no longer out of date
   function autoWatch(t) { const b = autoBtn(t); if (autoStale(t, b) || /Calculating/.test(($('out').querySelector('.alert:not(.stale)') || {}).textContent || '') || (b && b.disabled)) { setTimeout(() => (ui.otab || 'sec') === t && autoWatch(t), 250); return; } autoMsg(t, ''); }
-  function drawOut() { drawOut0(); autoRun(); if (window.SBDDashUI) window.SBDDashUI.refresh(); }   // DASH: the left check summary follows the project
+  /* KEEPV (2026-12-04, engineer's request): a redraw of the same output tab (an input change, then its results recalculated) keeps the
+     output pane's scroll position. While out of date a tab is drawn short (its Calculate banner), which clamped the scroll to the top;
+     the position is now put back each time the tab's content changes size, until the user scrolls, clicks or types in the output pane
+     (or the page, where the two panels are stacked), the pane scrolls elsewhere while its content is tall enough to hold the kept
+     position (a link, a script), or another tab is chosen. Session only, display only. */
+  const KV = { t: null, on: false, top: 0 };
+  const kvEl = () => (getComputedStyle($('outputPanel')).overflowY === 'visible' ? document.scrollingElement : $('outputPanel'));
+  function kvApply() { if (!KV.on || (ui.otab || 'sec') !== KV.t) return; const se = kvEl(); if (se.scrollTop !== KV.top) se.scrollTop = KV.top; }
+  function kvKeep() { const t = ui.otab || 'sec'; if (t !== KV.t) { KV.t = t; KV.on = false; return; } if (!KV.on) { KV.on = true; KV.top = kvEl().scrollTop; } }
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(k => document.addEventListener(k, e => { if (KV.on && (kvEl() !== $('outputPanel') || $('outputPanel').contains(e.target))) KV.on = false; }, { capture: true, passive: true }));
+  const kvScroll = () => { if (!KV.on) return; const se = kvEl(), st = se.scrollTop; if (Math.abs(st - KV.top) > 1 && !(st < KV.top && st >= se.scrollHeight - se.clientHeight - 1)) KV.on = false; };   // not a clamp (the content too short): moved by the user or a script
+  $('outputPanel').addEventListener('scroll', kvScroll, { passive: true }); window.addEventListener('scroll', kvScroll, { passive: true });
+  new ResizeObserver(kvApply).observe($('out'));
+  const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
+  function drawOut() { kvKeep(); drawOut0(); autoRun(); kvApply(); if (window.SBDDashUI) window.SBDDashUI.refresh(); if (window.SBDHandoffUI) window.SBDHandoffUI.staleRefresh(); }   // SHO: the hand-off stale banner follows the project   // DASH: the left check summary follows the project
   /* gotoOut(tab, gi): an output tab with girder gi selected (as the Girder select of the Girders & plates tab); the Summary tab's links and the left check summary */
-  function gotoOut(t, gi, ln) { if (Number.isInteger(ln) && ln !== lnSel()) { ui.ln = ln; stale = true; if (gi == null || gi === ui.g) drawInputs(); } if (gi != null && gi !== ui.g && P.girders[gi]) { ui.g = gi; ui.seg = 0; stale = true; drawInputs(); } ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; }
+  function gotoOut(t, gi, ln) { if (Number.isInteger(ln) && ln !== lnSel()) { ui.ln = ln; stale = true; if (gi == null || gi === ui.g) drawInputs(); } if (gi != null && gi !== ui.g && P.girders[gi]) { ui.g = gi; ui.seg = 0; stale = true; drawInputs(); } ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); }
   $('bRerun').addEventListener('click', () => { const t = ui.otab || 'sec', b = autoBtn(t); if (!b) return; autoMsg(t, 'Calculating…'); requestAnimationFrame(() => setTimeout(() => { b.click(); autoWatch(t); }, 0)); });
   // a tab's own redraw (a choice on the tab: demand source, girder, options) runs it at once; skipped while a run is pending or running
   new MutationObserver(() => { if (autoBusy || autoPend) return; autoNow = true; autoRun(); }).observe($('out'), { childList: true });
@@ -793,7 +1017,7 @@
      Welds inputs, a Custom demand table, …) is drawn for the fix, out of date and with its Calculate button off (hostFix). */
   /* gBar (SB-2 PR 2): above a per-girder output tab, the girder type (ui.g, as the Girders & plates tab) and the line it is worked on (ui.ln,
      as the Loads tab; the type's design line by default, whose results are the project's own). Shown when there is a choice to make. */
-  const G_TABS = ['sec', 'flex', 'loads', 'shear', 'an', 'fat', 'cf', 'spl', 'cn', 'rt', 'wt', 'rpt'];
+  const G_TABS = ['sec', 'flex', 'loads', 'shear', 'an', 'fat', 'cf', 'spl', 'cn', 'rt', 'wt', 'rpt', 'nm'];
   function drawGBar() {
     const b = $('gBar'), t = ui.otab || 'sec', gi = Math.min(ui.g, P.girders.length - 1), L = M.typeLines(P, gi), j = lnSel(), dl = M.designLine(P, P.girders[gi]);
     if (!G_TABS.includes(t) || (P.girders.length < 2 && L.length < 2) || (t === 'rpt' && ui.rpt && ui.rpt.scope === 'all')) { b.hidden = true; b.innerHTML = ''; return; }
@@ -811,7 +1035,7 @@
     { const b = document.querySelector('#tabBar [data-otab="cf"]'), t = window.SBDFramingUI.isDia(P) ? 'Diaphragms' : 'Cross-frames'; if (b && b.textContent !== t) b.textContent = t; }   // SBDIA (2026-11-10): the tab's name with a diaphragm as the bracing
     if (E.length && !E.some(e => e.host === t)) {
       document.querySelectorAll('#tabBar [data-otab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.otab === t)));
-      $('out').onchange = null; $('out').onclick = null; $('out').innerHTML = ICU().blocked(E, icO()); return; }
+      $('out').onchange = null; $('out').onclick = null; $('out').innerHTML = ICU().blocked(E, icO()); wsNote(); return; }
     drawTab();
     if (E.length) hostFix(t, E);
   }
@@ -822,8 +1046,22 @@
     out.insertAdjacentHTML('afterbegin', ICU().banner(E, icO()) + '<p class="note ic-note">This tab is shown so that the field marked on it can be fixed; its results stay withheld until every input error is fixed.</p>');
     markErrors();   // the fields of this tab
   }
+  /* wsNote(): the uncoated weathering steel note above the output of each tab it applies to (UWS, 2026-12-02; CLAUDE.md §6 assumption
+     note), kept outside #out so that a tab's own redraw does not remove it. The design plates are worked on the Section properties tab. */
+  const WS_CHK = { flex: 1, shear: 1, fat: 1, cn: 1, spl: 1, wt: 1, rt: 1, ad: 1 }, WS_GROSS = { an: 1, defl: 1, loads: 1 };
+  function wsNote() {
+    const el = $('wsNote'); if (!el) return; const W = M.wsOf(P), t = ui.otab || 'sec';
+    if (!W || !(WS_CHK[t] || WS_GROSS[t])) { el.hidden = true; el.innerHTML = ''; return; }
+    const c = esc(OWN.cite(W.rule)), fr = x => U.frac(x);
+    el.innerHTML = `<div class="alert" id="ws-note">Uncoated weathering steel (${c}; Materials tab): ${WS_GROSS[t] ? `self-weight, K<sub>g</sub> and the stiffness for moments, shears and reactions use the girder plates <b>as ordered</b>; every deflection (dead-load stages, camber, LL deflection) uses the design plates, less the sacrificial thickness (${fr(W.t)} in top flange and web, ${fr(W.b)} in bottom flange).`
+      : t === 'ad' ? `Auto design sizes the plates as ordered so that the design plates (less ${fr(W.t)} in top flange and web, ${fr(W.b)} in bottom flange) pass every check; the owner minimum thicknesses include the sacrificial thickness.`
+      : `every check on this tab uses the design plates, less the sacrificial thickness: ${fr(W.t)} in top flange, ${fr(W.w)} in web, ${fr(W.b)} in bottom flange${t === 'shear' ? `, ${fr(W.s)} in stiffeners and connection plates` : ''}${t === 'wt' ? ' (the minimum fillet weld size, Table 6.13.3.4-1, from the plates as ordered)' : ''}. Self-weight and the stiffness for moments and shears use the plates as ordered.`} <a href="#" data-gotab="sec">Worked: Section properties tab</a>.</div>`;
+    el.hidden = false;
+    el.onclick = e => { const a = e.target.closest('[data-gotab]'); if (!a) return; e.preventDefault(); const b = document.querySelector(`#tabBar [data-otab="${a.dataset.gotab}"]`); if (b) b.click(); };
+  }
   function drawTab() {
     document.querySelectorAll('#tabBar [data-otab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.otab === (ui.otab || 'sec'))));
+    wsNote();
     $('out').onchange = null; $('out').onclick = null;   // the Analysis tab's own handlers (ui/analysis.js sets them)
     if (ui.otab === 'flex') { window.SBDFlexureUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Flexure tab (ui/flexure.js)
     if (ui.otab === 'shear') { window.SBDShearUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Shear & stiffeners tab (ui/shear.js)
@@ -836,19 +1074,21 @@
     if (ui.otab === 'cn') { window.SBDConstrUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Constructibility tab (ui/constructibility.js)
     if (ui.otab === 'rt') { window.SBDRatingUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Rating tab (ui/rating.js)
     if (ui.otab === 'wt') { window.SBDWeldsUI.render($('out'), { P: loadsView(), g: ui.g, changed: () => changed(false) }); return; }   // Welds tab (ui/welds.js)
-    if (ui.otab === 'rpt') { ui.rpt = ui.rpt || {}; window.SBDReportUI.render($('out'), { P: loadsView(), base: P, g: ui.g, opts: ui.rpt, save: saveUi, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); $('outputPanel').scrollTop = 0; } }); return; }   // Report tab (ui/report.js; its choices kept in ui.rpt)
+    if (ui.otab === 'dk') { window.SBDDeckUI.render($('out'), { P, changed: r => changed(r) }); return; }   // Deck tab (ui/deck.js; DK, 2026-11-23): the bridge's deck, not one girder's
+    if (ui.otab === 'rpt') { ui.rpt = ui.rpt || {}; window.SBDReportUI.render($('out'), { P: loadsView(), base: P, g: ui.g, opts: ui.rpt, save: saveUi, goto: t => { if (/^set:/.test(t)) { if (window.SBDSettings) window.SBDSettings.open(t.slice(4)); return; }   /* SKOFF (2026-12-01): [[tab:set:<path>|…]] opens the Settings window at that input */ const q = /^([a-z0-9]+)@(\d+)$/.exec(t); if (q) { gotoOut(q[1], ui.g, +q[2]); return; } ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); } }); return; }   // Report tab (ui/report.js; its choices kept in ui.rpt); '<tab>@<j>' (SBGN, 2026-11-28): that tab with line j chosen above it (the report's "Girder checked" links)
     if (ui.otab === 'dwg') { window.SBDDrawingsUI.render($('out'), { P, g: ui.g, ui, saveUi, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); } }); return; }   // Drawings tab (ui/drawings.js)
     /* Summary tab (ui/summary.js, 2026-11-09; display only): runs the modules out of date itself (now: selected now, else after 600 ms of quiet);
        goto(tab, gi): a cell's link opens that output tab with that girder selected (as the Girder select of the Girders & plates tab) */
     if (ui.otab === 'sum') { window.SBDSummaryUI.render($('out'), { P, ui, now: autoNow, open: () => ui.otab === 'sum',
       goto: gotoOut, inTab: t => { ui.itab = t; saveUi(); drawInputs(); $('inputPanel').scrollTop = 0; },   // GFXS: the graphics' links to the input tabs
-      report: () => { ui.rpt = ui.rpt || {}; ui.rpt.scope = 'all'; ui.otab = 'rpt'; saveUi(); drawOut(); $('outputPanel').scrollTop = 0; } }); return; }
+      report: () => { ui.rpt = ui.rpt || {}; ui.rpt.scope = 'all'; ui.otab = 'rpt'; saveUi(); drawOut(); outTop0(); } }); return; }
     if (ui.otab === '3d') { window.SBD3DUI.render($('out'), { P, ui, saveUi }); return; }   // 3D view tab (ui/view3d.js)
+    if (ui.otab === 'nm') { window.SBDNomenUI.render($('out'), { P: loadsView(), g: ui.g, goto: t => { ui.otab = t; saveUi(); autoNow = true; drawOut(); outTop0(); } }); return; }   // Nomenclature tab (ui/nomen.js; NOM, 2026-11-23)
     const g = P.girders[ui.g] || P.girders[0], s = g && g.segments[ui.seg];
     let h = `<div class="alert stale"${stale ? '' : ' hidden'}><span>Results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="bCalc">Calculate</button></div>`;
     if (L.note) h += `<div class="alert">${esc(L.note)}</div>`;
-    if (ui.otab === 'loads') { $('out').innerHTML = h + UL.output(R && !stale && !R.errors ? R.loads : null, ui, R && !stale && R.errors); if (UL.after) UL.after($('out'), P, R && !stale && !R.errors ? R.loads : null, ui); return; }
-    h += `<div class="fRow"><label>Location</label><span>${esc(g ? g.label || g.id : '')}, segment ${ui.seg + 1}${s ? ` (x = ${U.fmt(s.x0, 2)} to ${U.fmt(s.x1, 2)} ft)` : ''}</span></div>
+    if (ui.otab === 'loads') { $('out').innerHTML = h + UL.output(R && !stale && !R.errors ? R.loads : null, ui, R && !stale && R.errors, P); if (UL.after) UL.after($('out'), P, R && !stale && !R.errors ? R.loads : null, ui); return; }
+    h += `<div class="fRow"><label>Location</label><span>${esc(g ? g.label || g.id : '')}, segment ${ui.seg + 1}${s ? ` (x = ${U.fmt(s.x0, 2)} to ${U.fmt(s.x1, 2)} ft)` : ''}${s && rlName(s) ? `: rolled shape <b>${esc(rlName(s))}</b>, as three plates (<a class="wk" href="#st-rolled.D">see work</a>)` : ''}</span></div>
       <div class="fRow"><label for="o_region">Flexure region</label><select id="o_region"><option value="pos"${ui.region === 'pos' ? ' selected' : ''}>Positive (top flange in compression)</option><option value="neg"${ui.region === 'neg' ? ' selected' : ''}>Negative (bottom flange in compression)</option></select></div>`;
     if (R && R.errors) h += `<div class="alert err"><b>Input errors.</b><ul>${R.errors.map(e => `<li>${esc(e.msg)}</li>`).join('')}</ul></div>`;
     else if (R && !stale) {
@@ -858,20 +1098,24 @@
       h += card('Section properties', `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th>A (in²)</th><th>ȳ from bottom (in)</th><th>I (in⁴)</th><th>S top of steel (in³)</th><th>S bottom (in³)</th><th></th></tr></thead><tbody>
         ${row('Steel', c.s, 'sec.s')}${row('Long-term 3n', c.c3, 'sec.c3')}${row('Short-term n', c.cn, 'sec.cn')}${c.comp ? row('Steel + rebar', c.cr, 'sec.cr') : ''}</tbody></table></div>
         ${c.comp ? '' : '<p class="note">Noncomposite girder: the steel section alone, no deck and no deck reinforcement in any property or in M<sub>p</sub> (6.10.1.1.1a), as on the Flexure tab.</p>'}
-        <div class="kv">${kv('n', U.fmt(R.nr.n, 3), 'n.n')}${kv('d (steel)', U.fmt(c.s.d, 3) + ' in', 'sec.s.d')}${kv(`M<sub>p</sub> (${c.region === 'pos' ? 'positive' : 'negative'})`, U.fmt(c.Mp, 1) + ' kip-ft', `pl.${c.region}.Mp`)}
+        <div class="kv">${kv('n', U.fmt(R.nr.n, 3), 'n.n')}${c.comp ? `<div><span>b<sub>eff</sub> (${lnName(R.bj)})</span><span>${U.fmt(R.beff, 2)} in <a class="wk" href="#" data-beffgo="${ui.g}:${R.bj}" title="Worked below, card Effective flange width (4.6.2.6.1)">§ b<sub>eff</sub></a></span></div>` : ''}${kv('d (steel)', U.fmt(c.s.d, 3) + ' in', 'sec.s.d')}${kv(`M<sub>p</sub> (${c.region === 'pos' ? 'positive' : 'negative'})`, U.fmt(c.Mp, 1) + ' kip-ft', `pl.${c.region}.Mp`)}
         ${kv('PNA y<sub>p</sub> from bottom', U.fmt(c.yp, 3) + ' in', `pl.${c.region}.yp`)}${kv('D6.1 case', esc(c.pl.cs), '')}${kv('D<sub>cp</sub>', U.fmt(c.Dcp, 3) + ' in', `pl.${c.region}.Dcp`)}
         ${c.region === 'pos' && c.Dp != null ? kv('D<sub>t</sub> / D<sub>p</sub>', `${U.fmt(c.Dt, 3)} / ${U.fmt(c.Dp, 3)} in`, 'pl.pos.Dp') : ''}${c.region === 'neg' && c.comp ? kv('D<sub>c</sub> (steel + rebar)', U.fmt(c.Dc, 3) + ' in', 'dc.steelrebar.bot.Dc') : ''}
         ${kv('D<sub>c</sub> steel, top / bottom in comp.', `${U.fmt(c.DcSteel.top, 3)} / ${U.fmt(c.DcSteel.bot, 3)} in`, 'dc.steel.top.Dc')}${kv('R<sub>h</sub>', U.fmt(c.Rh, 3), !c.comp ? 'rh.s.Rh' : c.region === 'pos' ? 'rh.cn.Rh' : 'rh.cr.Rh')}</div>
         ${c.pl.below ? '<div class="alert err">The plastic neutral axis falls below the web: outside Table D6.1-1 and D6.3.2 (see the work).</div>' : ''}
         ${R.lf.h0 ? `<div class="alert">Haunch taken as 0 in the composite properties (${esc(R.lf.cite.h)}; owner rule): see the Loads &amp; LLDF tab. Its weight stays in DC1.</div>` : ''}${R.nr.wc !== P.materials.concrete.wc ? `<div class="alert">E<sub>c</sub> from w<sub>c</sub> = ${U.fmt(R.nr.wc, 3)} kcf (w<sub>c</sub> for E<sub>c</sub>, Materials input tab).</div>` : ''}
-        ${R.warnings.length ? `<div class="alert">${R.warnings.map(w => esc(w.msg)).join('<br>')}</div>` : ''}`);
-      h += card('Worked steps', `<p class="note">Each value above links here (§). AASHTO LRFD 10th Ed. (2024). y is measured up from the bottom of the steel.</p>${stepsHtml(R.nr.steps.concat(c.steps))}`);
+        ${R.warnings.length ? `<div class="alert">${R.warnings.map(w => esc(w.msg)).join('<br>')}</div>` : ''}${R.W ? `<div class="alert" id="sec-ws">Uncoated weathering steel (${esc(OWN.cite(R.W.rule))}): these properties are of the design plates, less the sacrificial thickness: web ${U.fmt(R.s.tw, 4)} − ${U.fmt(R.W.w, 4)} = ${U.fmt(R.s.tw - R.W.w, 4)} in ${wk('ws.tw', '§')}, top flange ${U.fmt(R.s.topT, 4)} − ${U.fmt(R.W.t, 4)} = ${U.fmt(R.s.topT - R.W.t, 4)} in ${wk('ws.topT', '§')}, bottom flange ${U.fmt(R.s.botT, 4)} − ${U.fmt(R.W.b, 4)} = ${U.fmt(R.s.botT - R.W.b, 4)} in ${wk('ws.botT', '§')}. Every strength, service, fatigue and constructibility check and every deflection uses them; the girder self-weight, the stiffness for moments, shears and reactions, drawings and quantities use the plates as ordered. Setting: Materials tab.</div>` : ''}`);
+      h += hybCard(R);   // HYB (2026-12-08): only for a hybrid section
+      h += beffOutCard();   // IOUT (2026-12-04): the worked b_eff of each line, moved here from the Girders & plates input tab
+      h += card('Worked steps', `<p class="note">Each value above links here (§). AASHTO LRFD 10th Ed. (2024). y is measured up from the bottom of the steel.</p>${stepsHtml(R.nr.steps.concat(window.SBDRolled ? window.SBDRolled.steps(R.s) : [], R.wsSt || [], c.steps))}`);   // ROLL: a rolled segment's shape, tabulated values and three plates first
     }
     $('out').innerHTML = h;
     ST.wire($('out'), { onToggle: (k, open) => { if (open) secOpen.add(k); else secOpen.delete(k); } });
     if (window.SBDGfxA && $('gfx_sec') && R && !stale && !R.errors) window.SBDGfxA.section($('gfx_sec'), { P, R, seg: ui.seg + 1 });   // graphic (ui/gfxa.js)
   }
   $('out').addEventListener('click', e => { const ig = e.target.closest && e.target.closest('[data-icgo]'); if (ig) { e.preventDefault(); gotoErr(icErr[+ig.dataset.icgo]); return; }   // SBINV: a banner link
+    const bg = e.target.closest && e.target.closest('[data-beffgo]'); if (bg) { e.preventDefault(); beffGo(bg.dataset.beffgo); return; }   // BEFF: the worked b_eff of a line
+    const og = e.target.closest && e.target.closest('[data-otabgo]'); if (og) { e.preventDefault(); gotoOut(og.dataset.otabgo); return; }   // HYB: the Hybrid girder card's links to an output tab
     const gt = e.target.closest && e.target.closest('[data-goto]'); if (gt) { e.preventDefault(); ui.itab = gt.dataset.goto; saveUi(); drawInputs(); return; }   // a link to an input tab
     if (e.target.id === 'bCalc') { calc(); return; } const id = UL.onOutClick(e, ui); if (id) { saveUi(); drawOut(); const t = ST.reveal($('out'), id.replace(/^st-/, '')) || $(id); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } } });
   $('out').addEventListener('change', e => { if (e.target.id === 'o_region') { ui.region = e.target.value; saveUi(); calc(); } else if (UL.onOutChange(e, ui)) { saveUi(); drawOut(); } });
@@ -895,9 +1139,17 @@
   B_OLD.addEventListener('click', () => { const r = window.SBDLegacy.fromStorage(store || memStore); if (!r.ok) { alert(r.error); return; }
     if (!confirm('Import the project the old Steel Bridge Design autosaved in this browser? It replaces the current project here (export it first to keep it). The old app\'s data is not changed.')) return;
     loadAs(r.project, null, null); window.SBDLegacyUI.show(r.summary); });
+  if (window.SBDLgaUI) window.SBDLgaUI.init({ getP: () => P, dirty: () => pb.dirty(), loadNew: q => loadAs(q, null, null), replace: q => { P = q; ui.g = Math.min(ui.g, P.girders.length - 1); ui.seg = 0; changed(true); }, calc: () => calc() });   // LGA (2026-11-19): MIDAS .lga import / export (ui/lga.js)
 
+  /* SET (2026-11-26): the Settings window. mark(): the undo state when it opens; revert(m): Cancel puts the project back to it (the undo steps
+     made since then dropped, as if never made; if Undo went further back meanwhile, one undoable step instead) */
+  if (SET()) SET().init({ redraw: () => drawInputs(), mark: () => ({ n: undoS.length, snap, redo: redoS.slice() }),
+    revert: m => { if (JSON.stringify(P) === m.snap) return; const exact = undoS.length > m.n && undoS[m.n] === m.snap;
+      P = M.carryRec(P, JSON.parse(m.snap)); ui.g = Math.min(ui.g, P.girders.length - 1); ui.seg = Math.min(ui.seg, P.girders[ui.g].segments.length - 1);
+      if (exact) { undoS.length = m.n; redoS = m.redo; snap = m.snap; closeToast(); changed(true, true); } else changed(true); } });
   drawInputs(); calc();
-  if (window.SBDDashUI) window.SBDDashUI.init({ el: $('sbDashCol'), store, getP: () => P, ui: () => ui, goto: gotoOut, fix: i => gotoErr(icErr[i]), errUi: icO });   // DASH (2026-11-09)
+  if (window.SBDDashUI) window.SBDDashUI.init({ el: $('sbDashCol'), store, getP: () => P, ui: () => ui, goto: gotoOut, fix: i => gotoErr(icErr[i]), errUi: icO,
+    tabBusy: () => autoBusy || autoPend || !!$('autoMsg').querySelector('.spin') });   // DASH (2026-11-09); SBAR (2026-11-24): the auto-refresh lets the open tab's own run go first
   { const lc = LIB.getCur(LS);   // which saved project the autosave belongs to (nothing to lose when it is a blank new project)
     if (L.source === 'saved' && lc) { const r = LIB.open(LS, lc); if (r.ok) cur = { id: lc, text: norm(r.project) }; }
     else if (L.source === 'default') cur = { id: null, text: norm(P) };

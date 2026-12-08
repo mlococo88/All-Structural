@@ -11,7 +11,7 @@
   const A = 'AASHTO LRFD 10th Ed. ';
   const TOPICS = [
     { key: 'own', title: 'Owner load rules (η, m)', ref: A + '1.3.2.1', ids: /^ld\.(eta|mLL)$/, res: /^ld\.eta$/ },
-    { key: 'dl', title: 'Dead loads per girder (DC1, DC2, DW)', ref: A + '3.5.1', ids: /^ld\.(wg|wdeck|whaunch|wDC1|Pdia|wDC2|wDW)$/, res: /^ld\.wDC1$/ },
+    { key: 'dl', title: 'Dead loads per girder (DC1, DC2, DW)', ref: A + '3.5.1', ids: /^ld\.(wg|wdeck|havg|whaunch|wDC1|Pdia|wDC2|wDW)$/, res: /^ld\.wDC1$/ },
     // PR 3a-3: the Steel Bridge app's DC2 / DW distribution to each line (engine/bridge-dl.js, steps dl.*; only when distributed)
     { key: 'dld', title: 'DC2 and DW distributed to the girder lines (the Steel Bridge app\'s method)', ref: A + '3.5.1, 4.6.2.2.1; MassDOT BDM 3.5.3; RIDOT BDM 3.3.1', ids: /^dl\./, res: /^dl\.G\d+\.DC2$/ },
     { key: 'hlm', title: 'HL-93 moment per lane (simple span)', ref: A + '3.6.1.2, 3.6.1.3', ids: /^ld\.(Mtr|Mtd|Mln|M)$/, res: /^ld\.M$/ },
@@ -21,12 +21,22 @@
     { key: 'fgj', title: 'Box beam / slab: I and J (types f / g)', ref: A + '4.6.2.2.1, Eqs. C4.6.2.2.1-2, C4.6.2.2.1-3', ids: /^ld\.(fgI|Jtw|Jtb|Jtt|JtT|JyT|Jb0|Jh0|JA0|Jst|JhJ|JA|JIx|JIy|JIp|Jc|J|IJ)$/, res: /^ld\.J$/ },
     { key: 'int', title: 'Interior girder equations', ref: A + 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1', ids: /^ld\.(k|m1|m2|v1|v2)$/ },
     { key: 'ext', title: 'Exterior girder: lever rule, e, rigid section', ref: A + '4.6.2.2.2d, 4.6.2.2.3b', ids: /^ld\.(lever|eM|eV|rigid|rigXbar|rigXext|rigSx2|eM1|eM2|eV1|eV2|f48)$/ },
-    { key: 'df', title: 'Distribution factors used', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^ld\.(dfmRaw|dfvRaw|c1|skM|skV|dfm|dfv)$/, res: /^ld\.dfm$/ },
-    { key: 'll', title: 'Live load per girder', ref: A + '3.6.1.3, 4.6.2.2', ids: /^ld\.(xfp|xfn|xfv|MLL|VLL)$/, res: /^ld\.MLL$/ }];   // xf*: batch D1, the factors on imported live load
+    // NX-1 (2026-11-25): a NEXT F, per stem as type (k) (engine/lldf-next.js, steps ld.nx.*)
+    { key: 'nx', title: 'NEXT F beam: distribution per stem (type (k)), exterior stem candidates', ref: A + 'Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, C4.6.2.2.2d', ids: /^ld\.nx\./, res: /^ld\.nx\.gMi$/ },
+    { key: 'df', title: 'Distribution factors used', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^ld\.(dfmRaw|dfvRaw|c1|skM|skV|lo\.\w+|dfm|dfv)$/, res: /^ld\.dfm$/ },   // lo.*: LL-O, the distribution options (engine/lldf-opt.js; only with one on)
+    // AP-B (2026-11-23): the ranges of applicability of the distribution factor equations (engine/applicability.js, steps ld.ap.*)
+    { key: 'ap', title: 'Line-girder analysis: ranges of applicability of the distribution factors', ref: A + '4.6.2.2, Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1', ids: /^ld\.ap\./, res: /^ld\.ap\.r$/ },
+    // PL-A (2026-11-23): the pedestrian live load (engine/pl.js, steps ld.pl.*; only with one)
+    { key: 'pl', title: 'Pedestrian live load (with the vehicular live load)', ref: A + '3.6.1.6, 3.6.2.1, Table 3.4.1-1', ids: /^ld\.pl\./, res: /^ld\.pl\.MLLPL$/ },
+    // RSW (2026-12-01): the two live-load cases of RIDOT BDM 3.4.1.1.1 with a mountable sidewalk (engine/ridotsw.js, steps ld.sw.*; only with them)
+    { key: 'sw', title: 'RIDOT two live-load cases (BDM 3.4.1.1.1): mountable sidewalk', ref: 'RIDOT BDM (April 2026) 3.4.1.1.1, 3.4.1.1.2; ' + A + '3.6.1.1.1, 3.6.1.1.2, 3.6.1.6, C4.6.2.2.2d', ids: /^ld\.sw\./, res: /^ld\.sw\.cmp$/ },
+    // UT-N (2026-11-23): utilities on the noncomposite section and the future utility allowance (engine/ut.js, steps ld.ut.*; only with one)
+    { key: 'ut', title: 'Utilities on the noncomposite section (UT) and the future utility allowance (UF)', ref: A + '3.5.1, Tables 3.4.1-1, 3.4.1-2; as the Steel Bridge app', ids: /^ld\.ut\./, res: /^ld\.ut\.MuU$/ },
+    { key: 'll', title: 'Live load per girder', ref: A + '3.6.1.3, 4.6.2.2', ids: /^ld\.(xfp|xfn|xfv|MLL|VLL|imp)$/, res: /^ld\.MLL$/ }];   // xf*: batch D1, the factors on imported live load
   function output(ctx) {
     const { R, inp, P } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, df = R.df, cp = R.cp, own = R.own;
     const simple = !R.fe && !R.useExt, DL = window.PSBBridgeDL, dist = !!(DL && DL.on(P)), dg = window.PSBDesign.sel(P).g;   // PR 3a-3
-    let h = K().gcard('Loads graphic: cross-section', 'gfx_ld');
+    let h = (R.ap ? apCard(ctx) : '') + K().gcard('Loads graphic: cross-section', 'gfx_ld');   // AP-B: the applicability banner first
     // batch D1: with imported demands the DC2 / DW moments and shears are the file's (or the table's); the klf here gives the deflection only
     const xm = R.useExt ? '; <b>moments and shears imported</b> (Analysis tab), this w is used for the superimposed dead-load deflection only' : '';
     h += k.card('Owner load rules', k.kv([['Owner', k.esc(own ? own.owner : 'AASHTO')], ['Load modifier η (Strength I)', `${own ? ev('own.eta', 4) : '1.0000'} ${wk('ld.eta')}`],
@@ -35,7 +45,8 @@
     h += k.card('Dead loads on the design girder', `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Load</th><th class="lft">Section and source</th><th>Value</th><th></th></tr></thead><tbody>
       ${row('DC1 girder self-weight w<sub>g</sub>', 'non-composite; from the section', ev('wG', 4, 'klf'), wk('sec.g.wsw', '§', 'sec'))}
       ${row('DC1 deck slab', `non-composite; ${cp.extG ? 'exterior: (S/2 + overhang)' : 'tributary'} width`, ev('cp.wdkDeck', 4, 'klf'), cp.wdkDeck > 0 || +inp.ts > 0 ? wk('ld.wdeck') : '')}
-      ${cp.wdkHaunch > 0 ? row('DC1 haunch', 'non-composite; top flange width × haunch', ev('cp.wdkHaunch', 4, 'klf'), wk('ld.whaunch')) : ''}
+      ${R.hdc && !R.hdc.same ? row('DC1 haunch', `non-composite; ${R.g.isNext ? 'flange' : 'top flange'} width × the average haunch t̄<sub>h</sub> = max(t<sub>h</sub> + Δ<sub>deck</sub>/3, t<sub>h</sub>) = ${ev('hdc.tavg', 3, 'in')} ${wk('ld.havg')} (Δ<sub>deck</sub> = ${ev('hdc.d', 3, 'in')} ${wk('cb.deck', '§', 'camb')}, Camber & deflection tab)`, ev('cp.wdkHaunch', 4, 'klf'), wk('ld.whaunch'))
+        : cp.wdkHaunch > 0 ? row('DC1 haunch', `non-composite; top flange width × haunch${R.hdc && R.hdc.neg ? ' t<sub>h</sub> (the girder sags at deck placement: DC1 takes at least t<sub>h</sub>)' : ''}`, ev('cp.wdkHaunch', 4, 'klf'), wk('ld.whaunch')) : ''}
       ${(() => { const q1 = dist ? DL.line(P, dg) : null; return q1 && q1.DC1 != null   // PR 9: + the line's share of the added DC1 line loads
         ? row('DC1 additional (forms, …)', `non-composite; entered (Loads tab) + G${dg}'s share of the DC1 line loads (Cross-section tab), ${k.fx(q1.DC1, 4)} klf`, `${k.fx(+inp.loads.wNC, 4)} klf`, wk(`dl.G${dg}.DC1x`))
         : row('DC1 additional (forms, …)', 'non-composite; entered (Loads tab)', `${k.fx(+inp.loads.wNC, 4)} klf`, ''); })()}
@@ -51,8 +62,10 @@
       + `<p class="note">IM = 33 % on the truck and tandem (3.6.2.1).${simple ? '' : ' The continuous unit is analysed with the same vehicles on its influence lines (Analysis tab); these simple-span values are for reference.'}</p>`);
     const ext = df.ext, dfr = [['K<sub>g</sub>', df.isNext && df.kgOmitted ? 'not used (no topping)' : `${ev('df.Kg', 0, 'in⁴')} ${wk('ld.Kg')}`], ['e<sub>g</sub>', df.isNext && df.kgOmitted ? '—' : `${ev('df.eg', 3, 'in')} ${wk('ld.eg')}`],
       ['g<sub>M</sub>: one lane / two or more', `${ev('df.m1', 4)} / ${ev('df.m2', 4)} ${wk('ld.m1')}`], ['g<sub>V</sub>: one lane / two or more', `${ev('df.v1', 4)} / ${ev('df.v2', 4)} ${wk('ld.v1')}`],
-      ...(ext ? [['Lever rule (one lane, m = 1.2)', `${ev('df.lever', 4)} ${wk('ld.lever')}`], ['e<sub>M</sub> / e<sub>V</sub>', `${ev('df.eM', 4)} / ${ev('df.eV', 4)} ${wk('ld.eM')}`], ['Rigid cross-section', `${ev('df.rigid', 4)} (${df.rigidNL} lane${df.rigidNL === 1 ? '' : 's'}) ${wk('ld.rigid')}`]] : []),
+      ...(ext ? [['Lever rule (one lane, m = 1.2)', `${ev('df.lever', 4)} ${wk('ld.lever')}`], ['e<sub>M</sub> / e<sub>V</sub>', `${ev('df.eM', 4)} / ${ev('df.eV', 4)} ${wk('ld.eM')}${df.deLim ? `; d<sub>e</sub> = ${k.fx(df.deLim.de0, 2)} ft limited to −1.0 ft in e (4.6.2.2.2d) ${wk('ld.deLim')}` : ''}`], ['Rigid cross-section', `${ev('df.rigid', 4)} (${df.rigidNL} lane${df.rigidNL === 1 ? '' : 's'}) ${wk('ld.rigid')}`]] : []),
       ['Skew θ', ev('df.th', 1, '°')], ['Moment skew reduction r<sub>M</sub>', `${ev('df.skM', 4)} ${wk('ld.skM')}`], ['Shear skew correction', `${ev('df.skV', 4)} ${wk('ld.skV')}`],
+      ...optRows(R),
+      ...(df.nl1 ? [['One design lane (N<sub>L</sub> = 1)', `${df.nl1.w != null ? `roadway ${k.fx(df.nl1.w, 2)} ft: ` : ''}the one-lane factors only, g<sub>M</sub> / g<sub>V</sub> = ${ev('df.dfmRaw', 4)} / ${ev('df.dfvRaw', 4)} ${wk('ld.nl1.gM')}`]] : []),   // NL1
       ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
       ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
     // PS-35 (engine/lldf-fg.js): a box beam or voided slab: the type (f) / (g) factors
@@ -68,22 +81,120 @@
         ['g<sub>M</sub>: one lane / two or more', `${ev('df.m1', 4)} / ${ev('df.m2', 4)} ${wk('ld.m1')}`], ['g<sub>V</sub>: one lane / two or more', `${ev('df.v1', 4)} / ${ev('df.v2', 4)} ${wk('ld.v1')}`],
         ...(ext ? [['e<sub>M</sub>: one lane / two or more', `${ev('df.fg.eM1', 4)} / ${ev('df.fg.eM2', 4)} ${wk('ld.eM1')}`], ['e<sub>V</sub>: one lane / two or more', `${ev('df.fg.eV1', 4)} / ${ev('df.fg.eV2', 4)} ${wk('ld.eV1')}`]] : []),
         ['Skew θ (shear) / θ<sub>M</sub> (moment)', `${ev('df.fg.thV', 1, '°')} / ${ev('df.fg.thM', 1, '°')}`], ['Moment skew reduction r<sub>M</sub>', `${ev('df.skM', 4)} ${wk('ld.skM')}`], ['Shear skew correction c<sub>V</sub>', `${ev('df.skV', 4)} ${wk('ld.skV')}`],
+        ...optRows(R),
+        ...(df.nl1 ? [['One design lane (N<sub>L</sub> = 1)', `${df.nl1.w != null ? `roadway ${k.fx(df.nl1.w, 2)} ft: ` : ''}the one-lane column only, g<sub>M</sub> / g<sub>V</sub> = ${ev('df.dfmRaw', 4)} / ${ev('df.dfvRaw', 4)} ${wk('ld.nl1.gM')}`]] : []),   // NL1-FG (2026-12-03)
         ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
         ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
       const out = fg.out.length ? `<div class="alert" id="fgRange"><b>Outside the range of applicability (PS-35)</b><ul>${fg.out.map(o => `<li>${k.esc(o.text)}</li>`).join('')}</ul>The equations are used all the same (flagged here, in the design warnings and the Report): check the factors (refined analysis, 4.6.3, or enter them on the Loads tab).</div>` : '';
       h += k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} ${window.PSBLldfFG.kindOf(R.g)}, type (${fg.type}) (PS-35${R.g.box && R.g.box.solid ? ', PS-36' : ''})`, k.kv(rows) + out
-        + `<p class="note" id="fgNote">${inp.loads.dfAuto ? `AASHTO LRFD 10th Ed. equations for concrete beams in multibeam decks, cross-section type (${fg.type}) of Table 4.6.2.2.1-1 (Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c): the multiple presence is in the equations; no lever rule or rigid-section check. I and J of the section to which traffic is applied (4.6.2.2.1); J ${jsrc}. The moved engine's type (k) factors are not used (DF<sub>M</sub> ${k.fx(fg.engine.dfm, 4)}, DF<sub>V</sub> ${k.fx(fg.engine.dfv, 4)}: K<sub>g</sub> / 12 L t<sub>s</sub>³ does not apply to adjacent beams).` : 'Distribution factors entered on the Loads tab (the type (f) / (g) values are shown for reference).'} Position and skew from the bridge (<a href="#" data-goin="gird">Design girder card</a>); J override: <a href="#" data-goin="loads">Loads tab</a>.</p>`);
-    } else {
+        + `<p class="note" id="fgNote">${inp.loads.dfAuto ? `AASHTO LRFD 10th Ed. equations for concrete beams in multibeam decks, cross-section type (${fg.type}) of Table 4.6.2.2.1-1 (Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c): the multiple presence is in the equations; no lever rule or rigid-section check. I and J of the section to which traffic is applied (4.6.2.2.1); J ${jsrc}. The moved engine's type (k) factors are not used (DF<sub>M</sub> ${k.fx(fg.engine.dfm, 4)}, DF<sub>V</sub> ${k.fx(fg.engine.dfv, 4)}: K<sub>g</sub> / 12 L t<sub>s</sub>³ does not apply to adjacent beams).` : 'Distribution factors entered on the Loads tab (the type (f) / (g) values are shown for reference).'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>); J override: <a href="#" data-goin="loads">Loads tab</a>.${df.nl1 ? ' One design lane (N<sub>L</sub> = 1; NL1, Art. 3.6.1.1.1): a second lane cannot be loaded, so the one-lane column of the tables is used alone: interior g<sub>M1</sub> / g<sub>V1</sub>, exterior e<sub>M1</sub> g<sub>M1</sub> / e<sub>V1</sub> g<sub>V1</sub> (with I or J outside Table 4.6.2.2.3a-1 the shear factor is still the larger of the shear equation and the moment factor, both of one lane).' : ''}</p>`);
+    } else if (df.nx && window.PSBLldfNext) h += window.PSBLldfNext.card(ctx);   // NX-1: a NEXT F, per stem (engine/lldf-next.js)
+    else {
     // PS-42 (engineer decision 2026-11-14): a MassDOT NEDBT with no topping keeps the engine's type (k) factors, flagged next to the DF
     const SCn = window.PSBSections, nt = SCn && SCn.noTopText ? SCn.noTopText(inp) : '';
     h += k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} girder${df.isNext ? ' (NEXT)' : ''}`, k.kv(dfr)
       + (nt ? `<div class="alert" id="nedbtNoTop"><b>NEDBT without a topping: the distribution factor is likely very conservative</b> ${nt} The moment factors g<sub>M1</sub> ${wk('ld.m1')} and g<sub>M2</sub> ${wk('ld.m2')} are worked in the Loads &amp; LLDF steps.</div>` : '')
-      + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird">Design girder card</a>).</p>`);
+      + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`);
     }
+    if (R.pl) h += pedCard(ctx);   // PL-A: the pedestrian live load of this girder line
+    if (R.swCases && R.swCases.cite) h += swCard(ctx);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1
+    else if (R.swNA) h += k.card('RIDOT two live-load cases (BDM 3.4.1.1.1)', `<div class="alert" id="swNA" role="status">${k.esc(R.swNA.text)}</div>`, 'card-sw');
+    if (R.ut) h += utCard(ctx);    // UT-N: the noncomposite utilities of this girder line
     if (R.useExt) h += importedLL(ctx);   // batch D1: the imported live load and its factors
     h += everyLine(ctx);   // 2026-11-15 (batch C): the dead loads and distribution factors of every girder line (the steel app's tables)
     h += k.card('Worked steps: loads and distribution factors', `<p class="note">AASHTO LRFD 10th Ed. (2024). Every result is the engine's value.</p>${k.steps(ctx.W.loads.steps, TOPICS, OPEN)}`);
     return h;
+  }
+  /* optRows(R) (LL-O, 2026-11-23): the rows of the distribution factor card for the optional distribution options (engine/lldf-opt.js; R.df.opt
+     only when one is on and applies): the shear skew correction applied, the interior girder's factors and whether a factor was raised,
+     each with the § of its worked step. No option: no row (the card as before). Display only. */
+  function optRows(R) {
+    const q = R.df && R.df.opt, k = K(), wk = k.wk, T = window.PSBLldfOpt ? window.PSBLldfOpt.TXT : null; if (!q || !T) return [];
+    const rows = [];
+    if (q.skewV === 'ext') rows.push([`Shear skew correction applied (option "${T.ext}")`, `<span id="loCV">${k.fx(q.cV, 4)}</span> ${wk('ld.lo.cV')}${q.skewOff ? ` (not applied to this interior girder; all girders: DF<sub>V</sub> ${k.fx(q.dfv0, 4)})` : q.fgKeep ? ' (adjacent beams keep it)' : ''}`]);
+    if (q.extMin && q.int) rows.push([`Interior girder DF<sub>M</sub> / DF<sub>V</sub> (option "${T.extMin}", S<sub>int</sub> = ${k.fx(q.int.S, 3)} ft)`, `<span id="loInt">${k.fx(q.int.dfm, 4)} / ${k.fx(q.int.dfv, 4)}</span> ${wk('ld.lo.dfmI')}`],
+      ['Exterior DF<sub>M</sub> / DF<sub>V</sub> before the option', `${k.fx(q.dfm0, 4)} / ${k.fx(q.dfv0, 4)} ${wk('ld.lo.dfmE')}: ${q.policyM || q.policyV ? `<b id="loPol">${q.policyM && q.policyV ? 'both' : q.policyM ? 'DF<sub>M</sub>' : 'DF<sub>V</sub>'} raised to interior (policy)</b>` : '<span id="loPol">the exterior factors govern, no change</span>'}`]);
+    else if (q.extMin && q.ext && q.extMinOff) rows.push([`Option "${T.extMin}"`, `not applied to adjacent box beams and deck slabs (types f / g): this beam's own factors ${wk('ld.lo.pol')}`]);
+    else if (q.extMin && q.ext) rows.push([`Option "${T.extMin}"`, `no interior girder line: no change ${wk('ld.lo.pol')}`]);
+    return rows;
+  }
+  /* apCard(ctx) (AP-B, 2026-11-23; the Steel Bridge app's SA4 banner): is the line-girder analysis with the approximate distribution
+     factors permitted for the girder shown? R.ap (engine/applicability.js): each tested value with its range, table and result, the other
+     items (curvature, skew effects not computed), the level (FAIL counts in the verdict: the check "LLDF range of applicability") */
+  function apCard(ctx) {
+    const { R } = ctx, k = K(), a = R.ap, wk = k.wk; if (!a || !a.family) return '';
+    const LV = { fail: 'FAIL', warn: 'WARNING', note: 'NOTE', ok: 'OK' }, cls = { fail: 'sd-fail', warn: 'sd-review', note: '', ok: 'sd-pass' };
+    const f = v => String(+(+v).toFixed(3)), rng = q => !isFinite(q.hi) ? `≥ ${f(q.lo)}` : q.lo === -Infinity ? `≤ ${f(q.hi)}` : `${f(q.lo)} to ${f(q.hi)}`;
+    const st = q => a.entered ? 'not tested' : q.ok ? 'OK' : LV[q.level];
+    const rows = a.items.map(q => `<tr${!a.entered && !q.ok && q.level === 'fail' ? ' class="apBad" style="background:#fdecec"' : ''}><td class="lft">${k.esc(q.name)}</td><td>${k.fx(q.value, q.d)} ${k.esc(q.unit)} ${wk('ld.ap.' + q.key)}</td><td>${rng(q)} ${k.esc(q.unit)}</td><td class="lft">${k.esc(q.table)}</td><td class="lft"><b class="${a.entered ? '' : q.ok ? 'sd-pass' : cls[q.level]}">${st(q)}</b>${!a.entered && !q.ok && q.note ? ' ' + k.esc(q.note) : ''}${!a.entered && !q.ok && q.link ? ' ' + wk(q.link) : ''}</td></tr>`).join('');
+    const extra = a.extra.map(q => `<tr><td class="lft">${k.esc(q.title)}</td><td>${k.esc(q.val)}</td><td></td><td></td><td class="lft"><b class="${cls[q.level]}">${LV[q.level]}</b> ${k.esc(q.msg)}</td></tr>`).join('');
+    const head = a.entered ? 'Distribution factors entered (Loads tab): the ranges of the equations are not tested.'
+      : a.level === 'fail' ? `<b>FAIL: ${a.bad.length} value${a.bad.length > 1 ? 's' : ''} outside the range of applicability of the distribution factor equations.</b> A line-girder analysis with these factors is not permitted: use a refined analysis (4.6.3) and enter its factors on the <a href="#" data-goin="loads">Loads tab</a> (an entered factor is not flagged), or change the layout. Counted in the verdict (check "LLDF range of applicability") ${wk('ld.ap.r')}.`
+      : a.level === 'warn' ? 'WARNING: a value is outside its range by an accepted exception (below); the factors are used.'
+      : a.items.some(q => q.lever && !q.ok) ? `The approximate distribution factors apply with the lever rule where the equations' range is exceeded (N<sub>b</sub> = 3 or S &gt; 16 ft: Art. 4.6.2.2.1 and the tables' N<sub>b</sub> = 3 rows, NOTE below) ${wk('ld.ap.r')}.`
+      : `The approximate distribution factor equations apply: every tested value is inside its range ${wk('ld.ap.r')}.`;
+    return k.card(`Line-girder analysis applicability: ${k.esc(a.kind)}`, `<div class="${a.level === 'fail' && !a.entered ? 'alert err' : a.level === 'warn' ? 'alert' : 'note'}" id="apBanner" data-aplevel="${a.entered ? 'entered' : a.level}" role="${a.level === 'fail' ? 'alert' : 'status'}">${head}</div>
+      <div class="tscroll"><table class="tbl" id="apTbl"><thead><tr><th class="lft">Item</th><th>Value</th><th>Range</th><th class="lft">AASHTO LRFD 10th Ed.</th><th class="lft">Result</th></tr></thead><tbody>${rows}${extra}</tbody></table></div>
+      <p class="note">The values the distribution factors of this girder line were computed with (S, t<sub>s</sub>, L, N<sub>b</sub>, K<sub>g</sub>, d<sub>e</sub>, the larger skew of the span's supports). As the Steel Bridge app's applicability check: a computed factor outside its range is a FAIL; entered factors are not tested. Every girder type and line is tested (the check summary and the Summary tab show the ones that fail).</p>`, 'card-ap');
+  }
+  /* utCard(ctx) (UT-N, 2026-11-23): the utility on the noncomposite section (UT) and the future utility allowance (UF) of the girder shown
+     (R.ut, engine/ut.js): the line's shares, their moments and shears on the girder alone, the load factors and where each enters, each
+     with the § of its worked step; with an allowance, the checks whose ratio is larger with it absent. Display only. */
+  function utCard(ctx) {
+    const { R, P } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, q = R.ut, dg = window.PSBDesign.sel(P).g, DL = window.PSBBridgeDL, dist = !!(DL && DL.on(P));
+    const hasT = q.wUT !== 0, hasF = q.wUF !== 0, f = (v, d) => (typeof v === 'number' && isFinite(v) ? k.fx(v, d) : '—');
+    // one column per load: the share, its effects on the girder alone, the load factors and where it enters, each with its §
+    const c = (t, u) => `<td>${hasT ? t : '—'}</td><td>${hasF ? u : '—'}</td>`;
+    const tbl = `<div class="tscroll"><table class="tbl" id="utTbl"><thead><tr><th class="lft">Noncomposite utilities of this girder line</th><th>Utility (UT)</th><th>Future utility allowance (UF)</th></tr></thead><tbody>
+      <tr><td class="lft">Line load on this girder line</td>${c(`<b>${ev('ut.wUT', 4, 'klf')}</b> ${dist ? wk(`dl.G${dg}.UTN`) : wk('ld.ut.wUT')}`, `<b>${ev('ut.wUF', 4, 'klf')}</b> ${dist ? wk(`dl.G${dg}.UF`) : wk('ld.ut.wUF')}`)}</tr>
+      <tr><td class="lft">Moment at midspan (simple span, girder alone)</td>${c(`${ev('ut.MUT', 1, 'kip-ft')} ${wk('ld.ut.MUT')}`, `${ev('ut.MUF', 1, 'kip-ft')} ${wk('ld.ut.MUF')}`)}</tr>
+      <tr><td class="lft">Shear at the support</td>${c(`${ev('ut.VUT', 2, 'kip')} ${wk('ld.ut.VUT')}`, `${ev('ut.VUF', 2, 'kip')} ${wk('ld.ut.VUF')}`)}</tr>
+      <tr><td class="lft">Strength I load factor</td>${c(`${ev('ut.gUT', 2)} ${wk('ld.ut.gUT')}<br><span class="unit">${q.wUT >= 0 ? '0.65 where it relieves' : '1.50 where it adds'}</span>`, `1.25 or 0 ${wk('ld.ut.abs')}<br><span class="unit">present or absent</span>`)}</tr>
+      <tr><td class="lft">Service I / III (girder section)</td>${c('1.00', '1.00 or 0')}</tr>
+      <tr><td class="lft">Losses (elastic gain, Δf<sub>cd</sub>)</td>${c('as DC1', 'as DC1 when present')}</tr>
+      <tr><td class="lft">Camber (Δ<sub>dk</sub>)</td>${c(q.dUT != null ? `${ev('ut.dUT', 3, 'in')} ${wk('ld.ut.cam')}` : `included ${wk('ld.ut.cam')}`, `not in the camber ${wk('ld.ut.cam')}`)}</tr>
+      <tr><td class="lft">Load rating</td>${c('with DW (γ<sub>DW</sub>)', 'with DC, where it adds')}</tr></tbody></table></div>`;
+    const rows = [['w<sub>NC</sub> the engine takes (with the utilities)', `${k.fx(+ctx.inp.loads.wNC, 4)} klf ${wk('ld.ut.wNC')}`]];
+    if (hasT) rows.push(['Strength I, UT above the 1.25 of DC1: ΔM<sub>u</sub>', `${ev('ut.dMu', 1, 'kip-ft')} ${wk('ld.ut.dMu')}`], ['Strength I, UT above the 1.25 of DC1: ΔV<sub>u</sub>', `${ev('ut.dVu', 2, 'kip')} ${wk('ld.ut.dVu')}`]);
+    rows.push(['Strength I moment of the utilities at midspan', `<b>${ev('ut.MuU', 1, 'kip-ft')}</b> ${wk('ld.ut.MuU')}`]);
+    rows.push(['Service stress at midspan, bottom', `${ev('ut.fb', 4, 'ksi')} ${wk('ld.ut.fb')}`], ['Service stress at midspan, top', `${ev('ut.ft', 4, 'ksi')} ${wk('ld.ut.ft')}`]);
+    if (q.gain != null) rows.push(['Their part of the elastic gain of DC1', `${ev('ut.gain', 3, 'ksi')} ${wk('ld.ut.gain')}`]);
+    let abs = '';
+    if (hasF && q.abs) {
+      const g = q.abs.rows.filter(r => r.gov === 'absent');
+      abs = `<div id="utAbs" data-n="${g.length}"><p class="note"><b>Future utility allowance present or absent, whichever governs</b> ${wk('ld.ut.abs')}: the design is computed with the allowance (γ 1.25, Service 1.00: the values on every tab) and without it (γ 0). ${g.length ? `${g.length} check${g.length > 1 ? 's have' : ' has'} a larger ratio with it absent; each is in the check summary as "UF absent: …".` : 'No check has a larger ratio with it absent: the state with it present governs every check.'}</p>`
+        + `<div class="tscroll"><table class="tbl" id="utAbsTbl"><thead><tr><th class="lft">Check</th><th>Ratio, allowance present</th><th>Ratio, allowance absent</th><th>Governs</th></tr></thead><tbody>${q.abs.rows.map(r => `<tr${r.gov === 'absent' ? ' class="utAbsGov"' : ''}><td class="lft">${k.esc(r.n)}</td><td>${f(r.rP, 4)}</td><td>${f(r.rA, 4)}</td><td>${r.gov === 'absent' ? '<b>absent</b>' : Object.is(r.rP, r.rA) ? 'same' : 'present'}</td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+    return k.card('Utilities on the noncomposite section' + (hasF ? ' and the future utility allowance' : ''), tbl + k.kv(rows) + abs
+      + `<p class="note" id="utNote">The line loads of the <a href="#" data-goin="xsec">Cross-section tab</a> (categories "Utility (noncomposite, DW factors)" and "Future utility allowance (noncomposite, γ 1.25/0)"), distributed to the girder lines as the Steel Bridge app distributes them. They act on the precast girder alone, on the simple span, so they are added to w<sub>NC</sub> and are inside every DC1 of the <a href="#" data-gotab="an">Analysis</a>, Losses, Stresses, Flexure, Shear, Camber and Rating tabs. ${hasT ? 'The utility takes the DW load factors (AASHTO LRFD 10th Ed. Table 3.4.1-2: 1.50, 0.65 where it relieves): M<sub>u</sub> and V<sub>u</sub> carry "+ (γ<sub>UT</sub> − 1.25) M<sub>UT</sub>" beside the 1.25 of DC1; in the rating it is with DW. ' : ''}${hasF ? 'The future utility allowance takes 1.25 or 0 (present or absent, whichever governs each check) and is not in the camber. ' : ''}Service I and III: γ = 1.00 on the girder section.</p>`, 'card-ut');
+  }
+  /* pedCard(ctx) (PL-A, 2026-11-23): the pedestrian live load of the girder shown (R.pl, engine/pl.js): w_PL of the line (the distribution's
+     step), M_PL and V_PL and the live load the checks take, each linked to its worked step; where it is and is not used */
+  function pedCard(ctx) {
+    const { R, P } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, q = R.pl, dg = window.PSBDesign.sel(P).g, DL = window.PSBBridgeDL, dist = !!(DL && DL.on(P));
+    if (q.mode === 'ext') return k.card('Pedestrian live load', `<div class="alert" id="plExt">${k.esc(window.PSBPL.WARN_EXT)}</div>`, 'card-pl');
+    return k.card('Pedestrian live load (AASHTO LRFD 10th Ed. 3.6.1.6)', k.kv([['w<sub>PL</sub> on this girder line', `<b>${ev('pl.w', 4, 'klf')}</b> ${dist ? wk(`dl.G${dg}.PL`) : wk('ld.pl.w')}`],
+      [`M<sub>PL</sub> at midspan${q.mode === 'cont' ? ' (continuous unit)' : ''}`, `${ev('pl.Mmid', 1, 'kip-ft')} ${wk('ld.pl.M')}`], ['V<sub>PL</sub> at the support', `${ev('pl.Vsup', 2, 'kip')} ${wk('ld.pl.V')}`],
+      ...(q.pier || []).map((p, i) => [`M<sub>PL,n</sub> at the ${p.side} pier`, `${ev(`pl.pier.${i}.M`, 1, 'kip-ft')} ${wk('ld.pl.Mn' + i)}`]),
+      ['M<sub>LL+IM</sub> + M<sub>PL</sub> at midspan (the checks)', `<b>${k.fx(q.Mhl + q.Mmid, 1)} kip-ft</b> ${wk('ld.pl.MLLPL')}`], ['V<sub>LL+IM</sub> + V<sub>PL</sub> at the support (the checks)', `<b>${k.fx(q.Vhl + q.Vsup, 2)} kip</b> ${wk('ld.pl.VLLPL')}`]])
+      + `<p class="note" id="plNote">The sidewalk load of the <a href="#" data-goin="xsec">Cross-section tab</a>, distributed to the girder lines as the Steel Bridge app distributes it; no distribution factor, no dynamic load allowance (3.6.2.1). It acts with the vehicular live load and takes its load factor (Table 3.4.1-1): added to LL+IM in Strength I, Service I and Service III on the <a href="#" data-gotab="an">Analysis</a>, Stresses, Flexure and Shear tabs and in the load rating. Not in the fatigue check (3.6.1.4.1) nor in the live-load deflection (2.5.2.6.2). The HL-93 values above (M<sub>LL+IM</sub>, V<sub>LL+IM</sub> per girder) are without it.</p>`, 'card-pl');
+  }
+  /* swCard(ctx) (RSW, 2026-12-01): the two live-load cases of RIDOT BDM 3.4.1.1.1 of the girder shown (R.swCases, engine/ridotsw.js): each case's
+     traffic faces, roadway, N_L, d_e, distribution factors and w_PL, each linked to its worked step (ld.sw.*, the Loads & LLDF tab's own steps
+     ld.dfm / ld.dfv for case 1); the case taken at the governing points (Analysis tab, an.sw.*); fatigue, deflection and the rating */
+  function swCard(ctx) {
+    const { R } = ctx, k = K(), wk = k.wk, C = R.swCases, fx = (v, d) => (v == null || !isFinite(v) ? '—' : k.fx(v, d)), SD = { L: 'left', R: 'right' };
+    const ev = (p, d, u) => k.ev(R, 'swCases.' + p, d, u), at = C.at, mid = at ? at('Mpos', R.L / 2) : null, sup = at ? at('Vx', 0) : null;
+    const tr = (lab, a, b) => `<tr><td class="lft">${lab}</td><td>${a}</td><td>${b}</td></tr>`;
+    const rows = [tr('Traffic faces r<sub>L</sub> / r<sub>R</sub> from the deck edges (ft)', `${fx(C.r1.L, 2)} / ${fx(C.r1.R, 2)}`, `${fx(C.r2.L, 2)} / ${fx(C.r2.R, 2)}`),
+      tr('Roadway w (ft)', `${ev('w.0', 2)} ${wk('ld.sw.w1')}`, `${ev('w.1', 2)} ${wk('ld.sw.w2')}`), tr('Design lanes N<sub>L</sub>', `${ev('NL.0', 0)} ${wk('ld.sw.NL1')}`, `${ev('NL.1', 0)} ${wk('ld.sw.NL2')}`),
+      ...(C.ext ? [tr('d<sub>e</sub> of this girder (ft)', `${ev('de.0', 3)} ${wk('ld.sw.de1')}`, `${ev('de.1', 3)} ${wk('ld.sw.de2')}`)] : []),
+      tr('DF<sub>M</sub> (lanes)', `${ev('dfm1', 4)} ${wk('ld.dfm')}`, `${ev('dfm2', 4)} ${wk('ld.sw.dfm2')}`), tr('DF<sub>V</sub> (lanes)', `${ev('dfv1', 4)} ${wk('ld.dfv')}`, `${ev('dfv2', 4)} ${wk('ld.sw.dfv2')}`),
+      tr('w<sub>PL</sub> on this line (klf)', `${ev('wPL.0', 4)} ${wk('ld.sw.PL1')}`, `${ev('wPL.1', 4)} ${wk('ld.sw.PL2')}`),
+      ...(mid ? [tr('Factored m M<sub>LL+IM</sub> + M<sub>PL</sub> at midspan (kip-ft)', `${mid.case === 1 ? '<b>' : ''}${fx(mid.f1 / 12, 1)}${mid.case === 1 ? '</b>' : ''}`, `${mid.case === 2 ? '<b>' : ''}${fx(mid.f2 / 12, 1)}${mid.case === 2 ? '</b>' : ''} ${wk('an.sw.M', '§', 'an')}`)] : []),
+      ...(sup ? [tr('Factored m V<sub>LL+IM</sub> + V<sub>PL</sub> at the support (kip)', `${sup.case === 1 ? '<b>' : ''}${fx(sup.f1, 2)}${sup.case === 1 ? '</b>' : ''}`, `${sup.case === 2 ? '<b>' : ''}${fx(sup.f2, 2)}${sup.case === 2 ? '</b>' : ''} ${wk('an.sw.V', '§', 'an')}`)] : [])];
+    return k.card('RIDOT two live-load cases (BDM 3.4.1.1.1): mountable sidewalk', `<div class="tscroll"><table class="tbl" id="swTbl"><thead><tr><th class="lft"></th><th>Case 1: lanes over the sidewalk, no PL</th><th>Case 2: curb to curb, with PL</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+      + `<p class="note" id="swNote">The ${C.sides.map(s => SD[s]).join(' and ')} sidewalk${C.sides.length > 1 ? 's are' : ' is'} mountable (no thicker than ${fx(C.mH, 2)} in, the mountable curb height of Settings ${wk('ld.sw.mount')}), so ${k.esc(C.cite)} asks for two cases and the more conservative governs. Case 1 is this tab's own run (the factors above it use d<sub>e,1</sub> and N<sub>L,1</sub>). Case 2's factors count the pedestrian load as a loaded lane for m in the lever rule and the rigid section (RIDOT BDM 3.4.1.1.2; the approximate equations keep m built in). At every station and for each effect the checks take the case with the larger factored m X<sub>LL+IM</sub> + X<sub>PL</sub> ${wk('ld.sw.cmp')} (m on HL-93 only); fatigue and the live-load deflection the larger factor without the pedestrian load ${wk('ld.sw.fat')}; the load rating case 1, no pedestrian load ${wk('ld.sw.rate')} (<a href="#" data-gotab="rt">Rating tab</a>). Both cases at the governing points: <a href="#" data-gotab="an">Analysis tab</a>.</p>`, 'card-sw');
   }
   /* importedLL(ctx) (batch D1, 2026-11-15; the old app's Loads card O:6225-6243): the live load of a type whose demands come from a MIDAS file
      or a custom table: the factors DF × m per effect and the midspan / support values the engine takes, each linked to its worked step */
@@ -91,9 +202,10 @@
     const { R, P } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, D = window.PSBDemands, T = window.PSBDemandsUI ? window.PSBDemandsUI.shownType(P) : null;
     const d = D && T ? D.describe(P, T) : { what: 'imported', detail: '' }, F = D ? D.fac(ctx.inp) : null, x = R.ext || {};
     return k.card('Live load from the imported demands', k.kv([['Source', `${k.esc(d.what)} (<a href="#" data-goin="loads">Loads tab, Demands card</a>)`],
-      ['Span of the file', x.sel ? `span ${x.sel.idx || '—'}: ${k.fx(+x.sel.x0, 2)}–${k.fx(+x.sel.x1, 2)} ft, ${x.nStations} stations` : '—'], ['LL type', k.esc(x.liveLoadType || '—')],
+      ['Span used', x.sel ? `span ${x.sel.idx || '—'}: ${k.fx(+x.sel.x0, 2)}–${k.fx(+x.sel.x1, 2)} ft, ${x.nStations} stations` : '—'], ['LL type', k.esc(x.liveLoadType || '—')],
       ['f<sub>+M</sub> = DF<sub>+M</sub> m', `${F ? k.fx(F.pos, 3) : '—'} ${wk('ld.xfp')}`], ['f<sub>−M</sub> = DF<sub>−M</sub> m', `${F ? k.fx(F.neg, 3) : '—'} ${wk('ld.xfn')}`], ['f<sub>V</sub> = DF<sub>V</sub> m', `${F ? k.fx(F.v, 3) : '—'} ${wk('ld.xfv')}`],
       ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]])
+      + (R.imp ? `<div class="alert" id="impNote" role="status"><b>Imported demands are used as given.</b> ${k.esc(R.imp.text)} ${wk('ld.imp')}</div>` : '')
       + '<p class="note">Impact is in the imported live load (not applied again); DF and m per effect from the Loads tab (blank = 1.0). The distribution factors above are this app\'s own: used for the fatigue check (this app\'s fatigue truck) (and shown for comparison), not for the imported live load. The imported values at every station and their combinations: <a href="#" data-gotab="an">Analysis tab</a>.</p>');
   }
   /* everyLine(ctx): 2026-11-15 (batch C; the steel app's Loads & LLDF "dead loads of every girder line" and "LLDF of every girder × region"):
@@ -108,7 +220,7 @@
     if (!A || !A.cells || !A.cells.length) return window.PSBBridge && window.PSBBridge.hasTypes(ctx.P) ? k.card('Dead loads and distribution factors of every girder line', '<p class="note">Shown once every girder type × line is computed (the Summary tab runs them).</p>') : '';
     const P = ctx.P, d = window.PSBDesign.sel(P), DL = window.PSBBridgeDL, dist = !!(DL && DL.on(P));
     const go = (c, tab, st) => `<a class="wk" href="#" data-sumgo="${c.k}|${c.g}|${tab}|${k.esc(st)}|" title="Worked: ${tab === 'lds' ? 'Loads &amp; LLDF' : tab === 'sec' ? 'Section properties' : 'Stresses'} tab with this girder type and line">§</a>`;
-    const meth = R => { const df = R.df || {}; if (R.useExt) return 'imported'; if (df.fg) return `type (${df.fg.type}), ${df.ext ? 'exterior' : 'interior'}`; return df.ext ? 'exterior: lever rule, e, rigid section' : `interior: equations${df.isNext ? ' (NEXT)' : ''}`; };
+    const meth = R => { const df = R.df || {}; if (R.useExt) return 'imported'; if (df.fg) { const lf = window.PSBLldfOpt ? window.PSBLldfOpt.label(R) : ''; return `type (${df.fg.type}), ${df.ext ? 'exterior' : 'interior'}${lf ? '; ' + lf : ''}`; } const lo = window.PSBLldfOpt ? window.PSBLldfOpt.label(R) : '', nxl = df.nx && window.PSBLldfNext ? window.PSBLldfNext.label(R) : '', lv = window.PSBLldfLever ? window.PSBLldfLever.label(R) : '', t = (nxl ? nxl : df.ext ? 'exterior: lever rule, e, rigid section' : `interior: equations${df.isNext ? ' (NEXT)' : ''}`) + (lv ? `; ${lv}` : ''); return lo ? `${t}; ${lo}` : t; };   // LV-3: the lever rule (N_b = 3 / S > 16 ft)
     const cs = A.cells.slice().sort((a, b) => a.s - b.s || a.g - b.g);
     const rows = cs.map(c => { const R = c.R, on = c.g === d.g && c.s === d.s, lab = k.esc((P.types[c.k] || {}).label || '');
       if (!R || R.error) return `<tr><td>${c.s}</td><td class="lft">G${c.g}</td><td class="lft">${lab}</td><td class="lft" colspan="9">engine error${R && R.error ? ': ' + k.esc(R.error) : ''}</td></tr>`;
@@ -145,7 +257,7 @@
     const { R } = ctx, k = K(), ev = (p, d) => k.ev(R, p, d);
     let L = null; try { L = llOf(ctx); } catch (e) { console.warn(e); }
     const ext = L && L.kind === 'ext'; if (ext && !L.cases.some(c => c.key === LL.cur)) LL.cur = 'lever';
-    const cap = () => window.PSBXsFig.legend(window.PSBXsFig.model(ctx.P, window.PSBDesign.sel(ctx.P).s)) + `<p class="vk-cap">G${window.PSBDesign.sel(ctx.P).g} (outlined) is the line shown on the output tabs. Entered on the <a href="#" data-goin="xsec">Cross-section tab</a> (bays, overhangs, barriers, sidewalks) and the <a href="#" data-goin="gird">Girders &amp; strands tab</a> (girder types and sections). Display only.</p>`;
+    const cap = () => window.PSBXsFig.legend(window.PSBXsFig.model(ctx.P, window.PSBDesign.sel(ctx.P).s)) + `<p class="vk-cap">G${window.PSBDesign.sel(ctx.P).g} (outlined) is the line shown on the output tabs. Entered on the <a href="#" data-goin="xsec">Cross-section tab</a> (bays, overhangs, barriers, sidewalks) and the <a href="#" data-goin="gird@types">Girders &amp; strands tab</a> (girder types and sections). Display only.</p>`;
     const H = VK().detCard(slot, { id: 'ldFig', title: 'Cross-section: girder sections, lanes and wheels, d<sub>e</sub>', sub: `span ${window.PSBDesign.sel(ctx.P).s}, girder lines from the left deck edge`,
       seg: ext ? { label: 'LLDF case', items: L.cases.map(c => [c.key, k.esc(c.label)]), cur: LL.cur, on: key => { LL.cur = key; slot.querySelectorAll('[data-vkseg]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vkseg === key))); H.redraw(); const n = slot.querySelector('#ldLLNote'); if (n) n.outerHTML = llCap(ctx, L); } } : null,
       top: VK().tiles([{ label: 'DC1 w<sub>DC1</sub>', value: ev('wDk', 3), unit: 'klf' }, { label: 'DC2', value: ev('wBar', 3), unit: 'klf' }, { label: 'DW', value: ev('wDW', 3), unit: 'klf' },

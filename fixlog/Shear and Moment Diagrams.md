@@ -2035,3 +2035,13 @@ Review of 2026-11-07, LOW findings. L7 (closed-form FER) is a separate PR. Every
 - CSS after `#smdPrj .pshare .btn{…}`: `#smdHo .hoGrp`, `.hoRow`, `.hoRow .pshare`, `.hoFrom`, `@media print{#smdHo{display:none!important}}`. Line endings kept (the file mixes CRLF and LF).
 - **Provisions:** none. **Check case:** main vs branch probe (seeded `projectMeta`; Use shared project info → Share project info): the dialogs, the project name and all localStorage keys byte-identical (times normalised): `projectMeta(.updatedAt)`, the autosave.
 - **Saved data (§5):** none. **Decisions (pending engineer review):** this tool has no Project tab; the card is in its Project area (sidebar), next to the Project card, so no link is left. **Other copies:** none.
+
+## 2026-12-08 — overnight pending-log run (SMVER) — published continuous-beam coefficients pinned in the solver test   [tests only; no tool change]
+- **Request:** pending note 2026-12-08 (steel-bridge chat, engineer's request for all apps): verify against published worked examples.
+- **Test:** `tests/smd-verify.mjs` section 4 (drives the page's own solver headless, as sections 1–3); `tests/README.md` lists it.
+  - Source: AISC Steel Construction Manual (15th ed.), Table 3-23, continuous-beam cases (the same coefficients in The Engineering ToolBox, "Continuous Beams - Moment and Reaction Support Forces", https://www.engineeringtoolbox.com/continuous-beam-moment-reaction-support-forces-distributed-point-loads-d_1988.html). Cited, not copied.
+  1. Two equal spans 20 ft, P = 10 kips at each centre: R_A 0.3125P = 3.125, R_B 1.375P = 13.75, M_B −0.1875PL = −37.5, M+ 0.156PL = 31.25. Tool: 3.1250, 13.7500, −37.5000, 31.2500. **Match.**
+  2. Two equal spans 20 ft, P = 10 kips at the centre of span 1: R_A 13P/32 = 4.0625, R_B 11P/16 = 6.875, R_C −3P/32 = −0.9375, M_B −3PL/32 = −18.75, M under the load 13PL/64 = 40.625. Tool: the same to 1e-4. **Match.**
+  3. Three equal spans 20 ft, w = 1.5 klf: R_A 0.4wL = 12, R_B 1.1wL = 33, M_B −0.10wL² = −60, M+ 0.08wL² = 48 (end span) and 0.025wL² = 15 (centre span), δ 0.0069wL⁴/EI. Tool: 12.0000, 33.0000, −60.0000, 47.9981, 15.0000, δ 0.3 % under the rounded coefficient (exact 0.00688). **Match**; the end-span peak (at 0.4L = 8 ft) falls between the tool's stations, so the diagram's peak reads 47.998 (0.004 % low): a display sampling effect, not a calculation difference.
+- No difference found: no [CALC] item. Source pages could not be opened from the session's network (search only); the coefficients are the exact three-moment results, re-derived in the test comments. The pending item stays open for a textbook example with unequal spans / partial loads.
+- **Formulas, factors, units, code references, saved data:** none changed.

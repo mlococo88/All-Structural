@@ -19,6 +19,7 @@
 <script>window.addEventListener("beforeprint",function(){try{if(window.ixxPrintPrep)window.ixxPrintPrep();}catch(e){}});</script>
 <script src="shared/report.js"></script>
 <script>window.addEventListener("beforeprint",function(){try{if(window.ixxPrintFill)window.ixxPrintFill();}catch(e){}});</script>
+<script src="shared/report-pdf.js"></script>   <!-- IXPDF (2026-12-08): "Save PDF" on the Report step, a bookmarked PDF of the report (as Steel / PS Bridge, PDFX); jsPDF, svg2pdf, MathJax and the fonts loaded on first use -->
 <script src="shared/list-input.js"></script>
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -76,78 +77,13 @@
        bridgeSuite.v1.designBeam — the selected beam. Whichever app writes it,
            the others follow: same tab through onChange(), other tabs through the
            browser's storage event.
-     This block is byte-identical in index.html / Prestressed Bridge Design.html
-     (psbeam.html until 2026-10-22) / lldf.html — edit it in one place and copy it
-     to the other two. (ST-Girder left the suite on 2026-10-19; stgirder.html was
-     removed on 2026-10-22.)
+     The code is in shared/bridge-suite-boot.js (SharedBridgeBoot, BSB 2026-11-28:
+     moved from the identical blocks of index.html / lldf.html / Prestressed Bridge
+     Design.html; edit it there). (ST-Girder left the suite on 2026-10-19;
+     stgirder.html was removed on 2026-10-22.)
      ═══════════════════════════════════════════════════════════════════════════ -->
-<script>
-(function(){
-"use strict";
-if(window.BridgeBeam) return;
-var NS='bridgeSuite.v1', K_SEL=NS+'.designBeam', K_ROS=NS+'.beamRoster';
-var S_SEL='bridge-design-beam', S_ROS='bridge-beam-roster', VER=1;
-var subs=[];
-function rd(k,s){ try{ var raw=localStorage.getItem(k); if(!raw) return null; var o=JSON.parse(raw);
-  if(!o||o._schema!==s||(o.schemaVersion||1)>VER) return null; return o; }catch(e){ return null; } }
-function wr(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); return true; }catch(e){ return false; } }
-function roster(){ return rd(K_ROS,S_ROS); }
-function get(){ return rd(K_SEL,S_SEL); }
-function emit(){ var s=get(),r=roster(); subs.slice().forEach(function(f){ try{f(s,r);}catch(e){} }); }
-function beamOf(r,i){ var b=(r&&r.beams)||[],k; for(k=0;k<b.length;k++) if(+b[k].i===+i) return b[k]; return null; }
-// Default pick: the 1st interior roadway beam (MassDOT's usual design beam), else any
-// interior beam, else the middle of the layout.
-function defaultIndex(r){ var b=(r&&r.beams)||[],i;
-  for(i=0;i<b.length;i++) if(b[i].cls==='first-int') return b[i].i;
-  for(i=0;i<b.length;i++) if(b[i].type==='int') return b[i].i;
-  return b.length?b[Math.floor((b.length-1)/2)].i:1; }
-function set(index,r,by){
-  r=r||roster(); index=Math.max(1,Math.round(+index||1));
-  if(r&&r.Nb) index=Math.min(index,r.Nb);
-  var b=beamOf(r,index), prev=get(), same=prev&&+prev.index===index;
-  var o={_schema:S_SEL,schemaVersion:VER,index:index,
-    label:(b&&b.label)||(same&&prev.label)||('B'+index),
-    cls:(b&&b.cls)||(same?prev.cls:null), clsLabel:(b&&b.clsLabel)||(same?prev.clsLabel:null),
-    ab:(b&&b.ab)||(same?prev.ab:null), type:(b&&b.type)||(same?prev.type:null),
-    Nb:(r&&r.Nb)||(prev&&prev.Nb)||null, setBy:by||(prev&&prev.setBy)||'', setAt:new Date().toISOString()};
-  wr(K_SEL,o); emit(); return o; }
-function publishRoster(o){
-  o=o||{}; o._schema=S_ROS; o.schemaVersion=VER; o.producedAt=new Date().toISOString();
-  var old=roster();
-  if(old&&JSON.stringify(Object.assign({},old,{producedAt:0}))===JSON.stringify(Object.assign({},o,{producedAt:0}))) return old;
-  if(!wr(K_ROS,o)) return null;
-  var s=get();
-  set((s&&s.index&&(!o.Nb||s.index<=o.Nb))?s.index:defaultIndex(o), o, (s&&s.setBy)||o.producer||'');
-  return o; }
-// Per-beam distributed dead load (klf) for the given beam, or the selected one.
-function dl(index){
-  var r=roster(), s=get(), b=beamOf(r,index==null?(s&&s.index):index);
-  return b?{i:b.i,label:b.label,cls:b.cls,clsLabel:b.clsLabel,type:b.type,trib:+b.trib||0,
-    dc1:+b.dc1||0,dc2:+b.dc2||0,dw:+b.dw||0,pl:+b.pl||0,selfWt:+b.selfWt||0}:null; }
-// True when the caller's own girder count disagrees with the published roster.
-function mismatch(nb){ var r=roster(); return (r&&r.Nb&&nb&&+nb!==+r.Nb)?{mine:+nb,roster:+r.Nb}:null; }
-window.BridgeBeam={KEY_SEL:K_SEL,KEY_ROS:K_ROS,SCHEMA_SEL:S_SEL,SCHEMA_ROS:S_ROS,VERSION:VER,
-  get:get,set:set,roster:roster,publishRoster:publishRoster,defaultIndex:defaultIndex,
-  beamOf:beamOf,dl:dl,mismatch:mismatch,
-  onChange:function(f){ subs.push(f); return function(){ var k=subs.indexOf(f); if(k>=0) subs.splice(k,1); }; },
-  refresh:emit};
-window.addEventListener('storage',function(e){ if(!e.key||e.key===K_SEL||e.key===K_ROS) emit(); });
-/* Shared chip styling, injected here so every app renders the chip identically
-   without any of them having to carry the rules in its own stylesheet. */
-var css=".beamchip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid #c7d1db;"
- +"border-radius:999px;background:#f7f9fc;font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;"
- +"color:#16212e;white-space:nowrap;vertical-align:middle}"
- +".beamchip .bc-k{color:#6b7a8c;text-transform:uppercase;letter-spacing:.06em;font-size:9.5px}"
- +".beamchip select{font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#1d4ed8;"
- +"border:1px solid #c7d1db;border-radius:5px;background:#fff;padding:1px 4px;max-width:250px;cursor:pointer}"
- +".beamchip .bc-v{color:#1d4ed8;font-weight:700}"
- +".beamchip .bc-warn{color:#b3261e;font-weight:700;font-size:9.5px}"
- +"@media print{.beamchip{border-color:#999;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}"
- +".beamchip select{border:none;-webkit-appearance:none;appearance:none}}";
-var st=document.createElement('style'); st.textContent=css;
-(document.head||document.documentElement).appendChild(st);
-})();
-</script>
+<script src="shared/bridge-suite-boot.js"></script>
+<script>SharedBridgeBoot.beam();</script>
 </head>
 <body>
 <div id="root"></div>
@@ -159,80 +95,7 @@ var st=document.createElement('style'); st.textContent=css;
      One localStorage channel; keyed library + latest pointer; explicit version guard.
      Spec: handoff-data-format-spec.md
      ═════════════════════════════════════════════════════════════════════════ -->
-<script>
-(function(){
-  var NS='bridgeSuite.v1';
-  var SCHEMA='psbeam-external-demands';          // canonical shared id (both design apps accept)
-  var K_HANDOFFS=NS+'.handoffs', K_LATEST=NS+'.latestId', K_UPDATED=NS+'.updatedAt';
-  var KEEP_N=20, KEEP_DAYS=30;                   // hand-off pruning, see prune()
-  function K_ADOPTED(app){ return NS+'.adopted.'+app; }
-  function slug(s){ return (s==null?'':(''+s)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'untitled'; }
-  function lsOK(){ try{ var k='__bh_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }catch(e){ return false; } }
-  function readMap(){ try{ return JSON.parse(localStorage.getItem(K_HANDOFFS)||'{}')||{}; }catch(e){ return {}; } }
-  function verOf(p){ return (p&&p.schemaVersion!=null)?p.schemaVersion:((p&&p._version!=null)?p._version:1); }
-  function stamp(p){
-    var out={}; for(var k in p){ if(Object.prototype.hasOwnProperty.call(p,k)) out[k]=p[k]; }
-    out._schema=SCHEMA;                                  // steelbeam export sets its own id — reset to shared
-    out.schemaVersion=verOf(p);
-    out.producer=p.generatedBy||p.producer||'MCT Generator';
-    out.producedAt=p.generatedAt||p.producedAt||new Date().toISOString();
-    var proj=p.project||'';
-    var mem=(p.member&&(p.member.key||p.member.type))||'';
-    out.handoffId=slug(proj)+'__'+slug(mem);
-    return out;
-  }
-  /* The hand-off map was never cleaned, and every tool opened from file:// in
-     Chrome/Edge shares one ~5 MB storage area (X-S8). On each publish, keep the
-     newest KEEP_N entries that are at most KEEP_DAYS old (an entry with no
-     readable date passes the age test but ranks last). Always kept, whatever
-     their age: the entry being published, and the one the latest pointer names
-     -- the only entry the design apps read, so the one a receiver may not have
-     pulled yet. Entry format and keys are unchanged; only old entries go. */
-  function prune(map,keep){
-    var ids=Object.keys(map), cutoff=Date.now()-KEEP_DAYS*864e5, out={};
-    ids.sort(function(a,b){ return String((map[b]||{}).producedAt||'').localeCompare(String((map[a]||{}).producedAt||'')); });
-    ids.forEach(function(id,i){
-      var t=Date.parse((map[id]||{}).producedAt||''), fresh=isNaN(t)||t>=cutoff;
-      if(keep.indexOf(id)>=0||(i<KEEP_N&&fresh)) out[id]=map[id];
-    });
-    return out;
-  }
-  function publish(raw){
-    if(!lsOK()) return {ok:false,reason:'localStorage unavailable'};
-    var p=stamp(raw);
-    try{
-      var map=readMap(); map[p.handoffId]=p;
-      map=prune(map,[p.handoffId,localStorage.getItem(K_LATEST)]);
-      localStorage.setItem(K_HANDOFFS,JSON.stringify(map));
-      localStorage.setItem(K_LATEST,p.handoffId);
-      localStorage.setItem(K_UPDATED,p.producedAt);
-      return {ok:true,handoffId:p.handoffId,payload:p};
-    }catch(e){
-      try{ if(window.BridgeApps&&window.BridgeApps.storageWarn) window.BridgeApps.storageWarn('the analysis hand-off',e); }catch(x){}
-      return {ok:false,reason:e&&e.message||('storage error')};
-    }
-  }
-  function tokenOf(p){ return p?((p.handoffId||'')+'@'+(p.producedAt||'')):''; }
-  function readOne(id){
-    if(!lsOK()) return null;
-    var map=readMap(); var key=id||localStorage.getItem(K_LATEST);
-    var p=key&&map[key]; if(!p) return null;
-    return {id:key, version:verOf(p), token:tokenOf(p), payload:p};
-  }
-  function list(){
-    var map=readMap();
-    return Object.keys(map).map(function(k){ var p=map[k];
-      return {id:p.handoffId, project:p.project, member:(p.member&&p.member.key)||'', at:p.producedAt, version:verOf(p)};
-    }).sort(function(a,b){ return (b.at||'').localeCompare(a.at||''); });
-  }
-  function latestId(){ return lsOK()?localStorage.getItem(K_LATEST):null; }
-  function adoptedId(app){ return lsOK()?localStorage.getItem(K_ADOPTED(app)):null; }
-  function markAdopted(app,id){ try{ localStorage.setItem(K_ADOPTED(app),id); }catch(e){} }
-  window.BridgeHandoff={ NS:NS, SCHEMA:SCHEMA, K_LATEST:K_LATEST, K_UPDATED:K_UPDATED,
-    slug:slug, lsOK:lsOK, publish:publish, readOne:readOne, list:list,
-    latestId:latestId, adoptedId:adoptedId, markAdopted:markAdopted, tokenOf:tokenOf };
-})();
-</script>
+<script>SharedBridgeBoot.handoff();</script>
 <!-- ═════════════════════════════════════════════════════════════════════════════
      Bridge Suite geometry change tracker (v1) — MCT publishes section zones,
      member geometry, and other design inputs; PS/ST detect changes and prompt
@@ -240,34 +103,7 @@ var st=document.createElement('style'); st.textContent=css;
      Keys: bridgeSuite.v1.geometryChanges  { producedAt, changes:[{field,oldVal,newVal}...] }
            bridgeSuite.v1.geometryChanges.adopted.<app>  timestamp of last adopted change
      ═════════════════════════════════════════════════════════════════════════ -->
-<script>
-(function(){
-  var NS='bridgeSuite.v1';
-  var K_GEOM_CHANGES=NS+'.geometryChanges', K_GEOM_AT=NS+'.geometryChanges.updatedAt';
-  function K_ADOPTED_GEOM(app){ return NS+'.geometryChanges.adopted.'+app; }
-  function lsOK(){ try{ var k='__gct_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }catch(e){ return false; } }
-  function publishGeometryChanges(changes){
-    if(!lsOK() || !changes || changes.length===0) return {ok:false,reason:'no changes'};
-    try{
-      var payload={ schemaVersion:1, producer:'MCT Generator', producedAt:new Date().toISOString(), changes:changes };
-      localStorage.setItem(K_GEOM_CHANGES,JSON.stringify(payload));
-      localStorage.setItem(K_GEOM_AT,payload.producedAt);
-      return {ok:true, payload:payload};
-    }catch(e){ return {ok:false,reason:e&&e.message||'storage error'}; }
-  }
-  function readGeometryChanges(){
-    if(!lsOK()) return null;
-    try{ return JSON.parse(localStorage.getItem(K_GEOM_CHANGES)||'null'); }catch(e){ return null; }
-  }
-  function adoptedGeometryAt(app){ return lsOK()?localStorage.getItem(K_ADOPTED_GEOM(app)):null; }
-  function markGeometryAdopted(app,at){ try{ localStorage.setItem(K_ADOPTED_GEOM(app),at); }catch(e){} }
-  window.BridgeGeometryChanges={
-    NS:NS, K_GEOM_CHANGES:K_GEOM_CHANGES, K_GEOM_AT:K_GEOM_AT,
-    publishGeometryChanges:publishGeometryChanges, readGeometryChanges:readGeometryChanges,
-    adoptedGeometryAt:adoptedGeometryAt, markGeometryAdopted:markGeometryAdopted
-  };
-})();
-</script>
+<script>SharedBridgeBoot.geometry();</script>
 <!-- ═══════════════════════════════════════════════════════════════════════════
      Bridge Suite unified project registry (v1) — one named project spans all
      three apps; each app owns a "slice". Same-origin localStorage; identical in
@@ -276,1152 +112,9 @@ var st=document.createElement('style'); st.textContent=css;
            (projects saved before 2026-10-19 may also hold a "stgirder" slice; no app reads it now)
            bridgeSuite.v1.currentProjectId  · bridgeSuite.v1.migrated.<app>
      ═════════════════════════════════════════════════════════════════════════ -->
-<script>
-(function(){
-  "use strict";
-  var NS='bridgeSuite.v1', K_PROJ=NS+'.projects', K_CUR=NS+'.currentProjectId';
-  function K_MIG(app){ return NS+'.migrated.'+app; }
-  function lsOK(){ try{var k='__bp_t';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;} }
-  function now(){ try{return new Date().toISOString();}catch(e){return '';} }
-  function newId(){ return 'bp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6); }
-  function readReg(){ try{return JSON.parse(localStorage.getItem(K_PROJ)||'{}')||{};}catch(e){return {};} }
-  function writeReg(r){ try{localStorage.setItem(K_PROJ,JSON.stringify(r));return true;}
-    catch(e){ try{ if(window.BridgeApps&&window.BridgeApps.storageWarn) window.BridgeApps.storageWarn('the shared project',e); }catch(x){} return false;} }
-  function raw(){ return readReg(); }
-  function list(){ var r=readReg(); return Object.keys(r).map(function(id){var e=r[id];
-    return {id:id,name:e.name,savedAt:e.savedAt,apps:Object.keys(e.slices||{}),hasDemands:!!e.demands};})
-    .sort(function(a,b){return (b.savedAt||'').localeCompare(a.savedAt||'');}); }
-  function get(id){ return readReg()[id]||null; }
-  function getSlice(id,app){ var e=readReg()[id]; return (e&&e.slices&&e.slices[app]!=null)?e.slices[app]:null; }
-  function saveSlice(id,name,app,data){
-    if(!lsOK()) return null;
-    var r=readReg();
-    if(!id||!r[id]){ id=id||newId(); r[id]={name:name||'Untitled',savedAt:now(),slices:{}}; }
-    if(name) r[id].name=name;
-    if(!r[id].slices) r[id].slices={};
-    r[id].slices[app]=data; r[id].savedAt=now();
-    return writeReg(r)?id:null;
-  }
-  function setDemands(id,demands){ var r=readReg(); if(!r[id])return false; r[id].demands=demands; r[id].savedAt=now(); return writeReg(r); }
-  function getDemands(id){ var e=readReg()[id]; return e?(e.demands||null):null; }
-  function del(id){ var r=readReg(); delete r[id]; var ok=writeReg(r); if(current()===id) setCurrent(null); return ok; }
-  function delSlice(id,app){ var r=readReg(); if(r[id]&&r[id].slices){ delete r[id].slices[app]; r[id].savedAt=now(); return writeReg(r); } return false; }
-  function rename(id,name){ var r=readReg(); if(!r[id])return false; r[id].name=name; return writeReg(r); }
-  function current(){ try{return localStorage.getItem(K_CUR)||null;}catch(e){return null;} }
-  function setCurrent(id){ try{ if(id) localStorage.setItem(K_CUR,id); else localStorage.removeItem(K_CUR);}catch(e){} }
-  function migrated(app){ try{return localStorage.getItem(K_MIG(app))==='1';}catch(e){return false;} }
-  function setMigrated(app){ try{localStorage.setItem(K_MIG(app),'1');}catch(e){} }
-  // Import an app's legacy { id:{name,savedAt,...} } library once; merge into shared projects by NAME.
-  function migrate(app, legacyObj, pick){
-    if(!lsOK()||migrated(app)){ return; }
-    try{
-      var r=readReg(), byName={};
-      Object.keys(r).forEach(function(id){ byName[r[id].name]=id; });
-      Object.keys(legacyObj||{}).forEach(function(lid){
-        var le=legacyObj[lid]; if(!le) return;
-        var name=le.name||'Untitled', id=byName[name];
-        if(!id){ id=newId(); r[id]={name:name,savedAt:le.savedAt||now(),slices:{}}; byName[name]=id; }
-        if(!r[id].slices) r[id].slices={};
-        if(r[id].slices[app]==null){ var d=pick?pick(le):le; if(d!=null) r[id].slices[app]=d; }
-        if(le.savedAt && (!r[id].savedAt || String(le.savedAt)>String(r[id].savedAt))) r[id].savedAt=le.savedAt;
-      });
-      writeReg(r); setMigrated(app);
-    }catch(e){}
-  }
-  window.BridgeProjects={ NS:NS, K_PROJ:K_PROJ, K_CUR:K_CUR, ok:lsOK,
-    raw:raw, list:list, get:get, getSlice:getSlice, saveSlice:saveSlice,
-    setDemands:setDemands, getDemands:getDemands, del:del, delSlice:delSlice,
-    rename:rename, current:current, setCurrent:setCurrent, migrate:migrate, migrated:migrated };
-})();
+<script>SharedBridgeBoot.registry('mct');</script>
 
-/* ============================================================================
-   SHARED APP PATHS  ·  bridgeSuite.v1.appPaths
-   ----------------------------------------------------------------------------
-   The three apps link to each other by bare file name: MCT frames "lldf.html" and
-   opens "Prestressed Bridge Design.html" (app id psbeam; psbeam.html is its redirect
-   page since 2026-10-22) in a new tab since 2026-10-22, every app's back link points
-   at "index.html". That works only while each file is named exactly what
-   the others expect. Rename one, keep a second download called
-   "psbeam (1).html", or serve the folder from something that answers unknown
-   paths with the index page, and a link lands on the wrong document -- or on a
-   second copy of the app you were already in -- instead of failing loudly.
-
-   So each app writes down where it actually lives the moment it is opened, and
-   the others prefer that recorded path over the built-in guess. Open a file
-   once, directly, and every link to it is right from then on, whatever it is
-   called. A path the engineer types in by hand is pinned and outranks both.
-
-   Sightings are filed BY FOLDER. The browser keeps one storage area for every
-   local file on the machine, so a bare file name is not enough: opening an
-   ST-Girder copy saved as "index.html" in some other folder used to tell the
-   MCT in this folder that ST-Girder was "index.html" -- which, here, is the
-   MCT itself. Now a sighting only answers for the folder it was made in, and
-   no app will ever resolve a sibling to its own file name.
-
-   This block is byte-identical in index.html / Prestressed Bridge Design.html /
-   lldf.html. Edit one, edit all three. (ST-Girder left the suite on 2026-10-19;
-   since 2026-10-22 it runs only inside Steel Bridge Design.html, GirderDetail's
-   file, as its Design & Rating view, and stgirder.html was removed.)
-   ========================================================================== */
-(function(){
-  var KEY='bridgeSuite.v1.appPaths';
-  var DEF={mct:'index.html', psbeam:'Prestressed Bridge Design.html', lldf:'lldf.html'};
-  var NAMES={mct:'MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};
-  var ME='';                                   // which app this file is, set by boot()
-  var MAXDIRS=24;                              // folders remembered per app
-  function read(){ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } }
-  function write(o){ try{ localStorage.setItem(KEY,JSON.stringify(o)); return true; }catch(e){ storageWarn('the app-path record',e); return false; } }
-  function now(){ return new Date().toISOString(); }
-  /* A write to the shared browser storage that fails because the storage is
-     FULL is shown, not swallowed (X-S8). Every tool opened from file:// in
-     Chrome/Edge shares one ~5 MB area, so once it fills, every autosave and
-     hand-off stops at once. One banner per page, one line per item; the other
-     shared blocks reach it through window.BridgeApps.storageWarn. */
-  var warned={};
-  function isQuota(e){ return !!e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||
-    e.code===22||e.code===1014||/quota/i.test(String(e.message||''))); }
-  function storageWarn(what,e){
-    if(!isQuota(e)||warned[what]) return false;
-    warned[what]=true;
-    var show=function(){ try{
-      var b=document.getElementById('bridgeStorageWarn');
-      if(!b){
-        b=document.createElement('div'); b.id='bridgeStorageWarn'; b.setAttribute('role','alert');
-        b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:#fdecea;color:#7a1a12;'
-          +'border:1px solid #b3261e;border-radius:6px;padding:8px 34px 8px 12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-        var x=document.createElement('button'); x.type='button'; x.textContent='\u00d7'; x.title='Dismiss'; x.setAttribute('aria-label','Dismiss');
-        x.style.cssText='position:absolute;top:4px;right:6px;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#7a1a12';
-        x.onclick=function(){ if(b.parentNode) b.parentNode.removeChild(b); };
-        b.appendChild(x); document.body.appendChild(b);
-      }
-      var line=document.createElement('div');
-      line.textContent='\u26a0 Browser storage is full: '+what+' was not saved. Export your work as JSON now, then delete old projects to free space.';
-      b.appendChild(line);
-    }catch(x){} };
-    if(document.body) show(); else { try{ document.addEventListener('DOMContentLoaded',show); }catch(x){} }
-    return true;
-  }
-  /* This app's own file name as the browser sees it. Decoded, because a name
-     with a space arrives percent-encoded and the value is shown to a human. */
-  function selfFile(){
-    try{
-      var last=(location.pathname||'').split('/').pop()||'';
-      try{ last=decodeURIComponent(last); }catch(e){}
-      return last;
-    }catch(e){ return ''; }
-  }
-  /* The folder this file sits in, as a URL ending in "/". Every relative link
-     between the apps resolves against it, so it is what a sighting must be
-     filed under. */
-  function selfDir(){
-    try{
-      var h=String(location.href||'').split('#')[0].split('?')[0];
-      var i=h.lastIndexOf('/'); return i<0?'':h.slice(0,i+1);
-    }catch(e){ return ''; }
-  }
-  function same(a,b){ return String(a||'').toLowerCase()===String(b||'').toLowerCase(); }
-  function prune(at){
-    var ks=Object.keys(at); if(ks.length<=MAXDIRS) return at;
-    ks.sort(function(a,b){ return String((at[b]||{}).seenAt).localeCompare(String((at[a]||{}).seenAt)); });
-    var out={}; ks.slice(0,MAXDIRS).forEach(function(k){ out[k]=at[k]; }); return out;
-  }
-  /* What is recorded for an app, for THIS folder. Entries written before
-     sightings were filed by folder carry no folder at all; they are still
-     honoured, since they were almost always made next door. */
-  function entry(app){
-    var o=read(), e=o[app]; if(!e) return null;
-    var d=selfDir();
-    if(e.at&&e.at[d]) return {file:e.at[d].file, pinned:!!e.at[d].pinned, legacy:false};
-    if(e.file&&!e.dir) return {file:e.file, pinned:!!e.pinned, legacy:true};
-    return null;
-  }
-  /* Record where this app lives. A sighting never overwrites a pin made for
-     the same folder -- if the engineer said which file is PS-Beam, a stray
-     copy does not get to argue. */
-  function register(app){
-    var f=selfFile(); if(!f||!NAMES[app]) return '';
-    var d=selfDir(), o=read(), e=o[app]||{}, at=e.at||{}, cur=at[d];
-    if(cur&&cur.pinned) return cur.file;
-    if(cur&&cur.file===f&&e.dir===d) return f;
-    at[d]={file:f, pinned:false, seenAt:now()};
-    at=prune(at);
-    // A pin from before folders were tracked keeps its place at the top level.
-    o[app]=(e.pinned&&!e.dir)
-      ? {file:e.file, pinned:true, seenAt:e.seenAt, at:at}
-      : {file:f, pinned:false, seenAt:now(), dir:d, at:at};
-    write(o); return f;
-  }
-  /* Point an app at a file for THIS folder (pinned unless told otherwise), or
-     forget what this folder knows about it with an empty name. Refuses to
-     point a sibling at this very file. */
-  function set(app,file,pinned){
-    if(!NAMES[app]) return false;
-    var d=selfDir(), o=read(), e=o[app]||{}, at=e.at||{};
-    var f=String(file||'').trim();
-    if(f){
-      if(ME&&app!==ME&&same(f,selfFile())) return false;
-      var r={file:f, pinned:pinned!==false, seenAt:now()};
-      at[d]=r;
-      o[app]={file:f, pinned:r.pinned, seenAt:r.seenAt, dir:d, at:prune(at)};
-    } else {
-      delete at[d];
-      if(!e.dir||e.dir===d){                  // the top level described this folder
-        if(Object.keys(at).length) o[app]={at:at}; else delete o[app];
-      } else o[app]=Object.assign({},e,{at:at});
-    }
-    return write(o);
-  }
-  function path(app){
-    var e=entry(app), f=e&&e.file||'';
-    // Never send a sibling link back to this same file: that is how the MCT
-    // ended up framing a second copy of itself under the ST-Girder button.
-    if(f&&ME&&app!==ME&&same(f,selfFile())) f='';
-    return f||DEF[app]||'';
-  }
-  function info(app){ var e=entry(app);
-    return {app:app, name:NAMES[app]||app, file:path(app),
-      pinned:!!(e&&e.pinned), known:!!(e&&e.file)}; }
-  function all(){ var out={}; Object.keys(NAMES).forEach(function(k){ out[k]=info(k); }); return out; }
-  /* Tell whoever framed us who we are, so a wrong file is caught and named
-     rather than silently displayed. Repeated for a couple of seconds because a
-     parent that has just created the iframe may not have its listener up yet,
-     and a heavy app may not reach this line until well after the frame exists. */
-  function announce(app){
-    if(!NAMES[app]) return;
-    var msg={source:'bridge-suite', hello:app, file:selfFile(), title:NAMES[app]};
-    var send=function(){ try{ if(window.self!==window.top) window.parent.postMessage(msg,'*'); }catch(e){} };
-    send();
-    try{ if(document.readyState!=='complete') window.addEventListener('load',send); }catch(e){}
-    var n=0, t=setInterval(function(){ send(); if(++n>=8) clearInterval(t); },400);
-    // ...and then answer forever. The burst above only covers the first ~3 s after
-    // this frame boots; if the parent missed every one of those hellos -- its
-    // listener or the frame ref was not up yet, the file came off OneDrive slowly,
-    // or the tab was in the background -- a single miss used to be permanent, and
-    // the parent would drop a full-screen "Could not open" over an app that had in
-    // fact loaded and was working. This standing listener lets the parent re-ask at
-    // any time with a {whois:true} ping, so the handshake self-heals instead of
-    // requiring a full reload of the suite.
-    // Only the page framing this one, the window that opened it, or a frame
-    // this window holds may ask (X-S10; same rule as the abutment / EDM links).
-    var asker=function(src){
-      if(!src) return false;
-      try{
-        if(window.parent!==window&&src===window.parent) return true;
-        if(window.opener&&src===window.opener) return true;
-        for(var i=0;i<window.frames.length;i++) if(window.frames[i]===src) return true;
-      }catch(x){}
-      return false;
-    };
-    try{ window.addEventListener('message',function(e){
-      var d=e&&e.data; if(d&&d.source==='bridge-suite'&&d.whois&&asker(e.source)) send();
-    }); }catch(e){}
-  }
-  function boot(app){ if(NAMES[app]) ME=app; register(app); announce(app); }
-  /* Where to send the browser for a sibling app, honouring the recorded path. */
-  function href(app){ return path(app); }
-  window.BridgeApps={ KEY:KEY, DEFAULTS:DEF, NAMES:NAMES, selfFile:selfFile, selfDir:selfDir,
-    register:register, announce:announce, boot:boot, set:set, path:path, href:href,
-    info:info, all:all, storageWarn:storageWarn };
-})();
-
-try{ window.BridgeApps.boot('mct'); }catch(e){}
-
-/* ============================================================================
-   SHARED CHANNEL LOCKS  ·  bridgeSuite.v1.locks
-   ----------------------------------------------------------------------------
-   A "lock" is a standing subscription to a shared channel. While a channel is
-   LOCKED, every app that consumes it adopts new values the moment they are
-   published, shows the affected inputs read-only (driven by the producing app),
-   and records what changed. While a channel is UNLOCKED the old behaviour
-   applies: an orange "data available" badge that the engineer clicks to adopt.
-
-   Lock state is shared across all three apps — locking the distribution-factor
-   channel anywhere locks it everywhere. Each consuming app keeps its own
-   private snapshot of the values it held at the moment of locking, so that
-   unlocking can hand the engineer's own numbers back.
-
-   State language used by the shared CSS below:
-     none   grey    no shared data for this channel yet
-     avail  ORANGE  data is published and differs from what this app holds
-     live   ORANGE  locked — auto-adopting, inputs read-only
-     warn   AMBER   locked but the payload failed a check; nothing was applied
-
-   This block is byte-identical in all three apps. Edit it in one place and
-   re-inject; do not patch a single copy.
-   ========================================================================== */
-(function(){
-  "use strict";
-  var NS='bridgeSuite.v1';
-  var K_LOCK=NS+'.locks', K_LOG=NS+'.syncLog', K_SNAP=NS+'.lockSnap';
-  var VER=1, LOG_CAP=300;
-
-  /* Channel registry. `key` is the storage key the channel's payload lives in,
-     `at` the companion timestamp key (null when the payload carries its own
-     producedAt only). `producer` is informational — '*' means any app may
-     publish. `fields` is the human list shown in the lock tooltip. */
-  var CHANNELS={
-    lldf:      {label:'Distribution factors', short:'DFs',       producer:'LL & DL Distribution',
-                key:NS+'.lldf',            at:NS+'.lldf.updatedAt',
-                fields:'g_M (+M and −M), g_V, fatigue DF'},
-    dlLoads:   {label:'Dead loads',           short:'DL',        producer:'LL & DL Distribution',
-                key:NS+'.dlLoads',         at:null,
-                fields:'DC1, DC2, DW, pedestrian LL, tributary width'},
-    /* Points at .lldfGeom, the structured MCT -> LL & DL layout payload, NOT at
-       .geometryChanges. The latter is a human-readable diff ("Span Lengths:
-       3 span(s) -> 4 span(s)") whose adopt handler in the design apps only
-       logs; there is nothing there to auto-apply, so locking it would promise
-       an update it cannot deliver. .lldfGeom carries real numbers and has a
-       real consumer. */
-    geometry:  {label:'Bridge geometry',      short:'Geometry',  producer:'*',
-                key:NS+'.lldfGeom',        at:null,
-                fields:'span lengths, girder count, spacing, skew, deck, overhang'},
-    psSection: {label:'Section properties',   short:'Section',   producer:'PS-Beam',
-                key:NS+'.psSection',       at:null,
-                fields:'A, I (composite), S_b / S_t, and box b / J from the girder design'},
-    materials: {label:'Materials',            short:'Materials', producer:'*',
-                key:NS+'.materials',       at:null,
-                fields:"deck f'c, girder f'c / Fy, unit weights, modular ratio"},
-    capacity:  {label:'Capacity',             short:'Capacity',  producer:'*',
-                key:NS+'.capacity',        at:NS+'.capacity.updatedAt',
-                fields:'φMn, φVn envelopes'},
-    project:   {label:'Project info',         short:'Project',   producer:'*',
-                key:NS+'.projectMeta',     at:null,
-                fields:'project name, bridge ID, prepared by, date, job number'},
-    /* The analysis hand-off, MCT -> PS-Beam (ST-Girder no longer reads it,
-       2026-10-19). `key` is the whole
-       handoff map rather than one payload, so it carries no producedAt of its
-       own: hasData() only needs to know the map is non-empty, and the timestamp
-       comes from the companion key BridgeHandoff already maintains. Single
-       producer, so drives() has nothing to arbitrate here. */
-    demands:   {label:'Analysis demands',      short:'Demands',   producer:'MCT Generator',
-                key:NS+'.handoffs',        at:NS+'.updatedAt',
-                fields:'per-station M and V envelopes, member layout, live-load type'}
-  };
-
-  /* App id -> short display name, used to attribute change-log rows and to
-     name the app in the suite panel header. */
-  var APPS={mct:'MCT', psbeam:'PS-Beam', lldf:'LL & DL'};
-
-  /* Default channel order for the suite panel: the two the LL & DL app drives
-     first (they are the ones engineers lock day to day), then the rest. */
-  var PANEL_ORDER=['lldf','dlLoads','demands','geometry','psSection','materials','capacity','project'];
-
-  function lsOK(){ try{ var k='__bl_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }catch(e){ return false; } }
-  function rd(k){ try{ var s=localStorage.getItem(k); return s?JSON.parse(s):null; }catch(e){ return null; } }
-  function wr(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); return true; }catch(e){ return false; } }
-
-  /* ---------- lock registry ---------- */
-  function all(){
-    var r=rd(K_LOCK);
-    if(!r||typeof r!=='object'||!r.channels) r={schemaVersion:VER,channels:{},updatedAt:null};
-    return r;
-  }
-  function isLocked(ch){ var r=all().channels[ch]; return !!(r&&r.locked); }
-  function lockInfo(ch){ return all().channels[ch]||null; }
-  function setLock(ch,on,by){
-    if(!CHANNELS[ch]) return false;
-    if(!lsOK()) return false;
-    var r=all();
-    r.channels[ch]={locked:!!on, by:by||'', at:new Date().toISOString()};
-    r.schemaVersion=VER; r.updatedAt=r.channels[ch].at;
-    if(!wr(K_LOCK,r)) return false;
-    emit(ch,!!on);
-    return true;
-  }
-  /* Which app is allowed to auto-publish this channel while it is locked.
-
-     `capacity` and `geometry` each have more than one possible producer
-     (any app may publish capacity; MCT and PS-Beam for
-     geometry). If every producer with a tab open republished on the lock, two
-     tabs would overwrite each other on every keystroke and the consumer would
-     see an endless alternating toast. So exactly one app drives: the one that
-     took the lock, or — when the lock was taken from the consuming side, so
-     that `by` names an app that cannot publish this channel at all — whichever
-     app produced the payload currently sitting on it.
-
-     The two tests can both pass for one round, if app A's payload is on the
-     channel and app B takes the lock. That settles itself: B's first publish
-     stamps its own name on the payload, A's producer test then fails, and A
-     goes quiet. Taking the lock from B is an explicit "use B's numbers", so
-     B winning is the right outcome.
-
-     `me` is this app's id; `myName` is the string this app writes into
-     payload.producer. */
-  function drives(ch,me,myName){
-    var i=lockInfo(ch); if(!i||!i.locked) return false;
-    if(i.by===me) return true;
-    var p=payload(ch);
-    return !!(p&&myName&&p.producer===myName);
-  }
-  function lock(ch,by){ return setLock(ch,true,by); }
-  function unlock(ch,by){ return setLock(ch,false,by); }
-  function toggle(ch,by){ return setLock(ch,!isLocked(ch),by); }
-
-  /* ---------- pre-lock snapshots (per consuming app) ---------- */
-  function snapKey(app){ return K_SNAP+'.'+app; }
-  function saveSnap(app,ch,obj){
-    var s=rd(snapKey(app))||{};
-    s[ch]={at:new Date().toISOString(),data:obj};
-    wr(snapKey(app),s);
-  }
-  function peekSnap(app,ch){ var s=rd(snapKey(app)); return (s&&s[ch])?s[ch]:null; }
-  function takeSnap(app,ch){
-    var s=rd(snapKey(app)); if(!s||!s[ch]) return null;
-    var v=s[ch]; delete s[ch]; wr(snapKey(app),s); return v;
-  }
-
-  /* ---------- change log ----------
-     Sharded one key per app rather than one shared array, because two tabs
-     adopting the same publish in the same instant would otherwise both
-     read-modify-write the single key and the slower writer would silently
-     drop the faster one's entry. Each app owns its shard; logs() merges. */
-  var LOG_APPS=['mct','psbeam','lldf'];
-  function logKey(app){ return K_LOG+'.'+(app||'app'); }
-  function logShard(app){ var a=rd(logKey(app)); return Array.isArray(a)?a:[]; }
-  function logApps(){
-    var i=rd(K_LOG+'.index'), out=LOG_APPS.slice();
-    if(Array.isArray(i)) i.forEach(function(a){ if(out.indexOf(a)<0) out.push(a); });
-    return out;
-  }
-  function logs(){
-    var out=[];
-    logApps().forEach(function(app){ logShard(app).forEach(function(e){ out.push(e); }); });
-    var old=rd(K_LOG); if(Array.isArray(old)) old.forEach(function(e){ out.push(e); });  // pre-shard entries
-    out.sort(function(a,b){ var x=a.at||'', y=b.at||''; return x<y?1:(x>y?-1:0); });
-    if(out.length>LOG_CAP) out.length=LOG_CAP;
-    return out;
-  }
-  function log(entry){
-    if(!lsOK()) return null;
-    entry=entry||{};
-    entry.at=new Date().toISOString();
-    var app=entry.app||'app';
-    var a=logShard(app);
-    a.unshift(entry);
-    if(a.length>LOG_CAP) a.length=LOG_CAP;
-    wr(logKey(app),a);
-    if(LOG_APPS.indexOf(app)<0){
-      var idx=rd(K_LOG+'.index'); if(!Array.isArray(idx)) idx=[];
-      if(idx.indexOf(app)<0){ idx.push(app); wr(K_LOG+'.index',idx); }
-    }
-    emitLog();
-    return entry;
-  }
-  function clearLogs(){ logApps().forEach(function(app){ wr(logKey(app),[]); }); wr(K_LOG,[]); emitLog(); }
-
-  /* Build a readable one-line delta list from two flat objects.
-     labels maps key -> human name; digits maps key -> decimal places. */
-  function deltas(before,after,labels,digits){
-    var out=[];
-    before=before||{}; after=after||{}; labels=labels||{}; digits=digits||{};
-    Object.keys(after).forEach(function(k){
-      var a=before[k], b=after[k];
-      if(a==null&&b==null) return;
-      var na=+a, nb=+b, num=isFinite(na)&&isFinite(nb);
-      var d=digits[k]==null?3:digits[k];
-      if(num){ if(Math.abs(na-nb)<Math.pow(10,-(d+1))) return; }
-      else if(String(a)===String(b)) return;
-      out.push({key:k, label:labels[k]||k,
-        from:num?(a==null?'—':(+a).toFixed(d)):(a==null?'—':String(a)),
-        to:  num?(b==null?'—':(+b).toFixed(d)):(b==null?'—':String(b))});
-    });
-    return out;
-  }
-  function deltaText(ds){
-    return ds.map(function(d){ return d.label+' '+d.from+' → '+d.to; }).join(', ');
-  }
-
-  /* ---------- subscriptions ---------- */
-  var subs=[], logSubs=[];
-  function emit(ch,on){ subs.slice().forEach(function(f){ try{ f(ch,on,all()); }catch(e){} }); }
-  function emitLog(){ logSubs.slice().forEach(function(f){ try{ f(logs()); }catch(e){} }); }
-  function onChange(f){ subs.push(f); return function(){ var i=subs.indexOf(f); if(i>=0) subs.splice(i,1); }; }
-  function onLog(f){ logSubs.push(f); return function(){ var i=logSubs.indexOf(f); if(i>=0) logSubs.splice(i,1); }; }
-  window.addEventListener('storage',function(e){
-    if(!e.key) { emit(null,null); emitLog(); return; }
-    if(e.key===K_LOCK) emit(null,null);
-    else if(e.key===K_LOG||e.key.indexOf(K_LOG+'.')===0) emitLog();
-  });
-
-  /* ---------- payload freshness ---------- */
-  /* Returns the producedAt of a channel's current payload, or null. */
-  function producedAt(ch){
-    var c=CHANNELS[ch]; if(!c) return null;
-    var p=rd(c.key);
-    if(p&&p.producedAt) return p.producedAt;
-    if(c.at){ try{ return localStorage.getItem(c.at)||null; }catch(e){} }
-    return null;
-  }
-  function payload(ch){ var c=CHANNELS[ch]; return c?rd(c.key):null; }
-  /* An empty object does not count. `demands` points at the whole handoff map,
-     which BridgeHandoff initialises to {} long before anything is published;
-     without this test the suite panel would offer a lock on an empty channel. */
-  function hasData(ch){
-    var p=payload(ch);
-    if(!p) return false;
-    if(typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===0) return false;
-    if(Array.isArray(p)&&!p.length) return false;
-    return true;
-  }
-  function ago(iso){
-    if(!iso) return '';
-    var t=Date.parse(iso); if(!isFinite(t)) return '';
-    var s=Math.max(0,Math.round((Date.now()-t)/1000));
-    if(s<45) return 'just now';
-    if(s<5400) return Math.round(s/60)+' min ago';
-    if(s<172800) return Math.round(s/3600)+' h ago';
-    return Math.round(s/86400)+' d ago';
-  }
-
-  /* Resolve the four-state badge for a channel from this app's point of view.
-     `adoptedTok` is whatever token the app stores to remember what it adopted
-     (usually the producedAt it last applied); pass null if the app has none. */
-  function state(ch,adoptedTok){
-    if(isLocked(ch)) return 'live';
-    var pa=producedAt(ch);
-    if(!pa) return 'none';
-    if(adoptedTok && String(adoptedTok)===String(pa)) return 'none';
-    return 'avail';
-  }
-
-  /* ---------- toast ---------- */
-  var tHost=null;
-  function host(){
-    if(tHost&&tHost.isConnected) return tHost;
-    tHost=document.createElement('div');
-    tHost.className='bl-toasts';
-    (document.body||document.documentElement).appendChild(tHost);
-    return tHost;
-  }
-  function toast(title,body,kind,ms){
-    try{
-      var el=document.createElement('div');
-      el.className='bl-toast'+(kind?' '+kind:'');
-      var h=document.createElement('div'); h.className='bl-toast-t'; h.textContent=title||'';
-      el.appendChild(h);
-      if(body){ var b=document.createElement('div'); b.className='bl-toast-b'; b.textContent=body; el.appendChild(b); }
-      var x=document.createElement('button'); x.className='bl-toast-x'; x.type='button';
-      x.setAttribute('aria-label','Dismiss'); x.textContent='×';
-      x.onclick=function(){ if(el.parentNode) el.parentNode.removeChild(el); };
-      el.appendChild(x);
-      host().appendChild(el);
-      var life=ms==null?7000:ms;
-      if(life>0) setTimeout(function(){
-        el.classList.add('out');
-        setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },380);
-      },life);
-      return el;
-    }catch(e){ return null; }
-  }
-
-  /* ---------- shared styling ----------
-     Injected here so every app renders the lock controls, the orange
-     "available" state and the toasts identically without carrying the rules
-     in its own stylesheet. */
-  var CSS=
-   /* cross-app link button, four states */
-   ".xlink{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;"
-  +"border:1px solid #c7d1db;background:#f7f9fc;color:#33455c;cursor:pointer;"
-  +"font:600 11.5px/1.3 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"
-  +"white-space:nowrap;vertical-align:middle;transition:background .13s,border-color .13s,box-shadow .13s}"
-  +".xlink:hover{background:#eef2f7;border-color:#aab8c8}"
-  +".xlink:disabled{opacity:.5;cursor:not-allowed}"
-  +".xlink .xdot{width:7px;height:7px;border-radius:50%;background:#b6c2d0;flex:none}"
-  +/* ORANGE — data waiting to be adopted */
-   ".xlink.avail{border-color:#f59e0b;background:#fff7ed;color:#9a3412;box-shadow:0 0 0 3px rgba(245,158,11,.16)}"
-  +".xlink.avail:hover{background:#ffedd5;border-color:#ea580c}"
-  +".xlink.avail .xdot{background:#f59e0b;animation:blpulse 1.9s ease-in-out infinite}"
-  +/* ORANGE SOLID — locked and live */
-   ".xlink.live{border-color:#c2410c;background:#ea580c;color:#fff;box-shadow:0 1px 2px rgba(194,65,12,.35)}"
-  +".xlink.live:hover{background:#c2410c;border-color:#9a3412}"
-  +".xlink.live .xdot{background:#ffe8d5}"
-  +/* AMBER STRIPE — locked but the payload did not pass */
-   ".xlink.warn{border-color:#b45309;color:#7c2d12;"
-  +"background:repeating-linear-gradient(135deg,#fef3c7 0 7px,#fde68a 7px 14px)}"
-  +".xlink.warn .xdot{background:#b45309}"
-  +"@keyframes blpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}"
-  +/* padlock glyph */
-   ".xlink .xlk{font-size:12px;line-height:1;flex:none}"
-   /* inputs that a lock has taken over */
-  +".bl-driven{background:#fff7ed !important;border-color:#f59e0b !important;color:#7c2d12 !important;"
-  +"cursor:not-allowed !important;box-shadow:inset 3px 0 0 #ea580c !important}"
-  +".bl-driven:focus{outline:none !important}"
-  +".bl-src{display:block;margin-top:3px;font:600 10px/1.35 ui-sans-serif,system-ui,sans-serif;color:#c2410c;letter-spacing:.01em}"
-  +".bl-src::before{content:'\\1F512';margin-right:4px;font-weight:400}"
-   /* lock strip that sits above a group of driven fields */
-  +".bl-strip{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 10px;padding:7px 11px;"
-  +"border:1px solid #f59e0b;border-left-width:4px;border-radius:8px;background:#fff7ed;"
-  +"font:500 11.5px/1.45 ui-sans-serif,system-ui,sans-serif;color:#7c2d12}"
-  +".bl-strip.live{border-color:#c2410c;background:#ffedd5}"
-  +".bl-strip b{color:#9a3412}"
-  +".bl-strip .sp{flex:1 1 auto}"
-   /* toasts */
-  +".bl-toasts{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;"
-  +"gap:8px;max-width:min(380px,calc(100vw - 32px));pointer-events:none}"
-  +".bl-toast{position:relative;pointer-events:auto;padding:10px 30px 11px 12px;border-radius:10px;"
-  +"border:1px solid #c2410c;border-left-width:4px;background:#fff;color:#1f2937;"
-  +"box-shadow:0 8px 24px rgba(15,23,42,.16);animation:blin .22s ease-out}"
-  +".bl-toast.warn{border-color:#b45309;background:#fffbeb}"
-  +".bl-toast.out{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}"
-  +".bl-toast-t{font:700 12px/1.4 ui-sans-serif,system-ui,sans-serif;color:#9a3412}"
-  +".bl-toast-b{margin-top:3px;font:500 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#334155;"
-  +"word-break:break-word}"
-  +".bl-toast-x{position:absolute;top:5px;right:6px;width:20px;height:20px;border:0;background:transparent;"
-  +"color:#94a3b8;font-size:16px;line-height:1;cursor:pointer;border-radius:5px}"
-  +".bl-toast-x:hover{background:#f1f5f9;color:#475569}"
-  +"@keyframes blin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}"
-   /* change-log panel */
-  +".bl-log{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff}"
-  +".bl-log-h{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#f8fafc;"
-  +"border-bottom:1px solid #e2e8f0;font:700 11.5px/1.3 ui-sans-serif,system-ui,sans-serif;color:#334155}"
-  +".bl-log-b{max-height:230px;overflow:auto}"
-  +".bl-row{display:flex;gap:9px;padding:7px 11px;border-bottom:1px solid #f1f5f9;"
-  +"font:500 11px/1.5 ui-sans-serif,system-ui,sans-serif}"
-  +".bl-row:last-child{border-bottom:0}"
-  +".bl-row .t{flex:none;width:52px;color:#94a3b8;font-variant-numeric:tabular-nums}"
-  +".bl-row .c{flex:none;width:74px;font-weight:700;color:#c2410c}"
-  +".bl-row .a{flex:none;width:66px;color:#64748b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"
-  +"overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
-  +".bl-row .d{flex:1 1 auto;color:#334155;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-word}"
-  +".bl-empty{padding:14px 11px;color:#94a3b8;font:500 11.5px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center}"
-   /* suite status panel */
-  +".bl-panel{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff}"
-  +".bl-panel .bl-log{border:0;border-radius:0;border-top:1px solid #e2e8f0}"
-  +".bl-ph{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#fff7ed;"
-  +"border-bottom:1px solid #fed7aa;font:700 11.5px/1.3 ui-sans-serif,system-ui,sans-serif;color:#9a3412}"
-  +".bl-ch{display:flex;align-items:center;gap:9px;padding:6px 11px;border-bottom:1px solid #f1f5f9;"
-  +"font:500 11.5px/1.4 ui-sans-serif,system-ui,sans-serif}"
-  +".bl-ch:last-child{border-bottom:0}"
-  +".bl-ch .n{flex:none;width:118px;font-weight:600;color:#1e293b}"
-  +".bl-ch .p{flex:1 1 auto;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
-  +".bl-ch .w{flex:none;color:#94a3b8;font-variant-numeric:tabular-nums;font-size:10.5px}"
-  +".bl-ch.on{background:#fff7ed}"
-  +".bl-ch.on .n{color:#9a3412}"
-  /* floating suite drawer — the panel is cross-cutting, so it does not belong
-     inside any one app's card layout */
-  +".bl-fab{position:fixed;right:18px;bottom:18px;z-index:9998;display:flex;align-items:center;gap:7px;"
-  +"padding:9px 14px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#475569;cursor:pointer;"
-  +"font:600 12px/1 ui-sans-serif,system-ui,sans-serif;box-shadow:0 3px 12px rgba(15,23,42,.14)}"
-  +".bl-fab:hover{border-color:#94a3b8}"
-  +".bl-fab.on{background:#ea580c;border-color:#ea580c;color:#fff;box-shadow:0 3px 14px rgba(234,88,12,.38)}"
-  +".bl-fab .b{padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px}"
-  +".bl-fab.on .b{background:rgba(255,255,255,.24);color:#fff}"
-  +".bl-draw{position:fixed;right:18px;bottom:66px;z-index:9999;width:420px;max-width:calc(100vw - 36px);"
-  +"max-height:calc(100vh - 96px);overflow:auto;border-radius:12px;background:#fff;"
-  +"box-shadow:0 12px 40px rgba(15,23,42,.26);border:1px solid #e2e8f0}"
-  +".bl-draw .bl-panel{border:0}"
-  +"@media print{.bl-fab,.bl-draw{display:none!important}}";
-
-  try{
-    var st=document.createElement('style');
-    st.setAttribute('data-bridge-locks','1');
-    st.appendChild(document.createTextNode(CSS));
-    (document.head||document.documentElement).appendChild(st);
-  }catch(e){}
-
-  /* ---------- React UI kit ----------
-     Called from each app's babel block as BridgeLocks.ui(React); returns the
-     shared components so the markup is identical everywhere. */
-  function ui(React){
-    if(!React) return null;
-    var h=React.createElement;
-
-    /* The lock button. Props:
-         ch        channel id
-         app       this app's id (recorded as the locker)
-         st        optional state override ('none'|'avail'|'live'|'warn')
-         onAdopt   called when clicked while unlocked and data is available
-         onLock    called with (true) after locking / (false) after unlocking
-         label     optional text override
-         compact   render icon-only */
-    function LockBtn(p){
-      var locked=isLocked(p.ch);
-      var s=p.st||state(p.ch,p.adopted);
-      var c=CHANNELS[p.ch]||{label:p.ch,short:p.ch,fields:''};
-      var when=ago(producedAt(p.ch));
-      var title;
-      if(s==='live') title='LOCKED to '+c.producer+' — '+c.fields+' update automatically and cannot be edited here. Click to unlock and take manual control.';
-      else if(s==='avail') title='New '+c.label.toLowerCase()+' available'+(when?' ('+when+')':'')+' — '+c.fields+'. Click to adopt once, or lock to follow it from now on.';
-      else if(s==='warn') title='Locked, but the last payload failed a check — nothing was applied. Click for detail.';
-      else title='No '+c.label.toLowerCase()+' published yet.';
-      var txt=p.label!=null?p.label:(locked?('Locked · '+c.short):(s==='avail'?('Adopt '+c.short):c.short));
-      // data-ch makes the channel visible in the DOM: without it a padlock is
-      // just another .xlink button, and anything selecting one -- a test, a
-      // devtools poke -- has to guess from the label text.
-      return h('button',{type:'button',className:'xlink '+s,title:title,'data-ch':p.ch,
-        disabled:!!p.disabled||(s==='none'&&!locked&&!p.always),
-        onClick:function(e){
-          e&&e.preventDefault&&e.preventDefault();
-          if(p.onClick) return p.onClick(s,locked);
-          if(locked){ if(p.onLock) p.onLock(false); }
-          else if(p.onAdopt) p.onAdopt();
-        }},
-        h('span',{className:'xdot'}),
-        locked?h('span',{className:'xlk'},'🔒'):null,
-        p.compact?null:h('span',null,txt));
-    }
-
-    /* Separate padlock toggle to sit beside an adopt button. */
-    function LockToggle(p){
-      var locked=isLocked(p.ch);
-      var c=CHANNELS[p.ch]||{label:p.ch,short:p.ch,fields:''};
-      return h('button',{type:'button',className:'xlink '+(locked?'live':''),'data-ch':p.ch,
-        title:locked
-          ?('Following '+c.producer+' automatically. Click to unlock — your values from before the lock are restored.')
-          :('Lock to '+c.producer+': '+c.fields+' will update automatically from now on and become read-only here.'),
-        onClick:function(e){ e&&e.preventDefault&&e.preventDefault(); if(p.onToggle) p.onToggle(!locked); }},
-        h('span',{className:'xlk'},locked?'🔒':'🔓'),
-        p.compact?null:h('span',null,locked?'Locked':'Lock'));
-    }
-
-    /* Orange strip shown above a group of driven inputs. */
-    function DrivenStrip(p){
-      var c=CHANNELS[p.ch]||{label:p.ch,producer:'',fields:''};
-      return h('div',{className:'bl-strip live'},
-        h('span',{className:'xlk'},'🔒'),
-        h('span',null,h('b',null,c.label),' locked to ',h('b',null,c.producer),
-          p.detail?(' · '+p.detail):'',
-          ' — these fields update automatically and are read-only.'),
-        h('span',{className:'sp'}),
-        h('button',{type:'button',className:'xlink',onClick:p.onUnlock,
-          title:'Unlock and restore the values you had before locking.'},
-          h('span',{className:'xlk'},'🔓'),h('span',null,'Unlock')));
-    }
-
-    /* Session change log. */
-    function SyncLog(p){
-      var rows=(p&&p.rows)||logs();
-      var only=p&&p.channel;
-      if(only) rows=rows.filter(function(r){ return r.channel===only; });
-      var lim=(p&&p.limit)||60;
-      rows=rows.slice(0,lim);
-      return h('div',{className:'bl-log'},
-        h('div',{className:'bl-log-h'},
-          h('span',{className:'xlk'},'🕒'),
-          h('span',null,(p&&p.title)||'Auto-sync log'),
-          h('span',{style:{flex:'1 1 auto'}}),
-          rows.length?h('button',{type:'button',className:'xlink',
-            onClick:function(){ clearLogs(); if(p&&p.onClear) p.onClear(); }},'Clear'):null),
-        h('div',{className:'bl-log-b'},
-          rows.length?rows.map(function(r,i){
-            return h('div',{className:'bl-row',key:i},
-              h('span',{className:'t'},(r.at||'').slice(11,16)),
-              h('span',{className:'c'},(CHANNELS[r.channel]&&CHANNELS[r.channel].short)||r.channel||'—'),
-              h('span',{className:'a',title:r.app||''},APPS[r.app]||r.app||''),
-              h('span',{className:'d'},r.text||''));
-          }):h('div',{className:'bl-empty'},'Nothing has auto-updated yet.')));
-    }
-
-    /* Suite status panel: every channel, who produces it, whether this browser
-       is following it, and how fresh the payload is — plus the change log.
-       Props: app, order (channel ids), onToggle(ch,on), title, log:false. */
-    function SuitePanel(p){
-      p=p||{};
-      var order=p.order||PANEL_ORDER;
-      return h('div',{className:'bl-panel'},
-        h('div',{className:'bl-ph'},
-          h('span',{className:'xlk'},'⇄'),
-          h('span',null,p.title||'Hand-off locks'),
-          h('span',{style:{flex:'1 1 auto'}}),
-          h('span',{style:{fontWeight:500,color:'#c2410c'}},
-            order.filter(isLocked).length+' of '+order.length+' locked')),
-        order.map(function(ch){
-          var c=CHANNELS[ch]||{label:ch,producer:'',short:ch};
-          var on=isLocked(ch), pa=producedAt(ch), any=hasData(ch);
-          return h('div',{className:'bl-ch'+(on?' on':''),key:ch},
-            h('span',{className:'n'},c.label),
-            h('span',{className:'p',title:c.fields},
-              any?('from '+(c.producer==='*'?'the suite':c.producer)):'not published yet'),
-            h('span',{className:'w'},pa?ago(pa):''),
-            h(LockBtn,{ch:ch,compact:true,always:true,
-              onClick:function(st,locked){ if(p.onToggle) p.onToggle(ch,!locked); else if(locked) unlock(ch,p.app); else if(any) lock(ch,p.app); }}));
-        }),
-        p.log===false?null:h(SyncLog,{limit:p.limit||40,title:'Recent auto-updates'}));
-    }
-
-    /* Hook: re-render on any lock change or log append. */
-    function useLocks(){
-      var st=React.useState(0), n=st[0], set=st[1];
-      React.useEffect(function(){
-        var a=onChange(function(){ set(function(v){return v+1;}); });
-        var b=onLog(function(){ set(function(v){return v+1;}); });
-        return function(){ a(); b(); };
-      },[]);
-      return n;
-    }
-
-    return {LockBtn:LockBtn, LockToggle:LockToggle, DrivenStrip:DrivenStrip,
-            SyncLog:SyncLog, SuitePanel:SuitePanel, useLocks:useLocks};
-  }
-
-  /* ---------- vanilla-DOM lock control ----------
-     For the apps that are not React (LL & DL Distribution). Give it an existing
-     <button> and it keeps that button's class, label and tooltip in sync with
-     the channel's state; returns a detach function.
-       el       the button element
-       ch       channel id
-       app      this app's id
-       labels   {none,avail,live,warn} text overrides (optional)
-       onClick  fn(state, locked) — your own handler
-       onToggle fn(nextLocked) — called when the padlock half is clicked */
-  function bindBtn(o){
-    var el=o.el; if(!el) return function(){};
-    var c=CHANNELS[o.ch]||{label:o.ch,short:o.ch,fields:'',producer:''};
-    var lab=o.labels||{};
-    function paint(){
-      var locked=isLocked(o.ch), s=o.stateFn?o.stateFn():state(o.ch,o.adopted&&o.adopted());
-      el.className=(o.baseClass||'xlink')+' '+s;
-      var when=ago(producedAt(o.ch));
-      el.title=(s==='live')
-        ? ('LOCKED — '+c.fields+' publish automatically to the other apps. Click to unlock.')
-        : (s==='avail')
-          ? (c.label+' ready to send'+(when?' (updated '+when+')':'')+' — '+c.fields)
-          : (s==='warn') ? 'Locked, but the last publish failed a check.'
-          : (lab.noneTip||('No '+c.label.toLowerCase()+' to send yet.'));
-      var t=(s==='live')?(lab.live||('🔒 Auto-sending '+c.short)):
-            (s==='avail')?(lab.avail||('Send '+c.short)):
-            (s==='warn')?(lab.warn||('⚠ '+c.short)):(lab.none||('Send '+c.short));
-      el.textContent=t;
-    }
-    function click(e){
-      e&&e.preventDefault&&e.preventDefault();
-      if(o.onClick) o.onClick(state(o.ch,o.adopted&&o.adopted()),isLocked(o.ch));
-    }
-    el.addEventListener('click',click);
-    var off=onChange(paint);
-    paint();
-    el._blPaint=paint;
-    return function(){ el.removeEventListener('click',click); off(); };
-  }
-
-  /* Create a standalone padlock toggle next to an existing button. */
-  function makeToggle(o){
-    var b=document.createElement('button');
-    b.type='button';
-    var c=CHANNELS[o.ch]||{label:o.ch,short:o.ch,fields:'',producer:''};
-    function paint(){
-      var locked=isLocked(o.ch);
-      b.className='xlink '+(locked?'live':'');
-      b.textContent=(locked?'🔒 Locked':'🔓 Lock');
-      b.title=locked
-        ? ('Auto-sync is ON for '+c.label.toLowerCase()+'. Every recalculation publishes automatically and the consuming apps adopt it. Click to unlock.')
-        : ('Lock '+c.label.toLowerCase()+': every recalculation publishes automatically and the other apps follow it. '+c.fields);
-    }
-    b.addEventListener('click',function(e){
-      e.preventDefault();
-      var next=!isLocked(o.ch);
-      setLock(o.ch,next,o.app||'');
-      if(o.onToggle) o.onToggle(next);
-    });
-    onChange(paint); paint();
-    return b;
-  }
-
-  /* ---------- vanilla suite status panel ----------
-     The React apps get BridgeLocks.ui(React).SuitePanel; the LL & DL app is
-     plain DOM, so it gets this. Same markup and classes, so the two look
-     identical side by side. Re-renders on any lock change or log append.
-       o.el     container element (or its id)
-       o.app    this app's id
-       o.order  channel ids to show (defaults to PANEL_ORDER)
-       o.title  header text
-       o.log    false to omit the change log
-       o.limit  max log rows
-       o.onToggle fn(ch, nextLocked) — override the default lock/unlock
-     Returns an unmount function. */
-  function mountPanel(o){
-    o=o||{};
-    var el=(typeof o.el==='string')?document.getElementById(o.el):o.el;
-    if(!el) return function(){};
-    var order=o.order||PANEL_ORDER;
-    function mk(tag,cls,txt){
-      var e=document.createElement(tag);
-      if(cls) e.className=cls;
-      if(txt!=null) e.textContent=txt;
-      return e;
-    }
-    function render(){
-      el.innerHTML='';
-      var root=mk('div','bl-panel');
-
-      var hd=mk('div','bl-ph');
-      hd.appendChild(mk('span','xlk','⇄'));
-      hd.appendChild(mk('span',null,o.title||'Hand-off locks'));
-      var sp=mk('span'); sp.style.flex='1 1 auto'; hd.appendChild(sp);
-      var cnt=mk('span',null,order.filter(isLocked).length+' of '+order.length+' locked');
-      cnt.style.fontWeight='500'; cnt.style.color='#c2410c';
-      hd.appendChild(cnt);
-      root.appendChild(hd);
-
-      order.forEach(function(ch){
-        var c=CHANNELS[ch]||{label:ch,producer:'',short:ch,fields:''};
-        var on=isLocked(ch), pa=producedAt(ch), any=hasData(ch);
-        var row=mk('div','bl-ch'+(on?' on':''));
-        row.appendChild(mk('span','n',c.label));
-        var p=mk('span','p',any?('from '+(c.producer==='*'?'the suite':c.producer)):'not published yet');
-        p.title=c.fields||'';
-        row.appendChild(p);
-        row.appendChild(mk('span','w',pa?ago(pa):''));
-
-        var s=state(ch);
-        var b=mk('button','xlink '+s);
-        b.type='button';
-        b.disabled=(s==='none'&&!on);
-        b.title=on
-          ? ('LOCKED — '+c.fields+' update automatically across the suite. Click to unlock.')
-          : (any?('Lock '+c.label.toLowerCase()+' so every app follows it automatically — '+c.fields)
-                :('No '+c.label.toLowerCase()+' published yet.'));
-        b.appendChild(mk('span','xdot'));
-        if(on) b.appendChild(mk('span','xlk','🔒'));
-        b.addEventListener('click',function(e){
-          e.preventDefault();
-          if(o.onToggle) return o.onToggle(ch,!on);
-          if(on) unlock(ch,o.app); else if(any) lock(ch,o.app);
-        });
-        row.appendChild(b);
-        root.appendChild(row);
-      });
-
-      if(o.log!==false){
-        var rows=logs().slice(0,o.limit||40);
-        var lg=mk('div','bl-log');
-        var lh=mk('div','bl-log-h');
-        lh.appendChild(mk('span','xlk','🕒'));
-        lh.appendChild(mk('span',null,'Recent auto-updates'));
-        var sp2=mk('span'); sp2.style.flex='1 1 auto'; lh.appendChild(sp2);
-        if(rows.length){
-          var cl=mk('button','xlink','Clear'); cl.type='button';
-          cl.addEventListener('click',function(e){ e.preventDefault(); clearLogs(); });
-          lh.appendChild(cl);
-        }
-        lg.appendChild(lh);
-        var lb=mk('div','bl-log-b');
-        if(rows.length){
-          rows.forEach(function(r){
-            var rw=mk('div','bl-row');
-            rw.appendChild(mk('span','t',(r.at||'').slice(11,16)));
-            rw.appendChild(mk('span','c',(CHANNELS[r.channel]&&CHANNELS[r.channel].short)||r.channel||'—'));
-            var a=mk('span','a',APPS[r.app]||r.app||''); a.title=r.app||'';
-            rw.appendChild(a);
-            rw.appendChild(mk('span','d',r.text||''));
-            lb.appendChild(rw);
-          });
-        } else {
-          lb.appendChild(mk('div','bl-empty','Nothing has auto-updated yet.'));
-        }
-        lg.appendChild(lb);
-        root.appendChild(lg);
-      }
-      el.appendChild(root);
-    }
-    var a=onChange(render), b2=onLog(render);
-    render();
-    el._blRender=render;
-    return function(){ a(); b2(); el.innerHTML=''; };
-  }
-
-  /* ---------- floating suite drawer ----------
-     One call per app, from any script type: BridgeLocks.drawer({app:'psbeam'}).
-     Puts a pill in the bottom-right corner showing how many channels this
-     browser is following, and slides the suite panel out when clicked. The
-     panel is cross-app by nature, so it deliberately does not live inside any
-     single app's card layout — and this keeps the mount identical in the React
-     apps and the plain-DOM one. Returns a remove function. */
-  function drawer(o){
-    o=o||{};
-    if(window.__blDrawer) return window.__blDrawer;
-    var fab=document.createElement('button');
-    fab.type='button'; fab.className='bl-fab';
-    var wrap=document.createElement('div');
-    wrap.className='bl-draw'; wrap.style.display='none';
-    var un=null, open=false;
-
-    function nLocked(){ return (o.order||PANEL_ORDER).filter(isLocked).length; }
-    function paintFab(){
-      var n=nLocked();
-      fab.className='bl-fab'+(n?' on':'');
-      fab.innerHTML='';
-      var i=document.createElement('span'); i.className='xlk'; i.textContent=n?'🔒':'⇄';
-      var t=document.createElement('span'); t.textContent='Hand-off locks';
-      var b=document.createElement('span'); b.className='b';
-      b.textContent=n?(n+' locked'):'off';
-      fab.appendChild(i); fab.appendChild(t); fab.appendChild(b);
-      fab.title=n
-        ? (n+' channel'+(n>1?'s are':' is')+' locked — those values update automatically across the suite. Click for detail.')
-        : 'Nothing is locked. Lock a channel to have every app follow it automatically.';
-    }
-    function setOpen(v){
-      open=v;
-      wrap.style.display=v?'block':'none';
-      if(v&&!un) un=mountPanel({el:wrap, app:o.app, order:o.order, title:o.title||'Hand-off locks', limit:o.limit});
-    }
-    fab.addEventListener('click',function(e){ e.preventDefault(); setOpen(!open); });
-    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&open) setOpen(false); });
-    document.addEventListener('mousedown',function(e){
-      if(open&&!wrap.contains(e.target)&&!fab.contains(e.target)) setOpen(false);
-    });
-    var offC=onChange(paintFab);
-    paintFab();
-    function attach(){
-      var b=document.body; if(!b) return setTimeout(attach,50);
-      b.appendChild(wrap); b.appendChild(fab);
-    }
-    attach();
-    var api={open:function(){ setOpen(true); }, close:function(){ setOpen(false); },
-      remove:function(){ offC(); if(un) un(); if(fab.parentNode) fab.parentNode.removeChild(fab);
-        if(wrap.parentNode) wrap.parentNode.removeChild(wrap); window.__blDrawer=null; }};
-    window.__blDrawer=api;
-    return api;
-  }
-
-  /* ---------- one-call adopt helper ----------
-     Wraps the whole locked-adopt cycle: compare, apply, log, toast.
-       o.app      this app's id
-       o.channel  channel id
-       o.before   flat object of current values
-       o.after    flat object of incoming values
-       o.labels   key -> human label
-       o.digits   key -> decimals
-       o.source   text describing where the values came from
-       o.apply    fn(after) — actually writes them into the app's state
-     Returns the delta list (empty when nothing changed, in which case no
-     toast is raised and nothing is applied). */
-  function adopt(o){
-    var ds=deltas(o.before,o.after,o.labels,o.digits);
-    if(!ds.length) return ds;
-    try{ o.apply&&o.apply(o.after,ds); }catch(e){ return []; }
-    var txt=deltaText(ds);
-    log({channel:o.channel, app:o.app, source:o.source||'', text:txt});
-    var c=CHANNELS[o.channel]||{label:o.channel};
-    toast(c.label+' updated'+(o.source?(' — '+o.source):''), txt);
-    return ds;
-  }
-
-  window.BridgeLocks={
-    NS:NS, VERSION:VER, K_LOCK:K_LOCK, K_LOG:K_LOG, CHANNELS:CHANNELS,
-    APPS:APPS, PANEL_ORDER:PANEL_ORDER, mountPanel:mountPanel, drawer:drawer, ok:lsOK,
-    all:all, isLocked:isLocked, lockInfo:lockInfo, lock:lock, unlock:unlock, toggle:toggle, drives:drives,
-    saveSnap:saveSnap, peekSnap:peekSnap, takeSnap:takeSnap,
-    logs:logs, log:log, clearLogs:clearLogs,
-    deltas:deltas, deltaText:deltaText, adopt:adopt, bindBtn:bindBtn, makeToggle:makeToggle,
-    payload:payload, producedAt:producedAt, hasData:hasData, ago:ago, state:state,
-    toast:toast, onChange:onChange, onLog:onLog, ui:ui };
-})();
-</script>
-
-<script>
-/* BridgeXfer v1 — cross-tool hand-off helper. Spec: HANDOFF.md. Duplicated verbatim in each tool that sends or receives (CLAUDE.md §3). */
-(function(){
-  if(window.BridgeXfer) return;
-  var NS='bridgeSuite.v1.';
-  function lsOK(){ try{ var k='__bx_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }catch(e){ return false; } }
-  function sharedProject(){
-    try{ var m=JSON.parse(localStorage.getItem(NS+'projectMeta')||'null');
-      if(m && m._schema==='bridge-project-meta' && m.fields) return { name:m.fields.projectName||'', bridgeId:m.fields.bridgeId||'' };
-    }catch(e){}
-    return null;
-  }
-  function stamp(channel, payload, producer, producerFile){
-    var p={}; for(var k in payload) if(Object.prototype.hasOwnProperty.call(payload,k)) p[k]=payload[k];
-    p.schemaVersion = p.schemaVersion || 1;
-    p.producer = p.producer || producer || document.title;
-    p.producerFile = p.producerFile || producerFile || decodeURIComponent((location.pathname.split('/').pop()||''));
-    p.producedAt = new Date().toISOString();
-    if(!p.project) p.project = sharedProject() || { name:'', bridgeId:'' };
-    if(!p.notes) p.notes = [];
-    return p;
-  }
-  function publish(channel, payload, producer, producerFile){
-    if(!payload || !payload._schema) return { error:'payload has no _schema' };
-    var p=stamp(channel, payload, producer, producerFile);
-    if(!lsOK()) return { error:'Browser storage is not available. Use "Export hand-off (JSON)" instead.', payload:p };
-    try{
-      localStorage.setItem(NS+channel, JSON.stringify(p));
-      localStorage.setItem(NS+channel+'.updatedAt', p.producedAt);
-    }catch(e){ return { error:'Could not save hand-off (storage full?): '+e.message, payload:p }; }
-    return { ok:true, payload:p };
-  }
-  function validate(p, schema, maxVersion){
-    if(!p || typeof p!=='object') return 'not a hand-off object';
-    if(p._schema!==schema) return 'wrong data type ('+(p._schema||'none')+'), expected '+schema;
-    if(!(p.schemaVersion<= (maxVersion||1))) return 'newer format (v'+p.schemaVersion+') than this tool supports (v'+(maxVersion||1)+')';
-    return null;
-  }
-  function read(channel, schema, maxVersion){
-    var raw=null;
-    try{ raw=localStorage.getItem(NS+channel); }catch(e){ return { error:'Browser storage is not available.' }; }
-    if(!raw) return { error:'Nothing has been sent on this channel yet.' , empty:true };
-    var p; try{ p=JSON.parse(raw); }catch(e){ return { error:'Stored hand-off is corrupt.' }; }
-    var err=validate(p, schema, maxVersion); if(err) return { error:err };
-    return { ok:true, payload:p };
-  }
-  function markAdopted(channel, receiverId, producedAt){
-    try{ localStorage.setItem(NS+channel+'.adopted.'+receiverId, producedAt||''); }catch(e){}
-  }
-  function isNew(channel, receiverId){
-    try{
-      var at=localStorage.getItem(NS+channel+'.updatedAt'); if(!at) return false;
-      return at!==localStorage.getItem(NS+channel+'.adopted.'+receiverId);
-    }catch(e){ return false; }
-  }
-  function exportFile(channel, payload){
-    var p=payload; if(!p){ try{ p=JSON.parse(localStorage.getItem(NS+channel)); }catch(e){} }
-    if(!p) return { error:'Nothing to export.' };
-    var blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json'});
-    var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-    a.download=(p._schema||channel)+'_'+(p.producedAt||'').slice(0,19).replace(/[:T]/g,'-')+'.json';
-    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 60000);
-    return { ok:true };
-  }
-  function importFile(file, schema, maxVersion, cb){
-    var fr=new FileReader();
-    fr.onload=function(){ var p; try{ p=JSON.parse(fr.result); }catch(e){ cb({ error:'File is not valid JSON.' }); return; }
-      var err=validate(p, schema, maxVersion); cb(err? { error:err } : { ok:true, payload:p }); };
-    fr.onerror=function(){ cb({ error:'Could not read file.' }); };
-    fr.readAsText(file);
-  }
-  function describe(p){ return (p.producer||'?')+' — '+(p.producedAt? new Date(p.producedAt).toLocaleString():'?')+((p.project&&p.project.name)?' — '+p.project.name:''); }
-  window.BridgeXfer={ NS:NS, publish:publish, read:read, validate:validate, markAdopted:markAdopted, isNew:isNew, exportFile:exportFile, importFile:importFile, describe:describe, sharedProject:sharedProject };
-})();
-/* Shared project info (HANDOFF.md §4.1): glue for the "Use shared project info" and
-   "Share project info" buttons. Uses BridgeXfer above. Duplicated per tool (CLAUDE.md §3).
-   share(own): own = {sharedKey: value} for the fields this tool has; the rest are sent as ''.
-   use(cur, apply): cur = {sharedKey: current value} for the fields this tool has. Shows what
-   will be overwritten, then calls apply(upd) with only the non-empty shared values that differ. */
-(function(){
-  if(window.BXProject) return;
-  var KEYS=['projectName','bridgeId','jobNo','client','location','preparedBy','checkedBy','date'];
-  var LABELS={projectName:'Project name',bridgeId:'Bridge ID',jobNo:'Job no.',client:'Client',location:'Location',
-              preparedBy:'Prepared by',checkedBy:'Checked by',date:'Date'};
-  function str(v){ return v==null?'':String(v); }
-  function share(own){
-    if(!window.BridgeXfer){ alert('Shared project info is not available in this browser.'); return null; }
-    var f={}; KEYS.forEach(function(k){ f[k]=str(own&&own[k]); });
-    var r=BridgeXfer.publish('projectMeta',{_schema:'bridge-project-meta',fields:f});
-    if(r.error) alert('Could not share project info: '+r.error);
-    else alert('Project info shared. Other tools can load it with "Use shared project info".');
-    return r;
-  }
-  function use(cur, apply){
-    if(!window.BridgeXfer){ alert('Shared project info is not available in this browser.'); return false; }
-    var r=BridgeXfer.read('projectMeta','bridge-project-meta',1);
-    if(r.error){ alert('No shared project info: '+r.error); return false; }
-    var f=r.payload.fields||{}, upd={}, lines=[], n=0;
-    Object.keys(cur||{}).forEach(function(k){
-      var v=str(f[k]); if(!v.trim()) return;          // never blank a field from an empty shared value
-      var c=str(cur[k]); if(v===c) return;
-      upd[k]=v; n++;
-      lines.push('  '+(LABELS[k]||k)+': "'+(c||'(blank)')+'" → "'+v+'"');
-    });
-    var src=BridgeXfer.describe(r.payload);
-    if(!n){ alert('Shared project info ('+src+') already matches this tool. Nothing to change.'); return false; }
-    if(!confirm('Use shared project info?\nFrom: '+src+'\n\nThis will overwrite:\n'+lines.join('\n'))) return false;
-    apply(upd);
-    return true;
-  }
-  window.BXProject={ KEYS:KEYS, share:share, use:use };
-})();
-</script>
+<script>SharedBridgeBoot.xfer(); SharedBridgeBoot.project();</script>
 <script type="text/babel">
 const { useState, useMemo, useEffect, useRef } = React;
 /* Shared cross-app channel locks (see the BridgeLocks block above). */
@@ -1857,262 +550,8 @@ function computeEquivMCTSection(sec, zDef) {
 // AREMA LOAD RATING REPORT GENERATOR
 // Opens a formatted engineering report in a new window for printing to PDF.
 // ═══════════════════════════════════════════════════════════════════════════
-// ─────────────────────────────────────────────────────────────────────────────
-// PS-Beam export — organizes MIDAS force results into the station-table contract
-// the prestressed-beam checking tool expects: per-station unfactored force
-// effects by load component (DC1/DC2/DW) + LL+IM envelope (pos/neg, both M & V).
-// PS-Beam owns the LRFD load factors & combinations; we supply demands only.
-// ─────────────────────────────────────────────────────────────────────────────
-function buildPSBeamExport({cfg, origRows, nodePositions, isGFS, gfsMember, gfsMembers,
-                            dcLC, llPosLC, llNegLC, span,
-                            excludeSelfweight=true}) {
-  // Max-abs accessor for a (load case, node) pair — mirrors the rating nvA
-  const nv = (load, node) => {
-    if (!load) return null;
-    const m = (origRows||[]).filter(r=>r.load===load && r.node===node);
-    if (!m.length) return null;
-    return {
-      M: m.reduce((b,r)=>Math.abs(r.momentY||0)>Math.abs(b)?(r.momentY||0):b, 0),
-      V: m.reduce((b,r)=>Math.abs(r.shearZ||0) >Math.abs(b)?(r.shearZ||0):b, 0),
-    };
-  };
-  // Collapse the DC load cases of a given type into a per-node {M,V} sum
-  const deadLoads = (cfg.deadLoads||[]);
-  const allLoadNames0 = [...new Set((origRows||[]).map(r=>r.load).filter(Boolean))];
-  // Normalize a label for tolerant matching: fix common UTF-8 mojibake (em-dash →
-  // "â€"", middot → "Â·"), strip non-alphanumerics, uppercase. So "DC1 â€" Non-composite DL",
-  // "DC1 - Non-composite", and "DC1" all reduce to a comparable core.
-  const normLabel = s => (s||'')
-    .replace(/â€"|â€"|Â·|â€¢/g,' ')      // de-mojibake common sequences
-    .replace(/[^A-Za-z0-9]+/g,'')          // strip punctuation/spaces
-    .toUpperCase();
-  // Find the data label that represents a given component combo (DC1/DC2/DW).
-  // Prefers an exact clean name, else a row whose normalized label STARTS with the tag.
-  const findComboLabel = (tag) => {
-    const T = tag.toUpperCase();
-    const exact = allLoadNames0.find(l=>l.toUpperCase()===T);
-    if (exact) return exact;
-    // normalized "DC1NONCOMPOSITEDL".startsWith("DC1")
-    const pref = allLoadNames0.find(l=>normLabel(l).startsWith(T) && !/MAX|MIN|ALL/.test(normLabel(l)));
-    return pref || null;
-  };
-  // Per-node {M,V} from a single combination label.
-  // SIGNED: keeps the actual signed value of the largest-magnitude row at the node.
-  // Dead load shear/moment are determinate signed quantities (negative on one side of
-  // each span, positive on the other) — NOT magnitudes. Reporting |V| would break
-  // PS-Beam's factored shear where DC and LL shears partially offset.
-  const comboAt = (label, node) => {
-    if(!label) return null;
-    const m=(origRows||[]).filter(r=>r.load===label && r.node===node);
-    if(!m.length) return null;
-    return {
-      M: m.reduce((b,r)=>Math.abs(r.momentY||0)>Math.abs(b)?(r.momentY||0):b,0),
-      V: m.reduce((b,r)=>Math.abs(r.shearZ||0) >Math.abs(b)?(r.shearZ||0):b,0),
-    };
-  };
-  const dcByType = (wantType) => {
-    const cases = deadLoads.filter(d=> (wantType==='DW' ? d.type==='DW' : d.type===wantType) && d.value>0)
-                           .map(d=>d.name);
-    // Selfweight is always DC1. PS-Beam computes the real concrete girder weight itself,
-    // so by default we EXCLUDE the steel beam selfweight here to prevent double-counting.
-    if (wantType==='DC1' && !excludeSelfweight) cases.unshift('Selfweight');
-    return cases;
-  };
-  const sumCases = (cases, node) => {
-    let M=0,V=0,any=false;
-    cases.forEach(lc=>{ const r=nv(lc,node); if(r){M+=r.M;V+=r.V;any=true;} });
-    return any?{M,V}:null;
-  };
-  const dc1Cases=dcByType('DC1'), dc2Cases=dcByType('DC2'), dwCases=dcByType('DW');
-  // Resolve each component to a combination label present in the data (the clean DC1/DC2/DW rows)
-  const dc1Label=findComboLabel('DC1'), dc2Label=findComboLabel('DC2'), dwLabel=findComboLabel('DW');
-  // Per-node component value: prefer the combination row, else sum the individual cases
-  const compAt = (label, cases, node) => comboAt(label,node) || sumCases(cases,node);
-
-  // Node list with positions, sorted by station
-  const nodes = Object.keys(nodePositions||{}).map(n=>+n)
-    .filter(n=>(origRows||[]).some(r=>r.node===n))
-    .sort((a,b)=>(nodePositions[a]??0)-(nodePositions[b]??0));
-
-  // ── Resolve the requested LL case to what's ACTUALLY in the rows ──
-  // Handles the GFS↔single-beam mismatch (AREMA-E80_GFS(all) vs AREMA-E80_Suspended Span(all))
-  // AND collects every suffix variant (max/min/all) so the envelope is complete.
-  // This is the fix for "LL envelope empty" — a raw exact match silently returned 0.
-  const stripSfx = s => s ? s.replace(/\s*\((max|min|all)\)\s*$/i,'').trim() : s;
-  const allLoadNames = [...new Set((origRows||[]).map(r=>r.load).filter(Boolean))];
-  const resolveLL = (requested) => {
-    if(!requested) return [];
-    if(allLoadNames.includes(requested)){
-      const base = stripSfx(requested);
-      return allLoadNames.filter(l=>stripSfx(l)===base);   // include sibling suffix variants
-    }
-    const prefix = requested.replace(/_.*/,'');             // vehicle prefix
-    const byPrefix = allLoadNames.filter(l=>l.startsWith(prefix+'_')||l===prefix);
-    if(byPrefix.length) return byPrefix;
-    const base = stripSfx(requested);
-    return allLoadNames.filter(l=>stripSfx(l)===base);
-  };
-  // ── Resolve the live load to the RAW HL-93 moving-load cases ──
-  // PS-Beam needs the unfactored LL envelope (truck/tandem (max)/(min)), NOT a
-  // load combination. A combo row (Strength I, Service III, etc.) is factored and
-  // already mixes DC+DW+LL — it must never be used as M_LL. So we:
-  //   1. reject any requested case that looks like a combination, and
-  //   2. always detect the moving-load cases directly from the data.
-  const isAremaCase = l => /E\d{2}|AREMA|COOPER/i.test(l);
-  const isComboRow = l => /STRENGTH|SERVICE|FATIGUE|\bSTR\b|\bSER\b|\bLRFD\b|COMB|LCB|CBS|\bDC\b|\bDW\b/i.test(l)
-                          && !/\((max|min|all)\)\s*$/i.test(l); // ...but keep MV envelope rows
-  const isMovingCase = l => {
-    const hasSuffix = /\((max|min|all)\)\s*$/i.test(l);         // MV envelope suffix
-    const matchesVeh = (cfg.selectedVehicles||[]).some(vn=>l.startsWith(vn));
-    const isDead = /^(selfweight|dc\d?|dw|dead)/i.test(l);
-    const isHL93 = /HL.?93|HS\d/i.test(l);
-    return (hasSuffix || matchesVeh) && !isDead && !isAremaCase(l) && (isHL93 || matchesVeh);
-  };
-
-  let llCasesResolved = [];
-  let llAutoDetected = false;
-  // If an explicit case was requested AND it's a genuine moving-load case (not a combo), use it.
-  const requestedRaw = resolveLL(llPosLC).filter(l=>!isAremaCase(l) && isMovingCase(l) && !isComboRow(l));
-  if (requestedRaw.length) {
-    llCasesResolved = requestedRaw;
-  } else {
-    // Otherwise detect the HL-93 moving-load cases directly from the pasted data.
-    const detected = allLoadNames.filter(l=>isMovingCase(l) && !isComboRow(l));
-    if (detected.length) {
-      const maxBranch = detected.filter(l=>/\(max\)/i.test(l));
-      llCasesResolved = maxBranch.length ? maxBranch : detected;
-      llAutoDetected = !!llPosLC;   // requested case wasn't usable → we auto-detected
-    }
-  }
-  // Live-load family — PS-Beam only checks HL-93. Flag anything that isn't HL-93.
-  const familyOf = s => { const u=(s||'').toUpperCase();
-    return /HL.?93|HS\d/.test(u) ? 'HL-93' : 'other'; };
-  const resFamily = llCasesResolved.length ? familyOf(llCasesResolved[0]) : null;
-  const llNotHL93 = !!(llCasesResolved.length && resFamily!=='HL-93');
-  // Build the full set of cases backing the envelope.
-  //  • HL-93: the design live load is the ENVELOPE of the design TRUCK **and** the design
-  //    TANDEM — the tandem governs on short spans — each in its (max) & (min) branch. So we
-  //    include ALL HL-93 moving-load cases present in the data, not just the one selected
-  //    vehicle. (Previously, selecting the HL-93 truck case only enveloped the truck's own
-  //    max/min siblings; the tandem, having a different base name, was silently dropped.)
-  //  • Any other vehicle (transit / rating): envelope only that vehicle's own (max)/(min)
-  //    siblings — never merge different rating vehicles into one envelope.
-  const llEnvCases = (() => {
-    const set = new Set(llCasesResolved);
-    if (resFamily === 'HL-93') {
-      allLoadNames.forEach(l=>{
-        if (isMovingCase(l) && !isComboRow(l) && !isAremaCase(l) && familyOf(l)==='HL-93') set.add(l);
-      });
-    } else {
-      llCasesResolved.forEach(lc=>{
-        const base = stripSfx(lc);
-        allLoadNames.forEach(l=>{ if(stripSfx(l)===base && !isAremaCase(l) && !isComboRow(l)) set.add(l); });
-      });
-    }
-    return [...set];
-  })();
-  // HL-93 envelope completeness: warn if the truck or the tandem branch is missing.
-  const hl93HasTruck  = llEnvCases.some(l=>/TRK|TRUCK/i.test(l));
-  const hl93HasTandem = llEnvCases.some(l=>/TDM|TANDEM/i.test(l));
-  // Signed LL envelope across all backing cases for one node
-  const llEnvAt = (node) => {
-    let Mmax=0,Mmin=0,Vabs=0;
-    llEnvCases.forEach(lc=>{
-      (origRows||[]).filter(r=>r.load===lc && r.node===node).forEach(r=>{
-        const M=r.momentY||0, V=Math.abs(r.shearZ||0);
-        if(M>Mmax)Mmax=M; if(M<Mmin)Mmin=M; if(V>Vabs)Vabs=V;
-      });
-    });
-    return {Mmax,Mmin,Vabs};
-  };
-
-  const stations = nodes.map(node=>{
-    const x = +(nodePositions[node]??0).toFixed(4);
-    const dc1=compAt(dc1Label,dc1Cases,node), dc2=compAt(dc2Label,dc2Cases,node), dw=compAt(dwLabel,dwCases,node);
-    const ll = llEnvAt(node);
-    return {
-      x, node,
-      M_DC1: dc1?+dc1.M.toFixed(2):0,  V_DC1: dc1?+dc1.V.toFixed(2):0,
-      M_DC2: dc2?+dc2.M.toFixed(2):0,  V_DC2: dc2?+dc2.V.toFixed(2):0,
-      M_DW:  dw ?+dw.M.toFixed(2) :0,  V_DW:  dw ?+dw.V.toFixed(2) :0,
-      M_LLpos: +ll.Mmax.toFixed(2),
-      M_LLneg: +ll.Mmin.toFixed(2),
-      V_LLpos: +ll.Vabs.toFixed(2),
-      V_LLneg: +(-ll.Vabs).toFixed(2),
-    };
-  });
-  const llHasData = stations.some(s=>Math.abs(s.M_LLpos)>1e-6||Math.abs(s.M_LLneg)>1e-6||Math.abs(s.V_LLpos)>1e-6);
-
-  const memberInfo = isGFS ? (gfsMembers||[]).find(m=>m.key===gfsMember) : null;
-
-  // ── Support locations in member-local coordinates (same origin as station x) ──
-  // Lets PS-Beam pick spans exactly instead of inferring from moment/shear spikes.
-  const supports = (() => {
-    const xs = new Set();
-    if (!isGFS) {
-      // Beam mode: supports at cumulative span boundaries
-      let cum = 0; xs.add(0);
-      (cfg.spans||[]).forEach(s=>{ cum += (+s||0); xs.add(+cum.toFixed(4)); });
-    } else if (memberInfo) {
-      try {
-        const geoS = generateGFSGeometry(cfg.gfs||{});
-        if (memberInfo.type === 'girder') {
-          const x0 = memberInfo.x0||0, x1 = memberInfo.x1||0;
-          xs.add(0); xs.add(+(x1-x0).toFixed(4));   // girder ends
-          // interior pier supports along this girder
-          (geoS.intSups||[]).forEach(s=>{ if(Math.abs(s.y-memberInfo.y)<1e-3 && s.x>x0+1e-3 && s.x<x1-1e-3) xs.add(+(s.x-x0).toFixed(4)); });
-        } else if (memberInfo.type === 'floorbeam') {
-          const yLo = Math.min(memberInfo.yA||0, memberInfo.yB||0);
-          const yHi = Math.max(memberInfo.yA||0, memberInfo.yB||0);
-          xs.add(0); xs.add(+(yHi-yLo).toFixed(4));  // floorbeam pins at the girders it spans
-        } else { // stringer
-          const st = geoS.stringers.find(s=>s.key===gfsMember);
-          if (st) { xs.add(0); xs.add(+((st.x1||0)-(st.x0||0)).toFixed(4));
-            (st.crossings||[]).forEach(c=>xs.add(+((c)-(st.x0||0)).toFixed(4))); } // floorbeam crossings = interior supports
-        }
-      } catch(e){}
-    }
-    return [...xs].filter(x=>x>=0).sort((a,b)=>a-b);
-  })();
-  // Spans = gaps between consecutive supports
-  const spans = supports.length>1 ? supports.slice(1).map((x,i)=>+(x-supports[i]).toFixed(4)) : [];
-  // PS-Beam is HL-93 only — liveLoadType is HL-93 when resolved, else flag it.
-  const liveLoadType = resFamily==='HL-93' ? 'HL-93' : (llCasesResolved.length ? 'non-HL-93' : 'none');
-  // Surface problems in the file itself so the import side can warn loudly
-  const warnings = [];
-  if(!llHasData) warnings.push('LIVE LOAD ENVELOPE IS EMPTY — no HL-93 live-load case resolved to nonzero values. Select an HL-93 LL case in the AASHTO Rating tab and confirm its results are pasted.');
-  if(llNotHL93) warnings.push(`LIVE LOAD IS NOT HL-93 — the resolved live load (${llCasesResolved.join(', ')}) is not an HL-93 highway load. PS-Beam only checks AASHTO/HL-93. Select an HL-93 case in the AASHTO Rating tab.`);
-  else if(llAutoDetected) warnings.push(`Live load was auto-detected (no case selected in the AASHTO Rating tab): using ${llCasesResolved.join(', ')}. Confirm this is the intended HL-93 live load.`);
-  if(resFamily==='HL-93' && llHasData && !(hl93HasTruck && hl93HasTandem))
-    warnings.push(`HL-93 ENVELOPE INCOMPLETE — only the ${hl93HasTruck?'design TRUCK':'design TANDEM'} was found; the ${hl93HasTruck?'TANDEM':'TRUCK'} is missing. HL-93 is the envelope of BOTH (the tandem governs short spans). Add the HL-93 ${hl93HasTruck?'tandem':'truck'} vehicle (Moving Loads tab / "PS/ST Load Combos") and re-paste MIDAS results so both branches are present.`);
-  if(!stations.some(s=>Math.abs(s.M_DC2)>1e-6||Math.abs(s.V_DC2)>1e-6)) warnings.push('No DC2 (superimposed dead load) data — confirm none exists, or assign DC2 cases in Dead Loads.');
-  if(!stations.some(s=>Math.abs(s.M_DW)>1e-6||Math.abs(s.V_DW)>1e-6)) warnings.push('No DW (wearing surface) data — confirm none exists, or assign DW cases in Dead Loads.');
-
-  return {
-    _schema:'psbeam-external-demands', _version:1, source:'midas',
-    generatedBy:'MCT Generator', generatedAt:new Date().toISOString(),
-    project: cfg.projectUser || cfg.projectName || '',
-    units:{ force:'kip', length:'ft', moment:'ft-kip' },
-    factored:false,                   // unfactored by component — PS-Beam applies LRFD combos
-    liveLoadType,                     // 'AREMA' | 'HL-93' | 'custom' | 'none' — so PS-Beam doesn't mislabel
-    selfWeightExcluded:excludeSelfweight,  // true ⇒ DC1 has NO member self-weight; PS-Beam adds concrete girder wt
-    // New optional flags (sweep IDX-O12), informational until the receivers read them:
-    // imIncluded = every LL case in the envelope carries the DLA in the MCT *MVLDCASE scale;
-    // dfIncluded = lateral distribution is in the analysis (GFS grillage), not in a beam-line model.
-    imIncluded: llEnvCases.length>0 && llEnvCases.every(lc=>mctCarriesImpact(cfg, lc)),
-    dfIncluded: !!isGFS,
-    member:{ mode:isGFS?'gfs':'beam', key:gfsMember||'',
-             type:memberInfo?.type||'beam', span:+(+span||0).toFixed(3),
-             supports, spans,
-             totalLength: supports.length ? +(supports[supports.length-1]).toFixed(3) : +(+span||0).toFixed(3) },
-    loadCases:{ DC1:dc1Label||dc1Cases, DC2:dc2Label||dc2Cases, DW:dwLabel||dwCases,
-                LL_requested:llPosLC||'(auto-detected)', LL_resolved:llEnvCases,
-                LL_autoDetected:llAutoDetected, LL_notHL93:llNotHL93,
-                LL_neg:llNegLC||'' },
-    stationCount:stations.length, stations,
-    warnings,
-  };
-}
+// PSLINK-Q1 (2026-12-03, engineer): buildPSBeamExport (the psbeam-external-demands payload of the "MIDAS demands" hand-off, with its
+// HL-93 warnings) is removed: Prestressed Bridge Design does not read MCT demands since NOMCT (2026-11-25).
 
 function generateAremaReport({cfg, ap, data, govN, govX, govM, govFat, settings={}, gfsInfo=null}) {
   const show = k => settings[k] !== false;  // default true if not in settings
@@ -2993,7 +1432,7 @@ function generateMCT(cfg) {
 
   // Prestressed-concrete member: emit a user-defined general/composite section by properties
   // (MIDAS *SECT-PSCVALUE VALUE/GEN) + a USER concrete material, instead of a steel DBUSER shape.
-  // Properties (in²/in⁴/ksi) are auto-filled from the PS-Beam app; strong-axis I (user "Ix") → Iyy slot.
+  // Properties (in²/in⁴/ksi) are entered on the Sections step (the PS-Beam auto-fill was removed 2026-12-03, PSLINK-Q2); strong-axis I (user "Ix") → Iyy slot.
   const ps = (cfg.ps && cfg.ps.enabled) ? cfg.ps : null;
   // A blank/missing grade used to throw at materialGrade.padEnd(); fall back to A36,
   // the same default the GFS generator uses.
@@ -3755,7 +2194,7 @@ function IxHoLLDF({cfg,set}) {
   const dfShear  = R.dfShear!=null ? +R.dfShear : null;
   const lldfFeed = useMemo(()=>lldfResolveMCT(),
     [appLockTick, lldfTick, R.llFactors, R.dfShear, R.dfNeg]);
-  const lldfChanLocked = !!(BL&&BL.isLocked('lldf'));
+  const lldfChanLocked = false;   // MCNL (2026-12-01): LL & DL Distribution is disconnected; its lock is not followed here (the stored lock key is left as it is)
   // Locked means the numbers below are already the published ones. Unlocked and
   // matching means the engineer typed the same thing. Unlocked and different is
   // the case worth shouting about: two g values for one girder, no warning.
@@ -3818,9 +2257,7 @@ function IxHoLLDF({cfg,set}) {
               {lldfFeed.src}{lldfFeed.at?' · '+String(lldfFeed.at).slice(0,16).replace('T',' '):''}
             </span>
           )}
-          {!lldfFeed.why&&BLU.LockToggle&&(
-            <span style={{marginLeft:'auto'}}><BLU.LockToggle ch="lldf" onToggle={onToggleLLDFLock}/></span>
-          )}
+          {/* MCNL (2026-12-01): no padlock for the LL & DL factors (the one-shot Apply stays) */}
         </div>
         {lldfFeed.why
           ? <div style={{fontSize:'10px',fontFamily:'monospace',color:'#9ca3af',whiteSpace:'pre-line',marginTop:'4px'}}>{lldfFeed.why}</div>
@@ -6403,11 +4840,8 @@ function GFSSectionZones({cfg,set}) {
    no shape, though, so until now the 3D view had nothing to draw for a concrete
    girder and fell back to the steel plate-girder H it draws for everything else.
 
-   Two sources of a real outline:
-     · PS-Beam publishes one on bridgeSuite.v1.psSection alongside the properties —
-       the exact girder it designed, its voids, and the composite deck on top.
-     · The library below, for when the section was typed in here by hand and PS-Beam
-       was never opened. Same standard shapes, same half-outline convention.
+   The outline comes from the library below (PSLINK-Q2, 2026-12-03: the shape PS-Beam / Prestressed
+   Bridge Design published on bridgeSuite.v1.psSection is no longer read; nothing publishes it).
 
    Convention (shared with PS-Beam): `half` is the right half of the section, x measured
    out from the centreline and y up from the soffit, both in inches, traced bottom-left
@@ -6465,20 +4899,8 @@ function psLibShape(key,wOverride){
           [g.btf/2,g.h-ttf],[g.btf/2,g.h],[0,g.h]]};
 }
 
-function readPSSectionRaw(){
-  return readPSSectionChecked().d;
-}
-// bridgeSuite.v1.psSection with its _schema / schemaVersion checked (sweep IDX-S6): anything
-// that is not a v1 'bridge-ps-section' payload is refused, with the reason in `why`.
-function readPSSectionChecked(){
-  let raw=null, d=null;
-  try{ raw=localStorage.getItem('bridgeSuite.v1.psSection'); }catch(e){}
-  if(!raw) return {d:null, why:''};
-  try{ d=JSON.parse(raw); }catch(e){ return {d:null, why:'The PS-Beam section data could not be read: '+((e&&e.message)||e)}; }
-  if(!d||d._schema!=='bridge-ps-section') return {d:null, why:'The shared section data is not a PS-Beam section payload (_schema "'+(d&&d._schema)+'"). Nothing was changed.'};
-  if((d.schemaVersion||1)>1) return {d:null, why:'The PS-Beam section data is v'+d.schemaVersion+'; this MCT build supports v1. Update the MCT app.'};
-  return {d, why:''};
-}
+/* PSLINK-Q2 (2026-12-03, engineer): readPSSectionRaw / readPSSectionChecked removed with the composite-section auto-fill: nothing
+   publishes bridgeSuite.v1.psSection since PSX (2026-12-01). The key, if still stored, is left untouched (CLAUDE.md §5). */
 
 // The profile the 3D view should draw, or null to leave the beam as-is. Deck dimensions come from
 // whatever published the shape, with per-field overrides from this app so a deck can be added to a
@@ -6486,18 +4908,18 @@ function readPSSectionChecked(){
 function psProfile(cfg){
   const P=(cfg&&cfg.ps)||{};
   if(!P.enabled) return null;
-  const src=P.shapeSrc||'psbeam';
+  const src=psShapeSrc(P);
   if(src==='none') return null;
-  let s=null;
-  if(src==='psbeam'){
-    const d=readPSSectionRaw();
-    s=(d&&d.shape&&d.shape.half&&d.shape.half.length>=3)?d.shape:null;
-  } else s=psLibShape(src,P.shapeW);
+  const s=psLibShape(src,P.shapeW);
   if(!s) return null;
   const o=P.deck||{}, sd=s.deck||{};
   const pick=(k,alt)=>(o[k]===''||o[k]==null)?(+sd[k]||0):(+o[k]||0);
   return Object.assign({},s,{deck:{beff:pick('beff'),ts:pick('ts'),th:pick('th')}});
 }
+
+// PSLINK-Q2 (2026-12-03): the shape source "From Prestressed Bridge Design" (value 'psbeam', the default when unset) is removed; a saved
+// 'psbeam' or unset source reads as 'none' (line only), what it drew since nothing publishes a shape (PSX, 2026-12-01). Drawing only.
+function psShapeSrc(P){ const v=(P&&P.shapeSrc)||'none'; return v==='psbeam'?'none':v; }
 
 // Scale-free thumbnail of the profile, so the Sections tab shows the same outline the 3D view will.
 function PSShapePreview({prof,w=132,h=104}){
@@ -6590,31 +5012,21 @@ function StepSections({cfg,set}) {
           <div style={{fontSize:'10.5px',color:'#6b7280',margin:'3px 0 0 24px'}}>Enter the composite section by properties instead of a steel shape (written as a MIDAS “Value / General Section”).</div>
           {cfg.ps&&cfg.ps.enabled&&(()=>{
             const P=cfg.ps||{}; const setP=patch=>set('ps',{...P,...patch});
-            const readPS=()=>readPSSectionChecked().d;
-            const autofill=()=>{ const chk=readPSSectionChecked(); const d=chk.d;
-              if(chk.why){ alert(chk.why); return; }
-              if(!d||!d.Ic){ alert('No composite section is available yet.\n\nOpen the PS-Beam app, select or enter the member you want, and let it compute — it publishes the composite section here automatically. Then click “Auto-fill from PS-Beam” again.'); return; }
-              setP({A:+d.Ac, Ix:+d.Ic, Iweak:(d.Iweak!=null?+d.Iweak:P.Iweak), J:(d.J!=null?+d.J:P.J), E:+d.Ecg, wsw:+d.wsw||0, wdk:+d.wdk||0, srcMember:d.memberKey||'', srcAt:d.producedAt||''}); };
-            const av=readPS();
+            /* PSLINK-Q2 (2026-12-03, engineer): the "Auto-fill from Prestressed Bridge Design" button and its status line are removed
+               (nothing publishes bridgeSuite.v1.psSection since PSX, 2026-12-01); the properties are entered here. */
             return (<div style={{marginTop:'10px'}}>
-              <button style={{...INP,cursor:'pointer',background:'#eff6ff',border:'1px solid #93c5fd',fontWeight:600,marginBottom:'6px'}} onClick={autofill}>⤵ Auto-fill from PS-Beam</button>
-              {av&&av.Ic
-                ? <div style={{fontSize:'10.5px',color:'#15803d',marginBottom:'8px'}}>PS-Beam member available{av.memberKey?(' — “'+av.memberKey+'”'):''} (A_c={(+av.Ac).toFixed(0)} in², I_c={(+av.Ic).toFixed(0)} in⁴)</div>
-                : <div style={{fontSize:'10.5px',color:'#b45309',marginBottom:'8px'}}>No PS-Beam section published yet — open PS-Beam and select/compute a member.</div>}
               <Field label="Area A (in²)"><IxNumIn style={INP} type="number" value={P.A??''} onChange={e=>setP({A:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Ix — strong axis (in⁴)"><IxNumIn style={INP} type="number" value={P.Ix??''} onChange={e=>setP({Ix:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Weak-axis I (in⁴)"><IxNumIn style={INP} type="number" placeholder="blank ⇒ 0.15·Ix" value={P.Iweak??''} onChange={e=>setP({Iweak:parseFloat(e.target.value)||0})}/></Field>
               <Field label="Torsion J (in⁴)"><IxNumIn style={INP} type="number" placeholder="blank ⇒ 0.05·Ix" value={P.J??''} onChange={e=>setP({J:parseFloat(e.target.value)||0})}/></Field>
               <Field label="E concrete (ksi)"><IxNumIn style={INP} type="number" value={P.E??''} onChange={e=>setP({E:parseFloat(e.target.value)||0})}/></Field>
-              {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from PS-Beam “{P.srcMember}”; edit any value to override.</div>}
+              {P.srcMember&&<div style={{fontSize:'10px',color:'#9ca3af',marginTop:'2px'}}>auto-filled from Prestressed Bridge Design “{P.srcMember}”; edit any value to override.</div>}
 
               {/* ── Shape for the 3D view ──────────────────────────────────────────────
-                  Properties drive the analysis; this drives the picture. Left on
-                  “From PS-Beam” it follows whatever that app last computed, so the
-                  girder you designed is the girder you see. */}
+                  Properties drive the analysis; this drives the picture (a standard
+                  shape, or none). */}
               {(()=>{
-                const src=P.shapeSrc||'psbeam';
-                const pub=av&&av.shape&&av.shape.half&&av.shape.half.length>=3?av.shape:null;
+                const src=psShapeSrc(P);
                 const prof=psProfile({ps:{...P,enabled:true}});
                 const dk=P.deck||{};
                 const dfld=(k,label,ph)=>(<label style={{flex:'1 1 60px',fontSize:'10px',color:'#6b7280'}}>{label}
@@ -6623,13 +5035,9 @@ function StepSections({cfg,set}) {
                 return (<div style={{marginTop:'12px',paddingTop:'10px',borderTop:'1px dashed #e5e7eb'}}>
                   <div style={{fontWeight:600,fontSize:'11.5px',marginBottom:'4px'}}>Cross-section shape <span style={{fontWeight:400,color:'#9ca3af'}}>— drawn in the 3D view</span></div>
                   <select style={INP} value={src} onChange={e=>setP({shapeSrc:e.target.value})}>
-                    <option value="psbeam">From PS-Beam{pub?(' — “'+(pub.name||'published section')+'”'):' (nothing published yet)'}</option>
                     {Object.keys(PS_SHAPE_LIB).map(k=><option key={k} value={k}>{k}</option>)}
                     <option value="none">Don’t draw a section (line only)</option>
                   </select>
-                  {src==='psbeam'&&!pub&&<div style={{fontSize:'10.5px',color:'#b45309',marginTop:'5px'}}>
-                    PS-Beam hasn’t published a shape yet — open it and let it compute, or pick a standard shape above.
-                  </div>}
                   {(src.indexOf('NEXT')===0)&&<Field label="Flange (beam) width — in"><IxNumIn style={INP} type="number"
                     placeholder="96–144" value={P.shapeW??''} onChange={e=>setP({shapeW:parseFloat(e.target.value)||0})}/></Field>}
                   {prof&&<div style={{marginTop:'8px'}}>
@@ -6643,7 +5051,7 @@ function StepSections({cfg,set}) {
                           ?<><br/>+ {(+prof.deck.beff).toFixed(0)}″ × {(+prof.deck.ts).toFixed(1)}″ deck</>:null}
                       </div>
                     </div>
-                    <div style={{fontSize:'10px',color:'#6b7280',margin:'8px 0 3px'}}>Composite deck (blank ⇒ as published; 0 ⇒ none)</div>
+                    <div style={{fontSize:'10px',color:'#6b7280',margin:'8px 0 3px'}}>Composite deck (blank ⇒ none)</div>
                     <div style={{display:'flex',gap:'6px'}}>{dfld('beff','width in')}{dfld('ts','thick in')}{dfld('th','haunch in')}</div>
                   </div>}
                   <div style={{fontSize:'10px',color:'#9ca3af',marginTop:'6px',lineHeight:1.35}}>
@@ -6929,7 +5337,7 @@ function LLDFDeadLoads({deadLoads,setLoads,dlLocked,onToggleLock,empty}) {   // 
                   :'Create or update the DC1 / DC2 / DW load cases from this beam’s distributed dead load.'}>
                 {inSync?'✓ In sync':'Import into load cases'}
               </button>}
-          {BLU.LockToggle&&onToggleLock&&<BLU.LockToggle ch="dlLoads" onToggle={onToggleLock}/>}
+          {/* MCNL (2026-12-01): no padlock for the LL & DL dead load (the one-shot import stays) */}
         </span>
       </div>
 
@@ -7770,65 +6178,8 @@ function buildDefaultCombos(deadLoads) {
   ];
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// PS-Beam combos — the exact passthrough set the prestressed-beam tool consumes.
-// One combo per UNFACTORED component (DC1, DC2, DW) + one per live-load case,
-// all at factor 1.0, so MIDAS reports each component separately and the PS-Beam
-// export (organize button) can split them. PS-Beam owns the LRFD combinations.
-// Mirrors buildPSBeamExport's component mapping so the two stay in lockstep.
-// ─────────────────────────────────────────────────────────────────────────────
-function buildPSBeamCombos(cfg) {
-  const isGFS = (cfg.geomMode||'beam')==='gfs';
-  const out = [];
-  const note = 'PS-Beam passthrough (factor 1.0) — component kept separate for external prestressed-beam check';
-
-  // Resolve the dead-load cases by component, matching the export's dcByType().
-  // Self-weight is intentionally NOT included in DC1 — PS-Beam computes the concrete
-  // girder's own weight, so including the (steel) member self-weight would double-count.
-  const dl = cfg.deadLoads||[];
-  const mkTerms = (names) => names.map((n,i)=>({lc:n, type:'ST', factor:1, _key:'psb_'+n.replace(/\W/g,'')+'_'+i}));
-  // ASCII-only note (no em-dash) so MIDAS doesn't mojibake the combination on export
-  const noteSW = note+' - excludes member self-weight (PS-Beam computes girder weight)';
-
-  if (isGFS) {
-    // GFS static loads carry their own loadCase strings; classify by name prefix
-    const gsl = cfg.gfs?.staticLoads||{};
-    const entries = [...(gsl.girderLoads||[]),...(gsl.floorbeamLoads||[]),...(gsl.stringerLoads||[])];
-    const seen=new Set(), dc2=[], dw=[], dc1=[];
-    entries.forEach(e=>{ if(!e.loadCase||seen.has(e.loadCase))return; seen.add(e.loadCase);
-      const u=e.loadCase.toUpperCase();
-      if(u.startsWith('DW')) dw.push(e.loadCase);
-      else if(u.includes('DC2')||u.includes('COMPOSITE')||u.includes('BARRIER')||u.includes('WEARING')) dc2.push(e.loadCase);
-      else dc1.push(e.loadCase);
-    });
-    // Names kept ASCII (DC1/DC2/DW) so the round-trip through MIDAS is clean and the
-    // PS-Beam export can match them exactly — no special characters to corrupt.
-    out.push({id:'psb_dc1', name:'DC1', kind:'SERVICE', active:dc1.length>0, note:noteSW, terms:mkTerms(dc1)});
-    out.push({id:'psb_dc2', name:'DC2', kind:'SERVICE', active:dc2.length>0, note, terms:mkTerms(dc2)});
-    out.push({id:'psb_dw',  name:'DW',  kind:'SERVICE', active:dw.length>0,  note, terms:mkTerms(dw)});
-  } else {
-    const dc1 = dl.filter(d=>d.type==='DC1'||d.type==='DC').map(d=>d.name);
-    const dc2 = dl.filter(d=>d.type==='DC2').map(d=>d.name);
-    const dw  = dl.filter(d=>d.type==='DW').map(d=>d.name);
-    // DC1 excludes Selfweight — PS-Beam adds the real concrete girder self-weight itself
-    out.push({id:'psb_dc1', name:'DC1', kind:'SERVICE', active:dc1.length>0, note:noteSW, terms:mkTerms(dc1)});
-    out.push({id:'psb_dc2', name:'DC2', kind:'SERVICE', active:dc2.length>0, note, terms:mkTerms(dc2)});
-    out.push({id:'psb_dw',  name:'DW',  kind:'SERVICE', active:dw.length>0,  note, terms:mkTerms(dw)});
-  }
-
-  // Live load — one passthrough per selected vehicle (MV term). The PS-Beam export
-  // envelopes these; here each is its own combo so MIDAS reports the LL force effect.
-  const vehicles = cfg.selectedVehicles||[];
-  vehicles.forEach((vn,i)=>{
-    const lc = isGFS ? `${vn}_GFS` : `${vn}_${mctLaneName(cfg)}`;
-    // ASCII name: LL_<vehicle> (strip non-word chars from the vehicle name)
-    out.push({id:'psb_ll_'+i, name:'LL_'+vn.replace(/[^A-Za-z0-9]+/g,''), kind:'SERVICE', active:true,
-              note:note+' - LL per MIDAS (IM per Step 5 DLA; no DF in a beam-line model)',
-              terms:[{lc, type:'MV', factor:1, _key:'psb_ll_'+i}]});
-  });
-
-  return out;
-}
+// PSLINK-Q1 (2026-12-03, engineer): buildPSBeamCombos (the "PS/ST Load Combos" passthrough set, psb_ ids) is removed with its button;
+// psb_ combos already in a project are kept as ordinary combinations.
 
 function StepCombos({cfg,set}) {
   const combos = cfg.loadCombos && cfg.loadCombos.length ? cfg.loadCombos : buildDefaultCombos(cfg.deadLoads||[]);
@@ -8295,23 +6646,7 @@ function StepCombos({cfg,set}) {
           color:'#1d4ed8',padding:'6px 14px',cursor:'pointer',fontSize:'12px'}}>
         ↺ Sync Dead Load Combos
       </button>
-      <button onClick={()=>{
-          // 1. Moving loads → HL-93 truck + tandem ONLY, each at 33% impact (per-vehicle
-          //    DLA so the global DLA mode is left untouched).
-          // 2. Add/replace the PS-Beam passthrough combos (psb_ ids). Keeps everything else.
-          const vehicles=['HL-93TRK','HL-93TDM'];
-          set('selectedVehicles', vehicles);
-          set('vehicleDLA', {...(cfg.vehicleDLA||{}), 'HL-93TRK':33, 'HL-93TDM':33});
-          set('useGlobalDLA', false);   // ensure the per-vehicle 33% is what gets applied
-          const fresh = buildPSBeamCombos({...cfg, selectedVehicles:vehicles});
-          const kept = (cfg.loadCombos||combos).filter(c=>!c.id?.startsWith('psb_'));
-          set('loadCombos', [...kept, ...fresh]);
-        }}
-        title="Sets the load combinations required by the PS-Beam design module: HL-93 truck + tandem at 33% impact, plus passthrough combos (DC1, DC2, DW, LL) at factor 1.0. Replaces the vehicle selection and the psb_ combos; keeps your other combos."
-        style={{background:'#eff6ff',border:'1px solid #1d4ed8',borderRadius:'5px',
-          color:'#1d4ed8',padding:'6px 14px',cursor:'pointer',fontSize:'12px',fontWeight:'600'}}>
-        🔗 PS/ST Load Combos
-      </button>
+      {/* PSLINK-Q1 (2026-12-03): the "🔗 PS/ST Load Combos" button is removed. */}
       <button onClick={reset}
         title="Restore all defaults: dead load combos from Step 4 + AASHTO presets"
         style={{background:'#fff',border:'1px solid #d1d5db',borderRadius:'5px',
@@ -8321,14 +6656,6 @@ function StepCombos({cfg,set}) {
       <div style={{marginLeft:'auto',fontSize:'10.5px',color:'#9ca3af',fontFamily:'monospace'}}>
         DC = structural dead loads &nbsp;·&nbsp; DW = wearing surface &nbsp;·&nbsp; LL = live load + IM
       </div>
-    </div>
-    <div style={{fontSize:'11px',color:'#6b7280',lineHeight:1.5,marginTop:'2px',
-      background:'#eff6ff',border:'1px solid #dbeafe',borderRadius:'5px',padding:'7px 11px'}}>
-      <IxNL lead={<><span style={{color:'#1d4ed8'}}>🔗 PS/ST Load Combos</span> sets the load combinations required by the Prestressed Beam
-        and Composite Steel Beam design modules.</>} items={[
-        ['Sets:','HL-93 truck + tandem at 33% impact and the DC1 / DC2 / DW / LL passthrough combos at factor 1.0.'],
-        ['Replaces:','the vehicle selection and the auto-generated design combos.'],
-        ['Keeps:','your other combos intact.']]}/>
     </div>
   </div>);
 }
@@ -8342,23 +6669,8 @@ function Step3DView({cfg, rows, mctOutput}) {
   const [showDims,setShowDims] = React.useState(true);
   const [showExtruded,setShowExtruded] = React.useState(true);
   const [sectionScale,setSectionScale] = React.useState(1);
-  // PS-Beam publishes the concrete girder's outline from another tab (or the embedded viewer), and
-  // the scene is rebuilt from cfg alone — so watch that channel and bump a counter when the shape
-  // actually changes. Comparing signatures keeps an ordinary window focus from rebuilding the scene.
-  const [psTick,setPsTick] = React.useState(0);
-  const psSigRef = React.useRef(null);
-  React.useEffect(()=>{
-    const check=()=>{ let sig=''; try{ const d=readPSSectionRaw(); sig=d&&d.shape?JSON.stringify(d.shape):''; }catch(e){}
-      if(psSigRef.current===null){ psSigRef.current=sig; return; }
-      if(sig!==psSigRef.current){ psSigRef.current=sig; setPsTick(t=>t+1); } };
-    check();
-    const onStorage=e=>{ if(!e.key||e.key==='bridgeSuite.v1.psSection') check(); };
-    window.addEventListener('storage',onStorage);
-    window.addEventListener('focus',check);
-    document.addEventListener('visibilitychange',check);
-    return ()=>{ window.removeEventListener('storage',onStorage); window.removeEventListener('focus',check);
-      document.removeEventListener('visibilitychange',check); };
-  },[]);
+  // PSLINK-Q2 (2026-12-03): the watch of bridgeSuite.v1.psSection is removed (no published shape); psTick stays 0.
+  const psTick=0;
   const [showG,setShowG] = React.useState(true);   // girder visibility
   const [showFB,setShowFB] = React.useState(true);  // floorbeam visibility
   const [showS,setShowS] = React.useState(true);   // stringer visibility
@@ -10562,14 +8874,16 @@ function steelIFlexure(s, o) {
     // LTB Fyr (10th Ed. A6.3.3.1, Eqs. A6.3.3.1-2 and -5): 0.5Fyc welded, 0.7Fyc rolled
     const FyrL = (rolled ? 0.7 : 0.5)*Fy, redL = 1 - FyrL*Sxc/RM;
     const Lr = 1.95*rt*(E/FyrL)*Math.sqrt(s.J/(Sxc*h))*Math.sqrt(1 + Math.sqrt(1 + 6.76*Math.pow(FyrL*Sxc*h/(E*s.J),2)));
-    let Mltb;
+    let Mltb, Fcr = null;
     if (Lb <= Lp) Mltb = RM;
     else if (Lb <= Lr) Mltb = Math.min(Cb*(1 - redL*(Lb-Lp)/(Lr-Lp))*RM, RM);
-    else { const Fcr = Cb*Math.PI*Math.PI*E/Math.pow(Lb/rt,2)*Math.sqrt(1 + 0.078*s.J/(Sxc*h)*Math.pow(Lb/rt,2));
+    else { Fcr = Cb*Math.PI*Math.PI*E/Math.pow(Lb/rt,2)*Math.sqrt(1 + 0.078*s.J/(Sxc*h)*Math.pow(Lb/rt,2));
            Mltb = Math.min(Fcr*Sxc, RM); }
     const Mnt = Rpt*Myt;
     const Mn = Math.max(0, Math.min(Mflb, Mltb, Mnt));
+    // IXFNC (2026-12-08): the intermediate values are also returned, for the worked lines (steelFlexWorkTxt); display only
     return { Mn, method:'A6', webCompact, Rpc, Rpt, Lp, Lr, rt, Dc, Dcp, Mp, Myc, rolled, kc, FL, FyrL, J:s.J, Sxc, h, Fy,
+             Sxt, Myt, RM, lamF, lamPf, lamRf, Mflb, Mltb, Mnt, Fcr, Lb, Cb, bfc, tfc,
              gov: Mn >= 0.9999*Mp ? 'Mp' : Mn===Mnt ? 'TFY' : Mn===Mflb ? 'FLB' : 'LTB' };
   }
   // 6.10.8 — compression flange (6.10.8.2) and tension flange yielding (6.10.8.3)
@@ -10588,7 +8902,9 @@ function steelIFlexure(s, o) {
   else Fltb = Math.min(Cb*Rb*Math.PI*Math.PI*E/Math.pow(Lb/rt,2), Fmax);
   const Mnc = Math.min(Fflb, Fltb)*Sxc, Mnt = Rh*Fy*Sxt;
   const Mn = Math.max(0, Math.min(Mnc, Mnt));
+  // IXFNC (2026-12-08): the intermediate values are also returned, for the worked lines (steelFlexWorkTxt); display only
   return { Mn, method:'6.10.8', Rb, Lp, Lr, rt, Dc, Dcp, Mp, Myc, Fyr, FyrL, Fy,
+           Sxc, Sxt, awc, lamRw, Fmax, lamF, lamPf, lamRf, Fflb, Fltb, Mnc, Mnt, Lb, Cb, bfc, tfc, tw:s.tw,
            gov: Mn===Mnt ? 'TFY' : Fflb<=Fltb ? 'FLB' : 'LTB' };
 }
 
@@ -10626,6 +8942,67 @@ function steelFyrTxt(r) {
   }
   return 'LTB Fyr = 0.5·Fyc = '+f(r.FyrL)+' ksi, Lr = π·rt·√(E/Fyr) = π×'+r.rt.toFixed(3)+'×√('+STEEL_E+'/'+f(r.FyrL)+') = '
     +r.Lr.toFixed(1)+' in = '+ft(r.Lr)+' ft; FLB Fyr = min(0.7·Fyc, Fyw) ≥ 0.5·Fyc = '+f(r.Fyr)+' ksi';
+}
+
+/* IXFNC (2026-12-08, CLAUDE.md §6 show the work): the flexural resistance worked, symbol → values → result, from the values
+   steelIFlexure computed (10th Ed.: App. A6.3.2 FLB, A6.3.3.1 LTB, A6.4 TFY; 6.10.8.2.2 FLB, 6.10.8.2.3a LTB, 6.10.8.3 TFY).
+   Display only: no value here is used by the rating. Moments in kip·in as computed; the result also in ft·k (Mn/12). */
+function steelFlexWorkTxt(r) {
+  const k = v => (+v).toFixed(0), f = v => (+v).toFixed(2), f3 = v => (+v).toFixed(3), g = v => String(+(+v).toFixed(4)), E = STEEL_E;
+  const Lb = 'Lb = '+f(r.Lb)+' in', out = [];
+  if (r.method === 'A6') {
+    out.push('Rpc·Myc = '+f3(r.Rpc)+'×'+k(r.Myc)+' = '+k(r.RM)+' kip·in (Myc = Fyc·Sxc = '+(+r.Fy)+'×'+f(r.Sxc)+'; '
+      +(r.webCompact ? 'compact web, Rpc = Mp/Myc, A6.2.1' : 'noncompact web, Rpc of A6.2.2')+')');
+    let flb = 'FLB (A6.3.2): λf = bfc/(2·tfc) = '+f(r.bfc)+'/(2×'+g(r.tfc)+') = '+f(r.lamF)+', λpf = 0.38·√(E/Fyc) = '+f(r.lamPf);
+    if (r.lamF <= r.lamPf) flb += '; λf ≤ λpf → Mnc = Rpc·Myc = '+k(r.Mflb)+' kip·in';
+    else flb += ', λrf = 0.95·√(E·kc/FL) = 0.95×√('+E+'×'+f3(r.kc)+'/'+f(r.FL)+') = '+f(r.lamRf)
+      +'; Mnc = [1 − (1 − FL·Sxc/(Rpc·Myc))·(λf − λpf)/(λrf − λpf)]·Rpc·Myc = [1 − (1 − '+f(r.FL)+'×'+f(r.Sxc)+'/'+k(r.RM)+')×('
+      +f(r.lamF)+' − '+f(r.lamPf)+')/('+f(r.lamRf)+' − '+f(r.lamPf)+')]×'+k(r.RM)+' = '+k(r.Mflb)+' kip·in';
+    out.push(flb);
+    let ltb = 'LTB (A6.3.3.1): '+Lb;
+    if (r.Lb <= r.Lp) ltb += ' ≤ Lp = '+f(r.Lp)+' in → Mnc = Rpc·Myc = '+k(r.Mltb)+' kip·in';
+    else if (r.Lb <= r.Lr) ltb += ', Lp < Lb ≤ Lr = '+f(r.Lr)+' in → Mnc = Cb·[1 − (1 − Fyr·Sxc/(Rpc·Myc))·(Lb − Lp)/(Lr − Lp)]·Rpc·Myc ≤ Rpc·Myc = '
+      +f3(r.Cb)+'×[1 − (1 − '+f(r.FyrL)+'×'+f(r.Sxc)+'/'+k(r.RM)+')×('+f(r.Lb)+' − '+f(r.Lp)+')/('+f(r.Lr)+' − '+f(r.Lp)+')]×'+k(r.RM)
+      +' = '+k(r.Mltb)+' kip·in';
+    else ltb += ' > Lr = '+f(r.Lr)+' in → Fcr = Cb·π²·E/(Lb/rt)²·√(1 + 0.078·J/(Sxc·h)·(Lb/rt)²) = '+f3(r.Cb)+'×π²×'+E+'/('+f(r.Lb)+'/'+f3(r.rt)+')²×√(1 + 0.078×'
+      +f(r.J)+'/('+f(r.Sxc)+'×'+f(r.h)+')×('+f(r.Lb)+'/'+f3(r.rt)+')²) = '+f(r.Fcr)+' ksi; Mnc = Fcr·Sxc ≤ Rpc·Myc = min('+k(r.Fcr*r.Sxc)+', '+k(r.RM)+') = '
+      +k(r.Mltb)+' kip·in';
+    out.push(ltb);
+    out.push('TFY (A6.4): Mnt = Rpt·Myt = '+f3(r.Rpt)+'×'+(+r.Fy)+'×'+f(r.Sxt)+' = '+k(r.Mnt)+' kip·in');
+    out.push('Mn = min(FLB, LTB, TFY) = min('+k(r.Mflb)+', '+k(r.Mltb)+', '+k(r.Mnt)+') = '+k(r.Mn)+' kip·in = '+(r.Mn/12).toFixed(1)+' ft·k');
+    return out;
+  }
+  out.push('Rb (6.10.1.10.2): 2·Dc/tw = 2×'+f(r.Dc)+'/'+g(r.tw)+' = '+f(2*r.Dc/r.tw)+(2*r.Dc/r.tw <= r.lamRw ? ' ≤ λrw = 5.7·√(E/Fyc) = '+f(r.lamRw)+' → Rb = 1.0'
+    : ' > λrw = '+f(r.lamRw)+', awc = 2·Dc·tw/(bfc·tfc) = '+f3(r.awc)+' → Rb = 1 − awc/(1200 + 300·awc)·(2·Dc/tw − λrw) = '+f3(r.Rb))
+    +'; Rb·Rh·Fyc = '+f(r.Fmax)+' ksi (Rh = 1)');
+  let flb = 'FLB (6.10.8.2.2): λf = bfc/(2·tfc) = '+f(r.bfc)+'/(2×'+g(r.tfc)+') = '+f(r.lamF)+', λpf = 0.38·√(E/Fyc) = '+f(r.lamPf);
+  if (r.lamF <= r.lamPf) flb += '; λf ≤ λpf → Fnc = Rb·Rh·Fyc = '+f(r.Fflb)+' ksi';
+  else flb += ', λrf = 0.56·√(E/Fyr) = 0.56×√('+E+'/'+f(r.Fyr)+') = '+f(r.lamRf)+'; Fnc = [1 − (1 − Fyr/(Rh·Fyc))·(λf − λpf)/(λrf − λpf)]·Rb·Rh·Fyc = [1 − (1 − '
+    +f(r.Fyr)+'/'+(+r.Fy)+')×('+f(r.lamF)+' − '+f(r.lamPf)+')/('+f(r.lamRf)+' − '+f(r.lamPf)+')]×'+f(r.Fmax)+' = '+f(r.Fflb)+' ksi';
+  out.push(flb);
+  let ltb = 'LTB (6.10.8.2.3a): '+Lb;
+  if (r.Lb <= r.Lp) ltb += ' ≤ Lp = '+f(r.Lp)+' in → Fnc = Rb·Rh·Fyc = '+f(r.Fltb)+' ksi';
+  else if (r.Lb <= r.Lr) ltb += ', Lp < Lb ≤ Lr = '+f(r.Lr)+' in → Fnc = Cb·[1 − (1 − Fyr/(Rh·Fyc))·(Lb − Lp)/(Lr − Lp)]·Rb·Rh·Fyc ≤ Rb·Rh·Fyc = '
+    +f3(r.Cb)+'×[1 − (1 − '+f(r.FyrL)+'/'+(+r.Fy)+')×('+f(r.Lb)+' − '+f(r.Lp)+')/('+f(r.Lr)+' − '+f(r.Lp)+')]×'+f(r.Fmax)+' = '+f(r.Fltb)+' ksi';
+  else ltb += ' > Lr = '+f(r.Lr)+' in → Fnc = Cb·Rb·π²·E/(Lb/rt)² ≤ Rb·Rh·Fyc = '+f3(r.Cb)+'×'+f3(r.Rb)+'×π²×'+E+'/('+f(r.Lb)+'/'+f3(r.rt)+')² = '+f(r.Fltb)+' ksi';
+  out.push(ltb);
+  out.push('Mnc = min(Fnc,FLB, Fnc,LTB)·Sxc = '+f(Math.min(r.Fflb, r.Fltb))+'×'+f(r.Sxc)+' = '+k(r.Mnc)+' kip·in; TFY (6.10.8.3): Mnt = Rh·Fyt·Sxt = '
+    +(+r.Fy)+'×'+f(r.Sxt)+' = '+k(r.Mnt)+' kip·in');
+  out.push('Mn = min(Mnc, Mnt) = min('+k(r.Mnc)+', '+k(r.Mnt)+') = '+k(r.Mn)+' kip·in = '+(r.Mn/12).toFixed(1)+' ft·k');
+  return out;
+}
+// IXFNC: the shear resistance worked (10th Ed. 6.10.9.2 unstiffened, 6.10.9.3.2 stiffened interior panel); display only.
+function steelVnWorkTxt(v, s, Fy) {
+  const f = v => (+v).toFixed(2), f3 = v => (+v).toFixed(3), g = v => String(+(+v).toFixed(4));
+  // stiffened interior panel, as steelIVn: 2·D·tw/(bfc·tfc + bft·tft) ≤ 2.5 → Vp·[C + 0.87(1 − C)/√(1 + (do/D)²)], else /(√(1 + (do/D)²) + do/D)
+  const stf = () => { const q = v.k > 5 ? Math.sqrt(5/(v.k-5)) : 0,   // do/D back from k = 5 + 5/(do/D)²
+    ra = 2*s.D*s.tw/(s.bft*s.tft + s.bfb*s.tfb), sq = Math.sqrt(1+q*q);
+    return '2·D·tw/(bfc·tfc + bft·tft) = '+f(ra)+(ra <= 2.5 ? ' ≤ 2.5 → Vp·[C + 0.87(1 − C)/√(1 + (do/D)²)] = '+f(v.Vp)+'×['+f3(v.C)+' + 0.87×(1 − '+f3(v.C)+')/'+f3(sq)+']'
+      : ' > 2.5 → Vp·[C + 0.87(1 − C)/(√(1 + (do/D)²) + do/D)] = '+f(v.Vp)+'×['+f3(v.C)+' + 0.87×(1 − '+f3(v.C)+')/('+f3(sq)+' + '+f3(q)+')]')
+      +' (6.10.9.3.2, interior panel; do/D = '+f3(q)+')'; };
+  return 'Vp = 0.58·Fyw·D·tw = 0.58×'+(+Fy)+'×'+f(s.D)+'×'+g(s.tw)+' = '+f(v.Vp)+' kip; k = '+(v.stiff ? '5 + 5/(do/D)² = '+f3(v.k) : '5 (unstiffened)')
+    +'; D/tw = '+f(s.D/s.tw)+' → C = '+f3(v.C)+' (6.10.9.3.2); Vn = '+(v.stiff ? stf() : 'C·Vp (6.10.9.2) = '+f3(v.C)+'×'+f(v.Vp))
+    +' = '+f(v.Vn)+' kip, Vn = '+(+v.Vn).toFixed(1)+' kip as used';
 }
 
 /* Cb helper (10th Ed. Eq. 6.10.8.2.3b-1): Cb = 12.5·Mmax / (2.5·Mmax + 3·MA + 4·MB + 3·MC), moments as
@@ -10668,6 +9045,24 @@ function steelCbTxt(z) {
   return 'Cb = '+(+z.Cb)+' (entered)';
 }
 
+/* IXROL (2026-12-08): a zone with no "Rolled shape" setting (z.rolled never set: saved before the box existed, 2026-10-19, or
+   plates typed by hand) whose plates match a shape of the rolled-shape table (equal flanges; d, bf within 0.005 in, tf, tw
+   within 0.0005 in) → that shape's name, for a hint on the zone card and in the Report; else null. Nothing is changed: the zone
+   is still read as welded (App. A6 LTB Fyr = 0.5·Fyc, kc = 4/√(D/tw)) until the box is ticked. Display only. */
+function capRolledMatch(z) {
+  if (!z || z.rolled != null || (z.type!=='quickcalc' && z.type!=='composite')) return null;
+  const n = v => +v||0, d = n(z.d), tw = n(z.tw), bf = n(z.bfTop), tf = n(z.tfTop);
+  if (!(d>0 && tw>0 && bf>0 && tf>0) || Math.abs(bf-n(z.bfBot))>1e-6 || Math.abs(tf-n(z.tfBot))>1e-6) return null;
+  for (const k of Object.keys(ROLLED_SHAPES)) { const r = ROLLED_SHAPES[k];
+    if (Math.abs(r.d-d)<=0.005 && Math.abs(r.bf-bf)<=0.005 && Math.abs(r.tf-tf)<=0.0005 && Math.abs(r.tw-tw)<=0.0005) return k; }
+  return null;
+}
+function capRolledHint(z) {
+  const k = capRolledMatch(z);
+  return k ? 'The plates match the rolled shape '+k+', but this zone has no Rolled shape setting (saved before the box existed, or typed in), '
+    +'so it is read as welded: App. A6 LTB Fyr = 0.5·Fyc and FLB kc = 4/√(D/tw). Tick "Rolled shape" if it is that rolled shape (Fyr = 0.7·Fyc, kc = 0.76).' : null;
+}
+
 // Unbraced length entered? Blank means unknown (not "braced"): the AASHTO path needs it.
 function capLbKnown(z) { return z.Lb!=null && z.Lb!=='' && isFinite(+z.Lb) && +z.Lb >= 0; }
 
@@ -10682,7 +9077,8 @@ function steelZoneCaps(z) {
   const flex = (comp, Zx) => {
     const r = steelIFlexure(s, {Fy, comp, Lb, Cb, Mp: Zx>0 ? Fy*Zx : 0, rolled: !!z.rolled});
     return { Mn: +(r.Mn/12).toFixed(1), txt: (r.method==='A6'?'App. A6':'6.10.8')+' ('+r.gov+'; '
-      +steelLpTxt(r.rt, Fy, r.Lp)+', Lb = '+(Lb/12).toFixed(2)+' ft; '+steelFyrTxt(r)+'; '+steelCbTxt(z)+')' };
+      +steelLpTxt(r.rt, Fy, r.Lp)+', Lb = '+(Lb/12).toFixed(2)+' ft; '+steelFyrTxt(r)+'; '+steelCbTxt(z)+')',
+      work: steelFlexWorkTxt(r) };   // IXFNC (2026-12-08): Fnc / Mnc worked (display only)
   };
   let MnPos, MnNeg, Vn;
   if (z.type === 'composite') {
@@ -10697,7 +9093,7 @@ function steelZoneCaps(z) {
       MnNeg = computeCompositeMnNeg(z); basis.neg = 'App. A6 — composite Mp (steel + rebar; Lb = '+(Lb/12).toFixed(2)
         +' ft ≤ '+steelLpTxt(gate.rt, Fy, gate.Lp)+')';
     } else if (s && lbOK) {
-      const f = flex('bot', +z.ZxNeg||0); MnNeg = f.Mn; basis.neg = f.txt+' — steel only';
+      const f = flex('bot', +z.ZxNeg||0); MnNeg = f.Mn; basis.neg = f.txt+' — steel only'; basis.negW = f.work;
       if (z.useCompNeg) warn.push('Mn⁻: composite plastic moment not used — '+(gate?gate.why:'')+'; steel section only');
     } else {
       MnNeg = z.ZxNeg>0 ? Fy*z.ZxNeg/12 : (z.MnNeg||0);
@@ -10708,7 +9104,7 @@ function steelZoneCaps(z) {
   } else {
     if (s && lbOK) {
       const fp = flex('top', +z.ZxPos||0), fn = flex('bot', +z.ZxNeg||0);
-      MnPos = fp.Mn; basis.pos = fp.txt; MnNeg = fn.Mn; basis.neg = fn.txt;
+      MnPos = fp.Mn; basis.pos = fp.txt; MnNeg = fn.Mn; basis.neg = fn.txt; basis.posW = fp.work; basis.negW = fn.work;
     } else {
       MnPos = z.ZxPos>0 ? Fy*z.ZxPos/12 : z.MnPos;
       MnNeg = z.ZxNeg>0 ? Fy*z.ZxNeg/12 : z.MnNeg;
@@ -10719,7 +9115,7 @@ function steelZoneCaps(z) {
   }
   if (s) {
     const v = steelIVn(s, Fy, z.do); Vn = +v.Vn.toFixed(1);
-    basis.v = '6.10.9 C='+v.C.toFixed(3)+(v.stiff?' (stiffened)':' (unstiffened)');
+    basis.v = '6.10.9 C='+v.C.toFixed(3)+(v.stiff?' (stiffened)':' (unstiffened)'); basis.vW = steelVnWorkTxt(v, s, Fy);
   } else {
     Vn = z.Aw>0 ? 0.6*Fy*z.Aw : (z.Vn||0);
     basis.v = z.Aw>0 ? '0.6·Fy·Aw (not checked)' : 'entered';
@@ -12131,6 +10527,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
           <input type="checkbox" checked={!!z.rolled} onChange={e=>updateCapZone(z.id,'rolled',e.target.checked)}/>
           Rolled shape — App. A6 only: LTB Fyr = 0.7·Fyc and FLB kc = 0.76 (off = welded / built-up: Fyr = 0.5·Fyc, kc = 4/√(D/tw))
         </label>
+        {capRolledHint(z)&&<div data-ixrol="1" style={{marginTop:'3px',color:'#b45309'}}>⚠ {capRolledHint(z)}</div>}
         <div style={{marginTop:'6px',fontWeight:600}}>Cb helper — Eq. 6.10.8.2.3b-1 (optional; the zone uses the Cb input above, for Mn⁺ and Mn⁻)</div>
         <div style={{color:'#6b7280'}}>Factored moments, absolute values, any one unit: Mmax = largest in Lb; MA, MB, MC at ¼, ½, ¾ of Lb (see 6.10.8.2.3b for which envelope values to use). {IXASM_ZN.cb}</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'5px',marginTop:'4px'}}>
@@ -12156,6 +10553,14 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
           : <div style={{marginTop:'4px',color:'#b91c1c'}}>{c.why}</div>)}
       </div>);
   };
+  // IXFNC (2026-12-08, CLAUDE.md §6): Mn⁺, Mn⁻ and Vn of a Steel Calc / Composite zone worked (steelFlexWorkTxt, steelVnWorkTxt);
+  // closed by default; display only. The same lines are in the Report, §4 Capacity zones.
+  const capWorkBox = b => (b&&(b.posW||b.negW||b.vW)) ? (
+    <details style={{marginTop:'4px',color:'#374151'}} data-ixfnc="1">
+      <summary style={{cursor:'pointer',color:'#1d4ed8'}}>Show the work: Fnc / Mnc / Mn{b.vW?' and Vn':''} worked</summary>
+      {[['Mn⁺ (compression flange top)',b.posW],['Mn⁻ (compression flange bottom'+(b.negW&&!b.posW?', steel only':'')+')',b.negW],['Vn',b.vW?[b.vW]:null]].filter(x=>x[1]).map(([t,L])=>(
+        <div key={t} style={{marginTop:'3px'}}><b>{t}</b>{L.map((l,i)=><div key={i} style={{paddingLeft:'10px'}}>{l}</div>)}</div>))}
+    </details>) : null;
   const syncCapToSecZones = () => {
     if (!cfg?.sectionZones?.length) return;
     const DLL = cfg.deadLoadLabels||{};
@@ -12186,7 +10591,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
     setCapZones(capZones.map(q=>q.id===zoneId?{...q, ZxPos:Zx, ZxNeg:Zx, SxPos:Sx, SxNeg:Sx, Aw, ...plates, ...(rs?{rolled:true}:{})}:q));
   };
 
-  // ── Design-app capacity zone: interpolate the per-station table published by PS-Beam ──
+  // ── Design-app capacity zone: interpolate the per-station table adopted earlier (saved data; the feed is removed, PSLINK-Q1) ──
   const designCapAt = (z, xPos) => {
     const st = z.stations||[];
     if (!st.length) return {phiMnPos:0, phiMnNeg:0, phiVn:0, SxPos:0, SxNeg:0, Fy:z.Fy||50};
@@ -12255,7 +10660,6 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
     return { MnPos:z.MnPos||0, MnNeg:z.MnNeg||0, Vn:z.Vn||0,
              SxPos: z.SxPos||0, SxNeg: z.SxNeg||0 };
   };
-  // ── Design-app capacity feed (PS-Beam → this rating; ST-Girder's capacity is no longer used, 2026-10-19) ──
   // Re-render on any lock change so the capacity control reflects the shared
   // state; InputsTab subscribes separately for its own driven fields.
   const appLockTick=BLU.useLocks?BLU.useLocks():0;
@@ -12271,108 +10675,10 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
     const offBeam=window.BridgeBeam?window.BridgeBeam.onChange(bump):null;
     return ()=>{ window.removeEventListener('storage',onS); if(offBeam) offBeam(); };
   },[]);
-  const CAP_KEY='bridgeSuite.v1.capacity', CAP_SEEN='bridgeSuite.v1.capacity.adopted.mct';
-  const capTokenOf = p => p ? ((p.producer||'')+'@'+(p.producedAt||'')) : '';
-  const [capFeed, setCapFeed] = useState(null);
-  const checkCapFeed = () => { try{
-      const raw = localStorage.getItem(CAP_KEY); if(!raw){ setCapFeed(null); return; }
-      const p = JSON.parse(raw); if(!p||p._schema!=='bridge-design-capacity'){ setCapFeed(null); return; }
-      // ST-Girder's capacity is not offered or adopted (engineer decision 2026-10-19, fixlog/index.md STDISC).
-      if(capFromST(p)){ setCapFeed(null); return; }
-      const token = capTokenOf(p);
-      if (localStorage.getItem(CAP_SEEN)===token){ setCapFeed(null); return; }
-      const tooNew=(p.schemaVersion||1)>1;
-      // Locked = standing consent. Adopt straight away and never raise the banner;
-      // a version we cannot read still has to be shown rather than swallowed.
-      if(!tooNew && BL && BL.isLocked('capacity')){
-        if(capAdoptSilent(p, token)){ setCapFeed(null); return; }
-      }
-      setCapFeed({payload:p, token, tooNew});
-    }catch(e){ setCapFeed(null); } };
-  useEffect(()=>{ checkCapFeed();
-    const h = e => { if(!e.key||e.key===CAP_KEY||e.key===CAP_KEY+'.updatedAt') checkCapFeed(); };
-    window.addEventListener('storage',h);
-    // Locking from any app (or this one) has to pull the pending payload in
-    // immediately, not wait for the next publish.
-    const offLock = BL ? BL.onChange(()=>checkCapFeed()) : null;
-    return ()=>{ window.removeEventListener('storage',h); if(offLock) offLock(); };
-  },[]);
-  // Zone construction, factored out of the banner handler so the locked path can
-  // reuse it without going through the confirm dialog.
-  const capZoneFrom = (p) => {
-    const endX = (p.member&&p.member.totalLength) || totalBridgeForCap ||
-                 ((p.stations&&p.stations.length)? p.stations[p.stations.length-1].x : 100);
-    return { id:capUid(), type:'design', startX:0, endX:+(+endX).toFixed(4),
-      producer:p.producer||'design app', producedAt:p.producedAt||'', project:p.project||'',
-      memberKey:p.memberKey||'', basis:p.basis||'', Fy:+p.Fy||50,
-      designSpanIdx:p.designSpanIdx||1, spanCount:(p.member&&p.member.spans&&p.member.spans.length)||1,
-      stations:(p.stations||[]).slice().sort((a,b)=>a.x-b.x),
-      MnPos:0, MnNeg:0, Vn:0 };
-  };
-  // Applied without a prompt when the channel is locked. Reads nothing from
-  // component state, so it is safe to call from the mount-time storage handler
-  // whose closure is a render old.
-  const capAdoptSilent = (p, token) => {
-    try{
-      setCapZones([capZoneFrom(p)]);
-      try{ localStorage.setItem(CAP_SEEN,token); }catch(e){}
-      if(BL){
-        BL.log({channel:'capacity', app:LOCK_APP, source:p.producer||'design app',
-          text:'\u03c6Mn / \u03c6Vn envelope adopted \u2014 '+(p.stationCount||0)+' stations over '
-               +(((p.member&&p.member.spans&&p.member.spans.length)||1))+' span(s)'});
-        BL.toast('Capacity updated \u2014 '+(p.producer||'design app'),
-          (p.stationCount||0)+' stations replaced the rating capacity zones.');
-      }
-      return true;
-    }catch(e){ return false; }
-  };
-  const applyCapFeed = () => {
-    if(!capFeed||capFeed.tooNew) return;
-    const p = capFeed.payload;
-    if(capZones.length && !window.confirm('Use the design-app capacity for rating?\n\nThis replaces the current capacity zone(s) with the per-node φMn⁺/φMn⁻/φVn envelope from '+(p.producer||'the design app')+' ('+(p.stationCount||0)+' stations). Your previous zones are discarded.')) return;
-    setCapZones([capZoneFrom(p)]);
-    try{ localStorage.setItem(CAP_SEEN,capFeed.token); }catch(e){}
-    setCapFeed(null);
-  };
-  const dismissCapFeed = () => { if(capFeed){ try{ localStorage.setItem(CAP_SEEN,capFeed.token); }catch(e){} } setCapFeed(null); };
-  const capChanLocked = !!(BL&&BL.isLocked('capacity'));
-  const capLockedStrip = (ratingMode==='aashto'&&capChanLocked&&BLU.DrivenStrip) ? (
-    <div style={{margin:'0 0 14px'}}>
-      <BLU.DrivenStrip ch="capacity"
-        detail={(capZones[0]&&capZones[0].producer)||'the design app'}
-        onUnlock={()=>{ if(BL){ BL.unlock('capacity',LOCK_APP);
-          BL.log({channel:'capacity', app:LOCK_APP, source:'', text:'stopped following the design-app capacity'}); } }}/>
-    </div>
-  ) : null;
-  const capBanner = (ratingMode==='aashto'&&capFeed) ? (
-    <div style={{margin:'0 0 14px',padding:'12px 16px',borderRadius:'8px',
-      border:`1px solid ${capFeed.tooNew?'#fde68a':'#bfdbfe'}`,borderLeft:`4px solid ${capFeed.tooNew?'#d97706':'#1d4ed8'}`,
-      background:capFeed.tooNew?'#fffbeb':'#eff6ff',display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap'}}>
-      {capFeed.tooNew
-        ? <div style={{flex:'1 1 380px',fontSize:'12.5px',color:'#92400e',lineHeight:1.55}}>
-            <b>⚠ Design capacity is newer than this app.</b> {capFeed.payload.producer} published schema v{capFeed.payload.schemaVersion}; this MCT build supports v1. Update the MCT app to use it.
-          </div>
-        : <div style={{flex:'1 1 380px',fontSize:'12.5px',color:'#1e3a8a',lineHeight:1.55}}>
-            <b>Design capacity received — {capFeed.payload.producer}</b>
-            {capFeed.payload.project?' · '+capFeed.payload.project:''}{capFeed.payload.memberKey?' · '+capFeed.payload.memberKey:''}<br/>
-            <span style={{color:'#3730a3',fontSize:'11.5px',fontFamily:'monospace'}}>
-              φMn⁺ / φMn⁻ / φVn at {capFeed.payload.stationCount||0} stations
-              {capFeed.payload.member?' over '+((capFeed.payload.member.spans&&capFeed.payload.member.spans.length)||1)+' span(s) · '+(capFeed.payload.member.totalLength||'—')+' ft':''}
-              {' · '+String(capFeed.payload.producedAt||'').slice(0,16).replace('T',' ')}
-            </span>
-          </div>}
-      {!capFeed.tooNew&&<button onClick={applyCapFeed} style={{background:'#ea580c',border:'none',borderRadius:'6px',
-        color:'#fff',padding:'7px 16px',cursor:'pointer',fontSize:'12.5px',fontWeight:'600'}}>Use for rating</button>}
-      {!capFeed.tooNew&&BLU.LockToggle&&<BLU.LockToggle ch="capacity" onToggle={(on)=>{
-        // Locking from here does both halves at once: the design app starts
-        // republishing on every recompute, and this tab stops asking.
-        if(on){ applyCapFeed(); if(BL){ BL.lock('capacity',LOCK_APP);
-          BL.log({channel:'capacity', app:LOCK_APP, source:'', text:'now following the design-app capacity automatically'}); } }
-        else if(BL) BL.unlock('capacity',LOCK_APP); }}/>}
-      <button onClick={dismissCapFeed} style={{background:'#fff',border:'1px solid #d1d5db',borderRadius:'6px',
-        color:'#6b7280',padding:'7px 14px',cursor:'pointer',fontSize:'12.5px'}}>Not now</button>
-    </div>
-  ) : null;
+  /* PSLINK-Q1 (2026-12-03, engineer): the design-app capacity feed (bridgeSuite.v1.capacity: the banner, "Use for rating", its padlock and
+     the locked auto-adopt) is removed: nothing publishes it since NOMCT (2026-11-25). A capacity zone adopted earlier (type 'design') is
+     saved data and is still rated (designCapAt above); the keys are left in storage untouched (CLAUDE.md §5). */
+  const capLockedStrip=null, capBanner=null;
   // Rating sub-tab and D/C chart state — must be at component level (Rules of Hooks)
   const [ratingSubTab, setRatingSubTab] = useState(()=>ixxKept('ratingSubTab','inputs'));   // IXRX: kept over a print from this step
   IXX.cur={viewTab, ratingSubTab};
@@ -13599,11 +11905,9 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
 
   const downloadAllCSV = () => downloadResultsCSV(rows,selectedLoad,nodePositions,CHANNELS.filter(ch=>activeChannels.includes(ch.key)),effectiveScale);
 
-  // Note: the old Results-tab "Organize for PS-Beam / Steel-Beam" buttons were removed —
-  // the sidebar design button (publishToDesign) now builds the SAME payload via
-  // buildPSBeamExport, publishes it to shared storage, and opens Prestressed Bridge Design (app id psbeam) in a new tab.
-  // PS-Beam also keeps its own Import JSON for portable files. (The steel-beam payload for
-  // ST-Girder was removed on 2026-10-19: ST-Girder takes demands from GirderDetail only.)
+  // Note: the old Results-tab "Organize for PS-Beam / Steel-Beam" buttons were removed, and the design hand-off that replaced them
+  // (publishToDesign / buildPSBeamExport) was removed on 2026-12-03 (PSLINK-Q1): no design app reads MCT demands. (The steel-beam
+  // payload for ST-Girder was removed on 2026-10-19: ST-Girder takes demands from GirderDetail only.)
 
   // ── handlers ──────────────────────────────────────────────────────────────
   const handleParse = () => {
@@ -14810,7 +13114,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                         so the rating φ<sub>f</sub>/φ<sub>v</sub> are neutralized for this zone (condition φ<sub>c</sub> and system φ<sub>s</sub> still apply).
                         {z.basis?<span><br/>Basis: {z.basis}</span>:null}
                       </div>
-                      <button onClick={()=>{ if(window.confirm('Revert to a manual capacity zone? The design-app station data is discarded (re-send it from PS-Beam to restore).')) setCapZones([{...defaultCapZone(), startX:0, endX:z.endX}]); }}
+                      <button onClick={()=>{ if(window.confirm('Revert to a manual capacity zone? The design-app station data is discarded (it cannot be received again: no design app sends capacity now).')) setCapZones([{...defaultCapZone(), startX:0, endX:z.endX}]); }}
                         style={{marginTop:'8px',background:'#fff',border:'1px solid #e5e7eb',borderRadius:'5px',
                           color:'#6b7280',padding:'4px 12px',cursor:'pointer',fontSize:'11px'}}>↩ Revert to manual zones</button>
                     </div>);})()
@@ -14861,6 +13165,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                         {cap._basis&&<div style={{color:'#9ca3af',marginTop:'2px'}}>
                           basis: Mn⁺ {cap._basis.pos} · Mn⁻ {cap._basis.neg} · Vn {cap._basis.v}
                         </div>}
+                        {capWorkBox(cap._basis)}
                         {(cap._warn||[]).map((w,k)=><div key={k} style={{color:'#b91c1c',fontWeight:600,marginTop:'2px'}}>⚠ {w}</div>)}
                       </div>
                       {/* Sx for Service II / Fatigue */}
@@ -15026,6 +13331,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                             Mn⁺ = {MnPos.toFixed(1)} ft·k &nbsp;·&nbsp; Mn⁻ = {MnNeg.toFixed(1)} ft·k &nbsp;·&nbsp; Vn = {Vn.toFixed(1)} kips
                             <br/>
                             <span style={STYLES.dimText}>φMn⁺ = {(phiC*phiS*ratingPhiF*MnPos).toFixed(1)} &nbsp; φVn = {(phiC*phiSV*ratingPhiV*Vn).toFixed(1)}</span>
+                            {capWorkBox(cc.basis)}
                           </> : <>
                             Mn⁺ cannot be computed — enter d, tw and Zx⁺ (or the four flange plate dimensions),
                             plus f&#39;c, beff and ts. Nothing is being assumed in their place.
@@ -20033,6 +18339,22 @@ function ixasmZoneNotes(zones){
   if(has('arema')) it.push(['AREMA:',IXASM_ZN.arema]);
   return it.length?ixasmNotes({lead:'Basis of the computed zone types:',items:it}):[];
 }
+/* IXFNC (2026-12-08, CLAUDE.md §6 show the work): per Steel Calc / Composite zone, Mn⁺, Mn⁻ and Vn as steelZoneCaps computes them
+   for the rating, with the flexural resistance worked (Fnc / Mnc: FLB, LTB, TFY) and Vn worked; display only */
+function ixfncSubs(zones){
+  const st=(zones||[]).map((z,i)=>({z,i})).filter(o=>o.z.type==='quickcalc'||o.z.type==='composite');
+  if(!st.length) return [];
+  const it=[];
+  st.forEach(({z,i})=>{ let c; try{ c=steelZoneCaps(z); }catch(e){ return; } const b=c.basis||{}, f=v=>(+v||0).toFixed(1);
+    it.push({type:'note',text:'Zone '+(i+1)+' ('+(z.type==='composite'?'Composite':'Steel Calc')+', x = '+(+z.startX).toFixed(2)+' to '+(+z.endX).toFixed(2)+' ft): M_n+ = '+f(c.MnPos)+' kip-ft, M_n− = '+f(c.MnNeg)+' kip-ft, V_n = '+f(c.Vn)+' kip (the values the rating uses).'});
+    [['M_n+',b.pos,b.posW],['M_n−',b.neg,b.negW],['V_n',b.v,b.vW?[b.vW]:null]].forEach(([t,bs,L])=>{
+      it.push({type:'note',text:'• '+t+' basis: '+(bs||'—')});
+      (L||[]).forEach(l=>it.push({type:'note',text:'  – '+l})); });
+    (c.warn||[]).forEach(w=>it.push({type:'note',warn:true,text:'⚠ '+w}));
+    const h=capRolledHint(z); if(h) it.push({type:'note',warn:true,text:'⚠ '+h}); });
+  it.push({type:'note',text:'Kip·in values are as computed; M_n in kip-ft = M_n/12, rounded to 0.1. The same lines are on each zone card of the [[tab:AASHTO Rating|AASHTO Rating step]] ("Show the work").'});
+  return [{title:'Steel zones: flexural and shear resistance worked',items:it}];
+}
 /* IXPSD: per PS Conc zone, the Service III tension limit with the coefficient the check uses, and Dt of the ductility line */
 function ixpsdNotes(cfg, zones){
   const ps=(zones||[]).map((z,i)=>[z,i]).filter(([z])=>z.type==='psconc'); if(!ps.length) return [];
@@ -20117,7 +18439,7 @@ function idxrModel(cfg, rs, rows, zones, combos){
   /* ---------- 4. Capacity zones ---------- */
   if((zones||[]).length) secs.push({title:'Capacity zones',subs:[{title:'Nominal resistances by zone',items:[{type:'table',head:['From (ft)','To (ft)','Type','M_n+ (kip-ft)','M_n− (kip-ft)','V_n (kip)','F_y (ksi)'],rows:zones.map(z=>[cell(+z.startX,2),cell(+z.endX,2),plain(z.type),cell(+z.MnPos,1),cell(+z.MnNeg,1),cell(+z.Vn,1),cell(+z.Fy,0)])},
     {type:'note',text:'Zones of a computed type (quick-calc, AREMA, design hand-off) show their entered values here; the resistance used at a node is C/(φ_c φ_s φ) in §3. Entered on the [[tab:AASHTO Rating|AASHTO Rating step]].'},
-    ...ixasmZoneNotes(zones), ...ixpsdNotes(cfg, zones)]}]});
+    ...ixasmZoneNotes(zones), ...ixpsdNotes(cfg, zones)]}, ...ixfncSubs(zones)]});
   /* ---------- 5. Notes and references ---------- */
   secs.push({title:'Notes and references',subs:[{title:'Notes',items:[{type:'note',text:'Retired report windows:'},   /* IXNL: a lead and "• " lines */
       {type:'note',text:'• Retired (IXRX, 2026-11-03): the report windows of "Generate Report" (sidebar), "Print AREMA Report" (AREMA Rating step) and the Report Card (AASHTO Rating step).'},
@@ -20144,6 +18466,9 @@ function StepReport({cfg, rows, reportState, zones, combos, setStep, mctOutput, 
     catch(e){ T.innerHTML='<div style="color:#b91c1c">Report error: '+String(e&&e.message).replace(/[<>&]/g,'')+'</div>'; window.IDRP=null; console.warn('idrp',e); return; }
     const api=SharedReport.mount(T,M,{closed:keep.current.closed,controls:ixxControls(cfg,rx),onGoto:name=>{ const i=STEPS.indexOf(name); if(i>=0&&setStep) setStep(i); }});
     ixxWire(T,cfg,set,()=>setIncV(v=>v+1));
+    /* IXPDF (2026-12-08): "Save PDF" after Print report (a bookmarked PDF of the report shown: § sections and subsections, contents,
+       "see §" links; shared/report-pdf.js); Print report is kept; display only */
+    if(window.SharedReportPdf) window.SharedReportPdf.attach(T,M,{file:String(cfg.projectName||'MCT').trim()+'-report'});
     window.IDRP={doc:api.doc,api,model:M};
   },[cfg, rows, reportState, zones, combos, mctOutput, incV]);
   /* Ctrl+P / the browser's Print: ixxPrintFill (an inline beforeprint script after shared/report.js) prints the report alone (shared/
@@ -21639,7 +19964,7 @@ function BeamChip({nb,setBy}){
    within twenty seconds (missing file, or not a suite app). Both used to look
    identical from the outside: a button that appeared to do nothing. */
 function EmbedTrouble({app,name,health,onUse,onClose}){
-  const NAMES={mct:'the MCT Generator', psbeam:'PS-Beam', lldf:'LL & DL Distribution'};
+  const NAMES={mct:'the MCT Generator', psbeam:'Prestressed Bridge Design', lldf:'LL & DL Distribution'};
   const tried=health.tried||'';
   const short=String(name||app).split(' ·')[0];
   const wrong=health.status==='wrong';
@@ -21833,7 +20158,7 @@ function App() {
     if(!w) alert('Pop-up blocked — please allow pop-ups for this page, or open '+file+' from the same folder.'); return !!w; };
   const openEmbed=(app)=>{ if(!app){ setEmbedApp(null); return; }
     if(app==='psbeam'){ openPBD(); return; }                     // a framed sibling asking for it (e.g. LL & DL's button) gets a tab
-    if(app==='lldf'){ try{ publishLLDFGeom(false); }catch(e){} }   // auto-push geometry when LLDF opens
+    if(app==='lldf') return;   // MCNL (2026-12-01): LL & DL Distribution is no longer framed here (a stand-alone tool)
     const file=appPath(app);
     setOpenedEmbeds(o=>o[app]===file?o:{...o,[app]:file}); setEmbedApp(app); };
   // Pointing an app at a different file pins it and remounts that frame.
@@ -22148,7 +20473,7 @@ function App() {
   useEffect(()=>{
     // MCT and PS-Beam can both publish geometry. Only the app
     // that owns the lock republishes on it.
-    if(!BL||!BL.drives('geometry',LOCK_APP,'MCT Generator')) return;
+    return;   // MCNL (2026-12-01): no geometry auto-send to LL & DL Distribution (it no longer accepts the MCT's layout)
     clearTimeout(geomTimer.current);
     geomTimer.current=setTimeout(()=>{
       const r=publishLLDFGeom(false,true);
@@ -22357,74 +20682,8 @@ function App() {
      "Model and MCT report" (generateReportHTML with the same arguments, idxGenArgs; the RF chart drawn by the Report step itself). */
   const generateReport = () => ixxPrintAny();
 
-  // ── Design hand-off: publish the external-demands payload to shared storage, open the design app ──
-  // Reuses the SAME builder as the JSON export (buildPSBeamExport). PS-Beam reads it from localStorage
-  // on load (banner-prompted). JSON export/import stays as the fallback. Since 2026-10-19 there is no
-  // steel flavour: ST-Girder takes demands from GirderDetail only (fixlog/index.md STDISC).
-  const publishToDesign = (kind, silent) => {
-    const rs = reportState || {};
-    const isGFSm = (cfg.geomMode||'beam')==='gfs';
-    const nodePositions = rs.nodePositions || {};
-    const targetName = 'Prestressed Bridge Design';
-    // No MIDAS demands yet? Still open the design app — it has its own HL-93 solver / manual load entry.
-    if(!resultsRows.length || !Object.keys(nodePositions).length){
-      if(silent) return false;   // nothing to send yet; stay quiet and wait
-      if(!window.confirm('No analysis demands to send yet.\n\n'+targetName+' will open without imported MIDAS loads — enter loads manually or use its built-in HL-93 distribution there. Once you paste MIDAS results in the Results (or AASHTO Rating) step'
-            +(isGFSm?' and select a GFS member':'')+', click this button again to push the demands in.\n\nOpen '+targetName+' anyway?')) return;
-      openPBD();
-      return false;
-    }
-    try{
-      const args = {
-        cfg, origRows: resultsRows, nodePositions,
-        isGFS: rs.isGFS!==undefined ? rs.isGFS : isGFSm,
-        gfsMember: rs.gfsMember||'', gfsMembers: rs.gfsMembers||[],
-        dcLC:    rs.ratingDcLC    || (cfg.rating&&cfg.rating.dcLC)    || '',
-        llPosLC: rs.ratingLLposLC || (cfg.rating&&cfg.rating.llposLC) || '',
-        llNegLC: rs.ratingLLnegLC || (cfg.rating&&cfg.rating.llnegLC) || '',
-        span:    rs.aremaSpan || cfg.spans.reduce((a,b)=>a+b,0),
-      };
-      const payload = buildPSBeamExport(args);
-      if(!payload.stations || !payload.stations.length){
-        if(!silent) alert('No station data found to send.\n\nPaste MIDAS results first'+(args.isGFS?', and select a GFS member.':'.'));
-        return false;
-      }
-      const warns = payload.warnings||[];
-      const mustConfirm = warns.some(w=>w.startsWith('LIVE LOAD'));
-      if(warns.length){
-        const msg='Design hand-off warnings:\n\n• '+(warns.join('\n\n• ')||'(none)')+(mustConfirm?'\n\nSend anyway?':'');
-        if(mustConfirm && !silent){ if(!window.confirm(msg)) return false; } else console.warn(msg);
-      }
-      if(silent){
-        // Republishing the same envelope is not news. BridgeHandoff.stamp()
-        // re-dates every payload, so compare with the volatile fields removed.
-        try{
-          const cur=window.BridgeHandoff&&window.BridgeHandoff.readOne(window.BridgeHandoff.latestId());
-          if(cur&&cur.payload){
-            const strip=o=>{ const c=Object.assign({},o);
-              delete c.producedAt; delete c.generatedAt; delete c.handoffId; delete c._schema;
-              delete c.schemaVersion; delete c.producer; delete c.generatedBy; return JSON.stringify(c); };
-            if(strip(cur.payload)===strip(payload)) return false;
-          }
-        }catch(e){}
-      }
-      const res = window.BridgeHandoff ? window.BridgeHandoff.publish(payload) : {ok:false,reason:'handoff module missing'};
-      if(res.ok){
-        // Remember the flavour so a locked republish rebuilds the same one.
-        try{ localStorage.setItem('bridgeSuite.v1.demandsKind','psbeam'); }catch(e){}
-        // A locked republish must not drag the engineer out of this app.
-        if(!silent) openPBD();
-        return true;
-      } else {
-        if(!silent) alert('Could not write to shared storage ('+res.reason+').\n\nUse the JSON Export on the Results step, then Import in the design app.');
-        return false;
-      }
-    }catch(err){
-      console.error('Design hand-off failed:',err);
-      if(!silent) alert('Design hand-off failed:\n\n'+((err&&err.message)||err)+'\n\n(See console for details.)');
-      return false;
-    }
-  };
+  /* PSLINK-Q1 (2026-12-03, engineer): the design hand-off (publishToDesign: the MIDAS demands sent to Prestressed Bridge Design, which no
+     longer reads them, NOMCT 2026-11-25) is removed; bridgeSuite.v1.demandsKind and any stored hand-off are left as they are. */
   /* ---- Dead-load channel lock ----
      LL & DL owns the cross-section, so it is the app that can say how much deck,
      barrier and wearing surface land on the design girder. Locked, that per-beam
@@ -22434,7 +20693,7 @@ function App() {
      This lives at the root rather than in the card because the card unmounts
      with its step, and a lock that only works on the page you are looking at is
      not a lock. */
-  const dlLocked=!!(BL&&BL.isLocked('dlLoads'));
+  const dlLocked=false;   // MCNL (2026-12-01): the LL & DL dead-load lock is not followed (the stored lock key is left as it is)
   const dlMineMCT=()=>{
     const out={}; (cfg.deadLoads||[]).forEach(d=>{
       if(/^lldf-/.test(d.id)) out[String(d.type||'').toUpperCase()]=+d.value||0; });
@@ -22444,7 +20703,7 @@ function App() {
   const dlSyncRef=useRef(null);
   const dlAppliedRef=useRef('');
   dlSyncRef.current=()=>{
-    if(!BL||!BL.isLocked('dlLoads')) return;
+    return;   // MCNL (2026-12-01): no auto-adopt of LL & DL's dead load (was: while the dlLoads lock was on)
     const r=dlResolveMCT();
     if(r.why) return;
     // Published for a different girder than the shared chip: the numbers are
@@ -22528,7 +20787,7 @@ function App() {
   const lldfTheirsMCT=(r)=>({g:r.gM, gNeg:r.gMneg, gV:r.gV});
   const lldfSyncRef=useRef(null);
   lldfSyncRef.current=()=>{
-    if(!BL||!BL.isLocked('lldf')) return;
+    return;   // MCNL (2026-12-01): no auto-adopt of LL & DL's factors (was: while the lldf lock was on)
     const r=lldfResolveMCT();
     if(r.why) return;
     const after=lldfTheirsMCT(r);
@@ -22554,54 +20813,8 @@ function App() {
     return ()=>{ off(); window.removeEventListener('storage',onS); if(offBeam) offBeam(); };
   },[]);
 
-  /* ---- Demands channel lock ----
-     Turns the one-shot design hand-off into a standing subscription: every time
-     MIDAS results are re-pasted, or a different GFS member is selected, the new
-     envelope is pushed to the design app and adopted there without a banner.
-     MCT is the channel's only producer, so there is nothing for drives() to
-     arbitrate -- the lock alone is the gate. */
-  const demandsLocked=!!(BL&&BL.isLocked('demands'));
-  // Which design app a locked republish builds for: PS-Beam only since 2026-10-19 (a stored
-  // 'steel' kind from before, when ST-Girder was fed from here, is no longer used).
-  const demandsKind=()=>'psbeam';
-  // Geometry is part of the envelope: spans, supports and the section zones
-  // all end up in the payload, so an edit to any of them is new news for a
-  // locked design app even with the results untouched.
-  const demGeomKey=JSON.stringify([cfg.spans,cfg.supports,
-    cfg.aremaSection&&cfg.aremaSection.sectionZones,
-    cfg.aremaSection&&cfg.aremaSection.zonesEnabled]);
-  const demTimer=useRef(null);
-  useEffect(()=>{
-    if(!BL||!demandsLocked) return;
-    clearTimeout(demTimer.current);
-    // Debounced: pasting a MIDAS block rewrites resultsRows several times as it
-    // parses, and each write would otherwise be a separate storage event.
-    demTimer.current=setTimeout(()=>{
-      const k=demandsKind();
-      if(publishToDesign(k,true)){
-        BL.log({channel:'demands', app:LOCK_APP, source:'this app',
-          text:'republished analysis demands to PS-Beam'});
-      }
-    },900);
-    return ()=>clearTimeout(demTimer.current);
-  },[resultsRows,reportState,demandsLocked,demGeomKey]);
-  const toggleDemandsLock=(on)=>{
-    if(!BL) return;
-    if(on){
-      const k=demandsKind();
-      const wrote=publishToDesign(k,true);
-      // Locking with nothing pasted yet is legitimate -- it means "send them the
-      // moment I have them" -- so unlike geometry this does not refuse.
-      BL.lock('demands',LOCK_APP);
-      BL.log({channel:'demands', app:LOCK_APP, source:'this app',
-        text:'auto-send ON \u2014 PS-Beam now follows this analysis'
-          +(wrote?'':' (nothing new to send yet)')});
-      BL.toast('Demands locked','Every re-paste of MIDAS results is pushed straight into the design app until you unlock it.');
-    } else {
-      BL.unlock('demands',LOCK_APP);
-      BL.log({channel:'demands', app:LOCK_APP, source:'this app', text:'auto-send OFF'});
-    }
-  };
+  /* PSLINK-Q1 (2026-12-03): the demands channel lock (auto-send of every re-paste) is removed with the hand-off; a stored 'demands' lock
+     is left in storage untouched and no longer acted on. */
 
 
   const totalLen=cfg.spans.reduce((a,b)=>a+b,0);
@@ -22619,58 +20832,11 @@ function App() {
   const staleNotes=useMemo(()=>staleProjectNotes(cfg),[cfg.rating&&cfg.rating.vehicleName,cfg.rating&&cfg.rating.vehicleTon,cfg.loadCombos,cfg.aremaSection]);
   const [staleDismissed,setStaleDismissed]=useState(false);
   /* HOC (2026-11-10): the sidebar's Design Hand-off and Send geometry buttons (same JSX, handlers and padlocks), shown in the
-     Project step's Hand-offs card under "Send to other tools" */
+     Project step's Hand-offs card under "Send to other tools" (both removed since: MCNL 2026-12-01, PSLINK-Q1 2026-12-03) */
   const hoSends=(<>
-    <div style={IXHO_ROW}><b>MIDAS demands</b> <span style={IXHO_FROM}>to Prestressed Bridge Design (opens it in a new tab)</span>
-      <div style={{maxWidth:'420px',marginTop:'4px'}}>
-      {[{k:'psbeam',label:'Prestressed Bridge Design',icon:'🅿',accent:'#0e7490',light:'#ecfeff',border:'#a5f3fc'}].map(b=>{
-        // Solid orange = this is the app the locked channel is feeding. Being
-        // the locked target must NOT take away the button that opens the app --
-        // the click opens it either way. Stopping the auto-send is the padlock
-        // chip's job below, not this button's; fusing the two meant you had to
-        // unlock just to look at the app it was feeding.
-        const live=demandsLocked&&demandsKind()===b.k;
-        return (
-        <button key={b.k} onClick={()=>{ if(live) openPBD(); else publishToDesign(b.k); }}
-          title={live
-            ? 'Open '+b.label+' in a new tab. It stays locked — every re-paste of MIDAS results keeps flowing to it; use the 🔒 Locked chip to stop.'
-            : 'Publish the current MIDAS demands to shared storage and open '+b.label+' in a new tab.'}
-          style={{background:live?'#ea580c':'transparent',border:'1px solid '+(live?'#ea580c':'transparent'),borderRadius:'6px',color:live?'#fff':'#6b7280',
-            padding:'8px 10px',textAlign:'left',cursor:'pointer',fontSize:'12px',
-            fontFamily:"'IBM Plex Sans',sans-serif",fontWeight:live?'600':'400',
-            display:'flex',alignItems:'center',gap:'9px',width:'100%',transition:'all 0.12s'}}
-          onMouseEnter={e=>{if(live)return;e.currentTarget.style.background=b.light;e.currentTarget.style.borderColor=b.border;e.currentTarget.style.color=b.accent;}}
-          onMouseLeave={e=>{if(live)return;e.currentTarget.style.background='transparent';e.currentTarget.style.borderColor='transparent';e.currentTarget.style.color='#6b7280';}}>
-          <span style={{width:'20px',height:'20px',borderRadius:'50%',flexShrink:0,
-            background:live?'rgba(255,255,255,0.22)':'#f3f4f6',
-            border:'1px solid '+(live?'rgba(255,255,255,0.45)':'#e5e7eb'),display:'flex',alignItems:'center',justifyContent:'center',
-            fontSize:'10px',color:live?'#fff':b.accent}}>{live?'\ud83d\udd12':b.icon}</span>
-          <span style={{lineHeight:1.2}}>{live?('Auto-sending demands \u2192 '+b.label):b.label}
-            <span style={{color:live?'rgba(255,255,255,0.8)':'#9ca3af',fontSize:'9.5px'}}>{' \u2197'}</span></span>
-        </button>);
-      })}
-      {BLU.LockToggle&&<div style={{display:'flex',justifyContent:'flex-end',paddingRight:'4px'}}>
-        <BLU.LockToggle ch="demands" onToggle={toggleDemandsLock}/></div>}
-      </div></div>
-    <div style={IXHO_ROW}><b>Geometry</b> <span style={IXHO_FROM}>to LL &amp; DL Distribution</span>
-      <div style={{maxWidth:'420px',marginTop:'4px'}}>
-      <button onClick={()=>{ if(geomLocked) toggleGeomLock(false); else publishLLDFGeom(true); }}
-        title={geomLocked
-          ? "Locked: every change to spans, girder count, spacing or skew is sent to the LL & DL Distribution app automatically and applied there without prompting. Click to stop."
-          : "Push this model's layout (span lengths, and in GFS mode the girder count, spacing and skew) to the LL & DL Distribution app. It shows a prefill banner; your section stiffness there is left untouched."}
-        style={{background:geomLocked?'#ea580c':'transparent',
-          border:geomLocked?'1px solid #ea580c':'1px dashed #e5e7eb',borderRadius:'6px',
-          color:geomLocked?'#fff':'#7c3aed',
-          padding:'6px 10px',textAlign:'left',cursor:'pointer',fontSize:'11px',marginTop:'2px',
-          fontFamily:"'IBM Plex Sans',sans-serif",display:'flex',alignItems:'center',gap:'9px',width:'100%'}}>
-        <span style={{width:'20px',textAlign:'center',flexShrink:0}}>{geomLocked?'\ud83d\udd12':'⤳'}</span>
-        <span style={{lineHeight:1.2}}>{geomLocked?'Auto-sending geometry to LL & DL':'Send geometry to LL & DL'}</span>
-      </button>
-      {BLU.LockToggle&&<div style={{display:'flex',justifyContent:'flex-end'}}>
-        <BLU.LockToggle ch="geometry" onToggle={toggleGeomLock}/></div>}
-      {lldfGeomMsg&&<div style={{fontSize:'10px',fontFamily:'monospace',color:'#5b21b6',background:'#f5f3ff',
-        border:'1px solid #ddd6fe',borderRadius:'5px',padding:'5px 8px',lineHeight:1.45,marginTop:'2px'}}>{lldfGeomMsg}</div>}
-      </div></div>
+    {/* PSLINK-Q1 (2026-12-03, engineer): the "MIDAS demands to Prestressed Bridge Design" row (button and padlock) is removed. */}
+    {/* MCNL (2026-12-01, engineer: LL & DL Distribution completely disconnected from the MCT): the "Send geometry to LL & DL" button and
+        its geometry padlock are removed; LL & DL refuses a layout sent by the MCT. */}
   </>);
   const steps=[<StepProject cfg={cfg} set={set} dlLocked={dlLocked} onToggleDLLock={onToggleDLLock} hoSends={hoSends}/>,<StepGeometry cfg={cfg} set={set}/>,
     <StepSections cfg={cfg} set={set}/>,<StepLoads cfg={cfg} set={set} dlLocked={dlLocked} onToggleDLLock={onToggleDLLock} setStep={setStep}/>,
@@ -22785,19 +20951,7 @@ function App() {
           <div style={{fontSize:'9.5px',fontFamily:'monospace',color:'#9ca3af',textTransform:'uppercase',
             letterSpacing:'0.1em',margin:'10px 0 4px',paddingLeft:'8px',borderTop:'1px solid #f3f4f6',paddingTop:'10px'}}>Design Hand-off</div>
           <div style={{fontSize:'11px',color:'#6b7280',padding:'0 8px 4px',lineHeight:1.4}}>Send/receive data: <a href="#" onClick={e=>{e.preventDefault();ixGoHandoffs(setStep);}} style={{color:'#1d4ed8'}}>Project → Hand-offs</a></div>
-          {/* ── LL & DL Distribution — embedded AASHTO 4.6.2.2 + MassDOT §3.5.3 calculator ── */}
-          <button onClick={()=>openEmbed(embedApp==='lldf'?null:'lldf')} title="Live-load distribution factors (AASHTO LRFD 4.6.2.2) and dead-load distribution to each beam (MassDOT §3.5.3) — computes both and sends them to the design apps."
-            style={{background:embedApp==='lldf'?'#fdf4ff':'transparent',border:`1px solid ${embedApp==='lldf'?'#f0abfc':'transparent'}`,
-              borderRadius:'6px',color:embedApp==='lldf'?'#a21caf':'#6b7280',
-              padding:'8px 10px',textAlign:'left',cursor:'pointer',fontSize:'12px',
-              fontFamily:"'IBM Plex Sans',sans-serif",fontWeight:embedApp==='lldf'?'600':'400',
-              display:'flex',alignItems:'center',gap:'9px',width:'100%',transition:'all 0.12s'}}>
-            <span style={{width:'20px',height:'20px',borderRadius:'50%',flexShrink:0,
-              background:embedApp==='lldf'?'#a21caf':'#f3f4f6',border:`1px solid ${embedApp==='lldf'?'#a21caf':'#e5e7eb'}`,
-              display:'flex',alignItems:'center',justifyContent:'center',
-              fontSize:'10px',color:embedApp==='lldf'?'#fff':'#a21caf'}}>Ⓛ</span>
-            <span style={{lineHeight:1.2}}>LL &amp; DL Distribution</span>
-          </button>
+          {/* MCNL (2026-12-01): the "LL & DL Distribution" button (the framed calculator) is removed; open lldf.html on its own. */}
           <div style={{marginTop:'auto',paddingTop:'12px',borderTop:'1px solid #f3f4f6',display:'flex',flexDirection:'column',gap:'5px'}}>
             <div style={{fontSize:'10px',fontFamily:'monospace',color:'#9ca3af',marginBottom:'4px',paddingLeft:'2px'}}>
               {cfg.selectedVehicles.length} vehicle{cfg.selectedVehicles.length!==1?'s':''}&nbsp;·&nbsp;{mctOutput.split('\n').length} lines

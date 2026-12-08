@@ -13,8 +13,8 @@
        bars (5.6.3, φ by 5.5.4.2), the overhang (wheel 1 ft from the railing face on the 45 + 10X strip), the distribution steel (9.7.3.2).
      rating: the LRFR load rating of the moved engine (computeAll): φ_c φ_s (floor 0.85), the flexure rating at the governing station,
        the shear rating at the governing shear section, the Service III rating at the governing bottom-tension section, the entered
-       legal / permit vehicles. The MBE citations are the old app's labels (article numbers, no edition): the MBE 4th Ed. (2026) labels
-       come in their own PR (plan §5 PR 6, PS-14 e). E1 (2026-11-15): then the governing location of each group of the rating at every
+       legal / permit vehicles. The MBE citations are to the MBE 4th Ed. (2026) (MBE4L, 2026-12-01: were
+       the old app's labels with no edition; shear 6A.5.6 → 6A.5.8, flexure 6A.4 → 6A.4.2.1, 6A.5.7). E1 (2026-11-15): then the governing location of each group of the rating at every
        station (engine/rating-along.js, MBE 4th Ed. (2026) citations), when that file is loaded.
    Display intermediates the engine does not keep are named in their notes (the prestress force and eccentricity at the handling points,
    β_1 of the deck, the overhang wheel position terms, the vehicles' net capacities). The expressions are those of the moved engine
@@ -52,7 +52,7 @@
     stage('lift', 'Lifting', H.lift, 'release stage');
     stage('haul', 'Hauling', H.haul, 'release stage (as the engine)');
     const rc = +inp.opt.relCfac > 0 ? +inp.opt.relCfac : 0.65;
-    add({ id: 'limC', label: 'Compression limit (release)', sym: 'f_{c,lim}', eq: 'c\\,f^{\\prime}_{ci}', sub: `${n(rc, 2)}(${n(fci, 2)})`, value: H.limC, unit: 'ksi', d: 2, ref: A10 + '5.9.2.3.1a', note: 'c = the release compression factor (Owner rules tab; 0.65 when blank). Shown with the stresses; the engine reports no compression check for handling.' }, rc * fci, 'handling.limC');
+    add({ id: 'limC', label: 'Compression limit (release)', sym: 'f_{c,lim}', eq: 'c\\,f^{\\prime}_{ci}', sub: `${n(rc, 2)}(${n(fci, 2)})`, value: H.limC, unit: 'ksi', d: 2, ref: A10 + '5.9.2.3.1a', note: 'c = the release compression factor (Stresses input tab; 0.65 when blank). With the shipping and handling limit, the handling compression checks below (HCMP).' }, rc * fci, 'handling.limC');
     add({ id: 'limT', label: 'Tension limit (release, with bonded reinforcement)', sym: 'f_{t,lim}', eq: '0.24\\sqrt{f^{\\prime}_{ci}}', sub: `0.24\\sqrt{${n(fci, 2)}}`, value: H.limT, unit: 'ksi', d: 3, ref: A10 + 'Table 5.9.2.3.1b-1' }, 0.24 * Math.sqrt(fci), 'handling.limT');
     const lf = H.lift, kL = ckIx(R, 'Lifting stress'), wT = Math.min(lf.fMidTop, lf.fMidBot, lf.fSupTop, lf.fSupBot);
     add({ id: 'lift.r', label: 'Ratio, lifting stress (the largest tension of the four fibres)', sym: 'D/C', eq: '\\frac{-\\min(f)}{f_{t,lim}}', sub: `\\frac{${n(-wT, 3)}}{${n(H.limT, 3)}}`, value: R.checks[kL].r, unit: '', d: 3, ok: R.checks[kL].pass,
@@ -77,6 +77,23 @@
       note: 'θ_i = the road cross slope (Loads tab). No truck roll stiffness, no tilt equilibrium, no FS against failure or rollover.' }, yr / (H.zoH + H.ei + yr * (+Hi.theta_i)), 'handling.FScrHaul');
     const kFH = ckIx(R, 'Hauling FS (crack, screening)');
     add({ id: 'FSh.r', label: 'Ratio, hauling FS (1.0 required)', sym: 'D/C', eq: '\\frac{1.0}{FS_{cr,haul}}', sub: `\\frac{1.0}{${n(H.FScrHaul, 3)}}`, value: R.checks[kFH].r, unit: '', d: 3, ok: R.checks[kFH].pass }, H.FScrHaul > 0 ? 1 / H.FScrHaul : 9, `checks.${kFH}.r`);
+    // HCMP (2026-12-05): the handling compression checks (engine/handcomp.js): min(c f′ci, 0.60 φ_w f′c at shipping)
+    const HC = H.comp;
+    if (HC) {
+      const fcs = HC.fcShip;
+      add({ id: 'cmp.limS', label: 'Compression limit, shipping and handling', sym: 'f_{c,lim,sh}', eq: '0.60\\,\\phi_{w}\\,f^{\\prime}_{c,ship}', sub: `0.60(${n(HC.phiw, 3)})(${n(fcs, 2)})`, value: HC.limShip, unit: 'ksi', d: 3,
+        ref: A10 + 'Table 5.9.2.3.2a-1, Art. 5.9.2.3.2a', note: `f′c at shipping = ${n(fcs, 2)} ksi (${HC.entered ? 'entered, Loads tab, Handling' : 'blank: the design f′c, the girder taken to reach f′c before it ships'}); φ_w = ${n(HC.phiw, 3)}${R.phiw && R.phiw.applies ? ' (§st.lim.phiw)' : ' (an open or solid section, 5.6.4.7)'}.` }, 0.60 * HC.phiw * fcs, 'handling.comp.limShip');
+      add({ id: 'cmp.lim', label: 'Handling compression limit (the stricter)', sym: 'f_{c,lim,h}', eq: '\\min(c\\,f^{\\prime}_{ci},\\;0.60\\,\\phi_{w}\\,f^{\\prime}_{c,ship})', sub: `\\min(${n(HC.limRel, 3)},\\;${n(HC.limShip, 3)})`, value: HC.lim, unit: 'ksi', d: 3,
+        note: `${HC.gov === 'ship' ? 'The shipping and handling limit governs.' : 'The release limit governs (§hn.limC).'}` }, Math.min(HC.limRel, HC.limShip), 'handling.comp.lim');
+      ['lift', 'haul'].forEach(key => { const q = HC[key], nm = key === 'lift' ? 'Lifting' : 'Hauling', kc = ckIx(R, window.PSBHandComp.NAMES[key]);
+        add({ id: 'cmp.' + key, label: `Ratio, ${nm.toLowerCase()} compression (the largest compression of the four fibres)`, sym: 'D/C', eq: '\\frac{\\max(f)}{f_{c,lim,h}}', sub: `\\frac{${n(q.v, 3)}}{${n(HC.lim, 3)}}`, value: R.checks[kc].r, unit: '', d: 3, ok: R.checks[kc].pass,
+          note: q.v > 0 ? `The ${q.at} (§hn.${key}.${q.p}); + compression.` : 'No fibre in compression: 0.' }, q.v > 0 ? q.v / HC.lim : 0, `checks.${kc}.r`); });
+    }
+    // HTEN (2026-12-05): the hauling tension against 0.24√f′ci, as the lifting tension (engine/handcomp.js)
+    const HT = H.haulT;
+    if (HT) { const kt = ckIx(R, window.PSBHandComp.NAMES.haulT);
+      add({ id: 'haul.r', label: 'Ratio, hauling tension (the largest tension of the four fibres)', sym: 'D/C', eq: '\\frac{-\\min(f)}{f_{t,lim}}', sub: `\\frac{${n(HT.v, 3)}}{${n(H.limT, 3)}}`, value: R.checks[kt].r, unit: '', d: 3, ok: R.checks[kt].pass,
+        ref: A10 + 'Table 5.9.2.3.1b-1', note: HT.v > 0 ? `The ${HT.at} (§hn.haul.${HT.p}); tension negative. The limit as for lifting (§hn.limT).` : 'No fibre in tension while hauling: 0.' }, HT.v > 0 ? HT.v / H.limT : 0, `checks.${kt}.r`); }
     return K.done();
   }
 
@@ -146,42 +163,82 @@
     add({ id: 'oh.phiMn', label: 'Overhang: factored resistance (the top bars, as the negative moment)', sym: '\\phi M_{n,oh}', eq: '\\phi\\,M_{n}', sub: `${n(D.ohCap.phi, 3)}(${n(D.ohCap.Mn, 3)})`, value: D.ohCap.phiMn, unit: 'kip-ft/ft', d: 3, note: 'Same bars, cover and depth as the negative moment above.' }, D.ohCap.phi * D.ohCap.Mn, 'deck.ohCap.phiMn');
     const kO = ckIx(R, 'Deck overhang');
     add({ id: 'oh.r', label: 'Ratio, overhang', sym: 'D/C', eq: '\\frac{M_{u,oh}}{\\phi M_{n,oh}}', sub: `\\frac{${n(D.Mu_oh, 3)}}{${n(D.ohCap.phiMn, 3)}}`, value: R.checks[kO].r, unit: '', d: 3, ok: R.checks[kO].pass }, D.Mu_oh / D.ohCap.phiMn, `checks.${kO}.r`);
-    add({ id: 'dist', label: 'Distribution reinforcement, percent of the positive-moment steel', sym: '\\%', eq: '\\min\\left(\\frac{220}{\\sqrt{S}},\\ 67\\right)', sub: `\\min\\left(\\frac{220}{\\sqrt{${n(S, 3)}}},\\ 67\\right)`, value: D.distPct, unit: '', d: 1, ref: A10 + '9.7.3.2', note: 'S in ft (the engine: the girder spacing). Bottom bars parallel to the girders.' }, Math.min(220 / Math.sqrt(S), 67), 'deck.distPct');
+    // DD (2026-11-24): the percentage on the effective span length of 9.7.2.3 (engine/deckdist.js apply, R.deck.dd); without it (the engine
+    // alone, e.g. a test that does not load deckdist.js) the engine's step on the girder spacing as before
+    const dd = D.dd;
+    if (!dd) add({ id: 'dist', label: 'Distribution reinforcement, percent of the positive-moment steel', sym: '\\%', eq: '\\min\\left(\\frac{220}{\\sqrt{S}},\\ 67\\right)', sub: `\\min\\left(\\frac{220}{\\sqrt{${n(S, 3)}}},\\ 67\\right)`, value: D.distPct, unit: '', d: 1, ref: A10 + '9.7.3.2', note: 'S in ft (the engine: the girder spacing). Bottom bars parallel to the girders.' }, Math.min(220 / Math.sqrt(S), 67), 'deck.distPct');
+    else {
+      const bt = +G.btf, bw = +G.bw, fam = { next: 'a NEXT beam', box: 'a box beam', deck: 'a voided deck slab' }[dd.kind];
+      // PSMIX (2026-12-05): a neighbouring line of another top flange width: the clear span between the two flange tips (engine/deckdist.js)
+      if (dd.ok && dd.kind === 'I' && dd.bfN) add({ id: 'distSe', label: 'Effective span length of the slab: the distance between the flange tips (this girder and the neighbouring girder of another type) plus this girder\'s flange overhang', sym: 'S_{eff}',
+        eq: 'S - \\frac{b_{tf} + b_{tf,nbr}}{24} + \\frac{b_{tf} - b_{w}}{24}', sub: `${n(dd.S, 3)} - \\frac{${n(bt, 3)} + ${n(dd.bfN, 3)}}{24} + \\frac{${n(bt, 3)} - ${n(bw, 4)}}{24}`, value: dd.Seff, unit: 'ft', d: 3, ref: A10 + '9.7.2.3, 9.7.3.2',
+        note: `S the girder spacing of the design girder line (ft); b_tf, b_w this girder's top flange and web widths (in, Section tab); b_tf,nbr = ${n(dd.bfN, 3)} in the top flange of girder type ${dd.nbr.type} on line G${dd.nbr.g} (the wider neighbour of another flange width; PSMIX, engineer 2026-12-05); fillets disregarded.` + (dd.why === 'nonpositive' ? ' S_eff is not positive (check the inputs): the 67 % upper limit is used.' : '') }, dd.S - (bt + dd.bfN) / 24 + (bt - bw) / 24);
+      else if (dd.ok && dd.kind === 'I') add({ id: 'distSe', label: 'Effective span length of the slab: the distance between the flange tips plus one flange overhang (flange tip to the face of the web)', sym: 'S_{eff}',
+        eq: 'S - \\frac{b_{tf}}{12} + \\frac{b_{tf} - b_{w}}{24}', sub: `${n(S, 3)} - \\frac{${n(bt, 3)}}{12} + \\frac{${n(bt, 3)} - ${n(bw, 4)}}{24}`, value: dd.Seff, unit: 'ft', d: 3, ref: A10 + '9.7.2.3, 9.7.3.2',
+        note: 'S the girder spacing of the design girder line (ft); b_tf the top flange width and b_w the web width of the girder (in, Section tab); fillets disregarded.' + (dd.why === 'nonpositive' ? ' S_eff is not positive (check the inputs): the 67 % upper limit is used.' : '') }, S - bt / 12 + (bt - bw) / 24);
+      const cap = !!dd.why;
+      add({ id: 'dist', label: 'Distribution reinforcement, percent of the positive-moment steel', sym: '\\%', eq: cap ? '67' : '\\min\\left(\\frac{220}{\\sqrt{S_{eff}}},\\ 67\\right)', sub: cap ? '67' : `\\min\\left(\\frac{220}{\\sqrt{${n(dd.Seff, 3)}}},\\ 67\\right)`, value: D.distPct, unit: '', d: 1, ref: A10 + '9.7.3.2',
+        note: cap ? (fam ? `The deck of ${fam} is a topping on the precast flange or on beams side by side, not a slab between flange tips (9.7.2.3): the upper limit of 67 % is used (conservative; decision pending engineer review).` : 'No valid top flange and web width for the effective span: the upper limit of 67 % is used (conservative).')
+          : `S_eff in ft (9.7.2.3). Bottom bars parallel to the girders. On the girder spacing S = ${n(S, 3)} ft (the moved engine) the value would be ${n(dd.pct0, 1)} %.` },
+        cap ? 67 : Math.min(220 / Math.sqrt(S - bt / 12 + (bt - bw) / 24), 67), 'deck.distPct');
+      add({ id: 'distAs', label: 'Distribution reinforcement, area per foot of deck width', sym: 'A_{s,d}', eq: '\\frac{\\%}{100}\\,A_{s,pos}', sub: `\\frac{${n(D.distPct, 1)}}{100}(${n(D.pos.As, 3)})`, value: D.distPct / 100 * D.pos.As, unit: 'in^{2}/ft', d: 3, ref: A10 + '9.7.3.2',
+        note: 'A_s,pos = the bottom transverse bars (the positive-moment steel above).' }, D.distPct / 100 * (+Di.sBot > 0 ? +Di.barBot * 12 / +Di.sBot : 0));
+    }
     return K.done();
   }
 
   /* ---------- Rating (pbd-compute.js computeAll: rating, shrRating, svcRating, vehRatings) ---------- */
   function rating(inp, R) {
+    R = window.PSBRidotSW ? window.PSBRidotSW.rateView(R) : R;   // RSW (Q6): with the RIDOT two live-load cases, the rating is case 1's result
     const { kit, n } = PW(), K = kit('rt'), add = K.add;
     const rt = R.rating, sh = R.shrRating, sv = R.svcRating, G = R.g, cp = R.cp;
-    add({ id: 'phiCS', label: 'Condition × system factor (used)', sym: '\\phi_{c}\\phi_{s}', eq: '\\min(\\max(\\phi_{c}\\phi_{s},\\ 0.85),\\ 1.0)', sub: `\\min(\\max(${n(rt.phiC, 2)}(${n(rt.phiS, 2)}),\\ 0.85),\\ 1.0)`, value: rt.phiCS, unit: '', d: 3, ref: 'MBE Eq. 6A.4.2.1-3',
-      note: 'φ_c and φ_s: Loads tab (MBE Tables 6A.4.2.3-1, 6A.4.2.4-1; blank = 1.00). Applied to the flexure and shear ratings and the vehicles, not to Service III.' }, clamp(rt.phiC * rt.phiS, 0.85, 1.0), 'rating.phiCS');
+    add({ id: 'phiCS', label: 'Condition × system factor (used)', sym: '\\phi_{c}\\phi_{s}', eq: '\\min(\\max(\\phi_{c}\\phi_{s},\\ 0.85),\\ 1.0)', sub: `\\min(\\max(${n(rt.phiC, 2)}(${n(rt.phiS, 2)}),\\ 0.85),\\ 1.0)`, value: rt.phiCS, unit: '', d: 3, ref: 'MBE 4th Ed. (2026) Eq. 6A.4.2.1-3',
+      note: 'φ_c and φ_s: Loads tab (MBE 4th Ed. Tables 6A.4.2.3-1, 6A.4.2.4-1; blank = 1.00). Applied to the flexure ratings and the vehicles\' flexure; shear takes φ_s = 1.0 (next step); not to Service III.' }, clamp(rt.phiC * rt.phiS, 0.85, 1.0), 'rating.phiCS');
+    // E1-D4 (engineer decision 2026-11-21): φ_s = 1.0 for shear (engine/rating-along.js apply)
+    if ('phiCSv' in rt) add({ id: 'phiCSv', label: 'Shear: condition factor with φ_s = 1.0 (used)', sym: '\\phi_{c}\\phi_{s,V}', eq: '\\min(\\max(\\phi_{c}(1.0),\\ 0.85),\\ 1.0)', sub: `\\min(\\max(${n(rt.phiC, 2)}(1.0),\\ 0.85),\\ 1.0)`, value: rt.phiCSv, unit: '', d: 3, ref: 'MBE 4th Ed. (2026) Art. 6A.4.2.4; Eq. 6A.4.2.1-3',
+      note: `φ_s = 1.0 (MBE 4th Ed. Art. 6A.4.2.4): the system factor is 1.0 for shear at the strength limit state (engineer decision E1-D4, 2026-11-21; as the Steel Bridge app). The lower limit 0.85 is kept on φ_c × 1.0.${rt.phiS !== 1 ? ` The entered φ_s = ${n(rt.phiS, 2)} applies to flexure only.` : ''}` }, clamp(rt.phiC * 1.0, 0.85, 1.0), 'rating.phiCSv');
     // flexure at the governing station
     const fr = R.flexFull.find(r => r.x === rt.x && r.mLLpos > 1e-6);
-    add({ id: 'Rn', label: `Flexure: factored resistance at x = ${n(rt.x, 2)} ft (the governing station: lowest inventory RF)`, sym: '\\phi M_{n}', value: rt.Rn, unit: 'kip-ft', d: 1, ref: 'MBE 6A.4', note: 'The strength check\'s φM_n at that station (Flexure tab, the flexure stations).' }, fr ? fr.phiMn / 12 : undefined, 'rating.Rn');
-    if (fr) add({ id: 'MDC', label: 'Flexure: dead-load moment (DC: girder, DC1, DC2)', sym: 'M_{DC}', eq: 'M_{g} + M_{DC1} + M_{DC2}', sub: `${n(fr.mSW, 1)} + ${n(fr.mDC1, 1)} + ${n(fr.mDC2, 1)}`, value: rt.MDC, unit: 'kip-ft', d: 1 }, fr.mSW + fr.mDC1 + fr.mDC2, 'rating.MDC');
+    add({ id: 'Rn', label: `Flexure: factored resistance at x = ${n(rt.x, 2)} ft (the governing station: lowest inventory RF)`, sym: '\\phi M_{n}', value: rt.Rn, unit: 'kip-ft', d: 1, ref: 'MBE 4th Ed. (2026) Art. 6A.4.2.1, 6A.5.7', note: 'The strength check\'s φM_n at that station (Flexure tab, the flexure stations).' }, fr ? fr.phiMn / 12 : undefined, 'rating.Rn');
+    // UT-N: a utility on the noncomposite section (engine/ut.js; rating-along.js posDLu): out of M_DC1, rated with DW; none: as before
+    const utR = rt.dl && rt.dl.ut ? rt.dl.ut : null, uNote = utR ? ` M_DC1 here is without the utility on the noncomposite section (M_UT = ${n(utR.MUT, 1)} kip-ft, §ld.ut.MUT, Loads & LLDF tab), which is rated with DW (γ_DW), as the Steel Bridge app.` : '';
+    if (fr && utR) add({ id: 'MDC', label: 'Flexure: dead-load moment (DC: girder, DC1, DC2)', sym: 'M_{DC}', eq: 'M_{g} + M_{DC1} + M_{DC2}', sub: `${n(fr.mSW, 1)} + ${n(utR.d1, 1)} + ${n(fr.mDC2, 1)}`, value: rt.MDC, unit: 'kip-ft', d: 1, note: uNote.trim() }, fr.mSW + utR.d1 + fr.mDC2, 'rating.MDC');
+    else if (fr) add({ id: 'MDC', label: 'Flexure: dead-load moment (DC: girder, DC1, DC2)', sym: 'M_{DC}', eq: 'M_{g} + M_{DC1} + M_{DC2}', sub: `${n(fr.mSW, 1)} + ${n(fr.mDC1, 1)} + ${n(fr.mDC2, 1)}`, value: rt.MDC, unit: 'kip-ft', d: 1 }, fr.mSW + fr.mDC1 + fr.mDC2, 'rating.MDC');
     else add({ id: 'MDC', label: 'Flexure: dead-load moment (DC) at midspan', sym: 'M_{DC}', value: rt.MDC, unit: 'kip-ft', d: 1, note: 'No station with positive live-load moment: rated at midspan.' }, undefined, 'rating.MDC');
-    add({ id: 'MDW', label: 'Flexure: wearing-surface moment (DW)', sym: 'M_{DW}', value: rt.MDW, unit: 'kip-ft', d: 1 }, fr ? fr.mDW : undefined, 'rating.MDW');
+    if (fr && utR) add({ id: 'MDW', label: 'Flexure: wearing-surface moment and the utility on the noncomposite section (DW)', sym: 'M_{DW}', eq: 'M_{DW} + M_{UT}', sub: `${n(fr.mDW, 1)} + ${n(utR.sU, 1)}`, value: rt.MDW, unit: 'kip-ft', d: 1, note: 'M_UT: §ld.ut.MUT (Loads & LLDF tab).' }, fr.mDW + utR.sU, 'rating.MDW');
+    else add({ id: 'MDW', label: 'Flexure: wearing-surface moment (DW)', sym: 'M_{DW}', value: rt.MDW, unit: 'kip-ft', d: 1 }, fr ? fr.mDW : undefined, 'rating.MDW');
     add({ id: 'MLL', label: 'Flexure: live-load moment (HL-93 with IM and DF)', sym: 'M_{LL+IM}', value: rt.MLL, unit: 'kip-ft', d: 1, note: 'Analysis tab.' }, fr ? fr.mLLpos : undefined, 'rating.MLL');
-    const rfEq = (g, R_, Dc, Dw, L_) => `\\frac{${n(rt.phiCS, 3)}(${n(R_, 1)}) - 1.25(${n(Dc, 1)}) - 1.50(${n(Dw, 1)})}{${g}(${n(L_, 1)})}`;
-    const rfF = (Rn, Dc, Dw, Ll, g) => (rt.phiCS * Rn - 1.25 * Dc - 1.50 * Dw) / (g * Ll);
+    // E1-D5 (engineer decision 2026-11-21): each dead-load part with its own factor where one relieves the positive moment (dl: rating-along.js
+    // posDL of the station); where every part adds, the engine's 1.25 M_DC + 1.50 M_DW (dl.max, or no dl)
+    const relv = dl => !!(dl && !dl.max), cs = rt.phiCS, AL0 = window.PSBRatingAlong;
+    const rfEq = (g, R_, Dc, Dw, L_, dl) => relv(dl) ? `\\frac{${n(cs, 3)}(${n(R_, 1)}) - [${n(dl.gNC, 2)}(${n(dl.sNC, 1)}) + ${n(dl.g2, 2)}(${n(dl.s2, 1)}) + ${n(dl.gW, 2)}(${n(dl.sW, 1)})${dl.ut ? ` + 1.50(${n(dl.ut.sU, 1)})` : ''}]}{${g}(${n(L_, 1)})}`
+      : `\\frac{${n(cs, 3)}(${n(R_, 1)}) - 1.25(${n(Dc, 1)}) - 1.50(${n(Dw, 1)})}{${g}(${n(L_, 1)})}`;
+    const rfF = (Rn, Dc, Dw, Ll, g, dl) => (relv(dl) ? cs * Rn - dl.D : cs * Rn - 1.25 * Dc - 1.50 * Dw) / (g * Ll);
     const eqM = '\\frac{\\phi_{c}\\phi_{s}\\,\\phi M_{n} - \\gamma_{DC}M_{DC} - \\gamma_{DW}M_{DW}}{\\gamma_{LL}\\,M_{LL+IM}}';
-    add({ id: 'RFinv', label: 'Flexure: inventory rating factor (γ_LL = 1.75)', sym: 'RF_{inv}', eq: eqM, sub: rfEq('1.75', rt.Rn, rt.MDC, rt.MDW, rt.MLL), value: rt.RFinv, unit: '', d: 3, ok: rt.okInv, ref: 'MBE Eq. 6A.4.2.1-1', note: 'γ_DC = 1.25, γ_DW = 1.50 (MBE Table 6A.4.2.2-1, Strength I).' }, rfF(rt.Rn, rt.MDC, rt.MDW, rt.MLL, 1.75), 'rating.RFinv');
-    add({ id: 'RFopr', label: 'Flexure: operating rating factor (γ_LL = 1.35)', sym: 'RF_{opr}', eq: eqM, sub: rfEq('1.35', rt.Rn, rt.MDC, rt.MDW, rt.MLL), value: rt.RFopr, unit: '', d: 3, ok: rt.okOpr, ref: 'MBE Eq. 6A.4.2.1-1' }, rfF(rt.Rn, rt.MDC, rt.MDW, rt.MLL, 1.35), 'rating.RFopr');
+    const eqMp = '\\frac{\\phi_{c}\\phi_{s}\\,\\phi M_{n} - [\\gamma_{nc}(M_{g} + M_{DC1}) + \\gamma_{2}M_{DC2} + \\gamma_{w}M_{DW}]}{\\gamma_{LL}\\,M_{LL+IM}}';
+    const gN = dl => (dl && AL0 && AL0.dlNote ? ' ' + AL0.dlNote(dl) : '');
+    add({ id: 'RFinv', label: 'Flexure: inventory rating factor (γ_LL = 1.75)', sym: 'RF_{inv}', eq: relv(rt.dl) ? eqMp : eqM, sub: rfEq('1.75', rt.Rn, rt.MDC, rt.MDW, rt.MLL, rt.dl), value: rt.RFinv, unit: '', d: 3, ok: rt.okInv, ref: 'MBE 4th Ed. (2026) Eq. 6A.4.2.1-1', note: `${relv(rt.dl) ? 'Strength I (MBE 4th Ed. Table 6A.4.2.2-1; AASHTO LRFD 10th Ed. Table 3.4.1-2 for a relieving part).' : 'γ_DC = 1.25, γ_DW = 1.50 (MBE 4th Ed. Table 6A.4.2.2-1, Strength I).'}${gN(rt.dl)}` }, rfF(rt.Rn, rt.MDC, rt.MDW, rt.MLL, 1.75, rt.dl), 'rating.RFinv');
+    add({ id: 'RFopr', label: 'Flexure: operating rating factor (γ_LL = 1.35)', sym: 'RF_{opr}', eq: relv(rt.dl) ? eqMp : eqM, sub: rfEq('1.35', rt.Rn, rt.MDC, rt.MDW, rt.MLL, rt.dl), value: rt.RFopr, unit: '', d: 3, ok: rt.okOpr, ref: 'MBE 4th Ed. (2026) Eq. 6A.4.2.1-1' }, rfF(rt.Rn, rt.MDC, rt.MDW, rt.MLL, 1.35, rt.dl), 'rating.RFopr');
     const md = rt.mid;
-    add({ id: 'RFmid', label: 'Flexure: inventory rating factor at midspan (for comparison)', sym: 'RF_{inv,mid}', eq: eqM, sub: rfEq('1.75', md.Rn, md.MDC, md.MDW, md.MLL), value: md.RFinv, unit: '', d: 3, note: 'Midspan φM_n and demands; also the capacity side of the vehicles below.' }, rfF(md.Rn, md.MDC, md.MDW, md.MLL, 1.75), 'rating.mid.RFinv');
+    add({ id: 'RFmid', label: 'Flexure: inventory rating factor at midspan (for comparison)', sym: 'RF_{inv,mid}', eq: relv(md.dl) ? eqMp : eqM, sub: rfEq('1.75', md.Rn, md.MDC, md.MDW, md.MLL, md.dl), value: md.RFinv, unit: '', d: 3, note: `Midspan φM_n and demands; also the capacity side of the vehicles below.${relv(md.dl) ? gN(md.dl) : ''}` }, rfF(md.Rn, md.MDC, md.MDW, md.MLL, 1.75, md.dl), 'rating.mid.RFinv');
     // shear at the governing shear section
-    add({ id: 'phiVn', label: `Shear: factored resistance at x = ${n(sh.x, 2)} ft (the governing shear section)`, sym: '\\phi V_{n}', eq: '\\phi_{v}\\,V_{n}', sub: `${n(R.phiV, 2)}(${n(R.wShear.Vn, 2)})`, value: sh.phiVn, unit: 'kip', d: 1, ref: 'MBE 6A.5.6', note: 'The design\'s general-procedure (MCFT) V_n (Shear tab), where V_u/φV_n is greatest (bearing face excluded).' }, R.phiV * R.wShear.Vn, 'shrRating.phiVn');
-    add({ id: 'VDC', label: 'Shear: dead-load shear (DC)', sym: 'V_{DC}', value: sh.VDC, unit: 'kip', d: 1, note: '|V_g + V_DC1 + V_DC2| at x (the engine\'s shear functions; Analysis tab).' }, undefined, 'shrRating.VDC');
-    add({ id: 'VDW', label: 'Shear: wearing-surface shear (DW)', sym: 'V_{DW}', value: sh.VDW, unit: 'kip', d: 1 }, undefined, 'shrRating.VDW');
+    add({ id: 'phiVn', label: `Shear: factored resistance at x = ${n(sh.x, 2)} ft (the governing shear section)`, sym: '\\phi V_{n}', eq: '\\phi_{v}\\,V_{n}', sub: `${n(R.phiV, 2)}(${n(R.wShear.Vn, 2)})`, value: sh.phiVn, unit: 'kip', d: 1, ref: 'MBE 4th Ed. (2026) Art. 6A.5.8', note: 'The design\'s general-procedure (MCFT) V_n (Shear tab), where V_u/φV_n is greatest (bearing face excluded).' }, R.phiV * R.wShear.Vn, 'shrRating.phiVn');
+    const uSh = R.ut && R.ut.wUT && window.PSBUT ? window.PSBUT.at(R, sh.x) : null;   // UT-N: the utility's shear out of DC, with DW
+    add({ id: 'VDC', label: 'Shear: dead-load shear (DC)', sym: 'V_{DC}', value: sh.VDC, unit: 'kip', d: 1, note: uSh ? `|V_g + V_DC1 + V_DC2 − V_UT| at x (the engine's shear functions; Analysis tab), V_UT = ${n(uSh.VUT, 2)} kip: the utility on the noncomposite section (§ld.ut.VUT, Loads & LLDF tab), rated with DW.` : '|V_g + V_DC1 + V_DC2| at x (the engine\'s shear functions; Analysis tab).' }, undefined, 'shrRating.VDC');
+    add({ id: 'VDW', label: 'Shear: wearing-surface shear (DW)', sym: 'V_{DW}', value: sh.VDW, unit: 'kip', d: 1, ...(uSh ? { note: `|V_DW + V_UT| at x, V_UT = ${n(uSh.VUT, 2)} kip (§ld.ut.VUT).` } : {}) }, undefined, 'shrRating.VDW');
     add({ id: 'VLL', label: 'Shear: live-load shear (HL-93 with IM and DF, envelope)', sym: 'V_{LL+IM}', value: sh.VLL, unit: 'kip', d: 1 }, undefined, 'shrRating.VLL');
-    const eqV = '\\frac{\\phi_{c}\\phi_{s}\\,\\phi V_{n} - \\gamma_{DC}V_{DC} - \\gamma_{DW}V_{DW}}{\\gamma_{LL}\\,V_{LL+IM}}', vOK = sh.VLL > 0;
-    add({ id: 'RFvInv', label: 'Shear: inventory rating factor (γ_LL = 1.75)', sym: 'RF_{v,inv}', eq: eqV, sub: rfEq('1.75', sh.phiVn, sh.VDC, sh.VDW, sh.VLL), value: sh.RFinv, unit: '', d: 3, ok: sh.okInv, ref: 'MBE 6A.5.6', note: vOK ? '' : 'No live-load shear at x: the engine reports 99.' }, vOK ? rfF(sh.phiVn, sh.VDC, sh.VDW, sh.VLL, 1.75) : 99, 'shrRating.RFinv');
-    add({ id: 'RFvOpr', label: 'Shear: operating rating factor (γ_LL = 1.35)', sym: 'RF_{v,opr}', eq: eqV, sub: rfEq('1.35', sh.phiVn, sh.VDC, sh.VDW, sh.VLL), value: sh.RFopr, unit: '', d: 3, ok: sh.okOpr, ref: 'MBE 6A.5.6' }, vOK ? rfF(sh.phiVn, sh.VDC, sh.VDW, sh.VLL, 1.35) : 99, 'shrRating.RFopr');
+    // E1-D4: shear with φ_s = 1.0 (MBE 4th Ed. Art. 6A.4.2.4): φ_c (1.0) = rating.phiCSv (rating.phiCS without engine/rating-along.js)
+    const csV = 'phiCSv' in rt ? rt.phiCSv : rt.phiCS, sV = csV === rt.phiCS && !('phiCSv' in rt);
+    const eqV = sV ? '\\frac{\\phi_{c}\\phi_{s}\\,\\phi V_{n} - \\gamma_{DC}V_{DC} - \\gamma_{DW}V_{DW}}{\\gamma_{LL}\\,V_{LL+IM}}' : '\\frac{\\phi_{c}(1.0)\\,\\phi V_{n} - \\gamma_{DC}V_{DC} - \\gamma_{DW}V_{DW}}{\\gamma_{LL}\\,V_{LL+IM}}', vOK = sh.VLL > 0;
+    const vEq = (g, R_, Dc, Dw, L_) => `\\frac{${n(csV, 3)}(${n(R_, 1)}) - 1.25(${n(Dc, 1)}) - 1.50(${n(Dw, 1)})}{${g}(${n(L_, 1)})}`;
+    const vF = (Rn, Dc, Dw, Ll, g) => (csV * Rn - 1.25 * Dc - 1.50 * Dw) / (g * Ll);
+    const vNote = sV ? '' : `φ_s = 1.0 (MBE 4th Ed. Art. 6A.4.2.4): φ_c(1.0) = ${n(csV, 3)} (step "Shear: condition factor with φ_s = 1.0"). `;
+    add({ id: 'RFvInv', label: 'Shear: inventory rating factor (γ_LL = 1.75)', sym: 'RF_{v,inv}', eq: eqV, sub: vEq('1.75', sh.phiVn, sh.VDC, sh.VDW, sh.VLL), value: sh.RFinv, unit: '', d: 3, ok: sh.okInv, ref: 'MBE 4th Ed. (2026) Art. 6A.5.8', note: vNote + (vOK ? '' : 'No live-load shear at x: the engine reports 99.') }, vOK ? vF(sh.phiVn, sh.VDC, sh.VDW, sh.VLL, 1.75) : 99, 'shrRating.RFinv');
+    add({ id: 'RFvOpr', label: 'Shear: operating rating factor (γ_LL = 1.35)', sym: 'RF_{v,opr}', eq: eqV, sub: vEq('1.35', sh.phiVn, sh.VDC, sh.VDW, sh.VLL), value: sh.RFopr, unit: '', d: 3, ok: sh.okOpr, ref: 'MBE 4th Ed. (2026) Art. 6A.5.8' }, vOK ? vF(sh.phiVn, sh.VDC, sh.VDW, sh.VLL, 1.35) : 99, 'shrRating.RFopr');
     // Service III at the governing bottom-tension section
     const row = R.grid.find(r => r.x === sv.x), dg = R.diagrams.find(r => r.x === sv.x);
     if (row) {
-      add({ id: 'fPS', label: `Service III: prestress compression at the bottom fibre, x = ${n(sv.x, 2)} ft`, sym: 'f_{ps}', eq: '\\frac{P_{e}}{A} + \\frac{P_{e}\\,e}{S_{b}}', sub: `\\frac{${n(row.Aps * R.fpe, 1)}}{${n(G.A, 1)}} + \\frac{${n(row.Aps * R.fpe, 1)}(${n(row.e, 3)})}{${n(G.Sb, 0)}}`, value: sv.fPS, unit: 'ksi', d: 3, ref: 'MBE 6A.5.4.1',
+      add({ id: 'fPS', label: `Service III: prestress compression at the bottom fibre, x = ${n(sv.x, 2)} ft`, sym: 'f_{ps}', eq: '\\frac{P_{e}}{A} + \\frac{P_{e}\\,e}{S_{b}}', sub: `\\frac{${n(row.Aps * R.fpe, 1)}}{${n(G.A, 1)}} + \\frac{${n(row.Aps * R.fpe, 1)}(${n(row.e, 3)})}{${n(G.Sb, 0)}}`, value: sv.fPS, unit: 'ksi', d: 3, ref: 'MBE 4th Ed. (2026) Art. 6A.5.4.1',
         note: `P_e = A_ps f_pe = ${n(row.Aps, 3)}(${n(R.fpe, 2)}) at the governing Service III section (Stresses tab); f_pe without the elastic gains.` }, row.Aps * R.fpe / G.A + row.Aps * R.fpe * row.e / G.Sb, 'svcRating.fPS');
       add({ id: 'fDC', label: 'Service III: bottom-fibre tension from DC', sym: 'f_{DC}', eq: '\\frac{12(M_{g} + M_{DC1})}{S_{b}} + \\frac{12\\,M_{DC2}}{S_{bc}}', sub: dg ? `\\frac{${n(row.Mg + row.Mdk, 0)}}{${n(G.Sb, 0)}} + \\frac{12(${n(dg.M_DC2, 1)})}{${n(cp.Sbc, 0)}}` : `\\frac{${n(row.Mg + row.Mdk, 0)}}{${n(G.Sb, 0)}} + \\ldots`, value: sv.fDC, unit: 'ksi', d: 3,
         note: 'M_g + M_DC1 in kip-in on the girder section; M_DC2 on the composite section (Analysis tab).' }, dg ? (row.Mg + row.Mdk) / G.Sb + dg.M_DC2 * 12 / cp.Sbc : undefined, 'svcRating.fDC');
@@ -191,16 +248,17 @@
     add({ id: 'fr', label: 'Service III: allowable tension', sym: 'f_{r}', eq: inp.opt.corrosion === 'severe' ? '\\min(0.0948\\sqrt{f^{\\prime}_{c}},\\ 0.3)' : '\\min(0.19\\sqrt{f^{\\prime}_{c}},\\ 0.6)', sub: inp.opt.corrosion === 'severe' ? `\\min(0.0948\\sqrt{${n(+inp.mat.fc, 2)}},\\ 0.3)` : `\\min(0.19\\sqrt{${n(+inp.mat.fc, 2)}},\\ 0.6)`, value: sv.fr, unit: 'ksi', d: 3, ref: A10 + 'Table 5.9.2.3.2b-1' },
       inp.opt.corrosion === 'severe' ? Math.min(0.0948 * Math.sqrt(+inp.mat.fc), 0.3) : Math.min(0.19 * Math.sqrt(+inp.mat.fc), 0.6), 'svcRating.fr');
     const sOK = sv.fLL > 0;
-    add({ id: 'RFs3', label: 'Service III rating factor (γ_DC = γ_DW = 1.0, γ_LL = 0.8)', sym: 'RF_{SIII}', eq: '\\frac{f_{r} + f_{ps} - \\gamma_{DC}f_{DC} - \\gamma_{DW}f_{DW}}{\\gamma_{LL}\\,f_{LL}}', sub: `\\frac{${n(sv.fr, 3)} + ${n(sv.fPS, 3)} - ${n(sv.fDC, 3)} - ${n(sv.fDW, 3)}}{0.8(${n(sv.fLL, 3)})}`, value: sv.RF, unit: '', d: 3, ok: sv.ok, ref: 'MBE 6A.5.4.1',
-      note: sOK ? 'MBE Table 6A.4.2.2-1 (Service III). Mandatory for prestressed concrete; not × φ_c φ_s.' : 'No live-load tension at the bottom fibre: the engine reports 99 (not applicable).' }, sOK ? (sv.fr + sv.fPS - sv.fDC - sv.fDW) / (0.8 * sv.fLL) : 99, 'svcRating.RF');
+    add({ id: 'RFs3', label: 'Service III rating factor (γ_DC = γ_DW = 1.0, γ_LL = 0.8)', sym: 'RF_{SIII}', eq: '\\frac{f_{r} + f_{ps} - \\gamma_{DC}f_{DC} - \\gamma_{DW}f_{DW}}{\\gamma_{LL}\\,f_{LL}}', sub: `\\frac{${n(sv.fr, 3)} + ${n(sv.fPS, 3)} - ${n(sv.fDC, 3)} - ${n(sv.fDW, 3)}}{0.8(${n(sv.fLL, 3)})}`, value: sv.RF, unit: '', d: 3, ok: sv.ok, ref: 'MBE 4th Ed. (2026) Art. 6A.5.4.1',
+      note: sOK ? 'MBE 4th Ed. Table 6A.4.2.2-1 (Service III); γ_LL = 0.8 from Table 6A.4.2.2-2 (f_pe without the elastic gains). Mandatory for prestressed concrete; not × φ_c φ_s.' : 'No live-load tension at the bottom fibre: the engine reports 99 (not applicable).' }, sOK ? (sv.fr + sv.fPS - sv.fDC - sv.fDW) / (0.8 * sv.fLL) : 99, 'svcRating.RF');
     // the entered vehicles
-    const capM = rt.phiCS * md.Rn - 1.25 * md.MDC - 1.50 * md.MDW, capV = rt.phiCS * sh.phiVn - 1.25 * sh.VDC - 1.50 * sh.VDW;
+    const capM = relv(md.dl) ? cs * md.Rn - md.dl.D : cs * md.Rn - 1.25 * md.MDC - 1.50 * md.MDW, capV = csV * sh.phiVn - 1.25 * sh.VDC - 1.50 * sh.VDW;   // E1-D5 / E1-D4
     (R.vehRatings || []).forEach((v, i) => {
       const P = `vehRatings.${i}.`, nm = `Vehicle ${i + 1} (${v.name})`;
-      add({ id: `veh${i}.RFm`, label: `${nm}: flexure (midspan)`, sym: 'RF_{M}', eq: '\\frac{\\phi_{c}\\phi_{s}\\,\\phi M_{n} - 1.25\\,M_{DC} - 1.50\\,M_{DW}}{M_{LL,fact}}', sub: `\\frac{${n(rt.phiCS, 3)}(${n(md.Rn, 1)}) - 1.25(${n(md.MDC, 1)}) - 1.50(${n(md.MDW, 1)})}{${n(v.M, 1)}}`, value: v.RFm, unit: '', d: 3, ref: 'MBE 6A.4.4, 6A.4.5',
-        note: v.M > 0 ? `Entered factored M = ${n(v.M, 1)} kip-ft (DF, IM, MPF and γ_LL applied by you); net capacity ${n(capM, 1)} kip-ft (display).` : 'No moment entered: the engine reports 99.' }, v.M > 0 ? capM / v.M : 99, P + 'RFm');
-      add({ id: `veh${i}.RFv`, label: `${nm}: shear (governing shear section)`, sym: 'RF_{V}', eq: '\\frac{\\phi_{c}\\phi_{s}\\,\\phi V_{n} - 1.25\\,V_{DC} - 1.50\\,V_{DW}}{V_{LL,fact}}', sub: `\\frac{${n(rt.phiCS, 3)}(${n(sh.phiVn, 1)}) - 1.25(${n(sh.VDC, 1)}) - 1.50(${n(sh.VDW, 1)})}{${n(v.V, 1)}}`, value: v.RFv, unit: '', d: 3,
-        note: v.V > 0 ? `Net capacity ${n(capV, 1)} kip (display).` : 'No shear entered: the engine reports 99.' }, v.V > 0 ? capV / v.V : 99, P + 'RFv');
+      add({ id: `veh${i}.RFm`, label: `${nm}: flexure (midspan)`, sym: 'RF_{M}', eq: relv(md.dl) ? '\\frac{\\phi_{c}\\phi_{s}\\,\\phi M_{n} - [\\gamma_{nc}(M_{g} + M_{DC1}) + \\gamma_{2}M_{DC2} + \\gamma_{w}M_{DW}]}{M_{LL,fact}}' : '\\frac{\\phi_{c}\\phi_{s}\\,\\phi M_{n} - 1.25\\,M_{DC} - 1.50\\,M_{DW}}{M_{LL,fact}}',
+        sub: relv(md.dl) ? `\\frac{${n(cs, 3)}(${n(md.Rn, 1)}) - [${n(md.dl.gNC, 2)}(${n(md.dl.sNC, 1)}) + ${n(md.dl.g2, 2)}(${n(md.dl.s2, 1)}) + ${n(md.dl.gW, 2)}(${n(md.dl.sW, 1)})]}{${n(v.M, 1)}}` : `\\frac{${n(cs, 3)}(${n(md.Rn, 1)}) - 1.25(${n(md.MDC, 1)}) - 1.50(${n(md.MDW, 1)})}{${n(v.M, 1)}}`, value: v.RFm, unit: '', d: 3, ref: 'MBE 4th Ed. (2026) Art. 6A.4.4, 6A.4.5',
+        note: (v.M > 0 ? `Entered factored M = ${n(v.M, 1)} kip-ft (DF, IM, MPF and γ_LL applied by you); net capacity ${n(capM, 1)} kip-ft (display).` : 'No moment entered: the engine reports 99.') + (relv(md.dl) ? gN(md.dl) : '') }, v.M > 0 ? capM / v.M : 99, P + 'RFm');
+      add({ id: `veh${i}.RFv`, label: `${nm}: shear (governing shear section)`, sym: 'RF_{V}', eq: sV ? '\\frac{\\phi_{c}\\phi_{s}\\,\\phi V_{n} - 1.25\\,V_{DC} - 1.50\\,V_{DW}}{V_{LL,fact}}' : '\\frac{\\phi_{c}(1.0)\\,\\phi V_{n} - 1.25\\,V_{DC} - 1.50\\,V_{DW}}{V_{LL,fact}}', sub: `\\frac{${n(csV, 3)}(${n(sh.phiVn, 1)}) - 1.25(${n(sh.VDC, 1)}) - 1.50(${n(sh.VDW, 1)})}{${n(v.V, 1)}}`, value: v.RFv, unit: '', d: 3,
+        note: vNote + (v.V > 0 ? `Net capacity ${n(capV, 1)} kip (display).` : 'No shear entered: the engine reports 99.') }, v.V > 0 ? capV / v.V : 99, P + 'RFv');
       add({ id: `veh${i}.RF`, label: `${nm}: rating factor (governing: ${v.gov})`, sym: 'RF', eq: '\\min(RF_{M},\\ RF_{V})', sub: `\\min(${n(v.RFm, 3)},\\ ${n(v.RFv, 3)})`, value: v.RF, unit: '', d: 3, ok: v.ok }, Math.min(v.RFm, v.RFv), P + 'RF');
       if (v.W > 0) add({ id: `veh${i}.RT`, label: `${nm}: rated load`, sym: 'RT', eq: 'RF\\,W', sub: `${n(v.RF, 3)}(${n(v.W, 1)})`, value: v.RT, unit: 'ton', d: 1 }, v.RF * v.W, P + 'RT');
     });
@@ -208,7 +266,7 @@
     // engine path: the rating factor is formed app-side from the engine's demands and capacities at that station)
     const AL = window.PSBRatingAlong, A = AL ? AL.of(R) : null;
     if (A) K.w.take(AL.govSteps(A));
-    return K.done();
+    return window.PSBPL ? window.PSBPL.note(K.done(), R) : K.done();   // PL-A
   }
 
   window.PSBWorkedHDR = { handling, deck, rating };

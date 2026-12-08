@@ -95,3 +95,27 @@ Loaded by: see `shared/README.md` (row `project-registry.js`). Tests: `node test
 - **Tests:** `tests/engine/project-registry.test.mjs`: new test "PS Bridge app view" (list newest per name, file text as stored, home Upload all then the tool's engine finds it synced with no upload, save refused, the app's and the Steel Bridge app's keys unchanged, an unreadable index reported and kept); the first test checks the entry against the app (key in its .js files, ctx.cloud tool / label in its page). `tests/smoke/project-library.mjs`: new `psbapp` entry (not run by that file); `tests/smoke/home-projects.mjs` `FOLDER`: `psbapp: 'ps-bridge-app'` (so home-projects and home-sync cover it).
 - **Formulas, factors, units, code references:** none.
 - **How verified:** `node tests/engine/run.mjs project-registry github-sync projects`: 4 files, 47 passed, 0 failed; `node tests/smoke/home-projects.mjs` (every tool, psbapp included): 60 checks, ALL PASS; `node tests/smoke/home-sync.mjs` (every synced tool): 41 checks, ALL PASS (psbapp: after the home page's Sync all, the app's own dialog shows "synced", no upload: its file = the home page's file); `node tests/check-syntax.mjs`: all scripts pass.
+
+## 2026-11-16 — PR: claude/crane-c1-shell (PR #1600: https://github.com/mlococo88/All-Structural/pull/1600) (C1-1) — the Crane Pick Analyzer's saved projects on the home page (`crane-pick`)
+- **What (additive):** one entry at the end of the `TOOLS` array literal (after `bridge-geometry`):
+  `{ tool: 'crane-pick', label: 'Crane Pick Analyzer', name: 'Crane Pick Analyzer', href: 'apps/crane-pick/index.html', def: 'apps/crane-pick/ui/project.js', key: 'crane.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'crane-pick.project', version: 1, project: i }) }`.
+  `tool`, `label`, `space`, `toFile` = the app's own `ctx.cloud` (`apps/crane-pick/ui/project.js`, `def`); `key`, `time`, `sort` = its mapStore.
+- **Saved data (§5):** no key or format changed; the new key is the new app's own list.
+- **Tools that load this file:** `tools.html` only (card added in the same PR, `fixlog/tools.md`).
+- **Formulas, factors, units, code references:** none.
+- **How verified:** `node tests/engine/run.mjs project-registry github-sync projects` (all pass; the "one entry per tool" test reads the
+  key and ctx.cloud from `def`); `node tests/smoke/home-projects.mjs` and `node tests/smoke/home-sync.mjs` with the crane entry
+  (`tests/smoke/project-library.mjs` TOOLS `crane`, `home-projects.mjs` FOLDER `crane`).
+
+## 2026-11-19 — PR: claude/archive-old-steel-app (PR #1647: https://github.com/mlococo88/All-Structural/pull/1647) (SBDA) — Steel Bridge Design entries: the new app named "Steel Bridge Design", the old one "(archived)"   [display/link only; keys unchanged]
+- **Where / Before / After:**
+  - `sbd2View` read-only message: `'Open Steel Bridge Design (new app) to change its saved projects.'` → `'Open Steel Bridge Design to change its saved projects.'`
+  - `steel-bridge-app` entry: `label: 'Steel Bridge Design (new app)', name: 'Steel Bridge Design (new app)'` → `label: 'Steel Bridge Design', name: 'Steel Bridge Design'` (label = the app's ctx.cloud.label, changed with it).
+  - `steel-bridge-design` entry (kept: it lists the old app's `girderdetail_projects_v1` / `plateline_projects_v1`): `name: 'Steel Bridge Design (GirderDetail)', href: 'Steel%20Bridge%20Design.html'` → `name: 'Steel Bridge Design (archived)', href: 'archive/Steel%20Bridge%20Design%20(archived%202026-11-19).html'`; key, tool, label, toFile, view unchanged.
+- **Saved data:** none changed. **Loaded by:** `tools.html` (home page Saved projects); covered by tests/smoke/home-projects.mjs and home-sync.mjs, tests/engine/project-registry.test.mjs.
+
+## 2026-12-02 — PR #1818 (carried, main was red): elastomeric-bearing label follows the tool's rename to "Bearing Assembly Design"
+- **Problem:** `tests/engine/project-registry.test.mjs` "one entry per tool; its page passes the same key, tool and label" failed on main since e4f7764 (Bearing Assembly Design Module), which renamed the page's `ctx.cloud` label to "Bearing Assembly Design" (`elastomeric_design_module.html`, `cloud:{ tool:"elastomeric-bearing", label:"Bearing Assembly Design", …}`) but not the registry entry.
+- **Change:** `shared/project-registry.js`, entry `tool: 'elastomeric-bearing'`: before `label: 'Elastomeric Bearing Design'`, after `label: 'Bearing Assembly Design'`. `tool` (the cloud folder), `key` ('edm_v1_projects'), `name` and `toFile` unchanged: no saved data or synced file moves (§5); the label is display text in the Saved projects dialog.
+- **Tools that load shared/project-registry.js:** the home page (index.html) and the tools' Saved projects dialogs (shared/projects-ui.js); CI runs every engine test and smoke for a shared change.
+- **How verified:** project-registry.test.mjs: 7 passed, 1 failed on main → 8 passed with the change.

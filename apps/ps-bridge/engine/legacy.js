@@ -92,7 +92,7 @@
     let o; try { o = JSON.parse(text); } catch (e) { return { ok: false, error: `Not a JSON file: ${e.message}` }; }
     const f = fileName ? `the file "${fileName}"` : 'the file';
     if (isObj(o) && o.schema === 'psb2.project') return { ok: false, error: 'This is a file of this app: open it with Import JSON.' };
-    if (isObj(o) && o._schema === 'psbeam-external-demands') return { ok: false, error: 'This is a MIDAS demands file of the old app, not a design: load it for a girder type on the Loads tab (Demands card, source "MIDAS file").' };
+    if (isObj(o) && o._schema === 'psbeam-external-demands') return { ok: false, error: 'This is a demands file of the old app (psbeam-external-demands), not a design: this app does not import demands files. Enter the demands as a custom table (Loads tab, Demands card).' };
     const kind = window.PSBModel.legacyKind(o);
     if (!kind) return { ok: false, error: 'Not a Prestressed Bridge Design (old app) file: an Export JSON of the old app holds a girder design (girder, mat, str, rows, …).' };
     if (isObj(o.designs) && (o.mode === 'pl' || o.mode === 'mod') && !(o.girder != null && Array.isArray(o.rows)))
@@ -169,7 +169,7 @@
     // the input differences left (engine inputs of the imported project vs the old inputs)
     // left out: proj (the title block, below), the PS-10 box (new in this app, below) and, when the old design is not made continuous over two
     // or more entered spans, cont.spans / cont.span (the engine reads them only for a continuous unit, contUnit; the one-span case is noted below)
-    const inp = D.inputs(P), dif = diffs(eff, inp, '', [], ['proj', 'opt.hdCheck', 'opt.hdFrac'].concat(contOn && cs.length >= 2 && !xsp ? [] : ['cont.spans', 'cont.span']));
+    const inp = D.inputs(P), dif = diffs(eff, inp, '', [], ['proj', 'opt.hdCheck', 'opt.hdFrac', 'nxDL'].concat(contOn && cs.length >= 2 && !xsp ? [] : ['cont.spans', 'cont.span']));
     // ---- summary
     const when = now || new Date().toISOString();
     const fm = v => isNum(v) ? String(+v.toFixed(4)) : show(v);
@@ -186,8 +186,8 @@
     if (filled.length) add('mig', `${filled.length} input${filled.length > 1 ? 's were' : ' was'} not in the saved design and take${filled.length > 1 ? '' : 's'} the old app's default, as the old app does (its mergeInputs): ${filled.slice(0, 12).join(', ')}${filled.length > 12 ? ', …' : ''}.`);
     if (has(raw, 'opt.longAs') && !has(raw, 'opt.longAsBot')) add('mig', `Older field opt.longAs = ${show(raw.opt.longAs)} read as the bottom tie steel opt.longAsBot, as the old app does.`);
     if (unknown.length) add('kept', `Field${unknown.length > 1 ? 's' : ''} the old app's engine does not use, kept as they are in the base design: ${unknown.slice(0, 12).join(', ')}${unknown.length > 12 ? ', …' : ''}.`);
-    if (ext) add(extOn ? 'ok' : 'kept', extOn ? `MIDAS demands (imported in the old app${ext.member && ext.member.name ? `, member "${ext.member.name}"` : ''}, ${ext.stations.length} stations${ext._selSpan && ext._selSpan.idx ? `, span ${ext._selSpan.idx}` : ', no span chosen: the whole member, as the old app read it'}): the demands of this girder design (Loads tab, Demands card: source "MIDAS file"), given to the engine as the old app gave them (batch D1, PS-18).`
-      : 'An empty or unreadable MIDAS demands object (not used by the old app either): kept in the project.');
+    if (ext) add(extOn ? 'ok' : 'kept', extOn ? `Imported demands (imported in the old app, ${ext.stations.length} stations${ext._selSpan && ext._selSpan.idx ? `, span ${ext._selSpan.idx}` : ', no span chosen: the whole member, as the old app read it'}): the demands of this girder design (Loads tab, Demands card), given to the engine as the old app gave them (batch D1, PS-18); converted on import to a custom table with the same values where that is exact, else kept read only.`
+      : 'An empty or unreadable imported demands object (not used by the old app either): kept in the project.');
     const br = isObj(src && src.bridge) ? src.bridge : null;
     if (br) {
       const sk = br.sel ? 'G' + br.sel.g + '/S' + br.sel.s : '', other = Object.keys(isObj(br.designs) ? br.designs : {}).filter(k => k !== sk && isObj(br.designs[k]));
@@ -199,7 +199,7 @@
     } else add('note', 'One girder design (no old bridge model with it).');
     const ie = window.PSBInputCheck ? window.PSBInputCheck.collect(P).errors : [];
     if (ie.length) add('err', `${ie.length} input error${ie.length > 1 ? 's' : ''} in this app (results are not shown until fixed): ${ie.slice(0, 6).map(e => e.msg).join(' ')}${ie.length > 6 ? ' …' : ''}`);
-    add('not', 'Not imported: the old app\'s screen preferences (tabs, folds, chart choices), its Undo / Redo history, and its hand-off links (locks, adopted hand-offs): this app sends and receives no hand-offs before the switch-over (PS-14 c).');
+    add('not', 'Not imported: the old app\'s screen preferences (tabs, folds, chart choices), its Undo / Redo history, and its hand-off links (locks, adopted hand-offs): this app keeps its own record of what it sent and loaded (Project tab, Hand-offs card).');   // switch-over (2026-11-28): was "this app sends and receives no hand-offs before the switch-over (PS-14 c)."
     const legacy = { from: FROM, source: { kind: src.kind || '', label: src.label || '', key: src.key || '', fileName: src.fileName || '', savedAt: src.savedAt || '' }, importedAt: when,
       inputs: clone(isObj(src.inputs) ? src.inputs : raw), bridge: br ? clone(br) : null, external: ext, summary: { items, results: null } };
     P.legacy = legacy;
@@ -315,7 +315,7 @@
       let Ro, Rn; try { const WL = fn => (window.PSBSections ? window.PSBSections.withLegacy(fn) : fn());   // PS-31: old names with the old entries (as verify)
         Ro = WL(() => computeAll(clone(oldInp))); Rn = WL(() => computeAll(clone(inp))); } catch (e) { c.same = false; c.why = e.message; return; }
       c.same = canon(val(Ro)) === canon(val(Rn));
-      if (!c.same) { const dd = diffs(Object.assign(clone(oldInp), { proj: 0, opt: Object.assign({}, oldInp.opt, { hdCheck: 0, hdFrac: 0 }) }), Object.assign(clone(inp), { proj: 0, opt: Object.assign({}, inp.opt, { hdCheck: 0, hdFrac: 0 }) }), '', [], []);
+      if (!c.same) { const dd = diffs(Object.assign(clone(oldInp), { proj: 0, nxDL: 0, opt: Object.assign({}, oldInp.opt, { hdCheck: 0, hdFrac: 0 }) }), Object.assign(clone(inp), { proj: 0, nxDL: 0, opt: Object.assign({}, inp.opt, { hdCheck: 0, hdFrac: 0 }) }), '', [], []);   // NX-O2: nxDL derived from the bridge, not an old input
         c.why = dd.length ? dd.slice(0, 5).map(d => `${LBL[d.path] || d.path} old ${show(d.old)}, here ${show(d.now)}`).join('; ') : 'the same inputs; ' + firstDiffs(val(Ro), val(Rn), '', [], 3).join(', '); }
     });
     L.restored = out;
@@ -323,7 +323,7 @@
     const text = out.cells.length
       ? `Restored from the old app's bridge model (PS-17): ${out.cells.length} more girder × span design${out.cells.length > 1 ? 's' : ''} (${out.cells.map(c => c.key).join(', ')}) as girder types on their lines${out.types.length ? ` (${out.types.length} new type${out.types.length > 1 ? 's' : ''})` : ''}; ${nSame} of ${out.cells.length} compute the same as the old app${nSame < out.cells.length ? `; different: ${out.cells.filter(c => !c.same).map(c => `${c.key} (${c.why})`).join('; ')}` : ''}.`
         + (out.skipped.length ? ` Not restored: ${out.skipped.map(q => `${q.key} (${q.why})`).join('; ')}.` : '') + (un.length ? ` Lines with no girder type (not checked): ${un.map(q => `G${q.g}/S${q.s}`).join(', ')} — Girders & strands tab, "Assign every line".` : '')
-        + (out.cells.some(c => demOf((br.designs[c.key] || {}).external, null)) ? ' The restored cells\' MIDAS demands are their types\' demands (Loads tab, Demands card; PS-18).' : '')
+        + (out.cells.some(c => demOf((br.designs[c.key] || {}).external, null)) ? ' The restored cells\' imported demands are their types\' demands (Loads tab, Demands card; PS-18).' : '')
       : (out.skipped.length ? `The old bridge model's other designs were not restored: ${out.skipped.map(q => `${q.key} (${q.why})`).join('; ')}.` : '');
     if (text && L.summary && Array.isArray(L.summary.items)) L.summary.items.push({ kind: out.cells.length && nSame === out.cells.length ? 'ok' : 'note', text });
     return text;

@@ -49,7 +49,8 @@ function check(W, P, gi, nm) {
   const B = W.SBDReportData.compute(P, gi, { src: 'analysis' }), M = W.SBDReportBuild.model(B, { detail: 'gov' });
   const ids = M.sections.map(s => s.id); assert.equal(ids.indexOf('defl'), ids.indexOf('an') + 1, `${nm}: Deflection after Analysis`);
   const D = M.sections.find(s => s.id === 'defl'), A = M.sections.find(s => s.id === 'an');
-  const stepIds = sec => sec.subs.flatMap(q => q.items.filter(it => it.type === 'steps').flatMap(it => it.steps.map(s => s.id)));
+  // SBFD (2026-11-19): the Analysis section's factored subsection repeats the check modules' governing steps (scopes anf.*), not analysis steps
+  const stepIds = sec => sec.subs.flatMap(q => q.items.filter(it => it.type === 'steps' && !/^anf\./.test(it.scope || '')).flatMap(it => it.steps.map(s => s.id)));
   assert.ok(stepIds(D).length > 0 && stepIds(D).every(id => /^an\.(defl\.|camber)/.test(id)), `${nm}: Deflection steps`);
   assert.ok(stepIds(A).every(id => !/^an\.(defl\.|camber)/.test(id)), `${nm}: Analysis steps without deflection`);
   assert.equal(stepIds(D).length + stepIds(A).length, B.an.steps.length, `${nm}: every analysis step once`);
@@ -80,32 +81,41 @@ test('Deflection tab and report section show the engine\'s values (built-in proj
 // DFG (2026-11-09): every cross-section girder line G1…Gn is selectable; each is analysed with its own dead loads (loads module line j) on
 // the plates of its plate girder, by the same engine call (analyzeGirder with "Cross-section girder" = j in a copy); a plate girder's own
 // line is the plain analyzeGirder(P, pg) (G1 unchanged); every line's camber (ll: false) equals that line's full analysis camber.
-test('Deflection tab: every girder line, its own dead loads; the plate girder\'s own line unchanged; the camber of every girder', () => {
+// QUICK=1 (run.mjs quick mode): lines G1 and G2 only (an exterior and an interior line), each by the same engine-call assertions; the
+// overview of every line (allLines) and the report's camber table (both work every line) are left to full mode.
+const everyLine = quick => () => {
   const W = loadShared(...FILES), M = W.SBDModel, AN = W.SBDAnalysis, DU = W.SBDDeflectionUI, J = o => JSON.parse(JSON.stringify(o)), js = JSON.stringify;
   for (const [nm, P] of [['built-in', J(M.defaultProject())], ['two plate girders', (() => { const Q = J(M.defaultProject()); const e = J(Q.girders[0]); e.id = 'GE'; e.label = 'GE'; e.position = 'exterior'; e.beff = 96; e.line = 0; Q.girders.push(e); return Q; })()]]) {
     const nb = DU.nbOf(P); assert.equal(nb, 5, nm);
     const own = AN.lineOf(P, P.girders[0]), r0 = DU.lineRun(P, own);
     assert.equal(r0.own, true); assert.equal(js(r0.R.camber), js(AN.analyzeGirder(P, 0).camber), `${nm}: own line = analyzeGirder(P, 0)`); assert.equal(js(r0.R.lld), js(AN.analyzeGirder(P, 0).lld));
-    const A = DU.allLines(P); assert.equal(A.length, nb);
+    const A = quick ? null : DU.allLines(P); if (!quick) assert.equal(A.length, nb);
     const mid = [];
-    for (let j = 0; j < nb; j++) {
+    for (let j = 0; j < (quick ? 2 : nb); j++) {
       const r = DU.lineRun(P, j), pg = DU.plateOf(P, j), g = P.girders[pg]; assert.equal(r.pg, pg);
-      const Q = J(P); if (!r.own) Q.girders[pg].line = j;
+      const Q = J(P); if (!r.own) { Q.girders[pg].line = j; if (!M.typeLines(P, pg).includes(j)) Q.girders[pg].beffOv = M.beffOvOf(P, g); }   // BEFF-2 (2026-11-30): the line's own b_eff, the flag as P reads it (ui/deflection.js lineRun)
       const R = AN.analyzeGirder(r.own ? P : Q, pg), mod = AN.moduleOf(r.own ? P : Q, pg);
       assert.equal(js(r.R.camber), js(R.camber), `${nm} G${j + 1}: the engine call`);
       assert.equal(mod.j, j, `${nm} G${j + 1}: loads module line`);
       assert.equal(r.R.loads.DC1wet, mod.G.DC1, `${nm} G${j + 1}: its own DC1 wet`); assert.equal(r.R.loads.DC2, mod.G.DC2); assert.equal(r.R.loads.DW, mod.G.DW);
-      assert.equal(js(A[j].camber), js(r.R.camber), `${nm} G${j + 1}: overview camber = the line's analysis`);
+      if (!quick) assert.equal(js(A[j].camber), js(r.R.camber), `${nm} G${j + 1}: overview camber = the line's analysis`);
       const Mo = DU.model(r.R); mid.push(Mo.pts.find(t => t.k === 1 && t.q === 5).v.total);
       if (nm === 'two plate girders' && j === 0) { assert.equal(pg, 1); assert.equal(r.own, true); assert.equal(r.R.girder.beff, 96); }
+      if (nm === 'two plate girders' && j === nb - 1) { assert.equal(pg, 1, 'SBPR: G5 takes GE, the first exterior plate girder (was G1)'); assert.equal(r.own, false); assert.equal(r.R.girder.beff, 96); }
     }
     assert.ok(Math.abs(mid[0] - mid[1]) > 1e-3, `${nm}: exterior and interior cambers differ`);
-    console.log(`  ${nm}: camber span 2 at 0.5L, G1…G${nb}: ${mid.map(v => v.toFixed(3)).join(', ')} in`);
+    console.log(`  ${nm}: camber span 2 at 0.5L, G1…G${mid.length}: ${mid.map(v => v.toFixed(3)).join(', ')} in`);
+    // SBPR (2026-11-30, engineer decision A): two plate girders, G5 on GE's plates and b_eff 96 in: 1.709 in (was 1.691 in, on G1's b_eff 114 in)
+    // BEFF-2 (#1731, merged 2026-12-01): the built-in project's G1 and G5 (no girder type) take their own b_eff 96 in, so 1.709 in there too
+    // (1.691 in with the type's 114 in, Override b_eff ticked); quick mode works G1 and G2 only: their two values
+    assert.equal(mid.map(v => v.toFixed(3)).join(', '), ['1.709', '1.899', '1.842', '1.899', '1.709'].slice(0, mid.length).join(', '), `${nm}: camber span 2 at 0.5L`);
+    if (quick) continue;
     // the report: the camber of every girder
     const B = W.SBDReportData.compute(P, 0, { src: 'analysis' }), Mr = W.SBDReportBuild.model(B, { detail: 'gov' }), D = Mr.sections.find(s => s.id === 'defl');
     const T = D.subs.find(q => q.id === 'all').items.find(it => it.type === 'table'); assert.equal(T.head.length, nb + 2);
     const row = T.rows.find(r => r[0] === 'Span 2, 0.5L'); mid.forEach((v, j) => assert.equal(row[2 + j].t, W.SharedUnits.fmt(v, 3), `${nm}: report G${j + 1}`));
     assert.equal(W.SharedReport.build(Mr).unresolved.length, 0);
   }
-});
+};
+test('Deflection tab: every girder line, its own dead loads; the plate girder\'s own line unchanged; the camber of every girder', everyLine(false), { quick: everyLine(true) });
 

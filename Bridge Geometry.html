@@ -217,6 +217,7 @@
   .bgdwBox { border:1px solid var(--graphite); background:#fff; margin:6px 0; }
   .bgdwHead { margin:8px 0 2px; font-size:12px; }
   .bgdwIdx tr[data-bgdw] { cursor:pointer; } .bgdwIdx tr.on { background:rgba(27,110,120,.10); }
+  .bgdwIdx td.ck, .bgdwIdx th.ck { width:28px; text-align:center; } .bgdwSel { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0 4px; font-size:12px; }   /* BGSEL */
 </style>
 </head>
 <body>
@@ -6202,13 +6203,76 @@ else { setStatus('autosave OFF — browser storage blocked here. Use Export JSON
    curbAt(), alignmentRowData(), pviCurveData()); the two elevation tables are read from the Top of Deck Output and Beam Seat
    Output tables as shown. No result, project field or saved format changes. Model space, full size in inches. The Export DXF
    dialog (plan and profile in State Plane or local feet) is unchanged.
-   Saved: the chosen sheet only (per browser, key bridgeGeomEngine.dwgSheet.v1). Title block: the shared project info
+   Saved: the chosen sheet only (per browser, key bridgeGeomEngine.dwgSheet.v1); the section fill mode (BGFL, 2026-12-08: per browser,
+   key bridgeGeomEngine.dwgFill.v1, written only when changed; not in the project, the autosave or Export JSON). The sheets ticked for
+   Print selected / DXF of selected (BGSEL) are kept in memory only. Title block: the shared project info
    (bridgeSuite.v1.projectMeta, read only) and the bridge's name. */
 const BGDW_ENG=[[120,'1" = 10\''],[240,'1" = 20\''],[360,'1" = 30\''],[480,'1" = 40\''],[600,'1" = 50\''],[720,'1" = 60\''],[960,'1" = 80\''],[1200,'1" = 100\''],
   [2400,'1" = 200\''],[3600,'1" = 300\''],[4800,'1" = 400\''],[6000,'1" = 500\''],[12000,'1" = 1000\''],[24000,'1" = 2000\'']];
 const BGDW_ARCH=[[12,'1" = 1\'-0"'],[16,'3/4" = 1\'-0"'],[24,'1/2" = 1\'-0"'],[32,'3/8" = 1\'-0"'],[48,'1/4" = 1\'-0"'],[64,'3/16" = 1\'-0"'],[96,'1/8" = 1\'-0"'],
   [120,'1" = 10\''],[192,'1/16" = 1\'-0"'],[240,'1" = 20\''],[480,'1" = 40\'']];
-const BGDW={W:17,H:11,m:0.375,tbH:1.0,key:'bridgeGeomEngine.dwgSheet.v1',cur:null,B:null};
+const BGDW={W:17,H:11,m:0.375,tbH:1.0,key:'bridgeGeomEngine.dwgSheet.v1',cur:null,B:null,fillKey:'bridgeGeomEngine.dwgFill.v1',sel:new Set()};   // BGFL, BGSEL (2026-12-08)
+/* BGFL (2026-12-08, the Steel Bridge app's section fills SFIL / PS Bridge PSFIL / Retaining Wall RWFL, carried here at the engineer's
+   request): the concrete deck slab cut on each TYPICAL SECTION sheet filled in the mode chosen on the Drawings tab ("Section fills"), per
+   browser, key bridgeGeomEngine.dwgFill.v1 (written only when changed; not in the project, the autosave or Export JSON); absent or any
+   other value: 'color', the default, as the other drawing apps.
+     color  concrete #8f9aa5 at 50 % opacity on screen and in the printed sheets;
+     hatch  the concrete stippled (scattered dots and small open triangles, as AutoCAD AR-CONC), black;
+     both   the colour at 30 % under the stipple;
+     off    outlines only (the sheets as before BGFL, entity for entity).
+   Only the deck slab is a cut concrete section here: the girders, haunches and bearings are drawn as symbols (their shapes are not
+   inputs), so they are not filled. DXF (R12: no transparency, no HATCH): the slab cut into horizontal bands at its vertices, each band's
+   inside spans written as 4-corner SOLIDs on BG-DECK-FILL (ACI 8; opaque in CAD: freeze the layer or set its transparency there); the
+   stipple as CIRCLE dots and closed POLYLINE triangles, each wholly inside the slab, on BG-DECK-HATCH (ACI 7). Every fill entity is a
+   SharedDxf background entity (o.bg; shared/dxf.js, unchanged): the preview draws it first, behind every other entity; the fill is
+   written before the slab outline, so it is behind it in the DXF too. Copy of Retaining Wall Designer RWFL (itself adapted from
+   apps/ps-bridge/ui/fills.js bands / stipple; no holes). Display and export only. */
+const BGFL={
+  MODES:['off','color','hatch','both'], C:'#8f9aa5',
+  mode(){ let v=''; try{ v=localStorage.getItem(BGDW.fillKey)||''; }catch(e){ v=''; } return BGFL.MODES.includes(v)?v:'color'; },
+  area(P){ let a=0; for(let i=0;i<P.length;i++){ const p=P[i], q=P[(i+1)%P.length]; a+=p[0]*q[1]-q[0]*p[1]; } return a/2; },
+  ring(pts){
+    const R=(pts||[]).map(p=>[+p[0],+p[1]]).filter((p,i,a)=>isFinite(p[0])&&isFinite(p[1])&&!(i&&Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])<1e-9));
+    while(R.length>1&&Math.hypot(R[0][0]-R[R.length-1][0],R[0][1]-R[R.length-1][1])<1e-9) R.pop();
+    return R.length>=3&&Math.abs(BGFL.area(R))>1e-9?(BGFL.area(R)<0?R.reverse():R):null;
+  },
+  /* the region cut into horizontal bands at every vertex level; in each band the crossing edges (sorted at mid-band) pair into inside
+     spans (even-odd), each a quadrilateral (a triangle where two corners meet) */
+  bands(O){
+    const edges=[]; O.forEach((p,i)=>{ const q=O[(i+1)%O.length]; if(Math.abs(p[1]-q[1])>1e-12) edges.push(p[1]<q[1]?[p,q]:[q,p]); });
+    const ys=[...new Set(O.map(p=>p[1]))].sort((a,b)=>a-b), out=[], xAt=(e,y)=>e[0][0]+(e[1][0]-e[0][0])*(y-e[0][1])/(e[1][1]-e[0][1]);
+    for(let j=0;j+1<ys.length;j++){
+      const ya=ys[j], yb=ys[j+1]; if(yb-ya<1e-9) continue; const ym=(ya+yb)/2;
+      const X=edges.filter(e=>e[0][1]<=ya+1e-12&&e[1][1]>=yb-1e-12).map(e=>({m:xAt(e,ym),a:xAt(e,ya),b:xAt(e,yb)})).sort((u,v)=>u.m-v.m);
+      for(let k=0;k+1<X.length;k+=2){ const L=X[k], Rr=X[k+1]; if(Rr.m-L.m<1e-12) continue;
+        const Q=[[L.a,ya],[Rr.a,ya],[Rr.b,yb],[L.b,yb]];
+        out.push(Math.abs(Q[0][0]-Q[1][0])<1e-12?[Q[0],Q[2],Q[3]]:Math.abs(Q[2][0]-Q[3][0])<1e-12?[Q[0],Q[1],Q[2]]:Q); }
+    }
+    return out;
+  },
+  inPoly(x,y,P){ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const a=P[i], b=P[j]; if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) c=!c; } return c; },
+  hsh(i,j,n){ let x=Math.imul(i|0,374761393)^Math.imul(j|0,668265263)^Math.imul(n|0,2246822519|0); x=Math.imul(x^(x>>>13),1274126177); x^=x>>>16; return (x>>>0)/4294967296; },
+  /* AR-CONC-like stipple at the plotted size of D.k: at most one element in a 0.08 in (plotted) cell, placed and turned by a hash of the
+     cell, 12 % empty, 20 % an open triangle, the rest a dot; each only where it lies wholly in the region */
+  stipple(D,l,O){
+    const xs=O.map(p=>p[0]), ys=O.map(p=>p[1]), x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+    let s=0.08*D.k; while(((x1-x0)/s+1)*((y1-y0)/s+1)>40000) s*=1.5;
+    const r=0.004*D.k, o={bg:true}, ok=Q=>Q.every(q=>BGFL.inPoly(q[0],q[1],O));
+    for(let i=Math.floor(x0/s);i<=Math.ceil(x1/s);i++) for(let j=Math.floor(y0/s);j<=Math.ceil(y1/s);j++){
+      const u=n=>BGFL.hsh(i,j,n), cx=(i+0.15+0.7*u(1))*s, cy=(j+0.15+0.7*u(2))*s;
+      if(u(3)<0.12) continue;
+      if(u(3)<0.32){ const a=(0.014+0.008*u(4))*D.k, t=u(5)*2*Math.PI, T=[0,1,2].map(m=>[cx+a*Math.cos(t+m*2*Math.PI/3),cy+a*Math.sin(t+m*2*Math.PI/3)]);
+        if(ok(T)) D.pline(l,T,true,undefined,o); }
+      else if(ok([[cx-r,cy-r],[cx+r,cy-r],[cx+r,cy+r],[cx-r,cy+r]])) D.circle(l,cx,cy,r,o); }
+  },
+  /* region(D, pts, mode): the fill of polygon pts in mode */
+  region(D,pts,mode){
+    if(!BGFL.MODES.includes(mode)||mode==='off') return; const O=BGFL.ring(pts); if(!O) return;
+    if(mode!=='hatch'){ const lay=D.layer('DECK-FILL',8), op=mode==='both'?0.3:0.5;
+      BGFL.bands(O).forEach((Q,i)=>D.solid(lay,Q,i?{bg:true,color:BGFL.C,opacity:op,noPreview:true}:{bg:true,color:BGFL.C,opacity:op,poly:O})); }
+    if(mode!=='color') BGFL.stipple(D,D.layer('DECK-HATCH',7),O);
+  },
+};
 const bgdwScName=k=>k===1?'NTS':((BGDW_ENG.concat(BGDW_ARCH).find(q=>q[0]===k)||[0,'1:'+k])[1]);
 /* BGDL (2026-11-06): the rotated bearing-line labels of a profile (Drawings tab profile sheet; Export DXF profile). Two bearing
    lines closer than one label pitch p (text height + gap; e.g. the back and ahead bearings of a dual-bearing pier) had their labels
@@ -6229,12 +6293,14 @@ function bgdwLab(D,l,P,dir,d,txt,hh,upr){ const u=upr(dir), rd=u.flip?[-dir[0],-
 const bgdwEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* the shared project info (HANDOFF.md §4.1), read only */
 function bgdwMeta(){ try{ const m=JSON.parse(localStorage.getItem('bridgeSuite.v1.projectMeta')||'null'); if(m&&m._schema==='bridge-project-meta'&&m.fields) return m.fields; }catch(e){} return {}; }
-function bgdwBuild(){
+function bgdwBuild(opt){
   if(!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
+  const fillMode=(opt&&opt.fill)||BGFL.mode();   // BGFL
   const gErr=geometryInputErrors(); if(gErr.length) throw new Error('fix the geometry input errors first: '+gErr[0]);
   const E=ENG, su=sortedUnits();
   if(!E||!E.chord||su.length<2) throw new Error('define at least two supports (Abut 1 and Abut 2) and compute first');
-  const D=SharedDxf.drawing({prefix:'BG-'}), S=[], meta=bgdwMeta(), bridge=(typeof CURRENT_NAME!=='undefined'&&CURRENT_NAME)||meta.bridgeId||'';
+  const D=SharedDxf.drawing({prefix:'BG-',fmt:SharedDxf.fmtFtIn16,close:true,dimArrows:true}), S=[],   // BGD16 / BGLA (2026-12-08): dimensions to 1/16 in, a repeated run that does not add up shows its sum; filled dimension arrowheads
+    meta=bgdwMeta(), bridge=(typeof CURRENT_NAME!=='undefined'&&CURRENT_NAME)||meta.bridgeId||'';
   const L={align:D.layer('ALIGN',1,'CENTER'),tick:D.layer('ALIGN-TICK',1),atxt:D.layer('ALIGN-TEXT',1),sup:D.layer('BRG-CL',4,'CENTER'),brg:D.layer('BRG',5,'DASHED'),
     gird:D.layer('GIRDER',8),deck:D.layer('DECK',7),curb:D.layer('CURB',3,'DASHED'),ref:D.layer('REFLINE',6,'CENTER'),dim:D.layer('DIMS',3),txt:D.layer('TEXT',7),
     elev:D.layer('ELEV-TEXT',2),prof:D.layer('PROF',1),ptan:D.layer('PROF-TAN',8,'DASHED'),grid:D.layer('PROF-GRID',9),sec:D.layer('SECTION',7),tbl:D.layer('TABLE',7),
@@ -6379,6 +6445,7 @@ function bgdwBuild(){
       const wsu=[...new Set(ws.map(w=>+w.toFixed(6)))].sort((a,b)=>a-b);
       const slab=E.depths.slab;
       const top=wsu.map(w=>[X(w),Y(z(w))]), bot=wsu.map(w=>[X(w),Y(z(w)-slab)]).reverse();
+      BGFL.region(D, top.concat(bot), fillMode);   // BGFL: the deck slab filled, before its outline
       D.pline(L.sec, top.concat(bot), true);
       let yLow=Infinity;
       gs.forEach((o,bi)=>{ const dz=z(o), cam=resolveDepth('camber',bi,span), bd=resolveDepth('beam',bi,span), be=resolveDepth('bearing',bi,span);
@@ -6486,28 +6553,66 @@ function bgdwRender(){
   T.innerHTML='<div class="bgdwBar"><label>Sheet <select id="bgdwSheet">'+B.S.map((s,j)=>'<option value="'+s.id+'"'+(s===cur?' selected':'')+'>'+(j+1)+'. '+bgdwEsc(s.title)+'</option>').join('')+'</select></label> '+
     '<button type="button" class="sm ghost" id="bgdwDxf">Download DXF ('+B.S.length+' sheets)</button> '+
     '<button type="button" class="sm ghost" id="bgdwPrint1" title="Print the sheet shown: one 11 x 17 in landscape page at its plot scale">Print sheet</button> '+
-    '<button type="button" class="sm ghost" id="bgdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button></div>'+
+    '<button type="button" class="sm ghost" id="bgdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button> '+
+    /* BGFL (2026-12-08): the section fills of the typical sections (per browser, bridgeGeomEngine.dwgFill.v1) */
+    '<label title="The concrete deck slab of the typical section sheets on screen, in the printed sheets and in the DXF">Section fills <select id="bgdwFill">'+[['off','Off (outlines only)'],['color','Color (50 % transparent)'],['hatch','Hatch (black and white)'],['both','Color + hatch']].map(([v,t])=>'<option value="'+v+'"'+(v===BGFL.mode()?' selected':'')+'>'+t+'</option>').join('')+'</select></label></div>'+
     '<p class="note">'+bgdwEsc(SharedDxf.PRINT_NOTE)+'</p>'+
     '<div class="note bgNL">'+bgNL('One DXF file (AutoCAD R12, model space, full size in inches).',[   /* BGNL */
       ['Sheets:','each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],
       ['Frame:','the plan and framing plans are in a local frame (+X along the construction reference line from Abut 1).'],
       ['Other export:','the <b>Export DXF</b> button above (plan and profile in State Plane or local feet) is unchanged.'],
-      ['Title block:','the shared project info (Project, Job #, Prepared by, Checked by, Date) and the bridge name.']])+'</div>'+
+      ['Title block:','the shared project info (Project, Job #, Prepared by, Checked by, Date) and the bridge name.'],
+      ['Dimensions:','in feet and inches to the nearest 1/16 in, with filled arrowheads (as the Steel Bridge, PS Bridge and Retaining Wall sheets). A run of equal girder spaces is one dimension "n@s"; where n times the rounded space does not read as the run\'s total, the text adds that sum and a small note gives the total and the exact spacing.'],   /* BGD16, BGLA */
+      ['Section fills:','the concrete deck slab of the typical sections in the mode chosen above (Color by default; this browser remembers the choice). The girders, haunches and bearings are symbols, not filled. In the DXF: opaque SOLIDs on BG-DECK-FILL behind the slab outline (freeze the layer or set its transparency in CAD), the stipple on BG-DECK-HATCH.']])+'</div>'+   /* BGFL */
     '<div class="bgdwHead"><b>'+(B.S.indexOf(cur)+1)+'. '+bgdwEsc(cur.title)+'</b> · scale '+bgdwEsc(cur.k===1?'NTS (paper inches)':cur.scale)+(cur.over?' · <span style="color:var(--oxide)">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
     '<div class="bgdwBox"></div><p class="note">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</p>'+
-    '<div style="overflow-x:auto"><table class="bgdwIdx"><thead><tr><th class="lbl">No.</th><th class="lbl">Sheet</th><th class="lbl">Scale</th><th class="lbl">Worked on</th></tr></thead><tbody>'+B.S.map((s,j)=>
-      '<tr data-bgdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td class="lbl">'+(j+1)+'</td><td class="lbl">'+bgdwEsc(s.title)+'</td><td class="lbl">'+bgdwEsc(s.k===1?'NTS':s.scale)+'</td><td class="lbl">'+(s.src?'<a href="#" data-bgdwgo="'+s.src[0]+'">'+s.src[1]+' tab</a>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+    /* BGSEL (2026-12-08, engineer's request, as Steel Bridge SBSEL / Retaining Wall RWSEL): tick sheets to print or download only those */
+    '<div class="bgdwSel"><span id="bgdwSelN"></span> · <button type="button" class="sm ghost" id="bgdwSelAll">All</button> <button type="button" class="sm ghost" id="bgdwSelNone">None</button> · '+
+    '<label>Sheets <input type="text" id="bgdwSelRange" size="9" placeholder="e.g. 1-3, 6" title="Tick sheets by number: single numbers and ranges, separated by commas (e.g. 1-3, 6); Enter applies"></label> · '+
+    '<button type="button" class="sm ghost" id="bgdwPrintSel" title="Print the ticked sheets, in sheet order: one 11 x 17 in landscape page per sheet, each at its plot scale">Print selected</button> '+
+    '<button type="button" class="sm ghost" id="bgdwDxfSel" title="One DXF file with the ticked sheets only, each at its place in model space">Download DXF of selected</button></div>'+
+    '<div style="overflow-x:auto"><table class="bgdwIdx"><thead><tr><th class="ck"><input type="checkbox" id="bgdwSelHead" aria-label="Select all sheets"></th><th class="lbl">No.</th><th class="lbl">Sheet</th><th class="lbl">Scale</th><th class="lbl">Worked on</th></tr></thead><tbody>'+B.S.map((s,j)=>
+      '<tr data-bgdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td class="ck"><label><input type="checkbox" data-bgsel="'+s.id+'"'+(BGDW.sel.has(s.id)?' checked':'')+' aria-label="Select sheet '+(j+1)+'"></label></td><td class="lbl">'+(j+1)+'</td><td class="lbl">'+bgdwEsc(s.title)+'</td><td class="lbl">'+bgdwEsc(s.k===1?'NTS':s.scale)+'</td><td class="lbl">'+(s.src?'<a href="#" data-bgdwgo="'+s.src[0]+'">'+s.src[1]+' tab</a>':'—')+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<p class="note">Selection: tick sheets (or All, or type numbers such as 1-3, 6) and use Print selected or Download DXF of selected; the sheets print or export in sheet order with the usual page and scale rules. The DXF of selected sheets holds those sheets only, each at its place in model space and with its sheet number of the full set ("n OF N"). The ticks are kept while the page is open (across a recalculation, by sheet; a sheet that is no longer in the set, e.g. a span removed, is not printed or written) and are not saved.</p>';
   SharedDxf.viewer(T.querySelector('.bgdwBox'), SharedDxf.sheetSVG(B.D,cur), {height:'64vh'});
   const pickS=id=>{ BGDW.cur=id; try{ localStorage.setItem(BGDW.key,id); }catch(e){} bgdwRender(); };
   T.querySelector('#bgdwSheet').addEventListener('change',e=>pickS(e.target.value));
-  T.querySelectorAll('tr[data-bgdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a')) return; pickS(tr.dataset.bgdw); }));
+  T.querySelectorAll('tr[data-bgdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a, label, input')) return; pickS(tr.dataset.bgdw); }));   // BGSEL: a tick box does not preview the sheet
   T.querySelectorAll('a[data-bgdwgo]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); const b=document.querySelector('.tabbtn[data-tab="'+a.dataset.bgdwgo+'"]'); if(b){ b.click(); window.scrollTo(0,0); } }));
-  T.querySelector('#bgdwDxf').addEventListener('click',()=>{ const txt=B.D.toDXF({ltscale:1}), chk=SharedDxf.validate(txt);
+  /* BGSEL: dxf(list): list null -> the full file (as before); else the ticked sheets' own entity ranges of the built drawing written by the
+     same writer in a new drawing with B.D's layers, linetypes and dimension styles (as Steel Bridge subsetDXF); B.D is not changed */
+  const dxf=list=>{ let txt;
+    if(!list) txt=B.D.toDXF({ltscale:1});
+    else { const D2=SharedDxf.drawing(); D2.E=[].concat(...list.map(s=>B.D.E.slice(s.i0,s.i1))); D2.L=B.D.L; D2.lt=B.D.lt; D2.ds=B.D.ds; txt=D2.toDXF({ltscale:1}); }
+    const chk=SharedDxf.validate(txt);
     if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
-    SharedDxf.download(txt, 'bridge-geometry_'+String((typeof CURRENT_NAME!=='undefined'&&CURRENT_NAME)||'bridge').replace(/[^\w.-]+/g,'_')+'_sheets.dxf'); });
+    SharedDxf.download(txt, 'bridge-geometry_'+String((typeof CURRENT_NAME!=='undefined'&&CURRENT_NAME)||'bridge').replace(/[^\w.-]+/g,'_')+'_sheets'+(list?'_'+list.map(s=>B.S.indexOf(s)+1).join('_'):'')+'.dxf'); };
+  T.querySelector('#bgdwDxf').addEventListener('click',()=>dxf(null));
   const prt=list=>SharedDxf.printSheets(list.map(s=>({svg:SharedDxf.sheetSVG(B.D,s),title:s.title})),{paper:[BGDW.W,BGDW.H]});
   T.querySelector('#bgdwPrint1').addEventListener('click',()=>prt([cur]));
   T.querySelector('#bgdwPrintAll').addEventListener('click',()=>prt(B.S));
+  T.querySelector('#bgdwFill').addEventListener('change',e=>{ try{ localStorage.setItem(BGDW.fillKey,e.target.value); }catch(er){ /* not kept */ } bgdwRender(); });   // BGFL
+  /* BGSEL: the ticked sheets of the current set, in sheet order; the counts and buttons updated in place (no redraw) */
+  const selList=()=>B.S.filter(s=>BGDW.sel.has(s.id));
+  const refreshSel=()=>{ const n=selList().length, hd=T.querySelector('#bgdwSelHead');
+    T.querySelector('#bgdwSelN').textContent=n+' of '+B.S.length+' sheets selected';
+    T.querySelector('#bgdwPrintSel').textContent='Print selected ('+n+')'; T.querySelector('#bgdwDxfSel').textContent='Download DXF of selected ('+n+')';
+    T.querySelector('#bgdwPrintSel').disabled=!n; T.querySelector('#bgdwDxfSel').disabled=!n;
+    T.querySelectorAll('input[data-bgsel]').forEach(c=>{ c.checked=BGDW.sel.has(c.dataset.bgsel); });
+    hd.checked=n===B.S.length; hd.indeterminate=n>0&&n<B.S.length; };
+  T.querySelectorAll('input[data-bgsel]').forEach(c=>c.addEventListener('change',()=>{ if(c.checked) BGDW.sel.add(c.dataset.bgsel); else BGDW.sel.delete(c.dataset.bgsel); refreshSel(); }));
+  const setAll=on=>{ B.S.forEach(s=>{ if(on) BGDW.sel.add(s.id); else BGDW.sel.delete(s.id); }); refreshSel(); };
+  T.querySelector('#bgdwSelAll').addEventListener('click',()=>setAll(true));
+  T.querySelector('#bgdwSelNone').addEventListener('click',()=>setAll(false));
+  T.querySelector('#bgdwSelHead').addEventListener('change',e=>setAll(e.target.checked));
+  /* the range box: "1-3, 6" ticks exactly those sheet numbers (numbers outside 1..N ignored); Enter or leaving the box applies it */
+  const rng=T.querySelector('#bgdwSelRange'), applyRange=()=>{ const v=rng.value.trim(); if(!v) return; const want=new Set();
+    v.split(/[,;\s]+/).forEach(t=>{ const m=/^(\d+)(?:-(\d+))?$/.exec(t); if(!m) return; let a=+m[1], b=m[2]?+m[2]:a; if(a>b) [a,b]=[b,a]; for(let q=a;q<=b&&q<=B.S.length;q++) if(q>=1) want.add(q); });
+    B.S.forEach((s,j)=>{ if(want.has(j+1)) BGDW.sel.add(s.id); else BGDW.sel.delete(s.id); }); refreshSel(); };
+  rng.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); applyRange(); } }); rng.addEventListener('change',applyRange);
+  T.querySelector('#bgdwPrintSel').addEventListener('click',()=>{ const l=selList(); if(l.length) prt(l); });
+  T.querySelector('#bgdwDxfSel').addEventListener('click',()=>{ const l=selList(); if(l.length) dxf(l); });
+  refreshSel();
 }
 function bgdwRefresh(){ if(bgdwActive()) bgdwRender(); }
 document.querySelector('.tabbtn[data-tab="drawings"]')?.addEventListener('click',()=>setTimeout(bgdwRender,0));

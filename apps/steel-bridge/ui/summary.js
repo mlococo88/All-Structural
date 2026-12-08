@@ -14,7 +14,7 @@
    600 ms of quiet. "Re-run all" runs every module again. The results are kept in memory for the last project state only (nothing saved).
 
    render(host, ctx): ctx = { P, ui, now (true: selected now: run at once), open() (is the Summary the tab shown), goto(tab, gi) (selects
-   an output tab and girder), save() }. Also: state(), start(P, o), subscribe(fn), focus(cell) (after goto: selects the cell's location on
+   an output tab and girder), save() }. Also: state(), start(P, o), pending(P), subscribe(fn), focus(cell) (after goto: selects the cell's location on
    its tab, opens and flashes the step and the card that works it), gotoCell(gi, colId), txt(t). */
 (function () {
   'use strict';
@@ -57,7 +57,11 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
 .sum-g1{margin:0;min-width:0} .sum-g1 figcaption{font-family:var(--font-ui);font-size:8.5pt;color:#475569;margin:0 0 4px} .sum-g1 .note{font-size:8.5pt}
 .sum-gbox{background:#fff;color:#0F172A;border:1px solid #e4e7eb;border-radius:4px;padding:4px;color-scheme:light;overflow:hidden} .sum-gbox svg{display:block;width:100%;max-width:100%;height:auto;margin:0 auto} .sum-gbox .fp-sc svg{max-width:none}
 @media print{.sum-gfx{grid-template-columns:minmax(0,1fr)} .sum-g1{break-inside:avoid} .sum-gbox{-webkit-print-color-adjust:exact;print-color-adjust:exact} .sum-gbox svg{width:100%!important;min-width:0!important}}
-@media print{.sum-run button{display:none}}`;
+@media print{.sum-run button{display:none}}
+table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-size:8pt} .sum-badge.off{color:#334155;background:#F1F5F9;border-color:#64748B}
+.sum-ga{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:8px;font-family:var(--font-ui);font-size:9pt;color:#334155} .sum-ga label{display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap} .sum-ga input{margin:0}
+.sum-off{margin-top:8px;padding:6px 8px;border:1px solid #64748B;border-left:4px solid #64748B;background:#F1F5F9;border-radius:4px;font-family:var(--font-ui);font-size:9.5pt} .sum-off button{margin-left:6px;font-size:8.5pt;padding:1px 8px}
+@media print{.sum-ga,.sum-off button{display:none}}`;
     document.head.appendChild(st);
   }
 
@@ -66,47 +70,81 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
   /* SB-2 PR 2 (2026-11-12): the run is per unit (a girder type on one of its lines, report/summary.js units); S.parts[u] holds a unit's
      module results, S.ulist[u] its summary, S.list[gi] the type's summary over its lines (merge: each column's governing line) */
   const unitsOf = P => { if (!S.U || S.U.pk !== S.pk) S.U = { pk: S.pk, list: SM().units(P) }; return S.U.list; };
-  const todo = (P, mods) => { const out = []; unitsOf(P).forEach(U => SM().MODS.forEach(m => { if ((!mods || mods.includes(m.k)) && !(S.parts[U.u] && S.parts[U.u][m.k])) out.push({ gi: U.gi, u: U.u, j: U.j, m }); })); return out; };
+  /* GAU (2026-12-04, engineer: "a checkbox next to each card in the check summary so I can keep on the flexural checks and deflection but
+     don't need to check things like welds and studs each time"): an "Auto-update" box per module (MODS: one box for the groups a module
+     computes together: Flexure and Rating, Shear and Stiffeners, Fatigue and Studs; Deflection is the analysis module). On by default. A
+     module turned off is left out of the automatic runs (the left summary's auto-refresh, the Summary tab's run on selection, the output
+     tab's own auto-run in index.html): after an input change its results are not current and are shown as OUT OF DATE (no value), with
+     "Update now" (one run for this project state: GA.once[k] = the project state key). A run the user asks for (Run all, Re-run all, a
+     chip or cell, Update now, the tab's own button) runs it. Nothing else changes: the values of a module that runs are those of the same
+     call; with every box on every run is as before. The Report, the Drawings, Auto design and the hand-offs compute their own results from
+     the project (report/data.js compute, engine/sheets.js, engine/autodesign.js, ui/handoffs.js), never from this state, so a box off does
+     not reach them. State per browser (localStorage key GA_KEY, JSON { modKey: 0 } of the modules off; as the auto-refresh box, sbd2.dashAuto_v1;
+     not in the project, the autosave or the export). */
+  const GA_KEY = 'sbd2.grpAuto_v1', GA = { off: {}, once: {}, store: null, subs: [] };
+  const gaOn = k => !GA.off[k];
+  const gaOk = (k, pk) => !GA.off[k] || GA.once[k] === (pk == null ? S.pk : pk);   // runs automatically for this project state
+  function gaInit(store) { GA.store = store || null; try { const v = JSON.parse((GA.store && GA.store.getItem(GA_KEY)) || '{}'); GA.off = {}; if (v && typeof v === 'object') SM().MODS.forEach(m => { if (v[m.k] === 0) GA.off[m.k] = true; }); } catch (e) { GA.off = {}; } }
+  function gaSet(k, on) {
+    if (!SM().MODS.some(m => m.k === k)) return;
+    if (on) delete GA.off[k]; else GA.off[k] = true;
+    try { if (GA.store) { const o = {}; Object.keys(GA.off).forEach(q => { o[q] = 0; }); if (Object.keys(o).length) GA.store.setItem(GA_KEY, JSON.stringify(o)); else GA.store.removeItem(GA_KEY); } } catch (e) { /* not kept */ }
+    draw(); notify(); GA.subs.forEach(f => { try { f(k, on); } catch (e) { /* a listener's error does not stop the others */ } });
+  }
+  /* gaStale(P): the modules off whose results are not current for this project state (not run for a unit), in run order */
+  const gaStale = P => { sync(P); return SM().MODS.filter(m => !gaOk(m.k) && unitsOf(P).some(U => !(S.parts[U.u] && S.parts[U.u][m.k]))); };
+  /* gaName(m, P): the groups of a module as the chips name them (Flexure and Rating, …) */
+  const gaName = (m, P) => [...new Set(SM().COLS.filter(c => m.cols.includes(c.id)).map(c => SM().grpLabel ? SM().grpLabel(c.grp, P) : c.grp))].join(' and ');
+  /* update(P, k): "Update now": module k for this project state, once */
+  function update(P, k) { sync(P); GA.once[k] = S.pk; start(P, { mods: [k] }); GA.subs.forEach(f => { try { f(k, null); } catch (e) { /* as above */ } }); }
+  const todo = (P, mods, auto) => { const out = []; unitsOf(P).forEach(U => SM().MODS.forEach(m => { if ((!mods || mods.includes(m.k)) && (!auto || gaOk(m.k)) && !(S.parts[U.u] && S.parts[U.u][m.k])) out.push({ gi: U.gi, u: U.u, j: U.j, m }); })); return out; };
   const notify = () => S.subs.forEach(f => { try { f(state()); } catch (e) { /* a listener's error does not stop the run */ } });
   function sync(P) {   // a new project state: the results of the last one are out of date
     const pk = pkOf(P); if (pk === S.pk) return;
     if (S.list.some(G => G && Object.values(G.cells || {}).some(q => q.st !== 'notrun'))) S.prev = S.list;   // DASH: the last results, shown as out of date by the left summary
-    S.first = !S.pk; S.pk = pk; S.parts = []; S.list = []; S.ulist = []; S.U = null; S.secs = null; S.run++; S.busy = false; S.prog = ''; clearTimeout(S.timer);
+    S.first = !S.pk; S.pk = pk; S.parts = []; S.list = []; S.ulist = []; S.U = null; S.secs = null; S.run++; S.busy = false; S.more = false; S.prog = ''; clearTimeout(S.timer);
     notify();
   }
-  function recell(P, gi) {
+  /* recell(P, gi, u): the summary of type gi. SPD (2026-12-04, speed only): with u (the unit whose module has just run) only that unit's
+     cells are made again; the other units of the type keep theirs (S.ulist), made from their own parts, which have not changed since (a
+     unit's parts change only in its own step, which recells it; a unit whose cells() threw has none and is made again next time, as
+     before). Before, every unit of the type was made again after each module of any one of them: the same cells from the same parts
+     (tests/engine/sb-speed.test.mjs: cells() twice is the same; tests/smoke/steel-bridge-speed.mjs: the Summary = a fresh computation). */
+  function recell(P, gi, u) {
     const L = S.list, lab = (P.girders[gi] || {}).label || `G${gi + 1}`, US = unitsOf(P).filter(U => U.gi === gi);
-    try { US.forEach(U => { S.ulist[U.u] = SM().cells(U.P, gi, S.parts[U.u] || {}); }); L[gi] = SM().merge(P, gi, US.map(U => ({ j: U.j, G: S.ulist[U.u] }))); }
+    try { US.forEach(U => { if (u == null || U.u === u || !S.ulist[U.u]) { delete S.ulist[U.u]; S.ulist[U.u] = SM().cells(U.P, gi, S.parts[U.u] || {}); } }); L[gi] = SM().merge(P, gi, US.map(U => ({ j: U.j, G: S.ulist[U.u] }))); }
     catch (e) { L[gi] = { gi, label: lab, cells: {}, warn: ['Summary error: ' + (e && e.message)], err: {} }; }
   }
   const lnTxt = (G, c) => G && G.lines && G.lines.length > 1 && c && c.ln != null ? ` on G${c.ln + 1}` : '';   // the governing line of a type checked on several lines
   /* start(P, o): run the modules not yet run for this project state (o.mods: only those modules; o.all: every module again; o.delay ms) */
   function start(P, o) {
     o = o || {}; sync(P);
+    if (!o.auto) SM().MODS.forEach(m => { if ((!o.mods || o.mods.includes(m.k)) && GA.off[m.k]) GA.once[m.k] = S.pk; });   // GAU: a run asked for runs a module off too, for this project state
     if (o.all) { S.parts = []; S.list = []; S.ulist = []; S.run++; S.busy = false; }
-    if (S.busy) return;   // a run in progress covers every module not yet run of this project state
-    const list = todo(P, o.mods); P.girders.forEach((g, gi) => { if (!S.list[gi]) recell(P, gi); });
+    if (S.busy) { if (!o.auto) S.more = true; return; }   // a run in progress covers every module not yet run of this project state (GAU: a module off asked for during it runs after it)
+    const list = todo(P, o.mods, o.auto); P.girders.forEach((g, gi) => { if (!S.list[gi]) recell(P, gi); });
     if (!list.length) { notify(); return; }
     const uLab = q => `${S.list[q.gi].label}${q.j != null && unitsOf(P).filter(U => U.gi === q.gi).length > 1 ? ` on G${q.j + 1}` : ''}`;
     const run = ++S.run; S.busy = true; S.err = ''; S.t0 = Date.now(); S.prog = o.delay ? (S.first ? 'Starting…' : 'Inputs changed — updating…') : `Running ${list[0].m.name}, ${uLab(list[0])} (1/${list.length})…`; draw(); notify();
     const step = k => {
       if (run !== S.run) return;
       if (pkOf(P) !== S.pk) { S.busy = false; return; }
-      if (k >= list.length) { S.busy = false; S.prog = ''; S.secs = (Date.now() - S.t0) / 1000; draw(); notify(); return; }
+      if (k >= list.length) { S.busy = false; S.prog = ''; S.secs = (Date.now() - S.t0) / 1000; draw(); notify(); if (S.more) { S.more = false; start(P, { auto: true }); } return; }   // GAU: then the modules asked for during the run
       const { gi, u, m } = list[k], UP = unitsOf(P)[u].P;
       S.prog = `Running ${m.name}, ${uLab(list[k])} (${k + 1}/${list.length})…`; draw(); notify();
       // paint the progress, then one module of one girder, then yield
       requestAnimationFrame(() => setTimeout(() => {
         if (run !== S.run) return;
         try { (S.parts[u] = S.parts[u] || {})[m.k] = SM().run(UP, gi, m.k); } catch (e) { (S.parts[u] = S.parts[u] || {})[m.k] = { k: m.k, err: { [m.k]: 'Calculation error: ' + (e && e.message) } }; }
-        recell(P, gi);
+        recell(P, gi, u);   // SPD: that unit's cells only
         { const pf = S.pendFocus, q = pf && pf.gi === gi && S.list[gi].cells[pf.id]; if (q && q.st !== 'notrun') { S.pendFocus = null; focus(q); } }   // DASH: a chip of a module not run: its card once run
         setTimeout(() => step(k + 1), 0);
       }, 0));
     };
     clearTimeout(S.timer); S.timer = setTimeout(() => step(0), o.delay || 0);
   }
-  const state = () => ({ busy: S.busy, prog: S.prog, list: S.list, prev: S.prev || null, secs: S.secs, pk: S.pk, ov: SM().overall(null, S.list.filter(Boolean)) });
+  const pending = P => { sync(P); return todo(P, null, true).length > 0; };   // GAU: a module with Auto-update off is not pending   // SBAR (2026-11-24): a module of this project state not run yet (the left check summary's auto-refresh)
+  const state = () => ({ off: Object.keys(GA.off), busy: S.busy, prog: S.prog, list: S.list, prev: S.prev || null, secs: S.secs, pk: S.pk, ov: SM().overall(null, S.list.filter(Boolean)) });
   const subscribe = f => { S.subs.push(f); };
   function draw() { if (S.host && S.ctx && S.ctx.open && S.ctx.open() && S.host.isConnected) paint(S.host, S.ctx); }
 
@@ -114,6 +152,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
   /* the row of the cell's location on its tab (the tab's own row-selection attribute), from the Report key's scope */
   function rowSel(scope) {
     if (scope === 'sc') return '[data-fa="sc:0"]';   // the studs: one scope (the zones table)
+    const mv = /^rtv\.(\d+)@(\d+)$/.exec(scope || ''); if (mv) return `a[data-rtvi="${mv[1]}"][data-rtvrow="${mv[2]}"]`;   // a legal / permit vehicle's governing row (Rating tab, 2026-11-23)
     const m = /^([a-z0-9.]+)@([a-z]*)(\d+)$/i.exec(scope || ''); if (!m) return null;
     const [, s, p, i] = m;
     return { flex: `[data-fx="${i}"]`, 'sh.pan': `[data-sh="pan:${i}"]`, 'sh.st': `[data-sh="loc:${i}"]`, 'sh.ts': `[data-sh="ts:${i}"]`, 'sh.bs': `[data-sh="bs:${i}"]`, fa: `[data-fa="fa:${i}"]`, gs17: `[data-fa="gs:${i}"]`,
@@ -148,7 +187,8 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
   /* gotoCell(gi, id, cx): the cell's tab, girder and step (cx: the caller's { P, goto } when the Summary tab has not been drawn: the left
      summary); a module not run yet is run (and its tab, selected, runs itself: #1260) */
   function gotoCell(gi, id, cx, j) {
-    const X = cx || S.ctx, col = SM().COLS.find(q => q.id === id); if (!X || !col) return;
+    if (id === 'deck') { const X0 = cx || S.ctx; if (X0) X0.goto('dk', null); return; }   // DK (2026-11-23): a deck slab check (the bridge's deck): the Deck tab
+    const X = cx || S.ctx, col = (SM().ALL || SM().COLS).find(q => q.id === id); if (!X || !col) return;
     sync(X.P); const G = S.list[gi], c0 = G && G.cells[id], bl = j != null && G && G.byLine ? G.byLine.find(q => q.j === j) : null, c = bl ? { ...bl.cells[id], ln: j } : c0;
     if (!c || c.st === 'notrun') { S.pendFocus = { gi, id }; start(X.P, { mods: [SM().modOf(id).k] }); } else S.pendFocus = null;
     X.goto(col.tab, gi, c && c.ln != null ? c.ln : (j != null ? j : undefined)); const c2 = (S.list[gi] || {}).cells; if (c2 && c2[id] && c2[id].st !== 'notrun') focus(c2[id]);
@@ -161,11 +201,15 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
   const NF_WHY = { '∞': 'Ratio ∞: the demand / capacity ratio is infinite (the capacity, or a factor in it such as the 6.10.1.6 flange lateral bending amplification, is zero or has no finite value for this demand). The work is on its tab (click). ',
     '−∞': 'Ratio −∞: the demand / capacity ratio is negative and has no finite value. The work is on its tab (click). ',
     'NaN': 'Ratio NaN: the demand / capacity ratio is not a number (e.g. 0 / 0, or a missing value). The work is on its tab (click). ' };
-  const vTxt = (c, col) => !c || c.st === 'notrun' ? 'not run' : c.st === 'na' ? 'n/a' : col.rf ? (isFinite(c.rf) ? fmt(c.rf, 2) : '—') : (isFinite(c.r) ? fmt(c.r, 3) : nfTxt(c.r));
+  let offCols = new Set();   // GAU: the columns of the modules off and not current (paint)
+  const vTxt = (c, col) => offCols.has(col.id) ? 'OUT OF DATE' : !c || c.st === 'notrun' ? 'not run' : c.st === 'na' ? 'n/a' : col.rf ? (isFinite(c.rf) ? fmt(c.rf, 2) : '—') : (isFinite(c.r) ? fmt(c.r, 3) : nfTxt(c.r));
   const cellHtml = (G, col, k0) => { const c = G.cells[col.id] || { st: 'notrun' };
     const nn = c.st !== 'na' && c.st !== 'notrun' && !col.rf && c.r != null && !isFinite(c.r) ? NF_WHY[nfTxt(c.r)] + '(Counted as REVIEW.) ' : '';
-    const tip = c.st === 'na' ? c.why : c.st === 'notrun' ? 'Not run yet: click to run' : `${nn}${G.label}${lnTxt(G, c)}: ${c.check} — ${c.loc}${c.nWarn ? ` (${c.nWarn} warning item(s) on the tab)` : ''}`;
-    return `<td class="s-${c.st}${k0 ? ' g0' : ''}" title="${esc(String(tip || '').replace(/\$|\{\}|[{}]|\\/g, ''))}"><a href="#" data-sumgo="${G.gi}|${col.id}${G.j != null ? '|' + G.j : ''}">${vTxt(c, col)}</a>${G.j == null && c.ln != null && G.lines && G.lines.length > 1 ? `<span class="sum-sub">G${c.ln + 1}</span>` : ''}</td>`; };
+    const off = offCols.has(col.id);   // GAU: not current for every line
+    const tip = c.st === 'na' ? c.why : off ? 'Out of date: Auto-update is off for this check group, so it was not recomputed after the last input change. Click to update it now.' : c.st === 'notrun' ? 'Not run yet: click to run' : `${nn}${G.label}${lnTxt(G, c)}: ${c.check} — ${c.loc}${c.nWarn ? ` (${c.nWarn} warning item(s) on the tab)` : ''}`;
+    return `<td class="s-${off ? 'off' : c.st}${k0 ? ' g0' : ''}" title="${esc(String(tip || '').replace(/\$|\{\}|[{}]|\\/g, ''))}"><a href="#" data-sumgo="${G.gi}|${col.id}${G.j != null ? '|' + G.j : ''}">${vTxt(c, col)}</a>${G.j == null && c.ln != null && G.lines && G.lines.length > 1 ? `<span class="sum-sub">G${c.ln + 1}</span>` : ''}</td>`; };
+  /* ROLL (2026-11-23): the rolled shapes of a girder type (engine/rolled.js), named in the overview; '' for a plate girder */
+  const rlTxt = g => { const RL = window.SBDRolled, nm = RL ? [...new Set((g.segments || []).map(s => RL.label(s)).filter(Boolean))] : []; return nm.length ? `; rolled shape ${nm.map(esc).join(', ')}${(g.segments || []).some(s => !RL.label(s)) ? ' and plate segments' : ''}` : ''; };
   function overview(P, list) {
     const M = window.SBDModel, G = M.GRADES, m = P.materials, d = P.deck, xs = P.xs || {}, U = window.SharedUnits, AN = window.SBDAnalysis;
     const sp = P.spans.lengths, cont = P.spans.continuity !== 'simple' && sp.length > 1, own = (P.ownerRules || {}).owner || 'AASHTO';
@@ -179,7 +223,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       ${kv('Spans', `${sp.map(L => U.fmt(+L, 2)).join(' + ')} = ${U.fmt(sp.reduce((a, b) => a + (+b || 0), 0), 2)} ft, ${cont ? 'continuous' : sp.length > 1 ? 'simple spans' : 'simple span'}`)}
       ${kv('Support skews', (xs.skews || []).length ? xs.skews.map(s => U.fmt(+s, 1) + '°').join(', ') : '—')}
       ${kv('Cross-section', `${xs.nb || '—'} girders at ${bays.length ? (same ? U.fmt(bays[0], 2) + ' ft' : bays.map(b => U.fmt(b, 2)).join(', ') + ' ft') : '—'}; overhangs ${U.fmt(+xs.ohL, 2)} / ${U.fmt(+xs.ohR, 2)} ft`)}
-      ${kv('Plate girders designed', P.girders.map((g, gi) => { const L = M.typeLines(P, gi); return `${esc(g.label || g.id)} (${esc(g.position)}${L.length > 1 ? `, girder type on lines ${L.map(j => 'G' + (j + 1)).join(', ')}` : AN ? `, loads of G${AN.lineOf(P, g) + 1}` : ''})`; }).join(', '))}
+      ${kv('Plate girders designed', P.girders.map((g, gi) => { const L = M.typeLines(P, gi); return `${esc(g.label || g.id)} (${esc(g.position)}${L.length > 1 ? `, girder type on lines ${L.map(j => 'G' + (j + 1)).join(', ')}` : AN ? `, loads of G${AN.lineOf(P, g) + 1}` : ''}${rlTxt(g)})`; }).join(', '))}
       ${kv('Steel (A709)', `top ${esc(m.steel.top)}, bottom ${esc(m.steel.bot)}, web ${esc(m.steel.web)} (F<sub>y</sub> ${G[m.steel.top].Fy} / ${G[m.steel.bot].Fy} / ${G[m.steel.web].Fy} ksi)`)}
       ${kv('Deck', `${d.composite === false ? 'noncomposite' : 'composite'}, t<sub>s</sub> ${U.fmt(d.ts, 2)} in (total ${U.fmt(d.tdeck, 2)} in), haunch ${U.fmt(d.haunch, 2)} in, f′<sub>c</sub> ${U.fmt(m.concrete.fc, 2)} ksi`)}
       ${kv('Owner', (() => { const cn = M.clientName ? M.clientName(P) : ''; return cn ? `${esc(cn)}; load rules ${esc(own)}` : `none entered; load rules ${esc(own)}`; })())}
@@ -201,7 +245,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     const DW = window.SBDDrawings, GR = window.SBDGraphics, X = window.SharedDxf; if (!DW || !GR || !X) return '';
     try { const G = DW.model(P); if (G.errors && G.errors.length) return `<div class="alert">${esc(G.errors.join(' '))}</div>`;
       // the drawing's scale for a figure about 10 in wide (the Drawings sheet: 30 in), so that its text reads at the figure's size; the geometry is the sheet's
-      const wIn = ((G.ys[G.nb - 1] || 0) + (+G.deck.ohL || 0) + (+G.deck.ohR || 0)) * 12, D = X.drawing({ prefix: 'S-' });
+      const wIn = ((G.ys[G.nb - 1] || 0) + (+G.deck.ohL || 0) + (+G.deck.ohR || 0)) * 12, D = X.drawing({ prefix: 'S-', fmt: X.fmtFtIn16, close: true, dimArrows: true });   // DIM16, LDRA: as the Drawings sheet
       DW.section(G, D, { k: DW.scaleFor(wIn * 1.3, 10) }); return GR.tightSvg(D, { bg: '#fff', width: '100%' }); }
     catch (e) { return `<div class="alert">Cross-section: ${esc(e && e.message)}</div>`; }
   }
@@ -234,25 +278,34 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     window.addEventListener('resize', later); window.addEventListener('sbd2:panelresize', later);
   }
   function paint(host, ctx) {
-    const P = ctx.P, COLS = SM().COLS.map(c => SM().label(c, P)), LB = c => SM().label(c, P), list = P.girders.map((g, gi) => S.list[gi] || { gi, label: g.label || g.id || `G${gi + 1}`, cells: {}, warn: [], err: {} });
+    const P = ctx.P, COLS = SM().cols(P).map(c => SM().label(c, P)), LB = c => SM().label(c, P), list = P.girders.map((g, gi) => S.list[gi] || { gi, label: g.label || g.id || `G${gi + 1}`, cells: {}, warn: [], err: {} });
     const ov = SM().overall(P, list), n = ov.n, top = ov.gov, done = !todo(P).length;
-    const verdict = !done && !n.fail && !n.review ? (n.pass ? 'INCOMPLETE' : '—') : ov.verdict;
-    const bcls = verdict === 'FAIL' ? 'fail' : verdict === 'PASS' ? 'pass' : verdict === 'REVIEW' ? 'review' : 'none';
+    const gs = gaStale(P), gsN = gs.map(m => gaName(m, P));   // GAU: the modules with Auto-update off, not current
+    offCols = new Set(gs.flatMap(m => m.cols));
+    let AP = null; try { AP = window.SBDAnalysis && window.SBDAnalysis.applicability ? window.SBDAnalysis.applicability(P) : null; } catch (e) { AP = null; }   // SA4 (2026-11-19)
+    const apFail = !!(AP && AP.level === 'fail');   // a FAIL of the applicability (skew > 60°, distribution factors outside their range) fails the verdict; WARNING / NOTE never
+    const verdict = apFail ? 'FAIL' : !done && !n.fail && !n.review ? (gs.length ? 'NOT UPDATED' : n.pass ? 'INCOMPLETE' : '—') : ov.verdict;   // GAU: a group not current is never shown as passing
+    const bcls = verdict === 'FAIL' ? 'fail' : verdict === 'PASS' ? 'pass' : verdict === 'REVIEW' ? 'review' : verdict === 'NOT UPDATED' ? 'off' : 'none';
+    const gaBox = `<div class="sum-ga" id="sum-ga"><b>Auto-update after an input change:</b>${SM().MODS.map(m => `<label title="${esc(gaName(m, P))}: computed together (one module)"><input type="checkbox" data-sumga="${m.k}"${gaOn(m.k) ? ' checked' : ''}> ${esc(gaName(m, P))}</label>`).join('')}</div>`;
+    const gaOff = gs.length ? `<div class="sum-off" id="sum-off" role="status"><b>Not updated (OUT OF DATE):</b> ${gs.map((m, i) => `${esc(gsN[i])} <button type="button" data-sumupd="${m.k}">Update now</button>`).join('; ')}. Auto-update is off for ${gs.length > 1 ? 'these check groups' : 'this check group'}: ${gs.length > 1 ? 'they were' : 'it was'} not recomputed after the last input change, ${gs.length > 1 ? 'their values are' : 'its values are'} not shown and ${gs.length > 1 ? 'they are' : 'it is'} not counted in the verdict${n.fail ? '' : ' (the verdict reads NOT UPDATED, not PASS)'}.</div>` : '';
     const link = (G, col, c, t) => `<a href="#" data-sumgo="${G.gi}|${col.id}">${t}</a>`;
-    const govTxt = top ? `<b>Governing:</b> ${esc(LB(top.c).head)}, girder ${esc(top.G.label)}${lnTxt(top.G, top.q)}, ${txt(top.q.loc)}: ${txt(top.q.check)} — ${link(top.G, top.c, top.q, `${top.c.rf ? 'RF ' + fmt(top.q.rf, 2) : 'D/C ' + (isFinite(top.q.r) ? fmt(top.q.r, 3) : 'not a number')}`)}` : 'No check has run yet.';
+    const govTxt = top ? `<b>Governing:</b> ${esc(LB(top.c).head)}, ${top.G.deck ? '' : 'girder '}${esc(top.G.label)}${lnTxt(top.G, top.q)}, ${txt(top.q.loc)}: ${txt(top.q.check)} — ${link(top.G, top.c, top.q, `${top.c.rf ? 'RF ' + fmt(top.q.rf, 2) : 'D/C ' + (isFinite(top.q.r) ? fmt(top.q.r, 3) : 'not a number')}`)}` : 'No check has run yet.';
     const nanTxt = ov.nan.length ? `<span class="sum-low"><b>Not evaluated</b> (ratio not finite, REVIEW): ${ov.nan.map(z => `${esc(LB(z.c).head)}, ${esc(z.G.label)} ${link(z.G, z.c, z.q, txt(z.q.loc))}: ${txt(z.q.check)} — <span title="${esc(NF_WHY[nfTxt(z.q.r)])}">ratio ${nfTxt(z.q.r)}</span>`).join('; ')}.</span>` : '';
     const low = ov.low && ov.low !== top ? `<span class="sum-low"><b>Lowest rating factor:</b> ${esc(ov.low.c.head.replace('Rating, ', ''))} ${link(ov.low.G, ov.low.c, ov.low.q, fmt(ov.low.q.rf, 2))} (${esc(ov.low.G.label)}${lnTxt(ov.low.G, ov.low.q)}, ${txt(ov.low.q.loc)}).</span>` : '';
     const AD = window.SBDAutoDesignUI && window.SBDAutoDesignUI.lastWarns ? window.SBDAutoDesignUI.lastWarns(P) : null;
     const cdTxt = (() => { const CD = window.SBDCustomDemands, ks = CD ? ['flex', 'shear', 'cn', 'fat', 'rt', 'spl', 'wt'].filter(k => CD.srcGet(P, k) === 'custom') : [];
       return ks.length ? `Custom (entered) demands where chosen on a tab: ${ks.map(k => esc(CD.SPECS[k].name)).join(', ')}; this project's analysis for the rest.` : "this project's analysis (Analysis tab) for every module."; })();
-    let h = `<section class="sec" id="sum-verdict"><div class="secHead">Summary: overall verdict</div><div class="secBody">
+    const apB = AP && window.SBDAnalysisUI && window.SBDAnalysisUI.apBanner ? window.SBDAnalysisUI.apBanner(AP, id => `<a href="#" data-sumap="${esc(id)}">§</a>`) : '';
+    let h = `<section class="sec" id="sum-verdict"><div class="secHead">Summary: overall verdict</div><div class="secBody">${apB}
       <div class="sum-verd"><span class="sum-badge ${bcls}">${verdict}</span><span class="sum-cnt"><span class="c-fail">${n.fail} FAIL</span><span class="c-review">${n.review} REVIEW</span><span class="c-pass">${n.pass} PASS</span>${n.na ? `<span class="c-na">${n.na} n/a</span>` : ''}${n.notrun ? `<span class="c-na">${n.notrun} not run</span>` : ''}</span></div>
       <p class="sum-gov">${govTxt}${low}${nanTxt}</p>${(() => { const Ua = window.SBDModel.unassigned ? window.SBDModel.unassigned(P) : []; return Ua.length ? `<div class="alert err" id="sum-unassigned"><b>Line${Ua.length > 1 ? 's' : ''} ${Ua.map(j => 'G' + (j + 1)).join(', ')} ${Ua.length > 1 ? 'have' : 'has'} no girder type</b> and ${Ua.length > 1 ? 'are' : 'is'} not checked: the verdict covers the lines of the types only. Assign a type to every line on the <a href="#" data-sumin="gird">Girders &amp; plates</a> or <a href="#" data-sumin="xsec">Cross-section</a> input tab.</div>` : ''; })()}
-      <p class="note">Counts: one per girder and column of the table below. FAIL: demand / capacity &gt; 1.0, or a rating factor RF &lt; 1.0. REVIEW: a check whose ratio is not a number, or a module item with a Warning status (welds, cross-frames, deflection over the owner's preferred limit). A ratio cell showing ∞ (or −∞ / NaN): that check's demand / capacity ratio has no finite value (∞: infinite, e.g. a capacity, or a factor in it such as the 6.10.1.6 amplification, that is zero or not finite for the demand; NaN: not a number, e.g. 0 / 0); it is counted as REVIEW, and its tooltip and link give the reason and the work on its tab. Demands: ${cdTxt} A hand-off file or the Example demands chosen on a tab for this page view, and the Flexure tab's "6.10.8 only" choice, are not used here (each tab's own run uses them). Every value is the module's own governing value, worked on its tab; each links there. AASHTO LRFD 10th Ed. (2024); MBE 4th Ed. (2026) for the rating.</p>
-      <div class="sum-run">${S.busy ? `<span role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span>${esc(S.prog)}</span>` : `<span role="status" aria-live="polite">${done ? `Up to date${S.secs != null ? ` (last run ${fmt(S.secs, 1)} s)` : ' (shown from the last run of this project state)'}.` : 'Out of date.'}</span>`}
+      <p class="note">Counts: one per girder and column of the table below. FAIL: demand / capacity &gt; 1.0, or a rating factor RF &lt; 1.0. REVIEW: a check whose ratio is not a number, a module item with a Warning status (welds, cross-frames, deflection over the owner's preferred limit), or a live load deflection over the optional criterion of AASHTO LRFD 2.5.2.6.2 where no owner rule mandates a limit (AASHTO, CTDOT: information, not FAIL; RIDOT and MassDOT mandate theirs: FAIL). A ratio cell showing ∞ (or −∞ / NaN): that check's demand / capacity ratio has no finite value (∞: infinite, e.g. a capacity, or a factor in it such as the 6.10.1.6 amplification, that is zero or not finite for the demand; NaN: not a number, e.g. 0 / 0); it is counted as REVIEW, and its tooltip and link give the reason and the work on its tab. Demands: ${cdTxt} A hand-off file or the Example demands chosen on a tab for this page view, and the Flexure tab's "6.10.8 only" choice, are not used here (each tab's own run uses them). Every value is the module's own governing value, worked on its tab; each links there. AASHTO LRFD 10th Ed. (2024); MBE 4th Ed. (2026) for the rating.</p>
+      <div class="sum-run">${S.busy ? `<span role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span>${esc(S.prog)}</span>` : `<span role="status" aria-live="polite">${done ? `Up to date${S.secs != null ? ` (last run ${fmt(S.secs, 1)} s)` : ' (shown from the last run of this project state)'}.` : gs.length && !todo(P, null, true).length ? `Up to date except ${esc(gsN.join(', '))} (Auto-update off).` : 'Out of date.'}</span>`}
         <button type="button" id="sum_rerun" title="Run every module of every girder again">Re-run all</button>
-        <a href="#" id="sum_rpt" title="The Report tab, every girder: the governing ratios of each girder with the work of each girder's report">Report: every girder</a></div></div></section>`;
+        <a href="#" id="sum_rpt" title="The Report tab, every girder: the governing ratios of each girder with the work of each girder's report">Report: every girder</a></div>${gaOff}${gaBox}
+      <p class="note" id="sum-ga-note">Auto-update (one box per check group, also beside each card of the left check summary; on by default, kept in this browser): with a box off, an input change does not recompute that group. Its cells and card show OUT OF DATE (no value), its output tab shows its results as out of date with Update now, and the verdict reads NOT UPDATED instead of PASS until it is updated (a FAIL or REVIEW of the groups that are current still shows). Update now, Re-run all, Run all or a click on its cell computes it for the current inputs. Groups computed together share one box: Flexure and Rating, Shear and Stiffeners, Fatigue and Studs. Deflection off does not skip the girder analysis, which every other group needs. The Report, the Drawings, Auto design and the hand-offs always compute every check from the current inputs, whatever these boxes.</p></div></section>`;
     h += gfxCard(P);   // GFXS: near the top, after the verdict
+    if (ov.deck && window.SBDDeckUI && window.SBDDeckUI.summaryCard) h += window.SBDDeckUI.summaryCard(ov.deck, ov.deckIn);   // DK (2026-11-23): the deck slab checks of the bridge (only with the deck design on)
     // project overview
     const gF = ui => Math.min(Math.max(0, +(ui && ui.g) || 0), P.girders.length - 1), fg = figure(P, list[gF(ctx.ui)]);
     h += `<section class="sec" id="sum-project"><div class="secHead">Project overview</div><div class="secBody">${overview(P, list)}
@@ -274,18 +327,24 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       </tbody></table></div></details>`).join('')}</div></section>`;
     // not run / not applicable, warnings
     const nr = []; list.forEach(G => COLS.forEach(c => { const q = G.cells[c.id]; if (q && q.st === 'na') nr.push(`<li>${esc(c.head)}, ${esc(G.label)}: ${txt(q.why || 'not applicable')}</li>`); }));
-    const nrun = list.flatMap(G => COLS.filter(c => !G.cells[c.id] || G.cells[c.id].st === 'notrun').map(c => c.head + ', ' + G.label));
+    const nrun = list.flatMap(G => COLS.filter(c => (!G.cells[c.id] || G.cells[c.id].st === 'notrun') && !offCols.has(c.id)).map(c => c.head + ', ' + G.label));   // GAU: the groups off are named in the verdict card
     const warns = []; list.forEach(G => (G.warn || []).forEach(w => warns.push(`${esc(G.label)}: ${txt(w)}`)));
     if (AD && AD.list.length) warns.push(`Auto design (last run of this page view, not applied${AD.stale ? '; the project changed since' : ''}): ${AD.list.slice(0, 5).map(q => `candidate ${q.i + 1} <b>WARNING</b> ${q.warns.map(w => `${esc(w.label)} ${fmt(w.r, 3)}`).join('; ')}`).join(' · ')}${AD.list.length > 5 ? ' …' : ''} (<a href="#" data-sumtab="ad">Auto design tab</a>).`);
     const lf = window.SBDOwners.loadFactors(P.ownerRules.owner, P.ownerRules.eta, (P.xs || {}).nb), on = [];
     if (lf.o && lf.o !== 'AASHTO') on.push(`Owner load rules ${esc(lf.o)}: η = ${fmt(lf.eta, 3)} on the maximum Strength factors (η<sub>D</sub> ${fmt(lf.eD, 2)}, η<sub>R</sub> ${fmt(lf.eR, 2)}, η<sub>I</sub> ${fmt(lf.eI, 2)}), m = ${fmt(lf.m, 2)} on HL-93 LL+IM${lf.cite.m ? ` (${esc(lf.cite.m)})` : ''}.`);
     else if (lf.eta !== 1) on.push(`Load modifier η = ${fmt(lf.eta, 3)} (η<sub>D</sub> ${fmt(lf.eD, 2)}, η<sub>R</sub> ${fmt(lf.eR, 2)}, η<sub>I</sub> ${fmt(lf.eI, 2)}; AASHTO 1.3.2).`);
+    // SKOFF (2026-12-01): the C6.10.1 skew estimate switched off in Settings: a WARNING (not a check, no verdict change) where it would not be 0, else a note; '' with the setting on
+    const sko = window.SBDFramingUI && window.SBDFramingUI.skewOffHtml ? window.SBDFramingUI.skewOffHtml(P, { id: 'sum-skoff', tab: 'data-sumtab' }) : '', skW = /^<div class="alert"/.test(sko);
     if (lf.h0) on.push(`Haunch taken as 0 in the composite section properties (${esc(lf.cite.h)}); its weight stays in DC1.`);
     h += `<section class="sec" id="sum-notes"><div class="secHead">Checks not run / not applicable, warnings</div><div class="secBody">
       ${nrun.length ? `<p><b>Not run yet:</b> ${esc(nrun.slice(0, 12).join('; '))}${nrun.length > 12 ? ` and ${nrun.length - 12} more` : ''}.</p>` : ''}
       <p><b>Not applicable or not calculated</b>${nr.length ? '' : ': none.'}</p>${nr.length ? `<ul class="sum-list">${nr.join('')}</ul>` : ''}
       <p class="note">Not in the Summary: Auto design (run from its input tab), the Drawings and the 3D view (no checks), Section properties and Loads &amp; LLDF (inputs to the checks: worked on their tabs).</p>
-      <p><b>Warnings</b>${warns.length ? '' : ': none.'}</p>${warns.length ? `<ul class="sum-list">${warns.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}
+      <p><b>Warnings</b>${warns.length || skW ? '' : ': none.'}</p>${warns.length ? `<ul class="sum-list">${warns.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}${sko}
+      ${(() => { const dg = list.filter(G => G.depth);   // F6 (2026-11-19): informational note, never in the verdict, chips or D/C
+        return dg.length ? `<p id="sum-depth"><b>Notes</b> (informational, not in the verdict): span-to-depth guidance, AASHTO LRFD 10th Ed. Art. 2.5.2.6.3, Table 2.5.2.6.3-1 (optional criteria; a structure may be shallower, e.g. where clearance limits the depth). Plates: <a href="#" data-sumin="gird">Girders &amp; plates tab</a>; worked in the Report, Summary section.</p><ul class="sum-list">${dg.map(G => { const q = G.depth, sg = q.seg; return `<li>${q.flagged ? '<b>Note: below optional AASHTO depth guidance.</b> ' : ''}${esc(q.text)} d<sub>s</sub> = D + t<sub>ft</sub> + t<sub>fb</sub> = ${fmt(sg.D, 3)} + ${fmt(sg.topT, 4)} + ${fmt(sg.botT, 4)} = ${fmt(q.ds, 3)} in (shallowest plate segment, x = ${fmt(sg.x0, 2)} to ${fmt(sg.x1, 2)} ft)${q.comp ? `; d<sub>o</sub> = d<sub>s</sub> + h<sub>h</sub> + t<sub>deck</sub> = ${fmt(q.ds, 3)} + ${fmt(q.hh, 3)} + ${fmt(q.td, 3)} = ${fmt(q.dO, 3)} in` : ''}.</li>`; }).join('')}</ul>` : ''; })()}
+      ${(() => { let R = null; try { R = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(P) : null; } catch (e) { R = null; }   // OGW (2026-11-30): the owner's geometry warnings, never in the verdict, chips or D/C
+        return R ? `<p id="sum-ogw"><b>Owner geometry warnings</b> (${esc(R.edition)}; warnings and advisories only, not in the verdict)${R.items.length ? '' : ': none.'} Worked on the <a href="#" data-sumtab="loads">Loads &amp; LLDF tab</a> (card "Owner geometry warnings"; listed on the <a href="#" data-sumin="xsec">Cross-section tab</a>) and in the Report, Summary section.</p>${R.items.length ? `<ul class="sum-list">${R.items.map(q => `<li><b>${q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('')}</ul>` : ''}` : ''; })()}
       <p><b>Owner rules</b>${on.length ? '' : ': AASHTO, no owner modifier.'}</p>${on.length ? `<ul class="sum-list">${on.map(w => `<li>${w} <a href="#" data-sumtab="loads">Loads &amp; LLDF tab</a></li>`).join('')}</ul>` : ''}
     </div></section>`;
     host.innerHTML = h; fitGfx(host);   // SBSF
@@ -298,17 +357,21 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       host.addEventListener('click', e => {
         if (!S.ctx || !S.ctx.open()) return;
         const a = e.target.closest('[data-sumgo]'); if (a) { e.preventDefault(); const [gi, id, j] = a.dataset.sumgo.split('|'); gotoCell(+gi, id, null, j != null && j !== '' ? +j : null); return; }
+        const ap = e.target.closest('[data-sumap]'); if (ap) { e.preventDefault(); S.ctx.goto('an', Math.min(+(S.ctx.ui.g || 0), S.ctx.P.girders.length - 1)); focus({ step: ap.dataset.sumap }); return; }   // SA4: the worked card on the Analysis tab
         const w = e.target.closest('[data-sumwk]'); if (w) { e.preventDefault(); S.ctx.goto('an', +w.dataset.sumwk); focus({ step: 'an.eq.DC1steel' }); return; }
         const ig = e.target.closest('[data-sumin], #sum-plan [data-itgo]'); if (ig) { e.preventDefault(); if (S.ctx.inTab) S.ctx.inTab(ig.dataset.sumin || ig.dataset.itgo); return; }   // GFXS: an input tab
         const t = e.target.closest('[data-sumtab]'); if (t) { e.preventDefault(); S.ctx.goto(t.dataset.sumtab, Math.min(+(S.ctx.ui.g || 0), S.ctx.P.girders.length - 1)); return; }
         if (e.target.id === 'sum_rerun') { start(S.ctx.P, { all: true }); return; }
+        const up = e.target.closest('[data-sumupd]'); if (up) { e.preventDefault(); update(S.ctx.P, up.dataset.sumupd); return; }   // GAU: Update now
         if (e.target.id === 'sum_rpt') { e.preventDefault(); if (S.ctx.report) S.ctx.report(); return; }
       });
+      host.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-sumga]'); if (c && S.ctx && S.ctx.open()) gaSet(c.dataset.sumga, c.checked); });   // GAU
       host.addEventListener('toggle', e => { const d = e.target.closest && e.target.closest('[data-sumg]'); if (d) { if (d.open) S.open.add(+d.dataset.sumg); else S.open.delete(+d.dataset.sumg); } }, true);
     }
     paint(host, ctx);
-    if (!S.busy && todo(P).length) start(P, { delay: ctx.now ? 0 : AUTO_MS });
+    if (!S.busy && todo(P, null, true).length) start(P, { delay: ctx.now ? 0 : AUTO_MS, auto: true });   // GAU: the modules with Auto-update on
   }
 
-  window.SBDSummaryUI = { render, state, start, subscribe, focus, gotoCell, txt, rowSel, sync };
+  window.SBDSummaryUI = { render, state, start, subscribe, focus, gotoCell, txt, rowSel, sync, pending,
+    gaInit, gaSet, gaOn, gaOk: (k, P) => gaOk(k, P ? pkOf(P) : null), gaStale, gaName, update, onGa: f => { GA.subs.push(f); }, GA_KEY };   // GAU
 })();

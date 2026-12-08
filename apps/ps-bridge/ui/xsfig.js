@@ -7,7 +7,8 @@
      girders: each girder type on each of its lines in span s (PSB3DUI.geom: girderGross → halfPolygon, sectionVoids; I-girders, bulb-tees,
        NEXT (both stems), box beams and voided slabs with their voids, solid slabs) at the line's offset from the left deck edge
        (PSBModel.girderOffsets: the bays, unequal allowed); a line with no type in span s: listed in missing (drawn as a dashed ℄ only);
-     deck t_s (the largest of the span's types) from the left to the right deck edge, its soffit on the deepest girder + haunch; the haunch
+     deck t_s (the largest of the span's types; DKT 2026-12-03: drawn at the total thickness tsT, the dead-load thickness t_s,DL where the
+       type enters a separate one larger than t_s, e.g. an integral wearing course; t_s and tsT both labelled) from the left to the right deck edge, its soffit on the deepest girder + haunch; the haunch
        t_h over each girder's top width (not for box and deck beams, as the engine);
      barriers and sidewalks of the Cross-section tab (P.xs.dl; without it the base design's barrier width): the barrier at the deck edge,
        width bw (= the traffic face), height schematic (BAR_H, Decision XS-D1); a sidewalk slab w × t from the deck edge (the convention of
@@ -34,7 +35,7 @@
     const nb = G.nb, off = M.girderOffsets(P).map(x => x * 12), Wd = off[nb - 1] + (+P.xs.ohR || 0) * 12;
     const gs = G.girders.filter(q => q.s === s);
     if (!gs.length) { out.errors.push(`No girder type on any line of span ${s}.`); return out; }
-    const yD = Math.max(...gs.map(q => q.h + q.th)), ts = Math.max(...gs.map(q => q.ts)), yTop = yD + ts;
+    const yD = Math.max(...gs.map(q => q.h + q.th)), ts = Math.max(...gs.map(q => q.ts)), tsT = Math.max(...gs.map(q => q.tsT)), yTop = yD + tsT;   // DKT (2026-12-03): the deck drawn at its total thickness
     gs.forEach(q => {
       const x = off[q.g - 1], yb = yD - q.th - q.h, half = q.half, sideR = half.map(p => [x + p[0], yb + p[1]]), sideL = half.slice().reverse().map(p => [x - p[0], yb + p[1]]);
       const kind = q.kind === 'deck' && q.gg && q.gg.box && q.gg.box.solid ? 'solid' : q.kind;
@@ -47,7 +48,8 @@
     // barriers and sidewalks (Cross-section tab, P.xs.dl; without it the base design's barrier base width, in)
     const dl = P.xs.dl;
     ['L', 'R'].forEach(sd => {
-      const bw = dl ? (+((dl['bar' + sd] || {}).bw) || 0) * 12 : (+((P.base && P.base.deck && P.base.deck.bBar) || 0));
+      const gb = window.PSB3DUI.barGeo ? window.PSB3DUI.barGeo(P, sd) : null;   // GEOM (2026-11-24): a Geometry-mode barrier, its own outline (ui/view3d.js barGeo)
+      const bw = gb ? gb.bw : dl ? (+((dl['bar' + sd] || {}).bw) || 0) * 12 : (+((P.base && P.base.deck && P.base.deck.bBar) || 0));
       const sw = dl ? (dl['sw' + sd] || {}) : {}, w = (+sw.w || 0) * 12, t = w > 0 ? (+sw.t || 0) : 0;
       const at = d => sd === 'L' ? d : Wd - d;   // a distance from this side's deck edge → x
       if (w > 0 && t > 0) out.app.push({ kind: 'sw', side: sd, x0: Math.min(at(0), at(w)), x1: Math.max(at(0), at(w)), y0: yTop, y1: yTop + t, w, t });
@@ -56,9 +58,10 @@
         const cw = +e.cw || 0, ch = +e.ch || 0, rp = (+e.rp || 0) * 12, y = yTop + onSw(cw);
         if (cw > 0 && ch > 0) out.app.push({ kind: 'curb', side: sd, x0: Math.min(at(0), at(cw)), x1: Math.max(at(0), at(cw)), y0: y, y1: y + ch, cw, ch });
         if (+e.rw > 0) { const yr = yTop + Math.max(onSw(rp), rp <= cw + 1e-9 ? onSw(cw) + ch : 0); out.app.push({ kind: 'rail', side: sd, x0: at(rp) - POST / 2, x1: at(rp) + POST / 2, y0: yr, y1: yr + RAIL_H, rp, rw: +e.rw }); }
-      } else if (bw > 0) { const yb = yTop + (w > 0 && t > 0 && w >= bw ? t : 0); out.app.push({ kind: 'bar', side: sd, x0: Math.min(at(0), at(bw)), x1: Math.max(at(0), at(bw)), y0: yb, y1: yb + BAR_H, bw, edge: at(0), inner: at(bw) }); }
+      } else if (bw > 0) { const yb = yTop + (w > 0 && t > 0 && w >= bw ? t : 0); out.app.push({ kind: 'bar', side: sd, x0: Math.min(at(0), at(bw)), x1: Math.max(at(0), at(bw)), y0: yb, y1: yb + (gb ? gb.h : BAR_H), bw, edge: at(0), inner: at(bw), ...(gb ? { geo: true, poly: gb.pts.map(([u, y]) => [at(u), yb + y]), h: gb.h } : {}) }); }
       const fx = (+sw.fenceX || 0) * 12;   // PR 9: a railing or fence on the sidewalk
-      if (w > 0 && fx > 0 && (+sw.fence > 0 || sw.fence == null)) out.app.push({ kind: 'fence', side: sd, x0: at(fx) - POST / 2, x1: at(fx) + POST / 2, y0: yTop + t, y1: yTop + t + RAIL_H, fx });
+      if (w > 0 && fx > 0 && (+sw.fence > 0 || sw.fence == null)) { const et = window.PSB3DUI.edgeTop ? window.PSB3DUI.edgeTop(P, sd, fx) : null, yf = yTop + (et !== null ? et : t);   // FOB: on the barrier or curb top where one is under it (ui/view3d.js edgeTop)
+        out.app.push({ kind: 'fence', side: sd, x0: at(fx) - POST / 2, x1: at(fx) + POST / 2, y0: yf, y1: yf + RAIL_H, fx }); }
     });
     const md = dl && dl.med; if (md && +md.w > 0 && +md.t > 0) out.app.push({ kind: 'med', x0: Wd / 2 - md.w * 6, x1: Wd / 2 + md.w * 6, y0: yTop, y1: yTop + +md.t, w: md.w * 12, t: +md.t, joint: !!md.joint });   // PR 9: the raised median
     // traffic faces and d_e of the exterior lines (PS-20 deOf; else the entered d_e of the type on that line)
@@ -70,7 +73,7 @@
       const xg = off[g - 1], xf = sd === 'L' ? xg - de * 12 : xg + de * 12;
       out.faces.push({ g, side: sd, de, x: xf, xg, src });
     });
-    Object.assign(out, { nb, off, Wd, yD, ts, yTop, ohL: (+P.xs.ohL || 0) * 12, ohR: (+P.xs.ohR || 0) * 12, bays: (P.xs.bays || []).map(b => +b * 12),
+    Object.assign(out, { nb, off, Wd, yD, ts, tsT, yTop, ohL: (+P.xs.ohL || 0) * 12, ohR: (+P.xs.ohR || 0) * 12, bays: (P.xs.bays || []).map(b => +b * 12),
       types: (BR ? BR.types(P) : []).map((t, k) => ({ k, label: t.label, span: t.span, col: TCOL[k % TCOL.length] })).filter(t => t.span === s && gs.some(q => q.k === t.k)) });
     return out;
   }
@@ -94,7 +97,7 @@
     const m = model(P, s), out = { kind: 'int', note: '', cases: [], m };
     if (m.errors.length || !df) { out.note = m.errors.join(' '); return out; }
     if (df.fg) { out.kind = 'fg'; out.note = `Box beams and slabs, cross-section type (${df.fg.type}) (PS-35): the distribution factors are the AASHTO equations of Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1 and 4.6.2.2.3a-1 with the multiple presence in them; no lever rule and no rigid-section check, so no wheels are placed.`; return out; }
-    if (df.isNext) { out.kind = 'next'; out.note = 'NEXT beams, cross-section types (i) / (j): the engine uses the AASHTO equations on the beam width; it applies no lever rule and no rigid-section check, so no wheels are placed.'; return out; }
+    if (df.isNext) { out.kind = 'next'; out.note = df.nx ? `NEXT F beams, per stem as type (k) (NX-1): ${df.nx.ext ? 'the exterior stem\'s lever rule (hinge at the first interior stem), e × g and rigid cross-section (with the stems as the girders) are worked on the Loads & LLDF tab (steps ld.nx.*), plus the interior stem' : 'an interior beam takes twice the interior stem\'s factor'}; no wheels are placed on this figure (it shows the beams).` : 'NEXT beams, cross-section types (i) / (j): the engine uses the AASHTO equations on the beam width; it applies no lever rule and no rigid-section check, so no wheels are placed.'; return out; }
     if (!df.ext) { out.note = `G${g} is an interior girder: the distribution factors are the AASHTO equations (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1); no lever rule or rigid-section check, so no wheels are placed.`; return out; }
     out.kind = 'ext';
     const nb = m.nb, side = g === nb && g !== 1 ? 'R' : 'L', dir = side === 'L' ? 1 : -1;   // dir: inboard (+x for the left girder)
@@ -122,12 +125,14 @@
     const ft = v => `${f2(v / 12, 2)} ft`, sz = nar ? 10 : 11;
     // deck and haunches
     S.rect(0, m.yD, m.Wd, m.yTop, 'dt-cc');
-    S.region(0, m.yD, m.Wd, m.yTop, `Deck: t_s = ${f2(m.ts, 2)} in, ${ft(m.Wd)} wide`);
+    S.region(0, m.yD, m.Wd, m.yTop, `Deck: ${m.tsT > m.ts ? `${f2(m.tsT, 2)} in total (dead-load thickness; structural t_s = ${f2(m.ts, 2)} in)` : `t_s = ${f2(m.ts, 2)} in`}, ${ft(m.Wd)} wide`);
     m.haunch.forEach(q => S.rect(q.x0, q.y0, q.x1, q.y1, 'dt-cc', { op: 0.85 }));
     // barriers (schematic profile: the traffic face sloped, Decision XS-D1) and sidewalks
     m.app.filter(a => a.kind === 'sw').forEach(a => { S.rect(a.x0, a.y0, a.x1, a.y1, 'dt-cc'); S.region(a.x0, a.y0, a.x1, a.y1, `${a.side === 'L' ? 'Left' : 'Right'} sidewalk ${ft(a.w)} × ${f2(a.t, 1)} in`); });
     m.app.filter(a => a.kind === 'bar').forEach(a => {
       const e = a.edge, i = a.inner, d = i - e, H = a.y1 - a.y0, y0 = a.y0;
+      if (a.geo) { S.poly(a.poly, 'dt-cc');   // GEOM: its own outline
+        S.region(Math.min(...a.poly.map(q => q[0])), a.y0, Math.max(...a.poly.map(q => q[0])), a.y1, `${a.side === 'L' ? 'Left' : 'Right'} barrier from its geometry: ${ft(a.bw)} wide at the deck (the traffic face), ${f2(a.h, 1)} in high`); return; }
       S.poly([[e, y0], [i, y0], [i - 0.25 * d, y0 + 0.25 * H], [e + 0.45 * d, y0 + H], [e, y0 + H]], 'dt-cc');
       S.region(a.x0, a.y0, a.x1, a.y1, `${a.side === 'L' ? 'Left' : 'Right'} barrier: ${ft(a.bw)} wide at the deck (the traffic face); height drawn ${BAR_H} in (schematic)`);
     });
@@ -162,7 +167,7 @@
     if (C) drawLL(S, m, C, yA, yMin, sz, nar);
     // deck thickness and haunch: a callout at the right deck edge
     const hq = m.haunch[0];
-    S.callout(m.Wd, (m.yD + m.yTop) / 2, 14, -18, [`t_s = ${f2(m.ts, 2)} in`].concat(hq ? [`haunch ${f2(hq.y1 - hq.y0, 2)} in`] : []), { sz: nar ? 9.5 : 10.5 });
+    S.callout(m.Wd, (m.yD + m.yTop) / 2, 14, -18, (m.tsT > m.ts ? [`t = ${f2(m.tsT, 2)} in total`, `t_s = ${f2(m.ts, 2)} in structural`] : [`t_s = ${f2(m.ts, 2)} in`]).concat(hq ? [`haunch ${f2(hq.y1 - hq.y0, 2)} in`] : []), { sz: nar ? 9.5 : 10.5 });
     const r = S.render({ W, maxH: o.maxH || (nar ? 300 : 340), label: o.label || `Bridge cross-section, span ${s}: the girder sections at their offsets, deck, barriers, traffic faces and d_e` });
     return { svg: r.svg, nar, m };
   }
@@ -197,7 +202,7 @@
     if (!m || m.errors.length) return '';
     const sw = t => `<span style="display:inline-block;width:11px;height:11px;border:1px solid #475569;background:${t.col};vertical-align:-1px;margin:0 3px 0 8px"></span>${esc(t.label)}`;
     return `<p class="vk-cap">Span ${m.s}, looking ahead. Girder types: ${m.types.map(sw).join('')}${m.missing.length ? `; no type on ${m.missing.map(q => 'G' + q.g).join(', ')} (dashed ℄, not checked)` : ''}. `
-      + `Drawn to scale (one scale across and up; dimensions in ft); the girder outlines and voids are the library's; the barrier height (${BAR_H} in) and its profile are schematic${m.app.some(a => a.kind === 'rail' || a.kind === 'fence') ? `, as are the railing and fence posts (${RAIL_H} in)` : ''}. `
+      + `Drawn to scale (one scale across and up; dimensions in ft); the girder outlines and voids are the library's; ${m.tsT > m.ts ? `the deck drawn at its total thickness ${f2(m.tsT, 2)} in (the dead-load thickness, e.g. an integral wearing surface; the section properties and capacity use t<sub>s</sub> = ${f2(m.ts, 2)} in); ` : ''}the barrier height (${BAR_H} in) and its profile are schematic${m.app.some(a => a.kind === 'rail' || a.kind === 'fence') ? `, as are the railing and fence posts (${RAIL_H} in)` : ''}. `
       + `Traffic faces dashed; d<sub>e</sub> from the exterior girder ℄ to the face (${m.faces.map(f => `G${f.g}: ${esc(f.src)}`).join('; ')}).</p>`;
   }
   window.PSBXsFig = { model, svg, legend, lldf, BAR_H, TCOL };

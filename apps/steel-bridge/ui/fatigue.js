@@ -36,6 +36,13 @@
   /* fatI(P) (SCGAM, 2026-11-01, engineer's "one source", as Welds #525 and Splices #545): Fatigue I γ of the studs = the Fatigue & studs input
      fatigue.gam.fI (1.75 without one). oldGamFat(P): the saved studs.gamFat (this tab's former "γ Fatigue I (studs)" input; kept in the file,
      not used) when it differs from it, else null */
+  /* F1 (2026-11-19): the deck concrete for E_c and n as every other tab takes it (Section properties, Flexure, Analysis: OWN17 w_c for E_c,
+     materials.concrete.wcE, blank = w_c; the project's K_1 and n rounding). prjN(pl): demands of this project (its analysis, Custom rows or
+     the example), not a GirderDetail hand-off file (whose own materials stay as given). Before: w_c (not w_c for E_c) and, on the analysis
+     and Custom paths, K_1 = 1 and n exact. */
+  const wcE = m => (m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc);
+  const prjN = pl => !pl || pl._schema === 'sbd2-analysis' || pl._schema === 'sbd2-custom';
+  const nPrj = m => ({ fc: m.concrete.fc, wc: wcE(m), K1: m.concrete.K1, nRule: m.concrete.nRule });
   const fatI = P => { const v = +(((P && P.fatigue) || {}).gam || {}).fI; return v > 0 ? v : 1.75; };
   const oldGamFat = P => { const v = ((P && P.studs) || {}).gamFat; return v != null && v !== '' && !(Math.abs(+v - fatI(P)) <= 1e-9) ? { was: v, now: fatI(P) } : null; };
   function inputs(P, h) {
@@ -56,7 +63,7 @@
         ${h.sel('studs.skew', 'Radial term F<sub>fat</sub> = F<sub>rc</sub>/w', [['auto', 'Auto: a support skewed more than 20°'], ['yes', 'Yes (skewed > 20° or curved)'], ['no', 'No']])}${h.num('studs.Frc', 'Cross-frame force range F<sub>rc</sub>', 'kip')}${h.num('studs.wv', 'Effective deck length w', 'in')}
         ${h.num('studs.splX', 'Field splice stations (no studs over the plates)', '', { text: true })}${h.num('studs.splL', 'Top splice plate length', 'ft')}${h.num('studs.splC', 'Clearance at each plate end', 'in')}
         ${h.sel('studs.beffMode', 'b<sub>eff</sub> for the studs', [['girder', 'Each girder its own b_eff (6.10.10; default)'], ['bridge', 'Bridge-wide, as GirderDetail (one set of zones)']])}
-        <p class="note">GirderDetail checks one set of pitch zones and strength regions for the whole bridge, with one b<sub>eff</sub> (the girder with the largest fatigue shear range, usually the exterior). This app's default is "Each girder its own b<sub>eff</sub>": the pitch (AASHTO LRFD 10th Ed. Art. 6.10.10.1.2) and the strength (Art. 6.10.10.4.2) take the girder's own b<sub>eff</sub> (in its composite section); "Bridge-wide" is GirderDetail's envelope. The difference is reported on the output tab. Splice stations: comma separated; with a hand-off file and none entered, the file's splice gaps are used.</p>`)
+        <p class="note">GirderDetail checks one set of pitch zones and strength regions for the whole bridge, with one b<sub>eff</sub> (the girder with the largest fatigue shear range, usually the exterior). This app's default is "Each girder its own b<sub>eff</sub>": the pitch (AASHTO LRFD 10th Ed. Art. 6.10.10.1.2) and the strength (Art. 6.10.10.4.2) take the girder's own b<sub>eff</sub> (in its composite section); "Bridge-wide" is GirderDetail's envelope, with one b<sub>eff</sub> for every girder: the smallest b<sub>eff</sub> of the girder lines (each line's tributary width, 4.6.2.6.1, or its type's entered value when Override b<sub>eff</sub> is ticked; engineer's decision BEFF-1, 2026-11-26). The difference is reported on the output tab. Splice stations: comma separated; with a hand-off file and none entered, the file's splice gaps are used.</p>`)
       + h.card('Pitch zones', `${Z.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>From (ft)</th><th>To (ft)</th><th>Studs per row</th><th>Pitch (in)</th><th></th></tr></thead><tbody>
           ${Z.map((z, i) => `<tr>${['x1', 'x2', 'nr', 'p'].map(k => `<td><input type="number" step="${k === 'nr' ? 1 : 'any'}" data-path="studs.zones.${i}.${k}" data-kind="num" value="${esc(z[k])}" aria-label="zone ${i + 1} ${k}"></td>`).join('')}<td><button type="button" data-fzdel="${i}" title="Remove this zone">×</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">No zones entered: the hand-off file\'s pitch zones (or GirderDetail\'s built-in zones in the example) are used.</p>'}
         <button type="button" id="fz_add">Add zone</button>${Z.length ? ' <button type="button" id="fz_clear">Clear (use the file\'s zones)</button>' : ''}
@@ -98,7 +105,7 @@
      the zones and strength regions are made the way Preliminary sizing makes them for GirderDetail (detailExport): each span in tenths;
      per zone n_r = max(2, min(4, ⌊(b_tf − 2 − d)/4⌋ + 1)), V_f the largest fatigue shear range (V_FAT,pos − V_FAT,neg) of the stations in
      the zone, pitch p = max(6d, min(24, ⌊2 p_req⌋/2)) with p_req = n_rZ_r/(γV_fQ/I), γ = Fatigue I of the inputs, Z_r = 7.0A_sc (Fatigue I); regions from each
-     support to the point of maximum Strength I positive moment of the span (the owner's η, m: factorsOwner). b_eff for the studs: the first exterior girder's of the project
+     support to the point of maximum Strength I positive moment of the span (the owner's η, m: factorsOwner). b_eff for the studs: the smallest b_eff of the girder lines (SBDModel.beffBridge; BEFF-1, engineer's decision 2026-11-26)
      (GirderDetail: the girder type with the largest fatigue shear range, usually the exterior), or this girder's. */
   function fromAnalysis(P, gi) {
     const AN = window.SBDAnalysis, FA = window.SBDFatigue, FX = window.SBDFlexure, Q = P.studs, M = window.SBDModel;
@@ -119,12 +126,12 @@
     const stations = xs.map((x, i) => ({ x, M_DC1: st.DC1.M[i], M_DC2: st.DC2.M[i], M_DW: st.DW.M[i], M_LLpos: ll.Mpos[i], M_LLneg: ll.Mneg[i], M_UT: A(st.UT, i), M_UF: A(st.UF, i),
       M_FATpos: f.Mpos[i], M_FATneg: f.Mneg[i], V_DC1: Math.abs(st.DC1.VR[i]), V_DC2: Math.abs(st.DC2.VR[i]), V_DW: Math.abs(st.DW.VR[i]),
       V_FATpos: vf(i)[0], V_FATneg: vf(i)[1], ...(q ? { M_PLpos: q.Mpos[i], M_PLneg: q.Mneg[i] } : {}) }));
-    const zones = g.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
-    const m = P.materials, d = P.deck, h0 = R.h0, ext = P.girders.find(q => q.position === 'exterior'), beffB = (ext || g).beff;
+    const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const m = P.materials, d = P.deck, h0 = R.h0, ext = P.girders.find(q => q.position === 'exterior'), beffB = (window.SBDModel && window.SBDModel.beffBridge ? window.SBDModel.beffBridge(P, g) : (ext || g).beff);
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !h0 },
       girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
-        deck: { ts: d.ts, haunch: d.haunch, beff: g.beff, Ar: (d.rebar.top.A || 0) + (d.rebar.bot.A || 0) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
+        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: ((P.xs || {}).skews || []).slice(), max: Math.max(0, ...((P.xs || {}).skews || []).map(Math.abs)) }, details: {} } };
     // studs: the project's zones (build() takes them over), or Preliminary sizing's auto zones and regions (studsOf, the same for custom rows)
     pl.girderDetail.details = studsOf(P, gi, stations, R.sup, R.spans, h0, R.cont);
@@ -134,10 +141,10 @@
      fromAnalysis unchanged, custom demands PR 2026-11-01, so that custom rows take the same zones and regions; a zone without a row there has
      V_f = 0, as the analysis path gives a zone without stations) */
   function studsOf(P, gi, stations, sup, spans, h0, cont, pedIn) {
-    const FA = window.SBDFatigue, FX = window.SBDFlexure, Q = P.studs, g = P.girders[gi], m = P.materials, d = P.deck, ext = P.girders.find(q => q.position === 'exterior'), beffB = (ext || g).beff;
+    const FA = window.SBDFatigue, FX = window.SBDFlexure, Q = P.studs, g = P.girders[gi], m = P.materials, d = P.deck, ext = P.girders.find(q => q.position === 'exterior'), beffB = (window.SBDModel && window.SBDModel.beffBridge ? window.SBDModel.beffBridge(P, g) : (ext || g).beff);
     const R = { sup, spans, cont };
-    const dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => g.segments.find(s => x >= s.x0 - 1e-9 && x < s.x1) || g.segments[g.segments.length - 1];
-    const n = window.SBDSections.modularRatio(m.concrete.fc, m.concrete.wc, m.concrete.K1, m.concrete.nRule).n, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2);
+    const GS = window.SBDModel.wsSegments(P, g.segments), dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => GS.find(s => x >= s.x0 - 1e-9 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates
+    const n = window.SBDSections.modularRatio(m.concrete.fc, wcE(m), m.concrete.K1, m.concrete.nRule).n, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2);
     const vRng = (a, b) => Math.max(0, ...stations.filter(s => s.x >= a - 1e-9 && s.x <= b + 1e-9).map(s => s.V_FATpos - s.V_FATneg));
     const zs = [], qz = [];
     R.spans.forEach((L, k) => { const x0 = R.sup[k]; for (let z = 0; z < 10; z++) { const a = x0 + z * L / 10, b = a + L / 10, s = segAt((a + b) / 2), S = FA.secSet(s.D, s, { ts: d.ts, hh: h0 ? 0 : d.haunch, beff: beffB, n, Ar: 0, dr: 0 }), c = S.cn, Qs = beffB * d.ts / n * (S.ySlab - c.yb);
@@ -157,15 +164,15 @@
   function build(ctx) {
     const P = ensure(ctx.P), M = window.SBDModel, OW = window.SBDOwners, FA = window.SBDFatigue, SC = window.SBDStuds, FX = window.SBDFlexure, SB = window.SBDStiffeners, g = ctx.g || 0;
     const src = ctx.src || srcOf(ctx);   // ctx.src: the demand source chosen by the caller (the Report tab), else the tab's own choice
-    let pl = ctx.pl !== undefined ? ctx.pl : src === 'file' ? S.pl : null;
+    let pl = ctx.pl !== undefined ? ctx.pl : src === 'file' ? S.pl : null, skV = null;   // skV (N3, 2026-11-23): the analysis' tapered shear skew correction, for the note on the studs card (display only)
     if (ctx.pl === undefined && src === 'file' && !pl) return { err: 'Choose a hand-off file (GirderDetail → ST-Girder demands, .json).' };
-    if (ctx.pl === undefined && src === 'analysis') { const A = fromAnalysis(P, g); if (A.err) return A; pl = A.pl; }
+    if (ctx.pl === undefined && src === 'analysis') { const A = fromAnalysis(P, g); if (A.err) return A; pl = A.pl; skV = (A.R && A.R.skV) || null; }
     // custom (custom demands PR, 2026-11-01): the rows entered on this tab (ui/demands.js payload), the analysis path; the stud zones and regions
     // made from them (studsOf; enter the pitch zones on the input tab to check a given stud layout); the details between the first and last row, GS17 at the rows (below)
     let CU = null; if (ctx.pl === undefined && src === 'custom') { const CD = window.SBDCustomDemands; if (!CD) return { err: 'ui/demands.js is not loaded.' }; CU = CD.payload(P, g, 'fat'); if (CU.err) return { err: CU.err }; pl = CU.pl;
       const s0 = pl.member.supports; pl.girderDetail.details = studsOf(P, g, pl.stations, s0, pl.member.spans, pl.ownerRules.haunchInProperties === false, P.spans.continuity !== 'simple' && s0.length > 2, pl.pedestrianInLL === true); }
     const F = P.fatigue, Q = P.studs, own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OW.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0);
-    const set = FA.settings(F), m = P.materials, G = P.girders[g] || P.girders[0];
+    const set = FA.settings(F), m = P.materials, G = P.girders[g] || P.girders[0], bG = q => (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, q) : q.beff);   // BEFF (2026-11-25)
     let sup = [0]; P.spans.lengths.forEach(L => sup.push(+(sup[sup.length - 1] + +L).toFixed(6)));
     if (pl) sup = (pl.member || {}).supports || sup;
     const spans = sup.slice(1).map((x, k) => x - sup[k]), cont = pl ? sup.length > 2 : P.spans.continuity === 'continuous' && sup.length > 2, B = FA.supports({ ok: true, spans, cont });
@@ -179,22 +186,24 @@
     const rows = pl ? FA.detailsFromPayload(pl, { frames, stiffened: !P.stiffeners || P.stiffeners.layout.web !== 'unstiffened', splices: splX.length ? splX : plSpl.map(q => q.x) }) : JSON.parse(JSON.stringify(FA.DEFAULT.rows));
     if (CU && Array.isArray(rows)) { const x0 = Math.min(...CU.xs), x1 = Math.max(...CU.xs); rows.splice(0, rows.length, ...rows.filter(r => +r.x >= x0 - 1e-6 && +r.x <= x1 + 1e-6)); }
     const faIn = { limit: F.limit, gam: { ...F.gam }, ADTT: F.ADTT, p: F.p, life: F.life, gW: m.steel.web, negSec: F.negSec, dist: { ...F.dist }, ev: F.ev && F.ev.on === 'yes' ? { ...F.ev, spans } : { on: 'no' },   // MBE 4th Ed. evaluation (2026-11-10): P.fatigue.ev, optional; spans for R_p's L
-      ts: pl ? dk.ts : P.deck.ts, hh: pl ? dk.haunch : P.deck.haunch, beff: pl ? dk.beff : G.beff, fc: pl ? +pm.fc : m.concrete.fc, wc: pl ? +pm.wc || 0.15 : m.concrete.wc, K1: pl ? 1 : m.concrete.K1, nRule: pl ? 'exact' : m.concrete.nRule,
-      Ar: pl ? +dk.Ar || 0 : (P.deck.rebar.top.A || 0) + (P.deck.rebar.bot.A || 0), dr: pl ? dk.ts / 2 : P.deck.ts / 2, rows };
+      ts: pl ? dk.ts : P.deck.ts, hh: pl ? dk.haunch : P.deck.haunch, beff: pl ? dk.beff : (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff), ...(prjN(pl) ? nPrj(m) : { fc: +pm.fc, wc: +pm.wc || 0.15, K1: 1, nRule: 'exact' }),   // F1: the project's n (w_c for E_c, K_1, rounding); a hand-off file's own
+      Ar: pl ? +dk.Ar || 0 : window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff), dr: pl ? dk.ts / 2 : P.deck.ts / 2, rows };
     const FR = FA.compute(faIn, { owner: own.owner, lf, dia: !!(window.SBDCrossframes && P.crossframes && window.SBDCrossframes.cfDiaOn(P.crossframes)) }), FC = FR.errors.length ? null : FA.checks(FR);
     // ---- GS17 (file only): every station GirderDetail checks
     let gs17 = null;
-    if (pl) { const d = FX.fromPayload(pl, { owner: own.owner, ...(frB ? { braces: frB.braces, lenOf: frB.lenOf } : {}) }), Gr = FX.girder(CU ? window.SBDCustomDemands.keepAt(d.locs, CU.xs) : d.locs, d.prj, { supports: d.supports });
+    if (pl) { const d = FX.fromPayload(pl, { owner: own.owner, ...(frB ? { braces: frB.braces, lenOf: frB.lenOf } : {}) });
+      if (prjN(pl)) { const q = nPrj(m); d.prj.n = window.SBDSections.modularRatio(q.fc, q.wc, q.K1, q.nRule).n; }   // F1: as the Flexure tab (ui/flexure.js F.prj.n)
+      const Gr = FX.girder(CU ? window.SBDCustomDemands.keepAt(d.locs, CU.xs) : d.locs, d.prj, { supports: d.supports });
       gs17 = Gr.rows.map(r => ({ r, o: FA.flange(r, { set, B, catT: F.catT, catB: F.catB }) })); }
     // ---- studs (SC1–SC7)
     let scIn, scEnv = env;
-    if (pl) { const d0 = SC.fromPayload(pl, { beffMode: Q.beffMode, fI: fatI(P) }); if (!d0) return { err: 'The hand-off file has no stud results (GirderDetail Shear connectors, S2-6): re-export it from GirderDetail.' }; scIn = d0.p; }
-    else { scIn = JSON.parse(JSON.stringify(SC.DEFAULT)); Object.assign(scIn, { ts: P.deck.ts, hh: P.deck.haunch, tdeck: P.deck.tdeck, fc: m.concrete.fc, wc: m.concrete.wc, K1: m.concrete.K1, nRule: m.concrete.nRule, gF: m.steel.top, gW: m.steel.web,
-      beff: Math.max(...P.girders.map(q => +q.beff || 0)) || G.beff, ...(Q.beffMode === 'girder' ? { beffMode: 'girder', beffG: G.beff } : {}) }); }
+    if (pl) { const d0 = SC.fromPayload(pl, { beffMode: Q.beffMode, fI: fatI(P) }); if (!d0) return { err: 'The hand-off file has no stud results (GirderDetail Shear connectors, S2-6): re-export it from GirderDetail.' }; scIn = d0.p; if (prjN(pl)) Object.assign(scIn, nPrj(m)); }
+    else { scIn = JSON.parse(JSON.stringify(SC.DEFAULT)); Object.assign(scIn, { ts: P.deck.ts, hh: P.deck.haunch, tdeck: P.deck.tdeck, ...nPrj(m), gF: m.steel.top, gW: m.steel.web,
+      beff: Math.max(...P.girders.map(q => +bG(q) || 0)) || bG(G), ...(Q.beffMode === 'girder' ? { beffMode: 'girder', beffG: bG(G) } : {}) }); }   // BEFF (2026-11-25): each type's b_eff on its line
     Object.assign(scIn, { d: String(Q.d), h: Q.h, st: Q.st, Fu: Q.Fu, Qn10: Q.Qn10, gam: { fat: fatI(P) }, Frc: Q.Frc, wv: Q.wv });   // SCGAM (2026-11-01): was gam: { fat: Q.gamFat }; every path (analysis, file, Custom, example)
     if (Q.skew !== 'auto') scIn.skew = Q.skew; else if (!pl) scIn.skew = (P.xs && (P.xs.skews || []).some(s => Math.abs(s) > 20)) ? 'yes' : 'no';
     if (splX.length) Object.assign(scIn, { splX: splX.join(', '), splL: Q.splL, splC: Q.splC });
-    if ((Q.zones || []).length) { const zAt = pl ? window.SBDShear.demands(pl).zAt : (x => { const s = G.segments.find(q => x >= q.x0 - 1e-9 && x < q.x1) || G.segments[G.segments.length - 1]; return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }; });
+    if ((Q.zones || []).length) { const zAt = pl ? window.SBDShear.demands(pl).zAt : (x => { const GS = window.SBDModel.wsSegments(P, G.segments), s = GS.find(q => x >= q.x0 - 1e-9 && x < q.x1) || GS[GS.length - 1]; return { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }; });
       const St = pl ? pl.stations || [] : [], vf = (a, b) => Math.max(0, ...St.filter(s => +s.x >= a - 1e-9 && +s.x <= b + 1e-9).map(s => (+s.V_FATpos || 0) - (+s.V_FATneg || 0)));
       const ex = JSON.parse(JSON.stringify(SC.DEFAULT.zones)), vEx = (a, b) => Math.max(0, ...ex.filter(z => Math.min(z.x2, b) > Math.max(z.x1, a)).map(z => z.Vfr));
       scIn.zones = Q.zones.map((z, i) => ({ name: `Zone ${i + 1}, ${fmt(z.x1, 2)} to ${fmt(z.x2, 2)} ft`, x1: z.x1, x2: z.x2, nr: z.nr, p: z.p, Vfr: pl ? vf(z.x1, z.x2) : vEx(z.x1, z.x2), ...zAt((z.x1 + z.x2) / 2) })); }
@@ -213,12 +222,12 @@
         if (!ch) break; SR = SC.compute(scIn, scEnv); } }
     const SCC = SR.errors.length ? null : SC.checks(SR);
     // the other b_eff mode, for the comparison line (GirderDetail open question)
-    let alt = null; if (!SR.errors.length) { const q = JSON.parse(JSON.stringify(scIn)); if (SR.beffMode === 'girder') { delete q.beffMode; delete q.beffG; } else { q.beffMode = 'girder'; q.beffG = pl ? dk.beff : G.beff; }
+    let alt = null; if (!SR.errors.length) { const q = JSON.parse(JSON.stringify(scIn)); if (SR.beffMode === 'girder') { delete q.beffMode; delete q.beffG; } else { q.beffMode = 'girder'; q.beffG = pl ? dk.beff : bG(G); }
       const A = SC.compute(q, scEnv); if (!A.errors.length) { const C = SC.checks(A), mx = (CK, id) => Math.max(0, ...CK.find(c => c.id === id).items.map(i => i.r).filter(isFinite)); alt = { beff: A.dk.beff, sc1: mx(C, 'SC1'), sc2: mx(C, 'SC2'), sc1o: mx(SCC, 'SC1'), sc2o: mx(SCC, 'SC2') }; } }
     // governing of each list
     const gov = (C, skip) => { let b = null; (C || []).forEach(c => c.items.forEach((it, i) => { if (skip && skip(c, it)) return; if ((isFinite(it.r) || (typeof it.r === 'number' && it.st === 'fail')) && it.r != null && (it.st === 'pass' || it.st === 'fail') && (!b || (x => isFinite(x) ? x : Infinity)(it.r) > (x => isFinite(x) ? x : Infinity)(b.it.r))) b = { c, it, i }; })); return b; };
     const g17 = gs17 ? gs17.reduce((b, q, i) => { q.o.items.forEach(it => { if (!b || (x => isFinite(x) ? x : Infinity)(it.r) > (x => isFinite(x) ? x : Infinity)(b.it.r)) b = { it, i }; }); return b; }, null) : null;
-    return { pl: !!pl, set, B, cats: { T: F.catT, B: F.catB }, oldFat: oldGamFat(P), FR, FC, faGov: gov(FC, c => c.id === 'FA4'), gs17, g17, SR, SCC, scGov: gov(SCC, c => c.id === 'SC6' && false), alt, env,
+    return { skV, pl: !!pl, set, B, cats: { T: F.catT, B: F.catB }, oldFat: oldGamFat(P), FR, FC, faGov: gov(FC, c => c.id === 'FA4'), gs17, g17, SR, SCC, scGov: gov(SCC, c => c.id === 'SC6' && false), alt, env,
       custom: CU ? { rows: CU.rows, mode: 'unf' } : null,
       what: CU ? `Demands: entered (Custom), unfactored, on ${esc((pg || {}).label || '')}: ${CU.rows.length} row(s); GS17 at each entered station (${gs17 ? gs17.length : 0} location(s)); the fatigue details of the layout between the first and last row (${(FR.rows || []).length}; moments linear between the rows); ${(Q.zones || []).length ? 'the pitch zones of this project' : 'pitch zones (span tenths) and strength regions made from the rows as Preliminary sizing makes them (a zone with no row has V<sub>f</sub> = 0: enter the pitch zones on the Fatigue &amp; studs input tab to check a given stud layout)'}; the project's plates, deck and materials; b<sub>eff</sub> for the studs ${Q.beffMode === 'girder' ? 'this girder\'s' : 'the exterior girder\'s (bridge-wide)'}.`
         : pl && pl._schema === 'sbd2-analysis' ? `This project's analysis of ${esc((pg || {}).label || '')} (engine/analysis.js): ${(pl.stations || []).length} stations, ${sup.length - 1} span(s); fatigue moments and shears per girder (fatigue truck, IM, single-lane factors); ${(Q.zones || []).length ? 'the pitch zones of this project' : 'pitch zones and strength regions made as Preliminary sizing makes them for GirderDetail (span tenths)'}; b<sub>eff</sub> for the studs ${Q.beffMode === 'girder' ? 'this girder\'s' : 'the exterior girder\'s (bridge-wide)'}.`
@@ -247,7 +256,7 @@
     if (src === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(ctx.P, 'fat', ctx.g);   // the entered rows (ui/demands.js)
     h += `<div class="alert stale"${stale ? '' : ' hidden'}><span>Fatigue results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="fa_calc">Calculate</button></div>`;
     if (S.err && !stale) h += `<div class="alert err">${esc(S.err)}</div>`;
-    else if (S.R && !stale) h += results(S.R);
+    else if (S.R && !stale) h += results(S.R, ctx);
     host.innerHTML = h;
     window.SharedSteps.wire(host, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });
     const on = (id, ev, f) => { const el = host.querySelector('#' + id); if (el) el.addEventListener(ev, f); }, redraw = () => render(host, ctx);
@@ -270,7 +279,7 @@
     if (R.SCC) c.push({ k: 'sc', i: 0, r: R.scGov ? R.scGov.it.r : 0 });
     return c.reduce((a, b) => (!a || b.r > a.r ? b : a), null) || { k: 'sc', i: 0 };
   }
-  const stepLi = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`;
+  const stepLi = (s, ST) => { const k = window.SBDSub.mark(s, ST); return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>` };
   const A = '10th Ed. Art. ', OPEN = new Set(), TPX = (...ks) => ks.map(k => window.SBDFlexureUI.TP[k]).filter(Boolean);
 
   /* ---------- topics of the worked steps (presentation spec A, 2026-10-31; as ui/shear.js): fatigue details, GS17 flanges, shear connectors; the flexure work they quote uses the topics of the Flexure tab ---------- */
@@ -282,23 +291,24 @@
     { key: 'fres', title: 'Nominal fatigue resistance', ref: A + '6.6.1.2.5', ids: /^fa\d+\.res$/ },
     { key: 'fnet', title: 'Net-tension rule', ref: A + '6.6.1.2.1', ids: /^fa\d+\.net$/ },
     { key: 'fok', title: 'Check, load-induced fatigue', ref: A + '6.6.1.2.2', ids: /^fa\d+\.ok/ },
+    { key: 'fd4', title: 'FA4: distortion-induced fatigue detailing', ref: A + '6.6.1.3', ids: /^faD\./ },   // SBLK (2026-11-24)
     { key: 'fev', title: 'Remaining fatigue life (MBE 4th Ed. Section 7)', ref: 'AASHTO MBE 4th Ed. (2026) Arts. 7.2.2 to 7.2.5', ids: /^fa\d+\.(Rp|dfII|dfe|prone|dfmax|inf|RR|Nav|T0|N1|Nck|Yrem0|fut|Ylim|life)$/, res: /\.life$/ },
     { key: 'gT', title: 'GS17: top flange stress range', ref: A + '6.10.5.1, 6.6.1.2', ids: /^gs\d+\.(n|T\.)/ },
     { key: 'gB', title: 'GS17: bottom flange stress range', ref: A + '6.10.5.1, 6.6.1.2', ids: /^gs\d+\.B\./ },
     { key: 'sgeo', title: 'Stud dimensions, cover and penetration', ref: A + '6.10.10.1.4', ids: /^sc\.(Asc|hd|cov|pen)$/ },
     { key: 'sn', title: 'Modular ratio and effective flange width', ref: A + '4.6.2.6.1, 6.10.1.1.1b', ids: /^sc\.(n|beff)$/ },
     { key: 'sZ', title: 'Fatigue resistance of one stud', ref: A + '6.10.10.2', ids: /^sc\.(ZrI|Ffat)$|^scz\d+\.Zr$/ },
-    { key: 'sz', title: 'Fatigue pitch by zone', ref: A + '6.10.10.1.2, 6.10.10.2', ids: /^scz\d+\.(I|Q|Vfat|Vsr|lim|preq|ok)$/ },
+    { key: 'sz', title: 'Fatigue pitch by zone', ref: A + '6.10.10.1.2, 6.10.10.2', ids: /^scz\d+\.(I|Q|Vfat|Ffat|Vsr|lim|preq|ok)$/ },
     { key: 'sp', title: 'Pitch limits and transverse spacing', ref: A + '6.10.10.1.2, 6.10.10.1.3', ids: /^scz\d+\.(pl|st|edge)$/ },
     { key: 'sQ', title: 'Strength resistance of one stud', ref: A + '6.10.10.4.1, 6.10.10.4.3', ids: /^sc\.(QnE|Qr)$/ },
     { key: 'sP', title: 'Longitudinal force in each region', ref: A + '6.10.10.4.2', ids: /^scr\d+\.(P|Pc|Pp|Ps|Pn|Pnc|Pns)$/ },
     { key: 'sN', title: 'Number of connectors required and provided', ref: A + '6.10.10.4.1', ids: /^scr\d+\.(nreq|nprov|ok|net)/ },
     { key: 'sg', title: 'Studs over splices', ref: A + '6.10.10.4.1', ids: /^scg\d+/ }] };
   const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
-  const stepsHtml = (list, kind) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: stepLi });
+  const stepsHtml = (list, kind, ST) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: q => stepLi(q, ST) });   // SBNG: ST, ui/sub.js stepSt
   const go = (k, i, id, txt) => `<a class="wk" href="#st-${esc(id)}" data-go="${k}:${i}:${esc(id)}">${txt || '§'}</a>`;
   const stCell = st => `<td class="${st === 'fail' ? 'fx-ng' : st === 'warn' ? 'fx-hi' : st === 'na' ? 'fx-na' : 'fx-ok'}">${{ pass: 'OK', fail: 'Fail', warn: 'Warning', adv: 'Advisory', na: 'n/a' }[st] || esc(st)}</td>`;
-  function results(R) {
+  function results(R, ctx) {   // ctx: the tab's (BEFF, 2026-11-25: the b_eff link)
     const FA = window.SBDFatigue, SC = window.SBDStuds;
     let h = '';
     const gl = [];
@@ -306,7 +316,7 @@
     if (R.g17) gl.push([R.g17.it.r, `${window.SBDSub.html(R.g17.it.loc)}: GS17 flange stress range (Category ${ct(R.g17.it.cat)}, Fatigue ${R.g17.it.lim})`, go('gs', R.g17.i, R.g17.it.step), 'Flanges, every station']);
     if (R.scGov) gl.push([R.scGov.it.r, `${window.SBDSub.html(R.scGov.it.loc)}: ${esc(R.scGov.c.id)} ${window.SBDSub.html(R.scGov.c.title)}`, go('sc', 0, R.scGov.it.step), 'Studs']);
     const top = gl.reduce((a, b) => (!a || b[0] > a[0] ? b : a), null);
-    h += `<section class="sec"><div class="secHead">Fatigue &amp; studs: governing</div><div class="secBody"><p class="note">${R.what}</p>
+    h += `<section class="sec"><div class="secHead">Fatigue &amp; studs: governing</div><div class="secBody"><p class="note">${R.what}</p>${ctx && window.SBDSub && window.SBDSub.beffNote ? window.SBDSub.beffNote(ctx.P, ctx.g || 0) : ''}
       <p class="note">${window.SBDSub.html(FA.setText(R.set))}.</p>
       ${top ? `<p>Governing ratio <b class="${cls(top[0])}">${fmt(top[0], 3)}</b>: ${top[1]} ${top[2]}</p>` : ''}
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Group</th><th class="lft">Governing item</th><th>Ratio</th><th></th></tr></thead><tbody>
@@ -318,7 +328,7 @@
       h += `<section class="sec"><div class="secHead">Fatigue details (FA1, FA2, FA3; 6.6.1.2, 6.10.5.3)</div><div class="secBody"><p class="note">ADTT<sub>SL</sub> = ${fmt(R.FR.ADTTSL, 0)} trucks/day. Each detail: Fatigue I where ADTT<sub>SL</sub> is at least its infinite-life equivalent, else Fatigue II. Exempt: net compression under the permanent loads (FA2).</p>
         <div class="tscroll fx-list"><table class="tbl"><thead><tr><th class="lft">Detail</th><th>Cat.</th><th>n</th><th>Limit state</th><th>γ(Δf) (ksi)</th><th>(ΔF)<sub>n</sub> (ksi)</th><th>FA1</th><th>FA3</th></tr></thead><tbody>
         ${R.FR.rows.map((r, i) => { const a = ck('FA1').items[i], v = ck('FA3').items.find(it => it.step === `fa${r.i}.okV`); return `<tr data-fa="fa:${i}" class="${S.sel && S.sel.k === 'fa' && S.sel.i === i ? 'sel' : ''}"><td class="lft">${esc(r.name)}${r.exempt ? ' (exempt)' : ''}</td><td>${ct(r.cat)}</td><td>${r.nn}</td><td>Fatigue ${r.lim}</td><td>${fmt(r.dem, 2)}</td><td>${fmt(r.res, 2)}</td><td class="${r.exempt ? 'fx-ok' : cls(a.r)}">${r.exempt ? 'exempt' : fmt(a.r, 3)}</td>${v ? `<td class="${cls(v.r)}">${fmt(v.r, 3)}</td>` : '<td class="fx-na">n/a</td>'}</tr>`; }).join('')}
-        </tbody></table></div><p class="note">${C.filter(c => !['FA1', 'FA2', 'FA3'].includes(c.id)).map(c => `${esc(c.id)} ${window.SBDSub.html(c.title)}: ${c.items.length ? c.items.map(it => `${window.SBDSub.html(it.loc)} — ${{ pass: 'OK', fail: 'fails', warn: 'warning', na: 'n/a' }[it.st]}`).join('; ') : esc(c.naWhy)}`).join('. ')}.</p></div></section>`; }
+        </tbody></table></div><p class="note">${C.filter(c => !['FA1', 'FA2', 'FA3'].includes(c.id)).map(c => `${esc(c.id)} ${window.SBDSub.html(c.title)}: ${c.items.length ? c.items.map(it => `${window.SBDSub.html(it.loc)} — ${{ pass: 'OK', fail: 'fails', warn: 'warning', na: 'n/a' }[it.st]}${/^faD\./.test(it.step || '') ? ` ${go('fd', 0, it.step)}` : ''}`).join('; ') : esc(c.naWhy)}`).join('. ')}.</p></div></section>`; }
     // remaining fatigue life (MBE 4th Ed. Section 7; 2026-11-10)
     if (!R.FR.errors.length && R.FR.ev.on) { const V = R.FR.ev, C = R.FC, ck = id => C.find(c => c.id === id) || { items: [] }, LN = { min: 'minimum', E1: 'Evaluation 1', E2: 'Evaluation 2', mean: 'mean' }[V.level];
       h += `<section class="sec" id="fa-ev"><div class="secHead">Remaining fatigue life (FA5, FA6; MBE 4th Ed. Section 7)</div><div class="secBody"><p class="note">${esc(window.SBDFatigue.EV_BASIS)}</p>
@@ -334,8 +344,11 @@
       </tbody></table></div></div></section>`;
     // studs
     if (!R.SR.errors.length) { const Sr = R.SR, C = R.SCC, ck = id => C.find(c => c.id === id) || { items: [] };
+      const BB = Sr.beffMode !== 'girder' && ctx && ctx.P && window.SBDModel && window.SBDModel.beffBridgeOf ? window.SBDModel.beffBridgeOf(ctx.P, ctx.P.girders[ctx.g || 0]) : null;   // BEFF-1 (2026-11-26): the governing line
       h += `<section class="sec"><div class="secHead">Shear connectors (6.10.10): ${Sr.zones.length} pitch zones, ${Sr.regions.length} strength regions</div><div class="secBody">
-        <p class="note">Studs ${fmt(Sr.d, 3)} × ${fmt(Sr.h, 2)} in: Q<sub>r</sub> = ${fmt(Sr.Qr, 2)} kip ${go('sc', 0, 'sc.Qr')}, Z<sub>r</sub> (Fatigue I) = ${fmt(Sr.Zr, 3)} kip ${go('sc', 0, 'sc.ZrI')}; b<sub>eff</sub> = ${fmt(Sr.dk.beff, 2)} in (${Sr.beffMode === 'girder' ? 'this girder\'s own, 6.10.10 (default)' : 'bridge-wide, as GirderDetail (option)'}) ${go('sc', 0, 'sc.beff')}; F<sub>fat</sub> = ${fmt(Sr.Ffat, 4)} kip/in; γ Fatigue I = ${fmt(Sr.gf, 2)} (the Fatigue &amp; studs input, one source).</p>
+        <p class="note" id="sc-edition">${SC_ED}</p>
+        ${R.skV && R.skV.on && R.skV.spans.some(q => q.rVf > 1) ? `<p class="note" id="sc-skewvx">The fatigue shear range V<sub>f</sub> of each zone uses the shear skew correction tapered to 1.0 at mid-span (4.6.2.2.3c; Loads input tab, Distribution): g<sub>fat,V</sub>(x) at each station, worked on the <a href="#" data-gotab="an">Analysis tab</a> (steps an.gVx.fat).</p>` : ''}
+        <p class="note">Studs ${fmt(Sr.d, 3)} × ${fmt(Sr.h, 2)} in: Q<sub>r</sub> = ${fmt(Sr.Qr, 2)} kip ${go('sc', 0, 'sc.Qr')}, Z<sub>r</sub> (Fatigue I) = ${fmt(Sr.Zr, 3)} kip ${go('sc', 0, 'sc.ZrI')}; b<sub>eff</sub> = ${fmt(Sr.dk.beff, 2)} in (${Sr.beffMode === 'girder' ? 'this girder\'s own, 6.10.10 (default)' : `bridge-wide, as GirderDetail (option): the smallest b<sub>eff</sub> of the girder lines${BB && BB.j != null ? `, min(${BB.list.map(q => `G${q.j + 1} ${fmt(q.v, 2)}`).join(', ')}) on G${BB.j + 1}` : ''}`}) ${go('sc', 0, 'sc.beff')}${ctx && window.SBDSub && window.SBDSub.beffLink && ctx.P.xs ? ' ' + window.SBDSub.beffLink(ctx.P, Sr.beffMode === 'girder' ? (ctx.g || 0) : BB && BB.j != null ? BB.gi : Math.max(0, ctx.P.girders.findIndex(q => q.position === 'exterior')), Sr.beffMode === 'girder' ? window.SBDAnalysis.lineOf(ctx.P, ctx.P.girders[ctx.g || 0]) : BB && BB.j != null ? BB.j : 0, 'worked') : ''}; F<sub>fat</sub> = ${fmt(Sr.Ffat, 4)} kip/in; γ Fatigue I = ${fmt(Sr.gf, 2)} (the Fatigue &amp; studs input, one source).</p>
         ${R.oldFat ? `<div class="alert">The saved γ Fatigue I (studs) ${esc(R.oldFat.was)} is no longer used (now ${fmt(R.oldFat.now, 2)}, the Fatigue &amp; studs input γ Fatigue I).</div>` : ''}
         ${R.alt ? `<p class="note">For comparison: with ${Sr.beffMode === 'girder' ? 'the bridge-wide (GirderDetail)' : 'this girder\'s own'} b<sub>eff</sub> = ${fmt(R.alt.beff, 2)} in the largest SC1 ratio would be ${fmt(R.alt.sc1, 3)} (now ${fmt(R.alt.sc1o, 3)}) and the largest SC2 ratio ${fmt(R.alt.sc2, 3)} (now ${fmt(R.alt.sc2o, 3)}).</p>` : ''}
         <div class="tscroll fx-list"><table class="tbl"><thead><tr><th class="lft">Zone</th><th>Studs</th><th>V<sub>f</sub> (kip)</th><th>Limit state</th><th>Z<sub>r</sub> (kip)</th><th>V<sub>sr</sub> (kip/in)</th><th>p<sub>max</sub> (in)</th><th>SC1</th><th>SC3</th><th>SC4</th></tr></thead><tbody>
@@ -350,16 +363,26 @@
     const sel = S.sel || { k: 'sc', i: 0 }; let title = '', list = [];
     if (sel.k === 'fa' && R.FR.rows && R.FR.rows[sel.i]) { const r = R.FR.rows[sel.i]; title = r.name; list = stepsOf(R, 'fa', r); }
     else if (sel.k === 'gs' && R.gs17 && R.gs17[sel.i]) { const q = R.gs17[sel.i]; title = `${q.r.name} (GS17)`; list = stepsOf(R, 'gs', q); }
+    else if (sel.k === 'fd' && !R.FR.errors.length) { title = 'FA4 distortion-induced fatigue detailing'; list = stepsOf(R, 'fd'); }   // SBLK (2026-11-24): the § of FA4's items
     else if (!R.SR.errors.length) { title = 'shear connectors'; list = stepsOf(R, 'sc'); }
-    if (list.length) h += `<section class="sec"><div class="secHead">Worked steps, ${esc(title)}</div><div class="secBody"><p class="note">Click a row above to show its work. AASHTO LRFD 10th Ed. (2024).</p>${stepsHtml(list)}</div></section>`;
+    /* SBNG (2026-11-24): the steps that a failing / warning check item links to (it.step), red "NG" / amber "Warning" (ui/sub.js mark; display
+       only): fatigue details FA1–FA6 (FC), GS17 of the selected station (its own items: the GS17 step ids repeat from station to station),
+       shear connectors SC1–SC7 (SCC) */
+    const SB_ = window.SBDSub, ST = SB_.stepSt(sel.k === 'fa' || sel.k === 'fd' ? SB_.items(R.FC) : sel.k === 'gs' ? SB_.items(R.gs17 && R.gs17[sel.i] ? [R.gs17[sel.i].o] : []) : SB_.items(R.SCC));
+    if (list.length) h += `<section class="sec"><div class="secHead">Worked steps, ${esc(title)}</div><div class="secBody"><p class="note">Click a row above to show its work. AASHTO LRFD 10th Ed. (2024).</p>${title === 'shear connectors' ? `<p class="note" id="sc-edition-steps">${SC_ED}</p>` : ''}${stepsHtml(list, undefined, ST)}</div></section>`;
     return h;
   }
 
+  /* SC_ED (F5, engineer's decision 2026-11-23; text only): the edition note of the shear connector checks, on the studs card, above their worked
+     steps and (SC_ED_TXT, plain text) in the report's stud section */
+  const SC_ED = `<b>Edition.</b> The shear connector checks shown follow AASHTO LRFD 10th Ed. (2024) only: the fatigue resistance Z<sub>r</sub> (Art. 6.10.10.2), the pitch limits (Art. 6.10.10.1.2) and the strength Q<sub>n</sub> with φ<sub>sc</sub> (Art. 6.10.10.4, 6.5.4.2). A project designed to the 9th Ed. has different stud requirements; they are not shown here. The design specification is listed in the report's Basis of design (<a href="#" data-gotab="rpt">Report tab</a>).`;
+  const SC_ED_TXT = 'Edition: the shear connector checks shown follow AASHTO LRFD 10th Ed. (2024) only: the fatigue resistance $Z_{r}$ (Art. 6.10.10.2), the pitch limits (Art. 6.10.10.1.2) and the strength $Q_{n}$ with $\\phi_{sc}$ (Art. 6.10.10.4, 6.5.4.2). A project designed to the 9th Ed. has different stud requirements; they are not shown here. The design specification is listed in Basis of design, Specification and owner.';
   /* stepsOf(R, kind, o): the worked steps of a fatigue detail ('fa', o = its row), GS17 location ('gs', o = { r, o }) or the shear connectors
      ('sc'); with custom demands the step that names them first (custom demands PR) */
   function stepsOf(R, kind, o) {
+    if (kind === 'fd') return window.SBDFatigue.detSteps(R.FR);   // SBLK (2026-11-24): FA4 detailing (inputs, no demand)
     const list = kind === 'fa' ? window.SBDFatigue.steps(R.FR, o) : kind === 'gs' ? o.o.steps : window.SBDStuds.steps(R.SR);
     return R.custom ? [window.SBDCustomDemands.step('fat', R.custom, kind === 'sc' ? NaN : kind === 'gs' ? o.r.x : +o.x)].concat(list) : list;
   }
-  window.SBDFatigueUI = { fatI, oldGamFat, ensure, inputs, onClick, render, build, fromAnalysis, studsOf, stepsOf, TOPICS, groups };
+  window.SBDFatigueUI = { SC_ED, SC_ED_TXT, fatI, oldGamFat, ensure, inputs, onClick, render, build, fromAnalysis, studsOf, stepsOf, TOPICS, groups };
 })();

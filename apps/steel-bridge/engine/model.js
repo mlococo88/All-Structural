@@ -15,19 +15,43 @@
      project:   { name, number, owner, designer, checker, date, notes },      text
      spans:     { lengths: [ft, …], continuity: 'continuous' | 'simple' },
      materials: { steel: { top, bot, web } (grade keys of GRADES), Es (ksi),
+                  -- added 2026-12-02 (UWS, engineer request 2026-12-02; optional: absent = 'no', every project saved before: results unchanged) --
+                  wsUncoated: 'auto' | 'yes' | 'no' (uncoated weathering steel, owner rule ws.sac, RIDOT BDM 6.2.1 / 6.4.2: the sacrificial
+                  thickness taken off the plates in every check; wsOf below). 'auto' (new projects): on when the owner has the rule and any
+                  girder grade is a weathering grade (50W, HPS50W, HPS70W). Nothing is rewritten on load.
                   concrete: { fc (ksi), wc (kcf), K1, nRule: 'exact' | 'round' }, rebar: { Fyr (ksi) } },
      deck:      { composite: true | false, ts (structural slab), tdeck (total), haunch (top of steel to bottom of slab),
                   rebar: { top: { A (in^2 per girder, within b_eff), c (centroid below top of slab) },
                            bot: { A, c (centroid above bottom of slab) } },
                   rebarInPositiveMp: false (App. D6.1: count the deck rebar in the positive plastic moment) },
+     -- changed 2026-12-01 (SBLB, engineer decision: ONE input for the deck's longitudinal bars) --
+     The longitudinal deck bars are deckDesign.barLongTop / sLongTop / barLongBot / sLongBot (area of one bar in^2, spacing in; the pickers of
+     the Cross-section tab's Deck card) and nothing else: A_r = A_b b_eff / s on each girder line's own b_eff, the centroid from t_s, the clear
+     cover and the bar diameters (deckRebar / rebarAt below). deck.rebar is no longer an input; a new project keeps the former template's
+     areas there with deck.longBars = true (not used by this app; an older copy of the app reads them, so it still opens the file). A project saved
+     before keeps it: a layer whose bars are not entered uses its saved per-girder area and centroid exactly ('as saved (legacy)', flagged),
+     until bars are picked on the card (deck.longBars = true, written then: the saved areas are not used any more; never deleted).
      girders:   [ { id, label, position: 'interior' | 'exterior', beff (in),
                     segments: [ { x0, x1 (ft from the left end), D, tw, topB, topT, botB, botT (in) } ] } ],
+     -- added 2026-11-23 (ROLL, rolled-beam girders), optional: absent = a plate segment, exactly as before --
+     girders[i].segments[k].shape: the AISC W-shape designation of a rolled segment (e.g. 'W36X135', a name of shared/aisc-w.js). The
+                  plate fields of the segment then hold the shape's equivalent three plates (b_f × t_f flanges, web D = d − 2 t_f, t_w;
+                  since 2026-11-24 t_f reduced for 23 shapes so the plates are not stiffer than the table, ROLL-CAP), written when the
+                  shape is picked, and every check reads them as before (engine/rolled.js). A name that is not in the list, or plates
+                  that differ from the shape's: the stored plates are used as a plate girder, with a warning; nothing is rewritten on
+                  load, except the uncapped plates of the first release of one of those 23 shapes, which SBDRolled.migrate (importJSON
+                  notes) replaces with the capped plates (the shape name kept).
      -- added 2026-10-29 (loads PR), optional: a version 1 project without them reads as defaultXs() and owner AASHTO --
      materials.concrete.wcE: unit weight for E_c only (kcf; blank = w_c; CTDOT BRSDM V2 5.4.2.4),
      ownerRules: { owner: 'AASHTO' | 'RIDOT' | 'MassDOT' | 'CTDOT', eta: { D: 'yes'|'no', R: 'auto'|'yes'|'no', I: 'yes'|'no', eD, eR, eI } },
      xs:        { nb (girders in the cross-section), bays: [ft, nb − 1], ohL, ohR (overhang, girder ℄ to deck edge, ft),
                   skews: [deg, one per support line], edges: { L, R: { type: 'barrier' | 'curb', bw (ft), bwt (klf), cw, ch (in), rw (klf),
-                  rp, rf (ft; rf null = rp), face (ft; null = derived) } }, sidewalks: { L, R: { w (ft), t (in), fence (klf), fenceX (ft) }, ped (psf) },
+                  rp, rf (ft; rf null = rp), face (ft; null = derived);
+                  optional (BARG, 2026-11-24; absent = entered): bMode 'entered' | 'geom', bShape 'rect' | 'slope' | 'poly', bDims { b, h, bt } (in), bPts [[x, y]] (in), bGam (kcf; null = 0.150) } }, sidewalks: { L, R: { w (ft), t (in), fence (klf), fenceX (ft),
+                  mount (optional, RCURB 2026-11-25: 'auto' | 'yes' | 'no', mountable by vehicles; absent or 'auto' = thinner than 12 in, as before) }, ped (psf),
+                  curbW, curbH (optional, OGW 2026-11-30: the sidewalk curb width of the owner sidewalk width warnings and the approach curb
+                  height of the CTDOT curb advisory, in; absent or null = 6 in) },
+                  ctState (optional, OGW 2026-11-30: 'yes' | 'no', CTDOT State-maintained highway with 2 or more lanes; absent = yes),
                   median: { w (ft), t (in), joint }, wcA (appurtenance concrete, kcf; null = w_c), ws: { mode: 'psf' | 'thk', psf, thk (in), gam (kcf) },
                   overlays: [ { name, mode, psf, thk, gam } ], sip (psf), allow (steel detail allowance, %),
                   extra: [ { name, cat: 'DC1'|'DC2'|'DW'|'PL'|'UT'|'UF', x (ft), plf (klf), dist: 'auto'|'pilecap'|'equal'|'two' } ],
@@ -36,7 +60,9 @@
                   spMode: 'individual' | 'equal' (girder spacing input mode), Wcc (ft; 'equal' only: exterior girder spacing, ℄ to ℄ of the two
                   exterior girders). In 'equal' the page writes S = Wcc / (nb − 1) into every bays entry (equalSpacing below); everything
                   computed reads xs.bays as before, so Wcc and spMode change no result by themselves,
-                  lldf: { gap (ft), kg: 'max' | 'avg' | 'simple', skewV: 'all' | 'ext', extMin: true | false } },
+                  lldf: { gap (ft), kg: 'max' | 'avg' | 'simple', skewV: 'all' | 'ext', extMin: true | false,
+                          skewVx: 'whole' | 'taper' (added 2026-11-23, N3, optional: the extent of the shear skew correction along the girder,
+                          4.6.2.2.3c; 'whole' or absent: over the whole span, as before; 'taper': full at each support, linearly to 1.0 at mid-span) } },
      -- added 2026-10-29 (shear and stiffeners PR), optional: a version 1 project without it reads as defaultStiffeners() --
      stiffeners: { layout: { web: 'stiffened' | 'unstiffened', mode: 'uniform' | 'bays', doRatio (uniform d_o/D),
                              bays: [ { g (girder number, 1-based), a, b (ft, the bay between bearings / cross-frames), n (intermediate
@@ -77,6 +103,16 @@
                   crossframes.dia.clr: the clearance c (in, total) of the diaphragm fit check CFD (d ≤ D_0 − c, D_0 the web depth of the
                   shallower girder of the bay at the first support) and of CF10's per-group fit rule; absent, blank (null, NaN) or not a number
                   ≥ 0: 2 in (1 in top and bottom for clips / welds; engine/crossframes.js diaClr). Nothing is rewritten on load.
+                  -- added 2026-11-19 (SB2L, engineer request 2026-11-19; optional: absent = one bolt line, as before) --
+                  crossframes.dia.nl: vertical bolt lines per diaphragm end, 1 or 2 (string '1' / '2' from the input, or a number;
+                  absent or anything else: 1); crossframes.dia.g: the spacing between the two lines (in; absent, blank or not a number
+                  > 0: 3 in); crossframes.dia.eNl: the end (bearing-line) diaphragms' lines, 1 or 2 (absent or blank: dia.nl). dia.nb is
+                  the bolts in each line; dia.ecc is from the girder web centerline to the first line (engine/crossframes.js cfDiaNl,
+                  cfDiaG, cfDiaEnd). Nothing is rewritten on load.
+                  -- added 2026-11-19 (SBCOPE, engineer request 2026-11-19; optional: absent = no cope, as before) --
+                  crossframes.dia.cope: 'yes' | 'no' (coped diaphragm ends; absent: 'no'); crossframes.dia.eCope: the end diaphragms
+                  ('yes' | 'no'; absent or blank: dia.cope); crossframes.dia.cT, cB (top / bottom cope depth, in), cL (cope length from the
+                  diaphragm end, in), cR (corner radius, in): blank or absent = auto (engine/crossframes.js diaCope; cR 1/2 in).
      -- added 2026-10-29 (analysis PR), optional, read by engine/analysis.js (absent = its defaults) --
      analysis:  { im, imf (%), crack: 'none' | '15' | 'dl', deflLimit (L/…), seq: 'on' | 'off', seqMod: 'n' | '3n', seqCustom (text),
                   steelAllowPct (%; used when xs.allow is not available), haunchInStiffness (true | false; absent = the owner rule) }
@@ -105,6 +141,13 @@
      girders[i].dfPull (added 2026-11-01, B2 hand-offs; optional): { use, spans: [{ gM, gV, fatM, fatV }], piers: [{ gM }], source: { producer,
                   producerFile, producedAt, project, adoptedAt, line, girder, basis, basisLbl, fields } }: the factors pulled from LL & DL Distribution
                   (bridgeSuite.v1.lldf, ui/handoffs.js), laid over this girder's factors field by field (engine/analysis.js dfOf); absent: unchanged
+     girders[i].beffOv (added 2026-11-25, BEFF; engineer's choice "Calculated, optional override"; optional, true | false): false: the
+                  b_eff of the type on each of its lines is that line's tributary width, tribBeff(xs, j) (AASHTO LRFD 10th Ed. Art. 4.6.2.6.1),
+                  so each line has its own; girders[i].beff is kept in the file, not used. true ("Override b_eff" ticked): girders[i].beff on
+                  every line of the type (the rule of every project saved before). Absent (a project saved before this field): migrateBeff on
+                  load writes false when girders[i].beff is within 0.5 in of the tributary width of every line of the type, else true (with a
+                  one-time notice); an in-memory project without it reads the same rule (beffOvOf). girders[i].beff is never deleted or
+                  rewritten by it, so an older copy of the app still reads the file (it uses girders[i].beff on every line, as before).
      girders[i].lineOv (added 2026-11-13, SBLO; engineer decisions SB-7, SB-9, SB-10; optional): the values entered for one line of the type
                   only, { '<line j>': { loadsManual, dfManual, loadsOverride, dfOverride, clOverride, dfPull, custom: { <module>: { mode, rows, sup } } } },
                   each over the type's own (a blank / absent value: the type's); absent: the type's values on every line, as before. See lineOv below.
@@ -140,6 +183,11 @@
                   splRules: { shipLen (ft), shipWt (kip), minLen, minSup, minXf, minTr (ft) } ('' = the owner's rule or the stated default) }
      -- added 2026-10-29 (load rating PR), optional: a version 1 project without it reads as defaultRating() --
      rating:    { phiC (condition factor, MBE Table 6A.4.2.3-1), phiS (system factor, MBE Table 6A.4.2.4-1) }
+                  -- added 2026-11-23 (legal and permit rating), optional, written only when a vehicle input is changed on the Rating tab; absent = no
+                  vehicles, the HL-93 rating as before --
+                  veh: { on: [keys of shared/vehicles.js presets ticked], imL, imP (IM percent of legal / permit loads; '' = 33, or the preset's for the
+                         permit vehicle), evG ('legal' | 'fhwa': γ_LL of the emergency vehicles), permit: { key ('' none | preset key | 'custom'),
+                         type ('routine' | 'multi' | 'trip-mixed' | 'trip-escort'), gam ('' = MBE Table 6A.4.5.4.2a-1), axles (text "P@s, …", kip @ ft), name } }
      -- added 2026-10-30 (legacy import PR), optional, written only by an import of an old project (engine/legacy.js) --
      legacy:    { importedAt, source, parts: ['gd' | 'pl' | 'st'], unmapped: { gd, pl, st: every field of the old file not mapped, at its
                   own path }, summary: { source, parts, unmapped: [{ part, label, field, what }], notes } }
@@ -155,6 +203,17 @@
                   (the columns of ui/demands.js SPECS: hand-off station fields, e.g. M_DC1, M_LLpos (kip-ft), V_DC1 (kip); a blank cell is absent),
                   sup: [ { DC1, DC2, DW, LL, PL, UT, UF (kip) } ] (Shear: the support reactions, one per support) } } }: entered on the tab
      demandSrc: { <module>: 'analysis' | 'example' | 'project' | 'custom' }: the demand source chosen on the tab (a hand-off file is not saved)
+     -- added 2026-11-19 (LGA, MIDAS .lga import), optional, written only by an import of a MIDAS Line Girder Analysis file (engine/lga.js) --
+     midasLga:  { importedAt, fileName, appVersion, saved, keep: the file's project object without midas_url (the MIDAS inputs the app does
+                  not model, written back by the .lga export) }; not read by any calculation
+     -- added 2026-11-23 (SHO, hand-off stale banner), optional, written only by a Send / "Use shared project info" click (ui/handoffs.js) --
+     handoffs:  { sent: { superGeometry | superReactions | projectMeta: { sig, at } }, loaded: { projectMeta: { sig, at } } }: what this
+                  project last sent / loaded (engine/hostale.js); not read by any calculation. On the open project it is a hidden
+                  (non-enumerable) property: hideRec (importJSON) hides it, exportJSON writes it back as the last field of the file,
+                  carryRec copies it to another project object (Undo / Redo, the saved-state text). A project without it is unchanged.
+     -- added 2026-12-02 (SFIL, section fills), optional, drawing only (no result reads it); written only when not the default --
+     drawings: { fill: 'off' | 'color' | 'hatch' | 'both' }: the section fills of the drawings (engine/drawings.js fills; Settings › Detailing
+                  standards › Drawings); absent (or the object absent) = 'color', the engineer's default for new and existing projects
    } */
 (function () {
   'use strict';
@@ -164,9 +223,60 @@
   // steel grades: F_y, F_u (ksi), as GirderDetail's GD_GR (ASTM A709)
   const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 } };
 
+  /* ---------- uncoated weathering steel (UWS, 2026-12-02; engineer request 2026-12-02; owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2) ----------
+     WS_GRADES: the weathering grades of GRADES. wsMode(P): materials.wsUncoated, 'auto' | 'yes' | 'no' (absent or anything else: 'no', so a
+     project saved before is unchanged). wsOf(P): null when off, else { t, w, b, s (sacrificial thickness of the top flange, web, bottom
+     flange, stiffeners, in), mode, auto (true: on by 'auto'), weath (a weathering grade is used), rule (the owner row) }. On: the owner has
+     the ws.sac rule (RIDOT) and the mode is 'yes', or 'auto' with a weathering grade on any girder plate. The girder plates in the project
+     stay the plates as ordered: self-weight, analysis stiffness, drawings, quantities and exports use them; every strength, service,
+     fatigue and constructibility check uses netPlates (wsSegments). */
+  const WS_GRADES = ['50W', 'HPS50W', 'HPS70W'];
+  function wsMode(P) { const v = ((P && P.materials) || {}).wsUncoated; return v === 'yes' || v === 'auto' ? v : 'no'; }
+  function wsOf(P) {
+    const O = typeof window !== 'undefined' ? window.SBDOwners : null, own = ((P && P.ownerRules) || {}).owner || 'AASHTO', r = O && O.rule ? O.rule(own, 'ws.sac') : null;
+    if (!r) return null;
+    const m = wsMode(P), st = ((P && P.materials) || {}).steel || {}, weath = ['top', 'bot', 'web'].some(k => WS_GRADES.includes(st[k]));
+    if (!(m === 'yes' || (m === 'auto' && weath))) return null;
+    return { t: +r.value.top, w: +r.value.web, b: +r.value.bot, s: +r.value.st, mode: m, auto: m === 'auto', weath, rule: r };
+  }
+  /* netPlates(s, W): the design (net) plates of segment or plate set s: t_w − W.w, t_t − W.t, t_b − W.b (widths and D unchanged; the
+     other fields kept, with tF = the ordered thicknesses { tw, topT, botT }); W null: s itself. wsSegments(P, segs): every segment net
+     when wsOf(P), else segs itself (the same array: results bit-identical with the setting off). */
+  function netPlates(s, W) { if (!W || !s) return s; return { ...s, tw: s.tw - W.w, topT: s.topT - W.t, botT: s.botT - W.b, tF: { tw: s.tw, topT: s.topT, botT: s.botT } }; }
+  function wsSegments(P, segs) { const W = wsOf(P); return W && Array.isArray(segs) ? segs.map(s => netPlates(s, W)) : segs; }
+
   /* defaultProject(): a new project — 3-span continuous 110-140-110 ft, one interior girder with GirderDetail's built-in
      Girder section plates (positive region 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom; pier region 18 × 1 1/2,
      18 × 2) and its deck (8 in slab, 2 in haunch, b_eff 114 in, A_r 6.6 / 3.2 in^2). */
+  /* ---------- the deck's longitudinal bars (SBLB, 2026-12-01; engineer decision, one input) ----------
+     LB_DEF: the transverse bars and clear covers the depth is worked from when deckDesign does not hold them (= SBDDeck.DEF; tests check it).
+     LB_NEW: the bars of a new project: top #6 at 7.5 in (on the template's interior b_eff of 114 in 6.688 in^2, the former template 6.60),
+     bottom #5 at 8 in (4.42 in^2, former 3.20: #5 at 11 in, 3.213 in^2, is closer, but the deck design's distribution check DK4 of the
+     template's deck needs #5 at 8 in; ratio 0.893).
+     deckRebar(P) -> { top, bot (layers), cont, none (no layer has bars or a saved area), legacy (a layer uses its saved area), part ([top|bot]
+     with a bar or a spacing only) }; a layer is { src: 'bars', w = A_b / s (in^2 per in of b_eff), Ab, s, dbL, cov, dbT, c } |
+     { src: 'legacy', A, c (as saved) } | { src: 'none', A: 0, c }. A = w b_eff where the layer is used (SBDSections.rebarIn).
+     rebarAt(P, beff): the layers with A on that b_eff. */
+  const LB_DEF = { barTop: 0.31, coverT: 2.5, barBot: 0.31, coverB: 1.0 };
+  const LB_NEW = { barLongTop: 0.44, sLongTop: 7.5, barLongBot: 0.31, sLongBot: 8 };
+  const dbOf = A => Math.sqrt(4 * A / Math.PI);   // the equivalent bar diameter, as the Deck tab (shared/deck.js)
+  function deckRebar(P) {
+    const d = (P && P.deck) || {}, D = { ...LB_DEF, ...((P && P.deckDesign && typeof P.deckDesign === 'object') ? P.deckDesign : {}) }, rb = d.rebar && typeof d.rebar === 'object' ? d.rebar : {};
+    const o = { part: [] };
+    [['top', 'barLongTop', 'sLongTop', 'barTop', 'coverT'], ['bot', 'barLongBot', 'sLongBot', 'barBot', 'coverB']].forEach(([k, a, sp, tb, cv]) => {
+      const Ab = +D[a], s = +D[sp], okA = isNum(Ab) && Ab > 0, okS = isNum(s) && s > 0, cov = +D[cv], At = +D[tb], dbT = isNum(At) && At > 0 ? dbOf(At) : 0;
+      if (okA !== okS) o.part.push(k);
+      if (okA && okS) { const dbL = dbOf(Ab); o[k] = { src: 'bars', w: Ab / s, Ab, s, dbL, cov, dbT, c: cov + dbT + dbL / 2 }; return; }
+      const L = rb[k];
+      if (d.longBars !== true && L && typeof L === 'object' && L.A != null && L.A !== '') { o[k] = { src: 'legacy', A: L.A, c: L.c }; return; }
+      o[k] = { src: 'none', A: 0, c: (isNum(cov) ? cov : 0) + dbT };
+    });
+    o.none = o.top.src === 'none' && o.bot.src === 'none'; o.legacy = o.top.src === 'legacy' || o.bot.src === 'legacy';
+    o.cont = !!(P && P.spans && P.spans.continuity === 'continuous' && Array.isArray(P.spans.lengths) && P.spans.lengths.length > 1);
+    return o;
+  }
+  function rebarAt(P, beff) { const r = deckRebar(P), S = window.SBDSections; return S && S.rebarIn ? S.rebarIn(r, beff) : r; }
+  function arTotal(P, beff) { const r = rebarAt(P, beff); return (+r.top.A || 0) + (+r.bot.A || 0); }   // A_r top + bottom on that b_eff (the hand-off payloads' Ar)
   function defaultProject() {
     const pos = { D: 60, tw: 0.5625, topB: 16, topT: 0.75, botB: 16, botT: 1.125 }, neg = { D: 60, tw: 0.5625, topB: 18, topT: 1.5, botB: 18, botT: 2 };
     return {
@@ -174,7 +284,10 @@
       project: { name: 'New steel bridge', number: '', owner: '', designer: '', checker: '', date: '', notes: '' },
       spans: { lengths: [110, 140, 110], continuity: 'continuous' },
       materials: { steel: { top: '50W', bot: '50W', web: '50W' }, Es: 29000, concrete: { fc: 4, wc: 0.150, K1: 1.0, nRule: 'exact' }, rebar: { Fyr: 60 } },
-      deck: { composite: true, ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }, rebarInPositiveMp: false },
+      // SBLB (2026-12-01): the longitudinal deck bars of a new project are deckDesign's (LB_NEW); deck.longBars: the saved areas deck.rebar
+      // (the former template, 6.6 / 3.2 in^2) are not used by this app; they are kept so that an older copy of the app still opens the file
+      deck: { composite: true, ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } }, longBars: true, rebarInPositiveMp: false },
+      deckDesign: { on: false, ...LB_NEW },
       girders: [{ id: 'G1', label: 'G1', position: 'interior', beff: 114, segments: [
         { x0: 0, x1: 88, ...pos }, { x0: 88, x1: 128, ...neg }, { x0: 128, x1: 232, ...pos }, { x0: 232, x1: 272, ...neg }, { x0: 272, x1: 360, ...pos }] }],
       ownerRules: { owner: 'AASHTO', eta: { D: 'no', R: 'auto', I: 'no', eD: 1, eR: 1, eI: 1 } },
@@ -264,6 +377,70 @@
      half the adjacent spacing + the overhang; interior: half of each adjacent spacing), the rule engine/legacy.js uses for its girders */
   function tribBeff(xs, j) { const n = Math.round(+xs.nb), B = xs.bays || []; if (!(n >= 2) || B.length !== n - 1) return NaN;
     const ft = j === 0 ? B[0] / 2 + +xs.ohL : j === n - 1 ? B[n - 2] / 2 + +xs.ohR : (B[j - 1] + B[j]) / 2; return +(ft * 12).toFixed(6); }
+  /* ---------- BEFF (2026-11-25; engineer's choice "Calculated, optional override"; CLAUDE.md §4 change) ----------
+     The b_eff a check uses for girder type g on line j: beffOf(P, g, j) (j absent: the type's line, designLine; on an atLine view that is
+     the view's line). Override (beffOvOf true): the entered g.beff on every line, as before. Calculated: tribBeff(P.xs, j), the line's own
+     tributary width (exterior line: half the adjacent spacing + the overhang; interior: half of each adjacent spacing); a width that cannot
+     be calculated (no complete cross-section) falls back to g.beff (validate reports it). beffOvOf(P, g): g.beffOv when true / false, else
+     (absent: a project saved before 2026-11-25) BEFF_TOL's rule, beffAuto: calculated only when g.beff is within 0.5 in of the tributary
+     width of every line of the type (typeLines), else the entered value. beffStep(P, g, j): the worked step of line j (SharedSteps form,
+     id 'beff.G<j+1>'). migrateBeff(P): the load-time migration (§5), writes beffOv of every type without one by beffAuto; never
+     changes or deletes g.beff; returns a one-line notice listing the types that keep their entered b_eff as an override, else null; a
+     project whose cross-section is not valid (xsOk) is left as it is (nothing written, no notice) until a later load. */
+  const BEFF_TOL = 0.5;
+  const giOf = (P, g) => { const G = (P && P.girders) || []; for (let k = 0; k < G.length; k++) if (G[k] === g) return k; return g && g.id != null ? Array.from(G).findIndex(q => q && q.id === g.id) : -1; };
+  /* xsOk(xs): a cross-section the tributary widths can be judged on (N_b ≥ 2, N_b − 1 bays all > 0, overhangs ≥ 0); otherwise beffAuto
+     keeps the entered value and migrateBeff waits (writes nothing) until a load with a valid cross-section */
+  const xsOk = xs => { const n = Math.round(+((xs || {}).nb)), B = (xs || {}).bays; return n >= 2 && Array.isArray(B) && B.length === n - 1 && B.every(v => isNum(+v) && +v > 0) && isNum(+xs.ohL) && +xs.ohL >= 0 && isNum(+xs.ohR) && +xs.ohR >= 0; };
+  function beffAuto(P, gi) {
+    const g = P.girders[gi], b = +g.beff, L = typeLines(P, gi); if (!L.length || !isNum(b) || !xsOk(P.xs)) return true;
+    return !L.every(j => { const t = tribBeff(P.xs, j); return isNum(t) && Math.abs(t - b) <= BEFF_TOL + 1e-9; });
+  }
+  function beffOvOf(P, g) { if (!g) return true; if (typeof g.beffOv === 'boolean') return g.beffOv; const gi = giOf(P, g); return gi < 0 ? true : beffAuto(P, gi); }
+  function beffOf(P, g, j) {
+    if (!g) return NaN; if (beffOvOf(P, g)) return +g.beff;
+    const t = P && P.xs ? tribBeff(P.xs, Number.isInteger(j) ? j : designLine(P, g)) : NaN; return isNum(t) ? t : +g.beff;
+  }
+  /* beffBridge(P, g): the one bridge-wide b_eff of the studs' option "Bridge-wide, as GirderDetail" (studs.beffMode 'bridge').
+     BEFF-1, decided by the engineer 2026-11-26 (CLAUDE.md §4 change): the SMALLEST b_eff of the girder lines: min over every line j that has a
+     girder type of beffOf(P, type of j, j) (calculated: the line's tributary width; Override ticked: the type's entered value); a tie takes the
+     lower line. Before (2026-11-25): the first girder type of position 'exterior', on G1 when that type is on G1 (else its design line).
+     A project with no line assigned to a type (no cross-section): the rule before (the first exterior type, or g). beffBridgeOf(P, g):
+     { v, j (the governing line, 0-based; null for the fallback), gi (its type), list: [{ j, gi, v }] }; beffBridgeStep(P, g): its worked step
+     (id 'beff.bridge'). */
+  function beffBridgeOf(P, g) {
+    const LT = P && P.xs ? lineTypes(P) : [], list = LT.map((t, j) => (t.length ? { j, gi: t[0], v: beffOf(P, P.girders[t[0]], j) } : null)).filter(q => q && isNum(q.v));
+    if (list.length) { const m = list.reduce((a, q) => (q.v < a.v - 1e-9 ? q : a)); return { v: m.v, j: m.j, gi: m.gi, list }; }
+    const q = ((P && P.girders) || []).find(t => t && t.position === 'exterior') || g, k = giOf(P, q), L = k >= 0 ? typeLines(P, k) : [];
+    return { v: beffOf(P, q, L.includes(0) ? 0 : undefined), j: null, gi: k, list: [] };
+  }
+  function beffBridge(P, g) { return beffBridgeOf(P, g).v; }
+  function beffBridgeStep(P, g) {
+    const B = beffBridgeOf(P, g), ref = 'AASHTO LRFD 10th Ed. Art. 4.6.2.6.1', fm = v => (+v).toFixed(2);
+    if (B.j == null) return { id: 'beff.bridge', label: 'Studs, bridge-wide b_eff (no girder line has a type): the first exterior girder type\'s b_eff', sym: 'b_{eff}', eq: '', sub: '', value: B.v, unit: 'in', d: 2, ref };
+    return { id: 'beff.bridge', label: `Studs, bridge-wide b_eff ("Bridge-wide, as GirderDetail"): the smallest b_eff of the girder lines, on line G${B.j + 1}`, sym: 'b_{eff}', eq: '\\min_{j}\\,b_{eff,j}',
+      sub: `\\min(${B.list.map(q => fm(q.v)).join(',\\ ')})`, value: B.v, unit: 'in', d: 2, ref,
+      note: `${B.list.map(q => `G${q.j + 1} ${fm(q.v)} in`).join(', ')} (each line's b_eff, steps beff.G<j>). One width for every girder's studs (engineer's decision BEFF-1, 2026-11-26: the smallest line b_eff; before, the first exterior type's b_eff on G1).` };
+  }
+  function beffStep(P, g, j) {
+    const xs = (P && P.xs) || {}, n = Math.round(+xs.nb), B = xs.bays || [], ov = beffOvOf(P, g), jj = Number.isInteger(j) ? j : designLine(P, g), G = 'G' + (jj + 1);
+    const fm = v => (isNum(+v) ? (+v).toFixed(3) : '\\text{—}'), ref = 'AASHTO LRFD 10th Ed. Art. 4.6.2.6.1', id = 'beff.' + G, v = beffOf(P, g, jj);
+    if (ov) return { id, label: `Effective flange width b_eff, line ${G}: entered (Override b_eff ticked on the type)`, sym: 'b_{eff}', eq: '', sub: '', value: v, unit: 'in', d: 2, ref,
+      note: `The entered value of the girder type is used on every line of the type. The tributary width of ${G} would be ${isNum(tribBeff(xs, jj)) ? (+tribBeff(xs, jj)).toFixed(2) + ' in' : '— (no complete cross-section)'}.` };
+    const L = jj === 0, R = jj === n - 1;
+    const eq = L ? '12\\left(\\frac{S_{1}}{2} + w_{oh,L}\\right)' : R ? `12\\left(\\frac{S_{${n - 1}}}{2} + w_{oh,R}\\right)` : `12\\left(\\frac{S_{${jj}} + S_{${jj + 1}}}{2}\\right)`;
+    const sub = L ? `12\\left(\\frac{${fm(B[0])}}{2} + ${fm(xs.ohL)}\\right)` : R ? `12\\left(\\frac{${fm(B[n - 2])}}{2} + ${fm(xs.ohR)}\\right)` : `12\\left(\\frac{${fm(B[jj - 1])} + ${fm(B[jj])}}{2}\\right)`;
+    return { id, label: `Effective flange width b_eff, line ${G} (${L || R ? 'exterior' : 'interior'}): tributary width`, sym: 'b_{eff}', eq, sub, value: v, unit: 'in', d: 2, ref,
+      note: `${L || R ? `Exterior line: one-half the spacing to the adjacent girder plus the full overhang (girder centreline to deck edge, ${L ? 'left' : 'right'})` : 'Interior line: one-half the spacing to the adjacent girder on each side'}; spacings and overhang in ft, b_eff in in.` };
+  }
+  function migrateBeff(P) {
+    if (!P || !xsOk(P.xs)) return null;   // an invalid cross-section: decided on a later load (until then beffOvOf keeps the entered value)
+    const keep = []; ((P && P.girders) || []).forEach((g, gi) => { if (!g || typeof g !== 'object' || typeof g.beffOv === 'boolean') return;
+      g.beffOv = beffAuto(P, gi); if (!g.beffOv) return;
+      const L = typeLines(P, gi), w = L.map(j => `${'G' + (j + 1)} ${isNum(tribBeff(P.xs || {}, j)) ? (+tribBeff(P.xs, j)).toFixed(1) : '—'}`);
+      keep.push(`${g.label || g.id} ${isNum(+g.beff) ? (+g.beff).toFixed(1) : '—'} in (calculated: ${w.length ? w.join(', ') + ' in' : 'no line'})`); });
+    return keep.length ? `b_eff is now calculated on each girder line (AASHTO LRFD 10th Ed. Art. 4.6.2.6.1). Girder type${keep.length > 1 ? 's' : ''} that keep${keep.length > 1 ? '' : 's'} the entered b_eff ("Override b_eff" ticked, Girders & plates tab): ${keep.join('; ')}.` : null;
+  }
   /* setLines(P, gi, lines): type gi takes exactly these lines; each is removed from any other type (which then stores its own lines). The
      design line: kept when still one of the lines (written as a number), else the first of them. */
   function setLines(P, gi, lines) {
@@ -297,7 +474,7 @@
   function addType(P, src, o) {
     o = o || {}; const G = P.girders, s = G[src] || G[0], ids = new Set([...G.map(q => q.id), ...Object.values(P.custom || {}).flatMap(m => Object.keys(m || {}))]);
     let k = G.length + 1; while (ids.has('G' + k)) k++;
-    const g = { id: 'G' + k, label: o.label || `Type ${G.length + 1}`, position: s.position, beff: s.beff, segments: JSON.parse(JSON.stringify(s.segments)) };
+    const g = { id: 'G' + k, label: o.label || `Type ${G.length + 1}`, position: s.position, beff: s.beff, ...(typeof s.beffOv === 'boolean' ? { beffOv: s.beffOv } : {}), segments: JSON.parse(JSON.stringify(s.segments)) };
     const gi = G.push(g) - 1, sNo = G.indexOf(s) + 1;
     const ly = P.stiffeners && P.stiffeners.layout; if (ly && Array.isArray(ly.bays)) ly.bays.filter(q => +q.g === sNo).forEach(q => ly.bays.push({ ...q, g: gi + 1 }));
     const pl = P.splices && P.splices.plates; if (Array.isArray(pl)) pl.filter(q => q && q.g != null && +q.g === sNo - 1).forEach(q => pl.push({ ...JSON.parse(JSON.stringify(q)), g: gi }));
@@ -320,8 +497,9 @@
      the tributary width of G1) on the two exterior lines. defaultProject() itself is unchanged (the engines' tests and baselines use it). */
   function newProject() {
     const p = defaultProject(), nb = p.xs.nb, g = p.girders[0];
-    g.label = 'Interior'; g.line = 1; g.lines = Array.from({ length: nb - 2 }, (_, i) => i + 1);
-    p.girders.push({ id: 'G2', label: 'Exterior', position: 'exterior', line: 0, lines: [0, nb - 1], beff: tribBeff(p.xs, 0), segments: JSON.parse(JSON.stringify(g.segments)) });
+    p.materials.wsUncoated = 'auto';   // UWS (2026-12-02): a new project takes uncoated weathering steel from the owner and grade (wsOf)
+    g.label = 'Interior'; g.line = 1; g.lines = Array.from({ length: nb - 2 }, (_, i) => i + 1); g.beffOv = false;   // BEFF (2026-11-25): calculated on each line
+    p.girders.push({ id: 'G2', label: 'Exterior', position: 'exterior', line: 0, lines: [0, nb - 1], beff: tribBeff(p.xs, 0), beffOv: false, segments: JSON.parse(JSON.stringify(g.segments)) });
     return p;
   }
   /* ---------- per-line overrides of a girder type (SBLO, 2026-11-13; engineer decisions SB-7, SB-9, SB-10 of 2026-11-13) ----------
@@ -414,6 +592,7 @@
     const total = L.reduce((a, b) => a + (isNum(b) ? b : 0), 0);
     const m = p.materials || {}, st = m.steel || {}, c = m.concrete || {};
     ['top', 'bot', 'web'].forEach(k => { if (!GRADES[st[k]]) E(`materials.steel.${k}`, `Unknown steel grade "${st[k]}".`); });
+    if (m.wsUncoated != null && !['auto', 'yes', 'no'].includes(m.wsUncoated)) E('materials.wsUncoated', 'Uncoated weathering steel must be "auto", "yes" or "no".');
     pos(m.Es, 'materials.Es', 'E_s');
     pos(c.fc, 'materials.concrete.fc', "f'c"); pos(c.wc, 'materials.concrete.wc', 'w_c'); pos(c.K1, 'materials.concrete.K1', 'K_1');
     if (!['exact', 'round'].includes(c.nRule)) E('materials.concrete.nRule', 'Modular ratio rule must be "exact" or "round".');
@@ -422,9 +601,19 @@
     if (typeof d.composite !== 'boolean') E('deck.composite', 'Composite must be true or false.');
     pos(d.ts, 'deck.ts', 'Structural slab thickness'); pos(d.tdeck, 'deck.tdeck', 'Total deck thickness'); nn(d.haunch, 'deck.haunch', 'Haunch');
     if (isNum(d.ts) && isNum(d.tdeck) && d.tdeck < d.ts) E('deck.tdeck', 'The total deck thickness is less than the structural thickness.');
-    const rb = d.rebar || {};
-    ['top', 'bot'].forEach(k => { const r = rb[k] || {}; nn(r.A, `deck.rebar.${k}.A`, `${k === 'top' ? 'Top' : 'Bottom'} rebar area`); pos(r.c, `deck.rebar.${k}.c`, `${k === 'top' ? 'Top' : 'Bottom'} rebar cover to centroid`);
-      if (isNum(r.c) && isNum(d.ts) && r.c >= d.ts) E(`deck.rebar.${k}.c`, 'Rebar layers must lie within the structural slab.'); });
+    // SBLB (2026-12-01): the longitudinal deck bars (deckRebar). A layer as saved (legacy): the checks of before on its saved area and centroid.
+    // A layer by its bars: the cover and the transverse bar it sits on, and its centroid inside the slab. Composite and continuous with no
+    // longitudinal bars at all (none entered, none saved): an input error (engineer rule 2026-12-01: the negative-moment region needs them).
+    const LBR = deckRebar(p), Kn = k => (k === 'top' ? 'Top' : 'Bottom');
+    ['top', 'bot'].forEach(k => { const r = LBR[k];
+      if (r.src === 'legacy') { nn(r.A, `deck.rebar.${k}.A`, `${Kn(k)} rebar area`); pos(r.c, `deck.rebar.${k}.c`, `${Kn(k)} rebar cover to centroid`);
+        if (isNum(r.c) && isNum(d.ts) && r.c >= d.ts) E(`deck.rebar.${k}.c`, 'Rebar layers must lie within the structural slab.'); }
+      else if (r.src === 'bars') { const cv = k === 'top' ? 'coverT' : 'coverB';
+        if (!(isNum(r.cov) && r.cov >= 0)) E(`deckDesign.${cv}`, `${Kn(k)} clear cover (Cross-section tab, Deck) must be zero or a positive number: it sets the depth of the ${Kn(k).toLowerCase()} longitudinal bars.`);
+        else if (!(r.dbT > 0)) E(`deckDesign.${k === 'top' ? 'barTop' : 'barBot'}`, `${Kn(k)} transverse bars (Cross-section tab, Deck) must be entered: the ${Kn(k).toLowerCase()} longitudinal bars sit on them.`);
+        else if (isNum(d.ts) && r.c >= d.ts) E(`deckDesign.barLong${k === 'top' ? 'Top' : 'Bot'}`, `${Kn(k)} longitudinal bars: centroid ${r.c.toFixed(3)} in from the slab face, not inside the ${d.ts} in structural slab.`); } });
+    LBR.part.forEach(k => W(`deckDesign.barLong${k === 'top' ? 'Top' : 'Bot'}`, `${Kn(k)} longitudinal deck bars: enter both the bar size and the spacing (Cross-section tab, Deck); with one of them only, the layer is not counted.`));
+    if (d.composite !== false && LBR.cont && LBR.none) E('deckDesign.barLongTop', 'Continuous girder: enter the longitudinal deck bars (Cross-section tab, Deck: top and bottom longitudinal bars and their spacing). The negative-moment section is the steel plus these bars (AASHTO LRFD 10th Ed. Art. 6.10.1.1.1c); no bars are entered.');
     const G = Array.isArray(p.girders) ? p.girders : [];
     if (!G.length) E('girders', 'Enter at least one girder.');
     const ids = new Set();
@@ -435,24 +624,31 @@
       if (!['interior', 'exterior'].includes(g.position)) E(`${gp}.position`, 'Position must be "interior" or "exterior".');
       if (g.lines != null && !(Array.isArray(g.lines) && g.lines.every(j => Number.isInteger(j) && j >= 0))) E(`${gp}.lines`, `${g.label || g.id}: the girder lines of the type must be a list of line numbers.`);   // SB-2
       if (g.lineOv != null && (typeof g.lineOv !== 'object' || Array.isArray(g.lineOv) || Object.keys(g.lineOv).some(k => !/^\d+$/.test(k) || !g.lineOv[k] || typeof g.lineOv[k] !== 'object'))) E(`${gp}.lineOv`, `${g.label || g.id}: the per-line values must be an object of line entries.`);   // SBLO
-      if (d.composite) pos(g.beff, `${gp}.beff`, 'Effective flange width');
+      if (g.beffOv != null && typeof g.beffOv !== 'boolean') E(`${gp}.beffOv`, `${g.label || g.id}: "Override b_eff" must be true or false.`);   // BEFF
+      if (d.composite) { if (beffOvOf(p, g)) pos(g.beff, `${gp}.beff`, 'Effective flange width');   // BEFF (2026-11-25): the entered value when overridden, else each line's tributary width
+        else typeLines(p, gi).forEach(j => { const t = tribBeff(p.xs, j); if (!(isNum(t) && t > 0)) E(`${gp}.beff`, `${g.label || g.id}: b_eff of line G${j + 1} cannot be calculated (girder spacing and overhang of the Cross-section tab); enter them or tick "Override b_eff".`); }); }
       const S = Array.isArray(g.segments) ? g.segments : [];
       if (!S.length) E(`${gp}.segments`, `${g.label || g.id}: enter at least one plate segment.`);
       S.forEach((s, si) => {
         const sp2 = `${gp}.segments.${si}`;
         ['D', 'tw', 'topB', 'topT', 'botB', 'botT'].forEach(k => pos(s[k], `${sp2}.${k}`, `${g.label || g.id} segment ${si + 1}: ${k}`));
+        { const W = wsOf(p); if (W) [['tw', W.w, 'web'], ['topT', W.t, 'top flange'], ['botT', W.b, 'bottom flange']].forEach(([k, a, nm]) => { if (isNum(s[k]) && s[k] - a <= 0) E(`${sp2}.${k}`, `${g.label || g.id} segment ${si + 1}: the ${nm} must be thicker than its ${a} in sacrificial thickness (uncoated weathering steel).`); }); }   // UWS
         if (!(isNum(s.x0) && isNum(s.x1) && s.x1 > s.x0)) E(`${sp2}.x1`, `${g.label || g.id} segment ${si + 1}: x1 must be greater than x0.`);
         const x0 = si ? S[si - 1].x1 : 0;
         if (isNum(s.x0) && isNum(x0) && Math.abs(s.x0 - x0) > 1e-6) E(`${sp2}.x0`, `${g.label || g.id} segment ${si + 1} starts at ${s.x0} ft, not at ${x0} ft (segments must be contiguous from 0).`);
         if (isNum(s.D) && isNum(s.tw) && s.D / s.tw > 150) W(`${sp2}.tw`, `${g.label || g.id} segment ${si + 1}: D/t_w = ${(s.D / s.tw).toFixed(1)} > 150 (6.10.2.1.1).`);
+        if (s.shape != null && typeof s.shape !== 'string') E(`${sp2}.shape`, `${g.label || g.id} segment ${si + 1}: the rolled shape must be a designation (text), e.g. W36X135.`);   // ROLL
       });
       const last = S[S.length - 1];
       if (last && isNum(last.x1) && total > 0 && Math.abs(last.x1 - total) > 1e-6) E(`${gp}.segments`, `${g.label || g.id}: the segments end at ${last.x1} ft; the girder is ${total} ft long.`);
     });
+    // ROLL (2026-11-23): rolled-beam segments (engine/rolled.js; absent on a page or test that does not load it: no check, as before)
+    { const RL = typeof window !== 'undefined' && window.SBDRolled; if (RL) { RL.hybridErr(p).forEach(e => E(e.path, e.msg)); RL.warnings(p).forEach(w => W(w.path, w.msg)); } }
     // added 2026-10-29 (loads PR): the optional owner rules and cross-section
     if (c.wcE != null && c.wcE !== '' && !(isNum(c.wcE) && c.wcE > 0)) E('materials.concrete.wcE', 'w_c for E_c must be positive (or blank for w_c).');
     if (p.ownerRules != null) { const o = p.ownerRules || {};
       if (!OWNERS.includes(o.owner)) E('ownerRules.owner', `Owner must be one of ${OWNERS.join(', ')}.`);
+      { const OW = typeof window !== 'undefined' && window.SBDOwners, h = OW && OW.hps ? OW.hps(p) : null; if (h) W(h.path, h.msg); }   // HPSW (2026-12-03): RIDOT BDM 6.2.1, a warning only
       const e = o.eta || {}; ['eD', 'eR', 'eI'].forEach(k => { if (e[k] != null && !(isNum(e[k]) && e[k] > 0)) E(`ownerRules.eta.${k}`, `η factor ${k} must be positive.`); }); }
     if (p.xs != null) { const x = p.xs || {}, xp = 'xs';
       if (!(Number.isInteger(x.nb) && x.nb >= 2)) E(`${xp}.nb`, 'Enter at least two girders (a whole number).');
@@ -469,6 +665,10 @@
       if (!['psf', 'thk'].includes((x.ws || {}).mode)) E(`${xp}.ws.mode`, 'Wearing surface: enter it as psf or as thickness × unit weight.');
       else if (x.ws.mode === 'psf') nn(x.ws.psf, `${xp}.ws.psf`, 'Wearing surface weight');
       nn(x.sip, `${xp}.sip`, 'SIP form weight'); nn(x.allow, `${xp}.allow`, 'Steel detail allowance');
+      { const sw = x.sidewalks || {}, cw = sw.curbW, ch = sw.curbH;   // OGW (2026-11-30): optional owner geometry settings
+        if (cw != null && cw !== '' && !(isNum(cw) && cw >= 0)) E(`${xp}.sidewalks.curbW`, 'Sidewalk curb width (owner width checks) must be zero or positive, or blank (6 in).');
+        if (ch != null && ch !== '' && !(isNum(ch) && ch > 0)) E(`${xp}.sidewalks.curbH`, 'Approach curb reveal (CTDOT curb check) must be positive, or blank (6 in).');
+        if (x.ctState != null && !['yes', 'no'].includes(x.ctState)) E(`${xp}.ctState`, 'State-maintained highway, 2 or more lanes: yes or no.'); }
       if (!['massdot', 'aashto', 'ridot'].includes(x.dlMethod)) E(`${xp}.dlMethod`, 'Choose a dead load distribution method.');
       const ll = x.lldf || {}; if (!(isNum(ll.gap) && ll.gap >= 4)) E(`${xp}.lldf.gap`, 'Gap between adjacent trucks must be at least 4 ft.');
       if (!['max', 'avg', 'simple'].includes(ll.kg)) E(`${xp}.lldf.kg`, 'Choose how K_g is taken.');
@@ -521,6 +721,11 @@
       ['V', 'Kz', 'G', 'Cd'].forEach(k => nn((C.wind || {})[k], `${cp}.wind.${k}`, `Wind ${k}`));
       if (C.sb && C.sb.Mu !== '' && C.sb.Mu != null && !isNum(C.sb.Mu)) E(`${cp}.sb.Mu`, 'Deck-placement M_u must be a number (or blank: from the analysis).');
       { const v = (C.dia || {}).clr; if (v != null && v !== '' && !Number.isNaN(v) && !(isNum(+v) && +v >= 0)) E(`${cp}.dia.clr`, 'Diaphragm fit clearance must be a number of at least 0 in (or blank: 2 in).'); }   // SB-25
+      { const q = C.dia || {}, ln = v => v == null || v === '' || [1, 2].includes(+v);   // SB2L: bolt lines and their spacing (optional)
+        if (!ln(q.nl)) E(`${cp}.dia.nl`, 'Diaphragm bolt lines per end: 1 or 2.'); if (!ln(q.eNl)) E(`${cp}.dia.eNl`, 'End diaphragm bolt lines per end: 1 or 2 (or blank: as the intermediate).');
+        if (q.g != null && q.g !== '' && !Number.isNaN(q.g) && !(isNum(+q.g) && +q.g > 0)) E(`${cp}.dia.g`, 'Spacing between the diaphragm bolt lines must be positive (or blank: 3 in).');
+        if (q.cope != null && !['yes', 'no', ''].includes(q.cope)) E(`${cp}.dia.cope`, 'Coped ends: yes or no.'); if (q.eCope != null && !['yes', 'no', ''].includes(q.eCope)) E(`${cp}.dia.eCope`, 'End diaphragm coped ends: yes, no or blank.');   // SBCOPE
+        ['cT', 'cB', 'cL', 'cR'].forEach(k => { const v = q[k]; if (v != null && v !== '' && !Number.isNaN(v) && !(isNum(+v) && +v >= 0)) E(`${cp}.dia.${k}`, 'Cope dimensions must be zero or positive (or blank: auto).'); }); }
       ['StrI', 'Con'].forEach(k => { const v = (C.userMode || {})[k]; if (v != null && !['add', 'replace'].includes(v)) E(`${cp}.userMode.${k}`, 'Entered member forces: add to or replace the computed forces.'); }); }
     // added 2026-10-29 (field splices PR): the optional field splice inputs
     if (p.splices != null) { const Q = p.splices || {}, B = Q.bolts || {};
@@ -548,6 +753,9 @@
     else if (p.custom) Object.keys(p.custom).forEach(k => { const m = p.custom[k]; if (!m || typeof m !== 'object' || Array.isArray(m)) { E(`custom.${k}`, `Custom demands (${k}) must be an object.`); return; }
       Object.keys(m).forEach(gk => { const e = m[gk]; if (!e || typeof e !== 'object' || (e.rows != null && !Array.isArray(e.rows)) || (e.sup != null && !Array.isArray(e.sup))) E(`custom.${k}.${gk}`, `Custom demands (${k}, ${gk}): rows and sup must be lists.`); }); });
     if (p.demandSrc != null && (typeof p.demandSrc !== 'object' || Object.values(p.demandSrc).some(v => !['analysis', 'example', 'project', 'custom'].includes(v)))) E('demandSrc', 'Demand source choices must be analysis, example, project or custom.');
+    // SFIL (2026-12-02): the drawings' section fills (drawing only: a warning, the drawings use Color for another value)
+    if (p.drawings != null && (typeof p.drawings !== 'object' || Array.isArray(p.drawings))) W('drawings', 'Drawing settings must be an object (the drawings use the defaults).');
+    else if (p.drawings && p.drawings.fill != null && !['off', 'color', 'hatch', 'both'].includes(p.drawings.fill)) W('drawings.fill', 'Section fills: off, color, hatch or both (the drawings use Color).');
     if (p.flexure != null && p.flexure.fl != null && p.flexure.fl !== '' && !(isNum(p.flexure.fl) && p.flexure.fl >= 0)) E('flexure.fl', 'f_ℓ (Flexure tab) must be a number, 0 or more (ksi).');
     return { errors, warnings };
   }
@@ -600,19 +808,31 @@
   function importLegacy(obj, opt) {
     const k = legacyKind(obj), L = typeof window !== 'undefined' && window.SBDLegacy;
     if (!L) return { ok: false, legacy: k, error: `${k || 'This'} project files cannot be imported: engine/legacy.js is not loaded. The file was not changed.` };
-    return { ...L.importLegacy(obj, opt), legacy: k };
+    const r = { ...L.importLegacy(obj, opt), legacy: k };
+    if (r.ok && r.project) { const n = migrateBeff(r.project); if (n) { r.notes = [...(r.notes || []), n]; if (r.summary && Array.isArray(r.summary.notes)) r.summary.notes.push(n); } }   // BEFF (2026-11-25)
+    return r;
   }
 
   /* exportJSON(p): the file text (pretty-printed). importJSON(text): { ok, project, errors, warnings, notes } or { ok: false, error }
      (notes: one-line notices of the field migrations run on load, e.g. migrateNbList; [] when none). */
-  function exportJSON(p) { return JSON.stringify(p, null, 2); }
+  /* SHO (2026-11-23): the hand-off record P.handoffs (header) is kept off the project's own JSON text. hideRec(p): a handoffs field read
+     from a file becomes a hidden property (its value untouched); withRec(p): the object exportJSON writes (p itself when it has no
+     record); carryRec(from, to): from's record on to (to's own record removed when from has none). */
+  const REC = 'handoffs', hasRec = p => !!p && typeof p === 'object' && Object.prototype.hasOwnProperty.call(p, REC) && p[REC] !== undefined;
+  function setRec(p, v) { Object.defineProperty(p, REC, { value: v, enumerable: false, writable: true, configurable: true }); return p; }
+  function hideRec(p) { if (hasRec(p) && Object.prototype.propertyIsEnumerable.call(p, REC)) { const v = p[REC]; delete p[REC]; setRec(p, v); } return p; }
+  const withRec = p => (hasRec(p) && !Object.prototype.propertyIsEnumerable.call(p, REC) ? Object.assign({}, p, { [REC]: p[REC] }) : p);
+  function carryRec(from, to) { if (!to || typeof to !== 'object') return to; if (hasRec(from)) setRec(to, JSON.parse(JSON.stringify(from[REC]))); else if (hasRec(to)) delete to[REC]; return to; }
+  function exportJSON(p) { return JSON.stringify(withRec(p), null, 2); }
   function importJSON(text) {
     let obj;
     try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: `Not a JSON file: ${e.message}` }; }
     if (legacyKind(obj)) return importLegacy(obj);
     if (!obj || obj.schema !== SCHEMA) return { ok: false, error: 'Not a Steel Bridge Design (sbd2) project file.' };
     let p; try { p = migrate(obj); } catch (e) { return { ok: false, error: e.message }; }
-    const notes = [migrateNbList(p), migrateLineOv(p)].filter(Boolean);   // field migrations within version 1 (2026-11-02; SBLO 2026-11-13: per-line values)
+    hideRec(p);   // SHO: the hand-off record, kept with the project but off its own JSON text
+    const RLm = typeof window !== 'undefined' && window.SBDRolled && window.SBDRolled.migrate;   // ROLL-CAP (2026-11-24): uncapped rolled-shape plates → capped
+    const notes = [migrateNbList(p), migrateLineOv(p), RLm ? RLm(p) : '', migrateBeff(p)].filter(Boolean);   // BEFF (2026-11-25): beffOv of each type   // field migrations within version 1 (2026-11-02; SBLO 2026-11-13: per-line values)
     const v = validate(p);
     return { ok: true, project: p, errors: v.errors, warnings: v.warnings, notes };
   }
@@ -642,5 +862,5 @@
      (ownerRules.owner) when it is not AASHTO, else '' (as before the owner card moved to the Project tab). Display only; nothing computed or saved. */
   const clientName = P => { const t = String(((P || {}).project || {}).owner == null ? '' : P.project.owner).trim(), o = ((P || {}).ownerRules || {}).owner;
     return t || (o && o !== 'AASHTO' ? o : ''); };
-  window.SBDModel = { clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
+  window.SBDModel = { deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
 })();

@@ -8,6 +8,10 @@
 // builder (SBDGfxA.ltbGraphic, constrOhGraphic) its DXF is checked to be the same text.
 // SBBDXF (2026-11-10, engineer decision): the one exception is #8 the overhang bracket. Its CAD builder read R.F.oh.a ... (absent; the inputs are R.F.oh.p),
 // so its DXF only ever held an "inputs above" note; it now draws the bracket from R.F.oh.p. Only the three "|oh" baseline entries were re-recorded.
+// 2026-11-19 (PR #1644, A2 haunch and SIP per segment flange width; A3 the unbraced segment on the row's own side): re-recorded; 190 of 1362 entries
+// change (the LTB sketches, transverse / bearing stiffener and weld details print the changed demands, L_b and C_b); every other drawing identical.
+// LDRA (2026-12-02): re-recorded (filled arrowheads on the leaders and dimensions); the entity lists were diffed first: only arrowhead SOLIDs
+// added and the dimensions flagged, every other entity identical (fixlog/steel-bridge.md LDRA).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +30,7 @@ const slot = () => ({ _h: '', set innerHTML(v) { this._h = v; }, get innerHTML()
 const run = (fn, a) => { made.length = 0; fn(slot(), a); return made.slice(); };
 
 function projects() {
-  const P0 = J(M.defaultProject()); P0.framing = { ...M.defaultFraming(), splices: [82] };
+  const P0 = J(M.defaultProject()); P0.framing = { ...M.defaultFraming(), splices: [82] }; delete P0.deckDesign; delete P0.deck.longBars;   // SBLB (2026-12-01): the built-in project as saved before (its deck reinforcement the former template's 6.60 / 3.20 in^2 per girder), so the pinned values stay those of before
   const P1 = J(P0); P1.girders[0].position = 'exterior';
   const out = [['built-in', P0, null], ['built-in exterior', P1, null]];
   [['gd_builtin28_AASHTO_G1.json', { nb: 5, bays: [9.5, 9.5, 9.5, 9.5], skews: [28, 28, 28, 28], spl: [82, 145, 215, 278] }], ['gd_xsA_AASHTO_G5.json', { nb: 3, bays: [11, 11], skews: [10, 30, 40, 25], spl: [100, 260] }]].forEach(([f, o]) => {

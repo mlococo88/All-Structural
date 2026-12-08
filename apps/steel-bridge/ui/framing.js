@@ -103,7 +103,7 @@
     GR.forEach(g => { const k = CF.grpKey(g), t = TR.grp ? TR.grp.find(x => x.bays.join(',') === k) : null, sec = t ? (br === 'ch' ? t.ch : t.w) : null, one = br === 'ch' ? TR.ch : TR.w;
       if (t ? sec : one) out[k] = t ? sec[0] : one; }); out.TR = TR; return out;
   }
-  /* SBSP (2026-11-13; Decision pending engineer review: display / input consistency): when grpFill prefills the shapes per group, the
+  /* SBSP (2026-11-13; this app's rule for display / input consistency): when grpFill prefills the shapes per group, the
      main Shape (dia.shape, which every group without an entry takes) is set at that moment to the shape of the governing group: of the
      groups prefilled, the one with the largest least depth d_req (CF10's TR.grp req; the first in bay order on ties: the group of the
      governing bay of the depth check). Before, Shape kept its old value (e.g. W21x44 of a new project) beside the prefilled groups.
@@ -132,6 +132,19 @@
      3 in, bolt line 3.5 in from the web; DEF) is kept as a starting value; this hint, next to the connection inputs and in the Report's
      framing check notes (report/builders.js frm), says it is a placeholder to be designed. No value or input changes. */
   const CONN_HINT = 'Hint (engineer decision SB-26): the default end connection of the diaphragm (4 bolts per end in one row at 3 in pitch, the bolt line 3.5 in from the girder web, the bolt diameter and grade above) is a placeholder, not a design. It usually fails the CFD / CFE bolted connection checks as entered: design the connection (bolts, pitch, bolt line, connection plate) for the project.';
+  /* SB2L (2026-11-19; engineer request 2026-11-19): the diaphragm's bolt lines per end (crossframes.dia.nl: 1 or 2, absent: 1) and, with two,
+     the spacing between them (crossframes.dia.g, in; blank or absent: 3 in, shown as the placeholder; engine/crossframes.js cfDiaNl, cfDiaG).
+     LINES_HINT states the convention of the bolt line input (dia.ecc). Angle cross-frame members keep one line (crossframes.conn). */
+  function gRow(C) { const v = (C.dia || {}).g, ok = v != null && v !== '' && isFinite(+v);
+    return `<div class="fRow"><label for="i_crossframes.dia.g">Spacing between the two bolt lines g (gage; at least 3d, 6.13.2.6.1; blank: 3 in)</label><input type="number" step="any" id="i_crossframes.dia.g" data-path="crossframes.dia.g" data-kind="num" value="${ok ? esc(String(v)) : ''}" placeholder="3"><span class="unit">in</span></div>`; }
+  const LINES_HINT = 'Bolt lines (diaphragms only; angle cross-frame members keep one line): "Bolts per end" is the number of bolts in each vertical line. The bolt line distance is from the girder web centerline to the first line, the one nearest the web; with two lines the second line is g farther from the web, the bolt group centroid is at e + g/2 (the eccentricity of the bolt check CFD / CFE), and the outer line must keep the edge distance to the connection plate\'s free edge. The end diaphragms take the same lines unless crossframes.dia.eNl is set in the project file.';
+  /* copeRows(C, h) (SBCOPE, 2026-11-19; engineer request 2026-11-19): coped ends of the diaphragm (crossframes.dia.cope 'yes' | 'no', absent:
+     no cope) and, when on, the top and bottom cope depths cT, cB, the cope length cL and the corner radius cR (in; blank: auto, sized by
+     engine/crossframes.js diaCope and worked on the Diaphragms tab; radius blank: 1/2 in). COPE_HINT: what the cope does and the fatigue note. */
+  const COPE_HINT = 'Coped ends (an option): the diaphragm ends are coped top and / or bottom so that a section deep enough for the least depth fits between the girder flanges; the least depth is checked on the full depth d, the fit on the coped end h_e = d − d_ct − d_cb, and the full depth beyond the flange tips must stay within d_g − c. Blank cope values are sized automatically (the work is on the Diaphragms tab). The coped end is checked for shear, block shear (6.13.4), flexure and local buckling at the cope (AISC Manual Part 9 guidance) and the wind force. A cope corner radius of at least 1/2 in is a fabrication minimum; at least 1 in where fatigue may matter (re-entrant corner, Category C with R ≥ 1 in; diaphragm fatigue is not checked by this app). CF10 suggests a coped section when no section fits uncoped; it is applied only when this is turned on.';
+  function copeRows(C, h) { const q = C.dia || {}, on = q.cope === 'yes', v = k => { const x = q[k]; return x != null && x !== '' && isFinite(+x) ? esc(String(x)) : ''; };
+    const row = (k, l, ph) => `<div class="fRow"><label for="i_crossframes.dia.${k}">${l}</label><input type="number" step="any" id="i_crossframes.dia.${k}" data-path="crossframes.dia.${k}" data-kind="num" value="${v(k)}" placeholder="${ph}"><span class="unit">in</span></div>`;
+    return `${h.sel('crossframes.dia.cope', 'Coped ends', [['no', 'No'], ['yes', 'Yes: cope the ends to fit between the flanges']], on ? 'yes' : 'no')}${on ? `${row('cT', 'Top cope depth d<sub>ct</sub> (blank: auto)', 'auto')}${row('cB', 'Bottom cope depth d<sub>cb</sub> (blank: auto)', 'auto')}${row('cL', 'Cope length c from the diaphragm end (blank: auto)', 'auto')}${row('cR', 'Cope corner radius (blank: 1/2 in)', '0.5')}<p class="note">${COPE_HINT}</p>` : ''}`; }
   function inputs(P, h) {
     ensure(P); const F = P.framing, C = P.crossframes, CF = window.SBDCrossframes, FRM = window.SBDFraming;
     let L = null; try { L = FRM.compute(P); } catch (e) { L = { errors: [e.message] }; }
@@ -154,8 +167,9 @@
       + h.card('Intermediate bracing (6.7.4.2)', `${h.sel('crossframes.type', 'Intermediate bracing', BRACE, br).replace('<select ', '<select style="width:200px;max-width:100%" ')}
         ${h.num('crossframes.dMinXF', 'Minimum girder depth for cross-frames', 'in')}${dOn ? `${h.sel('crossframes.dia.shape', 'Shape', br === 'ch' ? CF.CF_CH.map(s => [s[0], s[0]]) : [...CF.CF_DIA.map(s => [s[0], s[0]]), ['custom', 'Custom W']])}
         ${C.dia.shape === 'custom' ? `${h.num('crossframes.dia.d', 'Depth d', 'in')}${h.num('crossframes.dia.bf', 'Flange width', 'in')}${h.num('crossframes.dia.tf', 'Flange thickness', 'in')}${h.num('crossframes.dia.tw', 'Web thickness', 'in')}` : ''}
-        ${h.sel('crossframes.dia.gr', 'Grade', [['36', '36'], ['50', '50']])}${clrRow(C, h)}${grpCard(P, C, br)}
-        <h4 class="sub">End connections</h4>${conn}${h.num('crossframes.dia.nb', 'Bolts per end (one row)', '')}${h.num('crossframes.dia.pitch', 'Bolt pitch', 'in')}${h.num('crossframes.dia.ecc', 'Bolt line from the girder web', 'in')}
+        ${h.sel('crossframes.dia.gr', 'Grade', [['36', '36'], ['50', '50']])}${clrRow(C, h)}${copeRows(C, h)}${grpCard(P, C, br)}
+        <h4 class="sub">End connections</h4>${conn}${h.num('crossframes.dia.nb', CF.cfDiaNl(C.dia) === 2 ? 'Bolts per end in each line' : 'Bolts per end (one row)', '')}${h.num('crossframes.dia.pitch', 'Bolt pitch', 'in')}${h.sel('crossframes.dia.nl', 'Vertical bolt lines per end', [['1', 'One line'], ['2', 'Two lines']], String(CF.cfDiaNl(C.dia)))}${CF.cfDiaNl(C.dia) === 2 ? gRow(C) : ''}${h.num('crossframes.dia.ecc', CF.cfDiaNl(C.dia) === 2 ? 'First bolt line from the girder web' : 'Bolt line from the girder web', 'in')}
+        <p class="note">${LINES_HINT}</p>
         <p class="note">${CONN_HINT}</p>
         <h4 class="sub">End diaphragms (bearing lines)</h4>${h.sel('crossframes.dia.end', 'Jacking at the end diaphragms', [['no', 'No'], ['yes', 'Yes']])}${h.num('crossframes.dia.Rj', 'Jacking reaction R<sub>j</sub>', 'kip')}${h.num('crossframes.dia.aj', 'at a<sub>j</sub> from the girder', 'in')}
         <p class="note">The diaphragm is the intermediate bracing (checks CFD) and the end diaphragm at the bearing lines (CFE); the angle checks CF1 to CF9 and member forces entered from a refined analysis do not apply. S (largest girder spacing) and the girder depth d come from the project and the layout. On a change between a rolled W and a channel, the shape starts at the one last used in that family on this page, else the shape that check CF10 recommends for the girder depth, else W21x44 / MC18x42.7: a starting choice, checked by CFD like any other.</p>`
@@ -164,8 +178,8 @@
         ${h.sel('crossframes.gA', 'Angle grade', grs)}${h.sel('crossframes.gG', 'Gusset grade', grs)}${mem('top')}${mem('bot')}${mem('diag')}
         <h4 class="sub">End connections</h4>${conn}${h.num('crossframes.conn.n', 'Bolts per member end', '')}${h.num('crossframes.conn.s', 'Pitch', 'in')}${h.num('crossframes.conn.e', 'End distance', 'in')}${h.num('crossframes.conn.tg', 'Gusset thickness', 'in')}
         <p class="note">S (largest girder spacing), the girder depth d and L<sub>b</sub> (largest unbraced length on any girder) come from the project and the layout.</p>`}`)
-      + h.card('Flange lateral bending from skew (C6.10.1)', `${h.num('framing.flSkI', 'f<sub>ℓ</sub>, interior girders', 'ksi')}${h.num('framing.flSkE', 'f<sub>ℓ</sub>, exterior girders', 'ksi')}${h.num('framing.flSkG', 'Load factor on f<sub>ℓ</sub>', '')}
-        <p class="note">Used where any support is skewed more than 20°, in lieu of a refined analysis (as GirderDetail): the Flexure tab takes it with a hand-off file of this bridge.</p>`)
+      + h.card('Flange lateral bending from skew (C6.10.1)', `${h.sel('framing.flSkOn', 'Flange lateral bending from skew (C6.10.1 estimate)', [['yes', 'On: used where no f_ℓ is entered'], ['no', 'Off: taken as 0 (a warning says so)']], F.flSkOn === 'no' ? 'no' : 'yes')}${h.num('framing.flSkI', 'f<sub>ℓ</sub>, interior girders (unfactored)', 'ksi')}${h.num('framing.flSkE', 'f<sub>ℓ</sub>, exterior girders, lines discontinuous near the supports only (unfactored)', 'ksi')}${h.num('framing.flSkE2', 'f<sub>ℓ</sub>, exterior girders, lines discontinuous over the whole span (unfactored; blank = 2.0)', 'ksi')}${h.num('framing.flSkG', 'Load factor on f<sub>ℓ</sub>, deck placement only (Strength I and Service II split f<sub>ℓ</sub> between dead and live load)', '')}
+        <p class="note">Used where any support is skewed more than 20°, in lieu of a refined analysis (as GirderDetail): the Flexure tab takes it with a hand-off file of this bridge.${F.flSkOn === 'no' ? ' <b>Off</b>: C6.10.1 is commentary, so the estimate is the Engineer\'s choice; f<sub>ℓ</sub> from skew is 0 in every check (Flexure, Constructibility, Rating, Auto design), an f<sub>ℓ</sub> entered on the Flexure or Constructibility tab is used as entered, and those tabs, the Summary and the Report say what the estimate would have been.' : ''}</p>`)
       + h.card('Stability bracing during deck placement (6.7.4.2.2)', `${h.sel('crossframes.sb.on', 'Check stability bracing', [['yes', 'Yes'], ['no', 'No']])}${h.sel('crossframes.sb.full', 'Depth and connection plates', [['auto', 'Automatic (h ≥ 0.8D: full depth)'], ['yes', '≥ 0.8 girder depth, full-depth plates (2.4)'], ['no', 'Otherwise (3.6)']])}
         ${h.num('crossframes.sb.Mu', 'Factored deck-placement M<sub>u</sub> (blank: analysis)', 'kip-ft', { text: true })}${h.num('crossframes.sb.Cb', 'C<sub>b</sub>', '')}
         ${h.num('crossframes.sb.bs', 'Connection plate b<sub>s</sub> (no connection-plate type)', 'in')}${h.num('crossframes.sb.tsp', 'Connection plate t<sub>s</sub>', 'in')}`)
@@ -194,6 +208,8 @@
     if (el.dataset && el.dataset.dgrp != null) { const q = ensure(P).crossframes.dia, k = el.dataset.dgrp;   // SB-24: the shape of a bay depth group ('' : the Shape above, the entry removed)
       if (el.value === '') { if (q.grp && typeof q.grp === 'object') { delete q.grp[k]; if (!Object.keys(q.grp).length) delete q.grp; } }
       else { if (!q.grp || typeof q.grp !== 'object' || Array.isArray(q.grp)) q.grp = {}; q.grp[k] = el.value; } return true; }
+    // SKOFF (2026-12-01): the C6.10.1 skew estimate on / off; saved only when off (framing.flSkOn 'no'), the field removed when switched back on (the default)
+    if (el.dataset && el.dataset.path === 'framing.flSkOn' && el.dataset.kind === 'sel') { const F = ensure(P).framing; if (el.value === 'no') F.flSkOn = 'no'; else delete F.flSkOn; return true; }
     if (el.dataset && el.dataset.fr === 'splices') { ensure(P); P.framing.splices = el.value.split(/[,;\s]+/).map(Number).filter(v => isFinite(v) && v > 0).sort((a, b) => a - b); return true; }
     return false;
   }
@@ -201,22 +217,34 @@
 
   /* ---------- calculation ---------- */
   function build(ctx) {
-    const P = ensure(ctx.P), FRM = window.SBDFraming, CF = window.SBDCrossframes, AN = window.SBDAnalysis, gi = ctx.g || 0;
+    // N5 (2026-11-19): read-only. A project without framing or cross-frame inputs is computed on a copy with the defaults filled in, so that
+    // building this tab (or the Report, report/data.js, and the Summary) does not write default framing into the saved project. Before:
+    // ensure(ctx.P) added P.framing / P.crossframes, which then changed the brace points, the skew f_ℓ and the DC1 cross-frame loads of every
+    // later calculation of the project. The input tab still adds them when the engineer edits them (ensure in inputs / onChange).
+    const P0 = ctx.P, full = P0.framing && P0.crossframes && P0.crossframes.userMode, P = full ? P0 : ensure(JSON.parse(JSON.stringify(P0))), FRM = window.SBDFraming, CF = window.SBDCrossframes, AN = window.SBDAnalysis, gi = ctx.g || 0;
     const L = FRM.compute(P); if (L.errors.length) return { err: L.errors.join(' ') };
     let A = null; if (AN) { try { A = AN.analyzeGirder(P, gi, { ll: false }); } catch (e) { A = null; } }
     const I = CF.inputsOf(P, { L, A, gi }), env = CF.envOf(P), R = CF.compute(I.p, env);
     const C = R.errors ? (R.errors.length ? null : CF.checks(R)) : null;
     const G = P.girders[gi] || P.girders[0], line = Math.min(FRM.lineOf(P, G), L.FR.girders.length - 1), ext = line === 0 || line === L.FR.girders.length - 1;
-    const fl = FRM.flSkew(L.m.skews, ext, P.framing), XF = CF.pointLoads(P, gi, { L }), br = FRM.girderBraces(P, gi, L);
+    const fl = FRM.flSkew(L.m.skews, ext, P.framing, FRM.flLayout(P, line, L, ext, FRM.settings(P))), XF = CF.pointLoads(P, gi, { L }), br = FRM.girderBraces(P, gi, L);
     // SB-23 (2026-11-13; the engineer's request for this DXF change): the tab graphic's Download DXF draws one cross-frame per distinct bay depth,
     // as the Drawings cross-frame sheet (CF.bayGroups): each group's frame is the reported type's inputs with the group's h and d, computed and
     // checked, at the group's first bay (dxfG). One depth, or a project saved before girder types: the frame checked (B), as before for equal
     // depths. (Was SBXF dxfB: the reported girder's own depth when the governing bay's differed.)
     let dxfG; if (I.p.xfBay) { const GR = CF.bayGroups(P); if (GR) dxfG = GR.map(g => { const p = { ...I.p, h: g.h, dg: g.dg }, Rg = CF.compute(p, env);
       return { L, I: { ...I, p }, R: Rg, C: Rg.errors && !Rg.errors.length ? CF.checks(Rg) : null, line: g.bays[0], grp: g }; }); }
-    return { L, I, R, C, fl, XF, br, line, G, A, dxfG };
+    return { L, I, R, C, fl, XF, br, line, G, A, dxfG, dflt: !full };
   }
-  const stepLi = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`;
+  /* SBDFH (2026-11-24; engineer, approved: "when a card shows red FAIL, the failing check(s) must be highlighted red in the expanded steps too";
+     display only, no value or verdict changes). itemSt(C): Map step id -> the worst status (fail, warn) of the check items (CF.checks) that link to
+     that step (§). stepLi(s, ST): a step whose linked item fails, or whose own ok is false, gets class "no ng" (red, "NG" tag); a step whose
+     linked item is a warning gets "wn" (amber, "Warning" tag); as before (class "no") where nothing links and ok is false. */
+  const SRK = { na: 0, pass: 1, adv: 2, warn: 3, fail: 4 };
+  const itemSt = C => { const m = new Map(); (C || []).forEach(c => (c.items || []).forEach(it => { if (!it || !it.step || (it.st !== 'fail' && it.st !== 'warn')) return;
+    if (!m.has(it.step) || SRK[it.st] > SRK[m.get(it.step)]) m.set(it.step, it.st); })); return m; };
+  const stepLi = (s, ST) => { const q = ST && ST.get(s.id), k = q === 'fail' || (s.ok === false && q !== 'warn' && ST) ? 'no ng' : q === 'warn' ? 'no wn' : s.ok === false ? 'no' : '';
+    return `<li id="st-${esc(s.id)}"${k ? ` class="${k}"` : ''}><div class="lbl">${k === 'no ng' ? '<span class="ngTag">NG</span> ' : k === 'no wn' ? '<span class="ngTag wn">Warning</span> ' : ''}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`; };
   const A = '10th Ed. Art. ', OPEN = new Set(), TPX = (...ks) => ks.map(k => window.SBDFlexureUI.TP[k]).filter(Boolean);
 
   /* ---------- topics of the worked steps (presentation spec A, 2026-10-31; as ui/shear.js): framing layout, wind, torsional bracing, then each cross-frame member ---------- */
@@ -234,8 +262,35 @@
     mem('top', 'Top chord'), mem('bot', 'Bottom chord'), mem('diag', 'Diagonals'),
     { key: 'dia', title: 'Diaphragm (intermediate bracing), CFD', ref: A + '6.7.4.2, 6.10.8, 6.10.9, 6.13.2', ids: /^cf\.cfd(\.|$)/ },   // SBDIA (2026-11-10): the diaphragm steps (were under "Other steps")
     { key: 'diae', title: 'End diaphragms (bearing lines), CFE', ref: A + '6.7.4.2, 6.10.8, 6.10.9, 6.13.2, 3.4.3.1', ids: /^cf\.cfe(\.|$)/ }] };
-  const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
-  const stepsHtml = (list, kind) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: stepLi });
+  /* groups(kind, list, C) (SBDFH, 2026-11-24; display only): SharedSteps.group's topics, with each topic's status chip and one-line result taken
+     from the check items (C = CF.checks) whose worked step (§) is in the topic, when there are any: the governing item (the worst status, then the
+     largest ratio, as the check card's governing item) gives the chip (its D/C ratio, "NG" when an item fails, "warning" when one is a warning)
+     and the result line (its step). SharedSteps.group alone counts every step with an ok flag and a number without a unit as a demand / capacity
+     ratio, so the slenderness Kℓ/r_min (47.2 ≤ 140) showed as a red "47.153" for a passing diaphragm. Without C, or in a topic no item links
+     to, a slenderness step (id ….sl) is still left out of the topic's ratio (its ok still counts); the rest as SharedSteps.group. */
+  const SL = /\.sl$/, fin = v => typeof v === 'number' && isFinite(v);
+  function groups(kind, list, C) {
+    const G = window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false }), its = [];
+    (C || []).forEach(c => (c.items || []).forEach(it => { if (it && it.step && (it.st === 'pass' || it.st === 'fail' || it.st === 'warn')) its.push(it); }));
+    return G.map(t => {
+      const ids = new Set(t.steps.map(s => s.id)), mine = its.filter(it => ids.has(it.step)), ng = t.steps.some(s => s.ok === false);
+      if (mine.length) {
+        const gov = mine.reduce((a, b) => (SRK[b.st] > SRK[a.st] || (SRK[b.st] === SRK[a.st] && (fin(b.r) ? b.r : -1) > (fin(a.r) ? a.r : -1)) ? b : a));
+        const fail = mine.some(i => i.st === 'fail'), warn = mine.some(i => i.st === 'warn'), r = fin(gov.r) ? gov.r : NaN;
+        const cls = fail || (ng && !warn) ? 'ng' : warn || (fin(r) && r >= 0.9) ? 'hi' : 'ok';
+        const chip = (fin(r) ? window.SharedSteps.fmt(r, 3) + (fail ? ' NG' : warn ? ' warning' : '') : fail ? 'NG' : warn ? 'Warning' : 'OK');
+        return { ...t, ratio: r, cls, chip, res: t.steps.find(s => s.id === gov.step) || t.res };
+      }
+      const sl = t.steps.filter(s => SL.test(String(s.id)) && s.ok !== undefined && typeof s.value === 'number' && !s.unit);
+      if (!sl.length) return t;
+      const rest = t.steps.filter(s => !sl.includes(s)), tests = rest.filter(s => s.ok !== undefined), rs = tests.filter(s => typeof s.value === 'number' && !s.unit), ngS = t.steps.find(s => s.ok === false);
+      const ratio = rs.length ? Math.max(...rs.map(s => (fin(s.value) ? s.value : Infinity))) : NaN;
+      const cls = ngS || ratio > 1 + 1e-9 ? 'ng' : ratio >= 0.9 ? 'hi' : 'ok', chip = rs.length ? (fin(ratio) ? window.SharedSteps.fmt(ratio, 3) : '∞') + (ngS ? ' NG' : '') : ngS ? 'NG' : 'OK';
+      const res = ngS || (rs.length ? rs.reduce((a, b) => ((fin(b.value) ? b.value : Infinity) > (fin(a.value) ? a.value : Infinity) ? b : a)) : tests[tests.length - 1]) || t.res;
+      return { ...t, ratio, cls, chip, res };
+    });
+  }
+  const stepsHtml = (list, kind, C) => { const ST = C ? itemSt(C) : null; return window.SharedSteps.groupsHTML(groups(kind, list, C), { open: OPEN, item: s => stepLi(s, ST) }); };
   const wk = id => id ? `<a class="wk" href="#st-${esc(id)}" data-cfgo="${esc(id)}">§</a>` : '';
   const stName = st => ({ pass: 'OK', fail: 'Fail', warn: 'Warning', adv: 'Advisory', na: 'n/a' }[st] || st);
   /* SBDIA (2026-11-10; engineer: "I have channel diaphragm selected and there is still a lot of output and failures related to cross frames"):
@@ -253,6 +308,14 @@
      depths) when the steps have it, else the girder depth d (cf.dg) it is chosen from; ckNotes(C): [{ id, note }] of the checks with a note.
      Used by the tab and the Report (report/builders.js frm); the values are those of CF.checks, unchanged. */
   const ckRec = (c, it) => c && c.id === 'CF10' && it && Array.isArray(it.cells) && it.cells.length >= 4 ? { rec: String(it.cells[2]), sel: String(it.cells[3]) } : null;
+  /* ckXtra(c, it, k) (SBSIMP 2026-12-02, #1500; display only): the text cells of an item that the table did not show. Column k (0 demand,
+     1 resistance / limit) shows the number it.demand / it.capacity where it is finite, so its text cell (cells[0] / cells[1]; for k = 1 also
+     cells[2…], but not CF10's cells[2], [3], shown by ckRec) was hidden; those holding more than the number (a "(" or "=": CF6's gage
+     "(g = …)", CF8 / CFD's β breakdown "β_T = … (β_br = …)", CFD's basis "φ_f M_n = … kip-in (…)", a bolt count "n (2 lines of …)") are
+     returned, to be appended after the number. Ratios and plain numbers (CF1 to CF5, CF7) are left out. Used by the tab and the Report. */
+  const ckXtra = (c, it, k) => { const cs = it && Array.isArray(it.cells) ? it.cells : [], rec = ckRec(c, it);
+    if (!(k === 0 ? isFinite(it.demand) : isFinite(it.capacity))) return [];
+    return cs.map((t, i) => [String(t == null ? '' : t), i]).filter(([t, i]) => (k === 0 ? i === 0 : i >= 1) && !(rec && (i === 2 || i === 3)) && /[(=]/.test(t)).map(([t]) => t); };
   const recStep = ids => ids.has('cf.type') ? 'cf.type' : ids.has('cf.dg') ? 'cf.dg' : null;
   const ckNotes = C => (C || []).filter(c => c && c.note).map(c => ({ id: c.id, note: String(c.note) }));
   /* diaSvg(B): a simple elevation of the intermediate diaphragm between two girders (nominal shape, centred on the girder depth, as the
@@ -266,12 +329,15 @@
     let o = '';
     [0, S].forEach(xg => { o += `<rect x="${x(xg - bf / 2)}" y="${y(0)}" width="${(bf * sc).toFixed(1)}" height="${(tfl * sc).toFixed(1)}" fill="#2563EB"/><rect x="${x(xg - bf / 2)}" y="${y(dg - tfl)}" width="${(bf * sc).toFixed(1)}" height="${(tfl * sc).toFixed(1)}" fill="#2563EB"/><line x1="${x(xg)}" y1="${y(0)}" x2="${x(xg)}" y2="${y(dg)}" stroke="#2563EB" stroke-width="2.4"/>`;
       const sg = xg ? -1 : 1; o += `<rect x="${x(Math.min(xg, xg + sg * bs))}" y="${y(tfl + 1)}" width="${(bs * sc).toFixed(1)}" height="${((dg - 2 * tfl - 2) * sc).toFixed(1)}" fill="none" stroke="#94a3b8" stroke-width="1"/>`; });
-    o += `<rect x="${x(g)}" y="${y(y0)}" width="${((S - 2 * g) * sc).toFixed(1)}" height="${(X.d * sc).toFixed(1)}" fill="#E8EEF6" stroke="#16304F" stroke-width="1.6"/>`
+    const CPf = CF.diaCope ? CF.diaCope(p, q, X) : null;   // SBCOPE: the coped ends (y down in this sketch: the copes mirrored)
+    o += (CPf && !CPf.bad ? `<polygon points="${CF.copePts(g, S - g, dg - y0 - X.d, dg - y0, CPf).map(([a, b]) => `${x(a)},${y(dg - b)}`).join(' ')}" fill="#E8EEF6" stroke="#16304F" stroke-width="1.6"/>`
+      : `<rect x="${x(g)}" y="${y(y0)}" width="${((S - 2 * g) * sc).toFixed(1)}" height="${(X.d * sc).toFixed(1)}" fill="#E8EEF6" stroke="#16304F" stroke-width="1.6"/>`)
       + `<line x1="${x(g)}" y1="${y(y0 + X.tf)}" x2="${x(S - g)}" y2="${y(y0 + X.tf)}" stroke="#16304F" stroke-width="0.8"/><line x1="${x(g)}" y1="${y(y0 + X.d - X.tf)}" x2="${x(S - g)}" y2="${y(y0 + X.d - X.tf)}" stroke="#16304F" stroke-width="0.8"/>`;
-    [ec, S - ec].forEach(xb => { for (let i = 0; i < nb; i++) o += `<circle cx="${x(xb)}" cy="${y(dg / 2 + (i - (nb - 1) / 2) * sp)}" r="3" fill="#B45309"/>`; });
+    const nl = CF.cfDiaNl(q), gl = nl === 2 ? CF.cfDiaG(q) : 0, xl = nl === 2 ? [ec, ec + gl, S - ec, S - ec - gl] : [ec, S - ec];   // SB2L: both bolt lines
+    xl.forEach(xb => { for (let i = 0; i < nb; i++) o += `<circle cx="${x(xb)}" cy="${y(dg / 2 + (i - (nb - 1) / 2) * sp)}" r="3" fill="#B45309"/>`; });
     o += `<text x="${x(S / 2)}" y="${(+y(y0) - 6).toFixed(1)}" font-size="11" text-anchor="middle" fill="#16304F" font-weight="600">${esc(X.nm_)} ${X.chS ? 'channel' : 'rolled W'} diaphragm, d = ${fmt(X.d, 2)} in</text>`
       + `<line x1="${x(0)}" y1="${(+y(dg) + 16).toFixed(1)}" x2="${x(S)}" y2="${(+y(dg) + 16).toFixed(1)}" stroke="#475569" stroke-width="0.8"/><text x="${x(S / 2)}" y="${(+y(dg) + 30).toFixed(1)}" font-size="10" text-anchor="middle" fill="#475569">S = ${fmt(S, 2)} in (largest girder spacing); girder depth d = ${fmt(dg, 2)} in</text>`
-      + `<text x="${x(0)}" y="${(+y(dg) + 46).toFixed(1)}" font-size="10" fill="#475569">${nb} bolts each end at ${fmt(sp, 2)} in, ${fmt(ec, 2)} in from the web; diaphragm centred on the girder depth${D ? `; φ<tspan baseline-shift="sub" font-size="8">f</tspan>M<tspan baseline-shift="sub" font-size="8">n</tspan> = ${fmt(D.Mn, 0)} kip-in, φ<tspan baseline-shift="sub" font-size="8">v</tspan>V<tspan baseline-shift="sub" font-size="8">n</tspan> = ${fmt(D.Vn, 2)} kip` : ''}.</text>`;
+      + `<text x="${x(0)}" y="${(+y(dg) + 46).toFixed(1)}" font-size="10" fill="#475569">${nl === 2 ? `2 lines of ${nb} bolts each end at ${fmt(sp, 2)} in, lines ${fmt(gl, 2)} in apart, the first ${fmt(ec, 2)} in from the web` : `${nb} bolts each end at ${fmt(sp, 2)} in, ${fmt(ec, 2)} in from the web`}; diaphragm centred on the girder depth${D ? `; φ<tspan baseline-shift="sub" font-size="8">f</tspan>M<tspan baseline-shift="sub" font-size="8">n</tspan> = ${fmt(D.Mn, 0)} kip-in, φ<tspan baseline-shift="sub" font-size="8">v</tspan>V<tspan baseline-shift="sub" font-size="8">n</tspan> = ${fmt(D.Vn, 2)} kip` : ''}.</text>`;
     return `<svg viewBox="0 0 ${W} ${H.toFixed(0)}" style="width:100%;height:auto;max-height:60vh;background:#fff;border:1px solid #e4e7eb;border-radius:4px" role="img" aria-label="Diaphragm elevation">${o}</svg>
       <p class="note">Intermediate diaphragm looking along the girders (connection plates grey, bolts brown), nominal dimensions. Checks CFD (intermediate) and CFE (end diaphragms at the bearing lines) below; the details sheet is on the Drawings tab.</p>`;
   }
@@ -304,7 +370,7 @@
     h += dOn ? `<section class="sec"><div class="secHead">Diaphragms: elevation</div><div class="secBody">${R.DIAg && R.DIAg.length ? R.DIAg.map(q => `<h4 class="sub">Bays ${q.bays.map(j => `G${j + 1}–G${j + 2}`).join(', ')}: ${esc(q.DIA.i ? q.DIA.i.nm_ : q.shape)} (d = ${fmt(q.dg, 2)} in, G${q.s.line + 1} ${esc(q.s.label)}; engineer decision SB-24)</h4>${diaSvg({ ...B, I: { ...I, p: q.p }, R: { ...R, DIA: q.DIA } })}`).join('') : diaSvg(B)}</div></section>`   // SBDIA: the diaphragm, not the X / K truss; SB-24: one per bay depth group
       : `<section class="sec"><div class="secHead">Cross-frames: elevation</div><div class="secBody"><div data-gfxb="crossframe"></div></div></section>`;   // drawn by ui/tabgraphics-b.js from the results below
     // layout
-    h += `<section class="sec"><div class="secHead">Framing (6.7.4.2.1)</div><div class="secBody">${plan(L, dOn, { ui: true })}
+    h += `<section class="sec"><div class="secHead">Framing (6.7.4.2.1)</div><div class="secBody">${B.dflt ? '<p class="note">This project has no framing or cross-frame inputs: shown with the default framing (not saved in the project, and not used by the other tabs until it is entered on the Framing &amp; bracing input tab).</p>' : ''}${plan(L, dOn, { ui: true })}
       <div class="tscroll"><table class="tbl"><thead><tr><th>Span</th><th>Skew θ (°)</th><th class="lft">Orientation</th><th>Frames</th><th>Spacing (ft)</th><th>Conflicts</th><th></th></tr></thead><tbody>
       ${FR.orient.map(o => `<tr><td>${o.k + 1}</td><td>${fmt(o.th, 2)}</td><td class="lft">${o.o === 'normal' ? `normal, ${o.flat ? 'contiguous' : esc(o.arr)}` : 'parallel to the skew'}</td><td>${o.n}</td><td>${fmt(o.s, 3)}</td><td class="${o.conflicts ? 'fx-hi' : ''}">${o.conflicts || 0}</td><td>${wk(`fr.k${o.k}.s`)}</td></tr>`).join('')}</tbody></table></div>
       <div class="tscroll"><table class="tbl"><thead><tr><th>Girder</th><th>Intermediate frames</th><th>Largest L<sub>b</sub> (ft)</th><th class="lft">Brace points (own stations, ft)</th><th></th></tr></thead><tbody>
@@ -312,15 +378,18 @@
       <p class="note">This plate girder takes cross-section girder G${line + 1}: its brace points (bearings and ${bn}, mapped to the analysis stations proportionally within each span) are the L<sub>b</sub> points of the Flexure tab with a hand-off file of this bridge and the ${dOn ? 'diaphragm' : 'cross-frame'} bays of the Shear &amp; stiffeners tab (${br ? br.ints.length : 0} intermediate ${dOn ? 'diaphragms' : 'frames'}).</p></div></section>`;
     // f_l and DC1
     h += `<section class="sec"><div class="secHead">Flange lateral bending and DC1</div><div class="secBody"><div class="kv">
-      <div><span>f<sub>ℓ</sub> from skew, G${line + 1} (C6.10.1)</span><span>${fmt(fl.fl, 2)} ksi ${wk('flsk.fl')}</span></div>
+      <div><span>f<sub>ℓ,skew</sub>, unfactored estimate, G${line + 1} (C6.10.1, by the cross-frame lines; largest on the girder)${fl.off ? ', not used' : ''}</span><span>${fmt(fl.off ? fl.est : fl.f0, 2)} ksi ${wk('flsk.f0')}</span></div>
+      ${fl.off ? `<div id="cf-flsk-off"><span>f<sub>ℓ,skew</sub> used: the C6.10.1 estimate is excluded by the project setting (<a href="#" data-sbset="framing.flSkOn">Settings › Detailing standards</a>)</span><span>0 ksi ${wk('flsk.off')}</span></div>` : ''}
+      <div><span>γf<sub>ℓ,skew</sub>, deck placement (Constructibility)</span><span>${fmt(fl.fl, 2)} ksi ${wk('flsk.fl')}</span></div>
       <div><span>${dOn ? 'Diaphragm' : 'Cross-frame'} point loads on G${line + 1}</span><span>${XF ? `${XF.pts.length}, ${fmt(XF.tot, 2)} kip` : 'not included'}</span></div>
       ${XF ? `<div><span>Weight model</span><span>${esc(XF.X.kind === 'ovr' ? 'entered per frame' : XF.X.kind === 'dia' ? 'diaphragms' : 'angles')}${XF.X.allow ? ` + ${fmt(XF.X.allow, 0)} %` : ''}</span></div>` : ''}</div>
       ${XF ? `<details><summary class="note">Point loads (x ft : P kip)</summary><p class="note">${XF.pts.map(q => `${fmt(q.x, 2)} : ${fmt(q.P, 3)}${q.end ? ' (bearing line)' : ''}`).join('; ')}</p></details>` : ''}</div></section>`;
     // checks
     const sIds = new Set((R.steps || []).map(t => t.id)), rS = recStep(sIds), sOf = id => (id === 'cf.type' && !sIds.has(id) ? rS : id);   // SBCKN: CF10's § to the step that exists
+    const xt = (c, it, k) => ckXtra(c, it, k).map(t => `<br><span class="note">${window.SBDSub.html(t)}</span>`).join('');   // SBSIMP (#1500): the hidden text cells
     const locH = (c, it) => { const x = ckRec(c, it); return window.SBDSub.html(it.loc) + (x ? `<div class="note">Recommended: ${window.SBDSub.html(x.rec)}. In use: ${window.SBDSub.html(x.sel)}. ${wk(rS)}</div>` : ''); };
     if (C) h += `<section class="sec"><div class="secHead">${ckHead(C, dOn)}</div><div class="secBody"><div class="tscroll"><table class="tbl"><thead><tr><th>Check</th><th class="lft">Item</th><th>Demand</th><th>Resistance / limit</th><th>Ratio</th><th>Status</th><th></th></tr></thead><tbody>
-      ${C.map(c => c.items.length ? c.items.map((it, j) => `<tr>${j === 0 ? `<td rowspan="${c.items.length}" title="${esc(c.ref)}"><b>${esc(c.id)}</b><br><span class="note">${window.SBDSub.html(c.title)}</span></td>` : ''}<td class="lft">${locH(c, it)}</td><td>${isFinite(it.demand) ? big(it.demand) : esc((it.cells || [])[0] || '')}</td><td>${isFinite(it.capacity) ? big(it.capacity) : it.capacity === Infinity ? '∞' : esc((it.cells || [])[1] || '')}</td><td class="${cls(it.r)}">${isFinite(it.r) ? fmt(it.r, 3) : '—'}</td><td class="${it.st === 'fail' ? 'fx-ng' : it.st === 'warn' ? 'fx-hi' : it.st === 'na' ? 'fx-na' : 'fx-ok'}">${it.lbl ? esc(it.lbl) : stName(it.st)}</td><td>${wk(sOf(it.step))}</td></tr>`).join('')
+      ${C.map(c => c.items.length ? c.items.map((it, j) => `<tr>${j === 0 ? `<td rowspan="${c.items.length}" title="${esc(c.ref)}"><b>${esc(c.id)}</b><br><span class="note">${window.SBDSub.html(c.title)}</span></td>` : ''}<td class="lft">${locH(c, it)}</td><td>${isFinite(it.demand) ? big(it.demand) : esc((it.cells || [])[0] || '')}${xt(c, it, 0)}</td><td>${isFinite(it.capacity) ? big(it.capacity) : it.capacity === Infinity ? '∞' : esc((it.cells || [])[1] || '')}${xt(c, it, 1)}</td><td class="${cls(it.r)}">${isFinite(it.r) ? fmt(it.r, 3) : '—'}</td><td class="${it.st === 'fail' ? 'fx-ng' : it.st === 'warn' ? 'fx-hi' : it.st === 'na' ? 'fx-na' : 'fx-ok'}">${it.lbl ? esc(it.lbl) : stName(it.st)}</td><td>${wk(sOf(it.step))}</td></tr>`).join('')
         : `<tr><td title="${esc(c.ref)}"><b>${esc(c.id)}</b></td><td class="lft fx-na" colspan="6">${window.SBDSub.html(c.title)}: ${esc(c.naWhy || 'n/a')}</td></tr>`).join('')}</tbody></table></div>
       ${ckNotes(C).map(q => `<p class="note"><b>${esc(q.id)}:</b> ${window.SBDSub.html(q.note)}${q.id === 'CF10' ? ` ${wk(rS)}` : ''}</p>`).join('')}
       <p class="note">References: ${C.map(c => `${esc(c.id)} ${esc(c.ref)}`).join('; ')}.</p></div></section>`;
@@ -328,7 +397,7 @@
     if (R.frames && !dOn) h += `<section class="sec"><div class="secHead">Member forces (truss model)</div><div class="secBody"><div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Member</th><th>Length (in)</th><th>per kip of F<sub>w</sub></th>${R.combos.map(c => `<th>${esc(c.id)} T / C (kip)</th>`).join('')}</tr></thead><tbody>
       ${R.frames.map((e, i) => `<tr><td class="lft">${esc(e.lbl)}</td><td>${fmt(e.L, 2)}</td><td>${fmt(e.unit, 3)} ${wk(`cf.tr${i}`)}</td>${R.combos.map(c => c.off ? '<td class="fx-na">not used</td>' : `<td>${fmt(c.f[i].T, 2)} / ${fmt(c.f[i].Cc, 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="note">Each load combination is a separate case (AASHTO LRFD 10th Ed. Table 3.4.1-1), checked on its own; each member is designed for the largest. Strength I: the entered member forces (nothing is computed for Strength I); Strength III and V: ± |wind force| f<sub>w</sub>F<sub>w</sub> alone (not added to the Strength I forces); Constructibility: the entered forces ± brace force f<sub>br</sub>M<sub>br</sub>. The top chord work points are held by the deck.${umNote(R)}</p></div></section>`;
-    h += `<section class="sec"><div class="secHead">Worked steps</div><div class="secBody"><p class="note">Every value above links here (§). AASHTO LRFD 10th Ed. (2024).</p>${stepsHtml([...L.steps, ...fl.steps, ...(R.steps || [])])}</div></section>`;
+    h += `<section class="sec"><div class="secHead">Worked steps</div><div class="secBody"><p class="note">Every value above links here (§). AASHTO LRFD 10th Ed. (2024).</p>${stepsHtml([...L.steps, ...fl.steps, ...(R.steps || [])], 'x', C)}</div></section>`;
     return h;
   }
   function css() {
@@ -347,5 +416,19 @@
     host.querySelectorAll('[data-cfgo]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const t = host.querySelector('#st-' + a.dataset.cfgo.replace(/[^\w.-]/g, '').replace(/\./g, '\\.')); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } }));
   }
 
-  window.SBDFramingUI = { ensure, braceOf, setBrace, inputs, windCard, layoutPlan, onChange, onClick, render, build, plan, TOPICS, groups, isDia, ckHead, diaSvg, ckRec, recStep, ckNotes, CONN_HINT };
+  /* skewOffHtml(P, o) (SKOFF, 2026-12-01; engineer's request 2026-12-01): '' while the C6.10.1 skew estimate is on (the default). Off:
+     a WARNING (amber, not a check, no verdict change) where the estimate would not be 0 (a span skewed more than 20° with discontinuous
+     cross-frame lines), else a plain note; the estimate left out at each girder (engine/framing.js skewOff), linked to the setting and to
+     the Cross-frames tab that works the estimate (steps flsk). o = { id (element id), tab (the attribute of a link to an output tab:
+     'data-gotab' on the output tabs, 'data-sumtab' on the Summary), fl (an f_ℓ entered on this tab, ksi: it is used and the setting does
+     not change this tab), what (the tab's name for that sentence) } */
+  function skewOffHtml(P, o) {
+    o = o || {}; let S = null; try { S = window.SBDFraming.skewOff(P); } catch (e) { S = null; } if (!S) return '';
+    const cf = isDia(P) ? 'Diaphragms' : 'Cross-frames', ta = o.tab || 'data-gotab';
+    const lk = ` Setting: <a href="#" data-sbset="framing.flSkOn">Settings › Detailing standards › Flange lateral bending from skew</a>; the estimate is worked on the <a href="#" ${ta}="cf">${cf} tab</a> (steps flsk.f0, flsk.off).`;
+    const ent = o.fl > 0 ? ` On the ${esc(o.what || 'this')} tab f<sub>ℓ</sub> = ${fmt(o.fl, 2)} ksi is entered and used, so the setting does not change its checks.` : '';
+    return S.warn && !(o.fl > 0) ? `<div class="alert" id="${esc(o.id || 'sk-off')}" data-skoff="warn"><b>WARNING</b> (not a check; no verdict changes): ${esc(S.text)}${lk}</div>`
+      : `<p class="note" id="${esc(o.id || 'sk-off')}" data-skoff="${S.warn ? 'warn' : 'note'}"><b>Note:</b> ${esc(S.text)}${ent}${lk}</p>`;
+  }
+  window.SBDFramingUI = { skewOffHtml, ensure, braceOf, setBrace, inputs, windCard, layoutPlan, onChange, onClick, render, build, plan, TOPICS, groups, isDia, ckHead, diaSvg, ckRec, ckXtra, recStep, ckNotes, CONN_HINT, LINES_HINT, COPE_HINT };
 })();

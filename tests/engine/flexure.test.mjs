@@ -20,8 +20,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { loadShared, test, ROOT } from './harness.mjs';
+import { loadShared, test, ROOT, SBD_ARCHIVE } from './harness.mjs';
 import { gdGirderSection, gdRun } from './gd-source.mjs';
+// SBLB (#1799, 2026-12-01): the built-in project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2
+// per girder), so that the values pinned here (another feature's) stay those of before; a new project's bars are tested in sb-longbar.test.mjs
+const asSaved = P => { delete P.deckDesign; if (P.deck) delete P.deck.longBars; return P; };
 
 const W = loadShared('units.js', 'steps.js', path.join(ROOT, 'apps/steel-bridge/engine/sections.js'), path.join(ROOT, 'apps/steel-bridge/engine/owners.js'), path.join(ROOT, 'apps/steel-bridge/engine/flexure.js'));
 const FX = W.SBDFlexure, SEC = W.SBDSections, STEPS = W.SharedSteps;
@@ -34,7 +37,7 @@ const readP = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')).payloa
 let FE = null;
 function gdFe() {
   if (FE) return FE;
-  const html = fs.readFileSync(path.join(ROOT, 'Steel Bridge Design.html'), 'utf8'), ctx = {}; vm.createContext(ctx);
+  const html = fs.readFileSync(SBD_ARCHIVE, 'utf8'), ctx = {}; vm.createContext(ctx);
   let code = 'const ES = 29000;\n';
   for (const n of ['feCb', 'feAt', 'feNpr', 'feGe', 'feGeA', 'feGov']) {
     const a = html.indexOf(`\nfunction ${n}(`); assert.ok(a > 0, `${n} not found`); const b = html.indexOf('\n}\n', a); code += html.slice(a + 1, b + 3);
@@ -88,7 +91,7 @@ function rowPairs(o, r) {
 }
 /* GirderDetail's check items of one row -> ours */
 const IDS = new Set(['GS5', 'GS6', 'GS7', 'GS8', 'GS9', 'GS10', 'GS12', 'GS13', 'GS19']);
-function itemPairs(CK, byName, mine) {
+function itemPairs(CK, byName, mine, prj0) {
   const out = [];
   for (const c of CK) { if (!IDS.has(c.id)) continue;
     for (const it of c.items) {
@@ -103,6 +106,8 @@ function itemPairs(CK, byName, mine) {
       if (!q) { out.push([`${nm} ${c.id} ${key}: missing`, 0, 1]); continue; }
       if (it.st === 'na' || it.oos) { out.push([`${nm} ${c.id} ${key} na`, !q.inUse && !isFinite(q.ratio), true]); continue; }
       if (c.id === 'GS19') { out.push([`${nm} GS19`, q.ok, it.st === 'pass']); continue; }
+      if (c.id === 'GS5') {   // DUCT-Q2 (engineer 2026-12-01): this engine's GS5 takes D_t = d + t_s, haunch neglected (C6.10.7.3); GirderDetail D_t with the haunch: compared on its D_t, and the capacity checked
+        out.push([`${nm} GS5 capacity 0.42(d + t_s)`, q.capacity, 0.42 * (o.d + prj0.deck.ts)]); out.push([`${nm} GS5 ratio on D_t with the haunch`, q.demand / (0.42 * o.Dt), it.r]); out.push([`${nm} GS5 pass on D_t with the haunch`, q.demand <= 0.42 * o.Dt + 1e-9, it.st === 'pass']); continue; }
       out.push([`${nm} ${c.id} ${key} ratio`, q.ratio, it.r]); out.push([`${nm} ${c.id} ${key} pass`, q.ok, it.st === 'pass']);
       if (/not the method in use/.test(it.loc)) out.push([`${nm} ${c.id} ${key} in use`, q.inUse, false]);   // GirderDetail marks a failing item of the other method only
       else if (!q.inUse) out.push([`${nm} ${c.id} ${key} not in use, passes`, q.ok, true]);
@@ -130,7 +135,7 @@ function runCase(GS, name, prj, locs, skews, over) {
   G.rows.forEach(o => { mine[o.name] = o; });
   R.rows.forEach((r, i) => { stats.rows++; cmp(rowPairs(G.rows[i], r), `${name} ${r.name}`);
     if (!r.pos) { const k = name.replace(/_G\d.*$/, ''); (stats.a6[k] = stats.a6[k] || { ok: 0, no: 0, skew: 0 }); stats.a6[k][r.A6.ok ? 'ok' : 'no']++; if (r.A6.why.some(s => /skewed/.test(s))) stats.a6[k].skew++; } });
-  const ip = itemPairs(CK, null, mine); stats.items += ip.length; cmp(ip, name);
+  const ip = itemPairs(CK, null, mine, prj); stats.items += ip.length; cmp(ip, name);
   return { R, G };
 }
 
@@ -245,7 +250,7 @@ test('hand check: built-in positive-flexure row (Span 1), compact composite sect
   //   Ȳ = (0.75/2)[(1687.5 + 900 − 3100.8)/600 + 1] = 0.375(0.14450) = 0.054188 in; D_cp = 0 -> compact (2D_cp/t_w = 0 ≤ 90.6)
   // d = 61.875; D_t = 61.875 + 2 + 8 = 71.875; y_p = 61.875 − 0.054188 = 61.820813; D_p = 71.875 − 61.8208 = 10.0542 in
   // D_p/D_t = 0.13988 > 0.1 -> M_n = M_p(1.07 − 0.7(0.13988)) = 0.97208 M_p
-  // Ductility: D_p = 10.054 ≤ 0.42(71.875) = 30.19 in
+  // Ductility: D_p = 10.054 ≤ 0.42(69.875) = 29.35 in (D_t without the haunch, C6.10.7.3; DUCT-Q2)
   // M_u = 1.25(1450 + 210) + 1.50(240) + 1.75(1650) = 2075 + 360 + 2887.5 = 5322.5 kip-ft
   const prj = { deck: { ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } } }, mat: { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 }, n: SEC.modularRatio(4, 0.15, 1, 'exact').n, G: FX.factors(), a6: {} };
   const r = FX.location({ name: 'Span 1', region: 'pos', cont: true, plates: { D: 60, tw: 0.5625, topB: 16, topT: 0.75, botB: 16, botT: 1.125 }, beff: 114, Lb: 25, Cb: 1, fl: 0,
@@ -254,7 +259,8 @@ test('hand check: built-in positive-flexure row (Span 1), compact composite sect
   assert.equal(r.compact, true); close(r.Dp, 71.875 - (61.875 - r.pl.Yb), 1e-12, 'D_p'); close(r.Dp, 10.0542, 1e-5, 'D_p (rounded)');
   close(r.Mn0, r.pl.Mp * (1.07 - 0.7 * r.Dp / 71.875), 1e-12, 'M_n'); close(r.Mn0 / r.pl.Mp, 0.97208, 1e-5, 'M_n/M_p');
   const g6 = r.checks.find(c => c.id === 'GS6'); close(g6.demand, 5322.5, 1e-12, 'GS6 demand'); close(g6.capacity, Math.min(r.Mn0, r.cap13), 0, 'GS6 capacity');
-  const g5 = r.checks.find(c => c.id === 'GS5'); close(g5.capacity, 0.42 * 71.875, 1e-12, 'GS5'); assert.equal(g5.ok, true);
+  // DUCT-Q2 (2026-12-01): GS5 with D_t = d + t_s = 61.875 + 8 = 69.875 in, the haunch neglected (C6.10.7.3): 10.054 ≤ 0.42(69.875) = 29.35 in (before 0.42(71.875) = 30.19)
+  const g5 = r.checks.find(c => c.id === 'GS5'); close(r.DtD, 69.875, 1e-12, 'D_t, GS5'); close(g5.capacity, 0.42 * 69.875, 1e-12, 'GS5'); assert.equal(g5.ok, true);
   // SB2-C1 (display only): each factor × moment is written with parentheses, also for a positive moment (before: "1.251450.00")
   assert.equal(STEPS.line(r.steps.find(x => x.id === 'fx.Mu'), false).split(' = ').slice(-2).join(' = '), '1.25(1450.00) + 1.25(210.00) + 1.50(240.00) + 1.75(1650.00) = 5322.5 kip-ft');
   assert.match(STEPS.line(r.steps.find(x => x.id === 'fx.Ms'), false), /1450\.00 \+ 210\.00 \+ 240\.00 \+ 1\.30\(1650\.00\)/);
@@ -304,8 +310,10 @@ test('SB2-R2 hand check: built-in project, this app\'s analysis, G1 x = 109.99 f
   const A = f => path.join(ROOT, 'apps/steel-bridge', f);
   const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', A('engine/model.js'), A('engine/sections.js'), A('engine/flexure.js'), A('engine/owners.js'), 'lldf.js', A('engine/lldf.js'), A('engine/loads.js'),
     A('engine/shear.js'), A('engine/stiffeners.js'), A('engine/analysis.js'), A('engine/fatigue.js'), A('engine/rating.js'), A('engine/framing.js'), A('ui/shear.js'), A('ui/flexure.js'), A('ui/rating.js'));
-  const R = U.SBDRatingUI.build({ P: U.SBDModel.defaultProject(), g: 0, src: 'analysis' }); assert.ok(!R.err, R.err);
-  const r = R.flex.rows.find(q => Math.abs(q.x - 109.99) < 1e-6), c = r.checks.find(q => q.id === 'GS7');
+  const R = U.SBDRatingUI.build({ P: asSaved(U.SBDModel.defaultProject()), g: 0, src: 'analysis' }); assert.ok(!R.err, R.err);
+  // A3 (2026-11-19): moved from x = 109.99 ft (left of the pier at 110 ft) to 110.01 ft: the row left of the pier now takes its own unbraced segment
+  // (90.20 to 110 ft, L_b = 19.80 ft, F_nc 50 ksi, no longer this case); 110.01 ft takes the segment 110 to 133.33 ft that 109.99 ft took before.
+  const r = R.flex.rows.find(q => Math.abs(q.x - 110.01) < 1e-6), c = r.checks.find(q => q.id === 'GS7');
   // f_bu = 39.667 ksi; nonprismatic L_b (6.10.8.2.3c): F_e = γ_e f_bu,gov = 0.88119(39.683) = 34.968 ksi = F_cr = F_nc,LTB; F_nc,FLB = 50 -> F_nc = 34.968
   // f_bu/F_cr = 1.1344 ≥ 1: AF undefined; f_l = 0 -> amplified f_l = 0; GS7 = (39.667 + 0/3)/34.968 = 1.1344 (before: NaN, not reported)
   // (the Rating tab's framing gives 39.670 / 34.968 here: L_b from the project's cross-frames)
@@ -317,7 +325,7 @@ test('SB2-R2 hand check: built-in project, this app\'s analysis, G1 x = 109.99 f
   const F = FX.fromPayload(R.pl, { owner: 'AASHTO', Lb: 25 }), G = FX.girder(F.locs.map(L => ({ ...L, fl: 7.5 })), F.prj, { supports: F.supports });
   assert.equal(G.gov.gov.ratio, Infinity); assert.equal(G.gov.gov.ng, FX.AMP_NG); assert.equal(G.gov.gov.ok, false);
   // GirderDetail (SB2-R2, #485) at that row: the same GS7 ratio, f_l = 0
-  const GS = gdGirderSection(), L = F.locs.find(q => Math.abs(q.x - 109.99) < 1e-6), mine = FX.girder([L], F.prj, {}).rows[0].checks.find(k => k.id === 'GS7');
+  const GS = gdGirderSection(), L = F.locs.find(q => Math.abs(q.x - 110.01) < 1e-6), mine = FX.girder([L], F.prj, {}).rows[0].checks.find(k => k.id === 'GS7');
   const { R: GR, CK } = gdRunCase(GS, gdModule(GS, F.prj, [gdRow(GS, L, 0)]), (F.prj.a6 && F.prj.a6.skews) || []);
   const it = CK.find(k => k.id === 'GS7').items[0]; assert.ok(Math.abs(it.r - mine.ratio) < 1e-9, `GirderDetail ${it.r} vs ${mine.ratio}`); assert.equal(GR.rows[0].am.fl, 0);
 });

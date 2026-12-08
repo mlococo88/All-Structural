@@ -23,6 +23,9 @@ if (!fs.existsSync(path.join(tree, 'apps/steel-bridge/index.html'))) {
 }
 const W = loadShared(path.join(REPO, 'apps/steel-bridge/engine/model.js'));
 const P0 = W.SBDModel.defaultProject(); P0.framing = { ...W.SBDModel.defaultFraming(), splices: [82] };
+// SBLB (#1799, 2026-12-01): the project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2), which REF
+// and the working tree must read alike (§5); a new project's longitudinal bars (#1799's §4 change) are checked in tests/engine/sb-longbar.test.mjs
+delete P0.deckDesign; delete P0.deck.longBars;
 // [name, output tab, the graphic's card, a table row to select first (null: the default selection)]
 const LIST = [['analysis', 'an', '#gfx_an', null], ['flexure-elevation', 'flex', '#gfx_fx .gfx-a', null], ['flexure-checks', 'flex', '#gfx_fx .gfx-b', null],
   ['flexure-elevation (row 5)', 'flex', '#gfx_fx .gfx-a', '[data-fxsel]'], ['flexure-checks (row 5)', 'flex', '#gfx_fx .gfx-b', '[data-fxsel]'],
@@ -32,12 +35,13 @@ const LIST = [['analysis', 'an', '#gfx_an', null], ['flexure-elevation', 'flex',
   ['welds', 'wt', '[data-gfxb="welds"]', null], ['welds (fw 3)', 'wt', '[data-gfxb="welds"]', 'tr[data-wt="fw:3"]'], ['rating', 'rt', '[data-gfxb="rating"]', null], ['rating (row 40)', 'rt', '[data-gfxb="rating"]', 'tr[data-rt="40"]']];
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 
-async function grab(file) {
+async function grab(file, opt) {   // opt.noArrows (LDRA, 2026-12-02): this tree with the arrowheads switched off in the page
   const { b, p, errs } = await openPage(file, { vw: 1400, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(P0) } });
   const settle = (t = 240000) => p.waitForFunction(() => !document.querySelector('#out .alert.stale:not([hidden])') && !/Calculating|updating/.test((document.querySelector('#autoMsg') || {}).textContent || '') && !/Calculating/.test(((document.querySelector('#out') || {}).innerText || '').slice(0, 400)), null, { timeout: t });
   const out = {};
   try {
     await p.waitForSelector('#tabBar [data-otab="an"]');
+    if (opt && opt.noArrows) await p.evaluate(() => { const X = window.SharedDxf, d0 = X.drawing; X.drawing = o => d0({ ...(o || {}), dimArrows: false }); if (window.SBDDrawings) window.SBDDrawings.arrow = () => {}; });   // LDRA: dimension ticks and no leader arrows, as REF
     await p.evaluate(() => { window.__dxf = []; window.SharedDxf.download = (txt, name) => { window.__dxf.push(txt); }; });
     for (const [name, tab, sel, pre] of LIST) {
       if (ONLY.length && !ONLY.some(q => name.startsWith(q))) continue;
@@ -52,10 +56,23 @@ async function grab(file) {
   return out;
 }
 
+/* Intended changes against a REF that predates them, each an exact [line number (1-based), REF line, new line] of one graphic's DXF text; a graphic
+   passes when every line that differs is listed (and nothing else differs). Once REF contains the change the texts are equal and the list is unused.
+   DUCT-Q2 (#1814, engineer 2026-12-01): GS5 ductility takes D_t = d + t_s (haunch neglected, C6.10.7.3): the DUCT bar of the checks chart at row 5
+   (x = 72.00 ft) is taller, ratio 0.3331 -> 0.3426 (label 0.33 -> 0.34; bar top and label y). */
+const INTENDED = { 'flexure-checks (row 5)': [[2794, '-111.347101', '-110.870453'], [2804, '-111.347101', '-110.870453'], [2818, '-108.947101', '-108.470453'], [2824, '0.33', '0.34'], [2830, '-108.947101', '-108.470453']] };
+const sameOrIntended = (n, x, y) => { if (x === y) return true; const A = x.split('\n'), B = (y || '').split('\n'), L = INTENDED[n] || []; if (A.length !== B.length || !L.length) return false;
+  for (let i = 0; i < A.length; i++) if (A[i] !== B[i] && !L.some(([ln, f, t]) => ln === i + 1 && A[i].trim() === f && B[i].trim() === t)) return false; return true; };
 const t0 = Date.now();
 try {
-  const [a, c] = [await grab(path.join(tree, 'apps/steel-bridge/index.html')), await grab(path.join(REPO, 'apps/steel-bridge/index.html'))];
+  /* LDRA (#1821, engineer request 2026-12-02): every leader and dimension of the Steel Bridge DXF output ends in a filled arrowhead (an intended
+     change of every graphic with a dimension or a leader). So this tree is captured twice: with the arrowheads switched off in the page (c: must
+     equal REF byte for byte, as before: nothing else changed) and as it is (w: the same graphics, each that has a DIMENSION now with the arrow
+     dimension style SDA… and filled SOLID arrowheads). Once REF contains LDRA, c is no longer equal (REF has the arrows); then drop noArrows. */
+  const hasArrows = String(execFileSync('git', ['-C', REPO, 'show', `${REF}:shared/dxf.js`], { encoding: 'utf8' })).includes('dimArrows');
+  const [a, c, w] = [await grab(path.join(tree, 'apps/steel-bridge/index.html')), await grab(path.join(REPO, 'apps/steel-bridge/index.html'), { noArrows: !hasArrows }), await grab(path.join(REPO, 'apps/steel-bridge/index.html'))];
+  Object.keys(w).forEach(n => { if (/\nDIMENSION\r?\n/.test(w[n])) { assert.match(w[n], /\nSDA[0-9P]+\r?\n/, `${n}: the arrow dimension style (LDRA)`); assert.match(w[n], /\nSOLID\r?\n/, `${n}: filled arrowheads (LDRA)`); } });
   const names = Object.keys(a); assert.ok(names.length > 0, 'graphics');
-  names.forEach(n => { assert.ok(/SECTION/.test(a[n]) && /EOF/.test(a[n]), `${n}: a DXF from ${REF}`); assert.ok(a[n] === c[n], `${n}: the DXF differs from ${REF} (${a[n].length} vs ${(c[n] || '').length} chars)`); });
-  console.log(`ok  Download DXF unchanged from ${REF} (${sha}): ${names.length} graphics byte-identical (${names.map(n => `${n} ${hash(a[n])}`).join(', ')}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  names.forEach(n => { assert.ok(/SECTION/.test(a[n]) && /EOF/.test(a[n]), `${n}: a DXF from ${REF}`); assert.ok(sameOrIntended(n, a[n], c[n]), `${n}: the DXF differs from ${REF} (${a[n].length} vs ${(c[n] || '').length} chars)`); });
+  console.log(`ok  Download DXF unchanged from ${REF} (${sha}): ${names.length} graphics byte-identical or with only the listed intended changes (${names.map(n => `${n} ${hash(a[n])}`).join(', ')}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } catch (e) { console.log('FAIL', e.message); process.exitCode = 1; }

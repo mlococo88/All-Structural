@@ -90,6 +90,7 @@
     const errors = [], g = k => nm(p[k]);
     ['Fexx', 'ts', 'beff', 'fc', 'wc', 'K1'].forEach(k => { if (!(g(k) > 0)) errors.push(`"${k}" must be positive.`); }); ['hh', 'Ar', 'dr'].forEach(k => { if (!(g(k) >= 0)) errors.push(`"${k}" must be zero or positive.`); });
     const fw = numRows(p.fw, FSPEC, 'Weld location', errors), tr = numRows(p.tr, TSPEC, 'Transition', errors);
+    fw.forEach(r => { const o = p.fw[r.i] && p.fw[r.i].tF; if (o && [o.tw, o.topT, o.botT].every(v => isFinite(+v) && +v > 0)) r.tF = { tw: +o.tw, topT: +o.topT, botT: +o.botT }; });   // UWS: the plates as ordered (minimum fillet weld, FW4)
     if (!fw.length && !tr.length) errors.push('Add at least one weld location or transition.');
     if (errors.length) return { errors };
     const MR = SEC().modularRatio(g('fc'), g('wc'), g('K1'), p.nRule), dk = { ts: g('ts'), hh: h0 ? 0 : g('hh'), beff: g('beff'), n: MR.n, Ar: g('Ar'), dr: g('dr') };
@@ -104,7 +105,7 @@
       r.vuT = sum(r.terms.map(t => t.vt)); r.vuB = sum(r.terms.map(t => t.vb));
       r.Rw = 2 * 0.6 * PHI_E2 * Fexx * 0.707 * r.w; r.Rweb = PHI_VU * 0.58 * Fuw * r.tw;
       const Lt = r.terms[3]; r.frT = G('fat') * r.Vfr * Lt.Qt / Lt.I / (2 * 0.707 * r.w); r.frB = G('fat') * r.Vfr * Lt.Qb / Lt.I / (2 * 0.707 * r.w);
-      r.wminT = wMinFor(Math.max(r.topT, r.tw)); r.wminB = wMinFor(Math.max(r.botT, r.tw)); });
+      { const o = r.tF || r; r.wminT = wMinFor(Math.max(o.topT, o.tw)); r.wminB = wMinFor(Math.max(o.botT, o.tw)); } });   // UWS: Table 6.13.3.4-1 on the plates as ordered (r.tF, uncoated weathering steel), else the plates
     tr.forEach(r => { const s = r.fl === 'bot' ? { tw: r.tw, topB: r.ob, topT: r.ot, botB: r.b1, botT: r.t1 } : { tw: r.tw, topB: r.b1, topT: r.t1, botB: r.ob, botT: r.ot }, dkr = rowDk(dk, r), S = secSet(r.D, s, dkr);
       const y = r.fl === 'bot' ? r.t1 / 2 : S.s.d - r.t1 / 2, f = (M, sec) => M * 12 * (y - sec.yb) / sec.I;
       r.fp = Math.abs(f(r.dMp, S.cn)); r.fn = Math.abs(f(r.dMn, S.r)); r.df = G('fat') * (r.fp + r.fn); r.cat = r.ground === 'yes' ? 'B' : 'C'; r.th = r.cat === 'B' ? 16 : 10;
@@ -189,7 +190,7 @@
       [['T', 'top', r.frT, L.Qt], ['B', 'bottom', r.frB, L.Qb]].forEach(([k, f, v, Q]) => w.add({ id: `fat${k}`, label: `Fatigue I shear stress range on the weld throat, ${f} (FW3)`, sym: '\\gamma(\\Delta f)', eq: '\\frac{\\gamma V_{f}Q/I}{2(0.707w)} \\le (\\Delta F)_{TH}',
         sub: `\\frac{${n2(R.g.fat)}(${n2(r.Vfr)})(${n2(Q)})/${g0(L.I)}}{2(0.707)(${n4(r.w)})} = ${n2(v)} ${ge(8, v) ? '\\le' : '\\gt'} 8.0`, value: v, unit: 'ksi', d: 2, ref: `${ED} Table 6.6.1.2.3-1 (Category F), Table 6.6.1.2.5-3`, ok: ge(8, v),
         note: 'Short-term composite section (n). Base metal at the continuous longitudinal welds (Category B) is the flange stress range check (GS17, Fatigue tab).' })); }
-    [['T', 'top', r.topT, r.wminT], ['B', 'bottom', r.botT, r.wminB]].forEach(([k, f, t, m]) => w.add({ id: `wmin${k}`, label: `Minimum fillet weld size, ${f} flange (FW4)`, sym: 'w \\ge w_{min}', eq: '', sub: `${n4(r.w)} ${ge(r.w, m) ? '\\ge' : '\\lt'} ${n4(m)}`, value: m / r.w, unit: '', d: 3, ref: `${ED} Table 6.13.3.4-1`, ok: ge(r.w, m), note: `Thicker part joined: ${frac(Math.max(t, r.tw))} in (${Math.max(t, r.tw) > 0.75 + 1e-9 ? 'over 3/4 in: 5/16 in' : 'up to 3/4 in: 1/4 in'}).` }));
+    { const o = r.tF || r; [['T', 'top', o.topT, r.wminT], ['B', 'bottom', o.botT, r.wminB]].forEach(([k, f, t, m]) => w.add({ id: `wmin${k}`, label: `Minimum fillet weld size, ${f} flange (FW4)`, sym: 'w \\ge w_{min}', eq: '', sub: `${n4(r.w)} ${ge(r.w, m) ? '\\ge' : '\\lt'} ${n4(m)}`, value: m / r.w, unit: '', d: 3, ref: `${ED} Table 6.13.3.4-1`, ok: ge(r.w, m), note: `Thicker part joined: ${frac(Math.max(t, o.tw))} in (${Math.max(t, o.tw) > 0.75 + 1e-9 ? 'over 3/4 in: 5/16 in' : 'up to 3/4 in: 1/4 in'}).${r.tF ? ' Uncoated weathering steel: the plates as ordered (the other checks of this location use the design plates, less the sacrificial thickness).' : ''}` })); }
     return w.steps;
   }
   function trSteps(R, r) {
@@ -205,8 +206,8 @@
       else if (r.wType === 'taper') w.add({ id: 'slW', label: 'Width transition taper (TR3)', sym: '\\frac{(b_{2} - b_{1})/2}{L_{w}} \\le \\frac{1}{2.5}', eq: '', sub: isFinite(r.slopeW) ? `\\frac{${n3(r.dbw)}}{${n2(r.Lw)}} = ${n3(r.slopeW)} ${ge(0.4, r.slopeW) ? '\\le' : '\\gt'} 0.400` : '\\text{no taper length}', value: r.slopeW / 0.4, unit: '', d: 3, ref: `${ED} Art. 6.13.6.2; Table 6.6.1.2.3-1 (5.2)`, ok: ge(0.4, r.slopeW) });
       else w.add({ id: 'slW', label: 'Width transition (TR3)', sym: '', eq: '', sub: '\\text{widths differ but no transition is detailed}', value: 'none', unit: '', d: 0, ref: `${ED} Art. 6.13.6.2`, ok: false }); }
     const a = r.t1 / r.t2, b = r.A1 / r.A2;
-    w.add({ id: 'pt', label: 'Thickness proportion (TR4)', sym: '\\frac{t_{1}}{t_{2}} \\ge 0.5', eq: '', sub: `\\frac{${n4(r.t1)}}{${n4(r.t2)}} = ${n3(a)}`, value: a, unit: '', d: 3, ref: 'Practice (AASHTO/NSBA G12.1)', ok: ge(a, 0.5), note: ge(a, 0.5) ? '' : 'Warning: an abrupt change concentrates stress.' });
-    w.add({ id: 'pa', label: 'Area proportion (TR4)', sym: '\\frac{A_{1}}{A_{2}} \\ge 0.5', eq: '', sub: `\\frac{${n2(r.b1)}(${n4(r.t1)})}{${n2(r.b2)}(${n4(r.t2)})} = ${n3(b)}`, value: b, unit: '', d: 3, ref: 'Practice (AASHTO/NSBA G12.1)', ok: ge(b, 0.5), note: ge(b, 0.5) ? '' : 'Warning: a change this small rarely saves enough steel to pay for the butt weld.' });
+    w.add({ id: 'pt', label: 'Thickness proportion (TR4)', sym: '\\frac{t_{1}}{t_{2}} \\ge 0.5', eq: '', sub: `\\frac{${n4(r.t1)}}{${n4(r.t2)}} = ${n3(a)}`, value: a, unit: '', d: 3, ref: 'Practice (AASHTO/NSBA G12.1)', ratio: false, ok: ge(a, 0.5), note: ge(a, 0.5) ? '' : 'Warning: an abrupt change concentrates stress.' });
+    w.add({ id: 'pa', label: 'Area proportion (TR4)', sym: '\\frac{A_{1}}{A_{2}} \\ge 0.5', eq: '', sub: `\\frac{${n2(r.b1)}(${n4(r.t1)})}{${n2(r.b2)}(${n4(r.t2)})} = ${n3(b)}`, value: b, unit: '', d: 3, ref: 'Practice (AASHTO/NSBA G12.1)', ratio: false, ok: ge(b, 0.5), note: ge(b, 0.5) ? '' : 'Warning: a change this small rarely saves enough steel to pay for the butt weld.' });
     return w.steps;
   }
 
@@ -239,8 +240,9 @@
     const chg = (D.segs || []).slice(0, -1).map(s => s.x1).filter(x => x > 1e-6 && x < Lt - 1e-6 && !sup.some(v => Math.abs(v - x) < 1e-6));
     chg.forEach(x => { pts.push([x, 'L', `x = ${n2(x)} ft, left of the plate change`]); pts.push([x, 'R', `x = ${n2(x)} ft, right of the plate change`]); });
     pts.sort((a, b) => a[0] - b[0] || (a[1] === 'L' ? -1 : 1));
-    pts.forEach(([x, s, name]) => { const p = D.segAt(s === 'L' ? x - 1e-6 : x + 1e-6), tmax = Math.max(p.topT, p.botT, p.tw), wv = opt.w === '' || opt.w == null ? wMinFor(tmax) : nm(opt.w);
-      const row = { name, x, side: s, D: p.D, tw: p.tw, topB: p.topB, topT: p.topT, botB: p.botB, botT: p.botT, w: wv, VDC1: side('DC1', x, s), VDC2: side('DC2', x, s), VDW: side('DW', x, s), VLL: side('LL', x, s), Vfr: side('F', x, s) };
+    pts.forEach(([x, s, name]) => { const p = D.segAt(s === 'L' ? x - 1e-6 : x + 1e-6); if (p.rolled) return;   // ROLL (2026-11-23): no flange-to-web weld on a rolled shape (segAt marks it; absent before)
+      const tO = p.tF || p, tmax = Math.max(tO.topT, tO.botT, tO.tw), wv = opt.w === '' || opt.w == null ? wMinFor(tmax) : nm(opt.w);   // UWS: the minimum weld from the plates as ordered (p.tF)
+      const row = { name, x, side: s, D: p.D, tw: p.tw, topB: p.topB, topT: p.topT, botB: p.botB, botT: p.botT, ...(p.tF ? { tF: { ...p.tF } } : {}), w: wv, VDC1: side('DC1', x, s), VDC2: side('DC2', x, s), VDW: side('DW', x, s), VLL: side('LL', x, s), Vfr: side('F', x, s) };
       if (opt.beff > 0) row.beff = opt.beff;
       const ut = { VUT: side('UT', x, s), VUF: side('UF', x, s) }; if (ut.VUT || ut.VUF) row.ut = ut;
       if (D.PL) { const q = side('PL', x, s); if (q) row.pl = { VLL: [q, row.VLL] }; }   // GD45: the pedestrian part of LL+IM (no m on it)

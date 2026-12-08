@@ -13,14 +13,14 @@
   const GROUPS = [
     ['Geometry: girder and composite section', [
       ['L', 'Design span length (℄ bearing to ℄ bearing)', 'ft', 'L', { goin: 'layout' }, ''],
-      ['h', 'Girder depth', 'in', 'g.h', { goin: 'gird' }, ''],
-      ['A<sub>g</sub>', 'Gross girder area', 'in²', 'g.A', { goin: 'gird' }, ''],
-      ['I<sub>g</sub>', 'Gross girder moment of inertia', 'in⁴', 'g.I', { goin: 'gird' }, ''],
-      ['y<sub>b</sub>', 'Girder centroid above the soffit', 'in', 'g.yb', { goin: 'gird' }, ''],
+      ['h', 'Girder depth', 'in', 'g.h', { goin: 'gird@card-shape' }, ''],
+      ['A<sub>g</sub>', 'Gross girder area', 'in²', 'g.A', { goin: 'gird@card-shape' }, ''],
+      ['I<sub>g</sub>', 'Gross girder moment of inertia', 'in⁴', 'g.I', { goin: 'gird@card-shape' }, ''],
+      ['y<sub>b</sub>', 'Girder centroid above the soffit', 'in', 'g.yb', { goin: 'gird@card-shape' }, ''],
       ['y<sub>t</sub>', 'Girder centroid to the top', 'in', 'g.yt', 'sec.g.yt', ''],
       ['S<sub>b</sub>', 'Girder section modulus, bottom', 'in³', 'g.Sb', 'sec.g.Sb', ''],
       ['S<sub>t</sub>', 'Girder section modulus, top', 'in³', 'g.St', 'sec.g.St', ''],
-      ['b<sub>w</sub>', 'Web width (shear)', 'in', 'g.bw', { goin: 'gird' }, ''],
+      ['b<sub>w</sub>', 'Web width (shear)', 'in', 'g.bw', { goin: 'gird@card-shape' }, ''],
       ['w<sub>g</sub>', 'Girder self-weight', 'klf', 'g.wsw', 'sec.g.wsw', '3.5.1'],
       ['b<sub>eff</sub>', 'Effective flange width of the deck', 'in', 'cp.beff', 'sec.beff', '4.6.2.6.1'],
       ['A<sub>c</sub>', 'Composite area (transformed)', 'in²', 'cp.Ac', 'sec.Ac', '4.6.2.6'],
@@ -52,11 +52,11 @@
       ['M<sub>u</sub>', 'Factored moment at midspan, Strength I', 'kip-ft', 'MuMid', 'fx.Mu', 'Table 3.4.1-1', 12]]],
     ['Prestressing strands', [
       ['N', 'Number of strands', '—', 'ss.Ntot', 'sec.N', ''],
-      ['n<sub>h</sub>', 'Number of draped strands', '—', 'ss.nh', { goin: 'gird' }, ''],
+      ['n<sub>h</sub>', 'Number of draped strands', '—', 'ss.nh', { goin: 'gird@base.harp.n' }, ''],
       ['A<sub>ps</sub>', 'Area of prestressing steel', 'in²', 'ss.Aps', 'sec.Aps', ''],
       ['y<sub>ps</sub>', 'Strand centroid above the soffit, midspan', 'in', 'ss.cgsMid', 'sec.cgsMid', ''],
       ['e<sub>m</sub>', 'Strand eccentricity at midspan', 'in', 'ss.eMid', 'sec.eMid', ''],
-      ['e<sub>end</sub>', 'Strand eccentricity at the end', 'in', 'ss.eEnd', { goin: 'gird' }, ''],
+      ['e<sub>end</sub>', 'Strand eccentricity at the end', 'in', 'ss.eEnd', { goin: 'gird@card-rows' }, ''],
       ['ℓ<sub>t</sub>', 'Transfer length', 'in', 'ss.lt', 'sec.lt', '5.9.4.3.1'],
       ['ℓ<sub>d</sub>', 'Development length, bonded strand', 'in', 'ldBonded', 'sh.ldB', '5.9.4.3.2'],
       ['ℓ<sub>d,db</sub>', 'Development length, debonded strand', 'in', 'ldDebond', 'sh.ldD', '5.9.4.3.3'],
@@ -149,7 +149,7 @@
       return `<tr data-nm="${k.esc(rowText(e))}"><td class="lft nm-s">${e[0]}</td><td class="lft">${e[1]}</td><td class="lft">${e[2]}</td><td>${cell(ctx, e)}</td><td class="lft">${e[5] ? k.esc(e[5]) : '—'}</td><td>${link(ctx, e)}</td></tr>`; }).join('')}</tbody>`).join('');
     return k.card('Nomenclature: the symbols of the design with their values', `<div class="fRow"><label for="o_nmQ">Search</label><input type="search" id="o_nmQ" placeholder="symbol, description or article" value="${k.esc(S.q)}" autocomplete="off"><span class="note" id="nmCount"></span></div>
       <div class="tscroll"><table class="tbl" id="nmTbl"><thead><tr><th class="lft">Symbol</th><th class="lft">Description</th><th class="lft">Unit</th><th>Value</th><th class="lft">Article</th><th>Worked</th></tr></thead>${body}</table></div>
-      <p class="note">${n} symbols. Every value is the engine's for the girder type and line chosen above (or the entered input) and follows the inputs. Articles: AASHTO LRFD 10th Ed. (2024) unless marked MBE (the Manual for Bridge Evaluation, as the Rating tab). "§" opens the worked step on its result tab; "input" the input tab where the value is entered. Moments kip-ft, shears kip. Flexure at the engine's midspan station; shear at the station the Shear tab works (the critical section).</p>`, 'card-nom');
+      <p class="note">${n} symbols. Every value is the engine's for the girder type and line chosen above (or the entered input) and follows the inputs. Articles: AASHTO LRFD 10th Ed. (2024) unless marked MBE (the Manual for Bridge Evaluation, 4th Ed. (2026), as the Rating tab). "§" opens the worked step on its result tab; "input" the input tab where the value is entered. Moments kip-ft, shears kip. Flexure at the engine's midspan station; shear at the station the Shear tab works (the critical section).</p>`, 'card-nom');
   }
   function filter(el) {
     const q = S.q.trim().toLowerCase(), rows = el.querySelectorAll('#nmTbl tr[data-nm]'); let shown = 0;

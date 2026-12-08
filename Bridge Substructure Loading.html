@@ -297,6 +297,7 @@ svg.vk-chart text { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stro
 <script>window.addEventListener('beforeprint', function () { try { if (typeof slrPrintPrep === 'function') slrPrintPrep(); } catch (e) { } });</script>
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- SLPDF (2026-12-08): "Save PDF" on the Report tab, beside Print report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use) -->
 <script src="shared/list-input.js"></script>
 <!-- PLIB (2026-11-02): saved-project list (Save / Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -499,6 +500,11 @@ const f3 = v => isFinite(v) ? v.toFixed(3) : '—';
 const rad = d => d * Math.PI / 180;
 const today = () => new Date().toISOString().slice(0, 10);
 const ftin = ft => { if (!isFinite(ft)) return '—'; const s = ft < 0 ? '-' : ''; let a = Math.abs(ft), f = Math.floor(a + 1e-9), i = (a - f) * 12; i = Math.round(i * 4) / 4; if (i >= 12) { f += 1; i = 0; } return `${s}${f}'-${i % 1 ? i.toFixed(2).replace(/0$/, '') : i}"`; };
+function ftin16(ft) {   // SLD16 (2026-12-08, display only): the drawings' dimension text, feet-inches to the nearest 1/16 in (as Steel Bridge DIM16), always ft'-in as ftin: 7'-3 5/8", 46'-0 13/16", 0'-9"; a value that rounds to zero reads 0'-0"
+  if (!isFinite(ft)) return '—'; const a = Math.round(Math.abs(ft) * 192) / 16, s = ft < 0 && a > 0 ? '-' : ''; let f = Math.floor(a / 12 + 1e-9), r = a - f * 12; if (r >= 12 - 1e-9) { f++; r = 0; }
+  const w = Math.floor(r + 1e-9); let n = Math.round((r - w) * 16), d = 16; while (n && n % 2 === 0) { n /= 2; d /= 2; }
+  return `${s}${f}'-${w}${n ? ` ${n}/${d}` : ''}"`;
+}
 
 const TYPES = [['mcb', 'Multi-column bent'], ['ham', 'Hammerhead'], ['wall', 'Wall pier'], ['pile', 'Pile bent'], ['abut', 'Abutment']];
 const TYPE_NAME = Object.fromEntries(TYPES);
@@ -826,8 +832,8 @@ function planDwg(G, UG, o = {}) {   // o.ts (SLLAY): text height scale for the G
   });
   DEFER.forEach(f => f());
   const yD = G.yR - 10 - h * 2;
-  for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], yD, G.X[i + 1], yD, 0.001, `Span ${i + 1}: ${ftin(G.spans[i])}`, h);
-  d.dim(0, yD - h * 3, G.L, yD - h * 3, 0.001, `${ftin(G.L)} between CL bearings of the abutments, along CL bridge`, h);
+  for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], yD, G.X[i + 1], yD, 0.001, `Span ${i + 1}: ${ftin16(G.spans[i])}`, h);
+  d.dim(0, yD - h * 3, G.L, yD - h * 3, 0.001, `${ftin16(G.L)} between CL bearings of the abutments, along CL bridge`, h);
   return d;
 }
 
@@ -870,11 +876,11 @@ function unitDwg(G, UG, k, o = {}) {   // o.ts (SLGX2): text height scale for th
   let last = Infinity; lab.sort((a, b) => b[0] - a[0]).forEach(([z, t]) => { const zt = Math.min(z, last - h * 1.5); last = zt; d.line(ex - 1.5, z, ex, zt, 'DIMS').line(ex, zt, ex + 0.6, zt, 'DIMS').text(ex + 0.9, zt - h * 0.35, t, h, 'TEXT'); });
   // dimensions
   const zTop = zD + nz(b.barH) / 12 + h * 1.8, pts = row.brg.map(p => p.s).sort((a, b) => a - b);
-  for (let i = 0; i < pts.length - 1; i++) d.dim(X(pts[i]), zTop, X(pts[i + 1]), zTop, 0.001, ftin(pts[i + 1] - pts[i]), h * 0.9);
+  for (let i = 0; i < pts.length - 1; i++) d.dim(X(pts[i]), zTop, X(pts[i + 1]), zTop, 0.001, ftin16(pts[i + 1] - pts[i]), h * 0.9);
   const zLow = Math.min(R.ftgBot != null ? R.ftgBot : gz, gz - (R.type === 'pile' ? 8 : 0)) - h * 2.2;
-  if (R.cols.length > 1) { const cs = R.cols.map(q => q.s).sort((a, b) => a - b); for (let i = 0; i < cs.length - 1; i++) d.dim(X(cs[i]), zLow, X(cs[i + 1]), zLow, 0.001, ftin(cs[i + 1] - cs[i]), h * 0.9); }
-  d.dim(X(m - L2), zLow - h * 2.6, X(m + L2), zLow - h * 2.6, 0.001, `${R.type === 'abut' ? 'Stem' : R.type === 'wall' ? 'Wall' : 'Cap'} ${ftin(R.capLen)}`, h * 0.9);
-  if (R.type === 'abut' && u.ftg.type !== 'none' && Math.abs(abFtgL(R) - R.capLen) > 0.005) d.dim(X(-abFtgL(R) / 2), zLow, X(abFtgL(R) / 2), zLow, 0.001, `Footing ${ftin(abFtgL(R))}`, h * 0.9);   // SLAL: L_ftg ≠ L_ab
+  if (R.cols.length > 1) { const cs = R.cols.map(q => q.s).sort((a, b) => a - b); for (let i = 0; i < cs.length - 1; i++) d.dim(X(cs[i]), zLow, X(cs[i + 1]), zLow, 0.001, ftin16(cs[i + 1] - cs[i]), h * 0.9); }
+  d.dim(X(m - L2), zLow - h * 2.6, X(m + L2), zLow - h * 2.6, 0.001, `${R.type === 'abut' ? 'Stem' : R.type === 'wall' ? 'Wall' : 'Cap'} ${ftin16(R.capLen)}`, h * 0.9);
+  if (R.type === 'abut' && u.ftg.type !== 'none' && Math.abs(abFtgL(R) - R.capLen) > 0.005) d.dim(X(-abFtgL(R) / 2), zLow, X(abFtgL(R) / 2), zLow, 0.001, `Footing ${ftin16(abFtgL(R))}`, h * 0.9);   // SLAL: L_ftg ≠ L_ab
   d.text(X(m), zLow - h * 5.6, `${u.name}: ${TYPE_NAME[u.type]}, looking ahead station`, h * 1.25, 'TEXT', 'c', 0, { w: 700 });
   d.text(X(m), zLow - h * 7.2, `Dimensions along the bearing line (skew ${f1(nz(P.br.skews[k]))}°). ${S.joint ? 'Back bearing row shown.' : ''}`, h * 0.85, 'NOTE', 'c');
   return d;
@@ -907,7 +913,7 @@ function longDwg(G, UG, o = {}) {
   });
   gp.sort((a, b) => a[0] - b[0]); d.poly(gp, 'GRND', false);
   if (!o.strip) { const zt = Math.max(...G.sup.map(S => S.deckZ)) + 6;
-    for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], Z(zt), G.X[i + 1], Z(zt), 0.001, `Span ${i + 1}: ${ftin(G.spans[i])}`, h);
+    for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], Z(zt), G.X[i + 1], Z(zt), 0.001, `Span ${i + 1}: ${ftin16(G.spans[i])}`, h);
     d.text(G.L / 2, Z(Math.min(...G.sup.map((S, k) => Math.min(UG[k].ftgBot != null ? UG[k].ftgBot : 1e9, nz(P.units[k].ground))))) - h * 6, `Elevation along CL bridge${VE !== 1 ? `, vertical scale ×${f1(VE)}` : ''}`, h * 1.2, 'TEXT', 'c', 0, { w: 700 }); }
   return d;
 }
@@ -2818,7 +2824,7 @@ function pendingMd() { const g = {}; PENDING.forEach(([a, t]) => (g[a] = g[a] ||
     .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     `; document.head.appendChild(css);   /* SLRX (2026-11-03): the package's print CSS (#print-area, .rpt-*) removed */
   const rt = renderTab; renderTab = function () { rt(); const id = P.ui.tab, el = document.getElementById('tab-' + id); if (el && TAB_SETS[id] && !/Fix the/.test(el.textContent.slice(0, 200))) { try { el.insertAdjacentHTML('beforeend', diagramCard(P.ui.sel, TAB_SETS[id])); } catch (e) { } } };
-  const mh = manualHtml; manualHtml = function () { return mh().replace('<h3>Files</h3>', `<h3>Drawings, 3D, and printing (Phase 7)</h3><ul><li><b>Load diagrams</b> on each load tab show the forces as applied to the selected unit; they come from the same load cases the analysis uses.</li><li><b>Drawings</b> (output tab, before Manual) and <b>Export DXF</b> (Project tab, Project files) write the same sheet set: an index and design basis sheet, the plan, the elevation, and for every unit its elevation, its load diagrams, and its governing live load lane arrangements, then each unit's factored load summary.<ul class="slNLu"><li><b class="slNLk">File:</b> one AutoCAD R12 DXF written in the browser by the shared writer (shared/dxf.js), the same as the other bridge tools; nothing is downloaded, so it works offline.</li><li><b class="slNLk">Model space:</b> every sheet is drawn at full size (inches) inside its border and title block, side by side, with DIMENSION entities; plot each sheet at the scale in its title block.</li><li><b class="slNLk">Paper:</b> D (34 × 22 in, the default) or B (17 × 11 in), chosen on the Drawings tab (kept in this browser); each sheet at the smallest standard scale 1" = N'-0" at which it fits. On paper B a sheet of several load diagrams or lane arrangements is split into numbered sheets when its text would otherwise crowd.</li><li><b class="slNLk">Preview and print:</b> the Drawings tab shows each sheet from the same entities as the file (zoom and pan) and prints one 11 × 17 in landscape page per sheet (paper D: half size).</li><li><b class="slNLk">Schematic:</b> the drawings are generated from the inputs and the results as computed; labels are moved clear of other text and lines.</li></ul></li><li><b>3D</b>: choose a load to show its forces on every unit as arrows sized by magnitude, or <i>Live load lanes</i> to show the arrangement selected on the Live load tab.</li><li><b>Print</b> (and Ctrl+P or the browser's Print, from any tab) prints the Report tab; its Include boxes choose the calculation package's chapters and units it holds.</li></ul>${pendingHtml()}<h3>Verification</h3><div class="slNLl">Checked against FHWA's LRFD Steel Girder Superstructure Design Example, Design Step 8 (hammerhead pier, two 120 ft spans, five girders), rebuilt in SubLoads, and against independent calculations.</div><ul class="slNLu"><li><b class="slNLk">FHWA example:</b> pier self-weight, braking, wind on the superstructure and live load, the vertical wind couples, and the lever-rule bearing reactions for the published lane positions match the example to the rounding shown;</li><li><b class="slNLk">Live load:</b> the live load is about 1.4% lower because the example used a nonprismatic girder.</li><li><b class="slNLk">Independent checks:</b> the bent frame matches anaStruct exactly; the seismic transverse model matches an independent finite element solution; temperature, water, ice, barge, K<sub>z</sub>, site factors, and the combinations match hand calculations.</li><li><b class="slNLk">Report:</b> the full comparison is in the verification report.</li></ul><h3>Files</h3>`); };
+  const mh = manualHtml; manualHtml = function () { return mh().replace('<h3>Files</h3>', `<h3>Drawings, 3D, and printing (Phase 7)</h3><ul><li><b>Load diagrams</b> on each load tab show the forces as applied to the selected unit; they come from the same load cases the analysis uses.</li><li><b>Drawings</b> (output tab, before Manual) and <b>Export DXF</b> (Project tab, Project files) write the same sheet set: an index and design basis sheet, the plan, the elevation, and for every unit its elevation, its load diagrams, and its governing live load lane arrangements, then each unit's factored load summary.<ul class="slNLu"><li><b class="slNLk">File:</b> one AutoCAD R12 DXF written in the browser by the shared writer (shared/dxf.js), the same as the other bridge tools; nothing is downloaded, so it works offline.</li><li><b class="slNLk">Model space:</b> every sheet is drawn at full size (inches) inside its border and title block, side by side, with DIMENSION entities (filled arrowheads; text in feet-inches to the nearest 1/16 in); plot each sheet at the scale in its title block.</li><li><b class="slNLk">Paper:</b> D (34 × 22 in, the default) or B (17 × 11 in), chosen on the Drawings tab (kept in this browser); each sheet at the smallest standard scale 1" = N'-0" at which it fits. On paper B a sheet of several load diagrams or lane arrangements is split into numbered sheets when its text would otherwise crowd.</li><li><b class="slNLk">Preview and print:</b> the Drawings tab shows each sheet from the same entities as the file (zoom and pan) and prints one 11 × 17 in landscape page per sheet (paper D: half size).</li><li><b class="slNLk">Schematic:</b> the drawings are generated from the inputs and the results as computed; labels are moved clear of other text and lines.</li></ul></li><li><b>3D</b>: choose a load to show its forces on every unit as arrows sized by magnitude, or <i>Live load lanes</i> to show the arrangement selected on the Live load tab.</li><li><b>Print</b> (and Ctrl+P or the browser's Print, from any tab) prints the Report tab; its Include boxes choose the calculation package's chapters and units it holds. <b>Save PDF</b> on the Report tab (after Print report) writes the same report as a PDF with bookmarks of its § sections and subsections, a contents page with page numbers and the "see §" links; its libraries are loaded from the internet the first time it is used in a page session.</li></ul>${pendingHtml()}<h3>Verification</h3><div class="slNLl">Checked against FHWA's LRFD Steel Girder Superstructure Design Example, Design Step 8 (hammerhead pier, two 120 ft spans, five girders), rebuilt in SubLoads, and against independent calculations.</div><ul class="slNLu"><li><b class="slNLk">FHWA example:</b> pier self-weight, braking, wind on the superstructure and live load, the vertical wind couples, and the lever-rule bearing reactions for the published lane positions match the example to the rounding shown;</li><li><b class="slNLk">Live load:</b> the live load is about 1.4% lower because the example used a nonprismatic girder.</li><li><b class="slNLk">Independent checks:</b> the bent frame matches anaStruct exactly; the seismic transverse model matches an independent finite element solution; temperature, water, ice, barge, K<sub>z</sub>, site factors, and the combinations match hand calculations.</li><li><b class="slNLk">Report:</b> the full comparison is in the verification report.</li></ul><h3>Files</h3>`); };
   const bt = buildTabs; buildTabs = function () { bt(); const bar = $('.v3-bar'); if (bar && !$('#v3-load')) bar.insertAdjacentHTML('beforeend', `<select id="v3-load" aria-label="Show loads"><option value="none">No loads</option><option value="ll">Live load lanes</option><option value="br">Braking</option><option value="ce">Centrifugal</option><option value="ws">Wind, Str. III 0°</option><option value="wl">Wind on live load</option><option value="tu">Temperature rise</option><option value="wa">Water, design flood</option><option value="ic">Ice</option><option value="eqL">Seismic, long.</option><option value="eqT">Seismic, trans.</option><option value="cv">Vessel collision</option><option value="ct">Vehicle collision</option><option value="eh">Earth loads (abutments), soil on footings</option></select>`); const s = $('#v3-load'); if (s) s.value = P.ui.v3.load || 'none'; };
   const vb = v3Build; v3Build = function () { vb(); try { v3Loads(); } catch (e) { } };
 })();
@@ -3645,7 +3651,7 @@ async function rxImport(file) {
     if (!kf) return { err: `force unit "${u.force || 'not stated'}" is not one SubLoads converts (kip, kN, lb)` };
     if (!lf) return { err: `length unit "${u.length}" is not one SubLoads converts (ft, m)` };
     if (!Array.isArray(p.supports) || !p.supports.length) return { err: 'there are no supports in the hand-off' };
-    const warns = [], labels = [], sups = []; let hasU = false;
+    const warns = [], labels = [], sups = [], sep = {}, SEPK = ['PL', 'PLmin', 'UT', 'UF', 'UTc']; let hasU = false;
     if (kf !== 1) warns.push(`Forces converted from ${u.force} to kip (× ${kf.toFixed(6)}).`);
     for (let i = 0; i < p.supports.length; i++) {
       const s = p.supports[i] || {}, id = String(s.id == null ? `Support ${i + 1}` : s.id), x = s.x == null ? NaN : +s.x;
@@ -3658,12 +3664,28 @@ async function rxImport(file) {
         if (v.dc1 < 0 || v.dc2 < 0 || v.dw < 0) warns.push(`${id}, ${lab}: a negative (uplift) dead-load reaction is included.`);
         for (const c of ['UT', 'UF']) { if (!g || g[c] == null) continue; const n = g[c];   // SRXU (2026-10-19): optional MassDOT utilities (GirderDetail)
           if (typeof n !== 'number' || !f(n)) return { err: `support ${id}, ${lab}: ${c} is not a valid number` }; v[c.toLowerCase()] = n * kf; hasU = true; }
+        // SRP (2026-11-23, HANDOFF.md §4.4 "Separate items"; sent by the PS Bridge app): optional girders[].separate = { UT, UF (ALREADY INSIDE DC1),
+        // UTc (ALREADY INSIDE DW), PL, PLmin (in no other field) }. UT and UF are taken OUT of DC1 here and carried as their own values (the
+        // same keys as SRXU: UT as DW, UF as its own permanent load), so nothing is counted twice; UTc stays in DW; PL is shown only.
+        // A payload without the field (every payload before) is read exactly as before.
+        const sp = g ? g.separate : undefined;
+        if (sp != null) {
+          if (typeof sp !== 'object' || Array.isArray(sp)) return { err: `support ${id}, ${lab}: "separate" is not readable` };
+          // BRG-HO (2026-11-24): the Steel Bridge app sends its pedestrian reaction as separate { PL, PLmin } beside its own UT / UF (outside DC1):
+          // refused only when "separate" also has UT / UF (the two forms of a utility on one girder; was: any "separate" beside UT / UF)
+          if ((g.UT != null || g.UF != null) && (sp.UT != null || sp.UF != null)) return { err: `support ${id}, ${lab}: the hand-off has both UT / UF values outside DC1 and "separate" items inside DC1; it cannot be read without counting a utility twice` };
+          const o = {}; for (const c of SEPK) { const n = sp[c]; if (n == null) continue; if (typeof n !== 'number' || !f(n)) return { err: `support ${id}, ${lab}: separate ${c} is not a valid number` }; o[c] = n * kf; }
+          if (o.UT != null || o.UF != null) { const d = (o.UT || 0) + (o.UF || 0); v.dc1all = v.dc1; v.dc1 = v.dc1 - d; if (o.UT != null) v.ut = o.UT; if (o.UF != null) v.uf = o.UF; hasU = true; sep.u = true;
+            if (d > v.dc1all + 1e-6 && v.dc1all >= 0) warns.push(`${id}, ${lab}: the separate utilities (${d.toFixed(2)} kip) are more than the DC1 that should contain them (${v.dc1all.toFixed(2)} kip).`); }
+          if (o.UTc != null) { v.utc = o.UTc; sep.utc = true; }
+          if (o.PL != null || o.PLmin != null) { v.pl = o.PL || 0; v.plmin = o.PLmin || 0; sep.pl = true; }
+        }
         if (labels.indexOf(lab) < 0) labels.push(lab);
         gs.push({ label: lab, position: g.position || '', ...v });
       }
       sups.push({ id, x: f(x) ? x * lf : null, girders: gs });
     }
-    return { sups, labels, warns, hasU };
+    return { sups, labels, warns, hasU, ...(sep.u || sep.utc || sep.pl ? { sep } : {}) };
   }
   /* default SubLoads support for a source support id; -1 = skip */
   function defTarget(id, i, n) {
@@ -3732,11 +3754,13 @@ async function rxImport(file) {
     if (c.labels.length > 1) h += `<h3>${D.byN ? 'Show the values of' : 'Source girder'}</h3><select data-rxh="gl">${c.labels.map((l, i) => `<option value="${i}"${i === D.gl ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const opt = (k, sel) => `<option value="-1"${sel < 0 ? ' selected' : ''}>(skip)</option>` + P.units.map((u, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(u.name)}</option>`).join('');
     const hu = !!c.hasU, uk = hu ? ['dc1', 'dc2', 'dw', 'ut', 'uf'] : ['dc1', 'dc2', 'dw'];   // SRXU
-    if (hu) h += `<p style="margin-top:6px"><b>MassDOT utilities from GirderDetail</b> are adopted as their own values (Reactions tab, under each support): UT (existing utilities) is carried as DW and UF (future utility allowance) as DC in the load cases; see the Dead load tab.</p>`;
-    h += `<h3>Supports</h3><table class="mini-t"><thead><tr><th>From</th><th>DC1</th><th>DC2</th><th>DW</th>${hu ? '<th>UT</th><th>UF</th>' : ''}<th>To SubLoads support</th><th>Bearing row</th></tr></thead><tbody>`;
+    const sq = c.sep || null, xk = sq ? [sq.utc ? 'utc' : '', sq.pl ? 'pl' : ''].filter(Boolean) : [];   // SRP: the separate items shown for information (not adopted)
+    if (hu && !(sq && sq.u)) h += `<p style="margin-top:6px"><b>MassDOT utilities from GirderDetail</b> are adopted as their own values (Reactions tab, under each support): UT (existing utilities) is carried as DW and UF (future utility allowance) as DC in the load cases; see the Dead load tab.</p>`;
+    if (sq) h += `<div id="rxh-sep" style="margin-top:6px;font-size:.9rem"><b>Separate items from ${esc(p.producer || 'the producer')}</b> (optional fields of the hand-off):<ul style="margin:2px 0 0 18px">${sq.u ? `<li><b>UT</b> (utilities on the noncomposite section) and <b>UF</b> (future utility allowance) are inside the sender's DC1. They are <b>taken out of DC1 here</b> and adopted as their own values (Reactions tab, under each support), so nothing is counted twice: UT is carried as DW (the DW load factors) and UF as its own permanent load (the DC maximum factor where it adds, 0 where it relieves), the factors this tool already has for them. The DC1 column below is net of them.</li>` : ''}${sq.utc ? '<li><b>UTc</b> (utilities on the composite section) is inside DW and stays there (DW load factors): shown for information.</li>' : ''}${sq.pl ? `<li><b>PL</b> (pedestrian live load reaction, unfactored, no IM, no distribution factor): <b>information only, not applied here</b>. This tool computes its own pedestrian load from the sidewalks of the Bridge tab (${plOwnTxt()}); applying both would count it twice. Compare the values on the Pedestrian load card of the Live load tab.</li>` : ''}</ul></div>`;
+    h += `<h3>Supports</h3><table class="mini-t"><thead><tr><th>From</th><th>DC1</th><th>DC2</th><th>DW</th>${hu ? '<th>UT</th><th>UF</th>' : ''}${xk.map(k => `<th>${k === 'utc' ? 'UTc <small>(in DW)</small>' : 'PL <small>(info)</small>'}</th>`).join('')}<th>To SubLoads support</th><th>Bearing row</th></tr></thead><tbody>`;
     const lab = c.labels[D.gl];
     c.sups.forEach((s, i) => { const g = s.girders.find(x => x.label === lab), t = D.map[i];
-      h += `<tr><td class="lbl">${esc(s.id)}${s.x != null ? ` <small>(x = ${f2(s.x)} ft)</small>` : ''}</td>${g ? uk.map(k => `<td style="text-align:right">${f2(g[k] || 0)}</td>`).join('') : `<td colspan="${uk.length}">(no value for this girder)</td>`}<td><select data-rxh="k" data-i="${i}">${opt(i, t.k)}</select></td><td>${t.k >= 0 && isJoint(t.k) ? `<select data-rxh="side" data-i="${i}"><option value="back"${t.side === 'back' ? ' selected' : ''}>back (span behind)</option><option value="ahead"${t.side === 'ahead' ? ' selected' : ''}>ahead (span ahead)</option></select>` : '<span style="color:var(--muted)">single row</span>'}</td></tr>`; });
+      h += `<tr><td class="lbl">${esc(s.id)}${s.x != null ? ` <small>(x = ${f2(s.x)} ft)</small>` : ''}</td>${g ? uk.concat(xk).map(k => `<td style="text-align:right">${f2(g[k] || 0)}</td>`).join('') : `<td colspan="${uk.length + xk.length}">(no value for this girder)</td>`}<td><select data-rxh="k" data-i="${i}">${opt(i, t.k)}</select></td><td>${t.k >= 0 && isJoint(t.k) ? `<select data-rxh="side" data-i="${i}"><option value="back"${t.side === 'back' ? ' selected' : ''}>back (span behind)</option><option value="ahead"${t.side === 'ahead' ? ' selected' : ''}>ahead (span ahead)</option></select>` : '<span style="color:var(--muted)">single row</span>'}</td></tr>`; });
     h += `</tbody></table>`;
     const n = nb(), presets = (D.byN ? [['bynum', 'Every girder with a source of the same number']] : []).concat([['pos', `Same position as the source (${D.pos === 'exterior' ? 'exterior: G1 and G' + n : 'interior: G2 to G' + (n - 1)})`], ['all', 'All girders'], ['int', 'Interior girders only'], ['ext', 'Exterior girders only (G1, G' + n + ')']].concat(D.idx >= 1 && D.idx <= n ? [['one', `Only G${D.idx} (the source beam number)`]] : []).concat([['custom', 'Custom (tick below)']]));
     h += `<h3>Girders</h3><select data-rxh="preset">${presets.map(([v, l]) => `<option value="${v}"${v === D.preset ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">${[...Array(n)].map((_, j) => `<label style="display:flex;gap:4px;align-items:center;font-size:.9rem"><input type="checkbox" data-rxh="g" value="${j}"${D.gir.indexOf(j) >= 0 ? ' checked' : ''}> G${j + 1}</label>`).join('')}</div>`;
@@ -3760,22 +3784,48 @@ async function rxImport(file) {
     if (D.pid) rec.pid = D.pid;   // GXF (2026-11-09, optional): the project id pulled (HANDOFF.md §5.1)
     const os = ownSum(p); if (os) rec.ownerRules = os;   // SRX: recorded for information only
     if (D.c.hasU) rec.utilities = { ut: r3(pl.cells.filter(x => x.c0 === 'ut').reduce((a, x) => a + x.val, 0)), uf: r3(pl.cells.filter(x => x.c0 === 'uf').reduce((a, x) => a + x.val, 0)) };   // SRXU (optional)
+    if (D.c.sep) rec.separate = sepRec(D);   // SRP (2026-11-23, optional): the separate items of the hand-off, as read
     P.rxSrc = (Array.isArray(P.rxSrc) ? P.rxSrc : []).concat([rec]).slice(-20);
     if (BX()) BX().markAdopted(CH, RID, p.producedAt || '');
     closeDialog(); buildSide(); recompute(); autosave();
     flash(`Reactions from ${rec.producer} applied: ${pl.cells.length} values.`);
     return true;
   }
+  /* ---------- SRP (2026-11-23): the separate items of a PS Bridge hand-off (HANDOFF.md §4.4) ----------
+     plOwn(): this tool's own pedestrian load is on (a sidewalk wider than 2 ft on the Bridge tab, 3.6.1.6). sepRec(D): the optional
+     source-record field separate = { fromDC1: true | false (UT / UF taken out of DC1), utc (kip, inside DW, as adopted), pl: [{ k, support,
+     row, g: { '<girder no>': kip }, min: { … } }] (the pedestrian reactions received per support mapped; information only, never applied) }. */
+  const plOwn = () => [nz(P.br.swL), nz(P.br.swR)].some(w => w > 2);
+  const plOwnTxt = () => { const b = P.br, w = [['left', nz(b.swL)], ['right', nz(b.swR)]].filter(x => x[1] > 0); return plOwn() ? `now: ${w.map(([s2, v]) => `${s2} sidewalk ${f2(v)} ft`).join(', ')}` : 'now: no sidewalk wider than 2 ft is entered, so NO pedestrian load is in this tool\'s analysis'; };
+  function sepRec(D) {
+    const c = D.c, lab = c.labels[D.gl], o = { fromDC1: !!c.sep.u }; let utc = 0; const pls = [];
+    c.sups.forEach((s2, i) => { const t = D.map[i]; if (t.k < 0) return; const side = isJoint(t.k) ? t.side : 'back', g0 = s2.girders.find(x => x.label === lab); if (!g0 && !D.byN) return;
+      const e = { k: t.k, support: P.units[t.k].name, row: isJoint(t.k) ? side : '', g: {}, min: {} }; let any = false;
+      D.gir.forEach(j => { const g = D.byN ? s2.girders.find(x => x.label === `G${j + 1}`) : g0; if (!g) return; if (g.utc) utc += g.utc; if (g.pl != null) { e.g[j + 1] = r3(g.pl); e.min[j + 1] = r3(g.plmin || 0); any = true; } });
+      if (any) pls.push(e); });
+    if (c.sep.utc) o.utc = r3(utc); if (pls.length) o.pl = pls;
+    return o;
+  }
+  const sepTxt = (rec, k) => { const q = rec.separate; if (!q) return ''; const t = [];
+    if (q.fromDC1) t.push('UT and UF were taken out of its DC1 and are carried on their own (UT as DW, UF as its own permanent load)');
+    if (q.utc != null) t.push(`its DW contains the utilities on the composite section, UTc ${f2(q.utc)} kip as adopted`);
+    const pl = (q.pl || []).filter(x => k == null || x.k === k);
+    if (pl.length) t.push(`pedestrian load reactions received, unfactored kip, INFORMATION ONLY, not applied (this tool computes its own pedestrian load from the Bridge tab's sidewalks; ${plOwnTxt()}): ${pl.map(x => `${esc(x.support)}${x.row ? ` (${esc(x.row)} row)` : ''} ${Object.keys(x.g).map(j => `G${j} ${f2(x.g[j])}${x.min && x.min[j] < 0 ? ` (min ${f2(x.min[j])})` : ''}`).join(', ')}`).join('; ')}`);
+    return t.length ? `; separate items of the hand-off: ${t.join('; ')}` : ''; };
+  { const ck2 = checks; checks = function (G, UG) { const C = ck2(G, UG);   // SRP: pedestrian reactions were received, but this tool has no pedestrian load of its own
+      if (!G.E.length && !plOwn()) { const r = (Array.isArray(P.rxSrc) ? P.rxSrc : []).filter(x => x.separate && (x.separate.pl || []).some(q => Object.keys(q.g).some(j => q.g[j] > 0)));
+        if (r.length) C.push(['warn', 'Pedestrian load', `A pulled reactions hand-off (${r[r.length - 1].producer}) carries pedestrian load reactions, which are information only here, and no sidewalk wider than 2 ft is entered on the Bridge tab: no pedestrian load is in this analysis. Enter the sidewalk widths (Bridge tab, Sidewalks) if the bridge has sidewalks.`]); }
+      return C; }; }
   function pull() {
     if (window.SubLoadsPicker && window.SharedHandoffStore) {   // GXF (2026-11-09): first ask which project (HANDOFF.md §5.1)
       const NSx = 'bridgeSuite.v1.';
       SubLoadsPicker.open({ channel: CH, schema: SCH, title: 'Pull superstructure reactions', producers: BY.concat(['steelbridge', 'psbridge']), skip: isST,
         legacy: [{ key: NSx + CH, via: 'latest hand-off' }].concat(BY.map(id => ({ key: `${NSx}${CH}.by.${id}`, via: `copy from ${id}`, producer: id }))),
-        empty: 'No superstructure reactions have been sent yet. In the Steel Bridge app (Send to Substructure Loading), PS-Beam, or GirderDetail (Steel Bridge Design, Structural analysis), send the reactions, then pull here.',
+        empty: 'No superstructure reactions have been sent yet. In the Steel Bridge app (Send to Substructure Loading), Prestressed Bridge Design, or GirderDetail (Steel Bridge Design, Structural analysis), send the reactions, then pull here.',
         onPick: (g, errs, skipped) => { if (skipped.length) flash(stNote(skipped)); openDialog(g.entries.map(e => e.payload), g.pid ? `pull, project ${g.label}` : 'pull', errs, g.pid); } });
       return; }
     const r = candidates();
-    if (!r.list.length) { alert((r.errs.length ? `Cannot pull the reactions: ${r.errs.join('; ')}` : 'No superstructure reactions have been sent yet. In PS-Beam, or in GirderDetail (Steel Bridge Design, Structural analysis), click "Send reactions to Substructure Loading", then pull here.') + (r.st.length ? '\n\n' + stNote(r.st) : '')); return; }
+    if (!r.list.length) { alert((r.errs.length ? `Cannot pull the reactions: ${r.errs.join('; ')}` : 'No superstructure reactions have been sent yet. In Prestressed Bridge Design, or in GirderDetail (Steel Bridge Design, Structural analysis), click "Send reactions to Substructure Loading", then pull here.') + (r.st.length ? '\n\n' + stNote(r.st) : '')); return; }
     openDialog(r.list, 'pull', r.errs);
     if (r.st.length) flash(stNote(r.st));
   }
@@ -3790,7 +3840,7 @@ async function rxImport(file) {
   function srcText(rec, k) {
     const t = (rec.targets || []).filter(x => k == null || x.k === k);
     const where = t.map(x => `${esc(x.support)}${x.row ? ` (${esc(x.row)} row)` : ''} G${(x.girders || []).join(', G')}`).join('; ');
-    return `${esc(rec.producer)}${rec.producerFile ? ` (${esc(rec.producerFile)})` : ''}, produced ${esc(when(rec.producedAt))}, girder ${esc(rec.girder)}${rec.position ? ` (${esc(rec.position)})` : ''}, ${rec.mode === 'add' ? 'added to existing values' : 'replaced'}${where ? `: ${where}` : ''}${rec.utilities ? `; MassDOT utilities from GirderDetail: UT ${f2(rec.utilities.ut)} kip (carried as DW), UF ${f2(rec.utilities.uf)} kip (carried as DC), as adopted` : ''}${rec.ownerRules ? `; owner load rules ${esc(ownTxt(rec.ownerRules))} (information only, not applied here)` : ''}`;
+    return `${esc(rec.producer)}${rec.producerFile ? ` (${esc(rec.producerFile)})` : ''}, produced ${esc(when(rec.producedAt))}, girder ${esc(rec.girder)}${rec.position ? ` (${esc(rec.position)})` : ''}, ${rec.mode === 'add' ? 'added to existing values' : 'replaced'}${where ? `: ${where}` : ''}${rec.utilities ? `; ${rec.separate && rec.separate.fromDC1 ? 'utilities' : 'MassDOT utilities from GirderDetail'}: UT ${f2(rec.utilities.ut)} kip (carried as DW), UF ${f2(rec.utilities.uf)} kip (carried as DC), as adopted` : ''}${sepTxt(rec, k)}${rec.ownerRules ? `; owner load rules ${esc(ownTxt(rec.ownerRules))} (information only, not applied here)` : ''}`;
   }
   const recsFor = k => (Array.isArray(P.rxSrc) ? P.rxSrc : []).filter(r => (r.targets || []).some(x => x.k === k));
   const css = document.createElement('style'); css.textContent = `.itab.bx-new::after { content: ' \\2022'; color: var(--warn); } .rxh-new { color: var(--warn); font-size: .8rem; font-weight: 600; align-self: center; }`; document.head.appendChild(css);
@@ -3813,13 +3863,16 @@ async function rxImport(file) {
      allowance) is its own permanent load D.UF (SRXF, 2026-10-19), factored in comboComps with the limit state's DC maximum where it adds and 0
      where it relieves (GirderDetail: 1.25 / 0, Service 1.0 / 0). The Dead load tab and the report show the breakdown.
      A support without these keys is computed exactly as before. */
+  // SRP (2026-11-23): the name of the utilities of support k: taken out of the DC1 of a hand-off with separate items (the PS Bridge app), else as before
+  const uSep = k => { const rs = recsFor(k).filter(r => r.utilities); return !!(rs.length && rs[rs.length - 1].separate && rs[rs.length - 1].separate.fromDC1); };
+  const uName = k => (uSep(k) ? `Utilities from ${esc(recsFor(k).filter(r => r.utilities).slice(-1)[0].producer || 'the girder app')} (separate items, taken out of its DC1)` : 'MassDOT utilities from GirderDetail');
   const UK = ['ut', 'uf', 'uta', 'ufa'], hasUk = k => ((P.rx.data || [])[k] || []).some(r => r && UK.some(q => r[q] != null)), anyU = k => ((P.rx.data || [])[k] || []).some(r => r && UK.some(q => nz(r[q])));
   function utilTables(h) { const G = MODEL.G; if (!G || G.E.length) return h; let pos = 0;
     (P.units || []).forEach((u, k) => { const tag = `<div class="sec-h">${esc(u.name)}`; let i = h.indexOf(tag, pos);
       while (i >= 0 && !/[< ]/.test(h.charAt(i + tag.length))) i = h.indexOf(tag, i + 1);
       if (i < 0) return; const e = h.indexOf('</table>', i); if (e < 0) return; pos = e; if (!hasUk(k)) return;
       const jt = !!(G.sup[k] && G.sup[k].joint), cols = jt ? [['ut', 'UT bk'], ['uf', 'UF bk'], ['uta', 'UT ah'], ['ufa', 'UF ah']] : [['ut', 'UT (as DW)'], ['uf', 'UF (as DC)']], row = P.rx.data[k];
-      const t = `</table><p class="note" style="padding:6px 0 2px"><b>MassDOT utilities from GirderDetail</b> (kip, unfactored; own values, not in the DC1, DC2, DW columns above). UT = existing utilities, carried as DW; UF = future utility allowance, carried as DC.</p><table class="mini-t"><thead><tr><th>Girder</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${row.map((r, j) => `<tr><td class="lbl">G${j + 1}</td>${cols.map(([c]) => `<td><input data-k="rx.data.${k}.${j}.${c}" data-kind="num" value="${esc(r && r[c] != null ? r[c] : 0)}"></td>`).join('')}</tr>`).join('')}<tr><td class="lbl">Total</td>${cols.map(([c]) => `<td style="text-align:right">${f1(row.reduce((a, r) => a + nz(r && r[c]), 0))}</td>`).join('')}</tr></tbody>`;
+      const t = `</table><p class="note" style="padding:6px 0 2px"><b>${uName(k)}</b> (kip, unfactored; own values, not in the DC1, DC2, DW columns above). UT = existing utilities, carried as DW; UF = future utility allowance, carried as DC.</p><table class="mini-t"><thead><tr><th>Girder</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${row.map((r, j) => `<tr><td class="lbl">G${j + 1}</td>${cols.map(([c]) => `<td><input data-k="rx.data.${k}.${j}.${c}" data-kind="num" value="${esc(r && r[c] != null ? r[c] : 0)}"></td>`).join('')}</tr>`).join('')}<tr><td class="lbl">Total</td>${cols.map(([c]) => `<td style="text-align:right">${f1(row.reduce((a, r) => a + nz(r && r[c]), 0))}</td>`).join('')}</tr></tbody>`;
       h = h.slice(0, e) + t + h.slice(e); pos = e + t.length; });
     return h; }
   // analysis: UT into DW, UF into DC2 (DC superstructure) at the bearings of every row; unchanged when the support has none
@@ -3833,7 +3886,7 @@ async function rxImport(file) {
     return { ...r, dc2, dw, ut, uf, ...(hasUF ? { UF: UM.evalFn(uf, false) } : {}), DW: UM.evalFn(dw, false), has: true }; };
   const rxt = rxTotals; rxTotals = function (G) { const t = rxt(G), d = P.rx.data || []; t.forEach((x, k) => (d[k] || []).forEach(r => { if (!r) return; const a = nz(r.uf) + nz(r.ufa), b = nz(r.ut) + nz(r.uta); if (a || b) { x.dc2 += a; x.dc += a; x.dw += b; } })); return t; };
   const utTxt = k => { const d = (P.rx.data || [])[k] || [], sum = q => d.reduce((a, r) => a + nz(r && r[q]) + nz(r && r[q + 'a']), 0), by = q => d.map((r, j) => [j, nz(r && r[q]) + nz(r && r[q + 'a'])]).filter(x => x[1]).map(([j, v]) => `G${j + 1} ${f2(v)}`).join(', ');
-    return `MassDOT utilities from GirderDetail at ${esc(P.units[k].name)}: DW includes the existing utilities UT = ${f2(sum('ut'))} kip${by('ut') ? ` (${by('ut')})` : ''}; the DC2 column of the bearing table below includes the future utility allowance UF = ${f2(sum('uf'))} kip${by('uf') ? ` (${by('uf')})` : ''}. UT takes the DW factors (Strength 1.50 / 0.65, as GirderDetail). In the load cases UF is its own permanent load (not in DC super): the limit state's DC maximum factor where it adds (Strength I 1.25, Service 1.0) and 0 where it relieves, as GirderDetail (MassDOT Part I 3.5.5.2); it is listed separately in the Dead load effects table.`; };
+    return `${uName(k)} at ${esc(P.units[k].name)}: DW includes the existing utilities UT = ${f2(sum('ut'))} kip${by('ut') ? ` (${by('ut')})` : ''}; the DC2 column of the bearing table below includes the future utility allowance UF = ${f2(sum('uf'))} kip${by('uf') ? ` (${by('uf')})` : ''}. UT takes the DW factors (Strength 1.50 / 0.65, as GirderDetail). In the load cases UF is its own permanent load (not in DC super): the limit state's DC maximum factor where it adds (Strength I 1.25, Service 1.0) and 0 where it relieves, as GirderDetail (MassDOT Part I 3.5.5.2); it is listed separately in the Dead load effects table.`; };
   { const dh0 = dlHtml; dlHtml = function () { const h = dh0(), k = P.ui.sel; if (!anyU(k)) return h;
     return h.replace('Superstructure loads at the bearings</h3>', `Superstructure loads at the bearings</h3><p class="note" style="padding:0 0 6px">${utTxt(k)}</p>`); }; }
   { const be0 = basisExtra; basisExtra = function () { const h = be0(), ks = (P.units || []).map((u, k) => k).filter(anyU); if (!ks.length) return h;
@@ -3851,8 +3904,8 @@ async function rxImport(file) {
     const isNew = newOK(); let latest = null;
     if (isNew) { const r = BX().read(CH, SCH, 1); if (r.ok) latest = r.payload; }
     const recs = Array.isArray(P.rxSrc) ? P.rxSrc : [], last = recs[recs.length - 1];
-    const btns = `<button type="button" class="btn btn-sm" id="rx-pull" title="Pull the unfactored girder reactions sent by PS-Beam (one girder line; the PS Bridge app: one line or every girder line), GirderDetail or the Steel Bridge app (every girder) (asks first)">Pull from PS-Beam / GirderDetail</button><button type="button" class="btn btn-sm" id="rx-hf-imp" title="Import a superReactions hand-off JSON file (asks first)">Import hand-off (JSON)</button><input type="file" id="rx-hf-in" accept=".json,application/json" hidden>${isNew ? `<span class="rxh-new">New data available${latest ? `: ${esc(latest.producer || '')}, ${esc(when(latest.producedAt))}` : ''}</span>` : ''}${stOld().length ? `<span class="rxh-new" title="${esc(stNote(stOld()))}">ST-Girder reactions in this browser are not offered</span>` : ''}`;
-    return `<div class="slHoRow"><div class="slHoWho"><b>Superstructure reactions</b> <span class="note" style="padding:0">from the Steel Bridge app, PS-Beam or GirderDetail (bridgeSuite.v1.superReactions)</span></div>
+    const btns = `<button type="button" class="btn btn-sm" id="rx-pull" title="Pull the unfactored girder reactions sent by Prestressed Bridge Design (one girder line or every girder line), GirderDetail or the Steel Bridge app (every girder) (asks first)">Pull from Prestressed Bridge Design / GirderDetail</button><button type="button" class="btn btn-sm" id="rx-hf-imp" title="Import a superReactions hand-off JSON file (asks first)">Import hand-off (JSON)</button><input type="file" id="rx-hf-in" accept=".json,application/json" hidden>${isNew ? `<span class="rxh-new">New data available${latest ? `: ${esc(latest.producer || '')}, ${esc(when(latest.producedAt))}` : ''}</span>` : ''}${stOld().length ? `<span class="rxh-new" title="${esc(stNote(stOld()))}">ST-Girder reactions in this browser are not offered</span>` : ''}`;
+    return `<div class="slHoRow"><div class="slHoWho"><b>Superstructure reactions</b> <span class="note" style="padding:0">from the Steel Bridge app, Prestressed Bridge Design or GirderDetail (bridgeSuite.v1.superReactions)</span></div>
       <div class="slRow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${btns}</div>
       <p class="note" style="padding:2px 0 0"><b>Status:</b> ${isNew ? 'new data available' : last ? 'no newer copy of the pulled project' : 'no copy for this project yet'}. <b>Last received:</b> ${last ? srcText(last) : 'none'}. Applied to the <a href="#" data-go-itab="rx">Reactions tab</a> after the review.</p></div>`;
   }
@@ -3902,7 +3955,11 @@ async function rxImport(file) {
    applied without Apply; nothing on page load.
    PSBF (2026-11-15): the PS Bridge app (apps/ps-bridge) is a second sender (producer id psbridge: its per-project copies and the copy
    superGeometry.by.psbridge are listed; its reactions' per-project copies too, above). A section with section.material other than steel
-   (the PS Bridge app sends 'prestressed concrete'): the option above is off and disabled (the K_g estimate is of a steel shape). */
+   (the PS Bridge app sends 'prestressed concrete'): the option above is off and disabled (the K_g estimate is of a steel shape).
+   HHO (2026-11-25, engineer: the haunch passed to other apps includes the full thickness): when the payload has the optional
+   deck.haunchBrg (the haunch at the CL bearings; the PS Bridge app sends t_h + Δ_deck and keeps deck.haunch = t_h, its minimum at midspan),
+   P.br.haunch takes it (haunchIn): the superstructure depth at the supports (bearing seats, bottom of girder, unit drawings) and the wind
+   exposed depth; the review row and P.geoSrc.haunchBrg (optional) say so. Older payloads and the Steel Bridge app: deck.haunch as before. */
 (function patchGeoHandoff() {
   const NS = 'bridgeSuite.v1.', HS = () => window.SharedHandoffStore, BX = () => window.BridgeXfer;
   const CH = 'superGeometry', SCH = 'bridge-super-geometry', PRODS = ['steelbridge', 'psbridge'], RID = 'subloads';   // PSBF (2026-11-15): + the PS Bridge app (apps/ps-bridge, producer id psbridge)
@@ -3963,12 +4020,18 @@ async function rxImport(file) {
     if (/^s\d+$/.test(D.depth)) return (c.atSupports || [])[+D.depth.slice(1)];
     if (/^p\d+$/.test(D.depth)) return (c.spanMax || [])[+D.depth.slice(1)];
     return c.depth; }
+  /* HHO (2026-11-25, cross-tool with the PS Bridge app; HANDOFF.md §4.14): SubLoads' one haunch (P.br.haunch) sets the superstructure depth
+     at the supports (bearing seats, bottom of girder, the unit drawings) and the wind exposed depth. A payload with the optional
+     deck.haunchBrg (the haunch at the CL bearings; the PS Bridge app: t_h + Δ_deck) gives it; else deck.haunch as before (older payloads,
+     the Steel Bridge app: top of steel to bottom of slab). → { v, brg: true when deck.haunchBrg is used, mid, min } */
+  const haunchIn = p => { const d = (p && p.deck) || {}, hb = d.haunchBrg, ok = typeof hb === 'number' && isFinite(hb) && hb >= 0;
+    return ok ? { v: hb, brg: true, mid: typeof d.haunchMid === 'number' && isFinite(d.haunchMid) ? d.haunchMid : null, min: num(d.haunch) } : { v: num(d.haunch), brg: false }; };
   /* plan(): the new P.br values and the review rows [{ lbl, cur, inc, chg }] */
   function plan() {
     const D = GD, p = D.p, b = P.br, ns = p.spans.length, n1 = ns + 1, n0 = P.units.length, sg = D.sign === 'asis' ? 1 : -1;
     const nu = { spans: p.spans.map(r4), skews: p.supports.map(s => r4(sg * s.skew) || 0), joint: p.supports.map((s, k) => k === 0 || k === ns ? '' : s.joint === 'joint' ? 'joint' : 'cont'),
       bays: p.girders.spacings.map(r4), ohL: r4(p.girders.ohL), ohR: r4(p.girders.ohR), barL: r4(p.edges.L.width), barR: r4(p.edges.R.width),
-      ts: r4(p.deck.ts), haunch: r4(p.deck.haunch), d: r4(depthOf(D, p)), bf: r4(p.section.bf), tf: r4(p.section.tf), tw: r4(p.section.tw) };
+      ts: r4(p.deck.ts), haunch: r4(haunchIn(p).v), d: r4(depthOf(D, p)), bf: r4(p.section.bf), tf: r4(p.section.tf), tw: r4(p.section.tw) };
     const hs = ['L', 'R'].map(sd => p.edges[sd].height).filter(v => typeof v === 'number' && isFinite(v) && v > 0); if (hs.length) nu.barH = r4(Math.max(...hs));
     const err = []; if (!(nu.d > 2 * nu.tf)) err.push('The girder depth must be a positive number larger than twice the flange thickness.');
     const L = v => Array.isArray(v) ? v.map(x => f2(num(x))).join(', ') : f2(num(v)), J = v => v === 'joint' ? 'Exp. joint' : v === 'cont' ? 'Continuous' : 'end';
@@ -3981,7 +4044,7 @@ async function rxImport(file) {
     row('Left overhang', L(b.ohL), L(nu.ohL), 'ft'); row('Right overhang', L(b.ohR), L(nu.ohR), 'ft');
     row('Left barrier width', L(b.barL), L(nu.barL), 'ft'); row('Right barrier width', L(b.barR), L(nu.barR), 'ft');
     row('Barrier height', `${L(b.barH)} in`, nu.barH != null ? `${L(nu.barH)} in` : `${L(b.barH)} in (not sent: kept)`); if (nu.barH == null) rows[rows.length - 1].chg = false;
-    row('Deck thickness', L(b.ts), L(nu.ts), 'in'); row('Haunch', L(b.haunch), L(nu.haunch), 'in');
+    row('Deck thickness', L(b.ts), L(nu.ts), 'in'); { const hi = haunchIn(p); row(hi.brg ? `Haunch (at the CL bearings: deck.haunchBrg; sent t<sub>h</sub> ${f2(num(p.deck.haunch))} in is the minimum at midspan)` : 'Haunch', L(b.haunch), L(nu.haunch), 'in'); }
     row('Girder depth', f3(num(b.d)), f3(nu.d), 'in'); row('Flange width', f3(num(b.bf)), f3(nu.bf), 'in'); row('Flange thickness', f3(num(b.tf)), f3(nu.tf), 'in'); row('Web thickness', f3(num(b.tw)), f3(nu.tw), 'in');
     // units: kept / new / removed (syncSupports' rule)
     const units = [];
@@ -4035,7 +4098,8 @@ async function rxImport(file) {
     const pr = HS().projectOf(p);
     P.geoSrc = { producer: String(p.producer || ''), producerFile: String(p.producerFile || ''), producedAt: String(p.producedAt || ''), project: pr, pid: D.pid || HS().pidOf(pr),
       contentHash: p.contentHash || null, via: D.via, adoptedAt: new Date().toISOString(), fields: Object.keys(nu), depthChoice: D.depth === 'custom' ? `entered ${f3(nu.d)} in` : D.depth === 'max' ? 'largest' : D.depth,
-      depth: nu.d, skewSign: D.sign, lldf: !!D.lldf, ...(pinned ? { skKgKept: pinned } : {}), units: { added: pl.units.filter(u => /: new/.test(u)).length, removed: pl.removed } };
+      depth: nu.d, skewSign: D.sign, lldf: !!D.lldf, ...(pinned ? { skKgKept: pinned } : {}), units: { added: pl.units.filter(u => /: new/.test(u)).length, removed: pl.removed },
+      ...(haunchIn(p).brg ? { haunchBrg: { v: nu.haunch, min: haunchIn(p).min, mid: haunchIn(p).mid } } : {}) };   // HHO: the haunch taken at the bearings (optional field)
     try { if (BX()) BX().markAdopted(CH, RID, p.producedAt || ''); } catch (e) { /* marker only */ }
     shut('gxg-modal'); GD = null; buildSide(); recompute(); autosave();
     flash(`Bridge geometry from ${P.geoSrc.producer} applied (${HS().summary(CH, p)}).`);
@@ -4062,7 +4126,7 @@ async function rxImport(file) {
     return HS().match(HS().group(L.entries), openProject()) != null;
   }
   const srcLine = () => { const s = P.geoSrc; if (!s) return ''; const pr = s.project || {};
-    return `Bridge geometry from ${esc(s.producer)}${s.producerFile ? ` (${esc(s.producerFile)})` : ''}, project ${esc([pr.bridgeId, pr.name].filter(Boolean).join(' — ') || '(not stated)')}, produced ${esc(when(s.producedAt))}, pulled ${esc(when(s.adoptedAt))}: spans, skews${s.skewSign === 'asis' ? ' (sign as sent)' : ' (sign converted)'}, joints, girder spacings, overhangs, barrier widths, deck, haunch, girder depth ${f3(s.depth)} in (${esc(s.depthChoice)}) and flange / web${s.skKgKept ? `; skew-correction K<sub>g</sub> kept at ${f0(s.skKgKept)} in⁴` : s.lldf ? '; the live-load girder data follows the section' : ''}. Elevations, bearings and units are this tool's. Values may have been edited since.`; };
+    return `Bridge geometry from ${esc(s.producer)}${s.producerFile ? ` (${esc(s.producerFile)})` : ''}, project ${esc([pr.bridgeId, pr.name].filter(Boolean).join(' — ') || '(not stated)')}, produced ${esc(when(s.producedAt))}, pulled ${esc(when(s.adoptedAt))}: spans, skews${s.skewSign === 'asis' ? ' (sign as sent)' : ' (sign converted)'}, joints, girder spacings, overhangs, barrier widths, deck, haunch${s.haunchBrg ? ` (${f3(s.haunchBrg.v)} in at the CL bearings, the sender's deck.haunchBrg: its entered minimum ${f3(s.haunchBrg.min)} in plus the camber at deck placement; used for the superstructure depth at the supports, the bearing seats and the wind exposed depth)` : ''}, girder depth ${f3(s.depth)} in (${esc(s.depthChoice)}) and flange / web${s.skKgKept ? `; skew-correction K<sub>g</sub> kept at ${f0(s.skKgKept)} in⁴` : s.lldf ? '; the live-load girder data follows the section' : ''}. Elevations, bearings and units are this tool's. Values may have been edited since.`; };
   const pb = paneBridge; paneBridge = function () { const h = pb();
     const btns = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 16px 8px"><span class="note" data-ho-link style="padding:0;align-self:center">Send/receive data: <a href="#" data-go-ho>Project tab → Hand-offs</a></span></div>${P.geoSrc ? `<p class="note" style="padding:0 16px 6px" id="geo-src">${srcLine()}</p>` : ''}`;   // HOC (2026-11-10): the Pull / Import buttons are in the Project tab's Hand-offs card (hoRow)
     return h.replace('<p class="note">One span per row (Enter adds a row). Changing the number of spans adds or removes piers.</p>', m => m + btns); };
@@ -4781,6 +4845,7 @@ function slrRender() {
   if (!window.SharedReport || !window.SharedSteps) { T.innerHTML = '<div class="card"><div class="card-b">The Report tab needs the shared folder (shared/steps.js, shared/report.js) next to this file.</div></div>'; SLR.api = null; SLR.doc = null; return; }
   let M; try { M = slxAdd(slrModel()); } catch (e) { console.error(e); T.innerHTML = '<div class="card"><div class="card-b">Report error: ' + esc(e && e.message) + '</div></div>'; SLR.api = null; SLR.doc = null; return; }
   SLR.api = SharedReport.mount(T, M, { closed: SLR.closed, onGoto: slrGoto, controls: slxControls() }); SLR.doc = SLR.api.doc; slxWire(T);
+  if (window.SharedReportPdf) window.SharedReportPdf.attach(T, M, { file: `${fname()}-report` });   // SLPDF (2026-12-08): "Save PDF" after Print report (a bookmarked PDF of the report shown: § sections and subsections, contents, "see §" links; display only)
 }
 /* [[tab:<tab>~<unit>|…]] links of the report: the tool's tab, for that unit (slGoto) */
 function slrGoto(name) { const [t, k] = String(name).split('~'); slGoto(t, k == null ? '' : k, ''); }
@@ -5147,7 +5212,7 @@ const IC = (function () {
    or the project file). The tab is not stored in P.ui.tab (as the Report tab): SLDW.on.
    ===================================================================== */
 const SLDW_PAPER = { D: { W: 34, H: 22, m: 0.5, tb: 1.75, th: 0.10, name: 'D, 34 × 22 in' }, B: { W: 17, H: 11, m: 0.375, tb: 1.0, th: 0.08, name: 'B, 17 × 11 in' } };
-const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1' };
+const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1', sel: new Set(), rng: '' };   // SLSEL: sel, the ticked sheet ids (in memory only, not saved)
 const sldwScName = N => `1" = ${N}'-0"`;
 const sldwLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { } return null; };
 /* the tab (and unit) where each sheet's content is worked (CLAUDE.md §6) */
@@ -5181,7 +5246,7 @@ function sldwFree(D, i0, i1) {
     if (e.t === 'LINE') seg.push(e.pts); else if (e.t === 'PL') { for (let k = 0; k < e.pts.length - 1; k++) seg.push([e.pts[k], e.pts[k + 1]]); if (e.closed) seg.push([e.pts[e.pts.length - 1], e.pts[0]]); }
     else if (e.t === 'CIRCLE') seg.push(...circ(e));
     else if (e.t === 'TEXT') { if (String(e.s).trim()) txt.push(boxT(e)); }
-    else if (e.t === 'DIM') X.dimGeo(e).g.forEach(q => { if (q.t === 'LINE') seg.push(q.pts); else if (String(q.s).trim()) txt.push(boxT(q)); });
+    else if (e.t === 'DIM') X.dimGeo(e).g.forEach(q => { if (q.t === 'LINE') seg.push(q.pts); else if (q.t === 'SOLID') q.pts.forEach((p, k) => seg.push([p, q.pts[(k + 1) % q.pts.length]])); else if (q.t === 'TEXT' && String(q.s).trim()) txt.push(boxT(q)); });   // SLD16: a dimension's arrowheads (dimArrows) are kept clear like its lines
     const all = seg.flat().concat(txt.flat()), bb = all.length ? [Math.min(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[0])), Math.max(...all.map(p => p[1]))] : null;
     return { seg, txt, bb }; };
   const GEO = []; for (let i = i0; i < i1; i++) GEO[i] = geo(i);
@@ -5222,7 +5287,7 @@ function sldwFree(D, i0, i1) {
 function sldwBuild(paperId) {
   if (!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
   const G = MODEL.G, UG = MODEL.UG; if (!G || G.E.length) throw new Error('Fix the input errors on the Summary tab first.');
-  const PA = SLDW_PAPER[paperId] || SLDW_PAPER.D, D = SharedDxf.drawing({ prefix: 'S-' }), SH = [], m0 = P.meta, X = SharedDxf;
+  const PA = SLDW_PAPER[paperId] || SLDW_PAPER.D, D = SharedDxf.drawing({ prefix: 'S-', dimArrows: true }), SH = [], m0 = P.meta, X = SharedDxf;
   const lay = Lk => { const s = LAY[Lk] || LAY.TEXT; return D.layer(s.dxf, s.aci == null ? 7 : s.aci, s.lt); };
   const Lb = D.layer('BORD', 7);
   const AW = PA.W - 2 * PA.m - 0.5, AH = PA.H - 2 * PA.m - PA.tb - 0.6;
@@ -5316,6 +5381,21 @@ function sldwDownload() {
 /* the sheets of the open project, kept until the project or the paper changes (not saved) */
 function sldwGet(paper) { const key = JSON.stringify(Object.assign({}, P, { ui: undefined })) + '|' + paper;
   if (!SLDW.B || SLDW.key !== key) { SLDW.B = sldwBuild(paper); SLDW.key = key; } return SLDW.B; }
+/* SLSEL (2026-12-08, engineer's request carried from Steel Bridge SBSEL): print or download any assortment of sheets. sldwRange("5-10, 12")
+   -> { nums, bad } (numbers and ranges split on commas / semicolons / spaces, either way round, an en dash read as a hyphen); sldwRuns(ns)
+   -> "2, 5-7, 9"; sldwSubsetDXF(D, list): the sheets' own entity ranges (i0..i1) of the built drawing in a new drawing with D's layers,
+   linetypes and dimension styles, written by the same writer (each sheet keeps its place in model space and its "n OF N"; D and the full
+   file are not changed). Export only. */
+function sldwRange(t) {
+  const nums = new Set(), bad = [];
+  String(t || '').replace(/[–—]/g, '-').split(/[,;\s]+/).filter(Boolean).forEach(q => {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(q); if (!m) { bad.push(q); return; }
+    const a = +m[1], b = m[2] == null ? a : +m[2]; if (Math.abs(b - a) > 999) { bad.push(q); return; }
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) nums.add(i); });
+  return { nums: [...nums].sort((x, y) => x - y), bad };
+}
+const sldwRuns = ns => { const out = []; for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j > i ? `${ns[i]}-${ns[j]}` : `${ns[i]}`); i = j; } return out.join(', '); };
+function sldwSubsetDXF(D, list) { const D2 = SharedDxf.drawing(); D2.E = [].concat(...list.map(s => D.E.slice(s.i0, s.i1))); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds; return D2.toDXF({ ltscale: 1 }); }
 /* the Drawings tab (CLAUDE.md §6: the note says what the drawings are; each sheet links to the tab where its content is worked) */
 function sldwRender() {
   const T = document.getElementById('tab-drawings'); if (!T) return;
@@ -5332,15 +5412,22 @@ function sldwRender() {
       <label>Sheet <select id="sldwSheet">${B.S.map(s => `<option value="${esc(s.id)}"${s === cur ? ' selected' : ''}>${s.n}. ${esc(s.title)}</option>`).join('')}</select></label>
       <button type="button" class="btn btn-sm" id="sldwDxf">Download DXF (${B.S.length} sheets)</button>
       <button type="button" class="btn btn-sm" id="sldwPrint1" title="Print the sheet shown on one 11 x 17 in landscape page">Print sheet</button>
-      <button type="button" class="btn btn-sm" id="sldwPrintAll" title="Print every sheet, one 11 x 17 in landscape page each">Print all sheets (${B.S.length})</button></div>
+      <button type="button" class="btn btn-sm" id="sldwPrintAll" title="Print every sheet, one 11 x 17 in landscape page each">Print all sheets (${B.S.length})</button>
+      <button type="button" class="btn btn-sm sldw-psel" title="Print the sheets ticked in the Sheets list, in sheet order, one 11 x 17 in landscape page each">Print selected (<span class="sldw-n">0</span>)</button>
+      <button type="button" class="btn btn-sm sldw-xsel" title="Download a DXF of the sheets ticked in the Sheets list">Download DXF of selected (<span class="sldw-n">0</span>)</button></div>
     <div class="note slNL" style="padding:6px 0 0">${slNL('The drawings are schematic: they are generated from the inputs and the results as computed (nothing new is calculated) and are not construction drawings.', [
       ['Scale:', `each sheet is paper ${esc(PA.name)} at the smallest standard scale 1" = N'-0" at which it fits (in its title block and below); text plots at about ${PA.th.toFixed(2)} in.`],
       ['Simplifications:', 'the unit elevations are drawn along the bearing line (skewed lengths), looking ahead station, with the back bearing row at a joint; the plan shows the bearing layout and footing outlines; piles are drawn to a nominal 8 ft below the ground; girders, bearings and pedestals use the entered dimensions with a minimum drawn size; load diagrams show unfactored loads; labels are moved clear of other text and lines.'],
-      ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD; dimensions are DIMENSION entities. The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
-      ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`]])}</div></div></div>
+      ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD; dimensions are DIMENSION entities with filled arrowheads, their text in feet-inches to the nearest 1/16 in (each length dimensioned on its own; the tab graphics show the same text, with ticks). The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
+      ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`],
+      ['Selected sheets:', 'tick sheets in the Sheets list (or type numbers such as 5-10, 12) to print them, in sheet order, or to download a DXF of only those sheets (each at its place and with its sheet number of the full set). The ticks are kept while this page is open, also across a paper change (a sheet that is not in the current set is not printed or written), and are not saved.']])}</div></div></div>
     <div class="card"><div class="card-h"><h2>${cur.n}. ${esc(cur.title)}</h2><span class="sub">Scale ${esc(cur.scale)}${cur.over ? ' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>' : ''} · worked in: ${wk(cur)}</span></div><div class="card-b">
       <div class="sldw-box"></div><div class="note" style="padding:6px 0 0">Wheel: zoom about the cursor · drag: pan · pinch on a touch screen · double-click or double-tap: fit · + / − / Fit buttons.</div></div></div>
-    <div class="card"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it</span></div><div class="card-b"><div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>`;
+    <div class="card"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it; tick sheets to print or download them</span></div><div class="card-b">
+      <div class="sldw-bar sldw-selbar"><span><b class="sldw-cnt">0</b> of ${B.S.length} sheets selected</span><button type="button" class="btn btn-sm" id="sldwAll">All</button><button type="button" class="btn btn-sm" id="sldwNone">None</button>
+        <label>Sheets <input type="text" id="sldwRng" class="sldw-rng" placeholder="5-10, 12" value="${esc(SLDW.rng)}" aria-label="Sheet numbers to tick"></label><button type="button" class="btn btn-sm" id="sldwTick">Tick</button>
+        <button type="button" class="btn btn-sm sldw-psel">Print selected (<span class="sldw-n">0</span>)</button><button type="button" class="btn btn-sm sldw-xsel">Download DXF of selected (<span class="sldw-n">0</span>)</button><span class="sldw-msg note" style="padding:0" role="status"></span></div>
+      <div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><label class="sldw-ck"><input type="checkbox" data-dsel="${esc(s.id)}"${SLDW.sel.has(s.id) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>`;
   SharedDxf.viewer(T.querySelector('.sldw-box'), SharedDxf.sheetSVG(B.D, cur), { height: '62vh' });
   // thumbnails: each sheet as an image (not in the page's DOM), made when it scrolls into view
   const mk = img => { if (img.getAttribute('src')) return; const s = B.S[+img.dataset.src - 1]; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(SharedDxf.sheetSVG(B.D, s)); };
@@ -5350,17 +5437,38 @@ function sldwRender() {
   const pick = id => { SLDW.cur = id; sldwLs(SLDW.kSheet, id); sldwRender(); const c = T.querySelector('.sldw-box'); if (c) c.closest('.card').scrollIntoView({ block: 'nearest' }); };
   T.querySelector('#sldwSheet').addEventListener('change', e => pick(e.target.value));
   T.querySelector('#sldwPaper').addEventListener('change', e => { SLDW.paper = e.target.value === 'B' ? 'B' : 'D'; sldwLs(SLDW.kPaper, SLDW.paper); sldwRender(); });
-  T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk')) return; pick(el.dataset.sldw); };
-    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
+  T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk, label, input')) return; pick(el.dataset.sldw); };
+    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk, label, input')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
   T.querySelector('#sldwDxf').addEventListener('click', () => sldwDownload());
-  const prt = list => SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [17, 11] });
+  const prt = list => { if (list.length) SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [17, 11] }); };
   T.querySelector('#sldwPrint1').addEventListener('click', () => prt([cur]));
   T.querySelector('#sldwPrintAll').addEventListener('click', () => prt(B.S));
+  /* SLSEL (2026-12-08): the ticked sheets (by sheet id, in memory), updated in place without a redraw */
+  const selList = () => B.S.filter(s => SLDW.sel.has(s.id)), msg = T.querySelector('.sldw-msg');
+  const refreshSel = () => { const n = selList().length; T.querySelectorAll('.sldw-n, .sldw-cnt').forEach(e => { e.textContent = n; });
+    T.querySelectorAll('.sldw-psel, .sldw-xsel').forEach(b => { b.disabled = !n; });
+    T.querySelectorAll('[data-dsel]').forEach(c => { c.checked = SLDW.sel.has(c.dataset.dsel); }); };
+  T.querySelectorAll('[data-dsel]').forEach(c => c.addEventListener('change', () => { if (c.checked) SLDW.sel.add(c.dataset.dsel); else SLDW.sel.delete(c.dataset.dsel); refreshSel(); }));
+  T.querySelector('#sldwAll').addEventListener('click', () => { B.S.forEach(s => SLDW.sel.add(s.id)); msg.textContent = ''; refreshSel(); });
+  T.querySelector('#sldwNone').addEventListener('click', () => { B.S.forEach(s => SLDW.sel.delete(s.id)); msg.textContent = ''; refreshSel(); });
+  const rng = T.querySelector('#sldwRng'), tick = () => { SLDW.rng = rng.value; const r = sldwRange(rng.value), byN = new Map(B.S.map(s => [s.n, s.id])), none = r.nums.filter(k => !byN.has(k));
+    r.nums.forEach(k => { if (byN.has(k)) SLDW.sel.add(byN.get(k)); });
+    msg.textContent = [r.bad.length ? `not read: ${r.bad.join(' ')}` : '', none.length ? `no sheet ${sldwRuns(none)} (sheets 1 to ${B.S.length})` : ''].filter(Boolean).join('; '); refreshSel(); };
+  T.querySelector('#sldwTick').addEventListener('click', tick);
+  rng.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tick(); } });
+  T.querySelectorAll('.sldw-psel').forEach(b => b.addEventListener('click', () => prt(selList())));
+  T.querySelectorAll('.sldw-xsel').forEach(b => b.addEventListener('click', () => { const list = selList(); if (!list.length) return;
+    const txt = sldwSubsetDXF(B.D, list), chk = SharedDxf.validate(txt);
+    if (!chk.ok) { flash('The DXF file failed its structure check: ' + chk.errors.slice(0, 3).join('; '), 'fail'); return; }
+    SharedDxf.download(txt, `${fname()}_substructure_sheets_${sldwRuns(list.map(s => s.n)).replace(/, /g, '_')}.dxf`);
+    flash(`DXF written: ${list.length} of ${B.S.length} sheets (${sldwRuns(list.map(s => s.n))}; paper ${SLDW_PAPER[B.paper].name}).`); }));
+  refreshSel();
 }
 (function () {
   const css = document.createElement('style'); css.textContent = `.sldw-bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.88rem}.sldw-bar label{max-width:100%}.sldw-bar select{max-width:min(100%,360px)}
     .sldw-box{border:1px solid var(--border);background:#fff}.sldw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-    .sldw-th{border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;font-size:.84rem;min-width:0;overflow-wrap:anywhere}.sldw-th.on{outline:2px solid var(--blue)}.sldw-th img{display:block;width:100%;aspect-ratio:17/11;background:#fff;border:1px solid var(--border);margin-bottom:4px}`;
+    .sldw-th{border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;font-size:.84rem;min-width:0;overflow-wrap:anywhere}.sldw-th.on{outline:2px solid var(--blue)}.sldw-th img{display:block;width:100%;aspect-ratio:17/11;background:#fff;border:1px solid var(--border);margin-bottom:4px}
+    .sldw-selbar{margin-bottom:8px}.sldw-rng{width:9em;max-width:100%}.sldw-ck{display:inline-flex;align-items:center;margin-right:4px;vertical-align:middle;cursor:pointer}.sldw-ck input{margin:0}`;
   document.head.appendChild(css);
   /* the tab after the load tabs, before Manual and Report; not in TABS (never stored in P.ui.tab, as the Report tab) */
   const bt = buildTabs; buildTabs = function () { const r = bt.apply(this, arguments);
@@ -5744,7 +5852,7 @@ function sldwRender() {
     'br.bays': 'Girder spacings at the bearings, left to right looking ahead station. Sets the number of girders.',
     'br.ohL': 'Deck overhang beyond the left exterior girder (deck edge to CL girder).', 'br.ohR': 'Deck overhang beyond the right exterior girder.',
     'br.barH': 'Barrier height above the deck: part of the exposed depth for wind (3.8.1.2) when barriers are counted.',
-    'br.ts': 'Structural deck thickness: deck dead load geometry, exposed depth and the skew correction K_g estimate.', 'br.haunch': 'Haunch between the deck and the top flange: superstructure depth.',
+    'br.ts': 'Structural deck thickness: deck dead load geometry, exposed depth and the skew correction K_g estimate.', 'br.haunch': 'Haunch between the deck and the top flange at the supports: superstructure depth (bearing seats, wind). A geometry pull from the PS Bridge app takes its haunch at the CL bearings.',
     'br.d': 'Girder depth: superstructure depth for wind, braking and centrifugal force heights, bearing elevations.',
     'br.bf': 'Top flange width (drawings, 3D view and the K_g estimate).', 'br.tf': 'Top flange thickness (drawings and the K_g estimate).', 'br.tw': 'Web thickness (drawings and the K_g estimate).',
     'br.wc': 'Unit weight of the substructure concrete for its self-weight (DC), AASHTO LRFD Table 3.5.1-1.',

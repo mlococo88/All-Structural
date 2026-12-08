@@ -121,3 +121,52 @@
 - **Engineer's decision (2026-11-13):** an HSS entry point, not a new tool. What `#hss` does in the tool: `fixlog/Steel Beam Design - AISC 15th.md` (SBHSS).
 - **Formulas, factors, units, code references:** none. **Saved data:** none.
 - **How verified:** headless Chromium: the card is shown, its href is the relative `#hss` link, and the link opens the tool with HSS preselected (fresh profile); home-projects passes; 0 console errors. **Other copies:** none. **Open items:** none.
+
+## 2026-11-16 — PR: claude/crane-c1-shell (PR #1600: https://github.com/mlococo88/All-Structural/pull/1600) (C1-1) — card "Crane Pick Analyzer (new, in development)" in a new section "Construction & erection"   [navigation only]
+- **Where:** a new `<section><h2>Construction &amp; erection</h2>` before "Survey & geometry".
+- **After:** `<a class="card" href="apps/crane-pick/index.html" target="_blank">` "Crane Pick Analyzer (new, in development)", "Lift-planning aid on a map or a plan sheet." with Now / Next lines; tags "OSHA 1926 Subpart CC", "Lift planning".
+- **Why:** the new tool (engineer decisions 2026-11-16); the card comes with the tool (§7 practice). The home page's Saved projects panel lists its projects through `shared/project-registry.js` (`fixlog/shared-project-registry.md`).
+- **Formulas, factors, units, code references:** none. **Saved data:** none.
+- **How verified:** `node tests/smoke/home-projects.mjs`, `node tests/smoke/home-sync.mjs` (crane included). **Other copies:** none.
+
+## 2026-11-17 — PR: claude/midas-continuous-beam (MCB1) — card "MIDAS Civil NX API: Continuous Beam (demo)"   [navigation only]
+- **Where:** "Loads & analysis" section, right after the card `href="Shear%20and%20Moment%20Diagrams.html"`.
+- **Before:** no link.
+- **After:** `<a class="card" href="apps/midas-continuous-beam/index.html" target="_blank"><div class="name">MIDAS Civil NX API: Continuous Beam (demo)</div>…` with Needs (Civil NX open and connected, internet) and Not for design use items; tags "MIDAS Civil NX API", "Analysis". Relative link, works from file://.
+- **Why:** the new app (engineer request 2026-11-17); the card comes with the tool (§7 practice). What the app does: `fixlog/midas-continuous-beam.md`.
+- **Formulas, factors, units, code references:** none. **Saved data:** none.
+- **How verified:** headless Chrome: see the PR. **Other copies:** none. **Open items:** none.
+
+## 2026-11-17 — PR: claude/midas-beam-i-section (MCB2) — card renamed for the I-girder version   [display only]
+- **Where:** "Loads & analysis", card `href="apps/midas-continuous-beam/index.html"` (MCB1).
+- **Before:** `MIDAS Civil NX API: Continuous Beam (demo)` / "Variable-depth (haunched) continuous beam built in MIDAS Civil NX through its API".
+- **After:** `MIDAS Civil NX API: Continuous I-Girder (demo)` / "Variable-depth (haunched) steel I-girder built in MIDAS Civil NX through its API". Link and tags unchanged.
+- **Formulas, factors, units, code references:** none. **Saved data:** none. **How verified:** see the PR. **Other copies:** none. **Open items:** none.
+
+## 2026-11-17 — PR: claude/midas-beam-hl93 (MCB6) — card text: HL-93 moving load   [display only]
+- **Where:** card `href="apps/midas-continuous-beam/index.html"`.
+- **Before:** "…pulls beam forces and reactions, and plots shear and moment diagrams against a built-in stiffness solver."
+- **After:** "…runs an HL-93 moving-load analysis, pulls beam forces and reactions, and plots shear and moment envelopes against a built-in stiffness / influence-line solver."
+- **Formulas, factors, units, code references:** none on this page. **Saved data:** none. **How verified:** see the PR.
+
+## 2026-11-17 — PR: claude/midas-model-inspector (MI1) — card "MIDAS Civil NX API: Model Inspector"   [navigation only]
+- **Where:** "Loads & analysis", right after the card `href="apps/midas-continuous-beam/index.html"`.
+- **Before:** no link. **After:** `<a class="card" href="apps/midas-model-inspector/index.html" target="_blank"><div class="name">MIDAS Civil NX API: Model Inspector</div>…` with Needs / Read-only items; tags "MIDAS Civil NX API", "Utility". Relative link.
+- **Formulas, factors, units, code references:** none. **Saved data:** none. **How verified:** see the PR.
+
+## 2026-11-19 — PR: claude/archive-old-steel-app (PR #1647: https://github.com/mlococo88/All-Structural/pull/1647) (SBDA) — Steel Bridge Design cards   [navigation only]
+- **Where:** `tools.html`, `<section><h2>Steel Bridge Design</h2>`.
+- **Before:** card 1 `href="Steel%20Bridge%20Design.html"` "Steel Bridge Design (GirderDetail)"; card 2 `href="apps/steel-bridge/index.html"` "Steel Bridge Design (new, in development)" with "So far: …" and "Not for design use yet: use the card above."
+- **After:** card 1 `href="apps/steel-bridge/index.html"` "Steel Bridge Design" ("Steel girder bridge design (one engine, worked steps for every value)."); card 2 `href="archive/Steel%20Bridge%20Design%20(archived%202026-11-19).html"` "Archived: old Steel Bridge Design (GirderDetail)", tag "Archived", text: archived 2026-11-19, not maintained, results may differ (lacks the 2026-11 fixes), kept to open old saved projects.
+- **Why:** engineer decision 2026-11-19 (archive the old single-file app). **Check case:** both cards open their pages from file:// (Playwright, no console errors).
+
+## 2026-11-28 — PR: claude/ps-switch-over (PS Bridge switch-over) — Bridge suite: one Prestressed Bridge Design card, the new app   [display only]
+- **Before:** two cards: "Prestressed Bridge Design (PS-Girder)" → `Prestressed%20Bridge%20Design.html`, and "Prestressed Bridge Design (new, in development)" → `apps/ps-bridge/index.html` with "So far: …" and "Not for design use yet: use the card above."
+- **After:** one card "Prestressed Bridge Design (PS-Girder)" → `apps/ps-bridge/index.html`, its description (girders × spans, the result tabs, worked steps, Report, Drawings, 3D; the old app's designs offered for import; formerly psbeam.html and Prestressed Bridge Design.html, both opening this app), tags AASHTO LRFD 10th, AASHTO MBE.
+
+## 2026-12-01 — PR: claude/ps-unlink-links (PSLINK) — Bridge suite card: the name no longer carries the old app's name   [display only]
+- **Why:** engineer, 2026-12-01: "The ps girder app is totally obsolete at this point so I don't want to further develop it and want to remove links to it." (the old single-file PS app, PS-Beam / PS-Girder, and ST-Girder). Display and navigation only; no key, saved-data format, payload, hand-off id or computed result changed (CLAUDE.md §4 and §5 do not apply).
+- **Where:** Bridge suite section, anchor `<a class="card" href="apps/ps-bridge/index.html"`.
+- **Before:** `<div class="name">Prestressed Bridge Design (PS-Girder)</div>` **After:** `<div class="name">Prestressed Bridge Design</div>`. The link already opened `apps/ps-bridge/index.html` directly. The description's sentence on the old file names (both now open this app) is kept, for engineers looking for an old bookmark.
+- **Check case:** open tools.html: the card reads "Prestressed Bridge Design" and opens apps/ps-bridge/index.html.
+- **How verified:** `tests/engine/psbridge-switchover.test.mjs` (its card assertion updated to the new name).

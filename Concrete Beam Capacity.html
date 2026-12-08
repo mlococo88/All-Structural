@@ -84,6 +84,7 @@
 <!-- CBMR (2026-11-12): this tab's Report tab: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src=&quot;shared/steps.js&quot;></script>
 <script src=&quot;shared/report.js&quot;></script>
+<script src=&quot;shared/report-pdf.js&quot;></script>   <!-- CBPDF (2026-12-08): &quot;Save PDF&quot; on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <script src=&quot;https://cdn.plot.ly/plotly-2.32.0.min.js&quot;></script>
 <script src=&quot;https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js&quot;></script>
 <script src=&quot;shared/projects.js&quot;></script>
@@ -773,23 +774,72 @@ function cbcBuildCombos(svc){
   return rows;
 }
 /* the load cases as entered (all zero = blank); W and E reverse by default (conservative: both signs are built) */
-function cbcSvcDefault(){ const c={}; CBC_LD_KEYS.forEach(k=>c[k]={M:0,V:0,T:0}); return {cases:c,rev:{W:true,E:true},l05:false}; }
+function cbcSvcDefault(){ const c={}; CBC_LD_KEYS.forEach(k=>c[k]={M:0,V:0,T:0}); return {cases:c,rev:{W:true,E:true},l05:false,ll:cbcLlNorm(null)}; }   /* CBLL: ll */
 function cbcSvcNorm(x){ const d=cbcSvcDefault(); if(!x||typeof x!==&quot;object&quot;) return d;
   const c=x.cases||{}; CBC_LD_KEYS.forEach(k=>{ const o=c[k]||{}; d.cases[k]={M:+o.M||0,V:+o.V||0,T:+o.T||0}; });
-  const r=x.rev||{}; d.rev={W:r.W!==false,E:r.E!==false}; d.l05=!!x.l05; return d; }
+  const r=x.rev||{}; d.rev={W:r.W!==false,E:r.E!==false}; d.l05=!!x.l05; d.ll=cbcLlNorm(x.ll); return d; }   /* CBLL: absent ll = no line loads */
+/* =====================================================================
+   CBLL (2026-11-18, engineer request): LINE LOADS per service load case, in addition to the M, V entered per case.
+   S.svc.ll = {L (ft), sup &quot;simple&quot;|&quot;cant&quot;, vAt &quot;face&quot;|&quot;d&quot;, sw (self-weight as D), gc (pcf), rows:[{k, lab, mode &quot;w&quot;|&quot;q&quot;, w (klf),
+   q (psf), b (ft)}]}; a row's line load is w, or q·b/1000 (pressure × tributary width). Older saves have no ll: no line loads,
+   the cases as entered, results unchanged. Per case: w = Σ rows (+ self-weight γ_c·A_g/144/1000 in D, where ticked);
+     simple span: M = wL²/8 (+, midspan), V = w(L/2 − x);   cantilever: M = −wL²/2 (support), V = w(L − x);
+     x = 0 (V at the support face, default) or d (V at d from the support face; where d is not less than L/2 (simple) or
+     L (cantilever) the face value is used, dFall).
+   The case's M and V used by the combinations = entered + line load (cbcSvcTotal); T as entered. cbcLineLoads and cbcSvcTotal
+   are pure functions (Node test: tests/engine/cbc-lineloads.test.mjs).
+   ===================================================================== */
+function cbcLlNorm(x){ const o=(x&amp;&amp;typeof x===&quot;object&quot;)?x:{}, num=v=>{ const n=+v; return isFinite(n)?n:0; };
+  return {L:num(o.L),sup:o.sup===&quot;cant&quot;?&quot;cant&quot;:&quot;simple&quot;,vAt:o.vAt===&quot;d&quot;?&quot;d&quot;:&quot;face&quot;,sw:!!o.sw,
+    gc:(o.gc==null||o.gc===&quot;&quot;||!isFinite(+o.gc))?150:+o.gc,
+    rows:(Array.isArray(o.rows)?o.rows:[]).filter(r=>r&amp;&amp;typeof r===&quot;object&quot;).map(r=>({k:CBC_LD_KEYS.indexOf(r.k)>=0?r.k:&quot;D&quot;,lab:String(r.lab==null?&quot;&quot;:r.lab),
+      mode:r.mode===&quot;q&quot;?&quot;q&quot;:&quot;w&quot;,w:num(r.w),q:num(r.q),b:num(r.b)}))}; }
+function cbcLineLoads(ll,sec){
+  const o=cbcLlNorm(ll), cant=o.sup===&quot;cant&quot;, L=o.L>0?o.L:0, dIn=+(sec&amp;&amp;sec.d)||0, Ag=+(sec&amp;&amp;sec.Ag)||0, xMax=cant?L:L/2;
+  const slabB=+(sec&amp;&amp;sec.slabB)||0;   /* CBST2: one-way slab, the design width b (in); 0 = a beam */
+  let xV=0, dFall=false;
+  if(o.vAt===&quot;d&quot;){ if(dIn/12<xMax) xV=dIn/12; else dFall=true; }
+  const swW=o.sw?o.gc*Ag/144/1000:0, cases={}; let any=o.sw;
+  CBC_LD_KEYS.forEach(k=>{
+    const rows=o.rows.map((r,i)=>{ const bAuto=r.mode===&quot;q&quot;&amp;&amp;slabB>0&amp;&amp;!(r.b>0), bU=bAuto?slabB/12:r.b;   /* CBST2: slab, b not entered -> b_trib = the slab width */
+      return Object.assign({},r,{i,bAuto,bU,wk:r.mode===&quot;q&quot;?r.q*bU/1000:r.w}); }).filter(r=>r.k===k);
+    const sw=(k===&quot;D&quot;&amp;&amp;o.sw)?swW:0, w=rows.reduce((s,r)=>s+r.wk,0)+sw, has=rows.length>0||(k===&quot;D&quot;&amp;&amp;o.sw);
+    if(rows.length) any=true;
+    cases[k]={rows,sw,w,has,M:cant?-w*L*L/2:w*L*L/8,V:cant?w*(L-xV):w*(L/2-xV)};
+  });
+  return Object.assign(o,{cant,Lc:L,dIn,Ag,xV,dFall,swW,cases,any,slabB}); }
+function cbcSvcTotal(svc,X){
+  if(!X||!X.any) return svc;
+  const c={}; CBC_LD_KEYS.forEach(k=>{ const e=(svc&amp;&amp;svc.cases&amp;&amp;svc.cases[k])||{}, x=X.cases[k];
+    c[k]={M:(+e.M||0)+x.M,V:(+e.V||0)+x.V,T:+e.T||0}; });
+  return Object.assign({},svc,{cases:c}); }
+/* the section's d (as the shear check: centroid of the tension steel, +M for a simple span, −M for a cantilever) and A_g */
+function cbcLlSec(){ const ll=S.svc&amp;&amp;S.svc.ll, {bw,h,bf,hf,type}=S.sec;
+  const Ag=type===&quot;tee&quot;?bf*hf+bw*(h-hf):bw*h; let d=0;
+  if(ll&amp;&amp;(ll.rows.length||ll.sw)){ try{ const F=flexure(ll.sup===&quot;cant&quot;); d=F.dCent||0.9*h; }catch(e){ d=0.9*h; } }
+  return {d,Ag,slabB:cbcSlab()?(+bw||0):0}; }   /* CBST2: slabB, the slab design width (in) */
+let CBC_LLC={k:null,v:null};
+function cbcLlX(){ const k=JSON.stringify([S.svc&amp;&amp;S.svc.ll,S.sec,S.layers,S.cover,S.stir,S.layerClear,S.mat,S.code,S.memberType,S.slab]);
+  if(CBC_LLC.k!==k) CBC_LLC={k,v:cbcLineLoads(S.svc.ll,cbcLlSec())}; return CBC_LLC.v; }
+/* CBST2: row i of the line loads as computed (bU, bAuto, wk) */
+function cbcLlRow(X,i){ let o=null; CBC_LD_KEYS.forEach(k=>X.cases[k].rows.forEach(r=>{ if(r.i===i) o=r; })); return o; }
+/* CBST2: the tributary width of a pressure row as text, with its source on a slab */
+function cbcLlBTxt(X,r){ return fmt(r.bU)+&quot; ft&quot;+(r.bAuto?&quot; (= slab width)&quot;:(X.slabB>0?&quot; (entered)&quot;:&quot;&quot;)); }
+/* the service cases the combinations use: as entered, plus the line loads (service mode only) */
+function cbcSvcEff(){ return cbcSvcTotal(S.svc,cbcLlX()); }
 /* the default combinations of every save made before CBSL (used only where such a save has no combinations, as before) */
 const CBC_LEGACY_COMBOS=[{name:&quot;1.2D + 1.6L&quot;,Mu:0,Vu:0,Tu:13.5},{name:&quot;1.2D + 1.0W + L&quot;,Mu:0,Vu:0,Tu:0},{name:&quot;0.9D + 1.0W&quot;,Mu:0,Vu:0,Tu:0}];
 /* service mode is used in ACI mode only; AASHTO mode always takes the typed factored actions (S.combos) */
 function cbcSvcOn(){ return S.loadMode==='service'&amp;&amp;S.code==='ACI'; }
 /* the combinations the checks use: built from the load cases (service mode) or as typed (factored mode, unchanged) */
-function cbcCombos(){ return cbcSvcOn()?cbcBuildCombos(S.svc).map(r=>({name:r.name,Mu:r.Mu,Vu:r.Vu,Tu:r.Tu,gen:r})):S.combos; }
+function cbcCombos(){ return cbcSvcOn()?cbcBuildCombos(cbcSvcEff()).map(r=>({name:r.name,Mu:r.Mu,Vu:r.Vu,Tu:r.Tu,gen:r})):S.combos; }
 const CBC_LD_SYM={D:&quot;D&quot;,L:&quot;L&quot;,Lr:&quot;L_r&quot;,S:&quot;S&quot;,R:&quot;R&quot;,W:&quot;W&quot;,E:&quot;E&quot;};
 const CBC_LD_NAME={D:&quot;Dead&quot;,L:&quot;Live&quot;,Lr:&quot;Roof live&quot;,S:&quot;Snow&quot;,R:&quot;Rain&quot;,W:&quot;Wind, strength-level (ASCE 7)&quot;,E:&quot;Earthquake, strength-level (ASCE 7)&quot;};   /* CBWE (CB-9): labels */
 /* one generated row as TeX: the symbolic form U = ..., and for action a (&quot;M&quot;|&quot;V&quot;|&quot;T&quot;) the substituted form and the result */
 function cbcLdTex(g,a){
   const sym=g.terms.map((t,i)=>(i===0?(t.s<0?&quot;-&quot;:&quot;&quot;):(t.s<0?&quot; - &quot;:&quot; + &quot;))+t.f.toFixed(1)+CBC_LD_SYM[t.k]).join(&quot;&quot;);
   if(!a) return &quot;U = &quot;+sym;
-  const sub=g.terms.map((t,i)=>(i===0?(t.s<0?&quot;-&quot;:&quot;&quot;):(t.s<0?&quot; - &quot;:&quot; + &quot;))+t.f.toFixed(1)+&quot;(&quot;+fmt((S.svc.cases[t.k]||{})[a]||0)+&quot;)&quot;).join(&quot;&quot;);
+  const sub=g.terms.map((t,i)=>(i===0?(t.s<0?&quot;-&quot;:&quot;&quot;):(t.s<0?&quot; - &quot;:&quot; + &quot;))+t.f.toFixed(1)+&quot;(&quot;+fmt((cbcSvcEff().cases[t.k]||{})[a]||0)+&quot;)&quot;).join(&quot;&quot;);   /* CBLL: entered + line load */
   const symA=g.terms.map((t,i)=>(i===0?(t.s<0?&quot;-&quot;:&quot;&quot;):(t.s<0?&quot; - &quot;:&quot; + &quot;))+t.f.toFixed(1)+a+&quot;_{&quot;+CBC_LD_SYM[t.k]+&quot;}&quot;).join(&quot;&quot;);
   return {sym:symA,sub,val:a===&quot;M&quot;?g.Mu:(a===&quot;V&quot;?g.Vu:g.Tu)};
 }
@@ -807,6 +857,7 @@ function defaultState(){
     memberType:&quot;beam&quot;,   /* CBSB: &quot;beam&quot; | &quot;slab&quot; (one-way slab, ACI mode) */
     slab:{stSize:&quot;&quot;,stS:0},
     minh:{span:0,sup:&quot;simple&quot;,wc:0},   /* CBMH: span (ft, 0 = not entered), support condition, w_c (pcf, lightweight only; 0 = not entered) */   /* CBSB: shrinkage and temperature bars perpendicular to the span (&quot;&quot; = none entered) */
+    defl:{mem:&quot;floorDmg&quot;,sus:0,dur:60},   /* CBDF: deflection, member type (Table 24.2.2), sustained part of the live load (%), duration (months) */
     sec:{type:&quot;rect&quot;,bw:12,h:18,bf:36,hf:6,asminSupport:&quot;determinate&quot;},   /* asminSupport: CBM4, ACI 9.6.1.2 flange in tension */
     mat:{fc:4,fy:60,fyt:60,dagg:1.0,lambda:1.0,gamma3:0.67,fyt100:false,wc:0},   /* wc: CBL7b, AASHTO unit weight (kcf), 0 = not entered */
     cover:{cc:2.0,exposure:&quot;exposed&quot;,req:2.0,userEdited:false},
@@ -849,6 +900,7 @@ function mergeState(st){
      per strip follow from its spacing. */
   S.memberType=(st.memberType==='slab')?'slab':'beam';
   S.minh={span:+(st.minh&amp;&amp;st.minh.span)||0,sup:[&quot;simple&quot;,&quot;one&quot;,&quot;both&quot;,&quot;cant&quot;].indexOf(st.minh&amp;&amp;st.minh.sup)>=0?st.minh.sup:&quot;simple&quot;,wc:+(st.minh&amp;&amp;st.minh.wc)||0};   /* CBMH: absent = not entered */
+  S.defl=cbcDeflNorm(st.defl);   /* CBDF: absent (every save before CBDF) = the defaults; results unchanged (the check is new) */
   S.slab={stSize:String((st.slab&amp;&amp;st.slab.stSize)||&quot;&quot;),stS:+(st.slab&amp;&amp;st.slab.stS)||0,
     ...(st.slab&amp;&amp;st.slab.bMode==='actual'?{bMode:'actual'}:{}),...(st.slab&amp;&amp;st.slab.b!=null&amp;&amp;st.slab.b!==''&amp;&amp;isFinite(+st.slab.b)?{b:+st.slab.b}:{})};
   /* CBSW migration (2026-11-13): no slab.bMode -> per 1 ft strip, b = 12 in (results as before); 'actual' -> b = slab.b (cbcSlabSync) */
@@ -1191,10 +1243,10 @@ function concreteE(){
   return {Ec:57000*Math.sqrt(fc*1000)/1000, ref:&quot;ACI 19.2.2.1&quot;,
           expr:`E_c = 57{,}000\\sqrt{f'_c} = 57{,}000\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}`};
 }
-function serviceSteelStress(neg,Ms){
+function serviceSteelStress(neg,Ms,Eov){   /* CBDF: Eov = the E_c of the deflection check (cbcDeflE); absent = concreteE(), as before */
   const {bw,h,bf,hf,type}=S.sec;
   if(!(Ms>0)) return null;
-  const E=concreteE(), n=ES/E.Ec;
+  const E=Eov||concreteE(), n=ES/E.Ec;
   const G=layerGeom(neg);
   const T=G.filter(L=>L.side==='T'), C=G.filter(L=>L.side==='C');
   if(!T.length) return null;
@@ -1278,6 +1330,91 @@ function servicecalc(F,neg){
   } else { Ig=bw*Math.pow(h,3)/12; yt=h/2; }
   const Mcr=fr*Ig/yt/12;
   return {fr,Ig,yt,Mcr};
+}
+/* =====================================================================
+   CBDF (2026-11-18, engineer decision): DEFLECTION, ACI 318-19 24.2 (ACI mode; service mode with line loads only).
+   S.defl = {mem, sus, dur}: member type (Table 24.2.2 row), sustained part of the live-type load (%, 0..100), duration of the
+   sustained load (months: 3, 6, 12 or 60 = 5 years or more, Table 24.2.4.1.3). Absent (every save before CBDF) = the defaults
+   (cbcDeflNorm): floorDmg, 0 %, 60 months. Section checked: midspan (+M) of a simple span, the support (−M) of a cantilever
+   (24.2.3.7; ρ' at the same section, 24.2.4.1.2).
+     M_cr = f_r I_g / y_t (Eq. 24.2.3.5), f_r = 7.5λ√f'c (19.2.3.1) (servicecalc); I_cr of the cracked transformed section,
+     n = E_s/E_c (serviceSteelStress); E_c 19.2.2.1: 57,000√f'c (normalweight), w_c^1.5·33√f'c (lightweight, λ < 1);
+     I_e = I_g where M_a ≤ (2/3)M_cr, else I_cr / [1 − ((2/3)M_cr/M_a)²(1 − I_cr/I_g)] (Table 24.2.3.5 (a), (b));
+     Δ = 5wℓ⁴/(384E_cI_e) (simple span, midspan) or wℓ⁴/(8E_cI_e) (cantilever, free end), each load level with its own I_e:
+       D; D + live; sustained = D + (sus/100)·live;   Δ_live = Δ_(D+live) − Δ_D;
+     λ_Δ = ξ/(1 + 50ρ') (Eq. 24.2.4.1.1), ρ' = A'_s/(b d);  after attachment: Δ = λ_Δ·Δ_sus + Δ_live (Table 24.2.2, rows 3 and 4).
+   Live-type load: w_live = w_L + max(w_Lr, w_S, w_R) (Table 24.2.2: L for floors, the largest of L_r, S and R for roofs).
+   W and E are not service-level gravity loads (24.2): not included. M entered by hand per case is not included (no load shape).
+   cbcDeflNorm and cbcDeflCalc are pure functions (Node test: tests/engine/cbc-deflection.test.mjs). Every site is tagged CBDF.
+   ===================================================================== */
+const CBDF_MEM={
+  roofFlat:{t:&quot;Flat roof, not supporting or attached to nonstructural elements likely to be damaged by large deflections&quot;,s:&quot;Flat roof, no elements&quot;,roof:true,imm:180,aft:0},
+  floor:{t:&quot;Floor, not supporting or attached to nonstructural elements likely to be damaged by large deflections&quot;,s:&quot;Floor, no elements&quot;,roof:false,imm:360,aft:0},
+  roofDmg:{t:&quot;Roof supporting or attached to nonstructural elements likely to be damaged by large deflections&quot;,s:&quot;Roof, damageable&quot;,roof:true,imm:180,aft:480},
+  floorDmg:{t:&quot;Floor supporting or attached to nonstructural elements likely to be damaged by large deflections&quot;,s:&quot;Floor, damageable&quot;,roof:false,imm:360,aft:480},
+  roofNd:{t:&quot;Roof supporting or attached to nonstructural elements not likely to be damaged by large deflections&quot;,s:&quot;Roof, not damageable&quot;,roof:true,imm:180,aft:240},
+  floorNd:{t:&quot;Floor supporting or attached to nonstructural elements not likely to be damaged by large deflections&quot;,s:&quot;Floor, not damageable&quot;,roof:false,imm:360,aft:240}};
+const CBDF_MEMK=[&quot;roofFlat&quot;,&quot;floor&quot;,&quot;roofDmg&quot;,&quot;floorDmg&quot;,&quot;roofNd&quot;,&quot;floorNd&quot;];
+const CBDF_XI={3:1.0,6:1.2,12:1.4,60:2.0};   /* Table 24.2.4.1.3: sustained load duration (months) -> ξ */
+function cbcDeflNorm(x){ const o=(x&amp;&amp;typeof x===&quot;object&quot;)?x:{}, s=+o.sus, d=+o.dur;
+  return {mem:CBDF_MEM[o.mem]?o.mem:&quot;floorDmg&quot;,sus:isFinite(s)?Math.min(100,Math.max(0,s)):0,dur:CBDF_XI[d]!=null?d:60}; }
+/* p: {cant, L (ft), w:{D,L,Lr,S,R} (klf), Ec (ksi), Ig, Icr (in^4), yt (in), fr (ksi), Asp (in²), b, d (in), mem, sus (%), dur (months)} */
+function cbcDeflCalc(p){
+  const o=cbcDeflNorm(p), M=CBDF_MEM[o.mem], L=+p.L||0, li=12*L, cant=!!p.cant, kM=cant?0.5:0.125, kD=cant?1/8:5/384;
+  const w=k=>{ const v=+((p.w||{})[k]); return isFinite(v)?v:0; };
+  const Mcr=p.fr*p.Ig/p.yt/12, Mcr23=2/3*Mcr;
+  const r3=[&quot;Lr&quot;,&quot;S&quot;,&quot;R&quot;].reduce((a,k)=>w(k)>a.v?{k,v:w(k)}:a,{k:null,v:0});
+  const wD=w(&quot;D&quot;), wL=w(&quot;L&quot;), wLv=wL+r3.v, al=o.sus/100;
+  const lev=wv=>{ const Ma=Math.abs(wv)*L*L*kM, cr=Ma>Mcr23, q=cr?Mcr23/Ma:0,
+      Ie=cr?Math.min(p.Ig,p.Icr/(1-q*q*(1-p.Icr/p.Ig))):p.Ig;
+    return {w:wv,Ma,cr,q,Ie,D:kD*(wv/12)*Math.pow(li,4)/(p.Ec*Ie)}; };
+  const D=lev(wD), DL=lev(wD+wLv), SU=lev(wD+al*wLv);
+  const dL=DL.D-D.D, rhoP=(p.b>0&amp;&amp;p.d>0)?(+p.Asp||0)/(p.b*p.d):0, xi=CBDF_XI[o.dur], lam=xi/(1+50*rhoP);
+  const dLT=lam*SU.D, dA=dLT+dL;
+  const chk=[{id:&quot;deflI&quot;,div:M.imm,lim:li/M.imm,val:Math.abs(dL)}];
+  if(M.aft) chk.push({id:&quot;deflA&quot;,div:M.aft,lim:li/M.aft,val:Math.abs(dA)});
+  chk.forEach(c=>{ c.dcr=c.lim>0?c.val/c.lim:Infinity; c.ok=c.dcr<=1+1e-9; });
+  return {mem:o.mem,M,sus:o.sus,dur:o.dur,cant,L,li,kM,kD,Mcr,Mcr23,wD,wL,r3,wLv,al,D,DL,SU,dL,rhoP,xi,lam,dLT,dA,chk};
+}
+/* E_c for the deflection (ACI 318-19 19.2.2.1): normalweight 57,000√f'c (concreteE, as the crack-control check); lightweight
+   (λ < 1) w_c^1.5·33√f'c with w_c the lightweight unit weight entered under Minimum Thickness, else 90 pcf (the lowest E_c) */
+function cbcDeflE(){ const fc=S.mat.fc;
+  if(!(S.mat.lambda<1)){ const E=concreteE(); return {Ec:E.Ec,lw:false,ref:&quot;ACI 19.2.2.1(b)&quot;,expr:E.expr}; }
+  const wIn=!!(S.minh&amp;&amp;S.minh.wc>0), wc=wIn?S.minh.wc:90;
+  return {Ec:Math.pow(wc,1.5)*33*Math.sqrt(fc*1000)/1000,lw:true,wc,wIn,ref:&quot;ACI 19.2.2.1(a)&quot;,
+    expr:`E_c = w_c^{1.5}\\,33\\sqrt{f'_c} = (${fmt(wc,0)})^{1.5}(33)\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}\\Big/1000`}; }
+/* the section of the deflection check: neg = cantilever (−M at the support), else +M at midspan */
+function cbcDeflSec(neg){
+  const E=cbcDeflE(), sv=servicecalc(null,neg), SS=serviceSteelStress(neg,1,E);
+  const G=layerGeom(neg), C=G.filter(L=>L.side===&quot;C&quot;), Asp=C.reduce((s,L)=>s+L.As,0);
+  const tee=S.sec.type===&quot;tee&quot;, b=(tee&amp;&amp;!neg)?S.sec.bf:S.sec.bw;   /* ρ' on the compression face width (b_f where the flange is in compression) */
+  return {E,sv,SS,Asp,b,tee,neg,d:SS?SS.dCent:0,C};
+}
+let CBDF_C={k:null,v:null};
+function cbcDeflX(){
+  const k=JSON.stringify([S.code,S.loadMode,S.svc,S.defl,S.sec,S.layers,S.cover,S.stir,S.layerClear,S.mat,S.memberType,S.slab,S.minh]);
+  if(CBDF_C.k!==k){ let v; try{ v=cbcDeflBuild(); }catch(e){ v={on:false,why:&quot;not calculated — the section could not be solved&quot;}; } CBDF_C={k,v}; }
+  return CBDF_C.v; }
+function cbcDeflBuild(){
+  if(S.code!=='ACI') return {on:false,aashto:true,why:&quot;not evaluated&quot;};
+  const why=&quot;not calculated — enter line loads and span&quot;;
+  if(!cbcSvcOn()) return {on:false,why:why+&quot; (service load cases, Loads card)&quot;};
+  const X=cbcLlX(); if(!X.any||!(X.Lc>0)) return {on:false,why:why+&quot; (Loads card)&quot;};
+  const sec=cbcDeflSec(X.cant);
+  if(!sec.SS) return {on:false,X,why:&quot;not calculated — no reinforcement on the &quot;+(X.cant?&quot;top face (the tension face of the cantilever)&quot;:&quot;bottom face (the tension face at midspan)&quot;)+&quot;, so I_cr cannot be found&quot;};
+  const w={}; [&quot;D&quot;,&quot;L&quot;,&quot;Lr&quot;,&quot;S&quot;,&quot;R&quot;].forEach(k=>{ w[k]=X.cases[k].w; });
+  const o=cbcDeflNorm(S.defl);
+  const R=cbcDeflCalc({cant:X.cant,L:X.Lc,w,Ec:sec.E.Ec,Ig:sec.sv.Ig,yt:sec.sv.yt,fr:sec.sv.fr,Icr:sec.SS.Icr,Asp:sec.Asp,b:sec.b,d:sec.d,mem:o.mem,sus:o.sus,dur:o.dur});
+  const ent=[&quot;D&quot;,&quot;L&quot;,&quot;Lr&quot;,&quot;S&quot;,&quot;R&quot;].filter(k=>Math.abs(+((S.svc.cases[k]||{}).M)||0)>1e-12);
+  const wx=[&quot;W&quot;,&quot;E&quot;].filter(k=>X.cases[k].has&amp;&amp;Math.abs(X.cases[k].w)>1e-12);
+  return Object.assign(R,{on:true,X,sec,ent,wx});
+}
+/* the dashboard rows (allChecks), ACI mode */
+function cbcDeflChecks(){
+  const R=cbcDeflX(); if(R.aashto) return [];
+  if(!R.on) return [{label:&quot;Deflection&quot;,ref:&quot;ACI 24.2.2&quot;,dcr:null,combo:&quot;—&quot;,na:true,tab:&quot;tabServ&quot;,id:&quot;defl&quot;,naWhy:R.why}];
+  return R.chk.map(c=>({label:c.id===&quot;deflI&quot;?&quot;Deflection, immediate, &quot;+(R.M.roof?&quot;roof live load&quot;:&quot;live load&quot;)+&quot; ≤ ℓ/&quot;+c.div:&quot;Deflection after attachment, long-term + live ≤ ℓ/&quot;+c.div,
+    ref:&quot;ACI Table 24.2.2&quot;,dcr:c.dcr,combo:c.id===&quot;deflI&quot;?&quot;Service: D + live&quot;:&quot;Service: sustained D + &quot;+fmt(R.sus,0)+&quot;% live; live&quot;,na:false,tab:&quot;tabServ&quot;,id:c.id,forceOK:c.ok,rkey:&quot;df/&quot;+c.id}));
 }
 
 /* =====================================================================
@@ -2005,6 +2142,10 @@ function validate(){
   const CO=cbcCombos();   /* CBSL */
   if(!CO.length) B.push({code:&quot;Loads&quot;,msg:&quot;At least one load combination is required.&quot;});
   const allZero=CO.every(c=>!c.Mu&amp;&amp;!c.Vu&amp;&amp;!(cbcTuUsed()&amp;&amp;c.Tu));   /* CBTU: a hidden T_u is not a demand */
+  if(cbcSvcOn()){ const X=cbcLlX();   /* CBLL */
+    if(X.any&amp;&amp;!(X.Lc>0)) W.push({code:&quot;Loads&quot;,msg:&quot;Line loads are entered but the span L for the line loads is &quot;+(X.L<0?&quot;negative&quot;:&quot;0&quot;)+&quot;: they add nothing. Enter L (Loads, Line loads).&quot;});
+    if(X.any&amp;&amp;X.dFall) W.push({code:&quot;Loads&quot;,msg:&quot;Line loads: d = &quot;+fmt(X.dIn)+&quot; in is not less than &quot;+(X.cant?&quot;L&quot;:&quot;L/2&quot;)+&quot;, so V is taken at the support face.&quot;});
+    if(X.any&amp;&amp;X.Lc>0) N.push({code:&quot;Loads&quot;,msg:&quot;Line loads: &quot;+cbcLlWhere(X)+&quot; Each case’s M and V = entered + line load (Load Combinations tab, Line Loads).&quot;}); }
   if(allZero) W.push({code:&quot;Loads&quot;,msg:cbcSvcOn()?&quot;All service load cases are zero, so every factored action is zero. Capacities are reported, but no demand/capacity ratio is meaningful.&quot;:&quot;All factored actions are zero. Capacities are reported, but no demand/capacity ratio is meaningful.&quot;});
   if(cbcSvcOn()) N.push({code:&quot;ACI 5.3.1&quot;,msg:&quot;Loads: the factored combinations are built from the service load cases by ACI 318-19 Table 5.3.1, Eqs. (5.3.1a)–(5.3.1g) (Load Combinations tab)&quot;+(S.svc.l05?&quot;; the load factor on L in Eqs. (5.3.1c)–(5.3.1e) is 0.5 (5.3.3), as selected — confirm the area is not a garage, a place of public assembly, or an area with L over 100 psf.&quot;:&quot;; the load factor on L is 1.0 in every equation (5.3.3 reduction not taken).&quot;)});
   /* torsion */
@@ -2055,8 +2196,11 @@ function validate(){
     N.push({code:&quot;ACI 9.7.5.1&quot;,msg:&quot;Longitudinal torsion steel is entered as a total area, so the requirement for a bar at every corner of the closed stirrup and a maximum 12 in spacing around p_h cannot be verified automatically. That check is reported N/A and must be confirmed by inspection.&quot;});
   if(S.code==='ACI') N.push({code:&quot;ACI 9.6.1.3&quot;,msg:&quot;The exception allowing A_{s,min} to be waived where A_s provided is at least 4/3 of A_s required is NOT applied; the full 9.6.1.2 minimum is always enforced. This is conservative.&quot;});
   if(cbcSlabAct()) N.push({code:&quot;Slab width&quot;,msg:&quot;One-way slab, actual width b = &quot;+fmt(S.sec.bw)+&quot; in: each layer has n = floor(b/s) bars (&quot;+S.layers.map((L,i)=>&quot;layer &quot;+(i+1)+&quot;: floor(&quot;+fmt(S.sec.bw)+&quot;/&quot;+fmt(L.s)+&quot;) = &quot;+L.n).join(&quot;; &quot;)+&quot;; rounded down, a part bar is not counted). The actions entered and every result are for the full width b.&quot;});   /* CBSW */
-  if(S.code==='ACI') N.push({code:cbcSlab()?&quot;ACI 7.3.1&quot;:&quot;ACI 9.3.1&quot;,msg:&quot;Minimum &quot;+(cbcSlab()?&quot;thickness (Table 7.3.1.1)&quot;:&quot;depth (Table 9.3.1.1)&quot;)+&quot;: &quot;+((S.minh&amp;&amp;S.minh.span>0)?&quot;checked for a span of &quot;+fmt(S.minh.span)+&quot; ft&quot;:&quot;not checked (span not entered)&quot;)+&quot;. The table applies to members not supporting or attached to partitions or other construction likely to be damaged by large deflections (assumed); otherwise deflections must be calculated, which this tool does not do.&quot;});   /* CBMH */
-  N.push({code:&quot;Scope&quot;,msg:&quot;Deflection, development length, bar cut-offs, fatigue and strut-and-tie are not evaluated. Crack control is checked as a bar-spacing limit; explicit crack-width prediction is not performed.&quot;});
+  if(S.code==='ACI') N.push({code:cbcSlab()?&quot;ACI 7.3.1&quot;:&quot;ACI 9.3.1&quot;,msg:&quot;Minimum &quot;+(cbcSlab()?&quot;thickness (Table 7.3.1.1)&quot;:&quot;depth (Table 9.3.1.1)&quot;)+&quot;: &quot;+((S.minh&amp;&amp;S.minh.span>0)?&quot;checked for a span of &quot;+fmt(S.minh.span)+&quot; ft&quot;:&quot;not checked (span not entered)&quot;)+&quot;. The table applies to members not supporting or attached to partitions or other construction likely to be damaged by large deflections (assumed); otherwise deflections must be calculated: the Deflection check (ACI 318-19 24.2, Serviceability tab) does so from the line loads (service mode).&quot;});   /* CBMH; CBDF: text */
+  const DF=cbcDeflX();   /* CBDF */
+  if(DF.on&amp;&amp;DF.ent.length) W.push({code:&quot;ACI 24.2&quot;,msg:&quot;Deflection: the M entered by hand for case &quot;+DF.ent.join(&quot;, &quot;)+&quot; is not included (the deflection uses the line loads only); enter that load as a line load if it acts along the span.&quot;});
+  if(DF.on&amp;&amp;DF.wx.length) N.push({code:&quot;ACI 24.2&quot;,msg:&quot;Deflection: the line loads of case &quot;+DF.wx.join(&quot; and &quot;)+&quot; are not included (24.2: service-level gravity loads).&quot;});
+  N.push({code:&quot;Scope&quot;,msg:(S.code==='ACI'?&quot;Development length, bar cut-offs, fatigue and strut-and-tie are not evaluated. Deflection (ACI 318-19 24.2): &quot;+(DF.on?&quot;calculated from the line loads (Serviceability tab, Deflection)&quot;:DF.why)+&quot;.&quot;:&quot;Deflection, development length, bar cut-offs, fatigue and strut-and-tie are not evaluated.&quot;)+&quot; Crack control is checked as a bar-spacing limit; explicit crack-width prediction is not performed.&quot;});   /* CBDF: ACI text */
   return {blockers:B,warnings:W,notes:N};
 }
 
@@ -2179,6 +2323,7 @@ function cbcCheckCard(c){
   if(c.id===&quot;lonA&quot;) return {card:&quot;shLonA&quot;,name:&quot;Longitudinal Reinforcement (AASHTO 5.7.3.5)&quot;};   /* CBM2 */
   if(c.tab===&quot;tabShear&quot;) return cbcComboCard(&quot;shC&quot;,c.ci);
   if(c.tab===&quot;tabTor&quot;) return cbcComboCard(&quot;torC&quot;,c.ci);
+  if(c.id&amp;&amp;/^defl/.test(c.id)) return {card:&quot;svcDefl&quot;,name:&quot;Deflection (ACI 24.2)&quot;};   /* CBDF */
   if(c.tab===&quot;tabServ&quot;) return S.code==='AASHTO'?{card:&quot;svcMinAll&quot;,name:&quot;Minimum Reinforcement \u2014 Every Combination&quot;}:{card:&quot;svcMain&quot;,name:&quot;Cracking Moment and Minimum Reinforcement&quot;};   /* CBM1 */
   if(c.tab===&quot;tabDetail&quot;&amp;&amp;c.id) return {card:&quot;det&quot;+c.id,name:c.label};
   return null;
@@ -2490,7 +2635,7 @@ function buildInput(){
       o=>({simple:&quot;Simply supported&quot;,one:&quot;One end continuous&quot;,both:&quot;Both ends continuous&quot;,cant:&quot;Cantilever&quot;})[o],o=>o,&quot;mhSup&quot;),&quot;&quot;);
     if(S.mat.lambda<1) fRow(b,&quot;Unit weight w_c (lightweight; blank = 90)&quot;,numIn(()=>S.minh.wc>0?S.minh.wc:&quot;&quot;,v=>{S.minh.wc=Math.max(0,v);},&quot;1&quot;,&quot;mhWc&quot;),&quot;pcf&quot;);
     b.appendChild(cbNL(&quot;note&quot;,&quot;Minimum &quot;+(cbcSlab()?&quot;thickness&quot;:&quot;depth&quot;)+&quot; h for a member that does not support, and is not attached to, partitions or other construction likely to be damaged by large deflections (assumed).&quot;,
-      [[&quot;Otherwise:&quot;,&quot;deflections must be calculated (9.3.2 / 7.3.2); this tool does not calculate deflections.&quot;],[&quot;Table:&quot;,cbcSlab()?&quot;7.3.1.1: ℓ/20, ℓ/24, ℓ/28, ℓ/10.&quot;:&quot;9.3.1.1: ℓ/16, ℓ/18.5, ℓ/21, ℓ/8.&quot;],
+      [[&quot;Otherwise:&quot;,&quot;deflections must be calculated (9.3.2 / 7.3.2): the Deflection check (ACI 318-19 24.2, Serviceability tab) does so from the line loads (Loads card, service mode).&quot;],[&quot;Table:&quot;,cbcSlab()?&quot;7.3.1.1: ℓ/20, ℓ/24, ℓ/28, ℓ/10.&quot;:&quot;9.3.1.1: ℓ/16, ℓ/18.5, ℓ/21, ℓ/8.&quot;],
        [&quot;Modifiers:&quot;,&quot;× (0.4 + f_y/100,000) where f_y ≠ 60,000 psi; lightweight concrete with w_c of 90 to 115 pcf × the greater of (1.65 − 0.005w_c) and 1.09.&quot;]]));
   },P);
   mkSection(&quot;inCrack&quot;,NT(&quot;Crack Control&quot;),b=>{
@@ -2593,7 +2738,9 @@ function buildSvcLoads(b){
   r5.appendChild(el(&quot;label&quot;,null,&quot;Load factor on L of 0.5 in Eqs. (5.3.1c)–(5.3.1e) (ACI 318-19 5.3.3)&quot;)); b.appendChild(r5);
   b.appendChild(cbNL(&quot;note&quot;,&quot;5.3.3 (paraphrased): the factor on L in Eqs. (5.3.1c), (5.3.1d) and (5.3.1e) may be taken as 0.5, except for garages, areas of public assembly, and areas where L is more than 100 psf.&quot;,
     [[&quot;Off (default):&quot;,&quot;1.0 on L in those equations (conservative).&quot;]]));
-  const G=cbcBuildCombos(SV);
+  cbcLlInputs(b);   /* CBLL */
+  cbcDeflInputs(b);   /* CBDF */
+  const G=cbcBuildCombos(cbcSvcEff());
   const t2=el(&quot;table&quot;,&quot;cbT&quot;);
   t2.innerHTML=&quot;<tr><th>#</th><th>Eq.</th><th>Combination</th><th>M_u</th><th>V_u</th>&quot;+(tuShow?&quot;<th>T_u</th>&quot;:&quot;&quot;)+&quot;</tr>&quot;;
   G.forEach((g,i)=>{ const tr=el(&quot;tr&quot;);
@@ -2604,6 +2751,59 @@ function buildSvcLoads(b){
     t2.appendChild(tr); });
   b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;Combinations built by ACI 318-19 Table 5.3.1 (k-ft, kip). Each is worked on the Load Combinations tab (click a name) and checked in full on the result tabs.&quot;));
   b.appendChild(t2);
+}
+/* CBLL (2026-11-18): the line-load inputs (Loads card, service mode): span, support, where V is taken, the rows, self-weight;
+   then the line-load M and V per case (worked on the Load Combinations tab, card &quot;Line Loads&quot;). */
+function cbcLlInputs(b){
+  const ll=S.svc.ll, X=cbcLlX(), cant=ll.sup===&quot;cant&quot;;
+  b.appendChild(el(&quot;h3&quot;,null,&quot;Line loads (optional)&quot;));
+  b.appendChild(cbNL(&quot;note&quot;,&quot;Uniform line loads per load case, on a simple span or a cantilever. Each case’s M and V used in the combinations = the M and V entered above + the line-load M and V (so point-load effects can still be added by hand above). T is as entered.&quot;,[
+    [&quot;Line load:&quot;,&quot;w (klf) entered, or a pressure q (psf) × tributary width b (ft): w = q·b/1000.&quot;],
+    ...(cbcSlab()?[[&quot;One-way slab:&quot;,&quot;enter w on the width the actions are &quot;+cbcSlabPer()+&quot;. A pressure q uses the slab width as its tributary width, b = &quot;+fmt(S.sec.bw/12)+&quot; ft (w = q·b/1000); “override” enters a different b (rare; flagged “entered”).&quot;]]:[])]));   /* CBST2 */
+  fRow(b,&quot;Span for the line loads, L&quot;,numIn(()=>ll.L,v=>{ll.L=v;},&quot;0.5&quot;,&quot;llL&quot;),&quot;ft&quot;);
+  if(S.minh&amp;&amp;S.minh.span>0&amp;&amp;Math.abs(S.minh.span-ll.L)>1e-9) b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;Minimum Thickness span ℓ = &quot;+fmt(S.minh.span)+&quot; ft (not linked; the line loads use L above).&quot;));
+  fRow(b,&quot;Support&quot;,selIn([&quot;simple&quot;,&quot;cant&quot;],()=>ll.sup,v=>{ll.sup=(v===&quot;cant&quot;?&quot;cant&quot;:&quot;simple&quot;);},o=>o===&quot;cant&quot;?&quot;Cantilever&quot;:&quot;Simple span&quot;,o=>o,&quot;llSup&quot;),&quot;&quot;);
+  fRow(b,&quot;V taken at&quot;,selIn([&quot;face&quot;,&quot;d&quot;],()=>ll.vAt,v=>{ll.vAt=(v===&quot;d&quot;?&quot;d&quot;:&quot;face&quot;);},
+    o=>o===&quot;d&quot;?(cant?&quot;d from the support face, V = w(L − d)&quot;:&quot;d from the support face, V = w(L/2 − d)&quot;):(cant?&quot;Support face, V = wL&quot;:&quot;Support face, V = wL/2&quot;),o=>o,&quot;llVat&quot;),&quot;&quot;);
+  const t=el(&quot;table&quot;,&quot;cbT&quot;);
+  t.innerHTML=&quot;<tr><th>Case</th><th>Label</th><th>Line load</th><th></th></tr>&quot;;
+  ll.rows.forEach((r,i)=>{ const tr=el(&quot;tr&quot;);
+    const c0=el(&quot;td&quot;); c0.appendChild(selIn(CBC_LD_KEYS,()=>r.k,v=>{r.k=CBC_LD_KEYS.indexOf(v)>=0?v:&quot;D&quot;;},o=>o===&quot;Lr&quot;?&quot;Lr&quot;:o,o=>o,&quot;llK&quot;+i)); tr.appendChild(c0);
+    const c1=el(&quot;td&quot;); const nm=txtIn(()=>r.lab,v=>{r.lab=v;},&quot;llN&quot;+i); nm.className=&quot;nm&quot;; c1.appendChild(nm); tr.appendChild(c1);
+    const c2=el(&quot;td&quot;), w=el(&quot;div&quot;); w.style.cssText=&quot;display:flex;flex-wrap:wrap;gap:3px;align-items:center&quot;;
+    const ms=selIn([&quot;w&quot;,&quot;q&quot;],()=>r.mode,v=>{r.mode=(v===&quot;q&quot;?&quot;q&quot;:&quot;w&quot;);},o=>o===&quot;q&quot;?&quot;q × b&quot;:&quot;w&quot;,o=>o,&quot;llM&quot;+i); ms.style.width=&quot;auto&quot;; w.appendChild(ms);
+    const ni=(get,set,key,u)=>{ const x=numIn(get,set,&quot;any&quot;,key); x.style.width=&quot;62px&quot;; x.style.flex=&quot;1 1 52px&quot;; w.appendChild(x); w.appendChild(el(&quot;span&quot;,&quot;unit&quot;,u)); };
+    if(r.mode===&quot;q&quot;){ ni(()=>r.q,v=>{r.q=v;},&quot;llQ&quot;+i,&quot;psf ×&quot;);
+      const bS=cbcSlab()?(+S.sec.bw||0)/12:0;   /* CBST2: on a slab the tributary width is the slab width unless overridden (b entered > 0) */
+      if(bS>0&amp;&amp;!(r.b>0)){ const x=el(&quot;input&quot;); x.type=&quot;text&quot;; x.value=fmt(bS); x.disabled=true; x.className=&quot;llBAuto&quot;; x.title=&quot;Tributary width = the slab design width&quot;;
+        x.style.cssText=&quot;width:62px;flex:1 1 52px;background:#f1f5f9;color:#475569&quot;; w.appendChild(x); w.appendChild(el(&quot;span&quot;,&quot;unit&quot;,&quot;ft = slab width (&quot;+fmt(bS)+&quot; ft)&quot;));
+        const ob=el(&quot;button&quot;,null,&quot;override&quot;); ob.type=&quot;button&quot;; ob.title=&quot;Enter a different tributary width (flagged “entered”)&quot;; ob.addEventListener(&quot;click&quot;,()=>{ r.b=bS; refresh(); }); w.appendChild(ob); }
+      else { ni(()=>r.b,v=>{r.b=v;},&quot;llB&quot;+i,bS>0?&quot;ft (entered)&quot;:&quot;ft&quot;);
+        if(bS>0){ const ub=el(&quot;button&quot;,null,&quot;use slab width&quot;); ub.type=&quot;button&quot;; ub.title=&quot;Tributary width = the slab design width (&quot;+fmt(bS)+&quot; ft)&quot;; ub.addEventListener(&quot;click&quot;,()=>{ r.b=0; refresh(); }); w.appendChild(ub); } } }
+    else ni(()=>r.w,v=>{r.w=v;},&quot;llW&quot;+i,&quot;klf&quot;);
+    c2.appendChild(w); tr.appendChild(c2);
+    const c3=el(&quot;td&quot;,&quot;x&quot;), rm=el(&quot;button&quot;,null,&quot;\u00d7&quot;); rm.title=&quot;Remove&quot;; rm.addEventListener(&quot;click&quot;,()=>{ ll.rows.splice(i,1); refresh(); }); c3.appendChild(rm); tr.appendChild(c3);
+    t.appendChild(tr); });
+  if(ll.rows.length) b.appendChild(t);
+  const br=el(&quot;div&quot;,&quot;btnRow&quot;), add=el(&quot;button&quot;,&quot;b&quot;,&quot;+ Add line load&quot;);
+  add.addEventListener(&quot;click&quot;,()=>{ ll.rows.push({k:&quot;D&quot;,lab:&quot;&quot;,mode:&quot;w&quot;,w:0,q:0,b:0}); refresh(); });
+  br.appendChild(add); b.appendChild(br);
+  const r1=el(&quot;div&quot;,&quot;fRow chk&quot;); r1.appendChild(chkIn(()=>ll.sw,v=>{ll.sw=!!v;},&quot;llSw&quot;)); r1.appendChild(el(&quot;label&quot;,null,&quot;Self-weight of the member as D, w = γ_c·A_g&quot;)); b.appendChild(r1);
+  if(ll.sw){ fRow(b,&quot;Unit weight of concrete, γ_c&quot;,numIn(()=>ll.gc,v=>{ll.gc=v;},&quot;5&quot;,&quot;llGc&quot;),&quot;pcf&quot;);
+    b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;A_g = &quot;+fmt(X.Ag,1)+&quot; in² → w_sw = &quot;+fmt(X.gc)+&quot; × &quot;+fmt(X.Ag,1)+&quot;/144/1000 = &quot;+fmt(X.swW,3)+&quot; klf (in D).&quot;)); }
+  if(!X.any) return;
+  if(!(X.Lc>0)) b.appendChild(el(&quot;div&quot;,&quot;note warnBox&quot;,&quot;Line loads are entered but the span L is &quot;+(ll.L<0?&quot;negative&quot;:&quot;0&quot;)+&quot;: they add nothing. Enter L.&quot;));
+  const t2=el(&quot;table&quot;,&quot;cbT&quot;);
+  t2.innerHTML=&quot;<tr><th>Case</th><th>w (klf)</th><th>M line (k-ft)</th><th>V line (kip)</th></tr>&quot;;
+  CBC_LD_KEYS.forEach(k=>{ const c=X.cases[k]; if(!c.has) return; const tr=el(&quot;tr&quot;);
+    tr.appendChild(el(&quot;td&quot;,null,k)); tr.appendChild(el(&quot;td&quot;,null,fmt(c.w,3))); tr.appendChild(el(&quot;td&quot;,null,fmt(c.M))); tr.appendChild(el(&quot;td&quot;,null,fmt(c.V)));
+    t2.appendChild(tr); });
+  b.appendChild(t2);
+  b.appendChild(cbNL(&quot;note&quot;,null,[
+    [&quot;Where:&quot;,cbcLlWhere(X)],
+    ...(X.dFall?[[&quot;V at d:&quot;,&quot;d = &quot;+fmt(X.dIn)+&quot; in is not less than &quot;+(cant?&quot;L&quot;:&quot;L/2&quot;)+&quot;; V is taken at the support face.&quot;]]:[]),
+    [&quot;Totals:&quot;,&quot;these are added to the M and V entered above for each case.&quot;]]));
+  cbcWorkedIn(b,[{tab:&quot;tabLoads&quot;,c:{card:&quot;ldLine&quot;,name:&quot;Line Loads&quot;},txt:&quot;w, M, V per case and the totals&quot;}]);
 }
 /* CBIE (2026-11-05, engineer): required inputs that are blank (stored as 0) or invalid: the box is outlined red and the reason
    is written under its row. These are the input blockers of validate(), field by field; validate() still decides that the
@@ -2935,6 +3135,7 @@ function allChecks(){
         have0:!E.na&amp;&amp;!!E.entry&amp;&amp;E.entry.cmp===&quot;\\ge&quot;&amp;&amp;E.entry.need>0&amp;&amp;!(E.entry.have>1e-12)});   /* CBAZ: D/C shown as cbcDcZero(c) */
     });
   }
+  if(S.code==='ACI') cbcDeflChecks().forEach(c=>out.push(c));   /* CBDF: ACI 318-19 24.2 deflection (N/A where not calculated) */
   return out;
 }
 
@@ -3049,7 +3250,7 @@ function buildSummaryTab(pg){
   });
   d.appendChild(t); pg.appendChild(d);
   /* N/A explanations */
-  const nas=detEnvelope().filter(x=>x.na);
+  const nas=detEnvelope().filter(x=>x.na).concat(checks.filter(c=>c.na&amp;&amp;c.naWhy&amp;&amp;/^defl/.test(c.id||&quot;&quot;)).map(c=>({name:c.label,naWhy:c.naWhy})));   /* CBDF */
   if(nas.length){
     const b=cbNL(&quot;infoBox&quot;,&quot;Checks reported as N/A&quot;,nas.map(x=>[x.name+&quot; —&quot;,x.naWhy]));   /* CBNL: a list (was &quot;• &quot; lines) */
     pg.appendChild(b);
@@ -3177,7 +3378,7 @@ function cbcLdRules(){ const SV=S.svc;
       [&quot;Not included:&quot;,&quot;other loads of 5.3 (fluid, lateral earth pressure, self-straining effects, flood, ice and others) are not built; enter such cases in factored mode.&quot;]];
 }
 function buildLoadsTab(pg){
-  const SV=S.svc, tuShow=cbcTuUsed(), G=CC.combos;
+  const SV=cbcSvcEff(), tuShow=cbcTuUsed(), G=CC.combos, LX=cbcLlX();   /* CBLL: SV = entered + line loads */
   mkSection(&quot;ldCases&quot;,&quot;Service Load Cases at the Section&quot;,b=>{
     const t=el(&quot;table&quot;,&quot;rt&quot;);
     t.innerHTML=&quot;<tr><th>Case</th><th>Load</th><th>M (k-ft)</th><th>V (kip)</th>&quot;+(tuShow?&quot;<th>T (k-ft)</th>&quot;:&quot;&quot;)+&quot;</tr>&quot;;
@@ -3186,8 +3387,12 @@ function buildLoadsTab(pg){
       tr.appendChild(el(&quot;td&quot;,null,fmt(c.M))); tr.appendChild(el(&quot;td&quot;,null,fmt(c.V))); if(tuShow) tr.appendChild(el(&quot;td&quot;,null,fmt(c.T)));
       t.appendChild(tr); });
     b.appendChild(t);
+    if(LX.any){ b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;M and V of each case = the values entered + the line-load M and V (Line Loads card).&quot;));
+      cbcWorkedIn(b,[{tab:&quot;tabLoads&quot;,c:{card:&quot;ldLine&quot;,name:&quot;Line Loads&quot;},txt:&quot;line-load M, V&quot;}]); }   /* CBLL */
     b.appendChild(cbNL(&quot;note&quot;,&quot;How the combinations are built (ACI 318-19 5.3.1, Table 5.3.1, Eqs. (5.3.1a)–(5.3.1g)):&quot;,cbcLdRules()));
   },pg);
+  if(LX.any) mkSection(&quot;ldLine&quot;,&quot;Line Loads — &quot;+(LX.cant?&quot;Cantilever&quot;:&quot;Simple Span&quot;)+&quot;, Service Actions per Case&quot;,b=>cbcLlWork(b,LX),pg);   /* CBLL */
+  if(LX.any) mkSection(&quot;ldBeam&quot;,&quot;Beam Analysis — Line Loads, V and M Diagrams&quot;,b=>cbcBdCard(b,LX),pg);   /* CBBD */
   mkSection(&quot;ldAll&quot;,&quot;Factored Combinations — ACI 318-19 Table 5.3.1&quot;,b=>{
     const t=el(&quot;table&quot;,&quot;rt&quot;);
     t.innerHTML=&quot;<tr><th>#</th><th>Eq.</th><th>Combination</th><th>M_u (k-ft)</th><th>V_u (kip)</th>&quot;+(tuShow?&quot;<th>T_u (k-ft)</th>&quot;:&quot;&quot;)+&quot;<th>Note</th></tr>&quot;;
@@ -3217,6 +3422,398 @@ function buildLoadsTab(pg){
       cbcWorkedIn(b,[{tab:&quot;tabFlex&quot;,c:cbcComboCard(&quot;flexC&quot;,r.ci),txt:&quot;M_u used&quot;},{tab:&quot;tabShear&quot;,c:cbcComboCard(&quot;shC&quot;,r.ci),txt:&quot;V_u used&quot;}].concat(tuShow&amp;&amp;S.code==='ACI'&amp;&amp;S.tor.present?[{tab:&quot;tabTor&quot;,c:cbcComboCard(&quot;torC&quot;,r.ci),txt:&quot;T_u used&quot;}]:[]));
     },pg,r.ci===CC.govIndex?&quot;govSec&quot;:&quot;&quot;);
   });
+}
+
+/* CBLL (2026-11-18): the line loads worked per case (symbolic -> values -> result), then entered + line = the case's M and V */
+function cbcLlTex(X,k){ const c=X.cases[k], e=S.svc.cases[k]||{}, L=X.Lc, ws=[], out=[];
+  c.rows.forEach((r,j)=>{ const s=&quot;w_{&quot;+k+&quot;,&quot;+(j+1)+&quot;}&quot;;
+    out.push(r.mode===&quot;q&quot;?s+&quot; = \\dfrac{q\\,b_{trib}}{1000} = \\dfrac{(&quot;+fmt(r.q)+&quot;\\text{ psf})(&quot;+fmt(r.bU)+&quot;\\text{ ft&quot;+(r.bAuto?&quot;, slab width&quot;:&quot;&quot;)+&quot;})}{1000} = &quot;+fmt(r.wk,3)+&quot;\\text{ klf}&quot;
+      :s+&quot; = &quot;+fmt(r.wk,3)+&quot;\\text{ klf (entered)}&quot;); ws.push(fmt(r.wk,3)); });
+  if(c.sw){ out.push(&quot;w_{sw} = \\dfrac{\\gamma_c A_g}{144\\,(1000)} = \\dfrac{(&quot;+fmt(X.gc)+&quot;\\text{ pcf})(&quot;+fmt(X.Ag,1)+&quot;\\text{ in}^2)}{144\\,(1000)} = &quot;+fmt(c.sw,3)+&quot;\\text{ klf}&quot;); ws.push(fmt(c.sw,3)); }
+  out.push(&quot;w_{&quot;+k+&quot;} = &quot;+(ws.length>1?ws.join(&quot; + &quot;)+&quot; = &quot;:&quot;&quot;)+fmt(c.w,3)+&quot;\\text{ klf}&quot;);
+  const xs=X.xV>0?&quot;d&quot;:&quot;&quot;, xv=X.xV>0?&quot; - &quot;+fmt(X.xV,3):&quot;&quot;;
+  if(X.cant){ out.push(&quot;M_{&quot;+k+&quot;,line} = -\\dfrac{w_{&quot;+k+&quot;} L^2}{2} = -\\dfrac{(&quot;+fmt(c.w,3)+&quot;)(&quot;+fmt(L)+&quot;)^2}{2} = &quot;+fmt(c.M)+&quot;\\text{ kip-ft}&quot;);
+    out.push(&quot;V_{&quot;+k+&quot;,line} = w_{&quot;+k+&quot;}(L&quot;+(xs?&quot; - d&quot;:&quot;&quot;)+&quot;) = &quot;+fmt(c.w,3)+&quot;(&quot;+fmt(L)+xv+&quot;) = &quot;+fmt(c.V)+&quot;\\text{ kip}&quot;); }
+  else { out.push(&quot;M_{&quot;+k+&quot;,line} = \\dfrac{w_{&quot;+k+&quot;} L^2}{8} = \\dfrac{(&quot;+fmt(c.w,3)+&quot;)(&quot;+fmt(L)+&quot;)^2}{8} = &quot;+fmt(c.M)+&quot;\\text{ kip-ft}&quot;);
+    out.push(&quot;V_{&quot;+k+&quot;,line} = w_{&quot;+k+&quot;}\\left(\\dfrac{L}{2}&quot;+(xs?&quot; - d&quot;:&quot;&quot;)+&quot;\\right) = &quot;+fmt(c.w,3)+&quot;\\left(&quot;+fmt(L/2)+xv+&quot;\\right) = &quot;+fmt(c.V)+&quot;\\text{ kip}&quot;); }
+  out.push(&quot;M_{&quot;+k+&quot;} = M_{&quot;+k+&quot;,entered} + M_{&quot;+k+&quot;,line} = &quot;+fmt(+e.M||0)+&quot; + &quot;+(c.M<0?&quot;(&quot;+fmt(c.M)+&quot;)&quot;:fmt(c.M))+&quot; = &quot;+fmt((+e.M||0)+c.M)+&quot;\\text{ kip-ft}&quot;);
+  out.push(&quot;V_{&quot;+k+&quot;} = V_{&quot;+k+&quot;,entered} + V_{&quot;+k+&quot;,line} = &quot;+fmt(+e.V||0)+&quot; + &quot;+fmt(c.V)+&quot; = &quot;+fmt((+e.V||0)+c.V)+&quot;\\text{ kip}&quot;);
+  return out; }
+function cbcLlWhere(X){ return X.cant
+  ?&quot;Cantilever: M = −wL²/2 (hogging) at the support face&quot;+(X.xV>0?&quot;; V = w(L − d) at d = &quot;+fmt(X.dIn)+&quot; in from the support face&quot;:&quot; and V = wL at the support face (the same section)&quot;)+&quot;.&quot;
+  :&quot;Simple span: M = wL²/8 is the maximum (sagging) moment, at midspan; &quot;+(X.xV>0?&quot;V = w(L/2 − d) is the shear at d = &quot;+fmt(X.dIn)+&quot; in from the support face&quot;:&quot;V = wL/2 is the maximum shear, at the support face&quot;)+&quot;. M and V come from different locations and are checked together on this one section (the maximum of each), as is conventional for a simple beam.&quot;; }
+function cbcLlWork(b,X){
+  b.appendChild(eqBlock({title:&quot;Span, support and section&quot;,ref:&quot;Statics, uniform load&quot;,lines:[
+      &quot;L = &quot;+fmt(X.Lc)+&quot;\\text{ ft},\\quad \\text{&quot;+(X.cant?&quot;cantilever&quot;:&quot;simple span&quot;)+&quot;},\\quad d = &quot;+fmt(X.dIn)+&quot;\\text{ in} = &quot;+fmt(X.dIn/12,3)+&quot;\\text{ ft}&quot;,
+      &quot;x_V = &quot;+(X.xV>0?&quot;d = &quot;+fmt(X.xV,3)+&quot;\\text{ ft (V at d from the support face)}&quot;:&quot;0\\text{ (V at the support face)}&quot;)],
+    vars:[[&quot;L&quot;,&quot;Span for the line loads&quot;,fmt(X.Lc),&quot;ft&quot;],[&quot;d&quot;,&quot;Depth to the centroid of the tension steel (&quot;+(X.cant?&quot;−M&quot;:&quot;+M&quot;)+&quot;), as the shear check&quot;,fmt(X.dIn),&quot;in&quot;]].concat(X.sw?[[&quot;A_g&quot;,&quot;Gross area&quot;,fmt(X.Ag,1),&quot;in²&quot;],[&quot;\\gamma_c&quot;,&quot;Unit weight of concrete&quot;,fmt(X.gc),&quot;pcf&quot;]]:[])}));
+  const notes=[[&quot;Location:&quot;,cbcLlWhere(X)]];
+  if(X.dFall) notes.push([&quot;V at d:&quot;,&quot;d is not less than &quot;+(X.cant?&quot;L&quot;:&quot;L/2&quot;)+&quot;, so V is taken at the support face.&quot;]);
+  if(X.xV>0) notes.push([&quot;V at d:&quot;,&quot;ACI 318-19 9.4.3.2 permits sections between the support face and d to be designed for V_u at d only where the support reaction introduces compression into the end region, the loads are applied at or near the top, and no concentrated load acts within d of the face. Confirm these conditions.&quot;]);
+  if(!(X.Lc>0)) notes.push([&quot;Span:&quot;,&quot;L is not entered (0): the line loads add nothing.&quot;]);
+  notes.push([&quot;Signs:&quot;,&quot;+w is downward (gravity); M is signed as the input (+ sagging); V is taken positive for +w.&quot;]);
+  b.appendChild(cbNL(&quot;note&quot;,null,notes));
+  CBC_LD_KEYS.forEach(k=>{ const c=X.cases[k]; if(!c.has) return;
+    b.appendChild(eqBlock({title:&quot;Case &quot;+CBC_LD_SYM[k].replace(&quot;_r&quot;,&quot;r&quot;)+&quot; — &quot;+CBC_LD_NAME[k],ref:X.cant?&quot;cantilever, uniform w&quot;:&quot;simple span, uniform w&quot;,lines:cbcLlTex(X,k),
+      vars:c.rows.map((r,j)=>[&quot;w_{&quot;+k+&quot;,&quot;+(j+1)+&quot;}&quot;,(r.lab?r.lab+&quot;: &quot;:&quot;&quot;)+(r.mode===&quot;q&quot;?&quot;q = &quot;+fmt(r.q)+&quot; psf × b = &quot;+cbcLlBTxt(X,r):&quot;w entered&quot;),fmt(r.wk,3),&quot;klf&quot;])
+        .concat(c.sw?[[&quot;w_{sw}&quot;,&quot;Self-weight of the member&quot;,fmt(c.sw,3),&quot;klf&quot;]]:[])}));
+  });
+}
+
+/* =====================================================================
+   CBBD (2026-11-18, engineer request): BEAM ANALYSIS of the line loads — the beam sketch and the V and M diagrams (Load
+   Combinations tab, card &quot;Beam Analysis&quot;; the Report, Figure LL-1). Display only: nothing here is used by a check, nothing
+   is saved (the card's selector is kept in memory, CBBD_SEL).
+   Ordinates of the line-load diagrams, x from the support face (simple span: the left support; cantilever: the fixed support,
+   free end at x = L), for terms [{k, f, s}] (a load case: [{k, f:1, s:1}]; a combination: its terms), summed as f·s × each
+   case's diagram (statics, uniform w):
+     simple span: V(x) = w(L/2 − x), M(x) = w·x(L − x)/2;   cantilever: V(x) = w(L − x), M(x) = −w(L − x)²/2.
+   At the sections the tool checks they are the worked values of cbcLineLoads: M(L/2) = wL²/8 (simple), M(0) = −wL²/2
+   (cantilever), V(0) = wL/2 or wL, V(d) = w(L/2 − d) or w(L − d). The M and V entered per case are not from line loads: they
+   are point values at the check section only (eM, eV), so line + entered = the case total, or the combination's M_u, V_u.
+   cbcLlOrd and cbcLlDiag are pure functions (Node test: tests/engine/cbc-lineloads.test.mjs).
+   ===================================================================== */
+function cbcLlOrd(X,w,x){ const L=X.Lc; return X.cant?{V:w*(L-x),M:-w*(L-x)*(L-x)/2}:{V:w*(L/2-x),M:w*x*(L-x)/2}; }
+function cbcLlDiag(X,terms,ent){
+  const L=X.Lc, xM=X.cant?0:L/2, xs=[], n=48;
+  for(let i=0;i<=n;i++) xs.push(L*i/n);
+  if(X.xV>0&amp;&amp;xs.indexOf(X.xV)<0) xs.push(X.xV);
+  xs.sort((a,b)=>a-b);
+  const T=terms.filter(t=>X.cases[t.k]&amp;&amp;X.cases[t.k].has);
+  const at=x=>{ let V=0,M=0; T.forEach(t=>{ const o=cbcLlOrd(X,X.cases[t.k].w,x); V+=t.f*t.s*o.V; M+=t.f*t.s*o.M; }); return {x,V,M}; };
+  const sumE=a=>terms.reduce((s,t)=>s+t.f*t.s*(+(((ent||{})[t.k])||{})[a]||0),0);
+  const Mc=at(xM).M, V0=at(0).V, VL=at(L).V, Vd=at(X.xV).V, eM=sumE(&quot;M&quot;), eV=sumE(&quot;V&quot;);
+  return {L,cant:X.cant,xM,xV:X.xV,terms,T,pts:xs.map(at),Mc,V0,VL,Vd,eM,eV,M:Mc+eM,V:Vd+eV};
+}
+let CBBD_SEL=&quot;gov&quot;;
+/* the combinations with the largest |M_u| and the largest |V_u| (first of equals) */
+function cbcBdGov(){ const G=(CC&amp;&amp;CC.combos)||[]; let iM=0,iV=0;
+  G.forEach((r,i)=>{ if(Math.abs(r.Mu)>Math.abs(G[iM].Mu)+1e-9) iM=i; if(Math.abs(r.Vu)>Math.abs(G[iV].Vu)+1e-9) iV=i; });
+  return {iM,iV}; }
+function cbcBdOpts(X){
+  const o=[{v:&quot;gov&quot;,t:&quot;Governing: largest |M_u| (M) and largest |V_u| (V)&quot;}];
+  CBC_LD_KEYS.forEach(k=>{ if(X.cases[k].has) o.push({v:&quot;k:&quot;+k,t:&quot;Case &quot;+k+&quot; — &quot;+CBC_LD_NAME[k]+&quot; (service)&quot;}); });
+  ((CC&amp;&amp;CC.combos)||[]).forEach((r,i)=>o.push({v:&quot;c:&quot;+i,t:&quot;Combination &quot;+(i+1)+&quot;: &quot;+r.name}));
+  return o; }
+/* what one view shows: the diagram for M (dM) and for V (dV), each with its name */
+function cbcBdView(X,sel){
+  const ent=S.svc.cases, G=(CC&amp;&amp;CC.combos)||[], cmb=i=>({d:cbcLlDiag(X,G[i].gen.terms,ent),ci:i,name:&quot;Combination &quot;+(i+1)+&quot; (&quot;+G[i].name+&quot;)&quot;,fac:true});
+  if(sel&amp;&amp;sel.indexOf(&quot;k:&quot;)===0){ const k=sel.slice(2), d=cbcLlDiag(X,[{k,f:1,s:1}],ent), o={d,k,name:&quot;Case &quot;+k+&quot; (service)&quot;,fac:false}; return {M:o,V:o}; }
+  if(sel&amp;&amp;sel.indexOf(&quot;c:&quot;)===0){ const i=+sel.slice(2); if(G[i]){ const o=cmb(i); return {M:o,V:o}; } }
+  if(!G.length) return null;
+  const g=cbcBdGov(), M=cmb(g.iM), V=cmb(g.iV); M.why=&quot;largest |M_u|&quot;; V.why=&quot;largest |V_u|&quot;; return {M,V,gov:true}; }
+/* the values labelled on the diagrams, worked: [quantity, expression, values, result] (plain text) */
+function cbcBdRows(X,v){
+  const L=X.Lc, rows=[], sg=(t,i)=>(i===0?(t.f*t.s<0?&quot;−&quot;:&quot;&quot;):(t.f*t.s<0?&quot; − &quot;:&quot; + &quot;))+t.f.toFixed(1);
+  const sum=(d,fn)=>d.T.map((t,i)=>sg(t,i)+&quot;(&quot;+fn(X.cases[t.k])+&quot;)&quot;).join(&quot;&quot;)||&quot;0&quot;;
+  const nm=o=>o.fac?&quot;Combination &quot;+(o.ci+1):&quot;case &quot;+o.k, u=o=>o.fac?&quot;_u&quot;:&quot;&quot;;
+  const one=(o,a)=>{ const d=o.d, k=o.k, c=k?X.cases[k]:null;
+    if(a===&quot;M&quot;){
+      if(c) rows.push([&quot;M&quot;+(X.cant?&quot; at the support, x = 0&quot;:&quot; at midspan, x = L/2&quot;)+&quot; — &quot;+nm(o),X.cant?&quot;−wL²/2&quot;:&quot;wL²/8&quot;,X.cant?&quot;−(&quot;+fmt(c.w,3)+&quot;)(&quot;+fmt(L)+&quot;)²/2&quot;:&quot;(&quot;+fmt(c.w,3)+&quot;)(&quot;+fmt(L)+&quot;)²/8&quot;,fmt(d.Mc)+&quot; kip-ft&quot;]);
+      else rows.push([&quot;M_u,line&quot;+(X.cant?&quot; at the support, x = 0&quot;:&quot; at midspan, x = L/2&quot;)+&quot; — &quot;+nm(o),&quot;Σγ M_line (case values)&quot;,sum(d,c=>fmt(c.M)),fmt(d.Mc)+&quot; kip-ft&quot;]);
+      if(Math.abs(d.eM)>1e-12){ rows.push([&quot;M&quot;+u(o)+&quot; entered (point value, no diagram)&quot;,c?&quot;as entered&quot;:&quot;Σγ M_entered&quot;,c?fmt(d.eM):d.terms.map((t,i)=>sg(t,i)+&quot;(&quot;+fmt(+((S.svc.cases[t.k]||{}).M)||0)+&quot;)&quot;).join(&quot;&quot;),fmt(d.eM)+&quot; kip-ft&quot;]);
+        rows.push([&quot;M&quot;+u(o)+&quot; at the check section&quot;,&quot;line + entered&quot;,fmt(d.Mc)+&quot; + &quot;+(d.eM<0?&quot;(&quot;+fmt(d.eM)+&quot;)&quot;:fmt(d.eM)),fmt(d.M)+&quot; kip-ft&quot;]); }
+      return; }
+    const fV=(x,lab)=>{ const face=x===0;
+      if(c) rows.push([&quot;V at &quot;+lab+&quot; — &quot;+nm(o),X.cant?(face?&quot;wL&quot;:&quot;w(L − d)&quot;):(face?&quot;wL/2&quot;:&quot;w(L/2 − d)&quot;),fmt(c.w,3)+&quot;(&quot;+(X.cant?fmt(L):fmt(L/2))+(face?&quot;&quot;:&quot; − &quot;+fmt(X.xV,3))+&quot;)&quot;,fmt(face?d.V0:d.Vd)+&quot; kip&quot;]);
+      else if(face&amp;&amp;X.xV>0) rows.push([&quot;V_u,line at &quot;+lab+&quot; — &quot;+nm(o),X.cant?&quot;(Σγ w) L&quot;:&quot;(Σγ w) L/2&quot;,&quot;[&quot;+sum(d,c=>fmt(c.w,3))+&quot;](&quot;+(X.cant?fmt(L):fmt(L/2))+&quot;)&quot;,fmt(d.V0)+&quot; kip&quot;]);
+      else rows.push([&quot;V_u,line at &quot;+lab+&quot; — &quot;+nm(o),&quot;Σγ V_line (case values)&quot;,sum(d,c=>fmt(c.V)),fmt(face?d.V0:d.Vd)+&quot; kip&quot;]); };
+    fV(0,&quot;the support face, x = 0&quot;);
+    if(!X.cant) rows.push([&quot;V&quot;+u(o)+&quot;,line at the other support, x = L&quot;,&quot;−V(0)&quot;,&quot;−(&quot;+fmt(d.V0)+&quot;)&quot;,fmt(d.VL)+&quot; kip&quot;]);
+    if(X.xV>0) fV(X.xV,&quot;d, x = d = &quot;+fmt(X.xV,3)+&quot; ft&quot;);
+    if(Math.abs(d.eV)>1e-12){ rows.push([&quot;V&quot;+u(o)+&quot; entered (point value, no diagram)&quot;,c?&quot;as entered&quot;:&quot;Σγ V_entered&quot;,c?fmt(d.eV):d.terms.map((t,i)=>sg(t,i)+&quot;(&quot;+fmt(+((S.svc.cases[t.k]||{}).V)||0)+&quot;)&quot;).join(&quot;&quot;),fmt(d.eV)+&quot; kip&quot;]);
+      rows.push([&quot;V&quot;+u(o)+&quot; at the check section&quot;,&quot;line + entered&quot;,fmt(d.Vd)+&quot; + &quot;+(d.eV<0?&quot;(&quot;+fmt(d.eV)+&quot;)&quot;:fmt(d.eV)),fmt(d.V)+&quot; kip&quot;]); }
+  };
+  one(v.M,&quot;M&quot;); one(v.V,&quot;V&quot;);
+  return rows; }
+const CBBD_COL={D:&quot;#475569&quot;,L:&quot;#2563EB&quot;,Lr:&quot;#0891B2&quot;,S:&quot;#0E7490&quot;,R:&quot;#4F46E5&quot;,W:&quot;#7C3AED&quot;,E:&quot;#C2410C&quot;};
+/* the figure: the beam with the line loads per case (service w), supports, span, the sections checked; then the V and M diagrams
+   of view v (cbcBdView). x to scale; ordinates each to its own scale; +M sagging plotted up; V as the tool's (+ for +w at x = 0). */
+function cbcBeamSVG(X,v,narrow){
+  const L=X.Lc, W=narrow?360:560, xa=narrow?36:58, xb=W-(narrow?36:58), sx=(xb-xa)/L, PX=x=>xa+x*sx, E=s=>String(s).replace(/[&amp;<>]/g,c=>({&quot;&amp;&quot;:&quot;&amp;amp;&quot;,&quot;<&quot;:&quot;&amp;lt;&quot;,&quot;>&quot;:&quot;&amp;gt;&quot;}[c]));
+  const T=(x,y,s,o)=>`<text x=&quot;${x.toFixed(1)}&quot; y=&quot;${y.toFixed(1)}&quot;${o||&quot;&quot;}>${E(s)}</text>`;
+  const halo=' stroke=&quot;#fff&quot; stroke-width=&quot;3&quot; paint-order=&quot;stroke&quot;';
+  /* text wrapped to the figure width (about 0.55 em a character); returns the svg and the height used */
+  const WT=(x,y,str,fs,o)=>{ const n=Math.max(12,Math.floor((W-x-6)/(fs*0.55))), words=String(str).split(&quot; &quot;), out=[]; let ln=&quot;&quot;;
+    words.forEach(w=>{ if(ln&amp;&amp;(ln+&quot; &quot;+w).length>n){ out.push(ln); ln=w; } else ln=ln?ln+&quot; &quot;+w:w; }); if(ln) out.push(ln);
+    return {svg:out.map((q,i)=>T(x,y+i*(fs+3),q,' font-size=&quot;'+fs+'&quot;'+(o||&quot;&quot;))).join(&quot;&quot;),h:out.length*(fs+3)}; };
+  const LC=CBC_LD_KEYS.filter(k=>X.cases[k].has);
+  let y=20, s=&quot;&quot;;
+  s+=T(10,y,&quot;Beam and line loads (service w per case)&quot;,' font-weight=&quot;bold&quot;'); y+=12;
+  /* load bands, one per case, arrows in the direction of w */
+  LC.forEach(k=>{ const c=X.cases[k], col=CBBD_COL[k]||&quot;#475569&quot;, h=20, up=c.w<0;
+    s+=`<rect x=&quot;${xa}&quot; y=&quot;${y}&quot; width=&quot;${xb-xa}&quot; height=&quot;${h}&quot; fill=&quot;${col}&quot; fill-opacity=&quot;0.08&quot; stroke=&quot;${col}&quot; stroke-width=&quot;1&quot;/>`;
+    const lb=&quot;w_&quot;+k+&quot; = &quot;+fmt(c.w,3)+&quot; klf&quot;+(c.sw?&quot; (incl. self-wt &quot;+fmt(c.sw,3)+&quot;)&quot;:&quot;&quot;)+(up?&quot; (upward)&quot;:&quot;&quot;), x0=xa+12+lb.length*7;   /* arrows right of the label */
+    for(let x=xb-8;x>=x0;x-=26) s+=up?cbcArrow(x,y+h-1,x,y+3,col,1):cbcArrow(x,y+3,x,y+h-1,col,1);
+    s+=T(xa+5,y+15,lb,' font-size=&quot;12.5&quot; font-weight=&quot;bold&quot; fill=&quot;'+col+'&quot;'+halo);
+    y+=h+4; });
+  const yb=y+4, hb=9;
+  s+=`<rect x=&quot;${xa}&quot; y=&quot;${yb}&quot; width=&quot;${xb-xa}&quot; height=&quot;${hb}&quot; fill=&quot;#cbd5e1&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.3&quot;/>`;
+  const ys=yb+hb;
+  if(X.cant){   /* fixed support at x = 0 (hatched), free end at x = L */
+    s+=`<line x1=&quot;${xa}&quot; y1=&quot;${yb-16}&quot; x2=&quot;${xa}&quot; y2=&quot;${ys+16}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;2.4&quot;/>`;
+    for(let q=yb-14;q<=ys+16;q+=6) s+=`<line x1=&quot;${xa}&quot; y1=&quot;${q}&quot; x2=&quot;${xa-7}&quot; y2=&quot;${q+6}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;0.9&quot;/>`;
+    s+=T(xa-8,ys+30,&quot;fixed&quot;,' font-size=&quot;11.5&quot; fill=&quot;#334155&quot;')+T(xb,ys+30,&quot;free end&quot;,' font-size=&quot;11.5&quot; fill=&quot;#334155&quot; text-anchor=&quot;end&quot;');
+  } else {      /* pin at x = 0, roller at x = L */
+    s+=`<polygon points=&quot;${xa},${ys} ${xa-8},${ys+13} ${xa+8},${ys+13}&quot; fill=&quot;#fff&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/>`;
+    s+=`<line x1=&quot;${xa-12}&quot; y1=&quot;${ys+13}&quot; x2=&quot;${xa+12}&quot; y2=&quot;${ys+13}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/>`;
+    s+=`<polygon points=&quot;${xb},${ys} ${xb-8},${ys+10} ${xb+8},${ys+10}&quot; fill=&quot;#fff&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/>`;
+    s+=`<circle cx=&quot;${xb-4}&quot; cy=&quot;${ys+12.5}&quot; r=&quot;2.4&quot; fill=&quot;#fff&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1&quot;/><circle cx=&quot;${xb+4}&quot; cy=&quot;${ys+12.5}&quot; r=&quot;2.4&quot; fill=&quot;#fff&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1&quot;/>`;
+    s+=`<line x1=&quot;${xb-12}&quot; y1=&quot;${ys+15}&quot; x2=&quot;${xb+12}&quot; y2=&quot;${ys+15}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/>`;
+    s+=T(xa,ys+28,&quot;pin&quot;,' font-size=&quot;11.5&quot; fill=&quot;#334155&quot; text-anchor=&quot;middle&quot;')+T(xb,ys+28,&quot;roller&quot;,' font-size=&quot;11.5&quot; fill=&quot;#334155&quot; text-anchor=&quot;middle&quot;');
+  }
+  const yd=ys+44;
+  s+=cbcArrow(xa,yd,xb,yd,&quot;#334155&quot;,1,true);
+  s+=`<line x1=&quot;${xa}&quot; y1=&quot;${ys+18}&quot; x2=&quot;${xa}&quot; y2=&quot;${yd+5}&quot; stroke=&quot;#94A3B8&quot; stroke-width=&quot;0.7&quot;/><line x1=&quot;${xb}&quot; y1=&quot;${ys+18}&quot; x2=&quot;${xb}&quot; y2=&quot;${yd+5}&quot; stroke=&quot;#94A3B8&quot; stroke-width=&quot;0.7&quot;/>`;
+  s+=T((xa+xb)/2,yd-5,&quot;L = &quot;+fmt(L)+&quot; ft&quot;,' text-anchor=&quot;middle&quot; font-weight=&quot;bold&quot;'+halo);
+  /* the sections checked */
+  let yk=yd+20; const xVp=PX(X.xV);
+  s+=T(X.cant?10:PX(L/2),yk,X.cant?&quot;M&quot;+(X.xV>0?&quot;&quot;:&quot; and V&quot;)+&quot; checked at the support face&quot;:&quot;M checked at midspan&quot;,' font-size=&quot;12.5&quot; fill=&quot;#B45309&quot; text-anchor=&quot;'+(X.cant?&quot;start&quot;:&quot;middle&quot;)+'&quot;');
+  if(X.xV>0){ yk+=16; s+=T(xVp>W/2?xVp:Math.max(10,xVp-12),yk,&quot;V checked at d = &quot;+fmt(X.xV*12)+&quot; in = &quot;+fmt(X.xV,3)+&quot; ft&quot;,' font-size=&quot;12.5&quot; fill=&quot;#B45309&quot;'+(xVp>W/2?' text-anchor=&quot;end&quot;':&quot;&quot;)); }
+  else if(!X.cant){ yk+=16; s+=T(10,yk,&quot;V checked at the support face&quot;,' font-size=&quot;12.5&quot; fill=&quot;#B45309&quot;'); }
+  /* the two diagrams */
+  const panel=(y0,o,a)=>{
+    const d=o.d, unit=a===&quot;V&quot;?&quot;kip&quot;:&quot;kip-ft&quot;, val=p=>a===&quot;V&quot;?p.V:p.M, H=120, tot=a===&quot;V&quot;?d.V:d.M, ev=a===&quot;V&quot;?d.eV:d.eM, eN=Math.abs(ev)>1e-12, sy=a+(o.fac?&quot;_u&quot;:&quot;&quot;);
+    let t=&quot;&quot;, mx=0, mn=0; d.pts.forEach(p=>{ mx=Math.max(mx,val(p)); mn=Math.min(mn,val(p)); }); if(eN){ mx=Math.max(mx,tot); mn=Math.min(mn,tot); }
+    let yy=y0+16; t+=T(10,yy,sy+&quot; (&quot;+unit+&quot;)&quot;+(o.why?&quot; — &quot;+o.why:&quot;&quot;),' font-weight=&quot;bold&quot;');
+    const w1=WT(10,yy+16,o.name+(o.fac?&quot;: line loads Σγ × the case diagrams&quot;:&quot;: line loads of the case&quot;),12); t+=w1.svg; yy+=16+w1.h;
+    const top=yy+14, span=(mx-mn)||1, sc=(H-36)/span, Y=q=>top+(mx-q)*sc, y00=Y(0), col=a===&quot;V&quot;?&quot;#1d4ed8&quot;:&quot;#6d28d9&quot;, fill=a===&quot;V&quot;?&quot;#bfdbfe&quot;:&quot;#ddd6fe&quot;;
+    const P=d.pts.map(p=>PX(p.x).toFixed(1)+&quot;,&quot;+Y(val(p)).toFixed(1)).join(&quot; &quot;);
+    t+=`<polygon points=&quot;${PX(0)},${y00} ${P} ${PX(L)},${y00}&quot; fill=&quot;${fill}&quot; fill-opacity=&quot;0.8&quot; stroke=&quot;none&quot;/>`;
+    t+=`<polyline points=&quot;${P}&quot; fill=&quot;none&quot; stroke=&quot;${col}&quot; stroke-width=&quot;2&quot;/>`;
+    t+=`<line x1=&quot;${xa}&quot; y1=&quot;${y00}&quot; x2=&quot;${xb}&quot; y2=&quot;${y00}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1&quot;/>`;
+    const xs=a===&quot;V&quot;?X.xV:d.xM, pxs=PX(xs);
+    if(a===&quot;M&quot;&amp;&amp;!X.cant||a===&quot;V&quot;&amp;&amp;X.xV>0) t+=`<line x1=&quot;${pxs}&quot; y1=&quot;${top-8}&quot; x2=&quot;${pxs}&quot; y2=&quot;${top+H-30}&quot; stroke=&quot;#B45309&quot; stroke-width=&quot;1&quot; stroke-dasharray=&quot;4,3&quot;/>`;
+    const lab=(x,q,s1,o2)=>{ const px=PX(x), py=Y(q), anc=x<=L*0.15?&quot;start&quot;:(x>=L*0.85?&quot;end&quot;:&quot;middle&quot;), dx=anc===&quot;start&quot;?2:(anc===&quot;end&quot;?-2:0);
+      return `<circle cx=&quot;${px}&quot; cy=&quot;${py}&quot; r=&quot;3&quot; fill=&quot;${col}&quot;/>`+T(px+dx,q>=0?py-7:py+16,s1,' font-size=&quot;13&quot; text-anchor=&quot;'+anc+'&quot;'+(o2||&quot;&quot;)+halo); };
+    if(a===&quot;M&quot;) t+=lab(d.xM,d.Mc,sy+&quot;,line = &quot;+fmt(d.Mc),' font-weight=&quot;bold&quot;');
+    else { t+=lab(0,d.V0,sy+&quot;,line = &quot;+fmt(d.V0),X.xV===0?' font-weight=&quot;bold&quot;':&quot;&quot;);
+      if(!X.cant) t+=lab(L,d.VL,fmt(d.VL));
+      if(X.xV>0){ t+=`<circle cx=&quot;${pxs}&quot; cy=&quot;${Y(d.Vd)}&quot; r=&quot;4&quot; fill=&quot;#B45309&quot;/>`+T(pxs+6,Y(d.Vd)+(d.Vd>=0?17:-8),&quot;at d: &quot;+fmt(d.Vd),' font-size=&quot;13&quot; font-weight=&quot;bold&quot; fill=&quot;#B45309&quot;'+halo); } }
+    let hh=top+H-30-y0+12;
+    if(eN){ const py=Y(tot);
+      t+=`<polygon points=&quot;${pxs},${py-6} ${pxs+6},${py} ${pxs},${py+6} ${pxs-6},${py}&quot; fill=&quot;#fff&quot; stroke=&quot;#DC2626&quot; stroke-width=&quot;1.6&quot;/>`;
+      const w2=WT(10,y0+hh+14,&quot;◇ &quot;+sy+&quot; entered — no diagram: &quot;+(ev>0?&quot;+&quot;:&quot;&quot;)+fmt(ev)+&quot; at the check section; &quot;+sy+&quot; = &quot;+fmt(a===&quot;V&quot;?d.Vd:d.Mc)+&quot; + &quot;+(ev<0?&quot;(&quot;+fmt(ev)+&quot;)&quot;:fmt(ev))+&quot; = &quot;+fmt(tot),12,' fill=&quot;#DC2626&quot;'); t+=w2.svg; hh+=w2.h+6; }
+    return {svg:t,h:hh+8}; };
+  const yTop=yk+8, pV=panel(yTop,v.V,&quot;V&quot;), pM=panel(yTop+pV.h,v.M,&quot;M&quot;);
+  s+=pV.svg+pM.svg;
+  let yE=yTop+pV.h+pM.h+6;
+  s+=T(xa,yE,&quot;0&quot;,' font-size=&quot;11.5&quot; text-anchor=&quot;middle&quot; fill=&quot;#334155&quot;')+T(PX(L/2),yE,fmt(L/2)+&quot; ft&quot;,' font-size=&quot;11.5&quot; text-anchor=&quot;middle&quot; fill=&quot;#334155&quot;')+T(xb,yE,fmt(L)+&quot; ft&quot;,' font-size=&quot;11.5&quot; text-anchor=&quot;middle&quot; fill=&quot;#334155&quot;');
+  const w3=WT(10,yE+18,&quot;x from the &quot;+(X.cant?&quot;fixed support (support face)&quot;:&quot;left support&quot;)+&quot;, to scale; ordinates each to their own scale. +M sagging, plotted up; V positive for downward w at x = 0 (the tool's signs).&quot;,11.5,' fill=&quot;#334155&quot;');
+  s+=w3.svg;
+  const H=Math.ceil(yE+18+w3.h);
+  return `<svg class=&quot;dwg cbbd&quot; viewBox=&quot;0 0 ${W} ${H}&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot; style=&quot;max-width:${W}px&quot; font-family=&quot;Arial,Helvetica,sans-serif&quot; font-size=&quot;13.5&quot; fill=&quot;#0F172A&quot;>`
+    +`<rect x=&quot;0&quot; y=&quot;0&quot; width=&quot;${W}&quot; height=&quot;${H}&quot; fill=&quot;#fff&quot;/>`+s+`</svg>`;
+}
+/* the card (Load Combinations tab, after Line Loads) */
+function cbcBdCard(b,X){
+  if(!(X.Lc>0)){ b.appendChild(el(&quot;div&quot;,&quot;note warnBox&quot;,&quot;The span L is not entered (Loads card, Line loads): no diagrams.&quot;)); return; }
+  const opts=cbcBdOpts(X); if(!opts.some(o=>o.v===CBBD_SEL)) CBBD_SEL=&quot;gov&quot;;
+  const r=el(&quot;div&quot;,&quot;fRow&quot;); r.appendChild(el(&quot;label&quot;,null,&quot;Diagrams for&quot;));
+  const s=el(&quot;select&quot;); s.className=&quot;cbbdSel&quot;; s.style.maxWidth=&quot;100%&quot;;
+  opts.forEach(o=>{ const op=el(&quot;option&quot;,null,o.t); op.value=o.v; s.appendChild(op); }); s.value=CBBD_SEL; r.appendChild(s); b.appendChild(r);
+  const host=el(&quot;div&quot;); b.appendChild(host);
+  const draw=()=>{ host.innerHTML=&quot;&quot;; const v=cbcBdView(X,CBBD_SEL); if(!v) return;
+    const f=el(&quot;div&quot;,&quot;figWrap&quot;); f.innerHTML=cbcBeamSVG(X,v,(window.innerWidth||1000)<600); host.appendChild(f);
+    host.appendChild(cbNL(&quot;figCap&quot;,&quot;Figure LL-1 — Beam analysis, line loads: &quot;+(X.cant?&quot;cantilever&quot;:&quot;simple span&quot;)+&quot;, L = &quot;+fmt(X.Lc)+&quot; ft.&quot;,[
+      [&quot;Shown:&quot;,v.gov?&quot;V of the combination with the largest |V_u| and M of the combination with the largest |M_u| (select a load case or any combination above).&quot;:&quot;the &quot;+(v.M.fac?&quot;factored&quot;:&quot;service&quot;)+&quot; diagrams of &quot;+v.M.name+&quot;.&quot;],
+      [&quot;Line loads:&quot;,v.M.fac?&quot;the factored diagram = Σ γ_i × the case diagram (the combination's factors, signs as Table 5.3.1).&quot;:&quot;the case's w (all its rows&quot;+(X.cases[v.M.k].sw?&quot; and the self-weight&quot;:&quot;&quot;)+&quot;).&quot;],
+      [&quot;Entered M, V:&quot;,&quot;not from line loads, so they have no diagram: shown as a point value at the check section only (red ◇), added to the line-load value.&quot;],
+      [&quot;Values:&quot;,&quot;every labelled value is worked in the table below; the case values are worked on the Line Loads card, the factored totals in the combination cards.&quot;]]));
+    const t=el(&quot;table&quot;,&quot;rt&quot;); t.innerHTML=&quot;<tr><th>Quantity</th><th>Expression</th><th>Values</th><th>Result</th></tr>&quot;;
+    cbcBdRows(X,v).forEach(rw=>{ const tr=el(&quot;tr&quot;); rw.forEach(c=>tr.appendChild(el(&quot;td&quot;,null,c))); t.appendChild(tr); });
+    host.appendChild(t);
+    const L=[{tab:&quot;tabLoads&quot;,c:{card:&quot;ldLine&quot;,name:&quot;Line Loads&quot;},txt:&quot;w, M, V per case&quot;}];
+    [v.M,v.V].forEach(o=>{ if(o.fac&amp;&amp;!L.some(q=>q.c.card===&quot;ldC&quot;+o.ci)) L.push({tab:&quot;tabLoads&quot;,c:{card:&quot;ldC&quot;+o.ci,name:&quot;Combination &quot;+(o.ci+1)},txt:&quot;M_u, V_u&quot;}); });
+    cbcWorkedIn(host,L); };
+  s.addEventListener(&quot;change&quot;,()=>{ CBBD_SEL=s.value; draw(); });
+  draw();
+  cbcDfBd(b);   /* CBDF: the deflected shape */
+}
+/* CBBD: Figure LL-1, the beam and the V and M diagrams of the governing combinations, with its values worked */
+function cbcBdRpt(LX){
+  if(!(LX.Lc>0)) return [];
+  const v=cbcBdView(LX,&quot;gov&quot;); if(!v) return [];
+  const ks=CBC_LD_KEYS.filter(k=>LX.cases[k].has);
+  return [{type:'figure',svg:cbcBeamSVG(LX,v),caption:'Figure LL-1: Beam analysis, line loads — '+(LX.cant?'cantilever (fixed at the support, free end)':'simple span (pin, roller)')+', L = '+fmt(LX.Lc)+' ft: the line loads per case (service w); V of '+v.V.name+' (largest |V_u|) and M of '+v.M.name+' (largest |M_u|), each the line loads as Σγ × the case diagrams; entered M, V as point values at the check section (entered — no diagram). x to scale, ordinates to their own scale; +M sagging, plotted up. The case values are worked in '+ks.map(k=>k+' [[ll/Ml'+k+']], [[ll/Vl'+k+']]').join('; ')+'.'},
+    {type:'table',caption:'Values on Figure LL-1, worked',head:['Quantity','Expression','Values','Result'],rows:cbcBdRows(LX,v)},
+    {type:'note',text:'The factored totals are worked in '+[['M_u',v.M.ci],['V_u',v.V.ci]].map(q=>q[0]+' [[ld'+q[1]+'/'+(q[0]==='M_u'?'Mu':'Vu')+']]').join(', ')+'. [[tab:tabLoads|On screen: Load Combinations tab, Beam Analysis]]'}];
+}
+
+/* =====================================================================
+   CBDF (2026-11-18): the Deflection card (Serviceability tab), the deflected shape (also on the Beam Analysis card), the inputs
+   (Loads card, after the line loads) and the Report subsection. Display only: every value is cbcDeflX()'s.
+   ===================================================================== */
+function cbcDfLevTex(R,lv,sym){
+  const L=R.L, cant=R.cant, f3=v=>fmt(v,3), Mf=cant?&quot;\\dfrac{w\\ell^2}{2}&quot;:&quot;\\dfrac{w\\ell^2}{8}&quot;, Md=cant?&quot;2&quot;:&quot;8&quot;;
+  const out=[`M_{a,${sym}} = ${Mf} = \\dfrac{(${f3(Math.abs(lv.w))})(${fmt(L)})^2}{${Md}} = ${fmt(lv.Ma)}\\text{ k-ft}`];
+  if(lv.cr){
+    out.push(`M_{a,${sym}} = ${fmt(lv.Ma)} > \\tfrac{2}{3}M_{cr} = ${fmt(R.Mcr23)}\\text{ k-ft}\\;\\Rightarrow\\;\\text{Table 24.2.3.5(b)}`);
+    out.push(`I_{e,${sym}} = \\dfrac{I_{cr}}{1-\\left(\\dfrac{(2/3)M_{cr}}{M_a}\\right)^2\\left(1-\\dfrac{I_{cr}}{I_g}\\right)} = \\dfrac{${fmt(R.sec.SS.Icr,0)}}{1-\\left(\\dfrac{${fmt(R.Mcr23)}}{${fmt(lv.Ma)}}\\right)^2\\left(1-\\dfrac{${fmt(R.sec.SS.Icr,0)}}{${fmt(R.sec.sv.Ig,0)}}\\right)} = ${fmt(lv.Ie,0)}\\text{ in}^4`);
+  } else out.push(`M_{a,${sym}} = ${fmt(lv.Ma)} \\le \\tfrac{2}{3}M_{cr} = ${fmt(R.Mcr23)}\\text{ k-ft}\\;\\Rightarrow\\;I_{e,${sym}} = I_g = ${fmt(lv.Ie,0)}\\text{ in}^4\\;\\text{(Table 24.2.3.5(a))}`);
+  out.push(cant?`\\Delta_{${sym}} = \\dfrac{w\\ell^4}{8E_cI_e} = \\dfrac{(${f3(lv.w)}/12)(${fmt(R.li,1)})^4}{8(${fmt(R.sec.E.Ec,0)})(${fmt(lv.Ie,0)})} = ${f3(lv.D)}\\text{ in}`
+    :`\\Delta_{${sym}} = \\dfrac{5w\\ell^4}{384E_cI_e} = \\dfrac{5(${f3(lv.w)}/12)(${fmt(R.li,1)})^4}{384(${fmt(R.sec.E.Ec,0)})(${fmt(lv.Ie,0)})} = ${f3(lv.D)}\\text{ in}`);
+  return out; }
+/* the text of the basis notes (card and Report) */
+function cbcDfBasis(R){
+  return [[&quot;Section:&quot;,R.cant?&quot;the support of the cantilever (−M, top face in tension): I_e and ρ′ at the support (24.2.3.7, 24.2.4.1.2).&quot;:&quot;midspan of the simple span (+M, bottom face in tension): I_e and ρ′ at midspan (24.2.3.7, 24.2.4.1.2).&quot;],
+    [&quot;Member:&quot;,R.M.t+&quot; (Table 24.2.2): immediate live-load deflection ≤ ℓ/&quot;+R.M.imm+(R.M.aft?&quot;; deflection after attachment of the nonstructural elements ≤ ℓ/&quot;+R.M.aft:&quot;&quot;)+&quot;.&quot;],
+    [&quot;ℓ:&quot;,R.cant?&quot;the cantilever length L = &quot;+fmt(R.L)+&quot; ft (the line-load span).&quot;:&quot;the span L = &quot;+fmt(R.L)+&quot; ft (the line-load span).&quot;],
+    [&quot;Live load:&quot;,&quot;w_live = w_L + the largest of w_Lr, w_S and w_R (Table 24.2.2: L for floors; the largest of L_r, S and R for roofs). W and E are not included (24.2: service-level gravity loads).&quot;],
+    [&quot;Loads:&quot;,&quot;the uniform line loads per case (Line Loads card), including the self-weight where ticked.&quot;+(R.ent.length?&quot; The M entered by hand for case &quot;+R.ent.join(&quot;, &quot;)+&quot; is not included (it has no load shape).&quot;:&quot;&quot;)],
+    ...(R.M.aft?[[&quot;After attachment:&quot;,&quot;λ_Δ·Δ_sus + Δ_live: the time-dependent deflection of the sustained load plus the immediate deflection of the live load; the immediate dead-load deflection is taken to occur before the elements are attached, and no part of the time-dependent deflection is deducted (footnote [2] permits that from data on similar members).&quot;]]:[]),
+    [&quot;Not included:&quot;,&quot;camber, ponding (footnote [1]: check separately), construction tolerances.&quot;]]; }
+function cbcDfCard(b){
+  const R=cbcDeflX();
+  if(!R.on){ b.appendChild(cbNL(&quot;infoBox&quot;,&quot;Deflection: &quot;+R.why+&quot;.&quot;,[[&quot;How:&quot;,&quot;in service mode, enter the line loads per case and the span L in the Loads card. The deflection is then calculated for the member type, the sustained part of the live load and its duration entered below the line loads (ACI 318-19 24.2).&quot;],
+      [&quot;Minimum thickness:&quot;,&quot;the Minimum Thickness check (Table &quot;+(cbcSlab()?&quot;7.3.1.1&quot;:&quot;9.3.1.1&quot;)+&quot;) is separate and unchanged.&quot;]])); return; }
+  const sec=R.sec, sv=sec.sv, SS=sec.SS, E=sec.E, X=R.X, f3=v=>fmt(v,3), {bw,h,bf,hf}=S.sec;
+  b.appendChild(cbNL(&quot;note&quot;,&quot;Deflection under service gravity loads, ACI 318-19 24.2, from the line loads: &quot;+(R.cant?&quot;cantilever&quot;:&quot;simple span&quot;)+&quot;, ℓ = &quot;+fmt(R.L)+&quot; ft.&quot;+(cbcSlab()?&quot; One-way slab: &quot;+cbcSlabPer()+&quot;.&quot;:&quot;&quot;),cbcDfBasis(R),
+    {act:R.ent.length?[&quot;M entered by hand for case &quot;+R.ent.join(&quot;, &quot;)+&quot; is not included in the deflection (line loads only).&quot;]:[]}));
+  const r3=R.r3.k?R.r3.k:&quot;none&quot;;
+  b.appendChild(eqBlock({title:&quot;Service line loads at each load level&quot;,ref:&quot;ACI 24.2.4.1&quot;,lines:[
+    `w_D = ${f3(R.wD)}\\text{ klf}`,
+    `w_{live} = w_L + \\max\\left(w_{L_r},\\,w_S,\\,w_R\\right) = ${f3(R.wL)} + \\max\\left(${f3(X.cases.Lr.w)},\\,${f3(X.cases.S.w)},\\,${f3(X.cases.R.w)}\\right) = ${f3(R.wLv)}\\text{ klf}`,
+    `w_{D+live} = w_D + w_{live} = ${f3(R.wD)} + ${f3(R.wLv)} = ${f3(R.DL.w)}\\text{ klf}`,
+    `w_{sus} = w_D + \\alpha\\,w_{live} = ${f3(R.wD)} + (${fmt(R.al)})(${f3(R.wLv)}) = ${f3(R.SU.w)}\\text{ klf}`],
+    vars:[[&quot;w_D&quot;,&quot;Dead load, case D (all its rows&quot;+(X.cases.D.sw?&quot; and the self-weight&quot;:&quot;&quot;)+&quot;)&quot;,f3(R.wD),&quot;klf&quot;],[&quot;w_{live}&quot;,&quot;Live-type load (largest of L_r, S, R: &quot;+r3+&quot;)&quot;,f3(R.wLv),&quot;klf&quot;],
+      [&quot;\\alpha&quot;,&quot;Sustained part of the live-type load (input)&quot;,fmt(R.al),&quot;&quot;]]}));
+  b.appendChild(eqBlock({title:&quot;Modulus of elasticity of concrete&quot;,ref:E.ref,lines:[E.expr+` = ${fmt(E.Ec,0)}\\text{ ksi}`,`n = \\dfrac{E_s}{E_c} = \\dfrac{29{,}000}{${fmt(E.Ec,0)}} = ${fmt(SS.n,2)}`]}));
+  if(E.lw) b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;Lightweight concrete (λ = &quot;+fmt(S.mat.lambda,2)+&quot;): w_c = &quot;+fmt(E.wc,0)+&quot; pcf&quot;+(E.wIn?&quot; (entered under Minimum Thickness)&quot;:&quot; (not entered under Minimum Thickness: 90 pcf, the lowest E_c)&quot;)+&quot;.&quot;));
+  const gl=[`f_r = 7.5\\lambda\\sqrt{f'_c} = 7.5(${fmt(S.mat.lambda,2)})\\sqrt{${fmt(S.mat.fc*1000,0)}} = ${fmt(sv.fr*1000,1)}\\text{ psi} = ${fmt(sv.fr,4)}\\text{ ksi}`];
+  if(sec.tee){ const A1=bf*hf, A2=bw*(h-hf), yb=(A1*(h-hf/2)+A2*((h-hf)/2))/(A1+A2);
+    gl.push(`\\bar y_b = \\dfrac{b_f h_f\\left(h-\\tfrac{h_f}{2}\\right)+b_w(h-h_f)\\tfrac{h-h_f}{2}}{b_f h_f+b_w(h-h_f)} = \\dfrac{(${fmt(bf)})(${fmt(hf)})(${fmt(h-hf/2)})+(${fmt(bw)})(${fmt(h-hf)})(${fmt((h-hf)/2)})}{(${fmt(bf)})(${fmt(hf)})+(${fmt(bw)})(${fmt(h-hf)})} = ${fmt(yb,3)}\\text{ in}`);
+    gl.push(`I_g = \\dfrac{b_f h_f^3}{12}+b_f h_f\\left(h-\\tfrac{h_f}{2}-\\bar y_b\\right)^2+\\dfrac{b_w (h-h_f)^3}{12}+b_w(h-h_f)\\left(\\tfrac{h-h_f}{2}-\\bar y_b\\right)^2`);
+    gl.push(`I_g = \\dfrac{(${fmt(bf)})(${fmt(hf)})^3}{12}+(${fmt(A1,1)})(${fmt(h-hf/2)}-${fmt(yb,3)})^2+\\dfrac{(${fmt(bw)})(${fmt(h-hf)})^3}{12}+(${fmt(A2,1)})(${fmt((h-hf)/2)}-${fmt(yb,3)})^2 = ${fmt(sv.Ig,0)}\\text{ in}^4`);
+    gl.push(R.cant?`y_t = h-\\bar y_b = ${fmt(h)}-${fmt(yb,3)} = ${fmt(sv.yt,3)}\\text{ in (to the top face, in tension)}`:`y_t = \\bar y_b = ${fmt(sv.yt,3)}\\text{ in (to the bottom face, in tension)}`); }
+  else { gl.push(`I_g = \\dfrac{b h^3}{12} = \\dfrac{(${fmt(bw)})(${fmt(h)})^3}{12} = ${fmt(sv.Ig,0)}\\text{ in}^4`); gl.push(`y_t = \\dfrac{h}{2} = ${fmt(sv.yt)}\\text{ in}`); }
+  gl.push(`M_{cr} = \\dfrac{f_r I_g}{y_t} = \\dfrac{(${fmt(sv.fr,4)})(${fmt(sv.Ig,0)})}{${fmt(sv.yt,3)}}\\Big/12 = ${fmt(R.Mcr)}\\text{ k-ft},\\qquad \\tfrac{2}{3}M_{cr} = ${fmt(R.Mcr23)}\\text{ k-ft}`);
+  b.appendChild(eqBlock({title:&quot;Gross section and cracking moment&quot;+(sec.tee?(R.cant?&quot; (T-beam, flange in tension)&quot;:&quot; (T-beam)&quot;):&quot;&quot;),ref:&quot;ACI 24.2.3.5 / Eq. 24.2.3.5 / 19.2.3.1&quot;,lines:gl,
+    vars:[[&quot;I_g&quot;,&quot;Gross moment of inertia, reinforcement neglected&quot;,fmt(sv.Ig,0),&quot;in\u2074&quot;],[&quot;y_t&quot;,&quot;Centroid to the extreme tension fibre&quot;,fmt(sv.yt,3),&quot;in&quot;],[&quot;M_{cr}&quot;,&quot;Cracking moment&quot;,fmt(R.Mcr),&quot;k-ft&quot;]]}));
+  const tf=SS.tee&amp;&amp;SS.kd>hf, bT=SS.bTop, n=SS.n;
+  const G=layerGeom(R.cant), Ct=G.filter(L=>L.side===&quot;C&quot;), Tt=G.filter(L=>L.side===&quot;T&quot;);
+  const cTerm=L=>(L.d<SS.kd?&quot;(&quot;+fmt(n-1,2)+&quot;)&quot;:&quot;(&quot;+fmt(n,2)+&quot;)&quot;)+&quot;(&quot;+fmt(L.As,2)+&quot;)(&quot;+fmt(SS.kd,3)+&quot; - &quot;+fmt(L.d,3)+&quot;)&quot;;
+  const conc=tf?`b_f h_f\\left(kd-\\tfrac{h_f}{2}\\right)+\\dfrac{b_w (kd-h_f)^2}{2}`:`\\dfrac{b\\,(kd)^2}{2}`;
+  const concS=tf?`(${fmt(bf)})(${fmt(hf)})(${fmt(SS.kd,3)}-${fmt(hf/2)})+\\dfrac{(${fmt(bw)})(${fmt(SS.kd,3)}-${fmt(hf)})^2}{2}`:`\\dfrac{(${fmt(bT)})(${fmt(SS.kd,3)})^2}{2}`;
+  const icr=tf?`\\dfrac{b_f (kd)^3}{3}-\\dfrac{(b_f-b_w)(kd-h_f)^3}{3}`:`\\dfrac{b\\,(kd)^3}{3}`;
+  const icrS=tf?`\\dfrac{(${fmt(bf)})(${fmt(SS.kd,3)})^3}{3}-\\dfrac{(${fmt(bf-bw)})(${fmt(SS.kd-hf,3)})^3}{3}`:`\\dfrac{(${fmt(bT)})(${fmt(SS.kd,3)})^3}{3}`;
+  const sq=L=>(L.d<SS.kd?&quot;(&quot;+fmt(n-1,2)+&quot;)&quot;:&quot;(&quot;+fmt(n,2)+&quot;)&quot;)+&quot;(&quot;+fmt(L.As,2)+&quot;)(&quot;+fmt(Math.abs(L.d-SS.kd),3)+&quot;)^2&quot;;
+  b.appendChild(eqBlock({title:&quot;Cracked transformed section&quot;+(tf?&quot; (T-beam, neutral axis in the web)&quot;:&quot;&quot;),ref:&quot;ACI 24.2.3.5&quot;,lines:[
+    `${conc}${Ct.length?&quot;+\\sum (n-1)A'_s(kd-d')&quot;:&quot;&quot;} = \\sum nA_s(d-kd)\\quad\\text{(first moments about the neutral axis)}`,
+    `${concS}${Ct.map(L=>&quot;+&quot;+cTerm(L)).join(&quot;&quot;)} = ${Tt.map(L=>&quot;(&quot;+fmt(n,2)+&quot;)(&quot;+fmt(L.As,2)+&quot;)(&quot;+fmt(L.d,3)+&quot; - &quot;+fmt(SS.kd,3)+&quot;)&quot;).join(&quot;+&quot;)}\\;\\Rightarrow\\;kd = ${fmt(SS.kd,3)}\\text{ in}`,
+    `I_{cr} = ${icr}${Ct.length?&quot;+\\sum (n-1)A'_s(kd-d')^2&quot;:&quot;&quot;}+\\sum nA_s(d-kd)^2`,
+    `I_{cr} = ${icrS}${Ct.map(L=>&quot;+&quot;+sq(L)).join(&quot;&quot;)}${Tt.map(L=>&quot;+&quot;+sq(L)).join(&quot;&quot;)} = ${fmt(SS.Icr,0)}\\text{ in}^4`],
+    vars:[[&quot;n&quot;,&quot;Modular ratio&quot;,fmt(n,2),&quot;&quot;],[&quot;kd&quot;,&quot;Neutral-axis depth, cracked&quot;,fmt(SS.kd,3),&quot;in&quot;],[&quot;I_{cr}&quot;,&quot;Cracked transformed moment of inertia&quot;,fmt(SS.Icr,0),&quot;in\u2074&quot;]]}));
+  if(Ct.some(L=>L.d>=SS.kd)) b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;A compression-face layer below the neutral axis is in tension and is transformed by n (not n − 1).&quot;));
+  b.appendChild(eqBlock({title:&quot;Dead load D&quot;,ref:&quot;ACI Table 24.2.3.5 / 24.2.3.1&quot;,lines:cbcDfLevTex(R,R.D,&quot;D&quot;)}));
+  b.appendChild(eqBlock({title:&quot;Dead + live load, D + live&quot;,ref:&quot;ACI Table 24.2.3.5 / 24.2.3.1&quot;,lines:cbcDfLevTex(R,R.DL,&quot;D+L&quot;)}));
+  b.appendChild(eqBlock({title:&quot;Immediate live-load deflection&quot;,ref:&quot;ACI 24.2.3 / Table 24.2.2&quot;,lines:[`\\Delta_{live} = \\Delta_{D+L}-\\Delta_D = ${f3(R.DL.D)}-${f3(R.D.D)} = ${f3(R.dL)}\\text{ in}`]}));
+  b.appendChild(eqBlock({title:&quot;Sustained load, D + &quot;+fmt(R.sus,0)+&quot;% of the live load&quot;,ref:&quot;ACI Table 24.2.3.5 / 24.2.4.1&quot;,lines:R.al>0?cbcDfLevTex(R,R.SU,&quot;sus&quot;):[`\\alpha = 0:\\;w_{sus} = w_D\\;\\Rightarrow\\;\\Delta_{sus} = \\Delta_D = ${f3(R.SU.D)}\\text{ in}`]}));
+  b.appendChild(eqBlock({title:&quot;Time-dependent factor&quot;,ref:&quot;ACI 24.2.4.1.1 / Eq. 24.2.4.1.1 / Table 24.2.4.1.3&quot;,lines:[
+    `\\rho' = \\dfrac{A'_s}{b\\,d} = \\dfrac{${fmt(sec.Asp,2)}}{(${fmt(sec.b)})(${fmt(sec.d,3)})} = ${fmt(R.rhoP,5)}`,
+    `\\xi = ${fmt(R.xi,1)}\\quad\\text{(${R.dur===60?&quot;5 years or more&quot;:R.dur+&quot; months&quot;}, Table 24.2.4.1.3)}`,
+    `\\lambda_\\Delta = \\dfrac{\\xi}{1+50\\rho'} = \\dfrac{${fmt(R.xi,1)}}{1+50(${fmt(R.rhoP,5)})} = ${f3(R.lam)}`],
+    vars:[[&quot;A'_s&quot;,&quot;Compression-face reinforcement at the section&quot;+(sec.Asp>0?&quot;&quot;:&quot; (none)&quot;),fmt(sec.Asp,2),&quot;in\u00b2&quot;],[&quot;b&quot;,&quot;Width of the compression face&quot;+(sec.tee&amp;&amp;!R.cant?&quot; (b_f)&quot;:&quot;&quot;),fmt(sec.b),&quot;in&quot;],[&quot;d&quot;,&quot;Depth to the centroid of the tension reinforcement&quot;,fmt(sec.d,3),&quot;in&quot;]]}));
+  if(R.M.aft) b.appendChild(eqBlock({title:&quot;Deflection after attachment of the nonstructural elements&quot;,ref:&quot;ACI Table 24.2.2 / 24.2.4.1&quot;,lines:[
+    `\\Delta_{after} = \\lambda_\\Delta\\Delta_{sus}+\\Delta_{live} = ${f3(R.lam)}(${f3(R.SU.D)})+${f3(R.dL)} = ${f3(R.dA)}\\text{ in}`]}));
+  const lines=R.chk.map(c=>(c.id===&quot;deflI&quot;?`|\\Delta_{live}| = ${f3(c.val)}`:`|\\Delta_{after}| = ${f3(c.val)}`)+`\\text{ in}\\;${c.ok?&quot;\\le&quot;:&quot;>&quot;}\\;\\dfrac{\\ell}{${c.div}} = \\dfrac{${fmt(R.li,1)}}{${c.div}} = ${f3(c.lim)}\\text{ in},\\qquad \\text{ratio} = ${f3(c.dcr)}`);
+  b.appendChild(eqBlock({title:&quot;Limits&quot;,ref:&quot;ACI Table 24.2.2&quot;,lines}));
+  const allOk=R.chk.every(c=>c.ok), v=el(&quot;div&quot;,allOk?&quot;okBox&quot;:&quot;errBox&quot;);
+  v.innerHTML=&quot;<b>&quot;+(allOk?&quot;PASS&quot;:&quot;FAIL&quot;)+&quot;</b> — &quot;+R.chk.map(c=>(c.id===&quot;deflI&quot;?&quot;immediate live load &quot;:&quot;after attachment &quot;)+f3(c.val)+&quot; in vs ℓ/&quot;+c.div+&quot; = &quot;+f3(c.lim)+&quot; in (&quot;+(c.ok?&quot;PASS&quot;:&quot;FAIL&quot;)+&quot;)&quot;).join(&quot;; &quot;)+&quot;.&quot;;
+  b.appendChild(v);
+  const fw=el(&quot;div&quot;,&quot;figWrap&quot;); fw.innerHTML=cbcDfSVG(R,(window.innerWidth||1000)<600); b.appendChild(fw);
+  b.appendChild(el(&quot;div&quot;,&quot;figCap&quot;,&quot;Figure DF-1 — Deflected shape, immediate, under the service line loads: D and D + live, each with its own I_e (exaggerated vertical scale).&quot;));
+  cbcWorkedIn(b,[{tab:&quot;tabLoads&quot;,c:{card:&quot;ldLine&quot;,name:&quot;Line Loads&quot;},txt:&quot;w per case&quot;},{tab:&quot;tabLoads&quot;,c:{card:&quot;ldBeam&quot;,name:&quot;Beam Analysis&quot;},txt:&quot;diagrams, deflected shape&quot;}]);
+}
+/* Figure DF-1: the elastic curve of a uniform load, Δ(x) = Δ_max·s(x): simple span s = (16/5)ξ(1 − 2ξ² + ξ³), cantilever
+   (fixed at x = 0) s = ξ²(6 − 4ξ + ξ²)/3, ξ = x/L. Downward deflection plotted down. */
+function cbcDfSVG(R,narrow){
+  const W=narrow?360:560, xa=narrow?30:50, xb=W-(narrow?30:50), L=R.L, E=s=>String(s).replace(/[&amp;<>]/g,c=>({&quot;&amp;&quot;:&quot;&amp;amp;&quot;,&quot;<&quot;:&quot;&amp;lt;&quot;,&quot;>&quot;:&quot;&amp;gt;&quot;}[c]));
+  const T=(x,y,s,o)=>`<text x=&quot;${x.toFixed(1)}&quot; y=&quot;${y.toFixed(1)}&quot;${o||&quot;&quot;}>${E(s)}</text>`, halo=' stroke=&quot;#fff&quot; stroke-width=&quot;3&quot; paint-order=&quot;stroke&quot;';
+  const sh=t=>R.cant?t*t*(6-4*t+t*t)/3:16/5*t*(1-2*t*t+t*t*t);
+  const y0=46, mx=Math.max(Math.abs(R.D.D),Math.abs(R.DL.D),1e-9), sc=86/mx, PX=x=>xa+(xb-xa)*x/L;
+  let s=T(10,18,&quot;Deflected shape (service, immediate)&quot;,' font-weight=&quot;bold&quot;');
+  s+=`<line x1=&quot;${xa}&quot; y1=&quot;${y0}&quot; x2=&quot;${xb}&quot; y2=&quot;${y0}&quot; stroke=&quot;#94A3B8&quot; stroke-width=&quot;1&quot; stroke-dasharray=&quot;5,3&quot;/>`;
+  if(R.cant){ s+=`<line x1=&quot;${xa}&quot; y1=&quot;${y0-18}&quot; x2=&quot;${xa}&quot; y2=&quot;${y0+18}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;2.4&quot;/>`;
+    for(let q=y0-16;q<=y0+16;q+=6) s+=`<line x1=&quot;${xa}&quot; y1=&quot;${q}&quot; x2=&quot;${xa-7}&quot; y2=&quot;${q+6}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;0.9&quot;/>`; }
+  else { s+=`<polygon points=&quot;${xa},${y0} ${xa-7},${y0+12} ${xa+7},${y0+12}&quot; fill=&quot;#fff&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/>`;
+    s+=`<polygon points=&quot;${xb},${y0} ${xb-7},${y0+10} ${xb+7},${y0+10}&quot; fill=&quot;#fff&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/><line x1=&quot;${xb-10}&quot; y1=&quot;${y0+13}&quot; x2=&quot;${xb+10}&quot; y2=&quot;${y0+13}&quot; stroke=&quot;#0F172A&quot; stroke-width=&quot;1.2&quot;/>`; }
+  const curve=(Dm,col,lab,dy)=>{ const P=[]; for(let i=0;i<=48;i++){ const t=i/48; P.push(PX(t*L).toFixed(1)+&quot;,&quot;+(y0+Dm*sh(t)*sc).toFixed(1)); }
+    const xm=R.cant?L:L/2, px=PX(xm), py=y0+Dm*sc;
+    return `<polyline points=&quot;${P.join(&quot; &quot;)}&quot; fill=&quot;none&quot; stroke=&quot;${col}&quot; stroke-width=&quot;2&quot;/><circle cx=&quot;${px}&quot; cy=&quot;${py}&quot; r=&quot;3&quot; fill=&quot;${col}&quot;/>`+
+      T(R.cant?px-6:px,py+dy,lab,' font-size=&quot;12.5&quot; font-weight=&quot;bold&quot; fill=&quot;'+col+'&quot;'+(R.cant?' text-anchor=&quot;end&quot;':' text-anchor=&quot;middle&quot;')+halo); };
+  s+=curve(R.D.D,&quot;#475569&quot;,&quot;Δ_D = &quot;+fmt(R.D.D,3)+&quot; in&quot;,R.D.D>=0?-7:15)+curve(R.DL.D,&quot;#2563EB&quot;,&quot;Δ_D+L = &quot;+fmt(R.DL.D,3)+&quot; in&quot;,R.DL.D>=0?17:-7);
+  const yE=y0+Math.max(0,86*Math.max(R.D.D,R.DL.D)/mx)+34;
+  s+=T(xa,yE,&quot;0&quot;,' font-size=&quot;11.5&quot; text-anchor=&quot;middle&quot; fill=&quot;#334155&quot;')+T(xb,yE,fmt(L)+&quot; ft&quot;,' font-size=&quot;11.5&quot; text-anchor=&quot;middle&quot; fill=&quot;#334155&quot;');
+  s+=T(10,yE+18,&quot;Δ_live = Δ_D+L − Δ_D = &quot;+fmt(R.dL,3)+&quot; in; &quot;+(R.cant?&quot;free end&quot;:&quot;midspan&quot;)+&quot;; I_e,D = &quot;+fmt(R.D.Ie,0)+&quot;, I_e,D+L = &quot;+fmt(R.DL.Ie,0)+&quot; in⁴.&quot;,' font-size=&quot;11.5&quot; fill=&quot;#334155&quot;');
+  const H=Math.ceil(yE+28);
+  return `<svg class=&quot;dwg cbdf&quot; viewBox=&quot;0 0 ${W} ${H}&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot; style=&quot;max-width:${W}px&quot; font-family=&quot;Arial,Helvetica,sans-serif&quot; font-size=&quot;13.5&quot; fill=&quot;#0F172A&quot;>`
+    +`<rect x=&quot;0&quot; y=&quot;0&quot; width=&quot;${W}&quot; height=&quot;${H}&quot; fill=&quot;#fff&quot;/>`+s+`</svg>`;
+}
+/* the deflected shape on the Beam Analysis card (Load Combinations tab) */
+function cbcDfBd(b){
+  const R=cbcDeflX(); if(!R.on) return;
+  const f=el(&quot;div&quot;,&quot;figWrap&quot;); f.innerHTML=cbcDfSVG(R,(window.innerWidth||1000)<600); b.appendChild(f);
+  b.appendChild(el(&quot;div&quot;,&quot;figCap&quot;,&quot;Figure DF-1 — Deflected shape, immediate, service D and D + live (ACI 318-19 24.2; exaggerated vertical scale).&quot;));
+  cbcWorkedIn(b,[{tab:&quot;tabServ&quot;,c:{card:&quot;svcDefl&quot;,name:&quot;Deflection (ACI 24.2)&quot;},txt:&quot;Δ, I_e, limits&quot;}]);
+}
+/* the inputs (Loads card, service mode, after the line loads) */
+function cbcDeflInputs(b){
+  if(S.code!=='ACI') return;
+  if(!S.defl||typeof S.defl!==&quot;object&quot;) S.defl=cbcDeflNorm(null);
+  const o=S.defl;
+  b.appendChild(el(&quot;h3&quot;,null,&quot;Deflection (ACI 318-19 24.2)&quot;));
+  const ms=selIn(CBDF_MEMK,()=>cbcDeflNorm(o).mem,v=>{o.mem=CBDF_MEM[v]?v:&quot;floorDmg&quot;;},k=>CBDF_MEM[k].s+&quot;: ℓ/&quot;+(CBDF_MEM[k].aft||CBDF_MEM[k].imm),k=>k,&quot;dfMem&quot;);
+  ms.style.maxWidth=&quot;100%&quot;; fRow(b,&quot;Member (Table 24.2.2)&quot;,ms,&quot;&quot;);
+  { const M=CBDF_MEM[cbcDeflNorm(o).mem]; b.appendChild(el(&quot;div&quot;,&quot;note&quot;,M.t+&quot;: immediate live-load deflection ≤ ℓ/&quot;+M.imm+(M.aft?&quot;; after attachment ≤ ℓ/&quot;+M.aft:&quot;&quot;)+&quot; (“damageable”: supporting or attached to nonstructural elements likely to be damaged by large deflections).&quot;)); }
+  fRow(b,&quot;Sustained part of the live load&quot;,numIn(()=>cbcDeflNorm(o).sus,v=>{o.sus=Math.min(100,Math.max(0,v));},&quot;5&quot;,&quot;dfSus&quot;),&quot;%&quot;);
+  fRow(b,&quot;Duration of the sustained load&quot;,selIn([3,6,12,60],()=>cbcDeflNorm(o).dur,v=>{o.dur=+v;},k=>(k===60?&quot;5 years or more&quot;:k+&quot; months&quot;)+&quot; (ξ = &quot;+fmt(CBDF_XI[k],1)+&quot;)&quot;,k=>String(k),&quot;dfDur&quot;),&quot;&quot;);
+  const R=cbcDeflX();
+  if(!R.on){ b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;Deflection: &quot;+R.why+&quot;.&quot;)); return; }
+  b.appendChild(cbNL(&quot;note&quot;,&quot;Deflection: &quot;+(R.cant?&quot;cantilever&quot;:&quot;simple span&quot;)+&quot;, ℓ = &quot;+fmt(R.L)+&quot; ft; live load = L + the largest of L_r, S, R.&quot;,[
+    ...R.chk.map(c=>[c.id===&quot;deflI&quot;?&quot;Immediate live:&quot;:&quot;After attachment:&quot;,fmt(c.val,3)+&quot; in vs ℓ/&quot;+c.div+&quot; = &quot;+fmt(c.lim,3)+&quot; in, ratio &quot;+fmt(c.dcr,3)+&quot; — <b>&quot;+(c.ok?&quot;PASS&quot;:&quot;FAIL&quot;)+&quot;</b>&quot;])],
+    {act:R.ent.length?[&quot;M entered by hand for case &quot;+R.ent.join(&quot;, &quot;)+&quot; is not included in the deflection.&quot;]:[]}));
+  cbcWorkedIn(b,[{tab:&quot;tabServ&quot;,c:{card:&quot;svcDefl&quot;,name:&quot;Deflection (ACI 24.2)&quot;},txt:&quot;worked&quot;}]);
+}
+/* the Report subsection (Serviceability section, ACI): steps scope df; keys df/deflI, df/deflA (linked from the Summary of checks) */
+function cbcDfRpt(){
+  const R=cbcDeflX(); if(R.aashto) return [];
+  if(!R.on) return [{title:'Deflection (ACI 318-19 24.2)',items:[{type:'note',text:'Deflection: '+R.why+'. In service mode, the line loads per case and the span L (Loads card) give the deflection. [[tab:tabServ|On screen: Serviceability tab, Deflection]]'}]}];
+  const sec=R.sec, sv=sec.sv, SS=sec.SS, E=sec.E, X=R.X, f3=v=>fmt(v,3), {bw,h,bf,hf}=S.sec, T=[];
+  T.push({title:'Service line loads',ref:'ACI 318-19 24.2.4.1',steps:[
+    cS({id:'wD',label:'Dead load, case D (see the line-load step)',sym:'w_{D}',value:R.wD,unit:'klf',d:3}),
+    cS({id:'wlv',label:'Live-type load',sym:'w_{live}',eq:'w_L+\\max(w_{L_r},w_S,w_R)',sub:f3(R.wL)+'+\\max('+f3(X.cases.Lr.w)+','+f3(X.cases.S.w)+','+f3(X.cases.R.w)+')',value:R.wLv,unit:'klf',d:3}),
+    cS({id:'wDL',label:'Dead + live',sym:'w_{D+L}',eq:'w_D+w_{live}',sub:f3(R.wD)+'+'+f3(R.wLv),value:R.DL.w,unit:'klf',d:3}),
+    cS({id:'wsus',label:'Sustained load, α = '+fmt(R.al)+' (input)',sym:'w_{sus}',eq:'w_D+\\alpha w_{live}',sub:f3(R.wD)+'+('+fmt(R.al)+')('+f3(R.wLv)+')',value:R.SU.w,unit:'klf',d:3})]});
+  const st=[cS({id:'Ec',label:'Modulus of elasticity of concrete',sym:'E_{c}',eq:E.lw?'w_c^{1.5}33\\sqrt{f\'_c}':'57{,}000\\sqrt{f\'_c}',sub:E.lw?'('+fmt(E.wc,0)+')^{1.5}(33)\\sqrt{'+fmt(S.mat.fc*1000,0)+'}/1000':'57{,}000\\sqrt{'+fmt(S.mat.fc*1000,0)+'}/1000',value:E.Ec,unit:'ksi',d:0,ref:cRef(E.ref)}),
+    cS({id:'n',label:'Modular ratio',sym:'n',eq:'E_s/E_c',sub:'29{,}000/'+fmt(E.Ec,0),value:SS.n,d:2}),
+    cS({id:'fr',label:'Modulus of rupture',sym:'f_{r}',eq:&quot;7.5\\lambda\\sqrt{f'_c}&quot;,sub:'7.5('+fmt(S.mat.lambda,2)+')\\sqrt{'+fmt(S.mat.fc*1000,0)+'}/1000',value:sv.fr,unit:'ksi',d:4,ref:cRef('ACI 19.2.3.1')}),
+    sec.tee?cS({id:'Ig',label:'Gross moment of inertia, T-section (flange '+fmt(bf)+' × '+fmt(hf)+' in, web '+fmt(bw)+' in, h = '+fmt(h)+' in)',sym:'I_{g}',eq:'\\sum\\left(\\dfrac{b h^3}{12}+A\\bar y^2\\right)',value:sv.Ig,unit:'in^{4}',d:0})
+      :cS({id:'Ig',label:'Gross moment of inertia',sym:'I_{g}',eq:'\\dfrac{b h^3}{12}',sub:'\\dfrac{('+fmt(bw)+')('+fmt(h)+')^3}{12}',value:sv.Ig,unit:'in^{4}',d:0}),
+    cS({id:'yt',label:'Centroid to the extreme tension fibre ('+(R.cant?'top':'bottom')+' face)',sym:'y_{t}',value:sv.yt,unit:'in',d:3}),
+    cS({id:'Mcr',label:'Cracking moment',sym:'M_{cr}',eq:'\\dfrac{f_r I_g}{y_t}',sub:'\\dfrac{('+fmt(sv.fr,4)+')('+fmt(sv.Ig,0)+')}{'+fmt(sv.yt,3)+'}/12',value:R.Mcr,unit:'kip-ft',ref:cRef('ACI 24.2.3.5')}),
+    cS({id:'kd',label:'Neutral-axis depth of the cracked transformed section, from first moments of the transformed area about the axis'+(SS.tee&amp;&amp;SS.kd>hf?' (T-beam, in the web)':''),sym:'kd',value:SS.kd,unit:'in',d:3}),
+    cS({id:'Icr',label:'Cracked transformed moment of inertia',sym:'I_{cr}',eq:(SS.tee&amp;&amp;SS.kd>hf?'\\dfrac{b_f(kd)^3}{3}-\\dfrac{(b_f-b_w)(kd-h_f)^3}{3}':'\\dfrac{b(kd)^3}{3}')+'+\\sum(n-1)A\'_s(kd-d\')^2+\\sum nA_s(d-kd)^2',value:SS.Icr,unit:'in^{4}',d:0})];
+  T.push({title:'Section properties at '+(R.cant?'the support (cantilever)':'midspan'),ref:'ACI 318-19 24.2.3.5, 24.2.3.7',steps:st});
+  const lev=(lv,sym,id)=>{ const Mf=R.cant?'\\dfrac{w\\ell^2}{2}':'\\dfrac{w\\ell^2}{8}';
+    return [cS({id:'Ma'+id,label:'Service moment',sym:'M_{a,'+sym+'}',eq:Mf,sub:'\\dfrac{('+f3(Math.abs(lv.w))+')('+fmt(R.L)+')^2}{'+(R.cant?2:8)+'}',value:lv.Ma,unit:'kip-ft'}),
+      lv.cr?cS({id:'Ie'+id,label:'Effective moment of inertia, M_a > (2/3)M_cr = '+fmt(R.Mcr23)+' kip-ft (Table 24.2.3.5(b))',sym:'I_{e,'+sym+'}',eq:'\\dfrac{I_{cr}}{1-\\left(\\dfrac{(2/3)M_{cr}}{M_a}\\right)^2\\left(1-\\dfrac{I_{cr}}{I_g}\\right)}',sub:'\\dfrac{'+fmt(SS.Icr,0)+'}{1-\\left(\\dfrac{'+fmt(R.Mcr23)+'}{'+fmt(lv.Ma)+'}\\right)^2\\left(1-\\dfrac{'+fmt(SS.Icr,0)+'}{'+fmt(sv.Ig,0)+'}\\right)}',value:lv.Ie,unit:'in^{4}',d:0,ref:cRef('ACI Table 24.2.3.5')})
+        :cS({id:'Ie'+id,label:'Effective moment of inertia, M_a ≤ (2/3)M_cr = '+fmt(R.Mcr23)+' kip-ft (Table 24.2.3.5(a))',sym:'I_{e,'+sym+'}',eq:'I_g',value:lv.Ie,unit:'in^{4}',d:0,ref:cRef('ACI Table 24.2.3.5')}),
+      cS({id:'d'+id,label:'Immediate deflection',sym:'\\Delta_{'+sym+'}',eq:R.cant?'\\dfrac{w\\ell^4}{8E_cI_e}':'\\dfrac{5w\\ell^4}{384E_cI_e}',sub:R.cant?'\\dfrac{('+f3(lv.w)+'/12)('+fmt(R.li,1)+')^4}{8('+fmt(E.Ec,0)+')('+fmt(lv.Ie,0)+')}':'\\dfrac{5('+f3(lv.w)+'/12)('+fmt(R.li,1)+')^4}{384('+fmt(E.Ec,0)+')('+fmt(lv.Ie,0)+')}',value:lv.D,unit:'in',d:3})]; };
+  T.push({title:'Dead load D',ref:'ACI 318-19 24.2.3',steps:lev(R.D,'D','D')});
+  T.push({title:'Dead + live load',ref:'ACI 318-19 24.2.3',steps:lev(R.DL,'D+L','DL').concat([cS({id:'dL',label:'Immediate live-load deflection',sym:'\\Delta_{live}',eq:'\\Delta_{D+L}-\\Delta_D',sub:f3(R.DL.D)+'-'+f3(R.D.D),value:R.dL,unit:'in',d:3})])});
+  T.push({title:'Sustained load and time-dependent factor',ref:'ACI 318-19 24.2.4.1',steps:(R.al>0?lev(R.SU,'sus','S'):[cS({id:'dS',label:'Sustained load = D (α = 0)',sym:'\\Delta_{sus}',eq:'\\Delta_D',value:R.SU.D,unit:'in',d:3})]).concat([
+    cS({id:'rho',label:'Compression reinforcement ratio at the section (b = '+fmt(sec.b)+' in, the compression-face width)',sym:&quot;\\rho'&quot;,eq:&quot;\\dfrac{A'_s}{b d}&quot;,sub:'\\dfrac{'+fmt(sec.Asp,2)+'}{('+fmt(sec.b)+')('+fmt(sec.d,3)+')}',value:R.rhoP,d:5,ref:cRef('ACI 24.2.4.1.2')}),
+    cS({id:'xi',label:'Time-dependent factor, '+(R.dur===60?'5 years or more':R.dur+' months'),sym:'\\xi',value:R.xi,d:1,ref:cRef('ACI Table 24.2.4.1.3')}),
+    cS({id:'lam',label:'Long-term multiplier',sym:'\\lambda_{\\Delta}',eq:&quot;\\dfrac{\\xi}{1+50\\rho'}&quot;,sub:'\\dfrac{'+fmt(R.xi,1)+'}{1+50('+fmt(R.rhoP,5)+')}',value:R.lam,d:3,ref:cRef('ACI Eq. 24.2.4.1.1')})]).concat(R.M.aft?[
+    cS({id:'dA',label:'Deflection after attachment: time-dependent (sustained) + immediate live',sym:'\\Delta_{after}',eq:'\\lambda_{\\Delta}\\Delta_{sus}+\\Delta_{live}',sub:f3(R.lam)+'('+f3(R.SU.D)+')+'+f3(R.dL),value:R.dA,unit:'in',d:3})]:[])});
+  T.push({title:'Limits',ref:'ACI 318-19 Table 24.2.2',steps:R.chk.map(c=>cS({id:c.id,label:(c.id==='deflI'?'Immediate live-load deflection':'Deflection after attachment')+' / (ℓ/'+c.div+'), ℓ/'+c.div+' = '+fmt(R.li,1)+'/'+c.div+' = '+f3(c.lim)+' in',sym:c.id==='deflI'?'|\\Delta_{live}|/(\\ell/'+c.div+')':'|\\Delta_{after}|/(\\ell/'+c.div+')',eq:'\\le 1',sub:'\\dfrac{'+f3(c.val)+'}{'+f3(c.lim)+'}',value:c.dcr,d:3,ok:c.ok}))});
+  return [{title:'Deflection (ACI 318-19 24.2) — '+(R.cant?'cantilever':'simple span')+', ℓ = '+fmt(R.L)+' ft',items:cbrNL('Basis:',cbcDfBasis(R),{act:R.ent.length?['M entered by hand for case '+R.ent.join(', ')+' is not included in the deflection (line loads only).']:[]}).concat([
+    {type:'note',text:'Line loads per case: '+['D','L','Lr','S','R'].filter(k=>X.cases[k].has).map(k=>'w_'+k+' = '+f3(X.cases[k].w)+' klf [[ll/w'+k+']]').join('; ')+'.'},
+    {type:'topics',scope:'df',title:'Worked steps',list:T},
+    {type:'table',caption:'Deflection checks, ACI 318-19 Table 24.2.2',head:['Check','Deflection (in)','Limit (in)','Ratio','Status'],rows:R.chk.map(c=>[c.id==='deflI'?'Immediate live load, ℓ/'+c.div:'After attachment, ℓ/'+c.div,{t:f3(c.val),n:true},{t:f3(c.lim),n:true},{t:f3(c.dcr),n:true,key:'df/'+c.id},{t:c.ok?'PASS':'FAIL',cls:c.ok?'ok':'ng'}])},
+    {type:'figure',svg:cbcDfSVG(R),caption:'Figure DF-1: Deflected shape, immediate, under the service line loads — D: Δ_D = '+f3(R.D.D)+' in [[df/dD]]; D + live: Δ_D+L = '+f3(R.DL.D)+' in [[df/dDL]] (exaggerated vertical scale).'},
+    {type:'note',text:'[[tab:tabServ|On screen: Serviceability tab, Deflection]]'}])}];
 }
 
 /* ---------------- FLEXURE tab ---------------- */
@@ -4012,8 +4609,9 @@ function buildServTab(pg){
       b.appendChild(v);
       cbcWorkedIn(b,[{tab:&quot;tabFlex&quot;,c:cbcComboCard(&quot;flexC&quot;,g.ci),txt:&quot;\u03c6M_n&quot;}]);   /* D11 link */
     }
-    b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;Deflection and crack-width control are not evaluated by this tool.&quot;));
+    b.appendChild(el(&quot;div&quot;,&quot;note&quot;,S.code==='ACI'?&quot;Crack-width control is not evaluated by this tool. Deflection: see the Deflection card below (ACI 318-19 24.2).&quot;:&quot;Deflection and crack-width control are not evaluated by this tool.&quot;));   /* CBDF: ACI text */
   },pg);
+  if(S.code==='ACI') mkSection(&quot;svcDefl&quot;,&quot;Deflection (ACI 318-19 24.2)&quot;,b=>cbcDfCard(b),pg);   /* CBDF */
   if(S.code==='AASHTO'){   /* CBM1 (2026-11-07): 5.6.3.3 for every combination, each in its own sense of bending */
     mkSection(&quot;svcMinAll&quot;,&quot;Minimum Reinforcement \u2014 Every Combination&quot;,b=>{
       b.appendChild(el(&quot;div&quot;,&quot;note&quot;,&quot;AASHTO 5.6.3.3 applies at every section and in both senses of bending: each combination is checked with the cracking moment of the face it puts in tension (y_t to that face) and its own \u03c6M_n. The Summary shows the largest ratio.&quot;));
@@ -5106,9 +5704,43 @@ function buildVisualsTab(pg){
    Saved: the chosen sheet, per browser, key rcbeam_dwgSheet_v1 (not in the project, the autosave or the export).
    ===================================================================== */
 const CBDW_SC=[[8,'1 1/2&quot; = 1\'-0&quot;'],[12,'1&quot; = 1\'-0&quot;'],[16,'3/4&quot; = 1\'-0&quot;'],[24,'1/2&quot; = 1\'-0&quot;'],[4,'3&quot; = 1\'-0&quot;'],[48,'1/4&quot; = 1\'-0&quot;']];
-const CBDW={W:17,H:11,m:0.375,tbH:1.0,key:'rcbeam_dwgSheet_v1',cur:null,B:null};
+const CBDW={W:17,H:11,m:0.375,tbH:1.0,key:'rcbeam_dwgSheet_v1',cur:null,B:null,fillKey:'rcbeam_dwgFill_v1',fill:null,sel:new Set(),rng:''};   /* CBDA: fill mode (per browser), the sheets ticked (memory only) */
 const cbdwScName=k=>(CBDW_SC.find(q=>q[0]===k)||[0,'1:'+k])[1];
 const cbdwIn=v=>SharedDxf.fmtIn(v);
+/* CBDA (2026-12-08, the steel-bridge chat's drawing upgrades; Steel Bridge SFIL, as Spread Footing SFDA): section fills of the concrete
+   cut by section A-A (sheet 1: the web, and the flange of a T-beam; not the elevation, the hook detail or the tables).
+   Off (outlines only, the sheets as before) / Color (concrete grey #8f9aa5, 50 %) / Hatch (black and white stipple of dots and small open
+   triangles, as AutoCAD AR-CONC) / Color + hatch (the grey at 30 % under the stipple); default Color. The choice is a per-browser UI
+   setting (key rcbeam_dwgFill_v1, written only when not Color), not part of the project. In the DXF (R12: no transparency) the colour is
+   an opaque SOLID on CB-CONC-FILL (ACI 8) and the stipple CIRCLE dots and closed POLYLINE triangles on CB-CONC-HATCH (ACI 7), written
+   before the view's other entities (behind them) and drawn first in the preview (shared/dxf.js background entities). Drawing only. */
+const CBDW_FILLS=[['off','Off (outlines only)'],['color','Color (50 % transparent)'],['hatch','Hatch (black and white)'],['both','Color + hatch']];
+function cbdwFillMode(){ let v=CBDW.fill; if(!v){ try{ v=localStorage.getItem(CBDW.fillKey); }catch(e){ v=null; } } return CBDW_FILLS.some(q=>q[0]===v)?v:'color'; }
+/* the stipple inside the rectangle x0..x1, y0..y1 (model inches) at the plotted size of D.k (Spread Footing sfdwStipple, adapted from the
+   Steel Bridge app's apps/steel-bridge/engine/drawings.js `function stipple(D, l, P)`): at most one element in a 0.08 in (plotted) cell,
+   placed and turned by a hash of the cell (12 % empty, 20 % an open triangle, else a dot), each only where it lies wholly inside */
+function cbdwStipple(D,l,x0,y0,x1,y1){
+  const hsh=(i,j,n)=>{ let x=Math.imul(i|0,374761393)^Math.imul(j|0,668265263)^Math.imul(n|0,2246822519|0); x=Math.imul(x^(x>>>13),1274126177); x^=x>>>16; return (x>>>0)/4294967296; };
+  let s=0.08*D.k; while(((x1-x0)/s+1)*((y1-y0)/s+1)>40000) s*=1.5;
+  const r=0.004*D.k, o={bg:true}, ok=Q=>Q.every(q=>q[0]>=x0&amp;&amp;q[0]<=x1&amp;&amp;q[1]>=y0&amp;&amp;q[1]<=y1);
+  for(let i=Math.floor(x0/s);i<=Math.ceil(x1/s);i++) for(let j=Math.floor(y0/s);j<=Math.ceil(y1/s);j++){
+    const u=n=>hsh(i,j,n), cx=(i+0.15+0.7*u(1))*s, cy=(j+0.15+0.7*u(2))*s;
+    if(u(3)<0.12) continue;
+    if(u(3)<0.32){ const a=(0.014+0.008*u(4))*D.k, t=u(5)*2*Math.PI, T=[0,1,2].map(m=>[cx+a*Math.cos(t+m*2*Math.PI/3),cy+a*Math.sin(t+m*2*Math.PI/3)]); if(ok(T)) D.pline(l,T,true,undefined,o); }
+    else if(ok([[cx-r,cy-r],[cx+r,cy+r]])) D.circle(l,cx,cy,r,o); }
+}
+/* the fill of a cut rectangle on CB-CONC-FILL / CB-CONC-HATCH in the current mode (call before the outline: it stays behind) */
+function cbdwFillRect(D,x0,y0,x1,y1){ const m=cbdwFillMode(); if(m==='off'||!(x1>x0)||!(y1>y0)) return;
+  const P=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  if(m!=='hatch') D.solid(D.layer('CONC-FILL',8),P,{bg:true,color:'#8f9aa5',opacity:m==='both'?0.3:0.5,poly:P});
+  if(m!=='color') cbdwStipple(D,D.layer('CONC-HATCH',7),x0,y0,x1,y1); }
+/* CBDA (Steel Bridge LDRA): a filled arrowhead (an opaque SOLID triangle) at tip, pointing along the leader from `from`: 0.75 h long, 0.3 h
+   each side (h = the sheet's text height D.h, so it plots 0.075 in long at every scale), never longer than the leader. Drawing only. */
+function cbdwArrow(D,l,tip,from){ const hh=D.h, dx=tip[0]-from[0], dy=tip[1]-from[1], L=Math.hypot(dx,dy); if(!(L>1e-9)) return;
+  const len=Math.min(0.75*hh,L), w=0.3*hh*len/(0.75*hh), ux=dx/L, uy=dy/L, bx=tip[0]-ux*len, by=tip[1]-uy*len;
+  D.solid(l,[[tip[0],tip[1]],[bx-uy*w,by+ux*w],[bx+uy*w,by-ux*w]],{opaque:true}); }
+/* a leader line from the part (tip, with the arrowhead) to the text */
+function cbdwLeader(D,l,x1,y1,x2,y2){ D.line(l,x1,y1,x2,y2); cbdwArrow(D,l,[x1,y1],[x2,y2]); }
 /* a required length on the sheet: rounded UP to 1/8 in (never shorter than the tab's value), with the tab's value beside it */
 const cbdwReq=v=>isFinite(v)?SharedDxf.fmtIn(Math.ceil(v*8-1e-9)/8)+' ('+fmt(v,2)+')':'-';
 /* the stirrup / tie hook and bend (drawing only; see the header) */
@@ -5128,7 +5760,7 @@ function cbdwDev(){
 function cbdwBuild(){
   if(!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
   if(!CC||VALIDATION.blockers.length) throw new Error('no results (input error)');
-  const D=SharedDxf.drawing({prefix:'CB-',fmt:cbdwIn}), SH=[], p=S.proj||{};
+  const D=SharedDxf.drawing({prefix:'CB-',fmt:SharedDxf.fmtFtIn16,close:true,dimArrows:true}), SH=[], p=S.proj||{};   /* CBDA: filled arrowheads on the dimensions (LDRA); feet-inches to 1/16 in and a chained run that does not add up with its sum (DIM16) */
   /* DXF R12 text is ASCII (SharedDxf.str writes other characters as \U+XXXX, which the preview shows as typed): the symbols used
      here are written out (degree and diameter stay: SharedDxf.str makes them %%d / %%c) */
   const AS=s=>String(s==null?'':s).replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/φ/g,'PHI ').replace(/²/g,'^2').replace(/⁴/g,'^4').replace(/ℓ/g,'L').replace(/λ/g,'LAMBDA').replace(/′/g,&quot;'&quot;).replace(/[–—]/g,'-').replace(/·/g,'x').replace(/&amp;amp;/g,'&amp;');
@@ -5187,6 +5819,8 @@ function cbdwBuild(){
   /* ---------- 1. BEAM CROSS SECTION ---------- */
   sheet('sec','BEAM CROSS SECTION',P=>{
     const th=0.09*P, i0=D.mark();
+    /* CBDA (SFIL): the section fill first (behind everything the view draws): the web, and the flange of a T-beam */
+    if(tee){ cbdwFillRect(D,-bw/2,0,bw/2,h-hf); cbdwFillRect(D,-bf/2,h-hf,bf/2,h); } else cbdwFillRect(D,-bw/2,0,bw/2,h);
     /* concrete: y up from the bottom; x from the centre line */
     if(tee) D.pline(L.conc,[[-bw/2,0],[bw/2,0],[bw/2,h-hf],[bf/2,h-hf],[bf/2,h],[-bf/2,h],[-bf/2,h-hf],[-bw/2,h-hf]],true);
     else D.rect(L.conc,-bw/2,0,bw/2,h);
@@ -5195,13 +5829,13 @@ function cbdwBuild(){
     /* CBM3d: skin bars (entered), both side faces, zone of the governing combination's sense; callout to the right */
     if(SKd){ SKd.ys.forEach(y=>[-SKd.x,SKd.x].forEach(x=>D.circle(L.bar,x,h-y,SKd.db/2)));
       const yk=h-SKd.ys[0], tx=(tee?bf:bw)/2+1.6*P, ty=h*0.62-0.75*P;
-      D.line(L.ldr,SKd.x+SKd.db/2,yk,tx-0.05*P,ty+0.05*P);
+      cbdwLeader(D,L.ldr,SKd.x+SKd.db/2,yk,tx-0.05*P,ty+0.05*P);   /* CBDA: arrowhead at the bar */
       D.text(L.txt,tx,ty,th,'#'+SKd.size+' SKIN BARS @ '+cbdwIn(SKd.s)+' O.C., EACH SIDE FACE ('+SKd.ys.length+' PER FACE)',0);
       D.text(L.txt,tx,ty-0.16*P,th,(S.code==='ACI'?'ACI 318-19 9.7.2.3: OVER h/2 FROM THE TENSION FACE':'AASHTO 5.6.7: OVER d_ℓ/2 NEAREST THE TENSION REINFORCEMENT')+(SKd.neg?' (TOP, NEGATIVE MOMENT)':''),0); }
     /* CBTS: slab shrinkage and temperature bar along the cut (a section across the span), true size, inside the main bars; callout right */
     if(STd){ const y=h-STd.yTop; barPath(L.bar,[{x1:STd.x0,y1:y,x2:STd.x1,y2:y}],STd.db);
       const tx=bw/2+1.6*P, ty=y+(STd.up?0.35:-0.35)*P;
-      D.line(L.ldr,STd.x1-0.3*P,y,tx-0.05*P,ty+0.05*P);
+      cbdwLeader(D,L.ldr,STd.x1-0.3*P,y,tx-0.05*P,ty+0.05*P);   /* CBDA */
       D.text(L.txt,tx,ty,th,stLbl+', '+(STd.up?'ON THE BOTTOM BARS':'UNDER THE TOP BARS'),0);
       D.text(L.txt,tx,ty-0.16*P,th,'ACI 318-19 7.6.4.1, 24.4.3; PLACED INSIDE THE MAIN BARS (d UNCHANGED)',0); }
     /* closed stirrup: centre line at the cover, corners bent to the minimum inside diameter, 135-degree hooks at the top-left corner */
@@ -5222,7 +5856,7 @@ function cbdwBuild(){
       for(let j=1;j<=S.stir.legs-2;j++){ const x=xL+(xR-xL)*j/(S.stir.legs-1); barPath(L.stir,[{x1:x,y1:yB,x2:x,y2:yT}],hk.ds); }
       /* stirrup callout, leader to the right leg */
       const tx=(tee?bf:bw)/2+1.6*P, ty=h*0.62;
-      D.line(L.ldr,xR+hk.ds/2,ty-0.03*P,tx-0.05*P,ty+0.05*P);
+      cbdwLeader(D,L.ldr,xR+hk.ds/2,ty-0.03*P,tx-0.05*P,ty+0.05*P);   /* CBDA */
       ['#'+S.stir.size+' CLOSED STIRRUP @ '+cbdwIn(S.stir.s)+' O.C., '+S.stir.legs+' LEGS'+(S.stir.legs>2?' (INTERIOR LEGS: DETAILER)':''),
        '135° HOOKS, '+cbdwIn(hk.ext)+' EXT. ('+(S.code==='ACI'?'6d_b, ≥ 3&quot;':'6d_b')+'), BEND Ø '+cbdwIn(hk.Di)+' ('+(parseInt(S.stir.size,10)<=5?4:6)+'d_b)',
        hk.ref].forEach((s,j)=>D.text(L.txt,tx,ty-j*0.16*P,th,s,0));
@@ -5230,11 +5864,11 @@ function cbdwBuild(){
     /* bar callouts per layer: left of the section, leader to the first bar */
     const xl=-(tee?bf:bw)/2-1.2*P;
     G.slice().sort((a,b)=>a.yTop-b.yTop).forEach((Lr,j,A)=>{ const y=h-Lr.yTop, xs=barXs(Lr.n,Lr.db,Lr.s), yy=y+(j-(A.length-1)/2)*0.0;
-      D.text(L.txt,xl,yy-0.04*P,th,cbcBarTxt(Lr,'-#')+' '+layerName(Lr),2); D.line(L.ldr,xl+0.05*P,yy,xs[0]-Lr.db/2,y); D.circle(L.ldr,xs[0],y,0.02*P); });
+      D.text(L.txt,xl,yy-0.04*P,th,cbcBarTxt(Lr,'-#')+' '+layerName(Lr),2); cbdwLeader(D,L.ldr,xs[0]-Lr.db/2,y,xl+0.05*P,yy); });   /* CBDA: a filled arrowhead at the bar's face (was a dot at its centre) */
     /* dimensions: b_w, h, b_f / h_f, clear cover to the stirrup (or to the bars without stirrups), d per layer from the top */
     D.dimH(L.dim,-bw/2,bw/2,-0.5*P,0);
     D.dimV(L.dim,0,h,(tee?bf:bw)/2+0.5*P,(tee?bf:bw)/2);
-    if(tee){ D.dimH(L.dim,-bf/2,bf/2,h+0.45*P,h); D.dimV(L.dim,h-hf,h,-bf/2-0.45*P,-bf/2); }
+    if(tee){ D.dimH(L.dim,-bf/2,bf/2,h+0.45*P,h); D.dimV(L.dim,h-hf,h,bf/2+1.0*P,bf/2); }   /* CBDA (LDRO): h_f on the right, outside h (was at -b_f/2 - 0.45 in, where the top bars' callout leader crossed its text) */
     D.dimH(L.dim,-bw/2,-bw/2+cc,-0.95*P,0,'<> CLR');
     D.dimV(L.dim,0,cc,bw/2+(tee?(bf-bw)/2:0)+1.0*P,bw/2,'<> CLR');
     const sb=D.bbox(i0);
@@ -5264,7 +5898,7 @@ function cbdwBuild(){
     D.pline(L.brk,zig(0),false); D.pline(L.brk,zig(Lel),false);
     G.forEach(Lr=>{ const y=h-Lr.yTop; D.line(L.bar,0.2*P,y-Lr.db/2,Lel-0.2*P,y-Lr.db/2); D.line(L.bar,0.2*P,y+Lr.db/2,Lel-0.2*P,y+Lr.db/2); });
     if(SKd){ SKd.ys.forEach(yt=>{ const y=h-yt; D.line(L.bar,0.2*P,y-SKd.db/2,Lel-0.2*P,y-SKd.db/2); D.line(L.bar,0.2*P,y+SKd.db/2,Lel-0.2*P,y+SKd.db/2); });   /* CBM3d */
-      const y=h-SKd.ys[0]; D.text(L.txt,Lel+0.35*P,y-0.04*P,th,'#'+SKd.size+' SKIN BARS @ '+cbdwIn(SKd.s)+', EACH FACE (CONT.)',0); D.line(L.ldr,Lel+0.3*P,y,Lel-0.2*P,y); }
+      const y=h-SKd.ys[0]; D.text(L.txt,Lel+0.35*P,y-0.04*P,th,'#'+SKd.size+' SKIN BARS @ '+cbdwIn(SKd.s)+', EACH FACE (CONT.)',0); cbdwLeader(D,L.ldr,Lel-0.2*P,y,Lel+0.3*P,y); }   /* CBDA */
     if(sSp){ const ds=hk.ds, xs=[];
       for(let i=0;i<nS;i++){ const x=x0s+i*sSp; xs.push(x); D.line(L.stir,x-ds/2,cc,x-ds/2,h-cc); D.line(L.stir,x+ds/2,cc,x+ds/2,h-cc); }
       D.chainH(L.dim,xs,h+0.45*P,h);
@@ -5274,10 +5908,10 @@ function cbdwBuild(){
     } else D.text(L.txt,0,h+0.6*P,th,'NO STIRRUPS SPECIFIED',0);
     if(STd){ const y=h-STd.yTop, nT=Math.floor((Lel-STd.s)/STd.s)+1, x0t=(Lel-(nT-1)*STd.s)/2;   /* CBTS: S&amp;T bars cut, at their spacing */
       for(let i=0;i<nT;i++) D.circle(L.bar,x0t+i*STd.s,y,STd.db/2);
-      D.text(L.txt,Lel+0.35*P,y+(STd.up?0.2:-0.2)*P-0.04*P,th,stLbl+' (CUT)',0); D.line(L.ldr,Lel+0.3*P,y+(STd.up?0.2:-0.2)*P,x0t+(nT-1)*STd.s+STd.db/2,y);
+      D.text(L.txt,Lel+0.35*P,y+(STd.up?0.2:-0.2)*P-0.04*P,th,stLbl+' (CUT)',0); cbdwLeader(D,L.ldr,x0t+(nT-1)*STd.s+STd.db/2,y,Lel+0.3*P,y+(STd.up?0.2:-0.2)*P);   /* CBDA */
       if(nT>1) D.dimH(L.dim,x0t,x0t+STd.s,-1.0*P,0,'<> T&amp;S'); }
     D.dimV(L.dim,0,h,-0.5*P,0);
-    G.forEach((Lr,j)=>{ const y=h-Lr.yTop; D.text(L.txt,Lel+0.35*P,y-0.04*P,th,cbcBarTxt(Lr,'-#')+' '+layerName(Lr)+' (CONT.)',0); D.line(L.ldr,Lel+0.3*P,y,Lel-0.2*P,y); });
+    G.forEach((Lr,j)=>{ const y=h-Lr.yTop; D.text(L.txt,Lel+0.35*P,y-0.04*P,th,cbcBarTxt(Lr,'-#')+' '+layerName(Lr)+' (CONT.)',0); cbdwLeader(D,L.ldr,Lel-0.2*P,y,Lel+0.3*P,y); });   /* CBDA */
     const sb=D.bbox();
     D.text(L.txt,Lel/2,-1.5*P,0.16*P,'TYPICAL BEAM ELEVATION',1);
     D.text(L.txt,Lel/2,-1.72*P,0.09*P,'SCALE '+cbdwScName(P)+';  THE TOOL CHECKS ONE CROSS SECTION: NO SPAN, SUPPORTS OR BAR CUTOFFS ARE MODELLED (SECTION A-A, SHEET 1)',1);
@@ -5287,13 +5921,13 @@ function cbdwBuild(){
   /* ---------- 3. NOTES AND SCHEDULE ---------- */
   const DV=cbdwDev();
   sheet('notes','NOTES AND SCHEDULE',P=>{
-    const th=0.09*P, ACI=S.code==='ACI', notes=[
+    const c0=D.mark(), th=0.09*P, ACI=S.code==='ACI', notes=[
       'DESIGN CODE: '+(ACI?'ACI 318-19':'AASHTO LRFD BRIDGE DESIGN SPECIFICATIONS, 10TH ED. (2024)')+' (STRENGTH DESIGN, ONE CROSS SECTION).',
       &quot;CONCRETE: f'c = &quot;+fmt(S.mat.fc,2)+' KSI ('+Math.round(S.mat.fc*1000)+' PSI), λ = '+fmt(S.mat.lambda,2)+', MAX. AGGREGATE '+cbdwIn(S.mat.dagg)+'.',
       'LONGITUDINAL REINFORCEMENT: f_y = '+fmt(S.mat.fy,0)+' KSI.',
       'TRANSVERSE REINFORCEMENT: f_yt = '+fmt(S.mat.fyt,0)+' KSI (DESIGN VALUE USED: '+fmt(fytDesign(),0)+' KSI).',
-      'CLEAR COVER: '+cbdwIn(cc)+' TO THE STIRRUPS (REQUIRED '+cbdwIn(S.cover.req)+', '+String(S.cover.exposure||'').toUpperCase()+').',
-      'STANDARD HOOKS AND BENDS: '+(ACI?'ACI 318-19 25.3':'AASHTO 5.10.2')+'. STIRRUP HOOKS 135°, 6d_b'+(ACI?' (≥ 3&quot;)':'')+' EXTENSION.',
+      'CLEAR COVER: '+cbdwIn(cc)+(hk?' TO THE STIRRUPS':' TO THE BARS')+' (REQUIRED '+cbdwIn(S.cover.req)+', '+String(S.cover.exposure||'').toUpperCase()+').',   /* CBDA: no stirrups (a slab): to the bars */
+      'STANDARD HOOKS AND BENDS: '+(ACI?'ACI 318-19 25.3':'AASHTO 5.10.2')+'.'+(hk?' STIRRUP HOOKS 135°, 6d_b'+(ACI?' (≥ 3&quot;)':'')+' EXTENSION.':''),
       'BAR LENGTHS, CUTOFFS AND SPLICE LOCATIONS ARE NOT DETERMINED BY THIS TOOL (ONE CROSS SECTION).'];
     D.text(L.txt,0,0.35*P,0.15*P,'GENERAL NOTES',0);
     notes.forEach((s,j)=>D.text(L.txt,0,-(0.05+0.2*j)*P,th,(j+1)+'. '+s,0));
@@ -5328,6 +5962,11 @@ function cbdwBuild(){
       D.text(L.txt,hx+Rc+tail+0.15*P,yc-0.04*P,th,'BEND Ø '+cbdwIn(A&amp;&amp;DV.h.Rentered?2*Rc-db:Dm)+(A&amp;&amp;DV.h.Rentered?' (ENTERED R)':' ('+(nb<=8?6:(nb<=11?8:10))+'d_b)'),0);
       D.text(L.txt,hx,yo-1.1*P,0.12*P,'STANDARD 90° HOOK, #'+sz,0);
       D.text(L.txt,hx,yo-1.3*P,0.075*P,'SCALE '+cbdwScName(P)+';  ℓ_dh TO THE OUTSIDE FACE OF THE BEND; '+(A?'AASHTO 5.10.2.1, TABLE 5.10.2.3-1':'ACI 318-19 TABLE 25.3.1'),0);
+      /* CBDA: where the sheet's content is wider than the drawing area (a slab: the T&amp;S row widens the bar schedule), this last line
+         is written as two lines (the reference on the second), so the hook detail stays on the sheet */
+      { const bb=D.bbox(c0); if(bb[2]-bb[0]>AW*P){ D.E.length=D.E.length-1;
+        D.text(L.txt,hx,yo-1.3*P,0.075*P,'SCALE '+cbdwScName(P)+';  ℓ_dh TO THE OUTSIDE FACE OF THE BEND;',0);
+        D.text(L.txt,hx,yo-1.45*P,0.075*P,A?'AASHTO 5.10.2.1, TABLE 5.10.2.3-1':'ACI 318-19 TABLE 25.3.1',0); } }
       hook={w:tail/P};
     }
     return {known:hook?{w:hook.w,what:'hook tail 12 d_b'}:null};
@@ -5347,29 +5986,69 @@ function buildDrawingsTab(pg){
   T.innerHTML='<div class=&quot;btnRow&quot;><label style=&quot;font-size:9pt&quot;>Sheet <select id=&quot;cbdwSheet&quot;>'+B.S.map((s,j)=>'<option value=&quot;'+s.id+'&quot;'+(s===cur?' selected':'')+'>'+(j+1)+'. '+cbdwEsc(s.title)+'</option>').join('')+'</select></label> '+
     '<button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwDxf&quot;>Download DXF ('+B.S.length+' sheets)</button> '+
     '<button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwPrint1&quot; title=&quot;Print the sheet shown: one 11 x 17 in landscape page at its plot scale&quot;>Print sheet</button> '+
-    '<button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwPrintAll&quot; title=&quot;Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale&quot;>Print all sheets ('+B.S.length+')</button></div>'+
+    '<button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwPrintAll&quot; title=&quot;Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale&quot;>Print all sheets ('+B.S.length+')</button> '+
+    '<button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwPrintSel&quot; title=&quot;Print the sheets ticked in the sheet index, in sheet order: one 11 x 17 in landscape page per sheet, each at its plot scale&quot;>Print selected (0)</button> '+   /* CBDA (SBSEL) */
+    '<button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwDxfSel&quot; title=&quot;One DXF file holding only the sheets ticked in the sheet index&quot;>Download DXF of selected (0)</button> '+
+    '<label style=&quot;font-size:9pt&quot;>Section fills <select id=&quot;cbdwFill&quot;>'+CBDW_FILLS.map(q=>'<option value=&quot;'+q[0]+'&quot;'+(q[0]===cbdwFillMode()?' selected':'')+'>'+q[1]+'</option>').join('')+'</select></label></div>'+   /* CBDA (SFIL) */
     '<div class=&quot;note&quot;>'+cbdwEsc(SharedDxf.PRINT_NOTE)+'</div>'+
     '<div class=&quot;note cbNL&quot;>'+cbNLh('One DXF file (AutoCAD R12, model space, full size in inches):',[['Sheets:','each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],
-      ['Layers:','CB-CONC, CB-REBAR, CB-STIRRUP, CB-DIMS, CB-TEXT, CB-LEADER, CB-TABLE, CB-TBLK, CB-BRDR, CB-BREAK, CB-HIDDEN.'],['Title block:','the project fields in the header (Project, Project No., Subject, Calculated By, Date, Checked By, Checked Date).'],
+      ['Layers:','CB-CONC, CB-REBAR, CB-STIRRUP, CB-DIMS, CB-TEXT, CB-LEADER, CB-TABLE, CB-TBLK, CB-BRDR, CB-BREAK, CB-HIDDEN; the section fill on CB-CONC-FILL / CB-CONC-HATCH.'],['Title block:','the project fields in the header (Project, Project No., Subject, Calculated By, Date, Checked By, Checked Date).'],
       ['Cross section:','drawn in the positive-moment orientation (the bottom face holds the layers named &quot;Tension&quot;), whatever the sign of the governing moment; skin bars over the zone next to the tension face of the governing combination.'],
       ['Stirrup:','both 135° hooks at the top-left corner; interior legs (3 or 4 legs) are drawn straight and left to the detailer.'],
+      ['Dimensions:','feet-inches to the nearest 1/16 in (under 12 in as inches) with filled arrowheads; a run of equal stirrup spaces that does not add up exactly reads &quot;n@d = sum&quot;, with its total and exact spacing beside it. Callout leaders end at the bar in a filled arrowhead. Sizes, spacings and lengths in the callouts, notes and tables are as before (inches, lengths rounded up to 1/8 in).'],   /* CBDA */
+      ['Section fills:','the concrete cut by section A-A (sheet 1: the web, and the flange of a T-beam): '+({off:'off (outlines only)',color:'grey, 50 % transparent',hatch:'black and white stipple',both:'grey at 30 % under a stipple'})[cbdwFillMode()]+'. The choice is kept in this browser, not in the project. In the DXF the fill is an opaque SOLID on CB-CONC-FILL and the stipple is on CB-CONC-HATCH: freeze those layers or set their transparency in CAD.'],
+      ['Selection:','tick sheets in the index (or type numbers and ranges, e.g. 1, 3) to print or download only those, in sheet order; each keeps its place and its sheet number of the full set. The ticks are kept while the page is open (not saved).'],
       B.dev?null:['Development and splice lengths:','they come from the Development &amp;amp; Splice tab of the suite: not available when this tab is opened on its own.']])+'</div>'+   /* CBNL */
     '<div class=&quot;note&quot;><b>'+(B.S.indexOf(cur)+1)+'. '+cbdwEsc(cur.title)+'</b> · scale '+cbdwEsc(cur.scale)+(cur.over?' · <span style=&quot;color:var(--red-600)&quot;>does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
     '<div class=&quot;cbdwBox&quot;></div><div class=&quot;note&quot;>Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</div>'+
-    '<table class=&quot;rt&quot;><tr><th>No.</th><th>Sheet</th><th>Scale</th><th>Worked in</th></tr>'+B.S.map((s,j)=>'<tr data-cbdw=&quot;'+s.id+'&quot; style=&quot;cursor:pointer'+(s===cur?';background:#eff6ff':'')+'&quot;><td>'+(j+1)+'</td><td>'+cbdwEsc(s.title)+'</td><td>'+cbdwEsc(s.scale)+'</td><td><a href=&quot;#&quot; data-cbdwgo=&quot;'+s.src[0]+'&quot;>'+cbdwEsc(s.src[1])+' tab</a></td></tr>').join('')+'</table>';
+    '<div class=&quot;btnRow&quot; style=&quot;font-size:9pt&quot;><span id=&quot;cbdwSelN&quot;>0 of '+B.S.length+' sheets selected</span> <button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwSelAll&quot;>All</button> <button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwSelNone&quot;>None</button> '+   /* CBDA (SBSEL) */
+    '<label>Sheets <input type=&quot;text&quot; id=&quot;cbdwRng&quot; size=&quot;10&quot; style=&quot;width:8em&quot; placeholder=&quot;1, 3&quot; value=&quot;'+cbdwEsc(CBDW.rng)+'&quot;></label> <button type=&quot;button&quot; class=&quot;b&quot; id=&quot;cbdwRngGo&quot;>Tick</button> <span id=&quot;cbdwRngMsg&quot; class=&quot;note&quot;></span></div>'+
+    '<table class=&quot;rt&quot;><tr><th><input type=&quot;checkbox&quot; id=&quot;cbdwSelHead&quot; title=&quot;Tick all / none&quot; aria-label=&quot;Tick all sheets&quot; style=&quot;width:auto;margin:0&quot;></th><th>No.</th><th>Sheet</th><th>Scale</th><th>Worked in</th></tr>'+B.S.map((s,j)=>'<tr data-cbdw=&quot;'+s.id+'&quot; style=&quot;cursor:pointer'+(s===cur?';background:#eff6ff':'')+'&quot;><td><label style=&quot;display:block;padding:2px 4px;cursor:pointer&quot;><input type=&quot;checkbox&quot; data-cbdwsel=&quot;'+s.id+'&quot; aria-label=&quot;Select sheet '+(j+1)+'&quot; style=&quot;width:auto;margin:0&quot;></label></td><td>'+(j+1)+'</td><td>'+cbdwEsc(s.title)+'</td><td>'+cbdwEsc(s.scale)+'</td><td><a href=&quot;#&quot; data-cbdwgo=&quot;'+s.src[0]+'&quot;>'+cbdwEsc(s.src[1])+' tab</a></td></tr>').join('')+'</table>';
   cbcWorkedIn(T,[{tab:&quot;tabInputEcho&quot;,c:{card:&quot;ieSchematic&quot;,name:&quot;Section Schematic (to scale)&quot;},txt:&quot;section, bars, cover&quot;},{tab:&quot;tabDetail&quot;,c:{card:&quot;detdStirS&quot;,name:&quot;Maximum stirrup spacing&quot;},txt:&quot;s, s_max&quot;}]);
   SharedDxf.viewer(T.querySelector('.cbdwBox'),SharedDxf.sheetSVG(B.D,cur),{height:'62vh'});
   const pick=id=>{ CBDW.cur=id; try{ localStorage.setItem(CBDW.key,id); }catch(e){} refresh(); };
   T.querySelector('#cbdwSheet').addEventListener('change',e=>pick(e.target.value));
-  T.querySelectorAll('tr[data-cbdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a')) return; pick(tr.dataset.cbdw); }));
+  T.querySelectorAll('tr[data-cbdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a, label, input')) return; pick(tr.dataset.cbdw); }));   /* CBDA: a box does not preview the sheet */
   T.querySelectorAll('a[data-cbdwgo]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); S.ui.tab=a.dataset.cbdwgo; autosave(); refresh(); }));
-  T.querySelector('#cbdwDxf').addEventListener('click',()=>{ const txt=B.D.toDXF({ltscale:1}), chk=SharedDxf.validate(txt);
+  /* CBDA (SBSEL): list null: the full set as before; else only those sheets: their entity ranges of the built drawing written by the same
+     writer (header extents, linetypes, dimension styles and blocks follow the entities; every layer of the set; each sheet at its place) */
+  const dxf=list=>{ let txt;
+    if(!list) txt=B.D.toDXF({ltscale:1}); else { const D2=SharedDxf.drawing(); D2.E=[].concat(...list.map(s=>B.D.E.slice(s.i0,s.i1))); D2.L=B.D.L; D2.lt=B.D.lt; D2.ds=B.D.ds; txt=D2.toDXF({ltscale:1}); }
+    const chk=SharedDxf.validate(txt);
     if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
-    SharedDxf.download(txt,String(S.proj.num||S.proj.name||'concrete_beam').replace(/[^\w.-]+/g,'_')+'_drawings.dxf'); });
+    SharedDxf.download(txt,String(S.proj.num||S.proj.name||'concrete_beam').replace(/[^\w.-]+/g,'_')+'_drawings'+(list?'_sheets_'+cbdwRuns(list.map(s=>B.S.indexOf(s)+1)):'')+'.dxf'); };
+  T.querySelector('#cbdwDxf').addEventListener('click',()=>dxf(null));
   const prt=list=>PD.printSheets(list.map(s=>({svg:SharedDxf.sheetSVG(B.D,s),title:s.title})),{paper:[CBDW.W,CBDW.H]});
   T.querySelector('#cbdwPrint1').addEventListener('click',()=>prt([cur]));
   T.querySelector('#cbdwPrintAll').addEventListener('click',()=>prt(B.S));
+  /* CBDA (SBSEL, the steel-bridge chat's request 2026-12-08): sheets ticked in the index, by id in memory (kept across redraws, not saved) */
+  const selList=()=>B.S.filter(s=>CBDW.sel.has(s.id));
+  const refreshSel=()=>{ const n=selList().length, N=B.S.length;
+    T.querySelector('#cbdwSelN').textContent=n+' of '+N+' sheets selected';
+    T.querySelector('#cbdwPrintSel').textContent='Print selected ('+n+')'; T.querySelector('#cbdwDxfSel').textContent='Download DXF of selected ('+n+')';
+    T.querySelector('#cbdwPrintSel').disabled=!n; T.querySelector('#cbdwDxfSel').disabled=!n;
+    T.querySelectorAll('input[data-cbdwsel]').forEach(c=>{ c.checked=CBDW.sel.has(c.dataset.cbdwsel); });
+    const hd=T.querySelector('#cbdwSelHead'); hd.checked=n===N&amp;&amp;N>0; hd.indeterminate=n>0&amp;&amp;n<N; };
+  T.querySelectorAll('input[data-cbdwsel]').forEach(c=>c.addEventListener('change',()=>{ if(c.checked) CBDW.sel.add(c.dataset.cbdwsel); else CBDW.sel.delete(c.dataset.cbdwsel); refreshSel(); }));
+  const all=on=>{ B.S.forEach(s=>{ if(on) CBDW.sel.add(s.id); else CBDW.sel.delete(s.id); }); refreshSel(); };
+  T.querySelector('#cbdwSelAll').addEventListener('click',()=>all(true)); T.querySelector('#cbdwSelNone').addEventListener('click',()=>all(false));
+  T.querySelector('#cbdwSelHead').addEventListener('change',e=>all(e.target.checked));
+  const rng=()=>{ const inp=T.querySelector('#cbdwRng'); CBDW.rng=inp.value; const R0=cbdwParseRange(inp.value), miss=R0.nums.filter(n=>n<1||n>B.S.length);
+    R0.nums.forEach(n=>{ if(n>=1&amp;&amp;n<=B.S.length) CBDW.sel.add(B.S[n-1].id); }); refreshSel();
+    T.querySelector('#cbdwRngMsg').textContent=(miss.length?'No sheet '+miss.join(', ')+'. ':'')+(R0.bad.length?'Not read: '+R0.bad.join(', ')+'.':''); };
+  T.querySelector('#cbdwRngGo').addEventListener('click',rng); T.querySelector('#cbdwRng').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); rng(); } });
+  T.querySelector('#cbdwPrintSel').addEventListener('click',()=>{ const l=selList(); if(l.length) prt(l); });
+  T.querySelector('#cbdwDxfSel').addEventListener('click',()=>{ const l=selList(); if(l.length) dxf(l); });
+  refreshSel();
+  /* CBDA (SFIL): the fill mode, per browser (Color: the key removed) */
+  T.querySelector('#cbdwFill').addEventListener('change',e=>{ const v=e.target.value; CBDW.fill=null; try{ if(v==='color') localStorage.removeItem(CBDW.fillKey); else localStorage.setItem(CBDW.fillKey,v); }catch(x){ CBDW.fill=v; } refresh(); });
 }
+/* CBDA (SBSEL, as Spread Footing sfdwParseRange / sfdwRuns): &quot;1, 3&quot; -> { nums: [1, 3], bad: [tokens not read] } (commas, semicolons or
+   spaces; a range either way round; an en dash read as a hyphen); cbdwRuns([1, 2, 3]) -> &quot;1-3&quot; for the file name */
+function cbdwParseRange(t){ const nums=[], bad=[]; String(t||'').replace(/[\u2013\u2014]/g,'-').split(/[,;\s]+/).filter(Boolean).forEach(q=>{
+  let m=q.match(/^(\d+)-(\d+)$/); if(m){ let a=+m[1], b=+m[2]; if(a>b) [a,b]=[b,a]; if(b-a>500){ bad.push(q); return; } for(let n=a;n<=b;n++) nums.push(n); return; }
+  if(/^\d+$/.test(q)){ nums.push(+q); return; } bad.push(q); }); return {nums:[...new Set(nums)].sort((a,b)=>a-b),bad}; }
+function cbdwRuns(ns){ const s=[...new Set(ns)].sort((a,b)=>a-b), out=[]; for(let i=0;i<s.length;){ let j=i; while(j+1<s.length&amp;&amp;s[j+1]===s[j]+1) j++; out.push(j>i?s[i]+'-'+s[j]:String(s[i])); i=j+1; } return out.join('_'); }
 
 /* =====================================================================
    PERSISTENCE (§10)
@@ -6005,9 +6684,16 @@ function cbcRptModel(){
       ...cbrNL('Other reinforcement:',[S.stir.present?['Transverse:',S.stir.legs+'-leg #'+S.stir.size+' closed stirrup at '+fmt(S.stir.s)+' in. ($A_{v}$ = '+fmt(S.stir.legs*REBAR[S.stir.size].a)+' in²).']:'No transverse reinforcement specified.',S.tor.present&amp;&amp;ACI?['Torsion:',(S.tor.kind==='compatibility'?'compatibility':'equilibrium')+' torsion, θ = '+fmt(S.tor.theta,0)+'°, $A_{\\ell}$ = '+fmt(S.tor.Al)+' in².']:null,S.skin&amp;&amp;S.skin.size&amp;&amp;S.skin.s>0?['Skin bars:','#'+S.skin.size+' at '+fmt(S.skin.s)+' in on each side face (drawn over the zone of 9.7.2.3 / 5.6.7 only, the first one spacing from the outermost tension layer).']:['Skin bars:','none entered.'],['Clear spacing between layers:',fmt(S.layerClear)+' in.']])]});   /* CBM3: skin bars; CBNL: as a list */
     const hasT=(S.tor.present&amp;&amp;ACI)||!ACI;   /* CBH1b: T_u shown in AASHTO mode (as the Loads input) */
     if(cbcSvcOn()){   /* CBSL: the service load cases, then the combinations built (each value links to its worked step) */
-      const SV=S.svc, tuU=cbcTuUsed();
-      subs.push({title:'Service load cases',items:[{type:'table',head:['Case','Load','M (kip-ft)','V (kip)'].concat(tuU?['T (kip-ft)']:[]),rows:CBC_LD_KEYS.map(k=>['$'+CBC_LD_SYM[k]+'$',CBC_LD_NAME[k]+((k==='W'||k==='E')&amp;&amp;SV.rev[k]?' — reverses (±)':''),{t:fmt(SV.cases[k].M),n:true},{t:fmt(SV.cases[k].V),n:true}].concat(tuU?[{t:fmt(SV.cases[k].T),n:true}]:[]))},
-        {type:'note',text:'Loads: service load cases; the factored combinations are built by ACI 318-19 Table 5.3.1 (section Load combinations).'}]});
+      const SV=cbcSvcEff(), tuU=cbcTuUsed(), LX=cbcLlX();   /* CBLL: M, V = entered + line load; each linked to its worked step */
+      const lk=(k,a)=>LX.any&amp;&amp;LX.cases[k].has?'ll/'+a+k:undefined;
+      subs.push({title:'Service load cases',items:[{type:'table',head:['Case','Load','M (kip-ft)','V (kip)'].concat(tuU?['T (kip-ft)']:[]),rows:CBC_LD_KEYS.map(k=>['$'+CBC_LD_SYM[k]+'$',CBC_LD_NAME[k]+((k==='W'||k==='E')&amp;&amp;SV.rev[k]?' — reverses (±)':''),{t:fmt(SV.cases[k].M),n:true,key:lk(k,'M')},{t:fmt(SV.cases[k].V),n:true,key:lk(k,'V')}].concat(tuU?[{t:fmt(SV.cases[k].T),n:true}]:[]))},
+        {type:'note',text:'Loads: service load cases; the factored combinations are built by ACI 318-19 Table 5.3.1 (section Load combinations).'+(LX.any?' M and V of each case = the values entered + the line-load M and V (section Load combinations, Line loads).':'')}]});
+      if(LX.any){ const ll=S.svc.ll;
+        subs.push({title:'Line loads',items:[{type:'table',head:['Item','Value','Unit'],rows:[['Span for the line loads L',{t:fmt(ll.L),n:true},'ft'],['Support',LX.cant?'cantilever':'simple span',''],
+            ['V taken at',LX.xV>0?'d from the support face (d = '+fmt(LX.dIn)+' in)':'the support face'+(LX.dFall?' (d not less than '+(LX.cant?'L':'L/2')+')':''),''],
+            ['Self-weight as D',ll.sw?'yes, γ_c = '+fmt(ll.gc)+' pcf, A_g = '+fmt(LX.Ag,1)+' in²':'no','']]},
+          {type:'table',head:['Case','Label','Input','w (klf)'],rows:ll.rows.map((r,i)=>{ const x=cbcLlRow(LX,i)||{bU:r.b,wk:r.mode==='q'?r.q*r.b/1000:r.w}; return ['$'+CBC_LD_SYM[r.k]+'$',r.lab||'—',r.mode==='q'?'q = '+fmt(r.q)+' psf × b = '+cbcLlBTxt(LX,x):'w entered',{t:fmt(x.wk,3),n:true}]; })},   /* CBST2 */
+          {type:'note',text:cbcLlWhere(LX)}]}); }
       subs.push({title:'Load combinations',items:[{type:'table',head:['#','Eq.','Combination','$M_{u}$ (kip-ft)','$V_{u}$ (kip)'].concat(hasT?['$T_{u}$ (kip-ft)']:[]),rows:CC.combos.map(r=>[String(r.ci+1),'('+r.gen.eq+')',r.name,{t:fmt(r.Mu),n:true,key:'ld'+r.ci+'/Mu'},{t:fmt(r.Vu),n:true,key:'ld'+r.ci+'/Vu'}].concat(hasT?[{t:fmt(r.Tu),n:true,key:tuU?'ld'+r.ci+'/Tu':undefined}]:[]))}]});
     } else
     subs.push({title:'Load combinations',items:[{type:'table',head:['#','Combination','$M_{u}$ (kip-ft)','$V_{u}$ (kip)'].concat(hasT?['$T_{u}$ (kip-ft)']:[]),rows:CC.combos.map(r=>[String(r.ci+1),r.name,{t:fmt(r.Mu),n:true},{t:fmt(r.Vu),n:true}].concat(hasT?[{t:fmt(r.Tu),n:true}]:[]))}]});
@@ -6018,6 +6704,22 @@ function cbcRptModel(){
      step keys ld<ci>/Mu, /Vu, /Tu (linked from the Inputs table and from each Flexure / Shear / Torsion combination) */
   if(cbcSvcOn()){ const tuU=cbcTuUsed();
     const subs=[{title:'How the combinations are built',items:cbrNL('ACI 318-19 5.3.1, Table 5.3.1, Eqs. (5.3.1a)–(5.3.1g):',cbcLdRules()).concat([{type:'note',text:'[[tab:tabLoads|On screen: Load Combinations tab]]'}])}];
+    { const LX=cbcLlX();   /* CBLL: the line loads worked per case; keys ll/M<k>, ll/V<k> (the case totals used by the combinations) */
+      if(LX.any){ const T=[];
+        CBC_LD_KEYS.forEach(k=>{ const c=LX.cases[k]; if(!c.has) return; const e=S.svc.cases[k]||{}, L=LX.Lc, st=[];
+          c.rows.forEach((r,j)=>st.push(r.mode==='q'?cS({id:'w'+k+(j+1),label:'Line load '+(r.lab?'“'+r.lab+'”':k+(j+1))+': pressure × tributary width'+(r.bAuto?' (b_trib = the slab width, '+fmt(r.bU)+' ft)':(LX.slabB>0?' (b_trib entered)':'')),sym:'w_{'+k+','+(j+1)+'}',eq:'\\dfrac{q\\,b_{trib}}{1000}',sub:'\\dfrac{('+fmt(r.q)+')('+fmt(r.bU)+')}{1000}',value:r.wk,unit:'klf',d:3})
+            :cS({id:'w'+k+(j+1),label:'Line load '+(r.lab?'“'+r.lab+'”':k+(j+1))+' (entered)',sym:'w_{'+k+','+(j+1)+'}',value:r.wk,unit:'klf',d:3})));
+          if(c.sw) st.push(cS({id:'sw'+k,label:'Self-weight of the member',sym:'w_{sw}',eq:'\\dfrac{\\gamma_c A_g}{144\\,(1000)}',sub:'\\dfrac{('+fmt(LX.gc)+')('+fmt(LX.Ag,1)+')}{144\\,(1000)}',value:c.sw,unit:'klf',d:3}));
+          st.push(cS({id:'w'+k,label:'Line load, case '+k,sym:'w_{'+k+'}',eq:'\\sum w',sub:c.rows.map(r=>fmt(r.wk,3)).concat(c.sw?[fmt(c.sw,3)]:[]).join(' + '),value:c.w,unit:'klf',d:3}));
+          st.push(LX.cant?cS({id:'Ml'+k,label:'Line-load moment at the support (hogging)',sym:'M_{'+k+',line}',eq:'-\\dfrac{w L^2}{2}',sub:'-\\dfrac{('+fmt(c.w,3)+')('+fmt(L)+')^2}{2}',value:c.M,unit:'kip-ft'})
+            :cS({id:'Ml'+k,label:'Line-load moment at midspan',sym:'M_{'+k+',line}',eq:'\\dfrac{w L^2}{8}',sub:'\\dfrac{('+fmt(c.w,3)+')('+fmt(L)+')^2}{8}',value:c.M,unit:'kip-ft'}));
+          st.push(cS({id:'Vl'+k,label:'Line-load shear at '+(LX.xV>0?'d from the support face':'the support face'),sym:'V_{'+k+',line}',eq:LX.cant?(LX.xV>0?'w(L-d)':'wL'):(LX.xV>0?'w\\left(\\dfrac{L}{2}-d\\right)':'\\dfrac{wL}{2}'),
+            sub:fmt(c.w,3)+'('+(LX.cant?fmt(L):fmt(L/2))+(LX.xV>0?' - '+fmt(LX.xV,3):'')+')',value:c.V,unit:'kip'}));
+          st.push(cS({id:'M'+k,label:'Service moment of case '+k+' used in the combinations',sym:'M_{'+k+'}',eq:'M_{entered}+M_{line}',sub:fmt(+e.M||0)+' + '+(c.M<0?'('+fmt(c.M)+')':fmt(c.M)),value:(+e.M||0)+c.M,unit:'kip-ft'}));
+          st.push(cS({id:'V'+k,label:'Service shear of case '+k+' used in the combinations',sym:'V_{'+k+'}',eq:'V_{entered}+V_{line}',sub:fmt(+e.V||0)+' + '+fmt(c.V),value:(+e.V||0)+c.V,unit:'kip'}));
+          T.push({title:'Case '+k+' — '+CBC_LD_NAME[k],ref:LX.cant?'Statics: cantilever, uniform load':'Statics: simple span, uniform load',steps:st}); });
+        subs.push({title:'Line loads — '+(LX.cant?'cantilever':'simple span')+', L = '+fmt(LX.Lc)+' ft',items:[{type:'note',text:cbcLlWhere(LX)}].concat(LX.xV>0?[{type:'note',text:'V at d: ACI 318-19 9.4.3.2 conditions (support reaction in compression, loads at or near the top, no concentrated load within d of the face) to be confirmed.'}]:[])
+          .concat([{type:'topics',scope:'ll',title:'Worked steps',list:T},{type:'note',text:'The combinations below use these case totals: '+CBC_LD_KEYS.filter(k=>LX.cases[k].has).map(k=>k+' [[ll/M'+k+']], [[ll/V'+k+']]').join('; ')+'. [[tab:tabLoads|On screen: Load Combinations tab, Line Loads]]'}]).concat(cbcBdRpt(LX))}); } }   /* CBBD: Figure LL-1 */
     CC.combos.forEach(r=>{ const g=r.gen;
       const st=['M','V'].concat(tuU?['T']:[]).map(a=>{ const x=cbcLdTex(g,a);
         return cS({id:a+'u',label:'Factored '+({M:'moment',V:'shear',T:'torsion'}[a])+' (U = '+r.name+')',sym:a+'_{u}',eq:x.sym,sub:x.sub,value:x.val,unit:a==='V'?'kip':'kip-ft'}); });
@@ -6032,7 +6734,8 @@ function cbcRptModel(){
     secs.push({title:'Load combinations',subs});
   }
   /* 2. summary of checks */
-  { const K=allChecks(), keyOf=c=>{ if(c.na||c.ci==null) return undefined;
+  { const K=allChecks(), keyOf=c=>{ if(!c.na&amp;&amp;c.rkey) return c.rkey;   /* CBDF */
+      if(c.na||c.ci==null) return undefined;
       if(c.tab==='tabFlex') return 'fx'+c.ci+'/DCR'; if(c.id==='szA') return 'sh'+cbcComboCi(c.ci)+'/szDC'; if(c.id==='torA') return 'tth/Tu'+c.ci; if(c.id==='torAT'||c.id==='torAC'||c.id==='torAS') return 'tad/'+({torAT:'dcT',torAC:'dcC',torAS:'dcS'}[c.id])+cbcComboCi(c.ci); if(c.id==='lonA') return 'lon/dc'+c.ci; if(c.tab==='tabShear') return CC.combos[c.ci].share?'sh'+c.ci+'/DCRs':'sh'+c.ci+'/DCR';
       if(c.tab==='tabTor') return /cross/i.test(c.label)?'tq'+c.ci+'/size':(/Combined/.test(c.label)?'tq'+c.ci+'/combVT':'tq'+c.ci+'/DCR');
       if(c.tab==='tabServ') return c.ci!=null?'svm/minr'+c.ci:'sv/minr';   /* CBM1: the combination that governs 5.6.3.3 */ if(c.tab==='tabDetail') return 'dt/'+c.id+'.cmp'; };
@@ -6108,7 +6811,7 @@ function cbcRptModel(){
         cS({id:'need',label:'Required resistance',sym:'\\min\\left(M_{cr},\\;1.33M_u\\right)',eq:'',sub:'\\min\\left('+fmt(McrF)+',\\;'+(Math.abs(g.Mu)>0?fmt(1.33*Math.abs(g.Mu)):'\\text{n/a}')+'\\right)',value:need,unit:'kip-ft'}),
         cS({id:'minr',label:'Minimum reinforcement: required / M_r ('+cn(g)+')',sym:'\\dfrac{\\min(M_{cr},1.33M_u)}{\\phi M_n}',eq:'',sub:'\\dfrac{'+fmt(need)+'}{'+fmt(g.phiMn)+'}',value:g.phiMn>0?need/g.phiMn:Infinity,d:3,ok,note:'φM_n: see §phiMn'})]});
     }
-    subs.push({title:'Cracking moment and minimum reinforcement ('+cn(g)+')',items:[{type:'topics',scope:'sv',see:'fx'+g.ci,title:'Worked steps',list:T},{type:'note',text:'Deflection and crack-width control are not evaluated by this tool. [[tab:tabServ|On screen: Serviceability tab]]'}]});
+    subs.push({title:'Cracking moment and minimum reinforcement ('+cn(g)+')',items:[{type:'topics',scope:'sv',see:'fx'+g.ci,title:'Worked steps',list:T},{type:'note',text:(ACI?'Crack-width control is not evaluated by this tool; deflection: see the Deflection subsection below.':'Deflection and crack-width control are not evaluated by this tool.')+' [[tab:tabServ|On screen: Serviceability tab]]'}]});   /* CBDF: ACI text */
     if(!ACI){   /* CBM1 (2026-11-07): 5.6.3.3 for every combination, each in its own sense of bending */
       const L=[], fxk=r=>'fx'+(r.sameAs!==undefined?r.sameAs:r.ci)+'/phiMn';
       CC.combos.forEach(r=>{ const m=r.mr; if(!m) return; const c='C'+(r.ci+1);
@@ -6129,6 +6832,7 @@ function cbcRptModel(){
           {type:'note',warn:SS.fsOuter>0.6*S.mat.fy,text:'$f_{s}$ = '+fmt(SS.fsOuter,1)+' ksi at the bar closest to the tension face ('+fmt(100*SS.fsOuter/S.mat.fy,0)+'% of $f_{y}$); 0.6 $f_{y}$ = '+fmt(0.6*S.mat.fy,1)+' ksi.'}]});
       });
     }
+    if(ACI) cbcDfRpt().forEach(x=>subs.push(x));   /* CBDF: ACI 318-19 24.2 */
     secs.push({title:'Serviceability',subs});
   }
   /* 7. detailing: every check, at its governing combination (detEnvelope, as the tab) */
@@ -6184,7 +6888,7 @@ function cbcDashItems(){
       else if(c.id==='szA') cond='section too small (stirrups will not help)';   /* CBSZ */
     }
     let text='';
-    if(c.na) text=E?('N/A: '+(E.naWhy||'')):'N/A: no load combination has this action.';
+    if(c.na) text=E?('N/A: '+(E.naWhy||'')):(c.naWhy?'N/A: '+c.naWhy:'N/A: no load combination has this action.');   /* CBDF: naWhy */
     else if(en&amp;&amp;!en.na&amp;&amp;en.cmp){
       const dec=en.unit==='in²/in'?4:(en.unit===''?5:2), u=en.unit?' '+en.unit:'';
       text=fmt(en.have,dec)+u+(en.cmp==='\\le'?' provided, limit ≤ ':' provided, required ≥ ')+fmt(en.need,dec)+u+'; governing combination: '+c.combo;
@@ -6589,6 +7293,9 @@ function mrMount(pg){
   var M; try{ M=mrModel(); }catch(e){ pg.innerHTML='<p class=&quot;cbmrErr&quot;>Report error: '+mrEsc(e&amp;&amp;e.message)+'</p>'; CBMR.api=null; CBMR.doc=null; return; }
   CBMR.api=SharedReport.mount(pg,M,{closed:CBMR.closed,onGoto:mrGo,stick:0,controls:mrControls()}); CBMR.doc=CBMR.api.doc;
   mrWire(pg);
+  /* CBPDF (2026-12-08, as Steel and PS Bridge PDFX): &quot;Save PDF&quot; after Print report: the same report model as a PDF with bookmarks of the
+     § sections and subsections, contents with page numbers and the &quot;see §&quot; links (shared/report-pdf.js); display only */
+  if(window.SharedReportPdf) SharedReportPdf.attach(pg,M,{file:String((S.proj&amp;&amp;S.proj.name)||CBMR_CFG.name).replace(/[^\w.-]+/g,'_')+'-report'});
   /* the viewer's Print report button prints through mrPrint (in the suite: the suite page; see below) */
   if(!pg.__mrPrint){ pg.__mrPrint=true; pg.addEventListener('click',function(e){ var b=e.target.closest&amp;&amp;e.target.closest('[data-rpact=&quot;print&quot;]'); if(!b) return; e.preventDefault(); e.stopPropagation(); mrPrint(); },true); }
 }
@@ -6651,6 +7358,7 @@ var CBMR_CFG={name:'Beam Capacity',title:'Beam Capacity — Calculation Report',
         else if(c.tab==='tabTor') ks=[/cross/i.test(c.label)?'tq'+ci+'/size':(/Combined/.test(c.label)?'tq'+ci+'/combVT':'tq'+ci+'/DCR')];
         else if(c.tab==='tabServ') ks=['svm/minr'+ci,'sv/minr'];   /* CBM1: the combination that governs 5.6.3.3 */
         else if(c.tab==='tabDetail') ks=['dt/'+c.id+'.cmp']; }
+      if(!c.na&amp;&amp;c.rkey) ks=[c.rkey];   /* CBDF */
       ks=ks.concat(ks.length?['omit-'+ks[0].split('/')[0]]:[],c.tab?['cbro:'+c.tab]:[]);
       var det=it.text+(it.cond&amp;&amp;it.dc?'; '+it.dc+(it.within?' (the ratio is within its limit; the status comes from the condition)':''):'');
       rows.push(row(it.name,it.cond||it.dc,it.st,det,it.ref,ks)); });
@@ -6894,6 +7602,7 @@ else init();
 <!-- CBMR (2026-11-12): this tab's Report tab: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src=&quot;shared/steps.js&quot;></script>
 <script src=&quot;shared/report.js&quot;></script>
+<script src=&quot;shared/report-pdf.js&quot;></script>   <!-- CBPDF (2026-12-08): &quot;Save PDF&quot; on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <script src=&quot;shared/projects.js&quot;></script>
 <script src=&quot;shared/projects-ui.js&quot;></script>
 <script src=&quot;shared/github-sync.js&quot;></script><!-- STDS (2026-11-06): GitHub sync of the saved projects (off until set up) -->
@@ -9022,6 +9731,9 @@ function mrMount(pg){
   var M; try{ M=mrModel(); }catch(e){ pg.innerHTML='<p class=&quot;cbmrErr&quot;>Report error: '+mrEsc(e&amp;&amp;e.message)+'</p>'; CBMR.api=null; CBMR.doc=null; return; }
   CBMR.api=SharedReport.mount(pg,M,{closed:CBMR.closed,onGoto:mrGo,stick:0,controls:mrControls()}); CBMR.doc=CBMR.api.doc;
   mrWire(pg);
+  /* CBPDF (2026-12-08, as Steel and PS Bridge PDFX): &quot;Save PDF&quot; after Print report: the same report model as a PDF with bookmarks of the
+     § sections and subsections, contents with page numbers and the &quot;see §&quot; links (shared/report-pdf.js); display only */
+  if(window.SharedReportPdf) SharedReportPdf.attach(pg,M,{file:String((S.proj&amp;&amp;S.proj.name)||CBMR_CFG.name).replace(/[^\w.-]+/g,'_')+'-report'});
   /* the viewer's Print report button prints through mrPrint (in the suite: the suite page; see below) */
   if(!pg.__mrPrint){ pg.__mrPrint=true; pg.addEventListener('click',function(e){ var b=e.target.closest&amp;&amp;e.target.closest('[data-rpact=&quot;print&quot;]'); if(!b) return; e.preventDefault(); e.stopPropagation(); mrPrint(); },true); }
 }
@@ -9214,6 +9926,7 @@ if(document.readyState===&quot;loading&quot;) document.addEventListener(&quot;DO
 <!-- RBRP: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src=&quot;shared/steps.js&quot;></script>
 <script src=&quot;shared/report.js&quot;></script>
+<script src=&quot;shared/report-pdf.js&quot;></script>   <!-- CBPDF (2026-12-08): &quot;Save PDF&quot; on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <script src=&quot;shared/projects.js&quot;></script>
 <script src=&quot;shared/projects-ui.js&quot;></script>
 <script src=&quot;shared/github-sync.js&quot;></script>
@@ -11870,6 +12583,8 @@ function rbrRender(){
   const top=T.scrollTop;
   const two=rbrTwoPanel();
   RBRP.api=SharedReport.mount(T,M,{closed:RBRP.closed,onGoto:rbrGoto,stick:two?-16:0}); RBRP.doc=RBRP.api.doc;   // two-panel layout: the bar sticks at the top of #tabcontent, over its 16 px padding
+  /* CBPDF (2026-12-08, as Steel and PS Bridge PDFX): &quot;Save PDF&quot; after Print report, a bookmarked PDF of this report (shared/report-pdf.js); display only */
+  if(window.SharedReportPdf) SharedReportPdf.attach(T,M,{file:String(readInputs().projName||'development_splice').replace(/[^\w.-]+/g,'_')+'-report'});
   T.scrollTop=top;   // a rebuild while typing keeps the place in the report
   if(!T.__cbmrPrint){ T.__cbmrPrint=true;   // CBMR: the viewer's Print report prints through printReport (in the suite: the suite page)
     T.addEventListener('click',e=>{ const b=e.target.closest&amp;&amp;e.target.closest('[data-rpact=&quot;print&quot;]'); if(!b||!RBRP.on) return; e.preventDefault(); e.stopPropagation(); printReport(); },true); }

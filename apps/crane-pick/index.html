@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>Crane Pick Analyzer</title>
+<!-- Crane Pick Analyzer (engineer decisions 2026-11-16): an interactive lift-planning aid. The site is drawn on a map (Leaflet) or on a
+     plan sheet; cranes, picks and sets (phase C2) are dragged on it and every result updates live. Built like the bridge apps
+     (apps/steel-bridge, apps/ps-bridge): plain HTML/JS/CSS, classic scripts, opens from file://, relative paths only.
+     Engine: engine/*.js (no DOM). UI: ui/*.js. Report: report/*.js. Saved data: localStorage keys crane.* and IndexedDB crane.sheets.v1
+     only (engine/model.js). Units: US customary (ft, kip, psf / ksf).
+     C1-1: the shell (header, input / output tabs, Project tab with Save and open, title block, notes), Undo / Redo, the map (base layers,
+     scale bar, cursor coordinates in latitude / longitude and State Plane, go to a coordinate), the Site and Report output tabs.
+     C1-2: plan-sheet underlays (PNG / JPG / PDF page), scale calibration, georeference, opacity, lock; images in IndexedDB.
+     C1-3: site items (obstructions, power lines with the OSHA clearance, buried utilities / culverts / walls, exclusion zones, labels,
+     dimensions), drawn, dragged and edited on the map; Site and Report sections.
+     C2-1: the crane library (from the engineer's private GitHub repository with the Cloud sync token, or from files; a chart pasted
+     from Excel in the crane editor), the project's cranes (each copied into the project), crane cards and the Report's §Cranes.
+     C2-2: crane setups drawn to scale and dragged / rotated on the map; pick and set points with the swing path; live radius, chart
+     capacity and % of chart on every drag; plan clearances to power lines, exclusion zones and obstructions; the Lifts tab.
+     C2-3: the Picks output tab (every pick with its crane, chart, radii, capacities, % of chart, governing point, flags, links) and the
+     Report's §Lifts (basis, summary, plan figure, each pick's inputs, flags and worked steps).
+     C3-1: heights (engine/elev.js): the crane's elevation geometry (boom-foot pin, head allowance, boom width, counterweight heights;
+     file / entered / stated assumption), the crane pad and the pick / set heights; boom angle (geometry, or the chart's printed angle),
+     boom tip, load bottom, hook, block top, hook reach at the pick, the set and along the swing, with worked steps.
+     C3-2: 3D clearances (engine/clear3d.js) of the boom, load line, load and counterweight along the path against power lines (OSHA
+     D_min in 3D, sag / sway), obstructions (prisms) and exclusion zones; the path model setting (uniform / luff then swing); flags on
+     the map, the live card, the Picks tab and the Report with worked steps; the elevation view along the boom (a dock under the map,
+     live while dragging; Report §Elevations).
+     C3-3: the 3D view (ui/view3d.js) in the same dock: site, plan sheet as the ground, cranes, the boom at the chosen point, the swing
+     envelope, power lines with their D_min tubes, the 3D clearance flags; orbit; live with drags; a snapshot in the Report.
+     C6: the trucking route (engine/route.js, ui/route.js): drawn routes with curve radii, the vehicle (tractor + semi / stretch trailer /
+     steerable rear dolly / jeep + dolly) and its load, the kinematic swept path live while dragging, turns (off-tracking, inside /
+     outside radii), site conflicts, overhead clearances (marks, power lines: 29 CFR 1926.1411 Table T), axle loads, haul-road bearing,
+     posted bridges, staging at the pick; Route input / output tabs and Report §Route. 
+     C7: the lift-plan drawings (ui/drawset.js, ui/drawings.js: cover and sheet index, general notes, a lift plan per pick and per girder lift
+     with plan and elevations to scale, rigging / load share, ground, route; one DXF R12 file via shared/dxf.js; Print sheet / all), the
+     Summary tab (every lift and route; ui/summary.js) and the Report's §1 Summary, §2 Basis, the section order and figure numbers.
+     C8: preliminary terrain from USGS 3DEP (engine/terrain.js, ui/terrain.js), fetched in the browser (ImageServer getSamples; EPQS for a
+     few points) and cached per browser (IndexedDB crane.terrain.v1): crane levelness and blocking, ground elevations from the terrain,
+     pad cut / fill, route grades / crests / sags / long-load clearance, contours and slope colours, the cursor elevation; Terrain tabs,
+     Report §Terrain. Not adequate to certify crane levelness: survey data governs.
+     C9: the Crane output tab (ui/cranefig.js, ui/cranetab.js): the crane as the analysis uses it (plan, side elevation, the load chart with
+     the operating points, weights and CGs), every value labelled with its source (file p.x / chart p.x / entered / ASSUMED (default)), the
+     input table with links; Report §Cranes figures; a Crane sheet per setup in the Drawings set.
+     2026-11-17 (engineer requests A, B): the crane's plan symbol (engine/cranegfx.js) on the map, the sheets and the DXF; aerial site-plan
+     sheets (ui/aerial.js: Esri World Imagery under the plan, PNG + world file for CAD), Report §Site plan (aerial), Print plan view.
+     2026-11-17 (route / girder geometry): the body wheelbase of a dolly / jeep hauler from the load length, the deck fit and overhangs,
+     the height stack-up (deck + blocking + load; the vehicle height), and the vehicle carrying its load drawn to scale (engine/truckgfx.js:
+     the map vehicle, Route tab "Vehicle and load", Report §Route, the route's vehicle sheet). -->
+<!-- pdf.js 3.11.174 (engineer-approved 2026-11-16; BasePlateAnchorDesigner.html's pinned jsDelivr URL) is loaded by ui/sheets.js when the
+     first PDF is opened: https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js (worker: build/pdf.worker.min.js) -->
+<!-- three.js r128 + OrbitControls (engineer-approved 2026-11-16 for C3; the pinned files apps/steel-bridge/index.html uses) are loaded by
+     ui/view3d.js when the 3D view is first opened: https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js and
+     https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js -->
+<!-- Leaflet 1.9.4 and proj4js 2.11.0 (engineer-approved 2026-11-16; the versions and URLs Bridge Geometry.html already pins, CLAUDE.md §2) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<!-- the app's scripts with ?v=<index.html Last-Modified> (as apps/steel-bridge/index.html: parser-blocking classic scripts, in order) -->
+<script>
+(function () {
+  var v = Date.parse(document.lastModified) || Date.now();
+  [
+    'engine/geo.js',        // coordinates (State Plane zones, proj4), plane geometry, sheet placement
+    'engine/model.js',      // the project, its storage keys and file format
+    'engine/worked.js',     // worked steps of the computed values
+    '../../shared/steps.js',       // the worked-step format and renderer (shared, unchanged)
+    '../../shared/report.js',      // the calculation report viewer (shared, unchanged)
+    '../../shared/report-pdf.js',  // CPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF (jsPDF, svg2pdf, MathJax and the fonts loaded on first use; shared, unchanged)
+    '../../shared/projects.js',    // the standard save (shared, unchanged)
+    '../../shared/projects-ui.js', // projectBar: header chip, Save / Save as… / Saved projects…, the "Save and open" card
+    '../../shared/github-sync.js', // Cloud sync of the saved projects to a private GitHub repository (off until set up; tool 'crane-pick')
+    'ui/app.js',            // the page controller: project, autosave, undo / redo, tabs, notices
+    'ui/project.js',        // Project tab: Save and open, title block, notes
+    'ui/map.js',            // the map: base layers, scale bar, cursor coordinates, go to
+    'ui/sitetab.js',        // Site & map input tab: zone, base map, go to
+    'ui/site.js',           // Site output tab: the plan summary
+    'report/builders.js',   // the report model
+    'ui/report.js',         // Report output tab (shared/report.js viewer)
+    'ui/sheetstore.js',     // C1-2: the plan-sheet images in IndexedDB (crane.sheets.v1)
+    'ui/sheets.js',         // C1-2: Plan sheets input tab: underlay, calibration, georeference (pdf.js loaded on first PDF)
+    'engine/osha.js',       // C1-3: 29 CFR 1926.1408 Table A power-line clearance
+    'ui/draw.js',           // C1-3: Site items input tab and the map's Draw bar: drawing, dragging, editing the site items
+    'engine/cranes.js',     // C2-1: crane files (schema crane-pick.crane.v1), chart lookup, zones, plan dimensions, pasted charts
+    'ui/cranes.js',         // C2-1: Cranes input tab: the library (GitHub / files), the project's cranes, the sync-repository check
+    'ui/craneedit.js',      // C2-1: the crane editor (crane data, plan dimensions, configs, a chart pasted from Excel)
+    'engine/lift.js',       // C2-2: setups, picks, capacity at the hook, swing path, plan footprint and clearances
+    'engine/elev.js',       // C3-1: the lift in elevation: boom angle, tip, hook and load heights, hook reach
+    'engine/clear3d.js',    // C3-2: 3D clearances along the path (boom, load line, load, counterweight vs power lines, obstructions, exclusion zones)
+    'engine/cranegfx.js',   // 2026-11-17: the crane's plan symbol (carrier / tracks, outriggers, upperworks turned with the slew, boom, hook, load): map, Drawings, DXF, Crane tab
+    'ui/place.js',          // C2-2: Lifts input tab (every lift, 2026-11-17) and the setup cards of the Cranes & setups tab; cranes, pick and set points dragged on the map with live capacity
+    'ui/picks.js',          // C2-3: Picks output tab (every pick, links) and the Report's §Lifts
+    'ui/elev.js',           // C3-2: the elevation view along the boom (dock under the map, Report §Elevations)
+    'ui/view3d.js',         // C3-3: the 3D view in the same dock (three.js r128 + OrbitControls, loaded from the CDN when first opened)
+    '../../shared/boussinesq.js',  // C4: Boussinesq stress below a loaded rectangle (shared, unchanged; also Spread Footing)
+    'engine/ground.js',     // C4: float / track loads along the swing, bounding estimate, mats, bearing, stress at depth
+    'ui/ground.js',         // C4: Ground input and output tabs, the pressure map and float-load labels, Report §Ground
+    'engine/tandem.js',     // C5: girder lifts (one crane or two in tandem): load share, the girder path, per-step checks
+    'ui/tandem.js',         // C5: the girder-lift card and tandem limit (Lifts tab), the girder poses on the map, scrubber, Picks rows, Report §Tandem lifts
+    'engine/align.js',      // 2026-11-17: the fitted alignment (tangents + circular curves) of a drawn / traced / OpenStreetMap route line
+    'engine/osm.js',        // 2026-11-17: OpenStreetMap roads (Overpass API): road graph, snapping, shortest path along the roads, names, one-way
+    'engine/states.js',     // 2026-11-17: MA / RI / CT outlines (Census cartographic boundaries, simplified): which state road source to ask
+    'engine/roadsrc.js',    // 2026-11-17: where the roads come from: Overpass endpoints (backoff, fallbacks), state road layers (MA / RI / CT), diagnose
+    'engine/route.js',      // C6: trucking route: path, kinematic swept path, overhead clearances, axle loads, haul road, posted bridges, staging
+    'engine/truckgfx.js',   // 2026-11-17: the haul vehicle carrying its load, drawn (plan, side elevation; the map vehicle, Route tab, Report, route sheet)
+    'ui/route.js',          // C6: Route input and output tabs, the route on the map (live while dragging), Report §Route
+    'ui/road.js',           // 2026-11-17: Snap to road (OpenStreetMap, cached per browser) and Trace tools of the Route tab
+    '../../shared/dxf.js',  // C7: the DXF R12 writer, previews and sheet printing (shared, unchanged; also the bridge apps)
+    'ui/aerial.js',         // 2026-11-17: the aerial background of the plan sheets (Esri World Imagery tiles -> one image per sheet; PNG + world file)
+    'ui/drawset.js',        // C7: the lift-plan drawing set (cover, notes, lift plans, rigging, ground, route sheets) and the multi-lift summary
+    'ui/drawings.js',       // C7: Drawings output tab (paper, preview, Download DXF, Print sheet / all, sheet index with links)
+    'ui/summary.js',        // C7: Summary output tab (every lift and route in one table, with links)
+    'ui/cranefig.js',       // C9: the crane graphics (plan, elevation, load chart, weights / CGs, the input table; no DOM) and the Crane drawing sheets
+    'ui/cranetab.js',       // C9: Crane output tab (picker, live figures, inputs with their sources), Report §Cranes figures, Drawings sheets
+    'engine/terrain.js',    // C8: preliminary terrain (USGS 3DEP): the grid, bilinear surface, levelness, pad grading, route profile, contours
+    'ui/terrain.js',        // C8: Terrain input and output tabs, the fetch (USGS 3DEP, cached per browser), contours / slope map, level badges, Report §Terrain
+    'ui/manual.js'          // Manual output tab (2026-11-17): how to use the app (quick start, workflows, tabs, methods, crane data, troubleshooting, keys); optional Report appendix
+  ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
+})();
+</script>
+<style>
+  /* shell: the bridge apps' tokens and panels (apps/ps-bridge/index.html), adapted: the map fills the output panel */
+  :root{
+    --navy-900:#16304F; --navy-800:#1E3A5F; --blue-600:#2563EB; --green-600:#059669; --red-600:#DC2626; --amber-700:#B45309;
+    --slate-50:#F8FAFC; --slate-100:#F1F3F5; --slate-200:#E4E7EB; --slate-400:#94A3B8; --slate-900:#0F172A;
+    --color-primary:var(--navy-800); --color-secondary:var(--blue-600); --color-ring:var(--blue-600);
+    --color-bg:var(--slate-50); --color-surface:#ffffff; --color-border:var(--slate-200); --color-fg:var(--slate-900);
+    --ink:var(--slate-900); --paper:#ffffff; --line:var(--slate-200); --accent:var(--navy-800); --pass:var(--green-600); --fail:var(--red-600); --warn:var(--amber-700);
+    --font-ui:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --font-doc:"Times New Roman",Times,serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;overflow:hidden;}
+  body{font-family:var(--font-ui);font-size:9.5pt;color:var(--ink);background:#efede8;}
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--paper);}
+  #hdr{flex:0 0 auto;border-bottom:3px solid var(--navy-900);padding:8px 14px 7px;background:var(--color-primary);color:#fff;z-index:1100;}
+  #hdr .titleRow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap;}
+  #hdr .titleRow>div{min-width:0;max-width:100%;}
+  #hdr h1{font-size:15pt;margin:0;letter-spacing:.4px;font-weight:600;color:#fff;}
+  #hdr .aid{display:inline-block;font-size:8pt;font-weight:700;letter-spacing:.04em;padding:1px 7px;border-radius:3px;background:#FDE68A;color:#78350F;margin-left:8px;vertical-align:3px;}
+  #hdr .byline{font-size:9pt;color:#C7D4E4;margin-top:1px;}
+  #hdr .allToolsLink{font-size:8.5pt;color:#C7D4E4;text-decoration:none;}
+  #hdr .allToolsLink:hover{color:#fff;text-decoration:underline;}
+  #hdrBtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;}
+  #hdrUR{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;}
+  #hdrBtns button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:#fff;}
+  #hdrBtns button:hover{background:rgba(255,255,255,.18);} #hdrBtns button:disabled{opacity:.4;cursor:default;}
+  #hdrBtns button.spChip[data-sp]{background:#f8fafc;color:#0f172a;border-color:#cbd5e1;}
+  #main{flex:1 1 auto;display:flex;min-height:0;}
+  #inputPanel{flex:0 0 360px;width:360px;max-width:40%;border-right:1px solid var(--color-border);overflow-y:auto;overscroll-behavior:contain;background:var(--color-bg);padding:10px 12px 60px;}
+  #outputPanel{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:var(--paper);}
+  #out{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px 40px;}
+  #out.plan{overflow:hidden;padding:0;}
+  #appFoot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding:3px 14px;border-top:1px solid var(--color-border);background:var(--slate-100);color:#475569;font-size:7.5pt;letter-spacing:.04em;text-transform:uppercase;}
+  .inTabs{position:sticky;top:-10px;z-index:12;display:flex;flex-wrap:wrap;gap:2px;margin:-10px -12px 0;padding:8px 12px 0;background:var(--color-bg);border-bottom:2px solid var(--ink);}
+  .inTabs button,#tabBar button{border:1px solid var(--color-border);border-bottom:none;border-radius:6px 6px 0 0;font-size:9pt;padding:5px 10px;background:var(--slate-100);color:#475569;}
+  .inTabs button[aria-selected="true"],#tabBar button[aria-selected="true"]{background:var(--paper);font-weight:600;color:var(--color-primary);box-shadow:inset 0 3px 0 var(--color-secondary);}
+  #tabBar{flex:0 0 auto;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 14px 0;flex-wrap:wrap;background:var(--paper);}
+  .pane[hidden]{display:none!important;}
+  .sec{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);margin:10px 0;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  .sec>.secHead{padding:6px 9px;background:var(--slate-100);border-bottom:1px solid var(--color-border);font-size:8.5pt;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#334155;}
+  .sec>.secBody{padding:8px 10px;}
+  .fRow{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap;}
+  .fRow>label:first-child{flex:0 0 120px;min-width:0;}
+  .fRow>input[type=text],.fRow>select{flex:1 1 140px;min-width:0;width:auto;}
+  input[type=number],input[type=text],input[type=search],select,textarea{font-family:var(--font-ui);font-size:9.5pt;padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;width:110px;background:#fff;color:var(--color-fg);}
+  textarea{width:100%;min-height:120px;resize:vertical;}
+  input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--color-ring);box-shadow:0 0 0 2px rgba(37,99,235,.25);}
+  input.bad{border-color:var(--fail);background:#FEF2F2;}
+  .unit{color:#555;}
+  button{font-family:var(--font-ui);font-size:9.5pt;padding:4px 11px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);color:var(--color-fg);cursor:pointer;}
+  button:hover{background:var(--slate-100);border-color:var(--slate-400);} button:disabled{opacity:.45;cursor:default;}
+  button.primary{background:var(--color-secondary);color:#fff;border-color:var(--color-secondary);}
+  button.on{background:#DBEAFE;border-color:var(--blue-600);color:#1E3A8A;font-weight:600;}
+  .note{font-size:9pt;color:#475569;margin:4px 0;}
+  .ph{border:1px dashed var(--slate-400);border-radius:6px;background:var(--slate-50);padding:8px 10px;margin:10px 0;font-size:9pt;color:#475569;}
+  table.tbl{border-collapse:collapse;width:100%;font-size:9.5pt;margin:6px 0;}
+  table.tbl th,table.tbl td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top;}
+  table.tbl th{background:#f1efe9;font-weight:600;} table.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .tscroll{overflow-x:auto;max-width:100%;}
+  .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;margin:6px 0;}
+  .kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0;min-width:0;} .kv div>span:last-child{text-align:right;overflow-wrap:anywhere;}
+  #notices:empty{display:none;} #notices{margin:6px 14px 0;display:flex;flex-direction:column;gap:6px;}
+  #notices .notice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 10px;background:#fff;border:1px solid var(--slate-400);border-left:4px solid var(--navy-800);border-radius:6px;padding:6px 10px;font-size:9.5pt;}
+  #notices .notice.warn{border-left-color:var(--warn);background:#FFFBEB;} #notices .notice.err{border-left-color:var(--fail);background:#FEF2F2;}
+  #notices .notice>div:first-child{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;}
+  .steps{list-style:none;padding:0;margin:4px 0;} .steps li{padding:3px 0;border-bottom:1px dotted var(--line);} .steps li:target{background:#FFF7D6;}
+  .steps .lbl{font-size:8.5pt;color:#475569;margin-bottom:3px;} .steps .ref{font-size:8pt;color:#64748b;margin-left:6px;} .steps .nt{font-size:8.5pt;color:var(--warn);}
+  .st-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:92%;margin:0 2px;} .st-frac>.st-num{border-bottom:1px solid currentColor;padding:0 2px;} .st-frac>.st-den{padding:0 2px;}
+  /* the Plan tab: toolbar and map */
+  #out>[data-opane="plan"]{height:100%;}
+  #planPane{height:100%;display:flex;flex-direction:column;}
+  #mapBar{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:5px 10px;border-bottom:1px solid var(--color-border);background:var(--slate-50);}
+  #mapBar:empty{display:none;}
+  #mbStatus{position:absolute;left:56px;right:56px;top:10px;z-index:950;margin:0 auto;max-width:640px;width:fit-content;background:rgba(255,255,255,.96);border:1px solid var(--blue-600);border-radius:6px;padding:5px 9px;font-size:9pt;color:#0f172a;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  #mbStatus:empty{display:none;} #mbStatus button{padding:1px 8px;font-size:8.5pt;margin-left:4px;}
+  #mapWrap{position:relative;flex:1 1 auto;min-height:0;}
+  #map{position:absolute;inset:0;background:#e5e7eb;}
+  #map.blank{background:#f8fafc;background-image:linear-gradient(#e2e8f0 1px,transparent 1px),linear-gradient(90deg,#e2e8f0 1px,transparent 1px);background-size:40px 40px;}
+  #mapMsg{position:absolute;left:50%;top:56px;transform:translateX(-50%);z-index:900;max-width:calc(100% - 120px);background:#FFFBEB;border:1px solid var(--warn);border-radius:6px;padding:5px 9px;font-size:9pt;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+  #mapMsg[hidden]{display:none;}
+  .crCoord{background:rgba(255,255,255,.92);padding:3px 7px;border-radius:4px;font:8.5pt/1.35 var(--font-ui);color:#0f172a;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 30px);overflow:hidden;text-overflow:ellipsis;}
+  .crCoord b{font-weight:600;}
+  @media (max-width:560px){ .crCoord{font-size:7.5pt;padding:2px 5px;} }
+  .leaflet-container{font-family:var(--font-ui);}
+  .goRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0;} .goRow input{flex:1 1 110px;min-width:0;}
+  /* C1-2: plan sheets */
+  .crHandle span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--blue-600);color:var(--blue-600);font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:move;}
+  .crHandle.crRot span{cursor:grab;border-color:#7C3AED;color:#7C3AED;}
+  .crPickTip{font-weight:700;color:#B91C1C;}
+  /* align to map (2 points, 2026-11-17): sheet points white squares (red letter), map points filled blue circles; steps list */
+  .crAl span{display:flex;box-sizing:border-box;align-items:center;justify-content:center;width:22px;height:22px;font:700 11px/1 Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4);}
+  .crAl.crAlS span{position:relative;box-sizing:border-box;background:#fff;border:2px solid #DC2626;color:#B91C1C;border-radius:3px;}   /* the point is the box's top-right corner (the dot): the box stays grabbable under a map marker */
+  .crAl.crAlS span::after{content:'';position:absolute;right:-6px;top:-6px;width:8px;height:8px;border-radius:50%;background:#DC2626;border:1px solid #fff;}
+  .crAl.crAlM span{background:#1D4ED8;border:2px solid #fff;color:#fff;border-radius:50%;}
+  .crAl.leaflet-marker-draggable span{cursor:move;}
+  .alSteps{margin:4px 0 4px 18px;padding:0;font-size:9pt;color:#475569;} .alSteps li.done{color:#15803D;} .alSteps li.now{font-weight:700;color:#0f172a;}
+  .chip{display:inline-block;font-size:8pt;padding:0 6px;border-radius:9px;border:1px solid var(--slate-400);background:var(--slate-100);color:#334155;white-space:nowrap;}
+  .chip.chipOk{background:#DCFCE7;border-color:#86EFAC;color:#166534;} .chip.chipW{background:#FEF3C7;border-color:#FCD34D;color:#92400E;}
+.chip.chipG{background:#EDE9FE;border-color:#C4B5FD;color:#5B21B6;}
+.crSetups{border:1px solid #93C5FD;border-radius:6px;background:#F8FBFF;margin:6px 0;padding:4px 8px;}
+.crSetups .sec{margin:6px 0 2px;}
+h4.crSetH{margin:2px 0;font-size:10pt;color:var(--color-primary);}
+.itRow > .chip{flex:0 0 auto;}
+  .shCard{border:1px solid var(--color-border);border-radius:6px;margin:8px 0;padding:6px 8px;background:#fff;} .shCard.on{border-color:#93C5FD;background:#F8FBFF;}
+  .shHead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;} .shName{font-weight:600;border:none;background:none;padding:2px 0;text-align:left;color:var(--color-primary);overflow-wrap:anywhere;flex:1 1 100px;min-width:0;}
+  .shTg{font-size:9pt;white-space:nowrap;} .shBlk{border-top:1px dotted var(--line);margin-top:6px;padding-top:5px;}
+  .fRow>span{min-width:0;overflow-wrap:anywhere;flex:1 1 150px;} .fRow>span.unit{flex:0 0 auto;} .fRow input[type=range]{flex:1 1 90px;min-width:0;width:90px;}
+  .warnT{color:var(--warn);} button.danger{color:#B91C1C;border-color:#FCA5A5;} a.wk{font-size:8.5pt;margin-left:auto;}
+  h4.stH{margin:10px 0 2px;font-size:10pt;color:var(--color-primary);}
+  /* C1-3: drawing */
+  #mapBar .tbLbl{font-size:8.5pt;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.04em;}
+  .tbBtn{padding:3px 8px;font-size:9pt;white-space:nowrap;} .tbSep{flex:0 0 8px;}
+  .crTools{display:flex;flex-wrap:wrap;gap:4px;}
+  .crTool .leaflet-overlay-pane path.crItem,.crTool .crLabel,.crTool .crVx,.crTool .crItemMove{pointer-events:none!important;}
+  .crName{background:rgba(255,255,255,.85);border:none;box-shadow:none;padding:0 4px;font-size:8pt;color:#0f172a;white-space:nowrap;}
+  .crName::before{display:none;}
+  .crLabel span{display:inline-block;white-space:nowrap;font-weight:600;color:#0f172a;background:rgba(255,255,255,.8);padding:0 3px;border-radius:2px;transform:translate(-50%,-50%);cursor:pointer;}
+  .crLabel.leaflet-marker-draggable span{outline:2px solid var(--blue-600);cursor:move;}
+  .crDimTxt span{display:inline-block;white-space:nowrap;text-align:center;font-size:8.5pt;font-weight:600;color:#0f172a;background:rgba(255,255,255,.9);padding:1px 4px;border:1px solid #0f172a;border-radius:3px;transform:translate(-50%,-50%);line-height:1.2;}
+  .crDimTxt small{font-weight:400;font-size:7.5pt;}
+  .crVx span{display:block;width:14px;height:14px;background:#fff;border:2px solid var(--blue-600);border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.35);cursor:move;}
+  .crVxR span{width:12px;height:12px;margin:1px;border-radius:50%;border-color:#7C3AED;background:#F5F3FF;cursor:ew-resize;} .crRtPI span{border-color:#0F172A;}   /* 2026-11-17: fitted alignment: radius handle, PI */
+  .crVxM span{width:10px;height:10px;margin:2px;border-radius:50%;border-color:#64748B;opacity:.8;cursor:copy;}
+  .crLive{font-variant-numeric:tabular-nums;color:#1E3A8A;font-weight:600;}
+  .crOut{border:1px solid var(--color-border);border-left:4px solid var(--blue-600);border-radius:5px;background:#F8FBFF;padding:5px 8px;margin:6px 0;font-size:9.5pt;}
+  .crOut.bad{border-left-color:var(--fail);background:#FEF2F2;}
+  .crVxList summary{cursor:pointer;font-size:9pt;margin:6px 0 2px;} .crVxList table.tbl td input{width:100%;min-width:90px;}
+  .itGrp{margin:6px 0;} .itGrpH{font-size:8.5pt;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.04em;margin:4px 0 2px;}
+  .itRow{display:flex;align-items:center;gap:6px;border-bottom:1px dotted var(--line);padding:2px 0;} .itRow.on{background:#EFF6FF;}
+  .itSel{flex:1 1 auto;min-width:0;text-align:left;border:none;background:none;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .itSum{flex:0 1 auto;font-size:8.5pt;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%;} .itDel{padding:0 7px;border:none;background:none;color:#B91C1C;font-size:12pt;}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;}
+  details.crSteps{margin:4px 0;} details.crSteps>summary{cursor:pointer;font-size:9pt;color:var(--color-primary);}
+  /* C2-1: cranes */
+  .crCard .shName{flex:1 1 160px;} .crCard code{font-size:8.5pt;} .crStat.err{color:var(--fail);} .crStat.warn{color:var(--warn);}
+  input.crRb{width:60px;}
+  dialog.crDlg{width:min(980px,calc(100vw - 16px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--slate-400);border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.3);}
+  dialog.crDlg::backdrop{background:rgba(15,23,42,.35);}
+  .crDlgHead,.crDlgFoot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--slate-100);border-bottom:1px solid var(--color-border);position:sticky;top:0;z-index:2;}
+  .crDlgFoot{border-top:1px solid var(--color-border);border-bottom:none;justify-content:flex-end;bottom:0;top:auto;}
+  .crDlgBody{padding:0 12px 8px;}
+  textarea.crChartTxt{font-family:ui-monospace,Consolas,monospace;font-size:8.5pt;white-space:pre;overflow-wrap:normal;overflow-x:auto;min-height:140px;}
+  .crPrev{max-height:320px;overflow:auto;} .crPrev table.tbl{width:auto;} .crPrev td,.crPrev th{padding:1px 5px;font-size:8.5pt;}
+  td.crBlank{background:#F1F5F9;} td.crInc,span.crInc{background:#FEF3C7;}
+  /* C2-2: placement */
+  .crHandle.crCor span{border-color:#0F172A;color:#0F172A;}
+  .crPt span{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font:700 11pt/1 var(--font-ui);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:move;}
+  .crPtP span{background:#2563EB;} .crPtS span{background:#059669;}
+  /* C4: ground pressures on the map, the Ground tab */
+  .crGrLbl{pointer-events:none!important;} .crGrLbl .gl{display:inline-block;white-space:nowrap;font-size:8pt;line-height:1.2;background:rgba(255,255,255,.92);border:1px solid #94A3B8;border-left:4px solid;border-radius:3px;padding:0 4px;color:#0f172a;}
+  .crGrLbl .gl.over{background:#FEE2E2;font-weight:600;} .crGrLbl .gl.est{font-style:italic;}
+  table.grTbl tr.gov td{font-weight:600;} table.tbl td.ng{color:var(--fail);font-weight:600;}
+  .crLiftLbl{pointer-events:none!important;} .crLiftLbl .lv{display:inline-block;white-space:nowrap;font-size:8.5pt;line-height:1.25;background:rgba(255,255,255,.94);border:1px solid #94A3B8;border-left:4px solid;border-radius:3px;padding:1px 5px;color:#0f172a;}
+  .crLiftLbl .lv i{font-style:normal;font-weight:700;margin-right:2px;}
+  .lv{border-color:#059669;} .lv-ok{border-left-color:#059669;} .lv-caution{border-left-color:#D97706;} .lv-critical{border-left-color:#EA580C;} .lv-over,.lv-np{border-left-color:#DC2626;} .crIdle{pointer-events:none!important;} .crIdle span{display:inline-block;white-space:nowrap;font-size:8.5pt;line-height:1.25;background:rgba(255,255,255,.94);border:1px dashed #94A3B8;border-left:4px solid #94A3B8;border-radius:3px;padding:1px 5px;color:#475569;} .crIdle i{font-style:normal;font-weight:700;margin-right:2px;}   /* 2026-11-17: a setup with no lift yet (neutral boom) */
+  span.lv{border:1px solid;border-radius:9px;padding:0 6px;font-size:8pt;white-space:nowrap;} span.lv.lv-ok{background:#DCFCE7;color:#166534;border-color:#86EFAC;} span.lv.lv-caution{background:#FEF3C7;color:#92400E;border-color:#FCD34D;}
+  span.lv.lv-critical{background:#FFEDD5;color:#9A3412;border-color:#FDBA74;} span.lv.lv-over,span.lv.lv-np{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5;}
+  .crLiftLbl .lv{border-radius:3px;font-size:8.5pt;padding:1px 5px;background:rgba(255,255,255,.94);color:#0f172a;border-color:#94A3B8;}
+  table.lfTbl td,table.lfTbl th{font-size:8.5pt;padding:2px 4px;}
+  ul.lfFlags{margin:4px 0;padding-left:18px;font-size:9pt;} .lfFlags li.lf-stop{color:#B91C1C;font-weight:600;} .lfFlags li.lf-warn{color:var(--warn);} .lfFlags li.lf-info{color:#475569;}
+  /* C3-2: 3D clearance flags on the map */
+  .crC3 span{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font:700 10pt/1 var(--font-ui);color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);}
+  .crC3-stop span{background:#DC2626;} .crC3-warn span{background:#D97706;}
+  /* C3-2: the elevation dock under the map */
+  #elevDock{flex:0 0 auto;border-top:1px solid var(--color-border);background:var(--slate-50);max-height:320px;overflow:auto;}
+  #elevDock .elBar{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:3px 10px;} #elevDock .elBar button{padding:1px 8px;font-size:8.5pt;}
+  #el3d{height:300px;position:relative;} #el3d canvas{display:block;touch-action:none;} #elevDock.v3{max-height:none;}
+  .elMode button{padding:1px 8px;font-size:8.5pt;} .elMode button[aria-pressed="true"]{background:#DBEAFE;border-color:var(--blue-600);color:#1E3A8A;font-weight:600;}
+  /* C5: girder lifts */
+  .tgCg span,.tgHk span,.tgGov span{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font:700 9pt/1 var(--font-ui);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:move;}
+  .tgCg span{background:#7C3AED;} .tgHk span{background:#B45309;} .tgGov span{background:transparent;border:3px solid #DC2626;color:#DC2626;box-shadow:none;cursor:default;}
+  .tgWay span{background:#7C3AED;font-size:8.5pt;} .tgPt span{border-radius:4px;}
+  #tlElev svg{display:block;max-width:100%;height:auto;}
+  #elSvg{padding:0 6px 4px;} #elSvg svg{display:block;max-width:100%;height:auto;}
+  /* C6: route labels on the map */
+  .crTool .leaflet-overlay-pane path.crRtPath,.crTool .leaflet-overlay-pane path.crRtMk{pointer-events:none!important;}   /* a drawing tool's clicks pass through the routes */
+  .crRtLbl{pointer-events:none!important;} .crRtLbl span{display:inline-block;white-space:nowrap;font-size:8pt;line-height:1.2;background:rgba(255,255,255,.92);border:1px solid #94A3B8;border-left:4px solid #059669;border-radius:3px;padding:0 4px;color:#0f172a;transform:translate(-50%,-140%);}
+  .crRtLbl span.rt-warn{border-left-color:#D97706;} .crRtLbl span.rt-stop{border-left-color:#DC2626;background:#FEF2F2;}
+  .tgWrap{margin:6px 0;max-width:100%;overflow-x:auto;} .tgWrap svg{display:block;border:1px solid #E2E8F0;border-radius:4px;}   /* 2026-11-17: Route tab, Vehicle and load */
+  #mbStatus button[data-rtb]{margin-left:6px;}
+  /* C8: terrain */
+  .crLvl{pointer-events:none!important;} .lvb{display:inline-block;white-space:nowrap;font-size:8pt;line-height:1.25;border:1px solid;border-radius:9px;padding:0 6px;}
+  .lvb-ok{background:#DCFCE7;color:#166534;border-color:#86EFAC;} .lvb-warn{background:#FEF3C7;color:#92400E;border-color:#FCD34D;} .lvb-stop,.lvb-none{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5;}
+  .crLvl .lvb{font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.3);}
+  .crTrCl{pointer-events:none!important;} .crTrCl span{display:inline-block;transform:translate(-50%,-50%);font-size:7.5pt;color:#7C2D12;background:rgba(255,255,255,.75);padding:0 2px;border-radius:2px;}
+  .crTrTag{font-size:7.5pt;color:#92400E;} .trProf svg{display:block;max-width:100%;height:auto;}
+  /* C9: Crane tab */
+  .crnBar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0 8px;} .crnBar select{max-width:100%;min-width:0;} #crnSel{min-width:min(320px,100%);max-width:min(560px,100%);}
+  .crnGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:0 14px;} .crnFig{overflow-x:auto;overscroll-behavior-x:contain;} .crnFig svg{display:block;max-width:100%;height:auto;}
+  @media screen and (max-width:899.98px){ .crnFig svg{max-width:none;width:600px;} }   /* phones: the figure at a readable size, scrolled inside its card */
+  .crnA{background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;border-radius:3px;padding:0 4px;} .crnS{color:#475569;} tr.crnRowA td{background:#FFFBEB;}
+  #crnTbl td{font-size:8.5pt;}
+  /* C2-3: Picks tab */
+  #pkTbl td,#pkTbl th{font-size:8.5pt;padding:2px 4px;white-space:nowrap;} .lfDot{margin-right:3px;} .lfDot.lf-stop{color:#B91C1C;} .lfDot.lf-warn{color:var(--warn);} .lfDot.lf-info{color:#64748B;}
+  details.pkDet{border:1px solid var(--color-border);border-radius:6px;padding:4px 8px;margin:6px 0;background:#fff;} details.pkDet:target,details.pkDet[open]{background:#FCFDFF;}
+  .rp-host{container-type:inline-size;}
+  @container (max-width:999.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }
+  /* phone / narrow: the map first, full width; the input panels below it (engineer decision 2026-11-16) */
+  @media screen and (max-width:899.98px){
+    html,body{overflow:visible;height:auto;}
+    #app{height:auto;min-height:100vh;}
+    #main{flex-direction:column;}
+    #outputPanel{order:-1;}
+    #out{overflow:visible;} #out.plan{overflow:hidden;}
+    #out>[data-opane="plan"],#planPane{height:auto;} #mapWrap{flex:none;height:62vh;min-height:300px;}
+    #inputPanel{flex:none;width:auto;max-width:none;border-right:none;border-top:2px solid var(--ink);overflow:visible;padding-bottom:16px;}
+    .inTabs{top:0;}
+    #out .rp-bar select{max-width:calc(100vw - 48px);}
+  }
+  @media print{
+    html,body{overflow:visible;height:auto;} #app{height:auto;}
+    #hdrBtns,#notices,.inTabs,#tabBar,#inputPanel,#mapBar,#appFoot{display:none!important;}
+    body:has(#tabBar [data-otab="rpt"][aria-selected="true"]) #hdr{display:none!important;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hdr">
+    <div class="titleRow">
+      <div>
+        <h1>Crane Pick Analyzer<span class="aid" title="A lift-planning aid: the lift plan, the crane's own charts and the site checks govern">LIFT-PLANNING AID</span></h1>
+        <div class="byline">Units: US customary (ft, kip, psf / ksf) <span id="saveState" aria-live="polite"></span></div>
+        <a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a>
+      </div>
+      <div id="hdrBtns">
+        <span id="hdrUR">
+        <button type="button" id="bUndo" title="Undo the last change (Ctrl+Z)" disabled>Undo</button>
+        <button type="button" id="bRedo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>Redo</button>
+        </span>
+        <input type="file" id="fImport" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </header>
+  <div id="main">
+    <aside id="inputPanel" aria-label="Inputs">
+      <div class="inTabs" role="tablist" id="inTabs"></div>
+      <div id="inPanes"></div>
+    </aside>
+    <main id="outputPanel">
+      <div id="tabBar" role="tablist"></div>
+      <div id="notices" role="status" aria-live="polite"></div>
+      <div id="out"></div>
+    </main>
+  </div>
+  <footer id="appFoot"><span>Crane Pick Analyzer v0.9 (phase C9: site, plan sheets, drawing, cranes, lifts, heights, 3D, ground, girder lifts, route, drawings, summary, terrain, crane tab) · units: ft, kip, psf / ksf</span><span>Lift-planning aid</span></footer>
+</div>
+<script>
+  window.CranePickApp && window.CranePickApp.start();
+</script>
+</body>
+</html>

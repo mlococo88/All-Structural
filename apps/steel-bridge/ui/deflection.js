@@ -26,14 +26,15 @@
   const S = { R: null, key: '', err: '', busy: false, view: 't10', sel: null, selFor: null, all: null };   // sel: the girder line chosen on this tab (null: the plate girder's own line); all: every line's camber
   const OPEN = new Set();
   const COMP = [['steel', 'Steel + cross-frames'], ['wet', 'Wet deck (deck, haunch, SIP forms)'], ['sd', 'DC2 + DW'], ['ut', 'Existing utilities']];
-  const STATUS = { pass: ['--pass', 'PASS'], fail: ['--fail', 'FAIL'], warn: ['--warn', 'PASS (exceeds the preferred limit: warning)'], na: ['--warn', 'Reported, not checked (exterior girder under the owner rule)'] };
+  const STATUS = { pass: ['--pass', 'PASS'], fail: ['--fail', 'FAIL'], warn: ['--warn', 'PASS (exceeds the preferred limit: warning)'], na: ['--warn', 'Reported, not checked (exterior girder under the owner rule)'], review: ['--warn', 'REVIEW (exceeds the optional criterion: information, not a failure)'] };   // review: SBDLV (2026-12-03)
   const ptName = t => `Span ${t.k + 1}, ${t.q === 0 ? '0.0L' : t.q === 10 ? '1.0L' : '0.' + t.q + 'L'}`;
 
   /* ---------- the tab's values (no DOM) ---------- */
   function model(R) {
     if (!R || (R.errors && R.errors.length)) return null;
     const c = R.camber, comps = COMP.filter(([k]) => k !== 'ut' || c.ut).map(([k, name]) => ({ k, name, y: c[k] }));
-    const ll = (R.lld || []).map(q => ({ k: q.k, L: q.L, x: q.x, gD: q.gD, perLane: q.perLane, case: q.case, d: q.d, lim: q.lim, ratio: q.ratio, pref: q.pref, limP: q.limP, dc: q.d / q.lim, status: q.status, ok: q.ok, own: q.own }));
+    const ll = (R.lld || []).map(q => ({ k: q.k, L: q.L, x: q.x, gD: q.gD, perLane: q.perLane, case: q.case, d: q.d, lim: q.lim, ratio: q.ratio, pref: q.pref, limP: q.limP, dc: q.d / q.lim, status: q.status, ok: q.ok, both: q.both || null, own: q.own,
+      ...(q.pair ? { pair: q.pair, cs: q.cs, lanes: q.lanes, dPref: q.dPref, cPref: q.cPref } : {}) }));   // DPAIR (2026-12-07): the two lane cases with a mountable sidewalk
     const at = SH().at, node = x => { const i = c.x.findIndex(v => Math.abs(v - x) < 1e-6); return i; };
     const pts = SH().tenths(R.sup).map(t => { const v = {}; comps.forEach(o => { v[o.k] = at(c.x, o.y, t.x); }); v.total = at(c.x, c.total, t.x); return { k: t.k, q: t.q, x: t.x, node: node(t.x), v }; });
     const max = R.spans.map((L, k) => { const a = R.supIdx[k], b = R.supIdx[k + 1]; let i = a; for (let j = a; j <= b; j++) if (c.total[j] > c.total[i]) i = j; return { k, i, x: c.x[i], total: c.total[i] }; });
@@ -45,9 +46,11 @@
     const DF = R.df, S0 = R.settings, O = Mo.ll[0] && Mo.ll[0].own, sw = (P.analysis || {}).deflSidewalk || 'auto';
     const swTxt = { auto: 'Automatic (a sidewalk on the Cross-section tab)', yes: 'Yes', no: 'No' }[sw] || esc(sw);
     const xs = P.xs || {}, swXs = ['L', 'R'].some(k => xs.sidewalks && xs.sidewalks[k] && +xs.sidewalks[k].w > 0);
-    const why = O
-      ? `Owner rule <b>${esc(O.cite)}</b> (OWN19, mandatory): ${esc(O.rule.text)}. Sidewalk or pedestrians: <b>${O.sw ? 'yes' : 'no'}</b> (${O.swHow === 'cross-section sidewalks' ? `automatic: ${swXs ? 'a sidewalk' : 'no sidewalk'} on the <a href="#" data-goto="xsec">Cross-section tab</a>` : 'entered on the <a href="#" data-goto="loads">Loads tab</a>, Analysis settings'}), so <b>L/${O.req}</b>${O.uR > O.req ? `; the L/${O.uR} entered on the <a href="#" data-goto="loads">Loads tab</a> is stricter and is used` : ''}.${O.pref ? ` Preferred limit L/${O.pref} (a warning when exceeded).` : ''}${O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}`
-      : `No owner rule for the live load deflection (owner ${esc((P.ownerRules || {}).owner || 'AASHTO')}): the optional criterion of AASHTO LRFD 10th Ed. Art. 2.5.2.6.2, the L/${f(S0.deflLimit, 0)} entered on the <a href="#" data-goto="loads">Loads tab</a> (Analysis settings). 2.5.2.6.2 gives L/800 for vehicular load and L/1000 for vehicular and pedestrian load; with no owner rule the sidewalk setting (Loads tab: ${swTxt}${swXs ? '; the cross-section has a sidewalk' : ''}) does not change the limit, so enter 1000 there for a bridge with pedestrian use.`;
+    const PRq = Mo.ll.find(q => q.pair), why = PRq
+      ? `${O ? `Owner rule <b>${esc(O.cite)}</b> (OWN19, mandatory): ${esc(O.rule.text)}. Sidewalk or pedestrians: <b>${O.sw ? 'yes' : 'no'}</b> (${O.swHow === 'cross-section sidewalks' ? 'automatic: a sidewalk on the <a href="#" data-goto="xsec">Cross-section tab</a>' : 'entered in <a href="#" data-goto="loads" data-sbset="analysis.deflSidewalk">Settings › Analysis and limit states</a>'}). ` : `No owner rule for the live load deflection (owner ${esc((P.ownerRules || {}).owner || 'AASHTO')}): the optional criterion of 2.5.2.6.2, the L/${f(S0.deflLimit, 0)} entered in <a href="#" data-goto="loads" data-sbset="analysis.deflLimit">Settings › Analysis and limit states</a>, for both lane cases (a deflection over it is REVIEW, not FAIL). `}<b>The sidewalk is mountable, so each lane case has its own limit</b> (see the card "Live load deflection, the two lane cases" below): case 1 L/${PRq.pair[0].rq}, case 2 L/${PRq.pair[1].rq}; the governing case's limit is in the table.${O && O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}`
+      : O
+      ? `Owner rule <b>${esc(O.cite)}</b> (OWN19, mandatory): ${esc(O.rule.text)}. Sidewalk or pedestrians: <b>${O.sw ? 'yes' : 'no'}</b> (${O.swHow === 'cross-section sidewalks' ? `automatic: ${swXs ? 'a sidewalk' : 'no sidewalk'} on the <a href="#" data-goto="xsec">Cross-section tab</a>` : 'entered in <a href="#" data-goto="loads" data-sbset="analysis.deflSidewalk">Settings › Analysis and limit states</a>'}), so <b>L/${O.req}</b>${O.uR > O.req ? `; the L/${O.uR} entered in <a href="#" data-goto="loads" data-sbset="analysis.deflLimit">Settings › Analysis and limit states</a> is stricter and is used` : ''}.${O.pref ? ` Preferred limit L/${O.pref} (a warning when exceeded).` : ''}${O.rep ? ` Applied to the typical interior beam only: this plate girder takes cross-section girder G${O.line + 1} (exterior), so it is reported, not checked.` : ''}`
+      : `No owner rule for the live load deflection (owner ${esc((P.ownerRules || {}).owner || 'AASHTO')}): the optional criterion of AASHTO LRFD 10th Ed. Art. 2.5.2.6.2, the L/${f(S0.deflLimit, 0)} entered in <a href="#" data-goto="loads" data-sbset="analysis.deflLimit">Settings › Analysis and limit states</a>. 2.5.2.6.2 gives L/800 for vehicular load and L/1000 for vehicular and pedestrian load; with no owner rule the sidewalk setting (<a href="#" data-sbset="analysis.deflSidewalk">Settings</a>: ${swTxt}${swXs ? '; the cross-section has a sidewalk' : ''}) does not change the limit, so enter 1000 there for a bridge with pedestrian use. <b>The criteria of 2.5.2.6.2 are optional</b> and no owner rule mandates one here, so a deflection over this limit is information: REVIEW in the verdict, not FAIL (an owner rule that mandates the limit, RIDOT or MassDOT, makes it FAIL).`;
     const dfWhere = DF.manual ? 'entered: <a href="#" data-goto="loads">Loads input tab</a>' : DF.pulled ? 'pulled from LL &amp; DL Distribution: <a href="#" data-goto="loads">Loads input tab</a>'
       : `worked on the <a href="#" data-gotab="loads">Loads &amp; LLDF tab</a>${R.line != null ? ` (cross-section girder G${R.line + 1}, step g<sub>Δ</sub> of each span region)` : ''}`;
     const prefCol = !!(O && O.pref);
@@ -58,13 +61,39 @@
       return `<li><b>Span ${q.k + 1}</b> (L = ${f(q.L, 2)} ft; largest at x = ${f(q.x, 2)} ft, governing per-lane case ${esc(q.case || '—')}):<br>
         Δ<sub>lim</sub> = 12L / ${q.ratio} = 12(${f(q.L, 2)}) / ${q.ratio} = <b>${f(q.lim, 3)} in</b> ${wk('an.defl.lim' + (q.k + 1))}<br>
         Δ<sub>LL</sub> = g<sub>Δ</sub> · max(Δ<sub>truck</sub>(1 + IM), 0.25Δ<sub>truck</sub>(1 + IM) + Δ<sub>lane</sub>) = ${f(q.gD, 3)} × ${f(q.perLane, 3)} = <b>${f(q.d, 3)} in</b> ${wk('an.defl.LL' + (q.k + 1))}<br>
-        D/C = Δ<sub>LL</sub> / Δ<sub>lim</sub> = ${f(q.d, 3)} / ${f(q.lim, 3)} = <b>${f(q.dc, 3)}</b> → <span style="color:var(${st[0]});font-weight:600">${st[1]}</span>${q.limP ? `; preferred Δ<sub>pref</sub> = 12(${f(q.L, 2)}) / ${q.pref} = ${f(q.limP, 3)} in, Δ<sub>LL</sub> / Δ<sub>pref</sub> = ${f(q.d / q.limP, 3)}` : ''}</li>`; }).join('');
+        D/C = Δ<sub>LL</sub> / Δ<sub>lim</sub> = ${f(q.d, 3)} / ${f(q.lim, 3)} = <b>${f(q.dc, 3)}</b>${q.pair ? ` (lane case ${q.cs}, governing ${wk('an.defl.gov' + (q.k + 1))})` : ''} → <span style="color:var(${st[0]});font-weight:600">${st[1]}</span>${q.limP ? `; preferred Δ<sub>pref</sub> = 12(${f(q.L, 2)}) / ${q.pref} = ${f(q.limP, 3)} in, ${q.pair ? `case ${q.cPref} ` : ''}Δ / Δ<sub>pref</sub> = ${f((q.pair ? q.dPref : q.d) / q.limP, 3)}` : ''}</li>`; }).join('');
     return card(`Live load deflection, girder ${j != null ? lineName(P, j) : esc(R.girder.label || R.girder.id)} (AASHTO LRFD 10th Ed. Art. 2.5.2.6.2, 3.6.1.3.2)`, `
       <div class="tscroll"><table class="tbl"><thead><tr><th>Span</th><th>L (ft)</th><th>x (ft)</th><th>g<sub>Δ</sub></th><th>Δ per lane (in)</th><th class="lft">Governing case</th><th>Δ<sub>LL+IM</sub> (in)</th><th>Δ<sub>lim</sub> (in)</th>${prefCol ? '<th>Preferred (in)</th>' : ''}<th>D/C</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="note"><b>Limit:</b> ${why}</p>
       <p class="note"><b>Loading (3.6.1.3.2):</b> the larger of the design truck alone and 25 % of the design truck with the design lane load, IM ${f(S0.im, 0)} % on the truck (not on the lane), per lane; the engine keeps the larger of the two at each section and names the governing one. Truck axles that do not add to the deflection are neglected (3.6.1.3.1). Sections at the 1/20 points of each span; stiffness: short-term composite n${R.crack.length ? ', cracked zones as below' : ''}.</p>
+      ${R.bEI ? `<p class="note" id="df-bridge-ei"><b>Stiffness: the bridge's, shared equally (2.5.2.6.2).</b> With all design lanes loaded and all girders deflecting equally, the deflection is worked on the sum of the girders' stiffness divided by the number of girders: at every station I<sub>avg</sub>(x) = Σ I<sub>n,j</sub>(x) / N<sub>b</sub> over the ${R.bEI.nb} cross-section girder lines (${R.bEI.types.map(t => `${esc(t.label)} on ${t.lines.map(k => 'G' + (k + 1)).join(', ')}`).join('; ')}), not this girder's own I<sub>n</sub>${R.bEI.same ? ' (every line has the same plates here, so I<sub>avg</sub> = I<sub>n</sub>)' : ''}. Every straight girder line therefore has the same live load deflection. Δ per lane is one lane on a girder of I<sub>avg</sub>; by span: ${Mo.ll.map(q => `span ${q.k + 1} ${wk('an.defl.EI' + (q.k + 1), 'EI<sub>avg</sub> §')}`).join(', ')}.</p>` : ''}
       <p class="note"><b>Distribution factor for deflection g<sub>Δ</sub>:</b> all design lanes loaded and all girders deflecting equally (2.5.2.6.2), multiple presence included; ${esc(DF.src)}; ${dfWhere}. By span: ${Mo.ll.map(q => `span ${q.k + 1} ${f(q.gD, 3)}`).join(', ')}.</p>
       <ul class="note" style="margin:6px 0 0 18px;padding:0">${work}</ul>`, 'df-ll');
+  }
+
+  /* SBDL2 (2026-12-03, engineer: show both LL deflection cases): the two loading cases of 3.6.1.3.2 per span, each at its own largest
+     station (engine R.lld[].both, worked in steps an.defl.tr<k> and an.defl.ln<k>), the governing one marked; display only */
+  function bothHtml(Mo) {
+    if (!Mo.ll.some(q => q.both)) return '';
+    const cell = (q, c, id) => { const z = q.both[c]; if (!z) return '<td>—</td><td>—</td>'; const g = q.both.gov === c;
+      return `<td>${f(z.x, 2)}</td><td${g ? ' style="font-weight:600"' : ''}>${f(z.d, 3)} ${wk(id + (q.k + 1))}${g ? ' ◀ governs' : ''}</td>`; };
+    return card('Live load deflection, both loading cases (AASHTO LRFD 10th Ed. Art. 3.6.1.3.2)', `<div class="tscroll"><table class="tbl"><thead><tr><th>Span</th><th>g<sub>Δ</sub></th><th>(a) x (ft)</th><th>(a) Truck with IM alone, Δ (in)</th><th>(b) x (ft)</th><th>(b) 25 % truck with IM + lane, Δ (in)</th><th>Δ<sub>LL</sub> = larger (in)</th></tr></thead><tbody>${
+      Mo.ll.filter(q => q.both).map(q => `<tr><td>${q.k + 1}</td><td>${f(q.gD, 3)}</td>${cell(q, 'T', 'an.defl.tr')}${cell(q, 'L', 'an.defl.ln')}<td><b>${f(q.d, 3)}</b> ${wk('an.defl.LL' + (q.k + 1))}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note"><b>Both loading cases (3.6.1.3.2):</b> (a) the design truck with IM alone; (b) 25 % of the design truck with IM plus the design lane load (no IM on the lane). Each is × g<sub>Δ</sub> at its own largest station of the span (the 1/20 points); the larger is Δ<sub>LL</sub>, checked above, and is marked "governs". Worked in the steps below (§).</p>`, 'df-both');
+  }
+
+  /* DPAIR (engineer's decision 2026-12-07; display only): a mountable sidewalk: the two lane cases of the LL deflection, each against its
+     own limit (engine R.lld[].pair, worked in steps an.defl.vg/vd/vlim/vdc<k>, an.defl.pg/pd/plim/pdc<k>, an.defl.gov<k>), the governing
+     one marked, and the rule as a note (SBDAnalysis.pairWhy, the text of the steps' notes) */
+  function pairHtml(Mo, P) {
+    const L = Mo.ll.filter(q => q.pair); if (!L.length) return '';
+    const nm = c => (c === 1 ? 'Case 1: lanes between the barriers (vehicles may be on the mountable sidewalk; no pedestrians)' : 'Case 2: lanes curb to curb (pedestrians on the sidewalk)');
+    const rows = L.map(q => q.pair.map(c => { const t = c.c === 1 ? 'v' : 'p', k1 = q.k + 1, g = q.cs === c.c;
+      return `<tr${g ? ' style="font-weight:600"' : ''}><td>${c.c === 1 ? k1 : ''}</td><td class="lft">${nm(c.c)}</td><td>${c.NL != null ? c.NL : '—'}</td><td>${f(c.gD, 4)} ${wk(`an.defl.${t}g${k1}`)}</td><td>${f(c.d, 3)} ${wk(`an.defl.${t}d${k1}`)}</td><td>L/${c.rq} = ${f(c.lim, 3)} ${wk(`an.defl.${t}lim${k1}`)}</td><td>${f(c.dc, 3)} ${wk(`an.defl.${t}dc${k1}`)}</td><td>${c.limP ? `L/${c.pref} = ${f(c.limP, 3)}${c.warn ? ' (exceeded: warning)' : ''}` : '—'}</td><td>${g ? `◀ governs ${wk('an.defl.gov' + k1)}` : ''}</td></tr>`; }).join('')).join('');
+    const own = (P.ownerRules || {}).owner || 'AASHTO', two = L[0].lanes && L[0].lanes.two, why = AN().pairWhy ? AN().pairWhy(L[0]) : '';
+    return card('Live load deflection, the two lane cases (mountable sidewalk)', `<div class="tscroll"><table class="tbl"><thead><tr><th>Span</th><th class="lft">Lane case</th><th>N<sub>L</sub></th><th>g<sub>Δ</sub></th><th>Δ (in)</th><th>Δ<sub>lim</sub> (in)</th><th>D/C</th><th>Preferred (in)</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note"><b>Rule (engineer's decision 2026-12-07):</b> ${esc(why)}</p>
+      <p class="note">Each case's Δ = its g<sub>Δ</sub> × the same per-lane deflection (the larger of 3.6.1.3.2 (a) and (b)); D/C = Δ / Δ<sub>lim</sub> of that case; the case with the larger D/C is the span's result in the table above, the summary and the verdict. The span fails${['RIDOT', 'MassDOT'].includes(own) ? '' : ' (REVIEW, no owner rule)'} when either case exceeds its own limit. ${two ? `The lanes of each case are worked on the <a href="#" data-gotab="an">Analysis tab</a> (steps an.case.w1, NL1, w2, NL2) and the two cases also govern the other checks.` : `For owner ${esc(own)} the curb-to-curb case is used for the deflection only (its lanes: steps an.defl.lane.w2, NL2 below); every other check keeps the one live-load case with the lanes between the barriers.`} The sidewalk setting <a href="#" data-goto="loads" data-sbset="analysis.deflSidewalk">Sidewalk or pedestrians</a>: No puts both cases at the vehicular limit (the larger g<sub>Δ</sub> governs, as before); Yes or Automatic with this mountable sidewalk: case 2 at the limit with pedestrians. The preferred limit (MassDOT, preferably L/1000) applies to a case checked at the vehicular limit.</p>`, 'df-pair');
   }
 
   /* ---------- dead-load deflections and camber ---------- */
@@ -96,7 +125,7 @@
       <li><b>Wet deck:</b> deck, haunch and SIP forms (DC1 wet, ${f(R.loads.DC1wet, 4)} klf), the whole deck at once on the steel section I<sub>s</sub>.</li>
       <li><b>DC2 + DW:</b> ${f(R.loads.DC2, 4)} + ${f(R.loads.DW, 4)} klf on the long-term composite section (3n)${R.h0 ? ', haunch taken as 0 in the composite stiffness (owner rule OWN8 or the Loads tab setting)' : ''}; ${crack}.</li>
       ${R.camber.ut ? `<li><b>Existing utilities:</b> ${f(R.loads.UT, 4)} klf on the steel section I<sub>s</sub>.</li>` : ''}
-      <li><b>Live load:</b> HL-93 on the short-term composite section (n), with the same cracked zones, × g<sub>Δ</sub>.</li>
+      <li><b>Live load:</b> HL-93 on the short-term composite section (n), with the same cracked zones, × g<sub>Δ</sub>${R.bEI ? '; the stiffness is the average of all the girder lines (the bridge stiffness shared equally, 2.5.2.6.2)' : ''}.</li>
       <li>Exact beam deflections of the shared beam engine (stiffness method, the stiffness of each plate segment, loads applied exactly); ${R.cont ? 'continuous spans' : 'simple spans'}. Downward positive.</li></ul>
       <p class="note" style="margin-top:6px"><b>Not included:</b></p><ul class="note" style="margin:4px 0 0 18px;padding:0">
       <li>The deck placement sequence${R.seq ? ` (${R.seq.pours.length} pours, on the Analysis tab)` : ''}: it enters the noncomposite moments M<sub>DCc</sub> only; the wet-deck camber is for the whole deck placed at once on the steel section.</li>
@@ -109,7 +138,11 @@
   const isDefl = s => /^an\.(defl\.|camber)/.test(s.id);
   function stepsHtml(R) {
     const list = R.steps.filter(isDefl), G = AUI() && AUI().groups ? AUI().groups('x', list) : null;
-    const item = q => `<li id="st-${esc(q.id)}"${q.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(q.label)}${q.ref ? `<span class="ref">${esc(q.ref)}</span>` : ''}</div><div>${ST().line(q, true)}</div>${q.note ? `<div class="nt">${window.SBDSub.html(q.note)}</div>` : ''}</li>`;
+    /* SBNG (2026-11-24; display only): SA3 of each span (R.lld status) marks its step: a failing span its deflection an.defl.LL<k> red "NG", a
+       span over the owner's preferred limit (a warning) its step an.defl.pref<k> amber "Warning" (ui/sub.js mark) */
+    const MK = window.SBDSub.stepSt((R.lld || []).map(q => q.status === 'fail' ? { step: `an.defl.LL${q.k + 1}`, st: 'fail' } : q.status === 'warn' ? { step: `an.defl.pref${q.k + 1}`, st: 'warn' } : q.status === 'review' ? { step: `an.defl.LL${q.k + 1}`, st: 'warn' } : null)
+      .concat((R.lld || []).flatMap(q => (q.pair || []).filter(c => !c.ok && q.status !== 'na').map(c => ({ step: `an.defl.${c.c === 1 ? 'v' : 'p'}dc${q.k + 1}`, st: q.status === 'review' ? 'warn' : 'fail' })))));   // DPAIR: a case over its own limit   // SBDLV: over the optional criterion, amber
+    const item = q => { const k = window.SBDSub.mark(q, MK); return `<li id="st-${esc(q.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(q.label)}${q.ref ? `<span class="ref">${esc(q.ref)}</span>` : ''}</div><div>${ST().line(q, true)}</div>${q.note ? `<div class="nt">${window.SBDSub.html(q.note)}</div>` : ''}</li>` };
     return card('Worked steps', `<p class="note">AASHTO LRFD 10th Ed. (2024). The engine's own steps (the same ids as before; the analysis' other steps are on the <a href="#" data-gotab="an">Analysis tab</a>: the girder steel weight, the cracked zones, the stiffness of each segment).</p>${G ? ST().groupsHTML(G, { open: OPEN, item }) : `<ul class="steps">${list.map(item).join('')}</ul>`}`, 'df-steps');
   }
 
@@ -125,6 +158,7 @@
     const D = window.SBDDrawings; if (D && D.plateGirderOf) return D.plateGirderOf(P, j, nbOf(P));
     const k = P.girders.findIndex(g => AN().lineOf(P, g) === j); return k >= 0 ? k : 0;
   }
+  const M_lines = (P, pg) => (window.SBDModel && window.SBDModel.typeLines ? window.SBDModel.typeLines(P, pg) : []);   // BEFF: the lines worked on the type's card
   const lineName = (P, j) => { const nb = nbOf(P); return `G${j + 1}${j === 0 || j === nb - 1 ? ' (exterior)' : ' (interior)'}`; };
   const pgName = (P, pg) => { const g = P.girders[pg] || {}; return esc(g.label || g.id || 'G' + (pg + 1)); };
   function lineRun(P, j, opt) {
@@ -133,7 +167,13 @@
     const pg = plateOf(P, j), g = P.girders[pg], own = AN().lineOf(P, g) === j;
     if (own) return { j, pg, own, R: AN().analyzeGirder(P, pg, opt) };
     if (g.loads && g.df) return { j, pg, own, err: `Plate girder ${g.label || g.id} carries the dead loads and factors of a hand-off for one girder line; girder line G${j + 1} cannot take them. Give G${j + 1} a plate girder of its own (Girders & plates tab).` };
-    const Q = JSON.parse(JSON.stringify(P)); Q.girders[pg].line = j;
+    const Q = JSON.parse(JSON.stringify(P)), MD = window.SBDModel;
+    // BEFF-2 (engineer's decision 2026-11-30; CLAUDE.md §4): a line with no type of its own takes its OWN b_eff: in the copy the type's line is j,
+    // so beffOf gives line j's tributary width (the type's entered value when Override b_eff is ticked); the flag is written as P reads it, so
+    // that the copy (whose type sits on line j) judges it as P does, and the type's own lines keep their own widths in the 2.5.2.6.2 average.
+    // Before (2026-11-25): Q.girders[pg].beff = MD.beffOf(P, g) (the type's b_eff on the type's line), beffOv = true.
+    if (MD && MD.beffOvOf && !MD.typeLines(P, pg).includes(j)) Q.girders[pg].beffOv = MD.beffOvOf(P, g);
+    Q.girders[pg].line = j;
     return { j, pg, own, R: AN().analyzeGirder(Q, pg, opt) };
   }
   /* every line's camber (dead loads only: opt.ll = false gives the same camber, computed before the live load) */
@@ -164,7 +204,7 @@
       ${errs.length ? `<div class="alert err">${errs.join('<br>')}</div>` : ''}
       <p class="note">in, downward +; camber = Δ<sub>steel</sub> + Δ<sub>wet</sub> + Δ<sub>DC2+DW</sub>${A.some(a => a.camber && a.camber.ut) ? ' + Δ<sub>UT</sub>' : ''} of each girder (its own dead loads: deck and overhang, DC2 and DW shares, cross-frame point loads; the plates of its plate girder). Each girder at the same fraction of its span (centerline spans). Click a girder to see its components, LL deflection and worked steps. Excludes the vertical profile.</p>
       <p class="note"><b>Basis:</b></p><ul class="note" style="margin:4px 0 0 18px;padding:0">
-      <li>A girder with no plate girder of its own takes the plates and the effective flange width b<sub>eff</sub> of the plate girder named on the girder selector (as the Drawings, SB2-DW1): an exterior girder on an interior plate girder has the interior b<sub>eff</sub>, so its composite stiffness is not its own (add an exterior plate girder on the <a href="#" data-goto="gird">Girders &amp; plates tab</a>).</li>
+      <li>A girder with no plate girder of its own takes the plates of the plate girder named on the girder selector (as the Drawings, SB2-DW1) and that type's b<sub>eff</sub> on its own line: the line's tributary width (4.6.2.6.1) unless the type's Override b<sub>eff</sub> is ticked, when it has the type's entered b<sub>eff</sub>, so its composite stiffness is not its own (add a plate girder of its own on the <a href="#" data-goto="gird">Girders &amp; plates tab</a>).</li>
       <li>Dead loads or distribution factors entered as overrides on the Loads tab for a plate girder apply to every girder that takes its plates.</li>
       <li>A tenth point between two analysis stations takes the value linear between them (stations about 1 ft apart).</li>
       <li>The LL deflection check (SA3) is reported once per plate girder, on its own girder, in the Summary tab and the Report summary.</li></ul>`, 'df-all');
@@ -181,13 +221,13 @@
     const pg = j != null ? plateOf(P, j) : gi, own = j == null || AN().lineOf(P, P.girders[pg]) === j;
     h += `<p class="note">Live load deflection check and dead-load deflections (camber) of girder <b>${j != null ? lineName(P, j) : pgName(P, gi)}</b>${j != null ? `, with the plates of plate girder <b>${pgName(P, pg)}</b>` : ''}, from its analysis (the engine of the <a href="#" data-gotab="an">Analysis tab</a>; nothing is calculated differently here). Inputs: <a href="#" data-goto="loads">Loads tab</a> (analysis settings, L/…, sidewalk, cracked zones).</p>`;
     if (!own) { const g = P.girders[pg], ext = j === 0 || j === nb - 1;
-      h += `<div class="alert">Girder ${lineName(P, j)} has no plate girder of its own: it takes the plates and the effective flange width b<sub>eff</sub> = ${f(g.beff, 1)} in of plate girder ${pgName(P, pg)} (${esc(g.position || '')}), as the Drawings do (SB2-DW1). Its dead loads and distribution factors are its own (loads module, cross-section girder G${j + 1}).${ext !== (g.position === 'exterior') ? ` An ${ext ? 'exterior' : 'interior'} girder's b<sub>eff</sub> (and so its composite stiffness) differs: add an ${ext ? 'exterior' : 'interior'} plate girder on the <a href="#" data-goto="gird">Girders &amp; plates tab</a> for its own plates and b<sub>eff</sub>.` : ''}</div>`; }
+      h += `<div class="alert">Girder ${lineName(P, j)} has no plate girder of its own: it takes the plates of plate girder ${pgName(P, pg)} (${esc(g.position || '')}), as the Drawings do (SB2-DW1), and the effective flange width b<sub>eff</sub> = ${f(window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g, j) : g.beff, 1)} in ${window.SBDModel && window.SBDModel.beffOvOf && window.SBDModel.beffOvOf(P, g) ? '(the type\'s entered value, Override b<sub>eff</sub>)' : M_lines(P, pg).includes(j) ? `(the tributary width of G${j + 1}, 4.6.2.6.1)${window.SBDSub && window.SBDSub.beffLink ? ' ' + window.SBDSub.beffLink(P, pg, j, 'worked') : ''}` : `(its own tributary width, 4.6.2.6.1: G${j + 1} is not a line of the type, so it takes the type's plates but its own b<sub>eff</sub>, engineer's decision BEFF-2, 2026-11-30)${window.SBDSub && window.SBDSub.beffLink ? ' ' + window.SBDSub.beffLink(P, pg, j, 'worked') : ''}`}. Its dead loads and distribution factors are its own (loads module, cross-section girder G${j + 1}).${ext !== (g.position === 'exterior') ? ` An ${ext ? 'exterior' : 'interior'} girder's plates may differ: add an ${ext ? 'exterior' : 'interior'} plate girder on the <a href="#" data-goto="gird">Girders &amp; plates tab</a> for its own plates.` : ''}</div>`; }
     if (!stale && S.err) h += `<div class="alert err"><b>Analysis error.</b> ${esc(S.err)}</div>`;
     else if (!stale && S.R) {
       const R = S.R, Mo = model(R);
       if (R.warnings && R.warnings.length) h += `<div class="alert">${R.warnings.map(esc).join('<br>')}</div>`;
       if (!own && ['DC1wet', 'DC2', 'DW'].some(k => R.loads.src[k] === 'manual')) h += `<div class="alert">Dead loads entered on the Loads tab for plate girder ${pgName(P, pg)} (Override calculated value) apply to every girder line that takes its plates, this one too.</div>`;
-      h += allHtml(P, S.all, j) + llHtml(R, Mo, P, gi, j) + dlHtml(R, Mo, j != null ? lineName(P, j) : null) + notesHtml(R, P) + stepsHtml(R);
+      h += allHtml(P, S.all, j) + llHtml(R, Mo, P, gi, j) + pairHtml(Mo, P) + bothHtml(Mo) + dlHtml(R, Mo, j != null ? lineName(P, j) : null) + notesHtml(R, P) + stepsHtml(R);
     }
     el.innerHTML = h;
     ST().wire(el, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });

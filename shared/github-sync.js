@@ -798,7 +798,7 @@
       '.spGhToast button{position:absolute;top:4px;right:4px;border:0;background:none;font-size:14px;cursor:pointer;color:#78350f;}',
       '.spGhTok{position:relative;z-index:2147482000;margin:0;padding:10px 14px;font:13px/1.45 system-ui,sans-serif;border-bottom:2px solid;}',   // TOKX
       '.spGhTok.soon{background:#fffbeb;color:#78350f;border-color:#f59e0b;} .spGhTok.bad{background:#fef2f2;color:#7f1d1d;border-color:#dc2626;}',
-      '.spGhTok b{font-weight:700;} .spGhTok ol{margin:6px 0 4px 20px;padding:0;} .spGhTok li{margin:2px 0;} .spGhTok .spGhTokB{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}',
+      '.spGhTok b{font-weight:700;} .spGhTok ol{margin:6px 0 4px 20px;padding:0;} .spGhTok ul{margin:2px 0 2px 18px;padding:0;} .spGhTok li{margin:2px 0;} .spGhTok .spGhTokB{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}',
       '.spGhTok button{font:inherit;font-size:12px;padding:3px 10px;border:1px solid currentColor;border-radius:4px;background:#fff;color:inherit;cursor:pointer;} .spGhTok a{color:inherit;}',
       '@media print{.spGhToast,dialog.spGh,.spGhTok{display:none!important;}}'
     ].join('\n');
@@ -833,10 +833,12 @@
     el.className = 'spGhTok ' + (n.level === 'soon' ? 'soon' : 'bad');
     el.innerHTML = `${head}${safe}
       <ol>
-        <li>On <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">github.com/settings/personal-access-tokens</a> (your picture → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b>), open the sync token (for example "Structural tools sync") and click <b>Regenerate token</b>; or click <b>Generate new token</b> with <b>Only select repositories</b> = <b>${esc(s.repo)}</b> and <b>Contents: Read and write</b>.</li>
+        <li>On <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">github.com/settings/personal-access-tokens</a> (your picture → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b>), open the sync token (for example "Structural tools sync") and click <b>Regenerate token</b> (it keeps the repositories and permissions); or click <b>Generate new token</b> with:
+          <ul><li><b>Repository access:</b> <b>Only select repositories</b> = <b>${esc(s.repo)}</b>; also <b>Structural_References</b> if you use the Crane Pick app's crane library (the app reads it with this same token; it only needs Contents: Read there);</li>
+          <li><b>Permissions:</b> <b>Contents: Read and write</b> (GitHub applies it to each repository picked); everything else <b>No access</b>.</li></ul></li>
         <li>Pick the new <b>Expiration</b> (for example 1 year), then copy the token (it starts with <code>github_pat_</code>; GitHub shows it only once).</li>
         <li>Here, click <b>Open Cloud sync settings</b>, paste it into <b>Fine-grained access token</b>, enter the new <b>Token expires on</b> date, click <b>Test connection</b>, then <b>Close</b>.</li>
-        <li>On each other computer or browser you use, do step 3 once (one paste covers every tool in that browser). Repository: ${repo}.</li>
+        <li>Paste the token into each browser you use, on every computer (step 3 once per browser; one paste covers every tool in that browser). Repository: ${repo}.</li>
       </ol>
       <div class="spGhTokB"><button type="button" data-tok="open">Open Cloud sync settings</button>${n.level === 'soon' ? '<button type="button" data-tok="later">Remind me tomorrow</button>' : ''}</div>`;
     el.onclick = e => { const b = e.target.closest('[data-tok]'); if (!b) return;
@@ -846,7 +848,9 @@
   }
   /* TOKX: check at page load and every hour, on every page that loads this file (only while sync is set up; reads storage only) */
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    const go = () => { let st = null; try { st = window.localStorage; } catch (e) { return; } tokenBanner(st); setInterval(() => tokenBanner(st), 3600000); };
+    const go = () => { let st = null; try { st = window.localStorage; } catch (e) { return; } tokenBanner(st); setInterval(() => tokenBanner(st), 3600000);
+      // another tab or frame of this browser noted a 401, a new token or a date: redraw here too (no request; storage only)
+      window.addEventListener('storage', e => { if (e.key == null || e.key === KEY || e.key === EXP_KEY) tokenBanner(st); }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else setTimeout(go, 0);
   }
 
@@ -893,7 +897,8 @@
         const r = saveSettings(storage, form()); d.querySelector('#spGhToken').value = '';
         if (!r.ok) { res.textContent = r.message; return; }
         // TOKX: the date as entered; a new token clears "refused" and any snooze (a still-bad token is refused again on the next request)
-        saveTokenExpiry(storage, Object.assign({ date: exp, src: 'entered' }, newTok ? { refusedAt: 0, snooze: '' } : {}));
+        // an unchanged date keeps its source (a date read from GitHub stays 'github', so GitHub's next date for a new token replaces it)
+        const X0 = tokenExpiry(storage); saveTokenExpiry(storage, Object.assign(exp === X0.date ? {} : { date: exp, src: 'entered' }, newTok ? { refusedAt: 0, snooze: '' } : {}));
         tokenBanner(storage);
         if (a === 'save') { settingsDialog(storage, after); d.querySelector('.spGhRes').textContent = 'Saved.' + (configured(settings(storage)) ? ' Sync is on for every tool in this browser.' : ' Paste a token to turn sync on.'); if (after) after(); return; }
         res.textContent = 'Testing…';

@@ -24,6 +24,8 @@
 //   2026-11-13 (display): the group renamed "Owner limits" and the RIDOT girder age at continuity (RIDOT 5.6.3.3, continuity on) in it: its
 //   Owner rules row (t_d, the minimum, the ratio) compared as above, the chip shown when the design has any of the owner-limit checks, and
 //   the Report's §1 row of each in group "Owner limits".
+//   2026-11-21 (E1-D4 / E1-D5): the old app's computeAll result goes through engine/rating-along.js apply (the engine's load rating with
+//   φ_s = 1.0 for shear and the positive-moment dead-load factors part by part) before it is read; the changed rating values are logged.
 //   node tests/psbridge-compare.mjs [--import] [--tabs loss,str,flex,shear,end,camb,hand,deck,rt,rpt,own] [--case <part of a name>] [--old <file>] [--new <index.html>] [--verbose]
 //     --control: changes one shown value by 1e-9 (relative) and one step value before comparing (and, with the Report, one Report value, one
 //     Report step value and one number given to the old report's comparison): the run must report each (the harness sees a difference)
@@ -53,20 +55,37 @@
 //   PS-34 (2026-11-14): the pier block's family thickness of a NEXT / box / slab (ps34.t, engine/pierblock.js; the old app's t_bf is the
 //   I-girder bottom flange) is compared with the thickness worked here from the old app's girder (NEXT h − t_f, box the bottom slab, voided
 //   slab (h − D)/2, solid slab h); every other value with the old app, as before.
+//   NF-4 (2026-11-26): the old library's NEXT F flange 4 in (was 8): the old page computes with flangeT 4 and I_y, J with that flange.
+//   HP (2026-11-25): the haunch along the girder (haunch.<i>.buildup, engine/haunch.js: t_h the minimum at midspan) is compared with the profile
+//   worked here from the old app's own Δ_deck and ψ, max(t_h + Δ_deck(1 − ψ), 0.5) (Δ_deck < 0 too: engineer 2026-11-26); every other value with the old app, as before.
+//   HDC (2026-11-25): DC1 from the average haunch (engine/haunch.js run): the old app's engine computes through the same run (the module put
+//   in the old page; two passes with its compositeProps wrapped), so every value downstream of w_DC1 is compared with the old app as before.
+//   NL1-FG (2026-12-03): engine/rigid.js is put in the old page with those modules (the one-lane rule they read; see the comment there).
 //   PS-35 (2026-11-14): a box beam / voided slab design gets the type (f) / (g) distribution factors (engine/lldf-fg.js): the old page computes
 //   with that module wrapping its own distFactors (the module file added to the old page), so every value downstream is compared as before;
 //   the (f) / (g) factors are checked by hand in tests/engine/psbridge-lldf-fg.test.mjs; the old app's type (k) factors logged (before / after).
+//   NX-1 (2026-11-25): a NEXT F design with a deck gets the per-stem type (k) factors (engine/lldf-next.js): the old page computes with that
+//   module wrapping its distFactors (the module file added to the old page), as PS-35; checked by hand in psbridge-lldf-next.test.mjs.
+//   CKN (2026-12-03): the checks are matched by name (checks.<i>.* of the new app = the old app's check of the same name, the k-th of that
+//   name; the old report's summary rows likewise), not by their place: the new app lists checks the old one has not (NEW_CHECKS: the
+//   stirrup spacing check of engine/shear-sp.js, after "Shear"), which moved every later check's index (before: every check after it
+//   reported as a difference). Those
+//   added checks are listed, not compared; an old check missing from the new app, or an added check not in NEW_CHECKS, is a difference.
 // Exit code: 0 every value equal, 1 a difference, 2 an error (a page did not load, a console error).
 import fs from 'fs';
 import path from 'path';
 import { openPage, REPO } from './lib.mjs';
 import { TAB_CASES } from './engine/psbridge-tab-cases.mjs';
 import { MIDAS_CASES, midasFixtures } from './engine/psbridge-midas-cases.mjs';   // batch D1
+import { pinText, PIN } from './engine/psbridge-source.mjs';   // switch-over (2026-11-28)
 
 const args = {}; const av = process.argv.slice(2);
 for (let i = 0; i < av.length; i++) { if (!av[i].startsWith('--')) continue; const k = av[i].slice(2); args[k] = av[i + 1] && !av[i + 1].startsWith('--') ? av[++i] : true; }
 const NEW = path.resolve(args.new || path.join(REPO, 'apps/ps-bridge/index.html'));
-const OLD = path.resolve(args.old || path.join(REPO, 'Prestressed Bridge Design.html'));
+// switch-over (2026-11-28): "Prestressed Bridge Design.html" is a redirect page; the old app is its text at the pin (checked against the pinned
+// blob), written next to it in the repository folder (it loads shared/*.js by relative path) under a name git ignores (.gitignore)
+const oldFile = () => { const f = path.join(REPO, `.psbd-old-${PIN.slice(0, 7)}.html`); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== pinText()) fs.writeFileSync(f, pinText()); return f; };
+const OLD = path.resolve(args.old || oldFile());
 /* the tabs compared and the worked steps each shows (RC.W key of the page) */
 const TABS = { loss: 'losses', str: 'stresses', flex: 'flexure', shear: 'shear', end: 'endzone', camb: 'camber', hand: 'handling', deck: 'deck', rt: 'rating' };
 const tabs = (args.tabs ? String(args.tabs).split(',') : Object.keys(TABS)).filter(t => TABS[t]);
@@ -79,7 +98,12 @@ const SEED = { 'psbeam.inputs.v1': '{"girder":"PCI BT-72","L":118}', 'psbeam.ui.
 let fails = 0, errors = 0, n29 = 0; const d29 = [];   // PS-29
 let nStd = 0; const dStd = [], bad0 = [];   // PS-30 / PS-31
 let nFG = 0; const dFG = [];   // PS-35
+let nNX = 0; const dNX = [];   // NX-1
+const dE1 = [];   // E1-D4 / E1-D5
 let total34 = 0;   // PS-34
+// CKN (2026-12-03): the checks the new app adds on purpose (no old check of that name; checked by hand in their own tests): the stirrup
+// spacing check of AASHTO LRFD 10th Ed. 5.7.2.5 / 5.7.2.6 (engine/shear-sp.js, after "Shear"). PS-10 is checked apart.
+const NEW_CHECKS = ['Stirrup spacing (5.7.2.5, 5.7.2.6)'], nNew = [];
 const log = s => console.log(s);
 // reloadKept(p, name, o, wait): reload the new page and check that the keys o the harness just put are in the reloaded page's storage, each
 // value as put. 2026-11-13 (PR PS-19): now and then the reloaded page saw a store with none of them (only the seed and psb2.ui: the page's
@@ -158,7 +182,7 @@ for (const name of names) {
     impNotes.push({ name, how, sec: imp.sec, ok: /Results: the same as the old app/.test(imp.res), res: imp.res.slice(0, 160), sameInp: JSON.stringify(strip(imp.i)) === JSON.stringify(strip(inp)), changed: imp.changed, ctl, note: imp.note, wantNote });
     nImpKeys += Object.keys(seed.o).length + (how === 'file' ? 1 : 0);
   }
-  const shown = [], steps = []; let ps10 = null, k10 = -1, colOwn = null, ps29 = null;
+  const shown = [], steps = []; let ps10 = null, k10 = -1, colOwn = null, ps29 = null, ckNames = [];
   for (const t of tabs) {
     await nw.p.click(`#tabBar [data-otab="${t}"]`); await nw.p.waitForTimeout(250);
     const r = await nw.p.evaluate(([t, wk]) => {
@@ -168,10 +192,10 @@ for (const name of names) {
       const ev = [...document.querySelectorAll('#out [data-ev]')].map(el => ({ tab: t, path: el.dataset.ev, d: +el.dataset.d, div: el.dataset.div ? +el.dataset.div : 0, text: el.textContent, v: at(R, el.dataset.ev) }));
       const W = (wk === 'losses' || wk === 'stresses' ? window.PSBWorkedStress : wk === 'flexure' || wk === 'shear' ? window.PSBWorkedStrength : wk === 'endzone' || wk === 'camber' ? window.PSBWorkedEnd : wk === 'handling' || wk === 'deck' || wk === 'rating' ? window.PSBWorkedHDR : window.PSBWorked)[wk](inp, R);
       const st = Object.entries(W.paths).map(([id, p]) => { const s = W.steps.find(q => q.id === id); return { tab: t, id, path: p, v: s.value, onTab: !!document.getElementById('st-' + id) }; });
-      return { ev, st, err: R.error, k10, ps10: R.ps10 || null };
+      return { ev, st, err: R.error, k10, ps10: R.ps10 || null, names: R.checks.map(c => c.n) };
     }, [t, TABS[t]]);
     if (r.err) { log(`ERROR ${name} / ${t}: the new page's engine: ${r.err}`); errors++; }
-    shown.push(...r.ev); steps.push(...r.st); ps10 = r.ps10; k10 = r.k10;
+    shown.push(...r.ev); steps.push(...r.st); ps10 = r.ps10; k10 = r.k10; ckNames = r.names;
     if (t === 'loss') ps29 = await nw.p.evaluate(() => { const c = document.getElementById('card-gain'), e = c && c.querySelector('[data-ev="fpeGain"]'), n = document.getElementById('gain-ss-note');
       return { gain: e ? e.textContent : null, note: n ? n.textContent : null }; });
   }
@@ -201,10 +225,11 @@ for (const name of names) {
       const st = []; M.sections.forEach(s => s.subs.forEach(q => q.items.forEach(it => { if (it.type === 'steps') it.steps.forEach(t => { if (paths[t.id]) st.push({ tab: 'rpt:' + s.id, id: t.id, path: paths[t.id], v: t.value, onTab: true }); }); })));
       const nSteps = M.sections.reduce((a, s) => a + s.subs.reduce((b, q) => b + q.items.filter(i => i.type === 'steps').reduce((c, i) => c + i.steps.length, 0), 0), 0);
       const num = p => { const v = M.vals.find(q => q.sec === 'sum' && q.path === p); return v ? at(R, p) : undefined; };
-      const sum = { checks: R.checks.map((c, i) => ({ loc: num(`checks.${i}.loc`), v: num(`checks.${i}.v`), lim: num(`checks.${i}.lim`), r: num(`checks.${i}.r`) })),
+      const sum = { checks: R.checks.map((c, i) => ({ n: c.n, loc: num(`checks.${i}.loc`), v: num(`checks.${i}.v`), lim: num(`checks.${i}.lim`), r: num(`checks.${i}.r`) })),
         kq: Object.fromEntries(['totalLoss', 'pctLoss', 'fpe', 'dfm', 'dfv', 'fMid.phiMn', 'MuMid', 'cam.rel', 'cam.final', 'L'].map(p => [p, num(p)])) };
-      const nF = [...document.querySelectorAll('.rp-doc section[data-rpsec="rp-s1"] table tbody tr')].filter(tr => tr.children[7] && tr.children[7].textContent.trim() === 'FAIL').length;
-      const s1 = document.querySelector('.rp-doc section[data-rpsec="rp-s1"]'), ownRows = s1 ? [...s1.querySelectorAll('table tbody tr')].filter(tr => tr.children[0] && tr.children[0].textContent.trim() === 'Owner limits').length : 0;
+      const SUM = `.rp-doc section[data-rpsec="rp-s${M.sections.findIndex(q => q.id === 'sum') + 1}"]`;   // the Summary of checks (section 2 since the executive summary, 2026-11-23)
+      const nF = [...document.querySelectorAll(SUM + ' table tbody tr')].filter(tr => tr.children[7] && tr.children[7].textContent.trim() === 'FAIL').length;
+      const s1 = document.querySelector(SUM), ownRows = s1 ? [...s1.querySelectorAll('table tbody tr')].filter(tr => tr.children[0] && tr.children[0].textContent.trim() === 'Owner limits').length : 0;
       return { nF, ownRows, notCol: !!s1 && /Not in the check summary column/.test(s1.textContent), ev, st, nSteps, domSteps: document.querySelectorAll('.rp-doc .rp-step').length, k10, sum, kErr: document.querySelectorAll('.rp-doc .katex-error').length, bad: document.querySelectorAll('.rp-doc .rp-bad').length };
     });
     shown.push(...rpt.ev); steps.push(...rpt.st);
@@ -226,25 +251,73 @@ for (const name of names) {
   // logged (before / after).
   const fgNew = await nw.p.evaluate(() => { const P = window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, R = window.PSBHoldDown.compute(window.PSBDesign.inputs(P));
     return R.df && R.df.fg ? { dfm: R.dfm, dfv: R.dfv, type: R.df.fg.type, J: R.df.fg.J, Jsrc: R.df.fg.Jsrc } : null; });
+  // NX-1 (engineer-approved §4 change, 2026-11-25): a NEXT F with a cast-in-place deck gets the per-stem type (k) factors
+  // (engine/lldf-next.js, an app-side override of the engine's distFactors), as PS-35 above: the old app's engine computes the same inputs
+  // with its own distFactors wrapped by that module (the module file put in the old page); the per-stem factors themselves are checked by
+  // hand in tests/engine/psbridge-lldf-next.test.mjs. The old app's own whole-beam factors are logged (before / after).
+  const nxNew = await nw.p.evaluate(() => { const P = window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, R = window.PSBHoldDown.compute(window.PSBDesign.inputs(P));
+    return R.df && R.df.nx ? { dfm: R.dfm, dfv: R.dfv } : null; });
   // 2. the old app on the same inputs
   await old.p.evaluate(i => { localStorage.clear(); localStorage.setItem('psbeam.inputs.v1', JSON.stringify(i)); }, oldStore);
   await old.p.reload(); await old.p.waitForFunction(() => typeof computeAll === 'function', null, { timeout: 120000 }); await old.p.waitForTimeout(1500);
+  // NL1-FG (engineer 2026-12-03, §4): a roadway of one design lane (inputs.nl1) takes the one-lane factors in engine/lldf-fg.js and
+  // engine/lldf-next.js, which read engine/rigid.js (oneLaneOn, nl1Rec): that file is put in the old page with them (it only defines
+  // window.PSBRigid there: its run() is not called), so every value downstream is compared as before; the one-lane factors themselves are
+  // checked by hand in tests/engine/psbridge-nl1fg.test.mjs
+  if (fgNew || nxNew) await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/rigid.js') });
   if (fgNew) await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/lldf-fg.js') });   // PS-35 (see above)
+  if (nxNew) await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/lldf-next.js') });   // NX-1 (see above)
+  // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load factors
+  // part by part (engine/rating-along.js apply, after computeAll). The intended difference: the old app's engine result goes through the same
+  // apply (the module file put in the old page), so every rating value is compared as before; the rule itself is checked by hand in
+  // tests/engine/psbridge-rating-along.test.mjs. The rating values the apply changes are logged (before / after).
+  await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/rating-along.js') });
+  await old.p.addScriptTag({ path: path.join(path.dirname(NEW), 'engine/haunch.js') });   // HDC (see the old page's run below)
   const isPS10 = p => /^ps10\./.test(p) || (k10 >= 0 && new RegExp(`^checks\\.${k10}\\.`).test(p));
   // PS-34 (engineer decision 2026-11-14): the pier block's thickness of a NEXT / box / slab (ps34.*, engine/pierblock.js) has no counterpart
   // in the old app (its t_bf is the I-girder bottom flange): compared with the family thickness worked here from the old app's own girder
   // (NEXT h − t_f; box the bottom slab; voided slab (h − D)/2 below the largest void; solid slab h)
   const isPS34 = p => /^ps34\./.test(p);
   const paths = [...new Set(shown.map(q => q.path).concat(steps.map(q => q.path)))].filter(p => !isPS10(p) && !isPS34(p));
-  const o = await old.p.evaluate(([i, paths, std, fgNew]) => {
+  const o = await old.p.evaluate(([i, paths, std, fgNew, nxNew, names]) => {
     let loaded = null; try { loaded = JSON.parse(localStorage.getItem('psbeam.inputs.v1')); } catch (e) { /* none */ }
     let before = null;
     if (std) { GIRDERS[i.girder] = std.entry;   // PS-30 / PS-31: the plate's entry (see above)
       if (std.leg) { const Rb = computeAll(Object.assign({}, i, { girder: std.leg })), Ra = computeAll(i), pick = R => ({ h: R.g.h, A: R.g.A, I: R.g.I, yb: R.g.yb, Sb: R.g.Sb, St: R.g.St, phiMn: R.fMid.phiMn / 12, MuMid: R.MuMid / 12,
         checks: R.checks.map(c => [c.n, c.r, c.pass]) }); before = { old: pick(Rb), now: pick(Ra) }; } }
+    // NF-4 (engineer 2026-11-26): the old library's NEXT F flange 4 in (engine/sections.js NEXT_FT, applied at install; the old app has 8 in).
+    // The intended difference: the old page computes with flangeT 4 and its weak-axis I_y, J with the flange ft for its 8 in (the same
+    // expressions as its own NEXT branch), so every value downstream is compared as before; the change itself is checked by hand in
+    // tests/engine/psbridge-next-flange.test.mjs
+    if (['NEXT 24F', 'NEXT 28F', 'NEXT 32F', 'NEXT 36F'].includes(i.girder) && GIRDERS[i.girder] && GIRDERS[i.girder].flangeT === 8) { GIRDERS[i.girder].flangeT = 4;
+      const wj0 = window.weakAxisAndJ; window.weakAxisAndJ = g => { if (!(g && g.isNext && g.next && +g.next.ft === 4)) return wj0(g); const ft = 4, B = (+g.next.B) || 10, cc = (+g.next.stemCC) || 60, w = +g.btf || +g.w, hs = Math.max(1, +g.h - ft);
+        const Iy = 2 * (B * hs ** 3 / 12 + B * hs * (cc / 2) ** 2) + ft * w ** 3 / 12, bMax = Math.max(+g.btf || 0, +g.bbf || 0, +g.w || 0); return { Iweak: Iy, J: 2 * rectTorsionJ(B, hs) + rectTorsionJ(w, ft), Sy: bMax > 0 ? Iy / (bMax / 2) : 0, bMax }; }; }
     let fg0 = null; if (fgNew) { const R0 = computeAll(i); fg0 = { dfm: R0.dfm, dfv: R0.dfv }; }   // PS-35: the old app's own type (k) factors (before)
-    const R = fgNew ? window.PSBLldfFG.run(i, computeAll) : computeAll(i), at = (o, p) => p.split('.').reduce((q, k) => q == null ? q : q[k], o), vals = {};
-    paths.forEach(p => { vals[p] = at(R, p); });
+    let nx0 = null; if (nxNew) { const R0 = computeAll(i); nx0 = { dfm: R0.dfm, dfv: R0.dfv }; }   // NX-1: the old app's own whole-beam factors (before)
+    // HDC (engineer decision 2026-11-25): DC1 from the average haunch (engine/haunch.js run, two passes with the engine's compositeProps
+    // wrapped): the old app's engine computes through the same run (the module file put in the old page), so every value downstream of
+    // w_DC1 is compared as before; the rule itself is checked by hand in tests/engine/psbridge-haunch.test.mjs. NX-1 inside it, as in
+    // PSBHoldDown.compute (PSBHaunch.run outside, PSBLldfNext.run in compute0)
+    const eng = x => (fgNew ? window.PSBLldfFG.run(x, computeAll) : computeAll(x));
+    const R = window.PSBHaunch.run(i, x => (nxNew ? window.PSBLldfNext.run(x, eng) : eng(x))), at = (o, p) => p.split('.').reduce((q, k) => q == null ? q : q[k], o), vals = {};
+    // E1-D4 / E1-D5 (see above): before / after of the rating values the apply changes
+    const rt0 = JSON.stringify({ r: R.rating, s: R.shrRating, v: R.vehRatings }); window.PSBRatingAlong.apply(i, R);
+    const e1 = (() => { const b = JSON.parse(rt0), d = [], cmp = (o, n, pfx) => Object.keys(o || {}).forEach(k => { if (o[k] && typeof o[k] === 'object') cmp(o[k], n && n[k], pfx + k + '.'); else if (typeof o[k] === 'number' && n && !Object.is(o[k], n[k])) d.push(`${pfx}${k} ${o[k]} -> ${n[k]}`); });
+      cmp(b.r, R.rating, 'rating.'); cmp(b.s, R.shrRating, 'shrRating.'); (b.v || []).forEach((v, j) => cmp(v, R.vehRatings[j], `vehRatings.${j}.`)); return d; })();
+    // CKN (2026-12-03): a check is matched by its name (n; the k-th check of that name), not by its place in the list: the new app lists
+    // checks the old app has not (Fatigue I (strand)), which moved every later check's index. A new check with no old one: newOnly.
+    const oldNames = R.checks.map(c => c.n);
+    const oldIx = k => { const n = names[k]; if (n == null) return k; const occ = names.slice(0, k).filter(x => x === n).length; let seen = -1;
+      for (let j = 0; j < oldNames.length; j++) if (oldNames[j] === n && ++seen === occ) return j; return -1; };
+    paths.forEach(p => { const m = /^checks\.(\d+)\.(.+)$/.exec(p); if (!m) { vals[p] = at(R, p); return; }
+      const j = oldIx(+m[1]); if (j < 0) { vals[p] = { $newOnly: names[+m[1]] }; return; }
+      vals[p] = at(R, `checks.${j}.${m[2]}`); });
+    const newOnly = names.map((n, k) => [n, k]).filter(([, k]) => oldIx(k) < 0);   // [name, new index]
+    // HP (engineer decision 2026-11-25; engine/haunch.js after computeAll): t_h is the minimum haunch at midspan, the haunch along the girder
+    // max(t_h + Δ(1 − ψ), 0.5) (Δ = the old app's Δ_deck, of either sign: engineer 2026-11-26); the intended difference from the old app's t_h + Δψ, worked here from the
+    // old app's own Δ_deck and ψ; every other value compared with the old app exactly, as before
+    paths.forEach(p => { const m = /^haunch\.(\d+)\.buildup$/.exec(p); if (!m) return; const r = R.haunch[+m[1]], d = R.cam.afterDeck;
+      vals[p] = Math.max(+i.th + d * (1 - r.par), 0.5); });
     // PS-10 hand values (no counterpart in the old app): from the inputs and the old app's f_pbt, A_b, w_sw
     const h = i.harp, L = +i.L, al = Math.atan((+h.yEnd - +h.yMid) / (12 * +h.frac * L)), Fstr = R.fpbt * R.ss.st.Ab * Math.sin(al), Ftot = 2 * +h.n * Fstr, Lg = L + 2 * (+i.opt.endOh || 0) / 12, Wb = R.g.wsw * Lg;
     const f = typeof i.opt.hdFrac === 'number' && i.opt.hdFrac > 0 ? i.opt.hdFrac : 0.75, lim = f * Wb;
@@ -255,8 +328,8 @@ for (const name of names) {
     // of the new value worked here from the old app's components
     const ps29 = { fpe: R.fpe, pc: R.gains.precast, cmp: R.gains.composite, ss: R.gains.deckShr, refd: i.opt.lossMethod === 'refined', oldShown: R.fpeGain + R.gains.deckShr };
     const g = R.g, t34 = g.isNext ? g.h - g.next.ft : g.isBox ? g.box.wall : g.isDeck ? (g.box.voids > 0 ? (g.h - g.box.voidD) / 2 : g.h) : null;   // PS-34
-    return { vals, err: R.error, loaded, hand, oldChecks: R.checks.length, orpt, ps29, before, t34, fg0, fg1: R.df && R.df.fg ? { dfm: R.dfm, dfv: R.dfv } : null };
-  }, [inp, paths, std, fgNew]);
+    return { vals, err: R.error, loaded, hand, oldChecks: R.checks.length, oldNames, newOnly, orpt, ps29, before, t34, fg0, fg1: R.df && R.df.fg ? { dfm: R.dfm, dfv: R.dfv } : null, nx0, nx1: R.df && R.df.nx ? { dfm: R.dfm, dfv: R.dfv } : null, e1 };
+  }, [inp, paths, std, fgNew, nxNew, ckNames]);
   if (o.err) { log(`ERROR ${name}: the old app's engine: ${o.err}`); errors++; continue; }
   const same = JSON.stringify(o.loaded) === JSON.stringify(oldStore);
   if (std) { nStd++; const want = { h: std.entry.h, A: std.entry.A, I: std.entry.I, yb: std.entry.yb, w: std.entry.w };
@@ -267,6 +340,10 @@ for (const name of names) {
   if (fgNew) { nFG++; const f = (v, d) => (+v).toFixed(d);
     if (!o.fg1 || o.fg1.dfm !== fgNew.dfm || o.fg1.dfv !== fgNew.dfv) bad0.push(`PS-35: the old page with the (f) / (g) module gives DF_M ${o.fg1 && o.fg1.dfm}, DF_V ${o.fg1 && o.fg1.dfv}; the new page ${fgNew.dfm}, ${fgNew.dfv}`);
     dFG.push(`${name}: DF_M ${f(o.fg0.dfm, 4)} -> ${f(fgNew.dfm, 4)}, DF_V ${f(o.fg0.dfv, 4)} -> ${f(fgNew.dfv, 4)} (type (${fgNew.type}), J ${f(fgNew.J, 0)} in⁴ ${fgNew.Jsrc})`); }
+  if (nxNew) { nNX++; const f = (v, d) => (+v).toFixed(d);   // NX-1
+    if (!o.nx1 || o.nx1.dfm !== nxNew.dfm || o.nx1.dfv !== nxNew.dfv) bad0.push(`NX-1: the old page with the per-stem module gives DF_M ${o.nx1 && o.nx1.dfm}, DF_V ${o.nx1 && o.nx1.dfv}; the new page ${nxNew.dfm}, ${nxNew.dfv}`);
+    dNX.push(`${name}: DF_M ${f(o.nx0.dfm, 4)} -> ${f(nxNew.dfm, 4)}, DF_V ${f(o.nx0.dfv, 4)} -> ${f(nxNew.dfv, 4)} (NEXT F per stem, type (k))`); }
+  if (o.e1 && o.e1.length) dE1.push(`${name}: ${o.e1.join('; ')}`);
   // 3. compare
   const imp = IMPORT ? impNotes[impNotes.length - 1] : null;
   if (args.control && shown.length && steps.length) { shown[0].v *= 1 + 1e-9; steps[0].v = steps[0].v * (1 + 1e-9); }
@@ -275,7 +352,13 @@ for (const name of names) {
   const bad = bad0.splice(0), near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
   // PS-10: applies where the hand rule says so; its values = the hand values
   if (!!(ps10 && !ps10.off) !== o.hand.applies) bad.push(`PS-10: the new app ${ps10 && !ps10.off ? 'checks' : 'does not check'}, the hand rule says ${o.hand.applies ? 'check' : 'no check'}`);
-  if (k10 >= 0 && k10 !== o.oldChecks) bad.push(`PS-10 check index ${k10}, the old app has ${o.oldChecks} checks (the addition must come last)`);
+  // CKN: the checks the new app adds (no old check of that name): PS-10 (last) and the intended ones of NEW_CHECKS; any other is a difference
+  const added = o.newOnly.filter(([, k]) => k !== k10), addedN = added.map(q => q[0]);
+  added.filter(([n]) => !NEW_CHECKS.includes(n)).forEach(([n, k]) => bad.push(`check ${k} "${n}": not in the old app (not an intended new check)`));
+  o.oldNames.filter(n => !ckNames.includes(n)).forEach(n => bad.push(`old check "${n}": not in the new app`));
+  if (addedN.length) nNew.push({ name, added: addedN });
+  if (k10 >= 0 && (k10 !== ckNames.length - 1 || k10 !== o.oldChecks + added.length)) bad.push(`PS-10 check index ${k10}, the old app has ${o.oldChecks} checks + ${added.length} added (the addition must come last)`);
+  const isNewOnly = p => { const v = o.vals[p]; return !!(v && typeof v === 'object' && '$newOnly' in v); };
   const handOf = p => { const m = /^ps10\.(\w+)$/.exec(p); if (m) return o.hand[m[1]]; if (k10 >= 0 && p === `checks.${k10}.r`) return o.hand.r; if (k10 >= 0 && p === `checks.${k10}.v`) return o.hand.Ftot; if (k10 >= 0 && p === `checks.${k10}.lim`) return o.hand.lim; if (k10 >= 0 && p === `checks.${k10}.loc`) return o.hand.loc; return undefined; };
   let n10 = 0;
   shown.filter(q => isPS10(q.path)).forEach(q => { n10++; const hv = handOf(q.path), want = fx(q.div ? hv / q.div : hv, q.d);
@@ -294,9 +377,9 @@ for (const name of names) {
   let n34 = 0; shown.filter(q => isPS34(q.path)).forEach(q => { n34++; const want = q.path === 'ps34.t' ? o.t34 : undefined;
     if (q.path !== 'ps34.t' || q.v !== want || q.text !== fx(want, q.d)) bad.push(`PS-34 ${q.tab} ${q.path}: shown "${q.text}" (${q.v}) vs the family thickness ${want}`); });
   steps.filter(q => isPS34(q.path)).forEach(q => bad.push(`PS-34 step ${q.id}: no step expected on ${q.path}`)); total34 += n34;
-  shown.filter(q => !isPS10(q.path) && !isPS34(q.path)).forEach(q => { const ov = o.vals[q.path], want = fx(q.div ? ov / q.div : ov, q.d);
+  shown.filter(q => !isPS10(q.path) && !isPS34(q.path) && !isNewOnly(q.path)).forEach(q => { const ov = o.vals[q.path], want = fx(q.div ? ov / q.div : ov, q.d);
     if (typeof ov !== 'number' || q.text !== want || !Object.is(q.v, ov)) bad.push(`${q.tab} ${q.path}: shown "${q.text}" (${q.v}) vs old ${ov} -> "${want}"`); });
-  steps.filter(q => !isPS10(q.path) && !isPS34(q.path)).forEach(q => { const ov = o.vals[q.path]; if (!q.onTab) bad.push(`${q.tab} step ${q.id} not on the tab`); if (!Object.is(q.v, ov)) bad.push(`${q.tab} step ${q.id} (${q.path}): ${q.v} vs old ${ov}`); });
+  steps.filter(q => !isPS10(q.path) && !isPS34(q.path) && !isNewOnly(q.path)).forEach(q => { const ov = o.vals[q.path]; if (!q.onTab) bad.push(`${q.tab} step ${q.id} not on the tab`); if (!Object.is(q.v, ov)) bad.push(`${q.tab} step ${q.id} (${q.path}): ${q.v} vs old ${ov}`); });
   if (colOwn) {
     if (colOwn.out.length) bad.push('check summary column: not in a group: ' + colOwn.out.join('; '));
     if (colOwn.F !== colOwn.nF || colOwn.F + colOwn.Pn !== colOwn.all) bad.push(`check summary column: ${colOwn.F} FAIL + ${colOwn.Pn} PASS, the engine ${colOwn.nF} failing of ${colOwn.all}`);
@@ -317,7 +400,8 @@ for (const name of names) {
       const cmp = await old.p.evaluate(([orpt, sum, k10]) => {
         const S = window.SharedSteps, N = (x, d) => S.n(x, d), cell = (v, d) => typeof v === 'number' ? (isFinite(v) ? N(v, d) : '∞') : '—', out = [];
         let n = 0;
-        orpt.rows.forEach((r, j) => { const c = sum.checks[j]; if (!c || j === k10) { out.push(`old summary row ${j} (${r[0]}): no check ${j} in the Report`); return; }
+        const seen = {};   // CKN: the old summary row and the Report's check of the same name (the k-th of that name)
+        orpt.rows.forEach((r, j) => { const occ = seen[r[0]] = (seen[r[0]] || 0) + 1, c = sum.checks.filter((q, i) => q.n === r[0] && i !== k10)[occ - 1]; if (!c) { out.push(`old summary row ${j} (${r[0]}): no check of that name in the Report`); return; }
           [[1, cell(c.loc, 1)], [2, cell(Math.abs(c.v), 2)], [3, cell(Math.abs(c.lim), 2)], [5, N(c.r, 2)]].forEach(([k, want]) => { n++; if (r[k] !== want) out.push(`old summary "${r[0]}" column ${k}: old "${r[k]}" vs the Report's ${want}`); }); });
         const q = sum.kq, KQ = { 'Span L': N(q.L, 2) + ' ft', 'Total loss': N(q.totalLoss, 2) + ' ksi (' + N(q.pctLoss, 1) + '%)', 'Effective prestress f_pe': N(q.fpe, 2) + ' ksi', 'DF_m / DF_v': N(q.dfm, 3) + ' / ' + N(q.dfv, 3),
           'φM_n / M_u at midspan': N(q['fMid.phiMn'] / 12, 0) + ' / ' + N(q.MuMid / 12, 0) + ' kip-ft', 'Camber at release / final': N(q['cam.rel'], 2) + ' / ' + N(q['cam.final'], 2) + ' in' };
@@ -325,7 +409,7 @@ for (const name of names) {
         return { n, out };
       }, [o.orpt, rpt.sum, k10]);
       nOld = cmp.n; bad.push(...cmp.out);
-      if (k10 >= 0 && o.orpt.rows.length !== k10) bad.push(`old summary has ${o.orpt.rows.length} rows, the Report ${k10} + PS-10`);
+      if (k10 >= 0 && o.orpt.rows.length !== k10 - added.length) bad.push(`old summary has ${o.orpt.rows.length} rows, the Report ${k10} (${added.length} added) + PS-10`);
     }
     totalRpt += rpt.ev.length; totalRptSteps += rpt.st.length; totalOldRpt += nOld;
   }
@@ -347,6 +431,9 @@ if (other.length) { fails++; log('DIFF storage: keys other than psb2.* written: 
 const cerr = nw.errs.concat(old.errs.filter(e => !/Failed to load resource|deoptimised the styling/.test(e)));
 if (cerr.length) { errors++; log('ERROR console: ' + cerr.slice(0, 5).join(' | ')); }
 if (total34) log(`PS-34: ${total34} shown values of the pier block's family thickness compared with the thickness worked here from the old app's girder`);
+log(`E1-D4 / E1-D5: the old app's engine rating put through engine/rating-along.js apply (φ_s = 1.0 for shear; positive-moment dead-load factors part by part; intended difference): ${dE1.length} design(s) with a changed rating value${dE1.length ? ':' : ''}`); dE1.forEach(t => log('    ' + t));
+if (nNew.length) log(`CKN: checks matched by name; checks the new app adds (intended, not compared with the old app): ${nNew.length} design(s)` + (args.verbose ? '\n    ' + nNew.map(q => `${q.name}: ${q.added.join(', ')}`).join('\n    ') : ` (${[...new Set(nNew.flatMap(q => q.added))].join('; ')})`));
+if (nNX) { log(`NX-1: ${nNX} designs on a NEXT F with a deck, compared with the old app's engine with its distFactors wrapped by engine/lldf-next.js (per stem, type (k); intended difference from its whole-beam factors; before = the old app's own factors):`); dNX.forEach(t => log('    ' + t)); }
 if (nFG) { log(`PS-35: ${nFG} designs on a box beam / deck slab (PS-36: solid slabs too), compared with the old app's engine with its distFactors wrapped by engine/lldf-fg.js (types (f) / (g); intended difference from its type (k) factors; before = the old app's own factors):`); dFG.forEach(t => log('    ' + t)); }
 if (nStd) { log(`PS-30 / PS-31: ${nStd} designs with a standard box / voided slab of the CTDOT plates, compared with the old app's engine computing the plate's entry (intended difference from its own wrong table; before = the old app with the old entry):`); dStd.forEach(t => log('    ' + t)); }
 if (n29) { log(`PS-29: ${n29} designs, the shown f_pe with the permanent gains = f_pe + Δf_p,DC1 + Δf_p,SD (worked here); intended differences from the old app's display (Δf_pSS no longer added): ${d29.length}`); d29.forEach(t => log('    ' + t)); }

@@ -113,7 +113,7 @@
 
   /* weakSteps(add, G) (batch G1, 2026-11-15): the bare girder's weak-axis (lateral) I_y, S_y and St-Venant torsion J as the old app's
      Section tab worked them (O:6593-6621), here with the engine's own expressions: the values are weakAxisAndJ(G) of engine/pbd-section.js
-     (the psSection hand-off's Iweak / J, sent to the MCT generator as I_zz / I_xx since the old app); rectTorsionJ the rectangle's J with
+     (the old psSection hand-off's Iweak / J; that send was removed 2026-12-01, PSX); rectTorsionJ the rectangle's J with
      the 0.21 thickness term. Display only: nothing new is calculated (CLAUDE.md §4: no value of the app changes). */
   function weakAxis(G) { return typeof weakAxisAndJ === 'function' ? weakAxisAndJ(G) : null; }
   function weakSteps(add, G) {
@@ -123,22 +123,22 @@
     const rjSub = (a, b) => { const A = Math.max(a, b), B = Math.min(a, b); return `${n(A, 2)}(${n(B, 2)})^{3}\\left[\\frac{1}{3} - 0.21\\,\\frac{${n(B, 2)}}{${n(A, 2)}}\\left(1 - \\frac{(${n(B, 2)})^{4}}{12(${n(A, 2)})^{4}}\\right)\\right]`; };
     const bare = 'The bare girder about its vertical centroidal axis: the deck spans between the girders and is not a full-width flange for one girder\'s lateral bending.';
     const rjNote = 'J of a rectangle a × b (a the longer side, b the shorter): a b³ [1/3 − 0.21 (b/a)(1 − b⁴/(12 a⁴))].';
-    const JN = 'Not used by any check of this app: it is the J the section hand-off sends to the MCT generator (I_xx). For comparison, AASHTO LRFD 10th Ed. C4.6.2.2.1 gives Σ b t³ / 3 for thin-walled open beams (Eq. C4.6.2.2.1-1) and A⁴ / (40 I_p) for stocky open sections (Eq. C4.6.2.2.1-2).';
+    const JN = 'Not used by any check of this app. For comparison, AASHTO LRFD 10th Ed. C4.6.2.2.1 gives Σ b t³ / 3 for thin-walled open beams (Eq. C4.6.2.2.1-1) and A⁴ / (40 I_p) for stocky open sections (Eq. C4.6.2.2.1-2).';
     if (G.isBox || G.isDeck) {
       const w = +G.w || +G.btf || +G.bw, h = +G.h;
       add({ id: 'wk.Iy', label: 'Weak-axis moment of inertia (the solid w × h rectangle)', sym: 'I_{y}', eq: '\\frac{h\\,w^{3}}{12}', sub: `\\frac{${n(h, 2)}(${n(w, 2)})^{3}}{12}`, value: wj.Iweak, unit: 'in^{4}', d: 0,
         note: bare + ' The engine takes the outer rectangle (no void deducted), as the old app.' }, h * Math.pow(w, 3) / 12);
       add({ id: 'wk.J', label: 'St-Venant torsion constant (the solid w × h rectangle)', sym: 'J', eq: rjEq('a', 'b'), sub: rjSub(w, h), value: wj.J, unit: 'in^{4}', d: 0,
-        note: rjNote + ' The engine takes the outer rectangle (no void deducted), as the old app. Not used by any check of this app: it is the J the section hand-off sends to the MCT generator (I_xx); the distribution factors of types (f) / (g) use their own J of the outline (Loads & LLDF tab, §ld.J).' }, rJ(w, h));
+        note: rjNote + ' The engine takes the outer rectangle (no void deducted), as the old app. Not used by any check of this app; the distribution factors of types (f) / (g) use their own J of the outline (Loads & LLDF tab, §ld.J).' }, rJ(w, h));
     } else if (G.isNext) {
-      const B = (G.next && +G.next.B) || 10, cc = (G.next && +G.next.stemCC) || 60, w = +G.btf || +G.w, h = +G.h, hs = Math.max(1, h - 8);
-      add({ id: 'wk.hs', label: 'Weak axis: stem depth (the flange taken 8 in)', sym: 'h_{s}', eq: 'h - 8', sub: `${n(h, 2)} - 8`, value: hs, unit: 'in', d: 2 }, Math.max(1, h - 8));
-      add({ id: 'wk.Iy', label: 'Weak-axis moment of inertia (two stems at ± c/c ÷ 2, plus the flange)', sym: 'I_{y}', eq: '2\\left[\\frac{B\\,h_{s}^{3}}{12} + B\\,h_{s}\\left(\\frac{c}{2}\\right)^{2}\\right] + \\frac{8\\,b_{f}^{3}}{12}',
-        sub: `2\\left[\\frac{${n(B, 2)}(${n(hs, 2)})^{3}}{12} + ${n(B, 2)}(${n(hs, 2)})\\left(\\frac{${n(cc, 1)}}{2}\\right)^{2}\\right] + \\frac{8(${n(w, 2)})^{3}}{12}`, value: wj.Iweak, unit: 'in^{4}', d: 0,
-        note: bare + ' B: the stem width, c: the stem spacing (c/c), b_f: the flange width; the engine\'s approximation, as the old app.' }, 2 * (B * Math.pow(hs, 3) / 12 + B * hs * Math.pow(cc / 2, 2)) + 8 * Math.pow(w, 3) / 12);
-      const Js = rJ(B, hs), Jf = rJ(w, 8);
+      const B = (G.next && +G.next.B) || 10, cc = (G.next && +G.next.stemCC) || 60, w = +G.btf || +G.w, h = +G.h, ft0 = G.next ? +G.next.ft : NaN, ft = ft0 > 0 ? ft0 : 8, hs = Math.max(1, h - ft);   // NF-4 (2026-11-26): the flange g.next.ft (NEXT F 4 in, NEXT D 8 in; the engine's 8 in when not given)
+      add({ id: 'wk.hs', label: `Weak axis: stem depth (the flange t_f = ${n(ft, 0)} in)`, sym: 'h_{s}', eq: 'h - t_{f}', sub: `${n(h, 2)} - ${n(ft, 2)}`, value: hs, unit: 'in', d: 2 }, Math.max(1, h - ft));
+      add({ id: 'wk.Iy', label: 'Weak-axis moment of inertia (two stems at ± c/c ÷ 2, plus the flange)', sym: 'I_{y}', eq: '2\\left[\\frac{B\\,h_{s}^{3}}{12} + B\\,h_{s}\\left(\\frac{c}{2}\\right)^{2}\\right] + \\frac{t_{f}\\,b_{f}^{3}}{12}',
+        sub: `2\\left[\\frac{${n(B, 2)}(${n(hs, 2)})^{3}}{12} + ${n(B, 2)}(${n(hs, 2)})\\left(\\frac{${n(cc, 1)}}{2}\\right)^{2}\\right] + \\frac{${n(ft, 2)}(${n(w, 2)})^{3}}{12}`, value: wj.Iweak, unit: 'in^{4}', d: 0,
+        note: bare + ' B: the stem width, c: the stem spacing (c/c), b_f: the flange width, t_f: the flange thickness (NEXT F 4 in, NEXT D 8 in); the engine\'s approximation, as the old app (which took the flange 8 in).' }, 2 * (B * Math.pow(hs, 3) / 12 + B * hs * Math.pow(cc / 2, 2)) + ft * Math.pow(w, 3) / 12);
+      const Js = rJ(B, hs), Jf = rJ(w, ft);
       add({ id: 'wk.Js', label: 'Torsion: one stem (B × h_s)', sym: 'J_{s}', eq: rjEq('a', 'b'), sub: rjSub(B, hs), value: Js, unit: 'in^{4}', d: 0, note: rjNote }, Js);
-      add({ id: 'wk.Jf', label: 'Torsion: the flange (b_f × 8 in)', sym: 'J_{f}', eq: rjEq('a', 'b'), sub: rjSub(w, 8), value: Jf, unit: 'in^{4}', d: 0 }, Jf);
+      add({ id: 'wk.Jf', label: `Torsion: the flange (b_f × ${n(ft, 0)} in)`, sym: 'J_{f}', eq: rjEq('a', 'b'), sub: rjSub(w, ft), value: Jf, unit: 'in^{4}', d: 0 }, Jf);
       add({ id: 'wk.J', label: 'St-Venant torsion constant (open section: the sum of its parts)', sym: 'J', eq: '2\\,J_{s} + J_{f}', sub: `2(${g(Js, 0)}) + ${g(Jf, 0)}`, value: wj.J, unit: 'in^{4}', d: 0, note: JN }, 2 * Js + Jf);
     } else {
       const d = G.d || [6, 3, 6, 6], ttf = (+d[0] || 0) + (+d[1] || 0), tbf = (+d[2] || 0) + (+d[3] || 0), hw = Math.max(1, G.h - ttf - tbf);
@@ -159,7 +159,8 @@
 
   /* PS-35 (engine/lldf-fg.js): the type (f) / (g) distribution factors of a box beam or a voided slab, worked (the values are R.df's) */
   function fgSteps(add, inp, R) {
-    const df = R.df, f = df.fg, jw = f.jw, L = f.L, b = f.b, T = A10 + 'Table 4.6.2.2.';
+    // NL1-FG: the steps g_M / g_V show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
+    const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df, f = df.fg, jw = f.jw, L = f.L, b = f.b, T = A10 + 'Table 4.6.2.2.';
     const tyN = f.type === 'f' ? 'type (f): precast boxes with shear keys and a cast-in-place overlay' : 'type (g): precast boxes with shear keys, integral concrete deck';
     add({ id: 'fgI', label: `Moment of inertia, ${f.ts > 0 ? 'the composite section (traffic on the topping)' : 'the girder (no topping)'}`, sym: 'I', value: f.I, unit: 'in^{4}', d: 0, ref: A10 + '4.6.2.2.1',
       note: f.ts > 0 ? `Cross-section ${tyN}; the composite I_c, worked on the Section properties tab (§sec.Ic).` : `Cross-section ${tyN}; the gross girder I (Section properties tab).` });
@@ -252,8 +253,20 @@
     // DC1
     add({ id: 'wg', label: 'DC1: girder self-weight', sym: 'w_{g}', value: R.wG, unit: 'klf', d: 4, note: 'Worked on the Section properties tab (§sec.g.wsw).' });
     if (cp.wdkDeck > 0 || +inp.ts > 0) add({ id: 'wdeck', label: 'DC1: deck slab weight', sym: 'w_{deck}', eq: '\\frac{b_{trib}\\,t_{s,DL}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkW, 2)}(${n(tsL, 2)})}{144}(${n(wdL, 3)})`, value: cp.wdkDeck, unit: 'klf', d: 4, ref: A10 + '3.5.1',
-      note: G.isNext || G.isBox || G.isDeck ? 'Width = b_eff.' : `Tributary width ${cp.extG ? '(S/2 + overhang) × 12' : 'S × 12'} (4.6.2.6.1).` }, cp.wdkW * tsL / 144 * wdL);
-    if (cp.wdkHaunch > 0) add({ id: 'whaunch', label: 'DC1: haunch weight', sym: 'w_{h}', eq: '\\frac{b_{tf}\\,t_{h}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkHW, 2)}(${n(th, 2)})}{144}(${n(wdL, 3)})`, value: cp.wdkHaunch, unit: 'klf', d: 4 }, cp.wdkHW * th / 144 * wdL);
+      note: cp.nxB != null && inp.nxDL ? `NEXT, per stem (NX-O2, engineer 2026-11-26): the tributary widths of the beam's two stems, ${n(inp.nxDL.a, 3)} + ${n(inp.nxDL.b, 3)} = ${n(inp.nxDL.trib, 3)} ft (each stem to the midpoint with its neighbour, or to the deck edge; the beam line between its two stems), × 12 = ${n(cp.wdkW, 2)} in (was the flange width b_f = ${n(cp.nxB, 2)} in).`
+        : G.isNext || G.isBox || G.isDeck ? 'Width = b_eff.' : `Tributary width ${cp.extG ? '(S/2 + overhang) × 12' : 'S × 12'} (4.6.2.6.1).` }, cp.wdkW * tsL / 144 * wdL);
+    const hd = R.hdc && !R.hdc.same ? R.hdc : null;   // HDC (2026-11-25, §4; engine/haunch.js run): DC1 from the average haunch
+    if (hd) {
+      add({ id: 'havg', label: 'Average haunch over the span (DC1)', sym: '\\bar{t}_{h}', eq: '\\max\\left(t_{h} + \\frac{\\Delta_{deck}}{3},\\ t_{h}\\right)', sub: `\\max\\left(${n(th, 2)} + \\frac{${n(hd.d, 4)}}{3},\\ ${n(th, 2)}\\right)`, value: hd.tavg, unit: 'in', d: 3, ref: 'RIDOT BDM 9.4.6; ' + A10 + '3.5.1',
+        note: { lead: 't_h is the haunch at midspan (Cross-section input); the haunch grows toward the bearings by the camber at deck placement (§cb.haunch, §cb.haunchBrg), so its mean over the span is t_h + Δ_deck/3 (the mean of 1 − ψ is 1/3); DC1 takes at least t_h (a girder that sags at deck placement: t_h).',
+          items: [['Δ_deck', `the camber at deck placement with this haunch weight, ${n(hd.d, 4)} in (§cb.deck).`],
+            ['Two passes', `the haunch weight lowers Δ_deck: with t_h alone Δ_deck = ${n(hd.d0, 4)} in; Δ_deck is linear in w_DC1 (k = 5L⁴/(12 · 384 E_c I_g) = ${n(hd.k, 5)} in per klf, β = b w_c,d,DL/144 = ${n(hd.beta, 5)} klf per in), so Δ_deck = Δ_0/(1 + kβ/3) = ${n(hd.d, 4)} in, the value of the second pass.`],
+            ['Not changed', 'the section properties, e_g and the haunch-in-properties option use t_h.']] } }, Math.max(th + hd.d / 3, th), 'hdc.tavg');
+      add({ id: 'whaunch', label: 'DC1: haunch weight (average haunch)', sym: 'w_{h}', eq: '\\frac{b_{tf}\\,\\bar{t}_{h}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkHW, 2)}(${n(hd.tavg, 3)})}{144}(${n(wdL, 3)})`, value: cp.wdkHaunch, unit: 'klf', d: 4, ref: A10 + '3.5.1',
+        note: `With t_h alone: ${n(hd.w0, 4)} klf. ${G.isNext ? 'NEXT: b = the flange width.' : 'b = the top flange width.'}` }, cp.wdkHW * hd.tavg / 144 * wdL);
+    } else
+    if (cp.wdkHaunch > 0) add({ id: 'whaunch', label: 'DC1: haunch weight', sym: 'w_{h}', eq: '\\frac{b_{tf}\\,t_{h}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkHW, 2)}(${n(th, 2)})}{144}(${n(wdL, 3)})`, value: cp.wdkHaunch, unit: 'klf', d: 4,
+      ...(R.hdc && R.hdc.neg ? { note: `The girder sags at deck placement (Δ_deck = ${n(R.hdc.d0, 4)} in, §cb.deck; see the warning): DC1 takes at least t_h, w_h = b max(t_h + Δ_deck/3, t_h)/144 w_c,d,DL = b t_h/144 w_c,d,DL.` } : {}) }, cp.wdkHW * th / 144 * wdL);
     add({ id: 'wDC1', label: 'DC1 distributed on the non-composite girder (deck + haunch + additional)', sym: 'w_{DC1}', eq: 'w_{deck} + w_{h} + w_{NC}', sub: `${n(cp.wdkDeck, 4)} + ${n(cp.wdkHaunch, 4)} + ${n(+inp.loads.wNC, 4)}`, value: R.wDk, unit: 'klf', d: 4 }, cp.wdkDeck + cp.wdkHaunch + (+inp.loads.wNC));
     if (R.nDiaph) add({ id: 'Pdia', label: 'DC1 diaphragm point loads on the span', sym: '\\sum P', eq: '\\sum P_{i}', sub: (inp.loads.diaph || []).filter(d => +d.P > 0 && +d.a >= 0 && +d.a <= L).map(d => n(+d.P, 2)).join(' + '), value: R.Pdia, unit: 'kip', d: 2 }, (inp.loads.diaph || []).filter(d => +d.P > 0 && +d.a >= 0 && +d.a <= L).reduce((s, d) => s + (+d.P), 0));
     add({ id: 'wDC2', label: 'DC2 superimposed dead load (entered, per girder)', sym: 'w_{DC2}', value: R.wBar, unit: 'klf', d: 4, note: 'Loads tab; on the composite section.' });
@@ -270,7 +283,9 @@
     add({ id: 'Vln', label: 'Design lane shear at the support, per lane', sym: 'V_{ln}', eq: '\\frac{0.64\\,L}{2}', sub: `\\frac{0.64(${n(L, 2)})}{2}`, value: hl.Vln, unit: 'kip', d: 2 }, 0.64 * L / 2);
     add({ id: 'V', label: 'HL-93 shear with impact, per lane', sym: 'V_{LL+IM}', eq: '1.33\\max(V_{tr}, V_{td}) + V_{ln}', sub: `1.33\\max(${n(hl.Vtr, 2)}, ${n(hl.Vtd, 2)}) + ${n(hl.Vln, 2)}`, value: hl.V, unit: 'kip', d: 2 }, 1.33 * Math.max(hl.Vtr, hl.Vtd) + hl.Vln);
     // distribution factors (pbd-lldf-flexure.js distFactors; PS-35: a box beam or voided slab, types (f) / (g), engine/lldf-fg.js)
-    if (df.fg) fgSteps(add, inp, R); else {
+    // NX-1 (2026-11-25): a NEXT F with a cast-in-place deck, per stem as type (k) (engine/lldf-next.js): its steps ld.nx.*, dfmRaw, dfvRaw, skM, skV
+    if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {
+    const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df;   // NL1 (engine/rigid.js oneLane): the steps g_M / g_V below show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
     const ts = +inp.ts, Sx = df.isNext ? df.Sf : inp.S;
     if (df.isNext) add({ id: 'Sf', label: 'NEXT beam: beam (flange) width used as S', sym: 'S', eq: '\\frac{b_{f}}{12}', sub: `\\frac{${n(G.btf, 2)}}{12}`, value: df.Sf, unit: 'ft', d: 3 }, G.btf / 12);
     if (!df.isNext || !df.kgOmitted) {
@@ -280,18 +295,26 @@
     }
     const ts3 = df.isNext ? (df.kgOmitted ? 1 : ts ** 3) : Math.max(ts ** 3, 1e-6), kgt = df.isNext && df.kgOmitted ? 1 : Math.pow(df.Kg / (12 * L * ts3), 0.1);
     const kgTxt = df.isNext && df.kgOmitted ? '' : `\\left(\\frac{${g(df.Kg, 0)}}{12(${n(L, 2)})(${n(ts, 2)})^{3}}\\right)^{0.1}`;
+    // LV-3 (engine/lldf-lever.js): an interior girder with N_b = 3 or S > 16 ft: df.m1 … df.v2 are the values used (the lever rule rules); the
+    // equations' values are df.lv.eq (steps g_M1 … g_V2 show them, steps ld.lv.* the rest); every other girder: df itself (as before)
+    const E = df.lv && df.lv.eq ? df.lv.eq : df;
     add({ id: 'm1', label: 'Interior moment DF, one lane loaded', sym: 'g_{M1}', eq: '0.06 + \\left(\\frac{S}{14}\\right)^{0.4}\\left(\\frac{S}{L}\\right)^{0.3}\\left(\\frac{K_{g}}{12\\,L\\,t_{s}^{3}}\\right)^{0.1}',
-      sub: `0.06 + \\left(\\frac{${n(Sx, 3)}}{14}\\right)^{0.4}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.3}${kgTxt}`, value: df.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: df.isNext && df.kgOmitted ? 'NEXT without a topping: the K_g term is taken as 1.0.' : '' }, 0.06 + Math.pow(Sx / 14, 0.4) * Math.pow(Sx / L, 0.3) * kgt);
+      sub: `0.06 + \\left(\\frac{${n(Sx, 3)}}{14}\\right)^{0.4}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.3}${kgTxt}`, value: E.m1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1', note: df.isNext && df.kgOmitted ? 'NEXT without a topping: the K_g term is taken as 1.0.' : '' }, 0.06 + Math.pow(Sx / 14, 0.4) * Math.pow(Sx / L, 0.3) * kgt);
     add({ id: 'm2', label: 'Interior moment DF, two or more lanes loaded', sym: 'g_{M2}', eq: '0.075 + \\left(\\frac{S}{9.5}\\right)^{0.6}\\left(\\frac{S}{L}\\right)^{0.2}\\left(\\frac{K_{g}}{12\\,L\\,t_{s}^{3}}\\right)^{0.1}',
-      sub: `0.075 + \\left(\\frac{${n(Sx, 3)}}{9.5}\\right)^{0.6}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.2}${kgTxt}`, value: df.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1' }, 0.075 + Math.pow(Sx / 9.5, 0.6) * Math.pow(Sx / L, 0.2) * kgt);
-    add({ id: 'v1', label: 'Interior shear DF, one lane loaded', sym: 'g_{V1}', eq: '0.36 + \\frac{S}{25}', sub: `0.36 + \\frac{${n(Sx, 3)}}{25}`, value: df.v1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.36 + Sx / 25);
-    add({ id: 'v2', label: 'Interior shear DF, two or more lanes loaded', sym: 'g_{V2}', eq: '0.2 + \\frac{S}{12} - \\left(\\frac{S}{35}\\right)^{2}', sub: `0.2 + \\frac{${n(Sx, 3)}}{12} - \\left(\\frac{${n(Sx, 3)}}{35}\\right)^{2}`, value: df.v2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.2 + Sx / 12 - Math.pow(Sx / 35, 2));
+      sub: `0.075 + \\left(\\frac{${n(Sx, 3)}}{9.5}\\right)^{0.6}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.2}${kgTxt}`, value: E.m2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2b-1' }, 0.075 + Math.pow(Sx / 9.5, 0.6) * Math.pow(Sx / L, 0.2) * kgt);
+    add({ id: 'v1', label: 'Interior shear DF, one lane loaded', sym: 'g_{V1}', eq: '0.36 + \\frac{S}{25}', sub: `0.36 + \\frac{${n(Sx, 3)}}{25}`, value: E.v1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.36 + Sx / 25);
+    add({ id: 'v2', label: 'Interior shear DF, two or more lanes loaded', sym: 'g_{V2}', eq: '0.2 + \\frac{S}{12} - \\left(\\frac{S}{35}\\right)^{2}', sub: `0.2 + \\frac{${n(Sx, 3)}}{12} - \\left(\\frac{${n(Sx, 3)}}{35}\\right)^{2}`, value: E.v2, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3a-1' }, 0.2 + Sx / 12 - Math.pow(Sx / 35, 2));
+    const LV = df.lv && window.PSBLldfLever ? window.PSBLldfLever : null;   // LV-3: the lever rule (N_b = 3 / S > 16 ft), steps ld.lv.*, before g_M / g_V
     if (df.ext) {
       const de = +inp.loads.de || 0;
       add({ id: 'lever', label: 'Exterior girder, one lane: lever rule (m = 1.2)', sym: 'g_{lever}', eq: '1.2\\sum \\frac{0.5(S + x_{w})}{S}', sub: `1.2\\left(${[de - 2, de - 8].filter(x => x > -inp.S).map(x => `\\frac{0.5(${n(inp.S, 3)} + ${par(x, 2)})}{${n(inp.S, 3)}}`).join(' + ') || '0'}\\right)`, value: df.lever, unit: '', d: 4, ref: A10 + '4.6.2.2.2d',
         note: 'Wheels 2 ft and 8 ft inside the barrier face: x_w = d_e − 2 and d_e − 8 from the exterior girder.' }, 1.2 * [de - 2, de - 8].filter(x => x > -inp.S).reduce((s, x) => s + 0.5 * (inp.S + x) / inp.S, 0));
-      add({ id: 'eM', label: 'Exterior correction factor, moment', sym: 'e_{M}', eq: '0.77 + \\frac{d_{e}}{9.1}', sub: `0.77 + \\frac{${n(de, 2)}}{9.1}`, value: df.eM, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2d-1' }, 0.77 + de / 9.1);
-      add({ id: 'eV', label: 'Exterior correction factor, shear', sym: 'e_{V}', eq: '0.6 + \\frac{d_{e}}{10}', sub: `0.6 + \\frac{${n(de, 2)}}{10}`, value: df.eV, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3b-1' }, 0.6 + de / 10);
+      // DE-1 (2026-12-01, §4; engine/lldf-lever.js deLim): d_e below −1.0 ft is limited to −1.0 ft in e_M, e_V (Art. 4.6.2.2.2d); else as before
+      const dl = df.deLim, deE = dl ? dl.de : de, dS = dl ? 'd_{e,lim}' : 'd_{e}';
+      if (dl) add({ id: 'deLim', label: 'Exterior girder: d_e limited to −1.0 ft in the correction factors e', sym: 'd_{e,lim}', eq: '\\max(d_{e},\\ -1.0)', sub: `\\max(${par(dl.de0, 2)},\\ -1.0)`, value: dl.de, unit: 'ft', d: 2, ref: A10 + 'Art. 4.6.2.2.2d, 4.6.2.2.3b; Table 4.6.2.2.2d-1',
+        note: `A negative d_e outside the range of applicability (−1.0 ≤ d_e ≤ 5.5 ft) should be limited to −1.0 ft (Art. 4.6.2.2.2d; 4.6.2.2.3b applies it to shear): used in e_M and e_V only; the lever rule and the rigid section use the actual d_e = ${n(dl.de0, 2)} ft. Without the limit: e_M = ${n(dl.eM0, 4)}, e_V = ${n(dl.eV0, 4)}, DF_M = ${n(dl.dfm0, 4)}, DF_V = ${n(dl.dfv0, 4)}. A warning, not a FAIL (§ld.ap.de).` }, Math.max(dl.de0, -1.0));
+      add({ id: 'eM', label: 'Exterior correction factor, moment', sym: 'e_{M}', eq: `0.77 + \\frac{${dS}}{9.1}`, sub: `0.77 + \\frac{${n(deE, 2)}}{9.1}`, value: df.eM, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2d-1' }, 0.77 + deE / 9.1);
+      add({ id: 'eV', label: 'Exterior correction factor, shear', sym: 'e_{V}', eq: `0.6 + \\frac{${dS}}{10}`, sub: `0.6 + \\frac{${n(deE, 2)}}{10}`, value: df.eV, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3b-1' }, 0.6 + deE / 10);
       if (df.rigidX) {   // PS-19 (engine/rigid.js): the rigid section on the real girder lines (unequal bays)
         const q = df.rigidX, t = q.trials.find(z => z.NL === df.rigidNL) || q.trials[0], mp = [1.2, 1.0, 0.85, 0.65][t.NL - 1];
         add({ id: 'rigXbar', label: 'Rigid section: centroid of the girder lines from G1 (real positions)', sym: '\\bar{x}', eq: '\\frac{\\sum x_{i}}{N_{b}}', sub: `\\frac{${q.x.map(v => n(v, 2)).join(' + ')}}{${q.x.length}}`, value: q.xbar, unit: 'ft', d: 3, ref: A10 + 'C4.6.2.2.2d' }, q.x.reduce((a, v) => a + v, 0) / q.x.length);
@@ -301,8 +324,18 @@
           sub: `${n(mp, 2)}\\left(\\frac{${t.NL}}{${q.x.length}} + \\frac{${n(q.Xext, 3)}(${n(t.sumE, 3)})}{${n(q.sumX2, 2)}}\\right)`, value: df.rigid, unit: '', d: 4, ref: A10 + 'Eq. C4.6.2.2.2d-1',
           note: `Largest over 1 to N_L lanes (multiple presence 1.2, 1.0, 0.85, 0.65); e = X_ext + d_e − 5 − 12 j ft. Unequal bays: the girder lines from the bays (PS-19, an addition to the moved engine, which takes N_b girders at the spacing S = ${n(inp.S, 3)} ft: R = ${n(q.engine.rigid, 4)}).` }, mp * (t.NL / q.x.length + q.Xext * t.sumE / q.sumX2));
       } else add({ id: 'rigid', label: `Exterior girder, rigid cross-section (governing ${df.rigidNL} lane${df.rigidNL === 1 ? '' : 's'})`, sym: 'R', eq: 'm\\left(\\frac{N_{L}}{N_{b}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)', value: df.rigid, unit: '', d: 4, ref: A10 + 'Eq. C4.6.2.2.2d-1', note: 'Largest over 1 to N_L lanes (multiple presence 1.2, 1.0, 0.85, 0.65).' });
+      if (df.lv) {   // LV-3: the two-or-more-lanes term of step ld.lv.tM / ld.lv.tV
+        if (LV) LV.steps(add, inp, R, { n, g, par });
+        add({ id: 'dfmRaw', label: `Exterior moment DF before skew (two or more lanes: ${df.lv.rule}, step g_M2,ext)`, sym: 'g_{M}', eq: '\\max(g_{M2,ext},\\ g_{lever},\\ R)', sub: `\\max(${n(df.lv.tM, 4)}, ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.lv.tM, df.lever, df.rigid));
+        add({ id: 'dfvRaw', label: `Exterior shear DF before skew (two or more lanes: ${df.lv.rule}, step g_V2,ext)`, sym: 'g_{V}', eq: '\\max(g_{V2,ext},\\ g_{lever},\\ R)', sub: `\\max(${n(df.lv.tV, 4)}, ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.lv.tV, df.lever, df.rigid));
+      } else {
       add({ id: 'dfmRaw', label: 'Exterior moment DF before skew', sym: 'g_{M}', eq: '\\max(e_{M}\\,g_{M2},\\ g_{lever},\\ R)', sub: `\\max(${n(df.eM, 4)}(${n(df.m2, 4)}), ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.eM * df.m2, df.lever, df.rigid));
       add({ id: 'dfvRaw', label: 'Exterior shear DF before skew', sym: 'g_{V}', eq: '\\max(e_{V}\\,g_{V2},\\ g_{lever},\\ R)', sub: `\\max(${n(df.eV, 4)}(${n(df.v2, 4)}), ${n(df.lever, 4)}, ${n(df.rigid, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.eV * df.v2, df.lever, df.rigid));
+      }
+    } else if (df.lv) {   // LV-3: the values used (steps ld.lv.m1 … ld.lv.v2)
+      if (LV) LV.steps(add, inp, R, { n, g, par });
+      add({ id: 'dfmRaw', label: `Interior moment DF before skew (larger of one lane and two or more; ${df.lv.rule})`, sym: 'g_{M}', eq: '\\max(g_{M1,used}, g_{M2,used})', sub: `\\max(${n(df.m1, 4)}, ${n(df.m2, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.m1, df.m2));
+      add({ id: 'dfvRaw', label: `Interior shear DF before skew (larger of one lane and two or more; ${df.lv.rule})`, sym: 'g_{V}', eq: '\\max(g_{V1,used}, g_{V2,used})', sub: `\\max(${n(df.v1, 4)}, ${n(df.v2, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.v1, df.v2));
     } else {
       add({ id: 'dfmRaw', label: 'Interior moment DF before skew', sym: 'g_{M}', eq: '\\max(g_{M1}, g_{M2})', sub: `\\max(${n(df.m1, 4)}, ${n(df.m2, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.m1, df.m2));
       add({ id: 'dfvRaw', label: 'Interior shear DF before skew', sym: 'g_{V}', eq: '\\max(g_{V1}, g_{V2})', sub: `\\max(${n(df.v1, 4)}, ${n(df.v2, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.v1, df.v2));
@@ -315,7 +348,49 @@
     add({ id: 'skV', label: `Skew correction, shear (θ = ${n(df.th, 1)}°)`, sym: 'c_{V}', eq: '1 + 0.20\\left(\\frac{12\\,L\\,t_{s}^{3}}{K_{g}}\\right)^{0.3}\\tan\\theta', sub: df.isNext && df.kgOmitted ? '' : `1 + 0.20\\left(\\frac{12(${n(L, 2)})(${n(ts, 2)})^{3}}{${g(df.Kg, 0)}}\\right)^{0.3}(${n(tanT, 4)})`, value: df.skV, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3c-1' },
       df.isNext && df.kgOmitted ? 1 + 0.2 * tanT : 1 + 0.2 * Math.pow(12 * L * ts3 / df.Kg, 0.3) * tanT);
     }
+    // NL1 (2026-12-01, §4; engine/rigid.js oneLane): one design lane (N_L = 1): the one-lane factors only; no df.nl1: nothing (as before)
+    if (df.nl1) {
+      const q = df.nl1, ref = A10 + (df.fg ? (df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1, (f)/(g), one design lane loaded' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, (f)/(g), one design lane loaded') : df.ext ? 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1 (one design lane: lever rule), C4.6.2.2.2d' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (one design lane loaded)');
+      const why = `${q.ridot ? 'RIDOT BDM 3.4.1.1.1: this case\'s roadway gives N_L = 1' : `roadway w = Σ S + d_e,L + d_e,R = ${n(q.w, 2)} ft < 20 ft: N_L = INT(w/12) = 1 (Art. 3.6.1.1.1)`}; a second lane cannot be loaded, so the two-or-more-lanes terms do not govern. Before (the rule of step g_M / g_V): g_M = ${n(q.pre.dfmRaw, 4)}, g_V = ${n(q.pre.dfvRaw, 4)}.`;
+      // NL1-FG (2026-12-03, §4): a box beam / deck slab (types f / g, engine/lldf-fg.js) and a NEXT F per stem (engine/lldf-next.js)
+      if (df.fg) {
+        const f = df.fg, o = f.one;
+        if (df.ext) {
+          add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'e_{M1}\\,g_{M1}', sub: `${n(f.eM1, 4)}(${n(f.m1, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref, note: why }, f.eM1 * f.m1);
+          if (f.IJout) add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1; I or J outside Table 4.6.2.2.3a-1: the larger of the shear equation and the moment factor)', sym: 'g_{V}', eq: '\\max(e_{V1}\\,g_{V1},\\ g_{M})', sub: `\\max(${n(f.eV1, 4)}(${n(f.v1, 4)}),\\ ${n(o.gM, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref: ref + '; 4.6.2.2.3a' }, Math.max(f.eV1 * f.v1, o.gM));
+          else add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'e_{V1}\\,g_{V1}', sub: `${n(f.eV1, 4)}(${n(f.v1, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref }, f.eV1 * f.v1);
+        } else {
+          add({ id: 'nl1.gM', label: 'Interior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'g_{M1}', sub: n(f.m1, 4), value: df.dfmRaw, unit: '', d: 4, ref, note: why }, f.m1);
+          if (f.IJout) add({ id: 'nl1.gV', label: 'Interior shear DF before skew, one design lane (N_L = 1; I or J outside Table 4.6.2.2.3a-1: the larger of the shear equation and the moment factor)', sym: 'g_{V}', eq: '\\max(g_{V1},\\ g_{M})', sub: `\\max(${n(f.v1, 4)},\\ ${n(o.gM, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref: ref + '; 4.6.2.2.3a' }, Math.max(f.v1, o.gM));
+          else add({ id: 'nl1.gV', label: 'Interior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'g_{V1}', sub: n(f.v1, 4), value: df.dfvRaw, unit: '', d: 4, ref }, f.v1);
+        }
+      } else if (df.nx && df.nx.one) {
+        const x = df.nx, o = x.one, refN = A10 + (df.ext ? 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (interior stem), 4.6.2.2.2d-1, 4.6.2.2.3b-1 (exterior stem: lever rule), C4.6.2.2.2d; one design lane loaded' : 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (one design lane loaded)');
+        if (df.ext) {
+          add({ id: 'nl1.ge', label: 'Exterior stem DF, one design lane (N_L = 1)', sym: 'g_{ext,1}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(x.lever, 4)}, ${n(x.rigid1, 4)})`, value: o.e1, unit: 'lanes/stem', d: 4, ref: refN, note: `R_1: the rigid section over the 2 N_b stems with one lane (m = 1.2). ${why}` }, Math.max(x.lever, x.rigid1));
+          add({ id: 'nl1.gM', label: 'Exterior NEXT beam: moment DF before skew, one design lane (exterior stem + interior stem)', sym: 'g_{M}', eq: 'g_{ext,1} + g_{M1,st}', sub: `${n(o.e1, 4)} + ${n(x.m1, 4)}`, value: df.dfmRaw, unit: 'lanes', d: 4, ref: refN }, o.e1 + x.m1);
+          add({ id: 'nl1.gV', label: 'Exterior NEXT beam: shear DF before skew, one design lane (exterior stem + interior stem)', sym: 'g_{V}', eq: 'g_{ext,1} + g_{V1,st}', sub: `${n(o.e1, 4)} + ${n(x.v1, 4)}`, value: df.dfvRaw, unit: 'lanes', d: 4, ref: refN }, o.e1 + x.v1);
+        } else {
+          add({ id: 'nl1.gM', label: 'Interior NEXT beam: moment DF before skew, one design lane (two interior stems)', sym: 'g_{M}', eq: '2\\,g_{M1,st}', sub: `2(${n(x.m1, 4)})`, value: df.dfmRaw, unit: 'lanes', d: 4, ref: refN, note: why }, 2 * x.m1);
+          add({ id: 'nl1.gV', label: 'Interior NEXT beam: shear DF before skew, one design lane (two interior stems)', sym: 'g_{V}', eq: '2\\,g_{V1,st}', sub: `2(${n(x.v1, 4)})`, value: df.dfvRaw, unit: 'lanes', d: 4, ref: refN }, 2 * x.v1);
+        }
+      } else if (df.ext) {
+        add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref, note: `R_1: the rigid section with one lane (m = 1.2). ${why}` }, Math.max(df.lever, df.rigid1));
+        add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref }, Math.max(df.lever, df.rigid1));
+      } else {
+        add({ id: 'nl1.gM', label: 'Interior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'g_{M1}', sub: n(df.m1, 4), value: df.dfmRaw, unit: '', d: 4, ref, note: why }, df.m1);
+        add({ id: 'nl1.gV', label: 'Interior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'g_{V1}', sub: n(df.v1, 4), value: df.dfvRaw, unit: '', d: 4, ref }, df.v1);
+      }
+    }
+    // LL-O (2026-11-23): the optional distribution options (engine/lldf-opt.js; df.opt only when one is on): their steps ld.lo.* and the
+    // equation of the two factors used; no option (every project saved before): the two steps exactly as before
+    const LO = df.opt && window.PSBLldfOpt ? window.PSBLldfOpt : null, lu = LO ? LO.used(inp, R, n) : null;
+    if (LO) LO.steps(add, inp, R, { n, g, par });
+    if (lu && lu.m) add({ id: 'dfm', label: 'Moment distribution factor', sym: 'DF_{M}', eq: lu.m.eq, sub: lu.m.sub, value: R.dfm, unit: 'lanes', d: 4, note: lu.m.note }, lu.m.shown);
+    else
     add({ id: 'dfm', label: 'Moment distribution factor', sym: 'DF_{M}', eq: inp.loads.dfAuto ? 'r_{M}\\,g_{M}' : '', sub: inp.loads.dfAuto ? `${n(df.skM, 4)}(${n(df.dfmRaw, 4)})` : '', value: R.dfm, unit: 'lanes', d: 4, note: inp.loads.dfAuto ? '' : 'Entered on the Loads tab.' }, inp.loads.dfAuto ? df.skM * df.dfmRaw : +inp.loads.dfm);
+    if (lu && lu.v) add({ id: 'dfv', label: 'Shear distribution factor', sym: 'DF_{V}', eq: lu.v.eq, sub: lu.v.sub, value: R.dfv, unit: 'lanes', d: 4, note: lu.v.note }, lu.v.shown);
+    else
     add({ id: 'dfv', label: 'Shear distribution factor', sym: 'DF_{V}', eq: inp.loads.dfAuto ? 'c_{V}\\,g_{V}' : '', sub: inp.loads.dfAuto ? `${n(df.skV, 4)}(${n(df.dfvRaw, 4)})` : '', value: R.dfv, unit: 'lanes', d: 4, note: inp.loads.dfAuto ? '' : 'Entered on the Loads tab.' }, inp.loads.dfAuto ? df.skV * df.dfvRaw : +inp.loads.dfv);
     const simple = !R.fe && !R.useExt;
     if (simple && inp.loads.llAuto) {
@@ -344,6 +419,13 @@
       add({ id: 'MLL', label: 'Live load moment per girder at midspan (continuous unit)', sym: 'M_{LL+IM}', value: R.MLL, unit: 'kip-ft', d: 1, note: 'HL-93 on the continuous unit (influence lines of the FE model, Analysis tab) × DF_M.' });
       add({ id: 'VLL', label: 'Live load shear per girder at the support (continuous unit)', sym: 'V_{LL+IM}', value: R.VLL, unit: 'kip', d: 2, note: 'HL-93 on the continuous unit × DF_V (Analysis tab).' });
     }
+    // IMP-N (2026-11-23): imported demands are used as given: the pedestrian load / composite utility of the Cross-section tab not added (R.imp, engine/demands.js)
+    if (R.imp) add({ id: 'imp', label: 'Imported demands are used as given: loads of the Cross-section tab that this app does NOT add to them', sym: 'w', value: (R.imp.pl || 0) + (R.imp.utc || 0), unit: 'klf', d: 4, ref: A10 + '3.6.1.6, 3.5.1',
+      note: `${R.imp.text} The value shown is the girder line's pedestrian load${R.imp.utc ? ' plus its composite utility' : ''} that is not added (klf).` });
+    if (R.ap && window.PSBApplic) window.PSBApplic.steps(add, inp, R, { n, g, par });   // AP-B: the ranges of applicability (4.6.2.2), steps ld.ap.*
+    if (R.pl && window.PSBPL) window.PSBPL.steps(add, inp, R, { n, g, par });   // PL-A: the pedestrian live load (3.6.1.6), steps ld.pl.*
+    if (R.swCases && window.PSBRidotSW) window.PSBRidotSW.steps(add, inp, R, { n, g, par });   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1, steps ld.sw.*
+    if (R.ut && window.PSBUT) window.PSBUT.steps(add, inp, R, { n, g, par });   // UT-N: utilities on the noncomposite section and the future utility allowance, steps ld.ut.*
     return K.done();
   }
 
@@ -378,26 +460,37 @@
     else add({ id: 'Mll', label: 'Live load moment (LL+IM) at midspan, positive envelope', sym: 'M_{LL+IM}', value: mid.M_LLpos, unit: 'kip-ft', d: 1,
       note: simple && inp.loads.llAuto ? 'HL-93 envelope at x: each axle placed at x, both truck orientations and the tandem, with IM = 33 % on the vehicles, plus the lane load, × DF_M (Loads & LLDF tab).' : simple ? 'Entered M_LL (parabola along the span).' : 'HL-93 on the continuous unit × DF_M.' });
     add({ id: 'Mdc', label: 'Total DC moment at midspan', sym: 'M_{DC}', eq: 'M_{g} + M_{DC1} + M_{DC2}', sub: `${n(mid.M_g, 1)} + ${n(mid.M_DC1, 1)} + ${n(mid.M_DC2, 1)}`, value: mid.M_DC, unit: 'kip-ft', d: 1 }, mid.M_g + mid.M_DC1 + mid.M_DC2);
-    add({ id: 'MuS', label: 'Strength I moment at midspan', sym: 'M_{u}', eq: '\\eta(1.25\\,M_{DC} + 1.50\\,M_{DW} + 1.75\\,m\\,M_{LL+IM})', sub: `${n(eta, 4)}(1.25(${n(mid.M_DC, 1)}) + 1.50(${n(mid.M_DW, 1)}) + 1.75(${n(mLL, 2)})(${n(mid.M_LLpos, 1)}))`, value: mid.M_StrI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-2' },
-      eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos));
-    add({ id: 'MsI', label: 'Service I moment at midspan', sym: 'M_{s,I}', eq: 'M_{DC} + M_{DW} + m\\,M_{LL+IM}', sub: `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(mLL, 2)}(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1' }, mid.M_DC + mid.M_DW + mLL * mid.M_LLpos);
+    // UT-N: a utility on the noncomposite section (R.ut, engine/ut.js): + (γ_UT − 1.25) M_UT, V_UT (M_DC1 holds it at 1.25); none: as before
+    const uM = window.PSBUT ? window.PSBUT.at(R, x) : null, uV = window.PSBUT ? window.PSBUT.at(R, s0.x) : null, uOn = !!(uM && uM.dM);
+    const UN = ' The last term brings the utility on the noncomposite section from the 1.25 of DC1 to γ_UT (§ld.ut.dMu, Loads & LLDF tab).';
+    // PLM (2026-12-01): RIDOT's m on HL-93 only: m (X_LL+IM) + X_PL, X_PL the pedestrian part (engine/pl.js mPart); p = 0 (m = 1 or no
+    // pedestrian load): the steps as before, text and arithmetic
+    const PLp = (k, xx) => (window.PSBPL && window.PSBPL.mPart ? window.PSBPL.mPart(R, k, xx) : 0);
+    const pM = PLp('Mpos', x) / 12, pV = PLp('Vpos', s0.x), PN = ' m multiplies HL-93 (LL+IM) only, not the pedestrian load (RIDOT BDM 3.4.1.2; §ld.pl.MLLPL).';
+    const nt = (o, p) => (p ? Object.assign({}, o, { note: ((o.note || '') + PN).trim() }) : o);
+    add(nt({ id: 'MuS', label: 'Strength I moment at midspan', sym: 'M_{u}', eq: `\\eta(1.25\\,M_{DC} + 1.50\\,M_{DW} + ${pM ? '1.75(m\\,M_{LL+IM} + M_{PL})' : '1.75\\,m\\,M_{LL+IM}'}${uOn ? ' + (\\gamma_{UT} - 1.25)M_{UT}' : ''})`, sub: `${n(eta, 4)}(1.25(${n(mid.M_DC, 1)}) + 1.50(${n(mid.M_DW, 1)}) + ${pM ? `1.75(${n(mLL, 2)}(${n(mid.M_LLpos - pM, 1)}) + ${n(pM, 1)})` : `1.75(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})`}${uOn ? ` + ${par(uM.k, 2)}(${par(uM.MUT, 1)})` : ''})`, value: mid.M_StrI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-2', ...(uOn ? { note: UN.trim() } : {}) }, pM),
+      pM ? eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * (mLL * (mid.M_LLpos - pM) + pM) + (uOn ? uM.dM : 0)) : uOn ? eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos + uM.dM) : eta * (1.25 * mid.M_DC + 1.5 * mid.M_DW + 1.75 * mLL * mid.M_LLpos));
+    add(nt({ id: 'MsI', label: 'Service I moment at midspan', sym: 'M_{s,I}', eq: pM ? 'M_{DC} + M_{DW} + m\\,M_{LL+IM} + M_{PL}' : 'M_{DC} + M_{DW} + m\\,M_{LL+IM}', sub: pM ? `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(mLL, 2)}(${n(mid.M_LLpos - pM, 1)}) + ${n(pM, 1)}` : `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(mLL, 2)}(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvI_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1' }, pM), pM ? mid.M_DC + mid.M_DW + mLL * (mid.M_LLpos - pM) + pM : mid.M_DC + mid.M_DW + mLL * mid.M_LLpos);
     const gl = +inp.opt.gLLs3;
-    add({ id: 'MsIII', label: 'Service III moment at midspan', sym: 'M_{s,III}', eq: 'M_{DC} + M_{DW} + \\gamma_{LL}\\,m\\,M_{LL+IM}', sub: `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(gl, 2)}(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvIII_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-4' }, mid.M_DC + mid.M_DW + gl * mLL * mid.M_LLpos);
+    add(nt({ id: 'MsIII', label: 'Service III moment at midspan', sym: 'M_{s,III}', eq: pM ? 'M_{DC} + M_{DW} + \\gamma_{LL}(m\\,M_{LL+IM} + M_{PL})' : 'M_{DC} + M_{DW} + \\gamma_{LL}\\,m\\,M_{LL+IM}', sub: pM ? `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(gl, 2)}(${n(mLL, 2)}(${n(mid.M_LLpos - pM, 1)}) + ${n(pM, 1)})` : `${n(mid.M_DC, 1)} + ${n(mid.M_DW, 1)} + ${n(gl, 2)}(${n(mLL, 2)})(${n(mid.M_LLpos, 1)})`, value: mid.M_SrvIII_pos, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.4.1-1, 3.4.1-4' }, pM), pM ? mid.M_DC + mid.M_DW + gl * (mLL * (mid.M_LLpos - pM) + pM) : mid.M_DC + mid.M_DW + gl * mLL * mid.M_LLpos);
+    // INCL-1 (2026-12-01; engine/strmin.js): the table's Strength I minimum branch M_u − worked at midspan (γ_p min where it governs)
+    if (window.PSBStrMin && R.strMin) window.PSBStrMin.steps(add, R, D.indexOf(mid), 'M', { n });
     // shear at the support
     const Vw = w => w * (L / 2 - s0.x);
     add({ id: 'Vg', label: 'Girder self-weight shear at the support', sym: 'V_{g}', eq: 'w_{g}\\left(\\frac{L}{2} - x\\right)', sub: `${n(R.wG, 4)}\\left(\\frac{${n(L, 2)}}{2} - ${n(s0.x, 2)}\\right)`, value: s0.V_g, unit: 'kip', d: 2 }, Vw(R.wG));
     add({ id: 'Vdc', label: 'Total DC shear at the support', sym: 'V_{DC}', eq: 'V_{g} + V_{DC1} + V_{DC2}', sub: `${n(s0.V_g, 2)} + ${n(s0.V_DC1, 2)} + ${n(s0.V_DC2, 2)}`, value: s0.V_DC, unit: 'kip', d: 2 }, s0.V_g + s0.V_DC1 + s0.V_DC2);
-    add({ id: 'VuS', label: 'Strength I shear at the support', sym: 'V_{u}', eq: '\\eta(1.25\\,V_{DC} + 1.50\\,V_{DW} + 1.75\\,m\\,V_{LL+IM})', sub: `${n(eta, 4)}(1.25(${n(s0.V_DC, 2)}) + 1.50(${n(s0.V_DW, 2)}) + 1.75(${n(mLL, 2)})(${n(s0.V_LLpos, 2)}))`, value: s0.V_StrI_pos, unit: 'kip', d: 2, ref: A10 + 'Table 3.4.1-1' },
-      eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos));
+    add(nt({ id: 'VuS', label: 'Strength I shear at the support', sym: 'V_{u}', eq: `\\eta(1.25\\,V_{DC} + 1.50\\,V_{DW} + ${pV ? '1.75(m\\,V_{LL+IM} + V_{PL})' : '1.75\\,m\\,V_{LL+IM}'}${uOn ? ' + (\\gamma_{UT} - 1.25)V_{UT}' : ''})`, sub: `${n(eta, 4)}(1.25(${n(s0.V_DC, 2)}) + 1.50(${n(s0.V_DW, 2)}) + ${pV ? `1.75(${n(mLL, 2)}(${n(s0.V_LLpos - pV, 2)}) + ${n(pV, 2)})` : `1.75(${n(mLL, 2)})(${n(s0.V_LLpos, 2)})`}${uOn ? ` + ${par(uV.k, 2)}(${par(uV.VUT, 2)})` : ''})`, value: s0.V_StrI_pos, unit: 'kip', d: 2, ref: A10 + 'Table 3.4.1-1', ...(uOn ? { note: UN.trim().replace('dMu', 'dVu') } : {}) }, pV),
+      pV ? eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * (mLL * (s0.V_LLpos - pV) + pV) + (uOn ? uV.dV : 0)) : uOn ? eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos + uV.dV) : eta * (1.25 * s0.V_DC + 1.5 * s0.V_DW + 1.75 * mLL * s0.V_LLpos));
+    if (window.PSBStrMin && R.strMin) window.PSBStrMin.steps(add, R, 0, 'V', { n });   // INCL-1: V_u − at the support station
     // continuity: the pier section and the restraint moments
     const c = R.cont;
     if (c) {
       add({ id: 'pier.MDC2', label: 'DC2 moment at the interior support', sym: 'M_{DC2,n}', value: c.MDC2n, unit: 'kip-ft', d: 1, note: c.extPier ? 'Imported demands.' : '−w_DC2 M_w at the pier (continuous unit).' });
       add({ id: 'pier.MDW', label: 'DW moment at the interior support', sym: 'M_{DW,n}', value: c.MDWn, unit: 'kip-ft', d: 1 });
       add({ id: 'pier.MLL', label: 'Live load moment at the interior support (negative)', sym: 'M_{LL,n}', value: c.MLLn, unit: 'kip-ft', d: 1, ref: A10 + '3.6.1.3.1', note: `Governing: ${c.llSrc}.` });
-      const Mrn = c.MrnPier || 0;
-      add({ id: 'pier.Mu', label: 'Strength I negative moment at the interior support', sym: 'M_{u,n}', eq: '\\eta(1.25\\,M_{DC2,n} + 1.50\\,M_{DW,n} + 1.75\\,m\\,M_{LL,n} + M_{r,n})', sub: `${n(eta, 4)}(1.25(${n(c.MDC2n, 1)}) + 1.50(${n(c.MDWn, 1)}) + 1.75(${n(mLL, 2)})(${n(c.MLLn, 1)}) + ${n(Mrn, 1)})`, value: c.MuN / 12, unit: 'kip-ft', d: 1,
-        note: 'M_r,n: a negative restraint moment at the pier (γ = 1.0), 0 without restraint. Its resistance: Flexure tab (PR 2c).' }, eta * (1.25 * c.MDC2n + 1.5 * c.MDWn + 1.75 * mLL * c.MLLn + Mrn));
+      const Mrn = c.MrnPier || 0, pP = PLp('pier', c.pier);
+      add(nt({ id: 'pier.Mu', label: 'Strength I negative moment at the interior support', sym: 'M_{u,n}', eq: pP ? '\\eta(1.25\\,M_{DC2,n} + 1.50\\,M_{DW,n} + 1.75(m\\,M_{LL+IM,n} + M_{PL,n}) + M_{r,n})' : '\\eta(1.25\\,M_{DC2,n} + 1.50\\,M_{DW,n} + 1.75\\,m\\,M_{LL,n} + M_{r,n})', sub: pP ? `${n(eta, 4)}(1.25(${n(c.MDC2n, 1)}) + 1.50(${n(c.MDWn, 1)}) + 1.75(${n(mLL, 2)}(${n(c.MLLn - pP, 1)}) + ${n(pP, 1)}) + ${n(Mrn, 1)})` : `${n(eta, 4)}(1.25(${n(c.MDC2n, 1)}) + 1.50(${n(c.MDWn, 1)}) + 1.75(${n(mLL, 2)})(${n(c.MLLn, 1)}) + ${n(Mrn, 1)})`, value: c.MuN / 12, unit: 'kip-ft', d: 1,
+        note: 'M_r,n: a negative restraint moment at the pier (γ = 1.0), 0 without restraint. Its resistance: Flexure tab (PR 2c).' }, pP), pP ? eta * (1.25 * c.MDC2n + 1.5 * c.MDWn + 1.75 * (mLL * (c.MLLn - pP) + pP) + Mrn) : eta * (1.25 * c.MDC2n + 1.5 * c.MDWn + 1.75 * mLL * c.MLLn + Mrn));
       const r = c.restr;
       if (r) {
         add({ id: 'restr.d1', label: 'Restraint factor δ₁ (girder creep)', sym: '\\delta_{1}', eq: '\\frac{E_{c}(\\psi_{b}(t_{f},t_{i}) - \\psi_{b}(t_{d},t_{i}))}{E_{ci}(1 + 0.7\\,\\psi_{b}(t_{f},t_{d}))}', sub: `\\frac{${n(r.EcG, 0)}(${n(r.psiBIF, 4)} - ${n(r.psiBID, 4)})}{${n(r.EciG, 0)}(1 + 0.7(${n(r.psiBDF, 4)}))}`, value: r.d1, unit: '', d: 4, ref: A10 + 'Eq. C5.12.3.3.2-1' }, r.EcG * r.dPsi / (r.EciG * (1 + 0.7 * r.psiBDF)));
@@ -409,7 +502,8 @@
         });
       }
     }
-    return K.done();
+    if (R.swCases && window.PSBRidotSW) window.PSBRidotSW.anSteps(add, inp, R, { n, g, par });   // RSW: both cases at the governing points, steps an.sw.*
+    return window.PSBPL ? window.PSBPL.note(K.done(), R) : K.done();   // PL-A: the live-load steps say that LL+IM includes the pedestrian load
   }
   window.PSBWorked = { weakAxis, section, loads, analysis, kit, n, g, par };   // kit, n, g, par: for the worked steps of the PR 2c tabs (engine/worked-stress.js, worked-strength.js)
 })();

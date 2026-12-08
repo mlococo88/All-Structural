@@ -32,6 +32,30 @@
   const selOf = (ui, R) => ui.stSel == null || !(ui.stSel >= 0 && ui.stSel < R.grid.length) ? govOf(R, stageOf(ui)) : ui.stSel;
   /* the two fibres drawn for a stage at grid row r: [top key, bottom key] (the old app's pairs: the bottom in service is Service III) */
   const FIB = { rel: ['relTop', 'relBot'], s1: ['s1Top', 's3Bot'], s2: ['s2Top', 's3Bot'] };
+  /* STLO (2026-12-04, engineer: "Move table to output tab"; first built on the Stresses input tab, STAB): "Stress limits in force": every
+     limit the stress checks use, read from the engine result (R.lim / R.phiw / R.cont.svc; display only): the expression, the value, what set
+     it (AASHTO, the owner's default with its citation, or the entered value), the article, and a § link to its worked step on this tab. */
+  function limitsCard(ctx) {
+    const { R, inp } = ctx, k = K(), esc = k.esc, fx = (x, d) => k.fx(x, d), wk = id => k.wk('st.' + id), PB = window.PBD, L = R.lim, m = inp.mat, o = inp.opt;
+    if (!L) return '';
+    const owner = PB && PB.ownerOf ? PB.ownerOf(inp) : 'AASHTO';
+    let defs = []; try { defs = PB && PB.ownDefaults ? PB.ownDefaults(inp) : []; } catch (e) { defs = []; }
+    const by = (key, aashto, cur) => { const d = defs.find(q => q.r.key === key);
+      if (d) return d.over ? `Your value (${esc(owner)} default: ${esc(d.r.show)}, ${esc(PB.ownCite(d.r))})` : `${esc(owner)} default (${esc(PB.ownCite(d.r))})`;
+      return aashto ? 'AASHTO LRFD' : `Your value (${esc(String(cur))})`; };
+    const rc = L.relCfac, sev = o.corrosion === 'severe', bond = !!o.relBondedReinf, PW = R.phiw, v = R.cont && R.cont.svc;
+    const rows = [
+      ['Compression at release', `${fx(rc, 2)} f′<sub>ci</sub>`, L.relC, by('opt.relCfac', Math.abs(rc - 0.65) < 1e-12, rc), 'Table 5.9.2.3.1a-1', 'lim.relC'],
+      ['Tension at release', bond ? '0.24√f′<sub>ci</sub> (bonded reinforcement)' : 'min(0.0948√f′<sub>ci</sub>, 0.2)', -L.relT, `Bonded reinforcement: ${bond ? 'Yes' : 'No'} (Stresses input tab)`, 'Table 5.9.2.3.1b-1', 'lim.relT'],
+      ['Compression, effective prestress + permanent loads', '0.45 f′<sub>c</sub>', L.srvC1, 'AASHTO LRFD', 'Table 5.9.2.3.2a-1', 'lim.srvC1'],
+      ['Compression, + transient loads (Service I)', `0.60 φ<sub>w</sub> f′<sub>c</sub>, φ<sub>w</sub> = ${fx(PW ? PW.phi : 1, 3)}`, L.srvC2, PW && PW.applies ? `Box beam walls: λ<sub>w</sub> = ${fx(PW.lam, 2)} (5.6.4.7)` : 'AASHTO LRFD (φ<sub>w</sub> = 1.0)', 'Table 5.9.2.3.2a-1, 5.9.2.3.2a', 'lim.srvC2'],
+      ['Tension, Service III (bottom, precompressed zone)', sev ? 'min(0.0948√f′<sub>c</sub>, 0.3), severe' : 'min(0.19√f′<sub>c</sub>, 0.6), moderate', -L.srvT, by('opt.corrosion', !sev, sev ? 'Severe' : 'Moderate'), 'Table 5.9.2.3.2b-1', 'lim.srvT'],
+      ['Compression in the deck (Service I)', '0.60 f′<sub>c,deck</sub>', L.dkC2, 'AASHTO LRFD', 'Table 5.9.2.3.2a-1', 'lim.dkC2']];
+    if (v && !v.topRC) rows.push(['Tension, girder top near an interior support (Service III)', v.bonded ? '0.24√f′<sub>c</sub> (bonded reinforcement)' : 'min(0.0948√f′<sub>c</sub>, 0.2)', -v.topLim, `Bonded reinforcement: ${v.bonded ? 'Yes' : 'No'} (Stresses input tab)`, '5.12.3.3.5, Table 5.9.2.3.1b-1', 'pier.topLim']);
+    if (v) rows.push(['Compression, girder bottom near an interior support', `0.45 f′<sub>c</sub> / 0.60 φ<sub>w</sub> f′<sub>c</sub> (${v.bPerm ? 'permanent' : 'full'} governs)`, v.limBot, 'AASHTO LRFD', '5.12.3.3.5, 5.9.2.3.2a', 'pier.fBot.r']);
+    return k.card('Stress limits in force', `<p class="note">f′<sub>ci</sub> = ${fx(+m.fci, 2)} ksi, f′<sub>c</sub> = ${fx(+m.fc, 2)} ksi, f′<sub>c,deck</sub> = ${fx(+m.fcd, 2)} ksi (Materials tab). + compression, − tension (ksi). The inputs that set them: <a href="#" data-goin="stress">Stresses input tab</a>.</p>
+      <div class="tscroll"><table class="tbl" id="stLimTbl"><thead><tr><th class="lft">Limit</th><th class="lft">Expression</th><th>Value<br>ksi</th><th class="lft">Set by</th><th class="lft">AASHTO LRFD 10th Ed.</th><th></th></tr></thead><tbody>${rows.map(([l, e, x, s, ref, id]) => `<tr><td class="lft">${l}</td><td class="lft">${e}</td><td><b>${fx(x, 3)}</b></td><td class="lft">${s}</td><td class="lft">${esc(ref)}</td><td>${wk(id)}</td></tr>`).join('')}</tbody></table></div>`, 'card-stlim');
+  }
   function output(ctx) {
     const { R, inp, ui } = ctx, k = K(), ev = (p, d, u, div) => k.ev(R, p, d, u, div), wk = k.wk, G = R.grid, sel = selOf(ui, R), lim = R.lim;
     let h = K().gcard('Stresses graphic: along the girder', 'gfx_st');
@@ -39,7 +63,8 @@
     const rows = CHECKS.map(([nm, st, lab]) => { const q = ckOf(R, nm); if (!q) return ''; const p = `checks.${q.i}.`, u = q.c.u === 'in²' ? 'in²' : q.c.u;
       return `<tr class="${q.c.pass ? '' : 'ng'}"><td class="lft">${k.esc(lab)}</td><td>${ev(p + 'loc', 2)}</td><td>${ev(p + 'v', 3)}</td><td>${ev(p + 'lim', 3)}</td><td>${k.esc(u)}</td><td><b>${ev(p + 'r', 3)}</b></td><td class="${q.c.pass ? 'ok' : 'ngt'}">${q.c.pass ? 'PASS' : 'FAIL'}</td><td>${wk(st)}</td></tr>`; }).join('');
     h += k.card('Governing stresses (+ compression, − tension)', `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Check</th><th>x<br>ft</th><th>Actual</th><th>Limit</th><th>Unit</th><th>Ratio</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="note">Searched over the engine's ${G.length} stations (61 points plus the transfer-length stations). Ratio = actual / limit for compression, |tension| / tension limit (0 in compression). Release: ${R.useT ? 'transformed section with P at f<sub>pbt</sub> (elastic shortening implicit)' : 'gross section with P<sub>i</sub> after elastic shortening'} (5.9.2.3.1); service: gross / composite section with f<sub>pe</sub> (no elastic gains); Service III γ<sub>LL</sub> = ${k.fx(+inp.opt.gLLs3, 2)} (Table 3.4.1-4)${R.cont ? '; continuity on: the stations of the half span next to an interior support are checked by 5.12.3.3.5 for top tension (card below)' : ''}.</p>`, 'card-stgov');
+      <p class="note">Searched over the engine's ${G.length} stations (61 points plus the transfer-length stations). Ratio = actual / limit for compression, |tension| / tension limit (0 in compression). Release: ${R.useT ? 'transformed section with P at f<sub>pbt</sub> (elastic shortening implicit)' : 'gross section with P<sub>i</sub> after elastic shortening'} (5.9.2.3.1); service: gross / composite section with f<sub>pe</sub> (no elastic gains); Service III γ<sub>LL</sub> = ${k.fx(+inp.opt.gLLs3, 2)} (Table 3.4.1-4)${R.cont ? '; continuity on: the stations of the half span next to an interior support are checked by 5.12.3.3.5 for top tension (card below)' : ''}.</p>${R.phiw && window.PSBPhiW ? `<p class="note" id="stPhiwNote">${k.esc(window.PSBPhiW.note(R))} Worked: ${wk('st.lim.phiw')}; the limits in force: the card below; their inputs: <a href="#" data-goin="stress">Stresses input tab</a>.</p>` : ''}`, 'card-stgov');
+    h += limitsCard(ctx);   // STLO (2026-12-04)
     // the selected station
     const r = G[sel], p = `grid.${sel}.`;
     h += k.card(`Stresses at the selected station x = ${k.fx(r.x, 2)} ft`, `<div class="fRow"><label for="o_stSel">Station</label><select id="o_stSel">${G.map((q, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>x = ${k.fx(q.x, 2)} ft (${k.fx(q.x / R.L, 3)} L)</option>`).join('')}</select><button type="button" id="o_stGov">Governing station of the stage</button></div>`
@@ -61,7 +86,7 @@
           ['Service III top, negative LL', `${ev('cont.svc.wT.s3TopN', 3, 'ksi')} at x = ${ev('cont.svc.wT.x', 2, 'ft')} ${wk('st.pier.s3TopN')}`], ...(t ? [['Ratio', `<b>${ev(`checks.${t.i}.r`, 3)}</b> ${t.c.pass ? 'PASS' : 'FAIL'}`]] : []),
           ...(v.Ttop > 0 ? [['Tension force T / bonded steel needed', `${ev('cont.svc.Ttop', 1, 'kip')} / ${ev('cont.svc.AsTop', 2, 'in²')} ${wk('st.pier.AsTop')}`], ['Steel entered (girder top near the pier)', v.AsTopProv > 0 ? `${ev('cont.svc.AsTopProv', 2, 'in²')}${s ? ` (ratio ${ev(`checks.${s.i}.r`, 3)})` : ''}` : 'none entered: required area reported']] : [])]),
         [`Bottom compression (${v.bPerm ? 'permanent' : 'full'} governs)`, `${ev('cont.svc.fBot', 3, 'ksi')} vs ${ev('cont.svc.limBot', 3, 'ksi')} at x = ${ev('cont.svc.wB.x', 2, 'ft')} ${wk('st.pier.fBot')}`], ...(b ? [['Ratio', `<b>${ev(`checks.${b.i}.r`, 3)}</b> ${b.c.pass ? 'PASS' : 'FAIL'}`]] : [])])
-        + `<p class="note">The stations of the half span next to an interior support, with the negative LL+IM envelope of the continuous unit and a negative restraint moment where it adds (5.12.3.3.2). Bonded reinforcement setting and its f<sub>y</sub>: <a href="#" data-goin="loads">Loads tab</a> (release stress options); steel in the girder top near the pier: <a href="#" data-goin="gird">Girders &amp; strands tab</a>.</p>`, 'card-stpier');
+        + `<p class="note">The stations of the half span next to an interior support, with the negative LL+IM envelope of the continuous unit and a negative restraint moment where it adds (5.12.3.3.2). Bonded reinforcement setting: <a href="#" data-goin="stress@base.opt.relBondedReinf">Stresses input tab</a>; its f<sub>y</sub>: <a href="#" data-goin="loads" data-psset="base.opt.relFy">Settings › Concrete and reinforcement</a>; steel in the girder top near the pier: <a href="#" data-goin="stress@base.cont.AsTop">Stresses input tab</a>.</p>`, 'card-stpier');
     }
     // Fatigue I and crack control
     const F = R.fat, C = F.conc, fs = ckOf(R, 'Fatigue I (strand)'), fcq = ckOf(R, 'Fatigue I (concrete, 5.5.3.1)');
@@ -89,7 +114,7 @@
     pts.forEach(q => S.circ(q.x, q.y, q.h ? ss.st.db / 2 : Math.max(ss.st.db / 2, 0.25), 'dt-bar', q.h ? { fill: '#B45309' } : undefined));
     if (ss.nh > 0) { const [, dx1, , dy1] = window.PSBStrandGfx.drapedBox(pts); S.callout(dx1 + 0.2, dy1 - 1, 30, -12, [`draped (${ss.nh})`], { sz: 10.5 }); }
     // the stress profile beside the section (linear between the two fibres; + compression to the right)
-    const lims = stage === 'rel' ? [[lim.relC, `${V.fx(lim.relCfac, 2)} f′_ci`], [-lim.relT, 'tension limit']] : stage === 's1' ? [[lim.srvC1, '0.45 f′_c'], [-lim.srvT, 'tension limit']] : [[lim.srvC2, '0.60 f′_c'], [-lim.srvT, 'tension limit']];
+    const lims = stage === 'rel' ? [[lim.relC, `${V.fx(lim.relCfac, 2)} f′_ci`], [-lim.relT, 'tension limit']] : stage === 's1' ? [[lim.srvC1, '0.45 f′_c'], [-lim.srvT, 'tension limit']] : [[lim.srvC2, R.phiw && R.phiw.phi < 1 ? `0.60 φ_w f′_c` : '0.60 f′_c'], [-lim.srvT, 'tension limit']];
     const fmax = Math.max(Math.abs(fT), Math.abs(fB), ...lims.map(q => Math.abs(q[0])), 0.05), xr = Math.max(G.bbf || 0, G.btf || 0) / 2, X0 = xr + 0.55 * h, kx = 0.28 * h / fmax, X = f => X0 + kx * f;
     const tri = (y0, f0, y1, f1, c) => S.poly([[X0, y0], [X(f0), y0], [X(f1), y1], [X0, y1]], 'dt-ol', { fill: c ? '#DBEAFE' : '#FDE7DA', stroke: c ? '#2563EB' : '#DC6B2F', sw: 1.2 });
     if (fT * fB >= 0) tri(0, fB, h, fT, fT + fB >= 0);
@@ -122,7 +147,7 @@
         controls: VK().tiles([tile('Release comp', 'Release, bottom', 'c'), tile('Release tens', 'Release, top', ''), tile('Srv comp (perm)', 'Top, permanent', 'c'), tile('Srv comp (full)', 'Top, Service I', 'c'), tile('Srv III tens', 'Bottom, Service III', ''), tile('Deck comp', 'Deck', 'c')].filter(Boolean)),
         draw: W => VA().render({ L0: 0, L1: R.L, sup: [0, R.L], sel: xs[sel], selLabel: `x = ${k.fx(xs[sel], 2)} ft`, axisTitle: 'Station x, ft (from ℄ bearing, left)', aria: 'Girder stresses along the span', rows: [
           { kind: 'chart', key: 'rel', label: `At transfer (${R.useT ? 'transformed section, P at f_pbt' : 'gross section, P_i'})`, unit: 'ksi', series: ser(REL), hidden: HIDE.rel, limits: [{ y: lim.relC, label: `${k.fx(lim.relCfac, 2)} f′_ci = ${k.fx(lim.relC, 3)}` }, { y: -lim.relT, label: `tension limit −${k.fx(lim.relT, 3)}` }], gov: gov(['Release comp', 'Release tens', 'Release tens (+M, bot)']), h: W < 600 ? 130 : 170 },
-          { kind: 'chart', key: 'srv', label: `In service (f_pe, γ_LL = ${k.fx(+inp.opt.gLLs3, 2)} for Service III)`, unit: 'ksi', series: ser(SRV), hidden: HIDE.srv, limits: [{ y: lim.srvC1, label: `0.45 f′_c = ${k.fx(lim.srvC1, 3)}` }, { y: lim.srvC2, label: `0.60 f′_c = ${k.fx(lim.srvC2, 3)}` }, { y: -lim.srvT, label: `tension limit −${k.fx(lim.srvT, 3)}` }], gov: gov(['Srv comp (perm)', 'Srv comp (full)', 'Srv tens (top)', 'Srv III tens']), h: W < 600 ? 150 : 200 }] }, W),
+          { kind: 'chart', key: 'srv', label: `In service (f_pe, γ_LL = ${k.fx(+inp.opt.gLLs3, 2)} for Service III)`, unit: 'ksi', series: ser(SRV), hidden: HIDE.srv, limits: [{ y: lim.srvC1, label: `0.45 f′_c = ${k.fx(lim.srvC1, 3)}` }, { y: lim.srvC2, label: `0.60 ${R.phiw && R.phiw.phi < 1 ? `(${k.fx(R.phiw.phi, 3)}) ` : ''}f′_c = ${k.fx(lim.srvC2, 3)}` }, { y: -lim.srvT, label: `tension limit −${k.fx(lim.srvT, 3)}` }], gov: gov(['Srv comp (perm)', 'Srv comp (full)', 'Srv tens (top)', 'Srv III tens']), h: W < 600 ? 150 : 200 }] }, W),
         at, pickX: x => nearX(x), snap: x => xs[nearX(x)], onSelect: i => { ui.stSel = i; if (ctx.redraw) ctx.redraw(); },
         chips: () => [grp('rel', 'Transfer', REL), grp('srv', 'Service', SRV)], onChip: key => { const [g, s] = key.split(':'), o = HIDE[g] = HIDE[g] || {}; o[s] = !o[s]; },
         legend: VA().legend('marks'), hint: 'Point at (or tap) the chart to read the station; click or tap to select it.',

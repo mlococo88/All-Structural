@@ -62,14 +62,14 @@ const SEED = { 'psbeam.inputs.v1': '{"girder":"PCI BT-72","L":120}', 'sbd2.proje
 let o = await openPage(FILE, { vw: 1400, vh: 1000, ls: SEED }); let { p } = o;
 await ready(p);
 const itabs = await p.$$eval('#inTabs [data-itab]', b => b.map(x => x.textContent));
-check(itabs.join('|') === 'Project|Bridge layout|Cross-section|Girders & strands|Materials|Diaphragms / deck|Loads|Owner rules|Auto design', 'input tabs: ' + itabs.join('|'));
+check(itabs.join('|') === 'Project|Bridge layout|Cross-section|Girders & strands|Materials|Diaphragms / deck|Loads|Stresses|Owner rules|Auto design', 'input tabs: ' + itabs.join('|'));
 const otabs = await p.$$eval('#tabBar [data-otab]', b => b.map(x => x.textContent));
 check(otabs.length === 19 && otabs[0] === 'Summary' && otabs.includes('Compare') && otabs.includes('Nomenclature') && otabs.includes('End zone & hold-down') && otabs.at(-1) === '3D view', 'output tabs: ' + otabs.join('|'));
 const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { d: r('sbDashCol'), i: r('inputPanel'), s: r('sbSplit'), o: r('outputPanel'), x: document.scrollingElement.scrollWidth - innerWidth }; });
 check(lay.d.width >= 230 && lay.d.right <= lay.i.left + 1 && lay.i.right <= lay.s.left + 1 && lay.s.right <= lay.o.left + 1 && lay.o.width > 600 && lay.x <= 0, 'side-by-side layout ' + JSON.stringify(lay));
 check(/Handling\s*off/.test(await p.textContent('#sbDashCol')) && /Deck\s*off/.test(await p.textContent('#sbDashCol')), 'check summary: Handling and Deck off');
 if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400.png') });
-for (const t of ['proj', 'layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'own', 'ad']) { await p.click(`#inTabs [data-itab="${t}"]`); check(await p.isVisible(`#inPanes [data-pane="${t}"]`), 'input tab ' + t); }
+for (const t of ['proj', 'layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'stress', 'own', 'ad']) { await p.click(`#inTabs [data-itab="${t}"]`); check(await p.isVisible(`#inPanes [data-pane="${t}"]`), 'input tab ' + t); }
 for (let i = 0; i < otabs.length; i++) { await p.click(`#tabBar [data-otab]:nth-child(${i + 1})`); check((await p.textContent('#out')).length > 50, 'output tab ' + otabs[i]); }
 // 2. edit, autosave, reload
 await p.click('#inTabs [data-itab="layout"]');
@@ -115,7 +115,7 @@ check(await p.isVisible('#i_base\\.opt\\.etaR'), 'owner question shown');
   const b = await pl(); check(b && b.below && b.pushed && /mat\.H 70 → 80/.test(await p.textContent('#notices')), 'the notice stays across tab clicks until closed'); }
 await p.click('#notices .nClose');
 check((await p.$$('#notices .notice')).length === 0, 'Close removes the notice');
-await p.click('#inTabs [data-itab="gird"]'); await p.click('[data-act="add"][data-tbl="base.rows"]');
+await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="str"]'); await p.click('[data-act="add"][data-tbl="base.rows"]');   // GSUB: the rows on the Strands sub-tab
 ls = await lsSnap(p); sv = JSON.parse(ls['psb2.project.current']);
 check(sv.base.rows.length === 4 && sv.base.rows[3].y === 8, 'strand row added');
 await p.fill('[data-path="base.rows.3.y"]', '90'); await p.press('[data-path="base.rows.3.y"]', 'Tab');
@@ -128,11 +128,11 @@ check(!/to fix/.test(await p.textContent('#sbDashCol')), 'row deleted, no errors
 await p.fill('[data-path="base.rows.0.n"]', '16'); await p.press('[data-path="base.rows.0.n"]', 'Tab');
 { const t = await p.textContent('#inPanes');
   check(await p.$eval('[data-path="base.rows.0.n"]', e => e.classList.contains('bad')) && /row 1: 16 strands at y = 2 in do not fit the PCI BT-72: the strand at x = -15 in is outside the concrete outline/.test(t), 'PS-28: a row that does not fit marked with its message');
-  check((await p.textContent('#inTabs [data-itab="gird"] .inDot')) === '1' && /do not fit the PCI BT-72/.test(await p.textContent('#sbDashCol')) && /to fix/.test(await p.textContent('#sbDashCol')), 'PS-28: counted on the tab and listed in the check summary');
+  check((await p.textContent('#inTabs [data-itab="gird"] .inDot')) === '1' && (await p.textContent('#gSubs [data-gsub="str"] .inDot')) === '1' && (await p.textContent('#gSubs [data-gsub="sec"] .inDot')) === '' && /do not fit the PCI BT-72/.test(await p.textContent('#sbDashCol')) && /to fix/.test(await p.textContent('#sbDashCol')), 'PS-28: counted on the tab and listed in the check summary');
   ls = await lsSnap(p); sv = JSON.parse(ls['psb2.project.current']); check(sv.base.rows[0].n === 16, 'PS-28: the entered count kept: ' + sv.base.rows[0].n);
   await p.click('#tabBar [data-otab="rpt"]'); await p.waitForTimeout(200);
   check(!!(await p.$('#out #icNone')) && !(await p.$('#rptHost')) && /do not fit the PCI BT-72/.test(await p.textContent('#out')), 'PS-28: the Report blocked with the error listed');
-  await p.click('#tabBar [data-otab="sum"]'); await p.waitForTimeout(150); await p.click('#inTabs [data-itab="gird"]'); }
+  await p.click('#tabBar [data-otab="sum"]'); await p.waitForTimeout(150); await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="str"]'); }
 await p.fill('[data-path="base.rows.0.n"]', '10'); await p.press('[data-path="base.rows.0.n"]', 'Tab');
 check(!/to fix/.test(await p.textContent('#sbDashCol')) && !(await p.$eval('[data-path="base.rows.0.n"]', e => e.classList.contains('bad'))), 'PS-28: 10 strands fit again, no errors');
 await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(200);
@@ -155,18 +155,20 @@ const evCheck = async () => p.evaluate(() => {
     if (typeof v !== 'number' || el.textContent !== f(v, +el.dataset.d)) bad.push(`${el.dataset.ev}: ${el.textContent} vs ${v}`); });
   return { n: els.length, bad, svg: document.querySelectorAll('#out svg').length, katex: document.querySelectorAll('#out .katex').length };
 });
+// SET (2026-11-26): an input moved to the Settings window: set through its copy there (the same input), the window opened at it and saved
+const setSel = async (pth, v) => { await p.evaluate(q => window.PSBSettings.open(q), pth); await p.selectOption(`#psSet [data-path="${pth}"]`, v); await p.waitForTimeout(300); await p.click('#psSetSave'); };
 const DESIGNS = [['default', null], ['continuous, exterior G1 in span 2, restraint', async () => {
     await p.click('#inTabs [data-itab="layout"]'); await setList(p, '#i_spans\\.lengths', '100, 125, 100');
-    await p.selectOption('#i_spans\\.continuity', 'composite'); await p.selectOption('#i_base\\.cont\\.restraint', 'true');
+    await p.selectOption('#i_spans\\.continuity', 'composite'); await setSel('base.cont.restraint', 'true');
     // PR 3a-1: the new spans got copies of span 1's girder types (notice); the type and line are chosen above the output tabs
     while (await p.isVisible('#notices .nClose')) await p.click('#notices .nClose');
     await p.click('#tabBar [data-otab="sec"]'); await p.selectOption('#tyOutT', { label: 'Exterior S2 (span 2)' }); await p.selectOption('#tyOutL', '1'); }],
   ['NEXT 36F, skew 35 deg, one span', async () => {
     await p.click('#inTabs [data-itab="layout"]'); await setList(p, '#i_spans\\.lengths', '90'); await setList(p, '#i_xs\\.skews', '35, 35');
     await p.click('#inTabs [data-itab="xsec"]'); await setList(p, '#i_xs\\.bays', '10, 10, 10, 10');
-    await p.click('#inTabs [data-itab="gird"]'); await p.selectOption('#i_base\\.girder', 'NEXT 36F'); await p.fill('#i_base\\.harp\\.n', '0'); await p.press('#i_base\\.harp\\.n', 'Tab'); }],
+    await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="sec"]'); await p.selectOption('#i_base\\.girder', 'NEXT 36F'); await p.click('#gSubs [data-gsub="str"]'); await p.fill('#i_base\\.harp\\.n', '0'); await p.press('#i_base\\.harp\\.n', 'Tab'); }],
   ['handling and deck on, BT-72, one span', async () => {
-    await p.click('#inTabs [data-itab="gird"]'); await p.selectOption('#i_base\\.girder', 'PCI BT-72'); await p.fill('#i_base\\.harp\\.n', '12'); await p.press('#i_base\\.harp\\.n', 'Tab');
+    await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="sec"]'); await p.selectOption('#i_base\\.girder', 'PCI BT-72'); await p.click('#gSubs [data-gsub="str"]'); await p.fill('#i_base\\.harp\\.n', '12'); await p.press('#i_base\\.harp\\.n', 'Tab');
     await p.click('#inTabs [data-itab="loads"]'); await p.selectOption('#i_base\\.handling\\.on', 'true');
     await p.click('#inTabs [data-itab="dd"]'); await p.selectOption('#i_base\\.deck\\.on', 'true'); }]];
 for (const [lab, setup] of DESIGNS) {
@@ -221,15 +223,19 @@ check(await p.evaluate(() => document.querySelector('#tabBar [data-otab="end"]')
 check(!!(await p.$('#sbDashCol [data-sdgrp="camb"] .sdVal')), 'camber chip');
 // PR 2d-3 (PS-10): the hold-down box (AASHTO, default on), the check on the End zone tab and in its chip; off removes it
 await p.click('#inTabs [data-itab="own"]');
-check(await p.isVisible('#i_base\\.opt\\.hdCheck') && (await p.inputValue('#i_base\\.opt\\.hdCheck')) === 'true' && (await p.inputValue('#i_base\\.opt\\.hdFrac')) === '0.75', 'PS-10 box on, 0.75');
+// SET (2026-11-26): the box and its limit moved to the Settings window (Owner and load modifiers): shown there, hidden on the tab
+await p.evaluate(() => window.PSBSettings.open('base.opt.hdCheck')); await p.waitForTimeout(300);
+check(await p.isVisible('#psSet [data-path="base.opt.hdCheck"]') && (await p.inputValue('#psSet [data-path="base.opt.hdCheck"]')) === 'true' && (await p.inputValue('#psSet [data-path="base.opt.hdFrac"]')) === '0.75'
+  && !(await p.isVisible('#i_base\\.opt\\.hdCheck')), 'PS-10 box on, 0.75');
+await p.click('#psSetSave');
 await p.click('#tabBar [data-otab="end"]'); await p.waitForTimeout(250);
 { const r = await p.evaluate(() => { const P = window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, R = window.PSBHoldDown.compute(window.PSBDesign.inputs(P));
     return { has: !!(R.ps10 && !R.ps10.off), F: R.ps10 && R.ps10.Ftot, t: document.getElementById('out').textContent, step: !!document.getElementById('st-ez.hd.F'), ev: !!document.querySelector('#out [data-ev="ps10.Ftot"]') }; });
   check(r.has && r.step && r.ev && /PS-10/.test(r.t), 'PS-10 check worked on the End zone tab'); }
 await p.click('#sbDashCol [data-sdgrp="end"] .sdX'); check(/Hold-down force \(PS-10\)/.test(await p.textContent('#sbDashCol')), 'PS-10 in the End zone chip');
-await p.click('#inTabs [data-itab="own"]'); await p.selectOption('#i_base\\.opt\\.hdCheck', 'false'); await p.click('#tabBar [data-otab="end"]'); await p.waitForTimeout(250);
+await p.click('#inTabs [data-itab="own"]'); await setSel('base.opt.hdCheck', 'false'); await p.click('#tabBar [data-otab="end"]'); await p.waitForTimeout(250);
 check(/not checked for AASHTO/.test(await p.textContent('#out')) && !(await p.$('#out [data-ev^="ps10."]')) && !/PS-10\)/.test(await p.textContent('#sbDashCol')) && JSON.parse((await lsSnap(p))['psb2.project.current']).base.opt.hdCheck === false, 'PS-10 box off: no check, saved');
-await p.click('#inTabs [data-itab="own"]'); await p.selectOption('#i_base\\.opt\\.hdCheck', 'true');
+await p.click('#inTabs [data-itab="own"]'); await setSel('base.opt.hdCheck', 'true');
 // PR 2e: the Report tab
 { await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 60000 });
   const r = await p.evaluate(() => { const P = window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, R = window.PSBHoldDown.compute(window.PSBDesign.inputs(P)), M = window.PSBReportUI.state.M;
@@ -241,8 +247,8 @@ await p.click('#inTabs [data-itab="own"]'); await p.selectOption('#i_base\\.opt\
     return { secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent.trim()), vals: M.vals.length, bad, nSt, steps: document.querySelectorAll('.rp-doc .rp-step').length,
       kErr: document.querySelectorAll('.rp-doc .katex-error').length, unres: document.querySelectorAll('.rp-doc .rp-bad').length, katex: document.querySelectorAll('.rp-doc .rp-step .katex').length,
       text: /NaN|undefined|\[object/.test(document.querySelector('.rp-doc').innerText), see: document.querySelectorAll('.rp-doc .rp-see').length }; });
-  check(r.secs.length === 26 && /^1\. Summary of checks/.test(r.secs[0]) && /^3\. Section properties: Interior S1 on G2, span 1$/.test(r.secs[2]) && /^14\. Rating: Interior S1 on G2, span 1$/.test(r.secs[13])
-    && /^15\. Section properties: Exterior S1 on G1, span 1$/.test(r.secs[14]) && /^26\. Rating: Exterior S1 on G1, span 1$/.test(r.secs[25]), 'report sections (PS-25: per girder type, its governing line): ' + r.secs.join(' | '));
+  check(r.secs.length === 30 && /^1\. Executive summary/.test(r.secs[0]) && /^2\. Summary of checks/.test(r.secs[1]) && /^5\. Section properties: Interior S1 on G2, span 1$/.test(r.secs[4]) && /^16\. Rating: Interior S1 on G2, span 1$/.test(r.secs[15])
+    && /^17\. Section properties: Exterior S1 on G1, span 1$/.test(r.secs[16]) && /^28\. Rating: Exterior S1 on G1, span 1$/.test(r.secs[27]) && /^29\. Bill of materials/.test(r.secs[28]) && /^30\. Sign-off/.test(r.secs[29]), 'report sections (PS-25: per girder type, its governing line): ' + r.secs.join(' | '));
   check(r.vals > 1000 && !r.bad.length, `report values = computeAll (${r.vals}; differ: ${r.bad.slice(0, 5).join(', ')})`);
   check(r.steps === r.nSt && r.steps > 200 && r.katex > 200 && !r.kErr && !r.unres && !r.text && r.see > 100, 'report steps, KaTeX, § links ' + JSON.stringify({ ...r, secs: undefined, bad: undefined }));
   // 2026-11-13: the graphics of each result tab in its section (the tab's own drawing), numbered Figure n.m by the section, static (no
@@ -263,22 +269,22 @@ await p.click('#inTabs [data-itab="own"]'); await p.selectOption('#i_base\\.opt\
     // 2026-11-13: the handling elevation in both stages, Lifting then Hauling (the tab was left on Hauling above), and the tab's stage kept;
     // no caption speaks of the screen controls or of a table above (the Report's tables follow its figures)
     const hi = f.caps.findIndex(c => /Girder on its supports/.test(c));
-    check(hi >= 0 && /shown: Stage: Lifting$/.test(f.caps[hi]) && /^Figure 12\.3: Girder on its supports.*shown: Stage: Hauling$/.test(f.caps[hi + 1] || '') && /^Figure 12\.2: /.test(f.caps[hi]) && f.caps.filter(c => /Girder on its supports/.test(c)).length === 4, 'report: handling elevation, Lifting and Hauling ' + JSON.stringify(f.caps.slice(hi, hi + 2)));
+    check(hi >= 0 && /shown: Stage: Lifting$/.test(f.caps[hi]) && /^Figure 14\.3: Girder on its supports.*shown: Stage: Hauling$/.test(f.caps[hi + 1] || '') && /^Figure 14\.2: /.test(f.caps[hi]) && f.caps.filter(c => /Girder on its supports/.test(c)).length === 4, 'report: handling elevation, Lifting and Hauling ' + JSON.stringify(f.caps.slice(hi, hi + 2)));
     const words = await p.evaluate(() => [...document.querySelectorAll('.rp-doc .rp-fig')].map(x => x.textContent).filter(t => /click|\btap\b|point at|hover|button|select it|\bShow\b|table above/i.test(t)).map(t => t.slice(0, 60)));
     check(!words.length, 'report figures: no wording of the screen controls ' + JSON.stringify(words));
     if (args.shots) { await p.evaluate(() => { const f = [...document.querySelectorAll('.rp-doc .rp-fig')].find(x => /Strand pattern/.test(x.textContent)); f.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400-report-figure.png') }); } }
-  const j = await p.evaluate(() => { const a = [...document.querySelectorAll('.rp-doc section[data-rpsec="rp-s1"] .rp-see')].find(x => (document.getElementById(x.getAttribute('href').slice(1)) || { classList: { contains: () => false } }).classList.contains('rp-step')), id = a.getAttribute('href').slice(1); a.click(); const el = document.getElementById(id), b = el.getBoundingClientRect(); return { id, step: el.classList.contains('rp-step'), inView: b.top >= -2 && b.top < innerHeight }; });
+  const j = await p.evaluate(() => { const a = [...document.querySelectorAll('.rp-doc section[data-rpsec="rp-s2"] .rp-see')].find(x => (document.getElementById(x.getAttribute('href').slice(1)) || { classList: { contains: () => false } }).classList.contains('rp-step')), id = a.getAttribute('href').slice(1); a.click(); const el = document.getElementById(id), b = el.getBoundingClientRect(); return { id, step: el.classList.contains('rp-step'), inView: b.top >= -2 && b.top < innerHeight }; });
   check(j.step && j.inView, 'summary "see §" link jumps to its step ' + JSON.stringify(j));
-  if (args.shots) { await p.evaluate(() => document.querySelector('.rp-doc section[data-rpsec="rp-s1"]').scrollIntoView()); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400-report.png') }); }
+  if (args.shots) { await p.evaluate(() => document.querySelector('.rp-doc section[data-rpsec="rp-s2"]').scrollIntoView()); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400-report.png') }); }
   await p.click('.rp-doc a.rp-go[data-rpgoto="str"]'); check(await p.evaluate(() => document.querySelector('#tabBar [data-otab="str"]').getAttribute('aria-selected') === 'true'), 'report tab link opens the Stresses tab');
   await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step');
   await p.uncheck('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   const off = await p.evaluate(() => ({ secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent), ui: JSON.parse(localStorage.getItem('psb2.ui')), unres: document.querySelectorAll('.rp-doc .rp-bad').length, proj: JSON.parse(localStorage.getItem('psb2.project.current')) }));
-  check(off.secs.length === 24 && !off.secs.some(t => /Prestress losses/.test(t)) && off.ui.rpt.inc.loss === false && !off.unres && !('rpt' in off.proj), 'section left out, kept in psb2.ui (not in the project)');
+  check(off.secs.length === 28 && !off.secs.some(t => /Prestress losses/.test(t)) && off.ui.rpt.inc.loss === false && !off.unres && !('rpt' in off.proj), 'section left out, kept in psb2.ui (not in the project)');
   await p.check('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   // print: the viewer's Print report button (the whole report alone), then Ctrl+P on the tab (the report without the app)
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await p.click('[data-rpact="print"]'); await p.waitForFunction(() => window.__printed > 0); await p.emulateMedia({ media: 'print' });
+  await p.evaluate(() => window.SharedReport.printLive()); await p.waitForFunction(() => window.__printed > 0); await p.emulateMedia({ media: 'print' });   // PDFX (2026-11-30): the bar has no Print report any more; the same print of the whole report, alone on the page
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0, box = document.getElementById('rp-print');
     return { box: vis(box), app: vis(document.getElementById('app')), steps: box.querySelectorAll('.rp-step').length, hidden: [...box.querySelectorAll('.rp-step')].filter(x => !vis(x)).length, kErr: box.querySelectorAll('.katex-error').length }; });
   check(pr.box && !pr.app && pr.steps === r.steps && !pr.hidden && !pr.kErr, 'Print report: the report alone ' + JSON.stringify(pr));
@@ -318,7 +324,7 @@ await p.click('#inTabs [data-itab="own"]'); await p.selectOption('#i_base\\.opt\
   await p.click('#sbDashCol [data-sdgrp="mat"] .sdX'); check(/Girder f′c \(CTDOT 5\.9\.1\.2\)[^:]*: 0\.850/.test(await p.textContent('#sbDashCol')) && /Release strength f′ci \(CTDOT 5\.9\.1\.2\)[^:]*: 1\.046/.test(await p.textContent('#sbDashCol')), 'Materials chip lists both CTDOT checks');
   if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400-materials-chip.png') });
   await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 60000 });
-  const r = await p.evaluate(() => { const s1 = document.querySelector('.rp-doc section[data-rpsec="rp-s1"]'), rows = [...([...s1.querySelectorAll('table')].find(t => (t.querySelector('th') || {}).textContent === 'Group') || s1).querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
+  const r = await p.evaluate(() => { const s1 = document.querySelector('.rp-doc section[data-rpsec="rp-s2"]'), rows = [...([...s1.querySelectorAll('table')].find(t => (t.querySelector('th') || {}).textContent === 'Group') || s1).querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
     return { lead: s1.textContent, nF: rows.filter(r => r[7] === 'FAIL').length, mat: rows.filter(r => r[0] === 'Owner limits').map(r => r[1] + ' ' + r[6] + ' ' + r[7]) }; });
   check(r.nF === d.rF && new RegExp(`FAIL: ${d.rF} of ${d.rAll} checks`).test(r.lead) && r.mat.some(t => /f′ci \(CTDOT 5\.9\.1\.2\) 1\.046 FAIL/.test(t)) && r.mat.length === 2 && !/Not in the check summary column/.test(r.lead), 'Report §1 = the column ' + JSON.stringify(r.mat) + ' ' + r.nF);
   await p.click('#inTabs [data-itab="own"]'); await p.selectOption('#i_base\\.owner', 'AASHTO'); await p.waitForTimeout(300); while (await p.isVisible('#notices .nClose')) await p.click('#notices .nClose'); }
@@ -349,7 +355,7 @@ await p.reload(); await ready(p);
     return { vis: !document.querySelector('#inPanes [data-pane="own"]').hidden, row: el ? el.textContent : '', ev: ev.length, bad, inView: !!b && b.top >= pn.top - 2 && b.bottom <= pn.bottom + 2 }; });
   check(g.vis && g.inView && g.ev === 5 && !g.bad.length && /= 60 days; governing minimum 90 days; ratio = 90 \/ 60 = 1\.500 FAIL/.test(g.row), 'the age check opens the Owner rules tab at its row ' + JSON.stringify(g));
   await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 60000 });
-  const r = await p.evaluate(N => { const s1 = document.querySelector('.rp-doc section[data-rpsec="rp-s1"]'), rows = [...([...s1.querySelectorAll('table')].find(t => (t.querySelector('th') || {}).textContent === 'Group') || s1).querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
+  const r = await p.evaluate(N => { const s1 = document.querySelector('.rp-doc section[data-rpsec="rp-s2"]'), rows = [...([...s1.querySelectorAll('table')].find(t => (t.querySelector('th') || {}).textContent === 'Group') || s1).querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
     const row = rows.find(q => q[1] === N); return { row, nF: rows.filter(q => q[7] === 'FAIL').length, note: /Not in the check summary column/.test(s1.textContent) }; }, N);
   check(r.row && r.row[0] === 'Owner limits' && r.row[6] === '1.500' && r.row[7] === 'FAIL' && /see/.test(r.row[8]) && r.nF === d.F && !r.note, 'Report §1: the age check in Owner limits, no "not in the column" note ' + JSON.stringify(r));
   if (args.shots) { await p.click('#inTabs [data-itab="own"]'); await p.waitForTimeout(150); await p.evaluate(() => document.getElementById('own-rule-cont.age').scrollIntoView({ block: 'center' })); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400-owner-limits-age.png') }); }
@@ -383,9 +389,11 @@ await o.b.close();
     && Array.isArray(P2.types) && P2.types.some(t => t.label === 'Interior S1 (old G2)' && t.lines.join() === '2') && P2.legacy.restored && P2.legacy.restored.cells[0].same === true, 'restored: ' + JSON.stringify(P2.types));
   check(/Restored from the old app's bridge model/.test(await p.textContent('#notices')) && await p.evaluate(() => { const n = document.querySelector('#notices .notice'); return !!n && n.getBoundingClientRect().top >= document.getElementById('tabBar').getBoundingClientRect().bottom - 0.5; }), 'the restore notice shown (inline, below the tab bar, PS-22)');
   while (await p.isVisible('#notices .nClose')) await p.click('#notices .nClose');
-  // the imported design's results: the old inputs computed = the shown values (computeAll of the page on the old inputs)
+  // the imported design's results: the old inputs computed = the shown values (computeAll of the page on the old inputs, with HDC: since
+  // #1724 (HDC, CLAUDE.md §4) DC1 carries the average haunch t_h + Δ_deck/3 in two passes, engine/haunch.js run, which the app applies to
+  // every design; checked 2026-12-01: with HDC off the shown values = computeAll exactly, with it on = run(computeAll) exactly, 113 of 113)
   await p.click('#tabBar [data-otab="flex"]'); await p.waitForTimeout(400);
-  const fv = await p.evaluate(OLD => { const R = computeAll(JSON.parse(JSON.stringify(OLD))), fx = window.PSBOutKit.fx, at = (o, q) => q.split('.').reduce((a, k) => a == null ? a : a[k], o);
+  const fv = await p.evaluate(OLD => { const R = window.PSBHaunch.run(JSON.parse(JSON.stringify(OLD)), i => computeAll(i)), fx = window.PSBOutKit.fx, at = (o, q) => q.split('.').reduce((a, k) => a == null ? a : a[k], o);
     const ev = [...document.querySelectorAll('#out [data-ev]')].filter(e => !/^ps10\./.test(e.dataset.ev)); return { n: ev.length, bad: ev.filter(e => e.textContent !== fx(e.dataset.div ? at(R, e.dataset.ev) / +e.dataset.div : at(R, e.dataset.ev), +e.dataset.d)).map(e => e.dataset.ev).slice(0, 5) }; }, OLD);
   check(fv.n > 20 && !fv.bad.length, 'Flexure tab of the imported design = the old inputs computed ' + JSON.stringify(fv));
   if (args.shots) { await p.click('#inTabs [data-itab="proj"]'); await p.evaluate(() => document.getElementById('lgCard').scrollIntoView({ block: 'start' })); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-2f-import-1400.png') }); }
@@ -396,7 +404,7 @@ await o.b.close();
   await p.setInputFiles('#fImport', f1); await p.waitForFunction(() => /Old_bridge_E\.json/.test((document.getElementById('lgSum') || {}).textContent || ''), null, { timeout: 60000 });
   check(/Results: the same as the old app/.test(await p.textContent('#lgSum')) && (await p.evaluate(() => JSON.parse(localStorage.getItem('psb2.project.current')).spans.lengths.join())) === '77', 'old Export JSON imported by Import JSON');
   await p.setInputFiles('#fImport', f2); await p.waitForTimeout(300);
-  check(o.dialogs.some(d => /MIDAS demands file of the old app, not a design/.test(d)) && (await p.evaluate(() => JSON.parse(localStorage.getItem('psb2.project.current')).spans.lengths.join())) === '77', 'MIDAS demands file refused, project unchanged');
+  check(o.dialogs.some(d => /demands file of the old app \(psbeam-external-demands\), not a design/.test(d)) && (await p.evaluate(() => JSON.parse(localStorage.getItem('psb2.project.current')).spans.lengths.join())) === '77', 'MIDAS demands file refused, project unchanged');
   fs.rmSync(dir, { recursive: true, force: true });
   ls = await lsSnap(p);
   Object.entries(OLDLS).forEach(([k, v]) => check(ls[k] === v, 'old key untouched after import: ' + k));
@@ -427,7 +435,7 @@ await o.b.close();
   check(r.g[0] === '730.6' && r.g[1] === '132,895' && /centred between the 5\.5 in top and bottom slabs/.test(r.note), 'PS-30: Section properties A, I = the plate; the note ' + JSON.stringify(r).slice(0, 300));
   if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps-bridge-ps31-banner.png') });
   // PR A (engineer request 2026-11-14): the "to be confirmed" note in the Girders & strands tab's shape card (PS-38 / PS-40: the MassDOT cross-check)
-  await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(300);
+  await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="sec"]'); await p.waitForTimeout(300);
   const tbc = (await p.textContent('#secTbcNote').catch(() => '')) || '';
   check(/^To be confirmed: A, I and yb of this box beam are taken from CTDOT BDM plate 5\.2\.1b \(PDF p\. 327\)\. They replace the old app's box beam and voided slab library, which was found inconsistent \(e\.g\. the old "BIII-36 \(27in\)" gave I = 97,756 in⁴, more than a solid 36 × 27 in rectangle at 59,049 in⁴\)\. Cross-check: the MassDOT Bridge Manual Part II adjacent box beam of the same size, B36-39 \(dwg 10\.2\.4, p\. 223\), has A = 748 in², I = 135,514 in⁴, yb = 19\.24 in; .*The CTDOT values are to be confirmed by the engineer\.$/.test(tbc) && await p.isVisible('#secTbcNote'), 'PR A: the to-be-confirmed note on the Girders & strands tab ' + tbc.slice(0, 200));
   // PS-35 (2026-11-14): the box beam's live-load distribution, type (f) (6 in topping): the Loads & LLDF card and worked J, the Loads input
@@ -474,21 +482,21 @@ o = await openPage(FILE, { vw: 390, vh: 844 }); p = o.p; await ready(p);
 const ph = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), cs = id => getComputedStyle(document.getElementById(id)).display;
   return { dash: cs('sbDashCol'), split: cs('sbSplit'), i: r('inputPanel'), o: r('outputPanel'), x: document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth }; });
 check(ph.dash === 'none' && ph.split === 'none' && ph.i.width <= 390 && ph.o.top >= ph.i.bottom - 1 && ph.x <= 0, 'phone layout ' + JSON.stringify(ph));
-for (const t of ['layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'own']) { await p.click(`#inTabs [data-itab="${t}"]`); check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0, 'no sideways scroll on ' + t); }
+for (const t of ['layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'stress', 'own']) { await p.click(`#inTabs [data-itab="${t}"]`); check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0, 'no sideways scroll on ' + t); }
 await p.click('#inTabs [data-itab="loads"]'); await p.selectOption('#i_base\\.handling\\.on', 'true'); await p.click('#inTabs [data-itab="dd"]'); await p.selectOption('#i_base\\.deck\\.on', 'true');
 for (const t of ['sec', 'lds', 'an', 'loss', 'str', 'flex', 'shear', 'end', 'camb', 'hand', 'deck', 'rt']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(300); check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('#out svg')).length >= 1, 'phone: no sideways scroll, graphic on ' + t); }
 await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 60000 }); await p.waitForTimeout(300);
-check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('.rp-doc .rp-h1')).length === 26, 'phone: the Report without sideways scroll');
-{ const ph = await p.evaluate(() => { const figs = [...document.querySelectorAll('.rp-doc .rp-fig')], vis = el => !!el && getComputedStyle(el).display !== 'none';
+check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('.rp-doc .rp-h1')).length === 30, 'phone: the Report without sideways scroll');
+{ const ph = await p.evaluate(() => { const figs = [...document.querySelectorAll('.rp-doc .rp-fig')].filter(f => !/Verdict, by the rule|Professional Engineer seal/.test(f.textContent)), vis = el => !!el && getComputedStyle(el).display !== 'none';
     return { n: figs.length, scr: figs.filter(f => vis(f.querySelector('.rp-fig-scr')) && !vis(f.querySelector('.rp-fig-prn'))).length, wide: figs.filter(f => f.getBoundingClientRect().right > innerWidth + 1).length,
       vb: [...document.querySelectorAll('.rp-doc .rp-fig-scr svg')].map(s => s.viewBox.baseVal && s.viewBox.baseVal.width).filter(w => w > 0) }; });
   check(ph.n >= 12 && ph.scr === ph.n && !ph.wide && ph.vb.length && Math.max(...ph.vb) < 700, 'phone: the Report figures drawn at the screen width (the 700 px ones for print) ' + JSON.stringify({ ...ph, vb: ph.vb.slice(0, 4) }));
   if (args.shots) { await p.evaluate(() => { const f = [...document.querySelectorAll('.rp-doc .rp-fig')].find(x => /Strand pattern|Composite section/.test(x.textContent)); if (f) f.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-390-report-figure.png') }); }
   await p.emulateMedia({ media: 'print' });
-  check(await p.evaluate(() => [...document.querySelectorAll('.rp-doc .rp-fig')].every(f => getComputedStyle(f.querySelector('.rp-fig-prn')).display !== 'none' && getComputedStyle(f.querySelector('.rp-fig-scr')).display === 'none')), 'phone: print uses the 700 px figures');
+  check(await p.evaluate(() => [...document.querySelectorAll('.rp-doc .rp-fig')].filter(f => !/Verdict, by the rule|Professional Engineer seal/.test(f.textContent)).every(f => getComputedStyle(f.querySelector('.rp-fig-prn')).display !== 'none' && getComputedStyle(f.querySelector('.rp-fig-scr')).display === 'none')), 'phone: print uses the 700 px figures');
   await p.emulateMedia({ media: 'screen' }); }
 if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps-bridge-390-report.png') });
-await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(300); check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('#gfx_strands_in svg')).length >= 3, 'phone: strand pattern without sideways scroll');
+await p.click('#inTabs [data-itab="gird"]'); await p.click('#gSubs [data-gsub="str"]'); await p.waitForTimeout(300); check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('#gfx_strands_in svg')).length >= 3, 'phone: strand pattern without sideways scroll');
 await p.click('#inTabs [data-itab="proj"]');
 if (args.shots) { await p.click('#tabBar [data-otab="str"]'); await p.waitForTimeout(300); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-390-str.png'), fullPage: true }); }
 if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps-bridge-390.png'), fullPage: true });

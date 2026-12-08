@@ -42,20 +42,36 @@
   }
   /* rowModelNote(b): PS-33 (2026-11-14, decision pending engineer review): for a box beam or a deck slab, the row model's limit stated where the
      rows are entered: the CTDOT standard patterns' gapped rows (slab strands between the voids) and web columns (box webs) are entered as the
-     nearest contiguous rows; the results use only each row's height and count. Per-row strand positions are a later PR (plan). */
+     nearest contiguous rows; the results use only each row's height and count. 4b (2026-12-01): a box beam or a voided slab enters them
+     with the row's Placement (rowPosOpts, engine/rowpos.js); the note says so. */
   function rowModelNote(b) {
     const SC = window.PSBSections, rn = SC && SC.rowNote && b ? SC.rowNote(b.girder) : '';
     if (rn) return `</p><p class="note" id="mdRowNote">${rn}`;   // PS-41: a MassDOT section: its row heights (and the 48 in box flag)
     const G = typeof GIRDERS !== 'undefined' && b ? GIRDERS[b.girder] : null; if (!G || !(G.box || G.deck)) return '';
-    return ` ${G.box ? 'Box beam' : 'Deck slab'}: the standard strand patterns (CTDOT BDM plates ${G.box ? '5.2.2 / 5.2.3' : '5.1.3–5.1.6'}) have ${G.box ? 'strands in vertical columns in the webs' : 'rows with strands only between and outside the voids'}; enter them as the nearest contiguous rows (same height and count). The results use only each row's height y and count n (the strand centroid and area); the drawn positions are used for the fit check and the graphics only.`;
+    return ` ${G.box ? 'Box beam' : 'Deck slab'}: the standard strand patterns (CTDOT BDM plates ${G.box ? '5.2.2 / 5.2.3' : '5.1.3–5.1.6'}) have ${G.box ? 'strands in vertical columns in the webs' : 'rows with strands only between and outside the voids'}${G.box || +G.voids > 0 ? `; enter such a row with its Placement (${G.box ? '"in the webs": one row per height, half the strands in each web; "between the voids"' : '"between the voids"'}: the strands on the 2 in grid where the voids leave room, the outermost first)` : '; enter them as the nearest contiguous rows (same height and count)'}. The results use only each row's height y and count n (the strand centroid and area); the drawn positions are used for the fit check and the graphics only.`;
+  }
+  /* rowPosOpts(P, rows): 4b (2026-12-01): the Placement choices of the straight strand rows (engine/rowpos.js), or null (no column): a box
+     beam (contiguous / between the voids / in the webs) or a voided slab (contiguous / between the voids); any other section only while a
+     row still has a placement (so that it can be set back to contiguous; the input check reports it) */
+  function rowPosOpts(P, rows) {
+    const raw = typeof GIRDERS !== 'undefined' && P && P.base ? GIRDERS[P.base.girder] : null;
+    const box = !!(raw && raw.box), voided = !!(raw && raw.deck && +raw.voids > 0), has = (rows || []).some(r => r && r.pos);
+    if (!box && !voided && !has) return null;
+    return [['', 'contiguous'], ['gaps', 'between the voids']].concat(box || (rows || []).some(r => r && r.pos === 'webs') ? [['webs', 'in the webs']] : []);
   }
   /* table(tp, P): a table input (strand rows, diaphragms, rating vehicles) */
   function table(tp, P) {
     const T = F().TABLES[tp], rows = get(P, tp) || [];
-    const head = T.cols.map(([, lab, u, , tip]) => `<th title="${esc(tip)}">${esc(lab)}${u ? `<br><span class="unit">${esc(u)}</span>` : ''}</th>`).join('');
-    const body = rows.map((r, i) => `<tr><td>${i + 1}</td>${T.cols.map(([k, lab, , rule, tip]) => `<td><input type="${rule === 'text' ? 'text' : 'number'}" step="any" data-path="${tp}.${i}.${k}" data-kind="${rule === 'text' ? 'text' : 'num'}" value="${esc(r[k] == null ? '' : r[k])}" aria-label="${esc(`${T.title}, row ${i + 1}, ${lab}`)}" title="${esc(tip)}"${rule === 'text' ? ' style="width:110px;text-align:left"' : ''}></td>`).join('')}
+    // 4b (2026-12-01): the strand rows of a box beam or a voided slab get a Placement column (engine/rowpos.js): contiguous (no field),
+    // between and outside the voids ('gaps'), in the webs ('webs', box beams); a row with a placement keeps its column on any section
+    const rp = tp === 'base.rows' ? rowPosOpts(P, rows) : null;
+    // 4b follow-up (2026-12-01): the Placement column right after "y from soffit" (was the last column, off the right edge of the scroll)
+    const RPH = '<th title="Where the strands of the row are: contiguous and centred, between and outside the voids, or in the webs (box beams)">Placement</th>';
+    const head = T.cols.map(([k, lab, u, , tip]) => `<th title="${esc(tip)}">${esc(lab)}${u ? `<br><span class="unit">${esc(u)}</span>` : ''}</th>${rp && k === 'y' ? RPH : ''}`).join('');
+    const rpTd = (r, i) => !rp ? '' : `<td><select data-path="${tp}.${i}.pos" data-kind="rowpos" aria-label="${esc(`${T.title}, row ${i + 1}, placement`)}" title="Where the row's strands are drawn and fit-checked (the results use only y and n)">${rp.map(([v, t]) => `<option value="${v}"${(r.pos || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td>`;
+    const body = rows.map((r, i) => `<tr><td>${i + 1}</td>${T.cols.map(([k, lab, , rule, tip]) => `<td><input type="${rule === 'text' ? 'text' : 'number'}" step="any" data-path="${tp}.${i}.${k}" data-kind="${rule === 'text' ? 'text' : 'num'}" value="${esc(r[k] == null ? '' : r[k])}" aria-label="${esc(`${T.title}, row ${i + 1}, ${lab}`)}" title="${esc(tip)}"${rule === 'text' ? ' style="width:110px;text-align:left"' : ''}></td>${k === 'y' ? rpTd(r, i) : ''}`).join('')}
       <td style="white-space:nowrap">${tp === 'base.rows' && (+r.nd > 0 || +r.dbnd > 0) ? `<button type="button" data-act="clrdb" data-tbl="${tp}" data-i="${i}" title="Clear debonding on this row (n_d and the debonded length to 0)" aria-label="Clear debonding on row ${i + 1}">⌁✕</button> ` : ''}<button type="button" data-act="del" data-tbl="${tp}" data-i="${i}" title="Delete row ${i + 1}" aria-label="Delete row ${i + 1}"${tp === 'base.rows' && rows.length === 1 ? ' disabled' : ''}>✕</button></td></tr>`).join('');   // batch G5: the old app's "Clear debonding on this row" (O:6031)
-    return `<div class="tscroll"><table class="tbl" data-tbl="${tp}"><thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body || `<tr><td colspan="${T.cols.length + 2}" class="lft note">None.</td></tr>`}</tbody></table></div>
+    return `<div class="tscroll"><table class="tbl" data-tbl="${tp}"><thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body || `<tr><td colspan="${T.cols.length + 2 + (rp ? 1 : 0)}" class="lft note">None.</td></tr>`}</tbody></table></div>
       <button type="button" data-act="add" data-tbl="${tp}">Add row</button>`;
   }
   /* the design girder card (Girders & strands): the girder and span designed, and the values the bridge gives it */
@@ -66,7 +82,7 @@
     let kv = '';
     if (!D().checks(P).errors.length && !window.PSBModel.validate(P).errors.length) {
       const TABN = { layout: 'Bridge layout', xsec: 'Cross-section', gird: 'Girders & strands' };
-      kv = `<div class="kv">${D().driven(P).map(q => `<div><span>${esc(q.label)}</span><span data-dv="${esc(q.key)}">${esc(fmt(q.value, q.d == null ? 2 : q.d))}${q.unit ? ' ' + esc(q.unit) : ''} <a href="#" data-goin="${q.where}" title="Entered on the ${esc(TABN[q.where])} tab">${esc(TABN[q.where])}</a></span></div>`).join('')}</div>`;
+      kv = `<div class="kv">${D().driven(P).map(q => `<div><span>${esc(q.label)}</span><span data-dv="${esc(q.key)}">${esc(fmt(q.value, q.d == null ? 2 : q.d))}${q.unit ? ' ' + esc(q.unit) : ''} <a href="#" data-goin="${q.where === 'gird' ? 'gird@card-design' : q.where}" title="Entered on the ${esc(TABN[q.where])} tab">${esc(TABN[q.where])}</a></span></div>`).join('')}</div>`;
     }
     return card('design', 'Design girder', 'one design (no girder types)', `${s('design.g', 'Girder', gOpts, d.g, 'The girder line designed (G1 = left exterior). With girder types (PS-8, Girders &amp; strands tab) every type is checked on its own lines.')}
       ${s('design.s', 'Span', sOpts, d.s, 'The span designed (spans on the Bridge layout tab).')}${kv}
@@ -84,6 +100,15 @@
     const sym = age ? 't<sub>d</sub> (girder age at continuity)' : /f′ci/.test(r.nm) ? 'f′<sub>ci</sub>' : 'f′<sub>c</sub>';
     const isMin = age || (Object.is(c.r, c.lim / c.v) && !Object.is(c.r, c.v / c.lim));   // the engine's ratio for a minimum is limit / value (the age: a minimum, r = 90 / t_d)
     return `<br>${sym} = ${ev('v', dv)} ${u}; governing ${isMin ? 'minimum' : 'maximum'} ${ev('lim', dv)} ${u}; ratio = ${isMin ? `${ev('lim', dv)} / ${ev('v', dv)}` : `${ev('v', dv)} / ${ev('lim', dv)}`} = <b>${ev('r', 3)}</b> ${c.pass ? 'PASS' : '<b style="color:var(--fail)">FAIL</b>'} (check summary: Owner limits)`;
+  }
+  /* geoRules(P, o) (OGW, 2026-11-30): the owner's geometry rules (shared/owner-geometry.js; the frozen engine's own table is not touched), one row
+     each with what this project gets (engine/ownergeo.js check): Warning (geometry), never a check; rows own-rule-og-<id>. '' for AASHTO. */
+  function geoRules(P, o) {
+    const SGm = window.SharedOwnerGeometry, G = window.PSBOwnerGeo; if (!SGm || !G || !SGm.rules(o).length) return '';
+    let R = null; try { R = G.check(P); } catch (e) { R = null; }
+    const cell = r => { const it = R ? R.items.filter(q => q.rule === r.id) : []; return it.length ? it.map(q => `<b>${q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}`).join('<br>') : R ? 'No warning for this project' : '—'; };
+    return `<p class="note"><b>Geometry rules</b> (${esc(SGm.EDITION[o])}): warnings only, never a check, not in the check summary (shared with the Steel Bridge app; worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a>, card "Owner geometry warnings").</p>
+      <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">This project</th></tr></thead><tbody>${SGm.rules(o).map(r => `<tr id="own-rule-og-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}${SGm.ruleNote(r) ? ` <i>${esc(SGm.ruleNote(r).trim())}</i>` : ''}</td><td class="lft">Warning (geometry)</td><td class="lft">${cell(r)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function ownerCard(P, R) {
     const P_ = PB(), b = P.base, o = P_.ownerOf(b), ow = P_.OWN_RULES.owners[o] || {}, rules = P_.ownRules(o);
@@ -106,9 +131,25 @@
     };
     const own = card('owner', 'Owner (DOT)', 'load modifiers and owner rules', `<div class="fRow"><label for="i_base.owner" title="The bridge owner's rules on top of AASHTO LRFD 10th Ed. Changing the owner sets each input still at its default to the new owner's default; values you entered are kept.">Owner</label>
       <select id="i_base.owner" data-path="base.owner" data-kind="owner">${P_.OWN_LIST.slice().reverse().map(k => `<option value="${k}"${k === o ? ' selected' : ''}>${k === 'AASHTO' ? 'AASHTO (no owner rules)' : `${k} (${esc(P_.OWN_RULES.owners[k].short)})`}</option>`).join('')}</select></div>
-      ${rows}<p class="note">${esc(ow.manual || o)}${o !== 'AASHTO' ? ` (AASHTO LRFD ${esc(ow.aashto || '')} basis). ${esc(P_.OWN_RULES.note)}` : ': every input, factor and check is the tool\'s own.'} Strength I load modifier η = η<sub>D</sub>·η<sub>R</sub>·η<sub>I</sub> = ${fmt(OL.etaD, 2)} × ${fmt(OL.etaR, 2)} × ${fmt(OL.etaI, 2)} = <b>${fmt(OL.eta, 4)}</b>${rM ? `; LL+IM × <b>${fmt(OL.mLL, 2)}</b>` : ''} (worked on the Loads &amp; LLDF output tab).</p>
-      ${rules.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">Applied here</th></tr></thead><tbody>${rules.map(r => `<tr id="own-rule-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}</td><td class="lft">${esc(K[r.kind] || r.kind)}</td><td class="lft">${applied(r)}</td></tr>`).join('')}</tbody></table></div>` : ''}`);
-    return own;
+      ${rows}<p class="note">${esc(ow.manual || o)}${o !== 'AASHTO' ? ` (AASHTO LRFD ${esc(ow.aashto || '')} basis). ${esc(P_.OWN_RULES.note)}` : ': every input, factor and check is the tool\'s own.'} Strength I load modifier η = η<sub>D</sub>·η<sub>R</sub>·η<sub>I</sub> = ${fmt(OL.etaD, 2)} × ${fmt(OL.etaR, 2)} × ${fmt(OL.etaI, 2)} = <b>${fmt(OL.eta, 4)}</b>${rM ? `; LL+IM × <b>${fmt(OL.mLL, 2)}</b>` : ''} (worked on the Loads &amp; LLDF output tab <a class="wk" href="#st-ld.eta" data-gotab="lds" title="Worked step">§</a>).</p>
+      ${rules.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th class="lft">Requirement (paraphrase)</th><th class="lft">Kind</th><th class="lft">Applied here</th></tr></thead><tbody>${rules.map(r => `<tr id="own-rule-${esc(r.id)}"><td class="lft">${esc(r.sec)}</td><td class="lft">${esc(r.text)}</td><td class="lft">${esc(K[r.kind] || r.kind)}</td><td class="lft">${applied(r)}</td></tr>`).join('')}</tbody></table></div>` : ''}${geoRules(P, o)}`);
+    // STAB (2026-12-04): the stress limit inputs (release compression factor, corrosion exposure) moved to the Stresses input tab; the owner's
+    // defaults for them stay listed in the table above
+    const stN = `<p class="note" id="ownStressNote">The stress limit inputs (release compression factor, corrosion exposure, bonded release steel, Service III γ<sub>LL</sub>) and every stress limit in force are on the <a href="#" data-goin="stress">Stresses input tab</a>; the owner's defaults for them are listed above.</p>`;
+    // LLDL (2026-12-04): RIDOT's live-load deflection limit is applied by engine/lldef.js (the frozen owner rules table above does not hold it)
+    const llN = o === 'RIDOT' ? `<p class="note" id="ownLLDefNote">RIDOT BDM 2.4.2.6, live-load deflection (a check, every girder line): L/800; L/1000 when the bridge carries a pedestrian load (a sidewalk wider than 2.0 ft with the pedestrian load entered, <a href="#" data-goin="xsec">Cross-section tab</a>). Applied in the LL deflection check (Camber &amp; deflection tab); a stricter limit can be entered on the <a href="#" data-goin="loads" data-psset="base.opt.llDefDen">Loads tab</a>.</p>` : '';
+    return own.replace(/<\/div><\/section>$/, stN + llN + '</div></section>');
+  }
+  /* STAB (2026-12-04): the Stresses input tab's one-line result: the limits in force of the design shown (the girder type in scope: its first
+     line), read from the engine result R, and a link to the table and the worked steps on the Stresses output tab (STLO, engineer 2026-12-04:
+     "Move table to output tab": an input tab keeps its inputs, a one-line result and a link). Display only: every value is R.lim / R.phiw. */
+  function stressCard(P, R) {
+    const lnk = '<a href="#" data-gotab="str" data-stlim="1">Stresses output tab, "Stress limits in force"</a>';
+    const scope = '<p class="note">The inputs on this tab take values per girder type, as the Loads tab (the "Entered values for" choice above); the exposure and the release factor are normally the same for every type. The owner\'s own rules are listed on the <a href="#" data-goin="own">Owner rules tab</a>; the release compression factor and the corrosion exposure are also in Settings (Owner and load modifiers).</p>';
+    if (!R || !R.lim) return card('stlimin', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', `<p class="note">Shown when the inputs have no error. The limits, what set each one and their worked steps: ${lnk}.</p>${scope}`);
+    const L = R.lim, f = x => fmt(x, 3), phi = R.phiw ? R.phiw.phi : 1;
+    const line = `Release ${f(L.relC)} / −${f(L.relT)}; service ${f(L.srvC1)} (permanent) / ${f(L.srvC2)} (+ transient${phi < 1 ? `, φ<sub>w</sub> = ${fmt(phi, 3)}` : ''}); Service III −${f(L.srvT)}; deck ${f(L.dkC2)} ksi (+ compression, − tension)`;
+    return card('stlimin', 'Stress limits in force', 'AASHTO LRFD 10th Ed. 5.9.2.3', `<p class="note" id="stLimLine">${line}. The table (expression, what set each limit, the article) and the worked steps: ${lnk}.</p>${scope}`);
   }
   /* the Project tab's assumptions (engineer rule: every assumption is a note in its tab and in the Report) */
   function assumptions(P) {
@@ -118,7 +159,7 @@
       'The bridge gives each type on each line its span length, girder spacing, number of girders, position (G1 and the last girder exterior), the support skew of its span, the deck overhang on its side and the continuity (as the old app\'s bridge bar).',
       'Unequal bays (PS-9; plan §7 item 3): each girder line takes as its spacing S the bay next to it (G1 and the last girder) or the mean of its two bays (an interior girder: its tributary width), the rule of the Steel Bridge app (shared/lldf.js); the engine then uses that S for its distribution factors, b<sub>eff</sub> and the deck weight. The exterior girder\'s rigid-section check (C4.6.2.2.2d) in the engine takes the girders at an equal spacing S (the exterior bay): with unequal bays it is an approximation.',
       'Different skews at the two supports of a span: the larger |θ| (the obtuse-corner shear correction, 4.6.2.2.3c); below 30° the moment DF has no skew reduction (Table 4.6.2.2.2e-1), so one θ is exact; 30° or more with the DF computed is an input error (enter equal skews or the DF).',
-      'Every girder of a span has the same shape (PS-8); the deck, the diaphragms, the owner rules and the continuity steel are entered once for the bridge.'
+      'Each girder type has its own section (a span may mix sections, e.g. 3 ft and 4 ft wide deck beams: each line designed with its own; AASHTO LRFD 10th Ed. 4.6.2.2.1: the approximate distribution methods are for beams of about the same stiffness, a mixed span is noted, except one of adjacent box beams and deck slabs only); the deck, the diaphragms, the owner rules and the continuity steel are entered once for the bridge.'
     ] : [
       `One girder design: G${d.g} (${d.g === 1 || d.g === nb ? 'exterior' : 'interior'}) in span ${d.s} (Girders &amp; strands tab): this project has no valid girder types. With girder types (Girders &amp; strands tab, PS-8) every type is checked on every line assigned to it.`,
       'The bridge gives the design its span length, girder spacing, number of girders, position (G1 and the last girder exterior), the support skew of its span, the deck overhang on its side and the continuity (as the old app\'s bridge bar; Girders &amp; strands tab, Design girder card).',
@@ -128,19 +169,26 @@
       (window.PSBBridgeDL && window.PSBBridgeDL.on(P) ? 'DC2 (barriers, sidewalks, superimposed) and DW (wearing surface) are distributed to each girder line from the Cross-section tab by the Steel Bridge app\'s method (PS-9), shown per line on the Loads &amp; LLDF tab.' : 'DC2 (barrier / superimposed) and DW are entered per girder type (Loads tab; Cross-section tab: dead load distribution "Entered per girder type"); the Steel Bridge distribution to each girder line is the other choice there (PS-9).'),
       'Calculations: the old Prestressed Bridge Design engine, moved unchanged (PR 2a, 0 differences on 658 cases); AASHTO LRFD 10th Ed. (2024). Normal-weight concrete; strand f<sub>pu</sub> = 270 ksi, low relaxation.',
       'Hold-down force: F<sub>hd</sub> = 2 n<sub>h</sub> f<sub>pbt</sub> A<sub>b</sub> sin α ≤ 0.75 W, checked always for MassDOT and CTDOT (their rule) and, for AASHTO and RIDOT, when the PS-10 box is on (default on, the fraction editable; Owner rules tab). AASHTO LRFD itself sets no limit.',
-      'Demands (batch D1): each girder type takes its composite-stage DC2, DW and LL+IM from this app\'s analysis (the default), a custom table or a MIDAS demands file (the old app\'s import, schema psbeam-external-demands; Loads tab, Demands card). The girder self-weight and DC1 are always computed here on the non-composite girder. Imported live load: impact included in the file; the DF and m per effect entered on the Loads tab are applied to it; shears are taken with the opposite sign (MIDAS element sign). The output tabs name the source at their top.'
+      'Demands (batch D1): each girder type takes its composite-stage DC2, DW and LL+IM from this app\'s analysis (the default) or a custom table (Loads tab, Demands card); a project saved with imported demands has them converted to the custom table with the same values, or kept read only. The girder self-weight and DC1 are always computed here on the non-composite girder. Entered live load: impact included; the DF and m per effect entered on the Loads tab are applied to it. The output tabs name the source at their top.'
     );
     return card('assume', 'Assumptions', '', `<ul class="note asm">${items.map(t => `<li>${t}</li>`).join('')}</ul>`);
   }
-  /* cards(tab, P): the HTML of the tab's girder-design cards */
-  function cards(tab, P, R) {
+  /* the Straight strand rows card (after the Girder shape card) */
+  const rowsCard = P => card('rows', 'Straight strand rows', 'y from the soffit; debonding entered only (auto-design never adds it, PS-12)', table('base.rows', P)
+    + `<p class="note">${(P.base.rows || []).reduce((a, r) => a + (+r.n || 0), 0)} straight strands + ${+P.base.harp.n || 0} draped = ${(P.base.rows || []).reduce((a, r) => a + (+r.n || 0), 0) + (+P.base.harp.n || 0)} strands. Debonding rules (5.9.4.3.3) are checked as warnings of the design.</p>`
+    + `<p class="note" id="rowsFitNote">Each row is drawn and checked as a contiguous group of strands on the 2 in grid, centred on the girder ℄ (a box beam's or a voided slab's row: at its Placement). A strand centre must be inside the concrete, at least 2 in from its edges (PS-28) and at least 1.25 in from the face of a void (PS-39; 1.5 in before, PS-33).${rowModelNote(P.base)}</p>`);
+  /* cards(tab, P, R, only): the HTML of the tab's girder-design cards; only (optional, GSUB 2026-11-25: the sub-tabs of the Girders & strands
+     tab, ui/girdsubs.js): a test of the card id ('design', 'shape', 'rows', 'draped', ...), the cards it passes only, each the same HTML */
+  function cards(tab, P, R, only) {
     if (!P.base) return '';
     let h = '';
+    const want = id => !only || only(id);
     if (tab === 'proj') return assumptions(P);
-    if (tab === 'gird' && !(window.PSBBridge && window.PSBBridge.hasTypes(P))) h += designCard(P);   // PR 3a-1: with girder types, ui/types.js
+    if (tab === 'gird' && want('design') && !(window.PSBBridge && window.PSBBridge.hasTypes(P))) h += designCard(P);   // PR 3a-1: with girder types, ui/types.js
     if (tab === 'own') h += ownerCard(P, R);
     F().CARDS.filter(c => c.tab === tab).forEach(c => {
       if (c.when && !c.when(P.base, P)) return;
+      if (!want(c.id)) { if (c.id === 'shape' && want('rows')) h += rowsCard(P); return; }   // GSUB: the rows card follows the shape card
       let body = c.fields.filter(f => !f.when || f.when(P.base, P)).map(f => field(f, P)).join('');
       // PR A (engineer 2026-11-14): a standard box beam / voided slab of the CTDOT plates: the "to be confirmed" note (engine/sections.js tbcNote)
       const tbc = c.id === 'shape' && window.PSBSections && window.PSBSections.tbcNote ? window.PSBSections.tbcNote(P.base.girder) : '';
@@ -148,12 +196,11 @@
       const ntp = c.id === 'shape' && window.PSBSections && window.PSBSections.noTopText ? window.PSBSections.noTopText(P.base) : '';
       h += card(c.id, c.title, c.ref, body + (c.note ? `<p class="note">${c.note(P.base, P)}</p>` : '') + (tbc ? `<p class="note" id="secTbcNote"><b>${tbc}</b></p>` : '')
         + (ntp ? `<div class="alert" id="secNoTopNote">${ntp} Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>.</div>` : ''));
-      if (c.id === 'shape') h += card('rows', 'Straight strand rows', 'y from the soffit; debonding entered only (auto-design never adds it, PS-12)', table('base.rows', P)
-        + `<p class="note">${(P.base.rows || []).reduce((a, r) => a + (+r.n || 0), 0)} straight strands + ${+P.base.harp.n || 0} draped = ${(P.base.rows || []).reduce((a, r) => a + (+r.n || 0), 0) + (+P.base.harp.n || 0)} strands. Debonding rules (5.9.4.3.3) are checked as warnings of the design.</p>`
-        + `<p class="note" id="rowsFitNote">Each row is drawn and checked as a contiguous group of strands on the 2 in grid, centred on the girder ℄. A strand centre must be inside the concrete, at least 2 in from its edges (PS-28) and at least 1.25 in from the face of a void (PS-39; 1.5 in before, PS-33).${rowModelNote(P.base)}</p>`);
+      if (c.id === 'shape' && want('rows')) h += rowsCard(P);
     });
     if (tab === 'dd') h = card('diaph', 'Diaphragms (DC1 point loads)', 'entered once (PS-14)', table('base.loads.diaph', P) + '<p class="note">Point loads on the non-composite simple span of the design girder, from the left ℄ bearing; the same diaphragms apply to every girder line (PS-14).</p>') + h;
-    if (tab === 'loads') h += card('veh', 'Legal / permit vehicles', 'MBE 6A.4.4, 6A.4.5, Strength I', table('base.rateVeh', P) + '<p class="note">Fully factored live-load moment and shear per vehicle (DF, IM, MPF and the LRFR live-load factor applied, from your own analysis); the app supplies the capacity and the dead loads.</p>')
+    if (tab === 'stress') h += stressCard(P, R);   // STAB (2026-12-04)
+    if (tab === 'loads') h += card('veh', 'Legal / permit vehicles', 'MBE 4th Ed. (2026) 6A.4.4, 6A.4.5, Strength I', table('base.rateVeh', P) + '<p class="note">Fully factored live-load moment and shear per vehicle (DF, IM, MPF and the LRFR live-load factor applied, from your own analysis); the app supplies the capacity and the dead loads.</p>')
       ;   // batch D1 (2026-11-15): the MIDAS / custom demands are the Demands card of ui/demands.js (above the Loads cards)
     return h;
   }
@@ -177,6 +224,10 @@
         + (v === 'CTDOT' && P.spans.continuity === 'composite' ? ' CTDOT designs multi-span bridges as simple spans with a continuous deck (V2 5.12.1.1CT): continuity is your choice on the Bridge layout tab.' : '');
     }
     else if (k === 'text') setp(P, path, v);
+    else if (k === 'rowpos') {   // 4b (2026-12-01): a strand row's placement; contiguous = no field (a row as saved before 4b, §5)
+      const m = /^base\.rows\.(\d+)\.pos$/.exec(path), r = m && P.base && Array.isArray(P.base.rows) ? P.base.rows[+m[1]] : null;
+      if (r) { if (v === 'gaps' || v === 'webs') r.pos = v; else delete r.pos; }
+    }
     else setp(P, path, v);
     // PS-41 (2026-11-14): a MassDOT section chosen: the straight rows move to its row heights (counts kept), with a notice
     if (path === 'base.girder' && window.PSBSections && window.PSBSections.applyRows) { const t = window.PSBSections.applyRows(P.base); if (t) note = t; }

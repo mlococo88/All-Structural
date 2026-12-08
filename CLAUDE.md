@@ -44,16 +44,29 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
 - Moving existing duplicated code into `shared/` is planned work (see the
   rebuild plan), not a drive-by change. Until a snippet is moved, keep its
   copies in step and list in the PR which tools contain it.
-- Known duplicated snippets not yet moved: the `bridgeSuite.v1.*` bootstrap/handoff code at the
-  top of `index.html`, `lldf.html` and `Prestressed Bridge Design.html`
-  (`psbeam.html` until 2026-10-22). (The ACI rebar development-length app
+- Known duplicated snippets not yet moved: none of the `bridgeSuite.v1.*`
+  bootstrap/handoff code: since 2026-11-28 it is one file,
+  `shared/bridge-suite-boot.js` (the BridgeXfer helper is still pasted in
+  the other tools, HANDOFF.md §5). (The ACI rebar development-length app
   now exists only as the Development & Splice tab of
   `Concrete Beam Capacity.html`: its standalone file was retired 2026-11-05.)
+  The old single-file `Steel Bridge Design.html` was archived 2026-11-19 (see
+  below); copies taken from it (e.g. the SBD-SHARED line-girder block in
+  `apps/ps-bridge/engine/pbd-model.js`)
+  are not kept in step with the archived copy, which is not maintained.
   See `AUDIT.md`.
-- ST-Girder lives only inside `Steel Bridge Design.html` (GirderDetail, renamed
-  from `Steel Bridge Beam Modules.html`) as the `st-src` block; `stgirder.html`
-  was deleted at the cut-over (2026-10-22, #422). Edit ST-Girder in `st-src`
-  (escaped as `pl-src`; `tests/check-syntax.mjs` checks it).
+- Prestressed Bridge Design is the folder app `apps/ps-bridge/` (2026-11-28).
+  `Prestressed Bridge Design.html` (the old single-file app until 2026-11-28)
+  and `psbeam.html` are redirect pages to it; the old app's last text is in
+  the git history (pinned in `tests/engine/psbridge-source.mjs`).
+- Steel Bridge Design is the folder app `apps/steel-bridge/` (2026-11-19). The
+  old single-file app (GirderDetail; `Steel Bridge Design.html` until
+  2026-11-19, `Steel Bridge Beam Modules.html` until 2026-10-22) is archived,
+  not maintained, as `archive/Steel Bridge Design (archived 2026-11-19).html`.
+  ST-Girder's only copy is that file's `st-src` block (`stgirder.html` was
+  deleted at the cut-over, 2026-10-22, #422); the engine parity tests read
+  GirderDetail, PlateLine (`pl-src`) and ST-Girder (`st-src`) from it
+  (`tests/check-syntax.mjs` checks both blocks).
 
 ## 4. Engineering calculations: change control
 
@@ -112,15 +125,36 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
   into `apps/<tool>/`, its old file name stays as a small redirect page.
   Other tools link to
   some of them by file name (`index.html`, `lldf.html`, `psbeam.html`,
-  `elastomeric_design_module.html`, `Steel Bridge Design.html`;
-  `Steel Bridge Beam Modules.html` is kept as a redirect page to it;
-  `Prestressed Bridge Design.html`, with `psbeam.html` kept as a redirect page
-  to it).
+  `elastomeric_design_module.html`, `Steel Bridge Design.html`, which since
+  2026-11-19 is a redirect page to `apps/steel-bridge/index.html`;
+  `Steel Bridge Beam Modules.html` is kept as a redirect page to the same;
+  `Prestressed Bridge Design.html`, which since 2026-11-28 is a redirect page
+  to `apps/ps-bridge/index.html`, as is `psbeam.html`).
+
+## 7a. Merging (engineer, 2026-12-03)
+
+- Merge a PR as soon as its work is complete and the local tests of the
+  changed code pass; CI then runs after the merge. Watch CI on main and fix
+  forward at once if it turns red.
+- A calculation change (§4) may merge early too, after preliminary tests:
+  its own new or changed tests (each with the §4 check case) and the engine
+  tests of the files it changes. A small calculation change should not wait
+  hours for CI.
+- Be cautious: wait for green CI before merging when an early merge could
+  harm the app, e.g. a shared file used by other tools (§3), a saved-data or
+  storage change (§5), or a large refactor.
 
 ## 8. Fix log
 
 - Every change to a tool is recorded in `fixlog/<tool file name without .html>.md` (for a folder tool, `fixlog/<folder name>.md`; for a shared file, `fixlog/shared-<file name without .js>.md`), in the same PR. See `fixlog/README.md` for the entry format.
 - Each entry must contain enough to re-apply the fix by hand: the function, anchor text, the exact before/after code, the governing provision, and a check case.
+
+## 8a. Pending logs (engineer, 2026-12-03)
+
+- Each tool has a pending log, `pending/<tool file name without .html>.md` (for a folder tool, `pending/<folder name>.md`), with its open items and notes from other chats. See `pending/README.md`.
+- Before working on a tool, read its pending log.
+- When you find an issue in a different tool, add a note to that tool's pending log (any PR may carry it; §7 still means you don't change that tool's code). Never put project names or private data in a note.
+- The PR that fixes or decides an item removes it from the pending log.
 
 ## 9. When unsure, ask
 

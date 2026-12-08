@@ -7384,3 +7384,264 @@ Every site is tagged RBBZ. The file uses CRLF line endings; keep them. The code 
 ### How verified
 - **`tests/smoke/cbc-bar-size.mjs` extended** (both cases, 1400 and 390 px, 0 console errors; Beam Capacity's `cbdwDev()` reads the tab as an input error, no throw).
 - **Identity probe:** origin/main vs branch, 6 Development & Splice projects (default; ACI #8 top bar with A_tr; AASHTO #6 epoxy, Hook tab; #14 tension splice; excess reinforcement with Class A; a project saved without `barSize`). The autosave, `readInputs()`, `computeFactors()`, `rbInputErrors()`, the check summary panel, the text of every output tab and Beam Capacity's `cbdwDev()` are all identical.
+
+## 2026-11-18 — PR: claude/cbc-line-loads (PR #1637: https://github.com/mlococo88/All-Structural/pull/1637) (CBLL) — Beam Capacity tab, service mode: line loads per load case (w, or q × tributary width), simple span or cantilever, added to the M and V entered per case   [NEW COMPUTATION PATH (service mode, ACI); no existing formula, factor or combination changed; saved format: additive `svc.ll` (absent = no line loads, results unchanged); no new storage key]
+
+The file uses CRLF line endings; keep them. The code is in the Beam Capacity srcdoc. When re-applying, escape `&` as `&amp;` and `"` as `&quot;`. The sites are tagged CBLL.
+
+### Engineer request (2026-11-18) and decisions
+- **Request:** enter linear loads per load case, as a line load w (klf) or as a pressure q (psf) × tributary width b (ft), w = q·b/1000, in addition to the M and V entered per case. Supports: **simple span and cantilever** (engineer decision).
+- **Engineer decisions:** self-weight of the member as D (A_g·γ_c, γ_c default 150 pcf) is a tick box, **off by default**; V is taken at the **support face by default**, with the option "at d from the support face".
+- **Decisions (pending engineer review):**
+  - **Span:** a separate "Span for the line loads, L" in the Loads card, not the Minimum Thickness span (that span has four support conditions and its own basis, Table 9.3.1.1; linking the two would make one input change two checks). Where the Minimum Thickness span is entered and differs, a note shows it ("not linked").
+  - **One L for M and V:** M = wL²/8 and V = wL/2 use the same L. Entering the span to the support centrelines is conservative for both (V = wL/2 is then more than the face value).
+  - **d for "V at d":** the d of the shear check (centroid of the tension steel, `flexure(neg).dCent || 0.9h`): +M (bottom steel) for a simple span, −M (top steel) for a cantilever. Where d is not less than L/2 (simple) or L (cantilever), V is taken at the support face (warning).
+  - **Signs:** +w is downward; the simple-span M is + (sagging), the cantilever M is − (hogging); V is taken positive for +w. A negative w (uplift) gives the opposite signs.
+  - **"V at d" note:** cites ACI 318-19 9.4.3.2 (support reaction in compression in the end region, loads at or near the top, no concentrated load within d of the face) as conditions to confirm; the tool does not check them.
+  - **A_g for self-weight:** b_w·h (rectangle, slab strip or slab width b) or b_f·h_f + b_w(h − h_f) (T-beam), as the gross area used elsewhere in the tool.
+
+### Where (new code, Beam Capacity srcdoc)
+- **After `cbcSvcNorm`** (anchor `CBLL (2026-11-18, engineer request): LINE LOADS per service load case`): `cbcLlNorm(x)`, `cbcLineLoads(ll,sec)`, `cbcSvcTotal(svc,X)`, `cbcLlSec()`, `cbcLlX()` (memoised on the inputs), `cbcSvcEff()`. The computation (verbatim):
+  ```js
+  let xV=0, dFall=false;
+  if(o.vAt==="d"){ if(dIn/12<xMax) xV=dIn/12; else dFall=true; }
+  const swW=o.sw?o.gc*Ag/144/1000:0, cases={}; let any=o.sw;
+  CBC_LD_KEYS.forEach(k=>{
+    const rows=o.rows.map((r,i)=>Object.assign({},r,{i,wk:r.mode==="q"?r.q*r.b/1000:r.w})).filter(r=>r.k===k);
+    const sw=(k==="D"&&o.sw)?swW:0, w=rows.reduce((s,r)=>s+r.wk,0)+sw, has=rows.length>0||(k==="D"&&o.sw);
+    if(rows.length) any=true;
+    cases[k]={rows,sw,w,has,M:cant?-w*L*L/2:w*L*L/8,V:cant?w*(L-xV):w*(L/2-xV)};
+  });
+  ```
+  with `L = o.L>0 ? o.L : 0`, `xMax = cant ? L : L/2`. `cbcSvcTotal` returns `svc` itself when there is no line load, else each case `{M: entered M + line M, V: entered V + line V, T: entered T}`.
+- **`cbcSvcDefault()`** — before: `return {cases:c,rev:{W:true,E:true},l05:false}; }` after: `return {cases:c,rev:{W:true,E:true},l05:false,ll:cbcLlNorm(null)}; }`.
+- **`cbcSvcNorm(x)`** — before: `d.l05=!!x.l05; return d; }` after: `d.l05=!!x.l05; d.ll=cbcLlNorm(x.ll); return d; }`.
+- **`cbcCombos()`** — before: `cbcBuildCombos(S.svc)` after: `cbcBuildCombos(cbcSvcEff())`. `cbcBuildCombos` itself is unchanged.
+- **`cbcLdTex(g,a)`** — before: `fmt((S.svc.cases[t.k]||{})[a]||0)` after: `fmt((cbcSvcEff().cases[t.k]||{})[a]||0)` (the substituted values are the case totals).
+- **`buildSvcLoads(b)`** — before: `const G=cbcBuildCombos(SV);` after: `cbcLlInputs(b);` then `const G=cbcBuildCombos(cbcSvcEff());`. New `cbcLlInputs(b)`: heading "Line loads (optional)", span L (`llL`), Support (`llSup`), V taken at (`llVat`), the rows (case `llK<i>`, label `llN<i>`, w / q × b `llM<i>`, `llW<i>` or `llQ<i>`/`llB<i>`, ×), "+ Add line load", self-weight tick box (`llSw`) and γ_c (`llGc`), then the line-load w, M, V per case with the location note and a link to the Line Loads card.
+- **`buildLoadsTab(pg)`** — before: `const SV=S.svc, tuShow=cbcTuUsed(), G=CC.combos;` after: `const SV=cbcSvcEff(), tuShow=cbcTuUsed(), G=CC.combos, LX=cbcLlX();`. With line loads: a note and link under the cases table, and the new card `ldLine` "Line Loads — Simple Span / Cantilever, Service Actions per Case" (`cbcLlWork`, `cbcLlTex`): span and d, location and sign notes, then per case w per row (q·b/1000 or entered), self-weight, Σw, M_line, V_line, M = M_entered + M_line, V = V_entered + V_line.
+- **`validate()`** — before `if(allZero) W.push(...)`: a warning where line loads are entered and L ≤ 0; a warning where d is not less than L/2 (L); a note stating where M and V are taken (`cbcLlWhere`).
+- **Report (`cbcRptModel`)** — Inputs: the service load cases table shows the case totals, each M / V linked to its worked step (`ll/M<k>`, `ll/V<k>`), and a "Line loads" subsection (span, support, V location, self-weight, the rows). Load combinations section: "Line loads — simple span / cantilever, L = … ft" with the location note and the worked steps (scope `ll`), then "The combinations below use these case totals: D [[ll/MD]], [[ll/VD]]; …".
+
+### Saved data (§5)
+- **Additive field only:** `svc.ll = {L, sup, vAt, sw, gc, rows:[{k, lab, mode, w, q, b}]}` in the autosave `rcbeam_v2_auto`, saved projects and Export JSON. No key renamed or added.
+- **Migration:** a save without `svc.ll` (every save before this PR) reads as no line loads (`cbcLlNorm(undefined)`: L 0, simple, face, self-weight off, γ_c 150, no rows), and `cbcSvcTotal` then returns the cases as entered, so the combinations are computed from the same object as before.
+
+### Check cases (Node test `tests/engine/cbc-lineloads.test.mjs`; smoke `tests/smoke/cbc-lineloads.mjs`)
+- **1. Simple span (engineer's case), V at the support face.** L = 20 ft. D: q = 100 psf × 10 ft → w = 100(10)/1000 = 1.000 klf, plus w = 0.200 klf → w_D = 1.200 klf. L: 50 psf × 10 ft → w_L = 0.500 klf.
+  - M_D = 1.2(20)²/8 = 60.00 k-ft; V_D = 1.2(20/2) = 12.00 kip; M_L = 0.5(400)/8 = 25.00 k-ft; V_L = 0.5(10) = 5.00 kip.
+  - (5.3.1b) 1.2D + 1.6L + 0.5Lr: M_u = 1.2(60) + 1.6(25) = 72 + 40 = **112.00 k-ft**; V_u = 1.2(12) + 1.6(5) = 14.4 + 8.0 = **22.40 kip**. (5.3.1a) 1.4D: 84.00 / 16.80.
+  - Before (no line-load path): the cases had to be entered as M_D 60, V_D 12, M_L 25, V_L 5 by hand; the combinations from those are the same numbers.
+- **2. The same, V at d = 18 in = 1.5 ft:** V_D = 1.2(10 − 1.5) = 10.20 kip, V_L = 0.5(8.5) = 4.25 kip; V_u = 12.24 + 6.80 = 19.04 kip; M unchanged.
+- **3. Cantilever L = 8 ft, D w = 1.5 klf, L 40 psf × 12.5 ft = 0.5 klf:** M_D = −1.5(64)/2 = −48.00 k-ft, V_D = 1.5(8) = 12.00 kip; M_L = −16.00, V_L = 4.00. 1.2D + 1.6L: M_u = −57.6 − 25.6 = **−83.20 k-ft (hogging)**, V_u = 14.4 + 6.4 = **20.80 kip**. At d = 15 in = 1.25 ft: V_D = 1.5(6.75) = 10.125, V_L = 3.375, V_u = 12.15 + 5.40 = 17.55 kip.
+- **4. Self-weight**, 12 × 18 in, γ_c 150 pcf: w_sw = 150(216)/144/1000 = 0.225 klf; 20 ft simple span: M = 11.25 k-ft, V = 2.25 kip (110 pcf: 0.165 klf).
+- **Entered + line:** D entered M 5, V 2, T 3 with check case 1 → M_D 65, V_D 14, T_D 3.
+
+### How verified
+- **Identity probe, origin/main vs branch, 7 projects** (a new project; an older factored save; AASHTO with service cases stored; a same-sign service project with torsion and 5.3.3; the CBOM mixed-sign service project; a one-way slab in service mode; a T-beam in factored mode): `computeAll()`, `VALIDATION`, the Report text, the text of every output tab, the input panel and the autosave (less the new `svc.ll`) are identical; 0 console errors.
+- **Tests:** `node tests/engine/run.mjs cbc-` (15 passed: 7 new in `cbc-lineloads.test.mjs`, 8 in `cbc-loads.test.mjs` unchanged); `tests/smoke/cbc-lineloads.mjs` (new, 1400 and 390 px); every `tests/smoke/cbc-*.mjs` (asd-mbe4, bar-size, input-fit, leg-width, lineloads, loads, min-thickness, shear-limit, slab, slab-st-drawings) and `tests/smoke/decimal-entry.mjs`, all pass; `node tests/check-syntax.mjs`, all pass.
+
+### Other copies
+- None. The ACI rebar development-length app embedded in this file (Development & Splice tab) is not touched.
+
+### Open items
+- The decisions above, pending engineer review.
+- Point loads, partial-length loads, continuous spans and propped cantilevers are not built: enter their M and V by hand in the case table (they add to the line-load values).
+
+## 2026-11-18 — PR: claude/cbc-beam-diagrams (PR #1639: https://github.com/mlococo88/All-Structural/pull/1639) (CBBD) — Load Combinations tab: "Beam Analysis" card for the line loads (beam sketch, V and M diagrams per case and for the governing combinations), and Report Figure LL-1   [DISPLAY ONLY: no formula, factor, combination or result changed; no saved-data change; no new storage key]
+
+The file uses CRLF line endings; keep them. The code is in the Beam Capacity srcdoc. When re-applying, escape `&` as `&amp;` and `"` as `&quot;`. The sites are tagged CBBD.
+
+### Engineer request (2026-11-18)
+A "Beam analysis" output card for the line loads (shown when line loads are entered), after the Line Loads card and in the Report: a beam sketch (span L, pin / roller or fixed / free end, the line loads per case as load bands with their w in klf, the sections checked, the "V at d" location); V and M diagrams along the span per load case and for the governing factored combinations (factored diagram = Σ γ_i × case diagram); M and V entered per case (not from line loads) shown as point values at the check section only, labelled "entered — no diagram"; max values labelled; the V at d point marked with its value; +M sagging. The numbers on the diagrams equal the worked values.
+
+### Decisions (pending engineer review)
+- **"Governing" combinations:** the combination with the largest |M_u| (for the M diagram) and the one with the largest |V_u| (for the V diagram), first of equals, from the existing combination results (`CC.combos`). This is the load-effect envelope, not the D/C-governing combination of the result tabs (with unequal +M / −M capacities those can differ). Any case or combination can be selected on the card.
+- **Ordinates:** x from the support face (simple span: the left support; cantilever: the fixed support, free end at x = L). Simple span V(x) = w(L/2 − x), M(x) = w·x(L − x)/2; cantilever V(x) = w(L − x), M(x) = −w(L − x)²/2 (statics, uniform w). V positive for downward w at x = 0, as the tool's V; +M sagging, plotted up.
+- **The face shear when V is taken at d:** the diagram labels V at x = 0 (the maximum) as well as V at d; it is not used by any check, so the card's values table works it: (Σγ w) L/2 for a combination, wL/2 for a case.
+- **Selector** (case / combination): in memory only (`CBBD_SEL`), not saved; the Report always shows the governing view.
+- **Figure size:** a 360-unit-wide layout below a 600 px frame width (readable at 390 px), 560 otherwise; the Report uses the wide layout. Arrowheads are polygons (no ids), so the print copy is unaffected.
+
+### Where (Beam Capacity srcdoc)
+- **New block before `/* ---------------- FLEXURE tab ---------------- */`** (anchor `CBBD (2026-11-18, engineer request): BEAM ANALYSIS of the line loads`): `cbcLlOrd`, `cbcLlDiag`, `CBBD_SEL`, `cbcBdGov`, `cbcBdOpts`, `cbcBdView`, `cbcBdRows` (the values table: quantity, expression, values, result), `CBBD_COL`, `cbcBeamSVG(X,v,narrow)`, `cbcBdCard(b,X)`, `cbcBdRpt(LX)`. The ordinates (verbatim):
+  ```js
+  function cbcLlOrd(X,w,x){ const L=X.Lc; return X.cant?{V:w*(L-x),M:-w*(L-x)*(L-x)/2}:{V:w*(L/2-x),M:w*x*(L-x)/2}; }
+  function cbcLlDiag(X,terms,ent){
+    const L=X.Lc, xM=X.cant?0:L/2, xs=[], n=48;
+    for(let i=0;i<=n;i++) xs.push(L*i/n);
+    if(X.xV>0&&xs.indexOf(X.xV)<0) xs.push(X.xV);
+    xs.sort((a,b)=>a-b);
+    const T=terms.filter(t=>X.cases[t.k]&&X.cases[t.k].has);
+    const at=x=>{ let V=0,M=0; T.forEach(t=>{ const o=cbcLlOrd(X,X.cases[t.k].w,x); V+=t.f*t.s*o.V; M+=t.f*t.s*o.M; }); return {x,V,M}; };
+    const sumE=a=>terms.reduce((s,t)=>s+t.f*t.s*(+(((ent||{})[t.k])||{})[a]||0),0);
+    const Mc=at(xM).M, V0=at(0).V, VL=at(L).V, Vd=at(X.xV).V, eM=sumE("M"), eV=sumE("V");
+    return {L,cant:X.cant,xM,xV:X.xV,terms,T,pts:xs.map(at),Mc,V0,VL,Vd,eM,eV,M:Mc+eM,V:Vd+eV};
+  }
+  ```
+  `terms` are a combination's `gen.terms` ({k, f, s}) or `[{k, f:1, s:1}]` for a case; `ent` = `S.svc.cases` (the M, V entered).
+- **`buildLoadsTab(pg)`** — after the line `if(LX.any) mkSection("ldLine",…,b=>cbcLlWork(b,LX),pg);   /* CBLL */` add `if(LX.any) mkSection("ldBeam","Beam Analysis — Line Loads, V and M Diagrams",b=>cbcBdCard(b,LX),pg);   /* CBBD */`. The card: a selector (governing / each case with line loads / each combination), the figure (Figure LL-1), its caption notes, the values table, and "Worked in" links to the Line Loads card and the combination cards. With L = 0: a note, no diagram.
+- **Report (`cbcRptModel`, Load combinations section, subsection "Line loads — …")** — before: `… [[tab:tabLoads|On screen: Load Combinations tab, Line Loads]]'}])}); } }` after: `… [[tab:tabLoads|On screen: Load Combinations tab, Line Loads]]'}]).concat(cbcBdRpt(LX))}); } }   /* CBBD: Figure LL-1 */`. Items added: the figure (caption "Figure LL-1: Beam analysis, line loads — …", with "see §" links to each case's worked line-load M and V, `ll/Ml<k>`, `ll/Vl<k>`), the table "Values on Figure LL-1, worked", and a note linking the factored totals (`ld<ci>/Mu`, `ld<ci>/Vu`) and the on-screen card. The Load Combinations tab is not one of the tabs the Report copies (`reportTabList`), so the card is not copied twice.
+
+### Check cases (Node test `tests/engine/cbc-lineloads.test.mjs`, 4 new tests; smoke `tests/smoke/cbc-lineloads.mjs`, extended)
+- **1. 20 ft simple span** (CBLL check case 1): 1.2D + 1.6L, w_u = 1.2(1.200) + 1.6(0.500) = 2.240 klf. M_u(L/2) = 1.2(60.00) + 1.6(25.00) = **112.00 k-ft** (= 2.24(20)²/8); V_u(0) = 1.2(12.00) + 1.6(5.00) = **22.40 kip**; V_u(L) = −22.40; M(5 ft) = 2.24(5)(15)/2 = 84.00. Case D: M = 1.2(20)²/8 = 60.00, V = 1.2(10) = 12.00.
+- **2. The same with V at d = 18 in = 1.5 ft:** V_u(d) = 1.2(10.20) + 1.6(4.25) = **19.04 kip** = the combination V_u; the face value 22.40 is labelled and worked as (Σγ w) L/2 = [1.2(1.200) + 1.6(0.500)](10.00).
+- **3. 8 ft cantilever** (CBLL check case 3): M_u(0) = 1.2(−48.00) + 1.6(−16.00) = **−83.20 k-ft**; V_u(0) = 1.2(12.00) + 1.6(4.00) = **20.80 kip**; 0 at the free end; with V at d = 15 in: 17.55 kip.
+- **Entered + line:** D entered M 5, V 2 with check case 1: M_u = 112.00 (line, diagram) + 1.2(5.00) = 6.00 (entered — no diagram) = 118.00 = the combination M_u; checked for every row of Table 5.3.1, including reversed W and 5.3.2 omitted rows.
+- Before / after: every computed result unchanged (display only).
+
+### How verified
+- **Identity probe, origin/main vs branch, 10 projects** (a new project; an older factored save; AASHTO with service cases stored; service with torsion and 5.3.3; the CBOM mixed-sign service project; a one-way slab in service mode; a T-beam in factored mode; the CBLL check cases 1, 2 (V at d, with entered D) and 3 (cantilever with self-weight)): `CC`, `VALIDATION`, the input panel, the text of every output tab (less the new card), the autosave and the Report text are identical; the Report text differs only by the added Figure LL-1 block (projects with line loads). 0 console errors.
+- **Tests:** `node tests/engine/run.mjs cbc-` (19 passed, 4 new); every `tests/smoke/cbc-*.mjs` and `tests/smoke/decimal-entry.mjs`, all pass (cbc-lineloads extended: the card, the selector, the cantilever V-at-d marker, the Report figure and its § links, an older save without the card); `node tests/check-syntax.mjs`, all pass. Screenshots at 1400 and 390 px.
+
+### Other copies
+- None. The ACI rebar development-length app embedded in this file is not touched.
+
+### Open items
+- The decisions above, pending engineer review.
+
+## 2026-11-18 — PR: claude/cbc-slab-trib (PR #1640: https://github.com/mlococo88/All-Structural/pull/1640) (CBST2) — line loads on a one-way slab: a pressure row q uses the slab design width as its tributary width automatically, with an override   [COMPUTATION CHANGE (slab, service mode, pressure rows with b not entered); beams unchanged; saved format unchanged (b = 0 = not entered); no new storage key]
+
+The file uses CRLF line endings; keep them. The code is in the Beam Capacity srcdoc. When re-applying, escape `&` as `&amp;` and `"` as `&quot;`. The sites are tagged CBST2.
+
+### Engineer request (2026-11-18)
+When the member is a one-way slab (12 in strip, or the actual width b), a pressure row q (psf) uses the slab design width as its tributary width: b_trib = 12/12 = 1.00 ft, or b/12 ft. The tributary-width box is filled and greyed, showing "= slab width (x.xx ft)", with an "override" to type a different value (rare; flagged "entered"). Beams keep the manual tributary width. The worked step shows w = q·b/1000 with b = the slab width. Saved data: the override is stored only when used; an older saved slab row with an entered b keeps that value, marked "entered".
+
+### Rule and decisions
+- **Rule:** on a slab (`cbcSlab()`: ACI mode, member type slab), a pressure row whose saved b is not entered (b ≤ 0, the default of a new row) uses b_trib = S.sec.bw/12 ft (the slab design width: 12 in strip or the actual width b, as the CBLL self-weight A_g uses). A row with b > 0 uses its b ("entered"). "override" stores b = the slab width (then editable); "use slab width" stores b = 0.
+- **Decision (pending engineer review):** an older slab row saved with b = 0 (q entered, b left blank) gave w = q·0/1000 = 0 before this PR; it now takes the slab width (w = q·b_slab/1000, larger, more conservative). Older slab rows with b > 0 keep their b exactly. CBLL was merged the same day (#1637), so saves with a blank b on a slab are unlikely.
+
+### §4 callout
+- **Before:** slab or beam, w = q·b/1000 with b as entered (b blank = 0 → w = 0).
+- **After:** beam: unchanged. Slab, b not entered: w = q·(b_slab/12)/1000. Slab, b entered: unchanged (flagged "entered").
+- **Basis:** statics, the load on the design width of the one-way slab (ACI 318-19 Ch. 7: the slab is designed as a strip of width b; the actions are per that width, as entered elsewhere in slab mode, `cbcSlabPer()`).
+- **Check case:** slab, 12 in strip, q = 100 psf (D), L = 20 ft simple span. b_trib = 12/12 = 1.00 ft; w_D = 100(1.00)/1000 = **0.100 klf** (per ft strip); M_D = 0.100(20)²/8 = **5.00 k-ft**; V_D = 0.100(10) = **1.00 kip**. Before: w_D = 0, M_D = 0, V_D = 0. Actual width b = 48 in: b_trib = 4.00 ft, w = 0.400 klf. Entered b = 3 ft with q = 50 psf: w = 0.150 klf before and after.
+
+### Where (Beam Capacity srcdoc)
+- **`cbcLineLoads(ll,sec)`** — after `const o=cbcLlNorm(ll), cant=…, xMax=cant?L:L/2;` add `const slabB=+(sec&&sec.slabB)||0;`. Before: `const rows=o.rows.map((r,i)=>Object.assign({},r,{i,wk:r.mode==="q"?r.q*r.b/1000:r.w})).filter(r=>r.k===k);` after:
+  ```js
+  const rows=o.rows.map((r,i)=>{ const bAuto=r.mode==="q"&&slabB>0&&!(r.b>0), bU=bAuto?slabB/12:r.b;
+    return Object.assign({},r,{i,bAuto,bU,wk:r.mode==="q"?r.q*bU/1000:r.w}); }).filter(r=>r.k===k);
+  ```
+  and the return adds `slabB`: `return Object.assign(o,{cant,Lc:L,dIn,Ag,xV,dFall,swW,cases,any,slabB}); }`.
+- **`cbcLlSec()`** — before: `return {d,Ag}; }` after: `return {d,Ag,slabB:cbcSlab()?(+bw||0):0}; }`.
+- **New** before `/* the service cases the combinations use …`: `cbcLlRow(X,i)` (row i as computed) and `cbcLlBTxt(X,r)` ("1.00 ft (= slab width)" / "3.00 ft (entered)" on a slab; "10.00 ft" on a beam).
+- **`cbcLlInputs(b)`** — the q row: on a slab with b not entered, a disabled box (class `llBAuto`) showing the slab width, "ft = slab width (x.xx ft)" and an "override" button (`r.b = slab width`); with b entered, the b box, "ft (entered)" and a "use slab width" button (`r.b = 0`). Beams: unchanged. The "One-way slab:" note states the rule.
+- **`cbcLlTex`** — the q-row step substitutes `r.bU` (", slab width" in the unit where automatic). **`cbcLlWork`** vars: `"q = … psf × b = "+cbcLlBTxt(X,r)`.
+- **Report** — Inputs, Line loads table: the Input column `q = … psf × b = `+`cbcLlBTxt` and w from the computed row (`cbcLlRow`); the worked step label adds "(b_trib = the slab width, x.xx ft)" or "(b_trib entered)" on a slab, and substitutes `r.bU`.
+
+### Saved data (§5)
+- No format change: rows keep `{k, lab, mode, w, q, b}`; b = 0 means "not entered" (slab: the slab width is used and nothing is stored); b > 0 is an entered (override) value. Older saves read unchanged; see the decision above for an older slab row with b = 0.
+
+### How verified
+- **Identity probe, origin/main vs branch, 12 projects:** the 10 of CBBD (beams, factored, AASHTO, slab without line loads, the CBLL cases) are identical in `CC`, `VALIDATION`, every tab's text, the input panel, the autosave and the Report text. A slab with an entered b: identical results; the tab and Report text add "(entered)". A slab with b blank: results change as the check case (intended); autosave identical (b stays 0).
+- **Tests:** `node tests/engine/run.mjs cbc-` (20 passed, 1 new); `tests/smoke/cbc-lineloads.mjs` extended (slab at 1400 and 390 px: greyed box, 0.100 klf, override and "use slab width", the older entered row kept and flagged, the worked step on the tab and in the Report); every `tests/smoke/cbc-*.mjs` and `decimal-entry.mjs` pass; `node tests/check-syntax.mjs` passes.
+
+### Other copies
+- None. The embedded ACI rebar development-length app is not touched.
+
+### Open items
+- The decision above (older slab row with b blank), pending engineer review.
+
+## 2026-11-18 — PR: claude/cbc-deflection (PR #1641: https://github.com/mlococo88/All-Structural/pull/1641) (CBDF) — Beam Capacity tab, ACI mode: deflection check, ACI 318-19 24.2, from the line loads (simple span / cantilever): I_e per Table 24.2.3.5 at each load level, immediate and long-term deflection, limits of Table 24.2.2   [NEW CHECK (ACI, service mode with line loads); every existing result identical; saved format: additive `defl` (absent = the defaults); no new storage key]
+
+The file uses CRLF line endings; keep them. The code is in the Beam Capacity srcdoc. When re-applying, escape `&` as `&amp;` and `"` as `&quot;`. Every site is tagged CBDF.
+
+### Engineer decision (2026-11-18)
+Add an ACI 318-19 deflection check (ACI mode only; AASHTO keeps "not evaluated") using the CBLL line-load model (span L, simple span or cantilever, w per case): I_g (T-beam aware), M_cr, I_cr (cracked transformed, singly / doubly reinforced, T-beam with the NA in the web), E_c, at midspan (+M, simple span) or the support (−M, cantilever); I_e per Table 24.2.3.5 for D, D + L and the sustained load; immediate Δ for D and D + L each with its own I_e, Δ_L = Δ_(D+L) − Δ_D; long-term λ_Δ = ξ/(1 + 50ρ′); limits of Table 24.2.2 with a member-type selector. Only where line loads and a span are defined; otherwise "not calculated — enter line loads and span". The minimum-thickness check is unchanged.
+
+### Provisions (ACI 318-19, read in structural_references ACI-318-19-2019.pdf, PDF pages 457–460 (printed 455–458); paraphrased)
+- **24.2.2, Table 24.2.2:** flat roofs not supporting / attached to nonstructural elements likely to be damaged: immediate deflection due to the largest of L_r, S and R ≤ ℓ/180; floors, same condition: immediate deflection due to L ≤ ℓ/360; roofs or floors supporting or attached to nonstructural elements: the part of the total deflection after attachment (time-dependent deflection of all sustained loads + immediate deflection of any additional live load) ≤ ℓ/480 (likely to be damaged) or ℓ/240 (not likely). Footnote [2]: the time-dependent part may be reduced by the deflection before attachment, from data on similar members.
+- **24.2.3.4:** E_c by 19.2.2. **24.2.3.5:** M_cr = f_r I_g / y_t (Eq. 24.2.3.5); Table 24.2.3.5: I_e = I_g where M_a ≤ (2/3)M_cr (a); I_e = I_cr / [1 − ((2/3)M_cr/M_a)²(1 − I_cr/I_g)] where M_a > (2/3)M_cr (b). (The decision note cites "Eq. 24.2.3.5a"; in the 2019 edition the expression is Table 24.2.3.5(b) and Eq. 24.2.3.5 is M_cr. The tool cites the 2019 numbering.)
+- **24.2.3.7:** prismatic members: I_e at midspan for simple spans, at the support for cantilevers.
+- **24.2.4.1.1:** additional time-dependent deflection = λ_Δ × immediate deflection of the sustained load, λ_Δ = ξ/(1 + 50ρ′) (Eq. 24.2.4.1.1); **24.2.4.1.2:** ρ′ at midspan (simple) or the support (cantilever); **Table 24.2.4.1.3:** ξ = 1.0 (3 months), 1.2 (6), 1.4 (12), 2.0 (60 or more).
+- **19.2.2.1:** E_c = w_c^1.5·33√f′c (a), 57,000√f′c for normalweight (b). **19.2.3.1:** f_r = 7.5λ√f′c.
+
+### §4 callout (new calculation; no existing formula changed)
+- **Before:** no deflection calculation ("Deflection … not evaluated").
+- **After (ACI, service mode, line loads with L > 0):** w_live = w_L + max(w_Lr, w_S, w_R); w_sus = w_D + α·w_live (α = sustained % / 100); for w in {w_D, w_D + w_live, w_sus}: M_a = |w|ℓ²/8 (simple) or |w|ℓ²/2 (cantilever), I_e by Table 24.2.3.5, Δ = 5(w/12)(12ℓ)⁴/(384E_cI_e) or (w/12)(12ℓ)⁴/(8E_cI_e) (in); Δ_live = Δ_(D+L) − Δ_D; λ_Δ = ξ/(1 + 50ρ′), ρ′ = A′_s/(b d); Δ_after = λ_Δ·Δ_sus + Δ_live. Checks: |Δ_live| ≤ ℓ/180 (roof) or ℓ/360 (floor), every member type; |Δ_after| ≤ ℓ/480 or ℓ/240 for the "supporting or attached" types. ℓ = 12L in.
+- **Section properties:** `servicecalc(null,neg)` (f_r, I_g, y_t, M_cr, as the Serviceability tab), `serviceSteelStress(neg,1,E)` (kd, I_cr, as crack control), E_c from `cbcDeflE()`.
+- **Hand check 1 (engineer's case):** 20 ft simple span, 12 × 24 in, f′c 4 ksi, 3 #8 bottom (c_c 1.5, #4 stirrups, d = 21.5 in), w_D 1.2, w_L 0.5 klf, floor attached to elements not likely to be damaged, 0 % sustained, 5 years.
+  - E_c = 57,000√4000 = 3,605 ksi; n = 8.044; f_r = 474.3 psi; I_g = 12(24)³/12 = 13,824 in⁴; y_t = 12 in; M_cr = 0.4743(13,824)/12/12 = 45.54 k-ft; (2/3)M_cr = 30.36.
+  - kd from 6kd² + 19.065kd − 19.065(21.5) = 0: kd = 6.828 in; I_cr = 12(6.828)³/3 + 19.065(14.672)² = 5,377 in⁴.
+  - D: M_a = 1.2(20)²/8 = 60.00 k-ft; I_e = 5,377/[1 − (30.36/60)²(1 − 5,377/13,824)] = 6,375 in⁴; Δ_D = 5(0.1)(240)⁴/(384 · 3,605 · 6,375) = 0.188 in.
+  - D + L: M_a = 85.00 k-ft; I_e = 5,832 in⁴; Δ_D+L = 0.291 in; Δ_L = 0.103 in ≤ 240/360 = 0.667 in, ratio **0.155**.
+  - λ_Δ = 2.0/(1 + 0) = 2.000; Δ_sus = Δ_D = 0.188; Δ_after = 2.000(0.188) + 0.103 = 0.479 in ≤ 240/240 = 1.000 in, ratio **0.479** (ℓ/480 = 0.500 in: ratio 0.958).
+- **Hand check 2 (cantilever, doubly reinforced):** L = 8 ft, 12 × 20 in, top 3 #7 (d = 17.5625 in), bottom 2 #5 (d′ = 2.3125 in), w_D 1.0, w_L 0.6 klf, floor, likely damaged. I_g = 8,000; M_cr = 31.62 k-ft; kd = 5.251 in; I_cr = 12(5.251)³/3 + 7.044(0.62)(2.938)² + 8.044(1.80)(12.312)² = 2,812 in⁴. D: M_a = 32.00, I_e = 3,913, Δ_D = 0.0627 in; D + L: M_a = 51.20, I_e = 3,159, Δ_D+L = 0.1243 in; Δ_L = 0.0616 ≤ 96/360 = 0.267 (0.231). ρ′ = 0.62/(12 × 17.5625) = 0.00294; λ_Δ = 2.0/1.147 = 1.744; Δ_after = 1.744(0.0627) + 0.0616 = 0.171 ≤ 96/480 = 0.200 in (0.855).
+- **Hand check 3 (T-beam, NA in the web):** 24 ft simple span, b_f 48, h_f 4, b_w 12, h 24 in, 4 #9 (d = 21.436 in), w_D 1.5, w_L 1.0 klf, floor, likely damaged. ȳ_b = 15.333 in; I_g = 23,616 in⁴; M_cr = 60.88 k-ft; kd = 4.774 in (> h_f); I_cr = 48(4.774)³/3 − 36(0.774)³/3 + 32.18(16.662)² = 10,669 in⁴. Δ_D = 0.269 (I_e 11,564), Δ_D+L = 0.472 (I_e 10,974), Δ_L = 0.203 ≤ 0.800 (0.254); Δ_after = 2(0.269) + 0.203 = 0.740 > 288/480 = 0.600 in: ratio 1.234, **FAIL**.
+- Before: none of these was calculated.
+
+### Decisions (pending engineer review)
+- **Live-type load** = w_L + the largest of w_Lr, w_S, w_R for every member type (conservative; equals Table 24.2.2's L for floors and max(L_r, S, R) for roofs when only those are entered). W and E line loads are not used (24.2: gravity loads); a note says so.
+- **Sustained load** = D + α × the live-type load (α the input %, default 0 %); its immediate deflection uses its own I_e (M_a at w_sus).
+- **After attachment** = λ_Δ·Δ_sus + Δ_live: the whole live-load deflection; the immediate D deflection taken as before attachment; no footnote-[2] reduction of the time-dependent part.
+- **Immediate live-load check also applied** to the "supporting or attached" member types (ℓ/360 floor, ℓ/180 roof), in addition to ℓ/480 or ℓ/240 (conservative).
+- **Default member type:** floor supporting or attached to elements likely to be damaged (ℓ/360 and ℓ/480, the most stringent). Default duration 5 years or more (ξ = 2.0); ξ is one of the four Table 24.2.4.1.3 rows (no interpolation).
+- **ℓ for a cantilever** = the cantilever length L (stated on the card).
+- **ρ′ = A′_s/(b d)** with b = the compression-face width (b_f for a T-beam at +M: smaller ρ′, larger λ_Δ; b_w otherwise), A′_s = the bars on the compression face, d to the tension-steel centroid.
+- **Lightweight concrete (λ < 1):** E_c = w_c^1.5·33√f′c with w_c the unit weight entered under Minimum Thickness, else 90 pcf (lowest E_c). Normalweight: 57,000√f′c (as crack control). Crack control's E_c is unchanged.
+- **M entered by hand per case** (not a line load) is not included in the deflection (no load shape); a warning (Validation, card, inputs) says so.
+- **Status:** forceOK = ratio ≤ 1 (+1e-9); the deflection rows enter the Summary verdict and status chip, not the combination "worst" or the governing combination.
+
+### Where (Beam Capacity srcdoc)
+- **After `servicecalc`** (anchor `CBDF (2026-11-18, engineer decision): DEFLECTION, ACI 318-19 24.2`): `CBDF_MEM`, `CBDF_MEMK`, `CBDF_XI`, `cbcDeflNorm`, `cbcDeflCalc` (pure), `cbcDeflE`, `cbcDeflSec`, `CBDF_C`, `cbcDeflX` (memoised), `cbcDeflBuild`, `cbcDeflChecks`. The computation (verbatim):
+  ```js
+  const lev=wv=>{ const Ma=Math.abs(wv)*L*L*kM, cr=Ma>Mcr23, q=cr?Mcr23/Ma:0,
+      Ie=cr?Math.min(p.Ig,p.Icr/(1-q*q*(1-p.Icr/p.Ig))):p.Ig;
+    return {w:wv,Ma,cr,q,Ie,D:kD*(wv/12)*Math.pow(li,4)/(p.Ec*Ie)}; };
+  const D=lev(wD), DL=lev(wD+wLv), SU=lev(wD+al*wLv);
+  const dL=DL.D-D.D, rhoP=(p.b>0&&p.d>0)?(+p.Asp||0)/(p.b*p.d):0, xi=CBDF_XI[o.dur], lam=xi/(1+50*rhoP);
+  const dLT=lam*SU.D, dA=dLT+dL;
+  ```
+  with `kM = cant ? 0.5 : 0.125`, `kD = cant ? 1/8 : 5/384`, `li = 12L`, `Mcr = fr·Ig/yt/12`, `Mcr23 = 2/3·Mcr`, `wLv = w.L + max(w.Lr, w.S, w.R)`.
+- **`serviceSteelStress`** — before: `function serviceSteelStress(neg,Ms){` … `const E=concreteE(), n=ES/E.Ec;` after: `function serviceSteelStress(neg,Ms,Eov){` … `const E=Eov||concreteE(), n=ES/E.Ec;` (every existing call passes no Eov: unchanged).
+- **`defaultState()`** — adds `defl:{mem:"floorDmg",sus:0,dur:60},` after `minh`. **`mergeState()`** — after the `S.minh=` line: `S.defl=cbcDeflNorm(st.defl);`.
+- **`buildSvcLoads(b)`** — after `cbcLlInputs(b);` add `cbcDeflInputs(b);` (heading "Deflection (ACI 318-19 24.2)", member `dfMem` (short labels, e.g. “Floor, damageable: ℓ/480”, with the full Table 24.2.2 wording in a note below; tests/smoke/cbc-input-fit.mjs), sustained % `dfSus`, duration `dfDur`, the result lines and a link to the card).
+- **`allChecks()`** — before `return out;`: `if(S.code==='ACI') cbcDeflChecks().forEach(c=>out.push(c));` (rows `deflI`, `deflA`, tab tabServ, `rkey` df/…; N/A row `defl` with `naWhy` where not calculated).
+- **`cbcCheckCard`** — `if(c.id&&/^defl/.test(c.id)) return {card:"svcDefl",…}`. **`buildSummaryTab`** — the N/A list adds the deflection N/A row. **`cbcDashItems`** — N/A text uses `c.naWhy`. **Report keyOf** and **CBMR `sum`** — `c.rkey` links the D/C to `df/deflI`, `df/deflA`.
+- **`buildServTab`** — ACI: the note reads "Crack-width control is not evaluated by this tool. Deflection: see the Deflection card below (ACI 318-19 24.2)." (AASHTO unchanged), then the card `svcDefl` (`cbcDfCard`). **Report** — Serviceability: the same note change (ACI) and the subsection from `cbcDfRpt()` (steps scope `df`, the checks table, Figure DF-1, § links to the line-load steps `ll/w<k>`).
+- **`cbcBdCard`** — after `draw();` add `cbcDfBd(b);` (Figure DF-1, the deflected shape, with a link to the Deflection card).
+- **`validate()`** — a warning where M is entered by hand for D, L, Lr, S or R while the deflection is calculated; a note where W / E line loads are entered; the Scope note in ACI mode reads "Development length, bar cut-offs, fatigue and strut-and-tie are not evaluated. Deflection (ACI 318-19 24.2): <calculated … / not calculated — …>." (AASHTO unchanged); the CBMH note and the Minimum Thickness input note no longer say the tool does not calculate deflections.
+- **New block before `/* ---------------- FLEXURE tab ---------------- */`**: `cbcDfLevTex`, `cbcDfBasis`, `cbcDfCard`, `cbcDfSVG`, `cbcDfBd`, `cbcDeflInputs`, `cbcDfRpt`.
+
+### Saved data (§5)
+- Additive `defl = {mem, sus, dur}` in `rcbeam_v2_auto`, saved projects and Export JSON. No key renamed or added. A save without `defl` reads as the defaults (`cbcDeflNorm(undefined)`); no other field is read differently.
+
+### How verified
+- **Identity probe, origin/main vs branch, 9 projects** (new project; older factored save; AASHTO with service cases; an older service save; service with torsion and 5.3.3; one-way slab in service mode; T-beam factored; the CBLL check case with V at d and an entered D; a cantilever with self-weight): `CC` (computeAll), the autosave less `defl`, every `allChecks` row other than the deflection rows, and the input panel less the deflection block are identical. VALIDATION and the tab texts differ only by the reworded Scope / minimum-thickness notes, the new warning (entered M with line loads) and, on projects with line loads, the deflection rows in the Summary count. 0 console errors.
+- **Tests:** `node tests/engine/run.mjs` (new `tests/engine/cbc-deflection.test.mjs`: 8 tests, the three hand checks worked independently plus sustained / duration, uncracked, roof live, defaults, lightweight E_c); `tests/smoke/cbc-lineloads.mjs` extended (1400 and 390 px); every `tests/smoke/cbc-*.mjs` and `tests/smoke/decimal-entry.mjs`; `node tests/check-syntax.mjs`.
+
+### Other copies
+- None. The ACI rebar development-length app embedded in this file is not touched.
+
+### Open items
+- The decisions above, pending engineer review.
+- Continuous spans (24.2.3.6 average I_e), point loads, two-way slabs and prestressed members are not covered; camber and ponding are not checked.
+
+## 2026-12-08 — overnight run, branch worktree (CBDA, CBPDF) — Beam Capacity tab > Drawings: filled arrowheads, dimensions to 1/16 in, section fill, sheet selection; Report tabs: "Save PDF" (bookmarked PDF)   [DRAWING / EXPORT / REPORT OUTPUT ONLY; no computed value, Report content, saved key or saved-data format changed]
+- **Request:** pending/Concrete Beam Capacity.md, notes of 2026-12-08 from the steel-bridge chat (drawing upgrades (1)–(7); sheet selection). The DXF file of every project changes (below); this tool has no DXF baseline.
+- **Where / before / after** (`Concrete Beam Capacity.html`, Beam Capacity frame, section "DRAWINGS tab (CBDW …)"; shared/dxf.js and shared/report-pdf.js not changed, only their opt-in flags / API used):
+  1. `const CBDW={W:17,H:11,m:0.375,tbH:1.0,key:'rcbeam_dwgSheet_v1',cur:null,B:null};` → `…,B:null,fillKey:'rcbeam_dwgFill_v1',fill:null,sel:new Set(),rng:''};`. After `const cbdwIn=v=>SharedDxf.fmtIn(v);` new: `CBDW_FILLS`, `cbdwFillMode()`, `cbdwStipple(D,l,x0,y0,x1,y1)` (Spread Footing `sfdwStipple`, adapted from `apps/steel-bridge/engine/drawings.js` `function stipple(D, l, P)`), `cbdwFillRect(D,x0,y0,x1,y1)`, `cbdwArrow(D,l,tip,from)` (Steel Bridge LDRA: 0.75 h long, 0.3 h each side, opaque SOLID), `cbdwLeader(D,l,x1,y1,x2,y2)` (the line plus the arrowhead at (x1, y1)).
+  2. `cbdwBuild`: `SharedDxf.drawing({prefix:'CB-',fmt:cbdwIn})` → `SharedDxf.drawing({prefix:'CB-',fmt:SharedDxf.fmtFtIn16,close:true,dimArrows:true})`: every dimension with filled arrowheads (DIMSTYLE SDA<k>, LDRA); measured values in feet-inches to 1/16 in, under 12 in as inches (DIM16: 18" → 1'-6", 72" → 6'-0"); a chained run that does not add up reads `n@d = sum` with the note `(TOTAL …: SPACING EXACT …)` (only the stirrup chain of the elevation is a chain). Dimension texts written explicitly (`'ℓ_dh = '+cbdwReq(ldh)`, `'<> CLR'`, `'<> SHOWN …'`) keep their wording; `ℓ_dh` keeps its stated value (rounded up to 1/8 in, the tab's value in brackets). Callout, note and table texts (`cbdwIn`, 1/8 in) are unchanged.
+  3. Leaders, each `D.line(L.ldr,…)` → `cbdwLeader(D,L.ldr,<part end>,<text end>)` (arrowhead at the part): section skin-bar, T&S and stirrup callouts; the layer callouts `D.line(L.ldr,xl+0.05*P,yy,xs[0]-Lr.db/2,y); D.circle(L.ldr,xs[0],y,0.02*P);` → `cbdwLeader(D,L.ldr,xs[0]-Lr.db/2,y,xl+0.05*P,yy);` (the arrowhead at the bar's face replaces the dot at its centre); elevation layer, skin-bar and T&S callouts.
+  4. LDRO: on a T-beam the top bars' callout leader crossed the flange-depth dimension text (left side). `D.dimV(L.dim,h-hf,h,-bf/2-0.45*P,-bf/2);` → `D.dimV(L.dim,h-hf,h,bf/2+1.0*P,bf/2);` (right side, 0.5 in plotted outside the h dimension, above the cover dimension). No other leader crosses a text in the five smoke projects.
+  5. Section fill (SFIL), first in the BEAM CROSS SECTION view (anchor `/* concrete: y up from the bottom; x from the centre line */`): `if(tee){ cbdwFillRect(D,-bw/2,0,bw/2,h-hf); cbdwFillRect(D,-bf/2,h-hf,bf/2,h); } else cbdwFillRect(D,-bw/2,0,bw/2,h);`. Color: `D.solid(D.layer('CONC-FILL',8),P,{bg:true,color:'#8f9aa5',opacity:0.5,poly:P})`; Hatch: stipple on CB-CONC-HATCH (ACI 7); Color + hatch: colour at 0.3 under the stipple; Off: nothing (every other entity identical in every mode).
+  6. `buildDrawingsTab`: bar buttons `#cbdwPrintSel` "Print selected (n)", `#cbdwDxfSel` "Download DXF of selected (n)", select `#cbdwFill` "Section fills"; a selection row (`#cbdwSelN`, All, None, range box `#cbdwRng` + Tick, `#cbdwRngMsg`); the sheet index gains a first column of boxes (`input[data-cbdwsel]`, header box `#cbdwSelHead`); a row click ignores `a, label, input`; the DXF handler became `dxf(list)` (null: `B.D.toDXF({ltscale:1})` as before; else a `SharedDxf.drawing()` holding the ticked sheets' entity ranges with the set's layers, linetypes and dimension styles, as Steel Bridge SBSEL), file `<name>_drawings_sheets_1_3.dxf`; new `cbdwParseRange`, `cbdwRuns` (Spread Footing's). DXF note list: "Layers:" names CB-CONC-FILL / CB-CONC-HATCH; new "Dimensions:", "Section fills:", "Selection:".
+  7. CBPDF (shared/report-pdf.js, as Steel / PS Bridge PDFX and Base Plate BPPDF): in each of the three frames (Beam Capacity, ASD Beam Calcs, Development & Splice) `<script src="shared/report-pdf.js"></script>` after `shared/report.js`; after the report is mounted, `if(window.SharedReportPdf) SharedReportPdf.attach(pg,M,{file:…+'-report'});` (`mrMount`, twice: Beam Capacity and ASD, kept in step) and `SharedReportPdf.attach(T,M,{file:…})` (`rbrRender`). "Save PDF" after Print report; the libraries load on first use. File names: `<project name>-report.pdf`, or `Beam_Capacity-report.pdf`, `ASD_Beam_Calcs-report.pdf`, `development_splice-report.pdf`.
+- **SBTB:** nothing to do: this tool's 11 × 17 title block is already 1.0 in tall (`CBDW.tbH`), less than Steel Bridge's 1.3 in.
+- **Decisions (stated on the Drawings tab):** fill default Color, as Steel Bridge, PS Bridge and Spread Footing; the fill mode is a per-browser setting (key `rcbeam_dwgFill_v1`, prefixed per CLAUDE.md §5, written only when not Color), not a project field, so no saved-data format changes; only the cross section (the one cut) is filled, not the elevation or the hook detail; the layer callouts' dot at the first bar replaced by the arrowhead at the bar's face; sizes, spacings and lengths in callouts, notes and tables stay to 1/8 in (so a 7.3 in stirrup spacing reads @ 7 1/4" in the callout and 7 5/16" with the exact 7.300 IN in the dimension note); the sheet ticks are kept by sheet id in memory (across redraws), not saved; the range adds to the ticked sheets.
+- **Governing provision:** none (drawing / export / report output only).
+- **Check case (DIM16):** 16 × 42 in beam, #4 stirrups at s = 7.3 in, 22 spaces drawn: before `22@7 1/4"` (1/8 in); after `22@7 5/16" = 13'-4 7/8"` (7.3 → 7 5/16" = 7.3125 in; × 22 = 160.875 in = 13'-4 7/8") with `(TOTAL 13'-4 5/8": SPACING EXACT 7.300 IN)` (22 × 7.3 = 160.6 in → 13'-4 5/8"). Default 12 × 18 in beam at 6 in: `11@6"`, no note; 12 in → `1'-0"`, 18 in → `1'-6"`.
+- **How verified:** new `tests/smoke/cbc-drawing-marks.mjs` (5 projects: arrowheads on every dimension and leader, DIM16 check case, no leader crossing a text and no text overlap on any sheet, fills in every mode and behind the outline, Off identical except the fills, DXF valid, CC identical in every mode, the selection UI, 0 console errors); new `tests/smoke/cbc-report-pdf.mjs` (the three Report tabs: Save PDF writes a PDF whose outline = the § sections and subsections, each bookmark on its page; ASD's one known warning: ⇒ not in the embedded fonts, a shared/report-pdf-fonts.js limitation); `tests/smoke/dxf-print-sheets.mjs` (the to-scale rectangle reader now takes every stroked path: pdftocairo writes the filled cross section and its outline as one filled and stroked path); `tests/smoke/cbc-slab-st-drawings.mjs`, the other `cbc-*` smokes; `node tests/check-syntax.mjs`. Entity lists before / after compared on the five projects (probe): only the arrowheads, the fill entities, the dimension texts (feet-inches, sums), the removed leader dots and the moved h_f dimension differ; the leader lines are the same segments drawn from the part end (every sheet keeps its scale and place).
+- **Other copies:** `mrMount` is in the Beam Capacity and ASD frames (both changed). Spread Footing has the same drawing helpers (`sfdw*`), not shared.
+- **Open items:** none from this change (two display issues found while checking it are fixed in the next entry, CBDA2).
+
+## 2026-12-08 — overnight run, branch worktree (CBDA2) — Drawings tab, NOTES AND SCHEDULE sheet: a one-way slab's sheet fits; notes without stirrups do not name stirrups   [DRAWING ONLY; no computed value, Report content or saved-data format changed]
+- **Problem (found while checking CBDA):** (a) on a one-way slab with T&S bars the sheet said "does not fit the sheet even at the smallest scale": the T&S row of the bar schedule ("SHRINKAGE & TEMPERATURE (TRANSVERSE), ON THE BOTTOM BARS") widens the table, and the 90° hook detail to its right with its one-line scale / reference note ran past the border (about 16.7 in of content in the 15.75 in drawing width, at every scale, since the texts scale with the sheet); (b) with no stirrups (a slab) general note 5 read "CLEAR COVER: 3/4" TO THE STIRRUPS" and note 6 "STIRRUP HOOKS 135°, 6d_b … EXTENSION".
+- **Where / before / after** (`cbdwBuild`, sheet `'notes'`):
+  1. `const th=0.09*P, ACI=S.code==='ACI', notes=[` → `const c0=D.mark(), th=0.09*P, ACI=S.code==='ACI', notes=[`.
+  2. Note 5: `' TO THE STIRRUPS (REQUIRED '` → `(hk?' TO THE STIRRUPS':' TO THE BARS')+' (REQUIRED '` (with no stirrups the clear cover is to the bars: layerGeom takes no stirrup diameter). Note 6: `'. STIRRUP HOOKS 135°, 6d_b'+(ACI?' (≥ 3")':'')+' EXTENSION.'` → `'.'+(hk?' STIRRUP HOOKS 135°, 6d_b'+(ACI?' (≥ 3")':'')+' EXTENSION.':'')`.
+  3. After the hook's last line `D.text(L.txt,hx,yo-1.3*P,0.075*P,'SCALE '+…+(A?'AASHTO 5.10.2.1, TABLE 5.10.2.3-1':'ACI 318-19 TABLE 25.3.1'),0);`: if the content from `c0` is wider than the drawing area (`D.bbox(c0)` width > `AW*P`), that line is removed and written as two: `'SCALE … ;  ℓ_dh TO THE OUTSIDE FACE OF THE BEND;'` at `yo-1.3*P` and the reference at `yo-1.45*P`.
+- **Check case:** slab 12 × 9 in, #5 @ 12 in bottom, T&S #4 @ 12 in, no stirrups: before sheet 3 at 3/4" = 1'-0" flagged "does not fit"; after at 1 1/2" = 1'-0", fits, the reference on its own line; notes "5. CLEAR COVER: 3/4" TO THE BARS (REQUIRED 1 1/2", INTERIOR)." and "6. STANDARD HOOKS AND BENDS: ACI 318-19 25.3." Beams (the four other smoke projects): every entity of every sheet identical to CBDA (entity lists compared).
+- **Governing provision:** none (drawing text and layout only).
+- **How verified:** `tests/smoke/cbc-drawing-marks.mjs` (every sheet of the five projects fits; the slab and beam note texts); `tests/smoke/cbc-slab-st-drawings.mjs`.
+- **Other copies:** none.

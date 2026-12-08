@@ -150,3 +150,95 @@ No engineering value changes. The drawing geometry and the plot scales are uncha
 - See the PR (tests of every tool that loads this file).
 ### Other copies
 - None.
+
+## 2026-11-30 — PR #1757: display/drawing-dims-1-16 (DIM16) — feet-inches to 1/16 in (`fmtFtIn16`) and closing repeated dimensions (`runText`, `drawing({ close })`) for the Steel Bridge and PS Bridge drawings   [display only]
+No engineering value changes. Engineer's decision (2026-11-30): the bridge drawings label the girder spacing "10@4'-7 1/4"" for S = 46.000 / 10 = 4.600 ft = 4'-7.2"; 10 × 4'-7 1/4" = 46'-2 1/2", not the 46'-0" W_cc, so the string does not close. Show feet-inch dimensions to the nearest 1/16 in; where n × the shown space still is not the total, show the sum and a small note with the total and the exact space.
+### Where
+- New `fmtFtIn16(inch)` after `fmtFtIn` (anchor `function fmtFtIn16(inch) {`):
+  ```js
+  function fmtFtIn16(inch) {
+    const a = Math.round(Math.abs(inch) * 16) / 16, s = inch < 0 && a > 0 ? '-' : ''; if (a < 12 - 1e-9) return `${s}${frac(a, 16)}"`;
+    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${frac(r, 16)}"`;
+  }
+  ```
+- New `runText(n, d, fmt, o)` (anchor `function runText(n, d, fmt, o) {`): `{ t: "n@<fmt(d)>", note: '' }`, or, when `fmt(n × round16(d)) !== fmt(o.total)`,
+  `{ t: "n@<fmt(d)> = <fmt(n × round16(d))>", note: "(<o.name || TOTAL> <fmt(total)>: SPACING EXACT <total/n/12, 3 dp> FT)" }` (under 12 in: `IN`).
+- `drawing(opt)`: `fmt: opt.fmt || fmtFtIn };` → `fmt: opt.fmt || fmtFtIn, close: !!opt.close };`.
+- `D.chainH` / `D.chainV` take an optional 5th argument `o` (`o.name(a, b, n)`: the note's name of a run's total). Without `close` they run the old expression unchanged
+  (`D.dimH(l, a, b, y, yref, n > 1 ? \`${n}@${D.fmt(d)}\` : '')`). With `close` a run of n > 1 is written with `runText`, its note as a TEXT of 0.7 h on the side of the
+  dimension line away from its text (chainH: centred on the run, 1.1 h below the line; chainV: rotated 90°, 1.1 h right of the line).
+- Export: `fmtFtIn16, runText` added to `window.SharedDxf`; API header lines added.
+- `fmtFtIn` (1/8 in), `fmtIn`, `frac` and the default `drawing()` are unchanged: every other tool that loads this file gets the same output.
+### Governing provision
+- None (drawing labels; no value computed or changed).
+### Check case
+- 4.600 ft = 55.2 in: 55.2 × 16 = 883.2 → 883/16 = 55.1875 = **4'-7 3/16"** (was `fmtFtIn`: 55.2 × 8 = 441.6 → 442/8 = 55.25 = 4'-7 1/4").
+  10 × 55.1875 = 551.875 in = 45'-11 7/8" ≠ 552 in = 46'-0" → `10@4'-7 3/16" = 45'-11 7/8"` and `(W_cc 46'-0": SPACING EXACT 4.600 FT)`.
+- Carry: 11.97 in → 191.52 → 192/16 = 12 in → `1'-0"`; 23.97 in → `2'-0"`; 11.95 → 191 → `11 15/16"`. Zero: 0 and −0.01 → `0"` (`fmtFtIn(-0.01)` still gives `-0"`, unchanged). Negative: −55.2 → `-4'-7 3/16"`.
+- Exact runs get no note: 4@9'-6" (114 in), 4@9'-0".
+### How verified
+- `tests/engine/dims16.test.mjs` (formatter, runText, chainH / chainV with and without close, the two apps' sheets). Full engine suite (shared change: every tool's tests) in the PR.
+- Tools that load shared/dxf.js (CLAUDE.md §3): Light Pole and Sign Post, abutment_calculator, Retaining Wall Designer, Section Property Calculator, Bridge Substructure Loading, Concrete Beam Capacity, Bridge Geometry, BasePlateAnchorDesigner, Spread Footing, apps/crane-pick, apps/steel-bridge, apps/ps-bridge. Only the last two opt in (`fmt: fmtFtIn16, close: true`).
+### Other copies
+- None.
+
+## 2026-12-02 — branch leader-arrows (LDRA) — opt-in filled dimension arrowheads (`drawing({ dimArrows: true })`) and opaque arrowhead solids (`D.solid(l, pts, { opaque: true })`); Steel Bridge only   [display only]
+### Request
+- Engineer (2026-12-02), Steel Bridge DXF sheets: arrows on the leaders, then "put arrowheads on the DIMENSIONS too, matching the leader arrows (filled arrows instead of the current 45° architectural ticks)". Every other tool's output must stay byte-identical: opt-in.
+### Where / before / after (shared/dxf.js)
+- `function drawing(opt)`, after `const D = { E: [], …, close: !!opt.close };`: added `if (opt.dimArrows) D.dimArrows = true;`.
+- `dstyle`: before `` const nm = `SD${num(D.k)…}`; … D.ds[nm] = { k: D.k, t: D.h / D.k } ``; after `` `SD${D.dimArrows ? 'A' : ''}${…}` `` and with arrows `{ k, t, a: 0.6 * D.h / D.k }` (a = DIMASZ).
+- `D.dim`: the entity gets `ar = 1` when `D.dimArrows` (else the entity is as before).
+- `D.solid(l, pts)` → `D.solid(l, pts, o)`: `o.opaque` sets `e.op = 1` (an arrowhead). DXF unchanged (SOLID); `toSVG` draws an `op` solid opaque in entity order (`<polygon … fill="c" stroke="none"/>`), other solids as before (translucent, behind).
+- `dimGeo(e)`: before `const tk = 0.07 * k; [d1, d2].forEach(d => g.push({ t: 'LINE', … ticks }))`; after the ticks are built as `ticks`; with `e.ar`, two `{ t: 'SOLID', op: 1, pts: [tip, …] }` arrowheads inside the dimension line, tips at d1 and d2, length `min(0.75 hh, L / 2)` (a short dimension: half the line each, still inside; no outside placement), 0.3 hh × len / 0.75 hh each side; the ticks' end points returned as `x` (extent only); without `e.ar` the ticks are pushed as before and no `x`.
+- `bbox`: a DIM also extends to `dimGeo(e).x` (so $EXTMIN/$EXTMAX and every layout that measures a drawing are unchanged by the option).
+- `write` DIMSTYLE: `g(41, 0.07)` → `g(41, q.a ? num(q.a) : 0.07)`; `g(142, 0.07)` → `g(142, q.a ? 0 : 0.07)` (DIMTSZ 0 = arrowheads, DIMBLK '' = closed filled). The anonymous `*D` blocks carry the SOLID arrowheads (layer 0) from dimGeo.
+- `toSVG` DIM: a SOLID of the dimension geometry is drawn as an opaque polygon.
+### Governing provision
+- None (drawing symbols; no value computed or changed).
+### Check case
+- Steel Bridge typical section at 1:32: D.h = 3.2 in, D.k = 32: style `SDA32`, DIMSCALE 32, DIMASZ 0.06 (× 32 = 1.92 in = 0.75 h), DIMTSZ 0. A dimension from (0, 0) to (24, 0): arrowheads (0,0)-(1.92, ±0.8) and (24,0)-(22.08, ±0.8).
+- Without the option: `SD32`, DIMASZ 0.07, DIMTSZ 0.07, ticks (as before).
+### How verified
+- Byte-identity for every other tool: a Node script loads origin/main's `shared/dxf.js` and this one in two contexts and builds the same 400 random drawings through every API call (line, pline, rect, circle, arc, solid, text, dim, dimH, dimV, chainH / chainV with and without close, mark / move, several scales and linetypes): toDXF, toSVG, sheetSVG, bbox, the entity list, dimGeo and validate are identical (3200 outputs, 0 different). The full engine suite (every tool's tests: CLAUDE.md §3) passes; `tests/engine/sb-leader-arrows.test.mjs` checks the option off (ticks, 0.07 / 0.07, no SOLID) and on.
+- Tools that load shared/dxf.js: BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge (the only one that turns the option on).
+### Other copies
+- None.
+
+## 2026-12-02 — branch section-fills (SFIL) — opt-in background entities (`o.bg`) for section fills; Steel Bridge only   [display only]
+### Request
+- Engineer (approved mockups): section fills in the Steel Bridge drawings at a chosen opacity on screen and in the printed sheets, drawn behind the outlines. Every other tool's output must stay byte-identical: opt-in.
+### Where / before / after (shared/dxf.js)
+- New helper before `function drawing(opt)`: `function bgOf(e, o) { if (!o || !o.bg) return e; e.bg = 1; if (o.opacity != null) e.fo = o.opacity; if (o.color) e.sc = o.color; if (o.poly) e.pp = (copy); if (o.noPreview) e.np = 1; return e; }`.
+- `D.pline = (l, pts, closed, lt) => { D.E.push({ … }); }` → `(l, pts, closed, lt, o) => { D.E.push(bgOf({ … }, o)); }`; `D.circle = (l, x, y, r)` → `(l, x, y, r, o)` with `bgOf`; `D.solid(l, pts, o)`: `D.E.push(e)` → `D.E.push(bgOf(e, o))` (`o.opaque` as before).
+- `D.move`: also moves `e.pp` where an entity has one.
+- `toSVG`: a bg entity goes into the fills group (drawn first, behind every other entity, in its order): SOLID → `<polygon points="(pp, else pts)" fill="(sc, else the layer colour)" fill-opacity="(fo, else opt.fill)" stroke="none"/>` (nothing for `np`); CIRCLE → a filled dot; PL / LINE → a line at 0.35 × the line width. Every entity without `bg`: the same branch as before.
+- `write` (DXF): unchanged (a bg entity is the same LINE / POLYLINE / CIRCLE / SOLID; the caller puts it before what it is behind).
+### Governing provision
+- None (drawing display; no value computed or changed).
+### Check case
+- `D.solid(l, [[0,0],[1,0],[1,1]], { bg: true, opacity: 0.5, color: '#123456', poly: [[0,0],[1,0],[1,1]] })` plus a `noPreview` part: one `<polygon … fill="#123456" fill-opacity="0.5" stroke="none"/>` before the first line of the SVG; two SOLIDs in the DXF; the SVG with that polygon removed is the SVG of the same drawing without the two bg solids.
+### How verified
+- Byte-identity for every other tool: a Node script loads the base branch's `shared/dxf.js` (origin/ccr-1f996397-a4f582) and this one in two contexts and builds the same 400 random drawings through every API call without the option (line, pline, rect, circle, arc, solid, opaque solid, text, dim, dimH, dimV, chainH / chainV with and without close, dimArrows on and off, move, several scales, layer and entity linetypes): toDXF, toSVG (also with i0 / i1 / frame / fill), sheetSVG, bbox, the entity list and validate are identical. `tests/engine/sb-section-fills.test.mjs` SFIL 8; the tools' own tests (`tests/engine/affected.mjs`).
+- Tools that load shared/dxf.js: BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge (the only one that uses `o.bg`).
+### Other copies
+- None.
+
+## 2026-12-05 — branch dxf-svg-unicode (DXUN) — SVG preview / printed sheets show the characters of `\U+XXXX` text escapes   [display only]
+### Problem
+- `str` writes every non-ASCII character of a text as the DXF escape `\U+XXXX` (correct in the DXF: CAD decodes it). `toSVG` (the Drawings tab previews, and `sheetSVG` / `printSheets`, the printed sheets) drew the escaped text as it is, so e.g. Steel Bridge CF3 "ℓ/r ≤ 140" in the DESIGN SUMMARY showed as `\U+2113/r \U+2264 140`. Display only (pending/steel-bridge.md note of 2026-12-04, SBELB).
+### Where / before / after (shared/dxf.js, `function toSVG`, anchor `esc = s => String(s)`)
+- Before: `esc = s => String(s).replace(/%%d/g, '°')…`
+- After: `esc = s => String(s).replace(/\\U\+([0-9A-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%d/g, '°')…` (decoded first, then the `%%d` / `%%c` / `%%p` codes and the XML escapes as before). `str` escapes UTF-16 code units, so a character outside the BMP (two escapes, its surrogate halves) is joined back by `fromCharCode`.
+- API header comment of `toSVG`: one clause added.
+- `str`, `write` / `toDXF` (the DXF) unchanged.
+### Governing provision
+- None (drawing text display; no value computed or changed).
+### Check case
+- `D.text('T', 0, 0, 1, 'CF3 ℓ/r ≤ 140, Δ = 0.5 in, φ = 0.9, 15° ±1 a&b')`: DXF text `CF3 \U+2113/r \U+2264 140, \U+0394 = 0.5 in, \U+03C6 = 0.9, 15%%d %%p1 a&b` (before and after); SVG text before `CF3 \U+2113/r \U+2264 140, \U+0394 …`, after `CF3 ℓ/r ≤ 140, Δ = 0.5 in, φ = 0.9, 15° ±1 a&amp;b`.
+### How verified
+- `tests/engine/dxf-svg-unicode.test.mjs` (DXUN): toSVG and sheetSVG show ℓ ≤ Δ φ (and a non-BMP character), no `\U+` left; the DXF keeps the escapes.
+- Byte-identity: a Node script loads origin/main's `shared/dxf.js` and this one in two contexts and builds the same 400 random drawings (lines, circles, dimensions, texts with ASCII, ° ± Ø × − quotes, ℓ ≤ Δ φ ½ and a non-BMP character): toDXF identical in all 400; with ASCII-only texts toSVG identical too (400/400); with non-ASCII texts only the SVG text differs. Existing DXF baselines (tests/smoke/steel-bridge-dxf-unchanged.mjs, engine tests) unchanged.
+- Tools that load shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge; all use toSVG / sheetSVG through the same `esc`, so each one's previews show the characters.
+### Other copies
+- None.

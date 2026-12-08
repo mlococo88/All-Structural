@@ -11,22 +11,26 @@
   const OPEN = new Set(['mid']);
   const A = 'AASHTO LRFD 10th Ed. ';
   const TOPICS = [
-    { key: 'mid', title: 'Strength I flexure at midspan', ref: A + '5.6.3', ids: /^fx\.(Mu|b1|dp|c|a|fps|Mn|et|phi|phiMn|gov)$/, res: /^fx\.gov$/ },
+    { key: 'mid', title: 'Strength I flexure at midspan', ref: A + '5.6.3', ids: /^fx\.(Mu|b1|dp|c|a|fps|Mn|et|phi|phiMn|gov|sc\..+)$/, res: /^fx\.gov$/ },
     { key: 'min', title: 'Minimum reinforcement', ref: A + '5.6.3.3', ids: /^fx\.(fr|fcpe|Mcr|minMr|min\.req|min\.r)$/, res: /^fx\.min\.r$/ },
     { key: 'pier', title: 'Negative moment at the pier (made continuous)', ref: A + '5.12.3.3', ids: /^fx\.pier\./, res: /^fx\.pier\.r$/ },
-    { key: 'conn', title: 'Positive moment connection', ref: A + '5.12.3.3.8a', ids: /^fx\.conn\./ }];
+    { key: 'conn', title: 'Positive moment connection', ref: A + '5.12.3.3.8a', ids: /^fx\.conn\./ },
+    { key: 'pcr', title: 'Deck crack control at the pier', ref: A + '5.6.7', ids: /^fx\.pcr\./ }];   // PCR (2026-12-03)
   const ckOf = (R, nm) => { const i = R.checks.findIndex(c => c.n === nm); return i < 0 ? null : { i, c: R.checks[i] }; };
   const pf = q => q ? `<b>${q.c.pass ? 'PASS' : 'FAIL'}</b>` : '';
   function output(ctx) {
     const { R, inp } = ctx, k = K(), ev = (p, d, u, div) => k.ev(R, p, d, u, div), wk = k.wk, f = R.fMid, L = R.L, c = R.cont;
+    const SC = !!(window.PSBStrComp && R.flexMethod === 'strain');   // SCF
     const qF = ckOf(R, 'Flexure'), qM = ckOf(R, 'Min reinf'), qP = ckOf(R, 'Neg flexure (pier)'), qC = ckOf(R, 'Pos. moment connection (5.12.3.3.8)');
     let h = K().gcard('Flexure graphic: girder elevation coloured by governing ratio', 'gfxr_fx') + K().gcard('Flexure graphic: moments and resistance along the girder', 'gfx_fx');   // gfxr_: on screen only (not a Report figure)
     h += k.card('Strength I flexure (positive moment)', k.kv([
       ['Governing M<sub>u</sub> / φM<sub>n</sub>', `<b>${ev(`checks.${qF.i}.r`, 3)}</b> at x = ${ev('flexGov.x', 2, 'ft')} ${pf(qF)} ${wk('fx.gov')}`], ['M<sub>u</sub> / φM<sub>n</sub> there', `${ev('flexGov.Mu', 0, '', 12)} / ${ev('flexGov.phiMn', 0, 'kip-ft', 12)}`],
-      ['M<sub>u</sub> at midspan', `${ev('MuMid', 0, 'kip-ft', 12)} ${wk('fx.Mu')}`], ['k', `${inp.str.lowlax ? '0.28' : '0.38'} (${inp.str.lowlax ? 'low-relaxation' : 'stress-relieved'})`], ['β<sub>1</sub>', `${ev('fMid.b1', 3)} ${wk('fx.b1')}`],
+      ['M<sub>u</sub> at midspan', `${ev('MuMid', 0, 'kip-ft', 12)} ${wk('fx.Mu')}`], SC ? ['Method', `strain compatibility (5.6.3.2.5) ${wk('fx.sc.T')}`] : ['k', `${inp.str.lowlax ? '0.28' : '0.38'} (${inp.str.lowlax ? 'low-relaxation' : 'stress-relieved'})`], ['β<sub>1</sub>', `${ev('fMid.b1', 3)} ${wk('fx.b1')}`],
       ['d<sub>p</sub>', `${ev('fMid.dp', 2, 'in')} ${wk('fx.dp')}`], ['c / a', `${ev('fMid.c', 2)} / ${ev('fMid.a', 2, 'in')} (${f.rect ? 'rectangular' : 'flanged'}) ${wk('fx.c')}`], ['f<sub>ps</sub>', `${ev('fMid.fps', 1, 'ksi')} ${wk('fx.fps')}`],
       ['M<sub>n</sub>', `${ev('fMid.Mn', 0, 'kip-ft', 12)} ${wk('fx.Mn')}`], ['ε<sub>t</sub> / φ', `${ev('fMid.et', 5)} / ${ev('fMid.phi', 3)} ${wk('fx.phi')}`], ['φM<sub>n</sub> at midspan', `<b>${ev('fMid.phiMn', 0, 'kip-ft', 12)}</b> ${wk('fx.phiMn')}`]])
-      + `<p class="note">Compression block in the ${+inp.ts > 0 ? 'deck (f′<sub>c</sub> deck, b<sub>eff</sub>)' : 'girder top flange'}; a flanged section when a exceeds the flange (deck + haunch). The ratio governs over every station with a positive M<sub>u</sub> (strands developed per 5.9.4.3.2; the table below). φ by 5.5.4.2 from ε<sub>t</sub>.${f.et < 0.005 ? ' <b>Not tension-controlled at midspan</b> (warning of the engine).' : ''}</p>`, 'card-fxmid');
+      + `<p class="note">Compression block in the ${+inp.ts > 0 ? 'deck (f′<sub>c</sub> deck, b<sub>eff</sub>)' : 'girder top flange'}; a flanged section when a exceeds the flange (deck + haunch). The ratio governs over every station with a positive M<sub>u</sub> (strands developed per 5.9.4.3.2; the table below). φ by 5.5.4.2 from ε<sub>t</sub>.${f.et < 0.005 ? ' <b>Not tension-controlled at midspan</b> (warning of the engine).' : ''}</p>`
+      // SCF (2026-12-04): the method statement (engine/strcomp.js note); the approximate method: none, as before
+      + (SC ? `<p class="note" id="fxScNote">${k.esc(window.PSBStrComp.note(R))} (<a href="#" data-goin="mat" data-psset="base.opt.flexStrain">Materials › Flexural resistance method</a>)</p>` : ''), 'card-fxmid');
     h += k.card('Minimum reinforcement (5.6.3.3)', k.kv([['f<sub>r</sub> = 0.24√f′<sub>c</sub>', `${ev('fr', 3, 'ksi')} ${wk('fx.fr')}`], ['f<sub>cpe</sub> (bottom, midspan)', `${ev('fcpe', 3, 'ksi')} ${wk('fx.fcpe')}`],
       ['M<sub>cr</sub> (γ<sub>1</sub> = 1.6, γ<sub>2</sub> = 1.1, γ<sub>3</sub> = 1.0)', `${ev('Mcr', 0, 'kip-ft', 12)} ${wk('fx.Mcr')}`], ['min(M<sub>cr</sub>, 1.33 M<sub>u</sub>) at midspan', `${ev('minMr', 0, 'kip-ft', 12)} ${wk('fx.minMr')}`],
       ['Governing ratio', `<b>${ev(`checks.${qM.i}.r`, 3)}</b> at x = ${ev('minGov.x', 2, 'ft')} ${pf(qM)} ${wk('fx.min.r')}`]]), 'card-fxmin');
@@ -45,7 +49,22 @@
         ['Deck A<sub>s</sub> in b<sub>eff</sub> / f<sub>y</sub>', `${ev('cont.As', 2, 'in²')} / ${ev('cont.fyr', 0, 'ksi')}`], ['d (deck bars to the girder bottom)', `${ev('cont.dN', 2, 'in')} ${wk('fx.pier.d')}`],
         ['a / c (girder f′<sub>c</sub>, b = b<sub>bf</sub>)', `${ev('cont.aN', 2)} / ${ev('cont.cN', 2, 'in')} ${wk('fx.pier.a')}`], (R.ps34 ? [`a against ${R.ps34.what.replace('t_f', 't<sub>f</sub>')} (PS-34)`, `${ev('cont.aN', 2)} vs ${ev('ps34.t', 2, 'in')}: ${R.ps34.aOK ? 'OK' : '<b>exceeds</b>'}`] : ['a against the bottom flange t<sub>bf</sub>', `${ev('cont.aN', 2)} vs ${ev('cont.tbf', 2, 'in')}: ${c.aOK ? 'OK' : '<b>exceeds</b>'}`]),
         ['ε<sub>t</sub> / φ', `${ev('cont.etN', 5)} / ${ev('cont.phiN', 3)} ${wk('fx.pier.phi')}`], ['φM<sub>n</sub>', `<b>${ev('cont.phiMnN', 0, 'kip-ft', 12)}</b> ${wk('fx.pier.phiMn')}`], ['M<sub>u</sub> / φM<sub>n</sub>', `<b>${ev('cont.dc', 3)}</b> ${pf(qP)} ${wk('fx.pier.r')}`]])
-        + `<p class="note">Deck bars in tension at d = h<sub>c</sub> − d<sub>top</sub>, a rectangular block in the girder bottom flange (girder f′<sub>c</sub>); the strands near the pier are neglected. Demands from the continuous unit (<a href="#" data-gotab="an">Analysis tab</a>); restraint moments ${c.restr ? 'computed: a negative one is added' : 'not computed'} (5.12.3.3.2). Inputs: <a href="#" data-goin="layout">Bridge layout tab</a>, continuity card. Service at the pier (5.12.3.3.5): <a href="#" data-gotab="str">Stresses tab</a>.</p>`, 'card-fxpier');
+        + `<p class="note">Deck bars in tension at d = h<sub>c</sub> − d<sub>top</sub>, a rectangular block in the girder bottom flange (girder f′<sub>c</sub>); the strands near the pier are neglected. Demands from the continuous unit (<a href="#" data-gotab="an">Analysis tab</a>); restraint moments ${c.restr ? 'computed: a negative one is added' : 'not computed'} (5.12.3.3.2). Inputs: <a href="#" data-goin="layout">Bridge layout tab</a>, continuity card; restraint moments and the pier top: <a href="#" data-psset="base.cont.restraint">Settings › Analysis and limit states</a>. Service at the pier (5.12.3.3.5): <a href="#" data-gotab="str">Stresses tab</a>.</p>`, 'card-fxpier');
+      // PCR (2026-12-03): crack control of the deck bars over the pier (5.6.7, Service I; engine/piercrack.js)
+      const pc = R.pcr;
+      if (pc) {
+        const qM = ckOf(R, 'Deck crack control (pier, 5.6.7)'), qS = ckOf(R, 'Deck bar stress (pier, 5.6.7)');
+        h += k.card('Deck crack control at the pier (5.6.7)', k.kv([
+          ['M<sub>s</sub> (Service I) at the pier', `<b>${ev('pcr.Ms', 0, 'kip-ft')}</b> ${wk('fx.pcr.Ms')}`],
+          ['f<sub>t</sub> at the deck top / 0.80 f<sub>r</sub>', `${ev('pcr.ft', 3)} / ${ev('pcr.frLim', 3, 'ksi')}: ${pc.applies ? '5.6.7 applies' : '<b>5.6.7 does not apply</b> (s<sub>max</sub> for information)'} ${wk('fx.pcr.trig')}`],
+          ['x / I<sub>cr</sub> (cracked section, the girder outline in compression)', `${ev('pcr.x', 2, 'in')} / ${ev('pcr.Icr', 0, 'in⁴')} ${wk('fx.pcr.x')}`],
+          ['f<sub>ss</sub> / 0.60 f<sub>y</sub>', `<b>${ev('pcr.fss', 1)}</b> / ${ev('pcr.fssLim', 1, 'ksi')} ${qS ? pf(qS) : ''} ${wk('fx.pcr.fssr')}`],
+          ['d<sub>c</sub> / β<sub>s</sub>', `${ev('pcr.dc', 2, 'in')} / ${ev('pcr.beta', 3)} ${wk('fx.pcr.beta')}`],
+          ['Exposure / γ<sub>e</sub>', `Class ${pc.cls} / ${ev('pcr.ge', 2)} ${wk('fx.pcr.ge')}`],
+          ['s<sub>max</sub>', `<b>${ev('pcr.smax', 2, 'in')}</b> ${wk('fx.pcr.smax')}`],
+          ['Bar spacing s', pc.s != null ? `${ev('pcr.s', 2, 'in')}${qM ? `: s / s<sub>max</sub> <b>${k.fx(pc.s / pc.smax, 3)}</b> ${pf(qM)}` : ' (reported: 5.6.7 does not apply)'} ${wk('fx.pcr.r')}` : `not entered: no check (<a href="#" data-goin="layout">Bridge layout tab</a>, continuity card) ${wk('fx.pcr.none')}`]])
+          + `<p class="note">AASHTO LRFD 10th Ed. Art. 5.6.7 at Service I (every γ = 1.0): the moments of the pier section above. The provision applies where the tension at the deck top on the gross composite section exceeds 0.80 f<sub>r</sub> (f<sub>r</sub> = 0.24 √f′<sub>c</sub> of the deck, 5.4.2.6). f<sub>ss</sub> from the cracked elastic section: the deck bars A<sub>s</sub> at d in tension and the girder concrete below the neutral axis in compression with its real outline (the stems of a NEXT; less the voids of a box beam or voided slab), n = E<sub>s</sub> / E<sub>c</sub> of the girder; the strands near the pier are neglected; f<sub>ss</sub> ≤ 0.60 f<sub>y</sub>. β<sub>s</sub> with h = h<sub>c</sub> (Eq. 5.6.7-2); d<sub>c</sub> = the cover to the centre of the top bar layer when entered, else 2.5 in (2 in clear cover + half a #5 / #6 bar). γ<sub>e</sub> = 0.75 for Class 2 exposure (the default, a deck exposed to deicing salts) or 1.00 for Class 1. The two checks (spacing and f<sub>ss</sub>) are made only when the bar spacing is entered and 5.6.7 applies. Inputs: <a href="#" data-goin="layout">Bridge layout tab</a>, continuity card.</p>`, 'card-fxpcr');
+      }
       const q = c.conn, cr = R.own && R.own.contReq;
       if (q) h += k.card('Positive moment connection (5.12.3.3.8a)', k.kv([['Support', `${q.x === 0 ? 'left' : 'right'} end of the span (x = ${k.fx(q.x, 2)} ft)`], ['M<sub>res</sub> + M<sub>DC2</sub> + M<sub>DW</sub> + m M<sub>LL+</sub>', `${ev('cont.conn.mr', 0)} + ${ev('cont.conn.mdc2', 0)} + ${ev('cont.conn.mdw', 0)} + ${ev('cont.conn.mll', 0)} = <b>${ev('cont.conn.M', 0, 'kip-ft')}</b> ${wk('fx.conn.M')}`],
         ...(q.M > 0 ? [['T = 0.9 M / (0.9 h<sub>c</sub>)', `${ev('cont.conn.T', 1, 'kip')} ${wk('fx.conn.T')}`], ['A<sub>s,req</sub> = T / 36 ksi', `<b>${ev('cont.conn.AsReq', 2, 'in²')}</b> ${wk('fx.conn.As')}`],

@@ -12,7 +12,7 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const W = loadShared('steps.js', 'report.js', ...PBD,
-  ...['sections', 'model', 'lldf-fg', 'holddown', 'pierblock', 'design', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`)),
+  ...['sections', 'model', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`)),
   ...['inputs', 'vizkit', 'vizalong', 'outkit', 'section', 'loads', 'analysis', 'strands', 'losses', 'stresses', 'flexure', 'shear', 'endzone', 'camber', 'handling', 'deck', 'rating', 'dash'].map(n => path.join(APP, `ui/${n}.js`)),
   ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const CASES = TAB_CASES(() => W.PSBModel.defaultProject());
@@ -35,7 +35,7 @@ for (const [name, P] of Object.entries(CASES)) {
       assert.equal(g.cls, ng ? 'ng' : 'ok', `${g.key} ${g.chip}`); assert.equal(g.chip, isFinite(lo) ? `RF ${OK.fx(lo, 3)}${ng ? ' NG' : ''}` : 'RF —');
       if (!ng) assert.ok(lo >= 1, g.key); });
     // §1: the engine's 99 shown "—" (not "99.000")
-    const rt = M.sections[0].subs[0].items.filter(i => i.type === 'table')[1];
+    const rt = M.sections.find(s => s.id === 'sum').subs[0].items.filter(i => i.type === 'table')[1];
     if (rt) rt.rows.forEach(r => { assert.notEqual(r[1].t, '99.000'); });
     assert.ok(!/99 = not applicable/.test(T));
   });

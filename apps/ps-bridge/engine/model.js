@@ -30,6 +30,11 @@
                       force check for AASHTO / RIDOT (engine/holddown.js), on (true) and 0.75 (× the beam weight) by default. Not in the old
                       app's DEFAULTS: baseInputs() fills them, so a new project and every existing psb2 project read without them get the
                       check ON at 0.75 (the engineer's default); a value saved by the user is kept.
+                      base.opt.flexStrain: added 2026-12-04 (SCF), optional within version 1: true = the flexural resistance by strain
+                      compatibility (engine/strcomp.js); absent or false = the approximate method, as before (no migration: absence keeps
+                      the results). Not filled by baseInputs().
+                      base.handling.fcShip: added 2026-12-05 (HCMP), optional within version 1: the girder f′c at shipping (ksi) for the
+                      handling compression limit 0.60 φ_w f′c (engine/handcomp.js); absent or blank = the design f′c. Not filled.
      legacy:  { from, source, importedAt, inputs, bridge, external, summary }  added 2026-11-13 (PR 2f, plan §2.4), optional within version 1:
                       the import record of a design imported from the old app (engine/legacy.js): the old data exactly as read (the inputs object,
                       the old bridge model with every girder × span design, the MIDAS demands not used yet) and the import summary. Kept as it is;
@@ -43,6 +48,17 @@
                       2026-11-14 (PR 9, the Steel Bridge app's cross-section load items), optional within it: barL / barR type ('barrier'
                       | 'curb'), cw, ch, rw, rp, rf, face; swL / swR fence, fenceX; med { w, t, joint }; wcA; wsMode, wsThk, wsGam; ovl [];
                       extra[i].dist and category 'DC1' (engine/bridge-dl.js). Absent = as before (no migration needed; no result changes).
+                      2026-11-24 (BARG), optional within barL / barR: bMode ('entered' | 'geom'; absent = entered), bShape, bDims { b, h, bt }
+                      (in), bPts [[x, y]] (in), bGam (kcf): the barrier from its geometry (shared/barrier.js). Absent = as before.
+                      2026-11-23 (PL-A), optional within it: ped (psf, the pedestrian live load of AASHTO LRFD 10th Ed. 3.6.1.6 on the
+                      sidewalks wider than 2.0 ft; absent, blank or 0 = none: no result changes) and extra[i].cat 'UT' (a utility line
+                      load, DW) (engine/bridge-dl.js, engine/pl.js).
+                      2026-11-30 (OGW), optional within it: curbW, curbH (in; absent or blank = 6 in: the sidewalk curb width of the owner
+                      sidewalk width warnings and the approach curb reveal of the CTDOT curb advisory) and ctState ('yes' | 'no'; absent = yes:
+                      CTDOT State-maintained highway with 2 or more lanes) (engine/ownergeo.js, shared/owner-geometry.js; warnings only).
+                      2026-11-23 (UT-N), optional within it: extra[i].cat 'UTN' (a utility on the noncomposite section, DW load factors)
+                      and 'UF' (the future utility allowance, noncomposite, γ 1.25 / 0), the Steel Bridge app's UT and UF
+                      (engine/bridge-dl.js, engine/ut.js). 'UT' stays the composite utility of PL-A. Absent = as before.
      types:   [{ id, label, span, lines: [g, …], ovr: { '<engine path>': value } }]  added 2026-11-13 (PR 3a-1, plan §2.4 "groups", PS-8), optional
                       within version 1: the girder types of each span on its girder lines (engine/bridge.js): each type is the base design with
                       its own overrides (ovr), checked on every line in lines (1-based, of nb). A project saved without it is migrated on load
@@ -66,6 +82,23 @@
                       demand table) or 'midas' (a MIDAS demands file, kept as read). Absent (every project saved before) = every type uses this
                       app's analysis, as before: those projects are byte-identical and compute as before (no migration). An old-app design
                       with MIDAS demands (engine/legacy.js) gets them here for its type (PS-18), so it computes as the old app.
+                      NOMCT (2026-11-25): + converted: { from: 'imported file', at } (optional): a type saved with src 'midas' is set on
+                      open to src 'table' with table.rows holding the same values when the engine then reads exactly the same demands
+                      (engine/demands.js convert / migrate), else kept as it is (read only); midas and span are never removed. No file
+                      is imported any more (the MIDAS import and the MCT hand-offs were removed: no MCT input or output).
+     xs.lldf: { skewV: 'all' | 'ext', extMin: true | false }  added 2026-11-23 (LL-O), optional within version 1, the Steel Bridge app's
+                      names and values (its xs.lldf.skewV, xs.lldf.extMin): the shear skew correction on all girders or the exterior
+                      girders only, and "exterior not less than interior" (engine/lldf-opt.js). Absent, or 'all' and false (every
+                      project saved before; a new project has no xs.lldf) = both off: those projects compute exactly as before.
+     handoffs: { sent: { <id>: { sig, at, cell? } }, loaded: { <id>: { sig, at, cell?, via? } } }  added 2026-11-21 (engineer decision
+                      HO-D2), optional within version 1: what this project last sent / loaded on each bridgeSuite.v1 hand-off channel
+                      (engine/hostale.js header), written only by a click of Send / Load (ui/handoffs.js). Read by the stale banners only:
+                      no calculation reads it, a send is no Undo step (it stays through Undo / Redo). Absent (every project saved
+                      before) = nothing recorded: no stale banner; those projects are byte-identical and compute as before (no migration).
+     drawings: { fill }  added 2026-12-03 (PSFIL, the Steel Bridge app's drawings.fill, SFIL), optional within version 1: the Drawings tab's
+                      section fills, 'off' | 'hatch' | 'both' (ui/fills.js); written only when not the default. Absent (every project saved
+                      before, and 'color' chosen) = Color. Display and export only: no calculation reads it; those projects are byte-identical
+                      and compute as before (no migration).
    }
    Needs the moved engine (engine/pbd-*.js) loaded first for base; without it (a test of this file alone) base is left as it is.
    From PR 2b the engine computes the design girder from base and the bridge values (engine/design.js). */
@@ -136,16 +169,28 @@
     if (Number.isInteger(x.nb) && x.nb >= 1 && B.length !== x.nb - 1) E('xs.bays', `Enter ${x.nb - 1} girder spacing${x.nb - 1 === 1 ? '' : 's'} (one per bay) for ${x.nb} girders.`);
     B.forEach((v, i) => pos(v, `xs.bays.${i}`, `Bay ${i + 1} spacing`));
     nn(x.ohL, 'xs.ohL', 'Left overhang'); nn(x.ohR, 'xs.ohR', 'Right overhang');
+    { const q = x.dl && typeof x.dl === 'object' ? x.dl : {}, blank = v => v == null || v === '';   // OGW (2026-11-30): optional owner geometry settings
+      if (!blank(q.curbW) && !(isNum(q.curbW) && q.curbW >= 0)) E('xs.dl.curbW', 'Sidewalk curb width (owner width checks) must be zero or positive, or blank (6 in).');
+      if (!blank(q.curbH) && !(isNum(q.curbH) && q.curbH > 0)) E('xs.dl.curbH', 'Approach curb reveal (CTDOT curb check) must be positive, or blank (6 in).');
+      if (q.ctState != null && !['yes', 'no'].includes(q.ctState)) E('xs.dl.ctState', 'State-maintained highway, 2 or more lanes: yes or no.'); }
     // 2026-11-14 (equal spacing, the Steel Bridge app's EQSP): optional xs.spMode / xs.Wcc; absent = individual bays (as before)
     if (x.spMode != null && !['individual', 'equal'].includes(x.spMode)) E('xs.spMode', 'Girder spacing: choose individual spacings or equal spacing.');
     if (x.spMode === 'equal') { pos(x.Wcc, 'xs.Wcc', 'Exterior girder spacing W_cc (℄ to ℄ of the exterior girders)'); if (Number.isInteger(x.nb) && x.nb < 2) E('xs.spMode', 'Equal spacing needs 2 girders or more.'); }
     const S = Array.isArray(x.skews) ? x.skews : [];
     if (L.length && S.length !== L.length + 1) E('xs.skews', `Enter ${L.length + 1} support skews (abutment, piers, abutment) for ${L.length} span${L.length === 1 ? '' : 's'}.`);
     S.forEach((v, i) => { if (!(isNum(v) && Math.abs(v) < 90)) E(`xs.skews.${i}`, `Skew at support ${i + 1} must be a number of degrees between −90 and 90.`); });
+    // 2026-11-23 (LL-O): the optional distribution options xs.lldf (the Steel Bridge app's names); absent = both off
+    if (x.lldf != null) { const q = x.lldf;
+      if (typeof q !== 'object' || Array.isArray(q)) E('xs.lldf', 'Live-load distribution options: not readable (expected skewV and extMin).');
+      else { if (q.skewV != null && !['all', 'ext'].includes(q.skewV)) E('xs.lldf.skewV', 'Shear skew correction: choose All girders or Exterior girders only.');
+        if (q.extMin != null && typeof q.extMin !== 'boolean') E('xs.lldf.extMin', 'Exterior not less than interior: choose Yes or No.'); } }
     if (p.base !== undefined && (!p.base || typeof p.base !== 'object' || Array.isArray(p.base))) E('base', 'The base girder design is not an inputs object.');
     const BR = typeof window !== 'undefined' && window.PSBBridge;   // PR 3a-1: the girder types (engine/bridge.js), when present
     if (p.types !== undefined && BR && !BR.validTypes(p.types)) E('types', 'The girder types cannot be read (each needs an id, a span, its lines and its overrides).');
     // batch D1: the demand source of each girder type (engine/demands.js), optional; its contents are checked there (inputcheck)
+    // PSFIL (2026-12-03): the optional Drawings tab section fills (absent = Color)
+    if (p.drawings !== undefined && (!p.drawings || typeof p.drawings !== 'object' || Array.isArray(p.drawings))) W('drawings', 'The drawing settings cannot be read (an object): the drawings use Color section fills.');
+    else if (p.drawings && p.drawings.fill !== undefined && !['off', 'color', 'hatch', 'both'].includes(p.drawings.fill)) W('drawings.fill', 'Section fills: not Off, Color, Hatch or Color + hatch; the drawings use Color (Drawings tab).');
     if (p.demands !== undefined && (!p.demands || typeof p.demands !== 'object' || Array.isArray(p.demands))) E('demands', 'The demand sources of the girder types cannot be read (an object by type id).');
     return { errors, warnings };
   }
@@ -189,8 +234,10 @@
     if (BR && p.base && typeof p.base === 'object') { const n = BR.migrate(p); if (n) notes.push(n); }   // PR 3a-1: girder types (a project saved before: its design girder = type T1)
     if (BR && typeof window !== 'undefined' && window.PSBLegacy && p.legacy) { const n = window.PSBLegacy.restore(p); if (n) notes.push(n); }   // PR 3a-4 (PS-17): an old bridge model's other designs as girder types
     if (typeof window !== 'undefined' && window.PSBSections) { const n = window.PSBSections.migrate(p); if (n) notes.push(n); }   // PS-31: an old box / voided slab name -> the corrected standard section (P.legacySection)
+    const dmNotes = BR && window.PSBDemands && window.PSBDemands.migrate ? window.PSBDemands.migrate(p) : [];   // NOMCT (2026-11-25): saved imported demands -> the custom table when exact, else kept read only
+    dmNotes.forEach(n => notes.push(n));
     const v = validate(p);
-    return { ok: true, project: p, errors: v.errors, warnings: v.warnings, notes };
+    return { ok: true, project: p, errors: v.errors, warnings: v.warnings, notes, dmNotes };
   }
 
   /* save(storage, p): writes the project to KEYS.current. Returns true, or false if storage refused (quota, privacy mode). */

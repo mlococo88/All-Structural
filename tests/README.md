@@ -4,6 +4,31 @@ The tools stay single, self-contained HTML files with no build step and no npm (
 
 **Engine tests (Node only, no browser):** `node tests/engine/run.mjs` loads the classic scripts in `shared/` into a Node `vm` context and runs every `tests/engine/*.test.mjs` (add a name fragment to run some: `node tests/engine/run.mjs moving-load`). See `shared/README.md`.
 
+**Only the affected tests (2026-11-26):** `node tests/engine/affected.mjs [<git range>]` (default `origin/main...HEAD`) prints the engine test files a branch's changes affect, worked out from what each test file actually loads (its `loadShared` / `path.join` paths and its local helper modules), not from file names. For a PR that touches one app only, the pre-merge full run is `node tests/engine/run.mjs $(node tests/engine/affected.mjs)`. A change to shared code (`shared/**`), to `tests/engine/harness.mjs` / `run.mjs` / `affected.mjs`, to `tests/libs/**`, or to any path it cannot place prints every file, so it runs everything (CLAUDE.md §3). `--why` lists on stderr how each changed path was mapped. A full file name given to `run.mjs` (ending `.test.mjs`) now runs that file only (`legacy.test.mjs` no longer also runs `psbridge-legacy.test.mjs`); a name fragment still matches every file containing it. The mapping rules are in the header of `tests/engine/affected.mjs`. Browser smokes are not covered: run the changed tool's smokes as before.
+
+**Narrower: recorded loads (2026-12-01):** `tests/engine/loads-map.json` lists, per test file, the repository files and folders it actually read in a full run (each file run alone with `tests/engine/loads-hook.mjs` preloaded, which records every `node:fs` read). `affected.mjs` uses it: a changed file under `apps/`, a root page, `archive/**`, `tests/projects/**` or any other path outside `tests/engine` that the map knows selects only the test files that read it (or read its folder), e.g. a change to `apps/steel-bridge/engine/lga.js` alone selects 13 files instead of 127. Kept wide (the rules above): a test file whose entry is missing or stale (the test or one of its helper modules changed since it was recorded: a hash in the entry), a test that starts other processes (13 files), and a path the map does not know (a file added since); `shared/**`, `harness.mjs`, `run.mjs`, `affected.mjs`, `test-deps.mjs` and `tests/libs/**` still run everything. The CLI is unchanged. Re-record after adding or changing test files: `node tests/engine/record-test-loads.mjs` (every file, as long as a full run; `JOBS=2` processes at once; `RESUME=1` continues a stopped recording) or `node tests/engine/record-test-loads.mjs <name fragments>` (those files only), and commit `loads-map.json`. Run it in a test slot (it is a full run). Known limit: a test that starts reading an existing file without its own source changing (e.g. a page that loads one more existing script) is missed until the map is re-recorded; the full pre-merge run still catches it.
+
+**Quick mode (2026-12-01):** `QUICK=1 node tests/engine/run.mjs ...` runs the heavy tests of the 10 slowest files in a smaller version (fewer lines, payloads, designs or candidates; the same assertions on them) or skips them with a line `skip <file> :: <test>  skipped (quick)`; the summary line then ends `, N skipped (quick)`. Without `QUICK` (full mode, the default) every test runs in full with every assertion, as before. Use quick mode while working on a branch; the pre-merge gated run is in full mode. Each test line now ends with its time in seconds, and a file whose import takes 1 s or more gets a `load <file> (… s)` line. A test chooses what quick mode does with `test(name, fn, { quick: 'skip' })` or `test(name, fn, { quick: smallerFn })` (`tests/engine/harness.mjs`); a file can also read `QUICK` from harness.mjs. What quick mode does per test:
+
+| File | Test | Quick mode |
+|---|---|---|
+| autodesign-joint | jointRun (Refine) | skipped |
+| autodesign-splices | Auto run: candidates on rule-abiding layouts | skipped |
+| autodesign | Every candidate passes every module on the full check | topN 1 (the best candidate; full: topN 2) |
+| autodesign | CTDOT: the splice bolt fit (DT10) | skipped |
+| autodesign-types | the run project works each line as the Summary does | Exterior on G5 and "Exterior alone differs" (full: also G1 and Interior on G4) |
+| autodesign-types | Refine for the Exterior type of a new project | skipped |
+| autodesign-vars | Auto finds a passing design on recorded projects | builtin_AASHTO only (full: also util_AASHTO) |
+| deflection-tab | every girder line, its own dead loads | lines G1 and G2 by the engine-call assertions (full: every line, the allLines overview and the report's camber table) |
+| analysis | the two payload parity tests | 3 payloads (gd_builtin28_AASHTO_G1, gd_util_AASHTO_G1, gd_xsA_RIDOT_G1; full: the 11 of the sample, SBD_AN_ALL=1 all 100) |
+| psbridge-autodesign | Auto design on the harness B designs | 4 designs, at least 1 with a candidate (full: all 19, at least 8) |
+| psbridge-summary | Report, PS-26 §2 Owner rules; Report links | skipped |
+| handoffs | superReactions with girder types | reactions compared with a full run on G1 and G2 (full: every line) |
+
+**Steel Bridge Design (2026-11-19, SBDA):** the old single-file app is archived as `archive/Steel Bridge Design (archived 2026-11-19).html`; the GirderDetail / Preliminary sizing / ST-Girder tests and scripts below read that file (constant `SBD_ARCHIVE_FILE` in `tests/engine/harness.mjs`, re-exported by `tests/lib.mjs`), and a git ref older than the archiving is read under its old name. `Steel Bridge Design.html` is now a redirect page to `apps/steel-bridge/index.html`.
+
+**PS Bridge switch-over comparison (2026-11-28):** `node tests/psbridge-oldnew.mjs [--out <json>] [--md <table>]` computes every harness A case and harness B design in the old app (its own engine from the pinned page) and in the new app (imported through "From the old app"), and places each difference on its cause; its output is the table of `docs/ps-bridge-comparison.md`.
+
 ## Requirements
 
 - Node 18 or later (tested on Node 22).
@@ -35,7 +60,7 @@ node tests/compare.mjs --tool sbd --project builtin,xsA --owner AASHTO,RIDOT
 
 # Baselines: record A's section hashes (A = origin/main), later compare B against them without running A
 node tests/compare.mjs --tool gd --project builtin --owner AASHTO --record-baseline tests/baselines/gd.json
-node tests/compare.mjs --tool gd --project builtin --owner AASHTO --baseline tests/baselines/gd.json --b "Steel Bridge Design.html"
+node tests/compare.mjs --tool gd --project builtin --owner AASHTO --baseline tests/baselines/gd.json --b "archive/Steel Bridge Design (archived 2026-11-19).html"
 
 # Regenerate the per-girder hand-off payloads in projects/st from GirderDetail (B) for the projects and owners of the run
 node tests/compare.mjs --tool gd --project builtin,builtin28,xsA,curb,util --owner AASHTO,RIDOT,MassDOT,CTDOT --save-st
@@ -50,9 +75,49 @@ node tests/compare.mjs --tool st --a a8bf5e7:stgirder.html --payload all      # 
 # Steel Bridge (apps/steel-bridge) Report tab: browser smoke test with print emulation (0 console errors, 0 KaTeX errors, links, print)
 node tests/smoke/steel-bridge-report.mjs
 
+# "Save PDF" on the Steel Bridge and PS Bridge Report tabs (shared/report-pdf.js, 2026-11-30; in Print report's place there): no Print report,
+# CDNs refused -> red message with what to do in the sticky bar; the PDF written ("<project>-report.pdf"): outline = the § sections, Contents page
+# numbers, internal links, embedded fonts, every number of the report's text and figures in the PDF's text. Node test: node tests/engine/run.mjs report-pdf
+node tests/smoke/report-pdf.mjs [--app steel|ps] [--keep <dir>]
+# Print report unchanged in every other tool page that loads shared/report.js (and print: false / printLive() of the two bridge apps)
+node tests/smoke/report-print-default.mjs
+
+# Steel Bridge Report fixes (SBRF, 2026-11-25): a made-up 10-girder bridge with a mountable sidewalk and two girder types; the girder-type
+# bar on the screen and not printed, "Type: <label> on line G6", the b_eff note, bracketed substitutions, Z_r once; 0 console / KaTeX
+# errors, 0 unresolved § links. Engine test: node tests/engine/run.mjs sb-report-fixes (every worked step's substitution scanned)
+node tests/smoke/steel-bridge-report-fixes.mjs
+
+# Steel Bridge Report, governing line (SBGL, 2026-11-26): the made-up 10-girder sidewalk bridge; the Interior type worked on its governing
+# line G9 with the table of its lines, then "Work the line chosen above the tab (report of before)" (G2, no table); 0 unresolved § links,
+# both printed (page counts); SBGN (2026-11-28): the "Girder checked" note in both, its link opens the Flexure tab on G9 (engine test 4: each
+# girder section names its line, each check the line that governs it). Engine test: node tests/engine/run.mjs sb-report-governing
+node tests/smoke/steel-bridge-report-governing.mjs
+
+# shared/report.js: a § link ends with its target at the top of the reading area although the report above it is still being laid out
+# (content-visibility, a figure that grows late), in the window and in a scroll container; a key pressed meanwhile stops it (RGS)
+node tests/smoke/report-go-scroll.mjs [--dir <folder with a shared/ folder, e.g. an origin/main checkout>]
+
 # Steel Bridge remaining fatigue life (MBE 4th Ed. Section 7): turn the evaluation on, Example demands, the Category E gusset's Y_REM,
 # an entered g, the Summary / left column notes, the Report subsection, 390 px, 0 console errors
 node tests/smoke/steel-bridge-fatlife.mjs
+
+# Steel Bridge legal-load and permit rating (MBE 4th Ed. 6A.4.4, 6A.4.5): nothing ticked = as before; tick vehicles, the results table, a vehicle's rows,
+# graph and worked steps, the Summary column "RF L/P", the Report subsection, 390 px, 0 console errors
+node tests/smoke/steel-bridge-rating-vehicles.mjs [--shots <dir>]
+
+# Steel Bridge, decisions of 2026-11-23: the "Shear skew correction along the girder" drop-down (whole length / tapered, 4.6.2.2.3c), its notes
+# and steps, the stud edition note, the live load deflection on the bridge stiffness (2.5.2.6.2); 0 console errors
+node tests/smoke/steel-bridge-skewv-defl.mjs
+
+# Steel Bridge Settings window (SET, 2026-11-26): the gear button, moved rows hidden on their tabs, edit / Save / Undo / Redo / Cancel / Esc,
+# focus trap, Auto design and owner fields, links from the output tabs and the error banner to the window, phone width, 0 console errors
+node tests/smoke/steel-bridge-settings.mjs [<dir for sb-settings.png, sb-settings-phone.png>]
+
+# Steel Bridge rolled-beam (AISC W-shape) girder segments (ROLL, 2026-11-23): the "Section type" card (search, grouped list, read-only plate
+# fields, Undo, back to Plate girder), a 60 ft simple span of W36X135 (Section properties names the shape and works the three plates; Welds
+# "not applicable"; Summary, Report, Nomenclature, drawings name the shape; Auto design says it sizes plates only), an unknown shape name
+# (warning, stored plates kept); 0 console errors. Engine tests: node tests/engine/run.mjs sb-rolled (hand check, parity), aisc-w (shape data)
+node tests/smoke/steel-bridge-rolled.mjs [<dir for the sb-rolled-*.png screenshots>]
 
 # Steel Bridge Field splices with custom values: Custom demands (errors shown after Calculate, a changed value changes the result), every entered
 # plate / bolt / basis field changes the FS1 result and is saved (SPERR; about 6 min)
@@ -76,6 +141,21 @@ node tests/smoke/spread-footing-boussinesq.mjs [--file <file or git ref>] [--sho
 # result tab without card 3.5, the Report model without S-bous (anchor numbers and Plotly's random ids masked): identical
 node tests/smoke/spread-footing-boussinesq-probe.mjs --a <folder with the origin/main checkout> [--b <folder>]
 
+# Timber Beam Check, AASHTO LRFD 10th Ed. code switch (TBA1, phase T1): engine tests (AASHTO table values pinned with their table and row,
+# Art. 8.4.4 factors, hand checks, saved data) and the NDS parity of the engine (origin/main vs the working tree, ~4,000 NDS projects, exact)
+node tests/engine/run.mjs timber-aashto
+node tests/timber-nds-parity.mjs [--a <git ref>] [--random <n>]
+# browser: NDS parity of every output tab, the governing strip, the left column and the Report text (origin/main with its shared/ folder,
+# extracted with git archive) and the AASHTO mode (no PASS / FAIL, values, Report, autosave / reload, 390 px); --shots: the AASHTO Materials card
+node tests/smoke/timber-aashto.mjs [--a <folder> | --ref <git ref>] [--shots <dir>]
+# Timber Beam Check, AASHTO phase T2 (TBA2): bridge loads (dead loads, distribution factors incl. the lever rule, IM for wood, load factors,
+# saved data version 5) in Node (the timber-aashto filter above runs timber-aashto-loads too); browser: the wet-service default of a project
+# switched to AASHTO and the kept NDS setting, the Loads tab inputs, the Bridge Loads tab (values = engine, no PASS / FAIL), Report, 390 px
+# TBA3 (T2 part 2): HL-93 envelopes by influence lines (hand checks on 20 / 30 ft spans, the wood shear rule, Strength I demands, a
+# continuous beam against shared/moving-load.js) in tests/engine/timber-aashto-env.test.mjs (also run by the timber-aashto filter); the
+# smoke above also checks the envelope cards, the diagrams, the demands in the left column and Strength II with a permit vehicle
+node tests/smoke/timber-aashto-t2.mjs [--shots <dir>]
+
 # Spread Footing: no service combination with a bearing solution (SFNB): no console error, Bearing FAIL with a reason, card 2.6, Report;
 # a renderer that throws marks its tab "Out of date"
 node tests/smoke/spread-footing-nobear.mjs [--file <file or git ref>] [--shots <dir>]
@@ -83,6 +163,11 @@ node tests/smoke/spread-footing-nobear.mjs [--file <file or git ref>] [--shots <
 # Spread Footing: wall loads entered per foot (SFWP): p = 12 kip/ft x 20 ft gives the results of P = 240 kip; switching converts;
 # a b_y change keeps per-foot values; wall along x; length 0 error; foundationLoads import switches a per-foot wall to totals; 390 px
 node tests/smoke/spread-footing-wall-perft.mjs [--file <file or git ref>] [--shots <dir>]
+
+# Spread Footing: Reinforcement-tab element cards in numbered sections (SFRU, display only): 9 projects opened and edited through the
+# card in origin/main and the working tree: saved JSON, R, P2, dashboard, result tabs and Report identical; each input visible, enabled
+# and stored at its data-path; only the inputs that apply shown; no wall-only rows on a Pedestal after a rebuild; 390 px
+node tests/smoke/spread-footing-rebar-ui.mjs --a <folder with the origin/main checkout> [--b <folder>]
 
 # Retaining Wall Designer: required inputs (RWIE) and the self-consistency panel (RWSC): a blank / invalid input gives the "Input error: no results" banner on the check
 # summary, every output tab, the Drawings and the Report, the field marked with its reason, a working link; REVIEW does not block
@@ -146,12 +231,44 @@ node tests/smoke/gusset-mbe4.mjs
 node tests/smoke/lldf-layout.mjs [--shots <dir>] [--no-index]
 
 # Light Pole and Sign Post: every computed result, every cable value, tab text and drawings, origin/main vs the working tree (13 cases)
+# (both sides are opened with lpp_comboView_v1 = all, so every combination row is compared: LPGD, 2026-11-23)
 node tests/lightpole-compare.mjs [--cases default,sign1] [--old-saves] [--tol 1e-12]
 
 # Light Pole and Sign Post, shaft projection above grade p (LPPJ): cable values identical at p = 2 ft, hand-off payload byte-identical at
 # p = 0 / old save, the grade actions M_F = B·M + V·p + F_s·p/2 recomputed from the base actions (IBC pole, LRFDLTS two-post sign), post
 # length clr + s − p and its input errors, DXF / Report with p. ~2 min
 node tests/smoke/lightpole-projection.mjs
+
+# Light Pole and Sign Post, base reactions and base moment build-up (LPBM, 2026-11-19; display only): the two cards first on the Loading
+# tab, the shown M / V / N = the envelope tables' text, the build-up result = the envelope M (pole and sign, cables, stiff, projection),
+# KaTeX, links, the collapsed derivations (open for print), the Report subsections with § links resolved, 390 px, 0 console errors.
+# The reconciliation for every combination and direction is in tests/engine/lightpole-bmb.test.mjs. ~3 min
+node tests/smoke/lightpole-basemoment.mjs [--shots <dir>]
+# The mast wind per pole segment (LPSG, 2026-11-19): tests/engine/lightpole-segments.test.mjs (hand check of the default pole's 10 segments,
+# the part of a segment above a cut, the LRFDLTS engine's segments).
+# The "All load combinations / Governing combination only" switch (LPCV, 2026-11-23; display only): default = all; the switch on one tab
+# changes every tab (per-browser key lpp_comboView_v1, not in the project, kept over a reload); the rows shown in the governing view =
+# the engine's governing records of every check (IBC pole and sign per post, LRFDLTS), each named, numbers as in the "all" view; the
+# note and "show all"; Summary / check panel / hand-off payload identical in both views; the Report in both views (§ references, the
+# view statement); links; print; 390 px; 0 console errors. 8 cases at 1400 px, 2 at 390 px. ~5 min
+# LPGD (2026-11-23): a fresh browser opens on "Governing combination only"; a saved "all" (or "gov") is honoured over a reload; each
+# of the five bars is really VISIBLE on its tab in both views and both modes (computed display, size, both buttons), not only in the DOM.
+node tests/smoke/lightpole-combo-view.mjs [--shots <dir>]
+# The new-project sign on its default inputs (LPDF, 2026-11-23): no failing check for the monopost and the two-post sign (IBC; LRFDLTS with a
+# Broms soil), the IBC monopost's governing post / base plate D/C within 0.60 to 0.95; a project saved with the former sign defaults keeps
+# its values and results; the default pole unchanged; the combination count in the hint, the Report caption and the Manual = the number
+# of combinations in COMBOS; "segments" and t_d in the ice notes; the LRFDLTS Report without unresolved references. ~1 min
+node tests/smoke/lightpole-default-sign.mjs
+# The Shaft output in sub-tabs that follow the load path (LPSS, 2026-11-23; display only): 1 · Forces, 2 · Embedment, 3 · Soil bearing,
+# 4 · Reinforcement (LRFDLTS: no soil bearing), each showing only its cards, every output element in exactly one sub-tab; the summary strip
+# = the engine's depth and the check panel's largest D/C; per-browser key lpp_shaftSub_v1 (not in the project, kept over a reload); the
+# combination-view switch in every sub-tab; links open their sub-tab; the post selector; the Report's one "Drilled shaft" chapter in the
+# same order with every § reference resolved; nothing hidden in print; the LRFDLTS Post sub-tabs; 390 px. 8 cases. With --base <ref> it also
+# compares every output element of the Shaft / Post / Anchorage pages, the Summary, the check panel and the hand-off payload with that
+# version (run against the parent commit for the PR: 731 items, 0 differ). ~6 min, ~8 min with --base
+# LPGD (2026-11-23): the strip's 4 · Reinforcement = the largest strength D/C with its name + "Detailing OK / NG (failed limits)"; case
+# detail_ng (strength passes, tie spacing fails) is marked NG. 9 cases. --base compares both versions in the "all" view.
+node tests/smoke/lightpole-shaft-subtabs.mjs [--shots <dir>] [--base <ref|file>]
 
 # Saved-project list and Undo / Redo (shared/projects.js, PLIB): main vs the working tree (results on load, after an input change, B on
 # main's autosave and project list), Undo / Redo / Ctrl+Z / Ctrl+Y, the dialog (rename, duplicate, delete, open), quota refusal, 390 px
@@ -186,6 +303,19 @@ node tests/smoke/home-projects.mjs [--tool asce7,spreadfooting,...] [--shots <di
 # nothing; then each tool's own dialog shows "synced" and the tool uploads nothing (its file = the home page's file); GitHub newer; token. ~4 min
 node tests/smoke/home-sync.mjs [--tool asce7,spreadfooting,...] [--shots <dir>]
 
+# Crane Pick Analyzer (apps/crane-pick): the shell, the map (base layers with mocked tiles, scale bar, cursor coordinates = proj4, go to
+# lat/long and State Plane), title block, Undo / Redo, saved projects, Export / Import JSON, Cloud sync (mock GitHub, token checks), keys
+# crane.* only, offline tiles notice, Site / Report tabs, 390 px. Engine (coordinates against Snyder's published examples, OSHA Table A):
+# node tests/engine/run.mjs crane. ~1 min
+node tests/smoke/crane-shell.mjs   # SHOTS=<dir> for screenshots
+# Crane Pick Analyzer plan sheets (C1-2): PNG and PDF (pdf.js) underlays, calibration and georeference by clicks on the map, move / rotate
+# handles with undo, opacity / lock, images in IndexedDB (reload, missing image, Export / Import JSON with images, clean up), Report, 390 px. ~1 min
+node tests/smoke/crane-sheets.mjs  # SHOTS=<dir> for screenshots
+# Crane Pick Analyzer site items (C1-3): every drawing tool by clicks, Table A clearances and the plan buffer, vertex / body / handle
+# drags with live values (throttled to animation frames) and one undo step each, add / remove points, typed coordinates, delete, items
+# moving with a georeferenced sheet, zone change, save / reload, Site and Report, 390 px. ~1 min
+node tests/smoke/crane-draw.mjs    # SHOTS=<dir> for screenshots
+
 # Bridge Suite standard save (BSS, shared/bridge-suite-projects.js) in index.html / lldf.html / Prestressed Bridge Design.html (a page that
 # does not load the adapter yet is skipped): seeded suite list with a duplicate name; chip, header order, the dialog's rows, Save as (new /
 # "Replace it" into the newest entry, other parts and demands kept), Ctrl+S, Rename / Duplicate / Delete, sync off = no request and no key,
@@ -211,6 +341,13 @@ node tests/smoke/rebar-comp-lap.mjs [--file <Concrete Beam Capacity.html>]
 # CBOM (5.3.2): 14 rows in that hand check (3 "W omitted"); a mixed-sign case (D 5, L -3, W +-2): 18 rows, governing 8.00 with L omitted.
 # (the builder itself: node tests/engine/run.mjs cbc-loads)
 node tests/smoke/cbc-loads.mjs [--file <Concrete Beam Capacity.html>] [--shots <dir>]
+
+# Beam Capacity tab, service mode, line loads per load case (CBLL): w or q x tributary width, simple span / cantilever, V at the face or at d,
+# self-weight as D (off by default). Hand check typed into the fields (20 ft simple span, D 100 psf x 10 ft + 0.2 klf, L 50 psf x 10 ft:
+# M_D 60.00 / V_D 12.00, M_L 25.00 / V_L 5.00; 1.2D + 1.6L: M_u 112.00, V_u 22.40); the Line Loads card (symbolic, substituted, result,
+# entered + line = total); the Report links; reload; cantilever and V at d; an older service save opens with no line loads and the same
+# rows; 1400 and 390 px, 0 console errors. ~1 min (the functions themselves: node tests/engine/run.mjs cbc-lineloads)
+node tests/smoke/cbc-lineloads.mjs [--file <Concrete Beam Capacity.html>] [--shots <dir>]
 
 # Beam Capacity tab, ACI: section size limit V_u <= phi(V_c + 8 sqrt(f'c) b_w d) (22.5.1.2) and V_c <= 5 lambda sqrt(f'c) b_w d (22.5.5.1.1) (CBSZ):
 # hand check b_w 12, d 20, f'c 4 (V_c 30.36, limit 113.84, V_c,max 75.89; V_u 50 / 120 -> D/C 0.439 / 1.054), check summary, the All
@@ -284,7 +421,7 @@ node tests/smoke/index-report.mjs --file <index.html> --case base|lfr|arema --mo
 
 # Syntax check (Tier 0): every inline script; JSX transpiled with the offline Babel; embedded pages (pl-src, st-src, iframe srcdoc) included
 node tests/check-syntax.mjs                                                   # no arguments: every repo-root tool HTML, apps/*/index.html, apps/**/*.js, shared/*.js
-node tests/check-syntax.mjs "Steel Bridge Design.html"                        # one tool: the merged tool includes its embedded pages (pl-src, st-src)
+node tests/check-syntax.mjs "archive/Steel Bridge Design (archived 2026-11-19).html"                    # one tool: the merged tool includes its embedded pages (pl-src, st-src)
 ```
 
 Options of `compare.mjs`: `--tool gd|st|sbd|page`, `--a` (default `origin/main`; for `sbd` the last `stgirder.html` in the repository history, removed at the cut-over), `--b` (default the working-tree file), `--file` (tool file; default per tool), `--project` (`builtin`, `builtin28` = built-in with all skews 28°, `xsA`, `curb`, `util`, or a path to a localStorage JSON), `--owner`, `--skew`, `--mode pl|mod`, `--payload` (`builtin` = no hand-off, a name in `projects/st`, a path, or `all`; default `builtin,def15_AASHTO_G2`), `--quiet` (ms the project data must stay unchanged; default 8000), `--jobs N` (cases run N at a time, each in its own browsers; default the number of CPUs; each case's report is printed whole, in case order; added 2026-10-22), `--max-diffs` (values listed per section; default 25), `--out` (folder for the raw readouts; default `<tmp>/allstruct-tests/out`), `--wait` (page tool, ms), `--save-st [dir]` (gd: write B's per-girder payloads as `gd_<project>_<owner>_G<n>.json` to `projects/st` or `dir`), `--record-baseline FILE` (write A's section hashes per case), `--baseline FILE` (use those hashes as A; A is not run, so differing values are not listed: rerun with `--a <ref>` for them).
@@ -343,7 +480,8 @@ The solver is inline in the tool, so the test drives the page headless (file://)
    - the zero-factor case note;
    - the solver input check;
    - kip-ft vs lb-in;
-   - no console errors.
+   - no console errors;
+4. published continuous-beam coefficients (AISC Manual Table 3-23: two equal spans with P at each centre and at one centre, three equal spans with a uniform load; added 2026-12-08, SMVER).
 
 Exit code 0 when every check passes. The test takes about 10 s. Run against the review's base (a84df4f), it fails on the closed-form fixed-end forces, combination 3 and pattern loading, as it should.
 
@@ -371,6 +509,15 @@ node tests/bpad-circle.mjs        # origin/main vs working tree on 31 rectangula
 ```
 
 Section 1 compares `computeAll()`, every combination's capacities, `allChecks()`, the validation messages, the print-report text and the Report-tab model between `--a` (default `origin/main`; its `shared/` folder is extracted next to it) and `--b` on 31 rectangular projects (default, the PROFIS validation cases, the anchor comparison's C1/C3/C4/C5 in four force-model variants, eleven reinforcement / stand-off / option variants) and, on the computed results only, 2 round-pier projects with the pier cage: any difference fails. Section 2, on `--b`: 4 bolts at 45° on BC = 12√2 must equal the 2×2 grid (≤ 1e-9 relative, 16 cases), hand checks H1 (8-bolt elastic group), H2 (circular plate, LRFDLTS bending line), H3 (round pier: A_Nc by clipping, ψ factors, φN_cbg with and without §17.6.2.1.2), H4 (torsion, vector-sum anchor shear), H5 (`anchorGroup` import with the `lightPole-v1` sign mapping, the anchor-group picker, the `anchorGroupResult` payload), and every worked line of those designs must typeset in KaTeX (the test kit's KaTeX 0.16.9 is injected when the tool's version is not in `libs/`).
+
+## Base Plate & Anchor Designer: circular pier as an equivalent square (`bpad-circsq.mjs`)
+
+```bash
+node tests/bpad-circsq.mjs        # origin/main vs working tree on round-pier saves + hand checks of the three pier models
+node tests/bpad-circsq.mjs --shots <dir>   # also screenshots of the selector, derivation, figure and comparison
+```
+
+BCSQ (2026-11-18): §1 round-pier saves without `conc.circModel` give identical computed results on `--a` (default `origin/main`) and `--b`, and on `--b` the same results as `"exact"`. §2 hand case (Ø36 in pier, 4 anchors at (±6, ±6), h_ef 12 in, uplift 40 kip, V_x 10 kip) for the exact circle, the chord square and the inscribed square: c_a, h_ef, A_Nc, A_Nco, ψ_ed,N, N_b, N_cbg, φN_cbg against values worked in the test, and the shear Case 1 / 2 c_a1. §3 per-direction chord squares with a plate offset. §4 the Input & Schematics card (figure, comparison, state restored), the Report, the validation block for an anchor outside the square, and KaTeX for every worked line. One browser at a time.
 
 ## Anchor parity, Light Pole vs Base Plate (`anchor-parity.mjs`)
 
@@ -500,3 +647,7 @@ Each folder has the package's `LICENSE`. Not included: Pyodide and ezdxf (Girder
 - Results are compared exactly (no rounding). A pure refactor must give `all sections identical`. A deliberate result change shows up as the listed values. Put those in the PR's §4 callout with a hand check.
 - Running A and B in parallel roughly doubles CPU load. GirderDetail cases take about 2 min each; with `--jobs` (default: one case per CPU) a matrix takes about as long as its slowest cases. Use `--jobs 1` on a slow machine if idle waits time out.
 - Never commit licensed references (owner manuals, AASHTO text) here or anywhere in the repo.
+
+# PS Bridge Settings window (SET, 2026-11-26): the gear button, moved rows hidden on their tabs, edit / Save / Undo / Redo / Cancel / Esc, focus
+# trap, per-girder-type values under the "Entered values for" selector, owner and Auto design fields, links and the error banner, phone width
+node tests/smoke/ps-bridge-settings.mjs [<dir for ps-settings.png, ps-settings-phone.png>]

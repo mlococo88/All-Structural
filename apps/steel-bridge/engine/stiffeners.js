@@ -18,7 +18,9 @@
 
    Owner rules (GirderDetail's gdOwnM, gdWsSt, gdOwnR, gdLF): passed in env = { owner, lf: { eta, m }, ws (sacrificial thickness of
    uncoated weathering steel, in; 0 = none), dia (true: diaphragms, the row names say so), rule(id) (default SBDOwners.rule(owner, id)),
-   cite(r) }. Without env: AASHTO, η = m = 1.
+   cite(r), ext (TS8X, 2026-12-03: true / false, the girder checked is / is not an exterior (fascia) girder, decided by the caller from
+   the girder's lines; extWhy: the text that says how; absent: GirderDetail's rule, a row name containing "exterior" or "fascia") }.
+   Without env: AASHTO, η = m = 1.
 
    Units: in, kip, ksi; stations ft. E = 29,000 ksi. */
 (function () {
@@ -43,7 +45,7 @@
       if (!isFinite(v) || v < min) errors.push(`${r.name}: "${label.replace(/<[^>]+>/g, '')}" must be ${o && o.any ? 'a number' : min === 0 ? 'zero or positive' : 'positive'}.`); }); return r; }); }
   function env0(env) {
     const e = env || {}, O = window.SBDOwners, owner = e.owner || 'AASHTO';
-    return { owner, lf: e.lf || { eta: 1, etaN: 1, m: 1 }, ws: +e.ws > 0 ? +e.ws : 0, dia: !!e.dia,
+    return { owner, lf: e.lf || { eta: 1, etaN: 1, m: 1 }, ws: +e.ws > 0 ? +e.ws : 0, dia: !!e.dia, ext: typeof e.ext === 'boolean' ? e.ext : null, extWhy: e.extWhy || '',
       rule: e.rule || (id => (O ? O.rule(owner, id) : null)), cite: e.cite || (r => (O ? O.cite(r) : (r ? `${r.owner} ${r.sec}` : ''))) };
   }
   // GirderDetail gdPLe (GD45): the pedestrian part of a live-load value is not multiplied by m
@@ -138,7 +140,7 @@
       R.rows.forEach(r => { const t = r.t, m1 = wMinFor(Math.max(r.tw, t.tpF ?? t.tp)); c.items.push({ loc: `${L(r)}, to web`, demand: m1, capacity: t.w, r: m1 / t.w, st: ge(t.w, m1) ? 'pass' : 'fail', step: `ts${r.i}.wW` });
         if (t.role === 'cp') { const tf = Math.max(r.tfc, r.tft, t.tpF ?? t.tp), m2 = wMinFor(tf); c.items.push({ loc: `${L(r)}, to flanges`, demand: m2, capacity: t.wf, r: m2 / t.wf, st: ge(t.wf, m2) ? 'pass' : 'fail', step: `ts${r.i}.wF` }); } }); out.add(c); }
     { const rF = E.rule('ts.fascia'), rM = E.rule('ts.min') || E.rule('stiff.min');   // OWN38
-      if (rF || rM) { const mn = rM ? { int: rM.value.st, cp: rM.value.cp ?? rM.value.cpT } : null, sW = E.ws, isExt = r => /exterior|fascia/i.test(r.name);
+      if (rF || rM) { const mn = rM ? { int: rM.value.st, cp: rM.value.cp ?? rM.value.cpT } : null, sW = E.ws, isExt = r => (E.ext != null ? E.ext : /exterior|fascia/i.test(r.name));   // TS8X (2026-12-03): the caller's girder position (env.ext); without it the row name (GirderDetail)
         const c = { id: 'TS8', grp: G1, title: 'Owner: stiffener and connection plate details', ref: [rF, rM].filter(Boolean).map(E.cite).join('; '), src: 'DOT', items: [] };
         R.rows.forEach(r => { const t = r.t, ext = isExt(r), pr = t.sides === 2;
           if (rF && ext) c.items.push({ loc: `${L(r)}: side of the web`, st: pr ? 'fail' : 'pass', r: undefined, step: `ts${r.i}.own` });
@@ -188,7 +190,8 @@
       w.add({ id: 'wF', label: 'Minimum fillet weld to the flanges (TS7)', sym: 'w_{f} \\ge w_{min}', eq: '', sub: `${n4(t.wf)} ${ge(t.wf, m2) ? '\\ge' : '\\lt'} ${n4(m2)}`, value: m2 / t.wf, unit: '', d: 3, ref: `${ED} Table 6.13.3.4-1`, ok: ge(t.wf, m2) });
       w.add({ id: 'cp', label: 'Connection plate welds to the flanges (CP1)', sym: 'R_{r}', eq: 'n_{pl}(2)(0.6)\\phi_{e2}F_{exx}(0.707w_{f})(b_{t} - c)', sub: `${t.sides}(2)(0.6)(0.80)(${n2(R.Fexx)})(0.707)(${n4(t.wf)})(${n2(t.bt)} - ${n2(t.c)})`, value: r.Rcp, unit: 'kip', d: 2, ref: `${ED} Art. 6.6.1.3.1, Eq. 6.13.3.2.4b-1`, ok: ge(r.Rcp, t.Fcp), note: `F = ${n2(t.Fcp)} kip (20 kip without better information on straight, nonskewed bridges).` }); }
     if (r.df > 0) { const th = (transverseChecks(R).find(c => c.id === 'CP2') || {}).th || 12; w.add({ id: 'fat', label: 'Fatigue at the stiffener weld toes (CP2)', sym: '\\gamma(\\Delta f) \\le (\\Delta F)_{TH}', eq: '', sub: `${n2(g.fat)}(${n2(r.df)}) = ${n2(r.fat)} ${ge(th, r.fat) ? '\\le' : '\\gt'} ${n2(th)}`, value: r.fat / th, unit: '', d: 3, ref: `${ED} Art. 6.6.1.2, Table 6.6.1.2.3-1`, ok: ge(th, r.fat) }); }
-    { const E = R.env, rF = E.rule('ts.fascia'), rM = E.rule('ts.min') || E.rule('stiff.min'); if (rF || rM) w.add({ id: 'own', label: 'Owner details (TS8)', sym: '', eq: '', sub: '', value: [rF, rM].filter(Boolean).map(E.cite).join('; '), unit: '', d: 0, note: [rF, rM].filter(Boolean).map(q => q.text).join(' ') }); }
+    { const E = R.env, rF = E.rule('ts.fascia'), rM = E.rule('ts.min') || E.rule('stiff.min'); if (rF || rM) w.add({ id: 'own', label: 'Owner details (TS8)', sym: '', eq: '', sub: '', value: [rF, rM].filter(Boolean).map(E.cite).join('; '), unit: '', d: 0, note: [rF, rM].filter(Boolean).map(q => q.text).join(' ')
+      + (rF ? ` Exterior (fascia) girder: ${(E.ext != null ? E.ext : /exterior|fascia/i.test(r.name)) ? 'yes' : 'no'} (${E.ext != null ? E.extWhy || 'from the girder\'s lines' : 'from the row name ("exterior" or "fascia")'}).` : '') }); }
     return w.steps;
   }
 
@@ -358,7 +361,9 @@
      (every interior point of the layout between two panels; not the bearings): type A at an intermediate stiffener (the panel on either side
      ends there at a stiffener), else B (a cross-frame connection plate); panel 1 = the end panel when one side is an end panel, else the
      left panel; d_o1, d_o2 the two panels; shears at the point and the largest in each panel (dem.at, dem.inPanel); plates sec(x);
-     bfw = the widest compression flange of the field section (opt.bfw(x), default the wider flange at x). df = 0 (the Fatigue tab is later). */
+     bfw = the widest compression flange of the field section (opt.bfw(x), default the wider flange at x). df = 0: CP2 (fatigue at the weld toes) is not
+     checked from these rows; the stiffener and connection-plate weld toes are fatigue details on the Fatigue & studs tab (detail Cp-stiff,
+     engine/fatigue.js). */
   function stiffenerRows(bays, sec, dem, opt) {
     opt = opt || {}; const pans = bays.flatMap(bayPanels), rows = [];
     for (let j = 0; j < pans.length - 1; j++) { const Lp = pans[j], Rp = pans[j + 1], x = Lp.q; if (Math.abs(Rp.p - x) > 0.01) continue;

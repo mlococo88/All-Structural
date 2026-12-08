@@ -132,6 +132,39 @@
 
 /* ---- end of DEAD-VERBATIM ---- */
 
+  /* MD353 (2026-12-05, engineer 2026-12-03: "switch this app to the by-class rule, MassDOT bridges only"; §4): MassDOT Bridge Manual Part I
+     3.5.3.4 (superimposed DL) and 3.5.3.5 (pedestrian load) by beam class (Fig. 3.5.3-1, dead()'s own R.cls), as lldf.html's 'md353' (LLMD):
+     the pile-cap share (P/N_b + max(0, P e c_i / Σc²)) for the exterior safety-curb, 1st interior roadway, sidewalk and median beams; P/N_b
+     for the other interior beams, and for the exterior safety-curb beam under the pedestrian load. Applied to dead()'s result (dead() and
+     deadSteps() above stay the Steel Bridge app's, byte for byte): the method 'massdot' only, to the rows the method distributes (the
+     deck-edge, sidewalk, fence, median and pedestrian rows, and added rows left on "auto") of category DC2 or PL; a row set to "MassDOT
+     pile-cap" by hand, DW (equally, as before), DC1 and the utility rows keep their rule. A NEXT bridge (NX-O2): by the class of each stem
+     (each stem a stringer), before the stems are summed per beam. Other methods, or no row changed: R itself. */
+  const MD_ROWS = L => (L.cat === 'DC2' || L.cat === 'PL') && L.dist === 'pilecap' && (L.byMethod || !/^u\d+$/.test(L.id || ''));
+  function byClass(R, p, a) {
+    if (!R || R.method !== 'massdot') return R;
+    const N = R.N, rows = R.per.filter(MD_ROWS); if (!rows.length) return R;
+    const eqOf = (L, i) => R.cls[i] === 'interior' || (L.cat === 'PL' && R.cls[i] === 'ext-curb');
+    const dc2 = R.dc2.slice(), pl = R.pl.slice();
+    const per = R.per.map(L => {
+      if (!MD_ROWS(L)) return L;
+      const r = L.r.map((v, i) => (eqOf(L, i) ? L.plf / N : v)), arr = L.cat === 'PL' ? pl : dc2;
+      r.forEach((v, i) => { arr[i] += v - L.r[i]; });
+      return Object.assign({}, L, { r, md: { pile: L.r.slice(), eq: R.cls.map((_, i) => eqOf(L, i)) } });
+    });
+    const out = Object.assign({}, R, { dc2, pl, per, md353: true });
+    const steps = deadSteps(out, p, a), byId = {};
+    per.forEach(L => { if (L.md) byId[L.id] = L; });
+    out.steps = steps.map(st => {
+      const m = /^dl\.G(\d+)\.(.+)$/.exec(st.id), L = m && byId[m[2]]; if (!L) return st;
+      const i = +m[1] - 1, cn = CLS[R.cls[i]] || R.cls[i], sec = L.cat === 'PL' ? '3.5.3.5' : '3.5.3.4', lab = st.label.replace(/, MassDOT pile-cap\)$/, `, MassDOT ${sec} by beam class: ${cn.toLowerCase()})`);
+      if (!L.md.eq[i]) return Object.assign({}, st, { label: lab, ref: `MassDOT Bridge Manual Part I ${sec}, 3.5.3.6` });
+      return Object.assign({}, st, { label: lab, eq: '\\frac{P}{N_{b}}', sub: `\\frac{${n4(L.plf)}}{${N}}`, ref: `MassDOT Bridge Manual Part I ${sec}`,
+        note: `${cn}: an equal share (the pile cap would give ${n4(L.md.pile[i])} klf).` });
+    });
+    return out;
+  }
+
   /* EDGE (2026-11-14, PR 9 "cross-section loads matching the Steel Bridge app"; engineer's choice "Match Steel"): the steel app's deck-edge,
      cross-section-input and traffic-face functions, in a scope of their own (their constant names DIST / CLS / METHODS are the same as
      above). COPY, to move to shared/ later (CLAUDE.md §3): the lines between EDGE-VERBATIM and its end are lines 30-114 of
@@ -230,6 +263,18 @@
   })();
 
   const isNum = v => typeof v === 'number' && isFinite(v);
+  /* BARG (2026-11-24; engineer: "RIDOT has a barrier that is a rectangle shape … Can I enter the barrier geometry … and let the app
+     calculate the weight directly?", then "Use the centroid for the barrier load point. Do this for both the steel and ps apps."):
+     barL / barR + bMode ('entered' | 'geom'; absent = entered, every project saved before), bShape, bDims { b, h, bt } (in), bPts [[x, y]]
+     (in), bGam (kcf; null = 0.150), the Steel Bridge app's keys. With 'geom' (a barrier, not a curb) shared/barrier.js (window.SharedBarrier)
+     gives the width at the deck and the weight in place of bw and w (edgesOf: the traffic face, the line load), and the DC2 line load acts at
+     the centroid x̄ (distribute). Entered: nothing here runs; the copied steel code (DEAD-, EDGE-VERBATIM) is not touched.
+     geoOf(b): null (entered, a curb) or SharedBarrier.compute's result. */
+  const GEO_PATH = { b: 'bDims.b', bt: 'bDims.bt', h: 'bDims.h', pts: 'bPts', gam: 'bGam', '': 'bMode' };
+  function geoOf(b) {
+    if (!b || b.type === 'curb' || b.bMode !== 'geom') return null; const B = window.SharedBarrier;
+    return B ? B.compute(B.spec(b)) : { ok: false, errors: [{ key: '', msg: 'the barrier geometry cannot be computed (shared/barrier.js is not loaded)' }] };
+  }
   /* OWNER_METHOD (engineer decision PS-21, 2026-11-13): the distribution method of a NEW project by its owner: AASHTO (no owner rule) the
      "Typical AASHTO" equal share (AASHTO LRFD 10th Ed. Art. 4.6.2.2.1); MassDOT the pile-cap method (MassDOT Bridge Manual Part I 3.5.3);
      RIDOT its 60/40 rule (RIDOT BDM 3.3.1, the steel app's owner rule dl.dist); CTDOT the equal share (the steel app's CTDOT rule: no CTDOT
@@ -240,7 +285,7 @@
      (the owner-default rule of the old app's PBD.ownApply: an entered value is kept). Returns the change text or ''. */
   function onOwner(P, from, to) {
     const q = P && P.xs && P.xs.dl; if (!q || !q.method || q.method !== ownerMethod(from) || ownerMethod(to) === q.method) return '';
-    q.method = ownerMethod(to); return ` DC2 / DW distribution method → ${METHODS[q.method]} (the ${to} default).`;
+    q.method = ownerMethod(to); return ` DC2 / DW distribution method → ${METHOD_NAMES[q.method]} (the ${to} default).`;
   }
   /* defaults(P): the inputs of a NEW project (PR 3a-3; PS-21 for the method, the rest pending engineer review): distributed, the method of
      the project's owner (OWNER_METHOD), barriers of the old app's own barrier (deck.wBar 0.30 klf, deck.bBar 18 in = 1.5 ft
@@ -261,13 +306,17 @@
         nn(b.cw, `xs.dl.bar${s}.cw`, `${side} curb width`); nn(b.ch, `xs.dl.bar${s}.ch`, `${side} curb height`); nn(b.rw, `xs.dl.bar${s}.rw`, `${side} railing weight`); nn(b.rp, `xs.dl.bar${s}.rp`, `${side} railing load point`);
         on0(b.rf, `xs.dl.bar${s}.rf`, `${side} railing traffic face`);
       } else { if (b.type != null && b.type !== 'barrier') e(`xs.dl.bar${s}.type`, `${side} deck edge: choose Barrier or Curb and railing.`);
-        nn(b.bw, `xs.dl.bar${s}.bw`, `${side} barrier width`); nn(b.w, `xs.dl.bar${s}.w`, `${side} barrier weight`); }
+        const G = geoOf(b);   // BARG: from the geometry, its own checks in place of the typed width and weight
+        if (G) { if (!G.ok) G.errors.forEach(x => e(`xs.dl.bar${s}.${GEO_PATH[x.key] || 'bMode'}`, `${side} deck edge: ${x.msg}.`)); }
+        else { nn(b.bw, `xs.dl.bar${s}.bw`, `${side} barrier width`); nn(b.w, `xs.dl.bar${s}.w`, `${side} barrier weight`); } }
       on0(b.face, `xs.dl.bar${s}.face`, `${side} edge to traffic face`);
       nn(w.w, `xs.dl.sw${s}.w`, `${side} sidewalk width`); if (+w.w > 0) nn(w.t, `xs.dl.sw${s}.t`, `${side} sidewalk thickness`);
-      if (!blank(w.fence) || !blank(w.fenceX)) {   // PR 9: a railing or fence on the sidewalk (xsIn)
+      if (+w.w > 0 && (!blank(w.fence) || !blank(w.fenceX))) {   // PR 9: a railing or fence on the sidewalk (xsIn); FNC0: only with a sidewalk
         on0(w.fence, `xs.dl.sw${s}.fence`, `${side} sidewalk railing or fence weight`);
         if (!(isNum(w.fenceX) && w.fenceX > 0 && w.fenceX <= (+w.w > 0 ? +w.w : 0) + 1e-9)) e(`xs.dl.sw${s}.fenceX`, `${side} sidewalk railing or fence: its position from the deck edge must be on the sidewalk (0 < x ≤ ${+w.w > 0 ? w.w + ' ft' : 'the sidewalk width; no sidewalk is entered'}).`); } });
     if (q.med) { nn(q.med.w, 'xs.dl.med.w', 'Raised median width'); if (+q.med.w > 0) nn(q.med.t, 'xs.dl.med.t', 'Median thickness'); }   // PR 9
+    if (!blank(q.ped)) nn(q.ped, 'xs.dl.ped', 'Pedestrian live load');   // PL-A
+    if (!blank(q.mountH) && !(isNum(q.mountH) && q.mountH > 0)) e('xs.dl.mountH', 'Mountable sidewalk curb height must be positive (blank = 8 in).');   // RSW (RIDOT)
     if (!blank(q.wcA) && !(isNum(q.wcA) && q.wcA > 0)) e('xs.dl.wcA', 'Curb / sidewalk / median concrete unit weight must be positive (or blank for the deck w_c).');
     if (q.wsMode === 'thk') { if (!(isNum(q.wsThk) && q.wsThk > 0)) e('xs.dl.wsThk', 'Wearing surface by thickness: enter a positive thickness.'); if (!(isNum(q.wsGam) && q.wsGam > 0)) e('xs.dl.wsGam', 'Wearing surface by thickness: enter a positive unit weight.'); }
     else { if (q.wsMode != null && q.wsMode !== 'psf') e('xs.dl.wsMode', 'Choose how the wearing surface is entered.'); nn(q.fws, 'xs.dl.fws', 'Wearing surface'); }
@@ -276,11 +325,11 @@
       else nn(r.psf, `xs.dl.ovl.${i}.psf`, `${L}: the weight`); });
     const Wd = deckWidth(P);
     (Array.isArray(q.extra) ? q.extra : []).forEach((r, i) => {
-      if (!CATS.includes(r.cat)) e(`xs.dl.extra.${i}.cat`, `Added line load ${i + 1}: choose DC2, DW or DC1.`);
+      if (!CATS.includes(r.cat)) e(`xs.dl.extra.${i}.cat`, `Added line load ${i + 1}: choose DC2, DW, DC1, a utility category or the future utility allowance.`);
       if (r.dist != null && !XDIST.includes(r.dist)) e(`xs.dl.extra.${i}.dist`, `Added line load ${i + 1}: choose its distribution.`);
       if (!(isNum(r.x) && r.x >= 0 && (!isNum(Wd) || r.x <= Wd + 1e-9))) e(`xs.dl.extra.${i}.x`, `Added line load ${i + 1}: x must be from 0 to the deck width${isNum(Wd) ? ` ${Wd.toFixed(2)} ft` : ''}.`);
       nn(r.plf, `xs.dl.extra.${i}.plf`, `Added line load ${i + 1}: the line load`); });
-    const ew = s => { const b = q['bar' + s] || {}; return b.type === 'curb' ? (+b.cw || 0) / 12 : (+b.bw || 0); };   // PR 9: a curb's width
+    const ew = s => { const b = q['bar' + s] || {}, G = geoOf(b); return b.type === 'curb' ? (+b.cw || 0) / 12 : G && G.ok ? G.bDeck : (+b.bw || 0); };   // BARG: the computed width   // PR 9: a curb's width
     if (isNum(Wd) && ew('L') + ew('R') >= Wd) e(q.barL && q.barL.type === 'curb' ? 'xs.dl.barL.cw' : 'xs.dl.barL.bw', 'The two deck edges (barriers or curbs) are as wide as the deck.');
     return E;
   }
@@ -298,62 +347,218 @@
        med: { w (ft), t (in), joint (true / false) } (raised median at the deck centre); wcA (kcf, curb / sidewalk / median concrete,
        blank = the deck's w_c for loads); wsMode ('psf' default | 'thk') with wsThk (in), wsGam (kcf); ovl: [{ name, mode ('psf' | 'thk'),
        psf, thk, gam }] (overlays, DW); extra[i].dist ('auto' default | 'pilecap' | 'equal' | 'two'); extra[i].cat also 'DC1'.
-     Not offered (the moved engine has no input for them): the steel app's pedestrian live load (PL), utilities on the noncomposite
-     section with DW factors (UT) and the future utility allowance (UF), stay-in-place forms by area and the steel detail allowance. */
-  const CATS = ['DC2', 'DW', 'DC1'], XDIST = ['auto', 'pilecap', 'equal', 'two'];
-  const edgesOf = q => { const o = {}; ['L', 'R'].forEach(s => { const b = q['bar' + s] || {};
-    o[s] = { type: b.type === 'curb' ? 'curb' : 'barrier', bw: b.bw, bwt: b.w, cw: b.cw, ch: b.ch, rw: b.rw, rp: b.rp, rf: b.rf, face: b.face }; }); return o; };
-  const xsInOf = (q, sw) => ({ dl: { wcA: q.wcA, swL: sw('L'), swR: sw('R'), fenceL: (q.swL || {}).fence, fenceXL: (q.swL || {}).fenceX, fenceR: (q.swR || {}).fence, fenceXR: (q.swR || {}).fenceX,
+     Not offered (the moved engine has no input for them): the future utility allowance on the noncomposite section (UF), stay-in-place
+     forms by area and the steel detail allowance.
+     PL-A (2026-11-23, engineer: "close the gaps vs the Steel Bridge app"; fixlog/ps-bridge.md PL-A; optional within psb2.project v1, absent
+     or 0 in every project saved before: the results as before):
+       ped (psf): the pedestrian live load of AASHTO LRFD 10th Ed. Art. 3.6.1.6 (0.075 ksf = 75 psf) on each sidewalk wider than 2.0 ft
+         (PED_MIN), on its walkable width b_walk = sidewalk width − the deck edge's traffic face (the steel app's dead(): a line load
+         PL / 1000 × b_walk at the middle of the walkable width), distributed to the girder lines by the project's method exactly as the
+         steel app distributes it (dead(): 'massdot' the pile-cap method, 'aashto' equally to all beams, 'ridot' the two adjacent beams by
+         the lever rule). pl(P) / line(P, g).PL; the engine takes it through engine/pl.js (inputs.pl).
+       extra[i].cat 'UT': a utility line load (DW, AASHTO LRFD 10th Ed. Art. 3.5.1: DW = wearing surfaces and utilities; Table 3.4.1-2
+         γ_DW), distributed as the steel app distributes its UT rows (dead()), added to the line's DW (the engine's w_DW: on the composite
+         section, on the continuous unit when made continuous).
+     UT-N (2026-11-23, engineer request: "add to Prestressed the two utility categories the Steel Bridge app has"; fixlog/ps-bridge.md
+     UT-N; supersedes PL-A decision D8; optional within psb2.project v1, absent in every project saved before: the results as before):
+       extra[i].cat 'UTN': a utility on the NONCOMPOSITE section with the DW load factors (the Steel Bridge app's category UT; the code
+         'UT' is already this app's composite utility of PL-A, so the stored code is 'UTN'); extra[i].cat 'UF': the future utility
+         allowance on the noncomposite section, γ 1.25 or 0 (the Steel Bridge app's UF). Both are distributed exactly as the steel app
+         distributes its UT / UF rows (dead() is given the steel category: 'massdot' the pile-cap method, 'aashto' equally, 'ridot' the
+         two adjacent beams; or the row's own distribution). line(P, g).UTN / .UF: the line's shares; engine/design.js one() adds them to
+         w_NC and names them in inputs.ut; engine/ut.js gives them their load factors. */
+  const CATS = ['DC2', 'DW', 'DC1', 'UT', 'UTN', 'UF'], XDIST = ['auto', 'pilecap', 'equal', 'two'], PED_MIN = 2.0;
+  /* the category names shown (the Steel Bridge app's CATS for the two noncomposite ones) and the category dead() is given */
+  const CATN = { DC2: 'DC2', DW: 'DW', DC1: 'DC1', UT: 'Utility (composite, DW)', UTN: 'Utility (noncomposite, DW factors)', UF: 'Future utility allowance (noncomposite, γ 1.25/0)' };
+  const steelCat = c => (c === 'UTN' ? 'UT' : c);
+  const edgesOf = q => { const o = {}; ['L', 'R'].forEach(s => { const b = q['bar' + s] || {}, G = geoOf(b), g = G && G.ok ? G : null;   // BARG: the computed width and weight
+    o[s] = { type: b.type === 'curb' ? 'curb' : 'barrier', bw: g ? g.bDeck : b.bw, bwt: g ? g.w : b.w, cw: b.cw, ch: b.ch, rw: b.rw, rp: b.rp, rf: b.rf, face: b.face }; }); return o; };
+  /* FNC0 (2026-12-03, engineer: "Getting this error but I dont have a sidewalk"): a railing or fence on a sidewalk is read only where that
+     sidewalk is entered (width > 0), as the Cross-section tab shows its inputs and the figures draw it; with no sidewalk its stored values
+     are kept but not used (before: an input error that could not be cleared, its inputs hidden) */
+  const onSw = (q, s, k) => { const w = q['sw' + s] || {}; return +w.w > 0 ? w[k] : undefined; };
+  const xsInOf = (q, sw) => ({ dl: { wcA: q.wcA, swL: sw('L'), swR: sw('R'), fenceL: onSw(q, 'L', 'fence'), fenceXL: onSw(q, 'L', 'fenceX'), fenceR: onSw(q, 'R', 'fence'), fenceXR: onSw(q, 'R', 'fenceX'),
     wsMode: q.wsMode, wsThk: q.wsThk, wsGam: q.wsGam }, ovl: Array.isArray(q.ovl) ? q.ovl : [] });
   /* edgeFace(P, s): the deck edge's traffic face from that edge (ft; the steel app's edgeIn: the barrier width; a curb lower than 12 in is
      mountable, the railing face; else the curb face or the railing face if farther in; an entered edge to traffic face governs), with how
      it is found; null without P.xs.dl. llFace(P, s): the live-load traffic face (the steel app's llFaces rule): the largest of the edge face,
      a sidewalk 12 in or thicker (its curb face) and a railing or fence on the sidewalk. Used by PSBDesign.deOf (PS-20). */
   function edgeFace(P, s) { const q = P && P.xs && P.xs.dl; if (!q) return null; const E = EDGE.edgeIn(edgesOf(q), [])[s]; return { f: isNum(E.f) ? E.f : 0, by: E.fby, type: E.type }; }
-  function llFace(P, s) {
-    const q = P && P.xs && P.xs.dl; if (!q) return null; const sw = q['sw' + s] || {}, f = edgeFace(P, s).f;
-    return Math.max(f, +sw.w > 0 && +sw.t >= 12 - 1e-9 ? +sw.w : 0, +sw.w > 0 && isNum(sw.fenceX) && sw.fenceX > 0 ? sw.fenceX : 0);
+  /* RSW (2026-12-01, PS RIDOT two-case sidewalk check; the engineer's answers to #1730 Q1 and Q2, applied to this app; CLAUDE.md §4):
+     mountH(P): the mountable sidewalk curb height (in) of owner RIDOT: xs.dl.mountH (Settings; blank = MOUNT_H = 8 in, the engineer's
+     setting: AASHTO LRFD defines no mountable height), null for every other owner. mountable(P, s): the sidewalk on side s is mountable by
+     vehicles: RIDOT no thicker than mountH(P) (Automatic, as the Steel Bridge app's llFaces dl.mountH); every other owner thinner than 12 in,
+     as before. llFace(P, s, c): c absent = the base face (as before; RIDOT by mountH); c = 1: case 1 of RIDOT BDM 3.4.1.1.1 (a mountable
+     sidewalk and a railing or fence on it are not traffic faces: the whole roadway); c = 2: case 2 (the mountable sidewalk's curb face
+     bounds the roadway: curb to curb). A side whose sidewalk is not mountable has the same face in every case. */
+  const MOUNT_H = 8;
+  const ownerOf = P => (P && P.base && P.base.owner) || 'AASHTO';
+  function mountH(P) { if (ownerOf(P) !== 'RIDOT') return null; const v = P && P.xs && P.xs.dl ? P.xs.dl.mountH : null; return isNum(v) && v > 0 ? v : MOUNT_H; }
+  function mountable(P, s) {
+    const q = P && P.xs && P.xs.dl; if (!q) return false; const sw = q['sw' + s] || {}, t = +sw.t, mH = mountH(P);
+    return +sw.w > 0 && (mH != null ? t <= mH + 1e-9 : !(t >= 12 - 1e-9));
+  }
+  function llFace(P, s, c) {
+    const q = P && P.xs && P.xs.dl; if (!q) return null; const sw = q['sw' + s] || {}, f = edgeFace(P, s).f, mo = mountable(P, s);
+    const fence = +sw.w > 0 && isNum(sw.fenceX) && sw.fenceX > 0 ? sw.fenceX : 0;
+    if (c === 1 && mo) return f;                          // case 1: the mountable sidewalk and its fence are roadway (Q2: the fence ignored)
+    if (c === 2 && mo) return Math.max(f, +sw.w, fence);   // case 2: the mountable sidewalk's curb face (curb to curb)
+    return Math.max(f, +sw.w > 0 && !mo ? +sw.w : 0, fence);
+  }
+  /* NX-O2 (engineer 2026-11-26, "dead loads (DC1, DC2, DW, PL) per STEM for NEXT beams, ALL owners; sum the two stems for the whole-beam
+     design checks"; MassDOT LRFD Bridge Manual 3.5.4.2 as the source of the rule; §4): on a bridge of NEXT beams (the base design and every
+     girder type a NEXT F or D) each stem is a stringer of the distribution. dead() (the Steel Bridge app's, unchanged) is given the 2 N_b
+     stems at the beam lines ± c (c = half the stem spacing, 60 in / 2 = 2.5 ft, the engine's NEXT stemCC), each line load is distributed to
+     the stems by the project's method (MassDOT pile cap, AASHTO equally, RIDOT 60/40 or the two adjacent, or the row's own), and each beam
+     takes the sum of its two stems (fold). Any other bridge (or a mix of NEXT and other girders): per girder line, as before.
+     nxStem(P) -> c (ft) or 0. fold(R, Nb, OL): dead()'s result on the stems, folded to the beams: every per-girder array and each line
+     load's shares the sum of the two stems (the stem values kept as R.stems and L.rSt), the steps of each stem renamed dl.G<b>.st<1|2>.*
+     with the beam's own steps dl.G<b>.* = stem 1 + stem 2 after them. */
+  const NX_C = 30 / 12;
+  function nxStem(P) {
+    if (!P || !P.base || typeof GIRDERS === 'undefined') return 0;
+    const BR = window.PSBBridge, ks = BR && BR.hasTypes(P) ? P.types.map((_, k) => k) : [];
+    const isNx = b => { if (!b) return false; const e = b.girder === 'Custom' ? b.cust : GIRDERS[b.girder]; return !!(e && e.next); };
+    if (!isNx(P.base) && !ks.length) return 0;
+    return (ks.length ? ks.every(k => isNx(BR.effBase(P, k))) : isNx(P.base)) ? NX_C : 0;
+  }
+  function fold(R, Nb, OL) {
+    const sum = a => Array.from({ length: Nb }, (_, b) => (+a[2 * b] || 0) + (+a[2 * b + 1] || 0));
+    const stems = { N: R.N, ub: R.ub, xbar: R.xbar, c: R.c, S2: R.S2, trib: R.trib, deck: R.deck, dc1: R.dc1, dc2: R.dc2, dw: R.dw, pl: R.pl, cls: R.cls, ...(R.ut ? { ut: R.ut, uf: R.uf } : {}) };
+    const bcls = Array.from({ length: Nb }, (_, b) => { const a = R.cls[2 * b], c = R.cls[2 * b + 1], ext = b === 0 ? a : b === Nb - 1 ? c : null;
+      return ext || ([a, c].find(k => k === 'int-sw' || k === 'ext-sw') || ([a, c].includes('first-int') ? 'first-int' : 'interior')); });
+    const ub = Array.from({ length: Nb }, (_, b) => (R.ub[2 * b] + R.ub[2 * b + 1]) / 2);
+    const per = R.per.map(L => Object.assign({}, L, { rSt: L.r.slice(), r: sum(L.r) }));
+    const out = Object.assign({}, R, { N: Nb, ub, c: ub.map(x => x - R.xbar), trib: sum(R.trib), deck: sum(R.deck), haunch: sum(R.haunch), sip: sum(R.sip), dc1: sum(R.dc1), dc2: sum(R.dc2),
+      dw: sum(R.dw), pl: sum(R.pl), ...(R.ut ? { ut: sum(R.ut), uf: sum(R.uf) } : {}), cls: bcls, per, stems, nx: { c: NX_C, Nst: R.N, OL } });
+    out.steps = foldSteps(R, out, Nb);
+    return out;
+  }
+  function foldSteps(R, F, Nb) {
+    const side = (b, j) => (j === 1 ? 'left' : 'right') + (b === 0 && j === 1 || b === Nb - 1 && j === 2 ? ', outer' : '') + ' stem';
+    const ren = s => { const m = /^dl\.G(\d+)\.(.+)$/.exec(s.id); if (!m) {
+        if (s.id === 'dl.xbar') return Object.assign({}, s, { label: 'Centroid of the NEXT stems (each stem a stringer) from the left deck edge', eq: '\\frac{\\sum x_{i}}{N_{st}}' });
+        if (s.id === 'dl.S2') return Object.assign({}, s, { label: 'Sum of the squared stem offsets (pile-cap method, each NEXT stem a stringer)' });
+        return s; }
+      const k = +m[1] - 1, b = Math.floor(k / 2), j = k % 2 + 1;
+      return Object.assign({}, s, { id: `dl.G${b + 1}.st${j}.${m[2]}`, label: String(s.label || '').replace(/^G\d+:/, `G${b + 1}, ${side(b, j)}:`) }); };
+    const st = R.steps.map(ren), top = st.filter(s => !/^dl\.G\d+\./.test(s.id)), out = top.slice();
+    const n4 = v => St().n(v, 4), ref = `${ED} Art. 3.5.1; MassDOT Bridge Manual Part I 3.5.4.2 (each NEXT stem a stringer)`;
+    for (let b = 0; b < Nb; b++) {
+      const G = `dl.G${b + 1}.`; out.push(...st.filter(s => s.id.indexOf(G) === 0));
+      const sy = (sym, j) => (/\}$/.test(sym) ? sym.replace(/\}$/, `,st${j}}`) : `${sym}_{st${j}}`);
+      const two = (id, label, sym, a) => out.push(St().step({ id: G + id, label: `G${b + 1}: ${label} (the sum of its two stems)`, sym, eq: `${sy(sym, 1)} + ${sy(sym, 2)}`, sub: `${n4(a[2 * b])} + ${n4(a[2 * b + 1])}`, value: (+a[2 * b] || 0) + (+a[2 * b + 1] || 0), unit: 'klf', d: 4, ref }));
+      R.per.forEach(L => two(L.id, `share of the ${String(L.desc).toLowerCase()} (${L.cat}, ${DIST[L.dist] || L.dist})`, 'w', L.r));
+      two('DC2', 'DC2 on the long-term composite section', 'w_{DC2}', R.dc2);
+      two('DW', 'DW on the long-term composite section', 'w_{DW}', R.dw);
+      if (R.pl.some(v => v)) two('PL', 'pedestrian live load', 'w_{PL}', R.pl);
+      if (R.ut) { two('UT', 'utilities', 'w_{UT}', R.ut); two('UF', 'future utility allowance on the noncomposite section', 'w_{UF}', R.uf); }
+    }
+    return out;
   }
   const CACHE = { key: '', R: null };
   function distribute(P) {
     if (!on(P) || checks(P).length || !P.base) return null;
     const x = P.xs, q = x.dl, b = P.base, m = b.mat || {}, wc = +m.wcdLoad || +m.wcd, ts = b.tsSeparate ? +b.tsDL : +b.ts;
-    const key = JSON.stringify([x.nb, x.bays, x.ohL, x.ohR, q, wc, ts]); if (CACHE.key === key) return CACHE.R;
+    const nxc = nxStem(P);   // NX-O2 (engineer 2026-11-26): a NEXT bridge: each stem a stringer (fold, above); 0: per girder line, as before
+    const key = JSON.stringify([x.nb, x.bays, x.ohL, x.ohR, q, wc, ts, nxc]); if (CACHE.key === key) return CACHE.R;
     const N = x.nb, pos = [0]; (x.bays || []).forEach(s => pos.push(pos[pos.length - 1] + s));
+    const posSt = nxc ? pos.flatMap(v => [v - nxc, v + nxc]).map(v => v + nxc) : null;   // the stems from the left stem of G1
     const Wd = deckWidth(P), err = [];
     const sw = s => { const v = q['sw' + s] || {}; return +v.w > 0 ? +v.w : 0; }, swt = s => +((q['sw' + s] || {}).t) || 0;
     // PR 9: the deck edges (barrier, or curb and railing) and the optional cross-section inputs through the steel app's own functions
     // (EDGE: edgeIn, bridgeEff, edgeLoads, xsIn). A barrier with none of the new inputs gives the same line load, x and traffic face as before.
     const Ed = EDGE.edgeIn(edgesOf(q), err), xi = EDGE.xsIn(xsInOf(q, sw), err); if (err.length) return null;
-    const edges = EDGE.edgeLoads(EDGE.bridgeEff({ wc }, Ed), xi.wcA), med = q.med || {};
-    const R = dead({ Nb: N, OL: +x.ohL, ts, fL: Ed.L.f, fR: Ed.R.f }, { pos, Wdeck: Wd },
-      { method: q.method, ped: 0, swL: sw('L'), swThkL: swt('L'), swR: sw('R'), swThkR: swt('R'), medW: +med.w > 0 ? +med.w : 0, medThk: +med.w > 0 ? +med.t || 0 : 0, medJoint: med.joint ? 'yes' : 'no',
+    const gx = { L: geoOf(q.barL), R: geoOf(q.barR) }, geo = sd => (gx[sd] && gx[sd].ok ? gx[sd] : null);   // BARG
+    const edges = EDGE.edgeLoads(EDGE.bridgeEff({ wc }, Ed), xi.wcA).map(E => (/^bar[LR]$/.test(E.id) && geo(E.side) ? Object.assign({}, E, { x: geo(E.side).xc }) : E)), med = q.med || {};   // BARG: at the centroid x̄
+    const args = (ped, swL, swR) => [nxc ? { Nb: 2 * N, OL: +x.ohL - nxc, ts, fL: Ed.L.f, fR: Ed.R.f } : { Nb: N, OL: +x.ohL, ts, fL: Ed.L.f, fR: Ed.R.f }, { pos: nxc ? posSt : pos, Wdeck: Wd },
+      { method: q.method, ped, swL, swThkL: swt('L'), swR, swThkR: swt('R'), medW: +med.w > 0 ? +med.w : 0, medThk: +med.w > 0 ? +med.t || 0 : 0, medJoint: med.joint ? 'yes' : 'no',
         fws: xi.fws !== null ? xi.fws : +q.fws || 0, uwc: wc, uwcA: xi.wcA, hh: 0, sip: 0, bf: 0,
         fenceL: xi.fenceL, fenceXL: xi.fenceXL, fenceR: xi.fenceR, fenceXR: xi.fenceXR, wsThk: xi.wsThk, wsGam: xi.wsGam,
-        edges, extra: (q.extra || []).map((r, i) => ({ desc: r.name || `Added line load ${i + 1}`, cat: r.cat, x: +r.x, plf: +r.plf, dist: r.dist || 'auto' })), ovl: xi.ovl, ovr: null, bcls: null });
+        edges, extra: (q.extra || []).map((r, i) => ({ desc: r.name || `Added line load ${i + 1}`, cat: steelCat(r.cat), x: +r.x, plf: +r.plf, dist: r.dist || 'auto' })), ovl: xi.ovl, ovr: null, bcls: null }];
+    const A0 = args(0, sw('L'), sw('R')), R0 = byClass(dead(...A0), A0[0], A0[2]);   // the dead loads: the same call as before PL-A (ped 0); MD353: MassDOT by beam class
+    const R = nxc ? fold(R0, N, +x.ohL - nxc) : R0;   // NX-O2: the stems' shares summed per beam
     const out = Object.assign({}, R, { wc, ts, Wd, edge: Ed });
+    // BARG: a barrier from its geometry: its step dl.load.bar<L|R> (dead()'s "line load as entered") becomes the shared file's worked steps
+    // (shoelace / closed form, w = A/144 γ, b_deck, x̄), the weight keeping the id; geo: the shapes (Loads tab, Report)
+    if (geo('L') || geo('R')) {
+      out.geo = { L: geo('L'), R: geo('R') };
+      out.steps = R.steps.flatMap(st => { const m = /^dl\.load\.bar([LR])$/.exec(st.id), G = m && geo(m[1]); if (!G) return [st];
+        return window.SharedBarrier.steps(G, { prefix: 'dl', base: `load.bar${m[1]}.geo`, wId: `load.bar${m[1]}`, wLabel: `${m[1] === 'L' ? 'Left' : 'Right'} barrier (DC2), from its cross-section (Cross-section tab, deck edges)`,
+          wNote: `Load point: the barrier's centroid x̄_bar = ${n3(G.xc)} ft from the ${m[1] === 'L' ? 'left' : 'right'} deck edge (engineer 2026-11-24; an entered barrier weight acts at half the barrier width, b/2 = ${n3(G.bDeck / 2)} ft).` }); });
+    }
+    // UT-N: rows of the noncomposite categories (stored 'UTN' and 'UF'; dead() was given the steel categories 'UT' and 'UF'): each row
+    // of the result gets its stored category (cat0), and the shares are summed per stored category (xu: utc the composite utilities of
+    // PL-A, utn, uf). No such row (every project saved before): nothing added, the result as before.
+    const X0 = q.extra || [], c0 = L => { const m = /^u(\d+)$/.exec(L.id || ''); return m && X0[+m[1]] ? X0[+m[1]].cat : null; };
+    if (R.per.some(L => c0(L) === 'UTN' || c0(L) === 'UF')) {
+      out.per = R.per.map(L => (c0(L) === 'UTN' || c0(L) === 'UF' ? Object.assign({}, L, { cat0: c0(L) }) : L));
+      const sum = f => R.ub.map((_, i) => out.per.filter(f).reduce((a, L) => a + L.r[i], 0));
+      out.xu = { utc: sum(L => L.cat === 'UT' && !L.cat0), utn: sum(L => L.cat0 === 'UTN'), uf: sum(L => L.cat0 === 'UF'),
+        hasC: out.per.some(L => L.cat === 'UT' && !L.cat0), hasN: out.per.some(L => L.cat0 === 'UTN'), hasF: out.per.some(L => L.cat0 === 'UF') };
+    }
+    // PL-A: the pedestrian live load, by a second call of the steel app's dead() with ped and only the sidewalks wider than 2.0 ft
+    // (3.6.1.6); each line load's shares do not depend on the other loads, so only its pedestrian rows, shares and steps are taken
+    const ped = +q.ped > 0 ? +q.ped : 0, pw = s => (sw(s) > PED_MIN + 1e-9 ? sw(s) : 0);
+    if (ped > 0) { const A2 = args(ped, pw('L'), pw('R')), R2a = byClass(dead(...A2), A2[0], A2[2]), R2 = nxc ? fold(R2a, N, +x.ohL - nxc) : R2a, per = R2.per.filter(L => L.cat === 'PL');
+      out.ped = { q: ped, per, pl: R2.pl.slice(), narrow: ['L', 'R'].filter(s => sw(s) > 0 && !pw(s)), none: !per.length, ...(nxc ? { plSt: R2.stems.pl.slice() } : {}),
+        steps: R2.steps.filter(s => /^dl\.(load\.ped[LR]|G\d+\.(st[12]\.)?(ped[LR]|PL))$/.test(s.id)) }; }
     CACHE.key = key; CACHE.R = out; return out;
   }
+  /* pl(P) (PL-A): the pedestrian live load of the bridge: { q (psf), per: [the line loads], pl: [klf per girder line], narrow: [sides whose
+     sidewalk is 2.0 ft or narrower: no pedestrian load, 3.6.1.6], none, steps }; null when no pedestrian load is entered or not distributed */
+  function pl(P) { const R = distribute(P); return R && R.ped ? R.ped : null; }
   /* line(P, g): { DC2, DW } of girder line g (1-based) when distributed, else null. PR 9: with added line loads of category DC1, also
      DC1 = the line's share of them (added to the engine's w_NC, the non-composite DC1 on the bare girder; engine/design.js one()). */
   function line(P, g) { const R = distribute(P); if (!R) return null; const o = { DC2: R.dc2[g - 1], DW: R.dw[g - 1] };
+    // PL-A: utility line loads (UT) are DW (3.5.1): the line's share added to its DW (no UT row: DW exactly as before); PL its own value
+    // UT-N: with noncomposite rows (R.xu) the composite share is summed from the composite rows only; their own shares are UTN and UF
+    if (R.xu) { if (R.xu.hasC) { o.UT = R.xu.utc[g - 1]; o.DWonly = o.DW; o.DW = o.DW + o.UT; } if (R.xu.hasN) o.UTN = R.xu.utn[g - 1]; if (R.xu.hasF) o.UF = R.xu.uf[g - 1]; }
+    else if (R.ut && R.per.some(L => L.cat === 'UT')) { o.UT = R.ut[g - 1]; o.DWonly = o.DW; o.DW = o.DW + o.UT; }
+    if (R.ped && R.ped.pl[g - 1] !== 0) o.PL = R.ped.pl[g - 1];
     const d1 = R.per.filter(L => L.cat === 'DC1'); if (d1.length) o.DC1 = d1.reduce((a, L) => a + L.r[g - 1], 0); return o; }
   /* stepsFor(P, g): the worked steps of the distribution that give line g its DC2 and DW (ids dl.*): x̄, Σc² (pile-cap), each line load,
      the line's share of each and its DC2 and DW sums (dead()'s DC1 steps left out: the engine's own DC1 is worked on the Loads & LLDF tab) */
   function stepsFor(P, g) {
     const R = distribute(P); if (!R) return [];
-    const G = `dl.G${g}.`, keep = s => !/^dl\.G\d+\./.test(s.id) || (s.id.indexOf(G) === 0 && !/\.(trib|deck|haunch|sip|DC1)$/.test(s.id));
-    return R.steps.filter(keep);
+    const G = `dl.G${g}.`, keep = s => !/^dl\.G\d+\./.test(s.id) || (s.id.indexOf(G) === 0 && !/\.(trib|deck|haunch|sip|DC1|UF)$/.test(s.id));
+    let S = R.steps.filter(keep);
+    // UT-N: with noncomposite rows, the steel app's steps of the line: each share named by its category here, the UT sum split into the
+    // composite utilities (this app's PL-A category) and the noncomposite ones, and the UF sum kept (the steel app's own step)
+    const xu = R.xu;
+    if (xu) {
+      const i = g - 1, rowsOf = f => R.per.filter(f).map(L => n4(L.r[i])).join(' + ') || '0';
+      S = R.steps.filter(s => !/^dl\.G\d+\./.test(s.id) || (s.id.indexOf(G) === 0 && !/\.(trib|deck|haunch|sip|DC1)$/.test(s.id) && !(/\.UF$/.test(s.id) && !xu.hasF) && !(/\.UT$/.test(s.id) && !xu.hasC)));
+      S = S.map(s => { const m = /^dl\.G\d+\.(u\d+)$/.exec(s.id), L = m && R.per.find(q => q.id === m[1]);
+        return L && L.cat0 ? Object.assign({}, s, { label: `G${g}: share of the ${L.desc.toLowerCase()} (${CATN[L.cat0]}, ${DIST[L.dist] || L.dist})` }) : s; });
+      S = S.map(s => { const L = /^dl\.load\.u\d+$/.test(s.id) ? R.per.find(q => 'dl.load.' + q.id === s.id) : null; return L && L.cat0 ? Object.assign({}, s, { label: `${L.desc} (${CATN[L.cat0]})` }) : s; });
+      if (xu.hasC) S = S.map(s => s.id === G + 'UT' ? Object.assign({}, s, { sub: rowsOf(L => L.cat === 'UT' && !L.cat0), value: xu.utc[i] }) : s);
+      if (xu.hasN) S.push(St().step({ id: G + 'UTN', label: `G${g}: utilities on the noncomposite section (DW factors)`, sym: 'w_{UT}', eq: '\\sum w', sub: rowsOf(L => L.cat0 === 'UTN'), value: xu.utn[i], unit: 'klf', d: 4, ref: `${ED} Art. 3.5.1, Table 3.4.1-2; as the Steel Bridge app`,
+        note: 'On the precast girder alone, added to w_NC (§ld.ut.wNC); Strength I γ_DW, Service 1.00 (§ld.ut.gUT).' }));
+      S = S.map(s => s.id === G + 'UF' ? Object.assign({}, s, { ref: `${ED} Table 3.4.1-2; as the Steel Bridge app`, note: 'On the precast girder alone, added to w_NC (§ld.ut.wNC); γ 1.25 or 0: present or absent, whichever governs (§ld.ut.abs).' }) : s);
+    }
+    // PL-A: a utility (UT) row: the steel app's step relabelled (this app: DW, on the composite section) and the DW the engine takes
+    const q = line(P, g);
+    if (q && q.UT != null) {
+      S = S.map(s => s.id === G + 'UT' ? Object.assign({}, s, { label: `G${g}: utilities (DW)`, ref: `${ED} Art. 3.5.1` }) : s);
+      S.push(St().step({ id: G + 'DWt', label: `G${g}: DW the girder design takes (wearing surface and overlays + utilities), on the composite section`, sym: 'w_{DW}', eq: 'w_{DW,ws} + w_{UT}', sub: `${n4(q.DWonly)} + ${n4(q.UT)}`, value: q.DW, unit: 'klf', d: 4, ref: `${ED} Art. 3.5.1, Table 3.4.1-2`,
+        note: 'Utilities are DW (3.5.1) and take γ_DW; they act with the wearing surface on the composite section (on the continuous unit when the spans are made continuous). A utility hung before the deck is cast can be entered as a DC1 line load instead (bare girder, γ_DC).' }));
+    }
+    // PL-A: the pedestrian live load: its line loads, this line's shares and its w_PL (the steel app's steps)
+    if (R.ped) S = S.concat(R.ped.steps.filter(keep));
+    return S;
   }
   /* withSteps(Wl, P): the Loads & LLDF worked steps (engine/worked.js loads(): { steps, pairs, paths }) with the distribution's steps of the
      line shown appended, and the DC2 / DW input steps (ld.wDC2, ld.wDW) saying where their value comes from (§ link to the line's sum).
      Wl is changed and returned; nothing when not distributed. */
   function withSteps(Wl, P) {
     if (!Wl || !on(P) || !distribute(P)) return Wl;
-    const g = window.PSBDesign.sel(P).g;
+    const g = window.PSBDesign.sel(P).g, q0 = line(P, g);
     Wl.steps = Wl.steps.map(s => s.id === 'ld.wDC2' || s.id === 'ld.wDW' ? Object.assign({}, s, { label: `${s.id === 'ld.wDC2' ? 'DC2 superimposed dead load' : 'DW wearing surface'} (distributed to G${g})`,
-      note: `Distributed to girder line G${g} by the Steel Bridge app's method (§dl.G${g}.${s.id === 'ld.wDC2' ? 'DC2' : 'DW'}); on the composite section.` }) : s).concat(stepsFor(P, g));
-    const q = line(P, g);   // PR 9: added DC1 line loads: the line's share, added to w_NC (§dl.G<g>.DC1x)
+      note: `Distributed to girder line G${g} by the Steel Bridge app's method (§dl.G${g}.${s.id === 'ld.wDC2' ? 'DC2' : q0 && q0.UT != null ? 'DWt' : 'DW'}); on the composite section.` }) : s).concat(stepsFor(P, g));
+    const q = q0;   // PR 9: added DC1 line loads: the line's share, added to w_NC (§dl.G<g>.DC1x)
+    // UT-N: the noncomposite utilities of the line are also in w_NC (§ld.ut.wNC: the sum; their load factors below it)
+    if (q && (q.UTN || q.UF)) Wl.steps = Wl.steps.map(s => s.id === 'ld.wDC1' ? Object.assign({}, s, { note: `${s.note ? s.note + ' ' : ''}w_NC includes G${g}'s noncomposite utilities of the Cross-section tab${q.UTN ? `, w_UT = ${St().n(q.UTN, 4)} klf (§dl.G${g}.UTN)` : ''}${q.UF ? `, w_UF = ${St().n(q.UF, 4)} klf (§dl.G${g}.UF)` : ''}: §ld.ut.wNC.` }) : s);
     if (q && q.DC1 != null) {
       const R = distribute(P), parts = R.per.filter(L => L.cat === 'DC1'), n4 = v => St().n(v, 4);
       Wl.steps = Wl.steps.map(s => s.id === 'ld.wDC1' ? Object.assign({}, s, { note: `${s.note ? s.note + ' ' : ''}w_NC includes G${g}'s share of the added DC1 line loads of the Cross-section tab, ${n4(q.DC1)} klf (§dl.G${g}.DC1x).` }) : s);
@@ -361,5 +566,7 @@
     }
     return Wl;
   }
-  window.PSBBridgeDL = { edgeFace, llFace, CATS, XDIST, OWNER_METHOD, ownerMethod, onOwner, withSteps, METHODS, DIST, defaults, on, checks, distribute, line, stepsFor, deckWidth, dead };
+  // MD353 (2026-12-05): the method names shown (the copied METHODS above stay the steel app's): MassDOT now by beam class
+  const METHOD_NAMES = Object.assign({}, METHODS, { massdot: 'MassDOT 3.5.3 (superimposed DC and the pedestrian load by beam class: pile cap or equal; wearing surface equally)' });
+  window.PSBBridgeDL = { METHOD_NAMES, byClass, CATN, NX_C, nxStem, fold, pl, PED_MIN, MOUNT_H, mountH, mountable, edgeFace, llFace, CATS, XDIST, OWNER_METHOD, ownerMethod, onOwner, withSteps, METHODS, DIST, defaults, on, checks, distribute, line, stepsFor, deckWidth, dead };
 })();

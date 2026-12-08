@@ -17,7 +17,7 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`));
+const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`));
 const UI = ['outkit', 'vizkit', 'section', 'inputs'].map(n => path.join(APP, `ui/${n}.js`));
 const W = loadShared('steps.js', ...PBD, ...ENG, ...UI, 'report.js', ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const W0 = loadShared(...PBD);   // the moved engine alone: the old library
@@ -56,7 +56,7 @@ test('PS-30 / PS-32 (1): the library = the CTDOT plates (A, I, y_b, h, width; S 
     assert.equal(g.wsw, A / 144 * (+D0.mat.wcLoad || +D0.mat.wc), `${n}: self-weight A / 144 × w_c (the engine's load unit weight)`);
   }
   OLD.forEach(n => { assert.ok(!(n in G), n + ' removed'); assert.deepEqual(J(S.LEGACY[n]), J(G0[n]), n + ': kept in PSBSections.LEGACY byte for byte'); });
-  const rest = Object.keys(G0).filter(n => !OLD.includes(n)); rest.forEach(n => assert.deepEqual(J(G[n]), n === 'NEXT 28F' ? J(Object.assign({}, G0[n], { pMax: Object.assign({}, G0[n].pMax, { I: 92836 }) })) : J(G0[n]), n + ' unchanged'));   // PS-38: NEXT 28F I at 144 in (psbridge-ps38.test.mjs)
+  const rest = Object.keys(G0).filter(n => !OLD.includes(n)); rest.forEach(n => { const g0 = S.NEXT_FT.some(f => f.name === n) ? Object.assign({}, G0[n], { flangeT: 4 }) : G0[n]; assert.deepEqual(J(G[n]), n === 'NEXT 28F' ? J(Object.assign({}, g0, { pMax: Object.assign({}, G0[n].pMax, { I: 92836 }) })) : J(g0), n + ' unchanged'); });   // PS-38: NEXT 28F I at 144 in (psbridge-ps38.test.mjs); NF-4: the NEXT F flange 4 in (psbridge-next-flange.test.mjs)
   assert.deepEqual(Object.keys(G), [...rest.slice(0, rest.indexOf('Deck slab 12×48 (solid)')), ...PLATE.slice(0, 8).map(r => r[0]), 'Deck slab 12×48 (solid)', 'Deck slab 18×48 (solid)', ...PLATE.slice(8).map(r => r[0]), ...S.ORDER_MD, 'Custom'], 'order');   // PS-37: the MassDOT sections before Custom
   // the box webs follow from the plate areas: A = w h − (w − 2 t_w)(h − 11) + 18 (void chamfers) − 13.9 (keys, ¾ in chamfers)
   PLATE.slice(0, 8).forEach(([n, h, w, A]) => { const tw = G[n].bw / 2; assert.equal(tw, /BIII|BIV/.test(n) ? 6 : 5, n); assert.ok(Math.abs(w * h - (w - 2 * tw) * (h - 11) + 18 - 13.9 - A) < 0.06, n + ': area from the walls'); });

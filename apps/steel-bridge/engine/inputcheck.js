@@ -6,7 +6,7 @@
      path: the project field (e.g. xs.sidewalks.L.fenceX); the page finds the input tab and the field from it (index.html tabOf / fieldOf).
      src:  where the check lives: 'model' (engine/model.js validate), 'loads' (engine/loads.js compute: its own input checks, message by
            message given the field they are about), 'analysis', 'stiffeners', 'crossframes', 'splices' (the input checks of those engines,
-           repeated here with the engines' own messages, on the project's own entries), 'pending' (new checks, Decision pending engineer review).
+           repeated here with the engines' own messages, on the project's own entries), 'pending' (new checks added by this app; the id is kept).
      cell: the row of a list input (span lengths, girder spacings, skews) the error is about, when known.
      host: the output tab that holds the field, for the few inputs that live on an output tab (Flexure f_ℓ, Constructibility f_ℓ, Rating φ,
            Welds inputs, Custom demand tables, demand source choices).
@@ -30,13 +30,15 @@
   }
 
   /* ---------- the loads module (engine/loads.js compute): its messages, each given the field it is about ---------- */
-  const EDGE_KEY = { 'the barrier width': 'bw', 'the barrier weight': 'bwt', 'the curb width': 'cw', 'the curb height': 'ch', 'the railing weight': 'rw', 'the railing load point': 'rp', 'the railing traffic face': 'rf', 'the edge to traffic face': 'face' };
+  const EDGE_KEY = { 'the barrier width': 'bw', 'the barrier weight': 'bwt', 'the curb width': 'cw', 'the curb height': 'ch', 'the railing weight': 'rw', 'the railing load point': 'rp', 'the railing traffic face': 'rf', 'the edge to traffic face': 'face',
+    'the barrier base width': 'bDims.b', 'the barrier top width': 'bDims.bt', 'the barrier height': 'bDims.h', 'the barrier points': 'bPts', 'the barrier unit weight': 'bGam' };   // BARG (2026-11-24): the barrier geometry (shared/barrier.js messages)
   const DL_KEY = { swL: 'xs.sidewalks.L.w', swThkL: 'xs.sidewalks.L.t', swR: 'xs.sidewalks.R.w', swThkR: 'xs.sidewalks.R.t', medW: 'xs.median.w', medThk: 'xs.median.t', ped: 'xs.sidewalks.ped' };
   const ROW_F = { Description: 'name', 'Location from left deck edge': 'x', 'Line load': 'plf', Weight: 'psf', Thickness: 'thk', 'Unit weight': 'gam' };
   function loadsPath(msg, P) {
     const xs = P.xs || {}, opt = v => (v == null || v === '' || (typeof v === 'number' && isNaN(v))) ? null : pd(v);
     let m;
     if (/^Appurtenance concrete unit weight/.test(msg)) return 'xs.wcA';
+    if (/^Mountable sidewalk curb height/.test(msg)) return 'xs.sidewalks.mountH';   // Q1 (sb-ridot-curb, 2026-11-26)
     if ((m = msg.match(/^(Left|Right) sidewalk railing or fence: the weight/))) return `xs.sidewalks.${SIDE[m[1]]}.fence`;
     if ((m = msg.match(/^(Left|Right) sidewalk railing or fence: its position/))) return `xs.sidewalks.${SIDE[m[1]]}.fenceX`;
     if (/^Wearing surface by thickness/.test(msg)) { const w = xs.ws || {}; return opt(w.thk) > 0 ? 'xs.ws.gam' : 'xs.ws.thk'; }
@@ -79,7 +81,7 @@
     if (!(S.imf >= 0)) add('analysis', 'analysis.imf', 'Dynamic load allowance must be zero or positive.');
     if (!(S.deflLimit > 0)) add('analysis', 'analysis.deflLimit', 'The live load deflection limit L/… must be positive.');
     if (!['none', '15', 'dl'].includes(S.crack)) add('analysis', 'analysis.crack', 'Cracked zones must be "none", "15" or "dl".');
-    // Decision (pending engineer review): an entered q_CL below zero is not used (engine/analysis.js clOf takes the owner's or the 20 psf default
+    // Assumption (this app's rule): an entered q_CL below zero is not used (engine/analysis.js clOf takes the owner's or the 20 psf default
     // instead), and an entered finishing machine load below zero is not applied (fmOf): both would compute with a value the user did not choose.
     if (a.clCalc === true && a.qCL !== '' && a.qCL != null && !(isNum(+a.qCL) && +a.qCL >= 0)) add('pending', 'analysis.qCL', 'Construction live load q_CL must be zero or positive (blank: the owner\'s value or 20 psf).');
     const fm = a.fm || {}; if (fm.P !== '' && fm.P != null && !(isNum(+fm.P) && +fm.P >= 0)) add('pending', 'analysis.fm.P', 'Finishing machine load P_fm must be zero or positive (blank: none).');

@@ -30,7 +30,7 @@
   const rtx = c => !c ? '—' : isFinite(c.ratio) ? fmt(c.ratio, 3) : c.ng ? (Number.isNaN(c.ratio) ? esc(c.ng) : `∞ (${esc(c.ng)})`) : '—';
   const OHF = [['a', 'Bracket horizontal projection a', 'in'], ['hb', 'Bracket vertical projection h<sub>b</sub>', 'in'], ['wOH', 'Deck width carried by the brackets', 'in'], ['tOH', 'Overhang deck thickness', 'in'],
     ['wc', 'w<sub>c</sub>', 'kcf'], ['qForm', 'Overhang forms', 'ksf'], ['wScreed', 'Screed rail', 'k/ft'], ['wRail', 'Railing', 'k/ft'], ['wWalk', 'Walkway', 'k/ft'], ['qCL', 'Construction LL', 'ksf'],
-    ['bCL', 'Width with construction LL', 'in'], ['Pfm', 'Finishing machine (per bracket)', 'kip'], ['Rh', 'R<sub>h</sub> (overhang checks)', ''], ['Cb', 'C<sub>b</sub> (overhang checks)', '']];
+    ['bCL', 'Width with construction LL', 'in'], ['Pfm', 'Finishing machine (per bracket)', 'kip'], ['Cb', 'C<sub>b</sub> (overhang checks)', '']];   // OHRH (2026-12-03): R_h no longer an input (computed per row)
 
   function css() {
     if (document.getElementById('cn-css')) return;
@@ -49,7 +49,7 @@
   /* f_ℓ during deck placement entered (first order, ksi): saved in the project, P.constr.flC; absent, not a number or ≤ 0: none entered
      (the skew value of C6.10.1 is used: engine/framing.js design, SB2-W1) */
   const flOf = P => { const v = P.constr && +P.constr.flC; return isFinite(v) && v > 0 ? v : 0; };
-  const flTxt = D => `f<sub>ℓ</sub> during deck placement ${D.flSrc === 'entered' ? `${fmt(D.fl, 2)} ksi as entered` : `from skew (C6.10.1; largest support skew ${fmt(D.flS.skMax, 1)}° ${D.flS.skMax > 20 + 1e-9 ? `&gt; 20°: γf<sub>ℓ,skew</sub> = ${esc(D.flS.steps[0].sub)} = ${fmt(D.fl, 2)} ksi` : '≤ 20°: 0'}; <a href="#" data-gotab="cf">Cross-frames tab</a>)`}`;
+  const flTxt = D => `f<sub>ℓ</sub> during deck placement ${D.flSrc === 'entered' ? `${fmt(D.fl, 2)} ksi as entered` : D.flS && D.flS.off ? `0: ${esc(window.SBDFraming.flWhy(D.flS))} (<a href="#" data-sbset="framing.flSkOn">Settings</a>; the estimate is worked on the <a href="#" data-gotab="cf">Cross-frames tab</a>)` : `from skew (C6.10.1, p. 6-160: ${esc(window.SBDFraming.flWhy(D.flS))}; ${D.flS.f0 > 0 ? `γf<sub>ℓ,skew</sub> = ${esc((D.flS.steps.find(t => t.id === 'fl') || {}).sub || '')} = ${fmt(D.fl, 2)} ksi, the largest on the girder taken as DC over its length` : '0'}; <a href="#" data-gotab="cf">Cross-frames tab</a>)`}`;
 
   /* build(ctx): the calculation without the page (the tab, the Report tab). ctx = { P, g, src: 'project' | 'file' (else the tab's own),
      pl (hand-off payload; else the tab's file), plName }. Brace points and f_ℓ: engine/framing.js design() (the Framing &amp; bracing tab; f_ℓ entered,
@@ -106,7 +106,8 @@
     S.key = key(ctx);
   }
 
-  const stepLi = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="no"' : ''}><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`;
+  /* SBNG (2026-11-24): a step that a failing check row (GS14–GS16, OH1–OH5: c.step) links to red with "NG" (ui/sub.js mark); display only */
+  const stepLi = (s, ST) => { const k = window.SBDSub.mark(s, ST); return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>` };
   const A = '10th Ed. Art. ', OPEN = new Set(), TPX = (...ks) => ks.map(k => window.SBDFlexureUI.TP[k]).filter(Boolean);
 
   /* ---------- topics of the worked steps (presentation spec A, 2026-10-31; as ui/shear.js): deck placement (6.10.3) and the overhang brackets ---------- */
@@ -124,9 +125,10 @@
     { key: 'ohl', title: 'Overhang bracket loads', ref: A + '6.10.3.4, C6.10.3.4', ids: /^oh\.(Fl|Pl|Ml|Mu)$/, res: /^oh\.Ml$/ },
     { key: 'ohs', title: 'Overhang: flange stresses and lateral bending', ref: A + '6.10.3.2.1', ids: /^oh\.(AF|fbu|fl\d+\.)/, res: /^oh\.fbu$/ },
     { key: 'ohr', title: 'Overhang: resistances', ref: A + '6.10.8.2, 6.10.1.9.1', ids: /^oh\.(Dc|k|Fcrw|FLB|LTB|rt)$/ },
+    { key: 'ohh', title: 'Overhang: hybrid factor', ref: A + '6.10.1.10.1', ids: /^oh\.rh\./, res: /^oh\.rh\.Rh$/ },
     { key: 'ohc', title: 'OH1 to OH5: checks', ref: A + '6.10.3.2', ids: /^oh\..*\.ok$/ }] };
   const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
-  const stepsHtml = (list, kind) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: stepLi });
+  const stepsHtml = (list, kind, checks) => { const ST = checks ? window.SBDSub.stepSt(window.SBDSub.rows(checks)) : null; return window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: q => stepLi(q, ST) }); };   // SBNG: checks, the rows whose failing steps are marked
   // SBTS: cs (0 the reported case, 1 the other sign case) on the § link, so that it shows that case's worked steps first
   const csA = cs => (cs == null ? '' : ` data-cncase="${cs}"`);
   const ckRows = (checks, gov, cs) => checks.map(c => `<tr${gov === c ? ' class="cn-gov"' : ''}><td class="lft">${esc(c.id)} ${tt(c.title)}</td><td>${fmt(c.demand, 2)} ${esc(c.unit)}</td><td>${fmt(c.capacity, 2)} ${esc(c.unit)}</td><td class="${cls(c.ratio)}">${rtx(c)}</td><td class="lft">${esc(c.ref.replace('AASHTO LRFD 10th Ed. ', ''))}</td><td><a class="wk" href="#st-${esc(c.step)}"${csA(cs)}>§</a></td></tr>`).join('');
@@ -142,12 +144,16 @@
       + `<section class="sec"><div class="secHead">Constructibility (deck placement): demands and options</div><div class="secBody">
       <div class="fRow"><label for="cn_src">Demands</label><select id="cn_src">${opt('project', 'This project (analysis, pour sequence)', srcOf(P))}${opt('file', 'Hand-off file (GirderDetail → ST-Girder)', srcOf(P))}${window.SBDCustomDemands ? opt('custom', 'Custom (entered)', srcOf(P)) : ''}</select></div>
       ${srcOf(P) === 'file' ? `<div class="fRow"><label for="cn_file">File</label><input type="file" id="cn_file" accept=".json,application/json"><span class="unit">${esc(S.plName)}</span></div>` : ''}
-      <div class="fRow"><label for="cn_flC">f<sub>ℓ</sub> during deck placement (first order; blank or 0: from skew, C6.10.1)</label><input type="number" step="any" min="0" id="cn_flC" value="${flOf(P) || ''}" placeholder="${fmt(window.SBDFraming.design(P, ctx.g).fl, 2)} (skew)"><span class="unit">ksi (GS14, GS15; saved with the project)</span></div>
+      ${(() => { const skOn = window.SBDFraming.skOn(P.framing);   // SKOFF (2026-12-01): what blank or 0 means with the C6.10.1 setting on and off
+        return `<div class="fRow"><label for="cn_flC">f<sub>ℓ</sub> during deck placement (first order; blank or 0: ${skOn ? 'from skew, C6.10.1' : 'none, the C6.10.1 skew estimate is off in <a href="#" data-sbset="framing.flSkOn">Settings</a>'})</label><input type="number" step="any" min="0" id="cn_flC" value="${flOf(P) || ''}" placeholder="${skOn ? `${fmt(window.SBDFraming.design(P, ctx.g).fl, 2)} (skew)` : '0 (off)'}"><span class="unit">ksi (GS14, GS15; saved with the project)</span></div>`; })()}
       <p class="note">M<sub>c</sub> = ${nf(GP.cdc)}M<sub>DCc</sub> + ${nf(GP.ccl)}M<sub>CL</sub> and V<sub>u</sub> = ${nf(GP.cdc)}V<sub>DC1</sub> + ${nf(GP.ccl)}V<sub>CL</sub> on the noncomposite steel section (AASHTO LRFD 10th Ed. 3.4.2.1, 6.10.3.4.1${GP.eta !== 1 ? `; 1.25 and 1.50 × the owner's η = ${fmt(GP.eta, 3)}, <a href="#" data-cngoin="proj">Project tab</a>; m not applied` : ''}); φ<sub>f</sub> = φ<sub>v</sub> = 1.0.
       GS14: Eqs. 6.10.3.2.1-1, -2 (F<sub>nc</sub> from 6.10.8.2 with R<sub>b</sub> = 1.0); GS15: Eq. 6.10.3.2.1-3 and 6.10.3.2.2-1; GS16: Eq. 6.10.3.3-1.${ext ? ' Exterior girder: OH1–OH5 with the overhang bracket loads below (C6.10.3.4).' : ''} The demand source (a hand-off file is not) and f<sub>ℓ</sub> entered is.</p>
       ${window.SBDConstr.notes(S.R && S.R.F ? S.R.F.locs.some(L => L.M.DCc !== 0) : true, S.R && S.R.F ? !!S.R.F.sides : srcOf(P) === 'project').map(t => `<p class="note">${esc(t)}</p>`).join('')}</div></section>`;
+    if (window.SBDFramingUI && window.SBDFramingUI.skewOffHtml) h += window.SBDFramingUI.skewOffHtml(P, { id: 'cn-skoff', fl: flOf(P), what: 'Constructibility' });   // SKOFF (2026-12-01): '' with the setting on
     if (ext) h += `<section class="sec"><div class="secHead">Overhang brackets, exterior girder (saved with the project)</div><div class="secBody">
       ${OHF.map(([k, l, u]) => `<div class="fRow"><label for="cn_oh_${k}">${l}</label><input type="number" step="any" id="cn_oh_${k}" data-oh="${k}" value="${esc(oh[k])}"><span class="unit">${u}</span></div>`).join('')}
+      <div class="fRow"><label>R<sub>h</sub> (overhang checks)</label><span class="unit">computed at each overhang row from its steel section and the plate grades (AASHTO LRFD 10th Ed. Art. 6.10.1.10.1), as for GS14 and GS15; worked in the overhang row's steps</span></div>
+      ${(() => { const v = ((P.constr || {}).oh || {}).Rh; return v != null && v !== '' && +v !== 1 ? `<div class="alert">This project has an R<sub>h</sub> of ${esc(v)} saved from this card's former input; it is <b>no longer used</b> (R<sub>h</sub> is computed, engineer decision 2026-12-03). It stays in the project file unchanged.</div>` : ''; })()}
       <div class="fRow"><label>γ<sub>DC</sub> / γ construction</label><span style="display:inline-block;min-width:8em;font-weight:600">${nf(GP.cdc)} / ${nf(GP.ccl)}</span><span class="unit">the deck placement factors above (3.4.2.1${GP.eta !== 1 ? `, × η ${fmt(GP.eta, 3)}` : ''}; <a href="#" data-cngoin="proj">owner η: Project tab</a>)</span></div>
       ${OG.length ? `<div class="alert">This project has bracket load factors saved from this card's former inputs that differ from the deck placement factors and are <b>no longer used</b>: ${OG.map(q => `${q.label} ${esc(q.was)} (now ${nf(q.now)})`).join('; ')}. They stay in the project file unchanged.</div>` : ''}
       <div class="fRow"><button type="button" id="cn_oh_fill" title="Deck width carried by the brackets, overhang deck thickness and w_c from the Cross-section and Materials tabs">Fill from cross-section</button><span class="unit">${(() => { const F = window.SBDConstr.ohFill(P, ctx.g); return F.err ? esc(F.err) : `from the cross-section: w<sub>OH</sub> ${fmt(F.vals.wOH, 2)} in, t<sub>OH</sub> ${fmt(F.vals.tOH, 2)} in, w<sub>c</sub> ${fmt(F.vals.wc, 3)} kcf <details style="display:inline"><summary class="wk">§ worked</summary>${stepsHtml(F.steps)}</details>`; })()}</span></div>
@@ -179,14 +185,14 @@
         h += `<section class="sec"><div class="secHead">${esc(r.name)}: deck placement checks</div><div class="secBody">${two ? `<p class="note">Both signs of the deck-placement moment occur here and both are checked (6.10.3.4.1). Reported: the ${sgn(r)}-moment case (it governs), ${r.conC.lab} flange in compression.</p>` : ''}<div class="tscroll"><table class="tbl">${ckHead}<tbody>${ckRows(r.checks, r.gov, cs0)}</tbody></table></div>
           ${kvOf(r, cs0)}
           ${two ? `<h4 class="sub">Also checked: the ${sgn(r.alt)}-moment case, ${r.alt.conC.lab} flange in compression (not governing)</h4><div class="tscroll"><table class="tbl">${ckHead}<tbody>${ckRows(r.alt.checks, r.alt.gov, 1)}</tbody></table></div>${kvOf(r.alt, 1)}` : ''}</div></section>
-          <section class="sec"><div class="secHead">Worked steps, ${esc(r.name)}${two ? `, ${sgn(rs)}-moment case${rs === r ? ' (governing)' : ' (not governing)'}` : ''}</div><div class="secBody">${two ? `<p class="fRow"><button type="button" id="cn_case">Show the worked steps of the ${sgn(rs === r ? r.alt : r)}-moment case</button></p>` : ''}<p class="note">AASHTO LRFD 10th Ed. (2024); y up from the bottom of the steel; tension +. The steel section properties are worked on the Section properties tab (sec.s).</p>${stepsHtml(stepsOf(R, rs))}</div></section>`;
+          <section class="sec"><div class="secHead">Worked steps, ${esc(r.name)}${two ? `, ${sgn(rs)}-moment case${rs === r ? ' (governing)' : ' (not governing)'}` : ''}</div><div class="secBody">${two ? `<p class="fRow"><button type="button" id="cn_case">Show the worked steps of the ${sgn(rs === r ? r.alt : r)}-moment case</button></p>` : ''}<p class="note">AASHTO LRFD 10th Ed. (2024); y up from the bottom of the steel; tension +. The steel section properties are worked on the Section properties tab (sec.s).</p>${stepsHtml(stepsOf(R, rs), undefined, rs.checks)}</div></section>`;
       }
       if (R.oh && !(R.oh.errors && R.oh.errors.length)) { const O = R.oh, q = O.rows[S.ohSel] || O.rows[0];
         h += `<section class="sec"><div class="secHead">Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)</div><div class="secBody">
           <p class="note">One location per span: the largest ${nf(GP.cdc)}M<sub>DC1</sub> + ${nf(GP.ccl)}M<sub>CL</sub> (GirderDetail's placement; deck placement factors, 3.4.2.1), with its plates and deck-placement L<sub>b</sub>. w<sub>u</sub> = ${fmt(O.wu, 4)} kip/ft, F<sub>ℓ</sub> = ${fmt(O.Fl, 4)} kip/ft, P<sub>ℓ</sub> = ${fmt(O.Pl, 3)} kip <a class="wk" href="#st-oh.Fl">§</a>${O.given ? ' (as stored in the hand-off file)' : ''}.</p>
           <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Location</th><th>M<sub>u</sub> (kip-ft)</th><th>M<sub>ℓ</sub> (kip-in)</th><th class="lft">Governing</th><th>Ratio</th></tr></thead><tbody>
           ${O.rows.map((o, i) => `<tr data-ohsel="${i}" class="${i === S.ohSel ? 'sel' : ''}"><td class="lft">${esc(o.name)}</td><td>${fmt(o.Mu, 1)}</td><td>${fmt(o.Ml, 1)}</td><td class="lft">${esc(o.gov.id)}</td><td class="${cls(o.gov.ratio)}">${rtx(o.gov)}</td></tr>`).join('')}</tbody></table></div>
-          ${q ? `<h4 class="sub">${esc(q.name)}</h4><div class="tscroll"><table class="tbl">${ckHead}<tbody>${ckRows(q.checks, q.gov)}</tbody></table></div>${stepsHtml(q.steps)}` : ''}</div></section>`; }
+          ${q ? `<h4 class="sub">${esc(q.name)}</h4><div class="tscroll"><table class="tbl">${ckHead}<tbody>${ckRows(q.checks, q.gov)}</tbody></table></div>${stepsHtml(q.steps, undefined, q.checks)}` : ''}</div></section>`; }
     }
     host.innerHTML = h;
     window.SharedSteps.wire(host, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });

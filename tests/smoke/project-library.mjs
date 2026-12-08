@@ -17,7 +17,7 @@ import os from 'os';
 import path from 'path';
 import assert from 'assert/strict';
 import { execFileSync } from 'child_process';
-import { openPage, REPO, diff } from '../lib.mjs';
+import { openPage, REPO, diff, SBD_ARCHIVE_FILE } from '../lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('shots', process.env.SHOTS);
@@ -105,6 +105,11 @@ export const TOOLS = {
   },
   edm: {
     file: 'elastomeric_design_module.html', list: 'edm_v1_projects', auto: 'edm_v1_autosave',
+    // EDOW (2026-12-01): a new project's owner is AASHTO on the branch (engineer decision: θ_tol 0.005, limit 5.0, h_s,min 0.0747), so main and the
+    // branch start from different defaults; both are started on the same saved project of the old format (no owner field: "as saved"), whose results must not change
+    // EDNB (2026-12-01): Method B results change by design (n + ½ per qualifying cover, Arts. 14.7.5.3.3 / 14.7.5.4), so the seed project uses Method A,
+    // whose results do not change: the test is about the project library (save, open, autosave), not the calculation
+    seed: { edm_v1_autosave: JSON.stringify({ proj: { name: 'Library test (made up)' }, method: 'A' }) },
     ready: p => p.waitForFunction(() => typeof LAST !== 'undefined' && LAST),
     results: p => p.evaluate(() => { const seen = new WeakSet(); return JSON.parse(JSON.stringify(LAST, (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
     change: p => bump(p, 'input[type=number][data-path="geom.hri"]', 0.05),
@@ -214,6 +219,13 @@ export const TOOLS = {
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(400); },
     names: p => p.evaluate(() => (JSON.parse(localStorage.getItem('psb2.lib.index') || '{"items":[]}').items || []).map(i => i.name)),
   },
+  crane: {
+    // Crane Pick Analyzer (apps/crane-pick, C1 2026-11-16): used by tests/smoke/home-projects.mjs and home-sync.mjs; its own smoke is
+    // tests/smoke/crane-shell.mjs (save / open / undo / GitHub sync). Not run by this file.
+    file: 'apps/crane-pick/index.html', list: 'crane.projects.v1', auto: 'crane.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.CranePickApp && window.CranePickApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
   pile: {
     // Pile Designer (STDS-P, 2026-11-06): its list is IndexedDB (tests/smoke/pile-library.mjs tests it); used by github-sync-tools.mjs and
     // home-projects.mjs. Results: the autosaved inputs and LPILE import (the GitHub copy carries no title-block change); save = the
@@ -231,7 +243,8 @@ export const TOOLS = {
     // Steel Bridge Design.html (GirderDetail): used by tests/smoke/github-sync-tools.mjs and home-projects.mjs (GHS2, 2026-11-05; its
     // shared Saved projects dialog); not run by this file (results: tests/compare.mjs --tool gd). Results after gdIdle: the modules'
     // project P (without ui, ts zeroed) and the open module's checks; save = Save as (asks the name; a name in use asks to overwrite).
-    file: 'Steel Bridge Design.html', list: 'girderdetail_projects_v1', auto: 'girderdetail_autosave_v1', noRun: true,
+    file: SBD_ARCHIVE_FILE, list: 'girderdetail_projects_v1',   // SBDA (2026-11-19): the archived copy
+    auto: 'girderdetail_autosave_v1', noRun: true,
     // STDS-G (2026-11-06): the standard save (one Save writes both girderdetail_projects_v1 and plateline_projects_v1); main: the old pane
     ready: async p => { await p.waitForFunction(() => typeof window.gdIdle === 'function' && (document.getElementById('pb_saveas') || (window.SharedProjectsUI && SharedProjectsUI.bars && SharedProjectsUI.bars[0])), null, { timeout: 120000 }); await p.evaluate(() => window.gdIdle({ quiet: 3000 })); },
     results: async p => { await p.evaluate(() => window.gdIdle({ quiet: 3000 })); return p.evaluate(() => { const q = JSON.parse(JSON.stringify(P)); delete q.ui;
@@ -311,7 +324,7 @@ const ctxOf = ([k, a, b]) => { if (typeof a !== 'string' || typeof b !== 'string
   return `${k} @${i}: A «${a.slice(Math.max(0, i - 80), i + 120)}» B «${b.slice(Math.max(0, i - 80), i + 120)}»`; };
 const same = (a, b, m) => { const d = diff(a, b); ok(!d.length, m + (d.length ? ` (${d.length} differences, first: ${d.slice(0, 2).map(ctxOf).join(' ; ')})` : '')); };
 async function run(file, o) {
-  const s = await openPage(file, { vw: 1280, vh: 900, hash: T.hash || '', ...o });
+  const s = await openPage(file, { vw: 1280, vh: 900, hash: T.hash || '', ...(T.seed ? { ls: T.seed } : {}), ...o });   // T.seed: the localStorage both A and B start from (EDOW)
   s.dl = []; s.reply = []; s.p.removeAllListeners('dialog');
   s.p.on('dialog', async d => { s.dl.push(d.type() + ': ' + d.message().slice(0, 200)); const r = s.reply.shift(); if (r === false) await d.dismiss(); else await d.accept(typeof r === 'string' ? r : d.defaultValue()); });
   if (T.frame) {   // the app lives in a frame: frame methods first, the page's for the rest (keyboard, screenshot, setViewportSize)

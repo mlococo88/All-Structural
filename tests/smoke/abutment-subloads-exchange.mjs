@@ -47,7 +47,7 @@ let r = await o.p.evaluate(G => { document.getElementById('axh-pull').click(); c
 check(r.g.geom.on && r.g.aps.on && r.g.bridge.on && r.g.elev.on && r.g.brg.on && r.g.layout.on && r.g.dc.on, 'ticked: geometry, approach slab (default project), bridge data, elevations, bearing, layout, DC');
 check(!r.g.soil.on && !r.g.soil.dis && !r.g.seisset.on && !r.g.seisset.dis, 'offered unticked: soil and backfill, seismic settings');
 { const df = (r.t.split('Different definitions in the two tools (information only)')[1] || '');   // ABXM: LS and the seismic location are mapped; TU / WS / WL at the seat in both tools
-  check(/Height of BR \(and CE\)/.test(df) && !/TU \/ WS \/ WL/.test(df) && !/only under MassDOT/.test(df) && !/ΔP_AE height|Seismic earth pressure location/.test(df), 'information rows: BR / CE height only (no TU / WS / WL, LS or ΔP_AE row: mapped)'); }
+  check(/Height of BR and CE/.test(df) && !/TU \/ WS \/ WL/.test(df) && !/only under MassDOT/.test(df) && !/ΔP_AE height|Seismic earth pressure location/.test(df), 'information rows: BR / CE height only (no TU / WS / WL, LS or ΔP_AE row: mapped)'); }
 check(/Not ticked: current vs SubLoads for \d+ groups? \(kept as they are\)/.test(r.t), 'unticked groups shown current vs incoming');
 if (SHOTS) { await o.p.setViewportSize({ width: 1100, height: 1400 }); await o.p.screenshot({ path: path.join(SHOTS, 'abutment-pull-from-subloads.png'), fullPage: false }); }
 r = await o.p.evaluate(() => { document.getElementById('axh-apply').click(); return { g: JSON.parse(JSON.stringify(S.geom)), soil: JSON.parse(JSON.stringify(S.soil)), src: S.subloadsSrc, sk: S.seismic.khRAuto }; });
@@ -164,7 +164,7 @@ check(b2.pkRows === 2 && b2.pkSel === 0, 'picker: 2 projects, the one named like
 check(b2.ticks.geom && b2.ticks.soil && b2.ticks.aps && !b2.ticks.brg && !b2.ticks.ftgEl && !b2.ticks.bridgewide, 'ticks: geometry, soil, approach slab; not pad, top of footing, bridge-wide');
 check(/Battered stem: the calculator has t_top = 4\.5 ft, t_bot = 5\.5 ft/.test(b2.txt) && /applies to every unit/.test(b2.txt) && /Wingwalls/.test(b2.txt) && /ΔP_AE height/.test(b2.txt), 'battered-stem note, bridge-wide label, wingwalls and definition rows');
 { const inf = b2.txt.split('Not applied (information)')[1] || '';   // ABXM
-  check(/Seismic earth pressure location/.test(b2.txt.split('Not applied (information)')[0]) && /Height of BR \(and CE\)/.test(inf) && !/top of bearing\b/.test(inf) && !/only under MassDOT/.test(inf) && !/ΔP_AE height/.test(inf), 'the location offered in the bridge-wide group; information: BR / CE height row, no TU / WS / WL, LS or ΔP_AE row'); }
+  check(/Seismic earth pressure location/.test(b2.txt.split('Not applied (information)')[0]) && /Height of BR and CE/.test(inf) && !/top of bearing\b/.test(inf) && !/only under MassDOT/.test(inf) && !/ΔP_AE height/.test(inf), 'the location offered in the bridge-wide group; information: BR / CE height row, no TU / WS / WL, LS or ΔP_AE row'); }
 const u3 = b2.P1.units[3];
 check(u3.abut.L === 50 && u3.abut.stemT === 4.5 && u3.ftg.W === 3.5 + 5.5 + 5 && u3.earth.phi === 34 && b2.P1.units[0].abut.L === b2.P0.units[0].abut.L, 'applied to Abut. 2 only: L_ab 50, stem 4.5, footing 14, φ 34');
 check(u3.abutSrc && u3.abutSrc.pid === '~Route 9 over Mill Brook' && u3.abutSrc.groups.join() === 'geom,soil,aps' && /battered stem/.test((u3.abutSrc.notes || []).join()), 'P.units[3].abutSrc recorded (pid, groups, battered note)');

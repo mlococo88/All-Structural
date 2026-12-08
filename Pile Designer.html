@@ -19,6 +19,7 @@
 <!-- PDRX (2026-11-02): Ctrl+P / the browser's Print from any output tab print the Report; registered before shared/report.js's own beforeprint listener (pdrPrintPrep: below in this file) -->
 <script>window.addEventListener("beforeprint", function () { try { if (typeof pdrPrintPrep === "function") pdrPrintPrep(); } catch (e) {} });</script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- PDPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use), as Steel / PS Bridge -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
 <!-- STDS-P (2026-11-06): GitHub sync of the saved projects (off until set up; docs/github-sync-setup.md) -->
@@ -16915,12 +16916,40 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
       const chips = '<span class="rp-chips" aria-label="Report sections">' + M.present.map(g => '<label class="rp-chip"><input type="checkbox" data-pdgrp="' + g + '"' + (sel && sel[g] === false ? "" : " checked") + "> " + RPT_GRP_LABEL[g] + "</label>").join("") + "</span>";
       const api = SharedReport.mount(box, M.model, { closed: PDRP.closed, controls: chips, stick: (() => { const cs = getComputedStyle(document.documentElement); return (parseFloat(cs.getPropertyValue("--ci-h")) || 0) + (parseFloat(cs.getPropertyValue("--ot-h")) || 0); })(), onGoto: name => { if (window.__pdSetOutTab) window.__pdSetOutTab(name); window.scrollTo({ top: Math.max(0, main.getBoundingClientRect().top + window.scrollY - 60), behavior: "auto" }); } });
       PDRP.doc = api.doc; PDRP.last = { I, r, pyRes, pcr };   // in memory only (tests read the results the report was built from)
+      pdpdfAttach(box, M.model, I);   // PDPDF: "Save PDF" after Print report
       box.querySelectorAll("[data-pdgrp]").forEach(cb => cb.addEventListener("change", () => { const n = Object.assign({}, sel || {}); if (cb.checked) delete n[cb.dataset.pdgrp]; else n[cb.dataset.pdgrp] = false; setSel(n); }));
     }, 0);
     return () => clearTimeout(t);
   }, [I, r, pyRes, pcr, sel, tick]);
   return React.createElement("div", { ref: host, "data-otab-fixed": "report", id: "pd-report-tab", style: { order: 999 }, className: "pd-rpt no-print bg-white border border-slate-200 rounded-md px-3 py-2" },
     React.createElement("div", { className: "pd-rpt-host" }));
+}
+/* PDPDF (2026-12-08): "Save PDF" after Print report (kept): the same report model written as a PDF with bookmarks of the § sections and
+   subsections, contents with page numbers and "see §" links (shared/report-pdf.js, as Steel / PS Bridge PDFX, Retaining Wall RWPDF);
+   display only: no computed value, no saved data, no localStorage key. The charts are <img> of Plotly SVG (pdrPlotImages); the PDF
+   writer draws an <img> as a PNG only, so the PDF gets a copy of the model whose chart figures hold the SVG markup itself (drawn as
+   vector paths, as the report's other figures); the screen report is unchanged. The small-letter subscripts and signs that the PDF's
+   embedded fonts do not have (they would print as "?") are written as plain letters in the PDF copy only: Pᴄʀ as PCR, bᶠ as bf, δᴛ as δT, ∥ as ||, ▸ as ›,
+   ⚠ as !. */
+const PDPDF_CH = { "\u2095": "h", "\u1D67": "y", "\u1D64": "u", "\u2097": "l", "\u209C": "t", "\u2098": "m", "\u1D04": "C", "\u0280": "R", "\u1DA0": "f", "\u1D63": "r", "\u2091": "e", "\u2099": "n", "\u209A": "p", "\u209B": "s", "\u2096": "k", "\u1D62": "i", "\u2C7C": "j", "\u1D65": "v", "\u2093": "x", "\u1D1B": "T", "\u2225": "||", "\u26A0": "!", "\u25B8": "\u203A" };
+const PDPDF_RE = new RegExp("[" + Object.keys(PDPDF_CH).join("") + "]", "g");
+function pdpdfText(v) {   // every string of a model copy with the stand-ins above (objects and arrays copied, nothing else changed)
+  if (typeof v === "string") return v.replace(PDPDF_RE, c => PDPDF_CH[c]);
+  if (Array.isArray(v)) return v.map(pdpdfText);
+  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = pdpdfText(v[k]); return o; }
+  return v;
+}
+function pdpdfModel(M) {   // M with each chart figure's <img src="data:image/svg+xml,…"> replaced by its SVG markup (M itself not changed)
+  const fix = it => { if (!it || it.type !== "figure" || typeof it.svg !== "string") return it;
+    const m = /^<img src="data:image\/svg\+xml(;base64)?,([^"]*)"/.exec(it.svg); if (!m) return it;
+    let svg = ""; try { svg = m[1] ? atob(m[2]) : decodeURIComponent(m[2]); } catch (e) { return it; }
+    if (!/^\s*<svg[\s>]/.test(svg)) return it;
+    return { ...it, svg: svg.replace(/^\s*<svg/, '<svg style="max-width:100%;height:auto"') }; };
+  return pdpdfText({ ...M, sections: (M.sections || []).map(S => ({ ...S, subs: (S.subs || []).map(q => ({ ...q, items: (q.items || []).map(fix) })) })) });
+}
+function pdpdfAttach(box, model, I) {
+  if (!window.SharedReportPdf || !box || !model) return;
+  try { SharedReportPdf.attach(box, pdpdfModel(model), { file: (String((I && I.projName) || "").trim() || "pile-design") + "-report" }); } catch (e) { console.error(e); }
 }
 /* PDRX (2026-11-02): Print from any output tab. pdrPrintPrep() shows the Report output tab for the print only (the data-otab-active
    attribute; the remembered output tab, micropile_lrfd_outTab_v1, is not written) and mounts the Report now, so shared/report.js's own
@@ -16932,6 +16961,7 @@ function pdrBuildNow() {
   const M = pdrModel(c.I, c.r, c.pyRes, c.pcr, c.sel); pdrExtras(pdrD11(), M.model, PDRP.imgsFor === c.r ? PDRP.imgs : null);
   const api = SharedReport.mount(box, M.model, { closed: PDRP.closed });
   PDRP.doc = api.doc; PDRP.last = { I: c.I, r: c.r, pyRes: c.pyRes, pcr: c.pcr };
+  pdpdfAttach(box, M.model, c.I);   // PDPDF
   return true;
 }
 function pdrPrintPrep() {

@@ -122,17 +122,63 @@
      app's analysis (every project saved before: no P.demands): o unchanged. */
   function withDemands(P, T, o) {
     const DM = window.PSBDemands, x = DM && T ? DM.external(P, T) : null;
-    if (x) o.external = x;
+    if (x) { o.external = x; if (o.ridotSW && window.PSBRidotSW) window.PSBRidotSW.revert(o); if (o.nl1 && o.nl1.rsw) { if (o.nl1.base) o.nl1 = o.nl1.base; else delete o.nl1; } }   // NL1: not worked: the plain roadway   // RSW: imported demands: the two cases not worked
     return o;
   }
   /* cellInputs(P, k, g): the engine inputs of girder type k (engine/bridge.js) on girder line g of its span: the type's inputs (the base
      design with the type's overrides, PSBBridge.effBase) with the bridge values of that line and span, by the same code as the one design
      girder (one()). A type with no override on the design girder's line gives exactly one(P). */
-  function cellInputs(P, k, g) {
+  function cellInputs(P, k, g, noMix) {
     const B = window.PSBBridge, T = B.types(P)[k];
-    return withDemands(P, T, one(Object.assign({}, P, { base: B.effBase(P, k), design: { g, s: T.span }, types: undefined })));
+    const o = withDemands(P, T, one(Object.assign({}, P, { base: B.effBase(P, k), design: { g, s: T.span }, types: undefined })));
+    return noMix ? o : mix(P, k, g, o);
+  }
+  /* mix(P, k, g, o) (PSMIX, engineer 2026-12-05; §4): a span whose girder lines carry girder types other than this line's type k.
+     (1) LL-O "Exterior not less than interior" (engine/lldf-opt.js, o.lldf.extMin on an exterior line): the interior girder for the
+         comparison is the interior line of the largest spacing (S_int), the one nearest to this line where several have it; when that line
+         carries another type of another section, slab or materials, its own engine inputs go with the option (o.lldf.int = { g, type,
+         inp }) and the interior factor is that type's own instead of this type's section at S_int. Same section: nothing added (as before).
+     (2) The deck distribution steel (engine/deckdist.js, with a deck design on): where a neighbouring line (g ± 1) carries a type of
+         another top flange width, o.deckNbr = { bf (in, the wider of such neighbours' top flanges), g, type }: the clear span of the bay
+         is S − (b_f,own + b_f,nbr) / 2. Same width everywhere: nothing added (as before).
+     The neighbour's inputs are built with noMix (no recursion). */
+  function mix(P, k, g, o) {
+    const B = window.PSBBridge, TT = B.types(P), s = TT[k].span, nb = P.xs.nb, cs = B.cells(P).filter(c => c.s === s);
+    const kAt = j => { const c = cs.find(z => z.g === j); return c ? c.k : k; };
+    if (cs.every(c => c.k === k)) return o;
+    const q = o.lldf;
+    if (q && q.extMin && isNum(q.Sint) && (g === 1 || g === nb) && nb >= 3) {
+      const js = []; for (let j = 2; j <= nb - 1; j++) js.push(j);
+      js.sort((a, b) => Math.abs(a - g) - Math.abs(b - g));
+      const j = js.find(z => Math.abs(+lineS(P, z) - q.Sint) <= 1e-9), kj = j ? kAt(j) : k;
+      if (kj !== k) { const ij = cellInputs(P, kj, j, true);
+        // only where the interior type's section or slab differs (the inputs girderGross / compositeProps read): a type of the same section
+        // (e.g. the "Interior" and "Exterior" types of a new project) gives the same factor, so nothing is added (inputs as before)
+        const sec = i => JSON.stringify([i.girder, i.cust, i.ovr, i.ts, i.tsDL, i.tsSeparate, i.th, i.haunchInProps, i.mat]);
+        if (sec(ij) !== sec(o)) q.int = { g: j, type: TT[kj].label || TT[kj].id, inp: ij }; }
+    }
+    if (o.deck && o.deck.on && typeof window.girderGross === 'function') {
+      const bf = i => { try { const G = window.girderGross(i); return G && +G.btf; } catch (e) { return NaN; } }, own = bf(o);
+      let best = null;
+      [g - 1, g + 1].filter(j => j >= 1 && j <= nb).forEach(j => { const kj = kAt(j); if (kj === k) return;
+        const b = bf(cellInputs(P, kj, j, true)); if (isNum(b) && b > 0 && Math.abs(b - own) > 1e-9 && (!best || b > best.bf)) best = { bf: b, g: j, type: TT[kj].label || TT[kj].id }; });
+      if (best) o.deckNbr = best;
+    }
+    return o;
   }
   /* one(P): the engine inputs of the design girder P.design (PR 2b; unchanged) */
+  /* nxTrib(P, g, inp): NX-O2 (engineer 2026-11-26): the deck tributary widths of the two stems of NEXT beam line g (ft): the stems at the
+     beam line ± c (c = 2.5 ft, half the 60 in stem spacing); each stem's width runs to the midpoints between it and its neighbours (the
+     deck edge beyond the outer stem of an exterior beam); { c, a (left stem), b (right stem), trib = a + b } or null (not a NEXT). The sum
+     is the beam's tributary width: ohL + S_1/2 (G1), (S_{g-1} + S_g)/2 (interior), S_{n-1}/2 + ohR (G_n). */
+  function nxTrib(P, g, inp) {
+    const G_ = typeof GIRDERS !== 'undefined' ? (inp.girder === 'Custom' ? inp.cust : GIRDERS[inp.girder]) : null;
+    if (!G_ || !G_.next) return null;
+    const x = P.xs, B = (x.bays || []).map(Number), nb = x.nb, c = window.PSBBridgeDL ? window.PSBBridgeDL.NX_C : 2.5;
+    if (!(nb >= 2) || B.length !== nb - 1 || !B.every(v => v > 0)) return null;
+    const ta = g === 1 ? +x.ohL : B[g - 2] / 2, tb = g === nb ? +x.ohR : B[g - 1] / 2;   // left stem: the deck edge or the midpoint to the left, to the beam line; right stem: the beam line to the midpoint or the deck edge
+    return { c, a: ta, b: tb, trib: ta + tb };
+  }
   function one(P) {
     const PBD = window.PBD, d = sel(P), b = bridge(P);
     let o = PBD.applyBridge(b, JSON.parse(JSON.stringify(P.base)), d.g, d.s);
@@ -143,6 +189,10 @@
     // 4.6.2.2.2e, engine/lldf-fg.js); equal skews and every other shape: nothing added (inputs as before)
     if (Math.abs(Math.abs(+k[0] || 0) - Math.abs(+k[1] || 0)) > 1e-9 && window.PSBLldfFG && window.PSBLldfFG.isFGInputs(o)) o.loads = Object.assign({}, o.loads, { skewLo: Math.min(Math.abs(+k[0] || 0), Math.abs(+k[1] || 0)) });
     o.deck = Object.assign({}, o.deck, { oh: d.g === P.xs.nb && d.g !== 1 ? +P.xs.ohR : +P.xs.ohL });
+    // NX-O2 (engineer 2026-11-26, §4): a NEXT beam's deck slab weight (DC1) per stem, each stem's tributary width (half the clear distance
+    // to the next stem; the overhang for the outer stem of an exterior beam), the beam taking the sum of its two stems (engine/lldf-next.js
+    // wraps compositeProps with it); any other girder: nothing added
+    { const nx = nxTrib(P, d.g, o); if (nx) o.nxDL = nx; }
     // PR 3a-3 (PS-9, §4): DC2 and DW of this girder line from the Steel Bridge app's distribution (engine/bridge-dl.js) when the project
     // distributes them (P.xs.dl.mode 'distributed'); else the values entered per girder (base.loads.wBar / wDW) as before
     const DL = window.PSBBridgeDL, q = DL ? DL.line(P, d.g) : null;
@@ -150,11 +200,40 @@
     // PR 9 (§4, only with added line loads of category DC1 on the Cross-section tab): the line's share of them added to w_NC (the
     // non-composite DC1 on the bare girder); no DC1 line load: w_NC as entered (unchanged)
     if (q && q.DC1 != null) o.loads = Object.assign({}, o.loads, { wNC: +o.loads.wNC + q.DC1 });
+    // UT-N (§4, only with line loads of category "Utility (noncomposite, DW factors)" (UTN) or "Future utility allowance" (UF) on the
+    // Cross-section tab): the line's shares added to w_NC (they act on the bare girder as DC1 does) and named in inputs.ut, with which
+    // engine/ut.js gives UT the DW load factors and takes the allowance present or absent; none (every project saved before): no inputs.ut
+    if (q && (q.UTN || q.UF)) { const wNC0 = +o.loads.wNC, wUT = +q.UTN || 0, wUF = +q.UF || 0; o.loads = Object.assign({}, o.loads, { wNC: wNC0 + wUT + wUF }); o.ut = { wUT, wUF, wNC0 }; }
+    // PL-A (§4, only with a pedestrian live load on the Cross-section tab, AASHTO LRFD 10th Ed. 3.6.1.6): this line's share w_PL (klf), which
+    // engine/pl.js adds to the engine's live load; no pedestrian load (every project saved before): no inputs.pl, the engine's own run
+    if (q && q.PL > 0) o.pl = { w: q.PL };
+    // SRP / IMP-N (2026-11-23; no engine value reads it): the line's share of the utilities on the composite section (category UT; already
+    // inside w_DW above), named in inputs.utc for the hand-off's separate item (engine/handoffs.js srParts) and for the note "imported
+    // demands are used as given" (engine/demands.js assumed()). No such utility (every project saved before PL-A): nothing added.
+    if (q && q.UT) o.utc = q.UT;
     // PS-20 (§4): d_e of an exterior line from the bridge cross-section (deOf) when the project has its barriers (P.xs.dl); else as entered
     const de = deOf(P, d.g); if (de != null) o.loads = Object.assign({}, o.loads, { de });
     // PS-19 (§4): with unequal bays the exterior rigid-section factor on the real girder lines (engine/rigid.js); equal bays and interior lines: nothing added
     const B = (P.xs && P.xs.bays) || [];
     if ((d.g === 1 || d.g === P.xs.nb) && B.length >= 2 && B.some(v => Math.abs(v - B[0]) > 1e-9)) { /* exterior lines only (the rigid section is theirs) */ const x = [0]; B.forEach(v => x.push(x[x.length - 1] + v)); o.rigidX = { x, g: d.g }; }
+    // LL-O (§4, only with a distribution option of the Cross-section tab on: P.xs.lldf.skewV 'ext' or extMin true, engine/lldf-opt.js): the
+    // options and, for an exterior line, the largest interior girder spacing; both off (every project saved before): no inputs.lldf
+    const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;
+    // NL1 (§4, 2026-12-01): a roadway that gives one design lane (engine/rigid.js nl1Of): inputs.nl1; any other bridge: nothing added
+    const n1 = window.PSBRigid && window.PSBRigid.nl1Of ? window.PSBRigid.nl1Of(P, d.g, o, deOf) : null; if (n1) o.nl1 = n1;
+    // LV-3 (§4, only with three girders or a spacing above 16 ft, engine/lldf-lever.js): the bridge's bays, overhangs and traffic faces for
+    // the lever rule; any other girder (every in-range bridge): no inputs.lever (inputs as before)
+    const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;
+    // RSW (§4, 2026-12-01; engine/ridotsw.js): owner RIDOT with a mountable sidewalk wider than its deck edge face, on an exterior line or a
+    // line with a pedestrian load: the two live-load cases of RIDOT BDM 3.4.1.1.1 (inputs.ridotSW) and the inputs of case 1 (d_e,1, N_L,1 from
+    // its roadway); every other girder (and every other owner): nothing added, the inputs as before
+    const sw = window.PSBRidotSW ? window.PSBRidotSW.forInputs(P, d.g, o) : null; if (sw) { o.ridotSW = sw; window.PSBRidotSW.apply(o); }
+    // NL1 with RSW (2026-12-02): the two cases define the roadways: inputs.nl1 = { rsw } when either case gives one lane (each engine call
+    // then reads its own loads.NL, engine/rigid.js oneLaneOn); neither: no inputs.nl1. base: the plain-roadway value, for revert()
+    // LLDEF (§4, 2026-12-04, engine/lldef.js): the roadway, design lanes and girder count for the deflection factor g_Δ = m N_L / N_b
+    // (2.5.2.6.2); no bridge cross-section: nothing added (the engine's inputs as before; lldef.js then takes the entered N_L)
+    { const ld = window.PSBLLDef ? window.PSBLLDef.forInputs(P, d.g, o, deOf) : null; if (ld) o.lldef = ld; }
+    if (sw && !sw.na) { const base = o.nl1 || null; if (sw.NL1 === 1 || sw.NL2 === 1 || base) o.nl1 = { rsw: true, NL: [sw.NL1, sw.NL2], w: [sw.w1, sw.w2], base }; else delete o.nl1; }
     return o;
   }
   /* driven(P): the bridge values of the design, for display: [{ key, label, value, unit, where }] (where = the input tab that holds them) */
@@ -166,10 +245,10 @@
       { key: 'nGirders', label: 'Number of girders', value: i.nGirders, d: 0, unit: '', where: 'xsec' },
       { key: 'loads.pos', label: 'Position', value: i.loads.pos, unit: '', where: 'gird' },
       { key: 'deck.oh', label: `Deck overhang (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'}), girder ℄ to deck edge`, value: i.deck.oh, unit: 'ft', where: 'xsec' },
-      ...(deOf(P, d.g) != null ? [{ key: 'loads.de', label: `d_e: exterior web to the barrier face (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'} overhang − traffic face)`, value: i.loads.de, d: 3, unit: 'ft', where: 'xsec' }] : []),
+      ...(deOf(P, d.g) != null ? [{ key: 'loads.de', label: `d_e: exterior web to the barrier face (${d.g === P.xs.nb && d.g !== 1 ? 'right' : 'left'} overhang − traffic face)${i.ridotSW && !i.ridotSW.na ? '; case 1 of RIDOT BDM 3.4.1.1.1 (Loads & LLDF tab)' : ''}`, value: i.loads.de, d: 3, unit: 'ft', where: 'xsec' }] : []),
       { key: 'loads.skew', label: `Skew θ (supports of span ${d.s}: the larger)`, value: i.loads.skew, d: 1, unit: 'deg', where: 'layout' },
       { key: 'cont.on', label: 'Made continuous for composite loads', value: i.cont.on ? 'yes' : 'no', unit: '', where: 'layout' }
     ];
   }
-  window.PSBDesign = { deOf, deDiff, deText, lineS, DRIVEN, sel, isExt, label, bridge, checks, inputs, cellInputs, one, driven };
+  window.PSBDesign = { nxTrib, deOf, deDiff, deText, lineS, DRIVEN, sel, isExt, label, bridge, checks, inputs, cellInputs, one, driven };
 })();

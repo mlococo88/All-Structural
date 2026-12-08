@@ -59,7 +59,7 @@
       toFile: i => ({ _schema: 'gusset-rating-project', version: (i.members || []).some(m => m.pattern === 'custom') ? 2 : 1, app: 'Gusset Plate Rating', data: i }) },
     { tool: 'abutment-calculator', label: 'Abutment Calculator', name: 'Abutment Calculator', href: 'abutment_calculator.html',
       key: 'abutcalc_v1_projects', time: i => i && i.ts || null, sort: 'saved', space: 2, toFile: i => i.state },   // its own Projects dialog: newest first by ts
-    { tool: 'elastomeric-bearing', label: 'Elastomeric Bearing Design', name: 'Elastomeric Bearing Design', href: 'elastomeric_design_module.html',
+    { tool: 'elastomeric-bearing', label: 'Bearing Assembly Design', name: 'Elastomeric Bearing Design', href: 'elastomeric_design_module.html',
       key: 'edm_v1_projects', time: i => i && i.ts || null, sort: 'saved', space: 2, toFile: i => i.state },   // its own Projects dialog: newest first by ts
     { tool: 'retaining-wall-designer', label: 'Retaining Wall Designer', name: 'Retaining Wall Designer', href: 'Retaining%20Wall%20Designer.html',
       key: 'retaincalcpro.projects.v1', time: i => i && i.ts || null, space: 2,
@@ -85,7 +85,11 @@
       key: 'rebar_aci_projects_v1', space: 2 },
     { tool: 'bridge-geometry', label: 'Bridge Geometry', name: 'Bridge Geometry', href: 'Bridge%20Geometry.html',
       key: 'bridgeGeomEngine.library.v1', time: i => i && i.savedAt || null, space: 2,   // its own library panel: by name, "Saved" = savedAt
-      toFile: (i, n) => { const o = Object.assign({}, i, { name: n }); delete o.savedAt; return o; } }
+      toFile: (i, n) => { const o = Object.assign({}, i, { name: n }); delete o.savedAt; return o; } },
+    // Crane Pick Analyzer (apps/crane-pick, C1 2026-11-16): its mapStore over crane.projects.v1 (newest first by savedAt); toFile = its own
+    // ui/project.js toFile (engine/model.js toFile without images: { format, version, project }); def: the file with its ctx.cloud
+    { tool: 'crane-pick', label: 'Crane Pick Analyzer', name: 'Crane Pick Analyzer', href: 'apps/crane-pick/index.html', def: 'apps/crane-pick/ui/project.js',
+      key: 'crane.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'crane-pick.project', version: 1, project: i }) }
   ];
   /* sbd2View(storage): apps/steel-bridge's list (engine/library.js: sbd2.lib.index { schema: 'sbd2.library', items: [{ id, name, saved,
      size }] } + one key sbd2.lib.p.<id> per item, holding the Export JSON text) by name, as the app's own sync (index.html ghStore) sees
@@ -101,7 +105,7 @@
     function byName() { const r = idx(), m = new Map();
       r.items.slice().sort((a, b) => a.saved < b.saved ? 1 : a.saved > b.saved ? -1 : 0).forEach(i => { if (!m.has(i.name)) m.set(i.name, i); });
       return { r, m }; }
-    const no = () => ({ ok: false, error: 'readonly', message: 'Open Steel Bridge Design (new app) to change its saved projects.' });
+    const no = () => ({ ok: false, error: 'readonly', message: 'Open Steel Bridge Design to change its saved projects.' });
     return { key: IDX,
       read: () => { const r = idx(); return r.ok ? { ok: true, map: {} } : { ok: false, error: r.error, map: {} }; },
       list: () => [...byName().m.values()].map(i => ({ name: i.name, saved: i.saved && i.saved > '1971' ? i.saved : null, size: i.size || 0 })),
@@ -109,7 +113,7 @@
       item: n => { const i = byName().m.get(n); if (!i) return undefined; let t = null; try { t = storage.getItem(PRE + i.id); } catch (e) { t = null; } return t == null ? undefined : t; },
       get: () => null, save: no, duplicate: no, rename: no, remove: no };
   }
-  TOOLS.unshift({ tool: 'steel-bridge-app', label: 'Steel Bridge Design (new app)', name: 'Steel Bridge Design (new app)', href: 'apps/steel-bridge/index.html',
+  TOOLS.unshift({ tool: 'steel-bridge-app', label: 'Steel Bridge Design', name: 'Steel Bridge Design', href: 'apps/steel-bridge/index.html',
     key: 'sbd2.lib.index', toFile: t => t, view: sbd2View });   // card order: before Moving Load Generator; its own list (items by id): the file is the stored item text (= Export JSON)
   /* psb2View(storage) (PS5-D3, 2026-11-14): apps/ps-bridge's list, the same structure as the Steel Bridge app's (its engine/library.js is an
      adapted copy: psb2.lib.index { schema: 'psb2.library', items: [{ id, name, number, saved, size }] } + one key psb2.lib.p.<id> per item,
@@ -163,10 +167,11 @@
       has: n => own.call(read().map, n), item, get: n => { const i = item(n); return i === undefined ? null : i; },
       save: no, duplicate: no, rename: no, remove: no, stamp: () => raw(G) + '\u0000' + raw(L) };
   }
-  // card order: first (GirderDetail's card comes before the new app's). toFile = the tool's own sbdPairFile (v = its SBD_V, 1;
+  // card order: first (GirderDetail's card comes before the new app's). SBDA (2026-11-19): the old single-file app is archived; this entry
+  // stays for its saved-project lists (unchanged keys) and opens the archived copy. toFile = the tool's own sbdPairFile (v = its SBD_V, 1;
   // tests/smoke/home-sync.mjs fails if they differ): { app, v, name, data (the modules' part, when saved), pl (Preliminary sizing's
   // part as its own file { app: 'PlateLine', v: 1, name, data }, when saved) }; a project with the modules' part only gives the GHS2 file
-  TOOLS.unshift({ tool: 'steel-bridge-design', label: 'Steel Bridge Design', name: 'Steel Bridge Design (GirderDetail)', href: 'Steel%20Bridge%20Design.html',
+  TOOLS.unshift({ tool: 'steel-bridge-design', label: 'Steel Bridge Design', name: 'Steel Bridge Design (archived)', href: 'archive/Steel%20Bridge%20Design%20(archived%202026-11-19).html',
     key: 'girderdetail_projects_v1', space: 2, view: sbdPairView,
     toFile: (i, n) => { const f = { app: 'SteelBridgeDesign', v: 1, name: n }; if (i.gd !== undefined) f.data = i.gd; if (i.pl !== undefined) f.pl = { app: 'PlateLine', v: 1, name: n, data: i.pl }; return f; } });
   /* pileView(storage) (STDS-P, 2026-11-06): Pile Designer's list. Its projects are in IndexedDB (micropile_lrfd_db, which another page

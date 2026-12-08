@@ -10,7 +10,9 @@ const W = loadShared('units.js', 'steps.js', 'lldf.js', 'vehicles.js', 'moving-l
   'engine/shear.js', 'engine/stiffeners.js', 'engine/analysis.js', 'engine/fatigue.js', 'engine/studs.js', 'engine/framing.js', 'engine/crossframes.js', 'engine/constructibility.js', 'engine/splices.js',
   'engine/rating.js', 'engine/welds.js', 'ui/shear.js', 'ui/fatigue.js', 'ui/framing.js', 'ui/splices.js', 'ui/flexure.js', 'ui/rating.js', 'ui/welds.js', 'engine/splplace.js', 'engine/autodesign.js'].map(E));
 const AD = W.SBDAutoDesign, M = W.SBDModel, J = o => JSON.parse(JSON.stringify(o)); W.setTimeout = setTimeout;   // runChunked yields with setTimeout (a page global)
-const RO = { settings: { mode: 'refine', topN: 1 }, maxIt: 5, trimTries: 2 };
+const RO = { settings: { mode: 'refine', topN: 1 }, maxIt: 5, trimTries: 2, current: false };   // current: false (test time, ad-tests-fast): no closing full check of each run's
+// current design (R.current.full, not read here; jointRun does not read it); the candidates, rejected and blocked lists are the same (run() works the
+// current design's full check on its own when a finalist needs it, curKeys)
 
 test('lockD: the type\'s copies at D_c, the D variable locked, the other types kept', () => {
   const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = 54; }); const Q = AD.lockD(AD.typeProject(P, 1), 60);
@@ -19,6 +21,7 @@ test('lockD: the type\'s copies at D_c, the D variable locked, the other types k
   const R = AD.lockD(AD.typeProject(M.newProject(), 0), 66); assert.ok(R.girders.filter(g => g.adFixed).every(g => g.segments.every(s => s.D === 60)), 'the other type keeps its D');
 });
 
+// QUICK=1 (run.mjs quick mode): skipped (one joint Refine run, the file's 200 s); full mode runs it.
 test('jointRun (Refine): Exterior 54 in, Interior 60 in → Interior fails CF8 as set (the 46 in frames of G1–G2), D_c = 54 in for both; converged; applyJoint writes both, Undo puts both back', async () => {
   const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = 54; }); const t0 = JSON.stringify(P);
   const msgs = []; const Jr = await AD.jointRun(P, p => msgs.push(p.msg), null, { runOpt: RO, maxIt: 3 });
@@ -32,7 +35,7 @@ test('jointRun (Refine): Exterior 54 in, Interior 60 in → Interior fails CF8 a
   A.girders.forEach((g, t) => { assert.deepEqual(J(g.segments), J(Jr.G[t].segments)); assert.deepEqual(J(g.lines), J(P.girders[t].lines)); assert.equal(g.label, P.girders[t].label); });
   // the project's Undo restores every type (autodesign.undo = { girders })
   const Q = J(P); Q.girders = A.girders; Q.autodesign = { ...(Q.autodesign || {}), undo: A.undo, applied: {} }; const U = AD.undo(Q); assert.deepEqual(J(U.girders), J(P.girders));
-});
+}, { quick: 'skip' });
 
 test('jointRun: stopped returns null', async () => {
   const P = M.newProject(); assert.equal(await AD.jointRun(P, null, () => true, { runOpt: RO }), null);

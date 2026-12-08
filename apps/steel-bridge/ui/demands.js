@@ -112,13 +112,13 @@
     const cols = colsOf(mod, RW.mode).map(c => c[0]);
     const st = RW.rows.map(r => { const o = { x: +r.x }; cols.forEach(k => { o[k] = num(r[k]); }); return o; });
     if (st.length === 1) { const q = st[0], dx = q.x + 0.001 <= Lt ? 0.001 : -0.001; st.push({ ...q, x: q.x + dx }); st.sort((a, b) => a.x - b.x); }
-    const zones = G.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const zones = window.SBDModel.wsSegments(P, G.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const own = (P.ownerRules || {}).owner || 'AASHTO', lf = OW ? OW.loadFactors(own, (P.ownerRules || {}).eta, (P.xs || {}).nb) : null, Sa = AN && AN.settings ? AN.settings(P) : {};
     const h0 = typeof Sa.haunchInStiffness === 'boolean' ? !Sa.haunchInStiffness : !!(lf && lf.h0), sk = ((P.xs || {}).skews || []).slice();
     const pl = { _schema: 'sbd2-custom', pedestrianInLL: false, stations: st, member: { supports: sup.slice(), spans: sup.slice(1).map((x, k) => +(x - sup[k]).toFixed(6)) }, section: { zones },
       ownerRules: { owner: own, haunchInProperties: !h0 },
       girderDetail: { label: G.label || G.id, girder: g + 1, position: G.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
-        deck: { ts: d.ts, haunch: d.haunch, beff: G.beff, Ar: (d.rebar.top.A || 0) + (d.rebar.bot.A || 0) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
+        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: sk, max: Math.max(0, ...sk.map(Math.abs)) }, details: {} } };
     if (SPECS[mod].sup) pl.reactions = RW.sup.map(o => (o ? { DC1: num(o.DC1), DC2: num(o.DC2), DW: num(o.DW), UT: num(o.UT), UF: num(o.UF), LL: num(o.LL) + num(o.PL), PL: num(o.PL) } : null));
     return { pl, rows: RW.rows, sup: RW.sup, mode: RW.mode, xs: RW.rows.map(r => +r.x) };

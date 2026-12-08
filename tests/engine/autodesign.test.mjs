@@ -88,7 +88,7 @@ test('The full check\'s shear, stiffeners, flexure and deck placement equal the 
   assert.deepEqual(plain([A.tsGov.it.r, A.bsGov.it.r]), plain([S.tsGov.it.r, S.bsGov.it.r]));
   // largest V_u: x = 110.01 ft (just right of Pier 1), V_u = 1.25(V_DC1 + V_DC2) + 1.50 V_DW + 1.75 V_LL+IM = 1.25(100.980 + 17.537) + 1.50(14.525) + 1.75(129.164)
   //   = 148.146 + 21.787 + 226.037 = 395.97 kip (before the fix: no V_LL, largest 172.96 kip at 249.99 ft); GS11 V_u/φ_vV_n = 395.97/905.41 = 0.437
-  const g = A.stations.reduce((a, r) => r.Vu > a.Vu ? r : a); near(g.x, 110.01, 1e-9, 'x of V_u,max'); near(g.Vu, 395.97, 0.005, 'V_u,max'); near(g.VLL, 129.16, 0.005, 'V_LL+IM');
+  const g = A.stations.reduce((a, r) => r.Vu > a.Vu ? r : a); near(g.x, 110.01, 1e-9, 'x of V_u,max'); near(g.Vu, 396.008, 0.005, 'V_u,max');   /* A2 (2026-11-19): haunch and SIP with the pier segments' 18 in top flange: 395.97 → 396.01 kip */ near(g.VLL, 129.16, 0.005, 'V_LL+IM');
   near(g.checks.find(c => c.id === 'GS11').ratio, 0.437, 0.0005, 'GS11');
   // bearing, Abut. 1: R_u = 1.25(R_DC1 + R_DC2) + 1.50 R_DW + 1.75 R_LL+IM = 1.25(55.360 + 9.853) + 1.50(8.161) + 1.75(107.842) = 81.516 + 12.241 + 188.724 = 282.48 kip
   near(A.BS.rows[0].RLL, 107.84, 0.005, 'R_LL+IM Abut. 1'); near(A.BS.rows[1].RLL, 215.3, 0.05, 'R_LL+IM Pier 1'); near(A.BS.rows[0].Ru, 282.48, 0.005, 'R_u Abut. 1');
@@ -105,8 +105,9 @@ function boltFitHeld(c, Q) {   // each flange next to a splice at least the bolt
   c.L.spl.forEach(x => [x - 0.01, x + 0.01].forEach(xx => ['top', 'bot'].forEach(f => { const z = zat(c.L[f], xx), tw = Math.max(zat(c.L.web, x - 0.01).tw, zat(c.L.web, x + 0.01).tw);
     assert.ok(z.b >= AD.boltFitWidth(Q, tw, nl) - 1e-9, `${f} flange at ${xx} ft: ${z.b} in < ${AD.boltFitWidth(Q, tw, nl)} in`); })));
 }
-test('Every candidate passes every module on the full check (Refine, the built-in project)', () => {
-  const P = M.defaultProject(), R = runAD(P, { mode: 'refine', topN: 2 });
+// QUICK=1 (run.mjs quick mode): the same run and assertions with topN 1 (the best candidate only; the twin check then has one design).
+const everyCand = topN => () => {
+  const P = M.defaultProject(), R = runAD(P, { mode: 'refine', topN });
   assert.ok(R.cands.length >= 1, `no candidate: ${R.note} ${JSON.stringify(R.rejected.map(r => r.fails))}`);
   for (const c of R.cands) {
     const Q = AD.projectWith(P, c.L, c.det), E2 = AD.evaluate(Q, { level: 'full', ctx: {} });   // with its sized details (PR 2)
@@ -124,8 +125,10 @@ test('Every candidate passes every module on the full check (Refine, the built-i
   const sig = L => JSON.stringify([L.nb, L.D, L.oh || null, L.spl, L.web.map(p => [p.x0, p.x1, p.tw]), L.top.map(z => [z.x0, z.x1, z.b, z.t]), L.bot.map(z => [z.x0, z.x1, z.b, z.t])]);
   R.cands.forEach((a, i) => R.cands.slice(i + 1).forEach(b => assert.ok(sig(a.L) !== sig(b.L), `candidates ${i + 1} and a later one differ only in gage lines`)));
   (R.twins || []).forEach(t => { assert.equal(t.L.minLines, 1); assert.ok(R.cands.some(c => c.L.minLines == null && sig(c.L) === sig(t.L) && Math.abs(c.cost.total - t.cost.total) < 1e-6), 'its as-set twin is listed'); });
-  console.log(`       (Refine, topN 2: ${R.cands.length} listed, ${(R.twins || []).length} 1-gage-line twin(s) left out)`);
-});
+  console.log(`       (Refine, topN ${topN}: ${R.cands.length} listed, ${(R.twins || []).length} 1-gage-line twin(s) left out)`);
+};
+test('Every candidate passes every module on the full check (Refine, the built-in project)', everyCand(2), { quick: everyCand(1) });
+// QUICK=1 (run.mjs quick mode): skipped (a CTDOT Auto run, ~200 s); full mode runs it.
 test('CTDOT: the splice bolt fit (DT10) is a sizing constraint; details that fail whatever the plates are reported as blockers', () => {
   // CTDOT BRSDM V2 6.13.6.1: 2 in edges; the built-in 16 in flanges fail DT10 at every splice (SB2-SP7). Auto design widens the flanges at the
   // splices to 17 in (hand check above; 18 in on the 2 in increment) or uses one gage line. The built-in splices also fail CTDOT's end distance
@@ -146,7 +149,7 @@ test('CTDOT: the splice bolt fit (DT10) is a sizing constraint; details that fai
     Object.keys(E2.mods).filter(k => /^spl/.test(k)).forEach(k => E2.mods[k].list.forEach(q => assert.ok(q.CK.every(cc => cc.status !== 'fail'), `${k} ${q.name}`)));
     assert.ok(!E2.fails.some(f => f.mod === 'splices' && f.id === 'DT4'), 'DT4 passes (AD8)');
     boltFitHeld(c, Q); }
-});
+}, { quick: 'skip' });
 
 test('Apply writes the candidate; Undo restores the design before it', () => {
   const P = M.defaultProject(), L = AD.layoutOf(P); L.bot = L.bot.map(z => ({ ...z, t: z.t + 0.125 })); L.nb = 6;

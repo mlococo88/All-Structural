@@ -17,7 +17,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = n => ['sections', 'model', 'rigid', 'lldf-fg', 'holddown', ...n, 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength'].map(f => path.join(APP, `engine/${f}.js`));
+const ENG = n => ['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', ...n, 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength'].map(f => path.join(APP, `engine/${f}.js`));
 const UI = ['vizkit', 'outkit', 'strands', 'inputs', 'flexure'].map(n => path.join(APP, `ui/${n}.js`));
 const W = loadShared('steps.js', ...PBD, ...ENG(['pierblock']), ...UI), W0 = loadShared('steps.js', ...PBD, ...ENG([]), ...UI);   // W0: without PS-34
 const G = vm.runInContext('GIRDERS', W), IC = W.PSBInputCheck, J = v => JSON.parse(JSON.stringify(v));
@@ -65,7 +65,7 @@ test('PS-33 (3): the Girders & strands tab states the fit rule; for a box or a s
   const html = P => W.PSBInputsUI.tab ? W.PSBInputsUI.tab('gird', P) : W.PSBInputsUI.cards('gird', P);
   const tb = html(project('AASHTO BIII-36 (39in)', [{ n: 16, y: 2 }])), ti = html(project('PCI BT-72', [{ n: 10, y: 2 }])), ts = html(project('AASHTO SIV-48 (21in)', [{ n: 22, y: 2 }]));
   [tb, ti, ts].forEach(t => assert.ok(t.includes('at least 2 in from its edges (PS-28) and at least 1.25 in from the face of a void (PS-39; 1.5 in before, PS-33)'), 'the rule'));
-  assert.ok(tb.includes('Box beam: the standard strand patterns (CTDOT BDM plates 5.2.2 / 5.2.3) have strands in vertical columns in the webs; enter them as the nearest contiguous rows (same height and count). The results use only each row\'s height y and count n'));
+  assert.ok(tb.includes('Box beam: the standard strand patterns (CTDOT BDM plates 5.2.2 / 5.2.3) have strands in vertical columns in the webs; enter such a row with its Placement ("in the webs": one row per height, half the strands in each web; "between the voids": the strands on the 2 in grid where the voids leave room, the outermost first). The results use only each row\'s height y and count n'), '4b: the Placement replaces the nearest contiguous rows');
   assert.ok(ts.includes('Deck slab: the standard strand patterns (CTDOT BDM plates 5.1.3–5.1.6) have rows with strands only between and outside the voids'));
   assert.ok(!/standard strand patterns/.test(ti), 'not for an I-girder');
 });
@@ -91,10 +91,10 @@ test('PS-34: the pier block against the family thickness: box bottom slab, voide
   // SIV-48: the lowest void bottom 10.5 − 6 = 4.5 in; SIII-36: 9 − 5 = 4 in
   ({ R } = run(cont('AASHTO SIV-48 (21in)', 16))); assert.equal(R.ps34.t, 4.5); assert.equal(R.ps34.what, 'the concrete below the voids');
   ({ R } = run(cont('AASHTO SIII-36 (18in)', 16))); assert.equal(R.ps34.t, 4);
-  // solid slab: h; NEXT 36F: 36 − 8 = 28 in (the engine: the 8 in top flange)
+  // solid slab: h; NEXT 36F: 36 − 4 = 32 in (NF-4, engineer 2026-11-26: the NEXT F flange 4 in; was 36 − 8 = 28 in)
   ({ R } = run(cont('Deck slab 18×48 (solid)', 16))); assert.equal(R.ps34.t, 18); assert.equal(R.ps34.what, 'the slab depth h');
   ({ R, R0 } = run(cont('NEXT 36F', 16)));
-  assert.equal(R.ps34.t, 28); assert.equal(R.ps34.engT, 8); assert.equal(R.ps34.what, 'the stem depth h − t_f'); assert.deepEqual(strip(R), strip(R0));
+  assert.equal(R.ps34.t, 32); assert.equal(R.ps34.engT, 4); assert.equal(R.ps34.what, 'the stem depth h − t_f'); assert.deepEqual(strip(R), strip(R0));
   // I-girder / bulb tee: unchanged (no ps34; the engine's own warning, if any)
   ({ R, R0 } = run(cont('PCI BT-72', 16))); assert.equal(R.ps34, undefined); assert.deepEqual(J(R), J(R0));
   ({ R, R0 } = run(cont('AASHTO Type III', 40))); assert.equal(R.ps34, undefined); assert.deepEqual(J(R.warns), J(R0.warns));

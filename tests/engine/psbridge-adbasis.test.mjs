@@ -14,7 +14,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const W = loadShared('steps.js', 'report.js', ...PBDF,
-  ...['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'autodesign'].map(n => path.join(APP, `engine/${n}.js`)),
+  ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'autodesign'].map(n => path.join(APP, `engine/${n}.js`)),
   ...['inputs', 'vizkit', 'vizalong', 'outkit', 'section', 'loads', 'analysis', 'strands', 'losses', 'stresses', 'flexure', 'shear', 'endzone', 'camber', 'handling', 'deck', 'rating', 'dash', 'summary', 'bridgedl'].map(n => path.join(APP, `ui/${n}.js`)),
   ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const M = W.PSBModel, AD = W.PSBAutoDesign, RB = W.PSBReportBuild, SR = W.SharedReport;
@@ -27,8 +27,8 @@ test('Auto design basis: no run: one short note; the rest of the report as witho
   const P = load(M.defaultProject()), B = W.PSBReportData.compute(P, null), Mo = RB.model(B), q = adOf(Mo), doc = SR.build(Mo);
   assert.equal(q.title, 'Auto design basis'); assert.equal(q.key, 'rs.adb');
   assert.equal(q.items.length, 1); assert.match(q.items[0].text, /^No auto design was run in this page view: nothing in this report comes from an auto design/);
-  assert.equal(Mo.sections.length, 14, '14 sections as before');
-  assert.equal(doc.index.get('rs.adb').n, `2.${Mo.sections.find(s => s.id === 'proj').subs.length}`, 'the last subsection of §2');
+  assert.equal(Mo.sections.length, 18, '18 sections (14 before the report package of 2026-11-23: + exec, basis, bom, sign)');
+  assert.equal(doc.index.get('rs.adb').n, `${Mo.sections.findIndex(s => s.id === 'proj') + 1}.${Mo.sections.find(s => s.id === 'proj').subs.length}`, 'the last subsection of the project section (§3 since the executive summary, 2026-11-23)');
   assert.deepEqual(J(doc.unresolved), []);
   const run = RB.model(W.PSBReportData.compute(P, null), { autodesign: { kind: 'running' } });
   assert.match(adOf(run).items[0].text, /^An auto design run is under way/);

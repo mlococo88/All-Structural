@@ -68,6 +68,10 @@
       maxTrans: num(L.maxTrans) >= 0 ? Math.min(3, Math.round(+L.maxTrans)) : 2, minSeg: num(L.minSeg) > 0 ? +L.minSeg : 10, lbRatio: num(L.lbRatio) > 0 ? +L.lbRatio : 85,
       topConst: L.topConst !== false, maxDb: num(L.maxDb) >= 0 ? +L.maxDb : 4, depthRule: L.depthRule !== false, Dmin: num(L.Dmin), Dmax: num(L.Dmax),
       depthWarn: L.depthWarn !== false, propWarn: L.propWarn === true };   // ADWN: absent in older saves = the defaults
+    // UWS (2026-12-02): uncoated weathering steel (owner rule ws.sac, RIDOT BDM 6.2.1, 6.4.2): the plates sized are the plates as ordered; the
+    // minimums are the owner's (or entered) + the sacrificial thickness, and the ratio-driven sizing and the 6.10.2 proportion rules work on the
+    // design (net) plates, t − ws (wsT top flange, wsB bottom flange, wsW web; 0 when off: every expression as before)
+    { const W = MD().wsOf ? MD().wsOf(P) : null; s.ws = W; s.lim.wsT = W ? W.t : 0; s.lim.wsB = W ? W.b : 0; s.lim.wsW = W ? W.w : 0; }
     // a flange transition must save at least the owner's minimum weight (OWN29: MassDOT 3.6.5.6 1300 lb, RIDOT 6.4 800 lb), else cost.trans / cost.steel
     const rW = O ? O.rule(owner, 'flange.weld') : null; s.lim.weldLb = Math.max(+s.cost.steel > 0 ? +s.cost.trans / +s.cost.steel : 0, rW ? +rW.value.lb : 0); if (rW) cite.weldLb = O.cite(rW);
     // MassDOT 3.6.5.6 (T5): no more than 3 flange sizes between bolted splices
@@ -106,7 +110,7 @@
       lockIf: P => !SPP() ? 'engine/splplace.js is not loaded: Lock only' : '', note: 'default Lock (the stations entered). Auto (New design): the old app\'s rule (permanent-load contraflexure points, 6.13.6.1.3a; simple spans in odd equal pieces or, MassDOT 3.6.5.3, at the quarter points; pieces over the shipping length or weight divided), the stations entered and the layout with fewer splices, where the rules allow; Range: min … max splices per span, station windows. Every layout meets the placement rules below' },
     { id: 'splPl', grp: 'Details', label: 'Field splice plates and bolts', unit: '', only: ['auto', 'lock'], dflt: P => P.splices && P.splices.auto === false ? 'lock' : 'auto', note: 'Auto: the Field splices tab\'s own auto-design of each splice (engine/splices.js); Lock: the plates entered there' },
     { id: 'tsSp', grp: 'Details', label: 'Transverse stiffener spacing d_o/D', unit: '', only: ['auto', 'lock', 'range'], lockIf: P => !tsUniform(P) ? 'the Stiffeners tab sets the spacing per bay, or the web is unstiffened: Lock only' : '', note: 'uniform d_o/D; Auto: the widest of 3.0, 2.5, 2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5 that passes the shear checks (6.10.9), TS4 and TS5' },
-    { id: 'tsA_b', grp: 'Details', label: 'Intermediate stiffener width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type A: with t_p, the least plate area passing TS1–TS3 and TS8 (6.10.11.1); its weld the Table 6.13.3.4-1 minimum (TS7) and the cutoff within 4t_w–6t_w (TS6)' },
+    { id: 'tsA_b', grp: 'Details', label: 'Intermediate stiffener width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type A: with t_p, the least plate area passing TS1–TS3 and TS8 (6.10.11.1); its weld the Table 6.13.3.4-1 minimum (TS7) and the cutoff within 4t_w–6t_w (TS6). Not sized when the web is set to Unstiffened (Stiffeners tab): the plate is kept as entered' },
     { id: 'tsA_t', grp: 'Details', label: 'Intermediate stiffener thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'tsB_b', grp: 'Details', label: 'Connection plate width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type B: as type A, and the welds to the flanges for CP1 (6.6.1.3.1)' },
     { id: 'tsB_t', grp: 'Details', label: 'Connection plate thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
@@ -191,8 +195,12 @@
       xs.ohL = r4(L.oh.L); xs.ohR = r4(L.oh.R); xs.bays = new Array((L.nb || xs.nb) - 1).fill(r4((Wd - L.oh.L - L.oh.R) / ((L.nb || xs.nb) - 1))); }
     if (xs && L.nb && (L.nb !== xs.nb || ohCh)) {
       const W = (xs.bays || []).reduce((a, v) => a + +v, 0), S = W / (L.nb - 1);
+      // BEFF-3 (engineer's decision 2026-11-26, CLAUDE.md §4): a type with "Override b_eff" ticked goes back to the calculated width (the
+      // override off, beffOv false) when Auto design changes the girder count or the overhangs, with a note (beffResetNote); the stored
+      // g.beff is rewritten as before. Before: the override stayed ticked and the rewritten value was used on every line of the type.
+      const ovs = Q.girders.map((g, i) => !!(MD().beffOvOf && MD().beffOvOf(P, P.girders[i])));
       xs.nb = L.nb; xs.bays = new Array(L.nb - 1).fill(r4(S)); xs.beamClass = {};
-      Q.girders.forEach(g => { const ext = g.position === 'exterior'; g.beff = r4(12 * (ext ? S / 2 + (+xs.ohL >= +xs.ohR ? +xs.ohL : +xs.ohR) : S)); if (g.line != null && g.line >= L.nb) g.line = L.nb - 1; });
+      Q.girders.forEach((g, i) => { const ext = g.position === 'exterior'; g.beff = r4(12 * (ext ? S / 2 + (+xs.ohL >= +xs.ohR ? +xs.ohL : +xs.ohR) : S)); if (g.line != null && g.line >= L.nb) g.line = L.nb - 1; if (ovs[i]) g.beffOv = false; });
     }
     const segs = segmentsOf(L); Q.girders.forEach(g => { if (!adF(g)) g.segments = clone(segs); });   // SB-2 PR 3: an adFixed girder keeps its plates
     // field splices: into the project's framing; a project without framing (the Framing & bracing tab not set up) keeps none unless the layout has
@@ -200,6 +208,14 @@
     if (Q.framing || L.spl.length) { Q.framing = Q.framing || MD().defaultFraming(); Q.framing.splices = L.spl.slice(); }
     if (L.minLines != null) { Q.splices = Q.splices || MD().defaultSplices(); Q.splices.bolts = { ...(Q.splices.bolts || {}), minLines: L.minLines }; }
     return Q;
+  }
+  /* beffResetNote(P, L) (BEFF-3, 2026-11-26): the note of projectWith's b_eff reset: the types whose "Override b_eff" Auto design turns off
+     because layout L changes the girder count or the overhangs; null when none */
+  function beffResetNote(P, L) {
+    const xs = P && P.xs; if (!xs || !L) return null;
+    const ohCh = !!(L.oh && (Math.abs(L.oh.L - +xs.ohL) > 1e-9 || Math.abs(L.oh.R - +xs.ohR) > 1e-9)); if (!(L.nb && (L.nb !== xs.nb || ohCh))) return null;
+    const T = (P.girders || []).filter(g => MD().beffOvOf && MD().beffOvOf(P, g)); if (!T.length) return null;
+    return `b_eff: Auto design changed the ${L.nb !== xs.nb ? `girder count (${xs.nb} → ${L.nb})` : 'overhangs'}, so "Override b_eff" is turned off for ${T.map(g => `${g.label || g.id} (entered ${(+g.beff).toFixed(1)} in)`).join(', ')}: ${T.length > 1 ? 'they take' : 'it takes'} the calculated width of each line (AASHTO LRFD 10th Ed. Art. 4.6.2.6.1; Girders & plates tab). Tick it again to enter a value.`;
   }
   /* weight and cost (per girder line × the girder count) */
   const lineWeight = L => segmentsOf(L).reduce((a, s) => a + (s.topB * s.topT + s.botB * s.botT + s.D * s.tw) * STEEL * (s.x1 - s.x0), 0);
@@ -219,6 +235,45 @@
     (extra || []).forEach(s => w.steps.push(s));
     return w.steps;
   }
+  /* costNow(P, nStiff, o) (SBCOST, 2026-12-07; the report's Cost estimate): the current design priced as the "now" row of the Candidates
+     table prices it, run() cur: costOf(layoutOf(P), settings(P), nStiff), girder 1's plates on N_b girder lines. o (optional): { t: girder
+     type t's plates in place of girder 1's (layoutOf of the project with that type alone: the "now" row of type t's run, typeProject), n: the
+     number of girder lines priced in place of N_b }. Returns { L, S, c (costOf), steps (candSteps) }. Nothing is changed. */
+  function costNow(P, nStiff, o) {
+    o = o || {}; const S = settings(P), L0 = layoutOf(o.t == null ? P : { ...P, girders: [P.girders[o.t]] }), L = o.n != null ? { ...L0, nb: o.n } : L0, c = costOf(L, S, nStiff);
+    return { L, S, c, steps: candSteps(L, S, c) };
+  }
+
+  /* ---------- span-to-depth guidance (AASHTO LRFD 10th Ed. Art. 2.5.2.6.3, Table 2.5.2.6.3-1, p. 2-14: optional criteria) ----------
+     depthGuide(spans, cont): the steel I-girder rows of the table, L = the longest span (ft): depth of the I-beam portion of a composite
+     I-beam k_I L (0.033 simple, 0.027 continuous) and overall depth of the composite I-beam k_O L (0.040 simple, 0.032 continuous), in
+     inches (× 12). The Auto design depth rule (proportions(), depthList) takes the I-beam portion row; depthFlag() both rows (F6). */
+  function depthGuide(spans, cont) {
+    const Ls = Math.max(...spans.map(Number)), kI = cont ? 0.027 : 0.033, kO = cont ? 0.032 : 0.040;
+    return { Ls, cont: !!cont, kI, kO, needI: kI * Ls * 12, needO: kO * Ls * 12 };
+  }
+  /* depthFlag(P, gi) (F6, 2026-11-19; engineer: an informational flag, never a failure): girder type gi against depthGuide. d_s = the
+     shallowest D + t_ft + t_fb of its plate segments (the I-beam portion); d_o = d_s + haunch + t_deck (deck total thickness: the overall
+     composite depth; noncomposite: d_s). Below either row: flagged ("below optional AASHTO depth guidance"). The owner decides whether
+     2.5.2.6.3 applies (it is optional, e.g. clearance-limited structures); nothing here enters a check, ratio or verdict.
+     Returns null without plates or spans, else { gi, label, G (depthGuide), ds, dO, rows: [{ id, row, k, need, have, ok }], flagged, text, steps }. */
+  function depthFlag(P, gi) {
+    const g = (P.girders || [])[gi], spans = ((P.spans || {}).lengths || []).map(Number).filter(v => v > 0); if (!g || !(g.segments || []).length || !spans.length) return null;
+    const cont = P.spans.continuity !== 'simple' && spans.length > 1, G = depthGuide(spans, cont), d = P.deck || {}, comp = d.composite !== false, n = St().n;
+    const sg = g.segments.reduce((b, s) => (!b || s.D + s.topT + s.botT < b.D + b.topT + b.botT ? s : b), null), ds = sg.D + sg.topT + sg.botT;
+    const hh = +d.haunch || 0, td = +d.tdeck > 0 ? +d.tdeck : +d.ts || 0, dO = comp ? ds + hh + td : ds, w = St().work('dg'), sp = cont ? 'continuous' : 'simple', ref = `${ED} Art. 2.5.2.6.3, Table 2.5.2.6.3-1 (p. 2-14)`;
+    w.add({ id: 'L', label: `Span length L for the table (the longest span; ${sp} spans)`, sym: 'L', eq: '\\max L_{k}', sub: spans.map(v => n(v, 2)).join(',\\ '), value: G.Ls, unit: 'ft', d: 2, ref });
+    w.add({ id: 'ds', label: `Depth of the steel I-beam portion (shallowest plate segment, x = ${n(sg.x0, 2)} to ${n(sg.x1, 2)} ft)`, sym: 'd_{s}', eq: 'D + t_{ft} + t_{fb}', sub: `${n(sg.D, 3)} + ${n(sg.topT, 4)} + ${n(sg.botT, 4)}`, value: ds, unit: 'in', d: 3, ref });
+    const rows = [{ id: 'I', row: 'Depth of I-beam portion of composite I-beam', k: G.kI, need: G.needI, have: ds, sym: 'd_{s}' }];
+    if (comp) { w.add({ id: 'do', label: 'Overall depth of the composite I-beam (steel + haunch + deck total thickness)', sym: 'd_{o}', eq: 'd_{s} + h_{h} + t_{deck}', sub: `${n(ds, 3)} + ${n(hh, 3)} + ${n(td, 3)}`, value: dO, unit: 'in', d: 3, ref });
+      rows.unshift({ id: 'O', row: 'Overall depth of composite I-beam', k: G.kO, need: G.needO, have: dO, sym: 'd_{o}' }); }
+    rows.forEach(q => { q.ok = q.have >= q.need - 1e-9;
+      w.add({ id: q.id, label: `${q.row} (${sp} spans): ${q.ok ? 'meets' : 'below'} the optional guidance`, sym: `${q.k}L(12)`, eq: `\\le ${q.sym}`, sub: `${q.k}(${n(G.Ls, 2)})(12) = ${n(q.need, 2)}\\ \\text{in}\\ ${q.ok ? '\\le' : '\\gt'}\\ ${n(q.have, 2)}`, value: q.ok ? 'meets' : 'below (Note)', unit: '', ref, ok: q.ok,
+        note: 'Optional criterion (2.5.2.6.3: applies where the owner invokes span-to-depth controls; e.g. clearance-limited structures may be shallower). Informational: not a check, not in any ratio, status or verdict.' }); });
+    const flagged = rows.some(q => !q.ok), lab = g.label || g.id || `G${gi + 1}`;
+    const text = `${lab}: ${flagged ? 'below optional AASHTO depth guidance' : 'meets the optional AASHTO depth guidance'} (2.5.2.6.3, Table 2.5.2.6.3-1, ${sp} spans, L = ${n(G.Ls, 2)} ft): ${rows.map(q => `${q.row.toLowerCase()} ${q.k}L = ${q.k}(${n(G.Ls, 2)})(12) = ${n(q.need, 2)} in ${q.ok ? '≤' : '>'} ${n(q.have, 2)} in`).join('; ')}.`;
+    return { gi, label: lab, G, ds, dO, hh, td, seg: { D: sg.D, topT: sg.topT, botT: sg.botT, x0: sg.x0, x1: sg.x1 }, comp, rows, flagged, text, steps: w.steps };
+  }
 
   /* ---------- 6.10.2 proportion limits and the depth rule (sizing rules, also reported) ---------- */
   function proportions(L, P, S) {
@@ -235,7 +290,7 @@
         add(`d${f[0]}${k}`, `Segment ${k}: ${nm} flange width`, '\\frac{D}{6}', '\\le b_{f}', `\\frac{${n(s.D, 2)}}{6} = ${n(s.D / 6, 2)} \\le ${n(b, 2)}`, s.D / 6, b, `${ED} Eq. 6.10.2.2-2`);
         add(`t${f[0]}${k}`, `Segment ${k}: ${nm} flange thickness`, '1.1t_{w}', '\\le t_{f}', `1.1(${n(s.tw, 4)}) = ${n(1.1 * s.tw, 3)} \\le ${n(t, 4)}`, 1.1 * s.tw, t, `${ED} Eq. 6.10.2.2-3`); });
       add(`i${k}`, `Segment ${k}: flange proportions`, '0.1 \\le \\frac{I_{yc}}{I_{yt}}', '\\le 10', `\\frac{I_{yc}}{I_{yt}} = \\frac{${n(Iyc, 1)}}{${n(Iyt, 1)}} = ${n(Iyc / Iyt, 3)}`, Math.max(0.1 / (Iyc / Iyt), (Iyc / Iyt) / 10), 1, `${ED} Eq. 6.10.2.2-4`); });
-    if (S.lim.depthRule) { const tf = Math.min(...segs.map(s => s.topT + s.botT)), dg = L.D + tf, k = cont ? 0.027 : 0.033, need = k * Ls * 12;
+    if (S.lim.depthRule) { const tf = Math.min(...segs.map(s => s.topT + s.botT)), dg = L.D + tf, DG = depthGuide(P.spans.lengths, cont), k = DG.kI, need = DG.needI;   // F6: depthGuide (same values)
       add('depth', 'Minimum depth of the steel I-beam portion (optional criterion, applied as Preliminary sizing does)', 'd_{min}', `${k}L`, `${k}(${n(Ls, 1)})(12) = ${n(need, 2)} \\le D + t_{ft} + t_{fb} = ${n(dg, 2)}`, need, dg, `${ED} Table 2.5.2.6.3-1`); }
     return { ok: out.every(q => q.ok || q.warn), items: out, steps: w.steps, warns: out.filter(q => q.warn).map(q => ({ id: q.id, label: q.label, r: q.r, ref: q.ref, step: q.step })) };
   }
@@ -264,16 +319,16 @@
     const stations = xs.map((x, i) => ({ x, M_DC1: st.DC1.M[i], M_DC2: st.DC2.M[i], M_DW: st.DW.M[i], M_LLpos: ll.Mpos[i], M_LLneg: ll.Mneg[i], M_UT: A(st.UT, i), M_UF: A(st.UF, i),
       M_FATpos: f.Mpos[i], M_FATneg: f.Mneg[i], V_DC1: Math.abs(st.DC1.VR[i]), V_DC2: Math.abs(st.DC2.VR[i]), V_DW: Math.abs(st.DW.VR[i]),
       V_FATpos: vf(i)[0], V_FATneg: vf(i)[1], ...(q ? { M_PLpos: q.Mpos[i], M_PLneg: q.Mneg[i] } : {}) }));
-    const zones = g.segments.map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
-    const m = P.materials, d = P.deck, h0 = R.h0, ext = P.girders.find(q => q.position === 'exterior'), beffB = (ext || g).beff;
+    const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
+    const m = P.materials, d = P.deck, h0 = R.h0, ext = P.girders.find(q => q.position === 'exterior'), beffB = (window.SBDModel && window.SBDModel.beffBridge ? window.SBDModel.beffBridge(P, g) : (ext || g).beff);
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !h0 },
       girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
-        deck: { ts: d.ts, haunch: d.haunch, beff: g.beff, Ar: (d.rebar.top.A || 0) + (d.rebar.bot.A || 0) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
+        deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: ((P.xs || {}).skews || []).slice(), max: Math.max(0, ...((P.xs || {}).skews || []).map(Math.abs)) }, details: {} } };
     const gFI = (v => v > 0 ? v : 1.75)(+((P.fatigue || {}).gam || {}).fI);   // FONE (2026-11-01): pitch sizing with the Fatigue I γ of the inputs (was 1.75)
-    const dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => g.segments.find(s => x >= s.x0 - 1e-9 && x < s.x1) || g.segments[g.segments.length - 1];
-    const n = SEC().modularRatio(m.concrete.fc, m.concrete.wc, m.concrete.K1, m.concrete.nRule).n, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2);
+    const GS = window.SBDModel.wsSegments(P, g.segments), dd = +Q.d, Zr = 7.0 * Math.PI * dd * dd / 4, segAt = x => GS.find(s => x >= s.x0 - 1e-9 && x < s.x1) || GS[GS.length - 1];   // UWS: the design (net) plates, as ui/fatigue.js studsOf
+    const n = SEC().modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule).n, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2);   // F1 (2026-11-19): w_c for E_c (OWN17), as ui/fatigue.js studsOf
     const vRng = (a, b) => Math.max(0, ...stations.filter(s => s.x >= a - 1e-9 && s.x <= b + 1e-9).map(s => s.V_FATpos - s.V_FATneg));
     const zs = [], qz = [];
     R.spans.forEach((L, k) => { const x0 = R.sup[k]; for (let z = 0; z < 10; z++) { const a = x0 + z * L / 10, b = a + L / 10, s = segAt((a + b) / 2), S = FA_.secSet(s.D, s, { ts: d.ts, hh: h0 ? 0 : d.haunch, beff: beffB, n, Ar: 0, dr: 0 }), c = S.cn, Qs = beffB * d.ts / n * (S.ySlab - c.yb);
@@ -290,14 +345,34 @@
   }
 
   /* ---------- the live-load runs: exact (memoized by input) or the screen's reference (one run per vehicle, any stiffness) ---------- */
-  function liveLoad(cache, approx) {
-    const ML0 = window.SharedMovingLoad, key = m => JSON.stringify(m);
+  /* ADSP (2026-11-26, speed only; every result unchanged, tests/engine hash proof in the PR): exact (X) holds the runs keyed by their whole
+     input: the moving-load runs, and staticAnalysis, camber and deflection (pure functions of their input; deflection by the run object it
+     is given). ctx.llx (jointRun) shares X between runs; the screen's reference ('ref|…', any stiffness) stays in the run's own cache. The
+     reference run is also kept under its exact key (and taken from it when that input already ran): the same input, the same result,
+     so the full check of the current design no longer repeats the moving-load run of the first screen. */
+  const exKey = v => JSON.stringify(v, (k, x) => typeof x === 'number' && (!isFinite(x) || Object.is(x, -0)) ? `#${Object.is(x, -0) ? '-0' : String(x)}` : x);   // NaN, ±Infinity and -0 kept apart
+  const deflMemo = new WeakMap();   // run object → Map(options key → deflection)
+  function liveLoad(cache, approx, X) {
+    const ML0 = window.SharedMovingLoad, key = m => JSON.stringify(m); X = X || cache;
+    const memo = (k, f) => { if (!X.has(k)) X.set(k, f()); return X.get(k); };
+    /* SSIL (2026-11-26): a simple-span model with statics influence lines (m.ilStatics) gives the same envelopes for any stiffness on the same
+       spans and mesh (segment lengths): the first such run is kept under the model without the I's ('ss|…') and handed to the next as
+       opt.reuse (shared/moving-load.js analyze), which then skips the vehicle sweep; its stiffness (deflection) is still its own */
+    const ssKey = m => 'ss|' + exKey({ ...m, segs: (m.segs || []).map(q => ({ ...q, I: null })) });
+    const exact = (m, o) => { const k = key(m); if (X.has(k)) return X.get(k);
+      let R; if (m.simple && m.ilStatics) { const sk = ssKey(m), R0 = X.get(sk); R = ML0.analyze(m, R0 ? { ...(o || {}), reuse: R0 } : o); if (!R0) X.set(sk, R); } else R = ML0.analyze(m, o);
+      X.set(k, R); return R; };
     return { ...ML0,
-      analyze: (m, o) => { const k = approx ? 'ref|' + m.short + '|' + JSON.stringify([m.spans, m.scanKeys.length]) : key(m); if (!cache.has(k)) cache.set(k, ML0.analyze(m, o)); return cache.get(k); },
-      deflection: (R, o) => { const k = 'defl|' + (approx ? 'ref' : '') + JSON.stringify(o); if (approx) { if (!cache.has(k)) cache.set(k, ML0.deflection(R, o)); return cache.get(k); } return ML0.deflection(R, o); } };
+      analyze: (m, o) => { if (approx) { const k = 'ref|' + m.short + '|' + JSON.stringify([m.spans, m.scanKeys.length]); if (!cache.has(k)) cache.set(k, exact(m, o)); return cache.get(k); }
+        return exact(m, o); },
+      deflection: (R, o) => { const k = 'defl|' + (approx ? 'ref' : '') + JSON.stringify(o); if (approx) { if (!cache.has(k)) cache.set(k, ML0.deflection(R, o)); return cache.get(k); }
+        if (!R || typeof R !== 'object') return ML0.deflection(R, o);
+        let D = deflMemo.get(R); if (!D) deflMemo.set(R, D = new Map()); const dk = exKey(o); if (!D.has(dk)) D.set(dk, ML0.deflection(R, o)); return D.get(dk); },
+      staticAnalysis: spec => memo('sa|' + exKey(spec), () => ML0.staticAnalysis(spec)),
+      camber: (st, o) => memo('cam|' + exKey([st, o]), () => ML0.camber(st, o)) };
   }
   function withLL(ctx, approx, fn) {
-    const ML0 = window.SharedMovingLoad; if (!ctx.ll) ctx.ll = new Map(); window.SharedMovingLoad = liveLoad(ctx.ll, approx);
+    const ML0 = window.SharedMovingLoad; if (!ctx.ll) ctx.ll = new Map(); window.SharedMovingLoad = liveLoad(ctx.ll, approx, ctx.llx);
     try { return fn(); } finally { window.SharedMovingLoad = ML0; }
   }
 
@@ -341,12 +416,13 @@
          (2026-10-31, Auto design PR 2): L_b = frames.Lb even where frames.at was entered (AASHTO LRFD 10th Ed. 6.10.8.2.3, 6.10.1.6) */
       const frIn = (((P.stiffeners || {}).layout || {}).frames) || {}, brNo = !Fr && Array.isArray(frIn.at) && frIn.at.length ? [...new Set([...R.sup, ...frIn.at.map(Number)])].sort((a, b) => a - b) : null;
       // flexure (GS5–GS13) at every station, on this analysis (the Fatigue tab's GS17 path, the project's deck and materials)
-      const d = FX().fromPayload(pl, { owner: own.owner, rebar: P.deck.rebar, lf: OW().loadFactors(own.owner, own.eta, (P.xs || {}).nb),   // lf: owner η, m (sb-ped-owner PR, as the Flexure tab)
+      const d = FX().fromPayload(pl, { owner: own.owner, rebar: window.SBDModel.deckRebar(P), lf: OW().loadFactors(own.owner, own.eta, (P.xs || {}).nb),   // lf: owner η, m (sb-ped-owner PR, as the Flexure tab)
         ...(Fr ? { braces: Fr.braces, lenOf: Fr.lenOf } : brNo ? { braces: brNo } : {}) }), m = P.materials, G = MD().GRADES;
       const nr = SEC().modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
       Object.assign(d.prj, { n: nr.n, mat: { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc }, rebarInPositive: !!P.deck.rebarInPositiveMp });
       d.prj.deck.tdeck = P.deck.tdeck; if (P.deck.composite === false) d.prj.deck.composite = false;
-      d.locs.forEach(L => { L.fl = DF ? DF.fl || 0 : 0; });
+      d.prj.rolled = window.SBDRolled ? window.SBDRolled.webs(P.girders[gi]) : [];   // ROLLTW (2026-12-03): GS1 t_w ≥ 0.25 in of a rolled shape (6.7.3), as the Flexure tab
+      d.locs.forEach(L => { L.fl = DF ? DF.fl || 0 : 0; if (DF) Object.assign(L, DF.locFl(L.x)); });   // F3 (2026-11-19): f_ℓ,skew per location (as the Flexure tab)
       const Gr = FX().girder(d.locs, d.prj, { supports: d.supports }); mods['flex' + gi] = Gr;
       Gr.rows.forEach(r => r.checks.forEach(c => { if (!c.inUse || !isFinite(c.ratio)) return; const o = { ...gm, mod: 'flexure', tab: 'flex', id: c.id, title: c.title, r: c.ratio, x: r.x, step: c.step, part: partOf(c, r.pos) }; hits.push(o); take(o); }));
       // flange fatigue GS17 (engine/fatigue.js flange on each flexure row, as the Fatigue & studs tab)
@@ -403,7 +479,7 @@
         if (RB.sum.tgt && RB.sum.tgt.fat && !RB.sum.tgt.fat.pass) warns.push({ ...gm, mod: 'rating', id: 'RT3', title: `owner target fatigue RF ≥ ${RB.sum.tgt.fat.need}: ${(+RB.sum.tgt.fat.rf).toFixed(3)} (${RB.T.cite}; reported)` }); }
       // flange-to-web welds and shop transitions (ui/welds.js build, the Welds tab; FW1–FW4, TR1–TR4)
       const WB = withLL(ctx, false, () => window.SBDWeldsUI ? window.SBDWeldsUI.build({ P, g: gi, src: 'analysis' }) : { err: 'ui/welds.js is not loaded.' }); mods['wt' + gi] = WB;
-      if (WB.err) take({ ...gm, mod: 'welds', tab: 'wt', id: 'input', title: WB.err, r: Infinity, fail: true }); else lists(WB.C, 'welds', 'wt');
+      if (WB.err) { if (!WB.na) take({ ...gm, mod: 'welds', tab: 'wt', id: 'input', title: WB.err, r: Infinity, fail: true }); } else lists(WB.C, 'welds', 'wt');   // ROLL (2026-11-23): na = a girder of rolled shapes only (no flange-to-web weld to check): not a failure
       // live load deflection (optional, 2.5.2.6.2) only when the analysis settings ask for it: reported, not a pass/fail here
       if (R.lld) R.lld.forEach(q => { if (!q.ok) warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in > L/${q.ratio}` }); });
     }
@@ -445,7 +521,8 @@
       const qt = QT(f, k), z0 = Z0(f, p), tHi = hiOf(qt);
       if ((qt.mode === 'lock' || bVaries(f, p, k)) && z0.length) { const bv = bVaries(f, p, k);   // locked thickness: the piece's zones as they are (a locked width that varies in the piece: the zones too)
         z0.forEach(z => out[f].push({ x0: Math.max(z.x0, p.x0), x1: Math.min(z.x1, p.x1), b: bv ? z.b : BW[f][k], t: z.t })); return; }
-      const bf = BW[f][k], tw = web[k].tw, tmin = up(Math.max(lim.tfMin, 1.1 * tw, bf / 24, qt.mode === 'range' && qt.min != null ? qt.min : 0), lim.tfInc), idx = idxOf(p), treq = i => Math.min(tHi, Math.max(tmin, up(req[f][i] / bf, lim.tfInc)));
+      const a = f === 'top' ? lim.wsT || 0 : lim.wsB || 0, aw = lim.wsW || 0;   // UWS: the sacrificial thickness of this flange and of the web (0 when off)
+      const bf = BW[f][k], tw = web[k].tw, tmin = up(Math.max(lim.tfMin + a, 1.1 * (tw - aw) + a, bf / 24 + a, qt.mode === 'range' && qt.min != null ? qt.min : 0), lim.tfInc), idx = idxOf(p), treq = i => Math.min(tHi, Math.max(tmin, up(req[f][i] / bf + a, lim.tfInc)));
       if (opt && opt.zones) {   // refine, or the transition locations locked: the current cut points
         const Z = opt.zones[f].filter(z => z.x1 > p.x0 + 1e-6 && z.x0 < p.x1 - 1e-6);
         let ts = Z.map(z => Math.max(tmin, ...idx.filter(i => xs[i] >= z.x0 - 1e-6 && xs[i] <= z.x1 + 1e-6).map(treq)));
@@ -474,21 +551,23 @@
   /* required areas at the stations from the current layout and the station ratios: A' = A f(r), f = min(1.02r, 1.35) above 1, max(r / 0.97, 0.8)
      below (Preliminary sizing's Full design update); no plate-driving check at a station: 0 (the minimums govern) */
   /* the points are the check locations themselves (both sides of a plate change are 0.01 ft apart, so each side's ratio stays with its own zone) */
-  function reqFrom(L, hits) {
+  function reqFrom(L, hits, lim) {   // lim (UWS): the areas are of the design (net) plates, b(t − ws); absent or off: b t
+    const aF = f => (lim && (f === 'top' ? lim.wsT : lim.wsB)) || 0;
     const pts = new Map();
     hits.forEach(h => { if ((h.part !== 'top' && h.part !== 'bot') || h.x == null || !isFinite(h.r)) return; const k = r4(h.x), o = pts.get(k) || { x: +h.x, top: 0, bot: 0 }; o[h.part] = Math.max(o[h.part], h.r); pts.set(k, o); });
     const P_ = [...pts.values()].sort((a, b) => a.x - b.x), out = { xs: P_.map(o => o.x), top: [], bot: [] };
-    ['top', 'bot'].forEach(f => P_.forEach(o => { const z = at(L[f], o.x), A = z.b * z.t, q = o[f]; out[f].push(!(q > 0) ? 0 : A * (q > 1 ? Math.min(q * 1.02, 1.35) : Math.max(q / 0.97, 0.8))); }));
+    ['top', 'bot'].forEach(f => P_.forEach(o => { const z = at(L[f], o.x), A = z.b * (z.t - aF(f)), q = o[f]; out[f].push(!(q > 0) ? 0 : A * (q > 1 ? Math.min(q * 1.02, 1.35) : Math.max(q / 0.97, 0.8))); }));
     return out;
   }
   /* the starting requirement: each zone's area (× k) just inside both of its ends and at its stations */
-  function reqInit(L, xs, k) {
+  function reqInit(L, xs, k, lim) {   // lim (UWS): as reqFrom
+    const aF = f => (lim && (f === 'top' ? lim.wsT : lim.wsB)) || 0;
     const out = { xs: [], top: [], bot: [] }, pts = new Set(xs.map(r4)); ['top', 'bot'].forEach(f => L[f].forEach(z => { pts.add(r4(z.x0 + 0.01)); pts.add(r4(z.x1 - 0.01)); }));
-    [...pts].sort((a, b) => a - b).forEach(x => { out.xs.push(x); ['top', 'bot'].forEach(f => { const z = at(L[f], x); out[f].push(z.b * z.t * k); }); });
+    [...pts].sort((a, b) => a - b).forEach(x => { out.xs.push(x); ['top', 'bot'].forEach(f => { const z = at(L[f], x); out[f].push(z.b * (z.t - aF(f)) * k); }); });
     return out;
   }
   const webPiece = (L, hits, lim, D) => L.web.map(p => { const r = Math.max(0, ...hits.filter(h => h.part === 'web' && h.x != null && h.x >= p.x0 - 1e-6 && h.x <= p.x1 + 1e-6).map(h => h.r));
-    return { ...p, tw: up(Math.max(lim.twMin, D / 150, r > 1 + 1e-9 ? p.tw + lim.twInc : p.tw), lim.twInc), r }; });
+    const aw = lim.wsW || 0; return { ...p, tw: up(Math.max(lim.twMin + aw, D / 150 + aw, r > 1 + 1e-9 ? p.tw + lim.twInc : p.tw), lim.twInc), r }; });   // UWS: + the web's sacrificial thickness
 
   /* webVars(web, L0, S): the web thickness variable of each field piece: Lock = the current t_w, Range = within min … max */
   const webVars = (web, L0, S) => web.map((p, k) => { const q = vk(S, 'tw', k), w0 = L0.web[k]; if (q.mode === 'lock' && w0) return { ...p, tw: w0.tw }; return { ...p, tw: r4(clampR(p.tw, q)) }; });
@@ -550,6 +629,9 @@
     // intermediate stiffener (type A) and connection plate (type B): the least plate area passing their checks, with the least welds
     const TT = Q.stiffeners.transverse.types;
     for (const k of ['A', 'B']) { const T = TT[k], qb = V[`ts${k}_b`], qt = V[`ts${k}_t`]; if (!T || (qb.mode === 'lock' && qt.mode === 'lock')) continue;
+      // UNSTF-AD (2026-12-03, engineer decision): an unstiffened web has no intermediate stiffeners: type A is not sized (its plate kept as
+      // entered; the rows of the Shear tab are connection plates only, so TS1–TS3 of type A would pass vacuously); type B still sized
+      if (k === 'A' && ly.web === 'unstiffened') { rows.push({ id: 'tsA', label: 'Intermediate stiffener (type A)', value: 'not sized', how: 'the web is set to Unstiffened (Stiffeners tab): no intermediate stiffeners; the type A plate is kept as entered' }); continue; }
       const re = new RegExp(`\\(Type ${k}\\)`), ids = ['TS1', 'TS2', 'TS3', 'TS6', 'TS7', 'TS8', 'CP1'], T0 = clone(T);
       const bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 12, 0.5).filter(v => inRange(v, qb)), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v <= 1.5 && inRange(v, qt));
       const combos = bts.flatMap(b => tps.map(t => ({ b, t }))).sort((u, v) => u.b * u.t - v.b * v.t || u.t - v.t);
@@ -649,7 +731,25 @@
   /* splCheck(P, S, L, Q): the placement rules for layout L's splices on its plates (piece length and weight, distance from bearings, from
      the flange transitions of L and, with Q (the project being checked), from its cross-frames) */
   function splCheck(P, S, L, Q) {
-    const segs = segmentsOf(L); return SPP().check(P, L.spl, S.splR, { segs, allow: +((P.xs || {}).allow) || 0, trans: SPP().transitions(segs, L.spl), frames: Q ? framesOf(Q) : null });
+    const segs = segmentsOf(L), al = splAllow(P, S); return SPP().check(P, L.spl, S.splR, { segs, allow: al.pct, allowSrc: al.txt, trans: SPP().transitions(segs, L.spl), frames: Q ? framesOf(Q) : null });
+  }
+  /* splAllow(P, S) (SBALLOW2, 2026-11-24): the girder steel detail allowance (%) of the splice shipping weight (SP3) and of the old app's
+     placement rule (reference: pieces over the shipping weight divided): SBDAnalysis.allowOf of the plate girders the layout goes on (every
+     girder that is not adFixed; none: every girder), the largest where they differ, so a piece weighs what the analysis weighs it in DC1
+     (the girder loads of a hand-off, else xs.allow of the loads module, else the Analysis setting). Before: xs.allow for every layout. In a
+     project whose loads module runs and whose girders have no hand-off allowance, both are xs.allow. { pct, txt }; memo per settings S. */
+  const allowMemo = new WeakMap();
+  function splAllow(P, S) {
+    const m = S && allowMemo.get(S); if (m && m.P === P) return m.v;
+    const G = P.girders || [], all = G.map((g, gi) => gi), use = all.filter(gi => !adF(G[gi])), gis = use.length ? use : all;
+    let v;
+    if (!AN() || !AN().allowOf || !gis.length) v = { pct: +((P.xs || {}).allow) || 0, txt: 'xs.allow (Loads input tab, Steel detail allowance)' };
+    else {
+      const SRC = { girder: 'the girder loads of the imported hand-off (girder.loads.steelAllowPct)', module: 'the loads module (Loads input tab, Steel detail allowance, xs.allow)', setting: 'the Analysis setting (Loads input tab, Analysis settings; the loads module gives none)' };
+      const a = gis.map(gi => ({ gi, ...AN().allowOf(P, gi) })), pct = Math.max(...a.map(q => +q.pct || 0)), w = a.find(q => (+q.pct || 0) === pct);
+      v = { pct, txt: `a = ${pct} %, the detail allowance the analysis uses for the girder steel (DC1) of ${G[w.gi].label || G[w.gi].id}: ${SRC[w.src] || w.src}${a.length > 1 && a.some(q => (+q.pct || 0) !== pct) ? `; the largest of the plate girders (${a.map(q => `${G[q.gi].label || G[q.gi].id} ${q.pct} %`).join(', ')})` : ''}` };
+    }
+    if (S) allowMemo.set(S, { P, v }); return v;
   }
   /* splPlan(P, S, ctx, L0): the splice layouts to size (Auto / Range): the points of contraflexure from the analysis of the current design
      (the first interior plate girder, else the first; the screen's live-load reference, the dead loads exact), the old app's rule (reference),
@@ -657,7 +757,7 @@
   function splPlan(P, S, ctx, L0) {
     const Sp = SPP(), gi = Math.max(0, P.girders.findIndex(g => g.position === 'interior')), gl = P.girders[gi].label || P.girders[gi].id;
     const R = withLL(ctx, true, () => AN().analyzeGirder(P, gi)); if (R.errors && R.errors.length) return { gl, err: R.errors.join(' '), lays: [], steps: [] };
-    const Ru = S.splR, cf = Sp.contraflexure(R), segs0 = segmentsOf(L0), allow = +((P.xs || {}).allow) || 0, ref = Sp.reference(P, cf, Ru, segs0, allow);
+    const Ru = S.splR, cf = Sp.contraflexure(R), segs0 = segmentsOf(L0), allow = splAllow(P, S).pct, ref = Sp.reference(P, cf, Ru, segs0, allow);
     const trans = S.V.trans.mode === 'lock' ? Sp.transitions(segs0, L0.spl) : [];
     const frames = spl => framesOf(projectWith(P, relayout(L0, spl)));
     const lays = Sp.layouts(P, { cf, ref, Ru, cur: L0.spl, q: S.V.spl, qk: k => S.V[`spl#${k + 1}`] || S.V.spl, segs: segs0, allow, frames, trans });
@@ -668,10 +768,11 @@
   function* design(P, S, base, ctx) {
     const lim = S.lim, L0 = base.L0 || ctx.L0, Lt = supsOf(P)[P.spans.lengths.length], spl = L0.spl, D = base.D, nl = base.minLines || minLinesOf(P);   // base.L0: a splice layout of Auto / Range (relayout)
     const xs = AN().grid(P.spans.lengths.map(Number)).xs;
-    let web = webVars(L0.web.map(p => ({ ...p, tw: up(Math.max(lim.twMin, D / 150, base.refine ? p.tw : Math.min(p.tw, D / 150 + 0.25)), lim.twInc) })), L0, S);
+    const aw = lim.wsW || 0;   // UWS: the web's sacrificial thickness (0 when off)
+    let web = webVars(L0.web.map(p => ({ ...p, tw: up(Math.max(lim.twMin + aw, D / 150 + aw, base.refine ? p.tw : Math.min(p.tw, D / 150 + aw + 0.25)), lim.twInc) })), L0, S);
     const zLock = base.refine || S.V.trans.mode === 'lock';
     // starting areas: the current plates, scaled by the lever arm (D0 / D) for a new depth
-    let req = reqInit(L0, xs, L0.D / D);
+    let req = reqInit(L0, xs, L0.D / D, lim);
     const mk = () => { const bS = spl.length ? Math.max(...web.map(p => boltFitWidth(P, p.tw, nl))) : 0, F = sizeFlanges(D, web, spl, Lt, req, S, { bSpl: bS, bBrg: brgWidth(P), zones: zLock ? { top: L0.top, bot: L0.bot } : null, L0 });
       return { nb: base.nb, D, spl: spl.slice(), web: web.map(p => ({ x0: p.x0, x1: p.x1, tw: p.tw })), top: F.top, bot: F.bot, minLines: base.minLines || null, boltRaised: F.boltRaised, oh: ohJ }; };
     const ohJ = base.refine ? (L0.oh || null) : ctx.ohOf && ctx.ohOf.has(base.nb) ? ctx.ohOf.get(base.nb) : null;   // the overhang chosen for this girder count (pickOh)
@@ -687,7 +788,7 @@
       if (pass && (!best || lineWeight(L) < lineWeight(best.L) - 1e-6)) { best = { L: clone(L), E, pr }; stall = 0; } else if (best) stall++;
       if ((pass && sig === prev) || stall >= 2 || (!pass && sig === prev)) break;   // no change left to make (every plate held by a lock or a range): stop
       prev = sig;
-      const req2 = reqFrom(L, E.hits);
+      const req2 = reqFrom(L, E.hits, lim);
       pr.items.filter(q => !q.ok && /^i\d/.test(q.id)).forEach(q => { const s = segmentsOf(L)[+q.id.slice(1) - 1], ratio = (s.topT * s.topB ** 3) / (s.botT * s.botB ** 3), f = ratio < 0.1 ? 'top' : 'bot';
         req2.xs.forEach((x, i) => { if (x >= s.x0 - 1e-6 && x <= s.x1 + 1e-6) req2[f][i] = Math.max(req2[f][i], at(L[f], x).b * at(L[f], x).t * 1.25); }); });
       req = req2; web = webVars(webPiece(L, E.hits, lim, D), L0, S);
@@ -741,10 +842,11 @@
     tries.sort((a, b) => b.w - a.w);
     for (const q of tries) { if (n >= maxTry) break;
       const T = clone(L);
-      if (q.f === 'web') { const t = T.web[q.i].tw - lim.twInc, qv = vk(S, 'tw', q.i); if (t < Math.max(lim.twMin, T.D / 150) - 1e-9 || qv.mode === 'lock' || !inRange(t, qv)) continue; T.web[q.i].tw = r4(t);
-        if (T.top.concat(T.bot).some(z => { const p = at(T.web, (z.x0 + z.x1) / 2); return z.t < 1.1 * p.tw - 1e-9; })) continue; }
+      const aw = lim.wsW || 0, aF = f => (f === 'top' ? lim.wsT : lim.wsB) || 0;   // UWS: sacrificial thicknesses (0 when off)
+      if (q.f === 'web') { const t = T.web[q.i].tw - lim.twInc, qv = vk(S, 'tw', q.i); if (t < Math.max(lim.twMin + aw, T.D / 150 + aw) - 1e-9 || qv.mode === 'lock' || !inRange(t, qv)) continue; T.web[q.i].tw = r4(t);
+        if (['top', 'bot'].some(f => T[f].some(z => { const p = at(T.web, (z.x0 + z.x1) / 2); return z.t - aF(f) < 1.1 * (p.tw - aw) - 1e-9; }))) continue; }
       else { const Z = T[q.f], i = Z.findIndex(o => q.xm >= o.x0 - 1e-9 && q.xm < o.x1 - 1e-9); if (i < 0) continue; const z = Z[i], t = r4(z.t - lim.tfInc), p = at(T.web, (z.x0 + z.x1) / 2);
-        if (t < Math.max(lim.tfMin, 1.1 * p.tw, z.b / 24) - 1e-9) continue;
+        if (t < Math.max(lim.tfMin + aF(q.f), 1.1 * (p.tw - aw) + aF(q.f), z.b / 24 + aF(q.f)) - 1e-9) continue;
         const kp = T.web.findIndex(w => (z.x0 + z.x1) / 2 >= w.x0 - 1e-9 && (z.x0 + z.x1) / 2 < w.x1 + 1e-9), qv = vk(S, q.f === 'top' ? 'tt' : 'tb', Math.max(0, kp));   // the thickness variable of the zone's piece
         if (qv.mode === 'lock' || !inRange(t, qv)) continue;
         const nb = [Z[i - 1], Z[i + 1]].filter(Boolean); if (nb.some(o => Math.max(o.t, t) / Math.min(o.t, t) > lim.thkRatio + 1e-9)) continue;
@@ -762,7 +864,7 @@
      note }. opt: { settings (overrides P.autodesign), maxIt, trimTries, fullChecks (false: screen only, for tests of the screen) } */
   function* run(P0, opt) {
     opt = opt || {}; const P = clone(P0); if (opt.settings) P.autodesign = { ...(P.autodesign || {}), ...opt.settings, limits: { ...((P.autodesign || {}).limits || {}), ...((opt.settings || {}).limits || {}) }, cost: { ...((P.autodesign || {}).cost || {}), ...((opt.settings || {}).cost || {}) } };
-    const S = settings(P), L0 = layoutOf(P), ctx = { L0, maxIt: opt.maxIt || 10, ll: new Map() }, key = objKey(S), out = [];
+    const S = settings(P), L0 = layoutOf(P), ctx = { L0, maxIt: opt.maxIt || 10, ll: new Map(), ...(opt.llx ? { llx: opt.llx } : {}) }, key = objKey(S), out = [];
     if (!L0.web.length) return { S, cands: [], rejected: [], screened: [], note: 'The project has no plate girder.' };
     yield { f: 0.01, msg: 'Live load on the current stiffness (the screen reference)…' };
     const E0 = evaluate(P, { level: 'screen', ctx });
@@ -824,7 +926,7 @@
         E = evaluate(Q, { level: 'full', ctx }); pr = proportions(o.L, Q, S);
         if (o.job && o.job.spl) { const sc = splCheck(P, S, o.L, Q); o = { ...o, splC: sc }; if (!sc.ok) E = { ...E, pass: false, fails: [...E.fails, ...sc.items.filter(q => !q.ok).map(q => ({ mod: 'splice placement', id: q.id, title: q.what, r: q.r, x: q.x }))] }; }
         if ((E.pass && pr.ok) || !E.fails.some(plateCk) || pol >= 2 || opt.polish === false) break;
-        const ctx2 = { L0: o.L, maxIt: 6, ll: new Map() }, it2 = design(P, S, { nb: o.L.nb, D: o.L.D, refine: true, minLines: o.L.minLines }, ctx2); let s2;
+        const ctx2 = { L0: o.L, maxIt: 6, ll: new Map(), llx: ctx.llx || ctx.ll }, it2 = design(P, S, { nb: o.L.nb, D: o.L.D, refine: true, minLines: o.L.minLines }, ctx2); let s2;
         while (!(s2 = it2.next()).done) yield { f: 0.7 + 0.29 * i / Math.max(1, Math.min(pool.length, S.topN + 2)), msg: `Full check ${i + 1}: resizing with the live load on its own stiffness — ${s2.value.msg}` };
         if (!s2.value.pass) break;
         let r2 = s2.value; if (opt.trimTries !== 0) { const it3 = trim(P, S, r2, ctx2, 4); let s3; while (!(s3 = it3.next()).done) yield { f: 0.7 + 0.29 * i / Math.max(1, Math.min(pool.length, S.topN + 2)), msg: `Full check ${i + 1}: ${s3.value.msg}` }; r2 = s3.value; }
@@ -882,7 +984,8 @@
     const keep = clone(Object.fromEntries(APPLY_KEYS.map(k => [k, P[k]])));
     Object.keys(keep).forEach(k => { if (keep[k] === undefined) keep[k] = null; });   // absent before Apply: put back as absent (null → deleted on Undo)
     const Q = projectWith(P, c.L, c.det); Q.autodesign = { ...(P.autodesign || {}), undo: keep, applied: { at: new Date().toISOString(), nb: c.L.nb, D: c.L.D, w: c.cost.w } };
-    return { project: Q, undo: keep };
+    const bn = beffResetNote(P, c.L);   // BEFF-3 (2026-11-26)
+    return { project: Q, undo: keep, ...(bn ? { notes: [bn] } : {}) };
   }
   function undo(P) { const u = P.autodesign && P.autodesign.undo; if (!u) return null; const Q = clone(P); Object.assign(Q, clone(u)); Object.keys(u).forEach(k => { if (u[k] === null) delete Q[k]; }); delete Q.autodesign.undo; delete Q.autodesign.applied; return Q; }
 
@@ -952,6 +1055,15 @@
      run, n its lines), G (girders[] with every type's best plates), Dc, D0 ([t] → pass-0 D), passes: [{ k, Dc, changed: [t] }], converged,
      note }. o.maxIt (default 4), o.runOpt (extra run() options, the engine tests), o.onPass(k, G, Dc) (after each pass; tests). Nothing of P is changed; applyJoint(P, J) writes J.G (the girders before kept for Undo). */
   const sameSegs = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /* lruRuns(n) (ADSP): a Map-like store (has, get, set) for liveLoad's exact runs that keeps the n most recently used moving-load runs (keys
+     '{…}', the model's JSON); the small staticAnalysis / camber entries ('sa|', 'cam|') are kept */
+  function lruRuns(n) {
+    const M = new Map(), big = k => k.charAt(0) === '{' || k.startsWith('ss|'); let nb = 0;
+    return { has: k => M.has(k), get: k => { if (!M.has(k)) return undefined; const v = M.get(k); M.delete(k); M.set(k, v); return v; },
+      set(k, v) { if (M.has(k)) M.delete(k); else if (big(k)) nb++; M.set(k, v);
+        if (nb > n) for (const q of M.keys()) { if (big(q) && q !== k) { M.delete(q); nb--; break; } }
+        return this; } };
+  }
   function lockD(Q, Dc) {
     Q.girders.forEach(g => { if (!adF(g)) g.segments.forEach(z => { z.D = Dc; }); });
     const a = Q.autodesign = { ...(Q.autodesign || {}) }; a.vars = { ...(a.vars || {}), D: { mode: 'lock' } };
@@ -962,10 +1074,12 @@
     o = o || {}; const T = P.girders.map((_, t) => t), maxIt = o.maxIt > 0 ? o.maxIt : 4, S0 = settings(P), inc = S0.lim.Dinc > 0 ? S0.lim.Dinc : 1;
     const Lmax = Math.max(...P.spans.lengths.map(Number)), Dhi = S0.lim.Dmax != null ? S0.lim.Dmax : Lmax * 12 / 18;
     let G = clone(P.girders); const passes = [], prog = (k, i, p) => onProgress && onProgress({ ...p, pass: k, f: ((k + (i + (p.f || 0)) / T.length) / (maxIt + 1)), msg: `${k ? `Pass ${k} (common D = ${r4(Dc)} in)` : 'Pass 0 (each type as set)'}, type ${P.girders[T[i]].label || P.girders[T[i]].id} (${i + 1} of ${T.length}): ${p.msg || ''}` });
-    let Dc = null, RT = null;
+    // ADSP (2026-11-26, speed only): the exact runs (keyed by their whole input) shared by every pass and the check of the #1s; at most the 16 most
+    // recently used moving-load runs kept (a run holds its stiffness matrix and influence lines; one evicted is worked again, the same result)
+    let Dc = null, RT = null; const LLX = lruRuns(16);
     const pass = async k => { const out = [], changed = []; for (let i = 0; i < T.length; i++) { const t = T[i];
         const Qt = typeProject({ ...P, girders: G }, t); if (k) lockD(Qt, Dc);
-        const R = await runChunked(clone(Qt), { ...typeOpt(P), ...(o.runOpt || {}) }, p => prog(k, i, p), stopped); if (!R) return null;   // o.runOpt: run() options (tests)
+        const R = await runChunked(clone(Qt), { ...typeOpt(P), ...(o.runOpt || {}), llx: LLX }, p => prog(k, i, p), stopped); if (!R) return null;   // o.runOpt: run() options (tests)
         out.push({ t, Q: Qt, R, n: Qt.girders.filter(g => !adF(g)).length }); const c = R.cands[0]; if (!c) { if (k) return { out, miss: t }; continue; }   // pass 0: a type with no candidate as set gives no D of its own
         const sg = segmentsOf(c.L); if (!sameSegs(sg, G[t].segments)) changed.push(t); G = G.map((g, q) => q === t ? { ...g, segments: sg } : g); }
       if (o.onPass) o.onPass(k, clone(G), Dc);   // tests: each pass's plates
@@ -982,7 +1096,7 @@
       if (!r.changed.length) return { RT, G, Dc, D0, passes, converged: true, note: '' };
       // plates changed in this pass: every type's #1 checked again (full check, no sizing) with the other types' plates as they now are; all
       // pass: the set is consistent and the run ends (the remaining changes are the search's own refinements from a new starting point)
-      const bad = []; for (const t of T) { if (stopped && stopped()) return null; await new Promise(ok => setTimeout(ok, 0)); const E = evaluate(typeProject({ ...P, girders: G }, t), { level: 'full' }); if (!E.pass) bad.push(t); }
+      const bad = []; for (const t of T) { if (stopped && stopped()) return null; await new Promise(ok => setTimeout(ok, 0)); const E = evaluate(typeProject({ ...P, girders: G }, t), { level: 'full', ctx: { llx: LLX } }); if (!E.pass) bad.push(t); }
       passes[passes.length - 1].verified = !bad.length; passes[passes.length - 1].bad = bad;
       if (!bad.length) return { RT, G, Dc, D0, passes, converged: true, verified: true, note: '' };
     }
@@ -990,5 +1104,5 @@
   }
   /* applyJoint(P, J): the girders of the joint run (every type's best plates, J.G) for P, and the girders before for Undo: { girders, undo } */
   function applyJoint(P, J) { const keep = clone(P.girders); return { girders: P.girders.map((g, t) => ({ ...clone(g), segments: clone(J.G[t].segments) })), undo: { girders: keep } }; }
-  window.SBDAutoDesign = { TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
+  window.SBDAutoDesign = { beffResetNote, depthGuide, depthFlag, TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, candSteps, costNow, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
 })();

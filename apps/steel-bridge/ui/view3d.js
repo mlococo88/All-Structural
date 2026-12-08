@@ -73,7 +73,7 @@
     LAY.forEach(([k]) => { const g = new T.Group(); g.name = k; V.groups[k] = g; root.add(g); });
     const grp = k => V.groups[k];
     const mat = (c, o) => new T.MeshStandardMaterial({ color: c, metalness: 0.15, roughness: 0.7, ...(o || {}) });
-    const MT = { steel: mat(0x7d8ea3), stf: mat(0x5f7f9f), deck: mat(0xc8c3b6, { transparent: true, opacity: single ? 0.55 : 0.4, depthWrite: false }), plate: mat(0xc9853a), bolt: mat(0x2c2c2c), haunch: mat(0xb9b3a4), stud: mat(0xd9b24a), brg: mat(0x2f2f2f), sup: mat(0xb3ada0), xf: mat(0x3f6f4f), app: mat(0xb9b5ab), rail: mat(0x6b7280), spl: mat(0xc0392b) };
+    const MT = { steel: mat(0x7d8ea3), stf: mat(0x5f7f9f), deck: mat(0xc8c3b6, { transparent: true, opacity: single ? 0.55 : 0.4, depthWrite: false }), plate: mat(0xc9853a), bolt: mat(0x2c2c2c), haunch: mat(0xb9b3a4), stud: mat(0xd9b24a), brg: mat(0x2f2f2f), sup: mat(0xb3ada0), xf: mat(0x3f6f4f), app: mat(0xb9b5ab), appD: mat(0xb9b5ab, { side: T.DoubleSide }), rail: mat(0x6b7280), spl: mat(0xc0392b) };
     const box = (g, x, y, z, dx, dy, dz, mt) => { if (!(dx > 0 && dy > 0 && dz > 0)) return null; const b = new T.Mesh(new T.BoxGeometry(dx, dy, dz), mt); b.position.set(x, y, z); grp(g).add(b); return b; };
     const rod = (g, p, q, r, mt) => { const a = new T.Vector3(...p), b = new T.Vector3(...q), L = a.distanceTo(b); if (L < 1e-6) return; const c = new T.Mesh(new T.CylinderGeometry(r, r, L, 8), mt); c.position.copy(a.clone().add(b).multiplyScalar(0.5)); c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize()); grp(g).add(c); };
     const inst = (g, pts, geo, mt, rot) => { if (!pts.length) return; const im = new T.InstancedMesh(geo, mt, pts.length), ob = new T.Object3D(); if (rot) ob.rotation.set(...rot); pts.forEach((p, i) => { ob.position.set(p[0], p[1], p[2]); ob.updateMatrix(); im.setMatrixAt(i, ob.matrix); }); grp(g).add(im); };
@@ -109,11 +109,16 @@
         for (let x = zn.s0 * 12 + p / 2; x < zn.s1 * 12 && pts.length < 60000; x += p) { const s = segAt(g, x / 12); for (let q = 0; q < n; q++) pts.push([Xg(g, 0) + x, s.D + s.topT + hs / 2, z + (q - (n - 1) / 2) * sp]); } }); });
       inst('stud', pts, new T.CylinderGeometry(d / 2, d / 2, hs, 8), MT.stud); }
     // cross-frames on their work points (GirderDetail: depth h = the entered height, else 0.8D, at most D_t − 4 in, centered on the girder depth)
-    { const Dt = Dmax + tTmax + tBmax, h = Math.min(G.cf.h > 0 ? G.cf.h : Dmax * 0.8, Dt - 4), yb = -tBmax + (Dt - h) / 2, yt = yb + h, r = 1.4, dia = G.cf.dia, ym = -tBmax + Dt / 2;
-      if (!single) FR.frames.forEach(f => { const za = Z(f.bay), zc = Z(f.bay + 1), xa = f.xa * 12, xc = f.xc * 12, A = [xa, yb, za], At = [xa, yt, za], Bb = [xc, yb, zc], Bt = [xc, yt, zc];
+    // SBSIMP (2026-12-02, display only): each bay at the depth of its own shallower girder (the smaller D, equal D the smaller d, as
+    // engine/crossframes.js girderDepth / bayDepths), not the deepest girder of the bridge; equal girders draw as before
+    { const r = 1.4, dia = G.cf.dia, bayZ = j => { const a = G.girders[j], b = G.girders[j + 1] || a, dg = g => g.Dmax + g.tTmax + g.tBmax;
+        const s = !a ? b : (b.Dmax < a.Dmax - 1e-9 || (Math.abs(b.Dmax - a.Dmax) <= 1e-9 && dg(b) < dg(a) - 1e-9)) ? b : a, Dt = dg(s), h = Math.min(G.cf.h > 0 ? G.cf.h : s.Dmax * 0.8, Dt - 4), yb = -s.tBmax + (Dt - h) / 2;
+        return { yb, yt: yb + h, ym: -s.tBmax + Dt / 2 }; };
+      if (!single) FR.frames.forEach(f => { const { yb, yt, ym } = bayZ(f.bay), za = Z(f.bay), zc = Z(f.bay + 1), xa = f.xa * 12, xc = f.xc * 12, A = [xa, yb, za], At = [xa, yt, za], Bb = [xc, yb, zc], Bt = [xc, yt, zc];
         if (dia) { const DX = f.type === 'sup' ? dia.end : dia.int, dx = xc - xa, dz = zc - za, L = Math.hypot(dx, dz), Lm = Math.max(1, L - 2 * dia.gap), ry = Math.atan2(-dz, dx), ux = dx / L, uz = dz / L, cx = (xa + xc) / 2, cz = (za + zc) / 2;
-          const pc = (off, y, sy, sz) => { const b = box('xf', cx - uz * off, y, cz + ux * off, Lm, sy, sz, MT.xf); if (b) b.rotation.y = ry; };
-          pc(0, ym, DX.d - 2 * DX.tf, DX.tw); const fo = DX.chS ? (DX.bf - DX.tw) / 2 : 0; pc(fo, ym + (DX.d - DX.tf) / 2, DX.tf, DX.bf); pc(fo, ym - (DX.d - DX.tf) / 2, DX.tf, DX.bf); return; }
+          const pc = (off, y, sy, sz, Ls) => { const b = box('xf', cx - uz * off, y, cz + ux * off, Ls || Lm, sy, sz, MT.xf); if (b) b.rotation.y = ry; };
+          const CPv = f.type === 'sup' ? dia.copeE : dia.copeI, Lf = c => Math.max(1, Lm - 2 * (c > 0 && CPv ? CPv.cL : 0));   // SBCOPE: a coped flange stops at the cope length from each end (the web drawn full depth)
+          pc(0, ym, DX.d - 2 * DX.tf, DX.tw); const fo = DX.chS ? (DX.bf - DX.tw) / 2 : 0; pc(fo, ym + (DX.d - DX.tf) / 2, DX.tf, DX.bf, Lf(CPv && CPv.cT)); pc(fo, ym - (DX.d - DX.tf) / 2, DX.tf, DX.bf, Lf(CPv && CPv.cB)); return; }
         rod('xf', A, Bb, r, MT.xf); rod('xf', At, Bt, r, MT.xf);
         if ((G.cf.type === 'Kb' || G.cf.type === 'K') && f.type !== 'sup') { const Mb = [(xa + xc) / 2, yb, (za + zc) / 2]; rod('xf', At, Mb, r, MT.xf); rod('xf', Bt, Mb, r, MT.xf); }
         else if (G.cf.type === 'Kt' && f.type !== 'sup') { const Mt = [(xa + xc) / 2, yt, (za + zc) / 2]; rod('xf', A, Mt, r, MT.xf); rod('xf', Bb, Mt, r, MT.xf); }
@@ -131,8 +136,17 @@
     else { const g = gl[0], i = g.i, wL = i === 0 ? dk.ohL * 12 : (G.ys[i] - G.ys[i - 1]) * 6, wR = i === nb - 1 ? dk.ohR * 12 : (G.ys[i + 1] - G.ys[i]) * 6, x0 = Xg(g, g.segs[0].s0), x1 = Xg(g, g.segs[g.segs.length - 1].s1);
       box('deck', (x0 + x1) / 2, yTop - dk.ts / 2, Z(i) + (wR - wL) / 2, x1 - x0, dk.ts, wL + wR, MT.deck); }
     let nApp = 0;
+    /* GEOM (2026-11-24, display only): a barrier entered by its geometry (BARG) is its own outline (SBDDrawings.barPts, shared/barrier.js)
+       run along the bridge between the skewed end lines; an entered barrier stays a 34 in block (prism) as before */
+    const barSolid = a => { const pr = window.SBDDrawings.barPts(a).map(([x, y]) => [z0 + x * 12, yTop + y]), n = pr.length, pos = [], idx = [];
+      pr.forEach(([z, y]) => pos.push(ext(0, z / 12), y, z)); pr.forEach(([z, y]) => pos.push(ext(kN, z / 12), y, z));
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, j, n + j, i, n + j, n + i); }
+      T.ShapeUtils.triangulateShape(pr.map(([z, y]) => new T.Vector2(z, y)), []).forEach(([p, q, r]) => idx.push(p, q, r, n + p, n + r, n + q));
+      let geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo = geo.toNonIndexed(); geo.computeVertexNormals();
+      grp('app').add(new T.Mesh(geo, MT.appD)); };
     if (G.app && !single) G.app.items.forEach(a => { const yb = yTop + a.y0;
-      if (a.k === 'sw' || a.k === 'med' || a.k === 'curb' || a.k === 'bar') { prism('app', z0 + a.x0 * 12, z0 + a.x1 * 12, yb, a.h, MT.app); nApp++; }
+      if (a.k === 'bar' && a.geo) { barSolid(a); nApp++; }
+      else if (a.k === 'sw' || a.k === 'med' || a.k === 'curb' || a.k === 'bar') { prism('app', z0 + a.x0 * 12, z0 + a.x1 * 12, yb, a.h, MT.app); nApp++; }
       else if (a.k === 'rail' || a.k === 'fence') { const z = z0 + a.x * 12; prism('app', z - 1.5, z + 1.5, yb + a.h - 3, 3, MT.rail); prism('app', z - 1.5, z + 1.5, yb + a.h * 0.55 - 1.5, 3, MT.rail);
         const xa = ext(0, z / 12), xb = ext(kN, z / 12), n = Math.max(1, Math.round((xb - xa) / 96)), pts = []; for (let q = 0; q <= n; q++) pts.push([xa + (xb - xa) * q / n, yb + a.h / 2, z]); inst('app', pts, new T.BoxGeometry(3, a.h, 3), MT.rail); nApp++; } });
     // labels: girders at the Abut. 1 end, supports
@@ -186,14 +200,14 @@
       <label>Scale <input type="range" id="v3d_dsc" min="0.25" max="4" step="0.25" value="${+st.dsc || 1}" style="width:90px"></label><label><input type="checkbox" id="v3d_eng"${st.eng !== false ? ' checked' : ''}> + moment down</label>
       ${RS ? '' : `<button type="button" id="v3d_calc">Calculate results</button>`}</div>
       <div class="v3d-bar">${LAY.map(([k, l]) => `<label><input type="checkbox" data-v3d="${k}"${ui.v3d.lay[k] ? ' checked' : ''}> ${esc(k === 'xf' && window.SBDFramingUI && window.SBDFramingUI.isDia(ctx.P) ? 'Diaphragms' : l)}</label>`).join('')}
-      <span style="flex:1"></span><button type="button" id="v3d_reset">Reset view</button><button type="button" id="v3d_png">Save PNG</button></div>`;
+      <span style="flex:1"></span><button type="button" id="v3d_reset">Reset view</button><button type="button" id="v3d_cap" title="Keep the view as drawn now for the Report (Project and owner section)">Capture for the Report</button><button type="button" id="v3d_png">Save PNG</button></div>`;
     if (typeof THREE === 'undefined' && document.readyState === 'loading') {   // three.js is loaded with defer: it runs after the page's own script
       host.innerHTML = '<p class="note">Loading the 3D library…</p>'; document.addEventListener('DOMContentLoaded', () => { if (host.isConnected && ctx.ui.otab === '3d') render(host, ctx); }, { once: true }); return; }
     if (typeof THREE === 'undefined' || !THREE.WebGLRenderer) { host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody"><div class="alert err">The 3D library (three.js r128 from cdnjs) could not be loaded: this view needs an internet connection the first time.</div></div></section>`; return; }
     let G = null; try { G = window.SBDDrawings.model(ctx.P); } catch (e) { G = { errors: [`The model could not be built: ${e.message}`] }; }
     if (G.errors.length) { host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody"><div class="alert err">${G.errors.map(esc).join('<br>')}</div></div></section>`; return; }
     host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody">${bar}<div id="v3d-host" class="v3d-host"></div>
-      <p class="note" id="v3d-note"></p><p class="note" id="v3d-dg"></p><p class="note">${RS ? 'Diagrams and splice plates: the results of the Drawings tab (each plate girder\'s analysis, Analysis tab; Strength I as the Flexure tab, AASHTO LRFD 10th Ed. Table 3.4.1-1; splice plates from the Field splices tab), at each girder\'s own stations. Point at a diagram to read its value.' : 'The diagrams and the splice plates need the results (Calculate results: one analysis per plate girder, about 15 s each; the same as the Drawings tab).'} Drag to rotate, right-drag (or two fingers) to pan, wheel (or pinch) to zoom. The view keeps its camera when the inputs change; Reset view frames the bridge. Geometry as on the Drawings tab (see the framing plan for the stations).</p>
+      <p class="note" id="v3d-note"></p><p class="note" id="v3d-dg"></p><p class="note" id="v3d-cap">${V.snap ? `Captured for the Report (${esc(V.snap.at)}): Report, Project and owner, "3D view (captured)"${V.snap.key !== JSON.stringify(ctx.P) ? '; captured before the last input change' : ''}.` : ''}</p><p class="note">${RS ? 'Diagrams and splice plates: the results of the Drawings tab (each plate girder\'s analysis, Analysis tab; Strength I as the Flexure tab, AASHTO LRFD 10th Ed. Table 3.4.1-1; splice plates from the Field splices tab), at each girder\'s own stations. Point at a diagram to read its value.' : 'The diagrams and the splice plates need the results (Calculate results: one analysis per plate girder, about 15 s each; the same as the Drawings tab).'} Drag to rotate, right-drag (or two fingers) to pan, wheel (or pinch) to zoom. The view keeps its camera when the inputs change; Reset view frames the bridge. Geometry as on the Drawings tab (see the framing plan for the stations).</p>
       ${G.warnings.length ? `<div class="alert">${G.warnings.map(esc).join('<br>')}</div>` : ''}</div></section>`;
     const h = host.querySelector('#v3d-host');
     try {
@@ -213,6 +227,12 @@
       loop();
     } catch (e) { h.innerHTML = `<div class="alert err">The 3D view could not start (WebGL): ${esc(e.message)}</div>`; return; }
     host.querySelectorAll('[data-v3d]').forEach(el => el.addEventListener('change', () => { ui.v3d.lay[el.dataset.v3d] = el.checked; if (V.groups[el.dataset.v3d]) V.groups[el.dataset.v3d].visible = el.checked; ctx.saveUi && ctx.saveUi(); }));
+    // RPX (2026-11-23; the PS Bridge app's "Capture for the Report"): the view as drawn now, kept in this page view for the Report (Project and owner)
+    host.querySelector('#v3d_cap').addEventListener('click', () => { V.r.render(V.scene, V.cam);
+      const mo = host.querySelector('#v3d_mode'), dg = host.querySelector('#v3d_dg'), tx = e => (e && e.selectedOptions && e.selectedOptions[0] ? e.selectedOptions[0].textContent.trim() : '');
+      V.snap = { png: V.r.domElement.toDataURL('image/png'), at: new Date().toLocaleString(), key: JSON.stringify(ctx.P),
+        meta: `${tx(mo) || 'Whole bridge'}${V.dgLbl ? `; diagram: ${V.dgLbl}` : ''}; layers: ${LAY.filter(([k]) => ui.v3d.lay[k]).map(q => q[1].toLowerCase()).join(', ')}` };
+      const c = host.querySelector('#v3d-cap'); if (c) c.textContent = `Captured for the Report (${V.snap.at}): Report, Project and owner, "3D view (captured)".`; });
     host.querySelector('#v3d_reset').addEventListener('click', () => { if (V.home) { V.home(); saveCam(); } });
     const re = () => { ctx.saveUi && ctx.saveUi(); render(host, ctx); };
     host.querySelector('#v3d_mode').addEventListener('change', e => { st.mode = e.target.value; ui.v3d.lay.stud = st.mode !== 'bridge'; re(); });
@@ -230,5 +250,6 @@
   /* the camera (tests): { p, t } */
   const camera = () => (V.cam ? { p: V.cam.position.toArray(), t: V.ctl ? V.ctl.target.toArray() : null } : null);
 
-  window.SBD3DUI = { render, camera, LAY, DG, series, state: () => ({ fences: V.fences.length, mode: V.mode, tg: V.tg, dg: V.dgLbl }) };
+  const snapshot = () => V.snap || null;   // RPX: the capture for the Report (ui/report.js)
+  window.SBD3DUI = { render, camera, LAY, DG, series, snapshot, state: () => ({ fences: V.fences.length, mode: V.mode, tg: V.tg, dg: V.dgLbl }) };
 })();

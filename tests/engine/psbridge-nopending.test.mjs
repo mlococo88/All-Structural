@@ -10,7 +10,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const W = loadShared('steps.js', 'report.js', ...PBDF,
-  ...['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'autodesign'].map(n => path.join(APP, `engine/${n}.js`)),
+  ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'autodesign'].map(n => path.join(APP, `engine/${n}.js`)),
   ...['inputs', 'vizkit', 'vizalong', 'outkit', 'section', 'loads', 'analysis', 'strands', 'losses', 'stresses', 'flexure', 'shear', 'endzone', 'camber', 'handling', 'deck', 'rating', 'dash', 'summary', 'bridgedl'].map(n => path.join(APP, `ui/${n}.js`)),
   ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const M = W.PSBModel, RB = W.PSBReportBuild, SR = W.SharedReport, IN = W.PSBInputsUI;
@@ -37,7 +37,7 @@ test('no "pending" review wording: the Auto design output tab (ui/autodesign.js 
   assert.match(html, /<li>Assumption \(<a href="#rp:rs\.adb" data-gotab="rpt">Report, §2, Auto design basis<\/a>\): a higher f′c or f′ci is not worse/);
 });
 
-test('no "pending" review wording: the MCT hand-off banner (ui/handoffs.js strings)', () => {
+test('no "pending" review wording: the Hand-offs card and banners (ui/handoffs.js strings)', () => {
   const src = fs.readFileSync(path.join(APP, 'ui/handoffs.js'), 'utf8');
   const html = src.split('\n').filter(l => !/^\s*(\/\*|\/\/|\*)/.test(l) && /<span|<p |<div |<h3/.test(l)).join('\n').replace(/\b(mct|geom)Pending\b/g, '');
   assert.ok(!/pending/i.test(html), (html.match(/.{0,80}pending.{0,40}/i) || [''])[0]);

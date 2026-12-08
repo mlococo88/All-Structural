@@ -65,6 +65,7 @@ function segHitsPoly(poly, [a, b]) {
     if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true; }
   return false;
 }
+export { segHitsPoly };   // LDRO (tests/engine/sb-leader-arrows.test.mjs): does a segment enter a text box
 export function textLineHits(D, X) {
   const out = [];
   textBoxes(D, X).forEach(bx => D.E.forEach((e, i) => { if (i === bx.src) return; segsOf(e, X).forEach(sg => { if (segHitsPoly(bx.poly, sg)) out.push({ s: bx.s, x: bx.x, y: bx.y, e: `${e.t} ${e.l || ''}`, seg: sg }); }); }));

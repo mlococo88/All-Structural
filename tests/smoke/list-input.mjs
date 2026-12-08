@@ -21,12 +21,18 @@ import { openPage, REPO, diff, hash } from '../lib.mjs';
 
 const args = {}; const av = process.argv.slice(2);
 for (let i = 0; i < av.length; i++) { if (!av[i].startsWith('--')) continue; const k = av[i].slice(2); args[k] = av[i + 1] && !av[i + 1].startsWith('--') ? av[++i] : true; }
-const parts = String(args.part || 'widget,smd,sbeam,bsl,bgeo,gusset,secprop,index,stonearch,pbd,bpad,sbridge,secpropren').split(',');
+const parts = String(args.part || 'widget,smd,sbeam,bsl,bgeo,gusset,secprop,index,stonearch,bpad,sbridge,secpropren').split(',');
 const shots = args.shots ? path.resolve(String(args.shots)) : null; if (shots) fs.mkdirSync(shots, { recursive: true });
 const outDir = args.out ? path.resolve(String(args.out)) : null; if (outDir) fs.mkdirSync(outDir, { recursive: true });   // raw readouts A / B per tool and case
 // BASE: origin/main at the re-baseline of 2026-11-06 (RLI). Differences from the entries' `a` commits checked as display text only
 // (smd, sbeam, bsl, secprop, index, pbd, sbridge, secpropren: the standard save card, headers, Report tab additions, labels).
-const BASE = '6c3b1bcc62';
+// Re-baselined 2026-11-24 (RLI2) to origin/main 7c45638c9c (was 6c3b1bcc62; bsl f572c90, sbridge 89a12db). Every commit since the old
+// base that touched a part's tool or a shared file it loads was run as A = the commit before, B = the commit (one at a time): each result,
+// input or saved-data difference (in the readout fields or in the numbers of the result text) comes from a merged PR that meant it
+// (§4 changes, new inputs and defaults: smd #1082 #1096 #1115 #1118; sbeam #1065; bsl #1436; bgeo #1116 #1119 #1122 #1126 #1131 #1135;
+// gusset #1031-#1361; secprop #1070 #1086 #1098 #1107; stonearch #1064 #1072 #1075 #1114; index #1360; bpad #886 #906 #962-#978;
+// sbridge #1644 #1648 #1674); every other difference is display text. Per commit: fixlog/shared-list-input.md (RLI2).
+const BASE = '7c45638c9c';
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('  FAIL ' + m); } else console.log('  ok   ' + m); };
 
@@ -151,7 +157,8 @@ const TOOLS = {
     // re-baselined 2026-11-11 (SLPL PR) to origin/main f572c90: 5d8eeba → 8d82112 passed this test at each merge (SLAL, SLDW, ABX, SLLS:
     // display text only in these two cases, no approach slab); 8d82112 → f572c90 is SLFH #1410 alone (§4, engineer decision: TU / WS / WL at the
     // abutment seat; the abutment moments on the Summary and the Report subsection "Height of the superstructure horizontal forces")
-    base: 'f572c90',
+    // re-baselined 2026-11-24 (RLI2) with BASE to origin/main 7c45638c9c: see the comment above BASE.
+    base: '7c45638c9c',
     expect: '{"spans":[110,150,120,95],"bays":[9,9.5,10]}',
     setup: async p => { await p.waitForTimeout(2500); await p.click('.itab[data-pane="bridge"]'); await p.waitForTimeout(400); },
     typeOld: async (p, v) => { for (const k of ['spans', 'bays']) { await p.evaluate(([k, v]) => { const i = document.getElementById('f_' + k); i.value = v;
@@ -175,6 +182,10 @@ const TOOLS = {
         out.tabs[id] = await p.evaluate(id => { const e = document.getElementById('tab-' + id); if (!e) return null; const k = e.cloneNode(true);
           // SLWS (2026-11-11): the worked-steps card (display) left out; the Report labels' M_t … subscripts read as before
           k.querySelectorAll('[data-sli],script,style,.slw-card,.slw-top').forEach(x => x.remove()); k.querySelectorAll('.slSubT sub').forEach(x => x.replaceWith('_' + x.textContent));
+          // RLI11 (SLD16 / SLPDF, 2026-12-08): the tab graphics' dimension labels now read to 1/16 in (display only) and the Report tab's "Save PDF"
+          // button is new; both are left out on both sides (every result, input, saved field and other text is still compared)
+          k.querySelectorAll('[data-rpdf],.rp-pdfx').forEach(x => x.remove());
+          k.querySelectorAll('svg text').forEach(x => { if (/^((Stem|Cap) )?\d+'-[\d./ ]+"$/.test(x.textContent.trim())) x.remove(); });
           return slalStrip(k.innerText).replace(/\n?Input ID:?\s*[0-9A-F]{8}-[0-9A-F]{4}/g, ''); }, id); }   // SLGP (2026-11-11): the Report title block's Input ID (display)
       // SLIT (2026-11-11): the Bridge pane is split into several input tabs (display only), so the input panel is read as the value of every
       // bridge-wide field (br.*, meta.*) over every input tab, not as the Bridge pane's text
@@ -282,7 +293,13 @@ TOOLS.stonearch = {   // Stone Masonry Arch: SDL line items and depth overrides 
     for (const t of tabs) { if (t === 'rpt') continue; await p.click(`#outPanel button[data-tab="${t}"]`); await p.waitForTimeout(800);
       out.tabs[t] = await p.evaluate(t => { const e = document.getElementById('pane_' + t); if (!e) return null; const k = e.cloneNode(true);
         k.querySelectorAll('[data-sli],script,style,canvas,.js-plotly-plot').forEach(x => x.remove());
-        return k.innerText.replace(/ ?Computed in [\d.]+ s;[^.]*\./g, '').replace(/\s+/g, ' '); }, t); }   // a timing note, shown only when the sweep was not cached
+        return k.innerText.replace(/(Run time:\s*)? ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
+                                                                                     // or took > 400 ms (CI 2026-12-01: with its "Run time:" label)
+          .replace(/\b(Computed|rated) in [\d.]+ s\b/g, '$1 in (time) s')   // run times of the rating (#1064 "rated in", #1188 "Run time: Computed in"): timing only
+          // RLI12 (ARNW, 2026-12-08): the Nodal-tab note now names the shallow-fill width basis in use (display text); the width clause is read as one token on both sides
+          .replace(/the width shown is the (?:Art\. 3\.24\.3\.2 distribution width E = 4 \+ 0\.06S|shallow-fill distribution width E \([^)]*\)) and/g, 'the width shown is (E) and')
+          .replace(/Credited spread rows: ?A row marked 6\.4\.1 at rH[\s\S]*?as in Art\. 6\.4\.2\./g, '')   // RLI12: ARNW's new note line (display)
+          .replace(/\s+/g, ' '); }, t); }
     return out;
   },
   tableSel: '#sdlItems + .sliPaste',
@@ -305,7 +322,9 @@ TOOLS.index = {   // index.html (MCT generator, React): GFS bay 1 floorbeam spac
     await p.waitForTimeout(1200); const out = {};
     for (const t of ['Generate', 'Geometry']) { await clickText(p, 'button', t); await p.waitForTimeout(1500);
       out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea').forEach(x => x.remove());
-        return k.innerText.replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
+        // MCNL (2026-12-01): the sidebar's "LL & DL Distribution" button (display, removed with the MCT / lldf disconnect) is taken out of the
+        // page text on both sides; every result, input and saved field is still compared
+        return k.innerText.replace(/\u24c1\s*LL & DL Distribution\n?/g, '').replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
     out.cfg = await p.evaluate(() => JSON.parse(localStorage.getItem('mct_cfg_v3') || 'null'));
     return out;
   },
@@ -327,12 +346,20 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
     const n = await p.$$eval('#tabBar button', e => e.length); out.tabs = [];
     for (let i = 0; i < n; i++) { await p.$$eval('#tabBar button', (e, i) => e[i].click(), i); await p.waitForTimeout(600);
       out.tabs.push(await p.evaluate(() => { const k = document.getElementById('outputPanel').cloneNode(true); k.querySelectorAll('[data-sli],script,style').forEach(x => x.remove());
+        // RLI10 (BPDW2 / BPPDF, 2026-12-08; display only): the Drawings tab's new controls (Print selected, Download DXF of selected, Section
+        // fills, the selection bar and the index's checkbox column) and its four new note lines, and the Report tab's "Save PDF" button and
+        // status line, are left out of the readout (each with the white space before it), so the page text reads as at the baseline
+        const cut = x => { const t = x.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); x.remove(); };
+        k.querySelectorAll('#bpdwPrintSel, #bpdwDxfSel, .bpdwSelBar, [data-rpdf], .rp-pdfx').forEach(cut);
+        k.querySelectorAll('#bpdwFill').forEach(x => cut(x.closest('label') || x));
+        k.querySelectorAll('.bpdwIdx tr').forEach(tr => { if (tr.cells[0] && tr.cells[0].querySelector('input[type=checkbox]')) tr.cells[0].remove(); });
+        k.querySelectorAll('.bpNLu li').forEach(li => { const h = li.querySelector('b.bpNLk'); if (h && /^(Dimensions|Leaders|Section fills|Selection):$/.test(h.textContent) && li.closest('#page_tabDrawings, .bpNL')) cut(li); });
         return k.innerText.replace(/\d+(\.\d+)? ?ms\b/g, 'ms'); })); }
     return out;
   },
   tableSel: '.fRow:has-text("Depths of the stacked pieces") [data-sli="host"]',
 };
-TOOLS.pbd = {   // Prestressed Bridge Design: the bridge bar's span lengths (bridge.spans, an array), committed when the focus leaves the table
+TOOLS.pbd = {   // (not in the default --part list since the switch-over, 2026-11-28: the file is a redirect page; a and b must name trees that hold the old page) Prestressed Bridge Design: the bridge bar's span lengths (bridge.spans, an array), committed when the focus leaves the table
   file: 'Prestressed Bridge Design.html', a: '0cea448', values: '100, 120, 100', expect: '[100,120,100]',
   over: 212,   // 212 px at 390 on main before the table: the title-block grid
   ignore: /^\[BABEL\] Note/, serial: true, timeout: 120000,
@@ -361,11 +388,32 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // base: re-baselined 2026-11-15 (SBLI) to origin/main 89a12db: the input tabs were reorganised (#1255: 'spans' -> 'layout', 'xs' ->
   // 'xsec' / 'loads') and the analysis inputs (pours, cross-frame loads) moved from the Analysis output tab to the Loads input tab (AIN),
   // so the steps below no longer drive the app at BASE (the part timed out waiting for the old tab).
-  base: '89a12db',
+  // re-baselined 2026-11-24 (RLI2) with BASE to origin/main 7c45638c9c: see the comment above BASE.
+  // re-baselined 2026-12-01 (RLI3) to origin/main 6a11c8e3: 7c45638c9c vs 6a11c8e3 had the saved project, saved text, Loads tab text and
+  // error counts identical; the Section properties, Analysis and input-panel text differed by display text only (no number changed or
+  // removed): the Settings window notes "In Settings › …" (#1733 and its follow-ups), "2587.50 < 3700.80, no" for "… = no" (NGREL #1712),
+  // the analysis note naming the Settings group, the deck-edge labels by side, and the factored diagrams drawn where A still showed
+  // "Calculating…" (fixlog/shared-list-input.md, RLI3).
+  base: '6a11c8e3',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,
-  setup: async p => { await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500); },
+  setup: async p => { await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500);
+    // SBLB (#1799, 2026-12-01, engineer decision: one input for the deck's longitudinal bars): a NEW project now holds bars (deckDesign) and
+    // deck.longBars, so the two sides' new projects differ by design. Both sides open the same project saved before instead: the app's own
+    // new project without those two fields (= BASE's new project, deck.rebar 6.6 / 3.2 in^2), stored and reopened; results and saved data
+    // must then be identical (§5: a project saved before reads as before).
+    // RLI9 (SBMD, engineer's decision 2026-12-03, CLAUDE.md §4 in its fixlog): an app with the MassDOT by-class rule (SBDLoads.DIST.md353)
+    // distributes the MassDOT method's DC2 / PL rows that follow the method by beam class; on such an app (B only) every one of those rows is
+    // set to "MassDOT pile-cap" by hand (an override of a cross-section row; an added row's rule), which is the rule of BASE, so the results
+    // stay comparable with BASE. The §4 change itself (the by-class shares, the lldf I4 check case) is checked in
+    // tests/engine/sb-massdot-class.test.mjs. The stored override entries this adds are left out of the saved-data comparison (read below).
+    await p.evaluate(() => { const P = window.SBDModel.newProject(); delete P.deckDesign; if (P.deck) delete P.deck.longBars;
+      const LD = window.SBDLoads; if (LD && LD.DIST && LD.DIST.md353) { const { b, p: q } = LD.fromModel(P, { girder: 0 }), R = LD.compute(b, q);
+        (R.dead ? R.dead.per : []).filter(L => L.dist === 'md353').forEach(L => { const m = /^u(\d+)$/.exec(L.id);
+          if (m) P.xs.extra[+m[1]].dist = 'pilecap'; else { P.xs.overrides = P.xs.overrides || {}; P.xs.overrides[L.id] = { ...(P.xs.overrides[L.id] || {}), dist: 'pilecap' }; } }); }
+      localStorage.setItem('sbd2.project.current', JSON.stringify(P)); });
+    await p.reload(); await p.waitForSelector('#tabBar [data-otab="an"]', { timeout: 120000 }); await p.waitForTimeout(2500); },
   typeOld: async (p, v) => {
     const put = async (itab, sel, val) => { if (itab) { await p.click(`#inTabs [data-itab="${itab}"]`); await p.waitForTimeout(400); }
       await p.evaluate(([sel, val]) => { const i = document.querySelector(sel); i.value = val; i.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, val]); await p.waitForTimeout(800); };
@@ -382,17 +430,64 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     await one('layout', '#i_spans', v.spans); await one('xsec', '[id="i_xs.bays"]', v.bays); await one('layout', '[id="i_xs.skews"]', v.skews);
     await p.click('#inTabs [data-itab="loads"]'); await p.waitForTimeout(800);   // AIN: the pours are on the Loads input tab
     await two(host('#an_a_seqCustom'), v.seq.replace(/, /g, '\n').replace(/-/g, '\t'));
+    // BEFF (#1731, engineer accepted 2026-12-01): an app with "Override b_eff" (Girders & plates, Selected type) gets it ticked on every girder
+    // type, so each line takes the type's stored b_eff as before #1731 and the results stay comparable with BASE; the per-line b_eff of these
+    // unequal bays (#1731's §4 change) is checked in tests/engine/sb-beff.test.mjs. An app without the box (BASE) is left as it is.
+    await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(500);
+    const sel0 = await p.evaluate(() => { const b = document.querySelector('tr.sel [data-gsel]'); return b ? b.dataset.gsel : null; });
+    if (sel0 != null) for (let gi = 0; gi < 8; gi++) {   // the same clicks on both sides (the page draws alike); the box ticked where it exists
+      const sel = p.locator(`[data-gsel="${gi}"]`); if (!(await sel.count())) break;
+      const box = p.locator(`#i_beffOv[data-beffov="${gi}"]`);   // drawn for the selected type (none at BASE); a click during a redraw can be lost: up to 3 tries
+      for (let k = 0; k < 3; k++) { await sel.first().click(); await p.waitForTimeout(400); if (await box.waitFor({ timeout: 1500 }).then(() => true, () => false)) break; }
+      if ((await box.count()) && !(await box.isChecked())) { await box.check(); await p.waitForTimeout(800); } }
+    if (sel0 != null) { await p.locator(`[data-gsel="${sel0}"]`).first().click(); await p.waitForTimeout(800); }   // the type selected before, as on BASE
   },
   saved: p => p.evaluate(() => { const j = JSON.parse(localStorage.getItem('sbd2.project.current') || 'null'); if (!j || !j.spans) return 'not saved';
     return JSON.stringify({ spans: j.spans.lengths, bays: j.xs.bays, skews: j.xs.skews, seq: (j.analysis || {}).seqCustom }); }),
   read: async p => {
     await p.waitForTimeout(1500); const out = {};
     out.stored = await p.evaluate(() => JSON.parse((localStorage.getItem('sbd2.project.current') || 'null').replace(/"(savedAt|ts|at|updatedAt|modified|created|producedAt)":"[^"]*"/g, '"$1":"T"')));
+    // BEFF (#1731, engineer accepted 2026-12-01): girders[i].beffOv is the one saved field #1731 adds (absent at BASE): not compared
+    if (out.stored && Array.isArray(out.stored.girders)) out.stored.girders.forEach(g => { delete g.beffOv; });
+    // UWS (#1815, engineer request 2026-12-02): materials.wsUncoated is the one saved field #1815 adds (a new project writes 'auto'; absent at
+    // BASE). The smoke project's owner is AASHTO (no ws.sac rule), so the setting is off and every result is compared as before: not compared
+    if (out.stored && out.stored.materials) delete out.stored.materials.wsUncoated;
+    // RLI9 (SBMD): the "MassDOT pile-cap" rules set on B in setup (an override entry { dist: 'pilecap' }, none at BASE): not compared
+    if (out.stored && out.stored.xs && out.stored.xs.overrides) Object.keys(out.stored.xs.overrides).forEach(id => { if (JSON.stringify(out.stored.xs.overrides[id]) === '{"dist":"pilecap"}') delete out.stored.xs.overrides[id]; });
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
-      out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit').forEach(x => x.remove()); return k.innerText; }); }
+      // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
+      // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
+      out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
+        k.querySelectorAll('#ld-md353-out, #ld-md353-note').forEach(x => x.remove());   // RLI9 (SBMD): the note of the MassDOT by-class rule (display; absent at BASE)
+        k.querySelectorAll('li[id="st-sec.cr.Art"], li[id="st-sec.cr.Arb"]').forEach(x => x.remove());   // SBLB (#1799): the flagged "as saved (legacy)" steps of the deck reinforcement (display; absent at BASE)
+        k.querySelectorAll('.kv > div').forEach(d => { if (d.querySelector('a[data-beffgo]')) d.remove(); });   // BEFF (#1731): the Section tab's "b_eff (G<j>) … § b_eff" row (display; absent at BASE)
+        k.querySelectorAll('#beffWork').forEach(x => { const c = x.closest('section'); (c || x).remove(); });   // RLI8 (IOUT, 2026-12-04): the Section tab's card "Effective flange width", the worked b_eff moved there from the Girders & plates input tab (display; absent at BASE)
+        // RHYB (2026-12-03, engineer decision, CLAUDE.md §4 in its PR): the R_h = 1.0 step of a homogeneous section now reads
+        // "F_yw ≥ max(F_yt, F_yb)" (was "min"); display text only for this all-50 ksi project (R_h 1.0 on both sides): read as "min"
+        return k.innerText.replace('Shears (unfactored, per girder; LL+IM with g; V = sum of forces to the left, up +)', 'Shears (V = sum of forces to the left, up +)')
+          .split('MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)').join('MassDOT 3.5.3 (pile-cap for superimposed DC; wearing surface equally)')   // RLI9 (SBMD): the method's new label (display text only)
+          .replace(/\\max\(F_\{yt\}, F_\{yb\}\)/g, '\\min(F_{yt}, F_{yb})').replace(/max(⁡?)\(Fyt/g, 'min$1(Fyt')
+          // RIPN (2026-12-04): the positive-flexure "not counted" step names where the setting is (display text only)
+          .split('Not counted: "Deck rebar in positive M_p" is set to Exclude for this project (Cross-section tab, Deck card, or Settings › Section properties). Leaving the bars out is conservative.')
+          .join('Not counted (option: deck rebar excluded from the positive-flexure plastic moment, conservative).'); }); }
     out.inputs = {};
     for (const t of ['layout', 'xsec', 'loads', 'fs', 'spl']) { await p.click(`#inTabs [data-itab="${t}"]`); await p.waitForTimeout(500);
-      out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove()); return k.innerText; }); }
+      out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true);
+        // BEFF (#1731, engineer accepted 2026-12-01), display only, absent at BASE: the "Override b_eff" row, the worked b_eff of each line
+        // (#beffWork), the "(override)" of the b_eff label, and the space before the "(type uses …, override)" note of the line-type table
+        k.querySelectorAll('a[data-beffgo] + span.note').forEach(n => { const t = n.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); });
+        k.querySelectorAll('section').forEach(x => { const t = x.querySelector('.secHead'); if (t && /^Plate segments of /.test(t.textContent)) x.querySelector('.secBody').remove(); });   // SEGV (2026-12-02): the plate segments' layout (a table at BASE, one vertical block per segment now): its labels only; every plate value is compared in the saved project
+        k.querySelectorAll('section').forEach(x => { const t = x.querySelector('.secHead'); if (t && t.textContent === 'Drawings' && x.querySelector('[data-path="drawings.fill"]')) x.remove(); });   // SFIL (2026-12-02): the new Project-tab card of the section fills setting (display only, absent at BASE; drawings.fill is compared in out.stored)
+        k.querySelectorAll('#beffWork').forEach(x => x.remove()); const ov = k.querySelector('#i_beffOv'); if (ov && ov.closest('.fRow')) ov.closest('.fRow').remove();
+        // SBLB (#1799): the Deck card's bar inputs (BASE: the four "A_r (per girder)" / centroid boxes; now the transverse and longitudinal bar pickers,
+        // spacings, covers and the read-only "as saved (legacy)" rows) and the deck design switch, on both sides: the saved values are compared in out.stored
+        k.querySelectorAll('.fRow').forEach(r => { if (r.querySelector('[data-path^="deck.rebar"], [data-dk]') || r.matches('[data-sblb]')) r.remove(); });
+        k.querySelectorAll('label[for^="i_girders."][for$=".beff"]').forEach(l => l.childNodes.forEach(c => { if (c.nodeType === 3) c.textContent = c.textContent.replace(/ \(override\)$/, ''); }));
+        k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
+        return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
+          .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
+          .replace(/Sidewalk curb width \(owner width checks\)|Approach curb reveal \(CTDOT curb check\)/g, '')   // RLI5 (OGW #1758, 2026-12-01): the two new input labels of the owner geometry settings (display text only)
+          .replace(/\s+/g, ' ').replace('In Settings › Deck design: Top clear cover; Bottom clear cover.', ''); }); }   // SBLB (#1799): white space only; the Settings line of the clear covers, now drawn on the Deck card whatever the deck design (display; absent at BASE, where the covers were drawn with the deck design on only)
     return out;
   },
   tableSel: '#i_spans + [data-sli="host"]',

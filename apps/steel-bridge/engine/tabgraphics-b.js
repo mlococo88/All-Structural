@@ -35,13 +35,15 @@
   const GREEK = { '\\phi': 'PHI', '\\gamma': 'GAMMA', '\\Delta': 'D', '\\ell': 'l', '\\le': '<=', '\\ge': '>=', '\\eta': 'ETA', '\\sigma': 'SIGMA', '\\lambda': 'LAMBDA', '\\rho': 'RHO' };
   const asc = s => String(s == null ? '' : s).replace(/\$([^$]*)\$/g, (m, t) => t.replace(/\\[A-Za-z]+/g, c => GREEK[c] || '').replace(/[{}\\]/g, '')).replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/[φΦ]/g, 'PHI').replace(/γ/g, 'GAMMA').replace(/[ΔδΔ]/g, 'D').replace(/ℓ/g, 'l').replace(/×/g, 'x').replace(/[–−—]/g, '-').replace(/[′’]/g, "'").replace(/∞/g, 'INF').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim();
   const up = s => asc(s).toUpperCase();
+  /* LDRA (2026-12-02): the filled arrowhead of a leader at its tip (on the part), pointing from `from` (SBDDrawings.arrow; nothing where it is not loaded) */
+  const arrow = (D, l, tip, from, o) => { const DWG = window.SBDDrawings; if (DWG && DWG.arrow) DWG.arrow(D, l, tip, from, o); };
 
   /* ---------- the drawing, its layers and the common pieces ---------- */
   const layersOf = D => ({ p: D.layer('GRDR-PLAT', 4), w: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), s: D.layer('SPLC', 1), b: D.layer('BRNG', 8), sc: D.layer('STUD', 2), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7),
     c: D.layer('CNTR', 8), bolt: D.layer('BOLT', 2), pl: D.layer('SPLC-PLAT', 1), dk: D.layer('DECK', 7), ok: D.layer('RATIO-OK', 3), hi: D.layer('RATIO-WARN', 2), ng: D.layer('RATIO-NG', 1), na: D.layer('RATIO-NA', 9),
     sel: D.layer('SEL', 5), gov: D.layer('GOV', 6), grid: D.layer('GRID', 9) });
   /* a stand-alone drawing (the detail sketches) at text height h: as SBDGraphics.newDrawing */
-  function newDrawing(h) { const GR = window.SBDGraphics, D = GR ? GR.newDrawing(h) : X_().drawing({ prefix: 'S-' }); D.h = h; D.k = h / 0.1; return { D, L: layersOf(D) }; }
+  function newDrawing(h) { const GR = window.SBDGraphics, D = GR ? GR.newDrawing(h) : X_().drawing({ prefix: 'S-', dimArrows: true }); D.h = h; D.k = h / 0.1; return { D, L: layersOf(D) }; }
   /* 45° lines filling the rectangle (the preview has no fills: the ratio colour is a hatch on its own layer, which the DXF carries too) */
   function hatch(D, l, x0, y0, x1, y1, sp) {
     const w = x1 - x0, hh = y1 - y0; if (!(w > 0 && hh > 0)) return;
@@ -161,7 +163,7 @@
       if (b1 <= a1) return;
       if (sel.k === 'loc' && sel.i === i) D.rect(L.sel, X(a1) - 0.1 * h, yS - 0.3 * h, X(b1) + 0.1 * h, yS + 1.9 * h);
       reg.push({ k: 'loc', i, x0: X(a1), y0: yS - 0.3 * h, x1: X(b1), y1: yS + 1.9 * h, lab: `${up(s.name)}${s.gov ? `, ${s.gov.id} ${f3(s.gov.ratio)}` : ''}` }); });
-    if (R.stGov) { const x = X(R.stGov.x != null ? R.stGov.x : xs[st.indexOf(R.stGov)]); D.line(L.gov, x, yS - 0.3 * h, x, yS - 2.2 * h); D.text(L.gov, x, yS - 4 * h, h * 0.8, `${R.stGov.gov.id} ${f3(R.stGov.gov.ratio)}`, 1); }
+    if (R.stGov) { const x = X(R.stGov.x != null ? R.stGov.x : xs[st.indexOf(R.stGov)]); D.line(L.gov, x, yS - 0.3 * h, x, yS - 2.2 * h); arrow(D, L.gov, [x, yS - 0.3 * h], [x, yS - 2.2 * h]); D.text(L.gov, x, yS - 4 * h, h * 0.8, `${R.stGov.gov.id} ${f3(R.stGov.gov.ratio)}`, 1); }
     // legends: ratio colours (solid swatches), the stiffener kinds (line samples), the markers
     const yL = F.alloc(12.4 * h) - 2.4 * h; scaleBar(D, L, 0, yL, Math.max(10, Math.round(G.L / 6 / 10) * 10), h); legend(D, L, 0, yL, h, RLEG(L), { right: X(G.L), solid: true });
     legend(D, L, 0, yL - 3.8 * h, h, [[L.st, 'CONNECTION PLATE (CP)', 'line'], [L.st, 'INTERMEDIATE STIFFENER (TS)', 'dash'], [L.st, 'BEARING STIFFENER (BS)', 'pair']], { right: X(G.L) });
@@ -176,7 +178,7 @@
   function stackLv(items, h, hh) { const lv = items.length ? window.SBDGraphics.stack(items.map(q => ({ x: q.x, w: TW(q.txt, hh, h) + 0.6 * h })), { gap: 0.5 * h }) : []; return { lv, n: lv.length ? Math.max(...lv) + 1 : 0 }; }
   /* stackDraw(D, lay, items, S, y0, h, hh, dir): the flags on a leader each, row r at y0 + dir * 1.5 h r (dir 1: above the marks, -1: below); q.lay overrides the layer. Returns the height used. */
   function stackDraw(D, lay, items, S, y0, h, hh, dir) {
-    items.forEach((q, i) => { const yy = y0 + (dir || 1) * S.lv[i] * 1.5 * h; D.line(q.lay || lay, q.x, q.y, q.x, dir < 0 ? yy + 0.9 * h : yy + 0.9 * h); D.text(q.lay || lay, q.x + 0.3 * h, yy, hh, q.txt, 0); }); return S.n * 1.5 * h + 0.6 * h;
+    items.forEach((q, i) => { const yy = y0 + (dir || 1) * S.lv[i] * 1.5 * h; D.line(q.lay || lay, q.x, q.y, q.x, dir < 0 ? yy + 0.9 * h : yy + 0.9 * h); arrow(D, q.lay || lay, [q.x, q.y], [q.x, yy + 0.9 * h]); D.text(q.lay || lay, q.x + 0.3 * h, yy, hh, q.txt, 0); }); return S.n * 1.5 * h + 0.6 * h;
   }
   const stackRows = (D, lay, items, y0, h, hh) => stackDraw(D, lay, items, stackLv(items, h, hh), y0, h, hh, 1);
   /* notes(D, l, x, y, txt, n, hh, j): the text wrapped to lines of at most n characters, stacked downward from y; returns the y under the last line */
@@ -218,7 +220,7 @@
     // dimensions: d_o1, d_o2 above the top flange (with d_o/D), D at the left, g at the stiffener foot
     D.dimH(L.d, 0, x1, Dw + tfc + 3 * h, Dw + tfc, `d_o1 = ${f2(r.do1)}" (${f2(r.do1 / Dw)}D)`); D.dimH(L.d, x1, x2, Dw + tfc + 3 * h, Dw + tfc, `d_o2 = ${f2(r.do2)}" (${f2(r.do2 / Dw)}D)`);
     D.dimV(L.d, 0, Dw, e0 - 3 * h, e0, `D = ${dIn(Dw)}`);
-    if (!cp && t.gap > 0) { D.line(L.d, x1 + t.tp / 2 + 0.4 * h, t.gap, x1 + t.tp / 2 + 2.6 * h, t.gap); D.text(L.d, x1 + t.tp / 2 + 0.8 * h, t.gap + 0.5 * h, h * 0.72, `g = ${dIn(t.gap)} (WELD CUTOFF)`, 0); }
+    if (!cp && t.gap > 0) { D.line(L.d, x1 + t.tp / 2 + 0.4 * h, t.gap, x1 + t.tp / 2 + 2.6 * h, t.gap); arrow(D, L.d, [x1 + t.tp / 2 + 0.4 * h, t.gap], [x1 + t.tp / 2 + 2.6 * h, t.gap]); D.text(L.d, x1 + t.tp / 2 + 0.8 * h, t.gap + 0.5 * h, h * 0.72, `g = ${dIn(t.gap)} (WELD CUTOFF)`, 0); }
     D.text(L.t, e0, Dw + tfc + 8 * h, h * 1.1, `A  ${up(r.name)} (${nm}, TYPE ${r.type}): WEB PANELS, ELEVATION TO SCALE`);
     let y = notes(D, L.t, e0, -tft - 3 * h, `${cp ? 'CONNECTION PLATE, WELDED TO BOTH FLANGES' : `INTERMEDIATE STIFFENER: TIGHT FIT AT THE COMPRESSION FLANGE, WEB WELD STOPS g = ${dIn(t.gap)} SHORT OF THE TENSION FLANGE`}; ${+t.sides === 2 ? 'PAIR' : 'ONE PLATE'} ${frac(t.bt)} x ${frac(t.tp)}; WEB ${dIn(Dw)} x ${dIn(tw)}; PANELS FILLED BY V_u/(PHI_v V_n) OF TS4 (6.10.9.3); DASHED: THE NEIGHBOURING STIFFENERS. I_t = ${f2(r.It)} IN^4, I_req = ${f2(r.Ireq)} IN^4.`, Math.max(40, Math.floor((e1 - e0) / (0.85 * h * 0.62))), 0.85 * h);
     // ---- B: plan section through the plate, enlarged k times (sizes in true inches)
@@ -313,7 +315,7 @@
     ent.forEach(q => { const { i, r, y, x, rat } = q, lay = r.exempt ? L.na : L[rcls(rat)];
       D.circle(lay, x, F.yB + y, 0.55 * h);
       const yl = q.top ? yTopL + q.lvl * 1.5 * h : rowB - (1.4 + q.lvl * 1.5) * h;   // baseline of the label
-      D.line(lay, x, F.yB + y + (q.top ? 0.9 : -0.9) * h, x, q.top ? yl + 0.9 * h : yl + 0.9 * h);
+      D.line(lay, x, F.yB + y + (q.top ? 0.9 : -0.9) * h, x, q.top ? yl + 0.9 * h : yl + 0.9 * h); arrow(D, lay, [x, F.yB + y + (q.top ? 0.9 : -0.9) * h], [x, yl + 0.9 * h]);
       D.text(lay, x + 0.3 * h, yl, hl, q.txt, 0);
       if (sel.k === 'fa' && sel.i === i) D.circle(L.sel, x, F.yB + y, 1.5 * h);
       reg.push({ k: 'fa', i, x0: x - 1.1 * h, y0: F.yB + y - 1.1 * h, x1: x + 1.1 * h, y1: F.yB + y + 1.1 * h, lab: `F${i + 1} ${up(r.name)}${r.exempt ? ' (EXEMPT)' : `: ${f3(rat)}`}` }); });
@@ -345,7 +347,7 @@
     // the detail labels F1.. sit above their points, set left-aligned in the lowest free place (SBDGraphics.declutter), on a leader when lifted
     const lab = rows.map((r, i) => ({ x: C.X(+r.x * 12) + 0.2 * hh, y: C.Y(Math.max(r.dem || 0, r.res || 0)) + 0.9 * hh, w: TW(`F${i + 1}`, hh * 0.8, hh) + 0.4 * hh, hh: Math.max(hh * 0.8, 0.72 * hh) })), by = window.SBDGraphics.declutter(lab, { gap: 0.3 * hh });
     D.text(L.t, 0, Math.max(C.plot[3], ...by.map((q, i) => q + 0.9 * lab[i].hh)) + 1.2 * hh, hh * 1.1, `GIRDER ${(P.girders[opt.gi || 0] || {}).label || 'G1'}: FATIGUE STRESS RANGE GAMMA(DELTA f) VS NOMINAL RESISTANCE (DELTA F)n`);   // above the highest label
-    rows.forEach((r, i) => { const x = C.X(+r.x * 12); if (fin(r.res) && fin(r.dem)) D.line(L.c, x, C.Y(r.dem), x, C.Y(r.res), D.ltype('DASHED')); D.text(L.t, lab[i].x, by[i], lab[i].hh, `F${i + 1}`, 0); if (by[i] > lab[i].y + 0.1 * hh) D.line(L.t, x, lab[i].y - 0.9 * hh, x, by[i]);
+    rows.forEach((r, i) => { const x = C.X(+r.x * 12); if (fin(r.res) && fin(r.dem)) D.line(L.c, x, C.Y(r.dem), x, C.Y(r.res), D.ltype('DASHED')); D.text(L.t, lab[i].x, by[i], lab[i].hh, `F${i + 1}`, 0); if (by[i] > lab[i].y + 0.1 * hh) { D.line(L.t, x, lab[i].y - 0.9 * hh, x, by[i]); arrow(D, L.t, [x, lab[i].y - 0.9 * hh], [x, by[i]], { h: hh }); }
       if (opt.sel && opt.sel.k === 'fa' && opt.sel.i === i) D.circle(L.sel, x, C.Y(r.dem), 1.4 * hh);
       const ya = C.Y(Math.min(r.dem || 0, r.res || 0)), yb = C.Y(Math.max(r.dem || 0, r.res || 0)); reg.push({ k: 'fa', i, x0: x - 0.55 * hh, y0: Math.max(C.plot[1], ya - 0.8 * hh), x1: x + 0.55 * hh, y1: Math.min(C.plot[3], yb + 0.8 * hh), lab: `F${i + 1} ${up(r.name)}: GAMMA(DELTA f) ${f2(r.dem)} / (DELTA F)n ${f2(r.res)} KSI` }); });
     return base('fatigueChart', 'Fatigue stress range along the girder', D, 0, reg);
@@ -385,7 +387,7 @@
       D.line(lay, a[0], a[1], b[0], b[1]); if (on) { const dx = b[1] - a[1], dy = a[0] - b[0], n = Math.hypot(dx, dy) || 1, o = 0.5; D.line(lay, a[0] + dx / n * o, a[1] + dy / n * o, b[0] + dx / n * o, b[1] + dy / n * o); D.line(lay, a[0] - dx / n * o, a[1] - dy / n * o, b[0] - dx / n * o, b[1] - dy / n * o); }
       const t = e.k === 'diag' ? 0.27 : 0.5, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], side = e.k === 'top' ? 1 : e.k === 'bot' ? -1 : 0, ln = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nrm = [(b[1] - a[1]) / ln, -(b[0] - a[0]) / ln], sg = nrm[0] >= 0 ? 1 : -1,
         q = side ? [p[0], p[1] + side * 2.2 * h] : [p[0] + sg * nrm[0] * 2.2 * h, p[1] + sg * nrm[1] * 2.2 * h], tl = on ? L.gov : L.t;   // the number circle sits beside the member, on a short leader
-      if (side) D.line(tl, p[0], p[1], q[0], q[1] - side * 1.1 * h); else D.line(tl, p[0], p[1], q[0] - sg * nrm[0] * 1.1 * h, q[1] - sg * nrm[1] * 1.1 * h); D.circle(tl, q[0], q[1], 1.1 * h); D.text(tl, q[0], q[1] - 0.45 * h, h * 0.9, `${i + 1}`, 1);
+      if (side) D.line(tl, p[0], p[1], q[0], q[1] - side * 1.1 * h); else D.line(tl, p[0], p[1], q[0] - sg * nrm[0] * 1.1 * h, q[1] - sg * nrm[1] * 1.1 * h); arrow(D, tl, p, q); D.circle(tl, q[0], q[1], 1.1 * h); D.text(tl, q[0], q[1] - 0.45 * h, h * 0.9, `${i + 1}`, 1);
       rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.L), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
         D.dimH(L.d, ox, ox + S, oy + (hw - dg) / 2 - 8 * h, oy + (hw - dg) / 2, 'S = <>'); D.dimV(L.d, oy, oy + hw, ox - 14, ox, 'h = <>');
     if (DT && DT.table) DT.table(D, L.t, ox, oy + (hw - dg) / 2 - 14 * h, ['NO.', 'MEMBER', 'SECTION', 'L (IN)', 'T (KIP)', 'C (KIP)', ''], rowsT, 'MEMBERS (LARGEST FACTORED FORCES OF THE COMBINATIONS)');
@@ -517,7 +519,9 @@
      marked (the governing rows of B.sum circled). Values above opt.cap (default 5) are drawn at the top edge. */
   function ratingChart(B, P, opt) {
     opt = opt || {}; const sup = B.pl && B.pl.member && B.pl.member.supports ? B.pl.member.supports : geoProject(P, opt.gi || 0).sup, Lg = sup[sup.length - 1], Lin = Lg * 12, h = Lin * 0.024;
-    const cap = opt.cap || 5, ser = [['flex', 'inv', 5, undefined, 'INVENTORY, FLEXURE'], ['shear', 'inv', 3, undefined, 'INVENTORY, SHEAR'], ['flex', 'opr', 5, 'DASHED', 'OPERATING, FLEXURE'], ['shear', 'opr', 3, 'DASHED', 'OPERATING, SHEAR']];
+    const one = B.one ? up(String(B.one)) : '';   // B.one (2026-11-23): a legal or permit vehicle's rows (one rating factor, no Inventory / Operating levels)
+    const cap = opt.cap || 5, ser = one ? [['flex', 'inv', 5, undefined, `${one}, FLEXURE`], ['shear', 'inv', 3, undefined, `${one}, SHEAR`]]
+      : [['flex', 'inv', 5, undefined, 'INVENTORY, FLEXURE'], ['shear', 'inv', 3, undefined, 'INVENTORY, SHEAR'], ['flex', 'opr', 5, 'DASHED', 'OPERATING, FLEXURE'], ['shear', 'opr', 3, 'DASHED', 'OPERATING, SHEAR']];
     const data = ser.map(q => rfSeries(B.rows, q[0], q[1])); let ymax = 0; data.forEach(s => s.forEach(p => { if (fin(p[1])) ymax = Math.max(ymax, Math.min(p[1], cap)); })); ymax = Math.max(2, Math.ceil(ymax * 1.05 * 2) / 2);
     const C = chartOver({ at: [0, 0], w: Lin, hgt: Lin * 0.16, h, xr: [0, Lg], yr: [0, ymax], ystep: ymax > 6 ? 1 : 0.5, xstep: niceStep(0, Lg, 10), file: 'rating-chart', xlab: 'STATION ALONG THE GIRDER (FT)', ylab: 'RATING FACTOR RF',
       vlines: sup.map(x => ({ x })), limits: [{ y: 1, label: 'RF = 1.0', color: 1 }], legend: 'below', legendExtra: [{ text: `SCALE CAPPED AT RF ${ymax}: ARROW AND DASHED CAP = VALUE ABOVE THE SCALE`, arrow: true }],
@@ -526,18 +530,18 @@
     // QA2 (2026-11-09): the support names in a row above the plot (not over the capped-value arrows at its top edge), the governing INV / OPR labels above them
     // on leaders from their circles (not over the curves), the title in two lines above everything (it fits a phone screen at the reading zoom)
     const pt = C.plot[3], ys = pt + 0.5 * hh, gl = [], tv = C.h * 0.7;
-    ['inv', 'opr'].forEach(k => { const g = B.sum && B.sum.gov && B.sum.gov[k]; if (g && fin(g.x) && fin(g[k])) { const xx = C.X(g.x), yy = C.Y(Math.min(Math.max(g[k], 0), ymax)); D.circle(L.gov, xx, yy, 1.1 * hh); const txt = `${k === 'inv' ? 'INV' : 'OPR'} RF ${f2(g[k])} AT ${f1(g.x)} FT`, w = TW(txt, hh * 0.85, hh) + 0.4 * hh;
+    (one ? ['inv'] : ['inv', 'opr']).forEach(k => { const g = B.sum && B.sum.gov && B.sum.gov[k]; if (g && fin(g.x) && fin(g[k])) { const xx = C.X(g.x), yy = C.Y(Math.min(Math.max(g[k], 0), ymax)); D.circle(L.gov, xx, yy, 1.1 * hh); const txt = `${one ? '' : k === 'inv' ? 'INV ' : 'OPR '}RF ${f2(g[k])} AT ${f1(g.x)} FT`, w = TW(txt, hh * 0.85, hh) + 0.4 * hh;
       gl.push({ x: Math.min(xx + 0.4 * hh, C.plot[2] - w), y: pt + 2.2 * hh, w, hh: hh * 0.85, txt, xx, yy }); } });
     const gy = window.SBDGraphics.declutter(gl, { gap: 0.3 * hh }), ttop = Math.max(pt + 1.6 * hh, ...gy.map(y => y + 1.0 * hh)) + 0.6 * hh;
     sup.forEach((x, k) => { const xs = C.X(x), nm = supName(k, sup.length), hw = TW(nm, tv, hh) / 2 + 0.5 * hh, hit = gl.some(q => Math.abs(q.xx - xs) < hw), last = k === sup.length - 1;   // clear of a leader at the support
       D.text(L.t, hit ? xs + (last ? -0.4 : 0.4) * hh : xs, ys, tv, nm, k === 0 ? 0 : last ? 2 : hit ? 0 : 1); });
-    window.SBDGraphics.wrap(`GIRDER ${(P.girders[opt.gi || 0] || {}).label || 'G1'}: LOAD RATING FACTOR ALONG THE GIRDER (LRFR)`, 30).forEach((q, i, a) => D.text(L.t, C.plot[0], ttop + (a.length - 1 - i) * 1.45 * hh, 1.1 * hh, q));
-    gl.forEach((q, i) => { D.line(L.gov, q.xx, q.yy + 1.1 * hh, q.xx, gy[i] - 0.2 * hh); D.text(L.gov, q.x, gy[i], q.hh, q.txt, 0); });
+    window.SBDGraphics.wrap(`GIRDER ${(P.girders[opt.gi || 0] || {}).label || 'G1'}: LOAD RATING FACTOR ALONG THE GIRDER (LRFR)${one ? ', ' + one : ''}`, 30).forEach((q, i, a) => D.text(L.t, C.plot[0], ttop + (a.length - 1 - i) * 1.45 * hh, 1.1 * hh, q));
+    gl.forEach((q, i) => { D.line(L.gov, q.xx, q.yy + 1.1 * hh, q.xx, gy[i] - 0.2 * hh); arrow(D, L.gov, [q.xx, q.yy + 1.1 * hh], [q.xx, gy[i] - 0.2 * hh], { h: hh }); D.text(L.gov, q.x, gy[i], q.hh, q.txt, 0); });
     // click regions: one band per station, selecting the row with the smallest Inventory RF there (flexure or shear): the Rating tab's S.sel is a row index
     const best = new Map(); B.rows.forEach((r, i) => { if ((r.kind !== 'flex' && r.kind !== 'shear') || !fin(r.x) || r.oos) return; const k = +r.x.toFixed(3), v = fin(r.inv) ? r.inv : Infinity; if (!best.has(k) || v < best.get(k).v) best.set(k, { v, i }); });
     const xs = [...best.keys()].sort((a, b) => a - b), reg = [];
     xs.forEach((x, j) => { const a = j ? (xs[j - 1] + x) / 2 : 0, b = j < xs.length - 1 ? (x + xs[j + 1]) / 2 : Lg, r = B.rows[best.get(x).i];
-      reg.push({ k: 'rt', i: best.get(x).i, x0: C.X(a), y0: C.plot[1], x1: C.X(b), y1: C.plot[3], lab: `${up(r.name)}: ${up(r.title)}: INV ${fin(r.inv) ? f2(r.inv) : '-'}, OPR ${fin(r.opr) ? f2(r.opr) : '-'}` }); });
+      reg.push({ k: 'rt', i: best.get(x).i, x0: C.X(a), y0: C.plot[1], x1: C.X(b), y1: C.plot[3], lab: one ? `${up(r.name)}: ${up(r.title)}: RF ${fin(r.inv) ? f2(r.inv) : '-'}` : `${up(r.name)}: ${up(r.title)}: INV ${fin(r.inv) ? f2(r.inv) : '-'}, OPR ${fin(r.opr) ? f2(r.opr) : '-'}` }); });
     if (opt.sel != null && B.rows[opt.sel] && fin(B.rows[opt.sel].x)) { const x = C.X(B.rows[opt.sel].x); D.line(L.sel, x, C.plot[1], x, C.plot[3]); D.circle(L.sel, x, C.plot[1], 0.6 * hh); }
     return base('ratingChart', 'Rating factor along the girder', D, 0, reg, `The scale is capped at RF ${ymax}; a value above it is shown by an arrow and a dashed cap at the top edge.`);
   }

@@ -19,6 +19,7 @@
      splices      engine/splices.js girder() on the analysis, as ui/splices.js calc() (Field splices tab); this app's analysis only
      rating       ui/rating.js build() (Rating tab)
      welds        ui/welds.js build() (Welds tab; added 2026-10-30, paths PR), this app's analysis or the hand-off file
+     dk           engine/deck.js calc() (Deck tab; added 2026-11-23, DK), only when the deck design is switched on (B.dkOn)
    The full analysis (live load, a few seconds) is run once and shared by the modules for this build (analyzeGirder is memoised for
    the duration of compute(), keyed by girder and options; the modules only read its result: tests/engine/report.test.mjs checks it).
    Since 2026-10-30 (report wiring PR, every-girder report) the memo is kept between builds: analysis(P, gi, o) caches each girder's
@@ -69,7 +70,7 @@
       // DFG (2026-11-09): the camber of every girder line (the Deflection tab's lineRun: the same analysis, each line's own dead loads)
       if (src === 'analysis' && on('defl') && W().SBDDeflectionUI && W().SBDDeflectionUI.allLines) B.cam = run('defl', () => W().SBDDeflectionUI.allLines(P));
       if (on('sec')) B.sec = run('sec', () => sections(P, g, B.an ? B.an.sup : pl ? (pl.member || {}).supports : sup0));
-      if (on('rt') || on('flex') || on('sum')) B.rating = run('rt', () => W().SBDRatingUI.build(cu('rt') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, pl } : { P, g, src: 'analysis' }));
+      if (on('rt') || on('flex') || on('sum')) B.rating = run('rt', () => W().SBDRatingUI.build(cu('rt') ? { P, g, src: 'custom', veh: true } : src === 'file' ? { P, g, pl, veh: true } : { P, g, src: 'analysis', veh: true }));   // veh (2026-11-23): the legal and permit vehicles ticked on the Rating tab
       // flexure: the Flexure module (f_ℓ and brace points as the tab: engine/framing.js design); with the analysis the rating's flexure is
       // that module's build already (ui/rating.js, paths PR): the same object, not built twice
       if (on('flex') || on('sum')) B.flex = cu('flex') ? run('flex', () => W().SBDFlexureUI.build({ P, g, src: 'custom', method: 'auto' })) : src === 'file' ? run('flex', () => W().SBDFlexureUI.build({ P, g, src: 'file', pl, plName: B.plName, method: 'auto' }))
@@ -82,6 +83,9 @@
       if ((on('spl') || on('sum')) && cu('spl')) B.spl = run('spl', () => W().SBDSplicesUI.build({ P, g, src: 'custom' }));
       else if ((on('spl') || on('sum')) && src === 'analysis') B.spl = run('spl', () => { if (!((P.framing || {}).splices || []).length) return { err: 'No field splice stations: enter them on the Splices tab.' };
         if (!B.an) return { err: B.err.an || 'No analysis.' }; return W().SBDSplices.girder(P, g, B.an, { env: W().SBDSplicesUI.envOf(P) }); });
+      // DK (2026-11-23): the deck slab design (engine/deck.js calc), only where the project has it switched on (P.deckDesign.on); a project
+      // without it gets no B.dk, no B.dkOn and no Deck section. Not one girder's: the same result in every girder's report.
+      if (on('dk') && W().SBDDeck && W().SBDDeck.isOn(P)) { B.dkOn = true; B.dk = run('dk', () => W().SBDDeck.calc(P)); }
       if (on('wd') || on('sum')) B.wd = run('wd', () => W().SBDWeldsUI.build(cu('wt') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, src: 'file', pl, plName: B.plName } : { P, g, src: 'analysis' }));
     } finally { if (AN) AN.analyzeGirder = orig; }
     B.sup = B.an ? B.an.sup : pl ? ((pl.member || {}).supports || []).map(Number) : null;
@@ -110,16 +114,17 @@
     const M = W().SBDModel, SEC = W().SBDSections, OWN = W().SBDOwners, G = M.GRADES, m = P.materials, d = P.deck, gd = P.girders[g] || P.girders[0];
     const lf = OWN.loadFactors(P.ownerRules.owner, P.ownerRules.eta, (P.xs || {}).nb);
     const nr = SEC.modularRatio(m.concrete.fc, m.concrete.wcE > 0 ? m.concrete.wcE : m.concrete.wc, m.concrete.K1, m.concrete.nRule);
-    const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: gd.beff, rebar: d.rebar };
+    const deck = { composite: d.composite, ts: d.ts, haunch: OWN.haunchInProps(d.haunch, lf), beff: M.beffOf ? M.beffOf(P, gd) : gd.beff, rebar: M.deckRebar(P) };   // SBLB (2026-12-01): the longitudinal bars   // BEFF (2026-11-25)
     const mat = { Fyt: G[m.steel.top].Fy, Fyb: G[m.steel.bot].Fy, Fyw: G[m.steel.web].Fy, Fyr: m.rebar.Fyr, fc: m.concrete.fc };
     const piers = (sup || []).slice(1, -1), cont = P.spans.continuity !== 'simple' && piers.length > 0;
     const cards = [];
+    const WS = M.wsOf ? M.wsOf(P) : null;   // UWS: the design (net) plates of uncoated weathering steel
     gd.segments.forEach((s, i) => {
-      const plates = { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
+      const plates = WS ? M.netPlates({ D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, WS) : { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT };
       const regs = ['pos']; if (cont && piers.some(x => x >= s.x0 - 1e-6 && x <= s.x1 + 1e-6)) regs.push('neg');
-      regs.forEach(region => cards.push({ i, seg: s, region, c: SEC.card(plates, deck, mat, nr.n, { region, rebarInPositive: d.rebarInPositiveMp }) }));
+      regs.forEach(region => cards.push({ i, seg: s, region, c: SEC.card(plates, deck, mat, nr.n, { region, rebarInPositive: d.rebarInPositiveMp }), ...(WS ? { wsSt: SEC.netSteps(s, WS, OWN.cite(WS.rule)) } : {}) }));
     });
-    return { nr, lf, cards };
+    return { nr, lf, cards, beff: deck.beff, ws: WS };   // ws (UWS): the sacrificial thicknesses when on (report/builders.js sections note and steps)   // BEFF: the b_eff used (the Section properties figure)
   }
 
   window.SBDReportData = { compute, analysis, install, sameFlex, cache: CACHE };

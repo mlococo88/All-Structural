@@ -14,7 +14,7 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const W = loadShared('steps.js', 'report.js', ...PBDF,
-  ...['sections', 'model', 'rigid', 'lldf-fg', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'handoffs', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`)),
+  ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'handoffs', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`)),
   ...['inputs', 'vizkit', 'vizalong', 'outkit', 'section', 'loads', 'analysis', 'strands', 'losses', 'stresses', 'flexure', 'shear', 'endzone', 'camber', 'handling', 'deck', 'rating', 'dash', 'summary', 'bridgedl'].map(n => path.join(APP, `ui/${n}.js`)),
   ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const M = W.PSBModel, B = W.PSBBridge, K = W.PSBOutKit, RB = W.PSBReportBuild;
@@ -50,7 +50,7 @@ for (const [name, P0] of Object.entries(CASES)) {
     assert.deepEqual(J(W.SharedReport.build(M1).unresolved), []);
     // §1 figure
     const M2 = RB.model(Bd, { sumFig: [{ svg: '<svg/>', cap: 'Girder elevation: X', list: 'Flexure: F at x = 60.00 ft on G2, ratio 0.752 (PASS)' }] });
-    const el = M2.sections[0].subs.find(q => /Girder elevations/.test(q.title)); assert.ok(el && el.items.some(i => i.type === 'figure'));
-    assert.ok(!M0.sections[0].subs.some(q => /Girder elevations/.test(q.title)));
+    const el = M2.sections.find(s => s.id === 'sum').subs.find(q => /Girder elevations/.test(q.title)); assert.ok(el && el.items.some(i => i.type === 'figure'));
+    assert.ok(!M0.sections.find(s => s.id === 'sum').subs.some(q => /Girder elevations/.test(q.title)));
   });
 }
