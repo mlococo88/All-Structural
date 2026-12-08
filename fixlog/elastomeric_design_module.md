@@ -1914,3 +1914,23 @@ Engineer's decision 2026-11-10.
 - **Check case (B):** S = 7.5·24/(2·0.5·31.5) = 5.714; γ_a,st = 1.4·0.8922/(0.150·5.714) = 1.457 (pub 1.45); γ_a,cy = 1.179 (1.18); γ_r,st = 0.5·15²·0.005/2 = 0.2813 (0.281); γ_r,cy = 0.0531; combined about L = 3.894 (3.89); A 0.301, B 0.321, A − B < 0 stable; h_s 0.0672 / 0.0301 in; total height 1.86 in. Difference explained: θ_tol about W (EDOW) gives γ_r = 2.88 and 6.40 > 5.0 (app FAIL; the example checks L only).
 - **How verified:** `node tests/smoke/edm-published.mjs` (5 groups, 0 console errors).
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-08 — EDCOV: compressive deflection sums every elastomer layer, the two cover layers included (pending [CALC] note of the EDPUB verification run; engineer decision 2026-12-08)   [§4: computed δ_L, δ_d, δ_lt change for steel-reinforced pads]
+- **Problem:** `computeEDM` summed ε·h_ri over the n internal layers only (anchor `hEl=isPlain()?hri:n*hri`). Eqs. 14.7.5.3.6-1 / -2 sum ε_i·h_ri over every elastomer layer, so the two cover layers were left out and δ_L, δ_d, δ_lt were low (unconservative, about +7 % in the check case). The Method A 0.09 limit (14.7.6.3.3) is per internal layer and is unchanged.
+- **Where:** `computeEDM`, compressive deflection block, anchor `hEl=isPlain()?hri:n*hri`; worked lines `deflEq` (Design Checks tab) and the report topic `defl` in `edrModel` (anchor `w.add({id:"dL",label:"Instantaneous LL deflection"`).
+- **Before:**
+  `    const dL=eL*hEl, dD=eD*hEl, dLT=dD+acr*dD;`
+  `    R.defl={Gd,f,k,eL,eD,eTL,hEl,dL,dD,acr,dLT,dcA:eTL/0.09,dLLmax:Math.max(0,+tg.dLLmax||0),dLTmax:Math.max(0,+tg.dLTmax||0)}; }`
+- **After:**
+  `    const c=isPlain()?0:Math.max(0,+g.cover||0), nC=c>0?2:0, Sc=c>0?(isCirc()?(+g.D)/(4*c):planL*planW/(2*c*(planL+planW))):0,   // EDCOV: cover layers`
+  `      kc=c>0?4.8*Gd*Sc*Sc:0, eLc=c>0?sigLL/kc:0, eDc=c>0?sigDL/kc:0;`
+  `    const dL=eL*hEl+nC*eLc*c, dD=eD*hEl+nC*eDc*c, dLT=dD+acr*dD;`
+  `    R.defl={Gd,f,k,eL,eD,eTL,hEl,c,nC,Sc,kc,eLc,eDc,dL,dD,acr,dLT,dcA:eTL/0.09,dLLmax:Math.max(0,+tg.dLLmax||0),dLTmax:Math.max(0,+tg.dLTmax||0)}; }`
+  Each cover layer has its own shape factor S_c (Eq. 14.7.5.1-1 with h = c; circular D/(4c)) and strain ε_c = σ/(4.8 G S_c²) (Eq. C14.7.5.3.6-1, same G as the internal layers). Plain pads (one layer, PEP × 3) are unchanged; a cover of 0 adds nothing.
+- **Display:** `deflEq` adds the line S_c = LW/(2c(L+W)) = … , 4.8 G S_c² = … , ε_L,c, ε_d,c, and δ_L / δ_d as ε n h_ri + 2 ε_c c with values; the note "cover layers not counted" now reads "every elastomer layer … the n internal layers plus the two cover layers". The report topic adds steps Sc, kc, eLc, eDc and the two-term δ_L / δ_d (plain pad: the old one-term steps).
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 14.7.5.3.6, Eqs. 14.7.5.3.6-1 / -2 (sum over the ith elastomer layer); Art. 14.7.5.1, Eq. 14.7.5.1-1 (shape factor of a layer); Eq. C14.7.5.3.6-1 (layer strain).
+- **Check case (FHWA-NHI-15-058 steel example, Design Step 6; `tests/smoke/edm-published.mjs` [A]):** 14 × 15 pad, 8 × 0.375 in layers, covers 0.25 in, G 0.095 ksi, σ_L 0.526, σ_d 0.373 ksi, a_cr 0.25. S = 210/(2·0.375·29) = 9.655, 4.8·0.095·9.655² = 42.51 ksi, ε_L = 0.01237, ε_d = 0.00877. S_c = 210/(2·0.25·29) = 14.48, 4.8·0.095·14.48² = 95.65 ksi, ε_L,c = 0.00550, ε_d,c = 0.00390.
+  Before: δ_L = 0.01237·3.00 = 0.0371 in; δ_d = 0.0263; δ_lt = 0.0329 in.
+  After: δ_L = 0.0371 + 2·0.00550·0.25 = 0.0398 in; δ_d = 0.0263 + 2·0.00390·0.25 = 0.0283 in; δ_lt = 1.25·0.0283 = 0.0354 in. ε(DL+LL) per internal layer 0.0211 ≤ 0.09 unchanged. (The example sums the same layers with chart strains: 0.086 / 0.052 in.)
+- **How verified:** `node tests/smoke/edm-published.mjs` (pins S_c, n_C = 2, δ_L by hand and 0.0398 / 0.0283 / 0.0354); smokes edm-assembly, edm-schematic, edm-method-b-n, edm-method-a-s2n, edm-owner, edm-report-pdf, ps-bridge-bearing, steel-bridge-bearing, decimal-entry, project-library; a browser check of the Design Checks and Report tabs for rectangular A / B, circular A and plain pads (0 KaTeX errors, plain pad unchanged); `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. **Other copies:** none. Pending log: the [CALC] note closed.
