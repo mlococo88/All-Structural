@@ -53,6 +53,13 @@
   const pa = x => (x < 0 ? `(${n2(x)})` : n2(x));   // a term of a sum: a negative value in parentheses, M_DC1 + M_DC2 = 1450.00 + (−12.75)
   const pp = x => `(${n2(x)})`;   // a factor times a moment: always in parentheses, 1.25(1450.00) (SB2-C1, display only; SBRF-1, 2026-11-25: also the moment reversal step, which used pa and printed "0.860.19")
   const r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2), r3 = v => +(+v).toFixed(3);
+  /* SBLTB (engineer decision 2026-12-08): the F_yr and k_c basis, AASHTO LRFD 10th Ed. Stated on the Flexure tab, in the Report and in the steps. */
+  const FYR_NOTE = {
+    flb: 'Used in the flange local buckling resistance only (Art. 6.10.8.2.2). Lateral-torsional buckling uses F_yr = 0.5F_yc (Art. 6.10.8.2.3a; step F_yr, LTB).',
+    ltb: 'Longitudinally unstiffened web: F_yr = 0.5F_yc in the inelastic lateral-torsional buckling equation and in L_r (Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5). The F_yr of flange local buckling, min(0.7F_yc, F_yw) ≥ 0.5F_yc (Art. 6.10.8.2.2), is not used for LTB.',
+    a6: 'App. A6 (10th Ed.): flange local buckling (Art. A6.3.2) uses F_yr = min(0.7F_yc, R_h·F_yt·S_xt/S_xc, F_yw) ≥ 0.5F_yc, with k_c = 0.76 for a rolled shape and k_c = 4/√(D/t_w) (0.35 ≤ k_c ≤ 0.76, Eq. A6.3.2-6) for a built-up (welded) section; lateral-torsional buckling (Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5) uses F_yr = 0.5F_yc for a welded section and 0.7F_yc for a rolled shape. A location is a rolled shape when it is on a rolled-shape (W) segment of the girder (Girders tab).',
+    basis: 'Compression-flange resistance, AASHTO LRFD 10th Ed.: 6.10.8 flange local buckling uses F_yr = min(0.7F_yc, F_yw) ≥ 0.5F_yc (Art. 6.10.8.2.2); 6.10.8 lateral-torsional buckling uses F_yr = 0.5F_yc (longitudinally unstiffened web, Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5) in the inelastic equation and in L_r. App. A6: flange local buckling F_yr = min(0.7F_yc, R_h·F_yt·S_xt/S_xc, F_yw) ≥ 0.5F_yc with k_c = 0.76 for a rolled shape, Eq. A6.3.2-6 for a built-up section (Art. A6.3.2); lateral-torsional buckling F_yr = 0.5F_yc welded, 0.7F_yc rolled (Art. A6.3.3.1, Eqs. A6.3.3.1-2 and -5). A location is rolled when it is on a rolled-shape segment (Girders tab).'
+  };
 
   /* ---------- load factors ---------- */
   /* factors(over): Strength I, Service II and Fatigue I load factors, AASHTO LRFD 10th Ed. Tables 3.4.1-1 and 3.4.1-2
@@ -216,13 +223,19 @@
   function crwOf(awc) { return awc > 0 ? Math.min(Math.max(3.1 + 5.0 / awc, 4.6), 5.7) : 5.7; }
   /* rbFactor: R_b, 6.10.1.10.2 (Eq. 6.10.1.10.2-3), λ_rw = c_rw√(E/F_yc) (Eq. 6.10.1.10.2-5, c_rw Eq. -8), a_wc = 2D_ct_w/(b_fct_fc). */
   function rbFactor(Dc, tw, bfc, tfc, Fyc) { const lw = 2 * Dc / tw, awc = 2 * Dc * tw / (bfc * tfc), crw = crwOf(awc), lrw = crw * Math.sqrt(ES / Fyc); return { lrw, crw, lw, awc, Rb: lw <= lrw ? 1 : Math.min(1, 1 - awc / (1200 + 300 * awc) * (lw - lrw)) }; }
-  /* ltbFnc: F_nc, 6.10.8.2.2 (FLB) and 6.10.8.2.3 (LTB, Eqs. a-1 to a-5, b-2, b-3); o.rt optional (Eq. c-3). */
+  /* rolledAt(r, prj): the rolled-shape segment at the location (prj.rolled: [{ x0, x1, name, tw }], engine/rolled.js webs; set by the
+     callers, as for GS1 of engine/proportions.js), or null. A segment covers x0 ≤ x < x1, as the plates of the location (the segment
+     that starts at x). SBLTB (2026-12-08): App. A6 k_c and the LTB F_yr of a rolled shape. */
+  const rolledAt = (r, prj) => { const L = prj && Array.isArray(prj.rolled) ? prj.rolled : []; return r.x == null ? null : L.find(q => r.x >= q.x0 - 1e-9 && r.x < q.x1 - 1e-9) || null; };
+  /* ltbFnc: F_nc, 6.10.8.2.2 (FLB) and 6.10.8.2.3 (LTB, Eqs. a-1 to a-5, b-2, b-3); o.rt optional (Eq. c-3).
+     F_yr: Fyr (FLB, Art. 6.10.8.2.2) = min(0.7F_yc, F_yw) ≥ 0.5F_yc; FyrL (LTB, Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2 and -5, longitudinally
+     unstiffened web) = 0.5F_yc (SBLTB, engineer decision 2026-12-08; before: the FLB value in the LTB equation and in L_r as well). */
   function ltbFnc(o) {
-    const Fyr = Math.max(Math.min(0.7 * o.Fyc, o.Fyw), 0.5 * o.Fyc), lf = o.bfc / (2 * o.tfc), lpf = 0.38 * Math.sqrt(ES / o.Fyc), lrf = 0.56 * Math.sqrt(ES / Fyr), cap = o.Rb * o.Rh * o.Fyc;
+    const Fyr = Math.max(Math.min(0.7 * o.Fyc, o.Fyw), 0.5 * o.Fyc), FyrL = 0.5 * o.Fyc, lf = o.bfc / (2 * o.tfc), lpf = 0.38 * Math.sqrt(ES / o.Fyc), lrf = 0.56 * Math.sqrt(ES / Fyr), cap = o.Rb * o.Rh * o.Fyc;
     const FLB = lf <= lpf ? cap : (1 - (1 - Fyr / (o.Rh * o.Fyc)) * (lf - lpf) / (lrf - lpf)) * cap;
-    const rt = o.rt > 0 ? o.rt : o.bfc / Math.sqrt(12 * (1 + o.Dc * o.tw / (3 * o.bfc * o.tfc))), Lp = 1.1 * rt * Math.sqrt(ES / o.Fyc), Lr = Math.PI * rt * Math.sqrt(ES / Fyr), Fcr = o.Cb * o.Rb * Math.PI ** 2 * ES / (o.Lb / rt) ** 2;
-    const LTB = o.Lb <= Lp ? cap : o.Lb <= Lr ? Math.min(o.Cb * (1 - (1 - Fyr / (o.Rh * o.Fyc)) * (o.Lb - Lp) / (Lr - Lp)) * cap, cap) : Math.min(Fcr, cap);
-    return { Fyr, lf, lpf, lrf, FLB, rt, Lp, Lr, Fcr, LTB, Fnc: Math.min(FLB, LTB), cap };
+    const rt = o.rt > 0 ? o.rt : o.bfc / Math.sqrt(12 * (1 + o.Dc * o.tw / (3 * o.bfc * o.tfc))), Lp = 1.1 * rt * Math.sqrt(ES / o.Fyc), Lr = Math.PI * rt * Math.sqrt(ES / FyrL), Fcr = o.Cb * o.Rb * Math.PI ** 2 * ES / (o.Lb / rt) ** 2;
+    const LTB = o.Lb <= Lp ? cap : o.Lb <= Lr ? Math.min(o.Cb * (1 - (1 - FyrL / (o.Rh * o.Fyc)) * (o.Lb - Lp) / (Lr - Lp)) * cap, cap) : Math.min(Fcr, cap);
+    return { Fyr, FyrL, lf, lpf, lrf, FLB, rt, Lp, Lr, Fcr, LTB, Fnc: Math.min(FLB, LTB), cap };
   }
   /* ampFl: f_l amplification 0.85/(1 − f_bu/F_cr) ≥ 1 where 6.10.1.6 requires it (L_b > 1.2L_p√(C_bR_b/(f_bu/F_yc)), Eq. 6.10.1.6-4). */
   /* SB2-R2 (2026-10-30): f_l = 0 gives 0 (not 0 × ∞ = NaN where f_bu ≥ F_cr); und: f_l ≠ 0 with f_bu ≥ F_cr where Eq. 6.10.1.6-4 applies, the
@@ -339,14 +352,14 @@
       if (nk === 'ge' && pos) throw new Error(`${L.name}: nonprismatic unbraced length (6.10.8.2.3c, γ_e) of a noncomposite girder in positive flexure is not available`);
       r.CbU = r.Cb;
       if (nk === 'simp') { const m = ltbFnc({ bfc: lbB, tfc: lbT, Dc, tw: r.tw, Lb: r.Lb * 12, Cb: r.Cb, Rb: r.Rb, Rh: r.Rh, Fyc, Fyw });
-        r.lt = { ...r.lt, rt: m.rt, Lp: m.Lp, Lr: m.Lr, Fcr: m.Fcr, LTB: m.LTB, Fnc: Math.min(r.lt.FLB, m.LTB), npr: { kind: 'simp', b: lbB, t: lbT } }; }
+        r.lt = { ...r.lt, FyrL: m.FyrL, rt: m.rt, Lp: m.Lp, Lr: m.Lr, Fcr: m.Fcr, LTB: m.LTB, Fnc: Math.min(r.lt.FLB, m.LTB), npr: { kind: 'simp', b: lbB, t: lbT } }; }
       else if (nk === 'ge') { const sS = S.steelCore({ ...p, botB: lbB, botT: lbT }), dS = sS.d; let crS = sS; if (Art > 0) crS = S.addPart(crS, Art, dS + hh + ts - crt, 0); if (Arb > 0) crS = S.addPart(crS, Arb, dS + hh + crb, 0);
         const fS = -(r.gm.DC1 * fAt(MDC1, sS, 0) + (r.ut ? fAt(r.gm.UT * MUT + r.gm.UF * MUF, sS, 0) : 0) + (r.gm.DC2 * MDC2 + r.gm.DW * MDW + G.ll * MLL) * 12 * crS.yb / crS.I), DcS = Math.max(crS.yb - lbT, 0), rtS = lbB / Math.sqrt(12 * (1 + DcS * r.tw / (3 * lbB * lbT)));
         const gR = N0.geA, gA = gR && typeof gR === 'object' && gR.m === 'A' && +gR.ge > 0 ? gR : null;
         const gv = gsGov(N0.gov, r, { G, gF, fAt, Art, Arb, hh, ts, crt, crb, Fyw, Fyt, Fyb });
         const K = +N0.K > 0 ? Math.max(1, +N0.K) : 1, Lbi = r.Lb * 12, FeS = Math.PI ** 2 * ES / (Lbi / rtS) ** 2, fbu = Math.max(gv ? gv.f : r.cF.f, 0), ge = gA ? +gA.ge : fS > 0 ? FeS / (K * fS) : null, Fe = ge != null && fbu > 0 ? ge * fbu : FeS, rtE = Lbi / Math.PI * Math.sqrt(Fe / ES);
         const m = ltbFnc({ bfc: r.botB, tfc: r.botT, Dc, tw: r.tw, Lb: Lbi, Cb: 1, Rb: gv ? gv.Rb : r.Rb, Rh: gv ? gv.Rh : r.Rh, Fyc: Fyb, Fyw, rt: rtE }); r.CbU = 1;
-        r.lt = { ...r.lt, rt: m.rt, Lp: m.Lp, Lr: m.Lr, Fcr: m.Fcr, LTB: m.LTB, Fnc: Math.min(r.lt.FLB, m.LTB), ltbCap: m.cap, npr: { kind: 'ge', b: lbB, t: lbT, K, fS, DcS, rtS, FeS, ge, fbu, gv, Fe, rtE, A: gA, bw: gR && typeof gR === 'object' && gR.m === 'bound' ? String(gR.why || '') : null } }; }
+        r.lt = { ...r.lt, FyrL: m.FyrL, rt: m.rt, Lp: m.Lp, Lr: m.Lr, Fcr: m.Fcr, LTB: m.LTB, Fnc: Math.min(r.lt.FLB, m.LTB), ltbCap: m.cap, ltbRh: gv ? gv.Rh : r.Rh, npr: { kind: 'ge', b: lbB, t: lbT, K, fS, DcS, rtS, FeS, ge, fbu, gv, Fe, rtE, A: gA, bw: gR && typeof gR === 'object' && gR.m === 'bound' ? String(gR.why || '') : null } }; }
       if (r.lt.npr) { r.lt.npr.Ir = +N0.Ir > 0 ? +N0.Ir : null; r.lt.npr.why = typeof N0.why === 'string' ? N0.why : ''; }
       r.fbuC = Math.max(r.cF.f, 0); r.am = ampFl(r.cF.fl, r.fbuC, Fyc, r.lt.Lp, r.Lb * 12, r.CbU, r.Rb, r.lt.Fcr);
       // Appendix A6 and its permission, 6.10.6.2.3 (S2-9)
@@ -368,14 +381,19 @@
         A6.Rpc = Math.min((1 - (1 - r.Rh * Myc / Mp) * q) * Mp / Myc, Mp / Myc); A6.Rpt = Math.min((1 - (1 - r.Rh * Myt / Mp) * q) * Mp / Myt, Mp / Myt); }
       const Sxc = Myc * 12 / Fyc, Sxt = Myt * 12 / FyT, h = r.D + (r.topT + r.botT) / 2;
       const J = r.D * r.tw ** 3 / 3 + r.botB * r.botT ** 3 / 3 * (1 - 0.63 * r.botT / r.botB) + r.topB * r.topT ** 3 / 3 * (1 - 0.63 * r.topT / r.topB);
-      const FyrA = Math.max(Math.min(0.7 * Fyc, r.Rh * FyT * Sxt / Sxc, Fyw), 0.5 * Fyc), kc = Math.min(Math.max(4 / Math.sqrt(r.D / r.tw), 0.35), 0.76);
+      // SBLTB (engineer decision 2026-12-08; AASHTO LRFD 10th Ed. Arts. A6.3.2, A6.3.3.1): rolled = the location is on a rolled-shape segment
+      // (prj.rolled, engine/rolled.js webs). FLB (A6.3.2): F_yr = FyrA (unchanged); k_c = 0.76 for a rolled shape, Eq. A6.3.2-6 for a built-up
+      // section. LTB (Eqs. A6.3.3.1-2 and -5): F_yr = FyrL = 0.5F_yc welded (built-up), 0.7F_yc rolled. Before: k_c by Eq. A6.3.2-6 and FyrA in
+      // the LTB equation and L_r for every section.
+      const rl = rolledAt(r, prj), rolled = !!rl;
+      const FyrA = Math.max(Math.min(0.7 * Fyc, r.Rh * FyT * Sxt / Sxc, Fyw), 0.5 * Fyc), kc = rolled ? 0.76 : Math.min(Math.max(4 / Math.sqrt(r.D / r.tw), 0.35), 0.76), FyrL = (rolled ? 0.7 : 0.5) * Fyc;
       const lf = bfc / (2 * tfc), lpf = 0.38 * Math.sqrt(ES / Fyc), lrf = 0.95 * Math.sqrt(ES * kc / FyrA), RM = A6.Rpc * Myc;
       const MncF = lf <= lpf ? RM : (1 - (1 - FyrA * Sxc / 12 / RM) * (lf - lpf) / (lrf - lpf)) * RM;
       const rt = bfc / Math.sqrt(12 * (1 + Dc * r.tw / (3 * bfc * tfc))), Lp = 1.1 * rt * Math.sqrt(ES / Fyc), Lb = r.Lb * 12;
-      const Lr = 1.95 * rt * ES / FyrA * Math.sqrt(J / (Sxc * h)) * Math.sqrt(1 + Math.sqrt(1 + 6.76 * (FyrA / ES * Sxc * h / J) ** 2));
+      const Lr = 1.95 * rt * ES / FyrL * Math.sqrt(J / (Sxc * h)) * Math.sqrt(1 + Math.sqrt(1 + 6.76 * (FyrL / ES * Sxc * h / J) ** 2));
       const FcrA = r.Cb * Math.PI ** 2 * ES / (Lb / rt) ** 2 * Math.sqrt(1 + 0.078 * J / (Sxc * h) * (Lb / rt) ** 2);
-      const MncL = Lb <= Lp ? RM : Lb <= Lr ? Math.min(r.Cb * (1 - (1 - FyrA * Sxc / 12 / RM) * (Lb - Lp) / (Lr - Lp)) * RM, RM) : Math.min(FcrA * Sxc / 12, RM);
-      Object.assign(A6, { Sxc, Sxt, h, J, FyrA, kc, lf, lpf, lrf, RM, MncF, rt, Lp, Lr, FcrA, MncL, Mnc: Math.min(MncF, MncL), Mnt: A6.Rpt * Myt });
+      const MncL = Lb <= Lp ? RM : Lb <= Lr ? Math.min(r.Cb * (1 - (1 - FyrL * Sxc / 12 / RM) * (Lb - Lp) / (Lr - Lp)) * RM, RM) : Math.min(FcrA * Sxc / 12, RM);
+      Object.assign(A6, { Sxc, Sxt, h, J, FyrA, FyrL, rolled, shape: rl ? rl.name : null, kc, lf, lpf, lrf, RM, MncF, rt, Lp, Lr, FcrA, MncL, Mnc: Math.min(MncF, MncL), Mnt: A6.Rpt * Myt });
       A6.am = ampFl(r.cF.fl, r.fbuC, Fyc, Lp, Lb, r.Cb, r.Rb, r.lt.Fcr); r.A6 = A6;
       r.useA6 = (!brg.method || brg.method === 'auto') && A6.ok;
     }
@@ -552,7 +570,8 @@
       w.add({ id: 'Rb', label: 'Web load-shedding factor', sym: 'R_{b}', eq: rb.lw <= rb.lrw ? '1.0\\ (\\frac{2D_{c}}{t_{w}} \\le \\lambda_{rw})' : '1 - \\frac{a_{wc}}{1200 + 300a_{wc}}(\\frac{2D_{c}}{t_{w}} - \\lambda_{rw})',
         sub: `\\frac{2D_{c}}{t_{w}} = ${n2(rb.lw)},\\ a_{wc} = ${n3(rb.awc)},\\ c_{rw} = 3.1 + \\frac{5.0}{a_{wc}} = ${n3(rb.crw)}\\ (4.6 \\le c_{rw} \\le 5.7),\\ \\lambda_{rw} = c_{rw}\\sqrt{\\frac{E}{F_{yc}}} = ${n2(rb.lrw)}`, value: r.Rb, unit: '', d: 3, ref: `${ED} Eqs. 6.10.1.10.2-3, -5, -8`,
         note: 'λ_rw = c_rw√(E/F_yc) (engineer\'s decision 2026-10-29, SB2-O6; GirderDetail used 5.7√(E/F_yc)).' });
-      w.add({ id: 'Fyr', label: 'Compression-flange stress at the onset of nominal yielding', sym: 'F_{yr}', eq: '\\min(0.7F_{yc}, F_{yw}) \\ge 0.5F_{yc}', sub: `\\min(0.7(${n2(Fyc)}), ${n2(Fyw)})`, value: lt.Fyr, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.8.2.2` });
+      w.add({ id: 'Fyr', label: 'Compression-flange stress at the onset of nominal yielding, for flange local buckling', sym: 'F_{yr}', eq: '\\min(0.7F_{yc}, F_{yw}) \\ge 0.5F_{yc}', sub: `\\min(0.7(${n2(Fyc)}), ${n2(Fyw)}) \\ge 0.5(${n2(Fyc)})`, value: lt.Fyr, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.8.2.2`,
+        note: FYR_NOTE.flb });   // SBLTB (2026-12-08): the FLB F_yr only; LTB takes 0.5F_yc (step FyrL)
       w.add({ id: 'FLB', label: 'Flange local buckling resistance', sym: 'F_{nc,FLB}', eq: lt.lf <= lt.lpf ? 'R_{b}R_{h}F_{yc}\\ (\\lambda_{f} \\le \\lambda_{pf})' : '[1 - (1 - \\frac{F_{yr}}{R_{h}F_{yc}})\\frac{\\lambda_{f} - \\lambda_{pf}}{\\lambda_{rf} - \\lambda_{pf}}]R_{b}R_{h}F_{yc}',
         sub: `\\lambda_{f} = \\frac{${n2(cF.b)}}{2(${n4(cF.t)})} = ${n2(lt.lf)},\\ \\lambda_{pf} = ${n2(lt.lpf)},\\ \\lambda_{rf} = ${n2(lt.lrf)};\\ R_{b}R_{h}F_{yc} = ${n3(r.Rb)}(${n3(r.Rh)})(${n2(Fyc)})`, value: lt.FLB, unit: 'ksi', d: 2, ref: `${ED} Eqs. 6.10.8.2.2-1 to -5` });
       if (r.cbParts && !nc) w.add({ id: 'Cb', label: 'Moment gradient modifier from the Strength I envelope over the unbraced segment', sym: 'C_{b}', eq: '\\frac{12.5M_{max}}{2.5M_{max} + 3M_{A} + 4M_{B} + 3M_{C}}',
@@ -566,10 +585,13 @@
       w.add({ id: 'rt', label: 'Effective radius of gyration for LTB', sym: 'r_{t}', eq: np && np.kind === 'ge' ? '\\frac{L_{b}}{\\pi}\\sqrt{\\frac{F_{e}}{E}}' : '\\frac{b_{fc}}{\\sqrt{12(1 + \\frac{D_{c}t_{w}}{3b_{fc}t_{fc}})}}',
         sub: np && np.kind === 'ge' ? `\\frac{${n2(r.Lb * 12)}}{\\pi}\\sqrt{\\frac{${n2(np.Fe)}}{29{,}000}}` : `\\frac{${n2(np ? np.b : cF.b)}}{\\sqrt{12(1 + \\frac{${n3(r.Dc)}(${n4(r.tw)})}{3(${n2(np ? np.b : cF.b)})(${n4(np ? np.t : cF.t)})})}}`, value: lt.rt, unit: 'in', d: 3, ref: `${ED} Eq. 6.10.8.2.3${np && np.kind === 'ge' ? 'c-3' : 'b-3'}` });
       w.add({ id: 'Lp', label: 'Limiting unbraced length, L_p', sym: 'L_{p}', eq: '1.1r_{t}\\sqrt{\\frac{E}{F_{yc}}}', sub: `1.1(${n3(lt.rt)})\\sqrt{\\frac{29{,}000}{${n2(Fyc)}}}`, value: lt.Lp, unit: 'in', d: 2, ref: `${ED} Eq. 6.10.8.2.3a-4` });
-      w.add({ id: 'Lr', label: 'Limiting unbraced length, L_r', sym: 'L_{r}', eq: '\\pi r_{t}\\sqrt{\\frac{E}{F_{yr}}}', sub: `\\pi(${n3(lt.rt)})\\sqrt{\\frac{29{,}000}{${n2(lt.Fyr)}}}`, value: lt.Lr, unit: 'in', d: 2, ref: `${ED} Eq. 6.10.8.2.3a-5` });
-      const Lbi = r.Lb * 12, cap = r.Rb * r.Rh * Fyc, ltbCap = lt.ltbCap != null ? lt.ltbCap : cap;
+      // SBLTB (2026-12-08): F_yr of LTB = 0.5F_yc (Art. 6.10.8.2.3a), worked here and used in L_r and the inelastic LTB equation
+      w.add({ id: 'FyrL', label: 'Compression-flange stress at the onset of nominal yielding, for lateral-torsional buckling (F_yr, LTB)', sym: 'F_{yr}', eq: '0.5F_{yc}', sub: `0.5(${n2(Fyc)})`, value: lt.FyrL, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2, -5`, note: FYR_NOTE.ltb });
+      w.add({ id: 'Lr', label: 'Limiting unbraced length, L_r', sym: 'L_{r}', eq: '\\pi r_{t}\\sqrt{\\frac{E}{F_{yr}}}', sub: `\\pi(${n3(lt.rt)})\\sqrt{\\frac{29{,}000}{${n2(lt.FyrL)}}}`, value: lt.Lr, unit: 'in', d: 2, ref: `${ED} Eq. 6.10.8.2.3a-5`, note: 'F_yr: the LTB value, 0.5F_yc (step F_yr, LTB above).' });
+      const Lbi = r.Lb * 12, cap = r.Rb * r.Rh * Fyc, ltbCap = lt.ltbCap != null ? lt.ltbCap : cap, RhL = lt.ltbRh != null ? lt.ltbRh : r.Rh, inel = Lbi > lt.Lp && Lbi <= lt.Lr;
       w.add({ id: 'LTB', label: 'Lateral-torsional buckling resistance', sym: 'F_{nc,LTB}', eq: Lbi <= lt.Lp ? 'R_{b}R_{h}F_{yc}\\ (L_{b} \\le L_{p})' : Lbi <= lt.Lr ? 'C_{b}[1 - (1 - \\frac{F_{yr}}{R_{h}F_{yc}})\\frac{L_{b} - L_{p}}{L_{r} - L_{p}}]R_{b}R_{h}F_{yc} \\le R_{b}R_{h}F_{yc}' : 'F_{cr} = \\frac{C_{b}R_{b}\\pi^{2}E}{(L_{b}/r_{t})^{2}} \\le R_{b}R_{h}F_{yc}',
-        sub: `L_{b} = ${n2(Lbi)}\\text{ in},\\ C_{b} = ${n3(r.CbU)};\\ R_{b}R_{h}F_{yc} = ${n2(ltbCap)}` + (Lbi > lt.Lr ? `;\\ F_{cr} = ${n2(lt.Fcr)}` : ''), value: lt.LTB, unit: 'ksi', d: 2, ref: `${ED} Eqs. 6.10.8.2.3a-1 to -3, -8` });
+        sub: `L_{b} = ${n2(Lbi)}\\text{ in},\\ C_{b} = ${n3(r.CbU)};\\ R_{b}R_{h}F_{yc} = ${n2(ltbCap)}` + (inel ? `;\\ ${n3(r.CbU)}[1 - (1 - \\frac{${n2(lt.FyrL)}}{${n3(RhL)}(${n2(Fyc)})})\\frac{${n2(Lbi)} - ${n2(lt.Lp)}}{${n2(lt.Lr)} - ${n2(lt.Lp)}}](${n2(ltbCap)})` : '') + (Lbi > lt.Lr ? `;\\ F_{cr} = ${n2(lt.Fcr)}` : ''), value: lt.LTB, unit: 'ksi', d: 2, ref: `${ED} Eqs. 6.10.8.2.3a-1 to -3, -8`,
+        ...(inel ? { note: 'F_yr: the LTB value, 0.5F_yc (Art. 6.10.8.2.3a; step F_yr, LTB).' } : {}) });
       w.add({ id: 'Fnc', label: 'Nominal compression-flange flexural resistance', sym: 'F_{nc}', eq: '\\min(F_{nc,FLB}, F_{nc,LTB})', sub: `\\min(${n2(lt.FLB)}, ${n2(lt.LTB)})`, value: lt.Fnc, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.8.1.1` });
       w.add({ id: 'fbu', label: `Strength I compression-flange stress (${lab} flange)`, sym: 'f_{bu}', eq: pos ? '-f_{top} \\ge 0' : '-f_{bot} \\ge 0', sub: `-(${n2(pos ? r.str.top : r.str.bot)})`, value: r.fbuC, unit: 'ksi', d: 2, ref: `${ED} Art. 6.10.1.6` });
       w.add({ id: 'fl', label: 'Lateral bending stress, amplified where required', sym: 'f_{\\ell}', eq: r.am.req ? '\\frac{0.85}{1 - f_{bu}/F_{cr}}f_{\\ell1} \\ge f_{\\ell1}' : 'f_{\\ell1}\\ (L_{b} \\le 1.2L_{p}\\sqrt{C_{b}R_{b}/(f_{bu}/F_{yc})})',
@@ -590,7 +612,20 @@
       if (a.ok) {
         w.add({ id: 'a6.Rpc', label: `Web plastification factors (${a.webCompact ? 'compact' : 'noncompact'} web; λ_pw(Dcp) = ${n2(a.lpDcp)})`, sym: 'R_{pc}', eq: a.webCompact ? '\\frac{M_{p}}{M_{yc}}' : '[1 - (1 - \\frac{R_{h}M_{yc}}{M_{p}})\\frac{\\lambda_{w} - \\lambda_{pw(D_{c})}}{\\lambda_{rw} - \\lambda_{pw(D_{c})}}]\\frac{M_{p}}{M_{yc}}',
           sub: `M_{p} = ${g1(r.pl.Mp)},\\ M_{yc} = ${g1(a.Myc)},\\ M_{yt} = ${g1(a.Myt)}`, value: a.Rpc, unit: '', d: 3, ref: `${ED} Eqs. A6.2.1-4, A6.2.2-4, -5`, note: `R_pt = ${n3(a.Rpt)}; λ_rw of A6.2.2 = c_rw√(E/F_yc) = ${n2(a.lrw)} (Eqs. A6.1-3, -4; SB2-O6).` });
-        w.add({ id: 'a6.Mnc', label: 'App. A6 compression-flange resistance', sym: 'M_{nc}', eq: '\\min(M_{nc,FLB}, M_{nc,LTB})', sub: `\\min(${g1(a.MncF)}, ${g1(a.MncL)});\\ L_{p} = ${n2(a.Lp)},\\ L_{r} = ${n2(a.Lr)}\\text{ in},\\ J = ${n2(a.J)},\\ F_{yr} = ${n2(a.FyrA)}`, value: a.Mnc, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. A6.3.2-1, -2; A6.3.3-1 to -9` });
+        // SBLTB (engineer decision 2026-12-08): the App. A6 FLB and LTB worked, with k_c and the two F_yr (welded / rolled, Arts. A6.3.2, A6.3.3.1)
+        const sec = a.rolled ? `rolled shape ${a.shape}` : 'built-up (welded) section', RM = a.RM;
+        w.add({ id: 'a6.kc', label: `Flange local buckling coefficient, ${sec}`, sym: 'k_{c}', eq: a.rolled ? '0.76\\ (\\text{rolled shape})' : '\\frac{4}{\\sqrt{D/t_{w}}},\\ 0.35 \\le k_{c} \\le 0.76', sub: a.rolled ? '' : `\\frac{4}{\\sqrt{${n3(r.D)}/${n4(r.tw)}}}`, value: a.kc, unit: '', d: 3, ref: `${ED} Art. A6.3.2${a.rolled ? '' : ', Eq. A6.3.2-6'}`, note: FYR_NOTE.a6 });
+        w.add({ id: 'a6.Fyr', label: 'Compression-flange stress at the onset of nominal yielding, App. A6 flange local buckling', sym: 'F_{yr}', eq: '\\min(0.7F_{yc}, \\frac{R_{h}F_{yt}S_{xt}}{S_{xc}}, F_{yw}) \\ge 0.5F_{yc}', sub: `\\min(0.7(${n2(Fyc)}), \\frac{${n3(r.Rh)}(${n2(r.tF.Fy)})(${g0(a.Sxt)})}{${g0(a.Sxc)}}, ${n2(Fyw)}) \\ge 0.5(${n2(Fyc)})`, value: a.FyrA, unit: 'ksi', d: 2, ref: `${ED} Art. A6.3.2`, note: 'Used in the App. A6 flange local buckling resistance only.' });
+        w.add({ id: 'a6.MncF', label: 'App. A6 flange local buckling resistance', sym: 'M_{nc,FLB}', eq: a.lf <= a.lpf ? 'R_{pc}M_{yc}\\ (\\lambda_{f} \\le \\lambda_{pf})' : '[1 - (1 - \\frac{F_{yr}S_{xc}}{R_{pc}M_{yc}})\\frac{\\lambda_{f} - \\lambda_{pf}}{\\lambda_{rf} - \\lambda_{pf}}]R_{pc}M_{yc},\\ \\lambda_{rf} = 0.95\\sqrt{\\frac{Ek_{c}}{F_{yr}}}',
+          sub: `\\lambda_{f} = ${n2(a.lf)},\\ \\lambda_{pf} = ${n2(a.lpf)},\\ \\lambda_{rf} = 0.95\\sqrt{\\frac{29{,}000(${n3(a.kc)})}{${n2(a.FyrA)}}} = ${n2(a.lrf)};\\ R_{pc}M_{yc} = ${g1(RM)}`, value: a.MncF, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. A6.3.2-1, -2` });
+        w.add({ id: 'a6.FyrL', label: `Compression-flange stress at the onset of nominal yielding, App. A6 lateral-torsional buckling (${sec})`, sym: 'F_{yr}', eq: a.rolled ? '0.7F_{yc}\\ (\\text{rolled})' : '0.5F_{yc}\\ (\\text{welded})', sub: `${a.rolled ? '0.7' : '0.5'}(${n2(Fyc)})`, value: a.FyrL, unit: 'ksi', d: 2, ref: `${ED} Art. A6.3.3.1, Eqs. A6.3.3.1-2, -5`,
+          note: 'Used in the inelastic App. A6 LTB equation and in L_r: 0.5F_yc for welded (built-up) sections, 0.7F_yc for rolled shapes (Art. A6.3.3.1). The flange local buckling F_yr (step above) is not used for LTB.' });
+        w.add({ id: 'a6.Lr', label: 'App. A6 limiting unbraced length, L_r', sym: 'L_{r}', eq: '1.95r_{t}\\frac{E}{F_{yr}}\\sqrt{\\frac{J}{S_{xc}h}}\\sqrt{1 + \\sqrt{1 + 6.76(\\frac{F_{yr}}{E}\\frac{S_{xc}h}{J})^{2}}}',
+          sub: `1.95(${n3(a.rt)})\\frac{29{,}000}{${n2(a.FyrL)}}\\sqrt{\\frac{${n3(a.J)}}{${g0(a.Sxc)}(${n3(a.h)})}}\\sqrt{1 + \\sqrt{1 + 6.76(\\frac{${n2(a.FyrL)}}{29{,}000}\\frac{${g0(a.Sxc)}(${n3(a.h)})}{${n3(a.J)}})^{2}}}`, value: a.Lr, unit: 'in', d: 2, ref: `${ED} Eq. A6.3.3.1-5`, note: `L_p = 1.1r_t√(E/F_yc) = ${n2(a.Lp)} in (Eq. A6.3.3.1-4); J, the St. Venant torsional constant, and h, the depth between the flange centerlines (Art. A6.3.3.1).` });
+        const LbA = r.Lb * 12;
+        w.add({ id: 'a6.MncL', label: 'App. A6 lateral-torsional buckling resistance', sym: 'M_{nc,LTB}', eq: LbA <= a.Lp ? 'R_{pc}M_{yc}\\ (L_{b} \\le L_{p})' : LbA <= a.Lr ? 'C_{b}[1 - (1 - \\frac{F_{yr}S_{xc}}{R_{pc}M_{yc}})\\frac{L_{b} - L_{p}}{L_{r} - L_{p}}]R_{pc}M_{yc} \\le R_{pc}M_{yc}' : 'F_{cr}S_{xc} \\le R_{pc}M_{yc}',
+          sub: `L_{b} = ${n2(LbA)}\\text{ in},\\ C_{b} = ${n3(r.Cb)};\\ R_{pc}M_{yc} = ${g1(RM)}` + (LbA > a.Lp && LbA <= a.Lr ? `;\\ ${n3(r.Cb)}[1 - (1 - \\frac{${n2(a.FyrL)}(${g0(a.Sxc)})/12}{${g1(RM)}})\\frac{${n2(LbA)} - ${n2(a.Lp)}}{${n2(a.Lr)} - ${n2(a.Lp)}}](${g1(RM)})` : '') + (LbA > a.Lr ? `;\\ F_{cr} = ${n2(a.FcrA)}\\text{ ksi}` : ''), value: a.MncL, unit: 'kip-ft', d: 1, ref: `${ED} Art. A6.3.3.1${LbA > a.Lp && LbA <= a.Lr ? ', Eq. A6.3.3.1-2' : ''}` });
+        w.add({ id: 'a6.Mnc', label: 'App. A6 compression-flange resistance', sym: 'M_{nc}', eq: '\\min(M_{nc,FLB}, M_{nc,LTB})', sub: `\\min(${g1(a.MncF)}, ${g1(a.MncL)});\\ L_{p} = ${n2(a.Lp)},\\ L_{r} = ${n2(a.Lr)}\\text{ in},\\ J = ${n2(a.J)},\\ F_{yr} = ${n2(a.FyrA)}\\ (\\text{FLB}),\\ ${n2(a.FyrL)}\\ (\\text{LTB})`, value: a.Mnc, unit: 'kip-ft', d: 1, ref: `${ED} Eqs. A6.3.2-1, -2; A6.3.3-1 to -9` });
         const Mu = Math.abs(r.Mu), demC = Mu + a.am.fl * a.Sxc / 3 / 12, demT = Mu + (nc ? r.tF.fl * a.Sxt / 3 / 12 : 0);
         w.add({ id: 'a6c.ok', label: 'App. A6, compression flange', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xc}', eq: '\\le \\phi_{f}M_{nc}', sub: `${n2(Mu)} + \\frac{1}{3}(${n2(a.am.fl)})\\frac{${g0(a.Sxc)}}{12} = ${n2(demC)} \\le ${n2(a.Mnc)}`, value: okv(demC, a.Mnc), unit: '', ref: `${ED} Eq. A6.1.1-1`, ok: demC <= a.Mnc + 1e-9 });
         if (nc) w.add({ id: 'a6t.ok', label: 'App. A6, tension flange (discretely braced)', sym: 'M_{u} + \\frac{1}{3}f_{\\ell}S_{xt}', eq: '\\le \\phi_{f}R_{pt}M_{yt}', sub: `${n2(Mu)} + \\frac{1}{3}(${n2(r.tF.fl)})\\frac{${g0(a.Sxt)}}{12} = ${n2(demT)} \\le ${n3(a.Rpt)}(${n2(a.Myt)}) = ${n2(a.Mnt)}`, value: okv(demT, a.Mnt), unit: '', ref: `${ED} Eq. A6.1.2-1, A6.4-1`, ok: demT <= a.Mnt + 1e-9 });
@@ -683,5 +718,5 @@
     return { prj, locs, env, supports: sup, braces, Lb, lf: lfO };
   }
 
-  window.SBDFlexure = { ES, AMP_NG, guard, gr, govern, rowCmp, crwOf, factors, factorsOwner, envelopeStrI, feAt, feCb, feNpr, feGe, feGeA, feGov, sideSegs, bracing, rbFactor, ltbFnc, ampFl, fcrw, gsGov, location, girder, fromPayload };
+  window.SBDFlexure = { ES, AMP_NG, FYR_NOTE, guard, gr, govern, rowCmp, crwOf, factors, factorsOwner, envelopeStrI, feAt, feCb, feNpr, feGe, feGeA, feGov, sideSegs, bracing, rbFactor, ltbFnc, ampFl, fcrw, gsGov, location, girder, fromPayload };
 })();

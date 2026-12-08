@@ -10,13 +10,31 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { SBD_ARCHIVE } from './harness.mjs';
 
+// SBLTB (engineer decision 2026-12-08, AASHTO LRFD 10th Ed. Arts. 6.10.8.2.3a and A6.3.3.1): the new app takes F_yr = 0.5F_yc in the
+// lateral-torsional buckling of 6.10.8 (ltbFnc, the Deck overhang module GM.oh) and, for a welded section, of App. A6 (L_r and the
+// inelastic equation); GirderDetail (archived, not maintained) used the flange-local-buckling F_yr there. The parity tests compare the
+// rest of the arithmetic, so GirderDetail's text is given the same F_yr before it is run: each replacement below must match exactly
+// once (the archive is not changed). GirderDetail's sections are all welded (no rolled shapes): F_yr,LTB = 0.5F_yc, k_c by Eq. A6.3.2-6.
+export const SBLTB_PATCH = [
+  ['Lr = Math.PI * rt * Math.sqrt(ES / Fyr), Fcr = o.Cb', 'Lr = Math.PI * rt * Math.sqrt(ES / (0.5 * o.Fyc)), Fcr = o.Cb'],
+  ['Math.min(o.Cb * (1 - (1 - Fyr / (o.Rh * o.Fyc))', 'Math.min(o.Cb * (1 - (1 - (0.5 * o.Fyc) / (o.Rh * o.Fyc))'],
+  ['const Lr = 1.95 * rt * ES / FyrA * Math.sqrt(J / (Sxc * h)) * Math.sqrt(1 + Math.sqrt(1 + 6.76 * (FyrA / ES * Sxc * h / J) ** 2));',
+    'const Lr = 1.95 * rt * ES / (0.5 * Fyb) * Math.sqrt(J / (Sxc * h)) * Math.sqrt(1 + Math.sqrt(1 + 6.76 * ((0.5 * Fyb) / ES * Sxc * h / J) ** 2));'],
+  ['Math.min(r.Cb * (1 - (1 - FyrA * Sxc / 12 / RM) * (Lb - Lp)', 'Math.min(r.Cb * (1 - (1 - (0.5 * Fyb) * Sxc / 12 / RM) * (Lb - Lp)'],
+  ['r.Lr = Math.PI * r.rt * Math.sqrt(ES / r.Fyr)', 'r.Lr = Math.PI * r.rt * Math.sqrt(ES / (0.5 * Fyf))'],
+  ['Math.min(Cb * (1 - (1 - r.Fyr / (Rh * Fyf))', 'Math.min(Cb * (1 - (1 - (0.5 * Fyf) / (Rh * Fyf))']];
+export function sbltPatch(text) {
+  let t = text;
+  for (const [a, b] of SBLTB_PATCH) { const n = t.split(a).length - 1; if (n !== 1) throw new Error(`SBLTB patch: "${a.slice(0, 60)}" found ${n} times in GirderDetail`); t = t.replace(a, () => b); }
+  return t;
+}
 let SRC = null;
 function src() {
   if (SRC) return SRC;
   const html = fs.readFileSync(SBD_ARCHIVE, 'utf8');
   const a = html.indexOf('SBD-SHARED-BEGIN');
   if (a < 0) throw new Error('SBD-SHARED-BEGIN not found in Steel Bridge Design.html');
-  return (SRC = html.slice(html.lastIndexOf('\n<script>', a)));
+  return (SRC = sbltPatch(html.slice(html.lastIndexOf('\n<script>', a))));   // SBLTB: F_yr of LTB as the new app (see above)
 }
 export function gdDecl(name) {
   const s = src(), re = new RegExp(`\\n(?:async )?(?:function\\*? ${name}\\s*\\(|const ${name}\\s*=|let ${name}\\s*=|var ${name}\\s*=)`);
