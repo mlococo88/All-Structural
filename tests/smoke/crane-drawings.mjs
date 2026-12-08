@@ -96,6 +96,15 @@ try {
   });
   assert.deepEqual(fitB.bad, [], 'every paper-B sheet inside its drawing area');
   assert.ok(fitB.k['lift-k1'] <= 480 && fitB.k['tlift-t1'] <= 480 && fitB.k.ground <= 480 && fitB.k['crane-u0'] <= 480, 'the plans no longer at 1:4800 ' + JSON.stringify(fitB.k));
+  // CPB-360 (engineer 2026-12-08, was 1:480): a plan and its elevations stay on one paper-B sheet only at 1" = 30'-0" (1:360) or larger; a crane
+  // sheet whose plan, elevation and chart fit together only at 1:480 now splits ('pe' + 'chart'), at 1:360 it stays together ('fig')
+  const kv = await p.evaluate(() => { const DS = CranePickDrawSet, B = CranePickDrawingsUI.last, S = CranePickCraneFig.sheets(CranePickApp.P, B.ctx)[0];
+    const X = K => ({ kview: DS.KVIEW, fitK: (fn, c) => c.part === 'fig' ? K : 48, fits: () => true, any: () => true });
+    return { KVIEW: DS.KVIEW, at480: S.partsB(S, X(480)).map(q => q.c.part).filter(x => x !== 'tbl'), at360: S.partsB(S, X(360)).map(q => q.c.part).filter(x => x !== 'tbl'),
+      joined: B.sheets.filter(s => /^(lift|tlift|crane)-/.test(s.id) && !/p\d+$/.test(s.id)).map(s => [s.id, s.k]) }; });
+  assert.equal(kv.KVIEW, 360, 'paper-B join limit 1:360'); assert.deepEqual(kv.at360, ['fig'], 'fits at 1:360: plan, elevation and chart on one sheet');
+  assert.equal(kv.at480[0], 'pe', 'fits only at 1:480: plan + elevation split from the chart ' + JSON.stringify(kv.at480));
+  assert.ok(kv.joined.every(([, k]) => k <= 360), 'first sheets at 1:360 or larger ' + JSON.stringify(kv.joined));
   assert.deepEqual([fitB.titles[3], fitB.titles[4], fitB.titles[7]], ['LIFT PLAN: Pick 1 (1 OF 2)', 'LIFT PLAN: Pick 1 (2 OF 2)', 'TANDEM LIFT PLAN: Tandem 1 (3 OF 3)']);
   assert.ok(fitB.of.split(' / ').every((q, i) => q === `${i + 1} OF 23`), 'title blocks: SHEET n OF 23 ' + fitB.of);
   ['LIFT PLAN: PICK 1 (2 OF 2)', 'CRANE: CRANE 2 (FAKECO TEST-AT 100 (FAKE TEST DATA)) (3 OF 3)', 'LIFT SUMMARY (GOVERNING % OF CHART PER CRANE) (COLUMNS 1 OF 2)'].forEach(t => assert.ok(fitB.cov.includes(t), 'the cover lists ' + t));

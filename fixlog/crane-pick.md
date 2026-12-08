@@ -1765,3 +1765,30 @@ errors). Screenshot of Cranes & setups after Add setup checked by eye.
 - **How verified:** `node tests/check-syntax.mjs`; `QUICK=1 node tests/engine/run.mjs crane` (19 files, 145 passed; `crane-dwg.test.mjs`: paper B ids = the D ids plus the continuation sheets, every B sheet not over and inside x 1.25-16.0, y 2.25-10.0 in; new test of `blockPages` column / notes splitting and the unchanged no-splitB call); `tests/smoke/crane-drawings.mjs` (paper B: the 23 ids, every sheet inside the area, scales ≤ 1:480, titles "(i OF n)", the cover index, Print all = 23) and `tests/smoke/crane-drawings-select.mjs` (every B sheet fits; the range "15, 6, 4-5, x, 40" on B, 23 sheets; before "9, 3-4" with 11) updated deliberately; every other crane-* smoke re-run (27 files pass; crane-tandem's scrubber check and home-projects are timing-flaky, pass on re-run and on the base copy). `tests/smoke/dxf-print-sheets.mjs` has no crane tool entry (not run for this tool).
 - **Saved data (§5):** none changed; no new key (the sheet selection is in memory, by sheet id).
 - **Other copies:** the block-sheet frame is a copy of apps/ps-bridge/ui/sheets.js; `colSplit` / `notesSplit` / the `n0` numbering are crane-only (not in the PS / Steel Bridge copies; paper-D output of all three unchanged).
+
+## 2026-12-08 — CPB-360: paper-B continuation sheets keep a plan and its elevations together only at 1" = 30'-0" (1:360) or larger (engineer decision 2026-12-08 on the CPB pending item, #1915; was 1:480)   [display / export only; no computed result changes]
+- **Problem:** CPB (#1915) kept a lift plan's plan and elevations (a crane sheet's plan, elevation and load chart) on one paper-B sheet where they fit at 1" = 40'-0" (1:480) or larger, the implementing chat's choice. The engineer asked for 1" = 30'-0" (1:360) or larger. At a smaller scale, the parts go on sheets of their own.
+- **Where / before / after:**
+  1. `apps/crane-pick/ui/drawset.js`, anchor `const KVIEW =`:
+     - before: `const KVIEW = 480;   // the largest plot scale (1:480, 1" = 40'-0") …`
+     - after: `const KVIEW = 360;   // the smallest plot scale (1:360, 1" = 30'-0"; engineer 2026-12-08, was 1:480) …`
+     - The CPB header comment says 30'-0" (KVIEW).
+  2. `splitB`, anchor `const X = { aw, ah,`: adds `kview: KVIEW,` to the X object passed to each sheet's `partsB`.
+  3. `window.CranePickDrawSet` exports `KVIEW`.
+  4. `apps/crane-pick/ui/cranefig.js` `partsB`, the crane sheet:
+     - before: `kf && kf <= 480 ? [{ c: fig }]`
+     - after: `kf && kf <= X.kview ? [{ c: fig }]`
+     - One limit for both sheet kinds; the comment says 30'-0".
+  5. `apps/crane-pick/ui/drawings.js` Drawings tab note, Paper B:
+     - before: "a lift plan's plan and elevations together where they fit at 1" = 40'-0" or larger"
+     - after: "a lift plan's plan and elevations (a crane sheet's plan, elevation and load chart) together only where they fit at 1" = 30'-0" or larger".
+- **Governing provision:** none (drawing layout). No engine value, check or input changes.
+- **Check case:**
+  - A crane sheet whose plan, elevation and chart fit together only at 1:480: before, one sheet "(1 OF n)" with all three. After, the plan + elevation ('pe') and the chart on their own sheets.
+  - The same sheet fitting at 1:360: unchanged (one sheet).
+  - The smoke project's paper-B set is unchanged: 23 sheets. Lift plan 1:360, tandem plan 1:240, crane sheets 1:240 / 1:360 / 1:360, all at or under the limit.
+- **How verified:**
+  - `tests/smoke/crane-drawings.mjs`, new CPB-360 checks: `KVIEW` = 360; the crane `partsB` with a stubbed fit of 1:360 gives ['fig'] and with 1:480 starts with 'pe'; every first lift / tandem / crane sheet at 1:360 or larger. The 23 paper-B sheets are unchanged.
+  - `QUICK=1 node tests/engine/run.mjs crane-dwg` and `node tests/check-syntax.mjs`.
+  - `tests/smoke/dxf-print-sheets.mjs` still has no crane key. It needs the smoke's whole loaded-crane project and a known drawn rectangle, so it was not added here; paper-B printing stays covered by the Print all check in crane-drawings.
+- **Saved data (§5):** none. **Other copies:** none (Steel Bridge's SBELB split has no plan + elevation join limit).
