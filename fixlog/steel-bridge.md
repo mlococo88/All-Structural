@@ -13840,3 +13840,22 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Tests:** `tests/engine/sb-ltb-fyr.test.mjs` case (c): the joint, girder-end, rolled/rolled and plate-segment cases above. Also run: `sb-rolled`, `flexure`, `flexure-nc`, `autodesign`, `autodesign-types`, `autodesign-joint` (QUICK=1: 44 passed, 3 skipped), `tests/smoke/steel-bridge-rolled.mjs` (ok), `node tests/check-syntax.mjs` (all pass).
 - **Other copies:** none (`engine/proportions.js` GS1 keeps its own inclusive rule for the rolled web t_w check, unchanged).
 - **Test (SBLTB, CI):** `tests/smoke/steel-bridge-dxf-unchanged.mjs` failed on PR #1942 (flexure-elevation DXF differs from origin/main: the ratios changed by intent). While REF predates SBLTB, REF's app is now run with this tree's three SBLTB engine files (engine/flexure.js, constructibility.js, crossframes.js) copied in (`<sha>-tree-sbltb`), and all 18 graphics must be byte-identical: nothing but the engine results changes the DXF. Run: ok, 18 graphics byte-identical. Unused once REF contains SBLTB.
+
+## SBADPAR — Auto design parity on all 21 recorded projects (2026-12-08; C-25, F-14)
+
+- **What:** test data only. No app code and no calculation change. `node tests/engine/autodesign-parity.mjs` was run for the 18 projects not yet recorded under the current engine (C-1 LL shear, SBLTB/SBLTB2 LTB F_yr); the 3 already recorded today were kept. Then it was run with no arguments to rebuild `tests/projects/sbd2-autodesign/parity.json` from all 21 `ad_*.json` files (`pending: []`).
+- **Files:** `tests/projects/sbd2-autodesign/ad_<project>.json` (21; 15 new, 6 re-recorded) and `parity.json`.
+- **Results:**
+  - Auto design passes every module on all 21 projects. The governing items are detailing (TS7 minimum fillet weld, TS2 stiffener projecting width).
+  - No legacy design passes the full check:
+    - PL Full design fails GS7 at the piers and BS6, plus FA1 and RT1 on most projects, and the owner items CF11 and DT3–DT7 on CTDOT/RIDOT.
+    - ST Optimize fails CF3, CF11, FA1 and GS7 or RT1.
+  - Auto / legacy weight ranges from 1.009 (builtin_app) to 1.122 (xsA_MassDOT), mean 1.062. Each row records its reason: the legacy design fails, and it places its own field splices (79/141/219/281 ft or 80/140/220/280 ft) and its own cross-frame spacing, while Auto keeps the project's splices and framing.
+- **How verified:**
+  - Every run exited 0.
+  - `node tests/check-syntax.mjs` passes.
+  - `QUICK=1 node tests/engine/run.mjs autodesign` gave 21 files, 86 passed, 0 failed. This includes autodesign.test.mjs "Parity summary" (every row present and explained) and autodesign-vars "Auto finds a passing design on recorded projects".
+- **Check case:** builtin_AASHTO.
+  - Legacy (Preliminary sizing Full design): 406,113 lb, D 66 in. It fails GS7 at 110.01 ft G2 (1.027) and BS6 at Pier 1 G1.
+  - Auto: 413,361 lb, D 70 in, passes; ratio 1.0178.
+- **Open items:** none.
