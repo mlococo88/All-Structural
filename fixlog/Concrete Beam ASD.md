@@ -965,3 +965,8 @@ Line numbers are approximate; search for the anchor text. The tool file uses CRL
 
 ## 2026-11-10 — PR: claude/cbc-lap-cite-asd-ed (PR #1336: https://github.com/mlococo88/All-Structural/pull/1336) (CBLC) — pointer only (no change to the redirect page)
 - ASD tab of Concrete Beam Capacity (`suite-frame-asd`, `ASD_REFS`): the basis line cites AASHTO Standard Specifications for Highway Bridges, 17th Edition (2002), instead of "Edition: verify (the tool’s code notes refer to the 17th Ed., 2002)" (engineer decision 2026-11-10). Articles and every rating value unchanged. Before/after and check are in `fixlog/Concrete Beam Capacity.md`, entry CBLC.
+
+## 2026-12-08 — overnight pending-log run (CBAVER) — verification item moved to Concrete Beam Capacity   [pending log only; no change to the redirect page]
+- **Request:** pending note 2026-12-08 (steel-bridge chat, engineer's request for all apps): verify against published worked examples.
+- **Finding:** `Concrete Beam ASD.html` is a redirect page since CBAR (2026-11-01) and computes nothing; the ASD rating it pointed to is the ASD Beam Calcs tab of `Concrete Beam Capacity.html`. A verification test would test that tool's code, so the item was moved (CLAUDE.md §7, §8a): removed from `pending/Concrete Beam ASD.md` and written as a note in `pending/Concrete Beam Capacity.md` (separate commit), with a candidate working-stress example and its hand values (k 0.40884, j 0.86372, f_s 176.9 MPa, f_c 13.59 MPa for b 250 mm, d 500 mm, 4 - 25 mm bars, n 9, M 150 kN·m).
+- **Formulas, factors, units, code references, saved data:** none changed.
