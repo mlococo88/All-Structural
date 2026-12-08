@@ -171,7 +171,11 @@
       else if (p.t === 'circle') D.circle(lay(p.c), X(p.at[0]), Y(p.at[1]), p.r * kx);
       else if (p.t === 'text' && p.s) D.text(lT, X(p.at[0]), Y(p.at[1]), h * (p.size || 0.9) * 0.8, asc(p.s), p.a || 0);
       else if (p.t === 'dim') { const x1 = X(p.a[0]), y1 = Y(p.a[1]), x2 = X(p.b[0]), y2 = Y(p.b[1]), L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, t = 0.35 * h, l = lay('dim');
-        D.line(l, x1, y1, x2, y2); D.line(l, x1 - uy * t, y1 + ux * t, x1 + uy * t, y1 - ux * t); D.line(l, x2 - uy * t, y2 + ux * t, x2 + uy * t, y2 - ux * t);
+        D.line(l, x1, y1, x2, y2);
+        /* LDRA (2026-12-08): on a drawing with filled dimension arrowheads (drawing({ dimArrows: true }), the Drawings tab), each end an opaque
+           SOLID 0.75 h long, 0.3 h each side (at most half the line); else the ticks as before */
+        if (D.dimArrows) { const al = Math.min(0.75 * h, L / 2), aw = 0.3 * h * al / (0.75 * h); [[x1, y1, 1], [x2, y2, -1]].forEach(([x, y, sg]) => { const bx = x + sg * ux * al, by = y + sg * uy * al; D.solid(l, [[x, y], [bx - uy * aw, by + ux * aw], [bx + uy * aw, by - ux * aw]], { opaque: true }); }); }
+        else { D.line(l, x1 - uy * t, y1 + ux * t, x1 + uy * t, y1 - ux * t); D.line(l, x2 - uy * t, y2 + ux * t, x2 + uy * t, y2 - ux * t); }
         if (Math.abs(uy) > Math.abs(ux)) D.text(lT, (x1 + x2) / 2 + (p.side === -1 ? -0.4 * h : 0.4 * h), (y1 + y2) / 2, 0.6 * h, asc(p.s), p.side === -1 ? 2 : 0); else D.text(lT, (x1 + x2) / 2, (y1 + y2) / 2 + 0.3 * h, 0.6 * h, asc(p.s), 1); }
     });
   }

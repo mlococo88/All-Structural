@@ -474,9 +474,14 @@
       else if (p.t === 'mark') { const x = X(p.at[0]), y = Y(p.at[1]), r = 0.2 * h; D.rect(lay('tab'), x - r, y - r, x + r, y + r); }
       else if (p.t === 'op') { const x = X(p.at[0]), y = Y(p.at[1]); D.circle(D.layer('CRANE-OP-' + String(p.cls || 'ok').toUpperCase(), ({ ok: 3, caution: 30, critical: 30, over: 1, np: 1 })[p.cls] || 7), x, y, (p.small ? 0.15 : 0.35) * h); }
       else if (p.t === 'arrow') { const x1 = X(p.a[0]), y1 = Y(p.a[1]), x2 = X(p.b[0]), y2 = Y(p.b[1]), L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, a = 0.6 * h;
-        D.line(lay(p.c), x1, y1, x2, y2); D.pline(lay(p.c), [[x2, y2], [x2 - ux * a - uy * a * 0.45, y2 - uy * a + ux * a * 0.45], [x2 - ux * a + uy * a * 0.45, y2 - uy * a - ux * a * 0.45]], true); }
+        D.line(lay(p.c), x1, y1, x2, y2); const ah = [[x2, y2], [x2 - ux * a - uy * a * 0.45, y2 - uy * a + ux * a * 0.45], [x2 - ux * a + uy * a * 0.45, y2 - uy * a - ux * a * 0.45]];
+        if (D.dimArrows) D.solid(lay(p.c), ah, { opaque: true }); else D.pline(lay(p.c), ah, true); }   // LDRA (2026-12-08): filled on the Drawings tab's sheets (was an outline)
       else if (p.t === 'dim') { const x1 = X(p.a[0]), y1 = Y(p.a[1]), x2 = X(p.b[0]), y2 = Y(p.b[1]), L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, t = 0.35 * h, l = lay('dim');
-        D.line(l, x1, y1, x2, y2); D.line(l, x1 - uy * t, y1 + ux * t, x1 + uy * t, y1 - ux * t); D.line(l, x2 - uy * t, y2 + ux * t, x2 + uy * t, y2 - ux * t);
+        D.line(l, x1, y1, x2, y2);
+        /* LDRA (2026-12-08): on a drawing with filled dimension arrowheads (drawing({ dimArrows: true }), the Drawings tab), each end an opaque
+           SOLID 0.75 h long, 0.3 h each side (at most half the line); else the ticks as before */
+        if (D.dimArrows) { const al = Math.min(0.75 * h, L / 2), aw = 0.3 * h * al / (0.75 * h); [[x1, y1, 1], [x2, y2, -1]].forEach(([x, y, sg]) => { const bx = x + sg * ux * al, by = y + sg * uy * al; D.solid(l, [[x, y], [bx - uy * aw, by + ux * aw], [bx + uy * aw, by - ux * aw]], { opaque: true }); }); }
+        else { D.line(l, x1 - uy * t, y1 + ux * t, x1 + uy * t, y1 - ux * t); D.line(l, x2 - uy * t, y2 + ux * t, x2 + uy * t, y2 - ux * t); }
         const vert = Math.abs(uy) > Math.abs(ux); if (vert) T(p, p.s, (x1 + x2) / 2 + (p.side === -1 ? -0.4 * h : 0.4 * h), (y1 + y2) / 2, p.side === -1 ? 2 : 0, 0.7); else T(p, p.s, (x1 + x2) / 2, (y1 + y2) / 2 + 0.35 * h, 1, 0.7); }
       else if (p.t === 'text') { const sz = (p.size || 0.9) * 0.9; T(p, p.s, X(p.at[0]) + ((p.off && p.off[0]) || 0) * h * sz, Y(p.at[1]) + ((p.off && p.off[1]) || 0) * h * sz, p.a || 0, sz); }
     });

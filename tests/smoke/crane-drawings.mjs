@@ -67,7 +67,7 @@ try {
   await p.selectOption('#dwg_sheet', 'lift-k1'); await p.waitForTimeout(150);
   assert.match(await p.$eval('.dwg-box svg', s => s.textContent), /P: R 30\.00 FT, 39,000 LB, 56\.4 %/);
   await shot('c7-drawings-lift');
-  const idx = await rowsOf('#dwgIdx'); assert.equal(idx.length, 11); assert.match(idx[2][3], /Picks tab · Lifts input tab · Report §\d+\.\d+/);
+  const idx = await rowsOf('#dwgIdx'); assert.equal(idx.length, 11); assert.match(idx[2][4], /* SBSEL (2026-12-08): column 0 is the tick box */ /Picks tab · Lifts input tab · Report §\d+\.\d+/);
   await p.click('#dwgIdx tr:nth-child(3) [data-dgr]'); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => CranePickApp.ui.otab), 'rpt');
   await p.click('#tabBar [data-otab=dwg]'); await p.waitForSelector('#dwgIdx');
   for (const id of ['tlift-t1', 'rig-t1', 'ground', 'route-0', 'cover']) { await p.selectOption('#dwg_sheet', id); await p.waitForTimeout(150); await shot('c7-drawings-' + id); }
@@ -78,9 +78,9 @@ try {
   const pr = await p.evaluate(() => { let pages = []; window.print = () => { pages.push(document.querySelectorAll('#sdx-print .sdx-sheet').length); };
     document.getElementById('dwg_printAll').click(); document.getElementById('dwg_print1').click(); window.dispatchEvent(new Event('afterprint')); return { pages, r: CranePickDrawingsUI.lastPrint.pages }; });
   assert.deepEqual(pr.pages, [11, 1]);
-  await p.selectOption('#dwg_paper', 'B'); await p.waitForTimeout(300); assert.equal((await p.$$eval('#dwg_sheet option', o => o.length)), 12); assert.match(await p.$eval('[data-opane=dwg] .secHead', h => h.textContent), /12 sheets/);   // 2026-11-17: + the vehicle sheet; the cover index then needs a second B sheet
+  await p.selectOption('#dwg_paper', 'B'); await p.waitForTimeout(300); assert.equal((await p.$$eval('#dwg_sheet option', o => o.length)), 11); assert.match(await p.$eval('[data-opane=dwg] .secHead', h => h.textContent), /11 sheets/);   // 2026-11-17: + the vehicle sheet (the cover index then needed a second B sheet); SBTB (2026-12-08): the B drawing area 7.75 in tall (was 6.45 in), the cover fits one sheet again
   await p.selectOption('#dwg_paper', 'D'); await p.waitForTimeout(200);
-  ok(`Drawings tab: 11 sheets render (cover, notes, lift plan, tandem plan, rigging, ground, route, route vehicle and load, 3 crane sheets (C9)); index links to the tabs / Report §; Download DXF valid (${dx.text} TEXT, ${dx.layers} layers); Print all = 11 pages, Print sheet = 1; paper B (12 sheets)`);
+  ok(`Drawings tab: 11 sheets render (cover, notes, lift plan, tandem plan, rigging, ground, route, route vehicle and load, 3 crane sheets (C9)); index links to the tabs / Report §; Download DXF valid (${dx.text} TEXT, ${dx.layers} layers); Print all = 11 pages, Print sheet = 1; paper B (11 sheets)`);
 
   // 4. Report
   const rp = await p.evaluate(() => { const m = CranePickReport.model(CranePickApp.P), d = SharedReport.build(m); return { secs: m.sections.map(s => s.title), un: d.unresolved, dup: d.dup, text: SharedReport.text(d), head: m.head }; });
