@@ -2200,3 +2200,8 @@ function schematicSVG(inp,f){
 
 ## 2026-11-13 — PR: claude/cb-dev-blank-size (PR #1522: https://github.com/mlococo88/All-Structural/pull/1522) (RBBZ) — pointer only (no change to the redirect page)
 - Development & Splice tab of Concrete Beam Capacity.html: a saved or imported project whose Bar Size is blank or not a bar opens with its data kept and the input error "Bar size: choose a bar size (Code & Material, B. Design Code & Material)." (select outlined, no results); before, a page error. Full entry: fixlog/Concrete Beam Capacity.md (RBBZ).
+
+
+## 2026-12-08 — PR: claude/rebar-dev-fixes (PR #1939: https://github.com/mlococo88/All-Structural/pull/1939) (RBDX) — pointer only (no change to the redirect page)
+- Development & Splice tab of Concrete Beam Capacity.html, AASHTO mode: the standard-hook ℓdh of #14 and #18 bars is doubled (AASHTO LRFD 10th Ed. commentary C5.10.8.2.4, p. 5-195, after ACI 318-19); before, only flagged. Check: #14, f_y 60 ksi, f′c 4 ksi: 74.89 → 149.79 in; #18 99.87 → 199.73 in. ACI mode unchanged (ACI 318-19 Table 25.4.3.2 already takes ψr = 1.6 and ψo = 1.25 for #14/#18).
+- γ3 label (CBL1, #1005) and λ in compression development (CBH3, #972; ACI 25.4.9.2(a)) were already fixed; re-checked, no change. Full entry: fixlog/Concrete Beam Capacity.md (RBDX).
