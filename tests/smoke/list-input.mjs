@@ -182,6 +182,10 @@ const TOOLS = {
         out.tabs[id] = await p.evaluate(id => { const e = document.getElementById('tab-' + id); if (!e) return null; const k = e.cloneNode(true);
           // SLWS (2026-11-11): the worked-steps card (display) left out; the Report labels' M_t … subscripts read as before
           k.querySelectorAll('[data-sli],script,style,.slw-card,.slw-top').forEach(x => x.remove()); k.querySelectorAll('.slSubT sub').forEach(x => x.replaceWith('_' + x.textContent));
+          // RLI11 (SLD16 / SLPDF, 2026-12-08): the tab graphics' dimension labels now read to 1/16 in (display only) and the Report tab's "Save PDF"
+          // button is new; both are left out on both sides (every result, input, saved field and other text is still compared)
+          k.querySelectorAll('[data-rpdf],.rp-pdfx').forEach(x => x.remove());
+          k.querySelectorAll('svg text').forEach(x => { if (/^((Stem|Cap) )?\d+'-[\d./ ]+"$/.test(x.textContent.trim())) x.remove(); });
           return slalStrip(k.innerText).replace(/\n?Input ID:?\s*[0-9A-F]{8}-[0-9A-F]{4}/g, ''); }, id); }   // SLGP (2026-11-11): the Report title block's Input ID (display)
       // SLIT (2026-11-11): the Bridge pane is split into several input tabs (display only), so the input panel is read as the value of every
       // bridge-wide field (br.*, meta.*) over every input tab, not as the Bridge pane's text

@@ -69,8 +69,15 @@ for (const vw of [1440, 390]) {
         const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim(), dir = path.join(os.tmpdir(), 'allstruct-tests', 'bsl-' + sha), F0 = path.join(dir, 'Bridge Substructure Loading.html');
         if (!fs.existsSync(path.join(dir, '.done'))) { fs.mkdirSync(dir, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} "Bridge Substructure Loading.html" shared | tar -x -C "${dir}"`]); fs.writeFileSync(path.join(dir, '.done'), sha); }
         const o0 = await openPage(F0, { vw: 1440, vh: 1000 }); try { await o0.p.waitForFunction(() => typeof MODEL !== 'undefined' && MODEL && MODEL.G); await o0.p.waitForTimeout(700);
-          const get = pg => pg.evaluate(async () => { const [dl] = await Promise.all([new Promise(res => { const a0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { HTMLAnchorElement.prototype.click = a0; fetch(this.href).then(r => r.text()).then(res); }; }), Promise.resolve(sldwDownload())]); return dl; });
-          const a = await get(o0.p), b = await get(p); assert.ok(a.length > 1000, 'dxf ' + a.length); assert.equal(b, a); } finally { await o0.b.close(); } });
+          // SLD16 (2026-12-08): the sheets' dimension arrowheads (dimArrows) and 1/16 in dimension text change the DXF on purpose; until REF has
+          // them, this tree is compared with both switched off in the page (SharedDxf.drawing without dimArrows, ftin16 = ftin: byte for byte
+          // equal to REF) and must itself have the arrow dimension style (SDA…) and SOLID arrowheads
+          const get = (pg, off) => pg.evaluate(async off => { const d0 = SharedDxf.drawing, f0 = window.ftin16;
+            if (off) { SharedDxf.drawing = o => d0(Object.assign({}, o, { dimArrows: false })); window.ftin16 = ftin; }
+            try { const [dl] = await Promise.all([new Promise(res => { const a0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { HTMLAnchorElement.prototype.click = a0; fetch(this.href).then(r => r.text()).then(res); }; }), Promise.resolve(sldwDownload())]); return dl; }
+            finally { if (off) { SharedDxf.drawing = d0; window.ftin16 = f0; } } }, !!off);
+          const a = await get(o0.p), hasArrows = /\nSDA/.test(a), b = await get(p, !hasArrows); assert.ok(a.length > 1000, 'dxf ' + a.length); assert.equal(b, a);
+          if (!hasArrows) { const c = await get(p); assert.ok(/\nSDA/.test(c) && /\nSOLID\r?\n/.test(c), 'this tree: arrow dimension style and SOLID arrowheads'); } } finally { await o0.b.close(); } });
     }
   } finally { await o.b.close(); }
 }

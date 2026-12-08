@@ -297,6 +297,7 @@ svg.vk-chart text { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stro
 <script>window.addEventListener('beforeprint', function () { try { if (typeof slrPrintPrep === 'function') slrPrintPrep(); } catch (e) { } });</script>
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- SLPDF (2026-12-08): "Save PDF" on the Report tab, beside Print report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use) -->
 <script src="shared/list-input.js"></script>
 <!-- PLIB (2026-11-02): saved-project list (Save / Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -499,6 +500,11 @@ const f3 = v => isFinite(v) ? v.toFixed(3) : '—';
 const rad = d => d * Math.PI / 180;
 const today = () => new Date().toISOString().slice(0, 10);
 const ftin = ft => { if (!isFinite(ft)) return '—'; const s = ft < 0 ? '-' : ''; let a = Math.abs(ft), f = Math.floor(a + 1e-9), i = (a - f) * 12; i = Math.round(i * 4) / 4; if (i >= 12) { f += 1; i = 0; } return `${s}${f}'-${i % 1 ? i.toFixed(2).replace(/0$/, '') : i}"`; };
+function ftin16(ft) {   // SLD16 (2026-12-08, display only): the drawings' dimension text, feet-inches to the nearest 1/16 in (as Steel Bridge DIM16), always ft'-in as ftin: 7'-3 5/8", 46'-0 13/16", 0'-9"; a value that rounds to zero reads 0'-0"
+  if (!isFinite(ft)) return '—'; const a = Math.round(Math.abs(ft) * 192) / 16, s = ft < 0 && a > 0 ? '-' : ''; let f = Math.floor(a / 12 + 1e-9), r = a - f * 12; if (r >= 12 - 1e-9) { f++; r = 0; }
+  const w = Math.floor(r + 1e-9); let n = Math.round((r - w) * 16), d = 16; while (n && n % 2 === 0) { n /= 2; d /= 2; }
+  return `${s}${f}'-${w}${n ? ` ${n}/${d}` : ''}"`;
+}
 
 const TYPES = [['mcb', 'Multi-column bent'], ['ham', 'Hammerhead'], ['wall', 'Wall pier'], ['pile', 'Pile bent'], ['abut', 'Abutment']];
 const TYPE_NAME = Object.fromEntries(TYPES);
@@ -826,8 +832,8 @@ function planDwg(G, UG, o = {}) {   // o.ts (SLLAY): text height scale for the G
   });
   DEFER.forEach(f => f());
   const yD = G.yR - 10 - h * 2;
-  for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], yD, G.X[i + 1], yD, 0.001, `Span ${i + 1}: ${ftin(G.spans[i])}`, h);
-  d.dim(0, yD - h * 3, G.L, yD - h * 3, 0.001, `${ftin(G.L)} between CL bearings of the abutments, along CL bridge`, h);
+  for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], yD, G.X[i + 1], yD, 0.001, `Span ${i + 1}: ${ftin16(G.spans[i])}`, h);
+  d.dim(0, yD - h * 3, G.L, yD - h * 3, 0.001, `${ftin16(G.L)} between CL bearings of the abutments, along CL bridge`, h);
   return d;
 }
 
@@ -870,11 +876,11 @@ function unitDwg(G, UG, k, o = {}) {   // o.ts (SLGX2): text height scale for th
   let last = Infinity; lab.sort((a, b) => b[0] - a[0]).forEach(([z, t]) => { const zt = Math.min(z, last - h * 1.5); last = zt; d.line(ex - 1.5, z, ex, zt, 'DIMS').line(ex, zt, ex + 0.6, zt, 'DIMS').text(ex + 0.9, zt - h * 0.35, t, h, 'TEXT'); });
   // dimensions
   const zTop = zD + nz(b.barH) / 12 + h * 1.8, pts = row.brg.map(p => p.s).sort((a, b) => a - b);
-  for (let i = 0; i < pts.length - 1; i++) d.dim(X(pts[i]), zTop, X(pts[i + 1]), zTop, 0.001, ftin(pts[i + 1] - pts[i]), h * 0.9);
+  for (let i = 0; i < pts.length - 1; i++) d.dim(X(pts[i]), zTop, X(pts[i + 1]), zTop, 0.001, ftin16(pts[i + 1] - pts[i]), h * 0.9);
   const zLow = Math.min(R.ftgBot != null ? R.ftgBot : gz, gz - (R.type === 'pile' ? 8 : 0)) - h * 2.2;
-  if (R.cols.length > 1) { const cs = R.cols.map(q => q.s).sort((a, b) => a - b); for (let i = 0; i < cs.length - 1; i++) d.dim(X(cs[i]), zLow, X(cs[i + 1]), zLow, 0.001, ftin(cs[i + 1] - cs[i]), h * 0.9); }
-  d.dim(X(m - L2), zLow - h * 2.6, X(m + L2), zLow - h * 2.6, 0.001, `${R.type === 'abut' ? 'Stem' : R.type === 'wall' ? 'Wall' : 'Cap'} ${ftin(R.capLen)}`, h * 0.9);
-  if (R.type === 'abut' && u.ftg.type !== 'none' && Math.abs(abFtgL(R) - R.capLen) > 0.005) d.dim(X(-abFtgL(R) / 2), zLow, X(abFtgL(R) / 2), zLow, 0.001, `Footing ${ftin(abFtgL(R))}`, h * 0.9);   // SLAL: L_ftg ≠ L_ab
+  if (R.cols.length > 1) { const cs = R.cols.map(q => q.s).sort((a, b) => a - b); for (let i = 0; i < cs.length - 1; i++) d.dim(X(cs[i]), zLow, X(cs[i + 1]), zLow, 0.001, ftin16(cs[i + 1] - cs[i]), h * 0.9); }
+  d.dim(X(m - L2), zLow - h * 2.6, X(m + L2), zLow - h * 2.6, 0.001, `${R.type === 'abut' ? 'Stem' : R.type === 'wall' ? 'Wall' : 'Cap'} ${ftin16(R.capLen)}`, h * 0.9);
+  if (R.type === 'abut' && u.ftg.type !== 'none' && Math.abs(abFtgL(R) - R.capLen) > 0.005) d.dim(X(-abFtgL(R) / 2), zLow, X(abFtgL(R) / 2), zLow, 0.001, `Footing ${ftin16(abFtgL(R))}`, h * 0.9);   // SLAL: L_ftg ≠ L_ab
   d.text(X(m), zLow - h * 5.6, `${u.name}: ${TYPE_NAME[u.type]}, looking ahead station`, h * 1.25, 'TEXT', 'c', 0, { w: 700 });
   d.text(X(m), zLow - h * 7.2, `Dimensions along the bearing line (skew ${f1(nz(P.br.skews[k]))}°). ${S.joint ? 'Back bearing row shown.' : ''}`, h * 0.85, 'NOTE', 'c');
   return d;
@@ -907,7 +913,7 @@ function longDwg(G, UG, o = {}) {
   });
   gp.sort((a, b) => a[0] - b[0]); d.poly(gp, 'GRND', false);
   if (!o.strip) { const zt = Math.max(...G.sup.map(S => S.deckZ)) + 6;
-    for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], Z(zt), G.X[i + 1], Z(zt), 0.001, `Span ${i + 1}: ${ftin(G.spans[i])}`, h);
+    for (let i = 0; i < G.spans.length; i++) d.dim(G.X[i], Z(zt), G.X[i + 1], Z(zt), 0.001, `Span ${i + 1}: ${ftin16(G.spans[i])}`, h);
     d.text(G.L / 2, Z(Math.min(...G.sup.map((S, k) => Math.min(UG[k].ftgBot != null ? UG[k].ftgBot : 1e9, nz(P.units[k].ground))))) - h * 6, `Elevation along CL bridge${VE !== 1 ? `, vertical scale ×${f1(VE)}` : ''}`, h * 1.2, 'TEXT', 'c', 0, { w: 700 }); }
   return d;
 }
@@ -2818,7 +2824,7 @@ function pendingMd() { const g = {}; PENDING.forEach(([a, t]) => (g[a] = g[a] ||
     .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     `; document.head.appendChild(css);   /* SLRX (2026-11-03): the package's print CSS (#print-area, .rpt-*) removed */
   const rt = renderTab; renderTab = function () { rt(); const id = P.ui.tab, el = document.getElementById('tab-' + id); if (el && TAB_SETS[id] && !/Fix the/.test(el.textContent.slice(0, 200))) { try { el.insertAdjacentHTML('beforeend', diagramCard(P.ui.sel, TAB_SETS[id])); } catch (e) { } } };
-  const mh = manualHtml; manualHtml = function () { return mh().replace('<h3>Files</h3>', `<h3>Drawings, 3D, and printing (Phase 7)</h3><ul><li><b>Load diagrams</b> on each load tab show the forces as applied to the selected unit; they come from the same load cases the analysis uses.</li><li><b>Drawings</b> (output tab, before Manual) and <b>Export DXF</b> (Project tab, Project files) write the same sheet set: an index and design basis sheet, the plan, the elevation, and for every unit its elevation, its load diagrams, and its governing live load lane arrangements, then each unit's factored load summary.<ul class="slNLu"><li><b class="slNLk">File:</b> one AutoCAD R12 DXF written in the browser by the shared writer (shared/dxf.js), the same as the other bridge tools; nothing is downloaded, so it works offline.</li><li><b class="slNLk">Model space:</b> every sheet is drawn at full size (inches) inside its border and title block, side by side, with DIMENSION entities; plot each sheet at the scale in its title block.</li><li><b class="slNLk">Paper:</b> D (34 × 22 in, the default) or B (17 × 11 in), chosen on the Drawings tab (kept in this browser); each sheet at the smallest standard scale 1" = N'-0" at which it fits. On paper B a sheet of several load diagrams or lane arrangements is split into numbered sheets when its text would otherwise crowd.</li><li><b class="slNLk">Preview and print:</b> the Drawings tab shows each sheet from the same entities as the file (zoom and pan) and prints one 11 × 17 in landscape page per sheet (paper D: half size).</li><li><b class="slNLk">Schematic:</b> the drawings are generated from the inputs and the results as computed; labels are moved clear of other text and lines.</li></ul></li><li><b>3D</b>: choose a load to show its forces on every unit as arrows sized by magnitude, or <i>Live load lanes</i> to show the arrangement selected on the Live load tab.</li><li><b>Print</b> (and Ctrl+P or the browser's Print, from any tab) prints the Report tab; its Include boxes choose the calculation package's chapters and units it holds.</li></ul>${pendingHtml()}<h3>Verification</h3><div class="slNLl">Checked against FHWA's LRFD Steel Girder Superstructure Design Example, Design Step 8 (hammerhead pier, two 120 ft spans, five girders), rebuilt in SubLoads, and against independent calculations.</div><ul class="slNLu"><li><b class="slNLk">FHWA example:</b> pier self-weight, braking, wind on the superstructure and live load, the vertical wind couples, and the lever-rule bearing reactions for the published lane positions match the example to the rounding shown;</li><li><b class="slNLk">Live load:</b> the live load is about 1.4% lower because the example used a nonprismatic girder.</li><li><b class="slNLk">Independent checks:</b> the bent frame matches anaStruct exactly; the seismic transverse model matches an independent finite element solution; temperature, water, ice, barge, K<sub>z</sub>, site factors, and the combinations match hand calculations.</li><li><b class="slNLk">Report:</b> the full comparison is in the verification report.</li></ul><h3>Files</h3>`); };
+  const mh = manualHtml; manualHtml = function () { return mh().replace('<h3>Files</h3>', `<h3>Drawings, 3D, and printing (Phase 7)</h3><ul><li><b>Load diagrams</b> on each load tab show the forces as applied to the selected unit; they come from the same load cases the analysis uses.</li><li><b>Drawings</b> (output tab, before Manual) and <b>Export DXF</b> (Project tab, Project files) write the same sheet set: an index and design basis sheet, the plan, the elevation, and for every unit its elevation, its load diagrams, and its governing live load lane arrangements, then each unit's factored load summary.<ul class="slNLu"><li><b class="slNLk">File:</b> one AutoCAD R12 DXF written in the browser by the shared writer (shared/dxf.js), the same as the other bridge tools; nothing is downloaded, so it works offline.</li><li><b class="slNLk">Model space:</b> every sheet is drawn at full size (inches) inside its border and title block, side by side, with DIMENSION entities (filled arrowheads; text in feet-inches to the nearest 1/16 in); plot each sheet at the scale in its title block.</li><li><b class="slNLk">Paper:</b> D (34 × 22 in, the default) or B (17 × 11 in), chosen on the Drawings tab (kept in this browser); each sheet at the smallest standard scale 1" = N'-0" at which it fits. On paper B a sheet of several load diagrams or lane arrangements is split into numbered sheets when its text would otherwise crowd.</li><li><b class="slNLk">Preview and print:</b> the Drawings tab shows each sheet from the same entities as the file (zoom and pan) and prints one 11 × 17 in landscape page per sheet (paper D: half size).</li><li><b class="slNLk">Schematic:</b> the drawings are generated from the inputs and the results as computed; labels are moved clear of other text and lines.</li></ul></li><li><b>3D</b>: choose a load to show its forces on every unit as arrows sized by magnitude, or <i>Live load lanes</i> to show the arrangement selected on the Live load tab.</li><li><b>Print</b> (and Ctrl+P or the browser's Print, from any tab) prints the Report tab; its Include boxes choose the calculation package's chapters and units it holds. <b>Save PDF</b> on the Report tab (after Print report) writes the same report as a PDF with bookmarks of its § sections and subsections, a contents page with page numbers and the "see §" links; its libraries are loaded from the internet the first time it is used in a page session.</li></ul>${pendingHtml()}<h3>Verification</h3><div class="slNLl">Checked against FHWA's LRFD Steel Girder Superstructure Design Example, Design Step 8 (hammerhead pier, two 120 ft spans, five girders), rebuilt in SubLoads, and against independent calculations.</div><ul class="slNLu"><li><b class="slNLk">FHWA example:</b> pier self-weight, braking, wind on the superstructure and live load, the vertical wind couples, and the lever-rule bearing reactions for the published lane positions match the example to the rounding shown;</li><li><b class="slNLk">Live load:</b> the live load is about 1.4% lower because the example used a nonprismatic girder.</li><li><b class="slNLk">Independent checks:</b> the bent frame matches anaStruct exactly; the seismic transverse model matches an independent finite element solution; temperature, water, ice, barge, K<sub>z</sub>, site factors, and the combinations match hand calculations.</li><li><b class="slNLk">Report:</b> the full comparison is in the verification report.</li></ul><h3>Files</h3>`); };
   const bt = buildTabs; buildTabs = function () { bt(); const bar = $('.v3-bar'); if (bar && !$('#v3-load')) bar.insertAdjacentHTML('beforeend', `<select id="v3-load" aria-label="Show loads"><option value="none">No loads</option><option value="ll">Live load lanes</option><option value="br">Braking</option><option value="ce">Centrifugal</option><option value="ws">Wind, Str. III 0°</option><option value="wl">Wind on live load</option><option value="tu">Temperature rise</option><option value="wa">Water, design flood</option><option value="ic">Ice</option><option value="eqL">Seismic, long.</option><option value="eqT">Seismic, trans.</option><option value="cv">Vessel collision</option><option value="ct">Vehicle collision</option><option value="eh">Earth loads (abutments), soil on footings</option></select>`); const s = $('#v3-load'); if (s) s.value = P.ui.v3.load || 'none'; };
   const vb = v3Build; v3Build = function () { vb(); try { v3Loads(); } catch (e) { } };
 })();
@@ -4839,6 +4845,7 @@ function slrRender() {
   if (!window.SharedReport || !window.SharedSteps) { T.innerHTML = '<div class="card"><div class="card-b">The Report tab needs the shared folder (shared/steps.js, shared/report.js) next to this file.</div></div>'; SLR.api = null; SLR.doc = null; return; }
   let M; try { M = slxAdd(slrModel()); } catch (e) { console.error(e); T.innerHTML = '<div class="card"><div class="card-b">Report error: ' + esc(e && e.message) + '</div></div>'; SLR.api = null; SLR.doc = null; return; }
   SLR.api = SharedReport.mount(T, M, { closed: SLR.closed, onGoto: slrGoto, controls: slxControls() }); SLR.doc = SLR.api.doc; slxWire(T);
+  if (window.SharedReportPdf) window.SharedReportPdf.attach(T, M, { file: `${fname()}-report` });   // SLPDF (2026-12-08): "Save PDF" after Print report (a bookmarked PDF of the report shown: § sections and subsections, contents, "see §" links; display only)
 }
 /* [[tab:<tab>~<unit>|…]] links of the report: the tool's tab, for that unit (slGoto) */
 function slrGoto(name) { const [t, k] = String(name).split('~'); slGoto(t, k == null ? '' : k, ''); }
@@ -5205,7 +5212,7 @@ const IC = (function () {
    or the project file). The tab is not stored in P.ui.tab (as the Report tab): SLDW.on.
    ===================================================================== */
 const SLDW_PAPER = { D: { W: 34, H: 22, m: 0.5, tb: 1.75, th: 0.10, name: 'D, 34 × 22 in' }, B: { W: 17, H: 11, m: 0.375, tb: 1.0, th: 0.08, name: 'B, 17 × 11 in' } };
-const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1' };
+const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1', sel: new Set(), rng: '' };   // SLSEL: sel, the ticked sheet ids (in memory only, not saved)
 const sldwScName = N => `1" = ${N}'-0"`;
 const sldwLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { } return null; };
 /* the tab (and unit) where each sheet's content is worked (CLAUDE.md §6) */
@@ -5239,7 +5246,7 @@ function sldwFree(D, i0, i1) {
     if (e.t === 'LINE') seg.push(e.pts); else if (e.t === 'PL') { for (let k = 0; k < e.pts.length - 1; k++) seg.push([e.pts[k], e.pts[k + 1]]); if (e.closed) seg.push([e.pts[e.pts.length - 1], e.pts[0]]); }
     else if (e.t === 'CIRCLE') seg.push(...circ(e));
     else if (e.t === 'TEXT') { if (String(e.s).trim()) txt.push(boxT(e)); }
-    else if (e.t === 'DIM') X.dimGeo(e).g.forEach(q => { if (q.t === 'LINE') seg.push(q.pts); else if (String(q.s).trim()) txt.push(boxT(q)); });
+    else if (e.t === 'DIM') X.dimGeo(e).g.forEach(q => { if (q.t === 'LINE') seg.push(q.pts); else if (q.t === 'SOLID') q.pts.forEach((p, k) => seg.push([p, q.pts[(k + 1) % q.pts.length]])); else if (q.t === 'TEXT' && String(q.s).trim()) txt.push(boxT(q)); });   // SLD16: a dimension's arrowheads (dimArrows) are kept clear like its lines
     const all = seg.flat().concat(txt.flat()), bb = all.length ? [Math.min(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[0])), Math.max(...all.map(p => p[1]))] : null;
     return { seg, txt, bb }; };
   const GEO = []; for (let i = i0; i < i1; i++) GEO[i] = geo(i);
@@ -5280,7 +5287,7 @@ function sldwFree(D, i0, i1) {
 function sldwBuild(paperId) {
   if (!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
   const G = MODEL.G, UG = MODEL.UG; if (!G || G.E.length) throw new Error('Fix the input errors on the Summary tab first.');
-  const PA = SLDW_PAPER[paperId] || SLDW_PAPER.D, D = SharedDxf.drawing({ prefix: 'S-' }), SH = [], m0 = P.meta, X = SharedDxf;
+  const PA = SLDW_PAPER[paperId] || SLDW_PAPER.D, D = SharedDxf.drawing({ prefix: 'S-', dimArrows: true }), SH = [], m0 = P.meta, X = SharedDxf;
   const lay = Lk => { const s = LAY[Lk] || LAY.TEXT; return D.layer(s.dxf, s.aci == null ? 7 : s.aci, s.lt); };
   const Lb = D.layer('BORD', 7);
   const AW = PA.W - 2 * PA.m - 0.5, AH = PA.H - 2 * PA.m - PA.tb - 0.6;
@@ -5374,6 +5381,21 @@ function sldwDownload() {
 /* the sheets of the open project, kept until the project or the paper changes (not saved) */
 function sldwGet(paper) { const key = JSON.stringify(Object.assign({}, P, { ui: undefined })) + '|' + paper;
   if (!SLDW.B || SLDW.key !== key) { SLDW.B = sldwBuild(paper); SLDW.key = key; } return SLDW.B; }
+/* SLSEL (2026-12-08, engineer's request carried from Steel Bridge SBSEL): print or download any assortment of sheets. sldwRange("5-10, 12")
+   -> { nums, bad } (numbers and ranges split on commas / semicolons / spaces, either way round, an en dash read as a hyphen); sldwRuns(ns)
+   -> "2, 5-7, 9"; sldwSubsetDXF(D, list): the sheets' own entity ranges (i0..i1) of the built drawing in a new drawing with D's layers,
+   linetypes and dimension styles, written by the same writer (each sheet keeps its place in model space and its "n OF N"; D and the full
+   file are not changed). Export only. */
+function sldwRange(t) {
+  const nums = new Set(), bad = [];
+  String(t || '').replace(/[–—]/g, '-').split(/[,;\s]+/).filter(Boolean).forEach(q => {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(q); if (!m) { bad.push(q); return; }
+    const a = +m[1], b = m[2] == null ? a : +m[2]; if (Math.abs(b - a) > 999) { bad.push(q); return; }
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) nums.add(i); });
+  return { nums: [...nums].sort((x, y) => x - y), bad };
+}
+const sldwRuns = ns => { const out = []; for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j > i ? `${ns[i]}-${ns[j]}` : `${ns[i]}`); i = j; } return out.join(', '); };
+function sldwSubsetDXF(D, list) { const D2 = SharedDxf.drawing(); D2.E = [].concat(...list.map(s => D.E.slice(s.i0, s.i1))); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds; return D2.toDXF({ ltscale: 1 }); }
 /* the Drawings tab (CLAUDE.md §6: the note says what the drawings are; each sheet links to the tab where its content is worked) */
 function sldwRender() {
   const T = document.getElementById('tab-drawings'); if (!T) return;
@@ -5390,15 +5412,22 @@ function sldwRender() {
       <label>Sheet <select id="sldwSheet">${B.S.map(s => `<option value="${esc(s.id)}"${s === cur ? ' selected' : ''}>${s.n}. ${esc(s.title)}</option>`).join('')}</select></label>
       <button type="button" class="btn btn-sm" id="sldwDxf">Download DXF (${B.S.length} sheets)</button>
       <button type="button" class="btn btn-sm" id="sldwPrint1" title="Print the sheet shown on one 11 x 17 in landscape page">Print sheet</button>
-      <button type="button" class="btn btn-sm" id="sldwPrintAll" title="Print every sheet, one 11 x 17 in landscape page each">Print all sheets (${B.S.length})</button></div>
+      <button type="button" class="btn btn-sm" id="sldwPrintAll" title="Print every sheet, one 11 x 17 in landscape page each">Print all sheets (${B.S.length})</button>
+      <button type="button" class="btn btn-sm sldw-psel" title="Print the sheets ticked in the Sheets list, in sheet order, one 11 x 17 in landscape page each">Print selected (<span class="sldw-n">0</span>)</button>
+      <button type="button" class="btn btn-sm sldw-xsel" title="Download a DXF of the sheets ticked in the Sheets list">Download DXF of selected (<span class="sldw-n">0</span>)</button></div>
     <div class="note slNL" style="padding:6px 0 0">${slNL('The drawings are schematic: they are generated from the inputs and the results as computed (nothing new is calculated) and are not construction drawings.', [
       ['Scale:', `each sheet is paper ${esc(PA.name)} at the smallest standard scale 1" = N'-0" at which it fits (in its title block and below); text plots at about ${PA.th.toFixed(2)} in.`],
       ['Simplifications:', 'the unit elevations are drawn along the bearing line (skewed lengths), looking ahead station, with the back bearing row at a joint; the plan shows the bearing layout and footing outlines; piles are drawn to a nominal 8 ft below the ground; girders, bearings and pedestals use the entered dimensions with a minimum drawn size; load diagrams show unfactored loads; labels are moved clear of other text and lines.'],
-      ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD; dimensions are DIMENSION entities. The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
-      ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`]])}</div></div></div>
+      ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD; dimensions are DIMENSION entities with filled arrowheads, their text in feet-inches to the nearest 1/16 in (each length dimensioned on its own; the tab graphics show the same text, with ticks). The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
+      ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`],
+      ['Selected sheets:', 'tick sheets in the Sheets list (or type numbers such as 5-10, 12) to print them, in sheet order, or to download a DXF of only those sheets (each at its place and with its sheet number of the full set). The ticks are kept while this page is open, also across a paper change (a sheet that is not in the current set is not printed or written), and are not saved.']])}</div></div></div>
     <div class="card"><div class="card-h"><h2>${cur.n}. ${esc(cur.title)}</h2><span class="sub">Scale ${esc(cur.scale)}${cur.over ? ' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>' : ''} · worked in: ${wk(cur)}</span></div><div class="card-b">
       <div class="sldw-box"></div><div class="note" style="padding:6px 0 0">Wheel: zoom about the cursor · drag: pan · pinch on a touch screen · double-click or double-tap: fit · + / − / Fit buttons.</div></div></div>
-    <div class="card"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it</span></div><div class="card-b"><div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>`;
+    <div class="card"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it; tick sheets to print or download them</span></div><div class="card-b">
+      <div class="sldw-bar sldw-selbar"><span><b class="sldw-cnt">0</b> of ${B.S.length} sheets selected</span><button type="button" class="btn btn-sm" id="sldwAll">All</button><button type="button" class="btn btn-sm" id="sldwNone">None</button>
+        <label>Sheets <input type="text" id="sldwRng" class="sldw-rng" placeholder="5-10, 12" value="${esc(SLDW.rng)}" aria-label="Sheet numbers to tick"></label><button type="button" class="btn btn-sm" id="sldwTick">Tick</button>
+        <button type="button" class="btn btn-sm sldw-psel">Print selected (<span class="sldw-n">0</span>)</button><button type="button" class="btn btn-sm sldw-xsel">Download DXF of selected (<span class="sldw-n">0</span>)</button><span class="sldw-msg note" style="padding:0" role="status"></span></div>
+      <div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><label class="sldw-ck"><input type="checkbox" data-dsel="${esc(s.id)}"${SLDW.sel.has(s.id) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>`;
   SharedDxf.viewer(T.querySelector('.sldw-box'), SharedDxf.sheetSVG(B.D, cur), { height: '62vh' });
   // thumbnails: each sheet as an image (not in the page's DOM), made when it scrolls into view
   const mk = img => { if (img.getAttribute('src')) return; const s = B.S[+img.dataset.src - 1]; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(SharedDxf.sheetSVG(B.D, s)); };
@@ -5408,17 +5437,38 @@ function sldwRender() {
   const pick = id => { SLDW.cur = id; sldwLs(SLDW.kSheet, id); sldwRender(); const c = T.querySelector('.sldw-box'); if (c) c.closest('.card').scrollIntoView({ block: 'nearest' }); };
   T.querySelector('#sldwSheet').addEventListener('change', e => pick(e.target.value));
   T.querySelector('#sldwPaper').addEventListener('change', e => { SLDW.paper = e.target.value === 'B' ? 'B' : 'D'; sldwLs(SLDW.kPaper, SLDW.paper); sldwRender(); });
-  T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk')) return; pick(el.dataset.sldw); };
-    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
+  T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk, label, input')) return; pick(el.dataset.sldw); };
+    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk, label, input')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
   T.querySelector('#sldwDxf').addEventListener('click', () => sldwDownload());
-  const prt = list => SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [17, 11] });
+  const prt = list => { if (list.length) SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [17, 11] }); };
   T.querySelector('#sldwPrint1').addEventListener('click', () => prt([cur]));
   T.querySelector('#sldwPrintAll').addEventListener('click', () => prt(B.S));
+  /* SLSEL (2026-12-08): the ticked sheets (by sheet id, in memory), updated in place without a redraw */
+  const selList = () => B.S.filter(s => SLDW.sel.has(s.id)), msg = T.querySelector('.sldw-msg');
+  const refreshSel = () => { const n = selList().length; T.querySelectorAll('.sldw-n, .sldw-cnt').forEach(e => { e.textContent = n; });
+    T.querySelectorAll('.sldw-psel, .sldw-xsel').forEach(b => { b.disabled = !n; });
+    T.querySelectorAll('[data-dsel]').forEach(c => { c.checked = SLDW.sel.has(c.dataset.dsel); }); };
+  T.querySelectorAll('[data-dsel]').forEach(c => c.addEventListener('change', () => { if (c.checked) SLDW.sel.add(c.dataset.dsel); else SLDW.sel.delete(c.dataset.dsel); refreshSel(); }));
+  T.querySelector('#sldwAll').addEventListener('click', () => { B.S.forEach(s => SLDW.sel.add(s.id)); msg.textContent = ''; refreshSel(); });
+  T.querySelector('#sldwNone').addEventListener('click', () => { B.S.forEach(s => SLDW.sel.delete(s.id)); msg.textContent = ''; refreshSel(); });
+  const rng = T.querySelector('#sldwRng'), tick = () => { SLDW.rng = rng.value; const r = sldwRange(rng.value), byN = new Map(B.S.map(s => [s.n, s.id])), none = r.nums.filter(k => !byN.has(k));
+    r.nums.forEach(k => { if (byN.has(k)) SLDW.sel.add(byN.get(k)); });
+    msg.textContent = [r.bad.length ? `not read: ${r.bad.join(' ')}` : '', none.length ? `no sheet ${sldwRuns(none)} (sheets 1 to ${B.S.length})` : ''].filter(Boolean).join('; '); refreshSel(); };
+  T.querySelector('#sldwTick').addEventListener('click', tick);
+  rng.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tick(); } });
+  T.querySelectorAll('.sldw-psel').forEach(b => b.addEventListener('click', () => prt(selList())));
+  T.querySelectorAll('.sldw-xsel').forEach(b => b.addEventListener('click', () => { const list = selList(); if (!list.length) return;
+    const txt = sldwSubsetDXF(B.D, list), chk = SharedDxf.validate(txt);
+    if (!chk.ok) { flash('The DXF file failed its structure check: ' + chk.errors.slice(0, 3).join('; '), 'fail'); return; }
+    SharedDxf.download(txt, `${fname()}_substructure_sheets_${sldwRuns(list.map(s => s.n)).replace(/, /g, '_')}.dxf`);
+    flash(`DXF written: ${list.length} of ${B.S.length} sheets (${sldwRuns(list.map(s => s.n))}; paper ${SLDW_PAPER[B.paper].name}).`); }));
+  refreshSel();
 }
 (function () {
   const css = document.createElement('style'); css.textContent = `.sldw-bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.88rem}.sldw-bar label{max-width:100%}.sldw-bar select{max-width:min(100%,360px)}
     .sldw-box{border:1px solid var(--border);background:#fff}.sldw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-    .sldw-th{border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;font-size:.84rem;min-width:0;overflow-wrap:anywhere}.sldw-th.on{outline:2px solid var(--blue)}.sldw-th img{display:block;width:100%;aspect-ratio:17/11;background:#fff;border:1px solid var(--border);margin-bottom:4px}`;
+    .sldw-th{border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;font-size:.84rem;min-width:0;overflow-wrap:anywhere}.sldw-th.on{outline:2px solid var(--blue)}.sldw-th img{display:block;width:100%;aspect-ratio:17/11;background:#fff;border:1px solid var(--border);margin-bottom:4px}
+    .sldw-selbar{margin-bottom:8px}.sldw-rng{width:9em;max-width:100%}.sldw-ck{display:inline-flex;align-items:center;margin-right:4px;vertical-align:middle;cursor:pointer}.sldw-ck input{margin:0}`;
   document.head.appendChild(css);
   /* the tab after the load tabs, before Manual and Report; not in TABS (never stored in P.ui.tab, as the Report tab) */
   const bt = buildTabs; buildTabs = function () { const r = bt.apply(this, arguments);
