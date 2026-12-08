@@ -6,6 +6,9 @@
 //   IXROL: a zone whose plates match a rolled shape but has no "Rolled shape" setting shows the hint (card and Report); not when the
 //          box was set either way.
 //   IXPDF: "Save PDF" right after Print report on the Report step; the PDF's outline = the report's § sections (with --pdf; slow).
+//   IXCB3 (engineer decision 2026-12-08; a calculation change): the Cb helper caps Cb at 3.0 without Rm too. Check case of
+//          fixlog/index.md (IXCB3): case-1 plates, Lb = 60 ft, Mmax 1000, MA 200, MB 100, MC 0 → bare Cb 3.571, helper Cb 3.000;
+//          Mn⁺ 3625.3 ft·k with Cb = 3.571 (as applied before) and 3045.6 ft·k with Cb = 3.000. Cb ≤ 3.0 cases unchanged.
 // Seeds the model, the zones and synthetic MIDAS rows as tests/smoke/index-report.mjs does (its open()).
 //   node tests/smoke/index-fnc.mjs [--file index.html] [--pdf]
 import fs from 'fs';
@@ -49,6 +52,24 @@ try {
   ok('hand values of the check cases are in the worked lines (case 1 Fnc 39.26 ksi, Lr 433.32 in; case 3 Fyr 25 ksi; case 4 λrf 19.88)');
   assert.equal(by.w1.hint, 'W36X150'); assert.equal(by.w2.hint, null); assert.equal(by.c1.hint, null);
   ok('rolled-shape hint: W36X150 plates with no setting → hint; rolled: false → none; plate girder → none');
+  // IXCB3: Cb ≤ 3.0 in the helper, with and without Rm; the cap worked on the basis line; Cb ≤ 3.0 cases as before (#347 case 5)
+  const C = await p.evaluate(() => { const b = { type: 'quickcalc', Fy: 50, d: 68, tw: 0.4375, bfTop: 16, tfTop: 1, bfBot: 16, tfBot: 1, Lb: 60,
+      cbMmax: 1000, cbMA: 200, cbMB: 100, cbMC: 0 };
+    const cb = z => { const c = steelCbCalc(z); return { Cb0: +c.Cb0.toFixed(3), Cb: c.Cb, Rm: c.Rm, txt: c.txt }; };
+    const caps = z => { const c = steelZoneCaps(z); return { MnPos: c.MnPos, MnNeg: c.MnNeg, pos: c.basis.pos, posW: c.basis.posW }; };
+    return { hi: cb(b), lo: cb({ ...b, cbMA: 250, cbMB: 500, cbMC: 750 }),
+      rm: cb({ ...b, Lb: 20, cbMA: 500, cbMB: 0, cbMC: 500, cbRev: true, cbMratio: -0.4, cbXinf: 5 }),
+      after: caps({ ...b, Cb: 3 }), before: caps({ ...b, Cb: 3.571 }), cbNote: IXASM_ZN.cb }; });
+  assert.deepEqual([C.hi.Cb0, C.hi.Cb, C.hi.Rm], [3.571, 3, null]);
+  assert.ok(C.hi.txt.endsWith('= 3.571 (Eq. 6.10.8.2.3b-1); Cb ≤ 3.0 (cap, as Rm·Cb ≤ 3.0 of C6.10.8.2.3b) → Cb = min(3.571, 3.0) = 3.000'), C.hi.txt);
+  assert.deepEqual([C.lo.Cb, C.rm.Cb, C.rm.Rm], [1.667, 2.273, 1]); assert.ok(!C.lo.txt.includes('3.0') && !C.rm.txt.includes('Cb ≤ 3.0'));
+  ok('IXCB3 Cb helper: bare Cb 3.571 → 3.000 (cap worked); Cb = 1.667 and Rm = 1.0 → 2.273 as before (#347 case 5)');
+  assert.equal(C.after.MnPos, 3045.6); assert.equal(C.after.MnNeg, 3045.6); assert.equal(C.before.MnPos, 3625.3);
+  assert.ok(C.after.pos.includes('Cb = min(3.571, 3.0) = 3.000)'), C.after.pos);
+  assert.ok(C.after.posW.some(l => l.includes('3.000×0.986×π²×29000/(720.00/4.050)² = 26.78 ksi')), C.after.posW.join('\n'));
+  assert.ok(C.before.pos.includes('Cb = 3.571 (entered; above 3.0, the cap the Cb helper applies)'), C.before.pos);
+  assert.ok(C.cbNote.startsWith('The Cb helper caps Cb at 3.0 in every case'));
+  ok(`IXCB3 check case: Mn⁺ = ${C.after.MnPos} ft·k with the capped Cb 3.000 (worked Fnc 26.78 ksi); ${C.before.MnPos} ft·k with Cb = 3.571 as entered (flagged)`);
   const ls0 = await p.evaluate(() => JSON.stringify([localStorage.getItem('mct_cfg_v3'), localStorage.getItem('mct_cap_zones_v1')]));
   // 2. zone cards
   await step(p, 'AASHTO Rating'); await subTab(p, 'Inputs & Setup');
@@ -62,12 +83,13 @@ try {
   await step(p, 'Report'); await p.waitForTimeout(2500);
   const rep = await p.evaluate(() => { const M = window.IDRP.model, s = M.sections.find(x => x.title === 'Capacity zones'), sub = s && s.subs.find(q => /^Steel zones/.test(q.title));
     const pr = document.querySelector('[data-rpact="print"]'), go = document.querySelector('[data-rpdf="go"]');
-    return { sub: sub ? sub.items.map(i => i.text).join('\n') : '', go: go && go.textContent, after: !!pr && pr.nextElementSibling === go,
+    return { sub: sub ? sub.items.map(i => i.text).join('\n') : '', cz: s ? JSON.stringify(s) : '', go: go && go.textContent, after: !!pr && pr.nextElementSibling === go,
       libs: !!(window.jspdf || window.svg2pdf || (window.MathJax && window.MathJax.tex2svg)), doc: [...document.querySelectorAll('.rp-doc h3.rp-h2')].map(h => h.textContent).join('\n'),
       secs: [...document.querySelectorAll('.rp-doc h2.rp-h1')].map(h => h.textContent.replace(/\s+/g, ' ').trim()) }; });
   assert.ok(rep.sub.includes('Zone 1 (Steel Calc, x = 0.00 to 20.00 ft): M_n+ = 4464.8 kip-ft'), rep.sub.slice(0, 400));
   assert.ok(rep.sub.includes('= 39.26 ksi') && rep.sub.includes('W36X150'));
   assert.ok(rep.doc.includes('Steel zones: flexural and shear resistance worked'));
+  assert.ok(rep.cz.includes('The Cb helper caps Cb at 3.0 in every case'), 'IXCB3 note in Report §4');
   ok('Report §4: "Steel zones: flexural and shear resistance worked" with each zone\'s lines and the rolled-shape hint');
   assert.equal(rep.go, 'Save PDF'); assert.ok(rep.after, 'Save PDF right after Print report'); assert.equal(rep.libs, false, 'no PDF library before use');
   ok(`"Save PDF" right after Print report; no PDF library loaded at start-up; ${rep.secs.length} § sections`);
