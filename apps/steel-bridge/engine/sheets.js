@@ -682,8 +682,7 @@
      One sheet per girder type (P.girders[pg]) that a girder line uses, drawn for the type's design line (as results() and the output tabs).
      Display only: every value is read from the engines with the inputs the tabs give them, nothing is worked here:
        sections       SBDSections.card with index.html calc()'s deck, materials and n (the Section properties tab), one per distinct plate
-                      set of the LLDF regions (engine/loads.js regions: span sections 'pos', pier sections 'neg'; a pier with the plates of a
-                      span section is not drawn again); b_eff SBDModel.beffOf on the line (SBDAnalysis.lineOf); the longitudinal bars
+                      set along the girder (GSALL, 2026-12-08: over every plate segment, see gsecData; before: the LLDF regions' sections only); b_eff SBDModel.beffOf on the line (SBDAnalysis.lineOf); the longitudinal bars
                       SBDModel.rebarAt (A_r = A_b b_eff / s, #1799) and the transverse bars they sit on (deckDesign, else SBDModel.LB_DEF);
        loads, LLDF    SBDLoads.compute(SBDLoads.fromModel(view, { girder: pg })) as ui/loads.js calc (the Loads & LLDF tab with this type),
                       the steel SBDLoads.steelWeight, DC1 per top flange width SBDLoads.segDC1, the ranges SBDLldf.ranges;
@@ -697,6 +696,7 @@
   const pIn = v => `${frac(v, 16)}"`;   // a plate or slab size to 1/16 in
   const uf = (x, d) => window.SharedUnits.fmt(x, d), ui = x => window.SharedUnits.fmtInt(x);   // the tabs' formats
   const GS_SRC = 'SOURCE: STEEL BRIDGE DESIGN, LOADS & LLDF TAB';
+  const stFI = x => { const t = dFI(x * 12); return t.includes("'") ? t : `0'-${t}`; };   // GSALL: a station (ft) in feet-inches, 0'-0" (not 0") under 1 ft
   function gsecData(P, pg, RS) {
     const MD = window.SBDModel, SEC = window.SBDSections, OWN = window.SBDOwners, LD = window.SBDLoads, AN = window.SBDAnalysis, LL = window.SBDLldf;
     const g0 = P.girders[pg], dl = MD.designLine(P, g0), PV = MD.atLine ? MD.atLine(P, pg, dl) : P, g = PV.girders[pg];
@@ -714,15 +714,31 @@
     try { const q = LD.fromModel(PV, { girder: pg }), R = LD.compute(q.b, q.p);
       if (R.errors && R.errors.length) Lerr = R.errors.join(' ');
       else { L = R; L.steelW = LD.steelWeight(g.segments, q.b.allow, g.id); L.allow = q.b.allow; L.segDC1 = LD.segDC1(R.dead, g.segments); L.rng = LL && LL.ranges ? LL.ranges(R, q.b.tsDeck, q.b.nb) : []; } } catch (e) { Lerr = e.message; }
-    // the sections: one per distinct plate set of the regions (span: positive, pier: negative unless a span has the same plates)
-    const segs = g.segments, segOf = x => segs.findIndex(s => x >= s.x0 - 1e-9 && x <= s.x1 + 1e-9), key = p => [p.D, p.tw, p.topB, p.topT, p.botB, p.botT].join('|');
-    const regs = L ? L.regions : [{ kind: 'span', label: 'Segment 1', x: segs[0].x0, sec: { D: segs[0].D, tw: segs[0].tw, topB: segs[0].topB, topT: segs[0].topT, botB: segs[0].botB, botT: segs[0].botT } }];
+    /* the sections (GSALL, 2026-12-08, engineer: "draw every distinct plate set along the girder"; display only): one per distinct plate set
+       (D, tw, topB, topT, botB, botT; a rolled segment by its shape and equivalent plates) over all of the type's plate segments, in the order
+       of its first station; ranges: its runs of contiguous segments [x0, x1] (ft from CL brg. abut. 1, the type's segment stations). The LLDF
+       regions it serves (engine/lldf.js regions): spans: the spans whose LLDF section (rg.x, mid-span unless entered) lies in it; piers: the
+       piers whose zone (the support ± 0.2 of each adjacent span, the pier region's pieces) it enters over a length; negAt: the piers whose
+       LLDF section (support − 0.01 ft) lies in it. Kind (the region of SBDSections.card): 'pos' where it serves a span (also when it enters a
+       pier zone: positive, the piers noted, as before GSALL); else 'neg' where it enters a pier zone; else 'pos' with other = true (at no
+       span section and in no pier zone, e.g. an end segment: properties for positive flexure). regs: the spans served ('pos') or the piers
+       ('neg'). Before GSALL: one section per distinct plate set at the LLDF sections only (span mid-span, pier support − 0.01 ft). */
+    const segs = g.segments, segOf = x => { const i = segs.findIndex(s => x >= s.x0 - 1e-9 && x <= s.x1 + 1e-9); return i >= 0 ? i : segs.length - 1; };   // as engine/lldf.js secAt
+    const rlNm = s => (rlA(s) && window.SBDRolled ? window.SBDRolled.label(s) : ''), key = s => { const k = [s.D, s.tw, s.topB, s.topT, s.botB, s.botT].join('|'), r = rlNm(s); return r ? `${r}|${k}` : k; };
+    const spL = (PV.spans || {}).lengths || [], cont = (PV.spans || {}).continuity !== 'simple' && spL.length > 1, sup = [0]; spL.forEach(v => sup.push(sup[sup.length - 1] + v));
+    let regs = L ? L.regions : null; if (!regs) { try { regs = LL && LL.regions ? LL.regions(spL, cont, xs.skews, segs) : []; } catch (e) { regs = []; } }
     const secs = [];
-    regs.forEach(rg => { const kind = rg.kind === 'sup' ? 'neg' : 'pos', k = key(rg.sec), si = segOf(rg.kind === 'sup' ? rg.x - 0.01 : rg.x);
-      const same = kind === 'neg' ? secs.find(q => q.kind === 'pos' && q.key === k) : null; if (same) { same.negAt.push(rg.label); return; }
-      let q = secs.find(t => t.kind === kind && t.key === k); if (!q) secs.push(q = { kind, key: k, p: { ...rg.sec }, regs: [], segs: [], negAt: [] });
-      q.regs.push(rg.label); if (si >= 0 && !q.segs.includes(si)) q.segs.push(si); });
-    secs.forEach(q => { q.c = SEC.card(q.p, deck, mat, nr.n, { region: q.kind, rebarInPositive: d.rebarInPositiveMp }); const s = segs[q.segs[0]] || segs[0]; q.rolled = rlA(s) && window.SBDRolled ? window.SBDRolled.label(s) : ''; });
+    segs.forEach((s, si) => { const k = key(s); let q = secs.find(t => t.key === k);
+      if (!q) secs.push(q = { kind: 'pos', key: k, p: { D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT }, regs: [], segs: [], negAt: [], spans: [], piers: [], ranges: [], other: false, rolled: rlNm(s) });
+      const r = q.ranges[q.ranges.length - 1]; if (r && q.segs[q.segs.length - 1] === si - 1) r[1] = s.x1; else q.ranges.push([s.x0, s.x1]); q.segs.push(si); });
+    const secAt = x => secs.find(q => q.segs.includes(segOf(x)));
+    regs.forEach(rg => { if (rg.kind !== 'sup') { const q = secAt(rg.x); if (q) q.spans.push(rg.label); return; }
+      const i = rg.i, x = sup[i] != null ? sup[i] : rg.x, z0 = x - 0.2 * ((sup[i] - sup[i - 1]) || 0), z1 = x + 0.2 * ((sup[i + 1] - sup[i]) || 0), q0 = secAt(rg.x - 0.01);
+      secs.forEach(q => { if (q.ranges.some(([a, b]) => Math.min(b, z1) - Math.max(a, z0) > 1e-6) || q === q0) q.piers.push(rg.label); }); if (q0) q0.negAt.push(rg.label); });
+    secs.forEach(q => { q.kind = q.spans.length || !q.piers.length ? 'pos' : 'neg'; q.other = !q.spans.length && !q.piers.length; q.regs = q.kind === 'pos' ? q.spans.slice() : q.piers.slice();
+      if (q.kind === 'neg') q.negAt = []; q.first = q.ranges[0][0]; });
+    secs.sort((a, b) => a.first - b.first);
+    secs.forEach(q => { q.c = SEC.card(q.p, deck, mat, nr.n, { region: q.kind, rebarInPositive: d.rebarInPositiveMp }); });
     // live load
     const S = AN && AN.settings ? AN.settings(PV) : { im: 33, imf: 15 }, A = RS && RS.pg && RS.pg[pg] && RS.pg[pg].an, st = A && A.steps ? A.steps : [];
     const llOf = re => st.filter(s => re.test(s.id)).map(s => ({ id: s.id, v: s.value, x: (/ at x = ([\d.]+) ft/.exec(s.label) || [])[1] || '' }));
@@ -776,9 +792,17 @@
       D.dimV(ly.d, y0, y1, x, x, ' '); D.text(ly.t, x - 0.5 * h, (y0 + y1) / 2 - 0.4 * h, h, t, 2); grow(x - 0.5 * h - w, y0, x, y1); };
     const x1 = -half - 2.5 * h, x2 = -half - 5 * h; vd(p.botT, p.botT + p.D, x2, `D = ${pIn(p.D)}`); vd(0, d, x1, `d = ${pIn(d)}`); grow(x2 - h, 0, x1, d);
     // title over it
-    const kind = q.kind === 'pos' ? 'POSITIVE MOMENT SECTION' : 'NEGATIVE MOMENT (PIER) SECTION', sg = q.segs.map(i => `${i + 1}`).join(', ');
-    const t1 = `${kind}${V.comp ? ', COMPOSITE' : ', NONCOMPOSITE'}`, t2 = `${q.regs.join(', ').toUpperCase()}${q.negAt.length ? ` (ALSO ${q.negAt.join(', ').toUpperCase()}: SAME PLATES)` : ''}; PLATE SEGMENT${q.segs.length > 1 ? 'S' : ''} ${sg} OF ${V.lbl}`;
-    const yt = yB + 3.2 * h; D.text(ly.t, box[0], yt + 1.4 * h, 1.3 * h, t1); D.text(ly.t, box[0], yt, 0.8 * h, t2); grow(box[0], 0, box[0] + Math.max(F.txW(t1, 1.3 * h), F.txW(t2, 0.8 * h)), yt + 2.8 * h);
+    /* GSALL (2026-12-08): the title, the regions the plate set serves and every station range where it occurs (lines of 0.8 h, wrapped) */
+    const kind = q.other ? 'GIRDER SECTION (PROPERTIES FOR POSITIVE FLEXURE)' : q.kind === 'pos' ? 'POSITIVE MOMENT SECTION' : 'NEGATIVE MOMENT (PIER) SECTION', sg = q.segs.map(i => `${i + 1}`).join(', '), U_ = s => str(s).toUpperCase();
+    const ZN = 'SUPPORT ± 0.2 OF EACH ADJACENT SPAN', pz = q.kind === 'pos' ? q.piers.map(U_) : [];
+    const t1 = `${kind}${V.comp ? ', COMPOSITE' : ', NONCOMPOSITE'}`;
+    const t2 = q.other ? 'AT NO SPAN LLDF SECTION AND IN NO PIER ZONE: THE PROPERTIES ARE FOR POSITIVE FLEXURE'
+      : q.kind === 'pos' ? `${q.spans.map(U_).join(', ')} (POSITIVE MOMENT)${pz.length ? `; ALSO IN THE ${pz.join(', ')} ZONE${pz.length > 1 ? 'S' : ''} (${ZN}${q.negAt.length ? `; SAME PLATES AT THE ${q.negAt.map(U_).join(', ')} SECTION` : ''}): POSITIVE PROPERTIES SHOWN` : ''}`
+      : `${q.piers.map(U_).join(', ')} (NEGATIVE MOMENT; IN THE PIER ZONE, ${ZN})`;
+    const t3 = `${V.lbl} PLATE SEGMENT${q.segs.length > 1 ? 'S' : ''} ${sg}, STATIONS FROM CL BRG. ABUT. 1: ${q.ranges.map(([a, b]) => `${stFI(a)} TO ${stFI(b)}`).join(', ')}`;
+    const wW = Math.max(box[2] - box[0], 90 * 0.9 * 0.8 * h), tl = [...wrapLines(t2, 0.8 * h, wW), ...wrapLines(t3, 0.8 * h, wW)], yt = yB + 3.2 * h, ytop = yt + (tl.length - 1) * 1.2 * h;
+    D.text(ly.t, box[0], ytop + 1.4 * h, 1.3 * h, t1); tl.forEach((s, i) => D.text(ly.t, box[0], ytop - i * 1.2 * h, 0.8 * h, s));
+    grow(box[0], 0, box[0] + Math.max(F.txW(t1, 1.3 * h), ...tl.map(s => F.txW(s, 0.8 * h))), ytop + 2.8 * h);
     // the section's properties (the Section properties tab, this segment and region)
     const row = (n, s) => s ? [n, uf(s.A, 2), uf(s.yb, 3), ui(s.I), ui(s.St), ui(s.Sb)] : null;
     const rows = [row('STEEL', c.s), row('LONG-TERM 3n', c.c3), row('SHORT-TERM n', c.cn), c.comp ? row('STEEL + REBAR', c.cr) : null].filter(Boolean);
@@ -818,6 +842,9 @@
       out.push({ t: 'table', title: `UNFACTORED LL+IM PER GIRDER, LINE G${V.j + 1} (ANALYSIS TAB; HL-93 WITH THE FACTORS ABOVE${V.ll.pl ? ', PEDESTRIAN LOAD NOT INCLUDED' : ''})`, cols: ['EFFECT', 'LL+IM', 'AT X (FT)'], rows: r }); }
     const g = V.P.girders[V.pg], ov = !!(g.loads || g.df || g.loadsOverride === true || g.dfOverride === true);
     out.push({ t: 'notes', title: 'NOTES', wc: 100, lines: [`${GS_SRC} (GIRDER TYPE ${V.lbl}); SECTIONS: SECTION PROPERTIES TAB; LL+IM EFFECTS: ANALYSIS TAB. VALUES AS WORKED THERE.`,
+      // GSALL (2026-12-08): what the sections are and which properties each shows (CLAUDE.md §6)
+      'SECTIONS: ONE PER DISTINCT PLATE SET ALONG THE GIRDER, IN ORDER OF FIRST STATION, WITH EVERY STATION RANGE WHERE IT OCCURS.',
+      'PROPERTIES: POSITIVE AT A SPAN\'S LLDF SECTION, ALSO WHERE IT ENTERS A PIER ZONE (SUPPORT ± 0.2 OF EACH ADJACENT SPAN); NEGATIVE IN A PIER ZONE AND AT NO SPAN SECTION; ELSE POSITIVE FLEXURE (E.G. END SEGMENTS).',
       `DC1 ABOVE EXCLUDES THE GIRDER STEEL: ${V.lbl} ${uf(L.steelW.avg, 4)} KLF AVERAGE (${uf(L.steelW.min, 4)} TO ${uf(L.steelW.max, 4)} KLF ALONG THE GIRDER) WITH ${uf(L.allow, 2)}% DETAIL ALLOWANCE, AND THE CROSS-FRAME POINT LOADS (ANALYSIS TAB).`,
       'DC2: BARRIERS, SIDEWALKS, CURBS, RAILINGS (COMPOSITE); DW: WEARING SURFACE AND OVERLAYS; UT, UF: UTILITIES (NONCOMPOSITE).',
       ...(!V.ll ? ['LL+IM MOMENTS AND REACTIONS: CALCULATE RESULTS (DRAWINGS TAB) TO LIST THEM HERE.'] : []),
@@ -825,8 +852,13 @@
     return out;
   }
   /* the sections one under the other (each with its property tables), from the top left at (0, 0); returns the extents */
-  function gsecViews(D, V) {
-    const h = D.h; let y = 0, x1 = 0, y0 = 0;
+  function gsecViews(D, V, wMax) {
+    const h = D.h; let y = 0, x1 = 0, y0 = 0, x = 0, rowB = 0;
+    if (wMax > 0) {   // GSALL (2026-12-08): paper D's section sheets: the sections left to right, a new row below where the next would pass wMax (model units)
+      V.secs.forEach(q => { const i0 = D.mark(), b = DW().fills.scope(D, () => gsecView(D, V, q)), w = b[2] - b[0];
+        if (x > 0 && x + w > wMax) { x = 0; y = rowB - 5 * h; rowB = y; }
+        D.move(i0, x - b[0], y - b[3]); x1 = Math.max(x1, x + w); rowB = Math.min(rowB, y - (b[3] - b[1])); y0 = rowB; x += w + 6 * h; });
+      return [0, y0, x1, 0]; }
     V.secs.forEach(q => { const i0 = D.mark(), b = DW().fills.scope(D, () => gsecView(D, V, q)); D.move(i0, -b[0], y - b[3]); x1 = Math.max(x1, b[2] - b[0]); y0 = y - (b[3] - b[1]); y = y0 - 5 * h; });   // SFIL: each section filled
     return [0, y0, x1, 0];
   }
@@ -897,8 +929,8 @@
        such sheets are split as SBTXT splits the plan and the section, numbered "(1 OF n)": the drawing alone on the first at the smallest
        scale of the list at which it fits, the rest on the sheets after it at the same scale (the plotted graphics) or as tables in columns
        (blockPages). A sheet that fits stays one sheet. Paper D unchanged. fitK: the scale at which fn fits paper B's drawing area (null: none). */
-    const fitK = (fn, c, kmin) => { const D2 = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true });
-      for (const k of DW().SCALES) { if (k < kmin) continue; D2.E.length = 0; D2.k = k; D2.h = DW().TXT * k; fn(D2, { ...C, ...c }); const b = D2.bbox(0); if (!isFinite(b[0]) || ((b[2] - b[0]) / k <= awB && (b[3] - b[1]) / k <= ahB)) return k; } return null; };
+    const fitK = (fn, c, kmin, A) => { const D2 = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }), [fw, fh] = A || [awB, ahB];   // GSALL: A, another drawing area (paper D's)
+      for (const k of DW().SCALES) { if (k < kmin) continue; D2.E.length = 0; D2.k = k; D2.h = DW().TXT * k; fn(D2, { ...C, ...c }); const b = D2.bbox(0); if (!isFinite(b[0]) || ((b[2] - b[0]) / k <= fw && (b[3] - b[1]) / k <= fh)) return k; } return null; };
     const addParts = (id, title, parts, kmin) => { const n = parts.length; parts.forEach((q, i) => add(i ? `${id}p${i + 1}` : id, n > 1 ? `${title} (${i + 1} OF ${n})` : title, q.fn, q.c, kmin, id, i ? id : undefined)); };
     const tabFn = tabs => tabs.length ? blockPages(tabs.map(q => ({ t: 'table', ...q })), awB, ahB).map(pg => ({ fn: pageFn(pg), c: {} })) : [];
     if (B) { const D2 = X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true }); D2.k = 48; D2.h = DW().TXT * 48;   // the erection tables (erect's data)
@@ -915,8 +947,14 @@
     [...new Set(G.girders.map(g => g.pg))].forEach(pg => { const gt = P.girders[pg], title = `GIRDER SECTION AND LOADS, ${str(gt.label || gt.id).toUpperCase()}`, id = `gsec${pg}`;
       let V; try { V = gsecData(P, pg, RS); } catch (e) { skip(title, str(e.message).toUpperCase().slice(0, 80)); return; }
       const bl = gsecBlocks(V), [pw, ph] = PAPER[B ? 'B' : 'D'], aw = pw - 2.25, ah = AREA_H(B ? 'B' : 'D');
-      if (!B && gsecColsW(bl, ah - 0.3) <= aw - 14) add(id, title, D_ => { const b = gsecViews(D_, V); gsecCols(D_, bl, b[2] + 6 * D_.h, b[3], (ah - 0.3) * D_.k); }, {}, 4);
-      else { const pages = blockPages(bl, aw, ah), parts = [...V.secs.map(q => D_ => gsecViews(D_, { ...V, secs: [q] })), ...pages.map(pageFn)], n = parts.length;   // one section a sheet, then the tables
+      /* GSALL (2026-12-08): with every distinct plate set drawn there can be more sections: paper D keeps one sheet only where the sections and
+         the tables fit it together at a scale of the list; else the sections on sheets of their own, as many on a sheet (left to right in rows,
+         in order) as fit paper D, then the tables (before GSALL: one section a sheet). Paper B as before: one section a sheet, then the tables. */
+      const one = D_ => { const b = gsecViews(D_, V); gsecCols(D_, bl, b[2] + 6 * D_.h, b[3], (ah - 0.3) * D_.k); };
+      if (!B && gsecColsW(bl, ah - 0.3) <= aw - 14 && fitK(one, {}, 4, [aw, ah])) add(id, title, one, {}, 4);
+      else { const grp = []; V.secs.forEach(q => { const last = grp[grp.length - 1];
+          if (!B && last && fitK(D_ => gsecViews(D_, { ...V, secs: [...last, q] }, aw * D_.k), {}, 4, [aw, ah])) last.push(q); else grp.push([q]); });
+        const pages = blockPages(bl, aw, ah), parts = [...grp.map(sq => D_ => gsecViews(D_, { ...V, secs: sq }, B ? 0 : aw * D_.k)), ...pages.map(pageFn)], n = parts.length;   // the sections, then the tables
         parts.forEach((fn, i) => add(i ? `${id}${i + 1}` : id, `${title} (${i + 1} OF ${n})`, fn, {}, 4, id, i ? id : undefined)); } });
     if (G.splices.length) {
       if (!RS) skip('FIELD SPLICE', NOR);
