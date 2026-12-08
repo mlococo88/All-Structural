@@ -21,6 +21,18 @@ if (!fs.existsSync(path.join(tree, 'apps/steel-bridge/index.html'))) {
   const tar = execFileSync('git', ['-C', REPO, 'archive', sha, 'apps/steel-bridge', 'shared'], { maxBuffer: 1 << 28 });
   execFileSync('tar', ['-x', '-C', tree], { input: tar });
 }
+/* SBLTB (engineer decision 2026-12-08, fixlog/steel-bridge.md): the LTB F_yr of AASHTO LRFD 10th Ed. (6.10.8.2.3a 0.5F_yc; A6.3.3.1; A6 k_c of rolled
+   shapes) changes computed ratios, so the flexure / constructibility / rating graphics (bar heights, labels) change by intent. While REF predates SBLTB,
+   REF is compared with ITS app but this tree's three SBLTB engine files (engine/flexure.js, constructibility.js, crossframes.js): every graphic must then
+   be byte-identical, i.e. nothing but the engine's results changed the DXF. Once REF contains SBLTB (FyrL in its engine/flexure.js) this is unused. */
+const SBLTB_FILES = ['engine/flexure.js', 'engine/constructibility.js', 'engine/crossframes.js'];
+const refHasSbltb = fs.readFileSync(path.join(tree, 'apps/steel-bridge/engine/flexure.js'), 'utf8').includes('FyrL');
+let treeRef = tree;
+if (!refHasSbltb) {
+  treeRef = path.join(os.tmpdir(), 'allstruct-tests', `${sha}-tree-sbltb`);
+  fs.rmSync(treeRef, { recursive: true, force: true }); fs.cpSync(tree, treeRef, { recursive: true });
+  for (const f of SBLTB_FILES) fs.copyFileSync(path.join(REPO, 'apps/steel-bridge', f), path.join(treeRef, 'apps/steel-bridge', f));
+}
 const W = loadShared(path.join(REPO, 'apps/steel-bridge/engine/model.js'));
 const P0 = W.SBDModel.defaultProject(); P0.framing = { ...W.SBDModel.defaultFraming(), splices: [82] };
 // SBLB (#1799, 2026-12-01): the project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2), which REF
@@ -70,9 +82,9 @@ try {
      equal REF byte for byte, as before: nothing else changed) and as it is (w: the same graphics, each that has a DIMENSION now with the arrow
      dimension style SDA… and filled SOLID arrowheads). Once REF contains LDRA, c is no longer equal (REF has the arrows); then drop noArrows. */
   const hasArrows = String(execFileSync('git', ['-C', REPO, 'show', `${REF}:shared/dxf.js`], { encoding: 'utf8' })).includes('dimArrows');
-  const [a, c, w] = [await grab(path.join(tree, 'apps/steel-bridge/index.html')), await grab(path.join(REPO, 'apps/steel-bridge/index.html'), { noArrows: !hasArrows }), await grab(path.join(REPO, 'apps/steel-bridge/index.html'))];
+  const [a, c, w] = [await grab(path.join(treeRef, 'apps/steel-bridge/index.html')), await grab(path.join(REPO, 'apps/steel-bridge/index.html'), { noArrows: !hasArrows }), await grab(path.join(REPO, 'apps/steel-bridge/index.html'))];
   Object.keys(w).forEach(n => { if (/\nDIMENSION\r?\n/.test(w[n])) { assert.match(w[n], /\nSDA[0-9P]+\r?\n/, `${n}: the arrow dimension style (LDRA)`); assert.match(w[n], /\nSOLID\r?\n/, `${n}: filled arrowheads (LDRA)`); } });
   const names = Object.keys(a); assert.ok(names.length > 0, 'graphics');
   names.forEach(n => { assert.ok(/SECTION/.test(a[n]) && /EOF/.test(a[n]), `${n}: a DXF from ${REF}`); assert.ok(sameOrIntended(n, a[n], c[n]), `${n}: the DXF differs from ${REF} (${a[n].length} vs ${(c[n] || '').length} chars)`); });
-  console.log(`ok  Download DXF unchanged from ${REF} (${sha}): ${names.length} graphics byte-identical or with only the listed intended changes (${names.map(n => `${n} ${hash(a[n])}`).join(', ')}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.log(`ok  Download DXF unchanged from ${REF} (${sha}${refHasSbltb ? '' : ', with this tree\'s SBLTB engine files'}): ${names.length} graphics byte-identical or with only the listed intended changes (${names.map(n => `${n} ${hash(a[n])}`).join(', ')}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } catch (e) { console.log('FAIL', e.message); process.exitCode = 1; }

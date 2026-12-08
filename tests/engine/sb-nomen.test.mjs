@@ -56,7 +56,7 @@ test('collect: one row per symbol and module, from the steps the report works; e
   const row = (g, s) => D.groups.find(G => G.id === g).rows.find(r => r.sym === s);
   const n = row('an', 'n'); assert.ok(n && Math.abs(n.uses[0].value - B.sec.nr.n) < 1e-12, 'the modular ratio of the section module'); assert.match(n.uses[0].ref, /6\.10\.1\.1\.1b/);
   assert.ok(row('flex', 'D_{c}') && row('shear', 'V_{u}') && row('rt', 'RF_{inv}') && row('sec', 'I') && row('sec', 'I').uses.length > 3);
-  assert.ok(Math.abs(row('rt', 'RF_{inv}').uses[0].value - 0.608) < 5e-4, 'Inventory RF of the built-in project (as the Rating tab)');
+  assert.ok(Math.abs(row('rt', 'RF_{inv}').uses[0].value - 0.4284) < 5e-4, 'Inventory RF of the built-in project (as the Rating tab; 0.608 before SBLTB, 2026-12-08)');
 });
 
 test('match: by symbol (TeX or plain), description, unit, article, module; every word must be found', () => {

@@ -117,7 +117,7 @@
     { key: 'web', title: 'Web bend-buckling resistance', ref: A + '6.10.1.9.1', ids: /^cn\.(Dc|k|Fcrw)$/, res: /^cn\.Fcrw$/ },
     { key: 'rh', title: 'Hybrid factor', ref: A + '6.10.1.10.1', ids: /^cn\.Rh$/ },
     { key: 'flb', title: 'Flange local buckling', ref: A + '6.10.8.2.2', ids: /^cn\.(Fyr|FLB)$/, res: /^cn\.FLB$/ },
-    { key: 'ltb', title: 'Lateral-torsional buckling', ref: A + '6.10.8.2.3', ids: /^cn\.(Cb|rt|rtE|Lp|Lr|Fe|ge|gov|LTB)$/, res: /^cn\.LTB$/ },
+    { key: 'ltb', title: 'Lateral-torsional buckling', ref: A + '6.10.8.2.3', ids: /^cn\.(Cb|rt|rtE|Lp|FyrL|Lr|Fe|ge|gov|LTB)$/, res: /^cn\.LTB$/ },
     { key: 'fnc', title: 'Nominal flexural resistance of the compression flange', ref: A + '6.10.8.2.1', ids: /^cn\.Fnc$/ },
     { key: 'gs14', title: 'GS14: top flange yielding and buckling', ref: A + '6.10.3.2.1', ids: /^cn\.(yield|buck)\.ok$/ },
     { key: 'gs15', title: 'GS15: tension flange and web bend-buckling', ref: A + '6.10.3.2.2, 6.10.3.2.3', ids: /^cn\.(tens|web)\.ok$/ },

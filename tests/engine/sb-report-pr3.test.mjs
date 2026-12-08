@@ -26,7 +26,7 @@ test('Executive summary: a row for every check group of the Summary section (non
   const rows = tb[0].rows.map(r => r.cells), groups = Md.gov.filter(q => q.mod !== 'Flexure').map(q => q.grp);
   groups.forEach(g => assert.ok(rows.some(c => c[0] === g), `check group ${g} in the executive summary`));
   ['Flexure, Strength I, positive moment (M+)', 'Flexure, Strength I, negative moment (M−)', 'Flexure, Service II (GS12, GS13)'].forEach(t => assert.ok(rows.some(c => c[0] === t), t));
-  // the built-in example fails GS7 (1.229) and the Inventory RF (0.61): FAIL; the governing D/C is the largest ratio of the table
+  // the built-in example fails GS7 (1.373; 1.229 before SBLTB, 2026-12-08) and the Inventory RF (0.43; 0.61 before): FAIL; the governing D/C is the largest ratio of the table
   assert.match(ex.subs[0].items[0].svg, />FAIL</); const top = Math.max(...Md.gov.filter(q => q.rf == null && isFinite(q.r)).map(q => q.r));
   assert.match(txt, new RegExp(`Governing D/C: ${top.toFixed(3).replace('.', '\\.')}`));
   // not in the verdict: the span-to-depth guidance (optional) and the warnings, listed with their values

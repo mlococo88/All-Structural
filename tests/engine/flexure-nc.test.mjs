@@ -37,16 +37,18 @@ test('hand check: noncomposite simple-span plate girder, positive flexure (14 ×
   //   I_yc/I_yt = 1.0 ≥ 0.3; skew 0; prismatic -> A6 used (auto).
   // 6.10.8 (computed, not in use): λ_f = 14/2 = 7 ≤ λ_pf = 0.38√580 = 9.152 -> F_nc,FLB = 50.
   //   r_t = 14/√(12(1 + 18(0.5)/(3·14·1))) = 14/√(12 × 1.214286) = 14/3.81725 = 3.66756 in; L_p = 1.1(3.66756)(24.0832) = 97.159 in;
-  //   F_yr = 35; L_r = π(3.66756)√(29000/35) = 331.659 in; L_b = 240 in:
-  //   F_nc,LTB = [1 − (1 − 35/50)(240 − 97.159)/(331.659 − 97.159)]50 = [1 − 0.3(0.60913)]50 = 40.863 ksi -> ratio 43.902/40.863 = 1.0744.
+  //   SBLTB (engineer decision 2026-12-08; 10th Ed. Art. 6.10.8.2.3a): F_yr (LTB) = 0.5F_yc = 25; L_r = π(3.66756)√(29000/25) = 392.424 in; L_b = 240 in:
+  //   F_nc,LTB = [1 − (1 − 25/50)(240 − 97.159)/(392.424 − 97.159)]50 = [1 − 0.5(0.48378)]50 = 37.906 ksi -> ratio 43.902/37.906 = 1.1582
+  //   (before, F_yr = 35: L_r = 331.659 in, [1 − 0.3(0.60913)]50 = 40.863 ksi, 1.0744).
   // A6: Z = 2(14)(1)(18.5) + 0.5(36)²/4 = 518 + 162 = 680 in³; M_p = 50(680)/12 = 2833.33 kip-ft (bisection, noncomposite, SB2-O1);
   //   D_cp = 18 in. λ_pw(Dcp) = √580/(0.54(2833.33)/2528.36 − 0.09)² = 24.0832/(0.60513 − 0.09)² = 24.0832/0.265357 = 90.755
   //   (≤ λ_rw D_cp/D_c = 137.27) -> 2D_cp/t_w = 72 ≤ 90.755: compact web, R_pc = R_pt = M_p/M_y = 2833.33/2528.36 = 1.12062.
   //   FLB: λ_f = 7 ≤ 9.152 -> M_nc,FLB = R_pcM_yc = 2833.33.
-  //   LTB: J = 36(0.5)³/3 + 2(14)(1)³/3(1 − 0.63/14) = 1.5 + 8.9133 = 10.4133 in⁴; h = 37 in; F_yr = min(35, 50(606.8/606.8), 50) = 35;
-  //   L_r = 1.95r_t(E/F_yr)√(J/(S_xch))√(1 + √(1 + 6.76(F_yrS_xch/(EJ))²)) = 1.95(3.66756)(828.571)(0.021536)(2.79986) = 357.308 in;
-  //   M_nc,LTB = [1 − (1 − 35(606.807)/12/2833.33)(240 − 97.159)/(357.308 − 97.159)]2833.33 = [1 − 0.37534(0.54907)]2833.33 = 2249.41 kip-ft.
-  //   GS9 compression: M_u = 2220 ≤ 2249.41 -> ratio 0.98693. Tension: 2220 ≤ R_ptM_yt = 2833.33 -> 0.78353.
+  //   LTB: J = 36(0.5)³/3 + 2(14)(1)³/3(1 − 0.63/14) = 1.5 + 8.9133 = 10.4133 in⁴; h = 37 in; SBLTB (Art. A6.3.3.1, welded): F_yr = 0.5F_yc = 25;
+  //   L_r = 1.95r_t(E/F_yr)√(J/(S_xch))√(1 + √(1 + 6.76(F_yrS_xch/(EJ))²)) = 1.95(3.66756)(1160)(0.021536)(2.43617) = 435.258 in;
+  //   M_nc,LTB = [1 − (1 − 25(606.807)/12/2833.33)(240 − 97.159)/(435.258 − 97.159)]2833.33 = [1 − 0.55382(0.42248)]2833.33 = 2170.39 kip-ft.
+  //   GS9 compression: M_u = 2220 > 2170.39 -> ratio 1.02286 (N.G.). Tension: 2220 ≤ R_ptM_yt = 2833.33 -> 0.78353.
+  //   (Before SBLTB, F_yr = FyrA = min(35, 50(606.8/606.8), 50) = 35: L_r = 357.308 in, M_nc,LTB = [1 − 0.37534(0.54907)]2833.33 = 2249.41, 0.98693.)
   // Service II: M_s = 600 + 100 + 80 + 1.30(700) = 1690; f_f = 1690(12)/606.807 = 33.421 ksi ≤ 0.80R_hF_yf = 40 -> 0.83552 (Eq. 6.10.4.2.2-3).
   //   Web (Eq. -4): D_c = 18, k = 9/(18/36)² = 36, F_crw = 0.9(29000)(36)/72² = 181.25 -> min(R_hF_yc = 50, 50/0.7) = 50; 33.421/50.
   // Constructibility (6.10.3): not in flexure since SB2-O10 (2026-10-29): engine/constructibility.js, construction-stage loads.
@@ -57,20 +59,20 @@ test('hand check: noncomposite simple-span plate girder, positive flexure (14 ×
   close(r.card.s.I, 11529.333333, 1e-9, 'I'); close(r.Mu, 2220, 1e-12, 'M_u'); close(r.fbuC, 43.901931, 1e-7, 'f_bu');
   close(r.yT.My, 2528.3626, 1e-7, 'M_y top'); close(r.yB.My, 2528.3626, 1e-7, 'M_y bottom');
   close(r.Dc, 18, 1e-12, 'D_c'); assert.equal(r.Rb, 1); assert.equal(r.Rh, 1);
-  close(r.lt.rt, 3.6675578, 1e-7, 'r_t'); close(r.lt.Lp, 97.159138, 1e-7, 'L_p'); close(r.lt.Lr, 331.65902, 1e-7, 'L_r');
-  close(r.lt.FLB, 50, 1e-12, 'F_nc,FLB'); close(r.lt.LTB, 40.863053, 1e-7, 'F_nc,LTB');
-  close(ck(r, 'GS7', 'fnc').ratio, 1.0743674, 1e-7, 'GS7 ratio'); assert.equal(ck(r, 'GS7', 'fnc').inUse, false);
+  close(r.lt.rt, 3.6675578, 1e-7, 'r_t'); close(r.lt.Lp, 97.159138, 1e-7, 'L_p'); close(r.lt.Lr, 392.42425, 1e-5, 'L_r'); assert.equal(r.lt.FyrL, 25);
+  close(r.lt.FLB, 50, 1e-12, 'F_nc,FLB'); close(r.lt.LTB, 37.905711, 1e-6, 'F_nc,LTB');
+  close(ck(r, 'GS7', 'fnc').ratio, 1.1581878, 1e-6, 'GS7 ratio'); assert.equal(ck(r, 'GS7', 'fnc').inUse, false);
   close(r.pl.Mp, 2833.3333, 1e-7, 'M_p'); close(r.Dcp, 18, 1e-7, 'D_cp');
   assert.equal(r.A6.ok, true); assert.equal(r.useA6, true); close(r.A6.lpDcp, 90.755371, 1e-6, 'λ_pw(Dcp)'); assert.equal(r.A6.webCompact, true);
-  close(r.A6.Rpc, 1.1206199, 1e-7, 'R_pc'); close(r.A6.J, 10.413333, 1e-7, 'J'); close(r.A6.Lr, 357.30847, 1e-7, 'L_r (A6)');
-  close(r.A6.MncF, 2833.3333, 1e-7, 'M_nc,FLB'); close(r.A6.MncL, 2249.4059, 1e-7, 'M_nc,LTB');
-  close(ck(r, 'GS9', 'a6c').ratio, 0.98692726, 1e-7, 'GS9 compression'); close(ck(r, 'GS9', 'a6t').ratio, 2220 / 2833.3333, 1e-7, 'GS9 tension');
+  close(r.A6.Rpc, 1.1206199, 1e-7, 'R_pc'); close(r.A6.J, 10.413333, 1e-7, 'J'); close(r.A6.Lr, 435.25797, 1e-5, 'L_r (A6)'); assert.equal(r.A6.FyrL, 25); assert.equal(r.A6.rolled, false);
+  close(r.A6.MncF, 2833.3333, 1e-7, 'M_nc,FLB'); close(r.A6.MncL, 2170.3940, 1e-4, 'M_nc,LTB');
+  close(ck(r, 'GS9', 'a6c').ratio, 1.0228558, 1e-6, 'GS9 compression'); close(ck(r, 'GS9', 'a6t').ratio, 2220 / 2833.3333, 1e-7, 'GS9 tension');
   assert.equal(r.gov.id, 'GS9'); assert.equal(r.gov.key, 'a6c');
   close(ck(r, 'GS12', 'svt').ratio, 0.83552099, 1e-7, 'Service II top'); close(ck(r, 'GS12', 'svt').capacity, 40, 1e-12, '0.80R_hF_yf');
   close(ck(r, 'GS13', 'web').capacity, 50, 1e-12, 'F_crw'); close(r.webS.k, 36, 1e-9, 'k');
   assert.ok(!ck(r, 'GS5', 'duct').inUse && !ck(r, 'GS6', 'mn').inUse, 'GS5/GS6 n/a for noncomposite');
   assert.ok(!r.checks.some(c => c.id === 'CN'), 'no constructibility items in flexure (SB2-O10)');
-  assert.match(STEPS.line(r.steps.find(s => s.id === 'fx.a6c.ok'), false), /≤ 2249\.41/);
+  assert.match(STEPS.line(r.steps.find(s => s.id === 'fx.a6c.ok'), false), /2170\.39/);
 });
 
 /* ---------- hand check 2: negative flexure, slender web ---------- */

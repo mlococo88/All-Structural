@@ -200,7 +200,12 @@ test('parity with GirderDetail GS14–GS16 at every station of the 100 gd_*.json
 });
 
 test('the stored hand-off girderDetail.checks.constr (GirderDetail\'s own governing items per span, and OH1–OH5 with its bracket loads) recomputed from the stored inputs', () => {
-  let n = 0, nOH = 0, worst = { d: 0 }, same = 0, tot = 0, sameN = 0, nSb = 0, upSb = { d: 0 }, nCb = 0, cbW = { d: 0 }; const why = {};
+  let n = 0, nOH = 0, worst = { d: 0 }, same = 0, tot = 0, sameN = 0, nSb = 0, upSb = { d: 0 }, nCb = 0, cbW = { d: 0 }, nLt = 0, ltW = { d: 0 }, nLtOH = 0, ltOH = { d: 0 }; const why = {};
+  // SBLTB (engineer decision 2026-12-08; AASHTO LRFD 10th Ed. Art. 6.10.8.2.3a; a deliberate difference): this app takes F_yr = 0.5F_yc in L_r and
+  // in the inelastic LTB equation; GirderDetail stored F_nc,LTB with the FLB F_yr = max(min(0.7F_yc, F_yw), 0.5F_yc). ltbOf(F_yr, C_b, ...) works
+  // Eqs. 6.10.8.2.3a-1 to -5, -8 (R_b = 1.0) from the stored r_t, L_p: the stored value is reproduced with GirderDetail's F_yr, and the app's with 0.5F_yc.
+  const ltbOf = (Fyr, Cb, rt, Lp, Lb, Fy, Rh) => { const cap = Rh * Fy, Lr = Math.PI * rt * Math.sqrt(29000 / Fyr), Fcr = Cb * Math.PI ** 2 * 29000 / (Lb / rt) ** 2;
+    return Lb <= Lp ? cap : Lb <= Lr ? Math.min(Cb * (1 - (1 - Fyr / cap) * (Lb - Lp) / (Lr - Lp)) * cap, cap) : Math.min(Fcr, cap); };
   const chk = (a, b, tol, what) => { const d = Math.abs(a - b); if (d > worst.d) worst = { d, what }; assert.ok(d <= tol, `${what}: ${a} vs stored ${b}`); };
   for (const f of payloads) {
     const pl = readPayload(f), st = pl.girderDetail.checks.constr, m = pl.girderDetail.materials, mat = { Fyt: +m.Fyf, Fyb: +m.Fyf, Fyw: +m.Fyw }, ts = (pl.girderDetail.details.transverseStiffener || {}).spacings || [0];
@@ -219,9 +224,15 @@ test('the stored hand-off girderDetail.checks.constr (GirderDetail\'s own govern
         else if (o.kind === 'buckling') { const q = r.checks.find(c => c.key === 'buckling'); chk(q.demand, o.dem, 2e-4, w + ' demand'); chk(r.ltC.FLB, o.FLB, 2e-4, w + ' FLB');
           // SBCB (engineer decision 2026-11-10; a deliberate difference): GirderDetail uses C_b < 1.0 as computed, this app C_b = max(1.0, C_b).
           // F_nc,LTB is C_b times the C_b = 1 value below the R_bR_hF_yc cap (Eqs. 6.10.8.2.3-2, -3), so the app's value is GirderDetail's / C_b, capped
-          if (!o.npr && o.Cb != null && +o.Cb < 1) { const cap = r.RhC * r.conC.Fy, lt = Math.min(o.LTB / o.Cb, cap); assert.equal(r.CbCu, 1, w + ' C_b bound'); assert.equal(r.CbRaw, +o.Cb, w + ' C_b as given');
-            chk(r.ltC.LTB, lt, 2e-3 / o.Cb, w + ' LTB (C_b 1.0)'); chk(q.ratio, q.demand / Math.min(o.FLB, lt), 1.2e-4, w + ' ratio (C_b 1.0)'); assert.ok(q.ratio <= o.r + 1e-9, w + ' ratio not above GirderDetail\'s'); nCb++; if (o.r - q.ratio > cbW.d) cbW = { d: o.r - q.ratio, w, cb: +o.Cb, a: o.r, b: q.ratio }; }
-          else if (!o.npr) { chk(r.ltC.LTB, o.LTB, 2e-3, w + ' LTB'); chk(q.ratio, o.r, 1.2e-4, w + ' ratio'); chk(r.ltC.rt, o.rt, 1e-4, w + ' rt'); chk(r.ltC.Lp, o.Lp, 1e-3, w + ' Lp'); } }
+          // SBLTB: both bases worked from the stored r_t and L_p (ltbOf above); GirderDetail's stored F_nc,LTB is reproduced with its own F_yr and C_b
+          if (!o.npr) { const Fy = r.conC.Fy, Lb = o.LbC * 12, CbG = o.Cb != null ? +o.Cb : 1, FyrG = Math.max(Math.min(0.7 * Fy, mat.Fyw), 0.5 * Fy);
+            chk(r.ltC.rt, o.rt, 1e-4, w + ' rt'); chk(r.ltC.Lp, o.Lp, 1e-3, w + ' Lp'); chk(ltbOf(FyrG, CbG, o.rt, o.Lp, Lb, Fy, r.RhC), o.LTB, 2e-3, w + ' LTB (GirderDetail\'s F_yr and C_b, stored r_t, L_p)');
+            const ltN = ltbOf(0.5 * Fy, Math.max(1, CbG), o.rt, o.Lp, Lb, Fy, r.RhC), rG = q.demand / Math.min(o.FLB, ltbOf(FyrG, Math.max(1, CbG), o.rt, o.Lp, Lb, Fy, r.RhC));
+            chk(r.ltC.LTB, ltN, 2e-3, w + ' LTB (F_yr = 0.5F_yc)'); chk(q.ratio, q.demand / Math.min(o.FLB, ltN), 1.2e-4, w + ' ratio (F_yr = 0.5F_yc)'); assert.equal(r.ltC.FyrL, 0.5 * Fy);
+            if (Math.abs(q.ratio - rG) > 1.2e-4) { nLt++; assert.ok(q.ratio > rG, w + ' SBLTB: ratio not below GirderDetail\'s basis'); if (q.ratio - rG > ltW.d) ltW = { d: q.ratio - rG, w, a: rG, b: q.ratio }; }
+            // SBCB (engineer decision 2026-11-10; a deliberate difference): GirderDetail uses C_b < 1.0 as computed, this app C_b = max(1.0, C_b)
+            if (CbG < 1) { assert.equal(r.CbCu, 1, w + ' C_b bound'); assert.equal(r.CbRaw, CbG, w + ' C_b as given'); assert.ok(rG <= o.r + 1e-9, w + ' ratio (C_b 1.0) not above GirderDetail\'s'); nCb++; if (o.r - rG > cbW.d) cbW = { d: o.r - rG, w, cb: CbG, a: o.r, b: rG }; }
+            else chk(rG, o.r, 1.2e-4, w + ' ratio (GirderDetail\'s F_yr)'); } }
         else { chk(r.VuC, o.dem, 5e-3, w + ' V_u'); chk(r.sh.C, o.C, 1e-4, w + ' C'); chk(r.sh.Vp, o.Vp, 1e-4, w + ' V_p'); chk(o.cap, o.C * o.Vp, 0.05, w + ' V_cr'); }
         n++;
         // the governing location found here (payload brace points, SB2-O9) against GirderDetail's (its own framing)
@@ -229,7 +240,8 @@ test('the stored hand-off girderDetail.checks.constr (GirderDetail\'s own govern
         if (bN && Math.abs(bN.row.x - o.x) < 0.006 && Math.abs(bN.ratio - o.r) <= 1.2e-4) sameN++;
         if (b && bN && (Math.abs(b.row.x - bN.row.x) > 0.006 || Math.abs(b.ratio - bN.ratio) > 1e-9)) { nSb++; if (bN.ratio - b.ratio > upSb.d) upSb = { d: bN.ratio - b.ratio, f, k, key, a: b.ratio, b: bN.ratio }; }
         if (b && Math.abs(b.row.x - o.x) < 0.006 && Math.abs(b.ratio - o.r) <= 1.2e-4) same++;
-        else { const c = !b ? 'none' : o.Cb != null && +o.Cb < 1 && key !== 'shear' ? 'GirderDetail C_b < 1.0, this app 1.0 (SBCB, deliberate)' : Math.abs(b.row.LbC - o.LbC) > 0.01 || (o.Cb != null && Math.abs(b.row.CbCu - o.Cb) > 1e-3) ? 'L_b,C or C_b,C differ (brace points every ≤ L_b here, GirderDetail\'s own framing; SB2-O9)'
+        else { const c = !b ? 'none' : o.Cb != null && +o.Cb < 1 && key !== 'shear' ? 'GirderDetail C_b < 1.0, this app 1.0 (SBCB, deliberate)'
+            : key !== 'shear' && b.check && b.check.key === 'buckling' && b.row.LbC * 12 > b.row.ltC.Lp + 1e-9 ? 'F_yr of LTB 0.5F_yc here, GirderDetail its FLB F_yr (SBLTB, deliberate)' : Math.abs(b.row.LbC - o.LbC) > 0.01 || (o.Cb != null && Math.abs(b.row.CbCu - o.Cb) > 1e-3) ? 'L_b,C or C_b,C differ (brace points every ≤ L_b here, GirderDetail\'s own framing; SB2-O9)'
             : key === 'shear' ? 'V_DC1, V_CL at the station (payload shears; GirderDetail its element shear, SB2-A3)'
             : Math.abs(b.row.x - o.x) < 0.006 && Math.abs(b.row.Mc - o.Mc) <= 2e-3 * Math.abs(o.Mc) ? 'M_c at the station (payload moments linear between stations; GirderDetail its own analysis there)' : 'other';
           why[c] = (why[c] || 0) + 1; }
@@ -239,11 +251,18 @@ test('the stored hand-off girderDetail.checks.constr (GirderDetail\'s own govern
         // the stored F_ℓ and P_ℓ are rounded to 0.0001 (F_ℓ: up to 0.00005 klf × L_b² ≈ 0.03 kip-in of M_ℓ, 0.001 ksi of f_ℓ)
         chk(r.Mu, o.Mu, 2e-3, w + ' Mu'); chk(r.Ml, o.Ml, 0.04, w + ' M_l'); chk(r.AF, o.AF, 1e-4, w + ' AF');
         const q = o.id === 'OH5' ? r.checks.find(c => c.id === 'OH5' && c.flange === o.flange) : r.checks.find(c => c.id === o.id);
-        chk(q.demand, o.dem, 2e-3, w + ' demand'); chk(q.capacity, o.cap, 2e-4, w + ' capacity'); chk(q.ratio, o.r, 1.2e-4, w + ' ratio'); nOH++;
+        chk(q.demand, o.dem, 2e-3, w + ' demand');
+        if (o.id === 'OH2') {   // SBLTB: OH2 capacity F_nc = min(FLB, LTB): GirderDetail's with its F_yr (stored), the app's with F_yr = 0.5F_yc in LTB
+          const capG = Math.min(r.FncF, ltbOf(r.Fyr, R.Cb, r.rt, r.Lp, r.LbIn, I.Fy, r.Rh)), capN = Math.min(r.FncF, ltbOf(0.5 * I.Fy, R.Cb, r.rt, r.Lp, r.LbIn, I.Fy, r.Rh));
+          chk(capG, o.cap, 2e-4, w + ' capacity (GirderDetail\'s F_yr)'); chk(q.capacity, capN, 1e-9, w + ' capacity (F_yr = 0.5F_yc)'); chk(o.dem / capG, o.r, 1.2e-4, w + ' ratio (GirderDetail\'s F_yr)');
+          if (Math.abs(q.capacity - capG) > 1e-9) { nLtOH++; if (q.ratio - o.r > ltOH.d) ltOH = { d: q.ratio - o.r, w, a: o.r, b: q.ratio }; } }
+        else { chk(q.capacity, o.cap, 2e-4, w + ' capacity'); chk(q.ratio, o.r, 1.2e-4, w + ' ratio'); }
+        nOH++;
         // the overhang row placed here: the same station as GirderDetail's
         const b = Gm.spans[k][key]; assert.ok(b && Math.abs(b.row.x - o.x) < 0.006, `${w}: OH row at ${b && b.row.x} vs stored ${o.x}`); }
     });
   }
+  console.log(`       SBLTB (deliberate difference, F_yr of LTB 0.5F_yc): ${nLt} stored GS14 buckling items and ${nLtOH} OH2 items change; largest ratio increase ${ltW.d.toFixed(4)}${ltW.w ? ` (${ltW.w}: ${ltW.a.toFixed(4)} -> ${ltW.b.toFixed(4)})` : ''}, OH2 ${ltOH.d.toFixed(4)}${ltOH.w ? ` (${ltOH.w}: ${ltOH.a.toFixed(4)} -> ${ltOH.b.toFixed(4)})` : ''}`);
   console.log(`       SBCB (deliberate difference): ${nCb} stored items where GirderDetail used C_b < 1.0, recomputed with C_b = 1.0 (F_nc,LTB = GirderDetail's / C_b, capped); largest ratio decrease ${cbW.d.toFixed(4)}${cbW.w ? ` (${cbW.w}: C_b ${cbW.cb}, ${cbW.a.toFixed(4)} -> ${cbW.b.toFixed(4)})` : ''}`);
   console.log(`       ${n} stored GS14–GS16 governing items and ${nOH} OH items recomputed; largest |difference| ${worst.d.toExponential(2)} (${worst.what}; the payload rounds to 0.001 / 0.0001)`);
   console.log(`       with L_b,C, C_b,C, nprC from 1.25M_DC1 + 1.5M_CL (as GirderDetail): governing location and ratio per span and group as GirderDetail's own: ${same} of ${tot}; otherwise: ${Object.entries(why).map(([k, v]) => `${v} ${k}`).join(', ')}`);
@@ -251,7 +270,9 @@ test('the stored hand-off girderDetail.checks.constr (GirderDetail\'s own govern
   assert.ok(n >= 1150 && nOH >= 230); assert.ok(!why.other && !why.none, 'every governing-item difference has a known cause');
   // SBCA (2026-11-19): 606 → 588. bracingC now takes the unbraced segment on the location's own side (as the design checks since A3);
   // GirderDetail takes both segments within 0.25 ft of a brace point (a deliberate difference, counted under "L_b,C or C_b,C differ")
-  assert.equal(same, 588, 'on the M_DC1 basis, the parity with GirderDetail\'s governing items as before SBCON (606 before SBCA)'); assert.ok(nSb > 0 && sameN < same);
+  // SBLTB (engineer decision 2026-12-08): 588 → 372. Every governing item whose GS14 buckling check has L_b,C > L_p now takes F_yr = 0.5F_yc in
+  // the LTB resistance (GirderDetail stored it with its FLB F_yr), counted under "F_yr of LTB 0.5F_yc here"; the M_DCc basis (sameN) is then equal
+  assert.equal(same, 372, 'on the M_DC1 basis, the parity with GirderDetail\'s governing items as before SBCON (588 before SBLTB, 606 before SBCA)'); assert.ok(nSb > 0 && sameN <= same);
 });
 
 test('this app\'s pour sequence (engine/analysis.js) in place of the payload\'s M_DCc: the SB2-A1 difference, keyed location by location', () => {
@@ -303,9 +324,11 @@ test('fromAnalysis(): the project path (analysis, cross-frames, stiffener panels
   // unbraced length, which here differs between the two paths' brace points (project framing 110–133.33 ft, L_b 23.33 ft; payload every
   // ≤ L_b, 110–130 ft, 20 ft): span 2 bot at 110.01 ft, analysis 0.3554 → 0.3531, payload 0.3583 → 0.3106 (before, both took span 1's
   // 88–110 ft, 22 ft). Same L_b,C: within 0.03 as before; different L_b,C: within 0.05.
+  // SBLTB (engineer decision 2026-12-08: F_yr of LTB = 0.5F_yc, Art. 6.10.8.2.3a): the inelastic LTB resistance falls faster with L_b, so the two
+  // unbraced lengths differ more: span 2 bot analysis 0.3531 → 0.3706 (L_b,C 23.33 ft), payload 0.3106 (20 ft, unchanged): within 0.065.
   G.spans.forEach((s, k) => ['top', 'bot', 'tens'].forEach(key => { const a = s[key], b = GA.spans[k][key]; if (!a || !b) return;
     if (Math.abs(a.row.LbC - b.row.LbC) < 0.01) close(a.ratio, b.ratio, 0.03, `span ${k + 1} ${key}`);
-    else close(a.ratio, b.ratio, 0.05, `span ${k + 1} ${key} (L_b,C ${a.row.LbC} vs ${b.row.LbC})`); }));
+    else close(a.ratio, b.ratio, 0.065, `span ${k + 1} ${key} (L_b,C ${a.row.LbC} vs ${b.row.LbC})`); }));
   G.rows.slice(0, 20).forEach(r => { const ids = new Set(r.steps.map(s => s.id)); r.checks.forEach(c => assert.ok(ids.has(c.step), c.step)); });
   G.oh.rows.forEach(r => { const ids = new Set(r.steps.map(s => s.id)); r.checks.forEach(c => assert.ok(ids.has(c.step), c.step)); });
 });
@@ -330,11 +353,13 @@ test('hand check: deck placement on a doubly symmetric steel I (GS14, GS15, GS16
   // M_DC1 = 1000, M_DCc = 1100 (pour sequence), M_CL = 100 kip-ft: M_c = 1.25(1100) + 1.5(100) = 1525 kip-ft (Art. 3.4.2.1).
   // f_top = −1525(12)(62 − 31)/38,770.667 = −567,300/38,770.667 = −14.63220 ksi; f_bot = +14.63220 ksi. Top flange in compression.
   // D_c = (62 − 1) − 31 = 30 in. R_h = 1. L_b = 20 ft = 240 in, C_b = 1.0, R_b = 1.0.
-  // F_yr = max(min(0.7·50, 50), 25) = 35 ksi. λ_f = 16/2 = 8 ≤ λ_pf = 0.38√(29,000/50) = 9.15161: F_nc,FLB = 50 ksi.
+  // F_yr (FLB, 6.10.8.2.2) = max(min(0.7·50, 50), 25) = 35 ksi. λ_f = 16/2 = 8 ≤ λ_pf = 0.38√(29,000/50) = 9.15161: F_nc,FLB = 50 ksi.
   // r_t = 16/√(12(1 + 30(0.5)/(3·16·1))) = 16/√15.75 = 4.031621 in; L_p = 1.1(4.031621)√580 = 106.8037 in;
-  // L_r = π(4.031621)√(29,000/35) = π(4.031621)(28.78492) = 364.5814 in;
-  // F_nc,LTB = [1 − (1 − 35/50)(240 − 106.8037)/(364.5814 − 106.8037)](50) = [1 − 0.3(0.516713)](50) = 42.24935 ksi.
-  // GS14 yielding: 14.63220/50 = 0.292644; flexural resistance: 14.63220/42.24935 = 0.346329.
+  // SBLTB (engineer decision 2026-12-08; 10th Ed. Art. 6.10.8.2.3a): F_yr (LTB) = 0.5F_yc = 25 ksi:
+  // L_r = π(4.031621)√(29,000/25) = π(4.031621)(34.05877) = 431.3786 in (before, with F_yr = 35: 364.5814 in);
+  // F_nc,LTB = [1 − (1 − 25/50)(240 − 106.8037)/(431.3786 − 106.8037)](50) = [1 − 0.5(0.410372)](50) = 39.74071 ksi
+  //   (before: [1 − 0.3(0.516713)](50) = 42.24935 ksi).
+  // GS14 yielding: 14.63220/50 = 0.292644; flexural resistance: 14.63220/39.74071 = 0.368192 (before 0.346329).
   // GS15 web: k = 9/(30/60)² = 36, F_crw = 0.9(29,000)(36)/(60/0.5)² = 65.25 → min(65.25, 50, 50/0.7) = 50: 0.292644; tension 14.63220/50 = 0.292644.
   // GS16: V_u = 1.25(50) + 1.5(5) = 70 kip; unstiffened, k = 5, D/t_w = 120 > 1.40√(29,000·5/50) = 75.392:
   //   C = 1.57/120² (29,000·5/50) = 0.316181; V_p = 0.58(50)(60)(0.5) = 870 kip; V_cr = 275.0771 kip; 70/275.0771 = 0.254474.
@@ -342,8 +367,8 @@ test('hand check: deck placement on a doubly symmetric steel I (GS14, GS15, GS16
     { mat: { Fyt: 50, Fyb: 50, Fyw: 50 }, G: C.factors() });
   const ck = k => r.checks.find(c => c.key === k);
   close(r.Mc, 1525, 1e-12, 'Mc'); close(r.con.top, -14.632196, 1e-6, 'f_top'); assert.equal(r.conC.lab, 'top'); close(r.DcC, 30, 1e-12, 'Dc');
-  close(r.ltC.rt, 4.031621, 1e-6, 'rt'); close(r.ltC.Lp, 106.8037, 1e-6, 'Lp'); close(r.ltC.Lr, 364.5814, 1e-6, 'Lr'); close(r.ltC.LTB, 42.24935, 1e-6, 'LTB'); assert.equal(r.ltC.FLB, 50);
-  close(ck('yield').ratio, 0.292644, 1e-5, 'GS14 yield'); close(ck('buckling').ratio, 0.346329, 1e-5, 'GS14 buckling'); close(ck('web').ratio, 0.292644, 1e-5, 'GS15 web'); close(ck('tension').ratio, 0.292644, 1e-5, 'GS15 tension');
+  close(r.ltC.rt, 4.031621, 1e-6, 'rt'); close(r.ltC.Lp, 106.8037, 1e-6, 'Lp'); close(r.ltC.Lr, 431.3786, 1e-6, 'Lr'); close(r.ltC.LTB, 39.74071, 1e-6, 'LTB'); assert.equal(r.ltC.FLB, 50); assert.equal(r.ltC.Fyr, 35); assert.equal(r.ltC.FyrL, 25);
+  close(ck('yield').ratio, 0.292644, 1e-5, 'GS14 yield'); close(ck('buckling').ratio, 0.368192, 1e-5, 'GS14 buckling'); close(ck('web').ratio, 0.292644, 1e-5, 'GS15 web'); close(ck('tension').ratio, 0.292644, 1e-5, 'GS15 tension');
   close(r.sh.C, 0.316181, 1e-5, 'C'); close(r.sh.Vcr, 275.0771, 1e-6, 'Vcr'); close(ck('shear').ratio, 0.254474, 1e-5, 'GS16');
   assert.equal(r.gov.key, 'buckling');
   // without M_DCc (0): M_DC1 is used, M_c = 1.25(1000) + 150 = 1400

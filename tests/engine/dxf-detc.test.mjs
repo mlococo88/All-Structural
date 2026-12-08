@@ -12,6 +12,8 @@
 // change (the LTB sketches, transverse / bearing stiffener and weld details print the changed demands, L_b and C_b); every other drawing identical.
 // LDRA (2026-12-02): re-recorded (filled arrowheads on the leaders and dimensions); the entity lists were diffed first: only arrowhead SOLIDs
 // added and the dimensions flagged, every other entity identical (fixlog/steel-bridge.md LDRA).
+// SBLTB (2026-12-08, F_yr of LTB 0.5F_yc): re-recorded; 256 entries change, all LTB sketches of the built-in project (interior 128, exterior 128:
+// the F_nc–L_b curve and L_r it draws); every other drawing identical.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

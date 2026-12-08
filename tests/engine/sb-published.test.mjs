@@ -83,12 +83,12 @@ test('NHI-15-058 Steps 3.8 to 3.10 (positive): Mp, Dp, My, Mn = 1.3RhMy, ductili
 //   C_b: the example uses the 7th Ed. 1.75 - 1.05(f1/f2) + 0.3(f1/f2)^2 = 1.294 (f1/f2 = 24.80/48.67); the 10th Ed. Eq. 6.10.8.2.3b-1 needs the
 //     quarter-point moments, which the example does not give. The example's C_b is entered here.
 //   L_r: published 23.98 ft, close to pi r_t sqrt(E/F_yc) = 23.95 ft, i.e. with F_yc where the formula has F_yr; with the 7th Ed. F_yr = 35 ksi it would be 28.6 ft.
-//     The app: pi r_t sqrt(E/F_yr) with F_yr = 35 ksi = 343.57 in = 28.63 ft. See the [CALC] note below.
-//   F_nc(LTB) with C_b = 1.294: 50.0 ksi published (D6.4.1 limit 20.02 ft >= L_b); the app also reaches R_b R_h F_yc = 50.0 ksi.
-// [CALC] (pending/steel-bridge.md, SBPUB-1): the app's ltbFnc takes F_yr = max(min(0.7F_yc, F_yw), 0.5F_yc) = 35 ksi for LTB too (Eqs.
-//   6.10.8.2.3a-2 and -5); the 10th Ed. defines F_yr there as 0.5F_yc for longitudinally unstiffened webs (25 ksi). Pinned here as the app
-//   computes it (no calculation change, CLAUDE.md §4). With 0.5F_yc: L_r = 406.52 in, F_nc(LTB) = 38.61 ksi at C_b = 1.0 (app 41.40 ksi) and
-//   49.96 ksi at C_b = 1.294 (app 50.00 ksi).
+//     The app (10th Ed. Eq. 6.10.8.2.3a-5, F_yr = 0.5F_yc = 25 ksi): pi r_t sqrt(E/F_yr) = 406.52 in = 33.88 ft.
+//   F_nc(LTB) with C_b = 1.294: 50.0 ksi published (D6.4.1 limit 20.02 ft >= L_b); the app 49.96 ksi (10th Ed. F_yr = 0.5F_yc, below).
+// SBPUB-1, decided 2026-12-08 (engineer; SBLTB, fixlog/steel-bridge.md): the LTB F_yr is 0.5F_yc (10th Ed. Art. 6.10.8.2.3a, Eqs. 6.10.8.2.3a-2
+//   and -5, longitudinally unstiffened web); the FLB F_yr stays max(min(0.7F_yc, F_yw), 0.5F_yc) = 35 ksi (Art. 6.10.8.2.2). Before (pinned here
+//   until then): L_r = 343.57 in, F_nc(LTB) = 41.40 ksi at C_b = 1.0 and 50.00 ksi at C_b = 1.294. Now: L_r = 406.52 in, F_nc(LTB) = 38.61 ksi
+//   at C_b = 1.0 and 49.96 ksi at C_b = 1.294 (worked in tests/engine/sb-ltb-fyr.test.mjs).
 test('NHI-15-058 Steps 3.8 to 3.10 (pier): PNA, Dc, Rb, FLB / LTB Fnc, fbu (6.10.8)', () => {
   const q = cardN.pl.d61, r = locN(1.294), r1 = locN(1);
   assert.equal(q.cs, 'I'); near(q.Yb, 13.10, 0.01, 'Y-bar (published 13.10 in)');
@@ -96,10 +96,10 @@ test('NHI-15-058 Steps 3.8 to 3.10 (pier): PNA, Dc, Rb, FLB / LTB Fnc, fbu (6.10
   near(r.lt.lf, 14 / 5.5, 1e-12, 'lambda_f'); near(r.lt.lpf, 9.2, 0.05, 'lambda_pf'); assert.equal(r.lt.FLB, 50);
   near(r.lt.rt, 3.80, 0.005, 'r_t'); near(r.lt.Lp, 1.1 * r.lt.rt * Math.sqrt(29000 / 50), 1e-9, 'L_p (10th Ed. 1.1 r_t)');
   near(r.lt.Lp / 1.1 / 12, 7.63, 0.01, 'L_p with the 7th Ed. 1.0 factor = published 7.63 ft (r_t rounded to 3.80 there)');
-  near(r.lt.Fyr, 35, 1e-12, 'F_yr used by LTB (app; see [CALC] SBPUB-1)'); near(r.lt.Lr, 343.5705, 1e-3, 'L_r (app)');
+  near(r.lt.Fyr, 35, 1e-12, 'F_yr of FLB'); near(r.lt.FyrL, 25, 1e-12, 'F_yr of LTB (SBLTB)'); near(r.lt.Lr, 406.518, 1e-3, 'L_r (F_yr = 0.5F_yc)');
   near(Math.PI * r.lt.rt * Math.sqrt(29000 / 50) / 12, 23.98, 0.03, 'the published L_r is close to pi r_t sqrt(E/F_yc) = 23.95 ft');
-  assert.equal(r.lt.LTB, 50); assert.equal(r.lt.Fnc, 50);
-  near(r1.lt.LTB, 41.395, 0.001, 'F_nc(LTB) at C_b = 1.0 (app value pinned; 38.61 ksi with F_yr = 0.5F_yc)');
+  near(r.lt.LTB, 49.962, 0.001, 'F_nc(LTB) at C_b = 1.294 (published 50.0 with the 7th Ed. rules)'); assert.equal(r.lt.Fnc, r.lt.LTB);
+  near(r1.lt.LTB, 38.610, 0.001, 'F_nc(LTB) at C_b = 1.0 (41.395 before SBLTB)');
   near(r.Mu, -9621, 0.5, 'Strength I M_u (published -9621)'); near(-r.str.bot, 48.67, 0.005, 'f_bu'); near(r.str.top, 44.14, 0.005, 'tension flange f');
 });
 

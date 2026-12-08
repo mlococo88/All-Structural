@@ -88,5 +88,7 @@ test('DUCT-Q1/Q2 (engineer 2026-12-01): GS5 D_t without the haunch; GS6 kept wit
   const P = W.SBDModel.defaultProject(); P.girders[0].segments.forEach((s, i) => { if (i % 2 === 0) Object.assign(s, { D: 42, botB: 22, botT: 2.90625 }); });
   const V = W.SBDFlexureUI.build({ P, g: 0, src: 'analysis', method: 'auto' }), v = V.rows.find(x => Math.abs(x.x - 43) < 1e-6), v5 = v.checks.find(c => c.id === 'GS5');
   near(v.Dp, 22.7913, 1e-4, 'D_p'); near(v.Dt, 55.65625, 1e-9, 'D_t'); near(v.DtD, 53.65625, 1e-9, 'D_t, GS5'); near(v5.ratio, 1.0113, 1e-4, 'GS5 now'); near(v.Dp / (0.42 * v.Dt), 0.9750, 1e-4, 'before');
-  assert.equal(v5.ok, false); assert.equal(V.gov.gov.id, 'GS5');
+  assert.equal(v5.ok, false); assert.ok(V.gov.gov.ratio >= v5.ratio);
+  // SBLTB (2026-12-08, F_yr of LTB 0.5F_yc): the girder's governing item is now GS7 at a pier (it was GS5 here); GS5 is still NG
+  assert.equal(V.gov.gov.id, 'GS7');
 });

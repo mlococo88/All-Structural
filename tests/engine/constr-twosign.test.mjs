@@ -28,9 +28,10 @@ test('two-sign check at skewed G2 x = 71 ft: the positive pour moment is checked
   // Hand check, positive case (pos section top 16 × 0.75, web 60 × 0.5625, bottom 18 × 1.25: ȳ = 26.495 in, I = 40,759 in⁴, c_top = 35.505 in):
   //   M_c = 1.25(408.45) + 1.50(−7.14) = 499.86 kip-ft; f_bu = 499.86(12)(35.505)/40,759 = 5.225 ksi (top flange in compression);
   //   f_ℓ = 12.50 ksi (skew, first order; L_b ≤ 1.2L_p√(C_b R_b/(f_bu/F_yc)): no amplification);
-  //   GS14 yielding (5.225 + 12.50)/50 = 0.3545 (governs); buckling F_nc = 41.91 ksi with γ_e 9.7961 of the positive-side diagram: (5.225 + 12.50/3)/41.91 = 0.2241.
+  //   GS14 yielding (5.225 + 12.50)/50 = 0.3545 (governs); buckling F_nc = 39.29 ksi with γ_e 9.7961 of the positive-side diagram: (5.225 + 12.50/3)/39.29 = 0.2391
+  //   (SBLTB, engineer decision 2026-12-08: F_yr of LTB = 0.5F_yc, Art. 6.10.8.2.3a, inelastic range; before: F_nc 41.91 ksi, 0.2241).
   near(p.MDCc, 408.45, 0.01, 'M_DCc+'); near(p.Mc, 499.86, 0.01, 'M_c+'); assert.equal(p.conC.lab, 'top'); near(p.conC.f, 5.2252, 1e-4, 'f_bu+');
-  near(ck(p, 'yield').ratio, 0.3545, 1e-4, 'GS14 yield +'); near(p.ltC.npr.ge, 9.7961, 1e-4, 'γ_e +'); near(p.ltC.Fnc, 41.9057, 1e-3, 'F_nc +'); near(ck(p, 'buckling').ratio, 0.2241, 1e-4, 'GS14 buckling +');
+  near(ck(p, 'yield').ratio, 0.3545, 1e-4, 'GS14 yield +'); near(p.ltC.npr.ge, 9.7961, 1e-4, 'γ_e +'); near(p.ltC.Fnc, 39.2858, 1e-3, 'F_nc +'); assert.equal(p.ltC.FyrL, 25); near(ck(p, 'buckling').ratio, 0.2391, 1e-4, 'GS14 buckling +');
   // negative case: as checked before this change (M_c = 1.25(−50.48) + 1.50(−7.14) = −73.81 kip-ft, bottom flange; GS15 tension 0.2654)
   near(n.Mc, -73.781, 0.01, 'M_c−');   /* A2 (2026-11-19): haunch and SIP forms with the pier segments' 18 in top flanges: −73.808 → −73.781 */ assert.equal(n.conC.lab, 'bottom'); near(n.gov.ratio, 0.26543, 1e-4, 'GS15 −'); near(n.ltC.npr.ge, 8.7534, 1e-4, 'γ_e −');
   assert.ok(/Both signs occur here and both are checked/.test(r.steps.find(s => s.id === 'cn.Mc').note), 'the worked M_c names both cases');

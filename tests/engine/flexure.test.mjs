@@ -224,8 +224,10 @@ test('hand check: built-in negative-flexure row (Pier 1), 6.10.8 compression fla
   // R_b: 2D_c/t_w = 109.48 ≤ λ_rw = 5.7√(29000/50) = 137.27 -> R_b = 1.0
   // FLB: λ_f = 18/(2·2) = 4.5 ≤ λ_pf = 0.38√580 = 9.152 -> F_nc,FLB = R_bR_hF_yc = 50 ksi
   // LTB: r_t = 18/√(12(1 + 30.7926(0.5625)/(3·18·2))) = 18/√(12 · 1.16038) = 18/3.7316 = 4.8237 in
-  //   L_p = 1.1(4.8237)√580 = 127.79 in; F_yr = max(min(35, 50), 25) = 35; L_r = π(4.8237)√(29000/35) = 436.19 in; L_b = 240 in
-  //   F_nc,LTB = 1.0[1 − (1 − 35/50)(240 − 127.79)/(436.19 − 127.79)]50 = [1 − 0.3(0.36385)]50 = 44.542 ksi
+  //   L_p = 1.1(4.8237)√580 = 127.79 in; L_b = 240 in
+  //   SBLTB (engineer decision 2026-12-08; 10th Ed. Art. 6.10.8.2.3a): F_yr (LTB) = 0.5F_yc = 25 ksi (F_yr of FLB = max(min(35, 50), 25) = 35 stays)
+  //   L_r = π(4.8237)√(29000/25) = π(4.8237)(34.0588) = 516.13 in (before, F_yr = 35: 436.19 in)
+  //   F_nc,LTB = 1.0[1 − (1 − 25/50)(240 − 127.79)/(516.13 − 127.79)]50 = [1 − 0.5(0.28895)]50 = 42.776 ksi (before [1 − 0.3(0.36385)]50 = 44.542)
   const GS = gdGirderSection(), d = GS.ctx.GM.gs.def, r0 = d.rows[1];
   const prj = { deck: { ts: 8, tdeck: 8.5, haunch: 2, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } } }, mat: { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 }, n: SEC.modularRatio(4, 0.15, 1, 'exact').n, G: FX.factors(), a6: { method: '6108', skews: [] } };
   const r = FX.location({ name: 'Pier 1', region: 'neg', cont: true, plates: { D: 60, tw: 0.5625, topB: 18, topT: 1.5, botB: 18, botT: 2 }, beff: 114, Lb: 20, Cb: 1, fl: 0,
@@ -234,13 +236,18 @@ test('hand check: built-in negative-flexure row (Pier 1), 6.10.8 compression fla
   close(r.card.cr.yb, 3494.05 / 106.55, 1e-12, 'ȳ steel + rebar'); close(r.Dc, 3494.05 / 106.55 - 2, 1e-12, 'D_c');
   assert.equal(r.Rb, 1); close(r.lt.FLB, 50, 1e-12, 'F_nc,FLB');
   const rt = 18 / Math.sqrt(12 * (1 + r.Dc * 0.5625 / 108)); close(r.lt.rt, rt, 1e-12, 'r_t'); close(r.lt.rt, 4.8237, 1e-4, 'r_t (rounded)');
-  close(r.lt.Lp, 1.1 * rt * Math.sqrt(580), 1e-12, 'L_p'); close(r.lt.Lr, Math.PI * rt * Math.sqrt(29000 / 35), 1e-12, 'L_r');
-  close(r.lt.LTB, 44.542, 1e-4, 'F_nc,LTB'); close(r.lt.Fnc, r.lt.LTB, 0, 'F_nc');
+  close(r.lt.Lp, 1.1 * rt * Math.sqrt(580), 1e-12, 'L_p'); close(r.lt.Lr, Math.PI * rt * Math.sqrt(29000 / 25), 1e-12, 'L_r');
+  assert.equal(r.lt.Fyr, 35); assert.equal(r.lt.FyrL, 25); close(r.lt.Lr, 516.13, 1e-5, 'L_r (rounded)');
+  close(r.lt.LTB, 42.776, 1e-4, 'F_nc,LTB'); close(r.lt.Fnc, r.lt.LTB, 0, 'F_nc');
   // f_bu: DC1 on steel, the rest on steel + rebar, bottom fibre (y = 0): f = −M(12)(0 − ȳ)/I = M(12)ȳ/I, compression for M < 0
   const fb = -(1.25 * -2300 * 12 * r.card.s.yb / r.card.s.I + (1.25 * -330 + 1.5 * -380 + 1.75 * -2400) * 12 * r.card.cr.yb / r.card.cr.I);
   close(r.fbuC, fb, 1e-12, 'f_bu'); close(r.checks.find(c => c.id === 'GS7').ratio, fb / r.lt.LTB, 1e-12, 'GS7 ratio');
-  // the worked step of the compression-flange check reads ... ≤ 44.54
-  const st = r.steps.find(x => x.id === 'fx.fnc.ok'); assert.match(STEPS.line(st, false), /≤ 44\.54/); assert.match(st.ref, /AASHTO LRFD 10th Ed\./);
+  // the worked step of the compression-flange check reads ... ≤ 42.78; GS7 = 38.650/42.776 = 0.9035 (before 0.8677)
+  const st = r.steps.find(x => x.id === 'fx.fnc.ok'); assert.match(STEPS.line(st, false), /≤ 42\.78/); assert.match(st.ref, /AASHTO LRFD 10th Ed\./);
+  // SBLTB: the two F_yr worked, each with its article; L_r and the inelastic LTB step with F_yr = 25
+  const sp = id => r.steps.find(x => x.id === id);
+  assert.equal(sp('fx.Fyr').value, 35); assert.match(sp('fx.Fyr').ref, /Art\. 6\.10\.8\.2\.2$/); assert.equal(sp('fx.FyrL').value, 25); assert.match(sp('fx.FyrL').ref, /Art\. 6\.10\.8\.2\.3a/); assert.equal(sp('fx.FyrL').eq, '0.5F_{yc}');
+  assert.match(sp('fx.Lr').sub, /\{25\.00\}/); assert.match(sp('fx.LTB').sub, /\\frac\{25\.00\}\{1\.000\(50\.00\)\}/);
 });
 
 test('hand check: built-in positive-flexure row (Span 1), compact composite section, 6.10.7.1', () => {
@@ -306,7 +313,7 @@ test('SB2-R2: ampFl with f_l = 0 is 0 (was 0 × ∞ = NaN); f_l > 0 with f_bu �
   assert.equal(FX.govern([{ id: 'A', ratio: 1.2, inUse: true }, { id: 'D', ratio: Infinity, inUse: true, ng: FX.AMP_NG }]).id, 'D');
 });
 
-test('SB2-R2 hand check: built-in project, this app\'s analysis, G1 x = 109.99 ft: GS7 1.134 NG governs (was NaN, governing 0.973)', () => {
+test('SB2-R2 hand check: built-in project, this app\'s analysis, G1 x = 110.01 ft: GS7 1.317 NG governs (SBLTB; 1.134 before, NaN before SB2-R2)', () => {
   const A = f => path.join(ROOT, 'apps/steel-bridge', f);
   const U = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', A('engine/model.js'), A('engine/sections.js'), A('engine/flexure.js'), A('engine/owners.js'), 'lldf.js', A('engine/lldf.js'), A('engine/loads.js'),
     A('engine/shear.js'), A('engine/stiffeners.js'), A('engine/analysis.js'), A('engine/fatigue.js'), A('engine/rating.js'), A('engine/framing.js'), A('ui/shear.js'), A('ui/flexure.js'), A('ui/rating.js'));
@@ -314,12 +321,18 @@ test('SB2-R2 hand check: built-in project, this app\'s analysis, G1 x = 109.99 f
   // A3 (2026-11-19): moved from x = 109.99 ft (left of the pier at 110 ft) to 110.01 ft: the row left of the pier now takes its own unbraced segment
   // (90.20 to 110 ft, L_b = 19.80 ft, F_nc 50 ksi, no longer this case); 110.01 ft takes the segment 110 to 133.33 ft that 109.99 ft took before.
   const r = R.flex.rows.find(q => Math.abs(q.x - 110.01) < 1e-6), c = r.checks.find(q => q.id === 'GS7');
-  // f_bu = 39.667 ksi; nonprismatic L_b (6.10.8.2.3c): F_e = γ_e f_bu,gov = 0.88119(39.683) = 34.968 ksi = F_cr = F_nc,LTB; F_nc,FLB = 50 -> F_nc = 34.968
-  // f_bu/F_cr = 1.1344 ≥ 1: AF undefined; f_l = 0 -> amplified f_l = 0; GS7 = (39.667 + 0/3)/34.968 = 1.1344 (before: NaN, not reported)
-  // (the Rating tab's framing gives 39.670 / 34.968 here: L_b from the project's cross-frames)
-  assert.ok(Math.abs(r.fbuC - 39.667) < 0.01 && Math.abs(r.lt.Fcr - 34.968) < 0.01 && r.lt.Fnc === r.lt.Fcr && r.fbuC >= r.lt.Fcr, `${r.fbuC} ${r.lt.Fcr}`);
-  assert.equal(r.am.fl, 0); assert.ok(Math.abs(c.ratio - r.fbuC / r.lt.Fnc) < 1e-12 && Math.abs(c.ratio - 1.1344) < 1e-3, c.ratio); assert.equal(c.ok, false);
-  assert.equal(R.flex.gov.gov.id, 'GS7'); assert.ok(R.flex.gov.gov.ratio > 1.134);
+  // f_bu = 39.67 ksi; nonprismatic L_b (6.10.8.2.3c): F_e = γ_e f_bu,gov = 0.88110(39.686) = 34.968 ksi = F_cr; r_t = (L_b/π)√(F_e/E) =
+  // (279.96/π)√(34.968/29000) = 3.0944 in (Eq. 6.10.8.2.3c-3); L_p = 1.1(3.0944)√580 = 81.976 in; L_b = 23.33 ft = 279.96 in, C_b = 1.0.
+  // SBLTB (engineer decision 2026-12-08; 10th Ed. Art. 6.10.8.2.3a): F_yr (LTB) = 0.5F_yc = 25 ksi: L_r = π(3.0944)√(29000/25) = 331.10 in ≥ L_b:
+  //   inelastic, F_nc,LTB = [1 − (1 − 25/50)(279.96 − 81.976)/(331.10 − 81.976)]50 = [1 − 0.5(0.79472)]50 = 30.132 ksi; F_nc,FLB = 50 -> F_nc = 30.132
+  //   (before: F_yr = 35, L_r = π(3.0944)√(29000/35) = 279.83 in < L_b: elastic, F_nc = F_cr = 34.968 ksi, GS7 = 1.1344)
+  // f_bu/F_cr = 1.1345 ≥ 1: AF undefined; f_l = 0 -> amplified f_l = 0; GS7 = (39.672 + 0/3)/30.132 = 1.3166 (before SB2-R2: NaN, not reported)
+  // (the Rating tab's framing: L_b from the project's cross-frames)
+  assert.ok(Math.abs(r.fbuC - 39.667) < 0.01 && Math.abs(r.lt.Fcr - 34.968) < 0.01 && r.fbuC >= r.lt.Fcr, `${r.fbuC} ${r.lt.Fcr}`);
+  assert.ok(Math.abs(r.lt.Lr - 331.10) < 0.01 && r.lt.Lr > r.Lb * 12 && Math.abs(r.lt.Lp - 81.976) < 0.001 && r.lt.FyrL === 25, `${r.lt.Lr} ${r.lt.Lp}`);
+  assert.ok(Math.abs(r.lt.Fnc - 30.132) < 0.001 && r.lt.Fnc === r.lt.LTB, `${r.lt.Fnc}`);
+  assert.equal(r.am.fl, 0); assert.ok(Math.abs(c.ratio - r.fbuC / r.lt.Fnc) < 1e-12 && Math.abs(c.ratio - 1.3166) < 1e-3, c.ratio); assert.equal(c.ok, false);
+  assert.equal(R.flex.gov.gov.id, 'GS7'); assert.ok(R.flex.gov.gov.ratio > 1.316);
   R.flex.rows.forEach(q => q.checks.forEach(k => assert.ok(k.na != null || k.ratio === undefined || !Number.isNaN(k.ratio), `${q.name} ${k.id} NaN`)));
   // with f_l = 7.5 ksi the amplification is undefined: NG with the reason, ∞, governs
   const F = FX.fromPayload(R.pl, { owner: 'AASHTO', Lb: 25 }), G = FX.girder(F.locs.map(L => ({ ...L, fl: 7.5 })), F.prj, { supports: F.supports });
