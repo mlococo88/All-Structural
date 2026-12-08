@@ -52,7 +52,7 @@ try {
   assert.ok(await p.$('#sc-skewvx'), 'taper note on the stud card'); assert.ok(await p.$('#sc-edition-steps'), 'the note above the stud steps');
   if (shots) { await p.$eval('#sc-edition', n => n.scrollIntoView({ block: 'start' })); await p.screenshot({ path: path.join(shots, 'stud-edition.png') }); }
   // 4. deflection on the bridge stiffness
-  await otab(p, 'defl', '#df-bridge-ei');
+  await otab(p, 'defl', '#df-basis'); await p.click('#df-basis summary'); await p.waitForSelector('#df-bridge-ei');   // DFORG (2026-12-08): the stiffness note is in the collapsible Basis card
   assert.match(await p.$eval('#df-bridge-ei', n => n.textContent), /shared equally \(2\.5\.2\.6\.2\)/); assert.ok(await p.$('[id="st-an.defl.EI1"]'));
   const dl = await p.evaluate(() => { const P = JSON.parse(localStorage.getItem('sbd2.project.current')), a = window.SBDAnalysis.analyzeGirder(P, 0), e = window.SBDAnalysis.analyzeGirder(P, 1); return { a: a.lld.map(q => q.d), e: e.lld.map(q => q.d), same: a.bEI.same, Io: a.lld[1].EI.Iown, Ia: a.lld[1].EI.Iavg }; });
   assert.equal(dl.same, false); assert.ok(dl.Ia > dl.Io); dl.a.forEach((v, k) => assert.ok(Math.abs(v - dl.e[k]) < 1e-9, `span ${k + 1}: exterior = interior`));
