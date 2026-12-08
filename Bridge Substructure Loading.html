@@ -5206,7 +5206,7 @@ const IC = (function () {
    or the project file). The tab is not stored in P.ui.tab (as the Report tab): SLDW.on.
    ===================================================================== */
 const SLDW_PAPER = { D: { W: 34, H: 22, m: 0.5, tb: 1.75, th: 0.10, name: 'D, 34 × 22 in' }, B: { W: 17, H: 11, m: 0.375, tb: 1.0, th: 0.08, name: 'B, 17 × 11 in' } };
-const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1' };
+const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1', sel: new Set(), rng: '' };   // SLSEL: sel, the ticked sheet ids (in memory only, not saved)
 const sldwScName = N => `1" = ${N}'-0"`;
 const sldwLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { } return null; };
 /* the tab (and unit) where each sheet's content is worked (CLAUDE.md §6) */
@@ -5375,6 +5375,21 @@ function sldwDownload() {
 /* the sheets of the open project, kept until the project or the paper changes (not saved) */
 function sldwGet(paper) { const key = JSON.stringify(Object.assign({}, P, { ui: undefined })) + '|' + paper;
   if (!SLDW.B || SLDW.key !== key) { SLDW.B = sldwBuild(paper); SLDW.key = key; } return SLDW.B; }
+/* SLSEL (2026-12-08, engineer's request carried from Steel Bridge SBSEL): print or download any assortment of sheets. sldwRange("5-10, 12")
+   -> { nums, bad } (numbers and ranges split on commas / semicolons / spaces, either way round, an en dash read as a hyphen); sldwRuns(ns)
+   -> "2, 5-7, 9"; sldwSubsetDXF(D, list): the sheets' own entity ranges (i0..i1) of the built drawing in a new drawing with D's layers,
+   linetypes and dimension styles, written by the same writer (each sheet keeps its place in model space and its "n OF N"; D and the full
+   file are not changed). Export only. */
+function sldwRange(t) {
+  const nums = new Set(), bad = [];
+  String(t || '').replace(/[–—]/g, '-').split(/[,;\s]+/).filter(Boolean).forEach(q => {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(q); if (!m) { bad.push(q); return; }
+    const a = +m[1], b = m[2] == null ? a : +m[2]; if (Math.abs(b - a) > 999) { bad.push(q); return; }
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) nums.add(i); });
+  return { nums: [...nums].sort((x, y) => x - y), bad };
+}
+const sldwRuns = ns => { const out = []; for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j > i ? `${ns[i]}-${ns[j]}` : `${ns[i]}`); i = j; } return out.join(', '); };
+function sldwSubsetDXF(D, list) { const D2 = SharedDxf.drawing(); D2.E = [].concat(...list.map(s => D.E.slice(s.i0, s.i1))); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds; return D2.toDXF({ ltscale: 1 }); }
 /* the Drawings tab (CLAUDE.md §6: the note says what the drawings are; each sheet links to the tab where its content is worked) */
 function sldwRender() {
   const T = document.getElementById('tab-drawings'); if (!T) return;
@@ -5391,15 +5406,22 @@ function sldwRender() {
       <label>Sheet <select id="sldwSheet">${B.S.map(s => `<option value="${esc(s.id)}"${s === cur ? ' selected' : ''}>${s.n}. ${esc(s.title)}</option>`).join('')}</select></label>
       <button type="button" class="btn btn-sm" id="sldwDxf">Download DXF (${B.S.length} sheets)</button>
       <button type="button" class="btn btn-sm" id="sldwPrint1" title="Print the sheet shown on one 11 x 17 in landscape page">Print sheet</button>
-      <button type="button" class="btn btn-sm" id="sldwPrintAll" title="Print every sheet, one 11 x 17 in landscape page each">Print all sheets (${B.S.length})</button></div>
+      <button type="button" class="btn btn-sm" id="sldwPrintAll" title="Print every sheet, one 11 x 17 in landscape page each">Print all sheets (${B.S.length})</button>
+      <button type="button" class="btn btn-sm sldw-psel" title="Print the sheets ticked in the Sheets list, in sheet order, one 11 x 17 in landscape page each">Print selected (<span class="sldw-n">0</span>)</button>
+      <button type="button" class="btn btn-sm sldw-xsel" title="Download a DXF of the sheets ticked in the Sheets list">Download DXF of selected (<span class="sldw-n">0</span>)</button></div>
     <div class="note slNL" style="padding:6px 0 0">${slNL('The drawings are schematic: they are generated from the inputs and the results as computed (nothing new is calculated) and are not construction drawings.', [
       ['Scale:', `each sheet is paper ${esc(PA.name)} at the smallest standard scale 1" = N'-0" at which it fits (in its title block and below); text plots at about ${PA.th.toFixed(2)} in.`],
       ['Simplifications:', 'the unit elevations are drawn along the bearing line (skewed lengths), looking ahead station, with the back bearing row at a joint; the plan shows the bearing layout and footing outlines; piles are drawn to a nominal 8 ft below the ground; girders, bearings and pedestals use the entered dimensions with a minimum drawn size; load diagrams show unfactored loads; labels are moved clear of other text and lines.'],
       ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD; dimensions are DIMENSION entities with filled arrowheads, their text in feet-inches to the nearest 1/16 in (each length dimensioned on its own; the tab graphics show the same text, with ticks). The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
-      ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`]])}</div></div></div>
+      ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`],
+      ['Selected sheets:', 'tick sheets in the Sheets list (or type numbers such as 5-10, 12) to print them, in sheet order, or to download a DXF of only those sheets (each at its place and with its sheet number of the full set). The ticks are kept while this page is open, also across a paper change (a sheet that is not in the current set is not printed or written), and are not saved.']])}</div></div></div>
     <div class="card"><div class="card-h"><h2>${cur.n}. ${esc(cur.title)}</h2><span class="sub">Scale ${esc(cur.scale)}${cur.over ? ' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>' : ''} · worked in: ${wk(cur)}</span></div><div class="card-b">
       <div class="sldw-box"></div><div class="note" style="padding:6px 0 0">Wheel: zoom about the cursor · drag: pan · pinch on a touch screen · double-click or double-tap: fit · + / − / Fit buttons.</div></div></div>
-    <div class="card"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it</span></div><div class="card-b"><div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>`;
+    <div class="card"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it; tick sheets to print or download them</span></div><div class="card-b">
+      <div class="sldw-bar sldw-selbar"><span><b class="sldw-cnt">0</b> of ${B.S.length} sheets selected</span><button type="button" class="btn btn-sm" id="sldwAll">All</button><button type="button" class="btn btn-sm" id="sldwNone">None</button>
+        <label>Sheets <input type="text" id="sldwRng" class="sldw-rng" placeholder="5-10, 12" value="${esc(SLDW.rng)}" aria-label="Sheet numbers to tick"></label><button type="button" class="btn btn-sm" id="sldwTick">Tick</button>
+        <button type="button" class="btn btn-sm sldw-psel">Print selected (<span class="sldw-n">0</span>)</button><button type="button" class="btn btn-sm sldw-xsel">Download DXF of selected (<span class="sldw-n">0</span>)</button><span class="sldw-msg note" style="padding:0" role="status"></span></div>
+      <div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><label class="sldw-ck"><input type="checkbox" data-dsel="${esc(s.id)}"${SLDW.sel.has(s.id) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>`;
   SharedDxf.viewer(T.querySelector('.sldw-box'), SharedDxf.sheetSVG(B.D, cur), { height: '62vh' });
   // thumbnails: each sheet as an image (not in the page's DOM), made when it scrolls into view
   const mk = img => { if (img.getAttribute('src')) return; const s = B.S[+img.dataset.src - 1]; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(SharedDxf.sheetSVG(B.D, s)); };
@@ -5409,17 +5431,38 @@ function sldwRender() {
   const pick = id => { SLDW.cur = id; sldwLs(SLDW.kSheet, id); sldwRender(); const c = T.querySelector('.sldw-box'); if (c) c.closest('.card').scrollIntoView({ block: 'nearest' }); };
   T.querySelector('#sldwSheet').addEventListener('change', e => pick(e.target.value));
   T.querySelector('#sldwPaper').addEventListener('change', e => { SLDW.paper = e.target.value === 'B' ? 'B' : 'D'; sldwLs(SLDW.kPaper, SLDW.paper); sldwRender(); });
-  T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk')) return; pick(el.dataset.sldw); };
-    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
+  T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk, label, input')) return; pick(el.dataset.sldw); };
+    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk, label, input')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
   T.querySelector('#sldwDxf').addEventListener('click', () => sldwDownload());
-  const prt = list => SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [17, 11] });
+  const prt = list => { if (list.length) SharedDxf.printSheets(list.map(s => ({ svg: SharedDxf.sheetSVG(B.D, s), title: s.title })), { paper: [17, 11] }); };
   T.querySelector('#sldwPrint1').addEventListener('click', () => prt([cur]));
   T.querySelector('#sldwPrintAll').addEventListener('click', () => prt(B.S));
+  /* SLSEL (2026-12-08): the ticked sheets (by sheet id, in memory), updated in place without a redraw */
+  const selList = () => B.S.filter(s => SLDW.sel.has(s.id)), msg = T.querySelector('.sldw-msg');
+  const refreshSel = () => { const n = selList().length; T.querySelectorAll('.sldw-n, .sldw-cnt').forEach(e => { e.textContent = n; });
+    T.querySelectorAll('.sldw-psel, .sldw-xsel').forEach(b => { b.disabled = !n; });
+    T.querySelectorAll('[data-dsel]').forEach(c => { c.checked = SLDW.sel.has(c.dataset.dsel); }); };
+  T.querySelectorAll('[data-dsel]').forEach(c => c.addEventListener('change', () => { if (c.checked) SLDW.sel.add(c.dataset.dsel); else SLDW.sel.delete(c.dataset.dsel); refreshSel(); }));
+  T.querySelector('#sldwAll').addEventListener('click', () => { B.S.forEach(s => SLDW.sel.add(s.id)); msg.textContent = ''; refreshSel(); });
+  T.querySelector('#sldwNone').addEventListener('click', () => { B.S.forEach(s => SLDW.sel.delete(s.id)); msg.textContent = ''; refreshSel(); });
+  const rng = T.querySelector('#sldwRng'), tick = () => { SLDW.rng = rng.value; const r = sldwRange(rng.value), byN = new Map(B.S.map(s => [s.n, s.id])), none = r.nums.filter(k => !byN.has(k));
+    r.nums.forEach(k => { if (byN.has(k)) SLDW.sel.add(byN.get(k)); });
+    msg.textContent = [r.bad.length ? `not read: ${r.bad.join(' ')}` : '', none.length ? `no sheet ${sldwRuns(none)} (sheets 1 to ${B.S.length})` : ''].filter(Boolean).join('; '); refreshSel(); };
+  T.querySelector('#sldwTick').addEventListener('click', tick);
+  rng.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tick(); } });
+  T.querySelectorAll('.sldw-psel').forEach(b => b.addEventListener('click', () => prt(selList())));
+  T.querySelectorAll('.sldw-xsel').forEach(b => b.addEventListener('click', () => { const list = selList(); if (!list.length) return;
+    const txt = sldwSubsetDXF(B.D, list), chk = SharedDxf.validate(txt);
+    if (!chk.ok) { flash('The DXF file failed its structure check: ' + chk.errors.slice(0, 3).join('; '), 'fail'); return; }
+    SharedDxf.download(txt, `${fname()}_substructure_sheets_${sldwRuns(list.map(s => s.n)).replace(/, /g, '_')}.dxf`);
+    flash(`DXF written: ${list.length} of ${B.S.length} sheets (${sldwRuns(list.map(s => s.n))}; paper ${SLDW_PAPER[B.paper].name}).`); }));
+  refreshSel();
 }
 (function () {
   const css = document.createElement('style'); css.textContent = `.sldw-bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.88rem}.sldw-bar label{max-width:100%}.sldw-bar select{max-width:min(100%,360px)}
     .sldw-box{border:1px solid var(--border);background:#fff}.sldw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-    .sldw-th{border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;font-size:.84rem;min-width:0;overflow-wrap:anywhere}.sldw-th.on{outline:2px solid var(--blue)}.sldw-th img{display:block;width:100%;aspect-ratio:17/11;background:#fff;border:1px solid var(--border);margin-bottom:4px}`;
+    .sldw-th{border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;font-size:.84rem;min-width:0;overflow-wrap:anywhere}.sldw-th.on{outline:2px solid var(--blue)}.sldw-th img{display:block;width:100%;aspect-ratio:17/11;background:#fff;border:1px solid var(--border);margin-bottom:4px}
+    .sldw-selbar{margin-bottom:8px}.sldw-rng{width:9em;max-width:100%}.sldw-ck{display:inline-flex;align-items:center;margin-right:4px;vertical-align:middle;cursor:pointer}.sldw-ck input{margin:0}`;
   document.head.appendChild(css);
   /* the tab after the load tabs, before Manual and Report; not in TABS (never stored in P.ui.tab, as the Report tab) */
   const bt = buildTabs; buildTabs = function () { const r = bt.apply(this, arguments);
