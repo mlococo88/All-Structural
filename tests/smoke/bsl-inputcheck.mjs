@@ -182,6 +182,7 @@ if (REF) {
   };
   const DUMP = async j => {
     const sleep = ms => new Promise(r => setTimeout(r, ms)), jj = JSON.parse(JSON.stringify(j)); jj.ui = Object.assign({}, jj.ui, { tab: 'manual' }); openProject(jj, 'probe'); await sleep(300);
+    if (typeof eqAmpCard === 'function') window.eqAmpCard = () => '';   // SLRD (2026-12-08): the new displacement-amplification card (display only; tests/smoke/bsl-disp-amp.mjs) switched off, so the Seismic tab and the Report compare with REF
     const o = { tabs: {}, num: {} }, fl = v => JSON.stringify(v, (k, x) => (x instanceof Float64Array || Array.isArray(x)) ? Array.from(x).map(y => typeof y === 'number' ? +y.toPrecision(12) : y) : x);
     const ids = TABS.filter(t => t !== '|' && t[0] !== 'v3d').map(t => t[0]);
     for (let k = 0; k < P.units.length; k++) { P.ui.sel = k;
