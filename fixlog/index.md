@@ -4746,5 +4746,5 @@ Pending log items (pending/index.md): "§6 worked Fnc/Mnc still shown as a label
 
 ### How verified
 - New `tests/smoke/index-fnc.mjs` (seeds 5 Steel Calc zones over the `lfr` case of index-report.mjs): check-case values, worked lines, 5 "Show the work" boxes and 1 rolled hint on the cards, the Report §4 subsection, "Save PDF" after Print report with no library loaded at start-up, and with `--pdf` the PDF (`Three Span-report.pdf`, 43 pages, outline = the 7 § sections, §4 lines in its text); stored cfg and zones unchanged; 0 console errors. Passes.
-- check-syntax; smokes index-mbe4-values, index-ps-ft-dt, index-pslink-removed, list-input --part index (see the commit / report for results).
+- check-syntax: all scripts pass. Smokes index-mbe4-values, index-ps-ft-dt, index-pslink-removed: all passed. `tests/smoke/list-input.mjs --part index`: results, page text and saved data identical to its base (the new lines sit in closed boxes and on the Report step, which it does not read). Engine tests named by `tests/engine/affected.mjs` (34 files, QUICK=1, batches of 10): 305 passed, 0 failed.
 - **Saved data:** none (§5): no key, no field written. **Other copies:** none.
