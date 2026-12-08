@@ -13,6 +13,12 @@
 //      ABEL (2026-11-10): the same projects again with a beam seat elevation (panel I-1): the "EL." marks stay clear of every other text.
 //      ABSS (2026-11-10): the engineer's case e = 10 in, d_sh = 30 in, t = 15 in (and d_sh < t): also no text of sheet 1 crossed by a dimension (without the EL. marks; with them the sheet drops to 3/16" and the seat dimensions crowd, as before).
 //      ABEL2 (2026-11-10): and again with the bearing height, girder + haunch + deck and pile length (top of bearing / deck, pile tips).
+//      LDRA / LDRO / DIM16 (2026-12-08, the Steel Bridge drawing upgrades): every callout leader (layer AB-LEADER) ends at the part in a filled
+//      (opaque SOLID) arrowhead, every dimension has arrowheads (style SDA…), no leader starts in or crosses a text, and the dimensions are
+//      written to 1/16 in (SharedDxf.fmtFtIn16).
+//   4. (run before 3) SFIL (2026-12-08): the section fills, per browser key abutcalc_dwgFill_v1 (default Color): Off adds nothing; Color, Hatch and
+//      Color + hatch add only background entities (every other entity of every sheet as Off), on sheets 1 and 3 (and the detail sections), none
+//      on the footing plan; the fill triangles add up to their polygons; DXF valid.
 //   3. The Drawings tab opens, previews, picks a sheet (per-browser key abutcalc_dwgSheet_v1, not in S), "Download DXF" saves a valid file;
 //      no horizontal scroll at 390 px; no console errors.
 //   node tests/smoke/abutment-drawings.mjs
@@ -20,7 +26,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { openPage, REPO } from '../lib.mjs';
-import { textOverlaps, describe, textLineHits, describeHit } from '../engine/overlap.mjs';
+import { textOverlaps, describe, textLineHits, describeHit, textBoxes, segHitsPoly } from '../engine/overlap.mjs';
 
 const ctx = { window: {} }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(REPO, 'shared/dxf.js'), 'utf8'), ctx); const X = ctx.window.SharedDxf;
 let fails = 0; const check = (ok, m) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${m}`); if (!ok) fails++; };
@@ -91,12 +97,12 @@ console.log('2. Drawings: sheets, DXF validity, no overlapping text');
   // bearing, top of deck, pile tips and pile heads marked on the section, seat and joint sheets)
   for (const [nm, su] of Object.entries(base))
     cases[nm + ', seat El. 52.00 + bearing, deck, pile length'] = eval('() => { (' + su.toString() + ')(); S.geom.elSeat = 52; S.geom.elBrgH = 6; S.geom.elGird = 54; S.geom.elHaunch = 2; S.geom.elDeck = 8; S.piles.elLpile = 40; }');
-  let n = 0;
+  let n = 0; const st = { ld: 0, dims: 0 };
   for (const [nm, su] of Object.entries(cases)) {
     const r = await withCase(p, su, () => { const B = abdwBuild(window.LAST_R), t = B.D.toDXF({ ltscale: 1 }), G = B.G;
       // ABD2: the sheets expected from the inputs (the first three always; then the detail sheets that apply)
       const want = ['sec', 'plan', 'bars'].concat(G.ap ? ['apslab'] : [], G.integ ? [] : ['seat'], ['joint'], S.wing.on && window.LAST_R.wing ? ['wing'] : [], ['notes']);
-      return { valid: SharedDxf.validate(t), want, sheetNo: B.S.map(s => s.sheetEnt.s), sheets: B.S.map(s => ({ id: s.id, k: s.k, over: s.over, E: B.D.E.slice(s.i0, s.iC) })) }; });
+      return { fmt16: B.D.fmt === SharedDxf.fmtFtIn16, valid: SharedDxf.validate(t), want, sheetNo: B.S.map(s => s.sheetEnt.s), sheets: B.S.map(s => ({ id: s.id, k: s.k, over: s.over, E: B.D.E.slice(s.i0, s.iC) })) }; });
     if (r.err) { check(false, `${nm}: ${r.err}`); continue; }
     const ids = r.sheets.map(s => s.id).join(',');
     check(r.valid.ok && ids === r.want.join(',') && r.sheetNo.every((t, j) => t === `${j + 1} OF ${r.sheets.length}`), `${nm}: ${r.sheets.length} sheets (${r.sheets.map(s => s.id + ' 1:' + s.k).join(', ')}), expected ${r.want.join(',')}, numbered N OF ${r.sheets.length}, DXF valid${r.valid.ok ? '' : ': ' + r.valid.errors.slice(0, 3).join('; ')}`);
@@ -104,9 +110,47 @@ console.log('2. Drawings: sheets, DXF validity, no overlapping text');
       check(!s.over && ov.length === 0, `${nm}, ${s.id}: fits the sheet, ${ov.length} text overlaps${ov.length ? ': ' + ov.slice(0, 4).map(describe).join(' | ') : ''}`);
       // ABSS (engineer report 2026-11-10): on the stem-shelf section, no text crossed by a dimension (the BEARING label, D_SH, E, the step)
       if (/ABSS/.test(nm) && !/seat El/.test(nm) && s.id === 'sec') { const hd = textLineHits({ E: s.E }, X).filter(q => /^DIM/.test(q.e)); n++;
-        check(hd.length === 0, `${nm}, sec: ${hd.length} texts crossed by a dimension${hd.length ? ': ' + hd.slice(0, 3).map(describeHit).join(' | ') : ''}`); } }
+        check(hd.length === 0, `${nm}, sec: ${hd.length} texts crossed by a dimension${hd.length ? ': ' + hd.slice(0, 3).map(describeHit).join(' | ') : ''}`); }
+      // LDRA / LDRO (2026-12-08)
+      const ld = s.E.filter(e => e.t === 'LINE' && /LEADER$/.test(e.l)), ar = s.E.filter(e => e.t === 'SOLID' && e.op), TB = textBoxes({ E: s.E }, X), dims = s.E.filter(e => e.t === 'DIM');
+      const tipOk = ar.every(a => ld.some(e => Math.hypot(e.pts[0][0] - a.pts[0][0], e.pts[0][1] - a.pts[0][1]) < 1e-9));
+      const cross = []; ld.forEach(e => TB.forEach(b => { if (segHitsPoly(b.poly, e.pts)) cross.push(`"${b.s}" by the leader at (${e.pts[0].map(v => v.toFixed(0))})`); }));
+      st.ld += ld.length / 2; st.dims += dims.length;
+      check(ar.length * 2 === ld.length && tipOk && dims.every(d => d.ar === 1) && cross.length === 0, `${nm}, ${s.id}: ${ld.length / 2} leaders, ${ar.length} arrowheads at their tips; ${dims.length} dimensions with arrowheads; ${cross.length} texts crossed by a leader${cross.length ? ': ' + cross.slice(0, 3).join(' | ') : ''}`); }
+    check(r.fmt16, `${nm}: dimensions to 1/16 in (fmtFtIn16)`);
   }
-  console.log(`       ${n} sheet drawings checked`);
+  console.log(`       ${n} sheet drawings checked; ${st.ld} leaders, ${st.dims} dimensions (LDRA / LDRO)`); check(st.ld > 500 && st.dims > 500, 'leaders and dimensions checked');
+  check(!o.errs.length, `console errors: ${o.errs.length} ${o.errs.slice(0, 3).join(' | ')}`);
+  await o.b.close(); }
+
+console.log('4. Section fills (SFIL, 2026-12-08): Off / Color / Hatch / Color + hatch');
+{ const o = await openPage(FILE, { vw: 1400, vh: 1000 }), p = o.p; await ready(p);
+  const fcases = { 'default (spread footing)': () => {}, 'pile footing + slab': () => { S.apSlab.on = true; S.fnd.branch = 'pile'; },
+    'stem shelf e = 10 in + slab': () => { S.apSlab.on = true; S.geom.bwOff = 10; S.geom.shD = 30; S.apSlab.t = 1.25; }, 'semi-integral + slab': () => { S.iab.type = 'semi'; S.apSlab.on = true; },
+    'integral + slab': () => { S.iab.type = 'integral'; S.apSlab.on = true; } };
+  const area = P => Math.abs(P.reduce((a, q, i) => { const r = P[(i + 1) % P.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
+  for (const [nm, su] of Object.entries(fcases)) {
+    const r = await withCase(p, su, () => { const out = {};
+      for (const m of ['off', 'color', 'hatch', 'both']) { localStorage.setItem('abutcalc_dwgFill_v1', m); const B = abdwBuild(window.LAST_R);
+        out[m] = { valid: SharedDxf.validate(B.D.toDXF({ ltscale: 1 })).ok, layers: Object.keys(B.D.L), sheets: B.S.map(s => ({ id: s.id, k: s.k, E: B.D.E.slice(s.i0, s.iC) })) }; }
+      localStorage.removeItem('abutcalc_dwgFill_v1'); out.def = abdwFillMode(); return out; });
+    if (r.err) { check(false, `${nm}: ${r.err}`); continue; }
+    const strip = E => JSON.stringify(E.filter(e => !e.bg)), off = r.off;
+    check(off.valid && !off.layers.some(l => /-(FILL|HATCH)$/.test(l)) && off.sheets.every(s => s.E.every(e => !e.bg)), `${nm}: Off: no fill layer, no background entity`);
+    for (const m of ['color', 'hatch', 'both']) { const R = r[m];
+      const same = R.sheets.length === off.sheets.length && R.sheets.every((s, i) => s.id === off.sheets[i].id && s.k === off.sheets[i].k && strip(s.E) === strip(off.sheets[i].E));
+      const fill = R.sheets.map(s => ({ id: s.id, f: s.E.filter(e => e.bg && /-FILL$/.test(e.l)).length, h: s.E.filter(e => e.bg && /-HATCH$/.test(e.l)).length }));
+      const secs = fill.filter(q => q.id === 'sec' || q.id === 'bars'), plan = fill.find(q => q.id === 'plan');
+      const wantF = m !== 'hatch', wantH = m !== 'color';
+      // each fill polygon: its triangles' areas add up to the polygon carried for the preview
+      let areaOk = true; R.sheets.forEach(s => { let P = null, sum = 0; const flush = () => { if (P && Math.abs(sum - area(P)) > 1e-6 * Math.max(1, area(P))) areaOk = false; };
+        s.E.filter(e => e.bg && e.t === 'SOLID').forEach(e => { if (e.pp) { flush(); P = e.pp; sum = 0; } sum += area(e.pts); }); flush(); });
+      const ops = R.sheets.flatMap(s => s.E.filter(e => e.bg && e.t === 'SOLID').map(e => e.fo));
+      check(R.valid && same && secs.every(q => (q.f > 0) === wantF && (q.h > 0) === wantH) && plan.f + plan.h === 0 && areaOk && ops.every(v => v === (m === 'both' ? 0.3 : 0.5)),
+        `${nm}: ${m}: every other entity as Off (same sheets and scales); fills ${secs.map(q => q.id + ' ' + q.f + ' / ' + q.h).join(', ')}; plan none; areas add up; opacity ${[...new Set(ops)].join()}; DXF valid`);
+    }
+    check(r.def === 'color', `${nm}: default Color (${r.def})`);
+  }
   check(!o.errs.length, `console errors: ${o.errs.length} ${o.errs.slice(0, 3).join(' | ')}`);
   await o.b.close(); }
 

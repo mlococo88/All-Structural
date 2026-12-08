@@ -17647,3 +17647,117 @@ Engineer decision 2026-11-10 (geometry). AASHTO LRFD 10th Ed. (2024): 5.6.5 / Fi
 - **Fix:** in `shared/abutment-def.js` (see `fixlog/shared-abutment-def.md`, ABCF2) the row is renamed "Height of BR and CE" and its calculator column now says what the calculator does: its own BR with the couple P_BR = BR·h/L (Tab 1 §1.6a, AB-1 since 2026-11-12; the row still said "without the 6 ft above-deck couple"), an imported BR keeps its couple, and CE as entered or imported, its couple included, at the bridge seat (Tab 1 §1.6b). "the calculator has no CE" removed. No change to `abutment_calculator.html` or to the test.
 - **Check case:** SubLoads, pull of the calculator's abutment (test part B2): "Not applied (information)" lists "Height of BR and CE" (before: "Height of BR (and CE)"); no other row changes.
 - **How verified:** `node tests/engine/run.mjs abutment-def` (12 passed), `node tests/check-syntax.mjs`; the browser smoke test runs in CI (no browser can be installed in the session that made this change).
+
+## 2026-12-08 — overnight run: Drawings tab upgrades carried from Steel Bridge (LDRA, DIM16, LDRO, SFIL, ABSEL)   [drawing / export only: no computed result, no saved-data format change; DXF output changes]
+- **Why:** pending/abutment_calculator.md notes of 2026-12-08 from the steel-bridge chat (the engineer asked to carry the drawing upgrades and the sheet selection to the other drawing apps): (1) filled arrowheads on dimensions and leaders (LDRA), (2) feet-inch dimensions to 1/16 in (DIM16), (3) no callout leader starting in or crossing a text (LDRO), (4) section fills (SFIL), and the sheet selection for print / DXF (SBSEL). Only the opt-in flags already in `shared/dxf.js` are used (`drawing({ dimArrows, fmt })`, `D.solid(…, { opaque })`, background entities `{ bg, color, opacity, poly, noPreview }`); `shared/dxf.js` is not changed.
+- **Not applicable / not done here:** DIM16 `close` (chained runs "n@s = sum"): this tool writes every chain as single dimensions (its own `chainH` / `chainV`), so no run text exists to close. SBTB: the title block is already 1.0 in tall on the 17 × 11 sheet (`ABDW.tbH`), nothing to shrink. (5) Unicode in the preview: already done by #1864 (DXUN). (7) Bookmarked PDF of the report: its own entry.
+- **Where (all in `abutment_calculator.html`, the DRAWINGS tab script):**
+  1. LDRA + DIM16, `abdwBuild`, anchor `const D=SharedDxf.drawing(`. Before: `const D=SharedDxf.drawing({prefix:"AB-"}), SH=[], P=S.proj||{}, G=abdwGeo(R), FI=SharedDxf.fmtFtIn, IN=SharedDxf.fmtIn;` After: `const D=SharedDxf.drawing({prefix:"AB-",dimArrows:true,fmt:SharedDxf.fmtFtIn16}), SH=[], P=S.proj||{}, G=abdwGeo(R), FI=SharedDxf.fmtFtIn16, IN=SharedDxf.fmtIn;` (every dimension: style `SDA<k>`, DIMASZ 0.75 h, filled arrowheads; every feet-inch dimension and label written by `FI` to the nearest 1/16 in; `fmtIn` labels (covers, bar sizes entered in inches) unchanged). `abdwGeo`, integral pile text: `SharedDxf.fmtFtIn(f(I.sp))` → `SharedDxf.fmtFtIn16(f(I.sp))`.
+  2. LDRA + LDRO, `abdwBuild` helpers `free` and `lead` (anchor `function lead(x,y,xt,yt,s,j,hh)`). Before:
+```js
+  /* a label at (x, y), moved down / up in steps of 1.5 heights to the first free place (dir 0: both ways, -1 down only, 1 up only) */
+  function free(l,x,y,hh,s,j,rot,dir){ const B=boxes(), st=1.5*hh, tries=[0]; for(let n=1;n<=14;n++){ if(dir!==1) tries.push(-n*st); if(dir!==-1) tries.push(n*st); }
+    const ver=Math.abs((rot||0)-90)<1;
+    for(const dy of tries){ const e={s:AS(s),hh,j:j||0,rot:rot||0,pts:[[ver?x-dy:x,ver?y:y+dy]]}; e.s=SharedDxf.str(e.s); if(!hit(boxOf(e),B)){ D.text(l,e.pts[0][0],e.pts[0][1],hh,s,j,rot); return e.pts[0]; } }
+    D.text(l,x,y,hh,s,j,rot); return [x,y]; }
+  /* a leader from (x, y) to a label at (xt, yt) (placed clear of the other texts), text left (j 0) or right (j 2) of the shoulder */
+  function lead(x,y,xt,yt,s,j,hh){ hh=hh||D.h; const lines=String(s).split("\n"), dx=(j===2?-1:1)*0.12*D.k;
+    const B=boxes(), st=1.5*hh; let yy=yt;
+    for(let n=0;n<=28;n++){ const dy=n===0?0:(n%2?-1:1)*Math.ceil(n/2)*st, ok=lines.every((q,i)=>!hit(boxOf({s:SharedDxf.str(AS(q)),hh,j,rot:0,pts:[[xt+dx+(j===2?-0.04:0.04)*D.k,yt+dy-0.04*D.k-i*1.45*hh]]}),B));
+      if(ok){ yy=yt+dy; break; } }
+    D.line(L.ldr,x,y,xt,yy); D.line(L.ldr,xt,yy,xt+dx,yy);
+    lines.forEach((q,i)=>D.text(L.bmk,xt+dx+(j===2?-0.04:0.04)*D.k,yy-0.04*D.k-i*1.45*hh,hh,q,j)); }
+```
+     After:
+```js
+  /* LDRO (2026-12-08): the leader lines of the view drawn so far, and whether a segment enters a box (Liang-Barsky clip) */
+  let RES=[];   /* LDRO: places kept free of labels (the tips of leaders drawn later), as boxes 0.8 h square; cleared for each sheet / view */
+  const rsv=(x,y)=>RES.push([x-0.4*D.h,y-0.4*D.h,x+0.4*D.h,y+0.4*D.h]);
+  function ldrSegs(){ const out=[]; for(let i=i0v;i<D.E.length;i++){ const e=D.E[i]; if(e.t==="LINE"&&e.l===L.ldr) out.push(e.pts); } return out; }
+  function segBox(a,b,q){ let t0=0, t1=1; const dx=b[0]-a[0], dy=b[1]-a[1];
+    for(const [pp,qq] of [[-dx,a[0]-q[0]],[dx,q[2]-a[0]],[-dy,a[1]-q[1]],[dy,q[3]-a[1]]]){
+      if(Math.abs(pp)<1e-12){ if(qq<=0) return false; continue; } const r=qq/pp; if(pp<0){ if(r>t0) t0=r; } else if(r<t1) t1=r; if(t0>=t1) return false; }
+    return true; }
+  const segsHit=(S2,B)=>S2.some(([a,b])=>B.some(q=>segBox(a,b,q)));
+  /* a label at (x, y), moved down / up in steps of 1.5 heights to the first free place (dir 0: both ways, -1 down only, 1 up only);
+     LDRO: first the first place that no leader crosses either, else (as before) the first clear of the other texts */
+  function free(l,x,y,hh,s,j,rot,dir){ const B=boxes(), LS=ldrSegs(), st=1.5*hh, tries=[0]; for(let n=1;n<=14;n++){ if(dir!==1) tries.push(-n*st); if(dir!==-1) tries.push(n*st); }
+    const ver=Math.abs((rot||0)-90)<1;
+    for(const pass of [1,0]) for(const dy of tries){ const e={s:AS(s),hh,j:j||0,rot:rot||0,pts:[[ver?x-dy:x,ver?y:y+dy]]}; e.s=SharedDxf.str(e.s); const bx=boxOf(e);
+      if(!hit(bx,B)&&(!pass||(!segsHit(LS,[bx])&&!hit(bx,RES)))){ D.text(l,e.pts[0][0],e.pts[0][1],hh,s,j,rot); return e.pts[0]; } }
+    D.text(l,x,y,hh,s,j,rot); return [x,y]; }
+  /* a leader from (x, y) to a label at (xt, yt) (placed clear of the other texts), text left (j 0) or right (j 2) of the shoulder.
+     LDRA (2026-12-08): a filled arrowhead at (x, y) on the part, 0.75 h long, 0.3 h each side (h: the view's text height; at most the leader's length).
+     LDRO (2026-12-08): the label goes to the first place (up / down in steps of 1.5 heights, then 0.4 in plotted further out, up to three times) where its
+     texts are clear of the other texts and its leader crosses no text and its texts no other leader; if there is none, where it went before (texts clear) */
+  function lead(x,y,xt,yt,s,j,hh){ hh=hh||D.h; const lines=String(s).split("\n"), sg=j===2?-1:1, dx=sg*0.12*D.k;
+    const B=boxes(), LS=ldrSegs(), st=1.5*hh;
+    const cand=(xx,yy)=>{ const tb=lines.map((q,i)=>boxOf({s:SharedDxf.str(AS(q)),hh,j,rot:0,pts:[[xx+dx+sg*0.04*D.k,yy-0.04*D.k-i*1.45*hh]]})); return {xx,yy,tb,sg:[[[x,y],[xx,yy]],[[xx,yy],[xx+dx,yy]]]}; };
+    let pick=null;
+    for(let m=0;m<=3&&!pick;m++) for(let n=0;n<=28;n++){ const dy=n===0?0:(n%2?-1:1)*Math.ceil(n/2)*st, c=cand(xt+sg*m*0.4*D.k,yt+dy);
+      if(c.tb.every(b=>!hit(b,B)&&!hit(b,RES))&&!segsHit(c.sg,B.concat(c.tb))&&!segsHit(LS,c.tb)){ pick=c; break; } }
+    if(!pick) for(let n=0;n<=28;n++){ const dy=n===0?0:(n%2?-1:1)*Math.ceil(n/2)*st, c=cand(xt,yt+dy); if(c.tb.every(b=>!hit(b,B))){ pick=c; break; } }
+    if(!pick) pick=cand(xt,yt);
+    const xx=pick.xx, yy=pick.yy;
+    D.line(L.ldr,x,y,xx,yy); D.line(L.ldr,xx,yy,xx+dx,yy);
+    const ah=D.h, ll=Math.hypot(xx-x,yy-y);
+    if(ll>1e-9){ const len=Math.min(0.75*ah,ll), w=0.3*ah*len/(0.75*ah), ux=(xx-x)/ll, uy=(yy-y)/ll, bx=x+ux*len, by=y+uy*len;
+      D.solid(L.ldr,[[x,y],[bx-uy*w,by+ux*w],[bx+uy*w,by-ux*w]],{opaque:true}); }
+    lines.forEach((q,i)=>D.text(L.bmk,xx+dx+sg*0.04*D.k,yy-0.04*D.k-i*1.45*hh,hh,q,j)); }
+```
+     `RES` is cleared with the view: `sheet()` anchor `for(const kk of ks){ D.E.length=i0; i0v=i0;` + `RES=[];`; `views()` anchor `const i=D.mark(); i0v=i;` + ` RES=[];`.
+  3. LDRO, reserved tips (each `rsv(...)` keeps a later leader's tip free of the labels placed before it): sheet 1, before `if(G.integ){ free(L.txt,G.b/2,` (anchor `// labels (LDRO`): `if(G.off) rsv((G.xbwF+G.xbwB)/2,G.ySh); if(G.wing) rsv(G.xb+G.wing.L,G.yTop+G.wing.pts[3][1]);`; sheet 3, before the A1 stem leader: `rsv(G.xb+0.6*(G.B-G.xb),yD);` (the D1 tip); joint sheet, before its A1 leader: `rsv(G.xb+0.5*(xr-G.xb),yD);`.
+  4. LDRO, order: shelf detail (anchor `// LDRO (2026-12-08): the dimensions first, so the bar leaders below`) the five dimensions `dH(… "B_S = <>")`, `dV(… "H_E = <>")`, `dV(… "H_S = <>")`, `const av=…; dH(… "A_V = <>")`, `dV(… "T = <>")` moved from after the bar leaders to before `if(Hs){`; wingwall elevation (anchor `// LDRO (2026-12-08): the dimensions first, so the bar leaders are placed`) the three dimensions `L = <>`, `H_0 = <>`, `H_L = <>` moved from after the three bar leaders to before them. Same entities, same values; only the later bar leaders' labels move.
+  5. SFIL: new globals before `function abdwBuild(R){`:
+```js
+const ABDW_FILLS=[["off","Off (outlines only)"],["color","Color (50 % transparent)"],["hatch","Hatch (black and white)"],["both","Color + hatch"]];
+function abdwFillMode(){ let v=null; try{ v=localStorage.getItem("abutcalc_dwgFill_v1"); }catch(e){} return ABDW_FILLS.some(q=>q[0]===v)? v : "color"; }
+function abdwPolyClean(pts){ const P=[]; pts.forEach(p=>{ const q=P[P.length-1]; if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>1e-9) P.push([p[0],p[1]]); });
+  if(P.length>1&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<=1e-9) P.pop();
+  for(let i=0;i<P.length&&P.length>2;){ const a=P[(i+P.length-1)%P.length], b=P[i], c=P[(i+1)%P.length]; if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<1e-9) P.splice(i,1); else i++; }
+  let A=0; P.forEach((p,i)=>{ const q=P[(i+1)%P.length]; A+=p[0]*q[1]-q[0]*p[1]; }); if(A<0) P.reverse(); return P; }
+function abdwInPoly(P,x,y){ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const a=P[i], b=P[j]; if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) c=!c; } return c; }
+function abdwEars(P0){ const P=P0.slice(), out=[], cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  let guard=0; while(P.length>3&&guard++<10000){ let cut=false;
+    for(let i=0;i<P.length;i++){ const a=P[(i+P.length-1)%P.length], b=P[i], c=P[(i+1)%P.length]; if(cr(a,b,c)<=1e-12) continue;
+      if(P.some(q=>q!==a&&q!==b&&q!==c&&cr(a,b,q)>=0&&cr(b,c,q)>=0&&cr(c,a,q)>=0)) continue;
+      out.push([a,b,c]); P.splice(i,1); cut=true; break; }
+    if(!cut) break; }
+  if(P.length===3) out.push(P.slice()); return out; }
+```
+     In `abdwBuild`, after the layer table `const L={…};` (anchor `// SFIL (2026-12-08): the section fills`):
+```js
+  // SFIL (2026-12-08): the section fills (see abdwFillMode); FILLON while a section view is drawn
+  const FM=abdwFillMode(), PL0=D.pline; let FILLON=false;
+  function fillPoly(l,pts){ const P=abdwPolyClean(pts); if(P.length<3) return; const base=l.slice(D.px.length);
+    if(FM==="color"||FM==="both"){ const lf=D.layer(base+"-FILL",8); abdwEars(P).forEach((t,i)=>D.solid(lf,t,{bg:true,color:"#8f9aa5",opacity:FM==="both"?0.3:0.5,poly:i===0?P:null,noPreview:i>0})); }
+    if(FM==="hatch"||FM==="both"){ const lh=D.layer(base+"-HATCH",7), xs=P.map(p=>p[0]), ys=P.map(p=>p[1]), x0=Math.min(...xs), y0=Math.min(...ys), x1=Math.max(...xs), y1=Math.max(...ys);
+      let c=0.08*D.k; while(((x1-x0)/c)*((y1-y0)/c)>40000) c*=1.5;
+      for(let i=0;i*c<x1-x0;i++) for(let j=0;j*c<y1-y0;j++){ let h=(Math.imul(i+1,73856093)^Math.imul(j+1,19349663))>>>0; h=Math.imul(h^(h>>>13),1274126177)>>>0; const r=(h%1000)/1000;
+        if(r<0.12) continue; const cx=x0+(i+0.5)*c+((h>>>10)%100/100-0.5)*0.4*c, cy=y0+(j+0.5)*c+((h>>>17)%100/100-0.5)*0.4*c;
+        if(r<0.32){ const sd=(0.024+0.014*((h>>>5)%100)/100)*D.k, an=((h>>>3)%360)*Math.PI/180, T=[0,1,2].map(q=>[cx+0.577*sd*Math.cos(an+q*2.0944),cy+0.577*sd*Math.sin(an+q*2.0944)]);
+          if(T.every(q=>abdwInPoly(P,q[0],q[1]))) PL0(lh,T,true,undefined,{bg:true,color:"#333333"}); }
+        else if(abdwInPoly(P,cx,cy)) D.circle(lh,cx,cy,0.004*D.k,{bg:true,color:"#333333"}); } } }
+  if(FM!=="off") D.pline=(l,pts,closed,lt,o)=>{ if(FILLON&&closed&&!lt&&!(o&&o.bg)&&(l===L.conc||l===L.ap)) fillPoly(l,pts); PL0(l,pts,closed,lt,o); };
+```
+     `sheet()`: `ret=content(kk)||null;` → `FILLON=id==="sec"||id==="bars"; ret=content(kk)||null; FILLON=false;`; `views()`: before `try{ v.draw(m); } finally{ D.fmt=fmt0; }` → `FILLON=!/PLAN|ELEVATION/.test(v.title||""); try{ v.draw(m); } finally{ D.fmt=fmt0; FILLON=false; }`. Tab bar: a select `#abdwFill` "Section fills" (Off / Color / Hatch / Color + hatch), its change handler stores the per-browser key `abutcalc_dwgFill_v1` and redraws.
+  6. ABSEL (sheet selection), `ABDW`: `…,on:false};` → `…,on:false,sel:new Set(),rng:""};` (in memory only). New helpers before `function abdwShow(){`:
+```js
+function abdwRange(t){ const nums=[], bad=[];
+  String(t||"").replace(/[–—]/g,"-").split(/[,;\s]+/).filter(Boolean).forEach(tok=>{ const m=tok.match(/^(\d+)(?:-(\d+))?$/); if(!m){ bad.push(tok); return; }
+    let a=+m[1], b=m[2]!=null? +m[2] : a; if(a>b) [a,b]=[b,a]; if(b-a>500){ bad.push(tok); return; } for(let n=a;n<=b;n++) if(!nums.includes(n)) nums.push(n); });
+  return {nums:nums.sort((x,y)=>x-y), bad}; }
+function abdwRuns(ns){ const out=[]; let i=0; while(i<ns.length){ let j=i; while(j+1<ns.length&&ns[j+1]===ns[j]+1) j++; out.push(j>i? ns[i]+"-"+ns[j] : String(ns[i])); i=j+1; } return out; }
+function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...list.map(s=>D.E.slice(s.i0,s.i1))); D2.L=D.L; D2.lt=D.lt; D2.ds=D.ds; if(D.dimArrows) D2.dimArrows=true; return D2.toDXF({ltscale:1}); }
+```
+     `abdwRender`: top bar + `Print selected (n)` (`.abdwPSel`) and `Download DXF of selected (n)` (`.abdwXSel`); above the sheet list a bar "n of N sheets selected · All · None · Sheets [2-4, 6] Tick · Print selected · Download DXF of selected" and a message span; the list gets a first column of tick boxes (`input[data-abdwsel]`, header box `#abdwSelAll`, indeterminate when some are ticked) and a note under it. Row click: `if(e.target.closest(".xlink")) return;` → `if(e.target.closest(".xlink, label, input")) return;`. Download DXF: the handler became `dxf(list)` (null: the full file as before; a list: `abdwSubsetDXF`, file `<project>_abutment_sheets_2_4-5.dxf`). The ticks are updated in place (`refreshSel`), and kept across redraws (`ABDW.sel` by sheet id; an id not in the current set is kept but not counted, printed or written). CSS: `.abdwIdx td.ck`, `.abdwCk`, `.abdwSel`, `.abdwSelMsg`.
+  7. In-tool notes (CLAUDE.md §6), the Drawings tab's DXF note list: "Section fills:" (what is filled, the four styles, the current one, the DXF layers opaque) and "Dimensions and callouts:" (1/16 in, arrowheads, labels placed so their leader crosses no text); the sheet-selection note under the sheet list.
+- **What changes in the DXF / preview (24 projects: the 12 cases of `tests/smoke/abutment-drawings.mjs` part 2, each without and with the elevation inputs; 180 sheets; entity lists before vs after, Off-equivalent):** every DIM entity gets `ar` (style SDA…, DIMTSZ 0, DIMASZ 0.75 h), no dimension value text changed in these projects (their dimensions are whole or half inches; a dimension with a 1/16 in part now shows it, e.g. 4.600 ft = 4'-7 3/16" instead of 4'-7 1/4"); 852 leader arrowheads (opaque 3-corner SOLIDs on AB-LEADER) added; no sheet changes scale; 24 of 180 sheets identical apart from the arrowheads; on the others only callout labels (with their leaders) and, on the approach-slab sheet, the views laid out after a moved label are moved: the LAP / A1 dowel labels of sheet 3 and the joint sheet, the shelf detail bar labels, the stem shelf, BACKWALL and wingwall labels of sheet 1 where they were over a later leader's tip. With Section fills Color (the default) the sheets with a section also gain the fill SOLIDs (AB-CONC-FILL, AB-APPROACH-SLAB-FILL) before their outlines, and the layer table the fill layers; with Off the fills are absent and the DXF is as with the arrowheads alone.
+- **Before / after (LDRO):** the same 24 projects: 34 callout leaders started in or crossed a text before (e.g. sheet 3 D1 heel bar leader across "LAP 4'-2 7/8"", the shelf detail "CROSS BAR (ANCHOR)" leader across H_E / H_S, the wingwall bar leader across H_L, the section's CONSTR. JOINT leader starting in "BACKWALL"); 0 after (tests/engine/overlap.mjs `textBoxes`, `segHitsPoly`).
+- **Decisions (stated in the tool):** Section fills per browser (key `abutcalc_dwgFill_v1`, like the chosen sheet; not saved with the project), default Color as in Steel Bridge; filled: the closed concrete outlines of section views (sheets 1 and 3; detail views whose title does not say PLAN or ELEVATION); not filled: plans, elevations and the open (broken-off) outlines of the cut-off details. Sheet selection kept in memory while the page is open, not saved (as Steel Bridge SBSEL); the range entry adds to the ticks. A label moves (up / down, then outward) only to keep its leader off a text; where no such place exists it goes where it went before.
+- **Governing provision:** none (drawing / export only; no value computed or changed).
+- **Check case:** default project, sheet 1 at 3/16" = 1'-0" (k = 64, h = 0.09 × 64 = 5.76 in): dimension style SDA64, arrowheads 0.75 h = 4.32 in long (0.0675 in plotted); the BRIDGE SEAT leader's arrowhead 4.32 in long, 1.728 in each side; sheet 3 with the stem shelf (e = 10 in, d_sh = 30 in): the D1 heel leader no longer crosses "LAP 4'-2 7/8"". Fills: the footing-stem-backwall outline (concave) is cut into triangles whose areas add up to the outline's.
+- **How verified:** `tests/smoke/abutment-drawings.mjs` (part 2: every leader ends in an arrowhead at its tip, every dimension has arrowheads, no leader starts in or crosses a text, 1/16 in format, on 300 sheet drawings; new part 4: fills Off / Color / Hatch / Color + hatch on 5 projects, every non-fill entity equal to Off, none on the plan, areas, DXF valid); new `tests/smoke/abutment-drawings-select.mjs` (ticks, range "2, 4-5", "x, 99", Print selected, DXF of selected = sheets 2, 4, 5 only and valid, full DXF unchanged, kept across a redraw, None / All, S unchanged, no new key, 1440 / 390 px); `dxf-print-sheets.mjs --tool ab`, `abutment-elevations`, `abutment-stem-shelf` pass; screenshots of the Color, Color + hatch and Hatch sheets checked.
+- **Saved data (§5):** none changed. New per-browser key `abutcalc_dwgFill_v1` (prefixed for this tool; display only).
+- **Other copies:** none.
+- **Pending log:** the sheet-selection note and items (1)–(5) of the drawing-upgrades note closed here; the 2026-12-03 note on `tests/smoke/abutment-subloads-exchange.mjs` (B2 information row) removed as already fixed by ABCF2 (2026-12-03, above): the smoke passes on main (run 2026-12-08, 0 failures).
