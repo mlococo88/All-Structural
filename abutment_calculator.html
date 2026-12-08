@@ -690,7 +690,22 @@ const BARS = { // db (in), Ab (in^2)
 const HEQ_TABLE_DEFAULT = [{H:5,heq:4.0},{H:10,heq:3.0},{H:20,heq:2.0}];
 
 const LOAD_TYPES = ["DC","DW","LL","BR","TU","CRSH","WS","WL","CE","FR"]; // girder matrix rows (ABCF 2026-12-03: + CE, FR; an older save gets zero rows)
-const LT_LABEL = {DC:"DC — structural dead", DW:"DW — wearing surface / utilities",
+/* ABFR (2026-12-08): design coefficient of friction of PTFE sliding surfaces, AASHTO LRFD 10th Ed. Table 14.7.2.5-1, by PTFE type, temperature
+   (°F) and average bearing pressure (columns 0.5, 1.0, 2.0, ≥ 3.0 ksi; linear between the columns, the end column outside them) */
+const PTFE_P=[0.5,1.0,2.0,3.0];
+const PTFE_MU={
+  dimpled:{lbl:"Dimpled lubricated PTFE", T:{"68":[0.04,0.03,0.025,0.02], "-13":[0.06,0.045,0.04,0.03], "-40":[0.10,0.075,0.06,0.05]}},
+  unfilled:{lbl:"Unfilled PTFE sheet", T:{"68":[0.08,0.07,0.05,0.03], "-13":[0.20,0.18,0.13,0.10], "-40":[0.20,0.18,0.13,0.10]}},
+  filled:{lbl:"Filled PTFE sheet", T:{"68":[0.24,0.17,0.09,0.06], "-13":[0.44,0.32,0.25,0.20], "-40":[0.65,0.55,0.45,0.35]}},
+  woven:{lbl:"Woven PTFE fiber", T:{"68":[0.08,0.07,0.06,0.045], "-13":[0.11,0.10,0.09,0.07], "-40":[0.14,0.13,0.12,0.10]}}};
+function frMuOf(f){ f=f||{};
+  if(f.type==="user"||!PTFE_MU[f.type]) return {mu:Math.max(0,+f.mu||0), src:"user", lbl:"entered"};
+  const t=PTFE_MU[f.type], tk=t.T[String(f.temp)]? String(f.temp) : "-13", row=t.T[tk], p=+f.p||0;
+  let mu, i0=-1;
+  if(p<=PTFE_P[0]) mu=row[0]; else if(p>=PTFE_P[3]) mu=row[3];
+  else{ i0=PTFE_P.findIndex((x,i)=>p>=x&&p<=PTFE_P[i+1]); const r=(p-PTFE_P[i0])/(PTFE_P[i0+1]-PTFE_P[i0]); mu=row[i0]+r*(row[i0+1]-row[i0]); }
+  return {mu, src:"table", lbl:t.lbl, temp:tk, p, row, i0, pLow:p<PTFE_P[0]-1e-12}; }
+const LT_LABEL = {DC:"DC — structural dead",DW:"DW — wearing surface / utilities",
   LL:"LL+IM — live + impact", BR:"BR — braking", TU:"TU — uniform temperature",
   CRSH:"CR/SH — creep & shrinkage", WS:"WS — wind on structure", WL:"WL — wind on live load",
   CE:"CE — centrifugal force (curved bridge)", FR:"FR — bearing friction"};
@@ -940,6 +955,8 @@ function defaultState(){
     iab:iabDefault(),               // IAB (2026-10-20): abutment type, panel I-0a (conventional by default; a saved project without it opens as conventional)
     apSlab:apDefault(false),        // APS (2026-10-20): approach slab, panel I-0b (off by default; owner defaults turn it on)
     wing:wingDefault(true),         // WING (2026-10-20): wingwall module, panel I-13 (on with typical dimensions for a new project; a saved project without it opens with the wingwalls off)
+    frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 },   // ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
+    wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     bwLL:{ mode:"wheel" },          // ABCHK: live load on top of the backwall (FHWA LRFD steel girder example, Design Step 7.5): "wheel" (design truck wheels on an equivalent strip) | "off"
     assumptions:"1. Backfill is free-draining granular material; hydrostatic pressure behind the wall is not developed above the modeled water table.\n2. Vertical component of live-load surcharge over the heel is neglected where it would increase stability (conservative) and included where it increases demand.\n3. Passive resistance in front of the toe is neglected unless explicitly enabled.\n4. Piles (if used) are vertical with a rigid cap; lateral pile analysis (p–y / LPILE) is performed outside this tool.",
     ui:{collapse:{}, tab:"tab-loads", rxView:"DC", vmSel:"ls:Strength I",
@@ -1830,6 +1847,7 @@ function migrate(){
     S.rx[t].length=N;
     S.rx[t].forEach(r=>{r.P=+r.P||0; r.Vx=+r.Vx||0; r.Vy=+r.Vy||0;});
   });
+  { const T0=defaultState(); ["frCalc","wsSub"].forEach(k=>{ if(!S[k]||typeof S[k]!=="object") S[k]=T0[k]; else Object.keys(T0[k]).forEach(q=>{ if(S[k][q]===undefined) S[k][q]=T0[k][q]; }); }); }   // ABFR, ABWSS (2026-12-08): additive, off
   if(S.rxTUr!=null&&(!Array.isArray(S.rxTUr)||S.rxTUr.length!==N)) delete S.rxTUr;   // ABXC: the imported TU rise belongs to the pulled beam layout
   // default example reactions if all zero on truly fresh state handled in defaults below
   const p=S.piles;
@@ -2570,6 +2588,13 @@ function buildInputs(){
     ${inpRow("γ TU (force effects)","factors.gTU","–",{title:"1.00 for force effects; 1.20 applies to displacements [T.3.4.1-6]. A reduction of TU force effects belongs in the stiffness (pad G, h_rt), not in this factor (C3.4.1)."})}
     ${inpRow("γ CR/SH","factors.gCR","–",{title:"1.0 for a concrete substructure supporting a non-segmental superstructure [T.3.4.1-3]. Under a segmental superstructure use γp for DC [T.3.4.1-3]."})}
     <div class="in-note">All factors are editable constants for state-DOT overrides; the engineer of record is responsible for confirming values against the governing edition. Service I uses γ = 1.0 throughout.</div>
+    <div class="subhead">Wind on the substructure [3.8.1.2.4]</div>
+    ${selRow("Wind on the abutment (transverse)","wsSub.on",[[0,"Off"],[1,"On"]],{rebuild:true})}
+    ${+S.wsSub.on?`${inpRow("Design wind pressure on the substructure p<sub>WS</sub> (at the Strength III wind speed)","wsSub.p","ksf")}
+    ${inpRow("Exposed stem height below the seat (0 = h<sub>stem</sub>)","wsSub.hExp","ft")}
+    ${inpRow("Added exposed area, transverse (e.g. windward wing face)","wsSub.Aadd","ft²")}
+    ${inpRow("&nbsp;&nbsp;its centroid above the footing base (0 = the stem's)","wsSub.zAdd","ft")}
+    <div class="in-note">H<sub>y</sub> = p<sub>WS</sub> × the exposed end face of the stem (+ the added area), along the abutment at its centroid, in the WS group (Tab 1 §1.6c). The longitudinal wind on the stem front face pushes toward the backfill and is not applied.</div>`:""}
   `);
 
   /* ---- I-9 Reinforcement ---- */
@@ -2612,6 +2637,12 @@ function buildInputs(){
     ${selRow("Seat mat bar size","bearing.seatBar",Object.keys(BARS).map(k=>[k,"#"+k]))}
     ${inpRow("Seat mat spacing (both directions)","bearing.seatSp","in")}
     <div class="in-note">AASHTO gives no closed-form seat-steel demand; a reinforcement mat under each bearing is a prescriptive detailing requirement, with strut-and-tie [5.8] for heavy/edge cases. The tool confirms the provided mat against the prescriptive minimum and flags when an STM evaluation is warranted.</div>
+    <div class="subhead">Bearing friction FR from μ (sliding bearings) [3.13, 14.6.3, T.14.7.2.5-1]</div>
+    ${selRow("Compute FR = μ·(DC + DW) at this abutment","frCalc.on",[[0,"Off (FR from the reaction rows, panel I-5)"],[1,"On (sliding bearings here)"]],{rebuild:true})}
+    ${+S.frCalc.on?`${selRow("Sliding surface","frCalc.type",Object.keys(PTFE_MU).map(k=>[k,PTFE_MU[k].lbl+" (T.14.7.2.5-1)"]).concat([["user","μ entered"]]),{rebuild:true})}
+    ${S.frCalc.type==="user"?inpRow("Coefficient of friction μ","frCalc.mu","–"):`${selRow("Temperature","frCalc.temp",[["68","68 °F"],["-13","−13 °F"],["-40","−40 °F"]])}
+    ${inpRow("Average bearing pressure on the PTFE","frCalc.p","ksi",{title:"Columns 0.5, 1.0, 2.0 and ≥ 3.0 ksi of Table 14.7.2.5-1; linear between them."})}`}
+    <div class="in-note">FR = μ × (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>) of this abutment, unfactored, toward the toe at the seat, γ = 1.00 (Tab 1 §1.6b); it replaces the FR rows of panel I-5. Turn on only where the bearings here slide (PTFE / stainless steel); elastomeric pads are TU / CR·SH (panel I-6b).</div>`:""}
   `);
 
   /* ---- I-11 Seismic ---- */
@@ -3877,6 +3908,33 @@ function computeAll(){
     if(rxAny("FR")) groups.FR={cls:"FR", V:agg.FR.P, Mv:agg.FR.P*xBrg, Hx:agg.FR.Vx, Mh:agg.FR.Vx*zB, Hy:agg.FR.Vy, Mt:agg.FR.MtP+agg.FR.Vy*zB, desc:"Bearing friction FR (this abutment's reactions; γ = 1.00)"};
     if(groups.CE&&Math.abs(agg.CE.Vy)+Math.abs(agg.CE.Vx)>1e-9&&!(Math.abs(agg.CE.MtP)>1e-9)) warn("REVIEW — CE (panel I-5) has a horizontal force and no vertical couple P: the centrifugal force acts 6 ft above the deck [3.6.3], so the girder reactions carry a couple (outer girders down, inner up). Enter it as P per girder, or confirm it is negligible.");
   } else if(rxAny("CE")||rxAny("FR")) warn("CE / FR reactions (panel I-5) are not used by the integral abutment design (Tab 10), as BR and TU.");
+  /* ABFR (2026-12-08, engineer decision): bearing friction FR computed from the friction coefficient, FR = μ·(ΣP_DC + W_dia + ΣP_DW) [3.13; 14.6.3;
+     μ per Table 14.7.2.5-1 (PTFE type, average bearing pressure, temperature) or entered], toward the toe, at the seat; opt-in (panel I-10, off by
+     default: a saved project keeps its groups and results). When on it replaces the FR reaction rows of panel I-5 (one FR, not both); the same
+     factors and reversal as the entered FR (ABCF). Unfactored DC + DW, γ_FR = 1.00 (Table 3.4.1-1). */
+
+  { const fc0=S.frCalc||{};
+    if(+fc0.on&&iabType()!=="integral"){ const mu=frMuOf(fc0), W=groups.DCsup.V+groups.DW.V, H=mu.mu*W, nB=Math.max(1,+S.beams.N||1);
+      const perG=S.rx.DC.map((r,i)=>mu.mu*((+r.P||0)+(+S.rx.DW[i].P||0)+WdiaAdd/nB));
+      R.frCalc=Object.assign({}, mu, {DC:agg.DC.P, Wdia:WdiaAdd, DW:agg.DW.P, W, H, perG, rowsIgnored:rxAny("FR")});
+      groups.FR={cls:"FR", V:0, Mv:0, Hx:H, Mh:H*zB, Hy:0, Mt:0, desc:"Bearing friction FR = μ·(DC + DW), computed (μ = "+fmt(mu.mu,3)+"; γ = 1.00)", calc:true};
+      if(R.frCalc.rowsIgnored) warn("Bearing friction FR is computed from μ (panel I-10): the FR reaction rows of panel I-5 are not used (one FR, not both).");
+      if(mu.pLow) warn("Bearing friction: the average bearing pressure "+fmt(+fc0.p,2)+" ksi is below 0.5 ksi, the lowest column of Table 14.7.2.5-1; the 0.5 ksi coefficient is used (μ rises as the pressure falls): confirm μ with the bearing supplier.");
+      if(!(W>0)) warn("Bearing friction FR from μ (panel I-10): ΣP_DC + ΣP_DW = 0 at this abutment, so FR = 0. Enter the DC and DW reactions (panel I-5)."); }
+    else if(+fc0.on) warn("Bearing friction FR from μ (panel I-10) is not used by the integral abutment design (Tab 10), as BR and TU."); }
+  /* ABWSS (2026-12-08, engineer decision): wind on the substructure WS [3.8.1.2.4], opt-in (panel I-8; off by default: a saved project is unchanged).
+     Transverse (along the abutment) on the exposed end face of the stem over h_exp below the seat, plus an entered exposed area A_add (e.g. the
+     windward wingwall face): H_y = p_WS·A at its centroid, class WS (γ_WS of Strength III; Strength V and Service I × (V/V_III)² as the WS reactions).
+     The longitudinal component on the stem front face pushes toward the backfill (the backfill shields the back face) and relieves every check:
+     it is not applied. */
+
+  { const w0=S.wsSub||{};
+    if(+w0.on&&iabType()!=="integral"){ const p=Math.max(0,+w0.p||0), hs=+g.hstem, hE=(+w0.hExp>0)? Math.min(hs,+w0.hExp) : hs, zl=hs-hE;
+      const tz=z=>g.tsb-(g.tsb-g.tst)*z/hs, a=tz(zl), b=g.tst, Ast=hE*(a+b)/2, ybar=(a+b)>0? hE*(a+2*b)/(3*(a+b)) : hE/2, zSt=g.tf+zl+ybar;
+      const Aad=Math.max(0,+w0.Aadd||0), zAd=(+w0.zAdd>0)? +w0.zAdd : zSt, A=Ast+Aad, Hy=p*A, Mt=p*(Ast*zSt+Aad*zAd), z=Hy>0? Mt/Hy : zSt;
+      R.wsSub={p, hE, hExpIn:+w0.hExp||0, zl, a, b, Ast, ybar, zSt, Aad, zAd, A, Hy, Mt, z};
+      if(Hy>0) groups.WSsub={cls:"WS", V:0,Mv:0, Hx:0,Mh:0, Hy, Mt, desc:"Wind on the substructure (transverse, exposed end face"+(Aad>0?" + added area":"")+")"}; }
+    else if(+w0.on) warn("Wind on the substructure (panel I-8) is not used by the integral abutment design (Tab 10)."); }
   /* APS: approach slab reaction (conventional: at the shelf / deck end over the backwall; semi-integral: on the end diaphragm, to the
      bearings at x_brg). DC includes the shelf; LL = the loaded lanes, without IM on the footing / piles when they are below ground
      (Vim = with IM, for the stem and seat), as the girder LL. Off in the construction stage (SUPER_GROUPS). */
@@ -5618,6 +5676,7 @@ function computeAll(){
     if(fpS.wing){ const Tw=wingDefault(false); ["ftBBar","ftBSp","ftTBar","ftTSp"].forEach(k=>{ if(fpS.wing[k]===Tw[k]) delete fpS.wing[k]; }); if(fpS.wing.ftBBar==="0") delete fpS.wing.ftBBar; if(fpS.wing.ftTBar==="0") delete fpS.wing.ftTBar; }   // ABM3   // ABR2: the new input at its default                                   // WING: wingwalls off leave the Input ID unchanged
     if(fpS.iab&&fpS.iab.type!=="integral"&&fpS.iab.type!=="semi") delete fpS.iab;  // IAB: a conventional abutment leaves the Input ID unchanged
     if(fpS.apSlab&&!fpS.apSlab.on) delete fpS.apSlab;                              // APS: no approach slab leaves the Input ID unchanged
+    ["frCalc","wsSub"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS: off leaves the Input ID unchanged
     if(fpS.rx) ["CE","FR"].forEach(t=>{ if(Array.isArray(fpS.rx[t])&&fpS.rx[t].every(r=>!(+r.P)&&!(+r.Vx)&&!(+r.Vy))) delete fpS.rx[t]; });   // ABCF: zero CE / FR rows leave the Input ID unchanged
     { const T=defaultState(), dropDef=(o,t,keys)=>{ if(o) keys.forEach(k=>{ if(JSON.stringify(o[k])===JSON.stringify(t[k])) delete o[k]; }); };   // ABCHK: new inputs at their default
       dropDef(fpS.mat,T.mat,["coverExp","coverCat","coverWcm","rebar"]); dropDef(fpS.fnd,T.fnd,["qnMode","qnC","qnPhi","qnGam","qnDw","qnIncl","qnDepth","SuSl","settleRef","globalRef"]);
@@ -7018,6 +7077,7 @@ function renderTabLoads(R){
   const LON=R.longit&&R.longit.on||{};
   LOAD_TYPES.forEach(t=>{
     if((t==="CE"||t==="FR")&&!(R.groups&&R.groups[t])) return;   // ABCF: CE / FR rows only when applied (the table is unchanged otherwise)
+    if(t==="FR"&&R.frCalc) return;   // ABFR: FR computed from μ (Tab 1 §1.6b): the rows are not used
     const shv = t==="BR"?sh.shBR : t==="TU"?sh.shTU : t==="CRSH"?sh.shCR : (t==="WS"||t==="WL")?sh.shWS : 1;
     const calc=(t==="BR"&&LON.BR)||(t==="TU"&&LON.TU)||(t==="CRSH"&&LON.CRSH);
     const shTxt=["BR","TU","CRSH","WS","WL"].includes(t)?fmt(shv*100,0)+"%"+(calc?" · calc":""):"—";
@@ -7057,6 +7117,7 @@ function renderTabLoads(R){
   }
   if(R.brCouple) h+=brCoupleHTML(R);   // AB-1 (2026-11-12)
   if(R.groups&&(R.groups.CE||R.groups.FR)) h+=ceFrHTML(R);   // ABCF (2026-12-03)
+  if(R.wsSub) h+=wsSubHTML(R);   // ABWSS (2026-12-08)
   if(LG&&(LG.on.TU||LG.on.CRSH)){
     const mLT=bearingMLT(), mT=mLT!==1;   // EGM: low-temperature multiplier [14.7.5.2] shown when it is not 1 (×1: the step as before)
     const padNote=`Pad shear stiffness uses A = padL·padW = ${fmt(S.bearing.padL)}·${fmt(S.bearing.padW)} = ${fmt((+S.bearing.padL)*(+S.bearing.padW),0)} in², G = ${fmt(S.bearing.G,3)} ksi, h_{rt} = ${fmt(S.bearing.hrt)} in, over N = ${fmt(LG.tu&&LG.tu.nb||LG.crsh.nb,0)} bearings (${S.beams.N} girders × ${S.bearing.nBrgPerGird}).`+(mT?` Low-temperature design option [14.7.5.2, Table 14.7.5.2-1]: m<sub>LT</sub> = ${fmt(mLT,0)} × the 14.6.3.1 force (panel I-6b; from the Elastomeric Bearing Design module).`:"");
@@ -7133,6 +7194,24 @@ function brCoupleHTML(R){
       `${basis} Not × the BR share (${fmt(R.shares.shBR*100,0)}%): the couple does not depend on which supports take H<sub>BR</sub>. Applied with BR in the load-group summary (<span class="xlink" data-jump="tab-loads|o-groups">§1.9</span>): ${rv[0]} at this abutment when BR acts ${rv[1]} (the usual permutations), ${rv[2]} when BR acts ${rv[3]} (the reversed permutations, <span class="xlink" data-jump="tab-comb|o-perm-StrengthI">Tab 2 §2.3</span>): both braking directions, with BR's load factors (γ<sub>LL</sub>·m). It enters sliding, eccentricity, bearing, the pile reactions and the foundation hand-off. ${AB5_TXT("P<sub>BR</sub>/N = "+fmt(c.P,3)+"/"+S.beams.N+" = "+fmt(c.P/Math.max(1,S.beams.N),3)+" kip per girder")}${c.hhBlank?` Haunch h<sub>h</sub> not entered: taken as 0 (engineer decision 2026-11-12).`:""}`)}
   `);
 }
+/* ABWSS (2026-12-08, engineer decision): Tab 1 §1.6c, wind on the substructure [3.8.1.2.4] */
+function wsSubHTML(R){
+  const W=R.wsSub, g=S.geom, L=R.LIMITS, sc=R.wsScale||{}, t=fmtT;
+  const gS=k=>L[k]? t(L[k].WS,2) : "—";
+  return panel("o-wssub","1.6c","Wind on the Substructure (WS) [AASHTO 3.8.1.2.4]",`
+    ${eqB("Exposed area and force along the abutment","AASHTO LRFD 10th Ed. 3.8.1.2.4, Table 3.4.1-1",[
+      `t(z) = t_{sb} - (t_{sb} - t_{st})\\dfrac{z}{h_{stem}}\\,, \\quad h_{exp} = ${W.hExpIn>0?t(W.hE):"h_{stem} = "+t(W.hE)}\\ \\text{ft}\\,, \\quad z_{low} = h_{stem} - h_{exp} = ${t(+g.hstem)} - ${t(W.hE)} = ${t(W.zl)}\\ \\text{ft}`,
+      `A_{st} = h_{exp}\\dfrac{t(z_{low}) + t_{st}}{2} = ${t(W.hE)}\\dfrac{${t(W.a,3)} + ${t(W.b,3)}}{2} = ${t(W.Ast,3)}\\ \\text{ft}^2\\,, \\quad \\bar y = h_{exp}\\dfrac{t(z_{low}) + 2t_{st}}{3(t(z_{low}) + t_{st})} = ${t(W.ybar,3)}\\ \\text{ft}`,
+      `z_{st} = t_f + z_{low} + \\bar y = ${t(+g.tf)} + ${t(W.zl)} + ${t(W.ybar,3)} = ${t(W.zSt,3)}\\ \\text{ft above the footing base}`,
+      ...(W.Aad>0?[`A_{add} = ${t(W.Aad,2)}\\ \\text{ft}^2 \\text{ at } z_{add} = ${t(W.zAd,3)}\\ \\text{ft}`]:[]),
+      `H_{y,WS,sub} = p_{WS}\\,(A_{st}${W.Aad>0?" + A_{add}":""}) = ${t(W.p,3)}\\,(${t(W.Ast,3)}${W.Aad>0?` + ${t(W.Aad,2)}`:""}) = ${t(W.Hy,3)}\\ \\text{kip}`,
+      `M_{t,WS,sub} = p_{WS}\\,(A_{st}z_{st}${W.Aad>0?" + A_{add}z_{add}":""}) = ${t(W.Mt,2)}\\ \\text{kip-ft} \\quad (\\bar z = ${t(W.z,3)}\\ \\text{ft})`,
+      `\\gamma_{WS}:\\ \\text{Strength III } ${gS("Strength III")},\\ \\text{Strength V } ${gS("Strength V")},\\ \\text{Service I } ${gS("Service I")}${sc.vW3>0?"\\ (\\text{with } (V/V_{III})^2)":""};\\ 0 \\text{ in Strength I, Extreme Event I and the construction stage}`],
+      abNL("Wind on the abutment itself (panel I-8, on):",[["Pressure:","p<sub>WS</sub> as entered, at the Strength III wind speed of the WS reactions; Strength V and Service I take (V<sub>V</sub>/V<sub>III</sub>)² and the Service I speed as the WS reactions when V<sub>III</sub> is entered (panel I-8)."],
+        ["Area:","the end face of the stem over the exposed height below the seat (the wind blowing along the abutment), plus the added area entered (e.g. the windward wingwall face); the backwall and the footing are not loaded unless included in the added area."],
+        ["Longitudinal:","wind on the stem front face pushes toward the backfill, which shields the back face; it relieves the sliding, eccentricity and stem checks and is not applied."],
+        ["Applied","in the WS group with the superstructure wind (load-group summary, <span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>): H<sub>y</sub> and M<sub>t</sub> enter the sliding resultant, the eccentricity along the footing, the bearing and the pile reactions; the per-foot stem design is not affected."]]))}`);
+}
 /* ABCF (2026-12-03, engineer request): Tab 1 §1.6b, centrifugal force CE [3.6.3] and bearing friction FR [3.13] from the reaction rows */
 function ceFrHTML(R){
   const G=R.groups, a=R.agg, L=R.LIMITS, own=R.ownLoad||{}, m=own.m||1, eta=own.eta||1, zB=R.geo.zSeat, xB=R.geo.xBrg, rows=[], eqs=[];
@@ -7140,7 +7219,12 @@ function ceFrHTML(R){
   if(G.CE){ rows.push(["CE (centrifugal)",a.CE.P,a.CE.Vx,a.CE.Vy,a.CE.MtP]);
     eqs.push(`V_{CE} = \\Sigma P = ${fmtT(G.CE.V,3)}\\ \\text{kip at } x_{brg}\\,, \\quad H_{x,CE} = ${fmtT(G.CE.Hx,3)}\\,, \\quad H_{y,CE} = ${fmtT(G.CE.Hy,3)}\\ \\text{kip at } z_{seat} = ${fmtT(zB)}\\ \\text{ft}\\,, \\quad M_{t,CE} = \\Sigma P y + H_y z_{seat} = ${fmtT(G.CE.Mt,2)}\\ \\text{kip-ft}`,
       `\\gamma_{CE} = \\gamma_{LL}\\,m:\\ \\text{Strength I } ${gl("Strength I")},\\ \\text{Strength III } 0,\\ \\text{Strength V } ${gl("Strength V")},\\ \\text{Service I } ${gl("Service I")}${L["Extreme Event I"]?`,\\ \\text{Extreme Event I } \\gamma_{EQ} = ${fmtT(L["Extreme Event I"].LL,2)}`:""}`); }
-  if(G.FR){ rows.push(["FR (bearing friction)",a.FR.P,a.FR.Vx,a.FR.Vy,a.FR.MtP]);
+  const FC=R.frCalc;
+  if(G.FR&&FC){ rows.push(["FR = μ·(DC + DW), computed",0,FC.H,0,0]);   // ABFR (2026-12-08)
+    eqs.push(...(FC.src==="table"?[`\\mu:\\ \\text{${esc(FC.lbl)}, } T = ${FC.temp}\\ ^{\\circ}\\text{F},\\ p = ${fmtT(FC.p,2)}\\ \\text{ksi} \\;\\Rightarrow\\; `+(FC.i0>=0?`\\mu = ${fmtT(FC.row[FC.i0],3)} + \\dfrac{${fmtT(FC.p,2)} - ${fmtT(PTFE_P[FC.i0],1)}}{${fmtT(PTFE_P[FC.i0+1],1)} - ${fmtT(PTFE_P[FC.i0],1)}}(${fmtT(FC.row[FC.i0+1],3)} - ${fmtT(FC.row[FC.i0],3)}) = ${fmtT(FC.mu,4)}`:`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{column } ${FC.p<=PTFE_P[0]?"0.5":"\\ge 3.0"}\\ \\text{ksi})`)]:[`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{entered})`]),
+      `FR = \\mu\\,(\\Sigma P_{DC}${FC.Wdia>0?" + W_{dia}":""} + \\Sigma P_{DW}) = ${fmtT(FC.mu,4)}\\,(${fmtT(FC.DC)}${FC.Wdia>0?` + ${fmtT(FC.Wdia)}`:""} + ${fmtT(FC.DW)}) = ${fmtT(FC.H,3)}\\ \\text{kip}\\,, \\quad M_{h,FR} = FR\\,z_{seat} = (${fmtT(FC.H,3)})(${fmtT(zB)}) = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
+      `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
+  else if(G.FR){ rows.push(["FR (bearing friction)",a.FR.P,a.FR.Vx,a.FR.Vy,a.FR.MtP]);
     eqs.push(`H_{x,FR} = ${fmtT(G.FR.Hx,3)}\\,, \\quad H_{y,FR} = ${fmtT(G.FR.Hy,3)}\\ \\text{kip at } z_{seat}\\,, \\quad M_{h,FR} = H_{x,FR}\\,z_{seat} = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
       `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
   let t=`<table class="rtbl"><tr><th>Load</th><th>ΣP (kip)</th><th>ΣV<sub>x</sub> (kip)</th><th>ΣV<sub>y</sub> (kip)</th><th>ΣP·y (kip·ft)</th></tr>`+rows.map(r=>`<tr><td class="lft">${r[0]}</td><td>${fmt(r[1],3)}</td><td>${fmt(r[2],3)}</td><td>${fmt(r[3],3)}</td><td>${fmt(r[4],2)}</td></tr>`).join("")+"</table>";
@@ -7148,6 +7232,7 @@ function ceFrHTML(R){
     ${eqB("Load groups and load factors","AASHTO LRFD 10th Ed. 3.6.3, 3.13, Table 3.4.1-1",eqs,
       abNL("From the CE / FR reaction rows (panel I-5), entered or pulled from SubLoads; this abutment's own reactions, no share.",[
         ...(G.CE?[["CE:","in the LL / IM / CE / BR column of Table 3.4.1-1: γ<sub>LL</sub>"+(m!==1?" × m = "+fmt(m,2)+" (owner multiplier, as BR)":"")+", on whenever the live load is (also with the girder LL reaction off, as BR); not reversed (it acts away from the centre of the curve). The couple P is applied at the bearing line with its moment ΣP·y; as for BR, it is not in the stem's eccentric moment (§5.2)."]]:[]),
+        ...(FC?[["FR from μ","(panel I-10, on): FR = μ (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>), the unfactored permanent reactions of this abutment's girders (with the semi-integral end diaphragm when it is added to DC), every bearing here taken as sliding; μ "+(FC.src==="table"?"from AASHTO LRFD 10th Ed. Table 14.7.2.5-1 for "+esc(FC.lbl)+", linear between the pressure columns (outside them, the end column)":"entered")+" [3.13, 14.6.3]. It acts along the girders (V<sub>x</sub>) at the seat and replaces the FR reaction rows of panel I-5. The permanent reactions are taken unfactored with γ<sub>FR</sub> = 1.00 (Table 3.4.1-1); a bearing designed by 14.6.3.1 with the factored reaction gives a larger force."]]:[]),
         ...(G.FR?[["FR:","in the WA / FR column: 1.00 in every limit state with the superstructure, Extreme Event I included (where TU is not). Friction follows the movement, so it is reversed with BR and TU in the permutations toward the backfill (SubLoads: rise = −fall); the stem (§5.2) takes |H<sub>x,FR</sub>| toward the toe."]]:[]),
         ["Seat:","both at the bridge seat (x<sub>brg</sub> = "+fmt(xB,3)+" ft, z<sub>seat</sub> = "+fmt(zB)+" ft), as BR and WS; in the load-group summary (<span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>)."]]))}`);
 }
@@ -9794,7 +9879,7 @@ function perBearingLoads(R, sel){
       Vx: ns*(fBR*S.rx.BR[i].Vx*sh.shBR + fTU*S.rx.TU[i].Vx*sh.shTU + fCR*S.rx.CRSH[i].Vx*sh.shCR
         + fWS*S.rx.WS[i].Vx*sh.shWS + fWL*S.rx.WL[i].Vx*sh.shWS),
       Vy: ns*(fWS*S.rx.WS[i].Vy + fWL*S.rx.WL[i].Vy) });
-    if(fCE||fFR){ const o=out[i], c=S.rx.CE[i], f=S.rx.FR[i];   // ABCF
+    if(fCE||fFR){ const o=out[i], c=S.rx.CE[i], f=R.frCalc? {P:0, Vx:R.frCalc.perG[i]||0, Vy:0} : S.rx.FR[i];   // ABCF; ABFR: the computed FR per girder
       o.P+=ns*(fCE*c.P+fFR*f.P); o.Vx+=ns*(fCE*c.Vx+fFR*f.Vx); o.Vy+=ns*(fCE*c.Vy+fFR*f.Vy); }
   }
   // earth-pressure & surcharge factors for the case
@@ -12247,7 +12332,7 @@ document.addEventListener("change",ev=>{
   const ownPre=(p==="own.owner"||p==="longit.material"||p==="iab.type"||p==="fnd.branch")?ownDefMap():null;   // OWNB: owner defaults before the change (ABR1: some depend on the abutment type and foundation)
   const raw=el.value;
   const num=Number(raw);
-  const v=(raw!==""&&!isNaN(num)&&!["soil.method","fnd.branch","fnd.matl","beams.mode","piles.mode","dist.model","ui.rxView","reinf.bw.size","reinf.stem.size","reinf.toe.size","reinf.heel.size","reinf.stemH.size","reinf.bwH.size","reinf.ftgL.size","reinf.gammaE","joint.prep","piles.pileShape","bearing.seatBar","longit.material","longit.climate","wing.hSize","wing.vSize","wing.ftBBar","wing.ftTBar","iab.capBar","iab.hBar","iab.vBar","iab.stBar","apSlab.sBar","apSlab.hBar","apSlab.aBar","apSlab.dBar","apSlab.tBar"].includes(p))?num:raw;   // APS: bar sizes stay strings
+  const v=(raw!==""&&!isNaN(num)&&!["soil.method","fnd.branch","fnd.matl","beams.mode","piles.mode","dist.model","ui.rxView","reinf.bw.size","reinf.stem.size","reinf.toe.size","reinf.heel.size","reinf.stemH.size","reinf.bwH.size","reinf.ftgL.size","reinf.gammaE","joint.prep","frCalc.type","frCalc.temp","piles.pileShape","bearing.seatBar","longit.material","longit.climate","wing.hSize","wing.vSize","wing.ftBBar","wing.ftTBar","iab.capBar","iab.hBar","iab.vBar","iab.stBar","apSlab.sBar","apSlab.hBar","apSlab.aBar","apSlab.dBar","apSlab.tBar"].includes(p))?num:raw;   // APS: bar sizes stay strings
   setPath(S,p,p==="reinf.gammaE"?Number(raw):v);
   if(p==="beams.N"){ S.beams.N=+raw; }
   if(p==="piles.nRows") S.piles.nRows=+raw;

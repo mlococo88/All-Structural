@@ -17773,3 +17773,37 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-report-pdf.mjs` (the check case; no PDF library before use; no new localStorage key; no console errors).
 - **Saved data (§5):** none. **Other copies:** none (shared/report-pdf.js unchanged).
 - **Pending log:** the drawing-upgrades note closed (its last item); proposals written under each open item (overnight run 2026-12-08, awaiting engineer); the verification item: searched, sources not reachable from the session, left open.
+
+## 2026-12-08 — commit: abutment-fr-ws-sub (ABFR, ABWSS) — bearing friction FR = μ·(DC + DW) [3.13, 14.6.3, Table 14.7.2.5-1] and wind on the substructure WS [3.8.1.2.4], both opt-in   [§4: results change only for a project that turns an option on; saved projects unchanged; additive inputs `frCalc`, `wsSub`]
+- **Request:** engineer decision 2026-12-08 (pending log item "PTFE / sliding bearing friction coefficient … WS on the substructure"): build FR = μ·(DC + DW) with the bearing type / μ as an input, and WS on the substructure per 3.8.1.2.4; additive, opt-in.
+- **Where (all in `abutment_calculator.html`):**
+  - New globals before `LT_LABEL`: `PTFE_P`, `PTFE_MU` (Table 14.7.2.5-1 transcription), `frMuOf(f)` (anchor `function frMuOf(f){`).
+  - `defaultState`: `frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 }`, `wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 }`; `migrate` fills both (anchor `["frCalc","wsSub"].forEach(k=>{ if(!S[k]`).
+  - `computeAll`, after the ABCF block (anchor `/* ABFR (2026-12-08, engineer decision)`): when `frCalc.on`, `R.frCalc` and `groups.FR = {cls:"FR", Hx:μ·(groups.DCsup.V + groups.DW.V), Mh:Hx·z_seat, calc:true}` (replaces the FR rows of panel I-5, warning when those rows have values); when `wsSub.on`, `R.wsSub` and `groups.WSsub = {cls:"WS", Hy:p·A, Mt:p·ΣA·z}`. Neither key is set when off (LAST_R unchanged).
+  - Input ID (C-21): `frCalc` / `wsSub` left out while off. Input handler: `frCalc.type`, `frCalc.temp` kept as strings.
+  - Panel I-10 "Bearing friction FR from μ", panel I-8 "Wind on the substructure" (inputs and notes); Tab 1 §1.6b (`ceFrHTML`) works the computed FR; new Tab 1 §1.6c `wsSubHTML`; per-bearing loads (`perBearingLoads`, anchor `f=R.frCalc? {P:0, Vx:R.frCalc.perG[i]`) and the report girder table use the computed FR.
+- **Before / after:** before: FR only as entered / imported reactions (panel I-5); no wind on the abutment itself. After (only when turned on):
+  - FR = μ (ΣP_DC + W_dia + ΣP_DW), unfactored, H_x toward the toe at z_seat, γ_FR = 1.00 (× η at strength) in every limit state with the superstructure, reversed with BR / TU (as ABCF). μ from Table 14.7.2.5-1 by PTFE type (dimpled lubricated, unfilled, filled, woven), temperature (68, −13, −40 °F) and average bearing pressure (0.5, 1.0, 2.0, ≥ 3.0 ksi; linear between the columns, the end column outside them), or entered.
+  - WS on the substructure: H_y = p_WS (A_st + A_add), A_st = h_exp (t(z_low) + t_st)/2 (the stem end face over the exposed height below the seat; trapezoid centroid), M_t = p_WS (A_st z_st + A_add z_add); class WS (γ_WS of Strength III, Strength V × (V_V/V_III)², Service I × (V_svc/V_III)², as the WS reactions; 0 in Strength I, Extreme Event I, construction stage). The longitudinal component on the stem front face (toward the backfill) is not applied (it relieves every check).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024): 3.13 (FR), 14.6.3 (bearing forces on the substructure), Table 14.7.2.5-1 (PTFE design coefficients of friction), Table 3.4.1-1 (γ_FR = 1.00; γ_WS), 3.8.1.2.4 (wind applied directly to the substructure), Table 3.8.1.1.2-1 (wind speed per limit state, as the existing WS scaling).
+- **Check case (default project: 6 girders, DC 85 and DW 12 kip each, z_seat = 17 ft, L_ab = 44 ft, h_stem = 14 ft, t_st = t_sb = 4.5 ft, t_f = 3 ft):**
+
+  | Result | Before (off) | After (on) |
+  |---|---|---|
+  | μ, dimpled lubricated PTFE, −13 °F, p = 2.0 ksi | — | 0.04 (table column 2.0 ksi) |
+  | FR = μ(ΣP_DC + ΣP_DW) | — | 0.04 (510 + 72) = 23.28 kip; 3.88 kip per girder |
+  | M_h,FR = FR·z_seat | — | 23.28 × 17 = 395.76 kip-ft |
+  | Stem M_u at the base, Strength I | 112.0618 kip-ft/ft | 112.0618 + 23.28/44 × 14 = 119.4691 kip-ft/ft |
+  | Eccentricity D/C (Strength I) | 0.6420 | 0.6953 |
+  | Bearing D/C | 0.8804 | 0.9069 |
+  | μ interpolation: filled PTFE, −40 °F, 1.5 ksi | — | 0.55 + (1.5 − 1.0)/(2.0 − 1.0)(0.45 − 0.55) = 0.500 |
+  | WS sub, p = 0.040 ksf, h_exp = 14 ft: A_st, z_st | — | 14 (4.5 + 4.5)/2 = 63 ft²; 3 + 0 + 7 = 10 ft |
+  | H_y, M_t | — | 0.040 × 63 = 2.52 kip; 2.52 × 10 = 25.2 kip-ft |
+  | Strength III largest \|H_y\| | 6 × 2.5 = 15.00 kip | 15 + 2.52 = 17.52 kip |
+
+- **Values that change (saved projects):** none. A saved project has no `frCalc` / `wsSub`; `migrate` adds them off; LAST_R JSON identical to the previous file (tests/smoke/abutment-pile-group-parity.mjs, 14/14 identical against HEAD; tests/smoke/abutment-fr-ws-sub.mjs, an old save without the keys: identical results and Input ID).
+- **Saved data (§5):** additive objects `frCalc`, `wsSub` (off by default). No key renamed; no localStorage key added.
+- **Assumptions stated in the tool (Tab 1 §1.6b, §1.6c; panels I-10, I-8):** FR with the unfactored permanent reactions and γ_FR = 1.00 (Table 3.4.1-1), every bearing at this abutment sliding, along the girders; 14.6.3.1's H_u = μP_u with the factored reaction gives a larger force (bearing design); pressures below 0.5 ksi take the 0.5 ksi coefficient (warning). Wind: p_WS entered at the Strength III speed; end face of the stem only, other exposed areas by the added area; longitudinal not applied.
+- **How verified:** new `tests/smoke/abutment-fr-ws-sub.mjs` (the check case, μ interpolation, old save, inputs and Report §1.6c, no page errors); `tests/smoke/abutment-pile-group-parity.mjs` against HEAD (14/14 identical); `node tests/check-syntax.mjs`.
+- **Other copies:** none. SubLoads unchanged (it still sends FR as reactions; when FR from μ is on here, those rows are not used, warning shown).
+- **Open items:** the Table 14.7.2.5-1 values were transcribed in this session without the printed table at hand: to be checked against the engineer's 10th Ed. copy (pending log). Whether 3.8.1.2.4's base pressure for the abutment should be computed here (Eq. 3.8.1.2.1-1 with K_z, G, C_D) rather than entered: pending log.
