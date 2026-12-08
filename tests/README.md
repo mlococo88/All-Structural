@@ -480,7 +480,8 @@ The solver is inline in the tool, so the test drives the page headless (file://)
    - the zero-factor case note;
    - the solver input check;
    - kip-ft vs lb-in;
-   - no console errors.
+   - no console errors;
+4. published continuous-beam coefficients (AISC Manual Table 3-23: two equal spans with P at each centre and at one centre, three equal spans with a uniform load; added 2026-12-08, SMVER).
 
 Exit code 0 when every check passes. The test takes about 10 s. Run against the review's base (a84df4f), it fails on the closed-form fixed-end forces, combination 3 and pattern loading, as it should.
 
