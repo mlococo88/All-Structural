@@ -8,10 +8,12 @@
 //     D/C = 7.3491/8 = 0.9186; continuing bars 39.128/(12(14 − 3.0628)) = 0.2981; 50 % / 50 % = 1.000;
 //     min. steel at z_c: M_cr = 0.67(1.6)(0.48)(5832)/12 = 250.08, M_u(8) = 39.323, M_u,min = 1.33·39.323 = 52.300, D/C = 52.300/76.786 = 0.6811.
 //   Default bars #9 @ 9 in: the continuing half suffices everywhere (z_t = 0), z_req = max(51.436/12, 39.128/12) = 4.2863 ft, D/C at z_c = 8 ft: 0.5358.
-//   Keeper (defaults: 12 × 24 in, 4 #5, roughened, 1 block): A_cv = 288 in², A_vf = 1.24 in², V_ni = 0.24(288) + 1.0(1.24·60) = 143.52 kip,
-//     cap min(0.25·4·288, 1.5·288) = 288, φV_ni = 129.168 kip; strength transverse V = 6·2.5 + 6·1.0 = 21 kip (Strength V);
-//     minimum connection force, Zone 1, A_s = 0.15: 0.25(510 + 72) = 145.5 kip governs: D/C = 145.5/129.168 = 1.1264;
-//     with Extreme Event I on: EQ_sup,t = 0.15·582 = 87.3 kip (connection force still governs).
+//   Keeper (defaults since ABKEYDEF: 18 × 24 in, 6 #5, roughened, 1 block): A_cv = 432 in², A_vf = 1.86 in², V_ni = 0.24(432) + 1.0(1.86·60) = 215.28 kip,
+//     cap min(0.25·4·432, 1.5·432) = 432; φ = 0.90 (strength) 193.752 kip, φ = 1.0 (Extreme Event I, ABKEYPHI [1.3.2.1]) 215.28 kip;
+//     strength transverse V = 6·2.5 + 6·1.0 = 21 kip (Strength V); minimum connection force, Zone 1, A_s = 0.15: 0.25(510 + 72) = 145.5 kip
+//     governs (145.5/1.0 > 21/0.90): D/C = 145.5/215.28 = 0.6759; with Extreme Event I on: EQ_sup,t = 0.15·582 = 87.3 kip (connection force still governs).
+//   Old default block (12 × 24 in, 4 #5): V_ni = 143.52 kip; connection force with φ = 1.0: D/C = 145.5/143.52 = 1.0138 (was 145.5/129.168 = 1.1264 with φ = 0.90);
+//     an entered 150 kip (strength, φ = 0.90): D/C = 150/129.168 = 1.1613.
 //   Off (the default) and an old save without the inputs: LAST_R identical.
 import path from 'path';
 import { openPage, REPO } from '../lib.mjs';
@@ -37,8 +39,12 @@ const r = await o.p.evaluate(() => {
   renderTabContent('tab-struct'); out.c.panel = !!document.querySelector('[data-cid="o-str-stemcut"]');
   S.stemCut.zc = 0; recalcAll(); out.c.noZc = [dash('stemCut'), LAST_R.dash.find(x => x.id === 'stemCut').txt];
   S.reinf.stem.sp = 9; S.stemCut.on = 0; S.stemCut.zc = 8;
+  out.kDef = [S.keeper.b, S.keeper.L, S.keeper.bar, S.keeper.n];
   S.keeper.on = 1; recalcAll(); let K = LAST_R.keeper;
-  out.k = { Acv: K.Acv, Avf: K.Avf, Vraw: K.Vraw, Vcap: K.Vcap, phiVn: K.phiVn, str: K.str.V, strLs: K.str.ls, fC: K.fC, gov: K.gov, Vu: K.Vu, dc: dash('keeper'), min: dash('keeperMin') };
+  out.k = { Acv: K.Acv, Avf: K.Avf, Vraw: K.Vraw, Vcap: K.Vcap, phiVn: K.phiVn, phiK: K.phiK, phiS: K.phiVnS, phiE: K.phiVnE, str: K.str.V, strLs: K.str.ls, fC: K.fC, gov: K.gov, Vu: K.Vu, dc: dash('keeper'), min: dash('keeperMin') };
+  S.keeper.b = 12; S.keeper.n = 4; recalcAll(); K = LAST_R.keeper; out.kOld = { Vraw: K.Vraw, gov: K.gov, phiK: K.phiK, dc: dash('keeper') };
+  S.keeper.Vu = 150; recalcAll(); K = LAST_R.keeper; out.kEnt = { gov: K.gov, phiK: K.phiK, dc: dash('keeper') };
+  S.keeper.Vu = 0; S.keeper.b = 18; S.keeper.n = 6;
   S.seismic.on = true; recalcAll(); K = LAST_R.keeper; out.k.ee = K.eeT; out.k.govEE = K.gov;
   renderTabContent('tab-struct'); out.k.panel = !!document.querySelector('[data-cid="o-str-keeper"]');
   S.stemCut.on = 1; buildInputs(); recalcAll(); out.inputs = !!document.querySelector('[data-path="stemCut.zc"]') && !!document.querySelector('[data-path="keeper.prep"]');
@@ -58,10 +64,13 @@ check(near(r.c.Mcr, 250.076, 1e-2) && near(r.c.muC, 39.323, 1e-3), 'M_cr(z_c) = 
 check(r.c.panel, 'Tab 5 §5.2c shown');
 check(r.c.noZc[0] === Infinity && /not entered/.test(r.c.noZc[1]), 'z_c not entered: FAIL row');
 check(near(r.stemSame, 112.0618, 5e-4), 'stem design at the base unchanged by the cut-off (M_u 112.0618)');
-check(near(r.k.Acv, 288, 1e-9) && near(r.k.Avf, 1.24, 1e-9) && near(r.k.Vraw, 143.52, 1e-9) && near(r.k.Vcap, 288, 1e-9) && near(r.k.phiVn, 129.168, 1e-9), 'keeper: A_cv 288, A_vf 1.24, V_ni 143.52, cap 288, φV_ni 129.168');
+check(JSON.stringify(r.kDef) === JSON.stringify([18, 24, '5', 6]), 'default keeper 18 × 24 in, 6 #5: ' + JSON.stringify(r.kDef));
+check(near(r.k.Acv, 432, 1e-9) && near(r.k.Avf, 1.86, 1e-9) && near(r.k.Vraw, 215.28, 1e-9) && near(r.k.Vcap, 432, 1e-9) && near(r.k.phiS, 193.752, 1e-9) && near(r.k.phiE, 215.28, 1e-9), 'keeper: A_cv 432, A_vf 1.86, V_ni 215.28, cap 432, φV_ni 193.752 (0.90) / 215.28 (1.0)');
 check(near(r.k.str, 21, 1e-9) && r.k.strLs === 'Strength V', 'strength transverse force 21 kip (Strength V)');
-check(near(r.k.fC, 145.5, 1e-9) && r.k.gov === 'conn' && near(r.k.dc, 145.5 / 129.168, 1e-9), 'connection force 145.5 kip governs, D/C 1.1264: ' + r.k.dc);
-check(near(r.k.min, 0.24 / 1.24, 1e-9), 'minimum interface steel 0.24 / 1.24');
+check(near(r.k.fC, 145.5, 1e-9) && r.k.gov === 'conn' && r.k.phiK === 1 && near(r.k.phiVn, 215.28, 1e-9) && near(r.k.dc, 145.5 / 215.28, 1e-9), 'connection force 145.5 kip governs with φ = 1.0, D/C 0.6759 (passes): ' + r.k.dc);
+check(near(r.k.min, 0.36 / 1.86, 1e-9), 'minimum interface steel 0.36 / 1.86');
+check(near(r.kOld.Vraw, 143.52, 1e-9) && r.kOld.gov === 'conn' && r.kOld.phiK === 1 && near(r.kOld.dc, 145.5 / 143.52, 1e-9), 'old block 12 × 24 in, 4 #5: D/C 145.5/143.52 = 1.0138 (was 1.1264 with φ = 0.90): ' + r.kOld.dc);
+check(r.kEnt.gov === 'ent' && near(r.kEnt.phiK, 0.9, 1e-12) && near(r.kEnt.dc, 150 / 129.168, 1e-9), 'entered 150 kip: strength φ = 0.90, D/C 1.1613: ' + r.kEnt.dc);
 check(near(r.k.ee, 87.3, 1e-9) && r.k.govEE === 'conn', 'Extreme Event I: EQ_sup,t = 87.3 kip');
 check(r.k.panel, 'Tab 5 §5.6b shown');
 check(r.inputs, 'panels I-9 / I-10 show the new inputs when on');

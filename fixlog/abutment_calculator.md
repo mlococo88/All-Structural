@@ -17846,3 +17846,51 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Check case:** EH stem base ½ × 0.30 × 0.120 × 22² = 8.712 kip/ft at 7.33 ft (pub 8.71); bottom of footing ½ × 0.30 × 0.120 × 24.5² = 10.80 kip/ft (10.80); backwall ½ × 0.30 × 0.120 × 7² = 0.882 (0.88); LS backwall h_eq = 4 − (7 − 5)/5 = 3.6 ft, 0.30 × 0.120 × 3.6 × 7 = 0.907 (0.91); stem 0.30 × 0.120 × 2 × 22 = 1.584 kip/ft at 11 ft (1.58); Strength I stem base 1.50 × 8.712 + 1.75 × 1.584 = 15.84 kip/ft, 1.50 × 63.89 + 1.75 × 17.42 = 126.32 kip-ft/ft (the example's terms 95.77 + 30.42 = 126.19); weights 7.875 / 3.844 / 10.56 kip/ft.
 - **How verified:** `node tests/smoke/abutment-published.mjs` (6 groups, 0 console errors).
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-08 — commit: abutment-keeper-phi-ptfe (ABKEYPHI, ABKEYDEF, ABPTFE) — keeper block φ = 1.0 in Extreme Event I [1.3.2.1]; larger default keeper block; PTFE friction table checked against the 10th Ed. Table 14.7.2.5-1 (woven rows corrected; coldest row −49 °F)   [§4: keeper D/C changes when an Extreme Event I force governs; μ changes for woven PTFE at −13 / −49 °F; saved data unchanged]
+- **Request:** engineer decisions 2026-12-08 (pending log items "Keeper block and stem cut-off: open points", "Check the Table 14.7.2.5-1 values", the steel-bridge chat note (1) "Keeper block on the default project fails when turned on").
+- **Where (all in `abutment_calculator.html`):**
+  - ABKEYPHI, `computeAll`, the ABKEY block (anchor `const PHI_K={str:0.90, ee:1.0, conn:1.0, ent:0.90};`).
+    - Before:
+      ```
+      const cand=[["str",str.V],["ee",eeT],["conn",fC],["ent",ent]], gov=cand.reduce((a,b)=>b[1]>a[1]+1e-12?b:a,["none",0]);
+      const VuT=gov[1], Vu=VuT/nk, Vraw=pr.c*Acv+pr.mu*(Avf*fyK), Vcap=Math.min(pr.K1*fc*Acv, pr.K2*Acv), Vn=Math.min(Vraw,Vcap), phiVn=0.90*Vn, AvfMin=0.05*Acv/fyK;
+      R.keeper={... Vn, phiVn, capGov:Vraw>Vcap, ...}
+      ```
+    - After:
+      ```
+      const Vraw=pr.c*Acv+pr.mu*(Avf*fyK), Vcap=Math.min(pr.K1*fc*Acv, pr.K2*Acv), Vn=Math.min(Vraw,Vcap), AvfMin=0.05*Acv/fyK;
+      const PHI_K={str:0.90, ee:1.0, conn:1.0, ent:0.90};
+      const cand=[["str",str.V],["ee",eeT],["conn",fC],["ent",ent]], gov=cand.reduce((a,b)=>{ const r=x=>x[1]>0? x[1]/PHI_K[x[0]] : 0; return r(b)>r(a)+1e-12?b:a; },["none",0]);
+      const VuT=gov[1], Vu=VuT/nk, phiK=PHI_K[gov[0]]||0.90, phiVn=phiK*Vn, phiVnS=0.90*Vn, phiVnE=1.0*Vn;
+      R.keeper={... Vn, phiK, phiVn, phiVnS, phiVnE, capGov:Vraw>Vcap, ...}
+      ```
+    - Tab 5 §5.6b (anchor `ABKEY (2026-12-08): 5.6b keeper block`): the V_u line shows the governing max(V_str/0.90, V_EE/1.0, F_conn,T/1.0, V_ent/0.90); φV_ni shown for both φ; the note "φ = 0.90 in every limit state" replaced by the decision; citation + 1.3.2.1. Panel I-10 entered-force tooltip: taken as a strength force (φ = 0.90).
+  - ABKEYDEF, `defaultState` (anchor `keeper:{ on:0,`): before `b:12, L:24, bar:"5", n:4`; after `b:18, L:24, bar:"5", n:6`.
+  - ABPTFE, `PTFE_MU` (anchor `woven:{lbl:`): before `woven:{lbl:"Woven PTFE fiber", T:{"68":[0.08,0.07,0.06,0.045], "-13":[0.11,0.10,0.09,0.07], "-40":[0.14,0.13,0.12,0.10]}}`; after `woven:{lbl:"Woven PTFE", T:{"68":[0.08,0.07,0.06,0.045], "-13":[0.20,0.18,0.13,0.10], "-40":[0.20,0.18,0.13,0.10]}}`. Label `unfilled`: "Unfilled PTFE sheet" → "Unfilled or dimpled unlubricated PTFE" (the table's row name; values unchanged). New `const PTFE_TLBL={"68":"68","-13":"−13","-40":"−49"};` used by the panel I-10 temperature list (was `[["68","68 °F"],["-13","−13 °F"],["-40","−40 °F"]]`) and by Tab 1 §1.6b (`T = ${String(PTFE_TLBL[FC.temp]||FC.temp).replace("−","-")}`, was `T = ${FC.temp}`).
+- **Before / after (§4):**
+  - Keeper φ: before φ = 0.90 for every design force; after φ = 0.90 for the strength transverse force V_str and an entered force V_ent [5.5.4.2], φ = 1.0 for the Extreme Event I forces EQ_sup,t [3.10.9.1] and the seismic connection force F_conn,T [3.10.9.2, a force of the EQ load, so of Extreme Event I] [1.3.2.1]. The governing force is the one with the largest V/φ (before: the largest V).
+  - Default keeper (new projects only): 12 × 24 in, 4 #5 → 18 × 24 in, 6 #5.
+  - PTFE μ, woven: −13 °F row 0.11 / 0.10 / 0.09 / 0.07 → 0.20 / 0.18 / 0.13 / 0.10; coldest row 0.14 / 0.13 / 0.12 / 0.10 → 0.20 / 0.18 / 0.13 / 0.10 (columns 0.5 / 1.0 / 2.0 / > 3.0 ksi). Coldest temperature shown −40 °F → −49 °F (the table's value; the saved key `"-40"` is kept). Dimpled lubricated, unfilled / dimpled unlubricated and filled rows: checked, all values match.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024): 1.3.2.1 (φ = 1.0 at the extreme event limit states, the exceptions being bolts and concrete columns in Zones 2–4); 5.5.4.2 (φ = 0.90 shear, strength); 5.7.4.3 (Eqs. 5.7.4.3-3, -4, -5), 5.7.4.4; 3.10.9.1, 3.10.9.2; 14.7.2.5 and Table 14.7.2.5-1 (p. 14-48 of the engineer's copy).
+- **Check case 1, keeper (default project: 6 girders, DC 85 and DW 12 kip each; Zone 1, A_s = 0.15, multispan; roughened interface c = 0.24 ksi, μ = 1.0, K_1 = 0.25, K_2 = 1.5 ksi; f'c = 4 ksi, f_y = 60 ksi):**
+
+  | Step | Before (12 × 24 in, 4 #5, φ = 0.90) | After (18 × 24 in, 6 #5, φ by limit state) |
+  |---|---|---|
+  | A_cv, A_vf | 288 in², 1.24 in² | 432 in², 6 × 0.31 = 1.86 in² |
+  | V_ni = cA_cv + μA_vf f_y | 69.12 + 74.40 = 143.52 kip | 103.68 + 111.60 = 215.28 kip |
+  | cap min(K_1 f'c A_cv, K_2 A_cv) | 288 kip | min(432, 648) = 432 kip |
+  | φV_ni | 0.90 × 143.52 = 129.168 | 0.90 × 215.28 = 193.752 (strength); 1.0 × 215.28 = 215.28 (Extreme Event I) |
+  | Forces | V_str = 21 (Strength V), F_conn,T = 0.25 × 582 = 145.5 kip | same; V/φ: 21/0.90 = 23.33, 145.5/1.0 = 145.5 → F_conn,T governs |
+  | D/C | 145.5/129.168 = 1.1264 (FAIL) | 145.5/215.28 = 0.6759 (PASS) |
+  | Minimum A_vf ≥ 0.05 A_cv/f_y | 0.24/1.24 = 0.194 | 0.36/1.86 = 0.194 |
+
+  - φ alone (old block 12 × 24 in, 4 #5 kept in a saved project): D/C 1.1264 → 145.5/143.52 = 1.0138 (still fails; the saved block is unchanged).
+  - Entered force 150 kip on the old block: strength, φ = 0.90: 150/129.168 = 1.1613 (governs over 145.5/1.0); unchanged by this commit.
+  - With Extreme Event I on: EQ_sup,t = 0.15 × 582 = 87.3 kip < 145.5 kip.
+- **Check case 2, PTFE μ (Table 14.7.2.5-1, 10th Ed.):** woven, −13 °F, 2.0 ksi: 0.09 → 0.13; 1.5 ksi: 0.10 + 0.5(0.09 − 0.10) = 0.095 → 0.18 + 0.5(0.13 − 0.18) = 0.155; coldest row, 0.5 ksi: 0.14 → 0.20. Default project, woven −13 °F at 2.0 ksi, FR on: FR = 0.09 × 582 = 52.38 → 0.13 × 582 = 75.66 kip. Dimpled −13 °F 2.0 ksi (the default) 0.04 and filled −49 °F 1.5 ksi 0.500: unchanged.
+- **Values that change (saved projects):** a saved project with the keeper on and an Extreme Event I force governing: D/C × 0.90 (φ 0.90 → 1.0), or the governing force changes to a strength / entered force when that has the larger V/0.90. A saved project with FR from μ on and woven PTFE at −13 or −40/−49 °F: μ and FR as check case 2. A saved keeper keeps its own size and bars; a project without a keeper object (saved before ABKEY) gets the new default block, off. Nothing else changes (tests/smoke/abutment-pile-group-parity.mjs against main: 14/14 identical; default project LAST_R identical with both options off).
+- **Saved data (§5):** no key or format change. `frCalc.temp` keeps the value `"-40"` for the coldest row (shown as −49 °F); `keeper` keeps its fields; only the default values of a new keeper change.
+- **How verified:** `tests/smoke/abutment-cutoff-keeper.mjs` (check case 1: new default, φ per limit state, old block, entered force), `tests/smoke/abutment-fr-ws-sub.mjs` (check case 2, the temperature list, Tab 1 §1.6b shows −49 °F), `tests/smoke/abutment-pile-group-parity.mjs` (main vs branch, 14/14 identical), `tests/smoke/abutment-rx-table.mjs`, `node tests/check-syntax.mjs`. Table values compared with the engineer's licensed 10th Ed. copy (numbers only).
+- **Other copies:** none.
+- **Pending log:** keeper φ and the stem cut-off (5.10.8.1.2a as built, confirmed by the engineer) closed; the PTFE table item closed; Strength II permit, compaction / Boussinesq surcharges, computed p_WS and FR from the factored load recorded as FUTURE updates; batter piles, scour / global stability stay as proposed (flags only).
