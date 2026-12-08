@@ -12,6 +12,7 @@
 <script>window.addEventListener("beforeprint",function(){try{if(window.spcPrintPrep)window.spcPrintPrep();}catch(e){}});</script>
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- SPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <!-- PLIB (2026-11-02): saved-project list dialog (Open / Rename / Duplicate / Delete), shared with the other tools -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -7839,7 +7840,8 @@ function spxApply(model) {
    only the substitution strings are formatted (nt, as the Calc detail tab). The long parts, part-geometry and
    parallel-axis tables start closed (lazy tables of shared/report.js: opened on a click, printed in full). Nothing is saved:
    the report is rebuilt from R whenever the tab is shown. SPRX (2026-11-03): the D11 print report is retired; "Print report" (header)
-   prints this Report from any tab, and what the print report printed is added to it (spxApply).
+   prints this Report from any tab, and what the print report printed is added to it (spxApply). SPPDF (2026-12-08): "Save PDF" in the report bar
+   writes the same model as a bookmarked PDF (shared/report-pdf.js); Print report is kept.
    ===================================================================== */
 const SPRP = { closed: new Set(), api: null, doc: null };
 const sprU = k => String(un(k) || '').replace(/²/g, '^{2}').replace(/³/g, '^{3}').replace(/⁴/g, '^{4}').replace(/⁶/g, '^{6}').replace(/·/g, '-');   // display unit as step notation
@@ -7968,6 +7970,9 @@ function buildReport(pg) {
   const tb = $('tabBar'), stick = tb && getComputedStyle(tb).position === 'sticky' ? tb.offsetHeight : 0;
   SPRP.api = SharedReport.mount(pg, o.model, { closed: SPRP.closed, onGoto: sprGoto, stick, controls: spxControls() });   /* SPRX: the Include boxes */
   SPRP.doc = SPRP.api.doc; spxWire(pg);
+  /* SPPDF (2026-12-08, as Steel and PS Bridge PDFX, Base Plate BPPDF): "Save PDF" after Print report in the report bar: the same report model as a
+     PDF with bookmarks of the § sections and subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only */
+  if (window.SharedReportPdf) SharedReportPdf.attach(pg, o.model, { file: ((M.project && M.project.name || '').trim() || 'section_properties') + '-report' });
 }
 /* [[tab:…]] links of the report: an output tab (as its tab button) */
 function sprGoto(name) {
