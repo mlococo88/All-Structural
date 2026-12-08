@@ -136,8 +136,8 @@
   /* mix(P, k, g, o) (PSMIX, engineer 2026-12-05; §4): a span whose girder lines carry girder types other than this line's type k.
      (1) LL-O "Exterior not less than interior" (engine/lldf-opt.js, o.lldf.extMin on an exterior line): the interior girder for the
          comparison is the interior line of the largest spacing (S_int), the one nearest to this line where several have it; when that line
-         carries another type, its own engine inputs go with the option (o.lldf.int = { g, type, inp }) and the interior factor is that
-         type's own (its section, slab and materials) instead of this type's section at S_int. Same type: nothing added (as before).
+         carries another type of another section, slab or materials, its own engine inputs go with the option (o.lldf.int = { g, type,
+         inp }) and the interior factor is that type's own instead of this type's section at S_int. Same section: nothing added (as before).
      (2) The deck distribution steel (engine/deckdist.js, with a deck design on): where a neighbouring line (g ± 1) carries a type of
          another top flange width, o.deckNbr = { bf (in, the wider of such neighbours' top flanges), g, type }: the clear span of the bay
          is S − (b_f,own + b_f,nbr) / 2. Same width everywhere: nothing added (as before).
@@ -151,7 +151,11 @@
       const js = []; for (let j = 2; j <= nb - 1; j++) js.push(j);
       js.sort((a, b) => Math.abs(a - g) - Math.abs(b - g));
       const j = js.find(z => Math.abs(+lineS(P, z) - q.Sint) <= 1e-9), kj = j ? kAt(j) : k;
-      if (kj !== k) q.int = { g: j, type: TT[kj].label || TT[kj].id, inp: cellInputs(P, kj, j, true) };
+      if (kj !== k) { const ij = cellInputs(P, kj, j, true);
+        // only where the interior type's section or slab differs (the inputs girderGross / compositeProps read): a type of the same section
+        // (e.g. the "Interior" and "Exterior" types of a new project) gives the same factor, so nothing is added (inputs as before)
+        const sec = i => JSON.stringify([i.girder, i.cust, i.ovr, i.ts, i.tsDL, i.tsSeparate, i.th, i.haunchInProps, i.mat]);
+        if (sec(ij) !== sec(o)) q.int = { g: j, type: TT[kj].label || TT[kj].id, inp: ij }; }
     }
     if (o.deck && o.deck.on && typeof window.girderGross === 'function') {
       const bf = i => { try { const G = window.girderGross(i); return G && +G.btf; } catch (e) { return NaN; } }, own = bf(o);
