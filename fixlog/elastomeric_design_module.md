@@ -1892,3 +1892,16 @@ Engineer's decision 2026-11-10.
 - **Check case:** owner RIDOT, steel-reinforced pad, choose Method B: before, S.method stayed "A" (no RIDOT Method A warning, Method A results); after, S.method = "B", the warning "RIDOT: Method A is required …" and γ_r,st = 0.375 (13/0.375)² 0.01 / 5 worked with θ_st = 0.005 + 0.005 (edm-owner.mjs step 3).
 - **How verified:** smokes edm-owner (7, failed before at line 56), edm-assembly, edm-method-a-s2n, edm-method-b-n, edm-schematic, decimal-entry, project-library, ps-bridge-bearing, steel-bridge-bearing; engine psbridge-switchover; `node tests/check-syntax.mjs`.
 - **Saved data:** unchanged. A project saved since 2026-12-02 keeps the values it had (the selects did not change them).
+
+## 2026-12-08 — EDPDF: Report tab "Save PDF" — the calculation report as a bookmarked PDF (shared/report-pdf.js, as Steel and PS Bridge PDFX, Base Plate BPPDF, Section Property SPPDF; note from the steel-bridge chat, 2026-12-08)   [display only; no computed result changes]
+- **Where (`elastomeric_design_module.html`):**
+  1. Script tags: after `<script src="shared/report.js"></script>` added `<script src="shared/report-pdf.js"></script>` (jsPDF 2.5.1, svg2pdf.js 2.2.3, MathJax 3.2.2 and the fonts are loaded by that file on the first click only, pinned there; libraries approved for the report PDF 2026-11-30; no new library).
+  2. `edrRender()`, after `EDR.api=SharedReport.mount(T,M,{closed:EDR.closed,onGoto:edrGoto}); EDR.doc=EDR.api.doc;`: `if(window.SharedReportPdf) SharedReportPdf.attach(T,M,{file:(String((S.proj&&S.proj.name)||"").trim()||"bearing_assembly")+"-report"});` — a "Save PDF" button in the report bar after Print report.
+  3. The EDRP header comment notes it.
+- **Judgment call:** Print report (report bar and toolbar "Print / PDF Report") and Ctrl+P are kept, as Base Plate and Section Property (nothing removed). No note in the tool (output format only, no engineering meaning).
+- **What it writes:** the Report tab's model (same § numbering): cover, Contents with page numbers, bookmarks of the § sections and subsections, "see §" links, the worked steps set by MathJax.
+- **Not applicable (same note, drawing items LDRA, DIM16, LDRO, SFIL, SBTB, SBSEL):** this tool has no DXF export, no drawing sheets and no title block; its two figures (pad schematic, assembly elevation) are on-screen SVG with tick-mark dimensions of input values, so the `shared/dxf.js` options do not apply. Nothing changed.
+- **Governing provision:** none (output format).
+- **Check case (default project "Example Bearing"):** Save PDF → `Example Bearing-report.pdf`, 12 pages, 144 equations (all set by MathJax), outline 7 sections / 17 subsections, PageMode UseOutlines; with Method B and the sole plate and anchor bolt options on: 16 pages, 217 equations, 21 subsections. No font warning in either.
+- **How verified:** `node tests/smoke/edm-report-pdf.mjs` and `--all` (new: the button after Print report, no library loaded before use, the download, the outline = the § sections in order with every subsection, each bookmark's page holds its title, no font warning, no console errors).
+- **Saved data (§5):** none (no key; report-pdf.js writes none). **Other copies:** none.
