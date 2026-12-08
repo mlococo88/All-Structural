@@ -2005,7 +2005,7 @@ function bpPierPts(pts){ const C=S.conc, ox=C.plate_off_x||0, oy=C.plate_off_y||
    Both squares go through the RECTANGULAR code paths (a pedestal Bx = By = s with the same plate offset): c_a, A_Nc,
    A_Vc, ψ_ed, §17.6.2.1.2 (the rectangular rule, as for any rectangular pedestal; conc.circHefReduce is the circle's
    by-analogy option and governs the "exact" method only), §17.7.2.1.2, side-face blowout, pryout.
-   Decisions pending engineer review (2026-11-18), "chord":
+   Decisions (2026-11-18; accepted by the engineer 2026-12-08 with the √π·R limit, BCSQ-CAP), "chord":
    (1) a check toward one edge (shear breakout toward +x, −x, +y or −y and its §17.7.2.1(c) parallel check) uses the
        square of that edge's direction, s_d;
    (2) the checks that involve every edge at once (tension breakout A_Nc / ψ_ed,N / §17.6.2.1.2, pryout, side-face
@@ -2053,7 +2053,7 @@ function bpSqSteps(kind, dir){
   return [{title:"Circular pier Ø"+fmt(E.D,2)+" in modelled as the equivalent square — chord through the anchor row (user setting)",ref:"Pedestal input “Circular pier modelled as”; ACI 318-19 §17.6.2.1, §17.7.2.1 applied to the square",
     lines,
     vars:[["s_{max}=\\sqrt{\\pi}\\,R",f(E.sCap)+" in","limit on each square side: the equal-area square √π·R = 0.886D (s² ≤ πR²), so the equivalent square is never larger than the pier itself (A_Nc ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1, §17.7.2.1: the projected area is limited by the edges of the member)"],
-          ["s",f(sq)+" in",kind==="V"? ("side of the square for the "+d.name+" edge (the chord of the pier circle along the anchor row nearest that edge)") : "the smallest of the four chords: the tension checks involve every edge at once (decision pending engineer review: conservative)"],
+          ["s",f(sq)+" in",kind==="V"? ("side of the square for the "+d.name+" edge (the chord of the pier circle along the anchor row nearest that edge)") : "the smallest of the four chords: the tension checks involve every edge at once, so the smallest square is used (conservative)"],
           ["model","","The checks below take a rectangular pedestal "+f(sq)+" × "+f(sq)+" in, concentric with the pier, with the same plate offset: edge distances, "+(kind==="V"?"A_Vc, ψ_ed,V and §17.7.2.1.2":"A_Nc, ψ_ed,N and §17.6.2.1.2 (the rectangular rule)")+" follow the rectangular rules. "+see]]}];
 }
 /* the side of the equivalent square in force (null: not a square method) */
@@ -3030,7 +3030,7 @@ function shearBreakout(nV, ca1, ha, shearDir, caOffset, condA, rowPts){
   const phi = (condA===true)?0.75:0.70;
   /* Evaluate breakout toward each of the four edges; the smallest governs (corner check §17.7.2). */
   /* BCSQ (2026-11-18): circular pier, "chord" — each edge is evaluated on the equivalent square of its own direction
-     (decision pending engineer review); every other case: gOf(name) = g, unchanged */
+     (BCSQ-1a); every other case: gOf(name) = g, unchanged */
   const gOf = bpCircModel()==="chord"? (nm=>bpWithSqDir(nm, anchorGeom)) : (()=>g);
   const gE={"+x":gOf("+x"),"-x":gOf("-x"),"+y":gOf("+y"),"-y":gOf("-y")};
   const edgeList=[
@@ -8233,13 +8233,13 @@ function bpCircModelCard(body){
     "\\text{edge }"+d.name+":\\ o="+f(d.o)+"\\ \\text{in},\\quad s_{"+d.name+"}=\\min\\left(2\\sqrt{R^2-o^2},\\ s_{max}\\right)=\\min\\left(2\\sqrt{"+f(R)+"^2-("+f(d.o)+")^2},\\ "+f(E.sCap)+"\\right)=\\min("+f(d.sc)+",\\ "+f(E.sCap)+")="+f(d.s)+"\\ \\text{in}"+(d.capped?"\\ (\\text{limited})":""),
     "c_{a,"+d.name+"}=\\frac{s_{"+d.name+"}}{2}"+(d.name[0]==="+"?"-":"+")+"("+f(d.o)+")="+f(d.ca)+"\\ \\text{in}"])))
     .concat(["s_{T}=\\min(s_{+x},s_{-x},s_{+y},s_{-y})="+f(E.sMin)+"\\ \\text{in (edge "+E.govDir+"; tension checks)}"]);
-  renderSteps(body,[{title:"Equivalent square — chord through the anchor row",ref:"engineer's method (2026-11-18); interpretation pending engineer review",
+  renderSteps(body,[{title:"Equivalent square — chord through the anchor row",ref:"engineer's method (2026-11-18); each edge checked on its own chord square, the all-edge checks on the smallest",
       lines:chordLines,
       vars:[["o","","signed offset from the pier centre of the outermost anchor row parallel to the edge (pier coordinates: plate coordinates + plate offset)"],
             ["s_d","","the chord of the pier circle along that row = the side of a square concentric with the pier; at the row the side edge distances equal the true ones (the chord ends lie on the circle), unless the chord is limited to s_max"],
             ["s_{max}",f(E.sCap)+" in","limit on each square side: √π·R = 0.886D, the square of the same area as the pier (s² ≤ πR²), so the equivalent square is never larger than the pier itself (A_Nc ≤ s² ≤ πR²) (ACI 318-19 §17.6.2.1, §17.7.2.1: the projected area is limited by the edges of the member; engineer decision 2026-12-08). A chord longer than s_max (anchor row within 0.463R of the centre) would make the square larger than the pier."],
             ["c_a","","distance from that row to the edge of its own square"],
-            ["rule","","a check toward one edge (shear breakout toward +x, −x, +y or −y, and its parallel check) uses that edge's square; the checks that involve every edge at once (tension breakout, pryout, side-face blowout) use the smallest square s_T (decision pending engineer review: conservative)"]]},
+            ["rule","","a check toward one edge (shear breakout toward +x, −x, +y or −y, and its parallel check) uses that edge's square; the checks that involve every edge at once (tension breakout, pryout, side-face blowout) use the smallest square s_T (conservative)"]]},
     {title:"Inscribed square",ref:"square of side 0.707D concentric with the pier",
       lines:["s=\\frac{D}{\\sqrt{2}}=\\frac{"+f(E.D)+"}{\\sqrt{2}}="+f(E.sIns)+"\\ \\text{in};\\quad c_{a,+x}="+f(E.sIns/2-E.by["+x"].o)+",\\ c_{a,-x}="+f(E.sIns/2+E.by["-x"].o)+",\\ c_{a,+y}="+f(E.sIns/2-E.by["+y"].o)+",\\ c_{a,-y}="+f(E.sIns/2+E.by["-y"].o)+"\\ \\text{in}"],
       vars:[]}]);
