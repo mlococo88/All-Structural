@@ -339,6 +339,14 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
     const n = await p.$$eval('#tabBar button', e => e.length); out.tabs = [];
     for (let i = 0; i < n; i++) { await p.$$eval('#tabBar button', (e, i) => e[i].click(), i); await p.waitForTimeout(600);
       out.tabs.push(await p.evaluate(() => { const k = document.getElementById('outputPanel').cloneNode(true); k.querySelectorAll('[data-sli],script,style').forEach(x => x.remove());
+        // RLI10 (BPDW2 / BPPDF, 2026-12-08; display only): the Drawings tab's new controls (Print selected, Download DXF of selected, Section
+        // fills, the selection bar and the index's checkbox column) and its four new note lines, and the Report tab's "Save PDF" button and
+        // status line, are left out of the readout (each with the white space before it), so the page text reads as at the baseline
+        const cut = x => { const t = x.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); x.remove(); };
+        k.querySelectorAll('#bpdwPrintSel, #bpdwDxfSel, .bpdwSelBar, [data-rpdf], .rp-pdfx').forEach(cut);
+        k.querySelectorAll('#bpdwFill').forEach(x => cut(x.closest('label') || x));
+        k.querySelectorAll('.bpdwIdx tr').forEach(tr => { if (tr.cells[0] && tr.cells[0].querySelector('input[type=checkbox]')) tr.cells[0].remove(); });
+        k.querySelectorAll('.bpNLu li').forEach(li => { const h = li.querySelector('b.bpNLk'); if (h && /^(Dimensions|Leaders|Section fills|Selection):$/.test(h.textContent) && li.closest('#page_tabDrawings, .bpNL')) cut(li); });
         return k.innerText.replace(/\d+(\.\d+)? ?ms\b/g, 'ms'); })); }
     return out;
   },

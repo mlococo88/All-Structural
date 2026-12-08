@@ -12,6 +12,7 @@
 <!-- RPT-4: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- BPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
 <script src="shared/anchor-geom.js"></script>
 <!-- PLIB (2026-11-02): saved-project list (Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -7295,6 +7296,9 @@ function bprReportTab(pg){
     let M; try{ M=bprModel(); }catch(e){ host.innerHTML=""; host.appendChild(el("div","errBox","Report error: "+sbdEscB(e&&e.message))); return; }
     BPRP.api=SharedReport.mount(host,M,{closed:BPRP.closed,onGoto:bprGoto,controls:bprControls(),spy:true,stick:(sc&&tb)? tb.offsetHeight : 0});
     BPRP.doc=BPRP.api.doc; bprWire(host);
+    /* BPPDF (2026-12-08, as Steel and PS Bridge PDFX): "Save PDF" after Print report: the same report model as a PDF with bookmarks of the § sections and
+       subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only */
+    if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:((S.proj&&S.proj.name)||'baseplate')+'-report'});
     if(sc) sc.scrollTop=keep;
     if(BP_RPT_PENDING){ const [t,ci,card]=BP_RPT_PENDING.split("|"); BP_RPT_PENDING=null;
       const m=window.BPRP_CARDMAP||{}, id=m[t+"|"+ci+"|"+card]||m[t+"||"+card]||m[t+"|"+(window.BPAD_GI)+"|"+card]; if(id) BPRP.api.go(id); }
@@ -10846,6 +10850,19 @@ function bpHwStack(){
 }
 /* inches as drawn: an exact 1/16 as a fraction (3 1/2"), otherwise two decimals (4.24") */
 function bpdwIn(v){ const r=Math.round(v*16)/16; return (Math.abs(v-r)<1e-3? SharedDxf.frac(r,16) : fmt(v,2))+'"'; }
+/* BPDW2 (2026-12-08, DIM16 as the Steel Bridge sheets): the DIMENSIONS of the drawing sheets in inches to the nearest 1/16 in (4.23" -> 4 1/4");
+   texts, tables and schedules keep bpdwIn (an exact 1/16 as a fraction, otherwise two decimals) */
+function bpdwIn16(v){ return SharedDxf.frac(Math.round(Math.abs(v)*16)/16,16)+'"'; }
+/* BPDW2 (LDRA as the Steel Bridge sheets, SBDDrawings.arrow): a filled arrowhead (opaque SOLID) at the tip of a leader drawn from 'from' to 'tip',
+   0.75 h long and 0.3 h each side (h = the sheet's text height D.h), never longer than the leader */
+function bpdwArrow(D,l,tip,from){ const dx=tip[0]-from[0], dy=tip[1]-from[1], L=Math.hypot(dx,dy); if(L<1e-9) return;
+  const ux=dx/L, uy=dy/L, len=Math.min(0.75*D.h,L), w=0.3*D.h*len/(0.75*D.h), bx=tip[0]-ux*len, by=tip[1]-uy*len;
+  D.solid(l,[[tip[0],tip[1]],[bx-uy*w,by+ux*w],[bx+uy*w,by-ux*w]],{opaque:true}); }
+/* BPDW2 (SFIL as the Steel Bridge sheets): section fills of the cut concrete, grout and base plate in the sections and the anchor detail,
+   per browser (key bpad_dwgFill_v1): 'color' (default) or 'off' (outlines only, the sheets as before). DXF: one SOLID per region on
+   <layer>-FILL (opaque in CAD), written before the outlines; the preview draws it behind everything at 50 % opacity. */
+const BPDW_FILL={conc:{c:'#8f9aa5',aci:8},grout:{c:'#b9935a',aci:43},plate:{c:'#2f6db3',aci:152}};
+const bpdwFillMode=()=>{ const v=lsGet('bpad_dwgFill_v1'); return v==='off'? 'off' : 'color'; };
 
 /* =====================================================================
    BPAL (2026-11-06, engineer: "the anchor bolts look a little goofy ... make them a little more realistic looking"; display only):
@@ -10920,15 +10937,28 @@ function bpAnchorElevSvg(s,xc,Z,sc,o){
    DXF), values from S and the computed results CC; nothing is computed for design. Hardware sizes: bpHw (above).
    Anchor groups (BC-3): the sheets show the active group (the group picker); its name is in the title block.
    The Export DXF button (Project tab, DX-1 plan and section) is unchanged.
-   Saved: the chosen sheet, per browser, key bpad_dwgSheet_v1 (not in the project, the autosave or the export).
+   Saved: the chosen sheet, per browser, key bpad_dwgSheet_v1 (not in the project, the autosave or the export); BPDW2 (2026-12-08): the section
+   fills choice, per browser, key bpad_dwgFill_v1 (written only for 'off'); the sheet selection is in memory only.
    ===================================================================== */
 const BPDW_SC=[[1,'FULL SIZE'],[2,'6" = 1\'-0"'],[3,'4" = 1\'-0"'],[4,'3" = 1\'-0"'],[6,'2" = 1\'-0"'],[8,'1 1/2" = 1\'-0"'],[12,'1" = 1\'-0"'],[16,'3/4" = 1\'-0"'],[24,'1/2" = 1\'-0"'],[32,'3/8" = 1\'-0"'],[48,'1/4" = 1\'-0"'],[96,'1/8" = 1\'-0"']];
-const BPDW={W:17,H:11,m:0.375,tbH:1.0,key:'bpad_dwgSheet_v1',cur:null,B:null};
+const BPDW={W:17,H:11,m:0.375,tbH:1.0,key:'bpad_dwgSheet_v1',cur:null,B:null,sel:new Set()};   /* sel: BPDW2 sheet selection (ids), in memory only */
+/* BPDW2 (SBSEL as the Steel Bridge Drawings tab): "1-3, 4" -> { nums, bad }; [1,2,3,5] -> "1-3, 5"; the DXF of some sheets of the built drawing
+   (their own entity ranges, written by the same writer; each sheet at its model-space place and with its "n OF N" of the full set) */
+function bpdwRange(t){ const nums=new Set(), bad=[];
+  String(t||'').replace(/[–—]/g,'-').split(/[\s,;]+/).filter(Boolean).forEach(tok=>{ const m=/^(\d+)(?:-(\d+))?$/.exec(tok); if(!m){ bad.push(tok); return; }
+    let a=+m[1], b=m[2]!=null? +m[2] : a; if(a>b){ const q=a; a=b; b=q; } for(let i=a;i<=b&&i-a<1000;i++) nums.add(i); });
+  return {nums:[...nums].sort((a,b)=>a-b),bad}; }
+function bpdwRuns(ns){ const o=[]; let i=0; while(i<ns.length){ let j=i; while(j+1<ns.length&&ns[j+1]===ns[j]+1) j++; o.push(j>i? ns[i]+'-'+ns[j] : String(ns[i])); i=j+1; } return o.join(', '); }
+function bpdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...list.map(s=>D.E.slice(s.i0,s.i1))); D2.L=D.L; D2.lt=D.lt; D2.ds=D.ds; return D2.toDXF({ltscale:1,insunits:1}); }
 const bpdwScName=k=>(BPDW_SC.find(q=>q[0]===k)||[0,'1:'+k])[1];
 function bpdwBuild(){
   if(!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
   if(!CC || (VALIDATION&&VALIDATION.blockers&&VALIDATION.blockers.length)) throw new Error('no results (input error)');
-  const D=SharedDxf.drawing({prefix:'BP-',fmt:bpdwIn}), SH=[], p=S.proj||{};
+  const D=SharedDxf.drawing({prefix:'BP-',fmt:bpdwIn16,close:true,dimArrows:true}), SH=[], p=S.proj||{};   /* BPDW2: DIM16 dimensions, LDRA arrowheads */
+  const fillOn=bpdwFillMode()==='color';
+  /* BPDW2: a 3- or 4-corner region (polygon order) filled behind the outlines, on <layer>-FILL */
+  const fillQ=(kind,pts)=>{ if(!fillOn) return; const K=BPDW_FILL[kind], lay=D.layer({conc:'CONCRETE',grout:'GROUT',plate:'PLATE'}[kind]+'-FILL',K.aci);
+    D.solid(lay,pts,{bg:true,color:K.c,opacity:0.5}); };
   const AS=s=>String(s==null?'':s).replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/φ/g,'PHI ').replace(/²/g,'^2').replace(/′/g,"'").replace(/″/g,'"').replace(/[–—−]/g,'-').replace(/·/g,'x').replace(/ψ/g,'PSI').replace(/ₐ/g,'a').replace(/₀/g,'0').replace(/θ/g,'THETA').replace(/§/g,'');
   const T0=D.text, D0=D.dim; D.text=(l,x,y,hh,s,j,rot)=>T0(l,x,y,hh,AS(s),j,rot); D.dim=(l,p1,p2,b,ang,txt)=>D0(l,p1,p2,b,ang,txt==null?txt:AS(txt));
   const L={conc:D.layer('CONCRETE',7),grout:D.layer('GROUT',8),plate:D.layer('PLATE',4),col:D.layer('COLUMN',5),anc:D.layer('ANCHOR',1),
@@ -11008,7 +11038,7 @@ function bpdwBuild(){
   const arrowTri=(l,x,y,dx,dy,s)=>{ const nx=-dy, ny=dx; D.pline(l,[[x+dx*s,y+dy*s],[x+nx*s*0.45,y+ny*s*0.45],[x-nx*s*0.45,y-ny*s*0.45]],true); };
   /* a vertical dimension; when it is too short for its text, the text is written level beside it (left of the dimension line) */
   const dimVs=(y1,y2,x,xref,lab,P)=>{ if(Math.abs(y2-y1)/P>=0.7){ D.dimV(L.dim,y1,y2,x,xref,lab+' = <>'); return; }
-    D.dimV(L.dim,y1,y2,x,xref,' '); D.text(L.dim,x-0.12*P,(y1+y2)/2-0.035*P,0.08*P,lab+' = '+bpdwIn(Math.abs(y2-y1)),2); };
+    D.dimV(L.dim,y1,y2,x,xref,' '); D.text(L.dim,x-0.12*P,(y1+y2)/2-0.035*P,0.08*P,lab+' = '+D.fmt(Math.abs(y2-y1)),2); };
   /* a zigzag break line across x0..x1 at z (horizontal) */
   const brkH=(l,x0,x1,z,P)=>{ const m=(x0+x1)/2, a=0.06*P; D.pline(l,[[x0,z],[m-a,z],[m-a/2,z+2*a],[m+a/2,z-2*a],[m+a,z],[x1,z]],false); };
 
@@ -11058,16 +11088,16 @@ function bpdwBuild(){
       else { D.dimH(L.dim,px-Pl.B/2,px+Pl.B/2,-hy-lane(1),py-Pl.N/2,'B = <>'); D.dimV(L.dim,py-Pl.N/2,py+Pl.N/2,-hx-lane(1),px-Pl.B/2,'N = <>'); } }
     /* bolt circle: leader and text */
     if(circPat){ const R=(+A.BC||0)/2, a=Math.PI*0.75, x1=px+R*Math.cos(a), y1=py+R*Math.sin(a), x2=-hx-0.15*P, y2=hy+0.15*P;
-      D.line(L.ldr,x1,y1,x2,y2); D.line(L.ldr,x2,y2,x2-0.9*P,y2);
-      D.text(L.txt,x2-0.9*P,y2+0.04*P,h,bpCircN()+' ANCHORS EQ. SP. ON '+bpdwIn(+A.BC||0)+' DIA. BOLT CIRCLE',0);
-      D.text(L.txt,x2-0.9*P,y2-0.13*P,0.075*P,'ANCHOR 1 AT '+fmt(A.theta0,1)+'° CCW FROM +X',0); }
+      D.line(L.ldr,x1,y1,x2,y2); bpdwArrow(D,L.ldr,[x1,y1],[x2,y2]); D.line(L.ldr,x2,y2,x2-0.9*P,y2);
+      D.text(L.txt,x2-0.9*P,y2+0.21*P,h,bpCircN()+' ANCHORS EQ. SP. ON '+bpdwIn(+A.BC||0)+' DIA. BOLT CIRCLE',0);
+      D.text(L.txt,x2-0.9*P,y2+0.05*P,0.075*P,'ANCHOR 1 AT '+fmt(A.theta0,1)+'° CCW FROM +X',0); }
     /* circular pier: the radial c_a,min of the critical anchor */
     if(circPier&&g.circ){ const kk=g.circ.caRad.indexOf(g.circ.caRadMin), q=g.pts[kk], qx=q.x+px, qy=q.y+py, r0=Math.hypot(qx,qy)||1, R=C.D/2;
-      const ex=qx/r0*R, ey=qy/r0*R; D.line(L.ldr,qx,qy,ex,ey); D.line(L.ldr,ex,ey,ex+(ex>=0?1:-1)*0.5*P,ey+(ey>=0?1:-1)*0.4*P);
+      const ex=qx/r0*R, ey=qy/r0*R; D.line(L.ldr,qx,qy,ex,ey); bpdwArrow(D,L.ldr,[ex,ey],[qx,qy]); bpdwArrow(D,L.ldr,[qx,qy],[ex,ey]); D.line(L.ldr,ex,ey,ex+(ex>=0?1:-1)*0.5*P,ey+(ey>=0?1:-1)*0.4*P);
       D.text(L.txt,ex+(ex>=0?1:-1)*0.52*P,ey+(ey>=0?1:-1)*0.4*P,h,'C_A,MIN = '+bpdwIn(g.circ.caRadMin)+' (RADIAL, ANCHOR '+(kk+1)+')',ex>=0?0:2); }
     /* column label with a leader */
     { const ex=px+(Pl.exc_x||0), ey=py+(Pl.exc_y||0), lx=hx+lane(2)+0.2*P, ly=-hy-0.35*P, qx=ex+(k0.kind==='W'?k0.tw/2:k0.b/2*0.7), qy=ey-(k0.kind==='W'?k0.d/4:k0.d/2*0.7);
-      D.line(L.ldr,qx,qy,lx,ly); D.text(L.txt,lx+0.05*P,ly-0.04*P,h,String(k0.label||'').toUpperCase()+' COLUMN',0);
+      D.line(L.ldr,qx,qy,lx,ly); bpdwArrow(D,L.ldr,[qx,qy],[lx,ly]); D.text(L.txt,lx+0.05*P,ly-0.04*P,h,String(k0.label||'').toUpperCase()+' COLUMN',0);
       D.text(L.txt,lx+0.05*P,ly-0.2*P,0.075*P,'WELD TO PLATE: NOT DESIGNED IN THIS TOOL (BY EOR)',0); }
     /* x-y axes */
     { const x0=-hx-lane(2)-0.4*P, y0=-hy-lane(2), a=0.5*P, s=0.07*P;
@@ -11097,6 +11127,10 @@ function bpdwBuild(){
     const alongX=(view==="A"), span=alongX? 2*hx : 2*hy, off=alongX? px : py, pw=circPlate? Pl.D : (alongX? Pl.B : Pl.N);
     const ecc=alongX? (Pl.exc_x||0) : (Pl.exc_y||0), cw=alongX? k0.b : k0.d, X=v=>x0+v, i0=D.mark(), h=0.09*P;
     const zc=C.H;
+    /* BPDW2: section fills first (behind the outlines in the DXF too) */
+    fillQ('conc',[[X(-span/2),0],[X(span/2),0],[X(span/2),zc],[X(-span/2),zc]]);
+    if(S.grout.present&&st.tg>0){ const t1=S.grout.taper==="1to1"? st.tg : 0; fillQ('grout',[[X(off-pw/2-t1),zc],[X(off+pw/2+t1),zc],[X(off+pw/2),zc+st.tg],[X(off-pw/2),zc+st.tg]]); }
+    fillQ('plate',[[X(off-pw/2),st.zPb],[X(off+pw/2),st.zPb],[X(off+pw/2),st.zPt],[X(off-pw/2),st.zPt]]);
     D.rect(L.conc,X(-span/2),0,X(span/2),zc);
     if(S.grout.present&&st.tg>0){ const t1=S.grout.taper==="1to1"? st.tg : 0;
       D.pline(L.grout,[[X(off-pw/2-t1),zc],[X(off+pw/2+t1),zc],[X(off+pw/2),zc+st.tg],[X(off-pw/2),zc+st.tg]],true); }
@@ -11134,9 +11168,9 @@ function bpdwBuild(){
     /* leaders: nut and washer, head */
     if(view==="B"){   /* the callouts once, on B-B */
     const xa=X(Math.max(...hs)), lx=xr+1.0*P;
-    D.line(L.ldr,xa+hw.nutC/2,(st.zWt+st.zNt)/2,lx,st.zNt+0.3*P); D.text(L.txt,lx+0.04*P,st.zNt+0.27*P,0.075*P,'HVY HEX NUT'+(st.lev?' (TOP AND LEVELING)':'')+' + '+(hw.top.kind==='plate'?'PL. WASHER':'WASHER'),0);
+    D.line(L.ldr,xa+hw.nutC/2,(st.zWt+st.zNt)/2,lx,st.zNt+0.3*P); bpdwArrow(D,L.ldr,[xa+hw.nutC/2,(st.zWt+st.zNt)/2],[lx,st.zNt+0.3*P]); D.text(L.txt,lx+0.04*P,st.zNt+0.27*P,0.075*P,'HVY HEX NUT'+(st.lev?' (TOP AND LEVELING)':'')+' + '+(hw.top.kind==='plate'?'PL. WASHER':'WASHER'),0);
     const zh=hw.head.kind==='none'? st.zB : (st.hBot? st.hBot[0] : st.nutBot[0]);
-    D.line(L.ldr,xa+hw.head.F/2,zh,lx,zh-0.25*P); D.text(L.txt,lx+0.04*P,zh-0.28*P,0.075*P,hw.head.lab,0);
+    D.line(L.ldr,xa+hw.head.F/2,zh,lx,zh-0.25*P); bpdwArrow(D,L.ldr,[xa+hw.head.F/2,zh],[lx,zh-0.25*P]); D.text(L.txt,lx+0.04*P,zh-0.28*P,0.075*P,hw.head.lab,0);
     }
     const sb=D.bbox(i0), cxs=(sb[0]+sb[2])/2;
     D.text(L.txt,cxs,sb[1]-0.3*P,0.16*P,'SECTION '+view+'-'+view,1);
@@ -11156,6 +11190,9 @@ function bpdwBuild(){
     const i0=D.mark(), h=0.085*P, X=v=>v, half=Math.max(hw.top.W,hw.head.F,hw.nutC)/2+2;
     /* concrete, grout, plate pieces either side of the rod, cut by break lines */
     const zc=C.H, zBot=st.zEnd-3, brk=(x0,x1,z)=>brkH(L.conc,x0,x1,z,P);
+    fillQ('conc',[[-half,zBot],[half,zBot],[half,zc],[-half,zc]]);   /* BPDW2: section fills first */
+    if(st.tg>0) fillQ('grout',[[-half,zc],[half,zc],[half,zc+st.tg],[-half,zc+st.tg]]);
+    fillQ('plate',[[-half,st.zPb],[half,st.zPb],[half,st.zPt],[-half,st.zPt]]);
     D.line(L.conc,-half,zc,half,zc); D.line(L.conc,-half,zc,-half,zBot); D.line(L.conc,half,zc,half,zBot); brk(-half,half,zBot);
     if(st.tg>0) D.rect(L.grout,-half,zc,half,zc+st.tg);
     D.rect(L.plate,-half,st.zPb,half,st.zPt);
@@ -11180,7 +11217,7 @@ function bpdwBuild(){
     const zh=hw.head.kind==='none'? st.zB : (st.hBot? (st.hBot[0]+st.hBot[1])/2 : st.zB-hw.head.H/2);
     cl.push([zh,hw.head.F/2,hw.head.lab]);
     let yPrev=Infinity; cl.sort((p1,p2)=>p2[0]-p1[0]).forEach(([z,xa,txt])=>{ const yl=Math.min(z+0.15*P,yPrev-0.2*P); yPrev=yl;
-      D.line(L.ldr,xa,z,lx,yl); D.line(L.ldr,lx,yl,lx+0.15*P,yl); D.text(L.txt,lx+0.2*P,yl-0.035*P,h,txt,0); });
+      D.line(L.ldr,xa,z,lx,yl); bpdwArrow(D,L.ldr,[xa,z],[lx,yl]); D.line(L.ldr,lx,yl,lx+0.15*P,yl); D.text(L.txt,lx+0.2*P,yl-0.035*P,h,txt,0); });
     const sb=D.bbox(i0);
     D.text(L.txt,(sb[0]+sb[2])/2,sb[1]-0.3*P,0.16*P,'ANCHOR ROD DETAIL',1);
     D.text(L.txt,(sb[0]+sb[2])/2,sb[1]-0.5*P,0.08*P,'SCALE '+bpdwScName(P)+';  HARDWARE DRAWN NOMINAL (SEE NOTES)',1);
@@ -11253,22 +11290,51 @@ function buildDrawingsTab(pg){
   T.innerHTML='<div class="bpdwBar"><label>Sheet <select id="bpdwSheet">'+B.S.map((s,j)=>'<option value="'+s.id+'"'+(s===cur?' selected':'')+'>'+(j+1)+'. '+esc(s.title)+'</option>').join('')+'</select></label> '+
     '<button type="button" id="bpdwDxf">Download DXF ('+B.S.length+' sheets)</button> '+
     '<button type="button" id="bpdwPrint1" title="Print the sheet shown: one 11 x 17 in landscape page at its plot scale">Print sheet</button> '+
-    '<button type="button" id="bpdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button></div>'+
+    '<button type="button" id="bpdwPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button> '+
+    '<button type="button" id="bpdwPrintSel" title="Print the ticked sheets (sheet index below), in sheet order: one 11 x 17 in page each at its plot scale">Print selected (0)</button> '+
+    '<button type="button" id="bpdwDxfSel" title="One DXF file with only the ticked sheets, each where it is in the full file">Download DXF of selected (0)</button> '+
+    '<label title="Section fills of the cut concrete, grout and plate on sheets 2 and 3 (screen, print and DXF); remembered in this browser">Section fills <select id="bpdwFill"><option value="color">Colour</option><option value="off">Off</option></select></label></div>'+
     '<div class="note">'+esc(SharedDxf.PRINT_NOTE)+'</div>'+
     '<div class="note bpNL">'+bpNL('One DXF file (AutoCAD R12, model space, full size in inches).',   /* BPNL */
       [['Sheets:','each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],
        ['Layers:','BP-CONCRETE, BP-GROUT, BP-PLATE, BP-COLUMN, BP-ANCHOR, BP-NUT-WASHER, BP-THREAD, BP-HOLE, BP-REBAR, BP-REBAR-T, BP-REBAR-V, BP-CENTER, BP-SECTION, BP-DIMS, BP-TEXT, BP-LEADER, BP-TABLE, BP-TBLK, BP-BRDR.'],
        ['Export DXF:','the <b>Export DXF</b> button on the Project tab (plan and section for drafting) is unchanged.'],
        ['Sections:','A-A and B-B are cut through the plate centre (A-A along x, B-B along y) with every anchor and bar projected onto them; the movable section cuts of the input drawings are not used, and the breakout surfaces are not drawn.'],
+       ['Dimensions:','in inches to the nearest 1/16 in, with filled arrowheads; a run of equal spaces whose shown space times the count does not read as its total also shows that sum and a note with the exact space. Texts, tables and schedules give an exact 1/16 in as a fraction and any other value to two decimals (e.g. the rod projection 4.23" in the schedule, 4 1/4" as dimensioned).'],
+       ['Leaders:','each callout leader ends in a filled arrowhead on the part it names.'],
+       ['Section fills:','the cut concrete (grey), grout (tan) and base plate (blue) of the sections and the anchor detail, behind the outlines; in the DXF one SOLID per region on BP-CONCRETE-FILL, BP-GROUT-FILL and BP-PLATE-FILL (opaque in CAD: freeze those layers to hide them). Off draws the outlines only.'],
+       ['Selection:','tick sheets in the index (All / None, or a range such as 1-2, 4) to print or download only those, in sheet order; the selection is kept while the tool is open (not saved). The DXF of selected keeps each sheet where it is in the full file and its sheet number of the full set; the full-set DXF is unchanged.'],
        ['Title block:','the Project fields (Project, Job #, Prepared by, Date, Checked by, Checked date)'+((typeof bpGroupsOn==="function"&&bpGroupsOn())?'; the sheets show the anchor group selected in the group picker':'')+'.']])+'</div>'+
     '<div class="bpdwHead"><b>'+(B.S.indexOf(cur)+1)+'. '+esc(cur.title)+'</b> · scale '+esc(scTxt(cur))+(cur.over?' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
     '<div class="bpdwBox"></div><div class="note">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</div>'+
-    '<div class="bpdwScroll"><table class="tbl bpdwIdx"><tr><th>No.</th><th class="lft">Sheet</th><th>Scale</th><th class="lft">Worked in</th></tr>'+B.S.map((s,j)=>
-      '<tr data-bpdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td>'+(j+1)+'</td><td class="lft">'+esc(s.title)+'</td><td>'+esc(scTxt(s))+'</td><td class="lft">'+(s.src?'<a href="#" data-bpdwgo="'+s.src[0]+'">'+esc(s.src[1])+' tab</a>':'—')+'</td></tr>').join('')+'</table></div>';
+    '<div class="bpdwSelBar"><span id="bpdwSelN">0 of '+B.S.length+' sheets selected</span> · <button type="button" id="bpdwSelAllB">All</button> <button type="button" id="bpdwSelNone">None</button> · '+
+      '<label>Sheets <input type="text" id="bpdwRng" size="10" placeholder="1-2, 4"></label> <button type="button" id="bpdwRngGo">Tick</button> <span id="bpdwRngMsg" class="note"></span></div>'+
+    '<div class="bpdwScroll"><table class="tbl bpdwIdx"><tr><th><input type="checkbox" id="bpdwSelAll" title="All / none"></th><th>No.</th><th class="lft">Sheet</th><th>Scale</th><th class="lft">Worked in</th></tr>'+B.S.map((s,j)=>
+      '<tr data-bpdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td><label><input type="checkbox" data-bpsel="'+s.id+'"'+(BPDW.sel.has(s.id)?' checked':'')+'></label></td><td>'+(j+1)+'</td><td class="lft">'+esc(s.title)+'</td><td>'+esc(scTxt(s))+'</td><td class="lft">'+(s.src?'<a href="#" data-bpdwgo="'+s.src[0]+'">'+esc(s.src[1])+' tab</a>':'—')+'</td></tr>').join('')+'</table></div>';
   SharedDxf.viewer(T.querySelector('.bpdwBox'),SharedDxf.sheetSVG(B.D,cur),{height:'62vh'});
   const pick=id=>{ BPDW.cur=id; lsSet(BPDW.key,id); buildOutput(); };
   T.querySelector('#bpdwSheet').addEventListener('change',e=>pick(e.target.value));
-  T.querySelectorAll('tr[data-bpdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a')) return; pick(tr.dataset.bpdw); }));
+  T.querySelectorAll('tr[data-bpdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a, label, input')) return; pick(tr.dataset.bpdw); }));
+  /* BPDW2 (SBSEL): ticked sheets, in sheet order; updated in place (no redraw) */
+  const selList=()=>B.S.filter(s=>BPDW.sel.has(s.id));
+  const refreshSel=()=>{ const n=selList().length;
+    T.querySelector('#bpdwSelN').textContent=n+' of '+B.S.length+' sheets selected';
+    T.querySelector('#bpdwPrintSel').textContent='Print selected ('+n+')'; T.querySelector('#bpdwPrintSel').disabled=!n;
+    T.querySelector('#bpdwDxfSel').textContent='Download DXF of selected ('+n+')'; T.querySelector('#bpdwDxfSel').disabled=!n;
+    T.querySelectorAll('input[data-bpsel]').forEach(c=>{ c.checked=BPDW.sel.has(c.dataset.bpsel); });
+    const all=T.querySelector('#bpdwSelAll'); all.checked=n===B.S.length; all.indeterminate=n>0&&n<B.S.length; };
+  T.querySelectorAll('input[data-bpsel]').forEach(c=>c.addEventListener('change',()=>{ if(c.checked) BPDW.sel.add(c.dataset.bpsel); else BPDW.sel.delete(c.dataset.bpsel); refreshSel(); }));
+  const setAll=on=>{ B.S.forEach(s=>{ if(on) BPDW.sel.add(s.id); else BPDW.sel.delete(s.id); }); refreshSel(); };
+  T.querySelector('#bpdwSelAll').addEventListener('change',e=>setAll(e.target.checked));
+  T.querySelector('#bpdwSelAllB').addEventListener('click',()=>setAll(true));
+  T.querySelector('#bpdwSelNone').addEventListener('click',()=>setAll(false));
+  const rngGo=()=>{ const r=bpdwRange(T.querySelector('#bpdwRng').value), miss=r.nums.filter(k=>k<1||k>B.S.length);
+    r.nums.forEach(k=>{ if(k>=1&&k<=B.S.length) BPDW.sel.add(B.S[k-1].id); }); refreshSel();
+    T.querySelector('#bpdwRngMsg').textContent=(miss.length?'no sheet '+miss.join(', ')+'. ':'')+(r.bad.length?'not read: '+r.bad.join(' '):''); };
+  T.querySelector('#bpdwRngGo').addEventListener('click',rngGo);
+  T.querySelector('#bpdwRng').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); rngGo(); } });
+  const fs=T.querySelector('#bpdwFill'); fs.value=bpdwFillMode();
+  fs.addEventListener('change',()=>{ if(fs.value==='off') lsSet('bpad_dwgFill_v1','off'); else { try{ localStorage.removeItem('bpad_dwgFill_v1'); }catch(e){} } buildOutput(); });
   T.querySelectorAll('a[data-bpdwgo]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); S.ui.tab=a.dataset.bpdwgo; autosave(); buildTabs(); }));
   T.querySelector('#bpdwDxf').addEventListener('click',()=>{ const txt=B.D.toDXF({ltscale:1,insunits:1}), chk=SharedDxf.validate(txt);
     if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
@@ -11276,6 +11342,11 @@ function buildDrawingsTab(pg){
   const prt=list=>SharedDxf.printSheets(list.map(s=>({svg:SharedDxf.sheetSVG(B.D,s),title:s.title})),{paper:[BPDW.W,BPDW.H]});
   T.querySelector('#bpdwPrint1').addEventListener('click',()=>prt([cur]));
   T.querySelector('#bpdwPrintAll').addEventListener('click',()=>prt(B.S));
+  T.querySelector('#bpdwPrintSel').addEventListener('click',()=>{ const L=selList(); if(L.length) prt(L); });
+  T.querySelector('#bpdwDxfSel').addEventListener('click',()=>{ const L=selList(); if(!L.length) return; const txt=bpdwSubsetDXF(B.D,L), chk=SharedDxf.validate(txt);
+    if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
+    SharedDxf.download(txt,((S.proj.name||'baseplate').replace(/[^\w\-]+/g,'_'))+'_sheets_'+bpdwRuns(L.map(s=>B.S.indexOf(s)+1)).replace(/, /g,'_')+'.dxf'); });
+  refreshSel();
 }
 
 
