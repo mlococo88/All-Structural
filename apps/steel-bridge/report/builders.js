@@ -720,6 +720,10 @@
     const nX = (c, it, k, v) => { const x = FUI && FUI.ckXtra ? FUI.ckXtra(c, it, k) : []; return x.length ? { ...v, t: `${v.t}; ${x.map(tt).join('; ')}` } : v; };   // SBSIMP (#1500): the hidden text cells after the number (ui/framing.js ckXtra)
     const locR = (c, it) => { const x = FUI && FUI.ckRec ? FUI.ckRec(c, it) : null; return x ? `${it.loc}. Recommended: ${tt(x.rec)}. In use: ${tt(x.sel)}.${rS ? ` [[${rS}]]` : ''}` : it.loc; };
     if (gov) X.gov.push({ mod: dOn ? 'Diaphragms' : 'Cross-frames', grp: 'Cross-frames', check: `${gov.c.id} ${tt(gov.c.title)}`, loc: tt(gov.it.loc), r: gov.it.r, key: lk(gov.it.step) });
+    // F-4 (2026-12-08): a framing check X1–X5 that fails has no ratio (X1, cross-frame orientation against 6.7.4.2.1 or the owner rule): its row
+    // governs with status 'fail' (report/summary.js cells: FAIL), so the Summary and the verdict show it as the old app's X1 did
+    { const xc = (C || []).find(c => /^X[1-5]$/.test(c.id) && c.items.some(it => it.st === 'fail')), xi = xc && xc.items.find(it => it.st === 'fail');
+      if (xi) X.gov.push({ mod: dOn ? 'Diaphragms' : 'Cross-frames', grp: 'Cross-frames', check: `${xc.id} ${tt(xc.title)}`, loc: tt(xi.loc), r: Infinity, status: 'fail', key: lk(xi.step) }); }
     subs.push(sub('pl', 'Framing plan (6.7.4.2.1)', [svg ? { type: 'figure', svg, caption: `Plan: girders, bearing lines, ${bn} and field splices` } : null,
       tbl(['Span', 'Skew θ (°)', 'Orientation', 'Frames', 'Spacing (ft)'], FR.orient.map(o => [String(o.k + 1), N(o.th, 2), o.o === 'normal' ? `normal, ${o.flat ? 'contiguous' : o.arr}` : 'parallel to the skew', String(o.n), { ...N(o.s, 3), key: `fr.k${o.k}.s` }])),
       tbl(['Girder', 'Intermediate frames', 'Largest $L_{b}$ (ft)', 'Brace points (ft)'], L.girders.map(g => ({ cells: [`G${g.i + 1}`, String(g.nInt), { ...N(g.lb, 2), key: `fr.g${g.i}.lb` }, g.braces.map(v => f(v, 2)).join(', ')], cls: g.i === line ? 'gov' : '' }))),

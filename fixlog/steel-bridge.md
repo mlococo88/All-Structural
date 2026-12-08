@@ -13891,4 +13891,49 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Tests:**
   - `tests/smoke/steel-bridge-skewv-defl.mjs` opens the Basis card before it reads `#df-bridge-ei`.
   - Passing: steel-bridge-deflection (the numbers equal the engine's, every-station view, girder selector, 390 px), steel-bridge-skewv-defl, deflection-tab.test.mjs, sb-defl-pair.test.mjs.
+## SBXCHK — framing checks X1–X5 ported from Preliminary sizing (2026-12-08; F-4, SB2-X2)
+
+- **Requested:** the engineer picked F-4 ("Framing checks X1–X4 (F-4)") from the larger-work list, 2026-12-08.
+- **What:** the old app's Preliminary sizing `framingChecks` checks X1–X5 (X5 was added there with SKX, 2026-10-15) now run on this app's framing layout. The layout (`engine/framing.js layout`) is that page's `framingLayout`, copied line for line, so the checks are copied unchanged:
+  - same rules;
+  - same limits: the target spacing s, s_p, d_min = max(least offset, 4b_f), the splice clearance, and max(4b_f, 0.4L_b);
+  - same statuses.
+- **Where:**
+  - `apps/steel-bridge/engine/framing.js`: new `function xChecks(FR, m, Pf, w) {`, called by `compute` (`const X = xChecks(FR, m, M.Pf, w);`). `compute` now returns `X`, and the steps go to the framing steps (`fr.x1.k<span>`, `fr.x2.k<span>`, `fr.x2.p<pier>`, `fr.x3.g<girder>`, `fr.x4.g<girder>`, `fr.x5.k<span>.s<support>`). `xChecks` is exported.
+  - `apps/steel-bridge/ui/framing.js` `build`:
+    - before: `const C = R.errors ? (R.errors.length ? null : CF.checks(R)) : null;`
+    - after: `const C = R.errors ? (R.errors.length ? null : [...CF.checks(R), ...(L.X || [])]) : null;`
+    - `ckHead` adds ", X1 to X5".
+  - `apps/steel-bridge/report/builders.js` `frm`, after the governing row: a failing X item (it has no ratio) is pushed as a governing row `{ r: Infinity, status: 'fail' }`.
+  - `ui/framing.js` TOPICS: new worked-steps topic 'xck' (`/^fr\.x[1-5]\./`), "Framing checks X1–X5".
+  - `report/summary.js` `cells`:
+    - before: `st: best.status === 'review' && isFinite(v) ? 'review' : stOf(…)`
+    - after: `st: best.status === 'fail' ? 'fail' : best.status === 'review' && isFinite(v) ? 'review' : stOf(…)`
+    - No other module pushes `status: 'fail'`.
+    - COLS 'cf' `what` reads 'CF1–CF11, X1–X5'.
+- **Checks and statuses (as the old app):**
+  - **X1, orientation** (AASHTO LRFD 10th Ed. Art. 6.7.4.2.1; owner rule xf.orient, RIDOT BDM 6.4.3 / CTDOT BRSDM V2 6.7.4.2). It fails where the frames are parallel in a span skewed more than 20°, or where the orientation does not conform to the owner rule. Normal frames kept contiguous where half a spacing is less than d_min do not conform to "staggered".
+  - **X2, unbraced length** against the target spacing, and against s_p in pier regions. Warning.
+  - **X3, stagger offset**: 0 or at least d_min (C6.7.4.2.1, 4b_f). Warning. RIDOT stepped spans are accepted per the RIDOT standard.
+  - **X4, clearance to field splices and shop transitions**. Warning.
+  - **X5, first frame from a support skewed more than 20°**: at least max(4b_f, 0.4L_b). Below 4b_f it is a warning; between 4b_f and 0.4L_b it is advisory (C6.7.4.2.1).
+  - The X items carry no ratio, so a practice limit never sets the Cross-frames ratio.
+  - Not ported: the old X1's MassDOT skew warnings over 40° and 50° (Part I 2.3.4.1). They are already this app's owner geometry warnings (OGW).
+- **Effect on results:**
+  - No computed value changes.
+  - New check rows and warnings: the Summary's Cross-frames cell lists X warnings (REVIEW where nothing else governs) and fails on X1.
+  - An X1 failure is possible only where the orientation was set by hand against the rule. With Automatic, the layout follows the rule.
+  - Auto design's full check includes X1–X5. Its cross-frame angle search still judges CF1–CF11 only.
+- **Check cases** (`tests/engine/sb-framing-checks.test.mjs`; built-in project, 25 ft spacing, splice clearance 2 ft):
+  - No skew:
+    - X2 span 1: L_b = 24.20 ft ≤ 25 ft, pass.
+    - X4: 2.20 ft from the top flange transition at 88 ft, ≥ 2.00 ft, pass.
+    - X3 and X5 n/a.
+  - Every skew 28°, orientation Parallel: X1 fails spans 1–3 (28° > 20°: normal required). The Summary cell is FAIL on X1 (before: the cell showed CF3 1.055 and nothing about the orientation).
+  - Every skew 28°, Automatic (normal):
+    - X5 at the Abut. 1 end, G5: d₁ = 9.45 ft ≥ max(4b_f = 4(18)/12 = 6.00, 0.4L_b = 0.4(23.63) = 9.45) = 9.45 ft, pass.
+    - X4 warns on G1 (splice at 278 ft) and G5 (splice at 82 ft): d = 1.66 ft < 2.00 ft.
+  - CTDOT at 28°: Automatic gives normal, staggered (X1 passes). Normal set by hand, contiguous, fails X1 (required: normal, staggered).
+- **How verified:** `tests/engine/framing.test.mjs`, new test: `xChecks` = Preliminary sizing's own `framingChecks` run in Node on the same inputs. 1320 layouts (20 recordings × variations of skew, orientation, arrangement, spacing, pier spacing, clearances and owners), 23,060 X items. Every item matches in order and status (3,742 not pass), and each value (L_b, d, d₁) is within 0.005 ft of the old cell.
+- **Other copies:** archived GirderDetail / Preliminary sizing (not maintained).
 - **Open items:** none.
