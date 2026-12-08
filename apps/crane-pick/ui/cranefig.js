@@ -513,10 +513,10 @@
     return out;
   }
   /* CPB (2026-12-08, paper B; ui/drawset.js splitB): the parts of a Crane sheet that does not fit paper B's drawing area at any scale: the
-     plan, the elevation and the chart together where they fit at 1" = 40'-0" or larger (part 'fig'), else the plan and the elevation
+     plan, the elevation and the chart together where they fit at 1" = 30'-0" or larger (X.kview, engineer 2026-12-08; was 1:480) (part 'fig'), else the plan and the elevation
      ('pe') and the chart ('chart') on sheets of their own; then the input table on the sheets after them ('tbl', its rows split to fit) */
   function partsB(S, X) {
-    const m = S.c.m, fig = { m, part: 'fig' }, kf = X.fitK(S.fn, fig, S.kmin), gfx = kf && kf <= 480 ? [{ c: fig }] : [{ c: { m, part: 'pe' } }, ...(chartFig(m) ? [{ c: { m, part: 'chart' }, kmin: 1, noScale: true }] : [])];
+    const m = S.c.m, fig = { m, part: 'fig' }, kf = X.fitK(S.fn, fig, S.kmin), gfx = kf && kf <= X.kview ? [{ c: fig }] : [{ c: { m, part: 'pe' } }, ...(chartFig(m) ? [{ c: { m, part: 'chart' }, kmin: 1, noScale: true }] : [])];
     const rs = rows(m), tbl = []; let i = 0;
     while (i < rs.length) { let n = rs.length - i; while (n > 1 && !X.fits((D, C) => dxfTable(D, C.rows, 0, 0), { rows: rs.slice(i, i + n) })) n--; tbl.push({ c: { m, part: 'tbl', rows: rs.slice(i, i + n) }, kmin: 1, noScale: true }); i += n; }
     return [...gfx, ...tbl];

@@ -707,11 +707,11 @@
      On paper B (17 x 11, drawing area 14.75 x 7.75 in) a sheet whose tables and notes (0.10 in text, the same size on paper at every scale)
      do not fit the area beside its drawing at any scale of the list fell to 1" = 400'-0" and still ran into the title block. Such a sheet
      (one with partsB) is split, as Steel Bridge's SBELB: its drawing alone on the first sheet at the smallest scale at which it fits (the
-     plan and the elevations together where they fit at 1" = 40'-0" or larger, else the plan and the elevations on sheets of their own, the
+     plan and the elevations together where they fit at 1" = 30'-0" or larger (KVIEW), else the plan and the elevations on sheets of their own, the
      elevations at the plan's scale or the next that fits), its tables, flags and notes on the sheets after it (blockPages: tables split by
      rows and, where wider than the area, by columns; notes by lines), numbered "TITLE (i OF n)"; the first keeps the sheet's id (links,
      the Summary tab's drawing link). A sheet that fits stays one sheet. Paper D is not split. Display / export only. */
-  const KVIEW = 480;   // the largest plot scale (1:480, 1" = 40'-0") at which a plan and its elevations stay together on one paper-B sheet
+  const KVIEW = 360;   // the smallest plot scale (1:360, 1" = 30'-0"; engineer 2026-12-08, was 1:480) at which a plan and its elevations stay together on one paper-B sheet
   function fitKB(fn, c, kmin, aw, ah) {
     const D2 = X_().drawing({ prefix: 'C-', dimArrows: true });
     for (const k of SCALES) { if (k < (kmin || 1)) continue; D2.E.length = 0; D2.k = k; D2.h = TXT * k; fn(D2, c); const b = D2.bbox(0); if (!isFinite(b[0]) || ((b[2] - b[0]) / k <= aw && (b[3] - b[1]) / k <= ah)) return k; }
@@ -732,7 +732,7 @@
   /* splitB(list, C, aw, ah): each sheet with partsB(S, X) that does not fit the area at any scale -> its parts as sheets "(i OF n)"; a part
      { fn (default S.fn), c, kmin (default S.kmin), noScale, kAt (the index of the part whose scale it starts from) } */
   function splitB(list, C, aw, ah) {
-    const X = { aw, ah, fitK: (fn, c, kmin) => fitKB(fn, c, kmin, aw, ah), fits: (fn, c) => { const D2 = X_().drawing({ prefix: 'C-', dimArrows: true }); D2.k = 1; D2.h = TXT; fn(D2, c); const b = D2.bbox(0); return !isFinite(b[0]) || (b[2] - b[0] <= aw && b[3] - b[1] <= ah); },
+    const X = { aw, ah, kview: KVIEW, fitK: (fn, c, kmin) => fitKB(fn, c, kmin, aw, ah), fits: (fn, c) => { const D2 = X_().drawing({ prefix: 'C-', dimArrows: true }); D2.k = 1; D2.h = TXT; fn(D2, c); const b = D2.bbox(0); return !isFinite(b[0]) || (b[2] - b[0] <= aw && b[3] - b[1] <= ah); },
       any: (fn, c) => { const D2 = X_().drawing({ prefix: 'C-', dimArrows: true }); D2.k = 48; D2.h = TXT * 48; fn(D2, c); return D2.E.length > 0; },
       pages: blocks => blockPages(blocks, aw, ah, true).map(items => ({ fn: pageFn(items), c: { ...C }, kmin: 1, noScale: true })) };
     return [].concat(...list.map(S => {
@@ -813,5 +813,5 @@
     all.forEach((S, i) => { const m0 = D.mark(); try { const kAt = S.kAt ? (sheets.find(q => q.id === S.kAt) || {}).k : null, S2 = { ...S, kmin: Math.max(S.kmin || 1, kAt || 1), paper: opt.paper || 'D', n: i + 1, of: all.length, half: !!opt.half }, r = sheet(D, S2, ox, C); if (S.aerial && S.c.aerial) r.aerial = S.c.aerial; sheets.push(r); ox += r.W + 2 * r.k * 12; } catch (e) { D.E.length = m0; errors.push(`${S.title}: ${e.message}`); } });
     return { D, sheets, miss, errors, summary: sum };
   }
-  window.CranePickDrawSet = { PAPER, TBH, AREA_H, arrowHead, blockPages, SCALES, SCALE_NAME, TXT, summary, notesModel, govClr, groundSum, groundModel, build, buildView, siteWindow, aerialPlan, addSheets, clip, windowOf, pctText, clrText, grText, stepText };
+  window.CranePickDrawSet = { PAPER, TBH, AREA_H, KVIEW, arrowHead, blockPages, SCALES, SCALE_NAME, TXT, summary, notesModel, govClr, groundSum, groundModel, build, buildView, siteWindow, aerialPlan, addSheets, clip, windowOf, pctText, clrText, grText, stepText };
 })();
