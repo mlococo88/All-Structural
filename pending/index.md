@@ -4,8 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `index.htm
 
 ## Open
 
-- **index (MCT) [CALC]:** a Cb typed in a Steel Calc / Composite zone's Cb box, or applied from the helper before the IXCB3 cap (2026-12-08), is used as entered even above 3.0 (`steelZoneCaps`: `Cb = +z.Cb||1`); the basis line flags it ("entered; above 3.0, the cap the Cb helper applies"). Only the helper caps Cb at 3.0 (engineer decision 2026-12-08, fixlog IXCB3). Engineer to confirm whether the zone should also cap an entered Cb at 3.0 (it would lower Mn of saved zones with Cb > 3.0 where LTB governs).
-
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->

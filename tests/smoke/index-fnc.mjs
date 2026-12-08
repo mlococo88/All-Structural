@@ -9,6 +9,8 @@
 //   IXCB3 (engineer decision 2026-12-08; a calculation change): the Cb helper caps Cb at 3.0 without Rm too. Check case of
 //          fixlog/index.md (IXCB3): case-1 plates, Lb = 60 ft, Mmax 1000, MA 200, MB 100, MC 0 → bare Cb 3.571, helper Cb 3.000;
 //          Mn⁺ 3625.3 ft·k with Cb = 3.571 (as applied before) and 3045.6 ft·k with Cb = 3.000. Cb ≤ 3.0 cases unchanged.
+//   IXCB3b (engineer decision 2026-12-08, follow-up): the zone caps an ENTERED Cb at 3.0 too: the same zone with Cb = 3.571 entered
+//          → Mn⁺ 3625.3 before, 3045.6 ft·k after, the cap worked on the basis line; Cb = 2.5 entered: Fnc = 2.5 × 8.927 ksi as before.
 // Seeds the model, the zones and synthetic MIDAS rows as tests/smoke/index-report.mjs does (its open()).
 //   node tests/smoke/index-fnc.mjs [--file index.html] [--pdf]
 import fs from 'fs';
@@ -59,17 +61,23 @@ try {
     const caps = z => { const c = steelZoneCaps(z); return { MnPos: c.MnPos, MnNeg: c.MnNeg, pos: c.basis.pos, posW: c.basis.posW }; };
     return { hi: cb(b), lo: cb({ ...b, cbMA: 250, cbMB: 500, cbMC: 750 }),
       rm: cb({ ...b, Lb: 20, cbMA: 500, cbMB: 0, cbMC: 500, cbRev: true, cbMratio: -0.4, cbXinf: 5 }),
-      after: caps({ ...b, Cb: 3 }), before: caps({ ...b, Cb: 3.571 }), cbNote: IXASM_ZN.cb }; });
+      after: caps({ ...b, Cb: 3 }), before: caps({ ...b, Cb: 3.571 }), mid: caps({ ...b, Cb: 2.5 }), cbNote: IXASM_ZN.cb }; });
   assert.deepEqual([C.hi.Cb0, C.hi.Cb, C.hi.Rm], [3.571, 3, null]);
   assert.ok(C.hi.txt.endsWith('= 3.571 (Eq. 6.10.8.2.3b-1); Cb ≤ 3.0 (cap, as Rm·Cb ≤ 3.0 of C6.10.8.2.3b) → Cb = min(3.571, 3.0) = 3.000'), C.hi.txt);
   assert.deepEqual([C.lo.Cb, C.rm.Cb, C.rm.Rm], [1.667, 2.273, 1]); assert.ok(!C.lo.txt.includes('3.0') && !C.rm.txt.includes('Cb ≤ 3.0'));
   ok('IXCB3 Cb helper: bare Cb 3.571 → 3.000 (cap worked); Cb = 1.667 and Rm = 1.0 → 2.273 as before (#347 case 5)');
-  assert.equal(C.after.MnPos, 3045.6); assert.equal(C.after.MnNeg, 3045.6); assert.equal(C.before.MnPos, 3625.3);
+  assert.equal(C.after.MnPos, 3045.6); assert.equal(C.after.MnNeg, 3045.6);
   assert.ok(C.after.pos.includes('Cb = min(3.571, 3.0) = 3.000)'), C.after.pos);
   assert.ok(C.after.posW.some(l => l.includes('3.000×0.986×π²×29000/(720.00/4.050)² = 26.78 ksi')), C.after.posW.join('\n'));
-  assert.ok(C.before.pos.includes('Cb = 3.571 (entered; above 3.0, the cap the Cb helper applies)'), C.before.pos);
+  // IXCB3b: an entered 3.571 (Mn⁺ 3625.3 ft·k before) is capped at 3.0 by the zone → 3045.6 ft·k, the cap worked
+  assert.equal(C.before.MnPos, 3045.6); assert.equal(C.before.MnNeg, 3045.6);
+  assert.ok(C.before.pos.includes('Cb = min(3.571, 3.0) = 3.000 (cap, Eq. 6.10.8.2.3b-1 / C6.10.8.2.3b; entered 3.571)'), C.before.pos);
+  assert.ok(C.before.posW.some(l => l.includes('3.000×0.986×π²×29000/(720.00/4.050)² = 26.78 ksi')), C.before.posW.join('\n'));
+  assert.ok(C.mid.pos.includes('Cb = 2.5 (entered)') && C.mid.posW.some(l => l.includes('2.500×0.986×π²×29000/(720.00/4.050)² = 22.32 ksi')), C.mid.posW.join('\n'));
+  assert.equal(C.mid.MnPos, 2538.0);
   assert.ok(C.cbNote.startsWith('The Cb helper caps Cb at 3.0 in every case'));
-  ok(`IXCB3 check case: Mn⁺ = ${C.after.MnPos} ft·k with the capped Cb 3.000 (worked Fnc 26.78 ksi); ${C.before.MnPos} ft·k with Cb = 3.571 as entered (flagged)`);
+  ok(`IXCB3 check case: Mn⁺ = ${C.after.MnPos} ft·k with the helper's capped Cb 3.000 (worked Fnc 26.78 ksi)`);
+  ok(`IXCB3b: Cb = 3.571 entered → min(3.571, 3.0) = 3.000, Mn⁺ = ${C.before.MnPos} ft·k (3625.3 before); Cb = 2.5 entered → Mn⁺ ${C.mid.MnPos} ft·k, as before`);
   const ls0 = await p.evaluate(() => JSON.stringify([localStorage.getItem('mct_cfg_v3'), localStorage.getItem('mct_cap_zones_v1')]));
   // 2. zone cards
   await step(p, 'AASHTO Rating'); await subTab(p, 'Inputs & Setup');
