@@ -30,7 +30,9 @@ function pages(f) {
 function rects(f, n) {
   const svg = path.join(OUT, `_p${n}.svg`); execFileSync('pdftocairo', ['-svg', '-f', String(n), '-l', String(n), f, svg]);
   const t = fs.readFileSync(svg, 'utf8'), R = [];
-  for (const m of t.matchAll(/<path fill="none"[^>]*? d="([^"]+)"(?: transform="matrix\(([^)]+)\)")?/g)) {
+  // every stroked path (CBDA, 2026-12-08: a stroked rectangle with a section fill of the same outline behind it comes out of pdftocairo
+  // as one filled and stroked path, not fill="none": the Concrete Beam Capacity cross section with its default Color fill)
+  for (const m of t.matchAll(/<path (?=[^>]*\bstroke=")[^>]*? d="([^"]+)"(?: transform="matrix\(([^)]+)\)")?/g)) {
     const M = (m[2] || '1,0,0,1,0,0').split(/[\s,]+/).map(Number), nums = m[1].replace(/[MLZ]/g, ' ').trim().split(/\s+/).map(Number);
     if (!/^M [^A-Z]+ L [^A-Z]+ L [^A-Z]+ L [^A-Z]+ Z/.test(m[1]) || M[1] || M[2]) continue;
     const xs = [], ys = []; for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(M[0] * nums[i] + M[4]); ys.push(M[3] * nums[i + 1] + M[5]); }
