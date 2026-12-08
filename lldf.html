@@ -755,6 +755,7 @@
 <!-- LLRP: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script>   <!-- LLPDF (2026-12-08): "Save PDF" on the Report tab, beside Print report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use) -->
 <!-- PLIB (2026-11-02): Undo / Redo (shared with the other tools) -->
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
@@ -4439,8 +4440,21 @@ function render(){
   var ah=document.querySelector(".apphead");
   LLRP.api=SharedReport.mount(T,M,{closed:LLRP.closed,onGoto:gotoSheet,stick:window.LXL?LXL.stick():(ah?ah.offsetHeight:0)});   /* LXL: the report scrolls in the output panel, below its tab bar */
   LLRP.doc=LLRP.api.doc;
+  if(window.SharedReportPdf) window.SharedReportPdf.attach(T,pdfSafe(M),{file:pdfName()});   /* LLPDF (2026-12-08): "Save PDF" after Print report (a bookmarked PDF of the report shown: § sections and subsections, contents, "see §" links; display only) */
 }
-LLRP.model=model; LLRP.render=render;
+/* LLPDF: the PDF gets a copy of the model with the few symbols its embedded fonts (shared/report-pdf-fonts.js) do not have written as text:
+   checkbox ☑ / ☐ (ctlText, the Inputs section) -> [x] / [ ], ↳ (railing input labels) -> "-", ◀ (selected beam, cross-section figure) -> "<".
+   The Report tab on screen is unchanged. */
+var PDF_SUB={"\u2611":"[x]","\u2610":"[ ]","\u21b3":"-","\u25c0":"<"};
+function pdfSafe(o){
+  if(typeof o==="string") return o.replace(/[\u2611\u2610\u21b3\u25c0]/g,function(c){ return PDF_SUB[c]; });
+  if(Array.isArray(o)) return o.map(pdfSafe);
+  if(o&&typeof o==="object"&&Object.getPrototypeOf(o)===Object.prototype){ var r={}; for(var k in o) r[k]=pdfSafe(o[k]); return r; }
+  return o;
+}
+/* LLPDF: the PDF's file name, as the project export's (projExport) with "-report" */
+function pdfName(){ return ((typeof activeProjectName==="function"&&activeProjectName())||meta("mProject")||"bridge").replace(/[^\w.-]+/g,"_")+"-report"; }
+LLRP.model=model; LLRP.render=render; LLRP.pdfName=pdfName;
 /* [[tab:…]] links: back to the calculation sheet, at the card named */
 var GO={inputs:"bridgeType",summary:"summaryTable",xsec:"fig-xsec",steps:"steps",lever:"fig-lever",dl:"mdDistSec",dlsteps:"dlSteps",appl:"applSection",notes:"notesSection"};
 function gotoSheet(name){
