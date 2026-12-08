@@ -2454,6 +2454,7 @@ function eqHtml() {
   h += `<div class="card"><div class="card-h"><h2>Minimum support length N (4.7.4.4)</h2><span class="sub">N = (8 + 0.02L + 0.08H)(1 + 0.000125S²), ${N[0] ? N[0].pct : 100}% for Zone ${S0.zone}</span></div><div class="card-b tscroll"><table class="tbl"><thead><tr><th>Support</th><th class="right">L (ft)</th><th class="right">H (ft)</th><th class="right">S (°)</th><th class="right">N (in)</th><th class="right">Required (in)</th></tr></thead><tbody>
     ${N.map(n => `<tr><td class="lbl">${esc(P.units[n.k].name)}${G.sup[n.k].joint ? ', ' + G.sup[n.k].rows[n.ri].side : ''}</td><td class="val">${f1(n.Ls)}</td><td class="val">${f1(n.H)}</td><td class="val">${f1(n.Sk)}</td><td class="val">${f1(n.N)}</td><td class="val"><b>${f1(n.Nreq)}</b></td></tr>`).join('')}</tbody></table>
     <p class="note" style="padding:8px 0 0">L is the length of the deck to the adjacent expansion joint or the end of the bridge; H is the pier height, or for an abutment the average height of the piers to the next joint.</p></div></div>`;
+  h += eqAmpCard(SM, k);   // SLRD (2026-12-08): displacement amplification of 4.7.4.5 (display only)
   const defs = unitRes(k).UM.defs;
   h += mxNote + `<div class="card"><div class="card-h"><h2>Effects at ${esc(u.name)}</h2><span class="sub">Design EQ, envelope of the 100/30 cases, unfactored (γ<sub>EQ</sub> = 1.0)</span></div><div class="card-b">${unitChips()}${respTable(defs, [{ t: 'EQ max' }, { t: 'EQ min' }], (d, q) => envRow(p5.EQ.map(v => v[q]), d), { skip: d => d.grp === 'Bearings' && !d.lat })}<div class="note slNL" style="padding:8px 0 0">${SIGNS_NL}${S0.zone >= 3 ? slNL('', [['Zones 3 and 4:', 'the column, pile and wall shears here are elastic / R, <b>not capacity design</b>; see below.']]) : ''}</div></div></div>`;
   if (S0.zone >= 3 && p5.EQ1) { const rows = defs.map((d, q) => ({ d, q })).filter(({ d }) => /^(Column|Pile)( \d+)?$|^Wall$/.test(d.grp) && /^V<sub>[tl]<\/sub>/.test(d.label));
@@ -2488,6 +2489,53 @@ function eqInterpCard(S0, SM) {
   return `<div class="card"><div class="card-h"><h2>S<sub>a</sub> at the computed periods (3.10.4.1)</h2><span class="sub">C<sub>sm</sub> = S<sub>a</sub>(T<sub>m</sub>), linear between the listed periods</span></div><div class="card-b"><ul style="margin:0;padding-left:18px">
     ${SM.segs.map(s => `<li>${esc(P.units[s.a].name)} to ${esc(P.units[s.b].name)}, longitudinal: ${eqInterpLine(S0, s.TL)}</li><li>${esc(P.units[s.a].name)} to ${esc(P.units[s.b].name)}, transverse: ${eqInterpLine(S0, s.TT)}</li>`).join('')}</ul>
     <p class="note" style="padding:8px 0 0">T<sub>m</sub> from the uniform load method below.</p></div></div>`;
+}
+/* SLRD (2026-12-08, engineer decision 2026-12-08; display only, no force changes): displacement amplification of AASHTO LRFD 10th Ed.
+   Art. 4.7.4.5: Δ = R_d Δ_e; R_d = (1 − 1/R) T_st / T + 1/R for T < T_st, else 1.0; T_st (T*) = 1.25 T_S; T_S = S_D1/S_DS with S_DS = 0.90 × the
+   largest of the 22 entered S_a. Per row of the unit and direction: T = the segment's T_m (uniform load method), R = the unit R
+   (Table 3.10.7.1-1), Δ_e = |F_e| / k_p (in) with F_e the elastic (R = 1) force at the row and k_p the unit stiffness the seismic
+   model uses (unitLongK 'eq' longitudinally, unitTransK transversely). The P-Δ limit (Δ P_u ≤ 0.25 φ M_n) needs M_n: not checked. */
+function eqRd(T, TS, R) {
+  const Tst = 1.25 * TS;
+  if (!(T > 0) || !(TS > 0) || !(R > 0)) return { Tst, Rd: NaN, amp: false };
+  return T < Tst ? { Tst, Rd: (1 - 1 / R) * Tst / T + 1 / R, amp: true } : { Tst, Rd: 1, amp: false };
+}
+function eqAmp(SM, k) {
+  const S0 = SM.site, G = MODEL.G, UG = MODEL.UG, u = P.units[k], saMax = Math.max(...S0.sa), SDS = 0.9 * saMax, TS = SDS > 0 ? S0.SD1 / SDS : NaN;
+  const out = { saMax, TsaMax: SA_T[S0.sa.indexOf(saMax)], SDS, TS, Tst: 1.25 * TS, rows: [], abut: u.type === 'abut' };
+  if (out.abut) return out;
+  const kL = unitLongK(G, UG, k, 'eq'), kT = unitTransK(G, UG, k);
+  SM.rows.filter(r => r.k === k).forEach(r => { const sg = SM.segs.find(s => s.si === r.si);
+    [['L', r.FL, sg.TL, r.RL.R, kL], ['T', r.FT, sg.TT, r.RT.R, kT]].forEach(([dir, F, T, R, kp]) => {
+      const a = eqRd(T, TS, R), Fe = Math.abs(F), De = !(kp.k > 0) ? (Fe === 0 ? 0 : NaN) : isFinite(kp.k) ? Fe / kp.k * 12 : 0;
+      out.rows.push({ ri: r.ri, si: r.si, seg: sg, dir, Fe, T, R, kp, Tst: a.Tst, Rd: a.Rd, amp: a.amp, De, D: (isFinite(a.Rd) ? a.Rd : 1) * De }); }); });
+  return out;
+}
+function eqAmpCard(SM, k) {
+  const G = MODEL.G, S0 = SM.site, u = P.units[k], A = eqAmp(SM, k), DIR = { L: 'Longitudinal', T: 'Transverse' };
+  const ulm = `<span class="sl-wk sl-in" role="link" tabindex="0" data-wt="eq" data-wu="${k}" data-wc="Uniform load method">uniform load method</span>`, joint = G.sup[k].joint;
+  let h = `<p style="margin:0">S<sub>DS</sub> = 0.90 max(S<sub>a</sub>) = 0.90 × ${f3(A.saMax)} (T = ${A.TsaMax} s) = <b>${f3(A.SDS)}</b></p>
+    <p style="margin:4px 0 0">T<sub>S</sub> = S<sub>D1</sub> / S<sub>DS</sub> = ${f3(S0.SD1)} / ${f3(A.SDS)} = <b>${f3(A.TS)} s</b> (S<sub>D1</sub> ${eqLnk('worked on the S<sub>D1</sub> card')})</p>
+    <p style="margin:4px 0 0">T* = 1.25 T<sub>S</sub> = 1.25 × ${f3(A.TS)} = <b>${f3(A.Tst)} s</b></p>`;
+  if (A.abut) h += `<p style="margin:8px 0 0">${esc(u.name)} is an abutment: 4.7.4.5 applies to the displacement of a column or pier, so no displacement is computed here; select a pier to see its displacements.</p>`;
+  else {
+    const rdLine = x => !(x.T > 0) ? `T = 0 (a rigid support in the segment): R<sub>d</sub> not applicable` : x.amp
+      ? `T = T<sub>m</sub> = ${f3(x.T)} s &lt; T* = ${f3(x.Tst)} s: R<sub>d</sub> = (1 − 1/R) T*/T + 1/R = (1 − 1/${f2(x.R)}) × ${f3(x.Tst)} / ${f3(x.T)} + 1/${f2(x.R)} = <b>${f3(x.Rd)}</b>`
+      : `T = T<sub>m</sub> = ${f3(x.T)} s ≥ T* = ${f3(x.Tst)} s: R<sub>d</sub> = <b>1.000</b>`;
+    const dLine = x => !(x.kp.k > 0) ? `k<sub>p</sub> = 0 (${esc(x.kp.how)}): no displacement of the ${u.type === 'wall' ? 'wall' : 'column'} in this direction from this model`
+      : !isFinite(x.kp.k) ? `k<sub>p</sub> rigid: Δ<sub>e</sub> = 0`
+      : `Δ<sub>e</sub> = |F<sub>e</sub>| / k<sub>p</sub> = ${f1(x.Fe)} / ${f0(x.kp.k)} × 12 = <b>${f3(x.De)} in</b> (k<sub>p</sub>: ${esc(x.kp.how)}); Δ = R<sub>d</sub> Δ<sub>e</sub> = ${isFinite(x.Rd) ? f3(x.Rd) : '1.000'} × ${f3(x.De)} = <b>${f3(x.D)} in</b>`;
+    ['L', 'T'].forEach(dir => { const xs = A.rows.filter(x => x.dir === dir);
+      xs.forEach(x => { h += `<p style="margin:8px 0 0"><b>${DIR[dir]}</b>${joint ? `, ${esc(G.sup[k].rows[x.ri].side)} row` : ''} (segment ${esc(P.units[x.seg.a].name)} to ${esc(P.units[x.seg.b].name)}, R = ${f2(x.R)}): ${rdLine(x)}</p><p style="margin:4px 0 0;padding-left:14px">${dLine(x)}</p>`; });
+      if (xs.length > 1 && xs.every(x => isFinite(x.D))) h += `<p style="margin:4px 0 0;padding-left:14px">${DIR[dir]}, both rows on the ${u.type === 'wall' ? 'wall' : 'pier'}: Δ = ΣR<sub>d</sub> Δ<sub>e</sub> = ${xs.map(x => f3(x.D)).join(' + ')} = <b>${f3(xs.reduce((a, x) => a + x.D, 0))} in</b></p>`; });
+  }
+  const note = slNL('What this card shows (4.7.4.5):', [['Shown:', 'the amplified displacement Δ = R<sub>d</sub> Δ<sub>e</sub> of the column or pier in each direction, for the P-Δ check of the column or pier design. R<sub>d</sub> amplifies displacements only: no force, combination or hand-off of this app changes.'],
+    ['T', `is the period T<sub>m</sub> of the continuous segment in that direction from the ${ulm} (one mode); R is the unit R of Table 3.10.7.1-1 in that direction (the R of the elastic forces table).`],
+    ['T<sub>S</sub>', '= S<sub>D1</sub> / S<sub>DS</sub>, with S<sub>DS</sub> taken as 0.90 × the largest of the 22 entered S<sub>a</sub> values (the same 0.90 factor that 3.10.6 applies for S<sub>D1</sub>); T* = 1.25 T<sub>S</sub>.'],
+    ['Δ<sub>e</sub>', `is the elastic displacement of the column or pier top: the elastic (R = 1) force F<sub>e</sub> at the bearing line (the elastic forces table on the ${ulm.replace('>uniform load method<', '>uniform load method card<')}) divided by the unit stiffness k<sub>p</sub> the seismic model uses (longitudinally the cantilever stiffness of the ${slIn('dist', 'Force distribution', 'Force distribution tab')}, with the scour of the Extreme Event model; transversely the unit's transverse stiffness). The deformation of elastomeric bearings is not included.${joint ? ' At this expansion joint the two rows belong to different segments and act on the pier together: their displacements are added.' : ''}`],
+    ['Not checked here:', 'the P-Δ limit of 4.7.4.5 (Δ times the column axial load P<sub>u</sub> not more than 0.25 φ M<sub>n</sub>) needs the nominal flexural resistance M<sub>n</sub> of the column or pier: check it in the column or pier design with Δ from this card.'],
+    S0.zone === 1 ? ['Seismic Zone 1:', 'the design forces are the connection forces of 3.10.9.2; these displacements from the elastic analysis are shown for reference.'] : null]);
+  return `<div class="card"><div class="card-h"><h2>Displacement amplification (4.7.4.5)</h2><span class="sub">Δ = R<sub>d</sub> Δ<sub>e</sub> at ${esc(u.name)}; displacements only, no force changes</span></div><div class="card-b">${h}<div class="note slNL" style="padding:8px 0 0">${note}</div></div></div>`;
 }
 function eqZoneCard(S0) {
   const why = S0.vsAuto ? `site class ${esc(S0.sc)}, Table 3.10.3.1-1` : 'entered on the Bridge tab';
@@ -2528,7 +2576,8 @@ function eqZoneCard(S0) {
     <li><b>Analysis.</b> The uniform load method of 4.7.4.3.2c for each continuous segment in each direction:<ul class="slNLu"><li><b class="slNLk">Longitudinally</b> a rigid superstructure on the units' series stiffnesses;</li><li><b class="slNLk">Transversely</b> the deck as a beam on the units' transverse stiffnesses (bent frames by a unit load at the cap, hammerheads and walls as cantilevers, abutments rigid).</li></ul></li>
     <li><b>Design forces.</b><ul class="slNLu"><li><b class="slNLk">Zone 1:</b> the connection forces of 3.10.9.2 (0.15 or 0.25 times the permanent reaction) in each restrained direction; longitudinally at a line of fixed bearings, times the total permanent load of the uninterrupted segment.</li><li><b class="slNLk">Zones 2 to 4:</b> elastic forces divided by R from Table 3.10.7.1-1 by operational category (critical, recovery, ordinary; 3.10.5) and substructure type;</li><li><b class="slNLk">At piers</b> the bearing horizontal forces use the connection R = 0.8 (Table 3.10.7.1-2) and the foundation effects use R/2, not less than 1.0, in Zone 2 (3.10.9.3) and R = 1.0 in Zones 3 and 4 (3.10.9.4.2), unless the Bridge tab option sets the unit R for every effect.</li><li><b class="slNLk">Directions:</b> forces act at the bearings and combine 100/30 (3.10.8).</li><li><b class="slNLk">Not included:</b> capacity design for Zones 3 and 4.</li></ul></li>
     <li><b>Extreme Event I.</b> Permanent loads (DC, DW, EH, EV, ES, SH) 1.00 (AASHTO LRFD 10th Ed. Table 3.4.1-1, C3.4.1), γ<sub>EQ</sub> × LL (with BR and CE), EQ 1.0, WA 1.0 at the design flood, and FR 1.0.</li>
-    <li><b>Support length.</b> N of 4.7.4.4 at abutments and expansion joints, with the percentage for the zone.</li></ul>
+    <li><b>Support length.</b> N of 4.7.4.4 at abutments and expansion joints, with the percentage for the zone.</li>
+    <li><b>Displacement amplification (4.7.4.5).</b> At each pier, in each direction, Δ = R<sub>d</sub> Δ<sub>e</sub> with R<sub>d</sub> = (1 − 1/R) T*/T + 1/R for T &lt; T* (otherwise 1.0), T* = 1.25 T<sub>S</sub>, T<sub>S</sub> = S<sub>D1</sub>/S<sub>DS</sub> and S<sub>DS</sub> = 0.90 × the largest entered S<sub>a</sub>; Δ<sub>e</sub> is the elastic force at the bearing line over the unit stiffness. Displacements only: no force changes. The P-Δ limit (0.25 φ M<sub>n</sub>) is left to the column or pier design.</li></ul>
     <h3>Drawings and DXF</h3>`); };
 })();
 document.addEventListener('click', e => {

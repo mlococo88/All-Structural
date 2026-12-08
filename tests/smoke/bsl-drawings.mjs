@@ -12,7 +12,9 @@
 //   3. Input check (#1399): an invalid input shows the error banner (links) instead of the drawings; Export DXF is held.
 //   4. Results unchanged (§4): the five projects on --ref (default origin/main) and the working tree: combine / comboComps for every unit and
 //      limit state, MODEL.C, the abutment hand-off, the text of every output tab for every unit and the Report text identical; the Manual
-//      differs only in its drawings paragraphs (and, since SLPDF 2026-12-08, its Print line, which mentions Save PDF).
+//      differs only in its drawings paragraphs (and, since SLPDF 2026-12-08, its Print line, which mentions Save PDF; since SLRD 2026-12-08
+//      its Seismic item "Displacement amplification (4.7.4.5)"). The SLRD card is switched off in the dump (window.eqAmpCard), so the
+//      Seismic tab and the Report are compared without it (the card has its own test, bsl-disp-amp.mjs).
 //   node tests/smoke/bsl-drawings.mjs [--ref <git ref> | --no-ref] [--shots <dir>]
 import assert from 'assert/strict';
 import fs from 'fs';
@@ -147,6 +149,7 @@ if (REF) {
   execSync(`git -C "${REPO}" archive ${REF} "Bridge Substructure Loading.html" shared | tar -x -C "${dir}"`);
   const DUMP = async j => {
     const sleep = ms => new Promise(r => setTimeout(r, ms)), jj = JSON.parse(JSON.stringify(j)); jj.ui = Object.assign({}, jj.ui, { tab: 'manual' }); openProject(jj, 'probe'); await sleep(300);
+    if (typeof eqAmpCard === 'function') window.eqAmpCard = () => '';   // SLRD (2026-12-08): the new displacement-amplification card (display only; tests/smoke/bsl-disp-amp.mjs) switched off, so the Seismic tab and the Report compare with REF
     const o = { tabs: {}, num: {} }, fl = v => JSON.stringify(v, (k, x) => (x instanceof Float64Array || Array.isArray(x)) ? Array.from(x).map(y => typeof y === 'number' ? +y.toPrecision(12) : y) : x);
     const ids = TABS.filter(t => t !== '|' && t[0] !== 'v3d').map(t => t[0]);
     for (let k = 0; k < P.units.length; k++) { P.ui.sel = k;
@@ -181,7 +184,7 @@ if (REF) {
     console.log(`  ${A[i].name}: ${keys.length} results and tabs compared, ${diff.length} different; Report ${a.report === bb.report ? 'identical' : 'DIFFERENT'} (${a.report.split('\n').length} lines); Manual −${mOut.length} / +${mIn.length} lines`);
     await ok(`${A[i].name}: every result, output tab, the strip and the Report identical to ${REF}; the Manual differs only in its drawings text`, () => {
       assert.deepEqual(diff, []); assert.equal(a.report, bb.report, 'Report'); assert.equal(a.strip, bb.strip, 'strip');
-      [...mOut, ...mIn].forEach(l => assert.match(l, /DXF|Drawings|Sheets|sheet|Model space|Paper|Preview|Schematic|File:|Offline|Load summary|Dimensions|Save PDF|^Print \(and Ctrl\+P/, 'Manual line: ' + l.slice(0, 120))); });
+      [...mOut, ...mIn].forEach(l => assert.match(l, /DXF|Drawings|Sheets|sheet|Model space|Paper|Preview|Schematic|File:|Offline|Load summary|Dimensions|Save PDF|^Print \(and Ctrl\+P|^Displacement amplification \(4\.7\.4\.5\)/, 'Manual line: ' + l.slice(0, 120))); });
   }
   console.log(`  identical-results probe: ${n} items over ${A.length} projects`);
   fs.rmSync(dir, { recursive: true, force: true });

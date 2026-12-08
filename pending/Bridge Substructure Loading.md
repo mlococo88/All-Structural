@@ -4,9 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `Bridge Su
 
 ## Open
 
-- **Substructure Loading:** 4.7.4.5 displacement amplification not implemented.
-  - Proposed (overnight run 2026-12-08, awaiting engineer): keep every force as it is and add the amplification as a displayed displacement check only: on the Seismic tab and in the Report, per unit and direction, R_d = (1 − 1/R)·T*/T + 1/R for T < T* (else 1.0), T* = 1.25 T_S, T_S = S_D1/S_DS with S_DS = 0.90 × the peak S_a of the entered table, and Δ_e = R_d × the elastic displacement of the single-mode model (AASHTO LRFD 10th Ed. Art. 4.7.4.5, P-Δ requirements, which amplify displacements, not forces). Reason: R_d changes no load this tool sends; the P-Δ limit Δ_e ≤ 0.25 φM_n/P_u needs the column's M_n, which belongs to the column / pier design, so SubLoads should report Δ_e (and pass it in the hand-off if wanted) rather than check it.
-
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->
