@@ -72,3 +72,12 @@ and §4.15 (abutmentDef). Tests: `node tests/engine/run.mjs abutment-def` (Node)
 - **Check case:** SubLoads pull of a calculator abutment: the information row reads "Height of BR and CE"; every other row unchanged.
 - **How verified:** `node tests/engine/run.mjs abutment-def` (12 passed; the test only checks that a "Height of BR" row exists). Tools that load this file: `Bridge Substructure Loading.html`, `abutment_calculator.html` (their smoke tests run in CI).
 - **Other copies:** the calculator's own row in `abutment_calculator.html` (`r.push(["Height of BR and CE", …`), already updated by ABCF.
+
+## 2026-12-08 — commit: subloads-siteclass (ABSC) — `fromSubLoads` writes `seismic.siteClass` and `owner` when the caller passes them (additive)   [no computed result in this file; the abutment's k_h0 follows, fixlog/abutment_calculator.md ABSC]
+- **Request:** engineer decision 2026-12-08 (site class and owner in the SubLoads → abutment hand-off, HANDOFF.md §4.5).
+- **Where:** `fromSubLoads(x)`: new constants `SITE_CLASSES = ['A', 'B', 'B/C', 'C', 'C/D', 'D', 'D/E', 'E', 'F']`, `OWN_SL = { aashto: 'AASHTO', massdot: 'MassDOT' }`; in the returned `seismic` object `...('siteClass' in x ? { siteClass: SITE_CLASSES.indexOf(x.siteClass) >= 0 ? x.siteClass : '' } : {})` and at the top level `...('owner' in x ? { owner: OWN_SL[x.owner] || null } : {})`; `SITE_CLASSES` exported on `window.SharedAbutmentDef`; the header documents both fields. `validate`, `toAbutment`, `toSubLoads`, `fromAbutment`, `fromLoads` unchanged.
+- **Before / after:** a caller without `siteClass` / `owner` gets exactly the previous definition (and hash); with them, the two keys are added.
+- **Governing provision:** Table 3.10.3.1-1 (site classes; label only here).
+- **Check case:** `fromSubLoads(SL() + { siteClass:'B/C', owner:'massdot' })` → `seismic.siteClass 'B/C'`, `owner 'MassDOT'`, every other field identical to `fromSubLoads(SL())`; `'Z'` → `''`; owner `'other'` → `null`; `toAbutment` groups identical with and without.
+- **How verified:** `node tests/engine/run.mjs abutment-def` (13 passed, new test "site class and owner from SubLoads"). Tools that load this file: `abutment_calculator.html`, `Bridge Substructure Loading.html`; their tests run: `tests/smoke/abutment-subloads-siteclass.mjs`, `abutment-subloads-exchange.mjs`, `abutment-subloads-pull.mjs`, `abutment-rx-table.mjs`, `bsl-fdx-copies.mjs`, `bsl-inputcheck.mjs` (all pass), and CI's affected set.
+- **Other copies:** none.

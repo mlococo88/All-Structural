@@ -13151,7 +13151,14 @@ document.addEventListener("DOMContentLoaded",init);
       const nan=(k,items)=>{ const b=(items||[]).filter(x=>typeof x.val==="number"&&!fin(x.val)).map(x=>x.lbl); if(b.length) o.gerr[k]="not a number: "+b.join("; "); };
       [["geom",o.geom],["bridge",o.bridgeG],["soil",o.soilI],["aps",o.apsI],["elev",o.elevI],["seisset",o.seissetI]].forEach(([k,it])=>{ if(!o.gerr[k]){ nan(k,it); if(!o.gerr[k]) rng(k,it); } });
       ["geom","bridge","soil","aps","elev","seisset"].forEach(k=>{ if(!o.gerr[k]&&o.T.gerr[k]) o.gerr[k]=o.T.gerr[k]; });
+      /* ABSC (2026-12-08, engineer decision): the site class (into the Seismic A_s group: k_h0 = 1.2·A_s for Site Class A, B, B/C [11.6.5.2.1])
+         and the owner (own group, unticked) when the definition carries them (a SubLoads of 2026-12-08 or later); without them: as before */
+      const dq=!def.legacy&&def.seismic, scS=dq&&typeof dq.siteClass==="string"?dq.siteClass:"";
+      o.sc=scS&&(AD.SITE_CLASSES||[]).includes(scS)?scS:null; if(scS&&!o.sc) o.warns.push("Site class \""+scS+"\" sent by SubLoads is not recognised; the calculator's site class is not changed.");
+      const owS=!def.legacy&&typeof def.owner==="string"?def.owner:""; o.owSent=owS&&ABUT_OWN_LIST.includes(owS)?owS:null;
+      if(owS&&!o.owSent) o.gerr.owner="owner \""+owS+"\" not recognised";
     }
+    if(!o.owSent&&!o.gerr.owner) o.gerr.owner="not sent (an earlier SubLoads)";
     o.skewSent=+a.skewDeg;   // ABPF (2026-11-11): SubLoads' skew is signed; the calculator takes |θ| (shown in the review row)
     if(fin(+G.footingWidth)&&Math.abs((+G.toe)+(+G.stemThickness)+(+G.heel)-(+G.footingWidth))>0.01) o.warns.push("SubLoads footing width "+nfmt(+G.footingWidth)+" ft ≠ toe + stem + heel = "+nfmt((+G.toe)+(+G.stemThickness)+(+G.heel))+" ft; the calculator uses toe + stem + heel.");
     const B=a.bearings||{};
@@ -13179,8 +13186,8 @@ document.addEventListener("DOMContentLoaded",init);
     ["ce","CE: centrifugal force (curved bridge)",true],["fr","FR: bearing friction (sliding bearings)",true],
     ["bridge","Bridge data at this abutment: span, skew |θ|, roadway width",true],
     ["geom","Abutment geometry and lengths",true],["soil","Soil and backfill",false],["aps","Approach slab",true],
-    ["brg","Bearing pad",true],["elev","Elevations (display only, Tab 1 §1.1a)",true],["seis","Seismic A_s",true],["seisset","Seismic settings: k_h ratio, k_v, seismic earth pressure location and its ratios",false],
-    ["therm","Temperature range ΔT rise / fall",false]];
+    ["brg","Bearing pad",true],["elev","Elevations (display only, Tab 1 §1.1a)",true],["seis","Seismic A_s (and the site class, when sent)",true],["seisset","Seismic settings: k_h ratio, k_v, seismic earth pressure location and its ratios",false],
+    ["owner","Owner rules (panel I-0)",false],["therm","Temperature range ΔT rise / fall",false]];
   /* ABX (2026-11-11, engineer decisions): the calculator owns the abutment itself (geometry, lengths, soil, backfill); SubLoads owns the
      bridge (span, skew, elevations, bearings, superstructure loads). Default ticks: SubLoads-owned groups ticked; the calculator-owned
      geometry and approach slab ticked only while this project still has the calculator's default values for them (a new project), else
@@ -13209,7 +13216,8 @@ document.addEventListener("DOMContentLoaded",init);
     elev:"The display-only elevations of Tab 1 §1.1a: beam seat elevation (SubLoads' bridge seat, top of stem), total bearing height (bearing + pedestal), girder depth, haunch and deck. No calculation reads them. SubLoads owns the elevations.",
     seisset:"k_h / k_h0 (the calculator's automatic k_h ratio is switched off), k_v, the seismic earth pressure location (panel I-11) and its ratios. Bridge-wide in SubLoads (the same for every unit), so unticked by default.",
     brg:"Elastomeric pad size and properties (used by the calculator's own TU/CR·SH pad shear and the seat checks).",
-    seis:"Site acceleration coefficient A_s only; the Extreme Event I on/off switch and the other seismic inputs are not changed.",
+    seis:"Site acceleration coefficient A_s and, when SubLoads sends it, the site class at the wall base (panel I-11): k_h0 = 1.2·A_s for Site Class A, B or B/C, else A_s [11.6.5.2.1]; the Extreme Event I on/off switch and the other seismic inputs are not changed.",
+    owner:"The owner whose rules the calculator checks (panel I-0). SubLoads offers \"AASHTO LRFD only\" or MassDOT; the calculator also RIDOT and CTDOT, so a SubLoads AASHTO project may be a RIDOT or CTDOT project here. Unticked by default: the owner changes many checks; tick it to take SubLoads' owner.",
     therm:"Only used by the calculator's own TU generator."};
 
   function rxRow(t,c,vals){ return { lbl:t+" "+c+" (G1…G"+vals.length+")", paths:vals.map((_,i)=>"rx."+t+"."+i+"."+c), vals:vals.map(r3) }; }
@@ -13260,7 +13268,10 @@ document.addEventListener("DOMContentLoaded",init);
     if(on("geom")){ add("geom",ofI(o.geom)); const kp=keptGeom(); if(kp.length) secs[secs.length-1].notes=["Kept as they are (calculator-only geometry, not sent by SubLoads; check them against the SubLoads abutment): "+kp.join("; ")+"."]; }
     ["soil","aps","elev","seisset"].forEach(k=>{ if(on(k)){ add(k,ofI(o[k+"I"])); if(o[k+"N"]&&o[k+"N"].length&&secs.length&&secs[secs.length-1].k===k) secs[secs.length-1].notes=o[k+"N"].slice(); } });
     if(on("brg")) add("brg",o.brg.map(g=>one(g[0],r3(g[1]),g[2]+(g[3]?" ("+g[3]+")":""))));
-    if(on("seis")) add("seis",[one("seismic.As",r3(o.As),"Acceleration coefficient A_s")]);
+    if(on("seis")){ const it=[one("seismic.As",r3(o.As),"Acceleration coefficient A_s")];
+      if(o.sc) it.push(Object.assign(one("seismic.siteClass",o.sc,"Site class at the wall base [T.3.10.3.1-1] (SubLoads' ground-motion site class)"),{ note:"k_h0 = "+(["A","B","B/C"].includes(o.sc)?"1.2·A_s = 1.2 × "+nfmt(r3(o.As))+" = "+nfmt(r3(1.2*o.As)):"A_s = "+nfmt(r3(o.As)))+" [11.6.5.2.1]." }));   // ABSC
+      add("seis",it); }
+    if(on("owner")) add("owner",[one("own.owner",o.owSent,"Owner (panel I-0)")]);   // ABSC
     if(on("therm")) add("therm",[one("longit.dTrise",r3(o.dT[0]),"Design temperature rise (°F)"),one("longit.dTfall",r3(o.dT[1]),"Design temperature fall (°F)")]);
     // linked settings: SubLoads horizontal forces are already this abutment's share
     const sh=[], d=S.dist||{}, lk=[];
@@ -13391,10 +13402,12 @@ document.addEventListener("DOMContentLoaded",init);
     if(typeof pushUndo==="function") pushUndo("subloads-handoff:"+Date.now());
     const items=[].concat.apply([],secs.map(s=>s.items));
     const isLay=it=>/^beams\./.test(it.paths[0]);
+    const ownPre=items.some(it=>it.paths[0]==="own.owner")? ownDefMap() : null;   // ABSC: the owner group applies the owner defaults as panel I-0 does (OWNB)
     items.filter(isLay).forEach(it=>it.paths.forEach((q,i)=>setPath(S,q,Array.isArray(it.vals[i])?it.vals[i].slice():it.vals[i])));
     migrate();                                                   // sizes the reaction matrix to N
     items.filter(it=>!isLay(it)).forEach(it=>it.paths.forEach((q,i)=>setPath(S,q,it.vals[i])));
     if(items.some(it=>it.paths.includes("geom.brgSetback"))&&S.geom) delete S.geom.brgFront;
+    if(ownPre){ migrate(); const r=ownReapply(ownPre); OWN_LAST={owner:abutOwner(),set:r.set,kept:r.kept}; }   // ABSC
     if(S.rxTUr===null) delete S.rxTUr;   // ABXC: no own TU rise case   // ABBF2: a_f re-derived from the setback sent (migrate below)
     const grp=secs.filter(s=>s.k!=="linked").map(s=>s.k);
     /* ABPF (2026-11-11): what the pull assumed, for the Hand-offs card and the Report (optional, additive field) */
@@ -13403,6 +13416,8 @@ document.addEventListener("DOMContentLoaded",init);
     if(grp.indexOf("geom")>=0){ const kp=keptGeom(); if(kp.length) nts.push("calculator-only geometry kept: "+kp.join("; ")); }
     if(o.def&&!o.def.legacy&&grp.indexOf("geom")<0&&st.dflt&&st.dflt.geom===false) nts.push("abutment geometry kept (this project's own; not ticked)");   // ABX
     if(grp.indexOf("soil")>=0) nts.push("soil and backfill from SubLoads");
+    if(grp.indexOf("seis")>=0&&o.sc) nts.push("site class "+o.sc+" from SubLoads (k_h0 = "+(["A","B","B/C"].includes(o.sc)?"1.2·A_s":"A_s")+", 11.6.5.2.1)");   // ABSC
+    if(grp.indexOf("owner")>=0) nts.push("owner "+o.owSent+" from SubLoads");   // ABSC
     S.subloadsSrc={ producer:p.producer||"", producedAt:p.producedAt||"", project:(p.project&&p.project.name)||"", abutment:o.name, groups:grp,
       ...(DLG.pid?{ pid:DLG.pid }:{}), ...(DLG.via?{ via:DLG.via }:{}), ...(o.def&&!o.def.legacy&&window.SharedAbutmentDef?{ defHash:SharedAbutmentDef.hash(o.def) }:{}),   // ABX (optional): the project copy pulled, and the definition's hash
       choices:{ ll:grp.indexOf("ll")>=0?st.ll:null, ws:grp.indexOf("ws")>=0?o.wsC[st.ws].name:null, wl:grp.indexOf("wl")>=0?o.wlC[st.wl].name:null, tu:grp.indexOf("tu")>=0?st.tu:null,
