@@ -3141,8 +3141,11 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
        or cap not in contact with surface soil that is not soft -> eta = 1.0.
        (Before ET1: eta = 1.0 only for cap in contact AND surface not soft.)
      "soft" surface soil: the layer at the top of the embedded length is cohesive with
-       S_u < 0.50 ksf (soft / very soft consistency, Terzaghi & Peck; verify). A
-       cohesionless surface layer is not "soft" by this definition.
+       S_u < 0.50 ksf (soft / very soft consistency, Terzaghi & Peck), or (PDSS, engineer
+       decision 2026-12-08) cohesionless (sand / nonplastic silt) with an entered SPT
+       N60 < 4 (very loose, Terzaghi & Peck; both classes as tabulated in FHWA GEC 5).
+       A cohesionless surface layer with no N60 entered (blank / 0) is not tested (not soft).
+       Before PDSS: a cohesionless surface layer was never "soft".
    Block failure (cohesive groups only), Eqs. C10.7.3.9-1 / -2 / -3:
      R_g = (2X + 2Y) Z S_u,avg + X Y N_c S_u,base
      X = group width (smaller plan dimension), Y = group length, Z = embedded length (ft),
@@ -3155,7 +3158,17 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
    in: layers (as hpileGeoCapacity), zTop / zToe (ft below grade), s_dia (s/B), capContact
 ============================================================ */
 const HP_BLOCK_PHI = 0.60;        // Table 10.5.5.2.3-1, group block failure, clay
-const HP_SOFT_SU_KSF = 0.50;      // surface soil "soft" below this S_u (verify)
+const HP_SOFT_SU_KSF = 0.50;      // surface soil "soft" below this S_u (engineer, 2026-12-08: kept)
+const HP_SOFT_N60 = 4;            // PDSS (engineer, 2026-12-08): cohesionless surface soil "soft" (very loose) below this N60
+// PDSS: the "soft" note shown with the group efficiency (screen, report section 11 and the worked-steps report)
+const HP_SOFT_NOTE = "surface soil counts as soft when it is cohesive with S_u < " + HP_SOFT_SU_KSF.toFixed(2) + " ksf (the soft and very soft consistency classes, unconfined strength below 1.0 ksf) or cohesionless (sand or nonplastic silt) with an entered SPT N60 < " + HP_SOFT_N60 + " (very loose); both classes as Terzaghi & Peck, as tabulated in FHWA GEC 5. AASHTO LRFD 10th Ed. Art. 10.7.3.9 reduces η in cohesive soil only where the cap is not in firm contact with the ground and the surface soil is soft, and gives no number for \"soft\": these limits are the tool's (engineer's decision). The N60 test uses the SPT value entered for the layer (N1,60 in a project whose SPT basis is N1,60); a cohesionless surface layer with no N60 entered (blank or 0) is not counted as soft.";
+// PDSS: the soft-surface test as text (screen and report section 11), e.g. " = 0.35 ksf < 0.50 ksf → soft", ", N60 = 3 < 4 → soft (very loose)"
+const hpSoftN = n => fmt(n, Number.isInteger(n) ? 0 : 2);
+function hpSurfSoftText(a) {
+  if (a.surfClay) return " = " + fmt(a.surfSu, 2) + " ksf " + (a.surfaceSoft ? "<" : "≥") + " " + fmt(HP_SOFT_SU_KSF, 2) + " ksf → " + (a.surfaceSoft ? "soft" : "not soft");
+  if (a.surfN != null) return ", N60 = " + hpSoftN(a.surfN) + (a.surfaceSoft ? " < " : " ≥ ") + HP_SOFT_N60 + " → " + (a.surfaceSoft ? "soft (very loose)" : "not soft");
+  return ", no N60 entered → not tested, not soft";
+}
 // ET4 (2026-10-19): warning only (eta unchanged). 10th Ed. 10.7.3.9: eta = 1.0 in cohesionless soil
 // is stated for c/c spacing >= 2.5 diameters; closer spacing is left to the engineer.
 function hpCohesionlessBelow25Text(s_dia) { return " ⚠ s/B = " + fmt(s_dia, 2) + " < 2.5: AASHTO LRFD 10th Ed. Art. 10.7.3.9 gives η = 1.0 in cohesionless soil only for c/c spacing ≥ 2.5B. Closer spacing needs engineer judgment or a reduced η (enter it with the η override); the tool keeps η = 1.0."; }
@@ -3185,7 +3198,10 @@ function hpGroupAashto({ layers, zTop, zToe, s_dia, capContact }) {
   const surf = layerAt(zTop, Infinity);
   const surfClay = !!(surf && hpStaticIsClay(surf));
   const surfSu = surfClay ? (surf.Su != null ? surf.Su : 0) : null;
-  const surfaceSoft = surfClay && surfSu < HP_SOFT_SU_KSF;
+  // PDSS (engineer, 2026-12-08): a cohesionless surface layer with an entered N60 < 4 (very loose) is soft too.
+  // Before: const surfaceSoft = surfClay && surfSu < HP_SOFT_SU_KSF;
+  const surfN = (surf && !surfClay && isFinite(surf.N60) && surf.N60 > 0) ? surf.N60 : null;
+  const surfaceSoft = surfClay ? surfSu < HP_SOFT_SU_KSF : (surfN != null && surfN < HP_SOFT_N60);
   // ET1 (2026-10-19): 10th Ed. 10.7.3.9 -- reduce only when the cap is NOT in firm contact AND the
   // surface soil is soft. contactEff = true means no reduction (eta = 1.0).
   const contactEff = !!capContact || !surfaceSoft;
@@ -3199,7 +3215,7 @@ function hpGroupAashto({ layers, zTop, zToe, s_dia, capContact }) {
   const toeL = layerAt(zToe, zToe + 1);
   const toeClay = !!(toeL && hpStaticIsClay(toeL));
   return { cohesive, mixed, hClay, hCoh, Z, SuAvg: Z > 0 ? SuH / Z : 0, SuBase: toeClay ? (toeL.Su != null ? toeL.Su : 0) : 0, toeClay,
-    surfClay, surfSu, surfaceSoft, capContact: !!capContact, contactEff, eta, etaCase, below25: s_dia < 2.5 - 1e-9 };
+    surfClay, surfSu, surfN, surfaceSoft, capContact: !!capContact, contactEff, eta, etaCase, below25: s_dia < 2.5 - 1e-9 };
 }
 /* F51 (O51, 2026-10-12): ADVISORY only (no check, no pass/fail). A cohesive layer softer than
    the bearing layer at the toe (S_u lower than the toe layer's S_u; any cohesive layer when the
@@ -11036,9 +11052,9 @@ function RptGroupChecks({ I, r }) {
     hp
       ? e(NarrNL, { lead: g.aashtoMP ? "AASHTO LRFD 10th Ed. Art. 10.7.3.9 (micropile groups, 10.9.3.6):" : "AASHTO LRFD 10th Ed. Art. 10.7.3.9 (driven piles):", items: [
           ["Cohesionless soil:", "η = 1.0."],
-          ["Cohesive soil:", "η is reduced only when the pile cap is not in firm contact with the ground and the soil at the surface is soft (S", e("sub", null, "u"), " < " + fmt(HP_SOFT_SU_KSF, 2) + " ksf; verify): η = 0.65 at s = 2.5B rising linearly to 1.0 at 6B. Cap in firm contact, or cap not in contact over surface soil that is not soft: η = 1.0."],
+          ["Cohesive soil:", "η is reduced only when the pile cap is not in firm contact with the ground and the soil at the surface is soft (cohesive S", e("sub", null, "u"), " < " + fmt(HP_SOFT_SU_KSF, 2) + " ksf, or cohesionless N60 < " + HP_SOFT_N60 + "): η = 0.65 at s = 2.5B rising linearly to 1.0 at 6B. Cap in firm contact, or cap not in contact over surface soil that is not soft: η = 1.0."],
           ["Applied to:", (g.aashtoMP ? "η reduces the micropile bond resistance φR" : "η reduces the H-pile static resistance φR"), e("sub", null, "n"), " of Module 01 (skin + tip, φ per layer)."],
-          ["\"Soft\":", "the " + fmt(HP_SOFT_SU_KSF, 2) + " ksf limit for \"soft\" is the tool's choice (AASHTO gives no number); a cohesionless surface layer is not treated as soft."]] })
+          ["\"Soft\":", HP_SOFT_NOTE]] })   // PDSS
       : e(Narr, null, "FHWA NHI-05-039: micropiles may be treated as individual elements (η = 1.0) when center-to-center spacing ≥ 3× the bond diameter. Below that, a reduction applies (Converse-Labarre efficiency shown). This tool uses s/d\u2095 (the bond-zone diameter) for \u03b7 and \u03b8; the lateral row f\u2098 use s/B with B = the casing OD (the p-y width) (F62)."),
     hp && a
       ? e(React.Fragment, null,
@@ -11047,7 +11063,7 @@ function RptGroupChecks({ I, r }) {
           a.cohesive
             ? e(React.Fragment, null,
                 line("Pile cap in firm contact with the ground: ", e("b", null, a.capContact ? "yes" : "no"),
-                  a.surfClay ? "; surface soil S" : "; surface soil cohesionless", a.surfClay ? e("sub", null, "u") : null, a.surfClay ? " = " + fmt(a.surfSu, 2) + " ksf" + (a.surfaceSoft ? " (soft)" : "") : "",
+                  a.surfClay ? "; surface soil S" : "; surface soil cohesionless", a.surfClay ? e("sub", null, "u") : null, hpSurfSoftText(a),   // PDSS
                   " → ", a.etaCase),
                 line(a.contactEff ? "η = 1.0" : "η = 0.65 + 0.35 × (s/B − 2.5)/3.5 at s/B = " + fmt(g.s_dia, 2) + " → η = " + fmt(a.eta, 3) + (a.below25 ? " (s < 2.5B: below the AASHTO minimum spacing; 0.65 used)" : "")))
             : line("η = 1.0 (cohesionless; no block check)" + (a.below25 ? hpCohesionlessBelow25Text(g.s_dia) : "")))
@@ -16394,6 +16410,13 @@ function LayerStrip({
 ============================================================ */
 const PDRP = { closed: new Set() };
 const pdrN = (x, d) => (typeof x === "number" && isFinite(x)) ? SharedSteps.n(x, d == null ? 2 : d) : "\u2014";
+// PDSS (engineer, 2026-12-08): worked step of the "soft surface soil" test of the group efficiency (AASHTO LRFD 10th Ed. Art. 10.7.3.9)
+function hpSoftStep(a) {
+  const ref = "AASHTO LRFD 10th Ed. Art. 10.7.3.9; consistency classes: Terzaghi & Peck (FHWA GEC 5)", res = a.surfaceSoft ? (a.surfClay ? "soft" : "soft (very loose)") : "not soft";
+  if (a.surfClay) return pdrS("soft", "Surface soil soft? Cohesive layer at the top of the embedded length", "S_{u}", "< " + pdrN(HP_SOFT_SU_KSF, 2) + "\\;\\text{ksf}", pdrN(a.surfSu, 2) + (a.surfaceSoft ? " < " : " \\ge ") + pdrN(HP_SOFT_SU_KSF, 2), res, "", 2, { ref, note: HP_SOFT_NOTE });
+  if (a.surfN != null) return pdrS("soft", "Surface soil soft? Cohesionless layer at the top of the embedded length", "N_{60}", "< " + HP_SOFT_N60, pdrN(a.surfN, Number.isInteger(a.surfN) ? 0 : 2) + (a.surfaceSoft ? " < " : " \\ge ") + HP_SOFT_N60, res, "", 2, { ref, note: HP_SOFT_NOTE });
+  return pdrS("soft", "Surface soil soft? Cohesionless layer at the top of the embedded length, no N60 entered: not tested", "N_{60}", "< " + HP_SOFT_N60, "", res, "", 2, { ref, note: HP_SOFT_NOTE });
+}
 const pdrS = (id, label, sym, eq, sub, value, unit, d, extra) => SharedSteps.step(Object.assign({ id, label, sym: sym || "", eq: eq || "", sub: sub || "", value: value === undefined ? null : value, unit: unit || "", d: d == null ? 2 : d }, extra || {}));
 /* a steps item; with more than one topic the steps are grouped (SharedSteps.group, one topic per list entry, in order) */
 function pdrItem(scope, list, opt) {
@@ -16721,7 +16744,8 @@ function pdrModel(I, r, pyRes, pcr, sel) {
       pdrS("etadc", "Group efficiency: " + (hp ? "\u03b7 \u03c6R_n" : "\u03c6\u03b7 P_n,bond") + " \u2265 STL", "\\frac{STL}{\\eta\\phi R_{n}}", "", "\\frac{" + pdrN(I.STL, 0) + "}{" + pdrN(g.phiPn_geo_group, 1) + "}", g.phiPn_geo_group > 0 ? I.STL / g.phiPn_geo_group : Infinity, "", 3, { ok: !!g.geoGroup_pass })];
     const a = g.aashto;
     if (hp && a) st.splice(1, 0, pdrS("cls", "Soil along the embedded length (" + fmt(a.Z, 1) + " ft): cohesive " + fmt(a.hClay, 1) + " ft, cohesionless " + fmt(a.hCoh, 1) + " ft" + (a.mixed ? " (mixed: predominant type)" : ""), "", "", "", a.cohesive ? "cohesive" : "cohesionless", "", 2),
-      a.cohesive ? pdrS("etaA", "Cohesive soil: cap in firm contact " + (a.capContact ? "yes" : "no") + (a.surfClay ? ", surface S_u = " + fmt(a.surfSu, 2) + " ksf" + (a.surfaceSoft ? " (soft)" : "") : "") + " \u2192 " + a.etaCase, "\\eta", a.contactEff ? "1.0" : "0.65 + 0.35\\frac{s/B \\minus 2.5}{3.5}", a.contactEff ? "" : "0.65 + 0.35\\frac{" + pdrN(g.s_dia, 2) + " \\minus 2.5}{3.5}", a.eta, "", 3, { ref: "AASHTO LRFD 10th Ed. Art. 10.7.3.9" }) : null);
+      a.cohesive ? hpSoftStep(a) : null,   // PDSS: the soft-surface test, symbolic -> values -> result
+      a.cohesive ? pdrS("etaA", "Cohesive soil: cap in firm contact " + (a.capContact ? "yes" : "no") + ", surface soil " + (a.surfaceSoft ? "soft" : "not soft") + " \u2192 " + a.etaCase, "\\eta", a.contactEff ? "1.0" : "0.65 + 0.35\\frac{s/B \\minus 2.5}{3.5}", a.contactEff ? "" : "0.65 + 0.35\\frac{" + pdrN(g.s_dia, 2) + " \\minus 2.5}{3.5}", a.eta, "", 3, { ref: "AASHTO LRFD 10th Ed. Art. 10.7.3.9" }) : null);
     if (!hp) st.splice(1, 0, pdrS("cl", g.spacingOKforEta ? "Spacing " + fmt(g.sEta_dia, 1) + "\u00d7 \u2265 3\u00d7 " + g.etaBlbl + ": \u03b7 = 1.0 permitted" : "Converse-Labarre efficiency (spacing " + fmt(g.sEta_dia, 1) + "\u00d7 < 3\u00d7 " + g.etaBlbl + ")", "\\eta_{CL}", g.spacingOKforEta ? "" : "1 \\minus \\frac{\\theta}{90}\\frac{(n \\minus 1)m + (m \\minus 1)n}{mn}", g.spacingOKforEta ? "" : "\\theta = " + pdrN(g.thetaDeg, 1) + "^{\\circ},\\; m = " + g.nRows + ",\\; n = " + g.nCols, g.spacingOKforEta ? 1 : g.clEff, "", 3, { ref: "FHWA NHI-05-039" }));
     st.push(pdrS("single", hp ? "Per-pile factored resistance (module 01) and the group sum" : "Per-pile bond (module 01)", hp ? "\\eta\\,\\phi R_{n}" : "P_{n,bond}", "", hp ? pdrN(g.eta, 3) + "(" + pdrN(g.phiRn_single, 1) + ")" : "", hp ? g.phiPn_geo_group : g.Pn_geo_single, "kip", 1, { note: hp ? "R_n = " + fmt(g.Pn_geo_single, 1) + " kip" : "" }));
     if (hp && g.blockComputed && g.blk) st.push(pdrS("Rg", "Block resistance, cohesive soil: X \u00d7 Y = " + fmt(g.blk.X, 2) + " \u00d7 " + fmt(g.blk.Y, 2) + " ft, Z = " + fmt(g.blk.Z, 1) + " ft, N_c = " + fmt(g.blk.Nc, 3) + ", S\u0304_u = " + fmt(a.SuAvg, 3) + " ksf, S_u,base = " + fmt(a.SuBase, 3) + " ksf", "R_{g}", "(2X + 2Y)Z\\bar{S}_{u} + XYN_{c}S_{u,base}", pdrN(g.blk.Rside, 1) + " + " + pdrN(g.blk.Rbase, 1), g.Pn_block, "kip", 1, { ref: "AASHTO LRFD 10th Ed. Eqs. C10.7.3.9-1 to -3" }),
@@ -19497,7 +19521,7 @@ function App() {
     (r.group.capBasis === "hpile" || !!r.group.aashtoMP) && /*#__PURE__*/React.createElement("label", { className: "flex items-center gap-1.5 text-[12px] text-slate-600 cursor-pointer mt-2" },
       /*#__PURE__*/React.createElement("input", { type: "checkbox", "aria-label": "Pile cap in firm contact with the ground", checked: I.hpCapContact !== false, onChange: e => set('hpCapContact', e.target.checked) }),
       "pile cap in firm contact with the ground"),
-    (r.group.capBasis === "hpile" || !!r.group.aashtoMP) && r.group.aashto ? /*#__PURE__*/React.createElement("p", { className: "text-[10px] text-slate-500 leading-snug mt-2" }, "Computed \u03b7 = ", fmt(r.group.eta_auto, 3), " (AASHTO 10.7.3.9: ", r.group.aashto.etaCase, "; cap contact matters only in cohesive soil: η < 1 only when the cap is not in contact and the surface clay is soft). Group layout and cap loads are set in the Pile group workspace (Loads & group tab).") :
+    (r.group.capBasis === "hpile" || !!r.group.aashtoMP) && r.group.aashto ? /*#__PURE__*/React.createElement("p", { className: "text-[10px] text-slate-500 leading-snug mt-2" }, "Computed \u03b7 = ", fmt(r.group.eta_auto, 3), " (AASHTO 10.7.3.9: ", r.group.aashto.etaCase, "; cap contact matters only in cohesive soil: η < 1 only when the cap is not in contact and the surface soil is soft: clay S_u < " + fmt(HP_SOFT_SU_KSF, 2) + " ksf or sand / silt N60 < " + HP_SOFT_N60 + "). Group layout and cap loads are set in the Pile group workspace (Loads & group tab).") :
     /*#__PURE__*/React.createElement("p", { className: "text-[10px] text-slate-500 leading-snug mt-2" }, "Computed \u03b7 = ", fmt(r.group.eta, 3), r.group.spacingOKforEta ?" (spacing \u2265 3\u00d7 " + (r.group.etaBlbl || "bond dia") + " \u2192 individual elements)" : " (Converse-Labarre)", ". Group layout and cap loads are set in the Pile group workspace (Loads & group tab).")), /*#__PURE__*/(I.pileType !== "iab") && /*#__PURE__*/React.createElement(Panel, {
     title: "Buckling",
     sub: "unsupported span and column parameters (10)"
@@ -21544,9 +21568,9 @@ function App() {
         // F34 (O45): eta per AASHTO 10.7.3.9 (driven piles)
         ? /*#__PURE__*/React.createElement("div", { className: "text-[9.5px] text-slate-600 leading-snug mb-2 pdNL" }, pdNL(r.group.aashtoMP ? "AASHTO LRFD 10th Ed. Art. 10.7.3.9 (micropile groups, 10.9.3.6):" : "AASHTO LRFD 10th Ed. Art. 10.7.3.9 (driven piles):", [
           ["Cohesionless soil:", "η = 1.0."],
-          ["Cohesive soil:", "η is reduced only when the pile cap is not in firm contact with the ground and the soil at the surface is soft (S", /*#__PURE__*/React.createElement("sub", null, "u"), " < " + fmt(HP_SOFT_SU_KSF, 2) + " ksf; verify): η = 0.65 at s = 2.5B rising linearly to 1.0 at 6B. Cap in firm contact, or cap not in contact over surface soil that is not soft: η = 1.0."],
+          ["Cohesive soil:", "η is reduced only when the pile cap is not in firm contact with the ground and the soil at the surface is soft (cohesive S", /*#__PURE__*/React.createElement("sub", null, "u"), " < " + fmt(HP_SOFT_SU_KSF, 2) + " ksf, or cohesionless N60 < " + HP_SOFT_N60 + "): η = 0.65 at s = 2.5B rising linearly to 1.0 at 6B. Cap in firm contact, or cap not in contact over surface soil that is not soft: η = 1.0."],
           ["Applied to:", (r.group.aashtoMP ? "η reduces the micropile bond resistance φR" : "η reduces the H-pile static resistance φR"), /*#__PURE__*/React.createElement("sub", null, "n"), " of Module 01 (skin + tip, φ per layer)."],
-          ["“Soft”:", "the " + fmt(HP_SOFT_SU_KSF, 2) + " ksf limit for “soft” is the tool's choice (AASHTO gives no number); a cohesionless surface layer is not treated as soft."]]))
+          ["“Soft”:", HP_SOFT_NOTE]]))   // PDSS
         : /*#__PURE__*/React.createElement("p", { className: "text-[9.5px] text-slate-600 leading-snug mb-2" }, "FHWA NHI-05-039: micropiles may be treated as individual elements (η = 1.0) when center-to-center spacing ≥ 3× the bond diameter. Below that, a reduction applies (Converse-Labarre efficiency shown). This tool uses s/d\u2095 (the bond-zone diameter) for \u03b7 and \u03b8; the lateral row f\u2098 use s/B with B = the casing OD (the p-y width) (F62)."),
       (r.group.capBasis === "hpile" || !!r.group.aashtoMP) && r.group.aashto
         // F34 (O45): soil classification, cap contact and the AASHTO eta
@@ -21555,7 +21579,7 @@ function App() {
             r.group.aashto.mixed ? " (mixed profile: classified by the predominant type; a tie counts as cohesive — verify with the geotechnical engineer)" : "", /*#__PURE__*/React.createElement("br", null),
             r.group.aashto.cohesive
               ? /*#__PURE__*/React.createElement(React.Fragment, null, "Pile cap in firm contact with the ground: ", /*#__PURE__*/React.createElement("b", null, r.group.aashto.capContact ? "yes" : "no"),
-                  r.group.aashto.surfClay ? "; surface soil S" : "; surface soil cohesionless", r.group.aashto.surfClay ? /*#__PURE__*/React.createElement("sub", null, "u") : null, r.group.aashto.surfClay ? " = " + fmt(r.group.aashto.surfSu, 2) + " ksf" + (r.group.aashto.surfaceSoft ? " (soft)" : "") : "",
+                  r.group.aashto.surfClay ? "; surface soil S" : "; surface soil cohesionless", r.group.aashto.surfClay ? /*#__PURE__*/React.createElement("sub", null, "u") : null, hpSurfSoftText(r.group.aashto),   // PDSS
                   " → ", r.group.aashto.etaCase, /*#__PURE__*/React.createElement("br", null),
                   r.group.aashto.contactEff ? "η = 1.0" : "η = 0.65 + 0.35 × (s/B − 2.5)/3.5 at s/B = " + fmt(r.group.s_dia, 2) + " → η = " + fmt(r.group.aashto.eta, 3) + (r.group.aashto.below25 ? " (s < 2.5B: below the AASHTO minimum spacing; 0.65 used)" : ""))
               : "η = 1.0 (cohesionless; no block check)" + (r.group.aashto.below25 ? hpCohesionlessBelow25Text(r.group.s_dia) : ""))
