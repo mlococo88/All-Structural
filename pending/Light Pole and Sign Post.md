@@ -4,7 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `Light Pol
 
 ## Open
 
-- 2026-12-08, overnight run (LPPDF): the bookmarked PDF of the report (`shared/report-pdf.js`) has three limits that need a shared-file change (not made here, CLAUDE.md §3). (a) `splitTex` trims each piece of a split wide equation, so a TeX space `\ ` just before the split point (`>`, `<`, `=`, `+`, `-`, `\le` …) leaves a lone trailing `\`, and `shared/steps.js` `render` then throws ("Cannot read properties of null (reading '0')") and no PDF is written. This tool's one case (the pole C_f step, `D\sqrt{q_z} = … \ > \ 2.5`) now uses `\;`, but a new step written with `\ ` before a relation can stop the PDF again. Suggested fix: in `splitTex` keep a trailing `\ ` (or trim only unescaped spaces), and in `render` treat a lone trailing `\` as nothing. (b) ∥, ⇒ and the combining vector arrow (U+20D7) are not in the embedded fonts and print as "?". (c) On a two-post sign the 4-column "Key design inputs" table is set at 6.2 pt with words broken. Display / export only.
+- 2026-12-08, overnight run (LPPDF): the bookmarked PDF of the report (`shared/report-pdf.js`). (a) and (b) fixed in the shared file (RPFIX, 2026-12-08, fixlog/shared-report-pdf.md): `splitTex` now writes a control space `\ ` left at a split piece's end as `~` (no lone `\`), and ∥ ⇒ U+20D7 are written as || → (nothing) in the PDF text. This tool's workaround (the pole C_f step's `\;`, LPPDF) can now go back to `\ ` in a Light Pole PR if wanted (display only). Left: (c) On a two-post sign the 4-column "Key design inputs" table is set at 6.2 pt with words broken. Display / export only.
 
 ## Notes from other chats
 

@@ -4,7 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `Section P
 
 ## Open
 
-- 2026-12-08, overnight run (SPPDF): the Report's "Save PDF" writes the characters ↗ ⊕ ᵀ ∮ ⇒ of this tool's report texts as "?" (not in the embedded font subsets of `shared/report-pdf-fonts.js`; report-pdf.js lists them in a warning). Display only. Needs a shared-file change (add the glyphs to the subsets, or map them to text such as "(T)", "oint") — not done in a tool PR (CLAUDE.md §3). Pinned as the known warning in tests/smoke/spc-report-pdf.mjs.
+- 2026-12-08, overnight run (SPPDF): ↗ ⊕ ᵀ ∮ ⇒ (written as "?" by "Save PDF") are now written as ↑ (+) T ∫ → in the PDF text (shared/report-pdf.js FALLBACK, RPFIX 2026-12-08, fixlog/shared-report-pdf.md). Left for a Section Property PR: tests/smoke/spc-report-pdf.mjs still allows the old known warning; tighten it to no warnings.
 
 ## Notes from other chats
 
