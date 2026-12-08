@@ -296,6 +296,9 @@ TOOLS.stonearch = {   // Stone Masonry Arch: SDL line items and depth overrides 
         return k.innerText.replace(/(Run time:\s*)? ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
                                                                                      // or took > 400 ms (CI 2026-12-01: with its "Run time:" label)
           .replace(/\b(Computed|rated) in [\d.]+ s\b/g, '$1 in (time) s')   // run times of the rating (#1064 "rated in", #1188 "Run time: Computed in"): timing only
+          // RLI12 (ARNW, 2026-12-08): the Nodal-tab note now names the shallow-fill width basis in use (display text); the width clause is read as one token on both sides
+          .replace(/the width shown is the (?:Art\. 3\.24\.3\.2 distribution width E = 4 \+ 0\.06S|shallow-fill distribution width E \([^)]*\)) and/g, 'the width shown is (E) and')
+          .replace(/Credited spread rows: ?A row marked 6\.4\.1 at rH[\s\S]*?as in Art\. 6\.4\.2\./g, '')   // RLI12: ARNW's new note line (display)
           .replace(/\s+/g, ' '); }, t); }
     return out;
   },

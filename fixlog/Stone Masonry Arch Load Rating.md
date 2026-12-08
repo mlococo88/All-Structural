@@ -1793,3 +1793,79 @@ function transDisp(w,n,c,cap){
 - **Check case:** default project; type span `45.5` key by key and Tab: "updating…" shows while typing, then results as on main (e.g. the default project rates H20 0.747, HS20 0.677 before the change; after the edit both builds give the same values). Typing then pausing 0.4 s with the focus still in the field recalculates without leaving it.
 - **How verified:** headless (`tests/lib.mjs openPage`), origin/main (797abfa) vs branch, same keys typed: default, variant 1 (span 45.5 + Tab, crown depth 20 + Enter, fill unit weight 125 + click away), variant 2 (depth-override table cells 12.5 / 17, SDL table "Parapet" / 950 + Enter, rise 12.25 + Tab): `__modelForTest()` (solver timings zeroed), Summary text, dashboard text and the autosave (minus time stamp) hash-identical in all three; 0 console errors. Per-key time main 2.7–4.1 s (numeric fields), branch 4–53 ms. Behaviour probe: indicator on while pending and off after; recalculates after the pause with focus kept; `beforeprint`, Ctrl+S settle first; `beforeunload` writes the pending entry to the autosave; paste box typing + blur recalculates and saves. `decimal-entry --tool arch`: 22 fields, all pass, 2 min 27 s (the test notes about 20 min on main; a main run here crashed after 7 fields in 4 min 12 s). `project-library --tool stonearch` ALL PASS; `list-input --part stonearch --a origin/main`: saved text identical, results / page text / saved data identical except the wall-clock "Computed in … s" / "rated in … s" readings; `phone-layout --tool arch --w 390` 20 views passed; `check-syntax`.
 - **Other copies:** none. **Open items:** none.
+
+## 2026-12-08 — overnight pending-log run (ARNW) — Node worked calculation (Nodal Results tab, Report governing node): the live-load pressure worked from the solver's per-axle split; 6.4.1 notes follow the credit and the width basis   [display only; no computed result, input, saved project, storage key or format change]
+
+- **Pending item closed:** "Live Load tab worked example and node text treat axles under 2 ft as concentrated even when a spread credit is selected (display only)" (open since #345, 2026-10-19). The Live Load tab part was already fixed by LLW (#1080, 2026-11-07: credited axles worked as spreads, from `nodalLLByAxle`). This entry fixes the node text: `NODAL.worked()` section "3. Live load distribution through fill" (highway), and the Nodal Results "Std Spec 6.4" table note.
+- **Problem (CLAUDE.md §6: the worked value must reproduce the computed one):**
+  1. The contribution loop counted every axle with |x_node − x_axle| ≤ L_s/2 in full, at the node's 1.75H pressure, whatever its branch (6.4.2, credited 6.4.1 spread, concentrated 6.4.1), and printed q_j = Σp·t_j from those. The solver (`nodalLL`) loads a node with the fraction f of its extrados tributary that each footprint covers, spreads a credited 6.4.1 axle at l_t + rH / b_t + rH, and places a concentrated axle by interpolation (`addConc`). Probe (HS20, SU7, EV3, positions −45 to 40 ft at 1.7 ft, both directions, every free node; 3300 node calculations per case): the printed q_j differed from the solver at 969 of 3300 in the default project (e.g. HS20, lead axle −34.8 ft L→R, node 1: printed 0.45337, solver 0.20946 k/ft) and at about 950–970 with 1.0 ft of fill (any credit).
+  2. The 6.4.1 note ("Some axles at this position are governed by Std. Spec. 6.4.1") said every such axle is "not dispersed through the fill … over E = 4 + 0.06S per Art. 3.24.3.2" even when a spread credit spreads it and when the width basis is the tire contact width (the default), and printed the tire width as "E = 4 + 0.06S = 1.667 ft".
+  3. The Nodal Results table note "Concentrated rows" called the width E = 4 + 0.06S whatever the basis; rows marked "6.4.1 at rH" had no note.
+- **Where:** `NODAL.worked()` (anchors `if(concAx.length){` and `const contrib=[];` in section 3, and the step `Equivalent nodal load on the strip`); `NODAL.section()` table note (anchor `["Concentrated rows:"`).
+- **Before (contribution loop):**
+```js
+  const contrib=[];
+  if(i>0&&i<M.nN-1)for(const ax of veh.axles){
+    const xa=(dir>0)?pos+ax.x:pos+maxOff-ax.x;
+    if(ARCH.coverFrac(ARCH.tribSpan(M,i),xa-Ls/2,xa+Ls/2)>0)contrib.push({ax,xa,
+      p:(merged?ax.P/(wEff*Ls):(ax.P/2)/(wEff*Ls))*kW});
+  }
+```
+  each contribution printed as `p_i = P/(w_eff L_s) κ` at the node's 1.75H geometry; `q_j` result `num(pTot*M.tribH[i],5)`; no-axle step `|x_node − x_axle| ≤ L_s/2`, "none within … ft".
+- **After:**
+```js
+  const contrib=[];
+  if(i>0&&i<M.nN-1){
+    const BA=ARCH.nodalLLByAxle(M,veh,pos,dir), TJ=ARCH.tribSpan(M,i);
+    veh.axles.forEach((ax,ai)=>{
+      const xa=(dir>0)?pos+ax.x:pos+maxOff-ax.x;
+      const reg=ARCH.llRegime(M,xa), pp=BA.axP[ai][i];
+      if(!(pp>0))return;
+      if(reg.conc&&!(reg.r>0)){
+        const kC=ARCH.sideBySide(p,reg.E,true).kappa;
+        contrib.push({ax,xa,conc:true,w:ARCH.stripLoadConc(ax.P,reg.E)*kC,share:BA.axQ[ai][i],kC,p:pp,E:reg.E,Hax:reg.H});
+      }else{
+        const cr=(reg.conc&&reg.r>0);
+        const LsA=cr?ARCH.TIRE_L+reg.r*H:Ls, wtA=cr?ARCH.TIRE_W+reg.r*H:wt, mgA=(wtA>=ARCH.GAGE);
+        const kA=cr?ARCH.sideBySide(p,wtA,false).kappa:kW;
+        contrib.push({ax,xa,f:ARCH.coverFrac(TJ,xa-LsA/2,xa+LsA/2),p:pp,Ls:LsA,wt:wtA,merged:mgA,kap:kA,cr,r:reg.r,TJ});
+      }
+    });
+  }
+```
+  - spread axle step: `p_i = f_i · P/((s_g + w_t) L_s) · κ` (or `(P/2)/(w_t L_s)`), f_i and the footprint / tributary limits in the note; a credited axle's label adds "credited rH spread (Std Spec 6.4.1 branch; L_s = ℓ_t + rH = …, w_t = b_t + rH = …)";
+  - concentrated axle step: `w = (P/2)/E` (or `P/E` where E > s_g) `· κ`, the node's interpolation share and p_i = share / t_j in the note (as the Live Load tab);
+  - `q_j` result: the solver's `q[i]` (equal to Σp_i · t_j; nodalLLByAxle reproduces nodalLL exactly, LLW);
+  - no-axle step: "Axles reaching this node … no axle load at this node = 0", with the tributary limits;
+  - 6.4.1 note: lists the concentrated axles (width: "the tire contact width E = b_t = … ft (the shallow-fill width selector)" or "E = 4 + 0.06S = … ft per Art. 3.24.3.2"; with the 1.15H credit, "cover there below the 1.0 ft the LRFD spread needs, AASHTO LRFD 10th Ed. Art. 3.6.1.2.6a") and, separately, the axles on the credited spread (rH both ways, worked in their own steps);
+  - Nodal Results table note: the width of the basis in use; a new "Credited spread rows" line for rows marked "6.4.1 at rH".
+- **Governing provision:** unchanged (AASHTO Std. Spec. 17th Ed. Art. 6.4.1 / 6.4.2 / 3.24.3.2; AASHTO LRFD 10th Ed. Table 3.6.1.2.6a-1 and Art. 3.6.1.2.6a for the 1.15H option; MassDOT Bridge Manual (Hundredth Anniversary Edition) Part I §7.2.7.7B). No formula, factor, unit or result changes: `worked()` is display only (the rating, envelopes, Summary and Report results do not call it).
+- **Check case (default project, HS20, lead axle at −34.8 ft, L→R, node 1):** before: printed q_j = 0.45337 k/ft (full axle at the node's 1.75H pressure) against the solver's 0.20946; after: printed q_j = 0.20946 = solver. Case 0.5 ft fill + 1.15H, HS20 at −14 ft, node 5: the axle at x = 14.00 ft lands on ≥ 1.0 ft of cover and is worked as "p_i = 0.2030 × (32.00/2)/(2.8965 × 2.8965) = 0.38707 ksf" (f_i = 0.2030 of the tributary 14.615–18.721 ft), q_j = 0.38707 × 4.1065 = 1.58951 k/ft = solver.
+- **How verified:** new smoke `tests/smoke/arch-node-worked.mjs` (7 cases: default; 1.0 ft fill with no credit, 1.15H, 1.75H; 0.5 ft fill with 1.15H (cut below 1.0 ft) and with the slab width; 1.15H with two lanes; HS20 / SU7 / EV3, 3300 node calculations each): printed q_j = solver q to print precision everywhere (before: about 950–970 mismatches per case), the printed p_i sum to q_j / t_j, "not dispersed" only where an axle is concentrated, "E = 4 + 0.06S" only with the slab width; 0 console errors. `node tests/check-syntax.mjs`: pass.
+- **Other copies:** none. **Open items:** none.
+
+## 2026-12-08 — overnight pending-log run (ARPDF) — Report tab "Save PDF": the calculation report as a bookmarked PDF (shared/report-pdf.js, as Steel / PS Bridge PDFX, Pile Designer PDPDF; note from the steel-bridge chat, 2026-12-08)   [display only; no computed result, input, saved project, storage key or format change]
+
+- **Why:** the steel-bridge chat's drawing / report upgrades (2026-12-08) asked every tool with a calculation report in § sections to offer the one-step bookmarked PDF. The drawing upgrades in that note do not apply here: this tool has no DXF export, no shared/dxf.js drawing, no 11x17 title block and no sheet set (LDRA, DIM16, LDRO, SFIL, SBTB, SBSEL: not applicable; its section and diagram figures are screen / report SVG only).
+- **Where:** page head, after `<script src="shared/report.js"></script>`; `archRenderReport()` (anchor `ARPT.doc=ARPT.api.doc; arxWire(T);`); new `ARPDF_CH`, `arpdfText()`, `arpdfAttach()` right after `archRenderReport()`.
+- **Before:** the Report tab's bar had Print report only.
+- **After:**
+  - `<script src="shared/report-pdf.js"></script>` after shared/report.js.
+  - after the `SharedReport.mount` of `archRenderReport` (the Report tab, and printing from another tab, which renders the Report first): `arpdfAttach(T,mdl)` → `SharedReportPdf.attach(T, arpdfText(mdl), { file: '<title-block project or stone-arch>-report' })`. "Save PDF" comes right after Print report (kept).
+  - `arpdfText`: a copy of the model for the PDF only, in which the signs the PDF's embedded fonts lack (they would print as "?") are written otherwise: `\forall` → `\text{for all }`, `\Rightarrow` → `\to` (two Model-section equations: the unit load vector "F_k = 0 for all k ≠ j" and "K U = F → U = K⁻¹F"), ∀ → "for all ", ⇒ → →, ▶ → → (the railroad figure's "consist continues ▶"). The screen report and its model are unchanged.
+  - Libraries (jsPDF 2.5.1, svg2pdf.js 2.2.3, MathJax 3.2.2, pinned, approved 2026-11-30 for shared/report-pdf.js) load on the first click only.
+- **Check case:** new project (highway): 17 sections, 94 subsections → 156 pages, 1.47 MB, 345 equations (0 not set), 0 warnings, outline 17 / 111 entries, 166 internal links. Railroad loading: 172 pages, 349 equations, 1 warning: a 33-column table does not fit the page even at 6.2 pt and its words are broken (shared/report-pdf.js behaviour; the screen and the printed report show it in a sideways-scrolling box). Before the stand-ins: "characters not in the embedded fonts: ∀ ⇒" and "▶".
+- **How verified:** new smoke `tests/smoke/arch-report-pdf.mjs` (headless Chromium, file://, highway and railroad: the button after Print report, no library before the click, `stone-arch-report.pdf` downloaded, every equation set, no figure or character warning; pdf.js: PageMode UseOutlines, outline top level = the § sections in order, every subsection under its section, each bookmark's page holds its title, internal links, embedded fonts only, every section title in the text; 0 console errors; no new localStorage key). Page 13 of the highway PDF looked at as an image: the longitudinal section figure drawn as vectors with its caption. `node tests/check-syntax.mjs`: pass.
+- **Other copies:** Pile Designer `pdpdfText` and Retaining Wall `rwpdfModel` do the same kind of PDF-only stand-ins with their own characters; not shared (CLAUDE.md §3: no drive-by move into shared/).
+- **Open items:** none.
+
+## 2026-12-08 — overnight pending-log run (ARVER) — Verification of the frame model against published closed-form arch results   [test only; no tool code change]
+
+- **Why:** note from the steel-bridge chat (2026-12-08): verify each tool against published worked examples.
+- **What:** new smoke `tests/smoke/arch-published-examples.mjs`. It reads the tool's own influence coefficients (`M.ILC`, `M.ILM` at the crown, the ones the rating superposes) on a parabolic arch (input: clear span 60 ft, rise 12 ft, uniform ring, shear deformation off, 48 elements; L and f taken from the axis nodes) and compares:
+  - [A] two-hinged parabolic arch, H = 5Pa(L³ − 2La² + a³)/(8fL³) (least work, I = I0 sec θ, rib shortening neglected; NPTEL / IIT Kharagpur Structural Analysis II, Module 5): H(L/4) +0.25 %, H(L/2) −0.66 %. Worked example from course notes (RCET Structural Analysis II: span 60, rise 12, 8 kN at 15 from the left hinge): H = 5.566 by the formula (hand value); tool 5.584 at a = L/4 on its L/f = 5.003 axis (+0.31 %; formula at the same L/f 5.570).
+  - [B] fixed parabolic arch, H = 15Pa²b²/(4fL³): H(L/4) +0.91 %, H(L/2) −1.55 %.
+  - [C] uniform load per horizontal foot (funicular): H = wL²/8f within −0.04 % (two-hinged) and −0.15 % (fixed), crown moment 1–1.5 % of H·d; with a 24 in ring and rib shortening, H = (wL²/8f)/(1 + (15/8)I/(Af²)) within −0.07 %.
+- **Differences explained:** the tool's ring is uniform along the arc (constant I and A), the formulas [A] and [B] assume I = I0 sec θ; the tool includes rib shortening. Both effects are of the size seen; [C], which does not depend on the I distribution, agrees to 0.15 %. No difference points to a wrong result; no [CALC] item.
+- **Not found:** a usable published masonry-arch rating example by this tool's method (MassDOT §7.2.7 elastic, allowable stress); MEXE, CS 454 / BD 21 and RING / Archie-M examples use other methods. Recorded in the pending log.
+- **How verified:** `node tests/smoke/arch-published-examples.mjs`: 7 checks pass, 0 console errors.
