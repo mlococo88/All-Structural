@@ -341,95 +341,6 @@
 
   /* compute(P): the layout of the project with its worked steps. Returns { errors } or { FR, m, Pf, F, xf (plXfDef), girders: [{ i, braces (own
      stations), lb (largest unbraced length, ft), nInt }], steps }. */
-  /* ================= framing checks X1–X5 (F-4, 2026-12-08) =================
-     Ported from Preliminary sizing's framingChecks (archive/Steel Bridge Design (archived 2026-11-19).html, pl-src, anchors `/* X1 orientation`,
-     `/* X2 unbraced length`, `/* X3 stagger offset`, `/* X5 first intermediate`, `/* X4 clearance`): the same rules, statuses and limits, on the
-     same layout (FR); each item links to its worked step (fr.x…). xChecks(FR, m, Pf, w) -> [check] in the Cross-frames check format (crossframes.js
-     checks: { id, grp, title, ref, note, items: [{ loc, cells: [value, limit], st, r, step }] }); w: the framing steps (St().work('fr')).
-     Statuses: X1 'fail' (a "shall": AASHTO 6.7.4.2.1 over 20°, or the owner rule xf.orient); X2–X4 'warn' (practice limits); X5 'warn' below 4b_f,
-     'adv' between 4b_f and 0.4L_b (C6.7.4.2.1 "should"). The items carry no ratio (r), as CF6's counts: a layout or practice limit does not set the
-     module's governing ratio; the values are in the cells and the steps. The MassDOT skew warnings over 40° / 50° (Part I 2.3.4.1, X1 of the old app)
-     are the owner geometry warnings of this app (OGW, engine/ownergeo.js), not repeated here. */
-  function xChecks(FR, m, Pf, w) {
-    const F = Pf.framing, out = [], grp = 'Framing', f2 = v => (+v).toFixed(2), ox = FR.own || { on: false, own: plOwner(Pf), thB: Math.max(0, ...m.skews.map(v => Math.abs(+v) || 0)) };
-    const oc = ox.on && window.SBDOwners ? window.SBDOwners.cite(ox.r) : '', nS = m.sup.length, supN = k => k === 0 ? 'Abut. 1' : k === nS - 1 ? 'Abut. 2' : `Pier ${k}`;
-    /* X1 orientation */
-    { const c = { id: 'X1', grp, title: 'Intermediate cross-frame orientation', ref: ox.on ? `${ED} Art. 6.7.4.2.1; ${oc}` : `${ED} Art. 6.7.4.2.1`, items: [],
-        note: ox.on ? `Owner rule (${oc}), applied to the whole bridge: where the largest support skew θ_max is ${ox.thr}° or less, the intermediate cross-frames are parallel to the skew and not staggered; where it is more, normal to the girders and ${ox.arr === 'stepped' ? 'stepped (one frame per bay on lines parallel to the bearings, the RIDOT standard framing plan for skew greater than 20°)' : 'staggered'}. With the orientation set to Automatic the layout follows the rule; an orientation set by hand that does not conform fails here. Normal frames kept contiguous because half a spacing is less than d_min do not conform to the staggered or stepped arrangement.`
-          : 'Where a support of the span is skewed more than 20°, the intermediate cross-frames are normal to the girders; at 20° or less they may be parallel to the skew. Cross-frames along the bearing lines follow the skew in all cases. With the orientation set to Automatic the layout follows this; parallel frames set by hand in a span skewed more than 20° fail here.' };
-      const req = ox.on ? (ox.o === 'normal' ? (ox.arr === 'stepped' ? 'normal, stepped' : 'normal, staggered') : 'parallel, not staggered') : null;
-      FR.orient.forEach(o => { const used = o.o === 'parallel' ? 'parallel to the skew' : `normal, ${o.flat ? 'contiguous (half a spacing < d_min)' : o.arr || F.arrange}`;
-        const ok = ox.on ? (ox.o === 'normal' ? o.o === 'normal' && o.arr === ox.arr && !o.flat : o.o === 'parallel') : !(o.o === 'parallel' && o.th > 20 + 1e-9);
-        const lim = ox.on ? req : o.th > 20 + 1e-9 ? 'normal (θ > 20°)' : 'parallel or normal (θ ≤ 20°)', id = `x1.k${o.k}`;
-        w.add({ id, label: `X1, span ${o.k + 1}: orientation used against the ${ox.on ? 'owner rule' : 'AASHTO rule'}`, sym: '', eq: ox.on ? `\\theta_{max} = ${n2(ox.thB)}^{\\circ} ${ox.o === 'normal' ? '\\gt' : '\\le'} ${ox.thr}^{\\circ}` : `\\theta = ${n2(o.th)}^{\\circ} ${o.th > 20 + 1e-9 ? '\\gt' : '\\le'} 20^{\\circ}`, sub: '',
-          value: `${used}; required: ${lim}; ${ok ? 'conforms' : 'does not conform'}`, unit: '', ref: c.ref });
-        c.items.push({ loc: `Span ${o.k + 1} (θ = ${f2(o.th)}°)`, cells: [used, lim], st: ok ? 'pass' : 'fail', step: `fr.${id}` }); });
-      out.push(c); }
-    /* X2 unbraced length between cross-frames (practice / owner limit: the target spacing s; s_p near interior supports) */
-    { const c = { id: 'X2', grp, title: 'Girder unbraced length between cross-frames', ref: `Practice (the target spacing entered); ${ED} Art. 6.7.4.1`, items: [],
-        note: 'L_b is the largest distance along any girder between consecutive bracing points (cross-frames on either side of the girder, or bearings), compared with the target spacing s entered (Framing & bracing tab); near interior supports, with a spacing s_p entered there, each panel whose midpoint is in the pier region is compared with s_p. A warning only: the flexural checks use the actual L_b.' };
-      m.spans.forEach((Ls, k) => { let g0 = null;
-        FR.girders.forEach(g => { const a = g.bear[k], b = g.bear[k + 1], s = [a, b, ...g.pts.map(p => p.s).filter(x => x > a + 1e-6 && x < b - 1e-6)].sort((u, v) => u - v);
-          let mx = 0; for (let q = 1; q < s.length; q++) mx = Math.max(mx, s[q] - s[q - 1]); if (!g0 || mx > g0.mx) g0 = { g: g.i, mx }; });
-        const ok = g0.mx <= FR.sp * (1 + 1e-6), id = `x2.k${k}`;
-        w.add({ id, label: `X2, span ${k + 1}: largest unbraced length on any girder (G${g0.g + 1}) against the target spacing`, sym: 'L_{b,max}', eq: `${ok ? '\\le' : '\\gt'} s = ${n2(FR.sp)}\\ \\text{ft}`, sub: '', value: g0.mx, unit: 'ft', d: 2, ref: c.ref });
-        c.items.push({ loc: `Span ${k + 1}, G${g0.g + 1}`, cells: [`L_b = ${f2(g0.mx)} ft`, `≤ ${f2(FR.sp)} ft`], st: ok ? 'pass' : 'warn', step: `fr.${id}` }); });
-      const s2 = plPierSp(F, m);
-      if (s2) for (let kk = 1; kk < nS - 1; kk++) { const rL = plPierLen(F, m.spans[kk - 1]), rR = plPierLen(F, m.spans[kk]); let g0 = null;
-        FR.girders.forEach(g => { const bp = g.bear[kk], st = [...new Set([...g.bear, ...g.pts.map(p => p.s)].map(v => +v.toFixed(3)))].sort((u, v) => u - v); let mx = 0;
-          for (let q = 1; q < st.length; q++) { const mid = (st[q] + st[q - 1]) / 2; if (mid >= bp - rL - 1e-6 && mid <= bp + rR + 1e-6) mx = Math.max(mx, st[q] - st[q - 1]); }
-          if (!g0 || mx > g0.mx) g0 = { g: g.i, mx }; });
-        const ok = g0.mx <= s2 * (1 + 1e-6), id = `x2.p${kk}`;
-        w.add({ id, label: `X2, pier ${kk} region (${n2(rL)} / ${n2(rR)} ft each side): largest panel on any girder (G${g0.g + 1}) against s_p`, sym: 'L_{b,max}', eq: `${ok ? '\\le' : '\\gt'} s_{p} = ${n2(s2)}\\ \\text{ft}`, sub: '', value: g0.mx, unit: 'ft', d: 2, ref: `${c.ref}; ${ED} C6.7.4.2.1` });
-        c.items.push({ loc: `Pier ${kk} region, G${g0.g + 1}`, cells: [`L_b = ${f2(g0.mx)} ft`, `≤ s_p = ${f2(s2)} ft`], st: ok ? 'pass' : 'warn', step: `fr.${id}` }); }
-      out.push(c); }
-    /* X3 offset between cross-frames on opposite sides of an interior girder: 0 or at least d_min = max(least offset entered, 4b_f) (C6.7.4.2.1);
-       RIDOT stepped spans: the step S·tan θ of the RIDOT standard framing plan, accepted (engineer's decision 2026-10-19) */
-    { const dmK = k => { const o = FR.orient[k]; return o && o.dmin != null ? o.dmin : +F.stagMin; }, rS = k => { const o = FR.orient[k]; return plOwner(Pf) === 'RIDOT' && !!o && o.o === 'normal' && o.arr === 'stepped'; };
-      const c = { id: 'X3', grp, title: 'Offset between cross-frames on opposite sides of a girder', ref: `${ED} C6.7.4.2.1 (4b_f)${FR.orient.some(o => rS(o.k)) ? '; RIDOT standard framing plan for skew greater than 20° (stepped spans)' : ''}`, items: [],
-        note: `Cross-frames on opposite sides of an interior girder either line up or are offset at least d_min = max(the least offset entered, ${n2(+F.stagMin || 0)} ft, and 4b_f, b_f the widest flange plate of the span), the lower limit for stagger distances that C6.7.4.2.1 recommends, so that the connection plates are detailed separately. A warning only.${FR.orient.some(o => rS(o.k)) ? ' RIDOT stepped spans (lines parallel to the bearings): the offset between the frames of adjacent bays is the step S·tan θ of the RIDOT standard framing plan for skew greater than 20°, reported and accepted per that standard, not compared with 4b_f.' : ''}` };
-      if (FR.orient.every(o => o.o === 'parallel')) { c.items = []; c.naWhy = 'All intermediate cross-frames are parallel to the skew and line up across the girders.'; }
-      else FR.girders.slice(1, -1).forEach(g => {
-        const L1 = g.pts.filter(p => p.side === 'L' && p.f.type === 'int'), R1 = g.pts.filter(p => p.side === 'R' && p.f.type === 'int');
-        let best = null, bestR = null; L1.forEach(p => R1.forEach(q => { const d = Math.abs(p.s - q.s), dm = dmK(p.f.k); if (!(d > 0.05)) return;
-          if (rS(p.f.k)) { if (!bestR || d < bestR.d) bestR = { d, s: p.s, dm }; } else if (!best || d / dm < best.d / best.dm) best = { d, s: p.s, dm }; }));
-        const id = `x3.g${g.i}`;
-        if (best) { const ok = best.d >= best.dm - 0.005;
-          w.add({ id, label: `X3, G${g.i + 1}: closest offset between its cross-frames on opposite sides (at ${n2(best.s)} ft)`, sym: 'd', eq: `${ok ? '\\ge' : '\\lt'} d_{min} = ${n2(best.dm)}\\ \\text{ft}`, sub: '', value: best.d, unit: 'ft', d: 2, ref: c.ref });
-          c.items.push({ loc: `G${g.i + 1}, at ${f2(best.s)} ft`, cells: [`d = ${f2(best.d)} ft`, `0 or ≥ ${f2(best.dm)} ft`], st: ok ? 'pass' : 'warn', step: `fr.${id}` }); }
-        else if (bestR) { w.add({ id, label: `X3, G${g.i + 1}: offset of the RIDOT stepped arrangement (step S·tan θ, at ${n2(bestR.s)} ft), accepted per the RIDOT standard`, sym: 'd', eq: '', sub: '', value: bestR.d, unit: 'ft', d: 2, ref: c.ref });
-          c.items.push({ loc: `G${g.i + 1}, at ${f2(bestR.s)} ft`, cells: [`d = ${f2(bestR.d)} ft`, 'RIDOT standard'], st: 'pass', step: `fr.${id}` }); } });
-      if (!c.items.length && !c.naWhy) c.naWhy = 'No interior girder has cross-frames on both sides at different stations.';
-      out.push(c); }
-    /* X4 clearance from intermediate cross-frames to field splices and shop transitions (the splice clearance entered) */
-    { const fc = +Pf.limits.spliceClear, c = { id: 'X4', grp, title: 'Clearance from cross-frames to field splices and flange transitions', ref: 'Practice (the clearance entered)', items: [],
-        note: `Connection plates should not land on a splice plate or a butt-welded flange or web transition: every intermediate cross-frame at least ${n2(fc)} ft (Frames clear of splices and transitions, Framing & bracing tab) from the nearest field splice or shop transition, along each girder from its Abut. 1 bearing (the plates are the same on every girder). The layout shifts the grid to clear them; a conflict it cannot clear is listed here and on the layout table. A warning only.` };
-      const feats = [...m.splices.map(x => ({ x, n: 'field splice' })), ...m.trans.filter(t => !t.atSplice).map(t => ({ x: t.x, n: `${t.fl.toLowerCase()} flange transition` })), ...m.webTrans.map(t => ({ x: t.x, n: 'web thickness change' }))];
-      if (!feats.length) c.naWhy = 'No field splices or shop transitions.';
-      else FR.girders.forEach(g => { let best = null; g.pts.filter(p => p.f.type === 'int').forEach(p => feats.forEach(f => { const d = Math.abs(p.s - f.x); if (!best || d < best.d) best = { d, s: p.s, f }; }));
-        if (!best) return; const ok = best.d >= fc - 1e-9, id = `x4.g${g.i}`;
-        w.add({ id, label: `X4, G${g.i + 1}: cross-frame at ${n2(best.s)} ft to the nearest ${best.f.n} at ${n2(best.f.x)} ft`, sym: 'd', eq: `|${n2(best.s)} - ${n2(best.f.x)}| ${ok ? '\\ge' : '\\lt'} ${n2(fc)}\\ \\text{ft}`, sub: '', value: best.d, unit: 'ft', d: 2, ref: c.ref });
-        c.items.push({ loc: `G${g.i + 1}, ${best.f.n} at ${f2(best.f.x)} ft`, cells: [`d = ${f2(best.d)} ft`, `≥ ${f2(fc)} ft`], st: ok ? 'pass' : 'warn', step: `fr.${id}` }); });
-      out.push(c); }
-    /* X5 first intermediate cross-frame next to a support skewed more than 20°, normal frames: offset along each girder d_1 ≥ max(4b_f, 0.4L_b), not
-       less than 4b_f (C6.7.4.2.1 "should"): below 4b_f a warning, between 4b_f and 0.4L_b advisory */
-    { const c = { id: 'X5', grp, title: 'First intermediate cross-frame offset from a skewed support', ref: `${ED} C6.7.4.2.1`, items: [],
-        note: 'Where a support is skewed more than 20° and the intermediate cross-frames next to it are normal to the girders, the first one is offset from the support along each girder by at least the larger of 4b_f and 0.4L_b (L_b: the panel from the first to the second intermediate frame on that girder); where 0.4L_b is impracticable, not less than 4b_f. Below 4b_f: a warning; between 4b_f and 0.4L_b: advisory. The governing girder of each span end is listed.' };
-      FR.orient.forEach(o => { if (o.o !== 'normal') return; const k = o.k, e4 = 4 * o.bf;
-        [[k, 1], [k + 1, -1]].forEach(([ks, dir]) => { if (!(Math.abs(m.skews[ks]) > 20 + 1e-9)) return; let gov = null;
-          FR.girders.forEach(g => { const a = g.bear[k], b = g.bear[k + 1], sb = g.bear[ks], br = [...new Set(g.pts.filter(q => q.f.type === 'int' && q.s > a + 1e-6 && q.s < b - 1e-6).map(q => +q.s.toFixed(3)))].sort((u, v) => dir * (u - v));
-            if (!br.length) return; const d = Math.abs(br[0] - sb), Lb = Math.abs((br.length > 1 ? br[1] : (dir > 0 ? b : a)) - br[0]), req = Math.max(e4, 0.4 * Lb);
-            if (!gov || d / req < gov.d / gov.req) gov = { g: g.i, d, Lb, req }; });
-          if (!gov) return; const st = gov.d >= gov.req - 0.005 ? 'pass' : gov.d >= e4 - 0.005 ? 'adv' : 'warn', id = `x5.k${k}.s${ks}`;   // 0.005 ft: frame stations are kept to 0.001 ft
-          w.add({ id, label: `X5, span ${k + 1}, ${supN(ks)} end: first intermediate frame from the bearing (G${gov.g + 1}; L_b = ${n2(gov.Lb)} ft, b_f = ${n2(o.bf * 12)} in)`, sym: 'd_{1}', eq: `${st === 'pass' ? '\\ge' : '\\lt'} \\max(4b_{f}, 0.4L_{b}) = \\max(${n2(e4)}, ${n2(0.4 * gov.Lb)}) = ${n2(gov.req)}\\ \\text{ft}${st === 'adv' ? `;\\ d_{1} \\ge 4b_{f} = ${n2(e4)}` : ''}`, sub: '', value: gov.d, unit: 'ft', d: 2, ref: c.ref });
-          c.items.push({ loc: `Span ${k + 1}, ${supN(ks)} end, G${gov.g + 1}`, cells: [`d₁ = ${f2(gov.d)} ft`, `≥ ${f2(gov.req)} ft (4b_f = ${f2(e4)}, 0.4L_b = ${f2(0.4 * gov.Lb)})`], st, step: `fr.${id}` }); }); });
-      if (!c.items.length) c.naWhy = 'No span has intermediate cross-frames normal to the girders next to a support skewed more than 20°.';
-      out.push(c); }
-    const RK = { na: 0, pass: 1, adv: 2, warn: 3, fail: 4 };
-    out.forEach(c => { c.status = c.items.length ? c.items.reduce((s, it) => (RK[it.st] > RK[s] ? it.st : s), 'na') : 'na'; let gi = -1;
-      c.items.forEach((it, j) => { if (gi < 0 || RK[it.st] > RK[c.items[gi].st] || (RK[it.st] === RK[c.items[gi].st] && (it.r ?? -1) > (c.items[gi].r ?? -1))) gi = j; }); c.gov = gi; });
-    return out;
-  }
   function compute(P) {
     const M = modelOf(P); if (M.errors.length) return { errors: M.errors };
     const FR = layout(M.Pf, M.m), m = M.m, w = St().work('fr'), F = M.Pf.framing;
@@ -447,8 +358,7 @@
     const girders = FR.girders.map((g, i) => { const bp = braceG(FR, i); let mx = 0; for (let k = 1; k < bp.length; k++) mx = Math.max(mx, bp[k] - bp[k - 1]);
       w.add({ id: `g${i}.lb`, label: `G${i + 1}: largest unbraced length (bearings and cross-frames, its own stations)`, sym: 'L_{b,max}', eq: '\\max(s_{j+1} - s_{j})', sub: '', value: mx, unit: 'ft', d: 2, ref: `${ED} Art. 6.10.8.2.3` });
       return { i, braces: bp, lb: mx, nInt: g.pts.filter(q => q.f.type === 'int').length }; });
-    const X = xChecks(FR, m, M.Pf, w);   // F-4 (2026-12-08): framing checks X1–X5, appended to the Cross-frames checks by ui/framing.js build
-    return { errors: [], FR, m, Pf: M.Pf, F: M.F, xf: plXfDef(FR), girders, X, steps: w.steps };
+    return { errors: [], FR, m, Pf: M.Pf, F: M.F, xf: plXfDef(FR), girders, steps: w.steps };
   }
   /* girderBraces(P, gi, L): plate girder gi's brace points as analysis stations (ft): its cross-section girder's bearings and cross-frames
      (toX). L (optional): compute(P), reused. Returns null without framing. { line, braces, ints (intermediate cross-frames), own, lenOf(a, b):
@@ -599,5 +509,5 @@
     return { rows, max, warn: max > 0, text };
   }
 
-  window.SBDFraming = { xChecks, skOn, skewOff, DEF, settings, modelOf, layout, compute, girderBraces, forGirder, flSkew, flLayout, flWhy, design, lineOf, plPierSp, plPierLen, plOwnXf, plXfDef, braceG, toG, toX, lbMax };
+  window.SBDFraming = { skOn, skewOff, DEF, settings, modelOf, layout, compute, girderBraces, forGirder, flSkew, flLayout, flWhy, design, lineOf, plPierSp, plPierLen, plOwnXf, plXfDef, braceG, toG, toX, lbMax };
 })();

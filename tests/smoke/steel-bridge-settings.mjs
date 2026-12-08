@@ -107,8 +107,11 @@ try {
   assert.equal(await get(p, 'ownerRules.owner'), 'AASHTO', 'Cancel restores the owner');
 
   // 4. links from the output tabs
-  const link = async (tab, sel, g, row) => {
-    await p.click(`#tabBar [data-otab="${tab}"]`); await p.waitForSelector(`#out ${sel}`, { timeout: 60000 });
+  const link = async (tab, sel, g, row, open) => {
+    await p.click(`#tabBar [data-otab="${tab}"]`);
+    // a link inside a collapsed card (the Deflection tab's Basis card): open the card first
+    if (open) { await p.waitForSelector(`#out ${open} > summary`, { timeout: 60000 }); if (!(await p.$eval(`#out ${open}`, e => e.open))) await p.click(`#out ${open} > summary`); }
+    await p.waitForSelector(`#out ${sel}`, { timeout: 60000 });
     await p.click(`#out ${sel}`); await p.waitForTimeout(400);
     assert.ok(await isOpen(p), `${tab}: ${sel} opens Settings`); assert.equal(await group(p), g, `${tab}: group ${g}`);
     if (row) assert.ok(await p.$(`#sbSet .sbs-row[data-sbsk="${row}"]`), `${tab}: row ${row}`);
@@ -116,7 +119,7 @@ try {
   };
   await link('an', '[data-sbset="anl"]', 'anl');
   await link('flex', '[data-sbset="fatigue.gam.fI"]', 'anl', 'fatigue.gam.fI');
-  await link('defl', '[data-sbset="analysis.deflLimit"]', 'anl', 'analysis.deflLimit');
+  await link('defl', '[data-sbset="analysis.deflLimit"]', 'anl', 'analysis.deflLimit', '#df-basis details');
   await link('wt', '[data-gofld="fatigue.gam.fI"]', 'anl', 'fatigue.gam.fI');
   // the placeholder line on a tab
   await p.click('#inTabs [data-itab="fs"]'); await p.waitForTimeout(300);

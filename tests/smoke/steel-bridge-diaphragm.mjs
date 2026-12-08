@@ -29,7 +29,7 @@ for (const [mode, shape] of [['ch', 'MC18x42.7'], ['w', 'W21x44']]) {
     const t = await tabText(p);
     assert.equal(t.tab, 'Diaphragms'); assert.equal(t.heads[0], 'Diaphragms: governing'); assert.equal(t.heads[1], 'Diaphragms: elevation');
     assert.ok(!t.gfx && t.svg, 'the diaphragm drawing, not the truss graphic'); assert.ok(t.heads.every(h => h !== 'Member forces (truss model)'), 'no truss member forces');
-    const ck = t.heads.find(h => /^Checks/.test(h)); assert.match(ck, /^Checks \((CF1[01]|CFD|CFE)(, (CF1[01]|CFD|CFE))*\)$/, ck);
+    const ck = t.heads.find(h => /^Checks/.test(h)); assert.match(ck, /^Checks \((CF1[01]|CFD|CFE|X[1-5])(, (CF1[01]|CFD|CFE|X[1-5]))*\)$/, ck);
     assert.deepEqual(t.rows.filter(r => /^CF[1-9]$/.test(r)), [], 'no CF1 to CF9 rows'); assert.ok(t.rows.includes('CFD') && t.rows.includes('CFE'));
     assert.deepEqual(t.steps.filter(id => /^st-cf\.(tr\d|user\.|top\.|bot\.|diag\.|geo$|sb\.bbr$|sb\.bT$)/.test(id)), [], 'no truss steps');
     assert.match(await p.evaluate(() => document.querySelector('#out svg[aria-label="Diaphragm elevation"]').textContent), new RegExp(shape.replace('.', '\\.')));
