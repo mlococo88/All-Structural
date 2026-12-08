@@ -39,7 +39,7 @@ test('the sheets: each layout, paper D and B, a valid DXF; every sheet at a scal
     ['S-GRDR', 'S-DECK', 'S-DIMS', 'S-TEXT', 'S-TBLK', 'S-BRDR', 'S-SUPP'].forEach(l => assert.ok(chk.layers.includes(l), `${name}: layer ${l}`));
     B.sheets.forEach(s => { assert.ok(SH.SCALES.includes(s.k), `${name} ${s.id} k ${s.k}`); const [pw, ph] = SH.PAPER[paper], b = B.D.bbox(s.i0, s.i1);
       assert.ok(b[0] >= s.ox - 1e-6 && b[2] <= s.ox + pw * s.k + 1e-6 && b[1] >= -1e-6 && b[3] <= ph * s.k + 1e-6, `${name} ${s.id}: inside its sheet`);
-      if (!s.over) { const d = B.D.bbox(s.i0, s.iC); assert.ok((d[2] - d[0]) / s.k <= pw - 2.25 + 1e-9 && (d[3] - d[1]) / s.k <= ph - 4.55 + 1e-9, `${name} ${s.id}: fits`); } });
+      if (!s.over) { const d = B.D.bbox(s.i0, s.iC); assert.ok((d[2] - d[0]) / s.k <= pw - 2.25 + 1e-9 && (d[3] - d[1]) / s.k <= SH.AREA_H(paper) + 1e-9, `${name} ${s.id}: fits /* SBTB (2026-12-08): paper B 7.75 in (D 17.45 in as before) */`); } });
     assert.deepEqual(J(B.miss.filter(q => !/^(DIAPHRAGM DETAILS|DECK REINFORCEMENT)/.test(q[0]))), [], `${name}: nothing left out (part 2 drawn; H3: no diaphragms or deck design in these layouts)`);
   }
 });
