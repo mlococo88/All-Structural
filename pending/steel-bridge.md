@@ -4,8 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 
 ## Open (2026-12-03)
 
-- 2026-12-08, from the steel-bridge chat (SBPUB-1) **[CALC]**: `engine/flexure.js` `ltbFnc` uses F_yr = max(min(0.7F_yc, F_yw), 0.5F_yc) for the LTB resistance too (Eqs. 6.10.8.2.3a-2 and -5). AASHTO LRFD 10th Ed. Art. 6.10.8.2.3a defines F_yr there as 0.5F_yc for longitudinally unstiffened webs; the min(0.7F_yc, F_yw) ≥ 0.5F_yc form is the FLB F_yr of 6.10.8.2.2 (and the 9th Ed. one). Unconservative in the inelastic LTB range. Check case (FHWA-NHI-15-058 pier section: 14 x 2-3/4 compression flange, D_c = 30.39 in, t_w = 0.5 in, F_y = 50 ksi, L_b = 20 ft, C_b = 1.0): r_t = 3.799 in, L_p = 100.65 in; app F_yr = 35 ksi, L_r = 343.57 in, F_nc = 41.40 ksi; with F_yr = 25 ksi, L_r = 406.52 in, F_nc = [1 − 0.5(240 − 100.65)/(406.52 − 100.65)]50 = 38.61 ksi (C_b = 1.294: 50.00 vs 49.96 ksi). The MIDAS MCT generator (index.html) already uses 0.5F_yc (fixlog/index.md #347). The same code is in GirderDetail's archived copy (parity tests). Question for the engineer: change the LTB F_yr to 0.5F_yc (keep the FLB F_yr)? The known limit below stays.
-  - 2026-12-08, from the main chat: the engineer left SBPUB-1 to this app's chat to decide and build. Checked in AASHTO LRFD 10th Ed. Art. 6.10.8.2.3a: F_yr for LTB is 0.5F_yc for longitudinally unstiffened webs (smaller of 0.5F_yc and F_crw if stiffened).
+None. SBPUB-1 was decided and built 2026-12-08 (SBLTB, #1942; below).
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 
