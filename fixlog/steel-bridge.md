@@ -13536,3 +13536,6 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Saved data:** no format change (§5): no new field; `analysis.deflLimit`, `analysis.deflSidewalk`, `xs.sidewalks.*` read as before.
 - **Other copies:** Prestressed Bridge Design's LL deflection does not have the rule yet: note added to `pending/ps-bridge.md` (the engineer wants the same rule there; [CALC]).
 - **Open items:** none.
+
+## 2026-12-08 — SBCOST-T: `tests/smoke/steel-bridge-deck.mjs` counts 20 report sections (SBCOST #1869 added "Cost estimate")   [tests only]
+- CI on main went red after #1869 (smokes shard 13: `steel-bridge-deck.mjs`, `assert.equal(rp.secs.length, 19, …)`): the smoke still counted 19 report sections; the report has 20 since the Cost estimate section. Before: `assert.equal(rp.secs.length, 19, rp.secs.join(' | '));` → after: `assert.equal(rp.secs.length, 20, rp.secs.join(' | '));` (and the `ok(…)` text). No app change; the smoke passes locally.
