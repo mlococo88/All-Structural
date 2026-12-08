@@ -16,7 +16,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (x, d) => window.SharedUnits.fmt(x, d);
-  const S = { key: '', RS: null, err: '', views: {} };
+  const S = { key: '', RS: null, err: '', views: {}, sel: new Set(), rng: '' };
   const ZOOM = [[1, 'Fit'], [2, '200 %'], [4, '400 %'], [8, '800 %']];
   /* the tab where each sheet's content is worked (CLAUDE.md §6: link to the derivation) */
   const SRC = { plan: ['cf', 'Cross-frames'], erect: ['an', 'Analysis (detail allowance)'], elev: ['an', 'Analysis (camber)'], sec: ['loads', 'Cross-section & loads'], spl: ['spl', 'Field splices'], diag: ['an', 'Analysis'],
@@ -25,11 +25,33 @@
   // SBELB (2026-12-04): a continuation sheet of a split paper-B drawing (id <id>p<n>: erectp2, gelev1p2, spl0_0p2, scp2, ...) links as its first sheet
   const srcOf = id0 => { const id = id0.replace(/p\d+$/, ''); return SRC[id] || SRC[id.replace(/\d.*$/, '').replace(/^gelev$/, 'elev').replace(/^spl.*/, 'spl')] || (/^gelev/.test(id) ? SRC.elev : /^spl/.test(id) ? SRC.spl : /^diag/.test(id) ? SRC.diag : null); };
 
+  /* SBSEL (2026-12-08): "5-10, 12" -> { nums, bad } (sheet numbers; a range either way round; an en dash read as a hyphen) */
+  function parseRange(t) {
+    const nums = new Set(), bad = [];
+    String(t || '').replace(/[\u2013\u2014]/g, '-').split(/[,;\s]+/).filter(Boolean).forEach(q => {
+      const m = /^(\d+)(?:-(\d+))?$/.exec(q); if (!m) { bad.push(q); return; }
+      const a = +m[1], b = m[2] == null ? a : +m[2]; if (Math.abs(b - a) > 999) { bad.push(q); return; }
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) nums.add(i); });
+    return { nums: [...nums].sort((x, y) => x - y), bad };
+  }
+  /* "2, 5-7, 9" from sheet numbers (sorted) */
+  const runsOf = ns => { const out = []; for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j > i ? `${ns[i]}-${ns[j]}` : `${ns[i]}`); i = j; } return out.join(', '); };
+  /* subsetDXF(D, list): a DXF of the sheets in list only: their entity ranges (i0..i1) of the built drawing D in a new drawing with D's layers,
+     linetypes and dimension styles, written by the same writer (shared/dxf.js write: the header extents, the linetypes and dimension styles
+     used and the dimension blocks follow the entities given); each sheet keeps its place in model space; D is not changed (the full set's
+     file is unchanged). Export only. */
+  function subsetDXF(D, list) {
+    const D2 = window.SharedDxf.drawing(); D2.E = [].concat(...list.map(s => D.E.slice(s.i0, s.i1))); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds;
+    return D2.toDXF({ ltscale: 1 });
+  }
+
   function css() {
     if (document.getElementById('dwg-css')) return;
     const st = document.createElement('style'); st.id = 'dwg-css';
     st.textContent = `.dwg-box{border:1px solid var(--line);background:#fff;} .dwg-bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:4px 0 8px;font-family:var(--font-ui);font-size:9pt;}
-      .dwg-bar select{width:auto;} .dwg-idx td,.dwg-idx th{padding:2px 6px;} .dwg-idx tr.on{background:#eef4ff;} .dwg-idx tr{cursor:pointer;}`;
+      .dwg-bar select{width:auto;} .dwg-idx td,.dwg-idx th{padding:2px 6px;} .dwg-idx tr.on{background:#eef4ff;} .dwg-idx tr{cursor:pointer;}
+      .dwg-idx td.ck,.dwg-idx th.ck{width:1.6em;text-align:center;} .dwg-ck{display:inline-block;padding:0 4px;cursor:pointer;} .dwg-ck input,.dwg-idx th.ck input{margin:0;cursor:pointer;}
+      .dwg-bar input.dwg-rng{width:9em;}`;
     document.head.appendChild(st);
   }
   const keyOf = P => JSON.stringify(P);
@@ -85,7 +107,9 @@
         <label for="dwg_z">Preview</label><select id="dwg_z">${ZOOM.map(([k, l]) => `<option value="${k}"${k === z ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <button type="button" class="primary" id="dwg_dxf">Download DXF (${sh.length} sheets)</button>
         <button type="button" id="dwg_print1" title="Print the sheet shown on one 11 x 17 in landscape page${paper === 'B' ? ' at its plot scale' : ', half size'}">Print sheet</button>
-        <button type="button" id="dwg_printAll" title="Print every sheet, one 11 x 17 in landscape page each${paper === 'B' ? ', at its plot scale' : ', half size'}">Print all sheets (${sh.length})</button></div>
+        <button type="button" id="dwg_printAll" title="Print every sheet, one 11 x 17 in landscape page each${paper === 'B' ? ', at its plot scale' : ', half size'}">Print all sheets (${sh.length})</button>
+        <button type="button" class="dwg-psel" id="dwg_printSel" title="Print the sheets ticked in the sheet index, in sheet order, one 11 x 17 in landscape page each${paper === 'B' ? ', at its plot scale' : ', half size'}">Print selected (<span class="dwg-nsel">0</span>)</button>
+        <button type="button" class="dwg-xsel" id="dwg_dxfSel" title="A DXF file of the sheets ticked in the sheet index only, each at its place in model space as in the full file">Download DXF of selected (<span class="dwg-nsel">0</span>)</button></div>
       <p class="note">${esc(window.SharedDxf.PRINT_NOTE)}${paper === 'B' ? ' Paper B (17 × 11 in): a drawing whose notes and tables do not fit one sheet at a scale of the list is split over sheets numbered "(1 OF n)", as the plan and the section: the drawing alone on the first (the erection diagram, the girder elevations, each field splice as its flange plans and its elevation, the analysis diagrams as moment and shear then deflection, the standard details, the stud detail), the rest (the plate schedule where it does not fit beside the elevation, the moment envelope and camber diagram at the elevation\'s scale, the camber, shipping and work point tables, long text tables) on the sheets after it; the sheet index in columns on the cover. Where a girder elevation\'s stud zone texts do not fit their zones, the zones are shown by their ticks and the note under the title points to the stud pitch table.' : ' Paper D (34 × 22 in): the sheets print <b>half size</b> on 11 × 17, each at half its stated scale (1/4" = 1\'-0" prints at 1/8" = 1\'-0"); the printed scale cell says "(HALF SIZE)" and the note under the title block gives the printed scale. Choose paper B above for 11 × 17 sheets at full scale.'}</p>
       <div class="kv"><div><span>Girders</span><span>${G.nb}</span></div><div><span>Spacing (ft)</span><span>${spc.map(v => fmt(v, 2)).join(', ')}</span></div>
         <div><span>Cross-frames, intermediate / end</span><span>${nInt} / ${nEnd} ${link('cf', 'Cross-frames tab')}</span></div>
@@ -94,8 +118,13 @@
       <p class="note">One DXF file (AutoCAD R12, model space, full size in inches): each sheet is drawn at its plot scale inside its border and title block (paper ${paper === 'D' ? 'D, 34 × 22' : 'B, 17 × 11'} in), side by side, GirderDetail's sheet layout; plot each sheet at its scale. Layers S-GRDR…, S-XFRM…, S-DIMS…, S-TBLK, S-BRDR; dimensions are DIMENSION entities.${(() => { const m = window.SBDDrawings.fills.modeOf(P); return ` Section fills: <b>${{ off: 'off', color: 'color', hatch: 'hatch', both: 'color + hatch' }[m]}</b> (<a href="#" data-sbset="drawings.fill">Settings › Detailing standards › Drawings</a>)${m === 'off' ? '' : '; in the DXF opaque SOLIDs on their own layers (…-FILL, …-HATCH): freeze them or set their transparency in CAD'}.`; })()} The previews are drawn from the same entities as the file. Display only: every value is worked on the tab linked in the index.</p></div></section>`;
     h += `<section class="sec"><div class="secHead">${esc(cur.n + '. ' + cur.title)} <span style="font-weight:400;text-transform:none">· scale ${esc(SN[cur.k] || '1:' + cur.k)}${cur.over ? ' · does not fit the sheet even at the largest scale' : ''}</span></div><div class="secBody">
       <div class="dwg-box" data-dwg="${esc(cur.id)}"></div><p class="note">Wheel: zoom about the cursor · drag: pan · pinch and two-finger drag on a touch screen · double-click or double-tap: fit.</p></div></section>`;
-    h += `<section class="sec"><div class="secHead">Sheet index</div><div class="secBody"><div class="tscroll"><table class="tbl dwg-idx"><thead><tr><th>No.</th><th class="lft">Title</th><th>Scale</th><th class="lft">Worked on</th></tr></thead><tbody>
-      ${sh.map(s => { const w = srcOf(s.id); return `<tr data-dsheet="${esc(s.id)}"${s === cur ? ' class="on"' : ''}><td>${s.n}</td><td class="lft">${esc(s.title)}</td><td>${esc(SN[s.k] || '1:' + s.k)}</td><td class="lft">${w ? link(w[0], w[1] + ' tab') : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+    h += `<section class="sec"><div class="secHead">Sheet index</div><div class="secBody">
+      <div class="dwg-bar"><span><b class="dwg-nsel">0</b> of ${sh.length} sheets selected</span><a href="#" id="dwg_selAllL">All</a><a href="#" id="dwg_selNone">None</a>
+        <label for="dwg_rng">Sheets</label><input type="text" class="dwg-rng" id="dwg_rng" placeholder="e.g. 5-10, 12" value="${esc(S.rng)}" title="Sheet numbers or ranges, separated by commas; Enter or Tick ticks them (added to the sheets already ticked)"><button type="button" id="dwg_rngGo">Tick</button>
+        <button type="button" class="dwg-psel">Print selected (<span class="dwg-nsel">0</span>)</button><button type="button" class="dwg-xsel">Download DXF of selected (<span class="dwg-nsel">0</span>)</button><span class="nt" id="dwg_rngMsg"></span></div>
+      <div class="tscroll"><table class="tbl dwg-idx"><thead><tr><th class="ck"><input type="checkbox" id="dwg_selAll" title="Tick all sheets / none" aria-label="Select all sheets"></th><th>No.</th><th class="lft">Title</th><th>Scale</th><th class="lft">Worked on</th></tr></thead><tbody>
+      ${sh.map(s => { const w = srcOf(s.id); return `<tr data-dsheet="${esc(s.id)}"${s === cur ? ' class="on"' : ''}><td class="ck"><label class="dwg-ck" title="Select this sheet for Print selected / Download DXF of selected"><input type="checkbox" data-dsel="${esc(s.id)}"${S.sel.has(s.id) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label></td><td>${s.n}</td><td class="lft">${esc(s.title)}</td><td>${esc(SN[s.k] || '1:' + s.k)}</td><td class="lft">${w ? link(w[0], w[1] + ' tab') : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="note">Tick sheets (the boxes, All / None, or sheet numbers such as 5-10, 12) to print or download only those: Print selected prints them in sheet order on the same 11 × 17 in pages as Print all sheets; Download DXF of selected writes a file of those sheets only, each at the same place in model space and with the same sheet numbers as in the full set. The selection is kept while the app is open (a redraw, a paper change, results calculated); a ticked sheet not in the current set is not counted or printed. Clicking a row elsewhere previews the sheet.</p>
       ${B.miss.length ? `<p class="note"><b>Not in this set:</b> ${B.miss.map(([w, r]) => `${esc(w)} (${esc(r.toLowerCase())})`).join('; ')}.</p>` : ''}</div></section>`;
     // quantities, with the weld metal worked (CLAUDE.md §6)
     const Q = B.Q, gam = window.SBDSheets.GAM, fr = v => window.SharedDxf.frac(v);
@@ -121,22 +150,47 @@
     host.querySelector('#dwg_paper').addEventListener('change', e => set('paper', e.target.value));
     host.querySelector('#dwg_sheet').addEventListener('change', e => set('sheet', e.target.value));
     zs.addEventListener('change', e => { if (e.target.value === 'c') return; ui.dwg.z = +e.target.value; ctx.saveUi && ctx.saveUi(); VW.set(+e.target.value); });
-    host.querySelectorAll('[data-dsheet]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a')) return; set('sheet', tr.dataset.dsheet); }));
+    host.querySelectorAll('[data-dsheet]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, label, input')) return; set('sheet', tr.dataset.dsheet); }));
+    /* SBSEL (2026-12-08, engineer's request): sheets ticked in the index (S.sel: sheet ids, kept for the session across redraws; ids not in
+       the current set are kept but not counted, printed or written), updated in place (no redraw: the preview's view stays); display only */
+    const selList = () => sh.filter(s => S.sel.has(s.id));
+    const refreshSel = () => { const n = selList().length, all = host.querySelector('#dwg_selAll');
+      host.querySelectorAll('.dwg-nsel').forEach(el => { el.textContent = n; });
+      host.querySelectorAll('.dwg-psel, .dwg-xsel').forEach(b => { b.disabled = !n; });
+      host.querySelectorAll('[data-dsel]').forEach(cb => { cb.checked = S.sel.has(cb.dataset.dsel); });
+      if (all) { all.checked = n === sh.length; all.indeterminate = n > 0 && n < sh.length; } };
+    const selAll = on => { sh.forEach(s => (on ? S.sel.add(s.id) : S.sel.delete(s.id))); refreshSel(); };
+    host.querySelectorAll('[data-dsel]').forEach(cb => cb.addEventListener('change', () => { if (cb.checked) S.sel.add(cb.dataset.dsel); else S.sel.delete(cb.dataset.dsel); refreshSel(); }));
+    host.querySelector('#dwg_selAll').addEventListener('change', e => selAll(e.target.checked));
+    host.querySelector('#dwg_selAllL').addEventListener('click', e => { e.preventDefault(); selAll(true); });
+    host.querySelector('#dwg_selNone').addEventListener('click', e => { e.preventDefault(); S.sel.clear(); refreshSel(); });
+    const rng = host.querySelector('#dwg_rng'), rmsg = host.querySelector('#dwg_rngMsg');
+    const tick = () => { S.rng = rng.value; const r = parseRange(rng.value), byN = new Map(sh.map(s => [s.n, s.id])), none = r.nums.filter(k => !byN.has(k));
+      r.nums.forEach(k => byN.has(k) && S.sel.add(byN.get(k))); refreshSel();
+      rmsg.textContent = [r.bad.length ? `not read: ${r.bad.join(' ')}` : '', none.length ? `no sheet ${runsOf(none)} (sheets 1 to ${sh.length})` : ''].filter(Boolean).join('; '); };
+    rng.addEventListener('input', () => { S.rng = rng.value; });
+    rng.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tick(); } });
+    host.querySelector('#dwg_rngGo').addEventListener('click', tick);
+    refreshSel();
     host.querySelectorAll('[data-dgo]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); ctx.goto && ctx.goto(a.dataset.dgo); }));
-    host.querySelector('#dwg_dxf').addEventListener('click', () => {
-      const txt = B.D.toDXF({ ltscale: 1 }), chk = window.SharedDxf.validate(txt);
+    const dxf = list => {   // list: the ticked sheets (SBSEL), else the full set as before
+      const txt = list ? subsetDXF(B.D, list) : B.D.toDXF({ ltscale: 1 }), chk = window.SharedDxf.validate(txt);
       if (!chk.ok) { alert(`The DXF file failed its structure check:\n${chk.errors.slice(0, 8).join('\n')}`); return; }
-      window.SharedDxf.download(txt, `${((P.project && P.project.name) || 'steel-bridge').replace(/[^\w.-]+/g, '_')}_drawings.dxf`);
-    });
+      window.SharedDxf.download(txt, `${((P.project && P.project.name) || 'steel-bridge').replace(/[^\w.-]+/g, '_')}_drawings${list ? '_sheets_' + runsOf(list.map(s => s.n)).replace(/, /g, '_') : ''}.dxf`);
+    };
+    host.querySelector('#dwg_dxf').addEventListener('click', () => dxf(null));
+    host.querySelectorAll('.dwg-xsel').forEach(b => b.addEventListener('click', () => { const l = selList(); if (l.length) dxf(l); }));
     /* SBPS-3 (2026-11-03): Print sheet / Print all sheets on 11 x 17 landscape pages (SharedDxf.printSheets): paper B at the plot scale;
        paper D half size (the 34 x 22 sheet scaled 1/2 to the page), built for the print with opt.half (the scale cell says HALF SIZE). Display only. */
-    const prt = all => {
+    const prt = all => {   // all: true every sheet, false the sheet shown, 'sel' the ticked sheets in sheet order (SBSEL)
       let PB = B; if (paper === 'D') { try { PB = window.SBDSheets.build(G, RS, { paper: 'D', half: true }); } catch (e) { alert(`The sheets could not be drawn: ${e.message}`); return; } }
-      const list = all ? PB.sheets : PB.sheets.filter(s => s.id === cur.id);
+      const list = all === 'sel' ? PB.sheets.filter(s => S.sel.has(s.id)) : all ? PB.sheets : PB.sheets.filter(s => s.id === cur.id);
+      if (all === 'sel' && !list.length) return;
       window.SharedDxf.printSheets((list.length ? list : PB.sheets.slice(0, 1)).map(s => ({ svg: window.SharedDxf.sheetSVG(PB.D, s), title: s.title })), { paper: window.SBDSheets.PAPER.B });
     };
     host.querySelector('#dwg_print1').addEventListener('click', () => prt(false));
     host.querySelector('#dwg_printAll').addEventListener('click', () => prt(true));
+    host.querySelectorAll('.dwg-psel').forEach(b => b.addEventListener('click', () => prt('sel')));
     const cb = host.querySelector('#dwg_calc');
     // AUTO (2026-11-09): one plate girder at a time (SBDSheets.resultsAsync), the page responsive in between, the progress on the button
     cb.addEventListener('click', () => { cb.disabled = true; cb.textContent = 'Calculating…'; calcAsync(P, (i, n) => { cb.textContent = `Calculating… girder ${i + 1} of ${n}`; }).then(() => { if (host.isConnected) render(host, ctx); }); });
