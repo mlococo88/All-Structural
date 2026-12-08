@@ -6855,3 +6855,58 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Tests:** `tests/smoke/retaining-wall-checks.mjs`, AUD rows `RWHK …` (the two check cases above with every intermediate value, the notes on the Stem tab and in the Report, and ACI #8 @ 12 unchanged; `RW_AUD=RWHK` runs them alone).
 - **Other copies:** none in this tool. `Concrete Beam Capacity.html` (Development & Splice tab) and `ACI Rebar Development Length.html` compute AASHTO hooks as general calculators with their own inputs; not reviewed or changed here (§7).
 - **Open items:** the toe F2 hook (when ticked) and the shear-key K1 hooks still use λrc of their straight bar in the hook's ℓd (pending log, new item): whether RWHK should apply to them too is for the engineer.
+
+## 2026-12-08 — PR: claude/rw-hook-lrc (RWHL) — AASHTO hooks S1D, F2, K1: λrc of Eq. 5.10.8.2.1c-2 at the hook's location (engineer decision 2026-12-08, "match AASHTO closest"; replaces RWHK λrc = 1.0)   [calculation change (§4); less conservative than RWHK for the stem hook, F2 / K1 values unchanged]
+- **Engineer (2026-12-08):** for all three hooks (stem dowel S1D in the footing, toe F2, shear key K1), AASHTO mode only: ℓdh of Art. 5.10.8.2.4a with ℓd of Art. 5.10.8.2.1 under the hook force, λrc computed by Eq. 5.10.8.2.1c-2 (0.3 ≤ λrc ≤ 1.0) with c_b at the HOOK's location (its cover and spacing in the footing or key, not the stem bar's cover in the stem) and k_tr = 0; Art. 5.10.8.2.4b: at a discontinuous end with side AND top/bottom cover < 2.5 in, k_tr = 0, no reduction, ties required (note); the 20 % reduction only where its tie details are met (the tool has no tie input, so never taken, said in the note). Replaces RWHK (#1913, λrc = 1.0 for S1D). ACI mode unchanged.
+- **Problem:** RWHK took λrc = 1.0 inside the S1D hook (the built-in AASHTO wall and the AASHTO pile wall t_f 36 in failed the hook check); before RWHK the S1D hook used the straight stem bar's λrc (stem cover). F2 and K1 already took c_b with the footing cover and their own spacing; they now share one function and are worked on the tabs and in the Report (they showed only ℓdh before).
+- **Governing provision:** AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024): Art. 5.10.8.2.4a, Eq. 5.10.8.2.4a-1 (ℓdh = ℓd + R + d_b/2 ≥ max(8 d_b, 6.0 in)) and Eq. 5.10.8.2.4a-2 (F_h = d_b R v f′c); Eqs. 5.10.8.2.1a-1, -2; Art. 5.10.8.2.1c, Eqs. 5.10.8.2.1c-1 (0.3 ≤ λrc ≤ 1.0), 5.10.8.2.1c-2 (λrc = d_b c_b / (c_b(1 − β_t) + 1.67 n_s k_tr)², here d_b/c_b with β_t = 0, k_tr = 0); Art. 5.10.8.2.4b (k_tr = 0, 20 % reduction with ties, low-cover tie requirement at discontinuous ends); Table 5.8.2.5.3a-1 (v, CTT node); Table 5.10.2.3-1 (bend). Checked against the 10th Ed. PDF (equation signs and limits).
+- **Where (to re-apply by hand):**
+  1. New function after `hookAASHTOParts` (anchor `function hookAASHTOAt(`):
+     ```js
+     function hookAASHTOAt(bar, fy, fc, cover, spacing, discEnd) {
+       const L = devLengthAASHTOParts(bar.db, fy, fc, false, cover + bar.db / 2, spacing);
+       const H = hookAASHTOParts(bar, fy, fc, L.lam_rc);
+       return Object.assign(H, { cover, spacing, cb: L.cb, lam_rc_raw: L.lam_rc_raw, discEnd: !!discEnd, tie_cov: !!discEnd && cover < 2.5 });
+     }
+     ```
+     (`devLengthAASHTOParts` gives c_b = min(cover + d_b/2, s/2), λrc = d_b/c_b limited to 0.3…1.0; unchanged.) Comment above `hookAASHTOParts` "λrc passed by the caller (stem S1D dowel: 1.0 … toe F2 and key K1: λrc of the straight bar …)" → "λrc passed by the caller (see hookAASHTOAt: λrc at the hook's location, RWHL 2026-12-08)".
+  2. `calcAll`, anchor `// Stem bars anchored into the footing with a standard 90° hook`. Before:
+     ```js
+     const RWHK_LAM_RC = 1.0;
+     const ldA_stem   = isAASHTO ? devLengthAASHTOParts(sel_stem.bar.db, inp.fy, inp.fc, false, inp.cov_stem + sel_stem.bar.db / 2, sel_stem.spacing) : null;
+     const ldh_stem   = hookDevLength(sel_stem.bar.db, inp.fy, inp.fc, isAASHTO, sel_stem.bar, RWHK_LAM_RC);
+     const ldhA_stem  = isAASHTO ? hookAASHTOParts(sel_stem.bar, inp.fy, inp.fc, RWHK_LAM_RC) : null;   // worked values for Step 5 (display)
+     ```
+     After:
+     ```js
+     const ldA_stem   = isAASHTO ? devLengthAASHTOParts(sel_stem.bar.db, inp.fy, inp.fc, false, inp.cov_stem + sel_stem.bar.db / 2, sel_stem.spacing) : null;
+     const ldhA_stem  = isAASHTO ? hookAASHTOAt(sel_stem.bar, inp.fy, inp.fc, cov_bot, sel_stem.spacing, false) : null;   // worked values for Step 5
+     const ldh_stem   = isAASHTO ? ldhA_stem.ldh : hookDevLength(sel_stem.bar.db, inp.fy, inp.fc, false, sel_stem.bar);
+     ```
+  3. `calcAll`, anchor `// (3) toe bars F2`. Before: `const ldh_toe = hookDevLength(sel_toe.bar.db, inp.fy, inp.fc, isAASHTO, sel_toe.bar, ldA_toe ? ldA_toe.lam_rc : 1.0);` After:
+     ```js
+     const ldhA_toe   = isAASHTO ? hookAASHTOAt(sel_toe.bar, inp.fy, inp.fc, cov_bot, sel_toe.spacing, true) : null;
+     const ldh_toe    = isAASHTO ? ldhA_toe.ldh : hookDevLength(sel_toe.bar.db, inp.fy, inp.fc, false, sel_toe.bar);
+     ```
+     and `ldhA_toe` added to the result object after `ldA_toe`.
+  4. `calcAll`, shear key, anchor `const av_ftg = inp.tf - inp.cov_ftg, av_key`. Before: `const ldP = isAASHTO ? devLengthAASHTOParts(db, …, cov + db / 2, sel.spacing) : null;` and `const ldh = hookDevLength(db, inp.fy, inp.fc, isAASHTO, sel.bar, ldP ? ldP.lam_rc : 1.0);` After: `const ldhA = isAASHTO ? hookAASHTOAt(sel.bar, inp.fy, inp.fc, cov, sel.spacing, false) : null;` and `const ldh = isAASHTO ? ldhA.ldh : hookDevLength(db, inp.fy, inp.fc, false, sel.bar);`; `rf` gains `ldhA` and `tie_cov_bot: !!ldhA && ld > av_key && cov < 2.5` (the key-bottom hook, a discontinuous end).
+  5. Display (new global functions after `rwHpEq`): `rwHookTex(H, fy)` (c_b → λrc → R → v → F_h → ℓ_db → ℓ_d → ℓ_dh, all substituted) and `rwHookNote(H, o)` (the basis note). Stem Step 5: the hook equation (anchor `Stem bar S1D standard hook in the footing`) now uses `rwHookTex`; the RWHK note "ℹ Stem hook basis: … λrc = 1.0 …" → `rwHookNote(…)` + "The straight ℓd of S1 above and the dowel lap take λrc with the stem cover (…)". Footing tab: Toe Step 4 hook (anchor `Standard 90° hook at the toe end`) worked with `rwHookTex` + note; shear key: new "K1 standard hook ℓdh" equation + note after the K1 development check.
+  6. Report (`rwrModel`): new `rwrHookSteps(H, fy, AA, px, ldh, note)` after `const rwrS`; stem Step 5 hook steps R…ldh replaced by it (new steps `hcb`, `hlrc`; ids `R`, `v`, `Fh`, `ldbh`, `ldH` became `hR`, `hv`, `hFh`, `hldbh`, `hldH`; `ldh` kept; `CK.stemHook = 'stb/s5.hook'` unchanged); toe step `ldh` (AASHTO) and the key (`hldh` before `dev`) worked the same way, each with the basis note.
+  7. User manual: stem steps row "5 Development, dowel lap", AASHTO cell "hook Art. 5.10.8.2.4a with λ_rc = 1.0 in its ℓ_d (no cover / confinement reduction);" → "hook Art. 5.10.8.2.4a with λ_rc (Eq. 5.10.8.2.1c-2) at the hook in the footing (footing cover, S1 spacing), no tie reduction (Art. 5.10.8.2.4b);". Appendix row `RWHK` replaced by `RWHL` "AASHTO hooks λ_rc (S1D, F2, K1)".
+- **Note shown in the tool and the Report (§6), e.g. S1D default:** "Stem S1D hook basis (AASHTO LRFD 10th Ed. Art. 5.10.8.2.4a): λrc of Eq. 5.10.8.2.1c-2 is taken at the hook's location, on the bottom mat of the footing: c_b = min(c + d_b/2, s/2) = 3.313 in with the footing cover c_c c = 3.00 in and the bar spacing s = 7.0 in; β_t = 0, k_tr = 0; d_b/c_b = 0.189, limited to 0.3 ≤ λrc ≤ 1.0 → λrc = 0.300. Art. 5.10.8.2.4b: the 20 % reduction of ℓdh is not taken (the tool has no input for the confining ties of Fig. C5.10.8.2.4b-1). The hook is not at a discontinuous end of the member: the low-cover tie requirement of Art. 5.10.8.2.4b does not apply." F2 (toe end) and K1 at the key bottom are discontinuous ends: with cover < 2.5 in the note asks for ties at ≤ 3d_b along ℓdh where the side cover at a wall end is also < 2.5 in (side cover along a continuous wall is not < 2.5 in).
+- **§4 callout (before → after):**
+  - S1D: ℓdh = ℓdb,h·λrl·λcf·**1.0** + R + d_b/2 (RWHK) → ℓdh = ℓdb,h·λrl·λcf·**λrc,hook** + R + d_b/2 ≥ max(8 d_b, 6 in), λrc,hook = min(1.0, max(0.3, d_b/c_b)), c_b = min(**c_c,footing** + d_b/2, s/2). (ℓdb,h = 0.17·d_b·[(f_y − F_h/A_b)/(1.97·f′c^0.25)]², F_h = d_b·R·v·f′c, unchanged.)
+  - F2, K1: expression unchanged (c_b with the footing cover c_c and their own spacing, as before); now worked and noted.
+  - **Check case 1, built-in AASHTO wall** (design basis AASHTO, defaults: f′c 4 ksi, f_y 60 ksi, S1 #5 @ 7 in, t_f 18 in, footing cover 3 in): d_b 0.625, A_b 0.31; R = (6/2 + 0.5)(0.625) = 2.1875 in; v = 0.85 − 4/20 = 0.65; F_h = 0.625 × 2.1875 × 0.65 × 4 = 3.555 kip; F_h/A_b = 11.47 ksi; ℓdb,h = 0.17 × 0.625 × ((60 − 11.47)/(1.97 × 1.4142))² = 32.24 in. c_b = min(3 + 0.3125, 7/2) = **3.3125 in**; d_b/c_b = 0.189 → λrc = **0.30**.
+    - Before (RWHK): λrc 1.0, ℓd 32.24, ℓdh = 32.24 + 2.1875 + 0.3125 = **34.74 in** > 15.0 in → FAIL, D/C 2.316.
+    - After: ℓd = 32.24 × 0.30 = 9.67 in; ℓdh = 9.67 + 2.1875 + 0.3125 = **12.17 in** ≤ t_f − c_c = 15.0 in → **PASS**, D/C **0.812** (the value before RWHK).
+  - **Check case 2, #8 @ 12 in** (S1 override): d_b 1.0, A_b 0.79; R = 3.5 in; F_h = 9.10 kip; ℓdb,h = 51.48 in; c_b = min(3 + 0.5, 12/2) = 3.5 in, d_b/c_b = 0.286 → λrc 0.30.
+    - Before (RWHK): λrc 1.0 → ℓdh 55.48 in, D/C 3.699 FAIL. (Before RWHK: stem cover c_b 2.5, λrc 0.40 → 24.59 in, D/C 1.639.)
+    - After: ℓd = 15.44 in; ℓdh = 15.44 + 3.5 + 0.5 = **19.44 in** > 15.0 in → FAIL, D/C **1.296**.
+  - **Check case 3, footing cover 1.5 in** (#5 @ 7): c_b = min(1.5 + 0.3125, 3.5) = 1.8125, λrc = 0.625/1.8125 = **0.345** (above the floor); ℓd = 32.24 × 0.345 = 11.12 in; ℓdh = **13.62 in** ≤ 16.5 in, PASS (RWHK: 34.74 in, FAIL).
+- **Built-in AASHTO examples:** the default AASHTO wall and the AASHTO pile wall t_f 36 in pass the hook check again (12.17 ≤ 15.0 in and ≤ 33.0 in).
+- **Unchanged (and how checked):** headless Chromium, the whole `window._R` dumped for 8 projects (ACI default; AASHTO default; AASHTO #8 @ 12; ACI #8 @ 12; AASHTO toe hook + key + passive; the same with cover 1.5 in and d_k 24 in; AASHTO piles t_f 36; ACI toe hook + key + passive) on main and on this branch and diffed key by key: only `ldh_stem`, `hook_ok`, `ldhA_stem.{lam_rc, ld, ldh_eq, ldh}` (plus its new fields), `checks.stemHook.{ok, val}` and the stem-hook warning change; `ldh_toe`, `keyR.rf.ldh` and every other result are identical (only the new fields `ldhA_toe`, `keyR.rf.ldhA`, `keyR.rf.tie_cov_bot` appear); ACI projects: 0 differences.
+- **Saved data:** none changed (§5).
+- **Tests:** `tests/smoke/retaining-wall-checks.mjs`, AUD rows `RWHL …` replace `RWHK …` (check cases 1–3 with every intermediate value; F2 and K1 hooks worked at their location with the low-cover notes; ACI unchanged; `RW_AUD=RWHL` runs them alone).
+- **Other copies:** none in this tool. `Concrete Beam Capacity.html` and `ACI Rebar Development Length.html` compute AASHTO hooks as general calculators with their own inputs; not reviewed or changed (§7).
+- **Open items:** none. Pending log: "Toe F2 and key K1 hooks (AASHTO)" and the note "The built-in AASHTO examples now fail the stem hook" removed (decided).
