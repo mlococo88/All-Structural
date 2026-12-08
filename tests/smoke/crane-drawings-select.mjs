@@ -6,7 +6,7 @@
 //      crane / vehicle figure dimensions with opaque SOLID arrowheads; the paper-D title block unchanged (2.6 in);
 //   3. SBTB: paper B, the title block 1.3 in tall (cells over a 0.45 in footer strip), its texts inside it, clear of each other and of its
 //      lines; every drawing that fits is inside the 7.75 in area;
-//   4. SBSEL: the sheet index's tick boxes, All / None, the range box ("9, 3-4, x, 40"), the selection kept across a paper change and a
+//   4. SBSEL: the sheet index's tick boxes, All / None, the range box ("15, 6, 4-5, x, 40" on paper B), the selection kept across a paper change and a
 //      redraw, Print selected (pages = ticked sheets), Download DXF of selected (valid; only those sheets' entities; file name); nothing
 //      stored; 390 px; 0 console errors.
 //   node tests/smoke/crane-drawings-select.mjs
@@ -62,7 +62,7 @@ try {
   ok(`LDRA: ${la.nDim} dimensions with filled arrowheads (SDA style); rigging ${la.rig}, lift plan ${la.lift} (clearance dims), crane ${la.crane}, vehicle ${la.veh} opaque arrowheads; paper D title block unchanged`);
 
   // 3. SBTB: paper B, the title block 1.3 in tall, its texts inside it and clear of each other and of its lines; every drawing that fits is
-  //    inside the 7.75 in area (above 0.5 + 1.3 + 0.45 = 2.25 in)
+  //    inside the 7.75 in area (above 0.5 + 1.3 + 0.45 = 2.25 in); CPB (2026-12-08): every sheet fits (the others split over numbered sheets)
   await p.selectOption('#dwg_paper', 'B'); await p.waitForTimeout(400);
   const tbB = await p.evaluate(() => { const B = CranePickDrawingsUI.last, E = B.D.E, bad = [], low = [];
     B.sheets.forEach(s => { const k = s.k, x0 = s.ox + 0.75 * k, x1 = s.ox + s.W - 0.5 * k, all = E.slice(s.i0, s.i1), ts = all.filter(e => e.l === 'C-TBLK' && e.t === 'TEXT'), ls = all.filter(e => e.l === 'C-TBLK' && e.t === 'LINE');
@@ -74,18 +74,20 @@ try {
         bs.forEach((c, j) => { if (j > i && b[0] < c[2] && c[0] < b[2] && b[1] < c[3] && c[1] < b[3]) bad.push(`${s.id} overlap: ${ts[i].s} / ${ts[j].s}`); });
         ls.forEach(l => { const [[ax, ay], [bx, by]] = l.pts; if (Math.abs(ax - bx) < 1e-9 && ax > b[0] && ax < b[2] && Math.min(ay, by) < b[3] && Math.max(ay, by) > b[1]) bad.push(`${s.id} line through ${ts[i].s}`);
           if (Math.abs(ay - by) < 1e-9 && ay > b[1] && ay < b[3] && Math.min(ax, bx) < b[2] && Math.max(ax, bx) > b[0]) bad.push(`${s.id} line through ${ts[i].s}`); }); });
-      if (!s.over) { const bb = SharedDxf.bbox(E, s.i0, s.iC); if (bb[1] < 2.25 * k - 1e-6) low.push(`${s.id} ${(bb[1] / k).toFixed(2)}`); } });
+      const bb = SharedDxf.bbox(E, s.i0, s.iC); if (s.over || bb[1] < 2.25 * k - 1e-6) low.push(`${s.id} ${(bb[1] / k).toFixed(2)}${s.over ? ' over' : ''}`); });   // CPB (2026-12-08): every B sheet fits (was: every sheet that fits)
     return { n: B.sheets.length, bad, low, title: E.slice(B.sheets[2].i0, B.sheets[2].i1).filter(e => e.l === 'C-TBLK' && e.t === 'TEXT').map(e => e.s) }; });
   assert.deepEqual(tbB.bad, []); assert.deepEqual(tbB.low, []);
   assert.ok(tbB.title.some(t => /LIFT-PLANNING AID/.test(t)) && tbB.title.some(t => /PLOT THIS SHEET AT/.test(t)), 'the aid line and the plot note on paper B');
-  ok(`SBTB: paper B, ${tbB.n} sheets: title block 1.3 in (lines at 0.95 / 1.8 in), every text inside it, clear of the others and of its lines; drawings above 2.25 in`);
+  ok(`SBTB: paper B, ${tbB.n} sheets: title block 1.3 in (lines at 0.95 / 1.8 in), every text inside it, clear of the others and of its lines; every drawing fits, above 2.25 in`);
 
   // 4. SBSEL: tick by range, All / None, the selection kept across a paper change; Print selected = the ticked sheets in order;
   //    Download DXF of selected = those sheets' entities only, valid
   const cnt = () => p.$eval('.dwg-nsel', x => +x.textContent);
   assert.equal(await cnt(), 0); assert.ok(await p.$eval('#dwg_printSel', b => b.disabled));
-  await p.fill('#dwg_rng', '9, 3-4, x, 40'); await p.click('#dwg_rngGo'); await p.waitForTimeout(100);
-  assert.equal(await cnt(), 3); assert.match(await p.textContent('#dwg_rngMsg'), /not read: x; no sheet 40 \(sheets 1 to 11\)/);
+  // CPB (2026-12-08): paper B has 23 sheets (the sheets that did not fit split): 4-5 = the lift plan (1 OF 2) and (2 OF 2), 6 the tandem plan
+  // (1 OF 3), 15 crane A (1 OF 3); before CPB "9, 3-4" (11 B sheets). lift-k1p2 is not on paper D: not counted there.
+  await p.fill('#dwg_rng', '15, 6, 4-5, x, 40'); await p.click('#dwg_rngGo'); await p.waitForTimeout(100);
+  assert.equal(await cnt(), 4); assert.match(await p.textContent('#dwg_rngMsg'), /not read: x; no sheet 40 \(sheets 1 to 23\)/);
   assert.ok(await p.$eval('#dwg_selAll', c => c.indeterminate));
   await p.selectOption('#dwg_paper', 'D'); await p.waitForTimeout(400);
   assert.equal(await cnt(), 3, 'kept across a paper change'); assert.deepEqual(await p.$$eval('[data-dsel]:checked', c => c.map(x => x.dataset.dsel)), ['lift-k1', 'tlift-t1', 'crane-u0']);
@@ -110,6 +112,6 @@ try {
   await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(300);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, '390 px: no page-wide scroll');
   assert.deepEqual(errs, []);
-  ok(`SBSEL: range "9, 3-4, x, 40" ticks 3 sheets (x and 40 reported); kept across paper D/B and a redraw; Print selected = 3 pages; DXF of selected valid, ${dx.text} of ${dx.full} TEXT (the ticked sheets only), ${dx.got.f}; All / None / header box; 390 px; 0 console errors`);
+  ok(`SBSEL: range "15, 6, 4-5, x, 40" on paper B ticks 4 sheets (3 on paper D) (x and 40 reported); kept across paper D/B and a redraw; Print selected = 3 pages; DXF of selected valid, ${dx.text} of ${dx.full} TEXT (the ticked sheets only), ${dx.got.f}; All / None / header box; 390 px; 0 console errors`);
   console.log(`crane-drawings-select: ${n} checks passed`);
 } catch (e) { console.error(e); console.error('console errors:', errs); process.exitCode = 1; } finally { await b.close(); }

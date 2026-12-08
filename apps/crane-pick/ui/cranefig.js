@@ -496,27 +496,42 @@
     D.line(lL, x, yy, x + W, yy); const top = yy; row(cols.map(c => c[0])); rs.forEach(r => row(cols.map(c => c[1](r)), r.assumed ? lA : lT));
     let xx = x; [0, ...cw].forEach(w0 => { xx += w0; D.line(lL, xx, top, xx, yy); });
   }
+  /* the chart's notes under it (its rating basis, source, lookup rule and legend) */
+  function chartNotes(D, m, lT, h, bb) {
+    const ch = m.chart, so = ch.source; [`RATING BASIS: ${ch.rb.text}`, `SOURCE: ${String(so.doc).slice(0, 60)}, REV. ${so.revision}, ${so.date}${so.page != null ? ', CHART P. ' + so.page : ''}`, ...(so.prelim || so.edited ? [`${so.prelim ? 'PRELIMINARY DOCUMENT' : ''}${so.prelim && so.edited ? '; ' : ''}${so.edited ? 'CHART EDITED IN THIS TOOL' : ''}`] : []),
+      `LOOKUP: NEXT LONGER BOOM, NEXT LARGER RADIUS${ch.interp ? ' (INTERPOLATION BETWEEN RADII ON)' : '; NO INTERPOLATION'}.`, 'BOLD STEP: BOOM IN USE; DASHED: THRESHOLDS (CAPACITY X THRESHOLD); CIRCLES: OPERATING POINTS.'].forEach((t, i) => D.text(lT, bb[0], bb[1] - (1.6 + 1.3 * i) * h, 0.75 * h, UP(t)));
+  }
   /* sheets(P, ctx) -> the Crane drawing sheets (one per crane setup used by a lift): plan, elevation (governing point of its first lift),
      the load chart graphic and the input table (ui/drawset.js addSheets) */
   function sheets(P, ctx) {
     const out = [];
     options(P).filter(o => o.used).forEach(o => {
       const m = model(P, ctx, { craneId: o.craneId, setupId: o.setupId, at: 'gov' }); if (!m) return;
-      out.push({ id: 'crane-' + o.setupId, title: `CRANE: ${m.u.name} (${m.name})`, kmin: 48, c: { m },
-        fn: (D, C) => sheetFn(D, C.m), src: [['out', 'crane', 'Crane tab'], ['in', 'cranes', 'Cranes & setups input tab'], ['rpt', 'crane-' + o.craneId, 'Report §Cranes']] });
+      out.push({ id: 'crane-' + o.setupId, title: `CRANE: ${m.u.name} (${m.name})`, kmin: 48, c: { m }, partsB,
+        fn: (D, C) => sheetFn(D, C.m, C.part, C.rows), src: [['out', 'crane', 'Crane tab'], ['in', 'cranes', 'Cranes & setups input tab'], ['rpt', 'crane-' + o.craneId, 'Report §Cranes']] });
     });
     return out;
   }
-  function sheetFn(D, m) {
+  /* CPB (2026-12-08, paper B; ui/drawset.js splitB): the parts of a Crane sheet that does not fit paper B's drawing area at any scale: the
+     plan, the elevation and the chart together where they fit at 1" = 40'-0" or larger (part 'fig'), else the plan and the elevation
+     ('pe') and the chart ('chart') on sheets of their own; then the input table on the sheets after them ('tbl', its rows split to fit) */
+  function partsB(S, X) {
+    const m = S.c.m, fig = { m, part: 'fig' }, kf = X.fitK(S.fn, fig, S.kmin), gfx = kf && kf <= 480 ? [{ c: fig }] : [{ c: { m, part: 'pe' } }, ...(chartFig(m) ? [{ c: { m, part: 'chart' }, kmin: 1, noScale: true }] : [])];
+    const rs = rows(m), tbl = []; let i = 0;
+    while (i < rs.length) { let n = rs.length - i; while (n > 1 && !X.fits((D, C) => dxfTable(D, C.rows, 0, 0), { rows: rs.slice(i, i + n) })) n--; tbl.push({ c: { m, part: 'tbl', rows: rs.slice(i, i + n) }, kmin: 1, noScale: true }); i += n; }
+    return [...gfx, ...tbl];
+  }
+  function sheetFn(D, m, part, trs) {
     const h = D.h, lT = D.layer('TEXT', 7), gap = 4 * h;
+    if (part === 'tbl') { dxfTable(D, trs, 0, 0); return; }
+    if (part === 'chart') { const cf = chartFig(m); if (cf) { const i0 = D.mark(); dxf(D, cf, { kx: 12 }); const b = D.bbox(i0); D.text(lT, b[0], b[3] + 1.4 * h, 1.1 * h, UP('LOAD CHART (NOT TO SCALE): ' + String(m.chart.cfg.label || m.chart.cfg.id).slice(0, 50))); chartNotes(D, m, lT, h, b); } return; }
     const place = (fn, title) => { const i0 = D.mark(); fn(); const b = D.bbox(i0); if (!isFinite(b[0])) return null; D.text(lT, b[0], b[3] + 1.4 * h, 1.1 * h, UP(title)); return { i0, b: D.bbox(i0) }; };
     const pf = plan(m), ef = elev(m), cf = chartFig(m);
     const A1 = place(() => dxf(D, pf), 'PLAN (CARRIER FRONT UP; TO SCALE): ' + String(m.u.name).slice(0, 30));
     let xR = A1 ? A1.b[2] + gap : 0;
     if (ef) { const i0 = D.mark(); const A2 = place(() => dxf(D, ef), 'ELEVATION ALONG THE BOOM (TO SCALE): ' + String(m.pt.where).slice(0, 40)); if (A2) { D.move(i0, xR - A2.b[0], (A1 ? A1.b[3] : 0) - A2.b[3]); xR = D.bbox(i0)[2] + gap; } }
-    if (cf) { const sz = A1 ? (A1.b[3] - A1.b[1]) / (62 * 12) : 1, i0 = D.mark(); const A3 = place(() => dxf(D, cf, { kx: 12 * Math.max(0.3, sz) }), 'LOAD CHART (NOT TO SCALE): ' + String(m.chart.cfg.label || m.chart.cfg.id).slice(0, 50)); if (A3) { D.move(i0, xR - A3.b[0], (A1 ? A1.b[3] : 0) - A3.b[3]); const ch = m.chart, bb = D.bbox(i0);
-      const so = ch.source; [`RATING BASIS: ${ch.rb.text}`, `SOURCE: ${String(so.doc).slice(0, 60)}, REV. ${so.revision}, ${so.date}${so.page != null ? ', CHART P. ' + so.page : ''}`, ...(so.prelim || so.edited ? [`${so.prelim ? 'PRELIMINARY DOCUMENT' : ''}${so.prelim && so.edited ? '; ' : ''}${so.edited ? 'CHART EDITED IN THIS TOOL' : ''}`] : []),
-        `LOOKUP: NEXT LONGER BOOM, NEXT LARGER RADIUS${ch.interp ? ' (INTERPOLATION BETWEEN RADII ON)' : '; NO INTERPOLATION'}.`, 'BOLD STEP: BOOM IN USE; DASHED: THRESHOLDS (CAPACITY X THRESHOLD); CIRCLES: OPERATING POINTS.'].forEach((t, i) => D.text(lT, bb[0], bb[1] - (1.6 + 1.3 * i) * h, 0.75 * h, UP(t))); } }
+    if (cf && part !== 'pe') { const sz = A1 ? (A1.b[3] - A1.b[1]) / (62 * 12) : 1, i0 = D.mark(); const A3 = place(() => dxf(D, cf, { kx: 12 * Math.max(0.3, sz) }), 'LOAD CHART (NOT TO SCALE): ' + String(m.chart.cfg.label || m.chart.cfg.id).slice(0, 50)); if (A3) { D.move(i0, xR - A3.b[0], (A1 ? A1.b[3] : 0) - A3.b[3]); chartNotes(D, m, lT, h, D.bbox(i0)); } }
+    if (part) return;   // CPB: 'fig' / 'pe', the input table on the sheets after it
     const all = A1 ? A1.b : D.bbox(0); dxfTable(D, rows(m), all[0], all[1] - 3 * h);   // the input table under the plan (the elevation and the chart to its right)
   }
   window.CranePickCraneFig = { SRC, srcText, options, liftsOf, model, rows, valText, plan, elev, chart: chartFig, weights, svg, dxf, sheets, AT };

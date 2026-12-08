@@ -79,8 +79,11 @@ test('drawing set: sheet list, every sheet inside its border at a listed scale, 
   B.sheets.forEach(s => { assert.ok(!s.over, s.id + ' fits'); assert.ok(DS.SCALES.includes(s.k)); const bb = B.D.bbox(s.i0, s.i1); assert.ok(bb[0] >= s.ox - 1e-6 && bb[2] <= s.ox + s.W + 1e-6 && bb[1] >= -1e-6 && bb[3] <= s.H + 1e-6, `${s.id} inside its sheet`); });
   const txt = B.D.toDXF({ ltscale: 1 }), v = X.validate(txt); assert.ok(v.ok, v.errors.join('; ')); assert.ok(v.counts.TEXT > 100);
   ['C-SITE-POWER', 'C-CRANE', 'C-CRANE-MAT', 'C-BOOM', 'C-SWING', 'C-GIRDER', 'C-TBLK', 'C-BRDR'].forEach(l => assert.ok(v.layers.includes(l), 'layer ' + l));
-  // paper B and the half-size print of paper D build the same sheets
-  const Bb = DS.build(P, ctxOf(P), { paper: 'B' }); same(Bb.sheets.map(s => s.id), B.sheets.map(s => s.id)); assert.ok(X.validate(Bb.D.toDXF()).ok);
+  // the half-size print of paper D builds the same sheets; paper B (CPB, 2026-12-08): the sheets that do not fit its 14.75 x 7.75 in area at
+  // any scale split over numbered sheets "(i OF n)" (the drawing first, its tables and notes after; before: the same 6 ids, 4 of them over)
+  const Bb = DS.build(P, ctxOf(P), { paper: 'B' }); assert.ok(X.validate(Bb.D.toDXF()).ok); console.log('       paper B:', Bb.sheets.map(s => `${s.id} 1:${s.k}`).join(', '));
+  same(Bb.sheets.filter(s => !/p\d+$|^cover\d+$/.test(s.id)).map(s => s.id), B.sheets.map(s => s.id));
+  Bb.sheets.forEach(s => { assert.ok(!s.over, s.id + ' fits paper B'); const bb = Bb.D.bbox(s.i0, s.iC); assert.ok(bb[0] >= s.ox + 1.25 * s.k - 1e-6 && bb[2] <= s.ox + 16 * s.k + 1e-6 && bb[1] >= 2.25 * s.k - 1e-6 && bb[3] <= 10 * s.k + 1e-6, `${s.id} inside the paper-B drawing area`); });
   const Bh = DS.build(P, ctxOf(P), { paper: 'D', half: true }); assert.ok(/HALF SIZE/.test(textsOf(Bh, 'lift-k1')));
 });
 
@@ -99,6 +102,21 @@ test('sheet values = engine values (hand cases): cover, notes, lift plan, tandem
   assert.match(rg, /= 22,000 LB/); assert.match(rg, /28\.00'/, 'the CG dimension from end A'); assert.match(rg, /10\.00'/); assert.match(rg, /50\.00'/);
   const gd = textsOf(B, 'ground'); assert.match(gd, /CRANE A \| FL \(FRONT LEFT\) \| 41\.08/); assert.match(gd, /2,937/); assert.match(gd, /0\.73/); assert.match(gd, /4,000 PSF \(4\.00 KSF\)/); assert.match(gd, /4\.00 X 4\.00 FT X 12\.00 IN/);
   assert.match(gd, /CRANE 1 \| FL/); assert.match(gd, /ENTERED DATA/); assert.match(gd, /REPORT SEC\. 7/);
+});
+
+test('CPB (paper B): blockPages splits a table wider than the area by columns (key repeated) and a tall notes block by lines (numbering carried on); paper D call unchanged', () => {
+  const cols = ['SETUP', 'FLOAT / TRACK', ...Array.from({ length: 10 }, (_, i) => `COLUMN NUMBER ${i + 1} HEADING`)], rows = [['CRANE A', 'FL', ...cols.slice(2).map((c, i) => 'VALUE ' + i)]];
+  const tb = { t: 'table', key: 2, title: 'WIDE', cols, rows };
+  const D0 = DS.blockPages([tb], 14.75, 7.75); assert.equal(D0.length, 1); same(D0[0][0].b.cols, cols, 'without splitB: the table as it is (paper D)'); assert.equal(D0[0][0].b.title, 'WIDE');
+  const pg = DS.blockPages([tb], 14.75, 7.75, true), parts = [].concat(...pg).map(q => q.b);
+  assert.ok(parts.length >= 2, 'split over its columns: ' + parts.length);
+  parts.forEach((b, j) => { assert.equal(b.title, `WIDE (COLUMNS ${j + 1} OF ${parts.length})`); same(b.cols.slice(0, 2), ['SETUP', 'FLOAT / TRACK']); same(b.rows[0].slice(0, 2), ['CRANE A', 'FL']); });
+  same([].concat(...parts.map(b => b.cols.slice(2))), cols.slice(2), 'every column once, in order');
+  const nb = { t: 'notes', title: 'NOTES', lines: Array.from({ length: 80 }, (_, i) => `NOTE ${i + 1}`), wc: 90 };
+  const np = DS.blockPages([nb], 14.75, 7.75, true), nparts = [].concat(...np).map(q => q.b);
+  assert.ok(nparts.length >= 2); assert.equal(nparts[0].title, 'NOTES'); assert.equal(nparts[1].title, 'NOTES (CONTINUED)');
+  same(nparts.map(b => b.n0 || 0), nparts.map((b, j) => nparts.slice(0, j).reduce((a, q) => a + q.lines.length, 0)), 'numbering carried on');
+  same([].concat(...nparts.map(b => b.lines)), nb.lines);
 });
 
 test('drawing set without lifts: cover and notes only, the missing sheets listed', () => {
