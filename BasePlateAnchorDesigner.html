@@ -7874,6 +7874,11 @@ function buildSummary(pg){
     const w=el("div","errBox noPrint"); w.innerHTML="<b>"+BP_PED_UNCONF+"</b> ";
     const b=el("button",null,"Open 7a. Pedestal Reinforcement \u2197"); b.addEventListener("click",e=>{ e.preventDefault(); bpadGoInSec("inPed"); });
     w.appendChild(b); pg.appendChild(w); }
+  if(bpCircModel()==="chord"){   /* BCSQ-W (engineer decision 2026-12-08): chord method vs the exact circle (display only) */
+    const ws=bpChordWarnAll(bpChordExactCmp());
+    ws.forEach(t=>{ const w=el("div","warnBox",t+" "); const b=el("button","noPrint","Open Concrete Embedment ↗");
+      b.addEventListener("click",e=>{ e.preventDefault(); S.ui.tab="tabConc"; autosave(); buildTabs(); }); w.appendChild(b); pg.appendChild(w); });
+    if(ws.length) pg.appendChild(el("div","note",BP_CHORD_WARN_NOTE)); }
   if(Array.isArray(S.groups) && S.groups.length>1 && typeof bpGroupResultFor==="function"){   /* BC-3: every anchor group of the project */
     mkSection("smGroups","Anchor Groups in this Project",body=>{
       const t=el("table","tbl"); const hd=el("tr"); ["Group","Governing D/C","Check","Combination",""].forEach(x=>hd.appendChild(el("th",null,x))); t.appendChild(hd);
@@ -8190,6 +8195,45 @@ function bpCircCompare(){
   } finally { if(had) S.conc.circModel=keep; else delete S.conc.circModel; CC=CC0; }
   return rows;
 }
+/* BCSQ-W (engineer decision 2026-12-08, BCSQ-2 follow-up): with the chord method selected, the design is also worked
+   with the exact circle and a WARNING is shown where the chord-square φN_cbg or φV_cbg exceeds the exact-circle value by
+   more than 10 % (BP_CHORD_WARN). Display only: the capacities, DCRs and verdicts stay those of the selected method.
+   Returns null unless the pier is round and "chord" is selected; else per combination {name, N:{ch,ex,r,hefCh,hefEx}|null,
+   V:{ch,ex,r}|null} (null where the combination has no tension / shear demand), and the worst of each. S and CC are restored. */
+const BP_CHORD_WARN=0.10;
+function bpChordExactCmp(){
+  if(bpCircModel()!=="chord") return null;
+  const keep=S.conc.circModel, CC0=CC;
+  try{
+    const run=()=>{ const cc=computeAll(); CC=cc;
+      return cc.combos.map(c=>{ const cap=comboCapacities(cc,c), vd=(cap.sbkDem!==undefined? cap.sbkDem : c.Vres)||0;
+        return {name:c.name,T:c.Tu_group||0,V:vd,N:cap.tb.phiNcbg,hef:cap.tb.hef,Vc:cap.sbk.phiVcbg}; }); };
+    const ch=run(); S.conc.circModel="exact"; const ex=run();
+    const rows=ch.map((a,i)=>{ const b=ex[i];
+      return {name:a.name,
+        N:(a.T>1e-9 && b && b.N>0)? {ch:a.N,ex:b.N,r:a.N/b.N-1,hefCh:a.hef,hefEx:b.hef} : null,
+        V:(a.V>1e-9 && b && b.Vc>0)? {ch:a.Vc,ex:b.Vc,r:a.Vc/b.Vc-1} : null}; });
+    const worst=k=>rows.reduce((m,x)=>(x[k] && (!m || x[k].r>m[k].r))? x : m, null);
+    return {rows,wN:worst("N"),wV:worst("V")};
+  } catch(e){ return null; }
+  finally { S.conc.circModel=keep; CC=CC0; }
+}
+/* the warning texts of one combination's comparison row (empty when within 10 %) */
+function bpChordWarnTexts(row){
+  if(!row) return [];
+  const Fu=forceUnit(), ff=forceFactor(), pc=r=>fmt(100*r,0)+"%", out=[];
+  if(row.N && row.N.r>BP_CHORD_WARN) out.push("Chord-square φN_cbg = "+fmt(row.N.ch*ff,2)+" "+Fu+" is "+pc(row.N.r)+" above the exact-circle "+fmt(row.N.ex*ff,2)+" "+Fu+" (combination "+row.name+"; "+
+    (row.N.hefCh<row.N.hefEx-1e-9? "the square's §17.6.2.1.2 h′_ef reduction ("+fmt(row.N.hefCh,2)+" in against "+fmt(row.N.hefEx,2)+" in) shrinks A_Nco" : "the square's projected area and edge distances differ from the circle's")+"); consider the Exact circle method.");
+  if(row.V && row.V.r>BP_CHORD_WARN) out.push("Chord-square φV_cbg = "+fmt(row.V.ch*ff,2)+" "+Fu+" is "+pc(row.V.r)+" above the exact-circle "+fmt(row.V.ex*ff,2)+" "+Fu+" (combination "+row.name+"; the square's straight edges against the circle's tangent-edge model); consider the Exact circle method.");
+  return out;
+}
+/* the warnings for the whole design: the combination with the largest excess for φN_cbg and for φV_cbg */
+function bpChordWarnAll(cmp){
+  if(!cmp) return [];
+  const n=cmp.wN? bpChordWarnTexts({name:cmp.wN.name,N:cmp.wN.N,V:null}) : [], v=cmp.wV? bpChordWarnTexts({name:cmp.wV.name,N:null,V:cmp.wV.V}) : [];
+  return n.concat(v);
+}
+const BP_CHORD_WARN_NOTE="Chord method check against the exact circle: with “Equivalent square — chord through the anchor row” selected, the design is also worked with the exact circle and a warning is shown wherever the chord-square φN_cbg or φV_cbg exceeds the exact-circle value of the same combination by more than 10 % (engineer decision 2026-12-08). The square can give more than the circle because the rectangular §17.6.2.1.2 rule (ACI 318-19) reduces h_ef on the square, which shrinks A_Nco. The warning changes no capacity, DCR or verdict: the selected method governs.";
 /* plan figure: the pier circle, the anchors, the chords through the outermost rows (red), the chord square(s) and the
    inscribed square; the selected method's square drawn heavier */
 function bpCircModelFigure(body){
@@ -8268,6 +8312,7 @@ function bpCircModelCard(body){
   lines.forEach(([lab,fn])=>{ const tr=el("tr"); tr.appendChild(el("td","lft",lab)); rows.forEach(r=>{ const td=el("td",null,val(r,fn)); if(r.sel) td.style.fontWeight="bold"; tr.appendChild(td); }); t.appendChild(tr); });
   body.appendChild(t);
   body.appendChild(elH("div","note","Each column is the whole design worked with that method (every combination; the φN<sub>cbg</sub> and φV<sub>cbg</sub> shown are those of the combination with the largest breakout ratio). Only the selected method drives the checks, the Summary and the Report; the others are shown for comparison. The worked derivations of the selected method are on the Concrete Embedment tab."));
+  body.appendChild(el("div","note",BP_CHORD_WARN_NOTE));   /* BCSQ-W */
   bpadWorkedIn(body,[{card:"coTB",ci:S.detailCombo},{card:"coVB",ci:S.detailCombo}]);
 }
 function comboSelectorNote(pg){
@@ -8561,6 +8606,11 @@ function buildAnchorTab(pg){
 function buildConcTab(pg){
   comboSelector(pg);
   const c=CC.combos[S.detailCombo], cap=comboCapacities(CC,c);
+  const bpCW=bpChordExactCmp(), bpCWrow=bpCW? bpCW.rows[S.detailCombo] : null;   /* BCSQ-W: chord method vs the exact circle (display only) */
+  const bpCWshow=(body,kind)=>{ if(!bpCW) return; const row=bpCWrow? {name:bpCWrow.name,N:kind==="N"?bpCWrow.N:null,V:kind==="V"?bpCWrow.V:null} : null;
+    bpChordWarnTexts(row).forEach(t=>body.appendChild(el("div","warnBox",t)));
+    const x=row&&row[kind], sym=kind==="N"?"φN_cbg":"φV_cbg";
+    body.appendChild(el("div","note",(x? "Exact circle, same combination: "+sym+" = "+fmt(x.ex*forceFactor(),2)+" "+forceUnit()+" (chord square "+fmt(x.ch*forceFactor(),2)+" "+forceUnit()+", "+(x.r>=0?"+":"")+fmt(100*x.r,1)+" %). " : "")+BP_CHORD_WARN_NOTE)); };
   mkSection("coBrg","1. Concrete Bearing",body=>{ const b=bearingCheck(CC); renderSteps(body,b.steps);
     if(b.na) body.appendChild(el("div","okBox","Not applicable — open stand-off (no grout). Compression is carried by the anchor rods; see the rod compression check on the Anchor Bolts tab."));
     else if(b.basis==="moment") dcrBox(body,b.dcr,false,null);   /* DG1 Y-solution utilisation — not a stress ratio */
@@ -8605,7 +8655,8 @@ function buildConcTab(pg){
       dcrBox(body,c.Tu_group/cap.tb.phiNcbg,false,
         {load:c.Tu_group*forceFactor(),cap:cap.tb.phiNcbg*forceFactor(),unit:forceUnit(),
          loadSym:"N_ua",capSym:"\u03c6N_cbg",
-         basis:"ANCHOR GROUP, "+cap.nT+" anchors in tension \u2014 one shared breakout cone (\u00a717.6.2)"}); },pg);
+         basis:"ANCHOR GROUP, "+cap.nT+" anchors in tension \u2014 one shared breakout cone (\u00a717.6.2)"});
+      bpCWshow(body,"N"); },pg);
     mkSection("coSFB","4. Side-Face Blowout",body=>{ renderSteps(body,cap.sfb.steps);
       if(cap.sfb.na){ body.appendChild(el("div","warnBox","Not applicable — see condition above.")); }
       else if(cap.sfb.circ) dcrBox(body,cap.sfb.demand/cap.sfb.phiNsb,false,   /* BC-2: the governing edge chain */
@@ -8638,7 +8689,8 @@ function buildConcTab(pg){
       dcrBox(body,vd/cap.sbk.phiVcbg,false,
         {load:vd*forceFactor(),cap:cap.sbk.phiVcbg*forceFactor(),unit:forceUnit(),
          loadSym:"V_ua",capSym:"\u03c6V_cbg",
-         basis:"ANCHOR GROUP \u2014 one breakout wedge at the governing edge (\u00a717.7.2)"+(cap.sbk.torsion?"; torsion: the governing direction's case demand":"")}); } },pg);
+         basis:"ANCHOR GROUP \u2014 one breakout wedge at the governing edge (\u00a717.7.2)"+(cap.sbk.torsion?"; torsion: the governing direction's case demand":"")}); }
+      bpCWshow(body,"V"); },pg);
   } else {
     mkSection("coVBna","5. Concrete Breakout — Shear",body=>{
       body.appendChild(el("div","warnBox",cap.cageVSub? "The pier cage ties / spiral replace the concrete breakout in shear (§17.5.2.1(b)): see “Pier Cage as Anchor Reinforcement” above." : (S.vRebar.pieceType==="closedtie")?   /* RPT-1: ties are not hairpins */
@@ -13942,6 +13994,9 @@ function validateInputs(){
      configuration is worse than no table. Non-blocking errors still display. */
   const norm=errs.map(e=> (typeof e==="string")? {msg:e, block:false, code:null} : e);
   const blockers=norm.filter(e=>e.block);
+  /* BCSQ-W (engineer decision 2026-12-08): chord method vs the exact circle, the combinations with the largest excess
+     (display only; no capacity, DCR or verdict changes) */
+  if(!blockers.length && bpCircModel()==="chord") bpChordWarnAll(bpChordExactCmp()).forEach(t=>warns.push(t));
   if(box){
     box.innerHTML="";
     norm.forEach(e=>{ const d=el("div","valErr");

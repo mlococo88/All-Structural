@@ -120,6 +120,21 @@ async function checks(src) {
       out.blocked = ['inscribed', 'chord'].map(m => { run({ m, patch: wide }); return VALIDATION.errs.filter(e => /square/.test(e.msg)).map(e => e.msg); }).flat();
       run({ m: 'exact', patch: wide });
       out.notBlockedExact = VALIDATION.errs.length === 0;
+      /* 6. BCSQ-W: chord vs exact-circle warning (display only) */
+      out.warn = {};
+      for (const m of ['chord', 'exact', 'inscribed']) {
+        run({ m, combos: [{ name: 'U', P: 40, Vx: 10, Vy: 0, Mx: 0, My: 0 }] }); validateInputs();
+        const phi = comboCapacities(CC, CC.combos[0]).tb.phiNcbg, vphi = comboCapacities(CC, CC.combos[0]).sbk.phiVcbg, sBefore = JSON.stringify(S);
+        const cmp = bpChordExactCmp();
+        const phiAfter = comboCapacities(CC, CC.combos[0]).tb.phiNcbg, restoredS = JSON.stringify(S) === sBefore;
+        const page = id => { const p = document.getElementById(id); return p ? p.textContent : ''; };
+        S.detailCombo = 0; S.ui.tab = 'tabConc'; buildOutput(); const conc = page('page_tabConc');
+        S.ui.tab = 'tabSummary'; buildOutput(); const summ = page('page_tabSummary');
+        let rep = ''; try { buildPrintReport(); const h = document.getElementById('printReport'); rep = h ? h.textContent : ''; if (h) h.innerHTML = ''; } catch (e) { rep = 'ERR ' + e; }
+        const chk = conc.match(/Chord-square φN_cbg[^;]*/);
+        out.warn[m] = { warns: VALIDATION.warns.filter(t => /Chord-square/.test(t)), cmp: cmp && { N: cmp.rows[0].N, V: cmp.rows[0].V }, phi, vphi, phiAfter, restoredS,
+          conc: chk ? chk[0] : null, concNote: /Chord method check against the exact circle/.test(conc), summ: /Chord-square φN_cbg/.test(summ), rep: /Chord-square φN_cbg/.test(rep), repErr: rep.startsWith('ERR') ? rep : null };
+      }
       return out; }, { BUILD });
     if (args.shots) {
       fs.mkdirSync(args.shots, { recursive: true });
@@ -229,5 +244,21 @@ console.log('5. BCSQ-CAP pinned check case: chord square limited to √π·R');
   chk('inscribed square s = D/√2, not limited (0.707D < 0.886D) (in)', 2 * (ins.ca + 6), 25.455844, 1e-5);
   chk('inscribed φN_cbg unchanged (kip)', ins.phi, 36.12, 0.005);
   t('worked step shows min(chord, √π·R)', /\\min\\left\(2\\sqrt\{18\.000\^2-\(6\.000\)\^2\},\\ 31\.904\\right\)=\\min\(33\.941,\\ 31\.904\)=31\.904/.test(g.stepLines), g.stepLines.slice(0, 300)); }
+/* 6. BCSQ-W (engineer decision 2026-12-08): chord method → also the exact circle; warning when the chord-square φN_cbg / φV_cbg
+   exceeds the exact-circle value by more than 10 %. Display only. Check case (above): chord φN_cbg 46.65 vs exact 30.04 kip
+   (+55 %) → warning; φV_cbg 15.70 vs 16.60 kip (−5 %) → none; exact and inscribed → no warning. */
+console.log('6. BCSQ-W: chord-square vs exact-circle warning (display only)');
+{ const w = r.warn, t = (name, ok, extra) => { if (!ok) fail = true; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' ' + extra : ''}`); };
+  const c = w.chord, want = 'Chord-square φN_cbg = 46.65 kip is 55% above the exact-circle 30.04 kip (combination U; the square\'s §17.6.2.1.2 h′_ef reduction (6.63 in against 12.00 in) shrinks A_Nco); consider the Exact circle method.';
+  chk('chord: exact-circle φN_cbg of the same combination (kip)', c.cmp && c.cmp.N && c.cmp.N.ex, 30.043702, 1e-4);
+  chk('chord: excess φN_cbg', c.cmp && c.cmp.N && c.cmp.N.r, 46.653072 / 30.043702 - 1, 1e-6);
+  t('chord: the warning text (validation list)', c.warns.length === 1 && c.warns[0] === want, JSON.stringify(c.warns));
+  chk('chord: φV_cbg chord vs exact, excess (below 10 %, no warning)', c.cmp && c.cmp.V && c.cmp.V.r, 15.697 / 16.603 - 1, 2e-3);
+  t('chord: warning on the Concrete Embedment card, with the note', !!c.conc && c.concNote, c.conc || '');
+  t('chord: warning on the Summary', c.summ); t('chord: warning in the Report', c.rep && !c.repErr, c.repErr || '');
+  chk('chord: φN_cbg unchanged by the comparison (kip)', c.phiAfter, 46.653072, 1e-4); t('chord: S restored', c.restoredS);
+  for (const m of ['exact', 'inscribed']) { const x = w[m];
+    t(`${m}: no comparison, no warning (validation, Concrete card, Summary, Report)`, x.cmp === null && x.warns.length === 0 && !x.conc && !x.concNote && !x.summ && !x.rep); }
+  chk('exact: φN_cbg unchanged (kip)', w.exact.phi, 30.043702, 1e-4); chk('inscribed: φN_cbg unchanged (kip)', w.inscribed.phi, 36.122429, 1e-4); }
 console.log(fail ? 'FAIL' : 'PASS');
 process.exit(fail ? 1 : 0);
