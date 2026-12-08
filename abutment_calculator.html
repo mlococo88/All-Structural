@@ -957,6 +957,8 @@ function defaultState(){
     wing:wingDefault(true),         // WING (2026-10-20): wingwall module, panel I-13 (on with typical dimensions for a new project; a saved project without it opens with the wingwalls off)
     frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 },   // ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
     wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
+    stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
+    keeper:{ on:0, b:12, L:24, bar:"5", n:4, nk:1, prep:"roughened", Vu:0 },   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none)
     bwLL:{ mode:"wheel" },          // ABCHK: live load on top of the backwall (FHWA LRFD steel girder example, Design Step 7.5): "wheel" (design truck wheels on an equivalent strip) | "off"
     assumptions:"1. Backfill is free-draining granular material; hydrostatic pressure behind the wall is not developed above the modeled water table.\n2. Vertical component of live-load surcharge over the heel is neglected where it would increase stability (conservative) and included where it increases demand.\n3. Passive resistance in front of the toe is neglected unless explicitly enabled.\n4. Piles (if used) are vertical with a rigid cap; lateral pile analysis (p–y / LPILE) is performed outside this tool.",
     ui:{collapse:{}, tab:"tab-loads", rxView:"DC", vmSel:"ls:Strength I",
@@ -1847,7 +1849,7 @@ function migrate(){
     S.rx[t].length=N;
     S.rx[t].forEach(r=>{r.P=+r.P||0; r.Vx=+r.Vx||0; r.Vy=+r.Vy||0;});
   });
-  { const T0=defaultState(); ["frCalc","wsSub"].forEach(k=>{ if(!S[k]||typeof S[k]!=="object") S[k]=T0[k]; else Object.keys(T0[k]).forEach(q=>{ if(S[k][q]===undefined) S[k][q]=T0[k][q]; }); }); }   // ABFR, ABWSS (2026-12-08): additive, off
+  { const T0=defaultState(); ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(!S[k]||typeof S[k]!=="object") S[k]=T0[k]; else Object.keys(T0[k]).forEach(q=>{ if(S[k][q]===undefined) S[k][q]=T0[k][q]; }); }); }   // ABFR, ABWSS (2026-12-08): additive, off
   if(S.rxTUr!=null&&(!Array.isArray(S.rxTUr)||S.rxTUr.length!==N)) delete S.rxTUr;   // ABXC: the imported TU rise belongs to the pulled beam layout
   // default example reactions if all zero on truly fresh state handled in defaults below
   const p=S.piles;
@@ -2611,6 +2613,10 @@ function buildInputs(){
     ${selRow("Stem dowels into the footing","reinf.dwlEnd",[["hook","Standard 90° hook [5.10.8.2.4]"],["straight","Straight [5.10.8.2.1a]"]])}
     ${inpRow("Dowel lap with the stem bars (0 = not detailed)","reinf.dwlLap","in",{title:"Lap length provided between the footing dowels and the stem back-face bars above the construction joint. 0 = report the required Class A/B lap only [5.10.8.4.3a] (Tab 5 §5.2a)."})}
     ${inpRow("Bars spliced within the lap length","reinf.dwlPct","%",{title:"Share of the stem bars spliced within the required lap length: 100 % when every dowel laps at the joint; ≤ 50 % with staggered laps. Class A needs ≤ 50 % and A_s,prov ≥ 2·A_s,req [5.10.8.4.3a]."})}
+    ${iabType()==="integral"?"":`${selRow("Stem bar cut-off [5.10.8.1.2a]","stemCut.on",[[0,"None (all bars run to the top)"],[1,"Cut a share of the bars"]],{rebuild:true})}
+    ${+S.stemCut.on?`${inpRow("&nbsp;&nbsp;Share of the stem back-face bars cut","stemCut.frac","%",{title:"Alternate bars cut: 50 %. At most 50 % may stop at one section [5.10.8.1.2a]."})}
+    ${inpRow("&nbsp;&nbsp;Cut-off height above the top of footing z<sub>c</sub>","stemCut.zc","ft")}
+    <div class="in-note">The cut bars stop at z<sub>c</sub>; the others run to the top of the stem. Checked in Tab 5 §5.2c against the theoretical cut-off point, the extension max(d, 15d<sub>b</sub>, h<sub>stem</sub>/20) and ℓ<sub>d</sub>.</div>`:""}`}
     ${reinfRows("toe","Toe — bottom transverse")}
     ${reinfRows("heel","Heel — top transverse")}
     ${iabType()==="integral"?"":`<div class="subhead">Shrinkage &amp; temperature bars, each face [5.10.6] (Tab 5 §5.7a)</div>
@@ -2643,6 +2649,14 @@ function buildInputs(){
     ${S.frCalc.type==="user"?inpRow("Coefficient of friction μ","frCalc.mu","–"):`${selRow("Temperature","frCalc.temp",[["68","68 °F"],["-13","−13 °F"],["-40","−40 °F"]])}
     ${inpRow("Average bearing pressure on the PTFE","frCalc.p","ksi",{title:"Columns 0.5, 1.0, 2.0 and ≥ 3.0 ksi of Table 14.7.2.5-1; linear between them."})}`}
     <div class="in-note">FR = μ × (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>) of this abutment, unfactored, toward the toe at the seat, γ = 1.00 (Tab 1 §1.6b); it replaces the FR rows of panel I-5. Turn on only where the bearings here slide (PTFE / stainless steel); elastomeric pads are TU / CR·SH (panel I-6b).</div>`:""}
+    ${iabType()==="integral"?"":`<div class="subhead">Keeper block / shear key on the seat (transverse) [5.7.4.3, 14.6.3, 3.10.9]</div>
+    ${selRow("Design the keeper block by shear friction","keeper.on",[[0,"Off (detailed by others / standard sheet)"],[1,"On"]],{rebuild:true})}
+    ${+S.keeper.on?`${inpRow("Block width b (across the shear direction)","keeper.b","in")}${inpRow("Block length L (along the shear direction)","keeper.L","in")}
+    ${selRow("Bars crossing the interface, size","keeper.bar",Object.keys(BARS).map(k=>[k,"#"+k]))}${inpRow("&nbsp;&nbsp;number of bars","keeper.n","–")}
+    ${inpRow("Blocks resisting the force together","keeper.nk","–",{title:"1 = one block takes the whole transverse force in each direction."})}
+    ${selRow("Interface (block cast on the seat)","keeper.prep",[["roughened","Against hardened concrete, roughened ¼ in"],["smooth","Against hardened concrete, not roughened"],["monolithic","Cast monolithically"]])}
+    ${inpRow("Design force entered (0 = computed only)","keeper.Vu","kip",{title:"Used when larger than the computed force (strength transverse, Extreme Event I, minimum connection force)."})}
+    <div class="in-note">Interface shear of the block on the seat by shear friction, P<sub>c</sub> = 0 (Tab 5 §5.6b). The design force is the largest of the factored transverse superstructure force (strength), the transverse seismic force and the minimum connection force (Tab 3 §3.6), or the force entered.</div>`:""}`}
   `);
 
   /* ---- I-11 Seismic ---- */
@@ -4998,6 +5012,54 @@ function computeAll(){
     if(gv&&gv.r!==stemGov){ const c=gv.c; Object.assign(cS,{Vu:c.Vu, MuV:c.Mu, betaV:c.betaV, epsS:c.epsS, sxe:c.sxe, Vc:c.Vc, phiVn:c.phiVn, dcShear:c.dcShear, lsV:gv.r.ls, lblV:gv.r.lbl}); }
     R.stemDemV=gv?gv.r:stemGov; }
 
+  /* ABCUT (2026-12-08, engineer decision): stem back-face bar cut-off [5.10.8.1.2a], opt-in (panel I-9; off by default, nothing changes).
+     A share f of the stem bars stops at z_c above the top of the footing; the rest (1 − f) runs on. M_u(z) = the envelope over every limit state
+     of §5.2 of the §5.2b profile expression (stemProfAt); φM_n,r(z) of the continuing bars (A_s,r = (1 − f) A_s) with d(z) of the battered stem.
+     Theoretical cut-off z_t = the highest z where M_u(z) > φM_n,r(z) (0 when the continuing bars suffice everywhere). Checks: the cut bars extend
+     past z_t by ℓ_ext = max(d, 15 d_b, h_stem/20) and are developed from the base (z_c ≥ ℓ_d); the continuing bars extend ℓ_d past z_t within the
+     stem; at most 50 % cut at one section; minimum reinforcement of the continuing bars at z_c [5.6.3.3]. */
+  { const sc=S.stemCut||{};
+    if(+sc.on&&iabType()!=="integral"&&R.stemRecs&&R.stemRecs.length){
+      const bar=BARS[S.reinf.stem.size], sp=+S.reinf.stem.sp, hs=+g.hstem, f=Math.min(1,Math.max(0,(+sc.frac||0)/100)), zc=Math.max(0,+sc.zc||0);
+      const As=bar.Ab*12/sp, Asr=As*(1-f), ld=R.checks.stemFlex.ld, SL=abutStrainLim(), b1=Math.max(0.65,0.85-0.05*Math.max(0,m.fc-4)), G3=abutGamma3();
+      const recs=R.stemRecs.map(rec=>Object.assign({},R,{stemDem:Object.assign({},R.stemDem,rec)}));
+      const muAt=z=>{ let best=null; recs.forEach(Rr=>{ const q=stemProfAt(Rr,z); if(!best||q.Mu>best.Mu) best={Mu:q.Mu, ls:Rr.stemDem.ls}; }); return best; };
+      const capAt=z=>{ const tIn=(g.tsb-(g.tsb-g.tst)*z/hs)*12, d=tIn-m.coverT-bar.db/2, a=Asr*m.fy/(0.85*m.fc*12), cc=a/b1, et=cc>1e-9? 0.003*(d-cc)/cc : 1;
+        const phi=et>=SL.eTl?0.90:et<=SL.eCl?0.75:0.75+0.15*(et-SL.eCl)/(SL.eTl-SL.eCl); return {tIn, d, a, cc, et, phi, phiMn:phi*Asr*m.fy*(d-a/2)/12}; };
+      const short=z=>muAt(z).Mu-capAt(z).phiMn>1e-9;
+      const N=400; let zt=0, i0=-1;
+      for(let i=N;i>=0;i--){ if(short(hs*i/N)){ i0=i; break; } }
+      if(i0>=N) zt=hs;
+      else if(i0>=0){ let lo=hs*i0/N, hi=hs*(i0+1)/N; for(let k=0;k<60;k++){ const md=(lo+hi)/2; if(short(md)) lo=md; else hi=md; } zt=hi; }
+      const capT=capAt(zt), muT=muAt(zt), ext=Math.max(capT.d, 15*bar.db, hs*12/20), zReqExt=zt+ext/12, zReqDev=ld/12, zReq=Math.max(zReqExt,zReqDev);
+      const contAvail=(hs-zt)*12, capC=capAt(Math.min(zc,hs)), muC=muAt(Math.min(zc,hs)), Sc=12*capC.tIn*capC.tIn/6, Mcr=G3.g*1.6*R.matDer.fr*Sc/12, MuMin=Math.min(Mcr,1.33*muC.Mu);
+      R.stemCut={on:true, f, frac:f*100, zc, bar:S.reinf.stem.size, db:bar.db, As, Asr, ld, zt, i0, ztTop:i0>=N, muT, capT, ext, extD:capT.d, ext15:15*bar.db, extL:hs*12/20, zReqExt, zReqDev, zReq,
+        dc:zc>0? zReq/zc : Infinity, contAvail, dcCont:contAvail>0? ld/contAvail : Infinity, dcFrac:f/0.5, capC, muC, Sc, Mcr, MuMin, dcMin:capC.phiMn>0? MuMin/capC.phiMn : Infinity, gam3:G3.g};
+      if(!(zc>0)) warn("Stem bar cut-off (panel I-9): the cut-off height z_c is not entered; enter it or turn the cut-off off (Tab 5 §5.2c).");
+      if(zc>hs+1e-9) warn("Stem bar cut-off (panel I-9): z_c = "+fmt(zc,2)+" ft is above the stem height h_stem = "+fmt(hs,2)+" ft; the bars are not cut in the stem.");
+      if(i0>=N) warn("Stem bar cut-off: the continuing bars ("+fmt((1-f)*100,0)+" % of #"+S.reinf.stem.size+" @ "+fmt(sp,1)+" in) do not resist M_u at the top of the stem; no cut-off is possible with this share (Tab 5 §5.2c)."); } }
+  /* ABKEY (2026-12-08, engineer decision): keeper block / shear key on the bridge seat, interface shear by shear friction [5.7.4.3], opt-in (panel I-10).
+     Design force (transverse, at the seat) = the largest of: the factored transverse superstructure force of the strength limit states (Σγ·H_y of the
+     superstructure groups, every permutation) [14.6.3]; Extreme Event I, the transverse superstructure inertia EQ_sup,t [3.10.9.1]; the minimum
+     connection force F_conn,T [3.10.9.2]; an entered force. Shared by n_k blocks acting together. A_cv = b × L (the block footprint), A_vf = the bars
+     crossing it, P_c = 0, f_y ≤ 60 ksi, φ = 0.90 [5.5.4.2] in every limit state. */
+  { const kp=S.keeper||{};
+    if(+kp.on&&iabType()!=="integral"){
+      const PREPK={monolithic:{c:0.40,mu:1.4,K1:0.25,K2:1.5,name:"cast monolithically"}, roughened:{c:0.24,mu:1.0,K1:0.25,K2:1.5,name:"against hardened concrete, roughened ¼ in"},
+        smooth:{c:0.075,mu:0.6,K1:0.20,K2:0.8,name:"against hardened concrete, not roughened"}};
+      const pr=PREPK[kp.prep]||PREPK.roughened, bar=BARS[kp.bar]||BARS["5"], nb=Math.max(0,Math.round(+kp.n||0)), nk=Math.max(1,Math.round(+kp.nk||1));
+      const bK=Math.max(0,+kp.b||0), LK=Math.max(0,+kp.L||0), Acv=bK*LK, Avf=nb*bar.Ab, fyK=Math.min(+m.fy,60), fc=+m.fc;
+      const supK=new Set(["DCsup","DW","LL","BR","TU","TUr","CRSH","WS","WL","CE","FR","APdc","APdw","APll","APev"]);
+      let str={V:0, ls:"", lbl:""};
+      ["Strength I","Strength III","Strength V"].forEach(ls=>{ (R.permTables[ls]||[]).forEach(row=>{ let Hy=0; Object.keys(row.gset||{}).forEach(k=>{ if(supK.has(k)&&groups[k]) Hy+=row.gset[k]*groups[k].Hy; });
+        if(Math.abs(Hy)>str.V+1e-12) str={V:Math.abs(Hy), ls, lbl:row.lbl}; }); });
+      const eeT=(S.seismic.on&&R.seis&&isFinite(R.seis.EQtSup))? R.seis.EQtSup : 0, fC=R.seismic? (R.seismic.lon? R.seismic.lon.FconnT : R.seismic.Fconn) : 0, ent=Math.max(0,+kp.Vu||0);
+      const cand=[["str",str.V],["ee",eeT],["conn",fC],["ent",ent]], gov=cand.reduce((a,b)=>b[1]>a[1]+1e-12?b:a,["none",0]);
+      const VuT=gov[1], Vu=VuT/nk, Vraw=pr.c*Acv+pr.mu*(Avf*fyK), Vcap=Math.min(pr.K1*fc*Acv, pr.K2*Acv), Vn=Math.min(Vraw,Vcap), phiVn=0.90*Vn, AvfMin=0.05*Acv/fyK;
+      R.keeper={on:true, pr, prep:kp.prep||"roughened", bar:kp.bar, nb, nk, bK, LK, Acv, Avf, fyK, fc, str, eeT, fC, ent, gov:gov[0], VuT, Vu, Vraw, Vcap, Vn, phiVn, capGov:Vraw>Vcap,
+        AvfMin, minOK:Avf>=AvfMin-1e-12, dc:phiVn>0? Vu/phiVn : Infinity};
+      if(!(Acv>0)) warn("Keeper block (panel I-10): enter the block width and length (the interface area A_cv); Tab 5 §5.6b.","err");
+      if(!(VuT>0)) warn("Keeper block (panel I-10): no transverse design force at the seat (no transverse superstructure load, Extreme Event I off or no connection force, none entered); Tab 5 §5.6b."); } }
   /* ---- ABCHK: stem dowels into the footing — development (hooked 5.10.8.2.4a / straight 5.10.8.2.1a) in the footing depth,
      and the lap splice of the dowels with the stem bars [5.10.8.4.3a]. Dowels = the stem back-face bars (same size and spacing). ---- */
   {
@@ -5676,7 +5738,7 @@ function computeAll(){
     if(fpS.wing){ const Tw=wingDefault(false); ["ftBBar","ftBSp","ftTBar","ftTSp"].forEach(k=>{ if(fpS.wing[k]===Tw[k]) delete fpS.wing[k]; }); if(fpS.wing.ftBBar==="0") delete fpS.wing.ftBBar; if(fpS.wing.ftTBar==="0") delete fpS.wing.ftTBar; }   // ABM3   // ABR2: the new input at its default                                   // WING: wingwalls off leave the Input ID unchanged
     if(fpS.iab&&fpS.iab.type!=="integral"&&fpS.iab.type!=="semi") delete fpS.iab;  // IAB: a conventional abutment leaves the Input ID unchanged
     if(fpS.apSlab&&!fpS.apSlab.on) delete fpS.apSlab;                              // APS: no approach slab leaves the Input ID unchanged
-    ["frCalc","wsSub"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS: off leaves the Input ID unchanged
+    ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS, ABCUT, ABKEY: off leaves the Input ID unchanged
     if(fpS.rx) ["CE","FR"].forEach(t=>{ if(Array.isArray(fpS.rx[t])&&fpS.rx[t].every(r=>!(+r.P)&&!(+r.Vx)&&!(+r.Vy))) delete fpS.rx[t]; });   // ABCF: zero CE / FR rows leave the Input ID unchanged
     { const T=defaultState(), dropDef=(o,t,keys)=>{ if(o) keys.forEach(k=>{ if(JSON.stringify(o[k])===JSON.stringify(t[k])) delete o[k]; }); };   // ABCHK: new inputs at their default
       dropDef(fpS.mat,T.mat,["coverExp","coverCat","coverWcm","rebar"]); dropDef(fpS.fnd,T.fnd,["qnMode","qnC","qnPhi","qnGam","qnDw","qnIncl","qnDepth","SuSl","settleRef","globalRef"]);
@@ -5743,6 +5805,14 @@ function computeAll(){
   if(R.checks.dowel){ const dw=R.checks.dowel;   // ABCHK: stem dowels into the footing
     addD("dowelDev","Stem dowel development into the footing ["+(dw.hook?"5.10.8.2.4":"5.10.8.2.1a")+"]",dw.dc,"tab-struct",(dw.hook?"hooked ℓdh = ":"straight ℓd = ")+fmt(dw.lReq,1)+" in vs "+fmt(dw.lAv,1)+" in available");
     addD("dowelLap","Stem dowel lap splice [5.10.8.4.3a]",dw.dcLap??0,"tab-struct",dw.lapProv>0?"Class "+(dw.classA?"A":"B")+": "+fmt(dw.lapReq,1)+" in required vs "+fmt(dw.lapProv,1)+" in":"not detailed — provide ≥ "+fmt(dw.lapReq,1)+" in (Class "+(dw.classA?"A":"B")+")",!(dw.lapProv>0)); }
+  if(R.stemCut){ const C=R.stemCut;   // ABCUT (2026-12-08): Tab 5 §5.2c
+    addD("stemCut","Stem bar cut-off location [5.10.8.1.2a]",C.dc,"tab-struct",C.zc>0?("z_c "+fmt(C.zc,2)+" ft vs "+fmt(C.zReq,2)+" ft required (z_t "+fmt(C.zt,2)+" ft + "+fmt(C.ext,1)+" in; ℓ_d "+fmt(C.ld,1)+" in)"):"z_c not entered",false,C.zc>0?"":"z_c not entered — FAIL");
+    addD("stemCutCont","Stem continuing bars ℓ_d past the cut-off point [5.10.8.1.2a]",C.dcCont,"tab-struct","ℓ_d "+fmt(C.ld,1)+" in vs "+fmt(C.contAvail,1)+" in from z_t to the top of the stem");
+    addD("stemCutFrac","Stem bars cut at one section ≤ 50 % [5.10.8.1.2a]",C.dcFrac,"tab-struct",fmt(C.frac,0)+" % cut");
+    addD("stemCutMin","Stem continuing bars — min. reinf. at z_c [5.6.3.3]",C.dcMin,"tab-struct","φMn,r ≥ min(Mcr, 1.33Mu) at z_c"); }
+  if(R.keeper){ const K=R.keeper;   // ABKEY (2026-12-08): Tab 5 §5.6b
+    addD("keeper","Keeper block shear friction [5.7.4.3]",K.dc,"tab-struct",K.VuT>0?({str:"strength transverse ("+K.str.ls+")",ee:"Extreme Event I, transverse EQ_sup,t",conn:"minimum connection force [3.10.9]",ent:"entered force"}[K.gov]||"")+(K.nk>1?" / "+K.nk+" blocks":""):"no transverse design force");
+    addD("keeperMin","Keeper block minimum interface steel [5.7.4.2]",K.Acv>0? K.AvfMin/Math.max(1e-9,K.Avf) : 0,"tab-struct","A_vf ≥ 0.05 A_cv/f_y"); }
   [["bwFlex","Backwall flexure [5.6.3]","dcFlex"],["bwShear","Backwall shear [5.7.3]","dcShear"],
    ["stemFlex","Stem flexure [5.6.3]","dcFlex"],["stemShear","Stem shear [5.7.3]","dcShear"],
    ["toeFlex","Toe flexure [5.6.3]","dcFlex"],["toeShear","Toe shear [5.7.3]","dcShear"],
@@ -6691,7 +6761,8 @@ function svgIabSection(R){
 }
 
 /* ---------------- Dashboard ---------------- */
-const DASH_ANCHOR={pileGrp:"o-pgrp",pileGrpUp:"o-pgrp",ts_stem:"o-ts",ts_bw:"o-ts",ts_ftg:"o-ts",   // ABM8
+const DASH_ANCHOR={stemCut:"o-str-stemcut",stemCutCont:"o-str-stemcut",stemCutFrac:"o-str-stemcut",stemCutMin:"o-str-stemcut",keeper:"o-str-keeper",keeperMin:"o-str-keeper",   // ABCUT, ABKEY
+  pileGrp:"o-pgrp",pileGrpUp:"o-pgrp",ts_stem:"o-ts",ts_bw:"o-ts",ts_ftg:"o-ts",   // ABM8
   iabPile:"o-iab-pile",iabTip:"o-iab-pile",iabGeo:"o-iab-pile",iabUp:"o-iab-pile",iabGeoEE:"o-iab-pile",   // IAB; ABR2
   iabC1F:"o-str-Pile cap longitudinal (case 1)",iabC1V:"o-str-Pile cap longitudinal (case 1)",iabC1Min:"o-str-Pile cap longitudinal (case 1)",iabC1Crack:"o-str-Pile cap longitudinal (case 1)",
   iabC2F:"o-str-Integral wall horizontal (case 2)",iabC2V:"o-str-Integral wall horizontal (case 2)",iabC2Min:"o-str-Integral wall horizontal (case 2)",iabC2Crack:"o-str-Integral wall horizontal (case 2)",
@@ -8399,7 +8470,37 @@ function renderTabStruct(R){
         "\\varphi M_n(z) = \\varphi A_s f_y\\left(d(z) - \\tfrac{a}{2}\\right), \\quad d(z) = 12\\,t(z) - c_{wall} - \\tfrac{d_b}{2}, \\quad t(z) = t_{sb} - (t_{sb}-t_{st})\\dfrac{z}{h_{stem}}",
         `z = 0:\\ M_u = ${fmtT(pr[0].Mu)} = M_u\\ (\\S5.2),\\ \\varphi M_n = ${fmtT(pr[0].phiMn)}\\,; \\quad \\max_z M_u/\\varphi M_n = ${fmtT(dcMax,3)}`],
         abNL("Base values (r = 1) are the worked terms of §5.2.",[["h_eq:","held at its value for the stem base."],["EE wall inertia:","spread uniformly over the stem (its base moment equals the §5.2 term)."],
-          ["Bars:","the same A1 bars over the full stem height (no cut-off)."],["Figure only:","the design check is at the base (§5.2)."]]))}`); }
+          ["Bars:",R.stemCut?"φM<sub>n</sub> here is of all the A1 bars; the cut-off (panel I-9) is checked in <span class=\"xlink\" data-jump=\"tab-struct|o-str-stemcut\">§5.2c</span>.":"the same A1 bars over the full stem height (no cut-off)."],["Figure only:","the design check is at the base (§5.2)."]]))}`); }
+  /* ABCUT (2026-12-08): 5.2c stem bar cut-off [5.10.8.1.2a] (only when on, panel I-9) */
+  if(R.stemCut){ const C=R.stemCut, t=fmtT, mt=S.mat, N0=C.capT, Ct=C.capC;
+    h+=panel("o-str-stemcut","5.2c","Stem Bar Cut-off — Location, Extension and Development [5.10.8.1.2a]",`
+      ${abutWorkedIn([["tab-struct","o-str-stemprof","5.2b stem profile","M_u(z)"],["tab-struct","o-str-Stem","5.2 stem","ℓ_d of the stem bars"]])}
+      ${eqB("Continuing bars and their resistance","AASHTO LRFD 10th Ed. 5.6.3.2, 5.6.2.1, 5.5.4.2",[
+        `A_s = \\dfrac{12A_b}{s} = ${t(C.As,3)}\\ \\text{in}^2\\text{/ft}\\,, \\quad A_{s,r} = (1 - f)A_s = (1 - ${t(C.f,2)})(${t(C.As,3)}) = ${t(C.Asr,3)}\\ \\text{in}^2\\text{/ft}`,
+        `\\varphi M_{n,r}(z) = \\varphi A_{s,r} f_y\\left(d(z) - \\tfrac{a}{2}\\right)/12\\,, \\quad a = \\dfrac{A_{s,r}f_y}{0.85f'_c b} = \\dfrac{(${t(C.Asr,3)})(${t(+mt.fy,1)})}{0.85(${t(+mt.fc,1)})(12)} = ${t(N0.a,3)}\\ \\text{in}`],
+        "d(z) = 12 t(z) − c<sub>wall</sub> − d<sub>b</sub>/2 of the battered stem (as §5.2b); φ from the net tensile strain at each height.")}
+      ${eqB("Theoretical cut-off point z<sub>t</sub>","AASHTO LRFD 10th Ed. 5.10.8.1.2a",[
+        "z_t = \\text{the highest } z \\text{ where } M_u(z) > \\varphi M_{n,r}(z)",
+        C.i0<0? `M_u(z) \\le \\varphi M_{n,r}(z) \\text{ over the whole stem} \\;\\Rightarrow\\; z_t = 0`
+          : `z_t = ${t(C.zt,3)}\\ \\text{ft}:\\ M_u = ${t(C.muT.Mu)}\\ (${esc(C.muT.ls)}),\\ \\varphi M_{n,r} = ${t(N0.phi,3)}(${t(C.Asr,3)})(${t(+mt.fy,1)})(${t(N0.d)} - ${t(N0.a,3)}/2)/12 = ${t(N0.phiMn)}\\ \\text{kip-ft/ft}`,
+        `d(z_t) = ${t(N0.tIn)} - ${t(+mt.coverT,2)} - ${t(C.db/2,3)} = ${t(N0.d)}\\ \\text{in}`],
+        "M<sub>u</sub>(z) = the largest, over every limit state of §5.2 (Extreme Event I included when on), of the §5.2b profile expression; it holds h<sub>eq</sub> and the eccentric moment of the bearing reactions at their base values (as §5.2b). z<sub>t</sub> found on 400 stations and refined by bisection.")}
+      ${eqB("Required cut-off height","AASHTO LRFD 10th Ed. 5.10.8.1.2a, 5.10.8.2.1a",[
+        `\\ell_{ext} = \\max(d,\\ 15d_b,\\ h_{stem}/20) = \\max(${t(C.extD)},\\ 15(${t(C.db,3)}),\\ 12(${t(+S.geom.hstem)})/20) = \\max(${t(C.extD)},\\ ${t(C.ext15)},\\ ${t(C.extL)}) = ${t(C.ext)}\\ \\text{in}`,
+        `z_{req,1} = z_t + \\ell_{ext}/12 = ${t(C.zt,3)} + ${t(C.ext)}/12 = ${t(C.zReqExt,3)}\\ \\text{ft}\\,, \\quad z_{req,2} = \\ell_d/12 = ${t(C.ld,1)}/12 = ${t(C.zReqDev,3)}\\ \\text{ft (developed from the base)}`,
+        `z_{req} = \\max(z_{req,1},\\ z_{req,2}) = ${t(C.zReq,3)}\\ \\text{ft}\\,; \\quad z_c = ${t(C.zc,3)}\\ \\text{ft}`],
+        abNL("Extension and development:",[["ℓ<sub>ext</sub>:","the cut bars run past the point where they are no longer needed by the effective depth, 15 bar diameters or 1/20 of the span (here the stem height of the cantilever), the largest taken [5.10.8.1.2a]."],
+          ["ℓ<sub>d</sub>:","the cut bars are developed from the critical section at the top of the footing, where they are fully stressed; ℓ<sub>d</sub> of the stem bars from §5.2 (5.10.8.2.1a)."],
+          ["Continuing bars:","they extend ℓ<sub>d</sub> past z<sub>t</sub> [5.10.8.1.2a]; they are taken to run to the top of the stem (h<sub>stem</sub> − z<sub>t</sub> available)."]]))}
+      ${checkLine("Cut-off location",C.zc>0?`\\dfrac{z_{req}}{z_c} = \\dfrac{${t(C.zReq,3)}}{${t(C.zc,3)}}`:"z_c\\ \\text{not entered}",C.dc)}
+      ${checkLine("Continuing bars past z<sub>t</sub>",`\\dfrac{\\ell_d}{12(h_{stem} - z_t)} = \\dfrac{${t(C.ld,1)}}{${t(C.contAvail,1)}}`,C.dcCont)}
+      ${checkLine("Bars cut at one section",`\\dfrac{f}{0.50} = \\dfrac{${t(C.f,2)}}{0.50}`,C.dcFrac)}
+      ${eqB("Minimum reinforcement of the continuing bars at z<sub>c</sub>","AASHTO LRFD 10th Ed. 5.6.3.3",[
+        `M_{cr} = \\gamma_3\\gamma_1 f_r S_c/12 = ${t(C.gam3,2)}(1.6)(${t(R.matDer.fr,3)})(${t(C.Sc,0)})/12 = ${t(C.Mcr)}\\ \\text{kip-ft/ft}\\,, \\quad S_c = \\dfrac{12\\,t(z_c)^2}{6},\\ t(z_c) = ${t(Ct.tIn)}\\ \\text{in}`,
+        `M_{u,min} = \\min(M_{cr},\\ 1.33M_u(z_c)) = \\min(${t(C.Mcr)},\\ 1.33(${t(C.muC.Mu)})) = ${t(C.MuMin)}\\,, \\quad \\varphi M_{n,r}(z_c) = ${t(Ct.phiMn)}\\ \\text{kip-ft/ft}`])}
+      ${checkLine("Minimum reinforcement at z<sub>c</sub>",`\\dfrac{M_{u,min}}{\\varphi M_{n,r}} = \\dfrac{${t(C.MuMin)}}{${t(Ct.phiMn)}}`,C.dcMin)}
+      <div class="eq-note">${abNL("Notes:",[["Cut-off:","the share f of the stem back-face bars stops at z<sub>c</sub> (alternate bars: 50 %); the others run to the top of the stem (panel I-9)."],
+        ["Not checked here:","the shear condition at the cut-off in a tension zone and the lap of the stem bars with the dowels (§5.2a)."]])}</div>`); }
   const td=R.toeDem, cT=R.checks.toeFlex;
   const toeDemH = td.src==="bearing"
     ? eqB("Toe demands — upward bearing minus footing self-weight, at front face of stem","Design basis §8.3",[
@@ -8503,6 +8604,29 @@ function renderTabStruct(R){
     ${sm.stm?`<div class="checkline fail"><span class="flagchip warn">STM REQUIRED</span> Bearing stress q<sub>b</sub> exceeds 0.6·q<sub>R</sub> — perform a strut-and-tie evaluation [5.8] for the bearing-zone splitting reinforcement.</div>`:`<div class="checkline pass"><span class="flagchip pass">OK</span> Bearing stress is moderate (q<sub>b</sub> ≤ 0.6·q<sub>R</sub>); a standard seat mat is adequate without a dedicated STM.</div>`}
   `);
 
+  /* ---- ABKEY (2026-12-08): 5.6b keeper block / shear key by shear friction [5.7.4.3] (only when on, panel I-10) ---- */
+  if(R.keeper){ const K=R.keeper, t=fmtT, pr=K.pr, bK=BARS[K.bar]||BARS["5"];
+    const govT={str:"strength, transverse superstructure force",ee:"Extreme Event I, transverse superstructure inertia",conn:"minimum connection force [3.10.9]",ent:"force entered (panel I-10)",none:"none"}[K.gov];
+    h+=panel("o-str-keeper","5.6b","Keeper Block / Shear Key — Shear Friction [AASHTO 5.7.4.3, 14.6.3, 3.10.9]",`
+      ${govNote("Design force: "+govT)}
+      ${abutWorkedIn([["tab-comb","","Tab 2 load combinations","Σγ·H_y of the superstructure groups"],["tab-stab","o-seis","3.6 minimum connection force","F_conn,T"]])}
+      ${eqB("Transverse design force at the seat","AASHTO LRFD 10th Ed. 14.6.3, 3.10.9.1, 3.10.9.2, Table 3.4.1-1",[
+        `V_{str} = \\max_{\\text{Str I, III, V}} \\left|\\Sigma\\,\\gamma_i H_{y,i}\\right|_{\\text{superstructure}} = ${t(K.str.V,3)}\\ \\text{kip}${K.str.ls?`\\ (${esc(K.str.ls)})`:""}`,
+        `V_{EE} = EQ_{sup,t} = ${S.seismic.on?t(K.eeT,3)+"\\ \\text{kip}":"\\text{— (Extreme Event I off)}"}\\,, \\quad F_{conn,T} = ${K.fC>0?t(K.fC,3)+"\\ \\text{kip}":"\\text{—}"}\\,, \\quad V_{ent} = ${t(K.ent,2)}\\ \\text{kip}`,
+        `V_u = \\dfrac{\\max(V_{str},\\ V_{EE},\\ F_{conn,T},\\ V_{ent})}{n_k} = \\dfrac{${t(K.VuT,3)}}{${K.nk}} = ${t(K.Vu,3)}\\ \\text{kip per block}`],
+        abNL("Force:",[["Strength:","the transverse force the bearings bring to the seat: γ·H<sub>y</sub> of WS, WL, BR, TU, CR·SH, CE and FR (the superstructure groups, every permutation of Strength I, III and V; Tab 2); the whole of it to the keeper (no share to the bearings' shear stiffness)."],
+          ["Extreme Event I:","the transverse superstructure inertia A<sub>s</sub>(DC + DW)·s<sub>EQ,t</sub> (or the analysis force), Tab 3 <span class=\"xlink\" data-jump=\"tab-stab|o-mo\">§3.6a</span>."],
+          ["Minimum:","the connection force of 3.10.9 (Tab 3 <span class=\"xlink\" data-jump=\"tab-stab|o-seis\">§3.6</span>), transverse."]]))}
+      ${eqB("Interface shear resistance of the block on the seat","AASHTO LRFD 10th Ed. 5.7.4.3 (Eqs. 5.7.4.3-3, -4, -5), 5.7.4.4, 5.5.4.2",[
+        `A_{cv} = bL = (${t(K.bK,1)})(${t(K.LK,1)}) = ${t(K.Acv,1)}\\ \\text{in}^2\\,, \\quad A_{vf} = n A_b = ${K.nb}(${t(bK.Ab,2)}) = ${t(K.Avf,3)}\\ \\text{in}^2\\,, \\quad f_y = \\min(${t(+S.mat.fy,1)},\\ 60) = ${t(K.fyK,1)}\\ \\text{ksi}`,
+        `V_{ni} = cA_{cv} + \\mu(A_{vf}f_y + P_c) = ${t(pr.c,3)}(${t(K.Acv,1)}) + ${t(pr.mu,2)}((${t(K.Avf,3)})(${t(K.fyK,1)}) + 0) = ${t(K.Vraw,2)}\\ \\text{kip}`,
+        `V_{ni} \\le \\min(K_1f'_cA_{cv},\\ K_2A_{cv}) = \\min(${t(pr.K1,2)}(${t(K.fc,1)})(${t(K.Acv,1)}),\\ ${t(pr.K2,1)}(${t(K.Acv,1)})) = ${t(K.Vcap,2)}\\ \\text{kip}${K.capGov?"\\ (\\text{governs})":""}`,
+        `\\varphi V_{ni} = 0.90(${t(K.Vn,2)}) = ${t(K.phiVn,2)}\\ \\text{kip}`],
+        abNL("Interface: "+esc(pr.name)+" — c = "+fmt(pr.c,3)+" ksi, μ = "+fmt(pr.mu,2)+", K₁ = "+fmt(pr.K1,2)+", K₂ = "+fmt(pr.K2,1)+" ksi [5.7.4.4].",[["P<sub>c</sub> = 0:","no permanent compression across the block's interface is counted."],
+          ["φ = 0.90","in every limit state, Extreme Event I included (as the stem-base shear friction, §5.5)."],["Not checked here:","the block's own flexure and the anchorage (hooks) of the bars on each side of the interface, and the anchor bolts (14.8.3)."]]))}
+      ${checkLine("Keeper block shear friction",`\\dfrac{V_u}{\\varphi V_{ni}} = \\dfrac{${t(K.Vu,3)}}{${t(K.phiVn,2)}}`,K.dc)}
+      <div class="checkline ${K.minOK?"pass":"fail"}"><span class="flagchip ${K.minOK?"pass":"fail"}">${K.minOK?"PASS":"FAIL"}</span>
+        Minimum interface steel A<sub>vf</sub> = ${fmt(K.Avf,3)} in² ${K.minOK?"≥":"<"} 0.05·A<sub>cv</sub>/f<sub>y</sub> = ${fmt(K.AvfMin,3)} in² [5.7.4.2]</div>`); }
   /* ---- 5.7a ABM8: shrinkage & temperature bars provided [5.10.6] ---- */
   if(R.checks.ts){ const t=fmtT, rows=Object.values(R.checks.ts);
     h+=panel("o-ts","5.7a","Shrinkage & Temperature Reinforcement Provided [AASHTO 5.10.6]",
@@ -12332,7 +12456,7 @@ document.addEventListener("change",ev=>{
   const ownPre=(p==="own.owner"||p==="longit.material"||p==="iab.type"||p==="fnd.branch")?ownDefMap():null;   // OWNB: owner defaults before the change (ABR1: some depend on the abutment type and foundation)
   const raw=el.value;
   const num=Number(raw);
-  const v=(raw!==""&&!isNaN(num)&&!["soil.method","fnd.branch","fnd.matl","beams.mode","piles.mode","dist.model","ui.rxView","reinf.bw.size","reinf.stem.size","reinf.toe.size","reinf.heel.size","reinf.stemH.size","reinf.bwH.size","reinf.ftgL.size","reinf.gammaE","joint.prep","frCalc.type","frCalc.temp","piles.pileShape","bearing.seatBar","longit.material","longit.climate","wing.hSize","wing.vSize","wing.ftBBar","wing.ftTBar","iab.capBar","iab.hBar","iab.vBar","iab.stBar","apSlab.sBar","apSlab.hBar","apSlab.aBar","apSlab.dBar","apSlab.tBar"].includes(p))?num:raw;   // APS: bar sizes stay strings
+  const v=(raw!==""&&!isNaN(num)&&!["soil.method","fnd.branch","fnd.matl","beams.mode","piles.mode","dist.model","ui.rxView","reinf.bw.size","reinf.stem.size","reinf.toe.size","reinf.heel.size","reinf.stemH.size","reinf.bwH.size","reinf.ftgL.size","reinf.gammaE","joint.prep","frCalc.type","frCalc.temp","keeper.prep","keeper.bar","piles.pileShape","bearing.seatBar","longit.material","longit.climate","wing.hSize","wing.vSize","wing.ftBBar","wing.ftTBar","iab.capBar","iab.hBar","iab.vBar","iab.stBar","apSlab.sBar","apSlab.hBar","apSlab.aBar","apSlab.dBar","apSlab.tBar"].includes(p))?num:raw;   // APS: bar sizes stay strings
   setPath(S,p,p==="reinf.gammaE"?Number(raw):v);
   if(p==="beams.N"){ S.beams.N=+raw; }
   if(p==="piles.nRows") S.piles.nRows=+raw;
