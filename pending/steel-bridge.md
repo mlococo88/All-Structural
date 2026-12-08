@@ -46,3 +46,43 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
   - Matched (to the example's rounding): every section property of Tables 3-4 and 3-5 (steel, 3n, n, steel + bars); positive M_p (7535.4 exact vs 7538 kip-ft from rounded arms), Y-bar, D_cp = 0, M_AD, M_y (4677 kip-ft), M_n = 1.3R_hM_y = 6080 kip-ft, ductility 0.42D_t; Strength I and Service II flange stresses at both sections; pier PNA, D_c = 30.39 in, R_b = 1.0, λ_f, λ_pf, r_t, F_nc = 50 ksi with the example's C_b = 1.294, f_bu = 48.67 ksi; V_n unstiffened 305.6 and stiffened (d_o = 120 in) 515.8 kip; K_g of the regions and the interior-girder distribution factors (0.472 / 0.696 / 0.750 / 0.935); Category C' fatigue: Fatigue I, (ΔF)_n = 12.0 ksi.
   - Differences explained (pinned with the reason): edition (L_p factor 1.0 → 1.1; C_b equation; fatigue γ 1.50/0.75 → 1.75/0.80, so the C' ADTT threshold 745 → 974 and the Fatigue I range 11.24 → 13.11 ksi); assumption (D_t of M_n counts the haunch, 66.375 vs 63.625 in, same M_n here); the example's L_r = 23.98 ft is close to π r_t √(E/F_yc), not √(E/F_yr).
   - Still open: the FHWA Steel Bridge Design Handbook Design Example 2A (FHWA-IF-12-052, 5th Ed.) is App. A6 / moment redistribution at the pier, which this app does not have; not compared. SBPUB-1 (the LTB F_yr) decided 2026-12-08 and built (SBLTB, Audit list above).
+- 2026-12-08, from a Revit/Dynamo chat (engineer's request): **Export to Revit with true 3D girder geometry (planned feature, not started).** The engineer wants this app to export a fully detailed steel superstructure to Revit 2025, with each girder at its true elevations, which differ at the two ends, follow the grade and vertical curve, and step across the deck's cross slope. Today the app models every girder at one elevation. No computed design result changes; geometry and export only. One step per PR; confirm scope with the engineer before each step (larger work).
+  - **How the Revit side works (proven end to end on a single-span, 30° skew DOT sample bridge, Dec 2026; 0 failures):** there is no plug-in and no live link; work PCs block both. The app downloads one JSON **model file** of exact closed solids, and one generic **builder** (a Dynamo graph with an embedded CPython3 script, Revit 2025) reads it and builds the elements.
+    - Concrete becomes Structural Foundation families, from tessellated solids.
+    - Steel becomes DirectShapes (Structural Framing / Structural Connections), or families later.
+    - Rebar is hosted Rebar.
+    - Every element is tagged by Comments `<tag> | <id> | <name>`, so a re-run replaces its own output.
+    - Reference implementation and its LESSONS.md / HANDOFF.md: repo `mlococo88/Temp_App_ouputs`, folder `Stewartstown_16312_Dynamo/` (`src/geom.js` geometry helpers, `build_bridge.py` builder, `tools/check_mesh.py` pre-flight). **Read LESSONS.md first.**
+    - Next step (engineer, 2026-12-08): make the builder generic (a project header: tag, level, datum elevation, units) and keep it as a **shared toolkit** for many apps. Its home (this repo vs. `structural-projects`) is not chosen yet. Per CLAUDE.md §3 the browser half would be one shared file (e.g. `shared/revit-export.js`, global `window.SharedRevitExport`) holding the geometry helpers, the mesh checks and the download. Ask before creating it.
+  - **Geometry source: Bridge Geometry, not new inputs here.** `Bridge Geometry.html` already has the alignment, PVI profile with vertical curves, crown / superelevation (incl. the transition table, BGX6), the construction reference line, girder layout per-span chords, HMA, and deck and beam-seat elevations. Proposed: a new hand-off channel, e.g. `bridgeSuite.v1.deckGeometry` (schema `bridge-deck-geometry`), from Bridge Geometry to this app. It would carry, for each girder line, stations along the line (at least every support, splice, section change and every ~5 ft) with x, y (ft, a common local frame plus the State Plane origin and rotation), top of deck elevation, cross slope at the girder, deck thickness and haunch. That is a cross-tool connection: HANDOFF.md new section, both tools in one PR (CLAUDE.md §7), click-only Load with the usual source record and stale banner, saved-data rules §5 (new optional project field only). A note pointing here is in pending/Bridge Geometry.md.
+  - **Top of steel (TOS) per girder.** At every station: TOS = top of deck − slab thickness (`deck.ts`, or the deck tab's actual value) − haunch at that point. The haunch comes from the design haunch over the bearings and the camber (below), so state which.
+  - **Two states, user toggle on the export:**
+    - (a) *Final*: steel under full dead load, TOS = the line above. This is for coordination and clash checks.
+    - (b) *As fabricated / no load*: (a) plus the camber ordinates the app already computes (DC1, DC2, DW deflections reversed, plus the vertical-curve and grade ordinates). This is for detailing review.
+
+    State in the tool and the report which state the export is in, and the camber basis (CLAUDE.md §6).
+  - **Girder solid, exactly.**
+    - **Webs plumb**, never rotated to the cross slope. The cross slope is taken by the haunch; flanges are level across their width (the usual practice; make it a stated assumption, with a question to the engineer whether a sloped-flange option is wanted).
+    - Build each girder as a **loft of its I-section** placed at the stations along its 3D TOS line (the plan chord per span from Bridge Geometry). Use the real plate sizes of each field section, flange width and thickness changes at their transition points with the 2.5:1 taper (or the app's detail) as extra sections, and the web depth constant to the top of the web.
+    - Girder ends: cut on the bearing line skew (end plate / end distance as detailed).
+  - **Everything attached, placed in the girder's own 3D frame (station, offset, elevation):**
+    - Bearing stiffeners, intermediate stiffeners and connection plates: the stiffener module's sizes and spacing, clipped corners, plumb.
+    - Field splices: flange and web splice plates, fills and **every bolt** (bolt pattern from `engine/splices.js` / `splplace.js`).
+    - Shear studs: rows and pitch from `engine/studs.js`.
+    - Cross frames / diaphragms (`engine/crossframes.js`, `framing.js`): working points on the two adjacent girders at their own elevations, so the members come out sloped as built; gussets, angles / channels / W shapes as designed.
+    - Bearings and sole plates: sole plate **bevelled to the girder's end slope**. Each bearing sits on its own seat elevation (Bridge Geometry's beam-seat elevations; flag a difference against TOS − girder depth − bearing height − sole plate beyond a tolerance).
+    - Optional: deck slab, haunches (varying, as computed) and barriers, as concrete, so the export shows the whole superstructure.
+  - **Parameters on each element** (so Revit can schedule): piece mark, plate size, grade, weight, girder / field section, and for bolts the size, grade and count. The Revit builder writes them from a `params` map per component (extend the model-file format; keep the version number).
+  - **Performance:** thousands of bolts and studs. Export one solid per bolt / stud type plus its placements (insert points and direction). The builder makes one and copies it (`ElementTransformUtils.CopyElement`), the method that fixed Revit's random refusals of identical rebar. Don't export a separate mesh per bolt.
+  - **Must-follow lessons from the trial (details in LESSONS.md):**
+    - Every solid closed and outward-wound, with no sliver triangles (best-ear clipping; "ladder" caps on long strips) and no self-crossing outlines. At acute skew corners an inside offset overshoots its miter: trim the loop.
+    - Coordinates exported to 1e-6 ft (1e-4 rounding warped flat faces). The JSON is ASCII-only.
+    - Run a mesh check (closure, slivers, warp, 3D self-intersection) in the app before the download is allowed.
+    - In the builder's Python: no `+`/`-` on XYZ (use `.Add` / `.Subtract`).
+  - **Also worth offering with it:** an IFC export (Revit links IFC with no Dynamo), as a second button.
+  - Questions for the engineer before building:
+    - (1) Default state, final or no-load?
+    - (2) Flanges level (webs plumb) as the only option?
+    - (3) Is the deck in this app's export, or only steel?
+    - (4) Where does the shared Revit toolkit live?
+    - (5) Is the new Bridge Geometry → Steel Bridge channel approved?
