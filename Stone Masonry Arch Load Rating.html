@@ -9615,8 +9615,12 @@ function section(p,M,veh,pos,dir,govSec){
         "branch of Std. Spec. 6.4 applied at that node."],
         ["Concentrated rows:","A row marked <b>6.4.1 concentrated</b> is one where the "+
         "axle landed on cover shallower than "+nfx(ARCH.SHALLOW_FILL,1)+" ft: it is not dispersed through the "+
-        "fill at all, so the width shown is the Art. 3.24.3.2 distribution width E = 4 + 0.06S and the length "+
-        "shown is the node's own tributary length, over which its share of the strip load is carried."]]).concat([
+        "fill at all, so the width shown is the shallow-fill distribution width E ("+   /* ARNW (2026-12-08): the basis in use, was always "E = 4 + 0.06S" */
+        ((p.shallowE==="slab")?"Art. 3.24.3.2, E = 4 + 0.06S = "+nfx(ARCH.shallowWidth(p),3)+" ft":"the tire contact width, "+nfx(ARCH.shallowWidth(p),3)+" ft; the shallow-fill width selector")+
+        ") and the length shown is the node's own tributary length, over which its share of the strip load is carried."],
+        ["Credited spread rows:","A row marked <b>6.4.1 at rH</b> is one where the axle landed on cover shallower than "+
+        nfx(ARCH.SHALLOW_FILL,1)+" ft and the fill spread credit selected on the input panel applies there: L_s = ℓ_t + rH and "+
+        "w_t = b_t + rH, merged over (s_g + w_t) where the wheel lines overlap, as in Art. 6.4.2."]]).concat([
       ["q_j = p × b × trib length","is the equivalent nodal load, and includes impact when the local impact basis is "+
      "selected; the pressure column is q_j divided by the tributary length, so the two are always consistent."],
       ["The tributary length is measured on the extrados,","where the pressure is delivered, not on the arch "+
@@ -9947,16 +9951,27 @@ function worked(p,M,veh,pos,dir,i){
         `carries load, not only this one.`]])});
   }else{
   if(concAx.length){
-    const E2=ARCH.shallowWidth(p);
+    /* ARNW (2026-12-08): the note follows what the solver does with each 6.4.1 axle (nodalLL / llRegime): concentrated
+       over the width E of the selected basis (tire contact width or E = 4 + 0.06S) where no spread is credited at that
+       axle, or spread at the credited rate r (L_s = l_t + rH, w_t = b_t + rH) where one is. It used to say every such axle
+       was concentrated over E = 4 + 0.06S, whatever the credit and the width basis. */
+    const E2=ARCH.shallowWidth(p), slabE=(p.shallowE==="slab");
+    const cPt=concAx.filter(xa=>!(ARCH.llRegime(M,xa).r>0)), cSp=concAx.filter(xa=>ARCH.llRegime(M,xa).r>0);
+    const rSp=cSp.length?ARCH.llRegime(M,cSp[0]).r:0;
+    const xs=a=>a.map(x=>nfx(x,2)).join(", ");
     h+=msg("warn","Some axles at this position are governed by Std. Spec. 6.4.1, not 6.4.2",
       R.arNL(`${concAx.length} of this vehicle's axles land on cover shallower than ${nfx(ARCH.SHALLOW_FILL,1)} ft `+   /* ARNL */
-      `(at x = ${concAx.map(x=>nfx(x,2)).join(", ")} ft).`,[
-        ["Not dispersed:",`Those axles are <b>not</b> dispersed through the fill: `+
-      `Art. 6.4.1 carries them to the ring as concentrated loads distributed only across the width, over `+
-      `E = 4 + 0.06S = ${nfx(E2,3)} ft per Art. 3.24.3.2.`],
-        ["Below:",`The 1.75H geometry worked immediately below applies `+
+      `(at x = ${xs(concAx)} ft).`,[].concat(
+        cPt.length?[["Concentrated:",`The axle${cPt.length>1?"s":""} at x = ${xs(cPt)} ft ${cPt.length>1?"are":"is"} <b>not</b> dispersed through the fill: `+
+      `Art. 6.4.1 carries ${cPt.length>1?"them":"it"} to the ring as concentrated loads distributed only across the width, over `+
+      (slabE?`E = 4 + 0.06S = ${nfx(E2,3)} ft per Art. 3.24.3.2`:`the tire contact width E = b_t = ${nfx(E2,3)} ft (the shallow-fill width selector)`)+
+      (cPt.some(xa=>ARCH.llRegime(M,xa).lrfdCut)?` (cover there below the ${nfx(ARCH.LRFD_MIN_FILL,1)} ft the LRFD spread needs, AASHTO LRFD 10th Ed. Art. 3.6.1.2.6a)`:"")+`.`]]:[],
+        cSp.length?[["Credited spread:",`The axle${cSp.length>1?"s":""} at x = ${xs(cSp)} ft take${cSp.length>1?"":"s"} the fill spread credit `+
+      `selected on the input panel, ${nfx(rSp,2)}H in both directions (L_s = ℓ_t + ${nfx(rSp,2)}H, w_t = b_t + ${nfx(rSp,2)}H, `+
+      `with H the cover at this node), as the solver loads ${cSp.length>1?"them":"it"}; ${cSp.length>1?"their":"its"} own geometry is worked in ${cSp.length>1?"their":"its"} pressure step below.`]]:[],
+        [["Below:",`The 1.75H geometry worked immediately below applies `+
       `only to the remaining axles, which land on 2 ft of cover or more.`],
-        ["Nodal load:",`The nodal load q that closes this section includes both contributions.`]]));
+        ["Nodal load:",`The nodal load q that closes this section includes every contribution.`]])));
   }
   h+=step({label:"Longitudinal spread length",ref:"Std Spec 6.4",
     sym:dTW.tire?"L_s=\\ell_t+1.75H":"L_s=1.75H",
@@ -9989,30 +10004,65 @@ function worked(p,M,veh,pos,dir,i){
         :sbK.capped?`One truck governs; its spread is limited to the ${nfx(sbK.capW,2)} ft barrel width (Std. Spec. 6.4.2), so κ > 1.`
         :`With a ${nfx(sbK.clr,2)} ft gap between adjacent trucks and w_t = ${nfx(wt,4)} ft their spreads do not meet, so κ = 1.`)});
 
+  /* ARNW (2026-12-08): the contributions are read from the solver's own per-axle split (nodalLLByAxle), as the Live Load
+     tab's worked example since LLW (2026-11-07): a spread axle gives p_i = f_i·p0·κ, f_i the share of this node's extrados
+     tributary its footprint covers (coverFrac, as nodalLL); an axle on the credited 6.4.1 spread uses L_s = l_t + rH and
+     w_t = b_t + rH; a concentrated 6.4.1 axle gives this node its interpolation share of the strip load w. Before, every
+     axle with |x_node − x_axle| <= L_s/2 counted in full at the 1.75H pressure, whatever its branch, so the printed q_j
+     could differ from the solver's (default project, HS20: 0.453 printed against 0.209 k/ft at node 1). */
   const contrib=[];
-  if(i>0&&i<M.nN-1)for(const ax of veh.axles){
-    const xa=(dir>0)?pos+ax.x:pos+maxOff-ax.x;
-    if(ARCH.coverFrac(ARCH.tribSpan(M,i),xa-Ls/2,xa+Ls/2)>0)contrib.push({ax,xa,
-      p:(merged?ax.P/(wEff*Ls):(ax.P/2)/(wEff*Ls))*kW});
+  if(i>0&&i<M.nN-1){
+    const BA=ARCH.nodalLLByAxle(M,veh,pos,dir), TJ=ARCH.tribSpan(M,i);
+    veh.axles.forEach((ax,ai)=>{
+      const xa=(dir>0)?pos+ax.x:pos+maxOff-ax.x;
+      const reg=ARCH.llRegime(M,xa), pp=BA.axP[ai][i];
+      if(!(pp>0))return;
+      if(reg.conc&&!(reg.r>0)){
+        const kC=ARCH.sideBySide(p,reg.E,true).kappa;
+        contrib.push({ax,xa,conc:true,w:ARCH.stripLoadConc(ax.P,reg.E)*kC,share:BA.axQ[ai][i],kC,p:pp,E:reg.E,Hax:reg.H});
+      }else{
+        const cr=(reg.conc&&reg.r>0);
+        const LsA=cr?ARCH.TIRE_L+reg.r*H:Ls, wtA=cr?ARCH.TIRE_W+reg.r*H:wt, mgA=(wtA>=ARCH.GAGE);
+        const kA=cr?ARCH.sideBySide(p,wtA,false).kappa:kW;
+        contrib.push({ax,xa,f:ARCH.coverFrac(TJ,xa-LsA/2,xa+LsA/2),p:pp,Ls:LsA,wt:wtA,merged:mgA,kap:kA,cr,r:reg.r,TJ});
+      }
+    });
   }
   if(i===0||i===M.nN-1){
     h+=msg("inf","Support node",
       "Live load is applied only at the free nodes; load arriving at a springing passes directly into the "+
       "support and generates no influence ordinate. §7.2.7.7B unit loads are likewise applied at the free nodes.");
   }else if(!contrib.length){
-    h+=step({label:"Axles within the spread footprint",
-      sym:"\\left|x_{node}-x_{axle}\\right|\\le \\dfrac{L_s}{2}",
-      sub:`\\text{none within }${num(Ls/2,4)}\\text{ ft}`,res:"0\\ \\text{axles}",
-      note:`At this truck position no axle spread reaches node ${esc(tag)}, so q = 0 here.`});
+    h+=step({label:"Axles reaching this node",
+      sym:"q_j=\\sum_i q_{j,i}",
+      sub:"\\text{no axle load at this node}",res:"0",units:"k/ft",
+      note:`At this truck position no axle footprint covers any of node ${esc(tag)}'s extrados tributary `+
+        `(${nfx(ARCH.tribSpan(M,i)[0],3)} to ${nfx(ARCH.tribSpan(M,i)[1],3)} ft), and no concentrated 6.4.1 axle lands between it and `+
+        `its neighbours, so q = 0 here.`});
   }else{
     contrib.forEach(cc=>{
-      h+=step({label:`Pressure from the axle at x = ${nfx(cc.xa,2)} ft, P = ${nfx(cc.ax.P,2)} kip`,
-        ref:"Std Spec 6.4",
-        sym:(merged?"p_i=\\dfrac{P_{ax}}{w_{eff}L_s}":"p_i=\\dfrac{P_{ax}/2}{w_{eff}L_s}")+(kW!==1?"\\,\\kappa":""),
-        sub:(merged?`\\dfrac{${num(cc.ax.P,2)}}{${num(wEff,4)}\\times${num(Ls,4)}}`
-                  :`\\dfrac{${num(cc.ax.P,2)}/2}{${num(wEff,4)}\\times${num(Ls,4)}}`)+(kW!==1?`\\times${num(kW,4)}`:""),
-        res:num(cc.p,5),units:"ksf",
-        note:`Within the footprint: |${nfx(n.x,2)} − ${nfx(cc.xa,2)}| = ${nfx(Math.abs(n.x-cc.xa),3)} ≤ L_s/2 = ${nfx(Ls/2,3)} ft.`});
+      if(cc.conc){
+        const mg=(cc.E>ARCH.GAGE);
+        h+=step({label:`Concentrated axle at x = ${nfx(cc.xa,2)} ft (P = ${nfx(cc.ax.P,2)} kip, cover there H = ${nfx(cc.Hax,3)} ft < ${nfx(ARCH.SHALLOW_FILL,1)} ft)`,
+          ref:"Std Spec 6.4.1 / 3.24.3.2",
+          sym:(mg?"w=\\dfrac{P_{ax}}{E}":"w=\\dfrac{P_{ax}/2}{E}")+(cc.kC!==1?"\\,\\kappa":""),
+          sub:(mg?`\\dfrac{${num(cc.ax.P,2)}}{${num(cc.E,4)}}`:`\\dfrac{${num(cc.ax.P,2)}/2}{${num(cc.E,4)}}`)+(cc.kC!==1?`\\times${num(cc.kC,4)}`:""),
+          res:num(cc.w,5),units:"kip on the strip",
+          note:`This node's share of that strip load, by linear interpolation between the two bracketing nodes on the extrados `+
+            `(addConc), is ${nfx(cc.share,5)} kip, equivalent to p_i = ${nfx(cc.p,5)} ksf over the node's `+
+            `${nfx(M.tribH[i],4)} ft tributary length.`});
+      }else{
+        const ew=cc.merged?(ARCH.GAGE+cc.wt):cc.wt;
+        h+=step({label:`Pressure from the axle at x = ${nfx(cc.xa,2)} ft, P = ${nfx(cc.ax.P,2)} kip`+
+            (cc.cr?`, credited ${nfx(cc.r,2)}H spread (Std Spec 6.4.1 branch; L_s = ℓ_t + ${nfx(cc.r,2)}H = ${nfx(cc.Ls,4)} ft, w_t = b_t + ${nfx(cc.r,2)}H = ${nfx(cc.wt,4)} ft)`:""),
+          ref:"Std Spec 6.4",
+          sym:"p_i=f_i\\,"+(cc.merged?"\\dfrac{P_{ax}}{w_{eff}L_s}":"\\dfrac{P_{ax}/2}{w_{eff}L_s}")+(cc.kap!==1?"\\,\\kappa":""),
+          sub:`${num(cc.f,4)}\\times`+(cc.merged?`\\dfrac{${num(cc.ax.P,2)}}{${num(ew,4)}\\times${num(cc.Ls,4)}}`
+                    :`\\dfrac{${num(cc.ax.P,2)}/2}{${num(ew,4)}\\times${num(cc.Ls,4)}}`)+(cc.kap!==1?`\\times${num(cc.kap,4)}`:""),
+          res:num(cc.p,5),units:"ksf",
+          note:`f_i = ${nfx(cc.f,4)} is the share of this node's extrados tributary (${nfx(cc.TJ[0],3)} to ${nfx(cc.TJ[1],3)} ft) `+
+            `that the axle's ${nfx(cc.Ls,3)} ft footprint (${nfx(cc.xa-cc.Ls/2,3)} to ${nfx(cc.xa+cc.Ls/2,3)} ft) covers; the solver loads the node the same way (nodalLL).`});
+      }
     });
     const pTot=contrib.reduce((a,c)=>a+c.p,0);
     if(contrib.length>1)
@@ -10022,7 +10072,7 @@ function worked(p,M,veh,pos,dir,i){
     h+=step({label:"Equivalent nodal load on the strip",ref:"§7.2.7.7B",
       sym:"q_j=p\\,b\\,t_j",
       sub:`${num(pTot,5)}\\times1.00\\times${num(M.tribH[i],4)}`,
-      res:num(pTot*M.tribH[i],5),units:"k/ft",
+      res:num(q[i]||0,5),units:"k/ft",
       note:`t_j = ${nfx(M.tribH[i],4)} ft is the tributary horizontal length of this node. A q of zero here `+
         `means no axle footprint reaches THIS node at this position — the live load thrust and moment further `+
         `down are superpositions over every loaded node on the arch, so they are non-zero whenever any node `+

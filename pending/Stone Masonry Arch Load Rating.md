@@ -4,7 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `Stone Mas
 
 ## Open
 
-- **Stone Arch:** Live Load tab worked example and node text treat axles under 2 ft as concentrated even when a spread credit is selected (display only).
 
 ## Notes from other chats
 
