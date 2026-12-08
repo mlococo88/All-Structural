@@ -105,7 +105,13 @@ test('import a recorded project (built-in, AASHTO; Steel Bridge Design file), co
         // A3 (2026-11-19): a row next to a support takes the unbraced segment on its own side; GirderDetail's row 0.01 ft inside the span took the
         // governing of both segments, i.e. the one this app checks at the row 0.01 ft across the support: those rows (within 0.25 ft) are included
         const rows = G.rows.filter(q => q.region === 'neg' && q.x >= a - 0.25 && q.x <= b + 0.25), mx = ids => Math.max(0, ...rows.flatMap(q => q.checks.filter(c => ids.includes(c.id) && c.inUse && isFinite(c.ratio)).map(c => c.ratio)));
-        if (sp.comp) note('negFlex comp. flange (GS7/GS9)' + sfx, mx(['GS7', 'GS9']), sp.comp.r, `${where} span ${sp.span}`);
+        // SBLTB (engineer decision 2026-12-08, Arts. 6.10.8.2.3a, A6.3.3.1): where the governing compression-flange check is lateral-torsional
+        // buckling in the inelastic range, this app takes F_yr = 0.5F_yc (GirderDetail its FLB F_yr): listed apart, never below GirderDetail's
+        if (sp.comp) { const gq = rows.flatMap(q => q.checks.filter(c => ['GS7', 'GS9'].includes(c.id) && c.inUse && isFinite(c.ratio)).map(c => ({ q, c }))).sort((u, v) => v.c.ratio - u.c.ratio)[0];
+          const Lb = gq ? gq.q.Lb * 12 : 0, lt = gq && gq.q.lt, A = gq && gq.q.A6;
+          const inel = !!gq && (gq.c.id === 'GS7' ? lt.LTB < lt.FLB && Lb > lt.Lp && Lb <= lt.Lr : A.MncL < A.MncF && Lb > A.Lp && Lb <= A.Lr);
+          const v = mx(['GS7', 'GS9']); if (inel) assert.ok(v >= sp.comp.r * (1 - 0.005), `${where} span ${sp.span}: SBLTB ratio ${v} below GirderDetail's ${sp.comp.r}`);
+          note('negFlex comp. flange (GS7/GS9)' + (inel ? ' [SBLTB, LTB inelastic]' : '') + sfx, v, sp.comp.r, `${where} span ${sp.span}`); }
         if (sp.tens) note('negFlex tens. flange (GS8)' + sfx, mx(['GS8']), sp.tens.r, `${where} span ${sp.span}`); }
     }
   }
@@ -123,11 +129,13 @@ test('import a recorded project (built-in, AASHTO; Steel Bridge Design file), co
 // - LL+IM (pedestrian load included on both sides since the sb-ped-owner PR), M_PL and fatigue moments ≤ 0.01 %.
 // - negative flexure ≤ 0.5 %: the M_DC1 above through f_bu, and C_b / L_b from this app's framing (largest 0.32 %, builtin CTDOT G2 span 1).
 // - xsA RIDOT: listed apart, not bound (the RIDOT two live-load cases, see the test).
+// - SBLTB (engineer decision 2026-12-08): a span whose governing compression-flange check is LTB in the inelastic range takes F_yr = 0.5F_yc here
+//   (GirderDetail: its FLB F_yr): listed apart, ≤ 8 % and never below GirderDetail's ratio (largest 5.66 %, builtin AASHTO G2 span 2, 0.944 vs 0.894).
 // - xsA (sidewalks, 75 psf pedestrian load): ≤ 0.5 %, as the others (sb-ped-owner PR: the pedestrian load in the analysis and the owner η, m in
 //   engine/flexure.js; before: up to 10.4 %, xsA RIDOT G1, 1.040 vs 1.160).
 const BOUNDS = [['M_DC1 max', 0.01], ['M_DC1 min', 0.01], ...['M_DC2', 'M_DW'].flatMap(k => [[k + ' max', 5e-4], [k + ' min', 5e-4]]),
   ...['M_LLpos', 'M_LLneg', 'M_FATpos', 'M_FATneg', 'M_PLpos', 'M_PLneg'].flatMap(k => [[k + ' max', 1e-4], [k + ' min', 1e-4]]),
-  ['negFlex comp. flange (GS7/GS9)', 0.005], ['negFlex tens. flange (GS8)', 0.005], ['negFlex comp. flange (GS7/GS9) [xsA, pedestrian]', 0.005], ['negFlex tens. flange (GS8) [xsA, pedestrian]', 0.005]];
+  ['negFlex comp. flange (GS7/GS9)', 0.005], ['negFlex comp. flange (GS7/GS9) [SBLTB, LTB inelastic]', 0.08], ['negFlex comp. flange (GS7/GS9) [SBLTB, LTB inelastic] [xsA, pedestrian]', 0.08], ['negFlex tens. flange (GS8)', 0.005], ['negFlex comp. flange (GS7/GS9) [xsA, pedestrian]', 0.005], ['negFlex tens. flange (GS8) [xsA, pedestrian]', 0.005]];
 
 test('nothing dropped: every leaf of the old parts is mapped or kept under legacy.unmapped; the import summary lists it', () => {
   for (const pr of PROJECTS) { const r = LG.importLegacy(sbdFile(pr, 'RIDOT')), P = r.project, U0 = P.legacy.unmapped;

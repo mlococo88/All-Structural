@@ -9,6 +9,8 @@
 // 2. Full path: the same payloads rated with this app's capacities (engine/flexure.js, engine/shear.js), every span (ST-Girder
 //    rates one span, chosen with its "Span n" button: stSpan): the change of each governing RF against ST-Girder (the distribution is printed), no RF crossing 1.0, and the bounds found on
 //    2026-10-29 (positive flexure and shear: same; Service II +0.05 %; negative flexure +1.9 % to +7.2 %, the unified F_nc).
+//    SBLTB (2026-12-08, F_yr of LTB 0.5F_yc): negative flexure now −9.9 % to −2.9 % of ST-Girder's (whole girder); 22 whole-girder negInv / govInv /
+//    govOpr RFs fall below 1.0 (allowed in that direction only).
 // 3. ui/rating.js build(): this app's built-in project from its own analysis, and a hand-off file (no exception, sensible results).
 // 4. Hand checks (arithmetic in the comments): one flexure and one shear rating; φ_c φ_s floor; Service II; the owner target.
 import assert from 'node:assert/strict';
@@ -93,9 +95,15 @@ test('full path: this app\'s capacities on the 100 payloads, every span — RF c
   const q = (L, p) => { const s = [...L].sort((a, b) => a - b); return s[Math.round(p * (s.length - 1))]; };
   console.log('       RF this app / ST-Girder, 100 payloads × 3 spans (min, 10 %, median, 90 %, max):');
   Object.entries(rat).forEach(([k, L]) => console.log(`         ${k.padEnd(8)} ${[0, 0.1, 0.5, 0.9, 1].map(p => q(L, p).toFixed(4)).join('  ')}`));
-  assert.deepEqual(cross, [], 'RF crossing 1.0');
+  // SBLTB (engineer decision 2026-12-08; AASHTO LRFD 10th Ed. Arts. 6.10.8.2.3a, A6.3.3.1): this app takes F_yr = 0.5F_yc in the inelastic
+  // lateral-torsional buckling (ST-Girder: its FLB F_yr), so the negative-flexure RF falls where LTB governs: a whole-girder RF may cross 1.0
+  // downward on negInv (and govInv / govOpr, which it governs) only; every other crossing is still an error.
+  const crossLtb = cross.filter(t => /girder (negInv|govInv|govOpr): ST-Girder (\d+\.\d+), this app (\d+\.\d+)$/.test(t) && +RegExp.$2 >= 1 && +RegExp.$3 < 1);
+  console.log(`       SBLTB: ${crossLtb.length} whole-girder negInv / govInv / govOpr RF(s) fall below 1.0 (F_yr of LTB 0.5F_yc); negInv ratio (whole girder) ${Math.min(...ratG.negInv).toFixed(4)} to ${Math.max(...ratG.negInv).toFixed(4)}`);
+  assert.deepEqual(cross.filter(t => !crossLtb.includes(t)), [], 'RF crossing 1.0 (other than SBLTB negInv / govInv / govOpr)');
   const within = (k, lo, hi) => ratG[k].forEach(v => assert.ok(v >= lo && v <= hi, `${k} ratio ${v} outside ${lo}..${hi}`));   // A3: whole girder
-  within('flexInv', 1 - 2e-4, 1 + 1e-4); within('shearInv', 1 - 1e-6, 1 + 1e-6); within('servInv', 1.0, 1.001); within('negInv', 1.015, 1.08);
+  within('flexInv', 1 - 2e-4, 1 + 1e-4); within('shearInv', 1 - 1e-6, 1 + 1e-6); within('servInv', 1.0, 1.001);
+  within('negInv', 0.85, 1.08);   // SBLTB: was 1.015 to 1.08 (the unified F_nc); F_yr of LTB 0.5F_yc lowers it where inelastic LTB governs
 });
 
 /* 3. the tab's build */
@@ -105,7 +113,7 @@ test('ui/rating.js build(): the built-in project from this app\'s analysis, and 
   const P = U.SBDModel.defaultProject(), R = U.SBDRatingUI.build({ P, g: 0, src: 'analysis' });
   assert.ok(!R.err, R.err); assert.ok(R.rows.length > 300, `${R.rows.length} rows`);
   const s = R.sum; ['flexP', 'flexN', 'shear', 'svc'].forEach(k => assert.ok(s.by[k] && isFinite(s.by[k].inv) && s.by[k].inv > 0, k));
-  assert.ok(s.gov.inv.inv > 0.5 && s.gov.inv.inv < 10, `governing inventory RF ${s.gov.inv.inv}`);
+  assert.ok(s.gov.inv.inv > 0.3 && s.gov.inv.inv < 10, `governing inventory RF ${s.gov.inv.inv}`);   // SBLTB (2026-12-08): 0.5 -> 0.3 (the built-in project 0.61 -> 0.44)
   console.log(`       built-in project, G1, this app's analysis: Inventory ${s.gov.inv.inv.toFixed(3)} (${s.gov.inv.title}, ${s.gov.inv.name}), Operating ${s.gov.opr.opr.toFixed(3)}; `
     + Object.entries(s.by).map(([k, q]) => `${k} ${q.inv.toFixed(3)}`).join(', '));
   R.rows.filter(q => !q.oos).forEach(q => { assert.ok(q.steps.length >= 5); assert.ok(R.cap.get(q), 'capacity location'); });

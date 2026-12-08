@@ -21,10 +21,12 @@ test('C_b clamped to 1.0: skewed G1 x = 153 ft, negative-moment case (Eq. 6.10.8
   const R = W.SBDConstrUI.build({ P: skewed(), g: 0, src: 'project' }), r = R.rows.find(q => Math.abs(q.x - 153) < 0.006), n = r.cases.find(q => q.side < 0);
   // Hand check (L_b 130.94–153.46 ft = 270.12 in, top flange 16 × 0.75 in compression: M_c = 1.25(−85.21) + 1.50(86.01) = +22.52 kip-ft):
   //   Eq. 6.10.8.2.3b-1 = 12.5(28.30)/[2.5(28.30) + 3(266.35) + 4(150.83) + 3(52.58)] = 353.75/1630.5 = 0.217 → C_b = max(1.0, 0.217) = 1.0;
-  //   r_t = 3.7183 in, L_p = 98.50 in, L_r = 336.24 in: F_nc,LTB = 1.0[1 − 0.3(270.12 − 98.50)/(336.24 − 98.50)](50) = 39.172 ksi;
-  //   GS14 buckling (0.235 + 9.38/3)/39.172 = 0.0858. Before: F_nc = 0.217(39.172) = 8.50 ksi, 0.3955, which governed the location.
+  //   r_t = 3.7183 in, L_p = 98.50 in; SBLTB (engineer decision 2026-12-08, Art. 6.10.8.2.3a): F_yr (LTB) = 0.5F_yc = 25 ksi,
+  //   L_r = π(3.7183)√(29,000/25) = 397.85 in: F_nc,LTB = 1.0[1 − 0.5(270.12 − 98.50)/(397.85 − 98.50)](50) = [1 − 0.5(0.57331)](50) = 35.667 ksi;
+  //   GS14 buckling (0.235 + 9.38/3)/35.667 = 0.0943. (Before SBLTB, F_yr = 35: L_r = 336.24 in, [1 − 0.3(171.62/237.74)](50) = 39.172 ksi, 0.0858.)
+  //   Before SBCB: F_nc = 0.217(39.172) = 8.50 ksi, 0.3955, which governed the location.
   near(n.cbParts.Cb0, 0.217, 1e-9, 'Eq. 6.10.8.2.3b-1'); assert.equal(n.CbCu, 1); assert.equal(n.CbC, 1);
-  near(n.ltC.Fnc, 39.172, 1e-3, 'F_nc'); near(n.checks.find(c => c.key === 'buckling').ratio, 0.0858, 1e-4, 'GS14 buckling');
+  near(n.ltC.Fnc, 35.667, 1e-3, 'F_nc'); near(n.checks.find(c => c.key === 'buckling').ratio, 0.0943, 1e-4, 'GS14 buckling');
   assert.equal(r.side, 1, 'the positive case governs now'); near(r.gov.ratio, 0.3837, 1e-4, 'GS14 yield, positive case');
   const st = n.steps.find(s => s.id === 'cn.Cb'); assert.ok(/gives 0\.217 here, so 1\.0 is used/.test(st.note) && /\\max\\left\(1\.0/.test(st.eq), 'worked: max(1.0, …) and the value before the bound');
 });

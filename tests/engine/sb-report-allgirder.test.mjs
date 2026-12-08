@@ -226,5 +226,6 @@ test('Display only: the governing rows and ratios of the report are not changed 
   const top = Math.max(...Md.gov.filter(q => q.rf == null && isFinite(q.r)).map(q => q.r)), low = Math.min(...Md.gov.filter(q => q.rf != null).map(q => q.rf));
   // LL deflection: 0.334 before BEFF-2 (engineer's decision 2026-11-30): G1 and G5 have no girder type and take their own 96 in (not 114 in)
   // in the 2.5.2.6.2 bridge stiffness, 0.3336 -> 0.3388 (sb-beff.test.mjs BEFF-2)
-  near(top, 1.229, 0.0005); near(low, 0.61, 0.005); near(Md.gov.find(q => /SA3/.test(q.check)).r, 0.3388, 0.0005);
+  // SBLTB (2026-12-08, F_yr of LTB 0.5F_yc, Art. 6.10.8.2.3a): GS7 1.229 -> 1.373, Inventory RF 0.61 -> 0.428
+  near(top, 1.373, 0.0005); near(low, 0.428, 0.005); near(Md.gov.find(q => /SA3/.test(q.check)).r, 0.3388, 0.0005);
 });

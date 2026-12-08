@@ -67,7 +67,9 @@ test('SBCA: built-in example, deck placement at x = 109.99 ft (left of the pier 
   near(r.LbC, 19.8, 1e-9, 'L_b'); near(r.CbC, 1.377, 1e-9, 'C_b'); near(r.seg.xa, 90.2, 1e-9, 'x_a'); near(q.LbC, 23.33, 1e-9, 'L_b right');
   // F_nc (6.10.8.2.3, prismatic 18 × 2 in flange, r_t = 4.865 in, L_p = 128.88 in, L_r = 439.93 in, L_b = 237.6 in: inelastic):
   // 1.377[1 − 0.3(237.6 − 128.88)/(439.93 − 128.88)]50 = 61.6 > 50 → 50 ksi; GS14 19.183/50 = 0.384 (before 19.183/33.755 = 0.568)
+  // SBLTB (2026-12-08, F_yr of LTB 0.5F_yc): L_r = π(4.865)√(29,000/25) = 520.55 in, 1.377[1 − 0.5(108.72/391.67)]50 = 59.3 > 50 → 50 ksi, unchanged
   const gs14 = r.checks.filter(c => c.id === 'GS14'); near(Math.max(...gs14.map(c => c.ratio)), 19.183 / 50, 2e-4, 'GS14');
-  // the girder's governing deck-placement ratio is unchanged, GS14 0.5917 (now at 250.01 ft, right of the pier at 250)
-  near(R.gov.gov.ratio, 0.5917, 5e-5, 'governing'); near(R.gov.x, 250.01, 1e-9, 'governing x');
+  // the girder's governing deck-placement ratio, GS14 at 250.01 ft (right of the pier at 250): 0.5917 before SBLTB (2026-12-08), 0.6499 with
+  // F_yr of LTB = 0.5F_yc (Art. 6.10.8.2.3a; fixlog/steel-bridge.md SBLTB sweep)
+  near(R.gov.gov.ratio, 0.6499, 5e-5, 'governing'); near(R.gov.x, 250.01, 1e-9, 'governing x');
 });

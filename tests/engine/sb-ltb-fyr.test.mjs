@@ -38,7 +38,7 @@ const mncF = (kc, a) => { const lrf = 0.95 * Math.sqrt(ES * kc / a.FyrA); return
 const mat = { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 };
 const NEG = { D: 54, tw: 0.5, topB: 14, topT: 2.5, botB: 14, botT: 2.75 };
 const pier = (Cb, Lb = 20) => FX.location({ name: 'Pier', region: 'neg', plates: NEG, beff: 117, M: { DC1: -3197, DC2: -436, DW: -528, LLp: 0, LLn: -2450 }, Lb, Cb },
-  { mat, deck: { ts: 8, haunch: 1.0, rebar: { top: { A: 14.508, c: 4.5 } } }, n: 8 });
+  { mat, deck: { ts: 8, tdeck: 8, haunch: 1.0, rebar: { top: { A: 14.508, c: 4.5 } } }, n: 8 });
 const step = (r, id) => r.steps.find(s => s.id === id);
 
 test('(a) 6.10.8 LTB, FHWA-NHI-15-058 pier section, L_b = 20 ft, C_b = 1.0: F_nc 41.40 -> 38.61 ksi, L_r 343.6 -> 406.5 in', () => {
@@ -122,7 +122,7 @@ test('(c) App. A6, rolled W21X48 on a rolled-shape segment: k_c = 0.76, F_yr (LT
   const sh = AW.get('W21X48'), pl = RL.plates(sh);
   assert.deepEqual(J_(pl), { D: 19.74, tw: 0.35, topB: 8.14, topT: 0.43, botB: 8.14, botT: 0.43 });
   const at = rolled => FX.location({ name: 'R', x: 30, region: 'neg', plates: pl, beff: 96, M: { DC1: -100, DC2: -15, DW: -20, LLp: 0, LLn: -150 }, Lb: 12, Cb: 1 },
-    { mat, deck: { ts: 8, haunch: 2, rebar: { top: { A: 10, c: 4 } } }, n: 8, rolled: rolled ? [{ x0: 0, x1: 60, name: 'W21X48', tw: sh.tw }] : [] });
+    { mat, deck: { ts: 8, tdeck: 8, haunch: 2, rebar: { top: { A: 10, c: 4 } } }, n: 8, rolled: rolled ? [{ x0: 0, x1: 60, name: 'W21X48', tw: sh.tw }] : [] });
   const R = at(true), a = R.A6, B = at(false), b = B.A6;
   assert.ok(R.useA6 && B.useA6);
   assert.equal(a.rolled, true); assert.equal(a.shape, 'W21X48'); assert.equal(b.rolled, false);
@@ -145,7 +145,7 @@ test('(c) App. A6, rolled W21X48 on a rolled-shape segment: k_c = 0.76, F_yr (LT
   const kcB = step(B, 'fx.a6.kc'), fyB = step(B, 'fx.a6.FyrL'); assert.match(kcB.ref, /Eq\. A6\.3\.2-6/); assert.equal(fyB.value, 25); assert.match(fyB.eq, /0\.5F_\{yc\}/);
   // off the rolled segment (x ≥ x1): built-up
   const off = FX.location({ name: 'R', x: 60, region: 'neg', plates: pl, beff: 96, M: { DC1: -100, DC2: -15, DW: -20, LLp: 0, LLn: -150 }, Lb: 12, Cb: 1 },
-    { mat, deck: { ts: 8, haunch: 2, rebar: { top: { A: 10, c: 4 } } }, n: 8, rolled: [{ x0: 0, x1: 60, name: 'W21X48', tw: sh.tw }] });
+    { mat, deck: { ts: 8, tdeck: 8, haunch: 2, rebar: { top: { A: 10, c: 4 } } }, n: 8, rolled: [{ x0: 0, x1: 60, name: 'W21X48', tw: sh.tw }] });
   assert.equal(off.A6.rolled, false);
 });
 
