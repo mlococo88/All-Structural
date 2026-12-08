@@ -1,8 +1,8 @@
 {
  "name": "builtin28_RIDOT",
  "why": [
-  "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.017; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.055; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.99 ft (G2): 1.007; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.055",
-  "heavier by 9.7 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+  "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.022; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.060; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.099; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.139",
+  "heavier by 10.0 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
  ],
  "current": {
   "w": 436031.9444444444,
@@ -10,20 +10,18 @@
   "passX": false,
   "failKeys": [
    "flexure GS7",
-   "studs SC1",
    "cross-frames CF3",
    "cross-frames CF11",
-   "fatigue FA1",
-   "splices MT1",
-   "rating RT1"
+   "rating RT1",
+   "fatigue FA1"
   ],
-  "ratio": 1.1855231292582695,
-  "gov": "rating RT1 HL-93 inventory rating factor 0.844 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G1)",
+  "ratio": 1.1712385930904718,
+  "gov": "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 3, connection plate at cross-frame 296.52 ft, bottom flange, G1 (G1)",
   "fails": [
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.001",
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.036",
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.036",
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.036"
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.00 ft (G2): 1.023",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.067",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.000",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.036"
   ],
   "prop": "",
   "D": 60
@@ -37,19 +35,18 @@
    "flexure GS7",
    "flexure GS8",
    "stiffeners BS6",
-   "studs SC1",
    "cross-frames CF3",
    "cross-frames CF11",
-   "fatigue FA1",
-   "rating RT1"
+   "rating RT1",
+   "fatigue FA1"
   ],
-  "ratio": 1.1851851851851851,
-  "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+  "ratio": 1.210422417377129,
+  "gov": "rating RT1 HL-93 inventory rating factor 0.826 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G2)",
   "fails": [
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.017",
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.055",
-   "flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.99 ft (G2): 1.007",
-   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.055"
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.022",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.060",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.099",
+   "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.139"
   ],
   "prop": "",
   "D": 69,
@@ -69,7 +66,7 @@
   "pass": true,
   "blocked": false,
   "blockers": [],
-  "w": 440206.72743055556,
+  "w": 441231.814236111,
   "D": 62,
   "nb": 5,
   "ratio": 1,
@@ -95,7 +92,7 @@
     "topB": 17,
     "topT": 0.75,
     "botB": 19,
-    "botT": 1.5
+    "botT": 1.625
    },
    {
     "x0": 69,
@@ -103,9 +100,9 @@
     "D": 62,
     "tw": 0.5,
     "topB": 17,
-    "topT": 1.25,
+    "topT": 1.125,
     "botB": 19,
-    "botT": 1.5
+    "botT": 1.625
    },
    {
     "x0": 82,
@@ -149,7 +146,7 @@
    },
    {
     "x0": 215,
-    "x1": 240,
+    "x1": 239,
     "D": 62,
     "tw": 0.5,
     "topB": 17,
@@ -158,8 +155,8 @@
     "botT": 1
    },
    {
-    "x0": 240,
-    "x1": 262,
+    "x0": 239,
+    "x1": 261,
     "D": 62,
     "tw": 0.5,
     "topB": 17,
@@ -168,7 +165,7 @@
     "botT": 1.875
    },
    {
-    "x0": 262,
+    "x0": 261,
     "x1": 278,
     "D": 62,
     "tw": 0.5,
@@ -342,6 +339,10 @@
       "diag": 0
      }
     },
+    "userMode": {
+     "StrI": "add",
+     "Con": "add"
+    },
     "fatCat": "B",
     "sb": {
      "on": "yes",
@@ -377,7 +378,7 @@
       "x1": 0,
       "x2": 11,
       "nr": 4,
-      "p": 11
+      "p": 9
      },
      {
       "x1": 11,
@@ -407,7 +408,7 @@
       "x1": 55,
       "x2": 66,
       "nr": 4,
-      "p": 15.5
+      "p": 16
      },
      {
       "x1": 66,
@@ -431,13 +432,13 @@
       "x1": 99,
       "x2": 110,
       "nr": 4,
-      "p": 6.5
+      "p": 11.5
      },
      {
       "x1": 110,
       "x2": 124,
       "nr": 4,
-      "p": 6.5
+      "p": 11.5
      },
      {
       "x1": 124,
@@ -479,7 +480,7 @@
       "x1": 208,
       "x2": 222,
       "nr": 4,
-      "p": 14
+      "p": 14.5
      },
      {
       "x1": 222,
@@ -491,13 +492,13 @@
       "x1": 236,
       "x2": 250,
       "nr": 4,
-      "p": 6.5
+      "p": 12
      },
      {
       "x1": 250,
       "x2": 261,
       "nr": 4,
-      "p": 6.5
+      "p": 12
      },
      {
       "x1": 261,
@@ -551,7 +552,7 @@
       "x1": 349,
       "x2": 360,
       "nr": 4,
-      "p": 11
+      "p": 9
      }
     ]
    },
@@ -645,7 +646,7 @@
    {
     "id": "studs",
     "label": "Stud pitch zones",
-    "value": "30 zones, pitch 6.5 to 16 in, 4 per row",
+    "value": "30 zones, pitch 9 to 16 in, 4 per row",
     "how": "the analysis zones (span tenths), each pitch the largest on 1/2 in passing SC1–SC3 on every girder"
    },
    {
@@ -660,9 +661,9 @@
     "mod": "flexure",
     "id": "GS7",
     "title": "Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc",
-    "r": 0.9622429710028328,
-    "x": 239.99,
-    "gl": "G1",
+    "r": 0.9872613558310248,
+    "x": 238.99,
+    "gl": "G2",
     "tab": "flex",
     "step": "fx.fnc.ok",
     "fail": false
@@ -671,7 +672,7 @@
     "mod": "fatigue",
     "id": "FA1",
     "title": "Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 3, connection plate at cross-frame 296.52 ft, bottom flange, G1",
-    "r": 0.9678174645047014,
+    "r": 0.9659128557005943,
     "gl": "G1",
     "tab": "fat",
     "step": "fa7.ok",
@@ -681,7 +682,7 @@
     "mod": "shear",
     "id": "GS11",
     "title": "Shear, V_u ≤ φ_vV_n",
-    "r": 0.7769922476478259,
+    "r": 0.7770832388400497,
     "x": 0.01,
     "gl": "G2",
     "tab": "shear",
@@ -692,7 +693,7 @@
     "mod": "constructibility",
     "id": "GS15",
     "title": "Deck placement, top flange (tension), f_bu + f_ℓ ≤ φ_fR_hF_yt",
-    "r": 0.7224589126997878,
+    "r": 0.7230903024141653,
     "x": 110.01,
     "gl": "G2",
     "tab": "cn",
@@ -712,11 +713,11 @@
    {
     "mod": "studs",
     "id": "SC1",
-    "title": "Fatigue pitch, p ≤ nZ_r/V_sr — Zone 25, 294.00 to 305.00 ft",
-    "r": 0.9873652467450063,
+    "title": "Fatigue pitch, p ≤ nZ_r/V_sr — Zone 6, 55.00 to 66.00 ft",
+    "r": 0.9991330060250039,
     "gl": "G1",
     "tab": "fat",
-    "step": "scz24.ok",
+    "step": "scz5.ok",
     "fail": false
    },
    {
@@ -742,10 +743,10 @@
    {
     "mod": "rating",
     "id": "RT1",
-    "title": "HL-93 inventory rating factor 1.284 ≥ 1.0 (flex neg, x = 239.99 ft)",
-    "r": 0.7788928024750824,
-    "x": 239.99,
-    "gl": "G1",
+    "title": "HL-93 inventory rating factor 1.232 ≥ 1.0 (flex neg, x = 238.99 ft)",
+    "r": 0.8118717467947283,
+    "x": 238.99,
+    "gl": "G2",
     "tab": "rt",
     "fail": false
    },
@@ -767,147 +768,258 @@
    "D": 47,
    "minLines": null,
    "pass": true,
-   "w": 509355.42534722225,
-   "cost": 1783816.2760416667,
-   "ratio": 0.9988404640443808
+   "w": 503466.49305555556,
+   "cost": 1772899.4791666667,
+   "ratio": 0.9927014504075874,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 57,
    "minLines": null,
    "pass": true,
-   "w": 474398.2638888889,
-   "cost": 1645194.7916666665,
-   "ratio": 0.970266090984595
+   "w": 477222.5694444444,
+   "cost": 1653667.708333333,
+   "ratio": 0.9610215984780682,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 67,
    "minLines": null,
    "pass": true,
-   "w": 474736.4149305556,
-   "cost": 1619209.244791667,
-   "ratio": 0.9455189675609431
+   "w": 479664.0625,
+   "cost": 1625742.1875,
+   "ratio": 0.9574211014796186,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 77,
    "minLines": null,
    "pass": true,
-   "w": 479647.0486111112,
-   "cost": 1621941.1458333335,
-   "ratio": 0.9185661772953979
+   "w": 474687.49999999994,
+   "cost": 1607062.4999999998,
+   "ratio": 0.9477315010480457,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 87,
    "minLines": null,
    "pass": true,
-   "w": 530214.453125,
-   "cost": 1755643.359375,
-   "ratio": 0.8944305795038712
+   "w": 509229.9479166666,
+   "cost": 1689689.84375,
+   "ratio": 0.9206255645972258,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 77,
+   "minLines": null,
+   "pass": true,
+   "w": 464513.19444444444,
+   "cost": 1576539.5833333333,
+   "ratio": 0.9853893455629776,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 72,
+   "minLines": null,
+   "pass": true,
+   "w": 451910.15625,
+   "cost": 1540980.46875,
+   "ratio": 0.9691901217476849,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 75,
+   "minLines": null,
+   "pass": true,
+   "w": 442571.6579861111,
+   "cost": 1509214.9739583335,
+   "ratio": 0.9929694841088254,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 80,
+   "minLines": null,
+   "pass": true,
+   "w": 462631.0329861111,
+   "cost": 1552143.0989583335,
+   "ratio": 0.9703141642779709,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
+  },
+  {
+   "nb": 5,
+   "D": 82,
+   "minLines": null,
+   "pass": true,
+   "w": 465908.33333333326,
+   "cost": 1561974.9999999998,
+   "ratio": 0.9944565725113064,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 57,
    "minLines": null,
    "pass": true,
-   "w": 457548.1336805555,
-   "cost": 1594644.4010416665,
-   "ratio": 0.9876318628442847
+   "w": 452573.6979166666,
+   "cost": 1579721.09375,
+   "ratio": 0.984705245520181,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 52,
    "minLines": null,
    "pass": true,
-   "w": 481184.67881944444,
-   "cost": 1687304.0364583333,
-   "ratio": 0.9935552330973356
+   "w": 478936.71875,
+   "cost": 1679060.15625,
+   "ratio": 0.9863155959287317,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 55,
    "minLines": null,
    "pass": true,
-   "w": 469670.5295138888,
-   "cost": 1640011.5885416665,
-   "ratio": 0.9962331888184417
+   "w": 465606.3368055555,
+   "cost": 1633819.0104166665,
+   "ratio": 0.9962331888184417,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 60,
    "minLines": null,
    "pass": true,
-   "w": 448658.3767361111,
-   "cost": 1563475.1302083335,
-   "ratio": 0.9769999552307322
+   "w": 449970.5729166666,
+   "cost": 1567411.71875,
+   "ratio": 0.9704073360421467,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 62,
    "minLines": null,
    "pass": true,
-   "w": 440206.72743055556,
-   "cost": 1532870.1822916667,
-   "ratio": 0.9762934322584851
-  },
-  {
-   "nb": 5,
-   "D": 67,
-   "minLines": null,
-   "pass": true,
-   "w": 446408.2899305556,
-   "cost": 1534224.869791667,
-   "ratio": 0.984886951688208
-  },
-  {
-   "nb": 5,
-   "D": 65,
-   "minLines": null,
-   "pass": true,
-   "w": 452050.52083333326,
-   "cost": 1555651.5624999998,
-   "ratio": 0.9980545310191367
-  },
-  {
-   "nb": 5,
-   "D": 70,
-   "minLines": null,
-   "pass": true,
-   "w": 456865.4513888889,
-   "cost": 1568596.3541666665,
-   "ratio": 0.9915686792831039
-  },
-  {
-   "nb": 5,
-   "D": 72,
-   "minLines": null,
-   "pass": true,
-   "w": 445004.64409722225,
-   "cost": 1527763.9322916667,
-   "ratio": 0.9624572726811701
+   "w": 441231.814236111,
+   "cost": 1535945.442708333,
+   "ratio": 0.9898743397130708,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
    "D": 62,
    "minLines": 1,
    "pass": true,
-   "w": 440206.72743055556,
-   "cost": 1532870.1822916667,
-   "ratio": 0.9762934322584851
+   "w": 441231.814236111,
+   "cost": 1535945.442708333,
+   "ratio": 0.9898743397130708,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   },
   {
    "nb": 5,
-   "D": 72,
+   "D": 75,
    "minLines": 1,
    "pass": true,
-   "w": 445004.64409722225,
-   "cost": 1527763.9322916667,
-   "ratio": 0.9624572726811701
+   "w": 442571.6579861111,
+   "cost": 1509214.9739583335,
+   "ratio": 0.9929694841088254,
+   "spl": [
+    82,
+    145,
+    215,
+    278
+   ]
   }
  ],
  "legacyW": 401136.4583333334,
  "legacyWhat": "Preliminary sizing Full design",
- "seconds": 600
+ "seconds": 793
 }

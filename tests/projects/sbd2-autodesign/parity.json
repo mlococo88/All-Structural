@@ -1,21 +1,6 @@
 {
- "written": "2026-12-08T15:35:37.923Z",
- "pending": [
-  "builtin_MassDOT",
-  "builtin_CTDOT",
-  "builtin28_MassDOT",
-  "builtin28_CTDOT",
-  "curb_AASHTO",
-  "curb_RIDOT",
-  "curb_MassDOT",
-  "curb_CTDOT",
-  "util_MassDOT",
-  "util_CTDOT",
-  "xsA_RIDOT",
-  "xsA_MassDOT",
-  "xsA_CTDOT",
-  "builtin_app"
- ],
+ "written": "2026-12-08T18:19:10.921Z",
+ "pending": [],
  "rows": [
   {
    "name": "builtin_AASHTO",
@@ -82,29 +67,29 @@
     "pass": false,
     "passX": false,
     "D": 66,
-    "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+    "gov": "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G1)",
     "fails": [
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.038",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.038",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.038",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.038"
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.039",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.079",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.095",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.054"
     ]
    },
    "current": {
     "w": 436031.9444444444,
     "pass": false,
     "fails": [
-     "cross-frames CF11 Owner: cross-frame and diaphragm details — X or K by girder spacing to girder depth S/d (G2): fail",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.007",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G1): 1.007",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G1): 1.007"
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.012",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.004",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.004",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.012"
     ]
    },
    "ad": {
     "pass": true,
     "blocked": false,
     "blockers": [],
-    "w": 426393.5763888889,
+    "w": 432163.41145833326,
     "D": 70,
     "nb": 5,
     "ratio": 1,
@@ -112,8 +97,120 @@
     "minLines": null
    },
    "why": [
-    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.038; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.038; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.038; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.038",
-    "heavier by 5.0 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.039; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.079; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.095; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.054",
+    "heavier by 6.4 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "builtin_MassDOT",
+   "legacyW": 406113.02083333343,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 406113.02083333343,
+    "pass": false,
+    "passX": false,
+    "D": 66,
+    "gov": "rating RT1 HL-93 inventory rating factor 0.891 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.017",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.033",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.033",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.017"
+    ]
+   },
+   "st": {
+    "w": 432169.7916666666,
+    "pass": false,
+    "passX": false,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.010",
+     "rating RT1 HL-93 inventory rating factor 0.980 ≥ 1.0 (flex neg, x = 109.99 ft) at 109.99 ft (G2): 1.021",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G1): 1.013",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G1): 1.003"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.163",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.111",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 3, connection plate at cross-frame 294.00 ft, bottom flange, G1 (G1): 1.163",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 3, transverse stiffener weld toe on the web, G1 (G1): 1.111"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 424815.5381944444,
+    "D": 70,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.017; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.033; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.033; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.017",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.010; rating RT1 HL-93 inventory rating factor 0.980 ≥ 1.0 (flex neg, x = 109.99 ft) at 109.99 ft (G2): 1.021; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G1): 1.013; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G1): 1.003",
+    "heavier by 4.6 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "builtin_CTDOT",
+   "legacyW": 406113.02083333343,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 406113.02083333343,
+    "pass": false,
+    "passX": false,
+    "D": 66,
+    "gov": "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.004",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.004",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.103",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.103"
+    ]
+   },
+   "st": {
+    "w": 432169.7916666666,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+    "fails": [
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+     "splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333",
+     "splices DT4 End distances — Top flange end at splice (G2): 1.143"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+     "splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333",
+     "splices DT4 End distances — Top flange end at splice (G2): 1.143"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 416895.5729166668,
+    "D": 67,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.004; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.004; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.103; stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.103",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000; splices DT3 Edge distances — Top inner plate, web side (G2): 1.333; splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333; splices DT4 End distances — Top flange end at splice (G2): 1.143",
+    "heavier by 2.7 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
    ]
   },
   {
@@ -125,7 +222,7 @@
     "pass": false,
     "passX": false,
     "D": 69,
-    "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+    "gov": "constructibility GS14 Deck placement, top flange (compression) flexural resistance, f_bu + f_ℓ/3 ≤ φ_fF_nc at 165.00 ft (G1)",
     "fails": [
      "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
      "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
@@ -139,37 +236,37 @@
     "passX": true,
     "what": "ST-Girder Optimize (Δt_fb = +0.000 in, span 1)",
     "fails": [
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.2L to 0.3L (G2): 1.017",
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.3L to 0.4L (G2): 1.049",
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.4L to 0.5L (G2): 1.033",
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.8L to 0.9L (G2): 1.014"
+     "cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 53.29 ft, bottom flange, G1 (G1): 1.115",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.078",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 190.10 ft, bottom flange, G1 (G1): 1.006"
     ]
    },
    "current": {
     "w": 436031.9444444444,
     "pass": false,
     "fails": [
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.2L to 0.3L (G2): 1.017",
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.3L to 0.4L (G2): 1.049",
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.4L to 0.5L (G2): 1.033",
-     "studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.8L to 0.9L (G2): 1.014"
+     "cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 53.29 ft, bottom flange, G1 (G1): 1.115",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.078",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 190.10 ft, bottom flange, G1 (G1): 1.006"
     ]
    },
    "ad": {
     "pass": true,
     "blocked": false,
     "blockers": [],
-    "w": 422682.421875,
-    "D": 60,
+    "w": 412967.49131944444,
+    "D": 70,
     "nb": 5,
     "ratio": 1,
-    "gov": "stiffeners TS2 Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, stiffener at 7.41 ft (Type A), 16t_p",
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.41 ft (Type A), to web",
     "minLines": null
    },
    "why": [
     "Preliminary sizing Full design fails this app's full check: stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185; stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.185; stiffeners BS6 Stiffener width and flange connection — Abut. 2, G1 (Type A), width within narrower flange (G2): 1.037",
-    "ST-Girder Optimize (Δt_fb = +0.000 in, span 1) fails this app's full check: studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.2L to 0.3L (G2): 1.017; studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.3L to 0.4L (G2): 1.049; studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.4L to 0.5L (G2): 1.033; studs SC1 Fatigue pitch, p ≤ nZ_r/V_sr — Span 1, 0.8L to 0.9L (G2): 1.014",
-    "heavier by 5.4 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+    "ST-Girder Optimize (Δt_fb = +0.000 in, span 1) fails this app's full check: cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 53.29 ft, bottom flange, G1 (G1): 1.115; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.078; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 190.10 ft, bottom flange, G1 (G1): 1.006",
+    "heavier by 2.9 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
    ]
   },
   {
@@ -181,29 +278,29 @@
     "pass": false,
     "passX": false,
     "D": 69,
-    "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+    "gov": "rating RT1 HL-93 inventory rating factor 0.826 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G2)",
     "fails": [
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.017",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.055",
-     "flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.99 ft (G2): 1.007",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.055"
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.022",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.060",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.099",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.139"
     ]
    },
    "current": {
     "w": 436031.9444444444,
     "pass": false,
     "fails": [
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.001",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.036",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.036",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.036"
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.00 ft (G2): 1.023",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.067",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.000",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.036"
     ]
    },
    "ad": {
     "pass": true,
     "blocked": false,
     "blockers": [],
-    "w": 440206.72743055556,
+    "w": 441231.814236111,
     "D": 62,
     "nb": 5,
     "ratio": 1,
@@ -211,8 +308,331 @@
     "minLines": null
    },
    "why": [
-    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.017; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.055; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.99 ft (G2): 1.007; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.055",
-    "heavier by 9.7 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.022; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.060; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.099; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.139",
+    "heavier by 10.0 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "builtin28_MassDOT",
+   "legacyW": 401136.4583333334,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 401136.4583333334,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "constructibility GS14 Deck placement, top flange (compression) flexural resistance, f_bu + f_ℓ/3 ≤ φ_fF_nc at 165.00 ft (G1)",
+    "fails": [
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.185",
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 2, G1 (Type A), width within narrower flange (G2): 1.037"
+    ]
+   },
+   "st": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = +0.000 in, span 1)",
+    "fails": [
+     "cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 53.29 ft, bottom flange, G1 (G1): 1.151",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.111",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 190.10 ft, bottom flange, G1 (G1): 1.039"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 53.29 ft, bottom flange, G1 (G1): 1.151",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.111",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 190.10 ft, bottom flange, G1 (G1): 1.039"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 429417.7951388889,
+    "D": 75,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.41 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185; stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.185; stiffeners BS6 Stiffener width and flange connection — Abut. 2, G1 (Type A), width within narrower flange (G2): 1.037",
+    "ST-Girder Optimize (Δt_fb = +0.000 in, span 1) fails this app's full check: cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 53.29 ft, bottom flange, G1 (G1): 1.151; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.111; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 190.10 ft, bottom flange, G1 (G1): 1.039",
+    "heavier by 7.1 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "builtin28_CTDOT",
+   "legacyW": 401136.4583333334,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 401136.4583333334,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "constructibility GS14 Deck placement, top flange (compression) flexural resistance, f_bu + f_ℓ/3 ≤ φ_fF_nc at 165.00 ft (G1)",
+    "fails": [
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.185",
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 2, G1 (Type A), width within narrower flange (G2): 1.037"
+    ]
+   },
+   "st": {
+    "w": 432169.7916666666,
+    "pass": false,
+    "passX": false,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+    "fails": [
+     "cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055",
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+     "splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055",
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+     "splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 414367.947048611,
+    "D": 57,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS2 Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, stiffener at 4.94 ft (Type A), b_f/4",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185; stiffeners BS6 Stiffener width and flange connection — Pier 2, G1 (Type B), width within narrower flange (G2): 1.185; stiffeners BS6 Stiffener width and flange connection — Abut. 2, G1 (Type A), width within narrower flange (G2): 1.037",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: cross-frames CF3 Slenderness limits (ℓ/r ≤ 120 compression, ≤ 140 tension) — Diagonals (L5x5x3/8) (G2): 1.055; cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000; splices DT3 Edge distances — Top inner plate, web side (G2): 1.333; splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333",
+    "heavier by 3.3 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "curb_AASHTO",
+   "legacyW": 404556.25,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 404556.25,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.026",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.026",
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185"
+    ]
+   },
+   "st": {
+    "w": 432169.7916666666,
+    "pass": false,
+    "passX": false,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.009",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.285",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.232",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 156.67 ft, bottom flange, G1 (G1): 1.083"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.219",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.164",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 180.00 ft, bottom flange, G1 (G1): 1.037",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, transverse stiffener weld toe on the web, G1 (G1): 1.033"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 416323.4809027778,
+    "D": 72,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS2 Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, stiffener at 7.33 ft (Type A), 16t_p",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.026; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.026; stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.009; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.285; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.232; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 156.67 ft, bottom flange, G1 (G1): 1.083",
+    "heavier by 2.9 %: the legacy design places its own field splices (80, 140, 220, 280 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "curb_RIDOT",
+   "legacyW": 404556.25,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 404556.25,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.029",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.069",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.120",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.077"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — X or K by girder spacing to girder depth S/d (G2): fail",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G1): 1.023",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G1): 1.025",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.064"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 433077.9079861111,
+    "D": 72,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.029; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.069; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.120; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.077",
+    "heavier by 7.1 %: the legacy design places its own field splices (80, 140, 220, 280 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "curb_MassDOT",
+   "legacyW": 404556.25,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 404556.25,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.031",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.031",
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185"
+    ]
+   },
+   "st": {
+    "w": 432169.7916666666,
+    "pass": false,
+    "passX": false,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.018",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, flange-to-web weld at max. positive range, G1 (G1): 1.028",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.325",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.270"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.256",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.200",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, connection plate at cross-frame 180.00 ft, bottom flange, G1 (G1): 1.072",
+     "fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 2, transverse stiffener weld toe on the web, G1 (G1): 1.066"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 429268.9236111111,
+    "D": 72,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.031; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.031; stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G1): 1.018; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, flange-to-web weld at max. positive range, G1 (G1): 1.028; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, connection plate at cross-frame 66.00 ft, bottom flange, G1 (G1): 1.325; fatigue FA1 Load-induced fatigue, γ(Δf) ≤ (ΔF)_n — Span 1, transverse stiffener weld toe on the web, G1 (G1): 1.270",
+    "heavier by 6.1 %: the legacy design places its own field splices (80, 140, 220, 280 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "curb_CTDOT",
+   "legacyW": 404556.25,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 404556.25,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.016",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.016",
+     "stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037",
+     "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185"
+    ]
+   },
+   "st": {
+    "w": 432169.7916666666,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1)",
+    "fails": [
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+     "splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333",
+     "splices DT4 End distances — Top flange end at splice (G2): 1.143"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+     "splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333",
+     "splices DT4 End distances — Top flange end at splice (G2): 1.143"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 443165.0173611112,
+    "D": 60,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 6.97 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.016; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.016; stiffeners BS6 Stiffener width and flange connection — Abut. 1, G1 (Type A), width within narrower flange (G2): 1.037; stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2): 1.185",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1) fails this app's full check: cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000; splices DT3 Edge distances — Top inner plate, web side (G2): 1.333; splices DT3 Edge distances — Bottom inner plate, web side (G2): 1.333; splices DT4 End distances — Top flange end at splice (G2): 1.143",
+    "heavier by 9.5 %: the legacy design places its own field splices (80, 140, 220, 280 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
    ]
   },
   {
@@ -280,38 +700,150 @@
     "pass": false,
     "passX": false,
     "D": 69,
-    "gov": "stiffeners BS6 Stiffener width and flange connection — Pier 1, G1 (Type B), width within narrower flange (G2)",
+    "gov": "rating RT1 HL-93 inventory rating factor 0.717 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G2)",
     "fails": [
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.001",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.042",
-     "flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 108.00 ft (G2): 1.018",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.085"
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.016",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.059",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.103",
+     "flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 108.00 ft (G2): 1.018"
     ]
    },
    "current": {
     "w": 436031.9444444444,
     "pass": false,
     "fails": [
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.034",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.034",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.034",
-     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.034"
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.039",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.010",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.050",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.090"
     ]
    },
    "ad": {
     "pass": true,
     "blocked": false,
     "blockers": [],
-    "w": 439002.9947916666,
-    "D": 75,
+    "w": 438630.8159722222,
+    "D": 65,
     "nb": 5,
     "ratio": 1,
     "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
     "minLines": null
    },
    "why": [
-    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.001; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.042; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 108.00 ft (G2): 1.018; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.085",
-    "heavier by 10.5 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.016; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.059; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.103; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 108.00 ft (G2): 1.018",
+    "heavier by 10.4 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "util_MassDOT",
+   "legacyW": 397206.25,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 397206.25,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "rating RT1 HL-93 inventory rating factor 0.644 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.001",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.043",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.086",
+     "flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.00 ft (G2): 1.012"
+    ]
+   },
+   "st": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = +0.000 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.033",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.024",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.024",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.033"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.033",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.024",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.024",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.033"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 436891.14583333326,
+    "D": 70,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.001; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.043; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.086; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.00 ft (G2): 1.012",
+    "ST-Girder Optimize (Δt_fb = +0.000 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.033; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.024; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.024; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.033",
+    "heavier by 10.0 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "util_CTDOT",
+   "legacyW": 397206.25,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 397206.25,
+    "pass": false,
+    "passX": false,
+    "D": 69,
+    "gov": "splices DT3 Edge distances — Bottom inner plate, web side (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.016",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.058",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.100",
+     "flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.99 ft (G2): 1.022"
+    ]
+   },
+   "st": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = +0.000 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.006",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.006",
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.006",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.006",
+     "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000",
+     "splices DT3 Edge distances — Top inner plate, web side (G2): 1.333"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 424266.84027777787,
+    "D": 65,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.016; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.058; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.100; flexure GS8 Tension flange, f_bu ≤ φ_fF_nt at 109.99 ft (G2): 1.022",
+    "ST-Girder Optimize (Δt_fb = +0.000 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.006; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 250.01 ft (G2): 1.006; cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2): 2.000; splices DT3 Edge distances — Top inner plate, web side (G2): 1.333",
+    "heavier by 6.8 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
    ]
   },
   {
@@ -368,6 +900,215 @@
     "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.038; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.082; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.127; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.174",
     "ST-Girder Optimize (Δt_fb = +0.375 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.143; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.101; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G2): 1.058; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G2): 1.017",
     "heavier by 10.3 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "xsA_RIDOT",
+   "legacyW": 406113.02083333343,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 406113.02083333343,
+    "pass": false,
+    "passX": false,
+    "D": 66,
+    "gov": "rating RT1 HL-93 inventory rating factor 0.701 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.022",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.064",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.107",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.150"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.027",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.039",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.079",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.070"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 450631.98784722225,
+    "D": 75,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.022; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.064; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.107; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.150",
+    "heavier by 11.0 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "xsA_MassDOT",
+   "legacyW": 406113.02083333343,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 406113.02083333343,
+    "pass": false,
+    "passX": false,
+    "D": 66,
+    "gov": "rating RT1 HL-93 inventory rating factor 0.577 ≥ 1.0 (flex neg, x = 249.99 ft) at 249.99 ft (G1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 105.00 ft (G2): 1.000",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.044",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.089",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.135"
+    ]
+   },
+   "st": {
+    "w": 451480.55555555556,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = +0.500 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.153",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.110",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G2): 1.068",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G2): 1.026"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.00 ft (G2): 1.036",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.087",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.023",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.065"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 455861.6319444444,
+    "D": 70,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 105.00 ft (G2): 1.000; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 106.00 ft (G2): 1.044; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.089; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.135",
+    "ST-Girder Optimize (Δt_fb = +0.500 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.153; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.110; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G2): 1.068; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G2): 1.026",
+    "heavier by 12.2 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "xsA_CTDOT",
+   "legacyW": 406113.02083333343,
+   "legacyWhat": "Preliminary sizing Full design",
+   "legacy": {
+    "w": 406113.02083333343,
+    "pass": false,
+    "passX": false,
+    "D": 66,
+    "gov": "cross-frames CF11 Owner: cross-frame and diaphragm details — Bolts per cross-frame member end (G2)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.008",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.050",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.093",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.136"
+    ]
+   },
+   "st": {
+    "w": 443756.24999999994,
+    "pass": false,
+    "passX": true,
+    "what": "ST-Girder Optimize (Δt_fb = +0.250 in, span 1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.062",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.023",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.00 ft (G2): 1.014",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.053"
+    ]
+   },
+   "current": {
+    "w": 436031.9444444444,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 99.99 ft (G2): 1.006",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.025",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.065",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.056"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "blocked": false,
+    "blockers": [],
+    "w": 411804.16666666674,
+    "D": 60,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS2 Projecting width limits, 16t_p ≥ b_t ≥ b_f/4 — G1, connection plate at 88.00 ft (Type B), b_f/4",
+    "minLines": null
+   },
+   "why": [
+    "Preliminary sizing Full design fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 107.00 ft (G2): 1.008; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 108.00 ft (G2): 1.050; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.00 ft (G2): 1.093; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 109.99 ft (G2): 1.136",
+    "ST-Girder Optimize (Δt_fb = +0.250 in, span 1) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G2): 1.062; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G2): 1.023; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.00 ft (G2): 1.014; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 249.99 ft (G2): 1.053",
+    "heavier by 1.4 %: the legacy design places its own field splices (79, 141, 219, 281 ft) and its own cross-frame spacing, stiffened web; Auto design keeps the project's splices and framing (spec: splice locations from framing.splices)"
+   ]
+  },
+  {
+   "name": "builtin_app",
+   "legacyW": 431548.7847222222,
+   "legacyWhat": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1; the builtin_AASHTO hand-offs)",
+   "legacy": {
+    "w": 431548.7847222222,
+    "pass": false,
+    "passX": false,
+    "D": 60,
+    "gov": "rating RT1 HL-93 inventory rating factor 0.427 ≥ 1.0 (flex neg, x = 250.01 ft) at 250.01 ft (G1)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G1): 1.323",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G1): 1.275",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G1): 1.228",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G1): 1.180"
+    ]
+   },
+   "st": {
+    "w": 431548.7847222222,
+    "pass": false,
+    "passX": false,
+    "what": "ST-Girder Optimize (Δt_fb = -0.125 in, span 1; the builtin_AASHTO hand-offs)",
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G1): 1.323",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G1): 1.275",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G1): 1.228",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G1): 1.180"
+    ]
+   },
+   "current": {
+    "w": 435385.4166666666,
+    "pass": false,
+    "fails": [
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G1): 1.325",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G1): 1.277",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G1): 1.230",
+     "flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G1): 1.183"
+    ]
+   },
+   "ad": {
+    "pass": true,
+    "w": 435283.33333333326,
+    "D": 60,
+    "nb": 5,
+    "ratio": 1,
+    "gov": "stiffeners TS7 Minimum fillet weld sizes — G1, stiffener at 7.33 ft (Type A), to web",
+    "minLines": null
+   },
+   "why": [
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1; the builtin_AASHTO hand-offs) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G1): 1.323; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G1): 1.275; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G1): 1.228; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G1): 1.180",
+    "ST-Girder Optimize (Δt_fb = -0.125 in, span 1; the builtin_AASHTO hand-offs) fails this app's full check: flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 110.01 ft (G1): 1.323; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 111.00 ft (G1): 1.275; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 112.00 ft (G1): 1.228; flexure GS7 Compression flange, f_bu + f_ℓ/3 ≤ φ_fF_nc at 113.00 ft (G1): 1.180",
+    "heavier by 0.9 %"
    ]
   }
  ]
