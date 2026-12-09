@@ -11950,3 +11950,46 @@ hashed, main vs branch).
     - deckGeo is kept through export and import, and a project without it is byte-identical;
     - the placer gives the test surface z = 100 + 0.02 t − 0.02 |w| at G1 and G5 (with wsIn 0.5 in below when tsDL = ts + 0.5), and it is null without a matching field.
   - New smoke `tests/smoke/ps-bridge-deckgeo.mjs`: none → refused span count → pulled (175 points, marker) → stop using.
+
+## 2026-12-09 — PR: claude/ps-deckgeo-place (DKG-L) — Export to Revit placed by Bridge Geometry   [NEW OUTPUT; geometry only, no computed result changes; flat output byte-identical]
+- **Request:** engineer 2026-12-09, the last DKG step (pending/ps-bridge.md): the model placed on Bridge Geometry's alignment, profile and cross slope, as the Steel Bridge app's (decisions (1)-(4), (b): top of girder from the deck less slab and haunch at every station; girders plumb, the haunch takes the cross slope).
+- **`engine/revitexport.js` `build`:**
+  - `PL = PSBDeckGeo.placer(P, G, P.deckGeo)` unless `o.place === false`. The elevation is required only when flat. A field that does not match gives the warning "… does not match this model (span or girder count): placed flat".
+  - `W(p, md)`:
+    - flat: as before;
+    - placed: `PL.map(x/12, z/12, (y − yS)/12, md)`, with yS = the structural slab top (`d.yBot + d.ts`).
+    - The modes are `GM(i)` (a girder line), `SM` (the deck surface) and `BM(j)` (bay j).
+  - New helpers: `mapPoly`, `sprism` (a trapezoid-capped outline swept through stations, so the caps stay convex), `xAlong`/`vs`/`ringLoft` (as the steel app), `wallP`, `lineOf`, `bayOf`.
+  - Placed, each piece:
+    - girders: `sprism` through `PL.stations(x0, x1)` with GM(line);
+    - deck: a ring loft (edges, girders and crown points) on SM;
+    - haunch: a loft whose bottom is on GM and top on SM;
+    - geo barrier: `sprism` on SM; other deck items: a ring loft on SM;
+    - diaphragms: BM(bay); closure pours: BM(the bay at each point); pads: GM(the nearest line);
+    - strands and bars: GM of their line, cut at every grid step (`dens`) before the collinear merge.
+  - The level is `floor(PL.zMin − (yTop − low)/12 − 1)`. The file has the `frame` (x0, y0) and the coords text. `placed: 'geometry' | 'flat'`.
+  - **`sheetsOf`** now takes every point through W, as the steel app: grid chords, plane directions from the line, view axes from mapped points. Placed, there is one elevation per span (`E_G<g>_S<s>`).
+- **`ui/view3d.js` `rvtCard`/`rvtWire`:**
+  - a "Place by Bridge Geometry" box (shown when deckGeo is in use; ui `v3d.rvt.flat` when unticked);
+  - the elevation box is disabled while placed;
+  - the Placement note states what the placement does (§6). The DKG-P line "stored … but not used yet" is replaced. The note also covers the curve case: the girder follows Bridge Geometry's girder line between the bearings, while a precast girder is straight in fact (chord vs. offset curve, the middle ordinate).
+  - the message says "placed by Bridge Geometry" or "placed flat".
+- **Flat unchanged:** for the default project and a 2-span continuous 15° skew with diaphragms and a barrier by its geometry (with sheets and rebar), `R.write(build(…, { elev: 250 }).M)` on origin/main and on this branch are byte-identical (1,347,866 bytes).
+- **Check case (new tests in `tests/engine/psbridge-revit.test.mjs`):**
+  - **Straight test deck** (z = 100 + 0.02 t − 0.02 |w|, default project, L = 120 ft):
+    - the deck top max = 100 + 0.02 × 120 = 102.4 ft (the crown at Abut. 2);
+    - each girder's top at its far end = zOf(L + oh, w_line) − (deck top − girder top)/12, and its soffit at its near end likewise;
+    - at each station the top's two edges are at the same z (level across; a 2 % slope would put them 0.02 × width apart);
+    - the volumes are as flat;
+    - a straight strand is one piece rising 2 %;
+    - `place: false` gives the flat file of the same project without the field (byte-identical);
+    - a mismatched field: flat with the warning.
+  - **600 ft curve, 2 spans continuous:**
+    - every concrete solid passes the strict mesh check;
+    - a straight strand has more than 10 pieces;
+    - there are nb × 2 elevation views;
+    - the mock builds it with 0 FAILED (text notes nb × 2).
+  - **Smoke `ps-bridge-deckgeo`:**
+    - the box is ticked and the elevation disabled;
+    - the file's frame is E 1000, N 5000, and the deck top is at the sent elevation;
+    - unticked, the export is flat at 250 ft.

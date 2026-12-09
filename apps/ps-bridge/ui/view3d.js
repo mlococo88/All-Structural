@@ -346,9 +346,12 @@
      state (psb2.ui, v3d.rvt; no new storage key). */
   function rvtCard(ctx) {
     const st = ctx.ui.v3d, r = st.rvt = st.rvt || {}, tag = r.tag != null ? r.tag : 'PB1', elev = r.elev != null ? r.elev : '';
+    const dg = ctx.P && ctx.P.deckGeo && ctx.P.deckGeo.use !== false ? ctx.P.deckGeo : null, src = dg ? dg.source || {} : {}, on = !!dg && !r.flat;   // DKG (2026-12-09)
+    const when = t => { const dd = new Date(t); return isNaN(dd) ? String(t || '?') : dd.toLocaleString(); };
     return `<details class="v3d-rvt" id="v3d-rvt"${r.open ? ' open' : ''}><summary>Export to Revit</summary>
       <div class="v3d-bar"><label for="v3d_rtag">Tag</label><input id="v3d_rtag" size="10" maxlength="16" value="${esc(tag)}">
-      <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}">
+      ${dg ? `<label><input type="checkbox" id="v3d_rplace"${on ? ' checked' : ''}> Place by Bridge Geometry</label>` : ''}
+      <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}"${on ? ' disabled title="Not used: the bridge is placed by Bridge Geometry\'s top of deck."' : ''}>
       <button type="button" id="v3d_rvt">Download Revit model (.json)</button>
       <button type="button" id="v3d_rdyn" title="The Dynamo graph that builds the model file in Revit (tools/revit/AllStructural_Build.dyn)">Download Dynamo graph (.dyn)</button></div>
       <div id="v3d-rvt-msg"></div>
@@ -358,10 +361,16 @@
       Structural Foundation families (they can host rebar); the pads and railings are DirectShapes. Every solid is checked (closed, no warped face, no edge under
       0.003 ft; concrete also no sliver triangle and no self-intersection) before the file is offered. Each girder's parameters: Mark S&lt;span&gt;-G&lt;line&gt;,
       girder type, section, length, f′c, f′ci and its concrete volume (a quantity for schedules, not a design value).</p>
-      <p class="note"><b>Placement:</b> flat: the top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation) and the girders
-      straight; X along the bridge from Abut. 1 at the line midway between the exterior girders, Y to the left, Z = elevation.${ctx.P && ctx.P.deckGeo ? ` The deck geometry
-      pulled from Bridge Geometry (Project tab, Hand-offs) is stored in this project but not used yet: the placement on it is the next step of this export
-      (DKG); until then the export is flat.` : ''}</p>
+      <p class="note"><b>Placement:</b> ${on ? `<b>by Bridge Geometry</b> (pulled from ${esc(src.producer || 'Bridge Geometry')}, produced ${esc(when(src.producedAt))}${src.project ? `, project "${esc(src.project)}"` : ''}):
+      every point is mapped onto its top of deck. Each girder follows the deck at its own line (its top = the deck surface less the slab and the haunch at
+      every station, level across its width, plumb), cut at every grid step (5 ft or less) so it follows the profile and the alignment; the deck, the haunch tops,
+      the barriers and the deck items follow the deck surface (crown and cross slope); a diaphragm or closure pour takes the deck at the girders it joins;
+      the pads and the strands and bars follow their girder. Each span of a line is its own elevation view on the sheets. Bridge Geometry's girder line is
+      followed between the bearings (on a curve a precast girder is in fact straight: the solid follows the line's offset curve; the chord differs by the
+      middle ordinate). The deck above the structural slab (t<sub>s,DL</sub> − t<sub>s</sub>) is the top of Bridge Geometry's deck. Frame: X = Easting − x0,
+      Y = Northing − y0 (ft; x0, y0 in the file), Z = elevation. The elevation box is not used.`
+        : `flat: the top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation) and the girders
+      straight; X along the bridge from Abut. 1 at the line midway between the exterior girders, Y to the left, Z = elevation. ${dg ? 'Tick "Place by Bridge Geometry" to use the deck geometry pulled from Bridge Geometry.' : 'To place it on the alignment, profile and cross slope: in Bridge Geometry, Project tab, Hand-offs, "Send to Steel / Prestressed Bridge"; then here, Project tab, Hand-offs, "Pull deck geometry from Bridge Geometry".'}`}</p>
       <p class="note">Assumptions (engineer 2026-12-09, as the Steel Bridge app): the final state, the girders straight (the camber is a report item, Camber &amp;
       deflection tab, not built in); girders plumb, the haunch taking the cross slope. A section with voids (box beams, voided slabs) is two solids, cut at the
       voids' centre height (Revit's solids take no holes); the voids run the full girder length, as this 3D view draws them (the app has no solid-end input).
@@ -391,6 +400,7 @@
     const st = ctx.ui.v3d.rvt, d = host.querySelector('#v3d-rvt'); if (!d) return;
     d.addEventListener('toggle', () => { st.open = d.open; ctx.saveUi && ctx.saveUi(); });
     host.querySelector('#v3d_rtag').addEventListener('change', e => { st.tag = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
+    const pb = host.querySelector('#v3d_rplace'); if (pb) pb.addEventListener('change', e => { st.flat = !e.target.checked; ctx.saveUi && ctx.saveUi(); d.outerHTML = rvtCard(ctx); rvtWire(host, ctx); });   // DKG
     host.querySelector('#v3d_relev').addEventListener('change', e => { st.elev = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
     host.querySelector('#v3d_rdyn').addEventListener('click', () => {   // REVX-3: the builder graph (shared/revit-dyn.js)
       const msg = host.querySelector('#v3d-rvt-msg');
@@ -400,11 +410,11 @@
       const msg = host.querySelector('#v3d-rvt-msg'), tag = host.querySelector('#v3d_rtag').value.trim(), ev = host.querySelector('#v3d_relev').value.trim();
       st.tag = tag; st.elev = ev; ctx.saveUi && ctx.saveUi();
       if (!window.PSBRevit) { msg.innerHTML = '<div class="alert err">The Revit export is not loaded.</div>'; return; }
-      let r; try { r = window.PSBRevit.build(ctx.P, { tag, elev: ev === '' ? '' : +ev }); } catch (e) { r = { ok: false, errors: [e.message], warnings: [] }; }
+      let r; try { r = window.PSBRevit.build(ctx.P, { tag, elev: ev === '' ? '' : +ev, place: !st.flat }); } catch (e) { r = { ok: false, errors: [e.message], warnings: [] }; }
       const Wn = r.warnings && r.warnings.length ? `<div class="alert">${r.warnings.map(esc).join('<br>')}</div>` : '';
       if (!r.ok) { msg.innerHTML = `<div class="alert err">Not exported:<br>${r.errors.map(esc).join('<br>')}</div>${Wn}`; return; }
       window.SharedRevitExport.download(window.SharedRevitExport.write(r.M), window.PSBRevit.fileName(ctx.P, tag));
-      msg.innerHTML = `<p class="note">Downloaded (placed flat): ${Object.entries(r.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}.</p>${Wn}`; });
+      msg.innerHTML = `<p class="note">Downloaded (${r.placed === 'geometry' ? 'placed by Bridge Geometry' : 'placed flat'}): ${Object.entries(r.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}.</p>${Wn}`; });
   }
   const lines = L => { const r = []; L.forEach(g => { const q = r[r.length - 1]; if (q && q[1] === g - 1) q[1] = g; else r.push([g, g]); }); return r.map(([a, b]) => a === b ? `G${a}` : `G${a}–G${b}`).join(', '); };
   function render(host, ctx) {
