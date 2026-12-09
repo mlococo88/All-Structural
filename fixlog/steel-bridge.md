@@ -14132,3 +14132,63 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - Bridge Geometry's send button is now "Send to Steel / Prestressed Bridge" (fixlog/Bridge Geometry.md DKG-P). Two places that quote the old name "Send to Steel Bridge" now quote the new one:
   - `ui/handoffs.js` (the alert when nothing has been sent);
   - `ui/view3d.js` (the Export to Revit card's placement note).
+
+## 2026-12-09 — SBEST: the Cost estimate prices the other steel and counted items; a Costs input tab and a Cost estimate output tab   [NEW OUTPUT; estimate only, no check or Auto design result changes]
+- **Request:** engineer 2026-12-09: "Add to estimate only. I want an output tab for the cost estimate as well. We should have different costs for the different steel materials as well. We should have input for the costs on an input tab." Answers: prices per steel material "Both" (a price per item type, else the item's own grade price); lump prices each for shear studs, splice bolts, cross-frames or diaphragms and bearings; a new Costs input tab holding the whole price list.
+- **New `engine/estimate.js` (`window.SBDEstimate`):**
+  - `extras(P, units, br, opt)` prices, per girder unit (`{ who, n lines, it: bomItems, studs }`) and for the bridge (`br: { xf, nb, nSup }`):
+    - by weight (lb from the Steel bill of materials, W = b t ℓ × 490/1728): transverse stiffeners and connection plates, bearing stiffeners, field splice plates (one girder × n lines), cross-frames or diaphragms (the bridge's frame weight, detail allowance included);
+    - each: field splice bolts (Σ of the splice designs' bolts × n lines), shear studs (`studCount` × n lines), cross-frames or diaphragms (number of frames), bearings (N_b × supports).
+  - `lbPrice(C, k, g)`: the type price `t_stf | t_brg | t_spl | t_xf`, else the grade price `p_<grade>` (Auto design's), else the Steel price `steel`. The grades come from `grades(P)`: `stiffeners.transverse.gS`, `stiffeners.bearing.gS`, `splices.gP` (blank: the top flange grade, as `engine/splices.js`), `crossframes.gA` or `crossframes.dia.gr`.
+  - Each price: `e_stud | e_bolt | e_frame | e_brg`. Blank: counted, listed as not priced. A price that is not a number or is negative is not used, and is listed.
+  - `studCount(SR)`: Σ n_r⌊12L/p⌋ over the pitch zones, less n_r⌈12L/p⌉ over the top flange splice plate gaps (the same expressions as `engine/studs.js` n_prov and r.lost).
+- **Saved data (CLAUDE.md §5):** new optional keys in the existing `P.autodesign.cost` object: `t_stf, t_brg, t_spl, t_xf, e_stud, e_bolt, e_frame, e_brg`. Absent means blank. Nothing is renamed or rewritten. Auto design (`costOf`, `steelCost`, `run`) does not read them.
+- **`report/builders.js`:**
+  - `costSec(P, cnt, X, ex)`:
+    - The price subsection is retitled "Price list (Costs tab)". It lists the grade prices entered and the estimate's prices.
+    - A new subsection `x`, "Other steel and counted items (estimate only)" (key `cost.x`), works one step per priced row, then `xt` (other items, total) and `all` (estimate total = girder steel + other items).
+    - The table gains the rows, "Total, other items" and "Total, estimate".
+    - The scope notes say what is and is not included.
+  - `ex` comes from `exOne(B)` (a girder's report: that girder's items on its lines, or on all N_b lines when no lines are assigned, as the girder steel is priced) and `exAll(P, list)` (the every-girder report: the lines with the same items grouped, as `allBom`).
+  - `govRows` keeps `studs`. The new `costRow(B)` gives the estimate data alone. `allCost` and `costRow` are exported.
+  - Without `engine/estimate.js` loaded, the section is as before apart from the subsection title.
+- **`ui/costs.js` (new, `window.SBDCostsUI`):**
+  - `inputs(P)`: the Costs input tab, four cards (data-ad inputs, written by `ui/autodesign.js wire`):
+    - Steel and fabrication (Auto design's steel, transition, splice, stiffener prices);
+    - Price per steel grade;
+    - Other steel by weight;
+    - Counted items.
+  - `render(host, ctx)`: the Cost estimate output tab.
+    - Each girder type on each of its lines (`SBDSummary.units`) is computed with `SBDReportData.compute(..., { want: { shear, spl, frm, fat } })` and `costRow`, one per timer tick.
+    - The every-girder section (`allCost`) is shown in the report viewer. The result is kept while the project's JSON is unchanged.
+- **`index.html`:**
+  - The scripts `engine/estimate.js` and `ui/costs.js` are added after `ui/autodesign.js`.
+  - Input tab `['cost', 'Costs']`; `TAB_RULES` `/^autodesign\.cost\b/ → 'cost'`; the pane is wired with `SBDAutoDesignUI.wire`.
+  - Output tab button `data-otab="cost"` "Cost estimate"; `drawOut` renders `SBDCostsUI`.
+  - The Report and Cost estimate links `[[tab:in:<tab>|…]]` open that input tab.
+- **`ui/autodesign.js`:** the price inputs left the Auto design input tab. A note there shows the current prices and links to the Costs tab. Same saved fields.
+- **`ui/settings.js`:** the Auto design "Costs" card (cost.steel, trans, splice, stiff) is removed; those inputs are on the Costs tab, not hidden.
+- **`ui/report.js`:** the every-girder and governing-line lists carry `studs` with `bom` and `nst`.
+- **Check case (built-in project; `tests/engine/sb-estimate.test.mjs`):** N_b = 5, no line assignment, so girder 1's items are priced on 5 lines.
+  - One girder's quantities:
+    - stiffeners (62 type A + 15 type B) × 6 × 1/2 × 60 = 13,860 in³ → × 490/1728 = 3,930.21 lb;
+    - bearing stiffeners 4 × 7 × 7/8 × 60 + 8 × 8 × 1 × 60 = 5,310 in³ → 1,505.73 lb;
+    - splice plates 4 × (16 × 7/16 × 19.5 + 2 × 6.75 × 9/16 × 19.5 + 16 × 5/8 × 25.5 + 2 × 6.75 × 3/4 × 25.5 + 2 × 57 × 7/16 × 13.5) = 5,884.31 in³ → 1,668.58 lb;
+    - bolts 4 × 100 = 400;
+    - studs 1,096 (the 30 pitch zones, no gap).
+  - Bridge: frames 68, weight 36,644.76 lb; bearings 5 × 4 = 20.
+  - Prices (made-up): t_stf 4.50, t_brg 3.20, e_stud 12, e_bolt 9, e_brg 2,500; the rest blank.
+  - Amounts:
+    - stiffeners 4.50(5)(3,930.21) = 88,429.69;
+    - bearing stiffeners 3.20(5)(1,505.73) = 24,091.67;
+    - splice plates 3.00(5)(1,668.58) = 25,028.76 (no type or 50W price: c_s);
+    - bolts 9(5)(400) = 18,000;
+    - studs 12(5)(1,096) = 65,760;
+    - cross-frames 3.00(36,644.76) = 109,934.28 (grade 36, no price: c_s);
+    - frames each: not priced (68 listed);
+    - bearings 2,500(5)(4) = 50,000.
+  - Other items 381,244.39. Estimate 1,532,656.25 + 381,244.39 = 1,913,900.64.
+  - **Before/after, no prices entered:**
+    - Before: the section total 1,532,656 (girder steel only).
+    - After: girder steel 1,532,656.25 unchanged. Other items 3.00(5)(3,930.21 + 1,505.73 + 1,668.58) + 3.00(36,644.76) = 106,567.82 + 109,934.28 = 216,502.10. Estimate total 1,749,158.35. The counted items are listed as not priced.
+  - Auto design's cost `costOf` is 1,532,656.25 with and without the estimate's prices.

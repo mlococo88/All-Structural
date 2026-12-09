@@ -26,7 +26,7 @@
     ['deck', 'Deck design', 'Office standards for the deck slab (the optional deck design).'],
     ['anl', 'Analysis and limit states', 'Method choices, factors and limits used in the analysis and the checks.'],
     ['det', 'Detailing standards', 'The office’s standard details: cross-frames, stiffeners, studs, field splices and the drawings’ section fills.'],
-    ['ad', 'Auto design', 'Search limits and costs of Auto design.']
+    ['ad', 'Auto design', 'Search limits of Auto design (its prices: the Costs tab).']
   ].map(([id, name, intro]) => ({ id, name, intro }));
 
   /* ---------- the registry: one entry per input shown here ----------
@@ -144,7 +144,7 @@
   add('ad', 'Search', 'ad', [ad('mode', 'Mode', { b: ADB }), ad('objective', 'Objective', { b: ADB }), ad('topN', 'Designs to list'),
     ad('limits.Dmin', 'Web depth, min.', { b: ADB }), ad('limits.Dmax', 'Web depth, max.', { b: ADB }),
     ad('limits.depthRule', 'Minimum depth (Table 2.5.2.6.3-1)'), ad('limits.depthWarn', 'Span-to-depth guidance as warning only'), ad('limits.propWarn', '6.10.2 proportion limits as warning only')]);
-  add('ad', 'Costs', 'ad', [ad('cost.steel', 'Steel'), ad('cost.trans', 'Flange transition'), ad('cost.splice', 'Field splice'), ad('cost.stiff', 'Intermediate stiffener')]);
+  // SBEST (2026-12-09, engineer's request: the costs on an input tab): Auto design's Costs (cost.steel, trans, splice, stiff) moved to the Costs input tab (ui/costs.js), no longer here
   add('ad', 'Plate sizes and limits', 'ad', [ad('limits.Dinc', 'Web depth increment'), ad('limits.twMin', 'Web thickness, min.'), ad('limits.twInc', 'Web thickness increment'),
     ad('limits.tfMin', 'Flange thickness, min.'), ad('limits.tfMax', 'Flange thickness, max.'), ad('limits.tfInc', 'Flange thickness increment'),
     ad('limits.bfMin', 'Flange width, min.'), ad('limits.bfInc', 'Flange width increment'), ad('limits.thkRatio', 'Thickness ratio at a transition, max.'),
