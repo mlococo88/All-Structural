@@ -56,6 +56,9 @@ Optional `sheets` block (REVX-4, 2026-12-09; older builders ignore it): drawn by
                 the section looks toward -(x cross up)
   "sheets": [ { "name": "Girder elevations", "views": [view ids] } ]   stacked top to bottom at one scale; continued on another sheet when full
 }
+views may also carry "notes": [note] (2026-12-09; older builders ignore them): text placed in the view after its scale is chosen
+note = { "name", "text" (lines split by \n), "at": a point in the view's plane, "away": the offset direction, "rows": offset in rows of 3/8 in
+         on paper, "w": text width on paper (in, optional) }
 dim = { "name", "refs": [grid or plane names, in order], "at": a point on the base line (in the view's plane), "dir": the line direction,
         "away": the offset direction, "rows": offset in rows of 3/8 in on paper (0 = through "at") }
 ```

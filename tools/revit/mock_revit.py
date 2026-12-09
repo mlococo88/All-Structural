@@ -106,6 +106,8 @@ def _section(d, t, bb):
     assert isinstance(bb.Transform, Transform), 'section box without a transform'
     assert bb.Min.X < bb.Max.X and bb.Min.Y < bb.Max.Y and bb.Min.Z < bb.Max.Z, 'empty section box'
     return _view('section view')
+def _note(d, vid, pos, text, tid):
+    assert isinstance(pos, XYZ), 'note position'; assert text.strip(), 'empty note'; assert '\n' not in text, 'Revit breaks lines with \\r'; return El('text note')
 def _dim(v, line, ra):
     assert ra.n >= 2, 'dimension with fewer than 2 references'; return El('dimension')
 
@@ -127,7 +129,8 @@ for n, v in dict(XYZ=XYZ, Line=Line, Arc=Arc, TessellatedShapeBuilder=TSB, Solid
         ViewSheet=type('ViewSheet', (), {'Create': staticmethod(lambda d, t: _view('sheet'))}), ReferencePlane=type('ReferencePlane', (), {}),
         Viewport=type('Viewport', (), {'Create': staticmethod(lambda d, s, v, p: El('viewport')), 'CanAddViewToSheet': staticmethod(lambda d, s, v: True)}),
         Grid=type('Grid', (), {'Create': staticmethod(lambda d, l: El('grid'))}), BoundingBoxXYZ=BBox, ReferenceArray=RefArray, Reference=lambda e: Any(),
-        PlanViewPlane=Any(), ViewDetailLevel=Any()).items():
+        PlanViewPlane=Any(), ViewDetailLevel=Any(), ElementTypeGroup=type('ETG', (), {'TextNoteType': 'TextNoteType'}),
+        TextNote=type('TextNote', (), {'Create': staticmethod(_note)})).items():
     setattr(db, n, v)
 db.__all__ = [k for k in vars(db) if not k.startswith('_')] + ['StructuralType', 'TessellatedShapeBuilderTarget', 'TessellatedShapeBuilderFallback', 'BooleanOperationsType']
 st = types.ModuleType('Autodesk.Revit.DB.Structure'); st.__getattr__ = lambda n: Any()
@@ -141,6 +144,7 @@ class Doc:
     def Regenerate(s): pass
     def Delete(s, i): pass
     def GetElement(s, i): return El('sym') if i != 7 else El('material')
+    def GetDefaultElementTypeId(s, g): assert g == 'TextNoteType'; return 3
     Create = type('Cr', (), {'NewFamilyInstance': staticmethod(lambda *a: El('family instance')), 'NewReferencePlane': staticmethod(lambda a, b, c, v: El('reference plane')),
         'NewDimension': staticmethod(_dim)})
     ParameterBindings = type('PB', (), {'ForwardIterator': lambda self: type('It', (), {'MoveNext': lambda self: False})(), 'Insert': lambda self, d, b, g: True})()

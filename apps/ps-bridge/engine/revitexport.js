@@ -26,7 +26,7 @@
    Frame: X along the bridge from Abut. 1 at the line midway between G1 and the last girder (the 3D view's x), Y to the left (−the 3D view's
    transverse z, which runs from G1), Z = elevation.
 
-   build(P, { tag, elev, rebar }) (rebar: false = no bars) -> { ok, errors, warnings, M (the SharedRevitExport model), counts, check (modelCheck), placed: 'flat' }
+   build(P, { tag, elev, rebar, sheets }) (rebar / sheets: false = none) -> { ok, errors, warnings, M (the SharedRevitExport model), counts, check (modelCheck), placed: 'flat' }
    pieces(q) -> the section of a 3D-view girder as void-free outlines [[u, v], …] (in; u from the centreline, v up from the soffit)
    fileName(P, tag) -> a file name. */
 (function () {
@@ -197,6 +197,67 @@
             M.bar({ mark: `${tid}-${st ? 'V' : 'Z'}`, size: z[0], host, partition: part, where: st ? `stirrup (A_v ${n2(+op.stirAv)} in2 per set)` : `splitting steel (${n2(+op.splitAv)} in2 per leg)`, segs: segsOf(c.pts) });
             add(st ? 'stirrups' : 'splitting bars'); }); }); }
       if (sz.stir || sz.spl) warnings.push(`Bar sizes from the areas entered: ${sz.stir ? `stirrups ${sz.stir} (nearest A_v / 2)` : ''}${sz.stir && sz.spl ? ', ' : ''}${sz.spl ? `splitting steel ${sz.spl} (nearest the area per leg)` : ''}; the cage's positions are schematic.`); }
+
+    /* REVX-4 (2026-12-09, engineer's decision (e): "girder elevation sheets with dimensions plus the strand pattern and debond notes"): the
+       sheets block (FORMAT.md), as the steel app's: grids on the girder lines (G1 …) and support lines (A1, P1 …, A2, along the skew);
+       reference planes square to each girder line at its bearings (and its hold-down points); a framing plan (deck and appurtenances
+       hidden) with the girder spacing, the spans and the overall length; one elevation per girder line, all spans, with the bearing (and
+       hold-down) dimensions and a note of each span's strand pattern from its inputs (size and count; each row's height, count and debonded
+       strands with their length; the draped strands' heights at the end and at the hold-downs and the hold-down distance); a typical section
+       at mid-span 1. Every point in the model frame (placed flat). */
+    if (o.sheets !== false) { try { sheetsOf(); add('sheet views', M.sheets.views.length); } catch (e) { warnings.push(`Sheets not added: ${e.message}`); } }
+    function sheetsOf() {
+      const r4 = v => Math.round(v * 1e4) / 1e4, P3 = a => a.map(r4), nb = G.nb, ns = G.ns, ys = G.ys;
+      const lab = k => (k === 0 ? 'A1' : k === ns ? 'A2' : `P${k}`), gy = g => -ys[g - 1];   // a girder line's model Y (ft)
+      const xB = (k, g) => G.xb(k, ys[g - 1]) / 12;   // support k's CL bearing on line g (ft)
+      const yTopM = elev, yBotM = Z(low) - 0.5, ohL = G.ohL, ohR = G.ohR, e = Math.max(ohL, ohR) + 6;
+      const grids = [], planes = [], views = [];
+      const lines = []; for (let g = 1; g <= nb; g++) { const qs = G.girders.filter(q => q.g === g).sort((a, b) => a.s - b.s); if (qs.length) lines.push({ g, qs }); }
+      if (!lines.length) throw new Error('no girder line');
+      // grids: the girder lines (10 ft past the girder ends) and the support lines (past the deck edges)
+      const x0 = g => Math.min(...lines.find(l => l.g === g).qs.map(q => Math.min(q.x0, q.x1))) / 12, x1 = g => Math.max(...lines.find(l => l.g === g).qs.map(q => Math.max(q.x0, q.x1))) / 12;
+      lines.forEach(l => grids.push({ name: `G${l.g}`, a: P3([x0(l.g) - 10, gy(l.g), yTopM]), b: P3([x1(l.g) + 10, gy(l.g), yTopM]) }));
+      for (let k = 0; k <= ns; k++) { const za = -ohL - e, zb = ys[nb - 1] + ohR + e;
+        grids.push({ name: lab(k), a: P3([G.xb(k, za) / 12, -za, yTopM]), b: P3([G.xb(k, zb) / 12, -zb, yTopM]) }); }
+      // reference planes square to each girder line at its bearings and hold-down points, half a bay each side
+      const bay = g => Math.max(g > 1 ? ys[g - 1] - ys[g - 2] : 0, g < nb ? ys[g] - ys[g - 1] : 0, 6);
+      const pln = (g, x, name) => { const h = bay(g) / 2 + 2; planes.push({ name, a: P3([x, gy(g) + h, yTopM]), b: P3([x, gy(g) - h, yTopM]) }); return name; };
+      const hd = q => { const nh = +((q.inp.harp || {}).n) || 0, a = nh > 0 ? (+q.inp.harp.frac || 0) * q.L : 0; return a > 0 ? a : 0; };
+      lines.forEach(l => { l.brg = []; for (let k = 0; k <= ns; k++) if (l.qs.some(q => q.s === k || q.s === k + 1)) l.brg.push([xB(k, l.g), pln(l.g, xB(k, l.g), `${lab(k)} G${l.g}`)]);
+        l.hd = []; l.qs.forEach(q => { const a = hd(q); if (a > 0) { const dir = q.xb >= q.xa ? 1 : -1;
+          l.hd.push([(q.xa / 12) + dir * a, pln(l.g, q.xa / 12 + dir * a, `HD1 S${q.s} G${l.g}`)], [(q.xb / 12) - dir * a, pln(l.g, q.xb / 12 - dir * a, `HD2 S${q.s} G${l.g}`)]); } }); });
+      // framing plan
+      const hide = M.components.filter(c => c.stage === 'deck' || c.stage === 'appurtenances').map(c => c.id), all = grids.flatMap(q => [q.a, q.b]);
+      const L1 = lines[0], LR = lines[lines.length - 1], sm = (L1.brg[0][0] + L1.brg[1][0]) / 2;
+      const planDims = [{ name: 'girder spacing', refs: lines.map(l => `G${l.g}`), at: P3([sm, gy(L1.g), yTopM]), dir: [0, -1, 0], away: [1, 0, 0], rows: 0 },
+        { name: 'spans', refs: LR.brg.map(b => b[1]), at: P3([LR.brg[0][0], gy(LR.g) - ohR, yTopM]), dir: [1, 0, 0], away: [0, -1, 0], rows: 1 }];
+      if (LR.brg.length > 2) planDims.push({ name: 'overall', refs: [LR.brg[0][1], LR.brg[LR.brg.length - 1][1]], at: planDims[1].at, dir: [1, 0, 0], away: [0, -1, 0], rows: 2 });
+      views.push({ id: 'PLAN', kind: 'plan', name: 'Framing plan', hide, xy: [[Math.min(...all.map(q => q[0])) - 8, Math.min(...all.map(q => q[1])) - 8], [Math.max(...all.map(q => q[0])) + 8, Math.max(...all.map(q => q[1])) + 8]].map(P3),
+        z: [r4(yBotM - 1), r4(yTopM + 1)], dims: planDims });
+      // girder elevations: each line seen from its right (the next line's side), stations to the right; cut half a bay to the right
+      const elevIds = [];
+      lines.forEach(l => { const g = l.g, cutR = g < nb ? (ys[g] - ys[g - 1]) / 2 : bay(g) / 2, dep = cutR + (g > 1 ? (ys[g - 1] - ys[g - 2]) / 2 : bay(g) / 2);
+        const xa = x0(g), xb = x1(g), O = [xa, gy(g) - cutR, yTopM], at = [xa, O[1], yBotM];
+        const dims = [], ref = l.brg.concat(l.hd).sort((p, q) => p[0] - q[0]);
+        if (l.hd.length) dims.push({ name: 'bearings and hold-downs', refs: ref.map(q => q[1]), at: P3(at), dir: [1, 0, 0], away: [0, 0, -1], rows: 1 });
+        if (l.brg.length > 1) dims.push({ name: 'spans', refs: l.brg.map(q => q[1]), at: P3(at), dir: [1, 0, 0], away: [0, 0, -1], rows: dims.length + 1 });
+        const notes = [{ name: 'strand pattern', text: l.qs.map(strandNote).join('\n\n') + '\nStrand heights from the bottom of the girder; debonded lengths from each end of the girder.', at: P3(at), away: [0, 0, -1], rows: dims.length + 1.5 }];
+        const id = `E_G${g}`; elevIds.push(id);
+        views.push({ id, kind: 'section', name: `Girder G${g} elevation`, o: P3(O), x: [1, 0, 0], up: [0, 0, 1], w: [-3, r4(xb - xa + 3)], h: [r4(yBotM - yTopM - 1), 5], depth: r4(dep), dims, notes }); });
+      // typical section at mid-span 1 of the first line, looking up-station; deck edges as planes
+      const tAt = [sm, 0, yTopM + 4];
+      planes.push({ name: 'DECK L', a: P3([sm - 6, ohL, yTopM]), b: P3([sm + 6, ohL, yTopM]) }, { name: 'DECK R', a: P3([sm - 6, -(ys[nb - 1] + ohR), yTopM]), b: P3([sm + 6, -(ys[nb - 1] + ohR), yTopM]) });
+      views.push({ id: 'TYP', kind: 'section', name: 'Typical section', o: P3([sm, 0, yTopM]), x: [0, -1, 0], up: [0, 0, 1], w: [r4(-ohL - 3), r4(ys[nb - 1] + ohR + 3)], h: [r4(yBotM - yTopM - 2), 7], depth: 2,
+        dims: [{ name: 'deck and girders', refs: ['DECK L', ...lines.map(l => `G${l.g}`), 'DECK R'], at: P3(tAt), dir: [0, -1, 0], away: [0, 0, 1], rows: 1 }, { name: 'deck width', refs: ['DECK L', 'DECK R'], at: P3(tAt), dir: [0, -1, 0], away: [0, 0, 1], rows: 2 }] });
+      M.setSheets({ grids, planes, views, sheets: [{ name: 'Framing plan', views: ['PLAN'] }, { name: 'Girder elevations', views: elevIds }, { name: 'Typical section', views: ['TYP'] }] });
+    }
+    /* a span's strand pattern, from its inputs (as strandSys reads them: a row's debonded strands only with a debonded length) */
+    function strandNote(q) { const i = q.inp, rows = (i.rows || []).filter(r => +r.n > 0), hp = i.harp || {}, nh = +hp.n || 0, sz = String((i.str && i.str.size) || '').replace(/\s*in$/i, '');
+      const nS = rows.reduce((a, r) => a + +r.n, 0), out = [`Span ${q.s}, ${q.girder} (type ${q.label}): ${nS + nh} strands, ${sz} in dia.`];
+      rows.forEach(r => { const nd = +r.dbnd > 0 ? Math.min(+r.nd || 0, +r.n) : 0;
+        out.push(`  Row at ${n2(+r.y)} in: ${+r.n} straight${nd > 0 ? `, ${nd} of them debonded ${n2(+r.dbnd)} ft` : ''}`); });
+      if (nh > 0) out.push(`  Draped: ${nh}, at ${n2(+hp.yEnd)} in at the CL bearings and ${n2(+hp.yMid)} in between the hold-downs, ${n2((+hp.frac || 0) * q.L)} ft (${n2(+hp.frac || 0)} L) from each CL bearing`);
+      return out.join('\n'); }
 
     const check = R.modelCheck(M);
     return { ok: check.length === 0, errors: check.map(c => `${c.id} piece ${c.piece}: ${c.problems.join('; ')}`), warnings, M, counts, check, placed: 'flat' };

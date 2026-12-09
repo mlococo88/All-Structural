@@ -373,6 +373,13 @@
       each end in the bar size nearest its area per leg (the legs spread evenly). The cage's shapes and covers are schematic (1.5 to 2 in), as drawn here; the
       two top longitudinal bars of this view are not exported (no input gives their size). Schedule marks: &lt;type&gt;-PS (bonded), -PS-D&lt;ft&gt; (debonded),
       -PS-H (draped), -V (stirrups), -Z (splitting); partition S&lt;span&gt;-G&lt;line&gt;. Identical bars are made once and copied.</p>
+      <p class="note"><b>Sheets</b> (stage "sheets"; engineer 2026-12-09): grids on the girder lines (G1 …) and the support lines (A1, P1 …, A2, along the skew);
+      reference planes square to each girder line at its ℄ bearings and hold-down points; three sheets on the first title block loaded: the framing plan (deck and
+      appurtenances hidden) with the girder spacing, the spans and the overall length; one elevation per girder line, all its spans, with the bearing and
+      hold-down dimensions and a note of each span's strand pattern from its inputs (size and count; each row's height above the girder bottom, its strands and its
+      debonded strands with their length at each end; the draped strands' heights at the ℄ bearings and between the hold-downs and the hold-down distance from each
+      ℄ bearing; as the engine, a row's debonded strands count only with a debonded length); and the typical section at mid-span 1. The views are cut and scaled
+      by the script; the notes are not a strand detail (no tolerances or detensioning order).</p>
       <p class="note">In Revit: put the model file and the Dynamo graph (both buttons above; the graph is also tools/revit/AllStructural_Build.dyn) in one folder.
       Manage › Visual Programming › Dynamo, open the graph, run mode Manual (Python engine CPython3 if asked); node 1: Browse… to the model file; node 3 False, Run (a check,
       builds nothing, read the Log); then node 3 True, Run (builds), and back to False. The log is also saved as build_log.txt next to the model file. Full steps:

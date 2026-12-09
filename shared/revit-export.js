@@ -207,7 +207,8 @@
     M.setSheets = S => { const nm = new Set(), ids = new Set(), bad = [];
       (S.grids || []).concat(S.planes || []).forEach(q => { if (!q.name || nm.has(q.name)) bad.push(`grid or plane name "${q.name}" missing or used twice`); nm.add(q.name); });
       (S.views || []).forEach(v => { if (!v.id || ids.has(v.id)) bad.push(`view id "${v.id}" missing or used twice`); ids.add(v.id); if (!/^(plan|section)$/.test(v.kind)) bad.push(`view ${v.id}: kind must be plan or section`);
-        (v.dims || []).forEach(d => d.refs.forEach(r => { if (!nm.has(r)) bad.push(`view ${v.id}: dimension reference "${r}" is not a grid or plane`); })); });
+        (v.dims || []).forEach(d => d.refs.forEach(r => { if (!nm.has(r)) bad.push(`view ${v.id}: dimension reference "${r}" is not a grid or plane`); }));
+        (v.notes || []).forEach(n => { if (!String(n.text || '').trim()) bad.push(`view ${v.id}: a note without text`); }); });
       (S.sheets || []).forEach(sh => sh.views.forEach(v => { if (!ids.has(v)) bad.push(`sheet "${sh.name}": no view "${v}"`); }));
       if (bad.length) throw new Error('Revit model sheets: ' + bad.join('; ')); M.sheets = S; return M; };
     return M;

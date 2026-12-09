@@ -481,6 +481,26 @@ def make_dim(vw, d, refs, scale):
     return doc.Create.NewDimension(vw, Line.CreateBound(A, B), ra)
 
 
+def make_note(vw, n, scale):
+    """n = {text (lines split by \\n), at: a point in the view's plane, away: the offset direction, rows: offset in rows, w: width (paper in)}"""
+    pos = P3(n['at']).Add(mul(unit(P3(n['away'])), float(n.get('rows', 1)) * ROW * scale))
+    tn = TextNote.Create(doc, vw.Id, pos, n['text'].replace('\n', '\r'), doc.GetDefaultElementTypeId(ElementTypeGroup.TextNoteType))
+    if n.get('w'):
+        try:
+            tn.Width = float(n['w']) / 12.0
+        except Exception:
+            pass
+    return tn
+
+
+def view_rows(v):
+    """the paper rows a view needs below it: its dimension rows, and its notes (about two text lines a row)"""
+    r = float(max([d.get('rows', 1) for d in v.get('dims', [])] or [0]))
+    for n in v.get('notes', []):
+        r = max(r, float(n.get('rows', 1)) + 0.5 * len(n['text'].split('\n')))
+    return r + 1.0
+
+
 def pick_scale(ext, room):
     for k in SCALES:
         if ext[0] / k <= room[0] and ext[1] / k <= room[1]:
@@ -555,7 +575,7 @@ def build_sheets(S, made, lvl):
     gap = 0.1                            # paper ft between stacked views (titles)
     for sh, sd, vs in plans:
         # one scale for the views of a sheet; stacked from the top; a view that does not fit goes to a continuation sheet
-        rows_ = [float(max([d.get('rows', 1) for d in v.get('dims', [])] or [0])) + 1.0 for v in vs]
+        rows_ = [view_rows(v) for v in vs]   # 2026-12-09: notes too
         k = max(pick_scale(views[v['id']][1], (room[0], room[1] - (r * ROW + gap))) for v, r in zip(vs, rows_))
         cur, y, part = sh, top, 1
         for v, r in zip(vs, rows_):
@@ -566,6 +586,8 @@ def build_sheets(S, made, lvl):
                 log('  {}: scale not set ({})'.format(v['name'], first_line(ex)))
             for d in v.get('dims', []):
                 attempt_s(made, 'dimensions', '{} {}'.format(v['name'], d.get('name', '')), lambda vw=vw, d=d: make_dim(vw, d, refs, k))
+            for n in v.get('notes', []):   # 2026-12-09 (PS Bridge REVX-4): text notes below the view
+                attempt_s(made, 'text notes', '{} {}'.format(v['name'], n.get('name', '')), lambda vw=vw, n=n: make_note(vw, n, k))
             h = ext[1] / k + r * ROW + gap
             if y - h < v0 + H * 0.12 and y < top - 1e-9:
                 part += 1
