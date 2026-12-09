@@ -14071,3 +14071,35 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Result: "19 intermediate stiffeners in 16 bays (per girder)".
   - Every bay passes its shear checks and TS4/TS5. In every one of the 16 bays, one stiffener fewer fails in that bay.
   - A uniform project writes no per-bay entries. Lock keeps the entries exactly.
+
+## 2026-12-09 — ADGR: steel grade as an Auto design variable, with a price per grade (GD66 (e))   [NEW FEATURE; no check, formula or factor changes; the cost changes only with a grade price entered]
+- **Request:** engineer 2026-12-09: the steel grade as a design variable; "the price per grade is a user input, no default prices". Answers: "flanges + web" (both flanges one grade, the web its own); "no mixing" (weathering or not); prices in the Auto design price list.
+- **Saved data (CLAUDE.md §5, additive only):** `autodesign.cost.p_36`, `p_50`, `p_50W`, `p_HPS50W`, `p_HPS70W` ($/lb; absent or blank: not priced), and `autodesign.vars.grade` (`'auto' | 'lock'`, default Lock). Apply's undo snapshot now also holds `materials`; an older snapshot without it undoes as before.
+- **Engine (`engine/autodesign.js`):**
+  - `settings()` keeps the project's grades in `S.gr`. `gPrice(S, g)` is the entered price. `plateW(L)` gives the top flange, bottom flange and web weights of one girder line.
+  - `costOf()`:
+    - Before: C = c_s·W + N_b(c_tr·n_tr + c_sp·n_sp + c_st·n_st).
+    - After: the steel term is Σ p_k·W_k over the three plates, with p_k the plate grade's price where one is entered, else c_s.
+    - With no grade price entered, the cost is exactly as before. The new worked step `costS` on each candidate shows it.
+  - `gradeCombos()` lists the pairs to try:
+    - the project's own grades first;
+    - then every priced pair (flanges f, web w) of one family (weathering 50W/HPS50W/HPS70W, or 36/50) with F_y(w) ≤ F_y(f).
+  - VARS `grade` (group Girders and web): Auto or Lock, default Lock. It is Lock only while no grade price is entered.
+  - `run()`, with grade on Auto and two or more pairs:
+    - It runs the old run (now `run1`) once per pair, on a copy with `materials.steel` set to the pair.
+    - It ranks every run's candidates together by the objective and keeps the first "Designs to list".
+    - Each candidate carries `grade`. `R.grades` gives one row per pair.
+    - The current design, notes and screened list are the project's own run's.
+  - Otherwise `run()` is `run1`, exactly as before.
+  - `apply()` writes `c.grade` into `materials.steel`.
+- **UI (`ui/autodesign.js`):**
+  - Price list: a "Grade …" $/lb box per grade (placeholder "not tried"), with a note on how the prices and the variable work.
+  - The variable's current value shows the grades.
+  - Candidates table: a "Grade (flanges / web)" column, and a "Steel grades tried" line (per pair: passing count and best objective value). Both appear only when the run tried grades.
+- **Hybrid girders:** a pair with a lower web F_y is a hybrid section. Every check applies to it as built (R_h, HYB-1's web F_y cap and minimum, 6.10.1.3).
+- **Check case (`tests/engine/autodesign-grade.test.mjs`), default project (50W):**
+  - No grade price: C = 3.00W + N_b(1500n_tr + 6000n_sp + 150n_st), as before.
+  - p_50W = 2.50: C drops by 0.50W.
+  - HPS70W flanges at 3.40 with the 50W web unpriced: C rises by 0.40(W_top + W_bot)N_b. The parts are top/bottom HPS70W at 3.40 (grade price) and web 50W at 3.00 (Steel price).
+  - Prices for 36, 50, 50W and HPS70W give the pairs 50W/50W (the project's), 36/36, 50/36, 50/50, HPS70W/50W, HPS70W/HPS70W.
+  - Refine with Lowest cost and an HPS70W price: two runs. The candidates carry their grades and are in cost order. Apply writes the grades and Undo restores them. Grade on Lock gives the run of before.
