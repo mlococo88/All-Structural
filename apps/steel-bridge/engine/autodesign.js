@@ -109,7 +109,7 @@
     { id: 'spl', grp: 'Flanges', label: 'Field splice locations (splices per span)', unit: 'per span', int: true, span: true, only: ['auto', 'lock', 'range'], dflt: () => 'lock',
       lockIf: P => !SPP() ? 'engine/splplace.js is not loaded: Lock only' : '', note: 'default Lock (the stations entered). Auto (New design): the old app\'s rule (permanent-load contraflexure points, 6.13.6.1.3a; simple spans in odd equal pieces or, MassDOT 3.6.5.3, at the quarter points; pieces over the shipping length or weight divided), the stations entered and the layout with fewer splices, where the rules allow; Range: min … max splices per span, station windows. Every layout meets the placement rules below' },
     { id: 'splPl', grp: 'Details', label: 'Field splice plates and bolts', unit: '', only: ['auto', 'lock'], dflt: P => P.splices && P.splices.auto === false ? 'lock' : 'auto', note: 'Auto: the Field splices tab\'s own auto-design of each splice (engine/splices.js); Lock: the plates entered there' },
-    { id: 'tsSp', grp: 'Details', label: 'Transverse stiffener spacing d_o/D', unit: '', only: ['auto', 'lock', 'range'], lockIf: P => !tsUniform(P) ? 'the Stiffeners tab sets the spacing per bay, or the web is unstiffened: Lock only' : '', note: 'uniform d_o/D; Auto: the widest of 3.0, 2.5, 2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5 that passes the shear checks (6.10.9), TS4 and TS5' },
+    { id: 'tsSp', grp: 'Details', label: 'Transverse stiffener spacing d_o/D', unit: '', only: ['auto', 'lock', 'range'], lockIf: P => (((P.stiffeners || {}).layout) || {}).web === 'unstiffened' ? 'the web is unstiffened: Lock only' : '', note: 'per-bay spacing on the Stiffeners tab (ADBAY): each bay of each girder, the fewest evenly spaced stiffeners passing the shear checks, TS4 and TS5 in the bay (Range: d_o/D of the even spacing). Uniform d_o/D; Auto: the widest of 3.0, 2.5, 2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5 that passes the shear checks (6.10.9), TS4 and TS5' },
     { id: 'tsA_b', grp: 'Details', label: 'Intermediate stiffener width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type A: with t_p, the least plate area passing TS1–TS3 and TS8 (6.10.11.1); its weld the Table 6.13.3.4-1 minimum (TS7) and the cutoff within 4t_w–6t_w (TS6). Not sized when the web is set to Unstiffened (Stiffeners tab): the plate is kept as entered' },
     { id: 'tsA_t', grp: 'Details', label: 'Intermediate stiffener thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'tsB_b', grp: 'Details', label: 'Connection plate width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type B: as type A, and the welds to the flanges for CP1 (6.6.1.3.1)' },
@@ -658,6 +658,32 @@
         const Bs = shearAll(); if (Bs.every(B => !B.err && B.stations.every(r => r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9))) && okItems(B.tsC, ['TS4', 'TS5']))) { pick = v; break; } }
       if (pick != null) rows.push({ id: 'tsSp', label: 'Transverse stiffener spacing', value: `d_o/D = ${pick}`, how: 'the widest of the list passing the shear checks (6.10.9), TS4 and TS5 on every girder' });
       else { ly.doRatio = d0; notes.push(`Stiffener spacing: no d_o/D${V.tsSp.mode === 'range' ? ' in the range' : ''} passes the shear checks; d_o/D = ${d0} kept.`); }
+    }
+    /* ADBAY (2026-12-09; engineer, F-6: "only if the tab is per-bay", "per girder"): with the Stiffeners tab set to per-bay spacing
+       (layout.mode = 'bays', stiffened web) the variable sets each girder's bays on their own: bay by bay, in station order, the fewest evenly
+       spaced intermediate stiffeners n (0, 1, 2, …) such that the shear checks (6.10.9) at every station in the bay (ends included) and TS4,
+       TS5 of every stiffener and connection plate in the bay or at its ends pass. The bay's end offsets e0, e1 (in) are kept as entered (0 for
+       a bay with no entry). Range: d_o/D of the even spacing, bay length / (n + 1), within min … max. n stops at d_o/D < 0.5. A bay with no
+       passing n keeps its entry (or none) and a note says so. Saved in layout.bays [{ g, a, b, n, e0, e1 }], the tab's own entries. */
+    if (V.tsSp.mode !== 'lock' && ly.web !== 'unstiffened' && ly.mode === 'bays') {
+      ly.bays = Array.isArray(ly.bays) ? ly.bays : []; const near = (u, v) => Math.abs(+u - v) < 0.02, done = [], bad = [];
+      const tsX = it => { const m = /at (-?[\d.]+) ft \(Type/.exec(String(it.loc || '')); return m ? +m[1] : NaN; };
+      const one = gi => window.SBDShearUI.build({ P: Q, g: gi, pl: SA[gi].pl });
+      for (let gi = 0; gi < ng; gi++) {
+        const B0 = one(gi); if (B0.err) { bad.push(`${Q.girders[gi].label || gi + 1}: ${B0.err}`); continue; } const gNo = B0.gm.gNo, D = B0.D;
+        for (const bay of B0.bays) { const a = bay.a, b = bay.b, len = (b - a) * 12;
+          const k0 = ly.bays.findIndex(z => +z.g === gNo && near(z.a, a) && near(z.b, b)), old = k0 >= 0 ? clone(ly.bays[k0]) : null, e0 = old ? +old.e0 || 0 : 0, e1 = old ? +old.e1 || 0 : 0;
+          const put = n => { const e = { g: gNo, a, b, n, e0, e1 }, k = ly.bays.findIndex(z => +z.g === gNo && near(z.a, a) && near(z.b, b)); if (k >= 0) ly.bays[k] = e; else ly.bays.push(e); };
+          const okBay = Bx => !Bx.err && Bx.stations.every(r => r.x < a - 0.01 || r.x > b + 0.01 || r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9)))
+            && (Bx.tsC || []).every(c => !['TS4', 'TS5'].includes(c.id) || c.items.every(it => { const x = tsX(it); return !(x >= a - 0.01 && x <= b + 0.01) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)); }));
+          let pick = null;
+          for (let n = 0; len / (n + 1) / D >= 0.5 - 1e-9; n++) { const rt = len / (n + 1) / D; if (!inRange(r4(rt), V.tsSp)) continue;
+            yield { msg: `stiffeners of ${Q.girders[gi].label || gi + 1}, bay ${a.toFixed(1)}–${b.toFixed(1)} ft: n = ${n}` }; put(n); if (okBay(one(gi))) { pick = n; break; } }
+          if (pick == null) { if (old) ly.bays[ly.bays.findIndex(z => +z.g === gNo && near(z.a, a) && near(z.b, b))] = old; else ly.bays.splice(ly.bays.findIndex(z => +z.g === gNo && near(z.a, a) && near(z.b, b)), 1); bad.push(`G${gNo} ${a.toFixed(2)}–${b.toFixed(2)} ft`); }
+          else done.push(pick); }
+      }
+      if (done.length) rows.push({ id: 'tsSp', label: 'Transverse stiffeners per bay', value: `${done.reduce((t, n) => t + n, 0)} intermediate stiffeners in ${done.length} bays (per girder)`, how: 'each bay of each girder: the fewest evenly spaced stiffeners passing the shear checks (6.10.9), TS4 and TS5 in the bay' });
+      if (bad.length) notes.push(`Stiffeners per bay: no stiffener count${V.tsSp.mode === 'range' ? ' in the d_o/D range' : ''} passes the shear checks in ${bad.join('; ')}; the entries there kept (the full check reports them).`);
     }
     // intermediate stiffener (type A) and connection plate (type B): the least plate area passing their checks, with the least welds
     const TT = Q.stiffeners.transverse.types;
