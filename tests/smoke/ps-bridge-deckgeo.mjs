@@ -7,8 +7,10 @@
 //      the confirm lists the checks; accepted -> the saved project has deckGeo (its spans as sent, source Bridge Geometry, via shared
 //      browser storage), the marker .deckGeometry.adopted.psbridge set, "new data" gone, the row names Bridge Geometry;
 //   3. a payload with another span count: refused, nothing changed;
-//   4. the report's Project section: the "Deck geometry" row (its source; used only to place the Revit model);
-//   5. Stop using (confirm) -> deckGeo gone;
+//   4. the 3D view's Export to Revit: "Place by Bridge Geometry" ticked, the elevation box disabled, the file placed (frame origin, the
+//      deck top at the sent elevation), the message says so; unticked: flat at the entered elevation;
+//   5. the report's Project section: the "Deck geometry" row (its source; used only to place the Revit model);
+//   6. Stop using (confirm) -> deckGeo gone;
 //   0 console errors.
 //   node tests/smoke/ps-bridge-deckgeo.mjs
 import path from 'path';
@@ -40,6 +42,18 @@ try {
   await p.waitForTimeout(500); const dg = await saved(); assert.ok(dg, 'stored'); assert.equal(dg.spans.length, L.length); assert.equal(dg.source.producer, 'Bridge Geometry'); assert.equal(dg.source.via, 'shared browser storage');
   assert.ok(await p.evaluate(() => !!localStorage.getItem('bridgeSuite.v1.deckGeometry.adopted.psbridge')), 'marker'); assert.match(await p.textContent('#psbHo'), /Last received:\s*pulled from Bridge Geometry/);
   assert.equal(await p.evaluate(() => document.querySelector('[data-ho-new="deckGeometry"]').hidden), true, 'new data gone'); ok(`pulled: deckGeo stored (${dg.spans.length} span, ${dg.spans[0].pts.length} points), marker set, the row names Bridge Geometry`);
+  // DKG-L: the 3D view's Export to Revit, placed by it; unticked: flat at the entered elevation
+  await p.evaluate(() => document.querySelector('#tabBar [data-otab="3d"]').click()); await p.waitForSelector('#v3d-rvt summary');
+  if (!(await p.evaluate(() => document.querySelector('#v3d-rvt').open))) await p.click('#v3d-rvt summary');
+  assert.deepEqual(await p.evaluate(() => [document.querySelector('#v3d_rplace').checked, document.querySelector('#v3d_relev').disabled]), [true, true], 'ticked, elevation not used');
+  { const fs = await import('fs'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#v3d_rvt')]); const D = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.deepEqual([D.project.frame.x0, D.project.frame.y0], [1000, 5000]); const z = Math.max(...D.components.find(c => c.id === 'DECK').polys[0].v.map(v => v[2]));
+    assert.ok(Math.abs(z - (100 + 0.01 * L.reduce((a, b) => a + b, 0))) < 1e-6, `deck top ${z}`); assert.match(await p.textContent('#v3d-rvt-msg'), /placed by Bridge Geometry/);
+    await p.click('#v3d_rplace'); await p.waitForFunction(() => !document.querySelector('#v3d_relev').disabled); await p.fill('#v3d_relev', '250');
+    const [d2] = await Promise.all([p.waitForEvent('download'), p.click('#v3d_rvt')]); const F = JSON.parse(fs.readFileSync(await d2.path(), 'utf8'));
+    assert.equal(F.project.frame, undefined); assert.match(await p.textContent('#v3d-rvt-msg'), /placed flat/);
+    await p.click('#v3d_rplace'); }
+  ok('3D view, Export to Revit: placed by Bridge Geometry (origin E 1000, N 5000; the deck top at the sent elevation); unticked: flat at 250 ft');
   await p.evaluate(() => document.querySelector('#tabBar [data-otab="rpt"]').click()); await p.waitForSelector('.rp-doc .rp-step', { timeout: 180000 }); await p.waitForTimeout(500);
   const rr = await p.evaluate(() => { const t = [...document.querySelectorAll('.rp-doc td, .rp-doc th')].find(x => x.textContent.trim() === 'Deck geometry'); return t ? t.parentNode.textContent : null; });
   assert.ok(rr && /from Bridge Geometry[\s\S]*used only to place the Revit model/.test(rr), String(rr)); ok('report, Project section: the "Deck geometry" row (source; not used by any result)');
