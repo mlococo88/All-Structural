@@ -107,4 +107,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
   - `shared/barrier.js` states that it keeps no owner standard dimensions. Adding owner presets is a deliberate change of that rule, so say so in its header and fixlog.
   - The weight enters DC2, so a preset's weight is a **[CALC]** default: give each preset its §4 callout with its source sheet and edition, and a check case comparing the computed outline weight with the owner's tabulated weight.
   - **Blocked on documents:** the owners' standard railing sheets are not in `Structural_References` yet (PENDING.md §2 already lists MassDOT Bridge Manual Part II barrier weights, RIDOT and CTDOT standard details). Add them to unblock. Don't take dimensions or weights from memory or secondary web pages.
-  - Questions for the engineer: which railings per owner first (e.g. each owner's TL-4 concrete barrier, the combination concrete parapet and metal rail types, and the sidewalk / pedestrian railing)? Should the rail weight include the posts and base plates (smeared per foot)?
+  - **Decided 2026-12-08 (engineer):**
+    - **MassDOT first.** RIDOT and CTDOT follow in later PRs.
+    - The rail weight **includes the posts, base plates and anchorage, spread per linear foot**: the post and base-plate weight divided by the post spacing, plus the rail tubes or beams. Show this in the tool as a worked line: each part's weight per foot, then the total.
+    - Still to choose when the MassDOT sheets are in: which MassDOT railings come first (e.g. the TL-4 concrete barrier, the combination parapet-and-rail types, the sidewalk / pedestrian railing).
