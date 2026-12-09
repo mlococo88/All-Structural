@@ -65,6 +65,7 @@
       <div class="fRow">${btn('pmUse', 'Use shared project info', 'Fill Name, Number, Client name, Designer, Checker and Date from the project info shared by another tool (asks first; never blanks a field)')}</div>
       <div class="fRow">${btn('lldfPull', 'Pull distribution factors', 'The LL & DL Distribution factors for this girder type (DF auto off, DFm, DFv, fatigue DF); asks first')}${btn('lldfFile', 'Import hand-off (JSON)', 'The same pull from a bridge-lldf-factors file LL & DL Distribution exported (asks first)')}<input type="file" data-ho-file="lldf" accept=".json,application/json" hidden>${n('lldf')}${st('lldf')}</div>
       <div class="fRow">${btn('dlPull', 'Pull DC2 / DW', 'The LL & DL Distribution dead loads DC2 and DW for this girder type; asks first')}${n('dlLoads')}${st('dlLoads')}</div>
+      ${dgRow(P, btn, n)}
       <p class="note">From LL &amp; DL Distribution (lldf.html). DC2 / DW are pulled only while they are entered per girder type (Cross-section tab, DC2 and DW: entered); when this app distributes them to the girder lines the pull says so and changes nothing.</p>
       <p class="note"><b>Send</b></p>
       <div class="fRow">${btn('pmShare', 'Share project info', 'Share this title block with the other tools (bridgeSuite.v1.projectMeta)')}</div>
@@ -77,6 +78,28 @@
       <div class="fRow">${btn('geoSend', 'Send geometry to LL &amp; DL', 'Spans, girder count and spacing, deck, skew and girder section properties for LL & DL Distribution (bridgeSuite.v1.lldfGeom)')}${btn('geoExport', 'Export (JSON)', 'The same geometry hand-off as a JSON file')}</div>
       <p class="note">Each send replaces what the old app (or another copy of this app) last sent on the same channel, as two copies of the old app would. The shared design beam is shown above the output tabs (read only; it is chosen in LL &amp; DL). Every hand-off is a click (the old app's channel locks are not used): when a channel's data changes after this project sent or loaded it, a banner names it (here and above the output tabs) with Send / Load, which is the same click as the button here.</p>
     </div></section>`;
+  }
+
+  /* DKG (2026-12-09, the Steel Bridge app's): the deck geometry from Bridge Geometry (bridgeSuite.v1.deckGeometry, HANDOFF.md §4.18;
+     engine/deckgeo.js). Stored in the optional project field deckGeo; read only by the 3D view's Export to Revit (its placement). */
+  const DGX = () => window.PSBDeckGeo;
+  function dgRow(P, btn, n) {
+    const dg = P && P.deckGeo, src = (dg && dg.source) || {};
+    const st = dg ? `<b>Last received:</b> ${dg.use === false ? '<b>not in use</b> (' : ''}pulled from ${esc(src.producer || 'Bridge Geometry')}, produced ${esc(whenL(src.producedAt))}${src.project ? `, project "${esc(src.project)}"` : ''}; via ${esc(src.via || '?')}; ${(dg.spans || []).length} span${(dg.spans || []).length === 1 ? '' : 's'}${dg.use === false ? ')' : ''}.`
+      : '<b>Last received:</b> none (the Export to Revit places the bridge flat at an entered elevation).';
+    return `<div class="fRow">${btn('dgPull', 'Pull deck geometry from Bridge Geometry', 'The top of deck along every girder line, the deck edges and the crown (bridgeSuite.v1.deckGeometry), for the 3D view\'s Export to Revit only; asks first')}${btn('dgFile', 'Import hand-off (JSON)', 'The same pull from a bridge-deck-geometry file Bridge Geometry exported (asks first)')}<input type="file" accept=".json,application/json" data-ho-file="dg" hidden>${dg ? btn('dgDrop', 'Stop using the deck geometry', 'The Export to Revit places the bridge flat again (asks first)') : ''}${n('deckGeometry')}</div>
+      <p class="note">From Bridge Geometry (Bridge Geometry.html; its Project tab, Hand-offs, "Send to Steel / Prestressed Bridge"): the top of deck along every girder line, the deck edges and the crown (plan coordinates and elevations, every 5 ft or less), from its alignment, profile and cross slope. Only the 3D view's Export to Revit uses it, to place the bridge on it; no design input or result changes. ${st}</p>`;
+  }
+  function dgPull(ctx, pl, via) {
+    const P = ctx.P(), c = DGX().check(pl, P), from = 'From: ' + (BX().describe ? BX().describe(pl) : (pl.producer || 'Bridge Geometry')) + '\nVia: ' + via;
+    if (c.err.length) { say('Cannot pull the deck geometry from Bridge Geometry.\n\n' + from + '\n\n' + c.err.map(t => '  - ' + t).join('\n')); return; }
+    const msg = 'Pull the deck geometry from Bridge Geometry?\n\n' + from + '\n\nStored in this project for the 3D view\'s Export to Revit only (it places the bridge on Bridge Geometry\'s top of deck); no design input or result changes.'
+      + (P.deckGeo ? ' It replaces the deck geometry pulled before.' : '') + '\n\n' + c.rows.map(r => `  ${r[0]}: this project ${r[1]}; Bridge Geometry ${r[2]}`).join('\n')
+      + (c.warn.length ? '\n\nCheck:\n' + c.warn.map(t => '  - ' + t).join('\n') : '') + (Array.isArray(pl.notes) && pl.notes.length ? '\n\nNotes from Bridge Geometry: ' + pl.notes.join(' ') : '');
+    if (!window.confirm(msg)) return;
+    P.deckGeo = DGX().record(pl, via);
+    try { BX().markAdopted(DGX().CH, DGX().RX, pl.producedAt); } catch (e) { /* marker only */ }
+    ctx.changed();
   }
 
   /* each action; ctx = { P(), result() -> { inp, R }, cell() -> { k, s, g, label } | null, changed() } */
@@ -237,6 +260,13 @@
     const a = b.dataset.ho;
     if (a === 'subSend' || a === 'subFile') { subSend(ctx, a === 'subFile'); return true; }
     if (a === 'brgSend' || a === 'brgFile') { brgSend(ctx, a === 'brgFile'); return true; }   // BRG-HO
+    if (a === 'dgPull' || a === 'dgFile' || a === 'dgDrop') { if (!DGX()) { say('The deck geometry reader is not loaded.'); return true; }   // DKG
+      if (a === 'dgDrop') { const P = ctx.P(); if (P.deckGeo && window.confirm('Stop using the deck geometry pulled from Bridge Geometry? The Export to Revit places the bridge flat again (Undo restores it).')) { delete P.deckGeo; ctx.changed(); } return true; }
+      if (a === 'dgPull') { const r = BX().read(DGX().CH, DGX().SCHEMA, DGX().VER);
+        if (r.error) { say(r.empty ? 'Nothing has been sent yet. In Bridge Geometry: Project tab, Hand-offs, "Send to Steel / Prestressed Bridge"; or use "Import hand-off (JSON)".' : 'Cannot use the deck geometry hand-off: ' + r.error); return true; }
+        dgPull(ctx, r.payload, 'shared browser storage'); refresh(); return true; }
+      const f = b.parentNode.querySelector('[data-ho-file="dg"]'); if (f) { f.value = ''; f.onchange = () => { const file = f.files && f.files[0]; if (!file) return;
+        BX().importFile(file, DGX().SCHEMA, DGX().VER, r => { if (r.error) { say('Cannot import the hand-off file: ' + r.error); return; } dgPull(ctx, r.payload, 'file ' + file.name); refresh(); }); }; f.click(); } return true; }
     if (a === 'lldfFile') { const f = b.parentNode.querySelector('[data-ho-file="lldf"]'); if (f) { f.value = ''; f.onchange = () => { const file = f.files && f.files[0]; if (!file) return;   // batch F4
       BX().importFile(file, 'bridge-lldf-factors', 1, r => { if (r.error) { say('Cannot import the hand-off file: ' + r.error); return; } lldfPull(ctx, JSON.stringify(r.payload), 'file ' + file.name); refresh(); }); }; f.click(); } return true; }   // batch F (async: the per-project copy)
     ({ pmUse, pmShare, lldfPull, dlPull, srSend, srExport,

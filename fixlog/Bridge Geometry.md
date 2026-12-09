@@ -2368,3 +2368,15 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
   - The Steel Bridge app pulls it and its Revit file is placed on it.
   - 0 console errors.
 - **How verified:** the smoke above; bgeo-drawings, bgeo-examples (unchanged); check-syntax.
+
+## 2026-12-09 — DKG-P: the deck geometry send names the Prestressed Bridge app too   [text only; the payload unchanged]
+- **Request:** the PS Bridge app reads the same `bridgeSuite.v1.deckGeometry` hand-off (engineer 2026-12-09, pending/ps-bridge.md; HANDOFF.md §4.18). One send serves both apps, so only the words change.
+- **Project tab, Hand-offs, row "Deck geometry"** (anchor `<!-- DKG (2026-12-09)`):
+  - the "to" label: before "to Steel Bridge Design" → after "to Steel Bridge Design and Prestressed Bridge Design";
+  - the note: before "for the Steel Bridge app's Export to Revit. It places the girders, deck and cross-frames … Steel Bridge only stores it when you pull it" → after "for the Steel and Prestressed Bridge apps' Export to Revit. It places the girders, deck and the other pieces … One send serves both apps (one shared channel); each app only stores it when you pull it there";
+  - the button `#bgdg_send`: before "Send to Steel Bridge" → after "Send to Steel / Prestressed Bridge". Its title names both apps.
+- **`go(file)`:**
+  - the confirm texts: "Steel Bridge will refuse" → "Steel Bridge and Prestressed Bridge will refuse"; "to Steel Bridge Design?" → "to Steel Bridge Design and Prestressed Bridge Design?";
+  - the status after sending also names the PS app's button.
+- **`bgdgBuild`:** in the note for different girder counts, before "Steel Bridge needs the same count in every span." → after "Steel Bridge and Prestressed Bridge need the same count in every span."
+- **Check case:** smoke `deck-geometry-handoff` (the button clicked by id; the payload is unchanged: 3 spans, 1875 points).

@@ -359,7 +359,9 @@
       0.003 ft; concrete also no sliver triangle and no self-intersection) before the file is offered. Each girder's parameters: Mark S&lt;span&gt;-G&lt;line&gt;,
       girder type, section, length, f′c, f′ci and its concrete volume (a quantity for schedules, not a design value).</p>
       <p class="note"><b>Placement:</b> flat: the top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation) and the girders
-      straight; X along the bridge from Abut. 1 at the line midway between the exterior girders, Y to the left, Z = elevation.</p>
+      straight; X along the bridge from Abut. 1 at the line midway between the exterior girders, Y to the left, Z = elevation.${ctx.P && ctx.P.deckGeo ? ` The deck geometry
+      pulled from Bridge Geometry (Project tab, Hand-offs) is stored in this project but not used yet: the placement on it is the next step of this export
+      (DKG); until then the export is flat.` : ''}</p>
       <p class="note">Assumptions (engineer 2026-12-09, as the Steel Bridge app): the final state, the girders straight (the camber is a report item, Camber &amp;
       deflection tab, not built in); girders plumb, the haunch taking the cross slope. A section with voids (box beams, voided slabs) is two solids, cut at the
       voids' centre height (Revit's solids take no holes); the voids run the full girder length, as this 3D view draws them (the app has no solid-end input).

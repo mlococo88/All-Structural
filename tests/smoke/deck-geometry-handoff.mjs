@@ -3,7 +3,7 @@
 // Export to Revit placed by it. Headless Chromium, one browser storage for both pages.
 //   1. Bridge Geometry: a bridge built to match the Steel Bridge default project (straight alignment due East from E 760000, N 2950000, a
 //      +1.0 % / -0.5 % profile with a 200 ft vertical curve, supports at 11+00, 12+10, 13+50, 14+60 (110-140-110 ft), square, girders at
-//      -19 … 19 ft, deck edges ±22.25 ft, 2 % crown); "Send to Steel Bridge" (its confirm accepted) writes bridgeSuite.v1.deckGeometry,
+//      -19 … 19 ft, deck edges ±22.25 ft, 2 % crown); "Send to Steel / Prestressed Bridge" (its confirm accepted) writes bridgeSuite.v1.deckGeometry,
 //      3 spans, 5 girders; nothing before the click.
 //   2. Steel Bridge (the default project): Project tab, Hand-offs: the row shows "new data"; Pull -> the dialog lists the checks with no
 //      refusal; "Store the deck geometry" -> P.deckGeo with 3 spans, the row's "Last received" names Bridge Geometry, the marker is cleared.

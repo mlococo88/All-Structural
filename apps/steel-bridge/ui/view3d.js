@@ -216,7 +216,7 @@
       cross slope). Each girder runs between Bridge Geometry's bearing points of its line, span by span; long pieces are cut at every grid step (5 ft or less) so they follow the profile.
       Coordinates: X = Easting − x0, Y = Northing − y0 (ft; x0, y0 in the file header, rounded to 100 ft), Z = elevation; the top of deck elevation entered here is not used.`
       : `flat: the top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation) and the girders straight, X along the girders from the left end of G1,
-      Y to the left. ${dg ? 'Tick "Place by Bridge Geometry" to use the deck geometry pulled from Bridge Geometry.' : 'To place it on the alignment, profile and cross slope: in Bridge Geometry, Project tab, Hand-offs, "Send to Steel Bridge"; then here, Project tab, Hand-offs, "Pull from Bridge Geometry".'}`}</p>
+      Y to the left. ${dg ? 'Tick "Place by Bridge Geometry" to use the deck geometry pulled from Bridge Geometry.' : 'To place it on the alignment, profile and cross slope: in Bridge Geometry, Project tab, Hand-offs, "Send to Steel / Prestressed Bridge"; then here, Project tab, Hand-offs, "Pull from Bridge Geometry".'}`}</p>
       <p class="note">Assumptions: the final state, steel under the full dead load (camber is a report item, not built in); webs plumb and flanges level, the haunch
       taking the cross slope (engineer 2026-12-08).
       The bearings are 20 × 4 × 16 in placeholder blocks and the railings and fences schematic (as drawn here); entered barriers are blocks of their width and 34 in high

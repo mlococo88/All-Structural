@@ -14127,3 +14127,8 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - `placer(P, G, dg)` keeps its `wsIn` and `xbY` lines and passes `{ nb, ys, ns: G.sup.length − 1, xbY, wsIn }`.
 - **`index.html`:** `'../../shared/deck-geometry.js'` is added before `'engine/deckgeo.js'`. `tests/engine/sb-deckgeo.test.mjs` adds it to its file list.
 - **Check case:** byte-identical check output and placed Revit file on main and this branch (fixlog/shared-deck-geometry.md).
+
+## 2026-12-09 — DKG-P: the Bridge Geometry button's new name in two messages   [text only]
+- Bridge Geometry's send button is now "Send to Steel / Prestressed Bridge" (fixlog/Bridge Geometry.md DKG-P). Two places that quote the old name "Send to Steel Bridge" now quote the new one:
+  - `ui/handoffs.js` (the alert when nothing has been sent);
+  - `ui/view3d.js` (the Export to Revit card's placement note).

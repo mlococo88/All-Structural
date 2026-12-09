@@ -11925,3 +11925,28 @@ hashed, main vs branch).
 - **`strandNote(q)`** (new, after `sheetsOf`), from the span's inputs `q.inp` (no engine values): `Span <s>, <section> (type <label>): <rows n + harp n> strands, <size> in dia.`; per row with n > 0: `  Row at <y> in: <n> straight[, <nd> of them debonded <dbnd> ft]` (nd = min(nd, n) only when dbnd > 0, as `strandSys`); when harp n > 0: `  Draped: <n>, at <yEnd> in at the CL bearings and <yMid> in between the hold-downs, <frac·L> ft (<frac> L) from each CL bearing`; then `Strand heights from the bottom of the girder; debonded lengths from each end of the girder.`
 - **`ui/view3d.js` `rvtCard`:** new note "Sheets" after "Strands and reinforcement" (§6).
 - **Check case (default project, tag PB1, elev 250):** `E_G1` o = [0, −4.5, 250] (bay 9 ft / 2); note "Span 1, PCI BT-72 (type Exterior S1): 40 strands, 0.6 in dia. / Row at 2 in: 10 straight / Row at 4 in: 10 straight / Row at 6 in: 8 straight / Draped: 12, at 60 in at the CL bearings and 8 in between the hold-downs, 48 ft (0.4 L) from each CL bearing" (0.4 × 120 = 48 ft; 10 + 10 + 8 + 12 = 40 = the 200 strands / 5 girders the rebar stage makes). New test in `tests/engine/psbridge-revit.test.mjs` "sheets" (2 spans 90 + 110 ft, 15° skew, rows {10 @ 2 in, 4 debonded 10 ft}, {10 @ 4 in, nd 2 but no length}, {8 @ 6 in}): P1's slope = tan 15°; every bearing plane at `G.xb`; hold-downs at frac·L = 36 ft (span 1); note lines "4 of them debonded 10 ft" and none for the 4 in row; the mock builds it with 0 FAILED ("Made text notes: 5").
+
+## 2026-12-09 — PR: claude/ps-deckgeo (DKG-P) — this app receives the deck geometry from Bridge Geometry   [NEW HAND-OFF; no computed result changes]
+- **Request:** engineer 2026-12-09, the Revit item's DKG step (pending/ps-bridge.md): the Export to Revit is to be placed by Bridge Geometry, as the Steel Bridge app's. This step is the hand-off; the placement is the next one.
+- **New `engine/deckgeo.js`** (`window.PSBDeckGeo = { SCHEMA, VER, CH, RX: 'psbridge', check, record, placer }`), over `shared/deck-geometry.js`:
+  - `check(pl, P)` passes `{ L: P.spans.lengths, nb, bays, ohL, ohR, skews, deck }`. For `deck`, each type × line's `PSBDesign.cellInputs` gives: total = the largest of (tsDL when tsSeparate and greater, else ts); structural = the largest ts; haunch = the largest th. These are the values `ui/view3d.js` `geom` draws.
+  - `placer(P, G, dg)` passes `{ nb: G.nb, ys: G.ys, ns: G.ns, xbY: (k, Yt) => G.xb(k, Yt) / 12, wsIn: G.deck.tsT − G.deck.ts }`.
+- **`index.html`:** `'../../shared/deck-geometry.js', 'engine/deckgeo.js'` added after `'engine/handoffs.js'`. The script pin in `tests/engine/psbridge-model.test.mjs` is updated.
+- **`ui/handoffs.js`:** new `dgRow`, placed in the card's Receive part before the LL & DL note. It has:
+  - the buttons "Pull deck geometry from Bridge Geometry", "Import hand-off (JSON)" and (when stored) "Stop using the deck geometry";
+  - the new-data marker;
+  - a note with the last received status.
+  
+  New `dgPull(ctx, pl, via)` gives a refusal alert, or a confirm with the rows, checks and notes. On accept it sets `P.deckGeo = record(…)`, marks the channel adopted, and calls `ctx.changed()`. The `onClick` actions are `dgPull`, `dgFile` and `dgDrop`.
+- **`engine/model.js`:** header entry `deckGeo` (optional within version 1; absent = flat; no migration). `validate`: a warning when it cannot be read.
+- **`report/builders.js`** (Project section): a "Deck geometry" row when `P.deckGeo` exists. It gives the source and states "used only to place the Revit model … no result in this report uses it" (HANDOFF.md §3 rule 4).
+- **`ui/view3d.js` `rvtCard`:** when deckGeo exists, the Placement note says it is stored but not used yet, so the export is flat (§6).
+- **Check case:**
+  - new `tests/engine/psbridge-deckgeo.test.mjs`:
+    - the default project (1 span, 5 girders) gets no error or warning;
+    - span count, girder count and units are refused;
+    - a 0.5 ft span difference and a spacing difference are listed;
+    - the deck rows are as the 3D view;
+    - deckGeo is kept through export and import, and a project without it is byte-identical;
+    - the placer gives the test surface z = 100 + 0.02 t − 0.02 |w| at G1 and G5 (with wsIn 0.5 in below when tsDL = ts + 0.5), and it is null without a matching field.
+  - New smoke `tests/smoke/ps-bridge-deckgeo.mjs`: none → refused span count → pulled (175 points, marker) → stop using.

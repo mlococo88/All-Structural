@@ -173,7 +173,8 @@
     const nv0 = X.vals.length, ownSubs = IN ? FT.cards(IN.cards('own', P, B.R), o).subs.filter(s => s.items.length) : [];   // R: the owner's material checks in the rules table
     if (IN && X.ownT && X.ownT.length > 1) ownCols(ownSubs, X, o, nv0);   // PS-26: one "Applied here" column per girder type (when they differ)
     const subs = [
-      sub('p', 'Project', [kv([['Project', p.name || '—'], ['Project No', p.number || '—'], ['Client / owner', p.owner || (ownR ? ownR.manual : own)], ['Computed by', p.designer || '—'], ['Checked by', p.checker || '—'], ['Date', p.date || '—']]),
+      sub('p', 'Project', [kv([['Project', p.name || '—'], ['Project No', p.number || '—'], ['Client / owner', p.owner || (ownR ? ownR.manual : own)], ['Computed by', p.designer || '—'], ['Checked by', p.checker || '—'], ['Date', p.date || '—']].concat(P.deckGeo ? [['Deck geometry', (() => { const sr = P.deckGeo.source || {};   // DKG (2026-12-09): the hand-off's source (HANDOFF.md §3 rule 4)
+          return `from ${sr.producer || 'Bridge Geometry'} (produced ${String(sr.producedAt || '?').slice(0, 16).replace('T', ' ')}${sr.project ? `, project "${sr.project}"` : ''}; pulled ${String(sr.adoptedAt || '?').slice(0, 16).replace('T', ' ')})${P.deckGeo.use === false ? ', not in use' : ''}: used only to place the Revit model (3D view, Export to Revit); no result in this report uses it`; })()]] : [])),
         p.notes ? note(plain(p.notes)) : null]),
       sub('b', 'Bridge and the design girder', [kv([['Spans', `${P.spans.lengths.map(L => OK().fx(+L, 2)).join(' + ')} ft (${P.spans.continuity === 'composite' && nS > 1 ? 'made continuous for composite loads, 5.12.3.3' : 'simple spans'})`],
         ['Girders', `${P.xs.nb}; bays ${(P.xs.bays || []).map(x => OK().fx(+x, 2)).join(', ')} ft; overhangs ${OK().fx(+P.xs.ohL, 2)} / ${OK().fx(+P.xs.ohR, 2)} ft`], ['Support skews', `${(P.xs.skews || []).map(x => OK().fx(+x, 1)).join(', ')}°`],

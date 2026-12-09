@@ -99,6 +99,11 @@
                       section fills, 'off' | 'hatch' | 'both' (ui/fills.js); written only when not the default. Absent (every project saved
                       before, and 'color' chosen) = Color. Display and export only: no calculation reads it; those projects are byte-identical
                       and compute as before (no migration).
+     deckGeo: { use, source, coords, surface, supports, depths, notes, spans }  added 2026-12-09 (DKG, the Steel Bridge app's field),
+                      optional within version 1: the deck geometry pulled from Bridge Geometry (bridgeSuite.v1.deckGeometry, HANDOFF.md §4.18;
+                      engine/deckgeo.js record), written only by the Hand-offs card's pull. Read only by the 3D view's Export to Revit (its
+                      placement): no calculation reads it. Absent (every project saved before) = the flat placement; those projects are
+                      byte-identical and compute as before (no migration).
    }
    Needs the moved engine (engine/pbd-*.js) loaded first for base; without it (a test of this file alone) base is left as it is.
    From PR 2b the engine computes the design girder from base and the bridge values (engine/design.js). */
@@ -191,6 +196,7 @@
     // PSFIL (2026-12-03): the optional Drawings tab section fills (absent = Color)
     if (p.drawings !== undefined && (!p.drawings || typeof p.drawings !== 'object' || Array.isArray(p.drawings))) W('drawings', 'The drawing settings cannot be read (an object): the drawings use Color section fills.');
     else if (p.drawings && p.drawings.fill !== undefined && !['off', 'color', 'hatch', 'both'].includes(p.drawings.fill)) W('drawings.fill', 'Section fills: not Off, Color, Hatch or Color + hatch; the drawings use Color (Drawings tab).');
+    if (p.deckGeo !== undefined && (!p.deckGeo || typeof p.deckGeo !== 'object' || !Array.isArray(p.deckGeo.spans))) W('deckGeo', 'The deck geometry from Bridge Geometry cannot be read: the Export to Revit places the bridge flat (pull it again on the Project tab, Hand-offs).');   // DKG
     if (p.demands !== undefined && (!p.demands || typeof p.demands !== 'object' || Array.isArray(p.demands))) E('demands', 'The demand sources of the girder types cannot be read (an object by type id).');
     return { errors, warnings };
   }
