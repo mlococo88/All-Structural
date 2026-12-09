@@ -36,7 +36,7 @@ const cardOf = p => p.evaluate(() => { const c = [...document.querySelectorAll('
     assert.match(lst, /Section properties[\s\S]{0,40}Hybrid girder[\s\S]{0,40}Flexure/, 'listed after Section properties');
     await p.click('#rp_build'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 180000 });
     const s = await p.evaluate(() => ({ secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent.trim()), bad: document.querySelectorAll('.rp-doc .rp-bad').length, kErr: document.querySelectorAll('.rp-doc .katex-error').length, text: document.querySelector('.rp-doc').innerText }));
-    assert.equal(s.secs.length, 20, s.secs.join(' | ')); assert.ok(/^9\. Hybrid girder/.test(s.secs[8]), s.secs[8]); assert.ok(/^8\. Section properties/.test(s.secs[7]));
+    assert.equal(s.secs.length, 21, s.secs.join(' | '));   // DBAS (2026-12-09): + the design-basis appendix assert.ok(/^9\. Hybrid girder/.test(s.secs[8]), s.secs[8]); assert.ok(/^8\. Section properties/.test(s.secs[7]));
     assert.equal(s.bad, 0, 'unresolved § references'); assert.equal(s.kErr, 0, 'KaTeX errors'); assert.ok(!/NaN|undefined|\[object/.test(s.text), 'NaN / undefined');
     assert.deepEqual(errs, [], 'console errors');
   } finally { await b.close(); } }

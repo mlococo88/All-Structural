@@ -17,7 +17,7 @@ let base = null; const get = () => (base = base || build(M.defaultProject()));
 
 test('sections: Executive summary and Basis of design first, the module sections in their order, bill of materials and sign-off last; every link resolves', () => {
   const { Md, doc } = get();
-  assert.equal(Md.sections.map(s => s.id).join(' '), 'exec basis sum proj loads an defl sec flex shear fat cn frm spl wd rt bom cost sign');   // cost: SBCOST (2026-12-07)
+  assert.equal(Md.sections.map(s => s.id).join(' '), 'exec basis sum proj loads an defl sec flex shear fat cn frm spl wd rt bom cost dbas sign');   // cost: SBCOST (2026-12-07); dbas: DBAS (2026-12-09)
   assert.deepEqual(J(doc.unresolved), []);
 });
 
