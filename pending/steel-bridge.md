@@ -25,7 +25,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 
 **Larger work (offered; engineer 2026-12-03: none requested now except "both LL deflection cases shown", built in #1830)**
 - **Engineer 2026-12-09: start all of these, the Revit export first** (below, from the Revit/Dynamo chat). F-12 paper-space DXF layouts: dropped.
-- Ports from the old app: flange-stress plots (F-2). (F-3 jacking / seismic reaction columns: dropped, engineer 2026-12-09.)
+- Ports from the old app: none open (F-2 flange-stress plots done 2026-12-09, F2P; F-3 jacking / seismic reaction columns dropped, engineer 2026-12-09).
 - Auto design: diaphragm shapes (F-5); per-bay stiffener design (F-6); steel grade as a design variable (GD66 (e); engineer 2026-12-09: the price per grade is a user input, no default prices).
 - MassDOT exterior sidewalk beam Case I / II (3.5.3.11; DF6 warning today, GD63 (c)).
 - Design-basis manual as a report appendix (F-11).

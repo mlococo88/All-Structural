@@ -118,7 +118,7 @@ The LLDF, c_rw, pier skew rule, |θ|, 6.10.1.6 amplification and pedestrian-load
 | # | Feature | Old | New | Better | Evidence | Action |
 |---|---|---|---|---|---|---|
 | F-1 | Deck slab design (transverse) and deck overhang design | ST-Girder Deck tab ("Deck design (transverse)/(overhang)", Deck −M) | Dropped | old (feature) | REBUILD_PLAN §5/§8 (approved): out of scope | keep dropped |
-| F-2 | Flange-stress plots along the girder | ST-Girder "Stresses" tab; DXF plot sheets | Not drawn (stresses at check locations only) | old | SB2-DW8 | port if wanted (medium, new calc display) |
+| F-2 | Flange-stress plots along the girder | ST-Girder "Stresses" tab; DXF plot sheets | Flexure tab card "Flange stresses along the girder" (Service II GS12 quantity and limit, Strength I f_top / f_bot) with Download DXF; Report §9 figure | equal | F2P (2026-12-09), smoke steel-bridge-flex-stress | done |
 | F-3 | Jacking / seismic columns in the bearing-reaction table | GirderDetail SA "Bearing and connection design forces" | Left out of the sheets (SB2-DW9). The jacking check of end diaphragms exists in crossframes (3.4.3.1, `dia.Rj`) | old | sheets.js header | port (small–medium; §4 callout) |
 | F-4 | Preliminary sizing framing checks X1–X4 and owner skew warnings | `framingChecks` | Not ported (SB2-X2); the layout lists unresolved splice conflicts | old | grep `framingChecks`: 5 old / 0 new | port (medium, calc) |
 | F-5 | Cross-frame auto-design (Suggest) | Yes | Auto design variable `cf`: the lightest angle of the list passing CF1–CF3, CF5–CF9 (one angle for every member); diaphragms Lock only | new (2026-10-31) | sbd-autodesign-vars | done (diaphragm shapes: open) |
@@ -235,7 +235,7 @@ The LLDF, c_rw, pier skew rule, |θ|, 6.10.1.6 amplification and pedestrian-load
 11. Stiffener-plate and cross-frame auto-design inside Auto design (F-5, F-6), and the framing checks X1–X4 (F-4) (Opus, M each).
 12. Jacking and seismic reaction columns (F-3), and the weathering-steel input (C-31) (Opus, S each, with §4 callouts).
 13. LL deflection with denser stations (C-9, shared/moving-load.js option) (Opus, S).
-14. Flange-stress plots (F-2) (Sonnet, M; values from the existing flexure rows).
+14. ~~Flange-stress plots (F-2)~~ done 2026-12-09 (F2P).
 15. Design-basis appendix in the report (F-11) (Sonnet, M).
 16. Paper-space DXF (R2000+ writer in shared/dxf.js), only if the engineer needs it (Opus or Sonnet, L).
 17. Test speed: tag the long parity runs so the default suite runs in minutes (Sonnet, S).

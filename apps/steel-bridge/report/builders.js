@@ -533,6 +533,13 @@
       ? { cells: [`${c.id} ${tt(c.title)}${c.inUse === false ? ' (not the method in use)' : ''}${c.note ? ` (${c.note})` : ''}`, { t: `${f(c.demand, 2)} ${c.unit || ''}`, n: true }, { t: `${f(c.capacity, 2)} ${c.unit || ''}`, n: true }, { ...R3(c.ratio, c.step ? K(sc, c.step) : null), cls: c.inUse === false ? '' : rc(c.ratio) }, String(c.ref || '').replace(ED.replace(' (2024)', '') + ' ', '')], cls: r.gov === c ? 'gov' : '' }
       : [`${c.id} ${tt(c.title)}`, c.na ? { t: c.na, cls: 'na', span: 3 } : { t: 'not evaluated (ratio not a number)', cls: 'ng', span: 3 }, String(c.ref || '').replace('AASHTO LRFD 10th Ed. ', '')]));
   }
+  /* F2P (2026-12-09): the flange stresses of every location along the girder (ui/alonggfx.js stressSvg: Service II GS12 quantity and limit,
+     Strength I f_top / f_bot), as on the Flexure tab; null when the graphics modules are not loaded or no location has a station */
+  function flexStressFig(B, Gr) {
+    const AG = window.SBDAlongGfx; if (!AG || !AG.stressSvg || !window.SBDVizAlong) return null;
+    const sv = AG.stressSvg(Gr, B.P, B.g); if (!sv) return null;
+    return { type: 'figure', svg: sv, caption: `Flange stresses along ${gLn(B)} at every location of the results (${Gr.rows.length}), as on the [[tab:flex|Flexure tab]]. Service II (Art. 6.10.4.2.2): for each flange, its GS12 check quantity |$f_{f}$| + $f_{\\ell}$/2 ($f_{\\ell}$ = 0 for the top flange of a composite girder) and its limit 0.95$R_{h}F_{yf}$ (0.80$R_{h}F_{yf}$ noncomposite), dashed. Strength I: the factored stresses at the top and bottom of the steel, tension positive, without $f_{\\ell}$; their resistances are in the stress checks of each location. Every value is a location's, worked in its steps; lines join the locations. Not to scale vertically.` };
+  }
   function flex(B, X) {
     const Gr = B.flex, rows = Gr.rows, sup = B.sup, all = X.detail === 'all', subs = [];
     const grp = r => `${r.pos ? 'pos' : 'neg'}${spanOf(sup, r.x)}`, best = new Map();
@@ -546,7 +553,7 @@
       Gr.oos ? note('A positive-flexure location has its plastic neutral axis below the web (outside Table D6.1-1): GS5 and GS6 are not reported there.', true) : null,
       skOffNote(B, X, Gr.D && Gr.D.flSrc === 'entered' ? Gr.D.fl : 0, 'Flexure tab'),   // SKOFF (2026-12-01): null with the setting on
       tbl(['Location', 'x (ft)', 'Region', 'Method', 'Governing check', 'Ratio'], shown.map(r => ({ cells: [r.name, N(r.x, 2), r.pos ? 'positive' : 'negative', r.p7 ? '' : r.useA6 ? 'App. A6' : '6.10.8',
-        r.gov ? `${r.gov.id} ${tt(r.gov.title)}` : '', r.gov ? R3(r.gov.ratio, K(scOf(r), r.gov.step)) : '—'], cls: r === Gr.gov ? 'gov' : '' })))]));
+        r.gov ? `${r.gov.id} ${tt(r.gov.title)}` : '', r.gov ? R3(r.gov.ratio, K(scOf(r), r.gov.step)) : '—'], cls: r === Gr.gov ? 'gov' : '' }))), X.cells ? null : flexStressFig(B, Gr)]));
     // a check the engine could not evaluate (ratio not a number, no n/a reason): listed, never silently dropped (SB2-R2: GS7 where
     // f_bu ≥ F_cr with f_ℓ = 0)
     const nan = rows.flatMap(r => r.checks.filter(c => c.inUse !== false && !isFinite(c.ratio) && !c.na).map(c => ({ r, c })));

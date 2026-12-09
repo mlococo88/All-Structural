@@ -10,7 +10,8 @@
                                                     SECN (2026-11-10): negative region: steel (DC1) and steel + rebar c.cr (DC2, DW, LL) under −1000 kip-ft
      loads(slot, { P, R, lg, lr })                  R = SBDUiLoads.calc(); lg girder, lr region (the tab's selectors)
      analysis(slot, { P, gi, R })                   R = analyzeGirder() result kept by ui/analysis.js
-     flexure(slot, { P, gi, R, sel, onSelect })     R = the Flexure tab's result (rows); sel = the selected row; onSelect(row index)
+     flexure(slot, { P, gi, R, sel, onSelect })     R = the Flexure tab's result (rows); sel = the selected row; onSelect(row index). F2P (2026-12-09): with a
+                                                    flange-stress chart along the girder (ui/alonggfx.js flexStress) under the ratio elevation
      constr(slot, { P, gi, R, sel, onSelect })      R = the Constructibility tab's result (rows, F.AR the analysis, F.oh)
    Fix log: fixlog/steel-bridge.md. */
 (function () {
@@ -297,8 +298,8 @@
   function flexure(slot, o) {
     const G = GR(), R = o.R, P = o.P; if (!R || !R.rows || !R.rows.length) { slot.innerHTML = ''; return null; }
     const rows = R.rows, xr = rows.map(r => (fin(r.x) ? r.x : NaN)), sel = Math.min(o.sel || 0, rows.length - 1), r = rows[sel];
-    slot.innerHTML = '<div class="gfx-a"></div><div class="gfx-b"></div><div class="gfx-c"></div>';
-    const A = slot.querySelector('.gfx-a'), B = slot.querySelector('.gfx-b'), C = slot.querySelector('.gfx-c');
+    slot.innerHTML = '<div class="gfx-a"></div><div class="gfx-s"></div><div class="gfx-b"></div><div class="gfx-c"></div>';
+    const A = slot.querySelector('.gfx-a'), B = slot.querySelector('.gfx-b'), C = slot.querySelector('.gfx-c'), Sx = slot.querySelector('.gfx-s');
     const bld = () => {
       const E = elev(P, o.gi, 'FLEXURE: GOVERNING RATIO AT EACH LOCATION', 'GREEN BELOW 0.90, AMBER 0.90 TO 1.00, RED ABOVE 1.00 OR NG; RATIO = GOVERNING CHECK OF THE LOCATION (RESULTS TABLE)');
       if (E.errors.length) return { errors: E.errors };
@@ -308,6 +309,19 @@
     // SBVZB (2026-11-10): the screen graphics in the data-viz style (ui/alonggfx.js); Download DXF exports bld() and bldB(), unchanged
     const viz = window.SBDVizAlong && window.SBDVizKit && window.SBDAlongGfx;
     const H = viz ? viz.flexure(A, o, { build: bld }) : G.mount(A, bld, { key: 'fx', selected: sel, onSelect: k => o.onSelect && o.onSelect(k) });
+    // F2P (2026-12-09): flange stresses along the girder (Service II GS12 quantity and limit, Strength I f_top / f_bot), from the rows (ui/alonggfx.js stressData)
+    const bldS = () => {
+      const AG = window.SBDAlongGfx, Dd = AG && AG.stressData ? AG.stressData(R) : null; if (!Dd || !Dd.rows.length) return { errors: ['No location with a station.'] };
+      const E = elev(P, o.gi, 'FLEXURE: FLANGE STRESSES ALONG THE GIRDER', 'SERVICE II |f_f| + f_l/2 AND THE LIMIT 0.95R_hF_yf (GS12); STRENGTH I FACTORED STRESSES, TOP AND BOTTOM OF STEEL, TENSION +');
+      if (E.errors.length) return { errors: E.errors };
+      const w = (E.L1 - E.L0) * 12, hg = Math.max(w * 0.08, 7 * E.h), x0 = E.X(E.L0), sup = E.G.sup, cl = [5, 1];
+      const mk = (title, ser) => { const top = E.alloc(hg + 12 * E.h), Cc = G.chart({ D: E.D, at: [x0, top - hg - 3 * E.h], w, hgt: hg, h: E.h, title, xr: [E.L0, E.L1], series: ser, vlines: sup.map(v => ({ x: v })), ylab: 'KSI', fy: v => nf(v, 0) }); E.band(top - hg - 3 * E.h, top - 3 * E.h); E.alloc(1.5 * E.h); return Cc; };
+      const ser = L => L.map((q, i) => ({ name: q.html.replace(/<[^>]+>/g, '').replace('ℓ', 'l').toUpperCase(), pts: q.pts.filter(p => fin(p[1])), color: cl[q.ci === 0 ? 0 : 1], ...(q.dash ? { lt: 'DASHED' } : {}) }));
+      mk('SERVICE II FLANGE STRESSES, KSI: |f_f| + f_l/2 AND LIMIT (DASHED), GS12', ser(Dd.sv));
+      mk('STRENGTH I FACTORED STRESSES, KSI (TENSION +)', ser(Dd.st));
+      return { D: E.D, title: 'Flange stresses along the girder', file: 'flexure-stresses', pick: (x, y) => nearest(xr.map(v => (fin(v) ? v : 1e9)), E.pick(x, y)), selMark: k => E.selMark(xr[k]), note: 'Values are the rows of the results table (each worked in its location\'s steps).' };
+    };
+    if (viz && viz.flexStress) viz.flexStress(Sx, o, { build: bldS }); else G.mount(Sx, bldS, { key: 'fxs', selected: sel, onSelect: k => o.onSelect && o.onSelect(k) });
     // f_bu vs F_nc (and every check's demand and capacity) at the selected location
     const flangeCk = (r.checks || []).filter(q => q.unit === 'ksi' && fin(q.demand) && fin(q.capacity) && q.inUse !== false);
     const bldB = () => {
