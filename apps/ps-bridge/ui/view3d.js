@@ -335,6 +335,56 @@
       .v3d-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:9pt;margin:6px 0;} .v3d-key i{display:inline-block;width:14px;height:10px;border:1px solid #888;margin-right:5px;vertical-align:-1px;}`;
     document.head.appendChild(st);
   }
+  /* REVX-2 / REVX-3 (2026-12-09; the Steel Bridge app's rvtCard / rvtWire, apps/steel-bridge/ui/view3d.js; engineer 2026-12-09: "same Revit
+     and Dynamo updates we added to the Steel Bridge app"): the model file of the bridge (engine/revitexport.js, PSBRevit), built in Revit
+     with the Dynamo graph tools/revit/AllStructural_Build.dyn (shared/revit-dyn.js). The tag and the elevation are kept in the page's ui
+     state (psb2.ui, v3d.rvt; no new storage key). */
+  function rvtCard(ctx) {
+    const st = ctx.ui.v3d, r = st.rvt = st.rvt || {}, tag = r.tag != null ? r.tag : 'PB1', elev = r.elev != null ? r.elev : '';
+    return `<details class="v3d-rvt" id="v3d-rvt"${r.open ? ' open' : ''}><summary>Export to Revit</summary>
+      <div class="v3d-bar"><label for="v3d_rtag">Tag</label><input id="v3d_rtag" size="10" maxlength="16" value="${esc(tag)}">
+      <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}">
+      <button type="button" id="v3d_rvt">Download Revit model (.json)</button>
+      <button type="button" id="v3d_rdyn" title="The Dynamo graph that builds the model file in Revit (tools/revit/AllStructural_Build.dyn)">Download Dynamo graph (.dyn)</button></div>
+      <div id="v3d-rvt-msg"></div>
+      <p class="note">What is exported: every girder type on each of its lines, span by span (its section from the shape library, voids as true holes), the deck slab
+      with its haunches, the barriers, curbs, sidewalks and median, the railings and fences, the diaphragms between the girders, the closure pours on the pier lines
+      of spans made continuous, and the bearing pads: the pieces of this 3D view, at the same sizes and positions, as exact solids. Concrete pieces are Revit
+      Structural Foundation families (they can host rebar); the pads and railings are DirectShapes. Every solid is checked (closed, no warped face, no edge under
+      0.003 ft; concrete also no sliver triangle and no self-intersection) before the file is offered. Each girder's parameters: Mark S&lt;span&gt;-G&lt;line&gt;,
+      girder type, section, length, f′c, f′ci and its concrete volume (a quantity for schedules, not a design value).</p>
+      <p class="note"><b>Placement:</b> flat: the top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation) and the girders
+      straight; X along the bridge from Abut. 1 at the line midway between the exterior girders, Y to the left, Z = elevation.</p>
+      <p class="note">Assumptions (engineer 2026-12-09, as the Steel Bridge app): the final state, the girders straight (the camber is a report item, Camber &amp;
+      deflection tab, not built in); girders plumb, the haunch taking the cross slope. A section with voids (box beams, voided slabs) is two solids, cut at the
+      voids' centre height (Revit's solids take no holes); the voids run the full girder length, as this 3D view draws them (the app has no solid-end input).
+      As drawn here: entered barriers are blocks of their base width and 32 in high (enter a barrier's geometry for its true outline), the railings and fences a
+      3 in strip, the diaphragms 0.75 of the shallower girder deep and 10 in thick, the closure pours 24 in thick from the girder soffit to the deck soffit, the
+      bearing pads L<sub>pad</sub> × the bottom width × 3 in (schematic). The seats and pier caps are not exported. Strands and reinforcement: not yet exported.</p>
+      <p class="note">In Revit: put the model file and the Dynamo graph (both buttons above; the graph is also tools/revit/AllStructural_Build.dyn) in one folder.
+      Manage › Visual Programming › Dynamo, open the graph, run mode Manual (Python engine CPython3 if asked); node 1: Browse… to the model file; node 3 False, Run (a check,
+      builds nothing, read the Log); then node 3 True, Run (builds), and back to False. The log is also saved as build_log.txt next to the model file. Full steps:
+      tools/revit/README.md. Each element's Comments start with the tag, so a new run replaces the last one.</p></details>`;
+  }
+  function rvtWire(host, ctx) {
+    const st = ctx.ui.v3d.rvt, d = host.querySelector('#v3d-rvt'); if (!d) return;
+    d.addEventListener('toggle', () => { st.open = d.open; ctx.saveUi && ctx.saveUi(); });
+    host.querySelector('#v3d_rtag').addEventListener('change', e => { st.tag = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
+    host.querySelector('#v3d_relev').addEventListener('change', e => { st.elev = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
+    host.querySelector('#v3d_rdyn').addEventListener('click', () => {   // REVX-3: the builder graph (shared/revit-dyn.js)
+      const msg = host.querySelector('#v3d-rvt-msg');
+      if (!window.SharedRevitDyn) { msg.innerHTML = '<div class="alert err">The Dynamo graph is not loaded (shared/revit-dyn.js).</div>'; return; }
+      window.SharedRevitDyn.download(); msg.innerHTML = `<p class="note">Downloaded the Dynamo graph (${esc(window.SharedRevitDyn.file)}).</p>`; });
+    host.querySelector('#v3d_rvt').addEventListener('click', () => {
+      const msg = host.querySelector('#v3d-rvt-msg'), tag = host.querySelector('#v3d_rtag').value.trim(), ev = host.querySelector('#v3d_relev').value.trim();
+      st.tag = tag; st.elev = ev; ctx.saveUi && ctx.saveUi();
+      if (!window.PSBRevit) { msg.innerHTML = '<div class="alert err">The Revit export is not loaded.</div>'; return; }
+      let r; try { r = window.PSBRevit.build(ctx.P, { tag, elev: ev === '' ? '' : +ev }); } catch (e) { r = { ok: false, errors: [e.message], warnings: [] }; }
+      const Wn = r.warnings && r.warnings.length ? `<div class="alert">${r.warnings.map(esc).join('<br>')}</div>` : '';
+      if (!r.ok) { msg.innerHTML = `<div class="alert err">Not exported:<br>${r.errors.map(esc).join('<br>')}</div>${Wn}`; return; }
+      window.SharedRevitExport.download(window.SharedRevitExport.write(r.M), window.PSBRevit.fileName(ctx.P, tag));
+      msg.innerHTML = `<p class="note">Downloaded (placed flat): ${Object.entries(r.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}.</p>${Wn}`; });
+  }
   const lines = L => { const r = []; L.forEach(g => { const q = r[r.length - 1]; if (q && q[1] === g - 1) q[1] = g; else r.push([g, g]); }); return r.map(([a, b]) => a === b ? `G${a}` : `G${a}–G${b}`).join(', '); };
   function render(host, ctx) {
     css(); V.ctx = ctx; const ui = ctx.ui; ui.v3d = ui.v3d || {}; ui.v3d.lay = Object.assign(Object.fromEntries(LAY.map(([k, , on]) => [k, on])), ui.v3d.lay || {});
@@ -355,7 +405,7 @@
     const key3 = `<div class="v3d-key">${tp.map(t => { const q = G.girders.find(r => r.k === t.k); return `<span><i style="background:${t.col}"></i>${esc(t.label)}: ${esc(q ? q.girder : '')}, span ${t.span}, ${lines(t.lines)}</span>`; }).join('')}</div>`;
     const bar = `<div class="v3d-bar">${LAY.map(([k, l]) => `<label><input type="checkbox" data-v3d="${k}"${ui.v3d.lay[k] ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
       <span style="flex:1"></span><button type="button" id="v3d_reset">Reset view</button><button type="button" id="v3d_png">Save PNG</button><button type="button" id="v3d_cap" title="Keep this view for the Report (§2, 3D view); in this page view only">Capture for the Report</button></div>`;
-    host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody">${bar0}${bar}<div id="v3d-host" class="v3d-host"></div>${key3}
+    host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody">${bar0}${bar}<div id="v3d-host" class="v3d-host"></div>${key3}${rvtCard(ctx)}
       <p class="note" id="v3d-note"></p><p class="note" id="v3d-dg"></p><p class="note" id="v3d-cage"></p><p class="note" id="v3d-cap">${V.snap ? `Captured for the Report (${esc(V.snap.at)}): Report, §2, "3D view".` : ''}</p>
       <p class="note">Reinforcement (the old app's 3D cage; for the girders whose strands are drawn): stirrups (teal) at s<sub>end</sub> within the end zones and s<sub>int</sub> between, two longitudinal top bars (green), the splitting steel within h/4 of each end (blue; the legs spread evenly, their positions are not inputs); bar positions schematic (Girders &amp; strands tab inputs).</p>
       <p class="note">View: the whole bridge, or the close-up of one girder line (its girders in every span, its tributary deck strip, haunch, bearings, the diaphragms beside it and every strand of its girders; Zoom to: its span ends, hold-down points and midspans). Diagram: from each girder type × line's engine result (the Analysis tab's stations, x from the left ℄ bearing), a fence beside each girder drawn; point at it to read the value; Scale stretches it. Moments k-ft, shears kip, per girder.</p>
@@ -380,6 +430,7 @@
       if (window.ResizeObserver) { if (V.ro) V.ro.disconnect(); V.ro = new ResizeObserver(() => resize(h)); V.ro.observe(h); }
       loop();
     } catch (e) { h.innerHTML = `<div class="alert err">The 3D view could not start (WebGL): ${esc(e.message)}</div>`; return; }
+    rvtWire(host, ctx);   // REVX-2
     host.querySelectorAll('[data-v3d]').forEach(el => el.addEventListener('change', () => { ui.v3d.lay[el.dataset.v3d] = el.checked; if (V.groups[el.dataset.v3d]) V.groups[el.dataset.v3d].visible = el.checked; vis(); notes(); ctx.saveUi && ctx.saveUi(); }));
     // batch G8: "Capture for the Report" (the old app's 📷, O:5348): the view as drawn now, kept in this page view for the Report (§2)
     host.querySelector('#v3d_cap').addEventListener('click', () => { V.r.render(V.scene, V.cam); const sh0 = G.girders.find(q => q.shown);

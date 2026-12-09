@@ -142,6 +142,9 @@
     'ui/plan.js',     // 2026-11-14: the framing plan of the Bridge layout tab (girder lines, skewed supports, diaphragms; true scale or ×2 width)
     'ui/xsfig.js',    // 2026-11-14: the whole-bridge cross-section figure (Loads & LLDF tab, Report): the girder sections at their offsets
     'ui/view3d.js',   // PR 3c: the 3D view tab (the Steel Bridge app's 3D view pattern, apps/steel-bridge/ui/view3d.js; three.js r128 below)
+    '../../shared/revit-export.js',   // REVX-2 (2026-12-09): the Revit export toolkit (shared with the Steel Bridge app): solids, mesh check, model file
+    '../../shared/revit-dyn.js',   // REVX-3 (2026-12-09): the Dynamo graph (tools/revit/AllStructural_Build.dyn) as text, for the 3D view tab's download
+    'engine/revitexport.js',   // REVX-2: the bridge as a Revit model file (ui/view3d.js, Export to Revit; from PSB3DUI.geom)
     '../../shared/dxf.js',  // item 10: the DXF R12 writer, previews and sheet printing (shared, unchanged; also used by the steel app's Drawings tab)
     'ui/ratioelev.js', // 2026-11-15 (batch B): the girder elevation coloured by governing ratio (Flexure, Shear tabs)
     'ui/svgdxf.js',   // 2026-11-15 (batch B): Download DXF of each result graphic as drawn (window.PSBGraphics, on shared/dxf.js)
