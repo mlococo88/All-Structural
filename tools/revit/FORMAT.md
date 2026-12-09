@@ -42,4 +42,24 @@ A new field that older builders can ignore keeps the version; a change an older 
 }
 ```
 
+Optional `sheets` block (REVX-4, 2026-12-09; older builders ignore it): drawn by the builder's last stage, `sheets`.
+
+```
+"sheets": {
+  "grids":  [ { "name": "G1", "a": [x, y, z], "b": [x, y, z] } ],       plan lines (z ignored); the name goes on the grid bubble
+  "planes": [ { "name": "A1 G1", "a": [x, y, z], "b": [x, y, z] } ],    vertical reference planes through the line a-b ("<TAG> name" in Revit)
+  "views":  [ { "id": "PLAN", "kind": "plan", "name": "Framing plan", "xy": [[x0, y0], [x1, y1]] (crop), "z": [z0, z1] (what to show),
+                "hide": [component ids], "dims": [dim] },
+              { "id": "E_G1", "kind": "section", "name": "…", "o": [x, y, z] (a point on the cut plane), "x": [..] (to the right on screen),
+                "up": [0, 0, 1], "w": [w0, w1] (along x from o), "h": [h0, h1] (along up from o), "depth": d (ft beyond the cut), "dims": [dim] } ],
+                the section looks toward -(x cross up)
+  "sheets": [ { "name": "Girder elevations", "views": [view ids] } ]   stacked top to bottom at one scale; continued on another sheet when full
+}
+dim = { "name", "refs": [grid or plane names, in order], "at": a point on the base line (in the view's plane), "dir": the line direction,
+        "away": the offset direction, "rows": offset in rows of 3/8 in on paper (0 = through "at") }
+```
+
+The builder names views `<TAG> name`, numbers sheets `<TAG>-S01`…, uses the first title block loaded (34 x 22 in paper without one) and
+the largest standard scale (1:12 to 1:2400) that fits about 80 % of the sheet; a new run of the stage deletes and remakes all of them.
+
 Stages: the builder lists the stages found in the file (in file order, `rebar` last); `["all"]` builds every one.

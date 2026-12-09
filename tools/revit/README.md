@@ -56,6 +56,14 @@ The graph has six boxes:
 
 The log is also saved as `build_log.txt` next to the model file.
 
+## Sheets
+
+A model file with a `sheets` block (Steel Bridge: always) has a last stage, **sheets**. It makes grids (G1…, A1, P1…, A2), reference
+planes for the dimensions, a framing plan, one elevation per girder and a typical section, with dimension strings, and places them on
+sheets `<TAG>-S01`… with the **first title block loaded** in the project (load yours before the run; without one the sheets have none).
+Re-running `["sheets"]` deletes and remakes them, so edits you make on those views and sheets are lost: duplicate a view or a sheet
+before you annotate it. Any line starting **FAILED** (a view, a dimension, a viewport) names what Revit refused: send the log.
+
 ## Look at it
 
 - Default 3D view, Detail Level **Fine**, Visual Style **Shaded**. Type **ZE** to zoom to fit.

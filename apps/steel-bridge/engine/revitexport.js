@@ -208,6 +208,68 @@
     G.girders.forEach(g => g.bear.forEach((b, k) => { const p = box(Xg(g, b), -g.tBmax - 2, Zt(g.i), 20, 4, 16, 0, GM(g.i)); if (!p) return;
       M.comp({ id: `BRG_${g.label}_${k + 1}`, name: `Bearing ${g.label} support ${k + 1}`, material: 'elastomer', category: 'bearing', stage: 'bearings', polys: [p], info: 'placeholder block, 20 x 4 x 16 in (the 3D view)', params: { Mark: `B-${g.label}-${k + 1}` } }); add('bearings'); }));
 
+    // REVX-4 (2026-12-09; engineer: framing plan, girder elevations, typical section, with dimensions, on the first title block loaded):
+    // the sheets block (FORMAT.md): every point through W, so flat and placed by Bridge Geometry alike
+    if (o.sheets !== false) { try { sheetsOf(); add('sheet views', M.sheets.views.length); } catch (e) { warnings.push(`Sheets not added: ${e.message}`); } }
+    function sheetsOf() {
+      const r4 = v => Math.round(v * 1e4) / 1e4, P3 = a => a.map(r4), sub = (a, b) => a.map((c, k) => c - b[k]), addv = (a, b) => a.map((c, k) => c + b[k]), mul = (a, k) => a.map(c => c * k);
+      const hz = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l, 0]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1], right = d => [d[1], -d[0], 0];
+      const yS = Dmax + tTmax, yB = -tBmax - 4;   // 3D view inches: top of steel, bottom of the bearing blocks
+      const pt = (g, xft, y) => W([xft * 12, y, Zt(g.i)], GM(g.i)), dk_ = (xft, yt) => W([xft * 12, yTop, yt * 12], SM);
+      const gs = G.girders, nS = G.sup.length, lab = k => (k === 0 ? 'A1' : k === nS - 1 ? 'A2' : `P${k}`);
+      const xS = g => Xg(g, 0) / 12, xE = g => Xg(g, g.segs[g.segs.length - 1].s1) / 12, xBr = (g, k) => Xg(g, g.bear[k]) / 12;
+      const g0 = gs[0], d0 = hz(sub(pt(g0, xBr(g0, nS - 1), yS), pt(g0, xBr(g0, 0), yS))), nR = right(d0);
+      // girders ordered left to right (by their offset along nR); the bays between them
+      const ord = gs.slice().sort((a, b) => dot(pt(a, xBr(a, 0), yS), nR) - dot(pt(b, xBr(b, 0), yS), nR)), off = g => dot(pt(g, xBr(g, 0), yS), nR);
+      const bayR = g => { const i = ord.indexOf(g); return i < ord.length - 1 ? off(ord[i + 1]) - off(g) : null; }, bayL = g => { const i = ord.indexOf(g); return i > 0 ? off(g) - off(ord[i - 1]) : null; };
+      const sMin = Math.min(...ord.slice(1).map((g, i) => off(g) - off(ord[i]))) || 8, eL = -dk.ohL, eR = G.ys[nb - 1] + dk.ohR;
+      const grids = [], planes = [], views = [];
+      // grids: girder lines (chord from the girder's start to its end, 10 ft beyond) and bearing lines (first to last girder, past the deck edges)
+      gs.forEach(g => { const a = pt(g, xS(g), yS), b = pt(g, xE(g), yS), d = hz(sub(b, a)); grids.push({ name: g.label, a: P3(addv(a, mul(d, -10))), b: P3(addv(b, mul(d, 10))) }); });
+      for (let k = 0; k < nS; k++) { const a = pt(ord[0], xBr(ord[0], k), yS), b = pt(ord[ord.length - 1], xBr(ord[ord.length - 1], k), yS), d = hz(sub(b, a)), e = Math.max(dk.ohL, dk.ohR) + 6;
+        grids.push({ name: lab(k), a: P3(addv(a, mul(d, -e))), b: P3(addv(b, mul(d, e))) }); }
+      // reference planes square to each girder at its bearings and field splices (the elevations' and the plan's dimensions)
+      const pln = (g, xft, name) => { const p = pt(g, xft, yS), xa = Math.max(0, xft - 1), d = hz(sub(pt(g, xa + 2, yS), pt(g, xa, yS))), n = right(d), h = Math.max(bayR(g) || 0, bayL(g) || 0, 6) / 2 + 2;
+        planes.push({ name, a: P3(addv(p, mul(n, -h))), b: P3(addv(p, mul(n, h))) }); return name; };
+      const brN = gs.map(g => g.bear.map((_, k) => pln(g, xBr(g, k), `${lab(k)} ${g.label}`)));
+      const spN = gs.map(g => g.spl.map((x, k) => pln(g, Xg(g, x) / 12, `FS${k + 1} ${g.label}`)));
+      // framing plan: deck and appurtenances hidden; crop to the grids
+      const all = grids.flatMap(q => [q.a, q.b]), zs = [];
+      gs.forEach(g => [xS(g), xE(g)].forEach(x => { zs.push(pt(g, x, yB)[2], dk_(x, eL)[2], dk_(x, eR)[2]); }));
+      const hide = M.components.filter(c => c.stage === 'deck' || c.stage === 'appurtenances').map(c => c.id);
+      const gR = ord[ord.length - 1], s1 = (xBr(g0, 0) + xBr(g0, 1)) / 2;
+      const planDims = [{ name: 'girder spacing', refs: ord.map(g => g.label), at: P3(pt(g0, s1, yS)), dir: nR, away: d0, rows: 0 },
+        { name: 'spans', refs: brN[gs.indexOf(gR)], at: P3(addv(pt(gR, xBr(gR, 0), yS), mul(nR, dk.ohR))), dir: d0, away: nR, rows: 1 }];
+      if (brN[gs.indexOf(gR)].length > 2) planDims.push({ name: 'overall', refs: [brN[gs.indexOf(gR)][0], brN[gs.indexOf(gR)].slice(-1)[0]], at: planDims[1].at, dir: d0, away: nR, rows: 2 });
+      views.push({ id: 'PLAN', kind: 'plan', name: 'Framing plan', hide, xy: [[Math.min(...all.map(q => q[0])) - 8, Math.min(...all.map(q => q[1])) - 8], [Math.max(...all.map(q => q[0])) + 8, Math.max(...all.map(q => q[1])) + 8]].map(P3),
+        z: [r4(Math.min(...zs)), r4(Math.max(...zs))], dims: planDims });
+      // girder elevations: looking at the girder from its right side, stations to the right; the cut half a bay to its right, the view
+      // half a bay past it (the next girder left out). One view per girder, or per span where the girder's plan line bends off its chord
+      const elevIds = [];
+      gs.forEach(g => { const xsAll = [xS(g), ...g.bear.map((_, k) => xBr(g, k)), ...g.spl.map(x => Xg(g, x) / 12), xE(g)];
+        const A = pt(g, xS(g), yS), B = pt(g, xE(g), yS), dC = hz(sub(B, A)), dev = Math.max(...xsAll.map(x => Math.abs(dot(sub(pt(g, x, yS), A), right(dC)))));
+        const runs = dev <= sMin / 8 ? [[xS(g), xE(g)]] : g.bear.slice(0, -1).map((_, k) => [k === 0 ? xS(g) : xBr(g, k), k === nS - 2 ? xE(g) : xBr(g, k + 1)]);
+        const cut = (bayR(g) || bayL(g) || 8) / 2, dep = cut + (bayL(g) || 6) / 2;
+        runs.forEach(([xa, xb], ri) => { const a = pt(g, xa, yS), b = pt(g, xb, yS), d = hz(sub(b, a)), n = right(d), O = addv(a, mul(n, cut)), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const xr = xsAll.filter(x => x >= xa - 1e-6 && x <= xb + 1e-6), zb = xr.map(x => pt(g, x, yB)[2]), zt = xr.map(x => dk_(x, G.ys[g.i])[2] + 3.5);
+          const h0 = Math.min(...zb) - O[2] - 1, h1 = Math.max(...zt) - O[2] + 1, at = [O[0], O[1], O[2] + h0 + 1];
+          const inR = (n_, x) => x >= xa - 1e-6 && x <= xb + 1e-6, brs = g.bear.map((_, k) => [xBr(g, k), brN[gs.indexOf(g)][k]]).filter(q => inR(0, q[0])), sps = g.spl.map((x, k) => [Xg(g, x) / 12, spN[gs.indexOf(g)][k]]).filter(q => inR(0, q[0]));
+          const dims = [];
+          if (sps.length && brs.length) dims.push({ name: 'bearings and splices', refs: brs.concat(sps).sort((p, q) => p[0] - q[0]).map(q => q[1]), at: P3(at), dir: d, away: [0, 0, -1], rows: 1 });
+          if (brs.length > 1) dims.push({ name: 'spans', refs: brs.map(q => q[1]), at: P3(at), dir: d, away: [0, 0, -1], rows: dims.length + 1 });
+          const id = `E_${g.label}${runs.length > 1 ? '_' + (ri + 1) : ''}`; elevIds.push(id);
+          views.push({ id, kind: 'section', name: `Girder ${g.label} elevation${runs.length > 1 ? `, span ${ri + 1}` : ''}`, o: P3(O), x: d, up: [0, 0, 1], w: [-3, r4(L + 3)], h: [r4(h0), r4(h1)], depth: r4(dep), dims }); }); });
+      // typical section: at mid-span 1 of the first girder, looking up-station; deck edges as planes
+      const c0 = pt(g0, s1, yS), xm = yt => { const q = dk_(s1, yt); return q; }, EL = xm(eL), ER = xm(eR);
+      const wL = dot(sub(EL, c0), nR), wR = dot(sub(ER, c0), nR), lo = Math.min(...gs.map(g => pt(g, s1, yB)[2])), hi = Math.max(EL[2], ER[2], ...gs.map(g => dk_(s1, G.ys[g.i])[2]));
+      const lr = [EL, ER].sort((p, q) => dot(p, nR) - dot(q, nR));
+      planes.push({ name: 'DECK L', a: P3(addv(lr[0], mul(d0, -6))), b: P3(addv(lr[0], mul(d0, 6))) }, { name: 'DECK R', a: P3(addv(lr[1], mul(d0, -6))), b: P3(addv(lr[1], mul(d0, 6))) });
+      const tAt = [c0[0], c0[1], hi + 3];
+      views.push({ id: 'TYP', kind: 'section', name: 'Typical section', o: P3(c0), x: nR, up: [0, 0, 1], w: [r4(Math.min(wL, wR) - 3), r4(Math.max(wL, wR) + 3)], h: [r4(lo - c0[2] - 2), r4(hi - c0[2] + 5)], depth: 2,
+        dims: [{ name: 'deck and girders', refs: ['DECK L', ...ord.map(g => g.label), 'DECK R'], at: P3(tAt), dir: nR, away: [0, 0, 1], rows: 1 }, { name: 'deck width', refs: ['DECK L', 'DECK R'], at: P3(tAt), dir: nR, away: [0, 0, 1], rows: 2 }] });
+      M.setSheets({ grids, planes, views, sheets: [{ name: 'Framing plan', views: ['PLAN'] }, { name: 'Girder elevations', views: elevIds }, { name: 'Typical section', views: ['TYP'] }] });
+    }
+
     const check = R.modelCheck(M);
     return { ok: check.length === 0, errors: check.map(c => `${c.id} piece ${c.piece}: ${c.problems.join('; ')}`), warnings, M, counts, check, placed: PL ? 'geometry' : 'flat' };
   }

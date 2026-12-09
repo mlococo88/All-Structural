@@ -222,6 +222,13 @@
       The bearings are 20 × 4 × 16 in placeholder blocks and the railings and fences schematic (as drawn here); entered barriers are blocks of their width and 34 in high
       (enter a barrier's geometry, or a standard railing, for its true outline). Each steel piece's Weight parameter is its solid volume × 490 lb/ft³ (a quantity for
       schedules, not a design value).</p>
+      <p class="note"><b>Sheets</b> (stage "sheets", built last): grids on the girder lines (G1…) and bearing lines (A1, P1…, A2); reference planes square to each
+      girder at its bearings and field splices, and at the deck edges; a framing plan (deck and appurtenances hidden) with the girder spacing, the spans along the
+      rightmost girder and the overall length; one elevation per girder (seen from its right side, stations to the right; per span where its plan line bends off
+      its chord) with bearings and splices, then spans, dimensioned along the girder; a typical section at mid-span 1 of G1 looking up-station with the deck
+      edges and girder spacing. They go on sheets &lt;tag&gt;-S01… with the first title block loaded in the Revit project (34 × 22 in paper assumed without one), each sheet at
+      the largest standard scale that fits; elevations stacked, continued on another sheet when full. Dimensions measure the model in Revit (between
+      the grids and planes), so they show the geometry exported; no tags or notes yet.</p>
       <p class="note">In Revit: put the model file and the Dynamo graph (both buttons above; the graph is also tools/revit/AllStructural_Build.dyn) in one folder.
       Manage › Visual Programming › Dynamo, open the graph, run mode Manual (Python engine CPython3 if asked); node 1: Browse… to the model file; node 3 False, Run (a check,
       builds nothing, read the Log); then node 3 True, Run (builds), and back to False. The log is also saved as build_log.txt next to the model file. Full steps:

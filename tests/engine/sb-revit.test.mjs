@@ -58,3 +58,31 @@ test('studs: one merged element per girder, one placement per stud (zone 0-110 f
   const st = r.M.instances.filter(i => /^STUD_/.test(i.id)); assert.equal(st.length, 5);
   st.forEach(i => { assert.equal(i.at.length, 330, i.id); assert.equal(i.merge, true); assert.deepEqual(J(i.at[0].z), [0, 0, 1]); });
 });
+
+// REVX-4 (2026-12-09): the sheets block (engineer: framing plan, girder elevations, typical section, with dimensions; first title block loaded)
+test('sheets: grids, square planes at bearings and splices, the views and their dimension strings; the mock builds them with 0 FAILED', () => {
+  for (const skew of [0, 30]) {
+    const P = M.defaultProject(); if (skew) P.xs.skews = P.xs.skews.map(() => skew);
+    const r = RV.build(P, { tag: 'SB1', elev: 250 }); assert.ok(r.ok, r.errors.join('; ')); const S = J(r.M.sheets), by = n => S.grids.concat(S.planes).find(q => q.name === n);
+    assert.deepEqual(S.grids.map(g => g.name), ['G1', 'G2', 'G3', 'G4', 'G5', 'A1', 'P1', 'P2', 'A2']);
+    // girder grids 9.5 ft apart (the default bays), parallel to x
+    for (let i = 1; i < 5; i++) near(by(`G${i}`).a[1] - by(`G${i + 1}`).a[1], 9.5, 1e-6, `bay ${i}`);
+    // planes square to G1 through its bearings: the along-girder distances are the spans 110, 140, 110 ft
+    const mid = n => (by(n).a[0] + by(n).b[0]) / 2; near(mid('P1 G1') - mid('A1 G1'), 110, 1e-3, 'span 1'); near(mid('P2 G1') - mid('P1 G1'), 140, 1e-3, 'span 2'); near(mid('A2 G1') - mid('P2 G1'), 110, 1e-3, 'span 3');
+    assert.ok(Math.abs(by('A1 G1').a[0] - by('A1 G1').b[0]) < 1e-6, 'plane square to the girder');
+    if (skew) near(by('A1').b[0] - by('A1').a[0], Math.tan(skew * Math.PI / 180) * (by('A1').a[1] - by('A1').b[1]), 1e-3, 'bearing grid on the skew');
+    const V = id => S.views.find(v => v.id === id);
+    assert.deepEqual(S.views.map(v => v.id), ['PLAN', 'E_G1', 'E_G2', 'E_G3', 'E_G4', 'E_G5', 'TYP']);
+    assert.deepEqual(V('PLAN').hide.slice(0, 1), ['DECK']);
+    // G2's elevation: cut half a bay to its right (toward G3), looking toward it, deep enough for G2 and not G1
+    near(V('E_G2').o[1], -9.5 - 4.75, 1e-6, 'E_G2 cut'); near(V('E_G2').depth, 9.5, 1e-6, 'E_G2 depth'); assert.deepEqual(V('E_G2').x, [1, 0, 0]);
+    assert.deepEqual(V('E_G2').dims.map(d => d.refs.length), [8, 4]);   // A1, FS1, P1, FS2, FS3, P2, FS4, A2; then the spans
+    // typical section at mid-span 1 of G1, looking up-station (x = to the right of the bridge)
+    assert.deepEqual(V('TYP').x, [0, -1, 0]); assert.deepEqual(V('TYP').dims[0].refs, ['DECK L', 'G1', 'G2', 'G3', 'G4', 'G5', 'DECK R']);
+    const py = spawnSync('python3', ['--version']); if (py.status !== 0) continue;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sbsh-')), f = path.join(dir, 'm.json'); fs.writeFileSync(f, R.write(r.M));
+    const x = spawnSync('python3', [path.join(ROOT, 'tools/revit/mock_revit.py'), f], { encoding: 'utf8', maxBuffer: 64e6 }); assert.equal(x.status, 0, x.stdout.slice(-3000) + x.stderr);
+    const log = x.stdout.split('---')[1];
+    ['Made sheets: 3', 'Made views: 7', 'Made viewports: 7', 'Made grids: 9', 'Made reference planes: 42', 'Made dimensions: 15'].forEach(t => assert.ok(log.includes(t), t + '\n' + log.slice(-1500)));
+  }
+});

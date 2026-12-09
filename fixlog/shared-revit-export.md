@@ -45,3 +45,9 @@ None yet. Steel Bridge's export (girders, attachments, deck) follows in its own 
   - After: each triangle's bounding box. The triangles are sorted by x-min, then swept. Only pairs whose boxes overlap in x, y and z, with no shared vertex, are tested, both ways (`hit(i, j) + hit(j, i)`). An edge can cross a triangle only at a point inside both boxes, so `selfHits` is the same count.
 - **Check:** `tests/engine/revit-export.test.mjs`, "the same count as testing every pair of triangles". The test keeps the old double loop as the reference and compares it on 5 solids: a box, two overlapping boxes, three crossing boxes, two overlapping cylinders, and a warped loft. The counts are equal, and the overlapping cases are > 0.
 - **Tools that load it:** Steel Bridge (`apps/steel-bridge/index.html`); its tests sb-revit and sb-deckgeo pass.
+
+## 2026-12-09 — REVX-4: the optional `sheets` block   [NEW FIELD in the model file (version stays 1: older builders ignore it); no computed results]
+- **Request:** engineer 2026-12-09: "can the dynamo script create sheet files too in revit?"; answers: framing plan, girder elevations, typical section; the first title block loaded; with dimensions.
+- **Where:** `model()` gets `M.setSheets(S)`. It checks that grid and plane names and view ids are unique, that every dimension's references are a grid or plane, and that every sheet's views exist; it throws otherwise. `plain()` (and so `write()`) carries `sheets` as given. The header API lists it.
+- **Loaded by (CLAUDE.md §3):** Steel Bridge Design only (tests: revit-export, sb-revit, sb-deckgeo, revit-builder).
+- **Check case:** `tests/engine/sb-revit.test.mjs` "sheets": the default project's block passes `setSheets`, and the file dry-runs in the mock builder (Made sheets 3, views 7, grids 9, reference planes 42, dimensions 15).
