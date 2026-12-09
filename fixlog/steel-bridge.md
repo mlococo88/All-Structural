@@ -14103,3 +14103,10 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - HPS70W flanges at 3.40 with the 50W web unpriced: C rises by 0.40(W_top + W_bot)N_b. The parts are top/bottom HPS70W at 3.40 (grade price) and web 50W at 3.00 (Steel price).
   - Prices for 36, 50, 50W and HPS70W give the pairs 50W/50W (the project's), 36/36, 50/36, 50/50, HPS70W/50W, HPS70W/HPS70W.
   - Refine with Lowest cost and an HPS70W price: two runs. The candidates carry their grades and are in cost order. Apply writes the grades and Undo restores them. Grade on Lock gives the run of before.
+
+## 2026-12-09 — DKG-S: engine/deckgeo.js now uses shared/deck-geometry.js   [moved code; no computed result changes]
+- **What:** the body of `engine/deckgeo.js` (`check`, `record`, `placer`) moved to `shared/deck-geometry.js` (`window.SharedDeckGeo`), so that the PS Bridge app can read the same Bridge Geometry hand-off (fixlog/shared-deck-geometry.md). This file is now a wrapper with the same API, `window.SBDDeckGeo = { SCHEMA, VER, CH, RX, UNITS, check, record, placer }`:
+  - `check(pl, P)` passes `{ L: P.spans.lengths, nb, bays, ohL, ohR, skews, deck: { total: +tdeck || +ts, structural: +ts, haunch } }`;
+  - `placer(P, G, dg)` keeps its `wsIn` and `xbY` lines and passes `{ nb, ys, ns: G.sup.length − 1, xbY, wsIn }`.
+- **`index.html`:** `'../../shared/deck-geometry.js'` is added before `'engine/deckgeo.js'`. `tests/engine/sb-deckgeo.test.mjs` adds it to its file list.
+- **Check case:** byte-identical check output and placed Revit file on main and this branch (fixlog/shared-deck-geometry.md).
