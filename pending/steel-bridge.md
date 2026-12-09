@@ -24,10 +24,10 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 **Decided 2026-12-02 (engineer):** every sign-off of the audit (no result change) approved as a group, listed in fixlog/steel-bridge.md SBAPPR3; LLDF section stays at mid-span (C-10 closed); CP2 at stiffener / connection-plate weld toes stays with the Fatigue tab's Cp-stiff detail, the Shear tab notes it (C-30 closed).
 
 **Larger work (offered; engineer 2026-12-03: none requested now except "both LL deflection cases shown", built in #1830)**
-- Ports from the old app: flange-stress plots (F-2); jacking / seismic reaction columns (F-3, needs a §4 callout and the load basis).
-- Auto design: diaphragm shapes (F-5); per-bay stiffener design (F-6); steel grade as a design variable (needs prices per grade, GD66 (e)).
+- **Engineer 2026-12-09: start all of these, the Revit export first** (below, from the Revit/Dynamo chat). F-12 paper-space DXF layouts: dropped.
+- Ports from the old app: flange-stress plots (F-2). (F-3 jacking / seismic reaction columns: dropped, engineer 2026-12-09.)
+- Auto design: diaphragm shapes (F-5); per-bay stiffener design (F-6); steel grade as a design variable (GD66 (e); engineer 2026-12-09: the price per grade is a user input, no default prices).
 - MassDOT exterior sidewalk beam Case I / II (3.5.3.11; DF6 warning today, GD63 (c)).
-- Paper-space DXF layouts (F-12; needs an R2000+ writer in shared/dxf.js): still wanted?
 - Design-basis manual as a report appendix (F-11).
 - Rating: fixed 30 ft headway and the NRL vehicle (shared/moving-load.js, shared/vehicles.js); deck Extreme Event II overhang (A13.4) and minimum reinforcement 5.6.3.3.
 - Blocked on documents (§2): RIDOT / CTDOT / MassDOT standard details (GD38 (e)).
@@ -91,7 +91,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
     - (2) **Webs plumb**, flanges level, the haunch takes the cross slope. This is the only option; state it in the tool.
     - (3) The export includes the **deck, the haunches, the barriers, the railings and the other deck items** as well as the steel. The haunch is the actual varying haunch between the deck soffit and the level top flange.
     - (4) Toolkit home, decided by the chat at the engineer's request: **this repo (All-Structural)**, because the apps that use it live here and CLAUDE.md §3 puts shared code in `shared/`.
-      - Browser half: `shared/revit-export.js` (`window.SharedRevitExport`: geometry helpers, mesh checks, model-file writer, download).
+      - Browser half: `shared/revit-export.js` (`window.SharedRevitExport`: geometry helpers, mesh checks, model-file writer, download). **Built 2026-12-09 (REVX-1, fixlog/shared-revit-export.md) with the Revit half below; not yet run in Revit.** Next: the Bridge Geometry → Steel Bridge channel (5), then this app's export.
       - Revit half: the generic Dynamo builder (`.dyn` plus its Python) in a new `tools/revit/` folder with its README, LESSONS.md and the model-file format spec.
       - Exported model files of real projects are never committed here (public repo). They stay on the work PC, or go in the private `structural-projects` repo.
     - (5) The new **Bridge Geometry → Steel Bridge** channel is approved (one cross-tool PR, HANDOFF.md new section).
