@@ -91,7 +91,7 @@ test('(c) a price changes the cost only: every other section unchanged', () => {
 });
 
 test('(d) section list, include, the Summary\'s cells model and the every-girder report', () => {
-  const ids = RB.SECTIONS.map(s => s[0]); assert.equal(ids.slice(-3).join(' '), 'bom cost sign');
+  const ids = RB.SECTIONS.map(s => s[0]); assert.equal(ids.slice(-4).join(' '), 'bom cost dbas sign');   // DBAS (2026-12-09): the design-basis appendix before the sign-off
   const { B, Md } = one();
   assert.ok(sec(Md), 'on by default: a saved section choice without the key (ui/report.js incOf: absent = on)');
   assert.ok(!RB.model(B, { detail: 'gov', include: { cost: false } }).sections.some(s => s.id === 'cost'), 'left out when unticked');
