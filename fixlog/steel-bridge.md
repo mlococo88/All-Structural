@@ -14027,3 +14027,8 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - The typical section looks up-station: x = [0, −1, 0], with references DECK L, G1…G5, DECK R.
   - In the mock builder: 3 sheets, 7 views, 7 viewports, 9 grids, 42 planes, 15 dimensions, 0 FAILED. Scales on 34 × 22 in: plan and elevations 1" = 16', typical section 1/2" = 1'-0".
 - **Not yet verified in Revit:** the first real run may find API details the mock can't, such as a view type missing from the template, a dimension Revit refuses, or the view range. Each is logged as a FAILED line, and the other parts are still built.
+
+## 2026-12-09 — F2PF: fix forward of F2P (#1953): the flange-stress chart only in the data-viz style   [NO RESULT CHANGE]
+- **Why:** CI on PR #1954 found that, without the viz modules (the engine tests; the old CAD-style fallback), `ui/gfxa.js flexure()` mounted the new chart's DXF builder. That builder needs `SBDAlongGfx.stressData`, so it returned an error, and the graphics after it moved by one (gfxa, graphics-overlap, dxf-detc).
+- **Fix:** `flexure()` mounts the chart only through `viz.flexStress` (the screen card, whose Download DXF is `bldS`). Without the viz modules there is no chart, and the other graphics keep their order and their DXFs.
+- **Check:** engine gfxa, graphics-overlap, dxf-detc pass; smoke steel-bridge-flex-stress passes.
