@@ -9,6 +9,8 @@
      analysis(slot, o, A)     Analysis: elevation, moments and dead-load deflection. A = { build (the DXF drawing), getSel(), setSel(k) }
      flexure(slot, o, A)      Flexure: elevation coloured by the governing ratio. A = { build }
      flexChecks(slot, o, A)   Flexure: the stress checks (demand vs capacity, ksi) and the ratios of every check of the location. A = { build }
+     flexStress(slot, o, A)   Flexure: flange stresses along the girder (Service II GS12 quantity and limit, Strength I f_top / f_bot; F2P 2026-12-09). A = { build };
+                              stressSpec(R, P, gi), stressSvg(R, P, gi, W) the same as a static figure (the Report's Flexure section)
      constr(slot, o, A)       Constructibility: pours, ratio bands, M_DCc vs M_DC1, the pour table. A = { build }
      shear(slot, o), fatigue(slot, o), fatigueChart(slot, o), welds(slot, o), rating(slot, o)   the graphics of engine/tabgraphics-b.js (Shear & stiffeners, Fatigue & studs,
                               Welds, Rating): o = { P, gi, R (the tab's build() result), sel (its selection), onSel(value), build() (the old drawing: Download DXF), file }
@@ -119,6 +121,43 @@
       hint: 'Point at (or tap) a check to read its demand, capacity and ratio.',
       caption: `<p class="vk-cap">Demand and capacity of the checks of the location table in ksi (for example f<sub>bu</sub> + f<sub>ℓ</sub>/3 against φ<sub>f</sub>F<sub>nc</sub>), rounded to whole ksi on the bars; the ratio of every check of the location, to 2 decimals (3 in the table and the read-out). Bars start at zero.</p>`,
       dxf: A.build, file: 'flexure-checks' });
+  }
+  /* F2P (2026-12-09; comparison item F-2, the old app's "Service II Flange Stresses Along the Span"): the flange stresses of every location of the
+     results table along the girder, from the rows the table shows (nothing computed here): Service II, each flange's check quantity of GS12
+     (|f_f| + f_l/2, its check's demand) against its limit (0.95R_hF_yf, 0.80 noncomposite: its check's capacity), and Strength I, the factored
+     stresses at the top and bottom of the steel (r.str, tension +; steps fx.str.top / fx.str.bot). Locations without a finite x are left out. */
+  function stressData(R) {
+    const ck = (r, k) => (r.checks || []).find(q => q.id === 'GS12' && q.key === k);
+    const rows = (R && R.rows || []).map((r, i) => ({ r, i })).filter(q => fin(q.r.x)).sort((a, b) => a.r.x - b.r.x || a.i - b.i);
+    const v = (q, k, f) => { const c = ck(q.r, k); return c && fin(c[f]) ? c[f] : NaN; };
+    const pt = f => rows.map(q => [q.r.x, f(q)]);
+    return { rows, sv: [{ key: 'svt', html: 'top flange, |f<sub>f</sub>| + f<sub>ℓ</sub>/2', ci: 0, pts: pt(q => v(q, 'svt', 'demand')) }, { key: 'svb', html: 'bottom flange, |f<sub>f</sub>| + f<sub>ℓ</sub>/2', ci: 3, pts: pt(q => v(q, 'svb', 'demand')) },
+      { key: 'svtL', html: 'top flange limit', ci: 0, dash: '6 3', pts: pt(q => v(q, 'svt', 'capacity')) }, { key: 'svbL', html: 'bottom flange limit', ci: 3, dash: '6 3', pts: pt(q => v(q, 'svb', 'capacity')) }],
+      st: [{ key: 'stt', html: 'f<sub>top</sub> (top of steel)', ci: 0, pts: pt(q => (q.r.str && fin(q.r.str.top) ? q.r.str.top : NaN)) }, { key: 'stb', html: 'f<sub>bot</sub> (bottom of steel)', ci: 3, pts: pt(q => (q.r.str && fin(q.r.str.bot) ? q.r.str.bot : NaN)) }] };
+  }
+  const STRESS_CAP = 'Service II (Art. 6.10.4.2.2): for each flange, its GS12 check quantity |f<sub>f</sub>| + f<sub>ℓ</sub>/2 (f<sub>ℓ</sub> = 0 for the top flange of a composite girder) and its limit 0.95R<sub>h</sub>F<sub>yf</sub> (0.80R<sub>h</sub>F<sub>yf</sub> for a noncomposite girder), dashed; the limit changes with R<sub>h</sub> and the flange grade. Strength I: the factored stresses at the top and bottom of the steel, tension positive, without f<sub>ℓ</sub>; their resistances (φ<sub>f</sub>F<sub>nc</sub>, φ<sub>f</sub>F<sub>nt</sub>, M<sub>n</sub>) are in the stress checks of each location. Every value is a row of the results table, worked in that location\'s steps (fx.svt.ok, fx.svb.ok, fx.str.top, fx.str.bot); lines join the locations of the table.';
+  function stressSpec(R, P, gi, o2) {
+    const g = geo(P, gi || 0); if (g.errors.length) return null; const D = stressData(R); if (D.rows.length < 1) return null; const hd = (o2 && o2.hide) || {};
+    return { L0: g.L0, L1: g.L1, sup: g.sup, axis: true, sel: o2 && fin(o2.sel) ? o2.sel : null, selLabel: o2 && o2.selLabel, aria: 'Flange stresses along the girder: Service II check quantity and limit; Strength I factored stresses', rows: [
+      { kind: 'elev', geo: g },
+      { kind: 'chart', key: 'S', label: 'Service II flange stresses, ksi: |f_f| + f_ℓ/2 and the limit (GS12)', unit: 'ksi', series: D.sv, hidden: hd.fsS },
+      { kind: 'chart', key: 'U', label: 'Strength I factored stresses at the top and bottom of the steel, ksi (tension +)', unit: 'ksi', series: D.st, hidden: hd.fsU }] };
+  }
+  /* the flange-stress figure as a static SVG (the Report's Flexure section); '' when it cannot be drawn */
+  function stressSvg(R, P, gi, W) { try { const sp = stressSpec(R, P, gi); return sp ? VA().staticSvg(sp, W || 760) : ''; } catch (e) { return ''; } }
+  /* the screen card (Flexure tab), under the ratio elevation; A = { build (the DXF drawing) } */
+  function flexStress(slot, o, A) {
+    const R = o.R, P = o.P, g = geo(P, o.gi); if (g.errors.length) return fail(slot, g.errors.join(' '));
+    const D = stressData(R); if (!D.rows.length) { slot.innerHTML = ''; return null; }
+    const rows = R.rows, sel = Math.min(o.sel || 0, rows.length - 1), xs = rows.map(r => (fin(r.x) ? r.x : 1e9));
+    const ck = (r, k) => (r.checks || []).find(q => q.id === 'GS12' && q.key === k), dc = c => (c ? `${nf(c.demand, 2)} / ${nf(c.capacity, 2)}` : '—');
+    const at = x => { const k = nearest(xs, x), r = rows[k]; return [`${r.name} (x = ${nf(r.x, 2)} ft)`, `Service II, top ${dc(ck(r, 'svt'))}, bottom ${dc(ck(r, 'svb'))} ksi (|f_f| + f_ℓ/2 / limit) · Strength I f_top ${nz(r.str && r.str.top, 2)}, f_bot ${nz(r.str && r.str.bot, 2)} ksi`]; };
+    return VA().mount(slot, { key: 'fxs', title: 'Flange stresses along the girder', sub: 'Service II check quantity and limit (GS12); Strength I factored stresses at the top and bottom of the steel',
+      draw: W => VA().render(stressSpec(R, P, o.gi, { sel: fin(rows[sel].x) ? rows[sel].x : null, selLabel: rows[sel].name, hide: S.hide }), W),
+      at, pickX: x => nearest(xs, x), snap: x => { const k = nearest(xs, x); return fin(rows[k].x) ? rows[k].x : x; }, onSelect: k => o.onSelect && o.onSelect(k),
+      chips: () => [chipGroup('fsS', 'Service II', D.sv), chipGroup('fsU', 'Strength I', D.st)], onChip,
+      hint: 'Point at (or tap) the graphic to read the stresses of the nearest location; click or tap to select it.',
+      caption: prLegend(D.sv) + prLegend(D.st) + `<p class="vk-cap">${STRESS_CAP}</p>`, notes: `<p class="vk-note">${NOTE_EL}</p>`, dxf: A.build, file: 'flexure-stresses' });
   }
   const barSw = ci => `<svg class="va va-mini" viewBox="0 0 24 8" aria-hidden="true"><rect x="1" y="1" width="22" height="6" class="bar${ci}"/></svg>`;
 
@@ -307,5 +346,5 @@
   /* the summary figure as a static SVG (style inside: prints grey / hatched) and its caption line; '' when it cannot be drawn */
   function summarySvg(M, P, gi, W) { try { const sp = summarySpec(M, P, gi); return sp ? VA().staticSvg(sp, W || 760) : ''; } catch (e) { return ''; } }
 
-  window.SBDAlongGfx = { shear, fatigue, fatigueChart, welds, rating, summarySpec, summarySvg, geo, plates, platesCap, analysis, flexure, flexChecks, constr, clsG, _S: S };
+  window.SBDAlongGfx = { shear, fatigue, fatigueChart, welds, rating, summarySpec, summarySvg, geo, plates, platesCap, analysis, flexure, flexChecks, flexStress, stressSpec, stressSvg, stressData, STRESS_CAP, constr, clsG, _S: S };
 })();

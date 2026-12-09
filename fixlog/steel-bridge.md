@@ -13986,3 +13986,19 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - the bearings from the bearing design (seat elevations are already in the payload);
   - the railing parts;
   - the first run in Revit with a placed file.
+
+## 2026-12-09 — F2P: flange stresses along the girder (Flexure tab, Report §9)   [NEW DISPLAY; no computed result changes]
+- **Request:** engineer 2026-12-09, "start all" the pending items: comparison item F-2 (the old app's "Service II Flange Stresses Along the Span", ST-Girder Stresses tab), "port if wanted (medium, new calc display)".
+- **Where:**
+  - `ui/alonggfx.js`: new `stressData(R)`, `stressSpec(R, P, gi, o)`, `stressSvg(R, P, gi, W)`, `flexStress(slot, o, A)` and `STRESS_CAP`. The data are read from the Flexure rows, with nothing computed:
+    - Service II, each flange: its GS12 check's `demand` (|f_f| + f_ℓ/2) and `capacity` (0.95R_hF_yf, or 0.80 for a noncomposite girder), keys `svt` / `svb`;
+    - Strength I: `r.str.top` / `r.str.bot` (factored, tension +, steps fx.str.top / fx.str.bot).
+    - Rows without a finite x are left out, and the rows are sorted by x.
+  - `ui/gfxa.js flexure()`: a new slot `.gfx-s` between the ratio elevation and the stress checks. It holds the data-viz card (`viz.flexStress`) and its Download DXF, `bldS`: the elevation plus two `SBDGraphics.chart` panels, file `flexure-stresses`. Without the viz modules the DXF drawing is mounted instead. The other graphics' DXFs are unchanged (smoke steel-bridge-dxf-unchanged).
+  - `report/builders.js flex()`: `flexStressFig(B, Gr)`, a figure after the results table of §9 (Flexure), with its caption stating what is plotted. It is not drawn in the Summary's cells model.
+- **What is plotted (stated in the card caption and the report caption):**
+  - Service II: the GS12 check quantity of each flange against its limit (dashed); the top flange's f_ℓ = 0 for a composite girder, as in GS12.
+  - Strength I: the stresses at the top and bottom of the steel without f_ℓ. Their resistances are in each location's stress checks, not on this chart, because which check applies (compact M_n, 6.10.8, App. A6) varies by location.
+  - Lines join the locations of the table.
+- **Check case:** the default project, analysis source, 3 spans 110-140-110 ft. At every location, the plotted points equal the row's GS12 `svt`/`svb` demand and capacity and `r.str.top`/`r.str.bot` exactly (smoke `steel-bridge-flex-stress`, comparing `stressData()` with `SBDFlexureUI.build()` rows). Reading off the screenshot: the bottom-flange Service II peaks near 31 ksi over the piers, under the 47.5 ksi limit (0.95 × 1.0 × 50). By hand: |f_f| + f_ℓ/2 at the row the read-out names equals that row's GS12 bottom-flange demand in the results table.
+- **How verified:** new smoke `tests/smoke/steel-bridge-flex-stress.mjs` (lines, chips, read-out, DXF, report figure "Figure 9.1", 0 console errors); steel-bridge-graphics, steel-bridge-dxf-unchanged, steel-bridge-report, steel-bridge-report-governing; check-syntax.
