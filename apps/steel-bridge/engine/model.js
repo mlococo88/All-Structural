@@ -213,6 +213,11 @@
                   project last sent / loaded (engine/hostale.js); not read by any calculation. On the open project it is a hidden
                   (non-enumerable) property: hideRec (importJSON) hides it, exportJSON writes it back as the last field of the file,
                   carryRec copies it to another project object (Undo / Redo, the saved-state text). A project without it is unchanged.
+     -- added 2026-12-09 (DKG, the deck geometry from Bridge Geometry), optional, written only by "Pull from Bridge Geometry" (ui/handoffs.js) --
+     deckGeo:   { use, source: { producer, producerFile, producedAt, project, via, adoptedAt }, coords, surface, supports: [{ name, sta, skew }],
+                  depths, notes, spans: [{ from, to, girders: [w, ft], edges, cols: [w], crown, gi, n, L, pts: [[x, y, z], (n + 1) × cols], seats }] }:
+                  Bridge Geometry's top of deck per span (HANDOFF.md §4.18; engine/deckgeo.js); read only by the 3D view's Export to Revit
+                  (engine/revitexport.js placement), never by a calculation. Absent: the export is placed flat.
      -- added 2026-12-02 (SFIL, section fills), optional, drawing only (no result reads it); written only when not the default --
      drawings: { fill: 'off' | 'color' | 'hatch' | 'both' }: the section fills of the drawings (engine/drawings.js fills; Settings › Detailing
                   standards › Drawings); absent (or the object absent) = 'color', the engineer's default for new and existing projects

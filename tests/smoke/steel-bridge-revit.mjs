@@ -33,7 +33,7 @@ try {
   assert.ok(Math.abs(zTop - 250) < 1e-6, `deck top ${zTop}`);
   const nb = await p.evaluate(() => (JSON.parse(localStorage.getItem('sbd2.project.current')) || window.SBDModel.defaultProject()).xs.nb);
   assert.equal(D.components.filter(c => /^G\d+$/.test(c.id)).length, nb);
-  const m1 = await p.evaluate(() => document.querySelector('#v3d-rvt-msg').textContent); assert.match(m1, /Downloaded: \d+ girders/);
+  const m1 = await p.evaluate(() => document.querySelector('#v3d-rvt-msg').textContent); assert.match(m1, /Downloaded \(placed flat\): \d+ girders/);
   await p.reload(); await p.waitForSelector('#tabBar [data-otab="3d"]'); await p.click('#tabBar [data-otab="3d"]'); await p.waitForSelector('#v3d_rtag');
   const kept = await p.evaluate(() => [document.querySelector('#v3d_rtag').value, document.querySelector('#v3d_relev').value, document.querySelector('#v3d-rvt').open]);
   assert.deepEqual(kept, ['SB7', '250', true]);

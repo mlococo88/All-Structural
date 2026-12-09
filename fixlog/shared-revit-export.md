@@ -37,3 +37,11 @@ None yet. Steel Bridge's export (girders, attachments, deck) follows in its own 
 
 ## 2026-12-09 — REVX-2: first tool loads it
 - `apps/steel-bridge/index.html` loads `shared/revit-export.js` for its Export to Revit (fixlog/steel-bridge.md REVX-2). No change to the shared file.
+
+## 2026-12-09 — DKG: meshCheck's self-intersection test sweeps bounding boxes   [speed only; same result]
+- **Why:** the Steel Bridge export placed by Bridge Geometry lofts the deck through every grid step. The strict check tested every pair of triangles, O(T²), which took about 7 s for the default bridge.
+- **Where:** `meshCheck`, the `if (strict) {` block.
+  - Before: `for (let i …) for (let j …) { if (i === j || shared vertex) continue; for each edge of i: segHitsTri(edge, triangle j) }`.
+  - After: each triangle's bounding box. The triangles are sorted by x-min, then swept. Only pairs whose boxes overlap in x, y and z, with no shared vertex, are tested, both ways (`hit(i, j) + hit(j, i)`). An edge can cross a triangle only at a point inside both boxes, so `selfHits` is the same count.
+- **Check:** `tests/engine/revit-export.test.mjs`, "the same count as testing every pair of triangles". The test keeps the old double loop as the reference and compares it on 5 solids: a box, two overlapping boxes, three crossing boxes, two overlapping cylinders, and a warped loft. The counts are equal, and the overlapping cases are > 0.
+- **Tools that load it:** Steel Bridge (`apps/steel-bridge/index.html`); its tests sb-revit and sb-deckgeo pass.

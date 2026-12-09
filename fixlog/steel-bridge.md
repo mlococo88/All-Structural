@@ -13946,3 +13946,43 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - With the results: the splice plates and bolts are exported, and the file dry-runs in the mock Revit builder with 0 FAILED.
 - **How verified:** sb-revit, revit-export, revit-builder; smokes steel-bridge-revit (new) and steel-bridge-drawings (3D view unchanged); check-syntax.
 - **Open items:** the real placement from Bridge Geometry (alignment, profile, cross slope, per-span chords; HANDOFF new section); the bearings from the bearing design; the railing parts; the first run in Revit.
+
+## 2026-12-09 — DKG: deck geometry from Bridge Geometry; Export to Revit placed on it   [NEW HAND-OFF (receiver) + NEW OUTPUT option; geometry only, no computed result changes]
+- **Request:** engineer 2026-12-08/09: export to Revit with true 3D geometry, each girder at its own elevations (grade, vertical curve, cross slope), the geometry taken from Bridge Geometry ("Revit export first"; "start all" the pending items).
+- **Where:**
+  - `engine/deckgeo.js` (new, `window.SBDDeckGeo`):
+    - `check(pl, P)` refuses a wrong schema, version or units, a different span count or girder count, or a malformed grid. It lists span length differences over 0.1 ft, spacing differences over 0.05 ft, overhangs and deck thickness.
+    - `record(pl, via)` returns the stored field.
+    - `placer(P, G, dg)` maps a model point (X along, Yt across from G1, dz above the slab top) onto Bridge Geometry's grid. u comes from this model's own bearing lines (`FR.xb`), w from the girder positions (piecewise linear), and the grid is bilinear in (u, w). The modes are girder (the deck at the girder's centerline), surface, and bay (straight between the two girders' deck). The structural slab top = Bridge Geometry's top − (t_deck − t_s)/12. The origin is the first deck point rounded to 100 ft, and long pieces are cut at every grid step.
+  - `engine/revitexport.js`:
+    - `build(P, { …, place })` uses the placer when `P.deckGeo` exists and `place !== false`.
+    - The girder plates and haunches (`xbox`), the deck slab, appurtenance prisms and barrier outlines (`ringLoft`) are lofted through the grid stations. Short pieces (stiffeners, splice plates, bearings, diaphragms, angles) are mapped point by point, with their faces made again (a face no longer flat is cut into triangles).
+    - Instance frames are carried by the mapping (`frame`).
+    - The header gets `frame: { x0, y0 }` and the result gets `placed: 'geometry' | 'flat'`.
+    - Flat placement is unchanged: the same boxes, the same output.
+  - `ui/handoffs.js`: a "Deck geometry" row in the Project tab's Hand-offs card. It has Pull from Bridge Geometry (with a new-data marker), Import hand-off (JSON) and Stop using, plus a dialog of the checks and "Store the deck geometry" (`P.deckGeo`, marker `deckGeometry.adopted.steelbridge`).
+  - `ui/view3d.js`: the Export to Revit card has a "Place by Bridge Geometry" box (ui state `v3d.rvt.flat` when unticked; the elevation box is disabled when ticked). The placement note says what the code does.
+  - `report/builders.js`: Project and owner, a "Deck geometry" row with the source (HANDOFF.md §3 rule 4).
+  - `engine/model.js` header: the new optional field `deckGeo` (CLAUDE.md §5: additive; absent = flat as before).
+  - `index.html` loads `engine/deckgeo.js`.
+- **Assumptions stated in the tool (3D view card):**
+  - Bridge Geometry's top of deck is the concrete top, and the structural slab top is (t_deck − t_s) below it.
+  - A girder piece takes the deck at its centerline, so the top of steel = deck − t_deck − haunch: webs plumb, flanges level.
+  - The haunch tops, deck and appurtenances follow the deck surface. Cross-frames run straight between the deck at their two girders.
+  - Each girder runs between Bridge Geometry's bearing points of its line. Its pieces stretch by the ratio when the span lengths differ, which the pull dialog lists.
+- **Check case (`tests/engine/sb-deckgeo.test.mjs`):** the default project (3 spans 110-140-110 ft, 5 girders at 9.5 ft) with a hand-made payload. The alignment is due East from (E 1000, N 5000), girders at w = −19 … 19 ft, and z = 100 + 0.02t − 0.02|w|.
+  - G1's top of steel at x = t: 100 + 0.02t − 0.38 − (8.5 + 2)/12 ft. At t = 0 that is 99.620 − 0.875 = 98.745 ft. Both flange edges are at one elevation, and the web vertices pair in plan (plumb).
+  - The deck top at the crown at t = 360 is 100 + 7.2 − (8.5 − 8)/12 = 107.158 ft.
+  - Every slab point is on the top or the soffit (t_s below). G1 is at N 5019, and the frame header is (1000, 5000).
+  - Studs are vertical, with x horizontal. A cross-frame member's ends differ in elevation with the crown.
+  - `place:false` is flat. A payload with a span missing falls back to flat with a warning.
+  - `check()` refuses a different span count and a different girder count, and lists a 0.50 ft span difference and a 9.00 vs 9.50 ft bay.
+  - Full mode: the placed model dry-runs in the mock Revit builder with 0 FAILED.
+- **How verified:**
+  - Engine tests: sb-deckgeo (new), sb-revit, revit-export, revit-builder.
+  - Smokes: deck-geometry-handoff (new: Bridge Geometry sends, Steel Bridge pulls, the export is placed, 0 console errors), steel-bridge-revit (message now "Downloaded (placed flat)"), geometry-handoff, steel-bridge-hostale, steel-bridge-bearing, steel-bridge-invalid.
+  - check-syntax.
+- **Open items:**
+  - the bearings from the bearing design (seat elevations are already in the payload);
+  - the railing parts;
+  - the first run in Revit with a placed file.

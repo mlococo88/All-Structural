@@ -666,6 +666,14 @@
         <button class="sm ghost" id="bgx_export" type="button" title="Download the same LL &amp; DL geometry hand-off as a JSON file (for another browser or device, or the calc package).">Export hand-off (JSON)</button>
       </div>
       <p class="note" style="margin:2px 0 0;"><b>Last sent:</b> <span id="bgHoSent"></span></p></div>
+      <!-- DKG (2026-12-09): the deck geometry for the Steel Bridge app's Revit export (HANDOFF.md §4.18) -->
+      <div class="bgHoRow"><b>Deck geometry</b> <span class="bgHoFrom">to Steel Bridge Design</span>
+      <p class="note" style="margin:2px 0 0;">Top of deck over every girder line, the deck edges and the crown, every 5 ft or less along each span (plan coordinates and elevations), for the Steel Bridge app's Export to Revit. It places the girders, deck and cross-frames on the alignment, profile and cross slope. Steel Bridge only stores it when you pull it: no design input there changes.</p>
+      <div class="prjRow">
+        <button class="sm ghost" id="bgdg_send" type="button" title="Send the deck geometry (top of deck over each girder, the deck edges and the crown, along each span) to the Steel Bridge app (apps/steel-bridge). You see a summary first; Steel Bridge asks again before storing it.">Send to Steel Bridge</button>
+        <button class="sm ghost" id="bgdg_export" type="button" title="Download the same deck geometry hand-off as a JSON file.">Export hand-off (JSON)</button>
+      </div>
+      <p class="note" style="margin:2px 0 0;"><b>Last sent:</b> <span id="bgHoDg"></span></p></div>
     </fieldset>
   </section>
 
@@ -5773,6 +5781,92 @@ else { setStatus('autosave OFF — browser storage blocked here. Use Export JSON
     if(e2) e2.textContent=m&&m._schema==='bridge-project-meta'&&m.fields? 'shared by '+(m.producer||'another tool')+', '+t(m.producedAt)+(m.fields.projectName?' ('+m.fields.projectName+')':'')+'.' : 'none shared in this browser.';
   }
   hoLines(); window.addEventListener('storage',hoLines); window.addEventListener('focus',hoLines);
+})();
+</script>
+<script>
+/* ===== DKG (2026-12-09): Hand-off: Bridge Geometry -> Steel Bridge Design (apps/steel-bridge), deck geometry =====
+   Channel bridgeSuite.v1.deckGeometry, _schema 'bridge-deck-geometry' (HANDOFF.md §4.18). Engineer 2026-12-08/09: the Steel Bridge app's
+   Export to Revit takes the true alignment, profile and cross slope from this tool. Read-only on this tool's state: no geometry result
+   changes and nothing is saved in this tool's project format. Uses BridgeXfer above.
+   For each span: a grid of top-of-deck points (ENG.deckPointCW, the Top of Deck Output's surface: profile + cross slope - HMA).
+   Columns: offsets w from the construction reference line (ft, + right looking up-station): the deck edges, every girder, the crown
+   line at the two bearing lines and at midspan, filled so no two are more than 2 ft apart. Rows: u = 0 … 1 from the span's start bearing
+   line to its end bearing line (each column's point at u is t = tA(w) + u·(tB(w) − tA(w)), tA, tB = ENG.supT on the two bearing lines),
+   n equal steps with every step 5 ft or less along the longest girder. The beam seats (ENG.beamSeatAtSupport) at both ends of each
+   girder are sent for information. */
+(function(){
+  'use strict';
+  const r4=v=>Math.round(v*1e4)/1e4, r3=v=>Math.round(v*1e3)/1e3;
+  const STEP=5, FILL=2;   // ft: the largest row step along a girder; the largest gap between columns
+  function bgdgBuild(){
+    const gErr=geometryInputErrors(); if(gErr.length) return {error:'Fix the geometry input errors first: '+gErr[0]};
+    const su=sortedUnits(); if(su.length<2) return {error:'Define at least two supports (Abut 1 and Abut 2) first.'};
+    let E=ENG; try{ if(!E) E=buildEngine(); }catch(e){ return {error:'The geometry engine failed: '+(e&&e.message||e)}; }
+    if(!E||!E.chord||!E.spanBrgs) return {error:'No construction reference line: define at least two supports first.'};
+    const b=bridgeCL(), spans=[];
+    for(let k=1;k<=su.length-1;k++){
+      const sb=E.spanBrgs(k); if(!sb) return {error:'Span '+k+' has no bearing lines.'};
+      const gw=girdersForSpan(k).map(o=>o-b).sort((x,y)=>x-y), ed=edgesForSpan(k), eL=ed.l-b, eR=ed.r-b;
+      if(gw.length<2) return {error:'Span '+k+' has fewer than two girders.'};
+      if(!(eL<gw[0]&&eR>gw[gw.length-1])) return {error:'Span '+k+': the deck edges must be outside the exterior girders.'};
+      const cw=sta=>{ const p=E.getDeckPoint(sta,E.crownAtSta(sta)); return E.chordOffsetAtXY(p.x,p.y); };
+      const tAw=w=>E.supT(sb.A,w), tBw=w=>E.supT(sb.B,w);
+      const crown=[sb.A.sta,(sb.A.sta+sb.B.sta)/2,sb.B.sta].map(cw).filter(w=>isFinite(w)&&w>eL+0.05&&w<eR-0.05);
+      let cols=[eL,eR,...gw,...crown].sort((x,y)=>x-y).filter((w,i,a)=>i===0||w-a[i-1]>0.01);
+      const filled=[]; cols.forEach((w,i)=>{ if(i){ const a=cols[i-1], m=Math.ceil((w-a)/FILL-1e-9); for(let j=1;j<m;j++) filled.push(a+(w-a)*j/m); } filled.push(w); });
+      cols=filled;
+      const L=gw.map(w=>{ const pA=E.deckPointCW(tAw(w),w), pB=E.deckPointCW(tBw(w),w); return Math.hypot(pB.x-pA.x,pB.y-pA.y); });
+      if(L.some(v=>!(v>0))) return {error:'Span '+k+' has a girder with no positive length between its bearing lines.'};
+      const n=Math.max(2,Math.ceil(Math.max(...L)/STEP)), pts=[];
+      for(let r=0;r<=n;r++){ const u=r/n; cols.forEach(w=>{ const t=tAw(w)+u*(tBw(w)-tAw(w)), p=E.deckPointCW(t,w); pts.push([r3(p.x),r3(p.y),r4(p.z)]); }); }
+      if(pts.some(p=>!p.every(isFinite))) return {error:'Span '+k+': a deck point is not a number (check the alignment and profile cover the bridge).'};
+      const seats=gw.map(w=>{ const bi=girdersForSpan(k).map(o=>o-b).findIndex(q=>Math.abs(q-w)<1e-9);
+        return [sb.A,sb.B].map(bl=>{ try{ return r4(E.beamSeatAtSupport(bl,w+b,{bi,span:k}).z); }catch(e){ return null; } }); });
+      spans.push({ from:sb.A.label, to:sb.B.label, girders:gw.map(r4), edges:[r4(eL),r4(eR)], crown:crown.map(r4), cols:cols.map(r4),
+        gi:gw.map(w=>cols.findIndex(c=>Math.abs(c-w)<1e-9)), n, L:L.map(r3), pts, seats });
+    }
+    const nb=spans[0].girders.length, sameN=spans.every(s=>s.girders.length===nb);
+    const dIn=id=>{ const v=+((document.getElementById(id)||{}).value); return isFinite(v)?v:null; };
+    const shared=(window.BridgeXfer&&BridgeXfer.sharedProject())||null;
+    const project=(shared&&(shared.name||shared.bridgeId))?shared:{name:(typeof CURRENT_NAME!=='undefined'&&CURRENT_NAME)||'', bridgeId:''};
+    const notes=[
+      'Top of deck = the profile grade (top of pavement) plus the cross slope minus the HMA overlay ('+(dIn('d_hma')||0)+' in): the top of the concrete deck, as the Top of Deck Output.',
+      'Plan coordinates x = Easting, y = Northing (ft), from the point of beginning entered on the Alignment tab, at ground distance.',
+      'Offsets w are from the construction reference line, + to the right looking up-station; girders are numbered left to right.',
+      'Each span runs from its start bearing line to its end bearing line'+(E.frameInfo().poly?' (girders chorded span by span: straight within each span)':' (girders parallel to the abutment-to-abutment chord)')+'. Between the points sent, the deck is taken as varying linearly.',
+      'Beam seats are this tool\'s (Bridge tab depths: slab, minimum haunch, camber, beam depth, bearing'+(E.seatTerms().on?', with the sag and cross-slope seat terms':'')+'), for information.'
+    ];
+    if(!sameN) notes.push('The spans have different girder counts: Steel Bridge needs the same count in every span.');
+    const payload={_schema:'bridge-deck-geometry', schemaVersion:1, producer:'Bridge Geometry', producerFile:'Bridge Geometry.html', producedAt:new Date().toISOString(),
+      project, units:{plan:'ft', elev:'ft', offset:'ft', depth:'in', skew:'deg'}, notes,
+      coords:{x:'Easting', y:'Northing', basis:'point of beginning (Alignment tab), ground distance'},
+      surface:'top of concrete deck (profile + cross slope - HMA)',
+      supports:su.map(u=>({name:String(u.name||''), sta:r4(u.sta), skew:r3(E.effSkew?E.effSkew({skew:+u.skew||0, supSta:u.sta}):(+u.skew||0))})),
+      depths:{slab:dIn('d_slab'), minHaunch:dIn('d_haunch'), hma:dIn('d_hma'), beam:dIn('d_beam'), bearing:dIn('d_bearing'), camber:dIn('d_camber')},
+      spans};
+    const z=[].concat(...spans.map(s=>s.pts.map(p=>p[2])));
+    const summary=['Spans: '+spans.length+' ('+spans.map(s=>s.L.map(v=>v.toFixed(2)).join('/')).join('; ')+' ft along the girders)',
+      'Girders: '+spans.map(s=>s.girders.length).join(' / ')+' per span',
+      'Top of deck: '+Math.min(...z).toFixed(3)+' to '+Math.max(...z).toFixed(3)+' ft',
+      'Points: '+spans.reduce((a,s)=>a+s.pts.length,0)+' ('+spans.map(s=>(s.n+1)+' rows x '+s.cols.length+' columns').join('; ')+')',
+      'Project: '+(project.name||'(none)')];
+    return {payload, summary, sameN};
+  }
+  window.bgdgBuild=bgdgBuild;
+  function hoLine(){ const e=document.getElementById('bgHoDg'); if(!e) return; let g=null; try{ g=JSON.parse(localStorage.getItem('bridgeSuite.v1.deckGeometry')||'null'); }catch(x){}
+    e.textContent=g&&g.producer==='Bridge Geometry'&&g.producedAt? new Date(g.producedAt).toLocaleString()+((g.project&&g.project.name)?' ('+g.project.name+')':'')+', from this browser.' : 'nothing sent from this browser yet.'; }
+  function go(file){
+    const r=bgdgBuild(); if(r.error){ alert('Deck geometry not sent: '+r.error); return; }
+    if(!r.sameN&&!confirm('The spans have different girder counts; Steel Bridge will refuse this hand-off. Continue?')) return;
+    if(!confirm((file?'Export':'Send')+' the deck geometry to Steel Bridge Design?\n\n'+r.summary.join('\n')+'\n\nNotes sent with it:\n- '+r.payload.notes.join('\n- '))) return;
+    if(!window.BridgeXfer){ alert('Hand-off helper is not available.'); return; }
+    const res=file?BridgeXfer.exportFile('deckGeometry', r.payload):BridgeXfer.publish('deckGeometry', r.payload, 'Bridge Geometry', 'Bridge Geometry.html');
+    if(res.error){ alert('Not sent: '+res.error); return; }
+    setStatus(file?'deck geometry hand-off JSON exported':'deck geometry sent — in the Steel Bridge app: Project tab, Hand-offs, "Pull from Bridge Geometry"'); hoLine();
+  }
+  const bs=document.getElementById('bgdg_send'), be=document.getElementById('bgdg_export');
+  if(bs) bs.addEventListener('click',()=>go(false)); if(be) be.addEventListener('click',()=>go(true));
+  hoLine(); window.addEventListener('storage',hoLine); window.addEventListener('focus',hoLine);
 })();
 </script>
 <script>

@@ -162,8 +162,15 @@
     let openEdges = 0; E.forEach((c, k) => { const [i, j] = k.split(','); if (c !== 1 || E.get(j + ',' + i) !== 1) openEdges++; });
     let selfHits = 0;
     if (strict) { const T = []; poly.f.forEach(f => { for (let k = 1; k + 1 < f.length; k++) T.push([f[0], f[k], f[k + 1]]); });
-      for (let i = 0; i < T.length; i++) for (let j = 0; j < T.length; j++) { if (i === j || T[i].some(x => T[j].includes(x))) continue;
-        for (const [e0, e1] of [[0, 1], [1, 2], [2, 0]]) if (segHitsTri(V[T[i][e0]], V[T[i][e1]], V[T[j][0]], V[T[j][1]], V[T[j][2]])) selfHits++; } }
+      /* DKG (2026-12-09): only the pairs whose bounding boxes overlap are tested (an edge can only cross a triangle inside both boxes),
+         by a sweep along x; each such pair both ways, as the full double loop did, so selfHits is the same count */
+      const B = T.map(t => { const P = t.map(i => V[i]); return [0, 1, 2].map(k => [Math.min(P[0][k], P[1][k], P[2][k]), Math.max(P[0][k], P[1][k], P[2][k])]); });
+      const ord = T.map((_, i) => i).sort((a, b) => B[a][0][0] - B[b][0][0]), hit = (i, j) => { let n = 0;
+        for (const [e0, e1] of [[0, 1], [1, 2], [2, 0]]) if (segHitsTri(V[T[i][e0]], V[T[i][e1]], V[T[j][0]], V[T[j][1]], V[T[j][2]])) n++; return n; };
+      for (let a = 0; a < ord.length; a++) { const i = ord[a], bi = B[i];
+        for (let b = a + 1; b < ord.length && B[ord[b]][0][0] <= bi[0][1]; b++) { const j = ord[b], bj = B[j];
+          if (bj[1][0] > bi[1][1] || bj[1][1] < bi[1][0] || bj[2][0] > bi[2][1] || bj[2][1] < bi[2][0] || T[i].some(x => T[j].includes(x))) continue;
+          selfHits += hit(i, j) + hit(j, i); } } }
     const problems = [];
     if (openEdges) problems.push(`${openEdges} open or duplicate edges`);
     if (warp > MAX_WARP) problems.push(`warped face ${warp.toExponential(1)} ft`);
