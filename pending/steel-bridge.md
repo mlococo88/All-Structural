@@ -86,3 +86,25 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
     - (3) Is the deck in this app's export, or only steel?
     - (4) Where does the shared Revit toolkit live?
     - (5) Is the new Bridge Geometry → Steel Bridge channel approved?
+  - **Decided 2026-12-08 (engineer):**
+    - (1) The export is the **final** state: steel under full dead load, TOS = top of deck − slab − haunch. Drop the no-load toggle; camber stays a report item.
+    - (2) **Webs plumb**, flanges level, the haunch takes the cross slope. This is the only option; state it in the tool.
+    - (3) The export includes the **deck, the haunches, the barriers, the railings and the other deck items** as well as the steel. The haunch is the actual varying haunch between the deck soffit and the level top flange.
+    - (4) Toolkit home, decided by the chat at the engineer's request: **this repo (All-Structural)**, because the apps that use it live here and CLAUDE.md §3 puts shared code in `shared/`.
+      - Browser half: `shared/revit-export.js` (`window.SharedRevitExport`: geometry helpers, mesh checks, model-file writer, download).
+      - Revit half: the generic Dynamo builder (`.dyn` plus its Python) in a new `tools/revit/` folder with its README, LESSONS.md and the model-file format spec.
+      - Exported model files of real projects are never committed here (public repo). They stay on the work PC, or go in the private `structural-projects` repo.
+    - (5) The new **Bridge Geometry → Steel Bridge** channel is approved (one cross-tool PR, HANDOFF.md new section).
+- 2026-12-08, from a Revit/Dynamo chat (engineer's request): **Owner railing / barrier presets: MassDOT, RIDOT, CTDOT (new item, not started).** Preload the standard bridge railings and barriers of the three owners so the user picks one instead of entering it.
+  - Each preset carries:
+    - (a) the **weight** (klf), for the DC2 barrier load. The default stays editable and names its source;
+    - (b) the **geometry** for the in-app renderings (`ui/view3d.js`, `ui/detail3d.js`, drawings) and for the Revit export.
+  - The geometry is the concrete parapet or curb outline (the `poly` shape of `shared/barrier.js`), plus the metal rail parts:
+    - posts (shape, size, spacing, base plate and anchor pattern);
+    - rail tubes or beams (size, heights);
+    - their offsets from the deck edge.
+  - Suggested home: a shared data file (e.g. `shared/railings.js`, `window.SharedRailings`), not this app alone. The PS Bridge app and the other deck tools need the same list (CLAUDE.md §3).
+  - `shared/barrier.js` states that it keeps no owner standard dimensions. Adding owner presets is a deliberate change of that rule, so say so in its header and fixlog.
+  - The weight enters DC2, so a preset's weight is a **[CALC]** default: give each preset its §4 callout with its source sheet and edition, and a check case comparing the computed outline weight with the owner's tabulated weight.
+  - **Blocked on documents:** the owners' standard railing sheets are not in `Structural_References` yet (PENDING.md §2 already lists MassDOT Bridge Manual Part II barrier weights, RIDOT and CTDOT standard details). Add them to unblock. Don't take dimensions or weights from memory or secondary web pages.
+  - Questions for the engineer: which railings per owner first (e.g. each owner's TL-4 concrete barrier, the combination concrete parapet and metal rail types, and the sidewalk / pedestrian railing)? Should the rail weight include the posts and base plates (smeared per foot)?
