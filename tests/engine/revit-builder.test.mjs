@@ -59,3 +59,19 @@ test('build_model.py dry-runs on the sample against the mock Revit API: 0 FAILED
   assert.match(runs[2], /Cleanup: deleted/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// 2026-12-09 (PS Bridge strands, REVX-R): a strand size makes its own bar type (never a reinforcing bar of about the same diameter:
+// 0.6 in strand is not the #5 the mock project has), and a U-shaped bar (first and last legs parallel) gets its plane from a leg that
+// is not parallel to the first (before: "zero vector", every such bar failed)
+test('build_model.py: a strand bar type is created, not matched to #5; a U-shaped stirrup is made', () => {
+  const py = spawnSync('python3', ['--version']); if (py.status !== 0) { console.log('       python3 not found: skipped'); return; }
+  const M = R.model({ tag: 'ASSTR', name: 'strand and stirrup', coords: 'ft', level: { name: 'L', elev: 100 } });
+  M.comp({ id: 'BM', name: 'Beam', material: 'concrete', stage: 'girders', polys: [R.box([0, -0.5, 100], X, Y, Z, [20, 1, 2])] });
+  M.bar({ mark: 'PS', size: '0.6 in strand', host: 'BM', partition: 'BM', segs: [{ t: 'L', a: [0, 0, 100.2], b: [20, 0, 100.2] }] });
+  [5, 10].forEach(x => M.bar({ mark: 'V', size: '#4', host: 'BM', partition: 'BM', segs: [{ t: 'L', a: [x, -0.35, 100.15], b: [x, -0.35, 101.85] }, { t: 'L', a: [x, -0.35, 101.85], b: [x, 0.35, 101.85] }, { t: 'L', a: [x, 0.35, 101.85], b: [x, 0.35, 100.15] }] }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'revit-')), f = path.join(dir, 'model.json'); fs.writeFileSync(f, R.write(M));
+  const r = spawnSync('python3', [path.join(TOOLS, 'mock_revit.py'), f], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr);
+  const run = r.stdout.split('---\n')[1];
+  assert.match(run, /Created rebar bar type 0\.6 in strand \(0\.6" diameter\)/); assert.match(run, /Made rebar PS: 1/); assert.match(run, /Made rebar V: 2/); assert.ok(!/FAILED/.test(run), run);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

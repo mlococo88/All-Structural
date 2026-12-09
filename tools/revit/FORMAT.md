@@ -36,7 +36,8 @@ A new field that older builders can ignore keeps the version; a change an older 
     "at": [ { "o": [x, y, z], "x": [..], "z": [..], "params": { … } } ]   origin and unit axes (y = z × x); per-placement params
   } ],
   "rebar": [ {
-    "mark": "S1", "size": "#5", "host": "<component id of a family>", "partition": "DECK", "where": "…",
+    "mark": "S1", "size": "#5",       "#3" … "#18", or a strand "0.5 in strand" / "0.6 in strand" / "0.7 in strand" (2026-12-09)
+    "host": "<component id of a family>", "partition": "DECK", "where": "…",
     "segs": [ { "t": "L", "a": [x, y, z], "b": [x, y, z] } | { "t": "A", "a", "b", "m": a point on the arc } ]
   } ]
 }

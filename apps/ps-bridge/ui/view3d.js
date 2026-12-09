@@ -148,17 +148,22 @@
     sup.forEach((_, k) => { const gs = out.girders.filter(q => q.s === k || q.s === k + 1), yb = Math.min(...gs.map(q => q.yBot)) - PAD_T;
       out.seats.push({ k, xa: xb(k, -out.ohL - 1), xc: xb(k, ys[nb - 1] + out.ohR + 1), za: zL - 12, zc: zR + 12, y1: yb, y0: yb - SEAT, w: SEAT }); });
     // strands of the girder type shown, on each of its lines (positions: PSBStrandGfx.xy, the strand-pattern graphic's); that type's girders are drawn see-through
+    /* REVX-R (2026-12-09): out.tendons, each strand of the same girders end to end ({ g, s, k, kind 's' straight | 'h' draped, db (debonded
+       length at each end, in; 0 bonded), pts }) for the Revit export's strands (engine/revitexport.js); the drawing uses out.strands */
+    out.tendons = [];
     if (SG && SG.xy) out.girders.filter(q => o && o.strLine ? q.g === o.strLine : q.shown).forEach(q => {
       const R = { g: q.gg, ss: strandSys(q.inp, q.gg) }, ss = R.ss, Lb = q.xb - q.xa, a = (+ss.hp.frac || 0) * (+q.inp.L) * 12;
       const yE = +ss.hp.yEnd, yM = +ss.hp.yMid, dir = Lb / Math.max(Math.abs(Lb), 1e-9);
       SG.xy(R, yM).forEach(p => { const z = q.z - p.x;
         if (!p.h) { const r = ss.rows[p.ri], db = p.db && r.dbnd > 0 ? r.dbnd * 12 : 0;
+          out.tendons.push({ g: q.g, s: q.s, k: q.k, kind: 's', db, pts: [[q.x0, q.yBot + p.y, z], [q.x1, q.yBot + p.y, z]] });
           if (db > 0) { out.strands.push({ g: q.g, s: q.s, kind: 'db', pts: [[q.x0, q.yBot + p.y, z], [q.xa + db, q.yBot + p.y, z]] }, { g: q.g, s: q.s, kind: 'db', pts: [[q.xb - db, q.yBot + p.y, z], [q.x1, q.yBot + p.y, z]] });
             out.strands.push({ g: q.g, s: q.s, kind: 's', pts: [[q.xa + db, q.yBot + p.y, z], [q.xb - db, q.yBot + p.y, z]] }); }
           else out.strands.push({ g: q.g, s: q.s, kind: 's', pts: [[q.x0, q.yBot + p.y, z], [q.x1, q.yBot + p.y, z]] });
           return; }
         const dy = p.y - yM, sl = a > 0 ? (yE - yM) / a : 0, Y = y => q.yBot + y + dy;
         out.strands.push({ g: q.g, s: q.s, kind: 'h', pts: [[q.x0, Y(yE + sl * (q.xa - q.x0))], [q.xa, Y(yE)], [q.xa + dir * a, Y(yM)], [q.xb - dir * a, Y(yM)], [q.xb, Y(yE)], [q.x1, Y(yE + sl * (q.x1 - q.xb))]].map(([x, y]) => [x, y, z]) });
+        out.tendons.push({ g: q.g, s: q.s, k: q.k, kind: 'h', db: 0, pts: out.strands[out.strands.length - 1].pts });
       });
     });
     // batch G8: the reinforcement cage of the same girders (the old app's Rebar3D, O:5268-5325): stirrups at their spacings (opt.sEnd within
@@ -349,7 +354,7 @@
       <div id="v3d-rvt-msg"></div>
       <p class="note">What is exported: every girder type on each of its lines, span by span (its section from the shape library, voids as true holes), the deck slab
       with its haunches, the barriers, curbs, sidewalks and median, the railings and fences, the diaphragms between the girders, the closure pours on the pier lines
-      of spans made continuous, and the bearing pads: the pieces of this 3D view, at the same sizes and positions, as exact solids. Concrete pieces are Revit
+      of spans made continuous, the bearing pads, and the strands, stirrups and splitting steel (below): the pieces of this 3D view, at the same sizes and positions, as exact solids. Concrete pieces are Revit
       Structural Foundation families (they can host rebar); the pads and railings are DirectShapes. Every solid is checked (closed, no warped face, no edge under
       0.003 ft; concrete also no sliver triangle and no self-intersection) before the file is offered. Each girder's parameters: Mark S&lt;span&gt;-G&lt;line&gt;,
       girder type, section, length, f′c, f′ci and its concrete volume (a quantity for schedules, not a design value).</p>
@@ -360,7 +365,14 @@
       voids' centre height (Revit's solids take no holes); the voids run the full girder length, as this 3D view draws them (the app has no solid-end input).
       As drawn here: entered barriers are blocks of their base width and 32 in high (enter a barrier's geometry for its true outline), the railings and fences a
       3 in strip, the diaphragms 0.75 of the shallower girder deep and 10 in thick, the closure pours 24 in thick from the girder soffit to the deck soffit, the
-      bearing pads L<sub>pad</sub> × the bottom width × 3 in (schematic). The seats and pier caps are not exported. Strands and reinforcement: not yet exported.</p>
+      bearing pads L<sub>pad</sub> × the bottom width × 3 in (schematic). The seats and pier caps are not exported.</p>
+      <p class="note"><b>Strands and reinforcement</b> (stage "rebar", built last; engineer 2026-12-09): Revit rebar hosted in each girder, as this view draws them
+      on every girder line: every strand end to end at the strand-pattern graphic's position (size "0.6 in strand" etc., a bar type the script creates), a draped
+      strand through its hold-down points, a debonded strand full length with its debonded length in its mark (Revit models no debonding); the stirrups at
+      s<sub>end</sub> within the end zones and s<sub>int</sub> between, in the bar size whose area is nearest A<sub>v</sub> / 2; the splitting steel within h/4 of
+      each end in the bar size nearest its area per leg (the legs spread evenly). The cage's shapes and covers are schematic (1.5 to 2 in), as drawn here; the
+      two top longitudinal bars of this view are not exported (no input gives their size). Schedule marks: &lt;type&gt;-PS (bonded), -PS-D&lt;ft&gt; (debonded),
+      -PS-H (draped), -V (stirrups), -Z (splitting); partition S&lt;span&gt;-G&lt;line&gt;. Identical bars are made once and copied.</p>
       <p class="note">In Revit: put the model file and the Dynamo graph (both buttons above; the graph is also tools/revit/AllStructural_Build.dyn) in one folder.
       Manage › Visual Programming › Dynamo, open the graph, run mode Manual (Python engine CPython3 if asked); node 1: Browse… to the model file; node 3 False, Run (a check,
       builds nothing, read the Log); then node 3 True, Run (builds), and back to False. The log is also saved as build_log.txt next to the model file. Full steps:

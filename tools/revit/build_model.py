@@ -733,6 +733,8 @@ def make_instances(c):
 
 
 BAR_DIA = {'#3': 0.375, '#4': 0.5, '#5': 0.625, '#6': 0.75, '#7': 0.875, '#8': 1.0, '#9': 1.128, '#10': 1.27, '#11': 1.41, '#14': 1.693, '#18': 2.257}   # in
+# prestressing strands (PS Bridge, 2026-12-09): a bar type of this name; never matched to a reinforcing bar type by diameter (a 0.6 in strand is not a #5)
+BAR_DIA.update({'0.5 in strand': 0.5, '0.6 in strand': 0.6, '0.7 in strand': 0.7})
 
 
 def bar_dia_ft(bt):
@@ -749,13 +751,13 @@ def bar_dia_ft(bt):
 def bar_type(size, create=False):
     """Find the bar type by name (#5, 5, No. 5 ...), then by diameter; optionally create it."""
     num = size.replace('#', '')
-    pat = re.compile(r'^(#|no\.?\s*)?\s*' + num + r'(\b|\D)', re.I)
+    pat = re.compile(r'^(#|no\.?\s*)?\s*' + re.escape(num) + r'(\b|\D)', re.I)
     types = list(FilteredElementCollector(doc).OfClass(RebarBarType))
     for bt in types:
         if pat.match(nm(bt).strip()):
             return bt
     want = BAR_DIA.get(size, 0.0) / 12.0
-    for bt in types:
+    for bt in ([] if 'strand' in size else types):
         d = bar_dia_ft(bt)
         if want > 0 and d is not None and abs(d - want) < 0.03 / 12.0:
             return bt
@@ -839,10 +841,16 @@ def make_bar(b, host, bt, view):
     segs = b['segs']
     a0, b0 = XYZ(*segs[0]['a']), XYZ(*segs[0]['b'])
     d0 = b0.Subtract(a0).Normalize()
-    if len(segs) > 1:
-        d1 = XYZ(*segs[-1]['b']).Subtract(XYZ(*segs[-1]['a'])).Normalize()
-        norm = d0.CrossProduct(d1).Normalize()
-    else:
+    # the bar's plane: the first segment and the first later one not parallel to it (a U-shaped stirrup's last leg is parallel to its
+    # first: their cross product is zero; 2026-12-09)
+    norm = None
+    for s in segs[1:]:
+        d1 = XYZ(*s['b']).Subtract(XYZ(*s['a'])).Normalize()
+        c = d0.CrossProduct(d1)
+        if c.GetLength() > 1e-6:
+            norm = c.Normalize()
+            break
+    if norm is None:
         norm = d0.CrossProduct(XYZ.BasisZ if abs(d0.Z) < 0.9 else XYZ.BasisX).Normalize()
     rb, errs = None, []
     tries = ((False, True, 'as drawn'), (True, True, "sharp corners, Revit's standard bend"),

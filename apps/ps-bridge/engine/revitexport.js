@@ -18,7 +18,7 @@
      diaphragms between the girders (the 3D view's: schematic depth, 10 in thick) and, for spans made continuous for composite loads,
        the cast-in-place closure pour on each pier line (the 3D view's continuity diaphragm, 24 in thick, girder soffit to deck soffit);
      bearing pads (the 3D view's: opt.Lpad long, the girder's bottom width wide, 3 in; NEXT beams one per stem).
-   Not exported: the seats and pier caps (substructure, schematic in the 3D view); the strands and reinforcement (a later step).
+   Not exported: the seats and pier caps (substructure, schematic in the 3D view). Strands and reinforcement: hosted Rebar (REVX-R, below).
    Engineer's decisions (2026-12-09, as the steel app): the final state (camber stays a report item: the girders are straight); girders
    plumb, the haunch taking the cross slope; the deck and its items included.
 
@@ -26,7 +26,7 @@
    Frame: X along the bridge from Abut. 1 at the line midway between G1 and the last girder (the 3D view's x), Y to the left (−the 3D view's
    transverse z, which runs from G1), Z = elevation.
 
-   build(P, { tag, elev }) -> { ok, errors, warnings, M (the SharedRevitExport model), counts, check (modelCheck), placed: 'flat' }
+   build(P, { tag, elev, rebar }) (rebar: false = no bars) -> { ok, errors, warnings, M (the SharedRevitExport model), counts, check (modelCheck), placed: 'flat' }
    pieces(q) -> the section of a 3D-view girder as void-free outlines [[u, v], …] (in; u from the centreline, v up from the soffit)
    fileName(P, tag) -> a file name. */
 (function () {
@@ -165,6 +165,38 @@
     G.pads.forEach((b, i) => { const p = wall(b.x - b.l / 2, b.z, b.x + b.l / 2, b.z, b.w, b.y0, b.y1); if (!p) return;
       M.comp({ id: `BRG${i + 1}`, name: `Bearing pad ${i + 1}`, material: 'elastomer', category: 'bearing', stage: 'bearings', polys: [p],
         info: `the 3D view's pad: ${n2(b.l)} x ${n2(b.w)} x 3 in (schematic)`, params: { Mark: `B${i + 1}` } }); add('bearings'); });
+
+    /* REVX-R (2026-12-09, engineer's decision (c): "strands and mild reinforcement in the export"): hosted Rebar in each girder family
+       (stage rebar, built last; tools/revit/build_model.py makes one bar of each shape and copies it to the others). Every girder line's
+       strands and cage as the 3D view draws them (PSB3DUI.geom with strLine = the line):
+         strands (size "<d> in strand"): each strand end to end at the strand-pattern graphic's position; a draped strand through its
+           hold-down points (its collinear pieces joined); a debonded strand full length, its debonded length in its mark (Revit has no
+           debonding);
+         stirrups at s_end within the end zones and s_int between (their schematic shape and 1.5 to 2 in covers), the bar size whose area
+           is nearest A_v / 2; the splitting steel within h/4 of each end (opt.splitN legs spread evenly), the bar size nearest its area
+           per leg. The 3D view's two schematic top bars are not exported (no input gives their size).
+       Marks: <type id>-PS (bonded straight), -PS-D<ft> (debonded), -PS-H (draped), -V (stirrups), -Z (splitting); partition the girder's
+       mark S<span>-G<line>. */
+    if (o.rebar !== false) { const AREA = [['#3', 0.11], ['#4', 0.20], ['#5', 0.31], ['#6', 0.44], ['#7', 0.60], ['#8', 0.79], ['#9', 1.00], ['#10', 1.27], ['#11', 1.56]];
+      const size = a => (a > 0 ? AREA.reduce((b, q) => Math.abs(q[1] - a) < Math.abs(b[1] - a) ? q : b) : null), sz = {};
+      const segsOf = pts => { const Q = pts.map(W), keep = [Q[0]];
+        for (let i = 1; i < Q.length - 1; i++) { const a = keep[keep.length - 1], b = Q[i], c = Q[i + 1], u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - b[k]);
+          const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; if (Math.hypot(...cr) > 1e-9 * Math.hypot(...u) * Math.hypot(...w)) keep.push(b); }
+        keep.push(Q[Q.length - 1]); return keep.slice(1).map((b, i) => ({ t: 'L', a: keep[i], b })); };
+      const typeId = k => ((P.types || [])[k] || {}).id || `T${k + 1}`;
+      for (let g = 1; g <= G.nb; g++) { let L; try { L = V3.geom(P, { strLine: g }); } catch (e) { continue; } if (L.errors.length) continue;
+        L.girders.filter(q => q.g === g).forEach(q => { const host = `S${q.s}_G${q.g}`, part = `S${q.s}-G${q.g}`, tid = typeId(q.k), op = (q.inp && q.inp.opt) || {};
+          if (!M.components.some(c => c.id === host)) return;
+          const ss = `${String((q.inp.str && q.inp.str.size) || '0.6 in').replace(/\s*in$/i, '')} in strand`;
+          (L.tendons || []).filter(t => t.g === q.g && t.s === q.s).forEach(t => { const dft = Math.round(t.db / 12 * 100) / 100;
+            M.bar({ mark: `${tid}-PS${t.kind === 'h' ? '-H' : dft > 0 ? `-D${dft}` : ''}`, size: ss, host, partition: part,
+              where: t.kind === 'h' ? 'draped strand' : dft > 0 ? `straight strand, debonded ${dft} ft at each end` : 'straight strand, bonded', segs: segsOf(t.pts) }); add('strands'); });
+          const sv = size(+op.stirAv / 2), sp = size(+op.splitAv);
+          (L.cage || []).filter(c => c.g === q.g && c.s === q.s && (c.kind === 'stir' ? sv : c.kind === 'spl' ? sp : null)).forEach(c => {
+            const st = c.kind === 'stir', z = st ? sv : sp; sz[st ? 'stir' : 'spl'] = z[0];
+            M.bar({ mark: `${tid}-${st ? 'V' : 'Z'}`, size: z[0], host, partition: part, where: st ? `stirrup (A_v ${n2(+op.stirAv)} in2 per set)` : `splitting steel (${n2(+op.splitAv)} in2 per leg)`, segs: segsOf(c.pts) });
+            add(st ? 'stirrups' : 'splitting bars'); }); }); }
+      if (sz.stir || sz.spl) warnings.push(`Bar sizes from the areas entered: ${sz.stir ? `stirrups ${sz.stir} (nearest A_v / 2)` : ''}${sz.stir && sz.spl ? ', ' : ''}${sz.spl ? `splitting steel ${sz.spl} (nearest the area per leg)` : ''}; the cage's positions are schematic.`); }
 
     const check = R.modelCheck(M);
     return { ok: check.length === 0, errors: check.map(c => `${c.id} piece ${c.piece}: ${c.problems.join('; ')}`), warnings, M, counts, check, placed: 'flat' };
