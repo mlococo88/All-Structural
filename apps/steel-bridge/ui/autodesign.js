@@ -116,7 +116,7 @@
       case 'bsA_n': return B.A ? String(B.A.np) : ''; case 'bsA_b': return B.A ? `${fmt(+B.A.bt, 2)} in` : ''; case 'bsA_t': return B.A ? `${frc(B.A.tp)} in` : '';
       case 'bsB_n': return B.B ? String(B.B.np) : ''; case 'bsB_b': return B.B ? `${fmt(+B.B.bt, 2)} in` : ''; case 'bsB_t': return B.B ? `${frc(B.B.tp)} in` : '';
       case 'scP': case 'scN': { const Z = (P.studs || {}).zones || []; return Z.length ? `${Z.length} zones entered` : 'from the analysis (span tenths)'; }
-      case 'cf': return (((P.crossframes || {}).mem || {}).top || {}).sec || ''; case 'weld': return P.welds && P.welds.w !== '' && P.welds.w != null ? `${frc(P.welds.w)} in` : 'Table 6.13.3.4-1 minimum';
+      case 'cf': { const q = (P.crossframes || {}).dia || {}; if (q.on === 'yes') return `${q.shape || 'custom W'}${q.grp && typeof q.grp === 'object' && Object.keys(q.grp).length ? ' (by bay depth group)' : ''}, ${+q.nl === 2 ? '2 lines of ' : ''}${q.nb || 4} bolts`; return (((P.crossframes || {}).mem || {}).top || {}).sec || ''; } /* ADDIA: diaphragms */ case 'weld': return P.welds && P.welds.w !== '' && P.welds.w != null ? `${frc(P.welds.w)} in` : 'Table 6.13.3.4-1 minimum';
       default: return '';
     }
   }

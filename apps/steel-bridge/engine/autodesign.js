@@ -122,7 +122,7 @@
     { id: 'bsB_t', grp: 'Details', label: 'Bearing stiffener thickness t_p, piers', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'scP', grp: 'Details', label: 'Stud pitch p', unit: 'in', only: ['auto', 'lock', 'range'], dflt: P => ((P.studs || {}).zones || []).length ? 'lock' : 'auto', note: 'per pitch zone (span tenths); Auto: the largest pitch on 1/2 in passing SC1 (fatigue), SC2 (strength) and SC3 (pitch limits); Lock: the zones entered (none entered: the analysis zones, as the tab makes them)' },
     { id: 'scN', grp: 'Details', label: 'Studs per row', unit: '', int: true, only: ['auto', 'lock', 'range'], dflt: P => ((P.studs || {}).zones || []).length ? 'lock' : 'auto', note: 'Auto: as the analysis zones (the top flange width), raised by one only where the pitch would fall below the SC3 minimum' },
-    { id: 'cf', grp: 'Details', label: 'Cross-frame angles (top, bottom, diagonals)', unit: 'in (leg)', only: ['auto', 'lock', 'range'], lockIf: P => ((P.crossframes || {}).dia || {}).on === 'yes' ? 'diaphragms (rolled shapes) are on: Lock only (no shape list to search)' : '', note: 'one angle for every member; Auto: the current frame type and bolts per end first (then X, K and more bolts where CF10, CF11 or CF4 need them), the lightest angle of the Cross-frames list passing CF1–CF11; Range: the leg size' },
+    { id: 'cf', grp: 'Details', label: 'Cross-frame angles (top, bottom, diagonals)', unit: 'in (leg)', only: ['auto', 'lock', 'range'], note: 'with diaphragms on (ADDIA): the lightest channel or rolled W of the lists (nominal area) per bay depth group passing CFD and CFE, and the bolts per end (as entered first, then more up to 8, then two lines); Range: the depth d. Angle cross-frames: one angle for every member; Auto: the current frame type and bolts per end first (then X, K and more bolts where CF10, CF11 or CF4 need them), the lightest angle of the Cross-frames list passing CF1–CF11; Range: the leg size' },
     { id: 'weld', grp: 'Details', label: 'Flange-to-web fillet weld size', unit: 'in', only: ['auto', 'lock', 'range'], dflt: P => P.welds && P.welds.w !== '' && P.welds.w != null ? 'lock' : 'auto', note: 'Auto: the Table 6.13.3.4-1 minimum at each location, else the least size passing FW1–FW3 (6.13.3.2.4b, 6.13.5.3, 6.6.1.2)' }
   ];
   /* varsOf(P, s): the resolved mode of every variable (and of each field piece's plate variables): { id: { mode, min, max, step, forced } } */
@@ -601,7 +601,8 @@
     if (V.splPl.mode === 'auto' && ((Q.framing || {}).splices || []).length) { Q.splices = Q.splices || M.defaultSplices(); if (Q.splices.auto === false) { Q.splices.auto = true; rows.push({ id: 'splPl', label: 'Field splice plates and bolts', value: 'auto-design', how: 'the Field splices tab\'s auto-design (engine/splices.js) of each splice' }); } }
     // cross-frames: the angle (one for the top chord, bottom chord and diagonals), and where a check needs it the frame type (X, K) and the bolts per
     // member end; the current type and bolt count first, then the others (the owner rules of CF10 / CF11: RIDOT X or K by S/d, CTDOT 4 bolts, SB2 C-24)
-    if (V.cf.mode !== 'lock' && window.SBDFramingUI && Q.framing) {
+    const dOn = ((Q.crossframes || {}).dia || {}).on === 'yes';
+    if (V.cf.mode !== 'lock' && window.SBDFramingUI && Q.framing && !dOn) {
       const CFq = Q.crossframes, list = ANGLE_LIST().filter(a => inRange(a.b1, V.cf)), cf0 = clone(CFq), ids = ['CF1', 'CF2', 'CF3', 'CF4', 'CF5', 'CF6', 'CF7', 'CF8', 'CF9', 'CF10', 'CF11'];
       const types = [...new Set([CFq.type || 'X', 'X', 'Kb', 'Kt'])], n0 = Math.max(1, Math.round(+(CFq.conn || {}).n || 2)), nbs = [...new Set([n0, ...[2, 3, 4, 5, 6].filter(n => n > n0)])];
       let pick = null;
@@ -611,6 +612,37 @@
         if (ok) { pick = { a, ty, nB }; break search; } }
       if (pick) rows.push({ id: 'cf', label: 'Cross-frames', value: `${{ X: 'X', Kb: 'K (bottom chord)', Kt: 'K (top chord)' }[pick.ty] || pick.ty}-frames, ${pick.a.sec}, ${pick.nB} bolts per member end`, how: 'the current type and bolts first, then the lightest angle of the list passing CF1–CF11 on every girder' });
       else { Q.crossframes = cf0; notes.push(`Cross-frames: no angle${V.cf.mode === 'range' ? ' in the range' : ''}, type or bolt count passes CF1–CF11; the current cross-frames kept (the full check reports them).`); }
+    }
+    /* ADDIA (2026-12-09; engineer, F-5: "W and channels", "per depth group", "size bolts"): with diaphragms (crossframes.dia.on = 'yes') the
+       variable sizes the diaphragm in place of the angles. Candidates: the channels and rolled W of the Cross-frames lists together (CF_CH,
+       CF_DIA; a custom W is never chosen), lightest nominal area first (2b_ft_f + (d − 2t_f)t_w), Range: the depth d. The connection: the bolts
+       per row as entered first, then more (up to 8), then two bolt lines (2 to 8 per line); bolt size, grade, pitch, bolt line and plate as
+       entered. For each connection, each bay depth group (SB-24; one group: dia.shape) takes the lightest shape whose CFD and CFE items for
+       that group pass on every girder; the connection is taken when every group finds one and CFD, CFE, CF10 and CF11 then pass in full.
+       The end diaphragms keep their own entries (eShape, eNb, eNl) where entered, else the intermediate's. */
+    if (V.cf.mode !== 'lock' && window.SBDFramingUI && Q.framing && dOn) {
+      const XC = window.SBDCrossframes, D0 = clone(Q.crossframes.dia), area = s => 2 * s[2] * s[3] + (s[1] - 2 * s[3]) * s[4];
+      const cand = [...XC.CF_CH, ...XC.CF_DIA].filter(s => inRange(s[1], V.cf)).sort((a, b) => area(a) - area(b) || a[1] - b[1]);
+      const build = gi => window.SBDFramingUI.build({ P: Q, g: gi }), ids = ['CFD', 'CFE'], all = ['CFD', 'CFE', 'CF10', 'CF11'];
+      const bl = g => g.bays.map(j => `G${j + 1}–G${j + 2}`).join(', '), esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const X0 = build(0), groups = X0 && !X0.err && X0.R && X0.R.DIAg && X0.R.DIAg.length > 1 ? X0.R.DIAg.map(g => ({ key: g.key, bays: g.bays })) : null;
+      const nb0 = Math.max(2, Math.round(+D0.nb || 2)), nl0 = +D0.nl === 2 ? 2 : 1, conns = [];
+      for (const nl of nl0 === 2 ? [2] : [1, 2]) for (let nb = nl === nl0 ? nb0 : 2; nb <= Math.max(8, nb0); nb++) conns.push({ nb, nl });
+      const set = (g, sh) => { const q = Q.crossframes.dia; if (!g) q.shape = sh; else { q.grp = { ...(q.grp && typeof q.grp === 'object' && !Array.isArray(q.grp) ? q.grp : {}) }; q.grp[g.key] = sh; } };
+      const passes = (ids_, re) => { for (let gi = 0; gi < ng; gi++) { const X = build(gi); if (X.err || !X.C || !okItems(X.C, ids_, re)) return false; } return true; };
+      let pick = null;
+      search: for (const cn of conns) {
+        Q.crossframes.dia = clone(D0); Q.crossframes.dia.nb = cn.nb; if (cn.nl === 2 || D0.nl != null) Q.crossframes.dia.nl = cn.nl;
+        const got = [];
+        for (const g of groups || [null]) {
+          let ok = null; for (const s of cand) { yield { msg: `diaphragms: ${g ? bl(g) + ', ' : ''}${s[0]}, ${cn.nl === 2 ? `2 lines of ${cn.nb}` : cn.nb} bolts` };
+            set(g, s[0]); const re = g ? new RegExp('^' + esc(bl(g)) + ' \\(') : null; if (passes(ids, re)) { ok = s[0]; break; } }
+          if (!ok) continue search; got.push({ g, sh: ok });
+        }
+        if (passes(all)) { pick = { cn, got }; break; }
+      }
+      if (pick) rows.push({ id: 'cf', label: 'Diaphragms', value: `${pick.got.map(q => (q.g ? `${bl(q.g)}: ` : '') + q.sh).join('; ')}; ${pick.cn.nl === 2 ? `2 bolt lines of ${pick.cn.nb}` : `${pick.cn.nb} bolts`} per end`, how: 'the lightest channel or rolled W of the lists (nominal area) passing CFD and CFE on every girder, per bay depth group; the bolts per end as entered first, then more, then two lines' });
+      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).`); }
     }
     // the analysis of each girder on these plates and cross-frames (exact live load; the full check that follows reuses it from the cache)
     const Rs = []; for (let gi = 0; gi < ng; gi++) { yield { msg: `analysis of ${Q.girders[gi].label || gi + 1} for the details` }; Rs.push(withLL(ctx, false, () => AN().analyzeGirder(Q, gi))); }

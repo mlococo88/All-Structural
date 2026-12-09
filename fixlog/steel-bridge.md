@@ -14032,3 +14032,25 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Why:** CI on PR #1954 found that, without the viz modules (the engine tests; the old CAD-style fallback), `ui/gfxa.js flexure()` mounted the new chart's DXF builder. That builder needs `SBDAlongGfx.stressData`, so it returned an error, and the graphics after it moved by one (gfxa, graphics-overlap, dxf-detc).
 - **Fix:** `flexure()` mounts the chart only through `viz.flexStress` (the screen card, whose Download DXF is `bldS`). Without the viz modules there is no chart, and the other graphics keep their order and their DXFs.
 - **Check:** engine gfxa, graphics-overlap, dxf-detc pass; smoke steel-bridge-flex-stress passes.
+
+## 2026-12-09 — ADDIA: Auto design sizes the diaphragms (F-5)   [NEW FEATURE; no check, formula or factor changes]
+- **Request:** engineer 2026-12-09, pending item F-5 (diaphragm shapes in Auto design). Answers: search "W and channels" together, "per depth group", "size bolts". The end (bearing-line) diaphragm is not searched separately.
+- **Before:** with diaphragms on (`crossframes.dia.on = 'yes'`), the Auto design variable `cf` was forced to Lock (`lockIf`: "diaphragms (rolled shapes) are on: Lock only (no shape list to search)").
+- **After (`engine/autodesign.js sizeDetails`, anchor `ADDIA (2026-12-09`):**
+  - The `lockIf` is removed. The angle search runs only when diaphragms are off (`&& !dOn`).
+  - The new block, with diaphragms on and `cf` not Locked, searches:
+    - Shapes: `CF_CH` and `CF_DIA` together, lightest nominal area first, 2b_ft_f + (d − 2t_f)t_w (ties: the shallower). A custom W is never chosen. Range: the depth d.
+    - Connection: bolts per row as entered first (`dia.nb`, at least 2), then more up to 8, then two bolt lines (`dia.nl = 2`) of 2 to 8. Bolt size, grade, pitch, bolt line, gage and plates are kept as entered.
+  - For each connection, each bay depth group (SB-24, `R.DIAg` of girder 1) takes the lightest shape whose CFD and CFE items for that group pass on every girder. The group's items are found by their `loc` prefix "G1–G2, … (". With one group, `dia.shape` is set and every item counts.
+  - The connection is taken when every group has a shape and then CFD, CFE, CF10 and CF11 all pass on every girder. A pass is as the full check counts it: pass, n/a, advisory or warning, and the ratio not above 1. A short depth (SB-27 warning, ratio > 1) therefore fails.
+  - Saved as `dia.shape` (one group) or `dia.grp[<key>]` (groups, the SB-24 field), plus `dia.nb` and `dia.nl` (`nl` is written only when two lines are chosen or it was already saved). No new fields.
+  - `eShape`, `eNb` and `eNl`, where entered, are kept: the end diaphragms use them. Otherwise the ends take the intermediate values, as before.
+  - When none passes, the diaphragms are kept and a note says so.
+- **`ui/autodesign.js`:** the variable's "current" value shows the diaphragm (shape, "(by bay depth group)", bolts) when diaphragms are on.
+- **Order:** the diaphragms are sized before the stiffeners, as the angles are. The torsional brace stiffness (6.7.4.2.2) uses the connection plate's β_sec, which the later connection-plate sizing can change. The full check that follows reports any change.
+- **Check case (`tests/engine/autodesign-dia.test.mjs`):**
+  - Project: the default project with a 36 in web, connection plates a pair of 8 × 3/4 in (locked), diaphragm MC18x42.7 with 4 bolts.
+  - Least depth 0.75d = 28.41 in (6.7.4.2). W27x84 (d = 26.70 in) is short. W30x99 (29.70 in) is the lightest candidate deep enough that passes.
+  - Connection: with 4 bolts the demand is 40.46 kip per bolt against φR_n = 25.98 kip, so it fails. 6 bolts is the first count that passes.
+  - Result: "W30x99; 6 bolts per end". Every lighter candidate of the lists fails CFD/CFE with 6 bolts. Lock keeps the inputs exactly.
+  - On the default 62 in girder, no shape of the lists meets 0.75d = 46.41 in, so Auto keeps the diaphragms and notes it.
