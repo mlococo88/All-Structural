@@ -39,7 +39,7 @@ test('default project: mesh check; deck at the entered elevation; slab and girde
     near(c.polys.reduce((a, p) => a + R.volume(p), 0), outlineArea(q) * (q.x1 - q.x0) / 1728, 1e-6, `S${q.s}_G${q.g} volume`);
     // the girder's soffit at elev − (deck top − girder soffit) / 12
     near(Math.min(...c.polys[0].v.map(p => p[2])), 250 - (G.deck.yTop - q.yBot) / 12, 1e-9, 'girder soffit'); });
-  assert.deepEqual(J(r.counts), { girders: 5, deck: 1, appurtenances: 2, bearings: 10, strands: 200, stirrups: r.counts.stirrups, 'splitting bars': r.counts['splitting bars'] }); assert.ok(r.counts.stirrups > 0);
+  assert.deepEqual(J(r.counts), { girders: 5, deck: 1, appurtenances: 2, bearings: 10, strands: 200, stirrups: r.counts.stirrups, 'splitting bars': r.counts['splitting bars'], 'sheet views': 7 }); assert.ok(r.counts.stirrups > 0);
 });
 
 test('every library section: closed solids, convex end caps (no triangle), volume = (outline − voids) × length', () => {
@@ -97,5 +97,34 @@ test('rebar: every strand of every girder (the engine count), draped through its
   const x = spawnSync('python3', [path.join(ROOT, 'tools/revit/mock_revit.py'), fn], { encoding: 'utf8', maxBuffer: 64e6 }); assert.equal(x.status, 0, x.stdout.slice(-3000) + x.stderr);
   const log = x.stdout.split('---')[1]; assert.ok(!/FAILED/.test(log), log.slice(-2500));
   assert.match(log, /Created rebar bar type 0\.6 in strand/); assert.match(log, /Made rebar T1-V: \d+/); assert.match(log, /Made rebar T1-PS-H: \d+/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// REVX-4 (2026-12-09, engineer's decision (e)): sheets: girder elevations with dimensions and strand-pattern / debond notes
+test('sheets: grids on girder and skewed support lines, bearing and hold-down planes, one elevation per line with the strand notes; the mock builds them', () => {
+  const f = P0 => { P0.spans.lengths = [90, 110]; P0.spans.continuity = 'composite'; P0.xs.skews = [15, 15, 15];
+    P0.base.rows = [{ n: 10, y: 2, nd: 4, dbnd: 10 }, { n: 10, y: 4, nd: 2, dbnd: 0 }, { n: 8, y: 6 }]; };
+  const P = project(f), r = RV.build(P, { tag: 'PB1', elev: 100 }), G = V3.geom(P), S = r.M.sheets;
+  assert.ok(r.ok, r.errors.join('; ')); assert.ok(!r.warnings.some(w => /Sheets not added/.test(w)), r.warnings.join('; '));
+  const nb = G.nb, gr = n => S.grids.find(q => q.name === n), pl = n => S.planes.find(q => q.name === n);
+  assert.deepEqual(J(S.grids.map(q => q.name)), [...Array(nb)].map((_, i) => `G${i + 1}`).concat(['A1', 'P1', 'A2']));
+  // P1 along the 15° skew: its two ends' X differ by tan 15° × their Y difference
+  const p1 = gr('P1'); near((p1.b[0] - p1.a[0]) / -(p1.b[1] - p1.a[1]), Math.tan(15 * Math.PI / 180), 1e-3, 'P1 skew');
+  for (let g = 1; g <= nb; g++) { const yg = -G.ys[g - 1];
+    [['A1', 0], ['P1', 1], ['A2', 2]].forEach(([n, k]) => near(pl(`${n} G${g}`).a[0], G.xb(k, G.ys[g - 1]) / 12, 1e-4, `${n} G${g} at the CL bearing`));
+    G.girders.filter(q => q.g === g).forEach(q => { const inp = W.PSBDesign.cellInputs(P, q.k, q.g), a = +inp.harp.frac * +inp.L;
+      if (+inp.harp.n > 0) { near(pl(`HD1 S${q.s} G${g}`).a[0], q.xa / 12 + a, 1e-4, 'hold-down 1'); near(pl(`HD2 S${q.s} G${g}`).a[0], q.xb / 12 - a, 1e-4, 'hold-down 2'); } });
+    const v = S.views.find(x => x.id === `E_G${g}`); assert.ok(v, `elevation G${g}`); near(v.o[1], yg - (g < nb ? (G.ys[g] - G.ys[g - 1]) / 2 : (G.ys[g - 1] - G.ys[g - 2]) / 2), 1e-4, 'cut half a bay right');
+    assert.deepEqual(J(v.dims.find(d => d.name === 'spans').refs), [`A1 G${g}`, `P1 G${g}`, `A2 G${g}`]);
+    const t = v.notes[0].text; assert.match(t, /Span 1, .*: 40 strands, 0\.6 in dia\./); assert.match(t, /Span 2/);
+    assert.match(t, /Row at 2 in: 10 straight, 4 of them debonded 10 ft/); assert.match(t, /Row at 4 in: 10 straight\n/, 'no debonded length: none debonded (as strandSys)');
+    assert.match(t, /Draped: 12, at 60 in at the CL bearings and 8 in between the hold-downs, 36 ft \(0\.4 L\) from each CL bearing/); }
+  assert.deepEqual(J(S.sheets.map(q => q.name)), ['Framing plan', 'Girder elevations', 'Typical section']);
+  assert.equal(RV.build(P, { tag: 'PB1', elev: 100, sheets: false }).M.sheets, undefined, 'sheets: false');
+  const py = spawnSync('python3', ['--version']); if (py.status !== 0) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pssh-')), fn = path.join(dir, 'm.json'); fs.writeFileSync(fn, R.write(r.M));
+  const x = spawnSync('python3', [path.join(ROOT, 'tools/revit/mock_revit.py'), fn], { encoding: 'utf8', maxBuffer: 64e6 }); assert.equal(x.status, 0, x.stdout.slice(-3000) + x.stderr);
+  const log = x.stdout.split('---')[1]; assert.ok(!/FAILED/.test(log), log.slice(-2500));
+  [`Made text notes: ${nb}`, `Made sheets: `].forEach(t => assert.ok(log.includes(t), t + '\n' + log.slice(-1500)));
   fs.rmSync(dir, { recursive: true, force: true });
 });
