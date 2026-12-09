@@ -1,0 +1,174 @@
+/* apps/ps-bridge/engine/revitexport.js — the Revit model file of the bridge (window.PSBRevit). Classic script, no DOM.
+   Created 2026-12-09 (REVX-2, the Steel Bridge app's apps/steel-bridge/engine/revitexport.js for this app; engineer 2026-12-09: "same
+   Revit and Dynamo updates we added to the Steel Bridge app", "yes to all the ps questions"). Geometry only: no engineering result is
+   computed here, and nothing here feeds a check.
+
+   It builds, with shared/revit-export.js (window.SharedRevitExport), the pieces the 3D view draws (ui/view3d.js PSB3DUI.geom: the same
+   sizes and positions) as exact closed solids, and writes the model file that tools/revit/build_model.py builds in Revit
+   (tools/revit/README.md). Every piece is concrete (a Structural Foundation family, which can host rebar) except the bearing pads
+   (elastomer) and the schematic railings and fences (steel):
+     girders: each girder type on each of its lines, span by span: its section (the shape library's outline, girderGross / halfPolygon)
+       between its ends (the girder length past ℄ bearing at the abutments, opt.endOh), square ends as the 3D view; a section with voids
+       (box beams, voided slabs) is cut horizontally through the voids' centres into two solids without holes (Revit's tessellated
+       solids take no holes), so the voids are true holes in the girder family;
+     deck slab and haunches (one piece): the slab at the total thickness (t_s, or t_s,DL where entered thicker) over the skewed plan
+       outline, a haunch t_h over each girder's top width between the bearings (none for box and deck beams, as the engine);
+     barriers (an entered barrier: a block of its width and the 3D view's 32 in height; by its geometry: its outline), curbs, sidewalks
+       and the median; railings and fences schematic (the 3D view's post-width strip);
+     diaphragms between the girders (the 3D view's: schematic depth, 10 in thick) and, for spans made continuous for composite loads,
+       the cast-in-place closure pour on each pier line (the 3D view's continuity diaphragm, 24 in thick, girder soffit to deck soffit);
+     bearing pads (the 3D view's: opt.Lpad long, the girder's bottom width wide, 3 in; NEXT beams one per stem).
+   Not exported: the seats and pier caps (substructure, schematic in the 3D view); the strands and reinforcement (a later step).
+   Engineer's decisions (2026-12-09, as the steel app): the final state (camber stays a report item: the girders are straight); girders
+   plumb, the haunch taking the cross slope; the deck and its items included.
+
+   Placement: flat. The top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation), girders straight.
+   Frame: X along the bridge from Abut. 1 at the line midway between G1 and the last girder (the 3D view's x), Y to the left (−the 3D view's
+   transverse z, which runs from G1), Z = elevation.
+
+   build(P, { tag, elev }) -> { ok, errors, warnings, M (the SharedRevitExport model), counts, check (modelCheck), placed: 'flat' }
+   pieces(q) -> the section of a 3D-view girder as void-free outlines [[u, v], …] (in; u from the centreline, v up from the soffit)
+   fileName(P, tag) -> a file name. */
+(function () {
+  'use strict';
+  const MIN = 0.05;   // in: a piece thinner than this is not exported (Revit's short-edge tolerance is about 1/32 in)
+  const NARC = 12;    // segments per half void circle
+  const n2 = v => (Math.round(v * 100) / 100).toString();
+
+  /* pieces(q): the girder's section as outlines without holes, counter-clockwise (in). No voids: the full outline (the half outline
+     mirrored, the points on the centreline that lie on a straight edge dropped). Voids (all at one height, as sectionVoids gives them):
+     the outline cut at the voids' centre height into the part below (the lower half of each void bitten out of its top edge) and the
+     part above (the upper halves out of its bottom edge). */
+  function pieces(q) {
+    const R = window.SharedRevitExport, V = q.voids || [];
+    let full = R.simplify(q.half.concat(q.half.slice().reverse().map(p => [-p[0], p[1]])).map(p => [+p[0], +p[1]]), 1e-3); if (R.area2(full) < 0) full = full.reverse();
+    if (!V.length) return [full];
+    const yc = V[0].y; if (V.some(v => Math.abs(v.y - yc) > 1e-6)) throw new Error(`${q.label} on G${q.g}: voids at different heights are not supported`);
+    // the outline cut at y = yc: it must cross the line twice (a box or slab outline), the right crossing first going counter-clockwise
+    const n = full.length, cut = [];
+    for (let i = 0; i < n; i++) { const a = full[i], b = full[(i + 1) % n]; if ((a[1] - yc) * (b[1] - yc) < 0) cut.push([i, a[0] + (b[0] - a[0]) * (yc - a[1]) / (b[1] - a[1])]); }
+    if (cut.length !== 2 || full.some(p => Math.abs(p[1] - yc) < 1e-6)) throw new Error(`${q.label} on G${q.g}: the section outline cannot be cut at its voids`);
+    const [cR, cL] = cut[0][1] > cut[1][1] ? cut : [cut[1], cut[0]];
+    const run = (i0, i1) => { const o = []; for (let i = (i0 + 1) % n; ; i = (i + 1) % n) { o.push(full[i]); if (i === i1) break; } return o; };   // the outline's points after edge i0 up to point i1
+    const below = run(cL[0], cR[0]), above = run(cR[0], cL[0]);   // ccw: left crossing -> soffit -> right crossing; right crossing -> top -> left crossing
+    const half = (v, lower) => { const a = v.type === 'rect' ? v.w / 2 : v.d / 2;
+      if (v.type === 'rect') return lower ? [[v.x + a, yc], [v.x + a, yc - v.h / 2], [v.x - a, yc - v.h / 2], [v.x - a, yc]] : [[v.x - a, yc], [v.x - a, yc + v.h / 2], [v.x + a, yc + v.h / 2], [v.x + a, yc]];
+      return [...Array(NARC + 1).keys()].map(i => { const t = lower ? -Math.PI * i / NARC : Math.PI - Math.PI * i / NARC; return [v.x + a * Math.cos(t), yc + a * Math.sin(t)]; }); };
+    const dn = V.slice().sort((p, r) => r.x - p.x), up = V.slice().sort((p, r) => p.x - r.x);
+    const dedup = P => P.filter((p, i) => Math.hypot(p[0] - P[(i + 1) % P.length][0], p[1] - P[(i + 1) % P.length][1]) > 1e-3);
+    return [dedup([[cL[1], yc], ...below, [cR[1], yc], ...dn.flatMap(v => half(v, true))]), dedup([[cR[1], yc], ...above, [cL[1], yc], ...up.flatMap(v => half(v, false))])];
+  }
+
+  /* trap(P): an outline (counter-clockwise, [u, v]) cut by horizontal lines at the height of each of its points into trapezoids, each
+     convex: { pts (the outline with the points where the lines meet it added), caps (the trapezoids as index lists into pts, counter-
+     clockwise, each with every point of pts on its top and bottom edges, so the caps share their edges) }. The end caps of a girder are
+     these convex faces, which the model file keeps whole: no triangle is cut (an ear-clipped cap of a section with chamfers, stems or
+     void arcs had triangles under 1 degree, which Revit rejects in concrete; tools/revit/LESSONS.md). */
+  function trap(P0) {
+    const r6 = v => Math.round(v * 1e6) / 1e6, P = P0.map(p => [r6(p[0]), r6(p[1])]), n = P.length, ys = [...new Set(P.map(p => Math.round(p[1] * 1e6) / 1e6))].sort((a, b) => a - b), tz = [];
+    const xAt = (e, y) => { const a = P[e], b = P[(e + 1) % n]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); };
+    for (let k = 0; k + 1 < ys.length; k++) { const y0 = ys[k], y1 = ys[k + 1], ym = (y0 + y1) / 2, cr = [];
+      for (let e = 0; e < n; e++) { const a = P[e], b = P[(e + 1) % n]; if ((a[1] - ym) * (b[1] - ym) < 0) cr.push([xAt(e, ym), e]); }
+      cr.sort((p, q) => p[0] - q[0]);
+      for (let i = 0; i + 1 < cr.length; i += 2) { const L = cr[i][1], Rr = cr[i + 1][1]; tz.push({ y0, y1, l0: xAt(L, y0), r0: xAt(Rr, y0), l1: xAt(L, y1), r1: xAt(Rr, y1), L, R: Rr }); } }
+    // every corner of a trapezoid lies on an outline edge: the outline with those points added, in order along each edge
+    const key = (x, y) => `${Math.round(x * 1e6)},${Math.round(y * 1e6)}`, onE = P.map(() => []);
+    tz.forEach(t => { onE[t.L].push([t.l0, t.y0], [t.l1, t.y1]); onE[t.R].push([t.r0, t.y0], [t.r1, t.y1]); });
+    // a point within 1e-5 in of one already listed is that point (an edge's end computed on the edge lands within rounding of its vertex)
+    const pts = [], idx = new Map(), put = (x, y) => { const k = key(x, y); if (idx.has(k)) return idx.get(k);
+      const j = pts.findIndex(p => Math.abs(p[0] - x) < 1e-5 && Math.abs(p[1] - y) < 1e-5); if (j >= 0) { idx.set(k, j); return j; }
+      idx.set(k, pts.length); pts.push([x, y]); return pts.length - 1; };
+    P.forEach((a, e) => { put(a[0], a[1]); const b = P[(e + 1) % n], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = p => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (d * d);
+      onE[e].filter(p => s(p) > 1e-9 && s(p) < 1 - 1e-9).sort((p, q) => s(p) - s(q)).forEach(p => put(p[0], p[1])); });
+    // each level's points, for the trapezoids' top and bottom edges
+    const lev = new Map(); pts.forEach((p, i) => { const k = Math.round(p[1] * 1e6); if (!lev.has(k)) lev.set(k, []); lev.get(k).push(i); });
+    const along = (y, xa, xb) => (lev.get(Math.round(y * 1e6)) || []).filter(i => pts[i][0] > Math.min(xa, xb) + 1e-9 && pts[i][0] < Math.max(xa, xb) - 1e-9).sort((i, j) => (pts[i][0] - pts[j][0]) * (xb > xa ? 1 : -1));
+    const caps = tz.map(t => { const f = [put(t.l0, t.y0), ...along(t.y0, t.l0, t.r0), put(t.r0, t.y0), put(t.r1, t.y1), ...along(t.y1, t.r1, t.l1), put(t.l1, t.y1)];
+      return f.filter((v, i) => v !== f[(i + 1) % f.length]); });
+    return { pts, caps };
+  }
+
+  function build(P, o) {
+    const R = window.SharedRevitExport, V3 = window.PSB3DUI, errors = [], warnings = [];
+    if (!R) return { ok: false, errors: ['shared/revit-export.js is not loaded.'], warnings };
+    if (!V3 || !V3.geom) return { ok: false, errors: ['The 3D view (ui/view3d.js) is not loaded.'], warnings };
+    o = o || {}; const tag = String(o.tag || '').trim();
+    if (!R.TAG_RE.test(tag)) errors.push('The tag must be 1 to 16 letters, digits, - or _ (it prefixes every Revit element).');
+    const elev = +o.elev; if (!isFinite(elev) || o.elev === '' || o.elev == null) errors.push('Enter the top of deck elevation (ft).');
+    let G; try { G = V3.geom(P); } catch (e) { G = { errors: [`The model could not be built: ${e.message}`] }; }
+    if (G.errors.length) errors.push(...G.errors);
+    if (errors.length) return { ok: false, errors, warnings };
+    const d = G.deck, yTop = d.yTop, counts = {}, add = (k, n) => { counts[k] = (counts[k] || 0) + (n == null ? 1 : n); };
+    /* the 3D view's inches (x along, y up, z across from G1) -> the model frame (ft) */
+    const W = p => [p[0] / 12, -p[2] / 12, elev + (p[1] - yTop) / 12];
+    const Z = y => elev + (y - yTop) / 12;
+    /* a straight piece from (xa, za) to (xc, zc) in plan (in), t wide, from y0 to y1: a prism in the model frame */
+    const wall = (xa, za, xc, zc, t, y0, y1) => { const dx = xc - xa, dz = zc - za, L = Math.hypot(dx, dz); if (!(L > MIN && t > MIN && y1 - y0 > MIN)) return null;
+      const nx = -dz / L * t / 2, nz = dx / L * t / 2, pl = [[xa + nx, za + nz], [xc + nx, zc + nz], [xc - nx, zc - nz], [xa - nx, za - nz]].map(([x, z]) => [x / 12, -z / 12]);
+      return R.prism(pl, () => Z(y0), () => Z(y1)); };
+    /* a strip across the bridge from z0 to z1 (in), between the skewed end lines (Abut. 1 to the last support), y0 to y1 */
+    const ex = (k, z) => G.xb(k, z / 12);
+    const strip = (z0, z1, y0, y1) => { if (!(z1 - z0 > MIN && y1 - y0 > MIN)) return null;
+      const pl = [[ex(0, z0), z0], [ex(G.ns, z0), z0], [ex(G.ns, z1), z1], [ex(0, z1), z1]].map(([x, z]) => [x / 12, -z / 12]);
+      return R.prism(pl, () => Z(y0), () => Z(y1)); };
+    const low = Math.min(...G.girders.map(q => q.yBot), ...G.pads.map(p => p.y0));
+    const lvl = Math.floor(Z(low) - 1);
+    const M = R.model({ tag, name: (P.project && P.project.name) || 'Prestressed bridge', source: 'All-Structural Prestressed Bridge Design (apps/ps-bridge)',
+      coords: 'X along the bridge from Abut. 1 at the line midway between the exterior girders (ft), Y to the left, Z = elevation; placed flat: top of deck at the entered elevation (no profile, crown or superelevation)',
+      level: { name: `${tag} Datum EL ${lvl.toFixed(2)}`, elev: lvl } });
+    const cy = polys => `${(polys.reduce((a, p) => a + R.volume(p), 0) / 27).toFixed(2)} yd3`;
+
+    // girders: each type x line, span by span; voided sections in two void-free solids
+    G.girders.forEach(q => { let secs; try { secs = pieces(q); } catch (e) { warnings.push(e.message); return; }
+      /* each part a prism in the section's own frame (u, v, along; ft) with trapezoid caps (trap), then placed (u -> +Y, v -> +Z, along -> +X:
+         right-handed, so the faces stay outward) */
+      const polys = secs.map(sec => { const T = trap(sec), L = (q.x1 - q.x0) / 12;
+        return R.finish(R.transform(R.prism(T.pts.map(p => [p[0] / 12, p[1] / 12]), () => 0, () => L, T.caps), { o: W([q.x0, q.yBot, q.z]), x: [0, 1, 0], y: [0, 0, 1], z: [1, 0, 0] })); });
+      const id = `S${q.s}_G${q.g}`, m = q.inp && q.inp.mat ? q.inp.mat : {};
+      M.comp({ id, name: `Girder G${q.g} span ${q.s}`, material: 'concrete', stage: 'girders', polys,
+        info: `${q.girder} (girder type ${q.label}); ${n2(Math.abs(q.x1 - q.x0) / 12)} ft long, L = ${n2(q.L)} ft${q.voids.length ? `; ${q.voids.length} void${q.voids.length > 1 ? 's' : ''} full length` : ''}`,
+        params: { Mark: `S${q.s}-G${q.g}`, 'Girder type': q.label, Section: q.girder, Span: String(q.s), 'Length (ft)': n2(Math.abs(q.x1 - q.x0) / 12),
+          "f'c (ksi)": m.fc != null ? String(m.fc) : '', "f'ci (ksi)": m.fci != null ? String(m.fci) : '', Volume: cy(polys) } });
+      add('girders'); });
+
+    // deck slab (skewed plan outline, total thickness) and the haunches, one piece
+    { const polys = []; if (d.tsT > MIN) { const pl = d.x.map((x, i) => [x / 12, -(i === 0 || i === 1 ? d.zL : d.zR) / 12]); polys.push(R.prism(pl, () => Z(d.yBot), () => Z(d.yTop))); }
+      G.haunch.forEach(hh => { const p = wall(hh.x0, hh.z, hh.x1, hh.z, hh.w, hh.y0, hh.y1); if (p) polys.push(p); });
+      if (polys.length) { M.comp({ id: 'DECK', name: 'Deck slab and haunches', material: 'concrete', stage: 'deck', polys,
+        info: `slab ${n2(d.tsT)} in${d.tsT > d.ts + 1e-9 ? ` (structural ${n2(d.ts)} in)` : ''}; haunches over the girders between the bearings`,
+        params: { 'Slab thickness': `${n2(d.tsT)} in`, Volume: cy(polys) } }); add('deck'); } }
+
+    // barriers, curbs, sidewalks, median (concrete); railings and fences (schematic, steel)
+    { let na = 0; const NM = { bar: 'Barrier', curb: 'Curb', sw: 'Sidewalk', med: 'Median', rail: 'Railing', fence: 'Fence' };
+      G.app.forEach(a => { const id = `APP${++na}`, side = a.side ? ` ${a.side === 'L' ? 'left' : 'right'}` : '';
+        if (a.kind === 'bar' && a.geo) {   // its outline (z, y in) with trapezoid caps (trap) on the two skewed end lines
+          let sec = a.pts.map(([u, y]) => [a.ze + a.dir * u, a.y0 + y]); if (R.area2(sec) < 0) sec = sec.reverse();
+          const T = trap(sec), m = T.pts.length, Q = { v: [...T.pts.map(([z, y]) => W([ex(0, z), y, z])), ...T.pts.map(([z, y]) => W([ex(G.ns, z), y, z]))], f: [] };
+          T.caps.forEach(c => { R.addFace(Q, [...c].reverse()); R.addFace(Q, c.map(i => i + m)); });
+          for (let i = 0; i < m; i++) { const j = (i + 1) % m; R.addFace(Q, [i, j, j + m, i + m]); }
+          M.comp({ id, name: `Barrier${side}`, material: 'concrete', stage: 'appurtenances', polys: [R.finish(Q)], info: 'barrier outline (Cross-section tab, by its geometry)' }); add('appurtenances'); return; }
+        const p = strip(a.z0, a.z1, a.y0, a.y0 + a.h); if (!p) return;
+        const steel = a.kind === 'rail' || a.kind === 'fence';
+        M.comp({ id, name: NM[a.kind] + side, material: steel ? 'steel' : 'concrete', category: steel ? 'railing' : undefined, stage: 'appurtenances', polys: [p],
+          info: a.kind === 'bar' ? 'entered barrier: a block of its base width and the 3D view\'s 32 in height (enter its geometry for the true outline)'
+            : steel ? 'schematic (the 3D view): a 3 in strip of the railing\'s height; not the railing\'s detailed parts' : '' }); add('appurtenances'); }); }
+
+    // diaphragms between the girders and the closure pours (continuity diaphragms) on the pier lines
+    G.dia.forEach((q, i) => { const p = wall(q.xa, q.za, q.xc, q.zc, q.t, q.y0, q.y1); if (!p) return;
+      M.comp({ id: `DIA${i + 1}`, name: `Diaphragm span ${q.s} bay ${q.bay}-${q.bay + 1} at ${n2(q.a)} ft`, material: 'concrete', stage: 'diaphragms', polys: [p],
+        info: 'schematic depth and thickness (the 3D view): 0.75 of the shallower girder, 10 in thick', params: { Mark: `D${i + 1}` } }); add('diaphragms'); });
+    G.cont.forEach(q => { const p = wall(q.xa, q.za, q.xc, q.zc, q.t, q.y0, q.y1); if (!p) return;
+      M.comp({ id: `CP${q.k}`, name: `Closure pour pier ${q.k}`, material: 'concrete', stage: 'diaphragms', polys: [p],
+        info: 'continuity for composite loads (5.12.3.3): the 3D view\'s continuity diaphragm, 24 in thick, between the exterior girders, girder soffit to deck soffit', params: { Mark: `CP${q.k}` } }); add('closure pours'); });
+
+    // bearing pads
+    G.pads.forEach((b, i) => { const p = wall(b.x - b.l / 2, b.z, b.x + b.l / 2, b.z, b.w, b.y0, b.y1); if (!p) return;
+      M.comp({ id: `BRG${i + 1}`, name: `Bearing pad ${i + 1}`, material: 'elastomer', category: 'bearing', stage: 'bearings', polys: [p],
+        info: `the 3D view's pad: ${n2(b.l)} x ${n2(b.w)} x 3 in (schematic)`, params: { Mark: `B${i + 1}` } }); add('bearings'); });
+
+    const check = R.modelCheck(M);
+    return { ok: check.length === 0, errors: check.map(c => `${c.id} piece ${c.piece}: ${c.problems.join('; ')}`), warnings, M, counts, check, placed: 'flat' };
+  }
+  const fileName = (P, tag) => `${((P.project && P.project.name) || 'ps-bridge').replace(/[^\w.-]+/g, '_')}_${tag}_revit.json`;
+  window.PSBRevit = { build, pieces, trap, fileName };
+})();
