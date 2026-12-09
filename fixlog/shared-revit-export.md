@@ -34,3 +34,6 @@ Export to Revit with true 3D geometry. The toolkit lives in this repo: `shared/r
 None yet. Steel Bridge's export (girders, attachments, deck) follows in its own PR.
 ### Open items
 - First run in Revit of the generic builder (the new parts: instances, parameters). Send the build_log.txt.
+
+## 2026-12-09 — REVX-2: first tool loads it
+- `apps/steel-bridge/index.html` loads `shared/revit-export.js` for its Export to Revit (fixlog/steel-bridge.md REVX-2). No change to the shared file.

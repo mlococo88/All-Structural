@@ -189,6 +189,45 @@
       .v3d-host{width:100%;height:min(68vh,680px);min-height:320px;border:1px solid var(--line);background:#f4f5f7;touch-action:none;overflow:hidden;}`;
     document.head.appendChild(st);
   }
+  /* REVX-2 (2026-12-09; engineer 2026-12-08/09: export to Revit with true 3D geometry): the model file of the bridge (engine/revitexport.js),
+     built in Revit with tools/revit/AllStructural_Build.dyn. The tag and the elevation are kept in the page's ui state (v3d.rvt). */
+  function rvtCard(ctx, RS) {
+    const st = ctx.ui.v3d, r = st.rvt = st.rvt || {}, tag = r.tag != null ? r.tag : 'SB1', elev = r.elev != null ? r.elev : '';
+    return `<details class="v3d-rvt" id="v3d-rvt"${r.open ? ' open' : ''}><summary>Export to Revit</summary>
+      <div class="v3d-bar"><label for="v3d_rtag">Tag</label><input id="v3d_rtag" size="10" maxlength="16" value="${esc(tag)}">
+      <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}">
+      <button type="button" id="v3d_rvt">Download Revit model (.json)</button></div>
+      <div id="v3d-rvt-msg"></div>
+      <p class="note">What is exported: each girder's plates (field sections as built), the deck slab with its haunches, the barriers, curbs, sidewalks and median,
+      the stiffeners and connection plates, the cross-frames (angles from the Cross-frames tab) or diaphragms, the shear studs (Studs tab pitch zones), the bearings
+      and the railings and fences${RS ? ', and the field splice plates with every bolt' : '; the field splice plates and bolts are added once the results are calculated ("Calculate results" above)'}:
+      the pieces of this 3D view, at the same sizes and positions, as exact solids. Every solid is checked (closed, no warped face, no edge under 0.003 ft; concrete also
+      no sliver triangle and no self-intersection) before the file is offered.</p>
+      <p class="note">Assumptions: the final state, steel under the full dead load (camber is a report item, not built in); webs plumb and flanges level, the haunch
+      taking the cross slope (engineer 2026-12-08). Until the Bridge Geometry hand-off is built, the bridge is placed flat: the top of the deck at the entered
+      elevation everywhere (no profile grade, crown or superelevation) and the girders straight, X along the girders from the left end of G1, Y to the left.
+      The bearings are 20 × 4 × 16 in placeholder blocks and the railings and fences schematic (as drawn here); entered barriers are blocks of their width and 34 in high
+      (enter a barrier's geometry, or a standard railing, for its true outline). Each steel piece's Weight parameter is its solid volume × 490 lb/ft³ (a quantity for
+      schedules, not a design value).</p>
+      <p class="note">In Revit: open tools/revit/AllStructural_Build.dyn in Dynamo, point it at the downloaded file and run it (tools/revit/README.md). Each element's
+      Comments start with the tag, so a new run replaces the last one.</p></details>`;
+  }
+  function rvtWire(host, ctx) {
+    const st = ctx.ui.v3d.rvt, d = host.querySelector('#v3d-rvt'); if (!d) return;
+    d.addEventListener('toggle', () => { st.open = d.open; ctx.saveUi && ctx.saveUi(); });
+    host.querySelector('#v3d_rtag').addEventListener('change', e => { st.tag = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
+    host.querySelector('#v3d_relev').addEventListener('change', e => { st.elev = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
+    host.querySelector('#v3d_rvt').addEventListener('click', () => {
+      const msg = host.querySelector('#v3d-rvt-msg'), tag = host.querySelector('#v3d_rtag').value.trim(), ev = host.querySelector('#v3d_relev').value.trim();
+      st.tag = tag; st.elev = ev; ctx.saveUi && ctx.saveUi();
+      if (!window.SBDRevit) { msg.innerHTML = '<div class="alert err">The Revit export is not loaded.</div>'; return; }
+      const RS = window.SBDDrawingsUI && window.SBDDrawingsUI.results ? window.SBDDrawingsUI.results(ctx.P) : null;
+      let r; try { r = window.SBDRevit.build(ctx.P, { tag, elev: ev === '' ? '' : +ev, RS }); } catch (e) { r = { ok: false, errors: [e.message], warnings: [] }; }
+      const W = r.warnings && r.warnings.length ? `<div class="alert">${r.warnings.map(esc).join('<br>')}</div>` : '';
+      if (!r.ok) { msg.innerHTML = `<div class="alert err">Not exported:<br>${r.errors.map(esc).join('<br>')}</div>${W}`; return; }
+      window.SharedRevitExport.download(window.SharedRevitExport.write(r.M), window.SBDRevit.fileName(ctx.P, tag));
+      msg.innerHTML = `<p class="note">Downloaded: ${Object.entries(r.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}.</p>${W}`; });
+  }
   function render(host, ctx) {
     css(); V.ctx = ctx; const ui = ctx.ui; ui.v3d = ui.v3d || {}; ui.v3d.lay = Object.assign(Object.fromEntries(LAY.map(([k, , on]) => [k, on])), ui.v3d.lay || {});
     const st = ui.v3d, nbx = Math.max(0, Math.round((ctx.P.xs || {}).nb || 0)); if (!/^(bridge|g\d+)$/.test(st.mode || '') || (st.mode !== 'bridge' && +String(st.mode).slice(1) > nbx)) st.mode = 'bridge';
@@ -207,7 +246,7 @@
     let G = null; try { G = window.SBDDrawings.model(ctx.P); } catch (e) { G = { errors: [`The model could not be built: ${e.message}`] }; }
     if (G.errors.length) { host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody"><div class="alert err">${G.errors.map(esc).join('<br>')}</div></div></section>`; return; }
     host.innerHTML = `<section class="sec"><div class="secHead">3D view</div><div class="secBody">${bar}<div id="v3d-host" class="v3d-host"></div>
-      <p class="note" id="v3d-note"></p><p class="note" id="v3d-dg"></p><p class="note" id="v3d-cap">${V.snap ? `Captured for the Report (${esc(V.snap.at)}): Report, Project and owner, "3D view (captured)"${V.snap.key !== JSON.stringify(ctx.P) ? '; captured before the last input change' : ''}.` : ''}</p><p class="note">${RS ? 'Diagrams and splice plates: the results of the Drawings tab (each plate girder\'s analysis, Analysis tab; Strength I as the Flexure tab, AASHTO LRFD 10th Ed. Table 3.4.1-1; splice plates from the Field splices tab), at each girder\'s own stations. Point at a diagram to read its value.' : 'The diagrams and the splice plates need the results (Calculate results: one analysis per plate girder, about 15 s each; the same as the Drawings tab).'} Drag to rotate, right-drag (or two fingers) to pan, wheel (or pinch) to zoom. The view keeps its camera when the inputs change; Reset view frames the bridge. Geometry as on the Drawings tab (see the framing plan for the stations).</p>
+      ${rvtCard(ctx, RS)}<p class="note" id="v3d-note"></p><p class="note" id="v3d-dg"></p><p class="note" id="v3d-cap">${V.snap ? `Captured for the Report (${esc(V.snap.at)}): Report, Project and owner, "3D view (captured)"${V.snap.key !== JSON.stringify(ctx.P) ? '; captured before the last input change' : ''}.` : ''}</p><p class="note">${RS ? 'Diagrams and splice plates: the results of the Drawings tab (each plate girder\'s analysis, Analysis tab; Strength I as the Flexure tab, AASHTO LRFD 10th Ed. Table 3.4.1-1; splice plates from the Field splices tab), at each girder\'s own stations. Point at a diagram to read its value.' : 'The diagrams and the splice plates need the results (Calculate results: one analysis per plate girder, about 15 s each; the same as the Drawings tab).'} Drag to rotate, right-drag (or two fingers) to pan, wheel (or pinch) to zoom. The view keeps its camera when the inputs change; Reset view frames the bridge. Geometry as on the Drawings tab (see the framing plan for the stations).</p>
       ${G.warnings.length ? `<div class="alert">${G.warnings.map(esc).join('<br>')}</div>` : ''}</div></section>`;
     const h = host.querySelector('#v3d-host');
     try {
@@ -233,6 +272,7 @@
       V.snap = { png: V.r.domElement.toDataURL('image/png'), at: new Date().toLocaleString(), key: JSON.stringify(ctx.P),
         meta: `${tx(mo) || 'Whole bridge'}${V.dgLbl ? `; diagram: ${V.dgLbl}` : ''}; layers: ${LAY.filter(([k]) => ui.v3d.lay[k]).map(q => q[1].toLowerCase()).join(', ')}` };
       const c = host.querySelector('#v3d-cap'); if (c) c.textContent = `Captured for the Report (${V.snap.at}): Report, Project and owner, "3D view (captured)".`; });
+    rvtWire(host, ctx);
     host.querySelector('#v3d_reset').addEventListener('click', () => { if (V.home) { V.home(); saveCam(); } });
     const re = () => { ctx.saveUi && ctx.saveUi(); render(host, ctx); };
     host.querySelector('#v3d_mode').addEventListener('change', e => { st.mode = e.target.value; ui.v3d.lay.stud = st.mode !== 'bridge'; re(); });

@@ -13921,3 +13921,28 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
 - **Governing provisions:** AASHTO LRFD 10th Ed. (2024) Art. 3.5.1, Table 3.5.1-1; MassDOT Bridge Manual Part II Ch. 12 (April 2024) sheets and Dwg. 12.1.1 Note 10; the DC2 distribution as before (MassDOT 3.5.3 / the method chosen).
 - **How verified:** sb-railing, railings, sb-barrier, barrier and all sb-* engine tests pass; smokes steel-bridge-railing and steel-bridge-barrier pass (0 console errors); check-syntax passes.
 - **Open items:** RIDOT / CTDOT presets; the metal per-part breakdown (Construction Standards).
+
+## 2026-12-09 — REVX-2: Export to Revit (3D view tab)   [NEW OUTPUT; geometry only, no computed result changes]
+- **Request:** engineer 2026-12-08/09, export to Revit with true 3D geometry ("Revit export first"). Decisions 2026-12-08: final state; webs plumb, flanges level, the haunch takes the cross slope; the export includes the deck, haunches, barriers, railings and other deck items.
+- **Where:**
+  - `engine/revitexport.js` (new, `window.SBDRevit`): `build(P, { tag, elev, RS })` builds with `shared/revit-export.js` the pieces `ui/view3d.js` `build` draws, at the same sizes and positions, as exact solids:
+    - girders (one per girder, every segment's three plates);
+    - the deck slab (skewed plan outline) plus the haunches (one concrete family);
+    - barriers (the outline lofted between the skewed ends), curbs, sidewalks and the median;
+    - railings and fences (schematic);
+    - stiffeners and connection plates;
+    - cross-frames (angles from the Cross-frames tab, legs b1 horizontal and b2 vertical, heel on the work line) or diaphragms;
+    - field splice plates and bolts (with the Drawings results);
+    - studs (pitch zones);
+    - bearings (the 20 × 4 × 16 in placeholder).
+    Frame: X along the girders from the left end of G1 (ft), Y to the left (= −the 3D view's z), Z = elev + (y − y_top)/12. `modelCheck` must pass or the download is refused.
+  - `ui/view3d.js`: `rvtCard`, `rvtWire`, an "Export to Revit" `<details>` with the tag, the top of deck elevation and the download button; the notes state the assumptions. The tag and elevation are kept in the ui state `v3d.rvt` (no project data).
+  - `index.html` loads `../../shared/revit-export.js` and `engine/revitexport.js`.
+- **Assumption stated in the tool:** placed flat (no profile, crown or superelevation; straight girders) until the Bridge Geometry → Steel Bridge hand-off is built. The Weight parameter of a steel piece is its solid volume × 490 lb/ft³ (a schedule quantity).
+- **Check case (`tests/engine/sb-revit.test.mjs`):** default project, elev 250 ft.
+  - Each girder's solid volume = Σ (b_t t_t + D t_w + b_b t_b) L/1728 over its segments, and its Weight is 490 × volume.
+  - Deck top at 250.000 ft and soffit at 250 − t_s/12. The slab volume = plan area × t_s/12.
+  - Studs, zone 0–110 ft with 3 per row at 12 in: 330 per girder, merged.
+  - With the results: the splice plates and bolts are exported, and the file dry-runs in the mock Revit builder with 0 FAILED.
+- **How verified:** sb-revit, revit-export, revit-builder; smokes steel-bridge-revit (new) and steel-bridge-drawings (3D view unchanged); check-syntax.
+- **Open items:** the real placement from Bridge Geometry (alignment, profile, cross slope, per-span chords; HANDOFF new section); the bearings from the bearing design; the railing parts; the first run in Revit.
