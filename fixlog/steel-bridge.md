@@ -14002,3 +14002,33 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Lines join the locations of the table.
 - **Check case:** the default project, analysis source, 3 spans 110-140-110 ft. At every location, the plotted points equal the row's GS12 `svt`/`svb` demand and capacity and `r.str.top`/`r.str.bot` exactly (smoke `steel-bridge-flex-stress`, comparing `stressData()` with `SBDFlexureUI.build()` rows). Reading off the screenshot: the bottom-flange Service II peaks near 31 ksi over the piers, under the 47.5 ksi limit (0.95 × 1.0 × 50). By hand: |f_f| + f_ℓ/2 at the row the read-out names equals that row's GS12 bottom-flange demand in the results table.
 - **How verified:** new smoke `tests/smoke/steel-bridge-flex-stress.mjs` (lines, chips, read-out, DXF, report figure "Figure 9.1", 0 console errors); steel-bridge-graphics, steel-bridge-dxf-unchanged, steel-bridge-report, steel-bridge-report-governing; check-syntax.
+## 2026-12-09 — REVX-3: "Download Dynamo graph (.dyn)" on the Export to Revit card   [NEW OUTPUT; no computed result changes]
+- **Request:** engineer 2026-12-09: "Can the .dyn file be available for download right from the app too?"
+- **Where:**
+  - `ui/view3d.js` `rvtCard` / `rvtWire`: a button `#v3d_rdyn` next to "Download Revit model (.json)". It saves `shared/revit-dyn.js`'s text as `AllStructural_Build.dyn`. The "In Revit" note now gives the short steps: one folder, Manual run mode, node 1 Browse, node 3 False for a check, then True to build, `build_log.txt`.
+  - `index.html` loads `../../shared/revit-dyn.js` after `revit-export.js`.
+- **Check case:** smoke `steel-bridge-revit`: the downloaded file equals `tools/revit/AllStructural_Build.dyn` byte for byte, and the message reads "Downloaded the Dynamo graph".
+
+## 2026-12-09 — REVX-4: Revit sheets (framing plan, girder elevations, typical section, with dimensions)   [NEW OUTPUT; geometry only, no computed result changes]
+- **Request:** engineer 2026-12-09: "can the dynamo script create sheet files too in revit?" Answers: framing plan, girder elevations, typical section; "first one loaded, we can update later" (title block); "plus dimensions".
+- **Where:**
+  - `engine/revitexport.js build()`: `sheetsOf()` adds the model file's `sheets` block (`o.sheets !== false`; a failure is a warning, the model file is still offered). Every point goes through `W`, so flat and placed by Bridge Geometry alike.
+    - Grids: each girder line (G1…; its chord from start to end, 10 ft beyond) and each bearing line (A1, P1…, A2; first to last girder, past the deck edges).
+    - Reference planes: square to each girder at its bearings (`A1 G1`…) and field splices (`FS1 G1`…), and along the girders at the deck edges at the typical section (`DECK L`, `DECK R`).
+    - Framing plan: deck and appurtenances hidden. Dimension strings: girder spacing (grids, at mid-span 1), spans along the rightmost girder (bearing planes, so along the girder on a skew) and the overall length.
+    - Girder elevations: seen from the girder's right side, stations to the right. The cut is half the bay to its right; the view runs half the bay to its left, so the next girder is left out. One view per girder, or per span where the girder's plan line is more than 1/8 of the smallest bay off its chord. Strings: bearings and splices, then spans.
+    - Typical section: at mid-span 1 of G1, square to the girders, looking up-station, 2 ft deep. Strings: deck edges and girders, then the deck width.
+  - `tools/revit/build_model.py`: stage `sheets`, last. It removes its views (`<TAG> …`), sheets (`<TAG>-S01`…), planes and grids (Comments `<TAG> | SHEETS`) from the last run, then makes them again. The first title block loaded is used (34 × 22 in paper without one). Each sheet takes the largest standard scale (1:12 … 1:2400) at which every view fits about 80 % of the sheet; elevations stack and continue on another sheet. Dimension rows are 3/8 in apart on paper. `cleanup` removes them too. `mock_revit.py` gained the view, sheet, grid and dimension calls.
+  - `ui/view3d.js`: a note on the Export to Revit card says what the sheets hold and how they are made.
+  - `tools/revit/FORMAT.md`, `README.md`: the block and the stage. `shared/revit-dyn.js` and the `.dyn` regenerated.
+- **Check case (`tests/engine/sb-revit.test.mjs` "sheets", at 0° and 30° skew):** the default project (3 spans 110-140-110 ft, 5 girders at 9.5 ft).
+  - Grids G1…G5 are 9.5 ft apart. On G1, the bearing planes are 110, 140 and 110 ft apart along the girder, and each is square to it. At 30° the bearing grid A1 runs at tan 30° × its length across.
+  - E_G2 is cut at y = −14.25 (half a bay toward G3), 9.5 ft deep. Its strings hold 8 references (A1, FS1, P1, FS2, FS3, P2, FS4, A2), then 4 (the spans).
+  - The typical section looks up-station: x = [0, −1, 0], with references DECK L, G1…G5, DECK R.
+  - In the mock builder: 3 sheets, 7 views, 7 viewports, 9 grids, 42 planes, 15 dimensions, 0 FAILED. Scales on 34 × 22 in: plan and elevations 1" = 16', typical section 1/2" = 1'-0".
+- **Not yet verified in Revit:** the first real run may find API details the mock can't, such as a view type missing from the template, a dimension Revit refuses, or the view range. Each is logged as a FAILED line, and the other parts are still built.
+
+## 2026-12-09 — F2PF: fix forward of F2P (#1953): the flange-stress chart only in the data-viz style   [NO RESULT CHANGE]
+- **Why:** CI on PR #1954 found that, without the viz modules (the engine tests; the old CAD-style fallback), `ui/gfxa.js flexure()` mounted the new chart's DXF builder. That builder needs `SBDAlongGfx.stressData`, so it returned an error, and the graphics after it moved by one (gfxa, graphics-overlap, dxf-detc).
+- **Fix:** `flexure()` mounts the chart only through `viz.flexStress` (the screen card, whose Download DXF is `bldS`). Without the viz modules there is no chart, and the other graphics keep their order and their DXFs.
+- **Check:** engine gfxa, graphics-overlap, dxf-detc pass; smoke steel-bridge-flex-stress passes.

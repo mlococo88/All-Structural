@@ -321,7 +321,7 @@
       mk('STRENGTH I FACTORED STRESSES, KSI (TENSION +)', ser(Dd.st));
       return { D: E.D, title: 'Flange stresses along the girder', file: 'flexure-stresses', pick: (x, y) => nearest(xr.map(v => (fin(v) ? v : 1e9)), E.pick(x, y)), selMark: k => E.selMark(xr[k]), note: 'Values are the rows of the results table (each worked in its location\'s steps).' };
     };
-    if (viz && viz.flexStress) viz.flexStress(Sx, o, { build: bldS }); else G.mount(Sx, bldS, { key: 'fxs', selected: sel, onSelect: k => o.onSelect && o.onSelect(k) });
+    if (viz && viz.flexStress) viz.flexStress(Sx, o, { build: bldS });   // F2PF (2026-12-09): only in the data-viz style (its data are ui/alonggfx.js stressData); without it no chart, and the graphics after it keep their order
     // f_bu vs F_nc (and every check's demand and capacity) at the selected location
     const flangeCk = (r.checks || []).filter(q => q.unit === 'ksi' && fin(q.demand) && fin(q.capacity) && q.inUse !== false);
     const bldB = () => {

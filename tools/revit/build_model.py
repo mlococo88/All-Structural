@@ -3,7 +3,7 @@
 # run tools/revit/update_dyn.py after every change to this file, or Revit runs the old code.
 #
 # IN[0]  path to the model file (.json) an All-Structural app downloaded
-# IN[1]  stages: "all", or any of the stage names in the file (e.g. "concrete", "steel", "deck", "studs", "rebar") - or "cleanup" alone
+# IN[1]  stages: "all", or any of the stage names in the file (e.g. "concrete", "steel", "deck", "studs", "rebar", "sheets") - or "cleanup" alone
 # IN[2]  True = build.  False = only check the file, the family template and the bar types
 # IN[3]  (optional) full path of a Structural Foundation family template (.rft) if the script can't find one
 #
@@ -307,6 +307,294 @@ def frame(F):
     T.BasisY = Z.CrossProduct(X)
     T.BasisZ = Z
     return T
+
+
+# ------------------------------------------------------------ sheets (optional "sheets" block, FORMAT.md)
+# Grids (plan lines, named), vertical reference planes (named, for dimensions), views (a plan, sections), dimension strings between
+# grids and planes, and sheets with the views placed on the first title block loaded. Everything is named with the tag (views
+# "<TAG> name", sheets "<TAG>-S01", planes "<TAG> name"; grids carry the Comments tag), so a new run replaces the last one.
+SCALES = [12, 16, 24, 32, 48, 64, 96, 120, 192, 240, 360, 480, 600, 720, 960, 1200, 2400]
+ROW = 0.375 / 12.0          # paper distance between dimension rows: 3/8 in (ft)
+DEF_SHEET = (34.0 / 12, 22.0 / 12)   # paper size used when the sheet has no title block (ANSI D, ft)
+
+
+def num(v, d=0.0):
+    try:
+        return float(v)
+    except Exception:
+        return d
+
+
+def P3(a):
+    return XYZ(float(a[0]), float(a[1]), float(a[2]) if len(a) > 2 else 0.0)
+
+
+def mul(v, k):
+    return XYZ(v.X * k, v.Y * k, v.Z * k)
+
+
+def unit(v):
+    l = v.GetLength()
+    return mul(v, 1.0 / l) if l > 1e-12 else v
+
+
+def view_type(kind):
+    fams = {'plan': ['StructuralPlan', 'FloorPlan'], 'section': ['Section']}[kind]
+    types_ = list(FilteredElementCollector(doc).OfClass(ViewFamilyType))
+    for f in fams:
+        for t in types_:
+            try:
+                if t.ViewFamily == getattr(ViewFamily, f):
+                    return t
+            except Exception:
+                pass
+    raise Exception('no {} view type in this project'.format(kind))
+
+
+def clear_sheets():
+    ids = List[ElementId]()
+    for v in list(FilteredElementCollector(doc).OfClass(ViewSheet)):
+        if str(num_str(lambda: v.SheetNumber)).startswith(TAG + '-S'):
+            ids.Add(v.Id)
+    for cls in (ViewPlan, ViewSection):
+        for v in list(FilteredElementCollector(doc).OfClass(cls)):
+            if nm(v).startswith(TAG + ' '):
+                ids.Add(v.Id)
+    for r in list(FilteredElementCollector(doc).OfClass(ReferencePlane)):
+        if nm(r).startswith(TAG + ' '):
+            ids.Add(r.Id)
+    if ids.Count:
+        doc.Delete(ids)
+        doc.Regenerate()
+    return ids.Count
+
+
+def num_str(f):
+    try:
+        return f() or ''
+    except Exception:
+        return ''
+
+
+def make_grid(g):
+    a, b = P3(g['a']), P3(g['b'])
+    gr = Grid.Create(doc, Line.CreateBound(XYZ(a.X, a.Y, 0.0), XYZ(b.X, b.Y, 0.0)))
+    for n in (g['name'], TAG + '-' + g['name']):
+        try:
+            gr.Name = n
+            break
+        except Exception:
+            pass
+    set_comment(gr, 'SHEETS', g['name'])
+    return gr
+
+
+def make_plane(q, view):
+    a, b = P3(q['a']), P3(q['b'])
+    rp = doc.Create.NewReferencePlane(a, b, XYZ(0, 0, 1), view)
+    try:
+        rp.Name = TAG + ' ' + q['name']
+    except Exception:
+        pass
+    return rp
+
+
+def tagged_ids(keys):
+    ids = List[ElementId]()
+    for el in list(FilteredElementCollector(doc).WhereElementIsNotElementType()):
+        parts = comment(el).split(' | ')
+        if len(parts) > 1 and parts[0] == TAG and parts[1] in keys:
+            ids.Add(el.Id)
+    return ids
+
+
+def make_view(v, lvl):
+    if v['kind'] == 'plan':
+        vw = ViewPlan.Create(doc, view_type('plan').Id, lvl.Id)
+        z0, z1 = v['z']
+        L = num(lvl.Elevation, PRJ['level']['elev'])
+        try:
+            r = vw.GetViewRange()
+            for pl, off in ((PlanViewPlane.TopClipPlane, z1 - L + 10), (PlanViewPlane.CutPlane, z1 - L + 5),
+                            (PlanViewPlane.BottomClipPlane, z0 - L - 2), (PlanViewPlane.ViewDepthPlane, z0 - L - 5)):
+                r.SetLevelId(pl, lvl.Id)
+                r.SetOffset(pl, off)
+            vw.SetViewRange(r)
+        except Exception as ex:
+            log('  {}: view range not set ({})'.format(v['name'], first_line(ex)))
+        (x0, y0), (x1, y1) = v['xy']
+        bb = BoundingBoxXYZ()
+        bb.Min = XYZ(x0, y0, z0 - 10)
+        bb.Max = XYZ(x1, y1, z1 + 10)
+        vw.CropBox = bb
+        ext = (x1 - x0, y1 - y0)
+    else:
+        O, X, Y = P3(v['o']), unit(P3(v['x'])), unit(P3(v['up']))
+        T = Transform.CreateTranslation(O)
+        T.BasisX = X
+        T.BasisY = Y
+        T.BasisZ = X.CrossProduct(Y)
+        bb = BoundingBoxXYZ()
+        bb.Transform = T
+        bb.Min = XYZ(v['w'][0], v['h'][0], -float(v['depth']))
+        bb.Max = XYZ(v['w'][1], v['h'][1], 0.0)
+        vw = ViewSection.CreateSection(doc, view_type('section').Id, bb)
+        ext = (v['w'][1] - v['w'][0], v['h'][1] - v['h'][0])
+    try:
+        vw.Name = TAG + ' ' + v['name']
+    except Exception as ex:
+        log('  view name {}: {}'.format(v['name'], first_line(ex)))
+    for k, val in (('CropBoxActive', True), ('CropBoxVisible', False)):
+        try:
+            setattr(vw, k, val)
+        except Exception:
+            pass
+    try:
+        vw.DetailLevel = ViewDetailLevel.Fine
+    except Exception:
+        pass
+    if v.get('hide'):
+        ids = tagged_ids(set(v['hide']))
+        if ids.Count:
+            try:
+                vw.HideElements(ids)
+            except Exception as ex:
+                log('  {}: elements not hidden ({})'.format(v['name'], first_line(ex)))
+    return vw, ext
+
+
+def make_dim(vw, d, refs, scale):
+    """d = {refs: [names], at: a point on the base line, dir: the line direction, away: the offset direction, rows: offset in rows}"""
+    ra = ReferenceArray()
+    n = 0
+    for k in d['refs']:
+        r = refs.get(k)
+        if r is None:
+            raise Exception('no grid or plane named ' + k)
+        ra.Append(r)
+        n += 1
+    if n < 2:
+        raise Exception('fewer than 2 references')
+    off = float(d.get('rows', 1)) * ROW * scale
+    A = P3(d['at']).Add(mul(unit(P3(d['away'])), off))
+    B = A.Add(unit(P3(d['dir'])))
+    return doc.Create.NewDimension(vw, Line.CreateBound(A, B), ra)
+
+
+def pick_scale(ext, room):
+    for k in SCALES:
+        if ext[0] / k <= room[0] and ext[1] / k <= room[1]:
+            return k
+    return SCALES[-1]
+
+
+def build_sheets(S, made, lvl):
+    n0 = clear_sheets()
+    if n0:
+        log('Sheets: removed {} views, sheets and planes from the last run'.format(n0))
+    # title block: the first one loaded
+    tb = None
+    try:
+        tb = FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsElementType().FirstElement()
+    except Exception:
+        tb = None
+    log('Sheets: title block {}'.format('"{}"'.format(nm(tb)) if tb is not None else 'none loaded (sheets without one; paper 34 x 22 in assumed)'))
+    refs = {}
+    for g in S.get('grids', []):
+        gr = attempt_s(made, 'grids', g['name'], lambda g=g: make_grid(g))
+        if gr is not None:
+            refs[g['name']] = Reference(gr)
+    views = {}
+    for v in S.get('views', []):
+        r = attempt_s(made, 'views', v['name'], lambda v=v: make_view(v, lvl))
+        if r is not None:
+            views[v['id']] = r
+    pv = next((views[v['id']][0] for v in S.get('views', []) if v['kind'] == 'plan' and v['id'] in views), None)
+    for q in S.get('planes', []):
+        rp = attempt_s(made, 'reference planes', q['name'], lambda q=q: make_plane(q, pv))
+        if rp is not None:
+            refs[q['name']] = rp.GetReference()
+    doc.Regenerate()
+    # the paper: the first sheet's outline (its title block), else 34 x 22 in
+    sheets = []
+    def new_sheet(num_, name):
+        sh = ViewSheet.Create(doc, tb.Id if tb is not None else ElementId.InvalidElementId)
+        sh.SheetNumber = '{}-S{:02d}'.format(TAG, num_)
+        sh.Name = name
+        sheets.append(sh)
+        return sh
+    count = [0]
+    def next_no():
+        count[0] += 1
+        return count[0]
+    paper = None
+    plans = []
+    for sd in S.get('sheets', []):
+        vs = [v for v in S.get('views', []) if v['id'] in sd['views'] and v['id'] in views]
+        if not vs:
+            continue
+        sh = attempt_s(made, 'sheets', sd['name'], lambda sd=sd: new_sheet(next_no(), sd['name']))
+        if sh is None:
+            continue
+        if paper is None:
+            doc.Regenerate()
+            try:
+                o = sh.Outline
+                paper = (num(o.Min.U), num(o.Min.V), num(o.Max.U) - num(o.Min.U), num(o.Max.V) - num(o.Min.V))
+            except Exception:
+                paper = None
+            if not paper or paper[2] < 0.5 or paper[3] < 0.5:
+                paper = (0.0, 0.0) + DEF_SHEET
+            log('Sheets: paper {:.1f} x {:.1f} in'.format(paper[2] * 12, paper[3] * 12))
+        plans.append((sh, sd, vs))
+    if paper is None:
+        return
+    u0, v0, W, H = paper
+    room = (W * 0.80, H * 0.76)          # left of a title strip on the right, above one at the bottom
+    cu, top = u0 + W * 0.04 + room[0] / 2, v0 + H * 0.92
+    gap = 0.1                            # paper ft between stacked views (titles)
+    for sh, sd, vs in plans:
+        # one scale for the views of a sheet; stacked from the top; a view that does not fit goes to a continuation sheet
+        rows_ = [float(max([d.get('rows', 1) for d in v.get('dims', [])] or [0])) + 1.0 for v in vs]
+        k = max(pick_scale(views[v['id']][1], (room[0], room[1] - (r * ROW + gap))) for v, r in zip(vs, rows_))
+        cur, y, part = sh, top, 1
+        for v, r in zip(vs, rows_):
+            vw, ext = views[v['id']]
+            try:
+                vw.Scale = k
+            except Exception as ex:
+                log('  {}: scale not set ({})'.format(v['name'], first_line(ex)))
+            for d in v.get('dims', []):
+                attempt_s(made, 'dimensions', '{} {}'.format(v['name'], d.get('name', '')), lambda vw=vw, d=d: make_dim(vw, d, refs, k))
+            h = ext[1] / k + r * ROW + gap
+            if y - h < v0 + H * 0.12 and y < top - 1e-9:
+                part += 1
+                cur = attempt_s(made, 'sheets', sd['name'], lambda: new_sheet(next_no(), '{} ({})'.format(sd['name'], part)))
+                if cur is None:
+                    break
+                y = top
+            c = XYZ(cu, y - h / 2, 0.0)
+            ok = True
+            try:
+                ok = Viewport.CanAddViewToSheet(doc, cur.Id, vw.Id)
+            except Exception:
+                ok = True
+            if ok is False:
+                log('FAILED viewports {}: Revit will not place it on {}'.format(v['name'], sd['name']))
+                continue
+            attempt_s(made, 'viewports', v['name'], lambda cur=cur, vw=vw, c=c: Viewport.Create(doc, cur.Id, vw.Id, c))
+            y -= h
+        log('  {}: 1" = {}\' ({}){}'.format(sd['name'], k / 12.0 if k % 12 else k // 12, '1:{}'.format(k), '' if part == 1 else ', on {} sheets'.format(part)))
+
+
+def attempt_s(made, kind, label, fn):
+    try:
+        r = fn()
+        made[kind] = made.get(kind, 0) + 1
+        return r
+    except Exception as ex:
+        log('FAILED {} {}: {}'.format(kind, label, first_line(ex)))
+        return None
 
 
 # ------------------------------------------------------------ builders
@@ -667,6 +955,9 @@ for c in COMPS + INSTS:
         STAGES.append(c['stage'])
 if BARS:
     STAGES.append('rebar')
+SHEETS = D.get('sheets')
+if SHEETS:
+    STAGES.append('sheets')   # views, dimensions and sheets: last, they show the elements built before
 stages = [str(s).lower() for s in (IN[1] if isinstance(IN[1], list) else [IN[1]])]
 if 'all' in stages:
     stages = list(STAGES)
@@ -698,6 +989,9 @@ else:
                 ids.Add(f.Id)
         doc.Delete(ids)
         log('Cleanup: deleted {} elements and families'.format(ids.Count))
+        n = clear_sheets()
+        if n:
+            log('Cleanup: deleted {} views, sheets and reference planes'.format(n))
         stages = []
     LVL = get_level(PRJ['level']['name'], PRJ['level']['elev'])
     made = {}
@@ -719,6 +1013,8 @@ else:
     keys = set(c['id'] for c in COMPS + INSTS if c['stage'] in stages)
     if any(c['kind'] == 'family' and c['stage'] in stages for c in COMPS) or 'rebar' in stages:
         keys.add('REBAR')   # bars live in the concrete, so they go when it is rebuilt
+    if 'sheets' in stages:
+        keys.add('SHEETS')   # the grids of the sheets stage (its views, sheets and planes go by name in build_sheets)
     if keys:
         ids = List[ElementId]()
         for el in list(FilteredElementCollector(doc).WhereElementIsNotElementType()):
@@ -752,6 +1048,11 @@ else:
             attempt(st + ' (placed)', c['id'], lambda c=c: make_instances(c))
     if 'rebar' in stages:
         build_rebar(BARS, made)
+    if 'sheets' in stages:
+        try:
+            build_sheets(SHEETS, made, LVL)
+        except Exception as ex:
+            log('FAILED sheets: {}'.format(first_line(ex)))
     TM.TransactionTaskDone()
     for k in sorted(made):
         log('Made {}: {}'.format(k, made[k]))

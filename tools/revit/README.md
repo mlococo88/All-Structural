@@ -14,7 +14,7 @@ replaces what the last run made. The tag comes from the model file.
 
 | File | What it is |
 |---|---|
-| `AllStructural_Build.dyn` | The Dynamo graph. This is the file you open. It embeds a copy of `build_model.py`. |
+| `AllStructural_Build.dyn` | The Dynamo graph. This is the file you open. It embeds a copy of `build_model.py`. The apps offer it for download from `shared/revit-dyn.js`, which `update_dyn.py` writes. |
 | `build_model.py` | The script inside the graph, as a plain file (only needed if the graph won't open). |
 | `sample-model.json` | A small sample model (one girder under a slab, studs, bearing plates, 2 bars) for a first test run. |
 | `FORMAT.md` | The model-file format, for app developers. |
@@ -24,6 +24,7 @@ replaces what the last run made. The tag comes from the model file.
 ## One-time setup (about 10 minutes)
 
 1. Make a folder `C:\AllStructural` and copy `AllStructural_Build.dyn` into it. Put the model file next to it.
+   Both can be downloaded from the app: Steel Bridge, 3D view tab, Export to Revit, "Download Revit model (.json)" and "Download Dynamo graph (.dyn)".
 2. Start Revit. For a first test use a new project from the **Structural** template (US imperial), not a real job file. Save it.
 3. Manage tab › Visual Programming › **Dynamo**. Open `C:\AllStructural\AllStructural_Build.dyn`.
 4. Bottom-left of the Dynamo window: set the run mode to **Manual**.
@@ -54,6 +55,14 @@ The graph has six boxes:
 10. Switch **3 · Run** back to False right away.
 
 The log is also saved as `build_log.txt` next to the model file.
+
+## Sheets
+
+A model file with a `sheets` block (Steel Bridge: always) has a last stage, **sheets**. It makes grids (G1…, A1, P1…, A2), reference
+planes for the dimensions, a framing plan, one elevation per girder and a typical section, with dimension strings, and places them on
+sheets `<TAG>-S01`… with the **first title block loaded** in the project (load yours before the run; without one the sheets have none).
+Re-running `["sheets"]` deletes and remakes them, so edits you make on those views and sheets are lost: duplicate a view or a sheet
+before you annotate it. Any line starting **FAILED** (a view, a dimension, a viewport) names what Revit refused: send the log.
 
 ## Look at it
 

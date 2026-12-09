@@ -201,7 +201,8 @@
       <div class="v3d-bar"><label for="v3d_rtag">Tag</label><input id="v3d_rtag" size="10" maxlength="16" value="${esc(tag)}">
       ${dg ? `<label><input type="checkbox" id="v3d_rplace"${on ? ' checked' : ''}> Place by Bridge Geometry</label>` : ''}
       <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}"${on ? ' disabled title="Not used: the bridge is placed by Bridge Geometry\'s top of deck."' : ''}>
-      <button type="button" id="v3d_rvt">Download Revit model (.json)</button></div>
+      <button type="button" id="v3d_rvt">Download Revit model (.json)</button>
+      <button type="button" id="v3d_rdyn" title="The Dynamo graph that builds the model file in Revit (tools/revit/AllStructural_Build.dyn)">Download Dynamo graph (.dyn)</button></div>
       <div id="v3d-rvt-msg"></div>
       <p class="note">What is exported: each girder's plates (field sections as built), the deck slab with its haunches, the barriers, curbs, sidewalks and median,
       the stiffeners and connection plates, the cross-frames (angles from the Cross-frames tab) or diaphragms, the shear studs (Studs tab pitch zones), the bearings
@@ -221,8 +222,17 @@
       The bearings are 20 × 4 × 16 in placeholder blocks and the railings and fences schematic (as drawn here); entered barriers are blocks of their width and 34 in high
       (enter a barrier's geometry, or a standard railing, for its true outline). Each steel piece's Weight parameter is its solid volume × 490 lb/ft³ (a quantity for
       schedules, not a design value).</p>
-      <p class="note">In Revit: open tools/revit/AllStructural_Build.dyn in Dynamo, point it at the downloaded file and run it (tools/revit/README.md). Each element's
-      Comments start with the tag, so a new run replaces the last one.</p></details>`;
+      <p class="note"><b>Sheets</b> (stage "sheets", built last): grids on the girder lines (G1…) and bearing lines (A1, P1…, A2); reference planes square to each
+      girder at its bearings and field splices, and at the deck edges; a framing plan (deck and appurtenances hidden) with the girder spacing, the spans along the
+      rightmost girder and the overall length; one elevation per girder (seen from its right side, stations to the right; per span where its plan line bends off
+      its chord) with bearings and splices, then spans, dimensioned along the girder; a typical section at mid-span 1 of G1 looking up-station with the deck
+      edges and girder spacing. They go on sheets &lt;tag&gt;-S01… with the first title block loaded in the Revit project (34 × 22 in paper assumed without one), each sheet at
+      the largest standard scale that fits; elevations stacked, continued on another sheet when full. Dimensions measure the model in Revit (between
+      the grids and planes), so they show the geometry exported; no tags or notes yet.</p>
+      <p class="note">In Revit: put the model file and the Dynamo graph (both buttons above; the graph is also tools/revit/AllStructural_Build.dyn) in one folder.
+      Manage › Visual Programming › Dynamo, open the graph, run mode Manual (Python engine CPython3 if asked); node 1: Browse… to the model file; node 3 False, Run (a check,
+      builds nothing, read the Log); then node 3 True, Run (builds), and back to False. The log is also saved as build_log.txt next to the model file. Full steps:
+      tools/revit/README.md. Each element's Comments start with the tag, so a new run replaces the last one.</p></details>`;
   }
   function rvtWire(host, ctx) {
     const st = ctx.ui.v3d.rvt, d = host.querySelector('#v3d-rvt'); if (!d) return;
@@ -230,6 +240,10 @@
     host.querySelector('#v3d_rtag').addEventListener('change', e => { st.tag = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
     host.querySelector('#v3d_relev').addEventListener('change', e => { st.elev = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
     const pb = host.querySelector('#v3d_rplace'); if (pb) pb.addEventListener('change', e => { st.flat = !e.target.checked; ctx.saveUi && ctx.saveUi(); d.outerHTML = rvtCard(ctx, window.SBDDrawingsUI && window.SBDDrawingsUI.results ? window.SBDDrawingsUI.results(ctx.P) : null); rvtWire(host, ctx); });   // the card again: its placement note follows the box
+    host.querySelector('#v3d_rdyn').addEventListener('click', () => {   // REVX-3 (2026-12-09): the builder graph (shared/revit-dyn.js)
+      const msg = host.querySelector('#v3d-rvt-msg');
+      if (!window.SharedRevitDyn) { msg.innerHTML = '<div class="alert err">The Dynamo graph is not loaded (shared/revit-dyn.js).</div>'; return; }
+      window.SharedRevitDyn.download(); msg.innerHTML = `<p class="note">Downloaded the Dynamo graph (${esc(window.SharedRevitDyn.file)}).</p>`; });
     host.querySelector('#v3d_rvt').addEventListener('click', () => {
       const msg = host.querySelector('#v3d-rvt-msg'), tag = host.querySelector('#v3d_rtag').value.trim(), ev = host.querySelector('#v3d_relev').value.trim();
       st.tag = tag; st.elev = ev; ctx.saveUi && ctx.saveUi();

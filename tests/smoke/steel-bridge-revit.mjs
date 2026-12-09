@@ -34,6 +34,10 @@ try {
   const nb = await p.evaluate(() => (JSON.parse(localStorage.getItem('sbd2.project.current')) || window.SBDModel.defaultProject()).xs.nb);
   assert.equal(D.components.filter(c => /^G\d+$/.test(c.id)).length, nb);
   const m1 = await p.evaluate(() => document.querySelector('#v3d-rvt-msg').textContent); assert.match(m1, /Downloaded \(placed flat\): \d+ girders/);
+  // REVX-3: the Dynamo graph, byte for byte the repo's tools/revit/AllStructural_Build.dyn
+  { const [dd] = await Promise.all([p.waitForEvent('download'), p.click('#v3d_rdyn')]); assert.equal(dd.suggestedFilename(), 'AllStructural_Build.dyn');
+    assert.equal(fs.readFileSync(await dd.path(), 'utf8'), fs.readFileSync(path.join(REPO, 'tools/revit/AllStructural_Build.dyn'), 'utf8'), '.dyn downloaded = repo file');
+    assert.match(await p.evaluate(() => document.querySelector('#v3d-rvt-msg').textContent), /Downloaded the Dynamo graph/); }
   await p.reload(); await p.waitForSelector('#tabBar [data-otab="3d"]'); await p.click('#tabBar [data-otab="3d"]'); await p.waitForSelector('#v3d_rtag');
   const kept = await p.evaluate(() => [document.querySelector('#v3d_rtag').value, document.querySelector('#v3d_relev').value, document.querySelector('#v3d-rvt').open]);
   assert.deepEqual(kept, ['SB7', '250', true]);

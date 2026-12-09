@@ -37,6 +37,7 @@
          M.comp({ id, name, kind?: 'family' | 'directshape', category?, material, stage, info?, params?, polys })
          M.inst({ id, name, category?, material, stage, info?, params?, poly, at: [{ o, x, z, params? }], merge? })
          M.bar({ mark, size, host, partition, where?, segs: [{ t: 'L', a, b } | { t: 'A', a, b, m }] })
+         M.setSheets({ grids, planes, views, sheets })   REVX-4 (2026-12-09): the optional sheets block (FORMAT.md), checked: names unique, references and views exist
        write(M)                       the model file text: ASCII only, coordinates rounded to 1e-6 ft (LESSONS.md)
        read(text)                     parse + format check (throws on a wrong format / version)
        download(text, fileName)       browser only: saves the file
@@ -201,6 +202,14 @@
       M.instances.push({ id: c.id, name: c.name || c.id, category: CAT[c.category] || c.category || CAT.generic, material: c.material || 'steel', stage: c.stage || 'steel', info: c.info || '',
         params: strP(c.params), merge: !!c.merge, poly: c.poly, at: (c.at || []).map(F => ({ o: F.o, x: F.x, z: F.z, ...(F.params ? { params: strP(F.params) } : {}) })) }); return M; };
     M.bar = b => { M.rebar.push({ mark: b.mark, size: b.size, host: b.host, partition: b.partition || '', where: b.where || '', segs: b.segs }); return M; };
+    /* REVX-4 (2026-12-09): the optional sheets block (FORMAT.md "sheets"): grids, reference planes, views with dimension strings, sheets.
+       Checked here: unique grid / plane / view names and ids, every dimension's references and every sheet's views exist. */
+    M.setSheets = S => { const nm = new Set(), ids = new Set(), bad = [];
+      (S.grids || []).concat(S.planes || []).forEach(q => { if (!q.name || nm.has(q.name)) bad.push(`grid or plane name "${q.name}" missing or used twice`); nm.add(q.name); });
+      (S.views || []).forEach(v => { if (!v.id || ids.has(v.id)) bad.push(`view id "${v.id}" missing or used twice`); ids.add(v.id); if (!/^(plan|section)$/.test(v.kind)) bad.push(`view ${v.id}: kind must be plan or section`);
+        (v.dims || []).forEach(d => d.refs.forEach(r => { if (!nm.has(r)) bad.push(`view ${v.id}: dimension reference "${r}" is not a grid or plane`); })); });
+      (S.sheets || []).forEach(sh => sh.views.forEach(v => { if (!ids.has(v)) bad.push(`sheet "${sh.name}": no view "${v}"`); }));
+      if (bad.length) throw new Error('Revit model sheets: ' + bad.join('; ')); M.sheets = S; return M; };
     return M;
   }
   function plain(M) {
@@ -208,7 +217,8 @@
     return { format: M.format, version: M.version, project: M.project, materials: M.materials,
       components: M.components.map(c => ({ ...c, polys: c.polys.map(P) })),
       instances: M.instances.map(c => ({ ...c, poly: P(c.poly), at: c.at.map(F => ({ ...F, o: r6p(F.o), x: r6p(F.x), z: r6p(F.z) })) })),
-      rebar: M.rebar.map(b => ({ ...b, segs: b.segs.map(s => s.t === 'A' ? { t: 'A', a: r6p(s.a), b: r6p(s.b), m: r6p(s.m) } : { t: 'L', a: r6p(s.a), b: r6p(s.b) }) })) };
+      rebar: M.rebar.map(b => ({ ...b, segs: b.segs.map(s => s.t === 'A' ? { t: 'A', a: r6p(s.a), b: r6p(s.b), m: r6p(s.m) } : { t: 'L', a: r6p(s.a), b: r6p(s.b) }) })),
+      ...(M.sheets ? { sheets: M.sheets } : {}) };   // REVX-4 (2026-12-09): the optional sheets block (FORMAT.md), as the app gave it
   }
   /* ASCII only (\uXXXX escapes): Windows code pages break on the degree and foot marks otherwise (LESSONS.md) */
   const write = M => JSON.stringify(plain(M)).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
