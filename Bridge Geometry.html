@@ -666,11 +666,11 @@
         <button class="sm ghost" id="bgx_export" type="button" title="Download the same LL &amp; DL geometry hand-off as a JSON file (for another browser or device, or the calc package).">Export hand-off (JSON)</button>
       </div>
       <p class="note" style="margin:2px 0 0;"><b>Last sent:</b> <span id="bgHoSent"></span></p></div>
-      <!-- DKG (2026-12-09): the deck geometry for the Steel Bridge app's Revit export (HANDOFF.md §4.18) -->
-      <div class="bgHoRow"><b>Deck geometry</b> <span class="bgHoFrom">to Steel Bridge Design</span>
-      <p class="note" style="margin:2px 0 0;">Top of deck over every girder line, the deck edges and the crown, every 5 ft or less along each span (plan coordinates and elevations), for the Steel Bridge app's Export to Revit. It places the girders, deck and cross-frames on the alignment, profile and cross slope. Steel Bridge only stores it when you pull it: no design input there changes.</p>
+      <!-- DKG (2026-12-09): the deck geometry for the Steel and Prestressed Bridge apps' Revit export (HANDOFF.md §4.18; the PS app added 2026-12-09) -->
+      <div class="bgHoRow"><b>Deck geometry</b> <span class="bgHoFrom">to Steel Bridge Design and Prestressed Bridge Design</span>
+      <p class="note" style="margin:2px 0 0;">Top of deck over every girder line, the deck edges and the crown, every 5 ft or less along each span (plan coordinates and elevations), for the Steel and Prestressed Bridge apps' Export to Revit. It places the girders, deck and the other pieces on the alignment, profile and cross slope. One send serves both apps (one shared channel); each app only stores it when you pull it there: no design input there changes.</p>
       <div class="prjRow">
-        <button class="sm ghost" id="bgdg_send" type="button" title="Send the deck geometry (top of deck over each girder, the deck edges and the crown, along each span) to the Steel Bridge app (apps/steel-bridge). You see a summary first; Steel Bridge asks again before storing it.">Send to Steel Bridge</button>
+        <button class="sm ghost" id="bgdg_send" type="button" title="Send the deck geometry (top of deck over each girder, the deck edges and the crown, along each span) to the Steel Bridge app (apps/steel-bridge) and the Prestressed Bridge app (apps/ps-bridge). You see a summary first; each app asks again before storing it.">Send to Steel / Prestressed Bridge</button>
         <button class="sm ghost" id="bgdg_export" type="button" title="Download the same deck geometry hand-off as a JSON file.">Export hand-off (JSON)</button>
       </div>
       <p class="note" style="margin:2px 0 0;"><b>Last sent:</b> <span id="bgHoDg"></span></p></div>
@@ -5836,7 +5836,7 @@ else { setStatus('autosave OFF — browser storage blocked here. Use Export JSON
       'Each span runs from its start bearing line to its end bearing line'+(E.frameInfo().poly?' (girders chorded span by span: straight within each span)':' (girders parallel to the abutment-to-abutment chord)')+'. Between the points sent, the deck is taken as varying linearly.',
       'Beam seats are this tool\'s (Bridge tab depths: slab, minimum haunch, camber, beam depth, bearing'+(E.seatTerms().on?', with the sag and cross-slope seat terms':'')+'), for information.'
     ];
-    if(!sameN) notes.push('The spans have different girder counts: Steel Bridge needs the same count in every span.');
+    if(!sameN) notes.push('The spans have different girder counts: Steel Bridge and Prestressed Bridge need the same count in every span.');
     const payload={_schema:'bridge-deck-geometry', schemaVersion:1, producer:'Bridge Geometry', producerFile:'Bridge Geometry.html', producedAt:new Date().toISOString(),
       project, units:{plan:'ft', elev:'ft', offset:'ft', depth:'in', skew:'deg'}, notes,
       coords:{x:'Easting', y:'Northing', basis:'point of beginning (Alignment tab), ground distance'},
@@ -5857,12 +5857,12 @@ else { setStatus('autosave OFF — browser storage blocked here. Use Export JSON
     e.textContent=g&&g.producer==='Bridge Geometry'&&g.producedAt? new Date(g.producedAt).toLocaleString()+((g.project&&g.project.name)?' ('+g.project.name+')':'')+', from this browser.' : 'nothing sent from this browser yet.'; }
   function go(file){
     const r=bgdgBuild(); if(r.error){ alert('Deck geometry not sent: '+r.error); return; }
-    if(!r.sameN&&!confirm('The spans have different girder counts; Steel Bridge will refuse this hand-off. Continue?')) return;
-    if(!confirm((file?'Export':'Send')+' the deck geometry to Steel Bridge Design?\n\n'+r.summary.join('\n')+'\n\nNotes sent with it:\n- '+r.payload.notes.join('\n- '))) return;
+    if(!r.sameN&&!confirm('The spans have different girder counts; Steel Bridge and Prestressed Bridge will refuse this hand-off. Continue?')) return;
+    if(!confirm((file?'Export':'Send')+' the deck geometry to Steel Bridge Design and Prestressed Bridge Design?\n\n'+r.summary.join('\n')+'\n\nNotes sent with it:\n- '+r.payload.notes.join('\n- '))) return;
     if(!window.BridgeXfer){ alert('Hand-off helper is not available.'); return; }
     const res=file?BridgeXfer.exportFile('deckGeometry', r.payload):BridgeXfer.publish('deckGeometry', r.payload, 'Bridge Geometry', 'Bridge Geometry.html');
     if(res.error){ alert('Not sent: '+res.error); return; }
-    setStatus(file?'deck geometry hand-off JSON exported':'deck geometry sent — in the Steel Bridge app: Project tab, Hand-offs, "Pull from Bridge Geometry"'); hoLine();
+    setStatus(file?'deck geometry hand-off JSON exported':'deck geometry sent — in the Steel Bridge app: Project tab, Hand-offs, "Pull from Bridge Geometry"; in the Prestressed Bridge app: Project tab, Hand-offs, "Pull deck geometry from Bridge Geometry"'); hoLine();
   }
   const bs=document.getElementById('bgdg_send'), be=document.getElementById('bgdg_export');
   if(bs) bs.addEventListener('click',()=>go(false)); if(be) be.addEventListener('click',()=>go(true));

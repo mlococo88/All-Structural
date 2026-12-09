@@ -504,7 +504,7 @@
     if (a === 'go3d') { if (e) e.preventDefault(); const t = document.querySelector('#tabBar [data-otab="3d"]'); if (t) t.click(); return false; }
     if (a === 'dgPull' || a === 'dgFile') { if (!DGX()) { alert('The deck geometry reader is not loaded.'); return false; }
       if (a === 'dgPull') { const r = BX().read(DGX().CH, DGX().SCHEMA, DGX().VER);
-        if (r.error) { alert(r.empty ? 'Nothing has been sent yet. In Bridge Geometry: Project tab, Hand-offs, "Send to Steel Bridge"; or use "Import hand-off (JSON)".' : `Cannot use the deck geometry hand-off: ${r.error}`); return false; }
+        if (r.error) { alert(r.empty ? 'Nothing has been sent yet. In Bridge Geometry: Project tab, Hand-offs, "Send to Steel / Prestressed Bridge"; or use "Import hand-off (JSON)".' : `Cannot use the deck geometry hand-off: ${r.error}`); return false; }
         pend = { kind: 'dg', pl: r.payload, via: 'shared browser storage' }; showDg(); return false; }
       const f = b.parentNode.querySelector('[data-ho="dgInput"]'); if (f) { f.value = ''; f.onchange = () => { const file = f.files && f.files[0]; if (!file) return;
         BX().importFile(file, DGX().SCHEMA, DGX().VER, r => { if (r.error) { alert(`Cannot import the hand-off file: ${r.error}`); return; } pend = { kind: 'dg', pl: r.payload, via: `file ${file.name}` }; showDg(); }); }; f.click(); } return false; }
