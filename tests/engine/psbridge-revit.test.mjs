@@ -39,7 +39,7 @@ test('default project: mesh check; deck at the entered elevation; slab and girde
     near(c.polys.reduce((a, p) => a + R.volume(p), 0), outlineArea(q) * (q.x1 - q.x0) / 1728, 1e-6, `S${q.s}_G${q.g} volume`);
     // the girder's soffit at elev − (deck top − girder soffit) / 12
     near(Math.min(...c.polys[0].v.map(p => p[2])), 250 - (G.deck.yTop - q.yBot) / 12, 1e-9, 'girder soffit'); });
-  assert.deepEqual(J(r.counts), { girders: 5, deck: 1, appurtenances: 2, bearings: 10 });
+  assert.deepEqual(J(r.counts), { girders: 5, deck: 1, appurtenances: 2, bearings: 10, strands: 200, stirrups: r.counts.stirrups, 'splitting bars': r.counts['splitting bars'] }); assert.ok(r.counts.stirrups > 0);
 });
 
 test('every library section: closed solids, convex end caps (no triangle), volume = (outline − voids) × length', () => {
@@ -71,5 +71,31 @@ test('2-span continuous, 15° skew: closure pour, diaphragms, barrier by its geo
   const x = spawnSync('python3', [path.join(ROOT, 'tools/revit/mock_revit.py'), fn], { encoding: 'utf8', maxBuffer: 64e6 }); assert.equal(x.status, 0, x.stdout.slice(-3000) + x.stderr);
   const log = x.stdout.split('---')[1]; assert.ok(!/FAILED/.test(log), log.slice(-2000));
   [`Made girders: 10`, 'Made deck: 1', 'Made appurtenances: 2', `Made diaphragms: ${r.counts.diaphragms + 1}`, `Made bearings: ${r.counts.bearings}`].forEach(t => assert.ok(log.includes(t), t + '\n' + log.slice(-1500)));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// REVX-R (2026-12-09, engineer's decision (c)): strands and mild reinforcement as hosted Rebar
+test('rebar: every strand of every girder (the engine count), draped through its hold-down points, debonded in its mark; stirrups and splitting steel by hand', () => {
+  const P = project(P0 => { P0.base.opt.stirAv = 0.40; P0.base.opt.splitAv = 0.31; }), r = RV.build(P, { tag: 'PB1', elev: 100 }), G = V3.geom(P);
+  assert.ok(r.ok, r.errors.join('; ')); const bars = r.M.rebar;
+  G.girders.forEach(q => { const part = `S${q.s}-G${q.g}`, inp = W.PSBDesign.cellInputs(P, q.k, q.g), Rq = W.PSBHoldDown.compute(inp), ss = Rq.ss;
+    const st = bars.filter(b => b.partition === part && /-PS/.test(b.mark)); assert.equal(st.length, ss.Ntot, `${part} strands = N`);
+    assert.ok(st.every(b => b.host === `S${q.s}_G${q.g}` && b.size === `${String(inp.str.size).replace(/\s*in$/, '')} in strand`), 'host and size');
+    const h = st.filter(b => /-PS-H$/.test(b.mark)); assert.equal(h.length, ss.nh, `${part} draped`);
+    if (ss.nh > 0) { const b = h[0], a = (+ss.hp.frac) * (+inp.L);   // three pieces: end -> hold-down -> hold-down -> end; the hold-downs a from each ℄ bearing
+      assert.equal(b.segs.length, 3); near(b.segs[0].b[0] - q.xa / 12, a, 1e-6, 'hold-down 1'); near(q.xb / 12 - b.segs[1].b[0], a, 1e-6, 'hold-down 2');
+      near(b.segs[0].a[0], q.x0 / 12, 1e-9, 'strand starts at the girder end'); near(b.segs[2].b[0], q.x1 / 12, 1e-9, 'and ends at the other'); }
+    ss.rows.filter(rw => rw.nd > 0 && rw.dbnd > 0).forEach(rw => assert.ok(st.some(b => b.mark.endsWith(`-PS-D${Math.round(rw.dbnd * 100) / 100}`)), `${part} debonded ${rw.dbnd} ft`));
+    // stirrups: u = 3 in, then s_end within endZoneLen × L of each end, s_int between, to Lin − 3 in (the 3D view's loop)
+    const op = inp.opt, Lin = Math.abs(q.xb - q.xa), eL = op.endZoneLen * inp.L * 12; let n = 0; for (let u = 3; u <= Lin - 3; u += (u <= eL || u >= Lin - eL) ? +op.sEnd : +op.sInt) n++;
+    const sv = bars.filter(b => b.partition === part && /-V$/.test(b.mark)); assert.equal(sv.length, n, `${part} stirrups`); assert.ok(sv.every(b => b.size === '#4'), 'A_v 0.40 / 2 = 0.20: #4');
+    const sp = bars.filter(b => b.partition === part && /-Z$/.test(b.mark)); assert.equal(sp.length, 2 * Math.min(40, Math.round(op.splitN)), `${part} splitting legs`); assert.ok(sp.every(b => b.size === '#5'), '0.31: #5'); });
+  assert.ok(r.warnings.some(w => /stirrups #4/.test(w) && /splitting steel #5/.test(w)), 'sizes stated');
+  assert.equal(RV.build(P, { tag: 'PB1', elev: 100, rebar: false }).M.rebar.length, 0, 'rebar: false');
+  const py = spawnSync('python3', ['--version']); if (py.status !== 0) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'psrb-')), fn = path.join(dir, 'm.json'); fs.writeFileSync(fn, R.write(r.M));
+  const x = spawnSync('python3', [path.join(ROOT, 'tools/revit/mock_revit.py'), fn], { encoding: 'utf8', maxBuffer: 64e6 }); assert.equal(x.status, 0, x.stdout.slice(-3000) + x.stderr);
+  const log = x.stdout.split('---')[1]; assert.ok(!/FAILED/.test(log), log.slice(-2500));
+  assert.match(log, /Created rebar bar type 0\.6 in strand/); assert.match(log, /Made rebar T1-V: \d+/); assert.match(log, /Made rebar T1-PS-H: \d+/);
   fs.rmSync(dir, { recursive: true, force: true });
 });

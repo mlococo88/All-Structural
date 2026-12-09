@@ -51,3 +51,13 @@ None yet. Steel Bridge's export (girders, attachments, deck) follows in its own 
 - **Where:** `model()` gets `M.setSheets(S)`. It checks that grid and plane names and view ids are unique, that every dimension's references are a grid or plane, and that every sheet's views exist; it throws otherwise. `plain()` (and so `write()`) carries `sheets` as given. The header API lists it.
 - **Loaded by (CLAUDE.md §3):** Steel Bridge Design only (tests: revit-export, sb-revit, sb-deckgeo, revit-builder).
 - **Check case:** `tests/engine/sb-revit.test.mjs` "sheets": the default project's block passes `setSheets`, and the file dry-runs in the mock builder (Made sheets 3, views 7, grids 9, reference planes 42, dimensions 15).
+
+## 2026-12-09 — REVX-R: the builder makes strand bar types and U-shaped bars   [tools/revit/build_model.py; no computed results]
+- **Request:** PS Bridge's strands and mild reinforcement in the Revit export (engineer 2026-12-09, decision (c); fixlog/ps-bridge.md REVX-R).
+- **`tools/revit/build_model.py`:**
+  - after `BAR_DIA = {…}`: new `BAR_DIA.update({'0.5 in strand': 0.5, '0.6 in strand': 0.6, '0.7 in strand': 0.7})`.
+  - `bar_type(size, create)`: before `pat = re.compile(r'^(#|no\.?\s*)?\s*' + num + …)` → after `… + re.escape(num) + …` (the same for "#5"; a strand size has a "."); before `for bt in types:` (the diameter match) → after `for bt in ([] if 'strand' in size else types):` (a 0.6 in strand was matched to #5, 0.625 in, within 0.03 in; a 0.5 in strand to #4).
+  - `make_bar(b, host, bt, view)`: before `d1 = (last segment); norm = d0.CrossProduct(d1).Normalize()` → after the first later segment not parallel to the first gives the plane (`c = d0.CrossProduct(d1); if c.GetLength() > 1e-6: norm = c.Normalize(); break`), else as before. A U-shaped stirrup's last leg is parallel to its first: the cross product was zero and every such bar failed ("zero vector").
+- `tools/revit/AllStructural_Build.dyn` and `shared/revit-dyn.js` regenerated (`python3 tools/revit/update_dyn.py`). `tools/revit/FORMAT.md`: the rebar `size` may be a strand size.
+- **Check case:** new test in `tests/engine/revit-builder.test.mjs`: a 0.6 in strand bar ("Created rebar bar type 0.6 in strand", not the mock project's #5) and two U-shaped #4 stirrups ("Made rebar V: 2"; before: FAILED, zero vector). The committed sample model is unchanged.
+- **Tools that use it (§3):** Steel Bridge Design (its bars: none with parallel end legs, no strands; its model file unchanged), Prestressed Bridge Design. Tests run: revit-export, revit-builder, sb-revit, psbridge-revit; smokes steel-bridge-revit, ps-bridge-revit.
