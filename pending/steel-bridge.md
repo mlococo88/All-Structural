@@ -29,7 +29,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 - Auto design: diaphragm shapes (F-5) built 2026-12-09 (ADDIA; the end diaphragm not searched separately, engineer 2026-12-09); per-bay stiffener design (F-6) built 2026-12-09 (ADBAY; only when the tab is per-bay, per girder); steel grade as a design variable built 2026-12-09 (ADGR, GD66 (e): the price per grade a user input, no default prices; flanges + web, no mixing of weathering and painted grades).
 - Revit sheets: built 2026-12-09 (REVX-4: framing plan, girder elevations, typical section, dimensions, first title block loaded). Open: the first run in Revit (send build_log.txt); later, the office title block by name, girder and cross-frame tags, notes.
 - MassDOT exterior sidewalk beam Case I / II (3.5.3.11; DF6 warning today, GD63 (c)).
-- Design-basis manual as a report appendix (F-11).
+- Design-basis manual as a report appendix (F-11): built 2026-12-09 (DBAS, generated from the report's own sections; engineer: "build from the app", the old manual text not ported).
 - Rating: fixed 30 ft headway and the NRL vehicle (shared/moving-load.js, shared/vehicles.js); deck Extreme Event II overhang (A13.4) and minimum reinforcement 5.6.3.3.
 - Blocked on documents (§2): RIDOT / CTDOT / MassDOT standard details (GD38 (e)).
 

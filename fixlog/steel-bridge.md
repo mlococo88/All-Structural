@@ -14104,6 +14104,23 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Prices for 36, 50, 50W and HPS70W give the pairs 50W/50W (the project's), 36/36, 50/36, 50/50, HPS70W/50W, HPS70W/HPS70W.
   - Refine with Lowest cost and an HPS70W price: two runs. The candidates carry their grades and are in cost order. Apply writes the grades and Undo restores them. Grade on Lock gives the run of before.
 
+## 2026-12-09 — DBAS: the Report's "Appendix: design basis by module" (F-11)   [NEW OUTPUT; report only, no computed result changes]
+- **Request:** engineer 2026-12-09, pending item F-11 (the old GirderDetail's per-module "User manual (design basis)"). Answer: "build from the app". The old manual text is not ported: it described the archived app, and much of it no longer matches.
+- **Where (`report/builders.js`):**
+  - `SECTIONS` gains `['dbas', 'Appendix: design basis by module']` between the Cost estimate and the Sign-off. The deck and hybrid lists derive from it.
+  - `model()` makes a placeholder like the Hybrid section's and fills it after every module (`dbasis(B, secs)`). It is not in the Summary's cells model.
+  - `dbasis()`: one subsection per module section included in the report (`DBAS_MODS`: loads, an, defl, sec, hyb, flex, shear, fat, cn, frm, spl, wd, dk, rt), in report order. Each subsection gives:
+    - (1) **Specification:** the articles that section's worked steps cite (`citedRefs([section])`: AASHTO LRFD 10th Ed., MBE 4th Ed., other documents);
+    - (2) **Worked in this report:** each subsection title with its §n.m link. A subsection without an anchor key gets `dbas.<section>.<n>`;
+    - (3) **Assumptions and decisions stated in this section:** the section's notes matching `ASSUME` (assum, decision, conservativ, neglect, not checked, taken as, placeholder, approximat, simplif), deduplicated, each followed by "(stated in §n.m)".
+  - A first subsection, "How this appendix is made", says it is generated and adds no calculation; the worked steps govern.
+  - A section left out of the report is left out of the appendix. The appendix is a section choice like the others (a saved choice without the key: on).
+- **Tests:**
+  - New `tests/engine/sb-report-dbas.test.mjs`.
+  - The section lists and counts updated (+1 section: 19 → 20, deck 20 → 21, the three-left-out case 16 → 17) in the engine tests `sb-report-pr3`, `sb-report-cost`, `sb-deck-report`, `report` and `sb-hybrid-report`, and the smoke tests `steel-bridge-report` and `steel-bridge-report-pr3`.
+  - `sb-hybrid-report` compares the other sections without the appendix, which lists the sections included and so differs by the Hybrid girder's entry.
+- **Check:** on the built-in example the appendix is about 16 kB of text. For example, under Flexure it lists Arts. 3.4.1 … D6.6.2, §9.1–§9.8, and the F_yr note of SBLTB. Every link resolves, there is no duplicate anchor, and the governing rows are unchanged with the appendix on or off.
+
 ## 2026-12-09 — DKG-S: engine/deckgeo.js now uses shared/deck-geometry.js   [moved code; no computed result changes]
 - **What:** the body of `engine/deckgeo.js` (`check`, `record`, `placer`) moved to `shared/deck-geometry.js` (`window.SharedDeckGeo`), so that the PS Bridge app can read the same Bridge Geometry hand-off (fixlog/shared-deck-geometry.md). This file is now a wrapper with the same API, `window.SBDDeckGeo = { SCHEMA, VER, CH, RX, UNITS, check, record, placer }`:
   - `check(pl, P)` passes `{ L: P.spans.lengths, nb, bays, ohL, ohR, skews, deck: { total: +tdeck || +ts, structural: +ts, haunch } }`;
