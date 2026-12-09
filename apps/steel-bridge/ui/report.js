@@ -182,8 +182,8 @@
       const { gi, j, P } = US[k], g = P.girders[gi], many = US.filter(q => q.gi === gi).length > 1, lab = `Type: ${g.label || g.id || gi + 1}` + (many ? ` on G${j + 1}` : '');   // SBRF-6 (2026-11-25): a girder type is "Type: <label>" (its id read as a line name)
       try {
         let e = S.rows.get(rowKey(P, gi));
-        if (!e) { const B = window.SBDReportData.compute(P, gi, { src: 'analysis' }), r = window.SBDReportBuild.govRows(B); e = { rows: r.rows, err: r.err, sum: r.sum, bom: r.bom, nst: r.nst }; S.rows.set(rowKey(P, gi), e); }
-        list.push({ gi, j, label: lab, rows: e.rows, err: e.err, sum: e.sum, bom: e.bom, nst: e.nst });   // sum, bom (2026-11-23): the Executive summary and the bill of materials of the every-girder report; nst (SBCOST, 2026-12-07): its Cost estimate
+        if (!e) { const B = window.SBDReportData.compute(P, gi, { src: 'analysis' }), r = window.SBDReportBuild.govRows(B); e = { rows: r.rows, err: r.err, sum: r.sum, bom: r.bom, nst: r.nst, studs: r.studs }; S.rows.set(rowKey(P, gi), e); }
+        list.push({ gi, j, label: lab, rows: e.rows, err: e.err, sum: e.sum, bom: e.bom, nst: e.nst, studs: e.studs });   // sum, bom (2026-11-23): the Executive summary and the bill of materials of the every-girder report; nst (SBCOST, 2026-12-07): its Cost estimate
       } catch (er) { list.push({ gi, label: lab, rows: [], err: { all: 'Report error: ' + (er && er.message) } }); }
       if (S.rows.size > 4 * n + 8) S.rows.delete(S.rows.keys().next().value);
       S.prog = `Building the report of every girder: girder ${Math.min(k + 2, n)} of ${n}…`; render(host, ctx);
@@ -202,7 +202,7 @@
       try {
         if (k < L.length) {
           const j = L[k], V = M.atLine(P0, gi, j); let e = S.rows.get(rowKey(V, gi)), B = null;
-          if (!e) { B = window.SBDReportData.compute(V, gi, { src: 'analysis' }); const r = window.SBDReportBuild.govRows(B); e = { rows: r.rows, err: r.err, sum: r.sum, bom: r.bom, nst: r.nst }; S.rows.set(rowKey(V, gi), e); }
+          if (!e) { B = window.SBDReportData.compute(V, gi, { src: 'analysis' }); const r = window.SBDReportBuild.govRows(B); e = { rows: r.rows, err: r.err, sum: r.sum, bom: r.bom, nst: r.nst, studs: r.studs }; S.rows.set(rowKey(V, gi), e); }
           list.push({ j, rows: e.rows, sum: e.sum, err: e.err });
           const gv = window.SBDSummary.govLine(list.filter(q => q.sum).map(q => ({ j: q.j, cells: q.sum.cells })));
           if (B && gv && gv.j === j) best = { j, B }; else if (best && gv && best.j !== gv.j) best = null;
@@ -226,7 +226,7 @@
     S.busy = true; S.err = ''; S.lines = null; render(host, ctx);
     setTimeout(() => {
       try { S.B = window.SBDReportData.compute(ctx.P, ctx.g, { src: S.src, pl: S.pl, plName: S.plName }); if (S.B.err.all) S.err = S.B.err.all;
-        else if (S.src === 'analysis' && !S.B.custom && window.SBDReportBuild.govRows) { const r = window.SBDReportBuild.govRows(S.B); S.rows.set(rowKey(ctx.P, ctx.g), { rows: r.rows, err: r.err, sum: r.sum, bom: r.bom, nst: r.nst }); } }
+        else if (S.src === 'analysis' && !S.B.custom && window.SBDReportBuild.govRows) { const r = window.SBDReportBuild.govRows(S.B); S.rows.set(rowKey(ctx.P, ctx.g), { rows: r.rows, err: r.err, sum: r.sum, bom: r.bom, nst: r.nst, studs: r.studs }); } }
       catch (e) { S.B = null; S.err = 'Report error: ' + (e && e.message); }
       S.key = keyOf(ctx); S.busy = false; render(host, ctx);
     }, 30);

@@ -48,7 +48,7 @@ test('(a) built-in project: C = c_s W + N_b(c_tr n_tr + c_sp n_sp + c_st n_st), 
   assert.deepEqual(J(R), [['Girder steel, flanges and web (W)', '435,385 lb', '3.00 per lb', '1,306,156'], ['Flange transitions', '5 × 8 = 40', '1,500 each', '60,000'],
     ['Field splices', '5 × 4 = 20', '6,000 each', '120,000'], ['Intermediate stiffeners', '5 × 62 = 310', '150 each', '46,500'], ['Total, girder steel', '', '', '1,532,656']]);
   const t = sec(Md).subs.map(q => q.title);
-  assert.deepEqual(J(t), ['Price list (Auto design)', `Girder steel: Type: ${P.girders[0].label || P.girders[0].id} plates on all 5 girder lines`, 'Quantities, prices and amounts', 'Scope and assumptions']);
+  assert.deepEqual(J(t), ['Price list (Costs tab)',   /* SBEST (2026-12-09): the prices are entered on the Costs input tab */  `Girder steel: Type: ${P.girders[0].label || P.girders[0].id} plates on all 5 girder lines`, 'Quantities, prices and amounts', 'Scope and assumptions']);
 });
 
 test('(a) new project (two girder types on their lines): each type × its lines, added', () => {
