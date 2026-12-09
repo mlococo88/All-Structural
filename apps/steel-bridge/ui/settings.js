@@ -62,8 +62,8 @@
     { k: 'materials.steel.web', l: 'Web grade', b: 'An office default, but the plates of one bridge can use another grade.' },
     { k: 'materials.rebar.Fyr', l: 'Rebar F<sub>yr</sub>' }]);
   add('sdl', 'Unit weights and loads', 'xsec', [
-    { k: 'xs.edges.L.bGam', l: 'Left deck edge: barrier unit weight γ', w: 'with the left barrier weight from its geometry' },
-    { k: 'xs.edges.R.bGam', l: 'Right deck edge: barrier unit weight γ', w: 'with the right barrier weight from its geometry' },
+    { k: 'xs.edges.L.bGam', l: 'Left deck edge: barrier unit weight γ', w: 'with the left barrier weight from its geometry or a standard railing' },
+    { k: 'xs.edges.R.bGam', l: 'Right deck edge: barrier unit weight γ', w: 'with the right barrier weight from its geometry or a standard railing' },
     { k: 'xs.wcA', l: 'Curb / sidewalk / median concrete' }, { k: 'xs.sidewalks.ped', l: 'Pedestrian load' }]);
   add('sdl', 'Unit weights and loads', 'loads', [
     { k: 'xs.ws.psf', l: 'Future wearing surface', w: 'with the wearing surface entered as a weight', b: 'The owner sets a usual value, but each bridge’s overlay can differ.' }]);

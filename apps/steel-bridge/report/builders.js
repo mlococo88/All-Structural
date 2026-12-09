@@ -194,6 +194,15 @@
         // BARG (2026-11-24): a barrier entered by its geometry: its area, weight, width at the deck and load point (the centroid), each worked in the steps below
         ...(() => { const gb = D.per.filter(L => L.def && L.def.kind === 'barGeo'); return gb.length ? [kv(gb.flatMap(L => { const G = L.def.G, id = `dl.load.${L.id}`;
           return [[`${L.desc}: area from its cross-section`, `${f(G.A, 2)} in²`, `${id}.geo.A`], [`${L.desc}: weight (DC2)`, `${f(G.w, 4)} klf`, id], [`${L.desc}: width at the deck`, `${f(G.bDeck, 3)} ft`, `${id}.geo.b`], [`${L.desc}: load point, centroid x̄ from the deck edge`, `${f(G.xc, 3)} ft`, `${id}.geo.xc`]]; }))] : []; })(),
+        // SBRAIL (2026-12-09; CLAUDE.md §6): a standard railing (shared/railings.js): its source, outline basis, weights, Note 10 check and stated assumptions
+        ...(() => { const RR = window.SharedRailings, pr = D.per.filter(L => L.def && (L.def.kind === 'barPre' || (L.def.kind === 'barPrePart' && L.def.lead))); if (!RR || !pr.length) return [];
+          return pr.flatMap(L => { const C = L.def.C, P = C.P, id = `dl.load.${L.id}`, sd = L.side === 'R' ? 'Right' : 'Left', bs = `${id}.pre`;
+            const rows = [[`${sd} deck edge: standard railing`, `${P.owner} ${P.name}`, ''], [`Heights from`, P.seat === 'sidewalk' ? 'the sidewalk top' : `HMA ${f(C.hma, 2)} in (${C.hmaBy === 'project' ? 'the wearing surface thickness' : 'the sheets\' 3 in minimum'})`, ''],
+              ...(C.pts ? [[`Concrete area (net)`, `${f(C.A, 2)} in²`, C.Av > 0 ? `${bs}.A` : `${bs}.Ag`], [`Concrete weight (DC2)`, `${f(C.w, 4)} klf`, id], [`Load point, centroid x̄ from the edge`, `${f(C.xc, 3)} ft`, `${bs}.xc`]] : []),
+              [`Traffic face from the edge`, `${f(C.bDeck, 3)} ft`, `${bs}.b`],
+              ...C.parts.map(q => [q.key === 'metal' ? `${P.sys} ${q.name}` : 'Pilasters, per foot', `${f(q.w, 4)} klf at ${f(q.x, 3)} ft`, `${bs}.${q.key === 'metal' ? 'wm' : 'wp'}`]),
+              ...(C.chk ? [[`Check: Note 10 ${f(C.chk.note10, 3)} klf`, `${C.chk.d >= 0 ? '+' : ''}${f(C.chk.d, 1)} % (information)`, `${bs}.chk`]] : [])];
+            return [kv(rows), note(`${RR.SOURCE}, ${P.sheets}. ${P.notes.join(' ')} Traffic face: ${P.faceTxt}. The DC2 load is the weight computed from the outline (area × γ), at its centroid; Note 10 (${RR.NOTE10_REF}) is a check only. The heights on the sheets are from the top of the HMA: the outline takes the project's wearing surface thickness when it is entered as a thickness, else the 3 in minimum. Chamfers of 1 in or less are not drawn (conservative).`)]; }); })(),
         // SBSW (2026-11-19; CLAUDE.md §6): haunch, SIP and DC1 with each plate segment's top flange, as the analysis takes them (A2; display only)
         ...(() => { const S = R.segDC1 || [], ls = gs.filter(i => (S[i] || []).some(r => !r.base)); if (!ls.length) return [];
           return [note(`Haunch and SIP forms with each plate segment's top flange (${R.girderLabel}'s plates): the table above takes $b_{f,0}$ = ${f(D.bf * 12, 2)} in (the first region's top flange); the analysis takes each segment's own width (wet deck stage, Analysis section). DC1 there:`),

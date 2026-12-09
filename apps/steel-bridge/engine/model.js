@@ -47,7 +47,9 @@
      xs:        { nb (girders in the cross-section), bays: [ft, nb − 1], ohL, ohR (overhang, girder ℄ to deck edge, ft),
                   skews: [deg, one per support line], edges: { L, R: { type: 'barrier' | 'curb', bw (ft), bwt (klf), cw, ch (in), rw (klf),
                   rp, rf (ft; rf null = rp), face (ft; null = derived);
-                  optional (BARG, 2026-11-24; absent = entered): bMode 'entered' | 'geom', bShape 'rect' | 'slope' | 'poly', bDims { b, h, bt } (in), bPts [[x, y]] (in), bGam (kcf; null = 0.150) } }, sidewalks: { L, R: { w (ft), t (in), fence (klf), fenceX (ft),
+                  optional (BARG, 2026-11-24; absent = entered): bMode 'entered' | 'geom', bShape 'rect' | 'slope' | 'poly', bDims { b, h, bt } (in), bPts [[x, y]] (in), bGam (kcf; null = 0.150);
+                  optional (SBRAIL, 2026-12-09; only with bMode 'preset'): bPreset (a shared/railings.js id, e.g. 'MD-CF-MTL5'), bRailW (klf; the
+                  CP-MTL3 metal top rail, required there), bPil (true = CT-MTL2 pilasters), bPilSp (ft; null = 21) } }, sidewalks: { L, R: { w (ft), t (in), fence (klf), fenceX (ft),
                   mount (optional, RCURB 2026-11-25: 'auto' | 'yes' | 'no', mountable by vehicles; absent or 'auto' = thinner than 12 in, as before) }, ped (psf),
                   curbW, curbH (optional, OGW 2026-11-30: the sidewalk curb width of the owner sidewalk width warnings and the approach curb
                   height of the CTDOT curb advisory, in; absent or null = 6 in) },

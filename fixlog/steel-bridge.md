@@ -13907,3 +13907,17 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
      - after: `/^Checks \((CF1[01]|CFD|CFE|X[1-5])(, (CF1[01]|CFD|CFE|X[1-5]))*\)$/`
 - **How verified:** these smokes pass locally on main: steel-bridge-settings, steel-bridge-diaphragm, steel-bridge-deflection and steel-bridge-beff.
 - **Open items:** none.
+
+## 2026-12-09 — SBRAIL: deck edge "Barrier weight from: Standard railing (MassDOT)"   [NEW CALCULATION option; existing projects unchanged]
+- **Request / decisions:** see `fixlog/shared-railings.md` SBRAIL (engineer 2026-12-08 / 2026-12-09).
+- **Where:**
+  - `engine/loads.js`: `hmaOf(mode, thk)` (new, exported); `edgeIn(E, errors, ctx)` gains the `bMode === 'preset'` branch (q.bw = C.bDeck, q.bwt = C.w, q.pre = C, q.geo the outline); `bridgeEff` passes `pre`; `edgeLoads`: a preset gives `bar`+side (concrete, at its centroid x̄, def kind `barPre`) plus `brail`/`bpil`+side (metal railing, pilasters; kind `barPrePart`); `deadSteps` works both; `compute` passes the HMA and errors when a sidewalk preset has no sidewalk on that side.
+  - `ui/loads.js`: the new mode in BMODES; preset rows (select, γ, CP-MTL3 top rail klf, CT-MTL2 pilasters and spacing), sketch, notes, link to the steps.
+  - `engine/inputcheck.js` (EDGE_KEY), `engine/model.js` (doc of the new fields), `ui/handoffs.js` (HMA), `report/builders.js` (railing block and notes), `engine/drawings.js` (preset outline, rail), `ui/settings.js` (bGam text), `index.html` (loads `../../shared/railings.js`).
+- **Saved data:** new optional fields on `xs.edges.L/R` only: `bMode: 'preset'`, `bPreset`, `bRailW`, `bPil`, `bPilSp` (`bGam` reused). No existing key or format changes; a project without them computes as before (sb-railing test: every method equal, export unchanged).
+- **Before / after (check case, `tests/engine/sb-railing.test.mjs`):** default project, MassDOT 3.5.3 (pile cap), c₁ = −19 ft, Σc² = 902.5 ft², left edge.
+  - Before (entered barrier 0.40 klf at b/2 = 0.75 ft): G1 DC2 share 0.08 + 0.40(21.50)(19)/902.5 = 0.261053 klf; traffic face 1.500 ft.
+  - After (CF-MTL5 at X = 3 in: w = 636.75/144 × 0.150 = 0.66328 klf at x̄ = 9.2796 in = 0.77330 ft): G1 0.132656 + 0.66328(21.47667)(19)/902.5 = 0.432553 klf; traffic face 21.25/12 = 1.771 ft.
+- **Governing provisions:** AASHTO LRFD 10th Ed. (2024) Art. 3.5.1, Table 3.5.1-1; MassDOT Bridge Manual Part II Ch. 12 (April 2024) sheets and Dwg. 12.1.1 Note 10; the DC2 distribution as before (MassDOT 3.5.3 / the method chosen).
+- **How verified:** sb-railing, railings, sb-barrier, barrier and all sb-* engine tests pass; smokes steel-bridge-railing and steel-bridge-barrier pass (0 console errors); check-syntax passes.
+- **Open items:** RIDOT / CTDOT presets; the metal per-part breakdown (Construction Standards).

@@ -136,8 +136,37 @@
      Loads & LLDF tab (step dl.load.bar<L|R>), and written into bw and bwt as well (so the hand-offs and the .lga export read them). The
      engine (engine/loads.js edgeIn) computes them again from the shape; the load acts at the centroid x̄ (engineer 2026-11-24). */
   const BMODES = [['entered', 'Entered'], ['geom', 'Geometry']];
+  /* SBRAIL (2026-12-09; engineer 2026-12-08/09): "Standard railing" (bMode 'preset'): an owner's standard railing or barrier (shared/railings.js,
+     MassDOT Bridge Manual Part II Ch. 12) picked from a list; its outline at the project's HMA thickness gives the concrete weight, the traffic
+     face and the centroid (the engine computes them again, engine/loads.js edgeIn); the metal railing and the pilasters are their own loads. */
+  const hmaP = P => { const ws = (P.xs && P.xs.ws) || {}, L = window.SBDLoads; return L && L.hmaOf ? L.hmaOf(ws.mode, ws.thk) : null; };
+  const preOf = (P, e) => { const RR = window.SharedRailings; return RR ? RR.compute(e.bPreset, { hma: hmaP(P), gam: e.bGam, metal: e.bRailW, pil: e.bPil === true, pilSp: e.bPilSp }) : null; };
+  function presetRows(P, h, sd, k, e, s, mode) {
+    const RR = window.SharedRailings, B = window.SharedBarrier, Pr = RR.get(e.bPreset), C = preOf(P, e);
+    const v = p => { const x = get(P, k + p); return x == null || (typeof x === 'number' && !isFinite(x)) ? '' : x; };
+    const gnum = (p, label, unit, ph) => `<div class="fRow"><label for="i_${k}${p}">${s}${label}</label><input type="number" step="any" id="i_${k}${p}" data-path="${k}${p}" data-kind="bgeo" value="${esc(v(p))}"${ph ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit}</span></div>`;
+    const ro = (label, val, unit, t) => `<div class="fRow"><label>${s}${label}</label><input type="text" readonly tabindex="-1" value="${esc(val)}" style="background:#f1f5f9;color:#475569${String(val).length > 9 ? ';width:17em' : ''}" title="${esc(t || 'Computed from the standard railing')}"><span class="unit">${unit}</span></div>`;
+    let o = mode + `<div class="fRow"><label for="i_${k}bPreset">${s}Standard railing</label><select id="i_${k}bPreset" data-path="${k}bPreset" data-kind="bgeo">${RR.OPTIONS.map(([id, t]) => `<option value="${esc(id)}"${id === e.bPreset ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+    if (!Pr) return o + '<div class="alert">Choose a standard railing.</div>';
+    if (Pr.out) o += gnum('bGam', 'Unit weight γ', 'kcf', `blank = ${RR.GAMMA.toFixed(3)}`);
+    if (Pr.metal && Pr.metal.kind === 'input') o += gnum('bRailW', `${Pr.sys} metal top rail weight`, 'klf', 'required');
+    if (Pr.pil) o += `<div class="fRow"><label for="i_${k}bPil">${s}Pilasters (Dwg. 12.2.12, optional)</label><select id="i_${k}bPil" data-path="${k}bPil" data-kind="bgeo"><option value="no"${e.bPil === true ? '' : ' selected'}>None</option><option value="yes"${e.bPil === true ? ' selected' : ''}>Yes (${Pr.pil.each} lb each)</option></select></div>`
+      + (e.bPil === true ? gnum('bPilSp', 'Pilaster spacing', 'ft', `blank = ${Pr.pil.sp}`) : '');
+    if (!C || !C.ok) return o + `<div class="alert">${(C ? C.errors : []).map(x => esc(x.msg.charAt(0).toUpperCase() + x.msg.slice(1)) + '.').join(' ')}</div>`;
+    const link = `<a href="#" data-gotab="loads" title="Loads &amp; LLDF tab, Barriers and wearing surface (DC2, DW), step dl.load.${C.w > 0 ? 'bar' : 'brail'}${sd}">Loads &amp; LLDF tab</a>`;
+    o += ro('Heights from', Pr.seat === 'sidewalk' ? 'the sidewalk top' : `HMA ${f(C.hma, 2)} in (${C.hmaBy === 'project' ? 'wearing surface thickness' : 'the 3 in minimum'})`, '', Pr.seat === 'sidewalk' ? 'The railing stands on the sidewalk' : 'The sheets measure the heights from the top of the HMA (Dwg. 12.7.x: X", 3" min.)')
+      + ro('Traffic face from the edge', f(C.bDeck, 3), 'ft');
+    if (C.pts) o += ro('Concrete weight (from the outline)', f(C.w, 4), 'klf') + ro('Centroid x̄ (load point)', f(C.xc, 3), 'ft')
+      + (C.chk ? ro('Note 10 (check)', `${f(C.chk.note10, 3)} klf: ${C.chk.d >= 0 ? '+' : ''}${f(C.chk.d, 1)} %`, '', `${RR.NOTE10_REF}; information only`) : '');
+    C.parts.forEach(q => { o += ro(q.key === 'metal' ? `${q.name[0].toUpperCase()}${q.name.slice(1)}` : 'Pilasters, per foot', `${f(q.w, 4)} klf at x = ${f(q.x, 3)} ft`, ''); });
+    const sk = C.pts && B ? (() => { const sh = Math.max(0, -Math.min(...C.pts.map(q => q[0]))), G = B.compute(B.spec({ bShape: 'poly', bPts: C.pts.map(q => [q[0] + sh, q[1]]) })); return G.ok ? `<div>${B.svg(G, { w: 170, side: sd })}</div>${sh > 0 ? `<p class="note">The sketch's x is from the cap's back, ${f(sh, 2)} in outside the ${Pr.seat === 'sidewalk' ? 'sidewalk' : 'deck'} edge.</p>` : ''}` : ''; })() : '';
+    return o + sk + `<ul class="note">${[`${RR.SOURCE}, ${Pr.sheets}.`, ...Pr.notes, `Traffic face: ${Pr.faceTxt}.`].map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p class="note">Computed from the owner's outline (read-only); the concrete's DC2 line load acts at its centroid, ${C.parts.length ? 'the metal railing and the pilasters at their own points; ' : ''}worked with the dead loads on the ${link}. Note 10 is shown as a check only: the DC2 load is the computed weight (engineer 2026-12-09).</p>`;
+  }
   function barrierRows(P, h, sd, k, e, s) {
-    const B = window.SharedBarrier, geo = e.bMode === 'geom' && B, mode = h.sel(k + 'bMode', `${s}Barrier weight from`, BMODES, geo ? 'geom' : 'entered');
+    const B = window.SharedBarrier, RR = window.SharedRailings, pre = e.bMode === 'preset' && RR, geo = e.bMode === 'geom' && B;
+    const mode = h.sel(k + 'bMode', `${s}Barrier weight from`, RR ? [...BMODES, ['preset', 'Standard railing (MassDOT)']] : BMODES, pre ? 'preset' : geo ? 'geom' : 'entered');
+    if (pre) return presetRows(P, h, sd, k, e, s, mode);
     if (!geo) return `${B ? mode : ''}${h.num(k + 'bw', `${s}Barrier width at deck`, 'ft')}${h.num(k + 'bwt', `${s}Barrier weight`, 'klf')}`;
     const sp = B.spec(e), G = B.compute(sp), v = p => { const x = get(P, k + p); return x == null || (typeof x === 'number' && !isFinite(x)) ? '' : x; };
     const gnum = (p, label, unit, ph) => `<div class="fRow"><label for="i_${k}${p}">${s}${label}</label><input type="number" step="any" id="i_${k}${p}" data-path="${k}${p}" data-kind="bgeo" value="${esc(v(p))}"${ph ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit}</span></div>`;
@@ -158,15 +187,20 @@
   /* barrierChange(P, sd, key, el): an input of the barrier geometry (BARG); true = handled */
   function barrierChange(P, sd, key, el) {
     const B = window.SharedBarrier, e = P.xs.edges[sd], v = el.value, nv = () => (v.trim() === '' ? null : Number(v));
-    if (key === 'bMode') { e.bMode = v === 'geom' ? 'geom' : 'entered';
+    if (key === 'bMode') { e.bMode = v === 'geom' ? 'geom' : v === 'preset' && window.SharedRailings ? 'preset' : 'entered';
+      if (e.bMode === 'preset' && !(window.SharedRailings.get(e.bPreset))) e.bPreset = window.SharedRailings.LIST[0].id;
       if (e.bMode === 'geom') { if (!e.bShape) e.bShape = 'rect'; if (!e.bDims) e.bDims = { b: +e.bw > 0 ? Math.round(+e.bw * 12 * 1e4) / 1e4 : null, h: null }; if (e.bGam == null) e.bGam = B ? B.GAMMA : 0.15; } }
     else if (key === 'bShape') { const prev = B ? B.outline({ ...B.spec(e) }) : null; e.bShape = ['rect', 'slope', 'poly'].includes(v) ? v : 'rect'; e.bDims = e.bDims || { b: null, h: null };
       if (e.bShape === 'slope' && e.bDims.bt == null) e.bDims.bt = e.bDims.b;
       if (e.bShape === 'poly' && !(Array.isArray(e.bPts) && e.bPts.length) && prev && prev.length >= 3 && prev.every(q => isFinite(q[0]) && isFinite(q[1]))) e.bPts = prev.map(q => [q[0], q[1]]); }
     else if (key === 'bPts') e.bPts = B ? B.parsePts(v) : [];
+    else if (key === 'bPreset') e.bPreset = v;   // SBRAIL
+    else if (key === 'bRailW' || key === 'bPilSp') e[key] = nv();
+    else if (key === 'bPil') e.bPil = v === 'yes';
     else if (key === 'bGam') e.bGam = nv();
     else { e.bDims = e.bDims || {}; e.bDims[key.slice(6)] = nv(); }
     if (e.bMode === 'geom' && B) { const G = B.compute(B.spec(e)); if (G.ok) { e.bw = G.bDeck; e.bwt = G.w; } }   // the computed values in the two fields (hand-offs, .lga export)
+    if (e.bMode === 'preset') { const C = preOf(P, e); if (C && C.ok) { e.bw = C.bDeck; e.bwt = C.w; } }   // SBRAIL: the same (the concrete; the metal and pilasters are their own loads)
     return true;
   }
   /* EQSP (2026-11-09; engineer's definition 2026-11-09): equal girder spacing. The engineer enters the exterior girder spacing W_cc (℄ to ℄ of
@@ -186,7 +220,7 @@
   /* onChange(el, P): the kinds this tab adds; true = handled */
   function onChange(el, P) {
     const path = el.dataset.path, k = el.dataset.kind; if (!path) return false;
-    { const m = /^xs\.edges\.([LR])\.(bMode|bShape|bDims\.(?:b|bt|h)|bPts|bGam)$/.exec(path); if (m && P.xs.edges && P.xs.edges[m[1]]) return barrierChange(P, m[1], m[2], el); }   // BARG
+    { const m = /^xs\.edges\.([LR])\.(bMode|bShape|bDims\.(?:b|bt|h)|bPts|bGam|bPreset|bRailW|bPil|bPilSp)$/.exec(path); if (m && P.xs.edges && P.xs.edges[m[1]]) return barrierChange(P, m[1], m[2], el); }   // BARG
     if (k === 'xlist') { setp(P, path, el.value.split(/[,;\s]+/).filter(Boolean).map(Number)); return true; }
     if (k === 'xopt') { setp(P, path, el.value.trim() === '' ? null : Number(el.value)); return true; }
     if (path === 'xs.nb') { const n = Math.round(Number(el.value)), B = P.xs.bays || []; P.xs.nb = n;

@@ -24,7 +24,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 **Decided 2026-12-02 (engineer):** every sign-off of the audit (no result change) approved as a group, listed in fixlog/steel-bridge.md SBAPPR3; LLDF section stays at mid-span (C-10 closed); CP2 at stiffener / connection-plate weld toes stays with the Fatigue tab's Cp-stiff detail, the Shear tab notes it (C-30 closed).
 
 **Larger work (offered; engineer 2026-12-03: none requested now except "both LL deflection cases shown", built in #1830)**
-- Ports from the old app: framing checks X1–X4 and owner skew warnings (F-4); flange-stress plots (F-2); jacking / seismic reaction columns (F-3, needs a §4 callout and the load basis).
+- Ports from the old app: flange-stress plots (F-2); jacking / seismic reaction columns (F-3, needs a §4 callout and the load basis).
 - Auto design: diaphragm shapes (F-5); per-bay stiffener design (F-6); steel grade as a design variable (needs prices per grade, GD66 (e)).
 - MassDOT exterior sidewalk beam Case I / II (3.5.3.11; DF6 warning today, GD63 (c)).
 - Paper-space DXF layouts (F-12; needs an R2000+ writer in shared/dxf.js): still wanted?
@@ -95,49 +95,12 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
       - Revit half: the generic Dynamo builder (`.dyn` plus its Python) in a new `tools/revit/` folder with its README, LESSONS.md and the model-file format spec.
       - Exported model files of real projects are never committed here (public repo). They stay on the work PC, or go in the private `structural-projects` repo.
     - (5) The new **Bridge Geometry → Steel Bridge** channel is approved (one cross-tool PR, HANDOFF.md new section).
-- 2026-12-08, from a Revit/Dynamo chat (engineer's request): **Owner railing / barrier presets: MassDOT, RIDOT, CTDOT (new item, not started).** Preload the standard bridge railings and barriers of the three owners so the user picks one instead of entering it.
-  - Each preset carries:
-    - (a) the **weight** (klf), for the DC2 barrier load. The default stays editable and names its source;
-    - (b) the **geometry** for the in-app renderings (`ui/view3d.js`, `ui/detail3d.js`, drawings) and for the Revit export.
-  - The geometry is the concrete parapet or curb outline (the `poly` shape of `shared/barrier.js`), plus the metal rail parts:
-    - posts (shape, size, spacing, base plate and anchor pattern);
-    - rail tubes or beams (size, heights);
-    - their offsets from the deck edge.
-  - Suggested home: a shared data file (e.g. `shared/railings.js`, `window.SharedRailings`), not this app alone. The PS Bridge app and the other deck tools need the same list (CLAUDE.md §3).
-  - `shared/barrier.js` states that it keeps no owner standard dimensions. Adding owner presets is a deliberate change of that rule, so say so in its header and fixlog.
-  - The weight enters DC2, so a preset's weight is a **[CALC]** default: give each preset its §4 callout with its source sheet and edition, and a check case comparing the computed outline weight with the owner's tabulated weight.
-  - **Sources (MassDOT located 2026-12-08, engineer: "already in there with the bridge details"):**
-    - The file is `Structural_References`: `MassDOT Bridge Manual - Part II - Conventional Bridge Standard Details_3.pdf`, **Chapter 12, Railings and Barriers (April 2024)**, PDF pages 1–~75.
-    - Contents: 12.0.1–12.0.2; 12.1.1 Designer Notes (p. 3); CT-MTL2 12.2.x (from p. 4); S3-MTL4 12.3.x; CP-MTL3 12.4.x (from p. 39); CF-MTL5 12.5.x (from p. 52); CF-MTL5 median 12.6.x (from p. 59); face-of-curb details 12.7.x (from p. 62); then 12.8 paraffin joints and 12.9 median.
-    - Each system has sections at safety curb and at sidewalk, for stringers and for the precast beam types.
-    - Use the **stringer (steel girder) sections** for this app, and the curb or sidewalk the user picks.
-    - Weights: **Dwg. 12.1.1, Note 10, unit weights of the unmodified railings / barriers**. Give each as the preset's tabulated check value:
-
-      | Railing / barrier | lb/ft |
-      |---|---|
-      | CT-MTL2 at sidewalk, between pilasters | 435 |
-      | CT-MTL2 pilaster, 16 in., at sidewalk | 818 lb each |
-      | CT-MTL2 at safety curb | 444 |
-      | CT-MTL2 pilaster at safety curb | 892 lb each |
-      | S3-MTL4 at sidewalk | 90 (6'-6" posts) |
-      | S3-MTL4 at safety curb | 85 (6'-6" posts) |
-      | CP-MTL3 at sidewalk | 400 |
-      | CP-MTL3 at safety curb | 459 |
-      | CF-MTL5 | 644 |
-      | CF-MTL5 modified for snow fence | 706 |
-      | CM-MTL3 | 30 (6'-6" posts) |
-      | Type I protective screen | 34 |
-      | Type II protective screen | 21 |
-      | Type II electrification barrier | 47 |
-      | Snow fence for CF-MTL5 | 11 |
-
-    - Note for the build: MassDOT's metal-rail weights already spread the posts at a 6'-6" spacing. The app's own per-foot breakdown (engineer's decision: posts, base plates and anchorage spread per linear foot) should reproduce them at 6'-6" (the check case), and recompute at the user's spacing.
-    - The weights appear to cover the railing or barrier itself. Confirm on the 12.2–12.7 sections whether the safety curb or sidewalk concrete is separate (it is drawn under 12.7 / the sidewalk sheets). Ask the engineer if unclear.
-    - Same file, same chapter: the top-of-U-wingwall railing details (12.x.16–17), for the Retaining Wall / abutment tools later.
-  - RIDOT and CTDOT: not located yet. `Structural_References` has the CTDOT Bridge Design Manual and `ctdot_brsdm_r1`, but no RIDOT standard details. Check them when those owners come up.
+- 2026-12-08, from a Revit/Dynamo chat (engineer's request): **Owner railing / barrier presets: MassDOT built 2026-12-09 (SBRAIL, `shared/railings.js`); RIDOT and CTDOT remain.**
+  - Built: CF-MTL5, CP-MTL3 (safety curb, sidewalk), S3-MTL4 (safety curb, sidewalk), CT-MTL2 (safety curb, sidewalk), from MassDOT Bridge Manual Part II Ch. 12 (April 2024); the weight from the outline with Dwg. 12.1.1 Note 10 as the check (fixlog/shared-railings.md).
+  - Still open:
+    - RIDOT and CTDOT presets: sheets not located yet (`Structural_References` has the CTDOT Bridge Design Manual and `ctdot_brsdm_r1`, no RIDOT standard details).
+    - The metal railing per-part breakdown (posts, base plates and anchorage spread per foot at the user's spacing, plus the rails; engineer 2026-12-08) and the metal parts' geometry for the renderings and the Revit export: they are on MassDOT's Construction Standard sheets, not in Ch. 12. Today S3-MTL4 uses Note 10's 85 / 90 lb/ft and the CP-MTL3 top rail is entered.
+    - CT-MTL2 on a sidewalk computes 0.40278 klf, 7.4 % below Note 10's 435 lb/ft (the safety-curb version is +0.6 %). Possibly Note 10 counts some sidewalk concrete; shown as the check. Ask the engineer if it matters.
+    - The PS Bridge app and the other deck tools could load the same file (CLAUDE.md §3).
+    - Same chapter: the top-of-U-wingwall railing details (12.x.16–17), for the Retaining Wall / abutment tools later.
   - PENDING.md §2 still lists MassDOT Bridge Manual Part II as not available. It is in `Structural_References` (three parts). That line is stale, a separate cleanup for whoever next edits PENDING.md.
-  - Don't take dimensions or weights from memory or secondary web pages: use these sheets.
-  - **Decided 2026-12-08 (engineer):**
-    - **MassDOT first.** RIDOT and CTDOT follow in later PRs.
-    - The rail weight **includes the posts, base plates and anchorage, spread per linear foot**: the post and base-plate weight divided by the post spacing, plus the rail tubes or beams. Show this in the tool as a worked line: each part's weight per foot, then the total.
-    - Still to choose when the MassDOT sheets are in: which MassDOT railings come first (e.g. the TL-4 concrete barrier, the combination parapet-and-rail types, the sidewalk / pedestrian railing).
