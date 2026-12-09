@@ -14120,3 +14120,10 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - The section lists and counts updated (+1 section: 19 → 20, deck 20 → 21, the three-left-out case 16 → 17) in the engine tests `sb-report-pr3`, `sb-report-cost`, `sb-deck-report`, `report` and `sb-hybrid-report`, and the smoke tests `steel-bridge-report` and `steel-bridge-report-pr3`.
   - `sb-hybrid-report` compares the other sections without the appendix, which lists the sections included and so differs by the Hybrid girder's entry.
 - **Check:** on the built-in example the appendix is about 16 kB of text. For example, under Flexure it lists Arts. 3.4.1 … D6.6.2, §9.1–§9.8, and the F_yr note of SBLTB. Every link resolves, there is no duplicate anchor, and the governing rows are unchanged with the appendix on or off.
+
+## 2026-12-09 — DKG-S: engine/deckgeo.js now uses shared/deck-geometry.js   [moved code; no computed result changes]
+- **What:** the body of `engine/deckgeo.js` (`check`, `record`, `placer`) moved to `shared/deck-geometry.js` (`window.SharedDeckGeo`), so that the PS Bridge app can read the same Bridge Geometry hand-off (fixlog/shared-deck-geometry.md). This file is now a wrapper with the same API, `window.SBDDeckGeo = { SCHEMA, VER, CH, RX, UNITS, check, record, placer }`:
+  - `check(pl, P)` passes `{ L: P.spans.lengths, nb, bays, ohL, ohR, skews, deck: { total: +tdeck || +ts, structural: +ts, haunch } }`;
+  - `placer(P, G, dg)` keeps its `wsIn` and `xbY` lines and passes `{ nb, ys, ns: G.sup.length − 1, xbY, wsIn }`.
+- **`index.html`:** `'../../shared/deck-geometry.js'` is added before `'engine/deckgeo.js'`. `tests/engine/sb-deckgeo.test.mjs` adds it to its file list.
+- **Check case:** byte-identical check output and placed Revit file on main and this branch (fixlog/shared-deck-geometry.md).
