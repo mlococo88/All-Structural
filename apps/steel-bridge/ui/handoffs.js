@@ -33,6 +33,11 @@
       and the card's #hoStale). The check is engine/hostale.js (SBDHoStale) on shared/handoff-stale.js; the record of what this project
       last sent / loaded is the optional project field handoffs (engine/model.js header) and, for the LL & DL pull, dfPull.source (+ via).
       A project without the record shows no banner. Display only: no payload, key or computed value changes.
+   6. deckGeometry (HANDOFF.md §4.18, schema bridge-deck-geometry, receiver id 'steelbridge'; added 2026-12-09, DKG): "Pull from Bridge
+      Geometry" / "Import hand-off (JSON)" / "Stop using": the deck geometry (top of deck grids per span) for the Export to Revit
+      (engine/deckgeo.js check / record). The dialog lists the checks (span and girder counts refused; span length, spacing, overhang and
+      deck differences listed) and Apply stores it in the new optional field P.deckGeo (no design input changes); the marker
+      bridgeSuite.v1.deckGeometry.adopted.steelbridge is written.
    girderDemands (§4.9): GirderDetail → ST-Girder inside the old app; this app has both roles, so it neither sends nor pulls it (a hand-off
    file from GirderDetail still opens on the check tabs, engine/demandfile.js). Nothing is applied without the user's click and confirm. */
 (function () {
@@ -404,6 +409,7 @@
       ${row('Live load distribution factors', 'from LL &amp; DL Distribution (lldf.html)', `${gSel}<div class="fRow"><button type="button" data-ho="lldfPull">Pull from LL &amp; DL <span class="badge"${isNew() ? '' : ' hidden'} data-ho-new>new data</span></button> <button type="button" data-ho="lldfFile">Import hand-off (JSON)</button>${u ? ` <button type="button" data-ho="lldfDrop">Stop using pulled factors</button>` : ''}<input type="file" data-ho="lldfInput" accept=".json,application/json" hidden></div>
         <p class="note">Fills the live load distribution factors of the plate girder selected ${P.girders.length > 1 ? 'here (the same choice as' : '(as'} the Girders &amp; plates tab: ${esc(g ? g.label || g.id : '')}, cross-section girder G${j + 1} of ${nb}) from those LL &amp; DL Distribution publishes. ${T && T.gi === ((ui && ui.g) || 0) ? `<b>For line G${T.j + 1} only</b> (the Loads tab's "Entered values for" choice); the type's other lines keep their factors. ` : (P.girders[(ui && ui.g) || 0] || {}).lines ? 'For the girder type, every line of it (to pull for one line only, choose "Line … only" on the Loads tab). ' : ''}You see what changes and confirm first.</p>
         ${st ? `<p class="note"><b>Status:</b> ${st}.</p>` : ''}${src}`)}
+      ${dgRow(P0)}
       <div class="hoGrp">Send to other tools</div>
       ${row('Shared project info', 'to every tool', `<div class="fRow"><button type="button" data-ho="pmShare">Share project info</button></div>
         <p class="note">Shares project name, number, client, designer, checker and date (bridgeSuite.v1.projectMeta).</p>`)}
@@ -413,6 +419,27 @@
         <p class="note"><b>Geometry</b> (bridgeSuite.v1.superGeometry): spans, support skews and joints, girder count, spacings and overhangs, the deck edges, the deck and haunch, and the girder section (largest depth, flange and web; the depth at each support and the deepest in each span), for Bridge Substructure Loading (Pull geometry from Steel Bridge Design). <b>Reactions</b> (bridgeSuite.v1.superReactions): runs this app's analysis for every girder (G1 to G${nb}) and sends each girder's unfactored DC1, DC2 and DW reactions at every support (kip; the Analysis tab's reactions) for its Pull from PS-Beam / GirderDetail; the MassDOT utilities go as their own values, the LL+IM and pedestrian reactions in the notes, the owner's load rules for information. Each send is kept for this project (${pname ? `"${esc(pname)}"` : 'enter a project name on this tab first'}). Nothing is sent until you click.</p>
         <p class="note"><b>Last sent:</b> ${sent}.</p>`)}
     </div></section>`;
+  }
+  /* DKG (2026-12-09): the deck geometry from Bridge Geometry (header item 6) */
+  const DGX = () => window.SBDDeckGeo;
+  function dgRow(P) {
+    const dg = P.deckGeo, src = dg && dg.source || {}, nw = BX() && DGX() && BX().isNew(DGX().CH, DGX().RX);
+    const st = dg ? `<b>Last received:</b> ${dg.use === false ? '<b>not in use</b> (' : ''}pulled from ${esc(src.producer || 'Bridge Geometry')}, produced ${esc(when(src.producedAt))}${src.project ? `, project "${esc(src.project)}"` : ''}; via ${esc(src.via || '?')}, ${esc(when(src.adoptedAt))}: ${dg.spans.length} span${dg.spans.length > 1 ? 's' : ''}, ${dg.spans[0].girders.length} girders${dg.use === false ? ')' : ''}. Used by the 3D view's Export to Revit (<a href="#" data-ho="go3d">3D view</a>).`
+      : '<b>Last received:</b> none (the Export to Revit places the bridge flat at an entered elevation).';
+    return `<div class="hoRow"><div class="hoWho"><b>Deck geometry</b> <span class="hoTool">from Bridge Geometry (Bridge Geometry.html)</span></div><div class="fRow"><button type="button" data-ho="dgPull">Pull from Bridge Geometry <span class="badge"${nw ? '' : ' hidden'} data-ho-dgnew>new data</span></button> <button type="button" data-ho="dgFile">Import hand-off (JSON)</button>${dg ? ` <button type="button" data-ho="dgDrop">Stop using the deck geometry</button>` : ''}<input type="file" data-ho="dgInput" accept=".json,application/json" hidden></div>
+        <p class="note">The top of deck along every girder line, the deck edges and the crown (plan coordinates and elevations, every 5 ft or less), from Bridge Geometry's alignment, profile and cross slope. Only the 3D view's Export to Revit uses it, to place the girders, deck and cross-frames in 3D; no design input or result changes. You see the checks first.</p>
+        <p class="note">${st}</p></div>`;
+  }
+  function showDg() {
+    const P = ctx.getP(), pl = pend.pl, c = DGX().check(pl, P), li = a => a.length ? `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+    pend.ok = !c.err.length;
+    dialog(`<h3>Pull deck geometry from Bridge Geometry</h3>
+      <p><b>From:</b> ${esc(pl.producer || 'Bridge Geometry')} (${esc(pl.producerFile || 'Bridge Geometry.html')}), produced ${esc(when(pl.producedAt))}${projOf(pl) ? `, project "${esc(projOf(pl))}"` : ''}; via ${esc(pend.via)}.</p>
+      <p class="note">Stored in this project for the 3D view's Export to Revit only (it places the bridge on Bridge Geometry's top of deck); no design input or result changes. ${P.deckGeo ? 'It replaces the deck geometry pulled before.' : ''}</p>
+      ${c.err.length ? `<div class="err"><b>Cannot pull:</b>${li(c.err)}</div>` : ''}${c.warn.length ? `<div class="warn"><b>Check:</b>${li(c.warn)}</div>` : ''}
+      ${c.rows.length ? `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Item</th><th>This project</th><th>Bridge Geometry</th></tr></thead><tbody>${c.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${Array.isArray(pl.notes) && pl.notes.length ? `<p class="note"><b>Notes from Bridge Geometry:</b> ${pl.notes.map(esc).join(' ')}</p>` : ''}
+      <div class="fRow"><button type="button" data-hod="apply"${c.err.length ? ' disabled' : ''}>Store the deck geometry</button> <button type="button" data-hod="cancel">Cancel</button></div>`);
   }
   let dlg = null, pend = null;
   function dialog(html) {
@@ -438,6 +465,9 @@
       <div class="fRow"><button type="button" data-hod="apply"${plan.err.length ? ' disabled' : ''}>Apply these factors</button> <button type="button" data-hod="cancel">Cancel</button></div>`);
   }
   function applyPend() {
+    if (pend && pend.kind === 'dg') { if (!pend.ok) return; const P = ctx.getP(); P.deckGeo = DGX().record(pend.pl, pend.via);
+      try { BX().markAdopted(DGX().CH, DGX().RX, pend.pl.producedAt); } catch (e) { /* marker only */ }
+      pend = null; dlg.close(); ctx.changed(true); return; }
     if (!pend || !pend.plan || pend.plan.err.length) return; const P = ctx.getP(), gi = ctx.ui().g || 0, pl = pend.pl, T = lovT();
     lldfApply(P, gi, pend.plan, null, T && T.gi === gi ? T.j : null, pend.via); try { BX().markAdopted(LLDF.ch, RX, pl.producedAt); } catch (e) { /* marker only */ }
     pend = null; dlg.close(); ctx.changed(true);
@@ -471,6 +501,14 @@
     if (a === 'lldfDrop') { const T = lovT(), o = T && T.gi === (ui.g || 0) ? window.SBDModel.lineOv(P, T.gi, T.j) : null;   // SBLO: the line's own pull first
       if (o && o.dfPull) { if (!confirm(`Stop using the factors pulled from LL & DL for line G${T.j + 1} only? The line takes the type's factors again (Undo restores them).`)) return false; window.SBDModel.lineOvReset(P, T.gi, T.j, 'dfPull'); return true; }
       const g = P.girders[ui.g || 0]; if (!g || !g.dfPull) return false; if (!confirm(`Stop using the factors pulled from LL & DL for ${g.label || g.id}? Its factors come from the Loads & LLDF tab again (Undo restores them).`)) return false; delete g.dfPull; return true; }
+    if (a === 'go3d') { if (e) e.preventDefault(); const t = document.querySelector('#tabBar [data-otab="3d"]'); if (t) t.click(); return false; }
+    if (a === 'dgPull' || a === 'dgFile') { if (!DGX()) { alert('The deck geometry reader is not loaded.'); return false; }
+      if (a === 'dgPull') { const r = BX().read(DGX().CH, DGX().SCHEMA, DGX().VER);
+        if (r.error) { alert(r.empty ? 'Nothing has been sent yet. In Bridge Geometry: Project tab, Hand-offs, "Send to Steel Bridge"; or use "Import hand-off (JSON)".' : `Cannot use the deck geometry hand-off: ${r.error}`); return false; }
+        pend = { kind: 'dg', pl: r.payload, via: 'shared browser storage' }; showDg(); return false; }
+      const f = b.parentNode.querySelector('[data-ho="dgInput"]'); if (f) { f.value = ''; f.onchange = () => { const file = f.files && f.files[0]; if (!file) return;
+        BX().importFile(file, DGX().SCHEMA, DGX().VER, r => { if (r.error) { alert(`Cannot import the hand-off file: ${r.error}`); return; } pend = { kind: 'dg', pl: r.payload, via: `file ${file.name}` }; showDg(); }); }; f.click(); } return false; }
+    if (a === 'dgDrop') { if (!P.deckGeo || !confirm('Stop using the deck geometry pulled from Bridge Geometry? The Export to Revit places the bridge flat again (Undo restores it).')) return false; delete P.deckGeo; return true; }
     if (a === 'subSend' || a === 'subFile') { subSend(P, a === 'subFile'); return false; }
     if (a === 'brgSend' || a === 'brgFile') { brgSend(P, a === 'brgFile'); return false; }   // BRG-HO
     return false;
@@ -593,6 +631,7 @@
     alert(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on the Project tab to keep one copy per project.'}\n\nBearing loads sent${cl} (unfactored, kip, per girder; P_DL / P_LL with IM):\n${r.sum}\n\nIn the Elastomeric Bearing Design Module: Project tab, Hand-offs, "Pull bearing loads". It asks which project and which bearing line first.`);
   }
   function init(o) { ctx = o; window.addEventListener('storage', e => { if (!e.key || e.key.indexOf(BX().NS + LLDF.ch) === 0) document.querySelectorAll('[data-ho-new]').forEach(s => { s.hidden = !isNew(); });
+      if (DGX() && (!e.key || e.key.indexOf(BX().NS + DGX().CH) === 0)) document.querySelectorAll('[data-ho-dgnew]').forEach(s => { s.hidden = !BX().isNew(DGX().CH, DGX().RX); });   // DKG
       if (!e.key || WATCH.some(c => e.key.indexOf(BX().NS + c) === 0)) staleRefresh(); });   // SHO: the stale banners follow the other tools' sends
     const bar = document.getElementById('sbdHoBar'); if (bar) bar.addEventListener('click', e => { onStale(e, ctx.getP(), ctx.ui()); });   // SHO
     document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.hoOpt) SEND[t.dataset.hoOpt] = !!t.checked; }); }

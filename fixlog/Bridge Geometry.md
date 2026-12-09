@@ -2349,3 +2349,22 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
   2. Stokes, EIT Civil Review 2nd ed., ch. 6 (GlobalSpec reference library), circular curve: PI 2+170.00, Δ 41°10', T 115.00. R = T / tan(Δ/2) = 306.223, entered with Δ (curve mode Δ, L = R Δ = 220.019). Tool: PC 2055.00, PT 2275.02 (published 2+275.02), bearing change 41°10', PI at T = 115.000 from the PC and the PT, chord 215.317, external 20.882. **Match.**
 - Both sources' values come from search-result summaries, re-derived by hand in the test header (the pages were not opened); cited and paraphrased, no text copied. No difference found: no [CALC] item. The pending item stays open for a bridge-specific example (skew, deck and seat elevations); see the pending log.
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-09 — DKG: "Send to Steel Bridge", the deck geometry hand-off (HANDOFF.md §4.18)   [NEW HAND-OFF (sender); no computed value, input, saved project or format change]
+- **Request:** engineer 2026-12-08/09: the Steel Bridge app's Export to Revit takes the alignment, profile and cross slope from this tool (the planned item in pending/Bridge Geometry.md, 2026-12-08).
+- **Where:**
+  - Project tab, card "Hand-offs": a row "Deck geometry — to Steel Bridge Design" with `#bgdg_send` and `#bgdg_export`, and its "Last sent" line `#bgHoDg`.
+  - A new `<script>` after the LL & DL sender (anchor `/* ===== DKG (2026-12-09): Hand-off: Bridge Geometry -> Steel Bridge Design`):
+    - `bgdgBuild()` builds the payload from `ENG`, per span:
+      - `spanBrgs(k)`;
+      - the columns: the deck edges, the girders and the crown at both bearing lines and midspan (`chordOffsetAtXY` of `getDeckPoint(sta, crownAtSta(sta))`), filled to ≤ 2 ft;
+      - n = ceil(max L / 5) rows, each point = `deckPointCW(supT(A, w) + u (supT(B, w) − supT(A, w)), w)` (x, y to 0.001 ft, z to 0.0001 ft);
+      - L per girder;
+      - the seats `beamSeatAtSupport` for information.
+    - `go(file)` shows a confirm with the summary and notes, then `BridgeXfer.publish('deckGeometry', …)` or `exportFile`.
+- **Read-only:** it calls the engine as the output tables do. Nothing is saved in the project format, and no table, drawing or check changes.
+- **Check case:** smoke `tests/smoke/deck-geometry-handoff.mjs`. The bridge is due East from E 760000, N 2950000, with supports at 11+00, 12+10, 13+50, 14+60, square, girders at −19 … 19 ft, a 2 % crown, and a +1.0 % / −0.5 % profile with a 200 ft vertical curve.
+  - It sends 3 spans of 110 / 140 / 110 ft along every girder: 5 girders, 1875 points, top of deck 100.56 to 102.17 ft.
+  - The Steel Bridge app pulls it and its Revit file is placed on it.
+  - 0 console errors.
+- **How verified:** the smoke above; bgeo-drawings, bgeo-examples (unchanged); check-syntax.

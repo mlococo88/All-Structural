@@ -190,12 +190,17 @@
     document.head.appendChild(st);
   }
   /* REVX-2 (2026-12-09; engineer 2026-12-08/09: export to Revit with true 3D geometry): the model file of the bridge (engine/revitexport.js),
-     built in Revit with tools/revit/AllStructural_Build.dyn. The tag and the elevation are kept in the page's ui state (v3d.rvt). */
+     built in Revit with tools/revit/AllStructural_Build.dyn. The tag and the elevation are kept in the page's ui state (v3d.rvt).
+     DKG (2026-12-09): with the deck geometry pulled from Bridge Geometry (Project tab, Hand-offs; P.deckGeo) the box "Place by Bridge
+     Geometry" (ui state v3d.rvt.flat = true when unticked) places the bridge on it (engine/deckgeo.js), and the elevation is not used. */
   function rvtCard(ctx, RS) {
     const st = ctx.ui.v3d, r = st.rvt = st.rvt || {}, tag = r.tag != null ? r.tag : 'SB1', elev = r.elev != null ? r.elev : '';
+    const dg = ctx.P.deckGeo && ctx.P.deckGeo.use !== false ? ctx.P.deckGeo : null, src = dg ? dg.source || {} : {}, on = !!dg && !r.flat;
+    const when = t => { const d = new Date(t); return isNaN(d) ? String(t || '?') : d.toLocaleString(); };
     return `<details class="v3d-rvt" id="v3d-rvt"${r.open ? ' open' : ''}><summary>Export to Revit</summary>
       <div class="v3d-bar"><label for="v3d_rtag">Tag</label><input id="v3d_rtag" size="10" maxlength="16" value="${esc(tag)}">
-      <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}">
+      ${dg ? `<label><input type="checkbox" id="v3d_rplace"${on ? ' checked' : ''}> Place by Bridge Geometry</label>` : ''}
+      <label for="v3d_relev">Top of deck elevation (ft)</label><input id="v3d_relev" size="9" inputmode="decimal" value="${esc(elev)}"${on ? ' disabled title="Not used: the bridge is placed by Bridge Geometry\'s top of deck."' : ''}>
       <button type="button" id="v3d_rvt">Download Revit model (.json)</button></div>
       <div id="v3d-rvt-msg"></div>
       <p class="note">What is exported: each girder's plates (field sections as built), the deck slab with its haunches, the barriers, curbs, sidewalks and median,
@@ -203,9 +208,16 @@
       and the railings and fences${RS ? ', and the field splice plates with every bolt' : '; the field splice plates and bolts are added once the results are calculated ("Calculate results" above)'}:
       the pieces of this 3D view, at the same sizes and positions, as exact solids. Every solid is checked (closed, no warped face, no edge under 0.003 ft; concrete also
       no sliver triangle and no self-intersection) before the file is offered.</p>
+      <p class="note"><b>Placement:</b> ${on ? `by the deck geometry pulled from ${esc(src.producer || 'Bridge Geometry')} (produced ${esc(when(src.producedAt))}${src.project ? `, project "${esc(src.project)}"` : ''}; Project tab, Hand-offs).
+      Every point is placed on Bridge Geometry's top of deck (the profile grade plus the cross slope, less the HMA; less this project's deck above the structural slab where the total
+      deck is thicker): each girder piece by the deck at its girder's centerline (its top of steel = that deck elevation − the total deck − the haunch, so it follows the grade and the
+      vertical curve), the deck, the haunch tops and the appurtenances by the deck where they are, and each cross-frame by the deck at its two girders (so its members slope with the
+      cross slope). Each girder runs between Bridge Geometry's bearing points of its line, span by span; long pieces are cut at every grid step (5 ft or less) so they follow the profile.
+      Coordinates: X = Easting − x0, Y = Northing − y0 (ft; x0, y0 in the file header, rounded to 100 ft), Z = elevation; the top of deck elevation entered here is not used.`
+      : `flat: the top of the deck at the entered elevation everywhere (no profile grade, crown or superelevation) and the girders straight, X along the girders from the left end of G1,
+      Y to the left. ${dg ? 'Tick "Place by Bridge Geometry" to use the deck geometry pulled from Bridge Geometry.' : 'To place it on the alignment, profile and cross slope: in Bridge Geometry, Project tab, Hand-offs, "Send to Steel Bridge"; then here, Project tab, Hand-offs, "Pull from Bridge Geometry".'}`}</p>
       <p class="note">Assumptions: the final state, steel under the full dead load (camber is a report item, not built in); webs plumb and flanges level, the haunch
-      taking the cross slope (engineer 2026-12-08). Until the Bridge Geometry hand-off is built, the bridge is placed flat: the top of the deck at the entered
-      elevation everywhere (no profile grade, crown or superelevation) and the girders straight, X along the girders from the left end of G1, Y to the left.
+      taking the cross slope (engineer 2026-12-08).
       The bearings are 20 × 4 × 16 in placeholder blocks and the railings and fences schematic (as drawn here); entered barriers are blocks of their width and 34 in high
       (enter a barrier's geometry, or a standard railing, for its true outline). Each steel piece's Weight parameter is its solid volume × 490 lb/ft³ (a quantity for
       schedules, not a design value).</p>
@@ -217,16 +229,17 @@
     d.addEventListener('toggle', () => { st.open = d.open; ctx.saveUi && ctx.saveUi(); });
     host.querySelector('#v3d_rtag').addEventListener('change', e => { st.tag = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
     host.querySelector('#v3d_relev').addEventListener('change', e => { st.elev = e.target.value.trim(); ctx.saveUi && ctx.saveUi(); });
+    const pb = host.querySelector('#v3d_rplace'); if (pb) pb.addEventListener('change', e => { st.flat = !e.target.checked; ctx.saveUi && ctx.saveUi(); d.outerHTML = rvtCard(ctx, window.SBDDrawingsUI && window.SBDDrawingsUI.results ? window.SBDDrawingsUI.results(ctx.P) : null); rvtWire(host, ctx); });   // the card again: its placement note follows the box
     host.querySelector('#v3d_rvt').addEventListener('click', () => {
       const msg = host.querySelector('#v3d-rvt-msg'), tag = host.querySelector('#v3d_rtag').value.trim(), ev = host.querySelector('#v3d_relev').value.trim();
       st.tag = tag; st.elev = ev; ctx.saveUi && ctx.saveUi();
       if (!window.SBDRevit) { msg.innerHTML = '<div class="alert err">The Revit export is not loaded.</div>'; return; }
       const RS = window.SBDDrawingsUI && window.SBDDrawingsUI.results ? window.SBDDrawingsUI.results(ctx.P) : null;
-      let r; try { r = window.SBDRevit.build(ctx.P, { tag, elev: ev === '' ? '' : +ev, RS }); } catch (e) { r = { ok: false, errors: [e.message], warnings: [] }; }
+      let r; try { r = window.SBDRevit.build(ctx.P, { tag, elev: ev === '' ? '' : +ev, RS, place: !st.flat }); } catch (e) { r = { ok: false, errors: [e.message], warnings: [] }; }
       const W = r.warnings && r.warnings.length ? `<div class="alert">${r.warnings.map(esc).join('<br>')}</div>` : '';
       if (!r.ok) { msg.innerHTML = `<div class="alert err">Not exported:<br>${r.errors.map(esc).join('<br>')}</div>${W}`; return; }
       window.SharedRevitExport.download(window.SharedRevitExport.write(r.M), window.SBDRevit.fileName(ctx.P, tag));
-      msg.innerHTML = `<p class="note">Downloaded: ${Object.entries(r.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}.</p>${W}`; });
+      msg.innerHTML = `<p class="note">Downloaded (${r.placed === 'geometry' ? 'placed by Bridge Geometry' : 'placed flat'}): ${Object.entries(r.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}.</p>${W}`; });
   }
   function render(host, ctx) {
     css(); V.ctx = ctx; const ui = ctx.ui; ui.v3d = ui.v3d || {}; ui.v3d.lay = Object.assign(Object.fromEntries(LAY.map(([k, , on]) => [k, on])), ui.v3d.lay || {});

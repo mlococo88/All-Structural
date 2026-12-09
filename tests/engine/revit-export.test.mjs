@@ -53,6 +53,25 @@ test('meshCheck catches what Revit rejected: an open face, a warped face, a shor
   assert.ok(R.meshCheck(two, { strict: true }).selfHits > 0, 'overlapping shells');
 });
 
+test('meshCheck self-intersection (DKG, bounding-box sweep): the same count as testing every pair of triangles', () => {
+  /* the double loop meshCheck ran until 2026-12-09, kept here as the reference */
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(...a);
+  const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const segHits = (p, q, a, b, c) => { const n = cr(sub(b, a), sub(c, a)), sc = len(n), dp = dot(sub(p, a), n), dq = dot(sub(q, a), n);
+    if (!(dp * dq < 0 && Math.abs(dp) > 1e-7 * sc && Math.abs(dq) > 1e-7 * sc)) return false;
+    const t = dp / (dp - dq), x = [0, 1, 2].map(k => p[k] + (q[k] - p[k]) * t); return [[a, b], [b, c], [c, a]].every(([u, v]) => dot(cr(sub(v, u), sub(x, u)), n) >= 1e-7 * sc * sc); };
+  const ref = P => { const T = []; P.f.forEach(f => { for (let k = 1; k + 1 < f.length; k++) T.push([f[0], f[k], f[k + 1]]); }); let n = 0;
+    for (let i = 0; i < T.length; i++) for (let j = 0; j < T.length; j++) { if (i === j || T[i].some(x => T[j].includes(x))) continue;
+      for (const [e0, e1] of [[0, 1], [1, 2], [2, 0]]) if (segHits(P.v[T[i][e0]], P.v[T[i][e1]], P.v[T[j][0]], P.v[T[j][1]], P.v[T[j][2]])) n++; } return n; };
+  const join = (...ps) => { let o = 0; const v = [], f = []; ps.forEach(p => { v.push(...p.v); f.push(...p.f.map(q => q.map(i => i + o))); o += p.v.length; }); return { v, f }; };
+  const cases = [R.box([0, 0, 0], X, Y, Z, [2, 3, 4]), join(R.box([0, 0, 0], X, Y, Z, [2, 2, 2]), R.box([0.7, 0.4, 0.3], X, Y, Z, [2, 2, 2])),
+    join(R.box([0, 0, 0], X, Y, Z, [10, 1, 1]), R.box([3, -1, 0.2], X, Y, Z, [1, 3, 0.5]), R.box([6, 0.5, -1], X, Y, Z, [0.5, 0.2, 3])),
+    join(R.prism(R.circle(0, 0, 1, 16), () => 0, () => 2), R.prism(R.circle(0.5, 0.3, 0.8, 12), () => 0.5, () => 3)),
+    R.loft([0, 1, 2, 3, 4, 5].map(k => [[k, 0, 0.1 * k], [k, 2, 0.1 * k], [k, 2, 1 + 0.05 * k * k], [k, 0, 1]]))];
+  cases.forEach((P, i) => assert.equal(R.meshCheck(P, { strict: true }).selfHits, ref(P), `case ${i + 1}`));
+  assert.ok(ref(cases[1]) > 0 && ref(cases[2]) > 0 && ref(cases[3]) > 0, 'the overlapping cases do intersect');
+});
+
 test('model file: header checks, ids, ASCII, 1e-6 ft rounding, instances, rebar, read() round trip', () => {
   assert.throws(() => R.model({ tag: 'bad tag!', level: { elev: 0 } }), /tag/);
   const M = R.model({ tag: 'SB1', name: 'Test bridge 30°', coords: 'X along the girders', level: { name: 'SB1 Datum', elev: 100 } });
