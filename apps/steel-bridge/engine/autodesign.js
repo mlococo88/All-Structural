@@ -58,7 +58,8 @@
      D in 1 in, b_f in 1 in, thickness ratio 2.0 at a transition, spacing 6 to 12 ft). Returns { …, lim: the numbers used, cite: where each came from }. */
   function settings(P) {
     const a = (P && P.autodesign) || {}, s = { ...clone(DEF), ...clone(a) };
-    s.cost = { ...DEF.cost, ...(a.cost || {}) }; s.limits = { ...DEF.limits, ...(a.limits || {}) }; s.change = { ...DEF.change, ...(a.change || {}) };
+    s.cost = { ...DEF.cost, ...(a.cost || {}) }; s.gr = { ...((((P || {}).materials) || {}).steel || {}) };   // ADGR: the plates' grades (costOf)
+    s.limits = { ...DEF.limits, ...(a.limits || {}) }; s.change = { ...DEF.change, ...(a.change || {}) };
     const owner = ((P && P.ownerRules) || {}).owner || 'AASHTO', O = OW(), cite = {};
     const ownV = (id, dflt, k) => { const r = O ? O.rule(owner, id) : null; if (r && +r.value > 0) { cite[k] = O.cite(r); return +r.value; } cite[k] = 'Preliminary sizing default'; return dflt; };
     const L = s.limits, num = v => (v === '' || v == null || !isFinite(+v)) ? null : +v, pick = (k, id, d) => { const v = num(L[k]); if (v != null && v > 0) { cite[k] = 'entered'; return v; } return id ? ownV(id, d, k) : (cite[k] = 'default', d); };
@@ -101,6 +102,7 @@
       lockIf: P => !(P.girders || []).some(g => g.position === 'exterior') ? 'no exterior girder among the plate girders, so no check would see the overhang: Lock only (add the fascia girder on the Girders tab)' : !((P.xs || {}).bays || []).length ? 'no cross-section: Lock only' : '', note: 'with N_b and the spacing S closing to the same out-to-out deck width; symmetric unless set otherwise (left and right); Auto: the minimum overhang (Auto design inputs, default 2.5 ft) to min(0.40S, 4.0 ft) on 0.5 ft (its G6 practice limit), the owner\'s limit in its place (RIDOT 9.4.1.4: min(d, S/2, 4 ft; 3 ft if d < 5 ft); CTDOT V2 9.7.1.5: min(4 ft, d)), the owner\'s shall-limit also in a Range; the overhang whose screen of the starting design has the lowest governing ratio' },
     { id: 'D', grp: 'Girders and web', label: 'Web depth D', unit: 'in', step: true, only: ['auto', 'lock', 'range'], note: 'Auto: L/36 to L/18 (or the depth limits entered), the minimum depth of Table 2.5.2.6.3-1 when applied; Range: min, max and step' },
     { id: 'tw', grp: 'Girders and web', label: 'Web thickness t_w', unit: 'in', piece: true, only: ['auto', 'lock', 'range'], note: 'per field piece; Auto: at least D/150 (6.10.2.1.1) and the owner minimum' },
+    { id: 'grade', grp: 'Girders and web', label: 'Steel grade (flanges, web)', unit: '', only: ['auto', 'lock'], dflt: () => 'lock', lockIf: P => !GR_KEYS.some(g => gPrice({ cost: ((P.autodesign || {}).cost) || {} }, g) != null) ? 'no grade price entered (Price list, $/lb per grade): Lock only' : '', note: 'ADGR: Auto runs the whole design once for each pair of grades with a price entered (Price list): both flanges of one grade, the web of the same or a lower F_y, weathering (50W, HPS50W, HPS70W) or not (36, 50), never mixed, and the project\'s own grades; the candidates of every run ranked together by the objective, each plate priced at its grade\'s $/lb' },
     { id: 'bt', grp: 'Flanges', label: 'Top flange width b_t', unit: 'in', piece: true, only: ['auto', 'lock', 'range'], note: 'per field piece (constant in a piece)' },
     { id: 'tt', grp: 'Flanges', label: 'Top flange thickness t_t', unit: 'in', piece: true, only: ['auto', 'lock', 'range'], note: 'every flange zone of the field piece; Lock keeps the piece\'s zones (cut points and thicknesses) as they are' },
     { id: 'bb', grp: 'Flanges', label: 'Bottom flange width b_b', unit: 'in', piece: true, only: ['auto', 'lock', 'range'], note: 'per field piece (constant in a piece)' },
@@ -220,9 +222,31 @@
   /* weight and cost (per girder line × the girder count) */
   const lineWeight = L => segmentsOf(L).reduce((a, s) => a + (s.topB * s.topT + s.botB * s.botT + s.D * s.tw) * STEEL * (s.x1 - s.x0), 0);
   const transitions = L => ['top', 'bot'].reduce((a, k) => a + L[k].slice(1).filter((r, i) => !L.spl.some(x => Math.abs(x - r.x0) < 1e-6) && (r.t !== L[k][i].t || r.b !== L[k][i].b)).length, 0);
+  /* ADGR (2026-12-09; engineer, GD66 (e): the price per grade is a user input, no default prices). gPrice(S, g): the $/lb entered for grade g
+     (autodesign.cost.p_<grade>, e.g. cost.p_HPS70W), null when blank. plateW(L): one girder line's flange and web weights (lb). costOf: the
+     steel at each plate's own grade price where one is entered, else the Steel price (cost.steel), as before; with no grade price entered
+     the cost is exactly as before (c_s W). */
+  const GR_KEYS = ['36', '50', '50W', 'HPS50W', 'HPS70W'], WEATH = ['50W', 'HPS50W', 'HPS70W'];
+  const gPrice = (S, g) => { const v = ((S || {}).cost || {})['p_' + g]; return v === '' || v == null || !(+v > 0) ? null : +v; };
+  const plateW = L => segmentsOf(L).reduce((a, s) => { const k = STEEL * (s.x1 - s.x0); a.top += s.topB * s.topT * k; a.bot += s.botB * s.botT * k; a.web += s.D * s.tw * k; return a; }, { top: 0, bot: 0, web: 0 });
+  function steelCost(L, S, w) {
+    const gr = S.gr || {}, pr = k => gPrice(S, gr[k]); if (!['top', 'bot', 'web'].some(k => pr(k) != null)) return { total: +S.cost.steel * w };
+    const W = plateW(L), parts = ['top', 'bot', 'web'].map(k => ({ k, g: gr[k], w: W[k] * L.nb, p: pr(k) != null ? pr(k) : +S.cost.steel, own: pr(k) != null }));
+    return { total: parts.reduce((t, q) => t + q.p * q.w, 0), parts };
+  }
   function costOf(L, S, nStiff) {
-    const C = S.cost, w = lineWeight(L) * L.nb, nt = transitions(L), ns = L.spl.length;
-    return { w, wLine: w / L.nb, nTr: nt, nSpl: ns, nStiff: nStiff || 0, total: +C.steel * w + L.nb * (+C.trans * nt + +C.splice * ns + +C.stiff * (nStiff || 0)) };
+    const C = S.cost, w = lineWeight(L) * L.nb, nt = transitions(L), ns = L.spl.length, sc = steelCost(L, S, w);
+    return { w, wLine: w / L.nb, nTr: nt, nSpl: ns, nStiff: nStiff || 0, total: sc.total + L.nb * (+C.trans * nt + +C.splice * ns + +C.stiff * (nStiff || 0)), ...(sc.parts ? { steel: sc.parts } : {}) };
+  }
+  /* gradeCombos(P, S): the grade pairs the grade variable tries (engineer 2026-12-09: "flanges + web", "no mixing"): flanges (both) of
+     grade f and web of grade w, both priced, of one family (weathering 50W, HPS50W, HPS70W, or not: 36, 50), F_y(w) <= F_y(f) (a web
+     stronger than its flanges is never cheaper and is not a hybrid of 6.10.1.3). The project's own grades first (its price or the Steel
+     price), so the current design is one of the runs. */
+  function gradeCombos(P, S) {
+    const M = MD(), Fy = g => ((M.GRADES || {})[g] || {}).Fy || 0, fam = g => WEATH.includes(g), pr = GR_KEYS.filter(g => gPrice(S, g) != null), out = [];
+    const cur = ((P.materials || {}).steel) || {}; if (cur.top && cur.web) out.push({ top: cur.top, bot: cur.bot || cur.top, web: cur.web, cur: true });
+    pr.forEach(f => pr.forEach(w => { if (fam(f) !== fam(w) || Fy(w) > Fy(f) + 1e-9) return; if (out.some(o => o.top === f && o.bot === f && o.web === w)) return; out.push({ top: f, bot: f, web: w }); }));
+    return out;
   }
   /* the steps of a candidate's weight, cost and plate rules (shown on the Auto design tab; CLAUDE.md §6) */
   function candSteps(L, S, c, extra) {
@@ -232,6 +256,9 @@
     w.add({ id: 'w', label: 'Steel weight, all girders of the cross-section', sym: 'W', eq: 'N_{b}W_{line}', sub: `${L.nb}(${g(wl, 0)})`, value: c.w, unit: 'lb', d: 0 });
     w.add({ id: 'cost', label: 'Cost (the price list of the Auto design tab)', sym: 'C', eq: 'c_{s}W + N_{b}(c_{tr}n_{tr} + c_{sp}n_{sp} + c_{st}n_{st})', sub: `${n(+S.cost.steel, 2)}(${g(c.w, 0)}) + ${L.nb}(${g(+S.cost.trans, 0)}(${c.nTr}) + ${g(+S.cost.splice, 0)}(${c.nSpl}) + ${g(+S.cost.stiff, 0)}(${c.nStiff}))`,
       value: c.total, unit: '\\$', d: 0, note: 'n_tr: flange thickness or width changes per girder away from the field splices; n_st: intermediate transverse stiffeners per girder (the Stiffeners tab layout).' });
+    if (c.steel) w.add({ id: 'costS', label: 'Steel cost at each plate\'s grade price (ADGR; the Steel price where a grade has none; replaces c_sW in C above)', sym: 'C_{s}', eq: 'p_{top}W_{top} + p_{bot}W_{bot} + p_{web}W_{web}',
+      sub: c.steel.map(q => `${n(q.p, 2)}(${g(q.w, 0)})`).join(' + '), value: c.steel.reduce((t, q) => t + q.p * q.w, 0), unit: '\\$', d: 0,
+      note: c.steel.map(q => `${q.k === 'top' ? 'top flange' : q.k === 'bot' ? 'bottom flange' : 'web'} ${q.g}: ${q.p} $/lb (${q.own ? 'grade price' : 'Steel price'}), W = ${g(q.w, 0)} lb`).join('; ') + '.' });
     (extra || []).forEach(s => w.steps.push(s));
     return w.steps;
   }
@@ -751,7 +778,7 @@
   /* the detail inputs a candidate carries (written on Apply) */
   const DET_KEYS = ['stiffeners', 'crossframes', 'studs', 'welds', 'splices'];
   /* the parts of the project Apply writes (and Undo puts back) */
-  const APPLY_KEYS = ['girders', 'xs', 'framing', 'splices', 'stiffeners', 'crossframes', 'studs', 'welds', 'constr'];
+  const APPLY_KEYS = ['girders', 'xs', 'framing', 'splices', 'stiffeners', 'crossframes', 'studs', 'welds', 'constr', 'materials'];   // ADGR: materials (the grade variable)
 
   /* ---------- the search ---------- */
   const objKey = (S) => S.objective === 'depth' ? (c => c.L.D * 1e9 + c.cost.w) : S.objective === 'cost' ? (c => c.cost.total) : (c => c.cost.w);
@@ -921,7 +948,25 @@
   /* run(P, opt): the Auto design (generator). Yields { f (0..1), msg }; returns { S, cands (ranked, each passing every module on the full
      check), rejected (finalists that failed the full check, with what failed), screened (every screened design), current ({ L, cost, E }),
      note }. opt: { settings (overrides P.autodesign), maxIt, trimTries, fullChecks (false: screen only, for tests of the screen) } */
+  /* ADGR: the grade variable on Auto. run(P0, opt) runs run1 once for each pair of gradeCombos (the project's grades first) on a copy with
+     materials.steel set to the pair, and ranks the candidates of every run together by the objective (each cand carries its grades, c.grade;
+     apply() writes them). The result is the project's own run's (its current design, notes, screened list), with the merged cands and
+     R.grades: one row per pair { top, bot, web, cur, n (candidates), best (the objective value of its best), note }. Grade on Lock, or no
+     price entered: run1 exactly as before. */
   function* run(P0, opt) {
+    opt = opt || {}; const Pm = clone(P0); if (opt.settings) Pm.autodesign = { ...(Pm.autodesign || {}), ...opt.settings, cost: { ...((Pm.autodesign || {}).cost || {}), ...((opt.settings || {}).cost || {}) } };
+    const S0 = settings(Pm), V = S0.V.grade; if (!V || V.mode !== 'auto' || V.forced) return yield* run1(P0, opt);
+    const CB = gradeCombos(Pm, S0); if (CB.length < 2) return yield* run1(P0, opt);
+    const res = []; const nm = c => c.web === c.top && c.bot === c.top ? c.top : `${c.top} flanges, ${c.web} web`;
+    for (let k = 0; k < CB.length; k++) { const c = CB[k], Pc = clone(P0); Pc.materials = { ...(Pc.materials || {}), steel: { ...((Pc.materials || {}).steel || {}), top: c.top, bot: c.bot, web: c.web } };
+      const it = run1(Pc, opt); let st;
+      while (!(st = it.next()).done) yield { ...st.value, f: (k + Math.max(0, Math.min(1, +st.value.f || 0))) / CB.length, msg: `grade ${k + 1} of ${CB.length} (${nm(c)}): ${st.value.msg || ''}` };
+      const R = st.value; (R.cands || []).forEach(x => { x.grade = { top: c.top, bot: c.bot, web: c.web }; }); res.push({ c, R }); }
+    const own = (res.find(q => q.c.cur) || res[0]).R, key = objKey(own.S), all = res.flatMap(q => q.R.cands || []).sort((a, b) => key(a) - key(b)), topN = Math.max(1, +own.S.topN || 8);
+    const grades = res.map(q => ({ top: q.c.top, bot: q.c.bot, web: q.c.web, cur: !!q.c.cur, n: (q.R.cands || []).length, best: (q.R.cands || []).length ? key(q.R.cands[0]) : null, note: q.R.note || '' }));
+    return { ...own, cands: all.slice(0, topN), grades, note: all.length ? '' : own.note };
+  }
+  function* run1(P0, opt) {
     opt = opt || {}; const P = clone(P0); if (opt.settings) P.autodesign = { ...(P.autodesign || {}), ...opt.settings, limits: { ...((P.autodesign || {}).limits || {}), ...((opt.settings || {}).limits || {}) }, cost: { ...((P.autodesign || {}).cost || {}), ...((opt.settings || {}).cost || {}) } };
     const S = settings(P), L0 = layoutOf(P), ctx = { L0, maxIt: opt.maxIt || 10, ll: new Map(), ...(opt.llx ? { llx: opt.llx } : {}) }, key = objKey(S), out = [];
     if (!L0.web.length) return { S, cands: [], rejected: [], screened: [], note: 'The project has no plate girder.' };
@@ -1042,7 +1087,8 @@
   function apply(P, c) {
     const keep = clone(Object.fromEntries(APPLY_KEYS.map(k => [k, P[k]])));
     Object.keys(keep).forEach(k => { if (keep[k] === undefined) keep[k] = null; });   // absent before Apply: put back as absent (null → deleted on Undo)
-    const Q = projectWith(P, c.L, c.det); Q.autodesign = { ...(P.autodesign || {}), undo: keep, applied: { at: new Date().toISOString(), nb: c.L.nb, D: c.L.D, w: c.cost.w } };
+    const Q = projectWith(P, c.L, c.det); if (c.grade) Q.materials = { ...(Q.materials || {}), steel: { ...((Q.materials || {}).steel || {}), ...c.grade } };   // ADGR
+    Q.autodesign = { ...(P.autodesign || {}), undo: keep, applied: { at: new Date().toISOString(), nb: c.L.nb, D: c.L.D, w: c.cost.w } };
     const bn = beffResetNote(P, c.L);   // BEFF-3 (2026-11-26)
     return { project: Q, undo: keep, ...(bn ? { notes: [bn] } : {}) };
   }
@@ -1163,5 +1209,5 @@
   }
   /* applyJoint(P, J): the girders of the joint run (every type's best plates, J.G) for P, and the girders before for Undo: { girders, undo } */
   function applyJoint(P, J) { const keep = clone(P.girders); return { girders: P.girders.map((g, t) => ({ ...clone(g), segments: clone(J.G[t].segments) })), undo: { girders: keep } }; }
-  window.SBDAutoDesign = { beffResetNote, depthGuide, depthFlag, TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, candSteps, costNow, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
+  window.SBDAutoDesign = { beffResetNote, depthGuide, depthFlag, TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, gradeCombos, gPrice, plateW, GR_KEYS, run1, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, candSteps, costNow, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
 })();
