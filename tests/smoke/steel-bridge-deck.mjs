@@ -92,7 +92,7 @@ try {
   ok(`Summary: deck card with DK1–DK6, counted once in the verdict (${nPass} PASS with, ${nPass - 6} without), left column chip opens the Deck tab; not a girder column`);
   await otab('rpt'); assert.equal(await p.locator('#out [data-rpinc="dk"]').count(), 1); await p.click('#rp_build'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 300000 });
   const rp = await p.evaluate(() => ({ kErr: document.querySelectorAll('.rp-doc .katex-error').length, bad: document.querySelectorAll('.rp-doc .rp-bad').length, secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent.trim()), text: document.querySelector('.rp-doc').innerText, tc: document.querySelector('.rp-doc').textContent, fig: document.querySelectorAll('.rp-doc svg.dk-fig').length }));
-  assert.equal(rp.kErr, 0); assert.equal(rp.bad, 0, 'unresolved § references'); assert.equal(rp.secs.length, 20, rp.secs.join(' | '));
+  assert.equal(rp.kErr, 0); assert.equal(rp.bad, 0, 'unresolved § references'); assert.equal(rp.secs.length, 21, rp.secs.join(' | '));   // DBAS (2026-12-09): + the design-basis appendix
   const iD = rp.secs.findIndex(t => /Deck slab \(transverse design\)/.test(t)); assert.ok(iD > 0 && /rating/i.test(rp.secs[iD + 1]), rp.secs.join(' | '));
   ['DK2 Deck negative moment, top bars (Strength I)', 'Deck reinforcement (Deck tab; rebar, not in the steel totals)', 'Deck slab (bridge)'].forEach(t => assert.ok(rp.tc.includes(t), t)); assert.equal(rp.fig, 1);
   assert.ok(!/NaN|undefined|\[object/.test(rp.text));

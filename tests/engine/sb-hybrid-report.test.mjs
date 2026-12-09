@@ -40,7 +40,7 @@ test('HYB: hybOf, the section list (after Section properties only for a hybrid p
   assert.equal(RB.hybOf(prj('50W', '50', 'HPS50W')).on, false, 'grades of one F_y (50 ksi) are not hybrid');
   for (const g of [['50W', 'HPS70W', '50W'], ['HPS70W', 'HPS70W', '50W'], ['50W', '50W', 'HPS70W'], ['HPS70W', 'HPS70W', '36']]) assert.equal(RB.hybOf(prj(...g)).on, true, g.join('/'));
   const ids = RB.sectionsOf(P1).map(s => s[0]); assert.equal(ids.length, RB.SECTIONS.length + 1); assert.equal(ids[ids.indexOf('sec') + 1], 'hyb');
-  assert.equal(RB.SECTIONS.length, 19, 'SECTIONS itself unchanged');
+  assert.equal(RB.SECTIONS.length, 20, 'SECTIONS itself unchanged');   // 20: + the design-basis appendix (DBAS, 2026-12-09)
   const { Md, doc } = hy(); assert.deepEqual(J(doc.unresolved), []);
   const s = Md.sections.map(q => q.id); assert.equal(s[s.indexOf('sec') + 1], 'hyb');
   assert.deepEqual(J(sec(Md).subs.map(q => q.id)), ['w', 'lim', 'rh', 'use', 'own', 'sum']);
@@ -118,7 +118,9 @@ test('HYB: every other section unchanged (the section left out), the Summary\'s 
   assert.ok(!off.sections.some(s => s.id === 'hyb'), 'left out when unticked');
   // HYB-1: with the section left out, the Art. 6.10.1.3 rows of the Executive summary and the Summary keep their value without a link
   const noLk = s => s.replace(/"key":"hyb\/hyb\.Fyw"/g, '"key":null');
-  assert.equal(noLk(figN(Md.sections.filter(s => s.id !== 'hyb'))), figN(off.sections), 'every other section the same (figure numbers aside)');
+  // DBAS (2026-12-09): the design-basis appendix lists the sections included, so it differs by the Hybrid girder's entry: compared without it
+  const noA = L => L.filter(s => s.id !== 'dbas');
+  assert.equal(noLk(figN(noA(Md.sections.filter(s => s.id !== 'hyb')))), figN(noA(off.sections)), 'every other section the same (figure numbers aside)');
   assert.equal(JSON.stringify(Md.gov), JSON.stringify(off.gov));
   assert.ok(!RB.model(B, { detail: 'gov', cells: true }).sections.some(s => s.id === 'hyb'), 'not in the Summary\'s cells model');
   const D = build(prj()); assert.ok(!sec(D.Md)); assert.deepEqual(J(D.Md.sections.map(s => s.id)), J(RB.SECTIONS.map(s => s[0])));

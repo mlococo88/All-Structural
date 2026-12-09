@@ -25,8 +25,8 @@ const B1 = W.SBDReportData.compute(P1, 0, { src: 'analysis' }), M1 = RB.model(B1
 const ids = m => [...m.sections.map(s => s.id)];
 
 test('deck design off: no deck in the bundle, the report, the section list or the Summary verdict (as before)', () => {
-  assert.equal(B0.dk, undefined); assert.equal(B0.dkOn, undefined); assert.equal(M0.sections.length, 19); assert.ok(!ids(M0).includes('dk'));
-  assert.ok(!M0.gov.some(q => q.mod === 'Deck')); assert.equal(RB.sectionsOf(P0), RB.SECTIONS); assert.equal(RB.SECTIONS.length, 19);   // 19: + Cost estimate (SBCOST, 2026-12-07)
+  assert.equal(B0.dk, undefined); assert.equal(B0.dkOn, undefined); assert.equal(M0.sections.length, 20); assert.ok(!ids(M0).includes('dk'));
+  assert.ok(!M0.gov.some(q => q.mod === 'Deck')); assert.equal(RB.sectionsOf(P0), RB.SECTIONS); assert.equal(RB.SECTIONS.length, 20);   // 19: + Cost estimate (SBCOST, 2026-12-07); 20: + the design-basis appendix (DBAS, 2026-12-09)
   assert.equal(SM.deckOf(P0), null);
   const ov = SM.overall(P0, [{ gi: 0, label: 'G1', cells: { flexStr: { st: 'pass', r: 0.5, tab: 'flex' } } }]); assert.equal('deck' in ov, false); assert.equal(ov.n.pass, 1);
   assert.ok(!JSON.stringify(M0.sections.find(s => s.id === 'bom')).includes('Deck reinforcement'));
@@ -38,7 +38,7 @@ test('the other modules of the same bridge are not changed by switching the deck
 });
 
 test('deck design on: a Deck slab section before the Rating; every reference resolves; the rows reach the Summary and the Executive summary', () => {
-  assert.equal(B1.dkOn, true); assert.equal(B1.err.dk, undefined); assert.equal(M1.sections.length, 20);   // + Cost estimate (SBCOST)
+  assert.equal(B1.dkOn, true); assert.equal(B1.err.dk, undefined); assert.equal(M1.sections.length, 21);   // + Cost estimate (SBCOST), + the design-basis appendix (DBAS)
   const I = ids(M1); assert.equal(I[I.indexOf('rt') - 1], 'dk'); assert.equal(I.indexOf('dk'), I.indexOf('wd') + 1);
   assert.deepEqual([...RB.sectionsOf(P1).map(s => s[0])].filter(k => k === 'dk' || k === 'rt' || k === 'wd'), ['wd', 'dk', 'rt']);
   for (const detail of ['gov', 'all']) { const Mx = RB.model(B1, { detail }), doc = W.SharedReport.build(Mx), txt = W.SharedReport.text(doc);

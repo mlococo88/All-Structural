@@ -31,7 +31,7 @@
   'use strict';
   const U = () => window.SharedUnits, f = (x, d) => U().fmt(x, d);
   const SECTIONS = [['exec', 'Executive summary'], ['basis', 'Basis of design'], ['sum', 'Summary'], ['proj', 'Project & owner'], ['loads', 'Cross-section & loads'], ['an', 'Analysis'], ['defl', 'Deflection'], ['sec', 'Section properties'], ['flex', 'Flexure'],
-    ['shear', 'Shear & stiffeners'], ['fat', 'Fatigue & studs'], ['cn', 'Constructibility'], ['frm', 'Framing & cross-frames'], ['spl', 'Splices'], ['wd', 'Welds'], ['rt', 'Rating'], ['bom', 'Steel bill of materials'], ['cost', 'Cost estimate'], ['sign', 'Sign-off & revisions']];   // exec, basis, bom, sign: PR3 (2026-11-19); cost: SBCOST (2026-12-07)
+    ['shear', 'Shear & stiffeners'], ['fat', 'Fatigue & studs'], ['cn', 'Constructibility'], ['frm', 'Framing & cross-frames'], ['spl', 'Splices'], ['wd', 'Welds'], ['rt', 'Rating'], ['bom', 'Steel bill of materials'], ['cost', 'Cost estimate'], ['dbas', 'Appendix: design basis by module'], ['sign', 'Sign-off & revisions']];   // dbas: DBAS (2026-12-09, F-11)   // exec, basis, bom, sign: PR3 (2026-11-19); cost: SBCOST (2026-12-07)
   const K = (scope, id) => (scope ? scope + '/' + id : String(id));
   const rc = r => !isFinite(r) ? '' : r > 1 + 1e-9 ? 'ng' : r >= 0.9 ? 'hi' : 'ok';
   const okT = r => !isFinite(r) ? '—' : r > 1 + 1e-9 ? 'NG' : 'OK';
@@ -125,6 +125,29 @@
         else if (cur === 'mbe') arts(t.replace(/(AASHTO )?MBE( 4th Ed\.?)?/, ' ').replace(/\b(Arts?|Eqs?|Tables?|App|Fig)\.?/g, ' '), mbe);
         else if (cur === 'other' && !/^Statics$/.test(t)) other.add(part.trim()); }); }); })));
     return { lrfd: [...lrfd].sort(artCmp), mbe: [...mbe].sort(artCmp), other: [...other].sort() };
+  }
+  /* DBAS (2026-12-09; engineer, F-11: "build from the app"): the appendix "Design basis by module", generated from this report's own
+     sections, so it always says what the code does: for each module section included (loads, analysis, deflection, section properties,
+     hybrid, flexure, shear, fatigue, constructibility, framing, splices, welds, deck, rating), (1) the specification articles its worked
+     steps cite (citedRefs of that section alone: AASHTO LRFD 10th Ed., MBE 4th Ed., other documents), (2) the subsections worked there,
+     each a §n.m link (a subsection without an anchor key gets dbas.<section>.<n>), (3) the notes of the section that state an assumption,
+     a decision or a simplification (text matching ASSUME), each with a link to where it is stated. No value is computed here. */
+  const DBAS_MODS = ['loads', 'an', 'defl', 'sec', 'hyb', 'flex', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'dk', 'rt'];
+  const ASSUME = /assum|decision|conservativ|neglect|not checked|taken as|placeholder|approximat|simplif/i;
+  function dbasis(B, secs) {
+    const subs = [];
+    secs.filter(sc => DBAS_MODS.includes(sc.id)).forEach(sc => {
+      (sc.subs || []).forEach((q, j) => { if (!q.key) q.key = `dbas.${sc.id}.${j + 1}`; });
+      const c = citedRefs([sc]), seen = new Set(), asm = [];
+      (sc.subs || []).forEach(q => (q.items || []).forEach(it => { if (!it || it.type !== 'note') return; const t = String(it.text || '').trim(); if (!t || !ASSUME.test(t) || seen.has(t)) return; seen.add(t); asm.push(`${t} (stated in [[${q.key}]])`); }));
+      const spec = [c.lrfd.length ? `${ED}, Arts. ${c.lrfd.join('; ')}` : '', c.mbe.length ? `AASHTO MBE 4th Ed., Arts. ${c.mbe.join('; ')}` : '', c.other.length ? `also ${c.other.join('; ')}` : ''].filter(Boolean).join('. ');
+      subs.push(sub(sc.id, sc.title, [
+        note(`Specification: ${spec || 'no article is cited by a worked step of this section'}.`),
+        note(`Worked in this report: ${(sc.subs || []).map(q => `${q.title} [[${q.key}]]`).join('; ')}.`),
+        asm.length ? note(`Assumptions and decisions stated in this section: ${asm.join(' ')}`) : note('No assumption note in this section.')]));
+    });
+    return { title: 'Appendix: design basis by module', subs: subs.length ? [sub('i', 'How this appendix is made', [note('Generated from the sections of this report (engineer decision F-11, 2026-12-09): for each module, the articles its worked steps cite, the subsections worked, and the notes that state an assumption, decision or limit, each linked to where it is worked. It adds no calculation; the worked steps govern.')]), ...subs]
+      : [sub('n', 'No module section', [note('No module section is included in this report.')])] };
   }
   function refsOf(secs, P) {
     const c = citedRefs(secs), OW = window.SBDOwners, o = ((P || {}).ownerRules || {}).owner, ow = o && o !== 'AASHTO' && OW && OW.RULES && OW.RULES.owners ? OW.RULES.owners[o] : null;
@@ -1401,11 +1424,12 @@
     const inc = opt.include || null, on = k => !inc || inc[k] !== false, X = { detail: opt.detail === 'all' ? 'all' : 'gov', cells: !!opt.cells, have: new Map(), gov: [], warn: [], on, anch: new Set(), made: new Set(), lines: opt.lines || null };   // lines: SBGL (2026-11-25), the type's lines (ui/report.js)   // made: SBRF-7, the sections written so far (a link only into one of them)   // on, anch: BOM2 (2026-11-23), the bill of materials links only into the subsections written in this report (BOM_ANCH)
     const P = B.P, p = P.project || {}, secs = [], built = [], dropped = [];
     const dataOf = { loads: B.loads, an: B.src === 'file' ? B.pl : B.an, defl: B.src === 'file' ? null : B.an, sec: B.sec, flex: B.flex, shear: B.shear, fat: B.fat, cn: B.cn, frm: B.frm, spl: B.spl, wd: B.wd, dk: B.dk, rt: B.rating };
-    let hybS = null;   // HYB (2026-12-08): the Hybrid girder section, written after every module (it links only to steps written in this report)
+    let hybS = null, dbasS = null;   // HYB (2026-12-08): the Hybrid girder section, written after every module (it links only to steps written in this report)
     listOf(B.dkOn, hybOf(P).on).forEach(([k, label]) => {
       if (k === 'dk' && !B.dk) X.gov.push({ mod: 'Deck', grp: DK_GRP, check: 'Deck design: not calculated', loc: B.err.dk || 'input error', r: NaN, key: null });   // DK: an input error is REVIEW, not silence
       if (k === 'sum' || k === 'exec' || k === 'sign') return;   // built after the modules (exec, sum) or last (sign)
-      if (k === 'hyb') { if (on(k) && !X.cells) { hybS = { id: k, title: label, subs: [] }; secs.push(hybS); } return; }   // HYB: not in the Summary's cells model (no cell reads it)
+      if (k === 'hyb') { if (on(k) && !X.cells) { hybS = { id: k, title: label, subs: [] }; secs.push(hybS); } return; }
+      if (k === 'dbas') { if (on(k) && !X.cells) { dbasS = { id: k, title: label, subs: [] }; secs.push(dbasS); } return; }   // DBAS: written after every module   // HYB: not in the Summary's cells model (no cell reads it)
       if (k === 'basis' || k === 'bom' || k === 'cost') { if (on(k) && !X.cells) {   /* SPD: not in the Summary's cells model (they write nothing a cell reads) */ let s0; try { s0 = (k === 'basis' ? basis : k === 'bom' ? bom : cost)(B, X); } catch (e) { s0 = { title: label, subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } secs.push({ id: k, ...s0 }); } return; }
       const want = on(k);
       if (k === 'proj') { if (want) { const s0 = proj(B, X), v3 = snapSub({ snap3d: opt.snap3d }); if (v3) s0.subs.push(v3); secs.push({ id: k, ...s0 }); X.made.add(k); } return; }   // RPX: + the 3D view captured
@@ -1426,6 +1450,7 @@
       dropped.push(s);
     });
     if (hybS) { let s0; try { s0 = hyb(B, X, secs); } catch (e) { s0 = { title: 'Hybrid girder', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } Object.assign(hybS, s0); X.made.add('hyb'); }   // HYB
+    if (dbasS) { let s0; try { s0 = dbasis(B, secs); } catch (e) { s0 = { title: 'Appendix: design basis by module', subs: [sub('n', 'Not available', [note('Report error: ' + (e && e.message), true)])] }; } Object.assign(dbasS, s0); }   // DBAS
     // references from the sections shown into a section left out: the link is removed and the text says where the work is
     if (dropped.length) {
       const gone = new Set(); dropped.forEach(s => s.subs.forEach(q => q.items.forEach(it => { if (it.type === 'steps') it.steps.forEach(t => gone.add(K(it.scope, t.id))); })));
