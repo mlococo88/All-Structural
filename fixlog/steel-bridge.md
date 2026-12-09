@@ -14054,3 +14054,20 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Connection: with 4 bolts the demand is 40.46 kip per bolt against φR_n = 25.98 kip, so it fails. 6 bolts is the first count that passes.
   - Result: "W30x99; 6 bolts per end". Every lighter candidate of the lists fails CFD/CFE with 6 bolts. Lock keeps the inputs exactly.
   - On the default 62 in girder, no shape of the lists meets 0.75d = 46.41 in, so Auto keeps the diaphragms and notes it.
+
+## 2026-12-09 — ADBAY: Auto design sets the stiffeners per bay (F-6)   [NEW FEATURE; no check, formula or factor changes]
+- **Request:** engineer 2026-12-09, pending item F-6 (per-bay stiffener design). Answers: "only if the tab is per-bay" (uniform projects keep the uniform d_o/D search); "per girder".
+- **Before:** with the Stiffeners tab set to per-bay spacing (`stiffeners.layout.mode = 'bays'`), the Auto design variable `tsSp` was forced to Lock ("the Stiffeners tab sets the spacing per bay, or the web is unstiffened: Lock only").
+- **After (`engine/autodesign.js sizeDetails`, anchor `ADBAY (2026-12-09`):**
+  - `lockIf` forces Lock only for an unstiffened web.
+  - The new block runs with per-bay spacing and `tsSp` not Locked. For each girder, and for each of its bays (`SBDShearUI.build(...).bays`) in station order, it tries n = 0, 1, 2, … evenly spaced intermediate stiffeners. It takes the first n where both of these pass in the bay, with the bay's ends included:
+    - the shear checks (6.10.9) at every station, with each check in use and its ratio not above 1;
+    - TS4 and TS5 for every stiffener and connection plate, found by the "at x ft (Type" in the item's location.
+  - n stops before d_o/D of the even spacing, bay length / (n + 1), drops below 0.5. Range limits that d_o/D.
+  - Saved in `layout.bays` as `{ g, a, b, n, e0, e1 }`, the tab's own entries. No new fields. The end offsets e0 and e1 of an existing entry are kept; a new entry has 0.
+  - A bay where no n passes keeps its entry (or has none) and a note names it.
+- **Order:** the stiffener and connection-plate sizes are sized after the spacing, as for the uniform search. The full check that follows reports the final state.
+- **Check case (`tests/engine/autodesign-bay.test.mjs`):** the default project with per-bay spacing and no entries; stiffener plates and cross-frames locked.
+  - Result: "19 intermediate stiffeners in 16 bays (per girder)".
+  - Every bay passes its shear checks and TS4/TS5. In every one of the 16 bays, one stiffener fewer fails in that bay.
+  - A uniform project writes no per-bay entries. Lock keeps the entries exactly.
