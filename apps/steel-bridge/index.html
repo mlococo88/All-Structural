@@ -462,7 +462,7 @@
   /* tabOf(path): the input tab that holds an input path (error dots, links). The tab drawn with that data-path when there is one, else these
      rules (paths not drawn now: another girder, a field shown only for another choice, one span of the list). */
   const TAB_RULES = [[/^splices/, 'spl'], [/^(fatigue|studs)/, 'fs'], [/^stiffeners/, 'stf'], [/^crossframes\.wind\b/, 'loads'], [/^(framing|crossframes)\b/, 'framing'],
-    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules|drawings)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\.cost\b/, 'cost'], [/^autodesign\b/, 'ad']];
+    [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules|drawings)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\.(cost|price)\b/, 'cost'], [/^autodesign\b/, 'ad']];
   const tabOf = p => { const el = p && document.querySelector(`#inPanes [data-path="${String(p).replace(/["\\]/g, '\\$&')}"]`), pn = el && el.closest('[data-pane]');
     if (pn) return pn.dataset.pane; const r = TAB_RULES.find(q => q[0].test(p || '')); return r ? r[1] : 'mat'; };
   /* SB-2 (2026-11-12, engineer: girder types): each girders[] entry is a girder TYPE (its plates, b_eff, position, label) assigned to one or
@@ -688,6 +688,7 @@
     if (ui.itab === 'ad' || setOpen()) window.SBDAutoDesignUI.wire(document.querySelector('#inPanes [data-pane="ad"]'), { P, changed: r => changed(r),
       showOut: () => { ui.otab = 'ad'; saveUi(); drawOut(); }, done: () => { drawInputs(); if (ui.otab === 'ad') drawOut(); } });   // ADIN
     if (ui.itab === 'cost') window.SBDAutoDesignUI.wire(document.querySelector('#inPanes [data-pane="cost"]'), { P, changed: r => changed(r), done: () => { drawInputs(); if (ui.otab === 'ad' || ui.otab === 'cost') drawOut(); } });   // SBEST: the Costs tab's prices
+    if (ui.itab === 'cost') window.SBDCostsUI.wire(document.querySelector('#inPanes [data-pane="cost"]'), { P, changed: r => changed(r) });   // SBPRICE: "Clear the old prices"
     markErrors();
   }
   /* SBINV (2026-11-10; engineer 2026-11-09: "Invalid input should be highlighted so the user can fix; results should not be displayed"):

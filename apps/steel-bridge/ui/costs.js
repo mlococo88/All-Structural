@@ -2,10 +2,11 @@
 
    SBEST (2026-12-09, engineer's request: "an output tab for the cost estimate"; "input for the costs on an input tab"; "different costs for
    the different steel materials"). Display and input only: nothing here computes a price.
-     inputs(P)   the Costs input tab: Auto design's price list (moved here from the Auto design input tab and from Settings › Auto design;
-                 the same fields, P.autodesign.cost: steel, trans, splice, stiff, p_<grade>), and the estimate's own prices
-                 (engine/estimate.js KEYS: $/lb per item type, $ each). Every input is a data-ad input, written by ui/autodesign.js wire
-                 (the same handler as Auto design's inputs: the same path, Undo step and autosave).
+     inputs(P)   the Costs input tab: the price list (SBPRICE 2026-12-09, P.autodesign.price, engine/autodesign.js DEF.price): base price of
+                 Grade 50/50W girder plate, grade multipliers, component multipliers, lump prices, items priced each. Every input is a data-ad
+                 input, written by ui/autodesign.js wire (the same handler as Auto design's inputs: the same path, Undo step and autosave).
+                 The earlier price list (P.autodesign.cost: steel, trans, splice, stiff, p_<grade>, t_*, e_frame), no longer read, is listed
+                 with a button that clears it (wire).
      render(host, ctx)   the Cost estimate output tab: each girder type on each of its lines (report/summary.js units, as the every-girder
                  report), its bill-of-materials items (report/builders.js govRows), one per timer tick with progress, then the every-girder
                  report's Cost estimate section (report/builders.js allCost) shown with the report viewer (shared/report.js mount). The
@@ -16,22 +17,32 @@
   const AD = () => window.SBDAutoDesign, ES = () => window.SBDEstimate;
 
   function inputs(P) {
-    const a = P.autodesign || {}, C = a.cost || {}, D = AD().DEF, v = (o, k, d) => (o[k] !== undefined ? o[k] : d);
-    const num = (id, lbl, cur, unit, ph) => `<div class="fRow"><label for="ct_${id}">${lbl}</label><input type="text" id="ct_${id}" data-ad="cost.${id}" value="${esc(cur)}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit || ''}</span></div>`;
+    const a = P.autodesign || {}, C = a.price || {}, D = AD().DEF.price, R = AD().settings(P).price, v = k => (C[k] !== undefined ? C[k] : D[k]);
+    const num = (id, lbl, unit, ph, note) => `<div class="fRow"><label for="ct_${id}">${lbl}</label><input type="text" id="ct_${id}" data-ad="price.${id}" value="${esc(v(id))}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit || ''}${note ? ` <span class="note">${note}</span>` : ''}</span></div>`;
     const card = (t, b) => `<section class="sec"><div class="secHead">${t}</div><div class="secBody">${b}</div></section>`;
-    const bad = ES() ? [...ES().KEYS.lb, ...ES().KEYS.ea].filter(([k]) => ES().priceOf(C, k).bad).map(([, l]) => l) : [];
-    return card('Steel and fabrication (Auto design and the estimate)', `
-        ${num('steel', 'Steel, c<sub>s</sub>', v(C, 'steel', D.cost.steel), '$/lb')}${num('trans', 'Flange transition', v(C, 'trans', D.cost.trans), '$ each')}
-        ${num('splice', 'Field splice', v(C, 'splice', D.cost.splice), '$ each')}${num('stiff', 'Intermediate stiffener', v(C, 'stiff', D.cost.stiff), '$ each')}
-        <p class="note">Auto design's price list (its "Lowest cost" objective) and the girder steel of the Cost estimate: C = c<sub>s</sub>W + N(c<sub>tr</sub>n<sub>tr</sub> + c<sub>sp</sub>n<sub>sp</sub> + c<sub>st</sub>n<sub>st</sub>), W the flange and web plates. The lump prices are per girder line.</p>`)
-      + card('Price per steel grade ($/lb)', `${AD().GR_KEYS.map(g => num('p_' + g, 'Grade ' + g, v(C, 'p_' + g, ''), '$/lb', 'not entered')).join('')}
-        <p class="note">Each plate is priced at its own grade's price where one is entered, else at the Steel price: the girder plates (Materials tab grades), and in the estimate the stiffeners, splice plates and cross-frame or diaphragm members at their own grades (below) unless a price per item type is entered. Auto design's Steel grade design variable tries only the grades with a price (no default prices).</p>`)
-      + card('Other steel, by weight (estimate only, $/lb)', `${ES().KEYS.lb.map(([k, l]) => num(k, l, v(C, k, ''), '$/lb', 'grade price')).join('')}
-        <p class="note">Blank: the item is priced at its grade's price above, else the Steel price. The grades: stiffeners and connection plates, bearing stiffeners: <a href="#" data-itgo="stf">Stiffeners tab</a>; splice plates: <a href="#" data-itgo="spl">Splices tab</a> (blank: the top flange grade); cross-frame angles, diaphragm shapes: <a href="#" data-itgo="framing">Framing &amp; bracing tab</a>. The weights are those of the Steel bill of materials (report). Auto design does not use these prices.</p>`)
-      + card('Counted items (estimate only, $ each)', `${ES().KEYS.ea.map(([k, l]) => num(k, l, v(C, k, ''), '$ each', 'not priced')).join('')}
-        <p class="note">Blank: the item is counted and listed as not priced. Shear studs: the stud layout (Fatigue &amp; studs tab), less the studs left out over the top flange splice plates; field splice bolts: the Field splices design, both sides of each splice; a cross-frame or diaphragm: its fabrication and erection, on top of its steel by weight (gussets, connection plates and bolts); bearings: one per girder line at each support (with the sole plate). Auto design does not use these prices.</p>
-        ${bad.length ? `<div class="alert">Not a number or negative, not used: ${esc(bad.join(', '))}.</div>` : ''}
-        <p class="note">The estimate: <a href="#" data-gotab="cost">Cost estimate tab</a> (output) and the Report's Cost estimate section.</p>`);
+    const m2 = x => (isFinite(x) ? (+x).toFixed(2) : '—');
+    const old = Object.entries(a.cost || {}).filter(([, x]) => x !== '' && x != null);
+    const bad = (R.bad || []).map(k => ES().LBL[k] || k);
+    return card('Steel price (Auto design and the estimate)', `
+        ${num('base', 'Base price, Grade 50/50W girder plate, c<sub>b</sub>', '$/lb')}
+        ${num('m_stf', 'Stiffeners, connection plates, bearing stiffeners, m<sub>stf</sub>', '× c<sub>b</sub>', null, `= ${m2(R.base * R.m_stf)} $/lb at grade multiplier 1`)}
+        ${num('m_xf', 'Cross-frames and diaphragms, m<sub>xf</sub>', '× c<sub>b</sub>', null, `= ${m2(R.base * R.m_xf)} $/lb at grade multiplier 1`)}
+        <p class="note">A steel item costs c<sub>b</sub> × its component multiplier (1 for the girder flanges and web) × the multiplier of its grade (below), by weight. The girder plates and the intermediate transverse stiffeners are priced in Auto design's girder cost (its "Lowest cost" objective and its candidates); the connection plates, bearing stiffeners and cross-frames or diaphragms in the estimate only, at the same prices. The field splice plates are not priced by weight: the field splice price covers them. The default multipliers (engineer's price list, 2026-12-09): the base for Grade 50/50W plate furnished, fabricated and erected; stiffeners and connection plates 2.5 (about 2 to 2.5 times girder plate installed, FHWA Steel Bridge Design Handbook); cross-frames and diaphragms 2.0 (2 to 3 times girder steel per lb, NSBA Lean-on Bracing Reference Guide); HPS70W 1.10; 36, 50, 50W and HPS50W 1.00. Only the base needs updating when steel prices move.</p>`)
+      + card('Grade multipliers', `${AD().GR_KEYS.map(g => num('m_' + g, 'Grade ' + g + ', m<sub>' + g + '</sub>', '× c<sub>b</sub>', null, `= ${m2(R.base * R['m_' + g])} $/lb of girder plate`)).join('')}
+        <p class="note">Each item at its own grade: the girder plates (<a href="#" data-itgo="mat">Materials tab</a>), the stiffeners, connection plates and bearing stiffeners (<a href="#" data-itgo="stf">Stiffeners tab</a>), cross-frame angles and diaphragm shapes (<a href="#" data-itgo="framing">Framing &amp; bracing tab</a>). Auto design's Steel grade design variable, when Auto, tries every grade pair.</p>`)
+      + card('Lump prices (per girder line)', `${num('trans', 'Flange transition, c<sub>tr</sub>', '$ each')}${num('splice', 'Field splice location, c<sub>sp</sub>', '$ each')}
+        <p class="note">Per girder line: a field splice location costs c<sub>sp</sub> on each girder (covers the splice plates); a flange transition (a change of thickness or width away from a field splice) c<sub>tr</sub>. Used by Auto design and the estimate.</p>`)
+      + card('Items priced each (estimate only)', `${ES().KEYS.ea.map(([k, l]) => num(k, l, '$ each', 'not priced')).join('')}
+        <p class="note">× the count: shear studs, the stud layout (<a href="#" data-itgo="fs">Fatigue &amp; studs tab</a>), less the studs left out over the top flange splice plates; field splice bolts, the Field splices design, both sides of each splice; bearings, one per girder line at each support. Blank: counted and listed as not priced. Auto design does not use these prices.</p>
+        ${bad.length ? `<div class="alert">Not a number or negative, the default used: ${esc(bad.join(', '))}.</div>` : ''}
+        <p class="note">The estimate, with the total weight, total cost and average unit cost: <a href="#" data-gotab="cost">Cost estimate tab</a> (output) and the Report's Cost estimate section.</p>`)
+      + (old.length ? card('Old prices (no longer used)', `<p class="note">This project was saved with the earlier price list (a Steel price, prices per grade, per item type and per stiffener or frame). Since the base price and multipliers above, these are not used by Auto design or the estimate: ${esc(old.map(([k, x]) => `${k} = ${x}`).join(', '))}.</p>
+        <button type="button" id="ct_clearOld">Clear the old prices</button>`) : '');
+  }
+  /* wire(host, ctx): the "Clear the old prices" button (P.autodesign.cost deleted; one Undo step). ctx = { P, changed } */
+  function wire(host, ctx) {
+    const b = host && host.querySelector('#ct_clearOld'); if (!b) return;
+    b.addEventListener('click', () => { const a = ctx.P.autodesign || {}; delete a.cost; if (ctx.changed) ctx.changed(true); });
   }
 
   /* the output tab */
@@ -67,5 +78,5 @@
     window.SharedReport.mount(box, M, { print: false, onGoto: t => { if (ctx.goto) ctx.goto(t); } });
   }
   function reset() { S.key = null; S.list = null; S.run++; S.busy = false; }
-  window.SBDCostsUI = { inputs, render, reset };
+  window.SBDCostsUI = { inputs, wire, render, reset };
 })();
