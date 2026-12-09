@@ -39,11 +39,7 @@ test('default project: mesh check; deck at the entered elevation; slab and girde
     near(c.polys.reduce((a, p) => a + R.volume(p), 0), outlineArea(q) * (q.x1 - q.x0) / 1728, 1e-6, `S${q.s}_G${q.g} volume`);
     // the girder's soffit at elev − (deck top − girder soffit) / 12
     near(Math.min(...c.polys[0].v.map(p => p[2])), 250 - (G.deck.yTop - q.yBot) / 12, 1e-9, 'girder soffit'); });
-<<<<<<< HEAD
   assert.deepEqual(J(r.counts), { girders: 5, deck: 1, appurtenances: 2, bearings: 10, strands: 200, stirrups: r.counts.stirrups, 'splitting bars': r.counts['splitting bars'], 'sheet views': 7 }); assert.ok(r.counts.stirrups > 0);
-=======
-  assert.deepEqual(J(r.counts), { girders: 5, deck: 1, appurtenances: 2, bearings: 10, strands: 200, stirrups: r.counts.stirrups, 'splitting bars': r.counts['splitting bars'] }); assert.ok(r.counts.stirrups > 0);
->>>>>>> origin/main
 });
 
 test('every library section: closed solids, convex end caps (no triangle), volume = (outline − voids) × length', () => {
@@ -103,7 +99,6 @@ test('rebar: every strand of every girder (the engine count), draped through its
   assert.match(log, /Created rebar bar type 0\.6 in strand/); assert.match(log, /Made rebar T1-V: \d+/); assert.match(log, /Made rebar T1-PS-H: \d+/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
-<<<<<<< HEAD
 
 // REVX-4 (2026-12-09, engineer's decision (e)): sheets: girder elevations with dimensions and strand-pattern / debond notes
 test('sheets: grids on girder and skewed support lines, bearing and hold-down planes, one elevation per line with the strand notes; the mock builds them', () => {
@@ -133,5 +128,3 @@ test('sheets: grids on girder and skewed support lines, bearing and hold-down pl
   [`Made text notes: ${nb}`, `Made sheets: `].forEach(t => assert.ok(log.includes(t), t + '\n' + log.slice(-1500)));
   fs.rmSync(dir, { recursive: true, force: true });
 });
-=======
->>>>>>> origin/main
