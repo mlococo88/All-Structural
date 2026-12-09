@@ -14,7 +14,7 @@ replaces what the last run made. The tag comes from the model file.
 
 | File | What it is |
 |---|---|
-| `AllStructural_Build.dyn` | The Dynamo graph. This is the file you open. It embeds a copy of `build_model.py`. |
+| `AllStructural_Build.dyn` | The Dynamo graph. This is the file you open. It embeds a copy of `build_model.py`. The apps offer it for download from `shared/revit-dyn.js`, which `update_dyn.py` writes. |
 | `build_model.py` | The script inside the graph, as a plain file (only needed if the graph won't open). |
 | `sample-model.json` | A small sample model (one girder under a slab, studs, bearing plates, 2 bars) for a first test run. |
 | `FORMAT.md` | The model-file format, for app developers. |
@@ -24,6 +24,7 @@ replaces what the last run made. The tag comes from the model file.
 ## One-time setup (about 10 minutes)
 
 1. Make a folder `C:\AllStructural` and copy `AllStructural_Build.dyn` into it. Put the model file next to it.
+   Both can be downloaded from the app: Steel Bridge, 3D view tab, Export to Revit, "Download Revit model (.json)" and "Download Dynamo graph (.dyn)".
 2. Start Revit. For a first test use a new project from the **Structural** template (US imperial), not a real job file. Save it.
 3. Manage tab › Visual Programming › **Dynamo**. Open `C:\AllStructural\AllStructural_Build.dyn`.
 4. Bottom-left of the Dynamo window: set the run mode to **Manual**.

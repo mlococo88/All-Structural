@@ -14002,3 +14002,9 @@ Recorded from the engineer's decisions of 2026-12-03 and removed from the "Diaph
   - Lines join the locations of the table.
 - **Check case:** the default project, analysis source, 3 spans 110-140-110 ft. At every location, the plotted points equal the row's GS12 `svt`/`svb` demand and capacity and `r.str.top`/`r.str.bot` exactly (smoke `steel-bridge-flex-stress`, comparing `stressData()` with `SBDFlexureUI.build()` rows). Reading off the screenshot: the bottom-flange Service II peaks near 31 ksi over the piers, under the 47.5 ksi limit (0.95 × 1.0 × 50). By hand: |f_f| + f_ℓ/2 at the row the read-out names equals that row's GS12 bottom-flange demand in the results table.
 - **How verified:** new smoke `tests/smoke/steel-bridge-flex-stress.mjs` (lines, chips, read-out, DXF, report figure "Figure 9.1", 0 console errors); steel-bridge-graphics, steel-bridge-dxf-unchanged, steel-bridge-report, steel-bridge-report-governing; check-syntax.
+## 2026-12-09 — REVX-3: "Download Dynamo graph (.dyn)" on the Export to Revit card   [NEW OUTPUT; no computed result changes]
+- **Request:** engineer 2026-12-09: "Can the .dyn file be available for download right from the app too?"
+- **Where:**
+  - `ui/view3d.js` `rvtCard` / `rvtWire`: a button `#v3d_rdyn` next to "Download Revit model (.json)". It saves `shared/revit-dyn.js`'s text as `AllStructural_Build.dyn`. The "In Revit" note now gives the short steps: one folder, Manual run mode, node 1 Browse, node 3 False for a check, then True to build, `build_log.txt`.
+  - `index.html` loads `../../shared/revit-dyn.js` after `revit-export.js`.
+- **Check case:** smoke `steel-bridge-revit`: the downloaded file equals `tools/revit/AllStructural_Build.dyn` byte for byte, and the message reads "Downloaded the Dynamo graph".

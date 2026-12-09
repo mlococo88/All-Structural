@@ -40,6 +40,13 @@ test('the .dyn embeds the current build_model.py (run tools/revit/update_dyn.py 
   assert.equal(py[0].Engine, 'CPython3');
 });
 
+test('shared/revit-dyn.js carries the .dyn exactly (the apps\' download; run tools/revit/update_dyn.py after a change)', () => {
+  const D = loadShared('revit-dyn.js').SharedRevitDyn;
+  assert.equal(D.file, 'AllStructural_Build.dyn');
+  assert.equal(D.text, fs.readFileSync(path.join(TOOLS, 'AllStructural_Build.dyn'), 'utf8'));
+  assert.equal(typeof D.download, 'function');
+});
+
 test('build_model.py dry-runs on the sample against the mock Revit API: 0 FAILED, every stage built', () => {
   const py = spawnSync('python3', ['--version']); if (py.status !== 0) { console.log('       python3 not found: skipped'); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'revit-')), f = path.join(dir, 'model.json'); fs.writeFileSync(f, R.write(sample()));
