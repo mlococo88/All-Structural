@@ -82,7 +82,7 @@
     const sw = { L: nm(dl.swL) > 0 ? nm(dl.swL) : 0, R: nm(dl.swR) > 0 ? nm(dl.swR) : 0 }, swT = { L: nm(dl.swThkL), R: nm(dl.swThkR) };
     const medW = nm(dl.medW) > 0 ? nm(dl.medW) : 0, med = { w: medW, t: nm(dl.medThk), x0: Wd / 2 - medW / 2, x1: Wd / 2 + medW / 2, joint: dl.medJoint === 'yes' };
     const ed = {}; ['L', 'R'].forEach(sd => { const e = b.edge && b.edge[sd];
-      ed[sd] = e && e.mode === 'curb' ? { curb: true, cw: e.cw > 0 && e.ch > 0 ? e.cw / 12 : 0, ch: e.cw > 0 && e.ch > 0 ? e.ch : 0, rp: e.rp } : { curb: false, w: e && e.mode === 'barrier' ? (e.bw > 0 ? e.bw : 0) : b.barrier > 0 ? b.barrier : 0, geo: e && e.mode === 'barrier' && e.geo && e.geo.ok ? e.geo : null }; });
+      ed[sd] = e && e.mode === 'curb' ? { curb: true, cw: e.cw > 0 && e.ch > 0 ? e.cw / 12 : 0, ch: e.cw > 0 && e.ch > 0 ? e.ch : 0, rp: e.rp } : { curb: false, w: e && e.mode === 'barrier' ? (e.bw > 0 ? e.bw : 0) : b.barrier > 0 ? b.barrier : 0, geo: e && e.mode === 'barrier' && e.geo && e.geo.ok ? e.geo : null, pre: e && e.mode === 'barrier' && e.pre ? e.pre : null }; });
     const surf = x => { for (const sd of ['L', 'R']) if (sw[sd] && (sd === 'L' ? x <= sw.L + 1e-9 : x >= Wd - sw.R - 1e-9)) return swT[sd]; if (med.w && x >= med.x0 - 1e-9 && x <= med.x1 + 1e-9) return med.t; return 0; };
     ['L', 'R'].forEach(sd => { if (!sw[sd]) return; const a = sd === 'L' ? 0 : Wd - sw[sd]; out.push({ k: 'sw', sd, x0: a, x1: a + sw[sd], y0: 0, h: swT[sd], L: byId('sw' + sd) }); });
     if (med.w) out.push({ k: 'med', x0: med.x0, x1: med.x1, y0: 0, h: med.t, joint: med.joint, L: byId('med') });
@@ -90,8 +90,12 @@
     // sidewalk or median surface (as before; a curb railing over its curb was already on the curb top)
     const base = (sd, x) => { const t = topAt(out, sd, x); return t !== null ? t : surf(x); };
     ['L', 'R'].forEach(sd => { const e = ed[sd], y0 = sw[sd] ? swT[sd] : 0, X0 = w => sd === 'L' ? [0, w] : [Wd - w, Wd];
-      if (!e.curb) { if (e.w > 0) { const [x0, x1] = X0(e.w);   // GEOM (2026-11-24): a barrier from its geometry (BARG) with its own outline and height
-        out.push(e.geo ? { k: 'bar', sd, x0, x1, y0, h: e.geo.h, pts: e.geo.pts.map(p => [p[0], p[1]]), geo: true, L: byId('bar' + sd) } : { k: 'bar', sd, x0, x1, y0, h: APP_H.bar, sch: true, L: byId('bar' + sd) }); } return; }
+      if (!e.curb) { if (e.w > 0 && !(e.pre && !e.geo)) { const [x0, x1] = X0(e.w);   // GEOM (2026-11-24): a barrier from its geometry (BARG) with its own outline and height
+        out.push(e.geo ? { k: 'bar', sd, x0, x1, y0, h: e.geo.h, pts: e.geo.pts.map(p => [p[0], p[1]]), geo: true, L: byId('bar' + sd) } : { k: 'bar', sd, x0, x1, y0, h: APP_H.bar, sch: true, L: byId('bar' + sd) }); }
+        // SBRAIL (2026-12-09, display only): a standard railing's metal railing (S3-MTL4 posts, the CP-MTL3 top rail) drawn as a railing at its load point,
+        // on the top of the concrete under it (else the deck or sidewalk); a steel railing with no concrete draws no barrier block
+        const rl = e.pre ? byId('brail' + sd) : null; if (rl) out.push({ k: 'rail', sd, x: rl.x, y0: base(sd, rl.x), h: APP_H.rail, sch: true, L: rl });   // rl.x: from the left deck edge (dead())
+        return; }
       if (e.cw > 0) { const [x0, x1] = X0(e.cw); out.push({ k: 'curb', sd, x0, x1, y0, h: e.ch, L: byId('curb' + sd) }); }
       const rl = byId('rail' + sd); if (rl) out.push({ k: 'rail', sd, x: rl.x, y0: base(sd, rl.x), h: APP_H.rail, sch: true, L: rl }); });
     ['L', 'R'].forEach(sd => { const L = byId('fence' + sd); if (L) out.push({ k: 'fence', sd, x: L.x, y0: base(sd, L.x), h: APP_H.rail, sch: true, L }); });

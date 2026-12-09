@@ -334,7 +334,7 @@
     if (!(nb >= 1)) errs.push('Define the cross-section (number of girders, Cross-section tab).');
     const skews = (xs.skews || []).map(Number);
     if (ns && (skews.length !== ns + 1 || !skews.every(isNum))) errs.push(`Enter one skew for each of the ${ns + 1} supports (Bridge layout tab).`);
-    const L = window.SBDLoads, ee = [], Ed = L && xs.edges ? L.edgeIn(xs.edges, ee) : null;
+    const L = window.SBDLoads, ee = [], ws = xs.ws || {}, Ed = L && xs.edges ? L.edgeIn(xs.edges, ee, { hma: L.hmaOf ? L.hmaOf(ws.mode, ws.thk) : null }) : null;   // SBRAIL: a standard railing at the project's HMA
     if (!Ed) errs.push('Define the deck edges (barrier or curb, Cross-section tab).'); else ee.forEach(e => errs.push(e));
     if (errs.length) return { error: errs.join(' ') };
     const cont = (P.spans || {}).continuity !== 'simple' && ns > 1, X = [0]; spans.forEach(s => X.push(r3(X[X.length - 1] + s)));

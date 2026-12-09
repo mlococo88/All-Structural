@@ -1,0 +1,52 @@
+// shared/railings.js (SBRAIL, 2026-12-09): MassDOT Bridge Manual Part II Ch. 12 (April 2024) standard railings and barriers.
+// Hand checks (in, kcf 0.150; HMA X; areas by horizontal strips, as an engineer would work them):
+//   CF-MTL5, X = 3 in (H = 45): back x = 4y/45; strips 0–6: 21.25(6) − 2(36)/45 = 125.900; 6–13: 18.75(7) − (4/45)(169 − 36)/2 = 125.339;
+//     13–45: 14.625(32) − (4/45)(2025 − 169)/2 = 385.511; A = 636.750 in², w = 636.75/144(0.150) = 0.66328 klf; Note 10 644 lb/ft: +3.0 %.
+//     X = 2 in: 617.50 in², 0.64323 klf (−0.1 %).
+//   CP-MTL3 on safety curb, X = 3: cap 0–10 below the top (14 → 15 wide) 145; 10–14 (15 → 11) 52; 14–24 (11) 110; curb 8 in (13 → 14) 108;
+//     below the HMA (14 × 3) 42; A = 457.00 in², 0.47604 klf; Note 10 459: +3.7 %.  On a sidewalk: 145 + 52 + 11(18) = 395.00 in², 0.41146 klf (+2.9 %).
+//   S3-MTL4 safety curb, X = 3 (H = 11): 19.5(3) + 19(8) − 2(2)/2 = 208.50 in², 0.21719 klf (no Note 10 value for the curb); railing 85 lb/ft (Note 10).
+//   CT-MTL2 on safety curb, X = 3 (H = 45): rail 12(4) + 11(1) = 59; wall 10(29) = 290; flare 13(1) = 13; base 14(10) = 140; A_g = 502.00 in²;
+//     openings A_v = 6(22)(10)/18 = 73.333; A = 428.667 in², 0.44653 klf; Note 10 444: +0.6 %; pilasters 892/(1000 × 21) = 0.042476 klf.
+//     On a sidewalk: A_g = 502 − 14(3) = 460.00, A = 386.667, 0.40278 klf; Note 10 435: −7.4 %.
+// Each gross outline also equals shared/barrier.js's shoelace (shifted to x ≥ 0 for the CP-MTL3 cap), area and centroid.
+import assert from 'node:assert/strict';
+import { loadShared, test } from './harness.mjs';
+
+const W = loadShared('units.js', 'steps.js', 'barrier.js', 'railings.js'), R = W.SharedRailings, B = W.SharedBarrier;
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
+
+test('hand checks: CF-MTL5, CP-MTL3, S3-MTL4, CT-MTL2 areas, weights and the Note 10 differences', () => {
+  const c = (id, o) => { const C = R.compute(id, o); assert.equal(C.ok, true, JSON.stringify(C.errors)); return C; };
+  let C = c('MD-CF-MTL5', {}); near(C.hma, 3, 0, 'HMA minimum'); assert.equal(C.hmaBy, 'minimum'); near(C.Ag, 125.9 + 125.33889 + 385.51111, 1e-9, 'CF A'); near(C.w, 0.66328, 5e-6, 'CF w'); near(C.chk.d, 2.99, 0.01, 'CF +3.0 %'); near(C.bDeck, 21.25 / 12, 1e-12, 'face');
+  C = c('MD-CF-MTL5', { hma: 2 }); near(C.A, 617.5, 1e-9, 'CF X=2'); near(C.w, 0.64323, 5e-6, 'CF X=2 w'); assert.equal(C.hmaBy, 'project');
+  C = c('MD-CP-MTL3-SC', { metal: 0 }); near(C.A, 457, 1e-9, 'CP SC'); near(C.w, 0.47604, 5e-6, 'CP SC w'); near(C.chk.d, 3.71, 0.01, 'CP +3.7 %'); near(C.bDeck, 17 / 12, 1e-12, 'W.P.'); assert.equal(C.parts.length, 0, 'a 0 klf rail adds no load');
+  C = c('MD-CP-MTL3-SW', { metal: 0.02, hma: 5 }); near(C.A, 395, 1e-9, 'CP SW (no HMA)'); near(C.w, 0.41146, 5e-6, 'CP SW w'); near(C.parts[0].w, 0.02, 0, 'rail'); near(C.parts[0].x, 7 / 12, 1e-12, 'rail x');
+  C = c('MD-S3-MTL4-SC', {}); near(C.A, 208.5, 1e-9, 'S3 curb'); near(C.w, 0.21719, 5e-6, 'S3 w'); assert.equal(C.chk, null); near(C.parts[0].w, 0.085, 1e-15, 'S3 railing Note 10'); near(C.bDeck, 19.5 / 12, 1e-12, 'W.P.');
+  C = c('MD-S3-MTL4-SW', {}); assert.equal(C.pts, null); near(C.w, 0, 0, 'no concrete'); near(C.parts[0].w, 0.09, 1e-15, 'S3 SW railing'); near(C.bDeck, 16.5 / 12, 1e-12, 'rail face');
+  C = c('MD-CT-MTL2-SC', { pil: true }); near(C.Ag, 502, 1e-9, 'CT Ag'); near(C.Av, 73.33333, 5e-6, 'openings'); near(C.w, 0.44653, 5e-6, 'CT w'); near(C.chk.d, 0.57, 0.01, 'CT +0.6 %'); near(C.pil.w, 0.892 / 21, 1e-15, 'pilasters');
+  near(C.xc, (502 * C.xgIn - 73.33333333 * 9) / 428.66666667 / 12, 1e-9, 'net centroid');
+  C = c('MD-CT-MTL2-SW', {}); near(C.Ag, 460, 1e-9, 'CT SW'); near(C.w, 0.40278, 5e-6, 'CT SW w'); near(C.chk.d, -7.41, 0.01, 'CT SW −7.4 %'); assert.equal(C.pil, null, 'no pilasters unless asked');
+});
+
+test('every outline = shared/barrier.js (area, centroid, height); every preset steps parse into ids', () => {
+  for (const P of R.LIST) for (const hma of [0, 2, 3, 4.5]) {
+    const C = R.compute(P.id, { hma, metal: 0.01 }); assert.equal(C.ok, true, P.id); if (!C.pts) continue;
+    const s = Math.max(0, -Math.min(...C.pts.map(q => q[0]))), G = B.compute(B.spec({ bShape: 'poly', bPts: C.pts.map(q => [q[0] + s, q[1]]) }));
+    assert.equal(G.ok, true, `${P.id}: ${JSON.stringify(G.errors)}`); near(C.Ag, G.A, 1e-9, `${P.id} A`); near(C.xgIn, G.xcIn - s, 1e-9, `${P.id} x̄`); near(C.h, G.h, 0, `${P.id} h`); near(C.bIn, G.bIn - s, 1e-12, `${P.id} b`);
+    const st = R.steps(C, { prefix: 'dl', base: 'load.barL.pre', wId: 'load.barL' }), ids = st.map(q => q.id);
+    assert.equal(new Set(ids).size, ids.length, `${P.id}: unique ids`); assert.ok(ids.includes('dl.load.barL') && ids.includes('dl.load.barL.pre.b'), ids.join());
+    near(st.find(q => q.id === 'dl.load.barL').value, C.w, 0, 'w step');
+  }
+});
+
+test('inputs: unknown preset, the CP-MTL3 top rail required, bad HMA, γ and pilaster spacing', () => {
+  const e = (id, o) => JSON.parse(JSON.stringify(R.compute(id, o).errors.map(x => [x.key, x.msg])));
+  assert.deepEqual(e('nope', {}).map(x => x[0]), ['preset']);
+  assert.match(e('MD-CP-MTL3-SC', {})[0][1], /^the metal top rail weight must be entered/);
+  assert.deepEqual(e('MD-CP-MTL3-SW', { metal: -1 }).map(x => x[0]), ['metal']);
+  assert.deepEqual(e('MD-CF-MTL5', { hma: -1, gam: 0 }).map(x => x[0]), ['hma', 'gam']);
+  assert.deepEqual(e('MD-CT-MTL2-SC', { pil: true, pilSp: 0 }).map(x => x[0]), ['pilSp']);
+  assert.deepEqual(e('MD-CF-MTL5', { gam: 0.145 }), []); near(R.compute('MD-CF-MTL5', { gam: 0.145 }).w, 636.75 / 144 * 0.145, 1e-12, 'γ entered');
+  assert.equal(R.OPTIONS.length, 7); R.LIST.forEach(P => assert.equal(P.owner, 'MassDOT'));
+});

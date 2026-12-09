@@ -4,6 +4,7 @@
    Tested in Node (tests/engine/barrier.test.mjs). Loaded by apps/steel-bridge/index.html (engine/loads.js, ui/loads.js).
 
    No owner (DOT) standard barrier dimensions are kept here: every shape is parametric, with the dimensions the engineer enters.
+   Owner standard railings and barriers (MassDOT, 2026-12-09) are in shared/railings.js (window.SharedRailings), not here.
 
    Coordinates (in): x from the deck edge (positive toward the roadway), y up from the top of the deck. The barrier sits on the deck:
    every point has x ≥ 0 and y ≥ 0, and at least one edge of the outline lies on the deck (y = 0).

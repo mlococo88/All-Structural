@@ -35,3 +35,6 @@
 ### Tools that load it, and their tests (run for this PR)
 - Steel Bridge Design (`apps/steel-bridge/index.html`): `tests/engine/barrier.test.mjs`, `tests/engine/sb-barrier.test.mjs`, smoke `tests/smoke/steel-bridge-barrier.mjs`.
 - PS Bridge (`apps/ps-bridge/index.html`): `tests/engine/psbridge-barrier.test.mjs`, smoke `tests/smoke/ps-bridge-barrier.mjs`.
+
+## 2026-12-09 — SBRAIL: header pointer to shared/railings.js   [comment only; no code or result change]
+- `shared/barrier.js` header, after "No owner (DOT) standard barrier dimensions are kept here: …", adds: "Owner standard railings and barriers (MassDOT, 2026-12-09) are in shared/railings.js (window.SharedRailings), not here." The rule of this file (parametric only) is unchanged: the owner presets live in their own file.

@@ -72,8 +72,11 @@
      face governs; 12 in or higher, the curb face (or the railing face if farther in). An entered "edge to traffic face" governs. */
   const EDGE_K = ['bw', 'bwt', 'cw', 'ch', 'rw', 'rp', 'rf', 'face'];
   const EDGE_LBL = { bw: 'the barrier width', bwt: 'the barrier weight', cw: 'the curb width', ch: 'the curb height', rw: 'the railing weight', rp: 'the railing load point', rf: 'the railing traffic face', face: 'the edge to traffic face' };
-  function edgeIn(E, errors) {
-    if (!E || !E.L || !E.R) return null; const o = {};
+  /* SBRAIL (2026-12-09): the HMA thickness a standard railing's outline takes (in): the wearing surface entered as a thickness, else null
+     (shared/railings.js then takes the sheets' 3 in minimum; engineer 2026-12-09) */
+  const hmaOf = (mode, thk) => mode === 'thk' && opt(thk) !== null && opt(thk) >= 0 ? opt(thk) : null;
+  function edgeIn(E, errors, ctx) {
+    if (!E || !E.L || !E.R) return null; const o = {}, hma = ctx && ctx.hma != null ? ctx.hma : null;
     ['L', 'R'].forEach(sd => { const e = E[sd] || {}, nm_ = sd === 'L' ? 'Left' : 'Right', q = { type: e.type === 'curb' ? 'curb' : 'barrier' };
       EDGE_K.forEach(k => { q[k] = opt(e[k]); });
       /* BARG (2026-11-24, engineer: "enter the barrier geometry … and let the app calculate the weight"): "Barrier weight from: Geometry"
@@ -84,6 +87,15 @@
       if (q.type === 'barrier' && e.bMode === 'geom') { const B = window.SharedBarrier;
         if (!B) { errors.push(`${nm_} deck edge: the barrier geometry cannot be computed (shared/barrier.js is not loaded).`); geoBad = true; }
         else { const G = B.compute(B.spec(e)); if (!G.ok) { G.errors.forEach(x => errors.push(`${nm_} deck edge: ${x.msg}.`)); geoBad = true; } else { q.bw = G.bDeck; q.bwt = G.w; q.geo = G; } } }
+      /* SBRAIL (2026-12-09; engineer 2026-12-08/09): "Barrier weight from: Standard railing" (e.bMode 'preset', e.bPreset the id of
+         shared/railings.js; e.bGam, e.bRailW the CP-MTL3 top rail klf, e.bPil / e.bPilSp the CT-MTL2 pilasters). The concrete weight and
+         the traffic face come from the owner's outline at the project's HMA thickness (else 3 in) and go where the typed bw and bwt go;
+         the metal railing and the pilasters are their own DC2 line loads (edgeLoads). q.geo keeps the outline for the drawings. */
+      if (q.type === 'barrier' && e.bMode === 'preset') { const RR = window.SharedRailings;
+        if (!RR) { errors.push(`${nm_} deck edge: the standard railing cannot be computed (shared/railings.js is not loaded).`); geoBad = true; }
+        else { const C = RR.compute(e.bPreset, { hma, gam: e.bGam, metal: e.bRailW, pil: e.bPil === true, pilSp: e.bPilSp });
+          if (!C.ok) { C.errors.forEach(x => errors.push(`${nm_} deck edge: ${x.msg}.`)); geoBad = true; }
+          else { q.bw = C.bDeck; q.bwt = C.w; q.pre = C; if (C.pts) q.geo = { ok: true, pre: true, pts: C.pts, h: C.h, A: C.A, w: C.w, xc: C.xc, xcIn: C.xcIn, bIn: C.bIn, bDeck: C.bDeck }; } } }
       if (!geoBad) (q.type === 'curb' ? ['cw', 'ch', 'rw', 'rp'] : ['bw', 'bwt']).forEach(k => { if (!(q[k] !== null && q[k] >= 0)) errors.push(`${nm_} deck edge: enter ${EDGE_LBL[k]} (zero or positive).`); });
       ['rf', 'face'].forEach(k => { if (q[k] !== null && !(q[k] >= 0)) errors.push(`${nm_} deck edge: ${EDGE_LBL[k]} must be zero or positive (or blank).`); });
       if (q.type === 'barrier') { q.fAuto = q.bw; q.fbyAuto = 'barrier face'; }
@@ -97,7 +109,7 @@
   /* the bridge with the module's deck edges in place of the ones sent (GirderDetail dfBridgeEff) */
   function bridgeEff(b, Ed) {
     if (!Ed) return b; const edge = {};
-    ['L', 'R'].forEach(sd => { const q = Ed[sd]; edge[sd] = q.type === 'curb' ? { mode: 'curb', cw: q.cw, ch: q.ch, rp: q.rp, rw: q.rw, fby: q.fby } : { mode: 'barrier', bw: q.bw, w: q.bwt, fby: q.fby, ...(q.geo ? { geo: q.geo } : {}) }; });
+    ['L', 'R'].forEach(sd => { const q = Ed[sd]; edge[sd] = q.type === 'curb' ? { mode: 'curb', cw: q.cw, ch: q.ch, rp: q.rp, rw: q.rw, fby: q.fby } : { mode: 'barrier', bw: q.bw, w: q.bwt, fby: q.fby, ...(q.geo ? { geo: q.geo } : {}), ...(q.pre ? { pre: q.pre } : {}) }; });
     return { ...b, edge, faceL: Ed.L.f, faceR: Ed.R.f, gdEdges: Ed };
   }
   /* edge line loads (GirderDetail dfEdges): a barrier, or a curb (cw/12 × ch/12 × w_c) plus a railing, per side; x from that side's edge */
@@ -106,6 +118,9 @@
     ['L', 'R'].forEach(sd => { const e = b.edge && b.edge[sd], nm_ = sd === 'L' ? 'Left' : 'Right';
       if (e && e.mode === 'curb') { if (e.cw > 0 && e.ch > 0) out.push({ id: 'curb' + sd, desc: `${nm_} curb`, cat: 'DC2', side: sd, x: e.cw / 24, plf: e.cw / 12 * e.ch / 12 * (wcA > 0 ? wcA : b.wc), def: { kind: 'curb', cw: e.cw, ch: e.ch, wc: wcA > 0 ? wcA : b.wc } });
         if (e.rw > 0) out.push({ id: 'rail' + sd, desc: `${nm_} railing`, cat: 'DC2', side: sd, x: e.rp, plf: e.rw }); }
+      else if (e && e.mode === 'barrier' && e.pre) { const C = e.pre, nmP = `${nm_} ${C.P.sys}`;   // SBRAIL (2026-12-09): a standard railing: its concrete at its centroid, then its metal railing and pilasters
+        if (e.w > 0) out.push({ id: 'bar' + sd, desc: `${nmP} ${C.P.sys === 'S3-MTL4' ? 'safety curb' : C.P.sys === 'CT-MTL2' ? 'railing' : 'barrier'}`, cat: 'DC2', side: sd, x: C.xc, plf: e.w, def: { kind: 'barPre', C } });
+        C.parts.forEach(q => out.push({ id: (q.key === 'metal' ? 'brail' : 'bpil') + sd, desc: `${nmP} ${q.name}`, cat: 'DC2', side: sd, x: q.x, plf: q.w, def: { kind: 'barPrePart', C, key: q.key, lead: !(e.w > 0) && q === C.parts[0] } })); }
       else if (e && e.mode === 'barrier') { if (e.w > 0) out.push({ id: 'bar' + sd, desc: `${nm_} barrier`, cat: 'DC2', side: sd, x: e.geo ? e.geo.xc : e.bw / 2, plf: e.w, ...(e.geo ? { def: { kind: 'barGeo', G: e.geo, xHalf: e.bw / 2 } } : {}) }); }   // BARG: from the geometry, at its centroid x̄ (engineer 2026-11-24); entered: at bw/2 (as before)
       else if (b.barW > 0) out.push({ id: 'bar' + sd, desc: `${nm_} barrier`, cat: 'DC2', side: sd, x: b.barrier / 2, plf: b.barW }); });
     return out;
@@ -215,6 +230,10 @@
       if (ovr) w.add({ id, label: `${L.desc} (${L.cat}): line load entered as an override`, sym: 'w', eq: '', sub: '', value: L.plf, unit: 'klf', d: 4, note: `Computed: ${n4(L.plfAuto)} klf.` });
       else if (d.kind === 'barGeo') w.take(window.SharedBarrier.steps(d.G, { prefix: 'dl', base: id + '.geo', wId: id, wLabel: `${L.desc} (${L.cat}), from its cross-section (Cross-section tab, Deck edges)`,
         wNote: `Load point: the barrier's centroid x̄_bar = ${n3(d.G.xc)} ft from the ${L.side === 'R' ? 'right' : 'left'} deck edge (engineer 2026-11-24; an entered barrier weight acts at half the barrier width, b/2 = ${n3(d.xHalf)} ft).` }));
+      else if (d.kind === 'barPre') w.take(window.SharedRailings.steps(d.C, { prefix: 'dl', base: id + '.pre', wId: id, wLabel: `${L.desc} (${L.cat}), concrete weight from the ${d.C.P.owner} outline (Cross-section tab, Deck edges)` }));
+      else if (d.kind === 'barPrePart') { if (d.lead) w.take(window.SharedRailings.steps(d.C, { prefix: 'dl', base: id + '.pre' }));   // SBRAIL: no concrete (S3-MTL4 on a sidewalk): the railing's steps here
+        w.add({ id, label: `${L.desc} (${L.cat}), at x = ${n3(L.x)} ft from the ${L.side === 'R' ? 'right' : 'left'} deck edge`, sym: d.key === 'metal' ? 'w_{m}' : 'w_{p}', eq: '', sub: '', value: L.plf, unit: 'klf', d: 4,
+          note: `Worked with the ${d.C.P.sys} (step dl.load.${d.lead ? L.id : 'bar' + L.side}.pre.${d.key === 'metal' ? 'wm' : 'wp'}).` }); }
       else if (d.kind === 'curb') w.add({ id, label: `${L.desc} (${L.cat})`, sym: 'w', eq: '\\frac{c_{w}}{12}\\frac{c_{h}}{12}w_{c}', sub: `\\frac{${n2(d.cw)}}{12}\\frac{${n2(d.ch)}}{12}(${n3(d.wc)})`, value: L.plf, unit: 'klf', d: 4, ref: `${ref3}, Table 3.5.1-1` });
       else if (d.kind === 'sw') w.add({ id, label: `${L.desc} (${L.cat})`, sym: 'w', eq: 'b\\frac{t}{12}w_{c}', sub: `${n2(d.w)}\\frac{${n2(d.t)}}{12}(${n3(d.wc)})`, value: L.plf, unit: 'klf', d: 4, ref: `${ref3}, Table 3.5.1-1` });
       else if (d.kind === 'area') w.add({ id, label: `${L.desc} (${L.cat}), between the curb faces`, sym: 'w', eq: '\\frac{q}{1000}(x_{1} - x_{0})', sub: `\\frac{${n2(d.q)}}{1000}(${n2(L.x1)} - ${n2(L.x0)})`, value: L.plf, unit: 'klf', d: 4, ref: ref3, note: L.thk ? `q = t/12 × γ × 1000 = ${n2(L.thk)}/12 × ${n3(L.gam)} × 1000 psf.` : '' });
@@ -287,7 +306,8 @@
     ['swL', 'swThkL', 'swR', 'swThkR', 'medW', 'medThk', 'ped'].forEach(k => { if (!(nm(p.dl[k]) >= 0)) errors.push(`Dead load "${k}" must be zero or positive.`); });
     if (p.dl.mountH != null && p.dl.mountH !== '' && !(nm(p.dl.mountH) > 0)) errors.push('Mountable sidewalk curb height must be positive (blank = 8 in).');   // Q1 (2026-11-26)
     const xs = xsIn(p, errors);
-    const Ed = edgeIn(p.edges, errors);
+    const Ed = edgeIn(p.edges, errors, { hma: hmaOf(p.dl.wsMode, p.dl.wsThk) });
+    if (Ed) ['L', 'R'].forEach(sd => { const C = Ed[sd].pre; if (C && C.P.seat === 'sidewalk' && !(nm(p.dl['sw' + sd]) > 0)) errors.push(`${sd === 'L' ? 'Left' : 'Right'} deck edge: the standard railing ${C.P.name} stands on a sidewalk: enter the ${sd === 'L' ? 'left' : 'right'} sidewalk (Sidewalks card) or choose a railing on the deck (safety curb).`); });   // SBRAIL
     if (errors.length) return { errors };
     b = bridgeEff(b, Ed);
     const lf = b.lf && +b.lf.m > 0 && +b.lf.eta > 0 && +b.lf.etaN > 0 ? b.lf : window.SBDOwners.LF_ONE, hP = lf.h0 ? 0 : b.haunch;   // GirderDetail gdLF, gdHP (OWN8)
@@ -479,5 +499,5 @@
     const pl = (c2.dead.steps || []).filter(q => (js || []).some(j => new RegExp(`\\.G${j + 1}\\.PL$`).test(q.id))); out.push(...pl.map(pre));
     return out;
   }
-  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
+  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
 })();
