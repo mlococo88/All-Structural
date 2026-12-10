@@ -14394,3 +14394,22 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - RIDOT BDM (April 2026) 6.2.1 (HPS 50W / 70W only with the State Bridge Engineer's written approval). No check, ratio or verdict changes.
 ### Check case
 - Built-in project, owner RIDOT, bottom flange HPS70W: one row "Materials: High performance steel … State Bridge Engineer. This design: HPS70W (bottom flange)"; 50W everywhere: none; owner AASHTO: no card.
+
+## 2026-12-10 — MPAPL — Flexure: "Applicability of the plastic moment M_p" card (one step per condition of 6.10.6.2.2)   [display only]
+### Problem
+- Engineer, 2026-12-10: in the positive (plastic) moment output, state that the section meets every criterion for using M_p, with all the checks. Before: one step `fx.cmp` ("Compact section: F_y ≤ 70 ksi, D/t_w ≤ 150, 2D_cp/t_w ≤ 3.76√(E/F_yc)") with the three answers in its note, inside the card "Yield moment and compactness"; the straight-bridge and no-longitudinal-stiffener conditions were not stated there.
+### Where / before / after
+- `engine/flexure.js` `worked` (anchor `MPAPL (2026-12-10`), composite positive flexure, PNA in the section (`r.p7 && !r.below`). Before: `w.add({ id: 'cmp', label: 'Compact section: F_y ≤ 70 ksi, D/t_w ≤ 150, 2D_cp/t_w ≤ 3.76√(E/F_yc)', … note: 'F_y ≤ 70: yes; D/t_w ≤ 150: yes; web: yes. D_cp: see pl.pos.Dcp.' })`. After: five steps, before the ductility steps' card:
+  - `fx.apl.str` 1 of 4, straight bridge: 'yes' (the app models straight girders only; a curved or kinked (chorded) continuous girder is noncompact);
+  - `fx.apl.Fy` 2 of 4, F_y,top and F_y,bot ≤ 70 ksi (`r.cmp.Fy`);
+  - `fx.apl.Dtw` 3 of 4, Art. 6.10.2.1.1: no longitudinal stiffeners (none in the app), D/t_w ≤ 150 (`r.cmp.Dtw`);
+  - `fx.apl.web` 4 of 4, Eq. 6.10.6.2.2-1: 2D_cp/t_w ≤ 3.76√(E/F_yc), F_yc of the top flange (`r.cmp.web`);
+  - `fx.cmp` the verdict 'compact' / 'noncompact' (unchanged value), with a note on what follows: compact, M_n from M_p (fx.Mn0, reduced for D_p > 0.1D_t), 1.3R_hM_y in a continuous span (fx.cap13), D_p ≤ 0.42D_t (fx.duct.ok); noncompact, 6.10.7.2 (fx.Fnc, fx.ncC.ok, fx.ncT.ok) and fx.duct.ok.
+- `ui/flexure.js` `TP`: new card `apl` "Applicability of the plastic moment M_p (compact composite section)" (6.10.6.2.2, ids `fx.apl.*` and `fx.cmp`, result fx.cmp) before `yld`; `yld` renamed "Yield moment" without `cmp`. The Report's flexure worked steps use the same grouping (`SBDFlexureUI:x`), so the card is in the Report too.
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. 6.10.6.2.2 (compact composite sections in positive flexure: straight bridges, F_yf ≤ 70 ksi, Art. 6.10.2.1.1, Eq. 6.10.6.2.2-1). No value, check or verdict changes: `r.cmp`, `r.compact`, M_n are as before.
+### Check case
+- Built-in project, positive segments D = 42 in, bottom flange 22 × 3 in, x = 43.00 ft: 1 yes; 2 F_y = 50, 50 ≤ 70 yes; 3 42.000/0.5625 = 74.67 ≤ 150 yes; 4 2(13.875)/0.5625 = 49.33 ≤ 3.76√(29000/50.00) = 90.55 yes: compact.
+- D = 60 in, t_w = 7/16 in, bottom flange 24 × 3 in: 4 2D_cp/t_w = 126.61 > 90.55 no: noncompact (6.10.7.2).
+### How verified
+- New `tests/engine/sb-mp-apl.test.mjs` (2 tests); `sb-duct-gov`, `steps-cmpl` pass.
