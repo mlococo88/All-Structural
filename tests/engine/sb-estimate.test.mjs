@@ -73,7 +73,7 @@ test('(b) the price of an item: c_b × m_comp × m_g; a price each blank: not pr
   const X = ES.extras(P, U, { xf: null, nb: 2, nSup: 3 }, { price: AD.settings(P).price });
   const r = X.rows.find(q => q.k === 'cp'); near(r.amt, 15 * 2 * 10 * 180 * K); near(r.qty, 2 * 10 * 180 * K, 1e-9, 'the intermediate stiffeners not here');
   assert.equal(X.rows.find(q => q.k === 'e_stud').amt, null); assert.equal(X.rows.find(q => q.k === 'e_brg').qty, 6);
-  assert.deepEqual(J(X.notPriced), ['Shear studs, G1: 200', 'Bearings: 6']);
+  assert.deepEqual(J(X.notPriced), ['Shear studs, G1: 200', 'Bearing assemblies (pad / sole plate): 6']);
   const Y = ES.extras(withP({ e_bolt: 'x' }), [], {}, {}); assert.deepEqual(J(Y.bad), ['Field splice bolt: "x"']);
   // the grades: the modules' own (stiffeners gS, angles gA, diaphragm gr)
   const Q = M.defaultProject(); Q.stiffeners = Q.stiffeners || M.defaultStiffeners(); Q.stiffeners.transverse.gS = '50';

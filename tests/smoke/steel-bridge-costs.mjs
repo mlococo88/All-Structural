@@ -35,7 +35,7 @@ try {
   await p.waitForSelector('#out .rp-doc', { timeout: 120000 });
   const s = await p.evaluate(() => ({ kErr: document.querySelectorAll('#out .katex-error').length, bad: document.querySelectorAll('#out .rp-bad').length, text: document.querySelector('#out .rp-doc').textContent }));
   assert.equal(s.kErr, 0, 'katex errors'); assert.ok(!/NaN|undefined|\[object/.test(s.text), 'NaN / undefined in the estimate');
-  for (const re of [/Summary: total weight, total cost, average unit cost/, /Average unit cost/, /Total steel weight/, /Total, girders/, /Intermediate transverse stiffeners/, /Connection plates/, /Bearing stiffeners/, /Field splice bolts/, /Shear studs/, /Bearings/, /Cross-frames/, /Total, other items/, /Total, estimate/, /Other steel and counted items/])
+  for (const re of [/Summary: total weight, total cost, average unit cost/, /Average unit cost/, /Total steel weight/, /Total, girders/, /Intermediate transverse stiffeners/, /Connection plates/, /Bearing stiffeners/, /Field splice bolts/, /Shear studs/, /Bearing assemblies \(pad \/ sole plate\)/, /Cross-frames/, /Total, other items/, /Total, estimate/, /Other steel and counted items/])
     assert.match(s.text, re);
   assert.ok(!/Field splice plates/.test(s.text), 'the splice plates are not priced by weight');
   assert.match(s.text, /18\.00 per lb/, 'stiffeners at 6.00 × 3 (entered m_stf)');
