@@ -21,6 +21,10 @@ Last updated: 2026-12-03 (per-tool items moved to `pending/`, text unchanged).
 - [steel-bridge](pending/steel-bridge.md)
 - [Stone Masonry Arch Load Rating](pending/Stone%20Masonry%20Arch%20Load%20Rating.md)
 
+## Cross-tool: output pop-out windows (engineer, 2026-12-10)
+
+- Steel Bridge is the trial (OPOP, `apps/steel-bridge/index.html`, `fixlog/steel-bridge.md` OPOP): an arrow beside each output tab name opens that tab in a results-only window (`?popout=<tab>`) that reads the main window's autosave, never writes, and follows input changes by storage events. Engineer: "if that works out well … we'll make that standard across all my apps". Engineer, 2026-12-10: once it is tested, send it to every other tool: a note is in each tool's pending log (one PR per tool, or shared code in `shared/` per CLAUDE.md §3).
+
 ## AASHTO LRFD 10th Ed. gaps (inventory 2026-10-19)
 
 All inventory items were fixed and merged on 2026-10-19 (engineer approved; PRs #324–#349). Each tool now states AASHTO LRFD 10th Ed. (2024), with the owner manual's edition noted where the tool has an owner setting. Details and check cases are in each tool's fix log. Remaining open questions:

@@ -198,6 +198,13 @@
   #sum-waive-tbl tr.og-red td:first-child{background:#FEE2E2;color:#991B1B;} #sum-waive-tbl tr.og-yel td:first-child{background:#FEF9C3;color:#854D0E;}   /* OWV (2026-12-10) */
   @media (prefers-reduced-motion:reduce){.ogFlag.og-red,.ogFlag.og-yel{animation:none;}} @media print{.ogFlag{animation:none;}}
   @keyframes sbspin{to{transform:rotate(360deg);}} @media (prefers-reduced-motion:reduce){#autoBar .spin{animation:none;}}
+  /* OPOP (2026-12-10): the pop-out arrow beside each output tab, and the results-only window (body.sbPop, index.html?popout=<tab>) */
+  #tabBar button.otPop{border:none;background:none;box-shadow:none;padding:2px 4px 0 0;margin-left:-2px;font-size:9pt;line-height:1;color:#64748b;cursor:pointer;align-self:center}
+  #tabBar button.otPop:hover,#tabBar button.otPop:focus-visible{color:var(--color-primary)}
+  body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit,body.sbPop #hdrBtns,body.sbPop #tabBar button.otPop{display:none!important}
+  body.sbPop #outputPanel{flex:1 1 100%;max-width:none}
+  #popBar{font-family:var(--font-ui);font-size:9pt;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;padding:5px 9px;margin:8px 0 0;color:#1E3A8A}
+  @media print{#popBar{display:none!important}}
   #tabBar{position:sticky;top:0;background:var(--paper);z-index:10;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 0 0;flex-wrap:wrap;}
   .pane[hidden]{display:none!important;}
   .sec{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);margin:10px 0;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
@@ -229,7 +236,11 @@
   #out .v3d-bar select{width:auto;max-width:100%;}
   @media screen{
     #out .rp-doc{max-width:11in;}
-    @container (max-width:999.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }
+    /* RPTOC (2026-12-10, engineer): the contents tree stays beside the report, pinned and full height, while the output panel is at least
+       560 px wide (a narrower tree); only a narrower panel stacks it above the report (before: stacked, 220 px tall and scrolled away with the
+       report, below 1000 px, e.g. a 1440 px screen with the input panel and the check summary column open). */
+    @container (max-width:999.98px){ #out .rp-body{grid-template-columns:180px minmax(0,1fr);gap:10px;} #out .rp-toc{position:sticky;top:calc(var(--rp-stick,0px) + var(--rp-top,64px));max-height:calc(100vh - 150px - var(--rp-stick,0px) - var(--rp-top,64px));} #out .rp-toc a{padding-left:7px;padding-right:5px;} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }
+    @container (max-width:559.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} }
   }
   @media print{ body:has(#tabBar [data-otab="rpt"][aria-selected="true"]) #hdr,body:has(#tabBar [data-otab="rpt"][aria-selected="true"]) #out .rp-host>:not(.rp){display:none!important;} }
   input[type=number],input[type=text],select{font-family:var(--font-ui);font-size:9.5pt;padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;width:110px;background:#fff;color:var(--color-fg);}
@@ -409,7 +420,12 @@
   'use strict';
   const M = window.SBDModel, SEC = window.SBDSections, ST = window.SharedSteps, U = window.SharedUnits, UL = window.SBDUiLoads, OWN = window.SBDOwners;
   const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const store = (() => { try { const k = '__sbd2_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
+  /* OPOP (2026-12-10, engineer): index.html?popout=<output tab>: a results-only window of that tab (opened by the arrow beside each output tab
+     name). It reads the project the main window autosaves (localStorage, one origin for every file:// page in Chrome / Edge) and follows it
+     (storage events); it never writes: its storage is read-only (no autosave, no saved-project list change, no UI key, no cloud sync). */
+  const POP = (() => { try { const m = /[?&]popout=([A-Za-z0-9_-]+)/.exec(location.search || ''); return m ? m[1] : null; } catch (e) { return null; } })();
+  const roStore = s => ({ getItem: k => s.getItem(k), setItem: () => {}, removeItem: () => {}, key: i => s.key(i), get length() { return s.length; } });
+  const store = (() => { try { if (POP) { localStorage.getItem('sbd2.ui'); return roStore(localStorage); } const k = '__sbd2_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
   const memStore = { getItem: () => null, setItem: () => {} };
   if (window.SBDReportData && window.SBDReportData.install) window.SBDReportData.install();   // one analysis cache for every output tab and the report (paths PR, 2026-10-30)
   const L = M.load(store || memStore);
@@ -425,6 +441,7 @@
   const UNDO_MAX = 100;   // steps kept in this session (the brief asks for at least 50)
   let ui = { itab: 'proj', g: 0, seg: 0, region: 'pos', otab: 'sec', lg: 0, lr: 0 };
   try { Object.assign(ui, JSON.parse((store && store.getItem(M.KEYS.ui)) || '{}')); } catch (e) { /* default tabs */ }
+  if (POP) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (the window can still switch tabs)
   /* TABR (2026-11-09): the input tabs reorganised (display only). An input tab saved under an older name opens the tab that now holds its
      inputs: 'fr' (the old Framing tab) and 'spans' (Spans & framing: the Spans card first) as below, 'xs' (Cross-section & loads) the
      Cross-section tab. Only ui.itab (the page's UI state, key unchanged) is mapped; the project and its format are not touched. */
@@ -941,7 +958,7 @@
     deleted: () => { if (cur.id && !LIB.list(LS).some(i => i.id === cur.id)) cur = { id: null, text: null }; syncBar(); },
     changed: () => syncBar(),
     ghNote: v => { const i = vItem(v); return i && v !== i.name ? '<span class="note" data-sp="gh-cell">not synced: a newer saved project has the same name (Rename this one to sync it)</span>' : ''; },
-    ...(store && window.SharedGitHubSync ? { cloud: { tool: 'steel-bridge-app', label: 'Steel Bridge Design', toFile: t => t, store: ghStore,   // no browser storage: no sync (as before)
+    ...(store && !POP && window.SharedGitHubSync ? { cloud: { tool: 'steel-bridge-app', label: 'Steel Bridge Design', toFile: t => t, store: ghStore,   // no browser storage: no sync (as before)
       fromFile: (j, n) => { const r = M.importJSON(JSON.stringify(j)); if (!r.ok) throw new Error(r.error); r.project.project.name = n; return r.project; } } } : {}) });
   $('pbMove').remove();
   $('bUndo').addEventListener('click', undo); $('bRedo').addEventListener('click', redo);
@@ -1149,6 +1166,14 @@
     const gt = e.target.closest && e.target.closest('[data-goto]'); if (gt) { e.preventDefault(); ui.itab = gt.dataset.goto; saveUi(); drawInputs(); return; }   // a link to an input tab
     if (e.target.id === 'bCalc') { calc(); return; } const id = UL.onOutClick(e, ui); if (id) { saveUi(); drawOut(); const t = ST.reveal($('out'), id.replace(/^st-/, '')) || $(id); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } } });
   $('out').addEventListener('change', e => { if (e.target.id === 'o_region') { ui.region = e.target.value; saveUi(); calc(); } else if (UL.onOutChange(e, ui)) { saveUi(); drawOut(); } });
+  /* OPOP: the arrow beside each output tab name opens that tab in a new results-only window (any number of them; each its own window) */
+  if (!POP) document.querySelectorAll('#tabBar [data-otab]').forEach(b => { const nm = b.textContent.trim(), a = document.createElement('button');
+    a.type = 'button'; a.className = 'otPop'; a.dataset.otpop = b.dataset.otab; a.textContent = '\u2197'; a.title = `Open ${nm} in a new window (results only; it follows the project open here, and can be moved to another screen)`;
+    a.setAttribute('aria-label', `Open ${nm} in a new window`); b.after(a); });
+  $('tabBar').addEventListener('click', e => { const a = e.target.closest('[data-otpop]'); if (!a) return; e.preventDefault(); e.stopPropagation();
+    const u = location.href.split('#')[0].split('?')[0] + '?popout=' + encodeURIComponent(a.dataset.otpop);
+    const w = window.open(u, 'sbdPop_' + a.dataset.otpop + '_' + Date.now(), 'width=1200,height=900');
+    if (!w) alert('The browser blocked the new window: allow pop-ups for this page, then click the arrow again.'); });
   $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-otab]'); if (!b) return; ui.otab = b.dataset.otab; saveUi(); autoNow = true; drawOut(); });   // AUTO: selecting a tab runs it at once
 
   /* ---------- header ---------- */
@@ -1178,14 +1203,27 @@
       P = M.carryRec(P, JSON.parse(m.snap)); ui.g = Math.min(ui.g, P.girders.length - 1); ui.seg = Math.min(ui.seg, P.girders[ui.g].segments.length - 1);
       if (exact) { undoS.length = m.n; redoS = m.redo; snap = m.snap; closeToast(); changed(true, true); } else changed(true); } });
   drawInputs(); calc();
-  if (window.SBDDashUI) window.SBDDashUI.init({ el: $('sbDashCol'), store, getP: () => P, ui: () => ui, goto: gotoOut, fix: i => gotoErr(icErr[i]), errUi: icO,
+  if (POP) {   // OPOP: the results-only window: a banner, the title, and the main window's changes (project autosave, girder / segment choice)
+    const bar = document.createElement('div'); bar.id = 'popBar'; bar.setAttribute('role', 'status'); $('outputPanel').insertBefore(bar, $('tabBar'));
+    const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Steel Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; };
+    const title = () => { const b = document.querySelector(`#tabBar [data-otab="${ui.otab}"]`); document.title = `${b ? b.textContent.trim() : 'Results'} \u2014 ${clean(P.project.name) || 'Steel Bridge Design'} (results window)`; };
+    stamp(); title(); $('tabBar').addEventListener('click', () => setTimeout(title, 0));
+    { const tb = document.querySelector(`#tabBar [data-otab="${ui.otab}"]`); if (tb) tb.click(); }   // as selecting the tab: it runs at once (AUTO)
+    let pt = 0; const follow = () => { clearTimeout(pt); pt = setTimeout(() => {
+      const L2 = M.load(store); if (!L2 || !L2.project) return; P = L2.project;
+      try { const u = JSON.parse(localStorage.getItem(M.KEYS.ui) || '{}'); ['g', 'seg', 'region', 'lg', 'lr'].forEach(k => { if (u[k] != null) ui[k] = u[k]; }); } catch (e) { /* keep */ }
+      ui.g = Math.max(0, Math.min(+ui.g || 0, P.girders.length - 1)); ui.seg = Math.max(0, Math.min(+ui.seg || 0, P.girders[ui.g].segments.length - 1));
+      drawInputs(); autoNow = true; calc(); stamp(); title(); }, 400); };
+    window.addEventListener('storage', e => { if (e.key === M.KEYS.current || e.key === M.KEYS.ui || e.key === null) follow(); });
+  }
+  if (window.SBDDashUI && !POP) window.SBDDashUI.init({ el: $('sbDashCol'), store, getP: () => P, ui: () => ui, goto: gotoOut, fix: i => gotoErr(icErr[i]), errUi: icO,
     tabBusy: () => autoBusy || autoPend || !!$('autoMsg').querySelector('.spin') });   // DASH (2026-11-09); SBAR (2026-11-24): the auto-refresh lets the open tab's own run go first
   { const lc = LIB.getCur(LS);   // which saved project the autosave belongs to (nothing to lose when it is a blank new project)
     if (L.source === 'saved' && lc) { const r = LIB.open(LS, lc); if (r.ok) cur = { id: lc, text: norm(r.project) }; }
     else if (L.source === 'default') cur = { id: null, text: norm(P) };
     snap = JSON.stringify(P); syncBar(); }
   if (L.notes && L.notes.length && autosave) { autoFailed = !M.save(LS, P); syncBar(); }   // the migrated project to the autosave, so its notice shows once
-  loadNotes(L.notes);
+  if (!POP) loadNotes(L.notes);
 })();
 </script>
 </body>
