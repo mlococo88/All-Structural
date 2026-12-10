@@ -12260,3 +12260,11 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - RIDOT, CIP deck, t_h = 1.5 in: warning "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).", a shall exceedance; t_h = 2 in: none.
 ### How verified
 - `QUICK=1 node tests/engine/run.mjs psbridge-owner-geo psbridge-model owner-geometry`, smoke `ps-bridge-owner-geo`.
+
+## 2026-12-10 — SECOL — output cards fold on a click on their header bar (the Steel Bridge app's, ported)   [UI only; no result changes; new display-only key]
+- **Request:** engineer, 2026-12-10 (Steel Bridge chat, pending/ps-bridge.md): "on all the output tabs, there are many cards, can we make those sections collapsable"; built in Steel Bridge as SECOL (#2004).
+- **Where:** `apps/ps-bridge/index.html` CSS (anchor `SECOL`, before `.sec>.secHead{padding:6px 9px;`): the Steel Bridge rules (pointer, ▾ / ▸ marker, `#out .sec.secCol>:not(.secHead){display:none!important}`), plus a print rule that shows every card open. Main script (anchor `SECOL`, before `if (window.PSBDashUI) window.PSBDashUI.init(`): the Steel Bridge block, word for word but for the key: `apply()` marks every `#out .sec` header (not in the Report's `.rp-host`) and sets `secCol` from the stored folds; a delegated click on `#out` (not on a link, button, input, select, textarea or label) toggles and saves; a MutationObserver on `#out` re-applies after each redraw.
+- **Storage:** new key `psb2.secCollapsed` = `{ "<output tab>|<header text, numbers as #, ≤ 120 chars>": 1 }`, display only. No existing key or format changed (CLAUDE.md §5).
+- **Check case:** Flexure tab, default project: 6 cards; fold cards 2 and 3 → bodies hidden; Summary and back, and a reload: still folded; click card 2 again → open, one stored entry.
+- **Tests:** new smoke `tests/smoke/ps-bridge-card-fold.mjs`; `ps-bridge-skeleton`, `ps-bridge-costs` pass.
+- **Pending log:** the SECOL note removed (built), and the OGF and OWV notes removed (built earlier, #1969 and #1970).
