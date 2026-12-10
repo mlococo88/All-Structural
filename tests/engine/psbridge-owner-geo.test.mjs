@@ -16,6 +16,7 @@ const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 
 const W = loadShared('steps.js', 'barrier.js', 'owner-geometry.js', ...PBDF, ...ENG);
 const M = W.PSBModel, G = W.PSBOwnerGeo;
 const prj = (o, f) => { const P = M.newProject(); P.base.owner = o; if (f) f(P); return P; };
+const J = o => JSON.parse(JSON.stringify(o));
 const ids = R => [...R.items.map(q => q.id)], item = (R, id) => R.items.find(q => q.id === id), step = (R, id) => R.steps.find(s => s.id === id);
 const girder = (P, name) => { P.base.girder = name; (P.types || []).forEach(T => { if (T.ovr) delete T.ovr.girder; }); };
 
@@ -63,4 +64,14 @@ test('saved data: xs.dl.curbW, curbH, ctState optional; export / import keeps th
   const P = prj('CTDOT', Q => { Object.assign(Q.xs.dl, { curbW: 8, curbH: 7, ctState: 'no' }); }), back = M.importJSON(M.exportJSON(P)); assert.equal(back.ok, true);
   assert.deepEqual([back.project.xs.dl.curbW, back.project.xs.dl.curbH, back.project.xs.dl.ctState], [8, 7, 'no']); assert.deepEqual([...M.validate(P).errors].map(e => e.path), []);
   Object.assign(P.xs.dl, { curbW: -1, curbH: 0, ctState: 'x' }); assert.deepEqual([...M.validate(P).errors].map(e => e.path), ['xs.dl.curbW', 'xs.dl.curbH', 'xs.dl.ctState']);
+});
+
+test('OGF: the "shall" geometry rules are the Steel Bridge register\'s shall-check geometry rules; RIDOT overhang 7 ft is a shall exceedance', () => {
+  const SO = loadShared(path.join(ROOT, 'apps/steel-bridge/engine/owners.js')).SBDOwners, SG = W.SharedOwnerGeometry;
+  ['RIDOT', 'CTDOT', 'MassDOT'].forEach(o => { const geo = SG.rules(o).map(r => r.id), st = geo.filter(id => (SO.rule(o, id) || {}).kind === 'shall-check');
+    assert.deepEqual(J(G.SHALL[o]), J(st), o); geo.forEach(id => assert.equal(G.shall(o, id), st.includes(id), `${o} ${id}`)); });
+  assert.equal(G.shall('AASHTO', 'deck.oh'), false);
+  const R = G.check(prj('RIDOT', P => { P.xs.ohL = 7; })), q = R.items.find(x => x.rule === 'deck.oh');   // o = 7 > min(d, S/2, 4 ft) = 4 ft
+  assert.ok(q && q.level === 'warning'); assert.equal(G.shall(R.owner, q.rule), true);
+  assert.ok(R.items.filter(x => x.rule !== 'deck.oh').every(x => !G.shall(R.owner, x.rule)));
 });

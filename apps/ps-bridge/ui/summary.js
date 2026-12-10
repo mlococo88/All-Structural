@@ -137,11 +137,28 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       : run.stopped ? `<span role="status" aria-live="polite" id="sumRunMsg">Stopped: ${run.i} of ${run.n} girder type × line results computed. The verdict and tables below need all of them.</span><button type="button" data-sumrun="run" title="Run the girder types × lines not yet computed">Run all</button>`
       : A ? `<span role="status" aria-live="polite" id="sumRunMsg">Up to date: ${A.n} girder type × line result${A.n === 1 ? '' : 's'} of this project state${run.ms != null ? ` (computed in ${(run.ms / 1000).toFixed(2)} s)` : ''}.</span>` : '<span role="status" aria-live="polite" id="sumRunMsg">Not run.</span>';
     const un = BRG().unassigned(o.P);
-    return box('sum-verdict', 'Summary: overall verdict', `<div class="sum-verd"><span class="sum-badge ${cls}">${badge}</span>${A ? `<span class="sum-cnt"><span class="c-fail">${M.nF} FAIL</span>${M.nR ? `<span class="c-review">${M.nR} REVIEW</span>` : ''}<span class="c-pass">${M.nP} PASS</span>${M.off.length ? `<span class="c-na">${M.off.length} off</span>` : ''}</span>` : ''}</div>
+    return box('sum-verdict', 'Summary: overall verdict', `<div class="sum-verd"><span class="sum-badge ${cls}">${badge}</span>${A ? `<span class="sum-cnt"><span class="c-fail">${M.nF} FAIL</span>${M.nR ? `<span class="c-review">${M.nR} REVIEW</span>` : ''}<span class="c-pass">${M.nP} PASS</span>${M.off.length ? `<span class="c-na">${M.off.length} off</span>` : ''}</span>` : ''}</div>${ogFlag(o.P, { tab: 'worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a> (card "Owner geometry warnings")' })}
       ${A ? `<p class="sum-gov">${gov}${low}</p>` : ''}
       ${un.length ? `<div class="alert err" id="sum-unassigned"><b>Line${un.length > 1 ? 's' : ''} ${un.map(q => `G${q.g}/S${q.s}`).join(', ')} ${un.length > 1 ? 'have' : 'has'} no girder type</b> and ${un.length > 1 ? 'are' : 'is'} not checked: the verdict covers the lines of the girder types only. Assign a type on the <a href="#" data-goin="gird@card-types">Girders &amp; strands</a> input tab.</div>` : ''}
       <p class="note">Counts: one per girder type and check, its worst line (SB-5), the same as the check summary column. FAIL: a check whose ratio (demand / limit, the engine's) is over 1.0 (PASS when ≤ 1.0001, the engine's rule). REVIEW: a check the engine passes whose ratio is not a finite number. Amber: a ratio 0.90 to 1.00 (PASS). Rating factors are not checks (RF ≥ 1.0 OK) and are not counted. ${M && M.off.length ? `Off for this project (no check): ${M.off.map(g => esc(g.name)).join(', ')}.` : ''}</p>
       <div class="sum-run">${state}<button type="button" data-sumrun="rerun" title="Compute every girder type on every line again">Re-run all</button><a href="#" data-gotab="rpt" title="The Report tab: §1 lists every girder type and line with these values">Report</a></div>`);
+  }
+  /* OGF (2026-12-10, engineer: "make that warnings card more visible ... flashing yellow or flashing red if it's a more serious offense", the
+     same as the Steel Bridge app's ui/summary.js ogFlag): a strip right under the verdict (this tab) and in the left check summary (ui/dash.js,
+     a.short: the head and counts only) when the owner geometry warnings (window.PSBOwnerGeo.check) list anything. Red, pulsing: a warning of
+     a "shall" rule (PSBOwnerGeo.shall: RIDOT 9.4.1.4 deck overhang over min(d, S/2, 4 ft); CTDOT V2 9.7.1.1 deck thickness, V2 9.7.1.1.1CT
+     haunch). Yellow, pulsing: any other warning. Yellow, steady: advisories only. Display only: never in the verdict, counts or ratios. The
+     pulse is slow (one cycle per 1.6 s), off under prefers-reduced-motion and in print (CSS in index.html). */
+  function ogFlag(P, a) {
+    let R = null; try { R = window.PSBOwnerGeo ? window.PSBOwnerGeo.check(P) : null; } catch (e) { R = null; }
+    if (!R || !R.items || !R.items.length) return '';
+    const shall = q => q.level === 'warning' && window.PSBOwnerGeo.shall(R.owner, q.rule);
+    const nS = R.items.filter(shall).length, nW = R.items.filter(q => q.level === 'warning').length - nS, nA = R.items.length - nS - nW;
+    const sev = nS ? 'red' : nW ? 'yel' : 'adv', pl = (k, w) => `${k} ${w}${k > 1 ? 's' : ''}`;
+    const head = sev === 'red' ? 'Owner requirement exceeded' : sev === 'yel' ? 'Owner geometry warning' : 'Owner geometry advisory';
+    const cnt = [nS ? pl(nS, '"shall" requirement') + ' exceeded' : '', nW ? pl(nW, 'warning') : '', nA ? pl(nA, 'advisory').replace('advisorys', 'advisories') : ''].filter(Boolean).join(', ');
+    const li = R.items.map(q => `<li class="og-${shall(q) ? 'red' : q.level === 'warning' ? 'yel' : 'adv'}"><b>${shall(q) ? 'Shall' : q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('');
+    return `<div class="ogFlag og-${sev}" role="alert" data-ogsev="${sev}"><b class="ogHead"><span aria-hidden="true">⚠</span> ${head}</b> (${esc(R.owner)}; ${cnt}; not in the verdict) — ${a.tab}${a.short ? '' : `<ul>${li}</ul>`}</div>`;
   }
   function overview(M, o) {
     const P = o.P, A = o.A, BR = BRG(), off = window.PSBModel.girderOffsets(P);
@@ -201,7 +218,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       ${errs.length ? `<p><b>Engine errors</b> (no result for these lines):</p><ul class="sum-list">${errs.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
       <p><b>Design warnings of the engine</b>${ws.length ? '' : ': none.'}</p>${ws.length ? `<ul class="sum-list">${ws.join('')}</ul>` : ''}
       ${(() => { let R = null; try { R = window.PSBOwnerGeo ? window.PSBOwnerGeo.check(P) : null; } catch (e) { R = null; }   // OGW (2026-11-30): the owner geometry warnings, never in the verdict, chips or counts
-        return R ? `<p id="sum-ogw"><b>Owner geometry warnings</b> (${esc(R.edition)}; warnings and advisories only, not in the verdict)${R.items.length ? '' : ': none.'} Worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a> (card "Owner geometry warnings") and in the Report, §2 Owner rules.</p>${R.items.length ? `<ul class="sum-list">${R.items.map(q => `<li><b>${q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('')}</ul>` : ''}` : ''; })()}
+        return R ? `<p id="sum-ogw"><b>Owner geometry warnings</b> (${esc(R.edition)}; warnings and advisories only, not in the verdict)${R.items.length ? '' : ': none.'} Worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a> (card "Owner geometry warnings") and in the Report, §2 Owner rules.</p>${R.items.length ? `<ul class="sum-list">${R.items.map(q => `<li><b>${q.level !== 'warning' ? 'Advisory' : window.PSBOwnerGeo.shall(R.owner, q.rule) ? 'Shall (mandatory)' : 'Warning'}:</b> ${esc(q.text)}</li>`).join('')}</ul>` : ''}` : ''; })()}
       <p class="note">Not in the Summary: Section properties, Loads &amp; LLDF, Analysis and Losses (inputs to the checks: worked on their tabs), the 3D view and the Drawings (their own tabs; the Drawings: typical section, framing plan, each girder type's elevation and strand pattern, the strand and girder schedule) and Auto design (its own tabs: the candidates proposed, applied only on request).</p>`);
   }
   function html(o) {
@@ -237,5 +254,5 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     if (sp) { try { PL.mount(sp, P, { id: 'sumPlanFig', title: 'Framing plan', maxH: GFX_CAP() }); } catch (e) { sp.innerHTML = `<div class="alert">Plan: ${esc(e && e.message)}</div>`; } }
     if (window.PSBSumElev && LAST.M) { try { window.PSBSumElev.after(el, LAST.M, o); } catch (e) { const s = el.querySelector('#gfx_sumelev'); if (s) s.innerHTML = `<div class="alert">Elevation: ${esc(e && e.message)}</div>`; } }
   }
-  window.PSBSummaryUI = { html, after, model, css, worse, where };
+  window.PSBSummaryUI = { html, after, model, css, worse, where, ogFlag };
 })();

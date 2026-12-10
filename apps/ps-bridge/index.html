@@ -323,6 +323,12 @@
     .steps li{break-inside:avoid;} .katex,.katex *{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .katex .frac-line,.katex .overline-line,.katex .underline-line{border-bottom-color:#000!important;min-height:1px;} .katex-display{overflow:visible;} }
   /* DASH (2026-11-09): the left check summary column (ui/dash.js), as the other apps' (RW/SF/LP #984/#988/#991, GirderDetail #1196): at the far
      left from 1200 px, 240 px (280 px from 1500 px), 42 px when shrunk; the input panel keeps a third of the rest. Not shown below 1200 px, not printed. */
+  /* OGF (2026-12-10): the owner geometry strip under the Summary verdict and in the check summary (ui/summary.js ogFlag; the Steel Bridge app's CSS): red pulsing = a "shall" requirement exceeded, yellow pulsing = a warning, yellow steady = advisories only; slow pulse, none under reduced motion or in print */
+  .ogFlag{margin:8px 0;padding:6px 10px;border:2px solid;border-radius:4px;font-family:var(--font-ui);font-size:9pt;line-height:1.35;} .ogFlag ul{margin:4px 0 0;padding-left:18px;} .ogFlag li{margin:2px 0;}
+  .ogFlag.og-red{border-color:#DC2626;background:#FEE2E2;color:#7F1D1D;animation:ogRed 1.6s ease-in-out infinite;} .ogFlag.og-yel{border-color:#EAB308;background:#FEF9C3;color:#713F12;animation:ogYel 1.6s ease-in-out infinite;} .ogFlag.og-adv{border-color:#FACC15;background:#FEFCE8;color:#713F12;}
+  .ogFlag .ogHead{text-transform:uppercase;letter-spacing:.02em;} .ogFlag li.og-red b{color:#B91C1C;} .ogFlag li.og-yel b{color:#A16207;}
+  @keyframes ogRed{0%,100%{background:#FEE2E2;box-shadow:0 0 0 0 rgba(220,38,38,0);}50%{background:#FCA5A5;box-shadow:0 0 0 3px rgba(220,38,38,.35);}} @keyframes ogYel{0%,100%{background:#FEF9C3;box-shadow:0 0 0 0 rgba(234,179,8,0);}50%{background:#FDE047;box-shadow:0 0 0 3px rgba(234,179,8,.35);}}
+  @media (prefers-reduced-motion:reduce){.ogFlag.og-red,.ogFlag.og-yel{animation:none;}} @media print{.ogFlag{animation:none;}}
   #sbDashCol{display:none}
   @media screen and (min-width:1200px){
     #sbDashCol{display:block;flex:0 0 240px;width:240px;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border-right:1px solid var(--color-border);background:var(--slate-50);padding:0 9px 40px;font-family:var(--font-ui);font-size:9pt;color:var(--ink)}
