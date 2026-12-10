@@ -175,17 +175,27 @@ for (const name of names) {
     if (how === 'file') { const f = path.join(TMP, 'old-export.json'); fs.writeFileSync(f, seed.file); await nw.p.click('[data-lg="file"]').catch(() => {}); await nw.p.setInputFiles('#fImport', f); }
     else { await nw.p.click('[data-lg="scan"]'); const id = { autosave: 'autosave', shared: 'reg:bp_h', older: 'lib:old1' }[how]; await nw.p.check(`input[name="lgPick"][value="${id}"]`); await nw.p.click('[data-lg="imp"]'); }
     await nw.p.waitForSelector('#lgSum', { timeout: 120000 }); await nw.p.waitForTimeout(200);
-    const imp = await nw.p.evaluate(o => { const P = window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, i = window.PSBDesign.inputs(P), changed = Object.keys(o).filter(k => localStorage.getItem(k) !== o[k]);
+    const imp = await nw.p.evaluate(([o, oi]) => { const P = window.PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, i = window.PSBDesign.inputs(P), changed = Object.keys(o).filter(k => localStorage.getItem(k) !== o[k]);
+      // CKN-2 (NOMCT, 2026-11-25): the old inputs' imported demands (inputs.external) are converted at load to a custom table; the engine
+      // must read exactly the same demands from the two (buildExternal on the span: the span read, its length, each station's x and the eight
+      // values the engine reads, as demands.js convert proves them; externalSpans of the member; no tolerance)
+      const DK = ['M_DC2', 'V_DC2', 'M_DW', 'V_DW', 'M_LLpos', 'M_LLneg', 'V_LLpos', 'V_LLneg'];
+      const conv = (window.PSBBridge ? window.PSBBridge.types(P) : []).filter(T => P.demands && P.demands[T.id] && P.demands[T.id].converted);
+      const sameExt = conv.every(T => { const L = +P.spans.lengths[T.span - 1], f = (x, k) => JSON.stringify(k ? window.externalSpans(x) : (q => q && { sel: q.sel, L: q.spanLen, s: q.slice.map(r => [r.xr].concat(DK.map(d => +r[d] || 0))) })(window.buildExternal(x, L, { pos: 1, neg: 1, v: 1 })));
+        return !!(i.external && oi.external) && f(i.external) === f(oi.external) && f(i.external, 1) === f(oi.external, 1); });
       const t = document.getElementById('notices'), tb = document.getElementById('tabBar').getBoundingClientRect();
       const ns = t ? [...t.querySelectorAll('.notice')] : [], below = ns.every(n => getComputedStyle(n).position === 'static' && n.getBoundingClientRect().top >= tb.bottom - 0.5);
-      return { res: (document.getElementById('lgRes') || {}).textContent || '', sec: (document.getElementById('lgSec') || {}).textContent || '', i, changed, src: P.legacy && P.legacy.source.key, note: t ? t.textContent : '', place: below ? '' : 'over the tab bar' }; }, seed.o);
+      return { conv: conv.map(T => window.PSBDemands.NOTE_CONVERTED(T.label)), sameExt, res: (document.getElementById('lgRes') || {}).textContent || '', sec: (document.getElementById('lgSec') || {}).textContent || '', i, changed, src: P.legacy && P.legacy.source.key, note: t ? t.textContent : '', place: below ? '' : 'over the tab bar' }; }, [seed.o, inp]);
     // PR 3a-4 (PS-17): with a bridge model (autosave, shared) the restore notice names the harness's one more stored design 'G1/S1x' as not
     // restored (not a girder × span cell); without one (older, file) no notice. PS-22: the notice is an inline banner below the tab bar (a
     // notice over the tab bar is a difference); it is read, then closed with its Close button.
-    const wantNote = how === 'autosave' || how === 'shared' ? "The old bridge model's other designs were not restored: G1/S1x (not a girder × span cell).Close" : '';
+    // CKN-2 (NOMCT): old inputs with imported demands (inputs.external) add the note of the one type converted (the type's label is the app's)
+    const nb = (how === 'autosave' || how === 'shared' ? ["The old bridge model's other designs were not restored: G1/S1x (not a girder × span cell)."] : []).concat(inp.external && imp.conv.length === 1 ? imp.conv : []);
+    const wantNote = nb.length ? nb.join(' ') + 'Close' : '';
+    if (!!inp.external !== (imp.conv.length === 1) || !imp.sameExt) imp.note += ` [imported demands: ${inp.external ? 'in the old inputs' : 'none in the old inputs'}, ${imp.conv.length} type(s) converted, the engine reads ${imp.sameExt ? 'the same' : 'other'} demands]`;
     if (imp.place) imp.note += ' [' + imp.place + ']';
     while (await nw.p.isVisible('#notices .nClose')) await nw.p.click('#notices .nClose');
-    const strip = x => { const y = JSON.parse(JSON.stringify(x)); delete y.proj; if (y.opt) { delete y.opt.hdCheck; delete y.opt.hdFrac; } return y; };
+    const strip = x => { const y = JSON.parse(JSON.stringify(x)); delete y.proj; if (imp.conv.length && imp.sameExt) delete y.external; if (y.opt) { delete y.opt.hdCheck; delete y.opt.hdFrac; } return y; };
     impNotes.push({ name, how, sec: imp.sec, ok: /Results: the same as the old app/.test(imp.res), res: imp.res.slice(0, 160), sameInp: JSON.stringify(strip(imp.i)) === JSON.stringify(strip(inp)), changed: imp.changed, ctl, note: imp.note, wantNote });
     nImpKeys += Object.keys(seed.o).length + (how === 'file' ? 1 : 0);
   }
