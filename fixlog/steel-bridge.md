@@ -14441,3 +14441,19 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - 1440 × 900: output panel 797 px, tree sticky, 374 px tall, in view after scrolling 6000 px (before: static, 220 px, off screen). 1920 × 900: 1092 px, unchanged layout (sticky, 468 px).
 ### How verified
 - Browser screenshots before / after; smoke `steel-bridge-report`, `steel-bridge-scroll`.
+
+## 2026-12-10 — RHMIN — RIDOT minimum haunch 2 in: an owner rules row; listed in "Owner approvals / waivers needed"   [CALCULATION CHANGE, §4: a new check]
+### Problem
+- Engineer, 2026-12-10: RIDOT requires a 2 in minimum haunch; it was not on the approvals list.
+### Where / before / after
+- `engine/owners.js`, before the CTDOT `deck.hmin` row. Before: no RIDOT haunch row (128 rules). After (129 rules):
+  `{ owner: 'RIDOT', id: 'deck.hmin', dv: 1, nm: 'haunch minimum', kind: 'shall-check', value: 2, sec: '6.5.1, 9.4.6', where: 'Live warning (RHMIN 2026-12-10): …', text: 'Minimum haunch 2 in (top of the girder to the bottom of the slab)' }`.
+- The check itself is `shared/owner-geometry.js` `haunchRidot` (fixlog/shared-owner-geometry.md RHMIN); its warning shows on the Cross-section tab
+  card "Owner geometry warnings", the Summary's warnings and "Owner approvals / waivers needed" (a "Not met ("shall")" row, as the row kind is
+  'shall-check'), and the Report's Summary section. The worked step carries the note (§6).
+- Tests: `tests/engine/sb-owner-geo.test.mjs` (new RHMIN test; rule count 129), `tests/engine/loads.test.mjs` (rule count 129; the two
+  assertions after the count, which a comment had swallowed since HPSW, run again and pass).
+### Governing provision
+- RIDOT LRFD Bridge Design Manual (April 2026), 6.5.1 and 9.4.6.
+### Check case
+- Default project, owner RIDOT, haunch 2 in: no warning. Haunch 1.5 in: warning "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).", rule deck.hmin, kind shall-check.

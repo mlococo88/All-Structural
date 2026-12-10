@@ -12226,3 +12226,13 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - 1440 × 900: report 765 px wide, tree sticky, 406 px tall, in view after scrolling 6000 px (before: static, 220 px, off screen). 1920 × 900: 1060 px, sticky, 499 px (layout as before).
 ### How verified
 - Browser measurements before / after; smoke tests listed in the PR.
+
+## 2026-12-10 — RHMIN — RIDOT minimum haunch 2 in (shared owner geometry rule) is a "shall" row   [CALCULATION CHANGE, §4: a new check]
+### Where / before / after
+- `engine/ownergeo.js` `SHALL`. Before: `RIDOT: ['deck.oh']`. After: `RIDOT: ['deck.oh', 'deck.hmin']`.
+- The rule is new in `shared/owner-geometry.js` (fixlog/shared-owner-geometry.md RHMIN): RIDOT BDM (April 2026) 6.5.1, 9.4.6, haunch ≥ 2 in for a
+  cast-in-place deck (this app's t_h of the deck types).
+### Check case
+- RIDOT, CIP deck, t_h = 1.5 in: warning "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).", a shall exceedance; t_h = 2 in: none.
+### How verified
+- `QUICK=1 node tests/engine/run.mjs psbridge-owner-geo psbridge-model owner-geometry`, smoke `ps-bridge-owner-geo`.

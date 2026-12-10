@@ -81,7 +81,7 @@
      minimum deck thickness (deck.min) and V2 9.7.1.1.1CT minimum haunch (deck.hmin), MassDOT LRFD BDM 3.6.1.3 span to depth (sd.ratio, steel
      only: never listed here). This app's owner register (engine/pbd-model.js, the frozen engine's rules table) is not changed. Display only.
      shall(owner, rule) -> true when a warning of that rule is a "shall" exceedance. */
-  const SHALL = { RIDOT: ['deck.oh'], CTDOT: ['deck.min', 'deck.hmin'], MassDOT: ['sd.ratio'] };
+  const SHALL = { RIDOT: ['deck.oh', 'deck.hmin'], CTDOT: ['deck.min', 'deck.hmin'], MassDOT: ['sd.ratio'] };
   const shall = (owner, rule) => !!(SHALL[owner] && SHALL[owner].includes(rule));
   window.PSBOwnerGeo = { kindOf, geometry, check, shall, SHALL };
 })();
