@@ -14500,3 +14500,18 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 
 - Main CI (run 48580362717, 473c35e2) failed in `tests/smoke/steel-bridge-hybrid.mjs` ("listed after Section properties"): it reads the section chips from `#out` innerText, which leaves out the closed `<details id="rp_opts">` (RPOPT). The test now opens the row first, as the other report smoke tests do. No app code changed.
 - Checked: hybrid and the other 14 steel smoke tests that open the Report tab and were not run for RPOPT all pass (summary on a re-run alone: its first run timed out at 10 s under 4 parallel browsers).
+
+## 2026-12-10 — DWIDX — Drawings tab: the sheet index left of the preview, a third of the panel's width   [UI only; no result changes; no stored data]
+### Problem
+- Engineer, 2026-12-10: "in the drawings tab … move the sheet index to the left in a 1/3 screen width panel". The index was a section under the preview.
+### Where / before / after
+- `ui/drawings.js` render (anchor `DWIDX`): before, `h += <preview section>; h += <sheet index section>`; after, both built as strings (`hp`, `hi`, classes
+  `dwg-pv`, `dwg-ix`) and placed in `<div class="dwg-wrap"><div class="dwg-split">${hi}${hp}</div></div>`.
+- CSS (`dwg-css`): `.dwg-wrap` is a size container; `.dwg-split` a grid `minmax(0,1fr) minmax(0,2fr)`; the index list scrolls within
+  `72vh - 40px` (the preview's height) with a sticky header; in the side-by-side layout the index is 9 pt, the scale on one line (8 pt) and the
+  "Worked on" link a small line under each title (`.dwg-wo`; the column `.dwg-wc` hidden). Narrower than 900 px: stacked, preview first, as before.
+- `tests/smoke/steel-bridge-drawings-select.mjs`: the titles read from the title cell's first text node (the cell now also holds the `.dwg-wo` line).
+### Check case
+- 1920 × 900 window: index 349 px wide at x = 844, preview 699 px at x = 1205. 1440 × 900: output panel 765 px, stacked (as before).
+### How verified
+- Smokes `steel-bridge-drawings`, `steel-bridge-drawings-select`, `steel-bridge-drawings-keepview`; screenshots at 1440 and 1920.
