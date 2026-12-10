@@ -75,11 +75,12 @@ test('unchanged where a section meets both the depth and the fit: equal depths, 
 });
 
 test('a project saved before girder types: the fit with D_0 of the girder at the first support; the nearest section and its step', () => {
-  const P = M.defaultProject(); P.girders.forEach(g => g.segments.forEach(s => { s.D = 16; }));
-  const T = TR(P); assert.equal(T.DQ, undefined); assert.equal(T.fit.lim, 14);
-  // d_req = 0.75 × 17.88 = 13.41 in ≤ D_0 − c = 16 − 2 = 14.00 in, but no section of the lists between 13.41 and 14.00 in (C12x20.7 12.00, C15x33.9 15.00)
-  assert.match(T.rec, /^channel diaphragm C12x20\.7: the nearest section, FAILS the depth requirement \(no channel or W of the list meets both the least depth 13\.41 in and the fit d ≤ D_0 − c = 16\.00 − 2\.00 = 14\.00 in; the deepest that fits, d = 12\.00 in, is 1\.41 in short/);
-  const st = FUI.build({ P, g: 0 }).R.steps.find(s => s.id === 'cf.type'); assert.ok(st); assert.equal(+st.value.toFixed(2), 13.41); assert.match(st.note, /D_0 of the girder at the first support/);
+  const P = M.defaultProject(); P.girders.forEach(g => g.segments.forEach(s => { s.D = 16.8; }));
+  const T = TR(P); assert.equal(T.DQ, undefined); assert.equal(+T.fit.lim.toFixed(2), 14.8);
+  // d_req = 0.75 × 18.68 = 14.01 in ≤ D_0 − c = 16.8 − 2 = 14.80 in, but no section of the lists between 14.01 and 14.80 in (W14x26 13.90, C15x33.9 15.00)
+  // (was D = 16: d_req 13.41 in, fit 14.00 in, nearest C12x20.7; since ADW14 (2026-12-10) W14x22, d = 13.70 in, meets both there)
+  assert.match(T.rec, /^rolled diaphragm W14x26: the nearest section, FAILS the depth requirement \(no channel or W of the list meets both the least depth 14\.01 in and the fit d ≤ D_0 − c = 16\.80 − 2\.00 = 14\.80 in; the deepest that fits, d = 13\.90 in, is 0\.11 in short, ratio 1\.008/);
+  const st = FUI.build({ P, g: 0 }).R.steps.find(s => s.id === 'cf.type'); assert.ok(st); assert.equal(+st.value.toFixed(2), 14.01); assert.match(st.note, /D_0 of the girder at the first support/);
   const Q = M.defaultProject(); Q.girders.forEach(g => g.segments.forEach(s => { s.D = 18; })); const T2 = TR(Q);
   assert.equal(T2.near, null); assert.equal(T2.rec, 'channel diaphragm C15x33.9 (or a rolled W)', 'D = 18: C15x33.9 meets both, as before');
   // SBLK (2026-11-24): no nearest-section step where nothing is named nearest; cf.type is CF10's own comparison step instead (d against d_min)
