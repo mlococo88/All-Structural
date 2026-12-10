@@ -9,7 +9,7 @@
 //  - CP-MTL3 on safety curb: an error until the top rail is entered (its field: bRailW); entered: its own DC2 load at 7/12 ft.
 //  - CT-MTL2 pilasters: 892/(1000 × 21) klf at the railing's centroid. S3-MTL4 on a sidewalk: an error without a sidewalk; with one,
 //    only the 0.090 klf railing (no concrete load), worked in its own steps.
-//  - Wearing surface entered as a thickness: the outline at it (CF-MTL5, 2 in: 0.64323 klf). JSON round trip of a preset project.
+//  - Wearing surface entered as a thickness: the outline at it (CF-MTL5, 2 in: 0.64323 klf; N10MAX 2026-12-10: below Note 10's 0.644 klf, so 0.644 klf is used). JSON round trip of a preset project.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
@@ -42,7 +42,7 @@ test('hand check: CF-MTL5 on the left edge, G1 share before 0.261053 and after 0
   near(R1.dead.dc2[0] - R0.dead.dc2[0], 0.432553 - 0.261053, 1e-6, 'G1 DC2 change');
   const ids = R1.dead.steps.map(s => s.id); ['dl.load.barL', 'dl.load.barL.pre.S', 'dl.load.barL.pre.Ag', 'dl.load.barL.pre.xc', 'dl.load.barL.pre.b', 'dl.load.barL.pre.chk'].forEach(i => assert.ok(ids.includes(i), i));
   const Rt = run(W, (() => { const Q = J(P); Object.assign(Q.xs.ws, { mode: 'thk', thk: 2, gam: 0.14 }); return pre(Q, 'L', { bPreset: 'MD-CF-MTL5' }); })());
-  near(per(Rt, 'barL').plf, 0.64323, 5e-6, 'at the project HMA 2 in');
+  near(per(Rt, 'barL').plf, 0.644, 1e-12, 'at the project HMA 2 in: the outline 0.64323 klf < Note 10 0.644 klf, Note 10 used (N10MAX, 2026-12-10)');
 });
 
 test('CP-MTL3: the top rail required (field bRailW), then its own load; CT-MTL2 pilasters; S3-MTL4 needs a sidewalk', () => {

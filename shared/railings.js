@@ -19,6 +19,8 @@
          as X", 3" min.). The outline of a preset on the deck uses the project's wearing-surface thickness (entered as a thickness), else
          the sheets' 3 in minimum; a preset on a sidewalk stands on the sidewalk top (no HMA).
      (2) The DC2 weight is computed from the outline (area × γ), with Note 10 shown beside it as the check and the difference in %.
+         N10MAX (engineer 2026-12-10): where the outline gives less than Note 10, Note 10's weight is used ("if we're lower, use the number
+         MassDOT provides": the standard may include parts the details do not show): w = max(w_c, w_N10); the centroid stays the outline's.
      (3) The metal railing: its parts (posts, rails, base plates) are on MassDOT's Construction Standard sheets, not in Ch. 12. For now
          S3-MTL4 takes Note 10's weight per foot (85 lb/ft on a safety curb, 90 lb/ft on a sidewalk, both at the 6'-6" post spacing
          Note 10 assumes); the CP-MTL3 top rail has no weight in Ch. 12, so it is a required input (klf). The per-part breakdown
@@ -52,7 +54,8 @@
                                 { ok, errors: [{ key, msg }], P, hma, hmaBy, gam, pts (or null), terms, S, As, Ag, xgIn, A (net in²), Av, xcIn,
                                   xc (ft), h (in), bIn, bDeck (ft: the traffic face from the edge), w (klf concrete), metal: { w, x (ft), by },
                                   pil: { w, x, each, sp } | null, parts: [{ key: 'metal' | 'pil', name, w (klf), x (ft) }], wTot,
-                                  chk: { note10 (klf), w (klf, the computed value it compares with), d (%) } | null }
+                                  chk: { note10 (klf), w (klf, the computed value it compares with), d (%) } | null, wc (klf, the outline's
+                                 weight), w (klf, the weight used: max(wc, Note 10), N10MAX), wBy ('outline' | 'note10') }
                                 errors: key 'preset' | 'hma' | 'gam' | 'metal' | 'pilSp'; msg "the … must …" (LBL[key] + why; the app prefixes the side)
      steps(C, o)                the worked steps (shared/steps.js, read at call time): o = { prefix, base, wId, wLabel }
    Units: in (outline, areas in²), kcf (γ), klf (w), ft (bDeck, xc, x of the parts). */
@@ -109,7 +112,7 @@
       note10: 435, note10Txt: 'CT-MTL2 at sidewalk: 435 lb/ft (between pilasters); pilaster (16" wide) at sidewalk: 818 lb each', metal: null, pil: { each: 818, sp: 21 }, voidA: 6 * 22 * 10 / 18, voidX: 9,
       faceTxt: 'the curb-shaped base face on the sidewalk, 17 in from the sidewalk edge',
       notes: ['The CT-MTL2 section of Dwg. 12.2.1 standing on the sidewalk (42 in above the sidewalk top; Dwg. 12.2.11): the back 1 in in from the sidewalk edge chamfer, 3 in in from the edge.',
-        'Openings deducted as on the safety curb (73.33 in² per foot). Note 10\'s 435 lb/ft is about 8 % above this outline; the sheet does not say how it was computed.'] },
+        'Openings deducted as on the safety curb (73.33 in² per foot). Note 10\'s 435 lb/ft is about 8 % above this outline; the sheet does not say how it was computed. The 435 lb/ft is used (the larger, engineer 2026-12-10).'] },
   ];
   const OPTIONS = LIST.map(P => [P.id, `${P.owner} ${P.name}`]);
   const get = id => LIST.find(P => P.id === id) || null;
@@ -136,15 +139,15 @@
       As = S / 2; Ag = Math.abs(As); xgIn = Sx / (6 * As); h = Math.max(...pts.map(q => q[1]));
       bIn = -Infinity; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; if (Math.abs(a[1]) < 1e-9 && Math.abs(b[1]) < 1e-9) bIn = Math.max(bIn, a[0], b[0]); } }
     const Av = pts ? P.voidA || 0 : 0, A = Ag - Av, xcIn = pts ? (Av > 0 ? (Ag * xgIn - Av * P.voidX) / A : xgIn) : bIn / 2;
-    const w = A / 144 * gam, parts = [];
+    const wc = A / 144 * gam, n10 = pts && P.note10 ? P.note10 / 1000 : 0, w = Math.max(wc, n10), wBy = n10 > wc ? 'note10' : 'outline', parts = [];   // N10MAX (2026-12-10): the larger of the outline and Note 10
     let metal = null;
     if (P.metal) { const mw = P.metal.kind === 'note10' ? P.metal.lbft / 1000 : mIn; metal = { w: mw, x: P.metal.x / 12, by: P.metal.kind === 'note10' ? 'note10' : 'entered' };
       if (mw > 0) parts.push({ key: 'metal', name: P.sys === 'S3-MTL4' ? 'steel railing' : 'metal top rail', w: mw, x: metal.x }); }
     let pil = null;
     if (P.pil && o.pil) { const sp = spIn !== null ? spIn : P.pil.sp; pil = { each: P.pil.each, sp, w: P.pil.each / 1000 / sp, x: xcIn / 12 }; parts.push({ key: 'pil', name: 'pilasters', w: pil.w, x: pil.x }); }
     const wTot = w + parts.reduce((a, q) => a + q.w, 0);
-    const chk = P.note10 ? { note10: P.note10 / 1000, w, d: (w - P.note10 / 1000) / (P.note10 / 1000) * 100 } : null;
-    return { ok: true, errors, P, hma, hmaBy, gam, pts, terms, S, Sx, As, Ag, xgIn, A, Av, xcIn, xc: xcIn / 12, h, bIn, bDeck: bIn / 12, w, metal, pil, parts, wTot, chk };
+    const chk = P.note10 ? { note10: P.note10 / 1000, w: wc, d: (wc - P.note10 / 1000) / (P.note10 / 1000) * 100 } : null;
+    return { ok: true, errors, P, hma, hmaBy, gam, pts, terms, S, Sx, As, Ag, xgIn, A, Av, xcIn, xc: xcIn / 12, h, bIn, bDeck: bIn / 12, w, wc, wBy, metal, pil, parts, wTot, chk };
   }
 
   /* steps(C, o): the worked steps of a computed preset (symbolic, substituted, result) */
@@ -162,9 +165,10 @@
       if (C.Av > 0) w.add({ id: id('Av'), label: 'Openings through the post wall, per foot of railing (6 in wide × 22 in high at 18 in centres, 10 in wall)', sym: 'A_{v}', eq: '\\frac{b_{o}h_{o}t_{w}}{s_{o}}', sub: `\\frac{6(22)(10)}{18}`, value: C.Av, unit: 'in^{2}', d: 2, ref: `${SOURCE}, Dwg. 12.2.12`,
         note: 'The full 6 × 22 in rectangle (the sheet gives these depths as the maximum; the top may be peaked or arched); the 1½ in chamfers around the openings are not deducted (conservative).' });
       if (C.Av > 0) w.add({ id: id('A'), label: 'Net area per foot of railing', sym: 'A', eq: 'A_{g} - A_{v}', sub: `${n2(C.Ag)} - ${n2(C.Av)}`, value: C.A, unit: 'in^{2}', d: 2 });
-      w.add({ id: id('w'), label: o.wLabel || `${P.owner} ${P.sys} concrete weight per foot from its outline`, sym: 'w_{c}', eq: '\\frac{A}{144}\\gamma_{c}', sub: `\\frac{${n2(C.A)}}{144}(${n3(C.gam)})`, value: C.w, unit: 'klf', d: 4, ref: REF_W,
-        note: `γ_c = ${n3(C.gam)} kcf${Math.abs(C.gam - GAMMA) < 1e-12 ? ' (the default: Table 3.5.1-1 normal-weight concrete, f′c ≤ 5.0 ksi, 0.145 kcf, + 0.005 kcf for the reinforcement, C3.5.1)' : ' (entered)'}. Computed from the outline (engineer 2026-12-09); Note 10 is the check below.` });
-      if (o.wId) w.steps[w.steps.length - 1].id = pre ? `${pre}.${o.wId}` : o.wId;
+      const gov = !!C.chk;   // N10MAX: with a Note 10 weight, the weight used is its own step (wg, below) and takes o.wId / o.wLabel
+      w.add({ id: id('w'), label: gov ? `${P.owner} ${P.sys} concrete weight per foot from its outline` : o.wLabel || `${P.owner} ${P.sys} concrete weight per foot from its outline`, sym: 'w_{c}', eq: '\\frac{A}{144}\\gamma_{c}', sub: `\\frac{${n2(C.A)}}{144}(${n3(C.gam)})`, value: C.wc, unit: 'klf', d: 4, ref: REF_W,
+        note: `γ_c = ${n3(C.gam)} kcf${Math.abs(C.gam - GAMMA) < 1e-12 ? ' (the default: Table 3.5.1-1 normal-weight concrete, f′c ≤ 5.0 ksi, 0.145 kcf, + 0.005 kcf for the reinforcement, C3.5.1)' : ' (entered)'}. Computed from the outline (engineer 2026-12-09)${gov ? '; compared with Note 10 below, the larger is used (N10MAX, engineer 2026-12-10)' : ''}.` });
+      if (o.wId && !gov) w.steps[w.steps.length - 1].id = pre ? `${pre}.${o.wId}` : o.wId;
       w.add({ id: id('xc'), label: C.Av > 0 ? 'Centroid from the edge (the gross outline less the openings at the wall centre x_v = 9 in)' : 'Centroid from the edge (shoelace)', sym: '\\bar{x}',
         eq: C.Av > 0 ? '\\frac{A_{g}\\bar{x}_{g} - A_{v}x_{v}}{12A}' : '\\frac{\\sum (x_{i} + x_{i+1})c_{i}}{6A_{s}(12)}',
         sub: C.Av > 0 ? `\\frac{${n2(C.Ag)}(${n2(C.xgIn)}) - ${n2(C.Av)}(${n2(P.voidX)})}{12(${n2(C.A)})}` : `\\frac{${n2(C.Sx)}}{6(${n2(C.As)})(12)}`, value: C.xc, unit: 'ft', d: 3,
@@ -175,8 +179,12 @@
       note: `Acts ${P.metal.xTxt} (x = ${n3(C.metal.x)} ft).${C.metal.by === 'note10' ? ' The posts, rails and base plates are on MassDOT\'s Construction Standard sheets (not in Ch. 12); Note 10\'s weight per foot is used until they are added (engineer 2026-12-09).' : ' Not on the Ch. 12 sheets: entered (engineer 2026-12-09: a required input).'}` });
     if (C.pil) w.add({ id: id('wp'), label: `Pilasters spread per foot (Note 10, ${C.pil.each} lb each, at ${n2(C.pil.sp)} ft centres)`, sym: 'w_{p}', eq: '\\frac{W_{p}}{1000s_{p}}', sub: `\\frac{${C.pil.each}}{1000(${n2(C.pil.sp)})}`, value: C.pil.w, unit: 'klf', d: 4, ref: NOTE10_REF,
       note: `At the railing centroid. Added to the railing (Note 10 does not say whether the railing a 16 in pilaster replaces is deducted; adding it is conservative). Dwg. 12.2.12: "spaced approximately 21' center to center".` });
-    if (C.chk) w.add({ id: id('chk'), label: `Check: the computed concrete weight against MassDOT's tabulated weight (${P.note10Txt.split(';')[0]})`, sym: '\\Delta', eq: '\\frac{w_{c} - w_{N10}}{w_{N10}}', sub: `\\frac{${St.n(C.w, 4)} - ${St.n(C.chk.note10, 3)}}{${St.n(C.chk.note10, 3)}}(100)`, value: C.chk.d, unit: '\\%', d: 1, ref: NOTE10_REF,
-      note: `Information only: the DC2 load is the computed weight (engineer 2026-12-09). Note 10 gives the "unit weights of the unmodified railings/barriers"; it does not state the HMA thickness or unit weight used.${P.notes[1] ? ' ' + P.notes[1] : ''}` });
+    if (C.chk) w.add({ id: id('chk'), label: `Check: the computed concrete weight against MassDOT's tabulated weight (${P.note10Txt.split(';')[0]})`, sym: '\\Delta', eq: '\\frac{w_{c} - w_{N10}}{w_{N10}}', sub: `\\frac{${St.n(C.wc, 4)} - ${St.n(C.chk.note10, 3)}}{${St.n(C.chk.note10, 3)}}(100)`, value: C.chk.d, unit: '\\%', d: 1, ref: NOTE10_REF,
+      note: `Note 10 gives the "unit weights of the unmodified railings/barriers"; it does not state the HMA thickness or unit weight used. The DC2 load is the larger of the two (next step).${P.notes[1] ? ' ' + P.notes[1] : ''}` });
+    // N10MAX (engineer 2026-12-10): the concrete weight used, the larger of the outline and Note 10 (where the outline is lighter, MassDOT's tabulated weight may include parts the details do not show)
+    if (C.chk && pts) { w.add({ id: id('wg'), label: o.wLabel || `${P.owner} ${P.sys} concrete weight used (DC2): the larger of the outline and Note 10`, sym: 'w', eq: '\\max(w_{c},\\ w_{N10})', sub: `\\max(${St.n(C.wc, 4)},\\ ${St.n(C.chk.note10, 3)})`, value: C.w, unit: 'klf', d: 4, ref: NOTE10_REF,
+      note: `${C.wBy === 'note10' ? 'Note 10 governs: the outline is lighter than MassDOT\'s tabulated weight, which may include parts the Ch. 12 details do not show; MassDOT\'s weight is used' : 'The outline governs (at or above Note 10)'} (engineer 2026-12-10). The load point stays the outline's centroid x̄.` });
+      if (o.wId) w.steps[w.steps.length - 1].id = pre ? `${pre}.${o.wId}` : o.wId; }
     return w.steps;
   }
 

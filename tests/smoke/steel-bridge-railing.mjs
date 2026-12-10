@@ -4,7 +4,7 @@
 //      surface is in psf): traffic face 1.771 ft, concrete 0.6633 klf, x̄ 0.773 ft, Note 10 check +3.0 %, sketch, sources and the link.
 //   2. CP-MTL3 on safety curb: the metal top rail is required (an error until entered); entered 0.020 klf: its own load.
 //   3. The Loads & LLDF tab works the railing (dl.load.barL, its outline and the Note 10 check) and the top rail (dl.load.brailL).
-//   4. Wearing surface entered as a 2 in thickness: CF-MTL5 0.6432 klf (617.50 in²). Back to Entered: the typed fields. 0 console errors.
+//   4. Wearing surface entered as a 2 in thickness: CF-MTL5 0.6432 klf (617.50 in²); DC2 uses the larger Note 10 0.644 klf (N10MAX). Back to Entered: the typed fields. 0 console errors.
 //   node tests/smoke/steel-bridge-railing.mjs [--shot <png>]
 import path from 'path';
 import assert from 'assert/strict';
@@ -21,11 +21,11 @@ try {
   await p.selectOption(`#${q('i_xs.edges.L.bMode')}`, 'preset');
   await p.waitForSelector(`#${q('i_xs.edges.L.bPreset')}`);
   const v1 = await ro();
-  assert.deepEqual(v1, ['HMA 3.00 in (the 3 in minimum)', '1.771', '0.6633', '0.773', '0.644 klf: +3.0 %'], JSON.stringify(v1));
+  assert.deepEqual(v1, ['HMA 3.00 in (the 3 in minimum)', '1.771', '0.6633', '0.773', '0.644 klf: +3.0 %', '0.6633 (outline)'], JSON.stringify(v1));
   assert.equal(await p.evaluate(() => document.querySelectorAll('#inPanes svg[aria-label="Barrier cross-section sketch"]').length), 1);
   assert.match(await p.evaluate(() => document.querySelector('#inPanes').textContent), /Dwg\. 12\.5\.1/);
   assert.equal(await p.evaluate(() => document.querySelectorAll('#inPanes a[data-gotab="loads"][title*="dl.load.barL"]').length), 1, 'the link to the work');
-  console.log('  ok   CF-MTL5 at the 3 in HMA minimum: face 1.771 ft, 0.6633 klf, x̄ 0.773 ft, Note 10 +3.0 %, sketched, sourced, linked');
+  console.log('  ok   CF-MTL5 at the 3 in HMA minimum: face 1.771 ft, 0.6633 klf, x̄ 0.773 ft, Note 10 +3.0 %, DC2 uses the outline 0.6633, sketched, sourced, linked');
   if (SHOT) { const el = p.locator('#inPanes section.sec', { hasText: 'Barrier weight from' }).first(); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: SHOT }); }
 
   await p.selectOption(`#${q('i_xs.edges.L.bPreset')}`, 'MD-CP-MTL3-SC');
@@ -48,7 +48,8 @@ try {
   await p.evaluate(() => { const M = window.SBDModel, P = JSON.parse(localStorage.getItem(M.KEYS.current)); P.xs.ws = { ...P.xs.ws, mode: 'thk', thk: 2, gam: 0.14 }; localStorage.setItem(M.KEYS.current, JSON.stringify(P)); });
   await p.reload(); await p.click('#inTabs [data-itab="xsec"]'); await p.waitForSelector(`#${q('i_xs.edges.L.bPreset')}`);
   const v3 = await ro(); assert.deepEqual(v3.slice(0, 3), ['HMA 2.00 in (wearing surface thickness)', '1.771', '0.6432'], JSON.stringify(v3));
-  console.log('  ok   wearing surface 2 in thick: CF-MTL5 0.6432 klf (the outline at the project HMA)');
+  assert.match(v3[v3.length - 1], /^0\.6440 \(Note 10\)$/, 'N10MAX: Note 10 governs at 2 in: ' + JSON.stringify(v3));
+  console.log('  ok   wearing surface 2 in thick: CF-MTL5 outline 0.6432 klf, DC2 uses Note 10 0.6440 klf (N10MAX)');
   await p.selectOption(`#${q('i_xs.edges.L.bMode')}`, 'entered');
   await p.waitForSelector(`#${q('i_xs.edges.L.bwt')}`);
   console.log('  ok   back to Entered: the typed fields');
