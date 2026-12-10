@@ -43,6 +43,14 @@
 
   /* wrap(lines, n): the note lines broken at spaces to at most n characters (the paper's drawing width at the text height) */
   const wrap = (lines, n) => [].concat(...lines.map(t => { const o = []; let cur = ''; String(t).split(' ').forEach(w => { if (cur && (cur + ' ' + w).length > n) { o.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) o.push(cur); return o; }));
+  /* MDSTY phase 5 (2026-12-10; the Steel Bridge app's vtitle, apps/steel-bridge/engine/drawings.js anchor `/* MDSTY phase 5`): MassDOT
+     drafting puts a view's title under the view, centered on it and underlined (ulTitles underlines every title 1.25 h or taller), with its
+     scale under the title. vtitle(D, l, cx, yBot, t, o): the title (o.hh x h tall, default 1.6) with its top 2 h below yBot, centered on
+     x = cx; "SCALE: ..." (0.8 h; o.sc appended, e.g. the elevation's vertical exaggeration) under it unless o.scale === false; returns the y
+     0.3 h below the scale line's text (where the view's tables or notes may start). */
+  function vtitle(D, l, cx, yBot, t, o) { o = o || {}; const h = D.h, hh = (o.hh || 1.6) * h, y = yBot - 2 * h - 0.82 * hh;
+    D.text(l, cx, y, hh, t, 1); if (o.scale === false) return y - 0.22 * hh - 0.3 * h;
+    const ys = y - 0.22 * hh - 1.1 * h - 0.82 * 0.8 * h; D.text(l, cx, ys, 0.8 * h, `SCALE: ${scaleName(D.k)}${o.sc || ''}`, 1); return ys - 0.1 * 0.8 * h - 0.3 * h; }
   /* PSFIL (2026-12-03): the fills of the typical section (ui/fills.js; D.fillMode, set by build from P.drawings.fill): the deck slab,
      each haunch and appurtenance as drawn below, each girder's outline with its voids open */
   const FL = () => window.PSBFills;
@@ -58,7 +66,7 @@
   }
   /* typical section of span C.s (PSBXsFig.model) */
   function section(D, C) {
-    const m = C.xs, h = D.h;
+    const m = C.xs, h = D.h, i0 = D.mark();
     const lG = D.layer('GRDR', 7), lV = D.layer('GRDR-VOID', 8), lK = D.layer('DECK', 8), lA = D.layer('APPR', 30), lC = D.layer('CNTR', 1, 'CENTER'), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7), lF = D.layer('FACE', 3, 'DASHED');
     const cen = D.ltype('CENTER'), dsh = D.ltype('DASHED');
     secFills(D, m, lK, lA, lG);   // PSFIL (2026-12-03): the section fills (ui/fills.js), drawn first: behind the outlines
@@ -100,12 +108,13 @@
       m.app.some(a => a.kind === 'bar' && a.geo) ? 'BARRIER ENTERED BY ITS GEOMETRY: DRAWN TO ITS OUTLINE (CROSS-SECTION TAB). OTHER BARRIER HEIGHT AND PROFILE, RAILING AND FENCE POST HEIGHTS: SCHEMATIC.'   // GEOM
         : 'BARRIER HEIGHT AND PROFILE, RAILING AND FENCE POST HEIGHTS: SCHEMATIC (THE WIDTHS, POSITIONS AND THICKNESSES ARE THE CROSS-SECTION TAB\'S INPUTS).',
       `DE: EXTERIOR GIRDER CL TO THE TRAFFIC FACE, AS THE LIVE LOAD DISTRIBUTION USES IT (${m.faces.map(f => `G${f.g} ${f2(f.de, 3)} FT, ${f.src.toUpperCase()}`).join('; ')}). WORKED: LOADS & LLDF TAB.`];
-    wrap(notes, C.wrap).forEach((t, i) => D.text(lT, 0, yDim - (7 + 1.8 * i) * h, h, t, 0));
+    const yTi = vtitle(D, lT, m.Wd / 2, D.bbox(i0)[1], `TYPICAL SECTION${C.ns > 1 ? `, SPAN ${C.s}` : ''}`);   // MDSTY phase 5: the title and scale under the section, the notes under them (were 7 h under the dimensions)
+    wrap(notes, C.wrap).forEach((t, i) => D.text(lT, 0, yTi - h - 1.8 * i * h, h, t, 0));
   }
 
   /* framing plan (PSBPlan.model): x along the bridge, y = −z (G1 at the top) */
   function plan(D, C) {
-    const m = C.pl, h = D.h, Y = z => -z, pt = p => [p[0], Y(p[1])];
+    const m = C.pl, h = D.h, Y = z => -z, pt = p => [p[0], Y(p[1])], i0 = D.mark();
     const lG = D.layer('GRDR', 7), lK = D.layer('DECK', 8), lS = D.layer('SUPP', 4, 'HIDDEN'), lX = D.layer('DIAP', 5), lC = D.layer('CNTR', 1, 'CENTER'), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7);
     const hid = D.ltype('HIDDEN'), cen = D.ltype('CENTER');
     D.pline(lK, m.deck.map(pt), true);
@@ -123,11 +132,11 @@
     if (m.spans.length > 1) D.dimH(lD, m.supports[0].st, m.supports[m.spans.length].st, yTop + 8 * h, Y(zc), 'TOTAL <>');
     D.chainV(lD, [Y(m.zR), ...m.ys.slice().reverse().map(Y), Y(m.zL)], xR + 5 * h, xR, { name: (a, b) => m.nb > 1 && Math.abs(a - Math.min(Y(m.ys[0]), Y(m.ys[m.nb - 1]))) < 1e-3 && Math.abs(b - Math.max(Y(m.ys[0]), Y(m.ys[m.nb - 1]))) < 1e-3 ? 'W_cc' : '' });   // DIM16
     D.dimV(lD, Y(m.zR), Y(m.zL), xR + 9 * h, xR, 'DECK <>');
-    const yN = Y(m.zR) - 6 * h;
     const notes = [`FRAMING PLAN. GIRDER LINES CL BEARING TO CL BEARING (AND THE GIRDER ENDS PAST THE ABUTMENT BEARINGS); SUPPORT LINES AT THEIR SKEW (STATIONS ON THE LINE MIDWAY BETWEEN G1 AND G${m.nb}).`,
       `DIAPHRAGMS AT THEIR ENTERED DISTANCE FROM EACH LINE'S LEFT CL BEARING, IN THE BAYS NEXT TO A LINE WHOSE TYPE HAS THEM (NONE BETWEEN ADJACENT UNITS)${m.cont.length ? '; CONTINUITY DIAPHRAGMS ON THE PIER LINES (SPANS MADE CONTINUOUS)' : ''}.`,
       `GIRDER TYPES: ${(m.types || []).map(t => `${t.label} (SPAN ${t.span})`).join(', ')}.`];
-    wrap(notes, C.wrap).forEach((t, i) => D.text(lT, xL, yN - 1.8 * i * h, h, t, 0));
+    const yTi = vtitle(D, lT, (xL + xR) / 2, D.bbox(i0)[1], 'FRAMING PLAN');   // MDSTY phase 5: the title and scale under the plan, the notes under them (were 6 h under the deck)
+    wrap(notes, C.wrap).forEach((t, i) => D.text(lT, xL, yTi - h - 1.8 * i * h, h, t, 0));
   }
 
   /* ---------- part 2 (2026-11-14, item B): the girder sheets of each girder type and the strand / girder schedule ----------
@@ -157,7 +166,7 @@
   const outlineOf = g => { const hp = halfPolygon(g); return hp.concat(hp.slice().reverse().map(p => [-p[0], p[1]])); };
   /* the strand pattern sheet: the section at ℄ bearing (the girder end) and at midspan, true scale */
   function strands(D, C) {
-    const m = C.t, h = D.h, R = m.R, poly = outlineOf(R.g), vs = sectionVoids(R.g), r = m.dia / 2;
+    const m = C.t, h = D.h, R = m.R, poly = outlineOf(R.g), vs = sectionVoids(R.g), r = m.dia / 2, i0 = D.mark(), cnt = [];
     const lG = D.layer('GRDR', 7), lV = D.layer('GRDR-VOID', 8), lS = D.layer('STRD', 1), lB = D.layer('STRD-DEBOND', 30), lH = D.layer('STRD-DRAPE', 6), lC = D.layer('CNTR', 1, 'CENTER'), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7);
     const cen = D.ltype('CENTER'), xm = Math.max(...poly.map(p => Math.abs(p[0]))), gap = 2 * xm + Math.max(30, 14 * h);
     [true, false].forEach((end, j) => {
@@ -177,11 +186,14 @@
       if (m.hp) { const cg = end ? m.hp.yEnd : m.hp.yMid; D.dimV(lD, 0, cg, xl - 4 * h, ox, `${end ? 'Y END' : 'Y MID'} = <>`); }
       D.dimV(lD, 0, m.h, xr, ox + xm, 'H = <>');
       D.dimH(lD, ox - xm, ox + xm, -4 * h, 0);
-      D.text(lT, ox, -7.5 * h, 1.2 * h, end ? 'SECTION AT CL BEARING (GIRDER END)' : 'SECTION AT MIDSPAN', 1);
       const nS = pts.filter(q => q.kind === 's').length, nD = pts.filter(q => q.kind === 'd').length, nH = pts.filter(q => q.kind === 'h').length;
-      D.text(lT, ox, -9.3 * h, h, `${nS} BONDED${nD ? `, ${nD} DEBONDED` : ''}${nH ? `, ${nH} DRAPED` : ''} (${m.N} STRANDS)`, 1);
+      cnt.push([ox, `${nS} BONDED${nD ? `, ${nD} DEBONDED` : ''}${nH ? `, ${nH} DRAPED` : ''} (${m.N} STRANDS)`]);
     });
-    const yN = -12 * h, notes = [`STRAND PATTERN OF GIRDER TYPE ${m.label.toUpperCase()} (SPAN ${m.span}, LINES ${m.lines.map(g => 'G' + g).join(', ')}): ${m.girder.toUpperCase()}, ${String(m.size).toUpperCase()} STRANDS ON A 2 IN GRID.`,
+    /* MDSTY phase 5: both sections' titles (were 1.2 h at -7.5 h) on one line under the lower section, each with its scale and then its
+       strand count under it; the notes under them */
+    const yB = D.bbox(i0)[1]; let yN = yB;
+    cnt.forEach(([ox, t], j) => { const y = vtitle(D, lT, ox, yB, j ? 'SECTION AT MIDSPAN' : 'SECTION AT CL BEARING (GIRDER END)'); D.text(lT, ox, y - 1.4 * h, h, t, 1); yN = Math.min(yN, y - 1.4 * h - 2.5 * h); });
+    const notes = [`STRAND PATTERN OF GIRDER TYPE ${m.label.toUpperCase()} (SPAN ${m.span}, LINES ${m.lines.map(g => 'G' + g).join(', ')}): ${m.girder.toUpperCase()}, ${String(m.size).toUpperCase()} STRANDS ON A 2 IN GRID.`,
       `STRAIGHT ROWS (COUNT AT Y FROM THE SOFFIT): ${m.rows.map(q => `${q.n} AT ${f2(q.y)} IN${q.nd ? ` (${q.nd} DEBONDED ${f2(q.dbnd)} FT)` : ''}`).join('; ')}.${m.hp ? ` DRAPED: ${m.nh} STRANDS, CENTROID ${f2(m.hp.yEnd)} IN AT CL BEARING AND ${f2(m.hp.yMid)} IN BETWEEN THE HOLD-DOWN POINTS.` : ' NO DRAPED STRANDS.'}`,
       'SYMBOLS: BONDED STRAND (DOUBLE CIRCLE), DEBONDED AT THIS SECTION (CIRCLE WITH X), DRAPED STRAND (CIRCLE WITH DOT). OUTLINE AND VOIDS FROM THE GIRDER LIBRARY; STRAND POSITIONS AS THE GIRDERS & STRANDS TAB DRAWS THEM.',
       `F'C = ${f2(m.fc)} KSI, F'CI = ${f2(m.fci)} KSI. WORKED: LOSSES, STRESSES AND END ZONE & HOLD-DOWN TABS.`];
@@ -190,7 +202,7 @@
   /* the girder elevation sheet: true length, the depth exaggerated (×ex, noted); ℄ bearings, the strand rows (debonded lengths), the draped
      profile with the hold-down points dimensioned from ℄ bearing and from the girder end (PS-13), the camber */
   function elevation(D, C) {
-    const m = C.t, h = D.h, oh = m.oh, Li = m.L * 12, Lg = Li + 2 * oh, ex = Math.max(1, Math.round(Lg / (5 * m.h))), Y = y => y * ex, X = x => oh + x * 12;
+    const m = C.t, h = D.h, oh = m.oh, Li = m.L * 12, Lg = Li + 2 * oh, ex = Math.max(1, Math.round(Lg / (5 * m.h))), Y = y => y * ex, X = x => oh + x * 12, i0 = D.mark();
     const lG = D.layer('GRDR', 7), lS = D.layer('STRD', 1), lB = D.layer('STRD-DEBOND', 30), lH = D.layer('STRD-DRAPE', 6), lC = D.layer('CNTR', 1, 'CENTER'), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7);
     const cen = D.ltype('CENTER'), dsh = D.ltype('DASHED'), H = Y(m.h);
     D.rect(lG, 0, 0, Lg, H);
@@ -216,7 +228,8 @@
       `${m.N} STRANDS ${String(m.size).toUpperCase()}: ${m.N - m.nh} STRAIGHT${m.hp ? `, ${m.nh} DRAPED WITH TWO HOLD-DOWN POINTS AT ${f2(m.hp.frac, 3)} L = ${f2(m.hp.a)} FT FROM EACH CL BEARING (${f2(m.hp.a + oh / 12)} FT FROM EACH GIRDER END), SYMMETRIC ABOUT MIDSPAN` : ''}. DEBONDED LENGTHS DASHED.`,
       `CAMBER AT MIDSPAN (G${m.g}): AT RELEASE ${cm(c.rel)}, AT ERECTION ${cm(c.erect)}, AFTER THE DECK ${cm(c.afterDeck)}, BEAM SEAT ${cm(c.seat)}, FINAL ${cm(c.final)}. WORKED: CAMBER & DEFLECTION TAB.`,
       `GIRDER WEIGHT ${f2(m.W, 1)} KIP (W_SW X GIRDER LENGTH). HOLD-DOWN FORCE AND DEVELOPMENT: END ZONE & HOLD-DOWN TAB.`];
-    wrap(notes, C.wrap).forEach((t, i) => D.text(lT, 0, -18 * h - 1.8 * i * h, h, t, 0));
+    const yTi = vtitle(D, lT, Lg / 2, D.bbox(i0)[1], `GIRDER ELEVATION, TYPE ${m.label.toUpperCase()}`, { sc: ex > 1 ? ` (VERTICAL X ${ex})` : '' });   // MDSTY phase 5: the title and scale under the elevation, the notes under them (were at -18 h)
+    wrap(notes, C.wrap).forEach((t, i) => D.text(lT, 0, yTi - h - 1.8 * i * h, h, t, 0));
   }
   /* the strand and girder schedule: one row per girder type (drawn in plotted inches × the scale; fitted to the paper's width) */
   function schedule(D, C) {
@@ -442,7 +455,7 @@
      against 1.5d = R.conf.reqExt), ℄ bearing at e_end, the release tension steel (R.relSteel); the checks R.checks. Bar positions schematic. */
   function endzone(D, C) {
     const m = C.t, R = m.R, o = m.inp.opt, cf = R.conf || {}, h = D.h, H = +R.g.h, oh = m.oh, lT = D.layer('TEXT', 7), lG = D.layer('GRDR', 7), lZ = D.layer('ZONE', 30, 'DASHED'), lB = D.layer('REBAR', 1), lD = D.layer('DIMS', 2), lC = D.layer('CNTR', 1, 'CENTER');
-    const ext = Math.max(+R.splitZone || 0, cf.exempt ? 0 : (+cf.provExt || 0), cf.exempt ? 0 : (+cf.reqExt || 0), oh) + Math.max(H, 24), cen = D.ltype('CENTER'), dsh = D.ltype('DASHED');
+    const i0 = D.mark(), ext = Math.max(+R.splitZone || 0, cf.exempt ? 0 : (+cf.provExt || 0), cf.exempt ? 0 : (+cf.reqExt || 0), oh) + Math.max(H, 24), cen = D.ltype('CENTER'), dsh = D.ltype('DASHED');
     D.pline(lG, [[ext, 0], [0, 0], [0, H], [ext, H]], false);
     D.pline(lG, [[ext, H], [ext - 2, 0.6 * H], [ext + 2, 0.4 * H], [ext, 0]], false);   // break line
     if (oh > 0) { D.line(lC, oh, -3 * h, oh, H + 3 * h, cen); D.text(lT, oh, H + 3.6 * h, h, 'CL BRG', 1); D.dimH(lD, 0, oh, H + 6 * h, H, 'E_END = <>'); }
@@ -452,9 +465,10 @@
     if (!cf.exempt && +cf.n > 0 && +cf.s > 0) { const xs = Array.from({ length: Math.round(+cf.n) }, (_, i) => i * +cf.s), yb = Math.min(0.25 * H, 12);
       xs.forEach(x => D.line(lB, x, 0.15 * yb, x, yb));
       D.chainH(lD, xs, -8 * h, 0); D.dimH(lD, 0, +cf.reqExt, -12 * h, 0, 'REQUIRED 1.5D = <>'); }
+    const yTi = vtitle(D, lT, ext / 2, D.bbox(i0)[1], `END ZONE, TYPE ${m.label.toUpperCase()}`);   // MDSTY phase 5: the title and scale under the girder end, the tables under them (were at -16 h)
     const ck = n => { const q = R.checks.find(c => typeof n === 'string' ? c.n === n : n.test(c.n)); return q ? [q.n, fx3(q.v), fx3(q.lim), q.u || '', fx3(q.r), ST(q)] : null; };
     const rows = [ck('Splitting steel (5.9.4.4)'), ck('Confinement steel (5.9.4.4.2)'), ck('Release tens. steel (5.9.2.3.1b)')].filter(Boolean);
-    const y1 = tableCols(D, 0, -16 * h, [[
+    const y1 = tableCols(D, 0, yTi - h, [[
       { title: 'SPLITTING / BURSTING STEEL (5.9.4.4.1)', cols: ['ITEM', 'VALUE', 'UNIT'], rows: [['REQUIRED RESISTANCE (4 % OF THE PRESTRESS AT TRANSFER)', fN(R.splitDem, 1), 'KIP'], ['AS REQUIRED', fN(R.AsSplit, 2), 'IN2'],
         ['LEGS X AREA PROVIDED', `${fN(+o.splitN, 0)} X ${fN(+o.splitAv, 2)} = ${fN(R.AsSplitProv, 2)}`, 'IN2'], ['ZONE FROM THE MEMBER END', fN(R.splitZone, 1), 'IN'], ['ORIENTATION', R.splitDir === 'width' ? 'HORIZONTAL' : 'VERTICAL', ''], ['STEEL F_Y', fN(+o.splitFy, 1), 'KSI']] },
       { title: 'CONFINEMENT STEEL (5.9.4.4.2)', cols: ['ITEM', 'VALUE', 'UNIT'], rows: cf.exempt ? [['NOT REQUIRED', String(cf.why || ''), '']] : [['BAR', `NO. ${fN(cf.barNo, 0)} AT ${fN(cf.s, 2)}`, 'IN'], ['BARS FROM EACH END', fN(cf.n, 0), ''], ['EXTENT PROVIDED (N - 1) S', fN(cf.provExt, 1), 'IN'], ['EXTENT REQUIRED 1.5D', fN(cf.reqExt, 1), 'IN']] }], [
@@ -495,7 +509,7 @@
      R.deck.Ls, the bars at their effective depths R.deck.pos.dEff / neg.dEff, the negative-moment design section R.deck.xneg from ℄ G1, the
      barrier base width R.deck.bBar (its height schematic) */
   function deck(D, C) {
-    const m = C.t, Dk = m.R.deck, h = D.h, ts = +Dk.ts, oh = +Dk.oh * 12, S = +Dk.Ls * 12, x1 = S + Math.min(S / 2, 36), bb = +Dk.bBar;
+    const i0 = D.mark(), m = C.t, Dk = m.R.deck, h = D.h, ts = +Dk.ts, oh = +Dk.oh * 12, S = +Dk.Ls * 12, x1 = S + Math.min(S / 2, 36), bb = +Dk.bBar;
     const lK = D.layer('DECK', 8), lA = D.layer('APPR', 30), lB = D.layer('REBAR', 1), lD = D.layer('DIMS', 2), lT = D.layer('TEXT', 7), lC = D.layer('CNTR', 1, 'CENTER'), cen = D.ltype('CENTER'), dsh = D.ltype('DASHED');
     if (FL() && D.fillMode && D.fillMode !== 'off') { FL().region(D, lK, 'conc', [[-oh, 0], [x1, 0], [x1 + 1, 0.4 * ts], [x1 - 1, 0.6 * ts], [x1, ts], [-oh, ts]]);   // PSFIL: the slab to its break line
       if (bb > 0) FL().region(D, lA, 'app', rectPts(-oh, ts, -oh + bb, ts + 3 * ts)); }
@@ -512,7 +526,8 @@
     if (+Dk.xneg > 0) { D.line(lD, +Dk.xneg, -1.5 * h, +Dk.xneg, ts + 1.5 * h, dsh); D.dimH(lD, 0, +Dk.xneg, -2.5 * h, 0, 'NEG. DESIGN SECTION <>'); }
     const rows = C.types.filter(t => t.R.deck).map(t => { const q = t.R.deck, ck = n => t.R.checks.find(c => c.n === n);
       return [t.label, String(t.span), f2(+q.Ls), fN(q.Mu_pos, 2), fN(q.pos.phiMn, 2), fx3((ck('Deck +M') || {}).r), fN(q.Mu_neg, 2), fN(q.neg.phiMn, 2), fx3((ck('Deck −M') || {}).r), fN(q.Mu_oh, 2), fN(q.ohCap.phiMn, 2), fx3((ck('Deck overhang') || {}).r), `${fN(q.distPct, 0)} %`]; });
-    const y1 = tablesAt(D, -oh, -9 * h, [{ title: 'DECK DESIGN BY GIRDER TYPE (STRIP METHOD; K-FT/FT)', cols: ['TYPE', 'SPAN', 'S (FT)', 'MU +', 'PHI MN +', 'RATIO', 'MU -', 'PHI MN -', 'RATIO', 'MU OVERHANG', 'PHI MN', 'RATIO', 'DIST. STEEL'], rows }]);
+    const yTi = vtitle(D, lT, (x1 - oh) / 2, D.bbox(i0)[1], 'DECK AT THE EXTERIOR GIRDER');   // MDSTY phase 5: the title and scale under the deck view, the table under them (was at -9 h)
+    const y1 = tablesAt(D, -oh, yTi - h, [{ title: 'DECK DESIGN BY GIRDER TYPE (STRIP METHOD; K-FT/FT)', cols: ['TYPE', 'SPAN', 'S (FT)', 'MU +', 'PHI MN +', 'RATIO', 'MU -', 'PHI MN -', 'RATIO', 'MU OVERHANG', 'PHI MN', 'RATIO', 'DIST. STEEL'], rows }]);
     const notes = [`DECK OVER GIRDER TYPE ${m.label.toUpperCase()} (G${m.g}, THE EXTERIOR LINE): TRANSVERSE DESIGN BY THE EQUIVALENT-STRIP METHOD (AASHTO LRFD 10TH ED. 4.6.2.1, TABLE A4-1; DISTRIBUTION STEEL 9.7.3.2) AS THE DECK TAB. DECK F'C ${fN(+Dk.fcd, 2)} KSI, F_Y ${fN(+Dk.fy, 1)} KSI.`,
       'TRUE SCALE; THE BARS AT THEIR EFFECTIVE DEPTHS (THE ENGINE\'S), THE BARRIER HEIGHT SCHEMATIC. ENTERED: DIAPHRAGMS / DECK TAB. WORKED: DECK TAB.'];
     wrap(notes, C.wrap).forEach((t, i) => D.text(lT, -oh, y1 - h - 1.8 * i * h, h * 0.8, X_().str(t), 0));

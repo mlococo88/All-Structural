@@ -12296,3 +12296,37 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **Check case:** open the Flexure arrow: a window with the Flexure results only, the banner and the title "Flexure — … (results window)"; open Section properties too; change f′c in the main window from 8.5 to 7 ksi: both windows' banner times change and the Section properties output changes.
 - **Tests:** new smoke `tests/smoke/ps-bridge-popout.mjs`; `ps-bridge-skeleton` clicks the output tabs by index among the tabs (it used `:nth-child`, which the arrows shift); the PS smoke set passes.
 - **Pending log:** the OPOP note removed (built).
+
+## 2026-12-10 — MDSTY phase 5 — view titles and their scales under the views (MassDOT drafting; the Steel Bridge app's, ported)   [display only; no result changes]
+### Problem
+- MassDOT drafting puts each view's title under the view, centered and underlined, with "SCALE: ..." under it (pending note from the
+  Steel Bridge chat; fixlog/steel-bridge.md "MDSTY phase 5"). This app's view sheets had no view title: the view was named only by the
+  first sentence of its notes ("TYPICAL SECTION (LOOKING AHEAD). ...", "FRAMING PLAN. ..."), and the strand sheet's two section names
+  (1.2 h, under each section) had no scale. The "SCALE ... WHEN PLOTTED" phrase Steel removed is not in this app's notes.
+### Where / before / after (`apps/ps-bridge/ui/sheets.js`, each anchor `MDSTY phase 5`)
+- New `vtitle(D, l, cx, yBot, t, o)` after `const wrap` (Steel's, with `scaleName(D.k)` and an `o.sc` suffix): the title 1.6 h with its top
+  2 h under yBot, centered on cx (underlined by `ulTitles` as every text 1.25 h or taller), "SCALE: <name>" 0.8 h under it; returns the y
+  where the notes or tables under the view start.
+- `section`: title "TYPICAL SECTION" (", SPAN n" with more than one span) under the section, centered on the deck; the notes under it
+  (before: the notes at `yDim - 7 h`).
+- `plan`: "FRAMING PLAN" under the plan, centered between the support lines; the notes under it (before: 6 h under the deck).
+- `elevation`: "GIRDER ELEVATION, TYPE <TYPE>", centered on the girder, scale "SCALE: <name> (VERTICAL X <ex>)" when the depth is
+  exaggerated; the notes under it (before: at -18 h).
+- `strands`: before, `D.text(lT, ox, -7.5 * h, 1.2 * h, 'SECTION AT CL BEARING (GIRDER END)' | 'SECTION AT MIDSPAN', 1)` and the strand
+  count at -9.3 h; after, both titles on one line under the lower section, each with its scale, then its strand count; the notes under them.
+- `endzone`: "END ZONE, TYPE <TYPE>" under the girder end, centered on it; the tables under it (before: at -16 h).
+- `deck`: "DECK AT THE EXTERIOR GIRDER" under the deck view; the table under it (before: at -9 h).
+- The notes' text is unchanged. Not changed: the cover, general notes, schedule, camber and analysis-diagram charts, the diaphragm sheet,
+  the reactions and summary sheets (charts and tables, as Steel left its table sheets).
+### Check case
+- New project, paper D: the sheet scales are the same as before on every sheet (typical section 1/2", plan 1/4", elevation 3/16",
+  strand sections 2", end zone 2"); the FRAMING PLAN title centered under the plan with "SCALE: 1/4" = 1'-0"" under it.
+- Scales of every sheet of the drawings test's three layouts (new project, three spans, curbs), papers D and B, before and after: the same,
+  except the paper B end zone sheets 3/8" -> 1/4" (1:32 -> 1:48; the title and scale lines make the sheet too tall at 3/8"). No sheet
+  overflows its drawing area.
+### Tests
+- No DXF hash baselines exist for this app's sheets (Steel's `dxf-sheets` baselines are Steel only), so none re-recorded.
+- `node tests/engine/run.mjs dims16 psbridge-dimarrows psbridge-drawings psbridge-drawings-h psbridge-fence-on-barrier psbridge-fills
+  psbridge-model psbridge-sheet-tidy psbridge-3dcage psbridge-camtol psbridge-costest psbridge-massdot psbridge-pcine psbridge-xsfig`: pass.
+  Smokes `ps-bridge-drawings`, `-drawings2`, `-drawings3`, `-drawings-select` pass. Sheets checked by eye: section, plan, elevation, strand
+  sections, end zone, deck.
