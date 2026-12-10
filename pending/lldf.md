@@ -6,6 +6,10 @@ Open items, decisions for the engineer and notes from other chats for `lldf.html
 
 - MassDOT Case II (3.5.3.11), engineer 2026-12-03: kept shown only (Strength II), worked in the printed report since LLC2. Planned: a cross-tool PR sending g_II to the Steel and PS apps as its own Strength II factor (a new handoff field, §5 review; a Strength II Case II combination in each receiving app, §4).
   - Engineer 2026-12-08: the cross-tool g_II hand-off stays a **future update**.
+- PCI Northeast deck beams (type `sdb`, PCINE-SDB 2026-12-10; fixlog/lldf.md), for the engineer:
+  - **Closure-joint dead load:** the Dead load tab does not add the joint concrete automatically for type `sdb` (a note says to add it as DC1 line loads). Prestressed Bridge Design computes it per beam (PCINE-SDB-2). Add an automatic DC1 row here too?
+  - **Fascia X:** DB 06's figure labels X "distance from centerline of fascia beam to centerline of joint", its text defines the strip from the barrier's inside face to the joint (followed: X = o − r + S_1/2). Confirm.
+  - **Edge strip:** AASHTO 4.6.2.1.4b (edge strip ≤ half a strip or 72 in) is not part of DB 06 and is not checked. Add it as a check?
 
 ## Notes from other chats
 

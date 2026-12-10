@@ -485,6 +485,7 @@
           <option value="f">(f) Adjacent precast concrete boxes w/ shear keys + composite deck</option>
           <option value="g">(g) Adjacent precast concrete boxes w/ shear keys, integral (no deck)</option>
           <option value="slab">Cast-in-place concrete slab (equivalent strip)</option>
+          <option value="sdb">PCI Northeast solid / box deck beams, closure joints (equivalent strip, PCI sheet DB 06)</option>
         </select></div></div>
         <div class="frow typerow tblctl noprint">
           <button type="button" class="lbtn" data-aashto="t1">Table 4.6.2.2.1-1 &mdash; cross-section types &#8599;</button>
@@ -817,10 +818,18 @@ const LLASM={
       it.push(["Strip width:","W = the physical edge-to-edge width of the bridge in W<sub>1</sub> and 12W/N<sub>L</sub>; N<sub>L</sub> from the clear roadway (Art. 4.6.2.3, Eqs. 4.6.2.3-1 and 4.6.2.3-2; Art. 3.6.1.1.1)."]);
       it.push(["Skew:","the skew factor of Eq. 4.6.2.3-3 is not applied (it is not greater than 1.0, so leaving it out is conservative)."]);
       it.push(["Units:","the factors are per 1-ft strip; the DF hand-off marks them as per-foot strip factors."]);
+    } else if(t==="sdb"){
+      /* PCINE-SDB (2026-12-10): PCI Northeast deck beams, PCINER-25-DB (issued 12/15/2025) sheet DB 06 */
+      it.push(["Method:","PCI Northeast \u201cNortheast Deck Beam Guide Details\u201d (PCINER-25-DB, 1st Ed., issued 12/15/2025), sheet DB 06: solid deck beams and box deck beams connected by reinforced closure joints emulate a slab-type bridge, so the equivalent strip width E of Art. 4.6.2.3 (cross-section a) is used, per beam (not per 1-ft strip)."]);
+      it.push(["Interior beam:","g = 12 S / E, S the beam spacing (ft), E in inches; with unequal spacings the larger of the beam's two center-to-center spacings to its abutting beams (DB 06, mixed beam or joint widths)."]);
+      it.push(["Fascia (exterior) beam:","g = 12 X / E, X = o \u2212 r + S<sub>1</sub>/2: the strip from the traffic face (the inside face of the barrier or curb, r from the deck edge) to the centerline of the joint to the first interior beam (o = deck edge to the fascia beam's centerline). The joint's centerline is taken at mid-bay, exact for beams of equal width; X is not less than 0."]);
+      it.push(["Strip width:","E<sub>1</sub> = 10 + 5\u221a(L<sub>1</sub>W<sub>1</sub>) one lane, E<sub>2</sub> = min(84 + 1.44\u221a(L<sub>1</sub>W<sub>1</sub>), 12W/N<sub>L</sub>) two or more lanes; W = the physical edge-to-edge width, N<sub>L</sub> from the clear roadway (Eqs. 4.6.2.3-1, -2; Art. 3.6.1.1.1); g = the larger of 12S/E<sub>1</sub> and 12S/E<sub>2</sub> (the multiple presence factor is in the strip widths, C4.6.2.3)."]);
+      it.push(["Shear:","the moment factor (DB 06: \u201cthese LLDFs should be used for both moment and shear design\u201d)."]);
+      it.push(["Skew:","no reduction (DB 06 gives none; the optional factor of Eq. 4.6.2.3-3 is not taken: conservative). PCI recommends a skew of not more than 45\u00b0."]);
     }
     if(beam||t==="bc") it.push(["Lever rule, two or more lanes:","the governing of 2 to N<sub>L</sub> trucks, each with its multiple presence factor (Table 3.6.1.1.2-1), at the truck gaps entered (not less than 4 ft); used where S > "+(t==="bc"?"18":"16")+" ft"+(beam?" and for N<sub>b</sub> = 3":"")+"."]);
     it.push(["Fatigue:","one lane loaded with the multiple presence factor 1.2 removed (÷ 1.2; Art. 3.6.1.4.3b, C3.6.1.1.2)"+(t==="d"?", the exterior webs' W<sub>e</sub>/14 included":"")+"."]);
-    return ["Basis of the live-load distribution factors (AASHTO LRFD 10th Ed. Art. 4.6.2.2"+(t==="slab"?", 4.6.2.3":"")+")",it]; },
+    return ["Basis of the live-load distribution factors (AASHTO LRFD 10th Ed. Art. 4.6.2.2"+(t==="slab"||t==="sdb"?", 4.6.2.3":"")+(t==="sdb"?"; PCI Northeast PCINER-25-DB sheet DB 06":"")+")",it]; },
   /* the Report lines of a [lead, items] note: the lead, then "• lead words text" (as nlItems gives an llNL note) */
   rep:n=>{ const s=x=>String(x).replace(/<sub>(.*?)<\/sub>/g,"_$1").replace(/<sup>(.*?)<\/sup>/g,"^$1").replace(/<[^>]*>/g,"");
     return [{type:"note",text:s(n[0])}].concat(n[1].map(x=>({type:"note",text:"• "+s(Array.isArray(x)?x[0]+" "+x[1]:x)}))); }
@@ -835,7 +844,7 @@ const {multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,designL,s
 /* LLDF-SAVG: each bay's difference from S_avg, and the bays beyond the limit (p.spacingFlagPct, default 25 %). Slab bridges have no
    beam spacing in their equations, so none. */
 function spacingVariation(p){
-  if(p.type==="slab"||BOX.has(p.type)||!p.spacings||p.spacings.length<2) return null;   // adjacent boxes: S not in their equations
+  if(p.type==="slab"||p.type==="sdb"||BOX.has(p.type)||!p.spacings||p.spacings.length<2) return null;   // adjacent boxes: S not in their equations; PCI deck beams (sdb): DB 06's own rule for mixed spacings
   const sp=p.spacings, Savg=sp.reduce((a,b)=>a+b,0)/sp.length; if(!(Savg>0)) return null;
   const lim=(p.spacingFlagPct!=null&&isFinite(p.spacingFlagPct))?p.spacingFlagPct:25;
   const all=sp.map((S,k)=>({k,S,pct:100*(S-Savg)/Savg})), maxPct=Math.max(...all.map(o=>Math.abs(o.pct)));
@@ -892,6 +901,15 @@ function bridgeWarnings(p,geo,Kg){
     warn(`Type (d): CIP multicell box — members are treated as webs (N_b=${p.Nb} webs → N_c=${Nc} cells${Nc>8?"; Nc=8 used in the moment equation":""}). Exterior moment uses g = We/14; whole-width design per 4.6.2.2.1 is an alternative.`,"info");
     if(p.skew>0) warn("Skew shear (Table 4.6.2.2.3c-1, type d): exterior web 1+(0.25+12L/70d)tanθ; interior webs use the first-interior-web factor 1+(0.042+12L/420d)tanθ.","info");
   } else if(p.type==="slab") warn("Cast-in-place slab: equivalent-strip-width method; distribution factors are per 1-ft strip.","info");
+  else if(p.type==="sdb"){   // PCINE-SDB (2026-12-10): PCI Northeast deck beams, PCINER-25-DB sheet DB 06
+    warn("PCI Northeast solid / box deck beams (PCINER-25-DB sheet DB 06): equivalent strip E of Art. 4.6.2.3 per beam: interior g = 12 S / E (S the larger of the two adjacent spacings), fascia g = 12 X / E (X from the traffic face to the centerline of the first joint); the same factor for moment and shear.","info",
+      ["PCI Northeast deck beams: PCI sheet DB 06 (equivalent strip, per beam)",[["Interior:","g = 12 S / E, S the larger of the beam's two adjacent spacings."],["Fascia:","g = 12 X / E, X from the traffic face to the centerline of the joint to the first interior beam."],["Moment and shear:","the same factor."]]]);
+    warn("PCI Northeast deck beams, dead load (Dead load tab): the deck slab row is t_s on the tributary width; enter t_s as the cast-in-place topping, if any (0 for none). The closure-joint concrete between the beams is not added automatically here: add it as a DC1 line load per joint (Prestressed Bridge Design computes it for PCI Northeast beams).","info",
+      ["PCI Northeast deck beams: dead load",[["Deck slab row:","t_s on the tributary width: enter the cast-in-place topping, if any (0 for none)."],["Closure joints:","not added automatically here; add them as DC1 line loads (Prestressed Bridge Design computes them for PCI Northeast beams)."]]]);
+    [["left",0],["right",p.Nb-1]].forEach(([nm,j])=>{ const o=nm==="left"?p.OL:p.OR, r=nm==="left"?p.rL:p.rR, S1=nm==="left"?p.spacings[0]:p.spacings[p.spacings.length-1], X=o-r+S1/2;
+      if(X<=1e-9) warn(`The ${nm} traffic face is at or beyond the centerline of the first closure joint (X = ${f2(X)} ft): the ${nm} fascia beam's live-load factor is taken as 0 (X = 0, DB 06). Check the deck edge, overhang and railing inputs.`); });
+    if(Math.max(p.skew||0,p.skewV||0)>45+1e-9) warn(`Skew θ = ${f0(Math.max(p.skew||0,p.skewV||0))}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB, FAQ: bridge geometry 2). The factors are computed all the same; no skew factor is applied.`);
+  }
   if(BEAM_SLAB.has(p.type)&&p.Nb===3) warn("N_b = 3: per Tables 4.6.2.2.2b/3a-1 the moment factors are the lesser of the equation or the lever rule, and shear uses the lever rule — applied automatically.","info");
   if(p.spans&&p.spans.length>1) warn(`Continuous structure: L = ${f1(p.L)} ft for the selected design region (${p.Ldesc||""}) per Table C4.6.2.2.1-2.`,"info");
   { /* d_e range of applicability (Tables 4.6.2.2.2d-1 / 4.6.2.2.3b-1). memberDF clamps d_e for some
@@ -912,7 +930,7 @@ function bridgeWarnings(p,geo,Kg){
           :[["Used:",`the e-factor equations are extrapolated with the actual d_e (not limited to ${f1(hi)} ft, which would lower e).`],["Action:","check the exterior girder by another method."]]));
     });
   }
-  if(p.skewV!=null&&p.type!=="slab"&&Math.abs(p.skewV-p.skew)>1e-9)
+  if(p.skewV!=null&&p.type!=="slab"&&p.type!=="sdb"&&Math.abs(p.skewV-p.skew)>1e-9)
     warn(`Separate skews: θ = ${f1(p.skew)}° for the moment reduction (Table 4.6.2.2.2e-1) and θ_V = ${f1(p.skewV)}° for the shear correction (Table 4.6.2.2.3c-1). Where the support skews differ, use the smallest |θ| for moment (0 if adjacent supports differ by more than 10°, Art. 4.6.2.2.2e) and the largest |θ| for shear.`,"info",
       ["Separate skews for moment and shear",[["Moment:",`θ = ${f1(p.skew)}° for the moment reduction (Table 4.6.2.2.2e-1).`],["Shear:",`θ_V = ${f1(p.skewV)}° for the shear correction (Table 4.6.2.2.3c-1).`],
         ["Where the support skews differ:","use the smallest |θ| for moment (0 if adjacent supports differ by more than 10°, Art. 4.6.2.2.2e) and the largest |θ| for shear."]]]);
@@ -927,7 +945,7 @@ function bridgeWarnings(p,geo,Kg){
       warn(`Modular ratio n = ${f2(p.n)} for a concrete girder. When the girder f′c exceeds the deck f′c, n = E_B/E_D > 1 (Eq. 4.6.2.2.1-2), which raises K_g and the DFs. Enter the girder and deck f′c to compute n.`,"info",
         [`Modular ratio n = ${f2(p.n)} for a concrete girder.`,[["Why it matters:","when the girder f′c exceeds the deck f′c, n = E_B/E_D > 1 (Eq. 4.6.2.2.1-2), which raises K_g and the DFs."]],["Input needed: enter the girder and deck f′c to compute n."]]);
   }
-  if(Math.max(p.skew,p.skewV||0)>60 && p.type!=="slab")
+  if(Math.max(p.skew,p.skewV||0)>60 && p.type!=="slab"&&p.type!=="sdb")
     warn(`Skew θ = ${f0(Math.max(p.skew,p.skewV||0))}° exceeds the 60° limit of Tables 4.6.2.2.2e-1 / 4.6.2.2.3c-1. θ = 60° is used for BOTH the moment reduction and the shear correction (capped). The table directs θ = 60° for the moment reduction; the shear correction is only defined up to 60°, so the obtuse-corner shear may be understated. Consider a refined analysis (4.6.3).`,undefined,
       [`Skew θ = ${f0(Math.max(p.skew,p.skewV||0))}° exceeds the 60° limit of Tables 4.6.2.2.2e-1 / 4.6.2.2.3c-1.`,[["Used:","θ = 60° is used for BOTH the moment reduction and the shear correction (capped)."],
         ["Moment:","the table directs θ = 60° for the moment reduction."],["Shear:","the shear correction is only defined up to 60°, so the obtuse-corner shear may be understated."],["Action:","consider a refined analysis (4.6.3)."]]]);
@@ -937,14 +955,14 @@ function bridgeWarnings(p,geo,Kg){
   /* LLCT (2026-12-01): CTDOT BRSDM Release 1 Vol. 2 4.6.2.2.1: members should be parallel, alike and uniformly spaced; otherwise the LLDF
      equations of 4.6.2.2 are not to be used (the designer investigates the live load and stiffness differences). Spacing is checked; the rest
      is stated. */
-  if(p.owner==="CTDOT"&&p.type!=="slab"){
+  if(p.owner==="CTDOT"&&p.type!=="slab"&&p.type!=="sdb"){
     const sp=p.spacings||[], uni=sp.every(x=>Math.abs(x-sp[0])<1e-6);
     if(!uni) warn(`CTDOT BRSDM Vol. 2 4.6.2.2.1: the girder spacings are not uniform (${sp.map(x=>f2(x)).join(" / ")} ft): the approximate distribution factors of AASHTO 4.6.2.2 are not to be used; investigate the live load and stiffness differences (refined analysis).`,undefined,
       ["CTDOT 4.6.2.2.1: girder spacing not uniform — LLDF equations not to be used",[["Spacings:",sp.map(x=>f2(x)).join(" / ")+" ft."],["Action:","refined analysis (account for the live load and stiffness differences)."]]]);
     warn("CTDOT BRSDM Vol. 2 4.6.2.2.1: the members should be parallel and have the same section properties; this tool assumes they do. If not, the LLDF equations are not to be used.","info",
       ["CTDOT 4.6.2.2.1: members parallel and alike",[["Assumed:","parallel members with one section (check; if not, the LLDF equations are not to be used)."]]]);
   }
-  if(p.owner==="RIDOT"&&p.type!=="slab"){
+  if(p.owner==="RIDOT"&&p.type!=="slab"&&p.type!=="sdb"){
     const th=Math.max(p.skew||0,p.skewV||0), outRange=w.some(x=>/outside the (applicable )?range/.test(x.msg));
     if(th>=60) warn(`RIDOT BDM 4.4.1: skew θ = ${f0(th)}° ≥ 60°: a refined analysis is required; these approximate factors are not to be used for design.`,undefined,
       [`RIDOT BDM 4.4.1: skew θ = ${f0(th)}° ≥ 60° — refined analysis required`,[["Rule:","straight bridges skewed 60° or more need a refined analysis (AASHTO 4.6.3)."]]]);
@@ -1335,6 +1353,32 @@ function memberSteps(p,geo,Kg,skew,md){
         "Table 4.6.2.2.3c-1","Type (d) uses separate factors for the exterior and first-interior webs.",
         [V("\\theta","skew angle for shear",f0(skew.thV),"deg"),V("d","box depth",f0(d),"in")]);
     }
+    fatStep(); govStep(); return S;
+  }
+
+  // ================= PCI NORTHEAST DECK BEAMS (sdb; PCINE-SDB 2026-12-10, PCINER-25-DB sheet DB 06) =================
+  if(p.type==="sdb"){
+    const r=md.r, E=md.E, w=isExt?"X":"S", DB="PCI DB 06";
+    add("Equivalent strip width — one lane",
+      `E_1=10+5\\sqrt{L_1 W_1}=10+5\\sqrt{${f2(E.L1)}\\times ${f2(E.W1s)}}=\\boxed{${f1(E.Es)}\\ \\text{in}}`,
+      "Eq. 4.6.2.3-1; "+DB,"PCI sheet DB 06: deck beams connected by reinforced closure joints emulate a slab-type bridge (cross-section a).",[V("L_1","min(L, 60)",f2(E.L1),"ft"),V("W_1","min(W, 30), W = edge-to-edge width",f2(E.W1s),"ft")]);
+    add("Equivalent strip width — 2+ lanes",
+      `E_{2+}=\\min\\left(84+1.44\\sqrt{L_1 W_1},\\ \\frac{12W}{N_L}\\right)=\\min\\left(${f1(E.EmA)},\\ \\frac{12\\times ${f2(geo.Wdeck)}}{${geo.NL}}\\right)=\\boxed{${f1(E.Em)}\\ \\text{in}}`,
+      "Eq. 4.6.2.3-2; "+DB,"W = the physical edge-to-edge width; N_L from the clear roadway (Art. 3.6.1.1.1).",[V("W_1","min(W, 60)",f2(E.W1m),"ft"),V("W","edge-to-edge width",f2(geo.Wdeck),"ft"),V("N_L","design lanes (clear roadway)",String(geo.NL),"")]);
+    if(!isExt) add("Beam spacing used, S",
+      `S=\\max(S_{left},\\ S_{right})=\\max(${f3(r.Sa)},\\ ${f3(r.Sb)})=\\boxed{${f3(r.Smax)}\\ \\text{ft}}`,
+      DB,"Interior beam LLDF = (beam spacing) / E; with mixed beam or joint widths, the larger of the beam's two center-to-center spacings to its abutting beams.",[]);
+    else { const sd=r.side==="L"?"L":"R";
+      add("Fascia beam — width of the strip it carries, X",
+        `X=o_{${sd}}-r_{${sd}}+\\frac{S_1}{2}=${f2(r.o)}-${f2(r.rf)}+\\frac{${f3(r.S1)}}{2}=\\boxed{${f3(r.X)}\\ \\text{ft}}`,
+        DB,"Fascia LLDF = X / E: the tributary width of the strip supported by the fascia beam plus half the joint to the first interior beam, the strip located at the inside face of the barrier or curb (the traffic face). The joint's centerline is taken at mid-bay (exact for beams of equal width)."+(r.X0<0?" X < 0: taken as 0.":""),
+        [V("o","deck edge → fascia beam centerline",f2(r.o),"ft"),V("r","deck edge → traffic face",f2(r.rf),"ft"),V("S_1","first bay",f3(r.S1),"ft")]); }
+    add("Distribution factor — one lane",
+      `g_1=\\frac{12\\,${w}}{E_1}=\\frac{12\\times ${f3(r.w)}}{${f1(E.Es)}}=\\boxed{${f3(r.g1)}}`,DB,"Per beam.",[]);
+    add("Distribution factor — 2+ lanes",
+      `g_{2+}=\\frac{12\\,${w}}{E_{2+}}=\\frac{12\\times ${f3(r.w)}}{${f1(E.Em)}}=\\boxed{${f3(r.g2)}}`,DB,"Per beam. The multiple presence factor is in the strip widths (C4.6.2.3).",[]);
+    add("Moment and shear",
+      `g_M=g_V=\\max(g_1,\\ g_{2+})=\\max(${f3(r.g1)},\\ ${f3(r.g2)})=\\boxed{${f3(md.gM)}}`,DB,"These LLDFs are used for both moment and shear design (DB 06). No skew reduction: DB 06 gives none, and the optional factor of Eq. 4.6.2.3-3 is not taken (conservative).",[]);
     fatStep(); govStep(); return S;
   }
 
@@ -2698,7 +2742,7 @@ function toggleSectional(){ const t=$("bridgeType").value;
 function todayStr(){ try{return new Date().toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});}catch(e){return "";} }
 
 simpleIds.forEach(id=>$(id).addEventListener("input",()=>{if($("liveUpdate").checked) run(); scheduleAutosave();}));
-const SHAPE_DEFAULT={a:"steel-i",k:"aashto-i",e:"next",bc:"box",d:"box",f:"box",g:"box",slab:"steel-i"};
+const SHAPE_DEFAULT={a:"steel-i",k:"aashto-i",e:"next",bc:"box",d:"box",f:"box",g:"box",slab:"steel-i",sdb:"deck-solid"};   // PCINE-SDB: PCI deck beams drawn as solid deck beams
 $("bridgeType").addEventListener("change",()=>{
   const t=$("bridgeType").value;
   if(SHAPE_DEFAULT[t]) $("beamShape").value=SHAPE_DEFAULT[t];
@@ -4110,7 +4154,8 @@ var LL_TOPICS=[
   {key:"ext",title:"Exterior girder: e-factors",ref:"Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1",ids:/^(de|eM\d?|eV\d?|capV|mE|vE|We|gWe)$/},
   {key:"rig",title:"Rigid cross-section",ref:"Eq. C4.6.2.2.2d-1",ids:/^rig/},
   {key:"skw",title:"Skew factors",ref:"Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1",ids:/^(rM|rV)$/},
-  {key:"fac",title:"Factors by number of lanes loaded",ref:"Art. 4.6.2.2.2, 4.6.2.2.3",ids:/^g[MV][12]$/},
+  {key:"sdbX",title:"Fascia beam: strip width carried, X (PCI DB 06)",ref:"PCI Northeast PCINER-25-DB sheet DB 06",ids:/^X$/},   // PCINE-SDB (2026-12-10)
+  {key:"fac",title:"Factors by number of lanes loaded",ref:"Art. 4.6.2.2.2, 4.6.2.2.3",ids:/^(g[MV][12]|g[12])$/},
   {key:"gov",title:"Governing distribution factors",ref:"Art. 4.6.2.2",ids:/^(gM|gV)$/},
   {key:"fat",title:"Fatigue",ref:"Art. 3.6.1.4.3b, C3.6.1.1.2",ids:/^(fat1|fatM|fatV)$/}
 ];
