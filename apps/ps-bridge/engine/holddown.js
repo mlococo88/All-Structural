@@ -105,6 +105,9 @@
   // engine's M_LL DF_M equivalent uniform load
   // HCMP (2026-12-05): the handling compression checks, after φ_w (engine/handcomp.js)
   const compute12 = inp => { const R = compute11(inp); return window.PSBHandComp ? window.PSBHandComp.apply(inp, R) : R; };
-  const compute = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
+  const compute13 = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
+  // CFAT (2026-12-10, engineer: fatigue on the continuous span, and the deck bars over the pier; §4): Fatigue I from the continuous unit's
+  // fatigue-truck envelope and the 5.5.3.2 check of the deck bars over the pier (engine/contfat.js); simple spans: the result as before
+  const compute = inp => { const R = compute13(inp); return window.PSBContFat ? window.PSBContFat.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

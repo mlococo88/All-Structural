@@ -89,7 +89,9 @@ test('PCR 4: simple spans and continuity off: no R.pcr; every tab design: checks
     const Pn = norm(J(P0)), c = W.PSBBridge.cells(Pn)[0], i = W.PSBDesign.cellInputs(Pn, c.k, c.g);
     const A = W.PSBHoldDown.compute(J(i)); W.PSBPierCrack = undefined; const B = W.PSBHoldDown.compute(J(i)); W.PSBPierCrack = save;
     if (A.error) continue; if (A.pcr) nPcr++;
-    assert.deepEqual(J(A.checks), J(B.checks), name + ': checks'); assert.deepEqual(J(A.warns), J(B.warns), name + ': warnings');
+    // CFAT (2026-12-10): the deck-bar fatigue check (engine/contfat.js) reads this module's cracked section: not this module's check
+    const noF = cs => J(cs).filter(c => c.n !== 'Fatigue I (deck bars, pier, 5.5.3.2)');
+    assert.deepEqual(noF(A.checks), noF(B.checks), name + ': checks'); assert.deepEqual(J(A.warns), J(B.warns), name + ': warnings');
   }
   assert.ok(nPcr >= 1, 'a continuous tab design reports R.pcr');
 });
