@@ -71,7 +71,7 @@
      base(inp, g, cp): the distFactors below this wrapper (the engine's, with types (f) / (g)), for the interior girder's factors */
   function adjust(df, inp, g, cp, base) {
     const o = of(inp); if (!df || !o) return df;
-    const ext = inp.loads.pos === 'exterior', fg = !!df.fg, out = Object.assign({}, df);
+    const ext = inp.loads.pos === 'exterior', fg = !!(df.fg || df.pci), out = Object.assign({}, df);   // PCINE-SDB-2: PCI deck beams (DB 06) as the adjacent boxes
     const info = { skewV: o.skewExt ? 'ext' : 'all', extMin: o.extMin, ext, fgKeep: fg && o.skewExt, cV: df.skV, dfm0: df.dfm, dfv0: df.dfv };
     const noSkewInt = o.skewExt && !fg;   // (b): interior lines of types (k) and NEXT take no shear skew correction
     if (noSkewInt && !ext) { info.skewOff = true; info.cV = 1; out.dfv = df.dfvRaw; }

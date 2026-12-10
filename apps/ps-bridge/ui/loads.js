@@ -23,6 +23,9 @@
     { key: 'ext', title: 'Exterior girder: lever rule, e, rigid section', ref: A + '4.6.2.2.2d, 4.6.2.2.3b', ids: /^ld\.(lever|eM|eV|rigid|rigXbar|rigXext|rigSx2|eM1|eM2|eV1|eV2|f48)$/ },
     // NX-1 (2026-11-25): a NEXT F, per stem as type (k) (engine/lldf-next.js, steps ld.nx.*)
     { key: 'nx', title: 'NEXT F beam: distribution per stem (type (k)), exterior stem candidates', ref: A + 'Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, C4.6.2.2.2d', ids: /^ld\.nx\./, res: /^ld\.nx\.gMi$/ },
+    // PCINE-SDB-2 (2026-12-10): PCI Northeast deck beams (engine/pcine.js): the DB 06 factors, the closure joints and their bars
+    { key: 'pcdf', title: 'PCI Northeast deck beams: live-load distribution (PCI sheet DB 06, equivalent strip)', ref: A + '4.6.2.3; PCINER-25-DB sheet DB 06', ids: /^ld\.pc\.df\./, res: /^ld\.pc\.df\.g$/ },
+    { key: 'pcj', title: 'PCI Northeast deck beams: closure joint dead load and distribution reinforcement', ref: A + '3.5.1, 5.12.2.1; PCINER-25-DB sheets DB 08, DB 09', ids: /^ld\.pc\.(JL|JR|AL|AR|wc|w|pct|Am|Areq|Aprov|ratio)$/, res: /^ld\.pc\.ratio$/ },
     { key: 'df', title: 'Distribution factors used', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^ld\.(dfmRaw|dfvRaw|c1|skM|skV|lo\.\w+|dfm|dfv)$/, res: /^ld\.dfm$/ },   // lo.*: LL-O, the distribution options (engine/lldf-opt.js; only with one on)
     // AP-B (2026-11-23): the ranges of applicability of the distribution factor equations (engine/applicability.js, steps ld.ap.*)
     { key: 'ap', title: 'Line-girder analysis: ranges of applicability of the distribution factors', ref: A + '4.6.2.2, Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1', ids: /^ld\.ap\./, res: /^ld\.ap\.r$/ },
@@ -33,6 +36,39 @@
     // UT-N (2026-11-23): utilities on the noncomposite section and the future utility allowance (engine/ut.js, steps ld.ut.*; only with one)
     { key: 'ut', title: 'Utilities on the noncomposite section (UT) and the future utility allowance (UF)', ref: A + '3.5.1, Tables 3.4.1-1, 3.4.1-2; as the Steel Bridge app', ids: /^ld\.ut\./, res: /^ld\.ut\.MuU$/ },
     { key: 'll', title: 'Live load per girder', ref: A + '3.6.1.3, 4.6.2.2', ids: /^ld\.(xfp|xfn|xfv|MLL|VLL|imp)$/, res: /^ld\.MLL$/ }];   // xf*: batch D1, the factors on imported live load
+  // PCINE-SDB-2 (2026-12-10): a PCI Northeast deck beam of a bridge (engine/pcine.js): the DB 06 distribution factors
+  function pciCard(ctx) {
+    const { R, inp } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, p = R.df.pci, E = p.E, SC = window.PSBSections;
+    const rows = [['Method', 'PCI Northeast sheet DB 06: the equivalent strip of AASHTO Art. 4.6.2.3 per beam'],
+      ['Deck width W / span L / design lanes N<sub>L</sub>', `${k.fx(p.W, 3)} ft ${wk('ld.pc.df.W')} / ${k.fx(p.L, 2)} ft / ${p.NL}`],
+      ['E<sub>1</sub>: one lane loaded', `${k.fx(E.Es, 1)} in ${wk('ld.pc.df.E1')}`], ['E<sub>2</sub>: two or more lanes', `${k.fx(E.Em, 1)} in ${wk('ld.pc.df.E2')}`],
+      p.ext ? ['X (fascia: traffic face to the first joint\'s centerline)', `${k.fx(p.X, 3)} ft ${wk('ld.pc.df.X')}`] : ['S (interior: the larger adjacent spacing)', `${k.fx(p.S, 3)} ft ${wk('ld.pc.df.S')}`],
+      ['g: one lane / two or more', `${ev('df.m1', 4)} / ${ev('df.m2', 4)} ${wk('ld.pc.df.g1')}`],
+      ['g used (moment and shear)', `${k.fx(p.g, 4)} ${wk('ld.pc.df.g')}`],
+      ...optRows(R),
+      ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
+      ...(p.engine ? [['AASHTO type (g) equations (not used; for comparison)', `DF<sub>M</sub> / DF<sub>V</sub> = ${k.fx(p.engine.dfm, 4)} / ${k.fx(p.engine.dfv, 4)}`]] : []),
+      ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
+    const nt = window.PSBPcine.notes()[1], lo = inp.loads.dfAuto !== false ? window.PSBPcine.fasciaLow(p) : null;   // flagged for the engineer's review (2026-12-10)
+    const flag = lo ? `<div class="alert" id="pciFascia"><b>Review: fascia factor below AASHTO type (g)</b> PCI sheet DB 06 gives g = ${k.fx(p.g, 4)} for moment and shear; the AASHTO type (g) equations give DF<sub>M</sub> ${k.fx(lo.m, 4)} / DF<sub>V</sub> ${k.fx(lo.v, 4)} (${lo.pm} % / ${lo.pv} % lower with DB 06). DB 06 is used as the guide gives it (X = d<sub>e</sub> + S<sub>1</sub>/2 ${wk('ld.pc.df.X')}). The equivalent strip of Art. 4.6.2.3 was made for slab moment (5.12.2.1 deems such slabs satisfactory for shear), so confirm the fascia factors, shear above all. To use other factors, set the distribution factors to Entered on the Loads tab.</div>` : '';
+    return k.card(`Live load distribution factors: ${p.ext ? 'fascia' : 'interior'} PCI Northeast deck beam (PCI sheet DB 06)`, k.kv(rows) + flag
+      + `<p class="note" id="pciDfNote"><b>${nt[0]}</b> ${k.esc(nt[1])}${inp.loads.dfAuto ? '' : ' <b>Distribution factors are entered on the Loads tab: the entered DF<sub>M</sub> / DF<sub>V</sub> are used for the live load, not these.</b>'}</p>`
+      + (SC && SC.pcineDf && SC.pcineDf(inp.girder) ? `<p class="note" id="pcineDfNote">${SC.pcineDf(inp.girder)}</p>` : ''), 'pciDfCard');
+  }
+  // PCINE-SDB-2: the closure joints of this beam (DC1) and the distribution reinforcement across them
+  function pcjCard(ctx) {
+    const { R } = ctx, k = K(), wk = k.wk, q = R.pcine, pc = q.pc, b = q.bars, J = window.PSBPcine.JOINT[pc.kind], nt = window.PSBPcine.notes();
+    const rows = [['Joint type', `${k.esc(J.name)} (DB 09: ${k.fx(J.min, 1)} to ${k.fx(J.max, 1)} in wide)`],
+      ...[['L', pc.jl], ['R', pc.jr]].filter(x => x[1]).map(([s, j]) => [`Joint ${s === 'L' ? 'left' : 'right'}: width J / area A<sub>j</sub>`, `${k.fx(j.J, 2)} in ${wk('ld.pc.J' + s)} / ${k.fx(j.A, 1)} in² ${wk('ld.pc.A' + s)}`]),
+      ['Unit weight w<sub>c,j</sub>', `${k.fx(pc.wc, 3)} kcf ${wk('ld.pc.wc')}`],
+      ['DC1 closure joint w<sub>cj</sub> (in w<sub>NC</sub>)', `<b>${k.fx(pc.w, 4)} klf</b> ${wk('ld.pc.w')}`]];
+    if (b) rows.push(['Distribution reinforcement %', `${k.fx(b.pct, 2)} % ${wk('ld.pc.pct')}`], ['A<sub>main</sub> (strands at midspan per ft)', `${k.fx(b.Am, 3)} in²/ft ${wk('ld.pc.Am')}`],
+      ['A<sub>s,req</sub>', `${k.fx(b.Areq, 3)} in²/ft ${wk('ld.pc.Areq')}`], [`A<sub>s,prov</sub> (#${b.bar} at ${k.fx(b.s, 1)} in)`, `${k.fx(b.Aprov, 3)} in²/ft ${wk('ld.pc.Aprov')}`],
+      ['Required / provided', `<b>${k.fx(b.ratio, 3)} ${b.ok ? 'OK' : 'NOT OK'}</b> ${wk('ld.pc.ratio')}`]);
+    return k.card('PCI Northeast closure joints: dead load and distribution reinforcement (PCI sheets DB 08, DB 09; AASHTO 3.5.1, 5.12.2.1)', k.kv(rows)
+      + `<p class="note" id="pcjNote">${[nt[0], nt[2]].map(x => `<b>${x[0]}</b> ${k.esc(x[1])}`).join(' ')} Inputs: Loads tab, PCI Northeast closure joints card.</p>`
+      + (b && !b.ok ? `<div class="alert" id="pcjBad"><b>Distribution reinforcement NOT OK</b>: #${b.bar} at ${k.fx(b.s, 1)} in gives ${k.fx(b.Aprov, 3)} in²/ft &lt; ${k.fx(b.Areq, 3)} in²/ft required ${wk('ld.pc.ratio')}.</div>` : ''), 'pcjCard');
+  }
   function output(ctx) {
     const { R, inp, P } = ctx, k = K(), ev = (p, d, u) => k.ev(R, p, d, u), wk = k.wk, df = R.df, cp = R.cp, own = R.own;
     const simple = !R.fe && !R.useExt, DL = window.PSBBridgeDL, dist = !!(DL && DL.on(P)), dg = window.PSBDesign.sel(P).g;   // PR 3a-3
@@ -47,9 +83,10 @@
       ${row('DC1 deck slab', `non-composite; ${cp.extG ? 'exterior: (S/2 + overhang)' : 'tributary'} width`, ev('cp.wdkDeck', 4, 'klf'), cp.wdkDeck > 0 || +inp.ts > 0 ? wk('ld.wdeck') : '')}
       ${R.hdc && !R.hdc.same ? row('DC1 haunch', `non-composite; ${R.g.isNext ? 'flange' : 'top flange'} width × the average haunch t̄<sub>h</sub> = max(t<sub>h</sub> + Δ<sub>deck</sub>/3, t<sub>h</sub>) = ${ev('hdc.tavg', 3, 'in')} ${wk('ld.havg')} (Δ<sub>deck</sub> = ${ev('hdc.d', 3, 'in')} ${wk('cb.deck', '§', 'camb')}, Camber & deflection tab)`, ev('cp.wdkHaunch', 4, 'klf'), wk('ld.whaunch'))
         : cp.wdkHaunch > 0 ? row('DC1 haunch', `non-composite; top flange width × haunch${R.hdc && R.hdc.neg ? ' t<sub>h</sub> (the girder sags at deck placement: DC1 takes at least t<sub>h</sub>)' : ''}`, ev('cp.wdkHaunch', 4, 'klf'), wk('ld.whaunch')) : ''}
-      ${(() => { const q1 = dist ? DL.line(P, dg) : null; return q1 && q1.DC1 != null   // PR 9: + the line's share of the added DC1 line loads
-        ? row('DC1 additional (forms, …)', `non-composite; entered (Loads tab) + G${dg}'s share of the DC1 line loads (Cross-section tab), ${k.fx(q1.DC1, 4)} klf`, `${k.fx(+inp.loads.wNC, 4)} klf`, wk(`dl.G${dg}.DC1x`))
-        : row('DC1 additional (forms, …)', 'non-composite; entered (Loads tab)', `${k.fx(+inp.loads.wNC, 4)} klf`, ''); })()}
+      ${(() => { const q1 = dist ? DL.line(P, dg) : null, cj = R.pcine ? `; includes the PCI Northeast closure joints w<sub>cj</sub> = ${k.fx(R.pcine.pc.w, 4)} klf ${wk('ld.pc.w')}` : '';   // PCINE-SDB-2: the joints are in w_NC
+        return q1 && q1.DC1 != null   // PR 9: + the line's share of the added DC1 line loads
+        ? row('DC1 additional (forms, …)', `non-composite; entered (Loads tab) + G${dg}'s share of the DC1 line loads (Cross-section tab), ${k.fx(q1.DC1, 4)} klf${cj}`, `${k.fx(+inp.loads.wNC, 4)} klf`, wk(`dl.G${dg}.DC1x`))
+        : row('DC1 additional (forms, …)', `non-composite; entered (Loads tab)${cj}`, `${k.fx(+inp.loads.wNC, 4)} klf`, ''); })()}
       ${row('DC1 distributed (deck + haunch + additional)', 'on the bare girder', ev('wDk', 4, 'klf'), wk('ld.wDC1'))}
       ${R.nDiaph ? row(`DC1 diaphragms (${R.nDiaph} point loads)`, 'non-composite simple span; entered (Diaphragms / deck tab)', ev('Pdia', 2, 'kip'), wk('ld.Pdia')) : ''}
       ${row('DC2 barrier / superimposed', `composite${R.fe ? ', continuous unit' : ''}; ${dist ? `distributed to G${dg} (Cross-section tab)` : 'entered per girder'}${xm}`, ev('wBar', 4, 'klf'), dist ? wk(`dl.G${dg}.DC2`) : wk('ld.wDC2'))}
@@ -70,7 +107,8 @@
       ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
     // PS-35 (engine/lldf-fg.js): a box beam or voided slab: the type (f) / (g) factors
     const fg = df.fg;
-    if (fg) {
+    if (df.pci && window.PSBPcine) h += pciCard(ctx);   // PCINE-SDB-2: the DB 06 factors (engine/pcine.js)
+    else if (fg) {
       const jsrc = fg.Jsrc === 'user' ? 'user/DOT value (Loads tab)' : fg.Jsrc === 'library' ? 'library (DOT) value' : 'computed from outline';
       const rows = [['Cross-section type (Table 4.6.2.2.1-1)', `(${fg.type}) ${fg.type === 'f' ? 'precast boxes with shear keys, cast-in-place overlay' : 'precast boxes with shear keys, integral concrete deck'}`],
         ['b (beam width) / N<sub>b</sub> / L', `${k.fx(fg.b, 2)} in / ${fg.Nb} / ${k.fx(fg.L, 2)} ft`],
@@ -97,6 +135,7 @@
       + (nt ? `<div class="alert" id="nedbtNoTop"><b>NEDBT without a topping: the distribution factor is likely very conservative</b> ${nt} The moment factors g<sub>M1</sub> ${wk('ld.m1')} and g<sub>M2</sub> ${wk('ld.m2')} are worked in the Loads &amp; LLDF steps.</div>` : '')
       + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`);
     }
+    if (R.pcine) h += pcjCard(ctx);   // PCINE-SDB-2: the closure joints (DC1) and their distribution reinforcement
     if (R.pl) h += pedCard(ctx);   // PL-A: the pedestrian live load of this girder line
     if (R.swCases && R.swCases.cite) h += swCard(ctx);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1
     else if (R.swNA) h += k.card('RIDOT two live-load cases (BDM 3.4.1.1.1)', `<div class="alert" id="swNA" role="status">${k.esc(R.swNA.text)}</div>`, 'card-sw');

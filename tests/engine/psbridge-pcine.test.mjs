@@ -4,7 +4,7 @@
 //       and S_b = I / y_b within 1.5 in³ of the printed (rounding); the weight A × 150 pcf within 0.5 plf except SDB48-21 (printed 1,051,
 //       A × 150 = 1,017: flagged in the note); after the MassDOT sections, before Custom; their own picker group;
 //   (2) the drawn outline: the W × D rectangle (shear keys and ¾ in chamfers not drawn): the sheet's A 1.4–2.9 % below it, I within 1.3 %;
-//   (3) the engine: each computes with the sheet's A, I, y_b; live load distribution type (g) (solid slab, PS-36); self-weight = A w_c;
+//   (3) the engine: each computes with the sheet's A, I, y_b; live load distribution PCI sheet DB 06 (PCINE-SDB-2; type (g) before); self-weight = A w_c;
 //       the worked Section properties steps = the engine; the check case SDB48-15 (listed in the PR);
 //   (4) the notes stated in the tool (CLAUDE.md §6): the Section properties note (sheet, interior beam, not drawn, the ½ in grinding
 //       allowance not deducted, the SDB48-21 weight), the Loads & LLDF note (the guide's 4.6.2.3 equivalent strip against type (f)/(g)),
@@ -20,9 +20,9 @@ import { loadShared, test, ROOT } from './harness.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`));
+const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'pcine', 'lldf-lever', 'lldf-opt', 'ridotsw', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'applicability'].map(n => path.join(APP, `engine/${n}.js`));
 const UI = ['outkit', 'vizkit', 'section', 'inputs', 'bridgedl', 'loads'].map(n => path.join(APP, `ui/${n}.js`));
-const W = loadShared('steps.js', ...PBD, ...ENG, ...UI, path.join(APP, 'engine/autodesign.js'), 'report.js', ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
+const W = loadShared('steps.js', 'lldf.js', ...PBD, ...ENG, ...UI, path.join(APP, 'engine/autodesign.js'), 'report.js', ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const G = vm.runInContext('GIRDERS', W), D0 = vm.runInContext('DEFAULTS', W), S = W.PSBSections, J = v => JSON.parse(JSON.stringify(v));
 const pc = (a, b) => (a / b - 1) * 100;
 const BEFORE = 'fca0f52362ff402fc98976877abcdc6b5b6f0ca8';   // origin/main when PCINE-SDB was made
@@ -79,11 +79,11 @@ test('PCINE-SDB (2): drawn as the W × D rectangle; the sheet\'s A 1.4–2.9 % b
   console.log('    sheet vs drawn rectangle (A, I, y_b %):\n' + rows.map(r => `      ${r[0].padEnd(18)} ${r.slice(1).map(v => (v >= 0 ? '+' : '') + v.toFixed(2)).join('  ')}`).join('\n'));
 });
 
-test('PCINE-SDB (3): every PCINE beam computes with the sheet\'s A, I, y_b; type (g) distribution (PS-36); self-weight A w_c; worked = engine; check case SDB48-15', () => {
+test('PCINE-SDB (3): every PCINE beam computes with the sheet\'s A, I, y_b; DB 06 distribution (PCINE-SDB-2); self-weight A w_c; worked = engine; check case SDB48-15', () => {
   for (const n of NAMES) {
     const P = projOf(n), inp = W.PSBDesign.inputs(P), R = W.PSBHoldDown.compute(J(inp)), e = S.MD[n];
     assert.equal(R.error, null, n); assert.equal(R.g.std, n); assert.deepEqual([R.g.A, R.g.I, R.g.yb], [e.A, e.I, e.yb], n);
-    assert.ok(R.df.fg && R.df.fg.type === 'g', n + ': type (g)');
+    assert.ok(R.df.pci && !R.df.fg, n + ': PCI DB 06 (PCINE-SDB-2; type (g) before)'); assert.ok(R.df.pci.engine && R.df.pci.engine.dfm > 0, n + ': type (g) kept for comparison');
     const Wk = W.PSBWorked.section(inp, R); Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), `${n} ${q.id}`));
     assert.deepEqual(J(W.PSBInputCheck.collect(P).errors.map(x => x.msg)), [], n + ': no input error');
   }
@@ -93,7 +93,7 @@ test('PCINE-SDB (3): every PCINE beam computes with the sheet\'s A, I, y_b; type
   // self-weight w_g = A / 144 × w_c,DL (Section properties step sec.g.wsw), the same w_c,DL as a MassDOT deck beam of the project
   const P2 = projOf('MassDOT S48-15'), R2 = W.PSBHoldDown.compute(J(W.PSBDesign.inputs(P2))), wcL = R2.g.wsw / (R2.g.A / 144);
   assert.ok(Math.abs(g.wsw - 700 / 144 * wcL) < 1e-12, `self-weight ${g.wsw} = A / 144 × ${wcL}`);
-  console.log(`    check case ${n}: A 700 in², I 13,292 in⁴, y_b 7.49 in, y_t ${g.yt} in, S_b ${g.Sb.toFixed(1)} in³, S_t ${g.St.toFixed(1)} in³; w_c,DL ${wcL} kcf; w_g ${g.wsw.toFixed(4)} klf; DF_M ${R.df.dfm}, DF_V ${R.df.dfv} (type ${R.df.fg.type})`);
+  console.log(`    check case ${n}: A 700 in², I 13,292 in⁴, y_b 7.49 in, y_t ${g.yt} in, S_b ${g.Sb.toFixed(1)} in³, S_t ${g.St.toFixed(1)} in³; w_c,DL ${wcL} kcf; w_g ${g.wsw.toFixed(4)} klf; DF_M ${R.df.dfm}, DF_V ${R.df.dfv} (PCI DB 06; type (g) ${R.df.pci.engine.dfm})`);
 });
 
 test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & strands, Report); the DB 08 strand grid; Auto design does not search them', () => {
@@ -103,7 +103,7 @@ test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & st
   assert.match(note, /47\.50 × 15 in rectangle: the shear keys and the ¾ in chamfers of sheet DB 01 not drawn/);
   assert.match(note, /½ in concrete grinding allowance[\s\S]*\(no ½ in deducted\)/); assert.ok(!/1,051/.test(note), 'no weight flag on SDB48-15');
   assert.match(S.pcineSec('PCINE SDB48-21'), /prints a weight of 1,051 plf for SDB48-21; A × 150 pcf = 1,017 plf/);
-  const df = S.pcineDf(n); assert.match(df, /sheet DB 06/); assert.match(df, /Art\. 4\.6\.2\.3/); assert.match(df, /beam spacing \/ E/); assert.match(df, /X \/ E/); assert.match(df, /type \(f\) \/ \(g\) .* \(PS-36/);
+  const df = S.pcineDf(n); assert.match(df, /sheet DB 06/); assert.match(df, /Art\. 4\.6\.2\.3/); assert.match(df, /interior g = 12 S \/ E/); assert.match(df, /12 X \/ E/); assert.match(df, /type \(f\) \/ \(g\) equations are not used/); assert.match(df, /Art\. 5\.12\.2\.1/);   // PCINE-SDB-2: DB 06 used (before: the guide's method against type (f) / (g), PS-36)
   assert.equal(S.pcineNote('MassDOT S48-15'), ''); assert.equal(S.pcineDf('MassDOT S48-12'), ''); assert.match(S.pcineNote(n), /Auto design does not search the PCI Northeast sections\./);
   // the Section properties tab: the source line and the note
   const html = W.PSBUiSection.output({ P, inp, R, W: { section: W.PSBWorked.section(inp, R) }, ui: {} });
@@ -137,11 +137,107 @@ test('PCINE-SDB (5): every other library section: the names in their order, the 
   let old = null; try { old = execFileSync('git', ['show', `${BEFORE}:apps/ps-bridge/engine/sections.js`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { old = null; }
   if (!old) { console.log(`    skipped: git history without ${BEFORE} (a shallow copy)`); return; }
   const tmp = path.join(os.tmpdir(), `psb-sections-${BEFORE.slice(0, 8)}.js`); fs.writeFileSync(tmp, old);
-  const W0 = loadShared('steps.js', ...PBD, ...ENG.map(f => (/sections\.js$/.test(f) ? tmp : f)), ...UI), G0 = vm.runInContext('GIRDERS', W0);
+  const W0 = loadShared('steps.js', 'lldf.js', ...PBD, ...ENG.map(f => (/sections\.js$/.test(f) ? tmp : f)), ...UI), G0 = vm.runInContext('GIRDERS', W0);
   assert.deepEqual(Object.keys(G).filter(n => !/^PCINE /.test(n)), Object.keys(G0), 'the other names, in their order');
   Object.keys(G0).forEach(n => {
     const i = inpOf(n), a = W.girderGross(i), b = W0.girderGross(J(i));
     assert.deepEqual(J(a), J(b), n); assert.deepEqual(J(W.halfPolygon(a)), J(W0.halfPolygon(b)), n); assert.deepEqual(J(W.sectionVoids(a)), J(W0.sectionVoids(b)), n);
   });
   console.log(`    ${Object.keys(G0).length} sections the same as at ${BEFORE.slice(0, 8)}`);
+});
+
+/* PCINE-SDB-2 (2026-12-10, engineer's request): engine/pcine.js. The check case (PR, fixlog): 7 PCINE SDB48-15 beams at 5'-1" (47.5 in
+   beams + 13.5 in conventional joints, sheet DB 02), overhangs to the beam edges (o = 47.5 / 24 ft), one span L = 37.5 ft, 16 straight
+   strands at 2.5 in, t_s = 0. */
+function bridgeOf(g, mod) {
+  const P = W.PSBModel.newProject(); P.base.girder = 'PCINE SDB48-15'; P.base.harp.n = 0; P.base.ts = 0; P.types.forEach(T => { T.ovr = {}; });
+  P.base.rows = [{ n: 16, y: 2.5, nd: 0, dbnd: 0 }]; P.xs.nb = 7; P.xs.bays = Array(6).fill(61 / 12); P.xs.ohL = P.xs.ohR = 47.5 / 24; P.spans.lengths = [37.5];
+  if (mod) mod(P);
+  P.types = W.PSBBridge.newTypes(P); W.PSBBridge.syncSpans(P); P.design = Object.assign({}, P.design, { g, s: 1 });
+  const inp = W.PSBDesign.inputs(P), R = W.PSBHoldDown.compute(J(inp)); return { P, inp, R };
+}
+const near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`);
+
+test('PCINE-SDB-2 (6): closure joints as DC1 (DB 09): J = 12 S − b, A_j = J h + 2 t_k (h − a_t − a_b − t_k), half of each joint per beam, in w_NC', () => {
+  const PC = W.PSBPcine, j = PC.joint(61 / 12, 47.5, 15);
+  near(j.J, 13.5, 1e-9, 'J'); near(j.A, 13.5 * 15 + 2 * 0.75 * (15 - 3.125 - 3.75 - 0.75), 1e-9, 'A_j'); near(j.A, 213.5625, 1e-9, 'A_j hand');
+  const i4 = bridgeOf(4), i1 = bridgeOf(1), wc = i4.inp.pcine.wc;
+  assert.equal(i4.inp.pcine.wcSrc, 'deck'); assert.equal(i4.inp.pcine.kind, 'conv');
+  near(i4.inp.pcine.w, 213.5625 / 144 * wc, 1e-12, 'interior: one joint'); near(i1.inp.pcine.w, 213.5625 / 2 / 144 * wc, 1e-12, 'fascia: half a joint');
+  // w_NC = the entered DC1 + w_cj (engine/design.js one()); the same project on a MassDOT deck beam: no joint load
+  const base = +bridgeOf(4, P => { P.base.girder = 'MassDOT S48-15'; }).inp.loads.wNC;
+  near(+i4.inp.loads.wNC, base + i4.inp.pcine.w, 1e-12, 'w_NC interior'); near(+i1.inp.loads.wNC, base + i1.inp.pcine.w, 1e-12, 'w_NC fascia');
+  assert.ok(!bridgeOf(4, P => { P.base.girder = 'MassDOT S48-15'; }).inp.pcine, 'not a PCINE beam: no pcine');
+  // UHPC (0.155 kcf, the joint 7 in) and an entered unit weight
+  const u = bridgeOf(4, P => { P.base.loads.pcjUhpc = true; P.xs.bays = Array(6).fill(54.5 / 12); });
+  near(u.inp.pcine.w, (7 * 15 + 2 * 0.75 * 7.375) / 144 * 0.155, 1e-12, 'UHPC'); assert.equal(u.inp.pcine.wcSrc, 'uhpc');
+  near(bridgeOf(4, P => { P.base.loads.pcjWc = 0.145; }).inp.pcine.w, 213.5625 / 144 * 0.145, 1e-12, 'entered w_c');
+  // the worked steps = the engine
+  const Wk = W.PSBWorked.loads(i4.inp, i4.R), ids = Wk.steps.map(s => s.id);
+  ['ld.pc.JL', 'ld.pc.JR', 'ld.pc.AL', 'ld.pc.AR', 'ld.pc.wc', 'ld.pc.w'].forEach(id => assert.ok(ids.includes(id), id));
+  Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
+  // a joint outside DB 09 (13.5 in to 18 in conventional) is flagged; 0 in (the beams abutting) too
+  assert.ok(bridgeOf(4, P => { P.xs.bays = Array(6).fill(70 / 12); }).R.warns.some(t => /22\.50 in wide .* outside the 13\.5–18\.0 in/.test(t)), 'wide joint flagged');
+  assert.ok(!i4.R.warns.some(t => /outside the 13\.5/.test(t)), 'the 13.5 in joint is not flagged');
+  console.log(`    check case: J 13.5 in, A_j 213.5625 in², w_c ${wc} kcf: w_cj interior ${i4.inp.pcine.w.toFixed(5)} klf, fascia ${i1.inp.pcine.w.toFixed(5)} klf; w_NC ${base} → ${(+i4.inp.loads.wNC).toFixed(5)} / ${(+i1.inp.loads.wNC).toFixed(5)} klf`);
+});
+
+test('PCINE-SDB-2 (7): live-load distribution of PCI sheet DB 06 (equivalent strip), the same as the LL & DL Distribution app\'s type sdb', () => {
+  const i4 = bridgeOf(4), i1 = bridgeOf(1), L = 37.5, Wd = 6 * 61 / 12 + 47.5 / 12, NL = +i4.inp.loads.NL;
+  near(i4.R.df.pci.W, Wd, 1e-12, 'W'); assert.equal(NL, 2);
+  const Es = 10 + 5 * Math.sqrt(37.5 * 30), Em = Math.min(84 + 1.44 * Math.sqrt(37.5 * Wd), 12 * Wd / NL);
+  near(i4.R.df.pci.E.Es, Es, 1e-9, 'E1'); near(i4.R.df.pci.E.Em, Em, 1e-9, 'E2'); near(Es, 177.7051, 1e-4, 'E1 hand'); near(Em, 135.7637, 1e-4, 'E2 hand');
+  const gi = Math.max(12 * 61 / 12 / Es, 12 * 61 / 12 / Em);
+  near(i4.R.df.dfm, gi, 1e-12, 'interior DF_M'); near(i4.R.df.dfv, gi, 1e-12, 'interior DF_V = DF_M'); near(gi, 0.449310, 1e-6, 'interior hand');
+  const p1 = i1.R.df.pci, X = +i1.inp.loads.de + 61 / 24;
+  near(p1.X, X, 1e-12, 'X'); near(i1.R.df.dfm, Math.max(12 * X / Es, 12 * X / Em), 1e-12, 'fascia DF');
+  // the LL & DL Distribution app (shared/lldf.js sdbDF) on the same deck: d_e = o − r (r = the barrier width there)
+  const SL = W.SharedLLDF, r = 47.5 / 24 - +i1.inp.loads.de, q = { type: 'sdb', L, Nb: 7, spacings: Array(6).fill(61 / 12), OL: 47.5 / 24, OR: 47.5 / 24, rL: r, rR: r }, geo = { Wdeck: Wd, NL };
+  const m4 = SL.sdbDF(q, geo, 3), m1 = SL.sdbDF(q, geo, 0);
+  near(m4.gM, i4.R.df.dfm, 1e-12, 'LLDF app interior'); near(m1.gM, i1.R.df.dfm, 1e-12, 'LLDF app fascia');
+  // fatigue: the one-lane factor / 1.2 (the engine)
+  near(i4.R.df.pci.g1, 12 * 61 / 12 / Es, 1e-12, 'g1');
+  // worked = engine; the steps present
+  [[i4, 'ld.pc.df.S'], [i1, 'ld.pc.df.X']].forEach(([c, id]) => { const Wk = W.PSBWorked.loads(c.inp, c.R), ids = Wk.steps.map(s => s.id);
+    ['ld.pc.df.W', 'ld.pc.df.E1', 'ld.pc.df.E2', id, 'ld.pc.df.g1', 'ld.pc.df.g2', 'ld.pc.df.g', 'ld.dfm', 'ld.dfv'].forEach(s => assert.ok(ids.includes(s), s));
+    Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id)); });
+  // the fascia flag (engineer, 2026-12-10: "build it per the guidance available and just flag it for review and approval"): DB 06 below type (g)
+  const rv = t => /^Review: PCI Northeast fascia beam/.test(t);
+  assert.ok(i1.R.warns.some(t => rv(t) && /DF_M 0\.3491 \/ DF_V 0\.5992 \(24 % \/ 55 % lower\)/.test(t)), 'fascia flagged: ' + i1.R.warns.filter(rv));
+  assert.ok(!i4.R.warns.some(rv), 'interior not flagged');
+  const h1 = W.PSBUiLoads.output({ P: i1.P, inp: i1.inp, R: i1.R, W: { loads: W.PSBWorked.loads(i1.inp, i1.R) }, ui: {} });
+  assert.ok(h1.includes('id="pciFascia"') && h1.includes('Review: fascia factor below AASHTO type (g)'), 'the alert on the card');
+  const en = bridgeOf(1, P => { P.base.loads.dfAuto = false; P.base.loads.dfm = 0.6; P.base.loads.dfv = 0.7; });
+  assert.ok(!en.R.warns.some(rv) && Math.abs(en.R.dfm - 0.6) < 1e-12 && Math.abs(en.R.dfv - 0.7) < 1e-12, 'entered DFs replace DB 06; no flag');
+  // before (PCINE-SDB, #1986): type (g), kept in df.pci.engine
+  console.log(`    check case: E1 ${Es.toFixed(4)} in, E2 ${Em.toFixed(4)} in; interior g ${gi.toFixed(6)} (type (g) before: M ${i4.R.df.pci.engine.dfm.toFixed(4)}, V ${i4.R.df.pci.engine.dfv.toFixed(4)}); fascia d_e ${i1.inp.loads.de}, X ${p1.X.toFixed(4)} ft, g ${i1.R.df.dfm.toFixed(6)} (type (g) before: M ${i1.R.df.pci.engine.dfm.toFixed(4)}, V ${i1.R.df.pci.engine.dfv.toFixed(4)})`);
+  // a skew over 45° is flagged
+});
+
+test('PCINE-SDB-2 (8): distribution reinforcement across the joints (AASHTO 5.12.2.1; DB 08, DB 09): 100 (f_pe / 60) / √L ≤ 50 % of A_ps / (b / 12)', () => {
+  const { inp, R } = bridgeOf(4), q = R.pcine.bars, L = 37.5;
+  const fpe = +R.fpe, Aps = +R.ss.at(L / 2).Aps, pct = Math.min(100 * (fpe / 60) / Math.sqrt(L), 50), Am = Aps / (47.5 / 12), Areq = pct / 100 * Am, Ap = 0.31 * 12 / 6;
+  near(q.pct, pct, 1e-12, 'pct'); near(q.Am, Am, 1e-12, 'A_main'); near(q.Areq, Areq, 1e-12, 'A_req'); near(q.Aprov, 0.62, 1e-12, 'A_prov #5 @ 6'); assert.equal(q.ok, Areq <= Ap);
+  assert.ok([0.153, 0.217].some(a => Math.abs(Aps - 16 * a) < 1e-9), `A_ps = 16 strands: ${Aps}`);
+  const Wk = W.PSBWorked.loads(inp, R), ids = Wk.steps.map(s => s.id);
+  ['ld.pc.pct', 'ld.pc.Am', 'ld.pc.Areq', 'ld.pc.Aprov', 'ld.pc.ratio'].forEach(id => assert.ok(ids.includes(id), id));
+  Wk.pairs.forEach(q2 => assert.ok(Math.abs(q2.shown - q2.engine) <= 1e-9 * Math.max(1, Math.abs(q2.engine)), q2.id));
+  // #4 at 12 in: NOT OK, flagged; s ≠ 6 flagged; #6 flagged
+  const b = bridgeOf(4, P => { P.base.loads.pcjBar = 4; P.base.loads.pcjS = 12; }).R;
+  assert.ok(!b.pcine.bars.ok && b.warns.some(t => /distribution reinforcement #4 at 12\.0 in/.test(t)) && b.warns.some(t => /DB 09 note 1/.test(t)), 'NOT OK flagged');
+  assert.ok(bridgeOf(4, P => { P.base.loads.pcjBar = 6; }).R.warns.some(t => /#6 bars; the DB 09 joint widths are for #5/.test(t)));
+  console.log(`    check case: f_pe ${fpe.toFixed(3)} ksi, pct ${pct.toFixed(3)} %, A_ps ${Aps.toFixed(3)} in², A_main ${Am.toFixed(4)} in²/ft, A_req ${Areq.toFixed(4)} in²/ft, #5 @ 6 in 0.620 in²/ft: ratio ${q.ratio.toFixed(3)}`);
+});
+
+test('PCINE-SDB-2 (9): the Loads tab inputs, the Loads & LLDF cards, the Report notes; a project without the new inputs reads them as defaults', () => {
+  const { P, inp, R } = bridgeOf(4);
+  assert.deepEqual(J(W.PSBInputCheck.collect(P).errors.map(x => x.msg)), [], 'no input error with the new keys absent');
+  ['pcjUhpc', 'pcjWc', 'pcjBar', 'pcjS'].forEach(k => assert.ok(!(k in P.base.loads) || P.base.loads[k] === undefined || P.base.loads[k] === '' || P.base.loads[k] === false, k + ' not in a new project'));
+  const ld = W.PSBInputsUI.cards('loads', P, R, id => id === 'pcj' || id === 'fglldf');
+  assert.ok(ld.includes('base.loads.pcjUhpc') && ld.includes('base.loads.pcjBar'), 'the PCI card'); assert.ok(!ld.includes('base.loads.Jfg'), 'no J override for PCINE');
+  const html = W.PSBUiLoads.output({ P, inp, R, W: { loads: W.PSBWorked.loads(inp, R) }, ui: {} });
+  assert.ok(html.includes('id="pciDfCard"') && html.includes('id="pcjCard"') && html.includes('id="pciDfNote"') && html.includes('id="pcjNote"') && html.includes('id="pcineDfNote"'), 'cards and notes');
+  assert.ok(html.includes('includes the PCI Northeast closure joints'), 'the DC1 row');
+  const B = W.PSBReportData.compute(P, null), at = JSON.stringify(W.PSBReportBuild.model(B).sections.find(q => q.id === 'proj').subs.find(q => /Assumptions/.test(q.title)));
+  assert.ok(at.includes('PCI Northeast deck beams, Closure joints (DC1):') && at.includes('Distribution reinforcement (AASHTO 5.12.2.1') && at.includes('PCI sheet DB 06'), 'Report assumptions');
 });

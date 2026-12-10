@@ -18,6 +18,7 @@
   const distOff = (b, P) => !(window.PSBBridgeDL && window.PSBBridgeDL.on(P));   // PR 3a-3: DC2 / DW entered per girder (not distributed)
   const cont = (b, P) => P && P.spans && P.spans.continuity === 'composite' && P.spans.lengths.length >= 2;
   // PS-35: a box beam or voided slab of the library (types (f) / (g) live-load distribution, engine/lldf-fg.js)
+  const pcShape = b => !!(b && typeof window !== 'undefined' && window.PSBSections && window.PSBSections.isPcine && window.PSBSections.isPcine(b.girder));   // PCINE-SDB-2
   const fgShape = b => { const G = b && typeof GIRDERS !== 'undefined' ? GIRDERS[b.girder] : null; return !!G && (!!G.box || (!!G.deck && (!!G.solid || (+G.voids > 0 && +G.voidD > 0)))); };   // PS-36: the solid slabs too
   const CARDS = [
     // ---- Bridge layout ----
@@ -163,7 +164,14 @@
       note: b => { const f = v => (v === '' || v == null ? 1 : isFinite(+v) ? +v : 1), m = f(b.loads.extLLmpf), r = v => (f(v) * m).toFixed(3);
         return `Impact is already in the imported live load and is not applied again. Combined factors DF × m: +M = <b>${r(b.loads.extDFpos)}</b>, −M = <b>${r(b.loads.extDFneg)}</b>, V = <b>${r(b.loads.extDFv)}</b> (worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>). These factors apply only to the girder types whose demands come from a file or a table.`; } },
     // PS-35 (2026-11-14): adjacent box beams and voided slabs, types (f) / (g): the J override (saved per girder type) and the range notice
-    { tab: 'loads', id: 'fglldf', title: 'Box beam / deck slab live load distribution (types f / g)', ref: 'AASHTO LRFD 10th Ed. Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1; Eqs. C4.6.2.2.1-2, C4.6.2.2.1-3', when: fgShape, fields: [
+    // PCINE-SDB-2 (2026-12-10): the PCI Northeast deck beams' closure joints (engine/pcine.js): DC1 and the distribution reinforcement
+    { tab: 'loads', id: 'pcj', title: 'PCI Northeast closure joints (dead load, distribution reinforcement)', ref: 'PCINER-25-DB sheets DB 06, DB 08, DB 09; AASHTO LRFD 10th Ed. 3.5.1, 5.12.2.1', when: pcShape, fields: [
+      F('base.loads.pcjUhpc', 'Closure joint', '', 'PCI sheet DB 09: conventional concrete (4 ksi) with hooked #5 bars, 13½ to 18 in wide; or UHPC with straight #5 bars, 7 to 12 in wide. The joint width is the girder spacing less the beam width (Cross-section tab).', 'bool', { o: [['false', 'Conventional concrete, hooked bars'], ['true', 'UHPC, straight bars']] }),
+      F('base.loads.pcjWc', 'Joint concrete unit weight for loads', 'kcf', 'Blank: conventional concrete = the deck concrete w_c,d,DL (Materials tab); UHPC = 0.155 kcf.', 'opt', { v: 'nn' }),
+      F('base.loads.pcjBar', 'Distribution bar size across the joints', '#', 'Blank: #5 (DB 09 note 8). #3 to #9.', 'opt', { v: 'nn' }),
+      F('base.loads.pcjS', 'Distribution bar spacing', 'in', 'Blank: 6 in (DB 09 note 1: 6 in on centers, offset 3 in beam to beam).', 'opt', { v: 'nn' })],
+      note: () => 'The closure-joint concrete is added to DC1 on the bare beams (w<sub>NC</sub>), and the bars across the joints are checked as the distribution reinforcement of AASHTO 5.12.2.1; the live-load distribution factors are PCI sheet DB 06\'s (equivalent strip). Worked: <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>. Needs the bridge cross-section (Cross-section tab).' },
+    { tab: 'loads', id: 'fglldf', title: 'Box beam / deck slab live load distribution (types f / g)', ref: 'AASHTO LRFD 10th Ed. Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1; Eqs. C4.6.2.2.1-2, C4.6.2.2.1-3', when: b => fgShape(b) && !pcShape(b), fields: [
       F('base.loads.Jfg', 'St. Venant torsional constant J (override)', 'in⁴', 'Blank: J from the library (a DOT value, where one is listed) or computed from the drawn outline (box / voided slab: a closed thin-walled cell, Eq. C4.6.2.2.1-3; solid slab: A⁴ / 40 I_p, Eq. C4.6.2.2.1-2). Enter a value (e.g. from the DOT sheets) to use it for this girder type: labelled "user/DOT value".', 'opt', { v: 'pos' })],
       note: (b, P) => (window.PSBLldfFG && window.PSBLldfFG.inputNote ? window.PSBLldfFG.inputNote(b, P) : '') },
     { tab: 'loads', id: 'rate', title: 'Load rating factors', ref: 'MBE 4th Ed. (2026) 6A.4.2.3, 6A.4.2.4', fields: [

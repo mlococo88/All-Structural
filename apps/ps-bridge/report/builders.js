@@ -427,7 +427,9 @@
     if (BR && BR.hasTypes(B.P) && DS) BR.types(B.P).forEach((T, k) => { const l = BR.typeLines(B.P, k); if (!l.length) return;
       try { ns.push(DS.cellInputs(B.P, k, l[0]).girder); } catch (e) { /* its own input errors */ } });
     return [...new Set(ns)].map(n => [n, SC.pcineNote(n)]).filter(([, t]) => t)
-      .map(([n, t]) => note(`• ${plain(n)}: ${t.replace(/<sub>(.*?)<\/sub>/g, '$_{$1}$')} (see [[rs.sec]] and [[rs.lds]])`));
+      .map(([n, t]) => note(`• ${plain(n)}: ${t.replace(/<sub>(.*?)<\/sub>/g, '$_{$1}$')} (see [[rs.sec]] and [[rs.lds]])`))
+      // PCINE-SDB-2 (2026-12-10): the closure joints, the DB 06 factors and the distribution bars of engine/pcine.js (when the design girder is one)
+      .concat(B.R && B.R.pcine && window.PSBPcine ? window.PSBPcine.notes().map(([l, t]) => note(`• PCI Northeast deck beams, ${l} ${t} (see [[rs.lds]])`)) : []);
   }
   /* fgNotes(B): PS-35 (engineer decision 2026-11-14): a box beam / voided slab design: its live-load distribution is AASHTO type (f) / (g),
      with the J used and its source and any limit of applicability outside which the equations were used (the Loads & LLDF section works it) */
