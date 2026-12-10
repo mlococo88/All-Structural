@@ -98,11 +98,16 @@
     const sc = `<label>Scope <select id="rp_scope">${opt('girder', 'Selected girder (detailed report)', o.scope)}${opt('all', 'Every girder (governing ratios)', o.scope)}</select></label>`;
     if (o.scope === 'all') return `${sc} <span class="note">Demands: this project's analysis of each girder. Each girder's analysis takes a few seconds; results are kept until the project changes.</span>
       <button type="button" id="rp_build"${built ? '' : ' class="primary"'}>${built ? 'Rebuild' : 'Build report'}</button>`;
-    return `${sc}<div class="rp-chips" role="group" aria-label="Report sections">${SEC.map(([k, t]) => `<label class="rp-chip"><input type="checkbox" data-rpinc="${k}"${inc[k] ? ' checked' : ''}>${esc(t)}</label>`).join('')}</div>
+    // RPOPT (2026-12-10, engineer: "make the check boxes collapsible so the report height can be much greater"; display only): the bar is
+    // sticky (shared/report.js .rp-bar), so the section chips, the line option, Detail and Demands fold into one row, closed by default
+    // (S.optOpen keeps it open while the page is open; not saved); Scope, Build / Rebuild and the shared buttons stay in view.
+    const nOn = SEC.filter(([k]) => inc[k]).length, dTxt = o.detail === 'all' ? 'every station' : 'governing location', sTxt = S.src === 'file' ? 'hand-off file' : S.src === 'tabs' ? "each tab's choice" : "this project's analysis";
+    return `${sc}<details class="rp-opts" id="rp_opts" style="flex-basis:100%;order:1"${S.optOpen ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Report options <span class="note" style="font-weight:400">(${nOn} of ${SEC.length} sections · ${dTxt} · ${sTxt})</span></summary>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:6px"><div class="rp-chips" role="group" aria-label="Report sections">${SEC.map(([k, t]) => `<label class="rp-chip"><input type="checkbox" data-rpinc="${k}"${inc[k] ? ' checked' : ''}>${esc(t)}</label>`).join('')}</div>
       ${window.SBDModel && window.SBDModel.typeLines(ctx.base || ctx.P, ctx.g).length > 1 ? `<label class="rp-chip" title="Unticked: the girder type is worked on its governing line, with a table of its other lines. Ticked: the report of before, the type worked in full on the line chosen above the tab (its design line unless another line is chosen there), with no table of the lines"><input type="checkbox" id="rp_full"${o.full ? ' checked' : ''}>Work the line chosen above the tab (report of before)</label>` : ''}
       <label>Detail <select id="rp_detail">${opt('gov', 'Governing location of each check', o.detail)}${opt('all', 'Every station (steps open on demand)', o.detail)}</select></label>
       <label>Demands <select id="rp_src">${opt('analysis', "This project's analysis", S.src)}${opt('tabs', "Each tab's choice (Custom where entered; else this project's analysis)", S.src)}${opt('file', 'Hand-off file (GirderDetail → ST-Girder)', S.src)}</select></label>
-      ${S.src === 'file' ? `<input type="file" id="rp_file" accept=".json,application/json" aria-label="Hand-off file"><span class="note">${esc(S.plName)}</span>` : ''}
+      ${S.src === 'file' ? `<input type="file" id="rp_file" accept=".json,application/json" aria-label="Hand-off file"><span class="note">${esc(S.plName)}</span>` : ''}</div></details>
       <button type="button" id="rp_build"${built ? '' : ' class="primary"'}>${built ? 'Rebuild' : 'Build report'}</button>`;
   }
 
@@ -122,6 +127,7 @@
       on('rp_scope', 'change', e => { o.scope = e.target.value; if (ctx.save) ctx.save(); render(host, ctx); });
       on('rp_full', 'change', e => { o.full = e.target.checked; if (ctx.save) ctx.save(); render(host, ctx); });   // SBGL
       on('rp_build', 'click', () => build(host, ctx));
+      on('rp_opts', 'toggle', e => { S.optOpen = e.target.open; });   // RPOPT
       on('rp_file', 'change', e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
         rd.onload = () => { try { const j = JSON.parse(String(rd.result)), ck = window.SBDDemandFile.check(j); if (!ck.ok) throw new Error(ck.error); const pl = ck.pl;   // B1: GirderDetail hand-offs only (engine/demandfile.js)
           S.pl = pl; S.plName = f.name; } catch (er) { alert('Cannot read this file: ' + er.message); /* nothing changed: the previous file, if any, stays */ } render(host, ctx); };

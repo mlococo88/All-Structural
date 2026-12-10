@@ -14441,3 +14441,11 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - 1440 × 900: output panel 797 px, tree sticky, 374 px tall, in view after scrolling 6000 px (before: static, 220 px, off screen). 1920 × 900: 1092 px, unchanged layout (sticky, 468 px).
 ### How verified
 - Browser screenshots before / after; smoke `steel-bridge-report`, `steel-bridge-scroll`.
+
+## 2026-12-10 — RPOPT: Report tab: the section checkboxes, the line option, Detail and Demands fold into a "Report options" row   [UI only; no computed result changes]
+
+- **Request (engineer, 2026-12-10, with a screenshot):** "The actual report window available for view is like half the screen height, can we make the check boxes collapsible so the report height can be much greater."
+- **Cause:** the report's control bar is sticky (`shared/report.js` `.rp-bar{position:sticky}`), and with ~20 section chips it stayed ~280 px tall at 1400 px wide.
+- **File:** `apps/steel-bridge/ui/report.js`, `controls(ctx, built)` (single-girder scope): the block from `<div class="rp-chips"` through the Demands select and the hand-off file input is wrapped in `<details class="rp-opts" id="rp_opts" style="flex-basis:100%;order:1">`, with the summary "Report options (n of N sections · governing location | every station · this project's analysis | each tab's choice | hand-off file)". It is closed by default; `S.optOpen` (module state, not saved) keeps it open across re-renders while the page is open (`wire()`: `on('rp_opts', 'toggle', …)`). Scope, Build / Rebuild, Search, Collapse / Expand all, Markup and Save PDF stay in view. The every-girder scope is unchanged (it has no chips). `shared/report.js` is not changed.
+- **Check:** at 1400 × 900 on the built-in project, the bar is 278 px before and 99 px after (closed; 299 px open). Every section and step is unchanged (the same model and mount).
+- **Tests:** the steel report smoke tests (`steel-bridge-report`, `-report-governing`, `-report-allgirder`, `-paths`, `-deck`, `-wiring`) pass unchanged.
