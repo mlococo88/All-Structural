@@ -52,9 +52,9 @@ try {
   sumR.forEach(([lab, rows]) => rows.forEach(r => assert.ok(t.includes(r[7]), `${lab} ${r[0]}: ratio ${r[7]} on the sheet`)));
   ok(`notes: the editions and each type's materials; summary: ${sumR.reduce((a, q) => a + q[1].length, 0)} governing ratios = the Summary tab's`);
   await shot('h1-summary');
-  r = await p.evaluate(() => ({ n: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="notes"] a')].map(a => a.dataset.dgi), s: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="summ"] a')].map(a => a.dataset.dgo) }));
+  r = await p.evaluate(() => ({ n: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="notes"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgi), s: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="summ"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo) }));
   assert.deepEqual(r, { n: ['proj', 'mat', 'loads', 'own'], s: ['sum'] });
-  await p.click('.dwg-idx tr[data-dsheet="summ"] a[data-dgo="sum"]'); await p.waitForTimeout(500);
+  await p.click('.dwg-idx tr[data-dsheet="summ"] a[data-dgo="sum"] >> visible=true'); await p.waitForTimeout(500);
   assert.equal(await p.evaluate(() => document.querySelector('#tabBar [aria-selected=true]').dataset.otab), 'sum');
   ok('index links: the notes to the Project / Materials / Loads / Owner rules input tabs, the summary to the Summary tab');
   // 2b. H2: the analysis diagrams and the bearing reactions; the reactions of the line the Analysis tab shows = the sheet's
@@ -70,7 +70,7 @@ try {
   an.rows.forEach(r => [1, 2, 3].forEach(j => assert.ok(nums.some(v => Math.abs(v - +r[j]) <= 0.005 + 1e-9), `reaction ${r[0]} ${r[j]} on the sheet (3 decimals there)`)));
   ok(`analysis diagrams sheet; bearing reactions: the Analysis tab's ${an.rows.length} support rows (${an.g || 'the line shown'}) on the sheet`);
   await shot('h2-reactions');
-  r = await p.evaluate(() => ({ d: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="diag0"] a')].map(a => a.dataset.dgo || a.dataset.dgi), r: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="reac"] a')].map(a => a.dataset.dgo || a.dataset.dgi) }));
+  r = await p.evaluate(() => ({ d: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="diag0"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi), r: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="reac"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi) }));
   assert.deepEqual(r, { d: ['an', 'loads'], r: ['an', 'proj'] });
   ok('index links: the diagrams and the reactions to the Analysis tab');
   // 3. DXF and Print all
@@ -97,7 +97,7 @@ try {
   await p.click('#tabBar [data-otab="camb"]'); await p.waitForTimeout(800);
   const hb = await p.evaluate(() => { const c = document.getElementById('card-cbhaunch'); const tr = c && c.querySelector('tr.sel'); return tr ? tr.lastElementChild.textContent.trim() : null; });
   await dwg(); t = await sheet('camb0'); const t1 = await sheet('camb1'); assert.ok(hb && (t.includes(hb) || t1.includes(hb)), 'haunch at midspan ' + hb);
-  r = await p.evaluate(() => [...document.querySelectorAll('.dwg-idx tr[data-dsheet="deck"] a, .dwg-idx tr[data-dsheet="endz0"] a, .dwg-idx tr[data-dsheet="camb0"] a, .dwg-idx tr[data-dsheet="diaph"] a')].map(a => a.dataset.dgo || a.dataset.dgi));
+  r = await p.evaluate(() => [...document.querySelectorAll('.dwg-idx tr[data-dsheet="deck"] a, .dwg-idx tr[data-dsheet="endz0"] a, .dwg-idx tr[data-dsheet="camb0"] a, .dwg-idx tr[data-dsheet="diaph"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi));
   assert.deepEqual(r, ['camb', 'mat', 'end', 'gird@card-split', 'dd', 'layout', 'deck', 'dd']);
   const pages3 = await p.evaluate(() => { let got = null; const o = SharedDxf.printSheets; SharedDxf.printSheets = l => { got = l.length; }; document.getElementById('dwg_printAll').click(); SharedDxf.printSheets = o; return got; });
   assert.equal(pages3, L3.length);

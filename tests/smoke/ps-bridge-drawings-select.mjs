@@ -21,7 +21,7 @@ const st = () => p.evaluate(() => ({
   ticked: [...document.querySelectorAll('[data-dsel]')].filter(c => c.checked).map(c => +c.closest('tr').children[1].textContent),
   dis: [...document.querySelectorAll('.dwg-psel, .dwg-xsel')].map(x => x.disabled), all: document.querySelector('#dwg_selAll').checked, ind: document.querySelector('#dwg_selAll').indeterminate,
   ids: Object.fromEntries([...document.querySelectorAll('[data-dsel]')].map(c => [+c.closest('tr').children[1].textContent, c.dataset.dsel])),
-  titles: Object.fromEntries([...document.querySelectorAll('.dwg-idx tbody tr')].map(r => [+r.children[1].textContent, r.children[2].textContent])) }));
+  titles: Object.fromEntries([...document.querySelectorAll('.dwg-idx tbody tr')].map(r => [+r.children[1].textContent, r.children[2].firstChild.textContent])) }));
 const box = k => p.click(`.dwg-idx tbody tr:nth-child(${k}) [data-dsel]`);
 try {
   await p.waitForSelector('#tabBar [data-otab]', { timeout: 90000 });
