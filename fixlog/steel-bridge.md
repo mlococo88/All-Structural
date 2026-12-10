@@ -14368,7 +14368,7 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 
 ## 2026-12-10 — ADLLD — Auto design sizes for an owner-mandated live load deflection limit   [design search; no formula changed]
 ### Problem
-- Engineer, 2026-12-10: "the auto design for Kings Factory still fails deflection" (a RIDOT project). Auto design (`evaluate`) only listed a live load deflection over its limit as a warning ("optional, 2.5.2.6.2 … not a pass/fail here"), although under an owner rule (RIDOT, MassDOT; SBDLV) the Deflection tab and the Summary report it as FAIL. Applied designs could then fail SA3.
+- Engineer, 2026-12-10: the auto design of a RIDOT project still failed deflection. Auto design (`evaluate`) only listed a live load deflection over its limit as a warning ("optional, 2.5.2.6.2 … not a pass/fail here"), although under an owner rule (RIDOT, MassDOT; SBDLV) the Deflection tab and the Summary report it as FAIL. Applied designs could then fail SA3.
 ### Where / before / after
 - `engine/autodesign.js` `evaluate` (anchor `ADLLD (2026-12-10`). Before:
   `if (R.lld) R.lld.forEach(q => { if (!q.ok) warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: … }); });`
