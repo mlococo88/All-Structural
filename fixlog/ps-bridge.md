@@ -12042,3 +12042,19 @@ hashed, main vs branch).
 - **Check case (new project, default prices):** PCI BT-72, A = 767 in² = 5.3264 ft², L_g = 120 ft, f′c = 8.5 ksi, N = 40, n_h = 12, no debond: V = 5.3264 × 120 / 27 = 23.673 CY; p_c = 900 + 25 × (8.5 − 5.0) = 987.50 $/CY; C_conc = 23,376.93; C_strand = 40 × 120 × 1.00 = 4,800; C_drape = 12 × 150 = 1,800; C_hd = 2 × 500 = 1,000; C_deb = 0; C_girder = 8,000; C = 38,976.93 per girder. 5 lines (Interior S1 G2–G4, Exterior S1 G1, G5): C_tot = 194,884.65 $, V_tot = 118.36 CY, L_tot = 600 ft, average 324.81 $/ft.
 - **Auto design unchanged:** `costOf`, `COST`, `costModel` and `rankCost` not edited; `node tests/engine/run.mjs psbridge-autodesign-cost` passes as before.
 - **How verified:** new `tests/engine/psbridge-costest.test.mjs` (each line = the hand sum = costOf; totals; steps; entered prices); new smoke `tests/smoke/ps-bridge-costs.mjs`; `psbridge-model` script pin updated; `tests/check-syntax.mjs`.
+
+## 2026-12-10 — PR: claude/ps-sbsel (SBSEL) — Drawings: select sheets, Print selected, Download DXF of selected   [UI / EXPORT ONLY; no computed result or drawing changes]
+
+- **Request:** pending/ps-bridge.md (from the steel-bridge chat, 2026-12-08): the Steel Bridge app's SBSEL carried across (engineer: drawing upgrades carried across).
+- **`ui/drawings.js`** (port of `apps/steel-bridge/ui/drawings.js` SBSEL):
+  - `S` gains `sel: new Set()` (sheet ids ticked, session memory only) and `rng` (the range typed);
+  - new `parseRange(t)`, `runsOf(ns)`, `subsetDXF(D, list)` (anchor `function subsetDXF(D, list)`): `D2.E = [].concat(...list.map(s => D.E.slice(s.i0, s.i1)))` with D's layers `L`, linetypes `lt`, dimension styles `ds`; D untouched;
+  - the bar: buttons `#dwg_printSel` (`.dwg-psel`) and `#dwg_dxfSel` (`.dwg-xsel`) with the count `.dwg-nsel`;
+  - the sheet index: a bar (count, All, None, range input `#dwg_rng` + Tick, the two buttons, message `#dwg_rngMsg`), a box column (`#dwg_selAll`, `[data-dsel]`), a note;
+  - a row click previews unless on a link, label or box (`e.target.closest('a, label, input')`);
+  - `dxf(list)` replaces the inline Download DXF handler (full file: the same `B.D.toDXF({ ltscale: 1 })`); file name `_drawings_sheets_<runs>.dxf` for a subset;
+  - `prt('sel')`: the ticked sheets of the print build in sheet order;
+  - exported: `subsetDXF, parseRange, runsOf`.
+- **Check case:** default project, paper B, 17 sheets: ticks 2, 3, 5 → Print selected gets those three titles in order on [17, 11] pages; the subset DXF validates, is named `…_drawings_sheets_2-3_5.dxf`, 49,972 < 395,814 bytes; the full DXF text is identical before and after; "6-7, x, 99" adds 6, 7 and reports x and 99.
+- **How verified:** new smoke `tests/smoke/ps-bridge-drawings-select.mjs` (6 passed); the existing PS drawings smokes and `ps-bridge-keepview`; `tests/check-syntax.mjs`.
+- **Other copies:** `apps/steel-bridge/ui/drawings.js` (the same functions; keep in step).
