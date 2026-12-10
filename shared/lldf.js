@@ -19,7 +19,7 @@
    Code: AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024): Art. 3.6.1.1.1 (N_L), Table 3.6.1.1.2-1 (m), Art. 4.6.2.2
    (Tables 4.6.2.2.1-1 … 4.6.2.2.3c-1, Eq. 4.6.2.2.1-1, Eq. C4.6.2.2.2d-1), Art. 4.6.2.3 (slab strips), C3.6.1.1.2 (fatigue).
 
-   p (the page's readInputs()): { type: 'a'|'e'|'k'|'f'|'g'|'bc'|'d'|'slab', L, spans, ts, depth, skew (moment θ), skewV (shear θ,
+   p (the page's readInputs()): { type: 'a'|'e'|'k'|'f'|'g'|'bc'|'d'|'slab'|'sdb', L, spans, ts, depth, skew (moment θ), skewV (shear θ,
      null = θ), OL, OR (overhangs), rL, rR (deck edge to the interior railing face), Nb, spacings [Nb − 1], I, A, eg, n, boxB, boxI,
      boxJ, truckGaps [ft, ≥ 4], kgSimple (optional) }.
    computeBridge(p) → { geo, Kg, skew, members: [memberDF(...) per girder] }; throws on inputErrors(p).
@@ -28,7 +28,8 @@
    momentSkewNoReduction(thA,thB), momentSkewNoReductionPier(thPrev,thPier,thNext) (4.6.2.2.2e per span and per pier region;
    added for apps/steel-bridge, not used by lldf.html).
    steps: the worked-step writer (SharedLLDF.steps, shared/steps.js format; moved from apps/steel-bridge/engine/lldf.js 2026-11-01).
-   Loaded by: lldf.html, apps/steel-bridge/index.html (adapter apps/steel-bridge/engine/lldf.js). */
+   Loaded by: lldf.html, apps/steel-bridge/index.html (adapter apps/steel-bridge/engine/lldf.js), apps/ps-bridge/index.html (PCINE-SDB:
+   stripE / sdbDF and their worked steps STEPS.sdb, engine/lldf-pcine.js). */
 (function(){
 "use strict";
 const f1=x=>(+x).toFixed(1), f3=x=>(+x).toFixed(3);   // lldf.html's formatting helpers (designL's TeX, memberDF's fatNote)
@@ -64,7 +65,7 @@ const CELLR={S:{min:7.0,max:13.0,label:"S",unit:"ft",name:"Web spacing"},
   d:{min:35,max:110,label:"d",unit:"in",name:"Box depth"},
   Nc:{min:3,max:Infinity,label:"N_c",unit:"",name:"Number of cells"}};
 const FAMILY={a:"Steel I-girder",k:"Precast I / bulb-tee",e:"Concrete T-beam",bc:"Spread box beam",d:"CIP multicell box",
-  f:"Precast box beam + deck",g:"Precast box beam (integral)",slab:"Cast-in-place slab"};
+  f:"Precast box beam + deck",g:"Precast box beam (integral)",slab:"Cast-in-place slab",sdb:"PCI Northeast solid / box deck beams"};
 
 /* ---------- design span length per Table C4.6.2.2.1-2 ---------- */
 function designL(spans,region){
@@ -413,6 +414,8 @@ function memberDF0(p,geo,Kg,skew,j){
       fatM:fat(gWe*skew.scfM),fatV:fat(shrExt1),method:"We/14 + e-factor"};
   }
 
+  // PCINE-SDB (2026-12-10): PCI Northeast solid deck beams and box deck beams, PCINER-25-DB sheet DB 06 (equivalent strip, per beam)
+  if(p.type==="sdb") return sdbDF(p,geo,j);
   // cast-in-place slab: equivalent strip
   /* Art. 4.6.2.3 (AASHTO LRFD 10th Ed.), Eqs. 4.6.2.3-1 / -2: W = the physical edge-to-edge width of the bridge (geo.Wdeck),
      W1 = the lesser of W and 30 ft (one lane) or 60 ft (multiple lanes); N_L from the clear roadway (3.6.1.1.1). Engineer's decision
@@ -422,6 +425,45 @@ function memberDF0(p,geo,Kg,skew,j){
   const dS=12/Es, dM=12/Em;
   return {j,label,type,S,gM:Math.max(dS,dM),gV:Math.max(dS,dM),fatM:fat(dS),fatV:fat(dS),
     method:"strip",r:{dS,dM,Es,Em}};
+}
+
+/* stripE(L, geo): the equivalent strip widths of Art. 4.6.2.3 (AASHTO LRFD 10th Ed.), the cast-in-place slab's expressions above:
+   Es = 10 + 5 sqrt(L1 W1) (one lane, W1 = min(W, 30 ft); Eq. 4.6.2.3-1), Em = min(84 + 1.44 sqrt(L1 W1), 12 W / N_L) (two or more lanes,
+   W1 = min(W, 60 ft); Eq. 4.6.2.3-2); L1 = min(L, 60 ft); W = the physical edge-to-edge width geo.Wdeck; E in inches. */
+function stripE(L,geo){
+  const L1=Math.min(L,60), W1s=Math.min(geo.Wdeck,30), W1m=Math.min(geo.Wdeck,60);
+  const EmA=84+1.44*Math.sqrt(L1*W1m), EmB=12*geo.Wdeck/Math.max(1,geo.NL);
+  return {L1,W1s,W1m,Es:10+5*Math.sqrt(L1*W1s),EmA,EmB,Em:Math.min(EmA,EmB)};
+}
+/* PCINE-SDB (2026-12-10, engineer: "the distribution factors are calculated based on guidance from PCI"): solid deck beams and box deck
+   beams connected by reinforced closure joints, PCI Northeast "Northeast Deck Beam Guide Details" (PCINER-25-DB, 1st Ed., issued
+   12/15/2025), sheet DB 06 "Live load distribution for solid deck beams and box deck beams": the beams emulate a slab-type bridge, so the
+   equivalent strip E of AASHTO LRFD Art. 4.6.2.3 (cross-section a) is used (stripE):
+     interior beam   LLDF = (beam spacing) / E; with unequal spacings, the larger of the beam's two center-to-center spacings to its
+                     abutting beams (DB 06, "mixing of multiple beam or joint widths");
+     fascia beam     LLDF = X / E, X = the tributary width of the strip supported by the fascia beam plus half the joint to the first
+                     interior beam, the strip located at the inside face of the barrier or curb: X = o - r + S_1 / 2 (o = deck edge to the
+                     fascia beam's centerline, r = deck edge to the traffic face, S_1 / 2 = the fascia beam's centerline to the joint's
+                     centerline; the joint centerline taken at mid-bay, exact for adjacent beams of equal width); X not less than 0.
+   Units: S, X in ft, E in in: g = 12 S / E. The same factor for moment and shear (DB 06: "these LLDFs should be used for both moment and
+   shear design"). One lane g1 = 12 S / Es, two or more g2 = 12 S / Em, g = max(g1, g2), as the cast-in-place slab here (the multiple
+   presence is in the strip widths, C4.6.2.3). No skew reduction (DB 06 gives none; the optional Eq. 4.6.2.3-3 reduction is not taken, as
+   the cast-in-place slab here: conservative). Fatigue: g1 / 1.2 (C3.6.1.1.2), as the slab. Returns the memberDF record with method
+   "PCI DB 06 strip", S (interior: the spacing used; fascia: X), r: { Es, Em, g1, g2, X | Smax, Sa, Sb, ... } and the strip record E. */
+function sdbDF(p,geo,j){
+  const type=memberType(p,j), label="B"+(j+1), E=stripE(p.L,geo), fat=(one)=>one/1.2;
+  let r;
+  if(type==="int"){
+    const Sa=p.spacings[j-1], Sb=p.spacings[j], Smax=Math.max(Sa,Sb);
+    r={Sa,Sb,Smax,w:Smax};
+  } else {
+    const side=(j===0)?"L":"R", o=side==="L"?p.OL:p.OR, rr=side==="L"?p.rL:p.rR, S1=side==="L"?p.spacings[0]:p.spacings[p.spacings.length-1];
+    const X0=o-rr+S1/2, X=Math.max(0,X0);
+    r={side,o,rf:rr,S1,X0,X,w:X};
+  }
+  const g1=12*r.w/E.Es, g2=12*r.w/E.Em, g=Math.max(g1,g2);
+  Object.assign(r,{Es:E.Es,Em:E.Em,g1,g2,dS:g1,dM:g2});
+  return {j,label,type,S:r.w,E,gM:g,gV:g,fatM:fat(g1),fatV:fat(g1),fatOneM:g1,fatOneV:g1,method:"PCI DB 06 strip",r};
 }
 
 /* Inputs that make the equations divide by zero or go non-finite. Blank fields read as 0.
@@ -690,6 +732,7 @@ const STEPS=(function(){
       otherFinal(w, md, ['\\frac{W_{e}}{14}r_{M}', `${n4(md.gWe)}(${rM})`, T2d], ['\\frac{W_{e}}{14}r_{M}', `${n4(md.gWe)}(${rM})`, T2d], ['g_{lever,1}r_{V}', `${n4(l1)}(${fV})`, T3b], ['g_{V,2}r_{V}', `${n4(md.vE)}(${fV})`, T3b]);
       return md;
     }
+    if (q.type === 'sdb') { sdb(w, q, geo, md); return md; }
     // slab, Art. 4.6.2.3
     const r = md.r, L1 = Math.min(L, 60), W1 = Math.min(geo.Wdeck, 30), W1m = Math.min(geo.Wdeck, 60), FR = `${ED} Art. 3.6.1.4.3b, C3.6.1.1.2`;
     w.add({ id: 'Es', label: 'Equivalent strip width, one lane loaded (L_1 = min(L, 60 ft), W_1 = min(W, 30 ft), W = edge-to-edge width)', sym: 'E', eq: '10 + 5\\sqrt{L_{1}W_{1}}', sub: `10 + 5\\sqrt{${n2(L1)}(${n2(W1)})}`, value: r.Es, unit: 'in', d: 1, ref: `${ED} Eq. 4.6.2.3-1` });
@@ -701,10 +744,35 @@ const STEPS=(function(){
     w.add({ id: 'fatM', label: `${md.label}: fatigue factor (one lane, multiple presence 1.2 removed)`, sym: 'g_{fat}', eq: '\\frac{g_{1}}{1.2}', sub: `\\frac{${n4(r.dS)}}{1.2}`, value: md.fatM, unit: '', d: 4, ref: FR });
     return md;
   }
-  return { ED, geometry, skew, emp, lever, rigid, member, withC, other };
+  /* sdb(w, q, geo, md, o): PCINE-SDB, the worked steps of sdbDF's member md (PCI Northeast deck beams, PCINER-25-DB sheet DB 06): the strip
+     widths, the spacing or X, g1, g2, g and the fatigue factor. o (optional): { ref } the citation of the PCI sheet (default below). Ids:
+     Es, Em, S (interior: Sa, Sb, S) or X (fascia), g1, g2, gM, gV, fatM. Every value is a field of md (nothing computed again). */
+  const DB06 = 'PCI Northeast PCINER-25-DB (12/15/2025) sheet DB 06';
+  function sdb(w, q, geo, md, o) {
+    const r = md.r, E = md.E, ref = (o && o.ref) || DB06, ext = md.type === 'ext', sym = ext ? 'X' : 'S';
+    w.add({ id: 'Es', label: 'Equivalent strip width, one lane loaded (L_1 = min(L, 60 ft), W_1 = min(W, 30 ft), W = edge-to-edge width)', sym: 'E_{1}', eq: '10 + 5\\sqrt{L_{1}W_{1}}', sub: `10 + 5\\sqrt{${n2(E.L1)}(${n2(E.W1s)})}`, value: E.Es, unit: 'in', d: 1, ref: `${ED} Eq. 4.6.2.3-1; ${ref}` });
+    w.add({ id: 'Em', label: 'Equivalent strip width, two or more lanes loaded (W_1 = min(W, 60 ft))', sym: 'E_{2}', eq: '\\min\\left(84 + 1.44\\sqrt{L_{1}W_{1}}, \\frac{12W}{N_{L}}\\right)', sub: `\\min\\left(84 + 1.44\\sqrt{${n2(E.L1)}(${n2(E.W1m)})}, \\frac{12(${n2(geo.Wdeck)})}{${geo.NL}}\\right)`, value: E.Em, unit: 'in', d: 1, ref: `${ED} Eq. 4.6.2.3-2; ${ref}`,
+      note: `W = ${n2(geo.Wdeck)} ft, the physical edge-to-edge width; N_L = ${geo.NL} from the clear roadway (Art. 3.6.1.1.1).` });
+    if (!ext) {
+      w.add({ id: 'S', label: `${md.label}: beam spacing used, the larger of the beam's two center-to-center spacings to the abutting beams`, sym: 'S', eq: '\\max(S_{a}, S_{b})', sub: `\\max(${n3(r.Sa)}, ${n3(r.Sb)})`, value: r.Smax, unit: 'ft', d: 3, ref,
+        note: 'DB 06: interior beam LLDF = (beam spacing) / E; with mixed beam or joint widths, the larger of the two spacings.' });
+    } else {
+      const sd = r.side === 'L' ? 'L' : 'R';
+      w.add({ id: 'X', label: `${md.label} (fascia beam): width of the strip it carries, from the traffic face (inside face of the barrier or curb) to the centerline of the joint to the first interior beam`, sym: 'X', eq: `o_{${sd}} - r_{${sd}} + \\frac{S_{1}}{2} \\ge 0`, sub: `${n2(r.o)} - ${n2(r.rf)} + \\frac{${n3(r.S1)}}{2}`, value: r.X, unit: 'ft', d: 3, ref,
+        note: `DB 06: fascia beam LLDF = X / E, X the tributary width of the strip supported by the fascia beam and half the joint to the first interior beam, with the strip at the inside face of the barrier or curb. o = deck edge to the fascia beam's centerline, r = deck edge to the traffic face; the joint's centerline is taken at mid-bay (exact for beams of equal width).${r.X0 < 0 ? ' X < 0 (the traffic face is beyond the joint): X = 0.' : ''}` });
+    }
+    w.add({ id: 'g1', label: 'One lane loaded', sym: 'g_{1}', eq: `\\frac{12\\,${sym}}{E_{1}}`, sub: `\\frac{12(${n3(r.w)})}{${n2(E.Es)}}`, value: r.g1, unit: '', d: 4, ref });
+    w.add({ id: 'g2', label: 'Two or more lanes loaded', sym: 'g_{2}', eq: `\\frac{12\\,${sym}}{E_{2}}`, sub: `\\frac{12(${n3(r.w)})}{${n2(E.Em)}}`, value: r.g2, unit: '', d: 4, ref });
+    w.add({ id: 'gM', label: `${md.label}: live-load distribution factor for moment`, sym: 'g_{M}', eq: '\\max(g_{1}, g_{2})', sub: `\\max(${n4(r.g1)}, ${n4(r.g2)})`, value: md.gM, unit: '', d: 4, ref,
+      note: 'The multiple presence factor is in the strip widths (C4.6.2.3). No skew reduction (DB 06 gives none; the optional Eq. 4.6.2.3-3 factor is not taken: conservative).' });
+    w.add({ id: 'gV', label: `${md.label}: live-load distribution factor for shear (the moment factor)`, sym: 'g_{V}', eq: 'g_{M}', sub: '', value: md.gV, unit: '', d: 4, ref, note: 'DB 06: these LLDFs are used for both moment and shear design.' });
+    w.add({ id: 'fatM', label: `${md.label}: fatigue factor (one lane, multiple presence 1.2 removed)`, sym: 'g_{fat}', eq: '\\frac{g_{1}}{1.2}', sub: `\\frac{${n4(r.g1)}}{1.2}`, value: md.fatM, unit: '', d: 4, ref: `${ED} Art. 3.6.1.4.3b, C3.6.1.1.2` });
+    return md;
+  }
+  return { ED, geometry, skew, emp, lever, rigid, member, withC, other, sdb, DB06 };
 })();
 
 window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
   memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
-  rigidMethod,memberDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
+  rigidMethod,memberDF,stripE,sdbDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();

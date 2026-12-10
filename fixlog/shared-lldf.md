@@ -205,3 +205,48 @@ Tests: `node tests/engine/run.mjs lldf` (hash harness against lldf.html before t
 - **Governing provision:** AASHTO LRFD 10th Ed. (2024) C4.6.2.2.1 (a representative spacing where it is not uniform).
 - **Check case:** tests/engine/lldf-savg.test.mjs: type (k), bays 8 / 10 / 12 / 8 ft, L 120 ft, t_s 8 in, K_g 1,255,067 in⁴: interior g_M 0.6832 / 0.7891 / 0.7367 → 0.7101 (S_avg = 9.5 ft), g_V → 0.9180; exteriors unchanged. Uniform spacing: identical with and without the flag for every type.
 - **Who loads it, tests run (CLAUDE.md §3):** `lldf.html` (sets the flag: the changes above); `apps/steel-bridge/index.html` via engine/lldf.js (does not set it: results unchanged; the test asserts the adapter has no `spacingBasis`). The full engine run was run.
+
+## 2026-12-10 — PR: claude/lldf-pcine-sdb (PCINE-SDB) — new cross-section type `sdb`: PCI Northeast solid / box deck beams, live-load distribution per PCI sheet DB 06   [CALCULATION ADDITION: a new type only; every existing type unchanged]
+- **Why:** engineer, 2026-12-10: "Lets make sure the distribution factors are calculated based on guidance from pci. We should also update the lldf app as well to include this beam type". PCI Northeast published solid deck beams (and box / spread box deck beams) in "Northeast Deck Beam Guide Details", report PCINER-25-DB, 1st Ed., issue date 12/15/2025 (www.pci.org, PCINE technical resources, bridge). Sheet DB 06 gives their live-load distribution; the FAQ: "Solid deck beams and box deck beams are detailed to emulate a solid slab bridge, therefore typical distribution factors do not apply … See Detail Sheet DB 06".
+- **Where / before → after** (search `PCINE-SDB`):
+  - Header comment: the type list `'a'|…|'slab'` gains `'sdb'`; "Loaded by" gains `apps/ps-bridge/index.html` (it already loaded the file; the PS Bridge PR that uses `stripE` / `sdbDF` follows).
+  - `FAMILY`: `slab:"Cast-in-place slab"}` → `slab:"Cast-in-place slab",sdb:"PCI Northeast solid / box deck beams"}`.
+  - `memberDF0(p,geo,Kg,skew,j)`: before `// cast-in-place slab: equivalent strip` new line `if(p.type==="sdb") return sdbDF(p,geo,j);`. Before: a type `sdb` did not exist (it would have fallen into the slab strip).
+  - New, before `/* Inputs that make the equations divide by zero`:
+    ```
+    function stripE(L,geo){
+      const L1=Math.min(L,60), W1s=Math.min(geo.Wdeck,30), W1m=Math.min(geo.Wdeck,60);
+      const EmA=84+1.44*Math.sqrt(L1*W1m), EmB=12*geo.Wdeck/Math.max(1,geo.NL);
+      return {L1,W1s,W1m,Es:10+5*Math.sqrt(L1*W1s),EmA,EmB,Em:Math.min(EmA,EmB)};
+    }
+    function sdbDF(p,geo,j){
+      const type=memberType(p,j), label="B"+(j+1), E=stripE(p.L,geo), fat=(one)=>one/1.2;
+      let r;
+      if(type==="int"){ const Sa=p.spacings[j-1], Sb=p.spacings[j], Smax=Math.max(Sa,Sb); r={Sa,Sb,Smax,w:Smax}; }
+      else { const side=(j===0)?"L":"R", o=side==="L"?p.OL:p.OR, rr=side==="L"?p.rL:p.rR, S1=side==="L"?p.spacings[0]:p.spacings[p.spacings.length-1];
+        const X0=o-rr+S1/2, X=Math.max(0,X0); r={side,o,rf:rr,S1,X0,X,w:X}; }
+      const g1=12*r.w/E.Es, g2=12*r.w/E.Em, g=Math.max(g1,g2);
+      Object.assign(r,{Es:E.Es,Em:E.Em,g1,g2,dS:g1,dM:g2});
+      return {j,label,type,S:r.w,E,gM:g,gV:g,fatM:fat(g1),fatV:fat(g1),fatOneM:g1,fatOneV:g1,method:"PCI DB 06 strip",r};
+    }
+    ```
+    `stripE` is the cast-in-place slab's own strip expression (the slab branch is unchanged and does not call it).
+  - Worked steps (`STEPS`): `other(q, geo, sk, md, w)` gains, before `// slab, Art. 4.6.2.3`, `if (q.type === 'sdb') { sdb(w, q, geo, md); return md; }`; new `sdb(w, q, geo, md, o)` and `DB06` (the citation 'PCI Northeast PCINER-25-DB (12/15/2025) sheet DB 06'), exported with `STEPS` (`return { …, other, sdb, DB06 }`). Step ids: `Es`, `Em`, `S` (interior: max(S_a, S_b)) or `X` (fascia: o − r + S_1/2), `g1`, `g2`, `gM`, `gV` (= g_M), `fatM`.
+  - Export: `window.SharedLLDF` gains `stripE, sdbDF`.
+  - `skewFactors`: unchanged; for `sdb` (not a box, not a beam-slab) it returns no skew factor (`active:false`), as for the slab.
+- **The method (PCINER-25-DB sheet DB 06 "Live load distribution for solid deck beams and box deck beams", paraphrased):** use the equivalent strip width for slab-type bridges, AASHTO LRFD Art. 4.6.2.3 (cross-section a), on the assumption that beams properly connected with distribution reinforcement emulate a slab-type bridge. (1) E per lane; (2) interior LLDF = (beam spacing) / E; (3) fascia LLDF = X / E, X the tributary width of the equivalent strip supported by the fascia beam plus half the joint width between the fascia beam and the first interior beam, with the strip at the inside face of the barrier or curb; these LLDFs for both moment and shear. Mixed beam or joint widths: for each beam, the center-to-center spacings to each abutting beam, the larger used. Spread box deck beams: Art. 4.6.2.2 beam-slab (cross-section b) — not this type (lldf.html type b/c).
+- **Decisions (stated in the tool, lldf.html notes and worked steps; CLAUDE.md §6):**
+  - D1 X = o − r + S_1/2 (o deck edge → fascia beam CL, r deck edge → traffic face, the joint's CL at mid-bay: exact for beams of equal width; with unequal widths the true CL is off by (b_1 − b_2)/4). DB 06's figure labels X "distance from centerline of fascia beam to centerline of joint", but its text (above) and the figure's strip at the barrier face define the strip from the traffic face to the joint's CL; the text is followed. X < 0 (the face beyond the joint) → X = 0 with a warning.
+  - D2 g = max(12w/E_1, 12w/E_2) (w = S or X), as the cast-in-place slab here (the multiple presence factor is in the strip widths, C4.6.2.3); a one-lane roadway is not special-cased (as the slab).
+  - D3 no skew factor: DB 06 gives none; Eq. 4.6.2.3-3 (r = 1.05 − 0.25 tan θ ≤ 1.0, "may") is not taken (conservative), as the slab.
+  - D4 fatigue = g_1/1.2 (C3.6.1.1.2, Art. 3.6.1.4.3b), as the slab; g_V = g_M (DB 06).
+- **Governing provisions:** AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.3, Eqs. 4.6.2.3-1 and 4.6.2.3-2, C4.6.2.3; Art. 3.6.1.1.1; Art. 3.6.1.4.3b, C3.6.1.1.2; PCI Northeast PCINER-25-DB (1st Ed., 12/15/2025) sheets DB 02, DB 06, DB 09 and the FAQ.
+- **Check case (tests/engine/lldf-sdb.test.mjs):** 7 PCINE SDB48-15 beams (47.5 in) with the 13.5 in minimum conventional (4 ksi, #5 hooked bars) closure joint of DB 09 → 61 in = 5'-1" on centers (DB 02), L = 37.5 ft (DB 03 preliminary span 2.5 D), deck edges at the fascia beams' outer faces (o = 47.5/24 = 1.979167 ft), 18 in barriers (r = 1.5 ft).
+  - W = 2(1.979167) + 6(5.083333) = 34.458333 ft; roadway 31.458 ft → N_L = 2.
+  - E_1 = 10 + 5√(37.5 × 30) = 10 + 5(33.5410) = **177.705 in**; E_2 = min(84 + 1.44√(37.5 × 34.4583), 12(34.4583)/2) = min(84 + 1.44(35.9470), 206.75) = **135.764 in**.
+  - Interior (B2–B6): S = 5.0833 ft; g_1 = 12(5.0833)/177.705 = 0.3433; g_2 = 61/135.764 = **0.4493 = g_M = g_V**; fatigue 0.3433/1.2 = 0.2861.
+  - Fascia (B1, B7): X = 1.979167 − 1.5 + 5.083333/2 = 3.020833 ft; g_1 = 36.25/177.705 = 0.2040; g_2 = 36.25/135.764 = **0.2670 = g_M = g_V**; fatigue 0.1700.
+  - Before: no such type (the same beams as type (g), I/J of the solid rectangle, gave 0.2716 / 0.4753 in PS Bridge's check case of #1986; the PS Bridge change to DB 06 is its own PR).
+  - Mixed spacings (two 7 in UHPC joints, 4'-6 1/2"): B2, B3 use max(5.0833, 4.5417) = 5.0833 ft.
+- **Who loads it, tests run (CLAUDE.md §3):** `lldf.html` (offers the type: fixlog/lldf.md PCINE-SDB); `apps/steel-bridge/index.html` (never sets type `sdb`: results unchanged); `apps/ps-bridge/index.html` (does not call the new functions yet: results unchanged). The full engine suite (`node tests/engine/run.mjs`) and the LLDF, steel and PS lldf smokes were run (PR description).
+- **Saved data:** none changed (a new value of the existing `type` input only). **Other copies:** none.
