@@ -350,12 +350,29 @@
       page: s === 36 ? 193 : 194, wNom: s, w, voids: vs.map(([x, d]) => ({ x, d })), keys: { dwg: '10.1.9', page: 198 }, strands: s === 36 ? { dwg: '10.1.7', page: 196 } : { dwg: '10.1.8', page: 197 } };
       mdAdd(`MassDOT ${b}`, vs.length ? { deck: true, h, w, A, I, yb, bw: w - ds.reduce((p, q) => p + q, 0), voids: vs.length, voidD: Math.max(...ds), src }
         : { deck: true, h, w, A, I, yb, bw: w, solid: true, src }); });
+  /* PCINE-SDB (2026-12-10, engineer's request "PCI Northeast has a new beam type, solid deck beams ... add the beam type"): PCI Northeast,
+     Northeast Deck Beam Guide Details, PCINER-25-DB, 1st Ed., sheet DB 03 "Section properties - solid deck beams" (issue date 12/15/2025):
+     [W series, W, rows [D, A, I, y_b, weight (plf)]] as printed; y_t = D - y_b, S_t = I / y_t and S_b = I / y_b agree with the printed
+     columns to rounding. Interior beams (sheet note 7: fascia beams about the same). The printed weight of SDB48-21, 1,051 plf, is not
+     A x 150 pcf = 1,017 plf (every other row is, within 0.5 plf): kept in src.plf only; the self-weight is A w_c as for every section.
+     Drawn as the W x D rectangle (the engine's deck outline): the shear keys and the 3/4 in chamfers of sheet DB 01 are not drawn (the sheet's
+     A is 1.4 to 2.9 % below the rectangle's). Strands (sheet DB 08): straight only, the bottom row 2 1/2 in above the soffit, a 2 x 2 in grid
+     (rowGrid). Live load distribution: the app's own for solid deck slabs, type (f) / (g) (PS-36); the guide's sheet DB 06 recommends the
+     equivalent strip (pcineNote). Not searched by Auto design (engine/autodesign.js, the MassDOT sections only for MassDOT). */
+  const PCINE_SDB = [['48', 47.5, [[12, 562, 6823, 5.99, 585], [15, 700, 13292, 7.49, 729], [18, 839, 22912, 8.99, 874], [21, 976, 36309, 10.49, 1051]]],
+    ['44', 43.5, [[12, 514, 6247, 5.99, 535], [15, 640, 12167, 7.49, 667], [18, 766, 20970, 8.99, 798], [21, 892, 33222, 10.49, 929]]],
+    ['40', 39.5, [[12, 466, 5671, 5.99, 485], [15, 580, 11042, 7.49, 604], [18, 694, 19026, 8.99, 723], [21, 808, 30135, 10.49, 842]]],
+    ['36', 35.5, [[12, 418, 5095, 5.99, 435], [15, 520, 9917, 7.49, 542], [18, 622, 17082, 8.99, 648], [21, 724, 27048, 10.49, 754]]]];
+  PCINE_SDB.forEach(([s, w, rows]) => rows.forEach(([h, A, I, yb, plf]) => { const b = `SDB${s}-${h}`;
+    mdAdd(`PCINE ${b}`, { deck: true, h, w, A, I, yb, bw: w, solid: true,
+      src: { owner: 'PCINE', fam: 'solid', beam: b, doc: 'PCINER-25-DB', dwg: 'DB 03', issued: '12/15/2025', w, wNom: +s, plf, voids: [], keys: { dwg: 'DB 01' }, strands: { dwg: 'DB 08' } } }); }));
 
   /* group(name): the girder picker's group (optgroup) of a library name, by owner (PS-37) */
   const GROUP_MD = { nebt: 'MassDOT — NEBT (dwg 9.1.4)', nedbt: 'MassDOT — NEDBT (dwg 11.1.3)', nextf: 'MassDOT — NEXT F (dwg 9.2.3)', nextd: 'MassDOT — NEXT D (dwg 11.2.3)',
     spread: 'MassDOT — spread box beams (dwg 9.3.4 / 9.3.5)', adj: 'MassDOT — adjacent box beams (dwg 10.2.4 / 10.2.5)', slab: 'MassDOT — deck beams (dwg 10.1.4 / 10.1.5)', solid: 'MassDOT — deck beams (dwg 10.1.4 / 10.1.5)' };
+  const GROUP_PCINE = 'PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)';
   function group(name) {
-    if (Object.prototype.hasOwnProperty.call(MD, name)) return GROUP_MD[MD[name].src.fam];
+    if (Object.prototype.hasOwnProperty.call(MD, name)) return MD[name].src.owner === 'PCINE' ? GROUP_PCINE : GROUP_MD[MD[name].src.fam];   // PCINE-SDB
     if (STD[name]) return STD[name].box ? 'CTDOT — box beams (BDM plate 5.2.1b)' : 'CTDOT — voided slabs (BDM plates 5.1.1c / 5.1.2c)';
     if (name === 'Custom') return 'Custom';
     const e = typeof GIRDERS !== 'undefined' ? GIRDERS[name] : null;
@@ -432,6 +449,7 @@
   /* mdNote(g): the Section properties tab's note of a MassDOT section (HTML; '' for any other): the sheet, what is drawn, what is not */
   function mdNote(g) {
     const m = mdOf(g); if (!m) return ''; const [nm, e] = m, s = e.src, f = s.fam, f2 = v => fx(v, 2);
+    if (s.owner === 'PCINE') return `${nm}: A, I and y<sub>b</sub> from PCI Northeast, Northeast Deck Beam Guide Details ${s.doc}, sheet ${s.dwg} (issue date ${s.issued}), ${s.beam}, interior beam (sheet note 7: fascia beams about the same); solid, drawn as the ${f2(e.w)} × ${fx(e.h, 0)} in rectangle: the shear keys and the ¾ in chamfers of sheet ${s.keys.dwg} not drawn. ${pcineSec(nm)}`;   // PCINE-SDB
     const head = `${nm}: A, I and y<sub>b</sub> from MassDOT Bridge Manual Part II dwg ${s.dwg} (p. ${s.page}), ${s.beam}`;
     if (f === 'nebt' || f === 'nedbt') return `${head}${s.ybPrinted ? ` (y<sub>b</sub> = ${f2(e.yb)} in: the sheet prints ${f2(s.ybPrinted)} in, a misprint; its y<sub>t</sub> = 33.60 in, the depth and S<sub>b</sub> = I / y<sub>b</sub> = 25,944 in³ give 46.40 in)` : ''}. Drawn with the sheet's flange tapers, web fillets and corner radii.`;
     if (f === 'nextf' || f === 'nextd') { const x = g.nxw || {};
@@ -452,6 +470,7 @@
        rowNote(name)  the Girders & strands tab's note (HTML; '' for any other section); extrapText(name) the 48 in box flag ('' otherwise) */
   function rowGrid(name) {
     const e = Object.prototype.hasOwnProperty.call(MD, name) ? MD[name] : null; if (!e) return null; const s = e.src, f = s.fam;
+    if (s.owner === 'PCINE') return { first: 2.5, step: 2, dwg: s.strands.dwg, owner: 'PCINE', extrap: false };   // PCINE-SDB: sheet DB 08 (bottom row 2½ in, the 2 × 2 in grid)
     return { first: ['nebt', 'nedbt', 'nextf', 'nextd'].includes(f) ? 2.5 : 2.25, step: 2, dwg: s.strands.dwg, page: s.strands.page, extrap: (f === 'adj' || f === 'spread') && s.wNom === 48 };
   }
   const extrapText = name => { const r = rowGrid(name); return r && r.extrap ? `The MassDOT strand pattern sheets for box beams (dwg ${r.dwg}, p. ${r.page}) draw the 36 in box: the strand pattern of this 48 in box (bottom row 2¼ in, 2¾ in to the outer face, the 2 in grid) is extrapolated from that sheet, not shown on a MassDOT sheet; to be confirmed.` : ''; };
@@ -460,10 +479,12 @@
     const idx = b.rows.map((q, i) => i).filter(i => isObj(b.rows[i])).sort((i, j) => (+b.rows[i].y || 0) - (+b.rows[j].y || 0) || i - j), ch = [];
     idx.forEach((i, k) => { const y = R2(r.first + r.step * k), q = b.rows[i]; if (+q.y !== y) { ch.push([i, `row ${i + 1} y = ${q.y} → ${y} in`]); q.y = y; } });
     if (!ch.length) return '';
+    if (r.owner === 'PCINE') return `Strand rows moved to the PCI Northeast strand grid of ${b.girder} (the bottom row ${r.first} in above the soffit, then every 2 in; PCINER-25-DB sheet ${r.dwg}): ${ch.sort((p, q) => p[0] - q[0]).map(c => c[1]).join(', ')}. The counts are kept: check the strand fit on the Girders & strands tab.`;   // PCINE-SDB
     return `Strand rows moved to the MassDOT row heights of ${b.girder} (PS-41: the bottom row ${r.first} in above the soffit, then every 2 in; dwg ${r.dwg}, p. ${r.page}): ${ch.sort((p, q) => p[0] - q[0]).map(c => c[1]).join(', ')}. The counts are kept: check the strand fit on the Girders & strands tab.${r.extrap ? ' ' + extrapText(b.girder) : ''}`;
   }
   function rowNote(name) {
     const r = rowGrid(name); if (!r) return '';
+    if (r.owner === 'PCINE') return `PCI Northeast strand grid (PCINER-25-DB sheet ${r.dwg}, strand layout notes): straight strands only (no draped strands), debonding allowed (AASHTO LRFD 5.9.4.3.3); the bottom row ${r.first} in above the soffit and the rows above every 2 in (${[0, 1, 2].map(k => R2(r.first + 2 * k)).join(' / ')} in), on the 2 × 2 in grid; a section chosen from this group moves the rows to these heights (counts kept).`;   // PCINE-SDB
     return `MassDOT strand rows (PS-41): the bottom row ${r.first} in above the soffit and the rows above every 2 in (${[0, 1, 2].map(k => R2(r.first + 2 * k)).join(' / ')} in), as on dwg ${r.dwg} (p. ${r.page}); a section chosen from this group moves the rows to these heights (counts kept).${r.extrap ? ` <b>${extrapText(name)}</b>` : ''}`;
   }
 
@@ -494,6 +515,26 @@
   }
   const noTopText = inp => noTop(inp) ? `No cast-in-place topping is entered for this ${inp.girder} (deck thickness t<sub>s</sub> = 0, PS-42): the type (k) distribution factor equations are evaluated with t<sub>s</sub> = 0 in their deck-slab term K<sub>g</sub> / (12 L t<sub>s</sub>³), so the moment distribution factor comes out very large and is likely very conservative. Add the topping (deck thickness t<sub>s</sub>, <a href="#" data-goin="xsec">Cross-section tab</a>) or review the distribution factor by hand (for example a refined analysis) and enter it (<a href="#" data-goin="loads">Loads tab</a>).` : '';
 
+  /* PCINE-SDB (2026-12-10): the notes of a PCI Northeast solid deck beam (HTML; '' for any other section), stated in the tool (CLAUDE.md §6):
+       pcineSec(name)  the section properties: the sheet's full-depth values are used (the guide's ½ in grinding allowance not deducted); the
+                       SDB48-21 printed weight. Shown with the Section properties note (mdNote).
+       pcineDf(name)   the live load distribution: the guide's sheet DB 06 (AASHTO LRFD 4.6.2.3 equivalent strip) against the app's type (f) / (g)
+                       (PS-36). Shown on the Loads & LLDF tab's distribution factor card (ui/loads.js, #pcineDfNote).
+       pcineNote(name) both, and Auto design: shown on the Girders & strands tab (ui/inputs.js, #secPcineNote) and in the Report's assumptions. */
+  const isPcine = name => typeof name === 'string' && Object.prototype.hasOwnProperty.call(MD, name) && MD[name].src.owner === 'PCINE';
+  function pcineSec(name) {
+    if (!isPcine(name)) return ''; const s = MD[name].src;
+    return 'Grinding allowance: the guide (sheet DB 01, general notes) allows a ½ in concrete grinding allowance at the longitudinal joints and then says to assume the loss of ½ in of the beam top in the section properties (with the full thickness for the beam weight). '
+      + 'The app uses the sheet\'s full-depth A, I and y<sub>b</sub> as printed (no ½ in deducted); where the grinding allowance is used, enter the reduced section as a Custom section.'
+      + (s.plf && Math.abs(s.plf - MD[name].A / 144 * 150) > 5 ? ` The sheet prints a weight of ${fx(s.plf, 0)} plf for ${s.beam}; A × 150 pcf = ${fx(MD[name].A / 144 * 150, 0)} plf (every other row of the sheet agrees with A × 150 pcf): the app's self-weight is A w<sub>c</sub>, as for every section.` : '');
+  }
+  function pcineDf(name) {
+    if (!isPcine(name)) return '';
+    return 'Live load distribution: the guide (sheet DB 06) recommends, for solid deck beams connected with distribution reinforcement so that they act as a slab, the equivalent strip of AASHTO LRFD Art. 4.6.2.3 (slab-type bridges, cross-section a): interior beams LLDF = beam spacing / E; fascia beams LLDF = X / E, X the width from the fascia beam to the centre of the first joint with the strip at the inside face of the barrier or curb; the same factor for moment and shear. '
+      + 'The app computes the AASHTO type (f) / (g) equations of Table 4.6.2.2.1-1 for every solid deck slab (PS-36, the engineer\'s decision of 2026-11-14), as for the MassDOT deck beams; to design with the guide\'s method, enter the distribution factors on the Loads tab.';
+  }
+  const pcineNote = name => (isPcine(name) ? `${pcineSec(name)} ${pcineDf(name)} Auto design does not search the PCI Northeast sections.` : '');
+
   install(); wrapVoids(); wrapMD(); wrapWeakJ();
-  window.PSBSections = { STD, LEGACY, MAP, ORDER_BOX, ORDER_SLAB, NEXT_FIX, NEXT_FT, WJ_ANCHOR, LIB, XCHK, xchk, uses, stamp, MD, ORDER_MD, group, rowGrid, applyRows, rowNote, extrapText, mdOf, mdHalf, mdVoids, mdNote, noTop, noTopText, roundPoly, nxW, install, migrate, items, tags, text, retiredMsg, sig, withLegacy, src, tbcNote, DOT_J, dotJ, outline, slabOf, stdOf, engineOf };
+  window.PSBSections = { isPcine, pcineSec, pcineDf, pcineNote, PCINE_SDB, GROUP_PCINE, STD, LEGACY, MAP, ORDER_BOX, ORDER_SLAB, NEXT_FIX, NEXT_FT, WJ_ANCHOR, LIB, XCHK, xchk, uses, stamp, MD, ORDER_MD, group, rowGrid, applyRows, rowNote, extrapText, mdOf, mdHalf, mdVoids, mdNote, noTop, noTopText, roundPoly, nxW, install, migrate, items, tags, text, retiredMsg, sig, withLegacy, src, tbcNote, DOT_J, dotJ, outline, slabOf, stdOf, engineOf };
 })();
