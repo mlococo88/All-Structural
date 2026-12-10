@@ -12059,6 +12059,37 @@ hashed, main vs branch).
 - **How verified:** new smoke `tests/smoke/ps-bridge-drawings-select.mjs` (6 passed); the existing PS drawings smokes and `ps-bridge-keepview`; `tests/check-syntax.mjs`.
 - **Other copies:** `apps/steel-bridge/ui/drawings.js` (the same functions; keep in step).
 
+## PSFIL-S (2026-12-10): the section-fill stipple moved to `shared/section-fill.js` (PR claude/shared-fill)   [PURE REFACTOR; no drawing changes]
+- **`apps/ps-bridge/ui/fills.js`**: `inPoly`, `hsh` and `stipple` replaced by a wrapper on `window.SharedSectionFill.stipple` (fixlog/shared-section-fill.md);
+  `index.html` loads `../../shared/section-fill.js` after `../../shared/dxf.js`. Anchor: `const stipple = (D, l, O, H)`.
+- Before:
+```js
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const hsh = (i, j, n) => { let x = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(n | 0, 2246822519 | 0); x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+  /* stipple(D, l, O, H): AR-CONC-like dots and small open triangles inside O and outside every hole of H, at the plotted size of D.k: at
+     most one in a 0.08 in (plotted) cell, placed and turned by a hash of the cell; each element only where it lies wholly in the region
+     (adapted copy of the Steel Bridge app's stipple, SFIL; holes added) */
+  function stipple(D, l, O, H) {
+    const xs = O.map(p => p[0]), ys = O.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    let s = 0.08 * D.k; while (((x1 - x0) / s + 1) * ((y1 - y0) / s + 1) > 40000) s *= 1.5;   // at most about 40 000 cells in one region
+    const r = 0.004 * D.k, o = { bg: true }, ok = Q => Q.every(q => inPoly(q[0], q[1], O) && !H.some(h => inPoly(q[0], q[1], h)));
+    for (let i = Math.floor(x0 / s); i <= Math.ceil(x1 / s); i++) for (let j = Math.floor(y0 / s); j <= Math.ceil(y1 / s); j++) {
+      const u = n => hsh(i, j, n), cx = (i + 0.15 + 0.7 * u(1)) * s, cy = (j + 0.15 + 0.7 * u(2)) * s;
+      if (u(3) < 0.12) continue;   // scattered: some cells empty
+      if (u(3) < 0.32) { const a = (0.014 + 0.008 * u(4)) * D.k, t = u(5) * 2 * Math.PI, T = [0, 1, 2].map(m => [cx + a * Math.cos(t + m * 2 * Math.PI / 3), cy + a * Math.sin(t + m * 2 * Math.PI / 3)]);
+        if (ok(T)) D.pline(l, T, true, undefined, o); }
+      else if (ok([[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]])) D.circle(l, cx, cy, r, o); }
+  }
+```
+- After:
+```js
+  /* stipple(D, l, O, H): AR-CONC-like dots and small open triangles inside O and outside every hole of H: shared/section-fill.js
+     (window.SharedSectionFill, PSFIL 2026-12-10: moved there unchanged from this file, with the Steel Bridge app's copy) */
+  const stipple = (D, l, O, H) => window.SharedSectionFill.stipple(D, l, O, H);
+```
+- **Check case:** 48 sheet DXFs hashed (sha-256) on origin/main and on this branch, identical: Steel Bridge (the default project and an 11-girder, 30° skew
+bridge with a sidewalk and fence) and PS Bridge (a new project, a two-span composite bridge, a BIII-36 box beam and an SIII-36 voided slab), each
+on paper D and B, fill off / color / hatch / both (same entity counts, e.g. steel default D hatch 9223 entities).
 ## 2026-12-10 — CKN-2: `tests/psbridge-compare.mjs` (harness B) runs the old app's engine through the new page's engine call   [tests only; no app change]
 - **Why:** the pending note CKN (2026-12-03): the harness reported differences in all 24 designs from the app-side §4 changes made after it was last brought up to date (LLDEF `cam.dLL` / `lldef.*`; INCL-1 `diagrams.<i>.M_StrI_neg` / `V_StrI_neg`; PCR `pcr.*`, `cont.svc.*`; SH-SP `shear.<i>.beta`, `Vc`, `phiVn`, `dc`, `sReq`, `VsReq`; EZX `relSteel.*`; HCMP `handling.comp.*`; the checks they change). Each module's own rule is checked by hand in its own test; the harness compares the moved engine (`engine/pbd-*.js`) with the old app's.
 - **Change** (anchors in the file, each with a comment):

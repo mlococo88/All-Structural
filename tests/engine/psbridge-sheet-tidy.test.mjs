@@ -13,7 +13,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'handoffs', 'rating-along'], UI = ['vizkit', 'strands', 'view3d', 'xsfig', 'plan', 'dash', 'summary', 'fills', 'sheets'];
-const W = loadShared('steps.js', 'barrier.js', 'dxf.js', ...PBD, ...ENG.map(n => path.join(APP, `engine/${n}.js`)), ...UI.map(n => path.join(APP, `ui/${n}.js`)));
+const W = loadShared('steps.js', 'barrier.js', 'dxf.js', 'section-fill.js', ...PBD, ...ENG.map(n => path.join(APP, `engine/${n}.js`)), ...UI.map(n => path.join(APP, `ui/${n}.js`)));
 W.PSBSections.install();
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, `${m}: ${a} vs ${b}`);
 function project(f) {

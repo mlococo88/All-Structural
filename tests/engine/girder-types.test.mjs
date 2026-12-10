@@ -9,7 +9,7 @@ import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 
 const ENG = f => path.join(ROOT, 'apps/steel-bridge/engine', f);
-const W = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', ENG('model.js'), ENG('sections.js'), ENG('owners.js'), ENG('lldf.js'), ENG('loads.js'), ENG('analysis.js'), ENG('framing.js'), ENG('drawings.js'));
+const W = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', 'section-fill.js', ENG('model.js'), ENG('sections.js'), ENG('owners.js'), ENG('lldf.js'), ENG('loads.js'), ENG('analysis.js'), ENG('framing.js'), ENG('drawings.js'));
 const M = W.SBDModel, J = o => JSON.parse(JSON.stringify(o));
 
 test('a saved project (no lines) reads as one type on its line; the other lines unassigned; nothing written', () => {

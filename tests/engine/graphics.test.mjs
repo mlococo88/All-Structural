@@ -11,7 +11,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 import { projectFromPayload, readPayload } from './an-fixture.mjs';
 
 const ENG = f => path.join(ROOT, 'apps/steel-bridge/engine', f), UI = f => path.join(ROOT, 'apps/steel-bridge/ui', f);
-const W = loadShared('units.js', 'steps.js', 'lldf.js', 'dxf.js', ENG('model.js'), ENG('owners.js'), ENG('sections.js'), ENG('lldf.js'), ENG('loads.js'), ENG('shear.js'), ENG('stiffeners.js'),
+const W = loadShared('units.js', 'steps.js', 'lldf.js', 'dxf.js', 'section-fill.js', ENG('model.js'), ENG('owners.js'), ENG('sections.js'), ENG('lldf.js'), ENG('loads.js'), ENG('shear.js'), ENG('stiffeners.js'),
   ENG('flexure.js'), ENG('framing.js'), ENG('crossframes.js'), ENG('drawings.js'), UI('graphics.js'));
 const X = W.SharedDxf, GR = W.SBDGraphics, M = W.SBDModel;
 const J = o => JSON.parse(JSON.stringify(o));

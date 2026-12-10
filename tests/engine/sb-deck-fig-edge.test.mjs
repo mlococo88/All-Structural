@@ -12,7 +12,7 @@ import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 
 const E = f => path.join(ROOT, 'apps/steel-bridge', f);
-const W = loadShared('units.js', 'steps.js', 'lldf.js', 'dxf.js', 'barrier.js', 'deck.js', ...['engine/model.js', 'engine/owners.js', 'engine/sections.js', 'engine/lldf.js', 'engine/loads.js', 'engine/shear.js',
+const W = loadShared('units.js', 'steps.js', 'lldf.js', 'dxf.js', 'section-fill.js', 'barrier.js', 'deck.js', ...['engine/model.js', 'engine/owners.js', 'engine/sections.js', 'engine/lldf.js', 'engine/loads.js', 'engine/shear.js',
   'engine/stiffeners.js', 'engine/flexure.js', 'engine/framing.js', 'engine/crossframes.js', 'engine/drawings.js', 'engine/deck.js', 'ui/deck.js'].map(E));
 const M = W.SBDModel, DK = W.SBDDeck, UI = W.SBDDeckUI, J = o => JSON.parse(JSON.stringify(o));
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m || ''}: ${a} vs hand ${b}`);

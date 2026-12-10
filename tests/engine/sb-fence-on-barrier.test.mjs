@@ -13,7 +13,7 @@ import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 
 const ENG = f => path.join(ROOT, 'apps/steel-bridge/engine', f);
-const W = loadShared('units.js', 'steps.js', 'lldf.js', 'dxf.js', 'barrier.js', ENG('model.js'), ENG('owners.js'), ENG('sections.js'), ENG('lldf.js'), ENG('loads.js'), ENG('shear.js'),
+const W = loadShared('units.js', 'steps.js', 'lldf.js', 'dxf.js', 'section-fill.js', 'barrier.js', ENG('model.js'), ENG('owners.js'), ENG('sections.js'), ENG('lldf.js'), ENG('loads.js'), ENG('shear.js'),
   ENG('stiffeners.js'), ENG('flexure.js'), ENG('framing.js'), ENG('crossframes.js'), ENG('drawings.js'));
 const M = W.SBDModel, DW = W.SBDDrawings, LD = W.SBDLoads, J = o => JSON.parse(JSON.stringify(o));
 const base = () => J(M.defaultProject());

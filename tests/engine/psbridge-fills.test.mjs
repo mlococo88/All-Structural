@@ -14,7 +14,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'handoffs', 'rating-along'], UI = ['vizkit', 'strands', 'view3d', 'xsfig', 'plan', 'dash', 'summary', 'fills', 'sheets'];
-const W = loadShared('steps.js', 'dxf.js', ...PBD, ...ENG.map(n => path.join(APP, `engine/${n}.js`)), ...UI.map(n => path.join(APP, `ui/${n}.js`)));
+const W = loadShared('steps.js', 'dxf.js', 'section-fill.js', ...PBD, ...ENG.map(n => path.join(APP, `engine/${n}.js`)), ...UI.map(n => path.join(APP, `ui/${n}.js`)));
 W.PSBSections.install();
 const X = W.SharedDxf, SH = W.PSBSheets, F = W.PSBFills, J = v => JSON.parse(JSON.stringify(v));
 const area = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a / 2); };

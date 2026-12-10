@@ -9,7 +9,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 import { projectFromPayload, readPayload } from './an-fixture.mjs';
 
 const E = f => path.join(ROOT, 'apps/steel-bridge', f);
-const FILES = ['units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', 'dxf.js'].concat(['engine/model.js', 'engine/sections.js', 'engine/flexure.js', 'engine/owners.js',
+const FILES = ['units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', 'dxf.js', 'section-fill.js'].concat(['engine/model.js', 'engine/sections.js', 'engine/flexure.js', 'engine/owners.js',
   'engine/lldf.js', 'engine/loads.js', 'engine/shear.js', 'engine/stiffeners.js', 'engine/analysis.js', 'engine/fatigue.js', 'engine/studs.js', 'engine/framing.js', 'engine/crossframes.js',
   'engine/constructibility.js', 'engine/rating.js', 'engine/drawings.js', 'ui/flexure.js', 'ui/loads.js', 'ui/shear.js', 'ui/rating.js', 'ui/constructibility.js', 'ui/graphics.js', 'ui/gfxa.js'].map(E));
 const W = loadShared(...FILES);
