@@ -94,10 +94,21 @@ test('saved data: curbW, curbH, ctState optional; export / import keeps them; in
   P.xs.sidewalks.curbW = null; P.xs.sidewalks.curbH = null; delete P.xs.ctState; assert.deepEqual([...M.validate(P).errors].map(e => e.path), []);
 });
 
+// RHMIN (2026-12-10, engineer: "they require 2 in min haunch"): RIDOT BDM 6.5.1 / 9.4.6 on this app's project: the default haunch 2 in passes;
+// 1.5 in warns, and the warning's rule row is the 'shall-check' RIDOT deck.hmin row, so the Summary's "Owner approvals / waivers needed" lists it as "Not met".
+test('RHMIN: RIDOT haunch 2 in minimum on this app (1.5 in warns; the waiver row is a shall row)', () => {
+  assert.equal(item(G.check(prj('RIDOT')), 'ridot.haunch'), undefined);
+  const q = item(G.check(prj('RIDOT', P => { P.deck.haunch = 1.5; })), 'ridot.haunch'); assert.ok(q, 'the warning');
+  assert.equal(q.level, 'warning'); assert.equal(q.rule, 'deck.hmin'); assert.equal(q.text, 'Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).');
+  assert.equal(OW.rule('RIDOT', q.rule).kind, 'shall-check');
+  assert.equal(item(G.check(prj('MassDOT', P => { P.deck.haunch = 1.5; })), 'ridot.haunch'), undefined);
+});
+
 test('steel owner-rules rows: where texts point at the live warning; deck.hmin (was deck.haunch); CTDOT spacing cites 2.5.4.1 and C2.5.4.1', () => {
   [['RIDOT', 'deck.oh'], ['RIDOT', 'deck.oh06'], ['CTDOT', 'deck.oh'], ['CTDOT', 'deck.min'], ['CTDOT', 'deck.hmin'], ['CTDOT', 'spacing'], ['MassDOT', 'sd.ratio'], ['MassDOT', 'xf.skew40'], ['MassDOT', 'xf.skew50'], ['MassDOT', 'sw.ext']]
     .forEach(([o, id]) => { const r = OW.rule(o, id); assert.ok(r, `${o} ${id}`); assert.match(r.where, /Live warning \(OGW 2026-11-30\): shared\/owner-geometry\.js/, `${o} ${id}`); assert.doesNotMatch(r.where, /Preliminary sizing: check/); });
   assert.equal(OW.rule('CTDOT', 'deck.haunch'), null); assert.equal(OW.rule('CTDOT', 'spacing').sec, 'V2 2.5.4.1 (four lines), C2.5.4.1 (9 ft, commentary)');
-  assert.equal(OW.RULES.rules.length, 128);   // 128 since HPSW (2026-12-03): RIDOT steel.hps added
+  assert.equal(OW.RULES.rules.length, 129);   // 128 since HPSW (2026-12-03): RIDOT steel.hps added; 129 since RHMIN (2026-12-10): RIDOT deck.hmin
+  const rh = OW.rule('RIDOT', 'deck.hmin'); assert.equal(rh.kind, 'shall-check'); assert.equal(rh.value, 2); assert.match(rh.where, /Live warning \(RHMIN 2026-12-10\): shared\/owner-geometry\.js/);
   assert.ok(SG);
 });

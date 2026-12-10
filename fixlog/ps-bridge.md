@@ -12250,3 +12250,13 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **Why:** engineer, 2026-12-10: the LL & DL app should mimic this app's closure-joint dead load, from one shared library (fixlog/shared-pcine-deckbeams.md).
 - **Where:** `index.html` script list: `'../../shared/pcine-deckbeams.js'` before `'engine/sections.js'`. `engine/sections.js`: the `const PCINE_SDB = [[…]]` literal (16 beams) → `const PCINE_SDB = window.SharedPcine.SDB;` (the same array). `engine/pcine.js`: `const KEY = {…}`, `const JOINT = {…}`, `const UHPC_WC = 0.155` and `function joint(S, b, h) {…}` → `const SP = window.SharedPcine, KEY = SP.KEY, JOINT = SP.JOINT, UHPC_WC = SP.UHPC_WC, …` and `const joint = SP.joint;` (the same values and expressions; joint() in its PCINE-FD form with the neighbour's width and depth, #1992).
 - **Check (no result change):** tests/engine/shared-pcine-deckbeams.test.mjs compares the shared table with sections.js at 0ffdace2 value for value and checks that `PSBSections.PCINE_SDB` is the shared array; the PCINE-SDB-2 check case (G4 w_NC 0.32246, G1 0.21123 klf) is unchanged in tests/engine/psbridge-pcine.test.mjs; the whole engine suite and tests/smoke/ps-bridge-pcine.mjs pass.
+
+## 2026-12-10 — RHMIN — RIDOT minimum haunch 2 in (shared owner geometry rule) is a "shall" row   [CALCULATION CHANGE, §4: a new check]
+### Where / before / after
+- `engine/ownergeo.js` `SHALL`. Before: `RIDOT: ['deck.oh']`. After: `RIDOT: ['deck.oh', 'deck.hmin']`.
+- The rule is new in `shared/owner-geometry.js` (fixlog/shared-owner-geometry.md RHMIN): RIDOT BDM (April 2026) 6.5.1, 9.4.6, haunch ≥ 2 in for a
+  cast-in-place deck (this app's t_h of the deck types).
+### Check case
+- RIDOT, CIP deck, t_h = 1.5 in: warning "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).", a shall exceedance; t_h = 2 in: none.
+### How verified
+- `QUICK=1 node tests/engine/run.mjs psbridge-owner-geo psbridge-model owner-geometry`, smoke `ps-bridge-owner-geo`.

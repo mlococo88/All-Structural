@@ -21,7 +21,7 @@ function geo(o) {
 
 test('the rule table: owners, articles, a text and a builder for every rule; cite(); no rule for AASHTO', () => {
   assert.equal(S.check('AASHTO', geo()), null); assert.deepEqual([...S.rules('AASHTO')], []);
-  assert.deepEqual([...S.rules('RIDOT').map(r => r.id)], ['deck.oh', 'deck.oh06', 'br.width']);
+  assert.deepEqual([...S.rules('RIDOT').map(r => r.id)], ['deck.oh', 'deck.oh06', 'br.width', 'deck.hmin']);
   assert.deepEqual([...S.rules('CTDOT').map(r => r.id)], ['deck.oh', 'sw.min', 'deck.min', 'deck.hmin', 'nb.min', 'sp.min', 'skew.butt', 'sd.mand', 'road.28', 'curb.h']);
   assert.deepEqual([...S.rules('MassDOT').map(r => r.id)], ['skew.std', 'skew.ps45', 'sd.ratio', 'deck.tab', 'sw.ubiu', 'oh.tab', 'sw.slab', 'sw.ext']);
   S.RULES.forEach(r => { assert.ok(r.text && r.sec && typeof r.run === 'function', r.id); assert.ok(S.EDITION[r.owner]); });
@@ -30,7 +30,7 @@ test('the rule table: owners, articles, a text and a builder for every rule; cit
 
 test('each number once: the Steel Bridge owner-rules rows of the same rules hold the shared values (Auto design reads those rows)', () => {
   const v = (o, id) => JSON.parse(JSON.stringify(OW.rule(o, id).value)), sv = (o, id) => JSON.parse(JSON.stringify(S.rule(o, id).value));
-  assert.deepEqual(v('RIDOT', 'deck.oh'), sv('RIDOT', 'deck.oh')); assert.equal(v('RIDOT', 'deck.oh06'), sv('RIDOT', 'deck.oh06'));
+  assert.deepEqual(v('RIDOT', 'deck.oh'), sv('RIDOT', 'deck.oh')); assert.equal(v('RIDOT', 'deck.oh06'), sv('RIDOT', 'deck.oh06')); assert.equal(v('RIDOT', 'deck.hmin'), sv('RIDOT', 'deck.hmin').min);
   assert.deepEqual(v('CTDOT', 'deck.oh'), sv('CTDOT', 'deck.oh')); assert.deepEqual(v('CTDOT', 'deck.min'), sv('CTDOT', 'deck.min'));
   assert.equal(v('CTDOT', 'deck.hmin'), sv('CTDOT', 'deck.hmin').min); assert.deepEqual(v('CTDOT', 'spacing'), { nb: sv('CTDOT', 'nb.min'), s: sv('CTDOT', 'sp.min') });
   assert.deepEqual(v('MassDOT', 'sd.ratio'), sv('MassDOT', 'sd.ratio')); assert.equal(v('MassDOT', 'xf.skew40'), sv('MassDOT', 'skew.std').std); assert.equal(v('MassDOT', 'xf.skew50'), sv('MassDOT', 'skew.std').big);
@@ -48,6 +48,14 @@ test('RIDOT 9.4.1.4 by hand: o_lim = min(d, S/2, 4 ft; 3 ft for a steel fascia l
   // a concrete fascia beam 54 in deep (4.5 ft): L_4 = 4 (the 3 ft is for steel fascia girders); o/d not checked
   R = S.check('RIDOT', geo(G => { G.kinds = ['ps-i']; G.app = 'ps'; ['L', 'R'].forEach(sd => { G.side[sd].fascia = fas('ps-i', 54); G.side[sd].oh = 4.25; }); }));
   assert.equal(step(R, 'og.ridot.oh.L.l4').value, 4); assert.equal(step(R, 'og.ridot.oh.L.lim').value, 4); assert.ok(ids(R).includes('ridot.oh.L')); assert.equal(step(R, 'og.ridot.oh06.L'), undefined);
+});
+
+test('RIDOT 6.5.1 / 9.4.6 (RHMIN): haunch 2 in minimum; 1.5 in warns, 2 in is at the minimum (no warning)', () => {
+  let R = S.check('RIDOT', geo(G => { G.deck.haunch = 1.5; }));
+  assert.equal(item(R, 'ridot.haunch').level, 'warning');
+  assert.equal(item(R, 'ridot.haunch').text, 'Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).');
+  assert.match(step(R, 'og.ridot.haunch').label, /WARNING/);
+  R = S.check('RIDOT', geo()); assert.equal(item(R, 'ridot.haunch'), undefined); assert.match(step(R, 'og.ridot.haunch').label, /at least the minimum/);
 });
 
 test('RIDOT 2.2.1.7: sidewalk clear width with the curb width (default 6 in); shoulder from N_L lanes of 12 ft; the lane note', () => {

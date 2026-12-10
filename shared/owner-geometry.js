@@ -79,6 +79,9 @@
       text: 'Steel fascia I-girders: an overhang to girder depth ratio over 0.6 needs State Bridge Engineer approval and a detailed torsional analysis', run: oh06 },
     { owner: 'RIDOT', id: 'br.width', sec: '2.2.1.7', applies: ALL, value: { sw: 5, sh: 4, shBike: 5, lane: 12 },
       text: 'Lanes preferably 12 ft (narrower lanes need State Bridge Engineer approval); shoulders at least 4 ft, 5 ft preferred for a bicycle lane; sidewalks at least 5 ft wide, not counting the curb; a smaller width needs State Bridge Engineer approval', run: widthRidot },
+    // RHMIN (2026-12-10, engineer: "they require 2 in min haunch"): the minimum the BDM states with the haunch rule (6.5.1, 9.4.6: "the haunch (2 in minimum)")
+    { owner: 'RIDOT', id: 'deck.hmin', sec: '6.5.1, 9.4.6', applies: ALL, value: { min: 2 },
+      text: 'Minimum haunch 2 in (top of the girder to the bottom of the slab); a smaller haunch is a deviation from the BDM', run: haunchRidot },
     // ---- CTDOT BRSDM Release 1 (2024), Volume 2 ----
     { owner: 'CTDOT', id: 'deck.oh', sec: 'V2 9.7.1.5', applies: ALL, value: { max: 4 }, decided: 'the member depth of a prestressed beam = the beam depth only',
       text: 'Deck overhang (centerline of the fascia member to the deck edge) should be limited to 4 ft or the depth of the member, whichever is less; over 4 ft needs special forming requirements in the contract documents', run: ohCtdot },
@@ -191,6 +194,15 @@
     if (warn) C.warn('ct.haunch', `Haunch ${n(h, 2)} in is less than the CTDOT minimum ${n(min, 0)} in (${bt ? 'prestressed bulb tee' : 'this structure type'}) (${C.cite}).`, C.pre + 'ct.haunch');
     else if (h > v.detail + 1e-9) C.adv('ct.haunch.r', `Haunch ${n(h, 2)} in is over ${v.detail} in: its reinforcement is detailed by the designer (${C.cite}).`, C.pre + 'ct.haunch');
     else if (h >= v.reinf - 1e-9) C.adv('ct.haunch.r', `Haunch ${n(h, 2)} in is ${v.reinf} in to ${v.detail} in: it is to be reinforced (${C.cite}).`, C.pre + 'ct.haunch');
+  }
+  /* haunchRidot (RHMIN, 2026-12-10): the entered haunch against the RIDOT minimum (2 in); a warning, listed in the owner approvals / waivers */
+  function haunchRidot(r, G, C) {
+    const D = G.deck || {}; if (!D.cip) return;
+    const n = C.n, min = r.value.min, h = +D.haunch; if (!fin(h)) return;
+    const warn = h < min - 1e-9;
+    C.w.add({ id: 'ridot.haunch', label: `Haunch against the RIDOT minimum ${n(min, 0)} in: ${warn ? 'WARNING' : 'at least the minimum'}`, sym: 'h', eq: `${warn ? '\\lt' : '\\ge'} ${n(min, 1)}`, sub: `${n(h, 3)} ${warn ? '\\lt' : '\\ge'} ${n(min, 1)}`, value: warn ? 'WARNING' : 'OK', unit: '', ref: C.ref, ok: !warn,
+      note: 'The entered haunch (top of the girder to the bottom of the slab). RIDOT takes the haunch as zero in the composite section properties and counts it as dead load (BDM 6.5.1). A warning only.' });
+    if (warn) C.warn('ridot.haunch', `Haunch ${n(h, 2)} in is less than the RIDOT minimum ${n(min, 0)} in (${C.cite}).`, C.pre + 'ridot.haunch');
   }
   function nbCtdot(r, G, C) {
     const n = G.nb, warn = !(n >= r.value);
