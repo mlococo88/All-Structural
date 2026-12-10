@@ -62,9 +62,9 @@ const SEED = { 'psbeam.inputs.v1': '{"girder":"PCI BT-72","L":120}', 'sbd2.proje
 let o = await openPage(FILE, { vw: 1400, vh: 1000, ls: SEED }); let { p } = o;
 await ready(p);
 const itabs = await p.$$eval('#inTabs [data-itab]', b => b.map(x => x.textContent));
-check(itabs.join('|') === 'Project|Bridge layout|Cross-section|Girders & strands|Materials|Diaphragms / deck|Loads|Stresses|Owner rules|Auto design', 'input tabs: ' + itabs.join('|'));
+check(itabs.join('|') === 'Project|Bridge layout|Cross-section|Girders & strands|Materials|Diaphragms / deck|Loads|Stresses|Owner rules|Auto design|Costs', 'input tabs: ' + itabs.join('|'));
 const otabs = await p.$$eval('#tabBar [data-otab]', b => b.map(x => x.textContent));
-check(otabs.length === 19 && otabs[0] === 'Summary' && otabs.includes('Compare') && otabs.includes('Nomenclature') && otabs.includes('End zone & hold-down') && otabs.at(-1) === '3D view', 'output tabs: ' + otabs.join('|'));
+check(otabs.length === 20 && otabs.includes('Cost estimate') && otabs[0] === 'Summary' && otabs.includes('Compare') && otabs.includes('Nomenclature') && otabs.includes('End zone & hold-down') && otabs.at(-1) === '3D view', 'output tabs: ' + otabs.join('|'));
 const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { d: r('sbDashCol'), i: r('inputPanel'), s: r('sbSplit'), o: r('outputPanel'), x: document.scrollingElement.scrollWidth - innerWidth }; });
 check(lay.d.width >= 230 && lay.d.right <= lay.i.left + 1 && lay.i.right <= lay.s.left + 1 && lay.s.right <= lay.o.left + 1 && lay.o.width > 600 && lay.x <= 0, 'side-by-side layout ' + JSON.stringify(lay));
 check(/Handling\s*off/.test(await p.textContent('#sbDashCol')) && /Deck\s*off/.test(await p.textContent('#sbDashCol')), 'check summary: Handling and Deck off');
@@ -247,8 +247,8 @@ await p.click('#inTabs [data-itab="own"]'); await setSel('base.opt.hdCheck', 'tr
     return { secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent.trim()), vals: M.vals.length, bad, nSt, steps: document.querySelectorAll('.rp-doc .rp-step').length,
       kErr: document.querySelectorAll('.rp-doc .katex-error').length, unres: document.querySelectorAll('.rp-doc .rp-bad').length, katex: document.querySelectorAll('.rp-doc .rp-step .katex').length,
       text: /NaN|undefined|\[object/.test(document.querySelector('.rp-doc').innerText), see: document.querySelectorAll('.rp-doc .rp-see').length }; });
-  check(r.secs.length === 30 && /^1\. Executive summary/.test(r.secs[0]) && /^2\. Summary of checks/.test(r.secs[1]) && /^5\. Section properties: Interior S1 on G2, span 1$/.test(r.secs[4]) && /^16\. Rating: Interior S1 on G2, span 1$/.test(r.secs[15])
-    && /^17\. Section properties: Exterior S1 on G1, span 1$/.test(r.secs[16]) && /^28\. Rating: Exterior S1 on G1, span 1$/.test(r.secs[27]) && /^29\. Bill of materials/.test(r.secs[28]) && /^30\. Sign-off/.test(r.secs[29]), 'report sections (PS-25: per girder type, its governing line): ' + r.secs.join(' | '));
+  check(r.secs.length === 31 && /^1\. Executive summary/.test(r.secs[0]) && /^2\. Summary of checks/.test(r.secs[1]) && /^5\. Section properties: Interior S1 on G2, span 1$/.test(r.secs[4]) && /^16\. Rating: Interior S1 on G2, span 1$/.test(r.secs[15])
+    && /^17\. Section properties: Exterior S1 on G1, span 1$/.test(r.secs[16]) && /^28\. Rating: Exterior S1 on G1, span 1$/.test(r.secs[27]) && /^29\. Bill of materials/.test(r.secs[28]) && /^30\. Cost estimate/.test(r.secs[29]) && /^31\. Sign-off/.test(r.secs[30]), 'report sections (PS-25: per girder type, its governing line): ' + r.secs.join(' | '));
   check(r.vals > 1000 && !r.bad.length, `report values = computeAll (${r.vals}; differ: ${r.bad.slice(0, 5).join(', ')})`);
   check(r.steps === r.nSt && r.steps > 200 && r.katex > 200 && !r.kErr && !r.unres && !r.text && r.see > 100, 'report steps, KaTeX, § links ' + JSON.stringify({ ...r, secs: undefined, bad: undefined }));
   // 2026-11-13: the graphics of each result tab in its section (the tab's own drawing), numbered Figure n.m by the section, static (no
@@ -280,7 +280,7 @@ await p.click('#inTabs [data-itab="own"]'); await setSel('base.opt.hdCheck', 'tr
   await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step');
   await p.uncheck('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   const off = await p.evaluate(() => ({ secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent), ui: JSON.parse(localStorage.getItem('psb2.ui')), unres: document.querySelectorAll('.rp-doc .rp-bad').length, proj: JSON.parse(localStorage.getItem('psb2.project.current')) }));
-  check(off.secs.length === 28 && !off.secs.some(t => /Prestress losses/.test(t)) && off.ui.rpt.inc.loss === false && !off.unres && !('rpt' in off.proj), 'section left out, kept in psb2.ui (not in the project)');
+  check(off.secs.length === 29 && !off.secs.some(t => /Prestress losses/.test(t)) && off.ui.rpt.inc.loss === false && !off.unres && !('rpt' in off.proj), 'section left out, kept in psb2.ui (not in the project)');
   await p.check('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   // print: the viewer's Print report button (the whole report alone), then Ctrl+P on the tab (the report without the app)
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
@@ -486,7 +486,7 @@ for (const t of ['layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'stress', 'own'
 await p.click('#inTabs [data-itab="loads"]'); await p.selectOption('#i_base\\.handling\\.on', 'true'); await p.click('#inTabs [data-itab="dd"]'); await p.selectOption('#i_base\\.deck\\.on', 'true');
 for (const t of ['sec', 'lds', 'an', 'loss', 'str', 'flex', 'shear', 'end', 'camb', 'hand', 'deck', 'rt']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(300); check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('#out svg')).length >= 1, 'phone: no sideways scroll, graphic on ' + t); }
 await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 60000 }); await p.waitForTimeout(300);
-check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('.rp-doc .rp-h1')).length === 30, 'phone: the Report without sideways scroll');
+check(await p.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth) <= 0 && (await p.$$('.rp-doc .rp-h1')).length === 31, 'phone: the Report without sideways scroll');
 { const ph = await p.evaluate(() => { const figs = [...document.querySelectorAll('.rp-doc .rp-fig')].filter(f => !/Verdict, by the rule|Professional Engineer seal/.test(f.textContent)), vis = el => !!el && getComputedStyle(el).display !== 'none';
     return { n: figs.length, scr: figs.filter(f => vis(f.querySelector('.rp-fig-scr')) && !vis(f.querySelector('.rp-fig-prn'))).length, wide: figs.filter(f => f.getBoundingClientRect().right > innerWidth + 1).length,
       vb: [...document.querySelectorAll('.rp-doc .rp-fig-scr svg')].map(s => s.viewBox.baseVal && s.viewBox.baseVal.width).filter(w => w > 0) }; });

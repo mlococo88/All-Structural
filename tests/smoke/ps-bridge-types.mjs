@@ -288,7 +288,7 @@ const RPQ = () => p.evaluate(() => ({ secs: [...document.querySelectorAll('.rp-d
 const rptOpen = async () => { await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 120000 }); await p.waitForTimeout(300); };
 await rptOpen();
 { const r = await RPQ();
-  check(r.gov && !r.all && r.secs.length === 30 && /^5\. Section properties: Interior S1 on G2, span 1$/.test(r.secs[4]) && /^17\. Section properties: Exterior S1 on G1, span 1$/.test(r.secs[16]) && /^28\. Rating: Exterior S1 on G1, span 1$/.test(r.secs[27]) && !r.unres && !r.kErr && r.steps === r.nSt,
+  check(r.gov && !r.all && r.secs.length === 31 && /^5\. Section properties: Interior S1 on G2, span 1$/.test(r.secs[4]) && /^17\. Section properties: Exterior S1 on G1, span 1$/.test(r.secs[16]) && /^28\. Rating: Exterior S1 on G1, span 1$/.test(r.secs[27]) && !r.unres && !r.kErr && r.steps === r.nSt,
     'PS-25 default: each type on its governing line, §3–§14 Interior, §15–§26 Exterior ' + JSON.stringify({ n: r.secs.length, unres: r.unres, steps: r.steps, nSt: r.nSt }));
   // §1: the grid row of G5 (Exterior S1) points to Exterior's End zone section §22; a click jumps there
   const j = await p.evaluate(() => { const s1 = document.querySelector('.rp-doc section[data-rpsec="rp-s2"]'), tr = [...s1.querySelectorAll('table tbody tr')].find(t => t.children[0].textContent.trim() === 'G5');
@@ -299,7 +299,7 @@ await rptOpen();
     await p.evaluate(() => [...document.querySelectorAll(".rp-doc .rp-h1")][16].scrollIntoView()); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps25-1400-report-exterior.png') }); } }
 // every girder line: 2 + 12 × 5 sections; kept in psb2.ui, the project untouched; again after a reload
 { const proj0 = (await RPQ()).proj;
-  await p.check('[data-rpworked="all"]'); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 66, null, { timeout: 120000 }); await p.waitForTimeout(300);
+  await p.check('[data-rpworked="all"]'); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 67, null, { timeout: 120000 }); await p.waitForTimeout(300);
   const r = await RPQ(), want = ['Interior S1 on G2', 'Interior S1 on G3', 'Interior S1 on G4', 'Exterior S1 on G1', 'Exterior S1 on G5'];
   check(r.all && want.every((t, i) => r.secs[4 + 12 * i].endsWith(`: ${t}, span 1`) && r.secs[4 + 12 * i].startsWith(`${5 + 12 * i}. Section properties`)) && !r.unres && !r.kErr && r.steps === r.nSt, 'PS-25 every girder line: 66 sections in type and line order ' + JSON.stringify({ n: r.secs.length, unres: r.unres }));
   check(r.ui.rpt && r.ui.rpt.worked === 'all' && r.proj === proj0 && Object.keys(await lsSnap(p)).every(k => k.startsWith('psb2.')), 'PS-25: the choice in psb2.ui (rpt.worked), the project not changed, no new key');
@@ -309,11 +309,11 @@ await rptOpen();
   const pr = await p.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0, box = document.getElementById('rp-print');
     return { box: vis(box), app: vis(document.getElementById('app')), h: [...box.querySelectorAll('.rp-h1')].filter(vis).length, steps: box.querySelectorAll('.rp-step').length, hidden: [...box.querySelectorAll('.rp-step')].filter(x => !vis(x)).length,
       figs: box.querySelectorAll('.rp-fig').length, docFigs: document.querySelectorAll('#rptHost .rp-doc .rp-fig').length, ext: [...box.querySelectorAll('.rp-h1')].filter(h => /Exterior S1 on G5, span 1$/.test(h.textContent)).length }; });
-  check(pr.box && !pr.app && pr.h === 66 && pr.steps === r.steps && !pr.hidden && pr.figs === pr.docFigs && pr.figs >= 60 && pr.ext === 12, 'PS-25 print: every unit printed (headings, steps, figures) ' + JSON.stringify(pr));
+  check(pr.box && !pr.app && pr.h === 67 && pr.steps === r.steps && !pr.hidden && pr.figs === pr.docFigs && pr.figs >= 60 && pr.ext === 12, 'PS-25 print: every unit printed (headings, steps, figures) ' + JSON.stringify(pr));
   await p.emulateMedia({ media: 'screen' }); await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-  await p.reload(); await ready(p); await rptOpen(); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 66, null, { timeout: 120000 });
+  await p.reload(); await ready(p); await rptOpen(); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 67, null, { timeout: 120000 });
   check((await RPQ()).all, 'PS-25: the choice kept after a reload');
-  await p.uncheck('[data-rpworked="all"]'); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 30, null, { timeout: 120000 }); }
+  await p.uncheck('[data-rpworked="all"]'); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 31, null, { timeout: 120000 }); }
 // PS-26 (engineer decision 2026-11-13): RIDOT, the Exterior type's own f′c 9.0 ksi: §2's Owner rules table has one "Applied here" column per
 // girder type (its f′c, limit and ratio), each heading's "see §" goes to that type's sections; the in-app Owner rules tab keeps one column (the
 // type shown) with the same cell as that type's column; §1 Key quantities "DF_M / DF_V (see §)" goes to the Moment distribution factor step
@@ -336,7 +336,7 @@ await p.reload(); await ready(p); await rptOpen();
 // one girder type on one line: the one-girder report (14 sections, no unit headings, no choice shown)
 await p.evaluate(() => { const P = window.PSBModel.newProject(); P.types = [{ id: 'T1', label: 'One S1', span: 1, lines: [2], ovr: {} }]; localStorage.setItem('psb2.project.current', window.PSBModel.exportJSON(P)); });
 await p.reload(); await ready(p); await rptOpen();
-{ const r = await RPQ(); check(r.secs.length === 18 && /^5\. Section properties/.test(r.secs[4]) && !r.secs.some(t => / on G\d+, span \d+$/.test(t)) && !(await p.$('[data-rpworked]')) && !r.unres, 'PS-25: one girder type on one line: the one-girder report ' + r.secs.slice(0, 3).join(' | ')); }
+{ const r = await RPQ(); check(r.secs.length === 19 && /^5\. Section properties/.test(r.secs[4]) && !r.secs.some(t => / on G\d+, span \d+$/.test(t)) && !(await p.$('[data-rpworked]')) && !r.unres, 'PS-25: one girder type on one line: the one-girder report ' + r.secs.slice(0, 3).join(' | ')); }
 check(!o.errs.length, 'console errors (PS-25): ' + o.errs.join(' | '));
 await o.b.close();
 

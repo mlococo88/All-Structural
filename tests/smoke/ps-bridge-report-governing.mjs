@@ -38,7 +38,7 @@ try {
   const built = async want => { await p.waitForFunction(w => document.querySelectorAll('#rptHost .rp-doc .rp-h1').length === w && document.querySelector('#rptHost .rp-doc .rp-step'), want, { timeout: 600000 }); await p.waitForTimeout(500); };
   const ui = () => p.evaluate(() => JSON.parse(localStorage.getItem('psb2.ui') || '{}').rpt || {});
   await p.evaluate(() => document.querySelector('#tabBar [data-otab="rpt"]').click());
-  await built(30);
+  await built(31);
   // the printed report: page count, links and § targets, KaTeX errors
   const printed = async tag => {
     await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
@@ -83,18 +83,18 @@ try {
       await sh('Girder lines not worked in full', 'ps-report-summary.png'); await sh('Rating factors at the governing stations', 'ps-report-rating.png'); }
     await printed('default'); }
   // 2. the appendix
-  { await p.evaluate(() => document.querySelector('[data-rprtapp]').click()); await built(31);
+  { await p.evaluate(() => document.querySelector('[data-rprtapp]').click()); await built(32);
     const A = await p.evaluate(() => { const s = [...document.querySelectorAll('#rptHost .rp-doc section')].filter(x => x.querySelector(':scope .rp-h1')).pop(), h = s.querySelector('.rp-h1').textContent.trim();
       const subs = [...s.querySelectorAll('.rp-sub')].map(q => ({ t: q.querySelector('.rp-h2').textContent.trim(), rows: q.querySelectorAll('table tbody tr').length, back: [...q.querySelectorAll('a[href^="#"]')].map(a => a.textContent) }));
       const fwd = [...document.querySelectorAll('#rptHost .rp-doc .rp-sub')].filter(q => /Rating factors at the governing stations/.test((q.querySelector('.rp-h2') || {}).textContent || '')).map(q => [...q.querySelectorAll('a[href^="#"]')].map(a => a.textContent).join(' '));
       return { h, subs, fwd }; });
-    assert.match(A.h, /^31\.? ?Appendix: rating factors at every station$/); assert.equal(A.subs.length, 2);
+    assert.match(A.h, /^32\.? ?Appendix: rating factors at every station$/); assert.equal(A.subs.length, 2);
     assert.ok(A.subs.every((q, i) => q.rows === [179, 180][i] && q.back.some(t => /^§\d+$/.test(t))), JSON.stringify(A.subs.map(q => [q.t, q.rows, q.back])));   // NX-1 (#1726): G1 rates 180 rows (see above)
-    assert.ok(A.fwd.length === 2 && A.fwd.every(t => /§31\.[12]/.test(t)), JSON.stringify(A.fwd)); assert.equal((await ui()).rtApp, true);
+    assert.ok(A.fwd.length === 2 && A.fwd.every(t => /§32\.[12]/.test(t)), JSON.stringify(A.fwd)); assert.equal((await ui()).rtApp, true);
     ok(`appendix: "${A.h}", ${A.subs.map(q => `${q.t.replace(/^[\d.]+\s*/, '')}: ${q.rows} rows`).join('; ')}; linked both ways`);
     await printed('default + appendix'); }
   // 3. every girder line in full
-  { await p.evaluate(() => document.querySelector('[data-rpworked="all"]').click()); await built(54);
+  { await p.evaluate(() => document.querySelector('[data-rpworked="all"]').click()); await built(55);
     const F = await p.evaluate(() => ({ ln: [...document.querySelectorAll('#rptHost .rp-doc .rp-h2')].some(x => /Girder lines not worked in full/.test(x.textContent)), gov: /Rating factors at the governing stations/.test(document.querySelector('#rptHost .rp-doc').textContent),
       app: [...document.querySelectorAll('#rptHost .rp-doc .rp-h1')].some(x => /Appendix/.test(x.textContent)), dis: document.querySelector('[data-rprtapp]').disabled, chk: document.querySelector('[data-rprtapp]').checked,
       w: document.querySelector('[data-rpworked="all"]').checked, lines: [...document.querySelectorAll('#rptHost .rp-doc .rp-h1')].filter(x => /Section properties:/.test(x.textContent)).map(x => x.textContent.replace(/^.*: /, '')) }));
@@ -102,7 +102,7 @@ try {
     assert.equal((await ui()).worked, 'all');
     ok(`every girder line in full: ${F.lines.length} lines worked, no line summary, the rating tables as before, the appendix box greyed`);
     await printed('every line in full');
-    await p.evaluate(() => document.querySelector('[data-rpworked="all"]').click()); await built(31); assert.equal((await ui()).worked, 'gov'); ok('unticked: back to the default (with the appendix chosen before)'); }
+    await p.evaluate(() => document.querySelector('[data-rpworked="all"]').click()); await built(32); assert.equal((await ui()).worked, 'gov'); ok('unticked: back to the default (with the appendix chosen before)'); }
   // display only
   assert.equal(await p.evaluate(() => localStorage.getItem('psb2.project.current')), proj0, 'the project unchanged');
   const keys = await p.evaluate(() => Object.keys(localStorage)); assert.ok(keys.every(k => /^psb2\./.test(k)), keys.join(', '));
