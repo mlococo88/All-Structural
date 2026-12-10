@@ -41,7 +41,12 @@
        every line worked in full the report is as before, each rating table in place, so the box is off and greyed there) */
     const ch = `<div class="rp-chips" role="group" aria-label="Report scope" id="rpWorked"><span class="rp-chip" style="border:0;padding-left:0"><b>Scope:</b></span>${B && B.all && B.all.n > 1 ? `<label class="rp-chip"><input type="checkbox" data-rpworked="all"${m === 'all' ? ' checked' : ''}>Work every girder line in full</label>` : ''}<label class="rp-chip"${fu ? ' title="Every girder line is worked in full: each rating table is printed in its Rating section"' : ''}><input type="checkbox" data-rprtapp${o.rtApp && !fu ? ' checked' : ''}${fu ? ' disabled' : ''}>Full rating table (appendix)</label></div>`;
     const dt = `<div class="rp-chips" role="radiogroup" aria-label="Detail" id="rpDetail"><span class="rp-chip" style="border:0;padding-left:0"><b>Detail:</b></span>${[['tab', 'the stations the tabs tabulate'], ['all', 'every station']].map(([v, t]) => `<label class="rp-chip"><input type="radio" name="rpDetail" data-rpdetail="${v}"${(o.detail === 'all' ? 'all' : 'tab') === v ? ' checked' : ''}>${t}</label>`).join('')}</div>`;   // 2026-11-15 (batch C): the steel report's Detail choice
-    return ch + dt + `<div class="rp-chips" role="group" aria-label="Report sections">${window.PSBReportBuild.SECTIONS.map(([k, t]) => `<label class="rp-chip"><input type="checkbox" data-rpinc="${k}"${inc[k] ? ' checked' : ''}>${esc(t)}</label>`).join('')}</div>`;
+    /* RPOPT (2026-12-10; the Steel Bridge app's, engineer: "make the check boxes collapsible so the report height can be much greater"; display
+       only): the bar is sticky (shared/report.js .rp-bar), so the scope, detail and section chips fold into one "Report options" row, closed by
+       default (S.optOpen keeps it open while the page is open; not saved); the search and the shared buttons stay in view. */
+    const SEC = window.PSBReportBuild.SECTIONS, nOn = SEC.filter(([k]) => inc[k]).length, dTxt = o.detail === 'all' ? 'every station' : 'the stations the tabs tabulate';
+    return `<details class="rp-opts" id="rp_opts" style="flex-basis:100%;order:1"${S.optOpen ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Report options <span class="note" style="font-weight:400">(${nOn} of ${SEC.length} sections · ${dTxt}${m === 'all' ? ' · every girder line worked in full' : ''})</span></summary>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">` + ch + dt + `<div class="rp-chips" role="group" aria-label="Report sections">${SEC.map(([k, t]) => `<label class="rp-chip"><input type="checkbox" data-rpinc="${k}"${inc[k] ? ' checked' : ''}>${esc(t)}</label>`).join('')}</div></div></details>`;
   }
   const PW = 700;
   const plainA = el => { el.querySelectorAll('a').forEach(a => { const sp = document.createElement('span'); sp.innerHTML = a.innerHTML; a.replaceWith(sp); }); return el; };
@@ -143,6 +148,7 @@
     if (REVIEW) REVIEW.attach(box, ctx);   // 2026-11-23: the review tools (shared/report-review.js): contents sidebar, markup comments, reviewed copy, comments appendix in print
     if (window.SharedReportPdf) window.SharedReportPdf.attach(box, S.M, { file: `${(ctx.P.project || {}).name || 'ps-bridge'}-report` });   // PDFX (2026-11-30): "Save PDF", in Print report's place (display only)
     box.querySelectorAll('[data-rpdetail]').forEach(el => el.addEventListener('change', () => { if (!el.checked) return; o.detail = el.dataset.rpdetail; if (ctx.save) ctx.save(); render(host, ctx); }));
+    { const d = box.querySelector('#rp_opts'); if (d) d.addEventListener('toggle', () => { S.optOpen = d.open; }); }   // RPOPT
     box.querySelectorAll('[data-rpworked]').forEach(el => el.addEventListener('change', () => { o.worked = el.checked ? 'all' : 'gov'; if (ctx.save) ctx.save(); render(host, ctx); }));
     box.querySelectorAll('[data-rprtapp]').forEach(el => el.addEventListener('change', () => { o.rtApp = el.checked; if (ctx.save) ctx.save(); render(host, ctx); }));
     box.querySelectorAll('[data-rpinc]').forEach(el => el.addEventListener('change', () => { o.inc = o.inc || {}; o.inc[el.dataset.rpinc] = el.checked; if (ctx.save) ctx.save(); render(host, ctx); }));

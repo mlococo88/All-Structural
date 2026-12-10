@@ -299,6 +299,7 @@ await rptOpen();
     await p.evaluate(() => [...document.querySelectorAll(".rp-doc .rp-h1")][16].scrollIntoView()); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps25-1400-report-exterior.png') }); } }
 // every girder line: 2 + 12 × 5 sections; kept in psb2.ui, the project untouched; again after a reload
 { const proj0 = (await RPQ()).proj;
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.check('[data-rpworked="all"]'); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 67, null, { timeout: 120000 }); await p.waitForTimeout(300);
   const r = await RPQ(), want = ['Interior S1 on G2', 'Interior S1 on G3', 'Interior S1 on G4', 'Exterior S1 on G1', 'Exterior S1 on G5'];
   check(r.all && want.every((t, i) => r.secs[4 + 12 * i].endsWith(`: ${t}, span 1`) && r.secs[4 + 12 * i].startsWith(`${5 + 12 * i}. Section properties`)) && !r.unres && !r.kErr && r.steps === r.nSt, 'PS-25 every girder line: 66 sections in type and line order ' + JSON.stringify({ n: r.secs.length, unres: r.unres }));
@@ -313,6 +314,7 @@ await rptOpen();
   await p.emulateMedia({ media: 'screen' }); await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await p.reload(); await ready(p); await rptOpen(); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 67, null, { timeout: 120000 });
   check((await RPQ()).all, 'PS-25: the choice kept after a reload');
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.uncheck('[data-rpworked="all"]'); await p.waitForFunction(() => document.querySelectorAll('.rp-doc .rp-h1').length === 31, null, { timeout: 120000 }); }
 // PS-26 (engineer decision 2026-11-13): RIDOT, the Exterior type's own f′c 9.0 ksi: §2's Owner rules table has one "Applied here" column per
 // girder type (its f′c, limit and ratio), each heading's "see §" goes to that type's sections; the in-app Owner rules tab keeps one column (the
