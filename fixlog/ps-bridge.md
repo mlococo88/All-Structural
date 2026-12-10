@@ -12142,3 +12142,13 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - New project, paper D: every sheet "SHEET n OF N SHEETS" in the title block box from (W − 0.5k − 10k, 0.5k) to (W − 0.5k, 3.25k); girder lines 0.0197 in × k wide in the preview.
 ### How verified
 - Every sheet's drawing (i0..iC, the underlines left out) against origin/main, 2 projects × D and B (118 sheets): same plot scale, identical entities. Smokes ps-bridge-drawings, -drawings2, -drawings3 (their texts now read "SHEET n OF N SHEETS", "PROJECT NO. B-123" and ℄ for CL in the preview). Tests psbridge-drawings (the L-shaped area; "SHEET n OF N SHEETS"), psbridge-drawings-h, psbridge-fills, psbridge-sheet-tidy.
+
+## 2026-12-10 — CTS: smokes updated for the Costs tab and the Cost estimate section (SBCOST #1972)   [tests only; no app change]
+- **Why:** CI on main red since #1972 (pending note from the steel-bridge chat): the smokes pinned the input tabs, output tabs and report section counts from before the Costs input tab, the Cost estimate output tab and report section 30 "Cost estimate" (before "Sign-off and revision history", now 31).
+- **Change** (each assertion, before → after):
+  - `tests/smoke/ps-bridge-stress-tab.mjs`: input tab ids `[…, 'own', 'ad']` → `[…, 'own', 'ad', 'costs']`.
+  - `tests/smoke/ps-bridge-report-pkg.mjs`: `T[T.length - 2]` /Bill of materials/ → `T[T.length - 3]` /Bill of materials/ and `T[T.length - 2]` /Cost estimate/.
+  - `tests/smoke/ps-bridge-skeleton.mjs`: input tabs `…|Auto design` → `…|Auto design|Costs`; `otabs.length === 19` → `20` and includes 'Cost estimate'; `r.secs.length === 30` → `31`, `/^30\. Sign-off/` at [29] → `/^30\. Cost estimate/` at [29] and `/^31\. Sign-off/` at [30]; a section left out `28` → `29`; phone Report `.rp-h1` `30` → `31`.
+  - `tests/smoke/ps-bridge-types.mjs`: governing report `30` → `31` sections (both waits); every line in full `66` → `67` (both waits and the print check); the one-girder report `18` → `19`.
+  - `tests/smoke/ps-bridge-report-governing.mjs`: `built(30)` → `31`; with the appendix `built(31)` → `32`, "31. Appendix" → "32. Appendix", `§31.[12]` → `§32.[12]`; every line in full `built(54)` → `55`; back to the default `built(31)` → `32`.
+- **Result:** the five smokes pass locally (exit 0).
