@@ -32,6 +32,7 @@ const cardOf = p => p.evaluate(() => { const c = [...document.querySelectorAll('
     await p.click('#out a[data-otabgo="flex"]'); await p.waitForFunction(() => document.querySelector('#tabBar [data-otab="flex"]').getAttribute('aria-selected') === 'true');
     // the Report tab: the section list and the report
     await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('#rp_build');
+    await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
     const lst = await p.evaluate(() => document.querySelector('#out').innerText);
     assert.match(lst, /Section properties[\s\S]{0,40}Hybrid girder[\s\S]{0,40}Flexure/, 'listed after Section properties');
     await p.click('#rp_build'); await p.waitForSelector('.rp-doc .rp-step', { timeout: 180000 });
