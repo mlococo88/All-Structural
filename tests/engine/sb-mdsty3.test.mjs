@@ -59,8 +59,9 @@ test('MDSTY 3: paper D, the cross-frame and diaphragm details: each note within 
     const B = SH.build(G, null, { paper: 'D', only: ['cf'], date: '2026-12-10' }), s = B.sheets[0];
     const E = B.D.E.slice(s.i0, s.iC), h = 0.1 * s.k, notes = E.filter(e => e.t === 'TEXT' && /ANNO-TEXT$/.test(e.l) && Math.abs(e.hh - 0.8 * h) < 1e-6 && e.s.length > 40);
     assert.ok(notes.length, 'notes');
-    // the second detail's x: the rightmost view title (1.3 h); a note left of it ends at least 2.9 h short of it
-    const xR = Math.max(...E.filter(e => e.t === 'TEXT' && Math.abs(e.hh - 1.3 * h) < 1e-6).map(e => e.pts[0][0]));
+    // the second detail's x: its notes' left edge (MDSTY phase 5: the view titles are centered under the details, so the leftmost
+    // note right of the first title's center); a note left of it ends at least 2.9 h short of it
+    const xT = Math.min(...E.filter(e => e.t === 'TEXT' && Math.abs(e.hh - 1.3 * h) < 1e-6).map(e => e.pts[0][0])), xR = Math.min(...notes.map(e => e.pts[0][0]).filter(x => x > xT));
     notes.forEach(e => { const end = e.pts[0][0] + DW.fit.txW(e.s, e.hh);
       if (e.pts[0][0] < xR - 1e-6) assert.ok(end <= xR - 2.9 * h, `${name}: "${e.s.slice(0, 30)}…" ends ${((xR - end) / s.k).toFixed(2)} in before the next detail`); });
     const bad = clean(B, s, name, isNote(s.k)); assert.deepEqual(bad, [], bad.slice(0, 10).join('\n'));
