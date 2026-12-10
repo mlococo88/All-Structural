@@ -2,8 +2,8 @@
 // items and steps of CFD / CFE, CF10's coped-ends option; ui/framing.js copeRows; engine/model.js validate. Coped ends of the channel or rolled W
 // diaphragm so that a section deep enough for the least depth fits between the girder flanges.
 //   1. No cope (absent, 'no', or 'no' with cope values): every item, step and DIA value as without the fields.
-//   2. Hand check, made-up shallow plate girder (web 22 in, flanges 14 × 2 in, d_g = 26 in): no section fits uncoped (CF10 nearest MC18x42.7,
-//      1.50 in short; W21x44 does not fit, 20.70 > 20.00 in); CF10 suggests W21x44 with coped ends; with the cope on: h_e, c, shear, block
+//   2. Hand check, made-up shallow plate girder (web 22 in, flanges 14 × 2 in, d_g = 26 in): no section fits uncoped (CF10 nearest W18x65 since 2026-12-10, MC18x42.7 before,
+//      1.10 in short; W21x44 does not fit, 20.70 > 20.00 in); CF10 suggests W21x44 with coped ends; with the cope on: h_e, c, shear, block
 //      shear, flexure at the cope, axial, bolts.
 //   3. The engineer's girder as stated (web 24 in, flanges 14 × 1.5 in, d_g = 27 in): W21x44 fits uncoped (20.70 ≤ 22.00 in): no cope needed.
 //   4. Entered cope values, the end diaphragms (eCope), the fit and cope-length failures. 5. validate and the inputs.
@@ -24,8 +24,9 @@ test('1. no cope: identical to a project without the fields', () => {
 
 test('2. hand check: web 22 in, flanges 14 × 2 in (d_g = 26 in): no section fits uncoped; W21x44 with coped ends', () => {
   const u = run(frame(22, 2), { shape: 'W21x44' });
-  // d_req = 0.75(26) = 19.50 in; fit D_0 − c = 22 − 2 = 20.00 in: W21x44 20.70 > 20.00 (fail), MC18x42.7 18.00 < 19.50 (the nearest, 1.50 in short)
-  assert.equal(item(u.d, /^Fit between the girders \(engineer decision SB-25\)/).st, 'fail'); assert.match(u.c10.items[0].cells[2], /MC18x42\.7: the nearest section, FAILS/);
+  // d_req = 0.75(26) = 19.50 in; fit D_0 − c = 22 − 2 = 20.00 in: W21x44 20.70 > 20.00 (fail), W18x65 18.40 < 19.50 (the nearest, 1.10 in short,
+  // ratio 19.50/18.40 = 1.060; MC18x42.7, 18.00 in, before the W18x46 … W18x65 were added to the list on 2026-12-10)
+  assert.equal(item(u.d, /^Fit between the girders \(engineer decision SB-25\)/).st, 'fail'); assert.match(u.c10.items[0].cells[2], /W18x65: the nearest section, FAILS.*d = 18\.40 in, is 1\.10 in short, ratio 1\.060/);
   const o = u.c10.items.find(i => /^Option: coped ends/.test(i.loc)); assert.ok(o, 'CF10 option'); assert.equal(o.st, 'adv'); assert.match(o.cells[2], /^W21x44 with coped ends: h_e = 19\.70 in, c = 6\.00 in$/); assert.equal(o.cells[3], 'not applied');
   assert.equal(u.D.CP, undefined, 'never applied without the switch');
   const k = run(frame(22, 2), { shape: 'W21x44', cope: 'yes' }), P = k.D.CP, Q = k.D.CQ;
