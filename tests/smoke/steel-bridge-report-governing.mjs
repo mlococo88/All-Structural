@@ -48,6 +48,7 @@ try {
     return (f.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; };
   const pg1 = await pdf();
   // 2. the report of before
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.check('#rp_full'); await p.waitForSelector('#rp_build'); await p.click('#rp_build');
   await p.waitForFunction(() => document.querySelector('.rp-doc .rp-h1') && !/governing line\)/.test(document.querySelector('.rp-doc').innerText.slice(0, 400)), null, { timeout: 900000 });
   r = await rep();
@@ -57,6 +58,7 @@ try {
   assert.equal(JSON.stringify(await saved()), s0, 'the project not changed');
   const pg2 = await pdf();
   // 3. SBGN: the note's link (the governing-line report again: each line's rows kept) opens the Flexure tab with G9 chosen above it
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.uncheck('#rp_full'); await p.waitForSelector('#rp_build'); await p.click('#rp_build');
   await p.waitForSelector('.rp-doc a.rp-go[data-rpgoto="flex@8"]', { state: 'attached', timeout: 900000 });
   await p.evaluate(() => document.querySelector('.rp-doc a.rp-go[data-rpgoto="flex@8"]').click());
