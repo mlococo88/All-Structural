@@ -14465,3 +14465,33 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - RIDOT LRFD Bridge Design Manual (April 2026), 6.5.1 and 9.4.6.
 ### Check case
 - Default project, owner RIDOT, haunch 2 in: no warning. Haunch 1.5 in: warning "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).", rule deck.hmin, kind shall-check.
+
+## 2026-12-10 — MDSTY phase 5 — view titles and their scales under the views (MassDOT drafting)   [display only; no result changes]
+### Problem
+- MassDOT drafting puts each view's title under the view, centered and underlined, with "SCALE: …" under it; the sheets had the titles above
+  the views (left-aligned), and the scale only in the title block and inside some notes ("SCALE … WHEN PLOTTED").
+### Where / before / after
+- `engine/drawings.js` new `vtitle(D, l, cx, yBot, t, o)` (anchor `/* MDSTY phase 5 (2026-12-10)`; exported on `SBDDrawings`): the title
+  (o.hh × h, default 1.6 h) with its top 2 h under yBot, centered on cx (underlined by `SBDSheets.ulTitles` as before), `SCALE: <SCALE_NAME[k]>`
+  0.8 h under it; returns the y where tables / notes under the view may start.
+- Converted (each anchor `MDSTY phase 5`): `plan` (FRAMING PLAN; before `D.text(ly.t, xMin, yS + 8 * h, h * 1.6, 'FRAMING PLAN')`; the
+  tables under the title), `elevation` (GIRDER … ELEVATION; the plate schedule under the title), `section` (TYPICAL CROSS-SECTION; the
+  general notes under it); `engine/sheets.js` `erect`, `splice` (`ttl`: title, scale and the design note under the splice), `overhang`, `bs`
+  (the stiffener's name under the title), `cfDetail` (both details' titles on one line 2 h under the lower detail, each detail's notes under
+  its title; the X cross-frame's member note then the typical connection under it; `nCol` returns the next baseline), `ts`, `sc`, the flange
+  transitions (`wt`; the locations under the title), the girder section views (`gsecView`: title, scale, then the region and station lines,
+  centered; the properties tables under them).
+- The phrase "SCALE <k> WHEN PLOTTED." removed from the plan, elevation and section notes (the scale line under the title says it).
+- Not changed: the numbered standard details sheet (schematic details, titles above as before), the table sheets, the cover.
+### Check case
+- Built-in project, paper D: FRAMING PLAN title 0.21 in above the sheet drawing's bottom (before: 4.35 in, at its top); typical section 2.76 in
+  of 8.74 (before 8.28 of 8.54). Overlaps (tests/engine/overlap.mjs) on 241 sheets of four projects, D and B, with results: text over text
+  62 before and after, text on a line 1709 → 1705 (the cross-frame sheets of the 10 and 11 girder projects 6 → 4); no sheet changes scale or overflows.
+### Tests
+- `tests/baselines/dxf-sheets.json` and `tests/baselines/dxf-sheets-off.json` re-recorded (RECORD_DXF=1; RECORD_DXF_OFF='*'): 160 entries
+  changed each (the sheets with view titles), 270 the same (covers, the paper-B continuation and table sheets). `tests/engine/sb-mdsty3.test.mjs`:
+  the second cross-frame detail's x from its notes (the titles are centered now).
+### How verified
+- `QUICK=1 node tests/engine/run.mjs` of every test that loads drawings.js / sheets.js (85 files) before the re-record: only the hash and
+  title-x tests failed; after: `sb-section-fills`, `dxf-sheets`, `sb-mdsty3` pass. Rendered sheets checked by eye (plan, elevation, section,
+  cross-frames, bearing stiffeners, girder sections, splice, transitions).
