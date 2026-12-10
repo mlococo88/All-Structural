@@ -57,13 +57,14 @@
    Report). */
 (function () {
   'use strict';
-  const KEY = { top: 3.125, bot: 3.75, t: 0.75 };   // DB 09 / DB 01: the shear-key recess (in)
-  const JOINT = { conv: { min: 13.5, max: 18, name: 'conventional concrete (4 ksi), hooked bars' }, uhpc: { min: 7, max: 12, name: 'UHPC, straight bars' } };
+  // PCINE-SH (2026-12-10): the shear-key recess KEY (DB 09 / DB 01), the joint widths JOINT (DB 09), UHPC_WC and joint() moved to
+  // shared/pcine-deckbeams.js (window.SharedPcine, the same values and expressions), shared with lldf.html.
+  const SP = window.SharedPcine, KEY = SP.KEY, JOINT = SP.JOINT, UHPC_WC = SP.UHPC_WC;
   // PCINE-FD (engineer 2026-12-10, the joint splice "should be checked"): DB 09: W_min = L + T + 1.5 in, T = 0.5 in (note 7), L = L1 the
   // AASHTO hook development length (5.10.8.2.4) of the hooked bars, or L2 the UHPC splice length of the AASHTO LRFD Guide Specifications for
   // ABC (2018); the sheet's sample designs for #5 bars: L1 = 11½ in (W1 = 13½ in), L2 = 5 in (W2 = 7 in)
   const SPL = { T: 0.5, add: 1.5, conv5: 11.5, uhpc5: 5 };
-  const UHPC_WC = 0.155, BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
+  const BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
   const DOC = 'PCI Northeast PCINER-25-DB (12/15/2025)', A10 = 'AASHTO LRFD 10th Ed. ';
   const isNum = v => typeof v === 'number' && isFinite(v);
   const opt = v => (v === '' || v == null || !isFinite(+v) ? null : +v);
@@ -71,14 +72,8 @@
   const SC = () => W_().PSBSections;
   function entry(name) { const S = SC(); return S && S.isPcine && S.isPcine(name) ? S.MD[name] : null; }
   /* joint(S, b, h, bn, hn): one closure joint of a bay of spacing S (ft) between this beam (width b, depth h, in) and its neighbour (bn, hn;
-     blank: the same as this beam). PCINE-FD (engineer 2026-12-10, "let's account for varying widths ... very often that's going to be the
-     case"): J = 12 S − b/2 − b_n/2; the joint as deep as the shallower beam (h_j = min(h, h_n)); c = the joint's centerline from this beam's
-     centerline, b/2 + J/2 (in) */
-  function joint(S, b, h, bn, hn) {
-    bn = bn > 0 ? bn : b; hn = hn > 0 ? hn : h;
-    const J = 12 * S - b / 2 - bn / 2, hj = Math.min(h, hn), hk = hj - KEY.top - KEY.bot - KEY.t;
-    return { S, J, b, bn, h: hj, hk, c: b / 2 + J / 2, A: J * hj + 2 * KEY.t * hk };
-  }
+     blank: the same as this beam): J = 12 S − b/2 − b_n/2, h_j = min(h, h_n), c = b/2 + J/2 (PCINE-FD): shared/pcine-deckbeams.js (PCINE-SH) */
+  const joint = SP.joint;
   /* nbrOf(P, s, g): the beam on line g of span s: { name, b, h } (a deck or box beam of the library with a width), or null */
   function nbrOf(P, s, g) {
     const BR = W_().PSBBridge; if (!BR || !BR.typeAt || !BR.effBase) return null;

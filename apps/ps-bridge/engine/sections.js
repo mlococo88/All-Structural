@@ -359,10 +359,8 @@
      A is 1.4 to 2.9 % below the rectangle's). Strands (sheet DB 08): straight only, the bottom row 2 1/2 in above the soffit, a 2 x 2 in grid
      (rowGrid). Live load distribution: the app's own for solid deck slabs, type (f) / (g) (PS-36); the guide's sheet DB 06 recommends the
      equivalent strip (pcineNote). Not searched by Auto design (engine/autodesign.js, the MassDOT sections only for MassDOT). */
-  const PCINE_SDB = [['48', 47.5, [[12, 562, 6823, 5.99, 585], [15, 700, 13292, 7.49, 729], [18, 839, 22912, 8.99, 874], [21, 976, 36309, 10.49, 1051]]],
-    ['44', 43.5, [[12, 514, 6247, 5.99, 535], [15, 640, 12167, 7.49, 667], [18, 766, 20970, 8.99, 798], [21, 892, 33222, 10.49, 929]]],
-    ['40', 39.5, [[12, 466, 5671, 5.99, 485], [15, 580, 11042, 7.49, 604], [18, 694, 19026, 8.99, 723], [21, 808, 30135, 10.49, 842]]],
-    ['36', 35.5, [[12, 418, 5095, 5.99, 435], [15, 520, 9917, 7.49, 542], [18, 622, 17082, 8.99, 648], [21, 724, 27048, 10.49, 754]]]];
+  // PCINE-SH (2026-12-10): the table moved to shared/pcine-deckbeams.js (window.SharedPcine.SDB, the same values; loaded before this file)
+  const PCINE_SDB = window.SharedPcine.SDB;
   PCINE_SDB.forEach(([s, w, rows]) => rows.forEach(([h, A, I, yb, plf]) => { const b = `SDB${s}-${h}`;
     mdAdd(`PCINE ${b}`, { deck: true, h, w, A, I, yb, bw: w, solid: true,
       src: { owner: 'PCINE', fam: 'solid', beam: b, doc: 'PCINER-25-DB', dwg: 'DB 03', issued: '12/15/2025', w, wNom: +s, plf, voids: [], keys: { dwg: 'DB 01' }, strands: { dwg: 'DB 08' } } }); }));
