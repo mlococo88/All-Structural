@@ -12283,3 +12283,16 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **Check case:** 1920 × 900 window: index 349 px wide at x = 844, preview 699 px at x = 1205; 1440 × 900: the panel is 765 px, stacked (preview first), as before.
 - **Tests:** `ps-bridge-drawings`, `-drawings2`, `-drawings3`, `-drawings-select`, `-keepview` pass; the first four now read and click only the visible copy of a row's links (`offsetParent`, `>> visible=true`) and the title from the title cell's first text node.
 - **Pending log:** the DWIDX note removed (built).
+## 2026-12-10 — OPOP — output tabs open in their own read-only windows (the Steel Bridge app's, ported)   [UI only; no computed result changes; no storage writes]
+- **Request:** engineer, 2026-12-10 (Steel Bridge chat, pending/ps-bridge.md): pop-out windows "make that standard across all my apps"; built in Steel Bridge as OPOP.
+- **Where:** `apps/ps-bridge/index.html`:
+  - CSS after `#hdrBtns{…}`: `#tabBar button.otPop` (the small ↗ arrow after each tab); `body.sbPop` hides `#sbDashCol`, `#inputPanel`, `#sbSplit`, `#hdrBtns` and the arrows, and gives `#outputPanel` the full width; `#popBar` (the banner, hidden in print).
+  - `const POP` = the `?popout=` tab; in a pop-out `store` is `roStore(localStorage)` (reads pass through, writes are dropped), so the window never saves the project, the UI state or anything else.
+  - Before the `ui.otab` check: `if (POP && OTABS.some(t => t[0] === POP)) { ui.otab = POP; document.body.classList.add('sbPop'); }`.
+  - The tab bar: after each `data-otab` button (not in a pop-out) `<button type="button" class="otPop" data-otpop="<tab>" …>↗</button>`; its click opens `index.html?popout=<tab>` in a new 1200 × 900 window (alert if the browser blocks it), any other click goes to the tab as before.
+  - In a pop-out: no cloud sync, no undo keys, no load-notes toast, no check summary column (`PSBDashUI.init` skipped); the banner "Results window (read only): it follows the project open in the main Prestressed Bridge Design window, where the inputs are edited and saved. Last updated <time>."; the title "<tab> — <project> (results window)"; a `storage` event on `psb2.project.current` (or a clear) reloads the project after 400 ms and redraws the inputs (hidden) and the output.
+- **Note in the tool:** the banner says what the window does (read only, follows the main window's saved project).
+- **Storage:** none new; a pop-out writes nothing (checked by the smoke).
+- **Check case:** open the Flexure arrow: a window with the Flexure results only, the banner and the title "Flexure — … (results window)"; open Section properties too; change f′c in the main window from 8.5 to 7 ksi: both windows' banner times change and the Section properties output changes.
+- **Tests:** new smoke `tests/smoke/ps-bridge-popout.mjs`; `ps-bridge-skeleton` clicks the output tabs by index among the tabs (it used `:nth-child`, which the arrows shift); the PS smoke set passes.
+- **Pending log:** the OPOP note removed (built).
