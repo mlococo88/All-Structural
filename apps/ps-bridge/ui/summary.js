@@ -160,6 +160,48 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     const li = R.items.map(q => `<li class="og-${shall(q) ? 'red' : q.level === 'warning' ? 'yel' : 'adv'}"><b>${shall(q) ? 'Shall' : q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('');
     return `<div class="ogFlag og-${sev}" role="alert" data-ogsev="${sev}"><b class="ogHead"><span aria-hidden="true">⚠</span> ${head}</b> (${esc(R.owner)}; ${cnt}; not in the verdict) — ${a.tab}${a.short ? '' : `<ul>${li}</ul>`}</div>`;
   }
+  /* OWV (2026-12-10, engineer's request for every app: "what waivers or approvals we need from the bridge owner ... everything where we
+     don't meet the applicable bridge manual"; scope 2026-12-10: the owner geometry warnings and every check failing an owner-manual rule,
+     even where AASHTO also fails; the Steel Bridge app's ui/summary.js waiveRows / waiveCard, adapted). waiveRows(P, cells) -> null (owner
+     AASHTO) | { own, rows: [{ sev ('shall' | 'fail' | 'warn'), what, where, ref, go (a data- attribute), gs: [labels] }], any }, cells =
+     [{ label, R }] (the engine results of the girder type × lines; [] before a run):
+       1. the owner geometry warnings (engine/ownergeo.js; 'shall' for a "shall" rule, PSBOwnerGeo.shall, else 'warn'), the bridge;
+       2. each owner check of the engine (R.ownR.checks: hold-down force, debonded strands, f′c, f′ci, girder age at continuity) that fails
+          (ratio over 1.0001, the engine's rule) and the LL deflection check when its limit is the owner's (R.lldef.lim.src: RIDOT 2.4.2.6,
+          MassDOT 3.5.6.1);
+       3. each engine warning of an owner rule (R.warns that start with the owner manual's short name: f′c above 8 ksi, f′ci above 0.70 f′c,
+          the MassDOT strength and Service III notes, the preferred L/1000 ...).
+     The same check (or the same warning text) on several girder lines is one row with their labels; a check row shows the worst ratio's
+     values. Advisories are not listed. Display only: not in the verdict, the counts or any ratio. */
+  function waiveRows(P, cells) {
+    const PBD = window.PBD, own = PBD && PBD.ownerOf ? PBD.ownerOf(P.base) : 'AASHTO'; if (own === 'AASHTO') return null;
+    const SG = window.SharedOwnerGeometry, OG = window.PSBOwnerGeo, rows = [], short = ((PBD.OWN_RULES.owners[own] || {}).short || own) + ' ';
+    let R = null; try { R = OG ? OG.check(P) : null; } catch (e) { R = null; }
+    if (R) R.items.filter(q => q.level === 'warning').forEach(q => { const r = SG && SG.rule ? SG.rule(R.owner, q.rule) : null;
+      rows.push({ sev: OG.shall(R.owner, q.rule) ? 'shall' : 'warn', what: q.text, where: 'Bridge (cross-section)', ref: r && SG.cite ? SG.cite(r) : R.edition, go: 'data-goin="xsec@card-ogw"', gs: [] }); });
+    const by = new Map(), add = (key, z, lbl) => { const o = by.get(key); if (!o) { by.set(key, Object.assign(z, { gs: [lbl] })); return; }
+      if (!o.gs.includes(lbl)) o.gs.push(lbl); if (z.r != null && o.r != null && z.r > o.r) Object.assign(o, z, { gs: o.gs }); };
+    const goOf = n => { const w = where(n); return !w ? 'data-goin="own"' : w.gp.input ? 'data-goin="own"' : `data-gotab="${w.gp.tab}"`; };
+    const val = (c, u) => `${fx(c.v, 2)} ${u || ''}`.trim();
+    cells.forEach(cl => { const E = cl.R; if (!E || E.error) return; const oR = E.ownR;
+      ((oR && oR.checks) || []).forEach(c => { if (!(c.r > 1.0001)) return; const rl = PBD.ownRule(own, c.id);
+        add('c|' + c.n, { sev: 'fail', what: `${c.n}: this design ${val(c, c.u)}, limit ${val({ v: c.lim }, c.u)} (ratio ${fx(c.r, 3)})${rl && rl.text ? `. ${rl.text}` : ''}`, where: c.loc > 0 ? `x = ${fx(c.loc, 2)} ft` : '', ref: c.cite, go: goOf(c.n), r: c.r }, cl.label); });
+      const lm = E.lldef && E.lldef.lim, LD = window.PSBLLDef;   // LLDL: the LL deflection limit when the owner's governs (RIDOT 2.4.2.6, MassDOT 3.5.6.1)
+      if (lm && lm.src === own) (E.checks || []).filter(c => c.n === 'LL deflection' && !c.pass).forEach(c => {
+        add('c|' + c.n, { sev: 'fail', what: `LL deflection: this design ${val(c, c.u)}, limit L/${lm.den} = ${val({ v: c.lim }, c.u)} (ratio ${fx(c.r, 3)}). ${LD && LD.limitText ? LD.limitText(lm) : ''}`.trim(), where: '', ref: own === 'RIDOT' ? 'RIDOT BDM 2.4.2.6' : 'MassDOT Bridge Manual Part I 3.5.6.1', go: goOf(c.n), r: c.r }, cl.label); });
+      (E.warns || []).filter(w => typeof w === 'string' && w.indexOf(short) === 0).forEach(w => { const i = w.indexOf(':');
+        add('w|' + w, { sev: 'warn', what: i > 0 ? w.slice(i + 1).trim() : w, where: '', ref: i > 0 ? w.slice(0, i) : short.trim(), go: 'data-goin="own"', r: null }, cl.label); }); });
+    rows.push(...by.values()); return { own, rows, any: cells.length > 0 };
+  }
+  function waiveCard(P, M) {
+    const cells = M ? M.types.flatMap(T => T.lines.map(z => ({ label: `${T.label} on G${z.c.g}`, R: z.c.R }))) : [];
+    const V = waiveRows(P, cells); if (!V) return '';
+    const sevT = { shall: 'Not met ("shall")', fail: 'FAIL', warn: 'Warning' };
+    const body = V.rows.length ? `<div class="tscroll"><table class="tbl" id="sum-waive-tbl"><thead><tr><th class="lft">Status</th><th class="lft">Item (the requirement and this design)</th><th class="lft">Where</th><th class="lft">Manual</th></tr></thead><tbody>${V.rows.map(r => `<tr class="og-${r.sev === 'warn' ? 'yel' : 'red'}"><td class="lft"><b>${sevT[r.sev]}</b></td><td class="lft">${esc(r.what)} <a href="#" ${r.go}>§</a></td><td class="lft">${esc(r.where)}${r.gs.length ? `${r.where ? '; ' : ''}${esc(r.gs.join(', '))}` : ''}</td><td class="lft">${esc(r.ref)}</td></tr>`).join('')}</tbody></table></div>`
+      : `<p>None${V.any ? '' : ' so far (the girder checks have not run yet: only the cross-section is listed)'}: the design meets every ${esc(V.own)} rule this tool checks.</p>`;
+    return box('sum-waive', `Owner approvals / waivers needed (${esc(V.own)})`, `${body}
+      <p class="note">Every place this design does not meet a ${esc(V.own)} manual rule the tool checks: the owner geometry warnings (Cross-section), every owner check that fails (the Owner limits, hold-down force, debonded strands, girder age at continuity; MassDOT: LL deflection) and every engine warning of an owner rule, even where AASHTO also fails. Each row needs a design change or the owner's waiver / approval; where the manual names who approves (e.g. the State Bridge Engineer), the row quotes it. "Not met (shall)" and FAIL: a mandatory requirement; Warning: a provision the tool reports as a warning (a "should", a preferred limit, or an item to review). The same check on several girder lines is one row (the lines listed; the worst ratio's values). Advisories are not listed. Display only: not in the verdict or the counts. Each § opens the tab that works the item; the same list is in the Report, §2 (Owner rules in effect).</p>`);
+  }
   function overview(M, o) {
     const P = o.P, A = o.A, BR = BRG(), off = window.PSBModel.girderOffsets(P);
     const kv = (k, v) => `<div><span>${k}</span><span>${v}</span></div>`;
@@ -225,7 +267,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     css();
     const A = o.A, M = A ? model(o.P, A) : null;
     LAST.M = M;
-    let h = verdict(M, o) + gfxBox(o) + overview(M, o);
+    let h = verdict(M, o) + waiveCard(o.P, M) + gfxBox(o) + overview(M, o);   // OWV (2026-12-10): right after the verdict
     if (A) h += grid(M, o) + table(M) + checks(M) + (window.PSBSumElev ? window.PSBSumElev.html(M, o) : '');   // 2026-11-14 (item 8a): the elevation of each girder type
     else h += box('sum-wait', 'Girder × span grid', `<p class="note">${o.run && o.run.busy ? 'Computing every girder type on every line…' : o.run && o.run.stopped ? 'Stopped: Run all (above) to compute the rest.' : 'No girder type results.'}</p>`);
     h += o.shown || '';
@@ -254,5 +296,5 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     if (sp) { try { PL.mount(sp, P, { id: 'sumPlanFig', title: 'Framing plan', maxH: GFX_CAP() }); } catch (e) { sp.innerHTML = `<div class="alert">Plan: ${esc(e && e.message)}</div>`; } }
     if (window.PSBSumElev && LAST.M) { try { window.PSBSumElev.after(el, LAST.M, o); } catch (e) { const s = el.querySelector('#gfx_sumelev'); if (s) s.innerHTML = `<div class="alert">Elevation: ${esc(e && e.message)}</div>`; } }
   }
-  window.PSBSummaryUI = { html, after, model, css, worse, where, ogFlag };
+  window.PSBSummaryUI = { html, after, model, css, worse, where, ogFlag, waiveRows };
 })();

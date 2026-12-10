@@ -5,7 +5,7 @@
 //      sidewalk curb width and approach curb reveal inputs saved in xs.dl; AASHTO: no card;
 //   2. the Owner rules tab: the geometry rules table (rows own-rule-og-<id>) with this project's warning;
 //   3. CTDOT: the state-highway choice; Settings › Owner and load modifiers has the three settings;
-//   4. the Summary tab lists the warnings apart from the verdict; 4b. OGF: the flashing strip (yellow / red "shall") under the verdict and in the check summary; the Report's §2 has "Owner geometry warnings"; 0 console errors.
+//   4. the Summary tab lists the warnings apart from the verdict; 4b. OGF: the flashing strip (yellow / red "shall") under the verdict and in the check summary; 4c. OWV: the waivers list (Summary and Report §2); the Report's §2 has "Owner geometry warnings"; 0 console errors.
 //   node tests/smoke/ps-bridge-owner-geo.mjs
 import path from 'path';
 import assert from 'assert/strict';
@@ -60,9 +60,22 @@ try {
   assert.equal(red.sev, 'red', JSON.stringify(red)); assert.equal(red.shall.length, 1); assert.match(red.shall[0], /^Shall: Left deck overhang 7\.00 ft is more than the RIDOT limit/);
   await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal((await fl()).anim, 'none'); await p.emulateMedia({ reducedMotion: 'no-preference' });
   ok('the strip under the verdict and in the left check summary: yellow for warnings, red for a "shall" exceedance, no pulse under reduced motion');
+  // 4c. OWV (2026-12-10): "Owner approvals / waivers needed" right after the verdict: the geometry warnings and the owner checks failing / the
+  //     owner warnings of the girder lines, one row per check over several lines
+  const wv = await p.evaluate(() => { const c = document.getElementById('sum-waive'); return c ? { prev: c.previousElementSibling && c.previousElementSibling.id, rows: [...c.querySelectorAll('#sum-waive-tbl tbody tr')].map(r => [r.className, ...[...r.cells].map(x => x.innerText)]) } : null; });
+  assert.ok(wv, 'waivers card'); assert.equal(wv.prev, 'sum-verdict'); assert.ok(wv.rows.some(r => r[0] === 'og-yel' && /^Warning/.test(r[1]) && /Shoulder width/.test(r[2]) && /2\.2\.1\.7/.test(r[4])), JSON.stringify(wv.rows));
+  const fake = await p.evaluate(() => { const Q = JSON.parse(localStorage.getItem('psb2.project.current')); Q.xs.ohL = 7;
+    const R = { checks: [], ownR: { checks: [{ id: 'fc.min', n: 'Girder f′c (RIDOT 5.2.1)', cite: 'RIDOT BDM 5.2.1', v: 4.5, lim: 5, r: 5 / 4.5, loc: 0, u: 'ksi' }] }, warns: ['RIDOT BDM 5.2.1: girder f′c = 9.00 ksi is above 8.0 ksi; a strength above 8000 psi needs State Bridge Engineer approval.', 'An AASHTO note.'] };
+    const V = window.PSBSummaryUI.waiveRows(Q, [{ label: 'A on G1', R }, { label: 'A on G2', R }]); return V.rows.map(r => [r.sev, r.what, r.gs.join(', '), r.ref]); });
+  assert.equal(fake[0][0], 'shall'); assert.match(fake[0][1], /^Left deck overhang 7\.00 ft/);
+  const fc = fake.find(r => r[0] === 'fail'); assert.ok(fc); assert.match(fc[1], /^Girder f′c \(RIDOT 5\.2\.1\): this design 4\.50 ksi, limit 5\.00 ksi \(ratio 1\.111\)/); assert.equal(fc[2], 'A on G1, A on G2'); assert.equal(fc[3], 'RIDOT BDM 5.2.1');
+  const w8 = fake.find(r => r[0] === 'warn' && /8000 psi/.test(r[1])); assert.ok(w8); assert.equal(w8[3], 'RIDOT BDM 5.2.1'); assert.ok(!fake.some(r => /AASHTO note/.test(r[1])));
+  ok('Summary: "Owner approvals / waivers needed" after the verdict; shall, FAIL (one row over two lines) and owner warnings; other warnings left out');
   await otab('rpt'); await p.waitForFunction(() => document.querySelector('#rptHost .rp-doc .rp-step'), null, { timeout: 600000 }); await p.waitForTimeout(500);
   const rp = await p.evaluate(() => document.getElementById('rptHost').innerText);
-  assert.match(rp, /Owner geometry warnings \(RIDOT BDM \(April 2026\); warnings only\)/); assert.equal(await p.evaluate(() => document.querySelectorAll('#rptHost .katex-error').length), 0);
+  assert.match(rp, /Owner geometry warnings \(RIDOT BDM \(April 2026\); warnings only\)/); assert.match(rp, /Owner approvals \/ waivers needed \(RIDOT\)/);
+  const wvR = await p.evaluate(() => { const t = [...document.querySelectorAll('#rptHost table')].find(x => /Item \(the requirement and this design\)/.test(x.textContent)); return t ? t.textContent : ''; });
+  assert.match(wvR, /Warning.*Shoulder width.*RIDOT BDM 2\.2\.1\.7/s); assert.equal(await p.evaluate(() => document.querySelectorAll('#rptHost .katex-error').length), 0);
   ok('Summary tab and Report §2: the owner geometry warnings');
   assert.deepEqual(errs, []);
   console.log(`\n${n} passed`);
