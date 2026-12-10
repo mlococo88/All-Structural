@@ -14515,3 +14515,24 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - 1920 × 900 window: index 349 px wide at x = 844, preview 699 px at x = 1205. 1440 × 900: output panel 765 px, stacked (as before).
 ### How verified
 - Smokes `steel-bridge-drawings`, `steel-bridge-drawings-select`, `steel-bridge-drawings-keepview`; screenshots at 1440 and 1920.
+
+## 2026-12-10 — SECOL — output cards fold on a click on their header bar   [UI only; no result changes; new display-only key]
+### Problem
+- Engineer, 2026-12-10: "on all the output tabs, there are many cards, can we make those sections collapsable".
+### Where / before / after
+- `index.html` CSS (anchor `SECOL`, before `.sec>.secHead{padding:6px 9px;`): new rules. `#out .sec>.secHead.secTog` gets a pointer and a ▾ marker
+  (▸ when folded); `#out .sec.secCol>:not(.secHead){display:none!important}` hides a folded card's body.
+- `index.html` main script (anchor `SECOL`, after `if (!POP) loadNotes(L.notes);`): new block. `apply()` marks every `#out .sec` header
+  (`:scope > .secHead`, not inside the Report's `.rp-host`) as `secTog` and sets `secCol` from the stored folds; a delegated click on `#out`
+  (not on a link, button, input, select, textarea or label) toggles the card and saves; a MutationObserver on `#out` re-applies after each redraw
+  (next animation frame).
+- Storage: new key `sbd2.secCollapsed` = `{ "<output tab>|<header text, numbers replaced by #, ≤ 120 chars>": 1 }`, display only (no project
+  data). Numbers are replaced so a location card ("x = 250.01 ft: checks") keeps its fold when the location changes. No existing key or format
+  changed (CLAUDE.md §5).
+### Check case
+- Flexure tab, seed project: 4 cards; fold "Flexure results by location" and "x = 250.01 ft: checks" → their bodies hidden, the stored list
+  `{"flex|Flexure results by location":1,"flex|x = # ft: checks":1}`; switch to Summary and back, and reload: still folded; click the first
+  again → opened, the list has one entry.
+### How verified
+- New smoke `tests/smoke/steel-bridge-card-fold.mjs`; smokes `steel-bridge-summary`, `-report`, `-popout`, `-drawings`, `-wiring`, `-hybrid`;
+  screenshot at 1920 × 1000 (Flexure, two cards folded).
