@@ -50,9 +50,11 @@ try {
   const n0 = await anRows();
   r = await p.evaluate(() => ({ figs: [...document.querySelectorAll('.rp-doc figcaption, .rp-doc .rp-fig-cap')].map(f => f.textContent).filter(t => /^Figure 2\.\d+: Girder elevation/.test(t)).length, detail: !!document.querySelector('[data-rpdetail="all"]') }));
   assert.ok(r.figs >= 1 && r.detail, JSON.stringify(r));
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.click('[data-rpdetail="all"]'); await p.waitForTimeout(2500);
   const n1 = await anRows();
   assert.ok(n0 > 0 && n0 < 63 && n1 === 63, `${n0} -> ${n1}`);
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.click('[data-rpdetail="tab"]'); await p.waitForTimeout(2000); assert.equal(await anRows(), n0);
   ok(`Report: §1 girder elevation figures (${r.figs}); Detail "every station": the Analysis table ${n0} -> 63 rows (every engine station), back to ${n0}`);
   await shot('tbl-report');

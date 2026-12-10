@@ -278,9 +278,11 @@ await p.click('#inTabs [data-itab="own"]'); await setSel('base.opt.hdCheck', 'tr
   if (args.shots) { await p.evaluate(() => document.querySelector('.rp-doc section[data-rpsec="rp-s2"]').scrollIntoView()); await p.waitForTimeout(200); await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400-report.png') }); }
   await p.click('.rp-doc a.rp-go[data-rpgoto="str"]'); check(await p.evaluate(() => document.querySelector('#tabBar [data-otab="str"]').getAttribute('aria-selected') === 'true'), 'report tab link opens the Stresses tab');
   await p.click('#tabBar [data-otab="rpt"]'); await p.waitForSelector('.rp-doc .rp-step');
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.uncheck('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   const off = await p.evaluate(() => ({ secs: [...document.querySelectorAll('.rp-doc .rp-h1')].map(h => h.textContent), ui: JSON.parse(localStorage.getItem('psb2.ui')), unres: document.querySelectorAll('.rp-doc .rp-bad').length, proj: JSON.parse(localStorage.getItem('psb2.project.current')) }));
   check(off.secs.length === 29 && !off.secs.some(t => /Prestress losses/.test(t)) && off.ui.rpt.inc.loss === false && !off.unres && !('rpt' in off.proj), 'section left out, kept in psb2.ui (not in the project)');
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.check('[data-rpinc="loss"]'); await p.waitForSelector('.rp-doc .rp-step');
   // print: the viewer's Print report button (the whole report alone), then Ctrl+P on the tab (the report without the app)
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });

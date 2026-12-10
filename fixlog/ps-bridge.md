@@ -12268,3 +12268,10 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **Check case:** Flexure tab, default project: 6 cards; fold cards 2 and 3 → bodies hidden; Summary and back, and a reload: still folded; click card 2 again → open, one stored entry.
 - **Tests:** new smoke `tests/smoke/ps-bridge-card-fold.mjs`; `ps-bridge-skeleton`, `ps-bridge-costs` pass.
 - **Pending log:** the SECOL note removed (built), and the OGF and OWV notes removed (built earlier, #1969 and #1970).
+
+## 2026-12-10 — RPOPT — Report tab: the scope, detail and section chips fold into a "Report options" row (the Steel Bridge app's)   [UI only; no computed result changes]
+- **Request:** engineer, 2026-12-10 (Steel Bridge, with a screenshot): "The actual report window available for view is like half the screen height, can we make the check boxes collapsible so the report height can be much greater"; built in Steel Bridge as RPOPT (#1998); offered here the same day.
+- **Cause:** the report's control bar is sticky (`shared/report.js` `.rp-bar{position:sticky}`), and with the scope, detail and ~20 section chips it stays tall.
+- **Where:** `apps/ps-bridge/ui/report.js` `controls(o, B)`: before, `return ch + dt + <div class="rp-chips" … sections>`; after, the three wrapped in `<details class="rp-opts" id="rp_opts" style="flex-basis:100%;order:1">` with the summary "Report options (n of N sections · the stations the tabs tabulate | every station[ · every girder line worked in full])", closed by default; `S.optOpen` (module state, not saved) keeps it open across re-renders (`render()`: a `toggle` listener on `#rp_opts`). The search and the shared buttons (Collapse / Expand all, Markup, Save PDF) stay in view. `shared/report.js` not changed.
+- **Storage:** none.
+- **Tests:** every PS smoke that opens the Report tab (30 files) passes; `ps-bridge-tables`, `-skeleton` and `-types` now open the row before using a chip in it.
