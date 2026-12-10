@@ -707,12 +707,20 @@
     rows.push({ cells: ['Bridge total', '', `${t.n} girder${t.n === 1 ? '' : 's'}`, { t: fx(t.L, 2), n: true }, ...cs(t)], cls: 'gov' });
     const own = (B.P.autodesign || {}).cost || {}, CF = (window.PSBCostsUI && window.PSBCostsUI.CF) || Object.keys(E.cm).map(k => [k, k, '']);
     return { title: 'Cost estimate', subs: [
-      sub('sum', 'Summary', [kv([['Total cost of the girders', `$${fx(t.total, 0)} [[ce.tot.C]]`], ['Total girder concrete', `${fx(t.cy, 2)} CY [[ce.tot.V]]`], ['Total girder length', `${fx(t.L, 2)} ft (${t.n} girder${t.n === 1 ? '' : 's'}) [[ce.tot.L]]`], ['Average cost per foot of girder', `$${fx(E.avg, 2)}/ft [[ce.tot.avg]]`]]),
+      sub('sum', 'Summary', [kv([['Total cost of the girders', `$${fx(t.total, 0)} [[ce.tot.C]]`], ['Total girder concrete', `${fx(t.cy, 2)} CY [[ce.tot.V]]`], ['Total girder length', `${fx(t.L, 2)} ft (${t.n} girder${t.n === 1 ? '' : 's'}) [[ce.tot.L]]`], ['Average cost per foot of girder', `$${fx(E.avg, 2)}/ft [[ce.tot.avg]]`],
+        ['Total cost of the other items (deck, barriers, railings, diaphragms)', `$${fx(E.other.total, 0)}${E.other.items.length ? ' [[ce.ot.tot]]' : ''}`], ['Total cost', `$${fx(E.grand, 0)} [[ce.tot.G]]`]]),
         note(`The entered design, ${B.all && B.all.cells ? 'every girder type on every line' : 'the design girder'}, priced with the unit prices of the [[tab:in:costs|Costs tab]] (Auto design's Least cost model, PSAD-G, defaults approved by the engineer 2026-12-03; the Auto design ranking uses the same formula). ${CE.NOT} An estimate for comparing designs, not a bid price.${E.skipped.length ? ` Not priced (no engine result): ${E.skipped.join(', ')}.` : ''}`)]),
       sub('items', 'Line items by girder type', [tbl(['Girder type', 'Span', 'Lines', 'L_g (ft)', 'Concrete (CY)', 'Concrete ($)', 'Strand ($)', 'Draped ($)', 'Hold-downs ($)', 'Debond ($)', 'Shipping, erection ($)', 'Total ($)'], rows, { wide: true }),
         note('A girder type\'s row sums its lines; a type whose lines cost differently is listed per line. L_g: one girder.')]),
-      sub('prices', 'Unit prices used', [tbl(['Price', 'Value', 'Unit'], CF.map(([k, l, u]) => [plain(l), { t: `${fx(E.cm[k], 2)}${own[k] != null ? '' : ' (default)'}`, n: true }, plain(u)]))]),
-      sub('w', 'Worked: the cost of each girder and the totals', [steps('', CE.steps(E))])] };
+      // PSCOST-O (2026-12-10): the other items at their own unit prices (engine/costest.js others)
+      sub('other', 'Other items (deck, barriers, railings, diaphragms)', [
+        ...(E.other.items.length ? [tbl(['Item', 'Quantity', 'Unit', 'Unit price ($)', 'Amount ($)'], E.other.items.map(q => [plain(q.item), { t: fx(q.qty, q.unit === 'each' ? 0 : 2), n: true }, q.unit, { t: fx(q.p, 2) + (own[{ deck: 'deckCY', bar: 'barCY', rail: 'rail', dia: 'dia' }[q.k]] != null ? '' : ' (typical default)'), n: true }, { t: fx(q.amt, 0), n: true }])
+          .concat([{ cells: ['Total', '', '', '', { t: fx(E.other.total, 0), n: true }], cls: 'gov' }]))] : []),
+        ...E.other.notes.map(x => note(x)),
+        note(`Deck and haunch: each girder line's DC1 deck width and thickness and its DC1 haunch (t_h + Δ_deck/3) over the span, ℄ bearing to ℄ bearing. Barriers, curbs, sidewalk slabs and railings: the Cross-section tab's deck edges over the bridge length Σ spans (a barrier from its geometry, or from its weight at 0.150 kcf). Diaphragms: one in each bay (N_b − 1) at each diaphragm location entered in the span. The unit prices are typical defaults unless entered on the [[tab:in:costs|Costs tab]]: not bid prices. ${CE.NOT}`)]),
+      sub('prices', 'Unit prices used', [tbl(['Price', 'Value', 'Unit'], CF.map(([k, l, u]) => [plain(l), { t: `${fx(E.cm[k], 2)}${own[k] != null ? '' : ' (default)'}`, n: true }, plain(u)])
+        .concat(CE.OCF.map(([k, l, u]) => [plain(l), { t: `${fx(E.other.pr[k], 2)}${own[k] != null ? '' : ' (typical default)'}`, n: true }, plain(u)])))]),
+      sub('w', 'Worked: the cost of each girder, the other items and the totals', [steps('', CE.steps(E))])] };
   }
   /* bom(B, X, secs): quantities per girder type (one girder × its lines) and the bridge totals */
   function bom(B, X, secs) {
