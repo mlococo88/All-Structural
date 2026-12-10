@@ -12011,3 +12011,20 @@ hashed, main vs branch).
 - **Check case:** new RIDOT project, left overhang 7 ft: o = 7 > min(d = 6 ft, S/2, 4 ft) = 4 ft → `deck.oh` warning, `shall` → red strip "Shall: Left deck overhang 7.00 ft is more than the RIDOT limit …". New RIDOT project as is: only the shoulder warning (br.width, a "should") → yellow strip.
 - **How verified:** `node tests/engine/run.mjs psbridge-owner-geo` (new test: SHALL equals the steel register's shall-check geometry ids per owner; the 7 ft case); `tests/smoke/ps-bridge-owner-geo.mjs` step 4b (yellow, dash head-only, red via `ogFlag`, no animation under reduced motion); `tests/check-syntax.mjs`.
 - **Other copies:** `apps/steel-bridge/ui/summary.js` `ogFlag` and its CSS (adapted copy; keep in step).
+
+## 2026-12-10 — PR: claude/ps-owv (OWV) — "Owner approvals / waivers needed" on the Summary tab and in Report §2   [DISPLAY ONLY; no computed result changes]
+
+- **Request:** the engineer (2026-12-10, every app; scope: every owner geometry warning, and every check failing an owner-manual rule even where AASHTO also fails). Adapted from the Steel Bridge app's `ui/summary.js` `waiveRows` / `waiveCard` and report subsection `waive`.
+- **`ui/summary.js`** `waiveRows(P, cells)` (anchor `function waiveRows(P, cells)`; exported on `PSBSummaryUI`): null for AASHTO; rows `{ sev, what, where, ref, go, gs }` from
+  1. `PSBOwnerGeo.check(P)` warnings: sev `'shall'` when `PSBOwnerGeo.shall`, else `'warn'`, ref `SharedOwnerGeometry.cite(rule)`;
+  2. each `R.ownR.checks` entry with `r > 1.0001` (the engine's pass rule): sev `'fail'`, "<check>: this design v u, limit lim u (ratio r). <rule text>", ref `c.cite`;
+  3. the `LL deflection` check when `!pass` and `R.lldef.lim.src` is the owner (RIDOT BDM 2.4.2.6, MassDOT 3.5.6.1), with `PSBLLDef.limitText`;
+  4. each `R.warns` text starting with the owner manual's short name (`PBD.OWN_RULES.owners[own].short + ' '`): sev `'warn'`, ref = the text before the first colon.
+  The same check name (or warning text) on several lines: one row, the labels listed, the worst ratio's values.
+- `waiveCard(P, M)`: the card `#sum-waive` (table `#sum-waive-tbl`, Status / Item / Where / Manual, a § link per row) placed right after the verdict in `html()`: `verdict(M, o) + waiveCard(o.P, M) + …`. Before a run only the geometry rows ("None so far …" when none).
+- **`report/builders.js`** `waiveSub(B, X)` after `ogwSub(B)` in §2 "Owner rules in effect"; `X.wv` (set where `X` is made) = every girder type × line computed (`B.all.cells`), else the units worked, else the girder worked.
+- **`index.html`** CSS: `#sum-waive-tbl tr.og-red td:first-child`, `tr.og-yel` (steel's).
+- **Notes (§6):** the card and the report subsection state what is listed, the "shall"/FAIL/Warning meaning, one row per check, advisories left out, display only.
+- **Check case:** RIDOT new project: one row "Warning — Shoulder width … 1.50 ft is less than the RIDOT minimum 4 ft … — Bridge (cross-section) — RIDOT BDM 2.2.1.7". With a left overhang of 7 ft and a girder f′c of 4.5 ksi on two lines (smoke, fabricated engine results): "Not met ("shall")" overhang row; "FAIL — Girder f′c (RIDOT 5.2.1): this design 4.50 ksi, limit 5.00 ksi (ratio 1.111)" on "A on G1, A on G2"; the RIDOT 8000 psi warning as a Warning row; a warning not starting with the owner's manual left out.
+- **How verified:** `tests/smoke/ps-bridge-owner-geo.mjs` step 4c and the Report §2 assertion; `tests/check-syntax.mjs`.
+- **Other copies:** `apps/steel-bridge/ui/summary.js` `waiveRows` / `waiveCard` (adapted; the steel version reads its own module items).

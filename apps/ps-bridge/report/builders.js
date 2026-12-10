@@ -653,7 +653,20 @@
         rules.length ? tbl(['Manual article', 'Rule', 'Kind'], rules.map(r => [plain(r.sec), plain(r.lbl || r.nm || r.where || r.id), KIND[r.kind] || plain(r.kind)]), { wide: true }) : note('No owner rule: AASHTO LRFD only.'),
         rules.length ? note(X.ownKey && keys.has(X.ownKey) ? 'Each rule with the value applied, the engine\'s value, its limit and ratio: see [[rs.own]].' : 'Each rule with the value applied: the [[tab:in:own|Owner rules tab]].') : null]),
       ogwSub(B),   // OGW (2026-11-30): the owner geometry warnings (warnings only, not in the verdict)
+      waiveSub(B, X),   // OWV (2026-12-10): the owner approvals / waivers needed
       sub('asm', 'Assumptions', [note(`The assumptions of this report (handling, deck strip method, rating, hold-down force, continuity, and the notes of the sections used) are listed in the project section: ${asm}.`)])].filter(Boolean) };   // OGW: ogwSub is null for AASHTO
+  }
+  /* waiveSub(B, X) (OWV, 2026-12-10, engineer's request for every app; the Steel Bridge app's report subsection 'waive'): the owner approvals /
+     waivers needed, ui/summary.js waiveRows on X.wv (the engine results of the girder lines computed); null for AASHTO or when the Summary
+     module is not loaded. Display only: not in the verdict or the counts. */
+  function waiveSub(B, X) {
+    const SU = window.PSBSummaryUI; if (!SU || !SU.waiveRows || !B.P) return null;
+    let V = null; try { V = SU.waiveRows(B.P, X.wv || []); } catch (e) { V = null; } if (!V) return null;
+    const sevT = { shall: 'Not met ("shall")', fail: 'FAIL', warn: 'Warning' };
+    return sub('waive', `Owner approvals / waivers needed (${plain(V.own)})`, [
+      V.rows.length ? tbl(['Status', 'Item (the requirement and this design)', 'Where', 'Manual'], V.rows.map(r => [sevT[r.sev], plain(r.what), plain(`${r.where}${r.gs.length ? `${r.where ? '; ' : ''}${r.gs.join(', ')}` : ''}`), plain(r.ref)]), { wide: true })
+        : note(`None: the design meets every ${plain(V.own)} rule this tool checks.`),
+      note(`Every place this design does not meet a ${plain(V.own)} manual rule the tool checks: the owner geometry warnings (cross-section, the whole bridge), every owner check that fails (the owner limits, hold-down force, debonded strands, girder age at continuity; the LL deflection where the owner's limit governs: RIDOT 2.4.2.6, MassDOT 3.5.6.1) and every engine warning of an owner rule, even where AASHTO also fails, over ${B.all && B.all.cells ? 'every girder type × line computed' : 'the girder lines this report works'}. Each row needs a design change or the owner's waiver / approval; where the manual names who approves (e.g. the State Bridge Engineer), the row quotes it. "Not met (shall)" and FAIL: a mandatory requirement; Warning: a provision reported as a warning (a "should", a preferred limit, or an item to review). The same check on several girder lines is one row (the worst ratio's values). Advisories are not listed. Display only: not in the verdict or the counts. Each item is worked in the section of its check (the owner limits: the Owner rules table above) and, for the geometry, in the owner geometry warnings above. On screen: the Summary tab, card "Owner approvals / waivers needed".`)]);
   }
   /* ogwSub(B) (OGW, 2026-11-30; engineer's decisions 2026-11-30): the owner geometry warnings of the project (engine/ownergeo.js on
      shared/owner-geometry.js), their rules and worked steps; null for AASHTO. Warnings only: not in any ratio, status, count or verdict. */
@@ -888,6 +901,9 @@
     const X = { vals, inReport: t => !!TABS[t] && on(t), ownKey: own && on('proj') ? 'rs.own' : null, figs: opt.figures || null, planFig: opt.planFig || null, sumFig: opt.sumFig || null, every: !!opt.every, snap3d: opt.snap3d || null,
       full: opt.full != null ? !!opt.full : B.mode === 'all' && !!(B.all && B.all.n > 1), rtApp: !!opt.rtApp };   // RG (2026-11-25): full = every girder line worked in full (the report as before); rtApp: the rating table of every location as an appendix   // snap3d: batch G8   // planFig (2026-11-14): §2's framing plan (ui/report.js); rs.own: the owner rules subsection of §2
     X.V = (path, d, div) => { const v = at(X.R || R, path), text = OK().fx(div ? v / div : v, d); vals.push({ sec: X.cur, path, d, div: div || 0, text, ...(X.u != null ? { u: X.u } : {}) }); return text; };   // PS-25: X.R / X.u = the worked unit's result
+    // OWV (2026-12-10): the engine results the waivers list reads: every girder type × line computed (B.all), else the units worked, else this girder
+    X.wv = B.all && B.all.cells ? B.all.cells.map(c => ({ label: `${plain(((B.all.types || []).find(t => t.k === c.k) || {}).label || 'Type ' + (c.k + 1))} on G${c.g}`, R: c.R }))
+      : B.units ? B.units.map(u => ({ label: uTitle(u), R: u.R })) : [{ label: 'the girder worked', R }];
     const secs = [], dropped = [];
     if (B.multi) multiSecs(B, X, opt, on, secs, dropped);   // PS-25: the worked sections once per girder type (or per line)
     else SECTIONS.forEach(([k]) => {
