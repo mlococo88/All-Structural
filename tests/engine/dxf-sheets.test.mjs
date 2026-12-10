@@ -28,6 +28,11 @@
 //    (their intermediate plates near the piers), their paper-D sheet split in two at 1:16 (was one at 1:32) and one more B sheet. Diffed
 //    against origin/main first (texts of every gsec sheet): only the section titles' region and station lines, the notes and, on the payloads,
 //    the new section and the sheet numbering changed; no other entry changed (fixlog GSALL).
+//    MDSTY phase 3 (2026-12-10) re-recorded RECORD_DXF='erect,cf,elev,gelev*,sec,oh,bs,ts,std,gsec*' (also dxf-sheets-off.json, the same
+//    RECORD_DXF_OFF): paper D, the erection sheet's work point table in columns beside the other tables (5 erection sheets, one at 1:240,
+//    was 1:1200) and the diaphragm / cross-frame notes wrapped (1 sheet). Diffed against origin/main first (every entity of every sheet,
+//    relative to its drawing's corner): only those 6 sheets changed; the other re-recorded entries are the 11-girder project's sheets after
+//    its erection sheet, moved along x with it (the erection sheet narrower), their entities unchanged. Paper B unchanged.
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).
