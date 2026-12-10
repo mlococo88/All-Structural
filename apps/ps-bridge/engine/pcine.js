@@ -54,17 +54,17 @@
    Report). */
 (function () {
   'use strict';
-  const KEY = { top: 3.125, bot: 3.75, t: 0.75 };   // DB 09 / DB 01: the shear-key recess (in)
-  const JOINT = { conv: { min: 13.5, max: 18, name: 'conventional concrete (4 ksi), hooked bars' }, uhpc: { min: 7, max: 12, name: 'UHPC, straight bars' } };
-  const UHPC_WC = 0.155, BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
+  // PCINE-SH (2026-12-10): the shear-key recess KEY (DB 09 / DB 01), the joint widths JOINT (DB 09), UHPC_WC and joint() moved to
+  // shared/pcine-deckbeams.js (window.SharedPcine, the same values and expression), shared with lldf.html.
+  const SP = window.SharedPcine, KEY = SP.KEY, JOINT = SP.JOINT, UHPC_WC = SP.UHPC_WC, BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
   const DOC = 'PCI Northeast PCINER-25-DB (12/15/2025)', A10 = 'AASHTO LRFD 10th Ed. ';
   const isNum = v => typeof v === 'number' && isFinite(v);
   const opt = v => (v === '' || v == null || !isFinite(+v) ? null : +v);
   const W_ = () => (typeof window !== 'undefined' ? window : globalThis);
   const SC = () => W_().PSBSections;
   function entry(name) { const S = SC(); return S && S.isPcine && S.isPcine(name) ? S.MD[name] : null; }
-  /* joint(S, b, h): one closure joint of a bay of spacing S (ft) between beams of width b (in), depth h (in) */
-  function joint(S, b, h) { const J = 12 * S - b, hk = h - KEY.top - KEY.bot - KEY.t; return { S, J, hk, A: J * h + 2 * KEY.t * hk }; }
+  /* joint(S, b, h): one closure joint of a bay of spacing S (ft) between beams of width b (in), depth h (in): shared/pcine-deckbeams.js */
+  const joint = SP.joint;
   /* forInputs(P, g, o): inputs.pcine of girder line g of project P (o = the line's engine inputs, built by engine/design.js one()) */
   function forInputs(P, g, o) {
     const e = o && entry(o.girder); if (!e) return null;

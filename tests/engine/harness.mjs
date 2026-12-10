@@ -24,6 +24,9 @@ export function loadShared(...files) {
   vm.createContext(ctx);
   for (const f of files) {
     const p = path.isAbsolute(f) ? f : path.join(SHARED, f);
+    // PCINE-SH (2026-12-10): apps/ps-bridge/engine/sections.js and pcine.js read window.SharedPcine at load; the page loads
+    // shared/pcine-deckbeams.js before them (apps/ps-bridge/index.html), so the harness does the same here.
+    if (!ctx.SharedPcine && /apps[\\/]ps-bridge[\\/]engine[\\/](sections|pcine)\.js$/.test(p)) { const q = path.join(SHARED, 'pcine-deckbeams.js'); vm.runInContext(fs.readFileSync(q, 'utf8'), ctx, { filename: q }); }
     vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: p });
     if (path.basename(p) === 'steps.js') recordSteps(ctx.SharedSteps);
   }
