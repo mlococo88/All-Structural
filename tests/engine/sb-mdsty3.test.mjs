@@ -21,11 +21,11 @@ const short = () => { const P = J(M.defaultProject()); P.spans = { lengths: [60]
 const p11 = () => { const P = J(M.defaultProject()); Object.assign(P.xs, { nb: 11, bays: new Array(10).fill(4), ohL: 4.125, ohR: 4.125, skews: P.xs.skews.map(() => 30) }); return P; };
 // the overlap checks on the texts this change places (sel: the tables' texts, the notes): those sheets had other overlaps before it (a
 // support line through a piece mark on a skewed erection diagram, a web label under a stiffener, cross-frame member labels; pending log)
-const clean = (B, s, w, sel) => { const Ds = { ...B.D, E: B.D.E.slice(s.i0, s.iC) }, bad = [], key = (t, x, y) => `${t}|${x}|${y}`;
-  const mine = new Set(Ds.E.map((e, i) => sel(e) ? i : -1).filter(i => i >= 0)), mineK = new Set([...mine].map(i => key(Ds.E[i].s, Ds.E[i].pts[0][0], Ds.E[i].pts[0][1])));
+const clean = (B, s, w, sel) => { const Ds = { ...B.D, E: B.D.E.slice(s.i0, s.iC) }, bad = [], key = (t, x, y) => `${t}|${x}|${y}`;   // sel true: every text (dimension texts too)
+  const mine = new Set(Ds.E.map((e, i) => sel !== true && sel(e) ? i : -1).filter(i => i >= 0)), mineK = new Set([...mine].map(i => key(Ds.E[i].s, Ds.E[i].pts[0][0], Ds.E[i].pts[0][1])));
   assert.ok(!s.over, `${w} ${s.id}: inside the drawing area (1:${s.k})`);
-  textOverlaps(Ds, X).filter(o => mine.has(o.a.src) || mine.has(o.b.src)).forEach(o => bad.push(`${w} ${s.id}: text over text ${describe(o)}`));
-  textLineHits(Ds, X).filter(o => mineK.has(key(o.s, o.x, o.y))).forEach(o => bad.push(`${w} ${s.id}: ${describeHit(o)}`)); return bad; };
+  textOverlaps(Ds, X).filter(o => sel === true || mine.has(o.a.src) || mine.has(o.b.src)).forEach(o => bad.push(`${w} ${s.id}: text over text ${describe(o)}`));
+  textLineHits(Ds, X).filter(o => sel === true || mineK.has(key(o.s, o.x, o.y))).forEach(o => bad.push(`${w} ${s.id}: ${describeHit(o)}`)); return bad; };
 const isTab = e => e.t === 'TEXT' && /TABL$/.test(e.l), isNote = k => e => e.t === 'TEXT' && /ANNO-TEXT$/.test(e.l) && Math.abs(e.hh - 0.08 * k) < 1e-6 && e.s.length > 40;
 
 test('MDSTY 3: paper D, a 60 ft span: the girder elevations at 1/2" = 1\'-0"; paper B at 1:48 or smaller', () => {
@@ -65,5 +65,40 @@ test('MDSTY 3: paper D, the cross-frame and diaphragm details: each note within 
       if (e.pts[0][0] < xR - 1e-6) assert.ok(end <= xR - 2.9 * h, `${name}: "${e.s.slice(0, 30)}…" ends ${((xR - end) / s.k).toFixed(2)} in before the next detail`); });
     const bad = clean(B, s, name, isNote(s.k)); assert.deepEqual(bad, [], bad.slice(0, 10).join('\n'));
     console.log(`       ${name}, ${s.title}: ${notes.length} note lines within their details (1:${s.k})`);
+  }
+});
+
+// MDSTY phase 4 (2026-12-10): paper D, the framing plan's two tables beside the plan (right of it, from its top) where the plan and the
+// tables fit together at the scale tried, else under it (as before); the dimension chain under the last girder clear of its top flange
+// (SBDDrawings.plan: at least half the widest top flange + 2 h below the girder line, 3 h as before where that is lower).
+// Hand check: 10 girders at 5 ft, a 60 ft span at 27°: the plan about 20 x 11 in at 1/4" = 1'-0" (1:48); with the tables under it (about
+// 4.5 in) it is too tall for the 17.45 in beside the title block and too wide (> 21.7 in) for the full height: 3/16" = 1'-0" (1:64) before;
+// with the tables beside it (about 7 in) 20 + 0.6 + 7 < 31.75 in wide and 11 in tall: 1:48. The chain under G10: flange 16 in, h = 0.1 x 48
+// = 4.8 in: 16 / 2 + 2 x 4.8 = 17.6 in > 3 h = 14.4 in, so 17.6 in below G10; its text reaches about 1.5 h = 7.2 in above the dimension
+// line: 10.4 in below G10's line, 2.4 in clear of the flange edge (8 in); before 14.4 - 7.2 = 7.2 in, 0.8 in into the flange.
+const w10 = () => { const P = short(); Object.assign(P.xs, { nb: 10, bays: new Array(9).fill(5), skews: P.xs.skews.map(() => 27) }); return P; };
+test('MDSTY 4: paper D, the framing plan tables beside the plan where they fit; no text over a text or a line on the plan sheet', () => {
+  const all = true, ks = {};
+  for (const [name, P] of [['60 ft span', short()], ['10 girders', w10()], ['built-in', J(M.defaultProject())], ['11 girders', p11()]]) {
+    const G = DW.model(P); assert.equal(G.errors.length, 0, G.errors.join(' '));
+    const B = SH.build(G, null, { paper: 'D', only: ['plan'], date: '2026-12-10' }), s = B.sheets[0], E = B.D.E.slice(s.i0, s.iC);
+    const it = E.findIndex(e => e.t === 'TEXT' && e.s.startsWith('GIRDER LENGTHS ALONG')), ti = E.find(e => e.t === 'TEXT' && e.s === 'FRAMING PLAN');
+    const side = E[it].pts[0][0] > ti.pts[0][0] + 1e-6; if (side) assert.ok(E[it].pts[0][0] >= B.D.bbox(s.i0, s.i0 + it)[2], `${name}: the tables right of the plan`);
+    const bad = clean(B, s, name, all); assert.deepEqual(bad, [], bad.slice(0, 10).join('\n')); ks[name] = s.k;
+    console.log(`       ${name}: tables ${side ? 'beside' : 'under'} the plan, 1:${s.k}`);
+  }
+  assert.equal(ks['10 girders'], 48, '10 girders: 1/4" = 1\'-0" (1:64 before)'); assert.equal(ks['60 ft span'], 48); assert.equal(ks['11 girders'], 240);
+});
+
+// MDSTY phase 4: the girder elevation's web label between the stiffener / connection plate / bearing lines (SBDDrawings.elevation clearX).
+// Hand check: 60 ft span, stiffeners every 5 ft, plates at 20 and 40 ft, 1:24 (h = 2.4 in): the label 12.8 in wide was at 30 ft on the
+// stiffener line; now at 27'-6" (the 25 to 30 ft gap, 60 in >= 12.8 + 4.8 in), 57 + 27.5 x 12 = 387 in from the sheet drawing's origin.
+test('MDSTY 4: the girder elevation web label clear of the stiffener and connection plate lines (paper D)', () => {
+  for (const [name, P] of [['60 ft span', short()], ['10 girders', w10()]]) {
+    const G = DW.model(P), B = SH.build(G, null, { paper: 'D', date: '2026-12-10' });
+    const els = B.sheets.filter(s => /^g?elev\d*$/.test(s.id)); let n = 0;
+    for (const s of els) { const bad = clean(B, s, name, e => e.t === 'TEXT' && /^WEB /.test(e.s)); n += B.D.E.slice(s.i0, s.iC).filter(e => e.t === 'TEXT' && /^WEB /.test(e.s)).length; assert.deepEqual(bad, [], bad.slice(0, 5).join('\n')); }
+    assert.ok(n >= els.length, `${name}: a web label on each elevation`);
+    console.log(`       ${name}: ${n} web labels on ${els.length} elevation sheets, none crossed by a line`);
   }
 });

@@ -238,6 +238,16 @@
     return { pcs, tabs };
   }
 
+  /* MDSTY phase 4 (2026-12-10): paper D, the framing plan's two tables beside the plan (to its right, from its top) where the plan and the
+     tables fit the drawing area together at the scale tried; else under it as before (SBDDrawings.plan). sheet() tries the scales from the
+     largest, so the sheet gets the largest scale at which either arrangement fits */
+  const planD = (G, RS) => (D, C) => { const i0 = D.mark(), k = D.k; DW().plan(G, D, { k, RS, noTables: true });
+    const b = D.bbox(i0), h = D.h, tb = D.layer('TABL', 7), A = AREA('D'); let y = b[3];
+    DW().planTables(G).forEach(t => { y = DW().table(D, tb, b[2] + 6 * h, y, t.cols, t.rows, t.title).y - h; });
+    const b2 = D.bbox(i0), w = (b2[2] - b2[0]) / k, ht = (b2[3] - b2[1]) / k;
+    if ((w <= A.aw && ht <= A.ah1) || (w <= A.aw2 && ht <= A.ah)) return;
+    D.E.length = i0; DW().plan(G, D, { k, RS }); };
+
   /* ---------- girder elevation with the moment envelope, plate schedule and camber (DW.elevation + dxfElev) ---------- */
   /* SBELB (2026-12-04, engineer: on 11 x 17 "the girder elevation views are all screwed up"): C.part (paper B, see build) 'el' the elevation
      alone (its plate schedule unless C.noSched; the results note when there are no results), 'gr' the moment envelope and the camber diagram
@@ -958,7 +968,7 @@
     const addSplit = (id, title, fn, kmin, pages) => { const n = pages.length + 1; add(id, `${title} (1 OF ${n})`, fn, { split: true }, kmin, id);
       pages.forEach((items, i) => add(`${id}${i + 2}`, `${title} (${i + 2} OF ${n})`, pageFn(items), {}, kmin, id, id)); };
     if (B) addSplit('plan', 'FRAMING PLAN', (D_, C_) => DW().plan(G, D_, { k: D_.k, RS, noTables: true }), 48, blockPages(planBlocks(G), awB, ahB));
-    else add('plan', 'FRAMING PLAN', (D_, C_) => DW().plan(G, D_, { k: D_.k, RS }), {}, 48);
+    else add('plan', 'FRAMING PLAN', planD(G, RS), {}, 48);
     /* SBELB (2026-12-04, engineer: on 11 x 17 "the girder elevation views are all screwed up. Please review all the sheets"): on paper B a
        sheet whose text and tables (the same size on paper at every scale) are taller or wider than the drawing area fitted no scale of the
        list and fell to 1" = 100'-0", its drawing shrunk to a sliver under full-size text (the elevation of a 55 ft span 0.55 in long). On B
