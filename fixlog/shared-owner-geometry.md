@@ -89,3 +89,25 @@ span length (conservative); the AASHTO table row of a spread box beam and a NEXT
   (all pass), smokes `steel-bridge-owner-geo`, `ps-bridge-owner-geo`. No other rule's result changes (the RIDOT step list gains one step).
 ### Tools that load it
 Steel Bridge Design (`apps/steel-bridge/index.html`) and PS Bridge (`apps/ps-bridge/index.html`).
+
+## 2026-12-10 — MDTAB — the reinforcement columns of the MassDOT Part II deck tables (Dwg 7.2.1, 7.2.2)   [data added; no existing result changes]
+- **Decision:** engineer, 2026-12-10: "I think we should probably add the owner tables … MassDOT tells you what it should be, and I don't want to design it and have it come out less … I would leave that to you."
+- **Source:** MassDOT Bridge Manual Part II, Chapter 7, April 2024. Dwg 7.2.1 "Steel stringers, deck slab reinforcement" and Dwg 7.2.2 "NEBT and box beams, deck slab reinforcement", with the design assumptions on Dwg 7.2.3. The January 2025 Part II carries the same sheets. Both thickness columns were compared with `MD_DECK` and are the same. The 7.2.2 bar columns were checked against the rendered drawing.
+- **Where:** `shared/owner-geometry.js`, after `function mdDeck(…)`:
+  - new constants `MD_BAR_A = { 4: 0.20, 5: 0.31 }` and `MD_DECK_BARS = { steel: { tr: 4, from: 7.0 }, nebt: { tr: 4, from: 7.5 } }`;
+  - new function `mdDeckBars(tab, S)`, which returns mdDeck's row plus `{ s: 6, trB, trT, lgB: 4, lgT: 4, aTr, aLg, AsTr, AsLg }`;
+  - `mdDeckBars` added to the export object.
+  - `mdDeck` and every rule are unchanged.
+- **The tables:** every bar is at 6.0 in.
+  - Transverse bars, bottom and top:
+    - 7.2.1: #4 from 5'-0" to 6'-6", #5 from 7'-0" to 15'-0".
+    - 7.2.2: #4 from 5'-0" to 7'-0", #5 from 7'-6" to 15'-0".
+  - Longitudinal bars: #4, bottom and top, on every row.
+- **Check case:**
+  - `mdDeckBars('nebt', 7.2)` → row 7.5 ft, 8 in, #5: A_s = 12 (0.31) / 6 = 0.62 in²/ft per layer; longitudinal 12 (0.20) / 6 = 0.40 in²/ft.
+  - `mdDeckBars('steel', 6.6)` → row 7.0 ft, #5.
+  - `mdDeckBars('nebt', 7.0)` → #4, 0.40 in²/ft.
+  - Outside 5 ft to 15 ft → null.
+- **Tests:** `tests/engine/owner-geometry.test.mjs` "MDTAB".
+### Tools that load it
+Steel Bridge Design (`apps/steel-bridge/index.html`; it does not call the new function) and PS Bridge (`apps/ps-bridge/index.html`, `engine/mddeck.js`).

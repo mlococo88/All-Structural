@@ -62,6 +62,19 @@
     steel: { dwg: '7.2.1', name: 'steel stringers', t: [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8.5, 9, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13] },
     nebt: { dwg: '7.2.2', name: 'NEBT beams and 36 in / 48 in box beams', t: [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8.5, 8.5, 8.5, 9, 9, 9.5, 10, 10.5] } };
   function mdDeck(tab, S) { const T = MD_DECK[tab]; if (!T || !(S >= 5 - 1e-9) || !(S <= 15 + 1e-9)) return null; const i = Math.ceil((S - 5) / 0.5 - 1e-9); return { Srow: 5 + 0.5 * i, t: T.t[i], dwg: T.dwg, name: T.name }; }
+  /* MDTAB (2026-12-10, engineer: "add the owner tables"): the reinforcement columns of the same two drawings (Part II Ch. 7, April 2024; the
+     January 2025 Part II has the same sheets), per row: the transverse (primary) bar, bottom and top the same, and the longitudinal bars,
+     bottom and top, every bar at 6.0 in. Dwg 7.2.1: #4 from 5'-0" to 6'-6", #5 from 7'-0"; Dwg 7.2.2: #4 from 5'-0" to 7'-0", #5 from 7'-6";
+     longitudinal #4 on every row of both. Design assumptions (Dwg 7.2.3): f'c 4 ksi, f_y 60 ksi, Table A4-1 moments, 3 in wearing surface;
+     top cover 2 in clear (Dwg 7.1.1). Bar areas: ASTM A615 #4 0.20 in², #5 0.31 in². */
+  const MD_BAR_A = { 4: 0.20, 5: 0.31 }, MD_DECK_BARS = { steel: { tr: 4, from: 7.0 }, nebt: { tr: 4, from: 7.5 } };
+  /* mdDeckBars(tab, S): the row of the table for the maximum beam spacing S (ft): { Srow, t, dwg, name, s (in), trB, trT, lgB, lgT (bar
+     number), aTr, aLg (in² per bar), AsTr, AsLg (in² per ft of each layer) } or null outside 5 ft to 15 ft */
+  function mdDeckBars(tab, S) {
+    const T = mdDeck(tab, S), B = MD_DECK_BARS[tab]; if (!T || !B) return null;
+    const tr = T.Srow >= B.from - 1e-9 ? 5 : B.tr, s = 6.0;
+    return Object.assign({}, T, { s, trB: tr, trT: tr, lgB: 4, lgT: 4, aTr: MD_BAR_A[tr], aLg: MD_BAR_A[4], AsTr: MD_BAR_A[tr] * 12 / s, AsLg: MD_BAR_A[4] * 12 / s });
+  }
   /* lanes(w): AASHTO LRFD 10th Ed. Art. 3.6.1.1.1, INT(w/12), a 20 to 24 ft roadway two lanes (shared/lldf.js geometry) */
   const lanes = w => (w >= 20 - 1e-9 && w <= 24 + 1e-9 ? 2 : Math.max(1, Math.floor(w / 12)));
 
@@ -329,5 +342,5 @@
     return { owner, edition: EDITION[owner], items, warns: items.filter(q => q.level === 'warning'), notes, steps: w.steps };
   }
 
-  window.SharedOwnerGeometry = { RULES, rules, rule, cite, ruleNote, check, EDITION, SHORT, KIND, CURB_W, CURB_H, SD, MD_DECK, mdDeck, lanes, sdRows };
+  window.SharedOwnerGeometry = { RULES, rules, rule, cite, ruleNote, check, EDITION, SHORT, KIND, CURB_W, CURB_H, SD, MD_DECK, mdDeck, mdDeckBars, lanes, sdRows };
 })();

@@ -9,7 +9,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 ## Parked (moved from PENDING.md §3, 2026-12-03; brought up to date with the code the same day)
 
 - **Status:** switched over 2026-11-28 (`docs/ps-bridge-plan.md`): `apps/ps-bridge/` is the app, `Prestressed Bridge Design.html` and `psbeam.html` redirect to it. Done since the entry was written: the MassDOT Part II standard shapes in the library (NEBT, NEDBT, NEXT F / D, spread box B36 / B48, adjacent box beams, deck beams; `engine/sections.js`), auto design (#1802–#1809), per-row strand positions (4b), MBE 4th Ed. labels (MBE4L), drawings + DXF, 3D view, Summary with run all, every-girder superReactions and bearing hand-offs, handling (Mast) and deck (A13.4) tabs, the comparison document (`tests/psbridge-oldnew.mjs`; the engineer had no projects saved in the old app).
-- Owner deck tables (decided 2026-12-10: add them; the engineer: the owner's table is the minimum, and more deck steel changes the plastic moment; being built): MassDOT Part II Dwg 7.2.2 (NEBT and 36 in / 48 in box beams) and 7.2.1 (steel stringers), April 2024 (unchanged in the January 2025 Part II), thickness and reinforcement by beam spacing, assumptions on Dwg 7.2.3. RIDOT and CTDOT publish no deck table (RIDOT Std. 8.10: "by design"; CTDOT BRSDM Vol 2 9.7: minimums only).
 - Rating vehicle library: on hold (engineer, 2026-12-10: ratings stay HL-93 only).
 - Combined report (PS bridge + substructure + bearings): a separate tool, not part of this app (engineer, 2026-12-10).
 

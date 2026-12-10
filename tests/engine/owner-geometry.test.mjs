@@ -109,3 +109,15 @@ test('AASHTO Table 2.5.2.6.3-1 rows (k L × 12, slabs ≥ 6.5 in)', () => {
   assert.deepEqual(r({ kind: 'ps-slab-adj', L: 15, cont: false, d: 12 }), [['Prestressed concrete: slabs', 0.03, 6.5]]);
   assert.deepEqual(r({ kind: 'steel-i', L: 100, cont: true, d: 40, dO: 50 }), [['Steel: overall depth of composite I-beam', 0.032, 38.4], ['Steel: depth of I-beam portion of composite I-beam', 0.027, 32.4]]);
 });
+
+test('MDTAB: the MassDOT Part II deck tables, reinforcement columns (Dwg 7.2.1, 7.2.2, April 2024), mdDeckBars', () => {
+  // 7.2.2: #4 transverse to 7'-0", #5 from 7'-6"; 7.2.1: #4 to 6'-6", #5 from 7'-0"; longitudinal #4 on every row; every bar at 6 in
+  const b = (t, S) => { const q = S0.mdDeckBars(t, S); return q && [q.Srow, q.t, q.trB, q.trT, q.lgB, q.lgT, q.s, +q.AsTr.toFixed(4), +q.AsLg.toFixed(4)]; };
+  const S0 = S;
+  assert.deepEqual(b('nebt', 7.0), [7.0, 8, 4, 4, 4, 4, 6, 0.4, 0.4]); assert.deepEqual(b('nebt', 7.2), [7.5, 8, 5, 5, 4, 4, 6, 0.62, 0.4]);
+  assert.deepEqual(b('nebt', 5), [5, 8, 4, 4, 4, 4, 6, 0.4, 0.4]); assert.deepEqual(b('nebt', 15), [15, 10.5, 5, 5, 4, 4, 6, 0.62, 0.4]); assert.deepEqual(b('nebt', 11.2), [11.5, 8.5, 5, 5, 4, 4, 6, 0.62, 0.4]);
+  assert.deepEqual(b('steel', 6.5), [6.5, 8, 4, 4, 4, 4, 6, 0.4, 0.4]); assert.deepEqual(b('steel', 6.6), [7.0, 8, 5, 5, 4, 4, 6, 0.62, 0.4]); assert.deepEqual(b('steel', 12.2), [12.5, 10.5, 5, 5, 4, 4, 6, 0.62, 0.4]);
+  assert.equal(S.mdDeckBars('nebt', 4.9), null); assert.equal(S.mdDeckBars('nebt', 15.1), null); assert.equal(S.mdDeckBars('x', 9), null);
+  // the thickness function is unchanged
+  assert.deepEqual(JSON.parse(JSON.stringify(S.mdDeck('nebt', 7.2))), { Srow: 7.5, t: 8, dwg: '7.2.2', name: 'NEBT beams and 36 in / 48 in box beams' });
+});
