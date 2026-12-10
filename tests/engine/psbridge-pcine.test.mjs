@@ -101,7 +101,7 @@ test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & st
   const note = S.mdNote(R.g);
   assert.ok(note.startsWith('PCINE SDB48-15: A, I and y<sub>b</sub> from PCI Northeast, Northeast Deck Beam Guide Details PCINER-25-DB, sheet DB 03 (issue date 12/15/2025), SDB48-15, interior beam'), note);
   assert.match(note, /47\.50 × 15 in rectangle: the shear keys and the ¾ in chamfers of sheet DB 01 not drawn/);
-  assert.match(note, /½ in concrete grinding allowance[\s\S]*\(no ½ in deducted\)/); assert.ok(!/1,051/.test(note), 'no weight flag on SDB48-15');
+  assert.match(note, /½ in concrete grinding allowance[\s\S]*"Deck grinding allowance": off \(default\)/); assert.ok(!/1,051/.test(note), 'no weight flag on SDB48-15');
   assert.match(S.pcineSec('PCINE SDB48-21'), /prints a weight of 1,051 plf for SDB48-21; A × 150 pcf = 1,017 plf/);
   const df = S.pcineDf(n); assert.match(df, /sheet DB 06/); assert.match(df, /Art\. 4\.6\.2\.3/); assert.match(df, /interior g = 12 S \/ E/); assert.match(df, /12 X \/ E/); assert.match(df, /type \(f\) \/ \(g\) equations are not used/); assert.match(df, /Art\. 5\.12\.2\.1/);   // PCINE-SDB-2: DB 06 used (before: the guide's method against type (f) / (g), PS-36)
   assert.equal(S.pcineNote('MassDOT S48-15'), ''); assert.equal(S.pcineDf('MassDOT S48-12'), ''); assert.match(S.pcineNote(n), /Auto design does not search the PCI Northeast sections\./);
@@ -306,4 +306,20 @@ test('PCINE-FD (d): the joint width for the bar lap (DB 09): W_min = L + 0.5 + 1
   const Wk = W.PSBWorked.loads(c.inp, c.R); ['ld.pc.Ls', 'ld.pc.Wmin', 'ld.pc.spl'].forEach(id => assert.ok(Wk.steps.some(s => s.id === id), id));
   Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
   const html = W.PSBUiLoads.output({ P: nar.P, inp: nar.inp, R: nar.R, W: { loads: W.PSBWorked.loads(nar.inp, nar.R) }, ui: {} }); assert.ok(html.includes('id="pcjLap"'));
+});
+
+test('PCINE-FD (e): the deck grinding allowance option (sheet DB 01): ½ in off the top for the section properties, the self-weight on the full beam', () => {
+  const off = bridgeOf(4), on = bridgeOf(4, P => { P.base.pcjGrind = true; });
+  const A0 = 700, I0 = 13292, yb0 = 7.49, h0 = 15, w = 47.5, t = 0.5, A = A0 - t * w, yc = h0 - t / 2, yb = (A0 * yb0 - t * w * yc) / A, I = I0 + A0 * (yb0 - yb) ** 2 - (w * t ** 3 / 12 + t * w * (yc - yb) ** 2);
+  const G = on.R.g; near(G.h, 14.5, 0, 'h'); near(G.A, 676.25, 1e-9, 'A'); near(G.yb, yb, 1e-9, 'y_b'); near(G.I, I, 1e-6, 'I'); near(G.Sb, I / yb, 1e-6, 'S_b'); near(G.St, I / (14.5 - yb), 1e-6, 'S_t');
+  near(yb, 7.23503, 1e-5, 'y_b hand'); near(I, 11995.74, 0.05, 'I hand');
+  near(G.wsw, off.R.g.wsw, 1e-12, 'self-weight: the full beam');
+  assert.equal(off.R.g.grind, undefined); near(off.R.g.A, 700, 0, 'off: the sheet');
+  const Wk = W.PSBWorked.section(on.inp, on.R); ['sec.g.gh', 'sec.g.gA', 'sec.g.gyb', 'sec.g.gI', 'sec.g.wsw'].forEach(id => assert.ok(Wk.steps.some(s => s.id === id), id));
+  Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
+  assert.deepEqual(J(W.PSBInputCheck.collect(bridgeOf(4, P => { P.base.pcjGrind = true; }).P).errors.map(x => x.msg)), [], 'no input error');
+  assert.match(W.PSBSections.pcineSec('PCINE SDB48-15'), /"Deck grinding allowance": off \(default\)/);
+  const gs = W.PSBInputsUI.cards('gird', on.P, on.R, id => id === 'shape'); assert.ok(gs.includes('base.pcjGrind'), 'the option on the Girders & strands tab');
+  assert.ok(!W.PSBInputsUI.cards('gird', bridgeOf(4, P => { P.base.girder = 'MassDOT S48-15'; }).P, off.R, id => id === 'shape').includes('base.pcjGrind'), 'not for other beams');
+  console.log(`    check case SDB48-15: h 15 → 14.5 in, A 700 → ${A} in², y_b 7.49 → ${yb.toFixed(4)} in, I 13,292 → ${I.toFixed(1)} in⁴, S_b ${(I0 / yb0).toFixed(1)} → ${(I / yb).toFixed(1)}, S_t ${(I0 / 7.51).toFixed(1)} → ${(I / (14.5 - yb)).toFixed(1)} in³; w_g ${G.wsw.toFixed(4)} klf unchanged`);
 });
