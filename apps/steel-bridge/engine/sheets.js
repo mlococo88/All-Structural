@@ -292,10 +292,14 @@
     const wT = 8.4 * h + tl(nT) > room(1), wB = 8.4 * h + tl(nB) > room(-1);
     const rT = -Math.max(1.0 * h, Math.min(3 * h, yTj - yLo - (wT ? 2.5 : 1.3) * h)), rB = Math.max(1.0 * h, Math.min(3 * h, s.D - 1.0 * h));
     const rlS = !!rlA(s);   // ROLL (2026-11-23): the section drawn is a rolled shape: no flange-to-web weld symbols
-    if (!rlS) { weld(D, lt, x + s.tw / 2, yTj, dIn(w), true, 'fillet', C.split ? '' : nT, 1, { rise: rT, wrap: wT }); weld(D, lt, x - s.tw / 2, yBj, dIn(w), true, 'fillet', C.split ? '' : nB, -1, { rise: rB, wrap: wB }); }
+    /* MDSTY (2026-12-10, engineer: on a 18-girder bridge "FLANGE-TO-WEB, TOP" was written over the girder label G3): paper D, where a bay is too
+       narrow for a note at the end of its reference line (wT, wB: it wrapped under the line, where it can fall on a girder label), the notes are
+       placed as on paper B (the nearest clear place, with a leader); paper D with room for both notes as before */
+    const srch = C.split || wT || wB;
+    if (!rlS) { weld(D, lt, x + s.tw / 2, yTj, dIn(w), true, 'fillet', srch ? '' : nT, 1, { rise: rT, wrap: wT }); weld(D, lt, x - s.tw / 2, yBj, dIn(w), true, 'fillet', srch ? '' : nB, -1, { rise: rB, wrap: wB }); }
     /* SBTXT (paper B, where the section is drawn at a smaller scale): each weld note where it is clear, first its place on paper D, else
        the nearest clear place in rows 1.2 h apart, with a leader from the end of the reference line */
-    if (C.split && !rlS) { const F = DW().fit, S = F.scene(D, i0), pad = 0.08 * h, nh = 0.7 * h;
+    if (srch && !rlS) { const F = DW().fit, S = F.scene(D, i0), pad = 0.08 * h, nh = 0.7 * h;
       [[x + s.tw / 2, yTj, rT, 1, nT, wT], [x - s.tw / 2, yBj, rB, -1, nB, wB]].forEach(([wx, wy, rise, dir, note, wrap]) => {
         const rx = wx + dir * 3 * h, ry = wy + rise, x1 = rx + dir * 5 * h, j = dir > 0 ? 0 : 2, at = (xx, yy) => ({ xx, yy, B: F.txBox(note, xx, yy, nh, j) });
         let pick = null; const first = wrap ? at(rx, ry - 2.4 * h) : at(x1 + dir * 0.4 * h, ry - 0.35 * h);
@@ -304,7 +308,7 @@
           if (F.clearOf(S, [c.B], sg, [], pad)) { pick = { ...c, sg }; break; } } }
         if (!pick) pick = { ...first, sg: [] };
         pick.sg.forEach(q => D.line(lt, q[0][0], q[0][1], q[1][0], q[1][1])); D.text(lt, pick.xx, pick.yy, nh, note, j); F.sceneAdd(S, [pick.B], pick.sg); });
-      return null; }   // SBTXT: paper B, the tables on the next sheet (secBlocks)   // SBTXT: paper B, the tables on the next sheet (secBlocks)
+      if (C.split) return null; }   // SBTXT: paper B, the tables on the next sheet (secBlocks)   // SBTXT: paper B, the tables on the next sheet (secBlocks)
     const b = D.bbox(i0), Q = quantities(G, C.RS), T = DW().table, tb = D.layer('TABL', 7);
     const T1 = T(D, tb, b[2] + 8 * h, b[3], ['ITEM', 'QUANTITY', 'UNIT'], Q.rows, 'ESTIMATED QUANTITIES (WHOLE BRIDGE)');
     T(D, tb, b[2] + 8 * h, T1.y - 2 * h, ['WELD', 'SIZE', 'LINES', 'LENGTH (FT)', 'WELD METAL (LB)'], Q.welds.map(q => [q.k, dIn(q.w), String(q.lines), f0(q.Lft), f0(q.wt)]).concat([['TOTAL', '', '', f0(Q.welds.reduce((a, q) => a + q.Lft, 0)), f0(Q.welds.reduce((a, q) => a + q.wt, 0))]]),
@@ -892,12 +896,18 @@
   const PEN_LAYER = { BRDR: 0.0315, TBLK: 0.0138, DECK: 0.0138, DIMS: 0.0051, CNTR: 0.0051, HIDN: 0.0051, 'GRDR-CNTR': 0.0051, 'BRNG-CNTR': 0.0051, TABL: 0.0071 };
   const penLw = l => PEN_LAYER[String(l).replace(/^S-/, '')];
   const pen = s => ({ k: s.k, lw: penLw });
+  /* MDSTY phase 2 (2026-12-10): the view titles underlined, as MassDOT's (Part II sheets: view titles underlined): every horizontal text of
+     the annotation layer (ANNO-TEXT) at 1.25 text heights or more gets a line 0.22 of its height below its baseline, as long as the text
+     (its width as the preview's Arial draws it, SBDDrawings.fit.txW), on the same layer; nothing else moves */
+  function ulTitles(D, i0) { const n = D.E.length, F = DW().fit; for (let i = i0; i < n; i++) { const e = D.E[i];
+    if (e.t !== 'TEXT' || !/ANNO-TEXT$/.test(e.l) || e.rot || !(e.hh >= 1.25 * D.h - 1e-9)) continue;
+    const w = F.txW(e.s, e.hh), x0 = e.pts[0][0] - (e.j === 1 ? w / 2 : e.j === 2 ? w : 0), y = e.pts[0][1] - 0.22 * e.hh; D.line(e.l, x0, y, x0 + w, y); } }
   /* one sheet: the smallest plot scale (not below S.kmin) at which the drawing fits the drawing area; the drawing placed at the top of the
      sheet at x offset ox, centered in the width it fits; border, inner border and title block at the plot scale */
   function sheet(D, S, ox, C) {
     const [pw, ph] = PAPER[S.paper] || PAPER.D, A = AREA(S.paper), i0 = D.mark(), SC = DW().SCALES; let k = null, b = null, wide = true;
     const fits = (w, h) => (w <= A.aw && h <= A.ah1) ? 1 : (w <= A.aw2 && h <= A.ah) ? 2 : 0;
-    for (const kk of SC) { if (kk < (S.kmin || 1) || (S.kAt && kk < S.kAt)) continue; D.E.length = i0; D.k = kk; D.h = (S.txt || DW().TXT) * kk; S.fn(D, S.c); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; const f = fits((b[2] - b[0]) / kk, (b[3] - b[1]) / kk); if (f) { k = kk; wide = f === 1; break; } }
+    for (const kk of SC) { if (kk < (S.kmin || 1) || (S.kAt && kk < S.kAt)) continue; D.E.length = i0; D.k = kk; D.h = (S.txt || DW().TXT) * kk; S.fn(D, S.c); ulTitles(D, i0); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; const f = fits((b[2] - b[0]) / kk, (b[3] - b[1]) / kk); if (f) { k = kk; wide = f === 1; break; } }
     const over = !k; if (!k) k = D.k;
     const W = pw * k, H = ph * k, wA = (wide ? A.aw : A.aw2) * k, dx = over ? 0 : Math.max(0, (wA - (b[2] - b[0])) / 2);
     D.move(i0, ox + 1.25 * k + dx - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
