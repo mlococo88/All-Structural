@@ -12110,4 +12110,4 @@ hashed, main vs branch).
 ### Check case
 - New project, paper D: every sheet "SHEET n OF N SHEETS" in the title block box from (W − 0.5k − 10k, 0.5k) to (W − 0.5k, 3.25k); girder lines 0.0197 in × k wide in the preview.
 ### How verified
-- Every sheet's drawing (i0..iC, the underlines left out) against origin/main, 2 projects × D and B (118 sheets): same plot scale, identical entities. Tests psbridge-drawings (the L-shaped area; "SHEET n OF N SHEETS"), psbridge-drawings-h, psbridge-fills, psbridge-sheet-tidy.
+- Every sheet's drawing (i0..iC, the underlines left out) against origin/main, 2 projects × D and B (118 sheets): same plot scale, identical entities. Smokes ps-bridge-drawings, -drawings2, -drawings3 (their texts now read "SHEET n OF N SHEETS", "PROJECT NO. B-123" and ℄ for CL in the preview). Tests psbridge-drawings (the L-shaped area; "SHEET n OF N SHEETS"), psbridge-drawings-h, psbridge-fills, psbridge-sheet-tidy.
