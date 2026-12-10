@@ -57,6 +57,6 @@ test('ADTDIA: runs of one type of several size the diaphragm; Apply writes it', 
 
 test('W18 diaphragm shapes: AISC Shapes Database v16.0 dimensions', () => {
   const A = W.SharedAiscW; assert.ok(A, 'shared/aisc-w.js loaded');
-  for (const n of ['W18x35', 'W18x46', 'W18x50', 'W18x55', 'W18x60', 'W18x65']) { const s = XC.CF_DIA.find(q => q[0] === n), r = A.get(n);
+  for (const n of ['W14x22', 'W14x26', 'W18x35', 'W18x46', 'W18x50', 'W18x55', 'W18x60', 'W18x65']) { const s = XC.CF_DIA.find(q => q[0] === n), r = A.get(n);
     assert.ok(s && r, n); assert.deepEqual([s[1], s[2], s[3], s[4]], [r.d, r.bf, r.tf, r.tw], n); }
 });

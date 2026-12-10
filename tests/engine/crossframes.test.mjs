@@ -116,8 +116,8 @@ function variations(P0) {
   v('wind 160 mph, K_z 1.2', c => { c.wind.V = 160; c.wind.Kz = 1.2; });
   v('primary members', c => { c.primary = c.primary === 'yes' ? 'no' : 'yes'; });
   v('shallow girder', c => { c.dg = 40; c.sb.D = 36; c.h = 28; });
-  // W18x46 … W18x65 (added 2026-12-10, ADW18) are not in GirderDetail's list: not compared (autodesign-cpfit.test.mjs checks their dimensions)
-  [...CF.CF_DIA.map(s => s[0]).filter(n => !['W18x46', 'W18x50', 'W18x55', 'W18x60', 'W18x65'].includes(n)), ...CF.CF_CH.map(s => s[0])].forEach(sh => v(`diaphragm ${sh}`, c => { c.dia = { ...c.dia, on: 'yes', shape: sh }; }));
+  // W14x22, W14x26, W18x46 … W18x65 (added 2026-12-10, ADW18) are not in GirderDetail's list: not compared (autodesign-cpfit.test.mjs checks their dimensions)
+  [...CF.CF_DIA.map(s => s[0]).filter(n => !['W14x22', 'W14x26', 'W18x46', 'W18x50', 'W18x55', 'W18x60', 'W18x65'].includes(n)), ...CF.CF_CH.map(s => s[0])].forEach(sh => v(`diaphragm ${sh}`, c => { c.dia = { ...c.dia, on: 'yes', shape: sh }; }));
   v('diaphragm, end diaphragms MC18x42.7 with jacking', c => { c.dia = { ...c.dia, on: 'yes', shape: 'W24x55', eShape: 'MC18x42.7', eNb: 5, end: 'yes', Rj: 120, aj: 14, nb: 4, pitch: 3, ecc: 3.5 }; });
   v('diaphragm, custom W, stability off', c => { c.dia = { ...c.dia, on: 'yes', shape: 'custom', d: 30, bf: 10, tf: 0.75, tw: 0.5 }; c.sb.on = 'no'; });
   v('diaphragm, 2 bolts at 6 in, grade 36', c => { c.dia = { ...c.dia, on: 'yes', shape: 'C15x33.9', nb: 2, pitch: 6, gr: '36', ecc: 5 }; });
