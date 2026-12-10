@@ -60,7 +60,7 @@
   const nl1Rec = (inp, df) => ({ w: inp.nl1 && !inp.nl1.rsw ? inp.nl1.w : null, NL: 1, ridot: !!((inp.nl1 && inp.nl1.rsw) || (inp.ridotSW && !inp.ridotSW.na)), pre: { dfmRaw: df.dfmRaw, dfvRaw: df.dfvRaw, dfm: df.dfm, dfv: df.dfv } });
   /* oneLane(df, inp): df with the one-lane factors when N_L = 1 (type k only); df.nl1 = { w, pre: the values before } */
   function oneLane(df, inp) {
-    if (!df || df.isNext || df.fg || df.nl1 || !oneLaneOn(inp)) return df;
+    if (!df || df.isNext || df.fg || df.pci || df.nl1 || !oneLaneOn(inp)) return df;   // df.pci: PCINE-SDB-2 (PCI DB 06, engine/pcine.js)
     const ext = !!df.ext;
     const dfmRaw = ext ? Math.max(df.lever, df.rigid1) : df.m1, dfvRaw = ext ? Math.max(df.lever, df.rigid1) : df.v1;
     return Object.assign({}, df, { dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, nl1: nl1Rec(inp, df) });
@@ -69,7 +69,7 @@
   function adjust(df, inp) { return oneLane(rigidX(df, inp), inp); }
   /* rigidX(df, inp): the engine's distFactors result with the rigid-section terms on the real girder lines (exterior I-girder only) */
   function rigidX(df, inp) {
-    const q = inp && inp.rigidX; if (!df || !df.ext || df.isNext || df.fg || !q || !Array.isArray(q.x)) return df;   // df.fg (PS-35): types (f) / (g) have no rigid-section check
+    const q = inp && inp.rigidX; if (!df || !df.ext || df.isNext || df.fg || df.pci || !q || !Array.isArray(q.x)) return df;   // df.fg (PS-35): types (f) / (g) have no rigid-section check
     const r = rigidOf(q.x, q.g, +inp.loads.de || 0, inp.loads.NL);
     // LV-3 (engine/lldf-lever.js): with N_b = 3 or S > 16 ft the two-or-more-lanes term is df.lv.tM / tV (the lever rule rules); else e g
     const tM = df.lv ? df.lv.tM : df.eM * df.m2, tV = df.lv ? df.lv.tV : df.eV * df.v2;

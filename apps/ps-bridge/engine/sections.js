@@ -518,7 +518,7 @@
   /* PCINE-SDB (2026-12-10): the notes of a PCI Northeast solid deck beam (HTML; '' for any other section), stated in the tool (CLAUDE.md §6):
        pcineSec(name)  the section properties: the sheet's full-depth values are used (the guide's ½ in grinding allowance not deducted); the
                        SDB48-21 printed weight. Shown with the Section properties note (mdNote).
-       pcineDf(name)   the live load distribution: the guide's sheet DB 06 (AASHTO LRFD 4.6.2.3 equivalent strip) against the app's type (f) / (g)
+       pcineDf(name)   the live load distribution: the guide's sheet DB 06 (AASHTO LRFD 4.6.2.3 equivalent strip; engine/pcine.js, PCINE-SDB-2) and the closure joints
                        (PS-36). Shown on the Loads & LLDF tab's distribution factor card (ui/loads.js, #pcineDfNote).
        pcineNote(name) both, and Auto design: shown on the Girders & strands tab (ui/inputs.js, #secPcineNote) and in the Report's assumptions. */
   const isPcine = name => typeof name === 'string' && Object.prototype.hasOwnProperty.call(MD, name) && MD[name].src.owner === 'PCINE';
@@ -530,8 +530,10 @@
   }
   function pcineDf(name) {
     if (!isPcine(name)) return '';
-    return 'Live load distribution: the guide (sheet DB 06) recommends, for solid deck beams connected with distribution reinforcement so that they act as a slab, the equivalent strip of AASHTO LRFD Art. 4.6.2.3 (slab-type bridges, cross-section a): interior beams LLDF = beam spacing / E; fascia beams LLDF = X / E, X the width from the fascia beam to the centre of the first joint with the strip at the inside face of the barrier or curb; the same factor for moment and shear. '
-      + 'The app computes the AASHTO type (f) / (g) equations of Table 4.6.2.2.1-1 for every solid deck slab (PS-36, the engineer\'s decision of 2026-11-14), as for the MassDOT deck beams; to design with the guide\'s method, enter the distribution factors on the Loads tab.';
+    // PCINE-SDB-2 (2026-12-10, engineer: "the distribution factors are calculated based on guidance from pci"): DB 06 is used (engine/pcine.js);
+    // before: the AASHTO type (f) / (g) equations (PS-36), with DB 06 stated only
+    return 'Live load distribution: the guide\'s sheet DB 06 (engine/pcine.js): solid deck beams connected by reinforced closure joints act as a slab, so the equivalent strip E of AASHTO LRFD Art. 4.6.2.3 (cross-section a) is used per beam: interior g = 12 S / E (S the larger of the beam\'s two spacings to the abutting beams), fascia g = 12 X / E (X = d<sub>e</sub> + S<sub>1</sub>/2, the strip from the traffic face to the centerline of the first joint); the larger of the one-lane and two-or-more-lane strips; the same factor for moment and shear; no skew factor (the AASHTO type (f) / (g) equations are not used for these beams). '
+      + 'Closure joints: their concrete is DC1 on the bare beams (each beam half of each joint beside it, sheet DB 09 geometry), and the bars across them are checked as the distribution reinforcement of AASHTO Art. 5.12.2.1 (sheets DB 08, DB 09): Loads &amp; LLDF tab; the joint fill, unit weight and bars on the Loads tab.';
   }
   const pcineNote = name => (isPcine(name) ? `${pcineSec(name)} ${pcineDf(name)} Auto design does not search the PCI Northeast sections.` : '');
 

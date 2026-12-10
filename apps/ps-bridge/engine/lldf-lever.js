@@ -54,7 +54,7 @@
   /* adjust(df, inp, g, cp): the engine's distFactors result df with the lever-rule rules for N_b = 3 / S > 16 ft (type (k) only) */
   function adjust(df, inp, g, cp) {
     const q = inp && inp.lever, SL = W.SharedLLDF;
-    if (!df || !q || !SL || df.isNext || df.fg || (g && g.isNext)) return df;
+    if (!df || !q || !SL || df.isNext || df.fg || df.pci || (g && g.isNext)) return df;   // df.pci: PCINE-SDB-2 (PCI DB 06)
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const n3 = q.Nb === 3, wide = +inp.S > SMAX; if (!n3 && !wide) return df;
     const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [], ...(q.pedLane ? { pedLane: true } : {}) };   // RSW: case 2 of RIDOT BDM 3.4.1.1.1, the pedestrian load a loaded lane for m (shared/lldf.js p.pedLane); absent: as before
@@ -86,7 +86,7 @@
   const DE_MIN = -1.0;
   const needDE = inp => !!(inp && inp.loads && inp.loads.pos === 'exterior' && (+inp.loads.de || 0) < DE_MIN - 1e-12);
   function deLim(df, inp, g) {
-    if (!df || !df.ext || df.isNext || df.fg || (g && g.isNext) || !needDE(inp)) return df;
+    if (!df || !df.ext || df.isNext || df.fg || df.pci || (g && g.isNext) || !needDE(inp)) return df;
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const de0 = +inp.loads.de, eM = 0.77 + DE_MIN / 9.1, eV = 0.6 + DE_MIN / 10;
     const dfmRaw = Math.max(eM * df.m2, df.lever, df.rigid), dfvRaw = Math.max(eV * df.v2, df.lever, df.rigid);

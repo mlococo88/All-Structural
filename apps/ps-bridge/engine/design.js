@@ -200,6 +200,10 @@
     // PR 9 (§4, only with added line loads of category DC1 on the Cross-section tab): the line's share of them added to w_NC (the
     // non-composite DC1 on the bare girder); no DC1 line load: w_NC as entered (unchanged)
     if (q && q.DC1 != null) o.loads = Object.assign({}, o.loads, { wNC: +o.loads.wNC + q.DC1 });
+    // PCINE-SDB-2 (2026-12-10, §4; engine/pcine.js): a PCI Northeast deck beam: inputs.pcine (its closure joints, the bridge for PCI sheet
+    // DB 06) and the closure-joint concrete it carries (half of each joint beside it) added to w_NC (DC1 on the bare beams); any other
+    // girder: nothing added (inputs as before)
+    { const pc = window.PSBPcine ? window.PSBPcine.forInputs(P, d.g, o) : null; if (pc) { o.pcine = pc; o.loads = Object.assign({}, o.loads, { wNC: +o.loads.wNC + pc.w }); } }
     // UT-N (§4, only with line loads of category "Utility (noncomposite, DW factors)" (UTN) or "Future utility allowance" (UF) on the
     // Cross-section tab): the line's shares added to w_NC (they act on the bare girder as DC1 does) and named in inputs.ut, with which
     // engine/ut.js gives UT the DW load factors and takes the allowance present or absent; none (every project saved before): no inputs.ut

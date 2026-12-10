@@ -86,7 +86,7 @@
   /* pedAdjust(df, inp): see the header; only an exterior I-girder / bulb tee (not NEXT, not types f / g) with computed factors */
   function pedAdjust(df, inp) {
     if (df && df.ext && df.nx && df.nx.ext) return pedNext(df);   // NX-1: a NEXT F's exterior stem (lever rule, rigid section: m explicit)
-    if (!df || !df.ext || df.isNext || df.fg) return df;
+    if (!df || !df.ext || df.isNext || df.fg || df.pci) return df;   // df.pci: PCINE-SDB-2 (PCI DB 06)
     const de = +inp.loads.de || 0, R1 = df.lever / 1.2, lev = 1.0 * R1, L = lines(inp), rg = rigidPed(L.x, L.g, de, inp.loads.NL);
     // NL1 (2026-12-02, engine/rigid.js oneLane): one vehicle lane (N_L = 1): the two-or-more-lanes term e g_2 is not a candidate (the lever
     // rule and the rigid section with the pedestrian lane are); else as before

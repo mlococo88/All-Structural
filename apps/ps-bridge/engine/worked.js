@@ -267,7 +267,8 @@
     } else
     if (cp.wdkHaunch > 0) add({ id: 'whaunch', label: 'DC1: haunch weight', sym: 'w_{h}', eq: '\\frac{b_{tf}\\,t_{h}}{144}\\,w_{c,d,DL}', sub: `\\frac{${n(cp.wdkHW, 2)}(${n(th, 2)})}{144}(${n(wdL, 3)})`, value: cp.wdkHaunch, unit: 'klf', d: 4,
       ...(R.hdc && R.hdc.neg ? { note: `The girder sags at deck placement (Δ_deck = ${n(R.hdc.d0, 4)} in, §cb.deck; see the warning): DC1 takes at least t_h, w_h = b max(t_h + Δ_deck/3, t_h)/144 w_c,d,DL = b t_h/144 w_c,d,DL.` } : {}) }, cp.wdkHW * th / 144 * wdL);
-    add({ id: 'wDC1', label: 'DC1 distributed on the non-composite girder (deck + haunch + additional)', sym: 'w_{DC1}', eq: 'w_{deck} + w_{h} + w_{NC}', sub: `${n(cp.wdkDeck, 4)} + ${n(cp.wdkHaunch, 4)} + ${n(+inp.loads.wNC, 4)}`, value: R.wDk, unit: 'klf', d: 4 }, cp.wdkDeck + cp.wdkHaunch + (+inp.loads.wNC));
+    add({ id: 'wDC1', label: 'DC1 distributed on the non-composite girder (deck + haunch + additional)', sym: 'w_{DC1}', eq: 'w_{deck} + w_{h} + w_{NC}', sub: `${n(cp.wdkDeck, 4)} + ${n(cp.wdkHaunch, 4)} + ${n(+inp.loads.wNC, 4)}`, value: R.wDk, unit: 'klf', d: 4,
+      ...(inp.pcine ? { note: `w_NC includes the closure-joint concrete this PCI Northeast beam carries, w_cj = ${n(inp.pcine.w, 4)} klf (§ld.pc.w).` } : {}) }, cp.wdkDeck + cp.wdkHaunch + (+inp.loads.wNC));
     if (R.nDiaph) add({ id: 'Pdia', label: 'DC1 diaphragm point loads on the span', sym: '\\sum P', eq: '\\sum P_{i}', sub: (inp.loads.diaph || []).filter(d => +d.P > 0 && +d.a >= 0 && +d.a <= L).map(d => n(+d.P, 2)).join(' + '), value: R.Pdia, unit: 'kip', d: 2 }, (inp.loads.diaph || []).filter(d => +d.P > 0 && +d.a >= 0 && +d.a <= L).reduce((s, d) => s + (+d.P), 0));
     add({ id: 'wDC2', label: 'DC2 superimposed dead load (entered, per girder)', sym: 'w_{DC2}', value: R.wBar, unit: 'klf', d: 4, note: 'Loads tab; on the composite section.' });
     add({ id: 'wDW', label: 'DW wearing surface (entered, per girder)', sym: 'w_{DW}', value: R.wDW, unit: 'klf', d: 4, note: 'Loads tab; on the composite section.' });
@@ -284,6 +285,7 @@
     add({ id: 'V', label: 'HL-93 shear with impact, per lane', sym: 'V_{LL+IM}', eq: '1.33\\max(V_{tr}, V_{td}) + V_{ln}', sub: `1.33\\max(${n(hl.Vtr, 2)}, ${n(hl.Vtd, 2)}) + ${n(hl.Vln, 2)}`, value: hl.V, unit: 'kip', d: 2 }, 1.33 * Math.max(hl.Vtr, hl.Vtd) + hl.Vln);
     // distribution factors (pbd-lldf-flexure.js distFactors; PS-35: a box beam or voided slab, types (f) / (g), engine/lldf-fg.js)
     // NX-1 (2026-11-25): a NEXT F with a cast-in-place deck, per stem as type (k) (engine/lldf-next.js): its steps ld.nx.*, dfmRaw, dfvRaw, skM, skV
+    if (df.pci && window.PSBPcine) window.PSBPcine.dfSteps(add, inp, R, { n, g, par }); else   // PCINE-SDB-2: PCI DB 06, steps ld.pc.df.*
     if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {
     const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df;   // NL1 (engine/rigid.js oneLane): the steps g_M / g_V below show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
     const ts = +inp.ts, Sx = df.isNext ? df.Sf : inp.S;
@@ -426,6 +428,7 @@
     if (R.pl && window.PSBPL) window.PSBPL.steps(add, inp, R, { n, g, par });   // PL-A: the pedestrian live load (3.6.1.6), steps ld.pl.*
     if (R.swCases && window.PSBRidotSW) window.PSBRidotSW.steps(add, inp, R, { n, g, par });   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1, steps ld.sw.*
     if (R.ut && window.PSBUT) window.PSBUT.steps(add, inp, R, { n, g, par });   // UT-N: utilities on the noncomposite section and the future utility allowance, steps ld.ut.*
+    if (inp.pcine && window.PSBPcine) window.PSBPcine.steps(add, inp, R, { n, g, par });   // PCINE-SDB-2: the closure joints (DC1) and their distribution bars, steps ld.pc.*
     return K.done();
   }
 

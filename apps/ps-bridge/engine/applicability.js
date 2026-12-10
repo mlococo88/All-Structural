@@ -61,6 +61,9 @@
     if (!df || !R || R.error) return out;
     const fg = df.fg, next = !!df.isNext, th = Math.abs(+ld.skew || 0), items = out.items;
     out.family = fg ? 'fg' : next ? 'next' : 'k';
+    // PCINE-SDB-2 (2026-12-10): PCI Northeast deck beams take PCI sheet DB 06 (the equivalent strip of Art. 4.6.2.3, engine/pcine.js),
+    // which has no range of applicability of its own: nothing tested
+    if (df.pci) { out.family = 'pci'; out.kind = 'PCI Northeast deck beams, PCI sheet DB 06 (equivalent strip, Art. 4.6.2.3)'; out.entered = ld.dfAuto === false; return out; }
     const nx = df.nx || null;   // NX-1 (2026-11-25): a NEXT F per stem as type (k) (engine/lldf-next.js): the stem values are tested
     out.kind = fg ? `type (${fg.type}) adjacent ${fg.kind || 'beams'}` : nx ? 'NEXT F per stem, type (k)' : next ? 'NEXT double tee, types (i) / (j)' : 'I-girder / bulb tee, type (k)';
     out.entered = ld.dfAuto === false;
