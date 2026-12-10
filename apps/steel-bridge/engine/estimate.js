@@ -10,7 +10,8 @@
    girder plates, the intermediate stiffeners, the flange transitions and the field splices are in Auto design's girder cost, costNow):
      connection plates and bearing stiffeners   c_base m_stf m_g W (the same unit cost as the intermediate transverse stiffeners)
      cross-frames or diaphragms                  c_base m_xf m_g W (weight only: no price per frame)
-     shear studs, field splice bolts, bearings   $ each (e_stud, e_bolt, e_brg; blank: counted, listed as not priced)
+     shear studs, field splice bolts, bearings   $ each (e_stud, e_bolt, e_brg; blank: counted, listed as not priced); e_brg is the whole
+       bearing assembly (pad / sole plate), not the bearing stiffeners (steel, by weight above; BRGLBL 2026-12-10)
    The field splice plates are not priced by weight: the lump price per field splice location covers them (Auto design's c_sp). Until SBPRICE
    the prices were P.autodesign.cost (t_stf, t_brg, t_spl, t_xf $/lb, e_frame $ each; Steel price and p_<grade>): no longer read (kept in the
    saved file, listed on the Costs tab with a button to clear them).
@@ -35,10 +36,10 @@
   'use strict';
   const KEYS = {
     lb: [['cp', 'Connection plates', 'stf'], ['brg', 'Bearing stiffeners', 'stf'], ['xf', 'Cross-frames or diaphragms', 'xf']],
-    ea: [['e_stud', 'Shear stud'], ['e_bolt', 'Field splice bolt'], ['e_brg', 'Bearing']]
+    ea: [['e_stud', 'Shear stud'], ['e_bolt', 'Field splice bolt'], ['e_brg', 'Bearing assembly (pad / sole plate)']]
   };
   const GR = ['36', '50', '50W', 'HPS50W', 'HPS70W'];
-  const LBL = { base: 'Base price', trans: 'Flange transition', splice: 'Field splice', m_stf: 'Stiffener multiplier', m_xf: 'Cross-frame multiplier', e_stud: 'Shear stud', e_bolt: 'Field splice bolt', e_brg: 'Bearing' };
+  const LBL = { base: 'Base price', trans: 'Flange transition', splice: 'Field splice', m_stf: 'Stiffener multiplier', m_xf: 'Cross-frame multiplier', e_stud: 'Shear stud', e_bolt: 'Field splice bolt', e_brg: 'Bearing assembly (pad / sole plate)' };
   GR.forEach(g => { LBL['m_' + g] = 'Grade ' + g + ' multiplier'; });
   /* the $/lb of an item: c_base × m_comp × m_g */
   function lbPrice(R, comp, g) {
@@ -86,7 +87,7 @@
     });
     br = br || {};
     if (br.xf) lbRow('xf', br.xf.dia ? 'Diaphragms' : 'Cross-frames', 'bridge', 1, br.xf.tot * 1000, G.xf, 'xf', { nf: br.xf.rows.reduce((s1, q) => s1 + q.n, 0) });
-    if (br.nb > 0 && br.nSup > 0) eaRow('e_brg', 'Bearings', 'bridge', br.nb, br.nSup);
+    if (br.nb > 0 && br.nSup > 0) eaRow('e_brg', 'Bearing assemblies (pad / sole plate)', 'bridge', br.nb, br.nSup);
     const total = rows.reduce((s1, r) => s1 + (r.amt || 0), 0), w = rows.filter(r => r.unit === 'lb').reduce((s1, r) => s1 + r.qty, 0);
     return { rows, total, w, notPriced, bad, grades: G, price: R };
   }

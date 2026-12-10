@@ -14536,3 +14536,22 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ### How verified
 - New smoke `tests/smoke/steel-bridge-card-fold.mjs`; smokes `steel-bridge-summary`, `-report`, `-popout`, `-drawings`, `-wiring`, `-hybrid`;
   screenshot at 1920 × 1000 (Flexure, two cards folded).
+
+## 2026-12-10 — BRGLBL — Costs: the "Bearing" price each renamed "Bearing assembly (pad / sole plate)"   [labels and notes only; no result changes]
+### Problem
+- Engineer, 2026-12-10: the "Bearing, $ each" item read as a lump sum on the bearing stiffeners, which are already priced by weight × m_stf.
+  Decision (engineer): keep it, renamed as the bearing assembly (pad / sole plate), with a note that bearing stiffeners are priced by weight.
+### Where / before / after
+- `engine/estimate.js` KEYS.ea and LBL: `e_brg: 'Bearing'` → `'Bearing assembly (pad / sole plate)'`; the estimate row
+  `eaRow('e_brg', 'Bearings', …)` → `'Bearing assemblies (pad / sole plate)'`. Key `e_brg` and its saved value unchanged (CLAUDE.md §5).
+- `ui/costs.js` "Items priced each" note: "bearings, one per girder line at each support." → "bearing assemblies (the pad or bearing and its
+  sole plate, priced whole), one per girder line at each support. The bearing stiffeners are not priced here: they are steel, priced by weight
+  at c_b × m_stf × the grade multiplier (above)."
+- `report/builders.js` Cost estimate notes: "(studs, bolts, bearings)" → "(studs, bolts, bearing assemblies)"; "field splice bolts and bearings at
+  the price each entered" → "… and bearing assemblies (the pad or bearing and its sole plate, priced whole; the bearing stiffeners are the steel
+  item above) at the price each entered".
+- Tests: `sb-estimate` not-priced label; `steel-bridge-costs` output text.
+### Check case
+- Seed project, e_brg = 2500: C = c N n_1 = 2,500 (5)(4) = 50,000 $, before and after; only the row title changes.
+### How verified
+- `QUICK=1 node tests/engine/run.mjs sb-estimate` (4 passed); smoke `steel-bridge-costs`; screenshot of the Costs tab and Cost estimate.
