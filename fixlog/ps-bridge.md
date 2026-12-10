@@ -12058,3 +12058,6 @@ hashed, main vs branch).
 - **Check case:** default project, paper B, 17 sheets: ticks 2, 3, 5 → Print selected gets those three titles in order on [17, 11] pages; the subset DXF validates, is named `…_drawings_sheets_2-3_5.dxf`, 49,972 < 395,814 bytes; the full DXF text is identical before and after; "6-7, x, 99" adds 6, 7 and reports x and 99.
 - **How verified:** new smoke `tests/smoke/ps-bridge-drawings-select.mjs` (6 passed); the existing PS drawings smokes and `ps-bridge-keepview`; `tests/check-syntax.mjs`.
 - **Other copies:** `apps/steel-bridge/ui/drawings.js` (the same functions; keep in step).
+
+## 2026-12-10 — ADSM: `tests/smoke/ps-bridge-autodesign.mjs` 4g counts the Auto design tab's cost inputs only (SBCOST added the Costs tab)   [tests only]
+- CI went red after #1972 (smokes shard 6, `ps-bridge-autodesign.mjs` line 204: `16 !== 8`): the Costs input tab (`ui/costs.js`, SBCOST) has the same eight `data-ad="cost.<k>"` inputs (`cs_cost_<k>`) as the Auto design tab's cost model (`ad_cost_<k>`), so the page has 16. Before: `document.querySelectorAll('[data-ad^="cost."]').length` → after: `document.querySelectorAll('[id^="ad_cost_"][data-ad^="cost."]').length` (the Auto design tab's eight). No app change.

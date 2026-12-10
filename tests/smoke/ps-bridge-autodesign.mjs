@@ -201,7 +201,7 @@ try {
   // 4g. PSAD-G (2026-12-01): the cost objective: the cost model on the input tab (placeholders grey, saved in P.autodesign.cost); a run lists
   //     the cost of each candidate; Lightest section again = no cost column
   await itab('ad'); await p.selectOption('#ad_objective', 'cost'); await p.waitForTimeout(150);
-  r = await p.evaluate(() => ({ n: document.querySelectorAll('[data-ad^="cost."]').length, ph: document.getElementById('ad_cost_strand').placeholder, txt: document.getElementById('inPanes').innerText }));
+  r = await p.evaluate(() => ({ n: document.querySelectorAll('[id^="ad_cost_"][data-ad^="cost."]').length, ph: document.getElementById('ad_cost_strand').placeholder, txt: document.getElementById('inPanes').innerText }));
   assert.equal(r.n, 8); assert.equal(r.ph, '1'); assert.ok(/The default prices are typical values/.test(r.txt), 'the defaults named');
   // the cost model lives in the Settings window (moved there: hidden on the input tab); set through its input as the window does
   await p.evaluate(() => { const el = document.getElementById('ad_cost_girder'); el.value = '9000'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
