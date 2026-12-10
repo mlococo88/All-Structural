@@ -137,9 +137,50 @@
     if (B.wd && B.wd.C) B.wd.C.forEach(c => c.items.forEach(it => { if (it.st === 'warn' || it.st === 'adv') out.warn.push(`Welds: ${c.id} ${it.loc}: ${it.st === 'warn' ? 'Warning' : 'Advisory'}${it.note ? ' (' + it.note + ')' : ''}.`); }));
     if (B.spl && B.spl.list) B.spl.list.forEach(s => (s.warn || []).forEach(w => out.warn.push(`Field splices: ${s.name}: ${w}`)));
     out.warn = [...new Set(out.warn)];
+    try { out.own = ownerItems(B); } catch (e) { out.own = []; }   // OWV (2026-12-10)
     // F6 (2026-11-19): span-to-depth guidance (2.5.2.6.3, optional): a note only; not a column, chip, ratio, status or verdict count
     { const AD = W().SBDAutoDesign; if (AD && AD.depthFlag) { try { const q = AD.depthFlag(P, gi); if (q) out.depth = q; } catch (e) { /* informational only */ } } }
     return out;
+  }
+  /* OWV (2026-12-10, engineer: "a feature ... indicating what waivers or approvals we need from the bridge owner ... everything where we don't
+     meet the applicable bridge manual"; scope decided 2026-12-10: the owner geometry warnings and every check that fails an owner-manual rule,
+     even where AASHTO also fails). ownerItems(B): one girder's check items (B: the merged module results, as cells() and the Report build them)
+     that are FAIL or Warning under a rule of the owner's manual: [{ mod, tab, id, title, loc, st: 'fail' | 'warn', ref }]. An item is the
+     owner's when its card is marked src 'DOT' or its citation (card ref, or the item location for the splice gap) names the owner's manual
+     (SBDOwners cite, e.g. "RIDOT BDM 9.4.1.4"); a card whose limit is AASHTO's with the owner's parameter (e.g. SC3) is counted too.
+     Also: the live load deflection under the owner's rule (status fail / warn), the owner's design rating target not met, and the analysis
+     warnings that cite the owner (the construction live load minimum). The owner geometry warnings (bridge level) are added by the callers
+     (SBDOwnerGeo.check). [] for AASHTO. Display only: never in a ratio, status or the verdict. */
+  function ownerItems(B) {
+    const O = W().SBDOwners, own = ((B.P || {}).ownerRules || {}).owner; if (!O || !own || own === 'AASHTO') return [];
+    const fmt = (x, d) => (isFinite(+x) ? W().SharedUnits.fmt(+x, d) : '—');
+    const sh = (O.RULES.owners[own] || {}).short || own, has = t => String(t || '').includes(sh), out = [];
+    const cards = (mod, tab, L) => (L || []).forEach(c => (c.items || []).forEach(it => { if (it.st !== 'fail' && it.st !== 'warn') return;
+      if (!(c.src === 'DOT' || has(c.ref) || has(it.loc))) return;
+      out.push({ mod, tab, id: c.id, title: c.title, loc: it.loc || '', st: it.st, ref: has(c.ref) ? c.ref : has(it.loc) ? `${c.ref}; ${sh}` : c.ref }); }));
+    if (B.shear) { cards('Shear & stiffeners', 'shear', B.shear.tsC); cards('Shear & stiffeners', 'shear', B.shear.bsC); }
+    if (B.fat) { cards('Fatigue', 'fat', B.fat.FC); cards('Studs', 'fat', B.fat.SCC); }
+    if (B.frm) cards(isDia(B.P) ? 'Diaphragms' : 'Cross-frames', 'cf', B.frm.C);
+    if (B.wd) cards('Welds', 'wt', B.wd.C);
+    if (B.spl && B.spl.list) B.spl.list.forEach(q => cards(`Field splices, ${q.name}`, 'spl', q.CK));
+    if (B.flex && !B.flex.err && B.flex.rows) { const by = {};
+      B.flex.rows.forEach(r => (r.checks || []).forEach(c => { if (!has(c.ref)) return;
+        const bad = c.warn || c.ok === false || (c.inUse !== false && c.na == null && isFinite(c.ratio) && c.ratio > 1 + 1e-9); if (!bad) return;
+        const z = by[c.id] || (by[c.id] = { c, n: 0, at: r.name, fail: false }); z.n++; if (!c.warn) z.fail = true; }));
+      Object.values(by).forEach(z => out.push({ mod: 'Flexure', tab: 'flex', id: z.c.id, title: z.c.title, loc: `${z.n} location${z.n > 1 ? 's' : ''}, e.g. ${z.at}`, st: z.fail ? 'fail' : 'warn', ref: z.c.ref })); }
+    if (B.an && B.an.lld) B.an.lld.forEach(q => { if (!q.own || (q.status !== 'fail' && q.status !== 'warn')) return;
+      out.push({ mod: 'Deflection', tab: 'defl', id: 'SA3', title: `Live load deflection ${fmt(q.d, 2)} in against L/${q.status === 'warn' && q.pref ? q.pref : q.ratio} = ${fmt(q.status === 'warn' && q.limP ? q.limP : q.lim, 2)} in${q.status === 'warn' ? ' (the owner\'s preferred limit)' : ''}`, loc: `span ${q.k + 1}`, st: q.status, ref: q.own.cite }); });
+    const Rs = B.rating && B.rating.sum; if (Rs && Rs.target && Rs.tgt) [['inv', 'HL-93 Inventory'], ['fat', 'Fatigue']].forEach(([k, t]) => { const q = Rs.tgt[k]; if (q && q.pass === false)
+      out.push({ mod: 'Rating', tab: 'rt', id: 'RT', title: `Owner design rating target, ${t}: RF ${fmt(q.rf, 2)} < ${fmt(q.need, 2)}`, loc: '', st: 'fail', ref: Rs.target.cite }); });
+    if (B.an && B.an.warnings) B.an.warnings.forEach(w => { const t = String((w && w.msg) || w); if (has(t)) out.push({ mod: 'Analysis', tab: 'an', id: '', title: t, loc: '', st: 'warn', ref: sh }); });
+    return out;
+  }
+  /* OWV: ownerGroup(items): the items of one check (mod, id, title, status, citation) as one row: { ...first, locs: [locations], where:
+     the first three locations and "+ n more" } */
+  function ownerGroup(L) {
+    const by = new Map(); (L || []).forEach(q => { const k = [q.mod, q.id, q.title, q.st, q.ref].join('|'), z = by.get(k);
+      if (z) { if (q.loc && !z.locs.includes(q.loc)) z.locs.push(q.loc); } else by.set(k, { ...q, locs: q.loc ? [q.loc] : [] }); });
+    return [...by.values()].map(z => ({ ...z, where: z.locs.length > 3 ? `${z.locs.length} items: ${z.locs.slice(0, 3).join('; ')}; + ${z.locs.length - 3} more` : z.locs.join('; ') }));
   }
   function errOf(B, k, col) {
     const e = B.err[k] || (k === 'flex' ? B.err.rt : '') || B.err.an || '';
@@ -227,6 +268,7 @@
     const wl = new Map(); J.forEach(q => (q.G.warn || []).forEach(w => { if (!wl.has(w)) wl.set(w, []); wl.get(w).push(q.j); }));   // a warning of several lines listed once, with its lines
     wl.forEach((js, w) => out.warn.push(`${js.map(j => 'G' + (j + 1)).join(', ')}: ${w}`));
     J.forEach(q => { Object.entries(q.G.err || {}).forEach(([k, v]) => { if (!out.err[k]) out.err[k] = v; }); });
+    out.own = J.flatMap(q => (q.G.own || []).map(x => ({ ...x, ln: q.j })));   // OWV (2026-12-10): each line's owner items, with its line
     return out;
   }
   /* govLine(byLine) (SBGL, 2026-11-25, engineer's request; display only): the governing line of a girder type from the Summary cells of each
@@ -243,5 +285,5 @@
     const best = rs.slice().sort(cmp)[0];
     return { j: best.j, r: best.v.length ? best.v[0].r : NaN, col: best.v.length ? best.v[0].c.id : null, ratios: rs.map(q => ({ j: q.j, r: q.v.length ? q.v[0].r : NaN })) };
   }
-  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell };
+  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, ownerItems, ownerGroup };
 })();

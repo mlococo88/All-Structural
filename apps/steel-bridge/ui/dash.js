@@ -90,7 +90,7 @@
       : anyOld || (nRun && nRun < list.length * (SM().cols ? SM().cols(P) : SM().COLS).length) || !nRun ? `<div class="sdRun">${anyOld ? 'Inputs changed: values out of date. ' : !nRun ? 'Nothing run yet. ' : 'Some modules not run. '}<a href="#" id="sbDashRun">Run all</a></div>` : '';
     const vd = n.fail ? 'FAIL' : n.review ? 'REVIEW' : gs.length ? 'NOT UPDATED' : n.pass ? 'PASS' : '—';   // GAU: a group not updated is never shown as passing
     const verdict = `<div class="sdVerd"><b class="sd-${n.fail ? 'fail' : n.review ? 'review' : gs.length ? 'off' : n.pass ? 'pass' : 'notrun'}">${vd}</b>${top ? ` · max D/C ${isFinite(top.q.r) ? fmt(top.q.r, 3) : 'NaN'}` : ''}${anyOld ? ' <span class="sdOld">(out of date)</span>' : ''}${gs.length && (n.fail || n.review) ? ` <span class="sdOld">(${gs.length} not updated)</span>` : ''}</div>
-      ${govLink ? `<div class="sdGov">Governing: ${govLink}</div>` : ''}${status}`;
+      ${govLink ? `<div class="sdGov">Governing: ${govLink}</div>` : ''}${SU().ogFlag ? SU().ogFlag(P, { short: true, tab: 'listed on the <a href="#" data-sdtab="sum">Summary tab</a>, worked on the <a href="#" data-sdtab="loads">Loads &amp; LLDF tab</a>' }) : ''}${status}`;   // OGF (2026-12-10): the owner geometry strip (ui/summary.js ogFlag)
     const chips = SM().GROUPS.map(gp => {
       const S = SM().grpStat(list, gp), g = S.gov, rf = S.cols.every(c => c.rf), op = D.open.has(gp), old = S.all.some(z => list[z.G.gi].old[z.c.id]);
       const m = SM().modOf(S.cols[0].id), offC = gs.includes(m), on = SU().gaOn(m.k), mates = SU().gaName(m, P);   // GAU: this chip's module and its Auto-update box

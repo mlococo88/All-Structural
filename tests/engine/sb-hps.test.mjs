@@ -34,5 +34,5 @@ test('HPSW: the Report\'s Basis of design carries the warning (not with 50W)', (
   const P = prj('RIDOT', 'HPS70W'), B = W.SBDReportData.compute(P, 0, { src: 'analysis' }), m = W.SBDReportBuild.model(B, { detail: 'gov' }), tx = W.SharedReport.text(W.SharedReport.build(m));
   assert.match(tx, /Warning \(not a failure\): RIDOT BDM 6\.2\.1: High performance steel/);
   const tx0 = W.SharedReport.text(W.SharedReport.build(W.SBDReportBuild.model(W.SBDReportData.compute(prj('RIDOT', '50W'), 0, { src: 'analysis' }), { detail: 'gov' })));
-  assert.doesNotMatch(tx0, /State Bridge Engineer/);
+  assert.doesNotMatch(tx0, /RIDOT BDM 6\.2\.1: High performance steel/);   // OWV (2026-12-10): not /State Bridge Engineer/: the Summary's "Owner approvals / waivers needed" quotes it for the RIDOT overhang
 });

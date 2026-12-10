@@ -1036,6 +1036,16 @@
       tbl(['Article', 'Rule (paraphrase)'], window.SharedOwnerGeometry.rules(OG.owner).map(r => [window.SharedOwnerGeometry.cite(r), r.text + window.SharedOwnerGeometry.ruleNote(r)])),
       note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status or verdict. The fascia girder depth d = D + t_ft + t_fb of the plate girder on the edge line (its shallowest segment). Entered and shown on the Cross-section input tab (card "Owner geometry warnings").'),
       steps('', OG.steps)]) : null;
+    // OWV (2026-12-10): the owner approvals / waivers needed of this girder (report/summary.js ownerItems) and the bridge's owner geometry warnings
+    const wvSub = (() => { const own = ((B.P.ownerRules || {}).owner) || 'AASHTO'; if (own === 'AASHTO') return null; const OW = window.SBDOwners;
+      let L = []; try { L = window.SBDSummary && window.SBDSummary.ownerItems ? window.SBDSummary.ownerItems(B) : []; } catch (e) { L = []; }
+      const gR = OG ? OG.items.filter(q => q.level === 'warning').map(q => { const r = OW && OW.rule ? OW.rule(OG.owner, q.rule) : null;
+        return [r && r.kind === 'shall-check' ? 'Not met ("shall")' : 'Warning', q.text + (q.step ? ` [[${q.step}]]` : ''), 'Bridge (cross-section)', r && OW.cite ? OW.cite(r) : OG.edition]; }) : [];
+      const cR = (window.SBDSummary && window.SBDSummary.ownerGroup ? window.SBDSummary.ownerGroup(L) : []).map(q => [q.st === 'fail' ? 'FAIL' : 'Warning', `${q.mod}: ${q.id ? q.id + ' ' : ''}${q.title} [[tab:${q.tab}|§]]`, q.where, q.ref]);
+      const rows = [...gR, ...cR];
+      return sub('waive', `Owner approvals / waivers needed (${own}), ${gLn(B)}`, [
+        rows.length ? tbl(['Status', 'Item (the requirement and this design)', 'Where', 'Manual'], rows, { wide: true }) : note(`None: this girder and the cross-section meet every ${own} rule this tool checks.`),
+        note(`Every place this design does not meet a ${own} manual rule the tool checks: the owner geometry warnings (cross-section, the whole bridge) and every check item of this girder that is FAIL or Warning under the owner's rule, even where AASHTO also fails. Each row needs a design change or the owner's waiver / approval; where the manual names who approves (e.g. the State Bridge Engineer), the row quotes it. "Not met (shall)" and FAIL: a mandatory requirement; Warning: a provision the tool reports as a warning (a "should", a preferred limit, or an item to review). The same check at several locations is one row (its first three locations and the count). Advisories are not listed. Not in any ratio, status or verdict. Every girder at once: the [[tab:sum|Summary tab]].`)]); })();
     return { title: 'Summary of governing ratios', subs: [{ key: 'sum.gov', ...sub('gov', `${gLn(B)}: governing demand / capacity of each check group`, [ 
       apNote,
       note(`Each ratio links to the step that works it. Ratio = demand / capacity (OK ≤ 1.0); rating factors RF (OK ≥ 1.0). Demands: ${B.src === 'file' ? `the hand-off file ${B.plName || ''} for flexure, shear, fatigue, constructibility and rating; this project for the rest` : B.custom ? `entered on the tab (Custom) for ${cdMods(B)}; this project's analysis for the rest` : "this project's analysis"}. ${ED}.`),
@@ -1046,7 +1056,7 @@
       ...X.warn.map(w => note(w, true)),
       dfNote,
       ogNote,
-      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub, ogSub].filter(Boolean) };
+      errs.length ? note('Not in this report: ' + errs.map(([k, v]) => `${(SECTIONS.find(s => s[0] === k) || [k, k])[1]}: ${v}`).join('; '), true) : null]) }, linesSub(B, X), apSub, dfSub, ogSub, wvSub].filter(Boolean) };
   }
   /* linesSub(B, X) (SBGL, 2026-11-25, engineer's request; display only; the Prestressed Bridge app's RG table): the report works the girder
      type on its governing line (X.lines from ui/report.js: the line with the highest controlling demand / capacity ratio of the type's
