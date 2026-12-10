@@ -201,12 +201,12 @@ test('PCINE-SDB-2 (7): live-load distribution of PCI sheet DB 06 (equivalent str
   [[i4, 'ld.pc.df.S'], [i1, 'ld.pc.df.X']].forEach(([c, id]) => { const Wk = W.PSBWorked.loads(c.inp, c.R), ids = Wk.steps.map(s => s.id);
     ['ld.pc.df.W', 'ld.pc.df.E1', 'ld.pc.df.E2', id, 'ld.pc.df.g1', 'ld.pc.df.g2', 'ld.pc.df.g', 'ld.dfm', 'ld.dfv'].forEach(s => assert.ok(ids.includes(s), s));
     Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id)); });
-  // the fascia flag (engineer, 2026-12-10: "build it per the guidance available and just flag it for review and approval"): DB 06 below type (g)
-  const rv = t => /^Review: PCI Northeast fascia beam/.test(t);
+  // the fascia note (engineer, 2026-12-10: "build it per the guidance available and just flag it for review and approval"; then "keep it as built ... add a note to the output indicating the concern and leave it to the engineer to dispute or overwrite"): DB 06 below type (g)
+  const rv = t => /^PCI Northeast fascia beam: the PCI sheet DB 06 factor/.test(t) && /the engineer of record may enter other factors/.test(t);
   assert.ok(i1.R.warns.some(t => rv(t) && /DF_M 0\.3491 \/ DF_V 0\.5992 \(24 % \/ 55 % lower\)/.test(t)), 'fascia flagged: ' + i1.R.warns.filter(rv));
   assert.ok(!i4.R.warns.some(rv), 'interior not flagged');
   const h1 = W.PSBUiLoads.output({ P: i1.P, inp: i1.inp, R: i1.R, W: { loads: W.PSBWorked.loads(i1.inp, i1.R) }, ui: {} });
-  assert.ok(h1.includes('id="pciFascia"') && h1.includes('Review: fascia factor below AASHTO type (g)'), 'the alert on the card');
+  assert.ok(h1.includes('id="pciFascia"') && h1.includes('Note: fascia factor below AASHTO type (g)'), 'the alert on the card');
   const en = bridgeOf(1, P => { P.base.loads.dfAuto = false; P.base.loads.dfm = 0.6; P.base.loads.dfv = 0.7; });
   assert.ok(!en.R.warns.some(rv) && Math.abs(en.R.dfm - 0.6) < 1e-12 && Math.abs(en.R.dfv - 0.7) < 1e-12, 'entered DFs replace DB 06; no flag');
   // before (PCINE-SDB, #1986): type (g), kept in df.pci.engine
@@ -240,4 +240,70 @@ test('PCINE-SDB-2 (9): the Loads tab inputs, the Loads & LLDF cards, the Report 
   assert.ok(html.includes('includes the PCI Northeast closure joints'), 'the DC1 row');
   const B = W.PSBReportData.compute(P, null), at = JSON.stringify(W.PSBReportBuild.model(B).sections.find(q => q.id === 'proj').subs.find(q => /Assumptions/.test(q.title)));
   assert.ok(at.includes('PCI Northeast deck beams, Closure joints (DC1):') && at.includes('Distribution reinforcement (AASHTO 5.12.2.1') && at.includes('PCI sheet DB 06'), 'Report assumptions');
+});
+
+/* PCINE-FD (engineer 2026-12-10): (a) varying beam widths: each joint from the two beams' own widths, J = 12 S − b/2 − b_n/2, the joint as
+   deep as the shallower beam, the fascia X to the first joint's real centerline; (b) the optional slab-bridge skew reduction of the moment,
+   Eq. 4.6.2.3-3; (c) MassDOT deck beams stay on type (f) / (g), noted. Check case (a): G1 = PCINE SDB36-15 (35.5 in), G2–G7 SDB48-15
+   (47.5 in), every joint 13.5 in: bay 1 = (35.5/2 + 47.5/2 + 13.5)/12 = 55/12 ft, the others 61/12 ft. */
+function mixedOf(g, mod) {
+  const P = W.PSBModel.newProject(); P.base.girder = 'PCINE SDB48-15'; P.base.harp.n = 0; P.base.ts = 0; P.types.forEach(T => { T.ovr = {}; });
+  P.base.rows = [{ n: 16, y: 2.5, nd: 0, dbnd: 0 }]; P.xs.nb = 7; P.xs.bays = [55 / 12].concat(Array(5).fill(61 / 12)); P.xs.ohL = 35.5 / 24; P.xs.ohR = 47.5 / 24; P.spans.lengths = [37.5];
+  if (mod) mod(P);
+  P.types = W.PSBBridge.newTypes(P); W.PSBBridge.syncSpans(P);
+  const k = W.PSBBridge.addType(P, 0, { label: 'Fascia 36', lines: [1] }); P.types[k].ovr = Object.assign({}, P.types[k].ovr, { girder: 'PCINE SDB36-15' });
+  P.design = Object.assign({}, P.design, { g, s: 1 });
+  const inp = W.PSBDesign.inputs(P), R = W.PSBHoldDown.compute(J(inp)); return { P, inp, R };
+}
+
+test('PCINE-FD (a): varying beam widths: J = 12 S − b/2 − b_n/2 from each line\'s own beam; the fascia X to the joint\'s centerline', () => {
+  const g1 = mixedOf(1), g2 = mixedOf(2), wc = g2.inp.pcine.wc;
+  assert.equal(g1.inp.girder, 'PCINE SDB36-15'); assert.equal(g2.inp.girder, 'PCINE SDB48-15');
+  near(g1.inp.pcine.jr.J, 13.5, 1e-9, 'G1 joint'); near(g2.inp.pcine.jl.J, 13.5, 1e-9, 'G2 left joint (12(55/12) − 47.5/2 − 35.5/2; was 55 − 47.5 = 7.5)'); near(g2.inp.pcine.jr.J, 13.5, 1e-9, 'G2 right joint');
+  assert.equal(g2.inp.pcine.jl.nb, 'PCINE SDB36-15');
+  near(g2.inp.pcine.w, 2 * 213.5625 / 2 / 144 * wc, 1e-12, 'G2 DC1: two 13.5 in joints'); near(g1.inp.pcine.w, 213.5625 / 2 / 144 * wc, 1e-12, 'G1 DC1');
+  near(g1.inp.pcine.c1, (35.5 / 2 + 13.5 / 2) / 12, 1e-12, 'c_1 = 24.5/12 ft (S_1/2 = 27.5/12)');
+  near(g1.R.df.pci.X, +g1.inp.loads.de + 24.5 / 12, 1e-12, 'X');
+  assert.ok(!g1.R.warns.some(t => /outside the 13\.5/.test(t)) && !g2.R.warns.some(t => /outside the 13\.5/.test(t)), 'no joint-width warning');
+  // a shallower neighbour: the joint as deep as the shallower beam
+  const j = W.PSBPcine.joint(61 / 12, 47.5, 18, 47.5, 15); near(j.h, 15, 0, 'h_j'); near(j.A, 13.5 * 15 + 1.5 * 7.375, 1e-9, 'A_j');
+  // equal widths: as before (PCINE-SDB-2 check case)
+  near(bridgeOf(4).inp.pcine.jl.J, 13.5, 1e-9, 'equal widths'); near(bridgeOf(1).R.df.pci.X, +bridgeOf(1).inp.loads.de + 61 / 24, 1e-12, 'equal widths: X = d_e + S_1/2');
+  [g1, g2].forEach(c => { const Wk = W.PSBWorked.loads(c.inp, c.R); Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id)); });
+  console.log(`    check case: G2 J_L ${g2.inp.pcine.jl.J} in (before 7.50 in), w_cj ${g2.inp.pcine.w.toFixed(5)} klf; G1 c_1 ${g1.inp.pcine.c1.toFixed(4)} ft (S_1/2 ${(55 / 24).toFixed(4)}), X ${g1.R.df.pci.X.toFixed(4)} ft, g ${g1.R.df.dfm.toFixed(4)}`);
+});
+
+test('PCINE-FD (b): the optional slab-bridge skew reduction (Eq. 4.6.2.3-3) on the moment only; off by default', () => {
+  const on = bridgeOf(4, P => { P.base.loads.pcjSkew = true; P.xs.skews = [30, 30]; }), off = bridgeOf(4, P => { P.xs.skews = [30, 30]; });
+  const r = Math.min(1, 1.05 - 0.25 * Math.tan(30 * Math.PI / 180));
+  near(r, 0.905662, 1e-6, 'r hand'); near(on.R.df.pci.r, r, 1e-12, 'r');
+  near(on.R.dfm, off.R.dfm * r, 1e-12, 'DF_M = r g'); near(on.R.dfv, off.R.dfv, 1e-12, 'DF_V not reduced'); near(off.R.df.pci.r, 1, 0, 'off: r = 1');
+  near(on.R.dfm, 0.449310 * r, 1e-6, 'DF_M hand');
+  const Wk = W.PSBWorked.loads(on.inp, on.R); assert.ok(Wk.steps.some(s => s.id === 'ld.pc.df.rM')); Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
+  assert.ok(!W.PSBWorked.loads(off.inp, off.R).steps.some(s => s.id === 'ld.pc.df.rM'), 'no step when off');
+  // a small skew: r capped at 1.0
+  near(bridgeOf(4, P => { P.base.loads.pcjSkew = true; P.xs.skews = [5, 5]; }).R.df.pci.r, 1, 0, 'θ = 5°: r = 1');
+  assert.deepEqual(J(W.PSBInputCheck.collect(bridgeOf(4, P => { P.base.loads.pcjSkew = true; }).P).errors.map(x => x.msg)), [], 'no input error');
+  console.log(`    check case: θ 30°, r = 1.05 − 0.25 tan 30° = ${r.toFixed(6)}: DF_M ${off.R.dfm.toFixed(4)} → ${on.R.dfm.toFixed(4)}, DF_V ${on.R.dfv.toFixed(4)} unchanged`);
+});
+
+test('PCINE-FD (c): a MassDOT deck beam stays on type (f) / (g), with the note on the Loads & LLDF card and in the Report', () => {
+  const c = bridgeOf(4, P => { P.base.girder = 'MassDOT S48-15'; });
+  assert.ok(c.R.df.fg && !c.R.df.pci, 'type (f) / (g)');
+  const html = W.PSBUiLoads.output({ P: c.P, inp: c.inp, R: c.R, W: { loads: W.PSBWorked.loads(c.inp, c.R) }, ui: {} });
+  assert.ok(html.includes('id="mdDeckDfNote"') && html.includes('used for the PCI Northeast deck beams only'), 'the card note');
+  const B = W.PSBReportData.compute(c.P, null), at = JSON.stringify(W.PSBReportBuild.model(B).sections.find(q => q.id === 'proj').subs.find(q => /Assumptions/.test(q.title)));
+  assert.ok(at.includes('MassDOT deck beam: the AASHTO type (f) / (g) equations'), 'the Report');
+  assert.equal(W.PSBPcine.mdDeckNote('PCINE SDB48-15'), ''); assert.equal(W.PSBPcine.mdDeckNote('NEBT 1000'), '');
+});
+
+test('PCINE-FD (d): the joint width for the bar lap (DB 09): W_min = L + 0.5 + 1.5; #5 samples L1 11.5 / L2 5; entered L; other bars flagged', () => {
+  const c = bridgeOf(4), sp = c.R.pcine.spl;
+  near(sp.L, 11.5, 0, 'L1 #5'); near(sp.Wmin, 13.5, 1e-12, 'W1 = 13.5'); assert.ok(sp.ok); near(sp.ratio, 1, 1e-12, '13.5 / 13.5');
+  const u = bridgeOf(4, P => { P.base.loads.pcjUhpc = true; P.xs.bays = Array(6).fill(54.5 / 12); }).R.pcine.spl; near(u.L, 5, 0, 'L2'); near(u.Wmin, 7, 1e-12, 'W2 = 7'); assert.ok(u.ok);
+  const nar = bridgeOf(4, P => { P.base.loads.pcjL = 13; }); assert.ok(!nar.R.pcine.spl.ok && nar.R.warns.some(t => /narrower than DB 09 needs for the bar lap, W_min = L \+ T \+ 1\.5 = 13\.00 \+ 0\.5 \+ 1\.5 = 15\.00 in/.test(t)), 'entered L, NOT OK');
+  const b6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; }); assert.equal(b6.R.pcine.spl.L, null); assert.ok(b6.R.warns.some(t => /bar lap is not checked: #6 bars/.test(t)));
+  const Wk = W.PSBWorked.loads(c.inp, c.R); ['ld.pc.Ls', 'ld.pc.Wmin', 'ld.pc.spl'].forEach(id => assert.ok(Wk.steps.some(s => s.id === id), id));
+  Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
+  const html = W.PSBUiLoads.output({ P: nar.P, inp: nar.inp, R: nar.R, W: { loads: W.PSBWorked.loads(nar.inp, nar.R) }, ui: {} }); assert.ok(html.includes('id="pcjLap"'));
 });
