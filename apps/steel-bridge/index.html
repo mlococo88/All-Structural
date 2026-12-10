@@ -208,6 +208,9 @@
   #tabBar{position:sticky;top:0;background:var(--paper);z-index:10;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 0 0;flex-wrap:wrap;}
   .pane[hidden]{display:none!important;}
   .sec{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);margin:10px 0;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  /* SECOL: output cards fold on a click on their header bar */
+  #out .sec>.secHead.secTog{cursor:pointer;user-select:none;} #out .sec>.secHead.secTog::before{content:'\25BE';display:inline-block;width:1.1em;color:#64748b;}
+  #out .sec.secCol>.secHead.secTog::before{content:'\25B8';} #out .sec.secCol>.secHead{border-bottom:0;} #out .sec.secCol>:not(.secHead){display:none!important;}
   .sec>.secHead{padding:6px 9px;background:var(--slate-100);border-bottom:1px solid var(--color-border);font-family:var(--font-ui);font-size:8.5pt;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#334155;}
   .sec>.secBody{padding:8px 10px;}
   .fRow{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap;}
@@ -1224,6 +1227,20 @@
     snap = JSON.stringify(P); syncBar(); }
   if (L.notes && L.notes.length && autosave) { autoFailed = !M.save(LS, P); syncBar(); }   // the migrated project to the autosave, so its notice shows once
   if (!POP) loadNotes(L.notes);
+  /* SECOL (2026-12-10, engineer: "on all the output tabs there are many cards, can we make those sections collapsible"): a click on an output
+     card's header bar (#out .sec > .secHead, not on a link, button or field in it) folds or unfolds the card; the folded cards are kept per
+     output tab and card title in the page's own key sbd2.secCollapsed ({ "<tab>|<title, numbers as #>": 1 }, so a card keeps its fold when the location changes; display only, no project data) and folded
+     again after each redraw (a MutationObserver on #out). The Report's own sections (.rp-host) are not cards and are left alone. */
+  { const SK = 'sbd2.secCollapsed'; let C = {}; try { C = JSON.parse(store && store.getItem(SK) || '{}') || {}; } catch (e) { C = {}; }
+    const key = h => `${ui.otab || ''}|${(h.textContent || '').trim().replace(/\s+/g, ' ').replace(/-?\d[\d.,]*/g, '#').slice(0, 120)}`;
+    const head = s => s && s.querySelector(':scope > .secHead');
+    const apply = () => $('out').querySelectorAll('.sec').forEach(s => { if (s.closest('.rp-host')) return; const h = head(s); if (!h) return;
+      h.classList.add('secTog'); const on = !!C[key(h)]; if (s.classList.contains('secCol') !== on) s.classList.toggle('secCol', on); });
+    $('out').addEventListener('click', e => { const h = e.target.closest('.secHead'); if (!h || !h.classList.contains('secTog') || e.target.closest('a,button,input,select,textarea,label')) return;
+      const s = h.parentElement, k = key(h), on = !s.classList.contains('secCol'); s.classList.toggle('secCol', on); if (on) C[k] = 1; else delete C[k];
+      try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } });
+    let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; apply(); }); }).observe($('out'), { childList: true, subtree: true });
+    apply(); }
 })();
 </script>
 </body>
