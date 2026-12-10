@@ -419,6 +419,19 @@
     if (s.fam === 'solid' || s.fam === 'nebt' || s.fam === 'nedbt' || s.fam === 'nextf' || s.fam === 'nextd') return [];
     return null;
   }
+  /* grind(g): PCINE-FD (engineer 2026-12-10: "an option for the deck grinding allowance ... this will remove a half inch from the top of the
+     beam depth"): PCI Northeast PCINER-25-DB sheet DB 01, general note: "To account for this in design, assume loss of ½ in of beam top in
+     the section properties, however include full beam thickness for beam weight." A t = ½ in strip of the full width w off the top:
+       h' = h − t;  A' = A − t w;  y_b' = (A y_b − t w (h − t/2)) / A';
+       I' = I + A (y_b − y_b')² − [w t³/12 + t w (h − t/2 − y_b')²];  y_t' = h' − y_b'; S_b' = I'/y_b', S_t' = I'/y_t'
+     The self-weight w_sw stays the full section's (A × w_c, computed before). g.grind = { t, h0, A0, I0, yb0 } for the steps and notes. */
+  const GRIND_T = 0.5;
+  function grind(g) {
+    const t = GRIND_T, w = +g.w, h0 = +g.h, A0 = +g.A, I0 = +g.I, yb0 = +g.yb; if (!(w > 0 && h0 > t && A0 > t * w)) return g;
+    const A = A0 - t * w, yc = h0 - t / 2, yb = (A0 * yb0 - t * w * yc) / A, I = I0 + A0 * (yb0 - yb) ** 2 - (w * t ** 3 / 12 + t * w * (yc - yb) ** 2), h = h0 - t;
+    Object.assign(g, { h, A, I, yb, yt: h - yb, Sb: I / yb, St: I / (h - yb), grind: { t, h0, A0, I0, yb0, w } });
+    return g;
+  }
   /* wrapMD(): the engine's girderGrossBase, halfPolygon and sectionVoids wrapped for the MassDOT entries only (every other shape: the
      engine's own result, untouched): the girder object is tagged g.std = its name (and a NEXT's g.nxw); a NEXT D gets the engine's width
      from S − 13 in */
@@ -431,6 +444,7 @@
         const nx = e.next ? nxW(+inp.S, e) : null;
         const g = g0(nx && nx.gap && isFinite(nx.raw) ? Object.assign({}, inp, { S: nx.raw / 12 }) : inp);
         g.std = nm; if (nx) g.nxw = nx;
+        if (e.src && e.src.owner === 'PCINE' && inp.pcjGrind === true) grind(g);   // PCINE-FD: the ½ in grinding allowance (sheet DB 01)
         return g;
       };
       Object.defineProperty(gb, '__psbMD', { value: true }); W.girderGrossBase = gb;
@@ -525,7 +539,7 @@
   function pcineSec(name) {
     if (!isPcine(name)) return ''; const s = MD[name].src;
     return 'Grinding allowance: the guide (sheet DB 01, general notes) allows a ½ in concrete grinding allowance at the longitudinal joints and then says to assume the loss of ½ in of the beam top in the section properties (with the full thickness for the beam weight). '
-      + 'The app uses the sheet\'s full-depth A, I and y<sub>b</sub> as printed (no ½ in deducted); where the grinding allowance is used, enter the reduced section as a Custom section.'
+      + 'Girders & strands tab option "Deck grinding allowance": off (default), the sheet\'s full-depth A, I and y<sub>b</sub> as printed; on, ½ in is removed from the top of the beam depth for the section properties (A, I, y<sub>b</sub>, S; worked on the Section properties tab), the self-weight kept on the full section.'
       + (s.plf && Math.abs(s.plf - MD[name].A / 144 * 150) > 5 ? ` The sheet prints a weight of ${fx(s.plf, 0)} plf for ${s.beam}; A × 150 pcf = ${fx(MD[name].A / 144 * 150, 0)} plf (every other row of the sheet agrees with A × 150 pcf): the app's self-weight is A w<sub>c</sub>, as for every section.` : '');
   }
   function pcineDf(name) {
@@ -538,5 +552,5 @@
   const pcineNote = name => (isPcine(name) ? `${pcineSec(name)} ${pcineDf(name)} Auto design does not search the PCI Northeast sections.` : '');
 
   install(); wrapVoids(); wrapMD(); wrapWeakJ();
-  window.PSBSections = { isPcine, pcineSec, pcineDf, pcineNote, PCINE_SDB, GROUP_PCINE, STD, LEGACY, MAP, ORDER_BOX, ORDER_SLAB, NEXT_FIX, NEXT_FT, WJ_ANCHOR, LIB, XCHK, xchk, uses, stamp, MD, ORDER_MD, group, rowGrid, applyRows, rowNote, extrapText, mdOf, mdHalf, mdVoids, mdNote, noTop, noTopText, roundPoly, nxW, install, migrate, items, tags, text, retiredMsg, sig, withLegacy, src, tbcNote, DOT_J, dotJ, outline, slabOf, stdOf, engineOf };
+  window.PSBSections = { isPcine, grind, GRIND_T, pcineSec, pcineDf, pcineNote, PCINE_SDB, GROUP_PCINE, STD, LEGACY, MAP, ORDER_BOX, ORDER_SLAB, NEXT_FIX, NEXT_FT, WJ_ANCHOR, LIB, XCHK, xchk, uses, stamp, MD, ORDER_MD, group, rowGrid, applyRows, rowNote, extrapText, mdOf, mdHalf, mdVoids, mdNote, noTop, noTopText, roundPoly, nxW, install, migrate, items, tags, text, retiredMsg, sig, withLegacy, src, tbcNote, DOT_J, dotJ, outline, slabOf, stdOf, engineOf };
 })();
