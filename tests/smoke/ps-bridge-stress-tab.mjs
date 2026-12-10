@@ -33,7 +33,7 @@ try {
   await reload();
   // 1. the tab and its cards
   const tabs = await p.evaluate(() => [...document.querySelectorAll('#inTabs [data-itab]')].map(e => e.dataset.itab));
-  assert.deepEqual(tabs, ['proj', 'layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'stress', 'own', 'ad']);
+  assert.deepEqual(tabs, ['proj', 'layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'stress', 'own', 'ad', 'costs']);   // SBCOST (#1972): the Costs tab
   await itab('stress'); await until(() => p.evaluate(() => !!document.getElementById('stLimLine')), 60000, 'the limits in force line');
   const T = await p.evaluate(() => {
     const pane = id => document.querySelector(`#inPanes [data-pane="${id}"]`), has = (id, path) => !!pane(id).querySelector(`[data-path="${path}"]`);

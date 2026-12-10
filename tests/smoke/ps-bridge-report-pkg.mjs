@@ -37,7 +37,7 @@ for (const [vw, vh] of [[1400, 1000], [390, 844]]) {
     const keys0 = (await p.evaluate(() => Object.keys(localStorage))).sort();
     const T = await secs();
     assert.match(T[0], /^1\.? ?Executive summary/, T[0]); assert.match(T[1], /Summary of checks/); assert.match(T[2], /Project, basis and assumptions/); assert.match(T[3], /Basis of design/);
-    assert.match(T[T.length - 2], /Bill of materials/); assert.match(T[T.length - 1], /Sign-off and revision history/);
+    assert.match(T[T.length - 3], /Bill of materials/); assert.match(T[T.length - 2], /Cost estimate/);   // SBCOST (#1972) assert.match(T[T.length - 1], /Sign-off and revision history/);
     const E = await p.evaluate(() => { const s = document.querySelector('.rp-doc section[data-rpsec="rp-s1"]'), svg = s.querySelector('figure svg'), tb = [...s.querySelectorAll('table')];
       const links = [...s.querySelectorAll('a.rp-see')], dead = links.filter(a => !document.getElementById((a.getAttribute('href') || '').slice(1))).length;
       return { verdict: svg.getAttribute('aria-label'), sub: svg.querySelectorAll('text')[1].textContent, rows: [...tb[0].querySelectorAll('tbody tr')].map(r => [...r.cells].map(c => c.textContent.trim())),
