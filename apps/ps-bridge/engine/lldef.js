@@ -19,8 +19,10 @@
        Δ_LL = g_Δ max(Δ_a, Δ_b),  Δ_a = (1 + IM) Δ_truck,  Δ_b = 0.25 (1 + IM) Δ_truck + Δ_lane,  g_Δ = m(N_L) N_L / N_b,
    each Δ per lane on the girder's composite section (E_c of the girder, I_c, as before), the truck (8, 32, 32 kips; 14 ft axle spacings, the
    shortest, which gives the largest deflection) moved across the span in both directions and the deflection searched over the middle
-   stations of the span; the lane load 0.64 klf over the whole span. Simple-span formulas on the span length L, as the engine's estimate
-   (also on a continuous unit: there, as before, a simple-span estimate, on the safe side).
+   stations of the span; the lane load 0.64 klf over the whole span. Simple-span formulas on the span length L.
+   CLLD (2026-12-10, §4; engineer: "we've got to use the continuous span"): on a continuous unit (R.fe, the engine's unit made continuous
+   for composite loads) the per-lane deflections are worked on the continuous beam (contModel / contSearch below), every span with this
+   girder's E_c I_c; before, the simple-span formulas above on the span length (kept as R.lldef.ss for the comparison step).
 
    N_L and N_b (inputs.lldef, set by engine/design.js forInputs): N_b = the number of girder lines of the bridge; N_L from the clear roadway
    w = Σ bays + d_e,L + d_e,R (the live-load traffic faces, as engine/rigid.js nl1Of takes it). Owner RIDOT with a mountable sidewalk (the
@@ -104,6 +106,72 @@
     }
     return best;
   }
+  /* CLLD (2026-12-10, §4; engineer 2026-12-10: "we've got to use the continuous span", "full composite section, … transform section, do not
+     include the barriers"): on a continuous unit (the engine's own continuous analysis, R.fe: spans made continuous, no external demands)
+     the per-lane deflection is worked on the continuous beam, not as a simple span. Every span of the unit with this girder's E_c I_c
+     (the composite section transformed by the modular ratio, no barriers: the stiffness the engine's continuous analysis already assumes,
+     constant over the unit), pinned supports. A unit load at a in span k: the support moments M_j by the three-moment equation
+     (PBD.threeMoment, EI × the free end rotations of span k: θ_L = a b (L_k + b) / 6 L_k, θ_R = a b (L_k + a) / 6 L_k, b = L_k − a); the
+     deflection at x in span s (L = L_s; + down):
+       Δ(x) = [k = s] b x (L² − b² − x²) / 6 L  +  M_A x (L − x)(2L − x) / 6 L  +  M_B x (L − x)(L + x) / 6 L,   all ÷ EI,
+     M_A, M_B the support moments at the ends of span s (+ sagging). Axles and lane parts that do not add to the downward deflection are
+     neglected (3.6.1.3.1): the truck sums only its downward axle effects; the lane load 0.64 klf is placed on the parts of the unit where
+     the influence ordinate is downward (any span). Truck 8, 32, 32 kips, rear spacing 14 to 30 ft (1 ft steps), both directions, front axle
+     every 6 in (each station's influence line on a 6 in grid over the unit; the lane by trapezoids on it); stations 0.15 L … 0.85 L of
+     span s: every L/20, then every L/100 within L/20 of the largest (the deflection along the span has one peak). */
+  function contModel(spansFt, s, EI) {
+    const PBD = W.PBD, Ls = spansFt.map(v => v * 12), n = Ls.length, L = Ls[s - 1], x0 = Ls.slice(0, s - 1).reduce((a, v) => a + v, 0);
+    const Lt = Ls.reduce((a, v) => a + v, 0), starts = []; let c = 0; Ls.forEach(v => { starts.push(c); c += v; });
+    // the support moments for a unit θ_L (UL) and θ_R (UR) of each span: linear in the end rotations
+    const unit = (k, left) => { const pL = Ls.map(() => 0), pR = Ls.map(() => 0); (left ? pL : pR)[k] = 1; const M = PBD.threeMoment(Ls, pL, pR); return [M[s - 1], M[s]]; };
+    const UL = Ls.map((_, k) => unit(k, true)), UR = Ls.map((_, k) => unit(k, false));
+    // ordinate (in per kip) at station x (in, from span s's left support) for a unit load at X (in, from the unit's left end)
+    const ord = (x, X) => {
+      if (X <= 1e-9 || X >= Lt - 1e-9) return 0;
+      let k = 0; while (k < n - 1 && X > starts[k + 1] - 1e-9) k++;
+      const Lk = Ls[k], a = X - starts[k], b = Lk - a; if (a <= 1e-9 || b <= 1e-9) return 0;
+      const tL = a * b * (Lk + b) / (6 * Lk), tR = a * b * (Lk + a) / (6 * Lk);
+      const MA = tL * UL[k][0] + tR * UR[k][0], MB = tL * UL[k][1] + tR * UR[k][1];
+      let d = MA * x * (L - x) * (2 * L - x) / (6 * L) + MB * x * (L - x) * (L + x) / (6 * L);
+      if (k === s - 1) d += pt(1, a, x, L, 1);
+      return d / EI;
+    };
+    return { L, x0, Lt, ord, spans: spansFt.slice(), s };
+  }
+  /* contSearch(M, kT, kL): as search() on the continuous unit: { d, x, pos, dir, sp, tr, ln } (in; x, pos in ft: x from span s's left
+     support, pos the front axle from the unit's left end) */
+  function contSearch(M, kTa, kTb) {
+    // each station's influence line once, on a 6 in grid over the unit (the truck positions and the axle offsets fall on it); one truck
+    // sweep and one lane integral per station serve both cases: (a) kTa × truck, (b) kTb × truck + lane
+    const { L, Lt, ord } = M, h = 6, nG = Math.ceil(Lt / h - 1e-9), PAD = 2 * 44 + 2, Gd = new Float64Array(nG + 1 + 2 * PAD), memo = {};
+    const at = i => {
+      if (memo[i]) return memo[i];
+      const x = L * i / 100;
+      Gd.fill(0); for (let j = 0; j <= nG; j++) Gd[j + PAD] = ord(x, Math.min(Lt, j * h));
+      // the lane: the downward parts of the influence line (trapezoids; a sign change within a strip split at the zero)
+      let ln = 0;
+      for (let j = 1; j <= nG; j++) { const fa = Gd[j - 1 + PAD], fb = Gd[j + PAD], hh = Math.min(Lt, j * h) - (j - 1) * h;
+        if (fa >= 0 && fb >= 0) ln += (fa + fb) / 2 * hh; else if (fa > 0 || fb > 0) { const p = Math.max(fa, fb), m = Math.min(fa, fb); ln += p * p / (p - m) * hh / 2; } }
+      ln *= LANE / 12;
+      let tb = { tr: -1 };
+      for (let sp = 14; sp <= 30; sp++) { const o1 = 2 * 14, o2 = 2 * (14 + sp);   // the axle offsets in grid steps (2 per ft)
+        for (const dir of [1, -1]) for (let j = -2 * 44; j <= nG + 2 * 44; j++) {
+          const v0 = Gd[j + PAD], v1 = Gd[j - dir * o1 + PAD] || 0, v2 = Gd[j - dir * o2 + PAD] || 0;
+          const tr = (v0 > 0 ? 8 * v0 : 0) + (v1 > 0 ? 32 * v1 : 0) + (v2 > 0 ? 32 * v2 : 0);
+          if (tr > tb.tr) tb = { tr, pos: j * h / 12, dir, sp };
+        } }
+      return (memo[i] = { i, x: x / 12, truck: tb.tr, ln, pos: tb.pos, dir: tb.dir, sp: tb.sp });
+    };
+    const val = (q, c) => c === 'a' ? kTa * q.truck : kTb * q.truck + q.ln;
+    // the deflection along the span has one peak: the stations every L/20, then every L/100 within L/20 of the largest (each case)
+    const coarse = []; for (let i = 15; i <= 85; i += 5) coarse.push(at(i));
+    const out = {};
+    for (const c of ['a', 'b']) { let b = coarse.reduce((p, q) => val(q, c) > val(p, c) ? q : p);
+      for (let i = Math.max(15, b.i - 4); i <= Math.min(85, b.i + 4); i++) { const q = at(i); if (val(q, c) > val(b, c)) b = q; }
+      const tr = (c === 'a' ? kTa : kTb) * b.truck, ln = c === 'a' ? 0 : b.ln;
+      out[c] = { d: tr + ln, x: b.x, pos: b.pos, dir: b.dir, sp: b.sp, tr, ln }; }
+    return out;
+  }
   const ix = (R, n) => R.checks.findIndex(c => c.n === n);
   /* limitOf(inp, c): { den, src ('entered' | 'MassDOT' | 'RIDOT' | 'aashto'), entered (den or null), owner (den or 0), ownerName, ped } */
   /* DPAIR: veh = the vehicular limit of case 1 (no pedestrians): RIDOT 800, MassDOT 800 (where its rule applies: c.llDen), else as before */
@@ -136,7 +204,10 @@
     if (q && isNum(q.NL2) && !dp) { const G2 = gOf(q.NL2, Nb); if (G2.g > G.g + 1e-12) { G = G2; NL = q.NL2; w = q.w2; src = 'ridot2'; } else src = 'ridot1'; }
     else if (q && isNum(q.NL2)) src = 'ridot1';   // DPAIR: RIDOT case 1 (the line's roadway); case 2 is paired below
     const L = R.L * 12, EI = R.cp.Ecg * R.cp.Ic;
-    const a = search(L, EI, 1 + IM, 0), b = search(L, EI, 0.25 * (1 + IM), 1);
+    // CLLD: the continuous unit when the engine analysed one (R.fe), else the simple span as before
+    const cm = R.fe && Array.isArray(R.fe.spans) && R.fe.spans.length >= 2 && W.PBD && W.PBD.threeMoment ? contModel(R.fe.spans.map((v, i) => i === R.fe.s - 1 ? R.L : v), R.fe.s, EI) : null;
+    const cs2 = cm ? contSearch(cm, 1 + IM, 0.25 * (1 + IM)) : null;
+    const a = cm ? cs2.a : search(L, EI, 1 + IM, 0), b = cm ? cs2.b : search(L, EI, 0.25 * (1 + IM), 1);
     const gov = a.d >= b.d ? 'a' : 'b', per = Math.max(a.d, b.d);
     const c = R.cam, d0 = c.dLL;
     // LLDL (2026-12-04, engineer: option 2 with the pedestrian load trigger): the limit L/den, den the largest (strictest) of the entered
@@ -153,6 +224,8 @@
     }
     const d = G.g * per;
     R.lldef = { NL, Nb, m: G.m, g: G.g, w, src, EI, IM, L: R.L, a, b, gov, per, d, d0, MLL0: c.MLLd != null ? c.MLLd : R.MLL };
+    if (cm) { R.lldef.cont = { spans: cm.spans, s: cm.s };   // CLLD: the simple-span value kept for the comparison note
+      const a0 = search(L, EI, 1 + IM, 0), b0 = search(L, EI, 0.25 * (1 + IM), 1); R.lldef.ss = { a: a0.d, b: b0.d, per: Math.max(a0.d, b0.d) }; }
     if (pair) { R.lldef.pair = pair.map(p => { const o = Object.assign({}, p); delete o.L; o.lim = p.lim; o.limT = limitText(p.L); return o; }); R.lldef.cs = cs; R.lldef.sides = dp.sides; R.lldef.pairMax = Math.max(pair[0].dc, pair[1].dc); }
     R.lldef.lim = lim;
     R.cam = Object.assign({}, c, { dLL: d, llLim: L / lim.den, llDen: lim.den, llSrc: lim.src });
@@ -176,14 +249,19 @@
       value: q.g, unit: 'lanes', d: 4, ref: A10 + 'Art. 2.5.2.6.2, 3.6.1.1.2', note: `${roadway}; N_b = ${q.Nb} girder lines; m = ${n(q.m, 2)} (Art. 3.6.1.1.2).` }, q.m * q.NL / q.Nb, 'lldef.g');
     add({ id: 'dLL.EI', label: 'Flexural stiffness of the girder, composite section', sym: 'E_{c}I_{c}', eq: 'E_{c}\\,I_{c}', sub: `${n(R.cp.Ecg, 0)}(${gg(R.cp.Ic, 0)})`, value: q.EI, unit: 'kip·in²', d: 0,
       note: 'E_c of the girder at final; I_c of the composite section (Section properties tab).' }, R.cp.Ecg * R.cp.Ic, 'lldef.EI');
-    const ax = 'truck axles 8, 32, 32 kips at 14 ft (the shortest rear spacing gives the largest deflection), moved across the span both ways; point load P at a: Δ(x) = P b x (L² − b² − x²) / 6 L EI';
+    const ct = q.cont, spT = ct ? ct.spans.map(v => n(v, 2)).join(' – ') : '';
+    const ax = ct ? `continuous unit, spans ${spT} ft, this span ${ct.s}; the influence line of the deflection at x by the three-moment equation (unit load at X: the simple-span deflection of the span loaded plus the effect of the support moments M_A, M_B), E_c I_c the same in every span; truck axles 8, 32, 32 kips, rear spacing 14 ft to 30 ft (6 in steps), moved across the whole unit both ways, axles at negative ordinates neglected (Art. 3.6.1.3.1)`
+      : 'truck axles 8, 32, 32 kips at 14 ft (the shortest rear spacing gives the largest deflection), moved across the span both ways; point load P at a: Δ(x) = P b x (L² − b² − x²) / 6 L EI';
     add({ id: 'dLL.a', label: `Case (a): the design truck with IM, per lane (largest at x = ${n(q.a.x, 2)} ft, front axle at ${n(q.a.pos, 2)} ft)`, sym: '\\Delta_{(a)}', eq: '(1 + IM)\\,\\sum \\Delta_{P}(x)', sub: `(1.33)(${n(q.a.tr / 1.33, 4)})`,
-      value: q.a.d, unit: 'in', d: 4, ref: A10 + 'Art. 3.6.1.3.2, 3.6.2.1', note: `Simple span L = ${n(q.L, 2)} ft; ${ax}.` }, q.a.d, 'lldef.a.d');
-    add({ id: 'dLL.b', label: `Case (b): 25 % of the design truck with IM + the design lane load, per lane (largest at x = ${n(q.b.x, 2)} ft)`, sym: '\\Delta_{(b)}', eq: '0.25(1 + IM)\\sum \\Delta_{P}(x) + \\frac{w x (L^{3} - 2Lx^{2} + x^{3})}{24\\,E_{c}I_{c}}',
-      sub: `0.25(1.33)(${n(q.b.tr / 0.3325, 4)}) + ${n(q.b.ln, 4)}`, value: q.b.d, unit: 'in', d: 4, ref: A10 + 'Art. 3.6.1.3.2', note: 'Lane load w = 0.64 klf over the whole span, no IM.' }, q.b.d, 'lldef.b.d');
+      value: q.a.d, unit: 'in', d: 4, ref: A10 + 'Art. 3.6.1.3.2, 3.6.2.1', note: ct ? `${ax}; rear spacing ${n(q.a.sp, 1)} ft governs.` : `Simple span L = ${n(q.L, 2)} ft; ${ax}.` }, q.a.d, 'lldef.a.d');
+    add({ id: 'dLL.b', label: `Case (b): 25 % of the design truck with IM + the design lane load, per lane (largest at x = ${n(q.b.x, 2)} ft)`, sym: '\\Delta_{(b)}', eq: ct ? '0.25(1 + IM)\\sum \\Delta_{P}(x) + w\\int_{\\eta > 0} \\eta_{x}(X)\\,dX' : '0.25(1 + IM)\\sum \\Delta_{P}(x) + \\frac{w x (L^{3} - 2Lx^{2} + x^{3})}{24\\,E_{c}I_{c}}',
+      sub: `0.25(1.33)(${n(q.b.tr / 0.3325, 4)}) + ${n(q.b.ln, 4)}`, value: q.b.d, unit: 'in', d: 4, ref: A10 + 'Art. 3.6.1.3.2', note: ct ? `Lane load w = 0.64 klf, no IM, on the parts of the unit where the influence ordinate η_x(X) is positive (Art. 3.6.1.3.1); ${ax}; rear spacing ${n(q.b.sp, 1)} ft governs.` : 'Lane load w = 0.64 klf over the whole span, no IM.' }, q.b.d, 'lldef.b.d');
     add({ id: 'dLL', label: `Live-load deflection per girder (case (${q.gov}) governs)`, sym: '\\Delta_{LL}', eq: 'g_{\\Delta}\\max(\\Delta_{(a)},\\ \\Delta_{(b)})', sub: `${n(q.g, 4)}(${n(q.per, 4)})`, value: q.d, unit: 'in', d: 3,
-      ref: A10 + 'Art. 2.5.2.6.2, 3.6.1.3.2', note: 'Vehicular live load only (no pedestrian load) and no owner HL-93 multiplier. Simple-span formulas on the span length (on a continuous unit a simple-span estimate, on the safe side).'
+      ref: A10 + 'Art. 2.5.2.6.2, 3.6.1.3.2', note: 'Vehicular live load only (no pedestrian load) and no owner HL-93 multiplier. ' + (ct ? `On the continuous unit (spans ${spT} ft); the simple-span value on L = ${n(q.L, 2)} ft would be g_Δ × ${n(q.ss.per, 4)} = ${n(q.g * q.ss.per, 3)} in (§cb.dLL.ss).` : 'Simple-span formulas on the span length.')
         + (q.pair ? ` The governing lane case ${q.cs} of the two (mountable sidewalk; §cb.dLL.gov).` : '') }, q.g * q.per, 'cam.dLL');
+    if (ct) add({ id: 'dLL.ss', label: 'For comparison: the same loading on a simple span of length L (not used)', sym: '\\Delta_{LL,ss}', eq: 'g_{\\Delta}\\max(\\Delta_{(a),ss},\\ \\Delta_{(b),ss})',
+      sub: `${n(q.g, 4)}\\max(${n(q.ss.a, 4)},\\ ${n(q.ss.b, 4)})`, value: q.g * q.ss.per, unit: 'in', d: 3, ref: A10 + 'Art. 2.5.2.6.2, 3.6.1.3.2',
+      note: `Simple span L = ${n(q.L, 2)} ft, Δ(x) = P b x (L² − b² − x²) / 6 L EI and the uniform-load deflection, truck rear spacing 14 ft. Shown only to compare; the continuous value above is used.` }, q.g * q.ss.per, 'lldef.ss');
     if (q.pair) {
       // DPAIR (2026-12-10, §4): the two lane cases, each against its own limit
       const why = ['Case 1: the roadway the live load uses, the mountable sidewalk counted as roadway (trucks may be on it), no pedestrians: the vehicular limit',
@@ -212,7 +290,7 @@
   /* note(R): the statement of the method (Camber & deflection tab, Report) */
   function note(R) {
     const q = R && R.lldef; if (!q) return '';
-    return `Live-load deflection by AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 and 3.6.1.3.2: all design lanes loaded and all girders deflecting equally, g_Δ = m N_L / N_b = ${q.m.toFixed(2)} × ${q.NL} / ${q.Nb} = ${q.g.toFixed(3)} lanes per girder; the deflection load is the larger of the design truck with IM, or 25 % of it with the design lane load, on the girder's composite section (simple-span formulas). The pedestrian load and the owner HL-93 multiplier are not included; the limit is stated below.`;
+    return `Live-load deflection by AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 and 3.6.1.3.2: all design lanes loaded and all girders deflecting equally, g_Δ = m N_L / N_b = ${q.m.toFixed(2)} × ${q.NL} / ${q.Nb} = ${q.g.toFixed(3)} lanes per girder; the deflection load is the larger of the design truck with IM, or 25 % of it with the design lane load, on the girder's composite section (${q.cont ? `worked on the continuous unit, spans ${q.cont.spans.map(v => +v.toFixed(2)).join(' – ')} ft, by influence lines` : 'simple-span formulas'}; no barriers). The pedestrian load and the owner HL-93 multiplier are not included; the limit is stated below.`;
   }
-  W.PSBLLDef = { apply, steps, note, forInputs, gOf, lanesOf, search, pt, laneAt, limitOf, limitText, pairWhy };
+  W.PSBLLDef = { apply, steps, note, forInputs, gOf, lanesOf, search, pt, laneAt, limitOf, limitText, pairWhy, contModel, contSearch };
 })();
