@@ -20,7 +20,7 @@
   'use strict';
   const SECTIONS = [['exec', 'Executive summary'], ['sum', 'Summary of checks'], ['proj', 'Project, basis and assumptions'], ['basis', 'Basis of design'], ['sec', 'Section properties'], ['lds', 'Loads & LLDF'], ['an', 'Analysis'],
     ['loss', 'Prestress losses'], ['str', 'Stresses'], ['flex', 'Flexure'], ['shear', 'Shear'], ['end', 'End zone & hold-down'], ['camb', 'Camber & deflection'],
-    ['hand', 'Handling'], ['deck', 'Deck'], ['rt', 'Rating'], ['bom', 'Bill of materials'], ['sign', 'Sign-off & revisions']];   // exec, basis, bom, sign: 2026-11-23 (the steel report's sections)
+    ['hand', 'Handling'], ['deck', 'Deck'], ['rt', 'Rating'], ['bom', 'Bill of materials'], ['cost', 'Cost estimate'], ['sign', 'Sign-off & revisions']];   // cost: SBCOST (2026-12-10)   // exec, basis, bom, sign: 2026-11-23 (the steel report's sections)
   /* each result tab: its UI module (ui/*.js output(ctx), TOPICS) and its worked steps in B.W */
   const TABS = { sec: ['PSBUiSection', 'section'], lds: ['PSBUiLoads', 'loads'], an: ['PSBUiAnalysis', 'analysis'], loss: ['PSBUiLosses', 'losses'], str: ['PSBUiStresses', 'stresses'],
     flex: ['PSBUiFlexure', 'flexure'], shear: ['PSBUiShear', 'shear'], end: ['PSBUiEndZone', 'endzone'], camb: ['PSBUiCamber', 'camber'], hand: ['PSBUiHandling', 'handling'],
@@ -680,6 +680,27 @@
       note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status, check summary or verdict. Fascia beam depth d = the beam depth h only (decided by the engineer 2026-11-30). "Shall (mandatory)": a warning of a rule the manual states as a "shall" (RIDOT BDM 9.4.1.4 deck overhang; CTDOT BRSDM V2 9.7.1.1 deck thickness and V2 9.7.1.1.1CT haunch), shown on screen as a red strip under the Summary verdict and in the check summary; other warnings yellow (2026-12-10, the Steel Bridge app\'s set). Entered and shown on the [[tab:in:xsec|Cross-section tab]] (card "Owner geometry warnings").'),
       steps('', R.steps)]);
   }
+  /* costSec(B) (SBCOST / SBEST, 2026-12-10; the Steel Bridge app's report section): the cost estimate of the entered design, engine/costest.js
+     (Auto design's PSAD-G cost model and costOf, the prices of the Costs tab, P.autodesign.cost) on every girder type × line computed (B.all),
+     else the design girder alone: the summary (total cost, total concrete, total length, average $/ft), the line items by girder type, the
+     unit prices and the worked steps. Display of an existing formula: no check reads it. */
+  function costSec(B) {
+    const CE = window.PSBCostEst, fx = OK().fx; if (!CE) return { title: 'Cost estimate', subs: [sub('n', 'Not available', [note('The cost estimate module is not loaded.')])] };
+    const A = B.all && B.all.cells ? B.all : { cells: [{ k: 0, g: B.sel.g, s: B.sel.s, inp: B.inp, R: B.R }], types: [{ k: 0, label: `Design girder ${plain(B.inp.proj && B.inp.proj.girderId)}` }] };
+    const E = CE.estimate(B.P, A); if (!E || !E.lines.length) return { title: 'Cost estimate', subs: [sub('n', 'Not available', [note('No girder result to price.')])] };
+    const KS = ['cy', 'conc', 'strand', 'drape', 'hd', 'deb', 'girder', 'total'], cs = c => KS.map(k => ({ t: fx(c[k], k === 'cy' ? 2 : 0), n: true }));
+    const t = E.tot, rows = E.types.flatMap(T => T.same ? [[plain(T.label), String(T.s), T.lines.map(z => 'G' + z.g).join(', '), { t: fx(T.lines[0].Lg, 2), n: true }, ...cs(T.c)]]
+      : T.lines.map(q => [`${plain(T.label)} on G${q.g}`, String(T.s), 'G' + q.g, { t: fx(q.Lg, 2), n: true }, ...cs(q.c)]));
+    rows.push({ cells: ['Bridge total', '', `${t.n} girder${t.n === 1 ? '' : 's'}`, { t: fx(t.L, 2), n: true }, ...cs(t)], cls: 'gov' });
+    const own = (B.P.autodesign || {}).cost || {}, CF = (window.PSBCostsUI && window.PSBCostsUI.CF) || Object.keys(E.cm).map(k => [k, k, '']);
+    return { title: 'Cost estimate', subs: [
+      sub('sum', 'Summary', [kv([['Total cost of the girders', `$${fx(t.total, 0)} [[ce.tot.C]]`], ['Total girder concrete', `${fx(t.cy, 2)} CY [[ce.tot.V]]`], ['Total girder length', `${fx(t.L, 2)} ft (${t.n} girder${t.n === 1 ? '' : 's'}) [[ce.tot.L]]`], ['Average cost per foot of girder', `$${fx(E.avg, 2)}/ft [[ce.tot.avg]]`]]),
+        note(`The entered design, ${B.all && B.all.cells ? 'every girder type on every line' : 'the design girder'}, priced with the unit prices of the [[tab:in:costs|Costs tab]] (Auto design's Least cost model, PSAD-G, defaults approved by the engineer 2026-12-03; the Auto design ranking uses the same formula). ${CE.NOT} An estimate for comparing designs, not a bid price.${E.skipped.length ? ` Not priced (no engine result): ${E.skipped.join(', ')}.` : ''}`)]),
+      sub('items', 'Line items by girder type', [tbl(['Girder type', 'Span', 'Lines', 'L_g (ft)', 'Concrete (CY)', 'Concrete ($)', 'Strand ($)', 'Draped ($)', 'Hold-downs ($)', 'Debond ($)', 'Shipping, erection ($)', 'Total ($)'], rows, { wide: true }),
+        note('A girder type\'s row sums its lines; a type whose lines cost differently is listed per line. L_g: one girder.')]),
+      sub('prices', 'Unit prices used', [tbl(['Price', 'Value', 'Unit'], CF.map(([k, l, u]) => [plain(l), { t: `${fx(E.cm[k], 2)}${own[k] != null ? '' : ' (default)'}`, n: true }, plain(u)]))]),
+      sub('w', 'Worked: the cost of each girder and the totals', [steps('', CE.steps(E))])] };
+  }
   /* bom(B, X, secs): quantities per girder type (one girder × its lines) and the bridge totals */
   function bom(B, X, secs) {
     const P = B.P, fx = OK().fx, rec = recOf(B, X, 'bom'), num = v => (fin(v) ? v : 0), Lg = c => c.R.L + 2 * (+c.inp.opt.endOh || 0) / 12;
@@ -938,6 +959,7 @@
       const sb = pack('basis', () => basis(B, X, secs)); X.R = null; X.u = null;
       if (sb) { const i = secs.findIndex(q => q.id === 'proj'), j = secs.findIndex(q => q.id === 'sum'); secs.splice(i >= 0 ? i + 1 : j >= 0 ? j + 1 : 0, 0, sb); }
       const sm = pack('bom', () => bom(B, X, secs)); if (sm) secs.push(sm);
+      const sc = pack('cost', () => costSec(B)); if (sc) secs.push(sc);   // SBCOST (2026-12-10): after the bill of materials
       if (on('sign')) secs.push({ id: 'sign', key: 'rs.sign', ...sign(B) });
       const se = pack('exec', () => exec(B, X, secs)); if (se) secs.unshift(se); }
     { const ap = appSec(B, secs); if (ap) secs.push(ap); }   // RG (2026-11-25): the appendix, last (after the sign-off)

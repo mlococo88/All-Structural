@@ -61,7 +61,7 @@ test('RG 1: each girder type worked on its governing line; §1 "Girder lines not
     assert.equal(txt(c[5 + n]), worked ? 'the governing line of the type' : `as G${g === 3 ? 2 : 1}: the same verdicts and governing check`); });
   assert.match(ln.items[2].text, /Every line not worked in full has the verdicts and the governing check/);
   // the executive summary, contents and numbering: one section per key, numbered in order; exec links resolve (clean above)
-  assert.deepEqual(J(r.Mo.sections.map(s => s.id).slice(0, 4)), ['exec', 'sum', 'proj', 'basis']); assert.deepEqual(J(r.Mo.sections.map(s => s.id).slice(-2)), ['bom', 'sign']);
+  assert.deepEqual(J(r.Mo.sections.map(s => s.id).slice(0, 4)), ['exec', 'sum', 'proj', 'basis']); assert.deepEqual(J(r.Mo.sections.map(s => s.id).slice(-3)), ['bom', 'cost', 'sign']);
   assert.deepEqual(J(r.doc.toc.map(s => s.n)), J(r.Mo.sections.map((s, i) => String(i + 1))));
   assert.equal(JSON.stringify(P), P0, 'the project unchanged');
 });
@@ -104,7 +104,7 @@ test('RG 3: "Full rating table (appendix)": the last section, a subsection per w
   for (const every of [false, true]) {
     const r = build(P, 'gov', { rtApp: true, every }), tag = every ? 'every station' : 'tab stations'; clean(r, tag);
     const ids = r.Mo.sections.map(s => s.id), ap = sec(r.Mo, 'rtapp');
-    assert.equal(ids[ids.length - 1], 'rtapp', tag); assert.deepEqual(J(ids.slice(-3, -1)), ['bom', 'sign']); assert.equal(ap.title, 'Appendix: rating factors at every station');
+    assert.equal(ids[ids.length - 1], 'rtapp', tag); assert.deepEqual(J(ids.slice(-4, -1)), ['bom', 'cost', 'sign']); assert.equal(ap.title, 'Appendix: rating factors at every station');
     assert.equal(ap.subs.length, 2);
     r.B.units.forEach((u, i) => { const A = AL.of(u.R), q = ap.subs[i], tb = q.items.find(it => it.type === 'table');
       assert.equal(q.title, `Rating factors at every location (${A.rows.length}): ${u.label} on G${u.g}, span ${u.s}`); assert.equal(q.key, `rs.rtapp@u${i}`);

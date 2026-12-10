@@ -19,8 +19,8 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const W = loadShared('steps.js', 'report.js', ...PBDF,
-  ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'].map(n => path.join(APP, `engine/${n}.js`)),
-  ...['inputs', 'vizkit', 'vizalong', 'outkit', 'section', 'loads', 'analysis', 'strands', 'losses', 'stresses', 'flexure', 'shear', 'endzone', 'camber', 'handling', 'deck', 'rating', 'dash', 'summary', 'bridgedl'].map(n => path.join(APP, `ui/${n}.js`)),
+  ...['sections', 'model', 'rigid', 'lldf-fg', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'legacy', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'md-strands', 'autodesign', 'costest'].map(n => path.join(APP, `engine/${n}.js`)),
+  ...['inputs', 'vizkit', 'vizalong', 'outkit', 'section', 'loads', 'analysis', 'strands', 'losses', 'stresses', 'flexure', 'shear', 'endzone', 'camber', 'handling', 'deck', 'rating', 'dash', 'summary', 'bridgedl', 'costs'].map(n => path.join(APP, `ui/${n}.js`)),
   ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const M = W.PSBModel, D = W.PSBDesign, BR = W.PSBBridge, SU = W.PSBSummaryUI, DU = W.PSBDashUI, RB = W.PSBReportBuild, SR = W.SharedReport, fx = W.PSBOutKit.fx;
 const J = v => JSON.parse(JSON.stringify(v));
@@ -51,7 +51,7 @@ test('report package: order, references, the verdict and the check-group rows = 
   for (const [name, P] of Object.entries(PS)) for (const mode of ['gov', 'all']) {
     const B = W.PSBReportData.compute(P, null, mode); assert.equal(B.err, '', name);
     const Mo = RB.model(B, {}), doc = SR.build(Mo), T = SR.text(doc), ids = Mo.sections.map(s => s.id), tag = `${name} ${mode}`;
-    assert.deepEqual(J(ids.slice(0, 4)), ['exec', 'sum', 'proj', 'basis'], tag); assert.deepEqual(J(ids.slice(-2)), ['bom', 'sign'], tag);
+    assert.deepEqual(J(ids.slice(0, 4)), ['exec', 'sum', 'proj', 'basis'], tag); assert.deepEqual(J(ids.slice(-3)), ['bom', 'cost', 'sign'], tag);
     assert.deepEqual(J(doc.unresolved), [], tag + ': references'); assert.deepEqual(J(doc.dup), [], tag + ': anchors');
     assert.ok(!/NaN|undefined|\[object/.test(T), tag + ': text'); assert.ok(!/Report error/.test(T), tag + ': no section failed');
     // the verdict = the Summary tab's
