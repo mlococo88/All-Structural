@@ -14495,3 +14495,9 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - `QUICK=1 node tests/engine/run.mjs` of every test that loads drawings.js / sheets.js (85 files) before the re-record: only the hash and
   title-x tests failed; after: `sb-section-fills`, `dxf-sheets`, `sb-mdsty3` pass. Rendered sheets checked by eye (plan, elevation, section,
   cross-frames, bearing stiffeners, girder sections, splice, transitions).
+
+## 2026-12-10 — RPOPT follow-up — smoke test opens the Report options block before reading the section list   [test only]
+- `tests/smoke/steel-bridge-hybrid.mjs`, the Report tab check (anchor `RPOPT: the section list is in the Report options block`): before,
+  `document.querySelector('#out').innerText` read the section chips, which RPOPT (acfd95c3) put in a `<details>` closed by default, so
+  innerText left them out and "listed after Section properties" failed on main's CI (its own run was cancelled). After: the block is opened
+  (`#rp_opts.open = true`) first. No app change. Verified: the hybrid, deck, paths, report-governing, wiring and report smokes pass.
