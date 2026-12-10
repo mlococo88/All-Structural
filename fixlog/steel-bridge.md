@@ -14261,3 +14261,17 @@ Engineer, 2026-12-10: "add a feature to the output somewhere, maybe in the summa
 ### How verified
 - Every sheet's drawing (entities i0..iC) against origin/main, 5 projects x papers D and B (215 sheets): same plot scale and identical entities relative to the drawing's corner on all 215; only the position on the sheet, the frame and the title block changed. tests/baselines/dxf-sheets.json (RECORD_DXF=1) and dxf-sheets-off.json (RECORD_DXF_OFF="*", every sheet: the title block is on every sheet) re-recorded after that diff.
 - tests/engine/sheets.test.mjs: drawing inside the L-shaped area and clear of the title block; "SHEET n OF N SHEETS". tests/engine/dxf-sheets.test.mjs: the sheet number text. Full engine suite; print smoke (dxf-print-sheets).
+
+## 2026-12-10 — MDSTY phase 2 — underlined view titles; typical section weld notes clear of the girder labels   [display only]
+### Problem
+- MassDOT Part II sheets underline every view title; the sheets did not. On an 18-girder bridge at 4'-7 1/16" spacing (a project file, 3/16" = 1'-0") the typical section's note "FLANGE-TO-WEB, TOP" was written over the girder label G3: on paper D a note too wide for its bay wrapped under its reference line with no check of what was there.
+### Where / before / after
+- `engine/sheets.js` new `ulTitles(D, i0)` (anchor `/* MDSTY phase 2`), called in `sheet` after each `S.fn(D, S.c)` (before the fit's bbox): every horizontal TEXT on *ANNO-TEXT at 1.25 D.h or more gets `D.line(e.l, x0, y, x0 + w, y)` with y = baseline − 0.22 hh, w = `SBDDrawings.fit.txW(e.s, e.hh)` (x0 by the justification). Before: none.
+- `engine/sheets.js` `function section`: before, `weld(…, C.split ? '' : nT, …)` and the clear-place search only `if (C.split && !rlS)`. After: `const srch = C.split || wT || wB;` `weld(…, srch ? '' : nT, …)`, the search `if (srch && !rlS)`, and `if (C.split) return null;` inside it (paper D goes on to the tables). Paper D with room for both notes: unchanged.
+- `ui/drawings.js`: the Drawings tab note adds "view titles underlined".
+### Governing provision
+- None (drawing display only). Style: MassDOT Bridge Manual Part II (view titles underlined).
+### Check case
+- Built-in project, paper D, FRAMING PLAN: title "FRAMING PLAN" at h·1.6 = 0.16 × 240 = 38.4 in (model) → underline 0.22 × 38.4 = 8.45 in below its baseline, as wide as the text (Arial widths). 18 girders at 4.588 ft: "FLANGE-TO-WEB, TOP" now right of G3's label with a leader (was over it).
+### How verified
+- 215 sheets (5 projects × D and B) against the phase-1 state: the same scales and the same entities apart from 216 added underlines; one section sheet (11 girders, D) changed by the weld notes (overlap tests pass: no text over a text, no line through a text). Baselines dxf-sheets.json (RECORD_DXF=1) and dxf-sheets-off.json (RECORD_DXF_OFF="*") re-recorded after that; sb-leader-arrows lists the underline as an exception (and the paper-D section tether, as paper B's).
