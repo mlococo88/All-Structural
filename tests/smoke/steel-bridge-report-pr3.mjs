@@ -19,7 +19,7 @@ for (const [vw, vh] of [[1400, 1000], [390, 844]]) {
       return { h, svg: !!doc.querySelector('figure svg[aria-label="FAIL"], figure svg[aria-label="PASS"], figure svg[aria-label="PASS WITH NOTES"]'), txt: doc.textContent, sw: document.documentElement.scrollWidth, iw: innerWidth, bad: doc.querySelectorAll('.rp-bad').length }; });
     assert.ok(/^1\. Executive summary/.test(s.h[0]) && /^2\. Basis of design/.test(s.h[1]) && /Steel bill of materials/.test(s.h[s.h.length - 4]) && /Cost estimate/.test(s.h[s.h.length - 3]) && /Appendix: design basis by module/.test(s.h[s.h.length - 2]) && /Sign-off/.test(s.h[s.h.length - 1]), s.h.join(' | '));
     assert.ok(s.svg, 'verdict banner'); assert.equal(s.bad, 0, 'unresolved §');
-    ['Not included in the verdict', 'Load combinations used', 'Distribution factor sketches', 'Unbraced length', 'P.E. seal', 'Quantities, prices and amounts', 'Total, girder steel'].forEach(t => assert.ok(s.txt.includes(t), t));
+    ['Not included in the verdict', 'Load combinations used', 'Distribution factor sketches', 'Unbraced length', 'P.E. seal', 'Quantities, prices and amounts', 'Total, girders', 'Average unit cost'].forEach(t => assert.ok(s.txt.includes(t), t));
     if (vw < 500) assert.ok(s.sw <= s.iw + 1, `390 px: page ${s.sw} px wide`);
     if (SHOTS) { const sec = async (re, f) => { const el = await p.$(`xpath=//*[contains(@class,'rp-h1') and contains(., '${re}')]/..`); if (el) await el.screenshot({ path: path.join(SHOTS, `sbr3-${vw}-${f}.png`) }); };
       await sec('Executive summary', 'exec'); await sec('Basis of design', 'basis'); await sec('Steel bill of materials', 'bom'); await sec('Cost estimate', 'cost'); await sec('Sign-off', 'sign');

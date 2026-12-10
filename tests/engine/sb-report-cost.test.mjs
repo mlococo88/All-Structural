@@ -31,7 +31,7 @@ const stepV = (Md, id) => { for (const q of sec(Md).subs) for (const it of q.ite
 // Auto design's current design, as run() prices it (cur = { L: layoutOf(P), E: evaluate(P, screen), cost: costOf(L, S, E.nStiff) })
 const adNow = Q => { const L0 = AD.layoutOf(Q), E0 = AD.evaluate(Q, { level: 'screen', ctx: { L0, maxIt: 10, ll: new Map() } }); return { E0, c: AD.costOf(L0, AD.settings(Q), E0.nStiff) }; };
 
-test('(a) built-in project: C = c_s W + N_b(c_tr n_tr + c_sp n_sp + c_st n_st), hand check', () => {
+test('(a) built-in project: C = c_b m_g W + c_b m_stf m_g W_st + N_b(c_tr n_tr + c_sp n_sp), hand check (SBPRICE)', () => {
   const { Md, doc } = one(), P = P0();
   assert.deepEqual(J(doc.unresolved), []);
   // plates (Girders & plates): 16 × 3/4 top, 60 × 9/16 web, 16 × 1 1/8 bottom over 0–88, 128–232, 272–360 ft (280 ft): A = 12 + 33.75 + 18 = 63.75 in²;
@@ -41,27 +41,31 @@ test('(a) built-in project: C = c_s W + N_b(c_tr n_tr + c_sp n_sp + c_st n_st), 
   // N_b = 5; n_tr = 8 (top and bottom at 88, 128, 232, 272 ft; the field splices at 82, 145, 215, 278 ft are away from them); n_sp = 4;
   // n_st = 62 (the Shear & stiffeners bays: 4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,3)
   assert.equal(P.xs.nb, 5); assert.deepEqual(J(P.framing.splices), [82, 145, 215, 278]);
-  const C = 3.00 * 5 * Wline + 5 * (1500 * 8 + 6000 * 4 + 150 * 62);   // 1,306,156.25 + 5 × 45,300 = 1,532,656.25
-  assert.ok(Math.abs(C - 1532656.25) < 0.01);
+  // SBPRICE (2026-12-09): 50W throughout (m_g = 1.00), base 6.00 $/lb; stiffener type A 6 × 1/2 one side, length D = 60 in:
+  // W_st = 5(62)(1)(6)(0.5)(60)(490/1728) = 15,822.92 lb; C = 6.00(435,385.42) + 6.00(2.5)(15,822.92) + 5(1,500(8) + 6,000(4))
+  //   = 2,612,312.50 + 237,343.75 + 180,000 = 3,029,656.25   (before SBPRICE: 3.00 W + 5(1,500(8) + 6,000(4) + 150(62)) = 1,532,656.25)
+  const Wst = 5 * 62 * 6 * 0.5 * 60 * 490 / 1728, C = 6.00 * 5 * Wline + 6.00 * 2.5 * Wst + 5 * (1500 * 8 + 6000 * 4);
+  assert.ok(Math.abs(Wst - 15822.9167) < 0.001); assert.ok(Math.abs(C - 3029656.25) < 0.01);
   assert.ok(Math.abs(stepV(Md, 'ad.wLine') - Wline) < 1e-6); assert.ok(Math.abs(stepV(Md, 'ad.w') - 5 * Wline) < 1e-6); assert.ok(Math.abs(stepV(Md, 'ad.cost') - C) < 1e-6);
   const R = table(Md).rows.map(r => (Array.isArray(r) ? r : r.cells).map(c => (c && typeof c === 'object' ? c.t : c)));
-  assert.deepEqual(J(R), [['Girder steel, flanges and web (W)', '435,385 lb', '3.00 per lb', '1,306,156'], ['Flange transitions', '5 × 8 = 40', '1,500 each', '60,000'],
-    ['Field splices', '5 × 4 = 20', '6,000 each', '120,000'], ['Intermediate stiffeners', '5 × 62 = 310', '150 each', '46,500'], ['Total, girder steel', '', '', '1,532,656']]);
+  assert.deepEqual(J(R.slice(0, 7)), [['Girder plates, top flange (grade 50W)', '93,917 lb', '6.00 per lb', '563,500'], ['Girder plates, bottom flange (grade 50W)', '134,750 lb', '6.00 per lb', '808,500'],
+    ['Girder plates, web (grade 50W)', '206,719 lb', '6.00 per lb', '1,240,313'], ['Intermediate transverse stiffeners (grade 50W)', '15,823 lb', '15.00 per lb', '237,344'],
+    ['Flange transitions', '5 × 8 = 40', '1,500 each', '60,000'], ['Field splice locations', '5 × 4 = 20', '6,000 each', '120,000'], ['Total, girders (plates, intermediate stiffeners, transitions, splices)', '', '', '3,029,656']]);
   const t = sec(Md).subs.map(q => q.title);
-  assert.deepEqual(J(t), ['Price list (Costs tab)',   /* SBEST (2026-12-09): the prices are entered on the Costs input tab */  `Girder steel: Type: ${P.girders[0].label || P.girders[0].id} plates on all 5 girder lines`, 'Quantities, prices and amounts', 'Scope and assumptions']);
+  assert.deepEqual(J(t), ['Summary: total weight, total cost, average unit cost', 'Price list (Costs tab)',   /* SBEST (2026-12-09): the prices are entered on the Costs input tab */  `Girder steel: Type: ${P.girders[0].label || P.girders[0].id} plates on all 5 girder lines`, 'Quantities, prices and amounts', 'Scope and assumptions']);
 });
 
 test('(a) new project (two girder types on their lines): each type × its lines, added', () => {
-  const { Md, doc } = two(), Wline = (63.75 * 280 + 96.75 * 80) * 490 / 144, per = 3.00 * Wline + 1500 * 8 + 6000 * 4 + 150 * 62;   // 306,531.25 per girder line
+  const { Md, doc } = two(), Wline = (63.75 * 280 + 96.75 * 80) * 490 / 144, per = 6.00 * Wline + 6.00 * 2.5 * 62 * 180 * 490 / 1728 + 1500 * 8 + 6000 * 4;   // 522,462.50 + 47,468.75 + 36,000 = 605,931.25 per girder line
   assert.deepEqual(J(doc.unresolved), []);
-  assert.ok(Math.abs(stepV(Md, 'ad.cost') - 3 * per) < 1e-6, 'Interior, 3 lines: 919,593.75');   // the first steps found: the Interior type
-  assert.ok(Math.abs(totalOf(Md) - Math.round(5 * per)) < 0.5, '3 + 2 lines = 1,532,656.25');
+  assert.ok(Math.abs(stepV(Md, 'ad.cost') - 3 * per) < 1e-6, 'Interior, 3 lines: 1,817,793.75');   // the first steps found: the Interior type
+  assert.ok(Math.abs(totalOf(Md) - Math.round(5 * per)) < 0.5, '3 + 2 lines = 3,029,656.25');
   assert.match(W.SharedReport.text(doc), /Type: Interior on G2, G3, G4[\s\S]*Type: Exterior on G1, G5/);
 });
 
 test('(b) equal to Auto design\'s current-design cost (the "now" row), and n_st equal to its count', () => {
   const P = P0(), A = adNow(P), { Md, B } = one();
-  assert.equal(A.E0.nStiff, 62); assert.equal(stepV(Md, 'ad.cost'), A.c.total); assert.equal(A.c.total, 1532656.25);
+  assert.equal(A.E0.nStiff, 62); assert.equal(stepV(Md, 'ad.cost'), A.c.total); assert.ok(Math.abs(A.c.total - 3029656.25) < 1e-6);
   assert.equal(B.shear.bays.reduce((a, q) => a + q.n, 0), A.E0.nStiff, 'report n_st (its Shear & stiffeners result) = evaluate\'s');
   assert.equal(W.SBDShearUI.stiffCount(P, 0), A.E0.nStiff, 'stiffCount (no analysis) = evaluate\'s');
   // girder types: the "now" row of each type's run (typeProject) prices the type on N_b lines; the report: × N_t / N_b, added
@@ -81,9 +85,9 @@ test('stiffCount equals the Shear & stiffeners result: per-bay entries and an un
 });
 
 test('(c) a price changes the cost only: every other section unchanged', () => {
-  const P = P0(); P.autodesign = { cost: { steel: 4.00 } };   // made-up price: 4.00 dollars per lb
-  const a = one(), b = build(P), Wb = 5 * (63.75 * 280 + 96.75 * 80) * 490 / 144;
-  assert.ok(Math.abs(stepV(b.Md, 'ad.cost') - stepV(a.Md, 'ad.cost') - 1.00 * Wb) < 1e-6, 'ΔC = Δc_s W');
+  const P = P0(); P.autodesign = { price: { base: '7.00' } };   // made-up base price: 7.00 dollars per lb
+  const a = one(), b = build(P), Wb = 5 * (63.75 * 280 + 96.75 * 80) * 490 / 144, Wst = 5 * 62 * 180 * 490 / 1728;
+  assert.ok(Math.abs(stepV(b.Md, 'ad.cost') - stepV(a.Md, 'ad.cost') - 1.00 * (Wb + 2.5 * Wst)) < 1e-6, 'ΔC = Δc_b (W + m_stf W_st)');
   assert.equal(stepV(b.Md, 'ad.w'), stepV(a.Md, 'ad.w'));
   const rest = Md => JSON.stringify(Md.sections.filter(s => s.id !== 'cost'));
   assert.equal(rest(b.Md), rest(a.Md));

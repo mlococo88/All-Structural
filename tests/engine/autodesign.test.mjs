@@ -30,8 +30,10 @@ test('Hand checks: weight, cost, proportion limits, bolt-fit width, depth rule',
   near(AD.lineWeight(L), 73 * 490 / 144 * 100, 1e-9, 'W_line'); near(AD.lineWeight(L), 24840.28, 0.01, 'W_line hand');
   const P = M.defaultProject(); P.spans = { lengths: [100], continuity: 'simple' };
   const S = AD.settings(P), c = AD.costOf(L, S, 4);
-  // C = 3.00(124,201.4) + 5(1500(0) + 6000(0) + 150(4)) = 372,604.2 + 3,000 = 375,604.2 $
-  near(c.w, 124201.39, 0.01, 'W'); near(c.total, 3 * 124201.3889 + 5 * 150 * 4, 0.01, 'cost'); near(c.total, 375604.17, 0.01, 'cost hand');
+  // SBPRICE (2026-12-09): C = c_b m_g W + c_b m_stf m_g W_st + N_b(c_tr n_tr + c_sp n_sp), 50W (m_g 1.00), stiffener type A 6 × 1/2 one side, length D:
+  // W_st = 5(4)(1)(6)(0.5)(60)(490/1728) = 1,020.83 lb; C = 6.00(124,201.39) + 6.00(2.5)(1,020.83) + 5(0 + 0) = 745,208.33 + 15,312.50 = 760,520.83 $
+  // (before SBPRICE: 3.00(124,201.4) + 5(150(4)) = 375,604.2 $)
+  near(c.w, 124201.39, 0.01, 'W'); near(c.stf.w, 5 * 4 * 6 * 0.5 * 60 * 490 / 1728, 1e-9, 'W_st'); near(c.total, 6 * 124201.3889 + 15 * 1020.8333, 0.01, 'cost'); near(c.total, 760520.83, 0.01, 'cost hand');
   // proportions: D/t_w = 120 ≤ 150 (0.800); b/2t top = 8.0 ≤ 12 (0.667), bottom 6.0 (0.500); D/6 = 10 ≤ 16 (0.625); 1.1 t_w = 0.55 ≤ 1 (0.55);
   // I_yc/I_yt = (1)(16³)/12 / ((1.5)(18³)/12) = 341.33 / 729.0 = 0.4682 (in 0.1 … 10); depth rule (simple span) 0.033(100)(12) = 39.6 ≤ 60 + 2.5 = 62.5 (0.634)
   const pr = AD.proportions(L, P, S), r = id => pr.items.find(q => q.id === id).r;

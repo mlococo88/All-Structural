@@ -27,7 +27,7 @@ const runAD = (P, settings, opt) => { const it = AD.run(P, { settings, maxIt: 5,
 
 test('Saved data: a project without autodesign.vars round-trips unchanged and reads every variable at its default', () => {
   // as saved before this PR: the Auto design inputs of PR 1 (mode, objective, price list, limits) and an Apply's undo snapshot
-  const P = M.defaultProject(); P.autodesign = { mode: 'refine', objective: 'cost', topN: 4, cost: { steel: 2.5 }, limits: { Dmax: 72, tfMax: 2.5 }, nbList: '', change: { nb: '', D: '' } };
+  const P = M.defaultProject(); P.autodesign = { mode: 'refine', objective: 'cost', topN: 4, cost: { steel: 2.5 }, price: { base: 5 }, limits: { Dmax: 72, tfMax: 2.5 }, nbList: '', change: { nb: '', D: '' } };
   P.girders.forEach(g => { g.beffOv = false; });   // BEFF (2026-11-25): the flag as the app now saves it (the load writes it on a project saved without it)
   const txt = M.exportJSON(P), R = M.importJSON(txt);
   assert.ok(R.ok, R.error); assert.equal(JSON.stringify(R.project), JSON.stringify(P)); assert.equal(M.exportJSON(R.project), txt);
@@ -35,7 +35,7 @@ test('Saved data: a project without autodesign.vars round-trips unchanged and re
   // refine: N_b, D and the transitions are held by the mode; studs (no zones entered), weld ('' = the minimum) and splices (auto) default to Auto
   assert.equal(S.V.nb.mode, 'lock'); assert.equal(S.V.D.mode, 'lock'); assert.equal(S.V.trans.mode, 'lock'); assert.equal(S.V.spl.mode, 'lock');
   ['tw', 'bt', 'tt', 'bb', 'tb', 'splPl', 'tsSp', 'tsA_b', 'tsA_t', 'tsB_b', 'tsB_t', 'bsA_n', 'bsA_b', 'bsA_t', 'bsB_n', 'bsB_b', 'bsB_t', 'scP', 'scN', 'cf', 'weld'].forEach(id => assert.equal(S.V[id].mode, 'auto', id));
-  assert.equal(S.lim.Dmax, 72); assert.equal(S.cost.steel, 2.5);   // the PR 1 inputs as before
+  assert.equal(S.lim.Dmax, 72); assert.equal(S.cost.steel, 2.5); assert.equal(S.price.base, 5);   // the PR 1 inputs as before (cost: matchLegacy only since SBPRICE); the price list
   // the defaults follow the tabs' own "automatic" switches: entered stud zones, an entered weld size, splice auto-design off → Lock
   const Q = J(P); Q.studs = { ...M.defaultStuds(), zones: [{ x1: 0, x2: 110, nr: 3, p: 12 }] }; Q.welds = { ...M.defaultWelds(), w: 0.3125 }; Q.splices = { ...M.defaultSplices(), auto: false };
   const S2 = AD.settings(Q); ['scP', 'scN', 'weld', 'splPl'].forEach(id => assert.equal(S2.V[id].mode, 'lock', id));
