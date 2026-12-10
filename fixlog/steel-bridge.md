@@ -14602,3 +14602,30 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   the Note 10 check, and a new read-only row 'Concrete weight used (DC2)' = C.w with its source; the card note states the rule.
 - `report/builders.js` (Loads, standard railing rows): 'Concrete weight from the outline' (step .pre.w), 'Concrete weight (DC2), the larger of the
   outline and Note 10' (the load step); the note states the rule. Check case: CT-MTL2 on a sidewalk 0.40278 → 0.435 klf (shared-railings.md).
+
+## 2026-12-10 — VEXEL — Drawings: long girder elevations on paper D with an exaggerated vertical scale   [drawings / DXF only; no result changes]
+### Problem
+- On paper D the built-in 3-span girder (110-140-110 ft) fits the sheet at 1" = 20'-0", which draws its 60 in web 0.25 in tall: the labels,
+  tags and stiffener notes crossed lines (pending, MDSTY). Engineer, 2026-12-10: "exaggerate the web height and maybe just indicate that on the sheet".
+### Where / before / after
+- `engine/drawings.js`: new `vexFor(k, Dmax)` (exported on `SBDDrawings`): 1 where the deepest web is drawn 0.5 in tall or more at the
+  horizontal scale k; else k / kv, kv the largest scale of `SCALES` that divides k (a whole exaggeration) at which the web is drawn at least
+  0.75 in tall.
+- `engine/sheets.js` `elev`, paper D (no `part`): before `DW().elevation(G, D, gi, { k: D.k, RS: C.RS })`; after the same with
+  `vex: DW().vexFor(D.k, max segment D)`. The elevation already drew depths and thicknesses × `opt.vex` (the web dimension then gives the true
+  D). Paper B unchanged (its labels are placed clear, SBELB).
+- `vtitle(D, l, cx, yBot, t, o)`: with `o.vk`, the scale line reads "HORIZONTAL SCALE: … VERTICAL SCALE: …" and a second line
+  "VERTICAL SCALE EXAGGERATED xN: DEPTHS AND THICKNESSES NOT TO SCALE, USE THE DIMENSIONS". The elevation's title no longer ends
+  " - VERTICAL SCALE xN" (it is under the title now).
+- Title block (`sheets.js`, the sheet frame): "SCALE: AS NOTED" where the sheet has an exaggerated view (else the scale as before).
+- `tag(…, o)`: `o.m1`, the farthest place tried (default 9 h, as before). On an exaggerated elevation, `m1` = the girder depth in text
+  heights + 4, and the first place must cross no line either (else the search). The bearing-stiffener tag B had landed inside the deep
+  web, across the stiffener lines.
+### Check case
+- Built-in project, paper D, girder G1: k = 240 (1" = 20'-0"), D = 60 in: 60 / 240 = 0.25 in < 0.5 in; kv = the largest of 120, 96, 64, 48,
+  … dividing 240 with 60 / kv ≥ 0.75 in (kv ≤ 80): 48 (1/4" = 1'-0"); exaggeration 240 / 48 = 5; the web drawn 60 / 48 = 1.25 in tall.
+- 60 ft span: k = 24 (1/2" = 1'-0"), 60 / 24 = 2.5 in ≥ 0.5 in: not exaggerated (unchanged).
+### How verified
+- Overlap harness (241 sheets: four projects, papers D and B): text over text 62 → 44, text over line 1705 → 1633, no sheet over its paper,
+  no scale changed; only the paper D elevation sheets of the two 3-span projects changed. Affected engine tests; DXF hash baselines
+  re-recorded for those sheets. Rendered sheet checked by eye.
