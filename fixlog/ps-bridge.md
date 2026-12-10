@@ -12090,3 +12090,5 @@ hashed, main vs branch).
 - **Check case:** 48 sheet DXFs hashed (sha-256) on origin/main and on this branch, identical: Steel Bridge (the default project and an 11-girder, 30° skew
 bridge with a sidewalk and fence) and PS Bridge (a new project, a two-span composite bridge, a BIII-36 box beam and an SIII-36 voided slab), each
 on paper D and B, fill off / color / hatch / both (same entity counts, e.g. steel default D hatch 9223 entities).
+## 2026-12-10 — ADSM: `tests/smoke/ps-bridge-autodesign.mjs` 4g counts the Auto design tab's cost inputs only (SBCOST added the Costs tab)   [tests only]
+- CI went red after #1972 (smokes shard 6, `ps-bridge-autodesign.mjs` line 204: `16 !== 8`): the Costs input tab (`ui/costs.js`, SBCOST) has the same eight `data-ad="cost.<k>"` inputs (`cs_cost_<k>`) as the Auto design tab's cost model (`ad_cost_<k>`), so the page has 16. Before: `document.querySelectorAll('[data-ad^="cost."]').length` → after: `document.querySelectorAll('[id^="ad_cost_"][data-ad^="cost."]').length` (the Auto design tab's eight). No app change.
