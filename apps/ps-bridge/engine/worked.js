@@ -47,12 +47,25 @@
       if (!ov.I) ip('g.I', 'Moment of inertia', 'I', 'I', 0, 'in^{4}');
       if (!ov.yb) ip('g.yb', 'Centroid above the soffit', 'y_{b}', 'yb', 3, 'in');
     }
+    // PCINE-FD (2026-12-10): a PCI Northeast deck beam with the grinding allowance (engine/sections.js grind): ½ in off the top, section properties only
+    const gr = G.grind;
+    if (gr) {
+      const DB1 = 'PCI Northeast PCINER-25-DB sheet DB 01 (general notes: grinding allowance)', yc = gr.h0 - gr.t / 2;
+      add({ id: 'g.gh', label: 'Depth for the section properties, the ½ in grinding allowance removed from the top', sym: 'h', eq: 'h_{0} - t', sub: `${n(gr.h0, 2)} - ${n(gr.t, 2)}`, value: G.h, unit: 'in', d: 2, ref: DB1,
+        note: 'Girders & strands tab option. DB 01: assume the loss of ½ in of the beam top in the section properties; the full beam thickness for the beam weight (§sec.g.wsw).' }, gr.h0 - gr.t);
+      add({ id: 'g.gA', label: 'Area less the ground strip', sym: 'A', eq: 'A_{0} - t\\,w', sub: `${g(gr.A0, 0)} - ${n(gr.t, 2)}(${n(gr.w, 2)})`, value: G.A, unit: 'in^{2}', d: 1, ref: DB1, note: 'A_0, I_0, y_b0: the sheet DB 03 values; w the beam width.' }, gr.A0 - gr.t * gr.w);
+      add({ id: 'g.gyb', label: 'Centroid above the soffit', sym: 'y_{b}', eq: '\\frac{A_{0}\\,y_{b0} - t\\,w\\,(h_{0} - t/2)}{A}', sub: `\\frac{${g(gr.A0, 0)}(${n(gr.yb0, 3)}) - ${n(gr.t, 2)}(${n(gr.w, 2)})(${n(yc, 3)})}{${n(G.A, 1)}}`, value: G.yb, unit: 'in', d: 3, ref: DB1 }, (gr.A0 * gr.yb0 - gr.t * gr.w * yc) / G.A);
+      add({ id: 'g.gI', label: 'Moment of inertia less the ground strip (parallel axes)', sym: 'I', eq: 'I_{0} + A_{0}(y_{b0} - y_{b})^{2} - \\left[\\frac{w\\,t^{3}}{12} + t\\,w\\,(h_{0} - t/2 - y_{b})^{2}\\right]',
+        sub: `${g(gr.I0, 0)} + ${g(gr.A0, 0)}(${n(gr.yb0, 3)} - ${n(G.yb, 3)})^{2} - \\left[\\frac{${n(gr.w, 2)}(${n(gr.t, 2)})^{3}}{12} + ${n(gr.t, 2)}(${n(gr.w, 2)})(${n(yc, 3)} - ${n(G.yb, 3)})^{2}\\right]`, value: G.I, unit: 'in^{4}', d: 0, ref: DB1 },
+        gr.I0 + gr.A0 * (gr.yb0 - G.yb) ** 2 - (gr.w * gr.t ** 3 / 12 + gr.t * gr.w * (yc - G.yb) ** 2));
+    }
     add({ id: 'g.yt', label: 'Distance from the centroid to the top of the girder', sym: 'y_{t}', eq: 'h - y_{b}', sub: `${n(G.h, 2)} - ${n(G.yb, 3)}`, value: G.yt, unit: 'in', d: 3 }, G.h - G.yb);
     if (ov.Sb) add({ id: 'g.Sb', label: 'Section modulus, bottom of the girder (entered override)', sym: 'S_{b}', value: G.Sb, unit: 'in^{3}', d: 0, note: 'Entered on the Girders & strands tab.' });
     else add({ id: 'g.Sb', label: 'Section modulus, bottom of the girder', sym: 'S_{b}', eq: '\\frac{I}{y_{b}}', sub: `\\frac{${g(G.I, 0)}}{${n(G.yb, 3)}}`, value: G.Sb, unit: 'in^{3}', d: 0 }, G.I / G.yb);
     if (ov.St) add({ id: 'g.St', label: 'Section modulus, top of the girder (entered override)', sym: 'S_{t}', value: G.St, unit: 'in^{3}', d: 0, note: 'Entered on the Girders & strands tab.' });
     else add({ id: 'g.St', label: 'Section modulus, top of the girder', sym: 'S_{t}', eq: '\\frac{I}{y_{t}}', sub: `\\frac{${g(G.I, 0)}}{${n(G.yt, 3)}}`, value: G.St, unit: 'in^{3}', d: 0 }, G.I / G.yt);
     if (ov.wsw) add({ id: 'g.wsw', label: 'Girder self-weight (entered override)', sym: 'w_{g}', value: G.wsw, unit: 'klf', d: 4 });
+    else if (gr) add({ id: 'g.wsw', label: 'Girder self-weight (the full beam: the grinding allowance not deducted)', sym: 'w_{g}', eq: '\\frac{A_{0}}{144}\\,w_{c,DL}', sub: `\\frac{${n(gr.A0, 1)}}{144}\\times ${n(wcL, 3)}`, value: G.wsw, unit: 'klf', d: 4, ref: A10 + '3.5.1; PCI Northeast sheet DB 01', note: 'DB 01: include the full beam thickness for the beam weight.' }, gr.A0 / 144 * wcL);   // PCINE-FD
     else add({ id: 'g.wsw', label: 'Girder self-weight', sym: 'w_{g}', eq: '\\frac{A}{144}\\,w_{c,DL}', sub: `\\frac{${n(G.A, 1)}}{144}\\times ${n(wcL, 3)}`, value: G.wsw, unit: 'klf', d: 4, ref: A10 + '3.5.1' }, G.A / 144 * wcL);
     // moduli and modular ratio
     add({ id: 'Ecg', label: 'Modulus of elasticity, girder concrete', sym: 'E_{c}', eq: '120{,}000\\,K_{1}\\,w_{c}^{2}\\,f^{\\prime}_{c}{}^{0.33}', sub: `120{,}000(1.0)(${n(+m.wc, 3)})^{2}(${n(+m.fc, 2)})^{0.33}`, value: cp.Ecg, unit: 'ksi', d: 0, ref: A10 + 'Eq. 5.4.2.4-1', note: 'K_1 = 1.0; w_c for E_c (Materials tab).' }, 120000 * m.wc * m.wc * Math.pow(m.fc, 0.33));

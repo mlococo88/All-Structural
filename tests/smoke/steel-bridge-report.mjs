@@ -45,10 +45,12 @@ try {
   await p.focus('.rp-q'); await p.keyboard.press('Escape');
   assert.deepEqual(await p.evaluate(() => [document.querySelector('.rp-q').value, document.querySelector('.rp-qs').textContent, document.querySelectorAll('.rp-doc mark.rp-hit,.rp-doc .rp-hide').length]), ['', '', 0], 'Esc clears the search');
   // 2. every station: lazy lists
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.selectOption('#rp_detail', 'all');
   await p.waitForSelector('.rp-doc details.rp-lz', { timeout: 120000 });
   const lz = await p.evaluate(() => { const d = document.querySelector('.rp-doc details.rp-lz'); d.open = true; return new Promise(r => setTimeout(() => r({ n: document.querySelectorAll('.rp-doc details.rp-lz').length, filled: d.querySelectorAll('.rp-step').length, kErr: document.querySelectorAll('.rp-doc .katex-error').length }), 100)); });
   assert.ok(lz.n > 1000 && lz.filled > 0 && lz.kErr === 0, JSON.stringify(lz));
+  await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
   await p.selectOption('#rp_detail', 'gov'); await p.waitForSelector('.rp-doc .rp-step');
   // 3. print emulation
   await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });

@@ -11,10 +11,11 @@
 
    1. Closure-joint dead load (DC1, on the bare beams; added to the engine's w_NC by engine/design.js one(), as the Cross-section tab's DC1
       line loads are). Each joint between two beams, DB 09 "Solid deck beam and box deck beam closure joint connections" (section):
-        J   = 12 S − b                      the joint width at the top (in): S the girder spacing of the bay (ft), b the beam width (in)
-                                            (the neighbouring beam taken as the same width: DB 02, "the width of the joint will affect the
-                                            beam spacing")
-        A_j = J h + 2 t_k (h − a_t − a_b − t_k)   the joint's area (in²): the full depth h of the beams plus the two shear-key recesses, each
+        J   = 12 S − b/2 − b_n/2            the joint width at the top (in): S the girder spacing of the bay (ft), b this beam's width, b_n
+                                            the neighbouring line's own beam width (in) (PCINE-FD, engineer 2026-12-10: varying widths; DB 02,
+                                            "the width of the joint will affect the beam spacing"; a neighbour that is not a deck / box beam of
+                                            the library: b_n = b)
+        A_j = J h + 2 t_k (h − a_t − a_b − t_k)   the joint's area (in²): h the depth of the shallower of the two beams, plus the two shear-key recesses, each
                                             t_k = ¾ in deep from a_t = 3⅛ in below the top to a_b = 3¾ in above the bottom, with ¾ in × ¾ in
                                             chamfers at the recess corners (the trapezoid's mean height h − a_t − a_b − t_k); the beams' other
                                             ¾ in chamfers are ignored (< 1 in² a joint)
@@ -29,12 +30,14 @@
         E_1 = 10 + 5 √(L_1 W_1) (one lane, W_1 = min(W, 30 ft)), E_2 = min(84 + 1.44 √(L_1 W_1), 12 W / N_L) (two or more, W_1 = min(W, 60));
         L_1 = min(L, 60 ft), W = the deck's edge-to-edge width (o_L + ΣS + o_R, Cross-section tab), N_L the engine's design lanes;
         interior beam  g = 12 S / E, S = the larger of the beam's two spacings to the abutting beams (DB 06, mixed widths)
-        fascia beam    g = 12 X / E, X = d_e + S_1 / 2 ≥ 0 (d_e: the fascia beam's centerline to the traffic face, the engine's d_e; S_1 / 2:
+        fascia beam    g = 12 X / E, X = d_e + c_1 ≥ 0 (c_1 below) (d_e: the fascia beam's centerline to the traffic face, the engine's d_e; S_1 / 2:
                        to the centerline of the first joint; DB 06: the strip at the inside face of the barrier or curb, the fascia beam's
                        tributary width plus half the joint)
         g = max(12 w / E_1, 12 w / E_2) (w = S or X; the multiple presence is in E, C4.6.2.3); DF_M = DF_V = g (DB 06: "for both moment and
-        shear design"); no skew factor (DB 06 gives none; the optional Eq. 4.6.2.3-3 is not taken: conservative); fatigue: the engine's
-        one-lane factor g_1 (÷ 1.2 by the engine). The exterior rigid-section check, the lever rule, NL1 and the RIDOT two cases do not
+        shear design"); no skew factor by default (DB 06 gives none); PCINE-FD: the Loads tab option base.loads.pcjSkew applies the slab
+        bridge's Eq. 4.6.2.3-3, r = 1.05 − 0.25 tan θ ≤ 1.00, to the moment and the fatigue moment (not the shear); fatigue: the engine's
+        one-lane factor g_1 (× r) (÷ 1.2 by the engine). Fascia X = d_e + c_1, c_1 = (b/2 + J/2)/12 the first joint's centerline (= S_1/2
+        for a neighbour of the same width). The exterior rigid-section check, the lever rule, NL1 and the RIDOT two cases do not
         apply (their modules skip df.pci, as they skip df.fg).
       Before (PCINE-SDB, #1986): the AASHTO type (g) equations (adjacent boxes, J of the solid rectangle; engine/lldf-fg.js).
    3. Distribution reinforcement of the closure joints, DB 08 design note 2 and DB 09 closure joint note 8: the hooked (or straight) bars
@@ -55,32 +58,48 @@
 (function () {
   'use strict';
   // PCINE-SH (2026-12-10): the shear-key recess KEY (DB 09 / DB 01), the joint widths JOINT (DB 09), UHPC_WC and joint() moved to
-  // shared/pcine-deckbeams.js (window.SharedPcine, the same values and expression), shared with lldf.html.
-  const SP = window.SharedPcine, KEY = SP.KEY, JOINT = SP.JOINT, UHPC_WC = SP.UHPC_WC, BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
+  // shared/pcine-deckbeams.js (window.SharedPcine, the same values and expressions), shared with lldf.html.
+  const SP = window.SharedPcine, KEY = SP.KEY, JOINT = SP.JOINT, UHPC_WC = SP.UHPC_WC;
+  // PCINE-FD (engineer 2026-12-10, the joint splice "should be checked"): DB 09: W_min = L + T + 1.5 in, T = 0.5 in (note 7), L = L1 the
+  // AASHTO hook development length (5.10.8.2.4) of the hooked bars, or L2 the UHPC splice length of the AASHTO LRFD Guide Specifications for
+  // ABC (2018); the sheet's sample designs for #5 bars: L1 = 11½ in (W1 = 13½ in), L2 = 5 in (W2 = 7 in)
+  const SPL = { T: 0.5, add: 1.5, conv5: 11.5, uhpc5: 5 };
+  const BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
   const DOC = 'PCI Northeast PCINER-25-DB (12/15/2025)', A10 = 'AASHTO LRFD 10th Ed. ';
   const isNum = v => typeof v === 'number' && isFinite(v);
   const opt = v => (v === '' || v == null || !isFinite(+v) ? null : +v);
   const W_ = () => (typeof window !== 'undefined' ? window : globalThis);
   const SC = () => W_().PSBSections;
   function entry(name) { const S = SC(); return S && S.isPcine && S.isPcine(name) ? S.MD[name] : null; }
-  /* joint(S, b, h): one closure joint of a bay of spacing S (ft) between beams of width b (in), depth h (in): shared/pcine-deckbeams.js */
+  /* joint(S, b, h, bn, hn): one closure joint of a bay of spacing S (ft) between this beam (width b, depth h, in) and its neighbour (bn, hn;
+     blank: the same as this beam): J = 12 S − b/2 − b_n/2, h_j = min(h, h_n), c = b/2 + J/2 (PCINE-FD): shared/pcine-deckbeams.js (PCINE-SH) */
   const joint = SP.joint;
+  /* nbrOf(P, s, g): the beam on line g of span s: { name, b, h } (a deck or box beam of the library with a width), or null */
+  function nbrOf(P, s, g) {
+    const BR = W_().PSBBridge; if (!BR || !BR.typeAt || !BR.effBase) return null;
+    let n = null; try { const k = BR.typeAt(P, s, g); if (k < 0) return null; const b = BR.effBase(P, k); n = b && b.girder; } catch (e) { return null; }
+    const G = typeof GIRDERS !== 'undefined' ? GIRDERS[n] : null, e = entry(n) || G;
+    return e && +e.w > 0 && (e.deck || e.box || entry(n)) ? { name: n, b: +e.w, h: +e.h } : null;
+  }
   /* forInputs(P, g, o): inputs.pcine of girder line g of project P (o = the line's engine inputs, built by engine/design.js one()) */
-  function forInputs(P, g, o) {
+  function forInputs(P, g, o, s0) {
     const e = o && entry(o.girder); if (!e) return null;
     const x = P && P.xs; if (!x) return null;
     const nb = +x.nb, B = (x.bays || []).map(Number);
     if (!(nb >= 2) || B.length !== nb - 1 || !B.every(v => v > 0) || !(g >= 1 && g <= nb)) return null;
     const ld = o.loads || {}, m = o.mat || {}, b = +e.w, h = +e.h, kind = ld.pcjUhpc === true ? 'uhpc' : 'conv';
     const wcE = opt(ld.pcjWc), wcD = +m.wcdLoad || +m.wcd, wc = wcE != null && wcE > 0 ? wcE : kind === 'uhpc' ? UHPC_WC : wcD;
-    const jl = g > 1 ? joint(B[g - 2], b, h) : null, jr = g < nb ? joint(B[g - 1], b, h) : null;
+    const sp = s0 || ((P.design || {}).s) || 1, nL = g > 1 ? nbrOf(P, sp, g - 1) : null, nR = g < nb ? nbrOf(P, sp, g + 1) : null;   // PCINE-FD: each neighbour's own width
+    const jl = g > 1 ? joint(B[g - 2], b, h, nL && nL.b, nL && nL.h) : null, jr = g < nb ? joint(B[g - 1], b, h, nR && nR.b, nR && nR.h) : null;
+    if (jl) jl.nb = nL ? nL.name : null; if (jr) jr.nb = nR ? nR.name : null;
     const w = ((jl ? jl.A : 0) + (jr ? jr.A : 0)) / 2 / 144 * wc;
-    const ext = g === 1 || g === nb, S1 = g === 1 ? B[0] : B[B.length - 1];
+    const ext = g === 1 || g === nb, S1 = g === 1 ? B[0] : B[B.length - 1], j1 = g === 1 ? jr : g === nb ? jl : null, c1 = j1 ? j1.c / 12 : null;   // c1: the first joint's centerline (ft)
     const Sa = g > 1 ? B[g - 2] : null, Sb = g < nb ? B[g - 1] : null, S = ext ? S1 : Math.max(Sa, Sb);
     const W = (+x.ohL || 0) + B.reduce((a, v) => a + v, 0) + (+x.ohR || 0);
     const barE = opt(ld.pcjBar), sE = opt(ld.pcjS), bar = barE != null && BAR_A[Math.round(barE)] ? Math.round(barE) : 5, s = sE != null && sE > 0 ? sE : 6;
+    const LE = opt(ld.pcjL), Ls = LE != null && LE > 0 ? LE : bar === 5 ? (kind === 'uhpc' ? SPL.uhpc5 : SPL.conv5) : null, LsSrc = LE != null && LE > 0 ? 'entered' : Ls != null ? 'pci' : null;
     return { name: o.girder, beam: e.src.beam, g, nb, ext, side: g === 1 ? 'L' : g === nb ? 'R' : null, b, h, kind, wc, wcSrc: wcE != null && wcE > 0 ? 'entered' : kind === 'uhpc' ? 'uhpc' : 'deck',
-      jl, jr, w, S, Sa, Sb, S1, W, ohL: +x.ohL || 0, ohR: +x.ohR || 0, bays: B, bar, Ab: BAR_A[bar], s };
+      jl, jr, w, S, Sa, Sb, S1, c1, W, ohL: +x.ohL || 0, ohR: +x.ohR || 0, bays: B, bar, Ab: BAR_A[bar], s, Ls, LsSrc };
   }
   /* on(inp): the engine inputs are a PCI Northeast beam of a bridge (inputs.pcine set by engine/design.js) */
   const on = inp => !!(inp && inp.pcine && entry(inp.girder));
@@ -88,12 +107,16 @@
   function df(inp, g, cp, df0) {
     const pc = inp.pcine, ld = inp.loads || {}, L = +inp.L, NL = Math.max(1, Math.round(+ld.NL || 1));
     const SL = W_().SharedLLDF, E = SL.stripE(L, { Wdeck: pc.W, NL });
-    const ext = ld.pos === 'exterior', de = +ld.de || 0, X0 = de + pc.S1 / 2, X = Math.max(0, X0), w = ext ? X : pc.S;
+    const ext = ld.pos === 'exterior', de = +ld.de || 0, c1 = pc.c1 != null ? pc.c1 : pc.S1 / 2, X0 = de + c1, X = Math.max(0, X0), w = ext ? X : pc.S;
     const g1 = 12 * w / E.Es, g2 = 12 * w / E.Em, gg = Math.max(g1, g2), th = Math.abs(+ld.skew || 0);
-    const p = { E, NL, L, W: pc.W, ext, de, X0, X, S: pc.S, Sa: pc.Sa, Sb: pc.Sb, S1: pc.S1, w, g1, g2, g: gg, th,
+    // PCINE-FD (engineer 2026-12-10, "the intent is to ... emulate a slab bridge ... if it's allowed for slab bridges, let's include it ... an
+    // option for a checkbox"): base.loads.pcjSkew true: the skew reduction of AASHTO Eq. 4.6.2.3-3, r = 1.05 − 0.25 tan θ ≤ 1.00, on the
+    // moment (and the fatigue moment) only; the shear is not reduced. Off (blank, old projects): r = 1, as before
+    const sk = ld.pcjSkew === true, r = sk ? Math.min(1, 1.05 - 0.25 * Math.tan(th * Math.PI / 180)) : 1;
+    const p = { E, NL, L, W: pc.W, ext, de, c1, X0, X, sk, r, S: pc.S, Sa: pc.Sa, Sb: pc.Sb, S1: pc.S1, w, g1, g2, g: gg, th,
       engine: df0 ? { dfm: df0.dfm, dfv: df0.dfv } : null };
-    return { pci: p, m1: g1, m2: g2, v1: g1, v2: g2, skM: 1, skV: 1, th, ext, lever: 0, eM: 0, eV: 0, rigid: 0, rigidNL: 0, rigid1: ext ? g1 : 0,
-      dfmRaw: gg, dfvRaw: gg, dfm: gg, dfv: gg };
+    return { pci: p, m1: g1 * r, m2: g2 * r, v1: g1, v2: g2, skM: r, skV: 1, th, ext, lever: 0, eM: 0, eV: 0, rigid: 0, rigidNL: 0, rigid1: ext ? g1 * r : 0,
+      dfmRaw: gg, dfvRaw: gg, dfm: gg * r, dfv: gg };
   }
   /* bars(inp, R): the distribution reinforcement check (needs the engine's f_pe and the midspan strands) */
   function bars(inp, R) {
@@ -102,6 +125,12 @@
     const Am = Aps / (pc.b / 12), Areq = pct / 100 * Am, Aprov = pc.Ab * 12 / pc.s;
     return { L, fpe, Aps, raw, pct, capped: raw > 50, b: pc.b, Am, Areq, Aprov, bar: pc.bar, Ab: pc.Ab, s: pc.s, ok: Aprov >= Areq - 1e-12, ratio: Areq / Aprov };
   }
+  /* splice(pc): DB 09 the joint width needed for the bar lap: { L, src, Wmin, jmin (the narrower joint), ok, ratio } or { L: null } */
+  function splice(pc) {
+    if (!pc) return null; const js = [pc.jl, pc.jr].filter(Boolean); if (!js.length) return null;
+    const jm = js.reduce((a, j) => (j.J < a.J ? j : a)); if (pc.Ls == null) return { L: null, jmin: jm };
+    const Wmin = pc.Ls + SPL.T + SPL.add; return { L: pc.Ls, src: pc.LsSrc, Wmin, jmin: jm, ok: jm.J >= Wmin - 1e-9, ratio: Wmin / jm.J };
+  }
   /* warns(inp, R): the PCI checks outside the guide (each a string) */
   function warns(inp, R) {
     const pc = inp && inp.pcine; if (!pc) return [];
@@ -109,8 +138,10 @@
     [pc.jl, pc.jr].filter(Boolean).forEach(j => { if (j.J < J.min - 1e-9 || j.J > J.max + 1e-9) out.push(`PCI Northeast closure joint ${f(j.J, 2)} in wide (spacing ${f(j.S, 3)} ft − beam ${f(pc.b, 2)} in) is outside the ${f(J.min, 1)}–${f(J.max, 1)} in DB 09 gives for ${J.name}; its dead load is computed all the same (Loads & LLDF tab §ld.pc).`); });
     if (R && R.df && R.df.pci) { const p = R.df.pci;
       if (p.ext && p.X0 <= 1e-9) out.push(`PCI Northeast fascia beam: the traffic face is at or beyond the centerline of the first closure joint (X = d_e + S_1/2 = ${f(p.X0, 3)} ft): its live-load distribution factor is 0 (DB 06). Check d_e and the barriers.`);
-      const lo = (inp.loads || {}).dfAuto !== false ? fasciaLow(p) : null; if (lo) out.push(`Review: PCI Northeast fascia beam: the PCI sheet DB 06 factor g = ${f(p.g, 4)} (moment and shear) is below the AASHTO type (g) factors DF_M ${f(lo.m, 4)} / DF_V ${f(lo.v, 4)} (${lo.pm} % / ${lo.pv} % lower). DB 06 is used as the guide gives it; the strip method of Art. 4.6.2.3 was made for slab moment (5.12.2.1 deems such slabs satisfactory for shear), so confirm the fascia factors, shear above all (Loads & LLDF tab §ld.pc.df.g; other factors: Distribution factors Entered on the Loads tab).`);
+      const lo = (inp.loads || {}).dfAuto !== false ? fasciaLow(p) : null; if (lo) out.push(`PCI Northeast fascia beam: the PCI sheet DB 06 factor g = ${f(p.g, 4)} (moment and shear), used as the guide gives it, is below the AASHTO type (g) factors DF_M ${f(lo.m, 4)} / DF_V ${f(lo.v, 4)} (${lo.pm} % / ${lo.pv} % lower). Concern: the equivalent strip of Art. 4.6.2.3 was made for slab moment (5.12.2.1 deems such slabs satisfactory for shear), so the fascia shear above all is lower than the AASHTO beam methods give; the engineer of record may enter other factors (Loads tab: Distribution factors, Entered) (Loads & LLDF tab §ld.pc.df.g).`);
       if (p.th > 45 + 1e-9) out.push(`Skew ${f(p.th, 1)}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB FAQ); the DB 06 factors take no skew factor.`); }
+    const sp = splice(pc); if (sp && sp.L == null) out.push(`PCI Northeast closure joints: the bar lap is not checked: #${pc.bar} bars have no sample length on DB 09; enter the ${pc.kind === 'uhpc' ? 'UHPC splice length L2 (AASHTO Guide Specifications for ABC)' : 'hook development length L1 (AASHTO 5.10.8.2.4)'} on the Loads tab.`);
+    else if (sp && !sp.ok) out.push(`PCI Northeast closure joints: a ${f(sp.jmin.J, 2)} in joint is narrower than DB 09 needs for the bar lap, W_min = L + T + 1.5 = ${f(sp.L, 2)} + 0.5 + 1.5 = ${f(sp.Wmin, 2)} in (Loads & LLDF tab §ld.pc.Wmin).`);
     const q = bars(inp, R); if (q && !q.ok) out.push(`PCI Northeast closure joints: distribution reinforcement #${q.bar} at ${f(q.s, 1)} in (A = ${f(q.Aprov, 3)} in²/ft) is less than ${f(q.pct, 1)} % of the main reinforcement, ${f(q.Areq, 3)} in²/ft (AASHTO 5.12.2.1; Loads & LLDF tab §ld.pc.Areq).`);
     if (q && Math.abs(q.s - 6) > 1e-9) out.push(`PCI Northeast closure joints: the bars are at ${f(q.s, 1)} in; DB 09 note 1 places them at 6 in on centers (offset 3 in beam to beam).`);
     if (q && q.bar > 5) out.push(`PCI Northeast closure joints: #${q.bar} bars; the DB 09 joint widths are for #5 bars: larger bars need wider joints (note 8).`);
@@ -125,7 +156,7 @@
   /* run(R, inp): after the engine (engine/lldf-fg.js run): R.pcine = { joint load, df, bars } and the warnings */
   function after(inp, R) {
     if (!on(inp) || !R || R.error) return R;
-    R.pcine = { pc: inp.pcine, df: R.df && R.df.pci ? R.df.pci : null, bars: bars(inp, R) };
+    R.pcine = { pc: inp.pcine, df: R.df && R.df.pci ? R.df.pci : null, bars: bars(inp, R), spl: splice(inp.pcine) };
     if (Array.isArray(R.warns)) warns(inp, R).forEach(t => R.warns.push(t));
     return R;
   }
@@ -134,11 +165,12 @@
     const pc = inp.pcine; if (!pc) return; const n = h.n, J = JOINT[pc.kind];
     const R9 = `${DOC} sheet DB 09`, ref3 = A10 + 'Art. 3.5.1';
     const jStep = (j, s) => {
-      add({ id: `pc.J${s}`, label: `Closure joint ${s === 'L' ? 'on the left' : 'on the right'} of the beam: width at the top`, sym: `J_{${s}}`, eq: '12\\,S - b', sub: `12(${n(j.S, 3)}) - ${n(pc.b, 2)}`, value: j.J, unit: 'in', d: 2, ref: R9,
-        note: `The neighbouring beam taken as the same width (${n(pc.b, 2)} in). DB 09 recommends ${n(J.min, 1)} to ${n(J.max, 1)} in for ${J.name}.` }, 12 * j.S - pc.b);
+      const same = Math.abs(j.bn - pc.b) < 1e-9;
+      add({ id: `pc.J${s}`, label: `Closure joint ${s === 'L' ? 'on the left' : 'on the right'} of the beam: width at the top`, sym: `J_{${s}}`, eq: '12\\,S - \\frac{b}{2} - \\frac{b_{n}}{2}', sub: `12(${n(j.S, 3)}) - \\frac{${n(pc.b, 2)}}{2} - \\frac{${n(j.bn, 2)}}{2}`, value: j.J, unit: 'in', d: 2, ref: R9,
+        note: `b_n = the neighbouring beam's width, ${n(j.bn, 2)} in (${same ? 'the same as this beam' : j.nb ? j.nb : 'its line\'s girder'}; each line's own beam). DB 09 recommends ${n(J.min, 1)} to ${n(J.max, 1)} in for ${J.name}.` }, 12 * j.S - pc.b / 2 - j.bn / 2);
       add({ id: `pc.A${s}`, label: `Closure joint ${s === 'L' ? 'left' : 'right'}: area (full depth plus the two shear-key recesses)`, sym: `A_{j,${s}}`, eq: 'J\\,h + 2\\,t_{k}(h - a_{t} - a_{b} - t_{k})',
-        sub: `${n(j.J, 2)}(${n(pc.h, 2)}) + 2(${n(KEY.t, 2)})(${n(pc.h, 2)} - ${n(KEY.top, 3)} - ${n(KEY.bot, 2)} - ${n(KEY.t, 2)})`, value: j.A, unit: 'in^{2}', d: 1, ref: R9,
-        note: 'DB 09 section: the recess t_k = ¾ in deep from a_t = 3⅛ in below the top to a_b = 3¾ in above the bottom, with ¾ in chamfers at its corners; the beams\' other ¾ in chamfers ignored (< 1 in² a joint).' }, j.J * pc.h + 2 * KEY.t * (pc.h - KEY.top - KEY.bot - KEY.t));
+        sub: `${n(j.J, 2)}(${n(j.h, 2)}) + 2(${n(KEY.t, 2)})(${n(j.h, 2)} - ${n(KEY.top, 3)} - ${n(KEY.bot, 2)} - ${n(KEY.t, 2)})`, value: j.A, unit: 'in^{2}', d: 1, ref: R9,
+        note: `h = the shallower of the two beams, ${n(j.h, 2)} in. DB 09 section: the recess t_k = ¾ in deep from a_t = 3⅛ in below the top to a_b = 3¾ in above the bottom, with ¾ in chamfers at its corners; the beams' other ¾ in chamfers ignored (< 1 in² a joint).` }, j.J * j.h + 2 * KEY.t * (j.h - KEY.top - KEY.bot - KEY.t));
     };
     if (pc.jl) jStep(pc.jl, 'L'); if (pc.jr) jStep(pc.jr, 'R');
     add({ id: 'pc.wc', label: 'Closure joint concrete unit weight for loads', sym: 'w_{c,j}', value: pc.wc, unit: 'kcf', d: 3, ref: ref3,
@@ -147,6 +179,16 @@
     add({ id: 'pc.w', label: 'DC1: closure joint concrete carried by this beam (half of each joint beside it)', sym: 'w_{cj}', eq: both ? '\\frac{A_{j,L} + A_{j,R}}{2(144)}\\,w_{c,j}' : `\\frac{A_{j,${pc.jl ? 'L' : 'R'}}}{2(144)}\\,w_{c,j}`,
       sub: both ? `\\frac{${n(A1, 1)} + ${n(A2, 1)}}{2(144)}(${n(pc.wc, 3)})` : `\\frac{${n(A1 + A2, 1)}}{2(144)}(${n(pc.wc, 3)})`, value: pc.w, unit: 'klf', d: 4, ref: `${ref3}; ${DOC} FAQ (design question 2)`,
       note: 'On the bare beams (DC1): added to w_NC (§ld.wDC1). The FAQ: designers input the dead loads of deck beams; the joints are cast after erection, so the beams carry them alone.' }, (A1 + A2) / 2 / 144 * pc.wc);
+    const sp = R.pcine && R.pcine.spl;
+    if (sp && sp.L != null) {
+      const R9n = `${DOC} sheet DB 09 (notes 5, 7, 9)`;
+      add({ id: 'pc.Ls', label: pc.kind === 'uhpc' ? 'Bar lap in the joint: UHPC splice length of the straight bars' : 'Bar lap in the joint: development length of the hooked bars', sym: pc.kind === 'uhpc' ? 'L_{2}' : 'L_{1}', value: sp.L, unit: 'in', d: 2,
+        ref: pc.kind === 'uhpc' ? `AASHTO LRFD Guide Specifications for ABC (2018); ${R9n}` : `${A10}Art. 5.10.8.2.4; ${R9n}`,
+        note: sp.src === 'entered' ? 'Entered (Loads tab, PCI Northeast closure joints).' : `DB 09 sample design for #5 bars (${pc.kind === 'uhpc' ? 'L2 = 5 in, W2 = 7 in' : 'L1 = 11½ in, W1 = 13½ in'}); for other bars, concrete or details enter the length (e.g. ℓ_dh from the Concrete Beam Capacity app's Development & Splice tab).` });
+      add({ id: 'pc.Wmin', label: 'Least joint width for the bar lap', sym: 'W_{min}', eq: 'L + T + 1.5', sub: `${n(sp.L, 2)} + ${n(SPL.T, 2)} + ${n(SPL.add, 2)}`, value: sp.Wmin, unit: 'in', d: 2, ref: R9n,
+        note: 'T = 0.5 in, the recommended tolerance for fabrication and erection (note 7).' }, sp.L + SPL.T + SPL.add);
+      add({ id: 'pc.spl', label: `Joint width for the bar lap: ${sp.ok ? 'OK' : 'NOT OK'} (W_min / the narrower joint)`, sym: '\\frac{W_{min}}{J}', eq: '\\le 1.0', sub: `\\frac{${n(sp.Wmin, 2)}}{${n(sp.jmin.J, 2)}}`, value: sp.ratio, unit: '', d: 3, ref: R9n }, sp.Wmin / sp.jmin.J);
+    }
     const q = R.pcine && R.pcine.bars; if (!q) return;
     const R5 = A10 + 'Art. 5.12.2.1', R8 = `${DOC} sheets DB 08 (design note 2), DB 09 (notes 1, 8)`;
     add({ id: 'pc.pct', label: 'Distribution reinforcement across the closure joints: percentage of the main (prestressed) reinforcement', sym: '\\%', eq: '\\frac{100\\,(f_{pe}/60)}{\\sqrt{L}} \\le 50',
@@ -156,7 +198,7 @@
       note: 'The strands provided (not less than those required for positive moment: conservative); mild main bars not counted.' }, q.Aps / (q.b / 12));
     add({ id: 'pc.Areq', label: 'Distribution reinforcement required', sym: 'A_{s,req}', eq: '\\frac{\\%}{100}\\,A_{main}', sub: `\\frac{${n(q.pct, 2)}}{100}(${n(q.Am, 3)})`, value: q.Areq, unit: 'in^{2}/ft', d: 3, ref: R5 }, q.pct / 100 * q.Am);
     add({ id: 'pc.Aprov', label: `Distribution reinforcement provided: #${q.bar} at ${n(q.s, 1)} in`, sym: 'A_{s,prov}', eq: 'A_{b}\\frac{12}{s}', sub: `${n(q.Ab, 2)}\\frac{12}{${n(q.s, 1)}}`, value: q.Aprov, unit: 'in^{2}/ft', d: 3, ref: R8,
-      note: `f_y = 60 ksi (the equation's basis). DB 09 note 1: the bars along the whole span at 6 in, offset 3 in from beam to beam; note 8: "#5 bars @ 6 in will work in most situations"; the joint widths of DB 09 are for #5 bars. The splice (lap L1 or L2 of DB 09) is the ABC Guide Specification's (not checked here).` }, q.Ab * 12 / q.s);
+      note: `f_y = 60 ksi (the equation's basis). DB 09 note 1: the bars along the whole span at 6 in, offset 3 in from beam to beam; note 8: "#5 bars @ 6 in will work in most situations"; the joint widths of DB 09 are for #5 bars. The joint width for the lap is checked (§ld.pc.Wmin).` }, q.Ab * 12 / q.s);
     add({ id: 'pc.ratio', label: `Distribution reinforcement: ${q.ok ? 'OK' : 'NOT OK'} (required / provided)`, sym: '\\frac{A_{s,req}}{A_{s,prov}}', eq: '\\le 1.0', sub: `\\frac{${n(q.Areq, 3)}}{${n(q.Aprov, 3)}}`, value: q.ratio, unit: '', d: 3, ref: R5 }, q.Areq / q.Aprov);
   }
   /* dfSteps(add, inp, R, h): the DB 06 distribution factors, ids ld.pc.df.* (the engine's ld.dfm / ld.dfv follow in worked.js) */
@@ -168,20 +210,28 @@
     add({ id: 'pc.df.E2', label: 'Equivalent strip width, two or more lanes loaded (W_1 = min(W, 60 ft))', sym: 'E_{2}', eq: '\\min\\left(84 + 1.44\\sqrt{L_{1}W_{1}},\\ \\frac{12W}{N_{L}}\\right)', sub: `\\min\\left(84 + 1.44\\sqrt{${n(E.L1, 2)}(${n(E.W1m, 2)})},\\ \\frac{12(${n(p.W, 3)})}{${p.NL}}\\right)`, value: E.Em, unit: 'in', d: 1, ref: `${A10}Eq. 4.6.2.3-2; ${R6}`,
       note: `N_L = ${p.NL}, the design lanes (Loads & LLDF inputs).` }, Math.min(84 + 1.44 * Math.sqrt(E.L1 * E.W1m), 12 * p.W / p.NL));
     const sym = p.ext ? 'X' : 'S';
-    if (p.ext) add({ id: 'pc.df.X', label: 'Fascia beam: width of the strip it carries, from the traffic face to the centerline of the first joint', sym: 'X', eq: '\\max\\left(d_{e} + \\frac{S_{1}}{2},\\ 0\\right)', sub: `\\max\\left(${h.par(p.de, 3)} + \\frac{${n(p.S1, 3)}}{2},\\ 0\\right)`, value: p.X, unit: 'ft', d: 3, ref: R6,
-      note: 'DB 06: fascia LLDF = X / E, X the tributary width of the strip supported by the fascia beam plus half the joint to the first interior beam, the strip at the inside face of the barrier or curb (d_e: the beam\'s centerline to the traffic face; S_1/2: to the joint\'s centerline, beams of equal width).' }, Math.max(p.de + p.S1 / 2, 0));
+    if (p.ext) add({ id: 'pc.df.X', label: 'Fascia beam: width of the strip it carries, from the traffic face to the centerline of the first joint', sym: 'X', eq: '\\max\\left(d_{e} + c_{1},\\ 0\\right),\\quad c_{1} = \\frac{b/2 + J/2}{12}', sub: `\\max\\left(${h.par(p.de, 3)} + ${n(p.c1, 4)},\\ 0\\right)`, value: p.X, unit: 'ft', d: 3, ref: R6,
+      note: `DB 06: fascia LLDF = X / E, X the tributary width of the strip supported by the fascia beam plus half the joint to the first interior beam, the strip at the inside face of the barrier or curb (d_e: the beam's centerline to the traffic face; c_1: to the first joint's centerline, half this beam plus half the joint (§ld.pc.J${inp.pcine.side === 'L' ? 'R' : 'L'}); S_1/2 = ${n(p.S1 / 2, 4)} ft when the neighbouring beam is as wide).` }, Math.max(p.de + p.c1, 0));
     else add({ id: 'pc.df.S', label: 'Interior beam: spacing used, the larger of the two spacings to the abutting beams', sym: 'S', eq: '\\max(S_{a},\\ S_{b})', sub: `\\max(${n(p.Sa, 3)},\\ ${n(p.Sb, 3)})`, value: p.S, unit: 'ft', d: 3, ref: R6,
       note: 'DB 06: interior LLDF = (beam spacing) / E; with mixed beam or joint widths, the larger of the beam\'s two center-to-center spacings.' }, Math.max(p.Sa, p.Sb));
     add({ id: 'pc.df.g1', label: 'One lane loaded', sym: 'g_{1}', eq: `\\frac{12\\,${sym}}{E_{1}}`, sub: `\\frac{12(${n(p.w, 3)})}{${n(E.Es, 2)}}`, value: p.g1, unit: '', d: 4, ref: R6 }, 12 * p.w / E.Es);
     add({ id: 'pc.df.g2', label: 'Two or more lanes loaded', sym: 'g_{2}', eq: `\\frac{12\\,${sym}}{E_{2}}`, sub: `\\frac{12(${n(p.w, 3)})}{${n(E.Em, 2)}}`, value: p.g2, unit: '', d: 4, ref: R6 }, 12 * p.w / E.Em);
     add({ id: 'pc.df.g', label: 'Distribution factor, moment and shear', sym: 'g', eq: '\\max(g_{1},\\ g_{2})', sub: `\\max(${n(p.g1, 4)},\\ ${n(p.g2, 4)})`, value: p.g, unit: '', d: 4, ref: R6,
-      note: 'DB 06: these LLDFs for both moment and shear design. The multiple presence factor is in E (C4.6.2.3). No skew factor (DB 06 gives none; the optional Eq. 4.6.2.3-3 is not taken: conservative). Fatigue: the engine\'s one-lane factor g_1 (÷ 1.2).' }, Math.max(p.g1, p.g2));
+      note: `DB 06: these LLDFs for both moment and shear design. The multiple presence factor is in E (C4.6.2.3). ${p.sk ? 'Skew: Eq. 4.6.2.3-3 applied to the moment (§ld.pc.df.rM), not to the shear.' : 'No skew factor (DB 06 gives none; the optional Eq. 4.6.2.3-3 is not taken (Loads tab option off): conservative).'} Fatigue: the engine\'s one-lane factor g_1${p.sk ? ' × r' : ''} (÷ 1.2).` }, Math.max(p.g1, p.g2));
+    if (p.sk) add({ id: 'pc.df.rM', label: 'Skew reduction of the moment (slab bridge, optional)', sym: 'r', eq: '\\min(1.00,\\ 1.05 - 0.25\\tan\\theta)', sub: `\\min(1.00,\\ 1.05 - 0.25\\tan ${n(p.th, 1)}^{\\circ})`, value: p.r, unit: '', d: 4, ref: `${A10}Eq. 4.6.2.3-3`,
+      note: 'Loads tab option (PCI Northeast closure joints card): the deck beams emulate a slab bridge (DB 06), so the slab bridge\'s skew reduction of the longitudinal moment is taken; DF_M = r g (§ld.dfm); the shear is not reduced (DF_V = g). PCI Northeast recommends a skew of not more than 45° (FAQ).' }, Math.min(1, 1.05 - 0.25 * Math.tan(p.th * Math.PI / 180)));
   }
   /* notes(): the assumptions of this file, for the Loads & LLDF tab and the Report (CLAUDE.md §6): [[lead, text]] */
   function notes() {
-    return [['Closure joints (DC1):', 'each beam carries half of each closure joint beside it, on the bare beams (added to w_NC). Joint width J = 12 S − b (the neighbouring beam taken as the same width); its area J h plus the two ¾ in shear-key recesses of PCI sheet DB 09 (from 3⅛ in below the top to 3¾ in above the bottom, ¾ in chamfers at their corners); the beams\' other chamfers ignored. Unit weight: conventional concrete, the deck concrete w_c,d,DL; UHPC 0.155 kcf; or entered. A joint outside DB 09\'s 13½–18 in (conventional) or 7–12 in (UHPC) is flagged.'],
-      ['Live-load distribution (PCI sheet DB 06):', 'the equivalent strip of AASHTO Art. 4.6.2.3 per beam: interior g = 12 S / E with S the larger of the two adjacent spacings; fascia g = 12 X / E with X = d_e + S_1/2 (traffic face to the centerline of the first joint); g = the larger of the one-lane and the two-or-more-lane strips; the same factor for moment and shear; no skew factor; W = the deck\'s edge-to-edge width. It replaces the AASHTO type (g) equations used for these beams before. The rigid-section, lever-rule and one-lane-roadway adjustments are not applied. A fascia beam whose DB 06 factor is below the AASHTO type (g) factors is flagged for review (design warnings and the Loads & LLDF tab); entered distribution factors (Loads tab) replace DB 06.'],
-      ['Distribution reinforcement (AASHTO 5.12.2.1; DB 08, DB 09):', 'the bars across the closure joints are the distribution reinforcement of a cast-in-place solid slab: 100 (f_pe/60)/√L ≤ 50 % of the main reinforcement (the strands at midspan per foot of beam width; mild bars not counted), f_y 60 ksi; bars at 6 in on centers (#5 by default). The joint splice (ABC Guide Specification) is not checked.']];
+    return [['Closure joints (DC1):', 'each beam carries half of each closure joint beside it, on the bare beams (added to w_NC). Joint width J = 12 S − b/2 − b_n/2 (b_n the neighbouring line\'s own beam width); its area J h (h the shallower beam) plus the two ¾ in shear-key recesses of PCI sheet DB 09 (from 3⅛ in below the top to 3¾ in above the bottom, ¾ in chamfers at their corners); the beams\' other chamfers ignored. Unit weight: conventional concrete, the deck concrete w_c,d,DL; UHPC 0.155 kcf; or entered. A joint outside DB 09\'s 13½–18 in (conventional) or 7–12 in (UHPC) is flagged.'],
+      ['Live-load distribution (PCI sheet DB 06):', 'the equivalent strip of AASHTO Art. 4.6.2.3 per beam: interior g = 12 S / E with S the larger of the two adjacent spacings; fascia g = 12 X / E with X = d_e + S_1/2 (traffic face to the centerline of the first joint); g = the larger of the one-lane and the two-or-more-lane strips; the same factor for moment and shear; no skew factor unless the Loads tab option applies the slab bridge\'s Eq. 4.6.2.3-3 (r = 1.05 − 0.25 tan θ ≤ 1.0) to the moment and the fatigue moment (not to the shear); W = the deck\'s edge-to-edge width; X to the first joint\'s centerline (half the fascia beam plus half the joint). It replaces the AASHTO type (g) equations used for these beams before. The rigid-section, lever-rule and one-lane-roadway adjustments are not applied. DB 06 is followed as the guide gives it (engineer, 2026-12-10), also for a fascia beam whose DB 06 factor is below the AASHTO type (g) factors; that case is noted with the concern (design warnings, the Loads & LLDF tab), and entered distribution factors (Loads tab) replace DB 06.'],
+      ['Distribution reinforcement (AASHTO 5.12.2.1; DB 08, DB 09):', 'the bars across the closure joints are the distribution reinforcement of a cast-in-place solid slab: 100 (f_pe/60)/√L ≤ 50 % of the main reinforcement (the strands at midspan per foot of beam width; mild bars not counted), f_y 60 ksi; bars at 6 in on centers (#5 by default). The joint width is checked for the bar lap, W ≥ L + 0.5 + 1.5 in (DB 09): L the DB 09 sample length for #5 bars (hooked 11½ in, UHPC 5 in) or entered; other bars without an entered length are flagged, not checked.']];
   }
-  window.PSBPcine = { KEY, JOINT, UHPC_WC, BAR_A, fasciaLow, joint, forInputs, on, df, bars, warns, after, steps, dfSteps, notes };
+  /* mdDeckNote(name): engineer 2026-12-10 ("Stay on AASHTO type", for the MassDOT deck beams): a MassDOT deck beam keeps the AASHTO type
+     (f) / (g) equations; PCI sheet DB 06 is used for the PCI Northeast beams only. The note for the Loads & LLDF card and the Report, or '' */
+  function mdDeckNote(name) {
+    const S = SC(), e = S && S.MD ? S.MD[name] : null;
+    return e && e.deck && e.src && e.src.owner === 'MassDOT' ? 'MassDOT deck beam: the AASHTO type (f) / (g) equations of Table 4.6.2.2.1-1 are used (engineer, 2026-12-10); the equivalent-strip method of PCI Northeast sheet DB 06 is used for the PCI Northeast deck beams only.' : '';
+  }
+  window.PSBPcine = { KEY, JOINT, SPL, splice, UHPC_WC, BAR_A, fasciaLow, mdDeckNote, nbrOf, joint, forInputs, on, df, bars, warns, after, steps, dfSteps, notes };
 })();

@@ -53,7 +53,8 @@ try {
     rows: document.querySelectorAll('.rp-doc .rp-tbl')[0].querySelectorAll('tbody tr').length, text: document.querySelector('.rp-doc').innerText }));
   assert.equal(rp.kErr, 0); assert.ok(rp.rows >= 12, `${rp.rows} check groups`); assert.match(rp.secs[0], /Executive summary/); assert.match(rp.secs[1], /Summary of every girder/);   // the Executive summary first (2026-11-23) assert.match(rp.text, /Controlling girder: G1/);
   assert.ok(!/NaN|undefined|\[object/.test(rp.text), 'bad text');
-  await p.selectOption('#rp_scope', 'girder'); await p.waitForSelector('#rp_detail');
+  await p.selectOption('#rp_scope', 'girder'); await p.waitForSelector('#rp_opts'); await p.evaluate(() => { const d = document.getElementById('rp_opts'); if (d) d.open = true; }); await p.waitForTimeout(50);   // RPOPT: the report options row is closed by default
+  await p.waitForSelector('#rp_detail');
   assert.deepEqual(errs, [], 'console errors');
   console.log(`ok  sources: ${Object.entries(bars).map(([k, v]) => `${k} "${v.replace(/\s+/g, ' ').slice(0, 60)}…"`).join('; ')}`);
   console.log(`ok  Flexure (analysis) ${fx.rows} locations; constructibility f_ℓ saved ${fl.saved}; every-girder report ${rp.rows} check groups; 0 console errors, 0 katex errors (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
