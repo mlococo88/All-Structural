@@ -91,6 +91,7 @@
     'engine/hostale.js',     // HO-D2 (2026-11-21): the hand-off stale check (what this project last sent / loaded, P.handoffs; display only)
     'engine/compare.js',     // batch G4 (2026-11-15): the Compare tab's design sweep (the old app's sweepDesign on this app's engine call)
     'engine/autodesign.js',  // item A (2026-11-14): Auto design, a search over each girder type's inputs judged by the page's own engine call (no new formula)
+    'engine/costest.js',     // SBEST (2026-12-10): the cost estimate of the entered design (Auto design's cost model)
     'engine/worked.js',      // PR 2b-2: the worked steps of the Section properties, Loads & LLDF and Analysis tabs (values = the engine's)
     'engine/worked-stress.js', // PR 2c-1: the worked steps of the Losses and Stresses tabs (values = the engine's)
     'engine/worked-strength.js', // PR 2c-2: the worked steps of the Flexure and Shear tabs (values = the engine's)
@@ -157,6 +158,7 @@
     'ui/nomen.js',    // batch G6 (2026-11-15): the Nomenclature output tab (the old app's live variable reference, with § links)
     'ui/compare.js',  // batch G4 (2026-11-15): the Compare output tab (the old app's design sweep; table and bar graphic)
     'ui/autodesign.js', // item A (2026-11-14): the Auto design input tab (settings, Run) and output tab (candidates, Apply as one Undo step)
+    'ui/costs.js',      // SBEST (2026-12-10): the Costs input tab and the Cost estimate output tab
     'ui/summary.js',  // PR 3b: the Summary tab (adapted copy of apps/steel-bridge/ui/summary.js): verdict, girder × span grid, type × check table
     'ui/splitter.js',  // the splitter between the input and output panels (copy of apps/steel-bridge/ui/splitter.js)
     'ui/settings.js'  // SET (2026-11-26): the Settings window (gear button): the moved inputs' rows, copied from their tabs (display and layout only)
@@ -481,10 +483,10 @@
 
   /* ---------- tabs (docs/ps-bridge-plan.md §2.2 and §2.3) ---------- */
   const TABS = [['proj', 'Project'], ['layout', 'Bridge layout'], ['xsec', 'Cross-section'], ['gird', 'Girders & strands'], ['mat', 'Materials'],
-    ['dd', 'Diaphragms / deck'], ['loads', 'Loads'], ['stress', 'Stresses'], ['own', 'Owner rules'], ['ad', 'Auto design']];   // STAB (2026-12-04): the Stresses input tab
+    ['dd', 'Diaphragms / deck'], ['loads', 'Loads'], ['stress', 'Stresses'], ['own', 'Owner rules'], ['ad', 'Auto design'], ['costs', 'Costs']];   // SBEST (2026-12-10): the Costs input tab   // STAB (2026-12-04): the Stresses input tab
   const OTABS = [['sum', 'Summary'], ['sec', 'Section properties'], ['lds', 'Loads & LLDF'], ['an', 'Analysis'], ['loss', 'Losses'], ['str', 'Stresses'],
     ['flex', 'Flexure'], ['shear', 'Shear'], ['end', 'End zone & hold-down'], ['camb', 'Camber & deflection'], ['hand', 'Handling'], ['deck', 'Deck'],
-    ['rt', 'Rating'], ['rpt', 'Report'], ['dwg', 'Drawings'], ['ad', 'Auto design'], ['cmp', 'Compare'], ['nom', 'Nomenclature'], ['3d', '3D view']];   // cmp, nom: batch G4, G6
+    ['rt', 'Rating'], ['rpt', 'Report'], ['dwg', 'Drawings'], ['ad', 'Auto design'], ['cost', 'Cost estimate'], ['cmp', 'Compare'], ['nom', 'Nomenclature'], ['3d', '3D view']];   // cmp, nom: batch G4, G6
   if (!TABS.some(t => t[0] === ui.itab)) ui.itab = 'proj';
   if (!OTABS.some(t => t[0] === ui.otab)) ui.otab = 'sum';
   ui.gsub = GS.norm(ui.gsub);   // GSUB (2026-11-25): the Girders & strands sub-tab shown (kept in psb2.ui as itab; a saved ui without it: Girder types)
@@ -535,7 +537,8 @@
       loads: TY.scopeBar(P, ui, 'loads') + DMUI.card(P, ui) + IN.cards('loads', V),   // batch D1: the demand source of the girder type in scope
       stress: TY.scopeBar(P, ui, 'stress') + IN.cards('stress', V, stressRes(sk)),   // STAB (2026-12-04): the stress inputs and the limits in force (ui/inputs.js stressCard)
       own: IN.cards('own', P, ownRes()),
-      ad: window.PSBAutoDesignUI.inputs(P)   // item A (2026-11-14): settings and Run (ui/autodesign.js)
+      ad: window.PSBAutoDesignUI.inputs(P),   // item A (2026-11-14): settings and Run (ui/autodesign.js)
+      costs: window.PSBCostsUI.inputs(P)   // SBEST (2026-12-10): the unit prices (P.autodesign.cost, ui/costs.js)
     };
   }
   /* LL-O (2026-11-23): the Cross-section tab's card "Live-load distribution options": the Steel Bridge app's two selects (its Loads tab,
@@ -839,6 +842,7 @@
   const kvScroll = () => { if (!KV.on) return; const se = kvEl(), st = se.scrollTop; if (Math.abs(st - KV.top) > 1 && !(st < KV.top && st >= se.scrollHeight - se.clientHeight - 1)) KV.on = false; };   // not a clamp (the content too short): moved by the user or a script
   $('outputPanel').addEventListener('scroll', kvScroll, { passive: true }); window.addEventListener('scroll', kvScroll, { passive: true });
   new ResizeObserver(kvApply).observe($('out'));
+  const CE_OPEN = new Set();   // SBEST: the Cost estimate's worked-step topics opened (this page only)
   const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
   function drawOut() { kvKeep(); drawOut0(); kvApply(); }
   function drawOut0() {
@@ -877,6 +881,8 @@
       if (!errs.length) h += '<div id="v3dHost"></div>';   // PR 3c: the 3D view (ui/view3d.js), mounted below
     } else if (ui.otab === 'dwg') {
       if (!errs.length) h += '<div id="dwgHost"></div>';   // item 10 (ui/drawings.js; part 2, item B: the girder sheets and the schedule), mounted below
+    } else if (ui.otab === 'cost') {
+      if (!errs.length) h += window.PSBCostsUI.output(P, allResults(), CE_OPEN);   // SBEST (2026-12-10): the cost estimate of the entered design (ui/costs.js)
     } else if (ui.otab === 'ad') {
       h += '<div id="adHost"></div>';   // item A: the Auto design output tab (ui/autodesign.js), mounted below
     } else if (ui.otab === 'rpt') {
@@ -891,6 +897,7 @@
     if (ui.otab === 'rpt' && ok && $('rptHost')) { ui.rpt = ui.rpt || {};
       try { window.PSBReportUI.render($('rptHost'), { P, rc, opts: ui.rpt, save: saveUi, goto: t => gotoOut(t), goin: t => goIn(t, panelTop) }); }
       catch (e) { $('rptHost').innerHTML = `<div class="alert err" role="alert">Report error: ${esc(e && e.message)}</div>`; console.warn(e); } }
+    if (ui.otab === 'cost' && !errs.length) { try { window.PSBCostsUI.after($('out'), CE_OPEN); } catch (e) { console.warn(e); } }
     if (ui.otab === 'ad' && $('adHost')) { try { window.PSBAutoDesignUI.render($('adHost'), adCtx()); } catch (e) { $('adHost').innerHTML = `<div class="alert err" role="alert">Auto design error: ${esc(e && e.message)}</div>`; console.warn(e); } }
     // item 10, part 1: the Drawings tab (display and export only; its choices kept in ui.dwg, psb2.ui)
     if (ui.otab === 'dwg' && $('dwgHost')) { try { window.PSBDrawingsUI.render($('dwgHost'), { P, ui, saveUi, goto: t => gotoOut(t), goin: t => goIn(t, panelTop), res: (k, g) => cellR(window.PSBDesign.cellInputs(P, k, g)), all: () => allResults(true), changed: () => changed() });   /* res (part 2): the girder types' engine results (the page's cache); all (batch H1): every type on every line, for the design summary sheet */ }

@@ -180,11 +180,11 @@ test('Report, PS-25: each girder type on its governing line (default) or every g
       const M = W.PSBReportBuild.model(B, {}), ks = keysOf(M);
       const bad = refsOf(M).filter(k => !ks.has(k));   // PS-26: ui/bridgedl.js loaded, so the Loads & LLDF sections (and §1's [[ld.dfm]]) are built here too
       assert.deepEqual([...new Set(bad)], [], `${name} ${mode}: every reference resolves`);
-      if (!B.multi) { assert.equal(M.sections.length, 18, name);   // 2026-11-23: + exec, basis, bom, sign assert.ok(M.sections.every(s => !/ on G\d+, span \d+$/.test(s.title)), `${name}: one girder, no unit headings`);
+      if (!B.multi) { assert.equal(M.sections.length, 19, name);   // 2026-11-23: + exec, basis, bom, sign; 2026-12-10: + cost (SBCOST) assert.ok(M.sections.every(s => !/ on G\d+, span \d+$/.test(s.title)), `${name}: one girder, no unit headings`);
         // and the model equals the one-girder model (the PS-25 code not used)
         assert.equal(JSON.stringify(M), JSON.stringify(W.PSBReportBuild.model(Object.assign({}, B, { units: null, multi: false }), {})), `${name}: one-girder report unchanged`); continue; }
       nm++;
-      assert.equal(M.sections.length, 6 + 12 * B.units.length, `${name} ${mode}: sections`);   // 2026-11-23: exec, sum, proj, basis, the units, bom, sign
+      assert.equal(M.sections.length, 7 + 12 * B.units.length, `${name} ${mode}: sections`);   // 2026-11-23: exec, sum, proj, basis, the units, bom, sign; 2026-12-10: + cost (SBCOST)
       B.units.forEach((u, i) => { const ss = M.sections.slice(4 + 12 * i, 16 + 12 * i);   // numbered per unit: §(5 + 12 i) – §(16 + 12 i)
         ss.forEach(s => { assert.ok(s.title.endsWith(`: ${u.label} on G${u.g}, span ${u.s}`), `${name}: heading ${s.title}`); assert.match(s.key, new RegExp(`@u${i}$`)); }); });
       // every number recorded: the value of its unit's engine result (sections §3+ and §1's unit tables)
@@ -202,7 +202,7 @@ test('Report, PS-25: each girder type on its governing line (default) or every g
 });
 test('Report, PS-25: a section left out is left out for every unit; its references say "(section not included)"', () => {
   const P = PS['three spans made continuous'], B = W.PSBReportData.compute(P, null, 'gov'), M = W.PSBReportBuild.model(B, { include: { flex: false } });
-  assert.equal(M.sections.length, 6 + 11 * B.units.length);
+  assert.equal(M.sections.length, 7 + 11 * B.units.length);   // 7: + cost (SBCOST, 2026-12-10)
   assert.ok(!M.sections.some(s => /^Flexure/.test(s.title)));
   assert.deepEqual(refsOf(M).filter(k => /^(u\d+\/fx\.|rs\.flex)/.test(k)), []);
   assert.ok(JSON.stringify(M.sections).includes('(section not included)'));
