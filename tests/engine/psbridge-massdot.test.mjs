@@ -68,7 +68,7 @@ function drawn(g) {
 }
 
 test('PS-37 (1): the MassDOT library = the sheets; NEDBT 80 y_b 46.40 (misprint 46.60); existing entries unchanged; MassDOT before Custom', () => {
-  assert.equal(S.ORDER_MD.length, SHEETS.length + NEXT.length);
+  assert.equal(S.ORDER_MD.filter(n => S.MD[n].src.owner === 'MassDOT').length, SHEETS.length + NEXT.length);   // PCINE-SDB (2026-12-10): the PCI Northeast entries follow (psbridge-pcine.test.mjs)
   SHEETS.forEach(([n, h, A, I, yb, yt]) => {
     const e = G[n]; assert.ok(e, n); assert.deepEqual([e.h, e.A, e.I, e.yb], [h, A, I, yb], n);
     assert.ok(Math.abs(h - yb - yt) <= 0.011, `${n}: y_t = h − y_b`);
@@ -147,7 +147,7 @@ test('PS-37 (4): the girder picker: optgroups by owner, every library name once,
   const groups = [...h.matchAll(/<optgroup label="([^"]+)">/g)].map(m => m[1]);
   assert.deepEqual(groups, ['AASHTO / PCI — I-girders and bulb tees (old library)', 'PCI Northeast — NEXT F (old library)', 'CTDOT — box beams (BDM plate 5.2.1b)', 'Solid deck slabs (old library)',
     'CTDOT — voided slabs (BDM plates 5.1.1c / 5.1.2c)', 'MassDOT — NEBT (dwg 9.1.4)', 'MassDOT — NEDBT (dwg 11.1.3)', 'MassDOT — NEXT F (dwg 9.2.3)', 'MassDOT — NEXT D (dwg 11.2.3)',
-    'MassDOT — spread box beams (dwg 9.3.4 / 9.3.5)', 'MassDOT — adjacent box beams (dwg 10.2.4 / 10.2.5)', 'MassDOT — deck beams (dwg 10.1.4 / 10.1.5)', 'Custom']);
+    'MassDOT — spread box beams (dwg 9.3.4 / 9.3.5)', 'MassDOT — adjacent box beams (dwg 10.2.4 / 10.2.5)', 'MassDOT — deck beams (dwg 10.1.4 / 10.1.5)', 'PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)', 'Custom']);   // PCINE-SDB
   const opts = [...h.matchAll(/<option value="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
   assert.deepEqual(opts, Object.keys(G)); assert.ok(h.includes('<option value="MassDOT B36-27 adj." selected>'));
 });

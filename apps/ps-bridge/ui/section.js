@@ -38,6 +38,7 @@
   /* stdSrc(G): PS-30 / PS-32: the plate a standard box beam or voided slab's A, I, y_b come from ('' for any other shape) */
   function stdSrc(G) {
     const SC = window.PSBSections, st = SC && SC.stdOf ? SC.stdOf(G) : null; if (!st) return '';
+    if (st[1].src.owner === 'PCINE') { const m = st[1].src; return `PCI Northeast ${m.beam}: A, I, y<sub>b</sub> from Northeast Deck Beam Guide Details ${m.doc}, sheet ${m.dwg} (issue date ${m.issued}), interior beam; S<sub>b</sub>, S<sub>t</sub> and the self-weight computed from them below`; }   // PCINE-SDB
     if (st[1].src.owner === 'MassDOT') { const m = st[1].src; return `MassDOT ${m.beam}: A, I, y<sub>b</sub> from MassDOT Bridge Manual Part II dwg ${m.dwg} (p. ${m.page}) (PS-37)${st[1].next ? ', interpolated on the beam width' : ''}; S<sub>b</sub>, S<sub>t</sub> and the self-weight computed from them below`; }   // PS-37
     const s = st[1].src; return `AASHTO ${s.beam}: A, I, y<sub>b</sub> from CTDOT Bridge Design Manual plate ${s.plate} (PDF p. ${s.page}), an app-side correction of the old library (PS-30 / PS-32); S<sub>b</sub>, S<sub>t</sub> and the self-weight computed from them below`;
   }

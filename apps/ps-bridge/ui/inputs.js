@@ -194,8 +194,11 @@
       const tbc = c.id === 'shape' && window.PSBSections && window.PSBSections.tbcNote ? window.PSBSections.tbcNote(P.base.girder) : '';
       // PS-42 (engineer decision 2026-11-14): a MassDOT NEDBT with no topping: the distribution factor flag (engine/sections.js noTopText)
       const ntp = c.id === 'shape' && window.PSBSections && window.PSBSections.noTopText ? window.PSBSections.noTopText(P.base) : '';
+      // PCINE-SDB (2026-12-10): a PCI Northeast solid deck beam: the guide's notes against what the app does (engine/sections.js pcineNote)
+      const pcn = c.id === 'shape' && window.PSBSections && window.PSBSections.pcineNote ? window.PSBSections.pcineNote(P.base.girder) : '';
       h += card(c.id, c.title, c.ref, body + (c.note ? `<p class="note">${c.note(P.base, P)}</p>` : '') + (tbc ? `<p class="note" id="secTbcNote"><b>${tbc}</b></p>` : '')
-        + (ntp ? `<div class="alert" id="secNoTopNote">${ntp} Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>.</div>` : ''));
+        + (ntp ? `<div class="alert" id="secNoTopNote">${ntp} Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>.</div>` : '')
+        + (pcn ? `<p class="note" id="secPcineNote">${pcn} The distribution factors are worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>; the section on the <a href="#" data-gotab="sec">Section properties tab</a>.</p>` : ''));
       if (c.id === 'shape' && want('rows')) h += rowsCard(P);
     });
     if (tab === 'dd') h = card('diaph', 'Diaphragms (DC1 point loads)', 'entered once (PS-14)', table('base.loads.diaph', P) + '<p class="note">Point loads on the non-composite simple span of the design girder, from the left ℄ bearing; the same diaphragms apply to every girder line (PS-14).</p>') + h;

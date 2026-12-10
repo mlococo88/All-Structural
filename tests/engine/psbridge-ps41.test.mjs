@@ -20,7 +20,7 @@ const rows = (...q) => q.map(([n, y, nd, dbnd]) => ({ n, y, nd: nd || 0, dbnd: d
 const change = (P, girder) => { const el = { dataset: { path: 'base.girder', kind: 'sel' }, value: girder }; assert.equal(W.PSBInputsUI.onChange(el, P), true); return W.PSBInputsUI.takeNote(); };
 
 test('PS-41 (1): the row grid of each MassDOT family; none for CTDOT and the old library', () => {
-  S.ORDER_MD.forEach(n => { const r = S.rowGrid(n), f = S.MD[n].src.fam;
+  S.ORDER_MD.filter(n => S.MD[n].src.owner === 'MassDOT').forEach(n => { const r = S.rowGrid(n), f = S.MD[n].src.fam;   // PCINE-SDB: the PCI Northeast grid (DB 08) in psbridge-pcine.test.mjs
     assert.equal(r.first, ['nebt', 'nedbt', 'nextf', 'nextd'].includes(f) ? 2.5 : 2.25, n); assert.equal(r.step, 2);
     assert.equal(r.extrap, (f === 'adj' || f === 'spread') && /B48/.test(n), n); assert.equal(r.dwg, S.MD[n].src.strands.dwg); });
   assert.deepEqual(J(S.rowGrid('MassDOT B36-27 adj.')), { first: 2.25, step: 2, dwg: '10.2.7', page: 226, extrap: false });

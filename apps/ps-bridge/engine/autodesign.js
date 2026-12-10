@@ -185,7 +185,7 @@
     const owner = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(b) : 'AASHTO';
     const names = Object.keys(GIRDERS).filter(n => { if (n === cur) return true; const q = family(n); if (q.fam !== f.fam) return false;
       if (f.width != null && Math.abs(q.width - f.width) > 1e-9) return false;
-      return owner === 'MassDOT' ? isMD(n) : !isMD(n); });
+      return owner === 'MassDOT' ? isMD(n) && window.PSBSections.MD[n].src.owner === 'MassDOT' : !isMD(n); });   // PCINE-SDB: the PCI Northeast sections are not searched
     const std = o.stdOnly && window.PSBMDStrands ? n => !!window.PSBMDStrands.of(n) : null;   // PSAD-I: owner standard patterns only
     const L = names.filter(n => !std || std(n)).map(one).filter(q => isNum(q.A) && isNum(q.h)), ord = n => names.indexOf(n);
     if (std && !L.length) return { list: [], why: 'owner standard patterns only: no section of this family has an owner standard strand pattern in the app (the MassDOT deck beams S36 / S48 have)' };
