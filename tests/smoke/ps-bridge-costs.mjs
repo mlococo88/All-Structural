@@ -28,6 +28,12 @@ try {
   await p.evaluate(() => { const e = document.getElementById('cs_cost_strand'); e.value = '2'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(500);
   assert.equal((await saved()).autodesign.cost.strand, 2);
   ok('Costs tab: the eight prices, defaults as placeholders; the strand price saved in P.autodesign.cost');
+  // PSCOST-O: the other items' prices, their own card and keys
+  const ph2 = await p.evaluate(() => [...document.querySelectorAll('#card-costs-other input[data-ad^="cost."]')].map(i => [i.dataset.ad, i.placeholder]));
+  assert.deepEqual(ph2, [['cost.deckCY', '1800'], ['cost.barCY', '2000'], ['cost.rail', '150'], ['cost.dia', '2500']]);
+  await p.evaluate(() => { const e = document.getElementById('cs_cost_deckCY'); e.value = '1500'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(500);
+  assert.equal((await saved()).autodesign.cost.deckCY, 1500);
+  ok('Costs tab: the other items\' four prices (typical defaults as placeholders); the deck price saved in P.autodesign.cost');
 
   // 2. the Cost estimate tab
   await otab('cost'); await p.waitForSelector('#ce-sum', { timeout: 300000 });
@@ -39,6 +45,11 @@ try {
   assert.ok(T.sum.includes('$' + usd(E.total, 0)), T.sum); assert.ok(T.sum.includes('$' + usd(E.avg, 2) + '/ft'), T.sum);
   assert.equal(T.rows, E.types + 1); assert.ok(T.steps >= 14, `${T.steps} steps`); assert.equal(T.kerr, 0); assert.match(T.prices, /Strand, \$\/ft \(every strand\)\s+2\.00 \$\/ft/);
   ok(`Cost estimate tab: summary $${usd(E.total, 0)} (${E.n} girders), line items, ${T.steps} worked steps, the entered price shown`);
+  const O = await p.evaluate(() => { const P = JSON.parse(localStorage.getItem('psb2.project.current')), A = window.PSBBridge.results(P, i => window.PSBHoldDown.compute(JSON.parse(JSON.stringify(i)))), E = window.PSBCostEst.estimate(P, A);
+    return { grand: E.grand, other: E.other.total, items: E.other.items.map(q => q.k), deckP: E.other.pr.deckCY, rows: document.querySelectorAll('#ce-other tbody tr').length, txt: document.getElementById('ce-other').innerText }; });
+  assert.deepEqual(O.items, ['deck', 'bar']); assert.equal(O.deckP, 1500); assert.equal(O.rows, 3);
+  assert.ok(T.sum.includes('$' + usd(O.grand, 0)), T.sum); assert.match(O.txt, /Not priced: bearings \(excluded by the engineer\)/);
+  ok(`Cost estimate tab: other items (deck and haunch, barriers) $${usd(O.other, 0)}; total $${usd(O.grand, 0)}`);
 
   // 3. the Report
   await otab('rpt'); await p.waitForFunction(() => document.querySelector('#rptHost .rp-doc .rp-step'), null, { timeout: 600000 }); await p.waitForTimeout(500);
