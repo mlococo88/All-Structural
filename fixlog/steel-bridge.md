@@ -14342,3 +14342,54 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - 10 girders at 5 ft, 60 ft span, 27° skew, built-in sections (16 in top flanges), paper D: before 1:64 (tables under); after 1:48 with the tables beside the plan. Chain under G10 at 1:48: h = 0.1 × 48 = 4.8 in; bf/2 + 2 h = 8 + 9.6 = 17.6 in > 3 h = 14.4 in → the chain 17.6 in below G10's line. Its text reaches about 1.5 h = 7.2 in above the dimension line: 10.4 in below G10's line, 2.4 in clear of the flange edge (8 in from the line); before 14.4 − 7.2 = 7.2 in, 0.8 in into the flange.
 ### How verified
 - Every sheet of the dxf-sheets set (5 projects × papers D and B, 215 sheets), entities relative to each drawing's corner, against the phase-3 state: only the built-in and built-in-splice framing plans changed (tables beside, same 1:240); paper B unchanged; the web label and the chain moved on no sheet of the set (their long spans: no stiffener gap wide enough, 3 h governs at 1:240). `dxf-detc` (every detail and plan DXF) unchanged. Four project files (not committed): plan sheets 1/8" → 3/16" and 3/16" → 1/4", two unchanged. Overlap checks: the plan sheets of a 60 ft span, 10 girders, built-in and 11 girders have no text over a text and no line through a text (dimension texts included); the 60 ft span's plan had one (the chain under the last girder) on origin/main.
+
+## 2026-12-10 — ADCPF / ADTDIA / ADW18 — Auto design: stiffener width for the diaphragm bolts, diaphragms sized in girder-type runs, W14x22, W14x26 and W18x46–W18x65 in the diaphragm list   [design search and shape list; no formula changed]
+### Problem
+- Auto design could not size its way out of three diaphragm failures (engineer, 2026-12-10: "why didn't auto design fix the diaphragm sizes"):
+  1. The bearing stiffener (and connection plate) was sized for its own checks only; with an end diaphragm bolted to it, a plate too narrow for the bolt line (CFE / CFD "Connection plate fit", 6.13.2.6.6) blocked every candidate.
+  2. With more than one girder type, every bridge-wide detail, the diaphragm included, was locked in the type runs (TYPE_LOCK); a type whose new flanges made the girder deeper than its diaphragm allows (6.7.4.2, 0.75 d) was dropped although a deeper diaphragm fits.
+  3. No shape of the lists was between MC18x42.7 (18.0 in) and W21x44 (20.7 in): a girder needing 18.3 in that fits 19.9 in between the flanges uncoped had none.
+### Where / before / after
+- `engine/autodesign.js` `sizeDetails` (anchor `/* ADCPF (2026-12-10)`): new `cpMin(end)` = e_min − edge(b_t = 0, t_w = 0) − t_w,min/2 from `crossframes.js cfDiaFit` (b_t ≥ e_out + e_min − t_w/2). Before the diaphragm search an unlocked bearing stiffener (any type) or connection plate (role 'cp') narrower than it is widened to it on 1/2 in (a row "Bearing stiffener width, type k"); the stiffener and connection plate sizing take no b_t below it. Before: `bts = … seq(3, 16, 0.5).filter(v => inRange(v, qb))` (bearing), `seq(3, 12, 0.5).filter(v => inRange(v, qb))` (transverse); after: `&& v >= bMinB - 1e-9` / `&& v >= bMinT - 1e-9` (bMinT only for a type with role 'cp').
+- `engine/autodesign.js` (anchor `/* ADTDIA (2026-12-10)`): `typeOpt(P)` before `{ oneLine: false, details: false }` for several types; after `details: diaOn(P) ? 'cf' : false`. `typeProject`: `TYPE_LOCK.filter(id => id !== 'cf' || !diaOn(P))` (the cf variable as the user set it). `sizeDetails(Q, S, ctx, only)`: `only === 'cf'` returns after the diaphragms. `run1`: passes `opt.details === 'cf'`. `applyType` (several types): also returns `crossframes` with the candidate's `dia`. `jointRun`: `CFX` (the cross-frame inputs with the latest type's diaphragm) used for the next type's `typeProject` and the verification; a new diaphragm counts as a change; returned as `CF`. `applyJoint`: writes `crossframes` and keeps the old one in `undo` when the diaphragm changed (before: girders only; unchanged diaphragm: as before).
+- `ui/autodesign.js` `#ad_applyJ`: `if (A.crossframes) P.crossframes = A.crossframes;`. Notes on the results (joint run assumptions; per-type Apply) and the variable notes (`cf`, `tsB_b`, `bsA_n`) state the above.
+- `engine/crossframes.js` `CF_DIA`: before W18x35 added `['W14x22', 13.7, 5.00, 0.335, 0.230], ['W14x26', 13.9, 5.03, 0.420, 0.255]` (a shallow plate girder whose diaphragm needs 12.6–14.75 in: C12 12.0 in short, C15 15.0 in too deep for the coped full-depth rule d ≤ d_g − c); after `['W18x35', 17.7, 6.00, 0.425, 0.300]` added `['W18x46', 18.1, 6.06, 0.605, 0.360], ['W18x50', 18.0, 7.50, 0.570, 0.355], ['W18x55', 18.1, 7.53, 0.630, 0.390], ['W18x60', 18.2, 7.56, 0.695, 0.415], ['W18x65', 18.4, 7.59, 0.750, 0.450]` (AISC Shapes Database v16.0, as shared/aisc-w.js). Effect on reported results: the CF10 "nearest section" of a girder that no shape fits now names the deepest fitting shape of the longer list (see check case 3).
+- Tests: new `tests/engine/autodesign-cpfit.test.mjs` (4 tests); `crossframes.test.mjs` parity variations skip the five new shapes (not in GirderDetail); `sb-dia-cope.test.mjs` test 2 expects W18x65 as the nearest section.
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. 6.13.2.6.6 (minimum edge distance, used by the existing plate fit check), Art. 6.7.4.2 (diaphragm depth 0.75 d, existing check). No formula, factor or check changed: the search now chooses plates and shapes the existing checks pass.
+### Check case
+0. Shallow girder, exterior bay: d_g of the deeper girder 16.75 in, least depth 0.75 × 16.75 = 12.56 in; the shallower girder's d_g − c = 15.75 − 1.00 = 14.75 in. Before: C12x20.7 12.00 in (short, ratio 1.047), C15x33.9 15.00 in (> 14.75, ratio 1.017): none. After: W14x22 13.70 in (12.56 ≤ 13.70 ≤ 14.75).
+1. Bearing stiffener 3 1/2 × 9/16 in, web t_w = 1/2 in, bolt line e = 3.50 in from the web ℄, 7/8 in bolts (e_min = 1 1/8 in): edge = 0.25 + 3.50 − 3.50 = 0.25 in < 1.125 (ratio 4.50, fail). Least width b_t ≥ 3.50 + 1.125 − 0.25 = 4.375 in → 4 1/2 in: edge = 0.25 + 4.50 − 3.50 = 1.25 in ≥ 1.125 (ratio 0.90, pass).
+2. Girder D = 20.875 in, flanges 1.5 and 2.0 in: d = 24.375 in, least diaphragm depth 0.75 d = 18.28 in; uncoped fit D − 1 in = 19.875 in. Before: MC18x42.7 18.00 in short (ratio 1.016), W21x44 20.70 in too deep: none. After: W18x65 18.40 in (18.28 ≤ 18.40 ≤ 19.875).
+3. CF10 nearest section (sb-dia-cope test 2, web 22 in, flanges 2 in, d = 26 in, least depth 19.50 in, fit 20.00 in): before "MC18x42.7 … 1.50 in short, ratio 1.083"; after "W18x65 … d = 18.40 in, is 1.10 in short, ratio 1.060" (still FAILS; W21x44 with copes suggested as before).
+### How verified
+- Engine tests: autodesign-dia, -types, -joint, -vars, -bay, -unstf, -warn, -grade, crossframes, framing, sb-dia-*, sb-diaphragm, autodesign-cpfit (QUICK): pass after the two test updates above.
+- Re-run of auto design on three real projects (kept outside this repo) that were blocked by CFE / CFD: see the PR.
+
+## 2026-12-10 — ADLLD — Auto design sizes for an owner-mandated live load deflection limit   [design search; no formula changed]
+### Problem
+- Engineer, 2026-12-10: the auto design of a RIDOT project still failed deflection. Auto design (`evaluate`) only listed a live load deflection over its limit as a warning ("optional, 2.5.2.6.2 … not a pass/fail here"), although under an owner rule (RIDOT, MassDOT; SBDLV) the Deflection tab and the Summary report it as FAIL. Applied designs could then fail SA3.
+### Where / before / after
+- `engine/autodesign.js` `evaluate` (anchor `ADLLD (2026-12-10`). Before:
+  `if (R.lld) R.lld.forEach(q => { if (!q.ok) warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: … }); });`
+  After: an `lld` item with status `'fail'` (the owner's mandatory limit, `engine/analysis.js`) is taken as a check `{ mod: 'analysis', tab: 'defl', id: 'SA3', r: Δ_LL / lim, x, fail: true }` (a plate check, so a candidate failing it is dropped, not "blocked"), and a hit `part: 'bot'` with the same ratio at every grid station of the span, so the sizing raises the bottom flange there (Δ_LL ∝ 1/I). Status `'review'` (optional, AASHTO / CTDOT) or over the owner's preferred limit only (`'warn'`): the warning as before.
+- `ui/autodesign.js`: the note under the candidates names the deflection rule.
+- `tests/engine/autodesign-lld.test.mjs` new (2 tests).
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (optional criterion); the owner rule OWN19 (`engine/owners.js` defl.ll, e.g. RIDOT BDM 2.4.2.6) that makes it mandatory. The deflection, the limit and the Deflection tab's status are unchanged; only Auto design now treats a mandatory limit as a check.
+### Check case
+- Built-in project, web D = 30 in, owner RIDOT (L/800): span 1, L = 110 ft: Δ_LL = 2.144 in, limit 110 × 12 / 800 = 1.650 in, ratio 2.144 / 1.650 = 1.299 → before: a warning, the design could pass Auto design; after: SA3 fails at 1.299 and the bottom flange in span 1 is raised. Span 2 (140 ft): 2.904 / 2.100 = 1.383. Owner AASHTO, same girder: status 'review', a warning only (unchanged).
+### How verified
+- `autodesign-lld.test.mjs`; the auto design engine tests (see the ADCPF entry); a re-run of three real RIDOT projects (kept outside this repo), see the PR.
+
+## 2026-12-10 — OWHPS — the HPS approval in "Owner approvals / waivers needed"   [display only]
+### Problem
+- Engineer, 2026-12-10: "the State Bridge Engineer approval list doesn't include the high strength steel". The RIDOT HPS rule (BDM 6.2.1, `engine/owners.js` steel.hps, HPSW 2026-12-03) was a warning on the Materials tab and in the Basis of design only, not in the Summary tab's "Owner approvals / waivers needed" card nor the Report section of that name.
+### Where / before / after
+- `ui/summary.js` `waiveRows` (anchor `OWHPS (2026-12-10`): after the owner geometry rows, a Warning row `Materials: <rule text>. This design: HPS70W (bottom flange), …` (Where "Bridge (steel grades)", Manual "RIDOT BDM 6.2.1", link to the Materials input tab, `inTab`) when `SBDOwners.hps(P)` returns one. `waiveCard`: the § link uses `data-sumin` for an input tab (`r.inTab`), else `data-sumtab` as before.
+- `report/builders.js` the `waive` subsection: the same row (`hR`) after the geometry rows, linked `[[tab:in:mat|§]]`.
+- `tests/engine/sb-hps.test.mjs` test OWHPS (Summary rows and Report text).
+### Governing provision
+- RIDOT BDM (April 2026) 6.2.1 (HPS 50W / 70W only with the State Bridge Engineer's written approval). No check, ratio or verdict changes.
+### Check case
+- Built-in project, owner RIDOT, bottom flange HPS70W: one row "Materials: High performance steel … State Bridge Engineer. This design: HPS70W (bottom flange)"; 50W everywhere: none; owner AASHTO: no card.

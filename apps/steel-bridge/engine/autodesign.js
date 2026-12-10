@@ -121,9 +121,9 @@
     { id: 'tsSp', grp: 'Details', label: 'Transverse stiffener spacing d_o/D', unit: '', only: ['auto', 'lock', 'range'], lockIf: P => (((P.stiffeners || {}).layout) || {}).web === 'unstiffened' ? 'the web is unstiffened: Lock only' : '', note: 'per-bay spacing on the Stiffeners tab (ADBAY): each bay of each girder, the fewest evenly spaced stiffeners passing the shear checks, TS4 and TS5 in the bay (Range: d_o/D of the even spacing). Uniform d_o/D; Auto: the widest of 3.0, 2.5, 2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5 that passes the shear checks (6.10.9), TS4 and TS5' },
     { id: 'tsA_b', grp: 'Details', label: 'Intermediate stiffener width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type A: with t_p, the least plate area passing TS1–TS3 and TS8 (6.10.11.1); its weld the Table 6.13.3.4-1 minimum (TS7) and the cutoff within 4t_w–6t_w (TS6). Not sized when the web is set to Unstiffened (Stiffeners tab): the plate is kept as entered' },
     { id: 'tsA_t', grp: 'Details', label: 'Intermediate stiffener thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
-    { id: 'tsB_b', grp: 'Details', label: 'Connection plate width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type B: as type A, and the welds to the flanges for CP1 (6.6.1.3.1)' },
+    { id: 'tsB_b', grp: 'Details', label: 'Connection plate width b_t', unit: 'in', only: ['auto', 'lock', 'range'], note: 'type B: as type A, and the welds to the flanges for CP1 (6.6.1.3.1); with diaphragms, the connection plate no narrower than the diaphragm bolts need, t_w/2 + b_t − e_out ≥ e_min (6.13.2.6.6; the plate fit check of the Cross-frames tab), widened to it before the diaphragms are sized' },
     { id: 'tsB_t', grp: 'Details', label: 'Connection plate thickness t_p', unit: 'in', only: ['auto', 'lock', 'range'] },
-    { id: 'bsA_n', grp: 'Details', label: 'Bearing stiffener pairs, abutments', unit: '', int: true, only: ['auto', 'lock', 'range'], note: 'type A: with b_t and t_p the least steel passing BS1–BS3, BS6 and BS7 (6.10.11.2), then the web weld for BS4, BS5' },
+    { id: 'bsA_n', grp: 'Details', label: 'Bearing stiffener pairs, abutments', unit: '', int: true, only: ['auto', 'lock', 'range'], note: 'type A: with b_t and t_p the least steel passing BS1–BS3, BS6 and BS7 (6.10.11.2), then the web weld for BS4, BS5; with diaphragms, b_t no narrower than the end diaphragm bolts need, t_w/2 + b_t − e_out ≥ e_min (6.13.2.6.6; the CFE plate fit check of the Cross-frames tab), widened to it before the diaphragms are sized' },
     { id: 'bsA_b', grp: 'Details', label: 'Bearing stiffener width b_t, abutments', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'bsA_t', grp: 'Details', label: 'Bearing stiffener thickness t_p, abutments', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'bsB_n', grp: 'Details', label: 'Bearing stiffener pairs, piers', unit: '', int: true, only: ['auto', 'lock', 'range'], note: 'type B, as type A' },
@@ -131,7 +131,7 @@
     { id: 'bsB_t', grp: 'Details', label: 'Bearing stiffener thickness t_p, piers', unit: 'in', only: ['auto', 'lock', 'range'] },
     { id: 'scP', grp: 'Details', label: 'Stud pitch p', unit: 'in', only: ['auto', 'lock', 'range'], dflt: P => ((P.studs || {}).zones || []).length ? 'lock' : 'auto', note: 'per pitch zone (span tenths); Auto: the largest pitch on 1/2 in passing SC1 (fatigue), SC2 (strength) and SC3 (pitch limits); Lock: the zones entered (none entered: the analysis zones, as the tab makes them)' },
     { id: 'scN', grp: 'Details', label: 'Studs per row', unit: '', int: true, only: ['auto', 'lock', 'range'], dflt: P => ((P.studs || {}).zones || []).length ? 'lock' : 'auto', note: 'Auto: as the analysis zones (the top flange width), raised by one only where the pitch would fall below the SC3 minimum' },
-    { id: 'cf', grp: 'Details', label: 'Cross-frame angles (top, bottom, diagonals)', unit: 'in (leg)', only: ['auto', 'lock', 'range'], note: 'with diaphragms on (ADDIA): the lightest channel or rolled W of the lists (nominal area) per bay depth group passing CFD and CFE, and the bolts per end (as entered first, then more up to 8, then two lines); Range: the depth d. Angle cross-frames: one angle for every member; Auto: the current frame type and bolts per end first (then X, K and more bolts where CF10, CF11 or CF4 need them), the lightest angle of the Cross-frames list passing CF1–CF11; Range: the leg size' },
+    { id: 'cf', grp: 'Details', label: 'Cross-frame angles (top, bottom, diagonals)', unit: 'in (leg)', only: ['auto', 'lock', 'range'], note: 'with diaphragms on (ADDIA): the lightest channel or rolled W of the lists (nominal area) per bay depth group passing CFD and CFE, and the bolts per end (as entered first, then more up to 8, then two lines); Range: the depth d. With several girder types: each type\'s run sizes the diaphragm against every girder of the bridge, the one found carried to the next type\'s run, and Apply writes it with the plates (the other bridge-wide details stay locked). Angle cross-frames: one angle for every member; Auto: the current frame type and bolts per end first (then X, K and more bolts where CF10, CF11 or CF4 need them), the lightest angle of the Cross-frames list passing CF1–CF11; Range: the leg size' },
     { id: 'weld', grp: 'Details', label: 'Flange-to-web fillet weld size', unit: 'in', only: ['auto', 'lock', 'range'], dflt: P => P.welds && P.welds.w !== '' && P.welds.w != null ? 'lock' : 'auto', note: 'Auto: the Table 6.13.3.4-1 minimum at each location, else the least size passing FW1–FW3 (6.13.3.2.4b, 6.13.5.3, 6.6.1.2)' }
   ];
   /* varsOf(P, s): the resolved mode of every variable (and of each field piece's plate variables): { id: { mode, min, max, step, forced } } */
@@ -541,8 +541,16 @@
       // flange-to-web welds and shop transitions (ui/welds.js build, the Welds tab; FW1–FW4, TR1–TR4)
       const WB = withLL(ctx, false, () => window.SBDWeldsUI ? window.SBDWeldsUI.build({ P, g: gi, src: 'analysis' }) : { err: 'ui/welds.js is not loaded.' }); mods['wt' + gi] = WB;
       if (WB.err) { if (!WB.na) take({ ...gm, mod: 'welds', tab: 'wt', id: 'input', title: WB.err, r: Infinity, fail: true }); } else lists(WB.C, 'welds', 'wt');   // ROLL (2026-11-23): na = a girder of rolled shapes only (no flange-to-web weld to check): not a failure
-      // live load deflection (optional, 2.5.2.6.2) only when the analysis settings ask for it: reported, not a pass/fail here
-      if (R.lld) R.lld.forEach(q => { if (!q.ok) warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in > L/${q.ratio}` }); });
+      // live load deflection (2.5.2.6.2) only when the analysis settings ask for it. ADLLD (2026-12-10, engineer: "the auto design still fails
+      // deflection"): where an owner rule makes the limit mandatory (engine/analysis.js status 'fail': RIDOT, MassDOT; SBDLV) it is a check here
+      // (SA3, ratio Δ_LL / (L/n), module analysis: a plate check), and its ratio drives the bottom flange area at the stations of the span (the
+      // stiffness: Δ_LL ∝ 1/I, the bottom flange the most effective plate of the composite section). Optional (AASHTO, CTDOT: 'review') or over
+      // only the owner's preferred limit ('warn'): reported, not a pass/fail, as before.
+      if (R.lld) { const sp = supsOf(P), gx = AN().grid(P.spans.lengths.map(Number)).xs;
+        R.lld.forEach(q => { if (q.ok && q.status !== 'fail') return;
+          if (q.status !== 'fail') { warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in > L/${q.ratio}` }); return; }
+          const r = q.lim > 0 ? q.d / q.lim : Infinity, o = { ...gm, mod: 'analysis', tab: 'defl', id: 'SA3', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in against L/${q.ratio} = ${(+q.lim).toFixed(3)} in (${q.own && q.own.cite ? q.own.cite : 'owner rule'})`, r, x: q.x, fail: true };
+          take(o); if (isFinite(r)) gx.filter(x => x >= sp[q.k] - 1e-6 && x <= sp[q.k + 1] + 1e-6).forEach(x => hits.push({ ...o, x, part: 'bot', fail: false })); }); }
     }
     return { pass: !fails.length, ratio: gov ? gov.r : 0, gov, hits, fails, warns, nStiff: Math.round(nStiff), mods, modGov, propW };
   }
@@ -647,7 +655,7 @@
   const SPACINGS = [3, 2.5, 2, 1.75, 1.5, 1.25, 1, 0.75, 0.5];
   const seq = (a, b, d) => { const o = []; for (let v = a; v <= b + 1e-9; v += d) o.push(r4(v)); return o; };
   const frac = v => { const n = Math.round(+v * 16), w = Math.floor(n / 16), r = n % 16; if (!r) return String(w); let a = r, b = 16; while (a % 2 === 0) { a /= 2; b /= 2; } return `${w ? w + ' ' : ''}${a}/${b}`; };
-  function* sizeDetails(Q, S, ctx) {
+  function* sizeDetails(Q, S, ctx, only) {
     const V = S.V, M = MD(), rows = [], notes = [], ng = Q.girders.length, wMin = t => (window.SBDWelds && window.SBDWelds.wMinFor) ? window.SBDWelds.wMinFor(t) : (t > 0.75 + 1e-9 ? 0.3125 : 0.25);
     Q.stiffeners = Q.stiffeners || M.defaultStiffeners(); Q.crossframes = Q.crossframes || M.defaultCrossframes(); Q.studs = Q.studs || M.defaultStuds(); Q.welds = Q.welds || M.defaultWelds();
     // an item passes as the full check counts it (evaluate: a status of pass, n/a, advisory or warning, and a ratio not above 1)
@@ -662,6 +670,19 @@
     // cross-frames: the angle (one for the top chord, bottom chord and diagonals), and where a check needs it the frame type (X, K) and the bolts per
     // member end; the current type and bolt count first, then the others (the owner rules of CF10 / CF11: RIDOT X or K by S/d, CTDOT 4 bolts, SB2 C-24)
     const dOn = ((Q.crossframes || {}).dia || {}).on === 'yes';
+    /* ADCPF (2026-12-10): the least connection plate width b_t that the diaphragm bolts need, the check of the Cross-frames tab (CFD: the
+       connection plate; end, CFE: the bearing stiffener; AASHTO LRFD 10th Ed. Art. 6.13.2.6.6): edge = t_w/2 + b_t − e_out ≥ e_min, so
+       b_t ≥ e_out + e_min − t_w/2, with the thinnest web of the girders (e_out: the bolt line, the outer one of two, from the web ℄; e_min
+       of the bolt; crossframes.js cfDiaFit). 0 without diaphragms. The stiffener sizing below takes no narrower plate, and before the
+       diaphragm search an unlocked plate narrower than this is widened to it (on 1/2 in), so that the search and the checks see a plate the
+       bolts fit on. */
+    const cpMin = end => { if (!dOn) return 0; try { const XC = window.SBDCrossframes, R = XC.compute(XC.inputsOf(Q).p, XC.envOf(Q)); if (!R || (R.errors && R.errors.length)) return 0;
+      const q0 = Q.crossframes.dia, q = end ? XC.cfDiaEnd(q0) : q0, cp = XC.cfCP(R.p, end, R.E), G = XC.cfDiaFit(R, q, { ...cp, bs: 0, tw: 0 }, 1, 0.75);
+      return Math.max(0, R.emin - G.edge - twMinG / 2); } catch (e) { return 0; } };
+    const up2 = v => Math.ceil(v * 2 - 1e-9) / 2;
+    if (dOn) { const BTw = ((Q.stiffeners.bearing || {}).types) || {}, TTw = ((Q.stiffeners.transverse || {}).types) || {}, bE = cpMin(true), bI = cpMin(false);
+      ['A', 'B'].forEach(k => { const T = BTw[k]; if (T && V[`bs${k}_b`].mode !== 'lock' && +T.bt > 0 && +T.bt < bE - 1e-9) { BTw[k] = { ...T, bt: up2(bE) }; rows.push({ id: `bs${k}w`, label: `Bearing stiffener width, type ${k}`, value: `${up2(bE)} in (was ${T.bt} in)`, how: `widened to the least width the end diaphragm bolts need, b_t ≥ e_out + e_min − t_w/2 = ${(+bE).toFixed(2)} in (6.13.2.6.6), before the diaphragms are sized` }); }
+        const U = TTw[k]; if (U && U.role === 'cp' && V[`ts${k}_b`].mode !== 'lock' && +U.bt > 0 && +U.bt < bI - 1e-9) { TTw[k] = { ...U, bt: up2(bI) }; rows.push({ id: `ts${k}w`, label: `Connection plate width, type ${k}`, value: `${up2(bI)} in (was ${U.bt} in)`, how: `widened to the least width the diaphragm bolts need, b_t ≥ e_out + e_min − t_w/2 = ${(+bI).toFixed(2)} in (6.13.2.6.6), before the diaphragms are sized` }); } }); }
     if (V.cf.mode !== 'lock' && window.SBDFramingUI && Q.framing && !dOn) {
       const CFq = Q.crossframes, list = ANGLE_LIST().filter(a => inRange(a.b1, V.cf)), cf0 = clone(CFq), ids = ['CF1', 'CF2', 'CF3', 'CF4', 'CF5', 'CF6', 'CF7', 'CF8', 'CF9', 'CF10', 'CF11'];
       const types = [...new Set([CFq.type || 'X', 'X', 'Kb', 'Kt'])], n0 = Math.max(1, Math.round(+(CFq.conn || {}).n || 2)), nbs = [...new Set([n0, ...[2, 3, 4, 5, 6].filter(n => n > n0)])];
@@ -704,6 +725,7 @@
       if (pick) rows.push({ id: 'cf', label: 'Diaphragms', value: `${pick.got.map(q => (q.g ? `${bl(q.g)}: ` : '') + q.sh).join('; ')}; ${pick.cn.nl === 2 ? `2 bolt lines of ${pick.cn.nb}` : `${pick.cn.nb} bolts`} per end`, how: 'the lightest channel or rolled W of the lists (nominal area) passing CFD and CFE on every girder, per bay depth group; the bolts per end as entered first, then more, then two lines' });
       else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).`); }
     }
+    if (only === 'cf') return { Q, rows, notes };   // ADTDIA: a run of one girder type of several sizes the diaphragms only (typeOpt)
     // the analysis of each girder on these plates and cross-frames (exact live load; the full check that follows reuses it from the cache)
     const Rs = []; for (let gi = 0; gi < ng; gi++) { yield { msg: `analysis of ${Q.girders[gi].label || gi + 1} for the details` }; Rs.push(withLL(ctx, false, () => AN().analyzeGirder(Q, gi))); }
     if (Rs.some(R => R.errors && R.errors.length)) return { Q, rows, notes: notes.concat('The analysis has errors: details not sized.') };
@@ -752,7 +774,7 @@
       // entered; the rows of the Shear tab are connection plates only, so TS1–TS3 of type A would pass vacuously); type B still sized
       if (k === 'A' && ly.web === 'unstiffened') { rows.push({ id: 'tsA', label: 'Intermediate stiffener (type A)', value: 'not sized', how: 'the web is set to Unstiffened (Stiffeners tab): no intermediate stiffeners; the type A plate is kept as entered' }); continue; }
       const re = new RegExp(`\\(Type ${k}\\)`), ids = ['TS1', 'TS2', 'TS3', 'TS6', 'TS7', 'TS8', 'CP1'], T0 = clone(T);
-      const bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 12, 0.5).filter(v => inRange(v, qb)), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v <= 1.5 && inRange(v, qt));
+      const bMinT = T.role === 'cp' ? cpMin(false) : 0, bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 12, 0.5).filter(v => inRange(v, qb) && v >= bMinT - 1e-9), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v <= 1.5 && inRange(v, qt));   // ADCPF: no narrower than the diaphragm bolts need
       const combos = bts.flatMap(b => tps.map(t => ({ b, t }))).sort((u, v) => u.b * u.t - v.b * v.t || u.t - v.t);
       const lo = 4 * twMax, hi = 6 * twMinG; let gap = +T.gap; if (k === 'A' && lo <= hi + 1e-9 && !(gap >= lo - 1e-9 && gap <= hi + 1e-9)) gap = Math.min(hi, Math.max(lo, Math.ceil(gap * 16 - 1e-6) / 16));
       let pick = null;
@@ -761,7 +783,7 @@
         const wfs = k === 'B' ? W_LIST.filter(v => v >= wMin(Math.max(tfMaxG, c.t)) - 1e-9) : [T0.wf];
         let ok = false; for (const wf of wfs) { TT[k].wf = wf; const Bs = shearAll(); if (Bs.every(B => !B.err && B.TS && !B.TS.errors.length && okItems(B.tsC, ids, re))) { ok = true; break; } }
         if (ok) { pick = TT[k]; break; } }
-      if (pick) rows.push({ id: `ts${k}`, label: k === 'A' ? 'Intermediate stiffener (type A)' : 'Connection plate (type B)', value: `${pick.bt} × ${frac(pick.tp)} in, web weld ${frac(pick.w)} in${k === 'B' ? `, flange welds ${frac(pick.wf)} in` : `, cutoff ${pick.gap} in`}`, how: `the least plate area passing ${k === 'A' ? 'TS1–TS3, TS6–TS8' : 'TS1–TS3, TS7, TS8, CP1'} on every girder; welds the least passing` });
+      if (pick) rows.push({ id: `ts${k}`, label: k === 'A' ? 'Intermediate stiffener (type A)' : 'Connection plate (type B)', value: `${pick.bt} × ${frac(pick.tp)} in, web weld ${frac(pick.w)} in${k === 'B' ? `, flange welds ${frac(pick.wf)} in` : `, cutoff ${pick.gap} in`}`, how: `the least plate area passing ${k === 'A' ? 'TS1–TS3, TS6–TS8' : 'TS1–TS3, TS7, TS8, CP1'} on every girder${bMinT > 0 ? `, b_t at least the ${(+bMinT).toFixed(2)} in the diaphragm bolts need (6.13.2.6.6)` : ''}; welds the least passing` });
       else { TT[k] = T0; notes.push(`${k === 'A' ? 'Intermediate stiffener' : 'Connection plate'}: no plate${qb.mode === 'range' || qt.mode === 'range' ? ' in the range' : ''} passes its checks; the current plate kept.`); } }
     // bearing stiffeners (type A abutments, B piers): the least steel n_p b_t t_p passing BS1–BS3, BS6 (width), BS7; then the web weld for BS4, BS5
     const BT = Q.stiffeners.bearing.types, Fys = (M.GRADES[Q.stiffeners.bearing.gS] || { Fy: 50 }).Fy, rootE = Math.sqrt(29000 / Fys);
@@ -769,7 +791,7 @@
     for (const k of ['A', 'B']) { const T = BT[k], qn = V[`bs${k}_n`], qb = V[`bs${k}_b`], qt = V[`bs${k}_t`]; if (!T || (qn.mode === 'lock' && qb.mode === 'lock' && qt.mode === 'lock')) continue;
       if (!B0.some(B => !B.err && B.BS && B.BS.rows && B.BS.rows.some(r => r.type === k))) continue;
       const re = new RegExp(`(^Type ${k},|\\(Type ${k}\\))`), T0 = clone(T), bAv = Math.min(...B0.flatMap(B => ((B.BS && B.BS.rows) || []).filter(r => r.type === k).map(r => +r.bAvail > 0 ? +r.bAvail : Infinity)));
-      const nps = qn.mode === 'lock' ? [+T.np] : [1, 2, 3].filter(v => inRange(v, qn)), bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 16, 0.5).filter(v => inRange(v, qb)), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v >= 0.5 && inRange(v, qt));
+      const bMinB = cpMin(true), nps = qn.mode === 'lock' ? [+T.np] : [1, 2, 3].filter(v => inRange(v, qn)), bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 16, 0.5).filter(v => inRange(v, qb) && v >= bMinB - 1e-9), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v >= 0.5 && inRange(v, qt));   // ADCPF: no narrower than the end diaphragm bolts need
       // the combinations that fail BS1 (b_t ≤ 0.48t_p√(E/F_ys), Eq. 6.10.11.2.2-1) or the BS6 width for certain are not tried; the checks decide the rest
       const combos = nps.flatMap(n => bts.flatMap(b => tps.map(t => ({ n, b, t })))).filter(c => c.b <= 0.48 * c.t * rootE + 1e-9 && c.b <= bAv + 1e-9).sort((u, v) => u.n * u.b * u.t - v.n * v.b * v.t || u.n - v.n || u.t - v.t);
       let pick = null;
@@ -778,7 +800,7 @@
         if (!okP) continue;
         let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re))) { okW = true; break; } }
         if (okW) { pick = BT[k]; break; } }
-      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: 'the least steel passing BS1–BS3, BS6, BS7 on every girder, then the least weld passing BS4, BS5' });
+      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5` });
       else { BT[k] = T0; notes.push(`Bearing stiffeners type ${k}: no plate${qn.mode === 'range' || qb.mode === 'range' || qt.mode === 'range' ? ' in the range' : ''} passes; the current stiffeners kept.`); }
       B0 = shearAll(); }
     // stud pitch zones (SC1 fatigue pitch, SC2 strength regions, SC3 pitch limits)
@@ -1059,7 +1081,7 @@
       let Q, E, pr, det = null;
       for (let pol = 0; ; pol++) {
         Q = projectWith(P, o.L);
-        if (opt.details !== false) { const itD = sizeDetails(Q, S, ctx); let sD; while (!(sD = itD.next()).done) yield { f: 0.7 + 0.29 * i / Math.max(1, Math.min(pool.length, S.topN + 2)), msg: `Full check ${i + 1}: sizing the details — ${sD.value.msg}` }; det = sD.value; Q = det.Q; }
+        if (opt.details !== false) { const itD = sizeDetails(Q, S, ctx, opt.details === 'cf' ? 'cf' : null); let sD; while (!(sD = itD.next()).done) yield { f: 0.7 + 0.29 * i / Math.max(1, Math.min(pool.length, S.topN + 2)), msg: `Full check ${i + 1}: sizing the details — ${sD.value.msg}` }; det = sD.value; Q = det.Q; }
         E = evaluate(Q, { level: 'full', ctx }); pr = proportions(o.L, Q, S);
         if (o.job && o.job.spl) { const sc = splCheck(P, S, o.L, Q); o = { ...o, splC: sc }; if (!sc.ok) E = { ...E, pass: false, fails: [...E.fails, ...sc.items.filter(q => !q.ok).map(q => ({ mod: 'splice placement', id: q.id, title: q.what, r: q.r, x: q.x }))] }; }
         if ((E.pass && pr.ok) || !E.fails.some(plateCk) || pol >= 2 || opt.polish === false) break;
@@ -1160,11 +1182,18 @@
     Q.girders = out;
     const ly = Q.stiffeners && Q.stiffeners.layout; if (ly && Array.isArray(ly.bays)) ly.bays = ly.bays.flatMap(q => (at[+q.g - 1] || []).map(i => ({ ...clone(q), g: i + 1 })));   // by girder number
     const S = Q.splices; if (S && Array.isArray(S.plates)) S.plates = S.plates.flatMap(q => !q || q.g == null ? [q] : (at[+q.g] || []).map(i => ({ ...clone(q), g: i })));   // by girder index
-    { const lk = G.length > 1 ? TYPE_LOCK : ['nb'], a = Q.autodesign = { ...(Q.autodesign || {}) }, V = { ...(a.vars || {}) };
+    { const lk = G.length > 1 ? TYPE_LOCK.filter(id => id !== 'cf' || !diaOn(P)) : ['nb'], a = Q.autodesign = { ...(Q.autodesign || {}) }, V = { ...(a.vars || {}) };
       Object.keys(V).forEach(k => { if (lk.includes(k.split('#')[0])) delete V[k]; }); lk.forEach(id => { V[id] = { mode: 'lock' }; }); a.vars = V; }
     return Q;
   }
-  const typeOpt = P => (P.girders || []).length > 1 ? { oneLine: false, details: false } : {};
+  /* ADTDIA (2026-12-10): with diaphragms (crossframes.dia.on = 'yes') a run of one girder type of several sizes the diaphragms too (the
+     'cf' variable as the user set it, not locked; details 'cf': sizeDetails stops after the diaphragms), against every girder of the
+     bridge (typeProject keeps the other types in place), so that a type whose new plates are deeper than the diaphragm allows
+     (CFD / CFE depth, 6.7.4.2) gets one that fits; the picked diaphragm is carried to the next type's run (jointRun) and written by
+     Apply (applyType, applyJoint). The other bridge-wide details stay locked as before. */
+  const diaOn = P => ((((P || {}).crossframes || {}).dia) || {}).on === 'yes';
+  const typeOpt = P => (P.girders || []).length > 1 ? { oneLine: false, details: diaOn(P) ? 'cf' : false } : {};
+  const diaOf = c => (diaOn({ crossframes: c && c.det && c.det.inputs && c.det.inputs.crossframes }) ? clone(c.det.inputs.crossframes.dia) : null);
   /* detBack(det, t): the details of a candidate of typeProject(P, t) as the project stores them: the stiffener bays and splice plate
      entries of the first copy (line) back on type t (the copies are the same type) */
   function detBack(det, t) {
@@ -1174,7 +1203,7 @@
     return { ...det, inputs: I };
   }
   function applyType(P, t, Qt, c) {
-    if ((P.girders || []).length > 1) { const G = clone(P.girders); G[t].segments = segmentsOf(c.L); return { girders: G }; }
+    if ((P.girders || []).length > 1) { const G = clone(P.girders), dia = diaOn(P) ? diaOf(c) : null; G[t].segments = segmentsOf(c.L); return dia ? { girders: G, crossframes: { ...clone(P.crossframes), dia } } : { girders: G }; }   // ADTDIA: the type's diaphragm
     const Q = apply(P, { ...c, det: detBack(c.det, t) }).project;
     return Object.fromEntries(['autodesign', ...APPLY_KEYS].map(k => [k, Q[k]]));
   }
@@ -1214,33 +1243,35 @@
     let G = clone(P.girders); const passes = [], prog = (k, i, p) => onProgress && onProgress({ ...p, pass: k, f: ((k + (i + (p.f || 0)) / T.length) / (maxIt + 1)), msg: `${k ? `Pass ${k} (common D = ${r4(Dc)} in)` : 'Pass 0 (each type as set)'}, type ${P.girders[T[i]].label || P.girders[T[i]].id} (${i + 1} of ${T.length}): ${p.msg || ''}` });
     // ADSP (2026-11-26, speed only): the exact runs (keyed by their whole input) shared by every pass and the check of the #1s; at most the 16 most
     // recently used moving-load runs kept (a run holds its stiffness matrix and influence lines; one evicted is worked again, the same result)
-    let Dc = null, RT = null; const LLX = lruRuns(16);
+    let Dc = null, RT = null, CFX = clone(P.crossframes); const LLX = lruRuns(16);   // CFX (ADTDIA): the cross-frame inputs, with the latest type's diaphragm
     const pass = async k => { const out = [], changed = []; for (let i = 0; i < T.length; i++) { const t = T[i];
-        const Qt = typeProject({ ...P, girders: G }, t); if (k) lockD(Qt, Dc);
+        const Qt = typeProject({ ...P, girders: G, crossframes: CFX }, t); if (k) lockD(Qt, Dc);
         const R = await runChunked(clone(Qt), { ...typeOpt(P), ...(o.runOpt || {}), llx: LLX }, p => prog(k, i, p), stopped); if (!R) return null;   // o.runOpt: run() options (tests)
         out.push({ t, Q: Qt, R, n: Qt.girders.filter(g => !adF(g)).length }); const c = R.cands[0]; if (!c) { if (k) return { out, miss: t }; continue; }   // pass 0: a type with no candidate as set gives no D of its own
-        const sg = segmentsOf(c.L); if (!sameSegs(sg, G[t].segments)) changed.push(t); G = G.map((g, q) => q === t ? { ...g, segments: sg } : g); }
+        const sg = segmentsOf(c.L), dia = diaOn(P) ? diaOf(c) : null, dCh = !!dia && !sameSegs(dia, CFX.dia); if (!sameSegs(sg, G[t].segments) || dCh) changed.push(t); G = G.map((g, q) => q === t ? { ...g, segments: sg } : g); if (dCh) CFX = { ...CFX, dia }; }
       if (o.onPass) o.onPass(k, clone(G), Dc);   // tests: each pass's plates
       return { out, changed }; };
     let r = await pass(0); if (!r) return null; RT = r.out;
     const D0 = RT.map(q => q.R.cands[0] ? q.R.cands[0].L.D : null);
-    if (D0.every(d => d == null)) return { RT, G, Dc: null, D0, passes, converged: false, note: 'No girder type has a passing candidate with its own settings: no common web depth sought (see each type\'s candidates below).' };
+    if (D0.every(d => d == null)) return { RT, G, CF: CFX, Dc: null, D0, passes, converged: false, note: 'No girder type has a passing candidate with its own settings: no common web depth sought (see each type\'s candidates below).' };
     Dc = Math.max(...D0.filter(d => d != null)); passes.push({ k: 0, Dc: null, changed: r.changed });
     for (let k = 1; k <= maxIt; k++) {
       r = await pass(k); if (!r) return null; RT = r.out;
-      if (r.miss != null) { passes.push({ k, Dc, miss: r.miss }); if (Dc + inc > Dhi + 1e-9) return { RT, G, Dc, D0, passes, converged: false, note: `No passing candidate for the girder type ${P.girders[r.miss].label || P.girders[r.miss].id} at a common web depth up to ${r4(Dhi)} in.` };
+      if (r.miss != null) { passes.push({ k, Dc, miss: r.miss }); if (Dc + inc > Dhi + 1e-9) return { RT, G, CF: CFX, Dc, D0, passes, converged: false, note: `No passing candidate for the girder type ${P.girders[r.miss].label || P.girders[r.miss].id} at a common web depth up to ${r4(Dhi)} in.` };
         Dc = r4(Dc + inc); continue; }
       passes.push({ k, Dc, changed: r.changed });
-      if (!r.changed.length) return { RT, G, Dc, D0, passes, converged: true, note: '' };
+      if (!r.changed.length) return { RT, G, CF: CFX, Dc, D0, passes, converged: true, note: '' };
       // plates changed in this pass: every type's #1 checked again (full check, no sizing) with the other types' plates as they now are; all
       // pass: the set is consistent and the run ends (the remaining changes are the search's own refinements from a new starting point)
-      const bad = []; for (const t of T) { if (stopped && stopped()) return null; await new Promise(ok => setTimeout(ok, 0)); const E = evaluate(typeProject({ ...P, girders: G }, t), { level: 'full', ctx: { llx: LLX } }); if (!E.pass) bad.push(t); }
+      const bad = []; for (const t of T) { if (stopped && stopped()) return null; await new Promise(ok => setTimeout(ok, 0)); const E = evaluate(typeProject({ ...P, girders: G, crossframes: CFX }, t), { level: 'full', ctx: { llx: LLX } }); if (!E.pass) bad.push(t); }
       passes[passes.length - 1].verified = !bad.length; passes[passes.length - 1].bad = bad;
-      if (!bad.length) return { RT, G, Dc, D0, passes, converged: true, verified: true, note: '' };
+      if (!bad.length) return { RT, G, CF: CFX, Dc, D0, passes, converged: true, verified: true, note: '' };
     }
-    return { RT, G, Dc, D0, passes, converged: false, note: `Not converged: the plates of ${passes[passes.length - 1].changed ? passes[passes.length - 1].changed.map(t => P.girders[t].label || P.girders[t].id).join(', ') : 'a type'} still changed in pass ${maxIt} (the last allowed). Check the Summary after Apply.` };
+    return { RT, G, CF: CFX, Dc, D0, passes, converged: false, note: `Not converged: the plates of ${passes[passes.length - 1].changed ? passes[passes.length - 1].changed.map(t => P.girders[t].label || P.girders[t].id).join(', ') : 'a type'} still changed in pass ${maxIt} (the last allowed). Check the Summary after Apply.` };
   }
   /* applyJoint(P, J): the girders of the joint run (every type's best plates, J.G) for P, and the girders before for Undo: { girders, undo } */
-  function applyJoint(P, J) { const keep = clone(P.girders); return { girders: P.girders.map((g, t) => ({ ...clone(g), segments: clone(J.G[t].segments) })), undo: { girders: keep } }; }
+  function applyJoint(P, J) { const keep = clone(P.girders), girders = P.girders.map((g, t) => ({ ...clone(g), segments: clone(J.G[t].segments) }));
+    if (diaOn(P) && J.CF && J.CF.dia && !sameSegs(J.CF.dia, P.crossframes.dia)) return { girders, crossframes: { ...clone(P.crossframes), dia: clone(J.CF.dia) }, undo: { girders: keep, crossframes: clone(P.crossframes) } };   // ADTDIA: the diaphragm of the joint run
+    return { girders, undo: { girders: keep } }; }
   window.SBDAutoDesign = { beffResetNote, depthGuide, depthFlag, TYPE_LOCK, typeScope, typeProject, typeOpt, detBack, applyType, lockD, jointRun, applyJoint, relayout, splPlan, splCheck, framesOf, DEF, STEEL, VARS, DET_KEYS, APPLY_KEYS, ohLimit, ohCands, pickOh, varsOf, sizeDetails, gradeCombos, gPrice, gMult, stfW, priceList: priceOf, plateW, GR_KEYS, run1, lockText, settings, layoutOf, segmentsOf, projectWith, lineWeight, transitions, costOf, candSteps, costNow, proportions, boltFitWidth, payloadOf, evaluate, sizeFlanges, design, trim, run, runChunked, apply, undo, depthList, nbList };
 })();

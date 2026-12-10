@@ -36,3 +36,22 @@ test('HPSW: the Report\'s Basis of design carries the warning (not with 50W)', (
   const tx0 = W.SharedReport.text(W.SharedReport.build(W.SBDReportBuild.model(W.SBDReportData.compute(prj('RIDOT', '50W'), 0, { src: 'analysis' }), { detail: 'gov' })));
   assert.doesNotMatch(tx0, /RIDOT BDM 6\.2\.1: High performance steel/);   // OWV (2026-12-10): not /State Bridge Engineer/: the Summary's "Owner approvals / waivers needed" quotes it for the RIDOT overhang
 });
+
+// OWHPS (2026-12-10, engineer: "the approval list doesn't include the high strength steel"): the HPS rule is listed in the owner approvals /
+// waivers needed (Summary tab card, ui/summary.js waiveRows; the Report's section of the same name, report/builders.js), a Warning row
+// "Materials: … State Bridge Engineer …" with the plates named; none without an HPS plate or for other owners.
+test('OWHPS: the HPS approval is listed in the owner approvals / waivers (Summary and Report)', () => {
+  const W2 = loadShared('units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js', 'report.js', 'owner-geometry.js', ...['engine/model.js', 'engine/sections.js', 'engine/proportions.js', 'engine/flexure.js', 'engine/owners.js',
+    'engine/ownergeo.js', 'engine/lldf.js', 'engine/loads.js', 'engine/shear.js', 'engine/stiffeners.js', 'engine/analysis.js', 'engine/fatigue.js', 'engine/studs.js', 'engine/framing.js', 'engine/crossframes.js',
+    'engine/constructibility.js', 'engine/splices.js', 'engine/rating.js', 'ui/sub.js', 'ui/flexure.js', 'ui/loads.js', 'ui/shear.js', 'ui/fatigue.js', 'ui/framing.js', 'ui/rating.js', 'ui/splices.js', 'ui/constructibility.js', 'engine/welds.js', 'ui/welds.js',
+    'engine/sheets.js', 'ui/deflection.js', 'report/data.js', 'report/builders.js', 'report/summary.js', 'ui/summary.js'].map(E));
+  const rowsOf = P => (W2.SBDSummaryUI.waiveRows(P, []) || { rows: [] }).rows.filter(r => /^Materials: .*State Bridge Engineer/.test(r.what));
+  const R = rowsOf(prj('RIDOT', 'HPS70W')); assert.equal(R.length, 1); assert.equal(R[0].sev, 'warn'); assert.match(R[0].what, /^Materials: .*HPS70W \(bottom flange\)$/);
+  assert.equal(R[0].ref, 'RIDOT BDM 6.2.1'); assert.equal(R[0].tab, 'mat'); assert.equal(R[0].inTab, true);
+  assert.equal(rowsOf(prj('RIDOT', '50W')).length, 0); assert.equal(W2.SBDSummaryUI.waiveRows(prj('AASHTO', 'HPS70W'), []), null);
+  W2.SBDReportData.install();
+  const T = P => { const B = W2.SBDReportData.compute(P, 0, { src: 'analysis' }); return W2.SharedReport.text(W2.SharedReport.build(W2.SBDReportBuild.model(B, {}))); };
+  const t = T(prj('RIDOT', 'HPS70W')), i = t.search(/Owner approvals \/ waivers needed \(RIDOT\)/); assert.ok(i >= 0, 'the Report section');
+  assert.match(t.slice(i, i + 20000), /Materials: High performance steel .*State Bridge Engineer\. This design: HPS70W \(bottom flange\)/);
+  const t2 = T(prj('RIDOT', '50W')), i2 = t2.search(/Owner approvals \/ waivers needed \(RIDOT\)/); assert.doesNotMatch(t2.slice(i2, i2 + 20000), /Materials: High performance steel/);
+});
