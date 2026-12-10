@@ -422,7 +422,10 @@
     const yS = Math.max(yT + 6 * h, C1.edge + 1.8 * h);
     G.spans.forEach((_, k) => D.dimH(ly.d, X(g0.x0 + g0.bear[k]), X(g0.x0 + g0.bear[k + 1]), yS, yT, `SPAN ${k + 1} = <> (G1)`));
     SL.forEach((s, k) => { D.line(ly.b, s.at[0], s.at[1], s.at[0], yS + 4 * h, cl); D.text(ly.t, s.at[0], yS + 4.6 * h, h, k === 0 ? 'CL BRG. ABUT. 1' : k === sup.length - 1 ? 'CL BRG. ABUT. 2' : `CL PIER ${k}`, 1); });
-    const C2 = chainFit(D, ly.d, [...gN.bear.map(b => [X(gN.x0 + b), yB]), ...gN.cps.filter(q => q.side < 0).map(q => [X(gN.x0 + q.s), yB])], yB - 3 * h, -1, { strict: true, obst: [...vB, ...dB, ...(gN.spl.length ? [gN.bear[0], ...gN.spl, gN.bear[gN.bear.length - 1]].map(v => X(gN.x0 + v)) : [])] });
+    /* MDSTY phase 4 (2026-12-10): the chain under G_nb at least half its widest top flange plus 2 h below its line (its text, above the
+       dimension line, ran into the flange's edge line at 1/4" = 1'-0" and larger scales); 3 h as before where that is lower */
+    const yC2 = yB - Math.max(3 * h, Math.max(0, ...gN.segs.map(q => +q.topB || 0)) / 2 + 2 * h);
+    const C2 = chainFit(D, ly.d, [...gN.bear.map(b => [X(gN.x0 + b), yB]), ...gN.cps.filter(q => q.side < 0).map(q => [X(gN.x0 + q.s), yB])], yC2, -1, { strict: true, obst: [...vB, ...dB, ...(gN.spl.length ? [gN.bear[0], ...gN.spl, gN.bear[gN.bear.length - 1]].map(v => X(gN.x0 + v)) : [])] });
     let yLo = C2.edge;
     if (gN.spl.length) yLo = chainFit(D, ly.d, [[X(gN.x0 + gN.bear[0]), yB], ...gN.spl.map(s => [X(gN.x0 + s), yB]), [X(gN.x0 + gN.bear[gN.bear.length - 1]), yB]], Math.min(yB - 6 * h, C2.edge - 1.8 * h), -1, { obst: vB, strict: true }).edge;
     const yF = yLo - 2 * h; let yEnd = yF;
@@ -478,12 +481,19 @@
        segment or a quarter of its width beyond (notes: within 8 h left / 12 h right of where it was), clear of the strips the tag leaders cross. Elsewhere (paper D): as before. */
     // SBELB (2026-12-04): opt.compactH (paper B: 8) the girder depth, in text heights, under which the labels are placed clear (default 2.5)
     const compact = yTop + tmax + bmax < (opt.compactH || 2.5) * h, LB = [];
+    /* MDSTY phase 4 (2026-12-10): the web label (paper D, not compact) at the middle of the gap between the stiffener, connection plate and
+       bearing lines nearest the middle of its segment that is at least the label's width plus 2 h wide (it was at the segment's middle, on
+       the midspan connection plate line); the middle as before where no gap is wide enough */
+    const vxs = [...g.cps.map(q => q.s), ...g.stiff, ...g.bear].map(X).sort((a, b) => a - b);
+    const clearX = (lo, hi, w) => { const m = (lo + hi) / 2, cuts = [lo, ...vxs.filter(x => x > lo && x < hi), hi]; let best = null;
+      for (let i = 0; i < cuts.length - 1; i++) { const a = cuts[i], b = cuts[i + 1]; if (b - a < w + 2 * h) continue; const c = (a + b) / 2; if (best == null || Math.abs(c - m) < Math.abs(best - m)) best = c; }
+      return best == null ? m : best; };
     const lab = (x, y, hh, t, j, o) => { if (!compact) return D.text(ly.t, x, y, hh, t, j); const w = txW(t, hh); LB.push({ x, y, hh, t, j, c: j === 1 ? x : j === 2 ? x - w / 2 : x + w / 2, w, ...o, lo: o.lo - (o.seg ? 0.25 * w : 0), hi: o.hi + (o.seg ? 0.25 * w : 0) }); };
     S.forEach(s => { D.rect(ly.p, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s) + s.topT * v); lab(X((s.s0 + s.s1) / 2), yTop + tmax + 0.6 * h, h * 0.8, rlNm(s) ? `${rlNm(s)} (ROLLED SHAPE)` : `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, 1, { side: 1, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
     S.forEach(s => { D.rect(ly.p, X(s.s0), yB - s.botT * v, X(s.s1), yB); if (!rlNm(s)) lab(X((s.s0 + s.s1) / 2), yB - bmax - 1.6 * h, h * 0.8, `BOT. FL. ${frac(s.botB)} x ${frac(s.botT)}`, 1, { side: 0, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
     S.forEach((s, k) => { D.line(ly.w, X(s.s0), yB, X(s.s1), yB); D.line(ly.w, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s));
       const dPrev = k ? Dw(S[k - 1]) : 0; D.line(ly.w, X(s.s0), yB, X(s.s0), yB + Math.max(Dw(s), dPrev)); if (k === S.length - 1) D.line(ly.w, X(s.s1), yB, X(s.s1), yB + Dw(s));
-      if (!rlNm(s) && (k === 0 || s.tw !== S[k - 1].tw || s.D !== S[k - 1].D)) lab(X((s.s0 + s.s1) / 2), yB + Dw(s) * 0.3, h * 0.8, `WEB ${frac(s.D)} x ${frac(s.tw)}`, 1, { side: 2, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
+      if (!rlNm(s) && (k === 0 || s.tw !== S[k - 1].tw || s.D !== S[k - 1].D)) { const t = `WEB ${frac(s.D)} x ${frac(s.tw)}`; lab(compact ? X((s.s0 + s.s1) / 2) : clearX(X(s.s0), X(s.s1), txW(t, h * 0.8)), yB + Dw(s) * 0.3, h * 0.8, t, 1, { side: 2, lo: X(s.s0), hi: X(s.s1), seg: 1 }); } });
     const Dat = s => Dw(segAt(S, s));
     // stiffeners: connection plates at the cross-frames, bearing stiffeners at the bearings, intermediate stiffeners
     const cps = [...new Set(g.cps.map(q => +q.s.toFixed(4)))];

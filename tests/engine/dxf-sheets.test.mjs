@@ -33,6 +33,9 @@
 //    was 1:1200) and the diaphragm / cross-frame notes wrapped (1 sheet). Diffed against origin/main first (every entity of every sheet,
 //    relative to its drawing's corner): only those 6 sheets changed; the other re-recorded entries are the 11-girder project's sheets after
 //    its erection sheet, moved along x with it (the erection sheet narrower), their entities unchanged. Paper B unchanged.
+//    MDSTY phase 4 (2026-12-10) re-recorded RECORD_DXF=plan (also dxf-sheets-off.json, RECORD_DXF_OFF=plan): paper D, the framing plan's
+//    tables beside the plan where they fit (the built-in and built-in splice plans, same scale 1:240). Diffed against the phase-3 state
+//    first (every entity of every sheet, relative to its drawing's corner): only those 2 sheets changed. Paper B unchanged.
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).
