@@ -875,34 +875,53 @@
 
   /* ---------- sheets (dxfSheet, dxfBuild) ---------- */
   const scaleName = k => DW().SCALE_NAME[k] || `1:${k}`;
-  /* one sheet: the smallest plot scale (not below S.kmin) at which the drawing fits the drawing area; the drawing placed top left in
-     the sheet at x offset ox; border, inner border and title block at the plot scale */
+  /* MDSTY (2026-12-10, engineer: the drawings to the MassDOT drafting style, Bridge Manual Part II Dwg 1.1.1 to 1.1.3, on the 34 x 22 sheet
+     kept (11 x 17 prints stay exactly half size)): the title block is a box in the lower right corner of the inner border (paper D
+     10.0 x 2.75 in, paper B 5.5 x 1.45 in; was a strip across the whole sheet) with DESIGNED BY / CHECKED BY / DATE on its left, the
+     project, sheet title and scale in its middle, and "SHEET n OF N SHEETS" with the project number in a band along its bottom; the
+     generated-by note runs along the bottom of the inner border left of it. The drawing area is the inner border's top part less the
+     title block: a drawing fits where it is within the area's full width above the title block, or within the full height left of it;
+     the drawing is centered left to right in the width it fits (it was placed top left). TBW, TBH2: the title block's width, height (in). */
+  const TBW = p => p === 'B' ? 5.5 : 10.0, TBH2 = p => p === 'B' ? 1.45 : 2.75;
+  /* the drawing area of a paper (plotted in): aw wide, top 1.0 in below the paper edge, bottom 0.95 in above it (the inner border 0.5 in
+     and the note line); ah1 the height above the title block (to 0.3 in above it), aw2 the width left of it (to 0.3 in left of it) */
+  const AREA = p => { const [pw, ph] = PAPER[p] || PAPER.D; return { aw: pw - 2.25, ah: ph - 1.95, ah1: ph - 1.8 - TBH2(p), aw2: pw - 2.25 - TBW(p) - 0.05 }; };
+  /* MDSTY: the plotted pen widths (in) of this app's layers for the monochrome preview and print (SharedDxf.toSVG opt.pen): borders 0.0315
+     (the MassDOT 0.03 in border and trim lines), title block and deck lines 0.0138, dimensions, centerlines and hidden lines 0.0051; the
+     other layers by colour (SharedDxf.PEN_LW: girders 0.0197, plates and cross-frames 0.0138, text 0.0071) */
+  const PEN_LAYER = { BRDR: 0.0315, TBLK: 0.0138, DECK: 0.0138, DIMS: 0.0051, CNTR: 0.0051, HIDN: 0.0051, 'GRDR-CNTR': 0.0051, 'BRNG-CNTR': 0.0051, TABL: 0.0071 };
+  const penLw = l => PEN_LAYER[String(l).replace(/^S-/, '')];
+  const pen = s => ({ k: s.k, lw: penLw });
+  /* one sheet: the smallest plot scale (not below S.kmin) at which the drawing fits the drawing area; the drawing placed at the top of the
+     sheet at x offset ox, centered in the width it fits; border, inner border and title block at the plot scale */
   function sheet(D, S, ox, C) {
-    const [pw, ph] = PAPER[S.paper] || PAPER.D, aw = pw - 2.25, ah = AREA_H(S.paper), i0 = D.mark(), SC = DW().SCALES; let k = null, b = null;
-    for (const kk of SC) { if (kk < (S.kmin || 1) || (S.kAt && kk < S.kAt)) continue; D.E.length = i0; D.k = kk; D.h = (S.txt || DW().TXT) * kk; S.fn(D, S.c); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; if ((b[2] - b[0]) / kk <= aw && (b[3] - b[1]) / kk <= ah) { k = kk; break; } }
+    const [pw, ph] = PAPER[S.paper] || PAPER.D, A = AREA(S.paper), i0 = D.mark(), SC = DW().SCALES; let k = null, b = null, wide = true;
+    const fits = (w, h) => (w <= A.aw && h <= A.ah1) ? 1 : (w <= A.aw2 && h <= A.ah) ? 2 : 0;
+    for (const kk of SC) { if (kk < (S.kmin || 1) || (S.kAt && kk < S.kAt)) continue; D.E.length = i0; D.k = kk; D.h = (S.txt || DW().TXT) * kk; S.fn(D, S.c); b = D.bbox(i0); if (!isFinite(b[0])) b = [0, 0, 0, 0]; const f = fits((b[2] - b[0]) / kk, (b[3] - b[1]) / kk); if (f) { k = kk; wide = f === 1; break; } }
     const over = !k; if (!k) k = D.k;
-    const W = pw * k, H = ph * k; D.move(i0, ox + 1.25 * k - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
-    const pj = C.P.project || {}, cells = [[0.75, 'PROJECT', pj.name || ''], [9, 'PROJECT NO.', pj.number || ''], [13, 'SHEET TITLE', S.title], [24, 'SCALE', scaleName(k) + (S.half ? ' (HALF SIZE)' : '')], [28, 'DESIGNED / CHECKED', `${pj.designer || '-'} / ${pj.checker || '-'}`], [31, 'SHEET', `${S.n} OF ${S.of}`]];
-    const tb = D.layer('TBLK', 7), bd = D.layer('BRDR', 7);
+    const W = pw * k, H = ph * k, wA = (wide ? A.aw : A.aw2) * k, dx = over ? 0 : Math.max(0, (wA - (b[2] - b[0])) / 2);
+    D.move(i0, ox + 1.25 * k + dx - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
+    const pj = C.P.project || {}, tb = D.layer('TBLK', 7), bd = D.layer('BRDR', 7), pB = S.paper === 'B', u = pB ? 0.55 : 1;   // u: paper B's sizes against D's
     if (!S.half) X_().sheetBorder(D, bd, ox, W, H, k); D.rect(bd, ox + 0.75 * k, 0.5 * k, ox + W - 0.5 * k, H - 0.5 * k);   // SBPS-1: outer border 0.25 in inside the paper edge; SBPS-4: none on the half-size print (the inner border frames it)
-    const ty = 0.5 * k, th = TBH(S.paper) * k, x1 = ox + W - 0.5 * k; D.line(tb, ox + 0.75 * k, ty + th, x1, ty + th);
-    /* SBELB (2026-12-04): paper B, the cells spread over the inner border's width (0.75 in to the paper width less 0.5 in; they were scaled
-       from the left paper edge, the PROJECT cell's texts 0.2 in left of the inner border) and the footer in lines within the PROJECT cell (it ran
-       across the PROJECT NO. cell's line); paper D as before */
-    const sx = pw / 34, pB = S.paper === 'B', cX = cx => pB ? ox + (0.75 + (cx - 0.75) * (pw - 1.25) / 32.75) * k : ox + cx * k * sx;
-    /* SBTB (2026-12-04): paper B, the title block 1.3 in tall (was 2.6 in, paper D's): labels 0.08 in high (were 0.1 in), values 0.12 in
-       (were 0.18 in) in up to two lines within their cell (wrapped where wider than the cell less 0.3 in; a value of more lines at 0.09 in),
-       the footer 0.07 in (was 0.08 in) in lines 0.11 in apart at the bottom of the PROJECT cell; same cells, same texts; paper D as before */
-    if (!pB) cells.forEach(([cx, lb, val], i) => { const xx = cX(cx); if (i) D.line(tb, xx, ty, xx, ty + th); D.text(tb, xx + 0.15 * k, ty + th - 0.35 * k, 0.1 * k, lb); D.text(tb, xx + 0.15 * k, ty + 1.0 * k, 0.18 * k, String(val).toUpperCase()); });
-    else cells.forEach(([cx, lb, val], i) => { const xx = cX(cx), xn = i + 1 < cells.length ? cX(cells[i + 1][0]) : x1; if (i) D.line(tb, xx, ty, xx, ty + th);
-      D.text(tb, xx + 0.12 * k, ty + th - 0.2 * k, 0.08 * k, lb); const v = String(val).toUpperCase(), ww = xn - xx - 0.3 * k; let hv = 0.12, L = wrapLines(v, hv * k, ww);
-      if (L.length > 2) { hv = 0.09; L = wrapLines(v, hv * k, ww); }   // a value of three lines or more at 0.09 in
-      L.forEach((t, j) => D.text(tb, xx + 0.12 * k, ty + (L.length > 1 ? 0.84 : 0.7) * k - j * 1.6 * hv * k, hv * k, t)); });
+    const x1 = ox + W - 0.5 * k, y0 = 0.5 * k, tw = TBW(S.paper) * k, th = TBH2(S.paper) * k, x0 = x1 - tw, bh = 0.55 * u * k, lc = x0 + 2.3 * u * k;
+    D.line(tb, x0, y0, x0, y0 + th); D.line(tb, x0, y0 + th, x1, y0 + th); D.line(tb, x0, y0 + bh, x1, y0 + bh); D.line(tb, lc, y0 + bh, lc, y0 + th);
+    const T = (x, y, hh, t, j) => D.text(tb, x, y, hh * u * k, String(t).toUpperCase(), j || 0), UL = (x, y, hh, t) => { T(x, y, hh, t); D.line(tb, x, y - 0.035 * u * k, x + X_().str(t).length * 0.9 * hh * u * k, y - 0.035 * u * k); };
+    // left column: DESIGNED BY, CHECKED BY, DATE (labels underlined, as the MassDOT title block)
+    [['DESIGNED BY', pj.designer || '-'], ['CHECKED BY', pj.checker || '-'], ['DATE', C.date]].forEach(([lb, v], i) => { const yy = y0 + th - (0.32 + i * 0.68) * u * k;
+      UL(x0 + 0.15 * u * k, yy, 0.09, lb); T(x0 + 0.15 * u * k, yy - 0.24 * u * k, 0.11, wrapLines(String(v).toUpperCase(), 0.11 * u * k, 2.0 * u * k)[0]); });
+    // middle: project, sheet title, scale
+    const mx = (lc + x1) / 2, mw = x1 - lc - 0.3 * u * k, fitH = (t, hh) => { let q = hh; while (q > 0.07 && tWs(t, q * u * k) > mw) q -= 0.01; return q; };
+    const pn = String(pj.name || '').toUpperCase(), ti = String(S.title).toUpperCase(), sc = scaleName(k) + (S.half ? ' (HALF SIZE)' : '');
+    if (pn) T(mx, y0 + th - 0.42 * u * k, fitH(pn, 0.16), pn, 1);
+    T(mx, y0 + bh + 0.92 * u * k, fitH(ti, 0.2), ti, 1);
+    T(mx - 0.08 * u * k, y0 + bh + 0.32 * u * k, 0.11, 'SCALE:', 2); T(mx, y0 + bh + 0.32 * u * k, 0.11, sc);
+    // bottom band: SHEET n OF N SHEETS, project number
+    const yb = y0 + 0.17 * u * k; T(x0 + 0.15 * u * k, yb, 0.2, `SHEET ${S.n} OF ${S.of} SHEETS`);
+    if (pj.number) T(x1 - 0.15 * u * k, yb, 0.14, `PROJECT NO. ${pj.number}`, 2);
     const foot = `GENERATED BY STEEL BRIDGE DESIGN ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
       + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : '');   // SBPS-3: half-size print (opt.half)
-    if (!pB) D.text(tb, ox + 0.9 * k, ty + 0.25 * k, 0.08 * k, foot);
-    else { const L = wrapLines(foot, 0.07 * k, cX(cells[1][0]) - ox - 1.0 * k); L.forEach((t, i) => D.text(tb, ox + 0.87 * k, ty + 0.1 * k + (L.length - 1 - i) * 0.11 * k, 0.07 * k, t)); }   // SBTB: 0.07 in, 0.11 in apart
-    return { n: S.n, title: S.title, id: S.id, k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper };
+    const L = wrapLines(foot, 0.07 * k, x0 - ox - 1.2 * k); L.forEach((t, i) => D.text(tb, ox + 0.9 * k, 0.6 * k + (L.length - 1 - i) * 0.11 * k, 0.07 * k, t));
+    return { n: S.n, title: S.title, id: S.id, k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper, tb: [x0, y0, x1, y0 + th] };
   }
 
   /* build(G, RS, opt): the sheet set of model G (SBDDrawings.model) with the results RS (results(); null: the sheets that need them are
@@ -911,7 +930,7 @@
      the SCALE cell says "(HALF SIZE)", the footer gives the print's scale 1:2k and the outer border is left out (SBPS-4); the Drawings tab's Print buttons on paper D, SBPS-3) }.
      Returns { D, sheets: [{ n, id, title, k, W, H, ox, i0, iC (title block start), i1, over }], miss: [[what, why]], Q (quantities) } */
   function build(G, RS, opt) {
-    opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true });   // DIM16; LDRA (2026-12-02): arrowheads on the dimensions (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
+    opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true, font: 'romans' });   // MDSTY (2026-12-10): the DXF text style in RomanS (the MassDOT bridge text font);   // DIM16; LDRA (2026-12-02): arrowheads on the dimensions (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     DW().fills.attach(D, opt.fill || DW().fills.modeOf(P));   // SFIL: the section fills of the project's setting (opt.fill: a mode in its place)
     const FS = fn => (D_, C_) => DW().fills.scope(D_, () => fn(D_, C_));   // SFIL: a detail drawn in a fill scope
     const C = { G, RS, P, o: opt, list: [], miss: [], date: opt.date || new Date().toISOString().slice(0, 10) }, list = [], skip = (w, why) => C.miss.push([w, why]);
@@ -991,5 +1010,5 @@
     return { D, sheets, miss: C.miss, Q: quantities(G, RS) };
   }
 
-  window.SBDSheets = { PAPER, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecBlocks, BARN };
+  window.SBDSheets = { PAPER, AREA, pen, penLw, TBW, TBH2, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecBlocks, BARN };
 })();

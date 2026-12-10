@@ -41,8 +41,9 @@
        D.toDXF(opt) -> the DXF text (opt.ltscale: $LTSCALE, default 1)
      SharedDxf.toSVG(D, opt) -> '<svg ...>' of entities opt.i0..opt.i1 (default all); opt: { width, pad, bg, cls, title, frame }
                              (frame [x0, y0, x1, y1]: the viewBox is exactly that rectangle instead of the entities' extents plus pad); a text's \U+XXXX escapes (str) are drawn as their characters
-     SharedDxf.viewer(host, svg, opt) (browser) the SVG in host with pan and zoom by its viewBox: wheel about the cursor, drag, pinch,
-                             double-click / double-tap to fit, on-canvas + / - / Fit; returns { level, set, zoom, fit }
+     toSVG opt.pen = { k, lw(layer, colour) }  (MDSTY, 2026-12-10; opt-in) black lines and text, each line pen width (paper in; lw, else
+                             SharedDxf.PEN_LW by colour) x k (plot scale) wide; a whole-word CL in a text drawn as the centerline symbol
+     drawing({ font })      (MDSTY; opt-in) the font file of the DXF's STANDARD text style ('romans'; default 'txt')
      SharedDxf.viewer(host, svg, opt) (browser) the SVG in host with pan and zoom by its viewBox: wheel about the cursor, drag, pinch,
                              double-click / double-tap to fit, on-canvas + / - / Fit; returns { level, set, zoom, fit }
      SharedDxf.sheetSVG(D, s, opt)  one sheet as an SVG whose viewBox is exactly its sheet border: s = { i0, i1, ox, W, H, title } (a sheet
@@ -149,7 +150,8 @@
   function drawing(opt) {
     opt = opt || {};
     const D = { E: [], L: {}, lt: {}, ds: {}, px: opt.prefix || '', h: 1, k: 1, fmt: opt.fmt || fmtFtIn, close: !!opt.close };
-    if (opt.dimArrows) D.dimArrows = true;   // LDRA (2026-12-02): filled arrowheads on the dimensions instead of ticks (opt-in; default off: ticks as before)
+    if (opt.dimArrows) D.dimArrows = true;
+    if (opt.font) D.font = String(opt.font);   // MDSTY (2026-12-10): the STANDARD text style's font file (opt-in, e.g. 'romans'; default 'txt' as before)   // LDRA (2026-12-02): filled arrowheads on the dimensions instead of ticks (opt-in; default off: ticks as before)
     D.layer = (n, color, lt) => { const nm = (D.px + n).toUpperCase(); if (!D.L[nm]) D.L[nm] = { color: color == null ? 7 : color, lt: lt || 'CONTINUOUS' }; return nm; };
     D.ltype = base => { const b = String(base || 'CONTINUOUS').toUpperCase(); if (!BASE_LT[b] || b === 'CONTINUOUS') return 'CONTINUOUS';
       const nm = `${b}_${num(D.k).replace('.', 'P')}`; if (!D.lt[nm]) D.lt[nm] = BASE_LT[b].map(v => v * D.k * 0.4); return nm; };
@@ -229,7 +231,7 @@
     g(0, 'ENDTAB');
     const lays = [['0', { color: 7, lt: 'CONTINUOUS' }], ...Object.entries(D.L).filter(([nm]) => nm !== '0')];
     g(0, 'TABLE'); g(2, 'LAYER'); g(70, lays.length); lays.forEach(([nm, q]) => { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, q.color); g(6, q.lt); }); g(0, 'ENDTAB');
-    g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 0.2); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB');
+    g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 0.2); g(3, D.font || 'txt'); g(4, ''); g(0, 'ENDTAB');
     const dss = [['STANDARD', { k: 1, t: 0.18 }], ...dsUsed.map(nm => [nm, D.ds[nm]])];
     g(0, 'TABLE'); g(2, 'DIMSTYLE'); g(70, dss.length);
     dss.forEach(([nm, q]) => { g(0, 'DIMSTYLE'); g(2, nm); g(70, 0); g(3, ''); g(4, ''); g(5, ''); g(6, ''); g(7, ''); g(40, num(q.k)); g(41, q.a ? num(q.a) : 0.07); g(42, 0.06); g(43, 0.38); g(44, 0.12);
@@ -253,19 +255,30 @@
 
   /* ---------- SVG preview of the same entities ---------- */
   const ACI = { 1: '#d22', 2: '#a07800', 3: '#1a8a3a', 4: '#08808a', 5: '#1f4fc4', 6: '#a3229a', 7: '#17212b', 8: '#6b7280', 9: '#9ca3af', 30: '#c96a10' };
+  /* MDSTY (2026-12-10): pen widths in paper inches by AutoCAD colour for opt.pen (from the MassDOT standard lineweights, 0.00197 to 0.0315 in):
+     5 blue (main members) 0.0197, 3 green, 4 cyan, 30 orange 0.0138, 1 red, 2 yellow, 6 magenta 0.0098, 7 (text, dimensions) 0.0071, 8, 9 grays 0.0051 */
+  const PEN_LW = { 1: 0.0098, 2: 0.0098, 3: 0.0138, 4: 0.0138, 5: 0.0197, 6: 0.0098, 7: 0.0071, 8: 0.0051, 9: 0.0051, 30: 0.0138 };
   function toSVG(D, opt) {
     opt = opt || {}; const i0 = opt.i0 || 0, i1 = opt.i1 == null ? D.E.length : opt.i1, b = bbox(D.E, i0, i1);
     if (!isFinite(b[0])) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>';
     const pad = opt.pad != null ? opt.pad : 0.02 * Math.max(b[2] - b[0], b[3] - b[1]), F = opt.frame;
     const x0 = F ? F[0] : b[0] - pad, y1 = F ? F[3] : b[3] + pad, W = F ? F[2] - F[0] : b[2] - b[0] + 2 * pad, H = F ? F[3] - F[1] : b[3] - b[1] + 2 * pad;
     const X = x => +(x - x0).toFixed(3), Y = y => +(y1 - y).toFixed(3), sw = Math.max(W, H) / 1500;
-    const col = l => ACI[(D.L[l] || {}).color] || ACI[7], esc = s => String(s).replace(/\\U\+([0-9A-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%d/g, '°').replace(/%%c/g, 'Ø').replace(/%%p/g, '±').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    /* MDSTY (2026-12-10, engineer: drawings to the MassDOT drafting style; opt-in, opt.pen): black lines and text, each line as wide as its
+       layer's pen in paper inches times the plot scale pen.k (pen.lw(layer name, colour) -> in, else PEN_LW by colour; a monochrome plot by
+       colour, as a CAD plot style table does), and a whole-word CL in a text drawn as the centerline symbol. Fills and hatching (bg entities and translucent SOLIDs) keep their layer
+       colours (engineer 2026-12-10: keep the coloured fills and hatch option); opaque SOLIDs (arrowheads) are black.
+       Without opt.pen: as before (layer colours, one width). */
+    const PN = opt.pen, lwOf = l => { const c = (D.L[l] || {}).color, v = PN.lw && PN.lw(l, c); return (v != null ? v : PEN_LW[c] != null ? PEN_LW[c] : 0.007) * (PN.k || 1); };
+    const colF = l => ACI[(D.L[l] || {}).color] || ACI[7], col = l => PN ? '#000' : colF(l), esc0 = s => String(s).replace(/\\U\+([0-9A-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%d/g, '°').replace(/%%c/g, 'Ø').replace(/%%p/g, '±').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = PN ? s => esc0(s).replace(/(^|[^A-Za-z0-9])CL(?![A-Za-z0-9])/g, '$1\u2104') : esc0;
+    const swOf = l => PN ? lwOf(l) : sw;
     const dash = lt => { if (!lt || lt === 'CONTINUOUS') return ''; const p = D.lt[lt] || BASE_LT[lt.split('_')[0]] || []; return p.length ? ` stroke-dasharray="${p.map(v => +Math.max(Math.abs(v), sw).toFixed(3)).join(' ')}"` : ''; };
     const anc = j => j === 1 ? ' text-anchor="middle"' : j === 2 ? ' text-anchor="end"' : '';
     const txt = (e, c) => `<text x="${X(e.pts[0][0])}" y="${Y(e.pts[0][1])}" font-size="${+e.hh.toFixed(3)}" fill="${c}"${anc(e.j)}${e.rot ? ` transform="rotate(${+(-e.rot).toFixed(3)} ${X(e.pts[0][0])} ${Y(e.pts[0][1])})"` : ''}>${esc(e.s)}</text>`;
     const parts = [], fills = [], fo = opt.fill != null ? opt.fill : 0.4;
     const pts = q => q.map(p => `${X(p[0])},${Y(p[1])}`).join(' ');
-    for (let i = i0; i < i1; i++) { const e = D.E[i], c = e.bg && e.sc ? e.sc : col(e.l), st = `stroke="${c}" stroke-width="${+sw.toFixed(4)}" fill="none"${dash(e.lt)}`;
+    for (let i = i0; i < i1; i++) { const e = D.E[i], fl = e.bg || (e.t === 'SOLID' && !e.op), c = e.bg && e.sc ? e.sc : fl ? colF(e.l) : col(e.l), st = `stroke="${c}" stroke-width="${+swOf(e.l).toFixed(4)}" fill="none"${dash(e.lt)}`;
       if (e.bg) { if (e.np) continue;   // SFIL: a background entity (behind everything, in order): a fill at its own opacity, a hatch line (thin: 0.35 of a line), a dot
         const st = `stroke="${c}" stroke-width="${+(0.35 * sw).toFixed(4)}" fill="none"`;
         if (e.t === 'SOLID') fills.push(`<polygon points="${pts(e.pp || e.pts)}" fill="${c}" fill-opacity="${e.fo != null ? e.fo : fo}" stroke="none"/>`);
@@ -281,7 +294,7 @@
       else if (e.t === 'ARC') { const [cx, cy] = e.pts[0], r = e.r, a0 = e.a0 * Math.PI / 180, a1 = e.a1 * Math.PI / 180, sweep = ((e.a1 - e.a0) % 360 + 360) % 360;
         parts.push(`<path d="M${X(cx + r * Math.cos(a0))} ${Y(cy + r * Math.sin(a0))}A${+r.toFixed(3)} ${+r.toFixed(3)} 0 ${sweep > 180 ? 1 : 0} 0 ${X(cx + r * Math.cos(a1))} ${Y(cy + r * Math.sin(a1))}" ${st}/>`); }
       else if (e.t === 'TEXT') parts.push(txt(e, c));
-      else if (e.t === 'DIM') dimGeo(e).g.forEach(q => parts.push(q.t === 'TEXT' ? txt(q, c) : q.t === 'SOLID' ? `<polygon points="${q.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" stroke="none"/>` : `<line x1="${X(q.pts[0][0])}" y1="${Y(q.pts[0][1])}" x2="${X(q.pts[1][0])}" y2="${Y(q.pts[1][1])}" stroke="${c}" stroke-width="${+sw.toFixed(4)}"/>`)); }
+      else if (e.t === 'DIM') dimGeo(e).g.forEach(q => parts.push(q.t === 'TEXT' ? txt(q, c) : q.t === 'SOLID' ? `<polygon points="${q.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" stroke="none"/>` : `<line x1="${X(q.pts[0][0])}" y1="${Y(q.pts[0][1])}" x2="${X(q.pts[1][0])}" y2="${Y(q.pts[1][1])}" stroke="${c}" stroke-width="${+swOf(e.l).toFixed(4)}"/>`)); }
     const w = opt.width ? ` width="${opt.width}"` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+W.toFixed(3)} ${+H.toFixed(3)}"${w}${opt.cls ? ` class="${opt.cls}"` : ''} font-family="Arial, Helvetica, sans-serif" preserveAspectRatio="xMidYMid meet">${opt.title ? `<title>${esc(opt.title)}</title>` : ''}${opt.bg ? `<rect width="100%" height="100%" fill="${opt.bg}"/>` : ''}${fills.join('')}${parts.join('')}</svg>`;
   }
@@ -451,5 +464,5 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
 
-  window.SharedDxf = { drawing, toSVG, sheetSVG, sheetBorder, SHEET_INSET, printSheets, PRINT_NOTE, viewer, str, frac, fmtIn, fmtFtIn, fmtFtIn16, runText, num, dimGeo, bbox, parse, validate, download, ACI };
+  window.SharedDxf = { drawing, toSVG, sheetSVG, sheetBorder, SHEET_INSET, printSheets, PRINT_NOTE, viewer, str, frac, fmtIn, fmtFtIn, fmtFtIn16, runText, num, dimGeo, bbox, parse, validate, download, ACI, PEN_LW };
 })();
