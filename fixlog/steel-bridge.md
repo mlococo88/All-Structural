@@ -14495,3 +14495,8 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - `QUICK=1 node tests/engine/run.mjs` of every test that loads drawings.js / sheets.js (85 files) before the re-record: only the hash and
   title-x tests failed; after: `sb-section-fills`, `dxf-sheets`, `sb-mdsty3` pass. Rendered sheets checked by eye (plan, elevation, section,
   cross-frames, bearing stiffeners, girder sections, splice, transitions).
+
+## 2026-12-10 — RPOPT follow-up: the hybrid-girder smoke test opens the Report options row   [test only]
+
+- Main CI (run 48580362717, 473c35e2) failed in `tests/smoke/steel-bridge-hybrid.mjs` ("listed after Section properties"): it reads the section chips from `#out` innerText, which leaves out the closed `<details id="rp_opts">` (RPOPT). The test now opens the row first, as the other report smoke tests do. No app code changed.
+- Checked: hybrid and the other 14 steel smoke tests that open the Report tab and were not run for RPOPT all pass (summary on a re-run alone: its first run timed out at 10 s under 4 parallel browsers).
