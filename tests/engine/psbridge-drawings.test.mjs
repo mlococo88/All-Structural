@@ -39,7 +39,7 @@ test('the sheets: each layout, paper D and B, a valid DXF; every sheet at a scal
     ['S-GRDR', 'S-DECK', 'S-DIMS', 'S-TEXT', 'S-TBLK', 'S-BRDR', 'S-SUPP'].forEach(l => assert.ok(chk.layers.includes(l), `${name}: layer ${l}`));
     B.sheets.forEach(s => { assert.ok(SH.SCALES.includes(s.k), `${name} ${s.id} k ${s.k}`); const [pw, ph] = SH.PAPER[paper], b = B.D.bbox(s.i0, s.i1);
       assert.ok(b[0] >= s.ox - 1e-6 && b[2] <= s.ox + pw * s.k + 1e-6 && b[1] >= -1e-6 && b[3] <= ph * s.k + 1e-6, `${name} ${s.id}: inside its sheet`);
-      if (!s.over) { const d = B.D.bbox(s.i0, s.iC); assert.ok((d[2] - d[0]) / s.k <= pw - 2.25 + 1e-9 && (d[3] - d[1]) / s.k <= SH.AREA_H(paper) + 1e-9, `${name} ${s.id}: fits /* SBTB (2026-12-08): paper B 7.75 in (D 17.45 in as before) */`); } });
+      if (!s.over) { const d = B.D.bbox(s.i0, s.iC); const Ar = SH.AREA(paper), dw = (d[2] - d[0]) / s.k, dh = (d[3] - d[1]) / s.k; assert.ok((dw <= Ar.aw + 1e-9 && dh <= Ar.ah1 + 1e-9) || (dw <= Ar.aw2 + 1e-9 && dh <= Ar.ah + 1e-9), `${name} ${s.id}: fits /* SBTB (2026-12-08): paper B 7.75 in (D 17.45 in as before) */`); } });
     assert.deepEqual(J(B.miss.filter(q => !/^(DIAPHRAGM DETAILS|DECK REINFORCEMENT)/.test(q[0]))), [], `${name}: nothing left out (part 2 drawn; H3: no diaphragms or deck design in these layouts)`);
   }
 });
@@ -75,7 +75,7 @@ test('the framing plan is the plan figure: girder lines, support lines, diaphrag
     // the support line of each support at its skew
     E.filter(e => e.l === 'S-SUPP').forEach((e, k) => { const [a, b] = e.pts, th = Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI; close(Math.abs(th), Math.abs(m.supports[k].skew), 'skew'); });
     const T = B.D.E.slice(s.iC, s.i1).filter(e => e.t === 'TEXT').map(e => e.s);
-    assert.ok(T.includes(`${s.n} OF ${B.sheets.length}`) && T.includes('FRAMING PLAN') && T.some(t => t.startsWith(SH.SCALE_NAME[s.k].replace(/"/g, '"'))), T.join('|'));
+    assert.ok(T.includes(`SHEET ${s.n} OF ${B.sheets.length} SHEETS`) && T.includes('FRAMING PLAN') && T.some(t => t.startsWith(SH.SCALE_NAME[s.k].replace(/"/g, '"'))), T.join('|'));
     if (P.project.name) assert.ok(T.includes(X.str(P.project.name.toUpperCase())), 'project name');
   }
 });
