@@ -12246,3 +12246,13 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - Curb 12 × 9 in with a railing on the left, 18 × 42 in rectangular barrier (geometry) and a 6 ft × 8 in sidewalk with a fence on the right: A = 108, 756, 576 in²; railing 2 × 120 = 240 LF, $36,000.
   - Before: the estimate priced the girders only (total $194,884.65 for this project at the defaults). After: the girders unchanged, plus the other items.
 - **Tests:** `tests/engine/psbridge-costest.test.mjs` (new test, the check case above; loads `shared/barrier.js`); `tests/smoke/ps-bridge-costs.mjs` (the new card, keys and defaults, the deck price saved, the other items and the total on the Cost estimate tab).
+
+## 2026-12-10 — RHMIN — RIDOT minimum haunch 2 in (shared owner geometry rule) is a "shall" row   [CALCULATION CHANGE, §4: a new check]
+### Where / before / after
+- `engine/ownergeo.js` `SHALL`. Before: `RIDOT: ['deck.oh']`. After: `RIDOT: ['deck.oh', 'deck.hmin']`.
+- The rule is new in `shared/owner-geometry.js` (fixlog/shared-owner-geometry.md RHMIN): RIDOT BDM (April 2026) 6.5.1, 9.4.6, haunch ≥ 2 in for a
+  cast-in-place deck (this app's t_h of the deck types).
+### Check case
+- RIDOT, CIP deck, t_h = 1.5 in: warning "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).", a shall exceedance; t_h = 2 in: none.
+### How verified
+- `QUICK=1 node tests/engine/run.mjs psbridge-owner-geo psbridge-model owner-geometry`, smoke `ps-bridge-owner-geo`.

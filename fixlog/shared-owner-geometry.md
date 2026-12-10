@@ -67,3 +67,25 @@ The steel fascia depth d = D + t_ft + t_fb (fixlog/steel-bridge.md); the bridge 
 from the fascia beam ℄; the MassDOT overhanging sidewalk slab = total deck + sidewalk thickness; the MassDOT 3.6.1.3 L of a continuous span = the
 span length (conservative); the AASHTO table row of a spread box beam and a NEXT = precast I-beams; PS beam kinds (a CTDOT box butted when
 12 S − w ≤ 6 in); each number once (the steel owner-rules rows pinned equal by a test, above).
+
+## 2026-12-10 — RHMIN — RIDOT minimum haunch 2 in as an owner geometry warning   [CALCULATION CHANGE, §4: a new check; no computed design value changes]
+### Problem
+- Engineer, 2026-12-10: "they require 2 in min haunch" (RIDOT). The RIDOT rules had no haunch minimum, so a haunch under 2 in was not
+  flagged and did not appear in the Steel Bridge Summary's "Owner approvals / waivers needed".
+### Where / before / after
+- `RULES`, after the RIDOT `br.width` row. Before: no RIDOT haunch rule. After (new row):
+  `{ owner: 'RIDOT', id: 'deck.hmin', sec: '6.5.1, 9.4.6', applies: ALL, value: { min: 2 }, text: 'Minimum haunch 2 in (top of the girder to the bottom of the slab); a smaller haunch is a deviation from the BDM', run: haunchRidot }`.
+- New function `haunchRidot(r, G, C)` (before `nbCtdot`): cast-in-place decks only (`G.deck.cip`), h = `G.deck.haunch`; worked step
+  `ridot.haunch` (h ≥ 2.0 OK, h < 2.0 WARNING) and, when h < 2 − 1e-9, `C.warn('ridot.haunch', 'Haunch h in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6).')`.
+- Level: a warning (the apps list it as a "shall" row: Steel Bridge `engine/owners.js` RIDOT `deck.hmin` kind 'shall-check', value 2;
+  PS Bridge `engine/ownergeo.js` `SHALL.RIDOT` gains 'deck.hmin').
+### Governing provision
+- RIDOT LRFD Bridge Design Manual (April 2026), 6.5.1 and 9.4.6: the haunch, 2 in minimum.
+### Check case (tests/engine/owner-geometry.test.mjs, tests/engine/sb-owner-geo.test.mjs)
+- RIDOT, CIP deck, h = 1.50 in: 1.50 < 2.0 → WARNING, "Haunch 1.50 in is less than the RIDOT minimum 2 in (RIDOT BDM 6.5.1, 9.4.6)." Before: no warning.
+- h = 2.00 in: 2.00 ≥ 2.0 → OK, no warning (before and after). MassDOT with h = 1.50 in: no RIDOT warning.
+### How verified
+- `QUICK=1 node tests/engine/run.mjs owner-geometry sb-owner-geo sb-hps psbridge-owner-geo ownerdef-msg ped-owner sb-deck loads psbridge-model sheets sb-gsec`
+  (all pass), smokes `steel-bridge-owner-geo`, `ps-bridge-owner-geo`. No other rule's result changes (the RIDOT step list gains one step).
+### Tools that load it
+Steel Bridge Design (`apps/steel-bridge/index.html`) and PS Bridge (`apps/ps-bridge/index.html`).
