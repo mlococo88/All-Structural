@@ -305,6 +305,7 @@ table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-siz
         <button type="button" id="sum_rerun" title="Run every module of every girder again">Re-run all</button>
         <a href="#" id="sum_rpt" title="The Report tab, every girder: the governing ratios of each girder with the work of each girder's report">Report: every girder</a></div>${gaOff}${gaBox}
       <p class="note" id="sum-ga-note">Auto-update (one box per check group, also beside each card of the left check summary; on by default, kept in this browser): with a box off, an input change does not recompute that group. Its cells and card show OUT OF DATE (no value), its output tab shows its results as out of date with Update now, and the verdict reads NOT UPDATED instead of PASS until it is updated (a FAIL or REVIEW of the groups that are current still shows). Update now, Re-run all, Run all or a click on its cell computes it for the current inputs. Groups computed together share one box: Flexure and Rating, Shear and Stiffeners, Fatigue and Studs. Deflection off does not skip the girder analysis, which every other group needs. The Report, the Drawings, Auto design and the hand-offs always compute every check from the current inputs, whatever these boxes.</p></div></section>`;
+    h += waiveCard(P, list);   // OWV (2026-12-10): the owner approvals / waivers needed, right after the verdict
     h += gfxCard(P);   // GFXS: near the top, after the verdict
     if (ov.deck && window.SBDDeckUI && window.SBDDeckUI.summaryCard) h += window.SBDDeckUI.summaryCard(ov.deck, ov.deckIn);   // DK (2026-11-23): the deck slab checks of the bridge (only with the deck design on)
     if (ov.hyb) { const hq = ov.hyb, FW = window.SBDModel.webFyOf(P);   // HYB-1 (2026-12-08): the Art. 6.10.1.3 minimum web yield strength of a hybrid project, in the verdict; the web F_y used where limited
@@ -391,6 +392,32 @@ table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-siz
     const li = R.items.map(q => `<li class="og-${shall(q) ? 'red' : q.level === 'warning' ? 'yel' : 'adv'}"><b>${shall(q) ? 'Shall' : q.level === 'warning' ? 'Warning' : 'Advisory'}:</b> ${esc(q.text)}</li>`).join('');
     return `<div class="ogFlag og-${sev}" role="alert" data-ogsev="${sev}"><b class="ogHead"><span aria-hidden="true">⚠</span> ${head}</b> (${esc(R.owner)}; ${cnt}; not in the verdict) — ${a.tab}${a.short ? '' : `<ul>${li}</ul>`}</div>`;
   }
-  window.SBDSummaryUI = { render, ogFlag, state, start, subscribe, focus, gotoCell, txt, rowSel, sync, pending,
+  /* OWV (2026-12-10, engineer: "add a feature ... indicating what waivers or approvals we need from the bridge owner ... everything where we
+     don't meet the applicable bridge manual"; scope 2026-12-10: the owner geometry warnings and every check failing an owner-manual rule,
+     even where AASHTO also fails). waiveRows(P, list): [{ sev ('shall' | 'fail' | 'warn'), what, where, ref, tab, gs: [girder labels] }]:
+     the owner geometry warnings (bridge; 'shall' for a 'shall-check' rule, else 'warn') then the girders' items (report/summary.js
+     ownerItems, the same item on several girders once, with their labels). Advisories are not listed (recommendations, not requirements). */
+  function waiveRows(P, list) {
+    const own = ((P.ownerRules || {}).owner) || 'AASHTO'; if (own === 'AASHTO') return null;
+    const O = window.SBDOwners, rows = [];
+    let R = null; try { R = window.SBDOwnerGeo ? window.SBDOwnerGeo.check(P) : null; } catch (e) { R = null; }
+    if (R) R.items.filter(q => q.level === 'warning').forEach(q => { const r = O && O.rule ? O.rule(R.owner, q.rule) : null;
+      rows.push({ sev: r && r.kind === 'shall-check' ? 'shall' : 'warn', what: q.text, where: 'Bridge (cross-section)', ref: r && O.cite ? O.cite(r) : R.edition, tab: 'loads', gs: [] }); });
+    const by = new Map();
+    const byLn = new Map(); list.forEach(G => (G.own || []).forEach(q => { const gl = q.ln != null ? `${G.label} on G${q.ln + 1}` : G.label; if (!byLn.has(gl)) byLn.set(gl, []); byLn.get(gl).push(q); }));
+    byLn.forEach((L, gl) => SM().ownerGroup(L).forEach(q => { const k = [q.mod, q.id, q.title, q.where, q.st].join('|'), z = by.get(k);
+      if (z) { if (!z.gs.includes(gl)) z.gs.push(gl); return; }
+      by.set(k, { sev: q.st === 'fail' ? 'fail' : 'warn', what: `${q.mod}: ${q.id ? q.id + ' ' : ''}${q.title}`, where: q.where, ref: q.ref, tab: q.tab, gs: [gl] }); }));
+    rows.push(...by.values()); return { own, rows, any: list.some(G => G.own) };
+  }
+  function waiveCard(P, list) {
+    const V = waiveRows(P, list); if (!V) return '';
+    const sevT = { shall: 'Not met ("shall")', fail: 'FAIL', warn: 'Warning' };
+    const body = V.rows.length ? `<table class="tbl" id="sum-waive-tbl"><thead><tr><th>Status</th><th>Item (the requirement and this design)</th><th>Where</th><th>Manual</th></tr></thead><tbody>${V.rows.map(r => `<tr class="og-${r.sev === 'warn' ? 'yel' : 'red'}"><td><b>${sevT[r.sev]}</b></td><td>${esc(r.what)} <a href="#" data-sumtab="${r.tab}">§</a></td><td>${esc(r.where)}${r.gs.length ? `${r.where ? '; ' : ''}${esc(r.gs.join(', '))}` : ''}</td><td>${esc(r.ref)}</td></tr>`).join('')}</tbody></table>`
+      : `<p>None${V.any ? '' : ' so far (the girder checks have not run yet: only the cross-section is listed)'}: the design meets every ${esc(V.own)} rule this tool checks.</p>`;
+    return `<section class="sec" id="sum-waive"><div class="secHead">Owner approvals / waivers needed (${esc(V.own)})</div><div class="secBody">${body}
+      <p class="note">Every place this design does not meet a ${esc(V.own)} manual rule the tool checks: the owner geometry warnings (Cross-section) and every check item that is FAIL or Warning under the owner's rule, even where AASHTO also fails. Each row needs a design change or the owner's waiver / approval; where the manual names who approves (e.g. the State Bridge Engineer), the row quotes it. "Not met (shall)" and FAIL: a mandatory requirement; Warning: a provision the tool reports as a warning (a "should", a preferred limit, or an item to review). The same check at several locations is one row (its first three locations and the count). Advisories are not listed. Display only: not in the verdict or the counts. Each § opens the tab that works the item; the same list per girder is in the Report, Summary section.</p></div></section>`;
+  }
+  window.SBDSummaryUI = { render, ogFlag, waiveRows, state, start, subscribe, focus, gotoCell, txt, rowSel, sync, pending,
     gaInit, gaSet, gaOn, gaOk: (k, P) => gaOk(k, P ? pkOf(P) : null), gaStale, gaName, update, onGa: f => { GA.subs.push(f); }, GA_KEY };   // GAU
 })();
