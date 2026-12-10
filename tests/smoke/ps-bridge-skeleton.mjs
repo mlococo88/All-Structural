@@ -70,7 +70,8 @@ check(lay.d.width >= 230 && lay.d.right <= lay.i.left + 1 && lay.i.right <= lay.
 check(/Handling\s*off/.test(await p.textContent('#sbDashCol')) && /Deck\s*off/.test(await p.textContent('#sbDashCol')), 'check summary: Handling and Deck off');
 if (args.shots) await p.screenshot({ path: path.join(args.shots, 'ps-bridge-1400.png') });
 for (const t of ['proj', 'layout', 'xsec', 'gird', 'mat', 'dd', 'loads', 'stress', 'own', 'ad']) { await p.click(`#inTabs [data-itab="${t}"]`); check(await p.isVisible(`#inPanes [data-pane="${t}"]`), 'input tab ' + t); }
-for (let i = 0; i < otabs.length; i++) { await p.click(`#tabBar [data-otab]:nth-child(${i + 1})`); check((await p.textContent('#out')).length > 50, 'output tab ' + otabs[i]); }
+// OPOP: each tab is followed by its pop-out arrow, so the tabs are clicked by index among the tabs (not :nth-child)
+for (let i = 0; i < otabs.length; i++) { await p.$$eval('#tabBar [data-otab]', (b, i) => b[i].click(), i); check((await p.textContent('#out')).length > 50, 'output tab ' + otabs[i]); }
 // 2. edit, autosave, reload
 await p.click('#inTabs [data-itab="layout"]');
 await setList(p, '#i_spans\\.lengths', '100, 125, 100');

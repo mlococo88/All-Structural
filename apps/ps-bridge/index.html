@@ -194,6 +194,13 @@
   #hdr h1{font-size:15pt;margin:0;letter-spacing:.4px;font-family:var(--font-ui);font-weight:600;color:#fff;}
   #hdr .byline{font-size:9pt;color:#C7D4E4;margin-top:1px;font-family:var(--font-ui);}
   #hdrBtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  /* OPOP (2026-12-10; the Steel Bridge app's): the pop-out arrow beside each output tab, and the results-only window (body.sbPop, index.html?popout=<tab>) */
+  #tabBar button.otPop{border:none;background:none;box-shadow:none;padding:2px 4px 0 0;margin-left:-2px;font-size:9pt;line-height:1;color:#64748b;cursor:pointer;align-self:center}
+  #tabBar button.otPop:hover,#tabBar button.otPop:focus-visible{color:var(--color-primary)}
+  body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit,body.sbPop #hdrBtns,body.sbPop #tabBar button.otPop{display:none!important}
+  body.sbPop #outputPanel{flex:1 1 100%;max-width:none}
+  #popBar{font-family:var(--font-ui);font-size:9pt;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;padding:5px 9px;margin:8px 0 0;color:#1E3A8A}
+  @media print{#popBar{display:none!important}}
   #hdrUR{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;}
   #hdr .allToolsLink{font-size:8.5pt;color:#C7D4E4;text-decoration:none;font-family:var(--font-ui);}
   #hdr .allToolsLink:hover{color:#fff;text-decoration:underline;}
@@ -475,7 +482,13 @@
   const HOUI = window.PSBHandoffUI;   // 2026-11-14 (item 12): the Hand-offs card
   const hoCell = () => { const c = BR.hasTypes(P) ? BR.shown(P) : null; return c ? Object.assign({ label: P.types[c.k].label }, c) : null; };
   const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const store = (() => { try { const k = '__psb2_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
+  /* OPOP (2026-12-10; the Steel Bridge app's, engineer: "make that standard across all my apps"): index.html?popout=<output tab>: a results-only
+     window of that tab (opened by the arrow beside each output tab name). It reads the project the main window autosaves (localStorage, one
+     origin for every file:// page in Chrome / Edge) and follows it (storage events); it never writes: its storage is read-only (no autosave,
+     no saved-project list change, no UI key, no cloud sync). */
+  const POP = (() => { try { const m = /[?&]popout=([A-Za-z0-9_-]+)/.exec(location.search || ''); return m ? m[1] : null; } catch (e) { return null; } })();
+  const roStore = s => ({ getItem: k => s.getItem(k), setItem: () => {}, removeItem: () => {}, key: i => s.key(i), get length() { return s.length; } });
+  const store = (() => { try { if (POP) { localStorage.getItem('psb2.ui'); return roStore(localStorage); } const k = '__psb2_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
   const memStore = { getItem: () => null, setItem: () => {}, removeItem: () => {} }, LS = store || memStore;
   const L = M.load(LS);
   let P = L.project, autosave = !L.noAutosave, autoFailed = false, errs = [];
@@ -499,6 +512,7 @@
     ['flex', 'Flexure'], ['shear', 'Shear'], ['end', 'End zone & hold-down'], ['camb', 'Camber & deflection'], ['hand', 'Handling'], ['deck', 'Deck'],
     ['rt', 'Rating'], ['rpt', 'Report'], ['dwg', 'Drawings'], ['ad', 'Auto design'], ['cost', 'Cost estimate'], ['cmp', 'Compare'], ['nom', 'Nomenclature'], ['3d', '3D view']];   // cmp, nom: batch G4, G6
   if (!TABS.some(t => t[0] === ui.itab)) ui.itab = 'proj';
+  if (POP && OTABS.some(t => t[0] === POP)) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (the window can still switch tabs)
   if (!OTABS.some(t => t[0] === ui.otab)) ui.otab = 'sum';
   ui.gsub = GS.norm(ui.gsub);   // GSUB (2026-11-25): the Girders & strands sub-tab shown (kept in psb2.ui as itab; a saved ui without it: Girder types)
 
@@ -857,7 +871,7 @@
   const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
   function drawOut() { kvKeep(); drawOut0(); kvApply(); }
   function drawOut0() {
-    $('tabBar').innerHTML = OTABS.map(([k, t]) => `<button type="button" role="tab" data-otab="${k}" aria-selected="${ui.otab === k}">${t}</button>`).join('');
+    $('tabBar').innerHTML = OTABS.map(([k, t]) => `<button type="button" role="tab" data-otab="${k}" aria-selected="${ui.otab === k}">${t}</button>${POP ? '' : `<button type="button" class="otPop" data-otpop="${k}" title="Open ${esc(t)} in a new window (results only; it follows the project open here, and can be moved to another screen)" aria-label="Open ${esc(t)} in a new window">\u2197</button>`}`).join('');   // OPOP: the arrow
     let h = '';
     if (L.note) h += `<div class="alert err">${esc(L.note)}</div>`;
     h += secNotice();   // PS-31: the old box / voided slab section corrected (or removed)
@@ -920,7 +934,11 @@
   const gotoOut = t => { if (WI.isOn()) WI.set(false); ui.otab = t; saveUi(); drawOut(); outTop0(); };   // WIDE: an output tab needs the output panel: wide mode off first
   /* gotoStep(tab, id): that output tab, then the worked step id with its topic opened (the check summary chips, PR 2c-1) */
   const gotoStep = (t, id) => { gotoOut(t); if (id) { const el = window.SharedSteps.reveal($('out'), id); if (el) el.scrollIntoView({ block: 'center' }); } };
-  $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-otab]'); if (b) gotoOut(b.dataset.otab); });
+  $('tabBar').addEventListener('click', e => { const a = e.target.closest('[data-otpop]');   // OPOP: the arrow opens that tab in a new results-only window (any number of them)
+    if (a) { e.preventDefault(); const u = location.href.split('#')[0].split('?')[0] + '?popout=' + encodeURIComponent(a.dataset.otpop);
+      const w = window.open(u, 'psbPop_' + a.dataset.otpop + '_' + Date.now(), 'width=1200,height=900');
+      if (!w) alert('The browser blocked the new window: allow pop-ups for this page, then click the arrow again.'); return; }
+    const b = e.target.closest('[data-otab]'); if (b) gotoOut(b.dataset.otab); });
   $('out').addEventListener('click', e => {
     if (LGUI.onOffer(e, LS, () => { goIn('proj'); const c = $('lgCard'); if (c) c.scrollIntoView({ block: 'start' }); })) { drawOut(); return; }   // switch-over (2026-11-28): the old app's designs offered
     if (HOUI.onBar(e, hoCtx)) return;   // the stale banner and the design beam chip above the output tabs (NOMCT: the MCT banners removed)
@@ -1097,7 +1115,7 @@
     deleted: () => { if (cur.id && !LIB.list(LS).some(i => i.id === cur.id)) cur = { id: null, text: null }; syncBar(); },
     changed: () => syncBar(),
     ghNote: v => { const i = vItem(v); return i && v !== i.name ? '<span class="note" data-sp="gh-cell">not synced: a newer saved project has the same name (Rename this one to sync it)</span>' : ''; },
-    ...(store && window.SharedGitHubSync ? { cloud: { tool: 'ps-bridge-app', label: 'Prestressed Bridge Design (new app)', toFile: t => t, store: ghStore,   // no browser storage: no sync
+    ...(store && !POP && window.SharedGitHubSync ? { cloud: { tool: 'ps-bridge-app', label: 'Prestressed Bridge Design (new app)', toFile: t => t, store: ghStore,   // no browser storage: no sync
       fromFile: (j, n) => { const r = M.importJSON(JSON.stringify(j)); if (!r.ok) throw new Error(r.error); r.project.project.name = n; return r.project; } } } : {}) });
   B_EX.addEventListener('click', () => exportFile(P));
   B_IM.addEventListener('click', () => pb.importJSON());   // asks first on unsaved changes, then the file chooser
@@ -1108,7 +1126,7 @@
   document.addEventListener('change', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
   document.addEventListener('blur', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
   document.addEventListener('keydown', e => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = (e.key || '').toLowerCase(), t = e.target;
+    if (POP || !(e.ctrlKey || e.metaKey) || e.altKey) return; const k = (e.key || '').toLowerCase(), t = e.target;   // OPOP: no Undo / Redo in a results window
     if (t && t.dataset && t.dataset.typing) return;   // text being typed in a field: the browser's own undo for that field
     if (document.querySelector('dialog[open]')) return;   // a dialog is open (Saved projects, Save as, Cloud sync)
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
@@ -1126,7 +1144,17 @@
 
   drawInputs(); drawOut(); syncBar();
   WI.init({ changed: on => { drawInputs(); if (!on) drawOut(); } });   // WIDE (2026-11-25): "Widen inputs"; the figures redrawn at the new width
-  if (L.notes && L.notes.length) toast(L.notes.join(' '));   // PR 3a-1 / 3a-4: what the load migrated or restored (stored with the next change)
+  if (L.notes && L.notes.length && !POP) toast(L.notes.join(' '));
+  if (POP) {   // OPOP: the results-only window: a banner, the title, and the main window's changes (project autosave)
+    const bar = document.createElement('div'); bar.id = 'popBar'; bar.setAttribute('role', 'status'); $('outputPanel').insertBefore(bar, $('tabBar'));
+    const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Prestressed Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; };
+    const title = () => { const b = document.querySelector(`#tabBar [data-otab="${ui.otab}"]`); document.title = `${b ? b.textContent.trim() : 'Results'} \u2014 ${clean(P.project && P.project.name) || 'Prestressed Bridge Design'} (results window)`; };
+    stamp(); title(); $('tabBar').addEventListener('click', () => setTimeout(title, 0));
+    let pt = 0; const follow = () => { clearTimeout(pt); pt = setTimeout(() => {
+      const L2 = M.load(store); if (!L2 || !L2.project) return; P = L2.project; snap = JSON.stringify(P);
+      drawInputs(); drawOut(); stamp(); title(); }, 400); };
+    window.addEventListener('storage', e => { if (e.key === M.KEYS.current || e.key === null) follow(); });
+  }   // PR 3a-1 / 3a-4: what the load migrated or restored (stored with the next change)
   /* SECOL (2026-12-10; the Steel Bridge app's, engineer: "on all the output tabs there are many cards, can we make those sections collapsible";
      pending/ps-bridge.md): a click on an output card's header bar (#out .sec > .secHead, not on a link, button or field in it) folds or unfolds
      the card; the folded cards are kept per output tab and card title in the page's own key psb2.secCollapsed ({ "<tab>|<title, numbers as #>": 1 },
@@ -1142,7 +1170,7 @@
       try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } });
     let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; apply(); }); }).observe($('out'), { childList: true, subtree: true });
     apply(); }
-  if (window.PSBDashUI) window.PSBDashUI.init({ el: $('sbDashCol'), store, getP: () => P, errors: () => errs, result: () => { if (errs.length) return null; const rc = result(); return rc.R.error ? null : rc.R; }, all: allResults, run: runState, runCtl, pick, goto: gotoStep, fix: gotoErr, goin: t => goIn(t, panelTop) });
+  if (window.PSBDashUI && !POP) window.PSBDashUI.init({ el: $('sbDashCol'), store, getP: () => P, errors: () => errs, result: () => { if (errs.length) return null; const rc = result(); return rc.R.error ? null : rc.R; }, all: allResults, run: runState, runCtl, pick, goto: gotoStep, fix: gotoErr, goin: t => goIn(t, panelTop) });
 })();
 </script>
 </body>
