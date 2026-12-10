@@ -541,8 +541,16 @@
       // flange-to-web welds and shop transitions (ui/welds.js build, the Welds tab; FW1–FW4, TR1–TR4)
       const WB = withLL(ctx, false, () => window.SBDWeldsUI ? window.SBDWeldsUI.build({ P, g: gi, src: 'analysis' }) : { err: 'ui/welds.js is not loaded.' }); mods['wt' + gi] = WB;
       if (WB.err) { if (!WB.na) take({ ...gm, mod: 'welds', tab: 'wt', id: 'input', title: WB.err, r: Infinity, fail: true }); } else lists(WB.C, 'welds', 'wt');   // ROLL (2026-11-23): na = a girder of rolled shapes only (no flange-to-web weld to check): not a failure
-      // live load deflection (optional, 2.5.2.6.2) only when the analysis settings ask for it: reported, not a pass/fail here
-      if (R.lld) R.lld.forEach(q => { if (!q.ok) warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in > L/${q.ratio}` }); });
+      // live load deflection (2.5.2.6.2) only when the analysis settings ask for it. ADLLD (2026-12-10, engineer: "the auto design still fails
+      // deflection"): where an owner rule makes the limit mandatory (engine/analysis.js status 'fail': RIDOT, MassDOT; SBDLV) it is a check here
+      // (SA3, ratio Δ_LL / (L/n), module analysis: a plate check), and its ratio drives the bottom flange area at the stations of the span (the
+      // stiffness: Δ_LL ∝ 1/I, the bottom flange the most effective plate of the composite section). Optional (AASHTO, CTDOT: 'review') or over
+      // only the owner's preferred limit ('warn'): reported, not a pass/fail, as before.
+      if (R.lld) { const sp = supsOf(P), gx = AN().grid(P.spans.lengths.map(Number)).xs;
+        R.lld.forEach(q => { if (q.ok && q.status !== 'fail') return;
+          if (q.status !== 'fail') { warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in > L/${q.ratio}` }); return; }
+          const r = q.lim > 0 ? q.d / q.lim : Infinity, o = { ...gm, mod: 'analysis', tab: 'defl', id: 'SA3', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in against L/${q.ratio} = ${(+q.lim).toFixed(3)} in (${q.own && q.own.cite ? q.own.cite : 'owner rule'})`, r, x: q.x, fail: true };
+          take(o); if (isFinite(r)) gx.filter(x => x >= sp[q.k] - 1e-6 && x <= sp[q.k + 1] + 1e-6).forEach(x => hits.push({ ...o, x, part: 'bot', fail: false })); }); }
     }
     return { pass: !fails.length, ratio: gov ? gov.r : 0, gov, hits, fails, warns, nStiff: Math.round(nStiff), mods, modGov, propW };
   }

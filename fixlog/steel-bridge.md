@@ -14364,3 +14364,31 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ### How verified
 - Engine tests: autodesign-dia, -types, -joint, -vars, -bay, -unstf, -warn, -grade, crossframes, framing, sb-dia-*, sb-diaphragm, autodesign-cpfit (QUICK): pass after the two test updates above.
 - Re-run of auto design on three real projects (kept outside this repo) that were blocked by CFE / CFD: see the PR.
+
+## 2026-12-10 — ADLLD — Auto design sizes for an owner-mandated live load deflection limit   [design search; no formula changed]
+### Problem
+- Engineer, 2026-12-10: "the auto design for Kings Factory still fails deflection" (a RIDOT project). Auto design (`evaluate`) only listed a live load deflection over its limit as a warning ("optional, 2.5.2.6.2 … not a pass/fail here"), although under an owner rule (RIDOT, MassDOT; SBDLV) the Deflection tab and the Summary report it as FAIL. Applied designs could then fail SA3.
+### Where / before / after
+- `engine/autodesign.js` `evaluate` (anchor `ADLLD (2026-12-10`). Before:
+  `if (R.lld) R.lld.forEach(q => { if (!q.ok) warns.push({ ...gm, mod: 'analysis', id: 'LLD', title: … }); });`
+  After: an `lld` item with status `'fail'` (the owner's mandatory limit, `engine/analysis.js`) is taken as a check `{ mod: 'analysis', tab: 'defl', id: 'SA3', r: Δ_LL / lim, x, fail: true }` (a plate check, so a candidate failing it is dropped, not "blocked"), and a hit `part: 'bot'` with the same ratio at every grid station of the span, so the sizing raises the bottom flange there (Δ_LL ∝ 1/I). Status `'review'` (optional, AASHTO / CTDOT) or over the owner's preferred limit only (`'warn'`): the warning as before.
+- `ui/autodesign.js`: the note under the candidates names the deflection rule.
+- `tests/engine/autodesign-lld.test.mjs` new (2 tests).
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. 2.5.2.6.2 (optional criterion); the owner rule OWN19 (`engine/owners.js` defl.ll, e.g. RIDOT BDM 2.4.2.6) that makes it mandatory. The deflection, the limit and the Deflection tab's status are unchanged; only Auto design now treats a mandatory limit as a check.
+### Check case
+- Built-in project, web D = 30 in, owner RIDOT (L/800): span 1, L = 110 ft: Δ_LL = 2.144 in, limit 110 × 12 / 800 = 1.650 in, ratio 2.144 / 1.650 = 1.299 → before: a warning, the design could pass Auto design; after: SA3 fails at 1.299 and the bottom flange in span 1 is raised. Span 2 (140 ft): 2.904 / 2.100 = 1.383. Owner AASHTO, same girder: status 'review', a warning only (unchanged).
+### How verified
+- `autodesign-lld.test.mjs`; the auto design engine tests (see the ADCPF entry); a re-run of three real RIDOT projects (kept outside this repo), see the PR.
+
+## 2026-12-10 — OWHPS — the HPS approval in "Owner approvals / waivers needed"   [display only]
+### Problem
+- Engineer, 2026-12-10: "the State Bridge Engineer approval list doesn't include the high strength steel". The RIDOT HPS rule (BDM 6.2.1, `engine/owners.js` steel.hps, HPSW 2026-12-03) was a warning on the Materials tab and in the Basis of design only, not in the Summary tab's "Owner approvals / waivers needed" card nor the Report section of that name.
+### Where / before / after
+- `ui/summary.js` `waiveRows` (anchor `OWHPS (2026-12-10`): after the owner geometry rows, a Warning row `Materials: <rule text>. This design: HPS70W (bottom flange), …` (Where "Bridge (steel grades)", Manual "RIDOT BDM 6.2.1", link to the Materials input tab, `inTab`) when `SBDOwners.hps(P)` returns one. `waiveCard`: the § link uses `data-sumin` for an input tab (`r.inTab`), else `data-sumtab` as before.
+- `report/builders.js` the `waive` subsection: the same row (`hR`) after the geometry rows, linked `[[tab:in:mat|§]]`.
+- `tests/engine/sb-hps.test.mjs` test OWHPS (Summary rows and Report text).
+### Governing provision
+- RIDOT BDM (April 2026) 6.2.1 (HPS 50W / 70W only with the State Bridge Engineer's written approval). No check, ratio or verdict changes.
+### Check case
+- Built-in project, owner RIDOT, bottom flange HPS70W: one row "Materials: High performance steel … State Bridge Engineer. This design: HPS70W (bottom flange)"; 50W everywhere: none; owner AASHTO: no card.
