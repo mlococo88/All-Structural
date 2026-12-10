@@ -14413,3 +14413,31 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - D = 60 in, t_w = 7/16 in, bottom flange 24 × 3 in: 4 2D_cp/t_w = 126.61 > 90.55 no: noncompact (6.10.7.2).
 ### How verified
 - New `tests/engine/sb-mp-apl.test.mjs` (2 tests); `sb-duct-gov`, `steps-cmpl` pass.
+
+## 2026-12-10 — OPOP — Output tabs open in their own results-only windows (pop-out arrow)   [UI only; no result changes; no new stored data]
+### Problem
+- Engineer, 2026-12-10: keep the drawings open while changing inputs and still see the results; "a pop out window … so I can move it to a different screen"; "for all of the output tabs … a little arrow adjacent to the name of the tab … I can have two or three or more".
+### Where / before / after
+- `index.html` (anchor `OPOP (2026-12-10`):
+  - `POP` = the `popout` query parameter (`index.html?popout=<tab>`); in that window `store` is a read-only wrapper of localStorage (`roStore`: getItem / key / length read; setItem / removeItem do nothing), so the autosave, the saved-project list, the UI key and the hand-off state are never written from it; the cloud sync option is left out (`store && !POP && window.SharedGitHubSync`); the check summary column is not started; start-up notices are not shown.
+  - Before: `const store = (() => { try { const k = '__sbd2_probe'; … return localStorage; } catch (e) { return null; } })();`. After: the same, except `if (POP) { localStorage.getItem('sbd2.ui'); return roStore(localStorage); }` first.
+  - `ui.otab = POP` and `body.sbPop` (CSS hides `#sbDashCol`, `#inputPanel`, `#sbSplit`, `#hdrBtns`, the arrows; the output panel takes the width). A banner `#popBar` "Results window (read only): it follows the project open in the main Steel Bridge Design window, where the inputs are edited and saved. Last updated …" and the title "<tab> — <project> (results window)". The tab is selected as a click does (it runs at once, AUTO).
+  - Follow: a `storage` event on `sbd2.project.current` or `sbd2.ui` (400 ms debounce) reloads the project (`M.load(store)`), takes the main window's girder / segment / region / line choices, and recalculates (`calc()`, the open tab's auto-run as after an input change).
+  - Main window: after each `#tabBar [data-otab]` a `button.otPop` (↗, `data-otpop`, title "Open <tab> in a new window …"); a click opens `index.html?popout=<tab>` in a new window (`window.open`, a new name each time, 1200 × 900); a blocked pop-up: an alert to allow pop-ups.
+- New `tests/smoke/steel-bridge-popout.mjs`.
+### Governing provision
+- None (display). The windows compute with the same code from the same saved project.
+### Check case
+- Built-in project: 20 output tabs, 20 arrows. Flexure arrow: a window with Flexure only (no inputs), its results computed by itself; a second window, Section properties; localStorage identical before and after opening both; web depth D of segment 1 changed in the main window: both windows update (banner time, Section properties output). 0 console errors.
+### How verified
+- `tests/smoke/steel-bridge-popout.mjs`; `check-syntax`; smoke `steel-bridge-dash`, `-summary`, `-drawings`, `-settings` (tab bar unchanged).
+
+## 2026-12-10 — RPTOC — Report tab: the contents tree stays beside the report (pinned, full height) in a narrower output panel   [UI only]
+### Problem
+- Engineer, 2026-12-10: the Report's navigation tree was about half the screen tall and scrolled away with the report, so the full tree could never be seen. Cause (verified in a browser at 1440 × 900 with the input panel and the check summary column open): the output panel is 797 px wide, below the 1000 px container rule, which stacked the tree above the report as a static box 220 px tall (after scrolling, 5505 px above the screen).
+### Where / before / after
+- `index.html` CSS (anchor `RPTOC (2026-12-10`). Before: `@container (max-width:999.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }`. After: below 1000 px the tree is a 180 px column beside the report, sticky with the shared report's top and height (`top: calc(var(--rp-stick) + var(--rp-top))`, `max-height: calc(100vh − 150px − …)`); only below 560 px is it stacked as before (`@container (max-width:559.98px)`).
+### Check case
+- 1440 × 900: output panel 797 px, tree sticky, 374 px tall, in view after scrolling 6000 px (before: static, 220 px, off screen). 1920 × 900: 1092 px, unchanged layout (sticky, 468 px).
+### How verified
+- Browser screenshots before / after; smoke `steel-bridge-report`, `steel-bridge-scroll`.
