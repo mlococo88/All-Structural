@@ -201,6 +201,14 @@ test('PCINE-SDB-2 (7): live-load distribution of PCI sheet DB 06 (equivalent str
   [[i4, 'ld.pc.df.S'], [i1, 'ld.pc.df.X']].forEach(([c, id]) => { const Wk = W.PSBWorked.loads(c.inp, c.R), ids = Wk.steps.map(s => s.id);
     ['ld.pc.df.W', 'ld.pc.df.E1', 'ld.pc.df.E2', id, 'ld.pc.df.g1', 'ld.pc.df.g2', 'ld.pc.df.g', 'ld.dfm', 'ld.dfv'].forEach(s => assert.ok(ids.includes(s), s));
     Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id)); });
+  // the fascia flag (engineer, 2026-12-10: "build it per the guidance available and just flag it for review and approval"): DB 06 below type (g)
+  const rv = t => /^Review: PCI Northeast fascia beam/.test(t);
+  assert.ok(i1.R.warns.some(t => rv(t) && /DF_M 0\.3491 \/ DF_V 0\.5992 \(24 % \/ 55 % lower\)/.test(t)), 'fascia flagged: ' + i1.R.warns.filter(rv));
+  assert.ok(!i4.R.warns.some(rv), 'interior not flagged');
+  const h1 = W.PSBUiLoads.output({ P: i1.P, inp: i1.inp, R: i1.R, W: { loads: W.PSBWorked.loads(i1.inp, i1.R) }, ui: {} });
+  assert.ok(h1.includes('id="pciFascia"') && h1.includes('Review: fascia factor below AASHTO type (g)'), 'the alert on the card');
+  const en = bridgeOf(1, P => { P.base.loads.dfAuto = false; P.base.loads.dfm = 0.6; P.base.loads.dfv = 0.7; });
+  assert.ok(!en.R.warns.some(rv) && Math.abs(en.R.dfm - 0.6) < 1e-12 && Math.abs(en.R.dfv - 0.7) < 1e-12, 'entered DFs replace DB 06; no flag');
   // before (PCINE-SDB, #1986): type (g), kept in df.pci.engine
   console.log(`    check case: E1 ${Es.toFixed(4)} in, E2 ${Em.toFixed(4)} in; interior g ${gi.toFixed(6)} (type (g) before: M ${i4.R.df.pci.engine.dfm.toFixed(4)}, V ${i4.R.df.pci.engine.dfv.toFixed(4)}); fascia d_e ${i1.inp.loads.de}, X ${p1.X.toFixed(4)} ft, g ${i1.R.df.dfm.toFixed(6)} (type (g) before: M ${i1.R.df.pci.engine.dfm.toFixed(4)}, V ${i1.R.df.pci.engine.dfv.toFixed(4)})`);
   // a skew over 45° is flagged

@@ -109,11 +109,18 @@
     [pc.jl, pc.jr].filter(Boolean).forEach(j => { if (j.J < J.min - 1e-9 || j.J > J.max + 1e-9) out.push(`PCI Northeast closure joint ${f(j.J, 2)} in wide (spacing ${f(j.S, 3)} ft − beam ${f(pc.b, 2)} in) is outside the ${f(J.min, 1)}–${f(J.max, 1)} in DB 09 gives for ${J.name}; its dead load is computed all the same (Loads & LLDF tab §ld.pc).`); });
     if (R && R.df && R.df.pci) { const p = R.df.pci;
       if (p.ext && p.X0 <= 1e-9) out.push(`PCI Northeast fascia beam: the traffic face is at or beyond the centerline of the first closure joint (X = d_e + S_1/2 = ${f(p.X0, 3)} ft): its live-load distribution factor is 0 (DB 06). Check d_e and the barriers.`);
+      const lo = (inp.loads || {}).dfAuto !== false ? fasciaLow(p) : null; if (lo) out.push(`Review: PCI Northeast fascia beam: the PCI sheet DB 06 factor g = ${f(p.g, 4)} (moment and shear) is below the AASHTO type (g) factors DF_M ${f(lo.m, 4)} / DF_V ${f(lo.v, 4)} (${lo.pm} % / ${lo.pv} % lower). DB 06 is used as the guide gives it; the strip method of Art. 4.6.2.3 was made for slab moment (5.12.2.1 deems such slabs satisfactory for shear), so confirm the fascia factors, shear above all (Loads & LLDF tab §ld.pc.df.g; other factors: Distribution factors Entered on the Loads tab).`);
       if (p.th > 45 + 1e-9) out.push(`Skew ${f(p.th, 1)}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB FAQ); the DB 06 factors take no skew factor.`); }
     const q = bars(inp, R); if (q && !q.ok) out.push(`PCI Northeast closure joints: distribution reinforcement #${q.bar} at ${f(q.s, 1)} in (A = ${f(q.Aprov, 3)} in²/ft) is less than ${f(q.pct, 1)} % of the main reinforcement, ${f(q.Areq, 3)} in²/ft (AASHTO 5.12.2.1; Loads & LLDF tab §ld.pc.Areq).`);
     if (q && Math.abs(q.s - 6) > 1e-9) out.push(`PCI Northeast closure joints: the bars are at ${f(q.s, 1)} in; DB 09 note 1 places them at 6 in on centers (offset 3 in beam to beam).`);
     if (q && q.bar > 5) out.push(`PCI Northeast closure joints: #${q.bar} bars; the DB 09 joint widths are for #5 bars: larger bars need wider joints (note 8).`);
     return out;
+  }
+  /* fasciaLow(p): a fascia beam whose DB 06 factor is below the type (g) factors it had before (df.pci.engine): { m, v, pm, pv } or null */
+  function fasciaLow(p) {
+    const e = p && p.ext && p.engine; if (!e || !(p.g < Math.max(+e.dfm, +e.dfv) - 1e-9)) return null;
+    const pc = v => Math.max(0, Math.round((1 - p.g / v) * 100));
+    return { m: +e.dfm, v: +e.dfv, pm: pc(+e.dfm), pv: pc(+e.dfv) };
   }
   /* run(R, inp): after the engine (engine/lldf-fg.js run): R.pcine = { joint load, df, bars } and the warnings */
   function after(inp, R) {
@@ -173,8 +180,8 @@
   /* notes(): the assumptions of this file, for the Loads & LLDF tab and the Report (CLAUDE.md §6): [[lead, text]] */
   function notes() {
     return [['Closure joints (DC1):', 'each beam carries half of each closure joint beside it, on the bare beams (added to w_NC). Joint width J = 12 S − b (the neighbouring beam taken as the same width); its area J h plus the two ¾ in shear-key recesses of PCI sheet DB 09 (from 3⅛ in below the top to 3¾ in above the bottom, ¾ in chamfers at their corners); the beams\' other chamfers ignored. Unit weight: conventional concrete, the deck concrete w_c,d,DL; UHPC 0.155 kcf; or entered. A joint outside DB 09\'s 13½–18 in (conventional) or 7–12 in (UHPC) is flagged.'],
-      ['Live-load distribution (PCI sheet DB 06):', 'the equivalent strip of AASHTO Art. 4.6.2.3 per beam: interior g = 12 S / E with S the larger of the two adjacent spacings; fascia g = 12 X / E with X = d_e + S_1/2 (traffic face to the centerline of the first joint); g = the larger of the one-lane and the two-or-more-lane strips; the same factor for moment and shear; no skew factor; W = the deck\'s edge-to-edge width. It replaces the AASHTO type (g) equations used for these beams before. The rigid-section, lever-rule and one-lane-roadway adjustments are not applied.'],
+      ['Live-load distribution (PCI sheet DB 06):', 'the equivalent strip of AASHTO Art. 4.6.2.3 per beam: interior g = 12 S / E with S the larger of the two adjacent spacings; fascia g = 12 X / E with X = d_e + S_1/2 (traffic face to the centerline of the first joint); g = the larger of the one-lane and the two-or-more-lane strips; the same factor for moment and shear; no skew factor; W = the deck\'s edge-to-edge width. It replaces the AASHTO type (g) equations used for these beams before. The rigid-section, lever-rule and one-lane-roadway adjustments are not applied. A fascia beam whose DB 06 factor is below the AASHTO type (g) factors is flagged for review (design warnings and the Loads & LLDF tab); entered distribution factors (Loads tab) replace DB 06.'],
       ['Distribution reinforcement (AASHTO 5.12.2.1; DB 08, DB 09):', 'the bars across the closure joints are the distribution reinforcement of a cast-in-place solid slab: 100 (f_pe/60)/√L ≤ 50 % of the main reinforcement (the strands at midspan per foot of beam width; mild bars not counted), f_y 60 ksi; bars at 6 in on centers (#5 by default). The joint splice (ABC Guide Specification) is not checked.']];
   }
-  window.PSBPcine = { KEY, JOINT, UHPC_WC, BAR_A, joint, forInputs, on, df, bars, warns, after, steps, dfSteps, notes };
+  window.PSBPcine = { KEY, JOINT, UHPC_WC, BAR_A, fasciaLow, joint, forInputs, on, df, bars, warns, after, steps, dfSteps, notes };
 })();

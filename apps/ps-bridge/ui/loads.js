@@ -49,9 +49,10 @@
       ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
       ...(p.engine ? [['AASHTO type (g) equations (not used; for comparison)', `DF<sub>M</sub> / DF<sub>V</sub> = ${k.fx(p.engine.dfm, 4)} / ${k.fx(p.engine.dfv, 4)}`]] : []),
       ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
-    const nt = window.PSBPcine.notes()[1];
-    return k.card(`Live load distribution factors: ${p.ext ? 'fascia' : 'interior'} PCI Northeast deck beam (PCI sheet DB 06)`, k.kv(rows)
-      + `<p class="note" id="pciDfNote"><b>${nt[0]}</b> ${k.esc(nt[1])}${inp.loads.dfAuto ? '' : ' (Distribution factors entered on the Loads tab are not used for these beams: DB 06 governs.)'}</p>`
+    const nt = window.PSBPcine.notes()[1], lo = inp.loads.dfAuto !== false ? window.PSBPcine.fasciaLow(p) : null;   // flagged for the engineer's review (2026-12-10)
+    const flag = lo ? `<div class="alert" id="pciFascia"><b>Review: fascia factor below AASHTO type (g)</b> PCI sheet DB 06 gives g = ${k.fx(p.g, 4)} for moment and shear; the AASHTO type (g) equations give DF<sub>M</sub> ${k.fx(lo.m, 4)} / DF<sub>V</sub> ${k.fx(lo.v, 4)} (${lo.pm} % / ${lo.pv} % lower with DB 06). DB 06 is used as the guide gives it (X = d<sub>e</sub> + S<sub>1</sub>/2 ${wk('ld.pc.df.X')}). The equivalent strip of Art. 4.6.2.3 was made for slab moment (5.12.2.1 deems such slabs satisfactory for shear), so confirm the fascia factors, shear above all. To use other factors, set the distribution factors to Entered on the Loads tab.</div>` : '';
+    return k.card(`Live load distribution factors: ${p.ext ? 'fascia' : 'interior'} PCI Northeast deck beam (PCI sheet DB 06)`, k.kv(rows) + flag
+      + `<p class="note" id="pciDfNote"><b>${nt[0]}</b> ${k.esc(nt[1])}${inp.loads.dfAuto ? '' : ' <b>Distribution factors are entered on the Loads tab: the entered DF<sub>M</sub> / DF<sub>V</sub> are used for the live load, not these.</b>'}</p>`
       + (SC && SC.pcineDf && SC.pcineDf(inp.girder) ? `<p class="note" id="pcineDfNote">${SC.pcineDf(inp.girder)}</p>` : ''), 'pciDfCard');
   }
   // PCINE-SDB-2: the closure joints of this beam (DC1) and the distribution reinforcement across them
