@@ -12216,3 +12216,13 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - (d) #5 hooked: L1 = 11.5 in, W_min = 11.5 + 0.5 + 1.5 = 13.5 in, J = 13.5 in: ratio 1.000 OK; UHPC 7 in joint: L2 = 5, W_min = 7.0 OK; entered L = 13 in: W_min 15.0 > 13.5 NOT OK, flagged; #6 without L: "not checked", flagged.
   - Equal widths (the PCINE-SDB-2 check case): every value unchanged.
 - **Tests:** `tests/engine/psbridge-pcine.test.mjs` (14; PCINE-FD (a)–(e) new, (4) the grinding note, (7) the fascia note text); `tests/smoke/ps-bridge-pcine.mjs` unchanged, passes.
+
+## 2026-12-10 — RPTOC — Report tab: the contents tree stays beside the report (pinned, full height) in a narrower output panel   [UI only]
+### Problem
+- Engineer, 2026-12-10 (reported in Steel Bridge; the same rule here, pending note from the steel-bridge chat): the Report's navigation tree was a short box that scrolled away with the report. Verified in a browser at 1440 × 900: the output panel's report is 765 px wide, below the 1000 px container rule, which stacked the tree above the report as a static box 220 px tall (after scrolling the panel 6000 px, 5435 px above the screen).
+### Where / before / after
+- `apps/ps-bridge/index.html` CSS (anchor `RPTOC (2026-12-10`). Before: `@container (max-width:999.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }`. After: below 1000 px the tree is a 180 px sticky column beside the report (`top: calc(var(--rp-stick) + var(--rp-top))`, `max-height: calc(100vh − 150px − …)`, as the shared report's rule); stacked as before only below 560 px (`@container (max-width:559.98px)`). As Steel Bridge (`fixlog/steel-bridge.md` RPTOC).
+### Check case
+- 1440 × 900: report 765 px wide, tree sticky, 406 px tall, in view after scrolling 6000 px (before: static, 220 px, off screen). 1920 × 900: 1060 px, sticky, 499 px (layout as before).
+### How verified
+- Browser measurements before / after; smoke tests listed in the PR.
