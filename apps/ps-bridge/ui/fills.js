@@ -20,8 +20,8 @@
    strands, bars, text and dimensions, and each region's first SOLID carries the preview polygon (the outline with each hole joined to it
    by a zero-width cut and run the other way round, so the holes stay open on screen); the sheet functions draw the fills before the
    outlines, so they are behind them in the DXF too.
-   The stipple: an adapted copy of the Steel Bridge app's stipple (apps/steel-bridge/engine/drawings.js, anchor `function stipple(D, l, P)`,
-   SFIL), here with holes; to move to shared/ with it later (CLAUDE.md §3).
+   The stipple: shared/section-fill.js (window.SharedSectionFill.stipple, with holes), shared with the Steel Bridge app (PSFIL, 2026-12-10:
+   the two copies moved there unchanged).
 
    API
      PSBFills.MODES, KIND           the modes; the kinds { conc, app, girder } with their colour and ACI colour
@@ -66,22 +66,9 @@
     holes.forEach(H => { const h = cw(H); pts = pts.concat(h, [h[0], p0]); });
     return pts;
   }
-  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-  const hsh = (i, j, n) => { let x = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(n | 0, 2246822519 | 0); x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
-  /* stipple(D, l, O, H): AR-CONC-like dots and small open triangles inside O and outside every hole of H, at the plotted size of D.k: at
-     most one in a 0.08 in (plotted) cell, placed and turned by a hash of the cell; each element only where it lies wholly in the region
-     (adapted copy of the Steel Bridge app's stipple, SFIL; holes added) */
-  function stipple(D, l, O, H) {
-    const xs = O.map(p => p[0]), ys = O.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    let s = 0.08 * D.k; while (((x1 - x0) / s + 1) * ((y1 - y0) / s + 1) > 40000) s *= 1.5;   // at most about 40 000 cells in one region
-    const r = 0.004 * D.k, o = { bg: true }, ok = Q => Q.every(q => inPoly(q[0], q[1], O) && !H.some(h => inPoly(q[0], q[1], h)));
-    for (let i = Math.floor(x0 / s); i <= Math.ceil(x1 / s); i++) for (let j = Math.floor(y0 / s); j <= Math.ceil(y1 / s); j++) {
-      const u = n => hsh(i, j, n), cx = (i + 0.15 + 0.7 * u(1)) * s, cy = (j + 0.15 + 0.7 * u(2)) * s;
-      if (u(3) < 0.12) continue;   // scattered: some cells empty
-      if (u(3) < 0.32) { const a = (0.014 + 0.008 * u(4)) * D.k, t = u(5) * 2 * Math.PI, T = [0, 1, 2].map(m => [cx + a * Math.cos(t + m * 2 * Math.PI / 3), cy + a * Math.sin(t + m * 2 * Math.PI / 3)]);
-        if (ok(T)) D.pline(l, T, true, undefined, o); }
-      else if (ok([[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]])) D.circle(l, cx, cy, r, o); }
-  }
+  /* stipple(D, l, O, H): AR-CONC-like dots and small open triangles inside O and outside every hole of H: shared/section-fill.js
+     (window.SharedSectionFill, PSFIL 2026-12-10: moved there unchanged from this file, with the Steel Bridge app's copy) */
+  const stipple = (D, l, O, H) => window.SharedSectionFill.stipple(D, l, O, H);
   /* region(D, l, kind, outer, holes): the fill of outer minus holes in D.fillMode, on <l>-FILL / <l>-HATCH (l: a D.layer name) */
   function region(D, l, kind, outer, holes) {
     const mode = D.fillMode, K = KIND[kind]; if (!K || !MODES.includes(mode) || mode === 'off') return;

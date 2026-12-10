@@ -14245,3 +14245,35 @@ Engineer, 2026-12-10: "add a feature to the output somewhere, maybe in the summa
 - **`report/builders.js`**, Summary section: new subsection `waive` "Owner approvals / waivers needed (<owner>), <girder>" (after `ogSub`): the same table for the bridge's geometry warnings and this girder's items, and the same note; nothing without an owner.
 - **`index.html` CSS:** the status cell coloured (`#sum-waive-tbl tr.og-red` / `.og-yel`).
 - **Check case (default project, owner RIDOT, `tests/smoke/steel-bridge-owner-geo.mjs` 4c):** 11 rows: o/d 3.25/5.16 = 0.63 > 0.6 left and right (Warning, RIDOT BDM 9.4.1.4); the shoulder width (Warning); TS8 connection plate thickness (FAIL, RIDOT BDM 6.4; 15 items, one row per girder type); FA7 (Warning, RIDOT BDM 6.3.1); CF11 X or K by S/d (FAIL, RIDOT BDM 6.4.3); the HL-93 Inventory design rating target RF < 1.10 (FAIL, RIDOT BDM 3.4.1.2). CTDOT on the same project: CF11 (Warning), DT7 web splice plate thickness at FS1 to FS4 (FAIL, CTDOT BRSDM V2 6.13.6.1), rating target RF < 1.20 (FAIL). No computed value changes: the rows read the existing check results.
+
+## PSFIL-S (2026-12-10): the section-fill stipple moved to `shared/section-fill.js` (PR claude/shared-fill)   [PURE REFACTOR; no drawing changes]
+- **`apps/steel-bridge/engine/drawings.js`**: `inPoly`, `hsh` and `stipple` replaced by a wrapper on `window.SharedSectionFill.stipple` (fixlog/shared-section-fill.md);
+  `index.html` loads `../../shared/section-fill.js` after `../../shared/dxf.js`. Anchor: `const stipple = (D, l, P)`.
+- Before:
+```js
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const hsh = (i, j, n) => { let x = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(n | 0, 2246822519 | 0); x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+  /* stipple(D, l, P): AR-CONC-like dots and small open triangles inside polygon P (counterclockwise), at the plotted size of D.k: at most one
+     in a 0.08 in (plotted) cell, placed and turned by a hash of the cell; each element only where it lies wholly inside P */
+  function stipple(D, l, P) {
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    let s = 0.08 * D.k; while (((x1 - x0) / s + 1) * ((y1 - y0) / s + 1) > 40000) s *= 1.5;   // at most about 40 000 cells in one polygon
+    const r = 0.004 * D.k, o = { bg: true }, ok = Q => Q.every(q => inPoly(q[0], q[1], P));
+    for (let i = Math.floor(x0 / s); i <= Math.ceil(x1 / s); i++) for (let j = Math.floor(y0 / s); j <= Math.ceil(y1 / s); j++) {
+      const u = n => hsh(i, j, n), cx = (i + 0.15 + 0.7 * u(1)) * s, cy = (j + 0.15 + 0.7 * u(2)) * s;
+      if (u(3) < 0.12) continue;   // scattered: some cells empty
+      if (u(3) < 0.32) { const a = (0.014 + 0.008 * u(4)) * D.k, t = u(5) * 2 * Math.PI, T = [0, 1, 2].map(m => [cx + a * Math.cos(t + m * 2 * Math.PI / 3), cy + a * Math.sin(t + m * 2 * Math.PI / 3)]);
+        if (ok(T)) D.pline(l, T, true, undefined, o); }
+      else if (ok([[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]])) D.circle(l, cx, cy, r, o); }
+  }
+```
+- After:
+```js
+  /* the stipple (SFIL): shared/section-fill.js (window.SharedSectionFill, PSFIL 2026-12-10: moved there unchanged; with no holes it draws
+     the same entities in the same order as the copy that was here). stipple(D, l, P): AR-CONC-like dots and small open triangles inside
+     polygon P at the plotted size of D.k */
+  const stipple = (D, l, P) => window.SharedSectionFill.stipple(D, l, P);
+```
+- **Check case:** 48 sheet DXFs hashed (sha-256) on origin/main and on this branch, identical: Steel Bridge (the default project and an 11-girder, 30° skew
+bridge with a sidewalk and fence) and PS Bridge (a new project, a two-span composite bridge, a BIII-36 box beam and an SIII-36 voided slab), each
+on paper D and B, fill off / color / hatch / both (same entity counts, e.g. steel default D hatch 9223 entities).
