@@ -83,6 +83,10 @@ test('GSUB: every field of tab gird (engine/fields.js and the strand-row table) 
   for (const k of scopes(all)) {
     const h = GS().pane(all, uiOf(all, k, 'sec'), viewOf(all, k), k), pn = panels(h);
     const where = {}; for (const s in pn) paths(pn[s].html).forEach(p => { (where[p] = where[p] || new Set()).add(s); });
+    // PCINE-FD (2026-12-10): base.pcjGrind is shown for a PCI Northeast deck beam only (the 'all' project is a Custom girder): drawn from a PCINE copy
+    const pc = JSON.parse(JSON.stringify(all)); pc.base.girder = 'PCINE SDB48-15'; if (k >= 0) pc.types[k].ovr = Object.assign({}, pc.types[k].ovr, { girder: 'PCINE SDB48-15' });
+    const pn2 = panels(GS().pane(pc, uiOf(pc, k, 'sec'), viewOf(pc, k), k));
+    for (const s in pn2) paths(pn2[s].html).filter(p => p === 'base.pcjGrind').forEach(p => { (where[p] = where[p] || new Set()).add(s); });
     const fields = F().ALL().filter(f => f.card.tab === 'gird');
     assert.ok(fields.length >= 30, `fields of gird: ${fields.length}`);
     fields.forEach(f => {
