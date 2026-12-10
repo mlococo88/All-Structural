@@ -12330,3 +12330,10 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   psbridge-model psbridge-sheet-tidy psbridge-3dcage psbridge-camtol psbridge-costest psbridge-massdot psbridge-pcine psbridge-xsfig`: pass.
   Smokes `ps-bridge-drawings`, `-drawings2`, `-drawings3`, `-drawings-select` pass. Sheets checked by eye: section, plan, elevation, strand
   sections, end zone, deck.
+
+## 2026-12-10 — TGNO — temperature gradient not checked (engineer's decision), stated in the tool   [note only; no computed result changes]
+- **Decision:** engineer, 2026-12-10: "I don't think we need a temperature gradient check." The app never computed TG (pbd-compute.js PBD-G comment: "Temperature gradient (TG) is not computed"); the parked item (pending/ps-bridge.md) asked how to add it. Not built; the item removed from the pending log (axial restraint, the other half of the item, stays open).
+- **Where (CLAUDE.md §6, the assumption stated in the tool):**
+  - `ui/stresses.js`, the card `card-sttab` note: before, it ended "the negative envelope enters the interior-support checks."; after, it adds "Temperature gradient (TG, AASHTO LRFD Art. 3.12.3) is not in the service combinations: no TG stresses and no TG restraint moments (γ_TG = 0; the engineer's decision)."
+  - `report/builders.js`, sub-section `lc` "Load combinations and load factors": a note after the table with the same statement.
+- **Check case:** none (no value changes); the Stresses tab and the report's load-combinations section show the note.
