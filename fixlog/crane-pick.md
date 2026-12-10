@@ -1792,3 +1792,13 @@ errors). Screenshot of Cranes & setups after Add setup checked by eye.
   - `QUICK=1 node tests/engine/run.mjs crane-dwg` and `node tests/check-syntax.mjs`.
   - `tests/smoke/dxf-print-sheets.mjs` still has no crane key. It needs the smoke's whole loaded-crane project and a known drawn rectangle, so it was not added here; paper-B printing stays covered by the Print all check in crane-drawings.
 - **Saved data (§5):** none. **Other copies:** none (Steel Bridge's SBELB split has no plan + elevation join limit).
+
+## 2026-12-10 — RPTOC — Report tab: the contents tree stays beside the report (pinned) in a narrower output panel   [UI only]
+### Problem
+- Engineer, 2026-12-10 (reported in Steel Bridge; the same rule here, pending note from the steel-bridge chat): the Report's navigation tree was a short box that scrolled away with the report. Verified in a browser at 1200 × 900: the report is 812 px wide, below the 1000 px container rule, which stacked the tree above the report as a static box (186 px; after scrolling, 746 px above the screen). At 1440 × 900 (1052 px) it was already beside the report.
+### Where / before / after
+- `apps/crane-pick/index.html` CSS (anchor `RPTOC (2026-12-10`). Before: `@container (max-width:999.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }`. After: below 1000 px a 180 px sticky tree column beside the report (`top: calc(var(--rp-stick) + var(--rp-top))`, `max-height: calc(100vh − 150px − …)`, as the shared report's rule); stacked as before only below 560 px. As Steel Bridge (`fixlog/steel-bridge.md` RPTOC).
+### Check case
+- 1200 × 900: report 812 px, tree sticky, in view after scrolling (before: static, off screen). 1440 × 900: unchanged (sticky).
+### How verified
+- Browser measurements before / after; smoke tests listed in the PR.
