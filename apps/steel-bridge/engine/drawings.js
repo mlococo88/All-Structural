@@ -38,6 +38,13 @@
     720: '1" = 60\'-0"', 960: '1" = 80\'-0"', 1200: '1" = 100\'-0"' };
   /* the smallest plot scale at which `len` inches fits `paper` inches */
   const scaleFor = (len, paper) => SCALES.find(k => len / k <= paper) || SCALES[SCALES.length - 1];
+  /* MDSTY phase 5 (2026-12-10): MassDOT drafting puts a view's title under the view, centered on it and underlined (SBDSheets ulTitles
+     underlines every title 1.25 h or taller), with its scale under the title. vtitle(D, l, cx, yBot, t, o): the title (o.hh × h tall, default
+     1.6) with its top 2 h below yBot, centered on x = cx; "SCALE: …" (0.8 h) under it unless o.scale === false; returns the y 0.3 h below
+     the scale line's text (where the view's tables or notes may start). */
+  function vtitle(D, l, cx, yBot, t, o) { o = o || {}; const h = D.h, hh = (o.hh || 1.6) * h, y = yBot - 2 * h - 0.82 * hh;
+    D.text(l, cx, y, hh, t, 1); if (o.scale === false) return y - 0.22 * hh - 0.3 * h;
+    const ys = y - 0.22 * hh - 1.1 * h - 0.82 * 0.8 * h; D.text(l, cx, ys, 0.8 * h, `SCALE: ${SCALE_NAME[D.k] || '1:' + D.k}`, 1); return ys - 0.1 * 0.8 * h - 0.3 * h; }
   const TXT = 0.10;   // plotted text height, in (GirderDetail DXF_DEF.txt)
 
   /* plate girder (index in P.girders) of cross-section girder i of nb */
@@ -450,8 +457,10 @@
       D.text(ly.t, pick.cx + pick.nd * (r + 0.6 * h), cy - 0.4 * h, nh, note, pick.nd < 0 ? 2 : 0); sceneAdd(S, [pick.C, pick.N], [[[pick.fx, pick.fy], [pick.px, pick.py]]]); };
     if (nb > 1) { tagAt(FR.frames.filter(q => q.type !== 'sup' && q.bay === 0), 'X', `INTERMEDIATE ${BW}`, 1); tagAt(FR.frames.filter(q => q.type === 'sup' && q.bay === 0), 'E', `END ${BW}`, -1); }
     if (stepped) D.text(ly.t, xMin, yS + 10 * h, h * 0.75, `INTERMEDIATE ${BW} LINES PARALLEL TO CL OF BEARINGS (TYP.), ONE NORMAL TO THE GIRDERS IN EACH BAY. SPACING MEASURED ALONG CL ROADWAY. W.P. = CL ROADWAY ON CL BEARING.`);
-    D.text(ly.t, xMin, yS + 8 * h, h * 1.6, 'FRAMING PLAN');
-    D.text(ly.t, xMin, yS + 6.4 * h, h * 0.75, `TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.`);
+    D.text(ly.t, xMin, yS + 6.4 * h, h * 0.75, 'TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.');
+    // MDSTY phase 5: the title and its scale under the plan, centered on the support lines (before: the title above the note)
+    const xMax = Math.max(...sup.map((_, k) => Math.max(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1)))));
+    yEnd = vtitle(D, ly.t, (xMin + xMax) / 2, Math.min(yEnd, D.bbox(i0)[1]), 'FRAMING PLAN');
     // framing data tables (paper D; on paper B the next sheet)
     if (!opt.noTables) { const TB = planTables(G), t1 = table(D, ly.tb, xMin, yEnd - 1.8 * h, TB[0].cols, TB[0].rows, TB[0].title); table(D, ly.tb, xMin, t1.y - h, TB[1].cols, TB[1].rows, TB[1].title); }
     return { id: 'plan', title: 'Framing plan', i0, i1: D.mark(), k: D.k, h: D.h };
@@ -536,13 +545,15 @@
         D.text(ly.t, q.j === 1 ? pick.c : q.j === 2 ? pick.c + q.w / 2 : pick.c - q.w / 2, pick.y, q.hh, q.t, q.j); sceneAdd(Sc, [pick.B], []); yLow = Math.min(yLow, pick.B[1]); }); }
     // SBELB (2026-12-04): opt.noteW (paper B): the steel note in lines no wider than noteW (it was 14.2 in long, wider than paper B's drawing area with the
     // tags left of the girder at every scale), the title raised by the added lines
-    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
+    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
     const NL = opt.noteW ? wrapW(nt, h * 0.8, opt.noteW) : [nt], up = (NL.length - 1) * 1.2 * h;
-    D.text(ly.t, 0, yB + yTop + tmax + 16 * h + up, h * 1.6, `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
     NL.forEach((q, i) => D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h + up - i * 1.2 * h, h * 0.8, q));
+    // MDSTY phase 5: the title and its scale under the elevation, centered on the girder (before: the title above the notes); the plate schedule under them
+    const yTi = vtitle(D, ly.t, (Math.min(X(S[0].s0), X(g.bear[0])) + Math.max(X(Lg), X(g.bear[g.bear.length - 1]))) / 2, Math.min(D.bbox(i0)[1], yLow),
+      `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
     // plate schedule (SBELB, 2026-12-04: its rows in schedOf; opt.noSched: left out, paper B, where the sheets put it on a sheet after the elevation)
     const sc = schedOf(G, g);
-    if (!opt.noSched) table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower
+    if (!opt.noSched) table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h, yTi - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower; MDSTY phase 5: under the title
       sc.cols, sc.rows, sc.title);
     return { id: 'elev', title: `Girder ${g.label} elevation`, i0, i1: D.mark(), k: D.k, h: D.h, gi: g.i };
   }
@@ -669,10 +680,11 @@
     vdim(D, ly.d, [-s0.botB / 2, yb0], [-s0.topB / 2, yt0], col(1), 'GIRDER <>', 'lo', yb0);
     if (hh > 0) vdim(D, ly.d, [-s0.topB / 2, yT], [xL, yT + hh], col(2), 'HAUNCH <>', 'hi', yDT);
     vdim(D, ly.d, [xL, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT);
-    D.text(ly.t, xL, yDk + 4 * h, h * 1.6, 'TYPICAL CROSS-SECTION');
-    D.text(ly.t, xL, yDk + 2.3 * h, h * 0.8, `SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES. SCALE ${SCALE_NAME[D.k]} WHEN PLOTTED.`);
+    D.text(ly.t, xL, yDk + 2.3 * h, h * 0.8, 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.');
+    // MDSTY phase 5: the title and its scale under the section, centered on the deck (before: the title above the note); the general notes under them
+    const yTi = vtitle(D, ly.t, (xL + xR) / 2, D.bbox(i0)[1], 'TYPICAL CROSS-SECTION');
     // general notes (GirderDetail dxfSection; the data of this project). SBTXT: secNotes(G); opt.noNotes (the paper-B sheet: SBDSheets puts them on the next sheet)
-    if (!opt.noNotes) notes(D, ly.t, xL, yF - 4.5 * h, 'GENERAL NOTES', secNotes(G), 90);
+    if (!opt.noNotes) notes(D, ly.t, xL, Math.min(yF - 4.5 * h, yTi - 2 * h), 'GENERAL NOTES', secNotes(G), 90);
     return { id: 'sec', title: 'Typical cross-section', i0, i1: D.mark(), k: D.k, h: D.h };
   }
   /* appurtenances on the section (GirderDetail dxfApp); returns the height used above the deck top. SBXS: the deck-edge chain with chainFit;
@@ -764,5 +776,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();

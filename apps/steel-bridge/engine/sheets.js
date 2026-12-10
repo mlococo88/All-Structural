@@ -213,9 +213,11 @@
     // SBELB (2026-12-04): paper B, the note in lines 9 in wide (it was 12.4 in), the title raised by the added lines; paper D as before
     const eN = `PIECE MARKS SHOWN. SUGGESTED SEQUENCE: SET THE PIECES OF ADJACENT GIRDERS IN PAIRS, INSTALL ${BW}S BETWEEN THEM, AND COMPLETE FIELD SPLICES BEFORE RELEASING THE CRANE; ERECTION PLAN BY THE CONTRACTOR.`;
     const eL = isB(C) ? wrapLines(eN, 0.8 * h, 9 * D.k) : [eN], up = (eL.length - 1) * 1.2 * h;
-    D.text(ly.t, xr, Y(G.ys[0]) + 7 * h + up, 1.6 * h, 'ERECTION DIAGRAM');
     eL.forEach((q, i) => D.text(ly.t, xr, Y(G.ys[0]) + 5.3 * h + up - i * 1.2 * h, 0.8 * h, q));
-    const y = Y(G.ys[nb - 1]) - 6 * h, heavy = Math.max(...pcs.map(p => +p[5]));
+    // MDSTY phase 5 (2026-12-10): the title and its scale under the diagram, centered on the support lines (before: above the note); the tables under them
+    const xr2 = Math.max(...G.sup.map((_, k) => Math.max(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1)))));
+    const yTi = DW().vtitle(D, ly.t, (xr + xr2) / 2, D.bbox(iE)[1], 'ERECTION DIAGRAM');
+    const y = Math.min(Y(G.ys[nb - 1]) - 6 * h, yTi - 1.5 * h), heavy = Math.max(...pcs.map(p => +p[5]));
     const tot = G.girders.map(g => [g.label, f2(pcs.filter(p => p[1] === g.label).reduce((a, p) => a + +p[5], 0))]);
     const x00 = FR.xb(0, 0), wp = [];
     G.girders.forEach(g => { const S = g.segs, pts = [['BEG. GIRDER', g.x0 + S[0].s0], ...g.bear.map((b, k) => [`CL BRG. ${supName(k, g.bear.length)}`, g.x0 + b]), ...g.spl.map((s, k) => [`FS${k + 1}`, g.x0 + s]), ['END GIRDER', g.x0 + S[S.length - 1].s1]].sort((a, b) => a[1] - b[1]);
@@ -336,13 +338,14 @@
 
   /* ---------- field splice (dxfSplice) ---------- */
   function splice(D, C) {
-    const R = C.R, h = D.h, ly = { g: D.layer('GRDR', 5), p: D.layer('GRDR-PLAT', 4), bo: D.layer('BOLT', 2), hd: D.layer('HIDN', 8), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), d: D.layer('DIMS', 7) }, hid = D.ltype('HIDDEN'), cl = D.ltype('CENTER');
+    const iS = D.mark(), R = C.R, h = D.h, ly = { g: D.layer('GRDR', 5), p: D.layer('GRDR-PLAT', 4), bo: D.layer('BOLT', 2), hd: D.layer('HIDN', 8), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), d: D.layer('DIMS', 7) }, hid = D.ltype('HIDDEN'), cl = D.ltype('CENTER');
     const F = R.fl, W = R.web, gap = R.gap, Dm = R.D, SL = R.secL, SR = R.secR, rb = (R.bolt.dh || 1) / 2, note = (x, y, s) => D.text(ly.t, x, y, h * 0.8, s);
     const half = Math.max(F.top.Lpl, F.bot.Lpl, gap + 2 * (W.ew + (W.ncw - 1) * W.sh + W.ewp)) / 2 + 8, tT = Math.max(SL.topT, SR.topT), tB = Math.max(SL.botT, SR.botT);
     /* SBELB (2026-12-04): paper B, where the splice does not fit at 1" = 2'-0" or larger (at 1/4" = 1'-0" the bolt spacing dimensions ran
        into one another): C.part 'pl' the two flange plans alone, 'el' the elevation alone, each on a sheet of its own; no part (and paper D) as before */
-    const ttl = () => { D.text(ly.t, -half, 6 * h, h * 1.6, `FIELD SPLICE ${C.name}`);
-      D.text(ly.t, -half, 4.2 * h, h * 0.8, `DESIGNED ON THE FIELD SPLICES TAB (${ED} 6.13.6.1); ${C.lines}. FLANGE PLATES AND BOLTS AS SHOWN; FILL PLATES PER 6.13.6.1.5.`); };
+    // MDSTY phase 5 (2026-12-10): the title, its scale and the note under the splice drawing, centered on the splice (before: above it, at x = -half)
+    const ttl = () => { const yT = DW().vtitle(D, ly.t, 0, D.bbox(iS)[1], `FIELD SPLICE ${C.name}`);
+      D.text(ly.t, 0, yT - 0.82 * 0.8 * h, h * 0.8, `DESIGNED ON THE FIELD SPLICES TAB (${ED} 6.13.6.1); ${C.lines}. FLANGE PLATES AND BOLTS AS SHOWN; FILL PLATES PER 6.13.6.1.5.`, 1); };
     let yP = 0;
     ['top', 'bot'].forEach(key => { if (C.part === 'el') return; const f = F[key], bw = Math.max(f.bL, f.bR), cy = yP - bw / 2 - 5 * h;
       D.rect(ly.g, -half, cy - f.bL / 2, -gap / 2, cy + f.bL / 2); D.rect(ly.g, gap / 2, cy - f.bR / 2, half, cy + f.bR / 2); D.rect(ly.p, -f.Lpl / 2, cy - f.bo / 2, f.Lpl / 2, cy + f.bo / 2);
@@ -457,12 +460,12 @@
     const G = C.G, h = D.h, o = { ...((window.SBDConstr || {}).OH_DEF || {}), ...((C.P.constr && C.P.constr.oh) || {}) }, s = G.girders[0].segs[0], dk = G.deck;
     const ly = { g: D.layer('GRDR', 5), dk: D.layer('DECK', 7), br: D.layer('TEMP-BRKT', 6), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER');
     const tf = { b: s.topB, t: s.topT }, bf = { b: s.botB, t: s.botT }, tw = s.tw, Dm = s.D, ts = dk.ts, hh = dk.haunch, oh = dk.ohL * 12, a = +o.a || 36, hb0 = +o.hb || 54, hb = Math.min(hb0, Dm + tf.t), tOH = +o.tOH || ts;
-    D.rect(ly.g, -tf.b / 2, -tf.t, tf.b / 2, 0); D.rect(ly.g, -tw / 2, -tf.t - Dm, tw / 2, -tf.t); D.rect(ly.g, -bf.b / 2, -tf.t - Dm - bf.t, bf.b / 2, -tf.t - Dm);
+    const iO = D.mark(); D.rect(ly.g, -tf.b / 2, -tf.t, tf.b / 2, 0); D.rect(ly.g, -tw / 2, -tf.t - Dm, tw / 2, -tf.t); D.rect(ly.g, -bf.b / 2, -tf.t - Dm - bf.t, bf.b / 2, -tf.t - Dm);
     D.pline(ly.dk, [[-oh, hh], [48, hh], [48, hh + ts], [-oh, hh + tOH]], false); D.line(ly.dk, -oh, hh, -oh, hh + tOH); D.line(ly.dk, -tf.b / 2, 0, -tf.b / 2, hh);
     { const FL = DW().fills; FL.poly(D, ly.dk, [[-oh, hh], [48, hh], [48, hh + ts], [-oh, hh + tOH]]); if (hh > 0) FL.poly(D, ly.dk, [[-tf.b / 2, 0], [tf.b / 2, 0], [tf.b / 2, hh], [-tf.b / 2, hh]]); }   // SFIL: the deck (an open outline) and the haunch
     D.line(ly.br, -tw / 2, -tf.t - hb, -tw / 2 - a, hh - 0.01); D.line(ly.br, -tw / 2 - a, hh, -tw / 2, hh); D.line(ly.c, 0, hh + ts + 2 * h, 0, -tf.t - Dm - bf.t - 2 * h, cl);
     D.dimH(ly.d, -oh, 0, hh + ts + 3 * h, hh + tOH, 'OVERHANG <>'); D.dimH(ly.d, -tw / 2 - a, -tw / 2, -tf.t - hb - 3 * h, -tf.t - hb, 'a = <>'); D.dimV(ly.d, -tf.t - hb, hh, -tw / 2 - a - 3 * h, -tw / 2 - a, 'hb = <>');
-    D.text(ly.t, -oh, hh + ts + 7 * h, 1.3 * h, 'DECK OVERHANG AND TEMPORARY BRACKET (EXTERIOR GIRDER G1)');
+    DW().vtitle(D, ly.t, (-oh + 48) / 2, D.bbox(iO)[1], 'DECK OVERHANG AND TEMPORARY BRACKET (EXTERIOR GIRDER G1)', { hh: 1.3 });   // MDSTY phase 5 (2026-12-10): the title and its scale under the detail
     if (hb0 > Dm + tf.t + 1e-6) { const fl = D.layer('ANNO-FLAG', 1), t = `CHECK: THE BRACKET VERTICAL PROJECTION ON THE CONSTRUCTIBILITY TAB (hb = ${dFI(hb0)}) EXCEEDS THE GIRDER DEPTH (${dFI(Dm + tf.t)}); BRACKET SHOWN AT THE BOTTOM OF THE WEB. UPDATE hb AND RECHECK.`;
       if (!isB(C)) D.text(fl, -oh, hh + ts + 9 * h, h, t);
       else { const L = wrapLines(t, h, 9 * D.k); L.forEach((q, i) => D.text(fl, -oh, hh + ts + 9 * h + (L.length - 1 - i) * 1.4 * h, h, q)); } }   // SBELB: paper B, in lines 9 in wide (one line was 16.5 in, wider than the sheet's drawing area at every scale)
@@ -473,16 +476,17 @@
   function bs(D, C) {
     const G = C.G, h = D.h, ly = { g: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER'), g0 = G.girders[0], types = ((G.stf || {}).bearing || {}).types || {};
     let x0 = 0; const used = G.sup.length > 2 ? ['A', 'B'] : ['A'];
-    used.forEach(ty => { const t = types[ty]; if (!t) return; const kb = ty === 'A' ? 0 : 1, s = DW().segAt(g0.segs, g0.bear[kb]), Dm = s.D, tw = s.tw, bft = s.topB, bfb = s.botB, tfb = s.botT, tft = s.topT, c = +t.c || 0, bt = +t.bt, tp = +t.tp, np = Math.max(1, Math.round(+t.np || 1));
+    used.forEach(ty => { const t = types[ty]; if (!t) return; const iB = D.mark(), kb = ty === 'A' ? 0 : 1, s = DW().segAt(g0.segs, g0.bear[kb]), Dm = s.D, tw = s.tw, bft = s.topB, bfb = s.botB, tfb = s.botT, tft = s.topT, c = +t.c || 0, bt = +t.bt, tp = +t.tp, np = Math.max(1, Math.round(+t.np || 1));
       const yb = 0, yw0 = tfb, yw1 = tfb + Dm; D.rect(ly.g, x0 - bfb / 2, yb, x0 + bfb / 2, yw0); D.rect(ly.g, x0 - tw / 2, yw0, x0 + tw / 2, yw1); D.rect(ly.g, x0 - bft / 2, yw1, x0 + bft / 2, yw1 + tft);
       [-1, 1].forEach(sg => { const xi = x0 + sg * tw / 2, xo = x0 + sg * (tw / 2 + bt); D.pline(ly.st, [[xi, yw0 + c], [xi + sg * c, yw0], [xo, yw0], [xo, yw1], [xi + sg * c, yw1], [xi, yw1 - c]], true); });
       D.line(ly.c, x0, yb - 2 * h, x0, yw1 + tft + 2 * h, cl);
       D.dimH(ly.d, x0 + tw / 2, x0 + tw / 2 + bt, yw1 + tft + 3 * h, yw1, 'b = <>'); D.dimH(ly.d, x0 - bfb / 2, x0 + bfb / 2, yb - 3 * h, yb);
       D.dimV(ly.d, yw0, yw1, x0 + bfb / 2 + 3 * h, x0 + tw / 2 + bt, 'D = <>'); if (c > 0) D.dimV(ly.d, yw0, yw0 + c, x0 - tw / 2 - bt - 3 * h, x0 - tw / 2, 'CLIP <>');
-      D.text(ly.t, x0 - bfb / 2, yw1 + tft + 8 * h, h * 1.3, `BEARING STIFFENER TYPE ${ty}`);
       D.text(ly.t, x0 - bfb / 2, yw1 + tft + 6.2 * h, h * 0.8, `${np} PAIR${np > 1 ? 'S' : ''} PL. ${dIn(bt)} x ${dIn(tp)}${np > 1 ? ` @ ${dIn(+t.sp)}` : ''}, ${t.conn === 'weld' ? 'FILLET WELDED' : 'MILL TO BEAR'} TO BOT. FL., ${dIn(+t.w || 0.3125)} FILLET WELDS TO WEB`);
       weld(D, ly.t, x0 + tw / 2, yw0 + Dm * 0.6, dIn(+t.w || 0.3125), true, 'fillet', 'TYP.');
-      D.text(ly.t, x0 - bfb / 2, yb - 6 * h, h * 0.8, str(`${t.name || ''} (${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}; STIFFENERS TAB)`).toUpperCase()); x0 += Math.max(bfb, bft) + 2 * bt + 40 * h; });
+      // MDSTY phase 5 (2026-12-10): the title and its scale under the detail, the stiffener's name under them (before: the title above, the name 6 h under the flange)
+      const yT = DW().vtitle(D, ly.t, x0, Math.min(yb - 4 * h, D.bbox(iB)[1]), `BEARING STIFFENER TYPE ${ty}`, { hh: 1.3 });
+      D.text(ly.t, x0, yT - 0.66 * h, h * 0.8, str(`${t.name || ''} (${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}; STIFFENERS TAB)`).toUpperCase(), 1); x0 += Math.max(bfb, bft) + 2 * bt + 40 * h; });
   }
 
   /* ---------- cross-frame or diaphragm (dxfCF) ---------- */
@@ -506,6 +510,9 @@
     const cpts = (q, x0, sg, y0, y1) => [[x0 + sg * q.tw / 2, y0 + q.c], [x0 + sg * (q.tw / 2 + q.c), y0], [x0 + sg * (q.tw / 2 + q.bs), y0], [x0 + sg * (q.tw / 2 + q.bs), y1], [x0 + sg * (q.tw / 2 + q.c), y1], [x0 + sg * q.tw / 2, y1 - q.c]];   // GirderDetail cfCPpts
     const cp = CF.cfCP(p, false, E), cpD = { ...cp, tw }, cpN = `CONNECTION PLATES ${dIn(cp.bs)} x ${dIn(cp.tp)} WELDED TO WEB, CORNER CLIPS ${dIn(cp.c)}`, cpE = CF.cfCP(p, true, E), cpED = { ...cpE, tw };
     let R = null; try { R = CF.compute(p, E); if (R.errors && R.errors.length) R = null; } catch (e) { R = null; }
+    /* MDSTY phase 5 (2026-12-10): each detail's title and scale under it, on one line for the two details (2 h under the lower of their
+       bottoms), each detail's notes under its title; vT(tI, tE) after both details are drawn: [y under the intermediate title, y under the end title] */
+    const iV = D.mark(), vT = (tI, tE) => { const yB = Math.min(-2 * h, D.bbox(iV)[1]); return [DW().vtitle(D, ly.t, S / 2, yB, tI, { hh: 1.3 }), DW().vtitle(D, ly.t, ox + Se / 2, yB, tE, { hh: 1.3 })]; };
     [0, S].forEach(x => { D.rect(ly.g, x - bf.b / 2, 0, x + bf.b / 2, bf.t); D.rect(ly.g, x - tw / 2, bf.t, x + tw / 2, bf.t + Dm); D.rect(ly.g, x - tf.b / 2, bf.t + Dm, x + tf.b / 2, Dt);
       D.pline(ly.cp, cpts(cpD, x, x === 0 ? 1 : -1, bf.t, bf.t + Dm), true); D.line(ly.c, x, -2 * h, x, Dt + 2 * h, cl); });
     const dOn = CF.cfDiaOn(p), th = Math.max(...G.skews.map(v => Math.abs(v))), Se = S / Math.cos(th * Math.PI / 180), ox = S + tf.b + 30 * h;
@@ -514,7 +521,7 @@
     /* SBELB (2026-12-04): paper B, the notes under each detail in lines no wider than the space to the next detail (W0) or 6.5 in (W1), one
        under the other (on paper B the first detail's note ran into the second's). MDSTY phase 3 (2026-12-10): paper D the same (its notes
        were one line each, the first detail's running into the second detail) */
-    const W0 = ox - 3 * h, W1 = Math.max(Se + tf.b, 6.5 * D.k), nCol = (x, y, w, list) => { list.filter(Boolean).forEach(t => { y -= wtext(D, ly.t, x, y, h * 0.8, t, w) * 1.12 * h + 0.28 * h; }); };
+    const W0 = ox - 3 * h, W1 = Math.max(Se + tf.b, 6.5 * D.k), nCol = (x, y, w, list) => { list.filter(Boolean).forEach(t => { y -= wtext(D, ly.t, x, y, h * 0.8, t, w) * 1.12 * h + 0.28 * h; }); return y; };   // returns the next line's baseline (MDSTY phase 5)
     const gird = x => { D.rect(ly.g, ox + x - bf.b / 2, 0, ox + x + bf.b / 2, bf.t); D.rect(ly.g, ox + x - tw / 2, bf.t, ox + x + tw / 2, bf.t + Dm); D.rect(ly.g, ox + x - tf.b / 2, bf.t + Dm, ox + x + tf.b / 2, Dt); };
     if (dOn) {
       const q = p.dia, Xs = CF.cfDiaSec(q), g = CF.cfDiaGap(q), y0 = (Dt - Xs.d) / 2, y1 = y0 + Xs.d, ec = +q.ecc || 3.5, nbl = Math.max(2, Math.round(+q.nb || 2)), sp = +q.pitch || 3;
@@ -525,7 +532,7 @@
       (nl === 2 ? [ec, ec + gl, S - ec, S - ec - gl] : [ec, S - ec]).forEach(x => { for (let i = 0; i < nbl; i++) D.circle(ly.bo, x, Dt / 2 + (i - (nbl - 1) / 2) * sp, rb); });
       if (nl === 2) D.dimH(ly.d, ec, ec + gl, y0 - 3 * h, y0, '<>');   // SB2L: the spacing between the lines
       D.text(ly.t, S / 2 - 12 * h, y1 + 1.2 * h, h * 0.8, Xs.nm_); D.dimH(ly.d, 0, S, Dt + 4 * h, Dt, 'GIRDER SPACING <>'); D.dimV(ly.d, y0, y1, S + tf.b / 2 + 4 * h, S, 'DIAPHRAGM <>'); D.dimV(ly.d, 0, y0, S + tf.b / 2 + 4 * h, S); D.dimH(ly.d, 0, ec, y0 - 3 * h, y0, '<>');
-      D.text(ly.t, 0, Dt + 8 * h, h * 1.3, `INTERMEDIATE DIAPHRAGM (${Xs.chS ? 'CHANNEL' : 'ROLLED W'})${sfx}`);
+      const tI = `INTERMEDIATE DIAPHRAGM (${Xs.chS ? 'CHANNEL' : 'ROLLED W'})${sfx}`;
       const qe = CF.cfDiaEnd(q), Xe = CF.cfDiaSec(qe), ge = CF.cfDiaGap(qe), e0 = (Dt - Xe.d) / 2, e1 = e0 + Xe.d, ece = +qe.ecc || 3.5, nbe = Math.max(2, Math.round(+qe.nb || 2)), spe = +qe.pitch || 3, gl2 = nle === 2 ? CF.cfDiaG(qe) : 0;
       [0, Se].forEach(x => { gird(x); D.pline(ly.cp, cpts(cpED, ox + x, x ? -1 : 1, bf.t, bf.t + Dm), true); });
       const CPe = CF.diaCope(p, qe, Xe), cpE_ = CPe && !CPe.bad ? CPe : null;   // SBCOPE
@@ -533,13 +540,13 @@
       else { D.rect(ly.x, ox + ge, e0, ox + Se - ge, e1); D.line(ly.x, ox + ge, e0 + Xe.tf, ox + Se - ge, e0 + Xe.tf); D.line(ly.x, ox + ge, e1 - Xe.tf, ox + Se - ge, e1 - Xe.tf); } D.line(ly.c, ox, Dt / 2, ox + Se, Dt / 2, cl);
       (nle === 2 ? [ece, ece + gl2, Se - ece, Se - ece - gl2] : [ece, Se - ece]).forEach(x => { for (let i = 0; i < nbe; i++) D.circle(ly.bo, ox + x, Dt / 2 + (i - (nbe - 1) / 2) * spe, rb); });
       D.text(ly.t, ox + Se / 2 - 12 * h, e1 + 1.2 * h, h * 0.8, Xe.nm_); D.dimV(ly.d, e0, e1, ox + Se + tf.b / 2 + 4 * h, ox + Se, 'DIAPHRAGM <>');
-      D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); D.text(ly.t, ox, Dt + 8 * h, h * 1.3, `END DIAPHRAGM AT BEARINGS (${Xe.chS ? 'CHANNEL' : 'ROLLED W'}, ${thT})${sfx}`);
+      D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); const [yI, yE] = vT(tI, `END DIAPHRAGM AT BEARINGS (${Xe.chS ? 'CHANNEL' : 'ROLLED W'}, ${thT})${sfx}`);
       const eN = (`END DIAPHRAGM ${Xe.nm_} ASTM A709 GR. ${qe.gr || 50}; WEB BOLTED WITH ${nle === 2 ? `${2 * nbe} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbe} @ ${dIn(spe)}, LINES ${dIn(gl2)} APART, FIRST LINE ${dIn(ece)} FROM GIRDER WEB` : `${nbe} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(spe)}, ${dIn(ece)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; ${cpE.src === 'bs' ? `BEARING STIFFENERS ${dIn(cpE.bs)} x ${dIn(cpE.tp)} SERVE AS CONNECTION PLATES, CORNER CLIPS ${dIn(cpE.c)} (SKEWED OR BENT PLATES PER DESIGN).` : `BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN; DRAWN AT ${dIn(cpE.bs)} x ${dIn(cpE.tp)}).`}`);
       const Fe = R ? CF.cfDiaFit(R, qe, cpE, bf.t, tf.t) : null, eC = Fe && Fe.bad.length ? `CHECK END DIAPHRAGM CONNECTION GEOMETRY: ${Fe.bad.join('; ')}.`.toUpperCase() : '';
-      nCol(ox, -6 * h, W1, [eN, eC, skN]);
+      nCol(ox, yE - 0.66 * h, W1, [eN, eC, skN]);
       const dN = (`DIAPHRAGM ${Xs.nm_} ASTM A709 GR. ${q.gr || 50}; WEB BOLTED TO CONNECTION PLATE WITH ${nl === 2 ? `${2 * nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbl} @ ${dIn(sp)}, LINES ${dIn(gl)} APART, FIRST LINE ${dIn(ec)} FROM GIRDER WEB` : `${nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(sp)}, ${dIn(ec)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; COPE FLANGES AS REQUIRED; ${cpN}; DIAPHRAGM END ${dIn(g)} FROM GIRDER WEB CL.${cpI ? ` COPED ENDS: TOP ${dIn(cpI.cT)}, BOTTOM ${dIn(cpI.cB)}, ${dIn(cpI.cL)} LONG, ${dIn(cpI.cR)} MIN. RADIUS AT RE-ENTRANT CORNERS, GRIND SMOOTH.` : ''}`);
       const Fi = R ? CF.cfDiaFit(R, q, cp, bf.t, tf.t) : null, dC = Fi && Fi.bad.length ? `CHECK CONNECTION GEOMETRY: ${Fi.bad.join('; ')}.`.toUpperCase() : '';
-      nCol(0, -4 * h, W0, [dN, dC]);
+      nCol(0, yI - 0.66 * h, W0, [dN, dC]);
       return;
     }
     const memb = p.type === 'Kb' || p.type === 'K' ? [['top', [0, yt], [S, yt]], ['bot', [0, yb], [S, yb]], ['diag', [0, yt], [S / 2, yb]], ['diag', [S, yt], [S / 2, yb]]]
@@ -550,18 +557,19 @@
       const n = Math.max(1, +cn.n || 2); [a2].concat(b[0] === S / 2 ? [] : [b2]).forEach((q, e) => { const sgn = e ? -1 : 1; for (let i = 0; i < n; i++) D.circle(ly.bo, q[0] + sgn * u[0] * ((+cn.e || 1.5) + i * (+cn.s || 3)), q[1] + sgn * u[1] * ((+cn.e || 1.5) + i * (+cn.s || 3)), rb); });
       const mid = [(a[0] + b[0]) / 2 + nv[0] * (w / 2 + 1.2 * h), (a[1] + b[1]) / 2 + nv[1] * (w / 2 + 1.2 * h)], ang = Math.atan2(u[1], u[0]) * 180 / Math.PI; D.text(ly.t, mid[0], mid[1], h * 0.8, mm.sec || '', 1, ang > 90 || ang < -90 ? ang + 180 : ang); });
     D.dimH(ly.d, 0, S, Dt + 4 * h, Dt, 'GIRDER SPACING <>'); D.dimV(ly.d, yb, yt, S + tf.b / 2 + 4 * h, S, 'WORK PT. <>'); D.dimV(ly.d, 0, yb, S + tf.b / 2 + 4 * h, S);
-    D.text(ly.t, 0, Dt + 8 * h, h * 1.3, `INTERMEDIATE CROSS-FRAME (TYPE ${/^K/.test(p.type) ? 'K' : 'X'})${sfx}`);
+    const tI = `INTERMEDIATE CROSS-FRAME (TYPE ${/^K/.test(p.type) ? 'K' : 'X'})${sfx}`;
     [0, Se].forEach(x => { gird(x); D.rect(ly.cp, ox + x + (x ? -1 : 1) * (tw / 2), bf.t, ox + x + (x ? -1 : 1) * (tw / 2 + 0.75), bf.t + Dm); });
     [[[0, yt], [Se, yt]], [[0, yb], [Se, yb]], [[0, yb], [Se, yt]], [[0, yt], [Se, yb]]].forEach(([a, b]) => D.line(ly.x, ox + a[0], a[1], ox + b[0], b[1]));
-    D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); D.text(ly.t, ox, Dt + 8 * h, h * 1.3, `END CROSS-FRAME AT BEARINGS (${thT})${sfx}`);
-    nCol(ox, -4 * h, W1, ['MEMBERS PER THE CROSS-FRAME DESIGN; BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN).', skN]);
-    const cx = 0, cy = -18 * h, n = Math.max(1, +cn.n || 2), sp = +cn.s || 3, e0 = +cn.e || 1.5, Lc = e0 * 2 + (n - 1) * sp + 4, mm = p.mem.diag || {};
+    D.dimH(ly.d, ox, ox + Se, Dt + 4 * h, Dt, 'ALONG SKEW <>'); const [yI, yE] = vT(tI, `END CROSS-FRAME AT BEARINGS (${thT})${sfx}`);
+    nCol(ox, yE - 0.66 * h, W1, ['MEMBERS PER THE CROSS-FRAME DESIGN; BEARING STIFFENERS SERVE AS CONNECTION PLATES (SKEWED OR BENT PLATES PER DESIGN).', skN]);
+    const n = Math.max(1, +cn.n || 2), sp = +cn.s || 3, e0 = +cn.e || 1.5, Lc = e0 * 2 + (n - 1) * sp + 4, mm = p.mem.diag || {};
+    // MDSTY phase 5: under the intermediate detail its title and scale, the member note, then the typical connection (its label under the note)
+    const mN = `MEMBERS ASTM A709 GR. ${p.gA}; ${cn.n || 2} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END @ ${dIn(+cn.s || 3)}, EDGE ${dIn(+cn.e || 1.5)}; ${cpN}.`;
+    const yN = nCol(0, yI - 0.66 * h, W0, [mN]), cx = 0, cy = Math.min(-18 * h, yN + 0.8 * h - 0.6 * h - (Lc / 2 + 3 + 4 * h + 0.9 * h));
     D.rect(ly.cp, cx, cy - Lc / 2 - 3, cx + 0.625, cy + Lc / 2 + 3); D.rect(ly.x, cx + 0.625, cy - (+mm.b1 || 4) / 2, cx + 0.625 + Lc + 6, cy + (+mm.b1 || 4) / 2);
     const bx = [...Array(n)].map((_, i) => cx + 0.625 + e0 + i * sp); bx.forEach(x => D.circle(ly.bo, x, cy, rb));
     D.chainH(ly.d, [cx + 0.625, ...bx], cy + (+mm.b1 || 4) / 2 + 3 * h, cy + (+mm.b1 || 4) / 2);
     D.text(ly.t, cx, cy + Lc / 2 + 3 + 4 * h, h * 1.1, 'TYPICAL CONNECTION (MEMBER TO CONNECTION PLATE)'); D.text(ly.t, cx + Lc + 10, cy - 0.4 * h, h * 0.8, `${mm.sec || ''}: ${n} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS @ ${dIn(sp)}, EDGE ${dIn(e0)}${+cn.tg ? `; GUSSET ${dIn(+cn.tg)}` : ''}`);
-    const mN = `MEMBERS ASTM A709 GR. ${p.gA}; ${cn.n || 2} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END @ ${dIn(+cn.s || 3)}, EDGE ${dIn(+cn.e || 1.5)}; ${cpN}.`;
-    nCol(0, -4 * h, W0, [mN]);
   }
 
   /* ---------- transverse stiffeners and connection plates (dxfTS) ---------- */
@@ -569,15 +577,15 @@
     const G = C.G, h = D.h, ly = { g: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER'), T = ((G.stf || {}).transverse || {}).types || {};
     let x0 = 0;
     const loc = role => { for (const g of G.girders) { const xs = role === 'cp' ? g.cps.map(q => q.s) : g.stiff; if (xs.length) return DW().segAt(g.segs, xs[0]); } return null; };
-    Object.entries(T).forEach(([ty, t]) => { const s = loc(t.role); if (!s || !(+t.bt > 0)) return;
+    Object.entries(T).forEach(([ty, t]) => { const s = loc(t.role); if (!s || !(+t.bt > 0)) return; const iT = D.mark();
       const Dm = s.D, tw = s.tw, bfc = s.topB, tfc = s.topT, bft = s.botB, tft = s.botT, c = +t.c || 1, gp = t.role === 'cp' ? 0 : (+t.gap || 4 * tw), yw0 = tft, yw1 = tft + Dm, bt = +t.bt, two = String(t.sides) === '2';
       D.rect(ly.g, x0 - bft / 2, 0, x0 + bft / 2, tft); D.rect(ly.g, x0 - tw / 2, yw0, x0 + tw / 2, yw1); D.rect(ly.g, x0 - bfc / 2, yw1, x0 + bfc / 2, yw1 + tfc);
       (two ? [-1, 1] : [1]).forEach(sg => { const xi = x0 + sg * tw / 2, xo = x0 + sg * (tw / 2 + bt); D.pline(ly.st, [[xi, yw0 + gp + (gp ? 0 : c)], [gp ? xi : xi + sg * c, yw0 + gp], [xo, yw0 + gp], [xo, yw1], [xi + sg * c, yw1], [xi, yw1 - c]], true); });
       D.line(ly.c, x0, -2 * h, x0, yw1 + tfc + 2 * h, cl); weld(D, ly.t, x0 + tw / 2, yw0 + Dm * 0.6, dIn(+t.w || 0.3125), two, 'fillet', 'TYP.');
       D.dimH(ly.d, x0 + tw / 2, x0 + tw / 2 + bt, yw1 + tfc + 3 * h, yw1, 'b = <>'); if (gp > 0) D.dimV(ly.d, yw0, yw0 + gp, x0 + tw / 2 + bt + 3 * h, x0 + tw / 2 + bt, 'GAP <>');
       D.dimV(ly.d, yw0, yw1, x0 - bfc / 2 - 3 * h, x0 - tw / 2, 'D = <>');
-      D.text(ly.t, x0 - bfc / 2, yw1 + tfc + 7.5 * h, h * 1.3, `${t.role === 'cp' ? 'CONNECTION PLATE' : 'TRANSVERSE STIFFENER'} TYPE ${ty}`);
       D.text(ly.t, x0 - bfc / 2, yw1 + tfc + 5.8 * h, h * 0.8, `PL. ${dIn(bt)} x ${dIn(+t.tp)}, ${two ? 'BOTH SIDES' : 'ONE SIDE'}; ${dIn(+t.w || 0.3125)} FILLET WELDS; ${t.role === 'cp' ? 'WELDED OR BOLTED TO BOTH FLANGES' : 'TIGHT FIT TO COMP. FLANGE, CLIP 1" CORNERS'}`);
+      DW().vtitle(D, ly.t, x0, D.bbox(iT)[1], `${t.role === 'cp' ? 'CONNECTION PLATE' : 'TRANSVERSE STIFFENER'} TYPE ${ty}`, { hh: 1.3 });   // MDSTY phase 5 (2026-12-10): under the detail
       x0 += Math.max(bfc, bft) + 2 * bt + 40 * h; });
   }
 
@@ -587,12 +595,12 @@
   function sc(D, C) {
     const G = C.G, h = D.h, ly = { g: D.layer('GRDR', 5), s: D.layer('STUD', 2), dk: D.layer('DECK', 7), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7) }, Z = studZones(C), s0 = G.girders[Math.min(1, G.nb - 1)].segs[0];
     const z0 = Z.z[0] || { nr: 3, p: 12 }, bt = s0.topB, tt = s0.topT, d = +((C.P.studs || {}).d) || 0.875, hs = +((C.P.studs || {}).h) || 6, n = +z0.nr || 3, dk = { ts: G.deck.ts, hh: G.deck.haunch };
-    D.rect(ly.g, -bt / 2, -tt, bt / 2, 0); D.rect(ly.g, -s0.tw / 2, -tt - 8, s0.tw / 2, -tt); D.rect(ly.dk, -bt / 2 - 12, dk.hh, bt / 2 + 12, dk.hh + dk.ts); D.line(ly.dk, -bt / 2, 0, -bt / 2, dk.hh); D.line(ly.dk, bt / 2, 0, bt / 2, dk.hh);
+    const iSc = D.mark(); D.rect(ly.g, -bt / 2, -tt, bt / 2, 0); D.rect(ly.g, -s0.tw / 2, -tt - 8, s0.tw / 2, -tt); D.rect(ly.dk, -bt / 2 - 12, dk.hh, bt / 2 + 12, dk.hh + dk.ts); D.line(ly.dk, -bt / 2, 0, -bt / 2, dk.hh); D.line(ly.dk, bt / 2, 0, bt / 2, dk.hh);
     if (dk.hh > 0) DW().fills.poly(D, ly.dk, [[-bt / 2, 0], [bt / 2, 0], [bt / 2, dk.hh], [-bt / 2, dk.hh]]);   // SFIL: the haunch
     const sp = n > 1 ? Math.min(4 * d * 1.5, (bt - 2 * 1.5) / (n - 1)) : 0, xs = [...Array(n)].map((_, i) => (i - (n - 1) / 2) * sp);
     xs.forEach(x => { D.rect(ly.s, x - d / 2, 0, x + d / 2, hs - 0.375); D.rect(ly.s, x - d * 0.8, hs - 0.375, x + d * 0.8, hs); });
     if (n > 1) D.chainH(ly.d, [-bt / 2, ...xs, bt / 2], -tt - 3 * h, -tt); D.dimV(ly.d, 0, hs, bt / 2 + 12 + 3 * h, xs[xs.length - 1], 'STUD <>'); D.dimV(ly.d, dk.hh, dk.hh + dk.ts, -bt / 2 - 12 - 3 * h, -bt / 2 - 12, 'DECK <>');
-    D.text(ly.t, -bt / 2 - 12, dk.hh + dk.ts + 5 * h, h * 1.3, 'SHEAR CONNECTOR DETAIL'); D.text(ly.t, -bt / 2 - 12, dk.hh + dk.ts + 3.4 * h, h * 0.8, `${dIn(d)} DIA. x ${dIn(hs)} HEADED STUDS; ${n} PER ROW SHOWN; SEE PITCH TABLE`);
+    DW().vtitle(D, ly.t, 0, D.bbox(iSc)[1], 'SHEAR CONNECTOR DETAIL', { hh: 1.3 }); D.text(ly.t, -bt / 2 - 12, dk.hh + dk.ts + 3.4 * h, h * 0.8, `${dIn(d)} DIA. x ${dIn(hs)} HEADED STUDS; ${n} PER ROW SHOWN; SEE PITCH TABLE`);
     const q = scTab(C); if (!C.noTable) DW().table(D, ly.tb, bt / 2 + 12 + 10 * h, dk.hh + dk.ts + 5 * h, q.cols, q.rows, q.title);   // SBELB: C.noTable (paper B), the table on the sheets after
   }
   /* the stud pitch table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from sc) */
@@ -657,8 +665,9 @@
       // SBELB (2026-12-04): paper B, the weld note in lines 6 in wide (it was 7.9 in: two details did not fit side by side), the title raised by the added lines
       const wN = `CJP GROOVE WELD, ${r.ground === 'no' ? 'AS WELDED' : 'GROUND FLUSH, SMOOTH IN DIRECTION OF STRESS'}; 1:2.5 MAX. SLOPE. ${dIn(b1)} x ${dIn(t1)} TO ${dIn(b2)} x ${dIn(t2)} (WELDS TAB)`;
       const wL = isB(C) ? wrapLines(wN, h * 0.8, 6 * D.k) : [wN], up = (wL.length - 1) * 1.2 * h;
-      D.text(ly.t, -L0, t2 / 2 + 7 * h + up, h * 1.3, `${r.fl === 'top' ? 'TOP' : 'BOTTOM'} FLANGE TRANSITION (${locs.length} LOCATION${locs.length > 1 ? 'S' : ''})`);
-      DW().notes(D, ly.t, -L0, Lw > 0 ? yp - Math.max(b1, b2) / 2 - 6 * h : -Math.max(t1, t2) / 2 - 5 * h, 'LOCATIONS', locs.map(q => str(q).toUpperCase()), 60);
+      // MDSTY phase 5 (2026-12-10): the title and its scale under the detail, the locations under them (before: the title over the weld note)
+      const yTi = DW().vtitle(D, ly.t, Lt / 2, D.bbox(i0)[1], `${r.fl === 'top' ? 'TOP' : 'BOTTOM'} FLANGE TRANSITION (${locs.length} LOCATION${locs.length > 1 ? 'S' : ''})`, { hh: 1.3 });
+      DW().notes(D, ly.t, -L0, Math.min(Lw > 0 ? yp - Math.max(b1, b2) / 2 - 6 * h : -Math.max(t1, t2) / 2 - 5 * h, yTi - 1.6 * h), 'LOCATIONS', locs.map(q => str(q).toUpperCase()), 60);
       wL.forEach((q, i) => D.text(ly.t, -L0, t2 / 2 + 5.4 * h + up - i * 1.2 * h, h * 0.8, q));
       const bb = D.bbox(i0);
       if (isB(C) && gx > 0 && gx + bb[2] - bb[0] > WB) { col = 0; gx = 0; gy -= rowH + 8 * h; rowH = 0; }   // SBELB: paper B, a new row where the detail would pass the drawing area's width
@@ -821,13 +830,16 @@
       : q.kind === 'pos' ? `${q.spans.map(U_).join(', ')} (POSITIVE MOMENT)${pz.length ? `; ALSO IN THE ${pz.join(', ')} ZONE${pz.length > 1 ? 'S' : ''} (${ZN}${q.negAt.length ? `; SAME PLATES AT THE ${q.negAt.map(U_).join(', ')} SECTION` : ''}): POSITIVE PROPERTIES SHOWN` : ''}`
       : `${q.piers.map(U_).join(', ')} (NEGATIVE MOMENT; IN THE PIER ZONE, ${ZN})`;
     const t3 = `${V.lbl} PLATE SEGMENT${q.segs.length > 1 ? 'S' : ''} ${sg}, STATIONS FROM CL BRG. ABUT. 1: ${q.ranges.map(([a, b]) => `${stFI(a)} TO ${stFI(b)}`).join(', ')}`;
-    const wW = Math.max(box[2] - box[0], 90 * 0.9 * 0.8 * h), tl = [...wrapLines(t2, 0.8 * h, wW), ...wrapLines(t3, 0.8 * h, wW)], yt = yB + 3.2 * h, ytop = yt + (tl.length - 1) * 1.2 * h;
-    D.text(ly.t, box[0], ytop + 1.4 * h, 1.3 * h, t1); tl.forEach((s, i) => D.text(ly.t, box[0], ytop - i * 1.2 * h, 0.8 * h, s));
-    grow(box[0], 0, box[0] + Math.max(F.txW(t1, 1.3 * h), ...tl.map(s => F.txW(s, 0.8 * h))), ytop + 2.8 * h);
+    const wW = Math.max(box[2] - box[0], 90 * 0.9 * 0.8 * h), tl = [...wrapLines(t2, 0.8 * h, wW), ...wrapLines(t3, 0.8 * h, wW)];
+    /* MDSTY phase 5 (2026-12-10): the title and its scale under the section, centered on it, the regions and stations under them (before: all
+       three over the section, left-aligned at its left edge); the properties tables under those */
+    const cxT = (box[0] + box[2]) / 2, yTi = DW().vtitle(D, ly.t, cxT, Math.min(box[1], 0), t1, { hh: 1.3 }), yL = yTi - 0.66 * h;
+    tl.forEach((s, i) => D.text(ly.t, cxT, yL - i * 1.2 * h, 0.8 * h, s, 1));
+    const wT = Math.max(F.txW(t1, 1.3 * h), ...tl.map(s => F.txW(s, 0.8 * h))); grow(cxT - wT / 2, yL - (tl.length - 1) * 1.2 * h - 0.1 * h, cxT + wT / 2, 0);
     // the section's properties (the Section properties tab, this segment and region)
     const row = (n, s) => s ? [n, uf(s.A, 2), uf(s.yb, 3), ui(s.I), ui(s.St), ui(s.Sb)] : null;
     const rows = [row('STEEL', c.s), row('LONG-TERM 3n', c.c3), row('SHORT-TERM n', c.cn), c.comp ? row('STEEL + REBAR', c.cr) : null].filter(Boolean);
-    const yTb = Math.min(box[1], 0) - 3 * h, T = DW().table, x0 = box[0];
+    const yTb = Math.min(box[1], 0) - 2 * h, T = DW().table, x0 = box[0];
     const T1 = T(D, ly.tb, x0, yTb, ['SECTION', 'A (IN2)', 'Y FROM BOTTOM (IN)', 'I (IN4)', 'S TOP OF STEEL (IN3)', 'S BOTTOM (IN3)'], rows, 'SECTION PROPERTIES (SECTION PROPERTIES TAB)');
     const kv = [['n', uf(V.nr.n, 3)], ...(c.comp ? [[`b_eff (LINE G${V.j + 1})`, `${uf(be, 2)} IN`]] : []), ['d (STEEL)', `${uf(c.s.d, 3)} IN`], [`M_p (${c.region === 'pos' ? 'POSITIVE' : 'NEGATIVE'})`, `${uf(c.Mp, 1)} KIP-FT`], ['PNA y_p FROM BOTTOM', `${uf(c.yp, 3)} IN`],
       ['D6.1 CASE', str(c.pl.cs)], ['D_cp', `${uf(c.Dcp, 3)} IN`], ...(c.region === 'pos' && c.Dp != null ? [['D_t / D_p', `${uf(c.Dt, 3)} / ${uf(c.Dp, 3)} IN`]] : []), ...(c.region === 'neg' && c.comp ? [['D_c (STEEL + REBAR)', `${uf(c.Dc, 3)} IN`]] : []), ['R_h', uf(c.Rh, 3)]];
