@@ -11993,3 +11993,21 @@ hashed, main vs branch).
     - the box is ticked and the elevation disabled;
     - the file's frame is E 1000, N 5000, and the deck top is at the sent elevation;
     - unticked, the export is flat at 250 ft.
+
+## 2026-12-10 — PR: claude/ps-ogf (OGF) — the owner geometry warnings as a flashing strip under the Summary verdict and in the check summary   [DISPLAY ONLY; no computed result changes]
+
+- **Request:** the engineer (steel-bridge chat, 2026-12-10, asked for the same here): "make that warnings card more visible ... flashing yellow or flashing red if it's a more serious offense". Port of the Steel Bridge app's `ogFlag` (`apps/steel-bridge/ui/summary.js`).
+- **`engine/ownergeo.js`** (anchor `const SHALL = {`): new `SHALL` table and `shall(owner, rule)`, exported on `window.PSBOwnerGeo`:
+  ```js
+  const SHALL = { RIDOT: ['deck.oh'], CTDOT: ['deck.min', 'deck.hmin'], MassDOT: ['sd.ratio'] };
+  const shall = (owner, rule) => !!(SHALL[owner] && SHALL[owner].includes(rule));
+  window.PSBOwnerGeo = { kindOf, geometry, check, shall, SHALL };   // before: { kindOf, geometry, check }
+  ```
+  The same set the steel register (`apps/steel-bridge/engine/owners.js`) marks `kind: 'shall-check'` among the geometry rule ids: RIDOT BDM 9.4.1.4 deck overhang; CTDOT BRSDM V2 9.7.1.1 deck thickness, V2 9.7.1.1.1CT haunch; MassDOT 3.6.1.3 span to depth (steel only, so never listed here). This app's owner register (frozen `engine/pbd-model.js`) is not changed.
+- **`ui/summary.js`** `ogFlag(P, a)` (anchor `function ogFlag(P, a)`, copy of steel's with `PSBOwnerGeo`): '' when no item; else `<div class="ogFlag og-red|og-yel|og-adv" role="alert" data-ogsev=…>` with the head ("Owner requirement exceeded" / "Owner geometry warning" / "Owner geometry advisory"), the counts and (unless `a.short`) each item marked Shall / Warning / Advisory. Placed right after `<div class="sum-verd">…</div>` in `verdict()`. Exported on `PSBSummaryUI`. The notes list `#sum-ogw` marks a shall item "Shall (mandatory)".
+- **`ui/dash.js`** `draw()`: after the `sdGov` line, `PSBSummaryUI.ogFlag(o.getP(), { short: true, … })` (head and counts only, links `data-sdtab="sum"`, `data-sdin="xsec@card-ogw"`).
+- **`index.html`** CSS before `#sbDashCol{display:none}`: `.ogFlag`, `.og-red`, `.og-yel`, `.og-adv`, `@keyframes ogRed`, `ogYel` (steel's, 1.6 s), none under `prefers-reduced-motion` and in print.
+- **Cross-section card (`ui/bridgedl.js` `geoCard`) and Report §2 (`report/builders.js` `ogwSub`):** a shall item is marked "Shall (mandatory)"; each has a note stating the rule set and colours (§6).
+- **Check case:** new RIDOT project, left overhang 7 ft: o = 7 > min(d = 6 ft, S/2, 4 ft) = 4 ft → `deck.oh` warning, `shall` → red strip "Shall: Left deck overhang 7.00 ft is more than the RIDOT limit …". New RIDOT project as is: only the shoulder warning (br.width, a "should") → yellow strip.
+- **How verified:** `node tests/engine/run.mjs psbridge-owner-geo` (new test: SHALL equals the steel register's shall-check geometry ids per owner; the 7 ft case); `tests/smoke/ps-bridge-owner-geo.mjs` step 4b (yellow, dash head-only, red via `ogFlag`, no animation under reduced motion); `tests/check-syntax.mjs`.
+- **Other copies:** `apps/steel-bridge/ui/summary.js` `ogFlag` and its CSS (adapted copy; keep in step).

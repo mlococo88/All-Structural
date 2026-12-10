@@ -5,7 +5,7 @@
 //      sidewalk curb width and approach curb reveal inputs saved in xs.dl; AASHTO: no card;
 //   2. the Owner rules tab: the geometry rules table (rows own-rule-og-<id>) with this project's warning;
 //   3. CTDOT: the state-highway choice; Settings › Owner and load modifiers has the three settings;
-//   4. the Summary tab lists the warnings apart from the verdict; the Report's §2 has "Owner geometry warnings"; 0 console errors.
+//   4. the Summary tab lists the warnings apart from the verdict; 4b. OGF: the flashing strip (yellow / red "shall") under the verdict and in the check summary; the Report's §2 has "Owner geometry warnings"; 0 console errors.
 //   node tests/smoke/ps-bridge-owner-geo.mjs
 import path from 'path';
 import assert from 'assert/strict';
@@ -47,6 +47,19 @@ try {
 
   // 4. Summary and Report
   await otab('sum'); await p.waitForSelector('#sum-ogw', { timeout: 300000 }); assert.match(await p.locator('#sum-ogw').innerText(), /Owner geometry warnings.*not in the verdict/);
+  // 4b. OGF (2026-12-10): the strip under the verdict and in the left check summary; yellow (pulsing) for a warning, red (pulsing) for a
+  //     warning of a "shall" rule (RIDOT 9.4.1.4 overhang over min(d, S/2, 4 ft)); steady under prefers-reduced-motion
+  const fl = () => p.evaluate(() => { const q = s => document.querySelector(s); const a = q('#sum-verdict .ogFlag'), d = q('#sbDashCol .ogFlag');
+    return { sev: a && a.dataset.ogsev, dash: d && d.dataset.ogsev, dashLi: d ? d.querySelectorAll('li').length : -1, txt: a ? a.innerText : '', anim: a ? getComputedStyle(a).animationName : '', prev: a && a.previousElementSibling ? a.previousElementSibling.className : '' }; });
+  await p.waitForFunction(() => document.querySelector('#sbDashCol .ogFlag'), null, { timeout: 300000 });
+  let F = await fl(); assert.equal(F.sev, 'yel', JSON.stringify(F)); assert.equal(F.dash, 'yel'); assert.equal(F.dashLi, 0); assert.equal(F.prev, 'sum-verd'); assert.equal(F.anim, 'ogYel');
+  assert.match(F.txt, /OWNER GEOMETRY WARNING.*\(RIDOT; \d+ warnings?.*not in the verdict\)/); assert.match(F.txt, /Warning: Shoulder width/);
+  const red = await p.evaluate(() => { const Q = JSON.parse(localStorage.getItem('psb2.project.current')); Q.xs.ohL = 7;
+    const h = window.PSBSummaryUI.ogFlag(Q, { tab: '' }), el = document.createElement('div'); el.innerHTML = h; const f = el.firstElementChild;
+    return { sev: f.dataset.ogsev, shall: [...f.querySelectorAll('li.og-red')].map(l => l.innerText) }; });
+  assert.equal(red.sev, 'red', JSON.stringify(red)); assert.equal(red.shall.length, 1); assert.match(red.shall[0], /^Shall: Left deck overhang 7\.00 ft is more than the RIDOT limit/);
+  await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal((await fl()).anim, 'none'); await p.emulateMedia({ reducedMotion: 'no-preference' });
+  ok('the strip under the verdict and in the left check summary: yellow for warnings, red for a "shall" exceedance, no pulse under reduced motion');
   await otab('rpt'); await p.waitForFunction(() => document.querySelector('#rptHost .rp-doc .rp-step'), null, { timeout: 600000 }); await p.waitForTimeout(500);
   const rp = await p.evaluate(() => document.getElementById('rptHost').innerText);
   assert.match(rp, /Owner geometry warnings \(RIDOT BDM \(April 2026\); warnings only\)/); assert.equal(await p.evaluate(() => document.querySelectorAll('#rptHost .katex-error').length), 0);

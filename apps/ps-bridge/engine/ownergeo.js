@@ -75,5 +75,13 @@
     const own = PBD && PBD.ownerOf ? PBD.ownerOf(P.base) : P.base.owner; if (!own || own === 'AASHTO' || !S.rules(own).length) return null;
     return S.check(own, geometry(P));
   }
-  window.PSBOwnerGeo = { kindOf, geometry, check };
+  /* OGF (2026-12-10, engineer: the owner geometry warnings "flashing yellow or flashing red if it's a more serious offense", the same as the
+     Steel Bridge app): the geometry rules whose manual text is a "shall" (a mandatory requirement), the same set the Steel Bridge app's owner
+     register marks 'shall-check' (apps/steel-bridge/engine/owners.js): RIDOT BDM 9.4.1.4 deck overhang (deck.oh), CTDOT BRSDM V2 9.7.1.1
+     minimum deck thickness (deck.min) and V2 9.7.1.1.1CT minimum haunch (deck.hmin), MassDOT LRFD BDM 3.6.1.3 span to depth (sd.ratio, steel
+     only: never listed here). This app's owner register (engine/pbd-model.js, the frozen engine's rules table) is not changed. Display only.
+     shall(owner, rule) -> true when a warning of that rule is a "shall" exceedance. */
+  const SHALL = { RIDOT: ['deck.oh'], CTDOT: ['deck.min', 'deck.hmin'], MassDOT: ['sd.ratio'] };
+  const shall = (owner, rule) => !!(SHALL[owner] && SHALL[owner].includes(rule));
+  window.PSBOwnerGeo = { kindOf, geometry, check, shall, SHALL };
 })();

@@ -128,7 +128,7 @@
     }).join('') + rtChip(R, A);
     const verd = nF ? 'fail' : nR ? 'review' : 'pass';
     o.el.innerHTML = head(cnt)
-      + `<div class="sdVerd"><b class="sd-${verd}">${LBL[verd]}</b>${top ? ` · max ratio ${fx(top.c.r, 3)}` : ''}</div>${top ? `<div class="sdGov">Governing: <a href="#" ${go(top.gp, top.st, top.cell)}>${esc(top.c.n + on(top))}: ${fx(top.c.r, 3)}${why(top.c)}</a></div>` : ''}
+      + `<div class="sdVerd"><b class="sd-${verd}">${LBL[verd]}</b>${top ? ` · max ratio ${fx(top.c.r, 3)}` : ''}</div>${top ? `<div class="sdGov">Governing: <a href="#" ${go(top.gp, top.st, top.cell)}>${esc(top.c.n + on(top))}: ${fx(top.c.r, 3)}${why(top.c)}</a></div>` : ''}${window.PSBSummaryUI && window.PSBSummaryUI.ogFlag ? window.PSBSummaryUI.ogFlag(o.getP(), { short: true, tab: 'listed on the <a href="#" data-sdtab="sum">Summary tab</a>, worked on the <a href="#" data-sdin="xsec@card-ogw">Cross-section tab</a>' }) : ''}
         <div class="sdRun">${A ? `${A.types.length} girder type${A.types.length === 1 ? '' : 's'} on ${A.n} line${A.n === 1 ? '' : 's'} (every span); each counted once per check, its worst line.` : runTxt(o)}</div>`
       + `<div id="sbDash">${chips}</div><p class="sdNote">Each chip: the governing ratio of its checks${A && A.n > 1 ? ' over every girder type and line (the type and line named)' : ''} (demand / capacity, OK ≤ 1.0; amber 0.90 to 1.00), the engine's value. Click: its tab with that type and line, and the worked step of the value. Summary tab: every type and line.</p>`;
   }

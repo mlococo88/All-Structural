@@ -659,12 +659,12 @@
      shared/owner-geometry.js), their rules and worked steps; null for AASHTO. Warnings only: not in any ratio, status, count or verdict. */
   function ogwSub(B) {
     const G = window.PSBOwnerGeo, SGm = window.SharedOwnerGeometry; let R = null; try { R = G && B.P ? G.check(B.P) : null; } catch (e) { R = null; } if (!R) return null;
-    const t = q => `${q.level === 'warning' ? 'Warning' : 'Advisory'}: ${plain(q.text)}${q.step ? ` [[${q.step}]]` : ''}`;
+    const t = q => `${q.level !== 'warning' ? 'Advisory' : G.shall && G.shall(R.owner, q.rule) ? 'Shall (mandatory)' : 'Warning'}: ${plain(q.text)}${q.step ? ` [[${q.step}]]` : ''}`;
     return sub('ogw', `Owner geometry warnings (${plain(R.edition)}; warnings only)`, [
       note(R.items.length ? R.items.map(t).join(' ') : 'No owner geometry warning.', R.warns.length > 0),
       ...R.notes.map(x => note(plain(x))),
       tbl(['Article', 'Rule (paraphrase)'], SGm.rules(R.owner).map(r => [plain(SGm.cite(r)), plain(r.text + SGm.ruleNote(r))]), { wide: true }),
-      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status, check summary or verdict. Fascia beam depth d = the beam depth h only (decided by the engineer 2026-11-30). Entered and shown on the [[tab:in:xsec|Cross-section tab]] (card "Owner geometry warnings").'),
+      note('Warnings only (engineer\'s decisions 2026-11-30): not a check, not counted in any ratio, status, check summary or verdict. Fascia beam depth d = the beam depth h only (decided by the engineer 2026-11-30). "Shall (mandatory)": a warning of a rule the manual states as a "shall" (RIDOT BDM 9.4.1.4 deck overhang; CTDOT BRSDM V2 9.7.1.1 deck thickness and V2 9.7.1.1.1CT haunch), shown on screen as a red strip under the Summary verdict and in the check summary; other warnings yellow (2026-12-10, the Steel Bridge app\'s set). Entered and shown on the [[tab:in:xsec|Cross-section tab]] (card "Owner geometry warnings").'),
       steps('', R.steps)]);
   }
   /* bom(B, X, secs): quantities per girder type (one girder × its lines) and the bridge totals */
