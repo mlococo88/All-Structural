@@ -12226,3 +12226,23 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - 1440 × 900: report 765 px wide, tree sticky, 406 px tall, in view after scrolling 6000 px (before: static, 220 px, off screen). 1920 × 900: 1060 px, sticky, 499 px (layout as before).
 ### How verified
 - Browser measurements before / after; smoke tests listed in the PR.
+
+## 2026-12-10 — PSCOST-O: the cost estimate prices the deck and haunch, barriers, metal railings and diaphragms, each at its own unit price   [NEW OUTPUT; no check, design result or Auto design ranking changes]
+
+- **Request (engineer, 2026-12-10):** "let's also include those … maybe we have a separate input for the unit cost for those"; deck "$/CY of concrete"; diaphragms "$ each"; "Barriers are concrete unit cost, metal railing would be linear ft cost. Exclude bearings"; "Typical defaults". Closes the SBEST open question in pending/ps-bridge.md.
+- **Files:** `apps/ps-bridge/engine/costest.js` (new `OTHER`, `OCF`, `otherPrices(P)`, `others(P, A)`, `otherSteps(w, O)`; `estimate()` adds `other` and `grand`; `steps()` adds the `ce.ot.*` steps and `ce.tot.G`; `NOT` reworded), `ui/costs.js` (new card `#card-costs-other` on the Costs tab; Cost estimate tab: two summary rows, the card `#ce-other`, the other prices in "Unit prices used"), `report/builders.js` `costSec` (two summary rows, the subsection "Other items", the other prices in "Unit prices used").
+- **Storage:** new optional keys in the existing price list `P.autodesign.cost`: `deckCY`, `barCY`, `rail`, `dia` (blank or absent: the default). Saved by the existing handler (`ui/autodesign.js` onChange, `data-ad="cost.<key>"`). Auto design's `costModel` reads only its own `COST` keys, so the ranking is unchanged (tested).
+- **Typical defaults (not bid prices; stated in the tool):** deck and haunch concrete in place, with reinforcement and forms, $1,800/CY; barrier, curb and sidewalk concrete in place, $2,000/CY; metal railing or fence, $150/LF; diaphragm, $2,500 each.
+- **Quantities (anchor: `function others(P, A)`):**
+  - Deck, per girder line (its engine result R): `V_deck = b_trib t_s,DL / 144 × L / 27` with `b_trib = R.cp.wdkW` and `t_s,DL = R.cp.tsLoad` (the width and thickness of the line's DC1 deck weight); `V_h = b_tf t̄_h / 144 × L / 27` with `b_tf = R.cp.wdkHW`, `t̄_h = max(R.hdc.tavg, t_h)` (the haunch DC1 uses), none when `R.cp.wdkHaunch = 0`; `C_deck = (Σ V_deck + Σ V_h) p_deck`. L is the span, ℄ bearing to ℄ bearing: the deck past the end bearings is not counted.
+  - Diaphragms, per span: `n = n_loc (N_b − 1)`, n_loc = the distinct locations a (to 0.01 ft) of the diaphragm rows (P > 0, 0 ≤ a ≤ L) on the span's lines; one diaphragm in each bay at each location; `C_dia = Σ n p_dia`.
+  - Barriers, curbs and sidewalks (Cross-section tab, DC2 "Distributed" only; `L_br = Σ span lengths`): A per foot (in²): a barrier from its geometry (`SharedBarrier.compute`) or from its weight `A = 144 w / γ`, γ = 0.150 kcf (`SharedBarrier.GAMMA`); a curb `c_w c_h`; a sidewalk slab `12 w_sw t_sw`. `V = A / 144 × L_br / 27`; `C_bar = Σ V p_bar`.
+  - Metal railing: each curb railing (`rw > 0`) and each sidewalk railing / fence (`fence > 0` on a sidewalk) over `L_br`: `C_rail = n_rail L_br p_rail`.
+  - Not priced (stated): bearings (excluded by the engineer), the closure-joint concrete of deck beams, the deck past the end bearings, overlays, the girder's mild reinforcement, the substructure. With DC2 entered per girder the barriers are not described: not priced, with a note.
+- **Check case (the new project: 1 span, L = 120 ft, 5 girders at 9 ft, 3 ft overhangs, t_s = 8 in, barriers w = 0.300 klf each side):**
+  - Deck: Σ b_trib = 3(108) + 2(90) = 504 in (= 42 ft, the deck width); V_deck = 504 × 8 / 144 × 120 / 27 = **124.444 CY**; haunch interior b_tf = 42 in, t̄_h = 3.084 in: 42 × 3.084 / 144 × 120 / 27 = 3.998 CY per line.
+  - Barrier: A = 144 × 0.300 / 0.150 = 288 in²; V = 288 / 144 × 120 / 27 = 8.889 CY each, 17.778 CY; at $2,000/CY = **$35,555.56**.
+  - Diaphragms at a = 40 and 80 ft: n = 2 (5 − 1) = **8**, $20,000.
+  - Curb 12 × 9 in with a railing on the left, 18 × 42 in rectangular barrier (geometry) and a 6 ft × 8 in sidewalk with a fence on the right: A = 108, 756, 576 in²; railing 2 × 120 = 240 LF, $36,000.
+  - Before: the estimate priced the girders only (total $194,884.65 for this project at the defaults). After: the girders unchanged, plus the other items.
+- **Tests:** `tests/engine/psbridge-costest.test.mjs` (new test, the check case above; loads `shared/barrier.js`); `tests/smoke/ps-bridge-costs.mjs` (the new card, keys and defaults, the deck price saved, the other items and the total on the Cost estimate tab).
