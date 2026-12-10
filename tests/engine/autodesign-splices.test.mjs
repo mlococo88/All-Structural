@@ -158,7 +158,7 @@ test('Auto run: candidates on rule-abiding layouts pass every module from scratc
   assert.ok(c.spl && c.spl.chk && c.spl.chk.every(q => q.ok), 'placement rules on the candidate');
   assert.ok(c.steps.some(s => s.id === 'splp.ref') && c.steps.some(s => /^spl\.SP1/.test(s.id)), 'the placement steps are in the candidate\'s steps');
   // cost: the splice count of the layout
-  assert.equal(c.cost.nSpl, c.L.spl.length); near(c.cost.total, 3 * c.cost.w + c.nb * (1500 * c.cost.nTr + 6000 * c.cost.nSpl + 150 * c.cost.nStiff), 1e-6, 'cost');
+  assert.equal(c.cost.nSpl, c.L.spl.length); near(c.cost.total, c.cost.cS + c.cost.stf.amt + c.nb * (1500 * c.cost.nTr + 6000 * c.cost.nSpl), 1e-6, 'cost'); near(c.cost.cS, c.cost.steel.reduce((t, q) => t + 6 * q.m * q.w, 0), 1e-6, 'C_s = c_b Σ m_g W');   // SBPRICE
   // flange transitions and pieces follow the stations: no transition within the shortest zone of a splice, a web piece per field piece
   const tr = SP.transitions(c.segments, c.L.spl); tr.forEach(x => c.L.spl.forEach(y => assert.ok(Math.abs(x - y) >= Ru.minTr - 1e-9, `transition ${x} vs splice ${y}`)));
   assert.equal(c.L.web.length, c.L.spl.length + 1);
