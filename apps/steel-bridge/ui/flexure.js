@@ -62,7 +62,8 @@
     svc: { key: 'svc', title: 'Service II: permanent deformations', ref: A + '6.10.4.2.2', ids: /^fx\.(svt\.ok|svb\.ok|web\.)/ },
     fat: { key: 'fat', title: 'Fatigue I stress range', ref: A + '6.6.1.2, 6.10.5.1', ids: /^fx\.fat[TB]$/, res: /^fx\.fatT$/ },
     lat: { key: 'lat', title: 'Flange lateral bending', ref: A + '6.10.1.6', ids: /^(flsk\.|fx\.(flim|flp)\.)/ },
-    yld: { key: 'yld', title: 'Yield moment and compactness', ref: A + '6.10.7.1.1', ids: /^fx\.(MyT|MyB|Rh|Dp|cmp|My|Sxt)$/, res: /^fx\.My$/, info: /^fx\.cmp$/ },
+    apl: { key: 'apl', title: 'Applicability of the plastic moment M_p (compact composite section)', ref: A + '6.10.6.2.2', ids: /^fx\.(apl\.\w+|cmp)$/, res: /^fx\.cmp$/ },   // MPAPL (2026-12-10)
+    yld: { key: 'yld', title: 'Yield moment', ref: A + '6.10.7.1.1', ids: /^fx\.(MyT|MyB|Rh|Dp|My|Sxt)$/, res: /^fx\.My$/ },
     mn: { key: 'mn', title: 'Compact positive flexure: nominal resistance and ductility', ref: A + '6.10.7.1.2, 6.10.7.3', ids: /^fx\.(Mn\d*|cap\d*|mn\.ok|DtD|duct\.ok)$/ },
     rev: { key: 'rev', title: 'Opposite extreme (moment reversal)', ref: '', ids: /^fx\.rev$/, info: /./ },
     rb: { key: 'rb', title: 'Web load-shedding factor', ref: A + '6.10.1.10.2', ids: /^fx\.(Dc|Rb)$/, res: /^fx\.Rb$/ },
@@ -73,7 +74,7 @@
     a6: { key: 'a6', title: 'Appendix A6 (web compact or noncompact)', ref: A + '6.10.6.2.3, App. A6', ids: /^fx\.a\d/, info: /^fx\.a\d+\.(ok|crw)$/ },
     prop: { key: 'prop', title: 'Cross-section proportions and minimum deck reinforcement (GS1–GS4)', ref: A + '6.10.2, 6.10.1.7', ids: /^fx\.gs(1|2|3|4|22)(\.|$)/ }   // engine/proportions.js (B3)
   };
-  const TOPICS = { sec: ['fyw', 'own', 'n', 'roll', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh'].map(k => TP[k]), x: ['fyw', 'own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh', 'prop', 'dem', 'web', 'svc', 'fat', 'lat', 'yld', 'mn', 'rev', 'rb', 'flb', 'ltb', 'fnc', 'chk', 'a6'].map(k => TP[k]) };
+  const TOPICS = { sec: ['fyw', 'own', 'n', 'roll', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh'].map(k => TP[k]), x: ['fyw', 'own', 'n', 'steel', 'c3', 'cn', 'cr', 'plPos', 'plNeg', 'dcRh', 'prop', 'dem', 'web', 'svc', 'fat', 'lat', 'apl', 'yld', 'mn', 'rev', 'rb', 'flb', 'ltb', 'fnc', 'chk', 'a6'].map(k => TP[k]) };
   /* propHtml(rows): the proportion limits over the girder (engine/proportions.js summary): the largest ratio of each of GS1–GS4 with its
      location (a link selects it), and the warnings (GS4 top-layer share, GS22) */
   function propHtml(rows) {
