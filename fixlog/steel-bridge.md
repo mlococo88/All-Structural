@@ -14277,3 +14277,51 @@ Engineer, 2026-12-10: "add a feature to the output somewhere, maybe in the summa
 - **Check case:** 48 sheet DXFs hashed (sha-256) on origin/main and on this branch, identical: Steel Bridge (the default project and an 11-girder, 30° skew
 bridge with a sidewalk and fence) and PS Bridge (a new project, a two-span composite bridge, a BIII-36 box beam and an SIII-36 voided slab), each
 on paper D and B, fill off / color / hatch / both (same entity counts, e.g. steel default D hatch 9223 entities).
+## 2026-12-10 — MDSTY — drawing sheets in the MassDOT drafting style (phase 1: frame, title block, black pen weights)   [display only]
+### Problem
+- Engineer: the drawings "are not as professional looking"; adopt the MassDOT style for every owner (engineer 2026-12-10), keeping the 34 x 22 sheet so 11 x 17 prints stay exactly half size (engineer 2026-12-10; MassDOT's own sheet is 36 x 24, Part II Dwg 1.1.1).
+### Where / before / after
+- `engine/sheets.js` `function sheet(D, S, ox, C)` (anchor `/* MDSTY (2026-12-10`): before, a title block strip across the whole sheet bottom (cells PROJECT, PROJECT NO., SHEET TITLE, SCALE, DESIGNED / CHECKED, SHEET "n OF N"; D 2.6 in tall, B 1.3 in) and the drawing top left in a 31.75 x 17.45 in area (B 14.75 x 7.75). After: a title block box in the lower right corner of the inner border (D 10.0 x 2.75 in, B 5.5 x 1.45 in): left column DESIGNED BY / CHECKED BY / DATE (labels underlined); middle the project name, the sheet title and "SCALE: <scale>"; bottom band "SHEET n OF N SHEETS" and "PROJECT NO. <no.>"; the generated-by note along the inner border's bottom left of it. Drawing area L-shaped (`AREA(p)`: aw = pw - 2.25, ah = ph - 1.95, ah1 = ph - 1.8 - TBH2, aw2 = aw - TBW - 0.05): a drawing fits within (aw, ah1) or (aw2, ah); centered left to right in the width it fits.
+- `engine/sheets.js` `PEN_LAYER`, `penLw`, `pen(s)` (new): pens BRDR 0.0315, TBLK 0.0138, DECK 0.0138, DIMS / CNTR / HIDN / GRDR-CNTR / BRNG-CNTR 0.0051, TABL 0.0071 in; others by colour (shared PEN_LW).
+- `engine/sheets.js` `build`: `drawing({ …, font: 'romans' })` (DXF text style font RomanS; was txt).
+- `ui/drawings.js` (section fills and hatching keep their colours under the pen, engineer 2026-12-10): the preview `toSVG(…, { pen: SBDSheets.pen(cur) })` and the print `sheetSVG(PB.D, s, { pen: SBDSheets.pen(s) })`; a note on the Drawings tab states the style.
+### Governing provision
+- None (drawing display; no value computed or changed). Style: MassDOT Bridge Manual Part II Dwg 1.1.1 to 1.1.3; PDDG Ch. 18 Vol. I sheets 1.2, 1.3.
+### Check case
+- Built-in project, paper D, FRAMING PLAN (sheet 2): scale 1" = 20'-0" (k = 240, unchanged); title block x from W - 0.5k - 10k to W - 0.5k, y 0.5k to 3.25k; texts "NEW STEEL BRIDGE", "FRAMING PLAN", "SCALE:", "1" = 20'-0"", "SHEET 2 OF N SHEETS"; girder lines 0.0197 x 240 = 4.73 in wide in model units (0.0197 in plotted).
+### How verified
+- Every sheet's drawing (entities i0..iC) against origin/main, 5 projects x papers D and B (215 sheets): same plot scale and identical entities relative to the drawing's corner on all 215; only the position on the sheet, the frame and the title block changed. tests/baselines/dxf-sheets.json (RECORD_DXF=1) and dxf-sheets-off.json (RECORD_DXF_OFF="*", every sheet: the title block is on every sheet) re-recorded after that diff.
+- tests/engine/sheets.test.mjs: drawing inside the L-shaped area and clear of the title block; "SHEET n OF N SHEETS". tests/engine/dxf-sheets.test.mjs: the sheet number text. Full engine suite; print smoke (dxf-print-sheets).
+
+## 2026-12-10 — MDSTY phase 2 — underlined view titles; typical section weld notes clear of the girder labels   [display only]
+### Problem
+- MassDOT Part II sheets underline every view title; the sheets did not. On an 18-girder bridge at 4'-7 1/16" spacing (a project file, 3/16" = 1'-0") the typical section's note "FLANGE-TO-WEB, TOP" was written over the girder label G3: on paper D a note too wide for its bay wrapped under its reference line with no check of what was there.
+### Where / before / after
+- `engine/sheets.js` new `ulTitles(D, i0)` (anchor `/* MDSTY phase 2`), called in `sheet` after each `S.fn(D, S.c)` (before the fit's bbox): every horizontal TEXT on *ANNO-TEXT at 1.25 D.h or more gets `D.line(e.l, x0, y, x0 + w, y)` with y = baseline − 0.22 hh, w = `SBDDrawings.fit.txW(e.s, e.hh)` (x0 by the justification). Before: none.
+- `engine/sheets.js` `function section`: before, `weld(…, C.split ? '' : nT, …)` and the clear-place search only `if (C.split && !rlS)`. After: `const srch = C.split || wT || wB;` `weld(…, srch ? '' : nT, …)`, the search `if (srch && !rlS)`, and `if (C.split) return null;` inside it (paper D goes on to the tables). Paper D with room for both notes: unchanged.
+- `ui/drawings.js`: the Drawings tab note adds "view titles underlined".
+### Governing provision
+- None (drawing display only). Style: MassDOT Bridge Manual Part II (view titles underlined).
+### Check case
+- Built-in project, paper D, FRAMING PLAN: title "FRAMING PLAN" at h·1.6 = 0.16 × 240 = 38.4 in (model) → underline 0.22 × 38.4 = 8.45 in below its baseline, as wide as the text (Arial widths). 18 girders at 4.588 ft: "FLANGE-TO-WEB, TOP" now right of G3's label with a leader (was over it).
+### How verified
+- 215 sheets (5 projects × D and B) against the phase-1 state: the same scales and the same entities apart from 216 added underlines; one section sheet (11 girders, D) changed by the weld notes (overlap tests pass: no text over a text, no line through a text). Baselines dxf-sheets.json (RECORD_DXF=1) and dxf-sheets-off.json (RECORD_DXF_OFF="*") re-recorded after that; sb-leader-arrows lists the underline as an exception (and the paper-D section tether, as paper B's).
+
+## 2026-12-10 — MDSTY phase 3 — paper D sheet fill: girder elevations up to 1/2" = 1'-0", erection work point table in columns, diaphragm / cross-frame notes wrapped   [display only]
+### Problem
+- Paper D (34 × 22): the girder elevations were never larger than 1/4" = 1'-0" (`add(…, 48)` minimum), so a 60 ft span was drawn 15 in long on a sheet with 31.75 in of drawing width. The erection sheet stacked the work point table (4 to 8 rows a girder) under the other two tables: an 18-girder project file went to 1" = 20'-0" and the 11-girder test bridge (3 spans, 4 splices, 88 work points) to 1" = 100'-0" and still did not fit (95 text overlaps). The diaphragm details' notes were single lines (only paper B wrapped them, SBELB): the first detail's note ran under the second detail.
+### Where / before / after
+- `engine/sheets.js` `build`, the paper-D elevation sheets (anchor `/* MDSTY phase 3 (2026-12-10): paper D, the girder elevations`): before `add('elev', …, elev, { gi: 0, one: false }, 48)` and `add(\`gelev…\`, …, elev, { gi: g.i, one: true }, 48)`; after `const kEl = 24;` and `kEl` in both. `sheet()` still takes the smallest scale of the list ≥ the minimum at which the drawing fits, so a longer girder keeps its smaller scale. Paper B (`elevB`) unchanged.
+- `engine/sheets.js` `erect` (anchor `/* MDSTY phase 3 (2026-12-10): the work point table in columns`): `const iE = D.mark()` added at the start. Before:
+  `T(D, ly.tb, xr, Math.min(T1.y, T2.y) - 2 * h, tabs[2].cols, tabs[2].rows, tabs[2].title);` (the table under the others). After: its title at (x3, y), x3 = T2's x + T2.w + 8 h; the rows in columns of nr = max(12, shipping-piece rows) at y − 1.7 h, 3 h apart, no title each; if there is more than one column and the drawing with the tables is wider than `AREA('D').aw` (31.75 in) the columns are removed (`D.E.length = i1`) and the table drawn under the others as before; with one column the table is drawn whole (with its title) at (x3, y).
+- `engine/sheets.js` `cfDetail` (anchor `MDSTY phase 3 (2026-12-10): paper D the same`): before `const B = isB(C), …` and on paper D `D.text(ly.t, x, y, h * 0.8, note)` at fixed y (−4 h, −5.4 h, −6 h, −7.4 h, −8.8 h), on B `nCol(…)`. After: `nCol(x, y, W0 | W1, [notes])` on both papers (W0 = ox − 3 h, the space to the second detail; W1 = max(Se + tf.b, 6.5 in)); the `!B` single-line branches removed (diaphragm and cross-frame).
+- `ui/drawings.js`: the Drawings tab note "Drafting style" adds the three.
+- `tests/engine/sb-mdsty3.test.mjs` new (3 tests; each fails on origin/main). Baselines `tests/baselines/dxf-sheets.json` and `dxf-sheets-off.json` re-recorded for erect, cf and the 11-girder project's sheets after its erection sheet (moved along x only).
+### Governing provision
+- None (drawing display only; no computed value changes). Style: MassDOT Bridge Manual Part II (sheets filled by the views at standard scales).
+### Check case
+- 60 ft simple span (built-in sections, 5 girders), paper D: girder 60 × 12 = 720 in; at 1:24, 30.0 in ≤ 31.75 in (drawing area above the title block: 34 − 2.25) → GIRDER ELEVATION sheets at 1/2" = 1'-0" (before 1/4" = 1'-0", 15.0 in).
+- 11 girders, 3 spans, 4 splices, paper D erection sheet: 55 pieces → nr = 55; 88 work points → 2 columns (55 + 33); sheet at 1" = 20'-0" (before 1" = 100'-0", over its area).
+- Diaphragm C12x20.7 on the 60 ft span: the intermediate note ended 0.17 in past the second detail's left edge; now wrapped to W0 and ends ≥ 3 h short of it.
+### How verified
+- Every sheet of the dxf-sheets test set (5 projects × papers D and B, 215 sheets): entities relative to each drawing's corner diffed against origin/main: only 5 erection sheets and 1 diaphragm / cross-frame sheet changed (paper D); paper B unchanged. Four project files (not committed): elevations at 1/2" or 3/8" (were 1/4"), erection sheets 1/8" (was 1" = 20'-0") and 1/4" (was 3/16"). Overlap counts on the changed sheets not higher than origin/main on any sheet (11-girder erection: 95 text overlaps / 107 line hits → 0 / 11, the 11 being support lines through piece marks, pending log).

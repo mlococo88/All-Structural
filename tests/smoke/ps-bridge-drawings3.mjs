@@ -33,7 +33,7 @@ try {
   await dwg();
   const L = await ids(), N = L.length;
   for (const [id, lab] of L) { const t = await sheet(id), title = lab.replace(/^\d+\.\s*/, ''), no = +lab.split('.')[0];
-    assert.ok(t.includes(title) && t.includes(`${no} OF ${N}`), `${id}: ${title}, ${no} OF ${N}`); }
+    assert.ok(t.includes(title) && t.includes(`SHEET ${no} OF ${N} SHEETS`), `${id}: ${title}, ${no} OF ${N}`); }
   let t = await sheet('cover');
   L.forEach(([, lab]) => assert.ok(t.includes(lab.replace(/^\d+\.\s*/, '')), 'cover index: ' + lab));
   ok(`every sheet renders with its title and "n OF ${N}"; the cover lists all ${N}`);
@@ -85,7 +85,7 @@ try {
   await seed(() => { const P = PSBModel.newProject(); P.project.name = 'Batch H3 sheets'; P.base.deck.on = true; P.base.loads.diaph = [{ P: 5, a: 40 }, { P: 5, a: 80 }]; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await dwg();
   const L3 = (await ids()).map(q => q[0]); ['camb0', 'camb1', 'endz0', 'endz1', 'diaph', 'diapht', 'deck'].forEach(id => assert.ok(L3.includes(id), id + ' in ' + L3.join(',')));
-  t = await sheet('camb0'); assert.ok(t.includes('CAMBER AND HAUNCH AT THE TENTH POINTS (IN)') && t.includes('CAMBER AT MIDSPAN (IN)') && t.some(x => /HAUNCH BUILD-UP AT THE CL BEARINGS/.test(x)), 'camber sheet');
+  t = await sheet('camb0'); assert.ok(t.includes('CAMBER AND HAUNCH AT THE TENTH POINTS (IN)') && t.includes('CAMBER AT MIDSPAN (IN)') && t.some(x => /HAUNCH BUILD-UP AT THE (CL|℄) BEARINGS/.test(x)), 'camber sheet');
   await shot('h3-camber');
   t = await sheet('endz0'); assert.ok(t.includes('SPLITTING / BURSTING STEEL (5.9.4.4.1)') && t.includes('CONFINEMENT STEEL (5.9.4.4.2)') && t.some(x => /^SPLITTING ZONE H\/4 = /.test(x)) && t.some(x => /^REQUIRED 1\.5D = /.test(x)), 'end zone sheet');
   await shot('h3-endzone');

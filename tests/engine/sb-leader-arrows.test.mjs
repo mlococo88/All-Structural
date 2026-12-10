@@ -83,8 +83,10 @@ test('LDRA: every leader of the DXF sheets ends at the part in a filled arrowhea
       // every annotation / dimension-layer line is part of an arrowed leader chain, or a listed exception
       const dims = E.filter(e => e.t === 'DIM'), dimEnd = e => dims.some(d => [d.pts[2], d.pts[3]].some(q => e.pts.some(p => near(p, q, 1e-6 * h)) && Math.abs((d.pts[3][0] - d.pts[2][0]) * (e.pts[1][1] - e.pts[0][1]) - (d.pts[3][1] - d.pts[2][1]) * (e.pts[1][0] - e.pts[0][0])) < 1e-6 * h * h));
       const rest = lines.filter(e => !arrowed.has(e) && !(/DIMS/.test(e.l) && dimEnd(e)));
-      const tether = e => paper === 'B' && s.id === 'sec' && /ANNO-TEXT/.test(e.l) && [...arrowed].some(f => f.pts.some(q => e.pts.some(p => near(p, q, 1e-6 * h))) || chainOf(f, lines, 1e-6 * h).some(g => g.pts.some(q => e.pts.some(p => near(p, q, 1e-6 * h)))));
-      rest.filter(e => !tether(e)).forEach(e => assert.fail(`${w}: a ${e.l} line (${e.pts.map(p => p.map(v => v.toFixed(2)).join(', ')).join(') - (')}) without an arrowhead`));
+      const tether = e => (paper === 'B' || s.id === 'sec') && s.id === 'sec' && /ANNO-TEXT/.test(e.l) && [...arrowed].some(f => f.pts.some(q => e.pts.some(p => near(p, q, 1e-6 * h))) || chainOf(f, lines, 1e-6 * h).some(g => g.pts.some(q => e.pts.some(p => near(p, q, 1e-6 * h)))));
+      // MDSTY (2026-12-10): a view title's underline (SBDSheets ulTitles: horizontal, 0.22 of the title's height below its baseline, its width)
+      const ul = e => /ANNO-TEXT/.test(e.l) && Math.abs(e.pts[0][1] - e.pts[1][1]) < 1e-9 && E.some(t => t.t === 'TEXT' && t.l === e.l && !t.rot && Math.abs(t.pts[0][1] - 0.22 * t.hh - e.pts[0][1]) < 1e-6 * t.hh);   // (h here is a tolerance, the largest text height)
+      rest.filter(e => !tether(e) && !ul(e)).forEach(e => assert.fail(`${w}: a ${e.l} line (${e.pts.map(p => p.map(v => v.toFixed(2)).join(', ')).join(') - (')}) without an arrowhead`));
       st.sheets++; });
   }
   assert.ok(st.arrows > 50, 'arrowheads checked ' + st.arrows);

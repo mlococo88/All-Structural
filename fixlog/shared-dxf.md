@@ -242,3 +242,21 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - Tools that load shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge; all use toSVG / sheetSVG through the same `esc`, so each one's previews show the characters.
 ### Other copies
 - None.
+
+## 2026-12-10 — MDSTY — opt-in MassDOT plot style: black lines by pen weight, ℄, RomanS text style   [display only]
+### Problem
+- Engineer: "the cad drawings the apps produce are not as professional looking"; the house style is to be MassDOT's (Bridge Manual Part I Ch. 4.1: drawings per the MassDOT Highway Division CAD Standards; PDDG Ch. 18 Vol. I sheet 1.2/1.3: black linework by lineweight 0.00197 to 0.0315 in, bridge text DOT-BR in RomanS). The previews and prints drew every line in its layer colour at one width.
+### Where / before / after (shared/dxf.js)
+- `function toSVG`, anchor `const col = l =>`: new `opt.pen = { k, lw(layer, colour) }`. Before: `stroke="<layer colour>" stroke-width="<sw>"`, text in the layer colour. After (with pen only): `stroke="#000"`, width `(lw(layer, colour) ?? PEN_LW[colour] ?? 0.007) × k`; text black; a whole-word `CL` drawn as `℄` (regex `(^|[^A-Za-z0-9])CL(?![A-Za-z0-9])`). Fills and hatching (bg entities and translucent SOLIDs) keep their layer colours (engineer 2026-12-10: keep the coloured fill / hatch option; new `colF`); opaque SOLIDs (arrowheads) black. Without pen: unchanged (`esc0`, `sw`).
+- New `PEN_LW` (exported): `{ 1: 0.0098, 2: 0.0098, 3: 0.0138, 4: 0.0138, 5: 0.0197, 6: 0.0098, 7: 0.0071, 8: 0.0051, 9: 0.0051, 30: 0.0138 }` (in, from the MassDOT standard lineweight list).
+- `function drawing`: `opt.font` → `D.font`; `toDXF` STYLE table, before `g(3, 'txt')`, after `g(3, D.font || 'txt')`.
+### Governing provision
+- None (display and DXF text style only; no value computed or changed). Style source: MassDOT PDDG Ch. 18 Vol. I, General Style Sample Plans, sheets 1.2 and 1.3.
+### Check case
+- Layer GRDR colour 5 at k = 48: stroke-width 0.0197 × 48 = 0.9456; colour 8: 0.2448; colour 7: 0.3408; text "CL BRG. ABUT. 1, CLR. 2", BCL" → "℄ BRG. ABUT. 1, CLR. 2", BCL" (tests/engine/dxf-pen.test.mjs).
+### How verified
+- Byte-identity for every tool that does not opt in: a Node script loads origin/main's `shared/dxf.js` and this one in two contexts and builds the same 400 random drawings (lines with linetypes, circles, texts with CL, °, ±, Ø, ℓ, ≤, &, dimensions with and without arrows, solids, polylines) through `toDXF`, `toSVG` and `sheetSVG`: 400 of 400 identical.
+- Full engine suite (QUICK=1) and check-syntax.
+- Tools that load shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge. Only Steel Bridge opts in (this PR).
+### Other copies
+- None.
