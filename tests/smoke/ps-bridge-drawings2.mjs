@@ -30,13 +30,13 @@ try {
   let r = await p.evaluate(() => ({ opts: [...document.querySelectorAll('#dwg_sheet option')].map(o => o.value), miss: /Not in this set/.test(document.getElementById('out').innerText) }));
   assert.equal(r.miss, true, 'H3: the diaphragm and deck sheets are listed as not in this set (none entered, deck off)'); assert.deepEqual(r.opts, ['cover', 'notes', 'sec', 'plan', 'elev0', 'strd0', 'elev1', 'strd1', 'sched', 'camb0', 'camb1', 'endz0', 'endz1', 'diag0', 'diag1', 'reac', 'summ']);   // batch H1: cover, notes, summary; H2: diagrams, reactions; H3: camber, end zone
   let t = await sheet('elev0');
-  ['GIRDER INTERIOR S1: ELEVATION', '5 OF 17', 'CL BRG', 'MIDSPAN'].forEach(x => assert.ok(t.includes(x), x + ' | ' + t.slice(0, 30).join('|')));
-  assert.ok(t.some(x => /^HOLD-DOWN .* FROM CL BRG$/.test(x)) && t.some(x => / FROM GIRDER END$/.test(x)) && t.some(x => /^CL BRG TO CL BRG 120'-0"$/.test(x)), 'the hold-down and span dimensions');
+  ['GIRDER INTERIOR S1: ELEVATION', 'SHEET 5 OF 17 SHEETS', '℄ BRG', 'MIDSPAN'].forEach(x => assert.ok(t.includes(x), x + ' | ' + t.slice(0, 30).join('|')));
+  assert.ok(t.some(x => /^HOLD-DOWN .* FROM (CL|℄) BRG$/.test(x)) && t.some(x => / FROM GIRDER END$/.test(x)) && t.some(x => /^(CL|℄) BRG TO (CL|℄) BRG 120'-0"$/.test(x)), 'the hold-down and span dimensions');
   assert.ok(t.some(x => /CAMBER AT MIDSPAN/.test(x)) && t.some(x => /DRAPED, Y END/.test(x)), 'camber and draped notes');
   ok('elevation sheet of Interior S1: CL BRG, midspan, hold-down from CL BRG and from the girder end (PS-13), CL BRG to CL BRG 120\'-0", camber');
   await shot('dwg2-elevation');
   t = await sheet('strd0');
-  ['GIRDER INTERIOR S1: STRAND PATTERN', 'SECTION AT CL BEARING (GIRDER END)', 'SECTION AT MIDSPAN'].forEach(x => assert.ok(t.includes(x), x));
+  ['GIRDER INTERIOR S1: STRAND PATTERN', 'SECTION AT ℄ BEARING (GIRDER END)', 'SECTION AT MIDSPAN'].forEach(x => assert.ok(t.includes(x), x));
   assert.ok(t.some(x => /^Y END = /.test(x)) && t.some(x => /^Y MID = /.test(x)) && t.some(x => /^H = 6'-0"$/.test(x)), 'the y_end, y_mid and depth dimensions');
   assert.ok(t.some(x => /28 BONDED, 12 DRAPED \(40 STRANDS\)/.test(x)), 'the strand counts');
   ok('strand pattern sheet of Interior S1: the sections at CL bearing and midspan, Y END / Y MID / H dimensions, 28 bonded + 12 draped = 40');
@@ -70,7 +70,7 @@ try {
     P.xs.bays = [3, 3, 3, 3]; P.xs.ohL = 1.5; P.xs.ohR = 1.5; P.spans.lengths = [70]; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await dwg(); t = await sheet('strd0');
   assert.ok(t.some(x => /12 BONDED, 4 DEBONDED \(20 STRANDS\)/.test(x)) || t.some(x => /16 BONDED, 4 DEBONDED/.test(x)), 'debonded at the end: ' + t.filter(x => /BONDED/.test(x)).join('|'));
-  t = await sheet('elev0'); assert.ok(!t.some(x => /^HOLD-DOWN .* FROM CL BRG$/.test(x)) && t.some(x => /4 DEBONDED 8\.00 FT/.test(x)), 'no hold-down; the debonded row named');
+  t = await sheet('elev0'); assert.ok(!t.some(x => /^HOLD-DOWN .* FROM (CL|℄) BRG$/.test(x)) && t.some(x => /4 DEBONDED 8\.00 FT/.test(x)), 'no hold-down; the debonded row named');
   ok('box beams with a debonded row and no draped strands: the end section names the debonded strands; the elevation has no hold-down');
   await shot('dwg2-box-strands');
   // 5.

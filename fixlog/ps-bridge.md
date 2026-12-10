@@ -12096,3 +12096,18 @@ hashed, main vs branch).
 - **Decisions (stated in the tool):** case 1 is the roadway the line's live load already uses; the pairing applies to every girder line (the bridge's g_Δ, all girders deflecting equally) and every owner with a mountable sidewalk; the sidewalk-setting role of the steel app (`analysis.deflSidewalk`) is taken here by the existing trigger of the pedestrian limit (RIDOT: a pedestrian load entered; MassDOT: the sidewalks setting on the Owner rules tab).
 ## 2026-12-10 — ADSM: `tests/smoke/ps-bridge-autodesign.mjs` 4g counts the Auto design tab's cost inputs only (SBCOST added the Costs tab)   [tests only]
 - CI went red after #1972 (smokes shard 6, `ps-bridge-autodesign.mjs` line 204: `16 !== 8`): the Costs input tab (`ui/costs.js`, SBCOST) has the same eight `data-ad="cost.<k>"` inputs (`cs_cost_<k>`) as the Auto design tab's cost model (`ad_cost_<k>`), so the page has 16. Before: `document.querySelectorAll('[data-ad^="cost."]').length` → after: `document.querySelectorAll('[id^="ad_cost_"][data-ad^="cost."]').length` (the Auto design tab's eight). No app change.
+## 2026-12-10 — MDSTY — drawing sheets in the MassDOT drafting style (frame, title block, black pen weights, underlined view titles)   [display only]
+### Problem
+- Engineer (2026-12-10): every app's drawings in the MassDOT drafting style, the 34 x 22 sheet kept. Ported from Steel Bridge (fixlog/steel-bridge.md MDSTY and MDSTY phase 2; shared/dxf.js opt-in pen, fixlog/shared-dxf.md MDSTY).
+### Where / before / after
+- `ui/sheets.js` `function sheet(D, S, ox, C)` (anchor `/* MDSTY (2026-12-10`): before, a title block strip across the sheet bottom (PROJECT, PROJECT NO., SHEET TITLE, SCALE, DESIGNED / CHECKED, "n OF N"), the drawing top left in a 31.75 x 17.45 in area (B 14.75 x 7.75). After: a lower-right title block (D 10.0 x 2.75 in, B 5.5 x 1.45 in: DESIGNED BY / CHECKED BY / DATE; project, sheet title, "SCALE:" and scale; "SHEET n OF N SHEETS", "PROJECT NO."), the generated-by note at the inner border's bottom left; the L-shaped area `AREA(p)`; the drawing centered in the width it fits.
+- `ui/sheets.js` new `ulTitles` (called in `sheet` after `S.fn`): a horizontal text on *-TEXT at 1.25 D.h or more gets a line 0.22 hh below its baseline, 0.62 hh a character long.
+- `ui/sheets.js` new `PEN_LAYER`, `penLw`, `pen(s)`: BRDR 0.0315, GRDR 0.0197, DECK / DIAP / SUPP / TBLK 0.0138, STRD / STRD-DRAPE / STRD-DEBOND / REBAR / HAUNCH 0.0098, TEXT / TBL 0.0071, DIMS / CNTR 0.0051 in.
+- `ui/sheets.js` `build`: `drawing({ …, font: 'romans' })`.
+- `ui/drawings.js`: the preview `toSVG(…, { pen: SH.pen(cur) })`, the print `sheetSVG(PB.D, s, { pen: SH.pen(s) })`; a note on the Drawings tab states the style.
+### Governing provision
+- None (drawing display; no value computed or changed). Style: MassDOT Bridge Manual Part II Dwg 1.1.1 to 1.1.3; PDDG Ch. 18 Vol. I sheets 1.2, 1.3.
+### Check case
+- New project, paper D: every sheet "SHEET n OF N SHEETS" in the title block box from (W − 0.5k − 10k, 0.5k) to (W − 0.5k, 3.25k); girder lines 0.0197 in × k wide in the preview.
+### How verified
+- Every sheet's drawing (i0..iC, the underlines left out) against origin/main, 2 projects × D and B (118 sheets): same plot scale, identical entities. Smokes ps-bridge-drawings, -drawings2, -drawings3 (their texts now read "SHEET n OF N SHEETS", "PROJECT NO. B-123" and ℄ for CL in the preview). Tests psbridge-drawings (the L-shaped area; "SHEET n OF N SHEETS"), psbridge-drawings-h, psbridge-fills, psbridge-sheet-tidy.

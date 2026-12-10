@@ -57,7 +57,7 @@ test('H1 cover: the sheet index lists every sheet of the set with its number and
     const T = texts(B, B.sheets[0]).map(e => e.s);
     assert.ok(T.includes(up(P.project.name)), name + ' project name');
     if (P.project.owner) assert.ok(T.some(t => t === up('OWNER / CLIENT: ' + P.project.owner)), name + ' owner');
-    B.sheets.forEach(s => assert.ok(B.D.E.slice(s.iC, s.i1).some(e => e.t === 'TEXT' && e.s === `${s.n} OF ${B.sheets.length}`), `${name} ${s.id}: n OF N`));
+    B.sheets.forEach(s => assert.ok(B.D.E.slice(s.iC, s.i1).some(e => e.t === 'TEXT' && e.s === `SHEET ${s.n} OF ${B.sheets.length} SHEETS`), `${name} ${s.id}: n OF N`));
   }
 });
 
