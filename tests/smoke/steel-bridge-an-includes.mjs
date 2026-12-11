@@ -26,7 +26,7 @@ const tap = (p, sel) => p.$eval(sel, el => el.click());
 const settle = (p, t = 240000) => p.waitForFunction(() => !document.querySelector('#out .alert.stale:not([hidden])') && !/Calculating/.test((document.querySelector('#out') || {}).textContent || ''), null, { timeout: t });
 async function openAn(p) {
   await p.waitForSelector('#tabBar [data-otab="an"]');
-  await tap(p, '#tabBar [data-otab="an"]');
+  await tap(p, '#tabBar [data-otab="an"]'); await p.evaluate(() => window.SBDSubTabs.pick('All'));   // every table and figure of the tab (SUBT)
   await p.waitForFunction(() => document.querySelector('#anCalc') || document.querySelector('#an-diag'), null, { timeout: 120000 });
   if (await p.$('#out .alert.stale:not([hidden]) #anCalc')) await tap(p, '#anCalc');
   await settle(p);

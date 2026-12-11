@@ -13,7 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
-import { SBD_DEFAULT } from './sbd-seed.mjs';
+import { SBD_DEFAULT, SBD_SUBALL } from './sbd-seed.mjs';
 
 const av = process.argv.slice(2), shots = av.includes('--shots') ? av[av.indexOf('--shots') + 1] : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -25,7 +25,7 @@ const otab = async (p, k) => { await p.click(`#tabBar [data-otab="${k}"]`); };
 const TXT = 'excluded by setting; the estimate would be 10.00 ksi unfactored at G2, G3 and G4; 2.00 ksi unfactored at G1 and G5.';
 const S = '[id="sbs-i_framing.flSkOn"]';
 
-const { b, p, errs } = await openPage(FILE, { vw: 1440, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(P0, null, 2) } });
+const { b, p, errs } = await openPage(FILE, { vw: 1440, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(P0, null, 2) } });
 try {
   await p.waitForSelector('#inTabs [data-itab="framing"]'); await p.waitForTimeout(1000);
   // 1. on

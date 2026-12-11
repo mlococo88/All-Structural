@@ -11,3 +11,7 @@ const ctx = { window: {} }; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(REPO, 'apps/steel-bridge/engine/model.js'), 'utf8'), ctx);
 export const SBD_DEFAULT = JSON.parse(JSON.stringify(ctx.window.SBDModel.defaultProject()));
 export const SBD_SEED = { 'sbd2.project.current': JSON.stringify(SBD_DEFAULT, null, 2) };
+// SUBT (2026-12-10): the output tabs have sub-tabs; a tab opens on its first sub-tab. SBD_SUBALL: the localStorage seed that opens every
+// output tab on "All" (the whole tab, as before the sub-tabs), for the smoke tests that read or click across a whole tab:
+// openPage(FILE, { ls: { ...SBD_SUBALL, ...SBD_SEED } }). tests/smoke/steel-bridge-subtabs.mjs tests the sub-tabs themselves.
+export const SBD_SUBALL = { 'sbd2.subTab': JSON.stringify(Object.fromEntries(['sum', 'sec', 'flex', 'loads', 'shear', 'fat', 'an', 'defl', 'cn', 'cf', 'spl', 'rt', 'wt', 'cost', 'nm'].map(t => [t, 'All']))) };

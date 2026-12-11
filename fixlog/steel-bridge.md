@@ -14561,3 +14561,44 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   the Note 10 check, and a new read-only row 'Concrete weight used (DC2)' = C.w with its source; the card note states the rule.
 - `report/builders.js` (Loads, standard railing rows): 'Concrete weight from the outline' (step .pre.w), 'Concrete weight (DC2), the larger of the
   outline and Note 10' (the load step); the note states the rule. Check case: CT-MTL2 on a sidewalk 0.40278 → 0.435 klf (shared-railings.md).
+
+## 2026-12-10 — SUBT — sub-tabs in the output tabs   [UI only; no result changes; new display-only key]
+### Problem
+- Engineer, 2026-12-10: "split up most or all of the output tabs … and have sub tabs within each of them … maybe not the drawings and maybe not
+  the report". The sub-tabs of each tab were proposed and agreed with the engineer before building ("Ok lets go for the change"); Flexure was
+  built first and its screenshot approved ("Yes, go ahead with the other tabs").
+### Where / before / after
+- `index.html` CSS (anchor `SUBT`, before the SECOL rules): new rules `#out .subTabs` (the button row), `button.on`, `#out .subOff{display:none}`;
+  print: the row hidden and every `.subOff` shown.
+- `index.html` main script (anchor `SUBT`, after the SECOL block, which now also exports `window.SBDSecol.open`): new block. `SUB[otab]` lists the
+  sub-tabs of each output tab as `[label, [matcher, …]]`; a matcher is a RegExp on a card's header text (`section.sec > .secHead`; for the Cost
+  estimate's report subsections `.rp-sub > .rp-h2`, its number "1.1" dropped) or a CSS selector. `apply()` puts each top-level element of the tab
+  (the Cost estimate: of `.rp-doc > .rp-sec`; Nomenclature: of `#nm_list`, one sub-tab per module, built from the module cards) in the first
+  sub-tab that claims it; unclaimed elements (girder pickers, the demands source bar, the out-of-date alert) always show. The button row goes before
+  the first claimed element, with "All" last. `Element.prototype.scrollIntoView` is wrapped so a jump into a hidden sub-tab (every in-app link, the
+  Summary's and the steps' links, the Cost estimate contents) first switches to that sub-tab and opens a folded card. A MutationObserver on `#out`
+  (child list, subtree) re-applies after each redraw. Nomenclature: while the search box has text, every module shows; a module button clears it.
+- Sub-tabs (as agreed): Summary: Verdict · Bridge · Open items. Section properties: Section · Effective width · Worked steps. Flexure: Results ·
+  Graphics · Selected location · Worked steps. Loads & LLDF: Dead loads · Distribution factors · Worked steps. Shear: Governing · Graphics · Web and
+  shear · Stiffeners · Worked steps. Fatigue: Governing · Graphics · Fatigue · Studs · Worked steps. Analysis: Loads and applicability · Diagrams ·
+  Reactions and deflection · Station table · Worked steps. Deflection: Result · Dead load and camber · Worked steps. Constructibility: Results (its
+  pour graphic included) · Selected location · Worked steps. Cross-frames: Governing · Elevation · Checks · Worked steps. Field splices: Splices ·
+  Demands and design · Checks · Worked steps. Rating: Governing · Along the girder · Legal and permit vehicles · Worked steps. Welds: Governing ·
+  Graphics · Welds by location · Worked steps. Cost estimate: Summary · Girder steel · Other items · Quantities and prices (the price list there
+  too) · Scope and assumptions. Nomenclature: one per module. Each with "All" last. None on Drawings, Report, 3D view, Deck, Auto design.
+- A link that redraws the tab and jumps at once (the Girders & plates tab's "b_eff worked" link, ui.otab = 'sec'; calc(); then
+  scrollIntoView) reaches the reveal before the observer has run on the new content: `reveal()` now calls `apply()` first.
+- `ui/fatigue.js` render, the FA4 links (`[data-go]` handler): `host.querySelector('#st-' + id)` → `host.querySelector('[id="st-' + id + '"]')`.
+  The step ids have a dot (`st-faD.cp`), which the old selector read as a class, so the jump never ran (unnoticed while the steps were on the same
+  page below the link); now it shows the Worked steps sub-tab and scrolls to the step. (Shear and Cross-frames already escape the dot.)
+- Tests: `tests/smoke/sbd-seed.mjs` exports `SBD_SUBALL` (every output tab on All); the smokes that read or click across a whole tab open with it
+  (or pick All); `steel-bridge-step-links` reveals each FA4 link's sub-tab and asserts the jump shows Worked steps; `list-input` drops the
+  `.subTabs` row from the compared page text (display only; Steel Bridge's results, page text and saved data identical to BASE).
+- Storage: new key `sbd2.subTab` = `{ "<output tab>": "<sub-tab label>" }`, display only (no project data). No existing key or format changed
+  (CLAUDE.md §5).
+### Check case
+- Flexure, seed project, 1920 × 1000: Results 947 px tall (demands and options, results by location), Graphics 2311 px, Selected location 925 px,
+  Worked steps 1118 px, All 5100 px (as before).
+### How verified
+- New smoke `tests/smoke/steel-bridge-subtabs.mjs` (every tab's sub-tabs, each with its own elements, All hides nothing, kept across a tab switch
+  and a reload, a jump into a hidden sub-tab, Nomenclature search, print); every Steel Bridge smoke run; screenshot of Flexure.

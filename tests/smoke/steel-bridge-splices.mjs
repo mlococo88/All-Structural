@@ -12,9 +12,10 @@
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const t0 = Date.now();
-const { b, p, errs, blocked } = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1400, vh: 1000 });
+const { b, p, errs, blocked } = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1400, vh: 1000, ls: { ...SBD_SUBALL } });
 // AUTO (#1260): the tab runs itself; settle() waits until it is not out of date and no run is pending
 const settle = (t = 240000) => p.waitForFunction(() => !document.querySelector('#out .alert.stale:not([hidden])') && !/Calculating|updating/.test((document.querySelector('#autoMsg') || {}).textContent || ''), null, { timeout: t });
 const out = () => p.evaluate(() => { const o = document.getElementById('out'); return { text: o.textContent, list: [...o.querySelectorAll('.sp-list tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')),

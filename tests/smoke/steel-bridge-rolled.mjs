@@ -15,6 +15,7 @@
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const shotDir = process.argv[2] || '';
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html');
@@ -25,7 +26,7 @@ const shot = async (p, name, sel) => { if (!shotDir) return; if (sel) await p.ev
 const allErrs = [];
 const mark = s => { if (process.env.SB_TRACE) console.log('  ..', s, new Date().toISOString().slice(11, 19)); };
 
-const A = await openPage(FILE, { vw: 1440, vh: 1000, dsf: 2 });
+const A = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1440, vh: 1000, dsf: 2 });
 let rolled = null;
 try {
   const p = A.p;
@@ -79,7 +80,7 @@ try {
 } finally { await A.b.close(); }
 mark('A closed');
 
-const B = await openPage(FILE, { vw: 1440, vh: 1000, dsf: 2, ls: { 'sbd2.project.current': JSON.stringify(rolled), 'sbd2.ui': JSON.stringify({ itab: 'gird', otab: 'sec' }) } });
+const B = await openPage(FILE, { vw: 1440, vh: 1000, dsf: 2, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(rolled), 'sbd2.ui': JSON.stringify({ itab: 'gird', otab: 'sec' }) } });
 try {
   const p = B.p;
   await p.waitForSelector('#tabBar [data-otab="loads"]');

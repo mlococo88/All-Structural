@@ -10,13 +10,14 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 import { loadShared } from '../engine/harness.mjs';
 
 const SHOTS = process.env.SHOTS || '';
 const W = loadShared(path.join(REPO, 'apps/steel-bridge/engine/model.js'));
 const P0 = W.SBDModel.defaultProject(); P0.framing = { ...W.SBDModel.defaultFraming(), splices: [82] };
 const t0 = Date.now();
-const { b, p, errs, blocked } = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1400, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(JSON.parse(JSON.stringify(P0))) } });
+const { b, p, errs, blocked } = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1400, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(JSON.parse(JSON.stringify(P0))) } });
 const shot = async (name, sel) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true });
   for (const media of ['screen', 'print']) { await p.emulateMedia({ media }); await p.waitForTimeout(150);
     const el = sel ? await p.$(sel) : null; if (el) { await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: path.join(SHOTS, `${name}-${media}.png`) }); } else await p.screenshot({ path: path.join(SHOTS, `${name}-${media}.png`) }); }
