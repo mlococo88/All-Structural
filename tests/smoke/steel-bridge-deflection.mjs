@@ -29,6 +29,7 @@ try {
   const order = await p.$$eval('#tabBar [data-otab]', bs => bs.map(x => x.dataset.otab));
   assert.equal(order[order.indexOf('an') + 1], 'defl', order.join(' '));
   await p.click('#tabBar [data-otab="defl"]'); await settle(p);
+  await p.evaluate(() => window.SBDSubTabs.pick('All'));   // the whole tab, as before the sub-tabs (SUBT)
   await p.waitForSelector('#df-ll table', { timeout: 240000 });
   // 2. the engine's numbers
   const r = await p.evaluate(() => {
@@ -57,7 +58,7 @@ try {
   assert.equal(await p.$$eval('#df-dl .tscroll', t => t[1].querySelectorAll('tbody tr').length), r.n, 'every station');
   await p.selectOption('#df_view', 't10');
   // 3. Analysis: one line, its link
-  await p.click('#tabBar [data-otab="an"]'); await settle(p); await p.waitForSelector('#an-defl', { timeout: 240000 });
+  await p.click('#tabBar [data-otab="an"]'); await settle(p); await p.evaluate(() => window.SBDSubTabs.pick('All')); await p.waitForSelector('#an-defl', { timeout: 240000 });
   const an = await p.evaluate(() => ({ t: document.querySelector('#an-defl').innerText, d: !!document.querySelector('#an_view option[value="D"]'), card: [...document.querySelectorAll('#out .secHead')].some(h => /Live load deflection/i.test(h.textContent)) }));
   assert.match(an.t, /Δ\s*LL\s*\/\s*Δ\s*lim = 0\.\d{3}/); assert.ok(!an.d && !an.card, 'deflection moved off the Analysis tab');
   await p.click('#an-defl a[data-gotab="defl"]'); await settle(p);

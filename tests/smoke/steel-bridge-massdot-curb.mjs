@@ -9,7 +9,7 @@
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
-import { SBD_DEFAULT } from './sbd-seed.mjs';
+import { SBD_DEFAULT, SBD_SUBALL } from './sbd-seed.mjs';
 
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html');
 const P = JSON.parse(JSON.stringify(SBD_DEFAULT));
@@ -19,7 +19,7 @@ P.xs.extra = [{ name: 'Utility bracket', cat: 'DC2', x: 1.0, plf: 0.5, dist: 'tw
 const tap = (p, sel) => p.$eval(sel, el => el.click());
 const settle = (p, t = 240000) => p.waitForFunction(() => !document.querySelector('#out .alert.stale:not([hidden])') && !/Calculating/.test((document.querySelector('#out') || {}).textContent || ''), null, { timeout: t });
 
-const { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(P, null, 2) } });
+const { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(P, null, 2) } });
 try {
   await p.waitForSelector('#tabBar [data-otab="loads"]');
   await tap(p, '#tabBar [data-otab="loads"]'); await p.waitForSelector('#out #ld-two-relief', { timeout: 120000 });

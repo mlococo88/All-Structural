@@ -208,6 +208,10 @@
   #tabBar{position:sticky;top:0;background:var(--paper);z-index:10;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 0 0;flex-wrap:wrap;}
   .pane[hidden]{display:none!important;}
   .sec{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);margin:10px 0;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  /* SUBT: sub-tabs of the output tabs (a row of buttons under the tab bar; the elements of the other sub-tabs hidden) */
+  #out .subTabs{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 10px;padding:0 0 6px;border-bottom:1px solid #e2e8f0;} #out .subTabs button{font:inherit;font-size:12.5px;padding:4px 11px;border:1px solid #cbd5e1;border-radius:14px;background:#fff;color:#334155;cursor:pointer;}
+  #out .subTabs button:hover{background:#f1f5f9;} #out .subTabs button.on{background:#1e3a5f;border-color:#1e3a5f;color:#fff;} #out .subOff{display:none!important;}
+  @media print{#out .subTabs{display:none!important;} #out .subOff{display:block!important;}}
   /* SECOL: output cards fold on a click on their header bar */
   #out .sec>.secHead.secTog{cursor:pointer;user-select:none;} #out .sec>.secHead.secTog::before{content:'\25BE';display:inline-block;width:1.1em;color:#64748b;}
   #out .sec.secCol>.secHead.secTog::before{content:'\25B8';} #out .sec.secCol>.secHead{border-bottom:0;} #out .sec.secCol>:not(.secHead){display:none!important;}
@@ -1240,7 +1244,69 @@
       const s = h.parentElement, k = key(h), on = !s.classList.contains('secCol'); s.classList.toggle('secCol', on); if (on) C[k] = 1; else delete C[k];
       try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } });
     let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; apply(); }); }).observe($('out'), { childList: true, subtree: true });
-    apply(); }
+    apply();
+    window.SBDSecol = { open: s => { const h = head(s); if (!h || !s.classList.contains('secCol')) return; s.classList.remove('secCol'); delete C[key(h)]; try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } } }; }
+
+  /* SUBT (2026-12-10, engineer: "split up most or all of the output tabs … and have sub tabs within each of them … otherwise it's just a really
+     long scrolling tab"; the sub-tabs of each tab agreed with the engineer from a proposal, 2026-12-10). Display only: nothing computed changes,
+     the Report, the print and the drawings are as before. SUB[otab] = [[label, [matcher, …]], …]: each top-level element of #out goes to the
+     first sub-tab with a matcher it meets (a RegExp: the card's header text, `section.sec > .secHead`; a string: a CSS selector the element
+     matches); an element no sub-tab claims (the demands source bar, the out-of-date alert, a card not listed) shows in every sub-tab. A row of
+     buttons goes before the first claimed element, with "All" last (everything, as before). The sub-tab of each output tab is kept in the
+     page's own key sbd2.subTab ({ otab: label }; display only); a tab opens on the sub-tab last used there, else the first. Any jump into #out
+     (every in-app link and the Summary's and steps' links end in Element.scrollIntoView) first shows the sub-tab of its target and opens its card
+     if folded (SECOL). Print: every sub-tab printed. Tabs not listed (Drawings, Report, 3D view, Deck, Auto design): no sub-tabs. */
+  { const WS = [/^Worked steps/];
+    const SUB = {
+      sum: [['Verdict', [/^Summary: overall verdict/, /^Governing D\/C of each girder/, /^Governing check of each column/]], ['Bridge', [/^Cross-section and framing plan/, /^Project overview/]], ['Open items', [/^Checks not run/]]],
+      sec: [['Section', [/^Section graphic/, /^Section properties/]], ['Effective width', [/^Effective flange width/]], ['Worked steps', WS]],
+      flex: [['Results', [/^Flexure: demands/, /^Flexure results by location/]], ['Graphics', ['#gfx_fx']], ['Selected location', [/^x = .*: checks$/]], ['Worked steps', WS]],
+      loads: [['Dead loads', [/^Owner load rules/, /^Dead loads per girder/]], ['Distribution factors', ['#gfx_ld', /^Live-load distribution factors/]], ['Worked steps', WS]],
+      shear: [['Governing', [/^Shear & stiffeners: demands/, /^Shear & stiffeners: governing/]], ['Graphics', [/^Shear & stiffeners: graphics/]], ['Web and shear', [/^Web panels/, /^Shear at the stations/]], ['Stiffeners', [/^Transverse stiffeners/, /^Bearing stiffeners/]], ['Worked steps', WS]],
+      fat: [['Governing', [/^Fatigue & studs: demands/, /^Fatigue & studs: governing/]], ['Graphics', [/^Fatigue & studs: graphics/]], ['Fatigue', [/^Fatigue details/, /^Flange stress range/]], ['Studs', [/^Shear connectors/]], ['Worked steps', WS]],
+      an: [['Loads and applicability', ['#an-used', '#an-ap']], ['Diagrams', ['p.an-incl', '#gfx_an', '#an-diag', '#an-fac']], ['Reactions and deflection', [/^Reactions/, '#an-defl', /^Deck placement sequence/]], ['Station table', [/^Station table/]], ['Worked steps', WS]],
+      defl: [['Result', ['#df-p-ll', '#df-ll', '#df-both', '#df-basis', '#df-notes']], ['Dead load and camber', ['#df-p-dl', '#df-dl', '#df-all']], ['Worked steps', ['#df-p-nt', '#df-steps']]],
+      cn: [['Results', [/^Constructibility \(deck placement\): demands/, '#gfx_cn', /^Constructibility results/]], ['Selected location', [/^x = .*: deck placement checks$/]], ['Worked steps', WS]],
+      cf: [['Governing', [/^Cross-frames: governing/, /^Framing \(/, /^Flange lateral bending/]], ['Elevation', [/^Cross-frames: elevation/]], ['Checks', [/^Checks \(CF1/, /^Member forces/]], ['Worked steps', WS]],
+      spl: [['Splices', [/^Field splices/, /^Splices of /]], ['Demands and design', [/: demands and design$/]], ['Checks', [/^FS\d+ .*: checks$/]], ['Worked steps', WS]],
+      rt: [['Governing', [/^Load rating: factors and demands/, /^Load rating: governing/]], ['Along the girder', [/^Load rating: RF along the girder/, /^Rating factors at every location/]], ['Legal and permit vehicles', ['#rt-veh']], ['Worked steps', WS]],
+      wt: [['Governing', [/^Welds: inputs/, /^Welds: governing/]], ['Graphics', [/^Welds: graphics/]], ['Welds by location', [/^Flange-to-web welds/, /^Shop flange transitions/]], ['Worked steps', WS]],
+      // the Cost estimate is a report document: its subsections (1.1 …) inside the section
+      cost: { in: '.rp-doc > .rp-sec', G: [['Summary', [/^Summary/]], ['Girder steel', [/^Girder steel/]], ['Other items', [/^Other steel/]], ['Quantities and prices', [/^Price list/, /^Quantities, prices/]], ['Scope and assumptions', [/^Scope and assumptions/, /^Not available/]]] },
+      // Nomenclature: one sub-tab per module (its cards in #nm_list); while the search box has text, every module (the search runs over all)
+      nm: { in: '#nm_list', auto: root => [...root.children].map(c => txt(c)).filter(Boolean).map(t => [t.replace(/\s*\(\d+ symbols?\)\s*$/, ''), [new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')]]), allIf: () => !!(($('nm_q') || {}).value || '').trim() },
+    };
+    const SK = 'sbd2.subTab'; let C = {}; try { C = JSON.parse(store && store.getItem(SK) || '{}') || {}; } catch (e) { C = {}; }
+    const out = $('out'), ALL = 'All';
+    function txt(el) { if (!el.matches) return null; const h = el.matches('section.sec') ? el.querySelector(':scope > .secHead') : el.matches('.rp-sub') ? el.querySelector(':scope > .rp-h2') : null;
+      return h ? h.textContent.trim().replace(/\s+/g, ' ').replace(el.matches('.rp-sub') ? /^\d+(\.\d+)*\s+/ : /^$/, '') : null; }
+    const groupOf = (G, el) => { const t = txt(el); for (const [lb, ms] of G) for (const m of ms) if (m instanceof RegExp ? t != null && m.test(t) : el.matches && el.matches(m)) return lb; return null; };
+    const spec = () => { const S = SUB[ui.otab]; if (!S) return null; const o = Array.isArray(S) ? { G: S } : S, root = o.in ? out.querySelector(o.in) : out; if (!root) return null;
+      const G = o.auto ? o.auto(root) : o.G; return G.length ? { root, G, all: !!(o.allIf && o.allIf()) } : null; };
+    const cur = (G, all) => { if (all) return ALL; const v = C[ui.otab]; return v === ALL || G.some(g => g[0] === v) ? v : G[0][0]; };
+    const clear = () => { out.querySelectorAll('.subTabs').forEach(b => b.remove()); out.querySelectorAll('.subOff').forEach(c => c.classList.remove('subOff')); };
+    const apply = () => { const sp = spec(); if (!sp) { clear(); return; } const { root, G } = sp;
+      out.querySelectorAll('.subTabs').forEach(b => { if (b.parentNode !== root) b.remove(); });
+      const kids = [...root.children], bar0 = kids.find(c => c.classList && c.classList.contains('subTabs'));
+      const on = cur(G, sp.all), items = kids.filter(c => c !== bar0).map(c => ({ c, g: groupOf(G, c) })), first = items.find(q => q.g);
+      if (!first) { if (bar0) bar0.remove(); return; }
+      let bar = bar0; const want = [...G.map(g => g[0]), ALL].join('|');
+      if (!bar || bar.dataset.tab !== ui.otab || bar.dataset.labels !== want) { if (bar) bar.remove(); bar = document.createElement('div'); bar.className = 'subTabs'; bar.dataset.tab = ui.otab; bar.dataset.labels = want;
+        bar.innerHTML = [...G.map(g => g[0]), ALL].map(lb => `<button type="button" data-subt="${esc(lb)}">${esc(lb)}</button>`).join(''); }
+      if (bar.nextElementSibling !== first.c) root.insertBefore(bar, first.c);
+      bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.subt === on));
+      items.forEach(({ c, g }) => { const off = !!g && on !== ALL && g !== on; if (c.classList.contains('subOff') !== off) c.classList.toggle('subOff', off); }); };
+    const pick = lb => { C[ui.otab] = lb; try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } apply(); };
+    out.addEventListener('click', e => { const b = e.target.closest('.subTabs button[data-subt]'); if (!b) return; e.preventDefault(); const sp = spec();
+      if (sp && sp.all && b.dataset.subt !== ALL) { const q = $('nm_q'); if (q) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); } } pick(b.dataset.subt); });
+    // a jump to an element in a hidden sub-tab (or a folded card) shows it first
+    // (applied first: a link that redraws the tab and jumps at once reaches here before the observer has run on the new content)
+    const reveal = el => { if (!el || !out.contains(el) || el.closest('.subTabs')) return; apply(); const sp = spec();
+      if (sp) { const top = [...sp.root.children].find(c => c.contains(el)); if (top && top.classList.contains('subOff')) { const g = groupOf(sp.G, top); if (g) pick(g); } }
+      const s = el.closest('section.sec.secCol'); if (s && s !== el && window.SBDSecol) window.SBDSecol.open(s); };
+    const siv = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function () { try { reveal(this); } catch (er) { /* the jump goes ahead */ } return siv.apply(this, arguments); };
+    let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; apply(); }); }).observe(out, { childList: true, subtree: true });
+    apply(); window.SBDSubTabs = { SUB, apply, pick, reveal }; }
 })();
 </script>
 </body>

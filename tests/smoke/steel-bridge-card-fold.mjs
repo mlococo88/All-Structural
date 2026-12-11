@@ -20,7 +20,7 @@ const state = () => p.evaluate(() => [...document.querySelectorAll('#out .sec')]
   t: s.querySelector(':scope > .secHead').textContent.trim(), col: s.classList.contains('secCol'),
   body: [...s.children].filter(c => !c.classList.contains('secHead')).some(c => c.offsetHeight > 0) })));
 try {
-  await p.click('#tabBar [data-otab="flex"]'); await ready();
+  await p.click('#tabBar [data-otab="flex"]'); await p.evaluate(() => window.SBDSubTabs.pick('All')); await ready();   // every card (SUBT)
   const s0 = await state();
   assert.ok(s0.length >= 3 && s0.every(s => !s.col && s.body), 'all cards open at first');
   const hs = await p.$$('#out .secHead.secTog'); await hs[1].click(); await hs[2].click(); await p.waitForTimeout(200);

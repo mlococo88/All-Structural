@@ -13,7 +13,7 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
-import { SBD_SEED, SBD_DEFAULT } from './sbd-seed.mjs';
+import { SBD_SEED, SBD_DEFAULT, SBD_SUBALL } from './sbd-seed.mjs';
 
 const ai = process.argv.indexOf('--shots'), SHOTS = ai > 0 ? process.argv[ai + 1] : null; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html'), t0 = Date.now(), allErrs = [];
@@ -21,7 +21,7 @@ const upToDate = p => p.waitForFunction(() => /Up to date/.test((document.queryS
 const calc = async p => { await p.click('#tabBar [data-otab="rt"]'); await p.waitForSelector('#rt-veh'); await p.evaluate(() => { const b = document.getElementById('rt_calc'); if (b && b.offsetParent) b.click(); });   /* checked and clicked in one step: the tab can redraw and hide the button between a separate check and click (CI 2026-12-01) */ await p.waitForFunction(() => { const a = document.querySelector('#out .alert.stale'); return a && a.hidden && document.querySelector('#out .rt-box'); }, null, { timeout: 600000 }); };
 
 {
-  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SEED }, vw: 1400, vh: 1000, dsf: SHOTS ? 2 : 1 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL, ...SBD_SEED }, vw: 1400, vh: 1000, dsf: SHOTS ? 2 : 1 });
   try {
     // 1. nothing ticked
     await calc(p);
@@ -76,7 +76,7 @@ const calc = async p => { await p.click('#tabBar [data-otab="rt"]'); await p.wai
 {
   // 5. phone width, the vehicles saved in the project
   const P = JSON.parse(JSON.stringify(SBD_DEFAULT)); P.rating = { phiC: 1, phiS: 1, veh: { on: ['Type3', 'EV3'], imL: '', imP: '', evG: 'legal', permit: { key: 'custom', type: 'trip-mixed', gam: '', name: 'Crane', axles: '20, 20@5, 30@20, 30@5, 30@5' } } };
-  const { b, p, errs } = await openPage(FILE, { ls: { 'sbd2.project.current': JSON.stringify(P) }, vw: 390, vh: 844, dsf: SHOTS ? 2 : 1 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(P) }, vw: 390, vh: 844, dsf: SHOTS ? 2 : 1 });
   try {
     await calc(p); await p.waitForSelector('#rt-vehres table');
     const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, rows: [...document.querySelectorAll('#rt-vehres tbody tr')].map(tr => tr.cells[0].innerText.trim()), warn: /not been verified/.test(document.querySelector('#rt-vehres').innerText), df: document.querySelector('#rt-vehres tbody tr:last-child').cells[4].innerText }));

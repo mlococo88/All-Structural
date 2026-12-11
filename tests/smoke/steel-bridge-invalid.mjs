@@ -15,6 +15,7 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const ai = process.argv.indexOf('--shots'), SHOTS = ai > 0 ? process.argv[ai + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -41,7 +42,7 @@ const blockedOut = async (p, what) => {
 const sumCells = p => p.evaluate(() => { const st = window.SBDSummaryUI.state(); return JSON.stringify(st.list.map(G => G.cells)); });
 
 { // 1–2
-  const { b, p, errs, dialogs } = await openPage(FILE, { vw: 1440, vh: 1000 });
+  const { b, p, errs, dialogs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1440, vh: 1000 });
   try {
     await p.waitForSelector('#inTabs [data-itab="xsec"]');
     await p.click('#inTabs [data-itab="xsec"]');
@@ -90,7 +91,7 @@ const sumCells = p => p.evaluate(() => { const st = window.SBDSummaryUI.state();
     await tab(p, 'sum'); await settle(p); const sumA = await sumCells(p);
     allErrs.push(...errs);
     // 2: the same project entered validly in a fresh page
-    const q = await openPage(FILE, { vw: 1440, vh: 1000 });
+    const q = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1440, vh: 1000 });
     try {
       await q.p.waitForSelector('#inTabs [data-itab="xsec"]'); await q.p.click('#inTabs [data-itab="xsec"]');
       await setField(q.p, '[id="i_xs.sidewalks.L.w"]', '6'); await setField(q.p, '[id="i_xs.sidewalks.L.fenceX"]', '3'); await setField(q.p, '[id="i_xs.sidewalks.L.fence"]', '0.05');
@@ -105,7 +106,7 @@ const sumCells = p => p.evaluate(() => { const st = window.SBDSummaryUI.state();
 
 /* a saved project (the autosave), opened by a reload */
 async function savedCase(name, edit, check) {
-  const { b, p, errs } = await openPage(FILE, { vw: 1440, vh: 1000 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1440, vh: 1000 });
   try {
     await p.waitForSelector('#inTabs [data-itab="xsec"]');
     const saved = await p.evaluate(src => { const M = window.SBDModel, P = M.defaultProject(); new Function('P', src)(P); M.save(localStorage, P); localStorage.setItem(M.KEYS.ui, JSON.stringify({ otab: 'sum', itab: 'proj' })); return localStorage.getItem(M.KEYS.current); }, edit);
@@ -133,7 +134,7 @@ await savedCase('missing span', 'P.spans.lengths = [];', async p => {
 });
 
 { // phone width: the banner and the marked field (screenshots)
-  const { b, p, errs } = await openPage(FILE, { vw: 390, vh: 844 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 390, vh: 844 });
   try {
     await p.waitForSelector('#inTabs [data-itab="xsec"]'); await p.click('#inTabs [data-itab="xsec"]');
     await setField(p, '[id="i_xs.sidewalks.L.w"]', '6'); await setField(p, '[id="i_xs.sidewalks.L.fence"]', '0.05');

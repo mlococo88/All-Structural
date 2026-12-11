@@ -8,12 +8,13 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const ai = process.argv.indexOf('--shots'), SHOTS = ai > 0 ? process.argv[ai + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html'), allErrs = [];
 for (const vw of [1400, 390]) {
-  const { b, p, errs } = await openPage(FILE, { vw, vh: 1000 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw, vh: 1000 });
   try {
     await p.evaluate(() => { const M = window.SBDModel, P = M.defaultProject(); window.SBDFramingUI.ensure(P); window.SBDFramingUI.setBrace(P, 'w');
       Object.assign(P.crossframes.dia, { shape: 'W21x44', nb: 4, pitch: 3, ecc: 3.5, nl: '2', g: 3 }); P.crossframes.conn.thr = 'excl'; P.crossframes.sb.bs = 8;

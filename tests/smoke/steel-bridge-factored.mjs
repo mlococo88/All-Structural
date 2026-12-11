@@ -11,7 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
-import { SBD_SEED } from './sbd-seed.mjs';
+import { SBD_SEED, SBD_SUBALL } from './sbd-seed.mjs';
 
 const av = process.argv.slice(2), shots = av.includes('--shots') ? av[av.indexOf('--shots') + 1] : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -28,7 +28,7 @@ async function openAn(p) {
   await p.waitForSelector('#an-fac svg', { timeout: 240000 });
 }
 
-let { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000, ls: { ...SBD_SEED } });
+let { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000, ls: { ...SBD_SUBALL, ...SBD_SEED } });
 try {
   await openAn(p);
   const r = await p.evaluate(() => {
@@ -66,7 +66,7 @@ try {
 } finally { await b.close(); }
 
 // 3. phone layout: 390 px
-({ b, p, errs } = await openPage(FILE, { vw: 390, vh: 844, ls: { ...SBD_SEED } }));
+({ b, p, errs } = await openPage(FILE, { vw: 390, vh: 844, ls: { ...SBD_SUBALL, ...SBD_SEED } }));
 try {
   await openAn(p);
   const m = await p.evaluate(() => { const se = document.scrollingElement; window.scrollTo(400, 0); const c = document.querySelector('#an-fac'), cr = c.getBoundingClientRect();
