@@ -45,12 +45,18 @@
      live-load traffic faces, as LV-3's lever rule takes it), added ONLY when it gives one lane; with RIDOT's two live-load cases (#1783,
      inputs.ridotSW) each case's own N_L (inputs.loads.NL from its roadway) decides. An entered N_L (the rigid-section input) alone does not. */
   const lanesOf = w => (w >= 20 - 1e-9 && w <= 24 + 1e-9 ? 2 : Math.max(1, Math.floor(w / 12)));
-  function nl1Of(P, g, o, deOf) {
+  /* roadOf(P, g, o, deOf) (LLSH-K, 2026-12-11): the clear roadway of a complete cross-section and its design lanes, Art. 3.6.1.1.1:
+     { w, NL, dL, dR } (w = Σ bays + d_e,L + d_e,R); null without a complete cross-section */
+  function roadOf(P, g, o, deOf) {
     const x = P && P.xs, nb = x && x.nb, B = (x && x.bays) || [];
     if (!(Number.isInteger(nb) && nb >= 2) || B.length !== nb - 1 || !B.every(v => isFinite(+v) && +v > 0)) return null;
     const de0 = +((o.loads || {}).de) || 0, a = deOf(P, 1), b = deOf(P, nb), dL = a != null ? a : de0, dR = b != null ? b : de0;
     const w = B.reduce((s, v) => s + (+v), 0) + dL + dR;
-    return isFinite(w) && lanesOf(w) === 1 ? { w, NL: 1, dL, dR } : null;
+    return isFinite(w) && w > 0 ? { w, NL: lanesOf(w), dL, dR } : null;
+  }
+  function nl1Of(P, g, o, deOf) {
+    const r = roadOf(P, g, o, deOf);
+    return r && r.NL === 1 ? { w: r.w, NL: 1, dL: r.dL, dR: r.dR } : null;
   }
   // with RIDOT's two cases (#1783: inputs.nl1.rsw, set by engine/design.js) each case's own loads.NL decides (case 1, case 2's call in
   // engine/ridotsw.js cases(), the rating run); else inputs.nl1 (the roadway) itself
@@ -68,8 +74,9 @@
   /* adjust(df, inp): rigidX(df, inp), then the one-lane rule (NL1) */
   function adjust(df, inp) { return oneLane(rigidX(df, inp), inp); }
   /* rigidX(df, inp): the engine's distFactors result with the rigid-section terms on the real girder lines (exterior I-girder only) */
+  // LLSH-K (2026-12-11): a df with df.sh (engine/lldf-shared.js) already has the rigid section of shared/lldf.js on the real girder lines
   function rigidX(df, inp) {
-    const q = inp && inp.rigidX; if (!df || !df.ext || df.isNext || df.fg || df.pci || !q || !Array.isArray(q.x)) return df;   // df.fg (PS-35): types (f) / (g) have no rigid-section check
+    const q = inp && inp.rigidX; if (!df || df.sh || !df.ext || df.isNext || df.fg || df.pci || !q || !Array.isArray(q.x)) return df;   // df.fg (PS-35): types (f) / (g) have no rigid-section check
     const r = rigidOf(q.x, q.g, +inp.loads.de || 0, inp.loads.NL);
     // LV-3 (engine/lldf-lever.js): with N_b = 3 or S > 16 ft the two-or-more-lanes term is df.lv.tM / tV (the lever rule rules); else e g
     const tM = df.lv ? df.lv.tM : df.eM * df.m2, tV = df.lv ? df.lv.tV : df.eV * df.v2;
@@ -85,5 +92,5 @@
     W.distFactors = function (i, g, cp) { return adjust(orig(i, g, cp), i); };
     try { return computeAll(inp); } finally { W.distFactors = orig; }
   }
-  window.PSBRigid = { rigidOf, adjust, run, nl1Of, oneLane, oneLaneOn, nl1Rec };
+  window.PSBRigid = { rigidOf, adjust, run, nl1Of, roadOf, lanesOf, oneLane, oneLaneOn, nl1Rec };
 })();

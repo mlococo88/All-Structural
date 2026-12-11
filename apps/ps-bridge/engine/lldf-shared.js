@@ -1,0 +1,94 @@
+/* apps/ps-bridge/engine/lldf-shared.js — LLSH-K: the live-load distribution factors of I-girders and bulb tees (AASHTO LRFD cross-section
+   type (k)) from the suite's shared engine, shared/lldf.js (window.SharedLLDF, the engine of lldf.html and of the Steel Bridge app)
+   (window.PSBLldfShared). Classic script, no DOM. Created 2026-12-11 (engineer, 2026-12-11: "I want to use the shared lldf app code";
+   fixlog/ps-bridge.md LLSH-K; CLAUDE.md §4).
+
+   AN ENGINE CHANGE MADE APP-SIDE (CLAUDE.md §4), as engine/lldf-fg.js and engine/lldf-lever.js: the moved engine (engine/pbd-*.js, verbatim,
+   frozen) is NOT edited. engine/lldf-lever.js run() installs adjust() below innermost, directly on the engine's distFactors: for a type (k)
+   girder of a bridge whose cross-section is complete (inputs.lever, engine/design.js, now on every such line) the engine's factors are
+   replaced by SharedLLDF.memberDF of this girder line, on the bridge's real girder lines, overhangs and traffic faces:
+     interior   Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1 (type k), with N_b = 3 the lesser of the equation and the lever rule (moment) and the lever
+                rule (shear), and above S = 16.0 ft the lever rule (Art. 4.6.2.2.1);
+     exterior   Tables 4.6.2.2.2d-1 / 4.6.2.2.3b-1: one lane the lever rule (m = 1.2); two or more lanes e g_interior (d_e limited to −1.0 ft
+                in e), N_b = 3 / S > 16 ft as above; the rigid cross-section, Eq. C4.6.2.2.2d-1, on the real girder lines;
+     N_L        from the clear roadway between the traffic faces, Art. 3.6.1.1.1 (INT(w / 12); a 20–24 ft roadway two lanes, each w / 2):
+                the lever rule and the rigid section load 1 to N_L lanes (WAS: the rigid section loaded 1 to the entered "Design lanes N_L"
+                input, 2 by default, in 12 ft steps, whatever the roadway).
+   Kept as the app had them (engineer, 2026-12-11): the skew factors r_M and c_V are the engine's (Tables 4.6.2.2.2e-1 / 4.6.2.2.3c-1 with
+   this girder line's own spacing S in c₁; shared/lldf.js takes the bridge's average spacing there); they multiply the shared factors as
+   before. The one-design-lane rule (NL1, engine/rigid.js), the LL-O options (engine/lldf-opt.js), RIDOT's two live-load cases
+   (engine/ridotsw.js) and the fatigue factor (pbd-compute.js, from m1, lever, rigid1) run on the result as before.
+   Not changed here: NEXT (engine/lldf-next.js), box beams and deck slabs (types f / g, engine/lldf-fg.js), PCI Northeast deck beams
+   (engine/pcine.js), a girder with no deck (t_s = 0) and a project with no complete cross-section (the engine's own factors).
+
+   The result keeps the engine's df fields (m1, m2, v1, v2 the values used; lever, eM, eV, rigid, rigidNL, rigid1; dfmRaw, dfvRaw; dfm =
+   r_M dfmRaw, dfv = c_V dfvRaw), with the records the worked steps read: df.lv (N_b = 3 / S > 16 ft, as engine/lldf-lever.js gave),
+   df.rigidX (unequal bays, as engine/rigid.js gave), df.deLim (d_e below −1.0 ft), and df.sh = { method, NL, laneW, roadway, twoHalf, Wdeck,
+   eng: the engine's own dfm / dfv / rigid / rigidNL } (the note on the Loads & LLDF tab). engine/lldf-lever.js adjust / deLim and
+   engine/rigid.js rigidX leave a df with df.sh unchanged.
+
+   adjust(df, inp, g, cp) -> df */
+(function () {
+  'use strict';
+  const W = typeof window !== 'undefined' ? window : globalThis;
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  const NOSKEW = { active: false, scfM: 1, scfV: 1, c1: 0, thU: 0, th: 0, thV: 0, thVU: 0, tan: 0, tanV: 0, kind: 'none' };
+  function applies(df, inp, g) {
+    if (!df || !inp || !inp.lever || !W.SharedLLDF || df.isNext || df.fg || df.pci || df.sh || (g && g.isNext) || inp.pcine) return false;
+    const FG = W.PSBLldfFG; if (FG && FG.isFG && FG.isFG(g)) return false;
+    return +inp.ts > 0 && isNum(+inp.L) && +inp.L > 0;
+  }
+  function adjust(df0, inp, g, cp) {
+    if (!applies(df0, inp, g)) return df0;
+    const SL = W.SharedLLDF, q = inp.lever, ext = !!df0.ext, Nb = q.Nb;
+    const isExtJ = j => j === 0 || j === Nb - 1;
+    const j = ext ? q.j : (isExtJ(q.j) ? q.jInt : q.j);
+    if (!(j >= 0 && j < Nb) || isExtJ(j) !== ext) return df0;
+    const de = +inp.loads.de || 0, p = { type: 'k', L: +inp.L, spans: [+inp.L], ts: +inp.ts, depth: g.h, skew: 0, skewV: null, OL: q.OL, OR: q.OR,
+      rL: q.rL, rR: q.rR, Nb, spacings: q.spacings.slice(), I: g.I, A: g.A, eg: df0.eg, n: cp.Ecg / cp.Ecd, boxB: 0, boxI: 0, boxJ: 0, truckGaps: [],
+      ...(q.pedLane ? { pedLane: true } : {}) };
+    // the exterior line's own traffic face from its d_e (the engine's input: the cross-section's, RIDOT's case, or the entered value)
+    if (ext && j === 0) p.rL = p.OL - de; else if (ext && j === Nb - 1) p.rR = p.OR - de;
+    if (Math.abs(SL.memberSpacing(p, j) - (+inp.S)) > 1e-9 || SL.inputErrors(p).length) return df0;
+    const geo = SL.geometry(p), Kg = p.n * (p.I + p.A * p.eg * p.eg), md = SL.memberDF(p, geo, Kg, NOSKEW, j), u = md.u || md;   // u: without the pedestrian lane (RIDOT case 2 lever rule)
+    const skM = df0.skM, skV = df0.skV, wc = L => (L ? SL.steps.withC(p, geo, j, L) : null);
+    const sh = { method: md.method, NL: geo.NL, laneW: geo.laneW, roadway: geo.roadway, twoHalf: geo.twoHalf, Wdeck: geo.Wdeck,
+      eng: { dfm: df0.dfm, dfv: df0.dfv, rigid: df0.rigid, rigidNL: df0.rigidNL, dfmRaw: df0.dfmRaw, dfvRaw: df0.dfvRaw } };
+    const geoRec = { Wdeck: geo.Wdeck, roadway: geo.roadway, NL: geo.NL, laneW: geo.laneW, twoHalf: geo.twoHalf, beamW: geo.beamW };
+    const out = Object.assign({}, df0, { sh });
+    if (!ext) {
+      const e = md.emp, lvI = md.lvUsed || md.n3info;
+      Object.assign(out, { m1: md.r.mom1, m2: md.r.mom2, v1: md.r.shr1, v2: md.r.shr2, lever: 0, eM: 0, eV: 0, rigid: 0, rigidNL: 0, rigid1: 0 });
+      if (lvI) out.lv = { rule: md.tooWide ? 'S > 16 ft' : 'N_b = 3', n3: Nb === 3, wide: !!md.tooWide, j, ext: false, S: +inp.S, l1: wc(lvI.lv1), l2: wc(lvI.lv2), p, geo: geoRec,
+        eq: { m1: e.mom1, m2: e.mom2, v1: e.shr1, v2: e.shr2 } };
+    } else {
+      const e = u.emp, rig = u.rig, lever = u.lever1 ? u.lever1.df : 0, rigid1 = rig.trials && rig.trials.length ? rig.trials[0].g : 0;
+      let tM = md.mE, tV = md.vE;   // the two-or-more-lanes term: e g_interior, or (N_b = 3 / S > 16 ft) the lever rule (with the pedestrian lane where RIDOT asks)
+      Object.assign(out, { m1: e.mom1, m2: e.mom2, v1: e.shr1, v2: e.shr2, lever, eM: u.eM, eV: u.eV, rigid: rig.g, rigidNL: rig.nLoaded, rigid1 });
+      if (md.lvUsed || md.n3info) {
+        const lv2 = (md.lvUsed || md.n3info).lv2, tM0 = u.eM * e.mom2, tV0 = u.eV * e.shr2;
+        out.lv = { rule: md.tooWide ? 'S > 16 ft' : 'N_b = 3', n3: Nb === 3, wide: !!md.tooWide, j, ext: true, S: +inp.S, l1: wc(u.lever1), l2: wc(lv2), p, geo: geoRec, tM0, tV0, tM, tV };
+      }
+      if (de < -1.0 - 1e-12) {
+        const eM0 = 0.77 + de / 9.1, eV0 = 0.6 + de / 10, base = out.lv ? null : { m: Math.max(eM0 * e.mom2, lever, rig.g), v: Math.max(eV0 * e.shr2, lever, rig.g) };
+        out.deLim = { de0: de, de: -1.0, eM0, eV0, dfm0: base ? base.m * skM : df0.dfm, dfv0: base ? base.v * skV : df0.dfv };
+      }
+      if (inp.rigidX && Array.isArray(inp.rigidX.x)) out.rigidX = { Xext: rig.Xext, sumX2: rig.sumX2, xbar: geo.xc, x: geo.pos.slice(), g: j + 1, laneW: geo.laneW,
+        trials: rig.trials.map(t => ({ NL: t.n, sumE: t.sumE, r: t.g })), engine: { rigid: df0.rigid, rigidNL: df0.rigidNL, dfm: df0.dfm, dfv: df0.dfv } };
+      out.dfmRaw = Math.max(tM, lever, rig.g); out.dfvRaw = Math.max(tV, lever, rig.g);
+      out.dfm = out.dfmRaw * skM; out.dfv = out.dfvRaw * skV;
+      return out;
+    }
+    out.dfmRaw = Math.max(out.m1, out.m2); out.dfvRaw = Math.max(out.v1, out.v2);
+    out.dfm = out.dfmRaw * skM; out.dfv = out.dfvRaw * skV;
+    return out;
+  }
+  /* note(df): the text of the Loads & LLDF tab / report (where the factors come from) */
+  function note(df) {
+    const s = df && df.sh; if (!s) return '';
+    return `Distribution factors of this girder line from the suite's shared live-load distribution engine (shared/lldf.js, as the LLDF app and the Steel Bridge app; AASHTO LRFD 10th Ed. Art. 4.6.2.2), on the real girder lines, overhangs and traffic faces: method ${s.method}. ` +
+      `N_L = ${s.NL} design lane${s.NL === 1 ? '' : 's'} from the clear roadway w = ${s.roadway.toFixed(2)} ft (Art. 3.6.1.1.1: INT(w/12)${s.twoHalf ? '; 20 to 24 ft: two lanes, each w/2' : ''}); the lever rule and the rigid section load 1 to N_L lanes. ` +
+      'The skew factors r_M and c_V use this girder line\'s own spacing S (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1).';
+  }
+  W.PSBLldfShared = { adjust, applies, note };
+})();

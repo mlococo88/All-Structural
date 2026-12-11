@@ -45,8 +45,8 @@
     if (!(Number.isInteger(nb) && nb >= 2) || B.length !== nb - 1 || !B.every(v => isNum(+v) && +v > 0)) return null;
     const S = +lineS(P, g), ext = g === 1 || g === nb;
     let jInt = -1, Smax = -Infinity; for (let k = 2; k <= nb - 1; k++) { const s = +lineS(P, k); if (isNum(s) && s > Smax) { Smax = s; jInt = k - 1; } }
-    const need = nb === 3 || S > SMAX || (ext && !!(o.lldf && o.lldf.extMin) && Smax > SMAX);
-    if (!need) return null;
+    // LLSH-K (2026-12-11, §4): every line of a complete cross-section gets the record (engine/lldf-shared.js takes the factors of type (k)
+    // from shared/lldf.js on it); WAS: only with N_b = 3, S > 16 ft or LL-O's interior comparison spacing > 16 ft
     const de0 = +((o.loads || {}).de) || 0, dL = deOf(P, 1), dR = deOf(P, nb), ohL = +x.ohL || 0, ohR = +x.ohR || 0;
     return { Nb: nb, spacings: B.map(Number), OL: ohL, OR: ohR, rL: ohL - (dL != null ? dL : de0), rR: ohR - (dR != null ? dR : de0), j: g - 1, jInt };
   }
@@ -54,7 +54,7 @@
   /* adjust(df, inp, g, cp): the engine's distFactors result df with the lever-rule rules for N_b = 3 / S > 16 ft (type (k) only) */
   function adjust(df, inp, g, cp) {
     const q = inp && inp.lever, SL = W.SharedLLDF;
-    if (!df || !q || !SL || df.isNext || df.fg || df.pci || (g && g.isNext)) return df;   // df.pci: PCINE-SDB-2 (PCI DB 06)
+    if (!df || df.sh || !q || !SL || df.isNext || df.fg || df.pci || (g && g.isNext)) return df;   // df.pci: PCINE-SDB-2 (PCI DB 06)
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const n3 = q.Nb === 3, wide = +inp.S > SMAX; if (!n3 && !wide) return df;
     const ext = !!df.ext, p = { Nb: q.Nb, spacings: q.spacings.slice(), OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, truckGaps: [], ...(q.pedLane ? { pedLane: true } : {}) };   // RSW: case 2 of RIDOT BDM 3.4.1.1.1, the pedestrian load a loaded lane for m (shared/lldf.js p.pedLane); absent: as before
@@ -86,7 +86,7 @@
   const DE_MIN = -1.0;
   const needDE = inp => !!(inp && inp.loads && inp.loads.pos === 'exterior' && (+inp.loads.de || 0) < DE_MIN - 1e-12);
   function deLim(df, inp, g) {
-    if (!df || !df.ext || df.isNext || df.fg || df.pci || (g && g.isNext) || !needDE(inp)) return df;
+    if (!df || df.sh || !df.ext || df.isNext || df.fg || df.pci || (g && g.isNext) || !needDE(inp)) return df;   // df.sh: LLSH-K, shared/lldf.js limits d_e itself
     const FG = FGof(); if (FG && FG.isFG && FG.isFG(g)) return df;
     const de0 = +inp.loads.de, eM = 0.77 + DE_MIN / 9.1, eV = 0.6 + DE_MIN / 10;
     const dfmRaw = Math.max(eM * df.m2, df.lever, df.rigid), dfvRaw = Math.max(eV * df.v2, df.lever, df.rigid);
@@ -100,7 +100,8 @@
   function run(inp, inner) {
     if (!wantsRun(inp)) return inner(inp);
     const orig = W.distFactors;
-    W.distFactors = function (i, g, cp) { return adjust(deLim(orig(i, g, cp), i, g), i, g, cp); };
+    const SH = W.PSBLldfShared, base = SH ? (i, g, cp) => SH.adjust(orig(i, g, cp), i, g, cp) : orig;   // LLSH-K: type (k) from shared/lldf.js, innermost
+    W.distFactors = function (i, g, cp) { return adjust(deLim(base(i, g, cp), i, g), i, g, cp); };
     try { return inner(inp); } finally { W.distFactors = orig; }
   }
   /* label(R): the method text for the tables ('' when the rules do not apply) */

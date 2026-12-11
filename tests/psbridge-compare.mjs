@@ -105,7 +105,7 @@ let total34 = 0;   // PS-34
 // spacing check of AASHTO LRFD 10th Ed. 5.7.2.5 / 5.7.2.6 (engine/shear-sp.js, after "Shear"). PS-10 is checked apart.
 const NEW_CHECKS = ['Stirrup spacing (5.7.2.5, 5.7.2.6)'], nNew = [];
 // CKN-2 (2026-12-10): the app-side engine modules of PSBHoldDown.compute, in the new page's script order (put in the old page; see below)
-const CHAIN = (() => { const want = new Set(['rigid', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'ridotsw', 'applicability', 'deckdist', 'haunch', 'reltension',
+const CHAIN = (() => { const want = new Set(['rigid', 'lldf-shared', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'ridotsw', 'applicability', 'deckdist', 'haunch', 'reltension',
   'holddown', 'strmin', 'pierblock', 'piercrack', 'handcomp', 'phiw', 'lldef', 'strcomp', 'rating-along']);
   const src = fs.readFileSync(NEW, 'utf8'), l = [...src.matchAll(/^\s*'(engine\/([a-z0-9-]+)\.js)'/gm)].filter(m => want.has(m[2])).map(m => m[1]);
   if (l.length !== want.size) throw new Error(`CKN-2: ${l.length} of ${want.size} chain modules found in ${NEW}`); return l; })();

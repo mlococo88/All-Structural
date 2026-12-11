@@ -52,6 +52,7 @@
     'engine/md-strands.js',  // PSAD-E (2026-12-01): the MassDOT deck beams' standard strand locations (Bridge Manual Part II dwg 10.1.7 / 10.1.8), data only
     'engine/rigid.js',       // PS-19: the exterior rigid-section factor on the real girder lines (unequal bays; an engine addition, §4)
     '../../shared/lldf.js',  // LV-3 (2026-12-01): the shared live-load distribution engine (lldf.html's), its lever rule used by engine/lldf-lever.js
+    'engine/lldf-shared.js', // LLSH-K (2026-12-11): type (k) distribution factors from shared/lldf.js (memberDF; N_L from the roadway; an app-side override of distFactors, §4)
     'engine/lldf-lever.js',  // LV-3: the lever rule for N_b = 3 and S > 16 ft, type (k) (Art. 4.6.2.2.1, Tables 4.6.2.2.2b-1 … 4.6.2.2.3b-1; an app-side override of distFactors, §4)
     'engine/lldf-fg.js',     // PS-35: box beams and voided slabs, live-load distribution types (f) / (g) (an app-side override of distFactors, §4)
     'engine/pcine.js',       // PCINE-SDB-2: PCI Northeast deck beams: closure-joint dead load, PCI sheet DB 06 distribution, distribution bars (5.12.2.1) (§4)

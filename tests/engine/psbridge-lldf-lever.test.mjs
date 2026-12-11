@@ -13,9 +13,9 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = ['sections', 'model', 'rigid', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'applicability', 'shear-sp', 'reltension', 'holddown', 'pierblock', 'rating-along', 'demands', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'];
+const ENG = ['sections', 'model', 'rigid', 'lldf-shared', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'applicability', 'shear-sp', 'reltension', 'holddown', 'pierblock', 'rating-along', 'demands', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr'];
 const load = list => loadShared('steps.js', 'lldf.js', ...PBDF, ...list.map(n => path.join(APP, `engine/${n}.js`)));
-const W = load(ENG), W0 = load(ENG.filter(n => n !== 'lldf-lever'));
+const W = load(ENG), W0 = load(ENG.filter(n => n !== 'lldf-shared', 'lldf-lever'));
 const M = W.PSBModel, D = W.PSBDesign, SL = W.SharedLLDF;
 const J = v => JSON.parse(JSON.stringify(v));
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''}: ${a} vs ${b}`);
@@ -31,7 +31,7 @@ function shared(P, c) {
   return SL.computeBridge(p);
 }
 
-test('LV-3 in range (N_b >= 4, S <= 16 ft) and other shapes: no inputs.lever, the results of the app without engine/lldf-lever.js', () => {
+test('LV-3 in range (N_b >= 4, S <= 16 ft) and other shapes: no lever rule (df.lv); DF_M, DF_V, fatigue = the app without engine/lldf-lever.js (LLSH-K: the shared factors = the engine\'s in range)', () => {
   const cases = Object.assign({
     newProject: M.newProject(), skew35: bridge(M, 5, [9, 9, 9, 9], 3, 100, P => { P.xs.skews = [35, 35]; }), unequal: bridge(M, 4, [6, 16, 6], 3, 100),
     s16: bridge(M, 4, [16, 16, 16], 3.5, 120), lldfopt: bridge(M, 5, [8, 10, 10, 8], 3, 100, P => { P.xs.lldf = { skewV: 'ext', extMin: true }; }),
@@ -43,9 +43,9 @@ test('LV-3 in range (N_b >= 4, S <= 16 ft) and other shapes: no inputs.lever, th
     const lines = P.types ? [...new Set(P.types.flatMap((t, k) => W.PSBBridge.typeLines(P, k)))] : [];
     for (const g of lines) {
       const a = cell(W, P, g), b = cell(W0, P2, g);
-      if (!/box3|next3/.test(name)) assert.equal(a.i.lever, undefined, `${name} G${g}: inputs.lever`);
-      else assert.ok(a.R.df.fg || a.R.df.isNext, `${name}: a box / NEXT (${a.i.girder})`);
-      assert.equal(strip(a.R), strip(b.R), `${name} G${g}: result`); n++;
+      if (!/box3|next3/.test(name)) { assert.equal(a.R.df.lv, undefined, `${name} G${g}: df.lv`); const D0 = a.R.df; if (a.i.lever && +a.i.ts > 0 && a.i.loads.dfAuto && !D0.isNext && !D0.nx && !D0.fg && !D0.pci) assert.ok(a.R.df.sh, `${name} G${g}: df.sh`); }
+      else { assert.ok(a.R.df.fg || a.R.df.isNext, `${name}: a box / NEXT (${a.i.girder})`); assert.equal(strip(a.R), strip(b.R), `${name} G${g}: result`); }
+      ['dfm', 'dfv'].forEach(f => near(a.R[f], b.R[f], 1e-12, `${name} G${g} ${f}`)); if (a.R.fat) near(a.R.fat.dfFat, b.R.fat.dfFat, 1e-12, `${name} G${g} fatigue`); n++;
     }
   }
   assert.ok(n >= 30, 'cells ' + n);
@@ -58,7 +58,7 @@ test('LV-3 N_b = 3 (3 @ 9 ft, L 90 ft) and S = 17 ft: every line = shared/lldf.j
   for (const [name, P] of runs) {
     for (let g = 1; g <= P.xs.nb; g++) {
       const c = cell(W, P, g), m = shared(P, c).members[g - 1];
-      assert.equal(!!c.i.lever, P.xs.nb === 3 || D.lineS(P, g) > 16, `${name} G${g}: inputs.lever`);
+      assert.ok(c.i.lever, `${name} G${g}: inputs.lever (LLSH-K: every line of a complete cross-section)`); assert.equal(!!c.R.df.lv, P.xs.nb === 3 || D.lineS(P, g) > 16, `${name} G${g}: df.lv`);
       near(c.R.dfm, m.gM, 1e-12, `${name} G${g} DF_M`); near(c.R.dfv, m.gV, 1e-12, `${name} G${g} DF_V`);
       if (!c.R.df.ext && !(+c.i.loads.skew > 0)) near(c.R.fat.dfFat, m.fatM, 1e-12, `${name} G${g} fatigue`);   // the engine's fatigue factor has no skew reduction (as before)
       got[`${name}.${g}`] = c.R;

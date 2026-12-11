@@ -83,7 +83,7 @@ test('LL-O (a) exterior not less than interior: DF = max(exterior, interior) (ha
   // hand, exterior G1 (d_e = 1.5 ft, S = 9 ft, N_b = 5, N_L = 2): lever 1.2 (0.5 (9 − 0.5) / 9 + 0.5 (9 − 6.5) / 9) = 0.7333;
   //   rigid, 2 lanes, m = 1.0: X_ext = 18, Σx² = 810, Σe = 14.5 + 2.5 = 17: 2/5 + 18 (17) / 810 = 0.7778; e_M g_M2 = 0.9348 (0.7191) = 0.6723;
   //   e_V g_V2 = 0.75 (0.8839) = 0.6629  →  g_M = g_V = 0.7778 before skew
-  assert.equal(off.i.loads.de, 1.5); assert.equal(off.i.loads.NL, 2);
+  assert.equal(off.i.loads.de, 1.5); assert.equal(off.i.loads.NL, 3);   // LLSH-K: N_L from the roadway, w = 36 + 3 = 39 ft → 3 (3 lanes: 0.85 (3/5 + 18 (7.5) / 810) = 0.6517 < 0.7778: 2 lanes still govern)
   const kg = Math.pow(Kg / (12 * 120 * 512), 0.1), m1 = 0.06 + Math.pow(9 / 14, 0.4) * Math.pow(9 / 120, 0.3) * kg, m2 = 0.075 + Math.pow(9 / 9.5, 0.6) * Math.pow(9 / 120, 0.2) * kg;
   const v2 = 0.2 + 9 / 12 - (9 / 35) ** 2, lever = 1.2 * (0.5 * 8.5 / 9 + 0.5 * 2.5 / 9), rigid = 1.0 * (2 / 5 + 18 * 17 / 810);
   near(m1, 0.49035, 1e-5); near(m2, 0.71914, 1e-5); near(lever, 0.73333, 1e-5); near(rigid, 0.77778, 1e-5);

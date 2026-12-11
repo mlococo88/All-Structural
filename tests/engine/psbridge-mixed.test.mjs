@@ -16,7 +16,7 @@ import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = ['sections', 'rowpos', 'model', 'md-strands', 'rigid', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'ridotsw', 'applicability', 'reltension', 'holddown', 'pierblock', 'piercrack', 'phiw', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'handoffs', 'rating-along', 'autodesign'];
+const ENG = ['sections', 'rowpos', 'model', 'md-strands', 'rigid', 'lldf-shared', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'ridotsw', 'applicability', 'reltension', 'holddown', 'pierblock', 'piercrack', 'phiw', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'handoffs', 'rating-along', 'autodesign'];
 const W = loadShared('steps.js', 'lldf.js', 'deck.js', 'dxf.js', ...PBD, ...ENG.map(n => path.join(APP, `engine/${n}.js`)), ...['vizkit', 'strands', 'view3d', 'xsfig'].map(n => path.join(APP, `ui/${n}.js`)));
 W.PSBSections.install();
 const B = W.PSBBridge, D = W.PSBDesign, M = W.PSBModel, AD = W.PSBAutoDesign, J = v => JSON.parse(JSON.stringify(v));
