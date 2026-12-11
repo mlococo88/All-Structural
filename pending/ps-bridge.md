@@ -4,10 +4,10 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 ## Open (2026-12-03)
 
-- LLDF from shared/lldf.js (engineer, 2026-12-11: "I want to use the shared lldf app code"). Type (k) is done in LLSH-K, the fatigue factor × r_M in LLSH-FAT, the MassDOT spread boxes as type (b)/(c) in LLSH-BC. Still to do, one PR each, all §4:
-  - **LLSH-PIER:** the negative-moment factor near a pier with L = the mean of the two adjacent spans (AASHTO LRFD 10th Ed. C4.6.2.2.1, the table of L for the distribution factors).
+- LLDF from shared/lldf.js (engineer, 2026-12-11: "I want to use the shared lldf app code"). Type (k) is done in LLSH-K, the fatigue factor × r_M in LLSH-FAT, the MassDOT spread boxes as type (b)/(c) in LLSH-BC, the pier negative-moment factor in LLSH-PIER. Still to do, one PR each, all §4:
   - Later, with the engineer: NEXT (i)/(j) per stem into shared/lldf.js; types (f)/(g) through shared (they already match).
   - **Decision for the engineer (LLSH-BC):** CTDOT box beams set at a spacing wider than the beam width + 6 in (the owner geometry calls them spread, `engine/ownergeo.js` kindOf) still take types (f)/(g) (engine/lldf-fg.js), not (b)/(c). Should they take (b)/(c) as the MassDOT spread boxes now do?
+  - **Decisions for the engineer (LLSH-PIER):** (1) the interior-support reaction (bearing loads, Table C4.6.2.2.1-1: also the mean of the two spans) still takes the span's shear factor; (2) inside the pier region only the negative moment takes DF_M,pier, the positive moment keeps the span's (the table's wording; the Steel Bridge app applies the pier factor to both in that region); (3) RIDOT's case 2 takes the ratio DF_M,pier / DF_M of case 1.
   - **To confirm (LLSH-BC):** the range of applicability of the shear skew correction for spread boxes, Table 4.6.2.2.3c-1 (b, c), lists its own spacing limit (6.0 ≤ S ≤ 11.5 ft, to be checked against the 10th Ed. table). Neither the LLDF app nor PS Bridge flags it; the PS applicability check tests 6.0 ≤ S ≤ 18.0 ft (the interior tables).
 
 ## Parked (moved from PENDING.md §3, 2026-12-03; brought up to date with the code the same day)

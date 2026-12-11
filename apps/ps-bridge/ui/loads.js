@@ -156,6 +156,10 @@
       + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`
       + (df.sh && inp.loads.dfAuto && window.PSBLldfShared ? `<p class="note" id="llshNote">${k.esc(window.PSBLldfShared.note(df))} ${wk('ld.dfmRaw')}</p>` : ''));   // LLSH-K (2026-12-11)
     }
+    if (R.pierDF && window.PSBLldfPier) {   // LLSH-PIER (2026-12-11): the negative-moment DF near the piers (engine/lldf-pier.js)
+      const rows = R.pierDF.sides.map(q => [`${q.side === 'left' ? 'Left' : 'Right'} support: L = ½(L<sub>1</sub> + L<sub>2</sub>)`, `${k.fx(q.Lavg, 2)} ft ${wk('ld.pier.' + q.side[0] + '.L')}; DF<sub>M,pier</sub> = <b>${k.fx(q.dfmP, 4)}</b> ${wk('ld.pier.' + q.side[0] + '.dfm')}; x = ${k.fx(q.x0, 2)} to ${k.fx(q.x1, 2)} ft ${wk('ld.pier.' + q.side[0] + '.r')}`]);
+      h += k.card('Negative moment near the piers: distribution factor (LLSH-PIER)', k.kv(rows) + `<p class="note" id="pierDfNote">${k.esc(window.PSBLldfPier.note(R))}</p>`);
+    }
     if (R.pcine) h += pcjCard(ctx);   // PCINE-SDB-2: the closure joints (DC1) and their distribution reinforcement
     if (R.pl) h += pedCard(ctx);   // PL-A: the pedestrian live load of this girder line
     if (R.swCases && R.swCases.cite) h += swCard(ctx);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1

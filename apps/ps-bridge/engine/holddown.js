@@ -33,7 +33,10 @@
     R.checks.push({ n: NAME, v: Ftot, lim, r, loc: ss.hp.frac * L, u: 'kip', pass: r <= 1.0001 });
     return R;
   }
-  const engine0 = inp => (window.PSBRigid ? window.PSBRigid.run(inp) : computeAll(inp));   // PS-19: the rigid section on the real girder lines (engine/rigid.js)
+  const engineR = inp => (window.PSBRigid ? window.PSBRigid.run(inp) : computeAll(inp));
+  // LLSH-PIER (2026-12-11, §4; engine/lldf-pier.js): the negative moment near an interior support of a continuous unit with DF_M at
+  // L = ½(L_1 + L_2) (Table C4.6.2.2.1-1); innermost, so the factors come from the whole distribution chain of this call
+  const engine0 = inp => (window.PSBLldfPier ? window.PSBLldfPier.run(inp, engineR) : engineR(inp));   // PS-19: the rigid section on the real girder lines (engine/rigid.js)
   // LL-O (2026-11-23): the two optional distribution options of the bridge (inputs.lldf: exterior not less than interior; the shear skew
   // correction on the exterior girders only; engine/lldf-opt.js, which also applies PS-19 itself); no inputs.lldf (both off): engine0 itself
   const engine = inp => (window.PSBLldfOpt && inp && inp.lldf ? window.PSBLldfOpt.run(inp, engine0) : engine0(inp));
