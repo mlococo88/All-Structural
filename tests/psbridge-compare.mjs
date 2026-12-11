@@ -106,7 +106,8 @@ let total34 = 0;   // PS-34
 const NEW_CHECKS = ['Stirrup spacing (5.7.2.5, 5.7.2.6)'], nNew = [];
 // CKN-2 (2026-12-10): the app-side engine modules of PSBHoldDown.compute, in the new page's script order (put in the old page; see below)
 const CHAIN = (() => { const want = new Set(['rigid', 'lldf-shared', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'ridotsw', 'applicability', 'deckdist', 'haunch', 'reltension',
-  'holddown', 'strmin', 'pierblock', 'piercrack', 'handcomp', 'phiw', 'lldef', 'strcomp', 'rating-along']);
+  'holddown', 'strmin', 'pierblock', 'piercrack', 'handcomp', 'phiw', 'lldef', 'strcomp', 'rating-along',
+  'lldf-pier', 'fatskew', 'contfat', 'mddeck']);   // CFAT, MDTAB (2026-12-10), LLSH-FAT, LLSH-PIER (2026-12-11): app-side §4 modules of the engine call
   const src = fs.readFileSync(NEW, 'utf8'), l = [...src.matchAll(/^\s*'(engine\/([a-z0-9-]+)\.js)'/gm)].filter(m => want.has(m[2])).map(m => m[1]);
   if (l.length !== want.size) throw new Error(`CKN-2: ${l.length} of ${want.size} chain modules found in ${NEW}`); return l; })();
 const log = s => console.log(s);
@@ -408,7 +409,10 @@ for (const name of names) {
   added.filter(([n]) => !NEW_CHECKS.includes(n)).forEach(([n, k]) => bad.push(`check ${k} "${n}": not in the old app (not an intended new check)`));
   o.oldNames.filter(n => !ckNames.includes(n)).forEach(n => bad.push(`old check "${n}": not in the new app`));
   if (addedN.length) nNew.push({ name, added: addedN });
-  if (k10 >= 0 && (k10 !== ckNames.length - 1 || k10 !== o.oldChecks + added.length)) bad.push(`PS-10 check index ${k10}, the old app has ${o.oldChecks} checks + ${added.length} added (the addition must come last)`);
+  // CFAT (2026-12-10): a check the chain adds after PS-10 (engine/contfat.js, after engine/holddown.js) is in both results (the old app's
+  // engine goes through the same chain, CKN-2): such a tail after PS-10 is allowed when every one of its checks is also the old app's
+  const tail = k10 >= 0 ? ckNames.slice(k10 + 1) : [], tailN = tail.every(n => o.oldNames.includes(n)) ? tail.length : 0;
+  if (k10 >= 0 && (k10 !== ckNames.length - 1 - tailN || k10 !== o.oldChecks - tailN + added.length)) bad.push(`PS-10 check index ${k10}, the old app has ${o.oldChecks} checks + ${added.length} added (the addition must come last)`);
   const isNewOnly = p => { const v = o.vals[p]; return !!(v && typeof v === 'object' && '$newOnly' in v); };
   const handOf = p => { const m = /^ps10\.(\w+)$/.exec(p); if (m) return o.hand[m[1]]; if (k10 >= 0 && p === `checks.${k10}.r`) return o.hand.r; if (k10 >= 0 && p === `checks.${k10}.v`) return o.hand.Ftot; if (k10 >= 0 && p === `checks.${k10}.lim`) return o.hand.lim; if (k10 >= 0 && p === `checks.${k10}.loc`) return o.hand.loc; return undefined; };
   let n10 = 0;
@@ -466,7 +470,7 @@ for (const name of names) {
         return { n, out };
       }, [o.orpt, rpt.sum, k10]);
       nOld = cmp.n; bad.push(...cmp.out);
-      if (k10 >= 0 && o.orpt.rows.length !== k10 - added.length) bad.push(`old summary has ${o.orpt.rows.length} rows, the Report ${k10} (${added.length} added) + PS-10`);
+      if (k10 >= 0 && o.orpt.rows.length !== k10 - added.length + tailN) bad.push(`old summary has ${o.orpt.rows.length} rows, the Report ${k10} (${added.length} added) + PS-10`);
     }
     totalRpt += rpt.ev.length; totalRptSteps += rpt.st.length; totalOldRpt += nOld;
   }
