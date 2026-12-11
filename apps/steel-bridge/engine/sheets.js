@@ -256,7 +256,8 @@
      alone (their tables on the sheets after: camTabs); no part (paper D): the whole sheet as before */
   function elev(D, C) {
     const G = C.G, gi = C.gi, one = C.one, g = G.girders[gi], h = D.h, X = x => x * 12, T = DW().table, i0 = D.mark(), part = C.part;
-    if (part !== 'gr') DW().elevation(G, D, gi, part ? { k: D.k, RS: C.RS, noSched: !!C.noSched, noteW: 9 * D.k, compactH: 8, studRef: sheetNo(C, 'SHEAR CONNECTOR DETAILS') } : { k: D.k, RS: C.RS });
+    // VEXEL (2026-12-10): paper D, the vertical scale exaggerated where the deepest web would be drawn under 0.5 in tall (DW().vexFor); paper B as before (its labels placed clear)
+    if (part !== 'gr') DW().elevation(G, D, gi, part ? { k: D.k, RS: C.RS, noSched: !!C.noSched, noteW: 9 * D.k, compactH: 8, studRef: sheetNo(C, 'SHEAR CONNECTOR DETAILS') } : { k: D.k, RS: C.RS, vex: DW().vexFor(D.k, Math.max(...g.segs.map(s => +s.D || 0))) });
     const ly = { t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7), cb: D.layer('CAMB', 1), m: D.layer('DIAG-STR', 1), a: D.layer('DIAG-AXIS', 7) };
     let y = part === 'gr' ? 0 : D.bbox(i0)[1] - 4 * h;
     const r = resOf(C, g), A = r && r.an;
@@ -950,7 +951,7 @@
       UL(x0 + 0.15 * u * k, yy, 0.09, lb); T(x0 + 0.15 * u * k, yy - 0.24 * u * k, 0.11, wrapLines(String(v).toUpperCase(), 0.11 * u * k, 2.0 * u * k)[0]); });
     // middle: project, sheet title, scale
     const mx = (lc + x1) / 2, mw = x1 - lc - 0.3 * u * k, fitH = (t, hh) => { let q = hh; while (q > 0.07 && tWs(t, q * u * k) > mw) q -= 0.01; return q; };
-    const pn = String(pj.name || '').toUpperCase(), ti = String(S.title).toUpperCase(), sc = scaleName(k) + (S.half ? ' (HALF SIZE)' : '');
+    const pn = String(pj.name || '').toUpperCase(), ti = String(S.title).toUpperCase(), sc = (D.E.slice(i0, iC).some(e => e.t === 'TEXT' && /^VERTICAL SCALE EXAGGERATED/.test(e.s)) ? 'AS NOTED' : scaleName(k)) + (S.half ? ' (HALF SIZE)' : '');   // VEXEL: a view with an exaggerated vertical scale: AS NOTED (both scales under its title)
     if (pn) T(mx, y0 + th - 0.42 * u * k, fitH(pn, 0.16), pn, 1);
     T(mx, y0 + bh + 0.92 * u * k, fitH(ti, 0.2), ti, 1);
     T(mx - 0.08 * u * k, y0 + bh + 0.32 * u * k, 0.11, 'SCALE:', 2); T(mx, y0 + bh + 0.32 * u * k, 0.11, sc);

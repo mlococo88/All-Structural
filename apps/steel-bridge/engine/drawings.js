@@ -44,7 +44,15 @@
      the scale line's text (where the view's tables or notes may start). */
   function vtitle(D, l, cx, yBot, t, o) { o = o || {}; const h = D.h, hh = (o.hh || 1.6) * h, y = yBot - 2 * h - 0.82 * hh;
     D.text(l, cx, y, hh, t, 1); if (o.scale === false) return y - 0.22 * hh - 0.3 * h;
-    const ys = y - 0.22 * hh - 1.1 * h - 0.82 * 0.8 * h; D.text(l, cx, ys, 0.8 * h, `SCALE: ${SCALE_NAME[D.k] || '1:' + D.k}`, 1); return ys - 0.1 * 0.8 * h - 0.3 * h; }
+    const sn = k => SCALE_NAME[k] || '1:' + k, ys = y - 0.22 * hh - 1.1 * h - 0.82 * 0.8 * h;
+    if (!o.vk) { D.text(l, cx, ys, 0.8 * h, `SCALE: ${sn(D.k)}`, 1); return ys - 0.1 * 0.8 * h - 0.3 * h; }
+    // VEXEL (2026-12-10): a view drawn with an exaggerated vertical scale names both scales, the exaggeration on a second line
+    const y2 = ys - 1.25 * 0.8 * h; D.text(l, cx, ys, 0.8 * h, `HORIZONTAL SCALE: ${sn(D.k)}   VERTICAL SCALE: ${sn(o.vk)}`, 1);
+    D.text(l, cx, y2, 0.8 * h, `VERTICAL SCALE EXAGGERATED x${+(D.k / o.vk).toFixed(2)}: DEPTHS AND THICKNESSES NOT TO SCALE, USE THE DIMENSIONS`, 1); return y2 - 0.1 * 0.8 * h - 0.3 * h; }
+  /* VEXEL (2026-12-10, engineer: "exaggerate the web height and indicate that on the sheet"): the vertical exaggeration of a girder elevation
+     drawn at the horizontal scale k with its deepest web Dmax (in): 1 where the web is drawn 0.5 in tall or more; else k / kv, kv the largest
+     scale of the list that divides k (a whole exaggeration) at which the web is drawn at least 0.75 in tall (1 where none) */
+  const vexFor = (k, Dmax) => { if (!(Dmax > 0) || Dmax / k >= 0.5) return 1; const kv = [...SCALES].reverse().find(q => q < k && k % q === 0 && Dmax / q >= 0.75); return kv ? k / kv : 1; };
   const TXT = 0.10;   // plotted text height, in (GirderDetail DXF_DEF.txt)
 
   /* plate girder (index in P.girders) of cross-section girder i of nb */
@@ -193,7 +201,8 @@
         const bx = N ? [C, N] : [C], sg = [[[x, ty], [cx - sx * r * 0.7, cy - sy * r * 0.7]]], inBand = bx.every(B => B[1] >= o.y0 && B[3] <= o.y1);
         return { sx, sy, mm, ty, bx, sg, txt: inBand && clearOf({ boxes: o.S.boxes, segs: [] }, bx, sg, [], 0), all: inBand && clearOf(o.S, bx, sg, [], 0) }; };
       let pick = cand(dx, dy, 4, y);
-      if (!pick.txt) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = o.m0 || 4; mm <= 9; mm += 0.5) cs.push(cand(sx, sy, mm, ty));
+      // VEXEL: with o.m1 (a deep, exaggerated girder) the first place must cross no line either
+      if (!pick.txt || (o.m1 && !pick.all)) { const cs = []; for (const ty of [y, ...(o.ys || [])]) for (const [sx, sy] of [[dx, dy], [-dx, dy], [dx, -dy], [-dx, -dy]]) for (let mm = o.m0 || 4; mm <= (o.m1 || 9); mm += 0.5) cs.push(cand(sx, sy, mm, ty));   // VEXEL: o.m1, the farthest place (default 9 h)
         pick = cs.find(c => c.all) || cs.find(c => c.txt) || pick; }
       dx = pick.sx; dy = pick.sy; m = pick.mm; y = pick.ty; sceneAdd(o.S, pick.bx, pick.sg);
     }
@@ -527,7 +536,7 @@
     // LDRO (2026-12-02): the tags clear of the texts drawn so far (tag o); between the plate schedule (below) and the title notes (above).
     // Compact (paper B): the tags first, above the girder under the stud zones (2.5 h to 9 h out), FS from the top of the splice line
     const yT = yB + yTop + tmax, yBo = yB - bmax;
-    const tS = { S: scene(D, i0), y0: yBo - 11 * h, y1: compact ? yT + 3.6 * h : yT + 13.5 * h, m0: compact ? 2.5 : 4 }, dy0 = compact ? 1 : -1;
+    const tS = { S: scene(D, i0), y0: yBo - 11 * h, y1: compact ? yT + 3.6 * h : yT + 13.5 * h, m0: compact ? 2.5 : 4, ...(v > 1 ? { m1: Math.max(9, (yT - yBo) / h + 4) } : {}) }, dy0 = compact ? 1 : -1;   // VEXEL: an exaggerated (deep) girder, the tags may go out past its flanges
     const alongWeb = x => ({ ...tS, ys: [0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(f => yB + Dat(x) * f) });   // other points of the plate, up its height
     if (cps.length) tag(D, ly.t, X(cps[0]), yB + Dat(cps[0]) * 0.5, 'A', 'CONN. PL.', 1, dy0, alongWeb(cps[0]));
     tag(D, ly.t, X(g.bear[0]), yB + Dat(g.bear[0]) * 0.5, 'B', 'BRG. STIFF.', 1, 1, alongWeb(g.bear[0]));
@@ -550,7 +559,7 @@
     NL.forEach((q, i) => D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h + up - i * 1.2 * h, h * 0.8, q));
     // MDSTY phase 5: the title and its scale under the elevation, centered on the girder (before: the title above the notes); the plate schedule under them
     const yTi = vtitle(D, ly.t, (Math.min(X(S[0].s0), X(g.bear[0])) + Math.max(X(Lg), X(g.bear[g.bear.length - 1]))) / 2, Math.min(D.bbox(i0)[1], yLow),
-      `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})${v !== 1 ? ` - VERTICAL SCALE x${v}` : ''}`);
+      `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})`, v !== 1 ? { vk: D.k / v } : {});   // VEXEL: the exaggeration under the title (was: " - VERTICAL SCALE xv" in it)
     // plate schedule (SBELB, 2026-12-04: its rows in schedOf; opt.noSched: left out, paper B, where the sheets put it on a sheet after the elevation)
     const sc = schedOf(G, g);
     if (!opt.noSched) table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h, yTi - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower; MDSTY phase 5: under the title
@@ -776,5 +785,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();
