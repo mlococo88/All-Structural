@@ -12,6 +12,7 @@ import assert from 'assert/strict';
 import { execFileSync } from 'child_process';
 import { openPage, REPO, hash } from '../lib.mjs';
 import { loadShared } from '../engine/harness.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const REF = process.argv[2] || 'origin/main';
 const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim();
@@ -48,7 +49,7 @@ const LIST = [['analysis', 'an', '#gfx_an', null], ['flexure-elevation', 'flex',
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 
 async function grab(file, opt) {   // opt.noArrows (LDRA, 2026-12-02): this tree with the arrowheads switched off in the page
-  const { b, p, errs } = await openPage(file, { vw: 1400, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(P0) } });
+  const { b, p, errs } = await openPage(file, { vw: 1400, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(P0) } });
   const settle = (t = 240000) => p.waitForFunction(() => !document.querySelector('#out .alert.stale:not([hidden])') && !/Calculating|updating/.test((document.querySelector('#autoMsg') || {}).textContent || '') && !/Calculating/.test(((document.querySelector('#out') || {}).innerText || '').slice(0, 400)), null, { timeout: t });
   const out = {};
   try {

@@ -270,7 +270,7 @@
         S.pl = pl; S.plName = f.name; S.err = ''; } catch (er) { alert('Cannot read this file: ' + er.message); /* nothing changed: the previous file, if any, stays */ } redraw(); };
       rd.readAsText(f); });
     host.querySelectorAll('.fx-list').forEach(el => el.addEventListener('click', e => { const tr = e.target.closest('[data-fa]'); if (!tr) return; const [k, i] = tr.dataset.fa.split(':'); S.sel = { k, i: +i }; redraw(); }));
-    host.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const [k, i, id] = a.dataset.go.split(':'); S.sel = { k, i: +i }; redraw(); const t = host.querySelector('#st-' + (id || '').replace(/[^\w.-]/g, '')); if (t) t.scrollIntoView({ block: 'center' }); }));
+    host.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const [k, i, id] = a.dataset.go.split(':'); S.sel = { k, i: +i }; redraw(); const t = host.querySelector('[id="st-' + (id || '').replace(/[^\w.-]/g, '') + '"]');   /* SUBT: an id with a dot (st-faD.cp) as an attribute, not '#st-faD.cp' (read as a class: the jump never ran) */ if (t) t.scrollIntoView({ block: 'center' }); }));
     if (S.R && !stale && !S.err && window.SBDTabGfxBUI) window.SBDTabGfxBUI.fatigue(host, ctx, S.R, S.sel, v => { S.sel = v; redraw(); });   // the graphics (ui/tabgraphics-b.js): a click selects the same row
   }
   function defaultSel(R) {

@@ -26,7 +26,10 @@ const open = async tab => { const o = await openPage(FILE, { vw: 1440, vh: 1400,
     assert.deepEqual(links, ['faD.cp', 'faD.lat', 'faD.skew'], 'one § per FA4 item');
     const want = { 'faD.cp': 'no ng', 'faD.lat': 'no ng', 'faD.skew': 'no wn' };
     for (const id of links) {
+      // SUBT: the link is on its own sub-tab (shown first, as the user would be there); the jump then shows the Worked steps sub-tab
+      await p.evaluate(s => window.SBDSubTabs.reveal(document.querySelector(s)), `#out a[data-go="fd:0:${id}"]`);
       await p.click(`#out a[data-go="fd:0:${id}"]`); await p.waitForTimeout(1200);
+      assert.equal(await p.$eval('#out .subTabs button.on', x => x.textContent), 'Worked steps', `${id}: the jump shows the Worked steps sub-tab`);
       const r = await p.evaluate(id => { const li = document.getElementById('st-' + id), d = li && li.closest('details'); if (d) d.open = true;
         return li ? { cls: li.className, txt: li.innerText.replace(/\s+/g, ' '), head: [...document.querySelectorAll('#out .secHead')].map(h => h.textContent).find(t => /^Worked steps/.test(t)), kx: document.querySelectorAll('#out .katex-error').length } : null; }, id);
       assert.ok(r, `${id}: the step is shown`); assert.equal(r.head, 'Worked steps, FA4 distortion-induced fatigue detailing'); assert.equal(r.kx, 0);

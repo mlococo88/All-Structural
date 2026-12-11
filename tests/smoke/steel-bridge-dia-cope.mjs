@@ -8,6 +8,7 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const ai = process.argv.indexOf('--shots'), SHOTS = ai > 0 ? process.argv[ai + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -17,7 +18,7 @@ const setup = cope => { const M = window.SBDModel, P = M.defaultProject(); windo
   Object.assign(P.crossframes.dia, { shape: 'W21x44', grp: undefined }); if (cope) P.crossframes.dia.cope = 'yes';
   M.save(localStorage, P); localStorage.setItem(M.KEYS.ui, JSON.stringify({ otab: 'cf', itab: 'framing' })); };
 for (const vw of [1400, 390]) {
-  const { b, p, errs } = await openPage(FILE, { vw, vh: 1000 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw, vh: 1000 });
   try {
     await p.evaluate(setup, false); await p.reload(); await p.waitForSelector('#out .secHead');
     const opt = await p.evaluate(() => [...document.querySelectorAll('#out table.tbl tr')].filter(t => /Option: coped ends/.test(t.textContent)).map(t => t.textContent));

@@ -8,6 +8,7 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; };
 const SHOTS = arg('shots'), FILE = arg('file') || path.join(REPO, 'apps/steel-bridge/index.html'), t0 = Date.now(), allErrs = [];
@@ -15,7 +16,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const thin = P => { P.girders.forEach(g => g.segments.forEach(s => { s.tw = Math.max(0.4375, s.tw - 0.125); s.botT = Math.max(0.75, s.botT * 0.6); s.topT = Math.max(0.625, s.topT * 0.6); s.botB = Math.max(12, s.botB - 4); s.topB = Math.max(12, s.topB - 4); })); };
 const BTN = { flex: '#fx_calc', cn: '#cn_calc' }, SEL = { flex: 'td.fx-ng', cn: 'td.cn-ng' };
 for (const tab of ['cn', 'flex']) {
-  const { b, p, errs } = await openPage(FILE, { vw: 1440, vh: 1400, dsf: SHOTS ? 2 : undefined, timeout: 90000 });
+  const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1440, vh: 1400, dsf: SHOTS ? 2 : undefined, timeout: 90000 });
   try {
     await p.evaluate(([src, tab]) => { const M = window.SBDModel, P = M.defaultProject(); (new Function('P', src))(P); P.project.name = 'Made-up bridge';
       M.save(localStorage, P); localStorage.setItem(M.KEYS.ui, JSON.stringify({ otab: tab, itab: 'proj' })); }, [`(${thin.toString()})(P)`, tab]);

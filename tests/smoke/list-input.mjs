@@ -462,6 +462,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
+        k.querySelectorAll('.subTabs').forEach(x => x.remove());   // SUBT (2026-12-10): the sub-tab buttons of the output tabs (display; absent at BASE)
         k.querySelectorAll('#ld-md353-out, #ld-md353-note').forEach(x => x.remove());   // RLI9 (SBMD): the note of the MassDOT by-class rule (display; absent at BASE)
         k.querySelectorAll('li[id="st-sec.cr.Art"], li[id="st-sec.cr.Arb"]').forEach(x => x.remove());   // SBLB (#1799): the flagged "as saved (legacy)" steps of the deck reinforcement (display; absent at BASE)
         k.querySelectorAll('.kv > div').forEach(d => { if (d.querySelector('a[data-beffgo]')) d.remove(); });   // BEFF (#1731): the Section tab's "b_eff (G<j>) … § b_eff" row (display; absent at BASE)

@@ -13,6 +13,7 @@
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const shotDir = process.argv[2] || '';
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html');
@@ -28,7 +29,7 @@ const tabText = async (p, k) => { await p.click(`#tabBar [data-otab="${k}"]`);
 const OUT = ['loads', 'an', 'flex', 'cf'];
 const allErrs = [];
 
-const A = await openPage(FILE, { vw: 1440, vh: 1000 });
+const A = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1440, vh: 1000 });
 let ind = null;
 try {
   const p = A.p;
@@ -51,7 +52,7 @@ try {
   const eqOut = {}; for (const k of OUT) eqOut[k] = await tabText(p, k);
   const rpt = await tabText(p, 'rpt'); assert.match(rpt, /Girder spacing \(girders equally spaced\)/); assert.match(rpt, /13\.333/);
   ind = JSON.parse(JSON.stringify(P)); delete ind.xs.spMode; delete ind.xs.Wcc;
-  const B = await openPage(FILE, { vw: 1440, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(ind), 'sbd2.ui': JSON.stringify({ itab: 'xsec', otab: 'loads' }) } });
+  const B = await openPage(FILE, { vw: 1440, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(ind), 'sbd2.ui': JSON.stringify({ itab: 'xsec', otab: 'loads' }) } });
   try {
     await B.p.waitForSelector('#tabBar [data-otab="loads"]');
     assert.equal(await B.p.inputValue('#inPanes [data-path="xs.spMode"]'), 'individual');
@@ -73,7 +74,7 @@ try {
   allErrs.push(...A.errs);
 } finally { await A.b.close(); }
 if (shotDir) {   // 390 px
-  const C = await openPage(FILE, { vw: 390, vh: 900, ls: { 'sbd2.project.current': JSON.stringify(Object.assign(ind, { xs: Object.assign(ind.xs, { spMode: 'equal', Wcc: 40 }) })), 'sbd2.ui': JSON.stringify({ itab: 'xsec' }) } });
+  const C = await openPage(FILE, { vw: 390, vh: 900, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(Object.assign(ind, { xs: Object.assign(ind.xs, { spMode: 'equal', Wcc: 40 }) })), 'sbd2.ui': JSON.stringify({ itab: 'xsec' }) } });
   try { await C.p.waitForSelector('#inPanes [data-path="xs.Wcc"]'); await C.p.evaluate(() => document.querySelector('#inPanes [data-path="xs.Wcc"]').scrollIntoView({ block: 'center' }));
     await C.p.waitForTimeout(300); await C.p.screenshot({ path: path.join(shotDir, 'equal-390.png') }); allErrs.push(...C.errs); } finally { await C.b.close(); }
 }

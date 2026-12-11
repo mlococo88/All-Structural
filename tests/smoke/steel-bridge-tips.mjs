@@ -13,6 +13,7 @@
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const shotDir = process.argv[2] || '';
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html');
@@ -22,7 +23,7 @@ const dup = p => p.evaluate(() => [...document.querySelectorAll('label, .rt-vt')
 const errs = [];
 
 async function run(vw, vh) {
-  const A = await openPage(FILE, { vw, vh, dsf: 2 });
+  const A = await openPage(FILE, { vw, vh, dsf: 2, ls: { ...SBD_SUBALL } });
   const p = A.p;
   await p.waitForSelector('#tabBar [data-otab="loads"]'); await p.waitForTimeout(1500);
   assert.ok(await p.evaluate(() => !!window.SBDTips && !!document.getElementById('sbTipPop')), 'tips.js installed');
@@ -92,7 +93,7 @@ try {
 
 // phone width: the box stays in the window, no sideways scroll, a tap pins
 {
-  const B = await openPage(FILE, { vw: 390, vh: 844, dsf: 2 }), q = B.p;
+  const B = await openPage(FILE, { vw: 390, vh: 844, dsf: 2, ls: { ...SBD_SUBALL } }), q = B.p;
   try {
     await q.waitForSelector('#tabBar [data-otab="loads"]'); await q.waitForTimeout(1500);
     await q.click('#inTabs [data-itab="fs"]'); await q.waitForTimeout(400);

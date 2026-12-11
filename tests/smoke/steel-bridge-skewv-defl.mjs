@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
-import { SBD_DEFAULT } from './sbd-seed.mjs';
+import { SBD_DEFAULT, SBD_SUBALL } from './sbd-seed.mjs';
 
 const av = process.argv.slice(2), shots = av.includes('--shots') ? av[av.indexOf('--shots') + 1] : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -23,7 +23,7 @@ const P0 = JSON.parse(JSON.stringify(SBD_DEFAULT)); P0.xs.skews = P0.xs.skews.ma
 assert.equal(P0.xs.lldf.skewVx, undefined);
 const otab = async (p, k, sel) => { await p.click(`#tabBar [data-otab="${k}"]`); await settle(p); if (sel) await p.waitForSelector(sel, { timeout: 480000 }); };
 
-const { b, p, errs } = await openPage(FILE, { vw: 1440, vh: 1000, ls: { 'sbd2.project.current': JSON.stringify(P0, null, 2) } });
+const { b, p, errs } = await openPage(FILE, { vw: 1440, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(P0, null, 2) } });
 try {
   await p.waitForSelector('#inTabs [data-itab="loads"]'); await p.click('#inTabs [data-itab="loads"]');
   // SET (2026-11-26): the drop-down moved to the Settings window (Live-load distribution); the window's copy edits the same input

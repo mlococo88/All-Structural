@@ -13,10 +13,11 @@
 import path from 'path';
 import assert from 'assert/strict';
 import { openPage, REPO } from '../lib.mjs';
+import { SBD_SUBALL } from './sbd-seed.mjs';   // SUBT: every output tab on All
 
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html'), t0 = Date.now(), SHOT = process.env.SBD_SHOT_DIR || '';
 let n = 0; const ok = m => { n++; console.log('  ok  ', m); };
-const { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000, ...(SHOT ? { dsf: 2 } : {}) });
+const { b, p, errs } = await openPage(FILE, { ls: { ...SBD_SUBALL }, vw: 1400, vh: 1000, ...(SHOT ? { dsf: 2 } : {}) });
 try {
   await p.waitForFunction(() => window.SBDNomenUI && document.querySelector('#inTabs [data-itab="proj"]') && document.getElementById('out').innerText.length > 20, null, { timeout: 120000 });
   const otab = async t => { await p.evaluate(t => document.querySelector(`#tabBar [data-otab="${t}"]`).click(), t); await p.waitForTimeout(200); };

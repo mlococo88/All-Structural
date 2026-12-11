@@ -60,7 +60,8 @@ try {
   await p.click('#inPanes [data-beffgo="1:4"]'); await p.waitForSelector('#out #beff-G5', { timeout: 120000 });
   assert.equal(await p.evaluate(() => document.querySelector('#tabBar [data-otab="sec"]').getAttribute('aria-selected')), 'true'); assert.match(await p.innerText('#beff-G5'), /105\.00/);
   // 5. Section properties
-  await p.click('#tabBar [data-otab="sec"]'); await p.waitForSelector('#out [data-beffgo]', { timeout: 120000 });
+  await p.click('#tabBar [data-otab="sec"]'); await p.evaluate(() => window.SBDSubTabs.pick('Section'));   // the b_eff line is on the Section sub-tab (SUBT)
+  await p.waitForSelector('#out [data-beffgo]', { timeout: 120000 });
   const t = await p.innerText('#out'); assert.match(t, /beff \(G1\)\s*96\.00 in/);
   assert.deepEqual(A.errs, [], 'console errors');
 } finally { await A.b.close(); }
@@ -72,7 +73,8 @@ try {
   await p.waitForSelector('#tabBar [data-otab="loads"]');
   await p.click('#inTabs [data-itab="gird"]'); await p.waitForTimeout(300); await p.click('#inPanes [data-gsel="0"]'); await p.waitForTimeout(300);
   assert.match(await p.innerText('#beffLine'), /G2 99\.00 in, G4 99\.00 in; line with no girder type that takes its plates \(Deflection tab\), its own: G3 84\.00 in/);
-  await p.click('#tabBar [data-otab="sec"]'); await p.waitForSelector('#out #beff-G3', { timeout: 120000 });
+  await p.click('#tabBar [data-otab="sec"]'); await p.evaluate(() => window.SBDSubTabs.pick('Effective width'));   // SUBT
+  await p.waitForSelector('#out #beff-G3', { timeout: 120000 });
   assert.match(await p.innerText('#beff-G2'), /99\.00/); const g3 = await p.innerText('#beff-G3'); assert.match(g3, /84\.00/); assert.match(g3, /7\.000\s*\+\s*7\.000/);
   assert.match(await p.innerText('#beffWork'), /no girder type that takes the plates of Interior/);
   await p.click('#tabBar [data-otab="defl"]'); await p.waitForSelector('#df_line'); await p.selectOption('#df_line', '2'); await p.waitForTimeout(400);
