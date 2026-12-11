@@ -12558,3 +12558,10 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **Check case:** PCI BT-72, 5 girders at 9 ft, overhangs 3 ft, spans 80-110-80 ft continuous, interior G3, span 2: L_pier = ½(80 + 110) = 95 ft. DF_M (L 110) = 0.7362, DF_M,pier (L 95) = 0.7659 (the girder's DF_M of a 95 ft span). M_LL,lane = −2004.0 kip-ft; M_LL,n = 0.7362(2004.0) = 1475.3 → 0.7659(2004.0) = 1534.9 kip-ft (+4.0 %). Span 1, right support: DF 0.8025 (L 80) → 0.7659 (−4.6 %).
 - **How verified:** `tests/engine/psbridge-llshpier.test.mjs` (DF_M,pier = the DF of a 95 ft span through the same chain, to 1e-12; the envelope at the pier = DF_M,pier × per lane, midspan and positive moment the span's; the pier design; no-change cases; the steps).
 
+## 2026-12-11 — CKN-3 — harness B (tests/psbridge-compare.mjs) after CFAT, MDTAB and LLSH; the CFAT step st.fat.cont without an R path   [display only, no computed value changes]
+- **Why:** `node tests/psbridge-compare.mjs` (not in CI) reported 6 continuous designs with differences since #2016 (CFAT): the old app's engine did not go through the modules added since CKN-2, and the CFAT step linked the wrong value.
+- **Where:**
+  - `tests/psbridge-compare.mjs` CHAIN: adds 'lldf-pier', 'fatskew', 'contfat', 'mddeck' (the app-side §4 modules of the engine call). The PS-10 order rule allows checks after PS-10 that the old result has too through the same chain (CFAT's 'Fatigue I (deck bars, pier, 5.5.3.2)'), in the check list and in the old report's summary row count.
+  - `apps/ps-bridge/engine/contfat.js` step `fat.cont`: the third argument (R path) 'fat.cont.gS.Mp' removed. The step's value is the fatigue truck moment per lane, M⁺ = S.Mp / DF_fat; R holds the per-girder value (fat.cont.gS.Mp = DF_fat M⁺), so the path linked a different number. Before: `}, S.Mp / F.dfFat, 'fat.cont.gS.Mp');` After: `}, S.Mp / F.dfFat);`. Value and text unchanged.
+- **Check:** harness B: 24 designs, 0 with differences, 0 errors (was 6 with differences). `tests/engine/psbridge-cfat.test.mjs`, `tests/smoke/ps-bridge-cfat.mjs` pass.
+
