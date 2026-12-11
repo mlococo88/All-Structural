@@ -12426,3 +12426,61 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
     - bars 0.62 / 0.40 = 1.550, FAIL;
     - pier 7.20 / 6 = 1.200, FAIL.
 - **Tests:** `tests/engine/psbridge-mddeck.test.mjs`, `tests/smoke/ps-bridge-mddeck.mjs`.
+
+## 2026-12-11 — LLSH-K — type (k) distribution factors from shared/lldf.js; N_L from the roadway   [§4 CALCULATION CHANGE: exterior girders where the rigid section governs with more lanes than were entered; PCI deck beams' strip width; NEXT rigid section]
+- **Request:** engineer, 2026-12-11: "I want to use the shared lldf app code". This follows the parity comparison of PS Bridge with shared/lldf.js (lldf.html) across about 150 girder lines.
+- **Decisions (engineer, 2026-12-11):**
+  - the skew factor c₁ keeps each girder line's own spacing S. shared/lldf.js uses the bridge's average spacing; the difference is ±0.3 % on unequal bays;
+  - the "Design lanes N_L" input is taken off the screen when the cross-section is complete. N_L comes from the roadway. The saved value stays in the file and is used only without a complete cross-section;
+  - the fatigue factor gets r_M: a separate PR, LLSH-FAT.
+- **Where:**
+  - New `apps/ps-bridge/engine/lldf-shared.js` (window.PSBLldfShared, `adjust(df, inp, g, cp)`, `note(df)`). Loaded after `../../shared/lldf.js` in `index.html`.
+  - `engine/lldf-lever.js`:
+    - `forInputs`: the `need` test removed. The record (anchor `// LLSH-K (2026-12-11, §4): every line`) is on every line of a complete cross-section.
+    - `adjust` and `deLim` return a df with `df.sh` unchanged.
+    - `run`: `const SH = W.PSBLldfShared, base = SH ? (i, g, cp) => SH.adjust(orig(i, g, cp), i, g, cp) : orig;`. The shared factors are innermost.
+  - `engine/rigid.js`:
+    - new `roadOf(P, g, o, deOf)` returns { w, NL, dL, dR };
+    - `nl1Of` now calls it;
+    - `rigidX` returns a df with `df.sh` unchanged;
+    - `lanesOf` and `roadOf` are exported.
+  - `engine/design.js` `one()`, after the NL1 line: `o.loads.NL = roadOf(...).NL` on a complete cross-section (anchor `// LLSH-K (§4, 2026-12-11): a complete cross-section`).
+  - `engine/fields.js`: `base.loads.NL` gets `when: no complete cross-section`, and its help text is updated.
+  - `engine/worked.js`: the notes of steps `ld.rigid` (both branches) name N_L, the roadway and the lane step.
+  - `ui/loads.js`: note `#llshNote` under the type (k) distribution card.
+- **Before:**
+  - Type (k) factors came from the moved engine's distFactors (pbd-lldf-flexure.js). Three app-side layers patched them:
+    - engine/lldf-lever.js for N_b = 3 and S > 16 ft, plus the d_e limit;
+    - engine/rigid.js for the real girder lines;
+    - engine/rigid.js for NL1.
+  - The rigid section loaded 1 to `loads.NL` lanes in 12 ft steps. `loads.NL` was the entered "Design lanes N_L", 2 by default, whatever the roadway.
+  - The same entered N_L set the NEXT rigid section (engine/lldf-next.js) and the PCI deck beams' E₂ = 12W/N_L (engine/pcine.js).
+- **After:**
+  - Type (k), with a complete cross-section and t_s > 0: m1, m2, v1, v2, lever, e_M, e_V, rigid, rigid1, g_M and g_V are those of `SharedLLDF.memberDF` for this girder line. They are worked on the bridge's girder lines, overhangs and traffic faces, the same function lldf.html and the Steel Bridge app use. DF = r_M g_M and DF_V = c_V g_V, with r_M and c_V as before (the line's own S).
+  - N_L = the clear roadway's lanes, Art. 3.6.1.1.1: INT(w/12), and a 20–24 ft roadway is two lanes of w/2.
+    - The lever rule and the rigid section load 1 to N_L lanes; the rigid section steps the lanes by the lane width.
+    - `inputs.loads.NL` carries this N_L to NEXT, the PCI deck beams, RIDOT's base value, and the deflection factor's fallback.
+  - NL1, LL-O, RIDOT's two cases and the fatigue factor run on the result as before.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024):
+  - Art. 3.6.1.1.1 (N_L, the 20–24 ft rule);
+  - Table 3.6.1.1.2-1;
+  - Art. 4.6.2.2.1, 4.6.2.2.2b, 4.6.2.2.2d, 4.6.2.2.3a, 4.6.2.2.3b;
+  - Eq. C4.6.2.2.2d-1 (rigid section: "all lanes", n = 1 … N_L);
+  - Tables 4.6.2.2.2e-1 and 4.6.2.2.3c-1.
+- **Check case:** PCI BT-72, 4 girders at 16 ft, overhangs 3.5 ft, traffic faces 1.5 ft in, L = 120 ft. Clear roadway w = 48 + 2 + 2 = 52 ft, so N_L = INT(52/12) = 4.
+  - G1: x̄ = 24 ft, X_ext = 24 ft, Σx² = 2(24² + 8²) = 1280 ft², d_e = 2.0 ft, e_j = 21, 9, −3, −15 ft.
+  - Rigid trials:
+    - n = 1: 1.2(1/4 + 24·21/1280) = 0.7725;
+    - n = 2: 1.0(2/4 + 24·30/1280) = 1.0625;
+    - n = 3: 0.85(3/4 + 24·27/1280) = **1.0678**;
+    - n = 4: 0.65(1 + 24·12/1280) = 0.7963.
+  - g_V = max(e_V g_V2 = 0.8 × 1.32435 = 1.0595, lever 0.975, R = 1.0678) = 1.0678.
+  - **Before:** N_L = 2 entered, R = 1.0625, DF_V = 1.0625.
+  - **After:** DF_V = 1.0678 (+0.5 %). DF_M is unchanged at 1.0845 (e_M g_M2 governs).
+- **Parity check:** every type (k) line of 21 bridges equals `SharedLLDF.computeBridge` (no skew), within 1e-12:
+  - N_b 3–5; equal and unequal bays; S 6–17 ft; L 60–140 ft;
+  - overhangs 0.5–5 ft (d_e below −1.0 included); skew 35° and 50°;
+  - BT-54/72, Type III, NEBT 1600; 3-span; a 22 ft roadway.
+
+  Then DF = r_M / c_V × that (`tests/engine/psbridge-llsh.test.mjs`). Before this PR the parity comparison found the same values on every line except the rigid-section N_L (item 4 of the comparison) and the NL1 one-lane rule (kept).
+- **Tests:** `tests/engine/psbridge-llsh.test.mjs` (new). Tests that pinned the entered N_L = 2, or "no inputs.lever in range", are updated (listed in the PR).

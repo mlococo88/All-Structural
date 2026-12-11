@@ -10,7 +10,7 @@ import { TAB_CASES } from './psbridge-tab-cases.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBDF = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = ['sections', 'model', 'rigid', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'applicability', 'shear-sp', 'reltension', 'holddown', 'pierblock', 'rating-along', 'demands', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked'];
+const ENG = ['sections', 'model', 'rigid', 'lldf-shared', 'lldf-lever', 'lldf-fg', 'lldf-next', 'lldf-opt', 'ut', 'pl', 'applicability', 'shear-sp', 'reltension', 'holddown', 'pierblock', 'rating-along', 'demands', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked'];
 const load = list => loadShared('steps.js', 'lldf.js', ...PBDF, ...list.map(n => path.join(APP, `engine/${n}.js`)));
 const W = load(ENG), M = W.PSBModel;
 const J = v => JSON.parse(JSON.stringify(v));
@@ -44,8 +44,13 @@ test('DE-1 hand check: 8 girders @ 12 ft, L = 60 ft, overhang 0.25 ft (d_e = −
   assert.ok(df.deLim && df.deLim.de0 === -1.25 && df.deLim.de === -1.0);
   near(df.lever, e0.lever, 1e-12, 'lever rule: actual d_e'); near(df.rigid, e0.rigid, 1e-12, 'rigid section: actual d_e');
   near(df.dfmRaw, Math.max(df.eM * df.m2, df.lever, df.rigid), 1e-12, 'g_M');
-  near(e0.dfmRaw, 0.6790, 5e-5, 'DF_M before'); near(c.R.dfm, 0.7085, 5e-5, 'DF_M after'); near(c.R.dfm, (0.77 - 1 / 9.1) * df.m2, 1e-12, 'e_M g_M2 governs');
-  near(c.R.dfv, e0.dfv, 1e-12, 'DF_V: the rigid section governs both before and after');
+  // DE-1 as built (2026-12-01), with the entered N_L = 2: DF_M 0.6790 (engine) → 0.7085 (e_M g_M2 with d_e,lim governs)
+  const e2 = W.distFactors(Object.assign({}, c.i, { loads: Object.assign({}, c.i.loads, { NL: 2 }) }), c.R.g, c.R.cp);
+  near(e2.dfmRaw, 0.6790, 5e-5, 'DF_M before DE-1 (N_L = 2)'); near((0.77 - 1 / 9.1) * df.m2, 0.7085, 5e-5, 'e_M g_M2 with d_e,lim');
+  // LLSH-K (2026-12-11): N_L from the roadway, w = 84 − 2(1.25) = 81.5 ft → 6 lanes; the rigid section with 3 lanes now governs:
+  // x̄ = 42, Σx² = 2(42² + 30² + 18² + 6²) = 6048, e = 35.75, 23.75, 11.75 ft: 0.85(3/8 + 42(71.25)/6048) = 0.73932 > 0.7085
+  assert.equal(c.i.loads.NL, 6); assert.equal(df.rigidNL, 3);
+  near(df.rigid, 0.85 * (3 / 8 + 42 * 71.25 / 6048), 1e-12, 'R (3 lanes)'); near(c.R.dfm, 0.73932, 5e-5, 'DF_M after LLSH-K'); near(c.R.dfv, df.rigid, 1e-12, 'DF_V: the rigid section');
   // the range item: a warning, not a FAIL; no failing check
   const it = c.R.ap.items.find(q => q.key === 'de');
   assert.equal(it.ok, false); assert.equal(it.level, 'warn'); assert.equal(c.R.ap.level, 'warn');

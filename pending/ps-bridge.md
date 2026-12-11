@@ -4,7 +4,11 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 ## Open (2026-12-03)
 
-- None.
+- LLDF from shared/lldf.js (engineer, 2026-12-11: "I want to use the shared lldf app code"). Type (k) is done in LLSH-K. Still to do, one PR each, all §4:
+  - **LLSH-FAT:** the fatigue factor × r_M on a skewed bridge (engineer: as shared/lldf.js);
+  - **LLSH-BC:** spread box beams as type (b/c) through shared/lldf.js (now type (k));
+  - **LLSH-PIER:** the negative-moment factor near a pier with L = the mean of the two adjacent spans (AASHTO LRFD 10th Ed. C4.6.2.2.1, the table of L for the distribution factors).
+  - Later, with the engineer: NEXT (i)/(j) per stem into shared/lldf.js; types (f)/(g) through shared (they already match).
 
 ## Parked (moved from PENDING.md §3, 2026-12-03; brought up to date with the code the same day)
 

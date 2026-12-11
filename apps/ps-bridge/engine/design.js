@@ -229,6 +229,10 @@
     const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;
     // NL1 (§4, 2026-12-01): a roadway that gives one design lane (engine/rigid.js nl1Of): inputs.nl1; any other bridge: nothing added
     const n1 = window.PSBRigid && window.PSBRigid.nl1Of ? window.PSBRigid.nl1Of(P, d.g, o, deOf) : null; if (n1) o.nl1 = n1;
+    // LLSH-K (§4, 2026-12-11): a complete cross-section: the design lanes N_L from its clear roadway (Art. 3.6.1.1.1, engine/rigid.js roadOf),
+    // for the rigid section, the lever rule (shared/lldf.js), NEXT and the PCI deck beams' strip width; WAS the entered "Design lanes N_L"
+    // (base.loads.NL, default 2), which stays in the file and is used only without a complete cross-section
+    { const rd = window.PSBRigid && window.PSBRigid.roadOf ? window.PSBRigid.roadOf(P, d.g, o, deOf) : null; if (rd) o.loads = Object.assign({}, o.loads, { NL: rd.NL }); }
     // LV-3 (§4, only with three girders or a spacing above 16 ft, engine/lldf-lever.js): the bridge's bays, overhangs and traffic faces for
     // the lever rule; any other girder (every in-range bridge): no inputs.lever (inputs as before)
     const lv = window.PSBLldfLever ? window.PSBLldfLever.forInputs(P, d.g, o, lineS, deOf) : null; if (lv) o.lever = lv;

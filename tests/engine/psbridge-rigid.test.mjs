@@ -20,7 +20,7 @@ const C = v => typeof v === 'number' ? (Object.is(v, -0) ? '-0' : String(v)) : v
 test('equal bays: no rigidX, inputs and results byte-identical to before PS-19 (19 harness B designs × every line); the real-position formula = the engine\'s on equal spacing', () => {
   for (const [name, P0] of Object.entries(TAB_CASES(() => M.defaultProject()))) {
     const P = M.importJSON(M.exportJSON(P0)).project, P2 = W0.PSBModel.importJSON(M.exportJSON(P0)).project; W.PSBBridge.fill(P); W0.PSBBridge.fill(P2);
-    W.PSBBridge.cells(P).forEach(c => { const a = D.cellInputs(P, c.k, c.g), b = W0.PSBDesign.cellInputs(P2, c.k, c.g);
+    W.PSBBridge.cells(P).forEach(c => { const a = D.cellInputs(P, c.k, c.g), b0 = W0.PSBDesign.cellInputs(P2, c.k, c.g), b = Object.assign({}, b0, { loads: Object.assign({}, b0.loads, { NL: a.loads.NL }) });   // LLSH-K (2026-12-11): N_L from the roadway (engine/rigid.js roadOf), W0 has no rigid.js
       assert.equal(a.rigidX, undefined); const a1 = Object.assign({}, a); delete a1.nl1;   // NL1 (2026-12-01): inputs.nl1 on a roadway of one lane (the tab box-beam design, 16 ft: types f / g are not changed by it)
       assert.equal(JSON.stringify(a1), JSON.stringify(b), `${name} G${c.g}`);
       if (c.g === 1) assert.equal(C(W.PSBHoldDown.compute(J(a1))), C(W0.PSBHoldDown.compute(J(b))), `${name} G1 result`); });   // NL1-FG (2026-12-03): a1 (no one-lane roadway): the tab box beam's one-lane factors are tested in psbridge-nl1
@@ -28,7 +28,7 @@ test('equal bays: no rigidX, inputs and results byte-identical to before PS-19 (
   for (const [nb, S, de, NL] of [[5, 9, 2, 2], [6, 8.5, 1.25, 3], [4, 10, 3.5, 4], [7, 7, -0.5, 2]]) {
     const P = M.newProject(); delete P.xs.dl;   // PS-20: no cross-section barriers → d_e as entered
     P.xs.nb = nb; P.xs.bays = Array(nb - 1).fill(S); P.types = W.PSBBridge.newTypes(P); P.base.loads.de = de; P.base.loads.NL = NL;
-    const i = D.cellInputs(P, 1, 1), R = W.computeAll(J(i)), x = Array.from({ length: nb }, (_, j) => j * S), r = RG.rigidOf(x, 1, de, NL);
+    const i = D.cellInputs(P, 1, 1), R = W.computeAll(J(i)), x = Array.from({ length: nb }, (_, j) => j * S), r = RG.rigidOf(x, 1, de, i.loads.NL);   // LLSH-K: i.loads.NL = the roadway's lanes, not the entered NL
     assert.ok(Math.abs(r.R - R.df.rigid) < 1e-12 && r.NL === R.df.rigidNL && Math.abs(r.R1 - R.df.rigid1) < 1e-12, `${nb} @ ${S}: ${r.R} vs ${R.df.rigid}`);
   }
 });
