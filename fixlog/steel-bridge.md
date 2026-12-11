@@ -14629,3 +14629,15 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Overlap harness (241 sheets: four projects, papers D and B): text over text 62 → 44, text over line 1705 → 1633, no sheet over its paper,
   no scale changed; only the paper D elevation sheets of the two 3-span projects changed. Affected engine tests; DXF hash baselines
   re-recorded for those sheets. Rendered sheet checked by eye.
+
+## 2026-12-11 — VEXEL-T — sheets.test: the title block scale "AS NOTED" on an exaggerated elevation sheet   [test only; no result changes]
+### Problem
+- Main CI after #2025 (VEXEL): `tests/engine/sheets.test.mjs` (3 tests) required every sheet's title block to show the sheet scale; VEXEL sets
+  "AS NOTED" on a sheet whose elevation has an exaggerated vertical scale (built-in project: GIRDER ELEVATION AND CAMBER, 1" = 20'-0").
+### Where / before / after
+- `tests/engine/sheets.test.mjs` checkSet, the title block line: before `DW.SCALE_NAME[k]` always; after `'AS NOTED'` when the sheet has a TEXT
+  starting "VERTICAL SCALE EXAGGERATED", else `DW.SCALE_NAME[k]`.
+### Check case
+- Built-in project: sheet 4 GIRDER ELEVATION AND CAMBER: title block "AS NOTED" (its view title has both scales); every other sheet its scale.
+### How verified
+- `QUICK=1 node tests/engine/run.mjs sheets.test.mjs` (3 passed), `dxf-paper-b`.
