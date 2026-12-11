@@ -87,10 +87,12 @@
   function pedAdjust(df, inp) {
     if (df && df.ext && df.nx && df.nx.ext) return pedNext(df);   // NX-1: a NEXT F's exterior stem (lever rule, rigid section: m explicit)
     if (!df || !df.ext || df.isNext || df.fg || df.pci) return df;   // df.pci: PCINE-SDB-2 (PCI DB 06)
-    const de = +inp.loads.de || 0, R1 = df.lever / 1.2, lev = 1.0 * R1, L = lines(inp), rg = rigidPed(L.x, L.g, de, inp.loads.NL);
+    const de = +inp.loads.de || 0, R1 = df.lever / 1.2, lev = 1.0 * R1, L = lines(inp);
+    // LLSH-BC (2026-12-11, engine/lldf-shared.js): a spread box beam (type b / c) has no rigid-section check; its two-or-more-lanes term is df.tM / df.tV
+    const rg = df.bc ? { R: 0, NL: 0, trials: [], Xext: 0, sumX2: 0, Nb: L.x.length } : rigidPed(L.x, L.g, de, inp.loads.NL);
     // NL1 (2026-12-02, engine/rigid.js oneLane): one vehicle lane (N_L = 1): the two-or-more-lanes term e g_2 is not a candidate (the lever
     // rule and the rigid section with the pedestrian lane are); else as before
-    const tM = df.nl1 ? 0 : df.lv ? df.lv.tM : df.eM * df.m2, tV = df.nl1 ? 0 : df.lv ? df.lv.tV : df.eV * df.v2;   // LV-3 (N_b = 3, S > 16 ft): its two-or-more-lanes term (the shared lever rule, with the pedestrian lane: inputs.lever.pedLane), as engine/rigid.js
+    const tM = df.nl1 ? 0 : df.bc ? df.tM : df.lv ? df.lv.tM : df.eM * df.m2, tV = df.nl1 ? 0 : df.bc ? df.tV : df.lv ? df.lv.tV : df.eV * df.v2;   // LV-3 (N_b = 3, S > 16 ft): its two-or-more-lanes term (the shared lever rule, with the pedestrian lane: inputs.lever.pedLane), as engine/rigid.js
     const dfmRaw = Math.max(tM, lev, rg.R), dfvRaw = Math.max(tV, lev, rg.R);
     let dfm = dfmRaw * df.skM, dfv = dfvRaw * df.skV; const o = df.opt, pol = {};
     if (o && o.extMin && o.int) { if (o.int.dfm > dfm) { dfm = o.int.dfm; pol.M = true; } if (o.int.dfv > dfv) { dfv = o.int.dfv; pol.V = true; } }   // LL-O (a): not less than the interior girder
