@@ -37,3 +37,31 @@ Every outline's area, centroid, height and base width equal shared/barrier.js's 
 - RIDOT and CTDOT presets (sheets not located yet).
 - The metal railing per-part breakdown (posts, base plates, anchorage per foot, plus rails) waits for MassDOT's Construction Standard sheets.
 - CT-MTL2 on a sidewalk computes 7.4 % below Note 10 (435 lb/ft); shown as the check. Note 10 may include sidewalk concrete under the railing.
+
+## 2026-12-10 — N10MAX — the concrete weight used is the larger of the outline and Note 10   [CALCULATION CHANGE (CLAUDE.md §4): DC2]
+### Problem
+- CT-MTL2 on a sidewalk computes 0.40278 klf from its outline, 7.4 % below MassDOT's Note 10 weight of 435 lb/ft (pending item). Engineer,
+  2026-12-10: "if we're lower, then we should use whatever MassDOT provides … there could be other things in there that are not shown in the
+  details … state it somewhere in the app, but let's use the number provided by MassDOT."
+### Where / before / after
+- `shared/railings.js` `compute`: before `const w = A / 144 * gam` (the DC2 concrete weight, Note 10 a check only, engineer 2026-12-09);
+  after `wc = A / 144 * gam; w = max(wc, Note 10 / 1000)` where the preset has a Note 10 weight and an outline, `wBy` = 'note10' | 'outline';
+  `chk` compares `wc` (unchanged values). The load point stays the outline centroid x̄. Presets without a Note 10 concrete weight
+  (S3-MTL4) unchanged.
+- `steps`: the outline step `w` keeps w_c; new step `wg` "concrete weight used (DC2): the larger of the outline and Note 10",
+  w = max(w_c, w_N10), takes `o.wId` (the DC2 load id, `dl.load.barL` / `barR`) and `o.wLabel`; the check step substitutes w_c; its note
+  no longer says "information only".
+- Steel Bridge `ui/loads.js` (preset rows: outline weight, Note 10 check, new row "Concrete weight used (DC2)", the card note) and
+  `report/builders.js` (the railing rows and note) state the rule.
+### Governing provision
+- MassDOT LRFD Bridge Manual Part II (April 2024), Dwg. 12.1.1 Designer Notes, Note 10 (unit weights of the unmodified railings/barriers);
+  AASHTO LRFD 10th Ed. Art. 3.5.1 (DC). Load factors unchanged.
+### Check case
+- CT-MTL2 on a sidewalk: A = 460 − 6(22)(10)/18 = 386.67 in²; w_c = 386.67 / 144 × 0.150 = 0.40278 klf; Note 10 0.435 klf.
+  Before: DC2 railing 0.40278 klf. After: max(0.40278, 0.435) = 0.435 klf (+8.0 %).
+- CF-MTL5 at a project HMA of 2 in: A = 617.5 in², w_c = 617.5 / 144 × 0.150 = 0.64323 klf < 0.644: before 0.64323, after 0.644 klf.
+- At the defaults (3 in HMA, 0.150 kcf) every other preset computes above Note 10 and is unchanged: CF-MTL5 0.66328 (+3.0 %),
+  CP-MTL3 0.47604 / 0.41146 (+3.7 / +2.9 %), CT-MTL2 safety curb 0.44653 (+0.6 %).
+### How verified
+- `tests/engine/railings.test.mjs` (new N10MAX test; outline asserts on `wc`), `sb-railing` (HMA 2 in: 0.644), the affected engine tests,
+  smoke `steel-bridge-railing`.

@@ -101,7 +101,6 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
   - Still open:
     - RIDOT and CTDOT presets: sheets not located yet (`Structural_References` has the CTDOT Bridge Design Manual and `ctdot_brsdm_r1`, no RIDOT standard details).
     - The metal railing per-part breakdown (posts, base plates and anchorage spread per foot at the user's spacing, plus the rails; engineer 2026-12-08) and the metal parts' geometry for the renderings and the Revit export: they are on MassDOT's Construction Standard sheets, not in Ch. 12. Today S3-MTL4 uses Note 10's 85 / 90 lb/ft and the CP-MTL3 top rail is entered.
-    - CT-MTL2 on a sidewalk computes 0.40278 klf, 7.4 % below Note 10's 435 lb/ft (the safety-curb version is +0.6 %). Possibly Note 10 counts some sidewalk concrete; shown as the check. Ask the engineer if it matters.
     - The PS Bridge app and the other deck tools could load the same file (CLAUDE.md §3).
     - Same chapter: the top-of-U-wingwall railing details (12.x.16–17), for the Retaining Wall / abutment tools later.
   - PENDING.md §2 still lists MassDOT Bridge Manual Part II as not available. It is in `Structural_References` (three parts). That line is stale, a separate cleanup for whoever next edits PENDING.md.

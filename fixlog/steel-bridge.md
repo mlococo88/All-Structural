@@ -14596,3 +14596,9 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ### How verified
 - New smoke `tests/smoke/steel-bridge-subtabs.mjs` (every tab's sub-tabs, each with its own elements, All hides nothing, kept across a tab switch
   and a reload, a jump into a hidden sub-tab, Nomenclature search, print); every Steel Bridge smoke run; screenshot of Flexure.
+
+## 2026-12-10 — N10MAX — standard railings: DC2 concrete weight = max(outline, MassDOT Note 10)   [CALCULATION CHANGE: DC2; see fixlog/shared-railings.md N10MAX]
+- `ui/loads.js` `presetRows`: before 'Concrete weight (from the outline)' = C.w and 'Note 10 (check)' (information only); after the outline weight C.wc,
+  the Note 10 check, and a new read-only row 'Concrete weight used (DC2)' = C.w with its source; the card note states the rule.
+- `report/builders.js` (Loads, standard railing rows): 'Concrete weight from the outline' (step .pre.w), 'Concrete weight (DC2), the larger of the
+  outline and Note 10' (the load step); the note states the rule. Check case: CT-MTL2 on a sidewalk 0.40278 → 0.435 klf (shared-railings.md).

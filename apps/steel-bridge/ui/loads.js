@@ -156,12 +156,13 @@
     const link = `<a href="#" data-gotab="loads" title="Loads &amp; LLDF tab, Barriers and wearing surface (DC2, DW), step dl.load.${C.w > 0 ? 'bar' : 'brail'}${sd}">Loads &amp; LLDF tab</a>`;
     o += ro('Heights from', Pr.seat === 'sidewalk' ? 'the sidewalk top' : `HMA ${f(C.hma, 2)} in (${C.hmaBy === 'project' ? 'wearing surface thickness' : 'the 3 in minimum'})`, '', Pr.seat === 'sidewalk' ? 'The railing stands on the sidewalk' : 'The sheets measure the heights from the top of the HMA (Dwg. 12.7.x: X", 3" min.)')
       + ro('Traffic face from the edge', f(C.bDeck, 3), 'ft');
-    if (C.pts) o += ro('Concrete weight (from the outline)', f(C.w, 4), 'klf') + ro('Centroid x̄ (load point)', f(C.xc, 3), 'ft')
-      + (C.chk ? ro('Note 10 (check)', `${f(C.chk.note10, 3)} klf: ${C.chk.d >= 0 ? '+' : ''}${f(C.chk.d, 1)} %`, '', `${RR.NOTE10_REF}; information only`) : '');
+    if (C.pts) o += ro('Concrete weight (from the outline)', f(C.wc, 4), 'klf') + ro('Centroid x̄ (load point)', f(C.xc, 3), 'ft')
+      + (C.chk ? ro('Note 10 (check)', `${f(C.chk.note10, 3)} klf: ${C.chk.d >= 0 ? '+' : ''}${f(C.chk.d, 1)} %`, '', RR.NOTE10_REF)
+        + ro('Concrete weight used (DC2)', `${f(C.w, 4)} (${C.wBy === 'note10' ? 'Note 10' : 'outline'})`, 'klf', 'The larger of the outline and Note 10: where the outline is lighter, MassDOT\'s tabulated weight may include parts the details do not show (engineer 2026-12-10)') : '');
     C.parts.forEach(q => { o += ro(q.key === 'metal' ? `${q.name[0].toUpperCase()}${q.name.slice(1)}` : 'Pilasters, per foot', `${f(q.w, 4)} klf at x = ${f(q.x, 3)} ft`, ''); });
     const sk = C.pts && B ? (() => { const sh = Math.max(0, -Math.min(...C.pts.map(q => q[0]))), G = B.compute(B.spec({ bShape: 'poly', bPts: C.pts.map(q => [q[0] + sh, q[1]]) })); return G.ok ? `<div>${B.svg(G, { w: 170, side: sd })}</div>${sh > 0 ? `<p class="note">The sketch's x is from the cap's back, ${f(sh, 2)} in outside the ${Pr.seat === 'sidewalk' ? 'sidewalk' : 'deck'} edge.</p>` : ''}` : ''; })() : '';
     return o + sk + `<ul class="note">${[`${RR.SOURCE}, ${Pr.sheets}.`, ...Pr.notes, `Traffic face: ${Pr.faceTxt}.`].map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      <p class="note">Computed from the owner's outline (read-only); the concrete's DC2 line load acts at its centroid, ${C.parts.length ? 'the metal railing and the pilasters at their own points; ' : ''}worked with the dead loads on the ${link}. Note 10 is shown as a check only: the DC2 load is the computed weight (engineer 2026-12-09).</p>`;
+      <p class="note">Computed from the owner's outline (read-only); the concrete's DC2 line load acts at its centroid, ${C.parts.length ? 'the metal railing and the pilasters at their own points; ' : ''}worked with the dead loads on the ${link}. The DC2 concrete load is the larger of the outline's weight and MassDOT's Note 10 weight: where the outline is lighter, MassDOT's tabulated weight may include parts the Ch. 12 details do not show (engineer 2026-12-10); the load point stays the outline's centroid.</p>`;
   }
   function barrierRows(P, h, sd, k, e, s) {
     const B = window.SharedBarrier, RR = window.SharedRailings, pre = e.bMode === 'preset' && RR, geo = e.bMode === 'geom' && B;

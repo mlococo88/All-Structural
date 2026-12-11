@@ -18,15 +18,15 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a}
 
 test('hand checks: CF-MTL5, CP-MTL3, S3-MTL4, CT-MTL2 areas, weights and the Note 10 differences', () => {
   const c = (id, o) => { const C = R.compute(id, o); assert.equal(C.ok, true, JSON.stringify(C.errors)); return C; };
-  let C = c('MD-CF-MTL5', {}); near(C.hma, 3, 0, 'HMA minimum'); assert.equal(C.hmaBy, 'minimum'); near(C.Ag, 125.9 + 125.33889 + 385.51111, 1e-9, 'CF A'); near(C.w, 0.66328, 5e-6, 'CF w'); near(C.chk.d, 2.99, 0.01, 'CF +3.0 %'); near(C.bDeck, 21.25 / 12, 1e-12, 'face');
-  C = c('MD-CF-MTL5', { hma: 2 }); near(C.A, 617.5, 1e-9, 'CF X=2'); near(C.w, 0.64323, 5e-6, 'CF X=2 w'); assert.equal(C.hmaBy, 'project');
-  C = c('MD-CP-MTL3-SC', { metal: 0 }); near(C.A, 457, 1e-9, 'CP SC'); near(C.w, 0.47604, 5e-6, 'CP SC w'); near(C.chk.d, 3.71, 0.01, 'CP +3.7 %'); near(C.bDeck, 17 / 12, 1e-12, 'W.P.'); assert.equal(C.parts.length, 0, 'a 0 klf rail adds no load');
-  C = c('MD-CP-MTL3-SW', { metal: 0.02, hma: 5 }); near(C.A, 395, 1e-9, 'CP SW (no HMA)'); near(C.w, 0.41146, 5e-6, 'CP SW w'); near(C.parts[0].w, 0.02, 0, 'rail'); near(C.parts[0].x, 7 / 12, 1e-12, 'rail x');
+  let C = c('MD-CF-MTL5', {}); near(C.hma, 3, 0, 'HMA minimum'); assert.equal(C.hmaBy, 'minimum'); near(C.Ag, 125.9 + 125.33889 + 385.51111, 1e-9, 'CF A'); near(C.wc, 0.66328, 5e-6, 'CF w'); near(C.w, C.wc, 0, 'CF: the outline governs (N10MAX)'); assert.equal(C.wBy, 'outline'); near(C.chk.d, 2.99, 0.01, 'CF +3.0 %'); near(C.bDeck, 21.25 / 12, 1e-12, 'face');
+  C = c('MD-CF-MTL5', { hma: 2 }); near(C.A, 617.5, 1e-9, 'CF X=2'); near(C.wc, 0.64323, 5e-6, 'CF X=2 w'); near(C.w, 0.644, 1e-12, 'CF X=2: Note 10 governs, 0.644 > 0.64323 (N10MAX)'); assert.equal(C.wBy, 'note10'); assert.equal(C.hmaBy, 'project');
+  C = c('MD-CP-MTL3-SC', { metal: 0 }); near(C.A, 457, 1e-9, 'CP SC'); near(C.wc, 0.47604, 5e-6, 'CP SC w'); near(C.w, C.wc, 0, 'CP SC: outline'); near(C.chk.d, 3.71, 0.01, 'CP +3.7 %'); near(C.bDeck, 17 / 12, 1e-12, 'W.P.'); assert.equal(C.parts.length, 0, 'a 0 klf rail adds no load');
+  C = c('MD-CP-MTL3-SW', { metal: 0.02, hma: 5 }); near(C.A, 395, 1e-9, 'CP SW (no HMA)'); near(C.wc, 0.41146, 5e-6, 'CP SW w'); near(C.w, C.wc, 0, 'CP SW: outline'); near(C.parts[0].w, 0.02, 0, 'rail'); near(C.parts[0].x, 7 / 12, 1e-12, 'rail x');
   C = c('MD-S3-MTL4-SC', {}); near(C.A, 208.5, 1e-9, 'S3 curb'); near(C.w, 0.21719, 5e-6, 'S3 w'); assert.equal(C.chk, null); near(C.parts[0].w, 0.085, 1e-15, 'S3 railing Note 10'); near(C.bDeck, 19.5 / 12, 1e-12, 'W.P.');
   C = c('MD-S3-MTL4-SW', {}); assert.equal(C.pts, null); near(C.w, 0, 0, 'no concrete'); near(C.parts[0].w, 0.09, 1e-15, 'S3 SW railing'); near(C.bDeck, 16.5 / 12, 1e-12, 'rail face');
-  C = c('MD-CT-MTL2-SC', { pil: true }); near(C.Ag, 502, 1e-9, 'CT Ag'); near(C.Av, 73.33333, 5e-6, 'openings'); near(C.w, 0.44653, 5e-6, 'CT w'); near(C.chk.d, 0.57, 0.01, 'CT +0.6 %'); near(C.pil.w, 0.892 / 21, 1e-15, 'pilasters');
+  C = c('MD-CT-MTL2-SC', { pil: true }); near(C.Ag, 502, 1e-9, 'CT Ag'); near(C.Av, 73.33333, 5e-6, 'openings'); near(C.wc, 0.44653, 5e-6, 'CT w'); near(C.w, C.wc, 0, 'CT SC: outline (+0.6 %)'); near(C.chk.d, 0.57, 0.01, 'CT +0.6 %'); near(C.pil.w, 0.892 / 21, 1e-15, 'pilasters');
   near(C.xc, (502 * C.xgIn - 73.33333333 * 9) / 428.66666667 / 12, 1e-9, 'net centroid');
-  C = c('MD-CT-MTL2-SW', {}); near(C.Ag, 460, 1e-9, 'CT SW'); near(C.w, 0.40278, 5e-6, 'CT SW w'); near(C.chk.d, -7.41, 0.01, 'CT SW −7.4 %'); assert.equal(C.pil, null, 'no pilasters unless asked');
+  C = c('MD-CT-MTL2-SW', {}); near(C.Ag, 460, 1e-9, 'CT SW'); near(C.wc, 0.40278, 5e-6, 'CT SW w'); near(C.w, 0.435, 1e-12, 'CT SW: Note 10 governs, max(0.40278, 0.435) = 0.435 (N10MAX)'); assert.equal(C.wBy, 'note10'); near(C.chk.d, -7.41, 0.01, 'CT SW −7.4 %'); assert.equal(C.pil, null, 'no pilasters unless asked');
 });
 
 test('every outline = shared/barrier.js (area, centroid, height); every preset steps parse into ids', () => {
@@ -47,6 +47,20 @@ test('inputs: unknown preset, the CP-MTL3 top rail required, bad HMA, γ and pil
   assert.deepEqual(e('MD-CP-MTL3-SW', { metal: -1 }).map(x => x[0]), ['metal']);
   assert.deepEqual(e('MD-CF-MTL5', { hma: -1, gam: 0 }).map(x => x[0]), ['hma', 'gam']);
   assert.deepEqual(e('MD-CT-MTL2-SC', { pil: true, pilSp: 0 }).map(x => x[0]), ['pilSp']);
-  assert.deepEqual(e('MD-CF-MTL5', { gam: 0.145 }), []); near(R.compute('MD-CF-MTL5', { gam: 0.145 }).w, 636.75 / 144 * 0.145, 1e-12, 'γ entered');
+  assert.deepEqual(e('MD-CF-MTL5', { gam: 0.145 }), []); near(R.compute('MD-CF-MTL5', { gam: 0.145 }).wc, 636.75 / 144 * 0.145, 1e-12, 'γ entered'); near(R.compute('MD-CF-MTL5', { gam: 0.145 }).w, 0.644, 1e-12, 'γ entered: 0.64117 < Note 10 0.644, Note 10 used (N10MAX)');
   assert.equal(R.OPTIONS.length, 7); R.LIST.forEach(P => assert.equal(P.owner, 'MassDOT'));
+});
+
+// N10MAX (2026-12-10, engineer: "if we're lower, then we should use whatever MassDOT provides"): the concrete weight used is
+// max(outline, Note 10). Check case, CT-MTL2 on a sidewalk (Dwg. 12.2.11): A = 460 − 73.33 = 386.67 in², w_c = 386.67/144 × 0.150 =
+// 0.40278 klf; Note 10 0.435 klf (−7.4 %); w = max(0.40278, 0.435) = 0.435 klf (before: 0.40278 klf). The worked step wg carries the DC2 id.
+test('N10MAX: CT-MTL2 on a sidewalk takes Note 10 (0.435 klf), its step wg carries the load id; the check compares the outline', () => {
+  const R = W.SharedRailings, C = R.compute('MD-CT-MTL2-SW', {});
+  near(C.wc, 0.40278, 5e-6, 'outline'); near(C.w, 0.435, 1e-12, 'used'); near(C.wTot, 0.435, 1e-12, 'no pilasters: the total is the concrete');
+  near(C.xc, R.compute('MD-CT-MTL2-SW', {}).xcIn / 12, 1e-12, 'the load point stays the outline centroid');
+  const st = R.steps(C, { prefix: 'dl', base: 'load.barL.pre', wId: 'load.barL' });
+  const g = st.find(q => q.id === 'dl.load.barL'), wc = st.find(q => q.id === 'dl.load.barL.pre.w'), ck = st.find(q => q.id === 'dl.load.barL.pre.chk');
+  near(g.value, 0.435, 1e-12, 'the DC2 step is the larger'); assert.match(g.eq, /max/); near(wc.value, C.wc, 0, 'outline step'); assert.match(ck.sub, /0\.4028/);
+  const S = R.compute('MD-S3-MTL4-SC', {}), ss = R.steps(S, { prefix: 'dl', base: 'x.pre', wId: 'x' });
+  near(S.w, S.wc, 0, 'S3-MTL4 has no Note 10 concrete weight: the outline'); assert.ok(ss.some(q => q.id === 'dl.x') && !ss.some(q => q.id === 'dl.x.pre.wg'), 'no wg step without Note 10');
 });
