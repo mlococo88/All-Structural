@@ -12544,3 +12544,17 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - Skew 35° (B36-33): r_M = 1.05 − 0.25 tan 35° = 0.8749 (type k: 0.9544), c_V interior 1.2040 (type k: 1.1427); G3 DF_M 0.6510 → 0.5255, DF_V 1.0100 → 0.9934.
 - **How verified:** `tests/engine/psbridge-llshbc.test.mjs` (every line of 8 bridges, skew 0/20/35/50°, = SharedLLDF.computeBridge type 'bc' to 1e-12, fatigue = shared fatM; the hand check; the steps and the applicability family), `tests/smoke/ps-bridge-llshbc.mjs` (the page: the card, the steps, the Report, 0 console errors).
 
+## 2026-12-11 — LLSH-PIER — the negative-moment distribution factor near a pier with L = ½(L₁ + L₂)   [§4 CALCULATION CHANGE: continuous units, the negative moment near interior supports]
+- **Request:** engineer, 2026-12-11: "I want to use the shared lldf app code" (item 6 of the LLDF parity comparison: shared/lldf.js designL and the Steel Bridge app take the mean of the adjacent spans for the pier region).
+- **Where:**
+  - New `apps/ps-bridge/engine/lldf-pier.js` (window.PSBLldfPier `run`, `scale`, `on`, `note`, `steps`), loaded before `engine/fatskew.js`.
+  - `engine/holddown.js`: `engineR` = the old engine0; `const engine0 = inp => (window.PSBLldfPier ? window.PSBLldfPier.run(inp, engineR) : engineR(inp));` (anchor `// LLSH-PIER (2026-12-11, §4`).
+  - `run` wraps PBD.contFE for the one engine call: on the design span's nodes from each interior support inward while M_w < 0 (uniform load on all spans), Mn ← r Mn with r = DF_M,pier / DF_M (both from the app's whole distribution chain, `distFactors` with L and with L_pier). Each node keeps Mn0 and rP. R.pierDF = { sides: [{ side, k, L1, L2, Lavg, dfm, dfmP, r, x0, x1, n }] }.
+  - `engine/worked-strength.js` (pier steps): `pier.Mlane` = nd.Mn0 (per lane), new step `pier.dfm` = DF_M,pier, `pier.MLL` = −DF_M,pier M_LL,lane.
+  - `engine/worked.js` loads: steps `ld.pier.<l|r>.L`, `.dfm`, `.r`. `ui/loads.js`: card "Negative moment near the piers" with note `#pierDfNote`.
+- **Before:** pbd-compute.js MLLneg(x) = DF_M Mn(x), the pier design M_LL,n = −DF_M M_LL,lane, DF_M at the span's L.
+- **After:** in the pier regions DF_M,pier Mn(x) with DF_M,pier at L = ½(L₁ + L₂); elsewhere, the positive moment, the shears, fatigue and deflection unchanged. No change: simple spans, entered DFs, imported demands.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.2.1, Table C4.6.2.2.1-1 (negative moment near interior supports, between the points of contraflexure under a uniform load on all spans: the average of the two adjacent spans).
+- **Check case:** PCI BT-72, 5 girders at 9 ft, overhangs 3 ft, spans 80-110-80 ft continuous, interior G3, span 2: L_pier = ½(80 + 110) = 95 ft. DF_M (L 110) = 0.7362, DF_M,pier (L 95) = 0.7659 (the girder's DF_M of a 95 ft span). M_LL,lane = −2004.0 kip-ft; M_LL,n = 0.7362(2004.0) = 1475.3 → 0.7659(2004.0) = 1534.9 kip-ft (+4.0 %). Span 1, right support: DF 0.8025 (L 80) → 0.7659 (−4.6 %).
+- **How verified:** `tests/engine/psbridge-llshpier.test.mjs` (DF_M,pier = the DF of a 95 ft span through the same chain, to 1e-12; the envelope at the pier = DF_M,pier × per lane, midspan and positive moment the span's; the pier design; no-change cases; the steps).
+

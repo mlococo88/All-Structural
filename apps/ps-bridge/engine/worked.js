@@ -430,6 +430,7 @@
     if (lu && lu.v) add({ id: 'dfv', label: 'Shear distribution factor', sym: 'DF_{V}', eq: lu.v.eq, sub: lu.v.sub, value: R.dfv, unit: 'lanes', d: 4, note: lu.v.note }, lu.v.shown);
     else
     add({ id: 'dfv', label: 'Shear distribution factor', sym: 'DF_{V}', eq: inp.loads.dfAuto ? 'c_{V}\\,g_{V}' : '', sub: inp.loads.dfAuto ? `${n(df.skV, 4)}(${n(df.dfvRaw, 4)})` : '', value: R.dfv, unit: 'lanes', d: 4, note: inp.loads.dfAuto ? '' : 'Entered on the Loads tab.' }, inp.loads.dfAuto ? df.skV * df.dfvRaw : +inp.loads.dfv);
+    if (R.pierDF && window.PSBLldfPier) window.PSBLldfPier.steps(add, inp, R, { n, g, par });   // LLSH-PIER: DF_M near the piers, L = ½(L_1 + L_2)
     const simple = !R.fe && !R.useExt;
     if (simple && inp.loads.llAuto) {
       add({ id: 'MLL', label: 'Live load moment per girder at midspan', sym: 'M_{LL+IM}', eq: 'DF_{M}\\,M_{LL+IM,lane}', sub: `${n(R.dfm, 4)}(${n(hl.M, 1)})`, value: R.MLL, unit: 'kip-ft', d: 1 }, R.dfm * hl.M);
