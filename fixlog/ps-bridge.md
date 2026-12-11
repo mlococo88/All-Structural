@@ -12484,3 +12484,39 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 
   Then DF = r_M / c_V × that (`tests/engine/psbridge-llsh.test.mjs`). Before this PR the parity comparison found the same values on every line except the rigid-section N_L (item 4 of the comparison) and the NL1 one-lane rule (kept).
 - **Tests:** `tests/engine/psbridge-llsh.test.mjs` (new). Tests that pinned the entered N_L = 2, or "no inputs.lever in range", are updated (listed in the PR).
+
+## 2026-12-11 — LLSH-FAT — the fatigue distribution factor with the skew reduction r_M   [§4 CALCULATION CHANGE: skewed bridges only (type k θ ≥ 30°; NEXT, types f/g any skew with r_M < 1); less conservative]
+- **Request:** engineer, 2026-12-11, answering the LLDF parity comparison: "Shared: apply r_M". The fatigue factor is to be taken as shared/lldf.js (lldf.html, the Steel Bridge app) takes it.
+- **Where:**
+  - New `apps/ps-bridge/engine/fatskew.js` (window.PSBFatSkew `apply(inp, R)`, `on(inp, R)`). Loaded before `engine/holddown.js`.
+  - `engine/holddown.js`: `const compute0 = inp => apply(inp, relT(inp, fatSk(inp, engineSC(inp))));` (anchor `// LLSH-FAT (2026-12-11, §4)`).
+  - `engine/worked-stress.js` `stresses()`:
+    - `let add` replaces `const add`;
+    - with `R.fat.rM`, the factor step is renamed `fat.dfg` (value R.fat.dfFat0), and a new step `fat.df` = r_M g_fat (path fat.dfFat).
+  - `ui/stresses.js`: note `#fatSkNote` in the Fatigue I card.
+- **Before:** DF_fat = g₁ / 1.2 (pbd-compute.js), with no skew reduction:
+  - g₁ = m1 (interior);
+  - g₁ = max(lever, rigid1) (exterior);
+  - for NEXT and types f/g, their one-lane value.
+- **After:** DF_fat = r_M g₁ / 1.2, with r_M = R.df.skM, the reduction already applied to DF_M. The engine's Fatigue I block is worked again with it, using the same equations as pbd-compute.js:
+  - M_fat,g;
+  - Δf_b, f_b,min and the cracking trigger;
+  - Δf_ps;
+  - the concrete top and bottom fibres;
+  - the two checks.
+
+  No change where r_M = 1, for an entered fatigue factor or entered DF, or for the PCI deck beams.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024):
+  - Art. 3.6.1.4.3b and C3.6.1.1.2 (one-lane factor, m = 1.2 removed);
+  - Art. 4.6.2.2.2e and Table 4.6.2.2.2e-1 (skew reduction of the moment factors).
+- **Check case:** PCI BT-72, 5 girders at 9 ft, overhangs 3 ft, L = 100 ft, skew 35°, interior G2.
+  - c₁ = 0.25 (K_g / 12 L t_s³)^0.25 (S/L)^0.5 and r_M = 1 − c₁ tan^1.5 35° = 0.9392.
+  - DF_fat: 0.4358 → 0.4093 (−6.1 %).
+  - G1 (exterior): 0.6111 → 0.5740.
+  - Both equal SharedLLDF.computeBridge fatM of the same bridge.
+- **How verified:** `tests/engine/psbridge-llshfat.test.mjs`:
+  - every line of skew 35° and 50° (type k) and 30° (type f) equals shared fatM;
+  - every Fatigue I value equals the frozen engine run with that factor entered as loads.fatM, to 1e-12;
+  - the no-change cases;
+  - the hand check;
+  - the step pairs.

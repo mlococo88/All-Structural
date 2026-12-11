@@ -67,6 +67,7 @@
     'engine/shear-sp.js',    // SH-SP (2026-11-25): the stirrup spacing check and β of Eq. 5.7.3.4.2-2 where A_v < A_v,min (a copy of computeAll with 4 edits, §4)
     'engine/haunch.js',      // HP (2026-11-25): the haunch along the girder, t_h the minimum at midspan, applied after computeAll (§4; R.haunch only)
     'engine/reltension.js',  // EZX (2026-11-25): the concrete tensile force of 5.9.2.3.1b summed exactly by parts, applied after computeAll (§4)
+    'engine/fatskew.js',     // LLSH-FAT (2026-12-11): the fatigue distribution factor × r_M (skew), as shared/lldf.js (§4)
     'engine/holddown.js',    // PR 2d-3: the optional hold-down check for AASHTO / RIDOT (PS-10), an engine addition after computeAll (§4)
     'engine/strmin.js',      // INCL-1 (2026-12-01): the Analysis table's Strength I minimum (M_u −, V_u −) with γ_p min where it governs (Table 3.4.1-2; §4, no check reads it)
     'engine/pierblock.js',   // PS-34: the pier compression block against the family's thickness (NEXT stems, box bottom slab, slabs; a warning only)

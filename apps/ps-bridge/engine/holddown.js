@@ -57,7 +57,9 @@
   // SCF (2026-12-04, §4): base.opt.flexStrain true: the engine runs with the strain-compatibility flexure() (engine/strcomp.js run swaps the
   // global flexure, outermost on the engine run, so every flexure() call of each wrapper's run gets it); absent / false: engineLV itself
   const engineSC = inp => (window.PSBStrComp && window.PSBStrComp.on(inp) ? window.PSBStrComp.run(inp, engineLV) : engineLV(inp));
-  const compute0 = inp => apply(inp, relT(inp, engineSC(inp)));
+  // LLSH-FAT (2026-12-11, §4): the fatigue factor × r_M (engine/fatskew.js), directly on the engine result; no skew reduction: R itself
+  const fatSk = (inp, R) => (window.PSBFatSkew ? window.PSBFatSkew.apply(inp, R) : R);
+  const compute0 = inp => apply(inp, relT(inp, fatSk(inp, engineSC(inp))));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load
