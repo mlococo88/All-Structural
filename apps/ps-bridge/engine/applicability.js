@@ -20,6 +20,9 @@
        5 ≤ N_b ≤ 20,  d_e ≤ 2.0 ft (exterior),  θ ≤ 60°,  17 ≤ d ≤ 60 in (shear skew correction, θ > 0);  25,000 ≤ J ≤ 610,000 and
        40,000 ≤ I ≤ 610,000 in⁴ (shear table): outside them Art. 4.6.2.2.3a lets the shear factor be taken as the moment factor, which
        lldf-fg.js does (the larger of the two): a NOTE, not a FAIL.
+     Spread box beams, types (b) / (c) (LLSH-BC, 2026-12-11; engine/lldf-shared.js, shared/lldf.js SPREADR): 6.0 ≤ S ≤ 18.0 ft (above 18 ft the
+       lever rule: a note), 20 ≤ L ≤ 140 ft, 18 ≤ d ≤ 65 in, N_b ≥ 3 (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1); 0 ≤ d_e ≤ 4.5 ft (Tables 4.6.2.2.2d-1,
+       4.6.2.2.3b-1; below 0 taken as 0 in e: a warning); θ ≤ 60°.
      Art. 4.6.3.3.2 (the skew index I_S of grid and plate analyses of steel bridges) is not a limit on a line-girder analysis and does not
        apply to concrete girders: not shown (engineer, 2026-11-23).
    NX-1 (2026-11-25): a NEXT F per stem as type (k) (engine/lldf-next.js, R.df.nx): S = the stem spacing S_b / 2, N_b = the stems 2 N_b,
@@ -33,7 +36,7 @@
    the engine's type (k) factors, flagged: its t_s = 0 item stays a warning), 'note' (I, J of types (f) / (g); θ > 20°: what a line-girder
    analysis does not compute), 'ok'. Entered distribution factors (loads.dfAuto false): nothing is flagged (level 'ok', entered: true).
 
-   of(inp, R) -> { level, entered, family: 'k' | 'next' | 'fg', kind, items: [{ key, name, sym, unit, d, value, lo, hi, ok, level, table,
+   of(inp, R) -> { level, entered, family: 'k' | 'next' | 'fg' | 'bc' (LLSH-BC), kind, items: [{ key, name, sym, unit, d, value, lo, hi, ok, level, table,
      note }], extra: [{ id, level, title, val, msg }], bad: [items that fail], r (the largest exceedance ratio of the failing items,
      value / upper limit or lower limit / value; 1 + the distance for a limit that is ≤ 0), text (the warning) }
    apply(inp, R) -> R with R.ap = of(inp, R); when level is 'fail', the check NAME { v: number of items outside, lim: 0, r, pass: false }
@@ -60,15 +63,24 @@
     const df = R && R.df, ld = (inp && inp.loads) || {}, out = { level: 'ok', entered: false, family: null, kind: '', items: [], extra: [], bad: [], r: 0, text: '' };
     if (!df || !R || R.error) return out;
     const fg = df.fg, next = !!df.isNext, th = Math.abs(+ld.skew || 0), items = out.items;
-    out.family = fg ? 'fg' : next ? 'next' : 'k';
+    out.family = fg ? 'fg' : df.bc ? 'bc' : next ? 'next' : 'k';
     // PCINE-SDB-2 (2026-12-10): PCI Northeast deck beams take PCI sheet DB 06 (the equivalent strip of Art. 4.6.2.3, engine/pcine.js),
     // which has no range of applicability of its own: nothing tested
     if (df.pci) { out.family = 'pci'; out.kind = 'PCI Northeast deck beams, PCI sheet DB 06 (equivalent strip, Art. 4.6.2.3)'; out.entered = ld.dfAuto === false; return out; }
     const nx = df.nx || null;   // NX-1 (2026-11-25): a NEXT F per stem as type (k) (engine/lldf-next.js): the stem values are tested
-    out.kind = fg ? `type (${fg.type}) adjacent ${fg.kind || 'beams'}` : nx ? 'NEXT F per stem, type (k)' : next ? 'NEXT double tee, types (i) / (j)' : 'I-girder / bulb tee, type (k)';
+    out.kind = df.bc ? 'spread box beam, type (b) / (c)' : fg ? `type (${fg.type}) adjacent ${fg.kind || 'beams'}` : nx ? 'NEXT F per stem, type (k)' : next ? 'NEXT double tee, types (i) / (j)' : 'I-girder / bulb tee, type (k)';
     out.entered = ld.dfAuto === false;
     const it = (key, name, sym, unit, d, value, lo, hi, table, o) => items.push(Object.assign({ key, name, sym, unit, d, value, lo, hi, ok: inR(value, lo, hi), table, level: 'fail' }, o || {}));
-    if (fg) {
+    if (df.bc) {   // LLSH-BC (2026-12-11): a spread box beam, type (b) / (c) (engine/lldf-shared.js; shared/lldf.js SPREADR)
+      const b = df.bc, TB = 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 (b, c)';
+      it('S', 'Beam spacing', 'S', 'ft', 3, b.S, 6.0, 18.0, TB, b.tooWide ? { level: 'note', lever: true, link: 'ld.bc.lev1.g', note: 'S > 18.0 ft: the lever rule is used (Table 4.6.2.2.2b-1, types b, c).' } : null);
+      it('L', 'Span length', 'L', 'ft', 2, b.L, 20, 140, TB);
+      it('d', 'Beam depth', 'd', 'in', 1, b.d, 18, 65, TB);
+      it('Nb', 'Number of beams', 'N_b', '', 0, b.p.Nb, 3, Infinity, TB);
+      if (df.ext) it('de', 'Exterior web to the barrier face', 'd_e', 'ft', 3, +ld.de || 0, 0, 4.5, 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1 (b, c)',
+        (+ld.de || 0) < 0 ? { level: 'warn', note: 'Below 0: taken as 0 in the correction factors e (shared/lldf.js, as the LLDF app); the lever rule uses the actual d_e.' } : null);
+      it('th', 'Skew of the supports', 'θ', '°', 1, th, 0, 60, TK.skew, { note: 'Above 60° the equations take θ = 60°.' });
+    } else if (fg) {
       const L = window.PSBLldfFG.LIM;
       it('b', 'Beam width', 'b', 'in', 1, fg.b, L.b[0], L.b[1], 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1');
       it('L', 'Span length', 'L', 'ft', 2, fg.L, L.L[0], L.L[1], TK.int);

@@ -38,8 +38,11 @@
     const FG = W.PSBLldfFG; if (FG && FG.isFG && FG.isFG(g)) return false;
     return +inp.ts > 0 && isNum(+inp.L) && +inp.L > 0;
   }
+  /* isSpread(inp): a spread box beam (LLSH-BC: the MassDOT B36 / B48 spread boxes, engine/sections.js family 'spread') */
+  function isSpread(inp) { const S = W.PSBSections; return !!(inp && S && S.MD && Object.prototype.hasOwnProperty.call(S.MD, inp.girder) && S.MD[inp.girder].src && S.MD[inp.girder].src.fam === 'spread'); }
   function adjust(df0, inp, g, cp) {
     if (!applies(df0, inp, g)) return df0;
+    if (isSpread(inp)) return adjustBC(df0, inp, g, cp);
     const SL = W.SharedLLDF, q = inp.lever, ext = !!df0.ext, Nb = q.Nb;
     const isExtJ = j => j === 0 || j === Nb - 1;
     const j = ext ? q.j : (isExtJ(q.j) ? q.jInt : q.j);
@@ -83,12 +86,52 @@
     out.dfm = out.dfmRaw * skM; out.dfv = out.dfvRaw * skV;
     return out;
   }
+
+  /* LLSH-BC: a spread box beam as cross-section type (b) / (c) of Table 4.6.2.2.1-1 (shared/lldf.js memberDF, type 'bc'): interior Tables
+     4.6.2.2.2b-1 / 4.6.2.2.3a-1 (S > 18 ft: the lever rule); exterior Tables 4.6.2.2.2d-1 / 4.6.2.2.3b-1, one lane the lever rule (m = 1.2),
+     two or more lanes e g_interior with e_M = 0.97 + d_e / 28.5, e_V = 0.80 + d_e / 10 (d_e not less than 0); no rigid-section check (it is
+     for steel beam-slab bridges, C4.6.2.2.2d). Skew: r_M = min(1.0, 1.05 − 0.25 tanθ) (Table 4.6.2.2.2e-1, types b, c) and
+     c_V = 1 + √(L d / 12) / (6 S) tanθ (Table 4.6.2.2.3c-1, types b, c), S this girder line's own spacing. d = the beam depth h. */
+  function adjustBC(df0, inp, g, cp) {
+    const SL = W.SharedLLDF, q = inp.lever, ext = !!df0.ext, Nb = q.Nb;
+    const isExtJ = j => j === 0 || j === Nb - 1;
+    const j = ext ? q.j : (isExtJ(q.j) ? q.jInt : q.j);
+    if (!(j >= 0 && j < Nb) || isExtJ(j) !== ext) return df0;
+    const de = +inp.loads.de || 0, th = Math.min(Math.abs(+inp.loads.skew || 0), 60);
+    const p = { type: 'bc', L: +inp.L, spans: [+inp.L], ts: +inp.ts, depth: +g.h, skew: th, skewV: null, OL: q.OL, OR: q.OR, rL: q.rL, rR: q.rR, Nb,
+      spacings: q.spacings.slice(), I: 0, A: 0, eg: 0, n: 1, boxB: 0, boxI: 0, boxJ: 0, truckGaps: [] };   // no pedLane: RIDOT's case 2 (engine/ridotsw.js pedAdjust) adds the pedestrian lane to the lever rule after
+    if (ext && j === 0) p.rL = p.OL - de; else if (ext && j === Nb - 1) p.rR = p.OR - de;
+    if (Math.abs(SL.memberSpacing(p, j) - (+inp.S)) > 1e-9 || SL.inputErrors(p).length) return df0;
+    const geo = SL.geometry(p), sk = SL.skewFactors(p, geo, null), md0 = SL.memberDF(p, geo, null, NOSKEW, j), md = SL.memberDF(p, geo, null, sk, j);
+    const skM = sk.scfM, skV = md.fV;
+    const sh = { method: md.method, type: 'bc', NL: geo.NL, laneW: geo.laneW, roadway: geo.roadway, twoHalf: geo.twoHalf, Wdeck: geo.Wdeck,
+      eng: { dfm: df0.dfm, dfv: df0.dfv, rigid: df0.rigid, rigidNL: df0.rigidNL, dfmRaw: df0.dfmRaw, dfvRaw: df0.dfvRaw, skM: df0.skM, skV: df0.skV } };
+    const out = Object.assign({}, df0, { sh, skM, skV, th, lever: 0, eM: 0, eV: 0, rigid: 0, rigidNL: 0, rigid1: 0 });
+    delete out.lv; delete out.rigidX; delete out.deLim;
+    // df.bc: what the worked steps (engine/worked.js, SharedLLDF.steps.other) and the Loads & LLDF card read
+    out.bc = { p, geo, sk, md, d: +g.h, S: +inp.S, L: +inp.L, th, tooWide: !!md.tooWide, sp: md.sp, fV: md.fV, j };
+    const r = md0.r;
+    if (!ext) {
+      Object.assign(out, { m1: r.mom1, m2: r.mom2, v1: r.shr1, v2: r.shr2 });
+      out.dfmRaw = Math.max(out.m1, out.m2); out.dfvRaw = Math.max(out.v1, out.v2);
+    } else {
+      const l1 = md0.lever1 ? md0.lever1.df : 0;
+      Object.assign(out, { m1: md0.sp.mom1, m2: md0.sp.mom2, v1: md0.sp.shr1, v2: md0.sp.shr2, lever: l1, eM: md0.eM, eV: md0.eV, tM: md0.mE, tV: md0.vE, deBC: md0.de });
+      out.dfmRaw = Math.max(l1, md0.mE); out.dfvRaw = Math.max(l1, md0.vE);
+    }
+    out.dfm = out.dfmRaw * skM; out.dfv = out.dfvRaw * skV;
+    return out;
+  }
   /* note(df): the text of the Loads & LLDF tab / report (where the factors come from) */
   function note(df) {
     const s = df && df.sh; if (!s) return '';
+    if (s.type === 'bc') return `Spread box beam: cross-section type (b) / (c) of Table 4.6.2.2.1-1 (AASHTO LRFD 10th Ed.), from the suite's shared live-load distribution engine (shared/lldf.js, as the LLDF app), on the real girder lines, overhangs and traffic faces: method ${s.method}. ` +
+      `Interior: Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1 (d = the box depth h; S > 18 ft: the lever rule); exterior: one lane the lever rule (m = 1.2), two or more lanes e g_interior with e_M = 0.97 + d_e/28.5, e_V = 0.80 + d_e/10 (d_e not less than 0; Tables 4.6.2.2.2d-1 / 4.6.2.2.3b-1); no rigid-section check (C4.6.2.2.2d: steel beam-slab bridges). ` +
+      `N_L = ${s.NL} design lane${s.NL === 1 ? '' : 's'} from the clear roadway w = ${s.roadway.toFixed(2)} ft (Art. 3.6.1.1.1). Skew: r_M = min(1.0, 1.05 − 0.25 tanθ) (Table 4.6.2.2.2e-1), c_V = 1 + √(L d/12)/(6 S) tanθ with this girder line's own S (Table 4.6.2.2.3c-1). ` +
+      `The moved engine's type (k) factors (not used; before LLSH-BC spread boxes took type (k)): DF_M = ${s.eng.dfm.toFixed(4)}, DF_V = ${s.eng.dfv.toFixed(4)}.`;
     return `Distribution factors of this girder line from the suite's shared live-load distribution engine (shared/lldf.js, as the LLDF app and the Steel Bridge app; AASHTO LRFD 10th Ed. Art. 4.6.2.2), on the real girder lines, overhangs and traffic faces: method ${s.method}. ` +
       `N_L = ${s.NL} design lane${s.NL === 1 ? '' : 's'} from the clear roadway w = ${s.roadway.toFixed(2)} ft (Art. 3.6.1.1.1: INT(w/12)${s.twoHalf ? '; 20 to 24 ft: two lanes, each w/2' : ''}); the lever rule and the rigid section load 1 to N_L lanes. ` +
       'The skew factors r_M and c_V use this girder line\'s own spacing S (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1).';
   }
-  W.PSBLldfShared = { adjust, applies, note };
+  W.PSBLldfShared = { adjust, applies, note, isSpread };
 })();

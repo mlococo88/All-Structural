@@ -170,6 +170,24 @@
       note: 'b_max: the widest of the top flange, bottom flange and section widths.' }, wj.bMax > 0 ? wj.Iweak / (wj.bMax / 2) : 0);
   }
 
+  /* LLSH-BC (2026-12-11, engine/lldf-shared.js): a spread box beam as type (b) / (c): the worked steps of shared/lldf.js (SharedLLDF.steps.other,
+     the LLDF app's Report steps, on this girder line's own numbers df.bc), ids ld.m1 … ld.v2 (the interior equations), ld.skM / ld.skV (r_M, c_V)
+     and ld.bc.* (the rest); then g_M / g_V before skew (ld.dfmRaw / ld.dfvRaw) as for the other types */
+  function bcSteps(add, inp, R) {
+    const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df, b = df.bc, MAP = { mom1: 'm1', mom2: 'm2', shr1: 'v1', shr2: 'v2', rM: 'skM', rV: 'skV' };
+    add({ id: 'bc.type', label: 'Cross-section type (Table 4.6.2.2.1-1): (b) / (c), spread box beams with a cast-in-place concrete deck', sym: 'd', eq: 'h', sub: '', value: b.d, unit: 'in', d: 2, ref: A10 + 'Table 4.6.2.2.1-1',
+      note: `d: the depth of the beam, the box depth h (Section properties tab). L = ${n(b.L, 2)} ft, S = ${n(b.S, 3)} ft (this girder line's own spacing), N_b = ${b.p.Nb}; N_L = ${df.sh.NL} lane${df.sh.NL === 1 ? '' : 's'} from the clear roadway w = ${n(df.sh.roadway, 2)} ft (Art. 3.6.1.1.1).` });
+    window.SharedLLDF.steps.other(b.p, b.geo, b.sk, b.md, { add: o => add(Object.assign({}, o, { id: MAP[o.id] || 'bc.' + o.id })) });
+    if (df.ext) {
+      add({ id: 'dfmRaw', label: 'Exterior moment DF before skew', sym: 'g_{M}', eq: '\\max(g_{lever},\\ g_{M2,ext})', sub: `\\max(${n(df.lever, 4)}, ${n(df.tM, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2d-1',
+        note: 'Type (b) / (c): no rigid-section check (Art. 4.6.2.2.2d, C4.6.2.2.2d: for steel beam-slab bridges).' }, Math.max(df.lever, df.tM));
+      add({ id: 'dfvRaw', label: 'Exterior shear DF before skew', sym: 'g_{V}', eq: '\\max(g_{lever},\\ g_{V2,ext})', sub: `\\max(${n(df.lever, 4)}, ${n(df.tV, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3b-1' }, Math.max(df.lever, df.tV));
+    } else {
+      add({ id: 'dfmRaw', label: 'Interior moment DF before skew', sym: 'g_{M}', eq: '\\max(g_{M,1}, g_{M,2})', sub: `\\max(${n(df.m1, 4)}, ${n(df.m2, 4)})`, value: df.dfmRaw, unit: '', d: 4 }, Math.max(df.m1, df.m2));
+      add({ id: 'dfvRaw', label: 'Interior shear DF before skew', sym: 'g_{V}', eq: '\\max(g_{V,1}, g_{V,2})', sub: `\\max(${n(df.v1, 4)}, ${n(df.v2, 4)})`, value: df.dfvRaw, unit: '', d: 4 }, Math.max(df.v1, df.v2));
+    }
+  }
+
   /* PS-35 (engine/lldf-fg.js): the type (f) / (g) distribution factors of a box beam or a voided slab, worked (the values are R.df's) */
   function fgSteps(add, inp, R) {
     // NL1-FG: the steps g_M / g_V show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
@@ -299,6 +317,7 @@
     // distribution factors (pbd-lldf-flexure.js distFactors; PS-35: a box beam or voided slab, types (f) / (g), engine/lldf-fg.js)
     // NX-1 (2026-11-25): a NEXT F with a cast-in-place deck, per stem as type (k) (engine/lldf-next.js): its steps ld.nx.*, dfmRaw, dfvRaw, skM, skV
     if (df.pci && window.PSBPcine) window.PSBPcine.dfSteps(add, inp, R, { n, g, par }); else   // PCINE-SDB-2: PCI DB 06, steps ld.pc.df.*
+    if (df.bc && window.SharedLLDF) bcSteps(add, inp, R); else   // LLSH-BC: a spread box beam, type (b) / (c), steps of shared/lldf.js
     if (df.fg) fgSteps(add, inp, R); else if (df.nx && window.PSBLldfNext) window.PSBLldfNext.steps(add, inp, R, { n, g, par }); else {
     const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df;   // NL1 (engine/rigid.js oneLane): the steps g_M / g_V below show the rule of two or more lanes; the one-lane values follow (ld.nl1.*)
     const ts = +inp.ts, Sx = df.isNext ? df.Sf : inp.S;
@@ -390,6 +409,9 @@
           add({ id: 'nl1.gM', label: 'Interior NEXT beam: moment DF before skew, one design lane (two interior stems)', sym: 'g_{M}', eq: '2\\,g_{M1,st}', sub: `2(${n(x.m1, 4)})`, value: df.dfmRaw, unit: 'lanes', d: 4, ref: refN, note: why }, 2 * x.m1);
           add({ id: 'nl1.gV', label: 'Interior NEXT beam: shear DF before skew, one design lane (two interior stems)', sym: 'g_{V}', eq: '2\\,g_{V1,st}', sub: `2(${n(x.v1, 4)})`, value: df.dfvRaw, unit: 'lanes', d: 4, ref: refN }, 2 * x.v1);
         }
+      } else if (df.ext && df.bc) {   // LLSH-BC: a spread box beam (type b / c): the lever rule only (no rigid section)
+        add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: 'g_{lever}', sub: n(df.lever, 4), value: df.dfmRaw, unit: '', d: 4, ref, note: why }, df.lever);
+        add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: 'g_{lever}', sub: n(df.lever, 4), value: df.dfvRaw, unit: '', d: 4, ref }, df.lever);
       } else if (df.ext) {
         add({ id: 'nl1.gM', label: 'Exterior moment DF before skew, one design lane (N_L = 1)', sym: 'g_{M}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfmRaw, unit: '', d: 4, ref, note: `R_1: the rigid section with one lane (m = 1.2). ${why}` }, Math.max(df.lever, df.rigid1));
         add({ id: 'nl1.gV', label: 'Exterior shear DF before skew, one design lane (N_L = 1)', sym: 'g_{V}', eq: '\\max(g_{lever},\\ R_{1})', sub: `\\max(${n(df.lever, 4)}, ${n(df.rigid1, 4)})`, value: df.dfvRaw, unit: '', d: 4, ref }, Math.max(df.lever, df.rigid1));

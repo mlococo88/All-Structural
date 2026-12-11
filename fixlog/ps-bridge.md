@@ -12520,3 +12520,27 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - the no-change cases;
   - the hand check;
   - the step pairs.
+
+## 2026-12-11 — LLSH-BC — spread box beams as cross-section type (b) / (c) from shared/lldf.js   [§4 CALCULATION CHANGE: MassDOT B36 / B48 spread boxes with a complete cross-section]
+- **Request:** engineer, 2026-12-11: "I want to use the shared lldf app code" (item 5 of the LLDF parity comparison: the spread boxes took type (k)).
+- **Where:**
+  - `engine/lldf-shared.js`: new `isSpread(inp)` (library family 'spread', engine/sections.js) and `adjustBC(df0, inp, g, cp)`; `adjust` calls it first for a spread box. It builds the shared input p = { type: 'bc', depth: g.h, skew: θ, … the same girder lines, overhangs and traffic faces as LLSH-K }, then `SharedLLDF.memberDF` without skew (m1 … v2, lever, e_M, e_V, the two-or-more-lanes terms tM / tV) and with `skewFactors` (r_M = sk.scfM, c_V = md.fV). Sets df.bc (the record the steps read) and df.sh.type = 'bc'; lever, rigid, rigidNL, rigid1 = 0 where they do not apply.
+  - `engine/worked.js`: new `bcSteps(add, inp, R)` (anchor `/* LLSH-BC (2026-12-11, engine/lldf-shared.js)`), the steps of `SharedLLDF.steps.other` with ids mom1 → ld.m1, mom2 → ld.m2, shr1 → ld.v1, shr2 → ld.v2, rM → ld.skM, rV → ld.skV, the rest ld.bc.*, then ld.dfmRaw / ld.dfvRaw. The NL1 one-lane block: an exterior spread box takes g_lever (no R₁).
+  - `engine/ridotsw.js` `pedAdjust`: for df.bc no rigid section (`rg = { R: 0, … }`) and tM / tV = df.tM / df.tV.
+  - `engine/applicability.js`: family 'bc' with 6.0 ≤ S ≤ 18.0 ft (above: lever rule, a note), 20 ≤ L ≤ 140 ft, 18 ≤ d ≤ 65 in, N_b ≥ 3, 0 ≤ d_e ≤ 4.5 ft (below 0: a warning, e takes 0), θ ≤ 60°.
+  - `ui/loads.js`: the card "spread box beam, type (b) / (c)" with note `#bcNote` (`PSBLldfShared.note`). `engine/sections.js` the spread-box section note names the new type.
+- **Before:** the frozen engine's type (k) (I-girder) equations (Tables 4.6.2.2.2b-1 … 3b-1 for (k), K_g, the rigid section), with the type (k) skew factors.
+- **After:** AASHTO type (b)/(c):
+  - interior g_M1 = (S/3.0)^0.35 (S d / 12.0 L²)^0.25, g_M2 = (S/6.3)^0.6 (S d / 12.0 L²)^0.125, g_V1 = (S/10)^0.6 (d / 12.0 L)^0.1, g_V2 = (S/7.4)^0.8 (d / 12.0 L)^0.1 (S > 18 ft: the lever rule);
+  - exterior: one lane the lever rule (m = 1.2); two or more e g_interior, e_M = 0.97 + d_e/28.5, e_V = 0.80 + d_e/10 (d_e ≥ 0); no rigid section;
+  - skew r_M = min(1.0, 1.05 − 0.25 tanθ), c_V = 1 + √(L d / 12) / (6 S) tanθ (S this line's own spacing);
+  - fatigue (pbd-compute.js, LLSH-FAT): r_M g₁ / 1.2 with these g₁.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table 4.6.2.2.1-1 (types b, c), Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1; Art. 3.6.1.1.1 (N_L).
+- **Check case:** MassDOT B36-33 spread (d = 33 in), 5 girders at 9 ft, overhangs 3 ft, traffic faces 1.5 ft (d_e = 1.5 ft), L = 90 ft, no skew.
+  - S d / 12 L² = 9(33) / (12 · 8100) = 0.0030556. g_M1 = 3^0.35 (0.0030556)^0.25 = 0.4554, g_M2 = (9/6.3)^0.6 (0.0030556)^0.125 = 0.6006; g_V1 = 0.6888, g_V2 = (9/7.4)^0.8 (33/1080)^0.1 = 0.8251.
+  - Interior G3: DF_M 0.6821 → 0.6006, DF_V 0.8839 → 0.8251, DF_fat 0.3978 → 0.2878.
+  - Exterior G1: lever 1.2 (0.5 · 8.5/9 + 0.5 · 2.5/9) = 0.7333; e_M = 1.0226, e_V = 0.95; DF_M 0.7778 → max(0.7333, 1.0226 · 0.6006) = 0.7333; DF_V 0.7778 → max(0.7333, 0.95 · 0.8251) = 0.7839.
+  - B48-42 at 10 ft, L 110: interior DF_M 0.7469 → 0.6354, DF_V 0.9517 → 0.9013; exterior DF_V 0.8200 → 0.8563.
+  - Skew 35° (B36-33): r_M = 1.05 − 0.25 tan 35° = 0.8749 (type k: 0.9544), c_V interior 1.2040 (type k: 1.1427); G3 DF_M 0.6510 → 0.5255, DF_V 1.0100 → 0.9934.
+- **How verified:** `tests/engine/psbridge-llshbc.test.mjs` (every line of 8 bridges, skew 0/20/35/50°, = SharedLLDF.computeBridge type 'bc' to 1e-12, fatigue = shared fatM; the hand check; the steps and the applicability family), `tests/smoke/ps-bridge-llshbc.mjs` (the page: the card, the steps, the Report, 0 console errors).
+
