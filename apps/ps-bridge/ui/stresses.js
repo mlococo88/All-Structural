@@ -96,7 +96,9 @@
       : [['M<sub>fat</sub> per lane / DF<sub>fat</sub>', `${ev('fat.Mfat', 1, 'kip-ft')} / ${ev('fat.dfFat', 4)} ${wk('st.fat.df')}`], ['M<sub>fat</sub> per girder with IM', `${ev('fat.Mfat1', 1, 'kip-ft')} ${wk('st.fat.M1')}`]];
     const rB = FQ ? (FQ.off ? [['Deck bars over the pier', `not checked: enter A<sub>s</sub> over the pier (Settings, Continuity) ${wk('st.fat.bar')}`]]
       : [['Deck bars over the pier: range / threshold', `${ev('fat.pier.rng', 2)} / ${ev('fat.pier.TH', 2, 'ksi')} ${wk('st.fat.bar.rng')}`], ...(fb ? [['Ratio (deck bars)', `<b>${ev(`checks.${fb.i}.r`, 3)}</b> ${fb.c.pass ? 'PASS' : 'FAIL'}`]] : [])]) : [];
-    h += k.card('Fatigue I (5.5.3)', k.kv([...r0,
+    // LLSH-FAT (2026-12-11): the fatigue factor carries the skew reduction r_M (engine/fatskew.js); stated under the card
+    const fsk = F.rM ? `<p class="note" id="fatSkNote">DF<sub>fat</sub> = r<sub>M</sub> g<sub>1</sub> / 1.2 = ${k.fx(F.rM, 4)} × ${k.fx(F.dfFat0, 4)}: the one-lane moment factor with the multiple presence factor 1.2 removed (Art. 3.6.1.4.3b) carries the skew reduction r<sub>M</sub> of the moment factors (Art. 4.6.2.2.2e), as the shared live-load distribution engine (shared/lldf.js) applies it. ${wk('st.fat.df')}</p>` : '';
+    h += k.card('Fatigue I (5.5.3)', fsk + k.kv([...r0,
       ['Bottom fibre, permanent / under Fatigue I', `${ev('fat.fbPerm', 3)} / ${ev('fat.fbMinFat', 3, 'ksi')} ${wk('st.fat.fbMin')}`], ['Cracking trigger 0.095√f′<sub>c</sub>', `${ev('fat.frFat', 3, 'ksi')}: ${F.cracksFat ? 'cracked' : 'uncracked'} ${wk('st.fat.fr')}`],
       ['Strand stress range / limit', `${ev('fat.dfStrand', 2)} / ${ev('fat.fatLimit', 1, 'ksi')} ${wk('st.fat.dfs')}`], ...(fs ? [['Ratio (strand)', `<b>${ev(`checks.${fs.i}.r`, 3)}</b> ${fs.c.pass ? 'PASS' : 'FAIL'}`]] : []),
       ['Concrete, top / bottom', `${ev('fat.conc.top', 3)} / ${ev('fat.conc.bot', 3, 'ksi')} ${wk('st.fat.cTop')}`], ['Limit 0.40 f′<sub>c</sub>', ev('fat.conc.lim', 3, 'ksi')], ...(fcq ? [['Ratio (concrete)', `<b>${ev(`checks.${fcq.i}.r`, 3)}</b> ${fcq.c.pass ? 'PASS' : 'FAIL'}`]] : []), ...rB])

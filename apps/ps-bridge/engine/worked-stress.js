@@ -142,7 +142,7 @@
 
   /* ---------- Stresses (5.9.2.3): limits, the governing fibre stresses, 5.12.3.3.5 at the interior supports, Fatigue I, crack control ---------- */
   function stresses(inp, R) {
-    const { kit, n, g, par } = PW(), K = kit('st'), add = K.add;
+    const { kit, n, g, par } = PW(), K = kit('st'); let add = K.add;   // let: LLSH-FAT wraps it for the fatigue factor step
     const G = R.g, cp = R.cp, ss = R.ss, lim = R.lim, m = inp.mat, L = R.L, own = ownOf(R), mLL = own.mLL, gl = +inp.opt.gLLs3;
     const sq = Math.sqrt, fci = +m.fci, fc = +m.fc;
     // limits
@@ -241,6 +241,10 @@
     const F = R.fat, mid = R.grid[near(R.grid, L / 2)], PeM = ss.at(L / 2).Aps * R.fpe;
     add({ id: 'fat.Mfat', label: F.cont ? 'Fatigue truck moment at midspan of a simple span, one lane, no IM (for comparison; not used on the continuous unit)' : 'Fatigue truck moment at midspan, one lane, no IM', sym: 'M_{fat}', value: F.Mfat, unit: 'kip-ft', d: 1, ref: A10 + '3.6.1.4.1', note: 'Design truck with a constant 30 ft rear axle spacing, no lane load (by search along the span).' }, undefined, 'fat.Mfat');
     const L0 = R.df, dfA = inp.loads.dfAuto;
+    // LLSH-FAT (2026-12-11, §4; engine/fatskew.js): with the skew reduction (R.fat.rM) the factor below is worked before it (step fat.dfg, its
+    // value R.fat.dfFat0), then DF_fat = r_M g_fat (step fat.df); without it: the steps as before
+    const rMf = F.rM, add0 = add;
+    if (rMf) add = (o, e, p) => (o.id === 'fat.df' ? add0(Object.assign({}, o, { id: 'fat.dfg', sym: 'g_{fat}', label: o.label.replace('Fatigue distribution factor', 'Fatigue factor before the skew reduction'), value: F.dfFat0 }), e, undefined) : add0(o, e, p));
     if (+inp.loads.fatM > 0) add({ id: 'fat.df', label: 'Fatigue distribution factor (entered)', sym: 'DF_{fat}', value: F.dfFat, unit: '', d: 4, note: 'Entered on the Loads tab.' }, undefined, 'fat.dfFat');
     else if (dfA && L0.ext && L0.fg) add({ id: 'fat.df', label: 'Fatigue distribution factor, exterior box beam / voided slab (one lane, m = 1.2 removed; types (f) / (g), PS-35)', sym: 'DF_{fat}', eq: '\\frac{e_{M1}\\,g_{M1}}{1.2}', sub: `\\frac{${n(L0.fg.eM1, 4)}(${n(L0.m1, 4)})}{1.2}`, value: F.dfFat, unit: '', d: 4, ref: A10 + '3.6.1.1.2, Table 4.6.2.2.2d-1' }, L0.fg.eM1 * L0.m1 / 1.2, 'fat.dfFat');
     else if (dfA && L0.nx && L0.ext) add({ id: 'fat.df', label: 'Fatigue distribution factor, exterior NEXT F beam (one lane, m = 1.2 removed; per stem, NX-1)', sym: 'DF_{fat}', eq: '\\frac{\\max(g_{lever},\\,R_{1})_{ext\\,stem} + g_{M1,int\\,stem}}{1.2}', sub: `\\frac{\\max(${n(L0.nx.lever, 4)},\\,${n(L0.nx.rigid1, 4)}) + ${n(L0.nx.m1, 4)}}{1.2}`, value: F.dfFat, unit: '', d: 4, ref: A10 + '3.6.1.1.2, 4.6.2.2.2d, Table 4.6.2.2.2b-1' }, (Math.max(L0.nx.lever, L0.nx.rigid1) + L0.nx.m1) / 1.2, 'fat.dfFat');
@@ -248,6 +252,8 @@
     else if (dfA && L0.ext) add({ id: 'fat.df', label: 'Fatigue distribution factor, exterior girder (one lane, m = 1.2 removed)', sym: 'DF_{fat}', eq: '\\frac{\\max(g_{lever},\\,g_{rigid,1})}{1.2}', sub: `\\frac{\\max(${n(L0.lever, 4)},\\,${n(L0.rigid1 || 0, 4)})}{1.2}`, value: F.dfFat, unit: '', d: 4, ref: A10 + '3.6.1.1.2, 4.6.2.2.2d' }, Math.max(L0.lever, L0.rigid1 || 0) / 1.2, 'fat.dfFat');
     else if (dfA) add({ id: 'fat.df', label: 'Fatigue distribution factor (one lane, m = 1.2 removed)', sym: 'DF_{fat}', eq: '\\frac{g_{M1}}{1.2}', sub: `\\frac{${n(L0.m1, 4)}}{1.2}`, value: F.dfFat, unit: '', d: 4, ref: A10 + '3.6.1.1.2' }, L0.m1 / 1.2, 'fat.dfFat');
     else add({ id: 'fat.df', label: 'Fatigue distribution factor (entered DF_M, m = 1.2 removed)', sym: 'DF_{fat}', eq: '\\frac{DF_{M}}{1.2}', sub: `\\frac{${n(+inp.loads.dfm, 4)}}{1.2}`, value: F.dfFat, unit: '', d: 4, ref: A10 + '3.6.1.1.2' }, +inp.loads.dfm / 1.2, 'fat.dfFat');
+    if (rMf) { add = add0; add({ id: 'fat.df', label: 'Fatigue distribution factor with the skew reduction of the moment factor', sym: 'DF_{fat}', eq: 'r_{M}\\,g_{fat}', sub: `${n(rMf, 4)}(${n(F.dfFat0, 4)})`, value: F.dfFat, unit: '', d: 4, ref: A10 + '3.6.1.4.3b, 4.6.2.2.2e',
+      note: 'The one-lane moment factor carries the skew reduction r_M of the Loads & LLDF tab, as the shared live-load distribution engine (shared/lldf.js) applies it (LLSH-FAT).' }, rMf * F.dfFat0, 'fat.dfFat'); }
     // CFAT (2026-12-10, §4): on the continuous unit, the steps of engine/contfat.js; else the simple-span steps as before
     if (!(F.cont && window.PSBContFat && window.PSBContFat.steps(add, R, { n, g, ckIx, inp }))) {
       add({ id: 'fat.M1', label: 'Fatigue moment per girder with IM', sym: 'M_{fat,g}', eq: 'M_{fat}(1.15)\\,DF_{fat}', sub: `${n(F.Mfat, 1)}(1.15)(${n(F.dfFat, 4)})`, value: F.Mfat1, unit: 'kip-ft', d: 1, ref: A10 + 'Table 3.6.2.1-1' }, F.Mfat * 1.15 * F.dfFat, 'fat.Mfat1');
