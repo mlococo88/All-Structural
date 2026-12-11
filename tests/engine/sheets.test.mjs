@@ -65,7 +65,9 @@ function checkSet(P, name) {
     assert.ok(b[2] <= s.tb[0] - 0.3 * k + 1e-6 || b[1] >= s.tb[3] + 0.3 * k - 1e-6, `${name}: ${s.title} clear of the title block (MDSTY)`);   // MDSTY (2026-12-10): the area is L-shaped, the title block in the lower right corner
     const es = inSheet(R, B, s), tb = of(es, 'S-TBLK', 'TEXT').map(e => e.get(1)), bd = of(es, 'S-BRDR', 'POLYLINE').map(box);
     assert.equal(bd.length, 2, `${name}: ${s.title} borders`); close(bd[0].x1 - bd[0].x0, (34 - 0.5) * k, 1e-6, 'sheet width'); close(bd[0].y1 - bd[0].y0, (22 - 0.5) * k, 1e-6, 'sheet height'); close(bd[0].x0, s.ox + 0.25 * k, 1e-6, 'outer border 0.25 in inside the edge');
-    [String(P.project.name).toUpperCase(), s.title, DW.SCALE_NAME[k], `SHEET ${s.n} OF ${B.sheets.length} SHEETS`].forEach(q => assert.ok(tb.includes(X.str(q)), `${name}: ${s.title} title block "${q}" in ${tb.join(' | ')}`));
+    // VEXEL (2026-12-10): a sheet whose elevation has an exaggerated vertical scale (its title says so) reads "AS NOTED" in the title block
+    const vex = es.filter(e => e.type === 'TEXT').some(e => /^VERTICAL SCALE EXAGGERATED/.test(String(e.get(1))));
+    [String(P.project.name).toUpperCase(), s.title, vex ? 'AS NOTED' : DW.SCALE_NAME[k], `SHEET ${s.n} OF ${B.sheets.length} SHEETS`].forEach(q => assert.ok(tb.includes(X.str(q)), `${name}: ${s.title} title block "${q}" in ${tb.join(' | ')}`));
     stats.sheets++; });
   const sh = id => B.sheets.find(s => s.id === id), esOf = id => inSheet(R, B, sh(id));
   // the cover's sheet index lists every sheet
