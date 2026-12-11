@@ -12374,3 +12374,55 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - Span 1 (80 ft, DF_fat 0.4718): strand 2.838 → **3.377 ksi** (the range now includes the negative moment from a truck in span 2: M⁺ 389.1, M⁻ −194.5 kip-ft at x = 45.3 ft); concrete top 0.300 → 0.349, bottom 1.537 → 1.880 ksi; deck bars γ(Δf) 7.62 ksi, f_min 7.44 ksi, (ΔF)_TH 23.27 ksi.
 - **Tests:** `tests/engine/psbridge-cfat.test.mjs` (the hand check, the check case, worked steps = engine, simple span unchanged, no A_s: not checked); `tests/smoke/ps-bridge-cfat.mjs` (the card, the steps, the checks, the report row).
   `tests/engine/psbridge-piercrack.test.mjs` PCR 4 compares the checks with and without `engine/piercrack.js` leaving out 'Fatigue I (deck bars, pier, 5.5.3.2)' (that check reads the module's cracked section; it belongs to contfat.js).
+
+## 2026-12-10 — MDTAB — the MassDOT Part II deck table (Dwg 7.2.2) as the owner's minimum   [new checks; no existing value changes]
+- **Decision:** engineer, 2026-12-10: "I think we should probably add the owner tables … MassDOT tells you what it should be, and I don't want to design it and have it come out less, and then there'd be an issue … more rebar in the deck could change the plastic moment … I'm not sure exactly how it would work. So I would leave that to you."
+  - **How it works:** the table is the owner's minimum. A check fails when the entered deck thickness or bars are less than the table's. The engine's capacities keep using the entered steel, as entered:
+    - deck strip design;
+    - φM_n at the pier;
+    - 5.6.7 crack control;
+    - 5.5.3.2 fatigue.
+
+    More steel than the table is therefore carried through. At the pier, a larger A_s gives a deeper compression block, and c and φ follow from it.
+  - **Not done:** no automatic fill of the bars from the table, and no change to the positive-moment flexure. Deck bars in compression are neglected there, as before.
+- **Source:** MassDOT Bridge Manual Part II (April 2024; the January 2025 Part II has the same sheets):
+  - Dwg 7.2.2 (NEBT beams and 36 in / 48 in box beams);
+  - Dwg 7.2.3 (design assumptions);
+  - Part I 3.5.2.1 (within the tables the deck follows them; outside 5 ft to 15 ft, AASHTO 9.7.3).
+
+  The values are in `shared/owner-geometry.js` `mdDeckBars` (fixlog/shared-owner-geometry.md MDTAB).
+- **Where:**
+  - New `apps/ps-bridge/engine/mddeck.js` (`window.PSBMdDeck`: `apply`, `applies`, `stepsDeck`, `stepsPier`, `NAMES`):
+    - loaded after `engine/contfat.js` in `index.html`;
+    - applied last in `engine/holddown.js` `compute`. Before: `const compute = inp => { const R = compute13(inp); return window.PSBContFat ? … }`. After: that line becomes `compute14`, and `compute` applies `PSBMdDeck.apply` on top.
+  - `engine/worked-hdr.js` `deck()`: the steps dk.md.* before `return K.done()`.
+  - `engine/worked-strength.js` `flexure()`: the steps fx.md.* after the PCR block.
+  - `ui/deck.js`: new card `card-dkmd`.
+  - `ui/flexure.js`: new card `card-fxmd`.
+  - `ui/dash.js`: the Deck group and the Flexure group get the new check names.
+  - `tests/engine/psbridge-model.test.mjs`: the script list.
+- **Applies to:**
+  - owner MassDOT;
+  - girder an NEBT or a MassDOT spread box beam (`PSBOwnerGeo.kindOf`: family `nebt`, or kind `ps-box-spread` with family `spread`);
+  - t_s > 0.
+
+  The row is chosen by this girder's deck design spacing S (inputs.S), rounded up to the next row.
+- **Checks (ratio = table / provided):**
+  - with Deck design on:
+    - 'Deck thickness (MassDOT Part II 7.2.2)': t_tab / t_s;
+    - 'Deck bottom bars (MassDOT Part II 7.2.2)': A_s,tab / (12 A_b / s) of the bottom transverse bars;
+    - 'Deck top bars (MassDOT Part II 7.2.2)': the same for the top bars;
+  - with continuity on:
+    - 'Deck long. bars, pier (MassDOT Part II 7.2.2)': A_s,tab = 2 (0.40) b_eff / 12 against the entered A_s over the pier.
+
+  Outside 5 ft to 15 ft: no check, only a note.
+- **Check case:** MassDOT NEBT 1600, two 100 ft spans continuous, S = 9 ft, t_s = 8 in, b_eff = 108 in.
+  - Table row 9'-0": 8.0 in, #5 at 6 in transverse, #4 at 6 in longitudinal.
+  - A_s,tab = 12 (0.31) / 6 = 0.620 in²/ft against the default bars (0.31 in² at 6 in) 0.620 in²/ft: ratio 1.000, PASS.
+  - Thickness 8 / 8 = 1.000, PASS.
+  - Over the pier: 2 (0.40)(108 / 12) = 7.20 in² against 16 in²: ratio 0.450, PASS.
+  - With t_s 7.5 in, #4 bars (0.20 in²) and A_s 6 in²:
+    - thickness 8 / 7.5 = 1.067, FAIL;
+    - bars 0.62 / 0.40 = 1.550, FAIL;
+    - pier 7.20 / 6 = 1.200, FAIL.
+- **Tests:** `tests/engine/psbridge-mddeck.test.mjs`, `tests/smoke/ps-bridge-mddeck.mjs`.

@@ -139,6 +139,8 @@
           ok: kM >= 0 ? R.checks[kM].pass : undefined, note: kM >= 0 ? 's: the bar spacing entered (Bridge layout tab, continuity card).' : 'Reported only: 5.6.7 does not apply (f_t ≤ 0.80 f_r).' }, pc.s / pc.smax);
         else add({ id: 'pcr.none', label: 'Deck bar spacing over the pier', sym: 's', value: 'not entered', unit: '', note: 'Enter the spacing on the Bridge layout tab, continuity card, to check it against s_max (no check until then).' });
       }
+      // MDTAB (2026-12-10): the longitudinal deck bars over the pier against the MassDOT Part II table (engine/mddeck.js)
+      if (window.PSBMdDeck) window.PSBMdDeck.stepsPier(add, R, { n, ckIx });
       const q = c.conn;
       if (q) {
         const pC = q.mll > 0 ? PLp(R, 'Mpos', q.x) / 12 : 0;

@@ -108,6 +108,9 @@
   const compute13 = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
   // CFAT (2026-12-10, engineer: fatigue on the continuous span, and the deck bars over the pier; §4): Fatigue I from the continuous unit's
   // fatigue-truck envelope and the 5.5.3.2 check of the deck bars over the pier (engine/contfat.js); simple spans: the result as before
-  const compute = inp => { const R = compute13(inp); return window.PSBContFat ? window.PSBContFat.apply(inp, R) : R; };
+  const compute14 = inp => { const R = compute13(inp); return window.PSBContFat ? window.PSBContFat.apply(inp, R) : R; };
+  // MDTAB (2026-12-10, engineer: "add the owner tables"): the MassDOT Part II deck table (Dwg 7.2.2) as the owner's minimum for NEBT and
+  // spread box beams: the deck thickness, the transverse bars and the longitudinal bars over the pier against the table (engine/mddeck.js)
+  const compute = inp => { const R = compute14(inp); return window.PSBMdDeck ? window.PSBMdDeck.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();
