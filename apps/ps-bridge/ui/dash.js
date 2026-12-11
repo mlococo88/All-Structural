@@ -37,8 +37,8 @@
     { id: 'rel', name: 'Release stresses', tab: 'str', checks: [['Release comp', 'st.rc'], ['Release tens', 'st.rt'], ['Release tens (+M, bot)', 'st.rtb']] },
     { id: 'srv', name: 'Service stresses', tab: 'str', checks: [['Srv comp (perm)', 'st.s1'], ['Srv comp (full)', 'st.s2'], ['Srv tens (top)', 'st.s2t'], ['Srv III tens', 'st.s3'], ['Deck comp', 'st.dk'],
       ['Srv III top tens (pier, 5.12.3.3.5)', 'st.pier.s3TopN'], ['Top tens. steel (pier, 5.12.3.3.5)', 'st.pier.AsTop'], ['Srv comp (bot, −M, 5.12.3.3.5)', 'st.pier.fBot']] },
-    { id: 'fat', name: 'Fatigue I', tab: 'str', checks: [['Fatigue I (strand)', 'st.fat.dfs'], ['Fatigue I (concrete, 5.5.3.1)', 'st.fat.cTop']] },
-    { id: 'flex', name: 'Flexure', tab: 'flex', checks: [['Flexure', 'fx.gov'], ['Min reinf', 'fx.min.r'], ['Neg flexure (pier)', 'fx.pier.r'], ['Pos. moment connection (5.12.3.3.8)', 'fx.conn.r'], ['Deck crack control (pier, 5.6.7)', 'fx.pcr.r'], ['Deck bar stress (pier, 5.6.7)', 'fx.pcr.fssr']] },   // PCR (2026-12-03)
+    { id: 'fat', name: 'Fatigue I', tab: 'str', checks: [['Fatigue I (strand)', 'st.fat.dfs'], ['Fatigue I (concrete, 5.5.3.1)', 'st.fat.cTop'], ['Fatigue I (deck bars, pier, 5.5.3.2)', 'st.fat.bar.rng']] },
+    { id: 'flex', name: 'Flexure', tab: 'flex', checks: [['Flexure', 'fx.gov'], ['Min reinf', 'fx.min.r'], ['Neg flexure (pier)', 'fx.pier.r'], ['Deck long. bars, pier (MassDOT Part II 7.2.2)', 'fx.md.lg'], ['Pos. moment connection (5.12.3.3.8)', 'fx.conn.r'], ['Deck crack control (pier, 5.6.7)', 'fx.pcr.r'], ['Deck bar stress (pier, 5.6.7)', 'fx.pcr.fssr']] },   // PCR (2026-12-03)
     { id: 'shear', name: 'Shear', tab: 'shear', checks: [['Shear', 'sh.gov'], ['Stirrup spacing (5.7.2.5, 5.7.2.6)', 'sh.spr'], ['Long. reinf (5.7.3.5)', 'sh.Tr'], ['Interface shear (5.7.4)', 'sh.ifr']] },   // SH-SP (2026-11-25): the spacing check
     { id: 'end', name: 'End zone & hold-down', tab: 'end', checks: [['Splitting steel (5.9.4.4)', 'ez.dc'], ['Confinement steel (5.9.4.4.2)', 'ez.conf.gov'], ['Release tens. steel (5.9.2.3.1b)', 'ez.rel.dc'],
       ['Hold-down force (MassDOT 3.7.2.2)', 'ez.hd.r'], ['Hold-down force (CTDOT 5.9.1.6)', 'ez.hd.r'], ['Hold-down force (PS-10)', 'ez.hd.r'], ['Debonded strands (CTDOT 5.9.4.3.3)', 'ez.db.r']] },
@@ -51,7 +51,7 @@
     { id: 'uf', name: 'Future utility allowance absent', tab: 'lds', checks: [] },
     { id: 'camb', name: 'Camber & deflection', tab: 'camb', checks: [['LL deflection', 'cb.ll.r']] },
     { id: 'hand', name: 'Handling', tab: 'hand', off: 'loads', checks: [['Lifting stress', 'hn.lift.r'], ['Lifting FS (crack, screening)', 'hn.FSl.r'], ['Hauling FS (crack, screening)', 'hn.FSh.r'], ['Lifting compression (handling)', 'hn.cmp.lift'], ['Hauling compression (handling)', 'hn.cmp.haul'], ['Hauling tension (handling)', 'hn.haul.r']] },
-    { id: 'deck', name: 'Deck', tab: 'deck', off: 'dd', checks: [['Deck +M', 'dk.pos.r'], ['Deck −M', 'dk.neg.r'], ['Deck overhang', 'dk.oh.r']] },
+    { id: 'deck', name: 'Deck', tab: 'deck', off: 'dd', checks: [['Deck +M', 'dk.pos.r'], ['Deck −M', 'dk.neg.r'], ['Deck overhang', 'dk.oh.r'], ['Deck thickness (MassDOT Part II 7.2.2)', 'dk.md.t'], ['Deck bottom bars (MassDOT Part II 7.2.2)', 'dk.md.b'], ['Deck top bars (MassDOT Part II 7.2.2)', 'dk.md.p']] },
     // the owner's limits (engine PBD-E checks): on the Owner rules input tab (input: the tab; each check's st = its row of the rules table):
     // the material limits and (2026-11-13) the RIDOT girder age at continuity
     { id: 'mat', name: 'Owner limits', tab: 'own', input: true, checks: [['Girder f′c (RIDOT 5.2.1)', 'own-rule-fc.min'], ['Girder f′c (CTDOT 5.9.1.2)', 'own-rule-fc.range'],

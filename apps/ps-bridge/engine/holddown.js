@@ -33,7 +33,10 @@
     R.checks.push({ n: NAME, v: Ftot, lim, r, loc: ss.hp.frac * L, u: 'kip', pass: r <= 1.0001 });
     return R;
   }
-  const engine0 = inp => (window.PSBRigid ? window.PSBRigid.run(inp) : computeAll(inp));   // PS-19: the rigid section on the real girder lines (engine/rigid.js)
+  const engineR = inp => (window.PSBRigid ? window.PSBRigid.run(inp) : computeAll(inp));
+  // LLSH-PIER (2026-12-11, §4; engine/lldf-pier.js): the negative moment near an interior support of a continuous unit with DF_M at
+  // L = ½(L_1 + L_2) (Table C4.6.2.2.1-1); innermost, so the factors come from the whole distribution chain of this call
+  const engine0 = inp => (window.PSBLldfPier ? window.PSBLldfPier.run(inp, engineR) : engineR(inp));   // PS-19: the rigid section on the real girder lines (engine/rigid.js)
   // LL-O (2026-11-23): the two optional distribution options of the bridge (inputs.lldf: exterior not less than interior; the shear skew
   // correction on the exterior girders only; engine/lldf-opt.js, which also applies PS-19 itself); no inputs.lldf (both off): engine0 itself
   const engine = inp => (window.PSBLldfOpt && inp && inp.lldf ? window.PSBLldfOpt.run(inp, engine0) : engine0(inp));
@@ -57,7 +60,9 @@
   // SCF (2026-12-04, §4): base.opt.flexStrain true: the engine runs with the strain-compatibility flexure() (engine/strcomp.js run swaps the
   // global flexure, outermost on the engine run, so every flexure() call of each wrapper's run gets it); absent / false: engineLV itself
   const engineSC = inp => (window.PSBStrComp && window.PSBStrComp.on(inp) ? window.PSBStrComp.run(inp, engineLV) : engineLV(inp));
-  const compute0 = inp => apply(inp, relT(inp, engineSC(inp)));
+  // LLSH-FAT (2026-12-11, §4): the fatigue factor × r_M (engine/fatskew.js), directly on the engine result; no skew reduction: R itself
+  const fatSk = (inp, R) => (window.PSBFatSkew ? window.PSBFatSkew.apply(inp, R) : R);
+  const compute0 = inp => apply(inp, relT(inp, fatSk(inp, engineSC(inp))));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load
@@ -105,6 +110,12 @@
   // engine's M_LL DF_M equivalent uniform load
   // HCMP (2026-12-05): the handling compression checks, after φ_w (engine/handcomp.js)
   const compute12 = inp => { const R = compute11(inp); return window.PSBHandComp ? window.PSBHandComp.apply(inp, R) : R; };
-  const compute = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
+  const compute13 = inp => { const R = compute12(inp); return window.PSBLLDef ? window.PSBLLDef.apply(inp, R) : R; };
+  // CFAT (2026-12-10, engineer: fatigue on the continuous span, and the deck bars over the pier; §4): Fatigue I from the continuous unit's
+  // fatigue-truck envelope and the 5.5.3.2 check of the deck bars over the pier (engine/contfat.js); simple spans: the result as before
+  const compute14 = inp => { const R = compute13(inp); return window.PSBContFat ? window.PSBContFat.apply(inp, R) : R; };
+  // MDTAB (2026-12-10, engineer: "add the owner tables"): the MassDOT Part II deck table (Dwg 7.2.2) as the owner's minimum for NEBT and
+  // spread box beams: the deck thickness, the transverse bars and the longitudinal bars over the pier against the table (engine/mddeck.js)
+  const compute = inp => { const R = compute14(inp); return window.PSBMdDeck ? window.PSBMdDeck.apply(inp, R) : R; };
   window.PSBHoldDown = { NAME, FRAC, apply, compute, fracOf };
 })();

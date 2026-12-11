@@ -645,7 +645,7 @@
           ['Strength I', fx(OL.eta, 3), '1.25', '1.50', `1.75${mTxt}`, 'flexure, minimum reinforcement, shear, longitudinal reinforcement, interface shear, negative moment over an interior support, deck slab', lk(k('an.MuS'))],
           ['Service I', '1.00', '1.00', '1.00', `1.00${mTxt}`, 'compression stresses of the girder and the deck', lk(k('an.MsI'))],
           ['Service III', '1.00', '1.00', '1.00', `${fx(+o.gLLs3, 2)}${mTxt}`, 'tension in the precompressed tensile zone', lk(k('an.MsIII'))],
-          ['Fatigue I', '—', '—', '—', '1.75', 'fatigue truck with IM 15 %: strand stress range, concrete compression', lk(k('st.fat.M1'))],
+          ['Fatigue I', '—', '—', '—', '1.75', `fatigue truck with IM 15 %: strand stress range, concrete compression${R.fat && R.fat.pier && !R.fat.pier.off ? ', deck bars over the pier' : ''}`, lk(k('st.fat.M1') || k('st.fat.dM'))],
           ['Design-load rating, inventory (MBE 4th Ed. Table 6A.4.2.2-1)', '—', '1.25', '1.50', '1.75', 'HL-93 rating factors; Service III rating with $\\gamma_{LL}$ = 0.80', lk(k('rt.RFinv'))]], { wide: true, caption: 'The factors the engine applies; each row links to a step that applies them' }),
         note('Temperature gradient (TG, Art. 3.12.3) is not included in Service I or Service III: no TG stresses and no TG restraint moments ($\\gamma_{TG}$ = 0; the engineer\'s decision).'),
         kv([['Load modifier η = $\\eta_{D}\\,\\eta_{R}\\,\\eta_{I}$ (Strength I, Art. 1.3.2.1)', `${fx(OL.etaD, 2)} × ${fx(OL.etaR, 2)} × ${fx(OL.etaI, 2)} = ${fx(OL.eta, 3)}`, k('ld.eta')],

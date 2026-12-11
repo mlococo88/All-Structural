@@ -133,13 +133,32 @@
         + `<p class="note" id="fgNote">${inp.loads.dfAuto ? `AASHTO LRFD 10th Ed. equations for concrete beams in multibeam decks, cross-section type (${fg.type}) of Table 4.6.2.2.1-1 (Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1; skew 4.6.2.2.2e, 4.6.2.2.3c): the multiple presence is in the equations; no lever rule or rigid-section check. I and J of the section to which traffic is applied (4.6.2.2.1); J ${jsrc}. The moved engine's type (k) factors are not used (DF<sub>M</sub> ${k.fx(fg.engine.dfm, 4)}, DF<sub>V</sub> ${k.fx(fg.engine.dfv, 4)}: K<sub>g</sub> / 12 L t<sub>s</sub>³ does not apply to adjacent beams).` : 'Distribution factors entered on the Loads tab (the type (f) / (g) values are shown for reference).'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>); J override: <a href="#" data-goin="loads">Loads tab</a>.${df.nl1 ? ' One design lane (N<sub>L</sub> = 1; NL1, Art. 3.6.1.1.1): a second lane cannot be loaded, so the one-lane column of the tables is used alone: interior g<sub>M1</sub> / g<sub>V1</sub>, exterior e<sub>M1</sub> g<sub>M1</sub> / e<sub>V1</sub> g<sub>V1</sub> (with I or J outside Table 4.6.2.2.3a-1 the shear factor is still the larger of the shear equation and the moment factor, both of one lane).' : ''}</p>`
         + (window.PSBSections && window.PSBSections.pcineDf && window.PSBSections.pcineDf(inp.girder) ? `<p class="note" id="pcineDfNote">${window.PSBSections.pcineDf(inp.girder)}</p>` : '')
         + (window.PSBPcine && window.PSBPcine.mdDeckNote(inp.girder) ? `<p class="note" id="mdDeckDfNote">${window.PSBPcine.mdDeckNote(inp.girder)}</p>` : ''));   // PCINE-SDB (2026-12-10): the guide's method against the app's; PCINE-FD: MassDOT deck beams stay on (f) / (g)
+    } else if (df.bc && df.sh) {   // LLSH-BC (2026-12-11, engine/lldf-shared.js): a spread box beam, type (b) / (c), from shared/lldf.js
+      const b = df.bc, rows = [['Cross-section type (Table 4.6.2.2.1-1)', `(b) / (c) spread box beams, cast-in-place deck ${wk('ld.bc.type')}`],
+        ['d (beam depth) / S / L / N<sub>b</sub>', `${k.fx(b.d, 2)} in / ${k.fx(b.S, 3)} ft / ${k.fx(b.L, 2)} ft / ${b.p.Nb}`],
+        ['N<sub>L</sub> (clear roadway)', `${df.sh.NL} (w = ${k.fx(df.sh.roadway, 2)} ft)`],
+        ['g<sub>M</sub>: one lane / two or more', `${ev('df.m1', 4)} / ${ev('df.m2', 4)} ${wk('ld.m1')}`], ['g<sub>V</sub>: one lane / two or more', `${ev('df.v1', 4)} / ${ev('df.v2', 4)} ${wk('ld.v1')}`],
+        ...(ext ? [['Lever rule, one lane (m = 1.2)', `${ev('df.lever', 4)} ${wk('ld.bc.lev1.g')}`], ['e<sub>M</sub> / e<sub>V</sub>', `${ev('df.eM', 4)} / ${ev('df.eV', 4)} ${wk('ld.bc.eM')}`]] : []),
+        ['g<sub>M</sub> / g<sub>V</sub> before skew', `${ev('df.dfmRaw', 4)} / ${ev('df.dfvRaw', 4)} ${wk('ld.dfmRaw')}`],
+        ['Skew θ', `${ev('df.th', 1, '°')}`], ['Moment skew reduction r<sub>M</sub>', `${ev('df.skM', 4)} ${wk('ld.skM')}`], ['Shear skew correction c<sub>V</sub>', `${ev('df.skV', 4)} ${wk('ld.skV')}`],
+        ...optRows(R),
+        ...(df.nl1 ? [['One design lane (N<sub>L</sub> = 1)', `${df.nl1.w != null ? `roadway ${k.fx(df.nl1.w, 2)} ft: ` : ''}the one-lane column only, g<sub>M</sub> / g<sub>V</sub> = ${ev('df.dfmRaw', 4)} / ${ev('df.dfvRaw', 4)} ${wk('ld.nl1.gM')}`]] : []),
+        ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
+        ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
+      h += k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} spread box beam, type (b) / (c) (LLSH-BC)`, k.kv(rows)
+        + `<p class="note" id="bcNote">${inp.loads.dfAuto ? k.esc(window.PSBLldfShared.note(df)) : 'Distribution factors entered on the Loads tab (the type (b) / (c) values are shown for reference).'}</p>`);
     } else if (df.nx && window.PSBLldfNext) h += window.PSBLldfNext.card(ctx);   // NX-1: a NEXT F, per stem (engine/lldf-next.js)
     else {
     // PS-42 (engineer decision 2026-11-14): a MassDOT NEDBT with no topping keeps the engine's type (k) factors, flagged next to the DF
     const SCn = window.PSBSections, nt = SCn && SCn.noTopText ? SCn.noTopText(inp) : '';
     h += k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} girder${df.isNext ? ' (NEXT)' : ''}`, k.kv(dfr)
       + (nt ? `<div class="alert" id="nedbtNoTop"><b>NEDBT without a topping: the distribution factor is likely very conservative</b> ${nt} The moment factors g<sub>M1</sub> ${wk('ld.m1')} and g<sub>M2</sub> ${wk('ld.m2')} are worked in the Loads &amp; LLDF steps.</div>` : '')
-      + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`);
+      + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`
+      + (df.sh && inp.loads.dfAuto && window.PSBLldfShared ? `<p class="note" id="llshNote">${k.esc(window.PSBLldfShared.note(df))} ${wk('ld.dfmRaw')}</p>` : ''));   // LLSH-K (2026-12-11)
+    }
+    if (R.pierDF && window.PSBLldfPier) {   // LLSH-PIER (2026-12-11): the negative-moment DF near the piers (engine/lldf-pier.js)
+      const rows = R.pierDF.sides.map(q => [`${q.side === 'left' ? 'Left' : 'Right'} support: L = ½(L<sub>1</sub> + L<sub>2</sub>)`, `${k.fx(q.Lavg, 2)} ft ${wk('ld.pier.' + q.side[0] + '.L')}; DF<sub>M,pier</sub> = <b>${k.fx(q.dfmP, 4)}</b> ${wk('ld.pier.' + q.side[0] + '.dfm')}; x = ${k.fx(q.x0, 2)} to ${k.fx(q.x1, 2)} ft ${wk('ld.pier.' + q.side[0] + '.r')}`]);
+      h += k.card('Negative moment near the piers: distribution factor (LLSH-PIER)', k.kv(rows) + `<p class="note" id="pierDfNote">${k.esc(window.PSBLldfPier.note(R))}</p>`);
     }
     if (R.pcine) h += pcjCard(ctx);   // PCINE-SDB-2: the closure joints (DC1) and their distribution reinforcement
     if (R.pl) h += pedCard(ctx);   // PL-A: the pedestrian live load of this girder line

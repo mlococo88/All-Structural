@@ -4,13 +4,15 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 ## Open (2026-12-03)
 
-- None.
+- LLDF from shared/lldf.js (engineer, 2026-12-11: "I want to use the shared lldf app code"). Type (k) is done in LLSH-K, the fatigue factor × r_M in LLSH-FAT, the MassDOT spread boxes as type (b)/(c) in LLSH-BC, the pier negative-moment factor in LLSH-PIER. Still to do, one PR each, all §4:
+  - Later, with the engineer: NEXT (i)/(j) per stem into shared/lldf.js; types (f)/(g) through shared (they already match).
+  - **Decision for the engineer (LLSH-BC):** CTDOT box beams set at a spacing wider than the beam width + 6 in (the owner geometry calls them spread, `engine/ownergeo.js` kindOf) still take types (f)/(g) (engine/lldf-fg.js), not (b)/(c). Should they take (b)/(c) as the MassDOT spread boxes now do?
+  - **Decisions for the engineer (LLSH-PIER):** (1) the interior-support reaction (bearing loads, Table C4.6.2.2.1-1: also the mean of the two spans) still takes the span's shear factor; (2) inside the pier region only the negative moment takes DF_M,pier, the positive moment keeps the span's (the table's wording; the Steel Bridge app applies the pier factor to both in that region); (3) RIDOT's case 2 takes the ratio DF_M,pier / DF_M of case 1.
+  - **To confirm (LLSH-BC):** the range of applicability of the shear skew correction for spread boxes, Table 4.6.2.2.3c-1 (b, c), lists its own spacing limit (6.0 ≤ S ≤ 11.5 ft, to be checked against the 10th Ed. table). Neither the LLDF app nor PS Bridge flags it; the PS applicability check tests 6.0 ≤ S ≤ 18.0 ft (the interior tables).
 
 ## Parked (moved from PENDING.md §3, 2026-12-03; brought up to date with the code the same day)
 
 - **Status:** switched over 2026-11-28 (`docs/ps-bridge-plan.md`): `apps/ps-bridge/` is the app, `Prestressed Bridge Design.html` and `psbeam.html` redirect to it. Done since the entry was written: the MassDOT Part II standard shapes in the library (NEBT, NEDBT, NEXT F / D, spread box B36 / B48, adjacent box beams, deck beams; `engine/sections.js`), auto design (#1802–#1809), per-row strand positions (4b), MBE 4th Ed. labels (MBE4L), drawings + DXF, 3D view, Summary with run all, every-girder superReactions and bearing hand-offs, handling (Mast) and deck (A13.4) tabs, the comparison document (`tests/psbridge-oldnew.mjs`; the engineer had no projects saved in the old app).
-- Continuous-span fatigue (CFAT; decided 2026-12-10, being built, a §4 change): the 5.5.3 strand and concrete fatigue checks from the continuous unit's fatigue-truck moments in place of the simple-span estimate, and a fatigue check of the deck's longitudinal bars over the piers (5.5.3.2).
-- Owner deck tables (decided 2026-12-10: add them; the engineer: the owner's table is the minimum, and more deck steel changes the plastic moment; being built): MassDOT Part II Dwg 7.2.2 (NEBT and 36 in / 48 in box beams) and 7.2.1 (steel stringers), April 2024 (unchanged in the January 2025 Part II), thickness and reinforcement by beam spacing, assumptions on Dwg 7.2.3. RIDOT and CTDOT publish no deck table (RIDOT Std. 8.10: "by design"; CTDOT BRSDM Vol 2 9.7: minimums only).
 - Rating vehicle library: on hold (engineer, 2026-12-10: ratings stay HL-93 only).
 - Combined report (PS bridge + substructure + bearings): a separate tool, not part of this app (engineer, 2026-12-10).
 

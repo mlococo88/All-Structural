@@ -184,6 +184,8 @@
       add({ id: 'distAs', label: 'Distribution reinforcement, area per foot of deck width', sym: 'A_{s,d}', eq: '\\frac{\\%}{100}\\,A_{s,pos}', sub: `\\frac{${n(D.distPct, 1)}}{100}(${n(D.pos.As, 3)})`, value: D.distPct / 100 * D.pos.As, unit: 'in^{2}/ft', d: 3, ref: A10 + '9.7.3.2',
         note: 'A_s,pos = the bottom transverse bars (the positive-moment steel above).' }, D.distPct / 100 * (+Di.sBot > 0 ? +Di.barBot * 12 / +Di.sBot : 0));
     }
+    // MDTAB (2026-12-10): the MassDOT Part II deck table as the owner's minimum (engine/mddeck.js)
+    if (window.PSBMdDeck) window.PSBMdDeck.stepsDeck(add, R, { n, ckIx });
     return K.done();
   }
 

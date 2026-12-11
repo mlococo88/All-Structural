@@ -20,7 +20,7 @@ import { loadShared, test, ROOT } from './harness.mjs';
 
 const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
-const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'pcine', 'lldf-lever', 'lldf-opt', 'ridotsw', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'applicability'].map(n => path.join(APP, `engine/${n}.js`));
+const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'pcine', 'lldf-shared', 'lldf-lever', 'lldf-opt', 'ridotsw', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'applicability'].map(n => path.join(APP, `engine/${n}.js`));
 const UI = ['outkit', 'vizkit', 'section', 'inputs', 'bridgedl', 'loads'].map(n => path.join(APP, `ui/${n}.js`));
 const W = loadShared('steps.js', 'lldf.js', ...PBD, ...ENG, ...UI, path.join(APP, 'engine/autodesign.js'), 'report.js', ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const G = vm.runInContext('GIRDERS', W), D0 = vm.runInContext('DEFAULTS', W), S = W.PSBSections, J = v => JSON.parse(JSON.stringify(v));

@@ -12354,3 +12354,207 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - Spans 1 and 3 (80 ft): case (a) before 0.2841 → after 0.2106 in; case (b) before 0.1734 → after 0.1351 in; Δ_LL = 0.510 × 0.2106 = **0.107 in** (before 0.145 in); limit 1.200 in.
   - Simple span 120 ft: unchanged (case (a) 0.9993 in, Δ_LL 0.510 in).
 - **Tests:** `tests/engine/psbridge-clld.test.mjs`: the closed-form two-span ordinates (23PL³/1536EI under the load, −3PL³/512EI in the other span), the check case above, parity with the shared moving-load engine (`shared/moving-load.js`, a separate stiffness analysis) at its 1/20 points (ours at least as large, within 0.5 %), the simple span unchanged.
+
+## 2026-12-10 — CFAT — Fatigue I on the continuous unit, and the fatigue of the deck bars over the pier   [§4 CALCULATION CHANGE: continuous units only; simple spans unchanged; a new check]
+- **Decision:** engineer, 2026-12-10: "we've got to use the continuous span"; fatigue on the continuous-span moments with a fatigue check of the deck bars over the pier: "Yes".
+- **Governing provisions (AASHTO LRFD 10th Ed., 2024):** Art. 3.6.1.4.1 (fatigue truck, 30 ft rear spacing, one lane), 3.6.2.1 (IM 15 %), Table 3.4.1-1 (Fatigue I, γ = 1.75), 5.5.3.1 (when reinforcement fatigue is checked; concrete ≤ 0.40 f'c), 5.5.3.2 (Eq. 5.5.3.2-1, (ΔF)_TH = 26 − 22 f_min / f_y), 5.5.3.3 (strand 18 ksi).
+- **Where:**
+  - new `apps/ps-bridge/engine/contfat.js` (`window.PSBContFat`: `apply`, `steps`, `envelope`), loaded after `engine/lldef.js` in `apps/ps-bridge/index.html`, and applied last in `engine/holddown.js` `compute`. Before: `const compute = inp => { const R = compute12(inp); return window.PSBLLDef ? … }`; after: that line is `compute13`, and `compute` applies `PSBContFat.apply` on top;
+  - `engine/worked-stress.js`: on the continuous unit the fatigue steps after `fat.df` come from `PSBContFat.steps` (ids fat.cont, fat.dM, fat.fbPerm, fat.dfb, fat.fbMin, fat.fr, fat.dfs, fat.r, fat.cTop, fat.cBot, fat.cLim, fat.cr, fat.bar.*); else the steps as before; the `fat.Mfat` label says it is the simple-span value for comparison;
+  - `ui/stresses.js` card `card-stfat`: continuous rows (M⁺ / M⁻ at the governing station, the deck bars) and the note of the method; `ui/stresses.js` / `ui/dash.js` check lists add 'Fatigue I (deck bars, pier, 5.5.3.2)'; `report/builders.js` load-combination table, Fatigue I row: names the deck bars and links st.fat.dM when st.fat.M1 is absent;
+  - `tests/engine/psbridge-model.test.mjs`: the script list.
+- **Before (pbd-compute.js, frozen, also on a continuous unit):** M_fat,g = M_fat (1.15) DF_fat with M_fat the simple-span midspan moment; strand Δf_p = (E_p/E_c) 1.75 M_fat,g × 12 / S_bc (× 1.5 cracked); concrete top at midspan ½ f_t,perm + 1.75 M_fat,g × 12 / S_tg, bottom ½ f_b,perm only; no deck bar fatigue check.
+- **After (continuous unit, R.fe; MIDAS-imported analyses and simple spans unchanged):** the engine's fatigue-truck envelope of the unit (`PBD.sgBeam(spans).MF`, per lane with IM) × DF_fat (unchanged):
+  - strand: at every station Δf_b = 1.75 DF_fat (M⁺ − M⁻) × 12 / S_bc; the trigger f_b,min = f_b,perm − 1.75 DF_fat M⁺ × 12 / S_bc against −0.095 √f'c (f_b,perm: the station's Service III bottom stress without its live load, positive restraint included); Δf_p = (E_p/E_c) Δf_b × 1.5 where cracked; the largest over the span;
+  - concrete: top ½ f_t,perm + 1.75 DF_fat M⁺ × 12 / S_tg; bottom ½ f_b,perm + 1.75 DF_fat |M⁻| × 12 / S_bc; the largest over the span;
+  - deck bars over the governing pier (new check 'Fatigue I (deck bars, pier, 5.5.3.2)'): with the cracked pier section of `engine/piercrack.js` (k = n (d − x) × 12 / I_cr, the deck taken as cracked): γ(Δf) = k (1.75) DF_fat (M⁺ − M⁻); f_min = k (M_DC2 + M_DW + M_r − 1.75 DF_fat M⁺) (hogging +); (ΔF)_TH = 26 − 22 f_min / f_y. Not checked (a note) without A_s over the pier.
+- **Check case** (default project, PCI BT-72, spans 80-110-80 ft continuous for composite loads, the default deck bars A_s = 16 in², G2):
+  - Hand check of the envelope (two equal 100 ft spans, closed-form influence line of the pier moment M_B = −a (L² − a²) / 4L² per kip): the fatigue truck over both spans gives M_B,min = 1.15 × (−606.58) = **−697.57 kip-ft per lane** (the engine −697.57).
+  - Span 2 (110 ft, DF_fat 0.4213): before M_fat,g 699.7 kip-ft, strand range 4.049 ksi; after M⁺ 420.7, M⁻ −88.0 kip-ft per girder at x = 62.3 ft, Δf_b = 1.75 × 508.7 × 12 / S_bc, strand range **2.944 ksi** (limit 18); concrete top 0.898 → 0.814 ksi, bottom 1.547 → 1.801 ksi (limit 0.40 f'c); deck bars over the pier: ΔM 364.3 kip-ft, γ(Δf) **6.80 ksi**, f_min 7.42 ksi, (ΔF)_TH = 26 − 22 × 7.42 / 60 = **23.28 ksi**, ratio 0.292.
+  - Span 1 (80 ft, DF_fat 0.4718): strand 2.838 → **3.377 ksi** (the range now includes the negative moment from a truck in span 2: M⁺ 389.1, M⁻ −194.5 kip-ft at x = 45.3 ft); concrete top 0.300 → 0.349, bottom 1.537 → 1.880 ksi; deck bars γ(Δf) 7.62 ksi, f_min 7.44 ksi, (ΔF)_TH 23.27 ksi.
+- **Tests:** `tests/engine/psbridge-cfat.test.mjs` (the hand check, the check case, worked steps = engine, simple span unchanged, no A_s: not checked); `tests/smoke/ps-bridge-cfat.mjs` (the card, the steps, the checks, the report row).
+  `tests/engine/psbridge-piercrack.test.mjs` PCR 4 compares the checks with and without `engine/piercrack.js` leaving out 'Fatigue I (deck bars, pier, 5.5.3.2)' (that check reads the module's cracked section; it belongs to contfat.js).
+
+## 2026-12-10 — MDTAB — the MassDOT Part II deck table (Dwg 7.2.2) as the owner's minimum   [new checks; no existing value changes]
+- **Decision:** engineer, 2026-12-10: "I think we should probably add the owner tables … MassDOT tells you what it should be, and I don't want to design it and have it come out less, and then there'd be an issue … more rebar in the deck could change the plastic moment … I'm not sure exactly how it would work. So I would leave that to you."
+  - **How it works:** the table is the owner's minimum. A check fails when the entered deck thickness or bars are less than the table's. The engine's capacities keep using the entered steel, as entered:
+    - deck strip design;
+    - φM_n at the pier;
+    - 5.6.7 crack control;
+    - 5.5.3.2 fatigue.
+
+    More steel than the table is therefore carried through. At the pier, a larger A_s gives a deeper compression block, and c and φ follow from it.
+  - **Not done:** no automatic fill of the bars from the table, and no change to the positive-moment flexure. Deck bars in compression are neglected there, as before.
+- **Source:** MassDOT Bridge Manual Part II (April 2024; the January 2025 Part II has the same sheets):
+  - Dwg 7.2.2 (NEBT beams and 36 in / 48 in box beams);
+  - Dwg 7.2.3 (design assumptions);
+  - Part I 3.5.2.1 (within the tables the deck follows them; outside 5 ft to 15 ft, AASHTO 9.7.3).
+
+  The values are in `shared/owner-geometry.js` `mdDeckBars` (fixlog/shared-owner-geometry.md MDTAB).
+- **Where:**
+  - New `apps/ps-bridge/engine/mddeck.js` (`window.PSBMdDeck`: `apply`, `applies`, `stepsDeck`, `stepsPier`, `NAMES`):
+    - loaded after `engine/contfat.js` in `index.html`;
+    - applied last in `engine/holddown.js` `compute`. Before: `const compute = inp => { const R = compute13(inp); return window.PSBContFat ? … }`. After: that line becomes `compute14`, and `compute` applies `PSBMdDeck.apply` on top.
+  - `engine/worked-hdr.js` `deck()`: the steps dk.md.* before `return K.done()`.
+  - `engine/worked-strength.js` `flexure()`: the steps fx.md.* after the PCR block.
+  - `ui/deck.js`: new card `card-dkmd`.
+  - `ui/flexure.js`: new card `card-fxmd`.
+  - `ui/dash.js`: the Deck group and the Flexure group get the new check names.
+  - `tests/engine/psbridge-model.test.mjs`: the script list.
+- **Applies to:**
+  - owner MassDOT;
+  - girder an NEBT or a MassDOT spread box beam (`PSBOwnerGeo.kindOf`: family `nebt`, or kind `ps-box-spread` with family `spread`);
+  - t_s > 0.
+
+  The row is chosen by this girder's deck design spacing S (inputs.S), rounded up to the next row.
+- **Checks (ratio = table / provided):**
+  - with Deck design on:
+    - 'Deck thickness (MassDOT Part II 7.2.2)': t_tab / t_s;
+    - 'Deck bottom bars (MassDOT Part II 7.2.2)': A_s,tab / (12 A_b / s) of the bottom transverse bars;
+    - 'Deck top bars (MassDOT Part II 7.2.2)': the same for the top bars;
+  - with continuity on:
+    - 'Deck long. bars, pier (MassDOT Part II 7.2.2)': A_s,tab = 2 (0.40) b_eff / 12 against the entered A_s over the pier.
+
+  Outside 5 ft to 15 ft: no check, only a note.
+- **Check case:** MassDOT NEBT 1600, two 100 ft spans continuous, S = 9 ft, t_s = 8 in, b_eff = 108 in.
+  - Table row 9'-0": 8.0 in, #5 at 6 in transverse, #4 at 6 in longitudinal.
+  - A_s,tab = 12 (0.31) / 6 = 0.620 in²/ft against the default bars (0.31 in² at 6 in) 0.620 in²/ft: ratio 1.000, PASS.
+  - Thickness 8 / 8 = 1.000, PASS.
+  - Over the pier: 2 (0.40)(108 / 12) = 7.20 in² against 16 in²: ratio 0.450, PASS.
+  - With t_s 7.5 in, #4 bars (0.20 in²) and A_s 6 in²:
+    - thickness 8 / 7.5 = 1.067, FAIL;
+    - bars 0.62 / 0.40 = 1.550, FAIL;
+    - pier 7.20 / 6 = 1.200, FAIL.
+- **Tests:** `tests/engine/psbridge-mddeck.test.mjs`, `tests/smoke/ps-bridge-mddeck.mjs`.
+
+## 2026-12-11 — LLSH-K — type (k) distribution factors from shared/lldf.js; N_L from the roadway   [§4 CALCULATION CHANGE: exterior girders where the rigid section governs with more lanes than were entered; PCI deck beams' strip width; NEXT rigid section]
+- **Request:** engineer, 2026-12-11: "I want to use the shared lldf app code". This follows the parity comparison of PS Bridge with shared/lldf.js (lldf.html) across about 150 girder lines.
+- **Decisions (engineer, 2026-12-11):**
+  - the skew factor c₁ keeps each girder line's own spacing S. shared/lldf.js uses the bridge's average spacing; the difference is ±0.3 % on unequal bays;
+  - the "Design lanes N_L" input is taken off the screen when the cross-section is complete. N_L comes from the roadway. The saved value stays in the file and is used only without a complete cross-section;
+  - the fatigue factor gets r_M: a separate PR, LLSH-FAT.
+- **Where:**
+  - New `apps/ps-bridge/engine/lldf-shared.js` (window.PSBLldfShared, `adjust(df, inp, g, cp)`, `note(df)`). Loaded after `../../shared/lldf.js` in `index.html`.
+  - `engine/lldf-lever.js`:
+    - `forInputs`: the `need` test removed. The record (anchor `// LLSH-K (2026-12-11, §4): every line`) is on every line of a complete cross-section.
+    - `adjust` and `deLim` return a df with `df.sh` unchanged.
+    - `run`: `const SH = W.PSBLldfShared, base = SH ? (i, g, cp) => SH.adjust(orig(i, g, cp), i, g, cp) : orig;`. The shared factors are innermost.
+  - `engine/rigid.js`:
+    - new `roadOf(P, g, o, deOf)` returns { w, NL, dL, dR };
+    - `nl1Of` now calls it;
+    - `rigidX` returns a df with `df.sh` unchanged;
+    - `lanesOf` and `roadOf` are exported.
+  - `engine/design.js` `one()`, after the NL1 line: `o.loads.NL = roadOf(...).NL` on a complete cross-section (anchor `// LLSH-K (§4, 2026-12-11): a complete cross-section`).
+  - `engine/fields.js`: `base.loads.NL` gets `when: no complete cross-section`, and its help text is updated.
+  - `engine/worked.js`: the notes of steps `ld.rigid` (both branches) name N_L, the roadway and the lane step.
+  - `ui/loads.js`: note `#llshNote` under the type (k) distribution card.
+- **Before:**
+  - Type (k) factors came from the moved engine's distFactors (pbd-lldf-flexure.js). Three app-side layers patched them:
+    - engine/lldf-lever.js for N_b = 3 and S > 16 ft, plus the d_e limit;
+    - engine/rigid.js for the real girder lines;
+    - engine/rigid.js for NL1.
+  - The rigid section loaded 1 to `loads.NL` lanes in 12 ft steps. `loads.NL` was the entered "Design lanes N_L", 2 by default, whatever the roadway.
+  - The same entered N_L set the NEXT rigid section (engine/lldf-next.js) and the PCI deck beams' E₂ = 12W/N_L (engine/pcine.js).
+- **After:**
+  - Type (k), with a complete cross-section and t_s > 0: m1, m2, v1, v2, lever, e_M, e_V, rigid, rigid1, g_M and g_V are those of `SharedLLDF.memberDF` for this girder line. They are worked on the bridge's girder lines, overhangs and traffic faces, the same function lldf.html and the Steel Bridge app use. DF = r_M g_M and DF_V = c_V g_V, with r_M and c_V as before (the line's own S).
+  - N_L = the clear roadway's lanes, Art. 3.6.1.1.1: INT(w/12), and a 20–24 ft roadway is two lanes of w/2.
+    - The lever rule and the rigid section load 1 to N_L lanes; the rigid section steps the lanes by the lane width.
+    - `inputs.loads.NL` carries this N_L to NEXT, the PCI deck beams, RIDOT's base value, and the deflection factor's fallback.
+  - NL1, LL-O, RIDOT's two cases and the fatigue factor run on the result as before.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024):
+  - Art. 3.6.1.1.1 (N_L, the 20–24 ft rule);
+  - Table 3.6.1.1.2-1;
+  - Art. 4.6.2.2.1, 4.6.2.2.2b, 4.6.2.2.2d, 4.6.2.2.3a, 4.6.2.2.3b;
+  - Eq. C4.6.2.2.2d-1 (rigid section: "all lanes", n = 1 … N_L);
+  - Tables 4.6.2.2.2e-1 and 4.6.2.2.3c-1.
+- **Check case:** PCI BT-72, 4 girders at 16 ft, overhangs 3.5 ft, traffic faces 1.5 ft in, L = 120 ft. Clear roadway w = 48 + 2 + 2 = 52 ft, so N_L = INT(52/12) = 4.
+  - G1: x̄ = 24 ft, X_ext = 24 ft, Σx² = 2(24² + 8²) = 1280 ft², d_e = 2.0 ft, e_j = 21, 9, −3, −15 ft.
+  - Rigid trials:
+    - n = 1: 1.2(1/4 + 24·21/1280) = 0.7725;
+    - n = 2: 1.0(2/4 + 24·30/1280) = 1.0625;
+    - n = 3: 0.85(3/4 + 24·27/1280) = **1.0678**;
+    - n = 4: 0.65(1 + 24·12/1280) = 0.7963.
+  - g_V = max(e_V g_V2 = 0.8 × 1.32435 = 1.0595, lever 0.975, R = 1.0678) = 1.0678.
+  - **Before:** N_L = 2 entered, R = 1.0625, DF_V = 1.0625.
+  - **After:** DF_V = 1.0678 (+0.5 %). DF_M is unchanged at 1.0845 (e_M g_M2 governs).
+- **Parity check:** every type (k) line of 21 bridges equals `SharedLLDF.computeBridge` (no skew), within 1e-12:
+  - N_b 3–5; equal and unequal bays; S 6–17 ft; L 60–140 ft;
+  - overhangs 0.5–5 ft (d_e below −1.0 included); skew 35° and 50°;
+  - BT-54/72, Type III, NEBT 1600; 3-span; a 22 ft roadway.
+
+  Then DF = r_M / c_V × that (`tests/engine/psbridge-llsh.test.mjs`). Before this PR the parity comparison found the same values on every line except the rigid-section N_L (item 4 of the comparison) and the NL1 one-lane rule (kept).
+- **Tests:** `tests/engine/psbridge-llsh.test.mjs` (new). Tests that pinned the entered N_L = 2, or "no inputs.lever in range", are updated (listed in the PR).
+
+## 2026-12-11 — LLSH-FAT — the fatigue distribution factor with the skew reduction r_M   [§4 CALCULATION CHANGE: skewed bridges only (type k θ ≥ 30°; NEXT, types f/g any skew with r_M < 1); less conservative]
+- **Request:** engineer, 2026-12-11, answering the LLDF parity comparison: "Shared: apply r_M". The fatigue factor is to be taken as shared/lldf.js (lldf.html, the Steel Bridge app) takes it.
+- **Where:**
+  - New `apps/ps-bridge/engine/fatskew.js` (window.PSBFatSkew `apply(inp, R)`, `on(inp, R)`). Loaded before `engine/holddown.js`.
+  - `engine/holddown.js`: `const compute0 = inp => apply(inp, relT(inp, fatSk(inp, engineSC(inp))));` (anchor `// LLSH-FAT (2026-12-11, §4)`).
+  - `engine/worked-stress.js` `stresses()`:
+    - `let add` replaces `const add`;
+    - with `R.fat.rM`, the factor step is renamed `fat.dfg` (value R.fat.dfFat0), and a new step `fat.df` = r_M g_fat (path fat.dfFat).
+  - `ui/stresses.js`: note `#fatSkNote` in the Fatigue I card.
+- **Before:** DF_fat = g₁ / 1.2 (pbd-compute.js), with no skew reduction:
+  - g₁ = m1 (interior);
+  - g₁ = max(lever, rigid1) (exterior);
+  - for NEXT and types f/g, their one-lane value.
+- **After:** DF_fat = r_M g₁ / 1.2, with r_M = R.df.skM, the reduction already applied to DF_M. The engine's Fatigue I block is worked again with it, using the same equations as pbd-compute.js:
+  - M_fat,g;
+  - Δf_b, f_b,min and the cracking trigger;
+  - Δf_ps;
+  - the concrete top and bottom fibres;
+  - the two checks.
+
+  No change where r_M = 1, for an entered fatigue factor or entered DF, or for the PCI deck beams.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024):
+  - Art. 3.6.1.4.3b and C3.6.1.1.2 (one-lane factor, m = 1.2 removed);
+  - Art. 4.6.2.2.2e and Table 4.6.2.2.2e-1 (skew reduction of the moment factors).
+- **Check case:** PCI BT-72, 5 girders at 9 ft, overhangs 3 ft, L = 100 ft, skew 35°, interior G2.
+  - c₁ = 0.25 (K_g / 12 L t_s³)^0.25 (S/L)^0.5 and r_M = 1 − c₁ tan^1.5 35° = 0.9392.
+  - DF_fat: 0.4358 → 0.4093 (−6.1 %).
+  - G1 (exterior): 0.6111 → 0.5740.
+  - Both equal SharedLLDF.computeBridge fatM of the same bridge.
+- **How verified:** `tests/engine/psbridge-llshfat.test.mjs`:
+  - every line of skew 35° and 50° (type k) and 30° (type f) equals shared fatM;
+  - every Fatigue I value equals the frozen engine run with that factor entered as loads.fatM, to 1e-12;
+  - the no-change cases;
+  - the hand check;
+  - the step pairs.
+
+## 2026-12-11 — LLSH-BC — spread box beams as cross-section type (b) / (c) from shared/lldf.js   [§4 CALCULATION CHANGE: MassDOT B36 / B48 spread boxes with a complete cross-section]
+- **Request:** engineer, 2026-12-11: "I want to use the shared lldf app code" (item 5 of the LLDF parity comparison: the spread boxes took type (k)).
+- **Where:**
+  - `engine/lldf-shared.js`: new `isSpread(inp)` (library family 'spread', engine/sections.js) and `adjustBC(df0, inp, g, cp)`; `adjust` calls it first for a spread box. It builds the shared input p = { type: 'bc', depth: g.h, skew: θ, … the same girder lines, overhangs and traffic faces as LLSH-K }, then `SharedLLDF.memberDF` without skew (m1 … v2, lever, e_M, e_V, the two-or-more-lanes terms tM / tV) and with `skewFactors` (r_M = sk.scfM, c_V = md.fV). Sets df.bc (the record the steps read) and df.sh.type = 'bc'; lever, rigid, rigidNL, rigid1 = 0 where they do not apply.
+  - `engine/worked.js`: new `bcSteps(add, inp, R)` (anchor `/* LLSH-BC (2026-12-11, engine/lldf-shared.js)`), the steps of `SharedLLDF.steps.other` with ids mom1 → ld.m1, mom2 → ld.m2, shr1 → ld.v1, shr2 → ld.v2, rM → ld.skM, rV → ld.skV, the rest ld.bc.*, then ld.dfmRaw / ld.dfvRaw. The NL1 one-lane block: an exterior spread box takes g_lever (no R₁).
+  - `engine/ridotsw.js` `pedAdjust`: for df.bc no rigid section (`rg = { R: 0, … }`) and tM / tV = df.tM / df.tV.
+  - `engine/applicability.js`: family 'bc' with 6.0 ≤ S ≤ 18.0 ft (above: lever rule, a note), 20 ≤ L ≤ 140 ft, 18 ≤ d ≤ 65 in, N_b ≥ 3, 0 ≤ d_e ≤ 4.5 ft (below 0: a warning, e takes 0), θ ≤ 60°.
+  - `ui/loads.js`: the card "spread box beam, type (b) / (c)" with note `#bcNote` (`PSBLldfShared.note`). `engine/sections.js` the spread-box section note names the new type.
+- **Before:** the frozen engine's type (k) (I-girder) equations (Tables 4.6.2.2.2b-1 … 3b-1 for (k), K_g, the rigid section), with the type (k) skew factors.
+- **After:** AASHTO type (b)/(c):
+  - interior g_M1 = (S/3.0)^0.35 (S d / 12.0 L²)^0.25, g_M2 = (S/6.3)^0.6 (S d / 12.0 L²)^0.125, g_V1 = (S/10)^0.6 (d / 12.0 L)^0.1, g_V2 = (S/7.4)^0.8 (d / 12.0 L)^0.1 (S > 18 ft: the lever rule);
+  - exterior: one lane the lever rule (m = 1.2); two or more e g_interior, e_M = 0.97 + d_e/28.5, e_V = 0.80 + d_e/10 (d_e ≥ 0); no rigid section;
+  - skew r_M = min(1.0, 1.05 − 0.25 tanθ), c_V = 1 + √(L d / 12) / (6 S) tanθ (S this line's own spacing);
+  - fatigue (pbd-compute.js, LLSH-FAT): r_M g₁ / 1.2 with these g₁.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table 4.6.2.2.1-1 (types b, c), Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1; Art. 3.6.1.1.1 (N_L).
+- **Check case:** MassDOT B36-33 spread (d = 33 in), 5 girders at 9 ft, overhangs 3 ft, traffic faces 1.5 ft (d_e = 1.5 ft), L = 90 ft, no skew.
+  - S d / 12 L² = 9(33) / (12 · 8100) = 0.0030556. g_M1 = 3^0.35 (0.0030556)^0.25 = 0.4554, g_M2 = (9/6.3)^0.6 (0.0030556)^0.125 = 0.6006; g_V1 = 0.6888, g_V2 = (9/7.4)^0.8 (33/1080)^0.1 = 0.8251.
+  - Interior G3: DF_M 0.6821 → 0.6006, DF_V 0.8839 → 0.8251, DF_fat 0.3978 → 0.2878.
+  - Exterior G1: lever 1.2 (0.5 · 8.5/9 + 0.5 · 2.5/9) = 0.7333; e_M = 1.0226, e_V = 0.95; DF_M 0.7778 → max(0.7333, 1.0226 · 0.6006) = 0.7333; DF_V 0.7778 → max(0.7333, 0.95 · 0.8251) = 0.7839.
+  - B48-42 at 10 ft, L 110: interior DF_M 0.7469 → 0.6354, DF_V 0.9517 → 0.9013; exterior DF_V 0.8200 → 0.8563.
+  - Skew 35° (B36-33): r_M = 1.05 − 0.25 tan 35° = 0.8749 (type k: 0.9544), c_V interior 1.2040 (type k: 1.1427); G3 DF_M 0.6510 → 0.5255, DF_V 1.0100 → 0.9934.
+- **How verified:** `tests/engine/psbridge-llshbc.test.mjs` (every line of 8 bridges, skew 0/20/35/50°, = SharedLLDF.computeBridge type 'bc' to 1e-12, fatigue = shared fatM; the hand check; the steps and the applicability family), `tests/smoke/ps-bridge-llshbc.mjs` (the page: the card, the steps, the Report, 0 console errors).
+
+## 2026-12-11 — LLSH-PIER — the negative-moment distribution factor near a pier with L = ½(L₁ + L₂)   [§4 CALCULATION CHANGE: continuous units, the negative moment near interior supports]
+- **Request:** engineer, 2026-12-11: "I want to use the shared lldf app code" (item 6 of the LLDF parity comparison: shared/lldf.js designL and the Steel Bridge app take the mean of the adjacent spans for the pier region).
+- **Where:**
+  - New `apps/ps-bridge/engine/lldf-pier.js` (window.PSBLldfPier `run`, `scale`, `on`, `note`, `steps`), loaded before `engine/fatskew.js`.
+  - `engine/holddown.js`: `engineR` = the old engine0; `const engine0 = inp => (window.PSBLldfPier ? window.PSBLldfPier.run(inp, engineR) : engineR(inp));` (anchor `// LLSH-PIER (2026-12-11, §4`).
+  - `run` wraps PBD.contFE for the one engine call: on the design span's nodes from each interior support inward while M_w < 0 (uniform load on all spans), Mn ← r Mn with r = DF_M,pier / DF_M (both from the app's whole distribution chain, `distFactors` with L and with L_pier). Each node keeps Mn0 and rP. R.pierDF = { sides: [{ side, k, L1, L2, Lavg, dfm, dfmP, r, x0, x1, n }] }.
+  - `engine/worked-strength.js` (pier steps): `pier.Mlane` = nd.Mn0 (per lane), new step `pier.dfm` = DF_M,pier, `pier.MLL` = −DF_M,pier M_LL,lane.
+  - `engine/worked.js` loads: steps `ld.pier.<l|r>.L`, `.dfm`, `.r`. `ui/loads.js`: card "Negative moment near the piers" with note `#pierDfNote`.
+- **Before:** pbd-compute.js MLLneg(x) = DF_M Mn(x), the pier design M_LL,n = −DF_M M_LL,lane, DF_M at the span's L.
+- **After:** in the pier regions DF_M,pier Mn(x) with DF_M,pier at L = ½(L₁ + L₂); elsewhere, the positive moment, the shears, fatigue and deflection unchanged. No change: simple spans, entered DFs, imported demands.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.2.1, Table C4.6.2.2.1-1 (negative moment near interior supports, between the points of contraflexure under a uniform load on all spans: the average of the two adjacent spans).
+- **Check case:** PCI BT-72, 5 girders at 9 ft, overhangs 3 ft, spans 80-110-80 ft continuous, interior G3, span 2: L_pier = ½(80 + 110) = 95 ft. DF_M (L 110) = 0.7362, DF_M,pier (L 95) = 0.7659 (the girder's DF_M of a 95 ft span). M_LL,lane = −2004.0 kip-ft; M_LL,n = 0.7362(2004.0) = 1475.3 → 0.7659(2004.0) = 1534.9 kip-ft (+4.0 %). Span 1, right support: DF 0.8025 (L 80) → 0.7659 (−4.6 %).
+- **How verified:** `tests/engine/psbridge-llshpier.test.mjs` (DF_M,pier = the DF of a 95 ft span through the same chain, to 1e-12; the envelope at the pier = DF_M,pier × per lane, midspan and positive moment the span's; the pier design; no-change cases; the steps).
+
