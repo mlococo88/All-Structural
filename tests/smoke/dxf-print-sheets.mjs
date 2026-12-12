@@ -68,7 +68,8 @@ const TOOLS = {
     one: '#dwg_print1', all: '#dwg_printAll',
     n: p => p.evaluate(() => document.querySelectorAll('#dwg_sheet option').length),
     known: p => p.evaluate(() => { const G = SBDDrawings.model(SBDModel.defaultProject()), s = SBDSheets.build(G, null, { paper: 'D' }).sheets.find(q => q.id === 'sec'), dk = G.deck;
-      const w = G.ys[G.nb - 1] * 12 + (dk.ohL + dk.ohR) * 12; return { what: `deck slab ${w} x ${dk.ts} in on ${s.title}, D sheet at 1:${s.k}, printed half size (1:${2 * s.k})`, w: w / s.k / 2, h: dk.ts / s.k / 2 }; }),
+      const w = G.ys[G.nb - 1] * 12 + (dk.ohL + dk.ohR) * 12, t = Math.max(dk.ts, dk.tdeck);   // DKT (2026-12-02): the slab is drawn at its total thickness
+      return { what: `deck slab ${w} x ${t} in on ${s.title}, D sheet at 1:${s.k}, printed half size (1:${2 * s.k})`, w: w / s.k / 2, h: t / s.k / 2 }; }),
     // the printed sheet says it is half size (scale cell and the note under the title block). SBPS-4 (2026-11-03): no outer border on the
     // half-size print (it would be 0.25 / 2 in = 9 pt from the page edge); the inner border frames it, 18 pt from the edge (27 pt on the left)
     sheetText: /\(HALF SIZE\)[\s\S]*HALF-SIZE PRINT ON 11 X 17|HALF-SIZE PRINT ON 11 X 17[\s\S]*\(HALF SIZE\)/,
