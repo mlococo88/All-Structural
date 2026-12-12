@@ -505,11 +505,142 @@
      of the bay's shallower girder), drawn with that girder's plates and labelled with its bays, one below the other. One distinct depth (equal
      depths) or a project saved before girder types: cfDetail(D, C, null), the drawing as before, byte for byte. */
   const cfGroups = P => window.SBDCrossframes.bayGroups(P);   // SB-23: the grouping moved to engine/crossframes.js bayGroups (unchanged), shared with the Cross-frames tab's Download DXF
+  /* DIADET (2026-12-12, engineer: "very detailed diaphragm connection details, to scale"): under the diaphragm elevations, four enlarged
+     views, each drawn at its own scale (a magnification m of the sheet's plot scale; its dimensions give the true lengths, its title its
+     scale; the title block then reads AS NOTED):
+       A. CONNECTION DETAIL: the intermediate diaphragm's end at a girder, elevation, at 3" = 1'-0" (paper D): girder web, connection plate,
+          diaphragm end (copes), bolts, every distance dimensioned, the cut A-A.
+       B. SECTION A-A: plan cut at mid-depth of the girder, same scale: girder web, connection plate, diaphragm web lapped on one face of the
+          plate, the bottom flange beyond, the bolts (heavy hex head and nut, hardened washers), the fillet welds of the plate to the web.
+       C. CONNECTION PLATE: the plate alone at 1 1/2" = 1'-0": size, corner clips, holes, the fillet welds to the web and to both flanges
+          (engineer 2026-12-12: connection plates welded to both flanges, AASHTO LRFD 6.6.1.3.1).
+       D. BENT PLATE AT BEARING (skew only): plan of the end diaphragm's connection to the bearing stiffener with a bent plate (engineer
+          2026-12-12): one leg bolted to the stiffener, the other to the diaphragm web, bent through the skew angle.
+     Bolt hardware drawn to the heavy hex proportions of ASTM F3125 bolts with A563 nuts and F436 washers: head across flats 1.5d + 1/8,
+     head height 0.625d, nut height d, washer 2d diameter x 5/32. Holes standard, d + 1/16 (AASHTO LRFD Table 6.13.2.4.2-1).
+     Bent plate: thickness of the intermediate connection plate; each leg's bolt line 2 in from the bend, the minimum edge distance (R.emin,
+     as the connection checks) beyond it; minimum inside bend radius 1.5t. Display only: no result changes. */
+  // paper B: the details at the largest of the paper D scales, 2/3 of them (3" -> 2" = 1'-0") and half of them that fits the drawing
+  // area (14.75 x 7.5 in on paper; a view's paper size does not depend on the sheet scale); half where none fits
+  function diaDet(D, V) { if (!V.B) return diaDet0(D, V, 1); const i = D.mark();
+    for (const f of [1, 1.5]) { diaDet0(D, V, f); const b = D.bbox(i); if (!isFinite(b[0]) || ((b[2] - b[0]) / D.k <= 14.75 && (b[3] - b[1]) / D.k <= 7.5)) return; D.E.length = i; }
+    diaDet0(D, V, 2); }
+  function diaDet0(D, V, f) {
+    const I16 = v => `${X_().frac(v)}"`;
+    // a dimension narrower than its text: the text beside it, right of the right extension line (else the extension lines cross it)
+    const dH = (l, x1, x2, y, yr, t) => { const w = 0.62 * h * String(t).length; if (Math.abs(x2 - x1) >= w + 0.6 * h) return D.dimH(l, x1, x2, y, yr, t);
+      D.dimH(l, x1, x2, y, yr, ' '); D.text(ly.t, Math.max(x1, x2) + 0.5 * h, y + 0.3 * h, 0.8 * h, t); };
+    const dV = (l, y1, y2, x, xr, t) => { const w = 0.62 * h * String(t).length; if (Math.abs(y2 - y1) >= w + 0.6 * h) return D.dimV(l, y1, y2, x, xr, t);
+      D.dimV(l, y1, y2, x, xr, ' '); D.text(ly.t, x + 0.6 * h, Math.min(y1, y2) - 1.1 * h, 0.8 * h, t); };   // lengths to 1/16 in (fmtIn rounds to 1/8: a 5/16 in weld, a 15/16 in hole)
+    const { i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, em, wcp, db } = V;
+    const mOf = v => { const vk = Math.min(f * v, D.k); return { m: D.k / vk, vk }; };   // a view at its own scale vk (in = vk in), not finer than the sheet's
+    const hole = db + (db < 1.125 - 1e-9 ? 0.0625 : 0.125), views = [], yTop0 = D.bbox(iV)[1] - 14 * h;   // standard hole (AASHTO LRFD Table 6.13.2.4.2-1)
+    // each view drawn at the origin and kept as it is; laid out at the end (rows no wider than the drawing area)
+    const put = (i0, vk, t, n) => { const v = { i0, vk, t, n, b: D.bbox(i0) }; if (views.length) views[views.length - 1].i1 = i0; views.push(v); };
+    const mv = (v, dx, dy) => { for (let i = v.i0; i < v.i1; i++) { const e = D.E[i]; e.pts.forEach(p => { p[0] += dx; p[1] += dy; }); if (e.pp) e.pp.forEach(p => { p[0] += dx; p[1] += dy; }); } };
+    const brk = (x1, y1, x2, y2) => { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, a = 0.35 * h;
+      D.pline(ly.c, [[x1 - ux * h, y1 - uy * h], [mx - ux * a, my - uy * a], [mx - ux * a / 2 - uy * a * 1.6, my - uy * a / 2 + ux * a * 1.6], [mx + ux * a / 2 + uy * a * 1.6, my + uy * a / 2 - ux * a * 1.6], [mx + ux * a, my + uy * a], [x2 + ux * h, y2 + uy * h]]); };
+    const ldr = (tip, from, s, j) => { D.line(ly.d, from[0], from[1], tip[0], tip[1]); DW().arrow(D, ly.d, tip, from); const L = String(s).split('\n');
+      L.forEach((t, i) => D.text(ly.t, from[0] + (j === 2 ? -0.4 * h : 0.4 * h), from[1] - 0.4 * h - i * 1.25 * 0.8 * h, 0.8 * h, t, j || 0)); D.line(ly.d, from[0], from[1], from[0] + (j === 2 ? -0.3 * h : 0.3 * h), from[1]); };
+    // fillet weld symbol: leader to tip from the reference line's start; the fillet on the arrow side (and the other side with both); size left of it
+    const weld = (tip, from, w, both, tail) => { D.line(ly.d, from[0], from[1], tip[0], tip[1]); DW().arrow(D, ly.d, tip, from); const x0 = from[0], y = from[1], L = 7 * h, xs = x0 + 3.4 * h, s = 0.7 * h;
+      D.line(ly.d, x0, y, x0 + L, y); D.pline(ly.d, [[xs, y], [xs, y - s], [xs + s, y]], false); if (both) D.pline(ly.d, [[xs, y], [xs, y + s], [xs + s, y]], false);
+      D.text(ly.t, xs - 0.25 * h, y - 0.85 * s, 0.7 * h, I16(w), 2); if (both) D.text(ly.t, xs - 0.25 * h, y + 0.2 * s, 0.7 * h, I16(w), 2);
+      if (tail) { D.pline(ly.d, [[x0 + L + 0.6 * h, y + 0.5 * h], [x0 + L, y], [x0 + L + 0.6 * h, y - 0.5 * h]], false); D.text(ly.t, x0 + L + 0.9 * h, y - 0.35 * h, 0.7 * h, tail); } };
+    const boltE = (x, y, m) => { D.circle(ly.bo, x, y, hole / 2 * m); D.line(ly.c, x - 0.7 * hole * m, y, x + 0.7 * hole * m, y); D.line(ly.c, x, y - 0.7 * hole * m, x, y + 0.7 * hole * m); };
+    // a bolt seen side-on through plies from s0 to s1 (along the unit vector n from point o on the shank axis): washer, head on the s0 side, washer and nut on the s1 side
+    const boltS = (o, n, s0, s1, m) => { const u = [-n[1], n[0]], P = (s, t) => [o[0] + (n[0] * s + u[0] * t) * m, o[1] + (n[1] * s + u[1] * t) * m];
+      const box = (sa, sb, w) => D.pline(ly.bo, [P(sa, -w / 2), P(sb, -w / 2), P(sb, w / 2), P(sa, w / 2)], true), wt = 5 / 32, F = 1.5 * db + 0.125;
+      box(s0 - wt, s0, 2 * db); box(s0 - wt - 0.625 * db, s0 - wt, F); box(s1, s1 + wt, 2 * db); box(s1 + wt, s1 + wt + db, F);
+      D.line(ly.bo, ...P(s0 - wt, -db / 2), ...P(s1 + wt + db + 0.25, -db / 2)); D.line(ly.bo, ...P(s0 - wt, db / 2), ...P(s1 + wt + db + 0.25, db / 2));
+      D.line(ly.bo, ...P(s1 + wt + db + 0.25, -db / 2), ...P(s1 + wt + db + 0.25, db / 2)); D.line(ly.c, ...P(s0 - wt - 0.625 * db - 0.4, 0), ...P(s1 + wt + db + 0.65, 0)); };
+    const title = (cx, yb, t, vk, notes, w) => { let y = DW().vtitle(D, ly.t, cx, yb, t, { hh: 1.3, vs: vk }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };
+    const yC = Dt / 2, bolts = (nb, s) => [...Array(nb)].map((_, i) => yC + (i - (nb - 1) / 2) * s), out = nl === 2 ? ec + gl : ec, xFree = tw / 2 + cp.bs;
+    const lines = nl === 2 ? [ec, ec + gl] : [ec], yB = bolts(nbl, sp), y0 = (Dt - Xs.d) / 2, y1 = y0 + Xs.d, bN = `${nl * nbl} - ${I16(db)} DIA. H.S. BOLTS, ${I16(hole)} DIA. HOLES`;
+
+    const on = k => !V.only || V.only.includes(k);
+    // ---- A. connection detail (elevation) ----
+    if (on('A')) { const { m, vk } = mOf(4), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, xR = out + 7, yLo = y0 - 3, yHi = y1 + 3;
+      D.line(ly.g, M(-tw / 2), M(yLo), M(-tw / 2), M(yHi)); D.line(ly.g, M(tw / 2), M(yLo), M(tw / 2), M(yHi)); D.line(ly.c, 0, M(yLo - 1.5), 0, M(yHi + 1.5), D.ltype('CENTER'));
+      D.line(ly.cp, M(xFree), M(yLo), M(xFree), M(yHi)); brk(M(-tw / 2 - 1), M(yLo), M(xFree + 1), M(yLo)); brk(M(-tw / 2 - 1), M(yHi), M(xFree + 1), M(yHi));
+      const cT = cpI ? cpI.cT : 0, cB = cpI ? cpI.cB : 0, cL = cpI ? cpI.cL : 0;
+      D.pline(ly.x, [[M(xR), M(y0)], [M(g + (cB > 0 ? cL : 0)), M(y0)], ...(cB > 0 ? [[M(g + cL), M(y0 + cB)], [M(g), M(y0 + cB)]] : []), ...(cT > 0 ? [[M(g), M(y1 - cT)], [M(g + cL), M(y1 - cT)]] : []), [M(g + (cT > 0 ? cL : 0)), M(y1)], [M(xR), M(y1)]], false);
+      D.line(ly.x, M(g + (cB > 0 ? cL : 0)), M(y0 + Xs.tf), M(xR), M(y0 + Xs.tf)); D.line(ly.x, M(g + (cT > 0 ? cL : 0)), M(y1 - Xs.tf), M(xR), M(y1 - Xs.tf)); brk(M(xR), M(y0 - 1), M(xR), M(y1 + 1));
+      lines.forEach(x => yB.forEach(y => boltE(M(x), M(y), m)));
+      const yD = M(yHi) + 3 * h; dH(ly.d, 0, M(g), yD, M(y1), I16(g)); dH(ly.d, 0, M(ec), yD + 2.4 * h, M(y1), I16(ec)); if (nl === 2) dH(ly.d, M(ec), M(ec + gl), yD + 2.4 * h, M(y1), I16(gl));
+      dH(ly.d, M(out), M(xFree), yD + 2.4 * h, M(y1), I16(xFree - out)); dH(ly.d, M(tw / 2), M(xFree), yD + 4.8 * h, M(y1), `PL. ${I16(cp.bs)}`);
+      const xV = M(xR) + 3 * h; dV(ly.d, M(y0), M(yB[0]), xV, M(out), I16(yB[0] - y0)); if (nbl > 1) dV(ly.d, M(yB[0]), M(yB[nbl - 1]), xV, M(out), `${nbl - 1} @ ${I16(sp)}`);
+      dV(ly.d, M(yB[nbl - 1]), M(y1), xV, M(out), I16(y1 - yB[nbl - 1])); dV(ly.d, M(y0), M(y1), xV + 3 * h, M(xR), `${Xs.nm_} ${I16(Xs.d)}`);
+      if (cB > 0 || cT > 0) ldr([M(g + cL / 2), M(cB > 0 ? y0 + cB : y1 - cT)], [M(g + cL / 2) + 2 * h, M(cB > 0 ? y0 : y1) + (cB > 0 ? -4 : 4) * h], `COPE ${I16(cL)} x ${I16(cB > 0 ? cB : cT)}, ${I16(cpI.cR)} MIN. R.`);
+      D.text(ly.t, h * 0.4, M(yLo - 1.5) + 0.3 * h, 0.8 * h, 'CL GIRDER');
+      [-M(tw / 2) - 4 * h, M(xR) + 13 * h].forEach(xa => { const yy = M(yC); D.line(ly.d, xa - 1.2 * h, yy, xa + 1.2 * h, yy); D.line(ly.d, xa, yy, xa, yy - 2 * h); DW().arrow(D, ly.d, [xa, yy - 2 * h], [xa, yy]); D.text(ly.t, xa, yy + 0.6 * h, 1.1 * h, 'A', 1); });   // the cut A-A, looking down
+      ldr([M((out + xR) / 2), M(y1 - Xs.tf - 1)], [M(xR) + 2 * h, M(y1) + 6.5 * h], `${Xs.nm_} DIAPHRAGM`); ldr([M(lines[0]) + M(hole / 2) * 0.7, M(yB[nbl - 1]) + M(hole / 2) * 0.7], [M(xR) + 2 * h, M(y0) - 5 * h], bN);
+      ldr([M(tw / 2 + cp.bs * 0.25), M(yHi - 1)], [-M(tw / 2) - 3 * h, M(yHi) + 1.5 * h], `CONN. PL. ${I16(cp.bs)} x ${I16(cp.tp)}`, 2);
+      put(i0, vk, 'CONNECTION DETAIL', [`INTERMEDIATE DIAPHRAGM TO CONNECTION PLATE, TYPICAL EACH END. ${bN}; EDGE DISTANCES NOT LESS THAN ${I16(em)}.`]); }); }
+
+    // ---- B. section A-A (plan at mid-depth) ----
+    if (on('B')) { const { m, vk } = mOf(4), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, vL = 6, xR = out + 7, vw = cp.tp / 2, vd = vw + Xs.tw, vc = vw + Xs.tw / 2;
+      D.line(ly.g, M(-tw / 2), M(-vL), M(-tw / 2), M(vL)); D.line(ly.g, M(tw / 2), M(-vL), M(tw / 2), M(vL)); brk(M(-tw / 2 - 1), M(-vL), M(tw / 2 + 1), M(-vL)); brk(M(-tw / 2 - 1), M(vL), M(tw / 2 + 1), M(vL));
+      D.rect(ly.cp, M(tw / 2), M(-vw), M(xFree), M(vw)); D.pline(ly.x, [[M(xR), M(vw)], [M(g), M(vw)], [M(g), M(vd)], [M(xR), M(vd)]], false);
+      const xF = g + (cpI && cpI.cB > 0 ? cpI.cL : 0), fLo = Xs.chS ? vw : vc - Xs.bf / 2, fHi = Xs.chS ? vw + Xs.bf : vc + Xs.bf / 2;   // a channel's flanges toe away from the connection plate (one side of its web)
+      D.pline(ly.x, [[M(xR), M(fLo)], [M(xF), M(fLo)], [M(xF), M(fHi)], [M(xR), M(fHi)]], false); brk(M(xR), M(fLo - 1), M(xR), M(fHi + 1));
+      [1, -1].forEach(sg => D.pline(ly.cp, [[M(tw / 2), M(sg * vw)], [M(tw / 2 + wcp), M(sg * vw)], [M(tw / 2), M(sg * (vw + wcp))]], true));
+      lines.forEach(x => boltS([M(x), 0], [0, 1], -vw, vd, m)); D.line(ly.c, 0, M(-vL - 1), 0, M(vL + 1), D.ltype('CENTER'));
+      const yD = M(fHi) + 3 * h; dH(ly.d, 0, M(ec), yD, M(vd), I16(ec)); if (nl === 2) dH(ly.d, M(ec), M(ec + gl), yD, M(vd), I16(gl)); dH(ly.d, 0, M(g), yD + 2.4 * h, M(vd), I16(g));
+      const xV = M(xR) + 3 * h; dV(ly.d, M(-vw), M(vw), xV, M(xR), `PL. ${I16(cp.tp)}`); dV(ly.d, M(vw), M(vd), xV + 7 * h, M(xR), `WEB ${I16(Xs.tw)}`);
+      weld([M(tw / 2 + wcp / 2), M(-vw - wcp / 2)], [M(tw / 2) + 3 * h, M(-vL) - 2 * h], wcp, true, 'TYP.');
+      ldr([M(tw / 2) * 0 - M(tw / 2), M(-vL + 1.5)], [-M(tw / 2) - 6 * h, M(-vL) + 2 * h], 'GIRDER WEB', 2); ldr([M(xR - 1.5), M(fHi)], [M(xR) + 1 * h, M(fHi) + 7 * h], 'DIAPHRAGM BOT. FL. (BEYOND)');
+      put(i0, vk, 'SECTION A-A', [`CONNECTION PLATE FILLET WELDED TO THE GIRDER WEB BOTH SIDES, ${I16(wcp)}. BOLTS ASTM F3125 GR. A325 WITH ASTM A563 HEAVY HEX NUTS AND ONE ASTM F436 HARDENED WASHER UNDER THE TURNED ELEMENT (BOTH SHOWN).`]); }); }
+
+    // ---- C. connection plate ----
+    if (on('C')) { const { m, vk } = mOf(8), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, yb = bf.t, yt = bf.t + Dm, c = cp.c, xa = tw / 2, xb = xFree;
+      D.pline(ly.cp, [[M(xa), M(yb + c)], [M(xa + c), M(yb)], [M(xb), M(yb)], [M(xb), M(yt)], [M(xa + c), M(yt)], [M(xa), M(yt - c)]], true);
+      D.rect(ly.g, M(-tw / 2), M(yb), M(tw / 2), M(yt)); D.rect(ly.g, M(-tw / 2 - 2), 0, M(xb + 2), M(yb)); D.rect(ly.g, M(-tw / 2 - 2), M(yt), M(xb + 2), M(yt + tf.t));
+      lines.forEach(x => yB.forEach(y => D.circle(ly.bo, M(x), M(y), M(hole / 2))));
+      const xV = M(xb + 2) + 3 * h; dV(ly.d, M(yb), M(yt), xV + 5 * h, M(xb), `${I16(Dm)} (WEB)`); dV(ly.d, M(yb), M(yB[0]), xV, M(xb), I16(yB[0] - yb));
+      if (nbl > 1) dV(ly.d, M(yB[0]), M(yB[nbl - 1]), xV, M(xb), `${nbl - 1} @ ${I16(sp)}`); dV(ly.d, M(yB[nbl - 1]), M(yt), xV, M(xb), I16(yt - yB[nbl - 1]));
+      dH(ly.d, M(xa), M(xb), M(yt + tf.t) + 3 * h, M(yt), I16(cp.bs)); dH(ly.d, 0, M(ec), -3 * h, 0, I16(ec)); if (nl === 2) dH(ly.d, M(ec), M(ec + gl), -3 * h, 0, I16(gl));
+      ldr([M(xa + c / 2), M(yt - c / 2)], [-M(tw / 2) - 5 * h, M(yt) - 4 * h], `CLIP ${I16(c)} x ${I16(c)}\nTYP.`, 2);
+      weld([M(xa + c + 1), M(yt)], [M(xb) + 2 * h, M(yt + tf.t) + 7 * h], wcp, true, 'TOP & BOT. FL.'); weld([M(xa), M((yb + yt) / 2 + 6)], [-M(tw / 2) - 14 * h, M((yb + yt) / 2) + 3 * h], wcp, true, 'WEB');
+      put(i0, vk, 'CONNECTION PLATE', [`PL. ${I16(cp.bs)} x ${I16(cp.tp)} x ${I16(Dm - 0)} LESS CLIPS, ONE EACH SIDE OF THE DIAPHRAGM AS SHOWN ON THE FRAMING PLAN. FILLET WELDED TO THE WEB AND TO BOTH FLANGES, ${I16(wcp)} (CONNECTION PLATES ATTACHED TO BOTH FLANGES, AASHTO LRFD 6.6.1.3.1). HOLES ${I16(hole)} DIA. ${cp.src === 'ts' ? `TRANSVERSE STIFFENER TYPE ${cp.ts.k}.` : ''}`]); }); }
+
+    // ---- D. bent plate at bearing (skewed end diaphragm) ----
+    if (th > 0.05 && on('D')) { const { m, vk } = mOf(4), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, t = cp.tp, r = 1.5 * t, a = 2, ts = cpE.tp, vs = ts / 2, xs1 = tw / 2 + cpE.bs, T = th * Math.PI / 180;
+      const xb = Math.min(ece + a, xs1 - 0.25), xL = Math.max(tw / 2 + 0.75, ece - em), cxo = xb, cyo = vs + t + r, ang = A => [Math.cos(A), Math.sin(A)];
+      D.line(ly.g, M(-tw / 2), M(-6), M(-tw / 2), M(10)); D.line(ly.g, M(tw / 2), M(-6), M(tw / 2), M(10)); brk(M(-tw / 2 - 1), M(-6), M(tw / 2 + 1), M(-6)); brk(M(-tw / 2 - 1), M(10), M(tw / 2 + 1), M(10));
+      D.rect(ly.cp, M(tw / 2), M(-vs), M(xs1), M(vs)); D.line(ly.c, 0, M(-7), 0, M(11), D.ltype('CENTER'));
+      const u2 = ang(T), n2 = [-Math.sin(T), Math.cos(T)], arcPt = (R, A) => [cxo + R * Math.cos(A), cyo + R * Math.sin(A)], A0 = -Math.PI / 2, A1 = -Math.PI / 2 + T;
+      const pI0 = arcPt(r, A1), pO0 = arcPt(r + t, A1), L2 = a + em, end = (p, s) => [p[0] + u2[0] * s, p[1] + u2[1] * s];
+      D.pline(ly.x, [[M(xL), M(vs + t)], [M(xb), M(vs + t)]], false); D.pline(ly.x, [[M(xL), M(vs)], [M(xb), M(vs)]], false); D.line(ly.x, M(xL), M(vs), M(xL), M(vs + t));
+      D.arc(ly.x, M(cxo), M(cyo), M(r), A0 * 180 / Math.PI, A1 * 180 / Math.PI); D.arc(ly.x, M(cxo), M(cyo), M(r + t), A0 * 180 / Math.PI, A1 * 180 / Math.PI);
+      const eI = end(pI0, L2), eO = end(pO0, L2); D.line(ly.x, M(pI0[0]), M(pI0[1]), M(eI[0]), M(eI[1])); D.line(ly.x, M(pO0[0]), M(pO0[1]), M(eO[0]), M(eO[1])); D.line(ly.x, M(eI[0]), M(eI[1]), M(eO[0]), M(eO[1]));
+      // the diaphragm web on the inner face of leg 2, from 0.5 in past the bend
+      const w0 = end(pI0, 0.5), wN = end(pI0, L2 + 6), dw = [n2[0] * Xe.tw, n2[1] * Xe.tw];
+      D.pline(ly.x, [[M(wN[0]), M(wN[1])], [M(w0[0]), M(w0[1])], [M(w0[0] + dw[0]), M(w0[1] + dw[1])], [M(wN[0] + dw[0]), M(wN[1] + dw[1])]], false);
+      brk(M(wN[0] - n2[0] * 1), M(wN[1] - n2[1] * 1), M(wN[0] + dw[0] + n2[0] * 1), M(wN[1] + dw[1] + n2[1] * 1));
+      boltS([M(ece), 0], [0, 1], -vs, vs + t, m); const pb = end(pO0, a); boltS([M(pb[0]), M(pb[1])], n2, 0, t + Xe.tw, m);
+      const yD = -M(vs) - 6 * h; dH(ly.d, 0, M(ece), yD, -M(vs), I16(ece)); dH(ly.d, M(ece), M(xb), yD, -M(vs), I16(xb - ece)); dH(ly.d, M(xL), M(ece), yD - 2.4 * h, -M(vs), I16(ece - xL));
+      D.arc(ly.d, M(xb), M(vs + t), M(L2 + 2), 0, th); D.text(ly.t, M(xb) + M(L2 + 2) + 0.5 * h, M(vs + t) + 0.4 * h, 0.8 * h, `${(+th).toFixed(1)}%%d (SKEW)`);
+      ldr([M(cxo + (r + t / 2) * Math.cos((A0 + A1) / 2)), M(cyo + (r + t / 2) * Math.sin((A0 + A1) / 2))], [M(xb) + 3 * h, M(vs) - 4 * h], `BENT PL. ${I16(t)}, R = 1.5t = ${I16(r)} MIN. INSIDE`);
+      ldr([M(tw / 2 + cpE.bs * 0.3), -M(vs)], [-M(tw / 2) - 3 * h, -M(vs) - 9 * h], `BEARING STIFF. ${I16(cpE.bs)} x ${I16(ts)}`, 2);
+      ldr([M(wN[0] - u2[0] * 3), M(wN[1] - u2[1] * 3)], [M(wN[0]) + 2 * h, M(wN[1]) + 4 * h], `${Xe.nm_} END DIAPHRAGM WEB`);
+      const wPl = (nbe - 1) * spe + 2 * em;
+      put(i0, vk, 'BENT PLATE AT BEARING (PLAN)', [`BENT PL. ${I16(t)} x ${I16(wPl)}, BENT ${(+th).toFixed(1)} DEG. ON A ${I16(r)} MIN. INSIDE RADIUS (1.5t), COLD BENT; ${nbe} - ${I16(db)} DIA. H.S. BOLTS @ ${I16(spe)} IN EACH LEG, ONE LEG TO THE BEARING STIFFENER (HOLES ${I16(hole)} DIA. IN THE STIFFENER), THE OTHER TO THE END DIAPHRAGM WEB; EACH BOLT LINE ${I16(a)} FROM THE BEND, ${I16(em)} MIN. TO THE PLATE'S EDGES.`]); }); }
+
+    // ---- layout: rows left to right, each no wider than the drawing area (paper D 31.75 in, B 14.75 in); in each row the tops aligned and
+    //      the titles, scales and notes on one line under the row's lowest view; the next row 6 h under the longest notes ----
+    if (!views.length) return; views[views.length - 1].i1 = D.mark();
+    const Wmax = (V.B ? 14.75 : 31.75) * D.k, gap = 10 * h, rows = [[]]; let wr = 0;
+    views.forEach(v => { const w = Math.max(v.b[2] - v.b[0], 30 * h); if (rows[rows.length - 1].length && wr + w > Wmax) { rows.push([]); wr = 0; } rows[rows.length - 1].push(v); v.w = w; wr += w + gap; });
+    let yTop = yTop0; rows.forEach(r => { let x = 0; r.forEach(v => { mv(v, x - v.b[0], yTop - v.b[3]); v.cx = x + (v.b[2] - v.b[0]) / 2; v.yb = yTop - (v.b[3] - v.b[1]); x += v.w + gap; });
+      const yb = Math.min(...r.map(v => v.yb)), i0 = D.mark(); r.forEach(v => title(v.cx, yb, v.t, v.vk, v.n, v.w)); yTop = D.bbox(i0)[1] - 6 * h; });
+  }
   function cf(D, C) {
     const GR = cfGroups(C.P); if (!GR) return DW().fills.scope(D, () => cfDetail(D, C, null));
     let yb = null; GR.forEach(g => { const i0 = D.mark(); DW().fills.scope(D, () => cfDetail(D, C, g)); if (yb != null) { const b = D.bbox(i0); D.move(i0, 0, yb - 16 * D.h - b[3]); } yb = D.bbox(i0)[1]; });   // SFIL: each detail filled in its own scope (its fills move with it)
   }
   function cfDetail(D, C, grp) {
+    const iS = D.mark();   // DIADET: the start of this detail (its fills are inserted here)
     const G = C.G, CF = window.SBDCrossframes, I = CF.inputsOf(C.P, { bays: false }), E = CF.envOf(C.P), s0 = G.girders[grp ? grp.s.line : 0].segs[0], h = D.h;
     // SB-24 (2026-11-13; engineer decision SB-24): a diaphragm detail of a bay depth group is drawn with the group's own shape (crossframes.dia.grp; absent: dia.shape, as before)
     const p = grp ? { ...I.p, h: grp.h, dg: grp.dg, ...(CF.cfDiaOn(I.p) && CF.grpShape && CF.grpShape(I.p.dia, grp) !== I.p.dia.shape ? { dia: { ...I.p.dia, shape: CF.grpShape(I.p.dia, grp) } } : {}) } : I.p;
@@ -556,6 +687,11 @@
       const dN = (`DIAPHRAGM ${Xs.nm_} ASTM A709 GR. ${q.gr || 50}; WEB BOLTED TO CONNECTION PLATE WITH ${nl === 2 ? `${2 * nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN TWO LINES OF ${nbl} @ ${dIn(sp)}, LINES ${dIn(gl)} APART, FIRST LINE ${dIn(ec)} FROM GIRDER WEB` : `${nbl} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS EACH END IN ONE ROW @ ${dIn(sp)}, ${dIn(ec)} FROM GIRDER WEB`}; CENTERED ON GIRDER DEPTH; COPE FLANGES AS REQUIRED; ${cpN}; DIAPHRAGM END ${dIn(g)} FROM GIRDER WEB CL.${cpI ? ` COPED ENDS: TOP ${dIn(cpI.cT)}, BOTTOM ${dIn(cpI.cB)}, ${dIn(cpI.cL)} LONG, ${dIn(cpI.cR)} MIN. RADIUS AT RE-ENTRANT CORNERS, GRIND SMOOTH.` : ''}`);
       const Fi = R ? CF.cfDiaFit(R, q, cp, bf.t, tf.t) : null, dC = Fi && Fi.bad.length ? `CHECK CONNECTION GEOMETRY: ${Fi.bad.join('; ')}.`.toUpperCase() : '';
       nCol(0, yI - 0.66 * h, W0, [dN, dC]);
+      const tsT = cp.src === 'ts' && cp.ts && E.ts && E.ts.types ? E.ts.types[cp.ts.k] : null, db = +cn.d || 0.875;   // DIADET: the enlarged connection views
+      if (C.part === 'el' || (grp && cfGroups(C.P)[0] !== grp)) return;   // DIADET: the enlarged views once (under the first bay-depth group), not on paper B's first sheet
+      const iD = D.mark();
+      diaDet(D, { B: C.o && C.o.paper === 'B', only: C.only, i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, db, em: R ? R.emin : (CF.BOLTS && CF.BOLTS[String(db)] ? CF.BOLTS[String(db)].emin.cut : 1.125), wcp: tsT && +tsT.w > 0 ? +tsT.w : 0.25 });   // the plate's stiffener type weld; else 1/4 in, as the weld quantities table
+      if (C.part === 'det') D.E.splice(iS, iD - iS);   // paper B's second sheet: the enlarged views alone
       return;
     }
     const memb = p.type === 'Kb' || p.type === 'K' ? [['top', [0, yt], [S, yt]], ['bot', [0, yb], [S, yb]], ['diag', [0, yt], [S / 2, yb]], ['diag', [S, yt], [S / 2, yb]]]
@@ -962,7 +1098,7 @@
       UL(x0 + 0.15 * u * k, yy, 0.09, lb); T(x0 + 0.15 * u * k, yy - 0.24 * u * k, 0.11, wrapLines(String(v).toUpperCase(), 0.11 * u * k, 2.0 * u * k)[0]); });
     // middle: project, sheet title, scale
     const mx = (lc + x1) / 2, mw = x1 - lc - 0.3 * u * k, fitH = (t, hh) => { let q = hh; while (q > 0.07 && tWs(t, q * u * k) > mw) q -= 0.01; return q; };
-    const pn = String(pj.name || '').toUpperCase(), ti = String(S.title).toUpperCase(), sc = (D.E.slice(i0, iC).some(e => e.t === 'TEXT' && /^VERTICAL SCALE EXAGGERATED/.test(e.s)) ? 'AS NOTED' : scaleName(k)) + (S.half ? ' (HALF SIZE)' : '');   // VEXEL: a view with an exaggerated vertical scale: AS NOTED (both scales under its title)
+    const pn = String(pj.name || '').toUpperCase(), ti = String(S.title).toUpperCase(), sc = (D.E.slice(i0, iC).some(e => e.t === 'TEXT' && (/^VERTICAL SCALE EXAGGERATED/.test(e.s) || (/^SCALE: /.test(e.s) && e.s !== `SCALE: ${scaleName(k)}`))) ? 'AS NOTED' : scaleName(k)) + (S.half ? ' (HALF SIZE)' : '');   // VEXEL: a view with an exaggerated vertical scale: AS NOTED (both scales under its title); DIADET: so does a view titled with a scale other than the sheet's
     if (pn) T(mx, y0 + th - 0.42 * u * k, fitH(pn, 0.16), pn, 1);
     T(mx, y0 + bh + 0.92 * u * k, fitH(ti, 0.2), ti, 1);
     T(mx - 0.08 * u * k, y0 + bh + 0.32 * u * k, 0.11, 'SCALE:', 2); T(mx, y0 + bh + 0.32 * u * k, 0.11, sc);
@@ -1050,7 +1186,8 @@
     if (RS && RS.pgs.some(pg => RS.pg[pg].fat && RS.pg[pg].fat.FR && (RS.pg[pg].fat.FR.rows || []).length)) add('fat', 'FATIGUE AND FRACTURE', fat, {}, 1); else skip('FATIGUE AND FRACTURE', RS ? 'NO FATIGUE DETAILS' : NOR);
     if (G.deck.ohL > 0) add('oh', 'DECK OVERHANG', FS(overhang), {}, 4); else skip('DECK OVERHANG', 'NO LEFT DECK OVERHANG');
     if (((G.stf || {}).bearing || {}).types) add('bs', 'BEARING STIFFENER DETAILS', bs, {}, 4); else skip('BEARING STIFFENER DETAILS', 'NO BEARING STIFFENER TYPES');
-    if (window.SBDCrossframes && G.nb > 1) add('cf', G.cf.dia ? 'DIAPHRAGM DETAILS' : 'CROSS-FRAME DETAILS', cf, {}, 4); else skip('CROSS-FRAME DETAILS', 'ONE GIRDER');
+    // DIADET: paper B, the diaphragm elevations, then the enlarged connection views two to a sheet (at half their paper D scales)
+    if (window.SBDCrossframes && G.nb > 1) { if (B && G.cf.dia) addParts('cf', 'DIAPHRAGM DETAILS', [{ fn: cf, c: { part: 'el' } }, { fn: cf, c: { part: 'det', only: 'AB' } }, { fn: cf, c: { part: 'det', only: 'CD' } }], 4); else add('cf', G.cf.dia ? 'DIAPHRAGM DETAILS' : 'CROSS-FRAME DETAILS', cf, {}, 4); } else skip('CROSS-FRAME DETAILS', 'ONE GIRDER');
     if (G.girders.some(g => g.cps.length || g.stiff.length)) add('ts', 'STIFFENER AND CONNECTION PLATE DETAILS', ts, {}, 4); else skip('STIFFENER AND CONNECTION PLATE DETAILS', 'NO CONNECTION PLATES OR STIFFENERS');
     if (studZones(C) && B && !(fitK(sc, {}, 3) <= 24)) addParts('sc', 'SHEAR CONNECTOR DETAILS', [{ fn: FS(sc), c: { noTable: true } }, ...tabFn([scTab(C)])], 3);
     else if (studZones(C)) add('sc', 'SHEAR CONNECTOR DETAILS', FS(sc), {}, 3); else skip('SHEAR CONNECTOR DETAILS', RS ? 'NO STUD PITCH ZONES' : `NO STUD PITCH ZONES ENTERED; ${NOR}`);
