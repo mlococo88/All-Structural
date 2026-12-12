@@ -43,13 +43,34 @@
      1.6) with its top 2 h below yBot, centered on x = cx; "SCALE: …" (0.8 h) under it unless o.scale === false; returns the y 0.3 h below
      the scale line's text (where the view's tables or notes may start). */
   function vtitle(D, l, cx, yBot, t, o) { o = o || {}; const h = D.h, hh = (o.hh || 1.6) * h, y = yBot - 2 * h - 0.82 * hh;
-    D.text(l, cx, y, hh, t, 1); if (o.scale === false) return y - 0.22 * hh - 0.3 * h;
+    if (o.bub) { const w = txW(t, hh), r = BUB_R * h, g = 0.5 * h, x0 = cx - (w + g + 2 * r) / 2, bx = x0 + w + g + r, by = y + 0.36 * hh, yU = y - 0.22 * hh;   // CAD-2: the title and its bubble centered together
+      D.text(l, x0 + w / 2, y, hh, t, 1); D.line(l, x0 + w, yU, bx - Math.sqrt(Math.max(r * r - (by - yU) * (by - yU), 0)), yU); bubble(D, l, bx, by, o.bub, 'title'); }
+    else D.text(l, cx, y, hh, t, 1);
+    if (o.scale === false) return y - 0.22 * hh - 0.3 * h;
     const sn = k => SCALE_NAME[k] || '1:' + k, ys = y - 0.22 * hh - 1.1 * h - 0.82 * 0.8 * h;
     if (!o.vk) { D.text(l, cx, ys, 0.8 * h, `SCALE: ${sn(o.vs || D.k)}`, 1);   // DIADET: o.vs, a view drawn at its own scale (magnified on the sheet)
       return ys - 0.1 * 0.8 * h - 0.3 * h; }
     // VEXEL (2026-12-10): a view drawn with an exaggerated vertical scale names both scales, the exaggeration on a second line
     const y2 = ys - 1.25 * 0.8 * h; D.text(l, cx, ys, 0.8 * h, `HORIZONTAL SCALE: ${sn(D.k)}   VERTICAL SCALE: ${sn(o.vk)}`, 1);
     D.text(l, cx, y2, 0.8 * h, `VERTICAL SCALE EXAGGERATED x${+(D.k / o.vk).toFixed(2)}: DEPTHS AND THICKNESSES NOT TO SCALE, USE THE DIMENSIONS`, 1); return y2 - 0.1 * 0.8 * h - 0.3 * h; }
+  /* CAD-2 (2026-12-12): MassDOT section symbols. Bridge Manual Part I (2024) 4.2.1.1: sections numbered in order from the start to the end
+     of the construction drawings, Section 1 first, no number repeated. The symbol as Part II Dwg. 3.3.3, 3.6.2 and 3.6.3: a circle split by a
+     horizontal line, the section number above it and, below it, the sheet where the other end of the reference is ("-" on the same sheet).
+     bubble(D, l, cx, cy, key, role): the circle at (cx, cy), radius BUB_R h; its two texts are placeholders tagged e.sec = { key, role, part }
+     (role 'cut' on the view cut, 'title' under the section; part 'n' the number, 'sh' the sheet), filled in by SBDSheets.build once every
+     sheet is drawn: sections numbered in sheet order by their first symbol. cutMark(D, l, p0, p1, dir, key): the cut from p0 to p1 (the
+     plane seen edge-on), dir the unit direction of sight: the bubble beyond p0 with a solid triangle on its dir side pointing that way, and at
+     p1 a short leg along dir with an arrowhead (Dwg. 3.6.2). Returns nothing. */
+  const BUB_R = 1.5;
+  function bubble(D, l, cx, cy, key, role) { const h = D.h, r = BUB_R * h;
+    D.circle(l, cx, cy, r); D.line(l, cx - r, cy, cx + r, cy);
+    D.text(l, cx, cy + 0.3 * h, 1.1 * h, '0', 1); D.E[D.E.length - 1].sec = { key, role, part: 'n' };
+    D.text(l, cx, cy - 0.3 * h - 0.82 * 0.8 * h, 0.8 * h, '-', 1); D.E[D.E.length - 1].sec = { key, role, part: 'sh' }; }
+  function cutMark(D, l, p0, p1, dir, key) { const h = D.h, r = BUB_R * h, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, u = [(p0[0] - p1[0]) / L, (p0[1] - p1[1]) / L], n = [-dir[1], dir[0]];
+    const c = [p0[0] + u[0] * r, p0[1] + u[1] * r], t0 = [c[0] + dir[0] * r, c[1] + dir[1] * r], a = 0.7 * r;
+    D.line(l, p0[0], p0[1], p1[0], p1[1]); bubble(D, l, c[0], c[1], key, 'cut');
+    D.solid(l, [[t0[0] + n[0] * a, t0[1] + n[1] * a], [t0[0] - n[0] * a, t0[1] - n[1] * a], [t0[0] + dir[0] * 1.3 * a, t0[1] + dir[1] * 1.3 * a]], { opaque: true });
+    const q = [p1[0] + dir[0] * 2 * h, p1[1] + dir[1] * 2 * h]; D.line(l, p1[0], p1[1], q[0], q[1]); arrow(D, l, q, p1); }
   /* VEXEL (2026-12-10, engineer: "exaggerate the web height and indicate that on the sheet"): the vertical exaggeration of a girder elevation
      drawn at the horizontal scale k with its deepest web Dmax (in): 1 where the web is drawn 0.5 in tall or more; else k / kv, kv the largest
      scale of the list that divides k (a whole exaggeration) at which the web is drawn at least 0.75 in tall (1 where none) */
@@ -790,5 +811,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();

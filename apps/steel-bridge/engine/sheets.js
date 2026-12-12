@@ -396,6 +396,7 @@
     const wx = [...new Set(W.bolts.flatMap(b => [-1, 1].map(sd => +(sd * (gap / 2 + W.xbar) + b.dx).toFixed(4))))], wy = [...new Set(W.bolts.map(b => +(yWc + b.dy).toFixed(4)))];
     W.bolts.forEach(b => [-1, 1].forEach(sd => D.circle(ly.bo, sd * (gap / 2 + W.xbar) + b.dx, yWc + b.dy, rb)));
     D.line(ly.c, 0, yE - tB - F.bot.to - 3 * h, 0, yE + Dm + tT + F.top.to + 3 * h, cl);
+    DW().cutMark(D, ly.d, [0, yE + Dm + tT + F.top.to + 3 * h], [0, yE - tB - F.bot.to - 1.2 * h], [-1, 0], `spl:${C.name}`);   // CAD-2: the cut of the section at the splice, looking at the left girder end
     D.chainV(ly.d, wy, wpL / 2 + 3 * h, wpL / 2); D.dimV(ly.d, yWc - W.hw / 2, yWc + W.hw / 2, wpL / 2 + 6 * h, wpL / 2, 'WEB PL. <>');
     D.chainH(ly.d, wx, yE - tB - F.bot.to - 3 * h, yWc - W.hw / 2); D.dimH(ly.d, -wpL / 2, wpL / 2, yE - tB - F.bot.to - 6 * h, yWc - W.hw / 2, 'WEB PL. <>');
     D.dimV(ly.d, yE, yE + Dm, -half - 3 * h, -half, 'D = <>');
@@ -447,7 +448,7 @@
       if (fB) L([M(Math.min(b.bo, S.botB) / 2 - 1.5), M(yBo0 + fB / 2)], M(yBo1) + 0.5 * h, `FILL PL. ${I16(fB)}`);
       L([M(b.bo / 2 - 1), M(yBo1 + b.to / 2)], M(yBo1) - 1.5 * h, `OUTER PL. ${I16(b.bo)} x ${I16(b.to)}`);
       const wb = wy.length ? Math.max(...wy) : 0; ldr([M(-tw / 2 - W.twp) - (5 / 32 + 0.625 * db) * m, M(yWc + wb)], [M(-Math.max(S.topB, S.botB) / 2) - 3 * h, M(yWc + wb) - 4 * h], `${bN} (TYP.)`, 2);
-      put(i0, vk, 'SECTION A-A', [`AT THE SPLICE, LOOKING AT THE LEFT GIRDER END. ${t.inner === b.inner ? `FLANGE SPLICES: ${pls(t)}` : `TOP FLANGE SPLICE: ${pls(t)}; BOTTOM FLANGE SPLICE: ${pls(b)}`}; WEB SPLICE: A PLATE ON EACH FACE (BOLTS IN DOUBLE SHEAR).${fT || fB ? ' FILL PLATE ON THE THINNER FLANGE (AASHTO LRFD 6.13.6.1.5).' : ''}`,
+      put(i0, vk, { t: 'SECTION', bub: `spl:${C.name}` }, [`AT THE SPLICE, LOOKING AT THE LEFT GIRDER END. ${t.inner === b.inner ? `FLANGE SPLICES: ${pls(t)}` : `TOP FLANGE SPLICE: ${pls(t)}; BOTTOM FLANGE SPLICE: ${pls(b)}`}; WEB SPLICE: A PLATE ON EACH FACE (BOLTS IN DOUBLE SHEAR).${fT || fB ? ' FILL PLATE ON THE THINNER FLANGE (AASHTO LRFD 6.13.6.1.5).' : ''}`,
         `BOLTS ASTM F3125 GR. ${gr} WITH ASTM A563 HEAVY HEX NUTS AND ONE ASTM F436 HARDENED WASHER UNDER THE TURNED ELEMENT (BOTH SHOWN); SLIP-CRITICAL, CLASS ${cls} FAYING SURFACES (FIELD SPLICES TAB).`]); }); }
     // ---- B. bottom flange splice bolt ----
     { const { m, vk } = mOf(2), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, xa = -3, xb = 3, xi = b.inner ? xb : xa;
@@ -685,7 +686,7 @@
       box(s0 - wt, s0, 2 * db); box(s0 - wt - 0.625 * db, s0 - wt, F); box(s1, s1 + wt, 2 * db); box(s1 + wt, s1 + wt + db, F);
       D.line(ly.bo, ...P(s0 - wt, -db / 2), ...P(s1 + wt + db + 0.25, -db / 2)); D.line(ly.bo, ...P(s0 - wt, db / 2), ...P(s1 + wt + db + 0.25, db / 2));
       D.line(ly.bo, ...P(s1 + wt + db + 0.25, -db / 2), ...P(s1 + wt + db + 0.25, db / 2)); D.line(ly.c, ...P(s0 - wt - 0.625 * db - 0.4, 0), ...P(s1 + wt + db + 0.65, 0)); };
-    const title = (cx, yb, t, vk, notes, w) => { let y = DW().vtitle(D, ly.t, cx, yb, t, { hh: 1.3, vs: vk }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };
+    const title = (cx, yb, t, vk, notes, w) => { const T = typeof t === 'object' ? t : { t }; let y = DW().vtitle(D, ly.t, cx, yb, T.t, { hh: 1.3, vs: vk, bub: T.bub }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };   // CAD-2: t = { t, bub } a section title with its bubble
     // ---- layout: rows left to right, each no wider than the drawing area (paper D 31.75 in, B 14.75 in); in each row the tops aligned and
     //      the titles, scales and notes on one line under the row's lowest view; the next row 6 h under the longest notes ----
     const layout = (yTop0, Wmax, x0) => { if (!views.length) return; views[views.length - 1].i1 = D.mark();   // x0 (SPLDET): the rows' left edge (default 0)
@@ -720,7 +721,7 @@
       dV(ly.d, M(yB[nbl - 1]), M(y1), xV, M(out), I16(y1 - yB[nbl - 1])); dV(ly.d, M(y0), M(y1), xV + 3 * h, M(xR), `${Xs.nm_} ${I16(Xs.d)}`);
       if (cB > 0 || cT > 0) ldr([M(g + cL / 2), M(cB > 0 ? y0 + cB : y1 - cT)], [M(g + cL / 2) + 2 * h, M(cB > 0 ? y0 : y1) + (cB > 0 ? -4 : 4) * h], `COPE ${I16(cL)} x ${I16(cB > 0 ? cB : cT)}, ${I16(cpI.cR)} MIN. R.`);
       D.text(ly.t, h * 0.4, M(yLo - 1.5) + 0.3 * h, 0.8 * h, 'CL GIRDER');
-      [-M(tw / 2) - 4 * h, M(xR) + 13 * h].forEach(xa => { const yy = M(yC); D.line(ly.d, xa - 1.2 * h, yy, xa + 1.2 * h, yy); D.line(ly.d, xa, yy, xa, yy - 2 * h); DW().arrow(D, ly.d, [xa, yy - 2 * h], [xa, yy]); D.text(ly.t, xa, yy + 0.6 * h, 1.1 * h, 'A', 1); });   // the cut A-A, looking down
+      DW().cutMark(D, ly.d, [-M(tw / 2) - 4 * h, M(yC)], [M(xR) + 13 * h, M(yC)], [0, -1], 'dia');   // the cut, looking down (CAD-2: the MassDOT section symbol; was two arrows lettered A)
       ldr([M((out + xR) / 2), M(y1 - Xs.tf - 1)], [M(xR) + 2 * h, M(y1) + 6.5 * h], `${Xs.nm_} DIAPHRAGM`); ldr([M(lines[0]) + M(hole / 2) * 0.7, M(yB[nbl - 1]) + M(hole / 2) * 0.7], [M(xR) + 2 * h, M(y0) - 5 * h], bN);
       ldr([M(tw / 2 + cp.bs * 0.25), M(yHi - 1)], [-M(tw / 2) - 3 * h, M(yHi) + 1.5 * h], `CONN. PL. ${I16(cp.bs)} x ${I16(cp.tp)}`, 2);
       put(i0, vk, 'CONNECTION DETAIL', [`INTERMEDIATE DIAPHRAGM TO CONNECTION PLATE, TYPICAL EACH END. ${bN}; EDGE DISTANCES NOT LESS THAN ${I16(em)}.`]); }); }
@@ -737,7 +738,7 @@
       const xV = M(xR) + 3 * h; dV(ly.d, M(-vw), M(vw), xV, M(xR), `PL. ${I16(cp.tp)}`); dV(ly.d, M(vw), M(vd), xV + 7 * h, M(xR), `WEB ${I16(Xs.tw)}`);
       weld([M(tw / 2 + wcp / 2), M(-vw - wcp / 2)], [M(tw / 2) + 3 * h, M(-vL) - 2 * h], wcp, true, 'TYP.');
       ldr([M(tw / 2) * 0 - M(tw / 2), M(-vL + 1.5)], [-M(tw / 2) - 6 * h, M(-vL) + 2 * h], 'GIRDER WEB', 2); ldr([M(xR - 1.5), M(fHi)], [M(xR) + 1 * h, M(fHi) + 7 * h], 'DIAPHRAGM BOT. FL. (BEYOND)');
-      put(i0, vk, 'SECTION A-A', [`CONNECTION PLATE FILLET WELDED TO THE GIRDER WEB BOTH SIDES, ${I16(wcp)}. BOLTS ASTM F3125 GR. A325 WITH ASTM A563 HEAVY HEX NUTS AND ONE ASTM F436 HARDENED WASHER UNDER THE TURNED ELEMENT (BOTH SHOWN).`]); }); }
+      put(i0, vk, { t: 'SECTION', bub: 'dia' }, [`CONNECTION PLATE FILLET WELDED TO THE GIRDER WEB BOTH SIDES, ${I16(wcp)}. BOLTS ASTM F3125 GR. A325 WITH ASTM A563 HEAVY HEX NUTS AND ONE ASTM F436 HARDENED WASHER UNDER THE TURNED ELEMENT (BOTH SHOWN).`]); }); }
 
     // ---- C. connection plate ----
     if (on('C')) { const { m, vk } = mOf(8), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, yb = bf.t, yt = bf.t + Dm, c = cp.c, xa = tw / 2, xb = xFree;
@@ -1302,6 +1303,13 @@
      in place of the project's drawings.fill), half (a half-size print:
      the SCALE cell says "(HALF SIZE)", the footer gives the print's scale 1:2k and the outer border is left out (SBPS-4); the Drawings tab's Print buttons on paper D, SBPS-3) }.
      Returns { D, sheets: [{ n, id, title, k, W, H, ox, i0, iC (title block start), i1, over }], miss: [[what, why]], Q (quantities) } */
+  /* CAD-2 (2026-12-12): the section symbols' texts (DW().bubble placeholders): the sections numbered 1, 2, 3 ... in sheet order by their
+     first symbol (Bridge Manual Part I 4.2.1.1); in a bubble's lower half the sheet of the other end (a cut: the sheet the section is
+     drawn on; a title: the sheet it is cut on), "-" where that is this sheet or there is none. Every sheet's entities are D.E[i0, i1). */
+  function secNumbers(D, sheets) { const tags = [], num = new Map(), at = { cut: new Map(), title: new Map() };
+    sheets.forEach(s => { for (let i = s.i0; i < s.i1; i++) { const e = D.E[i]; if (e.sec) tags.push([e, s.n]); } });
+    tags.forEach(([e, n]) => { const k = e.sec.key; if (!num.has(k)) num.set(k, num.size + 1); if (!at[e.sec.role].has(k)) at[e.sec.role].set(k, n); });
+    tags.forEach(([e, n]) => { const k = e.sec.key, o = at[e.sec.role === 'cut' ? 'title' : 'cut'].get(k); e.s = e.sec.part === 'n' ? String(num.get(k)) : o == null || o === n ? '-' : String(o); }); }
   function build(G, RS, opt) {
     opt = opt || {}; const P = G.P, D = X_().drawing({ prefix: opt.prefix == null ? 'S-' : opt.prefix, fmt: X_().fmtFtIn16, close: true, dimArrows: true, font: 'romans' });   // MDSTY (2026-12-10): the DXF text style in RomanS (the MassDOT bridge text font);   // DIM16; LDRA (2026-12-02): arrowheads on the dimensions (2026-11-30): dimensions to 1/16 in, runs that do not add up flagged
     DW().fills.attach(D, opt.fill || DW().fills.modeOf(P));   // SFIL: the section fills of the project's setting (opt.fill: a mode in its place)
@@ -1387,6 +1395,7 @@
     only.forEach(s => C.list.push(s.title));
     let ox = 0; const sheets = [];
     only.forEach((S, i) => { const kAt = S.kOf ? (sheets.find(q => q.id === S.kOf) || {}).k : null; const r = sheet(D, { ...S, kAt, paper: opt.paper || 'D', n: i + 1, of: only.length, half: !!opt.half }, ox, C); sheets.push(r); ox += r.W + 2 * r.k * 12; });
+    secNumbers(D, sheets);
     return { D, sheets, miss: C.miss, Q: quantities(G, RS) };
   }
 
