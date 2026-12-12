@@ -204,10 +204,18 @@
     const alPg = {}, alOf = g => { if (!(g.pg in alPg)) alPg[g.pg] = +(window.SBDAnalysis ? window.SBDAnalysis.allowOf(C.P, g.pg).pct : 0) || 0; return alPg[g.pg]; };
     G.girders.forEach(alOf); const als = [...new Set(Object.values(alPg))], one = als.length <= 1, allow = one ? (als[0] || 0) : null;
     const Lc = n => String.fromCharCode(65 + n), pcs = [];
+    // CADOV (2026-12-11): a piece mark at the point of its piece nearest the middle that no support line crosses (skewed supports, a piece over a
+    // pier: the mark on the support line before); the band of the text (0.9h tall) against each support line's x over that band
+    const supSeg = G.sup.map((_, k) => { const ax = X(FR.xb(k, 0)), ay = Y(G.ys[0]), bx = X(FR.xb(k, nb - 1)), by = Y(G.ys[nb - 1]); return { ax, ay, bx, by }; });
+    const markX = (xa, xb, y0, mk) => { const hh = 0.9 * h, w = DW().fit.txW(mk, hh), m = 0.25 * h, y1 = y0 - 0.1 * hh, y2 = y0 + 0.82 * hh, mid = (xa + xb) / 2;
+      const iv = supSeg.map(S => { const at = yy => Math.abs(S.by - S.ay) < 1e-9 ? S.ax : S.ax + (S.bx - S.ax) * (yy - S.ay) / (S.by - S.ay), u = at(y1), v = at(y2); return [Math.min(u, v) - m, Math.max(u, v) + m]; });
+      const ok = cx => cx - w / 2 >= xa + m && cx + w / 2 <= xb - m && iv.every(([u, v]) => cx + w / 2 < u || cx - w / 2 > v);
+      if (ok(mid)) return mid; for (let i = 1, st = 0.25 * h; i * st <= (xb - xa) / 2; i++) { if (ok(mid + i * st)) return mid + i * st; if (ok(mid - i * st)) return mid - i * st; }
+      return mid; };
     G.girders.forEach((g, i) => { const S = g.segs, beg = S[0].s0, end = S[S.length - 1].s1, cuts = [beg, ...g.spl, end];
       D.line(ly.g, X(g.x0 + beg), Y(g.y), X(g.x0 + end), Y(g.y));
       for (let q = 0; q < cuts.length - 1; q++) { const mk = `${g.label}-${Lc(q)}`, w = wtAt(S, cuts[q], cuts[q + 1]); pcs.push([mk, g.label, dFI(X(cuts[q] - beg)), dFI(X(cuts[q + 1] - beg)), dFI(X(cuts[q + 1] - cuts[q])), f2(w), f2(w * (1 + alOf(g) / 100)) + (one ? '' : ` (${fPct(alOf(g))}%)`)]);
-        D.text(ly.t, X(g.x0 + (cuts[q] + cuts[q + 1]) / 2), Y(g.y) + 0.5 * h, h * 0.9, mk, 1); }
+        D.text(ly.t, markX(X(g.x0 + cuts[q]), X(g.x0 + cuts[q + 1]), Y(g.y) + 0.5 * h, mk), Y(g.y) + 0.5 * h, h * 0.9, mk, 1); }
       g.spl.forEach((s, k) => { D.line(ly.s, X(g.x0 + s), Y(g.y) - h, X(g.x0 + s), Y(g.y) + h); if (i === nb - 1) D.text(ly.t, X(g.x0 + s), Y(g.y) - 2.9 * h, h * 0.9, `FS${k + 1}`, 1); }); });
     const xr = Math.min(...G.sup.map((_, k) => Math.min(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), BW = DW().bwName(G);
     // SBELB (2026-12-04): paper B, the note in lines 9 in wide (it was 12.4 in), the title raised by the added lines; paper D as before
@@ -552,11 +560,14 @@
     }
     const memb = p.type === 'Kb' || p.type === 'K' ? [['top', [0, yt], [S, yt]], ['bot', [0, yb], [S, yb]], ['diag', [0, yt], [S / 2, yb]], ['diag', [S, yt], [S / 2, yb]]]
       : p.type === 'Kt' ? [['bot', [0, yb], [S, yb]], ['top', [0, yt], [S, yt]], ['diag', [0, yb], [S / 2, yt]], ['diag', [S, yb], [S / 2, yt]]] : [['bot', [0, yb], [S, yb]], ['top', [0, yt], [S, yt]], ['diag', [0, yb], [S, yt]], ['diag', [0, yt], [S, yb]]];
-    memb.forEach(([k, a, b]) => { const mm = p.mem[k] || {}, L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], nv = [-u[1], u[0]], w = +mm.b1 || 4;
+    // CADOV (2026-12-11): X frame (the two diagonals cross at mid-length): each diagonal's label at 0.3 (the first) and 0.7 (the second) of its
+    // length instead of at the middle, where both labels sat on the crossing; K frames and chords at the middle as before
+    const isXf = !/^K/.test(p.type); let nd = 0;
+    memb.forEach(([k, a, b]) => { const tl = isXf && k === 'diag' ? (nd++ ? 0.7 : 0.3) : 0.5, mm = p.mem[k] || {}, L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], nv = [-u[1], u[0]], w = +mm.b1 || 4;
       const a2 = [a[0] + u[0] * (tw / 2 + 1.5), a[1] + u[1] * (tw / 2 + 1.5)], b2 = [b[0] - u[0] * (b[0] === S / 2 ? 0 : tw / 2 + 1.5), b[1] - u[1] * (b[0] === S / 2 ? 0 : tw / 2 + 1.5)];
       D.line(ly.c, a[0], a[1], b[0], b[1], cl); [0.5, -0.5].forEach(f => D.line(ly.x, a2[0] + nv[0] * w * f, a2[1] + nv[1] * w * f, b2[0] + nv[0] * w * f, b2[1] + nv[1] * w * f));
       const n = Math.max(1, +cn.n || 2); [a2].concat(b[0] === S / 2 ? [] : [b2]).forEach((q, e) => { const sgn = e ? -1 : 1; for (let i = 0; i < n; i++) D.circle(ly.bo, q[0] + sgn * u[0] * ((+cn.e || 1.5) + i * (+cn.s || 3)), q[1] + sgn * u[1] * ((+cn.e || 1.5) + i * (+cn.s || 3)), rb); });
-      const mid = [(a[0] + b[0]) / 2 + nv[0] * (w / 2 + 1.2 * h), (a[1] + b[1]) / 2 + nv[1] * (w / 2 + 1.2 * h)], ang = Math.atan2(u[1], u[0]) * 180 / Math.PI; D.text(ly.t, mid[0], mid[1], h * 0.8, mm.sec || '', 1, ang > 90 || ang < -90 ? ang + 180 : ang); });
+      const mid = [a[0] + (b[0] - a[0]) * tl + nv[0] * (w / 2 + 1.2 * h), a[1] + (b[1] - a[1]) * tl + nv[1] * (w / 2 + 1.2 * h)], ang = Math.atan2(u[1], u[0]) * 180 / Math.PI; D.text(ly.t, mid[0], mid[1], h * 0.8, mm.sec || '', 1, ang > 90 || ang < -90 ? ang + 180 : ang); });
     D.dimH(ly.d, 0, S, Dt + 4 * h, Dt, 'GIRDER SPACING <>'); D.dimV(ly.d, yb, yt, S + tf.b / 2 + 4 * h, S, 'WORK PT. <>'); D.dimV(ly.d, 0, yb, S + tf.b / 2 + 4 * h, S);
     const tI = `INTERMEDIATE CROSS-FRAME (TYPE ${/^K/.test(p.type) ? 'K' : 'X'})${sfx}`;
     [0, Se].forEach(x => { gird(x); D.rect(ly.cp, ox + x + (x ? -1 : 1) * (tw / 2), bf.t, ox + x + (x ? -1 : 1) * (tw / 2 + 0.75), bf.t + Dm); });

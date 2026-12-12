@@ -14673,3 +14673,27 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ### How verified
 - New test in `tests/engine/sections.test.mjs` (both cases, M_p = bisection, D_cp = 0, the step note; a Ȳ < D section unchanged).
 - GirderDetail parity (100 gd_*.json payloads + built-in rows, positive and negative): identical, so no payload section hits this case.
+
+## 2026-12-12 — CADOV — Drawings: three known label overlaps (erection piece marks, X cross-frame diagonals, bottom flange at pier bearings)   [drawings / DXF only; no result changes]
+### Problem
+- MassDOT CAD detailing (engineer, "do all the cad stuff"): the three overlaps left in the pending log. On a skewed erection diagram the
+  support lines ran through the piece marks (11 girders at 30°: 11 marks); on the X cross-frame detail both diagonals' section labels sat at
+  the crossing, on top of each other and the other diagonal; on paper D girder elevations the "BOT. FL." label sat on the pier bearing triangle.
+### Where / before / after
+- `engine/sheets.js` `erect()`: new `supSeg` (each support line, girder 1 to the last) and `markX(xa, xb, y0, mk)`: the piece mark at the
+  point of its piece nearest the middle where its box (0.25 h margin) is inside the piece and crosses no support line, stepping 0.25 h either
+  side; the middle as before where none is. Before: the mark at the piece's middle (`(X(g.x0 + cuts[q]) + X(g.x0 + cuts[q + 1])) / 2`).
+- `engine/sheets.js` `cfDetail()`: `isXf = !/^K/.test(p.type)`; the label of an X frame's first diagonal at 0.3 of its length, the second at
+  0.7 (`tl`), both offset from the member as before. Before: both at 0.5 (`(a + b) / 2`). Chords and K frames unchanged.
+- `engine/drawings.js` `elevation()`: new `clearB(lo, hi, t)`: paper D (not compact), the bottom flange label at the point of its segment
+  nearest the middle that is at least half its width + 1.2 h from every bearing; the middle as before where none is. Compact (paper B)
+  unchanged: its labels were already placed clear.
+### Check case
+- Built-in project, paper D, cross-frame sheet: before the two "L5x5x3/8" diagonal labels at the crossing (2 text-over-line hits, 1
+  text-over-text); after one on each diagonal at 0.3 and 0.7 of its length, 0 hits on the diagonals.
+- 11 girders at 4 ft, 30° skew, paper D erection diagram: 11 piece marks crossed by a support line before, 0 after.
+- Built-in project, paper D, G1 elevation: "BOT. FL. 18 x 2" on the pier bearing triangle (3 hits per pier) before; beside it after.
+### How verified
+- Overlap harness over 241 sheets (four projects, papers D and B): text over text 44 → 40, text over line 1633 → 1483, no sheet's count up,
+  no sheet over its paper, no scale changed. DXF hash baselines (`dxf-sheets.json`, `dxf-sheets-off.json`) re-recorded for the changed
+  sheets. Rendered before/after crops checked by eye and sent to the engineer.
