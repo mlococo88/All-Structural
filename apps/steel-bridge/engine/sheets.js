@@ -137,7 +137,14 @@
       nCp += g.cps.length; add('CONNECTION PLATE-TO-WEB FILLET WELDS', +cp.w || 0.25, 2, g.cps.length * (D - 2 * (+cp.c || 1))); add('CONNECTION PLATE-TO-FLANGE FILLET WELDS', +cp.w || 0.25, 4, g.cps.length * Math.max(0, (+cp.bt || 6) - (+cp.c || 1)));
       nSt += g.stiff.length * sd(ts); add('INTERMEDIATE STIFFENER-TO-WEB FILLET WELDS', +ts.w || 0.25, 2, g.stiff.length * sd(ts) * (D - (+ts.c || 1) - (+ts.gap || 0)));
       g.bear.forEach((b, k) => { const t = (k === 0 || k === g.bear.length - 1 ? Bt.A : Bt.B) || { np: 1, bt: 7, c: 1, w: 0.3125, conn: 'milled' }, n = 2 * Math.max(1, Math.round(+t.np || 1)); nBs += n;
-        add('BEARING STIFFENER-TO-WEB FILLET WELDS', +t.w || 0.3125, 2, n * (D - 2 * (+t.c || 1))); if (t.conn === 'weld') add('BEARING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', +t.w || 0.3125, 2, n * Math.max(0, (+t.bt || 7) - (+t.c || 1))); });
+        add('BEARING STIFFENER-TO-WEB FILLET WELDS', +t.w || 0.3125, 2, n * (D - 2 * (+t.c || 1))); const Lf = n * Math.max(0, (+t.bt || 7) - (+t.c || 1));
+        // BSDET (2026-12-12): the top end fillet welded to the top flange on both faces of each plate, the stiffener-to-web weld size (engineer
+        // 2026-12-12); the bottom end as the Stiffeners tab sets it (conn: 'milled' | 'cjp' | 'fillet'; before: a test of 'weld', a value the
+        // model never has, so a CJP or fillet welded bottom end was never listed): CJP one line, its weld metal by the single-bevel 45 deg
+        // groove of the plate thickness, t^2/2 per inch (no root opening or reinforcement)
+        add('BEARING STIFFENER-TO-TOP FLANGE FILLET WELDS', +t.w || 0.3125, 2, Lf);
+        if (t.conn === 'cjp') add('BEARING STIFFENER-TO-BOTTOM FLANGE CJP GROOVE WELDS', +t.tp || 0.875, 1, Lf);
+        else if (t.conn === 'fillet') add('BEARING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', +t.w || 0.3125, 2, Lf); });
       nSpl += g.spl.length; g.spl.forEach((_, k) => { const R = DW().splR(RS, g, k); if (!R) { okBolt = false; return; } nBolt += ['top', 'bot'].reduce((a, f) => a + 4 * R.fl[f].nr * R.fl[f].nl, 0) + 2 * R.web.bolts.length; });
       zonesOf(g).forEach(z => { const x1 = Math.max(nm(z.x1), 0), x2 = Math.min(nm(z.x2), G.sup[G.sup.length - 1]); if (!(x2 > x1) || !(+z.p > 0)) return; const L = (toOwn(G, g.i, x2) - toOwn(G, g.i, x1)) * 12; nStud += Math.floor(L / +z.p + 1) * Math.max(1, +z.nr || 1); });
     });
@@ -341,7 +348,7 @@
     const b = D.bbox(i0), Q = quantities(G, C.RS), T = DW().table, tb = D.layer('TABL', 7);
     const T1 = T(D, tb, b[2] + 8 * h, b[3], ['ITEM', 'QUANTITY', 'UNIT'], Q.rows, 'ESTIMATED QUANTITIES (WHOLE BRIDGE)');
     T(D, tb, b[2] + 8 * h, T1.y - 2 * h, ['WELD', 'SIZE', 'LINES', 'LENGTH (FT)', 'WELD METAL (LB)'], Q.welds.map(q => [q.k, dIn(q.w), String(q.lines), f0(q.Lft), f0(q.wt)]).concat([['TOTAL', '', '', f0(Q.welds.reduce((a, q) => a + q.Lft, 0)), f0(Q.welds.reduce((a, q) => a + q.wt, 0))]]),
-      'WELD QUANTITIES (WHOLE BRIDGE): FILLET WELD METAL = w^2/2 x LENGTH x 490 PCF; LENGTH = LINES x WELDED LENGTH');
+      `WELD QUANTITIES (WHOLE BRIDGE): FILLET WELD METAL = w^2/2 x LENGTH x 490 PCF; LENGTH = LINES x WELDED LENGTH${Q.welds.some(q => /CJP/.test(q.k)) ? '; CJP GROOVE (SINGLE BEVEL 45 DEG, NO ROOT OPENING OR REINFORCEMENT): t^2/2 x LENGTH x 490 PCF, SIZE t = THE PLATE THICKNESS' : ''}`);
     return Q;
   }
 
@@ -482,21 +489,75 @@
   }
 
   /* ---------- bearing stiffeners (dxfBS) ---------- */
+  /* BSDET (2026-12-12, engineer: "very detailed" bearing stiffener details): per stiffener type, one row of views (wrapped on paper B):
+       SECTION: the girder cross-section at the bearing, as before, at the sheet scale (now also the fillet weld symbol to the top flange);
+       ELEVATION AT BEARING (sheet scale): the plates edge-on along the girder, the pairs at their spacing centered on the bearing
+         centerline, the fillet welds to the top flange, the bottom end callout;
+       SECTION THRU STIFFENERS (plan at mid-depth, sheet scale): the web, both plates of each pair, the four fillet welds of each plate
+         to the web, the bottom flange beyond;
+       BOTTOM END and TOP END (enlarged, 6" = 1'-0"): the corner clip clearing the flange-to-web fillet welds (none drawn on a rolled
+         shape); the bottom end as the Stiffeners tab sets it: milled to bear or CJP groove welded (AASHTO LRFD 6.10.11.2.1; fillet welds
+         flagged as not permitted there); the top end fillet welded to the top flange on both faces of each plate with the
+         stiffener-to-web weld size (engineer 2026-12-12; the model has no top-end input). The stiffener-to-web welds stop at the clips. */
   function bs(D, C) {
-    const G = C.G, h = D.h, ly = { g: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER'), g0 = G.girders[0], types = ((G.stf || {}).bearing || {}).types || {};
-    let x0 = 0; const used = G.sup.length > 2 ? ['A', 'B'] : ['A'];
-    used.forEach(ty => { const t = types[ty]; if (!t) return; const iB = D.mark(), kb = ty === 'A' ? 0 : 1, s = DW().segAt(g0.segs, g0.bear[kb]), Dm = s.D, tw = s.tw, bft = s.topB, bfb = s.botB, tfb = s.botT, tft = s.topT, c = +t.c || 0, bt = +t.bt, tp = +t.tp, np = Math.max(1, Math.round(+t.np || 1));
-      const yb = 0, yw0 = tfb, yw1 = tfb + Dm; D.rect(ly.g, x0 - bfb / 2, yb, x0 + bfb / 2, yw0); D.rect(ly.g, x0 - tw / 2, yw0, x0 + tw / 2, yw1); D.rect(ly.g, x0 - bft / 2, yw1, x0 + bft / 2, yw1 + tft);
-      [-1, 1].forEach(sg => { const xi = x0 + sg * tw / 2, xo = x0 + sg * (tw / 2 + bt); D.pline(ly.st, [[xi, yw0 + c], [xi + sg * c, yw0], [xo, yw0], [xo, yw1], [xi + sg * c, yw1], [xi, yw1 - c]], true); });
-      D.line(ly.c, x0, yb - 2 * h, x0, yw1 + tft + 2 * h, cl);
-      D.dimH(ly.d, x0 + tw / 2, x0 + tw / 2 + bt, yw1 + tft + 3 * h, yw1, 'b = <>'); D.dimH(ly.d, x0 - bfb / 2, x0 + bfb / 2, yb - 3 * h, yb);
-      D.dimV(ly.d, yw0, yw1, x0 + bfb / 2 + 3 * h, x0 + tw / 2 + bt, 'D = <>'); if (c > 0) D.dimV(ly.d, yw0, yw0 + c, x0 - tw / 2 - bt - 3 * h, x0 - tw / 2, 'CLIP <>');
-      D.text(ly.t, x0 - bfb / 2, yw1 + tft + 6.2 * h, h * 0.8, `${np} PAIR${np > 1 ? 'S' : ''} PL. ${dIn(bt)} x ${dIn(tp)}${np > 1 ? ` @ ${dIn(+t.sp)}` : ''}, ${t.conn === 'weld' ? 'FILLET WELDED' : 'MILL TO BEAR'} TO BOT. FL., ${dIn(+t.w || 0.3125)} FILLET WELDS TO WEB`);
-      weld(D, ly.t, x0 + tw / 2, yw0 + Dm * 0.6, dIn(+t.w || 0.3125), true, 'fillet', 'TYP.');
-      // MDSTY phase 5 (2026-12-10): the title and its scale under the detail, the stiffener's name under them (before: the title above, the name 6 h under the flange)
-      const yT = DW().vtitle(D, ly.t, x0, Math.min(yb - 4 * h, D.bbox(iB)[1]), `BEARING STIFFENER TYPE ${ty}`, { hh: 1.3 });
-      D.text(ly.t, x0, yT - 0.66 * h, h * 0.8, str(`${t.name || ''} (${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}; STIFFENERS TAB)`).toUpperCase(), 1); x0 += Math.max(bfb, bft) + 2 * bt + 40 * h; });
+    const G = C.G, P = G.P || C.P || {}, h = D.h, ly = { g: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER'), g0 = G.girders[0], types = ((G.stf || {}).bearing || {}).types || {};
+    // paper B: one type per sheet pair (C.ty), the section, elevation and plan (C.only 'main') and the enlarged ends ('end') on separate sheets
+    const used = C.ty ? [C.ty] : G.sup.length > 2 ? ['A', 'B'] : ['A'], Wmax = (isB(C) ? 14.75 : 31.75) * D.k, onV = k => !C.only || C.only === k; let yRow = 0;
+    used.forEach(ty => { const t = types[ty]; if (!t) return; const kb = ty === 'A' ? 0 : 1, s = DW().segAt(g0.segs, g0.bear[kb]), Dm = s.D, tw = s.tw, bft = s.topB, bfb = s.botB, tfb = s.botT, tft = s.topT, c = +t.c || 0, bt = +t.bt, tp = +t.tp, np = Math.max(1, Math.round(+t.np || 1));
+      const K = detKit(D, ly, h, true), I16 = K.I16, iT = D.mark(), w = +t.w || 0.3125, sp = +t.sp || 12, conn = t.conn || 'milled', us = [...Array(np)].map((_, i) => (i - (np - 1) / 2) * sp);
+      const fw = rlA(s) ? 0 : fwSize(P, s), L = Math.max((np - 1) * sp / 2 + 8, 10);   // the ANNO-FLAG layer is made only when a flag is drawn (the set's layer table is otherwise unchanged)
+      const cTxt = { cjp: 'CJP GROOVE WELDED TO THE BOTTOM FLANGE', fillet: 'FILLET WELDED TO THE BOTTOM FLANGE: NOT PERMITTED BY AASHTO LRFD 6.10.11.2.1 (MILL TO BEAR OR CJP; SEE THE STIFFENERS TAB)' }[conn] || 'MILLED TO BEAR ON THE BOTTOM FLANGE';
+      const bot = (tip, from) => conn === 'cjp' ? weld(D, ly.t, tip[0], tip[1], '', false, 'cjp', 'CJP', 1) : conn === 'fillet' ? (K.weld(tip, from, w, true, 'NOT PERMITTED'), 0) : K.ldr(tip, from, 'MILL TO BEAR');
+      // ---- SECTION (as before) ----
+      if (onV('main')) { const i0 = D.mark(); DW().fills.scope(D, () => { const x0 = 0, yb = 0, yw0 = tfb, yw1 = tfb + Dm;
+        D.rect(ly.g, x0 - bfb / 2, yb, x0 + bfb / 2, yw0); D.rect(ly.g, x0 - tw / 2, yw0, x0 + tw / 2, yw1); D.rect(ly.g, x0 - bft / 2, yw1, x0 + bft / 2, yw1 + tft);
+        [-1, 1].forEach(sg => { const xi = x0 + sg * tw / 2, xo = x0 + sg * (tw / 2 + bt); D.pline(ly.st, [[xi, yw0 + c], [xi + sg * c, yw0], [xo, yw0], [xo, yw1], [xi + sg * c, yw1], [xi, yw1 - c]], true); });
+        D.line(ly.c, x0, yb - 2 * h, x0, yw1 + tft + 2 * h, cl);
+        D.dimH(ly.d, x0 + tw / 2, x0 + tw / 2 + bt, yw1 + tft + 3 * h, yw1, 'b = <>'); D.dimH(ly.d, x0 - bfb / 2, x0 + bfb / 2, yb - 3 * h, yb);
+        D.dimV(ly.d, yw0, yw1, x0 + bfb / 2 + 3 * h, x0 + tw / 2 + bt, 'D = <>'); if (c > 0) D.dimV(ly.d, yw0, yw0 + c, x0 - tw / 2 - bt - 3 * h, x0 - tw / 2, 'CLIP <>');
+        weld(D, ly.t, x0 + tw / 2, yw0 + Dm * 0.6, I16(w), true, 'fillet', 'TYP.');   // BSDET: the size to 1/16 in (before dIn, to 1/8: a 5/16 in weld read 3/8)
+        K.weld([x0 - tw / 2 - c - (bt - c) / 2, yw1], [x0 - tw / 2 - bt - 2 * h, yw1 - 4 * h], w, true, 'TOP FL.');
+        K.put(i0, D.k, `BEARING STIFFENER TYPE ${ty}`, [`${np} PAIR${np > 1 ? 'S' : ''} PL. ${I16(bt)} x ${I16(tp)}${np > 1 ? ` @ ${I16(sp)}` : ''}, ${cTxt.split(':')[0]}, ${I16(w)} FILLET WELDS TO THE WEB AND TO THE TOP FLANGE.`, str(`${t.name || ''} (${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}; STIFFENERS TAB)`).toUpperCase()]); }); }
+      // ---- ELEVATION AT BEARING ----
+      if (onV('main')) { const i0 = D.mark(); DW().fills.scope(D, () => { const yw0 = tfb, yw1 = tfb + Dm, yT = yw1 + tft;
+        [0, yw0, yw1, yT].forEach(y => D.line(ly.g, -L, y, L, y)); [-L, L].forEach(x => K.brk(x, -0.5, x, yT + 0.5));
+        us.forEach(u => { D.rect(ly.st, u - tp / 2, yw0, u + tp / 2, yw1); [-1, 1].forEach(sg => { const x = u + sg * tp / 2; D.pline(ly.st, [[x, yw1], [x + sg * w, yw1], [x, yw1 - w]], true);
+          if (conn === 'fillet') D.pline(ly.st, [[x, yw0], [x + sg * w, yw0], [x, yw0 + w]], true); }); });
+        D.line(ly.c, 0, -4 * h, 0, yT + 2 * h, cl); D.text(ly.t, 0.4 * h, -4 * h, 0.8 * h, 'CL BEARING');
+        const xe = us[np - 1] + tp / 2; K.dH(ly.d, us[0] - tp / 2, us[0] + tp / 2, yT + 3 * h, yT, I16(tp)); if (np > 1) K.dH(ly.d, us[0], us[np - 1], yT + 5.4 * h, yT, (np > 2 ? `${np - 1} @ ${I16(sp)}` : I16(sp)));
+        K.weld([xe + w / 3, yw1 - w / 3], [xe + 4 * h, yw1 - 4 * h], w, true, 'TOP FL.'); bot([xe, yw0 + (conn === 'fillet' ? w / 3 : 0)], [xe + 4 * h, yw0 + 4 * h]);
+        K.put(i0, D.k, 'ELEVATION AT BEARING', [`PLATES ${I16(tp)} THICK, ${np > 1 ? `${np} PAIRS @ ${I16(sp)}, CENTERED ON` : 'ONE PAIR ON'} THE BEARING CENTERLINE. BOTTOM END ${cTxt}. TOP END FILLET WELDED TO THE TOP FLANGE ON BOTH FACES OF EACH PLATE, ${I16(w)}.`]); }); }
+      // ---- SECTION THRU STIFFENERS (plan) ----
+      if (onV('main')) { const i0 = D.mark(); DW().fills.scope(D, () => { const B2 = bfb / 2;
+        [-B2, B2].forEach(y => D.line(ly.g, -L, y, L, y)); D.rect(ly.g, -L, -tw / 2, L, tw / 2); [-L, L].forEach(x => K.brk(x, -B2 - 0.5, x, B2 + 0.5));
+        us.forEach(u => [-1, 1].forEach(sg => { D.rect(ly.st, u - tp / 2, sg * tw / 2, u + tp / 2, sg * (tw / 2 + bt));
+          [-1, 1].forEach(sx => { const x = u + sx * tp / 2, y = sg * tw / 2; D.pline(ly.st, [[x, y], [x + sx * w, y], [x, y + sg * w]], true); }); }));
+        D.line(ly.c, 0, -B2 - 2 * h, 0, B2 + 2 * h, cl); D.line(ly.c, -L - 1, 0, L + 1, 0, cl);
+        const xe = us[np - 1] + tp / 2; K.dV(ly.d, tw / 2, tw / 2 + bt, L + 3 * h, xe, I16(bt)); K.dH(ly.d, us[0] - tp / 2, us[0] + tp / 2, -B2 - 3 * h, -tw / 2 - bt, I16(tp));
+        if (np > 1) K.dH(ly.d, us[0], us[np - 1], -B2 - 5.4 * h, -tw / 2 - bt, (np > 2 ? `${np - 1} @ ${I16(sp)}` : I16(sp)));
+        K.weld([xe + w / 3, tw / 2 + w / 3], [xe + 4 * h, tw / 2 + bt * 0.6], w, true, 'TYP.');
+        K.put(i0, D.k, 'SECTION THRU STIFFENERS', [`EACH PLATE FILLET WELDED TO THE WEB ON BOTH FACES, ${I16(w)}, FROM CLIP TO CLIP (${I16(Dm - 2 * c)}). BOTTOM FLANGE SHOWN BEYOND.`]); }); }
+      // ---- BOTTOM END / TOP END (enlarged) ----
+      const H = Math.max(6, c + 4), xr = tw / 2 + bt, xl = -tw / 2 - 3;
+      const end = (K, vk0, top) => { const vk = Math.min(vk0, D.k), m = D.k / vk, M = v => v * m, I16 = K.I16; const i0 = D.mark(); DW().fills.scope(D, () => { const sy = top ? -1 : 1, yF = top ? H : tfb, yO = top ? H + tft : 0, yS = top ? 0 : tfb + H;   // yF: the flange face the stiffener meets; yO: its other face; yS: the break
+        D.line(ly.g, M(xl), M(yO), M(xr + 2), M(yO)); D.line(ly.g, M(xl), M(yF), M(-tw / 2), M(yF)); D.line(ly.g, M(xr), M(yF), M(xr + 2), M(yF)); [xl, xr + 2].forEach(x => K.brk(M(x), M(Math.min(yF, yO)) - 0.3 * h, M(x), M(Math.max(yF, yO)) + 0.3 * h));
+        [-1, 1].forEach(sg => D.line(ly.g, M(sg * tw / 2), M(yF), M(sg * tw / 2), M(yS))); K.brk(M(-tw / 2), M(yS), M(xr), M(yS));
+        D.pline(ly.st, [[M(tw / 2), M(yS)], [M(tw / 2), M(yF + sy * c)], [M(tw / 2 + c), M(yF)], [M(xr), M(yF)], [M(xr), M(yS)]], false);
+        if (fw > 0) [-1, 1].forEach(sg => D.pline(ly.g, [[M(sg * tw / 2), M(yF)], [M(sg * (tw / 2 + fw)), M(yF)], [M(sg * tw / 2), M(yF + sy * fw)]], true));
+        if (c > 0) K.ldr([M(tw / 2 + c / 2), M(yF + sy * c / 2)], [M(tw / 2 + c) + 4 * h, M(yF + sy * c) + sy * 4 * h], `CLIP ${I16(c)} x ${I16(c)}`);
+        if (fw > 0) K.weld([M(-tw / 2 - fw / 3), M(yF + sy * fw / 3)], [M(-tw / 2) - 13 * h, M(yF) + sy * 5 * h], fw, false, 'FL.-TO-WEB');
+        const tip = [M(xr - Math.min(1, bt / 3)), M(yF)], from = [M(xr) + 3 * h, M(yF) + sy * 4 * h];
+        if (top) K.weld(tip, from, w, true, 'EACH PL.'); else bot(tip, from);
+        K.put(i0, vk, top ? 'TOP END' : 'BOTTOM END', [top ? `FILLET WELDED TO THE TOP FLANGE ON BOTH FACES OF EACH PLATE, ${I16(w)} (THE STIFFENER-TO-WEB WELD SIZE).` : `${cTxt} (AASHTO LRFD 6.10.11.2.1).`,
+          `${c > 0 ? `CLIP ${I16(c)} x ${I16(c)}${fw > 0 ? ` CLEARS THE ${I16(fw)} FLANGE-TO-WEB FILLET WELD` : ''}; ` : ''}THE STIFFENER-TO-WEB WELDS STOP AT THE CLIP.`]); });
+        if (!top && conn === 'fillet') D.text(D.layer('ANNO-FLAG', 1), 0, D.bbox(i0)[1] - 2 * h, 0.8 * h, 'CHECK: FILLET WELDS TO THE BOTTOM FLANGE ARE NOT PERMITTED (AASHTO LRFD 6.10.11.2.1).'); };
+      if (C.only !== 'end') { if (!C.only) { end(K, 2, false); end(K, 2, true); } K.layout(yRow, Wmax); }
+      // paper B, the ends' sheet: the largest of 6", 4", 3" and 2" = 1'-0" at which both fit the drawing area (14.75 x 7.5 in on paper)
+      else { const i = D.mark(); for (const vk0 of [2, 3, 4, 6]) { const K2 = detKit(D, ly, h, true); end(K2, vk0, false); end(K2, vk0, true); K2.layout(yRow, Wmax); const b = D.bbox(i);
+        if (vk0 === 6 || ((b[2] - b[0]) / D.k <= 14.75 && (b[3] - b[1]) / D.k <= 7.5)) break; D.E.length = i; } }
+      yRow = D.bbox(iT)[1] - 12 * h; });
   }
+
 
   /* ---------- cross-frame or diaphragm (dxfCF) ---------- */
   /* SBXF (2026-11-13): drawn from the first plate girder's depth as before (inputsOf bays: false) when every bay has one depth; SBXF2 below */
@@ -525,16 +586,17 @@
   function diaDet(D, V) { if (!V.B) return diaDet0(D, V, 1); const i = D.mark();
     for (const f of [1, 1.5]) { diaDet0(D, V, f); const b = D.bbox(i); if (!isFinite(b[0]) || ((b[2] - b[0]) / D.k <= 14.75 && (b[3] - b[1]) / D.k <= 7.5)) return; D.E.length = i; }
     diaDet0(D, V, 2); }
-  function diaDet0(D, V, f) {
+  /* DIADET / BSDET (2026-12-12): the helpers of the enlarged detail views (moved unchanged from diaDet0): dimensions whose value goes beside
+     them when narrower than it, views recorded as drawn at the origin and laid out in rows at the end, break lines, leaders, fillet weld
+     symbols, titles with the view's own scale and notes */
+  function detKit(D, ly, h, flipR) {   // flipR (BSDET): a weld arrow right of its leader's start gets its reference line on the left
     const I16 = v => `${X_().frac(v)}"`;
     // a dimension narrower than its text: the text beside it, right of the right extension line (else the extension lines cross it)
     const dH = (l, x1, x2, y, yr, t) => { const w = 0.62 * h * String(t).length; if (Math.abs(x2 - x1) >= w + 0.6 * h) return D.dimH(l, x1, x2, y, yr, t);
       D.dimH(l, x1, x2, y, yr, ' '); D.text(ly.t, Math.max(x1, x2) + 0.5 * h, y + 0.3 * h, 0.8 * h, t); };
     const dV = (l, y1, y2, x, xr, t) => { const w = 0.62 * h * String(t).length; if (Math.abs(y2 - y1) >= w + 0.6 * h) return D.dimV(l, y1, y2, x, xr, t);
       D.dimV(l, y1, y2, x, xr, ' '); D.text(ly.t, x + 0.6 * h, Math.min(y1, y2) - 1.1 * h, 0.8 * h, t); };   // lengths to 1/16 in (fmtIn rounds to 1/8: a 5/16 in weld, a 15/16 in hole)
-    const { i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, em, wcp, db } = V;
-    const mOf = v => { const vk = Math.min(f * v, D.k); return { m: D.k / vk, vk }; };   // a view at its own scale vk (in = vk in), not finer than the sheet's
-    const hole = db + (db < 1.125 - 1e-9 ? 0.0625 : 0.125), views = [], yTop0 = D.bbox(iV)[1] - 14 * h;   // standard hole (AASHTO LRFD Table 6.13.2.4.2-1)
+    const views = [];
     // each view drawn at the origin and kept as it is; laid out at the end (rows no wider than the drawing area)
     const put = (i0, vk, t, n) => { const v = { i0, vk, t, n, b: D.bbox(i0) }; if (views.length) views[views.length - 1].i1 = i0; views.push(v); };
     const mv = (v, dx, dy) => { for (let i = v.i0; i < v.i1; i++) { const e = D.E[i]; e.pts.forEach(p => { p[0] += dx; p[1] += dy; }); if (e.pp) e.pp.forEach(p => { p[0] += dx; p[1] += dy; }); } };
@@ -543,10 +605,26 @@
     const ldr = (tip, from, s, j) => { D.line(ly.d, from[0], from[1], tip[0], tip[1]); DW().arrow(D, ly.d, tip, from); const L = String(s).split('\n');
       L.forEach((t, i) => D.text(ly.t, from[0] + (j === 2 ? -0.4 * h : 0.4 * h), from[1] - 0.4 * h - i * 1.25 * 0.8 * h, 0.8 * h, t, j || 0)); D.line(ly.d, from[0], from[1], from[0] + (j === 2 ? -0.3 * h : 0.3 * h), from[1]); };
     // fillet weld symbol: leader to tip from the reference line's start; the fillet on the arrow side (and the other side with both); size left of it
-    const weld = (tip, from, w, both, tail) => { D.line(ly.d, from[0], from[1], tip[0], tip[1]); DW().arrow(D, ly.d, tip, from); const x0 = from[0], y = from[1], L = 7 * h, xs = x0 + 3.4 * h, s = 0.7 * h;
+    const weld = (tip, from, w, both, tail) => { D.line(ly.d, from[0], from[1], tip[0], tip[1]); DW().arrow(D, ly.d, tip, from); const y = from[1], L = 7 * h, s = 0.7 * h, rt = !!flipR && tip[0] > from[0] + 1e-9, x0 = rt ? from[0] - L : from[0], xs = x0 + 3.4 * h;
       D.line(ly.d, x0, y, x0 + L, y); D.pline(ly.d, [[xs, y], [xs, y - s], [xs + s, y]], false); if (both) D.pline(ly.d, [[xs, y], [xs, y + s], [xs + s, y]], false);
       D.text(ly.t, xs - 0.25 * h, y - 0.85 * s, 0.7 * h, I16(w), 2); if (both) D.text(ly.t, xs - 0.25 * h, y + 0.2 * s, 0.7 * h, I16(w), 2);
-      if (tail) { D.pline(ly.d, [[x0 + L + 0.6 * h, y + 0.5 * h], [x0 + L, y], [x0 + L + 0.6 * h, y - 0.5 * h]], false); D.text(ly.t, x0 + L + 0.9 * h, y - 0.35 * h, 0.7 * h, tail); } };
+      if (tail && rt) { D.pline(ly.d, [[x0 - 0.6 * h, y + 0.5 * h], [x0, y], [x0 - 0.6 * h, y - 0.5 * h]], false); D.text(ly.t, x0 - 0.9 * h, y - 0.35 * h, 0.7 * h, tail, 2); }
+      else if (tail) { D.pline(ly.d, [[x0 + L + 0.6 * h, y + 0.5 * h], [x0 + L, y], [x0 + L + 0.6 * h, y - 0.5 * h]], false); D.text(ly.t, x0 + L + 0.9 * h, y - 0.35 * h, 0.7 * h, tail); } };
+    const title = (cx, yb, t, vk, notes, w) => { let y = DW().vtitle(D, ly.t, cx, yb, t, { hh: 1.3, vs: vk }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };
+    // ---- layout: rows left to right, each no wider than the drawing area (paper D 31.75 in, B 14.75 in); in each row the tops aligned and
+    //      the titles, scales and notes on one line under the row's lowest view; the next row 6 h under the longest notes ----
+    const layout = (yTop0, Wmax) => { if (!views.length) return; views[views.length - 1].i1 = D.mark();
+    const gap = 10 * h, rows = [[]]; let wr = 0;
+    views.forEach(v => { const w = Math.max(v.b[2] - v.b[0], 30 * h); if (rows[rows.length - 1].length && wr + w > Wmax) { rows.push([]); wr = 0; } rows[rows.length - 1].push(v); v.w = w; wr += w + gap; });
+    let yTop = yTop0; rows.forEach(r => { let x = 0; r.forEach(v => { mv(v, x - v.b[0], yTop - v.b[3]); v.cx = x + (v.b[2] - v.b[0]) / 2; v.yb = yTop - (v.b[3] - v.b[1]); x += v.w + gap; });
+      const yb = Math.min(...r.map(v => v.yb)), i0 = D.mark(); r.forEach(v => title(v.cx, yb, v.t, v.vk, v.n, v.w)); yTop = D.bbox(i0)[1] - 6 * h; }); };
+    return { I16, dH, dV, views, put, mv, brk, ldr, weld, title, layout };
+  }
+  function diaDet0(D, V, f) {
+    const { i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, em, wcp, db } = V;
+    const { I16, dH, dV, put, brk, ldr, weld, title, layout } = detKit(D, ly, h);
+    const mOf = v => { const vk = Math.min(f * v, D.k); return { m: D.k / vk, vk }; };   // a view at its own scale vk (in = vk in), not finer than the sheet's
+    const hole = db + (db < 1.125 - 1e-9 ? 0.0625 : 0.125), yTop0 = D.bbox(iV)[1] - 14 * h;   // standard hole (AASHTO LRFD Table 6.13.2.4.2-1)
     const boltE = (x, y, m) => { D.circle(ly.bo, x, y, hole / 2 * m); D.line(ly.c, x - 0.7 * hole * m, y, x + 0.7 * hole * m, y); D.line(ly.c, x, y - 0.7 * hole * m, x, y + 0.7 * hole * m); };
     // a bolt seen side-on through plies from s0 to s1 (along the unit vector n from point o on the shank axis): washer, head on the s0 side, washer and nut on the s1 side
     const boltS = (o, n, s0, s1, m) => { const u = [-n[1], n[0]], P = (s, t) => [o[0] + (n[0] * s + u[0] * t) * m, o[1] + (n[1] * s + u[1] * t) * m];
@@ -554,7 +632,6 @@
       box(s0 - wt, s0, 2 * db); box(s0 - wt - 0.625 * db, s0 - wt, F); box(s1, s1 + wt, 2 * db); box(s1 + wt, s1 + wt + db, F);
       D.line(ly.bo, ...P(s0 - wt, -db / 2), ...P(s1 + wt + db + 0.25, -db / 2)); D.line(ly.bo, ...P(s0 - wt, db / 2), ...P(s1 + wt + db + 0.25, db / 2));
       D.line(ly.bo, ...P(s1 + wt + db + 0.25, -db / 2), ...P(s1 + wt + db + 0.25, db / 2)); D.line(ly.c, ...P(s0 - wt - 0.625 * db - 0.4, 0), ...P(s1 + wt + db + 0.65, 0)); };
-    const title = (cx, yb, t, vk, notes, w) => { let y = DW().vtitle(D, ly.t, cx, yb, t, { hh: 1.3, vs: vk }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };
     const yC = Dt / 2, bolts = (nb, s) => [...Array(nb)].map((_, i) => yC + (i - (nb - 1) / 2) * s), out = nl === 2 ? ec + gl : ec, xFree = tw / 2 + cp.bs;
     const lines = nl === 2 ? [ec, ec + gl] : [ec], yB = bolts(nbl, sp), y0 = (Dt - Xs.d) / 2, y1 = y0 + Xs.d, bN = `${nl * nbl} - ${I16(db)} DIA. H.S. BOLTS, ${I16(hole)} DIA. HOLES`;
 
@@ -627,13 +704,7 @@
       const wPl = (nbe - 1) * spe + 2 * em;
       put(i0, vk, 'BENT PLATE AT BEARING (PLAN)', [`BENT PL. ${I16(t)} x ${I16(wPl)}, BENT ${(+th).toFixed(1)} DEG. ON A ${I16(r)} MIN. INSIDE RADIUS (1.5t), COLD BENT; ${nbe} - ${I16(db)} DIA. H.S. BOLTS @ ${I16(spe)} IN EACH LEG, ONE LEG TO THE BEARING STIFFENER (HOLES ${I16(hole)} DIA. IN THE STIFFENER), THE OTHER TO THE END DIAPHRAGM WEB; EACH BOLT LINE ${I16(a)} FROM THE BEND, ${I16(em)} MIN. TO THE PLATE'S EDGES.`]); }); }
 
-    // ---- layout: rows left to right, each no wider than the drawing area (paper D 31.75 in, B 14.75 in); in each row the tops aligned and
-    //      the titles, scales and notes on one line under the row's lowest view; the next row 6 h under the longest notes ----
-    if (!views.length) return; views[views.length - 1].i1 = D.mark();
-    const Wmax = (V.B ? 14.75 : 31.75) * D.k, gap = 10 * h, rows = [[]]; let wr = 0;
-    views.forEach(v => { const w = Math.max(v.b[2] - v.b[0], 30 * h); if (rows[rows.length - 1].length && wr + w > Wmax) { rows.push([]); wr = 0; } rows[rows.length - 1].push(v); v.w = w; wr += w + gap; });
-    let yTop = yTop0; rows.forEach(r => { let x = 0; r.forEach(v => { mv(v, x - v.b[0], yTop - v.b[3]); v.cx = x + (v.b[2] - v.b[0]) / 2; v.yb = yTop - (v.b[3] - v.b[1]); x += v.w + gap; });
-      const yb = Math.min(...r.map(v => v.yb)), i0 = D.mark(); r.forEach(v => title(v.cx, yb, v.t, v.vk, v.n, v.w)); yTop = D.bbox(i0)[1] - 6 * h; });
+    layout(yTop0, (V.B ? 14.75 : 31.75) * D.k);
   }
   function cf(D, C) {
     const GR = cfGroups(C.P); if (!GR) return DW().fills.scope(D, () => cfDetail(D, C, null));
@@ -1185,7 +1256,8 @@
     if (RS && RS.pgs.some(anOk)) addText('reac', 'BEARING REACTIONS', reac, reacTab(C)); else skip('BEARING REACTIONS', RS ? 'THE STRUCTURAL ANALYSIS HAS INPUT ERRORS' : NOR);
     if (RS && RS.pgs.some(pg => RS.pg[pg].fat && RS.pg[pg].fat.FR && (RS.pg[pg].fat.FR.rows || []).length)) add('fat', 'FATIGUE AND FRACTURE', fat, {}, 1); else skip('FATIGUE AND FRACTURE', RS ? 'NO FATIGUE DETAILS' : NOR);
     if (G.deck.ohL > 0) add('oh', 'DECK OVERHANG', FS(overhang), {}, 4); else skip('DECK OVERHANG', 'NO LEFT DECK OVERHANG');
-    if (((G.stf || {}).bearing || {}).types) add('bs', 'BEARING STIFFENER DETAILS', bs, {}, 4); else skip('BEARING STIFFENER DETAILS', 'NO BEARING STIFFENER TYPES');
+    if (((G.stf || {}).bearing || {}).types) { const bT = G.stf.bearing.types, tys = (G.sup.length > 2 ? ['A', 'B'] : ['A']).filter(k => bT[k]);   // BSDET: paper B, two sheets per stiffener type
+      if (B && tys.length) addParts('bs', 'BEARING STIFFENER DETAILS', tys.flatMap(ty => [{ fn: bs, c: { ty, only: 'main' } }, { fn: bs, c: { ty, only: 'end' } }]), 4); else add('bs', 'BEARING STIFFENER DETAILS', bs, {}, 4); } else skip('BEARING STIFFENER DETAILS', 'NO BEARING STIFFENER TYPES');
     // DIADET: paper B, the diaphragm elevations, then the enlarged connection views two to a sheet (at half their paper D scales)
     if (window.SBDCrossframes && G.nb > 1) { if (B && G.cf.dia) addParts('cf', 'DIAPHRAGM DETAILS', [{ fn: cf, c: { part: 'el' } }, { fn: cf, c: { part: 'det', only: 'AB' } }, { fn: cf, c: { part: 'det', only: 'CD' } }], 4); else add('cf', G.cf.dia ? 'DIAPHRAGM DETAILS' : 'CROSS-FRAME DETAILS', cf, {}, 4); } else skip('CROSS-FRAME DETAILS', 'ONE GIRDER');
     if (G.girders.some(g => g.cps.length || g.stiff.length)) add('ts', 'STIFFENER AND CONNECTION PLATE DETAILS', ts, {}, 4); else skip('STIFFENER AND CONNECTION PLATE DETAILS', 'NO CONNECTION PLATES OR STIFFENERS');

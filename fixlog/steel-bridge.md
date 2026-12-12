@@ -14737,3 +14737,58 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Overlap harness on the diaphragm sheets (papers D and B, skew 0 and 25°): no new text over text (the one on paper B's elevation sheet
   was there before); every sheet fits its paper. Rendered sheets checked by eye and sent to the engineer. DXF hash baselines re-recorded for
   the diaphragm sheets (unchanged: their projects use cross frames). Affected engine tests.
+
+## 2026-12-12 — BSDET — Drawings: detailed bearing stiffener sheet (section, elevation, plan, bottom and top ends to scale); bearing stiffener end weld quantities   [CALCULATION CHANGE: weld quantities table only (quantities sheet and Drawings tab); no design check, no cost estimate change]
+### Problem
+- Engineer (2026-12-12): add the diaphragm (DIADET) level of detail to the bearing stiffener sheet. Engineer's answers: the top end of a
+  bearing stiffener is fillet welded to the top flange; the CJP bug below fixed in the drawing and the quantities.
+- Bug found: `sheets.js` tested `t.conn === 'weld'`, a value the model never has (the Stiffeners tab stores `'milled' | 'cjp' | 'fillet'`).
+  So a CJP bearing stiffener was noted "MILL TO BEAR" on the sheet and no bearing-stiffener-to-flange weld was ever listed in the
+  weld quantities table.
+### Where / before / after
+- `engine/sheets.js` new `detKit(D, ly, h)` (before `diaDet0`): the helpers of `diaDet0` (`I16, dH, dV, views, put, mv, brk, ldr, weld,
+  title, layout`) moved unchanged into one function, used by `diaDet0` and the new bearing stiffener sheet. Pure refactor: every
+  diaphragm/cross-frame and bearing stiffener sheet hashed (md5) before and after on the built-in project at 0° and 25° skew and a
+  real single-span project, papers D and B: identical.
+- `engine/sheets.js` `bs(D, C)` replaced (doc comment "BSDET" lists the assumptions). Per bearing stiffener type, one row:
+  SECTION (the old view), ELEVATION AT BEARING (plates edge-on, ℄ BEARING, spacing), SECTION THRU STIFFENERS (plan: web, plates,
+  fillets, bottom flange beyond), BOTTOM END and TOP END (6" = 1'-0": flange-to-web fillets, clip, end condition). Bottom end:
+  MILL TO BEAR; CJP (weld symbol); fillet drawn with "NOT PERMITTED" and a CHECK flag on layer S-ANNO-FLAG (AASHTO LRFD 10th Ed.
+  6.10.11.2.1: milled to bear or full penetration groove welded). Top end: fillet welded to the top flange, both faces of each
+  plate, at the stiffener-to-web weld size. Notes on the sheet state each of these.
+- `detKit(D, ly, h, flipR)`: with `flipR` (the bearing stiffener sheet only) a weld arrow to the right of its leader's start gets its
+  reference line, sizes and tail on the left of that start, so the leader clears the size texts (LDRO). `diaDet0` passes no `flipR`:
+  the diaphragm sheets are unchanged (md5 of each, before and after).
+- Section view weld size: before `dIn(w)` (1/8 in rounding: a 5/16" weld showed as 3/8"); after `I16(w)` (1/16 in): 5/16".
+- Section note: before `${t.conn === 'weld' ? 'FILLET WELDED' : 'MILL TO BEAR'} TO BOT. FL.` (always MILL TO BEAR); after per `conn`
+  (MILLED TO BEAR / CJP GROOVE WELDED / FILLET WELDED: NOT PERMITTED).
+- Registration: paper B, each type on two sheets (`only: 'main'`: section, elevation, plan; `only: 'end'`: the ends at the largest of
+  6", 4", 3", 2" = 1'-0" that fits 14.75 x 7.5 in); paper D one sheet as before. The built-in project's paper D sheet scale changes from
+  3" = 1'-0" to 1" = 1'-0" (title block AS NOTED; each view names its own scale).
+- Weld quantities, in the `g.bear.forEach` of the quantities:
+  Before:
+  ```js
+  add('BEARING STIFFENER-TO-WEB FILLET WELDS', +t.w || 0.3125, 2, n * (D - 2 * (+t.c || 1))); if (t.conn === 'weld') add('BEARING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', +t.w || 0.3125, 2, n * Math.max(0, (+t.bt || 7) - (+t.c || 1))); });
+  ```
+  After:
+  ```js
+  add('BEARING STIFFENER-TO-WEB FILLET WELDS', +t.w || 0.3125, 2, n * (D - 2 * (+t.c || 1))); const Lf = n * Math.max(0, (+t.bt || 7) - (+t.c || 1));
+  add('BEARING STIFFENER-TO-TOP FLANGE FILLET WELDS', +t.w || 0.3125, 2, Lf);
+  if (t.conn === 'cjp') add('BEARING STIFFENER-TO-BOTTOM FLANGE CJP GROOVE WELDS', +t.tp || 0.875, 1, Lf);
+  else if (t.conn === 'fillet') add('BEARING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', +t.w || 0.3125, 2, Lf); });
+  ```
+  The CJP line: size t = plate thickness, one line per plate, weld metal t²/2 x L x 490 pcf (single bevel 45°, no root opening or
+  reinforcement), stated in the weld table note (quantities sheet) and the Drawings tab note (`ui/drawings.js`).
+  Governing provision: AASHTO LRFD 10th Ed. 6.10.11.2.1 (bearing stiffener ends: milled to bear or full penetration groove welded to the
+  flange through which the reaction is received; the other end fillet welded or bolted is the app's stated detail, engineer's answer).
+### Check case
+- Single span, 11 girders x 2 bearings, Type A 1 pair PL 7" x 7/8", clip 1", w = 5/16", milled. n = 44 plates.
+  Top flange fillet: L = 44 x (7 − 1) = 264 in, 2 lines → 528 in; weight 0.3125²/2 x 528 x 490/1728 = 7.31 lb. (before: no line)
+  Same with CJP: 264 in, 0.875²/2 x 264 x 490/1728 = 28.66 lb. (before: no line). Web welds unchanged: 1661 in, 23.00 lb.
+- Built-in project (5 girders x 4 bearings): top fillet 800 in, 11.08 lb; with Type B CJP (t = 1", 2 pairs): 280 in,
+  1²/2 x 280 x 490/1728 = 39.70 lb; Type A CJP (t = 7/8"): 120 in, 13.03 lb. Web welds unchanged: 6960 in, 96.37 lb.
+### How verified
+- DXF baselines (`dxf-sheets.json`, `dxf-sheets-off.json`) re-recorded. Compared entity by entity against origin/main: every other sheet
+  identical apart from its x offset (the bearing stiffener sheet's scale, paper B's extra sheets) and "n OF N"; the section/quantities
+  sheet gains the top-flange weld rows only; layer table unchanged (S-ANNO-FLAG made only when a flag is drawn).
+- Rendered (a real single-span project, papers D and B; the built-in project, milled and CJP) and checked by eye. Affected engine tests.
