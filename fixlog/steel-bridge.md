@@ -14697,3 +14697,43 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Overlap harness over 241 sheets (four projects, papers D and B): text over text 44 → 40, text over line 1633 → 1483, no sheet's count up,
   no sheet over its paper, no scale changed. DXF hash baselines (`dxf-sheets.json`, `dxf-sheets-off.json`) re-recorded for the changed
   sheets. Rendered before/after crops checked by eye and sent to the engineer.
+
+## 2026-12-12 — DIADET — Drawings: enlarged diaphragm connection details, to scale (connection, section A-A, connection plate, bent plate at a skewed bearing)   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-12): "very detailed diaphragm connection details, to scale and very detailed". The diaphragm sheet showed only the
+  intermediate and end diaphragm elevations at the sheet scale (bolts as circles, no welds, no plate detail, no skew connection).
+  Engineer's answers: all four views; connection plates welded to both flanges; the skewed end connection a bent plate.
+### Where / before / after
+- `engine/drawings.js` `vtitle()`: new option `o.vs`, the scale named under a view drawn at its own scale. Before: always `SCALE: ${sn(D.k)}`;
+  after `SCALE: ${sn(o.vs || D.k)}` (unchanged where `vs` is not passed).
+- `engine/sheets.js` new `diaDet(D, V)` (before `cf()`), called at the end of the rolled W diaphragm branch of `cfDetail()`; the doc comment
+  "DIADET" lists the assumptions. Views (paper D scales; paper B on their own sheets at the largest of these, 2/3 of these or half of these that fits the
+  14.75 x 7.5 in drawing area, `diaDet` wrapper over `diaDet0(D, V, f)`):
+  A. CONNECTION DETAIL 3" = 1'-0"; B. SECTION A-A 3" = 1'-0"; C. CONNECTION PLATE 1 1/2" = 1'-0"; D. BENT PLATE AT BEARING (PLAN)
+  3" = 1'-0", only on a skewed bridge (largest skew `th` > 0.05°).
+  Each view in its own `fills.scope`; rows no wider than the drawing area, tops aligned, titles on one line under the row.
+  Section A-A of a channel diaphragm (`Xs.chS`): the flange beyond on one side of its web, toes away from the connection plate (a W:
+  both sides). A dimension narrower than its value: the value beside it (`dH`, `dV`), clear of the extension lines.
+- Drawn assumptions (also in notes on the sheet): bolt hardware to the heavy hex proportions of ASTM F3125 / A563 / F436 (head across
+  flats 1.5d + 1/8, head 0.625d, nut d, washer 2d x 5/32); standard holes d + 1/16 (d + 1/8 for d >= 1 1/8), AASHTO LRFD Table
+  6.13.2.4.2-1; connection plate welded to web and both flanges (AASHTO LRFD 6.6.1.3.1), weld size that of the stiffener type used as the
+  connection plate (1/4" when none, as the weld quantities table); bent plate: thickness of the connection plate, bolt lines 2 in from the bend, the minimum edge distance beyond,
+  inside bend radius at least 1.5t.
+- `cf()` registration: paper B (`C.o.paper === 'B'`) with a rolled W diaphragm: three sheets, the elevations, then views A+B, then C+D
+  (`only: 'AB'` / `'CD'`). Paper D: one sheet as before.
+- Title block (`sheets.js`, the `sc` line): "AS NOTED" also when a view title names a scale other than the sheet's. Before: only with
+  VERTICAL SCALE EXAGGERATED. `tests/engine/sheets.test.mjs` checkSet follows.
+- `tests/engine/sb-mdsty3.test.mjs` MDSTY 3: each note checked against the next detail of its own row (notes within 1 in on paper of its
+  height). Before: the leftmost note right of the first title, on any row: with the details row it took the bolt leader label of view A
+  for the second elevation's edge (60 ft span, channel diaphragms: "ends -1.84 in before the next detail", a false failure).
+### Check case
+- Built-in project, paper D, diaphragm sheet: before one sheet at 1" = 1'-0" with the two elevations; after the same sheet at
+  3/4" = 1'-0" (the details need the room) with the elevations and views A, B, C (no skew: no D), title block AS NOTED. At 25° skew view D
+  too: bent plate 1/2" thick, bend 25°, inside radius 3/4" (1.5 x 1/2").
+- A shallow girder with C12x20.7 channel diaphragms, 30° skew, 3/4" connection plates: paper D one sheet at 2" = 1'-0" with all four
+  views; paper B sheet 2 of 3 at 2" = 1'-0" (2/3 scale), sheet 3 of 3 at the paper D scales; bent plate 3/4", radius 1 1/8".
+- 7/8" bolts: hole 15/16" (7/8 + 1/16), washer 1 3/4" dia., head across flats 1 7/16".
+### How verified
+- Overlap harness on the diaphragm sheets (papers D and B, skew 0 and 25°): no new text over text (the one on paper B's elevation sheet
+  was there before); every sheet fits its paper. Rendered sheets checked by eye and sent to the engineer. DXF hash baselines re-recorded for
+  the diaphragm sheets (unchanged: their projects use cross frames). Affected engine tests.

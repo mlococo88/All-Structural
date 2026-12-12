@@ -45,7 +45,8 @@
   function vtitle(D, l, cx, yBot, t, o) { o = o || {}; const h = D.h, hh = (o.hh || 1.6) * h, y = yBot - 2 * h - 0.82 * hh;
     D.text(l, cx, y, hh, t, 1); if (o.scale === false) return y - 0.22 * hh - 0.3 * h;
     const sn = k => SCALE_NAME[k] || '1:' + k, ys = y - 0.22 * hh - 1.1 * h - 0.82 * 0.8 * h;
-    if (!o.vk) { D.text(l, cx, ys, 0.8 * h, `SCALE: ${sn(D.k)}`, 1); return ys - 0.1 * 0.8 * h - 0.3 * h; }
+    if (!o.vk) { D.text(l, cx, ys, 0.8 * h, `SCALE: ${sn(o.vs || D.k)}`, 1);   // DIADET: o.vs, a view drawn at its own scale (magnified on the sheet)
+      return ys - 0.1 * 0.8 * h - 0.3 * h; }
     // VEXEL (2026-12-10): a view drawn with an exaggerated vertical scale names both scales, the exaggeration on a second line
     const y2 = ys - 1.25 * 0.8 * h; D.text(l, cx, ys, 0.8 * h, `HORIZONTAL SCALE: ${sn(D.k)}   VERTICAL SCALE: ${sn(o.vk)}`, 1);
     D.text(l, cx, y2, 0.8 * h, `VERTICAL SCALE EXAGGERATED x${+(D.k / o.vk).toFixed(2)}: DEPTHS AND THICKNESSES NOT TO SCALE, USE THE DIMENSIONS`, 1); return y2 - 0.1 * 0.8 * h - 0.3 * h; }

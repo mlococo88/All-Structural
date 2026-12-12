@@ -61,9 +61,12 @@ test('MDSTY 3: paper D, the cross-frame and diaphragm details: each note within 
     assert.ok(notes.length, 'notes');
     // the second detail's x: its notes' left edge (MDSTY phase 5: the view titles are centered under the details, so the leftmost
     // note right of the first title's center); a note left of it ends at least 2.9 h short of it
-    const xT = Math.min(...E.filter(e => e.t === 'TEXT' && Math.abs(e.hh - 1.3 * h) < 1e-6).map(e => e.pts[0][0])), xR = Math.min(...notes.map(e => e.pts[0][0]).filter(x => x > xT));
-    notes.forEach(e => { const end = e.pts[0][0] + DW.fit.txW(e.s, e.hh);
-      if (e.pts[0][0] < xR - 1e-6) assert.ok(end <= xR - 2.9 * h, `${name}: "${e.s.slice(0, 30)}…" ends ${((xR - end) / s.k).toFixed(2)} in before the next detail`); });
+    // DIADET (2026-12-12): the diaphragm sheet has a second row of views (the connection details) under the elevations: a note is checked
+    // against the next detail of its own row (the notes within 1 in on paper of its height)
+    const xT = Math.min(...E.filter(e => e.t === 'TEXT' && Math.abs(e.hh - 1.3 * h) < 1e-6).map(e => e.pts[0][0]));
+    notes.forEach(e => { const end = e.pts[0][0] + DW.fit.txW(e.s, e.hh), row = notes.filter(f => Math.abs(f.pts[0][1] - e.pts[0][1]) < 1.0 * s.k);
+      const xR = Math.min(...row.map(f => f.pts[0][0]).filter(x => x > Math.max(xT, e.pts[0][0] + 1e-6)));
+      if (isFinite(xR)) assert.ok(end <= xR - 2.9 * h, `${name}: "${e.s.slice(0, 30)}…" ends ${((xR - end) / s.k).toFixed(2)} in before the next detail`); });
     const bad = clean(B, s, name, isNote(s.k)); assert.deepEqual(bad, [], bad.slice(0, 10).join('\n'));
     console.log(`       ${name}, ${s.title}: ${notes.length} note lines within their details (1:${s.k})`);
   }
