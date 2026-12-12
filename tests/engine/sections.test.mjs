@@ -195,3 +195,30 @@ test('SB2-O12: card() of a noncomposite girder shows no deck and no deck rebar (
     if (region === 'neg') assert.equal(a.Dc, a.DcSteel.bot, 'D_c of the steel section');
   }
 });
+
+test('D61NEG: negative M_p when the bottom flange alone outweighs the rest (Case I Ȳ > D): by equilibrium, D_cp = 0', () => {
+  // App. D6.1 Table D6.1-2 places the PNA in the web (Case I) or the top flange only. Case A, by hand:
+  //   P_c = 22 × 2.5 × 50 = 2750, P_w = 48 × 0.5 × 50 = 1200, P_t = 16 × 1 × 50 = 800, P_rt = 6.6 × 60 = 396, P_rb = 3.2 × 60 = 192 k
+  //   P_c = 2750 > P_w + P_t + P_rb + P_rt = 2588, so Case I gives Ȳ = (D/2)[(P_c − P_t − P_rt − P_rb)/P_w + 1]
+  //     = 24 × [(2750 − 800 − 588)/1200 + 1] = 51.240 in > D = 48 (before: M_p from it = 9518.5 k-ft, D_cp = D − Ȳ = −3.24 in)
+  //   equilibrium, PNA y above the bottom of steel (in the bottom flange): compression below it = 22 × 50 × y = 1100y,
+  //     tension above it = (2750 − 1100y) + 1200 + 800 + 588 = 5338 − 1100y → y = 2.4264 in; M_p = 103,533 k-in = 8627.8 k-ft; D_cp = 0
+  const mat = { Fyt: 50, Fyb: 50, Fyw: 50, Fyr: 60, fc: 4 }, deck = { ts: 8, haunch: 2, beff: 114, rebar: { top: { A: 6.6, c: 2.5 }, bot: { A: 3.2, c: 1.75 } } };
+  const cases = [
+    ['A', { D: 48, tw: 0.5, topB: 16, topT: 1, botB: 22, botT: 2.5 }, 8627.8, 2.426],
+    ['B', { D: 42, tw: 0.4375, topB: 14, topT: 0.75, botB: 24, botT: 2.75 }, 6214.2, null]];
+  for (const [n, p, Mp, yp] of cases) {
+    const r = SEC.plastic(p, deck, mat, { region: 'neg' });
+    assert.equal(r.cs, 'I', `${n}: Case I test holds`); assert.ok(r.Yb > p.D, `${n}: Ȳ > D`);
+    assert.equal(r.out, true, `${n}: out of Table D6.1-2`); assert.equal(r.Dcp, 0, `${n}: D_cp = 0`);
+    close(r.Mp, Mp, 1e-5, `${n} M_p`); close(r.Mp, r.num.Mp, 1e-9, `${n} M_p = bisection`);
+    assert.ok(r.yp > 0 && r.yp < p.botT, `${n}: PNA in the bottom flange (${r.yp})`); if (yp != null) close(r.yp, yp, 1e-3, `${n} y_p`);
+    const c = SEC.card(p, { composite: true, ...deck }, mat, 8, { region: 'neg' });
+    assert.equal(c.Mp, r.Mp); assert.equal(c.Dcp, 0);
+    const out = c.steps.find(s => s.id === 'pl.neg.out');
+    assert.ok(out && /bottom\) flange/.test(out.label) && /D_cp = 0/.test(out.note), `${n}: the out step says why`);
+  }
+  // a section inside Table D6.1-2 is unchanged: Case I with Ȳ < D keeps D_cp = D − Ȳ (hand check 2's steel)
+  const q = SEC.plastic({ D: 60, tw: 0.5, topB: 16, topT: 1, botB: 16, botT: 1 }, deck, mat, { region: 'neg' });
+  assert.ok(q.cs === 'I' && !q.out && q.Yb < 60 && Math.abs(q.Dcp - (60 - q.Yb)) < 1e-9);
+});
