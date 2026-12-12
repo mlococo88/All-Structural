@@ -14792,3 +14792,37 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   identical apart from its x offset (the bearing stiffener sheet's scale, paper B's extra sheets) and "n OF N"; the section/quantities
   sheet gains the top-flange weld rows only; layer table unchanged (S-ANNO-FLAG made only when a flag is drawn).
 - Rendered (a real single-span project, papers D and B; the built-in project, milled and CJP) and checked by eye. Affected engine tests.
+
+## 2026-12-12 — SPLDET — Drawings: field splice details to scale (section A-A through the splice, flange splice bolt); plate sizes to 1/16 in   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-12): add the diaphragm (DIADET) level of detail to the field splice sheet. The sheet had the flange plans and the
+  web elevation (bolts as circles) but no section through the splice (inner plates, web plates on both faces, fills, bolt hardware).
+- Label error found: the plate notes used `dIn` (1/8 in rounding): a 7/16" outer plate read "1/2"", a 9/16" inner plate "5/8"",
+  7/16" web plates "1/2"" (built-in project FS1). The plates designed and drawn to scale were right; only the text was rounded.
+### Where / before / after
+- `engine/sheets.js` `detKit`: `boltS(o, n, s0, s1, m, db)` moved there from `diaDet0` unchanged (diaDet0 calls it with its `db`);
+  `layout(yTop0, Wmax, x0)`: rows start at `x0` (default 0). Diaphragm and bearing stiffener sheets byte-identical (md5 of each,
+  built-in at 0° and 25°, a real project, papers D and B).
+- `engine/sheets.js` new `splDet(D, C, ly, h, x0, yTop, Wmax, f)` (doc comment "SPLDET" lists the assumptions):
+  A. SECTION A-A at the splice, looking at the left girder end, 1 1/2" = 1'-0": web, flanges, outer plates, inner plates (when the
+     design has them), web plates on both faces, a fill plate where the left flange is the thinner one (design `fillSide` 'L'), every
+     bolt of the section side-on (heavy hex head, nut, F436 washers); gage dimensions, outer plate widths, a leader to each plate.
+  B. BOTTOM FLANGE SPLICE BOLT, 6" = 1'-0": one bolt through outer plate, fill, flange, inner plate; hole; GRIP dimension.
+  Notes: plate arrangement per flange (single / double shear), fill per AASHTO LRFD 6.13.6.1.5, bolts ASTM F3125 grade from the
+  design's F_ub (120 ksi A325, 150 ksi A490), A563 heavy hex nuts, F436 washer under the turned element, slip-critical surface class
+  from K_s (> 0.4: Class B, else A), "bolt length to suit the grip", the top flange grip.
+- `splice()`: paper D, the details right of the plans and elevation on the same sheet; paper B (`C.B`), a sheet of their own
+  (`part: 'det'`) at the largest of 1, 2/3, 1/2, 1/3, 1/4 of the paper D scales that fits 14.75 x 7.5 in. Paper B titles: the splice
+  sheets now "(1 OF 2)" / "(2 OF 2)" (before: one untitled-count sheet) or "(1 OF 3)".."(3 OF 3)" (before "(1 OF 2)", "(2 OF 2)").
+- Plate notes: before `OUTER PL. ${dIn(f.bo)} x ${dIn(f.to)}`, `INNER PLS. 2 - ${dIn(…)} x ${dIn(f.ti)}`, `WEB PLS. 2 - ${dIn(W.hw)} x ${dIn(W.twp)}`,
+  `FILL PL. ${dIn(…)} x ${dIn(tf)}`; after the same with `I16` (`X_().frac`, 1/16 in).
+### Check case
+- Built-in project FS1 at 82 ft: OUTER PL. 16" x 7/16" (before the note read 16" x 1/2"), INNER PLS. 2 - 6 3/4" x 9/16" (5/8"),
+  WEB PLS. 2 - 57" x 7/16" (1/2"); bottom: OUTER 16" x 5/8", INNER 2 - 6 3/4" x 3/4". Grip bottom 5/8 + 1 1/8 + 3/4 = 2 1/2";
+  top 7/16 + 3/4 + 9/16 = 1 3/4". 7/8" bolts, 15/16" holes, A325 (F_ub 120), Class B (K_s 0.50).
+- Same with the first segment's flanges 5/8" top, 7/8" bottom (left of FS1): fills 1/8" top, 1/4" bottom on the left; bottom grip
+  5/8 + 7/8 + 1/4 + 1/2 = 2 1/4"; top single plate (no inner plates) 11/16 + 1/8 + 5/8 = 1 7/16".
+### How verified
+- Every other sheet compared entity by entity with origin/main (built-in, papers D and B): equal apart from its x offset and "n OF N".
+- Overlap harness on the splice sheets: the same five centerline hits as main (plans and elevation, there before), none new.
+- DXF baselines re-recorded; drawing engine tests (LDRO, sheets, paper B, MDSTY 3, DXF baselines, fills). Rendered and sent to the engineer.
