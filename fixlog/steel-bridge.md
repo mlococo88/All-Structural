@@ -14641,3 +14641,35 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Built-in project: sheet 4 GIRDER ELEVATION AND CAMBER: title block "AS NOTED" (its view title has both scales); every other sheet its scale.
 ### How verified
 - `QUICK=1 node tests/engine/run.mjs sheets.test.mjs` (3 passed), `dxf-paper-b`.
+
+## 2026-12-12 — D61NEG — negative M_p when the PNA is in the bottom flange (Case I Ȳ > D)   [CALCULATION CHANGE: M_p⁻, D_cp in negative flexure]
+### Problem
+- `engine/sections.js` `d61neg()` (App. D6.1, Table D6.1-2) took Case I whenever P_c + P_w ≥ P_t + P_rb + P_rt. That test only shows the
+  PNA is not above the web. When the compression (bottom) flange alone outweighs the rest (P_c > P_w + P_t + P_rb + P_rt), Case I gives
+  Ȳ > D: the PNA is in the bottom flange, a case Table D6.1-2 (PNA in the web or the top flange) does not cover. The code used the Case I
+  M_p equation there anyway (M_p extrapolated, too large) and D_cp = D − Ȳ < 0. Found in the MIDAS Beam comparison (another chat's
+  pending note "d61neg"); engineer approved the fix 2026-12-12 ("Yes fix").
+### Where / before / after
+- `d61neg()`, after `else { cs = '—'; out = true; }`: new
+  `let inFl = false; if (cs === 'I' && Yb > D + 1e-9) { inFl = true; out = true; }`.
+- The Case I moment terms: before `if (cs === 'I') { lead = …; tm(…) … }`; after `if (cs === 'I' && !inFl) { … }`.
+- Return: before `Dcp: cs === 'I' ? D - Yb : cs === 'II' ? D : 0`; after `Dcp: inFl ? 0 : cs === 'I' ? D - Yb : cs === 'II' ? D : 0`,
+  plus `inFl: true` when set.
+- `plastic()`: with `out` the PNA and M_p already come from force equilibrium (`plasticNumeric`, bisection) and, in negative flexure,
+  D_cp = clamp(y_p − t_b, 0, D) = 0. New worked step (id `out`, when `inFl`): "PNA in the compression (bottom) flange", Ȳ > D,
+  "outside Table D6.1-2", with a note saying why and that D_cp = 0 (the whole web in tension).
+- Governing provision: AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024), App. D6.1, Table D6.1-2 (plastic moment, negative
+  flexure). D_cp and M_p feed App. A6 (web compactness 2D_cp/t_w against λ_pw(Dcp), and the web plastification factors
+  R_pc = M_p/M_yc, R_pt = M_p/M_yt, Art. A6.2).
+- Sections inside Table D6.1-2 (Case I with Ȳ ≤ D, Case II, PNA above the top flange) are unchanged.
+### Check case
+- Case A: D 48 × 0.5 web, top flange 16 × 1, bottom 22 × 2.5, F_y 50; deck rebar 6.6 in² at 2.5 in and 3.2 in² at 1.75 in, F_yr 60.
+  - P_c = 2750, P_w = 1200, P_t = 800, P_rt = 396, P_rb = 192 k; P_c = 2750 > P_w + P_t + P_rb + P_rt = 2588.
+  - Case I: Ȳ = 24 × [(2750 − 800 − 588)/1200 + 1] = 51.240 in > D = 48.
+  - Before: M_p⁻ = 9518.5 k-ft, D_cp = −3.24 in.
+  - After: equilibrium, PNA y above the bottom of steel: 1100y = (2750 − 1100y) + 1200 + 800 + 588 → y = 2.426 in (in the flange);
+    M_p⁻ = ΣP·d = 103,533 k-in = 8627.8 k-ft; D_cp = 0.
+- Case B: D 42 × 7/16, top 14 × 3/4, bottom 24 × 2.75, same deck: before M_p⁻ 19897.7 k-ft, D_cp −28.99 in; after 6214.2 k-ft, D_cp = 0.
+### How verified
+- New test in `tests/engine/sections.test.mjs` (both cases, M_p = bisection, D_cp = 0, the step note; a Ȳ < D section unchanged).
+- GirderDetail parity (100 gd_*.json payloads + built-in rows, positive and negative): identical, so no payload section hits this case.

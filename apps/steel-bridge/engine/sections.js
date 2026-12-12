@@ -203,19 +203,24 @@
     if (CK_('I', P.c + P.w, 'P_{c} + P_{w}', P.t + P.rb + P.rt, 'P_{t} + P_{rb} + P_{rt}')) { cs = 'I'; Yb = D / 2 * ((P.c - P.t - P.rt - P.rb) / P.w + 1); yp = tb + D - Yb; }
     else if (CK_('II', P.c + P.w + P.t, 'P_{c} + P_{w} + P_{t}', P.rb + P.rt, 'P_{rb} + P_{rt}')) { cs = 'II'; Yb = tt / 2 * ((P.w + P.c - P.rt - P.rb) / P.t + 1); yp = d - Yb; }
     else { cs = '—'; out = true; }
+    // D61NEG (2026-12-12, engineer): the Case I test shows only that the PNA is not above the web. When the compression (bottom) flange alone
+    // outweighs the rest (P_c > P_w + P_t + P_rb + P_rt), Case I gives Ybar > D: the PNA is in the bottom flange, outside Table D6.1-2 (web or
+    // top flange only). Before, the Case I equation was used there (D_cp = D − Ybar < 0, M_p extrapolated); now, as for the PNA above the top
+    // flange, the PNA and M_p are found by force equilibrium (plasticNumeric) and D_cp = 0 (the web wholly in tension)
+    let inFl = false; if (cs === 'I' && Yb > D + 1e-9) { inFl = true; out = true; }
     const terms = [], tm = (k, sym, lbl) => { if (P[k] > 0) { const dd = Math.abs(Y[k] - yp); terms.push({ k, sym, lbl, P: P[k], d: dd, M: P[k] * dd }); } };
     let lead = 0, leadSym = '';
-    if (cs === 'I') { lead = P.w / (2 * D) * (Yb ** 2 + (D - Yb) ** 2); leadSym = '\\frac{P_{w}}{2D}(\\bar{Y}^{2} + (D - \\bar{Y})^{2})'; tm('rt', 'P_{rt}d_{rt}', 'Top rebar'); tm('rb', 'P_{rb}d_{rb}', 'Bottom rebar'); tm('t', 'P_{t}d_{t}', 'Top flange'); tm('c', 'P_{c}d_{c}', 'Bottom flange'); }
+    if (cs === 'I' && !inFl) { lead = P.w / (2 * D) * (Yb ** 2 + (D - Yb) ** 2); leadSym = '\\frac{P_{w}}{2D}(\\bar{Y}^{2} + (D - \\bar{Y})^{2})'; tm('rt', 'P_{rt}d_{rt}', 'Top rebar'); tm('rb', 'P_{rb}d_{rb}', 'Bottom rebar'); tm('t', 'P_{t}d_{t}', 'Top flange'); tm('c', 'P_{c}d_{c}', 'Bottom flange'); }
     else if (cs === 'II') { lead = P.t / (2 * tt) * (Yb ** 2 + (tt - Yb) ** 2); leadSym = '\\frac{P_{t}}{2t_{t}}(\\bar{Y}^{2} + (t_{t} - \\bar{Y})^{2})'; tm('rt', 'P_{rt}d_{rt}', 'Top rebar'); tm('rb', 'P_{rb}d_{rb}', 'Bottom rebar'); tm('w', 'P_{w}d_{w}', 'Web'); tm('c', 'P_{c}d_{c}', 'Bottom flange'); }
     const Mp = out ? NaN : (lead + sum(terms.map(q => q.M))) / 12;
-    return { pos: false, P, Y, tests, cs, Yb, yp, out, ref: cs === 'I' ? 'top of the web' : 'top of the top flange', lead, leadSym, terms, Mp, crt, crb, D, tt, tb, d, Dcp: cs === 'I' ? D - Yb : cs === 'II' ? D : 0 };
+    return { pos: false, P, Y, tests, cs, Yb, yp, out, ref: cs === 'I' ? 'top of the web' : 'top of the top flange', lead, leadSym, terms, Mp, crt, crb, D, tt, tb, d, Dcp: inFl ? 0 : cs === 'I' ? D - Yb : cs === 'II' ? D : 0, ...(inFl ? { inFl: true } : {}) };
   }
 
   const P_SYM = { s: ['P_{s}', '0.85f\\prime_{c}b_{eff}t_{s}', 'Deck'], rt: ['P_{rt}', 'F_{yr}A_{rt}', 'Top rebar'], rb: ['P_{rb}', 'F_{yr}A_{rb}', 'Bottom rebar'] };
   /* plastic(p, deck, mat, opt): plastic moment of the section, Appendix D6.1. opt.region 'pos' (top in compression;
      the deck counts in compression; rebar only if opt.rebarInPositive, GirderDetail "Deck rebar in positive Mp") or 'neg'
      (bottom in compression; the deck is cracked, rebar counts). Returns { region, cs, Yb, yp, Mp, Dcp, Dt, Dp (pos),
-     out (neg: PNA above the top flange, outside Table D6.1-2), below (pos: PNA below the web, outside Table D6.1-1),
+     out (neg: PNA above the top flange, or in the bottom flange (inFl, D61NEG), outside Table D6.1-2: by equilibrium), below (pos: PNA below the web, outside Table D6.1-1),
      d61, num (bisection cross-check), diff (relative |Mp(D6.1) − Mp(bisection)|), steps } */
   function plastic(p, deck, mat, opt) {
     opt = opt || {};
@@ -252,6 +257,8 @@
     if (q.out) {
       w.add(q.noDeck ? { id: 'out', label: 'No deck (noncomposite)', sym: '', eq: '', sub: '', value: 'Table D6.1-1 does not apply', unit: '', ref,
         note: 'The plastic neutral axis of the steel section is found by force equilibrium (bisection).' }
+        : q.inFl ? { id: 'out', label: 'PNA in the compression (bottom) flange', sym: '\\bar{Y}', eq: '\\bar{Y} \\gt D', sub: `${n3(q.Yb)} \\gt ${dm(p.D)}`, value: 'outside Table D6.1-2', unit: '', ref,
+          note: 'The bottom flange alone outweighs the web, the top flange and the reinforcement (P_c > P_w + P_t + P_rb + P_rt), so the Case I equation would put the PNA below the web. Table D6.1-2 covers the PNA in the web or the top flange only: the plastic neutral axis is found by force equilibrium (bisection) instead, and D_cp = 0 (the whole web in tension).' }
         : { id: 'out', label: 'PNA above the top flange', sym: '', eq: '', sub: '', value: 'outside Table D6.1-2', unit: '', ref,
         note: 'The reinforcement alone exceeds the steel: the plastic neutral axis is found by force equilibrium (bisection) instead.' });
       w.add({ id: 'yp', label: 'Plastic neutral axis by bisection, above the bottom of steel', sym: 'y_{p}', eq: '\\sum F_{C} = \\sum F_{T}', sub: `C = ${n2(num.C)}, T = ${n2(num.T)}`, value: num.yp, unit: 'in', d: 3 });
