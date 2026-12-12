@@ -497,7 +497,11 @@
       return best == null ? m : best; };
     const lab = (x, y, hh, t, j, o) => { if (!compact) return D.text(ly.t, x, y, hh, t, j); const w = txW(t, hh); LB.push({ x, y, hh, t, j, c: j === 1 ? x : j === 2 ? x - w / 2 : x + w / 2, w, ...o, lo: o.lo - (o.seg ? 0.25 * w : 0), hi: o.hi + (o.seg ? 0.25 * w : 0) }); };
     S.forEach(s => { D.rect(ly.p, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s) + s.topT * v); lab(X((s.s0 + s.s1) / 2), yTop + tmax + 0.6 * h, h * 0.8, rlNm(s) ? `${rlNm(s)} (ROLLED SHAPE)` : `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, 1, { side: 1, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
-    S.forEach(s => { D.rect(ly.p, X(s.s0), yB - s.botT * v, X(s.s1), yB); if (!rlNm(s)) lab(X((s.s0 + s.s1) / 2), yB - bmax - 1.6 * h, h * 0.8, `BOT. FL. ${frac(s.botB)} x ${frac(s.botT)}`, 1, { side: 0, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
+    /* CADOV (2026-12-11): paper D (not compact), the bottom flange label at the point of its segment nearest the middle clear of the bearing
+       triangles (0.7 h either side of the bearing, under the flange) by 0.5 h; the middle as before where none is (paper B places labels clear) */
+    const bearX = g.bear.map(X), clearB = (lo, hi, t) => { const m = (lo + hi) / 2; if (compact) return m; const w = txW(t, h * 0.8), ok = c => bearX.every(b => Math.abs(c - b) >= w / 2 + 1.2 * h);
+      if (ok(m)) return m; for (let i = 1; i * 0.25 * h <= (hi - lo) / 2; i++) { if (ok(m + i * 0.25 * h)) return m + i * 0.25 * h; if (ok(m - i * 0.25 * h)) return m - i * 0.25 * h; } return m; };
+    S.forEach(s => { D.rect(ly.p, X(s.s0), yB - s.botT * v, X(s.s1), yB); const bt = `BOT. FL. ${frac(s.botB)} x ${frac(s.botT)}`; if (!rlNm(s)) lab(clearB(X(s.s0), X(s.s1), bt), yB - bmax - 1.6 * h, h * 0.8, bt, 1, { side: 0, lo: X(s.s0), hi: X(s.s1), seg: 1 }); });
     S.forEach((s, k) => { D.line(ly.w, X(s.s0), yB, X(s.s1), yB); D.line(ly.w, X(s.s0), yB + Dw(s), X(s.s1), yB + Dw(s));
       const dPrev = k ? Dw(S[k - 1]) : 0; D.line(ly.w, X(s.s0), yB, X(s.s0), yB + Math.max(Dw(s), dPrev)); if (k === S.length - 1) D.line(ly.w, X(s.s1), yB, X(s.s1), yB + Dw(s));
       if (!rlNm(s) && (k === 0 || s.tw !== S[k - 1].tw || s.D !== S[k - 1].D)) { const t = `WEB ${frac(s.D)} x ${frac(s.tw)}`; lab(compact ? X((s.s0 + s.s1) / 2) : clearX(X(s.s0), X(s.s1), txW(t, h * 0.8)), yB + Dw(s) * 0.3, h * 0.8, t, 1, { side: 2, lo: X(s.s0), hi: X(s.s1), seg: 1 }); } });
