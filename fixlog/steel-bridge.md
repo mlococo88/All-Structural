@@ -14756,6 +14756,9 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   MILL TO BEAR; CJP (weld symbol); fillet drawn with "NOT PERMITTED" and a CHECK flag on layer S-ANNO-FLAG (AASHTO LRFD 10th Ed.
   6.10.11.2.1: milled to bear or full penetration groove welded). Top end: fillet welded to the top flange, both faces of each
   plate, at the stiffener-to-web weld size. Notes on the sheet state each of these.
+- `detKit(D, ly, h, flipR)`: with `flipR` (the bearing stiffener sheet only) a weld arrow to the right of its leader's start gets its
+  reference line, sizes and tail on the left of that start, so the leader clears the size texts (LDRO). `diaDet0` passes no `flipR`:
+  the diaphragm sheets are unchanged (md5 of each, before and after).
 - Section view weld size: before `dIn(w)` (1/8 in rounding: a 5/16" weld showed as 3/8"); after `I16(w)` (1/16 in): 5/16".
 - Section note: before `${t.conn === 'weld' ? 'FILLET WELDED' : 'MILL TO BEAR'} TO BOT. FL.` (always MILL TO BEAR); after per `conn`
   (MILLED TO BEAR / CJP GROOVE WELDED / FILLET WELDED: NOT PERMITTED).
