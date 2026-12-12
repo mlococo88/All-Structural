@@ -736,7 +736,7 @@
     // ---- C. connection plate ----
     if (on('C')) { const { m, vk } = mOf(8), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, yb = bf.t, yt = bf.t + Dm, c = cp.c, xa = tw / 2, xb = xFree;
       D.pline(ly.cp, [[M(xa), M(yb + c)], [M(xa + c), M(yb)], [M(xb), M(yb)], [M(xb), M(yt)], [M(xa + c), M(yt)], [M(xa), M(yt - c)]], true);
-      D.rect(ly.g, M(-tw / 2), M(yb), M(tw / 2), M(yt)); D.rect(ly.g, M(-tw / 2 - 2), 0, M(xb + 2), M(yb)); D.rect(ly.g, M(-tw / 2 - 2), M(yt), M(xb + 2), M(yt + tf.t));
+      D.rect(ly.g, M(-tw / 2), M(yb), M(tw / 2), M(yt)); D.rect(ly.g, M(-bf.b / 2), 0, M(bf.b / 2), M(yb)); D.rect(ly.g, M(-tf.b / 2), M(yt), M(tf.b / 2), M(yt + tf.t));   // DIAFL: each flange its full width, centered on the web (was: 2 in either side of the web and plate, both flanges alike)
       lines.forEach(x => yB.forEach(y => D.circle(ly.bo, M(x), M(y), M(hole / 2))));
       const xV = M(xb + 2) + 3 * h; dV(ly.d, M(yb), M(yt), xV + 5 * h, M(xb), `${I16(Dm)} (WEB)`); dV(ly.d, M(yb), M(yB[0]), xV, M(xb), I16(yB[0] - yb));
       if (nbl > 1) dV(ly.d, M(yB[0]), M(yB[nbl - 1]), xV, M(xb), `${nbl - 1} @ ${I16(sp)}`); dV(ly.d, M(yB[nbl - 1]), M(yt), xV, M(xb), I16(yt - yB[nbl - 1]));

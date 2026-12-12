@@ -14826,3 +14826,21 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Every other sheet compared entity by entity with origin/main (built-in, papers D and B): equal apart from its x offset and "n OF N".
 - Overlap harness on the splice sheets: the same five centerline hits as main (plans and elevation, there before), none new.
 - DXF baselines re-recorded; drawing engine tests (LDRO, sheets, paper B, MDSTY 3, DXF baselines, fills). Rendered and sent to the engineer.
+
+## 2026-12-12 — DIAFL — Drawings: the diaphragm CONNECTION PLATE view draws the girder flanges full width, centred on the web   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-12, a photo of the DIAPHRAGM DETAILS preview): "the girder cross section is not shown correctly". View C (CONNECTION
+  PLATE) drew each flange as a stub from 2 in left of the web to 2 in past the connection plate, with no break line: the web read near the
+  flange's left end and both flanges the same width (a 20 in top and 24 in bottom flange drawn alike).
+### Where / before / after
+- `engine/sheets.js` `diaDet0`, view C (anchor `// ---- C. connection plate ----`):
+  before `D.rect(ly.g, M(-tw / 2 - 2), 0, M(xb + 2), M(yb)); D.rect(ly.g, M(-tw / 2 - 2), M(yt), M(xb + 2), M(yt + tf.t));`
+  after  `D.rect(ly.g, M(-bf.b / 2), 0, M(bf.b / 2), M(yb)); D.rect(ly.g, M(-tf.b / 2), M(yt), M(tf.b / 2), M(yt + tf.t));`
+  (`bf`, `tf`: the section's bottom and top flanges, `{ b, t }`, as the elevation views use; the web at x = 0.)
+### Check case
+- Built-in project, diaphragms on (C12x20.7), paper B sheet 3 of 3: web 60 x 9/16 in; flanges 16 in wide, centred on the web (before: the
+  bottom flange 10 9/16 in wide = 2 + 9/32 + 6 + 2 + 9/32 in, from 2 in left of the web to 2 in past the 6 in plate). A real single-span project:
+  top flange 20 x 1 7/8, bottom 24 x 2 1/4, both centred on the web (before: both drawn 10 3/4 in wide = 2 + 3/8 + 3/8 + 6 + 2 in, from 2 in left of the web to 2 in past the 6 in plate).
+### How verified
+- tests/engine/sb-diafl.test.mjs (fails on origin/main: bottom flange 10.5625 vs 16 in); the DXF sheet baselines unchanged (their sets have
+  cross-frames, not diaphragms); render checked by eye and sent to the engineer.
