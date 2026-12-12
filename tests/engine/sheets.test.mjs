@@ -50,7 +50,7 @@ const strI = (dc, dw, ll, max, o) => { o = o || { eta: 1, etaN: 1, m: 1, pl: 0 }
 
 function checkSet(P, name) {
   const G = DW.model(P); assert.deepEqual(J(G.errors), [], name);
-  const RS = SH.results(P, G), date = '2026-10-30', B = SH.build(G, RS, { date }), t = B.D.toDXF(), v = X.validate(t); assert.ok(v.ok, `${name}: ${v.errors.slice(0, 4).join('; ')}`);
+  const RS = SH.results(P, G), date = '2026-10-30', B = SH.build(G, RS, { date, combine: false }), t = B.D.toDXF(), v = X.validate(t); assert.ok(v.ok, `${name}: ${v.errors.slice(0, 4).join('; ')}`);
   const R = X.parse(t), nb = G.nb, pgs = RS.pgs, ids = B.sheets.map(s => s.id), ent = R.entities;
   assert.equal(ent.length, B.D.E.length, `${name}: one file entity per drawing entity`);
   // the sheet list: GirderDetail's order; one elevation per girder; splice sheets per plate girder and splice; diagrams per plate girder

@@ -73,12 +73,17 @@ function sheetDxf(D, s) { const D2 = X.drawing({ prefix: 'S-' }); D2.E = D.E.sli
 // are those of the set before; and in the whole set (with the new sheets) every other sheet is shown to differ from that only by its
 // "n OF N" text, its x offset (whole sheets moved right) and, on the cover, the index rows of the new sheets.
 const isNew = id => /^gsec/.test(id);
+// CAD-3 (2026-12-12): paper D combines sheets (typical girder elevations, small sheets of one kind); the baselines are of the sheets one
+// per sheet (combine: false, every sheet as before, byte for byte); the combined set is checked in sb-cad3-fill.test.mjs.
+// CAD-3 also re-recorded RECORD_DXF=1 (and dxf-sheets-off.json, RECORD_DXF_OFF='*'): paper D, the typical section sheet (the notes and
+// tables under the cross-section, 1:24, was 1:32 on every set); diffed against origin/main first (every entity of every sheet): no other
+// sheet changed but for the sheets after it moved along x (the section sheet narrower in model units at 1:24).
 test('SBXS: every sheet other than the typical section is byte-identical to origin/main (SHA-256 of each sheet as its own DXF)', () => {
   const got = {}; let nCmp = 0;
   for (const [name, P] of projects()) for (const paper of ['D', 'B']) {
     const G = DW.model(P); assert.equal(G.errors.length, 0, name + ': ' + G.errors.join(' '));
-    const B = SH.build(G, null, { paper, date: '2026-11-10' }), old = B.sheets.filter(s => !isNew(s.id)).map(s => s.id);
-    const B0 = SH.build(G, null, { paper, date: '2026-11-10', only: old });
+    const B = SH.build(G, null, { paper, date: '2026-11-10', combine: false }), old = B.sheets.filter(s => !isNew(s.id)).map(s => s.id);
+    const B0 = SH.build(G, null, { paper, date: '2026-11-10', only: old, combine: false });
     assert.deepEqual(B0.sheets.map(s => s.id), old, `${name} ${paper}: the set without the new sheets`);
     assert.ok(B.sheets.some(s => isNew(s.id)), `${name} ${paper}: a girder section sheet`);
     B0.sheets.forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B0.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
@@ -189,6 +194,6 @@ test('SBTXT: framing plan and typical section, papers D and B: no line through a
   }
   assert.deepEqual(bad, [], bad.slice(0, 20).join('\n'));
   assert.equal(ks['built-in|B|sec'], 48, 'built-in B section 1/4" = 1\'-0"'); assert.equal(ks['built-in|B|plan'], 360, 'built-in B plan 1" = 30\'-0"');
-  assert.equal(ks['built-in|D|sec'], 32, 'built-in D section unchanged (3/8" = 1\'-0")'); assert.equal(ks['built-in|D|plan'], 240, 'built-in D plan unchanged (1" = 20\'-0")');
+  assert.equal(ks['built-in|D|sec'], 24, 'built-in D section at 1/2" = 1\'-0" (CAD-3: the notes and tables under it; was 3/8" = 1\'-0")'); assert.equal(ks['built-in|D|plan'], 240, 'built-in D plan unchanged (1" = 20\'-0")');
   console.log(`       ${n} plan and section sheets (${cases.length} projects, papers D and B): no line through a text, no text over a text, all fit (B section 1:${ks['built-in|B|sec']}, plan 1:${ks['built-in|B|plan']})`);
 });

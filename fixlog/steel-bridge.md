@@ -14844,3 +14844,44 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ### How verified
 - tests/engine/sb-diafl.test.mjs (fails on origin/main: bottom flange 10.5625 vs 16 in); the DXF sheet baselines unchanged (their sets have
   cross-frames, not diaphragms); render checked by eye and sent to the engineer.
+
+## 2026-12-12 — CAD-3 — Drawings: fuller paper D sheets (one elevation for girders drawn alike; small sheets of one kind together)   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-12): "when I select the larger sheet size there is less overall info on each sheet". Measured: paper D sheets used
+  about 45% of their drawing area (a real single-span project, 11 girders: 27 sheets; the tables sheets 4 to 9%, eleven girder
+  elevations at 58% each); each topic had its own sheet, drawn larger rather than sharing. Engineer's choice for the elevations:
+  "typical for identical".
+### Where / before / after
+- `engine/sheets.js` `build()`: paper D (`!B`, unless `opt.combine === false`) runs `typicalElev(list, G)` then `combine(list)` before
+  `opt.only`; `opt.only` also matches any id a combined sheet holds (`s.ids`). `sheet()` returns `ids` (`[id]` for a single sheet).
+- `typicalElev`: the girder elevation sheets (`gelevN`, `one`) drawn at the scale each would have; girders whose drawings match
+  (type, layer, text with the girder label as a token, coordinates and radii within 0.05 in full size) share the first one's sheet,
+  title `GIRDERS G2-G10 ELEVATION` (three or more consecutive girders as a range, else a list), the label in its texts replaced by that
+  name (moment envelope, camber components, camber diagram titles). A girder differing in anything drawn keeps its own sheet.
+- `combine`: consecutive sheets of one kind (text: summ, reac, fat; elevations: gelevN; details: oh, bs, cf, ts, sc, std, wt), not split
+  (`grp`) nor sized to another (`kOf`), share a sheet where they fit the paper D drawing area together: each part drawn at the scale it
+  would have alone (`kAlone`, the `sheet()` fit rule), scaled to the shared sheet's plot scale (`scaleEnts`: points, radii, text and
+  dimension heights; paper sizes unchanged), placed in rows left to right, tops aligned, 1 in apart. Title: the parts' titles joined
+  by "; "; the title block AS NOTED where the parts' scales differ (existing rule). `sheetNo` finds a part of a combined title.
+- Engineer (2026-12-12): "make the full bridge cross section nearly the full width of the page" (the girder section sheet to stay a sheet
+  of its own: its loads and distribution tables do not fit under a full-width cross-section). `section()`, paper D (`add('sec', ...,
+  { below: true }, 12)`): `DW().section(G, D, { k, noNotes: !!C.split || !!C.below })`, then the general notes under the drawing (from the
+  x of the "SECTION AT" note, 3h below its lowest point) and the two quantity tables to the right of the notes, their tops level (before:
+  the notes under the drawing from `DW().section`, the tables to the right of the drawing, tops level with its top). The sheet's scale is
+  the smallest of the list at which it fits (unchanged rule); with the tables no longer beside it that is the largest at which the
+  cross-section's width fits.
+- In the DXF a part of a combined sheet at a scale k other than the sheet's plot scale K is enlarged in model space by K/k
+  (`scaleEnts`), so it plots at its own scale; its dimension texts are the true values (baked when drawn); measured with CAD tools it
+  reads K/k times true (stated in the Drawings tab note).
+- `ui/drawings.js`: the Drawings tab note states both rules (paper D).
+### Check case
+- Real single-span project, 11 girders, 30° skew, paper D: 27 → 16 sheets. G2-G10 one elevation sheet (identical: their differences
+  were under 0.01 in); G1 and G11 their own (stiffener lines 26 in apart: the skew mirrored). DESIGN SUMMARY; BEARING REACTIONS; FATIGUE
+  AND FRACTURE on one sheet at full size; STIFFENER AND CONNECTION PLATE DETAILS; SHEAR CONNECTOR DETAILS on one (3" and 4" = 1'-0",
+  AS NOTED, plot 1:4).
+- Same project, the typical section sheet (barriers, sidewalks and fences drawn): before 3/8" = 1'-0" (1:32), the cross-section 17.10 in
+  wide, with the tables beside it 24.60 in; after 1/2" = 1'-0" (1:24), the cross-section 22.32 x 8.16 in on the 31.75 in wide drawing
+  area, the notes and tables under it (the whole 22.14 x 11.29 in); at 3/4" = 1'-0" (1:16) the cross-section would be 32.75 in wide:
+  does not fit. The girder section sheet: unchanged (3" = 1'-0").
+### How verified
+- Renders checked by eye and sent to the engineer; DXF baselines re-recorded (the combined sets); affected engine tests.

@@ -30,7 +30,7 @@ const isTab = e => e.t === 'TEXT' && /TABL$/.test(e.l), isNote = k => e => e.t =
 
 test('MDSTY 3: paper D, a 60 ft span: the girder elevations at 1/2" = 1\'-0"; paper B at 1:48 or smaller', () => {
   const G = DW.model(short()); assert.equal(G.errors.length, 0, G.errors.join(' '));
-  const D = SH.build(G, null, { paper: 'D', date: '2026-12-10' }), el = D.sheets.filter(s => /^g?elev\d*$/.test(s.id)), bad = [];
+  const D = SH.build(G, null, { paper: 'D', date: '2026-12-10', combine: false }), el = D.sheets.filter(s => /^g?elev\d*$/.test(s.id)), bad = [];
   assert.equal(el.length, 1 + G.nb);
   el.forEach(s => { assert.equal(s.k, 24, `${s.id} 1:24`); bad.push(...clean(D, s, 'D', e => isTab(e) || isNote(s.k)(e))); });
   assert.deepEqual(bad, [], bad.slice(0, 10).join('\n'));
