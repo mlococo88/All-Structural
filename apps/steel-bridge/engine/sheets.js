@@ -170,7 +170,7 @@
     if (note && o.wrap) D.text(l, rx, ry - 2.4 * h, h * 0.7, note, dir > 0 ? 0 : 2);
     else if (note) D.text(l, dir > 0 ? x1 + 0.4 * h : x1 - 0.4 * h, ry - 0.35 * h, h * 0.7, note, dir > 0 ? 0 : 2);
   }
-  const sheetNo = (C, pre) => { const i = C.list.findIndex(t => t.startsWith(pre)); return i >= 0 ? `SHEET ${i + 1}` : ''; };
+  const sheetNo = (C, pre) => { const i = C.list.findIndex(t => t.split('; ').some(q => q.startsWith(pre))); return i >= 0 ? `SHEET ${i + 1}` : ''; };   // CAD-3: a combined sheet's title lists its parts ("; ")
 
   /* ---------- cover and sheet index (dxfCover) ---------- */
   function cover(D, C) {
@@ -315,7 +315,7 @@
 
   /* ---------- typical section, general notes, weld symbols, quantities (DW.section + dxfSection) ---------- */
   function section(D, C) {
-    const G = C.G, h = D.h, i0 = D.mark(); DW().section(G, D, { k: D.k, noNotes: !!C.split });   // SBTXT: paper B, the notes on the next sheet
+    const G = C.G, h = D.h, i0 = D.mark(); DW().section(G, D, { k: D.k, noNotes: !!C.split || !!C.below });   // SBTXT: paper B, the notes on the next sheet
     const lt = D.layer('ANNO-TEXT', 7), sec = G.girders.map(g => g.segs[0]), tTop = Math.max(...sec.map(s => s.topT)), j = Math.min(1, G.nb - 1), s = sec[j], x = G.ys[j] * 12;
     const yt = -(tTop - s.topT), w = fwSize(C.P, s);
     /* SBXS: the two weld symbols in the bays either side of the girder (top: to the right, leader down from the top flange; bottom: to
@@ -346,8 +346,14 @@
         pick.sg.forEach(q => D.line(lt, q[0][0], q[0][1], q[1][0], q[1][1])); D.text(lt, pick.xx, pick.yy, nh, note, j); F.sceneAdd(S, [pick.B], pick.sg); });
       if (C.split) return null; }   // SBTXT: paper B, the tables on the next sheet (secBlocks)   // SBTXT: paper B, the tables on the next sheet (secBlocks)
     const b = D.bbox(i0), Q = quantities(G, C.RS), T = DW().table, tb = D.layer('TABL', 7);
-    const T1 = T(D, tb, b[2] + 8 * h, b[3], ['ITEM', 'QUANTITY', 'UNIT'], Q.rows, 'ESTIMATED QUANTITIES (WHOLE BRIDGE)');
-    T(D, tb, b[2] + 8 * h, T1.y - 2 * h, ['WELD', 'SIZE', 'LINES', 'LENGTH (FT)', 'WELD METAL (LB)'], Q.welds.map(q => [q.k, dIn(q.w), String(q.lines), f0(q.Lft), f0(q.wt)]).concat([['TOTAL', '', '', f0(Q.welds.reduce((a, q) => a + q.Lft, 0)), f0(Q.welds.reduce((a, q) => a + q.wt, 0))]]),
+    /* CAD-3 (the engineer, 2026-12-12: the full bridge cross-section nearly the full width of the page): paper D, the general notes and
+       the quantity tables under the cross-section (notes at the left, the tables to their right), so the sheet's scale is the largest
+       of the list at which the cross-section's width fits (before: the tables beside it, the notes under it) */
+    let tx = b[2] + 8 * h, ty = b[3];
+    if (C.below) { const t0 = D.E.slice(i0).find(e => e.t === 'TEXT' && /^SECTION AT /.test(e.s)), xN = t0 ? t0.pts[0][0] : b[0], yN = b[1] - 3 * h, iN = D.mark();
+      DW().notes(D, D.layer('ANNO-TEXT', 7), xN, yN, 'GENERAL NOTES', DW().secNotes(G), 90); tx = D.bbox(iN)[2] + 8 * h; ty = yN; }
+    const T1 = T(D, tb, tx, ty, ['ITEM', 'QUANTITY', 'UNIT'], Q.rows, 'ESTIMATED QUANTITIES (WHOLE BRIDGE)');
+    T(D, tb, tx, T1.y - 2 * h, ['WELD', 'SIZE', 'LINES', 'LENGTH (FT)', 'WELD METAL (LB)'], Q.welds.map(q => [q.k, dIn(q.w), String(q.lines), f0(q.Lft), f0(q.wt)]).concat([['TOTAL', '', '', f0(Q.welds.reduce((a, q) => a + q.Lft, 0)), f0(Q.welds.reduce((a, q) => a + q.wt, 0))]]),
       `WELD QUANTITIES (WHOLE BRIDGE): FILLET WELD METAL = w^2/2 x LENGTH x 490 PCF; LENGTH = LINES x WELDED LENGTH${Q.welds.some(q => /CJP/.test(q.k)) ? '; CJP GROOVE (SINGLE BEVEL 45 DEG, NO ROOT OPENING OR REINFORCEMENT): t^2/2 x LENGTH x 490 PCF, SIZE t = THE PLATE THICKNESS' : ''}`);
     return Q;
   }
@@ -1211,6 +1217,51 @@
   /* MDSTY phase 2 (2026-12-10): the view titles underlined, as MassDOT's (Part II sheets: view titles underlined): every horizontal text of
      the annotation layer (ANNO-TEXT) at 1.25 text heights or more gets a line 0.22 of its height below its baseline, as long as the text
      (its width as the preview's Arial draws it, SBDDrawings.fit.txW), on the same layer; nothing else moves */
+  /* CAD-3 (2026-12-12): paper D, consecutive sheets of one kind (the text sheets: design summary, bearing reactions, fatigue; the girder
+     elevations; the details: deck overhang, bearing stiffeners, cross-frames / diaphragms, stiffeners, shear connectors, standard details,
+     flange transitions) drawn on one sheet where they fit together. Each part is drawn as on a sheet of its own, at the scale it would have
+     there (its own view titles and SCALE notes unchanged), then scaled to the shared sheet's plot scale (sizes on paper unchanged) and
+     placed in rows, left to right, tops aligned. The sheet keeps the first part's id; ids lists them all; the title block reads AS NOTED
+     where the parts' scales differ. A sheet split over numbered parts (grp), sized to another sheet (kOf) or of another kind is left alone. */
+  function scaleEnts(D, i0, f) { for (let i = i0; i < D.E.length; i++) { const e = D.E[i]; e.pts.forEach(p => { p[0] *= f; p[1] *= f; }); if (e.pp) e.pp.forEach(p => { p[0] *= f; p[1] *= f; });
+    if (e.r != null) e.r *= f; if (e.hh != null) e.hh *= f; if (e.t === 'DIM' && e.k != null) e.k *= f; } }
+  /* CAD-3 (engineer, 2026-12-12: "typical for identical"): paper D, girders whose elevation sheets are the same drawing apart from the
+     girder's label (every entity of the same type, layer and text, coordinates within 0.05 in at full size) get one elevation sheet,
+     titled GIRDERS G2-G10 ELEVATION (consecutive girders as a range, others listed), the label in its texts replaced by that list. A girder
+     that differs in anything drawn (plates, stiffeners, cross-frames, moment envelope, camber values) keeps its own sheet. */
+  function typicalElev(list, G) {
+    const A = AREA('D'), SC = DW().SCALES, TX = DW().TXT, mk = () => X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true });
+    const fits = b => { if (!isFinite(b[0])) return true; const w = b[2] - b[0], h = b[3] - b[1]; return (w <= A.aw && h <= A.ah1) || (w <= A.aw2 && h <= A.ah); };
+    const re = l => new RegExp(`\\b${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
+    const els = list.filter(S => /^gelev\d+$/.test(S.id) && S.c && S.c.one && !S.grp && !S.kOf); if (els.length < 2) return;
+    const ents = S => { const D2 = mk(); for (const k of SC) { if (k < (S.kmin || 1)) continue; D2.E.length = 0; D2.k = k; D2.h = (S.txt || TX) * k; S.fn(D2, S.c); if (fits(D2.bbox(0).map(v => v / k))) break; }
+      const r = re(G.girders[S.c.gi].label); return D2.E.map(e => ({ t: e.t, l: e.l, s: e.s != null ? String(e.s).replace(r, '#') : null, r: e.r, hh: e.hh, pts: e.pts })); };
+    const same = (a, b) => a.length === b.length && a.every((e, i) => { const f = b[i]; return e.t === f.t && e.l === f.l && e.s === f.s && (e.r == null || Math.abs(e.r - f.r) < 0.05) && e.pts.length === f.pts.length && e.pts.every((p, j) => Math.abs(p[0] - f.pts[j][0]) < 0.05 && Math.abs(p[1] - f.pts[j][1]) < 0.05); });
+    const E = els.map(ents), grp = [];
+    els.forEach((S, i) => { const q = grp.find(g => same(E[g[0]], E[i])); if (q) q.push(i); else grp.push([i]); });
+    const name = ix => { const gi = ix.map(i => els[i].c.gi), L = gi.map(j => G.girders[j].label); return gi.every((v, j) => !j || v === gi[j - 1] + 1) && gi.length > 2 ? `${L[0]}-${L[L.length - 1]}` : L.join(', '); };
+    grp.filter(g => g.length > 1).forEach(g => { const S0 = els[g[0]], lab = name(g), r = re(G.girders[S0.c.gi].label), fn0 = S0.fn;
+      S0.ids = g.map(i => els[i].id); S0.title = `GIRDERS ${lab} ELEVATION`;
+      S0.fn = (D, c) => { const i0 = D.mark(); fn0(D, c); for (let i = i0; i < D.E.length; i++) { const e = D.E[i]; if (e.s != null && r.test(String(e.s))) { r.lastIndex = 0; e.s = String(e.s).replace(r, lab); if (e.s.startsWith(`GIRDER ${lab} ELEVATION`)) e.s = 'GIRDERS' + e.s.slice(6); } r.lastIndex = 0; } };
+      g.slice(1).forEach(i => { const k = list.indexOf(els[i]); if (k >= 0) list.splice(k, 1); }); });
+  }
+  function combine(list) {
+    const fam = id => /^(summ|reac|fat)$/.test(id) ? 'tab' : /^gelev\d+$/.test(id) ? 'gel' : /^(oh|bs|cf|ts|sc|std|wt)$/.test(id) ? 'det' : null;
+    const A = AREA('D'), SC = DW().SCALES, TX = DW().TXT, mk = () => X_().drawing({ prefix: 'S-', fmt: X_().fmtFtIn16, close: true, dimArrows: true });
+    const fits = b => { if (!isFinite(b[0])) return true; const w = b[2] - b[0], h = b[3] - b[1]; return (w <= A.aw * 0.99 && h <= A.ah1 * 0.99) || (w <= A.aw2 * 0.99 && h <= A.ah * 0.99); };
+    const kAlone = S => { const D2 = mk(); for (const k of SC) { if (k < (S.kmin || 1)) continue; D2.E.length = 0; D2.k = k; D2.h = (S.txt || TX) * k; S.fn(D2, S.c); const b = D2.bbox(0); if (fits(b.map(v => v / k))) return k; } return null; };
+    const comp = parts => (D, c) => { const K = D.k, h0 = D.h, gap = 1.0 * K, Wm = A.aw * K; let x = 0, y = 0, rowH = 0;
+      parts.forEach(p => { const i0 = D.mark(); D.k = p.k; D.h = (p.S.txt || TX) * p.k; p.S.fn(D, p.S.c); D.k = K; D.h = h0; scaleEnts(D, i0, K / p.k); const b = D.bbox(i0); if (!isFinite(b[0])) return;
+        const w = b[2] - b[0], hh = b[3] - b[1]; if (x > 0 && x + w > Wm) { x = 0; y -= rowH + gap; rowH = 0; } D.move(i0, x - b[0], y - b[3]); x += w + gap; rowH = Math.max(rowH, hh); }); };
+    const fitsAll = parts => { const K = Math.max(...parts.map(p => p.k)), D2 = mk(); D2.k = K; D2.h = TX * K; comp(parts)(D2, {}); return fits(D2.bbox(0).map(v => v / K)); };
+    const ttl = (f, parts) => { const T = parts.map(p => p.S.title); if (f !== 'gel') return T.join('; '); const L = T.map(t => (t.match(/^GIRDER (.*) ELEVATION$/) || [])[1]); return L.every(Boolean) ? `GIRDER ${L.join(', ')} ELEVATIONS` : T.join('; '); };
+    const out = []; let cur = null;
+    list.forEach(S => { const f = !S.kOf && !S.grp && fam(S.id), k = f ? kAlone(S) : null; if (!k) { cur = null; out.push(S); return; }
+      const p = { S, k }; if (cur && cur.f === f && fitsAll([...cur.parts, p])) { cur.parts.push(p); return; }
+      cur = { f, parts: [p] }; out.push(cur); });
+    list.length = 0; out.forEach(q => { if (!q.parts) return list.push(q); if (q.parts.length === 1) return list.push(q.parts[0].S); const P0 = q.parts[0].S;
+      list.push({ ...P0, ids: q.parts.flatMap(p => p.S.ids || [p.S.id]), title: ttl(q.f, q.parts), fn: comp(q.parts), kmin: Math.max(...q.parts.map(p => p.k)) }); });
+  }
   function ulTitles(D, i0) { const n = D.E.length, F = DW().fit; for (let i = i0; i < n; i++) { const e = D.E[i];
     if (e.t !== 'TEXT' || !/ANNO-TEXT$/.test(e.l) || e.rot || !(e.hh >= 1.25 * D.h - 1e-9)) continue;
     const w = F.txW(e.s, e.hh), x0 = e.pts[0][0] - (e.j === 1 ? w / 2 : e.j === 2 ? w : 0), y = e.pts[0][1] - 0.22 * e.hh; D.line(e.l, x0, y, x0 + w, y); } }
@@ -1243,7 +1294,7 @@
     const foot = `GENERATED BY STEEL BRIDGE DESIGN ${C.date}. FULL-SIZE GEOMETRY IN INCHES; PLOT THIS SHEET AT ${k === 1 ? 'FULL SIZE' : '1:' + k} (${scaleName(k)}).`
       + (S.half ? ` HALF-SIZE PRINT ON 11 X 17: THE SCALES SHOWN ARE FOR THE FULL-SIZE ${pw} X ${ph} SHEET; THIS PRINT IS AT 1:${2 * k}.` : '');   // SBPS-3: half-size print (opt.half)
     const L = wrapLines(foot, 0.07 * k, x0 - ox - 1.2 * k); L.forEach((t, i) => D.text(tb, ox + 0.9 * k, 0.6 * k + (L.length - 1 - i) * 0.11 * k, 0.07 * k, t));
-    return { n: S.n, title: S.title, id: S.id, k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper, tb: [x0, y0, x1, y0 + th] };
+    return { n: S.n, title: S.title, id: S.id, ids: S.ids || [S.id], k, W, H, ox, i0, iC, i1: D.mark(), over, paper: S.paper, tb: [x0, y0, x1, y0 + th] };
   }
 
   /* build(G, RS, opt): the sheet set of model G (SBDDrawings.model) with the results RS (results(); null: the sheets that need them are
@@ -1285,7 +1336,7 @@
     const kEl = 24;
     if (B) elevB('elev', 'GIRDER ELEVATION AND CAMBER', { gi: 0, one: false }); else add('elev', 'GIRDER ELEVATION AND CAMBER', elev, { gi: 0, one: false }, kEl);
     G.girders.forEach(g => { if (B) elevB(`gelev${g.i + 1}`, `GIRDER ${g.label} ELEVATION`, { gi: g.i, one: true }); else add(`gelev${g.i + 1}`, `GIRDER ${g.label} ELEVATION`, elev, { gi: g.i, one: true }, kEl); });
-    if (B) addSplit('sec', 'TYPICAL SECTION AND NOTES', section, 12, blockPages(secBlocks(G, RS), awB, ahB)); else add('sec', 'TYPICAL SECTION AND NOTES', section, {}, 12);
+    if (B) addSplit('sec', 'TYPICAL SECTION AND NOTES', section, 12, blockPages(secBlocks(G, RS), awB, ahB)); else add('sec', 'TYPICAL SECTION AND NOTES', section, { below: true }, 12);
     // GSEC (2026-12-01, engineer request): the girder section and its loads, one sheet per girder type in use (its design line); the load
     // tables beside the sections on paper D where they fit, else (and on paper B) each section on a sheet of its own and the tables on the sheets after them
     [...new Set(G.girders.map(g => g.pg))].forEach(pg => { const gt = P.girders[pg], title = `GIRDER SECTION AND LOADS, ${str(gt.label || gt.id).toUpperCase()}`, id = `gsec${pg}`;
@@ -1331,7 +1382,8 @@
     if (B && !fitK(std, {}, 3)) addParts('std', 'STANDARD DETAILS AND STAGING NOTES', ['a', 'b'].map(part => ({ fn: std, c: { part } })), 3);   // SBELB: paper B, two sheets where one does not fit
     else add('std', 'STANDARD DETAILS AND STAGING NOTES', std, {}, 3);
     if (!RS) skip('FLANGE TRANSITION DETAILS', NOR); else if (trGroups(C).length) add('wt', 'FLANGE TRANSITION DETAILS', wt, {}, 3); else skip('FLANGE TRANSITION DETAILS', 'NO SHOP FLANGE TRANSITIONS');
-    const only = opt.only ? list.filter(s => opt.only.includes(s.grp || s.id)) : list;
+    if (!B && opt.combine !== false) { typicalElev(list, G); combine(list); }   // CAD-3: paper D, one elevation for girders drawn alike; small sheets of one kind together
+    const only = opt.only ? list.filter(s => opt.only.includes(s.grp || s.id) || (s.ids || []).some(i => opt.only.includes(i))) : list;
     only.forEach(s => C.list.push(s.title));
     let ox = 0; const sheets = [];
     only.forEach((S, i) => { const kAt = S.kOf ? (sheets.find(q => q.id === S.kOf) || {}).k : null; const r = sheet(D, { ...S, kAt, paper: opt.paper || 'D', n: i + 1, of: only.length, half: !!opt.half }, ox, C); sheets.push(r); ox += r.W + 2 * r.k * 12; });

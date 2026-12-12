@@ -46,7 +46,7 @@ function projects() {
 const sha = t => crypto.createHash('sha256').update(t).digest('hex').slice(0, 24);
 function sheetDxf(D, s) { const D2 = X.drawing({ prefix: 'S-' }); D2.E = D.E.slice(s.i0, s.i1); D2.L = D.L; D2.lt = D.lt; D2.ds = D.ds; return D2.toDXF({ ltscale: 1 }); }
 const P0 = J(M.defaultProject());
-const build = (fill, P, o) => SH.build(DW.model(P || P0), null, Object.assign({ paper: 'D', date: '2026-12-02', fill }, o || {}));
+const build = (fill, P, o) => SH.build(DW.model(P || P0), null, Object.assign({ paper: 'D', date: '2026-12-02', fill, combine: false }, o || {}));   // CAD-3: one drawing a sheet, as the baselines
 const sheetE = (B, id) => { const s = B.sheets.find(q => q.id === id); assert.ok(s, 'sheet ' + id); return { s, E: B.D.E.slice(s.i0, s.i1) }; };
 const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 const cen = e => { const q = e.pts; return [q.reduce((a, p) => a + p[0], 0) / q.length, q.reduce((a, p) => a + p[1], 0) / q.length]; };
@@ -82,12 +82,12 @@ test('SFIL 2: off is byte-identical to the drawings before the setting (every sh
   const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/baselines/dxf-sheets-off.json'), 'utf8')), got = {};
   const isNew = id => /^gsec/.test(id);
   for (const [name, P] of projects()) for (const paper of ['D', 'B']) {
-    const G = DW.model(P), B = SH.build(G, null, { paper, date: '2026-11-10', fill: 'off' }), old = B.sheets.filter(s => !isNew(s.id)).map(s => s.id);
-    const B0 = SH.build(G, null, { paper, date: '2026-11-10', only: old, fill: 'off' });
+    const G = DW.model(P), B = SH.build(G, null, { paper, date: '2026-11-10', fill: 'off', combine: false }), old = B.sheets.filter(s => !isNew(s.id)).map(s => s.id);
+    const B0 = SH.build(G, null, { paper, date: '2026-11-10', only: old, fill: 'off', combine: false });
     B0.sheets.forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B0.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
     B.sheets.filter(s => isNew(s.id)).forEach(s => { got[`${name}|${paper}|${s.id}`] = sha(sheetDxf(B.D, s)); got[`${name}|${paper}|${s.id}|k`] = String(s.k); });
     assert.ok(!B.D.E.some(e => e.bg) && !Object.keys(B.D.L).some(l => /-(FILL|HATCH)$/.test(l)), `${name} ${paper}: off has no fill`);
-    if (paper === 'D') for (const mode of ['color', 'hatch', 'both']) { const Bm = SH.build(G, null, { paper, date: '2026-11-10', fill: mode });
+    if (paper === 'D') for (const mode of ['color', 'hatch', 'both']) { const Bm = SH.build(G, null, { paper, date: '2026-11-10', fill: mode, combine: false });
       assert.deepEqual(Bm.sheets.map(s => [s.id, s.k, s.ox]), B.sheets.map(s => [s.id, s.k, s.ox]), `${name} ${mode}: sheets, scales, offsets`);
       Bm.sheets.forEach((s, i) => { const E = Bm.D.E.slice(s.i0, s.i1).filter(e => !e.bg), E0 = B.D.E.slice(B.sheets[i].i0, B.sheets[i].i1);
         assert.equal(JSON.stringify(E), JSON.stringify(E0), `${name} ${mode} ${s.id}: the entities other than the fills`);
