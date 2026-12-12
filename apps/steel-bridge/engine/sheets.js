@@ -356,6 +356,8 @@
   function splice(D, C) {
     const iS = D.mark(), R = C.R, h = D.h, ly = { g: D.layer('GRDR', 5), p: D.layer('GRDR-PLAT', 4), bo: D.layer('BOLT', 2), hd: D.layer('HIDN', 8), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), d: D.layer('DIMS', 7) }, hid = D.ltype('HIDDEN'), cl = D.ltype('CENTER');
     const F = R.fl, W = R.web, gap = R.gap, Dm = R.D, SL = R.secL, SR = R.secR, rb = (R.bolt.dh || 1) / 2, note = (x, y, s) => D.text(ly.t, x, y, h * 0.8, s);
+    const I16 = v => `${X_().frac(v)}"`;   // SPLDET: plate sizes to 1/16 in (dIn rounds to 1/8: a 7/16 in plate read 1/2 in)
+    if (C.part === 'det') { const i = D.mark(); for (const f of [1, 1.5, 2, 3, 4]) { D.E.length = i; splDet(D, C, ly, h, 0, 0, 14.75 * D.k, f); const b = D.bbox(i); if ((b[2] - b[0]) / D.k <= 14.75 && (b[3] - b[1]) / D.k <= 7.5) break; } return; }   // SPLDET: paper B, the details on a sheet of their own, at the largest of 1, 2/3, 1/2, 1/3, 1/4 of paper D's scales that fits
     const half = Math.max(F.top.Lpl, F.bot.Lpl, gap + 2 * (W.ew + (W.ncw - 1) * W.sh + W.ewp)) / 2 + 8, tT = Math.max(SL.topT, SR.topT), tB = Math.max(SL.botT, SR.botT);
     /* SBELB (2026-12-04): paper B, where the splice does not fit at 1" = 2'-0" or larger (at 1/4" = 1'-0" the bolt spacing dimensions ran
        into one another): C.part 'pl' the two flange plans alone, 'el' the elevation alone, each on a sheet of its own; no part (and paper D) as before */
@@ -373,7 +375,7 @@
       D.chainV(ly.d, by.map(v => cy + v), half + 3 * h, f.Lpl / 2); D.dimV(ly.d, cy - f.bo / 2, cy + f.bo / 2, half + 6 * h, f.Lpl / 2, 'PL. <>');
       D.text(ly.t, -half, cy + bw / 2 + 6.8 * h, h, `${key === 'top' ? 'TOP' : 'BOTTOM'} FLANGE SPLICE - PLAN`);
       note(half + 9 * h, cy + 0.6 * h, `${bx.length * by.length} - ${dIn(2 * rb - 0.0625)} DIA. H.S. BOLTS`); note(half + 9 * h, cy - 3.9 * h, `END DIST. ${dFI(f.Lpl / 2 - (gap / 2 + f.ef + (f.nr - 1) * f.s))}, EDGE DIST. ${dFI(f.bo / 2 - (f.g0 + (f.nl - 1) * f.g))} (TYP.)`);
-      note(half + 9 * h, cy - 0.9 * h, `OUTER PL. ${dIn(f.bo)} x ${dIn(f.to)} x ${dFI(f.Lpl)}`); if (f.inner) note(half + 9 * h, cy - 2.4 * h, `INNER PLS. 2 - ${dIn(Math.abs(f.yiO - f.yiI))} x ${dIn(f.ti)} x ${dFI(f.Lpl)}`);
+      note(half + 9 * h, cy - 0.9 * h, `OUTER PL. ${I16(f.bo)} x ${I16(f.to)} x ${dFI(f.Lpl)}`); if (f.inner) note(half + 9 * h, cy - 2.4 * h, `INNER PLS. 2 - ${I16(Math.abs(f.yiO - f.yiI))} x ${I16(f.ti)} x ${dFI(f.Lpl)}`);
       yP = cy - bw / 2 - 5 * h; });
     if (C.part === 'pl') return ttl();
     const yE = yP - (Dm + tT + F.top.to + 8 * h);
@@ -383,7 +385,7 @@
     D.rect(ly.p, -F.bot.Lpl / 2, yE - tB - F.bot.to, F.bot.Lpl / 2, yE - tB); if (F.bot.inner) D.rect(ly.p, -F.bot.Lpl / 2, yE, F.bot.Lpl / 2, yE + F.bot.ti);
     [['top', SL.topT, SR.topT], ['bot', SL.botT, SR.botT]].forEach(([key, tl, tr]) => { const f = F[key], tf = Math.abs(tl - tr); if (!(tf > 1e-6) || !f.fillSide) return;
       const tThin = Math.min(tl, tr), tMax = Math.max(tl, tr), xa = f.fillSide === 'L' ? -f.Lpl / 2 : gap / 2, xb = f.fillSide === 'L' ? -gap / 2 : f.Lpl / 2, ya = key === 'top' ? yE + Dm + tThin : yE - tMax, yb = key === 'top' ? yE + Dm + tMax : yE - tThin;
-      D.rect(ly.p, xa, ya, xb, yb); D.text(ly.t, -half - 2 * h, (ya + yb) / 2 - h * 0.4, h * 0.8, `${key === 'top' ? 'TOP' : 'BOT.'} FILL PL. ${dIn(Math.min(f.bo, f.fillSide === 'L' ? f.bL : f.bR))} x ${dIn(tf)} x ${dFI(Math.abs(xb - xa))}`, 2); });
+      D.rect(ly.p, xa, ya, xb, yb); D.text(ly.t, -half - 2 * h, (ya + yb) / 2 - h * 0.4, h * 0.8, `${key === 'top' ? 'TOP' : 'BOT.'} FILL PL. ${I16(Math.min(f.bo, f.fillSide === 'L' ? f.bL : f.bR))} x ${I16(tf)} x ${dFI(Math.abs(xb - xa))}`, 2); });
     const wpL = gap + 2 * (W.ew + (W.ncw - 1) * W.sh + W.ewp), yWc = yE + Dm / 2; D.rect(ly.p, -wpL / 2, yWc - W.hw / 2, wpL / 2, yWc + W.hw / 2);
     const wx = [...new Set(W.bolts.flatMap(b => [-1, 1].map(sd => +(sd * (gap / 2 + W.xbar) + b.dx).toFixed(4))))], wy = [...new Set(W.bolts.map(b => +(yWc + b.dy).toFixed(4)))];
     W.bolts.forEach(b => [-1, 1].forEach(sd => D.circle(ly.bo, sd * (gap / 2 + W.xbar) + b.dx, yWc + b.dy, rb)));
@@ -392,8 +394,68 @@
     D.chainH(ly.d, wx, yE - tB - F.bot.to - 3 * h, yWc - W.hw / 2); D.dimH(ly.d, -wpL / 2, wpL / 2, yE - tB - F.bot.to - 6 * h, yWc - W.hw / 2, 'WEB PL. <>');
     D.dimV(ly.d, yE, yE + Dm, -half - 3 * h, -half, 'D = <>');
     D.text(ly.t, -half, yE + Dm + tT + F.top.to + 5 * h, h, 'ELEVATION');
-    note(half + 3 * h, yWc + 0.8 * h, `WEB PLS. 2 - ${dIn(W.hw)} x ${dIn(W.twp)} x ${dFI(wpL)}`); note(half + 3 * h, yWc - 0.8 * h, `${2 * W.bolts.length} - ${dIn(2 * rb - 0.0625)} DIA. H.S. BOLTS`);
+    note(half + 3 * h, yWc + 0.8 * h, `WEB PLS. 2 - ${I16(W.hw)} x ${I16(W.twp)} x ${dFI(wpL)}`); note(half + 3 * h, yWc - 0.8 * h, `${2 * W.bolts.length} - ${dIn(2 * rb - 0.0625)} DIA. H.S. BOLTS`);
     ttl();
+    if (!C.part && !C.B) { const b = D.bbox(iS); splDet(D, C, ly, h, b[2] + 12 * h, b[3], 31.75 * D.k - (b[2] - b[0]) - 12 * h); }   // SPLDET: paper D, beside the splice
+  }
+
+  /* SPLDET (2026-12-12): field splice details, to scale, drawn with detKit (each view in its own fill scope, laid out in rows from x0):
+     A. SECTION A-A at the splice, looking at the left girder end (1 1/2" = 1'-0", not finer than the sheet): web, flanges, the outer
+        flange plates, the inner flange plates (when the design has them), the web plates on both faces, a fill plate where the left
+        flange is the thinner one (the design's fillSide), and every bolt of the section side-on (heavy hex head, nut, hardened washers);
+     B. BOTTOM FLANGE SPLICE BOLT (6" = 1'-0"): one bolt through the outer plate, fill, flange and inner plate, the grip and the plies.
+     Bolt hardware to the heavy hex proportions of ASTM F3125 / A563 / F436 (as the diaphragm details); holes the design's (standard,
+     AASHTO LRFD Table 6.13.2.4.2-1). Bolt grade from the design's F_ub (120 ksi A325, 150 ksi A490); surface class from K_s. */
+  function splDet(D, C, ly, h, x0, yTop, Wmax, f) {   // f (paper B): the views' scales divided by f
+
+    const R = C.R, F = R.fl, W = R.web, S = R.secL, SR = R.secR, Dm = R.D, db = R.bolt.d, hole = R.bolt.dh, K = detKit(D, ly, h, true), { I16, dH, put, ldr, brk, boltS } = K;
+    const mOf = v => { const vk = Math.min(v * (f || 1), D.k); return { m: D.k / vk, vk }; }, gr = R.Fub > 130 ? 'A490' : 'A325', cls = R.Ks > 0.4 ? 'B' : 'A', t = F.top, b = F.bot, tw = S.tw;
+    const fillT = key => { const f = F[key], a = key === 'top' ? S.topT : S.botT, c = key === 'top' ? SR.topT : SR.botT; return f.fillSide === 'L' && Math.abs(a - c) > 1e-6 ? Math.abs(a - c) : 0; };
+    const fT = fillT('top'), fB = fillT('bot'), yTo0 = Dm + S.topT + fT, yTo1 = yTo0 + t.to, yBo0 = -S.botT - fB, yBo1 = yBo0 - b.to;
+    const inn = f => [1, -1].map(sg => [sg > 0 ? Math.min(f.yiO, f.yiI) : -Math.max(f.yiO, f.yiI), sg > 0 ? Math.max(f.yiO, f.yiI) : -Math.min(f.yiO, f.yiI)]);
+    const gx = f => { const a = []; for (let q = 0; q < f.nl; q++) a.push(f.g0 + q * f.g, -(f.g0 + q * f.g)); return a.sort((p, q) => p - q); };
+    const pls = f => f.inner ? 'AN OUTER PLATE AND TWO INNER PLATES (BOLTS IN DOUBLE SHEAR)' : 'AN OUTER PLATE (BOLTS IN SINGLE SHEAR)';
+    const bN = `${I16(db)} DIA. H.S. BOLTS, ${I16(hole)} DIA. HOLES`, gT = t.to + fT + S.topT + (t.inner ? t.ti : 0), gB = b.to + fB + S.botT + (b.inner ? b.ti : 0);
+    // ---- A. section A-A ----
+    { const { m, vk } = mOf(8), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, yWc = Dm / 2, xN = M(Math.max(S.topB, S.botB, t.bo, b.bo) / 2) + 4 * h;
+      D.rect(ly.g, M(-tw / 2), 0, M(tw / 2), M(Dm)); D.rect(ly.g, M(-S.topB / 2), M(Dm), M(S.topB / 2), M(Dm + S.topT)); D.rect(ly.g, M(-S.botB / 2), M(-S.botT), M(S.botB / 2), 0);
+      if (fT) D.rect(ly.p, M(-Math.min(t.bo, S.topB) / 2), M(Dm + S.topT), M(Math.min(t.bo, S.topB) / 2), M(yTo0));
+      if (fB) D.rect(ly.p, M(-Math.min(b.bo, S.botB) / 2), M(yBo0), M(Math.min(b.bo, S.botB) / 2), M(-S.botT));
+      D.rect(ly.p, M(-t.bo / 2), M(yTo0), M(t.bo / 2), M(yTo1)); D.rect(ly.p, M(-b.bo / 2), M(yBo1), M(b.bo / 2), M(yBo0));
+      if (t.inner) inn(t).forEach(([xa, xb]) => D.rect(ly.p, M(xa), M(Dm - t.ti), M(xb), M(Dm)));
+      if (b.inner) inn(b).forEach(([xa, xb]) => D.rect(ly.p, M(xa), 0, M(xb), M(b.ti)));
+      [1, -1].forEach(sg => D.rect(ly.p, M(sg > 0 ? tw / 2 : -tw / 2 - W.twp), M(yWc - W.hw / 2), M(sg > 0 ? tw / 2 + W.twp : -tw / 2), M(yWc + W.hw / 2)));
+      gx(t).forEach(x => boltS([M(x), M(yTo1)], [0, -1], 0, gT, m, db)); gx(b).forEach(x => boltS([M(x), M(yBo1)], [0, 1], 0, gB, m, db));
+      const wy = [...new Set(W.bolts.map(q => +q.dy.toFixed(4)))]; wy.forEach(dy => boltS([M(-tw / 2 - W.twp), M(yWc + dy)], [1, 0], 0, 2 * W.twp + tw, m, db));
+      D.line(ly.c, 0, M(yBo1) - 1.5 * h, 0, M(yTo1) + 1.5 * h, D.ltype('CENTER'));   // short of the gage dimensions
+      const dch = (xs, y, yr) => xs.slice(1).forEach((x, i) => dH(ly.d, M(xs[i]), M(x), y, yr, I16(x - xs[i])));
+      dch(gx(t), M(yTo1) + 4.5 * h, M(yTo1)); dH(ly.d, M(-t.bo / 2), M(t.bo / 2), M(yTo1) + 7.5 * h, M(yTo1), `OUTER PL. ${I16(t.bo)}`);
+      dch(gx(b), M(yBo1) - 4.5 * h, M(yBo1)); dH(ly.d, M(-b.bo / 2), M(b.bo / 2), M(yBo1) - 7.5 * h, M(yBo1), `OUTER PL. ${I16(b.bo)}`);
+      const L = (tip, y, s) => ldr(tip, [xN, y], s);
+      L([M(t.bo / 2 - 1), M(yTo1 - t.to / 2)], M(yTo1) + 1.5 * h, `OUTER PL. ${I16(t.bo)} x ${I16(t.to)}`);
+      if (fT) L([M(Math.min(t.bo, S.topB) / 2 - 1.5), M(yTo0 - fT / 2)], M(yTo1) - 0.5 * h, `FILL PL. ${I16(fT)}`);
+      if (t.inner) L([M(Math.max(t.yiO, t.yiI) - 1), M(Dm - t.ti / 2)], M(Dm) - 3 * h, `INNER PLS. 2 - ${I16(t.bi)} x ${I16(t.ti)}`);
+      L([M(tw / 2 + W.twp), M(yWc + W.hw / 2 - 3)], M(yWc + W.hw / 2) - 6 * h, `WEB PLS. 2 - ${I16(W.hw)} x ${I16(W.twp)}`);
+      L([M(tw / 2), M(yWc + W.hw / 2 + 0.6)], M(yWc + W.hw / 2) + 1.5 * h, `WEB ${I16(tw)}`);
+      if (b.inner) L([M(Math.max(b.yiO, b.yiI) - 1), M(b.ti / 2)], M(0) + 3 * h, `INNER PLS. 2 - ${I16(b.bi)} x ${I16(b.ti)}`);
+      if (fB) L([M(Math.min(b.bo, S.botB) / 2 - 1.5), M(yBo0 + fB / 2)], M(yBo1) + 0.5 * h, `FILL PL. ${I16(fB)}`);
+      L([M(b.bo / 2 - 1), M(yBo1 + b.to / 2)], M(yBo1) - 1.5 * h, `OUTER PL. ${I16(b.bo)} x ${I16(b.to)}`);
+      const wb = wy.length ? Math.max(...wy) : 0; ldr([M(-tw / 2 - W.twp) - (5 / 32 + 0.625 * db) * m, M(yWc + wb)], [M(-Math.max(S.topB, S.botB) / 2) - 3 * h, M(yWc + wb) - 4 * h], `${bN} (TYP.)`, 2);
+      put(i0, vk, 'SECTION A-A', [`AT THE SPLICE, LOOKING AT THE LEFT GIRDER END. ${t.inner === b.inner ? `FLANGE SPLICES: ${pls(t)}` : `TOP FLANGE SPLICE: ${pls(t)}; BOTTOM FLANGE SPLICE: ${pls(b)}`}; WEB SPLICE: A PLATE ON EACH FACE (BOLTS IN DOUBLE SHEAR).${fT || fB ? ' FILL PLATE ON THE THINNER FLANGE (AASHTO LRFD 6.13.6.1.5).' : ''}`,
+        `BOLTS ASTM F3125 GR. ${gr} WITH ASTM A563 HEAVY HEX NUTS AND ONE ASTM F436 HARDENED WASHER UNDER THE TURNED ELEMENT (BOTH SHOWN); SLIP-CRITICAL, CLASS ${cls} FAYING SURFACES (FIELD SPLICES TAB).`]); }); }
+    // ---- B. bottom flange splice bolt ----
+    { const { m, vk } = mOf(2), i0 = D.mark(); DW().fills.scope(D, () => { const M = v => v * m, xa = -3, xb = 3, xi = b.inner ? xb : xa;
+      D.rect(ly.g, M(xa), M(-S.botT), M(xb), 0); if (fB) D.rect(ly.p, M(xa), M(yBo0), M(xb), M(-S.botT)); D.rect(ly.p, M(xa), M(yBo1), M(xb), M(yBo0)); if (b.inner) D.rect(ly.p, M(xa), 0, M(xb), M(b.ti));
+      brk(M(xa), M(yBo1 - 0.3), M(xa), M(b.inner ? b.ti + 0.3 : 0.3)); brk(M(xb), M(yBo1 - 0.3), M(xb), M(b.inner ? b.ti + 0.3 : 0.3));
+      [-1, 1].forEach(sg => D.line(ly.bo, M(sg * hole / 2), M(yBo1), M(sg * hole / 2), M(b.inner ? b.ti : 0)));
+      boltS([0, M(yBo1)], [0, 1], 0, gB, m, db);
+      const xL = M(xa) - 3 * h, L = (y, yt, s) => ldr([M(xa + 0.6), M(yt)], [xL - 2 * h, y], s, 2);
+      if (b.inner) L(M(b.ti) + 2.5 * h, b.ti / 2, `INNER PL. ${I16(b.ti)}`); L(M(-S.botT / 2) + 1 * h, -S.botT / 2, `FLANGE ${I16(S.botT)}`);
+      if (fB) L(M(yBo0 + fB / 2) - 0.5 * h, yBo0 + fB / 2, `FILL PL. ${I16(fB)}`); L(M(yBo1) - 2.5 * h, yBo1 + b.to / 2, `OUTER PL. ${I16(b.to)}`);
+      K.dV(ly.d, M(yBo1), M(yBo1 + gB), M(xb) + 4 * h, M(xb), `GRIP ${I16(gB)}`);
+      ldr([M(hole / 2), M(-S.botT / 2)], [M(xb) + 2 * h, M(yBo1 + gB) + 4 * h], `${I16(hole)} DIA. HOLE`);
+      put(i0, vk, 'BOTTOM FLANGE SPLICE BOLT', [`${bN}. GRIP = ${b.inner ? 'INNER PL. + ' : ''}FLANGE${fB ? ' + FILL' : ''} + OUTER PL. = ${I16(gB)}; BOLT LENGTH TO SUIT THE GRIP. TOP FLANGE ALIKE (GRIP ${I16(gT)}).`]); }); }
+    K.layout(yTop, Wmax, x0);
   }
 
   /* ---------- analysis diagrams (dxfPlot, dxfLab, dxfDiag) ---------- */
@@ -610,28 +672,30 @@
       D.text(ly.t, xs - 0.25 * h, y - 0.85 * s, 0.7 * h, I16(w), 2); if (both) D.text(ly.t, xs - 0.25 * h, y + 0.2 * s, 0.7 * h, I16(w), 2);
       if (tail && rt) { D.pline(ly.d, [[x0 - 0.6 * h, y + 0.5 * h], [x0, y], [x0 - 0.6 * h, y - 0.5 * h]], false); D.text(ly.t, x0 - 0.9 * h, y - 0.35 * h, 0.7 * h, tail, 2); }
       else if (tail) { D.pline(ly.d, [[x0 + L + 0.6 * h, y + 0.5 * h], [x0 + L, y], [x0 + L + 0.6 * h, y - 0.5 * h]], false); D.text(ly.t, x0 + L + 0.9 * h, y - 0.35 * h, 0.7 * h, tail); } };
-    const title = (cx, yb, t, vk, notes, w) => { let y = DW().vtitle(D, ly.t, cx, yb, t, { hh: 1.3, vs: vk }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };
-    // ---- layout: rows left to right, each no wider than the drawing area (paper D 31.75 in, B 14.75 in); in each row the tops aligned and
-    //      the titles, scales and notes on one line under the row's lowest view; the next row 6 h under the longest notes ----
-    const layout = (yTop0, Wmax) => { if (!views.length) return; views[views.length - 1].i1 = D.mark();
-    const gap = 10 * h, rows = [[]]; let wr = 0;
-    views.forEach(v => { const w = Math.max(v.b[2] - v.b[0], 30 * h); if (rows[rows.length - 1].length && wr + w > Wmax) { rows.push([]); wr = 0; } rows[rows.length - 1].push(v); v.w = w; wr += w + gap; });
-    let yTop = yTop0; rows.forEach(r => { let x = 0; r.forEach(v => { mv(v, x - v.b[0], yTop - v.b[3]); v.cx = x + (v.b[2] - v.b[0]) / 2; v.yb = yTop - (v.b[3] - v.b[1]); x += v.w + gap; });
-      const yb = Math.min(...r.map(v => v.yb)), i0 = D.mark(); r.forEach(v => title(v.cx, yb, v.t, v.vk, v.n, v.w)); yTop = D.bbox(i0)[1] - 6 * h; }); };
-    return { I16, dH, dV, views, put, mv, brk, ldr, weld, title, layout };
-  }
-  function diaDet0(D, V, f) {
-    const { i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, em, wcp, db } = V;
-    const { I16, dH, dV, put, brk, ldr, weld, title, layout } = detKit(D, ly, h);
-    const mOf = v => { const vk = Math.min(f * v, D.k); return { m: D.k / vk, vk }; };   // a view at its own scale vk (in = vk in), not finer than the sheet's
-    const hole = db + (db < 1.125 - 1e-9 ? 0.0625 : 0.125), yTop0 = D.bbox(iV)[1] - 14 * h;   // standard hole (AASHTO LRFD Table 6.13.2.4.2-1)
-    const boltE = (x, y, m) => { D.circle(ly.bo, x, y, hole / 2 * m); D.line(ly.c, x - 0.7 * hole * m, y, x + 0.7 * hole * m, y); D.line(ly.c, x, y - 0.7 * hole * m, x, y + 0.7 * hole * m); };
-    // a bolt seen side-on through plies from s0 to s1 (along the unit vector n from point o on the shank axis): washer, head on the s0 side, washer and nut on the s1 side
-    const boltS = (o, n, s0, s1, m) => { const u = [-n[1], n[0]], P = (s, t) => [o[0] + (n[0] * s + u[0] * t) * m, o[1] + (n[1] * s + u[1] * t) * m];
+    // a bolt seen side-on through plies from s0 to s1 (along the unit vector n from point o on the shank axis; s in model inches, m the view's
+    // magnification): washer, head on the s0 side, washer and nut on the s1 side (moved here from diaDet0 unchanged for SPLDET; db the bolt diameter)
+    const boltS = (o, n, s0, s1, m, db) => { const u = [-n[1], n[0]], P = (s, t) => [o[0] + (n[0] * s + u[0] * t) * m, o[1] + (n[1] * s + u[1] * t) * m];
       const box = (sa, sb, w) => D.pline(ly.bo, [P(sa, -w / 2), P(sb, -w / 2), P(sb, w / 2), P(sa, w / 2)], true), wt = 5 / 32, F = 1.5 * db + 0.125;
       box(s0 - wt, s0, 2 * db); box(s0 - wt - 0.625 * db, s0 - wt, F); box(s1, s1 + wt, 2 * db); box(s1 + wt, s1 + wt + db, F);
       D.line(ly.bo, ...P(s0 - wt, -db / 2), ...P(s1 + wt + db + 0.25, -db / 2)); D.line(ly.bo, ...P(s0 - wt, db / 2), ...P(s1 + wt + db + 0.25, db / 2));
       D.line(ly.bo, ...P(s1 + wt + db + 0.25, -db / 2), ...P(s1 + wt + db + 0.25, db / 2)); D.line(ly.c, ...P(s0 - wt - 0.625 * db - 0.4, 0), ...P(s1 + wt + db + 0.65, 0)); };
+    const title = (cx, yb, t, vk, notes, w) => { let y = DW().vtitle(D, ly.t, cx, yb, t, { hh: 1.3, vs: vk }) - 0.66 * h; (notes || []).filter(Boolean).forEach(s => { y -= wtext(D, ly.t, cx - w / 2, y, h * 0.8, s, w) * 1.12 * h + 0.28 * h; }); };
+    // ---- layout: rows left to right, each no wider than the drawing area (paper D 31.75 in, B 14.75 in); in each row the tops aligned and
+    //      the titles, scales and notes on one line under the row's lowest view; the next row 6 h under the longest notes ----
+    const layout = (yTop0, Wmax, x0) => { if (!views.length) return; views[views.length - 1].i1 = D.mark();   // x0 (SPLDET): the rows' left edge (default 0)
+    const gap = 10 * h, rows = [[]]; let wr = 0;
+    views.forEach(v => { const w = Math.max(v.b[2] - v.b[0], 30 * h); if (rows[rows.length - 1].length && wr + w > Wmax) { rows.push([]); wr = 0; } rows[rows.length - 1].push(v); v.w = w; wr += w + gap; });
+    let yTop = yTop0; rows.forEach(r => { let x = x0 || 0; r.forEach(v => { mv(v, x - v.b[0], yTop - v.b[3]); v.cx = x + (v.b[2] - v.b[0]) / 2; v.yb = yTop - (v.b[3] - v.b[1]); x += v.w + gap; });
+      const yb = Math.min(...r.map(v => v.yb)), i0 = D.mark(); r.forEach(v => title(v.cx, yb, v.t, v.vk, v.n, v.w)); yTop = D.bbox(i0)[1] - 6 * h; }); };
+    return { I16, dH, dV, views, put, mv, brk, ldr, weld, boltS, title, layout };
+  }
+  function diaDet0(D, V, f) {
+    const { i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, em, wcp, db } = V;
+    const { I16, dH, dV, put, brk, ldr, weld, title, layout, boltS: bS } = detKit(D, ly, h);
+    const mOf = v => { const vk = Math.min(f * v, D.k); return { m: D.k / vk, vk }; };   // a view at its own scale vk (in = vk in), not finer than the sheet's
+    const hole = db + (db < 1.125 - 1e-9 ? 0.0625 : 0.125), yTop0 = D.bbox(iV)[1] - 14 * h;   // standard hole (AASHTO LRFD Table 6.13.2.4.2-1)
+    const boltE = (x, y, m) => { D.circle(ly.bo, x, y, hole / 2 * m); D.line(ly.c, x - 0.7 * hole * m, y, x + 0.7 * hole * m, y); D.line(ly.c, x, y - 0.7 * hole * m, x, y + 0.7 * hole * m); };
+    const boltS = (o, n, s0, s1, m) => bS(o, n, s0, s1, m, db);   // the kit's (SPLDET: moved there unchanged)
     const yC = Dt / 2, bolts = (nb, s) => [...Array(nb)].map((_, i) => yC + (i - (nb - 1) / 2) * s), out = nl === 2 ? ec + gl : ec, xFree = tw / 2 + cp.bs;
     const lines = nl === 2 ? [ec, ec + gl] : [ec], yB = bolts(nbl, sp), y0 = (Dt - Xs.d) / 2, y1 = y0 + Xs.d, bN = `${nl * nbl} - ${I16(db)} DIA. H.S. BOLTS, ${I16(hole)} DIA. HOLES`;
 
@@ -1240,8 +1304,9 @@
       if (!RS) skip('FIELD SPLICE', NOR);
       else RS.pgs.forEach(pg => { const r = RS.pg[pg], L = (r.spl && r.spl.list) || [], ln = linesOf(G, pg);
         if (!r.spl) { skip(`FIELD SPLICES ${ln.join(', ')}`, str(r.err.spl || r.err.an || 'NOT DESIGNED').toUpperCase()); return; }
-        L.forEach((s, k) => { const id = `spl${pg}_${k}`, title = `FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, c = { R: s.R, name: `FS${k + 1} AT ${f2(s.x)} FT`, lines: `GIRDERS ${ln.join(', ')}` };
-          if (s.R && s.R.fl && !(s.R.errors && s.R.errors.length)) { if (B && !(fitK(FS(splice), c, 3) <= 24)) ['pl', 'el'].forEach((part, i) => add(i ? `${id}p2` : id, `${title} (${i + 1} OF 2)`, FS(splice), { ...c, part }, 3, id));   // SBELB: paper B, plans and elevation on two sheets
+        L.forEach((s, k) => { const id = `spl${pg}_${k}`, title = `FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, c = { R: s.R, name: `FS${k + 1} AT ${f2(s.x)} FT`, lines: `GIRDERS ${ln.join(', ')}`, B };
+          if (s.R && s.R.fl && !(s.R.errors && s.R.errors.length)) { if (B) { const pts = [...(fitK(FS(splice), c, 3) <= 24 ? [undefined] : ['pl', 'el']), 'det'];   // SBELB: paper B, plans and elevation on two sheets; SPLDET: the details on the last
+              pts.forEach((part, i) => add(i ? `${id}p${i + 1}` : id, `${title} (${i + 1} OF ${pts.length})`, FS(splice), { ...c, part }, part === 'det' ? 1 : 3, id)); }
             else add(id, title, FS(splice), c, 3); }
           else skip(`FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, str((s.R && s.R.errors || []).join(' ') || 'NOT DESIGNED').toUpperCase().slice(0, 80)); }); });
     } else skip('FIELD SPLICE', 'NO FIELD SPLICES IN THE FRAMING');
