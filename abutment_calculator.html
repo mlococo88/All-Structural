@@ -961,7 +961,7 @@ function defaultState(){
     frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 },   // ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
     wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
-    keeper:{ on:0, b:18, L:24, bar:"5", n:6, nk:1, prep:"roughened", Vu:0 },   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none); ABKEYDEF (2026-12-08): default 18 × 24 in, 6 #5 (was 12 × 24 in, 4 #5) so a new project passes; a saved keeper keeps its own values
+    keeper:{ on:0, b:18, L:24, bar:"5", n:6, nk:1, prep:"roughened", Vu:0, h:0, ha:0, nT:0, cov:2, endB:"hook", emb:0, endS:"hook" },   // AB-4 (2026-12-13): h block height above the seat (in, 0 = not entered), ha height of the force above the interface (0 = at the top, h), nT bars on each tension face (0 = n/2), cov clear cover (in), endB / endS bar end in the block / seat ("hook" | "straight"), emb embedment below the interface (in, 0 = not entered)   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none); ABKEYDEF (2026-12-08): default 18 × 24 in, 6 #5 (was 12 × 24 in, 4 #5) so a new project passes; a saved keeper keeps its own values
     bwLL:{ mode:"wheel" },          // ABCHK: live load on top of the backwall (FHWA LRFD steel girder example, Design Step 7.5): "wheel" (design truck wheels on an equivalent strip) | "off"
     assumptions:"1. Backfill is free-draining granular material; hydrostatic pressure behind the wall is not developed above the modeled water table.\n2. Vertical component of live-load surcharge over the heel is neglected where it would increase stability (conservative) and included where it increases demand.\n3. Passive resistance in front of the toe is neglected unless explicitly enabled.\n4. Piles (if used) are vertical with a rigid cap; lateral pile analysis (p–y / LPILE) is performed outside this tool.",
     ui:{collapse:{}, tab:"tab-loads", rxView:"DC", vmSel:"ls:Strength I",
@@ -2658,6 +2658,10 @@ function buildInputs(){
     ${selRow("Bars crossing the interface, size","keeper.bar",Object.keys(BARS).map(k=>[k,"#"+k]))}${inpRow("&nbsp;&nbsp;number of bars","keeper.n","–")}
     ${inpRow("Blocks resisting the force together","keeper.nk","–",{title:"1 = one block takes the whole transverse force in each direction."})}
     ${selRow("Interface (block cast on the seat)","keeper.prep",[["roughened","Against hardened concrete, roughened ¼ in"],["smooth","Against hardened concrete, not roughened"],["monolithic","Cast monolithically"]])}
+    ${inpRow("Block height above the seat h (0 = not entered)","keeper.h","in",{title:"AB-4: the block's flexure and the development of its bars in the block are checked once h is entered (Tab 5 §5.6b)."})}${inpRow("&nbsp;&nbsp;height of the force above the interface (0 = at the top, h)","keeper.ha","in",{title:"Lever arm of the transverse force for the flexure at the seat: M_u = V_u·a_h."})}
+    ${inpRow("Bars on each tension face n<sub>T</sub> (0 = n/2)","keeper.nT","–",{title:"Flexural steel at the seat: the bars on the face away from the force (the force acts both ways; symmetric)."})}${inpRow("Clear cover to the bars","keeper.cov","in")}
+    ${selRow("Bar end in the block","keeper.endB",[["hook","Standard hook at the top"],["straight","Straight"]])}${selRow("Bar end in the seat","keeper.endS",[["hook","Standard hook"],["straight","Straight"]])}
+    ${inpRow("Embedment of the bars below the interface (0 = not entered)","keeper.emb","in",{title:"Into the bridge seat; compared with ℓ_d or ℓ_dh [5.7.4.1, 5.10.8] (Tab 5 §5.6b)."})}
     ${inpRow("Design force entered (0 = computed only)","keeper.Vu","kip",{title:"Taken as a strength force (φ = 0.90); used when it governs over the computed forces (strength transverse, Extreme Event I and the minimum connection force with φ = 1.0)."})}
     <div class="in-note">Interface shear of the block on the seat by shear friction, P<sub>c</sub> = 0 (Tab 5 §5.6b). The design force is the largest of the factored transverse superstructure force (strength), the transverse seismic force and the minimum connection force (Tab 3 §3.6), or the force entered.</div>`:""}`}
   `);
@@ -5066,7 +5070,31 @@ function computeAll(){
       R.keeper={on:true, pr, prep:kp.prep||"roughened", bar:kp.bar, nb, nk, bK, LK, Acv, Avf, fyK, fc, str, eeT, fC, ent, gov:gov[0], VuT, Vu, Vraw, Vcap, Vn, phiK, phiVn, phiVnS, phiVnE, capGov:Vraw>Vcap,
         AvfMin, minOK:Avf>=AvfMin-1e-12, dc:phiVn>0? Vu/phiVn : Infinity};
       if(!(Acv>0)) warn("Keeper block (panel I-10): enter the block width and length (the interface area A_cv); Tab 5 §5.6b.","err");
-      if(!(VuT>0)) warn("Keeper block (panel I-10): no transverse design force at the seat (no transverse superstructure load, Extreme Event I off or no connection force, none entered); Tab 5 §5.6b."); } }
+      if(!(VuT>0)) warn("Keeper block (panel I-10): no transverse design force at the seat (no transverse superstructure load, Extreme Event I off or no connection force, none entered); Tab 5 §5.6b.");
+      /* AB-4 (engineer decision 2026-12-13): the block's own flexure [5.6.3.2, 5.6.3.3, φ 5.5.4.2] and the development of its interface bars on both sides
+         of the interface [5.7.4.1: fully developed on both sides; ℓ_d 5.10.8.2.1a, ℓ_dh 5.10.8.2.4a]. The block is a cantilever from the seat: the force V
+         (each candidate of the shear-friction check, per block) at height a_h above the interface gives M_u = V·a_h at the interface; section b × L (the
+         force acts along L), tension steel = the bars on one face (n_T, symmetric for both directions), d = L − cover − d_b/2. φ: strength by the net
+         tensile strain [5.5.4.2]; Extreme Event 1.0 [1.3.2.1] (as ABKEYPHI). Shear friction and flexure are checked separately with the same bars. */
+      { const K=R.keeper, hB=Math.max(0,+kp.h||0), aH=(+kp.ha>0)? Math.min(+kp.ha,hB||+kp.ha) : hB, nT=(+kp.nT>0)? Math.round(+kp.nT) : Math.floor(nb/2), cov=Math.max(0,+kp.cov||0), db=bar.db, Ab=bar.Ab;
+        const fy=+m.fy, fc=+m.fc, dK=LK-cov-db/2, As=nT*Ab, aK=bK>0? As*fy/(0.85*fc*bK) : 0, beta1=Math.max(0.65,0.85-0.05*Math.max(0,fc-4)), cK=aK/beta1;
+        const epsT=cK>1e-9? 0.003*(dK-cK)/cK : 1, SL=abutStrainLim(), phiF=epsT>=SL.eTl?0.90 : epsT<=SL.eCl?0.75 : 0.75+0.15*(epsT-SL.eCl)/(SL.eTl-SL.eCl);
+        const Mn=As*fy*(dK-aK/2)/12;   // k-ft
+        const fl=cand.map(([k,V])=>{ const ph=k==="ee"||k==="conn"? 1.0 : phiF, Mu=(V/nk)*aH/12; return {k, V:V/nk, Mu, ph, phiMn:ph*Mn, dc:ph*Mn>0? Mu/(ph*Mn) : (Mu>0?Infinity:0)}; }).filter(z=>z.V>0);
+        const flG=fl.reduce((a,b)=>b.dc>a.dc?b:a, fl[0]||{k:"none",V:0,Mu:0,ph:phiF,phiMn:phiF*Mn,dc:0});
+        const G3=abutGamma3(), Sc=bK*LK*LK/6, Mcr=G3.g*1.6*fr*Sc/12, MuStr=Math.max(0,...fl.filter(z=>z.k==="str"||z.k==="ent").map(z=>z.Mu)), MuMin=Math.min(Mcr,1.33*MuStr), phiMnS=phiF*Mn;
+        // development [5.7.4.1; 5.10.8.2.1a, 5.10.8.2.1c, 5.10.8.2.4a]: λer = λ = 1.0, k_tr = 0; c_b = least of the cover to the bar centre and half the spacing of the face bars
+        const sF=nT>1? (bK-2*cov-db)/(nT-1) : bK, cb=Math.max(1e-9,Math.min(cov+db/2, sF/2)), lamRc=Math.min(1,Math.max(0.3,db/cb));
+        const coat=!!S.reinf.coatBW, lamCf=coat? ((cov<3*db||(sF-db)<6*db)?1.5:1.2) : 1.0, fc4=Math.pow(Math.min(fc,15),0.25), ldbOf=Fh=>0.17*db*Math.pow(Math.max(0,fy-Fh/Ab)/(1.97*fc4),2);
+        const nBar=+kp.bar, Dbend=(nBar>=9?8:6)*db, Rh=Dbend/2+db/2, nu=Math.min(0.65,Math.max(0.45,0.85-fc/20)), Fh=db*Rh*nu*fc;
+        const ldbS=ldbOf(0), ldS=Math.max(12,ldbS*lamCf*lamRc), ldbH=ldbOf(Fh), ldH=ldbH*lamCf*lamRc, ldh=Math.max(ldH+Rh+db/2, 8*db, 6);
+        const avB=Math.max(0,hB-cov), avS=Math.max(0,+kp.emb||0), hookB=kp.endB!=="straight", hookS=kp.endS!=="straight", reqB=hookB?ldh:ldS, reqS=hookS?ldh:ldS;
+        K.flex={hB, aH, nT, cov, dK, As, aK, beta1, cK, epsT, eTl:SL.eTl, eCl:SL.eCl, phiF, Mn, fl, gov:flG, dc:flG.dc, gam3:G3.g, Sc, Mcr, MuStr, MuMin, phiMnS, dcMin:phiMnS>0? MuMin/phiMnS : Infinity, ok:hB>0&&nT>0&&dK>0};
+        K.dev={db, Ab, sF, cb, lamRc, coat, lamCf, fc4, Dbend, Rh, nu, Fh, ldbS, ldS, ldbH, ldH, ldh, avB, avS, hookB, hookS, reqB, reqS, dcB:avB>0? reqB/avB : Infinity, dcS:avS>0? reqS/avS : Infinity, ok:hB>0&&avS>0};
+        if(!(hB>0)) warn("Keeper block (panel I-10): enter the block height above the seat to check its flexure [5.6] and the development of its bars in the block [5.7.4.1, 5.10.8]; Tab 5 §5.6b.");
+        if(!(avS>0)) warn("Keeper block (panel I-10): enter the embedment of the keeper bars below the interface (into the seat) to check their development there [5.7.4.1, 5.10.8]; Tab 5 §5.6b.");
+        if(hB>0&&!(nT>0)) warn("Keeper block (panel I-10): no bars on the tension face (n_T = 0) — the block has no flexural steel; Tab 5 §5.6b.","err");
+        if(hookB&&hB>0&&cov<2.5-1e-9) warn("Keeper block: the hooked bars end at the top of the block (a discontinuous end) with side and top cover below 2.5 in: enclose them in ties along ℓ_dh at ≤ 3d_b [5.10.8.2.4b] (detail; Tab 5 §5.6b)."); } } }
   /* ---- ABCHK: stem dowels into the footing — development (hooked 5.10.8.2.4a / straight 5.10.8.2.1a) in the footing depth,
      and the lap splice of the dowels with the stem bars [5.10.8.4.3a]. Dowels = the stem back-face bars (same size and spacing). ---- */
   {
@@ -5819,7 +5847,12 @@ function computeAll(){
     addD("stemCutMin","Stem continuing bars — min. reinf. at z_c [5.6.3.3]",C.dcMin,"tab-struct","φMn,r ≥ min(Mcr, 1.33Mu) at z_c"); }
   if(R.keeper){ const K=R.keeper;   // ABKEY (2026-12-08): Tab 5 §5.6b
     addD("keeper","Keeper block shear friction [5.7.4.3]",K.dc,"tab-struct",K.VuT>0?({str:"strength transverse ("+K.str.ls+")",ee:"Extreme Event I, transverse EQ_sup,t",conn:"minimum connection force [3.10.9]",ent:"entered force"}[K.gov]||"")+(K.nk>1?" / "+K.nk+" blocks":""):"no transverse design force");
-    addD("keeperMin","Keeper block minimum interface steel [5.7.4.2]",K.Acv>0? K.AvfMin/Math.max(1e-9,K.Avf) : 0,"tab-struct","A_vf ≥ 0.05 A_cv/f_y"); }
+    addD("keeperMin","Keeper block minimum interface steel [5.7.4.2]",K.Acv>0? K.AvfMin/Math.max(1e-9,K.Avf) : 0,"tab-struct","A_vf ≥ 0.05 A_cv/f_y");
+    const KF=K.flex, KD=K.dev, gT={str:"strength transverse",ee:"Extreme Event I, EQ_sup,t (φ = 1.0)",conn:"minimum connection force (φ = 1.0)",ent:"entered force"};   // AB-4 (2026-12-13): only once the block height / embedment is entered
+    if(KF&&KF.ok){ addD("keeperFlex","Keeper block flexure at the seat [5.6.3.2]",KF.dc,"tab-struct",(gT[KF.gov.k]||"no force")+", M_u = V_u·a_h");
+      addD("keeperFlexMin","Keeper block minimum flexural steel [5.6.3.3]",KF.MuMin>0? KF.dcMin : 0,"tab-struct","φM_n ≥ min(M_cr, 1.33M_u)"); }
+    if(KD&&KF&&KF.hB>0) addD("keeperDevB","Keeper bars developed in the block [5.7.4.1, 5.10.8]",KD.dcB,"tab-struct",(KD.hookB?"hooked ℓ_dh":"straight ℓ_d")+" ≤ h − cover");
+    if(KD&&KD.avS>0) addD("keeperDevS","Keeper bars developed in the seat [5.7.4.1, 5.10.8]",KD.dcS,"tab-struct",(KD.hookS?"hooked ℓ_dh":"straight ℓ_d")+" ≤ embedment"); }
   [["bwFlex","Backwall flexure [5.6.3]","dcFlex"],["bwShear","Backwall shear [5.7.3]","dcShear"],
    ["stemFlex","Stem flexure [5.6.3]","dcFlex"],["stemShear","Stem shear [5.7.3]","dcShear"],
    ["toeFlex","Toe flexure [5.6.3]","dcFlex"],["toeShear","Toe shear [5.7.3]","dcShear"],
@@ -6768,7 +6801,7 @@ function svgIabSection(R){
 }
 
 /* ---------------- Dashboard ---------------- */
-const DASH_ANCHOR={stemCut:"o-str-stemcut",stemCutCont:"o-str-stemcut",stemCutFrac:"o-str-stemcut",stemCutMin:"o-str-stemcut",keeper:"o-str-keeper",keeperMin:"o-str-keeper",   // ABCUT, ABKEY
+const DASH_ANCHOR={keeperFlex:"o-str-keeper",keeperFlexMin:"o-str-keeper",keeperDevB:"o-str-keeper",keeperDevS:"o-str-keeper",stemCut:"o-str-stemcut",stemCutCont:"o-str-stemcut",stemCutFrac:"o-str-stemcut",stemCutMin:"o-str-stemcut",keeper:"o-str-keeper",keeperMin:"o-str-keeper",   // ABCUT, ABKEY
   pileGrp:"o-pgrp",pileGrpUp:"o-pgrp",ts_stem:"o-ts",ts_bw:"o-ts",ts_ftg:"o-ts",   // ABM8
   iabPile:"o-iab-pile",iabTip:"o-iab-pile",iabGeo:"o-iab-pile",iabUp:"o-iab-pile",iabGeoEE:"o-iab-pile",   // IAB; ABR2
   iabC1F:"o-str-Pile cap longitudinal (case 1)",iabC1V:"o-str-Pile cap longitudinal (case 1)",iabC1Min:"o-str-Pile cap longitudinal (case 1)",iabC1Crack:"o-str-Pile cap longitudinal (case 1)",
@@ -8611,6 +8644,36 @@ function renderTabStruct(R){
     ${sm.stm?`<div class="checkline fail"><span class="flagchip warn">STM REQUIRED</span> Bearing stress q<sub>b</sub> exceeds 0.6·q<sub>R</sub> — perform a strut-and-tie evaluation [5.8] for the bearing-zone splitting reinforcement.</div>`:`<div class="checkline pass"><span class="flagchip pass">OK</span> Bearing stress is moderate (q<sub>b</sub> ≤ 0.6·q<sub>R</sub>); a standard seat mat is adequate without a dedicated STM.</div>`}
   `);
 
+  /* AB-4 (engineer decision 2026-12-13): keeper block flexure at the seat [5.6.3.2, 5.6.3.3] and the development of its bars on both sides of the
+     interface [5.7.4.1, 5.10.8.2.1a, 5.10.8.2.4a], worked (Tab 5 §5.6b); values from R.keeper.flex / .dev (computeAll) */
+  function abutKeeperAB4(K){ const F=K.flex, D=K.dev, t=fmtT, mfc=+S.mat.fc, mfy=+S.mat.fy; if(!F||!D) return "";
+    const rule=abNL("Rule (AB-4, engineer decision 2026-12-13):",[["Flexure:","the block is a cantilever from the seat. The transverse force V<sub>u</sub> per block (each force of the shear-friction check, with its own φ) acts a<sub>h</sub> above the interface: M<sub>u</sub> = V<sub>u</sub>·a<sub>h</sub> on the section b × L (the force acts along L). The tension steel is the n<sub>T</sub> bars on the face away from the force, and the force acts both ways [5.6.3.2, 5.6.3.3]."],
+      ["Development:","the bars crossing the interface are fully developed on both sides of it [5.7.4.1]: ℓ<sub>d</sub> [5.10.8.2.1a] or ℓ<sub>dh</sub> [5.10.8.2.4a] ≤ the length available in the block (h − cover) and in the seat (the entered embedment)."],
+      ["Same bars:","shear friction and flexure are checked separately with the same bars; the corbel rule A<sub>s</sub> ≥ 2A<sub>vf</sub>/3 + A<sub>n</sub> (5.8.4.2.2) is not applied."]]);
+    if(!(F.hB>0)) return `<div class="note-box">${rule}<br><b>Block height not entered</b> (panel I-10): the flexure and the development in the block are not checked.${D.avS>0?"":" The embedment into the seat is not entered either."}</div>`;
+    const gT={str:"strength",ee:"Extreme Event I (φ = 1.0)",conn:"connection force (φ = 1.0)",ent:"entered force"};
+    let h=eqB("Keeper block flexure at the seat","AASHTO LRFD 10th Ed. 5.6.3.2.2, 5.6.2.1, 5.5.4.2, 5.6.3.3, 1.3.2.1",[
+      `d = L - c - \\dfrac{d_b}{2} = ${t(K.LK,2)} - ${t(F.cov,2)} - \\dfrac{${t(D.db,3)}}{2} = ${t(F.dK,3)}\\ \\text{in}\\,, \\quad A_s = n_T A_b = ${F.nT}(${t(D.Ab,2)}) = ${t(F.As,3)}\\ \\text{in}^2`,
+      `a = \\dfrac{A_s f_y}{0.85 f'_c b} = \\dfrac{${t(F.As,3)}(${t(mfy,1)})}{0.85(${t(mfc,2)})(${t(K.bK,1)})} = ${t(F.aK,3)}\\ \\text{in}\\,, \\quad c = \\dfrac{a}{\\beta_1} = ${t(F.cK,3)}\\,, \\quad \\varepsilon_t = 0.003\\dfrac{d - c}{c} = ${t(F.epsT,4)} \\Rightarrow \\varphi = ${t(F.phiF,3)}`,
+      `M_n = A_s f_y\\left(d - \\dfrac{a}{2}\\right)/12 = ${t(F.As,3)}(${t(mfy,1)})\\left(${t(F.dK,3)} - \\dfrac{${t(F.aK,3)}}{2}\\right)/12 = ${t(F.Mn,2)}\\ \\text{kip-ft}`,
+      ...F.fl.map(z=>`\\text{${gT[z.k]||z.k}: } M_u = V_u a_h = ${t(z.V,3)}(${t(F.aH,2)})/12 = ${t(z.Mu,2)}\\ \\text{kip-ft}\\,, \\quad \\dfrac{M_u}{\\varphi M_n} = \\dfrac{${t(z.Mu,2)}}{${t(z.ph,2)}(${t(F.Mn,2)})} = ${t(z.dc,3)}`),
+      `M_{cr} = \\gamma_3\\gamma_1 f_r S_c/12 = ${t(F.gam3,2)}(1.6)(${t(0.24*Math.sqrt(mfc),3)})\\dfrac{${t(K.bK,1)}(${t(K.LK,1)})^2/6}{12} = ${t(F.Mcr,2)}\\,, \\quad \\min(M_{cr},\\,1.33M_u) = ${t(F.MuMin,2)} ${F.dcMin<=1+1e-9?"\\le":"\\gt"} \\varphi M_n = ${t(F.phiMnS,2)}\\ \\text{kip-ft}`],
+      rule);
+    h+=checkLine("Keeper block flexure",`\\dfrac{M_u}{\\varphi M_n} = \\dfrac{${t(F.gov.Mu,2)}}{${t(F.gov.phiMn,2)}}`,F.dc);
+    h+=checkLine("Keeper block minimum flexural steel",`\\dfrac{\\min(M_{cr},1.33M_u)}{\\varphi M_n} = \\dfrac{${t(F.MuMin,2)}}{${t(F.phiMnS,2)}}`,F.MuMin>0? F.dcMin : 0);
+    const lam=`\\lambda_{rc} = \\dfrac{d_b}{c_b} = \\dfrac{${t(D.db,3)}}{${t(D.cb,3)}} \\to ${t(D.lamRc,3)}\\ (0.3 \\le \\lambda_{rc} \\le 1.0)\\,, \\quad \\lambda_{cf} = ${t(D.lamCf,2)}${D.coat?"\\ (\\text{coated, panel I-9})":""}`;
+    h+=eqB("Development of the keeper bars on both sides of the interface","AASHTO LRFD 10th Ed. 5.7.4.1, 5.10.8.2.1a, 5.10.8.2.1c, 5.10.8.2.4a, 5.10.2.1",[
+      `c_b = \\min\\left(c + \\dfrac{d_b}{2},\\ \\dfrac{s}{2}\\right) = \\min(${t(F.cov+D.db/2,3)},\\ ${t(D.sF/2,3)}) = ${t(D.cb,3)}\\ \\text{in}\\,, \\quad ${lam}`,
+      `\\ell_d = \\max\\left(12,\\ 0.17 d_b\\left[\\dfrac{f_y}{1.97 f'^{0.25}_c}\\right]^2\\lambda_{cf}\\lambda_{rc}\\right) = \\max(12,\\ ${t(D.ldbS,2)}(${t(D.lamCf,2)})(${t(D.lamRc,3)})) = ${t(D.ldS,2)}\\ \\text{in (straight)}`,
+      `R_h = \\dfrac{D}{2} + \\dfrac{d_b}{2} = ${t(D.Rh,3)}\\,, \\quad F_h = d_b R_h \\nu f'_c = ${t(D.db,3)}(${t(D.Rh,3)})(${t(D.nu,3)})(${t(mfc,2)}) = ${t(D.Fh,3)}\\ \\text{kip}\\,, \\quad \\ell_{db} = 0.17 d_b\\left[\\dfrac{f_y - F_h/A_b}{1.97 f'^{0.25}_c}\\right]^2 = ${t(D.ldbH,2)}`,
+      `\\ell_{dh} = \\max(\\ell_{db}\\lambda_{cf}\\lambda_{rc} + R_h + d_b/2,\\ 8d_b,\\ 6) = \\max(${t(D.ldH+D.Rh+D.db/2,2)},\\ ${t(8*D.db,2)},\\ 6) = ${t(D.ldh,2)}\\ \\text{in (hooked)}`,
+      `\\text{block: } \\ell_{av} = h - c = ${t(F.hB,2)} - ${t(F.cov,2)} = ${t(D.avB,2)}\\ \\text{in} \\ge ${D.hookB?"\\ell_{dh}":"\\ell_d"} = ${t(D.reqB,2)}\\,?\\quad \\text{seat: } \\ell_{av} = ${D.avS>0?t(D.avS,2)+"\\ \\text{in}":"\\text{not entered}"} \\ge ${D.hookS?"\\ell_{dh}":"\\ell_d"} = ${t(D.reqS,2)}\\,?`],
+      abNL("Basis:",[["λ<sub>er</sub> = λ = 1.0, k<sub>tr</sub> = 0:","no excess steel or transverse reinforcement counted [5.10.8.2.1c]; c<sub>b</sub> from the face bars, spaced s = (b − 2c − d<sub>b</sub>)/(n<sub>T</sub> − 1) = "+fmt(D.sF,2)+" in."],
+        ["Hook:","standard 90° hook, inside bend "+(+K.bar>=9?"8":"6")+"d<sub>b</sub> [5.10.2.1, Table 5.10.2.3-1]; ν for a CTT node [Table 5.8.2.5.3a-1]."],
+        ["Ties:","a hook at the top of the block with side and top cover below 2.5 in needs ties along ℓ<sub>dh</sub> at ≤ 3d<sub>b</sub> [5.10.8.2.4b] (detailing)."]]));
+    h+=checkLine("Keeper bars developed in the block",`\\dfrac{${D.hookB?"\\ell_{dh}":"\\ell_d"}}{\\ell_{av}} = \\dfrac{${t(D.reqB,2)}}{${t(D.avB,2)}}`,D.dcB);
+    h+=D.avS>0? checkLine("Keeper bars developed in the seat",`\\dfrac{${D.hookS?"\\ell_{dh}":"\\ell_d"}}{\\ell_{av}} = \\dfrac{${t(D.reqS,2)}}{${t(D.avS,2)}}`,D.dcS) : `<div class="note-box">Embedment into the seat not entered (panel I-10): the development in the seat is not checked.</div>`;
+    return h; }
   /* ---- ABKEY (2026-12-08): 5.6b keeper block / shear key by shear friction [5.7.4.3] (only when on, panel I-10) ---- */
   if(R.keeper){ const K=R.keeper, t=fmtT, pr=K.pr, bK=BARS[K.bar]||BARS["5"];
     const govT={str:"strength, transverse superstructure force",ee:"Extreme Event I, transverse superstructure inertia",conn:"minimum connection force [3.10.9]",ent:"force entered (panel I-10)",none:"none"}[K.gov];
@@ -8630,10 +8693,11 @@ function renderTabStruct(R){
         `V_{ni} \\le \\min(K_1f'_cA_{cv},\\ K_2A_{cv}) = \\min(${t(pr.K1,2)}(${t(K.fc,1)})(${t(K.Acv,1)}),\\ ${t(pr.K2,1)}(${t(K.Acv,1)})) = ${t(K.Vcap,2)}\\ \\text{kip}${K.capGov?"\\ (\\text{governs})":""}`,
         `\\varphi V_{ni} = 0.90(${t(K.Vn,2)}) = ${t(K.phiVnS,2)}\\ \\text{kip (strength, entered force)}\\,, \\quad \\varphi V_{ni} = 1.0(${t(K.Vn,2)}) = ${t(K.phiVnE,2)}\\ \\text{kip (Extreme Event I)}`],
         abNL("Interface: "+esc(pr.name)+" — c = "+fmt(pr.c,3)+" ksi, μ = "+fmt(pr.mu,2)+", K₁ = "+fmt(pr.K1,2)+", K₂ = "+fmt(pr.K2,1)+" ksi [5.7.4.4].",[["P<sub>c</sub> = 0:","no permanent compression across the block's interface is counted."],
-          ["φ = 0.90","for the strength force and the entered force [5.5.4.2]; φ = 1.0 for the Extreme Event I forces, EQ<sub>sup,t</sub> and the seismic connection force F<sub>conn,T</sub> [1.3.2.1] (engineer decision 2026-12-08). The force with the largest V/φ governs."],["Not checked here:","the block's own flexure and the anchorage (hooks) of the bars on each side of the interface, and the anchor bolts (14.8.3)."]]))}
+          ["φ = 0.90","for the strength force and the entered force [5.5.4.2]; φ = 1.0 for the Extreme Event I forces, EQ<sub>sup,t</sub> and the seismic connection force F<sub>conn,T</sub> [1.3.2.1] (engineer decision 2026-12-08). The force with the largest V/φ governs."],["Checked below (AB-4, 2026-12-13):","the block's own flexure at the seat and the development of its bars on each side of the interface. Not checked: the anchor bolts (14.8.3)."]]))}
       ${checkLine("Keeper block shear friction",`\\dfrac{V_u}{\\varphi V_{ni}} = \\dfrac{${t(K.Vu,3)}}{${t(K.phiVn,2)}}`,K.dc)}
       <div class="checkline ${K.minOK?"pass":"fail"}"><span class="flagchip ${K.minOK?"pass":"fail"}">${K.minOK?"PASS":"FAIL"}</span>
-        Minimum interface steel A<sub>vf</sub> = ${fmt(K.Avf,3)} in² ${K.minOK?"≥":"<"} 0.05·A<sub>cv</sub>/f<sub>y</sub> = ${fmt(K.AvfMin,3)} in² [5.7.4.2]</div>`); }
+        Minimum interface steel A<sub>vf</sub> = ${fmt(K.Avf,3)} in² ${K.minOK?"≥":"<"} 0.05·A<sub>cv</sub>/f<sub>y</sub> = ${fmt(K.AvfMin,3)} in² [5.7.4.2]</div>
+      ${abutKeeperAB4(K)}`); }
   /* ---- 5.7a ABM8: shrinkage & temperature bars provided [5.10.6] ---- */
   if(R.checks.ts){ const t=fmtT, rows=Object.values(R.checks.ts);
     h+=panel("o-ts","5.7a","Shrinkage & Temperature Reinforcement Provided [AASHTO 5.10.6]",
@@ -12161,6 +12225,25 @@ function abrModel(){
           w.add({id:"ld",label:"Tension development length in the stem (λ_rc = "+abrN(dw.lrcL,3)+", c_b = "+abrN(dw.cbL,3)+" in)",sym:"\\ell_{d}",eq:"\\max(12,\\,\\ell_{db}\\lambda_{rc})",sub:"\\max(12,\\,"+abrN(dw.ldbS,2)+"\\cdot "+abrN(dw.lrcL,3)+")",value:dw.ldL,unit:"in",d:2});
           w.add({id:"lap",label:"Class "+(dw.classA?"A":"B")+" lap (A_s,prov/A_s,req = "+(isFinite(dw.ratio)?abrN(dw.ratio,2):"∞")+", "+abrN(dw.pct,0)+" % spliced)",sym:"\\ell_{lap}",eq:"\\max(12,\\,k\\,\\ell_{d})",sub:"\\max(12,\\,"+abrN(dw.kLap,1)+"\\cdot "+abrN(dw.ldL,2)+")",value:dw.lapReq,unit:"in",d:2,ref:ABR_AA+"Art. 5.10.8.4.3a"});
           dcStep(w,"sx","dowelLap","Lap provided",dw.lapProv>0?"\\frac{\\ell_{lap}}{\\ell_{lap,prov}}":"",dw.lapProv>0?"\\frac{"+abrN(dw.lapReq,2)+"}{"+abrN(dw.lapProv,1)+"}":"",ABR_AA+"Art. 5.10.8.4.3a"); } }
+      /* AB-4 (2026-12-13): keeper block flexure and bar development, worked as on Tab 5 §5.6b */
+      const KK=R.keeper; if(KK&&KK.flex&&has("keeperFlex")){ const F=KK.flex, D=KK.dev; let w=topic(T,"kpF","Keeper block: flexure at the seat",ABR_AA+"Art. 5.6.3.2, 5.6.3.3, 5.5.4.2");
+        w.add({id:"rule",label:"Rule (AB-4, engineer decision 2026-12-13): the block is a cantilever from the seat; M_u = V_u·a_h per block, each force of the shear-friction check with its own φ (Extreme Event φ = 1.0); tension steel = the n_T bars on the face away from the force (both directions). Shear friction and flexure are checked separately with the same bars ("+abrTab("tab-struct","o-str-keeper")+")",sym:"a_{h}",eq:"",sub:"",value:F.aH,unit:"in",d:2});
+        w.add({id:"d",label:"Effective depth (force along L)",sym:"d",eq:"L \\minus c \\minus d_{b}/2",sub:abrN(KK.LK,2)+" \\minus "+abrN(F.cov,2)+" \\minus "+abrN(D.db,3)+"/2",value:F.dK,unit:"in",d:3});
+        w.add({id:"As",label:"Tension steel, n_T = "+F.nT+" bars",sym:"A_{s}",eq:"n_{T} A_{b}",sub:F.nT+"\\cdot "+abrN(D.Ab,2),value:F.As,unit:"in²",d:3});
+        w.add({id:"a",label:"Depth of the stress block",sym:"a",eq:"\\frac{A_{s} f_{y}}{0.85 f^{\\prime}_{c} b}",sub:"\\frac{"+abrN(F.As,3)+"\\cdot "+abrN(fy,1)+"}{0.85\\cdot "+abrN(fc,2)+"\\cdot "+abrN(KK.bK,1)+"}",value:F.aK,unit:"in",d:3,ref:ABR_AA+"Eq. 5.6.3.1.1-4"});
+        w.add({id:"phi",label:"Resistance factor by ε_t = "+abrN(F.epsT,4)+" (strength)",sym:"\\varphi",eq:"",sub:"",value:F.phiF,unit:"",d:3,ref:ABR_AA+"Art. 5.5.4.2"});
+        w.add({id:"Mn",label:"Nominal flexural resistance",sym:"M_{n}",eq:"A_{s} f_{y}(d \\minus a/2)/12",sub:abrN(F.As,3)+"\\cdot "+abrN(fy,1)+"("+abrN(F.dK,3)+" \\minus "+abrN(F.aK,3)+"/2)/12",value:F.Mn,unit:"kip-ft",d:2,ref:ABR_AA+"Eq. 5.6.3.2.2-1"});
+        w.add({id:"Mu",label:"Governing moment at the seat ("+F.gov.k+", V_u = "+abrN(F.gov.V,3)+" kip per block)",sym:"M_{u}",eq:"V_{u} a_{h}/12",sub:abrN(F.gov.V,3)+"\\cdot "+abrN(F.aH,2)+"/12",value:F.gov.Mu,unit:"kip-ft",d:2});
+        dcStep(w,"sx","keeperFlex","Keeper block flexure","\\frac{M_{u}}{\\varphi M_{n}}","\\frac{"+abrN(F.gov.Mu,2)+"}{"+abrN(F.gov.ph,2)+"\\cdot "+abrN(F.Mn,2)+"}",ABR_AA+"Art. 5.6.3.2");
+        w.add({id:"Mcr",label:"Cracking moment (S_c = bL²/6, γ_1 = 1.6, γ_3 = "+abrN(F.gam3,2)+")",sym:"M_{cr}",eq:"\\gamma_{3}\\gamma_{1} f_{r} S_{c}/12",sub:abrN(F.gam3,2)+"\\cdot 1.6\\cdot "+abrN(0.24*Math.sqrt(fc),3)+"\\cdot "+abrN(F.Sc,0)+"/12",value:F.Mcr,unit:"kip-ft",d:2,ref:ABR_AA+"Art. 5.6.3.3"});
+        dcStep(w,"sx","keeperFlexMin","Keeper block minimum flexural steel","\\frac{\\min(M_{cr},1.33M_{u})}{\\varphi M_{n}}","\\frac{"+abrN(F.MuMin,2)+"}{"+abrN(F.phiMnS,2)+"}",ABR_AA+"Art. 5.6.3.3"); }
+      if(KK&&KK.dev&&(has("keeperDevB")||has("keeperDevS"))){ const F=KK.flex, D=KK.dev; let w=topic(T,"kpD","Keeper block: development of the bars on both sides of the interface",ABR_AA+"Art. 5.7.4.1, 5.10.8.2.1a, 5.10.8.2.4a");
+        w.add({id:"rule",label:"Rule (AB-4): the bars crossing the interface are fully developed on both sides of it (5.7.4.1); c_b = least of the cover to the bar centre and half the face-bar spacing; λ_cf = "+abrN(D.lamCf,2)+(D.coat?" (coated)":"")+" ("+abrTab("tab-struct","o-str-keeper")+")",sym:"\\lambda_{rc}",eq:"d_{b}/c_{b}",sub:abrN(D.db,3)+"/"+abrN(D.cb,3),value:D.lamRc,unit:"",d:3,ref:ABR_AA+"Eq. 5.10.8.2.1c-2"});
+        w.add({id:"ld",label:"Straight development length (at least 12 in)",sym:"\\ell_{d}",eq:"\\max(12,\\,\\ell_{db}\\lambda_{cf}\\lambda_{rc})",sub:"\\max(12,\\,"+abrN(D.ldbS,2)+"\\cdot "+abrN(D.lamCf,2)+"\\cdot "+abrN(D.lamRc,3)+")",value:D.ldS,unit:"in",d:2,ref:ABR_AA+"Eq. 5.10.8.2.1a-1"});
+        w.add({id:"Fh",label:"Force in the bend (R_h = "+abrN(D.Rh,3)+" in, ν = "+abrN(D.nu,3)+")",sym:"F_{h}",eq:"d_{b} R_{h} \\nu f^{\\prime}_{c}",sub:abrN(D.db,3)+"\\cdot "+abrN(D.Rh,3)+"\\cdot "+abrN(D.nu,3)+"\\cdot "+abrN(fc,1),value:D.Fh,unit:"kip",d:2,ref:ABR_AA+"Eq. 5.10.8.2.4a-2"});
+        w.add({id:"ldh",label:"Hooked development length",sym:"\\ell_{dh}",eq:"\\max(\\ell_{db}\\lambda_{cf}\\lambda_{rc} + R_{h} + d_{b}/2,\\,8 d_{b},\\,6)",sub:"\\max("+abrN(D.ldbH,2)+"\\cdot "+abrN(D.lamCf,2)+"\\cdot "+abrN(D.lamRc,3)+" + "+abrN(D.Rh,3)+" + "+abrN(D.db/2,3)+",\\,"+abrN(8*D.db,2)+",\\,6)",value:D.ldh,unit:"in",d:2,ref:ABR_AA+"Eq. 5.10.8.2.4a-1"});
+        if(has("keeperDevB")) dcStep(w,"sx","keeperDevB","In the block ("+(D.hookB?"hooked":"straight")+")","\\frac{\\ell_{req}}{h \\minus c}","\\frac{"+abrN(D.reqB,2)+"}{"+abrN(F.hB,2)+" \\minus "+abrN(F.cov,2)+"}",ABR_AA+"Art. 5.7.4.1");
+        if(has("keeperDevS")) dcStep(w,"sx","keeperDevS","In the seat ("+(D.hookS?"hooked":"straight")+")","\\frac{\\ell_{req}}{\\ell_{emb}}","\\frac{"+abrN(D.reqS,2)+"}{"+abrN(D.avS,2)+"}",ABR_AA+"Art. 5.7.4.1"); }
       const B=R.bwEE; if(B&&B.ee&&has("bwEEF")){ const e=B.ee, w=topic(T,"bwE","Backwall at Extreme Event I (φ = 1.0)",ABR_AA+"Art. 11.6.5.1, 5.6.3, 5.7.3");
         w.add({id:"dP",label:"Seismic increment on the backwall (Δk_h = "+abrN(e.dKh,4)+(e.nc?", case "+e.nc+": f_P = "+abrN(e.fP,2):"")+")",sym:"\\Delta P_{AE}",eq:"f_{P}\\,\\frac{1}{2}\\Delta K\\,\\gamma\\,h_{bw}^{2}",sub:abrN(e.fP,2)+"\\cdot "+abrN(e.dP0,3),value:e.dP,unit:"kip/ft",d:3});
         w.add({id:"Wi",label:"Backwall inertia (k_h = "+abrN(e.kh,3)+(e.nc?", f_I = "+abrN(e.fI,2):"")+")",sym:"W_{i}",eq:"f_{I} k_{h} t_{bw} h_{bw}\\gamma_{c}",sub:abrN(e.fI,2)+"\\cdot "+abrN(e.Wi0,3),value:e.Wi,unit:"kip/ft",d:3});

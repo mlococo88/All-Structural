@@ -14,6 +14,15 @@
 //     governs (145.5/1.0 > 21/0.90): D/C = 145.5/215.28 = 0.6759; with Extreme Event I on: EQ_sup,t = 0.15·582 = 87.3 kip (connection force still governs).
 //   Old default block (12 × 24 in, 4 #5): V_ni = 143.52 kip; connection force with φ = 1.0: D/C = 145.5/143.52 = 1.0138 (was 145.5/129.168 = 1.1264 with φ = 0.90);
 //     an entered 150 kip (strength, φ = 0.90): D/C = 150/129.168 = 1.1613.
+//   AB-4 (engineer decision 2026-12-13), the block's flexure and bar development, default keeper, h = 12 in, force at the top (a_h = 12), seat embedment 18 in,
+//     hooked both ends, clear cover 2 in, n_T = 6/2 = 3: d = 24 − 2 − 0.3125 = 21.6875 in, A_s = 0.93 in², a = 0.93(60)/(0.85·4·18) = 0.9118 in,
+//     c = 1.0727, ε_t = 0.0577 → φ 0.90; M_n = 0.93(60)(21.6875 − 0.4559)/12 = 98.727 kip-ft; connection force 145.5 kip (φ 1.0) governs:
+//     M_u = 145.5(12)/12 = 145.5 kip-ft, D/C = 1.4738 (FAILS); a_h = 6 in: 72.75, D/C 0.7369. Min. steel: M_cr = 0.67(1.6)(0.48)(18·24²/6)/12
+//     = 74.097, 1.33M_u,str = 1.33(21) = 27.93 governs, D/C = 27.93/(0.9·98.727) = 0.3143.
+//     Development: c_b = min(2.3125, 6.6875/2) = 2.3125, λ_rc = 0.625/2.3125 → 0.3 (min), λ_cf 1.0; ℓ_db = 0.17(0.625)(60/(1.97·4^0.25))² = 49.280,
+//     ℓ_d = max(12, 14.784) = 14.784 in; hook R_h = 3.75/2 + 0.3125 = 2.1875, ν 0.65, F_h = 0.625(2.1875)(0.65)(4) = 3.5547 kip,
+//     ℓ_db = 0.17(0.625)((60 − 11.467)/2.786)² = 32.244, ℓ_dh = 32.244(0.3) + 2.1875 + 0.3125 = 12.173 in; block h − c = 10 in: D/C 1.2173 (FAILS);
+//     seat 18 in: 0.6763. h = 18 in: block 16 in, D/C 0.7608. Without h / embedment: no new dashboard rows, two notes.
 //   Off (the default) and an old save without the inputs: LAST_R identical.
 import path from 'path';
 import { openPage, REPO } from '../lib.mjs';
@@ -47,6 +56,14 @@ const r = await o.p.evaluate(() => {
   S.keeper.Vu = 0; S.keeper.b = 18; S.keeper.n = 6;
   S.seismic.on = true; recalcAll(); K = LAST_R.keeper; out.k.ee = K.eeT; out.k.govEE = K.gov;
   renderTabContent('tab-struct'); out.k.panel = !!document.querySelector('[data-cid="o-str-keeper"]');
+  out.ab4none = LAST_R.dash.filter(d => /^keeper(Flex|Dev)/.test(d.id)).length;
+  S.keeper.h = 12; S.keeper.emb = 18; S.seismic.on = false; recalcAll(); K = LAST_R.keeper;
+  out.ab4 = { d: K.flex.dK, a: K.flex.aK, phi: K.flex.phiF, Mn: K.flex.Mn, gov: K.flex.gov.k, Mu: K.flex.gov.Mu, flex: dash('keeperFlex'), min: dash('keeperFlexMin'), Mcr: K.flex.Mcr,
+    lamRc: K.dev.lamRc, ldS: K.dev.ldS, Fh: K.dev.Fh, ldh: K.dev.ldh, devB: dash('keeperDevB'), devS: dash('keeperDevS') };
+  S.keeper.ha = 6; recalcAll(); out.ab4.flex6 = dash('keeperFlex'); S.keeper.ha = 0; S.keeper.h = 18; recalcAll(); out.ab4.devB18 = dash('keeperDevB');
+  renderTabContent('tab-struct'); out.ab4.panel = /Keeper block flexure/.test(document.querySelector('[data-cid="o-str-keeper"]').innerText);
+  try { const M = JSON.stringify(abrModel()); out.ab4.report = M.includes('Keeper block: flexure at the seat') && M.includes('Keeper block: development'); } catch (e) { out.ab4.report = 'throws: ' + e.message; }
+  S.keeper.h = 0; S.keeper.emb = 0; S.seismic.on = true;
   S.stemCut.on = 1; buildInputs(); recalcAll(); out.inputs = !!document.querySelector('[data-path="stemCut.zc"]') && !!document.querySelector('[data-path="keeper.prep"]');
   try { const M = JSON.stringify(abrModel()); out.report = M.includes('5.2c') && M.includes('5.6b'); } catch (e) { out.report = 'throws: ' + e.message; }
   S.seismic.on = false; S.stemCut.on = 0; S.keeper.on = 0; buildInputs(); recalcAll(); out.back = snap();
@@ -73,6 +90,13 @@ check(near(r.kOld.Vraw, 143.52, 1e-9) && r.kOld.gov === 'conn' && r.kOld.phiK ==
 check(r.kEnt.gov === 'ent' && near(r.kEnt.phiK, 0.9, 1e-12) && near(r.kEnt.dc, 150 / 129.168, 1e-9), 'entered 150 kip: strength φ = 0.90, D/C 1.1613: ' + r.kEnt.dc);
 check(near(r.k.ee, 87.3, 1e-9) && r.k.govEE === 'conn', 'Extreme Event I: EQ_sup,t = 87.3 kip');
 check(r.k.panel, 'Tab 5 §5.6b shown');
+{ const a = r.ab4; check(r.ab4none === 0, 'AB-4: no flexure / development rows until h and the embedment are entered');
+  check(near(a.d, 21.6875, 1e-9) && near(a.a, 0.911765, 1e-5) && a.phi === 0.9 && near(a.Mn, 98.72702, 1e-4), 'AB-4 flexure: d 21.6875, a 0.9118, φ 0.90, M_n 98.727 kip-ft: ' + JSON.stringify([a.d, a.a, a.phi, a.Mn]));
+  check(a.gov === 'conn' && near(a.Mu, 145.5, 1e-9) && near(a.flex, 145.5 / 98.72702, 1e-5) && near(a.flex6, 72.75 / 98.72702, 1e-5), 'AB-4: connection force at a_h = 12 in, D/C 1.4738 (fails); a_h = 6 in 0.7369: ' + [a.flex, a.flex6]);
+  check(near(a.Mcr, 74.09664, 1e-4) && near(a.min, 27.93 / (0.9 * 98.72702), 1e-5), 'AB-4 min. steel: M_cr 74.097, 1.33·21 = 27.93, D/C 0.3143');
+  check(near(a.lamRc, 0.3, 1e-12) && near(a.ldS, 14.78394, 1e-4) && near(a.Fh, 3.5546875, 1e-9) && near(a.ldh, 12.17312, 1e-4), 'AB-4 development: λ_rc 0.3, ℓ_d 14.784, F_h 3.5547, ℓ_dh 12.173 in');
+  check(near(a.devB, 12.17312 / 10, 1e-4) && near(a.devS, 12.17312 / 18, 1e-4) && near(a.devB18, 12.17312 / 16, 1e-4), 'AB-4: block 10 in D/C 1.2173 (fails), seat 18 in 0.6763, h = 18 in block 0.7608');
+  check(a.panel === true && a.report === true, 'AB-4: worked on Tab 5 §5.6b and in the Report'); }
 check(r.inputs, 'panels I-9 / I-10 show the new inputs when on');
 check(r.report === true, 'the Report carries §5.2c and §5.6b: ' + r.report);
 check(!o.errs.length, 'no page errors ' + JSON.stringify(o.errs));
