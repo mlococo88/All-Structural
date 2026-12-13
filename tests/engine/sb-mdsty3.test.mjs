@@ -57,7 +57,7 @@ test('MDSTY 3: paper D, the cross-frame and diaphragm details: each note within 
   for (const [name, P] of [['60 ft span', short()], ['built-in', J(M.defaultProject())], ['60 ft span, diaphragms', dia(short())], ['built-in, diaphragms', dia(J(M.defaultProject()))]]) {
     const G = DW.model(P); assert.equal(G.errors.length, 0, G.errors.join(' '));
     const B = SH.build(G, null, { paper: 'D', only: ['cf'], date: '2026-12-10' }), s = B.sheets[0];
-    const E = B.D.E.slice(s.i0, s.iC), h = 0.1 * s.k, notes = E.filter(e => e.t === 'TEXT' && /ANNO-TEXT$/.test(e.l) && Math.abs(e.hh - 0.8 * h) < 1e-6 && e.s.length > 40);
+    const E = B.D.E.slice(s.i0, s.iC), h = 0.125 * s.k, notes = E.filter(e => e.t === 'TEXT' && /ANNO-TEXT$/.test(e.l) && Math.abs(e.hh - Math.max(0.8 * h, 0.125 * s.k)) < 1e-6 && e.s.length > 40);   // CAD-4: paper D text base 0.125 in, the notes floored at 0.125 in
     assert.ok(notes.length, 'notes');
     // the second detail's x: its notes' left edge (MDSTY phase 5: the view titles are centered under the details, so the leftmost
     // note right of the first title's center); a note left of it ends at least 2.9 h short of it
@@ -91,7 +91,9 @@ test('MDSTY 4: paper D, the framing plan tables beside the plan where they fit; 
     const bad = clean(B, s, name, all); assert.deepEqual(bad, [], bad.slice(0, 10).join('\n')); ks[name] = s.k;
     console.log(`       ${name}: tables ${side ? 'beside' : 'under'} the plan, 1:${s.k}`);
   }
-  assert.equal(ks['10 girders'], 48, '10 girders: 1/4" = 1\'-0" (1:64 before)'); assert.equal(ks['60 ft span'], 48); assert.equal(ks['11 girders'], 240);
+  // CAD-4 (2026-12-13): with 0.125 in text the 10-girder plan with its tables beside it is 32.98 in wide at 1:48 (> 31.75 in; the plan alone
+  // 22.83 in, its labels larger): 3/16" = 1'-0" (1:64), 28.52 x 11.66 in. Before CAD-4 1:48 (29.93 x 13.89 in at 0.10 in text)
+  assert.equal(ks['10 girders'], 64, '10 girders: 3/16" = 1\'-0" (1:48 before CAD-4)'); assert.equal(ks['60 ft span'], 48); assert.equal(ks['11 girders'], 240);
 });
 
 // MDSTY phase 4: the girder elevation's web label between the stiffener / connection plate / bearing lines (SBDDrawings.elevation clearX).
