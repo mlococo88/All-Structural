@@ -5876,4 +5876,3 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **After:** `assert.deepEqual(warns, [], 'no warnings'); assert.equal(r.eqErrors, 0, 'every equation set by MathJax');`
 - **Check case:** default project, Save PDF: before and after the change the PDF has 56 pages, 59 equations (all set by MathJax), 0.47 MB, 14 sections / 86 subsections in the outline, and no warnings (already none on main at 67a1566d; the smoke now requires that).
 - **Governing provision / formulas / units / saved data:** none changed (test only). **Other copies:** none.
-
