@@ -1,6 +1,6 @@
 // Helper module (not a smoke by itself: running it does nothing): the browser check of a tool's output pop-out windows (OPOP,
 // shared/popout.js), used by tests/smoke/<tool>-popout.mjs. Headless Chromium (tests/lib.mjs openPage):
-//   1. every output tab (cfg.tabs) is followed by its arrow (button.spPopBtn, data-sppop = the tab's key), at least cfg.min of them;
+//   1. every output tab (cfg.tabs) is followed by its arrow (span.spPopBtn, data-sppop = the tab's key), at least cfg.min of them;
 //   2. the arrow of cfg.tab opens <page>?popout=<tab> in a new window: html.spPop, cfg.hide hidden, the "Results window (read only)"
 //      banner, the title "<label> — <tool> (results window)", that tab shown (cfg.shown(key) in the window);
 //   3. the window writes nothing to localStorage (a counter on the browser's own Storage methods, installed before the page's scripts,
@@ -33,7 +33,7 @@ export async function checkPopout(cfg) {
       for (const m of ['setItem', 'removeItem', 'clear']) { const f = P[m]; P[m] = function (...a) { if (this === window.localStorage) window.__lsWrites.push(m + ' ' + String(a[0])); return f.apply(this, a); }; }
     });
     // 2
-    const [w] = await Promise.all([p.context().waitForEvent('page'), p.click(`button.spPopBtn[data-sppop="${cfg.tab}"]`)]);
+    const [w] = await Promise.all([p.context().waitForEvent('page'), p.click(`span.spPopBtn[data-sppop="${cfg.tab}"]`)]);
     w.on('console', m => { if (m.type() === 'error') errs.push('[popout] ' + m.text().slice(0, 300)); });
     w.on('pageerror', e => errs.push('[popout] pageerror: ' + e.message.slice(0, 300)));
     w.on('dialog', async d => { wDialogs.push(d.message().slice(0, 300)); await d.accept(); });
@@ -45,7 +45,7 @@ export async function checkPopout(cfg) {
     if (cfg.title) assert.match(await w.title(), cfg.title);
     assert.match(await w.title(), / \(results window\)$/);
     if (cfg.shown) await w.waitForFunction(cfg.shown, cfg.tab, { timeout: 60000 });
-    assert.equal(await w.$$eval('button.spPopBtn', a => a.filter(x => getComputedStyle(x).display !== 'none').length), 0, 'no arrows in the window');
+    assert.equal(await w.$$eval('span.spPopBtn', a => a.filter(x => getComputedStyle(x).display !== 'none').length), 0, 'no arrows in the window');
     if (cfg.out) await w.waitForFunction(s => { const e = document.querySelector(s); return e && e.innerText.trim().length > 20; }, cfg.out, { timeout: 120000 });
     await w.waitForTimeout(cfg.settle || 1500);
     // 3

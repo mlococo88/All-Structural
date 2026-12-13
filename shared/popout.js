@@ -28,7 +28,8 @@
      overlay(real, { hide })     the read-only layer over a storage-like { getItem, key, length } (Node-tested)
      guard(proto, target, ov)    routes proto.getItem / setItem / removeItem / clear of `target` through ov (Node-tested)
      open(key)                   opens the pop-out window of <key> (an alert if the browser blocked it)
-     button(key, label)          the arrow button element (class spPopBtn, data-sppop=<key>); its click opens <key>
+     button(key, label)          the arrow (<span role=button tabindex=0 class=spPopBtn data-sppop=<key>>: a span, so a tool's
+                                 'tab bar button' selectors never match it); its click opens <key>
      tabs(o)                     arrows after a tab bar's tabs (main window), or picks <key>'s tab and keeps the URL in step (pop-out)
                                  o = { bar (element or selector), tab (selector of a tab within bar; default '[data-tab]'),
                                        key(tab) (default tab.dataset.tab), label(tab) (default its text), only(tab) (optional filter),
@@ -112,15 +113,15 @@
   }
   api.written = () => ov ? ov.written() : [];
 
-  const CSS = 'button.spPopBtn.spPopBtn{display:inline-block;border:none!important;background:none!important;box-shadow:none!important;padding:0 4px 0 1px!important;'
+  const CSS = 'span.spPopBtn.spPopBtn{display:inline-block;border:none!important;background:none!important;box-shadow:none!important;padding:0 4px 0 1px!important;'
     + 'margin:0 0 0 -2px!important;min-width:0!important;width:auto!important;height:auto!important;font:inherit;font-size:9pt!important;line-height:1!important;'
     + 'color:#64748b!important;cursor:pointer;align-self:center;vertical-align:middle;text-decoration:none!important;flex:0 0 auto}'
-    + 'button.spPopBtn.spPopBtn::before,button.spPopBtn.spPopBtn::after{content:none!important;display:none!important}'
-    + 'button.spPopBtn.spPopBtn:hover,button.spPopBtn.spPopBtn:focus-visible{color:#1d4ed8!important}button.spPopBtn[hidden]{display:none!important}'
-    + 'html.spPop button.spPopBtn{display:none!important}'
+    + 'span.spPopBtn.spPopBtn::before,span.spPopBtn.spPopBtn::after{content:none!important;display:none!important}'
+    + 'span.spPopBtn.spPopBtn:hover,span.spPopBtn.spPopBtn:focus-visible{color:#1d4ed8!important}span.spPopBtn[hidden]{display:none!important}'
+    + 'html.spPop span.spPopBtn{display:none!important}'
     + '.spPopBar{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:9pt;line-height:1.35;background:#EFF6FF;border:1px solid #BFDBFE;'
     + 'border-radius:4px;padding:5px 9px;margin:6px 8px;color:#1E3A8A;text-align:left}'
-    + '@media print{button.spPopBtn,.spPopBar{display:none!important}}';
+    + '@media print{span.spPopBtn,.spPopBar{display:none!important}}';
   function style(id, text) {
     try { let s = document.getElementById(id); if (!s) { s = document.createElement('style'); s.id = id; (document.head || document.documentElement).appendChild(s); } s.textContent = text; } catch (e) { /* unstyled */ }
   }
@@ -133,15 +134,17 @@
     if (!KEY_RX.test(String(key))) return null;
     const w = window.open(url(window.location.href, key), 'spPop_' + key + '_' + Date.now(), 'width=1200,height=900');
     if (!w) alert('The browser blocked the new window: allow pop-ups for this page, then click the arrow again.');
+    else { try { w.opener = null; } catch (e) { /* kept */ } }   // the window is not "opened by" this page (a tool that answers its opener, e.g. the bearing module opened from the Abutment app, stays quiet)
     return w;
   }
   function button(key, label) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'spPopBtn'; b.dataset.sppop = key; b.textContent = '↗';
+    const b = document.createElement('span');   // a span, not a <button>: the tools' and tests' "tab bar button" selectors never see it
+    b.className = 'spPopBtn'; b.dataset.sppop = key; b.textContent = '\u2197'; b.setAttribute('role', 'button'); b.tabIndex = 0;
     const t = String(label || 'the results').trim();
     b.title = `Open ${t} in a new window (results only; it follows the inputs open here, and can be moved to another screen)`;
     b.setAttribute('aria-label', `Open ${t} in a new window`);
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open(key); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(key); } });
     return b;
   }
   function setTab(key) {
@@ -183,7 +186,7 @@
         if (!(a && a.classList.contains('spPopBtn') && a.dataset.sppop === k)) { a = button(k, labelOf(t)); t.after(a); }
         const h = !shown(t); if (a.hidden !== h) a.hidden = h;
       });
-      bar.querySelectorAll('button.spPopBtn').forEach(a => { const p = a.previousElementSibling; if (!p || !ts.includes(p) || keyOf(p) !== a.dataset.sppop) a.remove(); });
+      bar.querySelectorAll('.spPopBtn').forEach(a => { const p = a.previousElementSibling; if (!p || !ts.includes(p) || keyOf(p) !== a.dataset.sppop) a.remove(); });
     }
     sync();
     try { new MutationObserver(sync).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] }); } catch (e) { /* arrows as first drawn */ }
