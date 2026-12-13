@@ -2,7 +2,7 @@
 
 Since 2026-12-03 each tool has its own pending log in `pending/` (one file per tool, named like its fix log). Rules and format: [pending/README.md](pending/README.md). This file keeps only what belongs to no single tool. Details and check cases are in `ENGINEER_CHECKS.md` (item IDs) and the fix logs.
 
-Last updated: 2026-12-03 (per-tool items moved to `pending/`, text unchanged).
+Last updated: 2026-12-13 (§2 updated for the local MassDOT Part II; the 2026-12-08 overnight judgment calls moved here).
 
 ## Per-tool pending logs
 
@@ -34,10 +34,27 @@ The remaining per-tool questions are in each tool's pending log. Full per-tool i
 
 Items marked "pending reference" in the owner rules panel. Add the documents to `Structural_References` to unblock.
 
-- MassDOT Bridge Manual **Part II**: plate and weld minimums, deck/overhang tables, barrier weights, camber values, haunch and diaphragm details.
+Updated 2026-12-13: **MassDOT Bridge Manual Part II** (Conventional Bridge Standard Details) is now among the local references and is no longer blocked; PS Bridge already uses Part II Dwg 7.2.1 (MDTAB). Turning Part II details into owner defaults is per-tool work, tracked in each tool's pending log (Steel Bridge and PS Bridge in their own logs; the Abutment approach-slab and geometry minimums would be a [CALC] item for the engineer). The CTDOT Bridge and Roadway Structures Design Manual is also local, but it is the manual, not the CTDOT standard sheets. Still missing:
+
 - **RIDOT Bridge Standard Details**: cross-frame stagger pattern and details.
-- **CTDOT standard details/sheets**: cross-frame and diaphragm details.
-- **MassDOT Bridge Manual Part II** (abutment): abutment/backwall/footing/seat/cover/frost minimums and the standard approach slab detail; **CTDOT standard sheets 6.4.1–6.4.3** (approach slab details). Needed to turn the abutment's approach-slab inputs and geometry minimums into owner defaults.
+- **CTDOT standard details/sheets**: cross-frame and diaphragm details; **standard sheets 6.4.1–6.4.3** (approach slab details), needed to turn the abutment's approach-slab inputs into CTDOT owner defaults.
+
+## Cross-tool: judgment calls from the 2026-12-08 overnight run (awaiting engineer)
+
+Moved here from `pending/OVERNIGHT-2026-12-08.md` (closed 2026-12-13). All are display only and already merged; any one can be reverted. Proposed: confirm all as built.
+
+- **Section fills:** Color by default, chosen per browser, not saved with the project. Each tool has its own key:
+  - `sfd_dwgFill_v1`, `bpad_dwgFill_v1`, `abutcalc_dwgFill_v1`;
+  - `retaincalcpro.dwgFill.v1`, `spc_dwgFill_v1`, `rcbeam_dwgFill_v1`;
+  - `bridgeGeomEngine.dwgFill.v1`, `lpp_dwgFill_v1`.
+- **Sheet selection** is kept in memory only. A selected-sheets DXF keeps each sheet's "n OF N" number from the full set.
+- **Print report** is kept next to the new Save PDF button in every tool. Steel Bridge and PS Bridge replaced it instead.
+- **Dimension format:**
+  - Base Plate and Section Property: inches.
+  - Crane Pick: decimal feet, to match its tables.
+  - Concrete Beam Capacity: dimensions in feet-inches to 1/16 in, callouts still to 1/8 in.
+  - Bridge Substructure Loading: always feet-inches, through a local formatter.
+- **Characters in the PDFs:** characters the PDF fonts lack are swapped in the PDF copy only, never on screen. Examples: ☑ becomes [x], subscript letters become plain letters, ⇒ becomes →.
 
 ## 3. Parked features (agreed, not started)
 
