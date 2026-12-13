@@ -11052,11 +11052,31 @@ function abdwBuild(R){
           if(shY!=null&&(sh||G.off)) elev(elOf("apSeat"),G.off?G.xb:G.xbw+ap.bS,shY,cB,"B","APPROACH SLAB SEAT");
           { const mb=elOf("brgTop"), md=elOf("deck"); if(mb) elev(mb,G.xBrg-padL/2,mb.y*12,cF,"F","TOP OF BEARING"); if(md&&md!==mb&&md!==elOf("top")) elev(md,G.xBrg,md.y*12,cF,"F","TOP OF DECK AT CL BRG"); } }   // ABEL2
       }};
-      const bb=views([v,noteView(["SEAT WIDTH, BEARING SETBACK AND END GAP FROM PANEL I-1; SUPPORT LENGTH N: TAB 3 3.5; BEARING ON THE SEAT: TAB 5 5.6; BARS: TAB 5 5.7.",
-        "COVER "+IN(cT)+" (PANEL I-2). ANCHOR BOLTS, KEEPER BLOCKS, SHEAR KEYS AND BEARING ANCHORAGE: NOT MODELLED BY THE TOOL, DETAILER TO CONFIRM.",
-        "BAR LENGTHS, LAPS AND BENDS: DETAILER TO CONFIRM (EXTENTS AS THE TAB 5 FIGURE)."])]);
+      /* ABKEYDW (2026-12-13, AB-10): the keeper block designed on Tab 5 §5.6b (R.keeper, panel I-10 on) drawn in plan on this sheet: the
+         footprint L (along the abutment, the shear direction) × b (across it) with its dimensions, the n bars crossing the interface (number
+         and size as entered; their layout in one or two rows is schematic), the transverse force either way, and notes quoting the
+         design (V_u per block, φV_n, D/C as Tab 5 §5.6b). The block height, its position on the seat, the bar embedment and anchorage and
+         the block's flexure are not inputs or checks of the tool: the notes say so. Drawing only: R.keeper is read, nothing is computed. */
+      const K=R.keeper, vk=K&&K.on&&K.bK>0&&K.LK>0? {title:"KEEPER BLOCK PLAN ON THE SEAT - SCALE "+abdwScName(k), draw:()=>{
+        const bK=K.bK, LK=K.LK, dK=db(K.bar), n=K.nb, nr=n>=4?2:1, nc=Math.ceil(n/nr), cv=Math.min(cT+dK/2,bK/4,LK/4);
+        D.rect(L.conc,0,0,LK,bK);
+        let i=0; for(let r=0;r<nr;r++){ const y=nr===1?bK/2:cv+r*(bK-2*cv), m=Math.min(nc,n-r*nc); for(let c=0;c<m;c++,i++){ const x=m===1?LK/2:cv+c*(LK-2*cv)/(m-1); dot(x,y,dK/2); } }
+        dH([0,bK],[LK,bK],bK+0.4*k,"L = <>"); dV([0,0],[0,bK],-0.4*k,"B = <>",true);
+        const ya=-0.35*k, ah=0.75*D.h, aw=0.3*D.h; D.line(L.dim,0,ya,LK,ya);   // the force arrow (open heads on DIMS: the LEADER layer and opaque SOLIDs are the callouts')
+        D.pline(L.dim,[[0,ya],[ah,ya+aw],[ah,ya-aw]],true); D.pline(L.dim,[[LK,ya],[LK-ah,ya+aw],[LK-ah,ya-aw]],true);
+        free(L.txt,LK/2,ya-0.25*k,hb,"V_U EITHER WAY, ALONG THE ABUTMENT",1,0,-1);
+        if(n>0){ const x1=nc===1?LK/2:cv, y1=nr===1?bK/2:cv+(bK-2*cv); lead(x1,y1,LK+0.6*k,bK+0.15*k,n+" #"+K.bar+" CROSSING THE INTERFACE\nA_VF = "+K.Avf.toFixed(2)+" IN2\n(LAYOUT SCHEMATIC)",0,hb); }
+      }, notes:["BLOCK B x L = "+IN(K.bK)+" x "+IN(K.LK)+", "+K.nk+(K.nk>1?" BLOCKS ACTING TOGETHER":" BLOCK")+" (PANEL I-10)","INTERFACE: "+K.pr.name.replace(/¼/g,"1/4").toUpperCase(),
+        "V_U = "+K.Vu.toFixed(1)+" KIP PER BLOCK, PHI V_N = "+K.phiVn.toFixed(1)+" KIP, D/C = "+(isFinite(K.dc)?K.dc.toFixed(3):"-"),"(SHEAR FRICTION, TAB 5 5.6B)",
+        "NOT MODELLED, DETAILER TO CONFIRM: BLOCK HEIGHT, POSITION","ON THE SEAT, BAR EMBEDMENT AND ANCHORAGE, BLOCK FLEXURE"]} : null;
+      const nv=()=>noteView(["SEAT WIDTH, BEARING SETBACK AND END GAP FROM PANEL I-1; SUPPORT LENGTH N: TAB 3 3.5; BEARING ON THE SEAT: TAB 5 5.6; BARS: TAB 5 5.7.",
+        "COVER "+IN(cT)+" (PANEL I-2). ANCHOR BOLTS AND BEARING ANCHORAGE: NOT MODELLED BY THE TOOL, DETAILER TO CONFIRM.",
+        vk?"KEEPER BLOCK (SHEAR KEY): DESIGNED BY SHEAR FRICTION (TAB 5 5.6B) AND DRAWN IN THE KEEPER BLOCK PLAN.":"KEEPER BLOCK (SHEAR KEY): DESIGNED AND DRAWN WHEN TURNED ON IN PANEL I-10 (OFF: DETAILED BY OTHERS).",   // ABKEYDW: was "ANCHOR BOLTS, KEEPER BLOCKS, SHEAR KEYS AND BEARING ANCHORAGE: NOT MODELLED BY THE TOOL"
+        "BAR LENGTHS, LAPS AND BENDS: DETAILER TO CONFIRM (EXTENTS AS THE TAB 5 FIGURE)."]);
+      let bb=null; const i0s=i0v;   // ABKEYDW: with a keeper block, the plan beside the section if the sheet allows, else beside the notes, else under the section (nv(): a fresh note view each time, as noteView scales its height when drawn)
+      for(const lay of vk?[[[v,vk],nv()],[v,[nv(),vk]],[v,vk,nv()]]:[[v,nv()]]){ D.E.length=i0s; bb=views(lay); if((bb[2]-bb[0])/k<=AW&&(bb[3]-bb[1])/k<=AH) break; }
       return {known:null,bb};
-    },[8,12,16,24,32,48],[["tab-stab","o-seat","§3.5 support length"],["tab-struct","o-str-bearing","§5.6 bearing"],["tab-struct","o-rebar","§5.7 schedule"]]); }
+    },[8,12,16,24,32,48],[["tab-stab","o-seat","§3.5 support length"],["tab-struct","o-str-bearing","§5.6 bearing"],["tab-struct","o-rebar","§5.7 schedule"]].concat(R.keeper&&R.keeper.on?[["tab-struct","o-str-keeper","§5.6b keeper block"]]:[])); }
 
   /* ---------- sheet 6: stem-footing joint, pile embedment ---------- */
   { const pil=G.piles.length>0, rf=S.reinf, cT=+S.mat.coverT, cF=+S.mat.coverF;
@@ -11175,7 +11195,9 @@ function abdwBuild(R){
       ["",""],["DRAWINGS",""],
       ["DIMENSIONS FROM THE INPUTS; VALUES, CHECKS AND THEIR DERIVATIONS: SEE THE CALCULATION REPORT AND THE TABS NAMED ON EACH SHEET.",""],
       ["ITEMS NOT SIZED BY THE TOOL ARE NOTED 'DETAILER TO CONFIRM' AND ARE NOT DRAWN TO A SIZE: BAR LENGTHS, LAPS (EXCEPT THE A1 DOWEL LAP), BENDS AND HOOKS",""],
-      ["(EXCEPT THE A1 DOWEL HOOK), ANCHOR BOLTS, KEEPER BLOCKS, SHEAR KEYS, JOINTS AND SLEEPER SLABS.",""],
+      ["(EXCEPT THE A1 DOWEL HOOK), ANCHOR BOLTS, SHEAR KEYS AT CONSTRUCTION JOINTS, JOINTS AND SLEEPER SLABS.",""],   // ABKEYDW: was "…, ANCHOR BOLTS, KEEPER BLOCKS, SHEAR KEYS, JOINTS …"
+      [R.keeper&&R.keeper.on&&!G.integ?"KEEPER BLOCK (SHEAR KEY) ON THE SEAT: DESIGNED (TAB 5 5.6B) AND DRAWN IN PLAN ON THE BRIDGE SEAT SHEET; ITS HEIGHT, POSITION AND BAR ANCHORAGE: DETAILER TO CONFIRM."
+        :"KEEPER BLOCK (SHEAR KEY) ON THE SEAT: DESIGNED AND DRAWN WHEN TURNED ON IN PANEL I-10 (OFF: DETAILED BY OTHERS).",""],   // ABKEYDW
       ["PILE LENGTHS AND THE BEARING HEIGHT ARE SCHEMATIC.",""]];
     sheet("notes","GENERAL NOTES AND MATERIALS",k=>{
       const hh=0.1*k; L1.forEach(([t],n)=>{ if(!t) return; const head=/^[A-Z]+$/.test(t); D.text(L.txt,0,-n*2.0*hh,head?0.13*k:hh,t,0); });

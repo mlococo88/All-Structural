@@ -251,7 +251,16 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
     if (out.tabs.method) out.tabs.method = out.tabs.method.replace(/Chord spliced at the joint verify(?=Each chord member)/, 'Chord spliced at the joint')
       .replace(/the MBE rating value \(least certain; RIDOT: 0\.65\)/, 'the MBE rating value (MBE 4th Ed. 6A.6.3; RIDOT: 0.65)');
     out.side = await p.evaluate(() => { const k = document.getElementById('ipane-members').cloneNode(true);
-      k.querySelectorAll('[data-sli],script,style,.lbl-note').forEach(x => x.remove()); return k.innerText; });
+      k.querySelectorAll('details').forEach(x => { const sm = x.querySelector('summary'); if (sm && /^Basic corner check/.test(sm.textContent.trim())) x.remove(); });   // GPR-1, below
+      k.querySelectorAll('[data-sli],script,style,.lbl-note').forEach(x => x.remove()); return k.innerText.replace(/\n[ \t]*(?=\n)/g, ''); });
+    // GPR-1 (2026-12-13, basic corner check, MBE 4th Ed. 6A.6.12.6.7b): a new optional member input (members[].bcc, off by default), a new
+    // code parameter (phiBCC, used only by that check), its input box in the member card, its row on the Code parameters tab and "BCC" in the
+    // summary legend. They are additions only: with the check off (both sides here) every result is unchanged, so they are removed from
+    // both readouts and everything else is still compared.
+    for (const o of [out.P, out.R && out.R.P, out.stored && out.stored.data]) if (o && o.members) o.members.forEach(m => { delete m.bcc; });
+    if (out.R && out.R.p) delete out.R.p.phiBCC;
+    if (out.tabs.params) out.tabs.params = out.tabs.params.replace(/ϕbccGusset plate basic corner check \(compression member[\s\S]*?6A\.6\.12\.6\.7bverify/, '');
+    if (out.tabs.summary) out.tabs.summary = out.tabs.summary.replace(', BCC basic corner check', '');
     return out;
   },
   tableSel: 'input[data-k="members.0.fast.g"] + [data-sli="host"]',
