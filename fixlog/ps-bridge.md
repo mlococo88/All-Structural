@@ -12565,3 +12565,16 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - `apps/ps-bridge/engine/contfat.js` step `fat.cont`: the third argument (R path) 'fat.cont.gS.Mp' removed. The step's value is the fatigue truck moment per lane, M⁺ = S.Mp / DF_fat; R holds the per-girder value (fat.cont.gS.Mp = DF_fat M⁺), so the path linked a different number. Before: `}, S.Mp / F.dfFat, 'fat.cont.gS.Mp');` After: `}, S.Mp / F.dfFat);`. Value and text unchanged.
 - **Check:** harness B: 24 designs, 0 with differences, 0 errors (was 6 with differences). `tests/engine/psbridge-cfat.test.mjs`, `tests/smoke/ps-bridge-cfat.mjs` pass.
 
+## 2026-12-13 — X-5 (PCINE-SDB-2 follow-up): ℓ_dh of the joint bars computed for bars other than #5, from shared/aashto-hook.js   [§4: new computed value where none was checked before]
+- **What:** PCI Northeast deck beams, conventional closure joint, distribution bar other than #5 with the bar lap L1 left blank (Loads tab). Before, the lap check did not run (a warning "the bar lap is not checked"). Now L1 = ℓ_dh of the hooked bar by AASHTO LRFD 10th Ed. 5.10.8.2.4a, from `shared/aashto-hook.js` (Concrete Beam Capacity's hook code, one copy; fixlog/shared-aashto-hook.md). The DB 09 joint-width check W ≥ L + 0.5 + 1.5 then runs.
+  - Unchanged: #5 (the DB 09 sample, 11.5 in), an entered L, and UHPC joints (still "not checked" for bars other than #5).
+  - The frozen `engine/pbd-*.js` are not changed.
+- **Where:** `engine/pcine.js` `forInputs` (anchor `X-5 (2026-12-13, PCINE-SDB-2)`): `hk = SharedAashtoHook.ldh(…)`, `Ls`, `LsSrc: 'aashto'`, `BAR_D`. `steps` (anchor `X-5: l_dh computed`) adds four worked steps `ld.pc.hR`, `ld.pc.hFh`, `ld.pc.hldb`, `ld.pc.hldh`, and the L1 note names the source. `index.html` loads `../../shared/aashto-hook.js` before `engine/pcine.js`. `engine/fields.js`: the `base.loads.pcjL` help text.
+- **Assumptions (stated in the steps):** f'c = the deck concrete (Materials tab; the joint's unit weight is the deck's too), f_y = 60 ksi (DB 09 Grade 60 bars), normal weight, uncoated, λ_rl = 1.0, λ_er = 1.0. λ_rc = 1.0, so no cover, spacing or tie credit (conservative). Minimum standard bend (Table 5.10.2.3-1).
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.10.8.2.4a (Eqs. -1, -2), 5.10.8.2.1a (Eq. -2), Table 5.10.2.3-1, Table 5.8.2.5.3a-1; PCINER-25-DB sheet DB 09 (notes 5, 7, 9).
+- **Check case (pinned in `tests/engine/psbridge-pcine.test.mjs`):** #6, deck f'c 4 ksi.
+  - Bend and hook force: R = 3.5(0.75) = 2.625 in; ν = 0.65; F_h = 0.75(2.625)(0.65)(4) = 5.119 kip.
+  - Development: (60 − 5.119/0.44)/(1.97·4^0.25) = 17.3605; ℓ_db = 0.17(0.75)(17.3605)² = 38.427 in; ℓ_dh = 38.427 + 2.625 + 0.375 = **41.43 in**; W_min = 43.43 in.
+  - Before: L = none, "not checked". After: L1 = 41.43 in, and the joint-width check is NOT OK for DB 09 widths (13½ to 18 in). Enter L1 for a detailed value with cover, spacing or ties.
+- **How verified:** `node tests/engine/run.mjs psbridge-pcine` (14 tests: the #6 hand check, the steps, UHPC #6 still flagged, an entered L wins, #5 unchanged); smoke `ps-bridge-pcine`; check-syntax.
+- **Saved data (§5):** none (no new key). **Other copies:** none (the hook code is the shared file's).

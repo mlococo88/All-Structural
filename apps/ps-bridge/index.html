@@ -55,6 +55,7 @@
     'engine/lldf-shared.js', // LLSH-K (2026-12-11): type (k) distribution factors from shared/lldf.js (memberDF; N_L from the roadway; an app-side override of distFactors, §4)
     'engine/lldf-lever.js',  // LV-3: the lever rule for N_b = 3 and S > 16 ft, type (k) (Art. 4.6.2.2.1, Tables 4.6.2.2.2b-1 … 4.6.2.2.3b-1; an app-side override of distFactors, §4)
     'engine/lldf-fg.js',     // PS-35: box beams and voided slabs, live-load distribution types (f) / (g) (an app-side override of distFactors, §4)
+    '../../shared/aashto-hook.js', // X-5 (2026-12-13): AASHTO hooked-bar l_dh (Concrete Beam Capacity's code, one copy), used by engine/pcine.js (joint bar lap)
     'engine/pcine.js',       // PCINE-SDB-2: PCI Northeast deck beams: closure-joint dead load, PCI sheet DB 06 distribution, distribution bars (5.12.2.1) (§4)
     'engine/lldf-next.js',   // NX-1: NEXT F beams, live-load distribution per stem as type (k) (an app-side override of distFactors, §4)
     'engine/lldf-opt.js',    // LL-O: the two optional distribution options (exterior not less than interior; shear skew correction on the exterior girders only), off by default (§4)

@@ -22,7 +22,7 @@ const APP = path.join(ROOT, 'apps/ps-bridge');
 const PBD = ['model', 'library', 'section', 'strands', 'losses-ll', 'handling-deck', 'lldf-flexure', 'external', 'compute', 'optimize', 'merge'].map(n => path.join(APP, `engine/pbd-${n}.js`));
 const ENG = ['sections', 'model', 'rigid', 'lldf-fg', 'pcine', 'lldf-shared', 'lldf-lever', 'lldf-opt', 'ridotsw', 'reltension', 'holddown', 'pierblock', 'design', 'bridge', 'bridge-dl', 'fields', 'inputcheck', 'worked', 'worked-stress', 'worked-strength', 'worked-end', 'worked-hdr', 'applicability'].map(n => path.join(APP, `engine/${n}.js`));
 const UI = ['outkit', 'vizkit', 'section', 'inputs', 'bridgedl', 'loads'].map(n => path.join(APP, `ui/${n}.js`));
-const W = loadShared('steps.js', 'lldf.js', ...PBD, ...ENG, ...UI, path.join(APP, 'engine/autodesign.js'), 'report.js', ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
+const W = loadShared('steps.js', 'lldf.js', 'aashto-hook.js', ...PBD, ...ENG, ...UI, path.join(APP, 'engine/autodesign.js'), 'report.js', ...['fromtab', 'data', 'builders'].map(n => path.join(APP, `report/${n}.js`)));
 const G = vm.runInContext('GIRDERS', W), D0 = vm.runInContext('DEFAULTS', W), S = W.PSBSections, J = v => JSON.parse(JSON.stringify(v));
 const pc = (a, b) => (a / b - 1) * 100;
 const BEFORE = 'fca0f52362ff402fc98976877abcdc6b5b6f0ca8';   // origin/main when PCINE-SDB was made
@@ -137,7 +137,7 @@ test('PCINE-SDB (5): every other library section: the names in their order, the 
   let old = null; try { old = execFileSync('git', ['show', `${BEFORE}:apps/ps-bridge/engine/sections.js`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { old = null; }
   if (!old) { console.log(`    skipped: git history without ${BEFORE} (a shallow copy)`); return; }
   const tmp = path.join(os.tmpdir(), `psb-sections-${BEFORE.slice(0, 8)}.js`); fs.writeFileSync(tmp, old);
-  const W0 = loadShared('steps.js', 'lldf.js', ...PBD, ...ENG.map(f => (/sections\.js$/.test(f) ? tmp : f)), ...UI), G0 = vm.runInContext('GIRDERS', W0);
+  const W0 = loadShared('steps.js', 'lldf.js', 'aashto-hook.js', ...PBD, ...ENG.map(f => (/sections\.js$/.test(f) ? tmp : f)), ...UI), G0 = vm.runInContext('GIRDERS', W0);
   assert.deepEqual(Object.keys(G).filter(n => !/^PCINE /.test(n)), Object.keys(G0), 'the other names, in their order');
   Object.keys(G0).forEach(n => {
     const i = inpOf(n), a = W.girderGross(i), b = W0.girderGross(J(i));
@@ -297,12 +297,19 @@ test('PCINE-FD (c): a MassDOT deck beam stays on type (f) / (g), with the note o
   assert.equal(W.PSBPcine.mdDeckNote('PCINE SDB48-15'), ''); assert.equal(W.PSBPcine.mdDeckNote('NEBT 1000'), '');
 });
 
-test('PCINE-FD (d): the joint width for the bar lap (DB 09): W_min = L + 0.5 + 1.5; #5 samples L1 11.5 / L2 5; entered L; other bars flagged', () => {
+test('PCINE-FD (d): the joint width for the bar lap (DB 09): W_min = L + 0.5 + 1.5; #5 samples L1 11.5 / L2 5; entered L; other bars: l_dh computed (X-5), UHPC flagged', () => {
   const c = bridgeOf(4), sp = c.R.pcine.spl;
   near(sp.L, 11.5, 0, 'L1 #5'); near(sp.Wmin, 13.5, 1e-12, 'W1 = 13.5'); assert.ok(sp.ok); near(sp.ratio, 1, 1e-12, '13.5 / 13.5');
   const u = bridgeOf(4, P => { P.base.loads.pcjUhpc = true; P.xs.bays = Array(6).fill(54.5 / 12); }).R.pcine.spl; near(u.L, 5, 0, 'L2'); near(u.Wmin, 7, 1e-12, 'W2 = 7'); assert.ok(u.ok);
   const nar = bridgeOf(4, P => { P.base.loads.pcjL = 13; }); assert.ok(!nar.R.pcine.spl.ok && nar.R.warns.some(t => /narrower than DB 09 needs for the bar lap, W_min = L \+ T \+ 1\.5 = 13\.00 \+ 0\.5 \+ 1\.5 = 15\.00 in/.test(t)), 'entered L, NOT OK');
-  const b6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; }); assert.equal(b6.R.pcine.spl.L, null); assert.ok(b6.R.warns.some(t => /bar lap is not checked: #6 bars/.test(t)));
+  // X-5 (2026-12-13): a bar other than #5 in a conventional joint, lap blank: L1 = l_dh by AASHTO 5.10.8.2.4a (shared/aashto-hook.js), deck f'c, f_y 60, lambda_rc 1.0
+  const b6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; }), s6 = b6.R.pcine.spl, fcd = +b6.P.base.mat.fcd, h6 = b6.inp.pcine.hk;
+  assert.equal(s6.src, 'aashto'); assert.ok(!b6.R.warns.some(t => /bar lap is not checked/.test(t)));
+  const R6 = 3.5 * 0.75, v6 = Math.max(0.45, Math.min(0.65, 0.85 - fcd / 20)), Fh6 = 0.75 * R6 * v6 * fcd, ldb6 = 0.17 * 0.75 * Math.pow((60 - Fh6 / 0.44) / (1.97 * Math.pow(fcd, 0.25)), 2);
+  near(s6.L, Math.max(ldb6 + R6 + 0.375, 6, 6), 1e-9, 'l_dh #6 by hand'); near(h6.Fh, Fh6, 1e-12, 'F_h'); near(s6.Wmin, s6.L + 2, 1e-12, 'W_min = L + 0.5 + 1.5');
+  const Wk6 = W.PSBWorked.loads(b6.inp, b6.R); ['ld.pc.hR', 'ld.pc.hFh', 'ld.pc.hldb', 'ld.pc.hldh', 'ld.pc.Ls'].forEach(id => assert.ok(Wk6.steps.some(s => s.id === id), id));
+  const u6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; P.base.loads.pcjUhpc = true; P.xs.bays = Array(6).fill(54.5 / 12); }); assert.equal(u6.R.pcine.spl.L, null); assert.ok(u6.R.warns.some(t => /bar lap is not checked: #6 bars/.test(t)), 'UHPC #6: still not checked');
+  const e6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; P.base.loads.pcjL = 20; }).R.pcine.spl; assert.equal(e6.src, 'entered'); near(e6.L, 20, 0, 'entered L wins');
   const Wk = W.PSBWorked.loads(c.inp, c.R); ['ld.pc.Ls', 'ld.pc.Wmin', 'ld.pc.spl'].forEach(id => assert.ok(Wk.steps.some(s => s.id === id), id));
   Wk.pairs.forEach(q => assert.ok(Math.abs(q.shown - q.engine) <= 1e-9 * Math.max(1, Math.abs(q.engine)), q.id));
   const html = W.PSBUiLoads.output({ P: nar.P, inp: nar.inp, R: nar.R, W: { loads: W.PSBWorked.loads(nar.inp, nar.R) }, ui: {} }); assert.ok(html.includes('id="pcjLap"'));

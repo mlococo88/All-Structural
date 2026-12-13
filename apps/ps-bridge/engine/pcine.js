@@ -65,6 +65,7 @@
   // ABC (2018); the sheet's sample designs for #5 bars: L1 = 11½ in (W1 = 13½ in), L2 = 5 in (W2 = 7 in)
   const SPL = { T: 0.5, add: 1.5, conv5: 11.5, uhpc5: 5 };
   const BAR_A = { 3: 0.11, 4: 0.20, 5: 0.31, 6: 0.44, 7: 0.60, 8: 0.79, 9: 1.00 };
+  const BAR_D = { 3: 0.375, 4: 0.5, 5: 0.625, 6: 0.75, 7: 0.875, 8: 1.0, 9: 1.128 };   // X-5: bar diameters (in), AASHTO LRFD 10th Ed. Table 5.4.3.1-1 sizes
   const DOC = 'PCI Northeast PCINER-25-DB (12/15/2025)', A10 = 'AASHTO LRFD 10th Ed. ';
   const isNum = v => typeof v === 'number' && isFinite(v);
   const opt = v => (v === '' || v == null || !isFinite(+v) ? null : +v);
@@ -97,9 +98,17 @@
     const Sa = g > 1 ? B[g - 2] : null, Sb = g < nb ? B[g - 1] : null, S = ext ? S1 : Math.max(Sa, Sb);
     const W = (+x.ohL || 0) + B.reduce((a, v) => a + v, 0) + (+x.ohR || 0);
     const barE = opt(ld.pcjBar), sE = opt(ld.pcjS), bar = barE != null && BAR_A[Math.round(barE)] ? Math.round(barE) : 5, s = sE != null && sE > 0 ? sE : 6;
-    const LE = opt(ld.pcjL), Ls = LE != null && LE > 0 ? LE : bar === 5 ? (kind === 'uhpc' ? SPL.uhpc5 : SPL.conv5) : null, LsSrc = LE != null && LE > 0 ? 'entered' : Ls != null ? 'pci' : null;
+    const LE = opt(ld.pcjL);
+    // X-5 (2026-12-13, PCINE-SDB-2): a conventional joint with a bar other than #5 and the lap left blank: L1 = l_dh of the hooked bar by AASHTO LRFD
+    // 10th Ed. 5.10.8.2.4a, from shared/aashto-hook.js (Concrete Beam Capacity's code; one copy). f'c = the deck concrete (the joint concrete; its unit
+    // weight is the deck's too), f_y = 60 ksi (DB 09 Grade 60 bars), normal weight, uncoated, lambda_rl = 1.0, no excess steel, lambda_rc = 1.0 (no
+    // cover / spacing / tie credit: conservative), standard bend. #5 keeps the DB 09 sample (11.5 in) and an entered L wins, as before.
+    const SH = W_().SharedAashtoHook, fcJ = +m.fcd > 0 ? Math.min(+m.fcd, 15) : NaN;
+    const hk = !(LE != null && LE > 0) && bar !== 5 && kind === 'conv' && SH && isNum(fcJ) ? Object.assign(SH.ldh({ db: BAR_D[bar], Ab: BAR_A[bar], barNum: bar, fc: fcJ, fc4: Math.pow(fcJ, 0.25), fy: 60, excess: 1, lambda: 1, lamRl: 1,
+      coated: false, lamRc: 1, lamRcRaw: 1, lamRc0: 1, lamRc0Raw: 1, confined: false, R: '' }), { fc: fcJ, bar, db: BAR_D[bar] }) : null;
+    const Ls = LE != null && LE > 0 ? LE : bar === 5 ? (kind === 'uhpc' ? SPL.uhpc5 : SPL.conv5) : hk ? hk.ldh : null, LsSrc = LE != null && LE > 0 ? 'entered' : bar === 5 && Ls != null ? 'pci' : hk ? 'aashto' : null;
     return { name: o.girder, beam: e.src.beam, g, nb, ext, side: g === 1 ? 'L' : g === nb ? 'R' : null, b, h, kind, wc, wcSrc: wcE != null && wcE > 0 ? 'entered' : kind === 'uhpc' ? 'uhpc' : 'deck',
-      jl, jr, w, S, Sa, Sb, S1, c1, W, ohL: +x.ohL || 0, ohR: +x.ohR || 0, bays: B, bar, Ab: BAR_A[bar], s, Ls, LsSrc };
+      jl, jr, w, S, Sa, Sb, S1, c1, W, ohL: +x.ohL || 0, ohR: +x.ohR || 0, bays: B, bar, Ab: BAR_A[bar], s, Ls, LsSrc, hk };
   }
   /* on(inp): the engine inputs are a PCI Northeast beam of a bridge (inputs.pcine set by engine/design.js) */
   const on = inp => !!(inp && inp.pcine && entry(inp.girder));
@@ -182,9 +191,17 @@
     const sp = R.pcine && R.pcine.spl;
     if (sp && sp.L != null) {
       const R9n = `${DOC} sheet DB 09 (notes 5, 7, 9)`;
+      const hk = sp.src === 'aashto' ? pc.hk : null;   // X-5: l_dh computed (shared/aashto-hook.js), worked here
+      if (hk) { const R4 = `${A10}Art. 5.10.8.2.4a`;
+        add({ id: 'pc.hR', label: `Hooked #${hk.bar} bar: bend radius to the bar centroid (minimum standard bend, D = ${hk.Dmin} d_b, Table 5.10.2.3-1)`, sym: 'R', eq: '\\frac{D}{2} + \\frac{d_{b}}{2}', value: hk.R, unit: 'in', d: 3, ref: `${A10}Table 5.10.2.3-1` });
+        add({ id: 'pc.hFh', label: 'Force developed by the hook (v for a CTT node, 0.85 − f′c/20 within 0.45 to 0.65)', sym: 'F_{h}', eq: 'd_{b}\\,R\\,v\\,f^{\\prime}_{c}', sub: `${n(hk.db, 3)}(${n(hk.R, 3)})(${n(hk.v, 3)})(${n(hk.fc, 2)})`, value: hk.Fh, unit: 'kip', d: 3, ref: `${R4} (Eq. 5.10.8.2.4a-2); Table 5.8.2.5.3a-1`,
+          note: `f′c = the deck concrete (Materials tab), taken for the joint concrete; f_y = 60 ksi (DB 09 Grade 60 bars).` });
+        add({ id: 'pc.hldb', label: 'Basic development length with the hook force', sym: '\\ell_{db}', eq: '0.17\\,d_{b}\\left(\\frac{f_{y} - F_{h}/A_{b}}{1.97\\,f^{\\prime 0.25}_{c}}\\right)^{2}', sub: `0.17(${n(hk.db, 3)})\\left(\\frac{60 - ${n(hk.Fh, 3)}/${n(pc.Ab, 2)}}{1.97(${n(Math.pow(hk.fc, 0.25), 4)})}\\right)^{2}`, value: hk.ldb, unit: 'in', d: 2, ref: `${A10}Eq. 5.10.8.2.1a-2` });
+        add({ id: 'pc.hldh', label: 'Hooked bar development length (λ_rl = λ_cf = λ_rc = 1.0: no cover, spacing or tie credit, conservative)', sym: '\\ell_{dh}', eq: '\\max(\\ell_{db} + R + d_{b}/2,\\ 8d_{b},\\ 6)', sub: `\\max(${n(hk.ldb, 2)} + ${n(hk.R, 3)} + ${n(hk.db / 2, 3)},\\ ${n(hk.min1, 2)},\\ 6)`, value: hk.ldh, unit: 'in', d: 2, ref: `${R4} (Eq. 5.10.8.2.4a-1)`,
+          note: 'Computed by shared/aashto-hook.js, the hook code of the Concrete Beam Capacity app (one copy). Enter L on the Loads tab to use a detailed value (cover, spacing or ties).' }); }
       add({ id: 'pc.Ls', label: pc.kind === 'uhpc' ? 'Bar lap in the joint: UHPC splice length of the straight bars' : 'Bar lap in the joint: development length of the hooked bars', sym: pc.kind === 'uhpc' ? 'L_{2}' : 'L_{1}', value: sp.L, unit: 'in', d: 2,
         ref: pc.kind === 'uhpc' ? `AASHTO LRFD Guide Specifications for ABC (2018); ${R9n}` : `${A10}Art. 5.10.8.2.4; ${R9n}`,
-        note: sp.src === 'entered' ? 'Entered (Loads tab, PCI Northeast closure joints).' : `DB 09 sample design for #5 bars (${pc.kind === 'uhpc' ? 'L2 = 5 in, W2 = 7 in' : 'L1 = 11½ in, W1 = 13½ in'}); for other bars, concrete or details enter the length (e.g. ℓ_dh from the Concrete Beam Capacity app's Development & Splice tab).` });
+        note: sp.src === 'entered' ? 'Entered (Loads tab, PCI Northeast closure joints).' : sp.src === 'aashto' ? `ℓ_dh of the hooked #${pc.bar} bar, computed above (AASHTO 5.10.8.2.4a; blank on the Loads tab, a bar other than #5).` : `DB 09 sample design for #5 bars (${pc.kind === 'uhpc' ? 'L2 = 5 in, W2 = 7 in' : 'L1 = 11½ in, W1 = 13½ in'}); for other bars, concrete or details enter the length (e.g. ℓ_dh from the Concrete Beam Capacity app's Development & Splice tab).` });
       add({ id: 'pc.Wmin', label: 'Least joint width for the bar lap', sym: 'W_{min}', eq: 'L + T + 1.5', sub: `${n(sp.L, 2)} + ${n(SPL.T, 2)} + ${n(SPL.add, 2)}`, value: sp.Wmin, unit: 'in', d: 2, ref: R9n,
         note: 'T = 0.5 in, the recommended tolerance for fabrication and erection (note 7).' }, sp.L + SPL.T + SPL.add);
       add({ id: 'pc.spl', label: `Joint width for the bar lap: ${sp.ok ? 'OK' : 'NOT OK'} (W_min / the narrower joint)`, sym: '\\frac{W_{min}}{J}', eq: '\\le 1.0', sub: `\\frac{${n(sp.Wmin, 2)}}{${n(sp.jmin.J, 2)}}`, value: sp.ratio, unit: '', d: 3, ref: R9n }, sp.Wmin / sp.jmin.J);

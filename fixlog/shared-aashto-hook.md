@@ -17,3 +17,7 @@ AASHTO LRFD 10th Ed. hooked-bar development length ℓ_dh (5.10.8.2.4a). Loaded 
   - Smokes `rebar-big-hook`, `rebar-comp-lap`, `rebar-redirect`, `cbc-drawing-marks` (the Beam Capacity drawings call the frame's `calcHook`), `cbc-bar-size`.
   - `node tests/check-syntax.mjs`.
 - **Tools that load it:** Concrete Beam Capacity.html (its tests above). `ACI Rebar Development Length.html` is a redirect page to Concrete Beam Capacity's Development tab (it loads no code), so it uses the shared file through that page.
+
+## 2026-12-13 — X-5 part 2: loaded by Prestressed Bridge Design   [new user; the file is unchanged]
+- `apps/ps-bridge/index.html` loads `../../shared/aashto-hook.js` before `engine/pcine.js`. `engine/pcine.js` (not a frozen `pbd-*` file) calls `SharedAashtoHook.ldh` for the PCI Northeast closure-joint bar lap (fixlog/ps-bridge.md, X-5).
+- Tools that load the file now: Concrete Beam Capacity, Prestressed Bridge Design. Tests: `tests/engine/shared-aashto-hook.test.mjs`, `tests/engine/psbridge-pcine.test.mjs`, smokes `rebar-big-hook`, `rebar-comp-lap`, `rebar-redirect`, `cbc-drawing-marks`, `cbc-bar-size`, `ps-bridge-pcine`.
