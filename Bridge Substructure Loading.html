@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SubLoads: Bridge Substructure Loads</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -5540,6 +5541,9 @@ function sldwRender() {
   P = newProjP();   // SDB: a new project, location (b)
   try { const s = localStorage.getItem(KEY); if (s) { const j = JSON.parse(s); if (j && j.app === APP) { migEHEQ(j); const d = defP(); P = { ...d, ...j, meta: { ...d.meta, ...j.meta }, br: { ...d.br, ...j.br }, rx: { ...d.rx, ...j.rx }, ui: { ...d.ui, ...(j.ui || {}), v3: { ...d.ui.v3, ...((j.ui || {}).v3 || {}) } } }; } } } catch (e) { }
   syncSupports(); buildTabs(); recompute(); buildSide(); showTab(P.ui.tab || 'summary'); if (LF_NOTICE) autosave();   // TUCR: keep the migrated load factors so the one-time note does not return
+  /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+  if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]', label: b => (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent) });
+    SharedPopout.init({ tool: 'SubLoads', keys: [KEY], hide: '.app>.side,header .hdr-group', banner: { before: document.querySelector('.app') }, scroll: '#tab-panels,.main' }); }
 })();
 </script>
 <script>

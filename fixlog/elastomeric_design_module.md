@@ -1934,3 +1934,22 @@ Engineer's decision 2026-11-10.
   After: δ_L = 0.0371 + 2·0.00550·0.25 = 0.0398 in; δ_d = 0.0263 + 2·0.00390·0.25 = 0.0283 in; δ_lt = 1.25·0.0283 = 0.0354 in. ε(DL+LL) per internal layer 0.0211 ≤ 0.09 unchanged. (The example sums the same layers with chart strains: 0.086 / 0.052 in.)
 - **How verified:** `node tests/smoke/edm-published.mjs` (pins S_c, n_C = 2, δ_L by hand and 0.0398 / 0.0283 / 0.0354); smokes edm-assembly, edm-schematic, edm-method-b-n, edm-method-a-s2n, edm-owner, edm-report-pdf, ps-bridge-bearing, steel-bridge-bearing, decimal-entry, project-library; a browser check of the Design Checks and Report tabs for rectangular A / B, circular A and plain pads (0 KaTeX errors, plain pad unchanged); `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none. Pending log: the [CALC] note closed.
+
+## 2026-12-13 — PR: claude/a1213-popout-b4 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/elastomeric_design_module.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Bearing Assembly Design Module (EDM)</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `migrate(); buildInputs(); recalc();` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'.tab[data-tab]'});
+         SharedPopout.init({tool:'Bearing Assembly Design Module',keys:[AUTOSAVE],hide:'#inputPanel,.wrap>.toolbar',banner:{before:document.querySelector('.layout')}});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel and the toolbar (#inputPanel, .wrap > .toolbar) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave edm_v1_autosave changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/elastomeric-popout.mjs`: an arrow after every output tab; the Design Checks window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
