@@ -9160,3 +9160,16 @@ index 32153e4..953d349 100644
 - **How verified:** new smoke `tests/smoke/spread-footing-drawing-marks.mjs` (60 checks; with `--ref origin/main` the text overlaps per sheet are no more than before); smokes `spread-footing-plain`, `-narrow`, `-bar-ends`, `-wall-hbars`, `dxf-print-sheets --tool sf`, `phone-layout --tool sf` pass; `node tests/check-syntax.mjs`; screenshots of section A-A (Color), the pedestal detail (Hatch) and the tab checked. Computed results: only drawing code (`sfdw*`, `renderDrawings`) changed; R, P2 and the Report are not read or written differently.
 - **Saved data (§5):** none changed; one new per-browser UI key `sfd_dwgFill_v1` (prefixed).
 - **Other copies:** the stipple is also in `apps/steel-bridge/engine/drawings.js` and `apps/ps-bridge/ui/fills.js` (to move to shared/ together later, CLAUDE.md §3).
+
+## 2026-12-13 — PR: claude/a1213-popout (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Spread Footing.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"), closed.
+- **Where / before / after:**
+  1. `<head>`, after `<title>Shallow Foundation Design</title>`: added `<script src="shared/popout.js"></script>` (the first script of the page).
+  2. The start-up block (anchor `loadAuto();\nbindStaticInputs();\nbuildPedCards();\nrefreshProjList();\nrecalc();`), after `recalc();`, added:
+     `if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'button[data-tab]',label:b=>b.textContent.replace(/^\s*\d+W?\.\s*/,'')});`
+     ` SharedPopout.init({tool:'Shallow Foundation Design',keys:['sfd_auto'],hide:'#inputPanel,#sfdHdrA,#sfdJumpOut',banner:{before:document.querySelector('.main')},scroll:'#outputPanel'});}`
+- **Behaviour:** an arrow (↗) after each output tab name (hidden with 6W. Wall Design while that tab is hidden) opens `Spread Footing.html?popout=<tab>`: the dashboard and that tab only (input panel, header buttons and the narrow-screen jump link hidden), a "Results window (read only)" banner, title "<tab> — Shallow Foundation Design (results window)". The window runs the tool's own start-up (loadAuto → recalc) on the inputs the main window autosaved, writes nothing to storage, and reloads (output scroll kept) when the main window's autosave `sfd_auto` changes. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/spread-footing-popout.mjs`: 11 arrows; Bearing window: inputs hidden, Bearing shown, 0 real storage writes; footing B 10 → 11.5 ft in the main window: the window reloads and its Bearing text changes; 0 console errors.
+- **How verified:** the smoke above, `node tests/check-syntax.mjs`, screenshots of the main window and the Bearing window.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
