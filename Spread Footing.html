@@ -5250,16 +5250,7 @@ function renderReport(){
  SFRP.doc=SFRP.api.doc;sfxWire(T);
  /* SF-1 (2026-12-13): "Save PDF" after Print report (kept): the same report model as a PDF with bookmarks of the § sections and
     subsections, contents with page numbers and the "see §" links (shared/report-pdf.js, as the other tools); display only */
- if(window.SharedReportPdf)SharedReportPdf.attach(T,sfpdfText(M),{file:(String((typeof state!=='undefined'&&state&&state.meta&&state.meta.project)||'').trim()||'spread-footing')+'-report'});
-}
-/* SF-1: the PDF copy of the report model with ᵧ written as y. This tool writes the subscript y as ᵧ (U+1D67, the subscript gamma:
-   Unicode has no subscript y: eᵧ, Vᵧ, bᵧ); shared/report-pdf.js writes ᵧ (not in its fonts) as γ, which would read eγ, Vγ. The screen
-   report is not changed. */
-function sfpdfText(v){
- if(typeof v==='string')return v.replace(/\u1d67/g,'y');
- if(Array.isArray(v))return v.map(sfpdfText);
- if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=sfpdfText(v[k]);return o;}
- return v;
+ if(window.SharedReportPdf)SharedReportPdf.attach(T,M,{file:(String((typeof state!=='undefined'&&state&&state.meta&&state.meta.project)||'').trim()||'spread-footing')+'-report'});
 }
 /* [[tab:…]] links of the report: an output tab, or an input tab (in-…) */
 function sfrGoto(name){

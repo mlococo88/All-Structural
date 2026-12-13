@@ -9188,3 +9188,8 @@ index 32153e4..953d349 100644
 - **After:** `\u03c6v<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(pu.phiVc)+' psi` and `\u03c6V<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(des.phiV)+' k`.
 - **Check case (default project, Footing design tab and Report):** "Vᵤ = 20.04 k, φV_c = 105.28 k, DCR = 0.19 ✓", "Vᵤ = 72.74 k, φV_c = 133.15 k, DCR = 0.55 ✓", "vᵤ = 45.95 psi, φv_c = 141.42 psi, DCR = 0.32 ✓" (values unchanged; the c drawn about 6 px lower, smaller); 0 console errors.
 - **Governing provision / formulas / units / saved data:** none changed. **Other copies:** none.
+
+## 2026-12-13 — YSUB: Save PDF stand-in `sfpdfText` (ᵧ as y) removed, now done by shared/report-pdf.js   [display only (PDF text); no computed result changes]
+- **Where:** `Spread Footing.html`, `renderReport()` and the function before `function sfrGoto(name)`. **Before:** `SharedReportPdf.attach(T,sfpdfText(M),{` and `/* SF-1: the PDF copy of the report model with ᵧ written as y. … */ function sfpdfText(v){ if(typeof v==='string')return v.replace(/\u1d67/g,'y'); … }`. **After:** `SharedReportPdf.attach(T,M,{`; `sfpdfText` and its comment removed. The shared FALLBACK now writes ᵧ as y for every tool (fixlog/shared-report-pdf.md YSUB).
+- **Check case:** `node tests/smoke/spread-footing-report-pdf.mjs --keep <dir>`: 90 pages, 859 equations, no warnings; the text has "6ey/L" (7×), no "eγ" / "Vγ", as with SF-1.
+- **Governing provision / formulas / units / saved data:** none changed.
