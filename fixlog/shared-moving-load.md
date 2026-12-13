@@ -416,3 +416,49 @@ results unchanged).
 - **Consumers (CLAUDE.md §3; every tool that loads shared/moving-load.js):** apps/steel-bridge (sets byCase: fixlog/steel-bridge.md SBDL2; engine suite) and Moving Load Generator.html (does not set it: output unchanged; smokes below).
 ### Other copies
 - None.
+
+## 2026-12-13 — branch claude/c1213-mlg1 (MLG-1) — analyze(): shear effects keyed by element and side; the right-support row of a short span gets its own cut   [§4: support shears of spans ≤ L_total/12 change]
+- **Decision:** engineer, 2026-12-13 (pending item MLG-1, reported by the MIDAS Beam add-in chat 2026-12-12).
+- **Where:** `analyze(m, opt)`, "Output effects and table rows" (anchor `const elx=t===20?i-1:i`), the plate-transition block (anchor `let vi=vKey[i`) and the scanV pass (anchor `if(m.scanV)for(let e=0;e<nn-1;e++){`).
+- **Problem:** `vKey` was keyed by element only. The mesh step is h = L_total/240, so in a span with L/20 ≤ h (L ≤ L_total/12) the 19/20 point's node starts the last element before the right support. The t = 20 row (cut at the element's right end, `cutL:false`) then found that element's key already taken by the t = 19 row (cut at its left end) and reused it, so the right-support row showed the shear just right of 0.95L. Unconservative where |V| grows toward the support (V_min). V_max at that row falls slightly. Spans longer than L_total/12 were not affected.
+- **Before:**
+  ```js
+      const elx=t===20?i-1:i;
+      let vi=vKey[elx];
+      if(vi===undefined){vi=vKey[elx]=effs.length;effs.push({t:'V',el:elx,cutL:t!==20,x:x[i],spans:[k]});}
+  ...
+    let vi=vKey[i];if(vi===undefined){vi=vKey[i]=effs.length;effs.push({t:'V',el:i,cutL:true,x:x[i],spans:[k]});isNew=true;}
+  ...
+    if(m.scanV)for(let e=0;e<nn-1;e++){if(vKey[e]!==undefined)continue;
+      vKey[e]=effs.length;effs.push({t:'V',el:e,cutL:true,x:x[e],spans:[spanAt((x[e]+x[e+1])/2)],scan:true});}}
+  ```
+- **After:** (with a 3-line MLG-1 comment above the first line)
+  ```js
+      const elx=t===20?i-1:i, vk=elx+(t===20?'R':'L');
+      let vi=vKey[vk];
+      if(vi===undefined){vi=vKey[vk]=effs.length;effs.push({t:'V',el:elx,cutL:t!==20,x:x[i],spans:[k]});}
+  ...
+    let vi=vKey[i+'L'];if(vi===undefined){vi=vKey[i+'L']=effs.length;effs.push({t:'V',el:i,cutL:true,x:x[i],spans:[k]});isNew=true;}
+  ...
+    if(m.scanV)for(let e=0;e<nn-1;e++){if(vKey[e+'L']!==undefined||vKey[e+'R']!==undefined)continue;   // MLG-1: either side taken = skip, as before
+      vKey[e+'L']=effs.length;effs.push({t:'V',el:e,cutL:true,x:x[e],spans:[spanAt((x[e]+x[e+1])/2)],scan:true});}}
+  ```
+  The scanV pass skips an element whose cut is already taken on either side, exactly as before. A plate transition now reuses only a left-end cut: before, it could take a right-end (support) cut if it fell on the node one element before a support. With h = L_total/240, that position is unlikely and is not in any tested case.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.6.1.2–3.6.1.3 (HL-93), 4.6.2 (influence-line envelopes). The method, loads and factors are unchanged. Only the section the support row reads changes, from 0.95L⁺ to L⁻.
+- **Hand check** (pinned, `tests/engine/mlg-short-span-shear.test.mjs`): 20 + 150 + 150 ft as **simple spans** (MLG "simple" on), HL-93, IM 1.33 on the axles, per lane, before DF and γ_LL. Span 1 right support:
+  - After (V just left of B): tandem 25 kip on B and 25 kip at 16 ft: −(25 + 25 × 16/20)(1.33) − 0.64 × 20/2 = −59.85 − 6.40 = **−66.25 kip**.
+  - Before (the row showed V just right of 19 ft): −(25 × 19/20 + 25 × 15/20)(1.33) − 0.64 × (19 × 19/20)/2 = −56.525 − 5.776 = **−62.30 kip** (6.3 % low).
+- **Check case** (continuous, pinned): 20 + 150 + 150 ft continuous, page-default girder, HL-93 (truck governs), per lane with IM. Span 1 right support: V_min **−177.82 → −178.44 kip (+0.35 %)**, V_max 56.01 → 56.00. Every other row, moment and reaction is unchanged.
+- **Other cases run (old vs new engine, every row):**
+  - 150 + 150 + 20 ft, end support of span 3: V_min −83.78 → −87.93 kip (+4.95 %).
+  - 10 + 60 + 60 + 60 ft, span 1 right support: V_min −109.79 → −111.91 (+1.93 %).
+  - 20 + 150 + 150 ft, HL93-Tandem: −147.15 → −147.77 (+0.43 %); HS20: −132.56 → −133.38 (+0.61 %).
+  - 100 + 120 ft: identical (the effects list is unchanged).
+  - `tests/engine/moving-load.test.mjs` (canonical-JSON hashes of 28 cases, none with a span ≤ L_total/12): unchanged.
+- **Consumers (CLAUDE.md §3; every tool that loads shared/moving-load.js):**
+  - Moving Load Generator.html changes as above. Its screen and report now state the rule: fixlog/Moving Load Generator.md, MLG-1.
+  - apps/steel-bridge: no change found. Its live-load, fatigue, finishing-machine and rating models add a mesh key at the midpoint of the station interval before each support (`preSup`, GirderDetail VLLr), so the 19/20 point and the support are never in one element. Checked with `analyzeGirder` old vs new on 20 + 150 + 150 (continuous and simple), 150 + 150 + 20 and 100 + 120: ll and fat VR/VL/M and the LL reactions are identical.
+  - The PS Bridge and Timber engine tests load the file only for parity checks. PS Bridge and Timber do not load it in the page.
+- **Saved data:** no key or format change.
+### Other copies
+- None.
