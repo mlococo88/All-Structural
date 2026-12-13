@@ -232,7 +232,7 @@ test('PCINE-SDB-2 (8): distribution reinforcement across the joints (AASHTO 5.12
 test('PCINE-SDB-2 (9): the Loads tab inputs, the Loads & LLDF cards, the Report notes; a project without the new inputs reads them as defaults', () => {
   const { P, inp, R } = bridgeOf(4);
   assert.deepEqual(J(W.PSBInputCheck.collect(P).errors.map(x => x.msg)), [], 'no input error with the new keys absent');
-  ['pcjUhpc', 'pcjWc', 'pcjBar', 'pcjS'].forEach(k => assert.ok(!(k in P.base.loads) || P.base.loads[k] === undefined || P.base.loads[k] === '' || P.base.loads[k] === false, k + ' not in a new project'));
+  ['pcjUhpc', 'pcjWc', 'pcjBar', 'pcjS', 'pcjCov'].forEach(k => assert.ok(!(k in P.base.loads) || P.base.loads[k] === undefined || P.base.loads[k] === '' || P.base.loads[k] === false, k + ' not in a new project'));
   const ld = W.PSBInputsUI.cards('loads', P, R, id => id === 'pcj' || id === 'fglldf');
   assert.ok(ld.includes('base.loads.pcjUhpc') && ld.includes('base.loads.pcjBar'), 'the PCI card'); assert.ok(!ld.includes('base.loads.Jfg'), 'no J override for PCINE');
   const html = W.PSBUiLoads.output({ P, inp, R, W: { loads: W.PSBWorked.loads(inp, R) }, ui: {} });
@@ -302,12 +302,16 @@ test('PCINE-FD (d): the joint width for the bar lap (DB 09): W_min = L + 0.5 + 1
   near(sp.L, 11.5, 0, 'L1 #5'); near(sp.Wmin, 13.5, 1e-12, 'W1 = 13.5'); assert.ok(sp.ok); near(sp.ratio, 1, 1e-12, '13.5 / 13.5');
   const u = bridgeOf(4, P => { P.base.loads.pcjUhpc = true; P.xs.bays = Array(6).fill(54.5 / 12); }).R.pcine.spl; near(u.L, 5, 0, 'L2'); near(u.Wmin, 7, 1e-12, 'W2 = 7'); assert.ok(u.ok);
   const nar = bridgeOf(4, P => { P.base.loads.pcjL = 13; }); assert.ok(!nar.R.pcine.spl.ok && nar.R.warns.some(t => /narrower than DB 09 needs for the bar lap, W_min = L \+ T \+ 1\.5 = 13\.00 \+ 0\.5 \+ 1\.5 = 15\.00 in/.test(t)), 'entered L, NOT OK');
-  // X-5 (2026-12-13): a bar other than #5 in a conventional joint, lap blank: L1 = l_dh by AASHTO 5.10.8.2.4a (shared/aashto-hook.js), deck f'c, f_y 60, lambda_rc 1.0
+  // X-5 (2026-12-13): a bar other than #5 in a conventional joint, lap blank: L1 = l_dh by AASHTO 5.10.8.2.4a (shared/aashto-hook.js), deck f'c, f_y 60
   const b6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; }), s6 = b6.R.pcine.spl, fcd = +b6.P.base.mat.fcd, h6 = b6.inp.pcine.hk;
   assert.equal(s6.src, 'aashto'); assert.ok(!b6.R.warns.some(t => /bar lap is not checked/.test(t)));
   const R6 = 3.5 * 0.75, v6 = Math.max(0.45, Math.min(0.65, 0.85 - fcd / 20)), Fh6 = 0.75 * R6 * v6 * fcd, ldb6 = 0.17 * 0.75 * Math.pow((60 - Fh6 / 0.44) / (1.97 * Math.pow(fcd, 0.25)), 2);
-  near(s6.L, Math.max(ldb6 + R6 + 0.375, 6, 6), 1e-9, 'l_dh #6 by hand'); near(h6.Fh, Fh6, 1e-12, 'F_h'); near(s6.Wmin, s6.L + 2, 1e-12, 'W_min = L + 0.5 + 1.5');
-  const Wk6 = W.PSBWorked.loads(b6.inp, b6.R); ['ld.pc.hR', 'ld.pc.hFh', 'ld.pc.hldb', 'ld.pc.hldh', 'ld.pc.Ls'].forEach(id => assert.ok(Wk6.steps.some(s => s.id === id), id));
+  // engineer's hook rule (2026-12-08, as the Retaining Wall): lambda_rc = d_b/c_b (Eq. 5.10.8.2.1c-2, k_tr = 0), c_b = min(2 + 0.375, (6/2)/2) = 1.5 in -> 0.5
+  near(h6.cb, 1.5, 1e-12, 'c_b'); near(h6.lam_rc_h, 0.5, 1e-12, 'lambda_rc'); assert.equal(h6.covSrc, 'default'); assert.equal(h6.ties, false);
+  near(s6.L, Math.max(ldb6 * 0.5 + R6 + 0.375, 6, 6), 1e-9, 'l_dh #6 by hand'); near(s6.L, 22.2135, 5e-4, 'l_dh #6 = 22.21 in (41.43 with lambda_rc = 1.0)'); near(h6.Fh, Fh6, 1e-12, 'F_h'); near(s6.Wmin, s6.L + 2, 1e-12, 'W_min = L + 0.5 + 1.5');
+  const Wk6 = W.PSBWorked.loads(b6.inp, b6.R); ['ld.pc.hR', 'ld.pc.hFh', 'ld.pc.hldb', 'ld.pc.hcb', 'ld.pc.hrc', 'ld.pc.hldh', 'ld.pc.Ls'].forEach(id => assert.ok(Wk6.steps.some(s => s.id === id), id));
+  const c6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; P.base.loads.pcjS = 12; P.base.loads.pcjCov = 3; }).inp.pcine.hk;   // c_b = min(3.375, 3) = 3 -> lambda_rc 0.3 (min)
+  near(c6.cb, 3, 1e-12, 'c_b entered cover'); near(c6.lam_rc_h, 0.3, 1e-12, 'lambda_rc floor 0.3'); assert.equal(c6.covSrc, 'entered');
   const u6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; P.base.loads.pcjUhpc = true; P.xs.bays = Array(6).fill(54.5 / 12); }); assert.equal(u6.R.pcine.spl.L, null); assert.ok(u6.R.warns.some(t => /bar lap is not checked: #6 bars/.test(t)), 'UHPC #6: still not checked');
   const e6 = bridgeOf(4, P => { P.base.loads.pcjBar = 6; P.base.loads.pcjL = 20; }).R.pcine.spl; assert.equal(e6.src, 'entered'); near(e6.L, 20, 0, 'entered L wins');
   const Wk = W.PSBWorked.loads(c.inp, c.R); ['ld.pc.Ls', 'ld.pc.Wmin', 'ld.pc.spl'].forEach(id => assert.ok(Wk.steps.some(s => s.id === id), id));

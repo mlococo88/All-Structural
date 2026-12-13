@@ -12578,3 +12578,10 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - Before: L = none, "not checked". After: L1 = 41.43 in, and the joint-width check is NOT OK for DB 09 widths (13½ to 18 in). Enter L1 for a detailed value with cover, spacing or ties.
 - **How verified:** `node tests/engine/run.mjs psbridge-pcine` (14 tests: the #6 hand check, the steps, UHPC #6 still flagged, an entered L wins, #5 unchanged); smoke `ps-bridge-pcine`; check-syntax.
 - **Saved data (§5):** none (no new key). **Other copies:** none (the hook code is the shared file's).
+- **Update 2026-12-13 (the engineer's hook rule, decided 2026-12-08 for the Retaining Wall, "match AASHTO closest"):** λ_rc is no longer 1.0. It is computed by Eq. 5.10.8.2.1c-2 at the hook, with k_tr = 0: λ_rc = d_b/c_b within 0.3 to 1.0, and c_b = min(cover + d_b/2, s_j/2).
+  - s_j = half the bar spacing s (`base.loads.pcjS`, blank 6 in): the two beams' bars are offset s/2 and interleave in the joint (DB 09 note 1).
+  - Cover: a new editable input `base.loads.pcjCov` (clear cover to the joint bars; blank = 2 in, stated in the worked step). It is a project field with the PS `pcj` prefix; no storage key.
+  - 5.10.8.2.4b: no tie reduction (no ties input); with cover below 2.5 in, the step notes that the hooks need ties.
+  - Two worked steps added: `ld.pc.hcb`, `ld.pc.hrc`.
+  - **#6 at 4 ksi:** c_b = min(2 + 0.375, 3/2) = 1.5 in, λ_rc = 0.75/1.5 = 0.5; ℓ_dh = 38.427(0.5) + 2.625 + 0.375 = **22.21 in** (was 41.43 with λ_rc = 1.0; not checked before this PR). W_min = 24.21 in, still NOT OK for DB 09 joint widths (13½–18 in).
+  - With pcjS 12 in and cover 3 in: c_b = 3, λ_rc = 0.25, raised to 0.3. Pinned in `tests/engine/psbridge-pcine.test.mjs`.
