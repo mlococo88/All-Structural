@@ -2682,19 +2682,21 @@ function pileWidth(I) {
 /* ABPX2 (2026-10-20): rolled HP shapes, AISC Steel Construction Manual 15th Ed. shape database (as in Section Property
    Calculator.html): [A (in²), d, b_f, t_f, t_w (in), I_x (in⁴), Z_x, S_x (in³), r_x (in), I_y (in⁴), Z_y, S_y (in³), r_y (in),
    h/t_w (AISC; h = clear web height less the fillets, the web b of Table 6.9.4.2.1-1; HPAE, 2026-10-20)].
-   Duplicated data (CLAUDE.md §3). */
+   PD-2 (2026-12-13): index 13 held the AISC warping statical moment W_no (in²) instead of h/t_w; it now holds the AISC
+   Shapes Database h/t_w (the same column as the HP rows of Section Property Calculator.html / Steel Beam Design and
+   abutment_calculator.html HP_SHAPES). Duplicated data (CLAUDE.md §3). */
 const HP_AISC = {
-  "HP8X36":[10.6,8.02,8.16,0.445,0.445,119,33.6,29.8,3.36,40.3,15.2,9.88,1.95,15.4], "HP10X42":[12.4,9.7,10.1,0.42,0.415,210,48.3,43.4,4.13,71.7,21.8,14.2,2.41,23.4],
-  "HP10X57":[16.7,9.99,10.2,0.565,0.565,294,66.5,58.8,4.18,101,30.3,19.7,2.45,24.1], "HP12X53":[15.5,11.8,12,0.435,0.435,393,74,66.7,5.03,127,32.2,21.1,2.86,34.2],
-  "HP12X63":[18.4,11.9,12.1,0.515,0.515,472,88.3,79.1,5.06,153,38.7,25.3,2.88,34.6], "HP12X74":[21.8,12.1,12.2,0.61,0.605,569,105,93.8,5.11,186,46.6,30.4,2.92,35.2],
-  "HP12X84":[24.6,12.3,12.3,0.685,0.685,650,120,106,5.14,213,53.2,34.6,2.94,35.6], "HP12X89":[25.9,12.4,12.3,0.72,0.72,693,127,112,5.17,224,56,36.4,2.94,35.9],
-  "HP14X73":[21.4,13.6,14.6,0.505,0.505,729,118,107,5.84,261,54.6,35.8,3.49,47.8], "HP14X89":[26.1,13.8,14.7,0.615,0.615,904,146,131,5.88,326,67.7,44.3,3.53,48.5],
-  "HP14X102":[30.1,14,14.8,0.705,0.705,1050,169,150,5.92,380,78.8,51.4,3.56,49.2], "HP14X117":[34.4,14.2,14.9,0.805,0.805,1220,194,172,5.96,443,91.4,59.5,3.59,49.9],
-  "HP16X88":[25.8,15.3,15.7,0.54,0.54,1110,161,145,6.56,349,68.2,44.5,3.68,57.9], "HP16X101":[29.9,15.5,15.8,0.625,0.625,1300,187,168,6.59,412,80.1,52.2,3.71,58.8],
-  "HP16X121":[35.8,15.8,15.9,0.75,0.75,1590,226,201,6.66,504,97.6,63.4,3.75,59.8], "HP16X141":[41.7,16,16,0.875,0.875,1870,264,234,6.7,599,116,74.9,3.79,60.5],
-  "HP16X162":[47.7,16.3,16.1,1,1,2190,306,269,6.78,697,134,86.6,3.82,61.6], "HP16X183":[54.1,16.5,16.3,1.13,1.13,2510,349,304,6.81,818,156,100,3.89,62.2],
-  "HP18X135":[39.9,17.5,17.8,0.75,0.75,2200,281,251,7.43,706,122,79.3,4.21,74.5], "HP18X157":[46.2,17.7,17.9,0.87,0.87,2570,327,290,7.46,833,143,93.1,4.25,75.3],
-  "HP18X181":[53.2,18,18,1,1,3020,379,336,7.53,974,167,108,4.28,76.5], "HP18X204":[60.2,18.3,18.1,1.13,1.13,3480,433,380,7.6,1120,191,124,4.31,77.7]};
+  "HP8X36":[10.6,8.02,8.16,0.445,0.445,119,33.6,29.8,3.36,40.3,15.2,9.88,1.95,14.2], "HP10X42":[12.4,9.7,10.1,0.42,0.415,210,48.3,43.4,4.13,71.7,21.8,14.2,2.41,18.9],
+  "HP10X57":[16.7,9.99,10.2,0.565,0.565,294,66.5,58.8,4.18,101,30.3,19.7,2.45,13.9], "HP12X53":[15.5,11.8,12,0.435,0.435,393,74,66.7,5.03,127,32.2,21.1,2.86,22.3],
+  "HP12X63":[18.4,11.9,12.1,0.515,0.515,472,88.3,79.1,5.06,153,38.7,25.3,2.88,18.9], "HP12X74":[21.8,12.1,12.2,0.61,0.605,569,105,93.8,5.11,186,46.6,30.4,2.92,16.1],
+  "HP12X84":[24.6,12.3,12.3,0.685,0.685,650,120,106,5.14,213,53.2,34.6,2.94,14.2], "HP12X89":[25.9,12.4,12.3,0.72,0.72,693,127,112,5.17,224,56,36.4,2.94,13.6],
+  "HP14X73":[21.4,13.6,14.6,0.505,0.505,729,118,107,5.84,261,54.6,35.8,3.49,22.6], "HP14X89":[26.1,13.8,14.7,0.615,0.615,904,146,131,5.88,326,67.7,44.3,3.53,18.5],
+  "HP14X102":[30.1,14,14.8,0.705,0.705,1050,169,150,5.92,380,78.8,51.4,3.56,16.2], "HP14X117":[34.4,14.2,14.9,0.805,0.805,1220,194,172,5.96,443,91.4,59.5,3.59,14.2],
+  "HP16X88":[25.8,15.3,15.7,0.54,0.54,1110,161,145,6.56,349,68.2,44.5,3.68,22], "HP16X101":[29.9,15.5,15.8,0.625,0.625,1300,187,168,6.59,412,80.1,52.2,3.71,19],
+  "HP16X121":[35.8,15.8,15.9,0.75,0.75,1590,226,201,6.66,504,97.6,63.4,3.75,15.9], "HP16X141":[41.7,16,16,0.875,0.875,1870,264,234,6.7,599,116,74.9,3.79,13.6],
+  "HP16X162":[47.7,16.3,16.1,1,1,2190,306,269,6.78,697,134,86.6,3.82,11.9], "HP16X183":[54.1,16.5,16.3,1.13,1.13,2510,349,304,6.81,818,156,100,3.89,10.5],
+  "HP18X135":[39.9,17.5,17.8,0.75,0.75,2200,281,251,7.43,706,122,79.3,4.21,18.2], "HP18X157":[46.2,17.7,17.9,0.87,0.87,2570,327,290,7.46,833,143,93.1,4.25,15.6],
+  "HP18X181":[53.2,18,18,1,1,3020,379,336,7.53,974,167,108,4.28,13.6], "HP18X204":[60.2,18.3,18.1,1.13,1.13,3480,433,380,7.6,1120,191,124,4.31,12.1]};
 // the table row of shape when d, b_f, t_f, t_w are exactly its dimensions (else null: an edited or corroded section is computed)
 function hpAiscRow(shape, d, bf, tf, tw) {
   const T = shape && HP_AISC[shape];
@@ -20220,7 +20222,7 @@ function App() {
       /*#__PURE__*/React.createElement(RptHeading, { n: "1", title: "Section & local buckling classification", code: "AASHTO 6.9.4.2.1 \u00b7 Table 6.9.4.2.1-1" }),
       /*#__PURE__*/React.createElement(Calc, { label: "Gross area", eq: `A_g = ${fmt(hp.A,2)}\\ \\text{in}^2`, note: hp.tab ? "AISC tabulated, " + hp.tab + " (three rectangles: " + fmt(hp.calc.A, 2) + " in\u00b2)" : "rectangular idealization" }),
       /*#__PURE__*/React.createElement(Calc, { label: "Flange slenderness", eq: `\\lambda_f=\\dfrac{b_f/2}{t_f}=${fmt(hp.flange_bt,2)}`, result: `\\lambda_r=0.56\\sqrt{E/F_y}=${fmt(hs.flange_lr_comp,2)}`, cite: hs.flangeSlender ? "slender" : "nonslender" }),
-      /*#__PURE__*/React.createElement(Calc, { label: "Web slenderness", eq: `\\lambda_w=\\dfrac{h}{t_w}=${fmt(hp.web_htw,2)}`, result: `\\lambda_r=1.49\\sqrt{E/F_y}=${fmt(hs.web_lr_comp,2)}`, cite: hs.webSlender ? "slender" : "nonslender" }),
+      /*#__PURE__*/React.createElement(Calc, { label: "Web slenderness", eq: `\\lambda_w=\\dfrac{h}{t_w}=${fmt(hp.web_htw,2)}`, result: `\\lambda_r=1.49\\sqrt{E/F_y}=${fmt(hs.web_lr_comp,2)}`, cite: hs.webSlender ? "slender" : "nonslender", note: hp.tab ? "h/t_w as tabulated by AISC for " + hp.tab + " (h = clear web height less the fillets; PD-2)" : "h = d \u2212 2t_f (rectangular idealization)" }),
       hs.anySlender ? /*#__PURE__*/React.createElement("div", null,   // HPAE: the full effective-width method (6.9.4.2.2b), F_cr = F_y (soil-braced)
         hs.aeDet && hs.aeDet.fl && /*#__PURE__*/React.createElement(Calc, { label: "Flange (one edge)", eq: `F_{el}=\\left(c_2\\dfrac{\\lambda_r}{b/t}\\right)^2F_y=\\left(1.49\\dfrac{${fmt(hs.aeDet.fl.lr,3)}}{${fmt(hs.aeDet.fl.bt,3)}}\\right)^2(${fmt(hs.Fy,0)})=${fmt(hs.aeDet.fl.Fel,2)}\\ \\text{ksi};\\; b_e=b\\left[\\left(1-0.22\\sqrt{F_{el}/F_{cr}}\\right)\\sqrt{F_{el}/F_{cr}}\\right]=${fmt(hs.aeDet.fl.b,3)}\\,[(1-0.22\\times${fmt(hs.aeDet.fl.r,4)})(${fmt(hs.aeDet.fl.r,4)})]=${fmt(hs.aeDet.fl.be,4)}\\ \\text{in}`, cite: "Eqs. 6.9.4.2.2b-2, -4; Table 6.9.4.2.2b-1 (c₁ 0.22, c₂ 1.49)" }),
         hs.aeDet && hs.aeDet.wb && /*#__PURE__*/React.createElement(Calc, { label: "Web (rolled I)", eq: `F_{el}=\\left(1.31\\dfrac{${fmt(hs.aeDet.wb.lr,3)}}{${fmt(hs.aeDet.wb.bt,3)}}\\right)^2F_y=${fmt(hs.aeDet.wb.Fel,2)}\\ \\text{ksi};\\; b_e=${fmt(hs.aeDet.wb.b,3)}\\,[(1-0.18\\times${fmt(hs.aeDet.wb.r,4)})(${fmt(hs.aeDet.wb.r,4)})]=${fmt(hs.aeDet.wb.be,4)}\\ \\text{in}`, cite: "Eqs. 6.9.4.2.2b-2, -4; Table 6.9.4.2.2b-1 (c₁ 0.18, c₂ 1.31)" }),

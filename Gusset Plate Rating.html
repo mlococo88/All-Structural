@@ -4177,19 +4177,8 @@ function gprModel() {
       foot: `${mt.projectName || ''}, ${mt.joint || ''} (Gusset Plate Rating)` },
     sections: secs };
 }
-/* GPPDF: the model given to "Save PDF" is a copy of the Report tab's model in which each step's TeX control space "\ " is written "~"
-   (the same space in KaTeX and MathJax). shared/report-pdf.js splits a long equation before an operator and trims each part, which
-   leaves a lone "\" where a control space stood before the operator ("…\ \times 2…"); that part could not be set or written as text.
-   The screen report is not changed. */
-function gprPdfModel(M) {
-  const sp = t => typeof t === 'string' ? t.replace(/(^|[^\\])((?:\\\\)*)\\ /g, '$1$2~') : t;
-  const item = it => it && it.type === 'steps' && Array.isArray(it.steps) ? { ...it, steps: it.steps.map(st => ({ ...st, sym: sp(st.sym), eq: sp(st.eq), sub: sp(st.sub) })) } : it;
-  return { ...M, sections: (M.sections || []).map(sc => ({ ...sc, subs: (sc.subs || []).map(sb => ({ ...sb, items: (sb.items || []).map(item) })) })) };
-}
-/* GPPDF: this page's MathJax (the other tabs) keeps its glyphs in one global cache, so an equation it sets for the PDF would point
-   (<use>) at glyphs outside its own SVG, which svg2pdf cannot follow. "Save PDF" switches the page's MathJax to writing each glyph as
-   a path (fontCache "none") before shared/report-pdf.js sets the equations; equations on screen look the same either way. */
-document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rpdf="go"]') && window.MathJax && MathJax.startup && MathJax.startup.output && MathJax.startup.output.options) MathJax.startup.output.options.fontCache = 'none'; }, true);
+/* GPR-2 (2026-12-13): the Save PDF workarounds of GPPDF (gprPdfModel: the TeX control space "\ " written "~"; a capture-phase click
+   handler switching the page's MathJax to fontCache "none") were removed: shared/report-pdf.js does both itself since RPFIX (2026-12-08). */
 async function renderReport2Tab() {
   const host = $('#tab-report2'); if (!host) return;
   if (!window.SharedReport || !window.SharedSteps) { host.innerHTML = `<div class="alert fail"><b>shared/report.js or shared/steps.js is not loaded:</b> keep the shared folder next to this file.</div>`; return; }
@@ -4202,7 +4191,7 @@ async function renderReport2Tab() {
   GPRP.doc = GPRP.api.doc;
   /* GPPDF (2026-12-08, as Steel and PS Bridge PDFX): "Save PDF" after Print report, the same report model as a PDF with bookmarks of the
      § sections and subsections, contents with page numbers and the "see §" links (shared/report-pdf.js); display only */
-  if (window.SharedReportPdf) SharedReportPdf.attach(host, gprPdfModel(M), { file: String(P.meta.projectName || P.meta.joint || 'gusset').replace(/[^\w.-]+/g, '_') + '-report' });
+  if (window.SharedReportPdf) SharedReportPdf.attach(host, M, { file: String(P.meta.projectName || P.meta.joint || 'gusset').replace(/[^\w.-]+/g, '_') + '-report' });
   if (sc) sc.scrollTop = keep;
 }
 document.addEventListener('change', e => {
