@@ -32,6 +32,9 @@ try {
       secs: [...T.querySelectorAll('.rp-doc h2.rp-h1')].map(h => h.textContent.replace(/\s+/g, ' ').trim()), subs: T.querySelectorAll('.rp-doc h3.rp-h2').length }; });
   assert.equal(s1.go, 'Save PDF'); assert.ok(s1.afterPrint, 'after Print report'); assert.equal(s1.libs, false, 'no library before use');
   console.log(`ok   "Save PDF" in the report bar; ${s1.secs.length} sections, ${s1.subs} subsections`);
+  // the start chooser's autosave stamp (shared/projects-ui.js: every 3 s, key bridgeSuite.v1.projectsUI.spread-footing.start) is written
+  // after load, not by Save PDF: wait for it so the key set taken just before the click is the page's own
+  await p.waitForFunction(() => localStorage.getItem('bridgeSuite.v1.projectsUI.spread-footing.start') !== null, null, { timeout: 15000 }).catch(() => {});
   const ls0 = await lsKeys(p);
   const dlP = p.waitForEvent('download', { timeout: 900000 });
   await p.click('#tab-report [data-rpdf="go"]');
@@ -54,7 +57,7 @@ try {
   assert.deepEqual(wrong, [], 'each bookmark page holds its title');
   console.log(`ok   outline: ${tree.length} sections, ${s1.subs} subsections, each on its page; PageMode UseOutlines`);
   await doc.destroy();
-  assert.deepEqual(await lsKeys(p), ls0, 'no localStorage key written by the PDF');
+  assert.deepEqual(await lsKeys(p), ls0, 'no localStorage key written by the PDF (keys just before vs just after Save PDF)');
   assert.deepEqual(errs, [], 'console errors');
   console.log('ok   no localStorage key written; no console errors\nall passed');
 } finally { await b.close(); }

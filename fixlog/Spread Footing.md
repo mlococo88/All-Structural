@@ -9179,7 +9179,7 @@ index 32153e4..953d349 100644
 - **Check case (default project, `node tests/smoke/spread-footing-report-pdf.mjs --keep <dir>`, text read with pdf.js):** 90 pages, 859 equations (all set by MathJax), 1.31 MB, no warnings; outline 13 sections / 49 subsections, each bookmark on the page of its title; "6ey/L" (not "6eγ/L"); the five "?" in the text are the report's own ("Slender (k ℓ_u/r > 22)?", "Slender?"). No localStorage key written; no console errors.
 - **Test:** new `tests/smoke/spread-footing-report-pdf.mjs`.
 - **Saved data (§5):** none (no key, no field). **Governing provision / formulas / units:** none changed. **Other copies:** none.
-- **Noted, not changed:** the shear lines print "φVᵨ" on screen (U+1D68, the subscript rho, in `\u03c6V\u1d68` / `\u03c6v\u1d68`), so the PDF prints "φVρ"; the intended symbol is probably φV_n (display only; raised in pending/Spread Footing.md).
+- **Shear labels:** the "φVᵨ" / "φvᵨ" figure labels (U+1D68) were fixed separately to φV_c / φv_c (SFVC, #2068).
 
 ## 2026-12-13 — SFVC: the shear figures' "φVᵨ" / "φvᵨ" labels → φV_c / φv_c   [display only; no computed result changes]
 - **Problem:** two figure captions wrote the design shear strength with U+1D68 (the subscript rho): "φVᵨ = … k" (one-way shear figure) and "φvᵨ = … psi" (punching figure); the PDF copy prints them "φVρ". The values are the concrete shear strengths: `des.phiV` (the report calls it φV_c, e.g. "the code value is φV<sub>c</sub> … (reported here: des.phiV)") and `pu.phiVc` (the report's DCR step `\frac{v_{u}}{\phi v_{c}}`). Unicode has no subscript c, so the c is an SVG subscript (`<tspan baseline-shift="sub">`), which shared/report-pdf.js draws as its own piece (its tspan handling).
