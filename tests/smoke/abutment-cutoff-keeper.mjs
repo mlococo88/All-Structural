@@ -23,6 +23,9 @@
 //     ℓ_d = max(12, 14.784) = 14.784 in; hook R_h = 3.75/2 + 0.3125 = 2.1875, ν 0.65, F_h = 0.625(2.1875)(0.65)(4) = 3.5547 kip,
 //     ℓ_db = 0.17(0.625)((60 − 11.467)/2.786)² = 32.244, ℓ_dh = 32.244(0.3) + 2.1875 + 0.3125 = 12.173 in; block h − c = 10 in: D/C 1.2173 (FAILS);
 //     seat 18 in: 0.6763. h = 18 in: block 16 in, D/C 0.7608. Without h / embedment: no new dashboard rows, two notes.
+//   New-project defaults (engineer decision 2026-12-08, the default keeper opens passing): h = 15 in, a_h = 6 in, seat embedment 18 in:
+//     flexure 72.75/98.727 = 0.7369, min. steel 13.965/88.854 = 0.1572, block 12.173/13 = 0.9364, seat 0.6763, shear friction 0.6759 (all pass).
+//     A keeper saved before AB-4 (no h key) opens with h = a_h = embedment = 0 (not entered): no new rows, results unchanged.
 //   Off (the default) and an old save without the inputs: LAST_R identical.
 import path from 'path';
 import { openPage, REPO } from '../lib.mjs';
@@ -56,6 +59,9 @@ const r = await o.p.evaluate(() => {
   S.keeper.Vu = 0; S.keeper.b = 18; S.keeper.n = 6;
   S.seismic.on = true; recalcAll(); K = LAST_R.keeper; out.k.ee = K.eeT; out.k.govEE = K.gov;
   renderTabContent('tab-struct'); out.k.panel = !!document.querySelector('[data-cid="o-str-keeper"]');
+  out.newDef = [S.keeper.h, S.keeper.ha, S.keeper.emb, dash('keeperFlex'), dash('keeperFlexMin'), dash('keeperDevB'), dash('keeperDevS'), dash('keeper')];
+  { const sv = JSON.parse(JSON.stringify(S)); ['h', 'ha', 'nT', 'cov', 'endB', 'emb', 'endS'].forEach(k => delete sv.keeper[k]); S = abutMergeState(sv); migrate(); recalcAll();
+    out.oldKeeper = [S.keeper.h, S.keeper.ha, S.keeper.emb, S.keeper.cov, S.keeper.endB]; }
   out.ab4none = LAST_R.dash.filter(d => /^keeper(Flex|Dev)/.test(d.id)).length;
   S.keeper.h = 12; S.keeper.emb = 18; S.seismic.on = false; recalcAll(); K = LAST_R.keeper;
   out.ab4 = { d: K.flex.dK, a: K.flex.aK, phi: K.flex.phiF, Mn: K.flex.Mn, gov: K.flex.gov.k, Mu: K.flex.gov.Mu, flex: dash('keeperFlex'), min: dash('keeperFlexMin'), Mcr: K.flex.Mcr,
@@ -90,7 +96,10 @@ check(near(r.kOld.Vraw, 143.52, 1e-9) && r.kOld.gov === 'conn' && r.kOld.phiK ==
 check(r.kEnt.gov === 'ent' && near(r.kEnt.phiK, 0.9, 1e-12) && near(r.kEnt.dc, 150 / 129.168, 1e-9), 'entered 150 kip: strength φ = 0.90, D/C 1.1613: ' + r.kEnt.dc);
 check(near(r.k.ee, 87.3, 1e-9) && r.k.govEE === 'conn', 'Extreme Event I: EQ_sup,t = 87.3 kip');
 check(r.k.panel, 'Tab 5 §5.6b shown');
-{ const a = r.ab4; check(r.ab4none === 0, 'AB-4: no flexure / development rows until h and the embedment are entered');
+{ const a = r.ab4, n = r.newDef; check(n[0] === 15 && n[1] === 6 && n[2] === 18 && near(n[3], 72.75 / 98.72702, 1e-5) && near(n[4], 13.965 / (0.9 * 98.72702), 1e-5) && near(n[5], 12.17312 / 13, 1e-4) && near(n[6], 12.17312 / 18, 1e-4) && near(n[7], 145.5 / 215.28, 1e-9) && n.slice(3).every(x => x <= 1),
+    'AB-4: new-project keeper h 15, a_h 6, embedment 18 in opens passing: ' + JSON.stringify(n));
+  check(JSON.stringify(r.oldKeeper) === JSON.stringify([0, 0, 0, 2, 'hook']), 'AB-4: a keeper saved before AB-4 opens with h, a_h, embedment not entered: ' + JSON.stringify(r.oldKeeper));
+  check(r.ab4none === 0, 'AB-4: no flexure / development rows until h and the embedment are entered');
   check(near(a.d, 21.6875, 1e-9) && near(a.a, 0.911765, 1e-5) && a.phi === 0.9 && near(a.Mn, 98.72702, 1e-4), 'AB-4 flexure: d 21.6875, a 0.9118, φ 0.90, M_n 98.727 kip-ft: ' + JSON.stringify([a.d, a.a, a.phi, a.Mn]));
   check(a.gov === 'conn' && near(a.Mu, 145.5, 1e-9) && near(a.flex, 145.5 / 98.72702, 1e-5) && near(a.flex6, 72.75 / 98.72702, 1e-5), 'AB-4: connection force at a_h = 12 in, D/C 1.4738 (fails); a_h = 6 in 0.7369: ' + [a.flex, a.flex6]);
   check(near(a.Mcr, 74.09664, 1e-4) && near(a.min, 27.93 / (0.9 * 98.72702), 1e-5), 'AB-4 min. steel: M_cr 74.097, 1.33·21 = 27.93, D/C 0.3143');

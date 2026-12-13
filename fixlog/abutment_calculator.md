@@ -17936,9 +17936,13 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
   - Hook: R_h = 2.1875, ν = 0.65, F_h = 0.625(2.1875)(0.65)(4) = 3.555 kip, ℓ_db = 0.17(0.625)[(60 − 11.467)/2.786]² = 32.24, ℓ_dh = 32.24(0.3) + 2.1875 + 0.3125 = 12.17 in.
   - Block: 12 − 2 = 10 in, **D/C 1.217 (fails)**. Seat: 18 in, D/C 0.676. With h = 18 in: block D/C 0.761.
   - **So the default keeper passes shear friction (0.676) but does not pass the new checks unless the force acts within 8.14 in of the interface and h ≥ 14.17 in.**
+- **New-project defaults (engineer decision 2026-12-08: the default keeper opens passing):** `defaultState` keeper `h:15, ha:6, emb:18`. The other keeper defaults are unchanged (18 × 24 in, 6 #5, hooks, cover 2 in).
+  - Why these values: the hooks need h ≥ 12.17 + 2 = 14.17 in, so h = 15 in. The 145.5 kip connection force must act within 8.14 in, so a_h = 6 in, about the bearing level.
+  - Default D/Cs, before (no new checks) → after: shear friction 0.676 → 0.676; flexure — → 72.75/98.727 = **0.737**; minimum steel — → 13.965/88.854 = **0.157**; block development — → 12.17/13 = **0.936**; seat development — → 12.17/18 = **0.676**. All pass.
+- **Saved keepers (§5):** a keeper saved before AB-4 (no `h` key) opens with h = a_h = embedment = 0 ("not entered"; migration anchor `AB-4 (2026-12-13): a keeper saved before AB-4`). Its results are unchanged and no new rows appear until the values are entered (smoke).
 - **How verified:**
   - `node tests/smoke/abutment-cutoff-keeper.mjs`: the new hand values; LAST_R identical when off and for an old save.
   - Smokes abutment-brg-front, -elevations, -fr-ws-sub, -pile-mat-level, -rx-table, -stem-shelf.
   - Browser: Tab 5 §5.6b and the Report render with 0 KaTeX errors.
   - `node tests/check-syntax.mjs`.
-- **Saved data (§5):** additive keeper keys with "not entered" defaults; no key renamed. The Input ID of a project with the keeper on changes (the known AB-12 limit); a project with it off is unchanged. **Other copies:** the hook / development form is also in the stem dowel check (ABCHK) of this tool; it is not changed.
+- **Saved data (§5):** additive keeper keys; a saved keeper gets "not entered" values, a new project 15 / 6 / 18 in; no key renamed. The Input ID of a project with the keeper on changes (the known AB-12 limit); a project with it off is unchanged. **Other copies:** the hook / development form is also in the stem dowel check (ABCHK) of this tool; it is not changed.
