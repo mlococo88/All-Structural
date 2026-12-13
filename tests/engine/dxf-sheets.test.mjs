@@ -38,6 +38,9 @@
 //    first (every entity of every sheet, relative to its drawing's corner): only those 2 sheets changed. Paper B unchanged.
 //    CAD-4 (2026-12-13) re-recorded every sheet (RECORD_DXF=1; also dxf-sheets-off.json, RECORD_DXF_OFF='*'): paper D only, every text at
 //    least 0.125 in plotted and the sheets relaid out to fit (104 paper-D entries changed); every paper-B entry hashed as before (0 of 288).
+//    CAD-5 (2026-12-13) re-recorded every sheet (RECORD_DXF=1; also dxf-sheets-off.json, RECORD_DXF_OFF='*'): paper B only, every text at
+//    least 0.125 in plotted and the B sheets relaid out to fit (207 paper-B entries changed, 32 added: the new sheets); every paper-D entry
+//    hashed as before (0 changed).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).
@@ -176,7 +179,7 @@ test('SBFLIP: plan and erection sheets have G1 at the top; support lines at the 
 // drawing, notes and tables; not the title block) has no line through a text and no text over a text (tests/engine/overlap.mjs) and
 // fits its drawing area (s.over false); on B the plan and the section are numbered sheets "(1 OF n)" … with the drawing alone on the
 // first at a standard scale of the list, the continuation sheets at the same scale. Hand check: built-in project on B: the section
-// fits at 1/4" = 1'-0" (1:48: the drawing about 12.3 x 4.6 in in the 14.75 x 6.45 in area) and the plan at 1" = 30'-0" (1:360).
+// fits at 1/4" = 1'-0" (1:48: the drawing about 12.3 x 4.6 in in the 14.75 x 6.45 in area) and the plan at 1" = 40'-0" (1:480; 1:360 before CAD-5, 0.125 in text).
 test('SBTXT: framing plan and typical section, papers D and B: no line through a text, no text over a text, every sheet fits', () => {
   const cases = [...projects(), ['11 girders, shallow', p11s()]];
   for (const sk of [0, 30]) { const P = J(M.defaultProject()); P.xs.skews = P.xs.skews.map(() => sk); P.framing = { ...M.defaultFraming(), splices: [82, 278] }; cases.push([`built-in ${sk}° 2 splices`, P]); }
@@ -195,7 +198,7 @@ test('SBTXT: framing plan and typical section, papers D and B: no line through a
     }
   }
   assert.deepEqual(bad, [], bad.slice(0, 20).join('\n'));
-  assert.equal(ks['built-in|B|sec'], 48, 'built-in B section 1/4" = 1\'-0"'); assert.equal(ks['built-in|B|plan'], 360, 'built-in B plan 1" = 30\'-0"');
+  assert.equal(ks['built-in|B|sec'], 48, 'built-in B section 1/4" = 1\'-0"'); assert.equal(ks['built-in|B|plan'], 480, 'built-in B plan 1" = 40\'-0" (CAD-5: 0.125 in text; was 1" = 30\'-0")');
   assert.equal(ks['built-in|D|sec'], 24, 'built-in D section at 1/2" = 1\'-0" (CAD-3: the notes and tables under it; was 3/8" = 1\'-0")'); assert.equal(ks['built-in|D|plan'], 240, 'built-in D plan unchanged (1" = 20\'-0")');
   console.log(`       ${n} plan and section sheets (${cases.length} projects, papers D and B): no line through a text, no text over a text, all fit (B section 1:${ks['built-in|B|sec']}, plan 1:${ks['built-in|B|plan']})`);
 });

@@ -6,7 +6,10 @@
 // Check (built-in project, results on; and with end/intermediate diaphragms):
 //   paper D: 22 sheets, no text under 0.125 in (main: 3786 / 3837 texts under it), every sheet fits its scale (none "over"),
 //            no more than 8 text-on-text overlaps in the set (main: 3; the rest are listed in pending/steel-bridge.md);
-//   paper B: 60 / 62 sheets as before, the smallest text still 0.06 in (no floor on B).
+//   paper B (CAD-5, 2026-12-13, the engineer: "Yes for the 11x17"): every text at least 0.125 in too (main: smallest 0.06 in), every
+//            sheet fits (main: none over for these two; 16 of 393 over in six project files before, 105 with the floor alone), 60 / 62
+//            sheets before, 68 / 71 after (tables continued, the cover and the splice / diaphragm details on more sheets), no more
+//            than 17 text overlaps in the set (main: 8 / 8).
 import assert from 'node:assert/strict';
 import { test } from './harness.mjs';
 import { FILES } from './gfx-fixture.mjs';
@@ -15,7 +18,7 @@ import { textBoxes, textOverlaps } from './overlap.mjs';
 
 const W = loadShared(...FILES.slice(0, 8), 'barrier.js', 'railings.js', ...FILES.slice(8)), M = W.SBDModel, CF = W.SBDCrossframes, X = W.SharedDxf, J = o => JSON.parse(JSON.stringify(o));
 const projects = () => { const P2 = J(M.defaultProject()); P2.crossframes = { ...J(M.defaultCrossframes()), dia: { ...J(CF.DEF.dia), on: 'yes', shape: 'C12x20.7' } };
-  return [['built-in', M.defaultProject(), 60], ['built-in with diaphragms', P2, 62]]; };
+  return [['built-in', M.defaultProject(), 68], ['built-in with diaphragms', P2, 71]]; };
 const sheetTexts = (B, s) => textBoxes({ ...B.D, E: B.D.E.slice(s.i0, s.iC) }, X);
 
 test('CAD-4: paper D, every text at least 0.125 in plotted, every sheet fits', () => {
@@ -32,12 +35,15 @@ test('CAD-4: paper D, every text at least 0.125 in plotted, every sheet fits', (
   }
 });
 
-test('CAD-4: paper B unchanged (no 0.125 in floor)', () => {
+test('CAD-5: paper B (11 x 17), every text at least 0.125 in plotted, every sheet fits', () => {
   for (const [name, P, nB] of projects()) {
     const G = W.SBDDrawings.model(P), B = W.SBDSheets.build(G, W.SBDSheets.results(P, G), { paper: 'B', date: '2026-12-13' });
     assert.equal(B.sheets.length, nB, `${name}: ${nB} sheets`);
-    const minH = Math.min(...B.sheets.map(s => Math.min(...sheetTexts(B, s).map(b => b.hh / s.k))));
-    assert.ok(Math.abs(minH - 0.06) < 1e-6, `${name}: smallest text ${minH}`);
-    console.log(`       ${name}: paper B ${B.sheets.length} sheets, smallest text ${minH.toFixed(3)} in`);
+    let minH = Infinity, ov = 0;
+    B.sheets.forEach(s => { sheetTexts(B, s).forEach(b => { const hp = b.hh / s.k; minH = Math.min(minH, hp); assert.ok(hp >= 0.125 - 1e-6, `${name} ${s.id}: "${b.s || b.t}" ${hp.toFixed(4)} in`); });
+      assert.ok(!s.over, `${name} ${s.id} (${s.title}): fits at 1:${s.k}`);
+      ov += textOverlaps({ ...B.D, E: B.D.E.slice(s.i0, s.iC) }, X).length; });
+    assert.ok(ov <= 17, `${name}: ${ov} text overlaps`);
+    console.log(`       ${name}: paper B ${B.sheets.length} sheets, smallest text ${minH.toFixed(4)} in, ${ov} text overlaps`);
   }
 });

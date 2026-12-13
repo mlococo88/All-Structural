@@ -14987,3 +14987,81 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   1:360 (30.19 x 16.70 in; at 1:240 the tables beside it are 32.2 in wide, under it 20.7 in tall). All six projects: 112 sheets, none over (an 18-girder erection sheet 1:96 as before).
 - Plan scale (sb-mdsty3, 10 girders at 5 ft, 60 ft span at 27°): before 1:48 with the tables beside the plan (29.93 x 13.89 in); after,
   at 1:48 the plan alone is 22.83 in wide and with the tables 32.98 in (> 31.75 in), so 3/16" = 1'-0" (1:64), 28.52 x 11.66 in.
+
+## 2026-12-13 — CAD-5 — Drawings: every text on the paper B (11 x 17) sheets at least 0.125 in plotted   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-13), after CAD-4 (paper D): "Yes for the 11x17". Paper B kept a 0.10 in base (`TXB = 0.10`, notes 0.08 in, small
+  notes 0.07 in, diagram values 0.06 in); built-in project, paper B: 60 sheets, smallest text 0.06 in.
+- Raising the base alone left 105 of the 443 B sheets of the six scratch projects wider or taller than the 14.75 x 7.75 in drawing
+  area at every scale, so each such sheet kind was relaid out (below).
+### Where / before / after
+- `engine/sheets.js`:
+  - `const STX = 0.125, TMIN = 0.125, TXB = 0.10;` → `TXB = 0.125`.
+  - `sheetD`: `function sheetD(D, on) { if (!on) return D; D.txt0 = STX; D.th = …` → `function sheetD(D, on) { D.pB = !on;
+    D.txt0 = on ? STX : TXB; D.th = …` (the 0.125 in floor on both papers; `D.pB` marks a paper B drawing for the layout changes).
+  - `elev`: the camber tables beside the drawing stay paper D only (`if (D.th && !part)` → `if (D.th && !part && !D.pB)`).
+  - `detKit` `layout`: the gap `(D.th ? 7 : 10) * h` → `(D.th && !D.pB ? 7 : 10) * h`; on paper B the row's spare width shared among
+    the views and each view centred in its share. `wt`: the B wrap measured at `D.th(0.8 h)`.
+  - new `colSplit(b, aw)` (used first in `blockPages`: `blocks = blocks.flatMap(b => b.t === 'table' ? colSplit(b, aw) : [b])`): a
+    table wider than the area first has its widest columns' cells wrapped (breaks after ", " or a space; continuation rows blank in
+    the other columns), else is split into groups of columns, column 1 repeated, the later groups titled "(CONTINUED)".
+  - `cover`: paper B, where the cover does not fit at 1:1, two sheets "COVER AND SHEET INDEX (1 OF 2)" / "(2 OF 2)" (`C.part` 1 / 2,
+    index rows 1 to `C.m` on the first, `C.m` the most that fit); the index columns and the DRAWINGS NOT IN THIS SET table through
+    `colSplit`.
+  - typical section (paper B): where the section with its callouts does not fit at 1:12 or smaller scale, the callouts are keyed:
+    numbered "(1)", "(2)" … in order across the section (`DW().section` options `keyed`, `keyedOut`), their texts first on the
+    section's second sheet as "KEYED NOTES (TYPICAL SECTION)". Paper D as before.
+  - `gsecView` (paper B): the second table right of the section where the two tables are wider than the area, else under the first.
+  - `splice`: the note under each detail wrapped to the drawing's width (at least 9 in); `splDet`: where section A-A and the flange bolt
+    detail do not fit one B sheet, each on its own (`C.part` 'detA' / 'detB').
+  - `plot` (diagrams): the plot title wrapped to the plot's length (at least 9 in), lines 1.4 h apart upward; `key(…, nL)` raised by the
+    added lines.
+  - `fat`: tables moved unchanged into `fatTabs(C)`; paper B where the sheet does not fit at 1:1, the two tables through
+    `blockPages` (`addParts('fat', …)`).
+  - `overhang` (B): the DESIGN LOADS note wrapped to 9 in, the CHECK note raised by its added lines. `ts` (B): the plate note wrapped
+    to the detail's share of the row. Standard details 4 (B): the stud note in lines 46 characters wide.
+  - shear connectors (B): split test `!(fitK(sc, {}, 3) <= 24)` → `!((fitK(sc, {}, 3) || Infinity) <= 24)` (a sheet that fitted no
+    scale returned null, and `null <= 24` is true, so it was never split).
+  - diaphragm details (B): `cfPartsB()`, per bay depth group the elevation and the A / B and C / D detail pairs, a pair that does not
+    fit 1:4 as single views; `cf` draws only group `C.cfg` where given.
+- `engine/drawings.js`:
+  - `plan` (B): the two notes in lines no wider than the plan (at least 9 in), upward. `section0` (B): the "SECTION AT CL BRG. …" note
+    wrapped to the section width (at least 6 in).
+  - `appDraw(G, D, xL, xR, yTop)` → `appDraw(G, D, xL, xR, yTop, opt)`: keyed callouts (above); on B each callout wrapped to a fraction
+    of the deck width (90, 75, 60, 50 or 40 %: the fewest rows whose drawing is no wider than 11.5 in, else 40 %), a callout taking as
+    many rows as it has lines; rows 1.9 h → 1.6 h apart on B. Paper D: one line each, the same placement tests as before.
+  - `chainFit(D, l, pts, y, dir, o)`: new option `o.xr = [x0, x1]` (the framing plan on paper B only; `o.xr` undefined elsewhere, so paper D
+    and the typical section as before):
+    - a run whose "n@s = total" does not fit on one line: `n@s` over the dimension line and `= total` under it (1.1 h below) where the
+      wider of the two fits the run; the chain's edge then includes the lower text (`lo`);
+    - a text still not fitting goes on a row as before, but "n@s = total" on two lines 1.5 h apart (rows r and r + 1), rows 0 to 2
+      only within `o.xr`, then each row within `o.xr` first, else anywhere (was: every row anywhere). Same-row test
+      `p.r === r` → `p.r < r + n && r < p.r + p.n` (identical for one line).
+    - `plan`: `xr = [xMin, max(plan's right end, xMin − 14 h − width of "INTERMEDIATE <BW>" at 0.75 h + 14.5 k)]` (right of the CL-CL
+      dimension, within the sheet less the room left of the plan), passed to the three chains.
+  - `plan` (B): girder labels where two girders are closer than 1.3 h: every second label `+ max label width + 1.5 h` further right
+    (`gSt`). Top-flange labels of G1 with no clear place under or over G1: tried in the band over the cross-frame chain
+    (`C1.edge + (0.35 + 1.1 q) h`, under the span dimensions) with a leader from the segment under the label; where none is clear the
+    label is left off and the note "TOP FLANGES, … SQUARE = BEARING." ends "WHERE A TOP FLANGE IS NOT LABELED, ITS SIZE IS ON THE GIRDER
+    ELEVATION." (paper D: the label drawn at its first place as before).
+- `engine/sheets.js` `weld(…, o)`: new `o.cmp = { lead, L }`: the leader `lead` and the line `L` long, the symbol mid-line, no size
+  text. Typical section (paper B): where the bay beside the girder (centre to centre less half of each web) is under 8.4 h, `cmp =
+  { lead: 0.1875 bay, L: 0.5625 bay }` and the weld size at the start of its note (`3/8" FLANGE-TO-WEB, TOP`), placed by the note
+  search as before (11 girders at 4 ft at 1:96: the size text, 8 h from the web, crossed the next girder's web).
+- `ui/drawings.js`: the DXF note states the 0.125 in minimum on paper B and each layout change.
+- Tests: `sb-cad4-text` test 2 now checks paper B (every text ≥ 0.125 in, every sheet fits, the sheet counts); `dxf-sheets` SBTXT the
+  built-in B plan 1:360 → 1:480; `sb-diafl` the connection plate view on the last diaphragm sheet (4 of 4, was 3 of 3);
+  `sb-leader-arrows` the arrowhead base 0.125 in on B too; smoke `steel-bridge-drawings-select` ticks sheets 3, 5, 6 (sheet 2 on B is
+  now the cover's second sheet, whose index lists every title). DXF baselines re-recorded (`dxf-sheets.json`, `dxf-sheets-off.json`):
+  207 paper-B entries changed, 32 added (the new sheets), 0 paper-D entries changed.
+### Check case (`tests/engine/sb-cad4-text.test.mjs`; scratch measure over the built-in project, with diaphragms, and 4 project files)
+- Built-in project, paper B: before 60 sheets, smallest text 0.06 in; after 68 sheets, smallest text 0.1250 in, none over the drawing
+  area, 17 text-on-text overlaps (before 8). With diaphragms: 62 → 71 sheets, smallest 0.1250 in, 16 overlaps.
+- All six projects, paper B: 444 sheets, 0 over, 0 texts under 0.125 in; 65 overlaps (95 before at 0.10 in).
+- Framing plans of the SBTXT cases on B (built-in at 0°, 28° and 30° skew, with splices, 11 girders, a 3-girder project): every sheet
+  fits, no line through a text, no text over a text. Built-in: 1" = 30'-0" → 1" = 40'-0" (1:480; at 1:360 the plan with its texts is
+  15.6 in wide, over 14.75 in).
+- Scales that changed (built-in, paper B): framing plan 1:360 → 1:480 (above); girder sections 1:16 → 1:32; field splice details 1:12 → 1:16
+  (section A-A and the bolt detail on sheets of their own); overhang and bearing stiffeners 1:12 → 1:16; standard details 1:16 → 1:24;
+  shear connectors 1:12 on one sheet → the detail at 1:3 plus a table sheet. New sheets: cover 2 of 2, summary / reactions /
+  shear connector table continuation sheets.
