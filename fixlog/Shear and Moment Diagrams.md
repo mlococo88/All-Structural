@@ -2045,3 +2045,22 @@ Review of 2026-11-07, LOW findings. L7 (closed-form FER) is a separate PR. Every
   3. Three equal spans 20 ft, w = 1.5 klf: R_A 0.4wL = 12, R_B 1.1wL = 33, M_B −0.10wL² = −60, M+ 0.08wL² = 48 (end span) and 0.025wL² = 15 (centre span), δ 0.0069wL⁴/EI. Tool: 12.0000, 33.0000, −60.0000, 47.9981, 15.0000, δ 0.3 % under the rounded coefficient (exact 0.00688). **Match**; the end-span peak (at 0.4L = 8 ft) falls between the tool's stations, so the diagram's peak reads 47.998 (0.004 % low): a display sampling effect, not a calculation difference.
 - No difference found: no [CALC] item. Source pages could not be opened from the session's network (search only); the coefficients are the exact three-moment results, re-derived in the test comments. The pending item stays open for a textbook example with unequal spans / partial loads.
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-13 — PR: claude/a1213-popout-b2 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Shear and Moment Diagrams.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Multi-Span Beam Pro</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `document.querySelectorAll('#smdViewTabs button').forEach(b=>b.addEventListener('click',()=>smrView(b.dataset.v==='rpt')));` added:
+     ```
+     /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+     if(window.SharedPopout){SharedPopout.tabs({bar:'#smdViewTabs',tab:'button[data-v]',key:b=>b.dataset.v});
+      SharedPopout.init({tool:'Multi-Span Beam Pro',keys:[LSA],hide:'.layout>.sb,header>div:last-of-type',banner:{before:document.querySelector('.layout')},scroll:'.main'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input sidebar and the header buttons (.layout > .sb, Undo / Redo / Print) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave smd_auto_v1 changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/smd-popout.mjs`: an arrow after every output tab; the Report window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
