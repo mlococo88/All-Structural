@@ -94,11 +94,12 @@
     return out.map(texTrim).filter(Boolean);
   }
   /* PDF text: a character the embedded fonts lack is written as one they have (RPFIX 2026-12-08), else "?" (listed in the warnings).
-     Used only where the font has no glyph (STANDIN, in build, is used always). */
+     Used only where the font has no glyph (STANDIN, in build, is used always). ᵧ (U+1D67, the subscript gamma) is written as y
+     (YSUB, 2026-12-13): the tools use it as the subscript y (Unicode has none): Fᵧ, eᵧ, fᵧ. */
   const FALLBACK = { '⇒': '→', '⇐': '←', '↗': '↑', '↖': '↑', '↘': '↓', '↙': '↓', '∥': '||', '⚠': '(!)', 'ℹ': '(i)', '⊕': '(+)', '∮': '∫',
     '∝': '~', 'ᵀ': 'T', '\u20d7': '', '◀': '◄', '▶': '►', '⊗': '(x)', '⊥': 'perp.', '★': '*', '◆': '◊', '▸': '›', 'ᴄ': 'C', 'ʀ': 'R', 'ᴛ': 'T', 'ᶠ': 'f',
     'ₕ': 'h', 'ₖ': 'k', 'ₗ': 'l', 'ₘ': 'm', 'ₙ': 'n', 'ₚ': 'p', 'ₛ': 's', 'ₜ': 't', 'ᵢ': 'i', 'ⱼ': 'j', 'ᵣ': 'r', 'ᵤ': 'u', 'ᵥ': 'v',
-    'ᵦ': 'β', 'ᵧ': 'γ', 'ᵨ': 'ρ', 'ᵩ': 'φ', 'ᵪ': 'χ', 'ⁱ': 'i', '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', '⁺': '+', '⁼': '=', '⁽': '(', '⁾': ')' };
+    'ᵦ': 'β', 'ᵧ': 'y', 'ᵨ': 'ρ', 'ᵩ': 'φ', 'ᵪ': 'χ', 'ⁱ': 'i', '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', '⁺': '+', '⁼': '=', '⁽': '(', '⁾': ')' };
   /* atoms: words (one or more fragments, no break inside), glue (a breakable space) and hard breaks. A run is { t, f, s, z, dy, c, … } (text)
      or { box: { w, asc, desc }, … }, or { br: true }. measure(run) -> the width of run.t. */
   const metr = r => r.box ? { asc: r.box.asc - (r.dy || 0), desc: r.box.desc + (r.dy || 0) } : { asc: 0.93 * r.z - (r.dy || 0), desc: 0.27 * r.z + (r.dy || 0) };
