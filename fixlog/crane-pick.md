@@ -1802,3 +1802,18 @@ errors). Screenshot of Cranes & setups after Add setup checked by eye.
 - 1200 × 900: report 812 px, tree sticky, in view after scrolling (before: static, off screen). 1440 × 900: unchanged (sticky).
 ### How verified
 - Browser measurements before / after; smoke tests listed in the PR.
+
+## 2026-12-13 — CRDWIDX: Drawings tab, the sheet index beside the preview (Steel Bridge DWIDX)   [layout only; no computed result, drawing or stored data changes]
+- **Request:** engineer, 2026-12-10 (Steel Bridge "and probably other apps"; pending log note from the steel-bridge chat): "in the drawings tab … move the sheet index to the left in a 1/3 screen width panel". The note is closed by this entry.
+- **What:** the "Sheet index" section and the preview section side by side in a size container: grid `minmax(0,1fr) minmax(0,2fr)`, the index left (its table scrolling in about the preview's height, `max-height: calc(68vh + 40px)`, its header row sticky), the preview right. In the side-by-side layout the "Entered and worked on" column is hidden and its links are shown under each title (`.dwg-wo`), the index at 9 pt. Below 900 px of panel width (`@container (max-width:899.98px)`) they stack as before: the preview first, then the index with its own column. The index keeps its scroll position across a redraw (a row click redraws the tab).
+- **Where (anchors), `apps/crane-pick/ui/drawings.js`:**
+  1. `draw()`: before `lastBuild = B; const sh = B.sheets,` new `const ix0 = el.querySelector('.dwg-ix .tscroll'), ixTop = …;` and, after `el.innerHTML = …`, before `const zs = el.querySelector('#dwg_z')`, `{ const ix1 = …; if (ix1) ix1.scrollTop = ixTop; }`.
+  2. The template: before, the preview `<div class="sec"><div class="secHead">${esc(cur.n + '. ' + cur.title)}` … then `<div class="sec"><div class="secHead">Sheet index</div>` …; after, `<div class="dwg-wrap"><div class="dwg-split">` + the index section (class `sec dwg-ix`) + the preview section (class `sec dwg-pv`) + `</div></div>`, contents unchanged except:
+  3. The index table: `<th class="dwg-wc">Entered and worked on</th>`; each row's title cell gains `<div class="dwg-wo">` + the same links; the scale cell `class="dwg-sc"`; the last cell `class="dwg-wc"`.
+  4. `css()`: after `.dwg-bar input.dwg-rng{width:9em;}` the rules `.dwg-wrap`, `.dwg-split`, `.dwg-ix .tscroll`, the sticky header, `.dwg-wo` / `.dwg-wc` / `.dwg-sc` and the `@container` block (as Steel Bridge's `dwg-css`).
+  5. The CRDWIDX comment above `function draw()`.
+- **Governing provision:** none (layout).
+- **Check case:** the smoke project (one pick, one tandem lift, one route, a power line; 11 sheets), 1440 × 900 px: the index 347 px left of the 693 px preview (1/3 : 2/3), tops aligned, the worked-on links under the titles (31 links); a row click on the scrolled list previews that sheet and the list stays at its scroll. 390 px: stacked as before, the column shown.
+- **Test changed deliberately:** `tests/smoke/crane-drawings.mjs` clicked the first `#dwgIdx tr:nth-child(3) [data-dgr]`; each link now exists twice (the column and its folded copy, one of them hidden), so it clicks the visible one (`>> visible=true`).
+- **How verified:** new `tests/smoke/crane-drawings-index.mjs`; `crane-drawings.mjs` (with the selector above), `crane-drawings-select.mjs`, `crane-sheets.mjs` pass; screenshots at 1440 and 390 px checked (no overlapping text, no sideways scroll).
+- **Saved data (§5):** none. **Other copies:** none.
