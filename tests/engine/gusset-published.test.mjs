@@ -55,7 +55,8 @@
 //      phi_s phi_c to a service limit state; MBE Eq. 6A.4.2.1-4 (service) has no phi_s / phi_c and C6A.4.2.1 takes phi = 1.0 for non-strength
 //      limit states. DIFFERENCE explained (the tool follows the article; noted for the engineer in the pending log).
 // Not compared: M1 block shear (the example's shear planes cross the local section loss on part of their length; the tool takes one
-// uniform thickness per plate). The LFR part (A11B) and Example A12 are compared below (2026-12-13); A13 and A14 are not (see below).
+// uniform thickness per plate). The LFR part (A11B) and Example A12 are compared below (2026-12-13); A13 and A14 are not (see below),
+// except the basic corner checks A12.8.2 and A13.7.2 (GPR-1, tests at the end of this file).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -187,6 +188,40 @@ test('MBE A11A.3: chord splice gross section (A_g, centroid and I_g match; resis
   near(4838.85 * (22.658 + 13.5 + 0.75), 178592.7, 30, 'I_g implied by the tool vs published');
   near(q.C, 5026.4, 0.05, 'gross resistance, tool');
   near(0.85 * 50 * 4933.5 * 265.1 / (4933.5 + 22.7 * 265.1), 5076, 0.5, 'published gross resistance with c = 36.2 (bottom of gusset)');
+});
+
+// GPR-1 (engineer 2026-12-13): basic corner check, MBE 4th Ed. 6A.6.12.6.7b, against MBE App. A, A12.8.2 (member M4 at L16, pp. A-319 to A-322)
+// and A13.7.2 (member M2 at U10, pp. A-344 to A-347). The corner geometry is entered as the examples give it (numbers only). The examples' own
+// rounding (r = 0.22 / 0.14 in. printed) is not used in their arithmetic, which takes r = t/sqrt(12) unrounded, as the tool does.
+function cornerModel(t, Fy, bcc, F) {
+  const P = model(); P.plates.t = t; P.plates.Fy = Fy; const m = P.members.find(q => q.id === 'M4'); m.bcc = { on: '1', ...bcc }; m.F = F; return P;
+}
+test('MBE A12.8.2: M4 basic corner check (A P_r 1672 per plate, C 3343; RF 0.76 / 0.98 with R_DL 0.94)', () => {
+  const R = run(cornerModel(0.75, 45, { Lp: 47.49, Lo: 49.81, ep: 23.69, eo: 12.26, th: 51.1, sbs: 'p', L1: 11.91, L2: 12.91, a: 8.26, b: 49.81 }, { DC: -1790, DW: 0, LL: [-442] }));
+  const q = chk(R, 'M4-BCC').cap.lrfr['-'], z = q.z, w = q.per[0];
+  near(z.dp, 36.00, 0.01, 'd_par (A 36.00)'); near(z.dq, 48.59, 0.01, 'd_ort (A 48.59)'); near(z.cmp, 1.31, 0.005, 'comparison (A 1.31, parallel surface at yield)');
+  near(z.tp, 24.29, 0.005, 'tau_par (A 24.29)'); near(z.sp, 15.98, 0.005, 'sigma_par (A 15.98)'); near(z.tq, 19.59, 0.005, 'tau_ort (A 19.59)'); near(z.sq, 4.94, 0.005, 'sigma_ort (A 4.94)');
+  near(w.Fes, 87.12, 0.05, 'F_e,sbs (A 87.12)'); near(w.Fcs, 36.25, 0.01, 'F_cr,sbs (A 36.25)'); near(z.s1s, 33.56, 0.01, 'sigma_1,sbs (A 33.56)');
+  near(w.Fel, 465, 1, 'F_e,lbs (A 465)'); near(w.Fcl, 43.22, 0.01, 'F_cr,lbs (A 43.22)'); near(z.s1l, 22.21, 0.01, 'sigma_1,lbs (A 22.21)'); assert.equal(w.Rb, 1, 'R_b = 1.0');
+  near(w.pn, 1672, 1, 'P_r per plate (A 1672)'); near(q.C, 3343, 1, 'C = 2 P_r (A 3343)');
+  const r = rf(R, 'M4-BCC'); near(r[0], RFi(q.C, rdl(1790 / 442), 1790, 442), 1e-9, 'Inventory vs hand'); near(r[0], 0.76, 0.005, 'Inventory (A 0.76)'); near(r[1], 0.98, 0.006, 'Operating (A 0.98; tool R_DL unrounded)');
+  assert.ok(chk(R, 'M4-WB').replLrfr === 'M4-BCC' && rf(R, 'M4-WB').every(x => x === null), 'M4 Whitmore buckling replaced in LRFR (6A.6.12.6.7, "alternatively")');
+});
+test('MBE A13.7.2: M2 basic corner check, orthogonal surface at yield (A P_r 1130 per plate, C 2260; RF -0.13 / -0.17 with R_DL 0.96)', () => {
+  const R = run(cornerModel(0.5, 51, { Lp: 37.43, Lo: 40, ep: 18.91, eo: 10.82, th: 53.5, sbs: 'o', L1: 10.35, L2: 11.06, a: 7.41, b: 37.43 }, { DC: -1680, DW: 0, LL: [-608] }));
+  const q = chk(R, 'M4-BCC').cap.lrfr['-'], z = q.z, w = q.per[0];
+  near(z.cmp, 0.99, 0.005, 'comparison (A 0.99, orthogonal surface at yield)');
+  near(z.tq, 29.07, 0.005, 'tau_ort (A 29.07)'); near(z.sq, 8.08, 0.005, 'sigma_ort (A 8.08)'); near(z.tp, 27.27, 0.01, 'tau_par (A 27.27)'); near(z.sp, 17.46, 0.01, 'sigma_par (A 17.46)');
+  near(w.Fes, 52.03, 0.05, 'F_e,sbs (A 52.03)'); near(w.Fcs, 33.84, 0.01, 'F_cr,sbs (A 33.84)'); near(z.s1s, 33.39, 0.01, 'sigma_1,sbs (A 33.39)');
+  near(w.Fel, 257, 1, 'F_e,lbs (A 257, with a = 7.41)'); near(w.Fcl, 46.94, 0.01, 'F_cr,lbs (A 46.94)'); near(z.s1l, 37.36, 0.01, 'sigma_1,lbs (A 37.36)'); assert.equal(w.Rb, 1, 'R_b = 1.0');
+  near(w.pn, 1130, 1, 'P_r per plate (A 1130)'); near(q.C, 2260, 1, 'C (A 2260)');
+  const r = rf(R, 'M4-BCC'); near(r[0], -0.13, 0.005, 'Inventory (A -0.13)'); near(r[1], -0.17, 0.005, 'Operating (A -0.17)');
+});
+test('GPR-1: long buckling span a/b >= 0.75 (Eqs. 6A.6.12.6.7b-16, -17, by hand) and the check off by default (results unchanged)', () => {
+  const R = run(cornerModel(0.75, 45, { Lp: 47.49, Lo: 49.81, ep: 23.69, eo: 12.26, th: 51.1, sbs: 'p', L1: 11.91, L2: 12.91, a: 40, b: 49.81 }, { DC: -1790, DW: 0, LL: [-442] }));
+  const w = chk(R, 'M4-BCC').cap.lrfr['-'].per[0], x = Math.log(40 / 49.81), K = 4.6 - 6.4 * x + 4.3 * x * x - x ** 3;
+  near(w.Fel, K * Math.PI ** 2 * 29000 / (12 * (1 - 0.09) * (49.81 / 0.75) ** 2), 1e-6, 'F_e,lbs by Eq. -16 with K_lbs from Eq. -17');
+  assert.ok(!base.checks.some(c => c.ls === 'bcc' || c.replLrfr), 'no corner check unless chosen');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
