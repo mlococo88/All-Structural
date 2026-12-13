@@ -7665,3 +7665,11 @@ Add an ACI 318-19 deflection check (ACI mode only; AASHTO keeps "not evaluated")
 - **(c) λ in compression development, no change:** AASHTO Eq. 5.10.8.2.2a-1 divides by λ: applied since CBH3 (#972). ACI 318-19 §25.4.9.2 has λ in expression (a) only (λ from Table 25.4.9.3): applied that way (`calcComp`, ACI branch). No "λ not applied" notice exists. Check: AASHTO #8, f_y 60 ksi, f′c 4 ksi, λ = 0.75: max(18.9, 18.0)/0.75 = 25.2 in, before and after.
 - **Other copies:** `ACI Rebar Development Length.html` is a redirect page (RBRT); pointer entry in its fix log.
 - **Open items:** none.
+
+## 2026-12-13 — CBC-1: rebar-redirect smoke waits for the offer, not a fixed 800 ms   [tests only; no tool change]
+- **Request:** pending note (2026-12-09, PS Bridge Revit chat): `tests/smoke/rebar-redirect.mjs` flaked in CI (run 48301726209): in the "separate storage" case `document.getElementById('offer')` was read after a fixed 800 ms wait, before the redirect page had shown the offer.
+- **Where:** `tests/smoke/rebar-redirect.mjs`, the "separate storage (Firefox / Safari case …)" block, anchor `const R = await openPage(RED, { vw: 390, vh: 844, ls: oldLS });`.
+- **Before:** `{ const R = await openPage(RED, { vw: 390, vh: 844, ls: oldLS }); await R.p.waitForTimeout(800);`
+- **After:** `{ const R = await openPage(RED, { vw: 390, vh: 844, ls: oldLS });` then `await R.p.waitForSelector('#offer:not([hidden])', { state: 'visible', timeout: 15000 }).catch(() => {});` (if the page forwards instead, the existing "offer shown" check fails as before).
+- **Check case:** `node tests/smoke/rebar-redirect.mjs`: ALL PASS (offer shown with the two rows "Last session …" and "Saved project: Pier 3 laps"; cases A–C unchanged).
+- **Governing provision / formulas / units / saved data:** none changed (test only; `ACI Rebar Development Length.html` and `Concrete Beam Capacity.html` unchanged). **Other copies:** none.
