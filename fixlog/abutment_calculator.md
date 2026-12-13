@@ -17910,6 +17910,43 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-subloads-siteclass.mjs`; `tests/smoke/abutment-subloads-exchange.mjs`, `abutment-subloads-pull.mjs`, `abutment-rx-table.mjs`, `bsl-fdx-copies.mjs`, `bsl-inputcheck.mjs`; `node tests/engine/run.mjs abutment-def` (13 passed); `node tests/check-syntax.mjs`.
 - **Other copies:** none (the sender side: fixlog/Bridge Substructure Loading.md SLSC; the definition: fixlog/shared-abutment-def.md ABSC).
 
+## 2026-12-13 — AB-4: keeper block flexure at the seat and development of its bars (engineer decision 2026-12-13)   [§4: new checks; existing results unchanged]
+- **What:** with the keeper block on (panel I-10), two new checks once the block height h (and, for the seat side, the embedment) is entered:
+  - (1) **Flexure of the block at the seat.** AASHTO LRFD 10th Ed. 5.6.3.2.2, with the minimum steel of 5.6.3.3 and φ from the net tensile strain (5.5.4.2); Extreme Event forces take φ = 1.0 (1.3.2.1, as ABKEYPHI).
+  - (2) **Development of the bars crossing the interface on both sides of it** (5.7.4.1: fully developed on both sides): ℓ_d (5.10.8.2.1a, 5.10.8.2.1c) or ℓ_dh (5.10.8.2.4a), compared with h − cover in the block and with the entered embedment in the seat.
+  - Shear friction (ABKEY) is unchanged. Flexure and shear friction are checked separately with the same bars; 5.8.4.2.2 is not applied (open point in the pending log).
+- **Model:** a cantilever from the seat. Each candidate force of the shear-friction check, per block, acts a_h above the interface (0 = at the top, h): M_u = V_u·a_h.
+  - Section b × L (the force acts along L); tension steel = n_T bars on one face (0 = n/2), d = L − c − d_b/2.
+  - Development: c_b = min(c + d_b/2, s/2), with s = (b − 2c − d_b)/(n_T − 1); λ_rc = d_b/c_b within 0.3 to 1.0; k_tr = 0; λ_er = λ = 1.0. λ_cf from the coated-bar setting (panel I-9, `reinf.coatBW`: backwall and seat bars).
+  - Hook: 90°, bend 6d_b (#3 to #8) or 8d_b; R_h = D/2 + d_b/2; ν = 0.85 − f'c/20 within 0.45 to 0.65; F_h = d_b R_h ν f'c (Eq. 5.10.8.2.4a-2). This is the same form as the stem dowels (ABCHK).
+- **Where:**
+  - `defaultState` keeper: new keys `h:0, ha:0, nT:0, cov:2, endB:"hook", emb:0, endS:"hook"` (old projects get them through the existing keeper migration; h = emb = 0 means "not entered", so nothing new is checked until entered).
+  - `computeAll`, keeper block (anchor `AB-4 (engineer decision 2026-12-13): the block's own flexure`): `R.keeper.flex`, `R.keeper.dev`.
+  - Dashboard `keeperFlex`, `keeperFlexMin`, `keeperDevB`, `keeperDevS` (anchor `AB-4 (2026-12-13): only once`), linked to `o-str-keeper`.
+  - Panel I-10 inputs.
+  - Tab 5 §5.6b: `abutKeeperAB4(K)` (worked equations, the rule as a note, check lines; the old "Not checked here" note replaced).
+  - Report: topics "Keeper block: flexure at the seat" and "Keeper block: development of the bars …" (anchor `AB-4 (2026-12-13): keeper block flexure`), each with the rule and a link to §5.6b.
+- **Before:** no flexure or development check of the keeper (the §5.6b note said they were not checked). **After:** as above.
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.6.3.2.2 (Eq. 5.6.3.2.2-1), 5.6.3.1.1, 5.6.2.1, 5.5.4.2, 5.6.3.3, 5.4.2.6, 1.3.2.1; 5.7.4.1; 5.10.8.2.1a (Eqs. -1, -2), 5.10.8.2.1b, 5.10.8.2.1c (Eq. -2), 5.10.8.2.4a (Eqs. -1, -2), 5.10.8.2.4b (ties: a note), 5.10.2.1; Table 5.8.2.5.3a-1.
+- **Check case (default project; keeper on with its defaults 18 × 24 in, 6 #5; h = 12 in, force at the top, seat embedment 18 in, hooks both ends; f'c 4, f_y 60 ksi; pinned in `tests/smoke/abutment-cutoff-keeper.mjs`):**
+  - Flexure: d = 24 − 2 − 0.3125 = 21.6875 in; A_s = 3(0.31) = 0.93 in²; a = 0.93(60)/(0.85·4·18) = 0.9118 in; c = 1.0727, ε_t = 0.0577, so φ = 0.90; M_n = 0.93(60)(21.6875 − 0.4559)/12 = 98.727 kip-ft.
+  - Governing force: the minimum connection force 145.5 kip (φ 1.0): M_u = 145.5(12)/12 = 145.5 kip-ft, **D/C 1.474 (fails)**. With the force at 6 in: 72.75, D/C 0.737. The strength force (21 kip, φ 0.90) gives D/C 0.236.
+  - Minimum steel: M_cr = 0.67(1.6)(0.48)(1,728)/12 = 74.10 kip-ft; min(74.10, 1.33·21 = 27.93) = 27.93; D/C = 27.93/88.85 = 0.314.
+  - Development: c_b = min(2.3125, 3.344) = 2.3125, λ_rc = 0.270, raised to 0.3; λ_cf 1.0; ℓ_db = 0.17(0.625)[60/(1.97·1.4142)]² = 49.28, ℓ_d = max(12, 14.78) = 14.78 in.
+  - Hook: R_h = 2.1875, ν = 0.65, F_h = 0.625(2.1875)(0.65)(4) = 3.555 kip, ℓ_db = 0.17(0.625)[(60 − 11.467)/2.786]² = 32.24, ℓ_dh = 32.24(0.3) + 2.1875 + 0.3125 = 12.17 in.
+  - Block: 12 − 2 = 10 in, **D/C 1.217 (fails)**. Seat: 18 in, D/C 0.676. With h = 18 in: block D/C 0.761.
+  - **So the default keeper passes shear friction (0.676) but does not pass the new checks unless the force acts within 8.14 in of the interface and h ≥ 14.17 in.**
+- **New-project defaults (engineer decision 2026-12-08: the default keeper opens passing):** `defaultState` keeper `h:15, ha:6, emb:18`. The other keeper defaults are unchanged (18 × 24 in, 6 #5, hooks, cover 2 in).
+  - Why these values: the hooks need h ≥ 12.17 + 2 = 14.17 in, so h = 15 in. The 145.5 kip connection force must act within 8.14 in, so a_h = 6 in, about the bearing level.
+  - Default D/Cs, before (no new checks) → after: shear friction 0.676 → 0.676; flexure — → 72.75/98.727 = **0.737**; minimum steel — → 13.965/88.854 = **0.157**; block development — → 12.17/13 = **0.936**; seat development — → 12.17/18 = **0.676**. All pass.
+- **Saved keepers (§5):** a keeper saved before AB-4 (no `h` key) opens with h = a_h = embedment = 0 ("not entered"; migration anchor `AB-4 (2026-12-13): a keeper saved before AB-4`). Its results are unchanged and no new rows appear until the values are entered (smoke).
+- **How verified:**
+  - `node tests/smoke/abutment-cutoff-keeper.mjs`: the new hand values; LAST_R identical when off and for an old save.
+  - Smokes abutment-brg-front, -elevations, -fr-ws-sub, -pile-mat-level, -rx-table, -stem-shelf.
+  - Browser: Tab 5 §5.6b and the Report render with 0 KaTeX errors.
+  - `node tests/check-syntax.mjs`.
+- **Saved data (§5):** additive keeper keys; a saved keeper gets "not entered" values, a new project 15 / 6 / 18 in; no key renamed. The Input ID of a project with the keeper on changes (the known AB-12 limit); a project with it off is unchanged. **Other copies:** the hook / development form is also in the stem dowel check (ABCHK) of this tool; it is not changed.
+
 ## 2026-12-13 — ABKEYDW: the keeper block drawn on the bridge seat sheet; the "not modelled" notes corrected (AB-10; pending note of 2026-12-08, item (3))   [drawing and export only; no computed result changes]
 - **Request:** pending log note from the steel-bridge chat (2026-12-08, ABKEY follow-ups, item (3)): the keeper block is designed (Tab 5 §5.6b, ABKEY) but not drawn, and the drawings still said keeper blocks and shear keys are not modelled.
 - **What:** with the keeper block on (panel I-10; not for an integral abutment, which has no seat sheet and no keeper design), the bridge seat sheet gains the view **KEEPER BLOCK PLAN ON THE SEAT**: the L × b footprint (L along the abutment, the shear direction; b across it), dimensions L and B, the n bars crossing the interface as dots (number and size as entered; their layout in one row for n < 4, else two rows, is schematic), a callout `n #s CROSSING THE INTERFACE / A_VF = … IN2 / (LAYOUT SCHEMATIC)`, the force arrow "V_U EITHER WAY, ALONG THE ABUTMENT" (open heads on AB-DIMS), and notes quoting the design as Tab 5 §5.6b: B × L and the blocks acting together, the interface, `V_U = … KIP PER BLOCK, PHI V_N = … KIP, D/C = …`, and the items still not modelled (block height, position on the seat, bar embedment and anchorage, block flexure: detailer to confirm). The sheet links to Tab 5 §5.6b (`o-str-keeper`) in its "worked on" list. Layout: the plan beside the seat section if the sheet fits at a scale of the list, else beside the notes, else under the section (the sheet's scale may drop by one or two steps when the keeper is on; with it off the sheet is as before apart from the note below).
