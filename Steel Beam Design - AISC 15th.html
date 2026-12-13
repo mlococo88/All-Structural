@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Steel Beam Designer — AISC 360-16</title>
-<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" charset="utf-8"></script>
@@ -4986,9 +4985,6 @@ function init(){
   hist=[JSON.stringify(S)];hIdx=0;
   sbStdSave();   /* STDS */
   sbHssEntry();   /* SBHSS (2026-11-13): opened from the tools page's "HSS Beam Design" card (#hss) */
-  /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
-  if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
-    SharedPopout.init({tool:'Steel Beam Designer',keys:[LS_AUTO],hide:'#inputPanel,#hdrActs,#stageTag',banner:{before:$('main')},scroll:'#outputPanel'});}
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
     if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.shiftKey&&e.key.toLowerCase()==='z'))){e.preventDefault();redo();}
@@ -10997,7 +10993,7 @@ function buildTabs(){
       d.title=st[id]==='fail'?'a check on this tab fails':st[id]==='na'?'checks on this tab report N/A':'checks on this tab pass';
       b.appendChild(d);
     }
-    b.appendChild(el('span',null,label));b.dataset.tab=id;   /* OPOP: the tab's key for its pop-out arrow */
+    b.appendChild(el('span',null,label));
     if(id===S.ui.tab)b.classList.add('active');
     b.addEventListener('click',()=>{S.ui.tab=id;autosave();buildTabs();});
     bar.appendChild(b);
@@ -11273,7 +11269,7 @@ window.addEventListener('beforeprint',()=>{
 function sbrTabButton(bar){
   if(!bar.__sbr){bar.__sbr=true;bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.classList.contains('sbrTab'))SBRP.on=false;},true);}
   const s=el('span');s.style.cssText='width:9px;flex:0 0 9px;align-self:stretch;border-left:1px solid var(--line);margin:2px 3px 0';bar.appendChild(s);
-  const b=el('button','sbrTab','');b.dataset.tab='report';b.appendChild(el('span',null,'Report'));b.title='Calculation report (navigation tree, worked steps, print)';
+  const b=el('button','sbrTab','');b.appendChild(el('span',null,'Report'));b.title='Calculation report (navigation tree, worked steps, print)';
   if(SBRP.on){bar.querySelectorAll('button.active').forEach(x=>x.classList.remove('active'));b.classList.add('active');}
   b.addEventListener('click',()=>{SBRP.on=true;buildTabs();});bar.appendChild(b);
 }
