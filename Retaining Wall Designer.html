@@ -11856,18 +11856,9 @@ function renderRwReport() {
   RWRP.doc = RWRP.api.doc;
   // RWPDF (2026-12-08): "Save PDF" after Print report (kept): the same report model written as a PDF with bookmarks of the § sections and
   // subsections, contents with page numbers and "see §" links (shared/report-pdf.js); display only
-  // The result-tab charts are <img> of Plotly SVG (rwPlotImages); the PDF writer draws an <img> as a PNG only, so the PDF gets a copy of
-  // the model whose chart figures hold the SVG itself (drawn as vector paths, as the report's other figures); the screen is unchanged.
-  if (window.SharedReportPdf) SharedReportPdf.attach(T, rwpdfModel(M), { file: (((document.getElementById('proj_name') || {}).value || '').trim() || 'retaining-wall') + '-report' });
-}
-function rwpdfModel(M) {   // RWPDF: M with each chart figure's <img src="data:image/svg+xml,…"> replaced by the SVG markup (M itself not changed)
-  const fix = it => { if (!it || it.type !== 'figure' || typeof it.svg !== 'string') return it;
-    const m = /^<img src="data:image\/svg\+xml(;base64)?,([^"]*)"/.exec(it.svg); if (!m) return it;
-    let svg = ''; try { svg = m[1] ? atob(m[2]) : decodeURIComponent(m[2]); } catch (e) { return it; }
-    if (!/^\s*<svg[\s>]/.test(svg)) return it;
-    svg = svg.replace(/ᵤ/g, 'u').replace(/◀/g, '&lt;');   // not in the PDF's embedded fonts (they would print as ?): qᵤ as qu, ◀ as &lt; (escaped: SVG text)
-    return { ...it, svg: svg.replace(/^\s*<svg/, '<svg style="max-width:100%;height:auto"') }; };
-  return { ...M, sections: (M.sections || []).map(S => ({ ...S, subs: (S.subs || []).map(q => ({ ...q, items: (q.items || []).map(fix) })) })) };
+  // RW-1 (2026-12-13): the model goes to the PDF writer as it is: shared/report-pdf.js (RPFIX, 2026-12-08) draws the charts'
+  // <img src="data:image/svg+xml,…"> as vectors and writes ᵤ ◀ with stand-ins itself, so this tool's copy (rwpdfModel) was removed.
+  if (window.SharedReportPdf) SharedReportPdf.attach(T, M, { file: (((document.getElementById('proj_name') || {}).value || '').trim() || 'retaining-wall') + '-report' });
 }
 /* RWOV (2026-11-07): "Overview of the wall" right after the Design summary (as Spread Footing SFOV #780, CBC #795): a 3D snapshot
    (the 3D model tab at its default view: governing bearing combination, unfactored load arrows, every layer, no cut, Reset-view camera),
