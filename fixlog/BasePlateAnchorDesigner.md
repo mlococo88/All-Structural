@@ -5868,3 +5868,12 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Compared (published → tool):** A2 576 → 576 in²; φcPp 875 → 875.16 kips (J8-2); f_pu 1.43 → 1.4256 ksi; m 4.97 → 4.9675 in; n 6.12 → 6.12 in; n′ 3.11 → 3.1119 in; X 0.788 (LRFD) → 0.7881; λ 1.22 → 1 (capped); ℓ = n = 6.12 in; t_min 1.54 → 1.5405 in. **All match** to the example's rounding. (The example takes the ASD X = 0.789 for both methods; λ is capped at 1 either way.)
 - No difference: no [CALC] item. Anchor checks (ACI 318-19 Ch. 17) not covered: no ACI 318-19 Ch. 17 anchor example in the local AISC or ACI copies, and no ACI 355.3R / DG1 copy locally.
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-13 — BP-1: Save PDF smoke tightened to no warnings   [tests only; no tool change]
+- **Request:** pending item (overnight run 2026-12-08, BPPDF): the shared causes of the two known Save PDF warnings were fixed in RPFIX (2026-12-08, fixlog/shared-report-pdf.md), so the smoke no longer needs to allow them.
+- **Where:** `tests/smoke/bpad-report-pdf.mjs`, anchor `const warns = await p.evaluate(() => [...document.querySelectorAll('.rp-pdfx li')]`.
+- **Before:** `const other = warns.filter(w => !(/equation not set by MathJax/.test(w) && /gathered/.test(w)) && !/^characters not in the embedded fonts \(written as \?\): [∝⇒ ]+$/.test(w)); assert.deepEqual(other, [], 'only the known warnings'); assert.ok(r.eqErrors <= warns.filter(w => /gathered/.test(w)).length, …);`
+- **After:** `assert.deepEqual(warns, [], 'no warnings'); assert.equal(r.eqErrors, 0, 'every equation set by MathJax');`
+- **Check case:** default project, Save PDF: before and after the change the PDF has 56 pages, 59 equations (all set by MathJax), 0.47 MB, 14 sections / 86 subsections in the outline, and no warnings (already none on main at 67a1566d; the smoke now requires that).
+- **Governing provision / formulas / units / saved data:** none changed (test only). **Other copies:** none.
+
