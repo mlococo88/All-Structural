@@ -98,7 +98,7 @@ for (const vw of [1440, 390]) {
   if (SHOTS && vw === 1440) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, 'drawings-tab-1440.png') }); }
   await p.selectOption('#sldwSheet', 'loads1'); await p.waitForTimeout(200);
   await p.selectOption('#sldwPaper', 'B'); await p.waitForSelector('#tab-drawings .sldw-box svg');
-  const b = await p.evaluate(() => ({ cur: SLDW.cur, key: localStorage.getItem('subloads_dwgSheet_v1'), pk: localStorage.getItem('subloads_dwgPaper_v1'), paper: document.querySelector('#sldwPaper').value, head: document.querySelectorAll('#tab-drawings .card-h h2')[1].textContent,
+  const b = await p.evaluate(() => ({ cur: SLDW.cur, key: localStorage.getItem('subloads_dwgSheet_v1'), pk: localStorage.getItem('subloads_dwgPaper_v1'), paper: document.querySelector('#sldwPaper').value, head: document.querySelector('#tab-drawings .sldw-pv .card-h h2').textContent /* SLDWIDX: the preview card (the Sheets card is now before it) */,
     sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   await ok(`${vw} px: sheet and paper kept per browser (${b.head}, paper ${b.paper}); no sideways scroll (${b.sw} <= ${b.cw})`, () => {
     assert.equal(b.key, 'loads1'); assert.equal(b.pk, 'B'); assert.equal(b.paper, 'B'); assert.match(b.head, /Pier 1: load diagrams/); assert.ok(b.sw <= b.cw); });

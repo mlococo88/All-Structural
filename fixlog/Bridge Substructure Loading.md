@@ -3392,3 +3392,17 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **Saved data (§5):** none (no SubLoads input or key changed; the hand-off is additive).
 - **How verified:** `tests/smoke/abutment-subloads-siteclass.mjs` (part A, D), `tests/smoke/abutment-subloads-exchange.mjs`, `bsl-fdx-copies.mjs`, `bsl-inputcheck.mjs`.
 - **Other copies:** none.
+
+## 2026-12-13 — SLDWIDX: Drawings tab, the sheet index beside the preview (Steel Bridge DWIDX)   [layout only; no computed result, drawing or stored data changes]
+- **Request:** engineer, 2026-12-10 (Steel Bridge "and probably other apps"; pending log note from the steel-bridge chat): "in the drawings tab … move the sheet index to the left in a 1/3 screen width panel". The note is closed by this entry.
+- **What:** the Sheets card (the index: thumbnails, ticks, the "worked in" links under each title, the selection bar) and the preview card side by side in a size container: grid `minmax(0,1fr) minmax(0,2fr)`, the index left, its thumbnail list scrolling in about the preview's height (`max-height: calc(62vh + 40px)`), the preview right. Where the panel is narrower than 900 px (`@container (max-width:899.98px)`) they stack as before: the preview first, then the Sheets card, the list not clipped. Picking a sheet keeps the index's scroll position (the tab is redrawn on a pick).
+- **Where (anchors), `sldwRender`:**
+  1. Template: before, `<div class="card"><div class="card-h"><h2>${cur.n}. ${esc(cur.title)}</h2>` … `</div></div></div>` (preview) followed by `<div class="card"><div class="card-h"><h2>Sheets</h2>` … `</div></div></div>`; after, `<div class="sldw-wrap"><div class="sldw-split">` + the Sheets card (class `card sldw-ix`, unchanged content) + the preview card (class `card sldw-pv`, unchanged content) + `</div></div>`.
+  2. `const pick = id => {`: before, `SLDW.cur = id; sldwLs(SLDW.kSheet, id); sldwRender(); …`; after, the list's `scrollTop` read before `sldwRender()` and set again after it.
+  3. The tab's style block (anchor `.sldw-ck input{margin:0}`): new rules `.sldw-wrap{container-type:inline-size}`, `.sldw-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:0 16px;align-items:start}`, `.sldw-split>.card{min-width:0}`, `.sldw-ix .sldw-grid{max-height:calc(62vh + 40px);overflow:auto;padding:2px}`, and the `@container (max-width:899.98px)` block (one column, `.sldw-pv{order:-1}`, the list unclipped).
+  4. The SLDWIDX comment above `function sldwRender()`.
+- **Governing provision:** none (layout).
+- **Check case:** default project, 1440 × 900 px window: the Sheets card 324 px wide left of the 648 px preview card (1/3 : 2/3), tops aligned; the list shows 598 of its 4710 px and scrolls; a pick from the list scrolled to 900 px previews that sheet and the list stays at 900 px. 390 px: preview above the Sheets card, as before.
+- **Test changed deliberately:** `tests/smoke/bsl-drawings.mjs` section 2 read the preview's heading as the second `.card-h h2` of the tab; the Sheets card now comes before the preview in the page, so it reads `#tab-drawings .sldw-pv .card-h h2` (the same heading).
+- **How verified:** new `tests/smoke/bsl-drawings-index.mjs`; `tests/smoke/bsl-drawings-select.mjs` passes unchanged, `bsl-drawings.mjs` passes (with the selector above; its section 4, every result and the Report identical to origin/main, passed); screenshots at 1440 and 390 px checked (no overlapping text, no sideways scroll).
+- **Saved data (§5):** none. **Other copies:** none.
