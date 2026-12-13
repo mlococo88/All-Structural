@@ -1848,3 +1848,10 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Not compared:** the FHWA steel girder example's Table 3-10 (AASHTO LRFD Design Examples compilation, Design Step 3.5, two 120 ft spans): its girder is non-prismatic and the analysis stiffness is not given in the text; a prismatic run differs by 5 to 15 %, which says nothing about the engine. E80 rail loads and the deflection envelope: no local example.
 - **Governing provision:** none changed. **How verified:** `node tests/engine/run.mjs mlg-published` (both files, 6 tests pass).
 - **Saved data:** none. **Shared files:** none changed (read only). **Other copies:** none.
+
+## 2026-12-13 — branch claude/c1213-mlg1 (MLG-1) — short-span support shear (shared engine) and the rule stated on screen and in the report   [§4 via shared/moving-load.js]
+- **Change:** the engine fix is in `shared/moving-load.js` (fixlog/shared-moving-load.md, MLG-1). In a span ≤ L_total/12, the right-support row of the envelope table, plot and report now shows the shear just left of the support, where it used to show the shear just right of 0.95L. Check case: 20 + 150 + 150 ft continuous, HL-93, per lane with IM: V_min −177.82 → −178.44 kip (+0.35 %).
+- **Display (§6):**
+  - Shear Envelope card caption (anchor `Values just left and right of interior supports are plotted separately.`) gains: " At a support, a span's shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1)."
+  - The calculation report's "Envelopes and reactions" note (anchor `The absolute maxima per span are on screen only.`) gains the same sentence.
+- **How verified:** `node tests/engine/run.mjs mlg-short-span-shear moving-load.test.mjs mlg-published`; `node tests/check-syntax.mjs`.
