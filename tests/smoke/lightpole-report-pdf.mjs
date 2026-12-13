@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Light Pole and Sign Post, Report tab "Save PDF" (LPPDF, 2026-12-08; shared/report-pdf.js as Steel and PS Bridge, PDFX). Display only.
-// Headless Chromium from file://, the CDN libraries served from tests/libs (tests/lib.mjs); the default pole (IBC report) and a monopost
+// Headless Chromium from file://, the CDN libraries served from tests/libs (tests/lib.mjs); the default pole (IBC report), a two-post sign (IBC report) and a monopost
 // sign in the LRFDLTS mode (the LRFDLTS report):
 //   1. the report built: "Save PDF" in the report bar after Print report; jsPDF / svg2pdf / MathJax not loaded before the click;
-//   2. the click writes the PDF: download "<project>-report.pdf" / "<project>-lrfdlts-report.pdf"; no warning except the KNOWN ones below;
+//   2. the click writes the PDF: download "<project>-report.pdf" / "<project>-lrfdlts-report.pdf"; no warning, no table in smaller type;
 //   3. the file read with pdf.js (Node): PageMode UseOutlines; the outline's top level = the report's § sections in order, every
 //      subsection under its section; each bookmark's page holds its title;
 //   4. no console errors.
@@ -18,12 +18,12 @@ const req = createRequire(import.meta.url), LIBS = path.join(REPO, 'tests', 'lib
 const pdfjs = req(path.join(LIBS, 'pdfjs-dist@3.11.174/build/pdf.min.js'));
 pdfjs.GlobalWorkerOptions.workerSrc = path.join(LIBS, 'pdfjs-dist@3.11.174/build/pdf.worker.min.js');
 const norm = s => String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}.§]+/gu, '');
-// KNOWN warnings (shared/report-pdf.js, not changed here; noted in pending/Light Pole and Sign Post.md): the characters ∥ (parallel), ⇒ and the
-// combining vector arrow are not in the embedded fonts (written as ?). Any other warning fails.
-const KNOWN = [/^characters not in the embedded fonts \(written as \?\): [∥⇒\u20d7 ]+$/];
+// No warning allowed (LP-1a/LP-1c, 2026-12-13: the ∥ ⇒ U+20D7 "?" warning was fixed in shared/report-pdf.js, RPFIX 2026-12-08), and no table
+// set in smaller type (r.tableSmall): the two-post sign case checks the "Key design inputs" table (LP-1c: was 6.2 pt, words broken).
 
 const CASES = {
   ibc: { host: '#lprHost', file: /-report\.pdf$/, state: null },
+  sign2: { host: '#lprHost', file: /-report\.pdf$/, state: { top: { appMode: 'sign', signPosts: 2 } } },   // LP-1c: a two-post sign (IBC report)
   lts: { host: '#ltsRptHost', file: /-lrfdlts-report\.pdf$/, state: { inputs: { bromsSoil: 'cohesive', bromsC: '1.2' }, top: { codeMode: 'lts', appMode: 'sign', signPosts: 1 } } },
 };
 for (const [name, C] of Object.entries(CASES)) {
@@ -46,8 +46,8 @@ for (const [name, C] of Object.entries(CASES)) {
     const bytes = fs.readFileSync(await dl.path());
     const r = await p.evaluate(h => JSON.parse(document.querySelector(h + ' .rp-pdfx').dataset.result || '{}'), C.host);
     const warns = await p.evaluate(h => [...document.querySelectorAll(h + ' .rp-pdfx li')].map(l => l.textContent), C.host);
-    const other = warns.filter(w => !KNOWN.some(k => k.test(w)));
-    assert.deepEqual(other, [], 'only the known warnings');
+    assert.deepEqual(warns, [], 'no warnings');
+    assert.deepEqual(r.tableSmall || [], [], 'no table set in smaller type');
     console.log(`ok   ${name}: PDF ${dl.suggestedFilename()}: ${r.pages} pages, ${r.equations} equations (${r.eqErrors} not set), ${(bytes.length / 1048576).toFixed(2)} MB; warnings: ${warns.length}`);
     const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise;
     assert.equal(await doc.getPageMode(), 'UseOutlines');

@@ -2,7 +2,7 @@
 
 Since 2026-12-03 each tool has its own pending log in `pending/` (one file per tool, named like its fix log). Rules and format: [pending/README.md](pending/README.md). This file keeps only what belongs to no single tool. Details and check cases are in `ENGINEER_CHECKS.md` (item IDs) and the fix logs.
 
-Last updated: 2026-12-13 (§2 updated for the local MassDOT Part II; the 2026-12-08 overnight judgment calls moved here).
+Last updated: 2026-12-13 (§2 updated for the local MassDOT Part II; the 2026-12-08 overnight judgment calls approved as built and closed).
 
 ## Per-tool pending logs
 
@@ -39,22 +39,9 @@ Updated 2026-12-13: **MassDOT Bridge Manual Part II** (Conventional Bridge Stand
 - **RIDOT Bridge Standard Details**: cross-frame stagger pattern and details.
 - **CTDOT standard details/sheets**: cross-frame and diaphragm details; **standard sheets 6.4.1–6.4.3** (approach slab details), needed to turn the abutment's approach-slab inputs into CTDOT owner defaults.
 
-## Cross-tool: judgment calls from the 2026-12-08 overnight run (awaiting engineer)
+## Cross-tool: judgment calls from the 2026-12-08 overnight run — approved as built (2026-12-13)
 
-Moved here from `pending/OVERNIGHT-2026-12-08.md` (closed 2026-12-13). All are display only and already merged; any one can be reverted. Proposed: confirm all as built.
-
-- **Section fills:** Color by default, chosen per browser, not saved with the project. Each tool has its own key:
-  - `sfd_dwgFill_v1`, `bpad_dwgFill_v1`, `abutcalc_dwgFill_v1`;
-  - `retaincalcpro.dwgFill.v1`, `spc_dwgFill_v1`, `rcbeam_dwgFill_v1`;
-  - `bridgeGeomEngine.dwgFill.v1`, `lpp_dwgFill_v1`.
-- **Sheet selection** is kept in memory only. A selected-sheets DXF keeps each sheet's "n OF N" number from the full set.
-- **Print report** is kept next to the new Save PDF button in every tool. Steel Bridge and PS Bridge replaced it instead.
-- **Dimension format:**
-  - Base Plate and Section Property: inches.
-  - Crane Pick: decimal feet, to match its tables.
-  - Concrete Beam Capacity: dimensions in feet-inches to 1/16 in, callouts still to 1/8 in.
-  - Bridge Substructure Loading: always feet-inches, through a local formatter.
-- **Characters in the PDFs:** characters the PDF fonts lack are swapped in the PDF copy only, never on screen. Examples: ☑ becomes [x], subscript letters become plain letters, ⇒ becomes →.
+Engineer decision 2026-12-13 (X-B1, recommended option): all approved as built; nothing to change. These were: colour section fills by default, chosen per browser with per-tool `*_dwgFill_v1` keys (not saved with the project); sheet selection kept in memory only; Print report kept beside Save PDF; the per-tool dimension formats; and PDF-only stand-in characters for glyphs the PDF fonts lack. Closed.
 
 ## 3. Parked features (agreed, not started)
 
