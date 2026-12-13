@@ -6910,3 +6910,12 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Tests:** `tests/smoke/retaining-wall-checks.mjs`, AUD rows `RWHL …` replace `RWHK …` (check cases 1–3 with every intermediate value; F2 and K1 hooks worked at their location with the low-cover notes; ACI unchanged; `RW_AUD=RWHL` runs them alone).
 - **Other copies:** none in this tool. `Concrete Beam Capacity.html` and `ACI Rebar Development Length.html` compute AASHTO hooks as general calculators with their own inputs; not reviewed or changed (§7).
 - **Open items:** none. Pending log: "Toe F2 and key K1 hooks (AASHTO)" and the note "The built-in AASHTO examples now fail the stem hook" removed (decided).
+
+## 2026-12-13 — RW-1: Save PDF workaround `rwpdfModel` removed, now done by shared/report-pdf.js   [display only (PDF text); no computed result changes]
+- **Request:** pending note from RPFIX (2026-12-08, fixlog/shared-report-pdf.md): the shared PDF writer draws `<img src="data:image/svg+xml,…">` figures as vectors and writes ᵤ ◀ with stand-ins, so `rwpdfModel` is redundant.
+- **Where:** `Retaining Wall Designer.html`, end of `renderRwReport()`, anchor `// RWPDF (2026-12-08): "Save PDF" after Print report (kept)`; and the function after it.
+- **Before:** two comment lines on the chart copy, then `if (window.SharedReportPdf) SharedReportPdf.attach(T, rwpdfModel(M), {`; followed by `function rwpdfModel(M) { … chart <img> → SVG markup, svg.replace(/ᵤ/g, 'u').replace(/◀/g, '&lt;') … }`.
+- **After:** a two-line RW-1 comment, then `if (window.SharedReportPdf) SharedReportPdf.attach(T, M, {`; `rwpdfModel` deleted.
+- **Check case (`node tests/smoke/retaining-wall-report-pdf.mjs --keep <dir>`, both default bases, text read with pdf.js), before → after:** AASHTO 32 → 32 pages, 258 equations, 0 warnings, 0 "?"; ACI 30 → 30 pages, 221 equations, 0 warnings, 0 "?". Text difference: in the two stem-moment charts' labels "<" → "◄" (the shared stand-in for ◀, closer to the screen); everything else identical. Charts drawn as vectors (no figure warning; page count unchanged).
+- **Smoke:** `tests/smoke/retaining-wall-report-pdf.mjs` comment and message now name the shared writer (checks unchanged).
+- **Governing provision / formulas / units / saved data:** none changed. **Other copies:** none.

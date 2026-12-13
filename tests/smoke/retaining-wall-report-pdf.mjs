@@ -3,7 +3,7 @@
 // Chromium, file://, the CDN libraries served from tests/libs (tests/lib.mjs). Default project, then AASHTO:
 //   1. the report built: Print report kept, "Save PDF" right after it; jsPDF / svg2pdf / MathJax not loaded before the click;
 //   2. the click writes "<project or retaining-wall>-report.pdf"; every equation set by MathJax; every figure written (the result-tab
-//      charts, <img> of SVG on screen, given to the PDF as SVG: rwpdfModel), no warning about the charts' characters;
+//      charts, <img> of SVG on screen, drawn as vectors by shared/report-pdf.js), no warning about the charts' characters;
 //   3. pdf.js (Node): PageMode UseOutlines; the outline's top level = the report's § sections (h2.rp-h1, in order), every subsection under
 //      its section; each bookmark's page holds its title; internal links (Contents, "see §"); the embedded fonts only;
 //   4. every section title is in the PDF's text; 0 console errors; no localStorage key written by the PDF.
@@ -47,7 +47,7 @@ for (const basis of ['ACI', 'AASHTO']) {
     const res = await p.evaluate(() => JSON.parse(document.querySelector('#tab-report .rp-pdfx').dataset.result || '{}'));
     assert.equal(res.eqErrors, 0, 'every equation set by MathJax');
     const warn = await p.evaluate(() => [...document.querySelectorAll('#tab-report .rp-pdfx li')].map(l => l.textContent));
-    assert.deepEqual(warn.filter(w => /image|figure/i.test(w)), [], 'every figure written (the result-tab charts as SVG: rwpdfModel)');
+    assert.deepEqual(warn.filter(w => /image|figure/i.test(w)), [], 'every figure written (the result-tab charts as SVG, drawn by shared/report-pdf.js)');
     assert.deepEqual(warn.filter(w => /[ᵤ◀]/.test(w)), [], 'the chart labels\' qᵤ and ◀ written');
     ok(`PDF written in ${((Date.now() - t1) / 1000).toFixed(0)} s: ${res.pages} pages, ${(bytes.length / 1048576).toFixed(2)} MB, ${res.equations} equations (${res.eqErrors} not set), ${res.warnings} warning(s); ${dl.suggestedFilename()}`);
     const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise;
