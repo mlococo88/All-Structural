@@ -30,7 +30,7 @@ try {
   // choose the FS1 sheet from the index; its preview has the bolt circles
   await p.click('.dwg-idx tr[data-dsheet^="spl"] td.lft');
   const s2 = await p.evaluate(() => ({ title: document.querySelector('#dwg_sheet').selectedOptions[0].textContent, circles: document.querySelectorAll('.dwg-box svg circle').length }));
-  assert.ok(/FIELD SPLICE FS1/.test(s2.title) && s2.circles === 100, JSON.stringify(s2));
+  assert.ok(/FIELD SPLICE FS1/.test(s2.title) && s2.circles === 102, JSON.stringify(s2));   // 100 bolts + CAD-2's two section bubbles (the cut and the title)
   // preview navigation (shared/dxf.js viewer): wheel zooms about the cursor without scrolling the page (also at fit), the drop-down follows,
   // drag pans, + zooms, double-click fits; text stays SVG text (vector)
   const vb = () => p.evaluate(() => document.querySelector('.dwg-box svg').getAttribute('viewBox'));
@@ -73,7 +73,7 @@ try {
   const shot = await p.locator('#v3d-host canvas').screenshot({ path: path.join(process.env.SHOT_DIR || '/tmp', 'sbd-3d-closeup.png') });
   assert.ok(shot.length > 10000);
   assert.deepEqual(errs, [], 'console errors');
-  console.log(`ok  Drawings: ${s0.n} sheets without results, ${s1.n} with; FS1 preview ${s2.circles} bolts; wheel zoom to ${(z1.L * 100).toFixed(0)} % (page not scrolled), drag, +, drop-down, double-click fit; DXF ${fn} ${(txt.length / 1e6).toFixed(1)} MB. 3D: ${v1.fences} fences (whole bridge), close-up G2 ${v2.focus.length} targets, zoom to FS1; 0 console errors (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  console.log(`ok  Drawings: ${s0.n} sheets without results, ${s1.n} with; FS1 preview ${s2.circles} circles (100 bolts, 2 section bubbles); wheel zoom to ${(z1.L * 100).toFixed(0)} % (page not scrolled), drag, +, drop-down, double-click fit; DXF ${fn} ${(txt.length / 1e6).toFixed(1)} MB. 3D: ${v1.fences} fences (whole bridge), close-up G2 ${v2.focus.length} targets, zoom to FS1; 0 console errors (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   if (blocked.size) console.log('    blocked requests:', [...blocked].join(', '));
 } catch (e) {
   console.log('FAIL', e.message, '\n console errors:', errs.slice(0, 5)); process.exitCode = 1;

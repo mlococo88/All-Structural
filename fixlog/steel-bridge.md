@@ -14885,3 +14885,41 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   does not fit. The girder section sheet: unchanged (3" = 1'-0").
 ### How verified
 - Renders checked by eye and sent to the engineer; DXF baselines re-recorded (the combined sets); affected engine tests.
+
+## 2026-12-12 — CAD-2 — Drawings: MassDOT section symbols (numbered sections, cut and title bubbles)   [drawings / DXF only; no result changes]
+### Problem
+- MassDOT CAD detailing item (pending/steel-bridge.md, MDSTY "Open: section / detail bubbles"). The two cut sections of the set were
+  lettered: the field splice details' SECTION A-A (one per splice, so A-A repeated on every splice sheet) and the diaphragm details'
+  SECTION A-A, each cut marked by two plain arrows lettered A. MassDOT Bridge Manual Part I (2024) 4.2.1.1: "Sections shall be numbered
+  in consecutive order from the start to the end of the bridge construction drawings ... Section 1 ... no repetition of any section
+  number." Symbol as Part II Dwg 3.3.3, 3.6.2 and 3.6.3: a circle split by a horizontal line, the section number above, the drawing of
+  the other end below ("-" on the same sheet); a solid triangle on the cut's bubble pointing the direction of sight; the title SECTION
+  underlined into the same circle.
+### Where / before / after
+- `engine/drawings.js`: new `BUB_R = 1.5` (bubble radius, x text height h), `bubble(D, l, cx, cy, key, role)` (circle, the split line,
+  the number text 1.1 h and the sheet text 0.8 h, each a placeholder tagged `e.sec = { key, role: 'cut' | 'title', part: 'n' | 'sh' }`),
+  `cutMark(D, l, p0, p1, dir, key)` (the cut line p0-p1, the bubble beyond p0 with a solid triangle on its `dir` side, at p1 a 2 h leg
+  along `dir` with an arrowhead); `vtitle(..., o.bub)`: the title and the bubble centred together, the title's underline run to the
+  circle. Both exported on `SBDDrawings`.
+- `engine/sheets.js`:
+  - `detKit` `title`: `t` may be `{ t, bub }`.
+  - `splice`: after the elevation's centre line, added
+    `DW().cutMark(D, ly.d, [0, yE + Dm + tT + F.top.to + 3 * h], [0, yE - tB - F.bot.to - 1.2 * h], [-1, 0], \`spl:${C.name}\`);`
+  - `splDet`: before `put(i0, vk, 'SECTION A-A', [...` after `put(i0, vk, { t: 'SECTION', bub: \`spl:${C.name}\` }, [...`.
+  - `diaDet0` view A: before
+    `[-M(tw / 2) - 4 * h, M(xR) + 13 * h].forEach(xa => { const yy = M(yC); D.line(...); D.line(...); DW().arrow(...); D.text(ly.t, xa, yy + 0.6 * h, 1.1 * h, 'A', 1); });`
+    after `DW().cutMark(D, ly.d, [-M(tw / 2) - 4 * h, M(yC)], [M(xR) + 13 * h, M(yC)], [0, -1], 'dia');`
+    view B: `put(i0, vk, 'SECTION A-A', ...` → `put(i0, vk, { t: 'SECTION', bub: 'dia' }, ...`.
+  - new `secNumbers(D, sheets)`, called in `build()` after the sheets are drawn: every tagged text in sheet order (each sheet's
+    `D.E[i0, i1)`); a key's number = the order of its first symbol; the lower half = the sheet of the other role's first symbol, "-" where
+    that is the same sheet or there is none.
+- `ui/drawings.js`: the DXF note states the numbering and the symbol.
+- Other views (bearing stiffener SECTION THRU STIFFENERS, the typical section, the girder sections) keep their titles: Part I 4.2.1.1
+  lets details be identified by a title; they have no cut drawn.
+### Check case (built-in project, results on; `tests/engine/sb-cad2.test.mjs`)
+- Paper D: FS1 to FS4 = SECTION 1 to 4, cut and section on sheets 10, 11, 12, 13 (one each): "-" in every lower half.
+- Paper B: FS1 cut on sheet 34 (elevation), section on sheet 35 (details): the cut's bubble 1/35, the title's 1/34; FS2 37/38, FS3
+  40/41, FS4 43/44.
+- Diaphragms on (C12x20.7), paper D: SECTION 5 on the DIAPHRAGM DETAILS sheet (18), "-" both; its triangle points down (the plan cut
+  looks down).
+- Before: every one of these was SECTION A-A, the cut two arrows lettered A.
