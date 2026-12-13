@@ -4,7 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `Light Pol
 
 ## Open
 
-- 2026-12-08, overnight run (LPPDF): the bookmarked PDF of the report (`shared/report-pdf.js`). (a) and (b) fixed in the shared file (RPFIX, 2026-12-08, fixlog/shared-report-pdf.md): `splitTex` now writes a control space `\ ` left at a split piece's end as `~` (no lone `\`), and ∥ ⇒ U+20D7 are written as || → (nothing) in the PDF text. This tool's workaround (the pole C_f step's `\;`, LPPDF) can now go back to `\ ` in a Light Pole PR if wanted (display only). Left: (c) On a two-post sign the 4-column "Key design inputs" table is set at 6.2 pt with words broken. Display / export only.
 
 ## Notes from other chats
 

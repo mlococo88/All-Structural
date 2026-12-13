@@ -876,15 +876,20 @@ function computeEDM(loadsOverride){
   const thLongCyclic=Math.abs(+L.thetaLL);
   const thTrans=Math.abs(+L.thetaTrans);
   const thTotal=Math.hypot(thLongStatic+thLongCyclic,thTrans)+(+tg.rotTol);
-  // rectangular transverse checks (θt about W): the AASHTO 0.005-rad tolerance is added about this axis too [14.4.2.1]; the MassDOT 0.03 is applied once, to the resultant [§3.5.7.6]
+  // rectangular transverse checks (θt about W): the 0.005-rad tolerance is added about this axis too [14.4.2.1] (owner AASHTO / CTDOT: only with θt > 0, EL-1 below); the MassDOT 0.03 is applied once, to the resultant [§3.5.7.6]
   // L2 (2026-11-07): any tolerance other than the MassDOT 0.03 (applied once, to the resultant) is also added about W (was: only exactly 0.005)
   // EDOW (engineer 2026-12-01): the MassDOT rule "θ_tol added once, to the resultant" (rectangular pads) follows the OWNER: MassDOT only; every other
   // owner adds θ_tol about each axis. A project saved before the owner selector ("as saved", owner "") keeps its old behaviour, keyed on its
   // saved θ_tol = 0.03 (as before EDOW), so its results do not change.
   const ownRot=S.owner||"", resOnce=ownRot==="MassDOT"||(ownRot===""&&Math.abs(+tg.rotTol-0.03)<1e-9);
-  const tolW=resOnce?0:Math.max(0,+tg.rotTol||0);
+  // EL-1 (engineer 2026-12-13): owner AASHTO (and CTDOT, whose value is AASHTO Art. 14.4.2.1, its manual being silent): θ_tol is always added about L,
+  // and about W only when a non-zero transverse design rotation θ_t is entered [AASHTO LRFD 10th Ed. 14.4.2.1 names no axis; engineer's reading].
+  // RIDOT (BDM §14.2.2 names no axis either), MassDOT and "as saved" projects: unchanged.
+  const wTransOnly=(ownRot==="AASHTO"||ownRot==="CTDOT");
+  const tolW=resOnce?0:(wTransOnly&&!(thTrans>0))?0:Math.max(0,+tg.rotTol||0);
   const thTransW=thTrans+tolW;
   R.rot={thLongStatic,thLongCyclic,thTrans,thTotal,tol:+tg.rotTol,tolW,thTransW};
+  Object.defineProperty(R.rot,"wTransOnly",{value:wTransOnly,enumerable:false});   // EL-1: display only (the rotation JSON is unchanged)
   if(bev) Object.defineProperty(R.rot,"bev",{value:bev,enumerable:false});   // EDSP: display only (the rotation JSON is unchanged)
   // Method B shear strains (14.7.5.3.3); Da = 1.0 circular, 1.4 rectangular
   const Da=isCirc()?+cf.DaCirc:+cf.Da;
@@ -1332,7 +1337,7 @@ function renderDesign(R){
       ${eqB("Rotational shear strain","AASHTO 14.7.5.3.3-6",[`\\gamma_{r} = D_r\\left(\\dfrac{${isCirc()?"D":"L"}}{h_{ri}}\\right)^2\\dfrac{\\theta}{n}`,thStTex(R),
         `\\gamma_{r,st} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thSt,4)}}{${nBt(R)}} = ${fmtT(st.gr_st,3)}`,
         `\\gamma_{r,cy} = ${fmtT(R.DrUsed,3)}\\left(\\dfrac{${fmtT(R.Bdim)}}{${fmtT(R.hri,3)}}\\right)^2\\dfrac{${fmtT(st.thCy,4)}}{${nBt(R)}} = ${fmtT(st.gr_cy,3)}\\quad(\\theta_{cy} = \\theta_{LL})`].concat(isCirc()?[]:[`\\text{transverse: } \\gamma_{r,st,W} = D_r\\left(\\dfrac{W}{h_{ri}}\\right)^2\\dfrac{\\theta_t}{n} = ${fmtT(st.grW_st,3)}, \\quad ${thTWtex(R)}`]),
-        isCirc()?`Circular: θ<sub>st</sub> = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + tolerance (rotation about any axis gives the same strain).`:(R.rot.resL?`Rectangular, MassDOT: θ<sub>st</sub> about L = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + θ<sub>tol</sub> (the resultant, with θ<sub>tol</sub> = ${fmt(R.rot.tol,3)} added once to it) = ${fmt(st.thSt,4)} rad [MassDOT §3.5.7.6]; the transverse rotation θ<sub>t</sub> about W is also checked separately; the larger combined strain governs.`:`Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ<sub>t</sub> about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ<sub>t</sub> [14.4.2.1].`),"rot")}
+        isCirc()?`Circular: θ<sub>st</sub> = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + tolerance (rotation about any axis gives the same strain).`:(R.rot.resL?`Rectangular, MassDOT: θ<sub>st</sub> about L = √(θ<sub>long,st</sub>² + θ<sub>t</sub>²) + θ<sub>tol</sub> (the resultant, with θ<sub>tol</sub> = ${fmt(R.rot.tol,3)} added once to it) = ${fmt(st.thSt,4)} rad [MassDOT §3.5.7.6]; the transverse rotation θ<sub>t</sub> about W is also checked separately; the larger combined strain governs.`:`Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ<sub>t</sub> about W are checked separately; the larger combined strain governs. `+edmTolWNote(R,true)),"rot")}
       ${eqB("Shear strain from movement","AASHTO 14.7.5.3.2",[`\\gamma_{s} = \\dfrac{\\Delta_s}{h_{rt}} = \\dfrac{${fmtT(S.loads.deltaS,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_st,3)}, \\quad \\gamma_{s,cy} = \\dfrac{\\Delta_{s,cy}}{h_{rt}} = \\dfrac{${fmtT(+S.loads.deltaScy||0,3)}}{${fmtT(R.hrt,3)}} = ${fmtT(st.gs_cy,3)}`].concat(EDM_RPT?[`\\gamma_{s} = ${fmtT(st.gs_st,3)} \\le 0.50`]:[]),"","gs")}
       ${EDM_RPT?checkLine("Shear deformation γs ≤ 0.50",edmDashDC(R,"shearB"),"[14.7.5.3.2]"):""}
       ${eqB("Combined static + cyclic limit","AASHTO 14.7.5.3.3-1 / MassDOT §3.5.7.6",[
@@ -1409,6 +1414,10 @@ function nBEq(R){ const b=R.nB; if(!b||!b.mB) return "";
       ["Used in:","γ<sub>r</sub> (Eq. 14.7.5.3.3-6), the hydrostatic check (Eqs. 14.7.5.3.3-11 to -15) and the restraint test (Eq. 14.7.5.4-1) below."],
       ["Exterior layer:","bonded on one face only; with external plates bonded top and bottom the covers are bonded on both faces, so nothing is added."],
       ["Not used in:","h<sub>rt</sub>, the stability and deflection checks and the laminate count (the physical layers)."]]),"nB"); }
+/* EL-1 (engineer 2026-12-13): the rule for θ_tol about W, stated in the tool and the report (html: sub-tags; else plain text) */
+function edmTolWNote(R,html){ const r=R.rot, t=html?"θ<sub>t</sub>":"θ_t", tl=html?"θ<sub>tol</sub>":"θ_tol";
+  if(r.wTransOnly) return "The allowance "+tl+" ("+fmt(r.tol,3)+" rad) is always added about L; it is added about W only when a non-zero transverse design rotation "+t+" is entered [AASHTO LRFD 10th Ed. Art. 14.4.2.1, which names no axis; engineer's reading, EL-1, 2026-12-13]"+(r.thTrans>0?": "+t+" = "+fmt(r.thTrans,4)+" rad, so it is added about W.":": "+t+" = 0, so none is added about W.");
+  return "The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to "+t+" [14.4.2.1]"+(S.owner==="RIDOT"?" (RIDOT BDM §14.2.2: the allowance is always included; it names no axis, so it is added about both).":"."); }
 function thTWtex(R){ const r=R.rot; return r.tolW>0?`\\theta_t = ${fmtT(r.thTrans,4)}+${fmtT(r.tolW,3)} = ${fmtT(r.thTransW,4)}`:`\\theta_t = ${fmtT(r.thTransW,4)}`; }   // transverse rotation used about W (incl. the AASHTO tolerance)
 /* D11: worked lines shared by the Method B block and the report's Method A blocks (same values as the checks) */
 function reinfLines(R){ const g=S.geom,m=S.mat; return [
@@ -2164,7 +2173,7 @@ function edrModel(){
     w.add({id:"s",label:"Resultant design rotation (vector sum + construction tolerance)",sym:"\\theta_{s}",eq:"\\sqrt{(\\theta_{long,st} + \\theta_{long,cy})^{2} + \\theta_{t}^{2}} + \\theta_{tol}",sub:"\\sqrt{("+edrN(r.thLongStatic,4)+" + "+edrN(r.thLongCyclic,4)+")^{2} + "+edrN(r.thTrans,4)+"^{2}} + "+edrN(r.tol,3),value:r.thTotal,unit:"rad",d:4,ref:EDR_MD+"§3.5.7.6",
       note:"the "+edrN(r.tol,3)+"-rad tolerance is added to the resultant, not to each direction"});
     if(!circ&&!plain) w.add({id:"tW",label:"Transverse rotation used about W",sym:"\\theta_{t,W}",eq:"\\theta_{t} + \\theta_{tol,W}",sub:edrN(r.thTrans,4)+" + "+edrN(r.tolW,3),value:r.thTransW,unit:"rad",d:4,ref:EDR_AA+"Art. 14.4.2.1",
-      note:"θ_tol,W = the allowance θ_tol, added about W too; 0 for a MassDOT project (θ_tol added once, to the resultant) and for a project saved before the owner selector with θ_tol = 0.03 rad (as before)"});
+      note:"θ_tol,W = the allowance θ_tol, added about W too; 0 for a MassDOT project (θ_tol added once, to the resultant) and for a project saved before the owner selector with θ_tol = 0.03 rad (as before); owner AASHTO or CTDOT: 0 unless a non-zero transverse design rotation θ_t is entered (EL-1, 2026-12-13, AASHTO LRFD 10th Ed. Art. 14.4.2.1)"});
     { const U=edmRhUsed(); if(U){ w=topic(T,"rh","Rotation helper: rotations from span data (pop-up, panel I-4)","");   /* EDRH: only after Apply */
       U.forEach(o=>{ if(o.th!=null) w.add({id:o.k,label:o.name+(o.ov!=null?" (computed; replaced by the override below)":""),sym:o.sym,eq:o.eq,sub:o.sub,value:o.th,unit:"rad",d:5,ref:o.ref,note:o.note});
         if(o.ov!=null) w.add({id:o.k+"o",label:o.name+": override entered in the helper (used)",sym:o.sym,eq:"",sub:"",value:o.ov,unit:"rad",d:5,note:o.th!=null?"replaces the computed "+edrN(o.th,5)+" rad":"no computed value"});
@@ -2247,7 +2256,7 @@ function edrModel(){
       const resL=circ||R.rot.resL;   /* M4 */
       w.add({id:"th",label:resL?"Static rotation (resultant of longitudinal and transverse + tolerance)":"Static longitudinal rotation (+ tolerance)",sym:"\\theta_{st}",eq:resL?"\\sqrt{\\theta_{long,st}^{2} + \\theta_{t}^{2}} + \\theta_{tol}":"\\theta_{long,st} + \\theta_{tol}",
         sub:resL?"\\sqrt{"+edrN(R.rot.thLongStatic,4)+"^{2} + "+edrN(R.rot.thTrans,4)+"^{2}} + "+edrN(R.rot.tol,3):edrN(R.rot.thLongStatic,4)+" + "+edrN(R.rot.tol,3),value:st.thSt,unit:"rad",d:4,
-        note:circ?"Circular: rotation about any axis gives the same strain.":R.rot.resL?"Rectangular, MassDOT: the resultant of longitudinal and transverse rotation with θ_tol added once is used about L [MassDOT §3.5.7.6]; the transverse rotation θ_t about W is also checked separately; the larger combined strain governs.":"Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ_t about W are checked separately; the larger combined strain governs. The construction tolerance (0.005 rad AASHTO, or any value other than the MassDOT 0.03 rad) is also added to θ_t [14.4.2.1]."});   /* EDRX: note of the retired print report */
+        note:circ?"Circular: rotation about any axis gives the same strain.":R.rot.resL?"Rectangular, MassDOT: the resultant of longitudinal and transverse rotation with θ_tol added once is used about L [MassDOT §3.5.7.6]; the transverse rotation θ_t about W is also checked separately; the larger combined strain governs.":"Rectangular: longitudinal rotation about L (with the construction tolerance) and transverse rotation θ_t about W are checked separately; the larger combined strain governs. "+edmTolWNote(R,false)});   /* EDRX: note of the retired print report */
       { const b=R.nB;   /* EDNB: n of the Method B equations, worked */
         w.add({id:"nint",label:"Interior layers (bonded on both faces)",sym:"n_{int}",eq:"",sub:"",value:b.nInt,unit:"",d:0});
         w.add({id:"cov",label:"Top and bottom covers c = "+edrN(b.cover,3)+" in "+(b.cq?"≥":"<")+" h_ri/2 = "+edrN(b.half,3)+" in: "+(b.bonded?"bonded on both faces (external plates), not exterior layers":b.cq?"each qualifies (+½)":"do not qualify"),sym:"",eq:"",sub:"",value:b.cq?"qualify":"do not qualify",unit:"",ref:EDR_AA+"Arts. 14.7.5.3.3, 14.7.5.4"});
