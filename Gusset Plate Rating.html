@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gusset Plate Rating</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <!-- GPRP: KaTeX 0.16.9 for the "Report (shared viewer)" tab only (engineer-approved 2026-11-01; same pinned files as apps/steel-bridge/index.html; the other tabs keep MathJax),
      and the shared worked steps and report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
@@ -4176,6 +4177,9 @@ function boot() {
   $('#btn-print').addEventListener('click', () => gprPrintAny());   /* GPRX: prints the Report from any tab */
   $('#btn-inputs').addEventListener('click', () => $('#app').classList.toggle('inputs-hidden'));
   setITab(P.ui.itab || 'project'); applyCollapse(); recompute(); setOTab(P.ui.otab || 'summary');
+  /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+  if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]' });
+    SharedPopout.init({ tool: 'Gusset Plate Rating', keys: [KEY_AS], hide: '#side,#modbar,header .hdr-group', banner: { before: $('#app') }, scroll: '.tab-panels' }); }
 }
 window.typesetAll = () => { const a = $('.tab-panel.active'); if (a) typeset(a); };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
