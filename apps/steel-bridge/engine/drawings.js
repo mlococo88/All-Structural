@@ -435,6 +435,7 @@
         o.stp.ln.forEach(t => D.line(lxl, X(at(t, 0)), Y(G.ys[0]), X(at(t, nb - 1)), Y(G.ys[nb - 1]), cl));
         D.chainH(ly.d, [sup[k], ...o.stp.ln.map(t => sup[k] + t), sup[k + 1]].map(X), yc + 2 * h, yc); }); }
     const lf = D.layer('GRDR-FLNG', 5), lst = D.layer('GRDR-STIF', 30), lbr = D.layer('BRNG', 8), gcl = D.layer('GRDR-CNTR', 8), cp = tsType(G, 'B'), ts = tsType(G, 'A');
+    const gSt = D.pB && G.nb > 1 && Math.min(...G.girders.slice(1).map((g, j) => Math.abs(Y(g.y) - Y(G.girders[j].y)))) < 1.3 * h ? Math.max(...G.girders.map(g => txW(g.label, h))) + 1.5 * h : 0;   // CAD-5: paper B, girders closer than 1.3 text heights: every second girder's label further right, in line with its girder
     G.girders.forEach((g, i) => { const gy = Y(g.y), S = g.segs;
       S.forEach((s, k) => { const x0 = X(g.x0 + s.s0), x1 = X(g.x0 + s.s1), hb = s.topB / 2; D.line(lf, x0, gy - hb, x1, gy - hb); D.line(lf, x0, gy + hb, x1, gy + hb);
         const bj = k ? Math.max(hb, S[k - 1].topB / 2) : hb; D.line(lf, x0, gy - bj, x0, gy + bj); if (k === S.length - 1) D.line(lf, x1, gy - hb, x1, gy + hb); });
@@ -443,23 +444,24 @@
         for (let q = 0; q < np; q++) { const x = xc - grp / 2 + q * sp; [-1, 1].forEach(sg => D.rect(lst, x - bs.tp / 2, gy, x + bs.tp / 2, gy + sg * (bs.bt + 0.3))); }
         D.rect(lbr, xc - 0.6 * h, gy - 0.6 * h, xc + 0.6 * h, gy + 0.6 * h); });
       const sg = i === 0 ? -1 : 1; g.stiff.forEach(s => D.rect(lst, X(g.x0 + s) - ts.tp / 2, gy, X(g.x0 + s) + ts.tp / 2, gy + sg * (ts.bt + 0.3)));
-      D.line(gcl, X(g.x0), gy, X(g.x0 + g.bear[g.bear.length - 1]), gy, cl); D.text(ly.t, X(g.x0 + g.bear[g.bear.length - 1]) + 2 * h, gy - h / 2, h, g.label);
+      D.line(gcl, X(g.x0), gy, X(g.x0 + g.bear[g.bear.length - 1]), gy, cl); D.text(ly.t, X(g.x0 + g.bear[g.bear.length - 1]) + 2 * h + (i % 2 ? gSt : 0), gy - h / 2, h, g.label);
       g.spl.forEach(s => D.line(ly.s, X(g.x0 + s), gy - h * 0.8, X(g.x0 + s), gy + h * 0.8));
       g.spl.forEach((s, k) => { const R = splR(opt.RS, g, k); if (R) D.rect(D.layer('SPLC-PLAT', 1), X(g.x0 + s) - R.fl.top.Lpl / 2, gy - R.fl.top.bo / 2, X(g.x0 + s) + R.fl.top.Lpl / 2, gy + R.fl.top.bo / 2); }); });
     // dimensions: girder spacing, cross-frames along G1 and Gn, splices along Gn, spans along G1
     const xMin = Math.min(...sup.map((_, k) => Math.min(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), g0 = G.girders[0], gN = G.girders[nb - 1];
     D.chainV(ly.d, G.ys.map(Y), xMin - 4 * h, X(g0.x0) - h, { name: (a, b, n) => n === nb - 1 ? 'TOTAL' : '' }); D.dimV(ly.d, yB, yT, xMin - 8 * h, null, '<> CL-CL EXT. GIRDERS');   // SBDLBL (2026-12-03): the girder-spacing note says TOTAL (was 'W_cc'), the dimension beside it names the run
+    const xr = D.pB ? [xMin, Math.max(Math.max(...sup.map((_, k) => Math.max(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))), xMin - 14 * h - tW(`INTERMEDIATE ${BW}`, 0.75 * h) + 14.5 * D.k)] : null;   // CAD-5: paper B, the chain texts that do not fit their run kept right of the plan's start (clear of the CL-CL dimension) and, where they can be, within the sheet's 14.75 in less the room left of the plan (the dimensions and the cross-frame tag)
     const vT = SL.map(s => s.at[0]), vB = SL.map(s => s.ab[0]), dB = SL.map(s => [Math.min(s.bx, s.ab[0]), Math.max(s.bx, s.ab[0])]);   // the support lines' leaders above G1 and below G_nb; their runs past G_nb
-    const C1 = chainFit(D, ly.d, [...g0.bear.map(b => [X(g0.x0 + b), yT]), ...g0.cps.filter(q => q.side > 0).map(q => [X(g0.x0 + q.s), yT])], yT + 3 * h, 1, { obst: [...vT, ...g0.bear.map(b => X(g0.x0 + b))], r0: 1.75, strict: true });
+    const C1 = chainFit(D, ly.d, [...g0.bear.map(b => [X(g0.x0 + b), yT]), ...g0.cps.filter(q => q.side > 0).map(q => [X(g0.x0 + q.s), yT])], yT + 3 * h, 1, { obst: [...vT, ...g0.bear.map(b => X(g0.x0 + b))], r0: 1.75, strict: true, xr });
     const yS = Math.max(yT + 6 * h, C1.edge + 1.8 * h);
     G.spans.forEach((_, k) => D.dimH(ly.d, X(g0.x0 + g0.bear[k]), X(g0.x0 + g0.bear[k + 1]), yS, yT, `SPAN ${k + 1} = <> (G1)`));
     SL.forEach((s, k) => { D.line(ly.b, s.at[0], s.at[1], s.at[0], yS + 4 * h, cl); D.text(ly.t, s.at[0], yS + 4.6 * h, h, k === 0 ? 'CL BRG. ABUT. 1' : k === sup.length - 1 ? 'CL BRG. ABUT. 2' : `CL PIER ${k}`, 1); });
     /* MDSTY phase 4 (2026-12-10): the chain under G_nb at least half its widest top flange plus 2 h below its line (its text, above the
        dimension line, ran into the flange's edge line at 1/4" = 1'-0" and larger scales); 3 h as before where that is lower */
     const yC2 = yB - Math.max(3 * h, Math.max(0, ...gN.segs.map(q => +q.topB || 0)) / 2 + 2 * h);
-    const C2 = chainFit(D, ly.d, [...gN.bear.map(b => [X(gN.x0 + b), yB]), ...gN.cps.filter(q => q.side < 0).map(q => [X(gN.x0 + q.s), yB])], yC2, -1, { strict: true, obst: [...vB, ...dB, ...(gN.spl.length ? [gN.bear[0], ...gN.spl, gN.bear[gN.bear.length - 1]].map(v => X(gN.x0 + v)) : [])] });
+    const C2 = chainFit(D, ly.d, [...gN.bear.map(b => [X(gN.x0 + b), yB]), ...gN.cps.filter(q => q.side < 0).map(q => [X(gN.x0 + q.s), yB])], yC2, -1, { strict: true, xr, obst: [...vB, ...dB, ...(gN.spl.length ? [gN.bear[0], ...gN.spl, gN.bear[gN.bear.length - 1]].map(v => X(gN.x0 + v)) : [])] });
     let yLo = C2.edge;
-    if (gN.spl.length) yLo = chainFit(D, ly.d, [[X(gN.x0 + gN.bear[0]), yB], ...gN.spl.map(s => [X(gN.x0 + s), yB]), [X(gN.x0 + gN.bear[gN.bear.length - 1]), yB]], Math.min(yB - 6 * h, C2.edge - 1.8 * h), -1, { obst: vB, strict: true }).edge;
+    if (gN.spl.length) yLo = chainFit(D, ly.d, [[X(gN.x0 + gN.bear[0]), yB], ...gN.spl.map(s => [X(gN.x0 + s), yB]), [X(gN.x0 + gN.bear[gN.bear.length - 1]), yB]], Math.min(yB - 6 * h, C2.edge - 1.8 * h), -1, { obst: vB, strict: true, xr }).edge;
     const yF = yLo - 2 * h; let yEnd = yF;
     gN.spl.forEach((s, k) => D.text(ly.t, X(gN.x0 + s), yF, h * 0.8, `FS${k + 1}`, 1));
     // the labels placed where they are clear (SBTXT)
@@ -470,13 +472,17 @@
       if (!pick) { const y = yF, B = txBox(t, x, y, hh, 1); pick = { x, y, B, sg: [[s.ab, [x, B[3] + 0.25 * h]]] }; }
       D.line(ly.b, s.ab[0], s.ab[1], pick.x, pick.sg[0][1][1], cl); D.text(ly.t, pick.x, pick.y, hh, t, 1); sceneAdd(S, [pick.B], pick.sg); yEnd = Math.min(yEnd, pick.y); });
     // top-flange labels of G1: along their segment, under G1 (bay 1) or else above it
-    g0.segs.forEach(s => { const t = rlNm(s) || `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, hh = 0.7 * h, w = txW(t, hh), xa = X(g0.x0 + s.s0) + w / 2 + 0.3 * h, xb = X(g0.x0 + s.s1) - w / 2 - 0.3 * h, xm = X(g0.x0 + (s.s0 + s.s1) / 2), gy = Y(g0.y);
+    let flOff = 0; g0.segs.forEach(s => { const t = rlNm(s) || `TOP FL. ${frac(s.topB)} x ${frac(s.topT)}`, hh = 0.7 * h, w = txW(t, hh), xa = X(g0.x0 + s.s0) + w / 2 + 0.3 * h, xb = X(g0.x0 + s.s1) - w / 2 - 0.3 * h, xm = X(g0.x0 + (s.s0 + s.s1) / 2), gy = Y(g0.y);
       const xs = [xm]; for (let d = 0.5 * h; xm - d >= xa || xm + d <= xb; d += 0.5 * h) { if (xm - d >= xa) xs.push(xm - d); if (xm + d <= xb) xs.push(xm + d); }
       const ys = [gy - s.topB / 2 - 1.5 * h, gy - s.topB / 2 - 1.1 * h, gy + s.topB / 2 + 0.6 * h, gy + s.topB / 2 + 1.2 * h]; let pick = null;
       for (const y of ys) { for (const x of xs) { const B = txBox(t, x, y, hh, 1); if (clearOf(S, [B], [], [], pad)) { pick = { x, y, B }; break; } } if (pick) break; }
       // else beside the segment with a leader from the middle of the segment's flange edge (the short segments)
       for (let d = 1; d <= 40 && !pick; d++) for (const sd of [1, -1]) { if (pick) break; for (const y of ys) { const x = xm + sd * d * 0.5 * h, B = txBox(t, x, y, hh, 1), up = y > gy, ey = gy + (up ? 1 : -1) * s.topB / 2, sg = [[[xm, ey], [x, up ? B[1] - 0.1 * h : B[3] + 0.1 * h]]];
         if (clearOf(S, [B], sg, [], pad)) { pick = { x, y, B, sg }; break; } } }
+      if (!pick && D.pB) for (let d = 0; d <= 60 && !pick; d++) for (const sd of d ? [1, -1] : [1]) { if (pick) break; for (let q = 0; q < 4; q++) {   // CAD-5: paper B, else in the band over the cross-frame chain (under the span dimensions), a leader down to the flange edge
+        const y = C1.edge + (0.35 + 1.1 * q) * h, x = xm + sd * d * 0.5 * h, B = txBox(t, x, y, hh, 1), ey = gy + s.topB / 2, xc = Math.min(Math.max(x, X(g0.x0 + s.s0) + 0.5 * h), X(g0.x0 + s.s1) - 0.5 * h), sg = [[[xc, ey], [x, B[1] - 0.1 * h]]];   // the leader from the point of the segment under the label (or its nearer end)
+        if (B[3] < yS - 0.2 * h && clearOf(S, [B], sg, [], pad)) { pick = { x, y, B, sg }; break; } } }
+      if (!pick && D.pB) { flOff++; return; }   // CAD-5: paper B, a label with no clear place left off (the plan's note then refers to the girder elevations)
       if (!pick) pick = { x: xm, y: ys[0], B: txBox(t, xm, ys[0], hh, 1) };
       if (pick.sg) { D.line(ly.t, pick.sg[0][0][0], pick.sg[0][0][1], pick.sg[0][1][0], pick.sg[0][1][1]); arrow(D, ly.t, pick.sg[0][0], pick.sg[0][1]); }   // LDRA: the arrowhead on the flange edge
       D.text(ly.t, pick.x, pick.y, hh, t, 1); sceneAdd(S, [pick.B], pick.sg || []); });
@@ -492,8 +498,11 @@
       D.line(ly.t, pick.fx, pick.fy, pick.px, pick.py); arrow(D, ly.t, [pick.fx, pick.fy], [pick.px, pick.py]); D.circle(ly.t, pick.cx, cy, r); D.text(ly.t, pick.cx, cy - 0.45 * h, h * 0.9, t, 1);
       D.text(ly.t, pick.cx + pick.nd * (r + 0.6 * h), cy - 0.4 * h, nh, note, pick.nd < 0 ? 2 : 0); sceneAdd(S, [pick.C, pick.N], [[[pick.fx, pick.fy], [pick.px, pick.py]]]); };
     if (nb > 1) { tagAt(FR.frames.filter(q => q.type !== 'sup' && q.bay === 0), 'X', `INTERMEDIATE ${BW}`, 1); tagAt(FR.frames.filter(q => q.type === 'sup' && q.bay === 0), 'E', `END ${BW}`, -1); }
-    if (stepped) D.text(ly.t, xMin, yS + 10 * h, h * 0.75, `INTERMEDIATE ${BW} LINES PARALLEL TO CL OF BEARINGS (TYP.), ONE NORMAL TO THE GIRDERS IN EACH BAY. SPACING MEASURED ALONG CL ROADWAY. W.P. = CL ROADWAY ON CL BEARING.`);
-    D.text(ly.t, xMin, yS + 6.4 * h, h * 0.75, 'TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.');
+    // CAD-5 (2026-12-13): paper B (D.pB, 0.125 in text), the two notes in lines no wider than the plan (at least 9 in), upwards, the upper raised by the lower's added lines
+    { const nh = D.th ? D.th(h * 0.75) : h * 0.75, xW = Math.max(...sup.map((_, k) => Math.max(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))) - xMin, wr = t => D.pB ? wrapW(t, nh, Math.max(xW, 9 * D.k)) : [t];
+      const n2 = wr('TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.' + (flOff ? ' WHERE A TOP FLANGE IS NOT LABELED, ITS SIZE IS ON THE GIRDER ELEVATION.' : '')), up = (n2.length - 1) * 1.3 * nh;
+      if (stepped) { const n1 = wr(`INTERMEDIATE ${BW} LINES PARALLEL TO CL OF BEARINGS (TYP.), ONE NORMAL TO THE GIRDERS IN EACH BAY. SPACING MEASURED ALONG CL ROADWAY. W.P. = CL ROADWAY ON CL BEARING.`); n1.forEach((q, i) => D.text(ly.t, xMin, yS + 10 * h + up + (n1.length - 1 - i) * 1.3 * nh, h * 0.75, q)); }
+      n2.forEach((q, i) => D.text(ly.t, xMin, yS + 6.4 * h + (n2.length - 1 - i) * 1.3 * nh, h * 0.75, q)); }
     // MDSTY phase 5: the title and its scale under the plan, centered on the support lines (before: the title above the note)
     const xMax = Math.max(...sup.map((_, k) => Math.max(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1)))));
     yEnd = vtitle(D, ly.t, (xMin + xMax) / 2, Math.min(yEnd, D.bbox(i0)[1]), 'FRAMING PLAN');
@@ -638,7 +647,7 @@
      a row's leader must not cross a text written inside a run either. Returns
      { edge (the outermost y used), boxes [[x0, y0, x1, y1]] (texts), lines [x] (extension lines and leaders) } */
   function chainFit(D, l, pts, y, dir, o) {
-    o = o || {}; const h = D.h, k = D.k, ref = new Map(pts.map(p => [+p[0].toFixed(4), p[1]])), obst = o.obst || [], boxes = [], lines = [], out = [];
+    o = o || {}; const h = D.h, k = D.k, ref = new Map(pts.map(p => [+p[0].toFixed(4), p[1]])), obst = o.obst || [], boxes = [], lines = [], out = []; let lo = Infinity;   // lo (CAD-5): the lowest of the texts under the line
     runsOf(pts.map(p => p[0])).forEach(([a, b, n, d]) => { const r = !o.txt && n > 1 && D.close ? X_().runText(n, d, D.fmt, { total: b - a, name: o.name ? o.name(a, b, n) : '' }) : null;
       let t = r ? r.t : o.txt ? o.txt(a, b, n, d) : n > 1 ? `${n}@${D.fmt(d)}` : D.fmt(b - a), w = tW(t, h); const mid = (a + b) / 2;
       lines.push(a, b); let fits = w + 0.8 * h <= b - a && !hitX(mid - w / 2 - 0.3 * h, mid + w / 2 + 0.3 * h, obst);
@@ -648,16 +657,20 @@
         const wn = tW(r.note, 0.7 * h), yn = y - 1.1 * h;
         if (dir < 0 && fits && wn + 0.8 * h <= b - a && !hitX(mid - wn / 2 - 0.3 * h, mid + wn / 2 + 0.3 * h, obst)) { D.text(l, mid, yn, 0.7 * h, r.note, 1); boxes.push([mid - wn / 2, yn - 0.07 * h, mid + wn / 2, yn + 0.58 * h]); }
         else { t = `${t} ${r.note}`; w = tW(t, h); fits = w + 0.8 * h <= b - a && !hitX(mid - w / 2 - 0.3 * h, mid + w / 2 + 0.3 * h, obst); } }
+      let t2 = null; if (!fits && o.xr && / = /.test(t)) { const i = t.indexOf(' = '), a1 = t.slice(0, i), a2 = t.slice(i + 1), w2 = Math.max(tW(a1, h), tW(a2, h));   // CAD-5: paper B framing plan (o.xr), "n@s" over the dimension line and "= total" under it where that fits the run
+        if (w2 + 0.8 * h <= b - a && !hitX(mid - w2 / 2 - 0.3 * h, mid + w2 / 2 + 0.3 * h, obst)) { t = a1; w = w2; t2 = a2; fits = true; } }
       D.dim(l, [a, ref.get(+a.toFixed(4))], [b, ref.get(+b.toFixed(4))], [a, y], 0, fits ? t : ' ');
+      if (t2) { const yn = y - 1.1 * h; D.text(l, mid, yn, h, t2, 1); boxes.push([mid - w / 2, yn - 0.1 * h, mid + w / 2, yn + 0.82 * h]); lo = Math.min(lo, yn - 0.1 * h); }
       if (fits) boxes.push([mid - w / 2, y + 0.06 * k, mid + w / 2, y + 0.07 * k + 0.82 * h]); else out.push({ t, w, mid }); });
-    let edge = dir > 0 ? y + 0.12 * k : y - 0.12 * k; const rows = [];
-    out.forEach(q => { for (let r = 0; r < 40; r++) {
+    let edge = dir > 0 ? y + 0.12 * k : Math.min(y - 0.12 * k, lo); const rows = [];
+    out.forEach(q => { const L2 = o.xr && / = /.test(q.t) ? [q.t.slice(0, q.t.indexOf(' = ')), q.t.slice(q.t.indexOf(' = ') + 1)] : [q.t], n = L2.length, qw = n > 1 ? Math.max(...L2.map(z => tW(z, h))) : q.w, dn = (n - 1) * 1.5 * h;   // CAD-5: paper B framing plan (o.xr), "n@s = total" on two lines, 1.5 h apart
+      for (let r = 0; r < 40; r++) for (const lim of !o.xr ? [null] : r < 3 ? [o.xr] : [o.xr, null]) {   // CAD-5: o.xr [x0, x1]: rows 0 to 2 within it only, then each row within it first, else anywhere as before
       const yb = dir > 0 ? y + (o.r0 || 1.6) * h + 1.5 * h * r : y - 2.4 * h - 1.5 * h * r, ly = yb + (dir > 0 ? -0.15 * h : 0.95 * h);   // text baseline (its box 0.1 h below to 0.82 h above); leader end
-      for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8, -8]) { const c = q.mid + off * 0.5 * q.w, B = { x0: c - q.w / 2, x1: c + q.w / 2, y0: yb - 0.1 * h, y1: yb + 0.82 * h };
-        if (hitX(B.x0 - 0.3 * h, B.x1 + 0.3 * h, obst) || (o.noLdr && boxes.some(b => B.x0 < b[2] + 0.3 * h && B.x1 > b[0] - 0.3 * h && B.y0 < b[3] && B.y1 > b[1])) || rows.some(p => (p.r === r && B.x0 < p.x1 + 0.6 * h && B.x1 > p.x0 - 0.6 * h) || (p.r < r && segBox(q.mid, y, c, ly, p)) || (p.r > r && segBox(p.lx, y, p.c, p.ly, B)))
+      for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8, -8]) { const c = q.mid + off * 0.5 * qw, B = { x0: c - qw / 2, x1: c + qw / 2, y0: yb - 0.1 * h - (dir > 0 ? 0 : dn), y1: yb + 0.82 * h + (dir > 0 ? dn : 0) };   // CAD-5: two lines take rows r and r + 1
+        if ((lim && (B.x0 < lim[0] || B.x1 > lim[1])) || hitX(B.x0 - 0.3 * h, B.x1 + 0.3 * h, obst) || (o.noLdr && boxes.some(b => B.x0 < b[2] + 0.3 * h && B.x1 > b[0] - 0.3 * h && B.y0 < b[3] && B.y1 > b[1])) || rows.some(p => (p.r < r + n && r < p.r + p.n && B.x0 < p.x1 + 0.6 * h && B.x1 > p.x0 - 0.6 * h) || (p.r < r && segBox(q.mid, y, c, ly, p)) || (p.r > r && segBox(p.lx, y, p.c, p.ly, B)))
           || (o.strict && boxes.some(b => segBox(q.mid, y, c, ly, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] })))) continue;   // SBTXT (o.strict, the framing plan): nor a leader through a text inside its run
-        rows.push({ r, ...B, lx: q.mid, c, ly }); const ldr = !(o.noLdr && off === 0);   // SBFNC (o.noLdr): straight over its own run, no leader
-        if (ldr) { D.line(l, q.mid, y, c, ly); arrow(D, l, [q.mid, y], [c, ly]); lines.push(q.mid); } D.text(l, c, yb, h, q.t, 1); boxes.push([B.x0, B.y0, B.x1, B.y1]);
+        rows.push({ r, n, ...B, lx: q.mid, c, ly }); const ldr = !(o.noLdr && off === 0);   // SBFNC (o.noLdr): straight over its own run, no leader
+        if (ldr) { D.line(l, q.mid, y, c, ly); arrow(D, l, [q.mid, y], [c, ly]); lines.push(q.mid); } L2.forEach((z, i) => D.text(l, c, dir > 0 ? yb + (n - 1 - i) * 1.5 * h : yb - i * 1.5 * h, h, z, 1)); boxes.push([B.x0, B.y0, B.x1, B.y1]);
         edge = dir > 0 ? Math.max(edge, B.y1) : Math.min(edge, B.y0); return; } } });
     return { edge, boxes, lines };
   }
@@ -699,7 +712,7 @@
     // any thickness above it, e.g. a sacrificial wearing layer), as built; before, at t_s alone. The general notes state both (secNotes).
     const ts = dk.tdeck > dk.ts ? dk.tdeck : dk.ts, hh = dk.haunch, sec = G.girders.map(g => g.segs[0]), tTop = Math.max(...sec.map(s => s.topT)), yT = 0, yDT = yT + hh + ts;
     D.rect(ly.dk, xL, yT + hh, xR, yDT);
-    const yA = appDraw(G, D, xL, xR, yDT), yDk = yDT + yA;
+    const yA = appDraw(G, D, xL, xR, yDT, opt), yDk = yDT + yA;
     let yBot = 0;
     xg.forEach((x, i) => { const s = sec[i], yt = yT - (tTop - s.topT), yb = yt - s.topT - s.D - s.botT; yBot = Math.min(yBot, yb);
       D.rect(ly.g, x - s.topB / 2, yt - s.topT, x + s.topB / 2, yt); D.rect(ly.g, x - s.tw / 2, yt - s.topT - s.D, x + s.tw / 2, yt - s.topT); D.rect(ly.g, x - s.botB / 2, yb, x + s.botB / 2, yt - s.topT - s.D);
@@ -720,7 +733,8 @@
     vdim(D, ly.d, [-s0.botB / 2, yb0], [-s0.topB / 2, yt0], col(1), 'GIRDER <>', 'lo', yb0);
     if (hh > 0) vdim(D, ly.d, [-s0.topB / 2, yT], [xL, yT + hh], col(2), 'HAUNCH <>', 'hi', yDT);
     vdim(D, ly.d, [xL, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT);
-    D.text(ly.t, xL, yDk + 2.3 * h, h * 0.8, 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.');
+    { const st = 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.', SL = D.pB ? wrapW(st, D.th(h * 0.8), Math.max(xR - xL, 6 * D.k)) : [st];   // CAD-5: paper B, in lines no wider than the deck (at least 6 in), upwards
+      SL.forEach((q, i) => D.text(ly.t, xL, yDk + 2.3 * h + (SL.length - 1 - i) * 1.3 * (D.th ? D.th(h * 0.8) : h * 0.8), h * 0.8, q)); }
     // MDSTY phase 5: the title and its scale under the section, centered on the deck (before: the title above the note); the general notes under them
     const yTi = vtitle(D, ly.t, (xL + xR) / 2, D.bbox(i0)[1], 'TYPICAL CROSS-SECTION');
     // general notes (GirderDetail dxfSection; the data of this project). SBTXT: secNotes(G); opt.noNotes (the paper-B sheet: SBDSheets puts them on the next sheet)
@@ -729,7 +743,7 @@
   }
   /* appurtenances on the section (GirderDetail dxfApp); returns the height used above the deck top. SBXS: the deck-edge chain with chainFit;
      the callouts fanned out above it (see section) */
-  function appDraw(G, D, xL, xR, yTop) {
+  function appDraw(G, D, xL, xR, yTop, opt) {
     const A = G.app ? G.app.items : []; if (!A.length) return 0;
     const h = D.h, X = x => xL + x * 12, ly = { b: D.layer('DECK-BARR', 8), c: D.layer('DECK-CURB', 8), r: D.layer('DECK-RAIL', 1), s: D.layer('DECK-SDWK', 9), m: D.layer('DECK-MEDN', 9), w: D.layer('DECK-WSRF', 3), t: D.layer('ANNO-TEXT', 7), d: D.layer('DIMS', 7) };
     const kl = L => L ? ` (${f3(L.plf)} KLF ${L.cat}${L.ovr ? ', OVERRIDE' : ''})` : '', labs = []; let top = 0, ovY = 0;
@@ -767,7 +781,12 @@
     // the lowest row where its text clears the texts on that row and the leaders passing through it, and its leader clears the texts
     // below; texts towards the middle (left of the middle: written to the right of the leader). Where that cannot be done, every text to
     // the right of its leader, the leftmost highest (always possible).
-    const th = h * 0.7, mid = (xL + xR) / 2, yK = yC - 0.6 * h, yR = C.edge + 1.6 * h, gap = 1.9 * h;
+    /* CAD-5 (2026-12-13): opt.keyed (paper B, where the section with its callouts does not fit the sheet): each callout a number "(n)", in
+       order of x, its text pushed to opt.keyedOut (the sheets put them on the section's second sheet as keyed notes) */
+    if (opt && opt.keyed) labs.slice().sort((p, q) => (p.a0 + p.a1) - (q.a0 + q.a1)).forEach((q, i) => { if (opt.keyedOut) opt.keyedOut.push(q.s); q.s = `(${i + 1})`; });
+    const wB = t => X_().str(t).length * 0.9 * D.th(th);   // CAD-5: paper B, widths as the sheet's extents measure them (0.9 x height a character)
+    const wrapCo = (t, f) => { if (!D.pB) return [t]; const ww = Math.max((f || 0.4) * (xR - xL), 2.5 * D.k), out = []; let cur = ''; X_().str(t).split(' ').forEach(w => { if (cur && wB(cur + ' ' + w) > ww) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) out.push(cur); return out; };
+    const th = h * 0.7, mid = (xL + xR) / 2, yK = yC - 0.6 * h, yR = C.edge + 1.6 * h, gap = (D.pB ? 1.6 : 1.9) * h;   // CAD-5: paper B, rows 1.6 h apart (0.125 in text)
     const clr = x => !C.boxes.some(b => x > b[0] - 0.3 * h && x < b[2] + 0.3 * h) && !C.lines.some(v => Math.abs(x - v) < 0.6 * h) && x > xL + 0.6 * h && x < xR - 0.6 * h;
     const own = A.filter(a => a.k !== 'ws' && a.k !== 'ovl' && a.x0 != null).map(a => [X(a.x0), X(a.x1)]), taken = [];
     // SBFNC: a railing or fence standing on a barrier is placed after the barriers' callouts (so the barrier's leader takes the place beside
@@ -777,7 +796,7 @@
       const c = (q.a0 + q.a1) / 2, st = 0.25 * h, cand = [], ok = x => clr(x) && taken.every(t => Math.abs(t - x) >= 1.6 * h) && (!q.ws || !own.some(([u, v]) => x > u - 0.3 * h && x < v + 0.3 * h));
       for (let x = q.a0 + (q.pt ? 0 : 0.4 * h); x <= q.a1 - (q.pt ? 0 : 0.4 * h) + 1e-9; x += st) cand.push(x);
       cand.sort((u, v) => Math.abs(u - c) - Math.abs(v - c)); for (let d = st; d <= xR - xL; d += st) cand.push(q.a0 - d, q.a1 + d);
-      q.xf = cand.find(ok); if (q.xf == null) q.xf = c; taken.push(q.xf); q.ax = Math.min(q.a1, Math.max(q.a0, q.xf)); q.w = tW(q.s, th);
+      q.xf = cand.find(ok); if (q.xf == null) q.xf = c; taken.push(q.xf); q.ax = Math.min(q.a1, Math.max(q.a0, q.xf)); q.L = wrapCo(q.s); q.w = Math.max(...q.L.map(t => D.pB ? wB(t) : tW(t, th)));
       // SBFNC: a barrier callout whose tip would land on a railing or fence standing on the barrier (within its 6 in rail marks + 0.5 h), or
       // whose sloped leg would cross one (the fence between the tip and the leader), points at the barrier's top surface 0.5 h past the
       // fence's rail marks on the side of its leader instead (it pointed at the fence's foot, its leader along or across the fence)
@@ -788,19 +807,29 @@
           // no room on the barrier on the leader's side (the fence at the barrier's inner toe): the tip on the other side of the fence, the
           // leader straight up from it to 0.5 h under the chain's arrows' row (yK − 0.5 h, above the fence's top), across, then up (q.dog)
           else if (topU(x2) != null) { q.ax = x2; q.ty = b.y0 + topU(x2); q.dog = true; } } } });
+    /* CAD-5 (2026-12-13): paper B (D.pB, 0.125 in text), each callout in lines no wider than 40 % of the deck (at least 2.5 in), a callout
+       taking as many rows as it has lines (its leader to its lowest); paper D one line each as before (the same tests then) */
     const place = (list, leftOf) => { const put = [];
-      for (const q of list) { const left = leftOf(q), x0 = left ? q.xf + 0.8 * th : q.xf - 0.8 * th - q.w, o = { xf: q.xf, left, x0, x1: x0 + q.w }; let r = 0;
-        for (; r < 60; r++) if (put.every(p => p.r === r ? (o.x1 + 0.6 * h < p.x0 || o.x0 - 0.6 * h > p.x1) : p.r < r ? !(o.xf > p.x0 - 0.3 * h && o.xf < p.x1 + 0.3 * h) : !(p.xf > o.x0 - 0.3 * h && p.xf < o.x1 + 0.3 * h))) break;
+      for (const q of list) { const left = leftOf(q), x0 = left ? q.xf + 0.8 * th : q.xf - 0.8 * th - q.w, n = q.L.length, o = { xf: q.xf, left, x0, x1: x0 + q.w, n }; let r = 0;
+        for (; r < 60; r++) if (put.every(p => (p.r < r + n && r < p.r + p.n) ? (o.x1 + 0.6 * h < p.x0 || o.x0 - 0.6 * h > p.x1)
+          : (p.r < r ? !(o.xf > p.x0 - 0.3 * h && o.xf < p.x1 + 0.3 * h) : true) && (r < p.r ? !(p.xf > o.x0 - 0.3 * h && p.xf < o.x1 + 0.3 * h) : true))) break;
         if (r === 60) return null; put.push({ q, ...o, r }); }
       return put; };
-    const put = place(labs.slice().sort((p, q) => Math.abs(p.xf - mid) - Math.abs(q.xf - mid)), q => q.xf <= mid ? q.xf + 0.8 * th + q.w <= xR || q.xf - 0.8 * th - q.w < xL : q.xf - 0.8 * th - q.w < xL && q.xf + 0.8 * th + q.w <= xR)
+    const place2 = () => place(labs.slice().sort((p, q) => Math.abs(p.xf - mid) - Math.abs(q.xf - mid)), q => q.xf <= mid ? q.xf + 0.8 * th + q.w <= xR || q.xf - 0.8 * th - q.w < xL : q.xf - 0.8 * th - q.w < xL && q.xf + 0.8 * th + q.w <= xR)
       || place(labs.slice().sort((p, q) => q.xf - p.xf), () => true);
+    /* CAD-5: paper B, the callouts wrapped at 90, 75, 60, 50, else 40 % of the deck width: the fewest rows among those whose callouts and
+       deck together are no wider than 11.5 in (the drawing area's 14.75 in less the dimensions left of the deck), else 40 % */
+    if (D.pB) { let best = null; for (const f of [0.9, 0.75, 0.6, 0.5, 0.4]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = place2(); if (!pt) continue;
+        const W = Math.max(xR, ...pt.map(p => p.x1)) - Math.min(xL, ...pt.map(p => p.x0)), nr = Math.max(0, ...pt.map(p => p.r + p.n));
+        if (W <= 11.5 * D.k && (!best || nr < best.nr)) best = { f, nr }; }
+      const f = best ? best.f : 0.4; labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); }
+    const put = place2();
     put.forEach(p => { const q = p.q, yl = yR + p.r * gap;
       if (Math.abs(q.ax - q.xf) < 1e-6) { D.line(ly.t, q.xf, q.y, q.xf, yl + 0.4 * th); arrow(D, ly.t, [q.xf, q.y], [q.xf, yl + 0.4 * th]); }
       else if (q.dog) { const yd = yK - 0.5 * h; D.line(ly.t, q.ax, q.ty, q.ax, yd); arrow(D, ly.t, [q.ax, q.ty], [q.ax, yd]); D.line(ly.t, q.ax, yd, q.xf, yd); D.line(ly.t, q.xf, yd, q.xf, yl + 0.4 * th); }   // SBFNC
       else { const ty = q.ty == null ? q.y : q.ty; D.line(ly.t, q.ax, ty, q.xf, yK); arrow(D, ly.t, [q.ax, ty], [q.xf, yK]); D.line(ly.t, q.xf, yK, q.xf, yl + 0.4 * th); }   // LDRA: the arrowhead on the item (SBFNC: q.ty)
-      D.line(ly.t, q.xf, yl + 0.4 * th, q.xf + (p.left ? 0.6 : -0.6) * th, yl + 0.4 * th); D.text(ly.t, p.left ? p.x0 : p.x1, yl, th, q.s, p.left ? 0 : 2); });
-    const nr = put.length ? Math.max(...put.map(q => q.r)) + 1 : 0;
+      D.line(ly.t, q.xf, yl + 0.4 * th, q.xf + (p.left ? 0.6 : -0.6) * th, yl + 0.4 * th); q.L.forEach((t, i) => D.text(ly.t, p.left ? p.x0 : p.x1, yl + (q.L.length - 1 - i) * gap, th, t, p.left ? 0 : 2)); });
+    const nr = put.length ? Math.max(...put.map(q => q.r + q.n)) : 0;
     return (yR - yTop) + nr * gap + h;
   }
 

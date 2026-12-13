@@ -68,7 +68,7 @@ test('LDRA: every leader of the DXF sheets ends at the part in a filled arrowhea
       arrows.forEach((a, i) => {
         const hh = Math.hypot(a.pts[0][0] - (a.pts[1][0] + a.pts[2][0]) / 2, a.pts[0][1] - (a.pts[1][1] + a.pts[2][1]) / 2), wd = Math.hypot(a.pts[1][0] - a.pts[2][0], a.pts[1][1] - a.pts[2][1]);
         const ln = leaderOf(a, lines, 1e-6 * Math.max(1, hh)); assert.ok(ln, `${w}: arrowhead ${i} at (${a.pts[0].map(v => v.toFixed(2))}) on the end of a leader line`);
-        const L = Math.hypot(ln.pts[1][0] - ln.pts[0][0], ln.pts[1][1] - ln.pts[0][1]), k = hh / 0.75 / (paper === 'D' ? 0.125 : DW.TXT);   // the arrowhead is 0.75 h of its view (h = the paper's base text x the view's scale: D 0.125 in since CAD-4, B TXT), or the whole leader
+        const L = Math.hypot(ln.pts[1][0] - ln.pts[0][0], ln.pts[1][1] - ln.pts[0][1]), k = hh / 0.75 / 0.125;   // the arrowhead is 0.75 h of its view (h = the paper's base text x the view's scale: D 0.125 in since CAD-4, B since CAD-5), or the whole leader
         assert.ok(DW.SCALES.some(q => Math.abs(q - k) < 1e-6 * q) || Math.abs(hh - L) < 1e-9 * Math.max(1, L), `${w}: arrowhead ${i} length ${hh} = 0.75 h at a drawing scale (or the leader ${L})`);
         assert.ok(Math.abs(wd / hh - 0.6 / 0.75) < 1e-6, `${w}: arrowhead ${i} width / length`);
         const h = hh / 0.75, ch = chainOf(ln, lines, 1e-6 * Math.max(1, h)); ch.forEach(e => arrowed.add(e));
