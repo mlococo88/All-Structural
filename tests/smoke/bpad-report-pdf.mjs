@@ -2,7 +2,7 @@
 // Base Plate & Anchor Designer, Report tab "Save PDF" (BPPDF, 2026-12-08; shared/report-pdf.js as Steel and PS Bridge, PDFX). Display only.
 // Headless Chromium from file://, the CDN libraries served from tests/libs (tests/lib.mjs), the default project:
 //   1. the report built: "Save PDF" in the report bar after Print report (kept in this tool); jsPDF / svg2pdf / MathJax not loaded yet;
-//   2. the click writes the PDF: download "<project>-report.pdf"; every equation set by MathJax except the known multi-line steps (below);
+//   2. the click writes the PDF: download "<project>-report.pdf"; every equation set by MathJax, no warnings;
 //   3. the file read with pdf.js (Node): PageMode UseOutlines; the outline's top level = the report's § sections in order, every subsection
 //      under its section; each bookmark's page holds its title;
 //   4. no console errors.
@@ -34,14 +34,12 @@ try {
   assert.ok(/-report\.pdf$/.test(dl.suggestedFilename()), dl.suggestedFilename());
   const bytes = fs.readFileSync(await dl.path());
   const r = await p.evaluate(() => JSON.parse(document.querySelector('.rp-pdfx').dataset.result || '{}'));
-  /* known (2026-12-08), from shared/report-pdf.js, not changed here: a multi-line step of this tool (\begin{gathered} ... \\ ... \end{gathered},
-     bprStep) is cut by splitTex at its " = " parts and then written as text (still readable); the characters ∝ and ⇒ are not in the
-     embedded fonts (written as ?). Noted in pending/BasePlateAnchorDesigner.md. Any other warning fails. */
+  /* BP-1 (2026-12-13): no warning allowed. The two warnings once known here (a \begin{gathered} step cut by splitTex, and ∝ ⇒ written
+     as ?) were fixed in shared/report-pdf.js (RPFIX, 2026-12-08, fixlog/shared-report-pdf.md). */
   const warns = await p.evaluate(() => [...document.querySelectorAll('.rp-pdfx li')].map(l => l.textContent));
-  const other = warns.filter(w => !(/equation not set by MathJax/.test(w) && /gathered/.test(w)) && !/^characters not in the embedded fonts \(written as \?\): [∝⇒ ]+$/.test(w));
-  assert.deepEqual(other, [], 'only the known warnings');
-  assert.ok(r.eqErrors <= warns.filter(w => /gathered/.test(w)).length, 'equations not set: only gathered blocks');
-  console.log(`ok   known warnings only: ${r.eqErrors} multi-line (gathered) step(s) as text; ${warns.join(' | ').slice(0, 300)}`);
+  assert.deepEqual(warns, [], 'no warnings');
+  assert.equal(r.eqErrors, 0, 'every equation set by MathJax');
+  console.log(`ok   no warnings; ${r.equations} equations set by MathJax`);
   console.log(`ok   PDF ${dl.suggestedFilename()}: ${r.pages} pages, ${r.equations} equations, ${(bytes.length / 1048576).toFixed(2)} MB`);
   const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise;
   assert.equal(await doc.getPageMode(), 'UseOutlines');
