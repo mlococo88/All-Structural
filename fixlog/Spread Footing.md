@@ -9180,3 +9180,11 @@ index 32153e4..953d349 100644
 - **Test:** new `tests/smoke/spread-footing-report-pdf.mjs`.
 - **Saved data (§5):** none (no key, no field). **Governing provision / formulas / units:** none changed. **Other copies:** none.
 - **Noted, not changed:** the shear lines print "φVᵨ" on screen (U+1D68, the subscript rho, in `\u03c6V\u1d68` / `\u03c6v\u1d68`), so the PDF prints "φVρ"; the intended symbol is probably φV_n (display only; raised in pending/Spread Footing.md).
+
+## 2026-12-13 — SFVC: the shear figures' "φVᵨ" / "φvᵨ" labels → φV_c / φv_c   [display only; no computed result changes]
+- **Problem:** two figure captions wrote the design shear strength with U+1D68 (the subscript rho): "φVᵨ = … k" (one-way shear figure) and "φvᵨ = … psi" (punching figure); the PDF copy prints them "φVρ". The values are the concrete shear strengths: `des.phiV` (the report calls it φV_c, e.g. "the code value is φV<sub>c</sub> … (reported here: des.phiV)") and `pu.phiVc` (the report's DCR step `\frac{v_{u}}{\phi v_{c}}`). Unicode has no subscript c, so the c is an SVG subscript (`<tspan baseline-shift="sub">`), which shared/report-pdf.js draws as its own piece (its tspan handling).
+- **Where:** the punching figure, anchor `e+='<text x="'+pad+'" y="'+(EH-8)+'" font-size="9">v\u1D64 = '`; the one-way shear figure, anchor `s+='<text x="'+X(0)+'" y="'+(H-10)+'" text-anchor="middle" font-size="9">V\u1D64 = '`.
+- **Before:** `\u03c6v\u1d68 = '+f2(pu.phiVc)+' psi` and `\u03c6V\u1d68 = '+f2(des.phiV)+' k`.
+- **After:** `\u03c6v<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(pu.phiVc)+' psi` and `\u03c6V<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(des.phiV)+' k`.
+- **Check case (default project, Footing design tab and Report):** "Vᵤ = 20.04 k, φV_c = 105.28 k, DCR = 0.19 ✓", "Vᵤ = 72.74 k, φV_c = 133.15 k, DCR = 0.55 ✓", "vᵤ = 45.95 psi, φv_c = 141.42 psi, DCR = 0.32 ✓" (values unchanged; the c drawn about 6 px lower, smaller); 0 console errors.
+- **Governing provision / formulas / units / saved data:** none changed. **Other copies:** none.

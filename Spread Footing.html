@@ -9154,7 +9154,7 @@ function punchingSVG(pu,ped){
  // Pu arrow
  e+='<text x="'+ex0+'" y="'+(etop-40)+'" text-anchor="middle" font-size="9" fill="#c00">P\u1D64 = '+f2(pu.detail&&pu.detail.Vu?pu.detail.Vu:0)+' k</text>';
  e+='<line x1="'+ex0+'" y1="'+(etop-38)+'" x2="'+ex0+'" y2="'+(etop-26)+'" stroke="#c00" stroke-width="2" marker-end="url(#ar2b)"/>';
- e+='<text x="'+pad+'" y="'+(EH-8)+'" font-size="9">v\u1D64 = '+f2(pu.vuMax)+' psi,  \u03c6v\u1d68 = '+f2(pu.phiVc)+' psi,  DCR = '+f2(pu.dcr)+(pu.dcr<=1?' \u2713':' NG')+'</text>';
+ e+='<text x="'+pad+'" y="'+(EH-8)+'" font-size="9">v\u1D64 = '+f2(pu.vuMax)+' psi,  \u03c6v<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(pu.phiVc)+' psi,  DCR = '+f2(pu.dcr)+(pu.dcr<=1?' \u2713':' NG')+'</text>';
  e+='</svg>';
  const wrap=el('div');wrap.style.display='flex';wrap.style.flexWrap='wrap';wrap.style.gap='8px';
  const d1=el('div');d1.innerHTML=s;const d2=el('div');d2.innerHTML=e;
@@ -9199,7 +9199,7 @@ function onewaySVG(des,dir){
    s+='<text x="'+X((faceX+cs)/2)+'" y="'+(slabBot+20)+'" text-anchor="middle" fill="#c00" font-size="9">d = '+f2(d)+'"</text>';}
  });
  s+=sftsScaleNote(W,H-26,sc,0);   /* SFTS */
- s+='<text x="'+X(0)+'" y="'+(H-10)+'" text-anchor="middle" font-size="9">V\u1D64 = '+f2(des.maxV)+' k,  \u03c6V\u1d68 = '+f2(des.phiV)+' k,  DCR = '+f2(des.dcrV)+(des.dcrV<=1?' \u2713':' NG')+'</text>';
+ s+='<text x="'+X(0)+'" y="'+(H-10)+'" text-anchor="middle" font-size="9">V\u1D64 = '+f2(des.maxV)+' k,  \u03c6V<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(des.phiV)+' k,  DCR = '+f2(des.dcrV)+(des.dcrV<=1?' \u2713':' NG')+'</text>';
  s+='</svg>';
  const wrap=el('div');wrap.innerHTML=s;return wrap;
 }
