@@ -69,7 +69,7 @@ try {
   assert.match(await p.$eval('.dwg-box svg', s => s.textContent), /P: R 30\.00 FT, 39,000 LB, 56\.4 %/);
   await shot('c7-drawings-lift');
   const idx = await rowsOf('#dwgIdx'); assert.equal(idx.length, 11); assert.match(idx[2][4], /* SBSEL (2026-12-08): column 0 is the tick box */ /Picks tab · Lifts input tab · Report §\d+\.\d+/);
-  await p.click('#dwgIdx tr:nth-child(3) [data-dgr]'); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => CranePickApp.ui.otab), 'rpt');
+  await p.click('#dwgIdx tr:nth-child(3) [data-dgr] >> visible=true' /* CRDWIDX: the visible one of the link and its folded copy */); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => CranePickApp.ui.otab), 'rpt');
   await p.click('#tabBar [data-otab=dwg]'); await p.waitForSelector('#dwgIdx');
   for (const id of ['tlift-t1', 'rig-t1', 'ground', 'route-0', 'cover']) { await p.selectOption('#dwg_sheet', id); await p.waitForTimeout(150); await shot('c7-drawings-' + id); }
   // Download DXF (the download itself stubbed) and the print page counts (window.print stubbed: count the pages in the print box)
