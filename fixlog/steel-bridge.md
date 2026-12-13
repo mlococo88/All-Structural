@@ -14923,3 +14923,67 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Diaphragms on (C12x20.7), paper D: SECTION 5 on the DIAPHRAGM DETAILS sheet (18), "-" both; its triangle points down (the plan cut
   looks down).
 - Before: every one of these was SECTION A-A, the cut two arrows lettered A.
+
+## 2026-12-13 — CAD-4 — Drawings: every text on the paper D sheets at least 0.125 in plotted   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-13): "Make everything at least 0.125 in" (MassDOT CAD standard: text 0.125 in minimum; pending/steel-bridge.md
+  MDSTY "Open: text 0.125 in minimum"). The sheets drew at a base of 0.10 in plotted (`SBDDrawings.TXT`): notes, SCALE lines and
+  leaders 0.08 in, small notes 0.07 in, diagram values 0.06 in. Built-in project, paper D: 3786 of 3854 texts under 0.125 in.
+- Raising the base alone (tried earlier as `STXT = 0.125`) made sheets stop fitting any scale, so each sheet kind was relaid out.
+- Paper B (11 x 17) unchanged: decided here to keep its 0.10 in base (the MassDOT rule is for the 22 x 34 sheet; on B the summary,
+  reactions, fatigue and cover tables no longer fit). The output tabs' drawings (no sheets) unchanged.
+### Where / before / after
+- `engine/drawings.js`:
+  - after `const TXT = 0.10;` added `const TH = (D, hh) => D.th ? D.th(hh) : hh;` and `const TF = { v: 0 };` (exported).
+  - `txW`: first statement `hh = Math.max(hh, TF.v);` (a text measured at the height it is drawn).
+  - `plan`, `elevation`, `section0`: `D.h = TXT * D.k;` → `D.h = (D.txt0 || TXT) * D.k;`.
+  - `table`: `ch = h * 0.8` → `ch = TH(D, h * 0.8)`; on paper D (`D.th`) a title wider than max(table width, 30 h) is wrapped to that
+    width (lines 1.3 h apart, 1.7 h to the table); the returned width from the lines.
+- `engine/sheets.js`:
+  - new `STX = 0.125, TMIN = 0.125, TXB = 0.10`, `PAPD`; `sheetD(D, on)` (on: `D.txt0 = STX`, `D.th = hh => max(hh, TMIN k)`,
+    `D.text` floors hh at `TMIN k`); `runFn(D, fn, c)` (sets `DW().TF.v` to the floor while fn draws); `mkClr()` (label thinning).
+    Every `X_().drawing({...})` of the sheets wrapped `sheetD(..., paper D)`; every `S.fn(D, c)` → `runFn(D, S.fn, c)`; sheet heights
+    `DW().TXT` → `S.paper === 'B' ? TXB : STX` (combined sheets and `fitK` likewise; `blockBox` at `PAPD ? STX : TXB`).
+  - `wtext`: `hh = DW().TH(D, hh);` first; `tWs`: `Math.max(hh, DW().TF.v)`.
+  - `detKit`: `dH`/`dV` width test at the floored height; `weld`: `s = 0.7 * h` → `s = D.th ? D.th(0.7 * h) : 0.7 * h` (both-sides
+    sizes no longer overlap); `title` and `nCol` note pitch `* 1.12 * h` → `* (D.th ? 1.4 * D.th(0.8 * h) : 1.12 * h)` (wtext's own
+    pitch; B: 1.12 h exactly as before); `layout` gap `10 * h` → `(D.th ? 7 : 10) * h`.
+  - `elev`: the Mp and camber value labels at the tenth points through `mkClr()` (a value whose text would come within 0.4 h of the
+    last one drawn is left out); paper D (whole sheet, not a part): the two camber tables beside the drawing (x = right edge + 3 h,
+    from its top), side by side, else stacked, kept only where the sheet's drawing fits 31.75 x 17.45 in (else under the envelope as
+    before); the camber diagram then under the envelope (`yD = part === 'gr' || side ? y - 4.2 h - 1.5 k : ...`).
+    Paper D also: `wN = max(girder length between end bearings, 12 in)`; the steel note (`DW().elevation` option `noteW: wN`, as paper
+    B's `noteW`) and the STRENGTH I MOMENT ENVELOPE title (`EL = wrapLines(eT, D.th(h), wN)`, lines 1.4 h apart, the envelope lowered by
+    the added lines, the first line where the one line was) in lines no wider than wN (before: one line each, 18 in and 13.4 in at
+    0.125 in, wider than a short girder at 1:360, so the tables never fitted beside it).
+  - `diag`/`plot`: `plot` returns `tR` (the title's right end); `key(yy, s, tR)`: on D the key 1.6 h higher where it would meet tR.
+  - `bs`: per type `drawTy(ty, vkE)` returns whether it fits its share (17.45 k / types − 12 h tall, Wmax wide); paper D tries the
+    enlarged ends at 6", 4", 3" = 1'-0" (vk 2, 3, 4), B as before (vk 2).
+  - `diaDet`: paper D tries the details at f = 1, 1.5, else 2 (as paper B already did) until the sheet fits 31.75 x 17.45 in.
+  - diaphragm `vT`: paper D, where the two titles would meet, the bay list (`sfx`) out of the titles onto centred lines under each
+    scale (wrapped to the distance between the details' centres − 2 h); the short girder-bottom-to-diaphragm dimension's text beside
+    it (as `detKit` `dV`) where shorter than its text.
+  - `erect`: paper D, when the work point columns beside the other tables are too wide: the columns right of the diagram and the
+    other two tables, from under the note over the diagram down to the tables' bottom, in 2 to 6 columns (the fewest that fit the
+    width); else under the tables as before.
+  - module `weld` (bearing stiffener elevations, typical section): paper D without `o`, the symbol at `max(2.75 h, 1.5 h + width of the
+    size text)` along the reference line (was `L * 0.55`, L = 5 h) and the line 2.25 h past it, so the size text clears the leader.
+  - `detKit` `weld`: paper D, the symbol at `max(3.4 h, size text width + 0.6 s)` from the line's start, the line longer by the same.
+  - bearing stiffener SECTION THRU STIFFENERS: paper D, the stiffener width dimension at `max(L + 3 h, xe + 14 h)` (past the weld).
+  - `wt` (flange transitions): paper D, the weld note wrapped to 9 in and a new row where a detail would pass 31.75 in (as paper B).
+- `engine/drawings.js` also: `txBox` and `tW` (callout widths of the typical section) measure at `max(hh, TF.v)`, so the plan's and the
+  section's clearance searches see the texts at the size drawn (a cross-frame tag leader through a TOP FL. label, two section callouts
+  on one row, before).
+- Tests updated for the new base text on D: `sb-leader-arrows` (arrowheads 0.75 x 0.125 in on D), `sb-mdsty3` (the notes found at the
+  floored height; the 10-girder plan at 1:64, below); `tests/baselines/dxf-sheets.json` and `dxf-sheets-off.json` re-recorded: 104
+  paper-D entries changed, every paper-B entry as before.
+- `ui/drawings.js`: the DXF note states the 0.125 in minimum and each layout change.
+### Check case (`tests/engine/sb-cad4-text.test.mjs`; scratch measure over the built-in project, with diaphragms, and 4 project files)
+- Built-in project, paper D: 22 sheets, 3854 texts, smallest 0.1250 in (before 3786 under 0.125 in, smallest 0.06 in); every sheet
+  fits; 7 text-on-text overlaps (before 3). With diaphragms (C12x20.7): 22 sheets, smallest 0.1250 in, 6 overlaps.
+- Paper B: 60 / 62 sheets, smallest text 0.06 in; all 393 B sheets of the six projects identical in scale, entity count, overlaps.
+- Scales that changed (paper D, built-in): bearing stiffener details 1:12 → 1:16, standard details 1:6 → 1:8; the girder elevations
+  keep 1:240 with the camber tables beside them; a 6-girder project with short spans (sheets test payload, no splices): 1:240 →
+  1:360 (30.19 x 16.70 in; at 1:240 the tables beside it are 32.2 in wide, under it 20.7 in tall). All six projects: 112 sheets, none over (an 18-girder erection sheet 1:96 as before).
+- Plan scale (sb-mdsty3, 10 girders at 5 ft, 60 ft span at 27°): before 1:48 with the tables beside the plan (29.93 x 13.89 in); after,
+  at 1:48 the plan alone is 22.83 in wide and with the tables 32.98 in (> 31.75 in), so 3/16" = 1'-0" (1:64), 28.52 x 11.66 in.

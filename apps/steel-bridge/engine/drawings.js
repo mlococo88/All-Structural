@@ -76,6 +76,8 @@
      scale of the list that divides k (a whole exaggeration) at which the web is drawn at least 0.75 in tall (1 where none) */
   const vexFor = (k, Dmax) => { if (!(Dmax > 0) || Dmax / k >= 0.5) return 1; const kv = [...SCALES].reverse().find(q => q < k && k % q === 0 && Dmax / q >= 0.75); return kv ? k / kv : 1; };
   const TXT = 0.10;   // plotted text height, in (GirderDetail DXF_DEF.txt)
+  const TH = (D, hh) => D.th ? D.th(hh) : hh;   // CAD-4 (2026-12-13): a text of height hh as D draws it (SBDSheets paper D: at least 0.125 in plotted)
+  const TF = { v: 0 };   // CAD-4: the smallest text height (drawing units) while SBDSheets draws a paper D sheet (0 otherwise); txW measures with it
 
   /* plate girder (index in P.girders) of cross-section girder i of nb */
   function plateGirderOf(P, i, nb) {
@@ -184,14 +186,16 @@
 
   /* ---------- helpers (GirderDetail dxfTable, dxfNotes, dxfTag) ---------- */
   function table(D, l, x, y, cols, rows, title) {
-    const h = D.h, ch = h * 0.8, rh = 1.5 * h; let yy = y;
-    if (title) { D.text(l, x, yy, h, title); yy -= 1.7 * h; }
+    const h = D.h, ch = TH(D, h * 0.8), rh = 1.5 * h; let yy = y;   // CAD-4: TH, the text height as drawn (the sheets' floor)
     const w = cols.map((c, i) => Math.max(String(c).length, ...rows.map(r => String(r[i] == null ? '' : r[i]).length)) * ch * 0.95 + 2 * ch), W = w.reduce((a, b) => a + b, 0), xs = [x];
+    // CAD-4 (2026-12-13): on the paper D sheets (D.th) a title wider than the table is wrapped to the table's width (not under 30 h)
+    let TL = title ? [title] : []; if (title && D.th && txW(title, h) > Math.max(W, 30 * h)) { const ww = Math.max(W, 30 * h); TL = []; let cur = ''; X_().str(title).split(' ').forEach(wd => { if (cur && txW(cur + ' ' + wd, h) > ww) { TL.push(cur); cur = wd; } else cur = cur ? cur + ' ' + wd : wd; }); if (cur) TL.push(cur); }
+    TL.forEach((s, i) => { D.text(l, x, yy, h, s); yy -= (i < TL.length - 1 ? 1.3 : 1.7) * h; });
     w.forEach(v => xs.push(xs[xs.length - 1] + v));
     const top = yy + 0.2 * h; D.line(l, x, top, x + W, top); const hy = yy - rh; cols.forEach((c, i) => D.text(l, xs[i] + ch * 0.6, yy - 1.05 * h, ch, c)); D.line(l, x, hy, x + W, hy);
     rows.forEach((r, j) => { const ry = hy - (j + 1) * rh; r.forEach((c, i) => D.text(l, xs[i] + ch * 0.6, ry + 0.45 * h, ch, c == null ? '' : c)); D.line(l, x, ry, x + W, ry); });
     const bot = hy - rows.length * rh; xs.forEach(xv => D.line(l, xv, top, xv, bot));
-    return { w: Math.max(W, title ? X_().str(title).length * h * 0.95 : 0), y: bot - 1.2 * h };
+    return { w: Math.max(W, ...TL.map(s => X_().str(s).length * h * 0.95)), y: bot - 1.2 * h };
   }
   function notes(D, l, x, y, title, lines, wchars) {
     const h = D.h; wchars = wchars || 70; D.text(l, x, y, h, title); let yy = y - 1.8 * h;
@@ -348,9 +352,10 @@
   const AWD = { ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333, '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278, ':': 278, ';': 278, '<': 584, '=': 584, '>': 584, '?': 556, '@': 1015,
     A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, '[': 278, '\\': 278, ']': 278, '^': 469, _: 556, '`': 333,
     a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222, k: 500, l: 222, m: 833, n: 556, o: 556, p: 556, q: 556, r: 333, s: 500, t: 278, u: 556, v: 500, w: 722, x: 500, y: 500, z: 500, '{': 334, '|': 260, '}': 334, '~': 584 };
-  const txW = (s, hh) => { let w = 0; for (const c of X_().str(s).replace(/%%[dcp]/g, 'o')) w += AWD[c] != null ? AWD[c] : (/\d/.test(c) ? 556 : 600); return w / 1000 * hh; };
+  const txW = (s, hh) => { hh = Math.max(hh, TF.v); let w = 0; for (const c of X_().str(s).replace(/%%[dcp]/g, 'o')) w += AWD[c] != null ? AWD[c] : (/\d/.test(c) ? 556 : 600); return w / 1000 * hh; };
   /* the box [x0, y0, x1, y1] of a text (j: 0 left, 1 centre, 2 right; rot in degrees: the box around the turned text) */
   function txBox(s, x, y, hh, j, rot) {
+    hh = Math.max(hh, TF.v);   // CAD-4: the height the text is drawn at (the paper D floor)
     const w = txW(s, hh), r = (rot || 0) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), sh = j === 2 ? -w : j === 1 ? -w / 2 : 0;
     const P = [[sh, -0.1 * hh], [sh + w, -0.1 * hh], [sh + w, 0.82 * hh], [sh, 0.82 * hh]].map(([u, v]) => [x + u * c - v * sn, y + u * sn + v * c]);
     return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
@@ -413,7 +418,7 @@
   function plan(G, D, opt) {
     opt = opt || {};
     const FR = G.FR, nb = G.nb, wid = G.ys[nb - 1], Lx = Math.max(...G.girders.map(g => g.x0 + g.bear[g.bear.length - 1])) - Math.min(...G.girders.map(g => g.x0));
-    D.k = opt.k || scaleFor(Lx * 12 * 1.15, 30); D.h = TXT * D.k; const h = D.h, i0 = D.mark();
+    D.k = opt.k || scaleFor(Lx * 12 * 1.15, 30); D.h = (D.txt0 || TXT) * D.k; const h = D.h, i0 = D.mark();
     const ly = { g: D.layer('GRDR', 5), b: D.layer('BRNG-CNTR', 8), x: D.layer('XFRM', 3), xe: D.layer('XFRM-END', 6), s: D.layer('SPLC', 1), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7) };
     const cl = D.ltype('CENTER'), X = x => x * 12, Y = y => (wid - y) * 12, yT = Y(G.ys[0]), yB = Y(wid), sup = G.sup, BW = bwName(G);   // SBFLIP: yT = G1 (top), yB = G_nb (bottom)
     // support lines, run on 3 h past G1 (at) and G_nb (ab) along the line (true skew)
@@ -500,7 +505,7 @@
   /* ---------- 2: girder elevation (GirderDetail dxfElev) ---------- */
   function elevation(G, D, gi, opt) {
     opt = opt || {}; const g = G.girders[gi] || G.girders[0], v = +opt.vex || 1, S = g.segs, Lg = Math.max(S[S.length - 1].s1, g.bear[g.bear.length - 1]);
-    D.k = opt.k || scaleFor(Lg * 12 * 1.1, 30); D.h = TXT * D.k; const h = D.h, i0 = D.mark();
+    D.k = opt.k || scaleFor(Lg * 12 * 1.1, 30); D.h = (D.txt0 || TXT) * D.k; const h = D.h, i0 = D.mark();
     const ly = { p: D.layer('GRDR-PLAT', 4), w: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), s: D.layer('SPLC', 1), b: D.layer('BRNG', 8), sc: D.layer('STUD', 2), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7) };
     const X = x => x * 12, Dw = s => s.D * v, tmax = g.tTmax * v, bmax = g.tBmax * v, yTop = Math.max(...S.map(Dw)), yB = 0;
     /* LDRO (2026-12-02, engineer: "re-lay out flange labels"): where the girder is shallower than 2.5 text heights (paper B, 1:1200), the flange,
@@ -622,7 +627,7 @@
        - the appurtenance callouts above the chain zone, fanned out: each leader drops to a point of its item clear of the chain's texts and
          extension lines and at least 1.6 h from the other leaders, the rows 1.9 h apart (text 0.7 h), the items nearest the middle lowest.
      h = the text height of the drawing (0.1 in plotted × the scale). Text widths are estimated at 0.68 h per character (Arial-like). */
-  const tW = (s, hh) => X_().str(s).length * 0.68 * hh;
+  const tW = (s, hh) => X_().str(s).length * 0.68 * Math.max(hh, TF.v);   // CAD-4: at the height drawn (the paper D floor)
   const runsOf = v => { const s = [...new Set(v.map(q => +q.toFixed(4)))].sort((a, b) => a - b), out = []; let i = 0;   // as SharedDxf chainH (n@s)
     while (i < s.length - 1) { const d = s[i + 1] - s[i]; let j = i + 1; while (j < s.length - 1 && Math.abs((s[j + 1] - s[j]) - d) < 1e-3) j++; out.push([s[i], s[j], j - i, d]); i = j; } return out; };
   const hitX = (a0, a1, xs) => xs.some(x => Array.isArray(x) ? a1 > x[0] && a0 < x[1] : x > a0 && x < a1);   // xs: x or [x0, x1]
@@ -688,7 +693,7 @@
   function section(G, D, opt) { return fills.scope(D, () => section0(G, D, opt)); }
   function section0(G, D, opt) {
     opt = opt || {}; const dk = G.deck, nb = G.nb, xg = G.ys.map(y => y * 12), W = xg[nb - 1], xL = -dk.ohL * 12, xR = W + dk.ohR * 12;
-    D.k = opt.k || scaleFor((xR - xL) * 1.3, 30); D.h = TXT * D.k; const h = D.h, i0 = D.mark();
+    D.k = opt.k || scaleFor((xR - xL) * 1.3, 30); D.h = (D.txt0 || TXT) * D.k; const h = D.h, i0 = D.mark();
     const ly = { g: D.layer('GRDR', 5), dk: D.layer('DECK', 7), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER');
     // DKT (engineer's report 2026-12-02): the deck is drawn and dimensioned at its TOTAL thickness (deck.tdeck: the structural slab t_s plus
     // any thickness above it, e.g. a sacrificial wearing layer), as built; before, at t_s alone. The general notes state both (secNotes).
@@ -811,5 +816,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();
