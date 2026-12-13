@@ -1848,3 +1848,22 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Not compared:** the FHWA steel girder example's Table 3-10 (AASHTO LRFD Design Examples compilation, Design Step 3.5, two 120 ft spans): its girder is non-prismatic and the analysis stiffness is not given in the text; a prismatic run differs by 5 to 15 %, which says nothing about the engine. E80 rail loads and the deflection envelope: no local example.
 - **Governing provision:** none changed. **How verified:** `node tests/engine/run.mjs mlg-published` (both files, 6 tests pass).
 - **Saved data:** none. **Shared files:** none changed (read only). **Other copies:** none.
+
+## 2026-12-13 — PR: claude/a1213-popout-b3 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Moving Load Generator.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>BridgeLoad Pro — Continuous Span Moving Load</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `window.__mlrForTest=()=>({doc:MLRP.doc,RES,DEF,X:RES?extremes(RES,envData(RES,true).F):null});   /* tests only */` added:
+     ```
+     /* OPOP (2026-12-13; at the end of this block, after the Report tab's code (mlrN ...) is defined; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+     if(window.SharedPopout){SharedPopout.tabs({bar:'#mlgOutTabs',tab:'button[data-ot]',key:b=>b.dataset.ot});
+      SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'.body>aside,header.hdr>div:last-child',banner:{before:document.querySelector('.body')},scroll:'main'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input sidebar and the header status / links (.body > aside, the header's right block) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave movingLoadGen.autosave.v1 changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/mlg-popout.mjs`: an arrow after every output tab; the Report window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
