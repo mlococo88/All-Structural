@@ -2292,8 +2292,8 @@ const GPR = (function () {
      { err } = applies but could not be computed (non-finite capacity, demand, factor, RF or D/C, or the check itself failed: c.err) */
   function rfOne(c, cs, p, fac) { const L = c.dem.LL[cs.k]; if (!isFinite(L)) return { err: `the live load effect (${cs.name}) is not a number` }; if (Math.abs(L) < 1e-9) return null;
     const d = L > 0 ? 1 : -1, dk = d > 0 ? '+' : '-'; if ((c.dirs === '+' && d < 0) || (c.dirs === '-' && d > 0)) return null;
-    if ((c.svc || c.ls === 'fs' || c.ls === 'brg') && cs.meth === 'lrfr' && cs.lvl === 'Inventory') return null;
-    if (c.svc && cs.meth === 'lfr' && cs.lvl === 'Inventory') return null;   // GLFR: MBE 4th Ed. 6B.5.3.1, slip at the operating level only   // G4C: 6A.6.12.3 slip; G4D: 6A.6.12.2 / 6A.6.12.5 bearing-type and riveted connections: design load at the operating level
+    if ((c.svc || c.ls === 'fs' || c.ls === 'brg') && cs.meth === 'lrfr' && cs.lvl === 'Inventory') return null;   // G4C: 6A.6.12.3 slip; G4D: 6A.6.12.2 / 6A.6.12.5 bearing-type and riveted connections: design load at the operating level
+    if (c.svc && cs.meth === 'lfr' && cs.lvl === 'Inventory') return null;   // GLFR: MBE 4th Ed. 6B.5.3.1, slip at the operating level only
     if (c.err) return { err: c.err };
     const cap = c.cap[cs.meth] && c.cap[cs.meth][dk]; if (!cap) return null;
     const r = rfCalc(c, cs, p, fac, cap, d, L), why = !isFinite(cap.C) ? (cap.why || `the resistance is not a number (C = ${cap.C})`) : !(isFinite(r.DC ?? r.D) && isFinite(r.DW ?? 0)) ? 'the dead load demand is not a number'
