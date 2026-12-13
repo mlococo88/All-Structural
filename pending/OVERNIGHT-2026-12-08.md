@@ -1,5 +1,7 @@
 # Overnight run, 2026-12-08: what was done and what needs the engineer
 
+**Closed 2026-12-13.** Kept as a record only. Q1–Q10 are answered (see "Answers" below), the shared-file follow-up was done in RPFIX (`fixlog/shared-report-pdf.md`), and the one item still open, the judgment calls, moved to [PENDING.md](../PENDING.md) ("Cross-tool: judgment calls from the 2026-12-08 overnight run").
+
 On 2026-12-07 the engineer asked for a run through every app's pending log: do the easy items, make the best call on judgment items, and leave a note for anything that needs the engineer. This file is that note. Each app's own pending log has the detail; this is the index.
 
 ## Merged
@@ -71,20 +73,9 @@ Each one is written under its item in the app's pending log, marked "Proposed (o
    - MIDAS model inspector: close the item, or check a sample model in Civil NX?
 10. **Steel Beam AISC.** The published answers pinned in #1903 (379, 43.2 ksi, 288, 306) were recalled, not read from the PDF. Please confirm them against the AISC Design Examples.
 
-## Judgment calls to confirm (any one can be reverted)
+## Judgment calls to confirm
 
-- **Section fills:** Color by default, chosen per browser, not saved with the project. Each tool has its own key:
-  - `sfd_dwgFill_v1`, `bpad_dwgFill_v1`, `abutcalc_dwgFill_v1`;
-  - `retaincalcpro.dwgFill.v1`, `spc_dwgFill_v1`, `rcbeam_dwgFill_v1`;
-  - `bridgeGeomEngine.dwgFill.v1`, `lpp_dwgFill_v1`.
-- **Sheet selection** is kept in memory only. A selected-sheets DXF keeps each sheet's "n OF N" number from the full set.
-- **Print report** is kept next to the new Save PDF button in every tool. Steel Bridge and PS Bridge replaced it instead.
-- **Dimension format:**
-  - Base Plate and Section Property: inches.
-  - Crane Pick: decimal feet, to match its tables.
-  - Concrete Beam Capacity: dimensions in feet-inches to 1/16 in, callouts still to 1/8 in.
-  - Bridge Substructure Loading: always feet-inches, through a local formatter.
-- **Characters in the PDFs:** characters the PDF fonts lack are swapped in the PDF copy only, never on screen. Examples: ☑ becomes [x], subscript letters become plain letters, ⇒ becomes →.
+Moved to [PENDING.md](../PENDING.md) on 2026-12-13 (still awaiting the engineer).
 
 ## Blocked: worked-example hosts
 
