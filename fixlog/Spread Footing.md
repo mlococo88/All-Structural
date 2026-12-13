@@ -9168,6 +9168,19 @@ index 32153e4..953d349 100644
 - **Governing provision:** none changed; no [CALC] item. **Check case:** as above. **How verified:** `node tests/engine/run.mjs spread-footing-published` (4 pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
 
+## 2026-12-13 — SF-1: "Save PDF" on the Report tab (bookmarked PDF of the calculation report, shared/report-pdf.js)   [display only; no computed result changes]
+- **Request:** pending note (steel-bridge chat, drawing upgrades item (7); overnight run 2026-12-08): adopt Save PDF as the other tools have it. Both blockers found overnight (a `\begin{cases}` step split by `splitTex`; ᵧ ᵣ ᵤ ₙ ᵨ ₛ ↗ ⊗ ★ ◆ ⇒ ⊥ missing from the fonts) were fixed in shared/report-pdf.js (RPFIX, 2026-12-08, fixlog/shared-report-pdf.md).
+- **Where / after (all in `Spread Footing.html`):**
+  1. `<head>`: after `<script src="shared/report.js"></script>` added `<script src="shared/report-pdf.js"></script>` (jsPDF, svg2pdf, MathJax and the fonts are loaded on the first click only, from the pinned CDN URLs in the shared file).
+  2. `renderReport()`: after `SFRP.doc=SFRP.api.doc;sfxWire(T);` added `if(window.SharedReportPdf)SharedReportPdf.attach(T,sfpdfText(M),{file:(String((… state.meta.project)||'').trim()||'spread-footing')+'-report'});` (the "Save PDF" button right after Print report, which is kept).
+  3. New `function sfpdfText(v)` before `function sfrGoto(name)`: a copy of the report model with ᵧ (U+1D67) written as y. The tool writes the subscript y as ᵧ (eᵧ, Vᵧ, bᵧ); the shared stand-in for ᵧ is γ, which made the PDF read "6eγ/L", "Vγ" (checked in the first PDF built). The screen report is unchanged.
+  4. The click guard "outputs taken away from the page re-analyze first": the selector `…,#tab-report [data-rpact="print"]` → `…,#tab-report [data-rpact="print"],#tab-report [data-rpdf="go"]`, and the replayed button is `#tab-report [data-rpdf="go"]` for a Save PDF click (so a stale result is recomputed before the PDF, as before Print report).
+- **Before:** no Save PDF in this tool (Print report only).
+- **Check case (default project, `node tests/smoke/spread-footing-report-pdf.mjs --keep <dir>`, text read with pdf.js):** 90 pages, 859 equations (all set by MathJax), 1.31 MB, no warnings; outline 13 sections / 49 subsections, each bookmark on the page of its title; "6ey/L" (not "6eγ/L"); the five "?" in the text are the report's own ("Slender (k ℓ_u/r > 22)?", "Slender?"). No localStorage key written; no console errors.
+- **Test:** new `tests/smoke/spread-footing-report-pdf.mjs`.
+- **Saved data (§5):** none (no key, no field). **Governing provision / formulas / units:** none changed. **Other copies:** none.
+- **Shear labels:** the "φVᵨ" / "φvᵨ" figure labels (U+1D68) were fixed separately to φV_c / φv_c (SFVC, #2068).
+
 ## 2026-12-13 — SFVC: the shear figures' "φVᵨ" / "φvᵨ" labels → φV_c / φv_c   [display only; no computed result changes]
 - **Problem:** two figure captions wrote the design shear strength with U+1D68 (the subscript rho): "φVᵨ = … k" (one-way shear figure) and "φvᵨ = … psi" (punching figure); the PDF copy prints them "φVρ". The values are the concrete shear strengths: `des.phiV` (the report calls it φV_c, e.g. "the code value is φV<sub>c</sub> … (reported here: des.phiV)") and `pu.phiVc` (the report's DCR step `\frac{v_{u}}{\phi v_{c}}`). Unicode has no subscript c, so the c is an SVG subscript (`<tspan baseline-shift="sub">`), which shared/report-pdf.js draws as its own piece (its tspan handling).
 - **Where:** the punching figure, anchor `e+='<text x="'+pad+'" y="'+(EH-8)+'" font-size="9">v\u1D64 = '`; the one-way shear figure, anchor `s+='<text x="'+X(0)+'" y="'+(H-10)+'" text-anchor="middle" font-size="9">V\u1D64 = '`.
