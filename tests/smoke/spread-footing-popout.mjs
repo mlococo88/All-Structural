@@ -9,6 +9,6 @@ await checkPopout({
   ready: '#tab-schem svg, #tab-schem canvas, #tab-schem table',
   hide: ['#inputPanel', '#sfdHdrA'], title: /^Bearing — Shallow Foundation Design \(results window\)$/,
   shown: k => { const e = document.getElementById(k); return !!e && e.classList.contains('active') && document.querySelector(`#tabbar [data-tab="${k}"]`).classList.contains('active'); },
-  out: '#tab-bearing',
+  out: '#tab-bearing', key: 'sfd_auto', changes: true,
   edit: p => p.$eval('[data-path="geom.B"]', e => { e.value = String(+e.value + 1.5); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }),
 });

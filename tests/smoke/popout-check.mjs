@@ -5,7 +5,9 @@
 //      banner, the title "<label> — <tool> (results window)", that tab shown (cfg.shown(key) in the window);
 //   3. the window writes nothing to localStorage (a counter on the browser's own Storage methods, installed before the page's scripts,
 //      counts every real setItem / removeItem / clear on localStorage made by the window: 0, also after it followed a change);
-//   4. an input change in the main window (cfg.edit(p)) reloads the window (the storage event), and cfg.out's text changes there;
+//   4. a change in the main window reloads the window (the storage event) and the window reads the main window's new value of the
+//      tool's key cfg.key: the change is cfg.edit(p) (an input edit or a tab click in the main window), else cfg.key rewritten with a
+//      marker field; with cfg.edit and cfg.changes, cfg.out's text must change (Spread Footing: a footing width);
 //   5. no console error and no dialog in either window.
 import assert from 'assert/strict';
 import path from 'path';
@@ -20,17 +22,19 @@ export async function checkPopout(cfg) {
     if (cfg.ready) await p.waitForSelector(cfg.ready, { timeout: 120000 });
     await p.waitForTimeout(cfg.settle || 1500);
     // 1
-    const pairs = await p.$$eval(cfg.tabs, (ts, keyAttr) => ts.map(t => {
-      const k = keyAttr ? t.getAttribute(keyAttr) : t.dataset.tab, a = t.nextElementSibling;
+    const pairs = await p.$$eval(cfg.tabs, (ts, [keyAttr, pre]) => ts.map(t => {
+      const k = (keyAttr ? t.getAttribute(keyAttr) : t.dataset.tab).slice((pre || '').length), a = t.nextElementSibling;
       const shown = !t.hidden && getComputedStyle(t).display !== 'none';
       return { k, shown, ok: !!a && a.classList.contains('spPopBtn') && a.dataset.sppop === k && (a.hidden === !shown) };
-    }), cfg.keyAttr || null);
+    }), [cfg.keyAttr || null, cfg.keyPrefix || '']);   // the tab's key: data-tab, or cfg.keyAttr without cfg.keyPrefix
     assert.ok(pairs.length >= (cfg.min || 1), `at least ${cfg.min || 1} output tabs (${pairs.length})`);
     assert.deepEqual(pairs.filter(x => !x.ok).map(x => x.k), [], 'an arrow after every output tab');
     await p.context().addInitScript(() => {   // the window's real localStorage writes, counted under shared/popout.js's guard
       if (!/[?&]popout=/.test(location.search)) return;
       const P = Storage.prototype; window.__lsWrites = [];
       for (const m of ['setItem', 'removeItem', 'clear']) { const f = P[m]; P[m] = function (...a) { if (this === window.localStorage) window.__lsWrites.push(m + ' ' + String(a[0])); return f.apply(this, a); }; }
+      const g = P.getItem; window.__lsReads = {};   // the first real value the window read of each key
+      P.getItem = function (k) { const v = g.call(this, k); if (this === window.localStorage && !(k in window.__lsReads)) window.__lsReads[k] = v; return v; };
     });
     // 2
     const [w] = await Promise.all([p.context().waitForEvent('page'), p.click(`span.spPopBtn[data-sppop="${cfg.tab}"]`)]);
@@ -53,10 +57,17 @@ export async function checkPopout(cfg) {
     // 4
     const out0 = cfg.out ? await w.$eval(cfg.out, e => e.innerText) : null;
     const reload = w.waitForEvent('load', { timeout: 60000 });
-    await cfg.edit(p);
+    reload.catch(() => {});   // a failure before it is awaited is reported as itself
+    if (cfg.edit) await cfg.edit(p);
+    else await p.evaluate(k => {   // no cfg.edit: the tool's own key cfg.key rewritten by the main window (a marker field added to its JSON)
+      const v = localStorage.getItem(k); if (v == null) throw new Error('no ' + k + ' in the main window');
+      const o = JSON.parse(v); o.__popoutSmoke = Date.now(); localStorage.setItem(k, JSON.stringify(o));
+    }, cfg.key);
     await reload; await w.waitForSelector('#spPopBar', { timeout: 120000 });
     if (cfg.shown) await w.waitForFunction(cfg.shown, cfg.tab, { timeout: 60000 });
-    if (cfg.out) await w.waitForFunction(([s, o]) => { const e = document.querySelector(s); return e && e.innerText !== o && e.innerText.trim().length > 20; }, [cfg.out, out0], { timeout: 120000 });
+    if (cfg.key) assert.equal(await w.evaluate(k => window.__lsReads[k], cfg.key), await p.evaluate(k => localStorage.getItem(k), cfg.key), 'the reloaded window read the main window\'s new value of ' + cfg.key);
+    if (cfg.out && cfg.changes) await w.waitForFunction(([s, o]) => { const e = document.querySelector(s); return e && e.innerText !== o && e.innerText.trim().length > 20; }, [cfg.out, out0], { timeout: 120000 });
+    else if (cfg.out) await w.waitForFunction(s => { const e = document.querySelector(s); return e && e.innerText.trim().length > 20; }, cfg.out, { timeout: 120000 });
     assert.deepEqual(await w.evaluate(() => window.__lsWrites), [], 'the window wrote nothing to localStorage (after following)');
     if (cfg.after) await cfg.after(w, p);
     // 5
