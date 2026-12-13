@@ -3814,3 +3814,11 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **Check case:** `node tests/smoke/spc-popout.mjs`: an arrow after every output tab; the Properties window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-13 — SPC-1: Save PDF smoke tightened to no warnings   [tests only; no tool change]
+- **Request:** pending item (overnight run 2026-12-08, SPPDF): ↗ ⊕ ᵀ ∮ ⇒ are written as ↑ (+) T ∫ → in the PDF text since RPFIX (2026-12-08, fixlog/shared-report-pdf.md), so the smoke no longer needs to allow the "written as ?" warning.
+- **Where:** `tests/smoke/spc-report-pdf.mjs`, anchor `const warns = await p.evaluate(() => [...document.querySelectorAll('.rp-pdfx li')]`.
+- **Before:** `const KNOWN = [/^characters not in the embedded fonts \(written as \?\): [↗⊕ᵀ∮⇒ ]+$/]; … const other = warns.filter(w => !KNOWN.some(k => k.test(w))); assert.deepEqual(other, [], 'only the known warnings');`
+- **After:** `assert.deepEqual(warns, [], 'no warnings');` (the `r.eqErrors === 0` check kept).
+- **Check case:** default project, Save PDF: 27 pages, 135 equations (all set by MathJax), 0.32 MB, outline 10 sections / 20 subsections, no warnings (the tool is unchanged, so the PDF is the same before and after).
+- **Governing provision / formulas / units / saved data:** none changed (test only). **Other copies:** none.

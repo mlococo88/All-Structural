@@ -9173,3 +9173,10 @@ index 32153e4..953d349 100644
 - **Check case:** `node tests/smoke/spread-footing-popout.mjs`: 11 arrows; Bearing window: inputs hidden, Bearing shown, 0 real storage writes; footing B 10 → 11.5 ft in the main window: the window reloads and its Bearing text changes; 0 console errors.
 - **How verified:** the smoke above, `node tests/check-syntax.mjs`, screenshots of the main window and the Bearing window.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-13 — SFVER (SF-2): bearing resistance checked against FHWA GEC 6 Example 1 / C-1 and FHWA HI-98-032 §8.5   [test and pending log only; no computed result changes]
+- **Source:** FHWA GEC 6 "Shallow Foundations" (FHWA-SA-02-054, 2002), Appendix B Example 1 (pp. B-3 to B-15) and Appendix C Example C-1 Step 12 (pp. C-26 to C-28); FHWA HI-98-032 (2001, AASHTO LRFD 1st Ed.) §8.5, Appendix B.6 Step 3 (local copies; numbers only).
+- **Where:** new `tests/engine/spread-footing-published.test.mjs`; function `vesicCapacity` (anchor `function vesicCapacity(ctx,V,H,ex,ey,thetaH){`), read from the page. Tool code unchanged.
+- **Results (example → tool):** N_q 33.3 → 33.30, N_γ 48.0 → 48.03, s_q 1.7 → 1.700, s_γ 0.6 → 0.600, q 45.1 → 45.08 kPa, q-term 2553 → 2552.0 kPa; γ-term 254B: at 6 m 1524 → 1487.4, at 4.9 m 1244.6 → 1332.0 kPa (water rule: 10th Ed. Table 10.6.3.1.2a-2 at the actual width vs GEC 6 C_wγ 0.9 at 6 m); B-1 final 4.9 m: B′ × L′ 4.75 × 4.67 → 4.746 × 4.666 m, q_applied 364 → 364.4 kPa; C-1 Strength I: 475 → 475.3 kPa, q_ult 3764 → 3863.1 kPa (+2.6 %: water rule and s_q 1.692 / s_γ 0.605 on B′/L′); HI-98-032 §8.5 Strength I-b on clay: bearing stress 158 → 157.9 kPa, N_cm 3.08 (1st Ed. inclined-load reduction) → 4.60 (10th Ed. s_c i_c, checked by hand), q_ult 469.8 → 707.6 kPa.
+- **Governing provision:** none changed; no [CALC] item. **Check case:** as above. **How verified:** `node tests/engine/run.mjs spread-footing-published` (4 pass), `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. **Other copies:** none.

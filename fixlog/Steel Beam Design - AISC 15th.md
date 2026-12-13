@@ -4332,3 +4332,10 @@ index ea4ace2..89f7db7 100644
 - **Check case:** `node tests/smoke/steel-beam-popout.mjs`: an arrow after every output tab; the Analysis Results window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-13 — SBVER3 (SBM-1): checked against AISC Design Examples V16.0 F.7B, F.8B, H.1B and I.1   [test and pending log only; no computed result changes]
+- **Source:** AISC Design Examples, V16.0 Companion, Vol. 1 (local PDF): F.7B (pp. F-34 to F-36), F.8B (pp. F-39 to F-41), H.1B (pp. H-4, H-5), I.1 (pp. I-4 to I-12), LRFD. Numbers only.
+- **Where:** `tests/engine/sbeam-published.test.mjs`, four tests after the anchor `Added 2026-12-13 (SBM-1)`; functions `flexFor`, `compStrength`, `compositeMn`, `ilbCalc`, `studQn` (tool code unchanged).
+- **Results (example → tool):** F.7B: L_p 210 → 210.1 in, L_r 5,580 → 5,579 in, LTB 1,020 → capped at M_p 900 kip-in, FLB M_n 796 → 796.6 kip-in, φM_n 59.7 → 59.75 kip-ft. F.8B: b_e 6.33 → 6.332 in; S_e 12.1 (the example removes the ineffective width from both flanges, its stated conservative shortcut) → 12.34 in³ (exact effective section, neutral axis shifted); φM_n 45.4 → 46.28 kip-ft = Manual Table 3-13 46.3 (Example F.8A); explained (method, +2.0 %). H.1B: φP_n 1,130 → 1,127.2 kips, φM_nx 642 → 642.2, φM_ny 311 → 311.2 kip-ft, H1-1a 0.929 → 0.9295. I.1: b_eff 10.0 ft, a 0.946 → 0.946 in, φM_n 769 → 769.7 kip-ft, I_LB 2,520 → 2,516.5 in⁴ (Y2 7.00), Q_n 17.2 / 14.6 → 17.23 / 14.65 kips.
+- **Governing provision:** none changed; no [CALC] item. **Check case:** as above. **How verified:** `node tests/engine/run.mjs sbeam-published` (12 pass), `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. **Other copies:** none.
