@@ -66,7 +66,9 @@ const oldProjRes = await res(S2.p); await S2.b.close();
 { const R = await openPage(RED, { vw: 1280, vh: 900 }); await R.p.waitForURL(/#dev$/, { timeout: 15000 }).catch(() => {});
   ok(/Concrete%20Beam%20Capacity\.html#dev$/.test(R.p.url()), 'redirect, empty storage: forwards'); await R.b.close(); }
 // separate storage (Firefox / Safari case, simulated: the old keys, the suite key absent): the one-time offer; downloads = old Export format
-{ const R = await openPage(RED, { vw: 390, vh: 844, ls: oldLS }); await R.p.waitForTimeout(800);
+{ const R = await openPage(RED, { vw: 390, vh: 844, ls: oldLS });
+  // CBC-1 (2026-12-13): wait for the offer itself (shown when the page stops), not a fixed 800 ms; a forward instead fails the check below
+  await R.p.waitForSelector('#offer:not([hidden])', { state: 'visible', timeout: 15000 }).catch(() => {});
   const shown = await R.p.evaluate(() => !document.getElementById('offer').hidden && [...document.querySelectorAll('#tbl td:first-child')].map(t => t.textContent));
   ok(shown && shown.length === 2, 'offer shown with ' + JSON.stringify(shown) + ' (no redirect yet: ' + R.p.url().split('/').pop() + ')');
   const sw = await R.p.evaluate(() => document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth + 1); ok(sw, 'offer page: no sideways scroll at 390 px');
