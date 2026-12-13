@@ -3714,7 +3714,7 @@ Follows G4A–G4C (#1353, #1355, #1357); open items 2 (part) and 3 of #1357.
 - **Governing provision:** none changed. **Check case:** see the [CALC] item (A11B.2 bolt shear 3320.5 → 3103.9 kips with 43 ksi). **How verified:** `node tests/engine/run.mjs gusset-published` (16 tests pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
 
-## 2026-12-13 — PR: claude/gpr-lfr-l6b (GLFR) — LFR defaults from MBE 4th Ed. (2026) Appendix L6B.2.6 instead of FHWA-IF-09-014; LFR chord splice and LFR slip checks added   [§4 calculation change; engineer decision 2026-12-13 (recommended option of the GPR-4 [CALC] item)]
+## 2026-12-13 — PR: claude/gpr-lfr-l6b (PR #2070: https://github.com/mlococo88/All-Structural/pull/2070) (GLFR) — LFR defaults from MBE 4th Ed. (2026) Appendix L6B.2.6 instead of FHWA-IF-09-014; LFR chord splice and LFR slip checks added   [§4 calculation change; engineer decision 2026-12-13 (recommended option of the GPR-4 [CALC] item)]
 
 - **Decision:** MBE 4th Ed. Appendix L6B.2.6 (pp. 6-230 to 6-237) governs LFR gusset plates and states that it supersedes the 2009 FHWA guidance (FHWA-IF-09-014), which the tool used. Every value below was read from the MBE 4th Ed. (2026) itself (Section 6, Appendix L6B.2.6 and 6B.5.3.1; Appendix A, Example A11 Part B).
 - **Governing provisions:** MBE 4th Ed. L6B.2.6.1 (Eq. L6B.2.6.1-1, -2, Table L6B.2.6.1-1 and its note a; bearing Std. Spec. Eq. 10-166b), L6B.2.6.3 (Eqs. L6B.2.6.3-1, -2), L6B.2.6.4 (Eq. L6B.2.6.4-1), L6B.2.6.5 (Eqs. L6B.2.6.5-1 to -3), L6B.2.6.6 (Eqs. L6B.2.6.6-1, -2 and the tension equations), 6B.5.3.1 (slip, 21 ksi, A_1 = A_2 = 1.0).
