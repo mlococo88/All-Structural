@@ -306,6 +306,7 @@ svg.vk-chart text { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stro
 <script src="shared/handoff-store.js"></script>   <!-- GXF (2026-11-09): per-project hand-off copies (HANDOFF.md §5.1): the project picker of the geometry and reactions pulls -->
 <script src="shared/abutment-def.js"></script>   <!-- ABX (2026-11-11): the abutment definition exchanged with the abutment calculator (HANDOFF.md §4.5 definition block, §4.15 abutmentDef) -->
 <script src="shared/dxf.js"></script>   <!-- SLDW (2026-11-11): the Drawings tab and Export DXF (shared DXF R12 writer, preview and print) -->
+<script src="shared/section-fill.js"></script>   <!-- SLFIL (2026-12-13): the concrete stipple of the Drawings tab's section fills (SharedSectionFill.stipple) -->
 <script>
 /* BridgeXfer v1 — cross-tool hand-off helper. Spec: HANDOFF.md. Duplicated verbatim in each tool that sends or receives (CLAUDE.md §3). */
 (function(){
@@ -5262,7 +5263,30 @@ const IC = (function () {
    or the project file). The tab is not stored in P.ui.tab (as the Report tab): SLDW.on.
    ===================================================================== */
 const SLDW_PAPER = { D: { W: 34, H: 22, m: 0.5, tb: 1.75, th: 0.10, name: 'D, 34 × 22 in' }, B: { W: 17, H: 11, m: 0.375, tb: 1.0, th: 0.08, name: 'B, 17 × 11 in' } };
-const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1', sel: new Set(), rng: '' };   // SLSEL: sel, the ticked sheet ids (in memory only, not saved)
+const SLDW = { on: false, B: null, cur: null, paper: null, kSheet: 'subloads_dwgSheet_v1', kPaper: 'subloads_dwgPaper_v1', kFill: 'subloads_dwgFill_v1', fill: null, sel: new Set(), rng: '' };   // SLSEL: sel, the ticked sheet ids (in memory only, not saved); SLFIL: kFill, fill (the section fill mode)
+/* SLFIL (2026-12-13; pending item from the steel-bridge chat's drawing upgrades (4), Steel Bridge SFIL / Bridge Geometry BGFL): section
+   fills of the concrete cut by a section. The unit elevations, load diagrams and live load lane arrangements are drawn looking ahead
+   station at the bearing line, so the deck slab and the barriers are cut there: their closed outlines (layers DECK and BARR of
+   unitDwg) are filled. Not filled: the plan and the elevation along CL bridge (the deck seen, not cut), the substructure (cap, columns,
+   stem, wall, footing: seen in elevation beyond the cut), girders and bearings (symbols), the tables. Modes, chosen on the Drawings tab
+   ("Section fills"): Off (outlines only, the sheets as before, entity for entity) / Color (concrete grey #8f9aa5, 50 %) / Hatch (black
+   and white stipple of dots and small open triangles, as AutoCAD AR-CONC; shared/section-fill.js) / Color + hatch (the grey at 30 % under
+   the stipple); default Color. The choice is a per-browser UI setting (key subloads_dwgFill_v1, written only when not Color), not part of
+   P, the autosave or the project file. In the DXF (R12: no transparency) the colour is an opaque SOLID on S-DECK-FILL (ACI 8; a polygon
+   of more than 4 corners cut into triangles) and the stipple CIRCLE dots and closed POLYLINE triangles on S-DECK-HATCH (ACI 7), each
+   written before its outline; the preview and the printed sheets draw them first, behind everything (shared/dxf.js background entities).
+   The label placement (sldwFree) ignores them, so every label is where it was. Display and export only: no computed value changes. */
+const SLDW_FILLS = [['off', 'Off (outlines only)'], ['color', 'Color (50 % transparent)'], ['hatch', 'Hatch (black and white)'], ['both', 'Color + hatch']];
+function sldwFillMode() { let v = SLDW.fill; if (!v) { try { v = localStorage.getItem(SLDW.kFill); } catch (e) { v = null; } } return SLDW_FILLS.some(q => q[0] === v) ? v : 'color'; }
+/* the fill of the cut polygon O (model inches) at the plotted size of D.k, in mode m (call before the outline: it stays behind) */
+function sldwFillPoly(D, O, m) {
+  if (m === 'off' || !(O.length >= 3)) return;
+  let A = 0; O.forEach((p, i) => { const q = O[(i + 1) % O.length]; A += p[0] * q[1] - q[0] * p[1]; }); if (!(Math.abs(A) > 1e-9)) return;   // a zero-width barrier: nothing
+  if (m !== 'hatch') { const l = D.layer('DECK-FILL', 8), o = { bg: true, color: '#8f9aa5', opacity: m === 'both' ? 0.3 : 0.5 };
+    if (O.length <= 4) D.solid(l, O, Object.assign({ poly: O }, o));
+    else O.slice(1, -1).forEach((p, i) => D.solid(l, [O[0], p, O[i + 2]], i ? Object.assign({ noPreview: true }, o) : Object.assign({ poly: O }, o))); }   // a convex fan (the outlines are rectangles)
+  if (m !== 'color' && window.SharedSectionFill) SharedSectionFill.stipple(D, D.layer('DECK-HATCH', 7), O);
+}
 const sldwScName = N => `1" = ${N}'-0"`;
 const sldwLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { } return null; };
 /* the tab (and unit) where each sheet's content is worked (CLAUDE.md §6) */
@@ -5293,6 +5317,7 @@ function sldwFree(D, i0, i1) {
     return [Pp(sh - mg * hh, -(0.1 + mg) * hh), Pp(sh + w + mg * hh, -(0.1 + mg) * hh), Pp(sh + w + mg * hh, (0.82 + mg) * hh), Pp(sh - mg * hh, (0.82 + mg) * hh)]; };
   const circ = e => { const o = [], c = e.pts[0]; for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI, b = (i + 1) / 16 * 2 * Math.PI; o.push([[c[0] + e.r * Math.cos(a), c[1] + e.r * Math.sin(a)], [c[0] + e.r * Math.cos(b), c[1] + e.r * Math.sin(b)]]); } return o; };
   const geo = i => { const e = E[i], seg = [], txt = [];
+    if (e.bg) return { seg, txt, bb: null };   // SLFIL: a section fill or its stipple is no obstacle: every label placed as without fills
     if (e.t === 'LINE') seg.push(e.pts); else if (e.t === 'PL') { for (let k = 0; k < e.pts.length - 1; k++) seg.push([e.pts[k], e.pts[k + 1]]); if (e.closed) seg.push([e.pts[e.pts.length - 1], e.pts[0]]); }
     else if (e.t === 'CIRCLE') seg.push(...circ(e));
     else if (e.t === 'TEXT') { if (String(e.s).trim()) txt.push(boxT(e)); }
@@ -5338,6 +5363,7 @@ function sldwBuild(paperId) {
   if (!window.SharedDxf) throw new Error('shared/dxf.js is not loaded');
   const G = MODEL.G, UG = MODEL.UG; if (!G || G.E.length) throw new Error('Fix the input errors on the Summary tab first.');
   const PA = SLDW_PAPER[paperId] || SLDW_PAPER.D, D = SharedDxf.drawing({ prefix: 'S-', dimArrows: true }), SH = [], m0 = P.meta, X = SharedDxf;
+  const fillM = sldwFillMode(); let cut = false;   // SLFIL: the fill mode; cut: the sheet's drawings are cut at the bearing line (deck and barriers filled)
   const lay = Lk => { const s = LAY[Lk] || LAY.TEXT; return D.layer(s.dxf, s.aci == null ? 7 : s.aci, s.lt); };
   const Lb = D.layer('BORD', 7);
   const AW = PA.W - 2 * PA.m - 0.5, AH = PA.H - 2 * PA.m - PA.tb - 0.6;
@@ -5374,7 +5400,9 @@ function sldwBuild(paperId) {
     const I = v => v * 12 * (g || 1); f = g ? 1 : f;
     p.d.p.forEach(q => { if (q.dimId) return; const l = lay(q.L);
       if (q.t === 'l') D.line(l, I(q.a[0] + p.dx), I(q.a[1] + p.dy), I(q.a[2] + p.dx), I(q.a[3] + p.dy));
-      else if (q.t === 'p') D.pline(l, q.pts.map(pt => [I(pt[0] + p.dx), I(pt[1] + p.dy)]), !!q.closed);
+      else if (q.t === 'p') { const pts = q.pts.map(pt => [I(pt[0] + p.dx), I(pt[1] + p.dy)]);
+        if (cut && q.closed && (q.L === 'DECK' || q.L === 'BARR')) { D.k = kM; sldwFillPoly(D, pts.map(pt => [pt[0], pt[1]]), fillM); }   // SLFIL: the fill first (behind its outline)
+        D.pline(l, pts, !!q.closed); }
       else if (q.t === 'c') D.circle(l, I(q.x + p.dx), I(q.y + p.dy), I(q.r));
       else if (q.t === 't') { if (String(q.s).trim()) D.text(l, I(q.x + p.dx), I(q.y + p.dy), I(q.h * f), q.s, q.al === 'c' ? 1 : q.al === 'r' ? 2 : 0, q.rot || 0); } });
     (p.d.dims || []).forEach(dm => { let a = [I(dm.x1 + p.dx), I(dm.y1 + p.dy)], b = [I(dm.x2 + p.dx), I(dm.y2 + p.dy)], off = I(dm.off);
@@ -5384,7 +5412,7 @@ function sldwBuild(paperId) {
   };
   const textMed = d => { const hs = d.p.filter(e => e.t === 't').map(e => e.h).sort((a, b) => a - b); return hs.length ? hs[Math.floor(hs.length / 2)] : 1; };
   list.forEach((s, si) => {
-    const comp = s.comp, i0 = D.mark(); let N = null, over = false;
+    const comp = s.comp, i0 = D.mark(); let N = null, over = false; cut = s.kind === 'unit' || s.kind === 'loads' || s.kind === 'll';   // SLFIL
     const fitsAt = SCALES.filter(sc => comp.w <= AW * sc && comp.h <= AH * sc), tryList = fitsAt.length ? fitsAt : [SCALES[SCALES.length - 1]];
     if (s.ts) { N = tryList[0]; const kM = 12 * N;   // the index: text 1.8 times the drawings' height, smaller (to 0.8 times) when the list is long
       for (let ts = s.ts; ; ts *= 0.9) { D.E.length = i0; comp.parts.forEach(p => put(p, 1, kM, PA.th * ts * N / textMed(p.d))); const b = D.bbox(i0); if (ts < 0.8 || ((b[2] - b[0]) / kM <= AW && (b[3] - b[1]) / kM <= AH)) { over = ts < 0.8; break; } } }
@@ -5429,7 +5457,7 @@ function sldwDownload() {
 }
 { const i = PENDING.findIndex(p => /DXF dimensions are drawn/.test(p[1])); if (i >= 0) PENDING.splice(i, 1); }   // dimensions are DIMENSION entities
 /* the sheets of the open project, kept until the project or the paper changes (not saved) */
-function sldwGet(paper) { const key = JSON.stringify(Object.assign({}, P, { ui: undefined })) + '|' + paper;
+function sldwGet(paper) { const key = JSON.stringify(Object.assign({}, P, { ui: undefined })) + '|' + paper + '|' + sldwFillMode();   // SLFIL: and the fill mode
   if (!SLDW.B || SLDW.key !== key) { SLDW.B = sldwBuild(paper); SLDW.key = key; } return SLDW.B; }
 /* SLSEL (2026-12-08, engineer's request carried from Steel Bridge SBSEL): print or download any assortment of sheets. sldwRange("5-10, 12")
    -> { nums, bad } (numbers and ranges split on commas / semicolons / spaces, either way round, an en dash read as a hyphen); sldwRuns(ns)
@@ -5463,6 +5491,7 @@ function sldwRender() {
   const PA = SLDW_PAPER[paper];
   T.innerHTML = `<div class="card"><div class="card-h"><h2>Drawings</h2><span class="sub">${B.S.length} sheets, DXF R12</span></div><div class="card-b">
     <div class="sldw-bar"><label>Paper <select id="sldwPaper">${Object.entries(SLDW_PAPER).map(([k, q]) => `<option value="${k}"${k === paper ? ' selected' : ''}>${q.name}</option>`).join('')}</select></label>
+      <label>Section fills <select id="sldwFill">${SLDW_FILLS.map(q => `<option value="${q[0]}"${q[0] === sldwFillMode() ? ' selected' : ''}>${q[1]}</option>`).join('')}</select></label>
       <label>Sheet <select id="sldwSheet">${B.S.map(s => `<option value="${esc(s.id)}"${s === cur ? ' selected' : ''}>${s.n}. ${esc(s.title)}</option>`).join('')}</select></label>
       <button type="button" class="btn btn-sm" id="sldwDxf">Download DXF (${B.S.length} sheets)</button>
       <button type="button" class="btn btn-sm" id="sldwPrint1" title="Print the sheet shown on one 11 x 17 in landscape page">Print sheet</button>
@@ -5472,7 +5501,8 @@ function sldwRender() {
     <div class="note slNL" style="padding:6px 0 0">${slNL('The drawings are schematic: they are generated from the inputs and the results as computed (nothing new is calculated) and are not construction drawings.', [
       ['Scale:', `each sheet is paper ${esc(PA.name)} at the smallest standard scale 1" = N'-0" at which it fits (in its title block and below); text plots at about ${PA.th.toFixed(2)} in.`],
       ['Simplifications:', 'the unit elevations are drawn along the bearing line (skewed lengths), looking ahead station, with the back bearing row at a joint; the plan shows the bearing layout and footing outlines; piles are drawn to a nominal 8 ft below the ground; girders, bearings and pedestals use the entered dimensions with a minimum drawn size; load diagrams show unfactored loads; labels are moved clear of other text and lines.'],
-      ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD; dimensions are DIMENSION entities with filled arrowheads, their text in feet-inches to the nearest 1/16 in (each length dimensioned on its own; the tab graphics show the same text, with ticks). The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
+      ['File:', 'one DXF (AutoCAD R12, model space, full size in inches): each sheet inside its border and title block, side by side; layers S-DECK, S-GIRD, S-BRG-FIX, S-BRG-EXP, S-SUBS, S-SUBS-HIDN, S-FTG, S-FTG-HIDN, S-GRND, S-CNTR, S-DIMS, S-TEXT, S-LL-LANE, S-LL-LOAD, S-BORD, and S-DECK-FILL / S-DECK-HATCH for the section fills; dimensions are DIMENSION entities with filled arrowheads, their text in feet-inches to the nearest 1/16 in (each length dimensioned on its own; the tab graphics show the same text, with ticks). The preview is drawn from the same entities as the file. Project → Export DXF writes the same file.'],
+      ['Section fills:', `the deck slab and barriers, cut at the bearing line on the unit elevation, load diagram and lane arrangement sheets: ${({ off: 'off (outlines only)', color: 'grey, 50 % transparent', hatch: 'black and white stipple', both: 'grey at 30 % under a stipple' })[sldwFillMode()]}. The plan, the elevation along CL bridge, the substructure (seen beyond the cut), girders and bearings are not filled. The choice is kept per browser, not in the project. In the DXF the fill is an opaque SOLID on S-DECK-FILL (freeze the layer or set its transparency in CAD) and the stipple is on S-DECK-HATCH, each behind its outline.`],
       ['Print:', `${esc(SharedDxf.PRINT_NOTE)}${paper === 'D' ? ' Paper D (34 × 22 in) prints half size on 11 × 17: each sheet at half its stated scale.' : ''}`],
       ['Selected sheets:', 'tick sheets in the Sheets list (or type numbers such as 5-10, 12) to print them, in sheet order, or to download a DXF of only those sheets (each at its place and with its sheet number of the full set). The ticks are kept while this page is open, also across a paper change (a sheet that is not in the current set is not printed or written), and are not saved.']])}</div></div></div>
     <div class="sldw-wrap"><div class="sldw-split"><div class="card sldw-ix"><div class="card-h"><h2>Sheets</h2><span class="sub">Click a sheet to preview it; tick sheets to print or download them</span></div><div class="card-b">
@@ -5492,6 +5522,7 @@ function sldwRender() {
     const c = T.querySelector('.sldw-box'); if (c) c.closest('.card').scrollIntoView({ block: 'nearest' }); };
   T.querySelector('#sldwSheet').addEventListener('change', e => pick(e.target.value));
   T.querySelector('#sldwPaper').addEventListener('change', e => { SLDW.paper = e.target.value === 'B' ? 'B' : 'D'; sldwLs(SLDW.kPaper, SLDW.paper); sldwRender(); });
+  T.querySelector('#sldwFill').addEventListener('change', e => { const v = e.target.value; SLDW.fill = null; try { if (v === 'color') localStorage.removeItem(SLDW.kFill); else localStorage.setItem(SLDW.kFill, v); } catch (x) { SLDW.fill = v; } sldwRender(); });   // SLFIL
   T.querySelectorAll('[data-sldw]').forEach(el => { const go = e => { if (e.target.closest('.sl-wk, label, input')) return; pick(el.dataset.sldw); };
     el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.target.closest('.sl-wk, label, input')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); });
   T.querySelector('#sldwDxf').addEventListener('click', () => sldwDownload());
