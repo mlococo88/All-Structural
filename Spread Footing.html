@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shallow Foundation Design</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
@@ -10366,6 +10367,11 @@ bindStaticInputs();
 buildPedCards();
 refreshProjList();
 recalc();
+/* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each
+   output tab opens it in a results-only window (Spread Footing.html?popout=<tab>), which hides the inputs and header buttons, writes
+   nothing to storage and reloads when the main window's autosave (sfd_auto) changes. Display only. */
+if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'button[data-tab]',label:b=>b.textContent.replace(/^\s*\d+W?\.\s*/,'')});
+ SharedPopout.init({tool:'Shallow Foundation Design',keys:['sfd_auto'],hide:'#inputPanel,#sfdHdrA,#sfdJumpOut',banner:{before:document.querySelector('.main')},scroll:'#outputPanel'});}
 </script>
 <script>
 /* =====================================================================
