@@ -121,7 +121,7 @@ const TOOLS = {
     typeOld: async (p, v) => { await p.evaluate(v => { const i = document.getElementById('iUX'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, v); },
     saved: p => p.evaluate(() => document.getElementById('iUX').value),
     read: p => p.evaluate(() => {
-      const strip = () => { const c = document.body.cloneNode(true); c.querySelectorAll('[data-sli],script,style').forEach(e => e.remove()); return c.innerText; };
+      const strip = () => { const c = document.body.cloneNode(true); c.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style').forEach(e => e.remove()); return c.innerText; };
       return { tabR, userX, shD, moD, deD, env, nodeR, saved: JSON.parse(localStorage.getItem('smd_auto_v1') || 'null'), text: strip() }; }),
     tableSel: '#iUX + [data-sli="host"]',
   },
@@ -138,10 +138,10 @@ const TOOLS = {
       for (let i = 0; i < n; i++) {
         await p.$$eval('#tabBar button', (e, i) => e[i].click(), i); await p.waitForTimeout(700);
         out.tabs.push(await p.evaluate(() => { const c = document.getElementById('outputPanel');   // the results (the input panel holds the changed field)
-          const k = c.cloneNode(true); k.querySelectorAll('[data-sli],script,style').forEach(e => e.remove()); return k.innerText.replace(/\d+(\.\d+)? ?ms\b/g, 'ms'); }));
+          const k = c.cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style').forEach(e => e.remove()); return k.innerText.replace(/\d+(\.\d+)? ?ms\b/g, 'ms'); }));
       }
       out.inputText = await p.evaluate(() => { const k = document.getElementById('inputPanel').cloneNode(true);
-        k.querySelectorAll('[data-sli],script,style,.uxHost').forEach(e => e.remove());
+        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.uxHost').forEach(e => e.remove());
         k.querySelectorAll('.fRow').forEach(r => { if (/Custom stations x/.test(r.textContent)) r.remove(); }); return k.innerText; });
       return out;
     },
@@ -181,7 +181,7 @@ const TOOLS = {
       for (const id of ids) { await p.click(`.tab-btn[data-tab="${id}"]`); await p.waitForTimeout(400);
         out.tabs[id] = await p.evaluate(id => { const e = document.getElementById('tab-' + id); if (!e) return null; const k = e.cloneNode(true);
           // SLWS (2026-11-11): the worked-steps card (display) left out; the Report labels' M_t … subscripts read as before
-          k.querySelectorAll('[data-sli],script,style,.slw-card,.slw-top').forEach(x => x.remove()); k.querySelectorAll('.slSubT sub').forEach(x => x.replaceWith('_' + x.textContent));
+          k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.slw-card,.slw-top').forEach(x => x.remove()); k.querySelectorAll('.slSubT sub').forEach(x => x.replaceWith('_' + x.textContent));
           // RLI11 (SLD16 / SLPDF, 2026-12-08): the tab graphics' dimension labels now read to 1/16 in (display only) and the Report tab's "Save PDF"
           // button is new; both are left out on both sides (every result, input, saved field and other text is still compared)
           k.querySelectorAll('[data-rpdf],.rp-pdfx').forEach(x => x.remove());
@@ -212,7 +212,7 @@ TOOLS.bgeo = {   // Bridge Geometry: per-span girder offsets (SPAN_OV[s].girders
     out.panes = {};
     for (const id of ['output', 'seat', 'bridge']) { await p.click(`.tabbtn[data-tab="${id}"]`); await p.waitForTimeout(500);
       out.panes[id] = await p.evaluate(id => { const k = document.getElementById('pane-' + id).cloneNode(true);
-        k.querySelectorAll('[data-sli],script,style,#spantbl thead').forEach(x => x.remove()); return k.innerText; }, id); }
+        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,#spantbl thead').forEach(x => x.remove()); return k.innerText; }, id); }
     await p.click('.tabbtn[data-tab="bridge"]'); await p.waitForTimeout(300);
     return out;
   },
@@ -245,14 +245,14 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
     const ids = await p.$$eval('.tab-btn', e => e.map(b => b.dataset.tab).filter(t => t && !['v3d', 'view3d', 'report', 'report2'].includes(t))); out.tabs = {};
     for (const id of ids) { await p.evaluate(id => setOTab(id), id); await p.waitForTimeout(400);
       out.tabs[id] = await p.evaluate(id => { const e = document.getElementById('tab-' + id); if (!e) return null; const k = e.cloneNode(true);
-        k.querySelectorAll('[data-sli],script,style').forEach(x => x.remove()); return k.innerText; }, id); }
+        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style').forEach(x => x.remove()); return k.innerText; }, id); }
     // VERIFY (2026-12-08, #1929, display text only): the chord-splice Method section lost its stale "verify" badge, and φcs's
     // "(least certain; RIDOT: 0.65)" now cites "(MBE 4th Ed. 6A.6.3; RIDOT: 0.65)"; both sides are read in the new wording
     if (out.tabs.method) out.tabs.method = out.tabs.method.replace(/Chord spliced at the joint verify(?=Each chord member)/, 'Chord spliced at the joint')
       .replace(/the MBE rating value \(least certain; RIDOT: 0\.65\)/, 'the MBE rating value (MBE 4th Ed. 6A.6.3; RIDOT: 0.65)');
     out.side = await p.evaluate(() => { const k = document.getElementById('ipane-members').cloneNode(true);
       k.querySelectorAll('details').forEach(x => { const sm = x.querySelector('summary'); if (sm && /^Basic corner check/.test(sm.textContent.trim())) x.remove(); });   // GPR-1, below
-      k.querySelectorAll('[data-sli],script,style,.lbl-note').forEach(x => x.remove()); return k.innerText.replace(/\n[ \t]*(?=\n)/g, ''); });
+      k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.lbl-note').forEach(x => x.remove()); return k.innerText.replace(/\n[ \t]*(?=\n)/g, ''); });
     // GPR-1 (2026-12-13, basic corner check, MBE 4th Ed. 6A.6.12.6.7b): a new optional member input (members[].bcc, off by default), a new
     // code parameter (phiBCC, used only by that check), its input box in the member card, its row on the Code parameters tab and "BCC" in the
     // summary legend. They are additions only: with the check off (both sides here) every result is unchanged, so they are removed from
@@ -275,7 +275,7 @@ TOOLS.secprop = {   // Section Property Calculator: library "Tags" (LIBF.tags te
     await p.waitForTimeout(800);
     return p.evaluate(() => {
       const lib = JSON.parse(localStorage.getItem(LS_LIB) || 'null'); if (lib) (lib.entries || []).forEach(e => { delete e.id; delete e.created; delete e.modified; (e.parts || []).forEach(q => delete q.id); }); if (lib) delete lib.exported;
-      const strip = id => { const k = document.getElementById(id).cloneNode(true); k.querySelectorAll('[data-sli],script,style,.libTagsHost').forEach(x => x.remove()); return k.innerText; };
+      const strip = id => { const k = document.getElementById(id).cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.libTagsHost').forEach(x => x.remove()); return k.innerText; };
       const noId = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'id' || k === 'created' || k === 'modified' ? undefined : x)));   // ids and times are made per run
       let t = JSON.stringify({ M, R }); (M.parts || []).forEach((pt, i) => { t = t.split(pt.id).join('PART' + i); });
       const mr = noId(JSON.parse(t));
@@ -305,7 +305,7 @@ TOOLS.stonearch = {   // Stone Masonry Arch: SDL line items and depth overrides 
     const tabs = await p.$$eval('#outPanel button[data-tab]', e => e.map(b => b.getAttribute('data-tab'))); out.tabs = {};
     for (const t of tabs) { if (t === 'rpt') continue; await p.click(`#outPanel button[data-tab="${t}"]`); await p.waitForTimeout(800);
       out.tabs[t] = await p.evaluate(t => { const e = document.getElementById('pane_' + t); if (!e) return null; const k = e.cloneNode(true);
-        k.querySelectorAll('[data-sli],script,style,canvas,.js-plotly-plot').forEach(x => x.remove());
+        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,canvas,.js-plotly-plot').forEach(x => x.remove());
         return k.innerText.replace(/(Run time:\s*)? ?Computed in [\d.]+ s;[^.]*\./g, '')   // a timing note, shown only when the sweep was not cached
                                                                                      // or took > 400 ms (CI 2026-12-01: with its "Run time:" label)
           .replace(/\b(Computed|rated) in [\d.]+ s\b/g, '$1 in (time) s')   // run times of the rating (#1064 "rated in", #1188 "Run time: Computed in"): timing only
@@ -334,7 +334,7 @@ TOOLS.index = {   // index.html (MCT generator, React): GFS bay 1 floorbeam spac
   read: async p => {
     await p.waitForTimeout(1200); const out = {};
     for (const t of ['Generate', 'Geometry']) { await clickText(p, 'button', t); await p.waitForTimeout(1500);
-      out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea').forEach(x => x.remove());
+      out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,input,select,textarea').forEach(x => x.remove());
         // MCNL (2026-12-01): the sidebar's "LL & DL Distribution" button (display, removed with the MCT / lldf disconnect) is taken out of the
         // page text on both sides; every result, input and saved field is still compared
         return k.innerText.replace(/\u24c1\s*LL & DL Distribution\n?/g, '').replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'TS'); }); }
@@ -358,7 +358,7 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
     const out = await p.evaluate(() => ({ S: JSON.parse(JSON.stringify(S)), stored: JSON.parse(localStorage.getItem(LS_AUTO) || 'null') }));
     const n = await p.$$eval('#tabBar button', e => e.length); out.tabs = [];
     for (let i = 0; i < n; i++) { await p.$$eval('#tabBar button', (e, i) => e[i].click(), i); await p.waitForTimeout(600);
-      out.tabs.push(await p.evaluate(() => { const k = document.getElementById('outputPanel').cloneNode(true); k.querySelectorAll('[data-sli],script,style').forEach(x => x.remove());
+      out.tabs.push(await p.evaluate(() => { const k = document.getElementById('outputPanel').cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style').forEach(x => x.remove());
         // RLI10 (BPDW2 / BPPDF, 2026-12-08; display only): the Drawings tab's new controls (Print selected, Download DXF of selected, Section
         // fills, the selection bar and the index's checkbox column) and its four new note lines, and the Report tab's "Save PDF" button and
         // status line, are left out of the readout (each with the white space before it), so the page text reads as at the baseline
@@ -389,7 +389,7 @@ TOOLS.pbd = {   // (not in the default --part list since the switch-over, 2026-1
       .replace(/"(producedAt|savedAt|ts|t|at|updatedAt|modified|created|migrated)":"[^"]*"/g, '"$1":"T"').replace(/"(ts|t|at)":\d+/g, '"$1":0')); return o; });
     const tabs = await p.$$eval('button', e => e.map(b => b.textContent.trim()).filter(t => ['Section Props', 'Losses', 'Stresses', 'Flexure', 'Shear', 'Camber', 'Rating'].includes(t)));
     for (const t of tabs) { await p.locator('button', { hasText: t }).first().click(); await p.waitForTimeout(1200);
-      out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.pbd-bar').forEach(x => x.remove());
+      out[t] = await p.evaluate(() => { const k = document.body.cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,input,select,textarea,.pbd-bar').forEach(x => x.remove());
         return k.innerText.replace(/\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?/g, 'TIME'); }); }
     return out;
   },
@@ -470,7 +470,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
-      out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
+      out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
         k.querySelectorAll('.subTabs').forEach(x => x.remove());   // SUBT (2026-12-10): the sub-tab buttons of the output tabs (display; absent at BASE)
         k.querySelectorAll('#ld-md353-out, #ld-md353-note').forEach(x => x.remove());   // RLI9 (SBMD): the note of the MassDOT by-class rule (display; absent at BASE)
         k.querySelectorAll('li[id="st-sec.cr.Art"], li[id="st-sec.cr.Arb"]').forEach(x => x.remove());   // SBLB (#1799): the flagged "as saved (legacy)" steps of the deck reinforcement (display; absent at BASE)
@@ -498,7 +498,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
         // spacings, covers and the read-only "as saved (legacy)" rows) and the deck design switch, on both sides: the saved values are compared in out.stored
         k.querySelectorAll('.fRow').forEach(r => { if (r.querySelector('[data-path^="deck.rebar"], [data-dk]') || r.matches('[data-sblb]')) r.remove(); });
         k.querySelectorAll('label[for^="i_girders."][for$=".beff"]').forEach(l => l.childNodes.forEach(c => { if (c.nodeType === 3) c.textContent = c.textContent.replace(/ \(override\)$/, ''); }));
-        k.querySelectorAll('[data-sli],script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
+        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,input,select,textarea,.unit,.note').forEach(x => x.remove());
         return k.innerText.replace(/\n\s*(Effective flange width beff)\n\s*/g, '$1')   // BEFF (#1731): the b_eff row's own line breaks (its new block); layout only
           .replace(/Flange lateral bending from skew \(C6\.10\.1 estimate\)(; )?/g, '')   // SKOFF (#1792, RLI4): the new setting's label, in the "In Settings › Detailing standards" line and on its own (hidden) row (display only; absent at BASE)
           .replace(/Sidewalk curb width \(owner width checks\)|Approach curb reveal \(CTDOT curb check\)/g, '')   // RLI5 (OGW #1758, 2026-12-01): the two new input labels of the owner geometry settings (display text only)
