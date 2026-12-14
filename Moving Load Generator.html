@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BridgeLoad Pro — Continuous Span Moving Load</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <!-- MLRP: KaTeX 0.16.9 for the Report tab's worked steps (engineer-approved 2026-11-01; same pinned files as apps/steel-bridge/index.html).
      Deferred, and optional: offline (CDN not reachable) the steps are set by the shared built-in renderer and the tool works as before. -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
@@ -2570,6 +2571,9 @@ function mlgDashColl(v,save,redraw){
   mlgDashPlace();mlgDashRender();
 })();
 window.__mlrForTest=()=>({doc:MLRP.doc,RES,DEF,X:RES?extremes(RES,envData(RES,true).F):null});   /* tests only */
+/* OPOP (2026-12-13; at the end of this block, after the Report tab's code (mlrN ...) is defined; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+if(window.SharedPopout){SharedPopout.tabs({bar:'#mlgOutTabs',tab:'button[data-ot]',key:b=>b.dataset.ot});
+ SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'.body>aside,header.hdr>div:last-child',banner:{before:document.querySelector('.body')},scroll:'main'});}
 </script>
 </body>
 </html>

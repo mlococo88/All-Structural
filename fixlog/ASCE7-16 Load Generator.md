@@ -1769,3 +1769,32 @@ Basis: ASCE/SEI 7-16 Fig. 29.3-1 (Cases A, B, C; Case C table and the (1.8 − s
   3. "Low Seismic" lateral-force example (Scribd document 513614213): Site Class D, Fa 1.6, Fv 2.4, SDS 0.233, SD1 0.133, Cs 0.078, V about 80 lb for W 1,027 lb. Ss 0.219, S1 0.083 and R/Ie 3.0 back-figured from those (not given in the summary). Tool: Fa 1.6, Fv 2.4, SDS 0.2336, SD1 0.1328, Cs 0.0779 (Eq. 12.8-2 governs), V 80.0 lb. **Match.**
 - All three sources' values come from search-result summaries, re-derived by hand in the test header (the pages could not be opened from the session's network); cited and paraphrased, no text copied. No difference found: no [CALC] item. The pending item stays open for MWFRS pressures (Cp, G, GCpi combinations), C&C and the vertical distribution against a full published example (e.g. FEMA P-1051 or the ASCE wind/snow guides).
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-13 — PR: claude/a1213-popout-b3 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/ASCE7-16 Load Generator.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>ASCE 7-16 Building Load Generator</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. Before:
+     ```
+       TABS.forEach(([k,t])=>{const b=el("div","tab"+(S.tab===k&&!A7RP.on?" on":""),esc(t));
+       { const b=el("div","tab"+(A7RP.on?" on":""),"Report");   /* A7RP: the Report tab (not in TABS, not saved) */
+     ```
+     After:
+     ```
+       TABS.forEach(([k,t])=>{const b=el("div","tab"+(S.tab===k&&!A7RP.on?" on":""),esc(t));b.dataset.tab=k;   /* OPOP: the key of its pop-out arrow */
+       { const b=el("div","tab"+(A7RP.on?" on":""),"Report");b.dataset.tab="rpt";   /* A7RP: the Report tab (not in TABS, not saved) */
+     ```
+  3. After the line (anchor) `if(boot){ restore(boot); } else { a7HdrProj(); buildInputs(); recalc(); }` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabs',tab:'.tab[data-tab]'});
+         SharedPopout.init({tool:'ASCE 7-16 Load Generator',keys:[LSA],hide:'#inpanel,#tbactions',banner:{before:document.getElementById('main')},scroll:'#outbody'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel and the header actions (#inpanel, #tbactions) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave asce7bldg.autosave changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/asce7-popout.mjs`: an arrow after every output tab; the Snow window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

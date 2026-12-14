@@ -3706,6 +3706,25 @@ Follows G4A–G4C (#1353, #1355, #1357); open items 2 (part) and 3 of #1357.
 - **Saved data (§5):** none. **Other copies:** none.
 - **Smoke `tests/smoke/list-input.mjs` (gusset part, CI on #1929):** it compares the page with base 7c45638c9c and failed only on `.tabs.method` at the two strings above. `TOOLS.gusset.read()` now reads both sides in the new wording (two exact regexes on the Method tab text, the same pattern as the other parts' display normalisations). Results, inputs and saved data are not normalised. After the change: default and custom both identical (hashes 146f22205113 / 5bdcb9b34874 = the branch side of the failing run), all passed.
 
+## 2026-12-13 — PR: claude/a1213-popout-b3 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Gusset Plate Rating.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Gusset Plate Rating</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `setITab(P.ui.itab || 'project'); applyCollapse(); recompute(); setOTab(P.ui.otab || 'summary');` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]' });
+         SharedPopout.init({ tool: 'Gusset Plate Rating', keys: [KEY_AS], hide: '#side,#modbar,header .hdr-group', banner: { before: $('#app') }, scroll: '.tab-panels' }); }
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input side panel, the rating-method bar and the header buttons (#side, #modbar, header .hdr-group) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave gussetRating.autosave.v1 changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/gusset-popout.mjs`: an arrow after every output tab; the Checks window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
 ## 2026-12-13 — GPR-2: Save PDF workarounds removed (gprPdfModel and the fontCache click handler), now done by shared/report-pdf.js   [display only (PDF); no computed result changes]
 - **Request:** pending item: RPFIX (2026-12-08, fixlog/shared-report-pdf.md) made `splitTex` write a control space `\ ` left at a piece's end as `~`, convert each equation with the page's MathJax set to `fontCache: "none"` for that call only, and write ⇒ as → in the PDF text.
 - **Where:** `Gusset Plate Rating.html`, before `async function renderReport2Tab() {` (anchor `/* GPPDF: the model given to "Save PDF" is a copy`), and in `renderReport2Tab()` the `SharedReportPdf.attach(…)` call.
