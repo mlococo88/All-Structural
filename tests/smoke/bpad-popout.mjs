@@ -5,8 +5,8 @@
 import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
-  file: 'BasePlateAnchorDesigner.html', tabs: '#tabBar button[data-tab]', min: 6, tab: 'tabPlate',
+  file: 'BasePlateAnchorDesigner.html', tabs: '#tabBar button[data-bppop]', keyAttr: 'data-bppop', min: 6, tab: 'tabPlate',
   ready: '#tabBar button.active', hide: ['#inputPanel', '#hdrBtns'], title: /^Base Plate — Base Plate & Anchor Bolt Designer \(results window\)$/,
-  shown: k => document.querySelector(`#tabBar [data-tab="${k}"]`).classList.contains('active'), out: '#tabPages', key: 'bpad_autosave_v1',
-  edit: p => p.click('#tabBar [data-tab="tabAnchor"]'),   // an autosave in the main window: a tab change
+  shown: k => document.querySelector(`#tabBar [data-bppop="${k}"]`).classList.contains('active'), out: '#tabPages', key: 'bpad_autosave_v1',
+  edit: p => p.click('#tabBar [data-bppop="tabAnchor"]'),   // an autosave in the main window: a tab change
 });

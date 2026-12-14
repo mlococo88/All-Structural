@@ -7028,7 +7028,7 @@ function buildTabs(){
   const tabs=TABS();
   if(!tabs.find(t=>t[0]===S.ui.tab)) S.ui.tab="tabInput";
   tabs.forEach(([id,label])=>{
-    const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active"); b.dataset.tab=id;   /* OPOP: the key of its pop-out arrow */
+    const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active"); b.dataset.bppop=id;   /* OPOP: the key of its pop-out arrow (not data-tab: that is the sub-tab attribute the phone-layout test selects) */
     b.addEventListener("click",()=>{ S.ui.tab=id; autosave(); buildTabs(); });
     bar.appendChild(b);
     const pg=el("div","tabPage"); pg.id="page_"+id; if(id===S.ui.tab)pg.classList.add("active");
@@ -14957,7 +14957,7 @@ function init(){
   window.addEventListener("beforeunload",()=>{ try{ autosave(); }catch(e){} });
   bpPlibInit();   /* PLIB */
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
-  if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
+  if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-bppop]',key:t=>t.dataset.bppop});
     SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#inputPanel,#hdrBtns,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
 }
 document.addEventListener("DOMContentLoaded",()=>{ setTimeout(init, 60); });

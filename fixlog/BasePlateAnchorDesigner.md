@@ -5890,12 +5890,12 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
      ```
      After:
      ```
-         const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active"); b.dataset.tab=id;   /* OPOP: the key of its pop-out arrow */
+         const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active"); b.dataset.bppop=id;   /* OPOP: the key of its pop-out arrow (not data-tab: that is the sub-tab attribute the phone-layout test selects) */
      ```
   3. After the line (anchor) `bpPlibInit();   /* PLIB */` added:
      ```
        /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
-       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-bppop]',key:t=>t.dataset.bppop});
          SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#inputPanel,#hdrBtns,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
      ```
 - **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel, the header buttons and the group bar (#inputPanel, #hdrBtns, #bpGroupBar) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave bpad_autosave_v1 (or bpad_lastproject_v1) changes in the main window. The main window is unchanged except the arrows.
