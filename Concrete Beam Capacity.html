@@ -9930,6 +9930,7 @@ if(document.readyState===&quot;loading&quot;) document.addEventListener(&quot;DO
 <script src=&quot;shared/projects.js&quot;></script>
 <script src=&quot;shared/projects-ui.js&quot;></script>
 <script src=&quot;shared/github-sync.js&quot;></script>
+<script src=&quot;shared/aashto-hook.js&quot;></script><!-- X-5 (2026-12-13): AASHTO hooked-bar l_dh (calcHook), one copy shared with Prestressed Bridge Design -->
 
 <style>
 :root{
@@ -10543,40 +10544,11 @@ function calcTension(inp,f){
 /* ---------- Standard hook ---------- */
 function calcHook(inp,f){
   if(f.AASHTO){
-    // AASHTO LRFD 10th Ed. 5.10.8.2.4a (ksi): l_dh = l_d + R + db/2 (Eq. 5.10.8.2.4a-1) >= max(8db, 6 in), with l_d from
-    // Eqs. 5.10.8.2.1a-1/-2 and the hook force Fh = db·R·v·f'c (Eq. 5.10.8.2.4a-2), v for a CTT node
-    // (Table 5.8.2.5.3a-1: 0.85 - f'c/20, 0.45 to 0.65). No 12 in minimum on l_d here (it applies to straight bars).
-    // R: entered bend radius to the bar centroid, else the minimum standard bend: R = D/2 + db/2 with D from
-    // Table 5.10.2.3-1 (6db #3-#8, 8db #9-#11, 10db #14-#18); the smallest R gives the longest l_dh.
-    const Dmin = f.barNum<=8 ? 6 : (f.barNum<=11 ? 8 : 10);
-    const Rmin = (Dmin/2 + 0.5)*f.db;
-    const Rin = parseFloat(inp.hookR);
-    const Rentered = isFinite(Rin) &amp;&amp; Rin>0;
-    const R = Rentered ? Rin : Rmin;
-    const v_raw = 0.85 - f.fcA/20;
-    const v = Math.max(0.45, Math.min(0.65, v_raw));
-    const Fh = f.db*R*v*f.fcA;
-    // modification factors (5.10.8.2.1b-c): λrl as for straight bars; λcf = 1.2 for coated hooked bars;
-    // 5.10.8.2.4b (#11 and smaller): with the tie details, ktr = 0 and l_dh × 0.8
-    const cf = parseFloat(inp.hookEpoxy)>1?1.2:1.0;
-    const rlcf = Math.min(f.lam_rl*cf, 1.7);
-    const ties = inp.hookConfined &amp;&amp; !f.bigHook;
-    const conf = ties ? 0.8 : 1.0;
-    const lam_rc_h = ties ? f.lam_rc0 : f.lam_rc;
-    const lam_rc_h_raw = ties ? f.lam_rc0_raw : f.lam_rc_raw;
-    const num = f.excess*f.fy_ksi - Fh/f.Ab;              // stress left for the straight portion (ksi)
-    const den = 1.97*f.lambda*f.fc4;
-    const ldb = 0.17*f.db*Math.pow(Math.max(num,0)/den, 2);   // num <= 0: the hook alone develops the bar, l_db = 0
-    const ld = ldb*rlcf*lam_rc_h;
-    const ldh_eq = ld + R + f.db/2;
-    // RBDX (2026-12-08, engineer): #14 and #18 are outside 5.10.8.2.4 (validated for #11 and smaller); per the 10th Ed.
-    // commentary (p. 5-195, C5.10.8.2.4, after ACI 318-19) l_dh of Eq. 5.10.8.2.4a-1 is doubled, then the 8db / 6 in. minimums.
-    const big = f.bigHook ? 2.0 : 1.0;
-    const ldh_calc = ldh_eq*conf*big;
-    const min1=8*f.db, min2=6;
-    const ldh=Math.max(ldh_calc,min1,min2);
-    return {Dmin,Rmin,Rentered,R,v_raw,v,Fh,cf,rlcf,ties,conf,big,lam_rc_h,lam_rc_h_raw,num,den,ldb,ld,ldh_eq,
-            ldh_calc,min1,min2,ldh,gov: ldh===ldh_calc?&quot;calc&quot;:(ldh===min1?&quot;8db&quot;:&quot;6in&quot;)};
+    // AASHTO LRFD 10th Ed. 5.10.8.2.4a (ksi): l_dh = l_d + R + db/2 (Eq. 5.10.8.2.4a-1) >= max(8db, 6 in), F_h = db·R·v·f'c (Eq. 5.10.8.2.4a-2),
+    // #14/#18 doubled (RBDX, C5.10.8.2.4). X-5 (2026-12-13): the calculation is shared/aashto-hook.js (SharedAashtoHook.ldh), moved
+    // verbatim from here (one copy, also used by Prestressed Bridge Design); the arguments are this frame's inputs and factors.
+    return SharedAashtoHook.ldh({db:f.db, Ab:f.Ab, barNum:f.barNum, fc:f.fcA, fc4:f.fc4, fy:f.fy_ksi, excess:f.excess, lambda:f.lambda, lamRl:f.lam_rl,
+      coated:parseFloat(inp.hookEpoxy)>1, lamRc:f.lam_rc, lamRcRaw:f.lam_rc_raw, lamRc0:f.lam_rc0, lamRc0Raw:f.lam_rc0_raw, confined:inp.hookConfined, R:inp.hookR});
   } else {
     const ldh_calc = (inp.fy*f.psiE_h*f.psiR*f.psiO*f.psiC_h)/(55*f.lambda*f.sqrtFc)*Math.pow(f.db,1.5);   // no A_s,req/A_s,prov: ACI 318-19 25.4.10.1 does not list 25.4.3.1 and 25.4.10.2(d) bars it for hooked bars
     const min1 = 8*f.db, min2 = 6;

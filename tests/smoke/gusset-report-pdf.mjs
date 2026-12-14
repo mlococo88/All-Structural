@@ -34,15 +34,12 @@ try {
   assert.ok(/-report\.pdf$/.test(dl.suggestedFilename()), dl.suggestedFilename());
   const bytes = fs.readFileSync(await dl.path());
   const r = await p.evaluate(() => JSON.parse(document.querySelector('.rp-pdfx').dataset.result || '{}'));
-  /* known (2026-12-08), from shared/report-pdf.js, not changed here: the character ⇒ (\Rightarrow, the Whitmore buckling steps) is not in
-     the embedded fonts, so the invisible search text writes it as "?" (the equation itself is drawn by MathJax). Noted in
-     pending/Gusset Plate Rating.md. Any other warning, and any equation not set by MathJax, fails (GPPDF: the PDF model's control
-     spaces and the page MathJax's font cache, see gprPdfModel). */
+  /* GPR-2 (2026-12-13): no warning allowed. The ⇒ once written as ? is written as → (RPFIX, 2026-12-08); the control spaces and the
+     MathJax font cache are handled by shared/report-pdf.js (gprPdfModel and the fontCache click handler removed). */
   const warns = await p.evaluate(() => [...document.querySelectorAll('.rp-pdfx li')].map(l => l.textContent));
-  const other = warns.filter(w => !/^characters not in the embedded fonts \(written as \?\): [⇒ ]+$/.test(w));
-  assert.deepEqual(other, [], 'only the known warnings');
+  assert.deepEqual(warns, [], 'no warnings');
   assert.equal(r.eqErrors, 0, 'every equation set by MathJax');
-  console.log(`ok   known warnings only; ${warns.join(' | ').slice(0, 300)}`);
+  console.log(`ok   no warnings; ${r.equations} equations set by MathJax`);
   console.log(`ok   PDF ${dl.suggestedFilename()}: ${r.pages} pages, ${r.equations} equations, ${(bytes.length / 1048576).toFixed(2)} MB`);
   const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise;
   assert.equal(await doc.getPageMode(), 'UseOutlines');
@@ -55,11 +52,12 @@ try {
   assert.deepEqual(wrong, [], 'each bookmark page holds its title');
   console.log(`ok   outline: ${tree.length} sections, ${s1.subs} subsections, each on its page; PageMode UseOutlines`);
   await doc.destroy();
-  // GPPDF: after "Save PDF" the page's MathJax writes glyphs as paths (fontCache "none"); the Checks tab still sets its equations
+  // GPR-2: after "Save PDF" the page's MathJax keeps its own fontCache "global" (shared/report-pdf.js switches it for its own calls only);
+  // the Checks tab still sets its equations
   await p.evaluate(() => setOTab('checks'));
   await p.waitForFunction(() => document.querySelectorAll('#tab-checks mjx-container svg').length > 0, null, { timeout: 120000 });
   const mj = await p.evaluate(() => ({ cache: MathJax.startup.output.options.fontCache, n: document.querySelectorAll('#tab-checks mjx-container svg').length, err: document.querySelectorAll('#tab-checks mjx-container [data-mjx-error]').length }));
-  assert.equal(mj.cache, 'none'); assert.equal(mj.err, 0);
+  assert.equal(mj.cache, 'global'); assert.equal(mj.err, 0);
   console.log(`ok   Checks tab after Save PDF: ${mj.n} equations set by MathJax, none in error`);
   assert.deepEqual(errs, [], 'console errors');
   console.log('ok   no console errors\nall passed');

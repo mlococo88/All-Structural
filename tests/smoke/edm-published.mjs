@@ -31,10 +31,11 @@
 //     total height 2(0.25) + 2(0.5) + 3(0.120) = 1.86 in. All match.
 //     Differences (explained): (1) G tolerance: the example uses the nominal G = 0.150; the app's default applies the +/-15 % M 251 tolerance
 //     (G_min 0.1275 for the axial strains, gamma_a,st 1.71), so the run below sets the tolerance to 0 to compare (assumption).
-//     (2) Transverse rotation: the example checks rotation about the transverse axis only; the app (owner AASHTO, engineer decision EDOW
-//     2026-12-01) also adds the 0.005 rad tolerance about the W axis of a rectangular pad, gamma_r = 0.5 (24/0.5)^2 (0.005/2) = 2.88 and
-//     combined W = 1.4535 + 2.88 + 1.75 x 1.1813 = 6.40 > 5.0, so the app's verdict is FAIL where the example's is OK (assumption, an open
-//     question in the pending log). (3) The example's hs minimum 0.0625 in (M 251 of its time); the app's AASHTO minimum 0.0747 in; 0.120 passes both.
+//     (2) Transverse rotation: the example checks rotation about the transverse axis only. Owner AASHTO (engineer decision EL-1, 2026-12-13,
+//     AASHTO LRFD 10th Ed. 14.4.2.1): the 0.005 rad allowance is always added about L, and about W only when a non-zero transverse design
+//     rotation is entered. The example has none (theta_t = 0), so gamma_r,W = 0 and combined W = 1.4535 + 0 + 1.75 x 1.1813 = 3.52 < 3.89 (L
+//     governs): the app's verdict is OK, as the example's. (Before EL-1, the allowance was also added about W: gamma_r,W = 0.5 (24/0.5)^2
+//     (0.005/2) = 2.88, combined W 6.40 > 5.0, FAIL.) A second run with theta_t = 0.001 rad checks that it is then added about W. (3) The example's hs minimum 0.0625 in (M 251 of its time); the app's AASHTO minimum 0.0747 in; 0.120 passes both.
 //   node tests/smoke/edm-published.mjs
 import path from 'path';
 import assert from 'assert/strict';
@@ -98,10 +99,18 @@ try {
   near(r.reinf.hsService, 0.067, 0.0005, 'h_s service (pub 0.067)'); near(r.reinf.hsFatigue, 0.030, 0.0005, 'h_s fatigue (pub 0.030)');
   near(r.stabT.hTot, 1.86, 1e-9, 'total height (pub 1.86)'); near(r.hrt, 1.5, 1e-9, 'h_rt 1.5');
   ok(`[B] Method B: S ${r.S.toFixed(3)}, γ_a ${s.ga_st.toFixed(3)} / ${s.ga_cy.toFixed(3)}, γ_r ${s.gr_st.toFixed(4)} / ${s.gr_cy.toFixed(4)}, combined (L) ${s.combinedL.toFixed(3)}, A ${r.stab.Ac.toFixed(3)} B ${r.stab.Bc.toFixed(3)}, h_s ${r.reinf.hsService.toFixed(4)} / ${r.reinf.hsFatigue.toFixed(4)}: match`);
-  // explained difference: the AASHTO tolerance also about W (engineer decision EDOW 2026-12-01); the example checks the L axis only
-  near(s.grW_st, 2.88, 1e-9, 'γ_r,st about W with θ_tol 0.005'); near(s.combinedW, 6.40, 0.005, 'combined about W'); near(s.combined, s.combinedW, 0, 'W governs');
-  assert.equal(B.dash.comb.pass, false, 'app FAIL (the example, L axis only: OK)');
-  ok(`[B] explained difference pinned: θ_tol 0.005 also about W → combined ${s.combinedW.toFixed(3)} > 5.0 (app FAIL; the example checks the L axis only, 3.89 OK)`);
+  // EL-1 (engineer 2026-12-13): owner AASHTO, θ_tol about W only with a non-zero transverse design rotation; the example has θ_t = 0 (was: EDOW, also about W, 6.40 FAIL)
+  near(r.rot.tolW, 0, 0, 'θ_tol,W = 0 (θ_t = 0)'); near(s.grW_st, 0, 0, 'γ_r,st about W = 0'); near(s.combinedW, 1.4 * 0.892222 / (0.150 * r.S) + 1.75 * s.ga_cy, 0.001, 'combined about W by hand');
+  near(s.combinedW, 3.52, 0.005, 'combined about W 3.52'); near(s.combined, s.combinedL, 0, 'L governs (3.89)');
+  assert.equal(B.dash.comb.pass, true, 'app OK, as the example (was FAIL before EL-1)');
+  ok(`[B] EL-1: θ_t = 0 → no θ_tol about W, combined W ${s.combinedW.toFixed(3)}, L ${s.combinedL.toFixed(3)} ≤ 5.0: OK as the example (before EL-1: 6.40 FAIL)`);
+  // EL-1: with a non-zero transverse design rotation the allowance is added about W as well
+  const B3 = await run({ method: 'B', geom: { L: 7.5, W: 24, hri: 0.5, nLayer: 2, cover: 0.25, tSteel: 0.12, edge: 0.25 }, mat: { G: 0.150, Fy: 36 },
+    loads: { Pdl: 160.6, Pll: 129.9, thetaProfile: 0, thetaDL: 0, thetaLL: 0.000944, thetaCamber: 0, thetaTrans: 0.001, seatSlope: 0, deltaS: 0, deltaScy: 0, Pmin: 0 },
+    tog: { rotTol: 0.005, combLimit: 5.0, hsMin: 0.0747, fixedShear: true, bonded: true, exteriorCheck: false, anchored: true }, coef: { GvarB: 0 } });
+  near(B3.R.rot.tolW, 0.005, 1e-12, 'θ_tol,W = 0.005 (θ_t = 0.001)'); near(B3.R.rot.thTransW, 0.006, 1e-12, 'θ_t,W = 0.001 + 0.005');
+  near(B3.R.strain.grW_st, 0.5 * Math.pow(24 / 0.5, 2) * 0.006 / 2, 1e-9, 'γ_r,st about W = 3.456'); assert.equal(B3.dash.comb.pass, false, 'combined about W > 5.0');
+  ok(`[B] EL-1: θ_t = 0.001 → θ_tol added about W, γ_r,W ${B3.R.strain.grW_st.toFixed(3)}, combined W ${B3.R.strain.combinedW.toFixed(3)}`);
   // explained difference: the app's default ±15 % G tolerance (G_min for the axial strain)
   const B2 = await run({ method: 'B', geom: { L: 7.5, W: 24, hri: 0.5, nLayer: 2, cover: 0.25, tSteel: 0.12, edge: 0.25 }, mat: { G: 0.150, Fy: 36 },
     loads: { Pdl: 160.6, Pll: 129.9, thetaProfile: 0, thetaDL: 0, thetaLL: 0.000944, thetaCamber: 0, thetaTrans: 0, seatSlope: 0, deltaS: 0, deltaScy: 0, Pmin: 0 },

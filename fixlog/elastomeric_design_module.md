@@ -1953,3 +1953,22 @@ Engineer's decision 2026-11-10.
 - **Check case:** `node tests/smoke/elastomeric-popout.mjs`: an arrow after every output tab; the Design Checks window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-13 — EL-1: owner AASHTO / CTDOT: the 0.005 rad allowance about W only when a transverse design rotation is entered (engineer decision 2026-12-13, pending note of EDPUB)   [§4: γ_r about W, combined strain about W, Method B restraint θ_s about W and the Method A uplift about W change for rectangular pads with θ_t = 0]
+- **Problem:** since EDOW (2026-12-01), every owner except MassDOT added θ_tol about the W axis of a rectangular pad, also when no transverse rotation was entered, so a wide pad (FHWA-NHI-15-058 prestressed example, Design Step 6.1, 7.5 × 24 in) failed the combined strain about W (6.40 > 5.0) where the published example passes it about L (3.89).
+- **Rule (engineer):** AASHTO LRFD 10th Ed. Art. 14.4.2.1 adds the 0.005 rad allowance for uncertainties to the service rotation and names no axis. The allowance is always added about L, and about W only when a non-zero transverse design rotation θ_t is entered. Applied to owner **AASHTO** and to owner **CTDOT** (its θ_tol default is AASHTO Art. 14.4.2.1, the CTDOT BRSDM being silent, so the same rule is meant). **Unchanged:** RIDOT (BDM §14.2.2 requires the 0.005 rad allowance in the maximum service rotation "regardless" of a smaller justified value, and names no axis: kept about both axes, the conservative reading, as before); MassDOT (θ_tol 0.03 added once, to the resultant, §3.5.7.6: θ_tol,W = 0 as before); projects saved before the owner selector ("as saved"): unchanged.
+- **Where:** `computeEDM`, anchor `const tolW=resOnce?0:`.
+- **Before:**
+  `  const tolW=resOnce?0:Math.max(0,+tg.rotTol||0);`
+- **After:**
+  `  const wTransOnly=(ownRot==="AASHTO"||ownRot==="CTDOT");`
+  `  const tolW=resOnce?0:(wTransOnly&&!(thTrans>0))?0:Math.max(0,+tg.rotTol||0);`
+  plus `R.rot.wTransOnly` (non-enumerable, display only). θ_t,W = θ_t + θ_tol,W then feeds γ_r,st,W, the combined strain about W, the Method B restraint check (θ_s about W) and the Method A uplift about W, as before.
+- **Display (§6):** new `edmTolWNote(R,html)` states the rule with the entered θ_t in the Design Checks rotation note (anchor `"rot")}` of the combined-strain block) and in the report's combined-strain note (anchor `edmTolWNote(R,false)`); the report step "Transverse rotation used about W" note names the rule. RIDOT's note says BDM §14.2.2 keeps it about both axes.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 14.4.2.1 (allowance for uncertainties); Art. 14.7.5.3.3 (Eqs. 14.7.5.3.3-1, -10 to -12, γ_r about each axis); RIDOT BDM (April 2026) §14.2.2; MassDOT Part I §3.5.7.6.
+- **Check case (FHWA-NHI-15-058 prestressed example, Design Step 6.1, owner AASHTO, ±15 % G tolerance set to 0; `tests/smoke/edm-published.mjs` [B]):** L 7.5 × W 24 in, 2 × 0.5 in layers (n = 2, bonded covers), G 0.150, σ_st 0.892, σ_cy 0.722 ksi, θ_st = 0 + 0.005, θ_cy 0.000944, θ_t = 0. γ_a,st = 1.4535, γ_a,cy = 1.1813, γ_r,st,L = 0.281, γ_r,cy = 0.0531, combined L = 3.89.
+  Before: θ_t,W = 0 + 0.005 = 0.005; γ_r,st,W = 0.5·(24/0.5)²·0.005/2 = 2.88; combined W = 1.4535 + 2.88 + 1.75·1.1813 = 6.40 > 5.0 → **FAIL** (W governs).
+  After: θ_t,W = 0 (θ_t = 0); γ_r,st,W = 0; combined W = 1.4535 + 1.75·1.1813 = 3.52; governing combined = 3.89 (L) ≤ 5.0 → **OK**, as the example.
+  Same pad with θ_t = 0.001 rad entered: θ_t,W = 0.001 + 0.005 = 0.006; γ_r,st,W = 0.5·48²·0.006/2 = 3.456; combined W = 1.4535 + 3.456 + 2.067 = 6.98 > 5.0 (FAIL; unchanged from before).
+- **How verified:** `node tests/smoke/edm-published.mjs` (pins θ_tol,W = 0, γ_r,W = 0, combined W 3.52 by hand, PASS; and the θ_t = 0.001 run); smokes edm-owner, edm-method-b-n, edm-method-a-s2n, edm-assembly, edm-report-pdf, edm-schematic, steel-bridge-bearing, ps-bridge-bearing; `node tests/check-syntax.mjs`. Circular, plain and MassDOT pads: unchanged (tolW not used, or 0 as before).
+- **Saved data (§5):** none (no key or format change; `wTransOnly` is not enumerable, so the rotation JSON is unchanged). **Other copies:** none.
