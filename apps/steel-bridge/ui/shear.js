@@ -274,7 +274,7 @@
       { key: 'It', title: 'Moment of inertia of the stiffener', ref: A + '6.10.11.1.3', ids: /^(It|J|It1|Fcrs|rhot|It2|rhow|Ireq)$/ },
       { key: 'weld', title: 'Welds and weld cutoff', ref: A + '6.10.11.1.1, 6.13.3.4, 6.13.3.2.4b', ids: /^(gap|wW|wF|cp)$/ },
       { key: 'fat', title: 'Fatigue at the stiffener weld toes', ref: A + '6.6.1.2', ids: /^fat$/ },
-      { key: 'own', title: 'Owner requirements', ref: '', ids: /^own$/ }],
+      { key: 'own', title: 'Owner requirements', ref: '', ids: /^own[TB]?$/ }],   // TS8W: and the worked thickness (ownT) and width (ownB)
     bs: [{ key: 'geo', title: 'Projecting width of the plates', ref: A + '6.10.11.2.2', ids: /^b$/ },
       { key: 'det', title: 'Plate width and flange connection', ref: A + '6.10.11.2.1', ids: /^(bw|conn)$/ },
       { key: 'dem', title: 'Demands: Strength I reaction', ref: 'Tables 3.4.1-1, -2', ids: /^(pl\.|Ru$|src$|cd\.src$)/, res: /^Ru$/ },
