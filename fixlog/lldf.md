@@ -2385,3 +2385,22 @@ Engineer (2026-12-05, note from the steel-bridge chat, pending/lldf.md): "revert
 - **Saved data (§5):** new optional keys `inputs.appurt.pcjBeam / pcjKind / pcjWc`; absent = none: every project saved before (type sdb included) gives the same results. No key or format changed. The roster's `dc1` to the design apps includes the joints when a beam is picked.
 - **How verified:** `node tests/check-syntax.mjs`; `tests/smoke/lldf-pcj.mjs` (new, 13 checks); `tests/smoke/lldf-sdb.mjs` and the other lldf smokes; `node tests/engine/run.mjs` (whole suite).
 - **Other copies:** none (Prestressed Bridge Design uses the same shared file).
+
+## 2026-12-13 — PR: claude/a1213-popout-b5 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/lldf.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>LL &amp; DL Distribution — AASHTO LRFD 4.6.2.2 · MassDOT §3.5.3</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `var o0=lsGet(K_OUT)||"summary"; showOut(o0,false);` added:
+     ```
+     /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave or the open Bridge Suite project changes. Display only. */
+     if(window.SharedPopout){SharedPopout.tabs({bar:'#lxOutTabs',tab:'.lx-tab[data-k]',key:function(b){return b.dataset.k;}});
+       SharedPopout.init({tool:'LL & DL Distribution',keys:['lldf_autosave_v1','bridgeSuite.v1.projects','bridgeSuite.v1.currentProjectId'],hide:'#inputPanel,header.apphead .actions,#lxJumpOut',banner:{before:document.getElementById('sheet')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel, the header actions and the jump link (#inputPanel, header .actions, #lxJumpOut) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave lldf_autosave_v1 or the Bridge Suite project list / open project (bridgeSuite.v1.projects, bridgeSuite.v1.currentProjectId) changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/lldf-popout.mjs`: an arrow after every output tab; the LL worked steps window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

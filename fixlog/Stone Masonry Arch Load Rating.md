@@ -1869,3 +1869,22 @@ function transDisp(w,n,c,cap){
 - **Differences explained:** the tool's ring is uniform along the arc (constant I and A), the formulas [A] and [B] assume I = I0 sec θ; the tool includes rib shortening. Both effects are of the size seen; [C], which does not depend on the I distribution, agrees to 0.15 %. No difference points to a wrong result; no [CALC] item.
 - **Not found:** a usable published masonry-arch rating example by this tool's method (MassDOT §7.2.7 elastic, allowable stress); MEXE, CS 454 / BD 21 and RING / Archie-M examples use other methods. Recorded in the pending log.
 - **How verified:** `node tests/smoke/arch-published-examples.mjs`: 7 checks pass, 0 console errors.
+
+## 2026-12-13 — PR: claude/a1213-popout-b3 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Stone Masonry Arch Load Rating.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Stone Masonry Arch Load Rating</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `plibInit();   /* PLIB */` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabs',tab:'button[data-tab]'});
+         SharedPopout.init({tool:'Stone Masonry Arch Load Rating',keys:[LSA],hide:'#inPanel,#hdrActs',banner:{before:$('wrap')},scroll:'#outPanel'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel and the header actions (#inPanel, #hdrActs) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave stoneArchLR.autosave changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/arch-popout.mjs`: an arrow after every output tab; the Dead Load window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

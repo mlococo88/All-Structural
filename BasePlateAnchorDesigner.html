@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Base Plate &amp; Anchor Bolt Designer</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -7027,7 +7028,7 @@ function buildTabs(){
   const tabs=TABS();
   if(!tabs.find(t=>t[0]===S.ui.tab)) S.ui.tab="tabInput";
   tabs.forEach(([id,label])=>{
-    const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active");
+    const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active"); b.dataset.bppop=id;   /* OPOP: the key of its pop-out arrow (not data-tab: that is the sub-tab attribute the phone-layout test selects) */
     b.addEventListener("click",()=>{ S.ui.tab=id; autosave(); buildTabs(); });
     bar.appendChild(b);
     const pg=el("div","tabPage"); pg.id="page_"+id; if(id===S.ui.tab)pg.classList.add("active");
@@ -14955,6 +14956,9 @@ function init(){
   /* last-ditch save when the tab closes */
   window.addEventListener("beforeunload",()=>{ try{ autosave(); }catch(e){} });
   bpPlibInit();   /* PLIB */
+  /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+  if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-bppop]',key:t=>t.dataset.bppop});
+    SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#inputPanel,#hdrBtns,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
 }
 document.addEventListener("DOMContentLoaded",()=>{ setTimeout(init, 60); });
 /* PLIB (2026-11-02): saved-project list and Undo / Redo (shared/projects.js, shared/projects-ui.js). Display and storage only:

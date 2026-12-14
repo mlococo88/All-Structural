@@ -4,7 +4,7 @@
 // as tests/smoke/pile-library.mjs). For each pile type (micropile = the new project, Driven Steel H-Pile, Integral Abutment):
 //   1. the report built: Print report kept, "Save PDF" right after it; jsPDF / svg2pdf / MathJax not loaded before the click;
 //   2. the click writes "pile-design-report.pdf" (no project name); every equation set by MathJax; every figure written (the Plotly
-//      charts, <img> of SVG on screen, given to the PDF as SVG: pdpdfModel); no character missing from the fonts (pdpdfText);
+//      charts, <img> of SVG on screen, drawn as vectors by shared/report-pdf.js); no character missing from the fonts (shared stand-ins, PD-3);
 //   3. pdf.js (Node): PageMode UseOutlines; the outline's top level = the report's § sections (h2.rp-h1, in order), every subsection
 //      under its section; each bookmark's page holds its title; internal links (Contents, "see §"); the embedded fonts only;
 //   4. every section title is in the PDF's text; 0 console errors; no localStorage key written by the PDF.
@@ -64,8 +64,8 @@ for (const type of TYPES) {
     const res = await p.evaluate(() => JSON.parse(document.querySelector('#pd-report-tab .rp-pdfx').dataset.result || '{}'));
     assert.equal(res.eqErrors, 0, 'every equation set by MathJax');
     const warn = await p.evaluate(() => [...document.querySelectorAll('#pd-report-tab .rp-pdfx li')].map(l => l.textContent));
-    assert.deepEqual(warn.filter(w => /image|figure|png/i.test(w)), [], 'every figure written (the Plotly charts as SVG: pdpdfModel)');
-    assert.deepEqual(warn.filter(w => /not in the embedded fonts/.test(w)), [], 'every character written (stand-ins: pdpdfText)');
+    assert.deepEqual(warn.filter(w => /image|figure|png/i.test(w)), [], 'every figure written (the Plotly charts as SVG, drawn by shared/report-pdf.js)');
+    assert.deepEqual(warn.filter(w => /not in the embedded fonts/.test(w)), [], 'every character written (shared stand-ins)');
     ok(`PDF written in ${((Date.now() - t1) / 1000).toFixed(0)} s: ${res.pages} pages, ${(bytes.length / 1048576).toFixed(2)} MB, ${res.equations} equations (${res.eqErrors} not set), ${res.warnings} warning(s)${warn.length ? ' [' + warn.join(' | ').slice(0, 300) + ']' : ''}; ${dl.suggestedFilename()}`);
     const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise;
     assert.equal(await doc.getPageMode(), 'UseOutlines');

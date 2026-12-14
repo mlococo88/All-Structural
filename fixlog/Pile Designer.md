@@ -22121,6 +22121,41 @@ index c74202e..b092352 100644
 - **Other copies:** none.
 - **Open items:** whether a blank / 0 N60 at a cohesionless surface (or N1,60 values in old N1,60-basis projects) should be treated differently (engineer to confirm the three decisions above).
 
+## 2026-12-13 — PD-3: Save PDF workarounds removed (pdpdfModel and the stand-in list), now done by shared/report-pdf.js   [display only (PDF text); no computed result changes]
+- **Request:** pending note from RPFIX (2026-12-08, fixlog/shared-report-pdf.md): the shared PDF writer now draws `<img src="data:image/svg+xml,…">` figures as vectors and writes characters missing from its fonts with stand-ins, so `pdpdfModel` and the `pdpdfText` substitutions are redundant.
+- **Where:** `Pile Designer.html`, after `function PdReportTab(…)`, anchor `/* PDPDF (2026-12-08): "Save PDF" after Print report (kept)`; and `pdpdfAttach()`.
+- **Before:** `const PDPDF_CH = { "\u2095": "h", "\u1D67": "y", … "\u25B8": "\u203A" }; const PDPDF_RE = …; function pdpdfText(v) { … v.replace(PDPDF_RE, c => PDPDF_CH[c]) … }` and `function pdpdfModel(M) { … chart <img> → SVG markup … return pdpdfText({ ...M, sections: … }); }`; in `pdpdfAttach`: `SharedReportPdf.attach(box, pdpdfModel(model), {`.
+- **After:** `PDPDF_CH`, `PDPDF_RE` and `pdpdfModel` removed; `function pdpdfText(v)` kept with one stand-in only: `v.replace(/\u1d67/g, "y")`; in `pdpdfAttach`: `SharedReportPdf.attach(box, pdpdfText(model), {`.
+- **Why one stand-in stays:** the tool writes the subscript y as ᵧ (U+1D67, the subscript gamma; Unicode has no subscript y), e.g. "Casing yield Fᵧc". With the shared list alone the PDF said "Fγc", "Fγ·A" (checked: 3 places in the micropile PDF, 2 in the H-pile PDF), which misreads. The PDF copy keeps writing it as y.
+- **Check case (PDFs of the three default projects, `node tests/smoke/pile-report-pdf.mjs --keep <dir>`, text read with pdf.js), before → after:** micropile 25 → 25 pages, 164 equations, 0 warnings, 0 "?"; H-pile 19 → 19 pages, 53 equations; integral abutment 8 → 8 pages, 13 equations, text identical. Text differences (micropile and H-pile only): "Mmₐx" → "Mmₐₓ" and "KLeq" → "KLₑq" (the screen's own subscripts, now in the fonts), "!" → "(!)" before WARNING (the shared stand-in for ⚠). Charts: drawn as vectors by the shared writer (no image warning; page count unchanged).
+- **Smoke:** `tests/smoke/pile-report-pdf.mjs` comments and assertion messages now name the shared writer (the checks are unchanged: no image/figure warning, no font warning).
+- **Governing provision / formulas / units / saved data:** none changed. **Other copies:** none.
+
+## PD-2 (2026-12-13): HP_AISC index 13 is h/t_w, not W_no (§4, engineer decision 2026-12-13)
+
+- **Where:** the table `HP_AISC` (anchor `const HP_AISC = {`, ~line 2688) and its comment; read by `hpileSection` (anchor `web_htw: T[13] });`) for a tabulated shape, then by `hpileAeff` (anchor `const webSlender = hp.web_htw > web_lr_comp * kF;`). Display: the "Web slenderness" line of the section / local-buckling block (anchor `label: "Web slenderness", eq: \`\\lambda_w=\\dfrac{h}{t_w}`).
+- **Problem:** column 14 (index 13), labelled h/t_w, held the AISC warping statical moment W_no (in²) for all 22 HP shapes. `hpileAeff` compared W_no with λ_r = 1.49√(E/F_y) and took the web b = h = W_no × t_w, so at F_y = 50 ksi (λ_r = 35.88) every HP12X89, HP14, HP16 and HP18 was treated as slender-web and its A_eff and P_n reduced. No HP shape's real h/t_w exceeds 22.6, so no HP web is slender (the flanges of the lighter shapes, e.g. HP14X73 and HP16X88, still are, and keep their flange reduction: HP14X73 P_n 928 → 1,044 kip). The fix is unconservative relative to the old (wrong, conservative) values: P_n rises.
+- **Before (index 13, table order HP8X36 … HP18X204):** 15.4, 23.4, 24.1, 34.2, 34.6, 35.2, 35.6, 35.9, 47.8, 48.5, 49.2, 49.9, 57.9, 58.8, 59.8, 60.5, 61.6, 62.2, 74.5, 75.3, 76.5, 77.7 (W_no).
+  ```js
+  "HP14X117":[34.4,14.2,14.9,0.805,0.805,1220,194,172,5.96,443,91.4,59.5,3.59,49.9],
+  ```
+- **After (index 13):** 14.2, 18.9, 13.9, 22.3, 18.9, 16.1, 14.2, 13.6, 22.6, 18.5, 16.2, 14.2, 22, 19, 15.9, 13.6, 11.9, 10.5, 18.2, 15.6, 13.6, 12.1 (AISC Shapes Database h/t_w; the other 13 columns are unchanged).
+  ```js
+  "HP14X117":[34.4,14.2,14.9,0.805,0.805,1220,194,172,5.96,443,91.4,59.5,3.59,14.2],
+  ```
+  The table comment gains a PD-2 line. The "Web slenderness" line gains a note: for a tabulated shape "h/t_w as tabulated by AISC for <shape> (h = clear web height less the fillets; PD-2)", otherwise "h = d − 2t_f (rectangular idealization)" (§6).
+- **Source of the values:** the AISC Shapes Database h/t_w column, which is the same in the HP rows of `Section Property Calculator.html` and `Steel Beam Design - AISC 15th.html` (index 21; index 22 there is W_no, which is where the Pile Designer values came from) and in `abutment_calculator.html` `HP_SHAPES` (index 5). The AISC v16.0 Design Tables companion (Vol. 2) holds no HP-shape table, so the values could not be read from it; 11 of the 22 (HP8 to HP14) were also checked against an AISC shapes-database extract in a local AISC design spreadsheet (all equal). The pending note (MIDAS add-in chat, 2026-12-12) reports them equal to AISC v16.0.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 6.9.4.2.1, Table 6.9.4.2.1-1 (web of a rolled I: b = h, λ_r = 1.49√(E/F_y)); Art. 6.9.4.2.2 (A_eff of slender elements, Eqs. 6.9.4.2.2a-3, 6.9.4.2.2b-2/-4, Table 6.9.4.2.2b-1). Unchanged; only the input datum changes.
+- **Check case** (pinned in `tests/engine/pile-hp-htw.test.mjs`): HP14X117 at its table dimensions, F_y = 50 ksi, E = 29,000 ksi, soil-braced pile (F_cr = F_y, P_n = F_y A_eff). λ_r = 1.49√(29000/50) = 35.88.
+  - Before: λ_w = 49.9 > 35.88 → slender web. h = 49.9 × 0.805 = 40.17 in; √(F_el/F_cr) = 1.31 × 35.88 / 49.9 = 0.9420 (F_el = 44.37 ksi); b_e = 40.17 × (1 − 0.18 × 0.9420) × 0.9420 = 31.43 in; A_eff = 34.40 − (40.17 − 31.43) × 0.805 = 27.36 in²; P_n = 50 × 27.36 = 1,368 kip.
+  - After: λ_w = 14.2 ≤ 35.88 → nonslender; flange b_f/2t_f = 9.25 ≤ 0.56√(E/F_y) = 13.49 → nonslender; A_eff = A_g = 34.40 in²; P_n = 50 × 34.40 = 1,720 kip (+25.7 %).
+  - Largest change, HP18X204: before λ_w = 77.7, h = 87.80 in, √(F_el/F_cr) = 0.6050 (F_el = 18.30 ksi), b_e = 47.33 in, A_eff = 60.20 − (87.80 − 47.33) × 1.13 = 14.47 in², P_n = 724 kip; after λ_w = 12.1, A_eff = 60.20 in², P_n = 3,010 kip.
+  - Unchanged: HP8X36 … HP12X84 (W_no ≤ 35.6 < 35.88, nonslender before and after) at F_y = 50; an edited or corroded section (computed geometric h_w/t_w, not the table). A column (stickup) with F_cr < F_y changes where the old λ_w exceeded λ_r √(F_y/F_cr).
+- **How verified:** `node tests/engine/run.mjs pile-hp-htw pile-soft-surface project-registry steps-cmpl tex` (25 pass); `node tests/check-syntax.mjs`.
+- **Saved data:** no key or format change. A saved project with a tabulated HP shape of HP12X89 or larger computes a higher A_eff / P_n when loaded.
+- **Other copies:** `abutment_calculator.html` `HP_SHAPES` (h/t_w already correct), `Section Property Calculator.html` and `Steel Beam Design - AISC 15th.html` (h/t_w and W_no in separate, correct columns): no change needed.
+- **Open items:** none.
+
 ## 2026-12-13 — VERIFY (PD-4): checked against FHWA HI-98-032 §9.4 (SPT, Meyerhof) and §9.6 (HP pile for a bridge pier)   [test and pending log only; no computed result changes]
 - **Source:** FHWA HI-98-032, "LRFD for Highway Bridge Substructures" Reference Manual (NHI 13068, 2001; AASHTO LRFD 1st Ed. with interims): §9.4 Step 3, pp. 9-28 to 9-29 and Figure 9-3; §9.6 Steps 4–5, pp. 9-43 to 9-44 (local copy; numbers only).
 - **Where:** new `tests/engine/pile-published.test.mjs` (page script in a vm context, as `pile-soft-surface.test.mjs`); functions compared: `hpileGeoCapacity` (anchor `function hpileGeoCapacity(`), `sptCN`, `sptSigmaV`, `hpileSection`, `hpColPn`. Tool code unchanged.
@@ -22128,3 +22163,8 @@ index c74202e..b092352 100644
 - **Governing provision:** none changed; no [CALC] item. **Check case:** as above. **How verified:** `node tests/engine/run.mjs pile-published` (4 pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
 - **Not compared:** §9.4 CPT and load test, §9.5 Nordlund (not in the tool), §9.6 GROUP pile loads.
+
+## 2026-12-13 — YSUB: the last Save PDF stand-in (`pdpdfText`, ᵧ as y) removed, now done by shared/report-pdf.js   [display only (PDF text); no computed result changes]
+- **Where:** `Pile Designer.html`, the PDPDF comment and `pdpdfAttach()`. **Before:** `function pdpdfText(v) { if (typeof v === "string") return v.replace(/\u1d67/g, "y"); … }` and `SharedReportPdf.attach(box, pdpdfText(model), {`. **After:** `pdpdfText` removed; `SharedReportPdf.attach(box, model, {`; the comment says the stand-in moved to the shared file (fixlog/shared-report-pdf.md YSUB: FALLBACK ᵧ → y).
+- **Check case:** `node tests/smoke/pile-report-pdf.mjs --keep <dir>`: the three PDFs' text identical to the PD-3 PDFs (Fyc, Fyb, Fy·A; 25 / 19 / 8 pages), 0 warnings.
+- **Governing provision / formulas / units / saved data:** none changed.

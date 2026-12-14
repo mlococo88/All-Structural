@@ -6911,6 +6911,34 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Other copies:** none in this tool. `Concrete Beam Capacity.html` and `ACI Rebar Development Length.html` compute AASHTO hooks as general calculators with their own inputs; not reviewed or changed (§7).
 - **Open items:** none. Pending log: "Toe F2 and key K1 hooks (AASHTO)" and the note "The built-in AASHTO examples now fail the stem hook" removed (decided).
 
+## 2026-12-13 — PR: claude/a1213-popout-b3 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Retaining Wall Designer.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Retaining Wall Designer — Cantilever Retaining Wall Design</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `onInputChange();` added:
+     ```
+     /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+     if (window.SharedPopout) { SharedPopout.tabs({ bar: '.main .tab-bar', tab: '.tab-btn[data-tab]' });
+       SharedPopout.init({ tool: 'Retaining Wall Designer', keys: [AUTO_KEY], hide: '#side,header .hdr-group', banner: { before: document.getElementById('app') }, scroll: '.tab-panels' }); }
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input side panel and the header buttons (#side, header .hdr-group) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave retaincalcpro.autosave.v1 changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/retaining-wall-popout.mjs`: an arrow after every output tab; the Stability window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-13 — RW-1: Save PDF workaround `rwpdfModel` removed, now done by shared/report-pdf.js   [display only (PDF text); no computed result changes]
+- **Request:** pending note from RPFIX (2026-12-08, fixlog/shared-report-pdf.md): the shared PDF writer draws `<img src="data:image/svg+xml,…">` figures as vectors and writes ᵤ ◀ with stand-ins, so `rwpdfModel` is redundant.
+- **Where:** `Retaining Wall Designer.html`, end of `renderRwReport()`, anchor `// RWPDF (2026-12-08): "Save PDF" after Print report (kept)`; and the function after it.
+- **Before:** two comment lines on the chart copy, then `if (window.SharedReportPdf) SharedReportPdf.attach(T, rwpdfModel(M), {`; followed by `function rwpdfModel(M) { … chart <img> → SVG markup, svg.replace(/ᵤ/g, 'u').replace(/◀/g, '&lt;') … }`.
+- **After:** a two-line RW-1 comment, then `if (window.SharedReportPdf) SharedReportPdf.attach(T, M, {`; `rwpdfModel` deleted.
+- **Check case (`node tests/smoke/retaining-wall-report-pdf.mjs --keep <dir>`, both default bases, text read with pdf.js), before → after:** AASHTO 32 → 32 pages, 258 equations, 0 warnings, 0 "?"; ACI 30 → 30 pages, 221 equations, 0 warnings, 0 "?". Text difference: in the two stem-moment charts' labels "<" → "◄" (the shared stand-in for ◀, closer to the screen); everything else identical. Charts drawn as vectors (no figure warning; page count unchanged).
+- **Smoke:** `tests/smoke/retaining-wall-report-pdf.mjs` comment and message now name the shared writer (checks unchanged).
+- **Governing provision / formulas / units / saved data:** none changed. **Other copies:** none.
+
 ## 2026-12-13 — RWVER (RW-2): geotechnical checks compared with FHWA HI-98-032 §11.4 (cantilever wall on a spread footing)   [test and pending log only; no computed result changes]
 - **Source:** FHWA HI-98-032 (NHI 13068, 2001; AASHTO LRFD 1st Ed.) §11.4, with the loads of §4.7 (pp. 4-49 to 4-55) and the foundation checks of §8.5 worked in Appendix B.6 (Tables 8-10 to 8-17). Local copy; numbers only.
 - **Where:** new smoke `tests/smoke/retaining-wall-published.mjs`: the page's `getInputs()` with the example's inputs (SI converted to ft, pcf; AASHTO, Coulomb δ 31°, h_eq 0.907 m manual, base friction tan δ_b = 0.5 with φ_τ 0.85 for the example's clay rule, q_R 282 kPa entered), then `calcAll()`; reads `R` and `R.aashtoR`. Tool code unchanged.

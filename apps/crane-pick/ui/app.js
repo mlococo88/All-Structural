@@ -97,6 +97,13 @@
     showITab(ui.itab); showOTab(ui.otab);
     emit('project');
     if (H) H.reset();
+    /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each
+       output tab opens it in a results-only window (index.html?popout=<tab>) that hides the inputs, writes nothing to storage and reloads
+       when the main window's autosave (crane.project.current) changes. Display only. */
+    if (window.SharedPopout) {
+      SharedPopout.tabs({ bar: tb, tab: 'button[data-otab]', key: b => b.dataset.otab });
+      SharedPopout.init({ tool: 'Crane Pick Analyzer', keys: [M.KEYS.current], hide: '#inputPanel,#hdrBtns', banner: { before: $('main') } });
+    }
     // Delete / Esc for the map tools: not while typing in a field
     document.addEventListener('keydown', e => { const a = document.activeElement; if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return; emit('key', e); });
   }

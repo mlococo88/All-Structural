@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ASCE 7-16 Building Load Generator</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <style>
 :root{
@@ -2230,9 +2231,9 @@ const TABS=[["dash","Dashboard"],["basis","Design Basis"],["encl","Enclosure"],[
  ["elem","Wind: Components"],["seis","Seismic"],["comb","Combinations"],["3d","3-D Model"],["man","User Manual"]];
 function buildTabs(){
   const h=document.getElementById("tabs"); h.innerHTML="";
-  TABS.forEach(([k,t])=>{const b=el("div","tab"+(S.tab===k&&!A7RP.on?" on":""),esc(t));
+  TABS.forEach(([k,t])=>{const b=el("div","tab"+(S.tab===k&&!A7RP.on?" on":""),esc(t));b.dataset.tab=k;   /* OPOP: the key of its pop-out arrow */
     b.onclick=()=>{S.tab=k;A7RP.on=false;autosave();render();};h.appendChild(b);});
-  { const b=el("div","tab"+(A7RP.on?" on":""),"Report");   /* A7RP: the Report tab (not in TABS, not saved) */
+  { const b=el("div","tab"+(A7RP.on?" on":""),"Report");b.dataset.tab="rpt";   /* A7RP: the Report tab (not in TABS, not saved) */
     b.onclick=()=>{A7RP.on=true;render();document.getElementById("outbody").scrollTop=0;};h.appendChild(b); }
 }
 function goto(a){
@@ -5397,6 +5398,9 @@ window.addEventListener("DOMContentLoaded",()=>{
   let boot=null;
   try{ const a=localStorage.getItem(LSA); if(a) boot=JSON.parse(a); }catch(e){}
   if(boot){ restore(boot); } else { a7HdrProj(); buildInputs(); recalc(); }
+  /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+  if(window.SharedPopout){SharedPopout.tabs({bar:'#tabs',tab:'.tab[data-tab]'});
+    SharedPopout.init({tool:'ASCE 7-16 Load Generator',keys:[LSA],hide:'#inpanel,#tbactions',banner:{before:document.getElementById('main')},scroll:'#outbody'});}
 });
 </script>
 <script>

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Steel Beam Designer — AISC 360-16</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" charset="utf-8"></script>
@@ -574,7 +575,7 @@ function resolveSection(){
     /* H3 (2026-11-07): a built-up (welded) I-shape is three plates. Unless entered, h is the clear distance between the
        flanges, h = d - 2t_f (AISC 360-16 Table B4.1b note on h for built-up sections; Sec. G2.1, F4, F5), not the parent rolled
        shape's T-distance; and h_o, I_y, S_y, Z_y, r_y, J, C_w, r_ts are computed from the plates (Sec. F2.2 Eq. F2-7 and its
-       User Note, C_w = I_y h_o^2/4). Every other property not entered stays the parent shape's and is listed by sectionWarnings. */
+       User Note; C_w of the flanges only, t_f b_f^3 h_o^2/24, SBM-2 2026-12-13). Every other property not entered stays the parent shape's and is listed by sectionWarnings. */
     if(kind==='I'&&p._built&&p.d>0&&p.bf>0&&p.tf>0&&p.tw>0){
       const hw=p.d-2*p.tf,Apl=2*p.bf*p.tf+hw*p.tw,pl={};
       /* H3-2 (2026-11-07): plate-girder input (S.section.plates): every other property not entered is computed from the
@@ -592,7 +593,10 @@ function resolveSection(){
       pl.Sy=pl.Iy/(p.bf/2);pl.Zy=p.bf*p.bf*p.tf/2+hw*p.tw*p.tw/4;
       pl.ry=Math.sqrt(pl.Iy/(src.A==='ovr'?p.A:Apl));
       pl.J=(2*p.bf*Math.pow(p.tf,3)+hw*Math.pow(p.tw,3))/3;
-      pl.Cw=pl.Iy*pl.ho*pl.ho/4;
+      /* SBM-2 (engineer, 2026-12-13): C_w of the doubly symmetric plates is the flanges' warping constant (thin-walled I; the web lies on
+         the shear centre and adds none), C_w = I_y,flanges h_o^2/4 = t_f b_f^3 h_o^2/24. Before: pl.Cw=pl.Iy*pl.ho*pl.ho/4 (I_y with the
+         web's h_w t_w^3/12, AISC 360-16 F2.2 User Note form). Only doubly symmetric plate input exists (one b_f, t_f). */
+      pl.Cw=p.tf*Math.pow(p.bf,3)*pl.ho*pl.ho/24;
       ['hClear','ho','Iy','Sy','Zy','ry','J','Cw'].forEach(k=>{if(src[k]!=='ovr'){p[k]=pl[k];src[k]='plates';}});
       if(src.rts!=='ovr'&&p.Sx>0){p.rts=Math.sqrt(Math.sqrt(p.Iy*p.Cw)/p.Sx);src.rts='plates';}
     }
@@ -2599,7 +2603,7 @@ function designAll(A){
       let ve=0,xe=0,vi=0,xi=null;
       A.stations.forEach((x,i)=>{const v=Math.abs(cb.V[i]);const end=ends.some(e=>Math.abs(x-e)<=aFt+1e-9);
         if(end){if(v>ve){ve=v;xe=x;}}else if(v>vi){vi=v;xi=x;}});
-      const cE=C.shearX.phi*C.shearX.Vn,cI=D.tfa.phi*D.tfa.Vn,dE=ve/cE,dI=xi!=null?vi/cI:0;
+      const cE=C.shearX.phi*C.shearX.Vn,cI=D.tfa.phiVnInt,dE=ve/cE,dI=xi!=null?vi/cI:0;
       C.tfa={VuEnd:ve,xEnd:xe,VuInt:vi,xInt:xi,capEnd:cE,capInt:cI,dcrEnd:dE,dcrInt:dI};
       C.dcrVx=Math.max(dE,dI);C.tfa.gov=dI>dE?'int':'end';
     }
@@ -2709,9 +2713,9 @@ function buildDesignChecks(D,A){
       ('region '+fmt(fGov.c.flexGov.x1,1)+'\u2013'+fmt(fGov.c.flexGov.x2,1)+' ft, '+fGov.c.flexGov.flange+' flange')});
   const vGov=gv(c=>({d:c.dcrVx,c}));
   if(vGov){const t=vGov.c.tfa,ti=!!(t&&t.gov==='int');   /* TFA: the governing panel's demand and strength */
-    const ck={label:'Shear V\u2093',ref:ti?'G2.2 ('+D.tfa.eq+')':vGov.c.shearX.route,dcr:vGov.d,combo:vGov.c.name,tab:'tabVx',
+    const ck={label:'Shear V\u2093',ref:ti&&D.tfa.usesTFA?'G2.2 ('+D.tfa.eq+')':vGov.c.shearX.route,dcr:vGov.d,combo:vGov.c.name,tab:'tabVx',
       dem:t?(ti?t.VuInt:t.VuEnd):vGov.c.Vu,cap:t?(ti?t.capInt:t.capEnd):vGov.c.shearX.phi*vGov.c.shearX.Vn,unit:'kip',capSym:'\u03C6V\u2099'};
-    if(t)ck.detail=ti?'interior panel, x = '+fmt(t.xInt,2)+' ft (tension field)':'end panel, x = '+fmt(t.xEnd,2)+' ft (G2.1)';
+    if(t)ck.detail=ti?'interior panel, x = '+fmt(t.xInt,2)+' ft ('+(D.tfa.usesTFA?'tension field':'G2.1 governs')+')':'end panel, x = '+fmt(t.xEnd,2)+' ft (G2.1)';
     D.checks.push(ck);}
   const myGov=gv(c=>c.dcrMy!=null?{d:c.dcrMy,c}:null);
   D.checks.push(myGov?{label:'Flexure M\u1D67',ref:D.flexY?D.flexY.route:'F6',dcr:myGov.d,combo:myGov.c.name,tab:'tabMy',
@@ -4026,7 +4030,7 @@ function buildSectionTab(pg){
         Zy:'Z\u1D67 = b\u2093\u00B2t\u2093/2 + h t\u1D65\u00B2/4 = '+f3(p.Zy)+' in\u00B3',
         ry:'r\u1D67 = \u221A(I\u1D67/A) = \u221A('+f3(p.Iy)+'/'+f3(p._src.A==='ovr'?p.A:2*p.bf*p.tf+hw*p.tw)+') = '+f3(p.ry)+' in',
         J:'J = (2b\u2093t\u2093\u00B3 + h t\u1D65\u00B3)/3 = (2\u00B7'+f3(p.bf)+'\u00B7'+f3(p.tf)+'\u00B3 + '+f3(hw)+'\u00B7'+f3(p.tw)+'\u00B3)/3 = '+f3(p.J)+' in\u2074',
-        Cw:'C\u1D65 = I\u1D67h\u2092\u00B2/4 = '+f3(p.Iy)+'\u00B7'+f3(p.ho)+'\u00B2/4 = '+fmt(p.Cw,1)+' in\u2076',
+        Cw:'C\u1D65 = t\u2093b\u2093\u00B3h\u2092\u00B2/24 (flanges only: the web lies on the shear centre and adds no warping; = I\u1D67,flanges h\u2092\u00B2/4) = '+f3(p.tf)+'\u00B7'+f3(p.bf)+'\u00B3\u00B7'+f3(p.ho)+'\u00B2/24 = '+fmt(p.Cw,1)+' in\u2076',
         rts:'r\u209C\u209B = \u221A(\u221A(I\u1D67C\u1D65)/S\u2093) (Eq. F2-7) = \u221A(\u221A('+f3(p.Iy)+'\u00B7'+fmt(p.Cw,1)+')/'+f3(p.Sx)+') = '+f3(p.rts)+' in',
         /* H3-2: plate-girder input */
         A:'A = 2b\u2093t\u2093 + h t\u1D65 = 2\u00B7'+f3(p.bf)+'\u00B7'+f3(p.tf)+' + '+f3(hw)+'\u00B7'+f3(p.tw)+' = '+f3(p.A)+' in\u00B2',
@@ -4985,6 +4989,9 @@ function init(){
   hist=[JSON.stringify(S)];hIdx=0;
   sbStdSave();   /* STDS */
   sbHssEntry();   /* SBHSS (2026-11-13): opened from the tools page's "HSS Beam Design" card (#hss) */
+  /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+  if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
+    SharedPopout.init({tool:'Steel Beam Designer',keys:[LS_AUTO],hide:'#inputPanel,#hdrActs,#stageTag',banner:{before:$('main')},scroll:'#outputPanel'});}
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
     if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.shiftKey&&e.key.toLowerCase()==='z'))){e.preventDefault();redo();}
@@ -6492,8 +6499,9 @@ function tfaBlock(body,p,t,sh){
   lines.push(t.eq==='G2-6'?'V_n=0.6F_yA_w=0.6\\times '+p.mat.Fy+'\\times '+fmt(t.Aw,3)+'='+fmt(t.VnTFA,1)+'\\ \\text{kip}':
     t.eq==='G2-7'?'V_n=0.6F_yA_w\\left[C_{v2}+\\tfrac{1-C_{v2}}{1.15\\sqrt{1+(a/h)^2}}\\right]=0.6\\times '+p.mat.Fy+'\\times '+fmt(t.Aw,3)+'\\left['+fmt(t.Cv2,4)+'+\\tfrac{1-'+fmt(t.Cv2,4)+'}{1.15\\sqrt{1+'+fmt(t.ah,3)+'^2}}\\right]='+fmt(t.VnTFA,1)+'\\ \\text{kip}':
     'V_n=0.6F_yA_w\\left[C_{v2}+\\tfrac{1-C_{v2}}{1.15\\left(a/h+\\sqrt{1+(a/h)^2}\\right)}\\right]='+fmt(t.VnTFA,1)+'\\ \\text{kip}');
-  lines.push('\\phi V_n=0.90\\times\\max(V_{n,G2.1}='+fmt(sh.Vn,1)+',\\ V_{n,G2.2}='+fmt(t.VnTFA,1)+')=\\mathbf{'+fmt(0.9*t.Vn,1)+'\\ \\text{kip}}\\quad\\text{(interior panels)}');
+  lines.push('\\phi V_n=\\max(\\phi_vV_{n,G2.1},\\ 0.90V_{n,G2.2})=\\max('+fmt(sh.phi,2)+'\\times '+fmt(sh.Vn,1)+',\\ 0.90\\times '+fmt(t.VnTFA,1)+')=\\max('+fmt(t.phiG21,1)+',\\ '+fmt(t.phiG22,1)+')=\\mathbf{'+fmt(t.phiVnInt,1)+'\\ \\text{kip}}\\quad\\text{(interior panels)}');
   body.appendChild(eqBlock({title:'Interior panels with tension field action (option on)',ref:'§G2.2, Eq. '+t.eq,lines}));
+  body.appendChild(el('div','hint','Each method takes its own resistance factor (\u00A7G1): \u03C6\u1D65 of \u00A7G2.1 is '+fmt(sh.phi,2)+' here (1.00 for a rolled I-shape meeting \u00A7G2.1(a), otherwise 0.90), \u00A7G2.2 uses 0.90; interior panels take the larger \u03C6V\u2099 (SBM-3).'));
   body.appendChild(el('div','hint','Panels within a = '+fmt(t.a,1)+' in of any support (interior supports of a continuous beam included) or of a member end are end panels and keep §G2.1. The stiffener requirement above is shown on the §G2.1 basis (Vᶜ₁ of G2.1), which gives the larger ρᵥ.'));
 }
 /* TFA (2026-11-07, option, default off): AISC 360-16 Sec. G2.2, interior web panels with a/h <= 3 of I-shapes:
@@ -6511,7 +6519,11 @@ function shearTFA(p,stiff,sh){
   else if(simple){Vn=0.6*Fy*Aw*(cv.Cv2+(1-cv.Cv2)/(1.15*SQ(1+ah*ah)));eq='G2-7';}
   else{Vn=0.6*Fy*Aw*(cv.Cv2+(1-cv.Cv2)/(1.15*(ah+SQ(1+ah*ah))));eq='G2-8';}
   const VnUse=Math.max(Vn,sh.Vn);
-  return{applies:true,ah,kv,Aw,lim,Cv2:cv.Cv2,cv2reg:cv.reg,rA,rB,simple,VnTFA:Vn,eq,Vn:VnUse,phi:0.90,usesTFA:Vn>sh.Vn,a:stiff.a};
+  /* SBM-3 (engineer, 2026-12-13): each method with its own resistance factor (Sec. G1): interior panels take
+     phi V_n = max(phi_v V_n,G2.1, 0.90 V_n,G2.2), phi_v of G2.1 being 1.00 for a rolled I-shape meeting G2.1(a), else 0.90.
+     Before: 0.90 max(V_n,G2.1, V_n,G2.2) (cI = D.tfa.phi*D.tfa.Vn), usesTFA = V_n,G2.2 > V_n,G2.1. Unchanged where phi_v = 0.90. */
+  const phiG21=sh.phi*sh.Vn,phiG22=0.90*Vn,phiVnInt=Math.max(phiG21,phiG22);
+  return{applies:true,ah,kv,Aw,lim,Cv2:cv.Cv2,cv2reg:cv.reg,rA,rB,simple,VnTFA:Vn,eq,Vn:VnUse,phi:0.90,phiG21,phiG22,phiVnInt,usesTFA:phiG22>phiG21,a:stiff.a};
 }
 /* M1 (2026-11-07): AISC 360-16 Sec. G2.3(e), Eq. G2-13: I_st >= I_st2 + (I_st1 - I_st2) rho_w, with
    I_st1 = h^4 rho_st^1.3/40 (F_yw/E)^1.5 (G2-14), I_st2 = [2.5/(a/h)^2 - 2] b_p t_w^3 >= 0.5 b_p t_w^3 (G2-15),
@@ -7332,7 +7344,7 @@ function secStiffeners(P){
         !S.design.stiff.tfa?'(\u00A7G2.2) is not used \u2014 tick the option above to use \u00A7G2.2 for interior panels.':
         (pk&&pk._kind!=='I')?'(\u00A7G2.2) is ticked but applies to I-shapes only, so it is not used for this section.':
         (tq&&!tq.applies)?'(\u00A7G2.2) is ticked but not used: '+tq.note+'.':
-        '(\u00A7G2.2) is used for interior panels (the larger of \u00A7G2.1 and \u00A7G2.2); panels within <i>a</i> of a support or member end keep \u00A7G2.1.';
+        '(\u00A7G2.2) is used for interior panels (the larger \u03C6V\u2099: \u03C6\u1D65V\u2099 by \u00A7G2.1 with its own \u03C6\u1D65, or 0.90V\u2099 by \u00A7G2.2); panels within <i>a</i> of a support or member end keep \u00A7G2.1.';
       body.appendChild(el('div','hint sbNL',sbNL('How the spacing is used:',[['k\u1D65','= 5 + 5/(a/h)\u00B2 (Eq. G2-5), reverting to 5.34 when a/h > 3.0.'],['Single spacing:','applied along the member \u2014 for panels of differing spacing, enter the largest <i>a</i> where shear is critical.'],['Tension field action',tfaTxt]])));
     }
   },P,secOpts());
@@ -10993,7 +11005,7 @@ function buildTabs(){
       d.title=st[id]==='fail'?'a check on this tab fails':st[id]==='na'?'checks on this tab report N/A':'checks on this tab pass';
       b.appendChild(d);
     }
-    b.appendChild(el('span',null,label));
+    b.appendChild(el('span',null,label));b.dataset.tab=id;   /* OPOP: the tab's key for its pop-out arrow */
     if(id===S.ui.tab)b.classList.add('active');
     b.addEventListener('click',()=>{S.ui.tab=id;autosave();buildTabs();});
     bar.appendChild(b);
@@ -11269,7 +11281,7 @@ window.addEventListener('beforeprint',()=>{
 function sbrTabButton(bar){
   if(!bar.__sbr){bar.__sbr=true;bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.classList.contains('sbrTab'))SBRP.on=false;},true);}
   const s=el('span');s.style.cssText='width:9px;flex:0 0 9px;align-self:stretch;border-left:1px solid var(--line);margin:2px 3px 0';bar.appendChild(s);
-  const b=el('button','sbrTab','');b.appendChild(el('span',null,'Report'));b.title='Calculation report (navigation tree, worked steps, print)';
+  const b=el('button','sbrTab','');b.dataset.tab='report';b.appendChild(el('span',null,'Report'));b.title='Calculation report (navigation tree, worked steps, print)';
   if(SBRP.on){bar.querySelectorAll('button.active').forEach(x=>x.classList.remove('active'));b.classList.add('active');}
   b.addEventListener('click',()=>{SBRP.on=true;buildTabs();});bar.appendChild(b);
 }

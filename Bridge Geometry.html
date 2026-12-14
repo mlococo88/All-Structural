@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bridge Geometry Engine</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -5468,6 +5469,13 @@ function syncCrownRefLabels(){ const ref=document.getElementById('crown_ref'); i
 document.getElementById('crown_ref')?.addEventListener('change', syncCrownRefLabels);
 syncCrownRefLabels();
 updateNameDisplay(); renderLibrary();
+/* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each
+   OUTPUT tab (Top of Deck Output, Beam Seat Output, Site Map, Drawings; the input tabs Alignment / Bridge / Project have none) opens it in a
+   results-only window (?popout=<tab>) that hides the input tabs and the project bar, writes nothing to storage and reloads when the main
+   window's autosave changes. Display only. */
+if(window.SharedPopout){const BGOUT=['output','seat','map','drawings'];
+  SharedPopout.tabs({bar:'header .tabs',tab:'.tabbtn[data-tab]',only:b=>BGOUT.includes(b.dataset.tab)});
+  SharedPopout.init({tool:'Bridge Geometry',keys:[STORAGE_KEY],hide:'header .projbar,.tabbtn[data-tab="align"],.tabbtn[data-tab="bridge"],.tabbtn[data-tab="project"]',banner:{before:document.querySelector('main')}});}
 armAutosave();
 bgPlibInit();   // PLIB: after the start-up has run, so restoring the session is not a step
 // ensure there is always a snapshot in storage from the first moment, so the next refresh restores

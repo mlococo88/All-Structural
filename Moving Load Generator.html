@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BridgeLoad Pro — Continuous Span Moving Load</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <!-- MLRP: KaTeX 0.16.9 for the Report tab's worked steps (engineer-approved 2026-11-01; same pinned files as apps/steel-bridge/index.html).
      Deferred, and optional: offline (CDN not reachable) the steps are set by the shared built-in renderer and the tool works as before. -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
@@ -306,7 +307,7 @@ tr.pier td{background:#f8fafc;font-weight:600}
   </div>
 
   <div class="card">
-    <div class="ch"><div><h2>Shear Envelope</h2><p>Purple = max (+), teal = min (−). Values just left and right of interior supports are plotted separately.</p></div></div>
+    <div class="ch"><div><h2>Shear Envelope</h2><p>Purple = max (+), teal = min (−). Values just left and right of interior supports are plotted separately. At a support, a span's shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1).</p></div></div>
     <canvas id="cV"></canvas>
   </div>
 
@@ -2455,7 +2456,7 @@ function mlrModel(){
     const et=mlrDomTable($('envB'),'Tenth points, '+lab+'; governing case, direction and lead axle position of each extreme'); if(et){et.lazy=true;et.title='Envelope table — tenth points';items.push(et);}
     const tt=$('trCard')&&!$('trCard').classList.contains('hidden')?mlrDomTable($('trB'),'Results at plate transitions (segment boundaries), '+lab):null; if(tt)items.push(tt);
     const rt=mlrDomTable($('rB'),'Support reactions, '+lab+' (upward positive; a negative minimum is uplift)'); if(rt)items.push(rt);
-    items.push({type:'note',text:'Tables as on the [[tab:card:envB|Results tab]] (View: '+($('viewMode').selectedOptions[0]||{}).text+'). The absolute maxima per span are on screen only.'});
+    items.push({type:'note',text:'Tables as on the [[tab:card:envB|Results tab]] (View: '+($('viewMode').selectedOptions[0]||{}).text+'). The absolute maxima per span are on screen only. At a support, a span\'s shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1).'});
     secs.push({title:'Envelopes and reactions',subs:[{title:'Moment and shear envelopes, reactions',items}]});
   }
   /* ---------- 6. Live load deflection ---------- */
@@ -2570,6 +2571,9 @@ function mlgDashColl(v,save,redraw){
   mlgDashPlace();mlgDashRender();
 })();
 window.__mlrForTest=()=>({doc:MLRP.doc,RES,DEF,X:RES?extremes(RES,envData(RES,true).F):null});   /* tests only */
+/* OPOP (2026-12-13; at the end of this block, after the Report tab's code (mlrN ...) is defined; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+if(window.SharedPopout){SharedPopout.tabs({bar:'#mlgOutTabs',tab:'button[data-ot]',key:b=>b.dataset.ot});
+ SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'.body>aside,header.hdr>div:last-child',banner:{before:document.querySelector('.body')},scroll:'main'});}
 </script>
 </body>
 </html>

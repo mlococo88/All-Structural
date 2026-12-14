@@ -1935,6 +1935,25 @@ Engineer's decision 2026-11-10.
 - **How verified:** `node tests/smoke/edm-published.mjs` (pins S_c, n_C = 2, δ_L by hand and 0.0398 / 0.0283 / 0.0354); smokes edm-assembly, edm-schematic, edm-method-b-n, edm-method-a-s2n, edm-owner, edm-report-pdf, ps-bridge-bearing, steel-bridge-bearing, decimal-entry, project-library; a browser check of the Design Checks and Report tabs for rectangular A / B, circular A and plain pads (0 KaTeX errors, plain pad unchanged); `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none. Pending log: the [CALC] note closed.
 
+## 2026-12-13 — PR: claude/a1213-popout-b4 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/elastomeric_design_module.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Bearing Assembly Design Module (EDM)</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `migrate(); buildInputs(); recalc();` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'.tab[data-tab]'});
+         SharedPopout.init({tool:'Bearing Assembly Design Module',keys:[AUTOSAVE],hide:'#inputPanel,.wrap>.toolbar',banner:{before:document.querySelector('.layout')}});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel and the toolbar (#inputPanel, .wrap > .toolbar) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave edm_v1_autosave changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/elastomeric-popout.mjs`: an arrow after every output tab; the Design Checks window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
 ## 2026-12-13 — EL-1: owner AASHTO / CTDOT: the 0.005 rad allowance about W only when a transverse design rotation is entered (engineer decision 2026-12-13, pending note of EDPUB)   [§4: γ_r about W, combined strain about W, Method B restraint θ_s about W and the Method A uplift about W change for rectangular pads with θ_t = 0]
 - **Problem:** since EDOW (2026-12-01), every owner except MassDOT added θ_tol about the W axis of a rectangular pad, also when no transverse rotation was entered, so a wide pad (FHWA-NHI-15-058 prestressed example, Design Step 6.1, 7.5 × 24 in) failed the combined strain about W (6.40 > 5.0) where the published example passes it about L (3.89).
 - **Rule (engineer):** AASHTO LRFD 10th Ed. Art. 14.4.2.1 adds the 0.005 rad allowance for uncertainties to the service rotation and names no axis. The allowance is always added about L, and about W only when a non-zero transverse design rotation θ_t is entered. Applied to owner **AASHTO** and to owner **CTDOT** (its θ_tol default is AASHTO Art. 14.4.2.1, the CTDOT BRSDM being silent, so the same rule is meant). **Unchanged:** RIDOT (BDM §14.2.2 requires the 0.005 rad allowance in the maximum service rotation "regardless" of a smaller justified value, and names no axis: kept about both axes, the conservative reading, as before); MassDOT (θ_tol 0.03 added once, to the resultant, §3.5.7.6: θ_tol,W = 0 as before); projects saved before the owner selector ("as saved"): unchanged.

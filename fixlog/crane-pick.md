@@ -1803,6 +1803,29 @@ errors). Screenshot of Cranes & setups after Add setup checked by eye.
 ### How verified
 - Browser measurements before / after; smoke tests listed in the PR.
 
+## 2026-12-13 — PR: claude/a1213-popout-b5 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/crane-pick.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<!-- Leaflet 1.9.4 and proj4js 2.11.0 (engineer-approved 2026-11-16; the versions and URLs Bridge Geometry.html already pins, CLAUDE.md §2) -->` added:
+     ```
+     <script src="../../shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. `apps/crane-pick/ui/app.js`: After the line (anchor) `if (H) H.reset();` added:
+     ```
+         /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each
+            output tab opens it in a results-only window (index.html?popout=<tab>) that hides the inputs, writes nothing to storage and reloads
+            when the main window's autosave (crane.project.current) changes. Display only. */
+         if (window.SharedPopout) {
+           SharedPopout.tabs({ bar: tb, tab: 'button[data-otab]', key: b => b.dataset.otab });
+           SharedPopout.init({ tool: 'Crane Pick Analyzer', keys: [M.KEYS.current], hide: '#inputPanel,#hdrBtns', banner: { before: $('main') } });
+         }
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel and the header buttons (#inputPanel, #hdrBtns) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave crane.project.current changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/crane-popout.mjs`: an arrow after every output tab; the Summary window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
 ## 2026-12-13 — CRDWIDX: Drawings tab, the sheet index beside the preview (Steel Bridge DWIDX)   [layout only; no computed result, drawing or stored data changes]
 - **Request:** engineer, 2026-12-10 (Steel Bridge "and probably other apps"; pending log note from the steel-bridge chat): "in the drawings tab … move the sheet index to the left in a 1/3 screen width panel". The note is closed by this entry.
 - **What:** the "Sheet index" section and the preview section side by side in a size container: grid `minmax(0,1fr) minmax(0,2fr)`, the index left (its table scrolling in about the preview's height, `max-height: calc(68vh + 40px)`, its header row sticky), the preview right. In the side-by-side layout the "Entered and worked on" column is hidden and its links are shown under each title (`.dwg-wo`), the index at 9 pt. Below 900 px of panel width (`@container (max-width:899.98px)`) they stack as before: the preview first, then the index with its own column. The index keeps its scroll position across a redraw (a row click redraws the tab).
