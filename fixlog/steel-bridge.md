@@ -15103,3 +15103,35 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   on one shear connector sheet); 0 under 0.125 in, 0 over.
 - A skewed test project, BENT PLATE AT BEARING: "3 1/2"", "2"", "1 1/8"" as before; built-in, typical connection: "1 1/2"", "3"" as
   before (now on rows with leaders where wider than their runs).
+
+## 2026-12-14 — FENCE — Drawings: the sidewalk fence and the railing drawn as a post with rails (was one line)   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-14), on the typical section: "Can we make this fence look more like a fence and not a single line". A sidewalk
+  railing or fence, and a curb or standard railing, were drawn as one vertical line, 42 in high, with two 6 in ticks.
+### Where / before / after
+- `engine/drawings.js` `appDraw`, the `a.k === 'rail' || a.k === 'fence'` branch:
+  - before: `const x = X(a.x); D.line(ly.r, x, y0, x, y0 + a.h); D.line(ly.r, x - 3, y0 + a.h - 1.5, x + 3, y0 + a.h - 1.5);
+    D.line(ly.r, x - 3, y0 + a.h * 0.55, x + 3, y0 + a.h * 0.55);`
+  - after (schematic, all within x ± 3 in, the width the section's layout already keeps for it; `s` = +1 on the left side, −1 on the
+    right, toward the deck):
+    - base plate 6 x 3/4 in: `D.rect(ly.r, x - 3, y0, x + 3, y0 + 0.75)`;
+    - post 2 in: `D.rect(ly.r, x - 1, y0 + 0.75, x + 1, y0 + a.h)`;
+    - three rails 1 3/8 x 2 in (cut) on the deck side of the post, from x + s to x + 2.4 s, centred at the top less 1 in, mid-height and
+      6 in up;
+    - fence only: the fabric as a diamond mesh, two zigzags out of step between x + 2.4 s and x + 3 s, from 7 in up to 2 in under the top.
+  - the callout: `…FROM DECK EDGE${kl(a.L)}, HEIGHT SCHEMATIC` → `…, SHAPE AND HEIGHT SCHEMATIC` (the post, plate and rail sizes are not
+    from the design).
+- Refactored into `fenceParts(a)` (engine/drawings.js, before `barOutline`; exported as `SBDDrawings.fenceParts`): the parts above as
+  `{ r: [u0, y0, u1, y1] }` rectangles and `{ p: [[u, y], …] }` polylines, u inches from the line (+ toward the deck), y inches up. `appDraw`
+  draws them at `X(a.x) + u`, `y0 + y`.
+- On-screen (engineer: "Yes update both"): `ui/gfxdet.js` (the LLDF section, `lldf`) `S.line(X(a.x), y0, X(a.x), y0 + a.h, 'dt-ol', { sw: 1.6 })`
+  → the `fenceParts` rectangles (`S.rect`, sw 1) and mesh (`S.pline`, sw 0.7) at `X(a.x + u / 12)`; `ui/gfxa.js` (the LLDF section DXF)
+  `D.line(ly.ap, X(a.x), y0, X(a.x), y0 + a.h)` → the same parts with `D.rect` / `D.pline`. Labels as before.
+- `pending/ps-bridge.md`: a note that PS Bridge still draws a 3 in post (engineer: "add note to the ps bridge app too").
+- `tests/engine/sb-fence-on-barrier.test.mjs` SBFNC: the fence's own callout is exempt where its tip is on the item's top (a post's flat
+  top), was on a line's top end point. The other leaders are checked against every fence line as before.
+- DXF baselines re-recorded: the typical section of the 11-girder fixture (paper D and B), its only fixture with a railing.
+### Check case
+- Left sidewalk 7'-2" x 8" with a fence at 6" from the deck edge on a 1'-6" barrier (default project): the fence shows a 2" post on a
+  6" plate on the barrier top, three rails on its deck side and the mesh; the callout's tip on the post top, the 6" / 1'-0" chain and
+  the other callouts as before.

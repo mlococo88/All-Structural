@@ -399,7 +399,8 @@
       // entered barrier as before (a 34 in rectangle)
       if (a.x0 != null && a.k !== 'ws' && a.k !== 'ovl') { const h = a.k === 'bar' && !a.geo ? 34 : a.h; if (a.geo) S.poly(window.SBDDrawings.barPts(a).map(([x, y]) => [X(x), yd + y]), 'dt-cc', { fill: '#D6CFC0' }); else S.rect(X(a.x0), y0, X(a.x1), y0 + h, 'dt-cc', { fill: '#D6CFC0' }); top = Math.max(top, (a.y0 || 0) + h);
         S.text(X((a.x0 + a.x1) / 2), y0 + h, a.k === 'sw' ? 'Sidewalk' : a.k === 'med' ? 'Median' : a.k === 'curb' ? 'Curb' : 'Barrier', { dy: -5, a: 'middle', sz: 10, cls: 'dt-m' }); }
-      else if (a.x != null) { S.line(X(a.x), y0, X(a.x), y0 + a.h, 'dt-ol', { sw: 1.6 }); top = Math.max(top, (a.y0 || 0) + a.h); S.text(X(a.x), y0 + a.h, a.k === 'rail' ? 'Railing' : 'Fence', { dy: -5, a: 'middle', sz: 10, cls: 'dt-m' }); } });
+      else if (a.x != null) { const fx = u => X(a.x + u / 12); window.SBDDrawings.fenceParts(a).forEach(q => q.r ? S.rect(fx(q.r[0]), y0 + q.r[1], fx(q.r[2]), y0 + q.r[3], 'dt-ol', { sw: 1, fill: 'none' }) : S.pline(q.p.map(([u, y]) => [fx(u), y0 + y]), 'dt-ol', { sw: 0.7, fill: 'none' }));   // FENCE (2026-12-14): post, plate, rails, mesh (SBDDrawings.fenceParts), was one line
+        top = Math.max(top, (a.y0 || 0) + a.h); S.text(X(a.x), y0 + a.h, a.k === 'rail' ? 'Railing' : 'Fence', { dy: -5, a: 'middle', sz: 10, cls: 'dt-m' }); } });
     // traffic faces, lanes and wheels: rows in px above the top of the appurtenances
     const yA = yd + top, rW = 54, rL = rW + 26, tL = `Traffic face d_e = ${nf(m.deL, 2)} ft`, tR = `d_e = ${nf(m.deR, 2)} ft`;
     [[m.deL, tL, 'start', 4], [Wd - m.deR, tR, 'end', -4]].forEach(([x, t, a, dx]) => { S.raw(T => { const px = T.X(X(x)), y1 = T.Y(yA) - rL - 18; return `<line x1="${r2(px)}" y1="${r2(T.Y(yd))}" x2="${r2(px)}" y2="${r2(y1)}" class="dt-tf" fill="none" stroke="#15803D" stroke-width="1" stroke-dasharray="6 3"/>` + tx(px + dx, y1 + 2, t, { a, sz: 10, cls: 'dt-tok' }); },
