@@ -7673,3 +7673,11 @@ Add an ACI 318-19 deflection check (ACI mode only; AASHTO keeps "not evaluated")
 - **After:** `{ const R = await openPage(RED, { vw: 390, vh: 844, ls: oldLS });` then `await R.p.waitForSelector('#offer:not([hidden])', { state: 'visible', timeout: 15000 }).catch(() => {});` (if the page forwards instead, the existing "offer shown" check fails as before).
 - **Check case:** `node tests/smoke/rebar-redirect.mjs`: ALL PASS (offer shown with the two rows "Last session …" and "Saved project: Pier 3 laps"; cases A–C unchanged).
 - **Governing provision / formulas / units / saved data:** none changed (test only; `ACI Rebar Development Length.html` and `Concrete Beam Capacity.html` unchanged). **Other copies:** none.
+
+## 2026-12-13 — X-5: the AASHTO hook ℓ_dh now comes from shared/aashto-hook.js   [refactor: no result changes]
+- **What:** in the Rebar Development frame (`suite-frame-dev`), `calcHook(inp,f)`, AASHTO branch: the inline ℓ_dh code moved verbatim to `shared/aashto-hook.js` (`SharedAashtoHook.ldh`, fixlog/shared-aashto-hook.md); the branch now calls it with the frame's inputs and factors. The frame loads `<script src="shared/aashto-hook.js">` after `shared/github-sync.js`. The ACI branch is unchanged.
+- **Before** (anchor `function calcHook(inp,f){`, AASHTO branch): `const Dmin = f.barNum<=8 ? 6 : (f.barNum<=11 ? 8 : 10); … const ldh=Math.max(ldh_calc,min1,min2); return {Dmin,Rmin,Rentered,R,…,ldh,gov: …};`
+- **After:** `return SharedAashtoHook.ldh({db:f.db, Ab:f.Ab, barNum:f.barNum, fc:f.fcA, fc4:f.fc4, fy:f.fy_ksi, excess:f.excess, lambda:f.lambda, lamRl:f.lam_rl, coated:parseFloat(inp.hookEpoxy)>1, lamRc:f.lam_rc, lamRcRaw:f.lam_rc_raw, lamRc0:f.lam_rc0, lamRc0Raw:f.lam_rc0_raw, confined:inp.hookConfined, R:inp.hookR});`
+- **Governing provision:** unchanged (AASHTO LRFD 10th Ed. 5.10.8.2.4a; C5.10.8.2.4 for #14 / #18). **Check case:** #8, f'c 4, f_y 60: ℓ_dh = 55.479 in, before and after.
+- **How verified:** `tests/engine/shared-aashto-hook.test.mjs`, the old and new frame code over 5,376 AASHTO input sets, every returned field identical; smokes rebar-big-hook, rebar-comp-lap, rebar-redirect, cbc-drawing-marks, cbc-bar-size.
+- **Saved data (§5):** none. **Other copies:** the abutment calculator has its own simpler hook ℓ_dh (stem dowels, ABCHK; keeper bars, AB-4); it is not changed.

@@ -1867,3 +1867,10 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Check case:** `node tests/smoke/mlg-popout.mjs`: an arrow after every output tab; the Report window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-13 — branch claude/c1213-mlg1 (MLG-1) — short-span support shear (shared engine) and the rule stated on screen and in the report   [§4 via shared/moving-load.js]
+- **Change:** the engine fix is in `shared/moving-load.js` (fixlog/shared-moving-load.md, MLG-1). In a span ≤ L_total/12, the right-support row of the envelope table, plot and report now shows the shear just left of the support, where it used to show the shear just right of 0.95L. Check case: 20 + 150 + 150 ft continuous, HL-93, per lane with IM: V_min −177.82 → −178.44 kip (+0.35 %).
+- **Display (§6):**
+  - Shear Envelope card caption (anchor `Values just left and right of interior supports are plotted separately.`) gains: " At a support, a span's shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1)."
+  - The calculation report's "Envelopes and reactions" note (anchor `The absolute maxima per span are on screen only.`) gains the same sentence.
+- **How verified:** `node tests/engine/run.mjs mlg-short-span-shear moving-load.test.mjs mlg-published`; `node tests/check-syntax.mjs`.

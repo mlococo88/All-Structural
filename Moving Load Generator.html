@@ -307,7 +307,7 @@ tr.pier td{background:#f8fafc;font-weight:600}
   </div>
 
   <div class="card">
-    <div class="ch"><div><h2>Shear Envelope</h2><p>Purple = max (+), teal = min (−). Values just left and right of interior supports are plotted separately.</p></div></div>
+    <div class="ch"><div><h2>Shear Envelope</h2><p>Purple = max (+), teal = min (−). Values just left and right of interior supports are plotted separately. At a support, a span's shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1).</p></div></div>
     <canvas id="cV"></canvas>
   </div>
 
@@ -2456,7 +2456,7 @@ function mlrModel(){
     const et=mlrDomTable($('envB'),'Tenth points, '+lab+'; governing case, direction and lead axle position of each extreme'); if(et){et.lazy=true;et.title='Envelope table — tenth points';items.push(et);}
     const tt=$('trCard')&&!$('trCard').classList.contains('hidden')?mlrDomTable($('trB'),'Results at plate transitions (segment boundaries), '+lab):null; if(tt)items.push(tt);
     const rt=mlrDomTable($('rB'),'Support reactions, '+lab+' (upward positive; a negative minimum is uplift)'); if(rt)items.push(rt);
-    items.push({type:'note',text:'Tables as on the [[tab:card:envB|Results tab]] (View: '+($('viewMode').selectedOptions[0]||{}).text+'). The absolute maxima per span are on screen only.'});
+    items.push({type:'note',text:'Tables as on the [[tab:card:envB|Results tab]] (View: '+($('viewMode').selectedOptions[0]||{}).text+'). The absolute maxima per span are on screen only. At a support, a span\'s shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1).'});
     secs.push({title:'Envelopes and reactions',subs:[{title:'Moment and shear envelopes, reactions',items}]});
   }
   /* ---------- 6. Live load deflection ---------- */
