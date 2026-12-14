@@ -15065,3 +15065,41 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   (section A-A and the bolt detail on sheets of their own); overhang and bearing stiffeners 1:12 → 1:16; standard details 1:16 → 1:24;
   shear connectors 1:12 on one sheet → the detail at 1:3 plus a table sheet. New sheets: cover 2 of 2, summary / reactions /
   shear connector table continuation sheets.
+
+## 2026-12-13 — CAD-6 — Drawings: the text-on-text overlaps left on paper D after CAD-4   [drawings / DXF only; no result changes]
+### Problem
+- Engineer (2026-12-13): "Start the clean up" (the overlaps listed in pending after CAD-4 / CAD-5). Scratch measure, paper D, 6 projects:
+  32 text-on-text overlaps, all on four sheet kinds:
+  - standard details (4 a project): each numbered detail's title was drawn at the detail's origin, across the drawings of details 2 to 8;
+  - bearing stiffener SECTION THRU STIFFENERS (built-in projects): the stiffener width dimension text against the weld symbol's "TYP.";
+  - diaphragm sheet, typical connection: `chainH` put the edge (1 1/2") and spacing (3") texts over each other;
+  - diaphragm sheet, BENT PLATE AT BEARING (PLAN) (2 projects): two narrow dimensions on one row, each text beside its run, "3 1/2"" on "2"";
+  - diaphragm sheet, CONNECTION PLATE (2 projects, shallow webs): "CLIP 1" x 1"" on the "WEB" weld symbol's row.
+### Where / before / after (`engine/sheets.js` unless noted)
+- `std`, `atG` / `title`:
+  - before: `const title = (s, n) => { D.text(ly.t, 0, 0, h * 1.2, s); if (n) D.text(ly.t, 0, -1.6 * h, h * 0.75, n); };`
+  - after: `const title = (s, n) => { T = [s, n]; };` and in `atG`, after `fn()`: `if (T) { const c = D.bbox(i0), yr = c[3] + 0.8 * h;
+    if (T[1]) D.text(ly.t, c[0], yr, h * 0.75, T[1]); D.text(ly.t, c[0], T[1] ? yr + 1.6 * h : yr, h * 1.2, T[0]); T = null; }`
+    (`let nD = 0;` → `let nD = 0, T = null;`). The title over its detail, from the detail's left; the reference (e.g. AASHTO LRFD 6.10.11.1.1)
+    0.8 h over the detail, the title 1.6 h over that.
+- `detKit`: new `wLen(w, tail)`, the length of `weld`'s reference line plus its tail text (as `weld` draws them), returned with the kit.
+- `bs`, SECTION THRU STIFFENERS, the width dimension's x on paper D:
+  `Math.max(L + 3 * h, xe + 14 * h)` → `Math.max(L + 3 * h, xe + 14 * h, xe + 4 * h + K.wLen(w, 'TYP.') + 2.6 * h)`.
+- `cf`, typical connection: `D.chainH(ly.d, [cx + 0.625, ...bx], cy + (+mm.b1 || 4) / 2 + 3 * h, cy + (+mm.b1 || 4) / 2);` →
+  `DW().fit.chainFit(D, ly.d, [cx + 0.625, ...bx].map(x => [x, cy - (+mm.b1 || 4) / 2]), cy - (+mm.b1 || 4) / 2 - 3 * h, -1, {});`
+  (under the member: above it, a text moved to a row crossed the view's label on paper B).
+- `cf`, BENT PLATE AT BEARING (PLAN): `dH(ly.d, 0, M(ece), yD, …, I16(ece)); dH(ly.d, M(ece), M(xb), yD, …, I16(xb - ece));` →
+  `const cE = DW().fit.chainFit(D, ly.d, [0, M(ece), M(xb)].map(x => [x, -M(vs)]), yD, -1, { txt: (a, b, n, d) => n > 1 ?
+  \`${n}@${I16(d / m)}\` : I16((b - a) / m) });` and the third dimension's row `yD - 2.4 * h` → `Math.min(yD - 2.4 * h, cE.edge - 1.6 * h)`.
+- `cf`, CONNECTION PLATE, the WEB weld symbol's end: `[-M(tw / 2) - 14 * h, M((yb + yt) / 2) + 3 * h]` →
+  `[-M(tw / 2) - 14 * h, Math.min(M((yb + yt) / 2) + 3 * h, M(yt) - 8.5 * h)]` (at least 4.5 h under the CLIP note's end).
+- `engine/drawings.js`: `chainFit` added to the exported `fit` object (used by the two `cf` chains).
+- Tests: DXF baselines re-recorded (`dxf-sheets.json`, `dxf-sheets-off.json`): 20 paper-D entries changed (std, bs, cf), 50 paper-B
+  (std, stdp, bs, bsp, cf); none added or removed.
+### Check case (scratch measure over the built-in project, with diaphragms, and 4 project files)
+- Paper D: 112 sheets; before 32 text-on-text overlaps, after 0; 0 texts under 0.125 in, 0 sheets over the drawing area. The standard
+  details sheet on D at 2" = 1'-0" (was 1 1/2" = 1'-0"; the titles no longer cross the drawings).
+- Paper B: 444 sheets; overlaps 65 → 19 (left: the field splice SECTION A-A dimensions, 16; a W.P. / G6 label on one plan; a chain
+  on one shear connector sheet); 0 under 0.125 in, 0 over.
+- A skewed test project, BENT PLATE AT BEARING: "3 1/2"", "2"", "1 1/8"" as before; built-in, typical connection: "1 1/2"", "3"" as
+  before (now on rows with leaders where wider than their runs).

@@ -1,6 +1,6 @@
 # Overnight run, 2026-12-08: what was done and what needs the engineer
 
-**Closed 2026-12-13.** Kept as a record only. Q1–Q10 are answered (see "Answers" below), the shared-file follow-up was done in RPFIX (`fixlog/shared-report-pdf.md`), and the one item still open, the judgment calls, moved to [PENDING.md](../PENDING.md) ("Cross-tool: judgment calls from the 2026-12-08 overnight run").
+**Closed 2026-12-13.** Kept as a record only. Q1–Q10 are answered (see "Answers" below), the shared-file follow-up was done in RPFIX (`fixlog/shared-report-pdf.md`), and the judgment calls, moved to [PENDING.md](../PENDING.md), were approved as built on 2026-12-13 (X-B1).
 
 On 2026-12-07 the engineer asked for a run through every app's pending log: do the easy items, make the best call on judgment items, and leave a note for anything that needs the engineer. This file is that note. Each app's own pending log has the detail; this is the index.
 
@@ -75,7 +75,7 @@ Each one is written under its item in the app's pending log, marked "Proposed (o
 
 ## Judgment calls to confirm
 
-Moved to [PENDING.md](../PENDING.md) on 2026-12-13 (still awaiting the engineer).
+Moved to [PENDING.md](../PENDING.md) on 2026-12-13; approved as built by the engineer on 2026-12-13 (X-B1). Closed.
 
 ## Blocked: worked-example hosts
 

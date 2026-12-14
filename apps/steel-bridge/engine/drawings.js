@@ -845,5 +845,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();

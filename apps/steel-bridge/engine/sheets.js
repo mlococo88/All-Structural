@@ -644,7 +644,7 @@
         us.forEach(u => [-1, 1].forEach(sg => { D.rect(ly.st, u - tp / 2, sg * tw / 2, u + tp / 2, sg * (tw / 2 + bt));
           [-1, 1].forEach(sx => { const x = u + sx * tp / 2, y = sg * tw / 2; D.pline(ly.st, [[x, y], [x + sx * w, y], [x, y + sg * w]], true); }); }));
         D.line(ly.c, 0, -B2 - 2 * h, 0, B2 + 2 * h, cl); D.line(ly.c, -L - 1, 0, L + 1, 0, cl);
-        const xe = us[np - 1] + tp / 2; K.dV(ly.d, tw / 2, tw / 2 + bt, D.th ? Math.max(L + 3 * h, xe + 14 * h) : L + 3 * h, xe, I16(bt)); K.dH(ly.d, us[0] - tp / 2, us[0] + tp / 2, -B2 - 3 * h, -tw / 2 - bt, I16(tp));   // CAD-4: the width dimension on D past the weld symbol's reference line
+        const xe = us[np - 1] + tp / 2; K.dV(ly.d, tw / 2, tw / 2 + bt, D.th ? Math.max(L + 3 * h, xe + 14 * h, xe + 4 * h + K.wLen(w, 'TYP.') + 2.6 * h) : L + 3 * h, xe, I16(bt)); K.dH(ly.d, us[0] - tp / 2, us[0] + tp / 2, -B2 - 3 * h, -tw / 2 - bt, I16(tp));   // CAD-4: the width dimension on D past the weld symbol's reference line (CAD-6: and past its TYP. note)
         if (np > 1) K.dH(ly.d, us[0], us[np - 1], -B2 - 5.4 * h, -tw / 2 - bt, (np > 2 ? `${np - 1} @ ${I16(sp)}` : I16(sp)));
         K.weld([xe + w / 3, tw / 2 + w / 3], [xe + 4 * h, tw / 2 + bt * 0.6], w, true, 'TYP.');
         K.put(i0, D.k, 'SECTION THRU STIFFENERS', [`EACH PLATE FILLET WELDED TO THE WEB ON BOTH FACES, ${I16(w)}, FROM CLIP TO CLIP (${I16(Dm - 2 * c)}). BOTTOM FLANGE SHOWN BEYOND.`]); }); }
@@ -742,7 +742,9 @@
     if (D.pB) rows.forEach(r => { const sp = Wmax - r.reduce((a, v) => a + v.w, 0) - gap * (r.length - 1); if (sp > 0) r.forEach(v => { v.w += sp / r.length; }); });
     let yTop = yTop0; rows.forEach(r => { let x = x0 || 0; r.forEach(v => { const dx = D.pB ? Math.max(0, (v.w - (v.b[2] - v.b[0])) / 2) : 0; mv(v, x + dx - v.b[0], yTop - v.b[3]); v.cx = x + dx + (v.b[2] - v.b[0]) / 2; v.yb = yTop - (v.b[3] - v.b[1]); x += v.w + gap; });   // CAD-5: paper B, each view centred in its share (dx)
       const yb = Math.min(...r.map(v => v.yb)), i0 = D.mark(); r.forEach(v => title(v.cx, yb, v.t, v.vk, v.n, v.w)); yTop = D.bbox(i0)[1] - 6 * h; }); };
-    return { I16, dH, dV, views, put, mv, brk, ldr, weld, boltS, title, layout };
+    const wLen = (w, tail) => { const s = D.th ? D.th(0.7 * h) : 0.7 * h, a = D.th ? Math.max(3.4 * h, DW().fit.txW(I16(w), s) + 0.6 * s) : 3.4 * h, L = D.th ? 7 * h + a - 3.4 * h : 7 * h;   // CAD-6: weld's reference line and its tail text, from the line's start (as weld draws them, not flipped)
+      return L + (tail ? 0.9 * h + DW().fit.txW(tail, s) : 0); };
+    return { I16, dH, dV, views, put, mv, brk, ldr, weld, wLen, boltS, title, layout };
   }
   function diaDet0(D, V, f) {
     const { i0: iV, ly, h, Dt, Dm, tw, bf, tf, cp, cpE, q, Xs, g, ec, nbl, sp, nl, gl, cpI, qe, Xe, ece, nbe, spe, nle, gl2, th, em, wcp, db } = V;
@@ -797,7 +799,7 @@
       if (nbl > 1) dV(ly.d, M(yB[0]), M(yB[nbl - 1]), xV, M(xb), `${nbl - 1} @ ${I16(sp)}`); dV(ly.d, M(yB[nbl - 1]), M(yt), xV, M(xb), I16(yt - yB[nbl - 1]));
       dH(ly.d, M(xa), M(xb), M(yt + tf.t) + 3 * h, M(yt), I16(cp.bs)); dH(ly.d, 0, M(ec), -3 * h, 0, I16(ec)); if (nl === 2) dH(ly.d, M(ec), M(ec + gl), -3 * h, 0, I16(gl));
       ldr([M(xa + c / 2), M(yt - c / 2)], [-M(tw / 2) - 5 * h, M(yt) - 4 * h], `CLIP ${I16(c)} x ${I16(c)}\nTYP.`, 2);
-      weld([M(xa + c + 1), M(yt)], [M(xb) + 2 * h, M(yt + tf.t) + 7 * h], wcp, true, 'TOP & BOT. FL.'); weld([M(xa), M((yb + yt) / 2 + 6)], [-M(tw / 2) - 14 * h, M((yb + yt) / 2) + 3 * h], wcp, true, 'WEB');
+      weld([M(xa + c + 1), M(yt)], [M(xb) + 2 * h, M(yt + tf.t) + 7 * h], wcp, true, 'TOP & BOT. FL.'); weld([M(xa), M((yb + yt) / 2 + 6)], [-M(tw / 2) - 14 * h, Math.min(M((yb + yt) / 2) + 3 * h, M(yt) - 8.5 * h)], wcp, true, 'WEB');   // CAD-6: the web weld symbol at least 4.5 h below the CLIP note (a shallow web put them on one row)
       put(i0, vk, 'CONNECTION PLATE', [`PL. ${I16(cp.bs)} x ${I16(cp.tp)} x ${I16(Dm - 0)} LESS CLIPS, ONE EACH SIDE OF THE DIAPHRAGM AS SHOWN ON THE FRAMING PLAN. FILLET WELDED TO THE WEB AND TO BOTH FLANGES, ${I16(wcp)} (CONNECTION PLATES ATTACHED TO BOTH FLANGES, AASHTO LRFD 6.6.1.3.1). HOLES ${I16(hole)} DIA. ${cp.src === 'ts' ? `TRANSVERSE STIFFENER TYPE ${cp.ts.k}.` : ''}`]); }); }
 
     // ---- D. bent plate at bearing (skewed end diaphragm) ----
@@ -815,7 +817,7 @@
       D.pline(ly.x, [[M(wN[0]), M(wN[1])], [M(w0[0]), M(w0[1])], [M(w0[0] + dw[0]), M(w0[1] + dw[1])], [M(wN[0] + dw[0]), M(wN[1] + dw[1])]], false);
       brk(M(wN[0] - n2[0] * 1), M(wN[1] - n2[1] * 1), M(wN[0] + dw[0] + n2[0] * 1), M(wN[1] + dw[1] + n2[1] * 1));
       boltS([M(ece), 0], [0, 1], -vs, vs + t, m); const pb = end(pO0, a); boltS([M(pb[0]), M(pb[1])], n2, 0, t + Xe.tw, m);
-      const yD = -M(vs) - 6 * h; dH(ly.d, 0, M(ece), yD, -M(vs), I16(ece)); dH(ly.d, M(ece), M(xb), yD, -M(vs), I16(xb - ece)); dH(ly.d, M(xL), M(ece), yD - 2.4 * h, -M(vs), I16(ece - xL));
+      const yD = -M(vs) - 6 * h; const cE = DW().fit.chainFit(D, ly.d, [0, M(ece), M(xb)].map(x => [x, -M(vs)]), yD, -1, { txt: (a, b, n, d) => n > 1 ? `${n}@${I16(d / m)}` : I16((b - a) / m) }); dH(ly.d, M(xL), M(ece), Math.min(yD - 2.4 * h, cE.edge - 1.6 * h), -M(vs), I16(ece - xL));   // CAD-6: the edge and bolt-to-bend dimensions as one chain, a text too wide for its run on a row below with a leader (two narrow texts beside their runs overlapped)
       D.arc(ly.d, M(xb), M(vs + t), M(L2 + 2), 0, th); D.text(ly.t, M(xb) + M(L2 + 2) + 0.5 * h, M(vs + t) + 0.4 * h, 0.8 * h, `${(+th).toFixed(1)}%%d (SKEW)`);
       ldr([M(cxo + (r + t / 2) * Math.cos((A0 + A1) / 2)), M(cyo + (r + t / 2) * Math.sin((A0 + A1) / 2))], [M(xb) + 3 * h, M(vs) - 4 * h], `BENT PL. ${I16(t)}, R = 1.5t = ${I16(r)} MIN. INSIDE`);
       ldr([M(tw / 2 + cpE.bs * 0.3), -M(vs)], [-M(tw / 2) - 3 * h, -M(vs) - 9 * h], `BEARING STIFF. ${I16(cpE.bs)} x ${I16(ts)}`, 2);
@@ -914,7 +916,7 @@
     const yN = nCol(0, yI - 0.66 * h, W0, [mN]), cx = 0, cy = Math.min(-18 * h, yN + 0.8 * h - 0.6 * h - (Lc / 2 + 3 + 4 * h + 0.9 * h));
     D.rect(ly.cp, cx, cy - Lc / 2 - 3, cx + 0.625, cy + Lc / 2 + 3); D.rect(ly.x, cx + 0.625, cy - (+mm.b1 || 4) / 2, cx + 0.625 + Lc + 6, cy + (+mm.b1 || 4) / 2);
     const bx = [...Array(n)].map((_, i) => cx + 0.625 + e0 + i * sp); bx.forEach(x => D.circle(ly.bo, x, cy, rb));
-    D.chainH(ly.d, [cx + 0.625, ...bx], cy + (+mm.b1 || 4) / 2 + 3 * h, cy + (+mm.b1 || 4) / 2);
+    DW().fit.chainFit(D, ly.d, [cx + 0.625, ...bx].map(x => [x, cy - (+mm.b1 || 4) / 2]), cy - (+mm.b1 || 4) / 2 - 3 * h, -1, {});   // CAD-6: under the member; a text wider than its run (edge 1 1/2", spacing 3" at the sheet's scale) on a row below with a leader (was chainH: the texts over each other)
     D.text(ly.t, cx, cy + Lc / 2 + 3 + 4 * h, h * 1.1, 'TYPICAL CONNECTION (MEMBER TO CONNECTION PLATE)'); D.text(ly.t, cx + Lc + 10, cy - 0.4 * h, h * 0.8, `${mm.sec || ''}: ${n} - ${dIn(+cn.d || 0.875)} DIA. H.S. BOLTS @ ${dIn(sp)}, EDGE ${dIn(e0)}${+cn.tg ? `; GUSSET ${dIn(+cn.tg)}` : ''}`);
   }
 
@@ -962,8 +964,10 @@
     // SBELB (2026-12-04): paper B, the details in rows as wide as its drawing area (14.75 in; they were in rows 30 in wide, paper D's)
     const db = +(((C.P.splices || {}).bolts || {}).d) || 0.875, tw = s0.tw, sd = +((C.P.studs || {}).d) || 0.875, shh = +((C.P.studs || {}).h) || 6, Wmax = (isB(C) ? PAPER.B[0] - 2.25 : 30) * D.k, NT = DW().notes, BW = DW().bwName(G); let cx = 0, cy = 0, rowH = 0;
     // SBELB: C.part (paper B, two sheets): 'a' details 1 to 5, 'b' details 6 to 9 and the staging notes
-    let nD = 0; const atG = fn => { nD++; if (C.part && (C.part === 'a') !== (nD <= 5)) return; const i0 = D.mark(); fn(); const b = D.bbox(i0), w = b[2] - b[0], hh2 = b[3] - b[1]; if (cx > 0 && cx + w > Wmax) { cx = 0; cy -= rowH + 4 * h; rowH = 0; } D.move(i0, cx - b[0], cy - b[3]); cx += w + 6 * h; rowH = Math.max(rowH, hh2); };
-    const title = (s, n) => { D.text(ly.t, 0, 0, h * 1.2, s); if (n) D.text(ly.t, 0, -1.6 * h, h * 0.75, n); };
+    let nD = 0, T = null; const atG = fn => { nD++; if (C.part && (C.part === 'a') !== (nD <= 5)) return; const i0 = D.mark(); fn(); if (T) { const c = D.bbox(i0), yr = c[3] + 0.8 * h; if (T[1]) D.text(ly.t, c[0], yr, h * 0.75, T[1]); D.text(ly.t, c[0], T[1] ? yr + 1.6 * h : yr, h * 1.2, T[0]); T = null; } const b = D.bbox(i0), w = b[2] - b[0], hh2 = b[3] - b[1]; if (cx > 0 && cx + w > Wmax) { cx = 0; cy -= rowH + 4 * h; rowH = 0; } D.move(i0, cx - b[0], cy - b[3]); cx += w + 6 * h; rowH = Math.max(rowH, hh2); };
+    /* CAD-6 (2026-12-13): each detail's title (and its reference 1.6 h under it) over the detail, from the left of what the detail drew, its
+       reference 0.8 h over the top (was: at the detail's origin, across the drawings of details 2 to 8) */
+    const title = (s, n) => { T = [s, n]; };
     atG(() => { title('1. BOLT HOLES AND EDGE DISTANCES', 'AASHTO LRFD 6.13.2.6'); const E = { 0.625: 0.875, 0.75: 1, 0.875: 1.125, 1: 1.25, 1.125: 1.5, 1.25: 1.625, 1.375: 1.75 };
       DW().table(D, ly.tb, 0, -4 * h, ['BOLT DIA.', 'STD. HOLE', 'MIN. EDGE', 'MIN. SPACING (3d)'], Object.entries(E).map(([d, e]) => [dIn(+d) + (Math.abs(+d - db) < 1e-6 ? ' (THIS DESIGN)' : ''), dIn(+d + 0.0625), dIn(e), dIn(3 * +d)]), ''); });
     atG(() => { title('2. STIFFENER CLIP AND WELD TERMINATION', 'AASHTO LRFD 6.10.11.1.1'); const Dv = 20, c = 1.5 * tw + 1;
