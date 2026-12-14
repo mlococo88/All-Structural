@@ -110,8 +110,8 @@ test('SBFNC: fence on the barrier, typical section: no extension line through th
       TB.filter(isDimTxt).forEach(b => { TB.forEach(c => { if (c !== b && c.src !== b.src && triBox(b.poly, c.poly)) bad.push(`${name} ${w}: dimension text "${b.s}" over "${c.s}"`); });
         arrows.forEach(a => { if (triBox(a.pts, b.poly)) bad.push(`${name} ${w}: dimension text "${b.s}" over an arrowhead at (${a.pts[0].map(v => v.toFixed(1))})`); }); });
       // leaders: annotation lines (ANNO-TEXT) other than the fence's own callout (its tip on the fence's top end)
-      D.E.filter(e => e.t === 'LINE' && /ANNO-TEXT/.test(e.l)).forEach(e => rails.forEach(o => { const top = o.s[0][1] > o.s[1][1] ? o.s[0] : o.s[1];
-        if (e.pts.some(p => Math.hypot(p[0] - top[0], p[1] - top[1]) < 1e-6 * D.k)) return; if (segX(e.pts, o.s, eps)) bad.push(`${name} ${w}: a leader (${e.pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" - ")}) crosses or touches the fence / railing (${o.s.map(p => p.map(v => v.toFixed(1)).join(",")).join(" - ")})`); }));
+      D.E.filter(e => e.t === 'LINE' && /ANNO-TEXT/.test(e.l)).forEach(e => rails.forEach(o => { const ys = o.e.pts.map(q => q[1]), xs = o.e.pts.map(q => q[0]), yT = Math.max(...ys), tl = 1e-6 * D.k;   // FENCE (2026-12-14): the tip on the item's top (a post's flat top, was a line's top end)
+        if (e.pts.some(p => Math.abs(p[1] - yT) < tl && p[0] >= Math.min(...xs) - tl && p[0] <= Math.max(...xs) + tl)) return; if (segX(e.pts, o.s, eps)) bad.push(`${name} ${w}: a leader (${e.pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" - ")}) crosses or touches the fence / railing (${o.s.map(p => p.map(v => v.toFixed(1)).join(",")).join(" - ")})`); }));
       n++; } }
   assert.deepEqual([...new Set(bad)], [], [...new Set(bad)].slice(0, 25).join('\n')); assert.equal(n, 6);
 });

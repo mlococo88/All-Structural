@@ -216,7 +216,8 @@
         const xl = [0, ...pos.map(X), X(Wd)], hit = (c, al2) => { const l0 = al2 === 1 ? c - aw / 2 : al2 === 0 ? c : c - aw, l1 = l0 + aw; return xl.some(x => x > l0 - 0.4 * h && x < l1 + 0.4 * h); };
         let ax = ac, ah = 1; if (hit(ac, 1)) { const cs = []; xl.forEach(x => { cs.push([x + 0.5 * h, 0], [x - 0.5 * h, 2]); }); const ok = cs.filter(q => !hit(q[0], q[1])).sort((p1, p2) => Math.abs(p1[0] - ac) - Math.abs(p2[0] - ac))[0]; if (ok) { ax = ok[0]; ah = ok[1]; } }
         D.text(t, ax, ay, 0.6 * h, al, ah); }
-      else if (a.x != null) { D.line(ly.ap, X(a.x), y0, X(a.x), y0 + a.h); top = Math.max(top, (a.y0 || 0) + a.h); D.text(t, X(a.x), y0 + a.h + 0.4 * h, 0.6 * h, a.k === 'rail' ? 'RAILING' : 'FENCE', 1); } });
+      else if (a.x != null) { const fx = u => X(a.x + u / 12); window.SBDDrawings.fenceParts(a).forEach(q => q.r ? D.rect(ly.ap, fx(q.r[0]), y0 + q.r[1], fx(q.r[2]), y0 + q.r[3]) : D.pline(ly.ap, q.p.map(([u, y]) => [fx(u), y0 + y]), false));   // FENCE (2026-12-14): post, plate, rails, mesh (SBDDrawings.fenceParts), was one line
+        top = Math.max(top, (a.y0 || 0) + a.h); D.text(t, X(a.x), y0 + a.h + 0.4 * h, 0.6 * h, a.k === 'rail' ? 'RAILING' : 'FENCE', 1); } });
     // roadway and lanes (stacked above the deck: wheels, lane bands, traffic faces, spacing chain, texts)
     const yd = hh + ts, yA = yd + top, deL = geo.deL, deR = geo.deR, lw = geo.laneW, NL = geo.NL, yLn = yA + 7.5 * h;
     D.line(ly.ln, X(deL), yd, X(deL), yLn + 1.5 * h); D.line(ly.ln, X(Wd - deR), yd, X(Wd - deR), yLn + 1.5 * h);

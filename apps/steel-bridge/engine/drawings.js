@@ -102,6 +102,18 @@
   const BAR_SCH = [[0, 0], [0, 1], [0.42, 1], [0.62, 0.3], [1, 0.12], [1, 0]];
   /* barOutline(a): barrier item a's outline [[u, y]] in inches, u from its own deck edge toward the roadway, y above its base a.y0 (GEOM:
      a barrier entered by its geometry, BARG, has its own outline a.pts, shared/barrier.js; else the schematic BAR_SCH) */
+  /* FENCE (2026-12-14, display only; engineer: "look more like a fence and not a single line"): a railing or fence (a.k 'rail' / 'fence',
+     a.h high, a.sd 'L' / 'R') drawn schematically within u = ±3 in of its line (the width the typical section's layout keeps for it), the
+     sizes not from the design: base plate 6 x 3/4 in, post 2 in, three rails 1 3/8 x 2 in (cut) on the deck side of the post (top less
+     1 in, mid-height, 6 in up), and for a fence the fabric as a diamond mesh (two zigzags out of step) on the rails' face from 7 in up to
+     2 in under the top. Returns [{ r: [u0, y0, u1, y1] } (rectangles) | { p: [[u, y], …] } (open polylines)], u in inches from the line
+     (+ toward the deck), y in inches up from its base; the typical section (appDraw) and the on-screen sections (gfxdet, gfxa) draw it. */
+  function fenceParts(a) {
+    const s = a.sd === 'R' ? -1 : 1, H = a.h, uo = s * 1, ur = s * 2.4, out = [{ r: [-3, 0, 3, 0.75] }, { r: [-1, 0.75, 1, H] }];
+    [H - 1, 0.75 + (H - 0.75) * 0.5, 6].forEach(yc => out.push({ r: [Math.min(uo, ur), yc - 1, Math.max(uo, ur), yc + 1] }));
+    if (a.k === 'fence') { const ya = 7, yb = H - 2, n = 2 * Math.max(2, Math.round((yb - ya) / 3)); [0, 1].forEach(ph => out.push({ p: [...Array(n + 1)].map((_, i) => [ur + s * ((i + ph) % 2 ? 0.6 : 0), ya + (yb - ya) * i / n]) })); }
+    return out;
+  }
   function barOutline(a) { if (a.pts) return a.pts; const w = (a.x1 - a.x0) * 12; return BAR_SCH.map(([f, g]) => [f * w, g * a.h]); }
   /* barPts(a): the same outline in deck coordinates [[x ft from the left deck edge, y in above the deck top]] (the graphics and the 3D view) */
   function barPts(a) { return barOutline(a).map(([u, y]) => [a.sd === 'R' ? a.x1 - u / 12 : a.x0 + u / 12, a.y0 + y]); }
@@ -757,8 +769,8 @@
         if (a.geo) { const ut = Math.max(...a.pts.filter(p => p[1] >= a.h - 1e-9).map(p => p[0])), u0 = Math.min(...a.pts.filter(p => p[1] >= a.h - 1e-9).map(p => p[0]));   // GEOM: the label on the top of the outline
           labs.push({ a0: Math.min(x0 + s * u0, x0 + s * ut), a1: Math.max(x0 + s * u0, x0 + s * ut), y: y0 + a.h, bar: { x0, s, w, y0, o: barOutline(a) }, s: `BARRIER ${dFI(w)} AT DECK x ${dIn(a.h)} HIGH, FROM ITS GEOMETRY${kl(a.L)}` }); }
         else labs.push({ a0: Math.min(x0, x0 + s * 0.42 * w), a1: Math.max(x0, x0 + s * 0.42 * w), y: y0 + a.h, bar: { x0, s, w, y0, o: barOutline(a) }, s: `BARRIER ${dFI(w)} AT DECK${kl(a.L)}, SHAPE AND HEIGHT SCHEMATIC` }); }
-      else if (a.k === 'rail' || a.k === 'fence') { const x = X(a.x); D.line(ly.r, x, y0, x, y0 + a.h); D.line(ly.r, x - 3, y0 + a.h - 1.5, x + 3, y0 + a.h - 1.5); D.line(ly.r, x - 3, y0 + a.h * 0.55, x + 3, y0 + a.h * 0.55);
-        labs.push({ a0: x, a1: x, pt: true, y: y0 + a.h, s: `${a.k === 'rail' ? 'RAILING' : 'SIDEWALK RAILING OR FENCE'} AT ${dFI((a.sd === 'L' ? a.x : G.app.Wd - a.x) * 12)} FROM DECK EDGE${kl(a.L)}, HEIGHT SCHEMATIC` }); }
+      else if (a.k === 'rail' || a.k === 'fence') { const x = X(a.x); fenceParts(a).forEach(q => q.r ? D.rect(ly.r, x + q.r[0], y0 + q.r[1], x + q.r[2], y0 + q.r[3]) : D.pline(ly.r, q.p.map(([u, y]) => [x + u, y0 + y]), false));   // FENCE (2026-12-14): post, plate, rails (and the fence's mesh), see fenceParts
+        labs.push({ a0: x, a1: x, pt: true, y: y0 + a.h, s: `${a.k === 'rail' ? 'RAILING' : 'SIDEWALK RAILING OR FENCE'} AT ${dFI((a.sd === 'L' ? a.x : G.app.Wd - a.x) * 12)} FROM DECK EDGE${kl(a.L)}, SHAPE AND HEIGHT SCHEMATIC` }); }
       else { const t = a.h > 0 ? a.h : 0, yb = yTop + ovY, x0 = X(a.x0), x1 = X(a.x1), q = a.L && a.L.q != null ? a.L.q : a.L ? a.L.plf * 1000 / (a.x1 - a.x0) : 0;
         if (t > 0) { D.rect(ly.w, x0, yb, x1, yb + t); ovY += t; } else { D.line(ly.w, x0, yb + 0.5, x1, yb + 0.5, D.ltype('HIDDEN')); ovY += 0.5; }
         labs.push({ a0: x0, a1: x1, y: yb + Math.max(t, 0.5), ws: true, s: `${a.k === 'ws' ? 'FUTURE WEARING SURFACE' : X_().str(a.L.desc).toUpperCase()} ${t > 0 ? `${dIn(t)} x ${f0(a.L.gam * 1000)} PCF = ` : ''}${Math.abs(q - Math.round(q)) < 0.05 ? f0(q) : q.toFixed(1)} PSF${kl(a.L)}${t > 0 ? '' : ', THICKNESS NOT SET (LINE ONLY)'}` }); }
@@ -845,5 +857,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, fenceParts, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();
