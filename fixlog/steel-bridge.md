@@ -15150,3 +15150,31 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ### Check case (`tests/smoke/steel-bridge-drawings-nav.mjs`, built-in project, 22 sheets)
 - Sheet 1: buttons +, −, Fit, ▲ (disabled), ▼. ▼: sheet 2 (Sheet list and index row follow); ▲: sheet 1. Sheet 22 (picked in the list):
   ▼ disabled, ▲ shows sheet 21. 0 console errors.
+
+## 2026-12-14 — TS8W — Stiffeners: the TS8 owner minimum thickness worked, the sacrificial thickness shown   [display only; no result changes]
+### Problem
+- Engineer (2026-12-14), on a RIDOT project with uncoated weathering steel: "Its not clear why the stiffener fail ... please review". TS8
+  failed the connection plate (type B, 7 x 1/2 in) on thickness, but its worked step (`ts<i>.own`) gave only the rules' citations and text.
+  The check itself is right and unchanged. It requires t_p ≥ t_min + t_sac: RIDOT BDM 6.4.2 (D7) connection plates at least 1/2 in, plus
+  the 1/16 in sacrificial thickness on stiffeners of RIDOT BDM 6.2.1 / 6.4.2 (uncoated weathering steel; in addition to the minimum
+  thicknesses). So 1/2 + 1/16 = 9/16 in is required and 1/2 in is provided.
+### Where / before / after
+- `engine/stiffeners.js` `transverseChecks`, TS8:
+  - the thickness item: `step: \`ts${r.i}.own\`` → `step: \`ts${r.i}.ownT\`` (its label `${L(r)}: thickness` kept: the GirderDetail
+    parity test compares the labels);
+  - the connection plate width item: `step: \`ts${r.i}.own\`` → `step: \`ts${r.i}.ownB\``.
+  - Demand, capacity, ratio and pass / fail unchanged.
+- `engine/stiffeners.js` `transverseSteps`, after the `own` step (unchanged), new steps where the owner has `ts.min` / `stiff.min`:
+  - `ownT` "Owner minimum thickness (TS8)[ plus the sacrificial thickness]": `t_p ≥ t_min + t_sac` (without uncoated weathering steel
+    `t_p ≥ t_min`). Substituted, e.g. `0.5000 < 0.5000 + 0.0625 = 0.5625`; ratio (t_min + t_sac)/t_p. Ref: the minimum rule, and
+    `ws.sac` when t_sac > 0. The note states t_p (as entered), t_min (connection plate / stiffener), t_sac and why it is added (Materials
+    tab, "Uncoated weathering steel"; RIDOT BDM 6.2.1 / 6.4.2, paraphrased) and, when not met, the plate needed.
+  - `ownB` (connection plates, `cpB`): `b_t ≥ b_min`, e.g. `7.00 ≥ 5.00`.
+- `ui/shear.js` TOPICS.ts, the 'Owner requirements' topic: `ids: /^own$/` → `/^own[TB]?$/` (the new steps in that topic).
+- New test `tests/engine/sb-ts8-worked.test.mjs`.
+### Check case (`tests/engine/sb-ts8-worked.test.mjs`; RIDOT, exterior girder, TS_DEFAULT rows, type A 1/2 in, type B 7 x 1/2 in)
+- Uncoated weathering steel on (t_sac = 1/16 in):
+  - type B: t_p = 0.5000 < 0.5000 + 0.0625 = 0.5625 → fail, ratio 1.125 (as before);
+  - type A: 0.5000 ≥ 0.4375 + 0.0625 = 0.5000 → pass;
+  - width 7.00 ≥ 5.00 → pass.
+- Off: type B 0.5000 ≥ 0.5000, type A 0.5000 ≥ 0.4375, both pass, no t_sac term.

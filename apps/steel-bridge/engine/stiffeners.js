@@ -145,8 +145,8 @@
         R.rows.forEach(r => { const t = r.t, ext = isExt(r), pr = t.sides === 2;
           if (rF && ext) c.items.push({ loc: `${L(r)}: side of the web`, st: pr ? 'fail' : 'pass', r: undefined, step: `ts${r.i}.own` });
           if (rF && !ext && rF.value && rF.value.pairs && !pr) c.items.push({ loc: `${L(r)}: side of the web`, st: 'adv', r: undefined, step: `ts${r.i}.own` });
-          if (mn) { const tp = t.tpF ?? t.tp, m = (t.role === 'cp' ? mn.cp : mn.int) + sW, ok = ge(tp, m); c.items.push({ loc: `${L(r)}: thickness`, demand: m, capacity: tp, r: m / tp, st: ok ? 'pass' : 'fail', step: `ts${r.i}.own` });
-            if (t.role === 'cp' && rM.value.cpB) { const okB = ge(t.bt, rM.value.cpB); c.items.push({ loc: `${L(r)}: connection plate width`, demand: rM.value.cpB, capacity: t.bt, r: rM.value.cpB / t.bt, st: okB ? 'pass' : 'fail', step: `ts${r.i}.own` }); } } });
+          if (mn) { const tp = t.tpF ?? t.tp, m = (t.role === 'cp' ? mn.cp : mn.int) + sW, ok = ge(tp, m); c.items.push({ loc: `${L(r)}: thickness`, demand: m, capacity: tp, r: m / tp, st: ok ? 'pass' : 'fail', step: `ts${r.i}.ownT` });   // TS8W (2026-12-14): the link to the worked thickness (ownT); the label kept (GirderDetail parity)
+            if (t.role === 'cp' && rM.value.cpB) { const okB = ge(t.bt, rM.value.cpB); c.items.push({ loc: `${L(r)}: connection plate width`, demand: rM.value.cpB, capacity: t.bt, r: rM.value.cpB / t.bt, st: okB ? 'pass' : 'fail', step: `ts${r.i}.ownB` }); } } });
         if (!c.items.length) c.naWhy = 'No location on the exterior (fascia) girder.'; out.add(c); } }
     { const c = { id: 'CP1', grp: G3, title: 'Connection plate welds to the flanges', ref: `${ED} Art. 6.6.1.3.1, 6.13.3.2.4b`, items: [] };
       R.rows.filter(r => r.t.role === 'cp').forEach(r => c.items.push(rc(L(r), r.t.Fcp, r.Rcp, `ts${r.i}.cp`)));
@@ -193,6 +193,16 @@
     if (r.df > 0) { const th = (transverseChecks(R).find(c => c.id === 'CP2') || {}).th || 12; w.add({ id: 'fat', label: 'Fatigue at the stiffener weld toes (CP2)', sym: '\\gamma(\\Delta f) \\le (\\Delta F)_{TH}', eq: '', sub: `${n2(g.fat)}(${n2(r.df)}) = ${n2(r.fat)} ${ge(th, r.fat) ? '\\le' : '\\gt'} ${n2(th)}`, value: r.fat / th, unit: '', d: 3, ref: `${ED} Art. 6.6.1.2, Table 6.6.1.2.3-1`, ok: ge(th, r.fat) }); }
     { const E = R.env, rF = E.rule('ts.fascia'), rM = E.rule('ts.min') || E.rule('stiff.min'); if (rF || rM) w.add({ id: 'own', label: 'Owner details (TS8)', sym: '', eq: '', sub: '', value: [rF, rM].filter(Boolean).map(E.cite).join('; '), unit: '', d: 0, note: [rF, rM].filter(Boolean).map(q => q.text).join(' ')
       + (rF ? ` Exterior (fascia) girder: ${(E.ext != null ? E.ext : /exterior|fascia/i.test(r.name)) ? 'yes' : 'no'} (${E.ext != null ? E.extWhy || 'from the girder\'s lines' : 'from the row name ("exterior" or "fascia")'}).` : '') }); }
+    /* TS8W (2026-12-14, engineer: "Its not clear why the stiffener fail ..."): the owner minimum thickness worked (was the rule's citation
+       and text only): t_p (the plate as entered) against t_min + t_sac, t_sac the uncoated weathering steel sacrificial thickness (E.ws,
+       0 when off) added to the owner's minimum, as the check (TS8 above) does; the connection plate width against the owner's minimum */
+    { const E = R.env, rM = E.rule('ts.min') || E.rule('stiff.min'); if (rM) { const cp = t.role === 'cp', mn0 = cp ? (rM.value.cp ?? rM.value.cpT) : rM.value.st, sW = E.ws, tp = t.tpF ?? t.tp, m = mn0 + sW, ok = ge(tp, m), rS = E.rule('ws.sac');
+      w.add({ id: 'ownT', label: `Owner minimum thickness (TS8)${sW ? ' plus the sacrificial thickness' : ''}`, sym: sW ? 't_{p} \\ge t_{min} + t_{sac}' : 't_{p} \\ge t_{min}', eq: '',
+        sub: sW ? `${n4(tp)} ${ok ? '\\ge' : '\\lt'} ${n4(mn0)} + ${n4(sW)} = ${n4(m)}` : `${n4(tp)} ${ok ? '\\ge' : '\\lt'} ${n4(mn0)}`, value: m / tp, unit: '', d: 3, ref: [rM, sW ? rS : null].filter(Boolean).map(E.cite).join('; '), ok,
+        note: `t_p = ${frac(tp)} in, the ${cp ? 'connection plate' : 'stiffener'} as entered (type ${r.type}); t_min = ${frac(mn0)} in, the owner's minimum for a ${cp ? 'connection plate' : 'transverse stiffener'}.`
+          + (sW ? ` t_sac = ${frac(sW)} in: uncoated weathering steel is on (Materials tab, "Uncoated weathering steel"), and the owner's sacrificial thickness on stiffeners is in addition to the minimum thickness (RIDOT BDM 6.2.1 / 6.4.2, paraphrased), so the plate must be at least ${frac(mn0)} + ${frac(sW)} = ${frac(m)} in.` : '')
+          + (ok ? '' : ` Not met: a plate at least ${frac(m)} in thick${sW ? ' (or uncoated weathering steel off, where the steel is painted)' : ''}.`) });
+      if (cp && rM.value.cpB) { const okB = ge(t.bt, rM.value.cpB); w.add({ id: 'ownB', label: 'Owner minimum connection plate width (TS8)', sym: 'b_{t} \\ge b_{min}', eq: '', sub: `${n2(t.bt)} ${okB ? '\\ge' : '\\lt'} ${n2(rM.value.cpB)}`, value: rM.value.cpB / t.bt, unit: '', d: 3, ref: E.cite(rM), ok: okB }); } } }
     return w.steps;
   }
 
