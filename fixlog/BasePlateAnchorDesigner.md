@@ -5876,3 +5876,30 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **After:** `assert.deepEqual(warns, [], 'no warnings'); assert.equal(r.eqErrors, 0, 'every equation set by MathJax');`
 - **Check case:** default project, Save PDF: before and after the change the PDF has 56 pages, 59 equations (all set by MathJax), 0.47 MB, 14 sections / 86 subsections in the outline, and no warnings (already none on main at 67a1566d; the smoke now requires that).
 - **Governing provision / formulas / units / saved data:** none changed (test only). **Other copies:** none.
+
+## 2026-12-13 — PR: claude/a1213-popout-b5 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/BasePlateAnchorDesigner.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Base Plate &amp; Anchor Bolt Designer</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. Before:
+     ```
+         const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active");
+     ```
+     After:
+     ```
+         const b=el("button",null,label); if(id===S.ui.tab)b.classList.add("active"); b.dataset.bppop=id;   /* OPOP: the key of its pop-out arrow (not data-tab: that is the sub-tab attribute the phone-layout test selects) */
+     ```
+  3. After the line (anchor) `bpPlibInit();   /* PLIB */` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-bppop]',key:t=>t.dataset.bppop});
+         SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#inputPanel,#hdrBtns,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input panel, the header buttons and the group bar (#inputPanel, #hdrBtns, #bpGroupBar) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave bpad_autosave_v1 (or bpad_lastproject_v1) changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bpad-popout.mjs`: an arrow after every output tab; the Base Plate window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
