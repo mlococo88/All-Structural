@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Multi-Span Beam Pro</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.27.0.min.js" charset="utf-8"></script>
@@ -2595,6 +2596,9 @@ function smrView(on){
   m.scrollTop=0;
 }
 document.querySelectorAll('#smdViewTabs button').forEach(b=>b.addEventListener('click',()=>smrView(b.dataset.v==='rpt')));
+/* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+if(window.SharedPopout){SharedPopout.tabs({bar:'#smdViewTabs',tab:'button[data-v]',key:b=>b.dataset.v});
+ SharedPopout.init({tool:'Multi-Span Beam Pro',keys:[LSA],hide:'.layout>.sb,header>div:last-of-type',banner:{before:document.querySelector('.layout')},scroll:'.main'});}
 /* the report follows every recalculation: the Engineering Calculations cards (#cOut) are re-rendered after each edit */
 new MutationObserver(()=>{if(SMRP.on)smrRender();}).observe(g('cOut'),{childList:true});   /* SMRX: the repMode (D11 print) guard removed with that report */
 /* SMRX (2026-11-02): 🖨 Print, Ctrl+P and the browser's Print print the Report alone (shared/report.js print layout, running header
