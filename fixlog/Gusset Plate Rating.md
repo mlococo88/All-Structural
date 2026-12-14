@@ -148,7 +148,7 @@ Validation model (`GPR.validationModel()`, also on the Validation tab): one diag
 | L1, L2, L3 | Whitmore ends at y = 14.142 ∓ 5.442 = 8.700, 19.584; middle y = 14.142; distance to the chord top line y = 0 along the 45° line = y√2: 12.304, 20.000, 27.696 | | |
 | L_mid | (12.304 + 20.000 + 27.696)/3 | 20.000 in | 20.000 |
 | Buckling, LRFR | r = 0.5/√12 = 0.14434; KL/r = 0.5(20)/0.14434 = 69.28; A_g = 7.696 in²/plate; P_e/P_o = π²(29000)/69.28² / 36 = 1.6564 ≥ 0.44; P_n = 0.658^(1/1.6564)(36)(7.696) = 215.20/plate; 0.90 × 2 × 215.20 | 387.35 kip | 387.36 |
-| Buckling, LFR | KL/r = 1.2(20)/0.14434 = 166.28 > C_c = √(2π²E/F_y) = 126.10; F_cr = π²E/(KL/r)² = 10.352 ksi; 0.85 × 2 × 7.696 × 10.352 | 135.44 kip | 135.44 |
+| Buckling, LFR (since GLFR, 2026-12-13: K = 0.5, MBE 4th Ed. L6B.2.6.4) | KL/r = 0.5(20)/0.14434 = 69.28 ≤ C_c = √(2π²E/F_y) = 126.10; F_cr = 36[1 − 36/(4π²29000)(69.28)²] = 30.566 ksi; 0.85 × 2 × 7.696 × 30.566 (until GLFR, K = 1.2: KL/r = 166.28 > C_c; F_cr = π²E/(KL/r)² = 10.352 ksi; 135.44 kip) | 399.91 kip | 399.91 |
 | Shear plane (top chord line, y = 0) | L_g = 40.0 in; 12 chord holes → L_n = 40 − 12(1.0) = 28.0 in | | |
 | Shear yield, LRFR | 1.00 × 0.58 × 36 × 40 × (2 × 0.5) × 0.88 | 734.98 kip | 734.98 |
 | Shear fracture, LRFR | 0.80 × 0.58 × 58 × 28 × 1.0 | 753.54 kip | 753.54 |
@@ -3741,6 +3741,87 @@ Follows G4A–G4C (#1353, #1355, #1357); open items 2 (part) and 3 of #1357.
 - **A12 (LRFR):** all compared values match (differences are rounding only): horizontal plane 4711 / 6194 → 4711.3 / 6194.4, RF 0.73 / 0.95 → 0.726 / 0.942; vertical plane 3161 / 3866 → 3161.0 / 3866.3, RF 1.54 / 2.00 → 1.545 / 2.003; M2 Whitmore yield 5892 → 5891.8, block shear 7348 → 7347.2, RF 2.69 / 3.49 → 2.685 / 3.481; M3 Whitmore yield 4206 → 4206.0, block shear 4914 → 4914.3, RF 53.54 / 69.40 → 53.541 / 69.405; M4 Whitmore buckling 4062 → 4061.5; partial planes along M3 2568 → 1998.2 / cos 38.9° = 2568.7 and along M5 3058 → 1920.7 / cos 51.1° = 3058.6; RF −0.09 / −0.11 → −0.087 / −0.113. Explained: Whitmore net fracture (tool A_n ≤ 0.85A_g, as in A11A; not governing). Not compared: floor-beam angles added to the horizontal plane (no tool input), the basic corner check (6A.6.12.6.7b, not in the tool; conservative), the FE evaluation; A13 / A14 (corner checks, truncated Whitmore, FE, rivet-development reduction of splice plates).
 - **Governing provision:** none changed. **Check case:** see the [CALC] item (A11B.2 bolt shear 3320.5 → 3103.9 kips with 43 ksi). **How verified:** `node tests/engine/run.mjs gusset-published` (16 tests pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-13 — PR: claude/gpr-lfr-l6b (PR #2070: https://github.com/mlococo88/All-Structural/pull/2070) (GLFR) — LFR defaults from MBE 4th Ed. (2026) Appendix L6B.2.6 instead of FHWA-IF-09-014; LFR chord splice and LFR slip checks added   [§4 calculation change; engineer decision 2026-12-13 (recommended option of the GPR-4 [CALC] item)]
+
+- **Decision:** MBE 4th Ed. Appendix L6B.2.6 (pp. 6-230 to 6-237) governs LFR gusset plates and states that it supersedes the 2009 FHWA guidance (FHWA-IF-09-014), which the tool used. Every value below was read from the MBE 4th Ed. (2026) itself (Section 6, Appendix L6B.2.6 and 6B.5.3.1; Appendix A, Example A11 Part B).
+- **Governing provisions:** MBE 4th Ed. L6B.2.6.1 (Eq. L6B.2.6.1-1, -2, Table L6B.2.6.1-1 and its note a; bearing Std. Spec. Eq. 10-166b), L6B.2.6.3 (Eqs. L6B.2.6.3-1, -2), L6B.2.6.4 (Eq. L6B.2.6.4-1), L6B.2.6.5 (Eqs. L6B.2.6.5-1 to -3), L6B.2.6.6 (Eqs. L6B.2.6.6-1, -2 and the tension equations), 6B.5.3.1 (slip, 21 ksi, A_1 = A_2 = 1.0).
+- **Where and before / after (`Gusset Plate Rating.html`):**
+  1. `PARAMS`, LFR rows (anchor `/* GLFR (2026-12-13`):
+     - `Fv325L` 46 → **43** ksi, `Fv490L` 57 → **53** ksi (Table L6B.2.6.1-1, threads excluded).
+     - New `Fv325iL` **35**, `Fv490iL` **43** ksi (threads included). Before: threads included = `thrL` 0.80 × the threads-excluded value (36.8 / 45.6 ksi).
+     - `thrL`: default 0.80 → **null** (legacy, used only where a value is entered, as `FvR0`–`FvR2` / `RjR` in G4B).
+     - `phiYL` 0.95 → **1.00**, now on the effective Whitmore area A_e; new `betaL` **0.15** (Eq. L6B.2.6.5-2).
+     - `phiBSL` 0.80 → **0.85**; `KL` 1.2 → **0.5**; new `lmidAvgL` (null); `OmL` 0.74 → **0.88**; `phiVUL` 0.80 → **0.85**.
+     - New `phiCSL` **1.00**, `KspL` **0.50**, `spKLrL` **25** (L6B.2.6.6); new `FsL` **21** ksi, `AsL` **1.0** (6B.5.3.1).
+     - Unchanged values, reference text only: `LjL` 50 in, `RjL` 0.80 (Table L6B.2.6.1-1, note a), `brAL` 1.8, `brBL` 0.9 (L6B.2.6.1, Eq. 10-166b), `phiVYL` 1.00 (L6B.2.6.3), `phiCL` 0.85 (see open items), `phiUL` 0.80 (kept, see open items). The rivet values `FvR0L`–`FvR2L` are not changed.
+  2. `FAST` (anchor `keyFi: 'Fv325iL'`): each bolt grade names its threads-included key.
+  3. `fsGroup()` LFR branch (anchor `// GLFR: threads included from Table L6B.2.6.1-1`):
+     - Before: `const base = p[fd.keyF], tf = bolt && f.thr === 'incl' ? p.thrL : 1, phF = base * tf;`
+     - After: `const inc = bolt && f.thr === 'incl', thr = inc && p.thrL != null && isFinite(p.thrL); const kF = inc && !thr ? fd.keyFi : fd.keyF, base = p[kF], tf = thr ? p.thrL : 1, phF = base * tf;`
+     - `capFS()` shows the φF row for bolts as "shear capacity per fastener area", source Table L6B.2.6.1-1, or names the factor form where `thrL` is entered.
+  4. `capWY()` LFR (anchor `GLFR: MBE 4th Ed. L6B.2.6.5, Eqs. L6B.2.6.5-1, -2`):
+     - Before: `C = φ_y F_y W_g Σt`.
+     - After: `C = φ_y F_y A_e`, `A_e = min(A_n + βA_g, A_g)`, `A_n = W_n Σt` (no 0.85A_g limit), β = `betaL`, or 0 when a hole of the member is larger than 1 1/4 in or F_y ≥ 90 ksi (M 270 Grade 100/100W). LRFR is unchanged.
+  5. L_mid for LFR (anchor `W.avgLF = lfrAvg`):
+     - Before: `W.LmidF = W.ovL ?? W.LmidAvg` (the average of three, FHWA-IF-09-014).
+     - After: `W.LmidF = W.ovL ?? (W.avgLF ? W.LmidAvg : W.LmidMid)`: the length from the middle of the Whitmore section (L6B.2.6.4, L_c). `lfrAvg` is `lmidAvgL ≥ 0.5` where entered; with it blank, true for a project with `KL` entered (`codeSet(P, 'KL')`), so such a project keeps the length its K was paired with.
+     - `capWB()` shows the basis and the reason in its L_mid row, and the φ_c row explains φ_cg = 1.00 × 0.85.
+  6. Chord splice (anchor `LFR (GLFR, 2026-12-13; none until then): MBE 4th Ed. L6B.2.6.6`):
+     - New `capSPCL()` (LFR compression): C = φ_cs F_y (1/A_g + e/S_g)⁻¹ where K L_splice √12 / t_g < 25; otherwise C is not a number and the check reports why (L6B leaves a reduced F_cr to the engineer).
+     - `capSPY(meth)` and `capSPF(meth)` take φ_cs = `phiCSL` for LFR (same section, demand, net section, U and 0.85A_g switch as LRFR).
+     - `SPL-C`, `SPL-TY`, `SPL-TF` now carry `cap.lfr`. Before: LRFR only.
+  7. Slip (anchor `GLFR: LFR slip (MBE 4th Ed. 6B.5.3.1`):
+     - New `cap.lfr` on each `…-SL` check of A325 groups: R_s = φF_s Σ A_b N_s, φF_s = 21 ksi.
+     - A490 groups get no LFR slip check and a warning.
+     - `rfOne()`: no LFR slip rating at Inventory. `rfCalc()`: LFR slip RF = (R_s − A_1D)/(A_2 L), A_1 = A_2 = `AsL` = 1.0.
+  8. Text:
+     - `ref` table: the LFR references of every check.
+     - The LFR basis is shown in the tool and the report (§6): header comment, `VERIFY_L`, `SCOPE_OUT` (the LFR chord splice item is replaced by the LFR rivet / A307 item), the slip note on the Rating tab, `methodHtml()` (scope, L_mid, fracture R_p, partial planes, fastener shear LFR, chord splice LFR, rating: LFR resistances and LFR slip), and the partial-plane notes.
+     - The validation hand value `D-WB` LFR: 135.44 → 399.91 kip (Validation table above).
+     - `crBasis()` (Report §1 Objectives): new item "LFR basis (MBE 4th Ed. Appendix L6B.2.6)". It gives the values used, says that projects that used the defaults get them, names the values this project has entered (kept), and lists what is kept from the earlier basis.
+- **Saved data (§5):** no key or format change.
+  - Values entered on the Code parameters tab are stored in `P.code` and kept.
+  - A project that relied on the defaults gets the L6B values.
+  - A project with `thrL` entered keeps the factor form (factor × its threads-excluded value).
+  - A project with `KL` entered keeps the average L_mid unless `lmidAvgL` is entered.
+  - A value typed equal to the old default was never stored (the Code parameters tab deletes a value equal to the default), so such a project takes the new default.
+- **Check case 1 (MBE 4th Ed. Example A11B.2, joint L2, M1 bolt shear; no overrides):**
+  - Inputs: 182 A325 7/8 in bolts, threads excluded, single shear, A_b = 0.6013 in². Filler factor: λ = (24 × 0.875)/(26.25 × 0.75) = 1.0667, R = (1 + λ)/(1 + 2λ) = 0.6596. L_j < 50 in.
+  - Loads: DL 908.8, LL+IM 158.3 kips; A_1 1.30, A_2 2.17 / 1.30.
+  - Before: C = 182 × 46 × 0.6013 × 0.6596 = **3320.5 kips**, RF Inventory (3320.5 − 1.3 × 908.8)/(2.17 × 158.3) = **6.227**, Operating **10.394**.
+  - After: C = 182 × 43 × 0.6013 × 0.6596 = **3103.9 kips**, RF **5.597** / **9.342**.
+  - The example gives 3112 kips (182 × 17.1 rounded), RF 5.62 / 9.38.
+- **Check case 2 (A11B, other checks, no overrides; before → after → example):**
+  - M2 Whitmore yield: A_e = 119.43 + 0.15 × 132.93 = 139.37 > A_g, so A_e = 132.93 in². 0.95 × 50 × 132.93 = 6314.2 → 1.00 × 50 × 132.93 = **6646.5** (example 6646).
+  - M2 block shear: 4451.7 → **4729.9** (4729.9). RF 6.122 → **6.665** (6.66).
+  - M4 Whitmore buckling (L_mid 31.5 in entered as in the example): 1631.9 → **4072.2** (4072.2).
+  - Horizontal plane: yield (t_eq 0.95) 4437.5 → **5276.9** (5277); fracture 4997.9 → **5310.3** (5310). RF → **7.768** (7.77).
+  - M1 slip (new): 21 × 0.6013 × 182 = **2298.2 kips**, Operating RF (2298.2 − 908.8)/158.3 = **8.777** (2298, 8.78).
+  - Chord splice gross (new LFR check): **5913.4 kips** = the LRFR 5026.4 / 0.85 (example 5971; −1 %, S_g to the extreme plate as in A11A.3).
+- **Check case 3 (the tool's default project, LFR governing, SP3-Y partial plane):**
+  - C = 1.00 × 0.58 × F_y A_g Ω: Ω 0.74 → 0.88, so C = 332.20 → **395.05 kip**.
+  - Inventory RF (C − 1.3 × 111.85)/(2.17 × 73.92): **1.165 → 1.556**. Operating: 1.944 → 2.598.
+  - LRFR: unchanged.
+- **RF changes (headless probe, origin/main vs branch; governing LFR Inventory / Operating):**
+  - Default, RIDOT, bolted, threads included, A490 and slip-critical variants: 1.165 / 1.944 → 1.556 / 2.598 (SP3-Y).
+  - Plate with section loss: L2-U1-WB 0.873 / 1.458 → SP3-Y 1.249 / 2.084.
+  - Spliced chord: L1-L2-FS −0.364 / −0.607 → the new LFR splice check SPL-TY −0.422 / −0.705 (lower).
+  - Fillers and the validation model: no governing change.
+  - LRFR: no change in any variant.
+- **How verified:**
+  - `node tests/engine/run.mjs gusset-published`: 21 pass. The A11B tests now run with no overrides and match the example; the earlier FHWA values are entered as overrides and give the earlier numbers. New tests: threads included, `thrL` kept, A490, LFR slip (and the A490 warning), LFR chord splice, A_e with β and β = 0, L_mid rules.
+  - `tests/smoke/gusset-mbe4.mjs`: LFR SP3-Y pins updated to 1.556; validation tab all match. `tests/smoke/gusset-report-pdf.mjs`: pass.
+  - `node tests/check-syntax.mjs`: pass.
+  - Browser check (spliced chord, slip on, an A490 group, `KL` entered): 0 console errors on every output tab; the LFR splice and slip cards and the Report "LFR basis" item are shown.
+- **Other copies:** none.
+- **Open items (pending log):**
+  - LFR rivets: L6B refers to Table 6A.6.12.5.1-1; MBE 6B.5.3.1 Table 6B.5.3.1-1 gives 27 / 32 / 43 ksi with 1 − 0.25L/50. The tool keeps Std. Spec. 25 / 30 / 38 ksi.
+  - A307 bolts (18 ksi): no grade in the tool.
+  - Eq. L6B.2.6.4-1 prints 0.58 where Example A11B.5 / A11B.6 use 0.85. The tool keeps 0.85.
+  - The Whitmore net fracture check (φ_u 0.80, FHWA) is kept; L6B.2.6.5 has none.
+  - R_p is applied in LFR shear fracture; Eq. L6B.2.6.3-2 has none.
+  - L6B.2.6.6 uses one e for the net section; the tool takes e_n of the net section, as for LRFR.
 ## 2026-12-13 — GPR-1: MBE 4th Ed. basic corner check (6A.6.12.6.7b, φ_bcc 1.00), an optional LRFR compressive resistance (engineer decision 2026-12-13)   [§4: new limit state; results change only where a member chooses it]
 - **What:** a member can choose the basic corner check as its LRFR compressive resistance (MBE 4th Ed. 6A.6.12.6.7: the smaller of Whitmore and the controlling partial shear plane, "alternatively" a corner check). Where chosen, a new check `<member>-BCC` (limit state `bcc`, compression only, LRFR only) is rated, and the member's Whitmore buckling `<member>-WB` and its automatic partial shear planes (M3) are not rated in LRFR (`replLrfr`; still shown, marked replaced; LFR unchanged). Off by default: no existing result changes. A307 bolts were **not** added (engineer: no A307). The Service II slip φ is unchanged.
 - **Where:**

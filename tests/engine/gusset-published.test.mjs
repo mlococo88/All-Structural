@@ -228,73 +228,119 @@ test('GPR-1: long buckling span a/b >= 0.75 (Eqs. 6A.6.12.6.7b-16, -17, by hand)
 // MBE 4th Ed. Example A11, Part B (LFR), A11B.1 to A11B.9, pp. A-299 to A-305 (added 2026-12-13, GPR-4). Same joint L2, same member forces
 // (the example uses the A11 forces with HS20 / alternate loading and 28.5 % impact); gamma_DL 1.30, gamma_LL 2.17 / 1.30 (Inventory /
 // Operating); no R_DL reduction and no phi_s / phi_c in LFR. The example follows MBE 4th Ed. Appendix L6B.2.6 (LFR gusset plates, pp. 6-230
-// to 6-237), which states that it supersedes the 2009 FHWA guidance. The tool's LFR defaults are the FHWA-IF-09-014 values (Code parameters
-// tab, LFR groups), so the tool is compared twice:
-//   (a) with its defaults (FHWA-IF-09-014): pinned, with each difference and its cause (a [CALC] note for the engineer is in the pending log);
-//   (b) with the L6B.2.6 values entered as code parameter overrides (what a user can do today): Fv325L 43 ksi (Table L6B.2.6.1-1, A325
-//       threads excluded), phiBSL 0.85 (L6B.2.6.5), KL 0.50 with L_mid (L6B.2.6.4; the tool's 0.85 F_cr A_s form is the same), OmL 0.88 and
-//       phiVUL 0.85 (L6B.2.6.3), phiYL 1.00 (L6B.2.6.5). These reproduce the example:
+// to 6-237), which states that it supersedes the 2009 FHWA guidance.
+// GLFR (2026-12-13): the tool's LFR defaults are now the L6B.2.6 values (they were FHWA-IF-09-014 values, which GPR-4 compared as overrides),
+// so the example is reproduced with NO code parameter overrides:
 //   M1 bolt shear 43(0.6013)(0.66) = 17.1 kip/bolt: A 3112 (17.1 x 182), T 3103.9 (unrounded 17.055 x 182); RF A 5.62 / 9.38, T 5.597 / 9.342
-//      (from the rounded per-bolt value). Bearing 1.8dtF_u = 115.2 kip/bolt: T 115.17. MATCH (rounding).
-//   M2 Whitmore yield (A_e = A_g, L6B.2.6.5-2): A 6646, T 6646.5. Block shear: A 4729.9, T 4729.9; RF A 6.66 / 11.12, T 6.665 / 11.125. MATCH.
+//      (from the rounded per-bolt value). Bearing 1.8dtF_u = 115.2 kip/bolt: T 115.17. Slip (6B.5.3.1, phi F_s 21 ksi, A_1 = A_2 = 1.0): A 2298,
+//      T 2298.2; RF (Operating only) A 8.78, T 8.777. MATCH (rounding).
+//   Chord splice (A11B.3, L6B.2.6.6, phi_cs 1.00): gross A 5971, T 5913.4 (-1 %: the tool takes S_g to the extreme plate, the example to the
+//      bottom of the gusset, as in A11A.3). Net section (A 5863) not compared: the example's A_n comes from a drawing, as in A11A.3.
+//   M2 Whitmore yield (A_e = A_n + 0.15A_g = 139.37 > A_g, so A_g, L6B.2.6.5-2): A 6646, T 6646.5. Block shear: A 4729.9, T 4729.9; RF A 6.66
+//      / 11.12, T 6.665 / 11.125. MATCH.
 //   M3 Whitmore buckling: A 6475.7 (t_eq rounded to 0.88 in the area), T 6491.1 with the unrounded 0.8847 (+0.24 %). MATCH (rounding).
 //   M4 Whitmore buckling: A 4072.2, T 4072.2. Partial plane (63.80 in., 30 deg): A 3978.5 as member force, T 3445.5 along the plane
 //      (/ cos 30 = 3978.5); RF A 5.27 / 8.79, T 5.268 / 8.794. MATCH.
 //   Horizontal plane: yield (t_eq 0.95) A 5277, T 5276.9; fracture A 5310, T 5310.3; RF A 7.77 / 12.97, T 7.768 / 12.967. MATCH.
-// Not compared: the LFR slip check (A 2298 kips, 8.78; MBE 6B.5.3.1, phi F_s 21 ksi) and the LFR chord splice (A11B.3, A 5971 / 5863 kips):
-// the tool has neither for LFR (pending log); M1 block shear (as for A11A).
-const L6B = { Fv325L: 43, phiBSL: 0.85, KL: 0.5, OmL: 0.88, phiVUL: 0.85, phiYL: 1.00 };
+// The earlier FHWA-IF-09-014 defaults, entered as overrides (a saved project with them entered keeps them), give the values the tool gave
+// before GLFR: M1 3320.5 kips (RF 6.227), M2 yield 6314.2 and block shear 4451.7, M4 buckling 1631.9, horizontal plane yield x 0.74/0.88,
+// fracture 4997.9. Not compared: M1 block shear (as for A11A).
+const FHWA = { Fv325L: 46, phiYL: 0.95, phiBSL: 0.80, KL: 1.2, OmL: 0.74, phiVUL: 0.80 };
 function modelLFR(tLoss, code) { const P = model(tLoss); P.method = 'lfr'; P.ll = [{ name: 'HS20', kind: 'design', use: 'lfr', gL: 1.3 }]; P.code = { ...(code || {}) }; return P; }
 const capF = (R, id, d) => chk(R, id).cap.lfr[d].C;
 const RFL = (C, D, L) => (C - 1.3 * D) / (2.17 * L);
-const lfrDef = run(modelLFR()), lfr6 = run(modelLFR(null, L6B));
+const lfrDef = run(modelLFR()), lfrOld = run(modelLFR(null, FHWA));
+const Ab = Math.PI * 0.875 ** 2 / 4, Rf = (1 + 21 / 19.6875) / (1 + 2 * 21 / 19.6875);
 
 test('MBE A11B.2: M1 bolt shear (L6B: A 3112, 17.1 kip/bolt) and bearing (A 115.2 kip/bolt), rating factors (A 5.62 / 9.38)', () => {
-  const R3 = (1 + 1.0667) / (1 + 2 * 1.0667), Ab = Math.PI * 0.875 ** 2 / 4;
+  const R3 = (1 + 1.0667) / (1 + 2 * 1.0667);
   near(43 * Ab * 0.66, 17.1, 0.05, 'published per-bolt value');
-  near(capF(lfr6, 'M1-FS', '+'), 182 * 43 * Ab * ((1 + 21 / 19.6875) / (1 + 2 * 21 / 19.6875)), 1e-6, 'tool (L6B phi F) vs hand');
-  near(capF(lfr6, 'M1-FS', '+'), 3103.9, 0.05, 'tool (L6B phi F)'); near(R3, 0.66, 5e-3, 'R_fill');
-  near(capF(lfr6, 'M1-FS', '+'), 3112, 0.005 * 3112, 'tool vs published 182 x 17.1');
-  const r = rf(lfr6, 'M1-FS'); near(r[0], RFL(capF(lfr6, 'M1-FS', '+'), 908.8, 158.3), 1e-9, 'Inventory vs hand (no R_DL in LFR)');
+  near(capF(lfrDef, 'M1-FS', '+'), 182 * 43 * Ab * Rf, 1e-6, 'tool (default, L6B phi F 43 ksi) vs hand');
+  near(capF(lfrDef, 'M1-FS', '+'), 3103.9, 0.05, 'tool default'); near(R3, 0.66, 5e-3, 'R_fill');
+  near(capF(lfrDef, 'M1-FS', '+'), 3112, 0.005 * 3112, 'tool vs published 182 x 17.1');
+  const r = rf(lfrDef, 'M1-FS'); near(r[0], RFL(capF(lfrDef, 'M1-FS', '+'), 908.8, 158.3), 1e-9, 'Inventory vs hand (no R_DL in LFR)');
   near(r[0], 5.597, 5e-4, 'Inventory, tool'); near(r[1], 9.342, 5e-4, 'Operating, tool'); near(RFL(3112, 908.8, 158.3), 5.62, 0.005, 'published Inventory from C = 3112');
-  near(capF(lfr6, 'M1-BR', '+') / 182, 1.8 * 0.875 * 1.125 * 65, 1e-6, 'bearing per bolt vs hand'); near(capF(lfr6, 'M1-BR', '+') / 182, 115.2, 0.05, 'bearing per bolt vs published');
-  // defaults (FHWA-IF-09-014, Std. Spec. Table 10.56A): phi F_v = 46 ksi, 7 % above the L6B value
-  near(capF(lfrDef, 'M1-FS', '+'), 3320.5, 0.05, 'tool default (46 ksi)'); near(rf(lfrDef, 'M1-FS')[0], 6.227, 5e-4, 'Inventory, tool default');
+  near(capF(lfrDef, 'M1-BR', '+') / 182, 1.8 * 0.875 * 1.125 * 65, 1e-6, 'bearing per bolt vs hand'); near(capF(lfrDef, 'M1-BR', '+') / 182, 115.2, 0.05, 'bearing per bolt vs published');
+  // before GLFR (FHWA-IF-09-014, Std. Spec. Table 10.56A): phi F_v = 46 ksi, 7 % above the L6B value; kept where entered
+  near(capF(lfrOld, 'M1-FS', '+'), 3320.5, 0.05, 'earlier default entered (46 ksi)'); near(rf(lfrOld, 'M1-FS')[0], 6.227, 5e-4, 'Inventory, earlier default entered');
+});
+
+test('MBE A11B.2 (GLFR): threads included, Table L6B.2.6.1-1 35 ksi; a project with the Std. Spec. factor entered keeps the factor form', () => {
+  const inc = P => { P.members[0].fast.thr = 'incl'; return P; };
+  near(capF(run(inc(modelLFR())), 'M1-FS', '+'), 182 * 35 * Ab * Rf, 1e-6, 'A325 threads included, 35 ksi');
+  near(capF(run(inc(modelLFR(null, { thrL: 0.8 }))), 'M1-FS', '+'), 182 * 0.8 * 43 * Ab * Rf, 1e-6, 'thrL entered: 0.80 x 43 ksi');
+  const P = inc(modelLFR()); P.members[0].fast.grade = 'A490'; near(capF(run(P), 'M1-FS', '+'), 182 * 43 * Ab * Rf, 1e-6, 'A490 threads included, 43 ksi');
+  const Q = modelLFR(); Q.members[0].fast.grade = 'A490'; near(capF(run(Q), 'M1-FS', '+'), 182 * 53 * Ab * Rf, 1e-6, 'A490 threads excluded, 53 ksi');
+});
+
+test('MBE A11B.2 (GLFR): LFR slip of friction joint A325 bolts (A 2298 kips, RF 8.78, operating level only; MBE 6B.5.3.1)', () => {
+  near(capF(lfrDef, 'M1-SL', '+'), 21 * Ab * 182, 1e-6, 'R_s vs hand'); near(capF(lfrDef, 'M1-SL', '+'), 2298, 0.5, 'R_s vs published');
+  const r = rf(lfrDef, 'M1-SL'); assert.equal(r[0], null, 'no LFR slip check at Inventory');
+  near(r[1], (21 * Ab * 182 - 908.8) / 158.3, 1e-9, 'Operating vs hand (A_1 = A_2 = 1.0)'); near(r[1], 8.78, 0.005, 'Operating vs published');
+  const P = modelLFR(); P.members[0].fast.grade = 'A490'; const R = run(P);
+  assert.ok(!chk(R, 'M1-SL').cap.lfr, 'A490: no LFR slip check'); assert.ok(R.warnings.some(w => /LFR bolt slip/.test(String(w.text || w))), 'A490 warning');
+});
+
+test('MBE A11B.3 (GLFR): LFR chord splice, phi_cs 1.00 (L6B.2.6.6): gross A 5971, tool 5913.4 with c to the extreme plate', () => {
+  const P = modelLFR(); P.splice = { plates: [{ n: 2, w: 24, t: 1.125, Fy: 50, Fu: 65, nh: 7, y: 0, orient: 'web' },
+    { n: 1, w: 9, t: 0.75, Fy: 50, Fu: 65, nh: 2, y: 13.875, orient: 'flange' }, { n: 1, w: 9, t: 0.75, Fy: 50, Fu: 65, nh: 2, y: -13.875, orient: 'flange' }] };
+  const R = run(P);
+  near(capF(R, 'SPL-TY', '+'), 5026.4 / 0.85, 0.05, 'gross, tool (LRFR 0.85 value / 0.85)');
+  near(1.00 * 50 * 4933.5 * 265.1 / (4933.5 + 22.7 * 265.1), 5971, 0.5, 'published gross resistance (S_g to the bottom of the gusset)');
+  // compression: K L_splice sqrt(12) / t_g; the example: (0.50)(6.0)sqrt(12)/1.125 = 9.24 < 25
+  near(0.5 * 6.0 * Math.sqrt(12) / 1.125, 9.24, 0.005, 'published slenderness'); const c = chk(R, 'SPL-C').cap.lfr['-'];
+  assert.ok(isFinite(c.C) && c.C > 0, 'compression splice rated'); assert.match(c.subst, /F_\{cr\} = F_y = 50\.0/, 'F_cr = F_y');
 });
 
 test('MBE A11B.4: M2 Whitmore yield (A 6646) and block shear (A 4729.9), rating factors (A 6.66 / 11.12)', () => {
-  near(capF(lfr6, 'M2-WY', '+'), 6646, 0.5, 'Whitmore yield, L6B phi_y 1.00'); near(capF(lfr6, 'M2-BS', '+'), 4729.9, 0.05, 'block shear, L6B phi_bs 0.85');
-  const r = rf(lfr6, 'M2-BS'); near(r[0], 6.665, 5e-4, 'Inventory, tool'); near(r[1], 11.125, 5e-4, 'Operating, tool');
+  near(capF(lfrDef, 'M2-WY', '+'), 6646, 0.5, 'Whitmore yield, phi_y 1.00 on A_e = A_g'); near(capF(lfrDef, 'M2-BS', '+'), 4729.9, 0.05, 'block shear, L6B phi_bs 0.85');
+  assert.match(chk(lfrDef, 'M2-WY').cap.lfr['+'].subst, /A_e = 119\.430 \+ 0\.15\(132\.930\) = 139\.3[67]\d > A_g/, 'A_e worked as in the example (119.43 + 0.15 x 132.93)');
+  const r = rf(lfrDef, 'M2-BS'); near(r[0], 6.665, 5e-4, 'Inventory, tool'); near(r[1], 11.125, 5e-4, 'Operating, tool');
   near(r[0], RFL(4729.9, 1012.8, 236), 5e-4, 'Inventory vs published C'); near(6.66 * 2.17 / 1.30, 11.12, 0.005, 'published Operating');
-  // defaults: phi_y 0.95, phi_bs 0.80 (FHWA-IF-09-014); the extra Whitmore net fracture check (not in L6B.2.6.5) as in A11A
-  near(capF(lfrDef, 'M2-WY', '+'), 6314.2, 0.05, 'yield, tool default'); near(capF(lfrDef, 'M2-BS', '+'), 4451.7, 0.05, 'block shear, tool default');
-  near(capF(lfrDef, 'M2-WF', '+'), 5875.5, 0.05, 'net fracture, tool (both parameter sets)'); near(rf(lfrDef, 'M2-BS')[0], 6.122, 5e-4, 'Inventory, tool default');
+  // earlier defaults entered: phi_y 0.95, phi_bs 0.80; the Whitmore net fracture check (not in L6B.2.6.5) is kept in both
+  near(capF(lfrOld, 'M2-WY', '+'), 6314.2, 0.05, 'yield, earlier default'); near(capF(lfrOld, 'M2-BS', '+'), 4451.7, 0.05, 'block shear, earlier default');
+  near(capF(lfrDef, 'M2-WF', '+'), 5875.5, 0.05, 'net fracture, tool (kept)'); near(rf(lfrOld, 'M2-BS')[0], 6.122, 5e-4, 'Inventory, earlier default');
+});
+
+test('L6B.2.6.5-2 (GLFR): A_e = A_n + beta A_g < A_g governs, and beta = 0 for F_y >= 90 ksi', () => {
+  const P = modelLFR(); P.members[2].ovr.wN = 59.08 - 15; const An = 44.08 * 2.25, Ag = 59.08 * 2.25;
+  near(capF(run(P), 'M2-WY', '+'), 50 * (An + 0.15 * Ag), 1e-6, 'A_e = A_n + 0.15 A_g');
+  const Q = modelLFR(); Q.plates.steel = 'custom'; Q.plates.Fy = 100; Q.plates.Fu = 110; near(capF(run(Q), 'M2-WY', '+'), 100 * 53.08 * 2.25, 1e-6, 'beta = 0, A_e = A_n');
 });
 
 test('MBE A11B.5/.6: Whitmore buckling M3 (A 6475.7, t_eq rounded) and M4 (A 4072.2), M4 partial plane (A 3978.5), RF (A 5.27 / 8.79)', () => {
-  near(capF(run(modelLFR(TEQ.m3, L6B)), 'M3-WB', '-'), 6491.1, 0.05, 'M3, tool (t_eq 0.8847)');
+  near(capF(run(modelLFR(TEQ.m3)), 'M3-WB', '-'), 6491.1, 0.05, 'M3, tool (t_eq 0.8847)');
   // the example's own numbers with t_eq = 0.88: 0.85(49.7)(76.35 x 0.88) + 0.85(49.8)(76.35 x 1.125) = 2838.5 + 3637.2
   near(0.85 * 49.7 * 76.35 * 0.88 + 0.85 * 49.8 * 76.35 * 1.125, 6475.7, 2, 'published M3 from its rounded t_eq and F_cr (6474.2)');
-  near(capF(run(modelLFR(TEQ.m4, L6B)), 'M4-WB', '-'), 4072.2, 0.5, 'M4 vs published');
-  near(capF(run(modelLFR(TEQ.m4)), 'M4-WB', '-'), 1631.9, 0.05, 'M4, tool default (K 1.2, FHWA-IF-09-014)');
-  const P = modelLFR(TEQ.ps4, L6B);
+  near(capF(run(modelLFR(TEQ.m4)), 'M4-WB', '-'), 4072.2, 0.5, 'M4 vs published');
+  near(capF(run(modelLFR(TEQ.m4, FHWA)), 'M4-WB', '-'), 1631.9, 0.05, 'M4, earlier default entered (K 1.2, FHWA-IF-09-014)');
+  const P = modelLFR(TEQ.ps4);
   P.planes.push({ kind: 'user', name: 'M4 partial shear plane (A11B.6)', on: true, side: 'auto', x1: 3.5, y1: 9.5, x2: 3.5, y2: 73.3, seg: true, loaded: 'M4', Lg: 63.8, Ln: 63.8 });
   const R = run(P), C = capF(R, 'SP2-Y', '-'), cos30 = Math.cos(Math.PI / 6);
   near(C / cos30, 3978.5, 0.5, 'partial plane as member force vs published');
   const r = rf(R, 'SP2-Y'); near(r[0], 5.268, 5e-4, 'Inventory, tool'); near(r[1], 8.794, 5e-4, 'Operating, tool');
   near(r[0], RFL(3978.5, 985, 236), 5e-3, 'Inventory vs published C');
-  const Pd = modelLFR(TEQ.ps4); Pd.planes.push(P.planes[1]);
-  near(capF(run(Pd), 'SP2-Y', '-') / cos30, 3978.5 * 0.74 / 0.88, 0.5, 'tool default: Omega 0.74 (FHWA-IF-09-014) in place of 0.88');
+  const Pd = modelLFR(TEQ.ps4, FHWA); Pd.planes.push(P.planes[1]);
+  near(capF(run(Pd), 'SP2-Y', '-') / cos30, 3978.5 * 0.74 / 0.88, 0.5, 'earlier default entered: Omega 0.74 (FHWA-IF-09-014) in place of 0.88');
+});
+
+test('L6B.2.6.4 (GLFR): LFR L_mid from the middle of the Whitmore section; the average where chosen, or kept for a project with K entered', () => {
+  const mk = code => { const P = modelLFR(TEQ.m4, code); P.members[4].ovr.lmid = ''; return run(P); };
+  const d = mk(), W = d.G[4].W; assert.ok(Math.abs(W.LmidAvg - W.LmidMid) > 0.1, `average ${W.LmidAvg} differs from middle ${W.LmidMid}`);
+  near(W.LmidF, W.LmidMid, 1e-9, 'default: middle length');
+  const kE = mk({ KL: 0.5 }); near(kE.G[4].W.LmidF, W.LmidAvg, 1e-9, 'K entered, switch blank: average kept');
+  near(mk({ KL: 0.5, lmidAvgL: 0 }).G[4].W.LmidF, W.LmidMid, 1e-9, 'K entered, switch 0: middle');
+  near(mk({ lmidAvgL: 1 }).G[4].W.LmidF, W.LmidAvg, 1e-9, 'switch 1: average');
+  near(capF(mk({ lmidAvgL: 0 }), 'M4-WB', '-'), capF(d, 'M4-WB', '-'), 1e-9, 'switch 0 = default');
 });
 
 test('MBE A11B.7: horizontal shear plane, yield (A 5277) and fracture (A 5310), rating factors (A 7.77 / 12.97)', () => {
-  const Rh = run(modelLFR(TEQ.hz, L6B)); near(capF(Rh, 'SP1-Y', '+'), 5277, 0.5, 'yield vs published');
-  near(capF(lfr6, 'SP1-U', '+'), 5310, 0.5, 'fracture vs published (phi_vu 0.85)');
+  const Rh = run(modelLFR(TEQ.hz)); near(capF(Rh, 'SP1-Y', '+'), 5277, 0.5, 'yield vs published');
+  near(capF(lfrDef, 'SP1-U', '+'), 5310, 0.5, 'fracture vs published (phi_vu 0.85)');
   const r = rf(Rh, 'SP1-Y'); near(r[0], 7.768, 5e-4, 'Inventory, tool'); near(r[1], 12.967, 5e-4, 'Operating, tool');
   near(r[0], RFL(5277, 998.9, 236), 5e-3, 'Inventory vs published');
-  near(capF(run(modelLFR(TEQ.hz)), 'SP1-Y', '+'), 5277 * 0.74 / 0.88, 0.5, 'tool default (Omega 0.74)'); near(capF(lfrDef, 'SP1-U', '+'), 4997.9, 0.05, 'fracture, tool default (phi_vu 0.80)');
+  near(capF(run(modelLFR(TEQ.hz, FHWA)), 'SP1-Y', '+'), 5277 * 0.74 / 0.88, 0.5, 'earlier default entered (Omega 0.74)'); near(capF(lfrOld, 'SP1-U', '+'), 4997.9, 0.05, 'fracture, earlier default entered (phi_vu 0.80)');
 });
-
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // MBE 4th Ed. Example A12 (through truss, lower chord joint L16, LRFR), A12.1 to A12.8.1, pp. A-307 to A-319 (added 2026-12-13, GPR-4).
 // Two 3/4 in. plates, F_y 45, F_u 80 ksi (A94 silicon steel), 1 in. rivets in 1 1/16 in. holes (subpunched and reamed, R_p 1.0), no

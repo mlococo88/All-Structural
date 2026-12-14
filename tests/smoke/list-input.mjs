@@ -232,6 +232,10 @@ TOOLS.bgeo = {   // Bridge Geometry: per-span girder offsets (SPAN_OV[s].girders
   },
 };
 TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.5, 4, 3.5"; one value = every gage); the hole paste is unchanged
+  // re-baselined on its own 2026-12-14 (GLFR, #2070) to eace9ad729 (the #2070 branch with origin/main merged in; the PR is merged
+  // with a merge commit so this commit stays in main's history): #2070 moves LFR to MBE 4th Ed. App. L6B.2.6 (§4, engineer
+  // 2026-12-13), which changes the LFR results and the LFR wording on every tab by design; LRFR results were checked identical.
+  base: 'eace9ad729',
   file: 'Gusset Plate Rating.html', a: '838ef81', values: '3.5, 4, 3.5',
   setup: async p => { await p.waitForTimeout(3000); await p.evaluate(() => { setITab('members'); P.ui.open.m0 = true; rebuild(['members']); }); await p.waitForTimeout(400); },
   typeOld: async (p, v) => { await p.evaluate(v => { const i = document.querySelector('input[data-k="members.0.fast.g"]'); i.value = v;
