@@ -78,12 +78,12 @@ for (const vw of [1440, 390]) {
             try { const [dl] = await Promise.all([new Promise(res => { const a0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { HTMLAnchorElement.prototype.click = a0; fetch(this.href).then(r => r.text()).then(res); }; }), Promise.resolve(sldwDownload())]); return dl; }
             finally { if (off) { SharedDxf.drawing = d0; window.ftin16 = f0; } } }, !!off);
           // SLFIL (2026-12-13): the section fills (default Color) add S-DECK-FILL entities on purpose; this tree is compared with the fills Off
-          // (per-browser key subloads_dwgFill_v1 = off: byte for byte equal to REF), and its default must add the fills and nothing else
+          // (per-browser key subloads_dwgFill_v1 = off on both sides: byte for byte equal to REF), and its default must add the fills and nothing else
           // (tests/smoke/bsl-drawings-fill.mjs checks every non-fill entity against Off)
-          const fill = v => p.evaluate(v => { if (v) localStorage.setItem('subloads_dwgFill_v1', v); else localStorage.removeItem('subloads_dwgFill_v1'); }, v);
-          const a = await get(o0.p), hasArrows = /\nSDA/.test(a); await fill('off'); const b = await get(p, !hasArrows); await fill(null); assert.ok(a.length > 1000, 'dxf ' + a.length); assert.equal(b, a);
+          const fill = (v, pg = p) => pg.evaluate(v => { if (v) localStorage.setItem('subloads_dwgFill_v1', v); else localStorage.removeItem('subloads_dwgFill_v1'); }, v);
+          await fill('off', o0.p); const a = await get(o0.p), hasArrows = /\nSDA/.test(a); await fill('off'); const b = await get(p, !hasArrows); await fill(null); assert.ok(a.length > 1000, 'dxf ' + a.length); assert.equal(b, a);
           const dflt = await get(p, !hasArrows), hasFillLayer = !/\nS-DECK-FILL\r?\n/.test(a) && /\nS-DECK-FILL\r?\n/.test(dflt) && !/\nS-DECK-FILL\r?\n/.test(b);
-          assert.ok(hasFillLayer && dflt.length > b.length, 'default Color: the S-DECK-FILL fills added (Off has none)');
+          assert.ok(hasFillLayer && dflt.length > b.length, 'default Color: the S-DECK-FILL fills added (Off has none)');   // REF side also with the fills Off (like for like; a REF before SLFIL ignores the key)
           if (!hasArrows) { const c = await get(p); assert.ok(/\nSDA/.test(c) && /\nSOLID\r?\n/.test(c), 'this tree: arrow dimension style and SOLID arrowheads'); } } finally { await o0.b.close(); } });
     }
   } finally { await o.b.close(); }

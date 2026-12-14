@@ -3424,3 +3424,9 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **Test changed deliberately:** `tests/smoke/bsl-drawings.mjs` section 2 read the preview's heading as the second `.card-h h2` of the tab; the Sheets card now comes before the preview in the page, so it reads `#tab-drawings .sldw-pv .card-h h2` (the same heading).
 - **How verified:** new `tests/smoke/bsl-drawings-index.mjs`; `tests/smoke/bsl-drawings-select.mjs` passes unchanged, `bsl-drawings.mjs` passes (with the selector above; its section 4, every result and the Report identical to origin/main, passed); screenshots at 1440 and 390 px checked (no overlapping text, no sideways scroll).
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-13 — SLFIL test fix: the REF side of the fill parity checks with the fills Off too   [tests only; no tool code changes]
+- **Problem:** once SLFIL (#2047) was on main, `tests/smoke/bsl-graphics.mjs` ("the Drawings tab and the DXF unchanged") and `tests/smoke/bsl-drawings-fill.mjs` (section 1, "Off gives the sheets of origin/main") compared this tree with the fills Off against origin/main's default, which is now Color, so they failed on every later PR.
+- **Fix:** both set `subloads_dwgFill_v1` = off on the REF page too (like for like). A REF before SLFIL ignores the key, so the checks still compare against the sheets of before. Nothing else in either check changed.
+- **Where:** `bsl-graphics.mjs`, `const fill = (v, pg = p) => …` and `await fill('off', o0.p);` before `const a = await get(o0.p)`; `bsl-drawings-fill.mjs` section 1, `rp.evaluate(SHEETS, [q.j, paper, 'off'])` (was `null`).
+- **How verified:** both smokes pass against origin/main 7914daa8 (which has SLFIL).

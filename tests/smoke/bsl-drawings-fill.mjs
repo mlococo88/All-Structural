@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Bridge Substructure Loading: section fills on the Drawings tab (SLFIL, 2026-12-13; pending item from the steel-bridge chat's drawing
 // upgrades (4), Steel Bridge SFIL / Bridge Geometry BGFL). Display and export only.
-//   1. Off: the sheets of the default project and the abutment / earth project are those of --ref (default origin/main), entity for entity,
+//   1. Off: the sheets of the default project and the abutment / earth project are those of --ref (default origin/main) with the fills Off
+//      (a REF before SLFIL has none), entity for entity,
 //      on paper D and B.
 //   2. Color / Hatch / Color + hatch: every entity that is not a fill is as in Off (no label moved); the fills are background entities on
 //      S-DECK-FILL (SOLID) and S-DECK-HATCH (CIRCLE dots, closed POLYLINE triangles) only, only on the unit elevation, load diagram and
@@ -56,7 +57,7 @@ if (REF) {
   execSync(`git -C "${REPO}" archive ${REF} "Bridge Substructure Loading.html" shared | tar -x -C "${dir}"`);
   const r = await openPage(path.join(dir, 'Bridge Substructure Loading.html')), rp = r.p; await ready(rp);
   for (const q of projs) for (const paper of ['D', 'B']) {
-    const a = await rp.evaluate(SHEETS, [q.j, paper, null]), b = cur[`${q.name}|${paper}|off`];
+    const a = await rp.evaluate(SHEETS, [q.j, paper, 'off']), b = cur[`${q.name}|${paper}|off`];   // like for like: REF with the fills Off too (a REF before SLFIL ignores the key)
     await ok(`${q.name}, paper ${paper}: Off gives the ${a.sheets.length} sheets of ${REF}, entity for entity`, () => {
       assert.deepEqual(b.sheets.map(s => s.id), a.sheets.map(s => s.id));
       a.sheets.forEach((s, i) => { assert.equal(b.sheets[i].N, s.N, s.id + ' scale'); assert.equal(JSON.stringify(b.sheets[i].E), JSON.stringify(s.E), s.id); }); });

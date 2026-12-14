@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shallow Foundation Design</title>
+<script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
@@ -15,6 +16,7 @@
 <script src="shared/steps.js"></script>
 <script src="shared/boussinesq.js"></script><!-- SFBQ: stress below the footing (Bearing tab 3.5, Report) -->
 <script src="shared/report.js"></script>
+<script src="shared/report-pdf.js"></script><!-- SF-1 (2026-12-13): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only), as the other tools -->
 <script src="shared/dxf.js"></script><!-- SFDW: DXF writer and drawing preview (Drawings tab) -->
 <!-- PLIB (2026-11-02): saved-project list dialog (Open / Rename / Duplicate / Delete), shared with the other tools -->
 <script src="shared/projects.js"></script>
@@ -5247,6 +5249,9 @@ function renderReport(){
  }finally{if(lrKeep!=null){SEL.asdLr=lrKeep;renderBearing();renderStability();SFPLT.skip=true;}}
  SFRP.api=SharedReport.mount(T,M,{closed:SFRP.closed,onGoto:sfrGoto,controls:sfxControls()});   /* SFRX: the Include box */
  SFRP.doc=SFRP.api.doc;sfxWire(T);
+ /* SF-1 (2026-12-13): "Save PDF" after Print report (kept): the same report model as a PDF with bookmarks of the § sections and
+    subsections, contents with page numbers and the "see §" links (shared/report-pdf.js, as the other tools); display only */
+ if(window.SharedReportPdf)SharedReportPdf.attach(T,M,{file:(String((typeof state!=='undefined'&&state&&state.meta&&state.meta.project)||'').trim()||'spread-footing')+'-report'});
 }
 /* [[tab:…]] links of the report: an output tab, or an input tab (in-…) */
 function sfrGoto(name){
@@ -6481,10 +6486,10 @@ function sfdAnalyzeReq(){if(SFAC.on)recalc();else sfdSetStale(true);}   /* an in
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();recalc();}});
  /* outputs taken away from the page re-analyze first (the click is replayed on the rebuilt button) */
  document.addEventListener('click',e=>{
-  const t=e.target.closest&&e.target.closest('#btnPrint,#sfdwDxf,#sfdwPrint1,#sfdwPrintAll,#tab-report [data-rpact="print"]');if(!t||!sfdIsStale())return;
+  const t=e.target.closest&&e.target.closest('#btnPrint,#sfdwDxf,#sfdwPrint1,#sfdwPrintAll,#tab-report [data-rpact="print"],#tab-report [data-rpdf="go"]');if(!t||!sfdIsStale())return;   /* SF-1: Save PDF too */
   if(t.id==='btnPrint'){recalc();return;}   /* header button: not rebuilt, its own click goes on */
   e.preventDefault();e.stopPropagation();
-  const sel=/^sfdw/.test(t.id)?'#'+t.id:'#tab-report [data-rpact="print"]';
+  const sel=/^sfdw/.test(t.id)?'#'+t.id:t.matches('[data-rpdf="go"]')?'#tab-report [data-rpdf="go"]':'#tab-report [data-rpact="print"]';
   recalc();const n=document.querySelector(sel);if(n)n.click();},true);
  /* capture: runs before the other beforeprint listeners (sfPrintPrep in <head>, SFRP), so the Report prints the new results */
  window.addEventListener('beforeprint',()=>{if(sfdIsStale())recalc();},true);
@@ -10362,6 +10367,11 @@ bindStaticInputs();
 buildPedCards();
 refreshProjList();
 recalc();
+/* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each
+   output tab opens it in a results-only window (Spread Footing.html?popout=<tab>), which hides the inputs and header buttons, writes
+   nothing to storage and reloads when the main window's autosave (sfd_auto) changes. Display only. */
+if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'button[data-tab]',label:b=>b.textContent.replace(/^\s*\d+W?\.\s*/,'')});
+ SharedPopout.init({tool:'Shallow Foundation Design',keys:['sfd_auto'],hide:'#inputPanel,#sfdHdrA,#sfdJumpOut',banner:{before:document.querySelector('.main')},scroll:'#outputPanel'});}
 </script>
 <script>
 /* =====================================================================

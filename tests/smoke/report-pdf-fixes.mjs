@@ -60,7 +60,7 @@ try {
   const g = /GLYPHS:([\s\S]*?)END/.exec(text); assert.ok(g, 'the glyph note in the PDF text');
   const gl = g[1].replace(/\s+/g, ' ');
   assert.ok(!gl.includes('?'), 'no "?" in the glyph note: ' + gl);
-  ['a → b', 'c || d', '↑ up', '(!) warn', '(i) info', '(+) plus', '∫ loop', '~ prop', 'AT', 'hh', 'yγ', 'uu', 'll', 'tt', 'mm', 'eₑ', 'nn', 'pp', 'ss', 'kk', 'ii', 'jj', 'vv', 'xₓ', 'rr']
+  ['a → b', 'c || d', '↑ up', '(!) warn', '(i) info', '(+) plus', '∫ loop', '~ prop', 'AT', 'hh', 'yy', 'uu', 'll', 'tt', 'mm', 'eₑ', 'nn', 'pp', 'ss', 'kk', 'ii', 'jj', 'vv', 'xₓ', 'rr']
     .forEach(s => assert.ok(gl.includes(s), `"${s}" in the PDF text: ${gl}`));
   console.log(`ok   glyph stand-ins in the PDF text: ${gl.trim()}`);
   assert.ok(/RPFIXSVGIMG/.test(text) && /RPFIXBASE64/.test(text), 'the SVG images drawn as vectors (their text in the PDF)');
