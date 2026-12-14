@@ -3393,6 +3393,25 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **How verified:** `tests/smoke/abutment-subloads-siteclass.mjs` (part A, D), `tests/smoke/abutment-subloads-exchange.mjs`, `bsl-fdx-copies.mjs`, `bsl-inputcheck.mjs`.
 - **Other copies:** none.
 
+## 2026-12-13 — PR: claude/a1213-popout-b4 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Bridge Substructure Loading.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>SubLoads: Bridge Substructure Loads</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `syncSupports(); buildTabs(); recompute(); buildSide(); showTab(P.ui.tab || 'summary'); if (LF_NOTICE) autosave();   // TUCR: keep the migrated load factors so t…` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]', label: b => (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent) });
+         SharedPopout.init({ tool: 'SubLoads', keys: [KEY], hide: '.app>.side,header .hdr-group', banner: { before: document.querySelector('.app') }, scroll: '#tab-panels,.main' }); }
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input side panel and the header buttons (.app > .side, header .hdr-group) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave subloads_v1 changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bsl-popout.mjs`: an arrow after every output tab; the Summary window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
 ## 2026-12-13 — SLFIL: section fills on the Drawings tab (pending item from the steel-bridge chat's drawing upgrades, item (4))   [display and export only; no computed result changes]
 - **Request:** pending log note of 2026-12-08 from the steel-bridge chat (drawing upgrades carried to the other drawing apps), item (4) "Section fills (Settings toggle Off / Color / Hatch / Color + hatch)"; items (1)–(3), (5) and (7) were done or not needed before. The note is closed by this entry.
 - **What is filled:** the concrete cut by a section. The unit elevation, load diagram and live load lane arrangement sheets are drawn looking ahead station at the bearing line, so the deck slab and the barriers are cut: their closed outlines (Dwg layers `DECK` and `BARR` of `unitDwg`) are filled. Not filled (as the other apps: plans and elevations are not filled): the index, the plan, the elevation along CL bridge, the substructure (seen in elevation beyond the cut), girders and bearings (symbols), the factored load summary tables.

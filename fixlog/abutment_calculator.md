@@ -17910,6 +17910,26 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-subloads-siteclass.mjs`; `tests/smoke/abutment-subloads-exchange.mjs`, `abutment-subloads-pull.mjs`, `abutment-rx-table.mjs`, `bsl-fdx-copies.mjs`, `bsl-inputcheck.mjs`; `node tests/engine/run.mjs abutment-def` (13 passed); `node tests/check-syntax.mjs`.
 - **Other copies:** none (the sender side: fixlog/Bridge Substructure Loading.md SLSC; the definition: fixlog/shared-abutment-def.md ABSC).
 
+## 2026-12-13 — PR: claude/a1213-popout-b4 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/abutment_calculator.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Bridge Abutment Design Calculator</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `markSavedFp();` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'.tab[data-tab]'});
+         SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.col-in,#hdrActs',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
+           css:'html.spPop #appmain{grid-template-columns:minmax(0,1fr)!important}html.spPop body.abDashWide #appmain{grid-template-columns:auto minmax(0,1fr)!important}'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input column and the header toolbar (.col-in, #hdrActs; the grid then gives the output column the full width) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the autosave abutcalc_v1_autosave changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/abutment-popout.mjs`: an arrow after every output tab; the 2 · Load Combinations window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
 ## 2026-12-13 — AB-4: keeper block flexure at the seat and development of its bars (engineer decision 2026-12-13)   [§4: new checks; existing results unchanged]
 - **What:** with the keeper block on (panel I-10), two new checks once the block height h (and, for the seat side, the embedment) is entered:
   - (1) **Flexure of the block at the seat.** AASHTO LRFD 10th Ed. 5.6.3.2.2, with the minimum steel of 5.6.3.3 and φ from the net tensile strain (5.5.4.2); Extreme Event forces take φ = 1.0 (1.3.2.1, as ABKEYPHI).

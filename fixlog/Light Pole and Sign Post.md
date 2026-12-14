@@ -3228,6 +3228,25 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 ## 2026-12-08 — LPVER: verification against published worked examples (note from the steel-bridge chat, 2026-12-08; overnight run)   [no change; item left open]
 - **Searched:** web search for a worked IBC §1807.3.2.1 non-constrained pole embedment example (found references to a Maple Flow flagpole footing sheet (IBC 2018), an Eng-Tips thread, Scribd spreadsheets). The two pages that could be read (aws.webstore.maplesoft.com, www.eng-tips.com) are outside this session's network allowlist; no AASHTO LRFDLTS / FHWA sign-structure example was reached. Nothing pinned; the item stays open in the pending log with what to fetch.
 
+## 2026-12-13 — PR: claude/a1213-popout-b4 (OPOP, pending-log item X-1) — output pop-out windows (shared/popout.js)   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/Light Pole and Sign Post.md, note of 2026-12-10 from the steel-bridge chat (engineer: "make that standard across all my apps"; approved for every tool 2026-12-10), closed.
+- **Where / before / after:**
+  1. After the line (anchor) `<title>Light Pole Pier Designer — Cabled Mast · IBC §1807.3 / ASCE 7</title>` added:
+     ```
+     <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+     ```
+  2. After the line (anchor) `if(lppOutTabValid(LPP_OUT_OLD[t]||t)) switchTab(t); }catch(e){}` added:
+     ```
+       /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
+       if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
+         SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'.grid2>.col-in,header .projbar',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+     ```
+- **Behaviour:** an arrow (↗) after each output tab name opens that tab in a new results-only window (`?popout=<tab>`, any number of them): the input column and the project bar (.grid2 > .col-in, header .projbar) hidden, a "Results window (read only)" banner, the title "<tab> — <tool> (results window)". The window runs the tool's own start-up on what the main window saved, writes nothing to storage (shared/popout.js keeps its writes in memory) and reloads, scroll kept, when the session autosave lpp_session_v1 changes in the main window. The main window is unchanged except the arrows.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/light-pole-popout.mjs`: an arrow after every output tab; the Summary window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
+- **How verified:** the smoke above; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
 ## 2026-12-13 — LP-1a, LP-1c: Save PDF follow-ups (C_f step spaces back; "Key design inputs" table full size in the PDF)   [display only; no computed result changes]
 - **Request:** pending item (overnight run 2026-12-08, LPPDF): (a)/(b) were fixed in shared/report-pdf.js (RPFIX, 2026-12-08, fixlog/shared-report-pdf.md), so this tool's `\;` workaround can go back to `\ ` (LP-1a); (c) on a two-post sign the 4-column "Key design inputs" table was set at 6.2 pt with words broken in the PDF (LP-1c).
 - **LP-1a. Where:** `cfPoleWorkedHTML()`, anchor `D\\sqrt{q_z} = ${fmt(a.D,3)}`. **Before:** `= ${fmt(a.Dsq,2)}\\;${a.Dsq>2.5?'>':'\\le'}\\;2.5`);   // LPPDF: \; (was a "\ " space, …)`. **After:** `= ${fmt(a.Dsq,2)}\\ ${a.Dsq>2.5?'>':'\\le'}\\ 2.5`);   // LP-1a (2026-12-13): back to "\ " spaces …` (the text before LPPDF, #1896). On screen `\ ` and `\;` are near-identical spaces.
