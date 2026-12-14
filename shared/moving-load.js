@@ -106,9 +106,12 @@ function analyze(m,opt){
     for(let t=0;t<=20;t++){const i=idxOf(a+L*t/20);
       let mi=mKey[i];
       if(mi===undefined){mi=mKey[i]=effs.length;effs.push({t:'M',node:i,x:x[i],spans:t===20&&k<ns-1?[k,k+1]:[k]});}
-      const elx=t===20?i-1:i;
-      let vi=vKey[elx];
-      if(vi===undefined){vi=vKey[elx]=effs.length;effs.push({t:'V',el:elx,cutL:t!==20,x:x[i],spans:[k]});}
+      // MLG-1 (2026-12-13): shear effects keyed by element AND side ('L' = cut at the element's left end, 'R' = at its right end).
+      // Before: keyed by element only (vKey[elx]), so in a span <= Lt/12 the right-support row (t = 20) reused the 19/20 point's
+      // effect (same element, cut at its left end) and showed the shear at 0.95L instead of just left of the support.
+      const elx=t===20?i-1:i, vk=elx+(t===20?'R':'L');
+      let vi=vKey[vk];
+      if(vi===undefined){vi=vKey[vk]=effs.length;effs.push({t:'V',el:elx,cutL:t!==20,x:x[i],spans:[k]});}
       rows.push({k,t,x:x[i],mi,vi});
     }}
   // Plate transitions (segment boundaries) as additional output sections
@@ -116,7 +119,7 @@ function analyze(m,opt){
   sb.forEach(b=>{const xb=b[1];if(xb<=1e-6||xb>=Lt-1e-6||sup.some(s=>Math.abs(s-xb)<1e-6))return;
     const i=idxOf(xb);let k=0;while(k<ns-1&&xb>sup[k+1]-1e-9)k++;
     let mi=mKey[i],isNew=false;if(mi===undefined){mi=mKey[i]=effs.length;effs.push({t:'M',node:i,x:x[i],spans:[k]});isNew=true;}
-    let vi=vKey[i];if(vi===undefined){vi=vKey[i]=effs.length;effs.push({t:'V',el:i,cutL:true,x:x[i],spans:[k]});isNew=true;}
+    let vi=vKey[i+'L'];if(vi===undefined){vi=vKey[i+'L']=effs.length;effs.push({t:'V',el:i,cutL:true,x:x[i],spans:[k]});isNew=true;}
     if(isNew)rows.push({k,t:20*(x[i]-sup[k])/m.spans[k],x:x[i],mi,vi,tr:true});
     trans.push({x:x[i],k,mi,vi});});
   rows.sort((a,b)=>a.k-b.k||a.x-b.x); rows.trans=trans;
@@ -126,8 +129,8 @@ function analyze(m,opt){
   if(m.scanM||m.scanV){const spanAt=v=>{let k=0;while(k<ns-1&&v>sup[k+1]-1e-9)k++;return k;};
     (m.scanM||[]).forEach(v=>{const i=idxOf(v);if(mKey[i]!==undefined||supNodes.includes(i))return;
       mKey[i]=effs.length;effs.push({t:'M',node:i,x:x[i],spans:[spanAt(x[i])],scan:true});});
-    if(m.scanV)for(let e=0;e<nn-1;e++){if(vKey[e]!==undefined)continue;
-      vKey[e]=effs.length;effs.push({t:'V',el:e,cutL:true,x:x[e],spans:[spanAt((x[e]+x[e+1])/2)],scan:true});}}
+    if(m.scanV)for(let e=0;e<nn-1;e++){if(vKey[e+'L']!==undefined||vKey[e+'R']!==undefined)continue;   // MLG-1: either side taken = skip, as before
+      vKey[e+'L']=effs.length;effs.push({t:'V',el:e,cutL:true,x:x[e],spans:[spanAt((x[e]+x[e+1])/2)],scan:true});}}
 
   // Influence lines: unit downward load at every node
   const IL=effs.map(()=>new Float64Array(nn)), d=new Float64Array(nd), b=new Float64Array(nf);

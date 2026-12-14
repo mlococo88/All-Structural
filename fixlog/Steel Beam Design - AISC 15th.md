@@ -4333,6 +4333,54 @@ index ea4ace2..89f7db7 100644
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
 
+## 2026-12-13 — branch claude/c1213-sbm (SBM-2) — built-up I-shape C_w from the plates: flanges only   [§4, engineer decision 2026-12-13]
+- **Where:** `resolveSection()`, the H3 built-up block (anchor `pl.Cw=`), its header comment (anchor `User Note; C_w of the flanges only`), and the worked line `Cw:` in `buildSectionTab` (the "Built-up section: properties computed from the plates" list, which also prints in the Report's Section properties section).
+- **Problem:** the built-up block took C_w = I_y h_o²/4 with I_y = 2t_f b_f³/12 + h_w t_w³/12, which includes the web. The web lies on the shear centre and adds no warping. The thin-walled C_w of a doubly symmetric I is the flanges' value, the same one Section Property Calculator gives. The web term overstates C_w and, through r_ts (F2-7), the elastic and inelastic LTB strength (F2-2 to F2-4). The overstatement is ≤ 0.4 % in M_n for ordinary plate girders and up to about 10 % for a thick web with narrow flanges (pending note, 400 random sections). Unconservative before.
+- **Before:** `pl.Cw=pl.Iy*pl.ho*pl.ho/4;` displayed as `C_w = I_y h_o²/4 = … in⁶`.
+- **After:** `pl.Cw=p.tf*Math.pow(p.bf,3)*pl.ho*pl.ho/24;` (with an SBM-2 comment), displayed as `C_w = t_f b_f³ h_o²/24 (flanges only: the web lies on the shear centre and adds no warping; = I_y,flanges h_o²/4) = t_f·b_f³·h_o²/24 = … in⁶`. I_y, r_y, S_y and the r_ts formula (F2-7, √(√(I_y C_w)/S_x), I_y with the web) are unchanged.
+- **Scope:** every built-up I-shape whose C_w is computed from the plates (Built-up ticked, with or without the plate-girder input), unless C_w is entered as an override. Rolled shapes keep the tabulated C_w. Singly symmetric plate input does not exist in this tool (one b_f and one t_f), so no singly symmetric expression was needed. For unequal flanges the thin-wall value would be t_f1 t_f2 b_f1³ b_f2³ h_o² / [12 (t_f1 b_f1³ + t_f2 b_f2³)] (the doubly symmetric case reduces to the formula above).
+- **Governing provision:** AISC 360-16 Sec. F2.2, Eq. F2-7 and its User Note (C_w for doubly symmetric I-shapes); the flanges-only C_w is the thin-walled open-section value for a doubly symmetric I (I_y,flanges h_o²/4; the User Note form with the web excluded).
+- **Check case** (pinned in `tests/engine/sbeam-cw-tfa.test.mjs`): built-up plates d = 24, b_f = 6, t_f = 0.5, t_w = 1.0 in, A992 (F_y 50), L_b = 15 ft, C_b = 1.0.
+  - h_o = 23.5 in; I_y = 2(0.5)(6³)/12 + 23(1³)/12 = 18.000 + 1.917 = 19.917 in⁴; J = 8.167 in⁴; S_x = 153.535 in³; Jc/(S_x h_o) = 0.0022634.
+  - C_w: before 19.917 × 23.5²/4 = **2,749.7 in⁶**; after 0.5 × 6³ × 23.5²/24 = 18.000 × 23.5²/4 = **2,485.1 in⁶** (−9.6 %).
+  - r_ts = √(√(I_y C_w)/S_x): before 1.2346 in, after 1.2038 in. L_r: 156.2 → 152.3 in. L_b = 180 in > L_r, so the elastic range applies (F2-3, F2-4).
+  - F_cr = π²E/(L_b/r_ts)² √(1 + 0.078 Jc/(S_x h_o) (L_b/r_ts)²). Before: L_b/r_ts = 145.80, F_cr = 13.465 × √4.7528 = 29.355 ksi. After: L_b/r_ts = 149.53, F_cr = 12.801 × √4.9470 = 28.473 ksi.
+  - M_n = F_cr S_x: before 29.355 × 153.535/12 = **375.58 kip-ft** (φM_n 338.02); after 28.473 × 153.535/12 = **364.29 kip-ft** (φM_n 327.86), −3.0 %. At L_b = 20 ft: 268.41 → 260.86 kip-ft.
+- **How verified:** `node tests/engine/run.mjs sbeam-cw-tfa` and the affected set (aisc-hss, aisc-w, project-registry, sbeam-batch-grade, sbeam-hss-xlsx, sbeam-hss, sbeam-published, steps-cmpl). The in-app Validation tab's 41 design-example checks (`runDesignExamples`, built-up E.2, E.3, F.14 included) give values identical to before and all pass. `tests/check-syntax.mjs` passes.
+- **Saved data:** no key or format change. A saved built-up project computes the new C_w when loaded.
+- **Other copies:** none. Section Property Calculator already gives the flanges-only value.
+
+## 2026-12-13 — branch claude/c1213-sbm (SBM-3) — tension field option: interior panels take max(φ_v V_n,G2.1, 0.90 V_n,G2.2)   [§4, engineer decision 2026-12-13]
+- **Where:** `shearTFA(p,stiff,sh)` (anchor `const VnUse=Math.max(Vn,sh.Vn);`), `designAll` TFA block (anchor `cI=D.tfa.phiVnInt`), the Shear Vₓ check row (anchor `ref:ti&&D.tfa.usesTFA?`), `tfaBlock` (the φV_n line and a new hint), and the stiffener-spacing hint (anchor `is used for interior panels (the larger`).
+- **Problem:** the option took φV_n = 0.90 × max(V_n,G2.1, V_n,G2.2) for interior panels. For a rolled I-shape that meets G2.1(a), G1 gives G2.1 φ_v = 1.00. G2.2 is an optional method with φ_v = 0.90. Interior panels therefore came out 10 % below the end panels, and below G2.1(a) with no stiffeners at all. Conservative before.
+- **Before:**
+  ```js
+  return{applies:true,…,VnTFA:Vn,eq,Vn:VnUse,phi:0.90,usesTFA:Vn>sh.Vn,a:stiff.a};
+  …
+  const cE=C.shearX.phi*C.shearX.Vn,cI=D.tfa.phi*D.tfa.Vn,dE=ve/cE,dI=xi!=null?vi/cI:0;
+  ```
+  displayed as `φV_n = 0.90 × max(V_n,G2.1, V_n,G2.2)`.
+- **After:**
+  ```js
+  const phiG21=sh.phi*sh.Vn,phiG22=0.90*Vn,phiVnInt=Math.max(phiG21,phiG22);
+  return{applies:true,…,VnTFA:Vn,eq,Vn:VnUse,phi:0.90,phiG21,phiG22,phiVnInt,usesTFA:phiG22>phiG21,a:stiff.a};
+  …
+  const cE=C.shearX.phi*C.shearX.Vn,cI=D.tfa.phiVnInt,dE=ve/cE,dI=xi!=null?vi/cI:0;
+  ```
+  - Displayed as `φV_n = max(φ_v V_n,G2.1, 0.90 V_n,G2.2) = max(φ_v × V_n,G2.1, 0.90 × V_n,G2.2) = max(…) = …`.
+  - A new hint states the rule: "Each method takes its own resistance factor (§G1): φ_v of §G2.1 is … here (1.00 for a rolled I-shape meeting §G2.1(a), otherwise 0.90), §G2.2 uses 0.90; interior panels take the larger φV_n (SBM-3)."
+  - The check row's reference is "G2.2 (…)" only when G2.2 governs, and its detail reads "G2.1 governs" otherwise.
+  - The spacing hint reads "the larger φV_n: φ_v V_n by §G2.1 with its own φ_v, or 0.90 V_n by §G2.2".
+- **Governing provision:** AISC 360-16 Sec. G1 (φ_v = 0.90 except G2.1(a)), G2.1(a) (rolled I, h/t_w ≤ 2.24√(E/F_y): φ_v = 1.00, C_v1 = 1.0), G2.2 (tension field action, Eqs. G2-6 to G2-8).
+- **Check case** (pinned): W24X62, A992, a = 60 in, tension field action on.
+  - Section: h/t_w = 50.1 ≤ 2.24√(E/F_y) = 53.9, so G2.1(a) applies: φ_v = 1.00, C_v1 = 1.0. V_n,G2.1 = 0.6 F_y A_w C_v1 = 0.6(50)(23.7 × 0.43)(1.0) = 305.73 kip.
+  - G2.2: a/h = 60/21.54 = 2.785, k_v = 5.645, 1.10√(k_v E/F_y) = 62.9 ≥ 50.1, so G2-6 applies: V_n,G2.2 = 0.6 F_y A_w = 305.73 kip.
+  - Interior panels: before 0.90 × max(305.73, 305.73) = **275.2 kip**; after max(1.00 × 305.73, 0.90 × 305.73) = max(305.73, 275.16) = **305.7 kip** (+11.1 %). End panels 305.7 kip (unchanged).
+- **Unchanged:** every section whose G2.1 φ_v is 0.90 (built-up, or rolled not meeting G2.1(a)): max(0.90 V_n,G2.1, 0.90 V_n,G2.2) = 0.90 max(…), as before (pinned on the plate girder 2PL2×14 + PL½×62, a = 150 in). The TFA option off is unchanged.
+- **How verified:** as SBM-2 above.
+- **Saved data:** no key or format change.
+- **Other copies:** none.
+
 ## 2026-12-13 — SBVER3 (SBM-1): checked against AISC Design Examples V16.0 F.7B, F.8B, H.1B and I.1   [test and pending log only; no computed result changes]
 - **Source:** AISC Design Examples, V16.0 Companion, Vol. 1 (local PDF): F.7B (pp. F-34 to F-36), F.8B (pp. F-39 to F-41), H.1B (pp. H-4, H-5), I.1 (pp. I-4 to I-12), LRFD. Numbers only.
 - **Where:** `tests/engine/sbeam-published.test.mjs`, four tests after the anchor `Added 2026-12-13 (SBM-1)`; functions `flexFor`, `compStrength`, `compositeMn`, `ilbCalc`, `studQn` (tool code unchanged).
