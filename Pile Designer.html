@@ -16954,17 +16954,11 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
    subsections, contents with page numbers and "see §" links (shared/report-pdf.js, as Steel / PS Bridge PDFX, Retaining Wall RWPDF);
    display only: no computed value, no saved data, no localStorage key. PD-3 (2026-12-13): shared/report-pdf.js (RPFIX, 2026-12-08)
    draws the charts' <img src="data:image/svg+xml,…"> as vectors and writes the characters its fonts lack with stand-ins itself, so this
-   tool's chart copy (pdpdfModel) and its stand-in list were removed. One stand-in stays: this tool writes the subscript y as ᵧ (U+1D67,
-   the subscript gamma: Unicode has no subscript y), which the shared list writes as γ; in the PDF copy only it is written as y (Fᵧ → Fy). */
-function pdpdfText(v) {   // every string of a model copy with ᵧ written as y (objects and arrays copied, nothing else changed)
-  if (typeof v === "string") return v.replace(/\u1d67/g, "y");
-  if (Array.isArray(v)) return v.map(pdpdfText);
-  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = pdpdfText(v[k]); return o; }
-  return v;
-}
+   tool's chart copy (pdpdfModel) and its stand-in list were removed. YSUB (2026-12-13): the last one (ᵧ written as y) moved to the
+   shared file too, so the model goes to the PDF writer as it is. */
 function pdpdfAttach(box, model, I) {
   if (!window.SharedReportPdf || !box || !model) return;
-  try { SharedReportPdf.attach(box, pdpdfText(model), { file: (String((I && I.projName) || "").trim() || "pile-design") + "-report" }); } catch (e) { console.error(e); }
+  try { SharedReportPdf.attach(box, model, { file: (String((I && I.projName) || "").trim() || "pile-design") + "-report" }); } catch (e) { console.error(e); }
 }
 /* PDRX (2026-11-02): Print from any output tab. pdrPrintPrep() shows the Report output tab for the print only (the data-otab-active
    attribute; the remembered output tab, micropile_lrfd_outTab_v1, is not written) and mounts the Report now, so shared/report.js's own

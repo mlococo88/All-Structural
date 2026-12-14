@@ -115,5 +115,5 @@ test('report-pdf: FALLBACK covers the missing glyphs with characters the embedde
     assert.ok(!inAll(ch), `${ch} is not in the fonts (a fallback is used only where the font has no glyph)`);
     for (const c of to) assert.ok(inAll(c), `${ch} -> ${to}: ${c} is in every embedded face`); }
   assert.ok(inAll('ₑ') && inAll('ₓ'), 'ₑ and ₓ are in the fonts (no fallback needed)');
-  assert.equal(LY.FALLBACK['⇒'], '→'); assert.equal(LY.FALLBACK['∥'], '||'); assert.equal(LY.FALLBACK['ₙ'], 'n'); assert.equal(LY.FALLBACK['ᵧ'], 'γ');
+  assert.equal(LY.FALLBACK['⇒'], '→'); assert.equal(LY.FALLBACK['∥'], '||'); assert.equal(LY.FALLBACK['ₙ'], 'n'); assert.equal(LY.FALLBACK['ᵧ'], 'y');   // YSUB: the tools' subscript y
 });

@@ -22163,3 +22163,8 @@ index c74202e..b092352 100644
 - **Governing provision:** none changed; no [CALC] item. **Check case:** as above. **How verified:** `node tests/engine/run.mjs pile-published` (4 pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
 - **Not compared:** §9.4 CPT and load test, §9.5 Nordlund (not in the tool), §9.6 GROUP pile loads.
+
+## 2026-12-13 — YSUB: the last Save PDF stand-in (`pdpdfText`, ᵧ as y) removed, now done by shared/report-pdf.js   [display only (PDF text); no computed result changes]
+- **Where:** `Pile Designer.html`, the PDPDF comment and `pdpdfAttach()`. **Before:** `function pdpdfText(v) { if (typeof v === "string") return v.replace(/\u1d67/g, "y"); … }` and `SharedReportPdf.attach(box, pdpdfText(model), {`. **After:** `pdpdfText` removed; `SharedReportPdf.attach(box, model, {`; the comment says the stand-in moved to the shared file (fixlog/shared-report-pdf.md YSUB: FALLBACK ᵧ → y).
+- **Check case:** `node tests/smoke/pile-report-pdf.mjs --keep <dir>`: the three PDFs' text identical to the PD-3 PDFs (Fyc, Fyb, Fy·A; 25 / 19 / 8 pages), 0 warnings.
+- **Governing provision / formulas / units / saved data:** none changed.
