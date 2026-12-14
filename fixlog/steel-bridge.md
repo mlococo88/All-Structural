@@ -15135,3 +15135,18 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Left sidewalk 7'-2" x 8" with a fence at 6" from the deck edge on a 1'-6" barrier (default project): the fence shows a 2" post on a
   6" plate on the barrier top, three rails on its deck side and the mesh; the callout's tip on the post top, the 6" / 1'-0" chain and
   the other callouts as before.
+
+## 2026-12-14 — DWNAV — Drawings tab: previous / next sheet buttons beside the preview's zoom buttons   [UI only; no result changes]
+### Problem
+- Engineer (2026-12-14): "Next to the +-, I want a sheet navigation button, up and down to move to the next sheet". The preview had only
+  +, − and Fit (shared/dxf.js `viewer`); another sheet was picked in the Sheet list or the sheet index.
+### Where / before / after
+- `ui/drawings.js` `render`, after `S.viewer = VW;` (new block, DWNAV): `const ix = sh.indexOf(cur), btns = host.querySelector('.dwg-box
+  .sdx-btns');` and, where the viewer's buttons are there, two buttons cloned from its first button (same style; `data-sdx` removed,
+  `data-dnav` −1 / 1), after a 6 px gap: "▲" (aria-label "Previous sheet") and "▼" ("Next sheet"); the title names the target sheet
+  (`Next sheet: 3. FRAMING PLAN`). A click calls `set('sheet', to.id)`, as picking it in the Sheet list does (the kept view of that sheet,
+  KEEPV). At the first sheet ▲, at the last ▼, is disabled (opacity 0.4). The shared viewer (shared/dxf.js) is unchanged.
+- New smoke `tests/smoke/steel-bridge-drawings-nav.mjs`.
+### Check case (`tests/smoke/steel-bridge-drawings-nav.mjs`, built-in project, 22 sheets)
+- Sheet 1: buttons +, −, Fit, ▲ (disabled), ▼. ▼: sheet 2 (Sheet list and index row follow); ▲: sheet 1. Sheet 22 (picked in the list):
+  ▼ disabled, ▲ shows sheet 21. 0 console errors.
