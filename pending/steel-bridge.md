@@ -31,7 +31,7 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 - 2026-12-10 (engineer): the Revit export was run in Revit and worked (flat placement). Not yet tried: the export with the Bridge Geometry placement (alignment / profile / cross slope from Bridge Geometry, DKG); the next Revit test is that one.
 - Design-basis manual as a report appendix (F-11): built 2026-12-09 (DBAS, generated from the report's own sections; engineer: "build from the app", the old manual text not ported).
 - MassDOT 3.5.3.11 Case II applies to the sidewalk beams' flexure and shear only (MDSW2, 2026-12-15); the transverse and bearing stiffeners and the bearing reactions are Strength I only (a note in the tool). Ask the engineer if Case II should also reach them.
-- Deck: Extreme Event II overhang (A13.4; engineer 2026-12-15: barrier test level, R_w, L_c, M_c entered per project) and minimum reinforcement 5.6.3.3 (γ3 0.67 for A615 Gr 60 by default, A706 0.75 as an option). Rating headway (MBE30) and NRL (reference only) done 2026-12-15.
+- Deck DK8 (DKEE, 2026-12-15): the barrier is entered per project; Design Case 2 (vertical collision force) is not checked (engineer: concrete barriers). The same barrier is used on both deck edges; ask the engineer if per-side barriers are needed. The top-bar development at the barrier face is not checked.
 - Blocked on documents (§2): RIDOT / CTDOT / MassDOT standard details (GD38 (e)).
 
 ## From the archived ST-Girder / GirderDetail apps (moved from PENDING.md)

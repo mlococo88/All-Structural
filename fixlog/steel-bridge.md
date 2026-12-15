@@ -15300,3 +15300,58 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   −2167.06 kip-ft (H = 52 ft) → −2083.48 kip-ft (H = 30 ft); RF 0.863 → 0.897 (negative flexure, 6.10.8 compression flange, x = 250.01
   ft); rated load 34.51 → 35.90 tons.
 - Vehicles other than the lane-type model: unchanged (their `multi` is the shared preset's, off for the legal trucks).
+## 2026-12-15 — DKMR — Deck: DK7 minimum reinforcement of the transverse bars (AASHTO LRFD 5.6.3.3)   [CALCULATION CHANGE, CLAUDE.md §4: a new check]
+### Where
+- `engine/deck.js`: new `G3`, `G1`, `specOf`, `minAll(o)`, `minSteps(steps, M)`, `minCheck(M)` (before `function calc(P) {`); in `calc`:
+  `const MR = minAll({ bays, oh, D, ts, fr: CR.fr, lam: CR.lam, fc });` after the `crackAll` line, `minSteps(steps, MR);` after
+  `crackSteps(steps, CR);`, `checks.push(minCheck(MR));` after the DK5 / DK6 push, `mr: MR` in the result; a warning when F_yr ≠ 60 ksi;
+  `topics`: 'mr' and one topic per section (`mrp<i>`, `mrn<i>`, `mrohL`, `mrohR`).
+- New optional input `P.deckDesign.rebarSpec` ('A615' | 'A706'; absent = A615; not in DEF, so older projects export byte-identical).
+- `ui/deck.js`: the select "Transverse bars, ASTM (5.6.3.3)" (`#dk_rebarSpec`), `onChange` stores the string, the DK7 table `mrSec(R)`
+  (`#dk-mr`), `marks` marks NG DK7 steps; the "Not checked here" note no longer lists 5.6.3.3.
+- `report/builders.js`: sub-section `mr` "DK7 Minimum reinforcement of the transverse bars (Art. 5.6.3.3)"; the checks note.
+- `report/summary.js` DECK_COL `what: 'DK1–DK7'`; `ui/tips.js` tip `dk_rebarSpec`.
+### Before / after
+- Before: minimum reinforcement not checked (stated on the tab and in the report).
+- After: at each section of DK1 to DK3 (each bay +M and −M, each overhang): φM_n ≥ M_req = min(M_cr, 1.33 M_u),
+  M_cr = γ3 (γ1 f_r) S_c, γ1 = 1.6, γ3 = 0.67 (A615 Grade 60, default; engineer 2026-12-15) or 0.75 (A706 Grade 60),
+  S_c = 12 t_s²/6 per foot (structural slab), f_r = 0.24 λ √f′c as DK6. One check DK7, the largest M_req / φM_n.
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. 5.6.3.3, Eq. 5.6.3.3-1 (non-prestressed: no f_cpe term, S_nc = S_c); Art. 5.4.2.6 (f_r).
+### Check case (`tests/engine/sb-deck-minreinf.test.mjs`)
+- 5 girders at 9 ft, 8.5 in slab, f′c 4 ksi, w_c 0.150 kcf (λ 1.0), #5 at 6 in top and bottom:
+  f_r = 0.24√4 = 0.48 ksi; S_c = 12(8.5²)/6 = 144.5 in³/ft; M_cr = 0.67(1.6)(0.48)(144.5)/12 = 6.196 kip-ft/ft (A706: 6.936).
+  - +M: M_u 12.262, 1.33 M_u 16.309, M_req 6.196, φM_n 18.777, ratio 0.330.
+  - −M: M_u 11.337, M_req 6.196, φM_n 14.592, ratio 0.425 (governs with the overhangs, M_u 9.670, same bars).
+- Default project (8 in slab): M_cr = 0.67(1.6)(0.48)(128)/12 = 5.489 kip-ft/ft; DK7 0.416 OK (−M, φM_n 13.197).
+- 10 in slab, #4 at 18 in bottom: M_cr governs and exceeds φM_n: DK7 NG.
+- Effect: a project with the deck design on gets one more check (DK7) in the Deck tab, the report and the Summary verdict.
+
+## 2026-12-15 — DKEE — Deck: DK8 Extreme Event II of the overhang, barrier collision (AASHTO LRFD A13.4.2, Design Case 1)   [CALCULATION CHANGE, CLAUDE.md §4: a new check]
+### Where
+- `engine/deck.js`: new `EEK`, `eeIn`, `mAt`, `eeAll(o)`, `eeSteps`, `eeCheck` (before `function calc(P) {`); in `calc`:
+  `const EE = eeAll({ D, oh, xneg });` after the DK7 line, `eeSteps(steps, EE);`, `if (EE.ok && EE.g) checks.push(eeCheck(EE));`,
+  `ee: EE` in the result, warnings (partly entered; a traffic face not on the overhang); `topics`: 'ee' and one per section.
+- New optional inputs `P.deckDesign.eeTL` (label), `eeRw` (kip), `eeLc` (ft), `eeMc` (kip-ft/ft), `eeH` (in): not in DEF; blank = no key.
+- `ui/deck.js`: the inputs on the Deck design card; `onChange` (blank deletes the key, eeTL a string); `eeSec(R)` (`#dk-ee`; "Not checked"
+  without the barrier); `marks`; the "Not checked here" note.
+- `report/builders.js`: sub-section `ee`; the notes of the checks table and the Overhangs sub-section. `report/summary.js` 'DK1–DK8'.
+  `ui/tips.js`: five tips.
+### Before / after
+- Before: the Extreme Event II collision cases of the overhang were not checked (stated).
+- After, where R_w, L_c, M_c and H are entered (engineer decisions 2026-12-15):
+  - sections: the inside face of the barrier (x_f from the deck edge, X = 0) and the exterior girder's negative-moment design section
+    (o_h − x_neg/12 from the deck edge), spread at 45°: L_x = L_c + 2H + 2X, M_coll = M_c (L_c + 2H)/L_x, T = R_w/L_x;
+  - M_u = M_coll + M_DC + M_DW (the overhang's own dead load outboard of the section at 1.0; no live or pedestrian load);
+  - M_u/M_n + T/(A_s f_y) ≤ 1.0, φ = 1.0, M_n and A_s of the top bars (as DK3). Design Case 2 (vertical force) not checked.
+  - Not entered: no DK8; the results are exactly as before.
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. A13.4.1, A13.4.2, Eq. A13.4.2-1; Table 3.4.1-1 (Extreme Event II); Art. 1.3.2.1 (φ = 1.0).
+### Check case (`tests/engine/sb-deck-ee2.test.mjs`)
+- Default bridge with an 8.5 in slab, #5 at 6 in top bars (clear cover 2.5 in), barrier TL-4: R_w 120 kip, L_c 10 ft, M_c 17 kip-ft/ft, H 34 in.
+  L_c + 2H = 10 + 2(2.833) = 15.667 ft; M_n = 16.213 kip-ft/ft, A_s f_y = 0.62(60) = 37.20 kip/ft.
+  - Barrier face (1.500 ft from the edge): M_coll = 17.000, T = 120/15.667 = 7.660 kip/ft, M_DC+DW = 0.420, M_u = 17.420 kip-ft/ft;
+    17.420/16.213 + 7.660/37.20 = 1.074 + 0.206 = 1.280 NG.
+  - Design section (2.917 ft from the edge, X = 1.417 ft): L_x = 18.500 ft, M_coll = 17(15.667)/18.5 = 14.396, T = 6.486,
+    M_DC+DW = 1.344, M_u = 15.740; 15.740/16.213 + 6.486/37.20 = 0.971 + 0.174 = 1.145 NG.
+- Default project (8 in slab), same barrier: 1.394 NG at the barrier face (shown on the Deck tab).

@@ -62,10 +62,10 @@
   const GROUPS = [...new Set(COLS.map(c => c.grp))];
   /* DK (2026-11-23): the deck slab design (engine/deck.js; the bridge's deck, not a girder's) joins the verdict only where the project has it
      switched on (P.deckDesign.on). It is not a column of the girder table: deckOf(P) -> null (off), or { R, cells, st, gov } with one cell per
-     check DK1–DK6 (a ratio over 1.0: fail; DK4 to DK6 with their demand / limit pair dem, cap, DKTS 2026-11-24), or one REVIEW cell when its inputs are in error. overall() counts those cells once for the bridge
+     check DK1–DK8 (a ratio over 1.0: fail; DK4 to DK8 with their demand / limit pair dem, cap, DKTS 2026-11-24), or one REVIEW cell when its inputs are in error. overall() counts those cells once for the bridge
      (after at least one girder module has run, so that the verdict is never the deck's alone) and returns them as .deck. DECK_COL / DECK_G:
      the column and "girder" of such a cell where a governing check is named (tab 'dk'). A project without deck design: nothing changes. */
-  const DECK_COL = { id: 'deck', grp: 'Deck', head: 'Deck slab', short: 'Deck', tab: 'dk', what: 'DK1–DK6' }, DECK_G = { gi: 0, label: 'bridge deck', deck: true, cells: {} };
+  const DECK_COL = { id: 'deck', grp: 'Deck', head: 'Deck slab', short: 'Deck', tab: 'dk', what: 'DK1–DK8' }, DECK_G = { gi: 0, label: 'bridge deck', deck: true, cells: {} };
   function deckOf(P) {
     const DK = W().SBDDeck; if (!DK || !DK.isOn || !DK.isOn(P)) return null;
     let R; try { R = DK.calc(P); } catch (e) { R = { on: true, err: 'Calculation error: ' + (e && e.message) }; }
