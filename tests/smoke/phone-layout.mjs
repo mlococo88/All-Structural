@@ -29,7 +29,7 @@ const TOOLS = {
   // aci: the rebar calculator. Its standalone file was retired 2026-11-05 (RBRT; now a redirect page): the same app is checked in the
   // Development & Splice tab of Concrete Beam Capacity (#dev), its tab buttons found and clicked inside that frame (frame).
   aci: { file: 'Concrete Beam Capacity.html', hash: '#dev', frame: '#suite-frame-dev', tabs: '[role=tab], .tab-btn, .itab, .tab, [data-tab]', wait: 6000, tabWait: 600 },
-  bpad: { file: 'BasePlateAnchorDesigner.html', tabs: '[role=tab], .tab-btn, .itab, .tab, [data-tab], .otab', wait: 5000, tabWait: 800 },
+  bpad: { file: 'BasePlateAnchorDesigner.html', tabs: '[role=tab], .tab-btn, .itab, .tab, [data-tab], .otab, #tabBar button[data-bppop]', wait: 5000, tabWait: 800 },
   sf: { file: 'Spread Footing.html', tabs: '#sfdInTabs .sfdInTab, #tabbar button, #sfdDashTgl', wait: 3000, tabWait: 800 },   // SFDC (2026-11-03): the dashboard's Hide / Show checks button too
   lp: { file: 'Light Pole and Sign Post.html', tabs: '#lppInTabs .lppInTab, #tabBar button, #lppDashTgl', wait: 3000, tabWait: 800 },   // LPDC (2026-11-03): with the check summary's Hide / Show checks button
   index: { file: 'index.html', tabs: '#root>div>header+div>nav>button', wait: 8000, tabWait: 1200 },
