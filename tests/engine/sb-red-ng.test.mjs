@@ -62,8 +62,8 @@ test('SBNG-DK: Deck tab, every NG check row links to a red step; passing and not
   assert.ok([...M.values()].every(v => v === 'fail'));
   for (const c of ng.checks) if (!c.ok) assert.ok(M.get(c.step) === 'fail' && shown.has(c.step), `${c.id} → ${c.step}`);
   for (const id of red) assert.ok(shown.has(id), `${id}: a shown step`);
-  eq(ng.checks.filter(c => !c.ok).map(c => c.id), ['DK1', 'DK2', 'DK3', 'DK4', 'DK5', 'DK6']);
-  eq(red, ['dk.crn1.fl', 'dk.crn1.s', 'dk.crohL.fl', 'dk.crohL.s', 'dk.crohR.fl', 'dk.crohR.s', 'dk.crp1.fl', 'dk.crp1.s', 'dk.distR', 'dk.neg.r', 'dk.ohL.cap.r', 'dk.ohR.cap.r', 'dk.pos.r', 'dk.ts.bl.rA', 'dk.ts.tl.rA', 'dk.ts.tl.rs']);
+  eq(ng.checks.filter(c => !c.ok).map(c => c.id), ['DK1', 'DK2', 'DK3', 'DK4', 'DK5', 'DK6', 'DK7']);   // DK7: DKMR (2026-12-15)
+  eq(red, ['dk.crn1.fl', 'dk.crn1.s', 'dk.crohL.fl', 'dk.crohL.s', 'dk.crohR.fl', 'dk.crohR.s', 'dk.crp1.fl', 'dk.crp1.s', 'dk.distR', 'dk.mrn1.r', 'dk.mrohL.r', 'dk.mrohR.r', 'dk.mrp1.r', 'dk.neg.r', 'dk.ohL.cap.r', 'dk.ohR.cap.r', 'dk.pos.r', 'dk.ts.bl.rA', 'dk.ts.tl.rA', 'dk.ts.tl.rs']);
   assert.ok(!M.has('dk.ts.bl.rs') && !M.has('dk.ts.tt.rA'), 'a passing part of an NG set, a passing set: not marked');
   // the rendered <li>: red with one NG tag; a passing test step without a class; the value line unchanged by the marking
   const li = id => DU.stepLi(ng.steps.find(s => s.id === id), M);

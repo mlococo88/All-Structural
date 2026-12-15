@@ -15300,3 +15300,29 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   −2167.06 kip-ft (H = 52 ft) → −2083.48 kip-ft (H = 30 ft); RF 0.863 → 0.897 (negative flexure, 6.10.8 compression flange, x = 250.01
   ft); rated load 34.51 → 35.90 tons.
 - Vehicles other than the lane-type model: unchanged (their `multi` is the shared preset's, off for the legal trucks).
+## 2026-12-15 — DKMR — Deck: DK7 minimum reinforcement of the transverse bars (AASHTO LRFD 5.6.3.3)   [CALCULATION CHANGE, CLAUDE.md §4: a new check]
+### Where
+- `engine/deck.js`: new `G3`, `G1`, `specOf`, `minAll(o)`, `minSteps(steps, M)`, `minCheck(M)` (before `function calc(P) {`); in `calc`:
+  `const MR = minAll({ bays, oh, D, ts, fr: CR.fr, lam: CR.lam, fc });` after the `crackAll` line, `minSteps(steps, MR);` after
+  `crackSteps(steps, CR);`, `checks.push(minCheck(MR));` after the DK5 / DK6 push, `mr: MR` in the result; a warning when F_yr ≠ 60 ksi;
+  `topics`: 'mr' and one topic per section (`mrp<i>`, `mrn<i>`, `mrohL`, `mrohR`).
+- New optional input `P.deckDesign.rebarSpec` ('A615' | 'A706'; absent = A615; not in DEF, so older projects export byte-identical).
+- `ui/deck.js`: the select "Transverse bars, ASTM (5.6.3.3)" (`#dk_rebarSpec`), `onChange` stores the string, the DK7 table `mrSec(R)`
+  (`#dk-mr`), `marks` marks NG DK7 steps; the "Not checked here" note no longer lists 5.6.3.3.
+- `report/builders.js`: sub-section `mr` "DK7 Minimum reinforcement of the transverse bars (Art. 5.6.3.3)"; the checks note.
+- `report/summary.js` DECK_COL `what: 'DK1–DK7'`; `ui/tips.js` tip `dk_rebarSpec`.
+### Before / after
+- Before: minimum reinforcement not checked (stated on the tab and in the report).
+- After: at each section of DK1 to DK3 (each bay +M and −M, each overhang): φM_n ≥ M_req = min(M_cr, 1.33 M_u),
+  M_cr = γ3 (γ1 f_r) S_c, γ1 = 1.6, γ3 = 0.67 (A615 Grade 60, default; engineer 2026-12-15) or 0.75 (A706 Grade 60),
+  S_c = 12 t_s²/6 per foot (structural slab), f_r = 0.24 λ √f′c as DK6. One check DK7, the largest M_req / φM_n.
+### Governing provision
+- AASHTO LRFD 10th Ed. Art. 5.6.3.3, Eq. 5.6.3.3-1 (non-prestressed: no f_cpe term, S_nc = S_c); Art. 5.4.2.6 (f_r).
+### Check case (`tests/engine/sb-deck-minreinf.test.mjs`)
+- 5 girders at 9 ft, 8.5 in slab, f′c 4 ksi, w_c 0.150 kcf (λ 1.0), #5 at 6 in top and bottom:
+  f_r = 0.24√4 = 0.48 ksi; S_c = 12(8.5²)/6 = 144.5 in³/ft; M_cr = 0.67(1.6)(0.48)(144.5)/12 = 6.196 kip-ft/ft (A706: 6.936).
+  - +M: M_u 12.262, 1.33 M_u 16.309, M_req 6.196, φM_n 18.777, ratio 0.330.
+  - −M: M_u 11.337, M_req 6.196, φM_n 14.592, ratio 0.425 (governs with the overhangs, M_u 9.670, same bars).
+- Default project (8 in slab): M_cr = 0.67(1.6)(0.48)(128)/12 = 5.489 kip-ft/ft; DK7 0.416 OK (−M, φM_n 13.197).
+- 10 in slab, #4 at 18 in bottom: M_cr governs and exceeds φM_n: DK7 NG.
+- Effect: a project with the deck design on gets one more check (DK7) in the Deck tab, the report and the Summary verdict.

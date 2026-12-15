@@ -111,7 +111,7 @@ test('not entered, not required, f_ss over 0.60 f_y', () => {
 
 test('steps: every check links to a step with its ratio; every step is in a topic; TeX-free labels; references cite the 10th Edition', () => {
   const R = DK.calc(hand({ barLongTop: 0.2, sLongTop: 12, barLongBot: 0.31, sLongBot: 9 }));
-  assert.deepEqual([...R.checks.map(c => c.id)], ['DK1', 'DK2', 'DK3', 'DK4', 'DK5', 'DK6']);
+  assert.deepEqual([...R.checks.map(c => c.id)], ['DK1', 'DK2', 'DK3', 'DK4', 'DK5', 'DK6', 'DK7']);
   R.checks.forEach(c => { const s = R.steps.find(q => q.id === c.step); assert.ok(s, c.step); if (c.id !== 'DK6' || c.r > 0) assert.ok(Object.is(s.value, c.r), c.id); assert.match(c.ref, /^AASHTO LRFD 10th Ed\. /);
     if (c.Mu == null) { assert.ok(c.dem && c.cap, c.id); assert.ok(isFinite(c.dem.v) && isFinite(c.cap.v)); } });
   const G = W.SharedSteps.group(R.steps, DK.topics(DK.metaOf(R.steps)), { strip: /^dk\./ });
@@ -128,17 +128,17 @@ const FILES = ['units.js', 'steps.js', 'vehicles.js', 'moving-load.js', 'lldf.js
 test('Summary card: DK4 to DK6 show their demand and limit (before: —); report: DK5 / DK6 tables, every link resolves', () => {
   const WR = loadShared(...FILES), RB = WR.SBDReportBuild, SM = WR.SBDSummary;
   const P = WR.SBDModel.defaultProject(); P.project.name = 'Made-up Creek Bridge'; P.deckDesign = { on: true, sTop: 5, barLongTop: 0.2, sLongTop: 12, barLongBot: 0.31, sLongBot: 9 };
-  const d = SM.deckOf(P); assert.deepEqual([...d.cells.map(q => q.id)], ['DK1', 'DK2', 'DK3', 'DK4', 'DK5', 'DK6']);
+  const d = SM.deckOf(P); assert.deepEqual([...d.cells.map(q => q.id)], ['DK1', 'DK2', 'DK3', 'DK4', 'DK5', 'DK6', 'DK7']);
   d.cells.slice(3).forEach(q => assert.ok(q.dem && q.cap, q.id));
   WR.document = { getElementById: () => true, head: { appendChild() {} }, createElement: () => ({}) };
   const card = WR.SBDDeckUI.summaryCard(d, true), rows = card.split('<tr>').slice(2);
-  assert.equal(rows.length, 6); rows.slice(3).forEach((r, i) => assert.ok(!/<td>—<\/td>/.test(r), `row ${i + 4}: ${r}`));
+  assert.equal(rows.length, 7); rows.slice(3).forEach((r, i) => assert.ok(!/<td>—<\/td>/.test(r), `row ${i + 4}: ${r}`));
   assert.match(rows[3], /A<sub>s,d<\/sub> 0\.415/); assert.match(rows[4], /s<sub>max<\/sub>|A<sub>s<\/sub>/); assert.match(rows[5], /s<sub>max<\/sub>|0\.60 f<sub>y<\/sub>/);
   const B = WR.SBDReportData.compute(P, 0, { src: 'analysis', want: { dk: true, loads: true, proj: true } });
   for (const detail of ['gov', 'all']) { const Mx = RB.model(B, { detail }), doc = WR.SharedReport.build(Mx), txt = WR.SharedReport.text(doc);
     assert.deepEqual(J(doc.unresolved), [], detail + ': unresolved'); assert.deepEqual(J(doc.dup), [], detail + ': duplicate keys'); assert.ok(!/NaN|undefined|\[object|§\?/.test(txt), detail + ': text clean');
     assert.ok(txt.includes('DK5 Shrinkage and temperature reinforcement (Art. 5.10.6)') && txt.includes('DK6 Crack control of the transverse bars (Art. 5.6.7, Service I)'));
-    const s = Mx.sections.find(q => q.id === 'dk'); assert.deepEqual([...s.subs.map(q => q.id)], ['gov', 'in', 'bay', 'oh', 'dist', 'ts', 'cr', 'steps']); }
+    const s = Mx.sections.find(q => q.id === 'dk'); assert.deepEqual([...s.subs.map(q => q.id)], ['gov', 'in', 'bay', 'oh', 'dist', 'ts', 'cr', 'mr', 'steps']); }
   // a longitudinal set not entered: "Not checked: bars not entered" in the DK5 table
   const P2 = WR.SBDModel.defaultProject(); P2.deckDesign = { on: true }; const M2 = RB.model(WR.SBDReportData.compute(P2, 0, { src: 'analysis', want: { dk: true } }), { detail: 'gov' });
   assert.ok(JSON.stringify(M2.sections.find(q => q.id === 'dk').subs.find(q => q.id === 'ts')).includes('Not checked: bars not entered'));

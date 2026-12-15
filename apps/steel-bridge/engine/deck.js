@@ -8,7 +8,8 @@
    flexural resistance 5.6.3.2 with phi of 5.5.4.2, overhang wheel 3.6.1.3.1 on the strip of Table 4.6.2.1.3-1, distribution
    reinforcement 9.7.3.2; since 2026-11-24 (DKTS / DKCR, engineer request) shrinkage and temperature reinforcement 5.10.6 (DK5) and crack
    control 5.6.7 of the transverse bars at Service I (DK6), worked in tsOf / crackAll below. Not checked (stated on the tab and in the
-   report): the Extreme Event II collision cases of the overhang (A13.4), minimum reinforcement (5.6.3.3), maximum spacing 5.10.3.2.
+   report): the Extreme Event II collision cases of the overhang (A13.4), maximum spacing 5.10.3.2. Since 2026-12-15 (DKMR) minimum
+   reinforcement 5.6.3.3 of the transverse bars (DK7, minAll below).
 
    Inputs. Nothing the project already holds is asked again:
      girder spacings          xs.bays (Cross-section tab): each different spacing is designed, the largest M_u governs
@@ -26,7 +27,8 @@
        xnegAuto (true: b_f/4), xneg (entered design section, in),
        barLongTop, sLongTop, barLongBot, sLongBot (DKL, 2026-11-24: the LONGITUDINAL bars, parallel to the girders: area of one bar in^2 and
        spacing in; OPTIONAL and not in DEF: absent in every project saved before, which reads as "not entered"),
-       exposure (DKCR, 2026-11-24: the crack control exposure condition of 5.6.7, 1 | 2; OPTIONAL and not in DEF: absent reads as Class 1) }
+       exposure (DKCR, 2026-11-24: the crack control exposure condition of 5.6.7, 1 | 2; OPTIONAL and not in DEF: absent reads as Class 1),
+       rebarSpec (DKMR, 2026-12-15: 'A615' | 'A706', the transverse bars' ASTM spec for gamma3 of 5.6.3.3; OPTIONAL, absent reads as A615) }
    DKTS / DKCR (2026-11-24): DK5 (5.10.6, every bar set entered: area and spacing; longitudinal sets not entered: not checked) and DK6
    (5.6.7 on the transverse bars, Service I) are always in checks (the transverse bars always exist), so the deck verdict of a project
    with the deck design on can change. checks of DK4 to DK6 carry dem / cap ({ sym (TeX), v, unit }: the demand and the limit).
@@ -39,7 +41,7 @@
    calc(P) -> { on: false } | { on: true, err } | { on: true, D, in: {…}, bays: [{ S, lines, I, pos, neg }], gp, gn (governing bay index),
      oh: { L, R: { O, cap, side, name } }, go ('L' | 'R'), dist: { S, pct, As, Seff, bf, tw, at, pct0, E }, long: longBars(D) (+ bot.As, r, ok),
      ts: { tsOf() + sets }, crack: crackAll(),
-     checks: [{ id, title, ref, r, Mu, phiMn, ok, loc, step }] (DK4: Mu, phiMn null; req, prov, unit; DK4 to DK6: dem, cap),
+     checks: [{ id, title, ref, r, Mu, phiMn, ok, loc, step }] (DK4: Mu, phiMn null; req, prov, unit; DK4 to DK7: dem, cap), mr: minAll() (DKMR),
      warn: [text], steps }   (moments kip-ft per foot of deck) */
 (function () {
   'use strict';
@@ -210,6 +212,49 @@
       step: `dk.${g.key}.${bS ? 's' : 'fl'}` };
   }
 
+  /* DKMR (2026-12-15, engineer request; γ3 by the engineer's decision): minimum reinforcement of the transverse bars, AASHTO LRFD 10th
+     Ed. Art. 5.6.3.3, at every section of DK1 to DK3 (each bay's positive and negative moment, each overhang): phi M_n >= the lesser of
+     M_cr and 1.33 M_u (Eq. 5.6.3.3-1 and the 1.33 M_u alternative), the same phi M_n and Strength I M_u as DK1 to DK3.
+     M_cr = gamma3 (gamma1 f_r) S_c (non-prestressed, monolithic: S_nc = S_c, no f_cpe), per foot: S_c = 12 t_s^2 / 6 (in^3/ft) on the
+     structural slab (the sacrificial wearing surface excluded, as the depth d of DK1 to DK3); gamma1 = 1.6 (not precast segmental);
+     gamma3 = 0.67 for A615 Grade 60 (the default) or 0.75 for A706 Grade 60 (input rebarSpec, Cross-section tab, Deck design; OPTIONAL
+     and not in DEF: absent reads as A615); f_r = 0.24 lambda sqrt(f'c) (Art. 5.4.2.6), lambda and f_r as DK6 (crackAll). */
+  const G3 = { A615: 0.67, A706: 0.75 }, G1 = 1.6;
+  const specOf = D => (D.rebarSpec === 'A706' ? 'A706' : 'A615');
+  function minAll(o) {
+    const spec = specOf(o.D), g3 = G3[spec], Sc = 12 * o.ts * o.ts / 6, Mcr = g3 * G1 * o.fr * Sc / 12;
+    const one = (key, name, top, c) => { const Mu = Math.abs(c.Mu), M133 = 1.33 * Mu, Mreq = Math.min(Mcr, M133), r = Mreq / c.phiMn;
+      return { key, name, top, Mu, M133, Mreq, by: Mcr <= M133 ? 'Mcr' : 'M133', phiMn: c.phiMn, r, ok: c.phiMn >= Mreq }; };
+    const cases = [], many = o.bays.length > 1, sx = q => (many ? ` [S = ${St().fmt(q.S, 2)} ft]` : '');
+    o.bays.forEach((q, i) => cases.push({ ...one(`mrp${i + 1}`, `Positive moment, bottom bars, ${q.name}`, false, q.pos), bay: i, lab: 'Minimum reinforcement, positive moment' + sx(q) }));
+    o.bays.forEach((q, i) => cases.push({ ...one(`mrn${i + 1}`, `Negative moment at the design section, top bars, ${q.name}`, true, q.neg), bay: i, lab: 'Minimum reinforcement, negative moment' + sx(q) }));
+    ['L', 'R'].forEach(sd => { const q = o.oh[sd]; cases.push({ ...one(`mroh${sd}`, `${q.name}, top bars`, true, q.cap), side: sd, lab: `Minimum reinforcement, ${q.name.toLowerCase()}` }); });
+    const g = cases.reduce((a, q) => (q.r > a.r ? q : a), cases[0]);
+    return { spec, g3, g1: G1, fr: o.fr, lam: o.lam, fc: o.fc, ts: o.ts, Sc, Mcr, cases, g };
+  }
+  function minSteps(steps, M) {
+    const n = St().n, R = ED + 'Art. 5.6.3.3';
+    { const w = St().work('dk.mr');
+      w.add({ id: 'g3', label: `Minimum reinforcement: ratio of yield to ultimate tensile strength of the bars (${M.spec} Grade 60)`, sym: '\\gamma_{3}', eq: '', sub: '', value: M.g3, unit: '', d: 2, ref: R,
+        note: 'Cross-section tab, Deck design, "Transverse bars, ASTM": A615 Grade 60 = 0.67 (the default, engineer decision 2026-12-15), A706 Grade 60 = 0.75.' });
+      w.add({ id: 'Sc', label: 'Minimum reinforcement: section modulus of the structural slab, per foot', sym: 'S_{c}', eq: '\\frac{12\\,t_{s}^{2}}{6}', sub: `\\frac{12(${n(M.ts, 2)})^{2}}{6}`, value: M.Sc, unit: 'in^{3}/ft', d: 2, ref: R,
+        note: 'Gross section of the structural slab t_s, for the extreme fiber in tension; the sacrificial wearing surface is excluded, as the depth d of DK1 to DK3.' });
+      w.add({ id: 'Mcr', label: 'Minimum reinforcement: cracking moment per foot', sym: 'M_{cr}', eq: '\\gamma_{3}\\,(\\gamma_{1}\\,f_{r})\\,\\frac{S_{c}}{12}', sub: `${n(M.g3, 2)}(${n(M.g1, 1)}(${n(M.fr, 4)}))\\frac{${n(M.Sc, 2)}}{12}`, value: M.Mcr, unit: 'kip-ft/ft', d: 3, ref: ED + 'Eq. 5.6.3.3-1',
+        note: `Non-prestressed, monolithic: S_nc = S_c and no prestress term. γ1 = 1.6 (not precast segmental). f_r = 0.24λ√f′c = ${St().fmt(M.fr, 4)} ksi (Art. 5.4.2.6), as the crack control check (DK6).` });
+      steps.push(...w.steps); }
+    M.cases.forEach(q => { const w = St().work('dk.' + q.key), nm = q.lab;
+      w.add({ id: 'M133', label: `${nm}: 1.33 times the factored moment`, sym: '1.33\\,M_{u}', eq: '', sub: `1.33(${n(q.Mu, 3)})`, value: q.M133, unit: 'kip-ft/ft', d: 3, ref: R, note: 'M_u the Strength I moment of DK1 to DK3 at this section.' });
+      w.add({ id: 'Mreq', label: `${nm}: moment the resistance must reach`, sym: 'M_{req}', eq: '\\min(M_{cr},\\ 1.33\\,M_{u})', sub: `\\min(${n(M.Mcr, 3)},\\ ${n(q.M133, 3)})`, value: q.Mreq, unit: 'kip-ft/ft', d: 3, ref: R,
+        note: q.by === 'Mcr' ? 'M_cr governs.' : '1.33 M_u governs (less than M_cr).' });
+      w.add({ id: 'r', label: `DK7 ${nm}`, sym: 'M_{req} \\le \\phi M_{n}', eq: '', sub: `${n(q.Mreq, 3)} ${q.ok ? '\\le' : '\\gt'} ${n(q.phiMn, 3)}`, value: q.r, unit: '', d: 3, ref: R, ok: q.ok,
+        note: `Ratio M_req / φM_n; φM_n as DK${q.side ? '3' : q.top ? '2' : '1'} (${q.top ? 'top' : 'bottom'} bars).` });
+      steps.push(...w.steps); });
+  }
+  function minCheck(M) {
+    const g = M.g;
+    return { id: 'DK7', title: 'Deck minimum reinforcement, transverse bars', ref: ED + 'Art. 5.6.3.3', r: g.r, Mu: null, phiMn: null, ok: M.cases.every(q => q.ok), loc: g.name,
+      step: `dk.${g.key}.r`, dem: { sym: g.by === 'Mcr' ? 'M_{cr}' : '1.33M_{u}', v: g.Mreq, unit: 'kip-ft/ft' }, cap: { sym: '\\phi M_{n}', v: g.phiMn, unit: 'kip-ft/ft' } };
+  }
   function calc(P) {
     const D = inputs(P);
     if (!D.on) return { on: false, D };
@@ -257,6 +302,7 @@
     // DKTS (2026-11-24): shrinkage and temperature reinforcement (5.10.6) of each bar set entered; DKCR: crack control (5.6.7) of the transverse bars
     const mc = (P.materials || {}).concrete || {}, TS = tsOf(tL, 12 * (+dead.Wd || 0), fy), sets = tsSets(D, LB, TS);
     const CR = crackAll({ bays, oh, D, ts, tL, fc, fy, mLL, wcE: +mc.wcE > 0 ? +mc.wcE : +mc.wc > 0 ? +mc.wc : wc, K1: +mc.K1 > 0 ? +mc.K1 : 1 });
+    const MR = minAll({ bays, oh, D, ts, fr: CR.fr, lam: CR.lam, fc });   // DKMR: DK7
     // worked steps
     const steps = [], many = bays.length > 1;
     const xs = auto ? { kind: 'steel', b: bf, note: `The narrowest top flange of the bridge (${bfAt}): the design section nearest the girder centreline, the largest negative moment. Kept within 0 to 24 in (Table A4-1).` } : { kind: 'entered', xent: +D.xneg, note: 'Entered on the Cross-section tab (Deck design).' };
@@ -285,6 +331,7 @@
       steps.push(...w.steps); }
     tsSteps(steps, TS, sets);
     crackSteps(steps, CR);
+    minSteps(steps, MR);
     const checks = [
       { id: 'DK1', title: 'Deck positive moment, bottom bars (Strength I)', ref: ED + 'Art. 4.6.2.1, Table A4-1, 5.6.3.2', r: bays[gp].pos.dc, Mu: bays[gp].pos.Mu, phiMn: bays[gp].pos.phiMn, ok: bays[gp].pos.ok, loc: bays[gp].name, step: 'dk.pos.r' },
       { id: 'DK2', title: 'Deck negative moment, top bars (Strength I)', ref: ED + 'Art. 4.6.2.1.6, Table A4-1, 5.6.3.2', r: bays[gn].neg.dc, Mu: bays[gn].neg.Mu, phiMn: bays[gn].neg.phiMn, ok: bays[gn].neg.ok, loc: bays[gn].name, step: 'dk.neg.r' },
@@ -294,7 +341,9 @@
     if (LB.bot) checks.push({ id: 'DK4', title: 'Deck distribution reinforcement, bottom longitudinal bars', ref: ED + 'Art. 9.7.3.2, 9.7.2.3', r: LB.bot.r, Mu: null, phiMn: null, req: dist.As, prov: LB.bot.As, unit: 'in²/ft',
       ok: LB.bot.ok, loc: `Bottom longitudinal bars ${barName(LB.bot.A)} at ${St().fmt(LB.bot.s, 2)} in`, step: 'dk.distR', dem: { sym: 'A_{s,d}', v: dist.As, unit: 'in²/ft' }, cap: { sym: 'A_{s,prov}', v: LB.bot.As, unit: 'in²/ft' } });
     checks.push(tsCheck(TS, sets), crackCheck(CR));   // DKTS / DKCR (2026-11-24): DK5 and DK6, always (the transverse bars always exist)
+    checks.push(minCheck(MR));   // DKMR (2026-12-15): DK7, always
     const warn = [];
+    if (Math.abs(fy - 60) > 1e-9) warn.push(`DK7 minimum reinforcement: γ3 = ${St().fmt(MR.g3, 2)} is the ${MR.spec} Grade 60 value of Art. 5.6.3.3; F_yr = ${St().fmt(fy, 1)} ksi is not Grade 60 (other grades have other γ3).`);
     if (LB.topPart) warn.push('Top longitudinal bars: enter both the bar size and a spacing greater than 0 (Cross-section tab, Deck design); they are not drawn.');
     if (LB.botPart) warn.push('Bottom longitudinal bars: enter both the bar size and a spacing greater than 0 (Cross-section tab, Deck design); DK4 is not checked.');
     bays.forEach(q => { if (q.I.A4.below) warn.push(`${q.name}: the spacing is below the 4 ft of Table A4-1; the 4 ft row is used.`); if (q.I.A4.above) warn.push(`${q.name}: the spacing is above the 15 ft of Table A4-1; the 15 ft row is used and a refined analysis is required.`); });
@@ -310,7 +359,7 @@
         if (nbays && o < 21 / 12 - 1e-9) warn.push(`${sd === 'L' ? 'Left' : 'Right'} overhang ${St().fmt(o, 2)} ft is less than the 21.0 in (1.75 ft) of Table A4-1 (${A41}); the interior-bay moments next to that girder may not apply.`); }); }
     const inBay = dead.per.filter(L => /^(sw[LR]|med|fence[LR]|u\d+)$/.test(L.id || '') && L.cat !== 'PL' && (L.x1 != null ? Math.max(L.x0, L.x1) > +b.ohL + 1e-9 && Math.min(L.x0, L.x1) < dead.Wd - +b.ohR - 1e-9 : L.x > +b.ohL + 1e-9 && L.x < dead.Wd - +b.ohR - 1e-9));
     if (inBay.length) warn.push(`Loads between the exterior girders that the interior strip moments do not include (slab and wearing surface only): ${inBay.map(L => L.desc || L.id).join(', ')}. Check their effect on the deck separately.`);
-    const out = { on: true, D, in: { ts, tL, wc, fc, fy, wDC, wDW, dwA, bf, bfAt, xneg, auto, eta, mLL, owner: lf.o || '', Wd: dead.Wd, ohL: +b.ohL, ohR: +b.ohR }, bays, gp, gn, oh, go, dist, long: LB, ts: { ...TS, sets }, crack: CR, checks, warn, steps };
+    const out = { on: true, D, in: { ts, tL, wc, fc, fy, wDC, wDW, dwA, bf, bfAt, xneg, auto, eta, mLL, owner: lf.o || '', Wd: dead.Wd, ohL: +b.ohL, ohR: +b.ohR }, bays, gp, gn, oh, go, dist, long: LB, ts: { ...TS, sets }, crack: CR, mr: MR, checks, warn, steps };
     META.set(steps, out);
     return out;
   }
@@ -329,6 +378,8 @@
       { key: 'ts', title: 'DK5 Shrinkage and temperature reinforcement', ref: A + 'Art. 5.10.6', ids: /^ts\./ },
       { key: 'cr', title: 'DK6 Crack control: exposure, concrete, stress limit', ref: A + 'Art. 5.6.7, 5.4.2.4, 5.4.2.6', ids: /^cr\./ });
     ((R && R.crack && R.crack.cases) || []).forEach(q => T.push({ key: q.key, title: `DK6 Crack control: ${q.name}`, ref: A + 'Art. 5.6.7', ids: new RegExp(`^${q.key}\\.`) }));
+    T.push({ key: 'mr', title: 'DK7 Minimum reinforcement: γ3, S_c, M_cr', ref: A + 'Art. 5.6.3.3', ids: /^mr\./ });   // DKMR
+    ((R && R.mr && R.mr.cases) || []).forEach(q => T.push({ key: q.key, title: `DK7 Minimum reinforcement: ${q.name}`, ref: A + 'Art. 5.6.3.3', ids: new RegExp(`^${q.key}\\.`) }));
     return T;
   }
   const metaOf = list => META.get(list) || null;
