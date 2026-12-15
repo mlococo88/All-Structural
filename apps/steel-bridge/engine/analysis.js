@@ -608,11 +608,11 @@
       const h = pick(RH), f = pick(RF);
       // rating vehicles (legal and permit loads, 2026-11-23; ui/rating.js): R.vehicle(v) runs one vehicle on the same live-load model (stiffness,
       // mesh, stations, negative-moment regions) and returns its per-lane envelopes at the stations with IM on the axles, DF = 1 (the caller
-      // applies the factors). v = { short, axles [[P, spacing]…], udl, neglect, multi { on, scale, hmin, fixed }, im (percent) }. Run only when asked,
+      // applies the factors). v = { short, axles [[P, spacing]…], udl, neglect, multi { on, scale, hmin, hmax (optional; MBE30), fixed }, im (percent) }. Run only when asked,
       // kept with this analysis result (one run per vehicle and IM). at: the governing case of each envelope value (label, position, direction).
       vehRun = (() => { const memo = new Map(); return v => { const k = JSON.stringify(v); if (memo.has(k)) return memo.get(k);
         const mu = v.multi || {}, mV = { ...base, axles: v.axles.map(a => [...a]), short: v.short || 'Vehicle', udl: v.udl ? { ...v.udl } : { mode: 'none', w: 0, gap: 0, trunc: false }, vK: 0, vMin: 0, vMax: 0, neglect: !!v.neglect,
-          secondary: '', multi: !!mu.on, mScale: mu.scale != null ? mu.scale : 1, mHmin: mu.hmin != null ? mu.hmin : 50, mFixed: mu.fixed || 0, imp: { method: 'const', val: 1 + (+v.im || 0) / 100, S: 6.5, bal: false, onUdl: false } };
+          secondary: '', multi: !!mu.on, mScale: mu.scale != null ? mu.scale : 1, mHmin: mu.hmin != null ? mu.hmin : 50, ...(mu.hmax > 0 ? { mHmax: mu.hmax } : {}), mFixed: mu.fixed || 0, imp: { method: 'const', val: 1 + (+v.im || 0) / 100, S: 6.5, bal: false, onUdl: false } };
         const RV = MLA(mV, { vehicles: pre }), o = { perLane: pick(RV), at: pick(RV, ei => ({ max: RV.res[ei].maxG || null, min: RV.res[ei].minG || null })) }; memo.set(k, o); return o; }; })();
       const spR = i => spanOfX(sup, i < N - 1 ? (xs[i] + xs[i + 1]) / 2 : xs[i] - 1e-6), spL = i => spanOfX(sup, i > 0 ? (xs[i - 1] + xs[i]) / 2 : xs[i]);
       // N3 (2026-11-23, engineer's decision): the shear skew correction along the girder (xs.lldf.skewVx). 'taper': the correction contained in

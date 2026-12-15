@@ -15275,3 +15275,28 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - Shear, exterior type, station x = 42 ft: V_u,II = 1.25(9.68 + 8.57) + 1.50(0.95) + 1.35(14.58) = 43.92 kip; the panel's largest
   V_u,II 76.38 kip / φV_n 348.0 kip = 0.219.
 - AASHTO owner, or no sidewalk: no Case II (no key, no column), every result as before.
+
+## 2026-12-15 — MBE30 — Rating: the lane-type legal load model with the two trucks exactly 30 ft apart; the NRL reference only   [CALCULATION CHANGE, CLAUDE.md §4]
+### Where
+- `engine/rating.js`:
+  - new `const LANE_H = 30;` after `const LANE_W = 80;`.
+  - `vehicleList`, anchor `out.list.push({ key, id: key, cat: Gp.id, label:`:
+    - Before: `label: p.label, … multi: { ...p.multi },`
+    - After: `label: lane ? p.label.replace('30 ft+', `${LANE_H} ft`) : p.label, … multi: lane ? { ...p.multi, hmin: LANE_H, hmax: LANE_H } : { ...p.multi },`
+- `engine/analysis.js` `vehRun`: `mHmin: …,` then `...(mu.hmax > 0 ? { mHmax: mu.hmax } : {}),` (shared/moving-load.js MBE30).
+- `ui/rating.js` notes: lane "(two trucks 30 ft apart, exactly as MBE Fig. D6A-5 draws them: one headway, not a search)"; shv
+  "This app does not rate the NRL (reference only): SU4 to SU7 are rated directly, …".
+- `report/builders.js` rating section: notes for the lane-type model (30 ft) and the NRL (reference only), when those vehicles are rated.
+### Before / after
+- Before: the two trucks of the lane-type model were placed at every headway from 30 ft up to min(total length, 2 × longest span),
+  refined at 0.5 ft (the most severe kept). After: one headway, 30 ft.
+- NRL (engineer 2026-12-15: "We always rate the su vehicles and never the nrl"): not rated, a reference note only (as before, reworded).
+### Governing provision
+- AASHTO MBE 4th Ed. Art. 6A.4.4.2.1a and Fig. D6A-5; Art. 6A.4.4.2.1b and Fig. D6A-6 (NRL).
+### Check case
+- `tests/engine/sb-mbe30.test.mjs`, two 100 ft spans (fixlog/shared-moving-load.md MBE30): pier moment −1222.25 (H = 36.5 ft) → −1216.21
+  kip-ft (H = 30 ft); hand −1216.27.
+- This app's default bridge (110-140-110 ft, G1, Legal-Lane ticked, IM 33 %, ADTT unknown): per-lane pier moment at x = 250 ft
+  −2167.06 kip-ft (H = 52 ft) → −2083.48 kip-ft (H = 30 ft); RF 0.863 → 0.897 (negative flexure, 6.10.8 compression flange, x = 250.01
+  ft); rated load 34.51 → 35.90 tons.
+- Vehicles other than the lane-type model: unchanged (their `multi` is the shared preset's, off for the legal trucks).
