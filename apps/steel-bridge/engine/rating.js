@@ -310,8 +310,8 @@
          6A.4.4.2.3b-1: 1.30 at ADTT ≤ 1000, 1.45 at ADTT ≥ 5000 or unknown, linear between; Service II γ_LL 1.30 (Table 6A.4.2.2-1); the governing (one or more lanes) distribution factor; IM 33 % unless entered
          (Art. 6A.4.4.3);
        lane-type legal load model (Figs. D6A-4, D6A-5; Art. 6A.4.4.2.1a): 75 % of Type 3-3 + 0.2 klf (no IM on the lane load, Art. 6A.4.4.3), two
-         such trucks for negative moment and interior reactions (the MBE figure spaces them 30 ft; the shared engine searches 30 ft and more, which
-         includes the MBE case); its effects are used for negative moment (continuous girders, every span length), for the shear at the stations of
+         such trucks for negative moment and interior reactions, 30 ft apart (Fig. D6A-5; LANE_H: exactly 30 ft since MBE30, 2026-12-15, engineer's
+         decision; before, the shared engine searched 30 ft and more); its effects are used for negative moment (continuous girders, every span length), for the shear at the stations of
          the negative-moment regions around the piers (the interior reactions; this app's default, kept as an option by engineer decision 2026-12-03, fixlog SBDEC6), and for every effect in spans
          longer than 200 ft; rated load and posting with W = 80 kip (Arts. 6A.4.4.4, 6A.8.3);
        emergency vehicles EV2, EV3 (FAST Act; FHWA memorandum of 2016-11-03; the MBE 4th Ed. does not cover them): γ_LL from the legal-load table (the conservative default, ≥ 1.30) or
@@ -356,6 +356,9 @@
   /* LANE_W: the equivalent truck weight (kip) of the lane-type legal load model for the rated load and the posting equation (MBE Arts. 6A.4.4.4,
      6A.8.3): 80 kip = 40 tons, whatever the 75 % axles add up to */
   const LANE_W = 80;
+  /* LANE_H (MBE30, 2026-12-15, engineer's decision): the headway (ft) of the two trucks of the lane-type model, exactly 30 ft as MBE Fig. D6A-5
+     draws it (before: 30 ft and more searched, as shared/vehicles.js still gives the Moving Load Generator) */
+  const LANE_H = 30;
   /* the vehicles offered (keys of shared/vehicles.js presets), by group; short: the name used in tables */
   const VEH_GROUPS = [
     { id: 'legal', title: 'AASHTO legal loads (MBE Figs. D6A-1 to D6A-3)', keys: ['Type3', 'Type3S2', 'Type3-3'] },
@@ -392,7 +395,7 @@
         : { note: fh ? 'FHWA memorandum, Load Rating for the FAST Act Emergency Vehicles (2016-11-03).' : 'ADTT one direction, from the Fatigue & studs inputs: 1.30 at ADTT ≤ 1000, 1.45 at ADTT ≥ 5000 or unknown.' };
       if (ev && !fh) gStep.note += ' The legal-load factor is used for the emergency vehicle (conservative default; the FHWA memorandum of 2016-11-03 gives 1.30).';
       const cite = fh ? 'FHWA memorandum (2016-11-03)' : Gp.id === 'shv' ? tabS : tabL;
-      out.list.push({ key, id: key, cat: Gp.id, label: p.label, short: VEH_SHORT[key] || key, axles: p.axles.map(a => [...a]), udl: { ...p.udl }, multi: { ...p.multi }, neglect: !!p.neglect, W, tons: lane ? LANE_W / 2 : W / 2, Weq: lane ? LANE_W : null, im: im(V.imL), lim: 'Strength I',
+      out.list.push({ key, id: key, cat: Gp.id, label: lane ? p.label.replace('30 ft+', `${LANE_H} ft`) : p.label, short: VEH_SHORT[key] || key, axles: p.axles.map(a => [...a]), udl: { ...p.udl }, multi: lane ? { ...p.multi, hmin: LANE_H, hmax: LANE_H } : { ...p.multi }, neglect: !!p.neglect, W, tons: lane ? LANE_W / 2 : W / 2, Weq: lane ? LANE_W : null, im: im(V.imL), lim: 'Strength I',
         gam: g, gamS: 1.30, gRef, df: 'multi', post: Gp.id === 'legal' || Gp.id === 'shv' || lane, kind: 'Legal load',
         G: { inv: g, opr: g, sInv: 1.30, sOpr: 1.30, one: lane ? 'Legal load (lane-type model)' : ev ? 'Emergency vehicle' : 'Legal load', gRef: cite, gStep, sRef: `${MBE} Table 6A.4.2.2-1`, sNote: 'Steel, Service II, legal load: 1.30.' } }); }));
     const Pm = V.permit || {};

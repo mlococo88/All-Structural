@@ -21,6 +21,9 @@
                            LRFD 3.6.1.6): patterned, no IM, not scaled; R.ped holds w, df, areas and w·A·df per effect.
                            m.negX: optional [[x0,x1],…] (ft): M sections in these ranges also take the multi-vehicle
                            case for the minimum (added 2026-10-29 for Steel Bridge: GirderDetail's LL5 region).
+                           m.mHmax: optional largest headway (ft) of the multi-vehicle case (added 2026-12-15, Steel Bridge
+                           MBE30): the headways run mHmin to mHmax; mHmax = mHmin is one fixed headway (MBE Fig. D6A-5,
+                           30 ft). Absent or 0: mHmin up to min(total length, 2 × longest span), unchanged.
                            Positions (H1, 2026-11-07): the lead axle is swept at m.step, and each axle is also placed
                            exactly at every shear cut and on every moment section. opt.axleOnM===false leaves out the
                            moment-section placements (the engine before H1; used only by the parity tests).
@@ -299,7 +302,7 @@ function analyze(m,opt){
   // Case 3: multi-vehicle (negative moment in contraflexure zones + interior reactions)
   if(m.multi&&ns>1){
     const v=mk(base,varOK?m.vK:0,varOK&&m.mFixed>0?m.mFixed:null), Lv=v.offs[v.offs.length-1];
-    const Hmax=Math.min(Lt,2*Math.max(...m.spans));
+    const Hmax=m.mHmax>0?Math.max(m.mHmin,m.mHmax):Math.min(Lt,2*Math.max(...m.spans));   // m.mHmax (MBE30, 2026-12-15, optional): the largest headway; mHmax = mHmin fixes it (MBE Fig. D6A-5: 30 ft). Absent: as before
     rng(m.mHmin,Math.max(m.mHmin,Hmax),m.hStep).forEach(H=>{
       const offs=[...v.offs,...v.offs.map(o=>o+Lv+H)], loads=[...v.loads,...v.loads];
       sweep({offs,loads,trail,scale:m.mScale,lab:`${m.mScale}×2 ${m.short} H=${H}`,sel:ef=>[ef.t==='R'&&ef.interior,ef.t==='M'&&ef.neg]});
@@ -340,7 +343,7 @@ function analyze(m,opt){
       const s=g.lab.match(/ s=([\d.]+)$/),h=g.lab.match(/ H=([\d.]+)$/);
       for(let dd=-m.hStep+0.5;dd<m.hStep-1e-9;dd+=0.5){if(Math.abs(dd)<1e-9)continue;
         if(s&&varOK){const v=+(+s[1]+dd).toFixed(2);if(v>=m.vMin-1e-9&&v<=m.vMax+1e-9)newS.add(v);}
-        if(h){const v=+(+h[1]+dd).toFixed(2);if(v>=m.mHmin-1e-9)newH.add(v);}}}));
+        if(h){const v=+(+h[1]+dd).toFixed(2);if(v>=m.mHmin-1e-9&&!(m.mHmax>0&&v>Math.max(m.mHmin,m.mHmax)+1e-9))newH.add(v);}}}));
     newS.forEach(sv=>{const lab=`${m.short} s=${sv}`;if(!have[lab])sweep({...mk(base,m.vK,sv),trail,scale:1,lab,sel:all});});
     if(m.multi&&ns>1&&newH.size){
       const v=mk(base,varOK?m.vK:0,varOK&&m.mFixed>0?m.mFixed:null),Lv=v.offs[v.offs.length-1];

@@ -462,3 +462,28 @@ results unchanged).
 - **Saved data:** no key or format change.
 ### Other copies
 - None.
+
+## 2026-12-15 — MBE30 — optional largest headway of the multi-vehicle case (`m.mHmax`)   [new optional input; no result change when absent]
+### Where
+- `analyze(m,opt)`, Case 3 (multi-vehicle), anchor `const Hmax=`:
+  - Before: `const Hmax=Math.min(Lt,2*Math.max(...m.spans));`
+  - After: `const Hmax=m.mHmax>0?Math.max(m.mHmin,m.mHmax):Math.min(Lt,2*Math.max(...m.spans));`
+- Refinement, anchor `if(h){const v=+(+h[1]+dd).toFixed(2);`:
+  - Before: `if(v>=m.mHmin-1e-9)newH.add(v);`
+  - After: `if(v>=m.mHmin-1e-9&&!(m.mHmax>0&&v>Math.max(m.mHmin,m.mHmax)+1e-9))newH.add(v);`
+- Header: `m.mHmax` documented.
+### Why
+- Steel Bridge rates the lane-type legal load model with its two trucks exactly 30 ft apart (MBE 4th Ed. Fig. D6A-5; engineer 2026-12-15):
+  it passes `mHmax = mHmin = 30` (fixlog/steel-bridge.md MBE30).
+### Governing provision
+- AASHTO MBE 4th Ed. Art. 6A.4.4.2.1a, Fig. D6A-5 (two 75 % Type 3-3 trucks, 30 ft apart, + 0.2 klf).
+### Check case (`tests/engine/sb-mbe30.test.mjs`)
+- Two 100 ft spans, constant EI, Legal-Lane preset, IM 0, DF 1, pier moment:
+  - `mHmax` 30: −1216.21 kip-ft at H = 30 ft. Hand (influence line −a(L² − a²)/(4L²) at the engine's axle positions):
+    trucks −966.27 + lane −0.2(100²)/8 = −250.00 → −1216.27 kip-ft.
+  - absent (or 0): −1222.248 kip-ft at H = 36.5 ft, as before.
+### How verified
+- Absent `mHmax` (every caller but Steel Bridge's lane-type rating run) the code path is the old one: `moving-load` parity test and
+  the MLG tests pass unchanged.
+### Loaded by
+- `Moving Load Generator.html` (does not set `mHmax`: unchanged), `apps/steel-bridge/index.html`.
