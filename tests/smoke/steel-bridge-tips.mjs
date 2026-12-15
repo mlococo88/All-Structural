@@ -45,7 +45,7 @@ try {
   const T = await p.evaluate(() => window.SBDTips.TIPS.map(t => t.id || t.sel || t.after));
   const miss = T.filter(k => !all.has(k));
   assert.deepEqual(miss, [], `tips without a button: ${miss.join(', ')}`);
-  assert.ok(T.length >= 40 && T.length <= 70, `${T.length} tips`);
+  assert.ok(T.length >= 40 && T.length <= 90, `${T.length} tips`);   // 73 since DKMR / DKEE (#2086, 2026-12-15): six deck tips
   // undo the state changes (they are project inputs): reload the stored text from before
   await p.evaluate(t => { localStorage.setItem('sbd2.project.current', t); }, before); await p.reload(); await p.waitForSelector('#tabBar [data-otab="loads"]'); await p.waitForTimeout(1500);
 

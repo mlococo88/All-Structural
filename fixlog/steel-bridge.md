@@ -15355,3 +15355,7 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - Design section (2.917 ft from the edge, X = 1.417 ft): L_x = 18.500 ft, M_coll = 17(15.667)/18.5 = 14.396, T = 6.486,
     M_DC+DW = 1.344, M_u = 15.740; 15.740/16.213 + 6.486/37.20 = 0.971 + 0.174 = 1.145 NG.
 - Default project (8 in slab), same barrier: 1.394 NG at the barrier face (shown on the Deck tab).
+
+## 2026-12-15 — DKTIP — Test only: the tips smoke's count bound 70 → 90 (main CI after #2086)   [no app change]
+- `tests/smoke/steel-bridge-tips.mjs`: `T.length <= 70` → `T.length <= 90`. #2086 (DKMR / DKEE) added six deck tips (73 in all); every tip
+  still has its button (the test's real check). No result changes.
