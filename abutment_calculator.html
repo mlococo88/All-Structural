@@ -5094,6 +5094,13 @@ function computeAll(){
         const avB=Math.max(0,hB-cov), avS=Math.max(0,+kp.emb||0), hookB=kp.endB!=="straight", hookS=kp.endS!=="straight", reqB=hookB?ldh:ldS, reqS=hookS?ldh:ldS;
         K.flex={hB, aH, nT, cov, dK, As, aK, beta1, cK, epsT, eTl:SL.eTl, eCl:SL.eCl, phiF, Mn, fl, gov:flG, dc:flG.dc, gam3:G3.g, Sc, Mcr, MuStr, MuMin, phiMnS, dcMin:phiMnS>0? MuMin/phiMnS : Infinity, ok:hB>0&&nT>0&&dK>0};
         K.dev={db, Ab, sF, cb, lamRc, coat, lamCf, fc4, Dbend, Rh, nu, Fh, ldbS, ldS, ldbH, ldH, ldh, avB, avS, hookB, hookS, reqB, reqS, dcB:avB>0? reqB/avB : Infinity, dcS:avS>0? reqS/avS : Infinity, ok:hB>0&&avS>0};
+        /* ABCORB (engineer decision 2026-12-15: "calculate it but don't make it a failing criteria"): the bracket / corbel primary tension steel rule
+           A_s ≥ (2/3)A_vf + A_n [Eq. 5.8.4.2.2-5], INFORMATION ONLY: no dashboard row, no warning, no effect on any status. A_vf = the shear-friction
+           steel the 5.7.4 check requires for the governing force (Eq. 5.7.4.3-3 solved for A_vf with P_c = 0, at least the 5.7.4.2 minimum);
+           A_n = N_uc/(φf_y) [Eq. 5.8.4.2.2-7] = 0: the tool applies no tension normal to the interface (P_c = 0, no uplift on the block);
+           A_s provided = the n_T bars on the tension face (as the flexure above); a_v = a_h against d [5.8.4.2.1]. */
+        const vReqK=phiK>0? Vu/phiK : 0, AvfStr=Math.max(0,(vReqK-pr.c*Acv)/(pr.mu*fyK)), AvfReq=Math.max(AvfStr,AvfMin), AnK=0, AsReqC=2*AvfReq/3+AnK;
+        K.corbel={vReq:vReqK, AvfStr, AvfReq, minGov:AvfMin>AvfStr, An:AnK, AsReq:AsReqC, AsProv:As, nT, aV:aH, d:dK, isCorbel:aH>0&&aH<dK, overCap:vReqK>Vcap+1e-9, ok:As>=AsReqC-1e-12};
         if(!(hB>0)) warn("Keeper block (panel I-10): enter the block height above the seat to check its flexure [5.6] and the development of its bars in the block [5.7.4.1, 5.10.8]; Tab 5 §5.6b.");
         if(!(avS>0)) warn("Keeper block (panel I-10): enter the embedment of the keeper bars below the interface (into the seat) to check their development there [5.7.4.1, 5.10.8]; Tab 5 §5.6b.");
         if(hB>0&&!(nT>0)) warn("Keeper block (panel I-10): no bars on the tension face (n_T = 0) — the block has no flexural steel; Tab 5 §5.6b.","err");
@@ -8652,7 +8659,7 @@ function renderTabStruct(R){
   function abutKeeperAB4(K){ const F=K.flex, D=K.dev, t=fmtT, mfc=+S.mat.fc, mfy=+S.mat.fy; if(!F||!D) return "";
     const rule=abNL("Rule (AB-4, engineer decision 2026-12-13):",[["Flexure:","the block is a cantilever from the seat. The transverse force V<sub>u</sub> per block (each force of the shear-friction check, with its own φ) acts a<sub>h</sub> above the interface: M<sub>u</sub> = V<sub>u</sub>·a<sub>h</sub> on the section b × L (the force acts along L). The tension steel is the n<sub>T</sub> bars on the face away from the force, and the force acts both ways [5.6.3.2, 5.6.3.3]."],
       ["Development:","the bars crossing the interface are fully developed on both sides of it [5.7.4.1]: ℓ<sub>d</sub> [5.10.8.2.1a] or ℓ<sub>dh</sub> [5.10.8.2.4a] ≤ the length available in the block (h − cover) and in the seat (the entered embedment)."],
-      ["Same bars:","shear friction and flexure are checked separately with the same bars; the corbel rule A<sub>s</sub> ≥ 2A<sub>vf</sub>/3 + A<sub>n</sub> (5.8.4.2.2) is not applied."]]);
+      ["Same bars:","shear friction and flexure are checked separately with the same bars; the corbel rule A<sub>s</sub> ≥ 2A<sub>vf</sub>/3 + A<sub>n</sub> (5.8.4.2.2) is calculated below as information only, not a design check (engineer decision 2026-12-15)."]]);
     if(!(F.hB>0)) return `<div class="note-box">${rule}<br><b>Block height not entered</b> (panel I-10): the flexure and the development in the block are not checked.${D.avS>0?"":" The embedment into the seat is not entered either."}</div>`;
     const gT={str:"strength",ee:"Extreme Event I (φ = 1.0)",conn:"connection force (φ = 1.0)",ent:"entered force"};
     let h=eqB("Keeper block flexure at the seat","AASHTO LRFD 10th Ed. 5.6.3.2.2, 5.6.2.1, 5.5.4.2, 5.6.3.3, 1.3.2.1",[
@@ -8677,6 +8684,25 @@ function renderTabStruct(R){
     h+=checkLine("Keeper bars developed in the block",`\\dfrac{${D.hookB?"\\ell_{dh}":"\\ell_d"}}{\\ell_{av}} = \\dfrac{${t(D.reqB,2)}}{${t(D.avB,2)}}`,D.dcB);
     h+=D.avS>0? checkLine("Keeper bars developed in the seat",`\\dfrac{${D.hookS?"\\ell_{dh}":"\\ell_d"}}{\\ell_{av}} = \\dfrac{${t(D.reqS,2)}}{${t(D.avS,2)}}`,D.dcS) : `<div class="note-box">Embedment into the seat not entered (panel I-10): the development in the seat is not checked.</div>`;
     return h; }
+  /* ABCORB (engineer decision 2026-12-15): the corbel primary tension steel rule A_s ≥ (2/3)A_vf + A_n [Eq. 5.8.4.2.2-5], worked on Tab 5 §5.6b as
+     INFORMATION ONLY (neutral note, no pass / fail chip, no dashboard row); values from R.keeper.corbel (computeAll) */
+  function abutKeeperCorbel(K){ const C=K.corbel, t=fmtT, pr=K.pr; if(!C) return "";
+    const res=C.ok?"satisfied":"not satisfied";
+    let h=eqB("Corbel primary tension steel (information only, not a design check)","AASHTO LRFD 10th Ed. 5.8.4.2.1, 5.8.4.2.2 (Eqs. 5.8.4.2.2-5, -7), 5.7.4.3 (Eq. 5.7.4.3-3), 5.7.4.2",[
+      `A_{vf,req} = \\max\\left(0,\\ \\dfrac{V_u/\\varphi - cA_{cv}}{\\mu f_y}\\right) = \\max\\left(0,\\ \\dfrac{${t(K.Vu,3)}/${t(K.phiK,2)} - ${t(pr.c,3)}(${t(K.Acv,1)})}{${t(pr.mu,2)}(${t(K.fyK,1)})}\\right) = ${t(C.AvfStr,4)}\\ \\text{in}^2\\,, \\quad A_{vf,min} = \\dfrac{0.05A_{cv}}{f_y} = ${t(K.AvfMin,4)}\\ \\text{in}^2`,
+      `A_{vf} = \\max(A_{vf,req},\\ A_{vf,min}) = ${t(C.AvfReq,4)}\\ \\text{in}^2`,
+      `A_n = \\dfrac{N_{uc}}{\\varphi f_y} = 0\\ \\text{(no tension across the interface)}`,
+      `A_{s,req} = \\dfrac{2}{3}A_{vf} + A_n = \\dfrac{2}{3}(${t(C.AvfReq,4)}) + 0 = ${t(C.AsReq,4)}\\ \\text{in}^2\\,, \\quad A_{s,prov} = n_T A_b = ${C.nT}(${t((BARS[K.bar]||BARS["5"]).Ab,2)}) = ${t(C.AsProv,3)}\\ \\text{in}^2`,
+      `A_{s,prov} = ${t(C.AsProv,3)} ${C.ok?"\\ge":"\\lt"} A_{s,req} = ${t(C.AsReq,4)}\\ \\text{in}^2 \\Rightarrow \\text{${res} (information only)}`],
+      abNL("Rule (ABCORB, engineer decision 2026-12-15: calculated, not a failing criterion):",[
+        ["5.8.4.2.2:","for a bracket or corbel designed by the alternative to the strut-and-tie model, the primary tension steel is to be at least two thirds of the shear-friction steel plus the steel for the direct tension (paraphrased)."],
+        ["A<sub>vf</sub>:","the shear-friction steel the 5.7.4 check above requires for the governing force V<sub>u</sub> with its φ (Eq. 5.7.4.3-3 solved for A<sub>vf</sub>, P<sub>c</sub> = 0), at least the 5.7.4.2 minimum."+(C.overCap?" V<sub>u</sub>/φ exceeds the interface cap min(K<sub>1</sub>f′<sub>c</sub>A<sub>cv</sub>, K<sub>2</sub>A<sub>cv</sub>): no steel satisfies the shear-friction check; the value is shown as computed.":"")],
+        ["A<sub>n</sub> = 0:","the tool applies no tension N<sub>uc</sub> across the block's interface (no uplift on the block, P<sub>c</sub> = 0), so A<sub>n</sub> = N<sub>uc</sub>/(φf<sub>y</sub>) = 0."],
+        ["A<sub>s</sub> provided:","the n<sub>T</sub> bars on the tension face, as in the flexure check (the force acts both ways)."],
+        ["Proportions:",C.aV>0? "a<sub>v</sub> = a<sub>h</sub> = "+fmt(C.aV,2)+" in "+(C.isCorbel?"&lt;":"≥")+" d = "+fmt(C.d,2)+" in: "+(C.isCorbel?"a corbel by 5.8.4.2.1.":"a cantilever by 5.8.4.2.1 (the rule is shown for information).") : "a<sub>v</sub> not known (block height and force height not entered)."],
+        ["Status:","information, not a design check: it does not change the keeper's result, the dashboard, the summary or any failure count."]]));
+    h+=`<div class="note-box"><span class="flagchip">INFO</span> Corbel rule A<sub>s</sub> ≥ (2/3)A<sub>vf</sub> + A<sub>n</sub> [5.8.4.2.2]: ${fmt(C.AsProv,3)} in² ${C.ok?"≥":"&lt;"} ${fmt(C.AsReq,3)} in², <b>${res} (information only, not a design check)</b>.</div>`;
+    return h; }
   /* ---- ABKEY (2026-12-08): 5.6b keeper block / shear key by shear friction [5.7.4.3] (only when on, panel I-10) ---- */
   if(R.keeper){ const K=R.keeper, t=fmtT, pr=K.pr, bK=BARS[K.bar]||BARS["5"];
     const govT={str:"strength, transverse superstructure force",ee:"Extreme Event I, transverse superstructure inertia",conn:"minimum connection force [3.10.9]",ent:"force entered (panel I-10)",none:"none"}[K.gov];
@@ -8696,11 +8722,12 @@ function renderTabStruct(R){
         `V_{ni} \\le \\min(K_1f'_cA_{cv},\\ K_2A_{cv}) = \\min(${t(pr.K1,2)}(${t(K.fc,1)})(${t(K.Acv,1)}),\\ ${t(pr.K2,1)}(${t(K.Acv,1)})) = ${t(K.Vcap,2)}\\ \\text{kip}${K.capGov?"\\ (\\text{governs})":""}`,
         `\\varphi V_{ni} = 0.90(${t(K.Vn,2)}) = ${t(K.phiVnS,2)}\\ \\text{kip (strength, entered force)}\\,, \\quad \\varphi V_{ni} = 1.0(${t(K.Vn,2)}) = ${t(K.phiVnE,2)}\\ \\text{kip (Extreme Event I)}`],
         abNL("Interface: "+esc(pr.name)+" — c = "+fmt(pr.c,3)+" ksi, μ = "+fmt(pr.mu,2)+", K₁ = "+fmt(pr.K1,2)+", K₂ = "+fmt(pr.K2,1)+" ksi [5.7.4.4].",[["P<sub>c</sub> = 0:","no permanent compression across the block's interface is counted."],
-          ["φ = 0.90","for the strength force and the entered force [5.5.4.2]; φ = 1.0 for the Extreme Event I forces, EQ<sub>sup,t</sub> and the seismic connection force F<sub>conn,T</sub> [1.3.2.1] (engineer decision 2026-12-08). The force with the largest V/φ governs."],["Checked below (AB-4, 2026-12-13):","the block's own flexure at the seat and the development of its bars on each side of the interface. Not checked: the anchor bolts (14.8.3)."]]))}
+          ["φ = 0.90","for the strength force and the entered force [5.5.4.2]; φ = 1.0 for the Extreme Event I forces, EQ<sub>sup,t</sub> and the seismic connection force F<sub>conn,T</sub> [1.3.2.1] (engineer decision 2026-12-08). The force with the largest V/φ governs."],["Checked below (AB-4, 2026-12-13):","the block's own flexure at the seat and the development of its bars on each side of the interface; the corbel rule 5.8.4.2.2 as information only (ABCORB, 2026-12-15). Not checked: the anchor bolts (14.8.3)."]]))}
       ${checkLine("Keeper block shear friction",`\\dfrac{V_u}{\\varphi V_{ni}} = \\dfrac{${t(K.Vu,3)}}{${t(K.phiVn,2)}}`,K.dc)}
       <div class="checkline ${K.minOK?"pass":"fail"}"><span class="flagchip ${K.minOK?"pass":"fail"}">${K.minOK?"PASS":"FAIL"}</span>
         Minimum interface steel A<sub>vf</sub> = ${fmt(K.Avf,3)} in² ${K.minOK?"≥":"<"} 0.05·A<sub>cv</sub>/f<sub>y</sub> = ${fmt(K.AvfMin,3)} in² [5.7.4.2]</div>
-      ${abutKeeperAB4(K)}`); }
+      ${abutKeeperAB4(K)}
+      ${abutKeeperCorbel(K)}`); }
   /* ---- 5.7a ABM8: shrinkage & temperature bars provided [5.10.6] ---- */
   if(R.checks.ts){ const t=fmtT, rows=Object.values(R.checks.ts);
     h+=panel("o-ts","5.7a","Shrinkage & Temperature Reinforcement Provided [AASHTO 5.10.6]",
@@ -12269,6 +12296,15 @@ function abrModel(){
         w.add({id:"ldh",label:"Hooked development length",sym:"\\ell_{dh}",eq:"\\max(\\ell_{db}\\lambda_{cf}\\lambda_{rc} + R_{h} + d_{b}/2,\\,8 d_{b},\\,6)",sub:"\\max("+abrN(D.ldbH,2)+"\\cdot "+abrN(D.lamCf,2)+"\\cdot "+abrN(D.lamRc,3)+" + "+abrN(D.Rh,3)+" + "+abrN(D.db/2,3)+",\\,"+abrN(8*D.db,2)+",\\,6)",value:D.ldh,unit:"in",d:2,ref:ABR_AA+"Eq. 5.10.8.2.4a-1"});
         if(has("keeperDevB")) dcStep(w,"sx","keeperDevB","In the block ("+(D.hookB?"hooked":"straight")+")","\\frac{\\ell_{req}}{h \\minus c}","\\frac{"+abrN(D.reqB,2)+"}{"+abrN(F.hB,2)+" \\minus "+abrN(F.cov,2)+"}",ABR_AA+"Art. 5.7.4.1");
         if(has("keeperDevS")) dcStep(w,"sx","keeperDevS","In the seat ("+(D.hookS?"hooked":"straight")+")","\\frac{\\ell_{req}}{\\ell_{emb}}","\\frac{"+abrN(D.reqS,2)+"}{"+abrN(D.avS,2)+"}",ABR_AA+"Art. 5.7.4.1"); }
+      /* ABCORB (engineer decision 2026-12-15): the corbel rule A_s ≥ (2/3)A_vf + A_n [Eq. 5.8.4.2.2-5], worked as on Tab 5 §5.6b, INFORMATION ONLY (no D/C, no pass / fail) */
+      if(KK&&KK.corbel&&has("keeper")){ const C=KK.corbel, res=(C.ok?"satisfied":"not satisfied")+" (information only, not a design check)"; let w=topic(T,"kpC","Keeper block: corbel primary tension steel (information only, not a design check)",ABR_AA+"Art. 5.8.4.2.2");
+        w.add({id:"rule",label:"Rule (ABCORB, engineer decision 2026-12-15: calculated, not a failing criterion): for a bracket or corbel the primary tension steel is to be at least two thirds of the shear-friction steel plus the direct-tension steel (5.8.4.2.2, paraphrased). A_vf = the steel the 5.7.4 check requires for the governing V_u = "+abrN(KK.Vu,3)+" kip with φ = "+abrN(KK.phiK,2)+" (P_c = 0), at least the 5.7.4.2 minimum; a_v = "+abrN(C.aV,2)+" in "+(C.isCorbel?"<":"≥")+" d = "+abrN(C.d,2)+" in ("+abrTab("tab-struct","o-str-keeper")+")",sym:"V_{u}/\\varphi",eq:"",sub:"",value:C.vReq,unit:"kip",d:3});
+        w.add({id:"Avfs",label:"Shear-friction steel required (Eq. 5.7.4.3-3 solved for A_vf, c = "+abrN(KK.pr.c,3)+" ksi, μ = "+abrN(KK.pr.mu,2)+")",sym:"A_{vf,req}",eq:"\\max\\left(0,\\,\\frac{V_{u}/\\varphi \\minus c A_{cv}}{\\mu f_{y}}\\right)",sub:"\\max\\left(0,\\,\\frac{"+abrN(C.vReq,3)+" \\minus "+abrN(KK.pr.c,3)+"\\cdot "+abrN(KK.Acv,1)+"}{"+abrN(KK.pr.mu,2)+"\\cdot "+abrN(KK.fyK,1)+"}\\right)",value:C.AvfStr,unit:"in²",d:4,ref:ABR_AA+"Eq. 5.7.4.3-3"});
+        w.add({id:"Avf",label:"With the minimum A_vf,min = 0.05A_cv/f_y = "+abrN(KK.AvfMin,4)+" in²",sym:"A_{vf}",eq:"\\max(A_{vf,req},\\,A_{vf,min})",sub:"\\max("+abrN(C.AvfStr,4)+",\\,"+abrN(KK.AvfMin,4)+")",value:C.AvfReq,unit:"in²",d:4,ref:ABR_AA+"Art. 5.7.4.2"});
+        w.add({id:"An",label:"Direct-tension steel: the tool applies no tension N_uc across the block's interface (no uplift, P_c = 0)",sym:"A_{n}",eq:"\\frac{N_{uc}}{\\varphi f_{y}}",sub:"\\frac{0}{\\varphi f_{y}}",value:C.An,unit:"in²",d:3,ref:ABR_AA+"Eq. 5.8.4.2.2-7"});
+        w.add({id:"AsReq",label:"Primary tension steel required by the corbel rule",sym:"A_{s,req}",eq:"\\frac{2}{3}A_{vf} + A_{n}",sub:"\\frac{2}{3}\\cdot "+abrN(C.AvfReq,4)+" + 0",value:C.AsReq,unit:"in²",d:4,ref:ABR_AA+"Eq. 5.8.4.2.2-5"});
+        w.add({id:"AsProv",label:"Provided: the n_T = "+C.nT+" bars on the tension face (as the flexure)",sym:"A_{s,prov}",eq:"n_{T} A_{b}",sub:C.nT+"\\cdot "+abrN((BARS[KK.bar]||BARS["5"]).Ab,2),value:C.AsProv,unit:"in²",d:3});
+        w.add({id:"res",label:"A_s,prov "+(C.ok?"≥":"<")+" A_s,req: "+res,sym:"",eq:"",sub:"",value:res,unit:"",note:"information, not a pass / fail check"}); }
       const B=R.bwEE; if(B&&B.ee&&has("bwEEF")){ const e=B.ee, w=topic(T,"bwE","Backwall at Extreme Event I (φ = 1.0)",ABR_AA+"Art. 11.6.5.1, 5.6.3, 5.7.3");
         w.add({id:"dP",label:"Seismic increment on the backwall (Δk_h = "+abrN(e.dKh,4)+(e.nc?", case "+e.nc+": f_P = "+abrN(e.fP,2):"")+")",sym:"\\Delta P_{AE}",eq:"f_{P}\\,\\frac{1}{2}\\Delta K\\,\\gamma\\,h_{bw}^{2}",sub:abrN(e.fP,2)+"\\cdot "+abrN(e.dP0,3),value:e.dP,unit:"kip/ft",d:3});
         w.add({id:"Wi",label:"Backwall inertia (k_h = "+abrN(e.kh,3)+(e.nc?", f_I = "+abrN(e.fI,2):"")+")",sym:"W_{i}",eq:"f_{I} k_{h} t_{bw} h_{bw}\\gamma_{c}",sub:abrN(e.fI,2)+"\\cdot "+abrN(e.Wi0,3),value:e.Wi,unit:"kip/ft",d:3});

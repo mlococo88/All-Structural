@@ -26,6 +26,10 @@
 //   New-project defaults (engineer decision 2026-12-08, the default keeper opens passing): h = 15 in, a_h = 6 in, seat embedment 18 in:
 //     flexure 72.75/98.727 = 0.7369, min. steel 13.965/88.854 = 0.1572, block 12.173/13 = 0.9364, seat 0.6763, shear friction 0.6759 (all pass).
 //     A keeper saved before AB-4 (no h key) opens with h = a_h = embedment = 0 (not entered): no new rows, results unchanged.
+//   ABCORB (engineer decision 2026-12-15, information only): corbel rule A_s ≥ (2/3)A_vf + A_n [Eq. 5.8.4.2.2-5], new-project keeper: governing
+//     connection force V_u/φ = 145.5/1.0 kip; A_vf = (145.5 − 0.24·432)/(1.0·60) = 41.82/60 = 0.6970 in² (> 0.05·432/60 = 0.36); A_n = 0 (no tension
+//     across the interface); A_s,req = (2/3)(0.6970) = 0.4647 in² ≤ A_s,prov = 3(0.31) = 0.93 in²: satisfied; a_v = 6 in < d = 21.6875 in.
+//     n_T = 1: 0.31 in² < 0.4647, "not satisfied (information only)", no dashboard row or warning, keeper D/C unchanged.
 //   Off (the default) and an old save without the inputs: LAST_R identical.
 import path from 'path';
 import { openPage, REPO } from '../lib.mjs';
@@ -60,6 +64,18 @@ const r = await o.p.evaluate(() => {
   S.seismic.on = true; recalcAll(); K = LAST_R.keeper; out.k.ee = K.eeT; out.k.govEE = K.gov;
   renderTabContent('tab-struct'); out.k.panel = !!document.querySelector('[data-cid="o-str-keeper"]');
   out.newDef = [S.keeper.h, S.keeper.ha, S.keeper.emb, dash('keeperFlex'), dash('keeperFlexMin'), dash('keeperDevB'), dash('keeperDevS'), dash('keeper')];
+  { const C = LAST_R.keeper.corbel, sn = () => JSON.stringify([LAST_R.dash.map(d => [d.id, d.dc, d.pass, d.txt]), WARNINGS.map(w => w.msg)]);
+    out.corb = { vReq: C.vReq, AvfStr: C.AvfStr, AvfReq: C.AvfReq, An: C.An, AsReq: C.AsReq, AsProv: C.AsProv, ok: C.ok, isCorbel: C.isCorbel, aV: C.aV, d: C.d,
+      noRow: !LAST_R.dash.some(d => /corb/i.test(d.id + ' ' + d.name)) && !WARNINGS.some(w => /corbel|5\.8\.4/i.test(w.msg)),
+      panel: /Corbel rule[\s\S]*satisfied \(information only, not a design check\)/.test(document.querySelector('[data-cid="o-str-keeper"]').innerText) };
+    try { const M = JSON.stringify(abrModel()); out.corb.report = M.includes('Keeper block: corbel primary tension steel (information only, not a design check)') && M.includes('satisfied (information only, not a design check)'); } catch (e) { out.corb.report = 'throws: ' + e.message; }
+    out.corb.ke = document.querySelectorAll('#tab-struct [data-cid="o-str-keeper"] .katex-error').length;
+    activateTab('tab-rpt'); out.corb.rpt = /corbel primary tension steel/.test(document.getElementById('tab-rpt').textContent); out.corb.rke = document.querySelectorAll('#tab-rpt .katex-error').length; activateTab('tab-struct');
+    const before = sn(); S.keeper.nT = 1; recalcAll(); const C1 = LAST_R.keeper.corbel; renderTabContent('tab-struct');
+    out.corb1 = { AsProv: C1.AsProv, ok: C1.ok, noRow: !LAST_R.dash.some(d => /corb/i.test(d.id + ' ' + d.name)) && !WARNINGS.some(w => /corbel|5\.8\.4/i.test(w.msg)),
+      panel: /not satisfied \(information only, not a design check\)/.test(document.querySelector('[data-cid="o-str-keeper"]').innerText),
+      keeperDc: dash('keeper') };
+    S.keeper.nT = 0; recalcAll(); out.corb.same = sn() === before; }
   { const sv = JSON.parse(JSON.stringify(S)); ['h', 'ha', 'nT', 'cov', 'endB', 'emb', 'endS'].forEach(k => delete sv.keeper[k]); S = abutMergeState(sv); migrate(); recalcAll();
     out.oldKeeper = [S.keeper.h, S.keeper.ha, S.keeper.emb, S.keeper.cov, S.keeper.endB]; }
   out.ab4none = LAST_R.dash.filter(d => /^keeper(Flex|Dev)/.test(d.id)).length;
@@ -106,6 +122,16 @@ check(r.k.panel, 'Tab 5 §5.6b shown');
   check(near(a.lamRc, 0.3, 1e-12) && near(a.ldS, 14.78394, 1e-4) && near(a.Fh, 3.5546875, 1e-9) && near(a.ldh, 12.17312, 1e-4), 'AB-4 development: λ_rc 0.3, ℓ_d 14.784, F_h 3.5547, ℓ_dh 12.173 in');
   check(near(a.devB, 12.17312 / 10, 1e-4) && near(a.devS, 12.17312 / 18, 1e-4) && near(a.devB18, 12.17312 / 16, 1e-4), 'AB-4: block 10 in D/C 1.2173 (fails), seat 18 in 0.6763, h = 18 in block 0.7608');
   check(a.panel === true && a.report === true, 'AB-4: worked on Tab 5 §5.6b and in the Report'); }
+{ const c = r.corb, c1 = r.corb1;
+  check(near(c.vReq, 145.5, 1e-9) && near(c.AvfStr, (145.5 - 0.24 * 432) / (1.0 * 60), 1e-9) && near(c.AvfStr, 0.697, 1e-9) && near(c.AvfReq, 0.697, 1e-9) && c.An === 0,
+    'ABCORB: V_u/φ 145.5 kip, A_vf = (145.5 − 103.68)/60 = 0.6970 in² (> min 0.36), A_n = 0: ' + JSON.stringify([c.vReq, c.AvfStr, c.AvfReq, c.An]));
+  check(near(c.AsReq, 2 * 0.697 / 3, 1e-9) && near(c.AsProv, 0.93, 1e-9) && c.ok === true, 'ABCORB: A_s,req = (2/3)(0.6970) + 0 = 0.4647 in² ≤ A_s,prov = 3(0.31) = 0.93 in²: satisfied');
+  check(c.isCorbel && near(c.aV, 6, 1e-12) && near(c.d, 21.6875, 1e-9), 'ABCORB: a_v = 6 in < d = 21.6875 in (corbel, 5.8.4.2.1)');
+  check(c.noRow && c1.noRow, 'ABCORB: information only — no dashboard row and no warning');
+  check(c.panel === true && c.report === true, 'ABCORB: worked on Tab 5 §5.6b and in the Report with the information-only note: ' + [c.panel, c.report]);
+  check(c.rpt && c.ke === 0 && c.rke === 0, 'ABCORB: the Report tab shows it; 0 KaTeX errors on §5.6b and the Report: ' + [c.rpt, c.ke, c.rke]);
+  check(near(c1.AsProv, 0.31, 1e-9) && c1.ok === false && c1.panel === true && near(c1.keeperDc, 145.5 / 215.28, 1e-9), 'ABCORB: n_T = 1 (0.31 in²) shows not satisfied (information only); the keeper D/C stays 0.6759');
+  check(c.same, 'ABCORB: dashboard rows and warnings identical after the not-satisfied case is undone'); }
 check(r.inputs, 'panels I-9 / I-10 show the new inputs when on');
 check(r.report === true, 'the Report carries §5.2c and §5.6b: ' + r.report);
 check(!o.errs.length, 'no page errors ' + JSON.stringify(o.errs));

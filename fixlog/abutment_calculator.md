@@ -17979,3 +17979,34 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Check case:** default project, keeper on (18 × 24 in, 6 #5, roughened, one block): the plan 24 × 18 in with 6 dots in two rows of 3; `A_VF = 1.86 IN2` (6 × 0.31); `V_U = 145.5 KIP PER BLOCK, PHI V_N = 215.3 KIP, D/C = 0.676` as Tab 5 §5.6b; the seat sheet at 1/2" = 1'-0" (1:16) as with the keeper off. 12 × 30 in, 3 #6, two blocks: one row of 3, `V_U = 72.8`, `PHI V_N = 165.6`, `D/C = 0.439`.
 - **How verified:** new `tests/smoke/abutment-keeper-drawing.mjs` (keeper off: no view, the notes; keeper on in four projects: the outline, the dots inside it, dimensions, callout, notes equal to `R.keeper`, the link, the sheet fits, no text overlaps, every leader with its arrowhead and crossing no text, DXF valid, every other sheet but the general notes unchanged; the Drawings tab at 1440 and 390 px, 0 console errors). `abutment-drawings.mjs`, `abutment-drawings-select.mjs`, `abutment-cutoff-keeper.mjs` pass unchanged. Sheets checked by eye.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-15 — ABCORB: keeper block corbel primary tension steel rule [5.8.4.2.2], information only (engineer decision 2026-12-15); keeper defaults confirmed   [§4: new calculation, information only; no existing result changes; no saved key or format change]
+- **Request (engineer 2026-12-15, pending log item "Keeper block (AB-4 built 2026-12-13 …)"):** the open point asked whether the bracket rule A_s ≥ 2A_vf/3 + A_n should be applied to the keeper block. Answer: "Calculate it but dont make it a failing criteria". Also: the keeper defaults h = 15 in, force 6 in above the interface, 18 in seat embedment are confirmed as office defaults (no code change; pending item closed).
+- **What:** with the keeper block on (panel I-10), the rule of AASHTO LRFD 10th Ed. Eq. 5.8.4.2.2-5 (primary tension steel at least two thirds of the shear-friction steel plus the direct-tension steel; paraphrased) is computed and worked, and shown as **information, not a design check**: "satisfied / not satisfied (information only, not a design check)". No dashboard row, no warning, no change to the keeper's result, the summary or any failure count.
+  - A_vf = the shear-friction steel the existing 5.7.4 check requires for its governing force: Eq. 5.7.4.3-3 solved for A_vf with P_c = 0, A_vf,req = max(0, (V_u/φ − cA_cv)/(μf_y)), at least the 5.7.4.2 minimum 0.05A_cv/f_y (f_y ≤ 60 ksi as in ABKEY; V_u and φ the governing per-block force and its φ, ABKEYPHI).
+  - A_n = N_uc/(φf_y) (Eq. 5.8.4.2.2-7) = 0: the tool applies no tension across the block's interface (no uplift on the block, P_c = 0); stated on screen and in the Report.
+  - A_s provided = the n_T bars on the tension face (the flexure steel of AB-4).
+  - a_v = a_h compared with d (5.8.4.2.1: a_v < d is a corbel; otherwise a cantilever, the rule still shown for information).
+- **Where (anchors):**
+  - `computeAll`, keeper block, after `K.dev={…}` (anchor `ABCORB (engineer decision 2026-12-15: "calculate it but don't make it a failing criteria")`). Added:
+    ```js
+    const vReqK=phiK>0? Vu/phiK : 0, AvfStr=Math.max(0,(vReqK-pr.c*Acv)/(pr.mu*fyK)), AvfReq=Math.max(AvfStr,AvfMin), AnK=0, AsReqC=2*AvfReq/3+AnK;
+    K.corbel={vReq:vReqK, AvfStr, AvfReq, minGov:AvfMin>AvfStr, An:AnK, AsReq:AsReqC, AsProv:As, nT, aV:aH, d:dK, isCorbel:aH>0&&aH<dK, overCap:vReqK>Vcap+1e-9, ok:As>=AsReqC-1e-12};
+    ```
+    (before: nothing; `R.keeper` had no `corbel`).
+  - Tab 5 §5.6b: new `abutKeeperCorbel(K)` (anchor `ABCORB (engineer decision 2026-12-15): the corbel primary tension steel rule`), called after `${abutKeeperAB4(K)}` in the keeper panel: worked equations (symbolic → values → result), the rule as a note, and a neutral note box with an "INFO" chip (no pass / fail chip). Before: `${abutKeeperAB4(K)}\`); }`; after: `${abutKeeperAB4(K)}\n      ${abutKeeperCorbel(K)}\`); }`.
+  - `abutKeeperAB4` rule note "Same bars:": before "… the corbel rule A_s ≥ 2A_vf/3 + A_n (5.8.4.2.2) is not applied."; after "… is calculated below as information only, not a design check (engineer decision 2026-12-15)." Panel note "Checked below (AB-4, 2026-12-13):" gains "; the corbel rule 5.8.4.2.2 as information only (ABCORB, 2026-12-15)".
+  - Report: new topic "Keeper block: corbel primary tension steel (information only, not a design check)" (anchor `ABCORB (engineer decision 2026-12-15): the corbel rule A_s ≥ (2/3)A_vf + A_n [Eq. 5.8.4.2.2-5], worked as on Tab 5`), after the AB-4 keeper topics, shown when the keeper row is on the dashboard; the rule step links to §5.6b; the result step is a text value with the note "information, not a pass / fail check" (no `ok`, no D/C).
+- **Before:** not computed (the §5.6b note said the rule is not applied). **After:** computed and shown, information only.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 5.8.4.2.2 (Eqs. 5.8.4.2.2-5, -7), 5.8.4.2.1, 5.7.4.3 (Eq. 5.7.4.3-3), 5.7.4.2. Checked against the local copy of the 10th Ed. (article number and form).
+- **Check case (default new project, keeper on with its defaults: 18 × 24 in, 6 #5, roughened, one block; h = 15 in, force 6 in above the interface, seat embedment 18 in; f'c 4, f_y 60 ksi; pinned in `tests/smoke/abutment-cutoff-keeper.mjs`):**
+  - Governing force (unchanged, ABKEY): minimum connection force 145.5 kip, φ = 1.0 → V_u/φ = 145.5 kip.
+  - A_cv = 18(24) = 432 in²; c = 0.24 ksi, μ = 1.0: A_vf,req = (145.5 − 0.24·432)/(1.0·60) = (145.5 − 103.68)/60 = 41.82/60 = **0.6970 in²**; A_vf,min = 0.05(432)/60 = 0.36 in²; A_vf = 0.6970 in².
+  - A_n = 0 (no tension across the interface).
+  - A_s,req = (2/3)(0.6970) + 0 = **0.4647 in²**; A_s,prov = n_T A_b = 3(0.31) = **0.93 in²** ≥ 0.4647: **satisfied (information only)**.
+  - a_v = 6 in < d = 24 − 2 − 0.3125 = 21.6875 in: a corbel by 5.8.4.2.1.
+  - With n_T = 1 (0.31 in² < 0.4647): "not satisfied (information only)"; the keeper D/C stays 0.6759, no row, no warning.
+- **Existing results:** unchanged. Checked by loading main and this branch side by side (default project; keeper on; keeper on with Extreme Event I on; an entered 300 kip force with n_T = 1; h and embedment not entered): `LAST_R` JSON (without the new `keeper.corbel` key) and `WARNINGS` identical in all cases; 0 KaTeX errors on §5.6b and the Report.
+- **How verified:** `tests/smoke/abutment-cutoff-keeper.mjs` (extended: the hand values above, no dashboard row or warning, information-only text on Tab 5 and in the Report, dashboard and warnings identical after the not-satisfied case); smokes abutment-keeper-drawing, abutment-rx-table; `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none (no input added; `R.keeper.corbel` is a computed result only). **Other copies:** none.
+- **Open items:** none. The ties rule of Eq. 5.8.4.2.2-6 (A_h ≥ 0.5(A_s − A_n)) and the other detailing of 5.8.4.2.1 are not calculated (not asked).
