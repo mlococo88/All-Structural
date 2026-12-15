@@ -154,7 +154,8 @@
     const own = P.ownerRules || { owner: 'AASHTO', eta: {} }, lf = OW.loadFactors(own.owner, own.eta, (P.xs && P.xs.nb) || 0), env = { owner: own.owner, lf, ...(window.SBDModel.wsOf(P) ? { ws: window.SBDModel.wsOf(P).s } : {}) };   // UWS: stiffener plates less the sacrificial thickness (engine/stiffeners.js env.ws, GD59)
     const src = ctx.src || srcOf(ctx);   // ctx.src: the demand source chosen by the caller (the Report tab), else the tab's own choice
     let pl = ctx.pl !== undefined ? ctx.pl : src === 'file' ? S.pl : null, AR = null;   // ctx.pl: a payload given directly (tests)
-    const FW = M.webFyOf(P), fyw = FW && FW.capped ? FW : null, Fyw = fyw ? fyw.Fyw : M.GRADES[P.materials.steel.web].Fy, G = SH.factorsOwner(lf, { fat: fatI(P) }), G0 = SH.factors();   // G0 (FONE, 2026-11-01): the stiffeners' Strength I γ before η, m (engine/stiffeners.js applies the owner's η, m: OWN_K.ts, bstf); was the literals 1.25, 1.50, 1.75   // HYB-1 (2026-12-08): F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3); fyw only where it applies
+    // MDSW2 (2026-12-15): ctx.G, factors in place of the defaults on the stations and panels (MassDOT Case II: { ll: 1.35 }); the stiffeners and bearings keep G0; absent: as before
+    const FW = M.webFyOf(P), fyw = FW && FW.capped ? FW : null, Fyw = fyw ? fyw.Fyw : M.GRADES[P.materials.steel.web].Fy, G = SH.factorsOwner(lf, { fat: fatI(P), ...(ctx.G || {}) }), G0 = SH.factors();   // G0 (FONE, 2026-11-01): the stiffeners' Strength I γ before η, m (engine/stiffeners.js applies the owner's η, m: OWN_K.ts, bstf); was the literals 1.25, 1.50, 1.75   // HYB-1 (2026-12-08): F_yw used ≤ 1.20 F_yf,min (Art. 6.10.1.3); fyw only where it applies
     if (ctx.pl === undefined && src === 'file' && !pl) return { err: 'Choose a hand-off file (GirderDetail → ST-Girder demands, .json).' };
     if (ctx.pl === undefined && src === 'analysis') { const A = fromAnalysis(P, g); if (A.err) return A; pl = A.pl; AR = A.R; }
     // custom (added 2026-11-01, custom demands PR): the rows and reactions entered on this tab (ui/demands.js payload), the same path as a
@@ -227,17 +228,18 @@
     if (src === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(ctx.P, 'shear', ctx.g);   // the entered rows and reactions (ui/demands.js)
     h += `<div class="alert stale"${stale ? '' : ' hidden'}><span>Shear results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="sh_calc">Calculate</button></div>`;
     if (S.err && !stale) h += `<div class="alert err">${esc(S.err)}</div>`;
-    else if (S.R && !stale) h += results(S.R);
+    else if (S.R && !stale) h += results(S.R) + c2Card(S.C2);   // MDSW2: Case II (empty without it)
     host.innerHTML = h;
     const on = (id, ev, f) => { const el = host.querySelector('#' + id); if (el) el.addEventListener(ev, f); }, redraw = () => render(host, ctx);
     on('sh_src', 'change', e => { const v = e.target.value; S.src = v === 'file' ? 'file' : null;   // saved with the project (P.demandSrc.shear), a file for the page view
       if (window.SBDCustomDemands) window.SBDCustomDemands.srcSet(ctx.P, 'shear', v === 'file' ? null : v); if (ctx.changed && v !== 'file') ctx.changed(); else redraw(); });
     if (src === 'custom' && window.SBDCustomDemands) window.SBDCustomDemands.wire(host, ctx.P, 'shear', ctx.g, () => (ctx.changed ? ctx.changed() : redraw()));
-    on('sh_calc', 'click', () => { S.err = ''; S.R = null; try { const R = build(ctx); if (R.err) S.err = R.err; else { S.R = R; S.sel = defaultSel(R); } } catch (er) { S.err = 'Calculation error: ' + (er && er.message); } S.key = key(ctx); redraw(); });
+    on('sh_calc', 'click', () => { S.err = ''; S.R = null; try { const R = build(ctx); if (R.err) S.err = R.err; else { S.R = R; S.sel = defaultSel(R); S.sel2 = null; S.C2 = srcOf(ctx) === 'analysis' ? (() => { try { return caseII({ P: ctx.P, g: ctx.g, AR: R.AR }); } catch (e2) { return { err: 'MassDOT Case II: ' + (e2 && e2.message) }; } })() : null; } } catch (er) { S.err = 'Calculation error: ' + (er && er.message); } S.key = key(ctx); redraw(); });
     on('sh_file', 'change', e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
       rd.onload = () => { try { const j = JSON.parse(String(rd.result)), ck = window.SBDDemandFile.check(j); if (!ck.ok) throw new Error(ck.error); const pl = ck.pl;   // B1: GirderDetail hand-offs only (engine/demandfile.js)
         S.pl = pl; S.plName = f.name; S.err = ''; } catch (er) { alert('Cannot read this file: ' + er.message); /* nothing changed: the previous file, if any, stays */ } redraw(); };
       rd.readAsText(f); });
+    { const l2 = host.querySelector('.sh-c2list'); if (l2) l2.addEventListener('click', e => { const tr = e.target.closest('[data-shc2]'); if (!tr) return; S.sel2 = +tr.dataset.shc2; redraw(); }); }   // MDSW2
     host.querySelectorAll('.fx-list').forEach(el => el.addEventListener('click', e => { const tr = e.target.closest('[data-sh]'); if (!tr) return; const [k, i] = tr.dataset.sh.split(':'); S.sel = { k, i: +i }; redraw(); }));
     // a link to a step opens its topic (the topics start closed)
     const show = id => { const t = host.querySelector('#st-' + String(id || '').replace(/[^\w.-]/g, '').replace(/\./g, '\\.')); if (!t) return; const d = t.closest('details.sg-t'); if (d) { d.open = true; S.open.add(d.dataset.sgk); } t.scrollIntoView({ block: 'center' }); };
@@ -355,6 +357,43 @@
     return h;
   }
 
+  /* MDSW2 (2026-12-15, engineer's decision; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II, the sidewalk beams' shear in
+     the Strength II combination: engine/analysis.js R.caseII (one HL-93 design truck at g_II, no IM, no lane, no pedestrian load) in place
+     of LL+IM, γ_LL = 1.35 (× the owner's η, m), the permanent-load factors as Strength I; the same stations, web panels and stiffener layout
+     as this tab. Checked: GS11 (V_u ≤ φ_vV_n) at the stations and the web panels (6.10.9). Not: GS16 (deck placement), GS18 (fatigue), the
+     transverse and bearing stiffeners (Strength I). caseII(ctx): null without Case II on this girder type (not MassDOT, no sidewalk beam on
+     its lines, or the demands are not this project's analysis); else { g, c, stations, stGov, panels } or { err }. ctx = { P, g, AR }. */
+  const c2Txt = t => String(t == null ? '' : t).replace(/Strength I(?![IV])/g, 'Strength II');
+  function caseII(ctx) {
+    const P = ctx.P, gi = P.girders[ctx.g] ? ctx.g : 0, AN = window.SBDAnalysis; if (!AN) return null;
+    let AR = ctx.AR; if (!AR) { try { AR = AN.analyzeGirder(P, gi); } catch (e) { return { err: 'Analysis: ' + (e && e.message) }; } }
+    if (!AR || !AR.caseII) return null;
+    const A = fromAnalysis(P, gi, { ...AR, ll: AR.caseII, pl: null }); if (A.err) return { err: A.err };   // no pedestrian load with the truck on the sidewalk
+    const B = build({ P, g: gi, pl: A.pl, G: { ll: 1.35 } }); if (B.err) return { err: B.err };
+    const c = AR.caseII, g = c.g;
+    const stations = B.stations.map(r => { const checks = r.checks.filter(q => q.id === 'GS11').map(q => ({ ...q, title: c2Txt(q.title) })), gov = checks.find(q => q.inUse !== false && isFinite(q.ratio) || q.ng) || null;
+      const lead = { id: 'VLL2', label: 'MassDOT 3.5.3.11 Case II live-load shear at this station: one HL-93 design truck (14 to 30 ft rear axle spacing) with the Case II factor g_II, no IM, no lane load, no pedestrian load', sym: 'V_{LL,II}', eq: 'g_{II}\\,V_{truck}',
+        sub: `${window.SharedSteps.n(g, 4)} \\times ${window.SharedSteps.n(g > 0 ? r.VLL / g : 0, 2)}`, value: r.VLL, unit: 'kip', d: 2, ref: 'MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case II)',
+        note: `g_II = ${window.SharedSteps.n(g, 4)}: the largest on this girder type's lines ${c.lines.map(j => 'G' + (j + 1)).join(', ')} (Loads & LLDF tab, MassDOT 3.5.3.11 Case II). V_truck: the truck's per-lane shear envelope at this station (the Analysis tab's live-load model). In the steps below V_LL+IM is this V_LL,II.` };
+      return { ...r, checks, gov, steps: [lead].concat((r.steps || []).filter(q => !/okC|VuC|okF|VuF/.test(String(q.id))).map(q => ({ ...q, label: c2Txt(q.label), note: q.note ? c2Txt(q.note) : q.note }))) }; });
+    const fin = x => (isFinite(x) ? x : Infinity), stGov = stations.reduce((b, r) => (r.gov && (!b || fin(r.gov.ratio) > fin(b.gov.ratio)) ? r : b), null);
+    return { g, c, stations, stGov, panels: B.panels, gm: B.gm };
+  }
+  function c2Card(C) {
+    if (!C) return '';
+    const head = '<div class="secHead">MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams: shear</div>';
+    if (C.err) return `<section class="sec" id="sh-c2">${head}<div class="secBody"><div class="alert err">${esc(C.err)}</div></div></section>`;
+    const pg = C.gm && C.gm.dem ? C.panels.gov : null, sel = S.sel2 != null && C.stations[S.sel2] ? C.stations[S.sel2] : C.stGov || C.stations[0], ST = window.SBDSub.stepSt(window.SBDSub.rows(sel ? sel.checks : []));
+    return `<section class="sec" id="sh-c2">${head}<div class="secBody">
+      <p class="note">MassDOT LRFD Bridge Manual Part I 3.5.3.11, Case II: one HL-93 design truck with its wheel line 2 ft from the barrier face, as if there were no sidewalk, Strength II (γ<sub>LL</sub> = 1.35, AASHTO LRFD 10th Ed. Table 3.4.1-1; the owner's η and m as Strength I); no IM, no design lane load, no pedestrian load. g<sub>II</sub> = ${fmt(C.g, 4)} (<a href="#" data-gotab="loads">Loads &amp; LLDF tab</a>, topic MassDOT 3.5.3.11 Case II; lines ${C.c.lines.map(j => 'G' + (j + 1)).join(', ')}; no skew correction). Checked: GS11 at the stations and the web panels of the layout (6.10.9). The transverse and bearing stiffeners, deck placement (GS16) and the special fatigue requirement (GS18) are checked for Strength I, Fatigue I and the construction stage only.</p>
+      <p>Governing station: ${C.stGov ? `<b>${esc(C.stGov.name)}</b>, GS11 ratio <b class="${cls(C.stGov.gov.ratio)}">${rt3(C.stGov.gov.ratio)}</b>` : '—'}${pg ? `; governing web panel ${fmt(pg.p, 2)}–${fmt(pg.q, 2)} ft: V<sub>u,II</sub> = ${fmt(pg.Vu, 1)} kip, ratio <b class="${cls(pg.r)}">${rt3(pg.r)}</b>` : ''}.</p>
+      <div class="tscroll fx-list sh-c2list"><table class="tbl"><thead><tr><th class="lft">Station</th><th>V<sub>LL,II</sub> (kip)</th><th>V<sub>u,II</sub> (kip)</th><th>φV<sub>n</sub> (kip)</th><th>GS11</th></tr></thead><tbody>
+      ${C.stations.map((r, i) => `<tr data-shc2="${i}" class="${r === sel ? 'sel' : ''}${r === C.stGov ? ' fx-gov' : ''}"><td class="lft">${esc(r.name)}</td><td>${fmt(r.VLL, 1)}</td><td>${fmt(r.VuP != null ? r.VuP : r.Vu, 1)}</td><td>${fmt(r.sh.Vn, 1)}</td><td class="${r.gov ? cls(r.gov.ratio) : ''}">${r.gov ? rt3(r.gov.ratio) : 'n/a'}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${sel ? `<p class="note">Worked steps, ${esc(sel.name)} under Case II (the Strength I steps with V<sub>LL,II</sub> in place of V<sub>LL+IM</sub> and γ<sub>LL</sub> = 1.35):</p>
+        ${window.SharedSteps.groupsHTML(groups('loc', sel.steps).map(t => ({ ...t, key: 'c2-' + t.key, steps: t.steps.map(q => ({ ...q, id: 'c2-' + q.id })) })), { open: S.open, item: q => stepLi(q, sel.steps, ST) })}` : ''}
+    </div></section>`;
+  }
   /* stepsOf(R, kind, o): the worked steps of a panel ('pan'), station ('loc'), transverse stiffener ('ts') or bearing ('bs'); with custom
      demands the step that names them first ("Demands: entered (Custom)", custom demands PR) */
   function stepsOf(R, kind, o) {
@@ -364,5 +403,5 @@
     return [CD.step('shear', R.custom, kind === 'pan' ? (o.p + o.q) / 2 : o.x != null ? o.x : 0, kind === 'bs' ? { sup: k } : kind === 'pan' ? { range: [o.p, o.q] } : null)].concat(list);
   }
 
-  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, stiffCount, TOPICS, groups, stepsOf };
+  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, stiffCount, TOPICS, groups, stepsOf, caseII, c2Card };   // MDSW2: caseII, c2Card
 })();

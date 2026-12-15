@@ -96,7 +96,7 @@ test('MassDOT by hand: skew 40 (advisory) / 50 (warning) / 45 for adjacent and s
   assert.deepEqual(JSON.parse(JSON.stringify(S.mdDeck('steel', 12.2))), { Srow: 12.5, t: 10.5, dwg: '7.2.1', name: 'steel stringers' }); assert.equal(S.mdDeck('nebt', 12.2).t, 8.5);
   assert.equal(S.mdDeck('steel', 9.5).t, 8); assert.equal(S.mdDeck('steel', 15).t, 13); assert.equal(S.mdDeck('nebt', 15).t, 10.5); assert.equal(S.mdDeck('steel', 15.1), null);
   R = S.check('MassDOT', geo({ bays: [16, 16] })); assert.equal(item(R, 'md.deck').level, 'advisory');
-  R = S.check('MassDOT', geo(G => { G.sw.L = { w: 12.5, t: 2 }; })); assert.equal(item(R, 'md.ubiu.L').level, 'advisory'); assert.ok(ids(R).includes('md.swslab.L'), '8.5 + 2 = 10.5 < 11'); assert.ok(ids(R).includes('md.swext'));
+  R = S.check('MassDOT', geo(G => { G.sw.L = { w: 12.5, t: 2 }; })); assert.equal(item(R, 'md.ubiu.L').level, 'advisory'); assert.ok(ids(R).includes('md.swslab.L'), '8.5 + 2 = 10.5 < 11'); assert.ok(!ids(R).includes('md.swext') && R.notes.some(t => /3\.5\.3\.11 are applied/.test(t)));   // MDSW2: a note, no longer a warning
   // spread box: from the outside face, o − w/2 = 3.25 − 47.5/24 = 1.27 ≤ 2.5; NEBT: o − b_f/2 = 3.25 − 47.24/24 = 1.28 ≤ 2.0; 3.5 ft NEXT; PS: no 3.5.3.11 item
   R = S.check('MassDOT', geo(G => { G.app = 'ps'; G.kinds = ['ps-bt']; G.fams = ['nebt']; G.skewMax = 46; G.depth = []; ['L', 'R'].forEach(sd => { G.side[sd].fascia = fas('ps-bt', 47.24, { fam: 'nebt', bTop: 47.24 }); G.side[sd].oh = 3.5; }); G.sw.L = { w: 6, t: 8 }; }));
   assert.ok(ids(R).includes('md.skew45')); assert.ok(Math.abs(step(R, 'og.md.oh.L').sub.split(' ')[0] - (3.5 - 47.24 / 24)) < 1e-3); assert.ok(!ids(R).includes('md.swext'));

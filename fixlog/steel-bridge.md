@@ -15219,3 +15219,59 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - case 1 (no pedestrian load): lever rule one truck 0.44571 (as before);
   - case 2 (curb to curb, pedestrian load): 0.22961. Before: 0.25763 (e-factor).
 - AASHTO owner: unchanged.
+
+## 2026-12-15 — MDSW2 — MassDOT 3.5.3.11 Case II: a Strength II flexure and shear check of the sidewalk beams   [CALCULATION CHANGE, CLAUDE.md §4: a new check]
+### Decision
+- Engineer (2026-12-15, "Build it (Recommended)"): build MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II in this app, with g_II
+  computed here (no hand-off from lldf.html), as a Strength II flexure and shear check of the sidewalk beams.
+- 3.5.3.11 Case II (paraphrased): the sidewalk beams also carry one HL-93 design truck with its wheel line 2 ft from the barrier face,
+  as if there were no sidewalk, distributed by the pile-cap (rigid cross-section) method with m = 1.20, without IM, without the design
+  lane load and without the pedestrian load, in the Strength II combination (γ_LL = 1.35, AASHTO LRFD 10th Ed. Table 3.4.1-1).
+- Decisions made here (each stated in the tool):
+  - Beams checked: the beams classed `ext-sw` or `int-sw` (Fig. 3.5.3-1, with the Class overrides) on each side.
+  - g_II of a girder type: the largest on its lines (SBDAnalysis.plateOfLine), so one plate design covers each line. No skew correction.
+  - Truck: the HL-93 design truck with its variable rear spacing 14 to 30 ft; no tandem, no lane, no IM, no second truck.
+  - Factors: γ_LL = 1.35 × the owner's η and m (as Strength I uses 1.75ηm); γ_DC, γ_DW as Strength I (max / min by sign).
+  - Flexure checks kept: GS6–GS10 (strength). Not part of Case II: ductility GS5, proportions GS1–GS4 / GS22, Service II GS12–GS13,
+    moment reversal GS19, fatigue.
+  - Shear: GS11 at the stations and the web panels (6.10.9). The transverse and bearing stiffeners, GS16 and GS18 stay Strength I /
+    construction / Fatigue I (pending log: ask whether Case II should reach them).
+### Where / before / after
+- `engine/lldf.js` new `caseII(geo, cls, OL, fL, fR)` (anchor "MDSW2"), exported on `SBDLldf`:
+  - x_truck = (f_L + 5) − OL (left) or (W_deck − f_R − 5) − OL (right), from the left exterior girder; e = x_truck − x̄.
+  - R_i = 1/N_b + x_i·e/Σx²; g_II = 1.20 R_i. Steps `md2.G<i>.e`, `.R`, `.g`.
+- `engine/loads.js` `compute` (anchor "MDSW2"): for MassDOT, `DF.caseII = SBDLldf.caseII(regions[0].geo, D.cls, base.OL, fL, fR)`
+  (null without a sidewalk beam). Before: none.
+- `engine/analysis.js` `analyzeGirder` (anchor "MDSW2"): after the pedestrian load, `R.caseII = { g, gov, rows, lines, perLane, gM,
+  gVR, gVL, Mpos, Mneg, VRpos, VRneg, VLpos, VLneg }`: one MLA run of the HL-93 truck axles with `udl: none`, `secondary: ''`,
+  `multi: false`, `imp.val = 1`; the effects × g_II. The key is absent for any other project (no `caseII` key: results as before).
+- `engine/flexure.js` display only: the γ_LL written in the `fx.Mu`, `fx.rev` and `fx.own.ll` steps comes from G (new `gTx(x) = (Math.round(x × 100) / 100).toFixed(2)`, plain text;
+  with η, m: the base `gTx(G.ll / (η m))`). Before: the text '1.75'. Strength I text unchanged ("1.75").
+- `ui/flexure.js`: `inputs` passes `ctx.G` into `fopt.G` (absent: as before); new `caseII(ctx)` and `c2Card(C, sel)`; `calc` runs
+  Case II with the analysis source; the card "MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams" after the worked steps.
+  Steps: `stepsII` (a lazy getter): a lead step `fx.gam.c2` (M_LL,II = g_II M_truck) and the location's steps with "Strength I" read
+  "Strength II"; DOM ids prefixed `c2-`.
+- `ui/shear.js`: `build` takes `ctx.G` for the stations and panels (stiffeners keep G0); new `caseII(ctx)` (`fromAnalysis(P, gi,
+  { ...AR, ll: AR.caseII, pl: null })`, γ_LL 1.35, GS11 only) and `c2Card`; lead step `VLL2`.
+- `ui/loads.js`: topic "MassDOT 3.5.3.11 Case II (sidewalk beam, Strength II)" (`ids /^md2\./`); the girder's `md2.G<j>.*` steps.
+- `report/data.js` `B.c2 = { f, s }`; `report/builders.js` subsections `c2` in Flexure and in Shear and stiffeners, governing rows
+  "Flexure: MassDOT 3.5.3.11 Case II (Strength II)" and "Shear & stiffeners: MassDOT 3.5.3.11 Case II (Strength II)";
+  `report/summary.js` column `md2` (MD2_COL) only for a MassDOT project with a sidewalk (`md2On`); `ui/summary.js` rowSel `fxc2`, `shc2`.
+- `engine/owners.js` rule `sw.ext`: name and text say Case II is applied. `shared/owner-geometry.js` `swExt`: a note, no longer a
+  warning (fixlog/shared-owner-geometry.md MDSW2).
+- Noncomposite note (engineer 2026-12-15: the tool is for new composite designs): the Flexure tab (`#fx-ncrev`) and the report's Flexure
+  section state that LTB under reverse curvature of a noncomposite girder is not checked (only when `deck.composite === false`).
+### Check case (`tests/engine/sb-md-case2.test.mjs`)
+- Bridge (sb-md-case1's): 40 ft deck, 10 girders at 35/9 = 3.889 ft, 2.5 ft overhangs, 1.5 ft barriers, 6.5 ft sidewalks 12 in thick,
+  56 ft simple span, MassDOT (η = m = 1), no skew. Σx² = 1247.69 ft², x̄ = 17.5 ft from G1.
+- g_II: truck resultant 1.5 + 5 = 6.5 ft from the left edge, 4.0 ft from G1, e = 4.0 − 17.5 = −13.5 ft.
+  - G1: R = 0.1 + 17.5(13.5)/1247.69 = 0.28935, g_II = 0.34722. G2: R = 0.1 + 13.611(13.5)/1247.69 = 0.24727, g_II = 0.29673.
+  - G9, G10: the mirror. Exterior type (G1, G10): 0.34722; interior type (lines G2–G9): 0.29673 (from G2, G9).
+- Per-lane truck moment at x = 29 ft (32 k at 15 and 29 ft, 8 k at 43 ft): 231.43 + 447.43 + 53.86 = 732.71 kip-ft.
+- Exterior type at x = 29 ft (governing Case II location):
+  - M_LL,II = 0.34722 × 732.71 = 254.41 kip-ft.
+  - M_u,II = 1.25(269.18 + 239.62) + 1.50(26.43) + 1.35(254.41) = 1019.10 kip-ft; GS6 φM_n = 2914.48 kip-ft; ratio 0.350.
+  - Strength I at the same location (unchanged): M_LL+IM+PL = 343.60, M_u = 1276.94 kip-ft, ratio 0.438. Before: no Case II check.
+- Shear, exterior type, station x = 42 ft: V_u,II = 1.25(9.68 + 8.57) + 1.50(0.95) + 1.35(14.58) = 43.92 kip; the panel's largest
+  V_u,II 76.38 kip / φV_n 348.0 kip = 0.219.
+- AASHTO owner, or no sidewalk: no Case II (no key, no column), every result as before.

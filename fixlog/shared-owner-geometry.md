@@ -111,3 +111,19 @@ Steel Bridge Design (`apps/steel-bridge/index.html`) and PS Bridge (`apps/ps-bri
 - **Tests:** `tests/engine/owner-geometry.test.mjs` "MDTAB".
 ### Tools that load it
 Steel Bridge Design (`apps/steel-bridge/index.html`; it does not call the new function) and PS Bridge (`apps/ps-bridge/index.html`, `engine/mddeck.js`).
+
+## 2026-12-15 — MDSW2 — MassDOT 3.5.3.11 sidewalk beam cases: a note, no longer a warning   [text only; no computed result changes]
+- **Decision:** engineer, 2026-12-15: Steel Bridge applies both cases of MassDOT 3.5.3.11 (Case I MDSW #2083; Case II MDSW2,
+  fixlog/steel-bridge.md), so "not implemented in this tool" is no longer true.
+- **Where:** `shared/owner-geometry.js`:
+  - rule `sw.ext` text. Before: `'Exterior beam under a sidewalk: the two live-load cases of 3.5.3.11 (not implemented in this tool: a warning)'`.
+    After: `'… (Steel Bridge applies both: Case I in the distribution factors, Case II as a Strength II flexure and shear check; a note)'`.
+  - `swExt(r, G, C)`. Before: `C.warn('md.swext', 'Exterior beam under a sidewalk (…): the two MassDOT live-load cases of 3.5.3.11 are not
+    implemented in this tool; check the exterior beam for them (…).', null)`. After: `C.note('Sidewalk beams (… sidewalk): the two MassDOT
+    live-load cases of 3.5.3.11 are applied (…): Case I …, Case II …. The transverse and bearing stiffeners and the bearings are designed
+    for Strength I only.')`.
+  - The rule still runs for the steel app only (`G.app !== 'steel'`: return), so PS Bridge is unchanged.
+- **Check:** MassDOT steel project with a 13 ft left sidewalk: before, item `md.swext` (warning); after, no `md.swext` item and a note
+  "… 3.5.3.11 are applied …". Tests: `tests/engine/owner-geometry.test.mjs` (MassDOT by hand) and `tests/engine/sb-owner-geo.test.mjs`.
+### Tools that load it
+Steel Bridge Design (`apps/steel-bridge/index.html`) and PS Bridge (`apps/ps-bridge/index.html`; the rule does not run there).

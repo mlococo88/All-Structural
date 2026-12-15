@@ -157,7 +157,7 @@
       // multiplier m is kept off it; fromPayload does not add M_PL again (SB2-R1). The owner load rules η, m: factorsOwner (OWN6/OWN7)
       const plR = A.pl, sup = (plR.member || {}).supports || [], own = (P.ownerRules || {}).owner || 'AASHTO', lf = OW.loadFactors(own, (P.ownerRules || {}).eta, (P.xs || {}).nb);
       // brace points and f_ℓ: engine/framing.js design() (SB2-W1, SB2-W2): the Framing &amp; bracing tab, f_ℓ entered or from skew
-      const D = window.SBDFraming.design(P, gi, { fl: flIn }), fopt = { owner: own, rebar: window.SBDModel.deckRebar(P), fl: D.fl, locFl: D.locFl, lf, G: { fat: fatI(P) } };
+      const D = window.SBDFraming.design(P, gi, { fl: flIn }), fopt = { owner: own, rebar: window.SBDModel.deckRebar(P), fl: D.fl, locFl: D.locFl, lf, G: { fat: fatI(P), ...(ctx.G || {}) } };   // MDSW2: ctx.G, factors in place of the defaults (MassDOT Case II: { ll: 1.35 }); absent: as before
       let bTxt;
       if (D.br) { fopt.braces = D.braces; fopt.lenOf = D.lenOf; bTxt = `the Framing &amp; bracing tab: G${D.br.line + 1}'s bearings and cross-frames (${D.braces.length} brace points; Cross-frames tab)`; }
       else { const fr = ((P.stiffeners || {}).layout || {}).frames || {};   // no framing (Framing &amp; bracing tab) or its layout has errors: the stiffener layout's cross-frames, as before
@@ -194,11 +194,35 @@
       + (lf && lf.h0 && !nc ? ` Haunch taken as 0 in the section properties (${esc(lf.cite.h)}; owner rule OWN8), as on the Section properties tab.` : '')
       + (nc ? ' <b>Noncomposite girder:</b> every load on the steel section alone, no deck rebar; 6.10.8 or App. A6 (6.10.6.2.3) in both regions, top flange in compression in positive flexure; Service II Eq. 6.10.4.2.2-3.' : '') };
   }
+  /* MDSW2 (2026-12-15, engineer's decision; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II, the sidewalk beams in the
+     Strength II combination: engine/analysis.js R.caseII (one HL-93 design truck at g_II, no IM, no lane, no pedestrian load) in place of
+     LL+IM, γ_LL = 1.35 (× the owner's η, m), the permanent-load factors as Strength I; the same locations, brace points and f_ℓ as this
+     tab. Only the strength checks GS6 to GS10 (ductility, proportions, Service II and fatigue are not part of Case II). caseII(ctx): null
+     when the girder type has no Case II (not MassDOT, no sidewalk beam on its lines, or the demands are not this project's analysis);
+     else { g, c (R.caseII), rows, gov } or { err }. ctx = { P, g, method, AR (the analysis, optional) }. */
+  const C2_KEEP = /^GS(6|7|8|9|10)$/, C2_LAB = 'Strength II (MassDOT 3.5.3.11 Case II)', C2_REF = 'MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case II); AASHTO LRFD 10th Ed. Table 3.4.1-1 (Strength II)';
+  const c2Txt = t => String(t == null ? '' : t).replace(/Strength I(?![IV])/g, 'Strength II');
+  function caseII(ctx) {
+    const P = ctx.P, gi = P.girders[ctx.g] ? ctx.g : 0, AN = window.SBDAnalysis, RUI = window.SBDRatingUI, FX = window.SBDFlexure; if (!AN || !RUI || !RUI.fromAnalysis) return null;
+    let AR = ctx.AR; if (!AR) { try { AR = AN.analyzeGirder(P, gi); } catch (e) { return { err: 'Analysis: ' + (e && e.message) }; } }
+    if (!AR || !AR.caseII) return null;
+    const A = RUI.fromAnalysis(P, gi, { R: { ...AR, pl: null }, ll: AR.caseII }); if (A.err) return { err: A.err };   // no pedestrian load with the truck on the sidewalk
+    const F = build({ P, g: gi, src: 'analysis', an: A, method: ctx.method, G: { ll: 1.35 } }); if (F.err) return { err: F.err };
+    const c = AR.caseII, g = c.g;
+    F.rows.forEach(r => { r.checks = r.checks.filter(q => C2_KEEP.test(q.id)).map(q => ({ ...q, title: c2Txt(q.title) })); r.gov = FX.govern(r.checks);
+      const lane = g > 0 ? r.MLL / g : 0;
+      let memo = null; Object.defineProperty(r, 'stepsII', { enumerable: false, get: () => memo || (memo = [{ id: 'fx.gam.c2', label: `MassDOT 3.5.3.11 Case II live load at this location: one HL-93 design truck (14 to 30 ft rear axle spacing) with the Case II factor g_II, no IM, no lane load, no pedestrian load`, sym: 'M_{LL,II}', eq: 'g_{II}\\,M_{truck}',
+        sub: `${window.SharedSteps.n(g, 4)} \\times ${window.SharedSteps.n(lane, 2)}`, value: r.MLL, unit: 'kip-ft', d: 1, ref: C2_REF, note: `g_II = ${window.SharedSteps.n(g, 4)}: the largest on this girder type's lines ${c.lines.map(j => 'G' + (j + 1)).join(', ')} (Loads & LLDF tab, MassDOT 3.5.3.11 Case II). M_truck: the truck's per-lane envelope at this location (the moving-load engine, the Analysis tab's live-load model). In the steps below M_LL+IM is this M_LL,II.` }]
+        .concat(r.steps.map(q => ({ ...q, label: c2Txt(q.label), note: q.note ? c2Txt(q.note) : q.note })))) }); });   // r.steps is a lazy getter: stepsII likewise
+    const gov = F.rows.reduce((b, r) => (r.gov && (!b || FX.gr(r.gov) > FX.gr(b.gov)) ? r : b), null);
+    return { g, c, rows: F.rows, gov, what: F.what };
+  }
   function calc(ctx) {
     S.err = ''; S.R = null;
     const I = inputs(ctx); if (I.err) { S.err = I.err; S.key = key(ctx); return; }   // SPERR2: the key of the run, so its error shows
     try { const R = window.SBDFlexure.girder(I.locs, I.prj, { supports: I.supports }); S.R = { ...R, what: I.what, custom: I.custom || null }; S.sel = R.gov ? R.rows.indexOf(R.gov) : 0; }
     catch (e) { S.err = 'Calculation error: ' + (e && e.message); }
+    S.C2 = null; S.sel2 = null; if (S.R && (ctx.src || srcOf(ctx)) === 'analysis') try { S.C2 = caseII({ P: ctx.P, g: ctx.g, method: S.method }); } catch (e) { S.C2 = { err: 'MassDOT Case II: ' + (e && e.message) }; }   // MDSW2
     S.key = key(ctx);
   }
   const key = ctx => JSON.stringify([ctx.P, ctx.g, srcOf(ctx), S.plName, S.Lb, S.Cb, S.flT, S.skew, S.method]);   // f_ℓ entered is in ctx.P (P.flexure.fl)
@@ -213,6 +237,29 @@
 
   /* SBNG (2026-11-24): a step that a failing check row of this location links to (c.step) red with "NG" (ui/sub.js mark); display only */
   const stepLi = (s, ST) => { const k = window.SBDSub.mark(s, ST); return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>` };
+  /* MDSW2: the Case II card (caseII result C; sel: the selected location). The worked steps of the location keep their topics; their DOM ids
+     take the prefix c2- (st-c2-fx.Mu …) so that they do not clash with the Strength I steps above. */
+  function c2Card(C, sel) {
+    if (!C) return '';
+    if (C.err) return `<section class="sec" id="fx-c2"><div class="secHead">MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams</div><div class="secBody"><div class="alert err">${esc(C.err)}</div></div></section>`;
+    const rows = C.rows, gv = C.gov, r = rows[sel] != null ? rows[sel] : gv || rows[0], pre = q => ({ ...q, id: 'c2-' + q.id });
+    const chk = r ? r.checks.map(c => ({ ...c, step: c.step ? 'c2-' + c.step : c.step })) : [];
+    return `<section class="sec" id="fx-c2"><div class="secHead">MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams</div><div class="secBody">
+      <p class="note">MassDOT LRFD Bridge Manual Part I 3.5.3.11, Case II: a sidewalk beam also carries one HL-93 design truck with its wheel line 2 ft from the barrier face, as if there were no sidewalk, in the Strength II combination (γ<sub>LL</sub> = 1.35, AASHTO LRFD 10th Ed. Table 3.4.1-1; the owner's η and m as Strength I). The truck alone: no impact (IM), no design lane load, no tandem, no pedestrian load (the truck is on the sidewalk). Factor g<sub>II</sub> = ${fmt(C.g, 4)} by the rigid cross-section method (one lane, m = 1.20) (worked on the <a href="#" data-gotab="loads">Loads &amp; LLDF tab</a>, topic MassDOT 3.5.3.11 Case II), the largest on this girder type's lines ${C.c.lines.map(j => 'G' + (j + 1)).join(', ')}; no skew correction. Checked here: the strength flexure checks GS6 to GS10 at the same locations, brace points and f<sub>ℓ</sub> as above. Shear: Shear &amp; stiffeners tab. Ductility, proportions, Service II and fatigue are not part of Case II.</p>
+      ${gv ? `<p>Governing: <b>${esc(gv.name)}</b>${gv.x != null && !/x = /.test(gv.name) ? ` (x = ${fmt(gv.x, 2)} ft)` : ''}, ${esc(gv.gov.id)} ${tt(gv.gov.title)}: ratio <b class="${cls(gv.gov.ratio)}">${rtx(gv.gov)}</b>.</p>` : '<p>No strength check applies.</p>'}
+      <div class="tscroll fx-list fx-c2list"><table class="tbl"><thead><tr><th class="lft">Location</th><th>x (ft)</th><th>Region</th><th>M<sub>u,II</sub> (kip-ft)</th><th class="lft">Governing check</th><th>Ratio</th></tr></thead><tbody>
+      ${rows.map((q, i) => `<tr data-fxc2="${i}" class="${q === r ? 'sel' : ''}${q === gv ? ' fx-gov' : ''}"><td class="lft">${esc(q.name)}</td><td>${q.x != null ? fmt(q.x, 2) : ''}</td><td>${q.pos ? 'positive' : 'negative'}</td><td>${fmt(q.Mu, 1)}</td>
+        <td class="lft">${q.gov ? esc(q.gov.id) + ' ' + tt(q.gov.title) : ''}</td><td class="${q.gov ? cls(q.gov.ratio) : ''}">${q.gov ? rtx(q.gov) : '—'}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${r ? `<h4>${esc(r.name)}${r.x != null && !/x = /.test(r.name) ? `, x = ${fmt(r.x, 2)} ft` : ''}: Case II checks</h4><div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Check</th><th>Demand</th><th>Capacity</th><th>Ratio</th><th class="lft">AASHTO LRFD 10th Ed.</th><th></th></tr></thead><tbody>
+        ${chk.map(c => isFinite(c.ratio) || c.ng ? `<tr${r.gov && r.gov.id === c.id && r.gov.key === c.key ? ' class="fx-gov"' : ''}><td class="lft">${esc(c.id)} ${tt(c.title)}${c.inUse ? '' : ' <span class="fx-na">(not the method in use)</span>'}</td><td>${fmt(c.demand, 2)} ${esc(c.unit)}</td><td>${fmt(c.capacity, 2)} ${esc(c.unit)}</td><td class="${c.inUse || c.ng ? cls(c.ratio) : ''}">${rtx(c)}</td><td class="lft">${esc(String(c.ref || '').replace('AASHTO LRFD 10th Ed. ', ''))}</td><td>${c.step ? `<a class="wk" href="#st-${esc(c.step)}">§</a>` : ''}</td></tr>`
+          : `<tr><td class="lft">${esc(c.id)} ${tt(c.title)}</td><td colspan="3" class="lft fx-na">${window.SBDSub.html(c.na || '')}</td><td class="lft">${esc(String(c.ref || '').replace('AASHTO LRFD 10th Ed. ', ''))}</td><td></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="kv"><div><span>M<sub>LL,II</sub> = g<sub>II</sub>M<sub>truck</sub></span><span>${fmt(r.MLL, 1)} kip-ft <a class="wk" href="#st-c2-fx.gam.c2">§</a></span></div><div><span>M<sub>u,II</sub></span><span>${fmt(r.Mu, 1)} kip-ft <a class="wk" href="#st-c2-fx.Mu">§</a></span></div></div>
+        <p class="note">Worked steps of this location under Case II (the Strength I steps with M<sub>LL,II</sub> in place of M<sub>LL+IM</sub> and γ<sub>LL</sub> = 1.35):</p>
+        ${window.SharedSteps.groupsHTML(groups('x', r.stepsII).map(t => ({ ...t, key: 'c2-' + t.key, steps: t.steps.map(pre) })), { open: OPEN, item: (ST => q => stepLi(q, ST))(window.SBDSub.stepSt(window.SBDSub.rows(chk))) })}` : ''}
+    </div></section>`;
+  }
   function render(host, ctx) {
     css();
     const stale = (!S.R && !S.err) || S.key !== key(ctx), src = srcOf(ctx), rd = rdOf(ctx);   // SPERR2: a run that ended in an error is current (its message shows), not out of date
@@ -232,6 +279,7 @@
       <div class="fRow"><label for="fx_m">${nc ? 'Flexure (noncomposite)' : 'Negative flexure'}</label><select id="fx_m">${opt('auto', 'Appendix A6 where permitted, else 6.10.8', S.method)}${opt('6108', '6.10.8 only', S.method)}</select></div>
       <p class="note">Load factors AASHTO LRFD 10th Ed. Tables 3.4.1-1, -2: Strength I γ<sub>DC</sub> 1.25/0.90, γ<sub>DW</sub> 1.50/0.65 by the sign of each moment, LL+IM 1.75; Service II 1.30; Fatigue I ${fmt(fatI(ctx.P), 2)} (<a href="#" data-goto="fs" data-sbset="fatigue.gam.fI">Settings › Analysis and limit states</a>; a factored Custom table: as entered). φ<sub>f</sub> = 1.0. Owner load rules (<a href="#" data-gotab="loads">Loads &amp; LLDF</a>; a file: its ownerRules): η on the Strength I factors (1/η on the minimum ones), m on HL-93 LL+IM at Strength I and Service II, not on the pedestrian load; worked in each location's steps. The demand source and f<sub>ℓ</sub> are saved with the project (a hand-off file is not), the other choices here are not.</p>
       <p class="note">${tt(window.SBDFlexure.FYR_NOTE.basis)} Worked in each location's steps (F<sub>yr</sub>, F<sub>yr</sub> LTB, App. A6 k<sub>c</sub> and F<sub>yr</sub>).</p>
+      ${ctx.P.deck && ctx.P.deck.composite === false ? `<p class="note" id="fx-ncrev">Noncomposite girder: lateral-torsional buckling under reverse curvature (both flanges in compression over parts of one unbraced length, AASHTO LRFD 10th Ed. Art. 6.10.8.2.3, App. A6.3.3) is not checked. Each location checks the compression flange of its own region (the top flange in positive flexure, the bottom flange in negative flexure) with the C<sub>b</sub> of its unbraced length. This tool is for new composite designs.</p>` : ''}
       <p class="note">Constructibility (deck placement, 6.10.3: GS14–GS16, overhang brackets OH1–OH5) is checked with the construction-stage loads on the <a href="#" data-gotab="cn">Constructibility tab</a>.</p></div></section>`;
     if (window.SBDFramingUI && window.SBDFramingUI.skewOffHtml) h += window.SBDFramingUI.skewOffHtml(ctx.P, { id: 'fx-skoff', fl: flEntered(ctx.P), what: 'Flexure' });   // SKOFF (2026-12-01): '' with the setting on
     if (src === 'custom' && window.SBDCustomDemands) h += window.SBDCustomDemands.card(ctx.P, 'flex', ctx.g);   // the entered rows (ui/demands.js)
@@ -260,6 +308,7 @@
         h += `<section class="sec"><div class="secHead">Worked steps, ${esc(r.name)}</div><div class="secBody"><p class="note">Flexure steps first, then the section properties of this location (also on the Section properties tab). AASHTO LRFD 10th Ed. (2024); y up from the bottom of the steel; tension +.</p>
           ${window.SharedSteps.groupsHTML(groups('x', stepsOf(R, r)), { open: OPEN, item: (ST => q => stepLi(q, ST))(window.SBDSub.stepSt(window.SBDSub.rows(r.checks))) })}</div></section>`;
       }
+      h += c2Card(S.C2, S.sel2);   // MDSW2: MassDOT 3.5.3.11 Case II (empty without it)
     }
     host.innerHTML = h;
     window.SharedSteps.wire(host, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });
@@ -280,8 +329,9 @@
         S.pl = pl; S.plName = f.name; S.err = ''; } catch (er) { alert('Cannot read this file: ' + er.message); /* nothing changed: the previous file, if any, stays */ } redraw(); };
       rd.readAsText(f); });
     host.querySelectorAll('[data-fxsel]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); S.sel = +el.dataset.fxsel; redraw(); }));   // B3: a proportions link selects its location
+    { const l2 = host.querySelector('.fx-c2list'); if (l2) l2.addEventListener('click', e => { const tr = e.target.closest('[data-fxc2]'); if (!tr) return; S.sel2 = +tr.dataset.fxc2; redraw(); }); }   // MDSW2
     const list = host.querySelector('.fx-list'); if (list) list.addEventListener('click', e => { const tr = e.target.closest('[data-fx]'); if (!tr) return; S.sel = +tr.dataset.fx; redraw(); });
   }
 
-  window.SBDFlexureUI = { render, build, TP, TOPICS, groups, stepsOf };
+  window.SBDFlexureUI = { render, build, TP, TOPICS, groups, stepsOf, caseII, c2Card };   // MDSW2: caseII, c2Card
 })();

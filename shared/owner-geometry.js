@@ -133,7 +133,7 @@
     { owner: 'MassDOT', id: 'sw.slab', sec: 'Part II Dwg. 12.0.2', applies: ALL, value: 11, pending: 'the sidewalk slab depth taken as the total deck plus the sidewalk thickness',
       text: 'Minimum depth of the overhanging sidewalk slab 11 in', run: swSlab },
     { owner: 'MassDOT', id: 'sw.ext', sec: '3.5.3.11', applies: ['steel-i'], value: 0, steelOnly: true,
-      text: 'Exterior beam under a sidewalk: the two live-load cases of 3.5.3.11 (not implemented in this tool: a warning)', run: swExt }
+      text: 'Exterior beam under a sidewalk: the two live-load cases of 3.5.3.11 (Steel Bridge applies both: Case I in the distribution factors, Case II as a Strength II flexure and shear check; a note)', run: swExt }   // MDSW2 (2026-12-15): was a warning
   ];
 
   /* ---------- the rule builders: run(r, G, C) with C = { w (SharedSteps.work), n, warn(id, text, step), adv(id, text, step), note(text), ref } ---------- */
@@ -318,7 +318,9 @@
   }
   function swExt(r, G, C) {
     if (G.app !== 'steel') return; const sw = ['L', 'R'].filter(sd => (G.sw || {})[sd] && +G.sw[sd].w > 0); if (!sw.length) return;
-    C.warn('md.swext', `Exterior beam under a sidewalk (${sw.map(s => SIDE[s].toLowerCase()).join(' and ')}): the two MassDOT live-load cases of 3.5.3.11 are not implemented in this tool; check the exterior beam for them (${C.cite}).`, null);
+    // MDSW2 (2026-12-15): Steel Bridge applies both cases (MDSW: Case I in the distribution factors; MDSW2: Case II on the Flexure and Shear &
+    // stiffeners tabs), so a note, no longer a warning (before: C.warn('md.swext', '… are not implemented in this tool; check the exterior beam for them …'))
+    C.note(`Sidewalk beams (${sw.map(s => SIDE[s].toLowerCase()).join(' and ')} sidewalk): the two MassDOT live-load cases of 3.5.3.11 are applied (${C.cite}): Case I in the distribution factors of the exterior sidewalk beams (Loads & LLDF tab), Case II (one HL-93 truck 2 ft from the barrier face, Strength II) as a flexure and shear check of the sidewalk beams (Flexure and Shear & stiffeners tabs). The transverse and bearing stiffeners and the bearings are designed for Strength I only.`);
   }
 
   /* ---------- the table and the check ---------- */

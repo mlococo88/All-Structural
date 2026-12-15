@@ -24,7 +24,7 @@
   /* the modules, in run order: k = report/data.js want key; cols = the Summary columns it fills; tab = its output tab */
   const MODS = [
     { k: 'an', name: 'Analysis', tab: 'an', cols: ['defl'] },
-    { k: 'flex', name: 'Flexure and rating', tab: 'flex', cols: ['flexStr', 'flexSvc', 'flexProp', 'rtInv', 'rtOpr', 'rtVeh'] },   // compute() builds the rating with the flexure (one object)
+    { k: 'flex', name: 'Flexure and rating', tab: 'flex', cols: ['flexStr', 'flexSvc', 'flexProp', 'rtInv', 'rtOpr', 'rtVeh', 'md2'] },   // md2: MDSW2, built with the flexure (report/data.js B.c2)   // compute() builds the rating with the flexure (one object)
     { k: 'shear', name: 'Shear & stiffeners', tab: 'shear', cols: ['shear', 'stiff'] },
     { k: 'fat', name: 'Fatigue & studs', tab: 'fat', cols: ['fat', 'studs'] },
     { k: 'cn', name: 'Constructibility', tab: 'cn', cols: ['cn'] },
@@ -51,8 +51,14 @@
   // vehicles (cols(P), vehOn(P)): without them COLS is the list, no cell is made and every count, table and verdict is as before. RF < 1.0: FAIL, as
   // the HL-93 columns. ALL: COLS and this column (the loops that take whatever cells exist).
   const VEH_COL = { id: 'rtVeh', grp: 'Rating', head: 'Rating, legal / permit RF', short: 'RF L/P', tab: 'rt', rf: true }, ALL = [...COLS, VEH_COL];
+  /* MD2_COL (MDSW2, 2026-12-15): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II, the sidewalk beams' Strength II flexure (GS6–GS10)
+     and shear (GS11, web panels) (ui/flexure.js and ui/shear.js caseII; report/data.js B.c2). A column only of a MassDOT project with a
+     sidewalk (md2On); a girder type without a sidewalk beam on its lines: n/a. Any other project: no column, no cell, as before. */
+  const MD2_COL = { id: 'md2', grp: 'MassDOT Case II', head: 'MassDOT 3.5.3.11 Case II (Strength II)', short: 'Case II', tab: 'flex', what: 'GS6–GS11' };
+  const md2On = P => { const o = ((P || {}).ownerRules || {}).owner || ((P || {}).project || {}).owner, sw = ((P || {}).xs || {}).sidewalks || {}; return o === 'MassDOT' && ['L', 'R'].some(sd => +((sw[sd] || {}).w) > 0); };
+  ALL.push(MD2_COL);
   const vehOn = P => { const v = ((P || {}).rating || {}).veh; return !!v && ((Array.isArray(v.on) && v.on.length > 0) || !!(v.permit && v.permit.key)); };
-  const cols = P => (vehOn(P) ? ALL : COLS);
+  const cols = P => { const L = vehOn(P) ? [...COLS, VEH_COL] : COLS; return md2On(P) ? [...L, MD2_COL] : L; };   // MDSW2: + MD2_COL (before: vehOn(P) ? ALL : COLS)
   const GROUPS = [...new Set(COLS.map(c => c.grp))];
   /* DK (2026-11-23): the deck slab design (engine/deck.js; the bridge's deck, not a girder's) joins the verdict only where the project has it
      switched on (P.deckDesign.on). It is not a column of the girder table: deckOf(P) -> null (off), or { R, cells, st, gov } with one cell per
@@ -97,7 +103,7 @@
     const t0 = Date.now(), want = { [k]: true };
     let B; try { B = W().SBDReportData.compute(P, gi, { src: 'tabs', want }); } catch (e) { return { k, err: { [k]: 'Calculation error: ' + (e && e.message) }, t: Date.now() - t0 }; }
     const part = { k, err: { ...B.err }, t: Date.now() - t0, custom: B.custom, src: B.src };
-    ['an', 'flex', 'rating', 'flexSame', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'sup'].forEach(q => { if (B[q] !== undefined && B[q] !== null) part[q] = B[q]; });
+    ['an', 'flex', 'rating', 'flexSame', 'c2', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'sup'].forEach(q => { if (B[q] !== undefined && B[q] !== null) part[q] = B[q]; });
     if (k !== 'an' && k !== 'flex' && k !== 'spl') delete part.an;   // only the modules that read it (deflection; flexure's report rows)
     return part;
   }
@@ -106,6 +112,20 @@
   const stOf = (r, rf, warn) => rf ? (!isFinite(r) ? 'review' : r < 1 - 1e-9 ? 'fail' : 'pass') : !isFinite(r) ? 'review' : r > 1 + 1e-9 ? 'fail' : warn ? 'review' : 'pass';
   const tabStep = key => { const s = String(key || ''), i = s.indexOf('/'); return i < 0 ? { scope: '', step: s } : { scope: s.slice(0, i), step: s.slice(i + 1) }; };
 
+  /* md2Cell(B, c) (MDSW2): the Case II cell, the largest ratio of its flexure (B.c2.f, the Flexure tab's Case II card) and shear (B.c2.s,
+     the Shear & stiffeners tab's: the stations' GS11 and the web panels); n/a without a sidewalk beam on this girder type's lines */
+  function md2Cell(B, c) {
+    const C = B.c2, e = B.err && B.err.md2;
+    if (!C) return e ? { st: 'review', tab: c.tab, why: e, check: 'MassDOT Case II: calculation error', loc: e } : { st: 'na', tab: c.tab, why: 'No MassDOT 3.5.3.11 sidewalk beam on this girder type\'s lines (Case II applies to the sidewalk beams), or the demands are not this project\'s analysis.' };
+    const cand = [], F = C.f, S = C.s;
+    if (F && F.err) return { st: 'review', tab: 'flex', why: F.err, check: 'MassDOT Case II flexure: error', loc: F.err };
+    if (F && F.gov) cand.push({ r: F.gov.gov.ratio, mod: 'Flexure', check: `${F.gov.gov.id} ${F.gov.gov.title} (Strength II, Case II)`, loc: /x = /.test(F.gov.name) ? F.gov.name : `${F.gov.name}, x = ${(+F.gov.x).toFixed(2)} ft`, tab: 'flex', scope: 'fxc2@' + F.rows.indexOf(F.gov), step: F.gov.gov.step ? 'c2-' + F.gov.gov.step : null });
+    if (S && !S.err && S.stGov) cand.push({ r: S.stGov.gov.ratio, mod: 'Shear', check: 'GS11 Shear, V_u ≤ φ_vV_n (Strength II, Case II)', loc: S.stGov.name, tab: 'shear', scope: 'shc2@' + S.stations.indexOf(S.stGov), step: 'c2-sh.ok' });
+    if (S && !S.err && S.gm && S.gm.dem && S.panels && S.panels.gov) cand.push({ r: S.panels.gov.r, mod: 'Shear', check: 'Web panel V_u ≤ φ_vV_n (6.10.9; Strength II, Case II)', loc: `Panel ${(+S.panels.gov.p).toFixed(2)}–${(+S.panels.gov.q).toFixed(2)} ft`, tab: 'shear', scope: '', step: null });
+    if (!cand.length) return { st: 'na', tab: c.tab, why: S && S.err ? S.err : 'No Case II check applies.' };
+    const b = cand.reduce((a, q) => (!a || gr(q.r) > gr(a.r) ? q : a), null);
+    return { st: stOf(b.r, false, false), r: b.r, rf: null, mod: b.mod, check: b.check, loc: b.loc, tab: b.tab, key: null, scope: b.scope, step: b.step, nWarn: 0 };
+  }
   /* cells(P, gi, parts): the Summary of girder gi from its module results (parts: { modKey: part }); a module not in parts is "not run" */
   function cells(P, gi, parts) {
     const g = P.girders[gi] || {}, out = { gi, label: g.label || g.id || `G${gi + 1}`, cells: {}, warn: [], notes: [], err: {} };
@@ -118,6 +138,7 @@
       const m = modOf(c.id);
       if (!parts || !parts[m.k]) { out.cells[c.id] = { st: 'notrun', tab: c.tab }; return; }
       if (/^flex/.test(c.id)) { out.cells[c.id] = flexCell(B, c); return; }
+      if (c.id === 'md2') { out.cells.md2 = md2Cell(B, c); return; }   // MDSW2
       const rows = gov.filter(q => GRP[c.id].test(q.grp || ''));
       if (!rows.length) { const e = errOf(B, m.k, c.id); out.cells[c.id] = { st: 'na', tab: c.tab, why: e }; return; }
       const best = rows.reduce((b, q) => (!b || (c.rf ? q.rf < b.rf : gr(q.r) > gr(b.r)) ? q : b), null), v = c.rf ? best.rf : best.r;
@@ -228,7 +249,7 @@
   }
   /* grpStat(list, grp): one chip of the left summary: the columns of a module group over every girder */
   function grpStat(list, grp) {
-    const cols = ALL.filter(c => c.grp === grp && (c !== VEH_COL || list.some(G => G.cells[c.id]))), all = [];
+    const cols = ALL.filter(c => c.grp === grp && ((c !== VEH_COL && c !== MD2_COL) || list.some(G => G.cells[c.id]))), all = [];
     list.forEach(G => cols.forEach(c => { const q = G.cells[c.id]; if (q) all.push({ G, c, q }); }));
     const run = all.filter(z => z.q.st !== 'notrun'), real = run.filter(z => z.q.st !== 'na');
     const rf = cols.every(c => c.rf);
@@ -285,5 +306,5 @@
     const best = rs.slice().sort(cmp)[0];
     return { j: best.j, r: best.v.length ? best.v[0].r : NaN, col: best.v.length ? best.v[0].c.id : null, ratios: rs.map(q => ({ j: q.j, r: q.v.length ? q.v[0].r : NaN })) };
   }
-  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, ownerItems, ownerGroup };
+  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, md2On, MD2_COL, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, ownerItems, ownerGroup };
 })();

@@ -156,7 +156,7 @@ table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-siz
     const m = /^([a-z0-9.]+)@([a-z]*)(\d+)$/i.exec(scope || ''); if (!m) return null;
     const [, s, p, i] = m;
     return { flex: `[data-fx="${i}"]`, 'sh.pan': `[data-sh="pan:${i}"]`, 'sh.st': `[data-sh="loc:${i}"]`, 'sh.ts': `[data-sh="ts:${i}"]`, 'sh.bs': `[data-sh="bs:${i}"]`, fa: `[data-fa="fa:${i}"]`, gs17: `[data-fa="gs:${i}"]`,
-      cn: `[data-cnsel="${i}"]`, cnoh: `[data-ohsel="${i}"]`, spl: `[data-spsel="${i}"]`, wd: `[data-wt="${p}:${i}"]`, rt: `[data-rt="${i}"]` }[s] || null;
+      fxc2: `[data-fxc2="${i}"]`, shc2: `[data-shc2="${i}"]`, cn: `[data-cnsel="${i}"]`, cnoh: `[data-ohsel="${i}"]`, spl: `[data-spsel="${i}"]`, wd: `[data-wt="${p}:${i}"]`, rt: `[data-rt="${i}"]` }[s] || null;
   }
   const busyTab = out => { const st = [...out.querySelectorAll('.alert.stale')].some(a => !a.hidden && a.offsetParent !== null); const sp = document.querySelector('#autoMsg .spin');
     return st || !!sp || [...out.querySelectorAll('.alert')].some(a => /Calculating|Building/.test(a.textContent || '') && a.offsetParent !== null); };
