@@ -74,7 +74,7 @@ function pairs(o, g) {
     P(t + 'eg', r.eg, q.eg); P(t + 'Kg', r.Kg, q.Kg); if (q.KgAvg) P(t + 'KgAvg', r.KgAvg.Kg, q.KgAvg.Kg); P(t + 'scfM', r.sk.scfM, q.sk.scfM); P(t + 'scfV', r.sk.scfV, q.sk.scfV); P(t + 'c1', r.sk.c1, q.sk.c1);
     ['Wdeck', 'roadway', 'NL', 'laneW', 'deL', 'deR', 'Savg', 'sumX2'].forEach(k2 => P(t + k2, r.geo[k2], q.geo[k2])); P(t + 'gDef', r.gDef, q.gDef);
     r.members.forEach((m, j) => { const n = q.members[j], u = `${t}G${j + 1}.`;
-      ['mom1', 'mom2', 'shr1', 'shr2'].forEach(k2 => P(u + k2, m.r[k2], n.r[k2])); ['gM', 'gV', 'fatM', 'fatV', 'method', 'S', 'mE', 'vE', 'eM', 'eV', 'de'].forEach(k2 => { if (k2 in n) P(u + k2, m[k2], n[k2]); });
+      ['mom1', 'mom2', 'shr1', 'shr2'].forEach(k2 => P(u + k2, m.r[k2], n.r[k2])); ['gM', 'gV', 'fatM', 'fatV', 'method', 'S', 'mE', 'vE', 'eM', 'eV', 'de'].forEach(k2 => { if (k2 in n) P(u + k2, m.mdCaseI && k2 in m.mdCaseI.before ? m.mdCaseI.before[k2] : m[k2], n[k2]); });   // MDSW (2026-12-15): a MassDOT exterior sidewalk beam takes Case I (GirderDetail has none): its AASHTO values before the replacement compared
       if (n.rig) { P(u + 'rig.g', m.rig.g, n.rig.g); P(u + 'rig.n', m.rig.nLoaded, n.rig.nLoaded); }
       if (n.lever1) { P(u + 'lever1.R', m.lever1.R, n.lever1.R); P(u + 'lever1.w0', m.lever1.wheels[0], n.lever1.wheels[0]); }
       const L = r.lever[j], Lg = q.lever[j]; P(u + 'lever.n', L.cfgs.length, Lg.cfgs.length); L.cfgs.forEach((c, i) => { P(`${u}lever${c.N}.R`, c.R, Lg.cfgs[i].R); P(`${u}lever${c.N}.s`, c.wheels[0], Lg.cfgs[i].wheels[0]); }); }); });

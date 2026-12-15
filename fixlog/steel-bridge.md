@@ -15178,3 +15178,44 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - type A: 0.5000 ≥ 0.4375 + 0.0625 = 0.5000 → pass;
   - width 7.00 ≥ 5.00 → pass.
 - Off: type B 0.5000 ≥ 0.5000, type A 0.5000 ≥ 0.4375, both pass, no t_sac term.
+
+## 2026-12-15 — MDSW — MassDOT 3.5.3.11 Case I for the exterior sidewalk beams   [CALCULATION CHANGE, CLAUDE.md §4]
+### Decision
+- Engineer (2026-12-15): build MassDOT LRFD Bridge Manual Part I (Hundredth Anniversary Ed.) 3.5.3.11 Case I in this app, the same
+  method as lldf.html (fixlog/lldf.md LLMD I6). Case II (Strength II) is a separate change (still a warning here).
+- 3.5.3.11 Case I (paraphrased): the exterior sidewalk beam takes the HL-93 live load by the lever rule or the pile-cap (rigid
+  cross-section) analogy only, with the multiple presence factor, not the 4.6.2.2.2d approximate e-factor; the lanes from 2 ft off the
+  sidewalk curb face. 3.5.3.7: the pedestrian load counts as one loaded lane for m.
+### Where / before / after
+- `engine/lldf.js` (anchor "MDSW (engineer's decision 2026-12-15"): new `caseI(rg, j, ped)` and `applyCaseI(DF, cls, pedSide, extMin)`,
+  exported on `window.SBDLldf`.
+  - Trials: `SharedLLDF.leverAll` (1 … N_L trucks) and `SharedLLDF.rigidMethod(...).trials` (1 … N_L lanes), each g = m(N + k)·R
+    with k = 1 when a pedestrian load is on that sidewalk.
+  - g = the largest trial. `gM = g·r_M`, `gV = g·r_V` (the region's skew corrections), replacing the 4.6.2.2 values.
+  - The fatigue factors and g_Δ are not changed.
+  - The exterior "not less than interior" policy (extMin 'yes') is applied again after the replacement.
+  - Steps: `df.<region>.G<j>.md1.L<N>` (lever), `.md1.R<n>` (rigid), `.md1.g` (governing, the AASHTO value in the note). The
+    member's existing `gM` / `gV` steps are rewritten to the Case I value, so the tables' § links show the value used.
+- `engine/loads.js` `compute` (anchor "MDSW"): for owner MassDOT, after `dead()`, `DF.caseI = SBDLldf.applyCaseI(DF, D.cls, pedSide,
+  p.extMin)`.
+  - Beams: j = 0 or N_b − 1 classed `ext-sw` (Fig. 3.5.3-1, the Class overrides included).
+  - pedSide[L|R]: the side's pedestrian row has w > 0 and the sidewalk is not mountable. On a mountable sidewalk vehicles may be on it,
+    so there is no pedestrian load with them (AASHTO 3.6.1.6). Case 2 of the mountable-sidewalk cases (curb to curb) does count it.
+  - Each case of `cases()` is its own `compute`, so case 1 and case 2 each get Case I.
+  - Before: no Case I (the 4.6.2.2.2d exterior factors).
+- `engine/owners.js` rule `sw.ext` (DF6): the name and text now say Case I is applied and Case II is a warning.
+- `ui/loads.js` TOPICS: new topic "MassDOT 3.5.3.11 Case I (exterior sidewalk beam)", `ids: /^df\.[sp]\d+\.G\d+\.md1\./` (Loads &
+  LLDF tab and the report's worked steps).
+### Check case (`tests/engine/sb-md-case1.test.mjs`)
+- Bridge: 40 ft deck, 10 girders at 35/9 = 3.889 ft, 2.5 ft overhangs, 1.5 ft barriers, 6.5 ft sidewalks each side, 56 ft simple span,
+  75 psf, MassDOT, no skew.
+- Geometry: x_ext = 17.5 ft, Σx² = 1247.69 ft².
+- 12 in sidewalks (not mountable): traffic face 6.5 ft, d_e = −4.0 ft, N_L = 2, lane eccentricities 8.5 and −3.5 ft. Lever rule R = 0.
+  - Rigid 1 lane: R = 1/10 + 17.5(8.5)/1247.69 = 0.21922.
+  - Rigid 2 lanes: R = 2/10 + 17.5(5.0)/1247.69 = 0.27013.
+  - With the pedestrian load (m(2) = 1.00, m(3) = 0.85): g = max(0.21922, 0.22961) = 0.22961. Before: 0.27013 (rigid cross-section).
+  - No pedestrian load (m(1) = 1.20, m(2) = 1.00): g = max(0.26307, 0.27013) = 0.27013. Before: 0.27013.
+- 8 in sidewalks (mountable, two cases):
+  - case 1 (no pedestrian load): lever rule one truck 0.44571 (as before);
+  - case 2 (curb to curb, pedestrian load): 0.22961. Before: 0.25763 (e-factor).
+- AASHTO owner: unchanged.

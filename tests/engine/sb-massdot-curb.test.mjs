@@ -43,8 +43,9 @@ test('MassDOT, 8 in mountable sidewalks: two live-load cases (lanes, factors, w_
   const S = 35 / 9, s1 = C.c1.regions[0].members, s2 = C.c2.regions[0].members;
   // exterior G1, case 1: lever rule, one lane, m = 1.2: 1.2 × 0.5 × (6.389 − 3.5)/3.889 = 0.44571
   close(s1[0].gM, 1.2 * 0.5 * (2.5 + S - 3.5) / S, 'case 1 g_M G1'); close(s1[0].gM, 0.44571, 'case 1 g_M G1', 1e-4);
-  // case 2: e-factor governs, e = 0.77 + d_e/9.1 with d_e = −4.0 → −1.0 ft: 0.66011 × g_int 0.39028 = 0.25763
-  close(s2[0].gM, 0.25763, 'case 2 g_M G1', 1e-4); close(s2[1].gM, s1[1].gM, 'G2 the same in both cases', 1e-12);
+  // case 2: MassDOT 3.5.3.11 Case I (MDSW, 2026-12-15): pile cap, 2 lanes, the PL a lane for m: 0.85(2/10 + 17.5(5.0)/1247.69) = 0.22961
+  // (before: the e-factor, e = 0.77 + d_e/9.1 with d_e = −4.0 → −1.0 ft: 0.66011 × g_int 0.39028 = 0.25763, now s2[0].mdCaseI.before)
+  close(s2[0].gM, 0.22961, 'case 2 g_M G1', 1e-4); close(s2[0].mdCaseI.before.gM, 0.25763, 'case 2 g_M G1 before Case I', 1e-4); close(s2[1].gM, s1[1].gM, 'G2 the same in both cases', 1e-12);
   close(C.c1.regions[0].gDef, 0.255, 'g_Δ case 1'); close(C.c2.regions[0].gDef, 0.200, 'g_Δ case 2');
   // pedestrian load 75 psf × 5 ft = 0.375 klf at x = 4.0 ft (left) and 36.0 ft (right), MassDOT pile cap on G1: left P/N + P e c_1/Σc²
   // = 0.0375 + 0.375(16)(17.5)/Σc²; right P/N + max(0, negative) = 0.0375
@@ -58,8 +59,8 @@ test('MassDOT, 8 in mountable sidewalks: two live-load cases (lanes, factors, w_
 test('MassDOT check case: M_LL+PL and M_u of the exterior line G1 at x = 26 ft, before 608.94 → after 546.87 kip-ft (case 1 governs)', () => {
   const R = an(proj(), 1), i = iAt(R, 26), C = R.cases; assert.ok(C);
   close(R.ll.perLane.Mmax[i], 1226.96, 'M_HL93 per lane', 1e-5);
-  // case 1: 0.44571(1226.96) = 546.874, no PL; case 2: 0.25763(1226.96) = 316.096 + M_PL 0.159156 × 390 = 62.071 → 378.167
-  close(C.c[0].ll.Mpos[i], 546.874, 'case 1', 1e-5); close(C.c[1].ll.Mpos[i], 316.096, 'case 2 LL+IM', 1e-5); close(C.p[1].Mpos[i], 62.0708, 'case 2 M_PL', 1e-5);
+  // case 1: 0.44571(1226.96) = 546.874, no PL; case 2 (MDSW Case I): 0.22961(1226.96) = 281.723 + M_PL 0.159156 × 390 = 62.071 → 343.794 (before 0.25763: 316.096 → 378.167)
+  close(C.c[0].ll.Mpos[i], 546.874, 'case 1', 1e-5); close(C.c[1].ll.Mpos[i], 281.723, 'case 2 LL+IM', 1e-5); close(C.p[1].Mpos[i], 62.0708, 'case 2 M_PL', 1e-5);
   assert.equal(C.pick.Mpos[i], 1); close(R.ll.Mpos[i], 546.874, 'M_LL+IM', 1e-5); assert.equal(R.pl.Mpos[i], 0, 'no pedestrian moment where case 1 governs');
   const Mu = 1.25 * (R.st.DC1.M[i] + R.st.DC2.M[i]) + 1.50 * R.st.DW.M[i] + 1.75 * (R.ll.Mpos[i] + R.pl.Mpos[i]);
   close(Mu, 1.25 * (268.103 + 183.576) + 1.50 * 26.325 + 1.75 * 546.874, 'M_u after', 1e-5); close(Mu, 1561.12, 'M_u after', 1e-5);
