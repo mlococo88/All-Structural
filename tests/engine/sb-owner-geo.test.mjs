@@ -83,7 +83,7 @@ test('MassDOT on this app: skews 40 / 50, span-to-depth 21 / 25 / 30 (L/(d_s + t
   R = G.check(prj('MassDOT', P => { P.xs.bays = [12, 12, 12, 12]; P.xs.ohL = P.xs.ohR = 3; })); assert.ok(ids(R).includes('md.deck'), '12 ft: 10.0 in > 8');
   assert.match(item(R, 'md.deck').text, /less than the 10\.0 in of MassDOT Part II Dwg\. 7\.2\.1 for beam spacing up to 12\.0 ft/);
   R = G.check(prj('MassDOT', P => { P.xs.sidewalks.L = { w: 13, t: 8, fence: null, fenceX: null }; }));
-  assert.equal(item(R, 'md.ubiu.L').level, 'advisory'); assert.ok(ids(R).includes('md.swext')); assert.equal(step(R, 'og.md.swslab.L').value, 16.5, '8.5 + 8 ≥ 11');
+  assert.equal(item(R, 'md.ubiu.L').level, 'advisory'); assert.ok(!ids(R).includes('md.swext') && R.notes.some(t => /3\.5\.3\.11 are applied/.test(t)));   // MDSW2: a note (Case I and II applied), no longer a warning assert.equal(step(R, 'og.md.swslab.L').value, 16.5, '8.5 + 8 ≥ 11');
 });
 
 test('saved data: curbW, curbH, ctState optional; export / import keeps them; invalid values are input errors', () => {

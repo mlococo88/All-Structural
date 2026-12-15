@@ -76,6 +76,10 @@
       if (on('flex') || on('sum')) B.flex = cu('flex') ? run('flex', () => W().SBDFlexureUI.build({ P, g, src: 'custom', method: 'auto' })) : src === 'file' ? run('flex', () => W().SBDFlexureUI.build({ P, g, src: 'file', pl, plName: B.plName, method: 'auto' }))
         : run('flex', () => (B.rating && B.rating.flex && !cu('rt') ? B.rating.flex : W().SBDFlexureUI.build({ P, g, src: 'analysis', method: 'auto' })));
       if (src === 'analysis' && B.flex && B.rating && !cu('rt')) B.flexSame = linkRating(B.rating, B.flex);
+      // MDSW2 (2026-12-15): MassDOT 3.5.3.11 Case II of the sidewalk beams (ui/flexure.js and ui/shear.js caseII, as their tabs' Case II cards);
+      // null (no B.c2) without it. Only with this project's analysis as the demands of the Flexure tab (the Shear tab's likewise for its part).
+      if ((on('flex') || on('sum')) && src === 'analysis' && !cu('flex') && W().SBDFlexureUI.caseII) B.c2 = run('md2', () => { const f = W().SBDFlexureUI.caseII({ P, g, method: 'auto' }); if (!f) return null;
+        const s = !cu('shear') && W().SBDShearUI && W().SBDShearUI.caseII ? W().SBDShearUI.caseII({ P, g }) : null; return { f, s }; });
       if (on('shear') || on('sum')) B.shear = run('shear', () => W().SBDShearUI.build(cu('shear') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, pl } : { P, g, src: 'analysis' }));
       if (on('fat') || on('sum')) B.fat = run('fat', () => W().SBDFatigueUI.build(cu('fat') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, pl } : { P, g, src: 'analysis' }));
       if (on('cn') || on('sum')) B.cn = run('cn', () => W().SBDConstrUI.build(cu('cn') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, src: 'file', pl, plName: B.plName } : { P, g, src: 'project' }));

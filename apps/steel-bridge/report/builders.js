@@ -573,6 +573,7 @@
     subs.push(sub('res', all ? 'Results at every location' : 'Governing location of each span and region', [
       note(B.src === 'file' || Gr.custom ? fromHtml(Gr.what) : `This project's analysis, as the [[tab:flex|Flexure tab]] with that source (Appendix A6 where permitted): Strength I, Service II and Fatigue I flexure (engine/flexure.js) at every analysis station, with the project's plates, deck, materials and ${brNote(Gr)}; ${flNote(B, Gr.D, '[[tab:flex|Flexure tab]]')}; the same locations and capacities as rated on the [[tab:rt|Rating tab]]${B.flexSame === false ? ' (here they differ from the rating\'s: its capacities are worked in the Load rating section)' : ''}. Load factors Tables 3.4.1-1, -2; $\\phi_{f}$ = 1.0.`),
       note(window.SBDFlexure.FYR_NOTE.basis + ' Worked in the steps of each location below.'),   // SBLTB (engineer decision 2026-12-08)
+      B.P && B.P.deck && B.P.deck.composite === false ? note('Noncomposite girder: lateral-torsional buckling under reverse curvature (both flanges in compression over parts of one unbraced length, AASHTO LRFD 10th Ed. Art. 6.10.8.2.3, App. A6.3.3) is not checked. Each location checks the compression flange of its own region (the top flange in positive flexure, the bottom flange in negative flexure) with the $C_{b}$ of its unbraced length. This tool is for new composite designs.') : null,   // MDSW2 (engineer 2026-12-15): the known limit, stated
       Gr.oos ? note('A positive-flexure location has its plastic neutral axis below the web (outside Table D6.1-1): GS5 and GS6 are not reported there.', true) : null,
       skOffNote(B, X, Gr.D && Gr.D.flSrc === 'entered' ? Gr.D.fl : 0, 'Flexure tab'),   // SKOFF (2026-12-01): null with the setting on
       tbl(['Location', 'x (ft)', 'Region', 'Method', 'Governing check', 'Ratio'], shown.map(r => ({ cells: [r.name, N(r.x, 2), r.pos ? 'positive' : 'negative', r.p7 ? '' : r.useA6 ? 'App. A6' : '6.10.8',
@@ -602,6 +603,13 @@
     if (Gr.custom) subs.splice(1, 0, cdSub('flex', B));
     detailed.forEach(r => subs.push(sub(scOf(r), `${at(r, 2)}${r === Gr.gov ? ' (governing)' : ''}`, [...one(r), gsteps('SBDFlexureUI:x', scOf(r), stF(r), { title: 'Worked steps (flexure, then the section properties of this location)' })])));
     if (all) subs.push(sub('every', 'Every location', rows.filter(r => r !== Gr.gov).map(r => gsteps('SBDFlexureUI:x', scOf(r), stF(r), { lazy: true, title: `${at(r, 2)}: ${r.gov ? `${r.gov.id} ${tt(r.gov.title)}, ratio ${f(r.gov.ratio, 3)}` : ''}` }))));
+    // MDSW2 (2026-12-15): MassDOT 3.5.3.11 Case II of the sidewalk beams, Strength II (report/data.js B.c2.f, the Flexure tab's Case II card)
+    const C2 = B.c2 && B.c2.f; if (C2 && !C2.err) { const sc2 = r => 'fxc2@' + C2.rows.indexOf(r), G2 = C2.gov;
+      subs.push(sub('c2', 'MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams', [
+        note(`MassDOT LRFD Bridge Manual Part I 3.5.3.11, Case II: a sidewalk beam also carries one HL-93 design truck with its wheel line 2 ft from the barrier face, as if there were no sidewalk, in the Strength II combination ($\\gamma_{LL}$ = 1.35, ${ED} Table 3.4.1-1; the owner's η and m as Strength I; the permanent-load factors as Strength I). The truck alone: no IM, no design lane load, no tandem, no pedestrian load. $g_{II}$ = ${f(C2.g, 4)}, the largest on this girder type's lines ${C2.c.lines.map(j => 'G' + (j + 1)).join(', ')} (rigid cross-section, one lane, m = 1.20; worked in the Loads section, topic MassDOT 3.5.3.11 Case II); no skew correction. Checked: the strength flexure checks GS6 to GS10 at the locations of the Flexure section; shear: the Shear and stiffeners section. As on the [[tab:flex|Flexure tab]] (card MassDOT 3.5.3.11 Case II).`),
+        tbl(['Location', 'x (ft)', 'Region', '$M_{u,II}$ (kip-ft)', 'Governing check', 'Ratio'], (all ? C2.rows : G2 ? [G2] : []).map(r => ({ cells: [r.name, N(r.x, 2), r.pos ? 'positive' : 'negative', N(r.Mu, 1), r.gov ? `${r.gov.id} ${tt(r.gov.title)}` : '', r.gov ? R3(r.gov.ratio, K(sc2(r), r.gov.step)) : '—'], cls: r === G2 ? 'gov' : '' }))),
+        ...(G2 ? [ptHead(B, G2), checksTbl(G2, sc2(G2)), gsteps('SBDFlexureUI:x', sc2(G2), G2.stepsII, { title: `Worked steps under Case II, ${at(G2, 2)} (governing)` })] : [note('No strength check applies under Case II.')])]));
+      if (G2) X.gov.push({ mod: 'Flexure', grp: 'Flexure: MassDOT 3.5.3.11 Case II (Strength II)', check: `${G2.gov.id} ${tt(G2.gov.title)}`, loc: at(G2, 2), r: G2.gov.ratio, key: K(sc2(G2), G2.gov.step) }); }
     if (Gr.gov) X.gov.push({ mod: 'Flexure', grp: 'Flexure (Strength I, Service II, Fatigue I)', check: `${Gr.gov.gov.id} ${tt(Gr.gov.gov.title)}`, loc: /x = /.test(Gr.gov.name) ? Gr.gov.name : `${Gr.gov.name}, x = ${f(Gr.gov.x, 2)} ft`, r: Gr.gov.gov.ratio, key: K(scOf(Gr.gov), Gr.gov.gov.step) });
     return { title: 'Flexure', subs };
   }
@@ -654,6 +662,15 @@
       tbl(['Bearing', '$R_{u}$ (kip)', '$(R_{sb})_{r}$ (kip)', '$P_{r}$ (kip)', 'Welds $R_{r}$ (kip)'], R.BS.rows.map((r, i) => ({ cells: [`${r.name} (Type ${r.type})`, N(r.Ru, 1), N(r.Rsb, 1), N(r.Pr, 1), N(r.Rweld, 1)], cls: R.bsGov && R.bsGov.i === i ? 'gov' : '' }))),
       note(`Checks: ${R.bsC.map(c => `${c.id} ${tt(c.title)} (${c.status})`).join('; ')}.`),
       ...R.BS.rows.map((r, i) => gsteps('bs', bk(i), stS('bs', r), { title: `${r.name} (Type ${r.type})` }))]));
+    // MDSW2 (2026-12-15): MassDOT 3.5.3.11 Case II of the sidewalk beams, Strength II shear (report/data.js B.c2.s, the Shear & stiffeners tab's Case II card)
+    const S2 = B.c2 && B.c2.s; if (S2 && !S2.err) { const k2 = r => 'shc2@' + S2.stations.indexOf(r), g2 = S2.stGov, pg = S2.gm && S2.gm.dem ? S2.panels.gov : null;
+      subs.push(sub('c2', 'MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams: shear', [
+        note(`MassDOT LRFD Bridge Manual Part I 3.5.3.11, Case II: one HL-93 design truck 2 ft from the barrier face, as if there were no sidewalk, Strength II ($\\gamma_{LL}$ = 1.35, ${ED} Table 3.4.1-1; the owner's η and m as Strength I); no IM, no design lane load, no pedestrian load; $g_{II}$ = ${f(S2.g, 4)} (Loads section, topic MassDOT 3.5.3.11 Case II). Checked: GS11 at the stations and the web panels of the layout (6.10.9). The transverse and bearing stiffeners, GS16 and GS18 are checked above for Strength I, the construction stage and Fatigue I only. As on the [[tab:shear|Shear & stiffeners tab]] (card MassDOT 3.5.3.11 Case II).`),
+        tbl(['Item', '$V_{u,II}$ (kip)', '$\\phi V_{n}$ (kip)', 'Ratio'], [g2 ? { cells: [`Station ${g2.name}: GS11`, N(g2.VuP != null ? g2.VuP : g2.Vu, 1), N(g2.sh.Vn, 1), R3(g2.gov.ratio, K(k2(g2), 'sh.ok'))], cls: 'gov' } : null,
+          pg ? [`Web panel ${f(pg.p, 2)}–${f(pg.q, 2)} ft${pg.end ? ' (end panel)' : ''}`, N(pg.Vu, 1), N(pg.phVn, 1), R3(pg.r, null)] : null].filter(Boolean)),
+        g2 ? gsteps('loc', k2(g2), g2.steps, { title: `Worked steps under Case II, station ${g2.name} (governing)` }) : null]));
+      const top = [g2 ? { r: g2.gov.ratio, it: `${g2.name}: GS11 (Strength II, Case II)`, key: K(k2(g2), 'sh.ok') } : null, pg ? { r: pg.r, it: `Panel ${f(pg.p, 2)}–${f(pg.q, 2)} ft: $V_{u}$ ≤ $\\phi_{v}V_{n}$ (Strength II, Case II)`, key: null } : null].filter(Boolean).reduce((a, q) => (!a || grv(q.r) > grv(a.r) ? q : a), null);
+      if (top) X.gov.push({ mod: 'Shear & stiffeners', grp: 'Shear & stiffeners: MassDOT 3.5.3.11 Case II (Strength II)', check: top.it, loc: 'Case II', r: top.r, key: top.key }); }
     return { title: 'Shear and stiffeners', subs };
   }
 

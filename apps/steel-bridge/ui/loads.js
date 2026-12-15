@@ -274,6 +274,7 @@
     { key: 'ext', title: 'Exterior girder: correction factor e', ref: A + '4.6.2.2.2d, 4.6.2.2.3b', ids: /^df\.[sp]\d+\.G\d+\.(de|eM|eV|mE|vE)$/ },
     { key: 'rig', title: 'Rigid cross-section (special analysis)', ref: A + 'C4.6.2.2.2d', ids: /^df\.[sp]\d+\.G\d+\.rig/ },
     { key: 'md1', title: 'MassDOT 3.5.3.11 Case I (exterior sidewalk beam)', ref: 'MassDOT Bridge Manual Part I 3.5.3.11, 3.5.3.7', ids: /^df\.[sp]\d+\.G\d+\.md1\./, res: /\.md1\.g$/ },   // MDSW (2026-12-15)
+    { key: 'md2', title: 'MassDOT 3.5.3.11 Case II (sidewalk beam, Strength II)', ref: 'MassDOT Bridge Manual Part I 3.5.3.11', ids: /^md2\./, res: /^md2\.G\d+\.g$/ },   // MDSW2 (2026-12-15)
     { key: 'skew', title: 'Skew reduction and correction', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^df\.[sp]\d+\.(scfM|scfV|rVx)$/ },
     { key: 'gov', title: 'Distribution factors used (moment, shear)', ref: A + '4.6.2.2', ids: /^df\.[sp]\d+\.G\d+\.g[MV]\d*$/, res: /\.gM$/ },
     { key: 'fat', title: 'Fatigue factors (one lane, multiple presence removed)', ref: A + '3.6.1.4, 4.6.2.2.2b', ids: /^df\.[sp]\d+\.G\d+\.fat/ },
@@ -334,7 +335,7 @@
       ${R.ranges.filter(q => !q.ok).length ? `<div class="alert">Outside the range of applicability (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${R.ranges.filter(q => !q.ok).map(q => `${esc(q.region)} ${esc(q.name)} = ${f(q.value, q.key === 'Kg' ? 0 : 2)}`).join('; ')}.</div>` : ''}`);
     h += casesCard(R, lg);   // RCURB (sb-ridot-curb PR)
     const deadG = D.steps.filter(s => !/^dl\.G\d+\./.test(s.id) || s.id.startsWith(`dl.${g}.`));
-    h += card(`Worked steps: ${g}, ${esc(rg.label)}`, `<p class="note">AASHTO LRFD 10th Ed. (2024). Distances from the left deck edge.</p>${stepsHtml([...ownSteps, ...R.steps, ...deadG, ...R.steel.steps, ...rg.steps, ...rg.members[lg].steps])}`);
+    h += card(`Worked steps: ${g}, ${esc(rg.label)}`, `<p class="note">AASHTO LRFD 10th Ed. (2024). Distances from the left deck edge.</p>${stepsHtml([...ownSteps, ...R.steps, ...deadG, ...R.steel.steps, ...rg.steps, ...rg.members[lg].steps, ...(R.lldf && R.lldf.caseII ? R.lldf.caseII.steps.filter(s => s.id.startsWith(`md2.${g}.`)) : [])])}`);   // MDSW2: this girder's Case II steps
     return h;
   }
   /* onOutClick(e, ui): a link to the steps of another girder or region selects it; returns the step element id to show, or null */

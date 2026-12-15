@@ -189,6 +189,27 @@
     return done;
   }
 
+  /* MDSW2 (engineer's decision 2026-12-15; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II, the sidewalk beams, the same
+     arithmetic as lldf.html (LLMD I6, "Case II: the truck 2 ft from the barrier face"): one HL-93 design truck, its outer wheel line 2 ft from
+     the barrier (or railing) face of that deck edge as if the sidewalk were not there (resultant 2 + 3 = 5 ft from the face), no other lane, no
+     IM, no pedestrian load; the pile-cap (rigid cross-section) share R = 1/N_b + x_i e/Σx², m = 1.20: g_II = 1.20 R. Strength II. No skew
+     correction (as lldf.html). caseII(geo, cls, OL, fL, fR): the beams classed 'ext-sw' or 'int-sw' (engine/loads.js dead(), Fig. 3.5.3-1,
+     the Class overrides included) on each side (left half: the left face). geo: SharedLLDF.geometry (pos from the left exterior girder; xc,
+     xrel, Σx², W_deck); fL, fR: deck edge to the barrier face (ft). Returns { rows: [{ j, side, f, xT, e, xi, R, g }], steps } or null. */
+  function caseII(geo, cls, OL, fL, fR) {
+    const Nb = geo.pos.length, rows = [], w = St().work('md2'), ref = 'MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case II)';
+    ['L', 'R'].forEach(sd => { const beams = cls.map((c, i) => i).filter(i => (cls[i] === 'ext-sw' || cls[i] === 'int-sw') && ((sd === 'L') === (i < Nb / 2)));
+      if (!beams.length) return; const f = sd === 'L' ? fL : fR, xT = (sd === 'L' ? f + 5 : geo.Wdeck - f - 5) - OL, e = xT - geo.xc;
+      beams.forEach(i => { const xi = geo.xrel[i], R = 1 / Nb + xi * e / geo.sumX2, G = `G${i + 1}`;
+        rows.push({ j: i, side: sd, f, xT, e, xi, R, g: 1.2 * R });
+        w.add({ id: `${G}.e`, label: `Case II, ${G}: eccentricity of the truck about the girder group (one truck 2 ft from the ${sd === 'L' ? 'left' : 'right'} barrier face, its resultant 2 + 3 = 5 ft from the face, the sidewalk ignored)`, sym: 'e', eq: 'x_{truck} - \\bar{x}',
+          sub: `(${sd === 'L' ? `${n3(f)} + 5` : `${n3(geo.Wdeck)} - ${n3(f)} - 5`} - ${n3(OL)}) - ${n3(geo.xc)}`, value: e, unit: 'ft', d: 3, ref, note: `x from the left exterior girder; the barrier face ${n3(f)} ft from the ${sd === 'L' ? 'left' : 'right'} deck edge (Cross-section tab), the left overhang ${n3(OL)} ft.` });
+        w.add({ id: `${G}.R`, label: `Case II, ${G}: pile-cap (rigid cross-section) share of one truck`, sym: 'R', eq: '\\frac{1}{N_{b}} + \\frac{x_{i}e}{\\sum x^{2}}', sub: `\\frac{1}{${Nb}} + \\frac{(${n3(xi)})(${n3(e)})}{${n2(geo.sumX2)}}`, value: R, unit: '', d: 4, ref: `${ref}; ${ED} Eq. C4.6.2.2.2d-1` });
+        w.add({ id: `${G}.g`, label: `Case II, ${G}: Strength II distribution factor (one lane, m = 1.20)`, sym: 'g_{II}', eq: '1.20R', sub: `1.20(${n4(R)})`, value: 1.2 * R, unit: '', d: 4, ref,
+          note: 'Applied to one HL-93 design truck without IM, no lane load, no pedestrian load (MassDOT 3.5.3.11 Case II, paraphrased), for moment and shear (no skew correction); Strength II, γ_LL = 1.35 (AASHTO LRFD 10th Ed. Table 3.4.1-1). Checked on the Flexure and Shear & stiffeners tabs (card "MassDOT 3.5.3.11 Case II").' }); }); });
+    return rows.length ? { rows, steps: w.steps } : null;
+  }
+
   /* range checks (GirderDetail check DF1): [{ region, key, value, lo, hi, ok }] */
   function ranges(R, ts, Nb) {
     const out = [];
@@ -216,5 +237,5 @@
     return out;
   }
 
-  window.SBDLldf = { MPF, RANGE, SIMPLE, geometry, typeOf, spacingOf, momentSkew, skew, emp, leverC, lever, leverAll, leverMulti, rigid, member, Kg, compute, caseI, applyCaseI, ranges, regions };   // MDSW: caseI, applyCaseI
+  window.SBDLldf = { MPF, RANGE, SIMPLE, geometry, typeOf, spacingOf, momentSkew, skew, emp, leverC, lever, leverAll, leverMulti, rigid, member, Kg, compute, caseI, applyCaseI, caseII, ranges, regions };   // MDSW: caseI, applyCaseI; MDSW2: caseII
 })();

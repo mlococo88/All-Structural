@@ -590,7 +590,7 @@
     }
 
     // live load (HL-93 and the fatigue truck, per lane, IM included, DF = 1 inside the engine; the factors are applied below)
-    let ll = null, fat = null, lld = null, llR = null, ped = null, skV = null, bEI = null, vehRun = null;
+    let ll = null, fat = null, lld = null, llR = null, ped = null, skV = null, bEI = null, vehRun = null, cII = null;   // MDSW2: cII
     if (opt.ll !== false) {
       // mesh keys: the stations, plus the midpoint of each station interval that ends at a support, so that the section just right of
       // the station before a support has its own element (GirderDetail VLLr); negX: the pier regions also take the 90 % two-truck case for
@@ -650,6 +650,19 @@
         return { w: wPL, Mpos: q.Mmax, Mneg: q.Mmin, VRpos: q.VRmax, VRneg: q.VRmin, VLpos: q.VLmax, VLneg: q.VLmin, R: q.R.map((r, k) => ({ k, max: r.max, min: r.min })) };
       };
       if (PL1 > 0) ped = pedOf(PL1);
+      // MDSW2 (2026-12-15, engineer's decision; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II, the sidewalk beams: one HL-93
+      // design truck (variable rear axle spacing 14 to 30 ft; no design lane load, no tandem, no IM, no multiple trucks) in the Strength II
+      // combination (γ_LL = 1.35, the Flexure and Shear tabs). g_II: the largest factor of the loads module's Case II (engine/lldf.js caseII) on
+      // the lines of this girder type (plateOfLine), so one plate design covers each of them; no skew correction. Only for MassDOT with a
+      // sidewalk beam on this girder type; otherwise R.caseII is null.
+      const c2r = mod && mod.R && mod.R.lldf && mod.R.lldf.caseII;
+      if (c2r) { const nbT = Math.round((P.xs && P.xs.nb) || 0), mine = c2r.rows.filter(r => plateOfLine(P, r.j, nbT) === gi);
+        if (mine.length) { const gov = mine.reduce((a, r) => (r.g > a.g + 1e-12 ? r : a)), gII = gov.g;
+          const mT = { ...base, axles: H.axles.map(a => [...a]), short: 'HL93-Truck (MassDOT Case II)', udl: { mode: 'none', w: 0, gap: 0, trunc: false }, vK: H.vary.k, vMin: H.vary.min, vMax: H.vary.max, neglect: H.neglect,
+            secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0, imp: { method: 'const', val: 1, S: 6.5, bal: false, onUdl: false } };
+          const t = pick(MLA(mT, { vehicles: pre })), sc = a => a.map(v => gII * v), gA = xs.map(() => gII);
+          cII = { g: gII, gov: { ...gov }, rows: mine.map(r => ({ ...r })), lines: mine.map(r => r.j), perLane: t, gM: gA, gVR: gA.slice(), gVL: gA.slice(),
+            Mpos: sc(t.Mmax), Mneg: sc(t.Mmin), VRpos: sc(t.VRmax), VRneg: sc(t.VRmin), VLpos: sc(t.VLmax), VLneg: sc(t.VLmin) }; } }
       // RCURB: case 2 (curb-to-curb lanes, the pedestrian load) and the envelope of the two cases at every station, effect by effect
       if (CS) { const c2 = llWith(CS.DF2), p2 = CS.PL2 > 0 ? pedOf(CS.PL2) : null, mO = CS.mO, Z = new Array(N).fill(0);
         const c1 = { ll, fat, llR }, P1 = ped, sc = (o, q, k, i) => mO * o[k][i] + (q ? q[k][i] : 0);
@@ -753,7 +766,7 @@
     }
 
     const R = { errors: [], warnings, settings: S, fc: m.concrete.fc, h0, line: mod && mod.j != null ? mod.j : null, girder: g, gi, spans, sup, supIdx, cont, Lt, x: xs, n, nr, segs, plf, wSteel, loads: CS ? { ...LD, PL: CS.PL2, src: { ...LD.src, PL: CS.srcPL2 } } : LD, df: DF, crack, sb: { s: sbS, c3: sb3, cn: sbN }, region,
-      st, camber, ll, fat, llR, lld, seq, pl: ped, fm, wetCorr, wetTot, skV, cases: CS && CS.c ? casesOut(CS, DF, xs) : null, bEI: bEI ? { nb: bEI.nb, same: bEI.same, sb: bEI.sb, types: bEI.types.map(t => ({ gi: t.gi, label: t.label, lines: t.lines })) } : null,
+      st, camber, ll, fat, llR, lld, seq, pl: ped, ...(cII ? { caseII: cII } : {}), fm, wetCorr, wetTot, skV, cases: CS && CS.c ? casesOut(CS, DF, xs) : null, bEI: bEI ? { nb: bEI.nb, same: bEI.same, sb: bEI.sb, types: bEI.types.map(t => ({ gi: t.gi, label: t.label, lines: t.lines })) } : null,
       ...(DP && lld ? { dpair: { cite: DP.info.cite, two: DP.two, NL: DP.info.NL, w: DP.info.w, sides: DP.info.sides, steps: DP.two ? null : DP.info.steps } } : {}) };   // DPAIR (2026-12-07)
     R.steps = steps(R);
     if (vehRun) Object.defineProperty(R, 'vehicle', { value: vehRun, enumerable: false });   // not a result: the rating vehicles' runner (above)
