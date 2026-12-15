@@ -142,6 +142,53 @@
     return { regions, geo: geo0, steps: geometrySteps(base, geo0) };
   }
 
+  /* MDSW (engineer's decision 2026-12-15; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case I, exterior sidewalk beam, the same
+     method as lldf.html (LLMD I6, its anchor "LLMD (2026-12-01, I6)"): the HL-93 live load to the beam by the lever rule or the pile-cap
+     (rigid cross-section) analogy ONLY, with the multiple presence factor, not the 4.6.2.2.2d approximate e-factor; the lanes from the traffic
+     face (the sidewalk curb face: the wheels 2 ft from it). With a pedestrian load on that sidewalk it counts as one loaded lane for m
+     (3.5.3.7: m of N + 1). g = max(m·R) over the lever-rule configurations (1 … N_L trucks) and the rigid-method trials (1 … N_L lanes),
+     times the region's skew corrections; it REPLACES the beam's g_M and g_V. The fatigue factors and g_Δ are not changed.
+     caseI(rg, j, ped): the trials of girder j (0 or N_b − 1) in region rg (a compute() region). Returns { side, ped, lv, rg, rig, best }. */
+  function caseI(rg, j, ped) {
+    const q = lp(rg.pp), geo = rg.geo, k = ped ? 1 : 0, side = j === 0 ? 'L' : 'R';
+    const lv = SL().leverAll(q, geo, j).cfgs.map(c => ({ N: c.N, R: c.R, m: MPF(c.N + k), g: MPF(c.N + k) * c.R }));
+    const rig = SL().rigidMethod(q, geo, side), rt = rig.trials.map(t => ({ n: t.n, sumE: t.sumE, R: t.R, m: MPF(t.n + k), g: MPF(t.n + k) * t.R }));
+    const best = lv.concat(rt).reduce((x, y) => (!x || y.g > x.g ? y : x), null);
+    return { side, ped, lv, rg: rt, rig, best };
+  }
+  /* applyCaseI(DF, cls, pedSide, extMin): on every region, the exterior girders (j = 0, N_b − 1) classed 'ext-sw' (engine/loads.js dead(),
+     MassDOT Fig. 3.5.3-1, with the Class overrides) take the Case I factors; pedSide { L, R }: a pedestrian load on that sidewalk. Then the
+     exterior "not less than interior" policy (extMin 'yes') is applied again, as for every exterior girder. Adds the worked steps
+     df.<region>.G<j>.md1.* to the girder's steps. Changes DF in place; returns the list of girders changed ([] = none). */
+  function applyCaseI(DF, cls, pedSide, extMin) {
+    const done = [];
+    DF.regions.forEach(rg => { const Nb = rg.members.length, ints = rg.members.filter(m => m.type === 'int');
+      [0, Nb - 1].filter((j, i, a) => a.indexOf(j) === i && cls[j] === 'ext-sw').forEach(j => {
+        const m = rg.members[j], c = caseI(rg, j, !!pedSide[j === 0 ? 'L' : 'R']); if (!c.best) return;
+        m.steps = m.steps.filter(t => t.id !== `df.${rg.id}.G${j + 1}.policy`);   // the policy step of the replaced factors (applied again below)
+        const before = { gM: m.gM, gV: m.gV, method: m.method }, rM = rg.sk.scfM, rV = rg.sk.scfV, id = `df.${rg.id}.G${j + 1}.md1`, ped = c.ped ? ' and the pedestrian load as one more loaded lane (3.5.3.7)' : '', ref = 'MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case I), 3.5.3.7';
+        c.lv.forEach(t => m.steps.push(St().step({ id: `${id}.L${t.N}`, label: `${m.label}: MassDOT Case I, lever rule, ${t.N} truck${t.N > 1 ? 's' : ''}${ped}`, sym: 'mR', eq: 'm\\,R_{lever}', sub: `${n2(t.m)}(${n4(t.R)})`, value: t.g, unit: '', d: 4, ref,
+          note: `R: the lever-rule reaction of the girder (deck hinged over the interior girders), the wheels at least 2 ft from the traffic face. m for ${t.N + (c.ped ? 1 : 0)} loaded lane${t.N + (c.ped ? 1 : 0) > 1 ? 's' : ''} (${ED} Table 3.6.1.1.2-1).` })));
+        c.rg.forEach(t => m.steps.push(St().step({ id: `${id}.R${t.n}`, label: `${m.label}: MassDOT Case I, pile cap (rigid cross-section), ${t.n} lane${t.n > 1 ? 's' : ''}${ped}`, sym: 'mR', eq: 'm\\left(\\frac{N_{L}}{N_{b}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)',
+          sub: `${n2(t.m)}\\left(\\frac{${t.n}}{${Nb}} + \\frac{${n3(c.rig.Xext)}(${n3(t.sumE)})}{${n2(c.rig.sumX2)}}\\right)`, value: t.g, unit: '', d: 4, ref: `${ref}; ${ED} Eq. C4.6.2.2.2d-1` })));
+        const g = c.best.g, how = c.best.N ? `lever rule, ${c.best.N} truck${c.best.N > 1 ? 's' : ''}` : `pile cap, ${c.best.n} lane${c.best.n > 1 ? 's' : ''}`;
+        m.gM = g * rM; m.gV = g * rV; m.rVg = rV; m.policyM = false; m.policyV = false;
+        m.method = `MassDOT 3.5.3.11 Case I (${how}${c.ped ? ' + PL' : ''})`; m.mdCaseI = { ...c, before };
+        m.steps.push(St().step({ id: `${id}.g`, label: `${m.label}: MassDOT 3.5.3.11 Case I distribution factors (exterior sidewalk beam): the largest m·R, with the skew corrections`, sym: 'g_{M},\\ g_{V}', eq: '\\max(mR)\\,r_{M},\\ \\max(mR)\\,r_{V}',
+          sub: `${n4(g)}(${n4(rM)}),\\ ${n4(g)}(${n4(rV)})`, value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4, ref,
+          note: `Exterior sidewalk beam (Class column, Loads & LLDF tab), owner MassDOT: the HL-93 live load to this beam by the lever rule or the pile-cap analogy only, with the multiple presence factor, not the approximate e-factor (MassDOT 3.5.3.11 Case I, paraphrased); the lanes start from the sidewalk curb face, the wheels 2 ft from it.${c.ped ? ' The pedestrian load on this sidewalk counts as one loaded lane for m (3.5.3.7).' : ''} Governs: ${how}. These replace the AASHTO 4.6.2.2.2d values (g_M = ${n4(before.gM)}, g_V = ${n4(before.gV)}). The fatigue factors (one truck, lever rule or rigid method already) and the deflection factor are not changed.` }));
+        // the design-factor steps g_M, g_V (topic "Distribution factors used", linked from the tables): now the Case I values, the AASHTO value in the note
+        ['M', 'V'].forEach(k => { const i = m.steps.findIndex(t => t.id === `df.${rg.id}.G${j + 1}.g${k}`), r = k === 'M' ? rM : rV, v = k === 'M' ? m.gM : m.gV, old = m.steps[i]; if (i < 0) return;
+          m.steps[i] = St().step({ id: old.id, label: `${m.label}: ${k === 'M' ? 'moment' : 'shear'} distribution factor used, MassDOT 3.5.3.11 Case I (exterior sidewalk beam)`, sym: `g_{${k}}`, eq: `\\max(mR)\\,r_{${k}}`, sub: `${n4(g)}(${n4(r)})`, value: v, unit: '', d: 4, ref,
+            note: `Governs: ${how}${c.ped ? ', the pedestrian load as one more lane for m' : ''} (step ${id}.g, the trials above it). Replaces the AASHTO 4.6.2.2 value ${n4(k === 'M' ? before.gM : before.gV)} (${before.method}).` }); });
+        if (extMin === 'yes' && ints.length) { const iM = Math.max(...ints.map(t => t.gM)), iV = Math.max(...ints.map(t => t.gV));
+          if (iM > m.gM) { m.gM = iM; m.policyM = true; } if (iV > m.gV) { m.gV = iV; m.policyV = true; m.rVg = ints.find(t => t.gV === iV).rV; }
+          if (m.policyM || m.policyV) { m.method += ', raised to interior (policy)';
+            m.steps.push(St().step({ id: `${id}.policy`, label: `${m.label}: Case I factors not less than the interior (owner / engineer policy)`, sym: 'g_{M}, g_{V}', eq: '\\max(g_{ext}, g_{int})', sub: '', value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4 })); } }
+        done.push({ region: rg.id, j }); }); });
+    return done;
+  }
+
   /* range checks (GirderDetail check DF1): [{ region, key, value, lo, hi, ok }] */
   function ranges(R, ts, Nb) {
     const out = [];
@@ -169,5 +216,5 @@
     return out;
   }
 
-  window.SBDLldf = { MPF, RANGE, SIMPLE, geometry, typeOf, spacingOf, momentSkew, skew, emp, leverC, lever, leverAll, leverMulti, rigid, member, Kg, compute, ranges, regions };
+  window.SBDLldf = { MPF, RANGE, SIMPLE, geometry, typeOf, spacingOf, momentSkew, skew, emp, leverC, lever, leverAll, leverMulti, rigid, member, Kg, compute, caseI, applyCaseI, ranges, regions };   // MDSW: caseI, applyCaseI
 })();

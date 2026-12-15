@@ -325,6 +325,10 @@
     const tsac = b.tsac > 0 ? b.tsac : 0;
     const D = dead({ ...base, ts: base.ts + tsac }, g0, { ...p.dl, swL: nm(p.dl.swL), swThkL: nm(p.dl.swThkL), swR: nm(p.dl.swR), swThkR: nm(p.dl.swThkR), medW: nm(p.dl.medW), medThk: nm(p.dl.medThk), ped: nm(p.dl.ped), fws: xs.fws !== null ? xs.fws : b.fws, uwc: b.wc, hh: b.haunch, sip: b.sip, bf: regions[0].sec.topB, edges: edgeLoads(b, xs.wcA), extra: extra.map(e => ({ desc: e.name, cat: e.cat, x: e.x, plf: e.plf, dist: e.dist })),
       uwcA: xs.wcA, fenceL: xs.fenceL, fenceXL: xs.fenceXL, fenceR: xs.fenceR, fenceXR: xs.fenceXR, wsThk: xs.wsThk, wsGam: xs.wsGam, ovl: xs.ovl, ovr: lo, bcls: p.beamClass && typeof p.beamClass === 'object' ? p.beamClass : null, tsac });
+    /* MDSW (engineer's decision 2026-12-15; CLAUDE.md §4): MassDOT 3.5.3.11 Case I, the exterior sidewalk beams (D.cls 'ext-sw', with the Class
+       overrides) take the lever rule / pile cap factors (engine/lldf.js applyCaseI); a pedestrian load on that sidewalk (its PL row) counts as a lane
+       for m, unless the sidewalk is mountable (vehicles may be on it: no pedestrian load with them, AASHTO 3.6.1.6; the two cases of cases()). Each live-load case of cases() is a compute() of its own, so each gets its own Case I. Any other owner: nothing changed. */
+    if (((lf && lf.o) || b.owner) === 'MassDOT') DF.caseI = window.SBDLldf.applyCaseI(DF, D.cls, { L: !ll.L.mount && D.per.some(L => L.id === 'pedL' && L.plf > 0), R: !ll.R.mount && D.per.some(L => L.id === 'pedR' && L.plf > 0) }, p.extMin);
     const fw = St().work('xs');
     ['L', 'R'].forEach(sd => { const q = ll[sd], f = sd === 'L' ? fL : fR;
       fw.add({ id: 'f' + sd, label: `${sd === 'L' ? 'Left' : 'Right'} deck edge to its traffic face (${b.edge && b.edge[sd] && b.edge[sd].fby ? b.edge[sd].fby : 'barrier face'})`, sym: `f_{${sd}}`, eq: '', sub: '', value: f, unit: 'ft', d: 3 });
