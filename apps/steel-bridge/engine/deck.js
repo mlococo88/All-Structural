@@ -8,8 +8,9 @@
    flexural resistance 5.6.3.2 with phi of 5.5.4.2, overhang wheel 3.6.1.3.1 on the strip of Table 4.6.2.1.3-1, distribution
    reinforcement 9.7.3.2; since 2026-11-24 (DKTS / DKCR, engineer request) shrinkage and temperature reinforcement 5.10.6 (DK5) and crack
    control 5.6.7 of the transverse bars at Service I (DK6), worked in tsOf / crackAll below. Not checked (stated on the tab and in the
-   report): the Extreme Event II collision cases of the overhang (A13.4), maximum spacing 5.10.3.2. Since 2026-12-15 (DKMR) minimum
-   reinforcement 5.6.3.3 of the transverse bars (DK7, minAll below).
+   report): maximum spacing 5.10.3.2; the Extreme Event II Design Case 2 (vertical force) of the overhang. Since 2026-12-15 (DKMR) minimum
+   reinforcement 5.6.3.3 of the transverse bars (DK7, minAll below); (DKEE) Extreme Event II Design Case 1 of the overhang, A13.4.2 (DK8,
+   eeAll below), where the barrier's capacities are entered.
 
    Inputs. Nothing the project already holds is asked again:
      girder spacings          xs.bays (Cross-section tab): each different spacing is designed, the largest M_u governs
@@ -28,7 +29,8 @@
        barLongTop, sLongTop, barLongBot, sLongBot (DKL, 2026-11-24: the LONGITUDINAL bars, parallel to the girders: area of one bar in^2 and
        spacing in; OPTIONAL and not in DEF: absent in every project saved before, which reads as "not entered"),
        exposure (DKCR, 2026-11-24: the crack control exposure condition of 5.6.7, 1 | 2; OPTIONAL and not in DEF: absent reads as Class 1),
-       rebarSpec (DKMR, 2026-12-15: 'A615' | 'A706', the transverse bars' ASTM spec for gamma3 of 5.6.3.3; OPTIONAL, absent reads as A615) }
+       rebarSpec (DKMR, 2026-12-15: 'A615' | 'A706', the transverse bars' ASTM spec for gamma3 of 5.6.3.3; OPTIONAL, absent reads as A615),
+       eeTL, eeRw, eeLc, eeMc, eeH (DKEE, 2026-12-15: the barrier for Extreme Event II, eeAll; OPTIONAL, absent: DK8 not checked) }
    DKTS / DKCR (2026-11-24): DK5 (5.10.6, every bar set entered: area and spacing; longitudinal sets not entered: not checked) and DK6
    (5.6.7 on the transverse bars, Service I) are always in checks (the transverse bars always exist), so the deck verdict of a project
    with the deck design on can change. checks of DK4 to DK6 carry dem / cap ({ sym (TeX), v, unit }: the demand and the limit).
@@ -255,6 +257,59 @@
     return { id: 'DK7', title: 'Deck minimum reinforcement, transverse bars', ref: ED + 'Art. 5.6.3.3', r: g.r, Mu: null, phiMn: null, ok: M.cases.every(q => q.ok), loc: g.name,
       step: `dk.${g.key}.r`, dem: { sym: g.by === 'Mcr' ? 'M_{cr}' : '1.33M_{u}', v: g.Mreq, unit: 'kip-ft/ft' }, cap: { sym: '\\phi M_{n}', v: g.phiMn, unit: 'kip-ft/ft' } };
   }
+  /* DKEE (2026-12-15, engineer request and decisions): Extreme Event II, Design Case 1 of the overhang (AASHTO LRFD 10th Ed. A13.4.1,
+     A13.4.2): the barrier's collision force on the deck, from the barrier's own capacities entered per project (P.deckDesign, all OPTIONAL
+     and not in DEF; absent: DK8 not checked, as before): eeTL (test level, a label), eeRw (R_w, kip), eeLc (L_c, ft), eeMc (M_c at the
+     barrier base, kip-ft/ft), eeH (barrier height H, in). The same barrier on both deck edges. Engineer decisions 2026-12-15:
+       sections   (1) the inside face of the barrier at its base (the traffic face, x_f from the deck edge): M_c over L_c + 2H, T = R_w / (L_c + 2H)
+                  (A13.4.2); (2) the exterior girder's negative-moment design section (o_h - x_neg from the deck edge, x_neg as DK2): both spread at
+                  45 degrees over L_x = L_c + 2H + 2X, X the distance from the barrier face: M_coll = M_c (L_c + 2H) / L_x, T = R_w / L_x;
+       dead load  the overhang's own DC and DW (slab, barrier, wearing surface, other edge loads of the Loads module) at 1.0 are added
+                  (Extreme Event II, Table 3.4.1-1); no vehicular live load or pedestrian load with the collision;
+       tension    linear interaction with phi = 1.0 (A13.4.1 / 1.3.2.1): M_u / M_n + T / (A_s f_y) <= 1.0, M_n and A_s of the top bars (DK3);
+       Case 2     the vertical force (A13.4.1 Design Case 2) is not checked (concrete barriers); Case 3 is DK3. */
+  const EEK = ['eeRw', 'eeLc', 'eeMc', 'eeH'];
+  const eeIn = D => { const v = EEK.map(k => +D[k]), ok = v.every(x => fin(x) && x > 0), any = EEK.some(k => D[k] != null && D[k] !== '' && !Number.isNaN(+D[k]));
+    return { ok, part: !ok && any, Rw: v[0], Lc: v[1], Mc: v[2], Hin: v[3], H: v[3] / 12, TL: D.eeTL ? String(D.eeTL) : '' }; };
+  const mAt = (L, s) => (L.q != null ? (() => { const a = Math.min(Math.max(Math.min(L.x0, L.x1), 0), s), b = Math.min(Math.max(Math.max(L.x0, L.x1), 0), s);
+    return L.q * (Math.pow(s - a, 2) - Math.pow(s - b, 2)) / 2; })() : L.w * Math.max(s - L.x, 0));
+  function eeAll(o) {
+    const E = eeIn(o.D); if (!E.ok) return { ...E, cases: [] };
+    const L0 = E.Lc + 2 * E.H, cases = [];
+    ['L', 'R'].forEach(sd => { const q = o.oh[sd], O = q.O, c = q.cap, AsFy = c.As * c.fy, s1 = O.face, s2 = O.oh - o.xneg / 12;
+      if (!(s1 > 0 && s1 < O.oh)) { cases.push({ side: sd, name: q.name, skip: true, why: `the traffic face (${St().fmt(s1, 2)} ft from the deck edge) is not on the overhang` }); return; }
+      const at = (k, sx, nm) => { const X = sx - s1, Lx = L0 + 2 * X, Mcoll = E.Mc * L0 / Lx, T = E.Rw / Lx;
+        const MDC = O.wSlab * sx * sx / 2 + O.DC.reduce((t, L) => t + mAt(L, sx), 0), MDW = O.DW.reduce((t, L) => t + mAt(L, sx), 0), Mu = Mcoll + MDC + MDW;
+        const rM = Mu / c.Mn, rT = T / AsFy, r = rM + rT;
+        return { key: `ee${sd}${k}`, side: sd, k, name: `${q.name}, ${nm}`, s: sx, X, Lx, Mcoll, T, MDC, MDW, Mu, Mn: c.Mn, As: c.As, fy: c.fy, AsFy, rM, rT, r, ok: r <= 1 }; };
+      cases.push(at(1, s1, 'inside face of the barrier'));
+      if (s2 > s1 + 1e-9) cases.push(at(2, s2, `design section ${St().fmt(o.xneg, 2)} in from the exterior girder ℄`)); });
+    const live = cases.filter(q => !q.skip), g = live.length ? live.reduce((a, q) => (q.r > a.r ? q : a)) : null;
+    return { ...E, L0, cases, g };
+  }
+  function eeSteps(steps, EE) {
+    if (!EE.ok || !EE.g) return; const n = St().n, R = 'AASHTO LRFD 10th Ed. Art. A13.4.2';
+    { const w = St().work('dk.ee');
+      w.add({ id: 'L0', label: `Extreme Event II: length of the barrier's collision force at its base${EE.TL ? ` (${EE.TL})` : ''}`, sym: 'L_{c} + 2H', eq: '', sub: `${n(EE.Lc, 2)} + 2(${n(EE.H, 3)})`, value: EE.L0, unit: 'ft', d: 3, ref: R,
+        note: `R_w = ${St().fmt(EE.Rw, 2)} kip, L_c = ${St().fmt(EE.Lc, 2)} ft, M_c = ${St().fmt(EE.Mc, 2)} kip-ft/ft at the barrier base, H = ${St().fmt(EE.Hin, 2)} in: the barrier's own values, entered on the Cross-section tab (Deck design) from its standard or analysis (A13.3). The same barrier on both deck edges.` });
+      steps.push(...w.steps); }
+    EE.cases.forEach(q => { if (q.skip) return; const w = St().work('dk.' + q.key), nm = `EE II ${q.name}`;
+      w.add({ id: 'Lx', label: `${nm}: length the force is spread over`, sym: 'L_{x}', eq: 'L_{c} + 2H + 2X', sub: `${n(EE.L0, 3)} + 2(${n(q.X, 3)})`, value: q.Lx, unit: 'ft', d: 3, ref: R,
+        note: q.k === 1 ? 'At the barrier face X = 0 (A13.4.2).' : `X = ${St().fmt(q.X, 3)} ft from the barrier face; spread at 45° (engineer decision 2026-12-15).` });
+      w.add({ id: 'Mc', label: `${nm}: collision moment per foot`, sym: 'M_{coll}', eq: 'M_{c}\\frac{L_{c} + 2H}{L_{x}}', sub: `${n(EE.Mc, 2)}\\frac{${n(EE.L0, 3)}}{${n(q.Lx, 3)}}`, value: q.Mcoll, unit: 'kip-ft/ft', d: 3, ref: R });
+      w.add({ id: 'T', label: `${nm}: tension per foot`, sym: 'T', eq: '\\frac{R_{w}}{L_{x}}', sub: `\\frac{${n(EE.Rw, 2)}}{${n(q.Lx, 3)}}`, value: q.T, unit: 'kip/ft', d: 3, ref: ED + 'Eq. A13.4.2-1' });
+      w.add({ id: 'DL', label: `${nm}: dead load moment outboard of the section, at 1.0`, sym: 'M_{DC} + M_{DW}', eq: '', sub: `${n(q.MDC, 3)} + ${n(q.MDW, 3)}`, value: q.MDC + q.MDW, unit: 'kip-ft/ft', d: 3, ref: ED + 'Table 3.4.1-1 (Extreme Event II)',
+        note: `The slab, the barrier and the other deck-edge loads of the Loads module and the wearing surface outboard of the section, ${St().fmt(q.s, 3)} ft from the deck edge. No vehicular live load or pedestrian load with the collision (engineer decision 2026-12-15).` });
+      w.add({ id: 'Mu', label: `${nm}: factored moment`, sym: 'M_{u}', eq: 'M_{coll} + M_{DC} + M_{DW}', sub: `${n(q.Mcoll, 3)} + ${n(q.MDC, 3)} + ${n(q.MDW, 3)}`, value: q.Mu, unit: 'kip-ft/ft', d: 3, ref: ED + 'Table 3.4.1-1' });
+      w.add({ id: 'r', label: `DK8 ${nm}: flexure with tension`, sym: '\\frac{M_{u}}{M_{n}} + \\frac{T}{A_{s} f_{y}} \\le 1.0', eq: '', sub: `\\frac{${n(q.Mu, 3)}}{${n(q.Mn, 3)}} + \\frac{${n(q.T, 3)}}{${n(q.As, 3)}(${n(q.fy, 1)})}`, value: q.r, unit: '', d: 3, ref: ED + 'Art. A13.4.1, 1.3.2.1', ok: q.ok,
+        note: 'φ = 1.0 (extreme event). M_n and A_s of the top bars as DK3 (rectangular section, the same depth d). Linear interaction of moment and axial tension (engineer decision 2026-12-15).' });
+      steps.push(...w.steps); });
+  }
+  function eeCheck(EE) {
+    const g = EE.g;
+    return { id: 'DK8', title: 'Deck overhang, top bars (Extreme Event II, barrier collision)', ref: ED + 'Art. A13.4.1, A13.4.2', r: g.r, Mu: null, phiMn: null, ok: EE.cases.every(q => q.skip || q.ok), loc: g.name,
+      step: `dk.${g.key}.r`, dem: { sym: 'M_{u}/M_{n} + T/A_{s}f_{y}', v: g.r, unit: '' }, cap: { sym: '\\text{limit}', v: 1, unit: '' } };
+  }
   function calc(P) {
     const D = inputs(P);
     if (!D.on) return { on: false, D };
@@ -303,6 +358,7 @@
     const mc = (P.materials || {}).concrete || {}, TS = tsOf(tL, 12 * (+dead.Wd || 0), fy), sets = tsSets(D, LB, TS);
     const CR = crackAll({ bays, oh, D, ts, tL, fc, fy, mLL, wcE: +mc.wcE > 0 ? +mc.wcE : +mc.wc > 0 ? +mc.wc : wc, K1: +mc.K1 > 0 ? +mc.K1 : 1 });
     const MR = minAll({ bays, oh, D, ts, fr: CR.fr, lam: CR.lam, fc });   // DKMR: DK7
+    const EE = eeAll({ D, oh, xneg });   // DKEE: DK8
     // worked steps
     const steps = [], many = bays.length > 1;
     const xs = auto ? { kind: 'steel', b: bf, note: `The narrowest top flange of the bridge (${bfAt}): the design section nearest the girder centreline, the largest negative moment. Kept within 0 to 24 in (Table A4-1).` } : { kind: 'entered', xent: +D.xneg, note: 'Entered on the Cross-section tab (Deck design).' };
@@ -332,6 +388,7 @@
     tsSteps(steps, TS, sets);
     crackSteps(steps, CR);
     minSteps(steps, MR);
+    eeSteps(steps, EE);
     const checks = [
       { id: 'DK1', title: 'Deck positive moment, bottom bars (Strength I)', ref: ED + 'Art. 4.6.2.1, Table A4-1, 5.6.3.2', r: bays[gp].pos.dc, Mu: bays[gp].pos.Mu, phiMn: bays[gp].pos.phiMn, ok: bays[gp].pos.ok, loc: bays[gp].name, step: 'dk.pos.r' },
       { id: 'DK2', title: 'Deck negative moment, top bars (Strength I)', ref: ED + 'Art. 4.6.2.1.6, Table A4-1, 5.6.3.2', r: bays[gn].neg.dc, Mu: bays[gn].neg.Mu, phiMn: bays[gn].neg.phiMn, ok: bays[gn].neg.ok, loc: bays[gn].name, step: 'dk.neg.r' },
@@ -342,7 +399,10 @@
       ok: LB.bot.ok, loc: `Bottom longitudinal bars ${barName(LB.bot.A)} at ${St().fmt(LB.bot.s, 2)} in`, step: 'dk.distR', dem: { sym: 'A_{s,d}', v: dist.As, unit: 'in²/ft' }, cap: { sym: 'A_{s,prov}', v: LB.bot.As, unit: 'in²/ft' } });
     checks.push(tsCheck(TS, sets), crackCheck(CR));   // DKTS / DKCR (2026-11-24): DK5 and DK6, always (the transverse bars always exist)
     checks.push(minCheck(MR));   // DKMR (2026-12-15): DK7, always
+    if (EE.ok && EE.g) checks.push(eeCheck(EE));   // DKEE (2026-12-15): DK8 where the barrier's R_w, L_c, M_c and H are entered
     const warn = [];
+    if (EE.part) warn.push('Extreme Event II (DK8): enter all of the barrier\'s R_w, L_c, M_c and H (Cross-section tab, Deck design); DK8 is not checked.');
+    EE.cases.filter(q => q.skip).forEach(q => warn.push(`Extreme Event II (DK8), ${q.name.toLowerCase()}: not checked, ${q.why}.`));
     if (Math.abs(fy - 60) > 1e-9) warn.push(`DK7 minimum reinforcement: γ3 = ${St().fmt(MR.g3, 2)} is the ${MR.spec} Grade 60 value of Art. 5.6.3.3; F_yr = ${St().fmt(fy, 1)} ksi is not Grade 60 (other grades have other γ3).`);
     if (LB.topPart) warn.push('Top longitudinal bars: enter both the bar size and a spacing greater than 0 (Cross-section tab, Deck design); they are not drawn.');
     if (LB.botPart) warn.push('Bottom longitudinal bars: enter both the bar size and a spacing greater than 0 (Cross-section tab, Deck design); DK4 is not checked.');
@@ -359,7 +419,7 @@
         if (nbays && o < 21 / 12 - 1e-9) warn.push(`${sd === 'L' ? 'Left' : 'Right'} overhang ${St().fmt(o, 2)} ft is less than the 21.0 in (1.75 ft) of Table A4-1 (${A41}); the interior-bay moments next to that girder may not apply.`); }); }
     const inBay = dead.per.filter(L => /^(sw[LR]|med|fence[LR]|u\d+)$/.test(L.id || '') && L.cat !== 'PL' && (L.x1 != null ? Math.max(L.x0, L.x1) > +b.ohL + 1e-9 && Math.min(L.x0, L.x1) < dead.Wd - +b.ohR - 1e-9 : L.x > +b.ohL + 1e-9 && L.x < dead.Wd - +b.ohR - 1e-9));
     if (inBay.length) warn.push(`Loads between the exterior girders that the interior strip moments do not include (slab and wearing surface only): ${inBay.map(L => L.desc || L.id).join(', ')}. Check their effect on the deck separately.`);
-    const out = { on: true, D, in: { ts, tL, wc, fc, fy, wDC, wDW, dwA, bf, bfAt, xneg, auto, eta, mLL, owner: lf.o || '', Wd: dead.Wd, ohL: +b.ohL, ohR: +b.ohR }, bays, gp, gn, oh, go, dist, long: LB, ts: { ...TS, sets }, crack: CR, mr: MR, checks, warn, steps };
+    const out = { on: true, D, in: { ts, tL, wc, fc, fy, wDC, wDW, dwA, bf, bfAt, xneg, auto, eta, mLL, owner: lf.o || '', Wd: dead.Wd, ohL: +b.ohL, ohR: +b.ohR }, bays, gp, gn, oh, go, dist, long: LB, ts: { ...TS, sets }, crack: CR, mr: MR, ee: EE, checks, warn, steps };
     META.set(steps, out);
     return out;
   }
@@ -378,6 +438,8 @@
       { key: 'ts', title: 'DK5 Shrinkage and temperature reinforcement', ref: A + 'Art. 5.10.6', ids: /^ts\./ },
       { key: 'cr', title: 'DK6 Crack control: exposure, concrete, stress limit', ref: A + 'Art. 5.6.7, 5.4.2.4, 5.4.2.6', ids: /^cr\./ });
     ((R && R.crack && R.crack.cases) || []).forEach(q => T.push({ key: q.key, title: `DK6 Crack control: ${q.name}`, ref: A + 'Art. 5.6.7', ids: new RegExp(`^${q.key}\\.`) }));
+    if (R && R.ee && R.ee.ok && R.ee.g) { T.push({ key: 'ee', title: 'DK8 Extreme Event II: the barrier', ref: A + 'Art. A13.4.2', ids: /^ee\./ });
+      R.ee.cases.forEach(q => { if (!q.skip) T.push({ key: q.key, title: `DK8 Extreme Event II: ${q.name}`, ref: A + 'Art. A13.4', ids: new RegExp(`^${q.key}\\.`) }); }); }
     T.push({ key: 'mr', title: 'DK7 Minimum reinforcement: γ3, S_c, M_cr', ref: A + 'Art. 5.6.3.3', ids: /^mr\./ });   // DKMR
     ((R && R.mr && R.mr.cases) || []).forEach(q => T.push({ key: q.key, title: `DK7 Minimum reinforcement: ${q.name}`, ref: A + 'Art. 5.6.3.3', ids: new RegExp(`^${q.key}\\.`) }));
     return T;

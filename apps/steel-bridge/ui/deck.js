@@ -35,12 +35,16 @@
     const D = DK().inputs(P), on = D.on === true;
     const opt = (v, t, cur) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(t)}</option>`;
     const num = (k, lbl, unit) => `<div class="fRow"><label for="dk_${k}">${lbl}</label><input type="number" step="any" id="dk_${k}" data-dk="${k}" value="${esc(D[k])}"><span class="unit">${unit}</span></div>`;
+    const eeNum = (k, lbl, unit) => `<div class="fRow"><label for="dk_${k}">${lbl}</label><input type="number" step="any" id="dk_${k}" data-dk="${k}" value="${D[k] != null && !Number.isNaN(+D[k]) ? esc(D[k]) : ''}"><span class="unit">${unit}</span></div>`;   // DKEE: blank = not entered
     let h = `<div class="fRow"><label for="dk_on">Deck design (strip method)</label><select id="dk_on" data-dk="on">${opt('false', 'Off', String(on))}${opt('true', 'On', String(on))}</select></div>`;
     if (on) h += `<p class="note">The deck's bars (transverse and longitudinal, sizes, spacings, clear covers): the Deck card above.</p>
       <div class="fRow"><label for="dk_xnegAuto">Negative-moment design section</label><select id="dk_xnegAuto" data-dk="xnegAuto">${opt('true', 'Automatic: b_f/4 of the narrowest top flange (4.6.2.1.6)', String(D.xnegAuto !== false))}${opt('false', 'Entered', String(D.xnegAuto !== false))}</select></div>
       ${D.xnegAuto === false ? num('xneg', 'Design section from the girder ℄', 'in (0 to 24)') : ''}
       <div class="fRow"><label for="dk_exposure">Crack control exposure (5.6.7)</label><select id="dk_exposure" data-dk="exposure">${opt('1', 'Class 1, γe = 1.00 (default)', +D.exposure === 2 ? 2 : 1)}${opt('2', 'Class 2, γe = 0.75', +D.exposure === 2 ? 2 : 1)}</select></div>
       <div class="fRow"><label for="dk_rebarSpec">Transverse bars, ASTM (5.6.3.3)</label><select id="dk_rebarSpec" data-dk="rebarSpec">${opt('A615', 'A615 Grade 60, γ3 = 0.67 (default)', D.rebarSpec === 'A706' ? 'A706' : 'A615')}${opt('A706', 'A706 Grade 60, γ3 = 0.75', D.rebarSpec === 'A706' ? 'A706' : 'A615')}</select></div>
+      <p class="note" style="margin-top:8px">Extreme Event II of the overhang (DK8, AASHTO A13.4.2): the barrier's capacities from its standard or analysis (A13.3); the same barrier on both deck edges. All four numbers entered: DK8 is checked; left blank: not checked.</p>
+      <div class="fRow"><label for="dk_eeTL">Barrier test level</label><select id="dk_eeTL" data-dk="eeTL">${opt('', '—', D.eeTL || '')}${['TL-1', 'TL-2', 'TL-3', 'TL-4', 'TL-5', 'TL-6'].map(t => opt(t, t, D.eeTL || '')).join('')}</select></div>
+      ${eeNum('eeRw', 'Barrier R<sub>w</sub> (total transverse resistance)', 'kip')}${eeNum('eeLc', 'Barrier L<sub>c</sub> (critical length of the yield line)', 'ft')}${eeNum('eeMc', 'Barrier M<sub>c</sub> at its base', 'kip-ft/ft')}${eeNum('eeH', 'Barrier height H', 'in')}
 `;
     h += `<p class="note">Transverse design of the slab: interior bays (AASHTO LRFD 10th Ed. Table A4-1) and the overhangs (gravity loads), as the Prestressed Bridge Design app. Optional: off until switched on${on ? '' : '; while it is off nothing is calculated and no result changes'}. Results: <a href="#" data-gotab="dk">Deck tab</a>.
       It uses what the project already holds: the girder spacings, overhangs, deck edges and sidewalks (this tab), the slab thicknesses (Deck card above), f′<sub>c</sub> (<a href="#" data-itgo="mat">Materials tab</a>), w<sub>c</sub> and F<sub>yr</sub> (<a href="#" data-sbset="mat">Settings › Concrete and reinforcement</a>), the wearing surface (<a href="#" data-itgo="loads">Loads tab</a>) and the owner's η and m (<a href="#" data-itgo="proj" data-sbset="own">Settings › Owner and load modifiers</a>).${on ? ' The bars are those of the Deck card above (the same bars as the girder\'s section). The longitudinal bars are drawn in the Deck tab\'s section inside the transverse bars; the bottom ones are checked against the distribution reinforcement of 9.7.3.2 (DK4). The top ones are drawn and reported, not checked.' : ''}</p>`;
@@ -84,6 +88,8 @@
     const v = el.value;
     if (/^(barLong|sLong)(Top|Bot)$/.test(k) && P.deck && typeof P.deck === 'object') P.deck.longBars = true;   // SBLB: the bars are picked: a saved area (deck.rebar, legacy) is no longer used (kept)
     if (/^(barLong|sLong)(Top|Bot)$/.test(k) && v === '') { delete P.deckDesign[k]; return true; }   // DKL: blank = not entered (no key, as a project saved before)
+    if (k === 'eeTL') { if (v) P.deckDesign.eeTL = v; else delete P.deckDesign.eeTL; return true; }   // DKEE: a label
+    if (/^ee(Rw|Lc|Mc|H)$/.test(k) && v === '') { delete P.deckDesign[k]; return true; }   // DKEE: blank = not entered (no key)
     if (k === 'rebarSpec') { P.deckDesign[k] = v === 'A706' ? 'A706' : 'A615'; return true; }   // DKMR: a string, not a number
     P.deckDesign[k] = (k === 'on' || k === 'xnegAuto') ? v === 'true' : (v === '' ? NaN : Number(v));
     return true;
@@ -91,7 +97,7 @@
 
   /* ---------- worked steps ---------- */
   /* SBNG-DK (2026-11-24; engineer, approved follow-up of #1709 SBNG): the step a failing deck check links to is red with "NG" (ui/sub.js mark;
-     the deck has no warning items). marks(R) -> SBDSub.stepSt of: each check row R.checks (DK1 to DK7) that is NG, at its step (the "§" of
+     the deck has no warning items). marks(R) -> SBDSub.stepSt of: each check row R.checks (DK1 to DK8) that is NG, at its step (the "§" of
      the checks table); an overhang side that is NG (its row of the Overhangs table, dk.oh<L|R>.cap.r); a DK5 bar set or a DK6 section that is
      NG (its row of the DK5 / DK6 table): its test steps whose ok is false (area or spacing; bar stress or spacing). A "Not checked" row (no
      bars entered) and a step whose ok only states a case have no status: not marked (grey "no" as before). Display only. */
@@ -102,6 +108,7 @@
     ((R.ts && R.ts.sets) || []).forEach(q => { if (q.on && !q.ok) bad(`dk.ts.${q.k}.`); });
     ((R.crack && R.crack.cases) || []).forEach(q => { if (q.app && !q.ok) bad(`dk.${q.key}.`); });
     ((R.mr && R.mr.cases) || []).forEach(q => { if (!q.ok) bad(`dk.${q.key}.`); });   // DKMR: a DK7 section that is NG
+    ((R.ee && R.ee.cases) || []).forEach(q => { if (!q.skip && !q.ok) bad(`dk.${q.key}.`); });   // DKEE: a DK8 section that is NG
     return S.stepSt(e); };
   const stepLi = (s, ST) => { const k = window.SBDSub ? window.SBDSub.mark(s, ST) : { cls: s.ok === false ? 'no' : '', tag: '' };
     return `<li id="st-${esc(s.id)}"${k.cls ? ` class="${k.cls}"` : ''}><div class="lbl">${k.tag}${sb(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${window.SharedSteps.line(s, true)}</div>${s.note ? `<div class="nt">${sb(s.note)}</div>` : ''}</li>` };
@@ -206,8 +213,8 @@
       ${R.checks.some(c => c.id === 'DK4') ? '' : `<tr data-dkck="DK4-none"><td class="lft">DK4 Deck distribution reinforcement, bottom longitudinal bars</td><td class="lft" colspan="6"><i>Not checked: bottom longitudinal bars not entered</i> (<a href="#" data-goin="xsec">Cross-section tab, Deck design</a>); required A<sub>s,d</sub> = ${fmt(R.dist.As, 3)} in²/ft ${see('dk.distAs')}</td><td class="lft" style="font-size:8.5pt">AASHTO LRFD 10th Ed. Art. 9.7.3.2</td></tr>`}
       </tbody></table></div>
       <p class="note">Strip method per foot of deck, AASHTO LRFD 10th Ed. (2024): the same method as the Prestressed Bridge Design app's deck module. Strength I${In.eta !== 1 || In.mLL !== 1 ? ` with the owner's η = ${fmt(In.eta, 3)}${In.mLL !== 1 ? ` and m = ${fmt(In.mLL, 2)}` : ''} (${lnk('Project tab', 'proj')})` : ''}.
-      DK4 to DK7 show the demand and the limit of the check in their two columns (areas in²/ft, spacings in, stress ksi; DK7 M<sub>cr</sub> or 1.33M<sub>u</sub> and φM<sub>n</sub>, kip-ft/ft). <a href="#dk-ts">DK5 shrinkage and temperature (5.10.6)</a>, <a href="#dk-cr">DK6 crack control (5.6.7, Service I)</a>, <a href="#dk-mr">DK7 minimum reinforcement (5.6.3.3)</a>.
-      <b>Not checked here:</b> the Extreme Event II vehicular-collision cases of the overhang (A13.4; they need a barrier-specific analysis), the maximum spacing of 5.10.3.2, bar development.</p>
+      DK4 to DK7 show the demand and the limit of the check in their two columns (areas in²/ft, spacings in, stress ksi; DK7 M<sub>cr</sub> or 1.33M<sub>u</sub> and φM<sub>n</sub>, kip-ft/ft). <a href="#dk-ts">DK5 shrinkage and temperature (5.10.6)</a>, <a href="#dk-cr">DK6 crack control (5.6.7, Service I)</a>, <a href="#dk-mr">DK7 minimum reinforcement (5.6.3.3)</a>, <a href="#dk-ee">DK8 Extreme Event II of the overhang (A13.4.2)</a>.
+      <b>Not checked here:</b> ${R.ee && R.ee.ok ? '' : 'the Extreme Event II collision case of the overhang (DK8: enter the barrier on the Cross-section tab), '}the vertical collision force (A13.4.1 Design Case 2), the maximum spacing of 5.10.3.2, bar development.</p>
       ${R.warn.map(w => `<div class="alert">${esc(w)}</div>`).join('')}</div></section>`;
     h += `<section class="sec"><div class="secHead">Deck section</div><div class="secBody"><div id="dk-fig"></div><p class="note">The left overhang and the first bay, true scale across: the left deck edge as the Drawings tab draws it (the sidewalk, the barrier or the curb, and the railing or fence on its top; heights above the slab at a reduced scale), the design wheel 1 ft inside the traffic face, the negative-moment design sections (blue), the top (brown) and bottom (green) transverse bars as lines at their covers, and the longitudinal bars, where entered, as circles at their spacings inside them (top under the top transverse bars, bottom on the bottom transverse bars). Display only.</p></div></section>`;
     const ro = (lbl, v, where) => `<div class="fRow"><label>${lbl}</label><span class="dk-ro">${v}</span><span class="unit">${where}</span></div>`;
@@ -243,7 +250,7 @@
         : ro('DK4 Bottom longitudinal bars provided', 'not checked: bottom longitudinal bars not entered', lnk('Cross-section tab, Deck design', 'xsec'))}
       ${ro('Effective span length (9.7.2.3)', R.dist.E && R.dist.E.ok ? `S<sub>eff</sub> = ${fmt(R.dist.Seff, 3)} ft` : 'not available: 67 % used', R.dist.E && R.dist.E.ok ? `${see('dk.distSe')} S − b<sub>f</sub>/12 + (b<sub>f</sub> − t<sub>w</sub>)/24, S = ${fmt(R.dist.S, 2)} ft, b<sub>f</sub> = ${fmt(R.dist.bf, 2)} in, t<sub>w</sub> = ${fmt(R.dist.tw, 4)} in (${esc(R.dist.at)})` : '')}
       <p class="note">The distance between the flange tips plus one flange overhang (flange tip to the face of the web, fillets disregarded), with the smallest girder spacing and the girder segment of the largest b<sub>f</sub> + t<sub>w</sub>: the shortest effective span, the largest percentage.</p></div></section>`;
-    h += tsSec(R) + crSec(R) + mrSec(R);
+    h += tsSec(R) + crSec(R) + mrSec(R) + eeSec(R);
     h += `<section class="sec" id="dk-steps"><div class="secHead">Worked steps: deck</div><div class="secBody"><p class="note">AASHTO LRFD 10th Ed. (2024). Inputs: ${lnk('Cross-section tab', 'xsec')} (Deck design).</p>${window.SharedSteps.groupsHTML(groups('x', R.steps), { open: OPEN, item: (ST => s => stepLi(s, ST))(marks(R)) })}</div></section>`;
     return h;
   }
@@ -277,6 +284,17 @@
       <p>φM<sub>n</sub> ≥ the lesser of M<sub>cr</sub> and 1.33M<sub>u</sub>. M<sub>cr</sub> = γ<sub>3</sub>(γ<sub>1</sub>f<sub>r</sub>)S<sub>c</sub> = ${fmt(M.Mcr, 3)} kip-ft/ft ${see('dk.mr.Mcr')}: γ<sub>3</sub> = ${fmt(M.g3, 2)} (${esc(M.spec)} Grade 60) ${see('dk.mr.g3')} (<a href="#" data-goin="xsec">Cross-section tab, Deck design</a>), γ<sub>1</sub> = 1.6, f<sub>r</sub> = ${fmt(M.fr, 4)} ksi ${see('dk.cr.fr')}, S<sub>c</sub> = 12t<sub>s</sub>²/6 = ${fmt(M.Sc, 2)} in³/ft ${see('dk.mr.Sc')}.</p>
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section, bars</th><th>M<sub>u</sub><br>kip-ft/ft</th><th>1.33M<sub>u</sub><br>kip-ft/ft</th><th>M<sub>req</sub><br>kip-ft/ft</th><th>φM<sub>n</sub><br>kip-ft/ft</th><th>Ratio</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="note">M<sub>u</sub> and φM<sub>n</sub>: the Strength I moment and resistance of DK1 to DK3 at the same section. Non-prestressed slab: no prestress term, S<sub>nc</sub> = S<sub>c</sub> on the structural slab t<sub>s</sub> (the sacrificial wearing surface excluded, as the depth d). γ<sub>3</sub> 0.67 for A615 Grade 60 by default (engineer decision 2026-12-15), 0.75 for A706 Grade 60 (an input).</p></div></section>`;
+  }
+  /* eeSec(R) (DKEE, 2026-12-15): the DK8 table (or "not checked" when the barrier is not entered); every value links to its worked step */
+  function eeSec(R) {
+    const E = R.ee; if (!E) return '';
+    if (!E.ok || !E.g) return `<section class="sec" id="dk-ee"><div class="secHead">DK8 Extreme Event II of the overhang (A13.4.2)</div><div class="secBody"><p class="note"><i>Not checked:</i> the barrier's R<sub>w</sub>, L<sub>c</sub>, M<sub>c</sub> and H are not entered (<a href="#" data-goin="xsec">Cross-section tab, Deck design</a>).</p></div></section>`;
+    const rows = E.cases.map(q => { if (q.skip) return `<tr><td class="lft">${esc(q.name)}</td><td class="lft" colspan="9"><i>Not checked: ${esc(q.why)}</i></td></tr>`; const p = 'dk.' + q.key + '.';
+      return `<tr data-dkee="${q.key}"><td class="lft">${esc(q.name)}</td><td>${fmt(q.X, 3)}</td><td>${fmt(q.Lx, 3)} ${see(p + 'Lx')}</td><td>${fmt(q.Mcoll, 3)} ${see(p + 'Mc')}</td><td>${fmt(q.MDC + q.MDW, 3)} ${see(p + 'DL')}</td><td>${fmt(q.Mu, 3)} ${see(p + 'Mu')}</td><td>${fmt(q.T, 3)} ${see(p + 'T')}</td><td>${fmt(q.Mn, 3)}</td><td class="${cls(q.r)}">${fmt(q.r, 3)} ${see(p + 'r')}</td><td>${q.ok ? 'OK' : 'NG'}</td></tr>`; }).join('');
+    return `<section class="sec" id="dk-ee"><div class="secHead">DK8 Extreme Event II of the overhang (A13.4.2, Design Case 1)</div><div class="secBody">
+      <p>Barrier${E.TL ? ` ${esc(E.TL)}` : ''}: R<sub>w</sub> = ${fmt(E.Rw, 2)} kip, L<sub>c</sub> = ${fmt(E.Lc, 2)} ft, M<sub>c</sub> = ${fmt(E.Mc, 2)} kip-ft/ft, H = ${fmt(E.Hin, 2)} in (<a href="#" data-goin="xsec">Cross-section tab, Deck design</a>); L<sub>c</sub> + 2H = ${fmt(E.L0, 3)} ft ${see('dk.ee.L0')}. M<sub>u</sub>/M<sub>n</sub> + T/(A<sub>s</sub>f<sub>y</sub>) ≤ 1.0 with φ = 1.0.</p>
+      <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Section</th><th>X<br>ft</th><th>L<sub>x</sub><br>ft</th><th>M<sub>coll</sub><br>kip-ft/ft</th><th>M<sub>DC+DW</sub><br>kip-ft/ft</th><th>M<sub>u</sub><br>kip-ft/ft</th><th>T<br>kip/ft</th><th>M<sub>n</sub><br>kip-ft/ft</th><th>Ratio</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">Engineer decisions 2026-12-15: checked at the inside face of the barrier (M<sub>c</sub> and T = R<sub>w</sub>/(L<sub>c</sub> + 2H), A13.4.2) and at the exterior girder's negative-moment design section, both spread at 45° over L<sub>x</sub> = L<sub>c</sub> + 2H + 2X (X from the barrier face): M<sub>coll</sub> = M<sub>c</sub>(L<sub>c</sub> + 2H)/L<sub>x</sub>, T = R<sub>w</sub>/L<sub>x</sub>. The overhang's dead load (slab, barrier and other deck-edge loads, wearing surface) is added at 1.0 (Extreme Event II); no vehicular live load or pedestrian load with the collision. Moment and tension by the linear interaction with φ = 1.0; M<sub>n</sub> and A<sub>s</sub> of the top bars as DK3. The same barrier on both deck edges. Design Case 2 (the vertical force) is not checked; Design Case 3 is DK3.</p></div></section>`;
   }
   /* summaryCard(deck, counted): the Summary tab's card of the bridge's deck slab checks (report/summary.js deckOf: the engine's values) */
   function summaryCard(d, counted) {

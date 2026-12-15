@@ -138,7 +138,7 @@ test('Summary card: DK4 to DK6 show their demand and limit (before: —); report
   for (const detail of ['gov', 'all']) { const Mx = RB.model(B, { detail }), doc = WR.SharedReport.build(Mx), txt = WR.SharedReport.text(doc);
     assert.deepEqual(J(doc.unresolved), [], detail + ': unresolved'); assert.deepEqual(J(doc.dup), [], detail + ': duplicate keys'); assert.ok(!/NaN|undefined|\[object|§\?/.test(txt), detail + ': text clean');
     assert.ok(txt.includes('DK5 Shrinkage and temperature reinforcement (Art. 5.10.6)') && txt.includes('DK6 Crack control of the transverse bars (Art. 5.6.7, Service I)'));
-    const s = Mx.sections.find(q => q.id === 'dk'); assert.deepEqual([...s.subs.map(q => q.id)], ['gov', 'in', 'bay', 'oh', 'dist', 'ts', 'cr', 'mr', 'steps']); }
+    const s = Mx.sections.find(q => q.id === 'dk'); assert.deepEqual([...s.subs.map(q => q.id)], ['gov', 'in', 'bay', 'oh', 'dist', 'ts', 'cr', 'mr', 'ee', 'steps']); }
   // a longitudinal set not entered: "Not checked: bars not entered" in the DK5 table
   const P2 = WR.SBDModel.defaultProject(); P2.deckDesign = { on: true }; const M2 = RB.model(WR.SBDReportData.compute(P2, 0, { src: 'analysis', want: { dk: true } }), { detail: 'gov' });
   assert.ok(JSON.stringify(M2.sections.find(q => q.id === 'dk').subs.find(q => q.id === 'ts')).includes('Not checked: bars not entered'));

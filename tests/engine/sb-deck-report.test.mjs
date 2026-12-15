@@ -50,8 +50,8 @@ test('deck design on: a Deck slab section before the Rating; every reference res
   assert.ok(Math.abs(rows[0].r - 0.97402) < 2e-5 && Math.abs(rows[1].r - 0.91567) < 2e-5 && Math.abs(rows[2].r - 0.73273) < 2e-5, 'the hand-checked ratios');
   const cells = id => JSON.stringify(M1.sections.find(s => s.id === id));
   assert.ok(cells('sum').includes('DK1 Deck positive moment') && cells('exec').includes('Deck slab (bridge)') && cells('exec').includes('DK3 Deck overhang'));
-  const dkS = M1.sections.find(s => s.id === 'dk'); assert.deepEqual([...dkS.subs.map(q => q.id)], ['gov', 'in', 'bay', 'oh', 'dist', 'ts', 'cr', 'mr', 'steps']);
-  assert.equal(dkS.subs[8].items[0].steps.length, B1.dk.steps.length);
+  const dkS = M1.sections.find(s => s.id === 'dk'); assert.deepEqual([...dkS.subs.map(q => q.id)], ['gov', 'in', 'bay', 'oh', 'dist', 'ts', 'cr', 'mr', 'ee', 'steps']);
+  assert.equal(dkS.subs[9].items[0].steps.length, B1.dk.steps.length);
 });
 
 test('a section not chosen: the Deck slab section left out keeps its summary rows without links', () => {

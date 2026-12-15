@@ -43,7 +43,7 @@ try {
   assert.deepEqual([r1[2], r1[4], r1[5]], ['12.93', '0.744', 'OK']); assert.deepEqual([r2[2], r2[3], r2[4], r2[5]], ['12.08', '13.20', '0.916', 'OK']); assert.deepEqual([r3[2], r3[3], r3[4], r3[5]], ['9.67', '13.20', '0.733', 'OK']);
   assert.match(r1[1], /S = 9\.50 ft/); assert.match(r1[7], /AASHTO LRFD 10th Ed\./);
   const txt = await p.locator('#out').innerText();
-  assert.match(txt, /Not checked here: the Extreme Event II vehicular-collision cases of the overhang \(A13\.4/); assert.match(txt, /67\.0 % of the positive-moment steel = 0\.415 in²\/ft/);
+  assert.match(txt, /Not checked here: the Extreme Event II collision case of the overhang \(DK8: enter the barrier/); assert.match(txt, /67\.0 % of the positive-moment steel = 0\.415 in²\/ft/);
   assert.equal(await p.locator('#out #dk-fig svg').count(), 1); assert.match(await p.locator('#out #dk-fig svg').innerHTML(), /16 kip wheel, X = 0\.75 ft/);
   assert.equal(await p.evaluate(() => document.querySelectorAll('#out .katex-error').length), 0);
   const topics = await p.evaluate(() => [...document.querySelectorAll('#out details.sg-t')].map(d => d.dataset.sgk)); assert.deepEqual(topics, ['b1', 'pos', 'neg', 'ohL', 'ohR', 'dist', 'ts', 'cr', 'crp1', 'crn1', 'crohL', 'crohR', 'mr', 'mrp1', 'mrn1', 'mrohL', 'mrohR']);   // DKTS / DKCR (2026-11-24)
@@ -51,7 +51,7 @@ try {
   await p.evaluate(() => document.querySelector('#out tr[data-dkck="DK2"] a[href^="#st-"]').click()); await p.waitForTimeout(200);
   assert.equal(await p.evaluate(() => document.querySelector('#out details.sg-t[data-sgk="neg"]').open), true, 'the § link opens the topic of its step');
   assert.match(await p.evaluate(() => document.getElementById('st-dk.neg.r').innerText), /12\.084.*13\.197.*0\.916/s);
-  assert.equal(await p.locator('#dkIn [data-dk]').count(), 4, 'the card shows the switch, the design section, (DKCR) the exposure class and (DKMR) the bar ASTM spec when on; SBLB: the bars and covers are on the Deck card');
+  assert.equal(await p.locator('#dkIn [data-dk]').count(), 9, 'the card shows the switch, the design section, (DKCR) the exposure class, (DKMR) the bar ASTM spec and (DKEE) the barrier test level, R_w, L_c, M_c, H when on; SBLB: the bars and covers are on the Deck card');
   assert.equal(await p.locator('#inPanes [data-dk^="bar"], #inPanes [data-dk^="s"], #inPanes [data-dk^="cover"]').count(), 10, 'SBLB: the Deck card holds the transverse and longitudinal bars, spacings and covers');
   await shot('sb-deck-2-on.png');
   await p.evaluate(() => { document.querySelectorAll('#out details.sg-t').forEach(d => { d.open = /^(b1|pos)$/.test(d.dataset.sgk); }); document.getElementById('dk-steps').scrollIntoView(); }); await p.waitForTimeout(300);
