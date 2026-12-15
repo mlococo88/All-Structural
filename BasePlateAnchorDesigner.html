@@ -84,6 +84,7 @@
     #inputPanel{flex:none;max-width:none;border-right:none;border-bottom:2px solid var(--ink);overflow:visible;padding-bottom:16px;}
     #outputPanel{flex:none;overflow:visible;}
     #bpadInTabs{top:0;}
+    #tabPages .sec:not(.crdoc .sec)>.secBody{overflow-x:auto;}   /* BPPH (2026-12-15): a result table wider than the window (e.g. Summary, Anchor Bolts at 390 px) scrolls sideways in its card instead of being clipped by the card's overflow:hidden */
   }
   /* BPLS (2026-11-08, engineer: the check summary in a left panel, as Retaining Wall / Spread Footing / Light Pole / Shear and
      Moment): from 1200 px a left column of compact check chips (name, D/C, PASS / FAIL); 240 px to 1499 px, 280 px from 1500 px;

@@ -5903,3 +5903,24 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Check case:** `node tests/smoke/bpad-popout.mjs`: an arrow after every output tab; the Base Plate window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-15 — PR: claude/bp-phone-1215 (BPPH) — phone width: wide result tables in the output tabs scroll sideways in their card   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** pending/BasePlateAnchorDesigner.md, note of 2026-12-14 from the pop-out roll-out (#2066) ("Phone width: the sub-tab rows inside the output tabs are cut off at 390 px"); engineer: "Fix it now" (2026-12-15). Closed.
+- **Finding:** the items the note called sub-tab rows are the "Worked in" links (`a.wkA`, which carry `data-tab`) in the last column of result tables (`table.tbl`, e.g. Summary `#sumTable`, Anchor Bolts `#anEnvT`). At 390 px these tables are wider than their card (`.sec`, `overflow:hidden`), so their right edge (about 25–30 px) was clipped with no way to scroll to it. At 768 px nothing was clipped.
+- **Where / before / after:** in the narrow-screen block (anchor `/* LAY-1: narrow screens`, `@media screen and (max-width:899.98px){`).
+  Before:
+  ```
+      #bpadInTabs{top:0;}
+    }
+  ```
+  After:
+  ```
+      #bpadInTabs{top:0;}
+      #tabPages .sec:not(.crdoc .sec)>.secBody{overflow-x:auto;}   /* BPPH (2026-12-15): a result table wider than the window (e.g. Summary, Anchor Bolts at 390 px) scrolls sideways in its card instead of being clipped by the card's overflow:hidden */
+    }
+  ```
+  Screens 900 px and wider (desktop) and print are unchanged; the calculation-report document (`.crdoc`) is excluded.
+- **Test:** `tests/smoke/phone-layout.mjs`, bpad entry: `tabs` now also has `#tabBar button[data-bppop]` (the main output tab buttons; the pop-out arrows `span.spPopBtn` are not selected), so the test opens every output tab and checks it at 390 and 768 px (9 → 21 views). Before the fix it failed at 390 px (Summary and Anchor Bolts: links cut off at the right edge); after, all 21 views pass at both widths.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/phone-layout.mjs --tool bpad` (ok 390 / 768, 21 views each); `node tests/smoke/bpad-popout.mjs` (ok); `node tests/smoke/list-input.mjs --part bpad` (results, page text and saved data identical, default and custom); `node tests/check-syntax.mjs`.
+- **Other copies:** none.
