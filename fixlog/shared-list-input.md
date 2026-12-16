@@ -219,3 +219,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Checked first:** `node tests/smoke/list-input.mjs --part gusset` against BASE 7c45638c9c with the LFR entries left out of the readout (R.p LFR keys, every `cap.lfr`, the LFR cases' `rf[j]` / `gov[j]` / plate-interaction rows, `W.LmidF` / `W.avgLF`, the words " (used for LFR)"): the results object `R`, `P` and the stored autosave were identical; what was left differed in page text only (LFR references, the LFR rating rows, the "verify" badge of the fastener check). So every result difference is an LFR one meant by GLFR.
 - **Change (`TOOLS.gusset`, anchor `// re-baselined on its own 2026-12-14 (GLFR, #2070)`):** `base: 'eace9ad729'`, the #2070 branch with origin/main merged in (#2070 is merged with a merge commit so this commit stays in main's history). No other change to the readout.
 - **How verified:** `node tests/smoke/list-input.mjs --part gusset`: default and custom identical, saved text equal, 0 console errors; all passed.
+
+## 2026-12-16 — LGSYNC (#2088) / DKOH (Steel Bridge) — RLI14: sbridge part, the Loads tab read on G2 and the new t_OH input left out (tests only)
+- **Why:** after #2088 the Steel Bridge Loads & LLDF tab opens on the girder bar's line (the built-in project's interior type, design line G2); BASE
+  opens on G1, so the `sbridge` part failed on main ("LLDF: girder G1" vs "G2"). DKOH adds an optional input row (Thickened overhang t_OH) and its
+  note to the Cross-section tab's Deck card (blank: no change), absent at BASE.
+- **Change (`TOOLS.sbridge`):** before reading the Loads output tab, both sides select `#o_lg` = 1 (G2), anchor `// LGSYNC (#2088, 2026-12-16)`;
+  the inputs readout removes the `.fRow` of `[id="i_deck.tOH"]` and `#xs-tohnote`, anchor `// DKOH (2026-12-16)`.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.

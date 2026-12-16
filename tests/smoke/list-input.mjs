@@ -472,6 +472,8 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     // RLI9 (SBMD): the "MassDOT pile-cap" rules set on B in setup (an override entry { dist: 'pilecap' }, none at BASE): not compared
     if (out.stored && out.stored.xs && out.stored.xs.overrides) Object.keys(out.stored.xs.overrides).forEach(id => { if (JSON.stringify(out.stored.xs.overrides[id]) === '{"dist":"pilecap"}') delete out.stored.xs.overrides[id]; });
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
+      // LGSYNC (#2088, 2026-12-16): B's Loads tab opens on the girder bar's line (the interior type's design line G2), BASE's on G1: both read G2
+      if (t === 'loads' && await p.$('#o_lg')) { await p.selectOption('#o_lg', '1'); await p.waitForTimeout(1500); }
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());
@@ -493,6 +495,7 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
       out.inputs[t] = await p.evaluate(() => { const k = document.getElementById('inPanes').cloneNode(true);
         // BEFF (#1731, engineer accepted 2026-12-01), display only, absent at BASE: the "Override b_eff" row, the worked b_eff of each line
         // (#beffWork), the "(override)" of the b_eff label, and the space before the "(type uses …, override)" note of the line-type table
+        k.querySelectorAll('[id="i_deck.tOH"]').forEach(x => x.closest('.fRow').remove()); k.querySelectorAll('#xs-tohnote').forEach(x => x.remove());   // DKOH (2026-12-16): the optional thickened-overhang input and its note (display, absent at BASE; blank: no change)
         k.querySelectorAll('a[data-beffgo] + span.note').forEach(n => { const t = n.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); });
         k.querySelectorAll('section').forEach(x => { const t = x.querySelector('.secHead'); if (t && /^Plate segments of /.test(t.textContent)) x.querySelector('.secBody').remove(); });   // SEGV (2026-12-02): the plate segments' layout (a table at BASE, one vertical block per segment now): its labels only; every plate value is compared in the saved project
         k.querySelectorAll('section').forEach(x => { const t = x.querySelector('.secHead'); if (t && t.textContent === 'Drawings' && x.querySelector('[data-path="drawings.fill"]')) x.remove(); });   // SFIL (2026-12-02): the new Project-tab card of the section fills setting (display only, absent at BASE; drawings.fill is compared in out.stored)

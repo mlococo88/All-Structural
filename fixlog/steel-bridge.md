@@ -15373,3 +15373,37 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   the page's UI state (key unchanged). No calculation changes; the results shown for a line are the same as before for the same type and line.
 - Test: `tests/smoke/steel-bridge-loads-lgsync.mjs` (new project, two types: every line picked on the tab moves the bar; the bar's line
   moves the tab).
+
+## 2026-12-16 — DKOH — Thickened deck overhang (deck.tOH): exterior-girder DC1, deck overhang checks, Constructibility fill
+Engineer request 2026-12-16 ("a way to add a thickened deck overhang"); decisions 2026-12-16: a step at the exterior girder's top flange tip;
+the loads, the deck checks and the rest (drawings, 3D, quantities in a later PR); the composite section properties keep t_s; one value for both sides.
+### Inputs / saved data
+- New optional `P.deck.tOH` (in): the overhang's total thickness, deck edge to the exterior girder's top flange tip. Absent (or blank: the key is
+  removed, `index.html` change handler `el.dataset.path === 'deck.tOH' && el.value === ''`): no thickening, every result exactly as before. Not in
+  `defaultProject` / `newProject`. `engine/model.js` validate: `deck.tOH` must be ≥ `deck.tdeck`.
+- `index.html` Cross-section tab, Deck card: `num('deck.tOH', 'Thickened overhang t<sub>OH</sub> (blank = none)', 'in')` and a note.
+### Code
+- `engine/loads.js` `fromModel`: `b.tOH`; `compute` passes `tOH` to `dead()`. `dead()`:
+  - before: `const deck = trib.map(t => t * p.ts / 12 * uc), bf = (a.bf || 0) / 12, ...`
+  - after: `tX = a.tOH > p.ts ? a.tOH - p.ts : 0` (p.ts = the total deck thickness), `ohb = [ub[0] − bf/2, Wd − ub[N−1] − bf/2]`,
+    `ohx[i] = (b_x of the overhang(s) on girder i) · tX/12 · uc` (exterior girders only), `deck[i] = trib[i] · p.ts/12 · uc + ohx[i]`.
+    Step `dl.G<i>.deck` worked as `b_trib t/12 w_c + b_x (t_OH − t)/12 w_c`. `R.ohx, ohb, tOH, tX`. `SBDLoads.ohNote(D)`.
+- `engine/deck.js` `sideLoads`: adds the DC load `{ q: tX/12 · w_c, x0: 0, x1: b_x, id: 'ohx' }` (in M_DC of DK3, DK6, DK7, DK8). `eeAll`: at a
+  section on the thickened part (s < b_x, the barrier face) M_n of the top bars with `ts + tX` (`capT`, steps `dk.ee<L|R>1.dT / aT / MnT`); the
+  design section (inside the flange tip) keeps t_s. `SBDDeck.ohNote(R)`; `out.in.tOH / tX / ohb`.
+- `engine/constructibility.js` `ohFill`: `tOH = deck.tOH` when entered (else the total deck thickness, as before).
+- Notes (CLAUDE.md §6): Loads & LLDF tab `#ld-ohx`, report Loads "Dead loads per girder"; Deck tab `#dk-ohx`, report Deck "Overhangs".
+### Governing provision
+- AASHTO LRFD 10th Ed. Table 3.5.1-1 (unit weight), Art. 3.5.1 (DC); Art. 5.6.3.2 (M_n of the top bars); Art. A13.4.2 (DK8). Not a code change:
+  the slab geometry entered.
+### Check case (`tests/engine/sb-deck-ohthick.test.mjs`; new project, t_s = t_deck = 8.5 in, #5 at 6 in top bars, t_OH = 10.5 in)
+- o_L = 3.250 ft, b_f,0 = 16.00 in: b_x = 3.250 − 16/24 = 2.5833 ft; Δw = 2.5833 (10.5 − 8.5)/12 (0.150) = 0.06458 klf.
+  G1 deck: 0.8500 → 0.9146 klf (interior girders unchanged).
+- Deck, left overhang (o_h = 3.250 ft): ΔM_DC = (2/12)(0.150)(3.250² − 0.667²)/2 = 0.1265 kip-ft/ft; DK3 ratio 0.663 → 0.674.
+- DK8 (barrier TL-4: R_w 120, L_c 10, M_c 17, H 34 in), barrier face s = 1.500 ft (in the thickened part): d = 10.5 − 2.5 − 0.628/2 = 7.686 in,
+  a = 0.62(60)/(0.85(4)(12)) = 0.912 in, M_n = 0.62(60)(7.686 − 0.456)/12 = 22.413 kip-ft/ft (was 16.213 with t_s); ratio 1.280 → 0.984.
+
+## 2026-12-16 — LGSYNC follow-up — Test only: the graphics smoke reads the LLDF card of G1 (main CI after #2088)   [no app change]
+- `tests/smoke/steel-bridge-graphics.mjs`, Loads & LLDF part: the tab now opens on the girder bar's line (G2 in its project); the checks are of the
+  exterior line G1 (lever-rule cases), so the test selects `#o_lg` = 0 first and goes back to the bar's line after (anchor `// LGSYNC`).
+- `tests/smoke/list-input.mjs` sbridge part: see `fixlog/shared-list-input.md` RLI14.
