@@ -15420,3 +15420,39 @@ the loads, the deck checks and the rest (drawings, 3D, quantities in a later PR)
 - No result changes; absent `deck.tOH`: every drawing, the 3D view and the export are as before. Test: `tests/engine/sb-ohthick-geo.test.mjs`
   (default project, t_OH 10.5 in on an 8.5 in total deck: tX 2.00 in; G1 strip b_x = 3.250 − 8.00/12 = 2.5833 ft).
 - The cost estimate has no deck concrete item (steel and counted items only): nothing to change there.
+
+## 2026-12-16 — G70 + WSCHK — Plain Grade 70 steel; coating / grade mismatch warning
+Engineer request 2026-12-16: "add the plain 70ksi … a checker that sees if I selected a weathering steel plate then the coating
+section should match, and vice versa".
+### G70: grade '70' (non-weathering), F_y 70, F_u 85 ksi
+- Added `'70': { Fy: 70, Fu: 85 }` at the end of each copy of the grade table (kept in step, CLAUDE.md §3):
+  `engine/model.js` GRADES (anchor `const GRADES = { '36'`), `engine/fatigue.js` GRADES, `engine/welds.js` GRADES,
+  `engine/stiffeners.js` GRADES, `engine/studs.js` GRADES, `engine/splices.js` GD_GR, `engine/crossframes.js` GD_GR.
+  Before: no '70' key. After: `…, HPS70W: { Fy: 70, Fu: 85 }, '70': { Fy: 70, Fu: 85 } }`. Every grade dropdown lists it
+  (the keys of GRADES; integer keys list first: 36, 50, 70, 50W, HPS50W, HPS70W).
+- `engine/autodesign.js`: `GR_KEYS` adds '70' (before `['36','50','50W','HPS50W','HPS70W']`); `DEF.price.m_70 = 1.10` (taken as
+  HPS70W's). WEATH unchanged (['50W','HPS50W','HPS70W']), so '70' is in the non-weathering family of the Steel grade variable.
+  `engine/estimate.js` GR adds '70'. Price notes in `ui/autodesign.js` ("or not (36, 50, 70)") and `ui/costs.js` (m_70 1.10).
+- Provision: ASTM A709 has Grades 36, 50, 50S, 50W, HPS 50W, HPS 70W, HPS 100W; there is no plain Grade 70 plate (A709's 70 ksi
+  plate is HPS 70W, painted where the steel is coated). AASHTO LRFD 10th Ed. Table 6.4.1-1 (F_y 70, F_u 85 for HPS 70W). No
+  formula, factor or existing result changes: a design in '70' gives the results of the same design in HPS70W.
+- Note (§6) on the Materials card (`#mat-g70`) and in report §Basis of design, Materials, when a girder plate is '70'.
+- Check case: the built-in example with every grade '70' vs every grade HPS70W (owner AASHTO): flexure M_n, M_u and checks and the
+  shear stations are identical (`tests/engine/sb-grade70.test.mjs`).
+### WSCHK: `SBDModel.wsMatch(P)` (engine/model.js, after `wsOf`)
+- Plates: top/bottom flange and web (`materials.steel.*`), `stiffeners.transverse.gS`, `stiffeners.bearing.gS`, `splices.gP`
+  (when a grade is chosen), `crossframes.gA` (or `crossframes.dia.gr` with diaphragms).
+- Owner with the coating setting (rule ws.sac, RIDOT): uncoated = wsUncoated 'yes', or 'auto' with a weathering girder plate.
+  Uncoated with any plain grade (36, 50, 70), or coated with any weathering grade (50W, HPS50W, HPS70W): warning.
+- Owner without the setting (the coating input is not shown): no check (null).
+- A warning only (no result changes): `validate` W(path, msg) (anchor `{ const q = wsMatch(p); if (q) W(q.path, q.msg); }`),
+  the Materials card alert `#ws-match` (index.html, after `${hpsNote()}`), the report Materials notes, and the Summary approvals
+  list (ui/summary.js, before the HPS row).
+- Check case: RIDOT, all 50W, 'no' → warning on materials.steel.top; all HPS70W with a '70' web, 'yes' → warning on the web;
+  MassDOT (no setting) → none; matched cases → none. The default new RIDOT project (50W girders, Grade 36
+  cross-frames, Automatic) warns on the cross-frames.
+### Saved data
+- None changed: '70' is a new value of the existing grade keys.
+### Tests
+- New `tests/engine/sb-grade70.test.mjs`; `tests/engine/autodesign-grade.test.mjs`: the grade variable tries 13 pairs (was 10): 70/36, 70/50, 70/70 added (Auto design run time with the grade variable on Auto: about 30 % longer); `tests/smoke/steel-bridge-costs.mjs` lists the new Costs input `price.m_70`; `tests/engine/sb-uws.test.mjs` (Report): the
+  coated RIDOT 50W report now has the WSCHK warning (it names the setting), so the "no UWS note" check skips that line and checks the warning.

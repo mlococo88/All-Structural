@@ -51,7 +51,7 @@
     // SBPRICE (2026-12-09, engineer): the price list (Costs tab, saved as P.autodesign.price): a base price of Grade 50/50W girder plate ($/lb) × a grade
     // multiplier × a component multiplier (stiffeners, connection plates and bearing stiffeners 2.5; cross-frames and diaphragms 2.0); lump prices
     // per flange transition and per field splice location (per girder line); shear studs, field splice bolts and bearings each (blank: not priced)
-    price: { base: 6.00, trans: 1500, splice: 6000, m_36: 1.0, m_50: 1.0, m_50W: 1.0, m_HPS50W: 1.0, m_HPS70W: 1.10, m_stf: 2.5, m_xf: 2.0, e_stud: '', e_bolt: '', e_brg: '' },
+    price: { base: 6.00, trans: 1500, splice: 6000, m_36: 1.0, m_50: 1.0, m_50W: 1.0, m_HPS50W: 1.0, m_HPS70W: 1.10, m_70: 1.10, m_stf: 2.5, m_xf: 2.0, e_stud: '', e_bolt: '', e_brg: '' },
     limits: { Dmin: '', Dmax: '', Dinc: '', twInc: 0.0625, tfInc: 0.125, bfInc: '', twMin: '', tfMin: '', bfMin: '', tfMax: 3.0, thkRatio: '', areaRatio: 0.5,
       maxTrans: 2, minSeg: 10, lbRatio: 85, topConst: true, maxDb: 4, depthRule: true, sLo: '', sHi: '',
       depthWarn: true, propWarn: false },   // ADWN (2026-11-09): span-to-depth guidance (2.5.2.6.3) as a warning only (default yes); 6.10.2 proportion limits as a warning only (default no: enforced)
@@ -236,7 +236,7 @@
      intermediate stiffener type, its length the web depth D, as the Steel bill of materials weighs it).
      costOf(L, S, nStiff): C = Σ c_base m_g W_plate + c_base m_stf m_g,st W_st + N_b (c_tr n_tr + c_sp n_sp). matchLegacy (the parity runs against
      Preliminary sizing): its own formula, c_s W + N_b(c_tr n_tr + c_sp n_sp + c_st n_st), with S.cost, as before. */
-  const GR_KEYS = ['36', '50', '50W', 'HPS50W', 'HPS70W'], WEATH = ['50W', 'HPS50W', 'HPS70W'];
+  const GR_KEYS = ['36', '50', '50W', 'HPS50W', 'HPS70W', '70'], WEATH = ['50W', 'HPS50W', 'HPS70W'];
   const PR_NUM = ['base', 'trans', 'splice', ...GR_KEYS.map(g => 'm_' + g), 'm_stf', 'm_xf'], PR_EA = ['e_stud', 'e_bolt', 'e_brg'];
   const pNum = v => { if (v === '' || v == null) return null; const x = typeof v === 'number' ? v : Number(String(v).trim()); return isFinite(x) && x >= 0 ? x : NaN; };
   function priceOf(a) {   // the price list in numbers: a value blank, not a number or negative takes the default (an 'each' price: null, not priced)
@@ -262,7 +262,7 @@
     return { w, wLine: w / L.nb, nTr: nt, nSpl: ns, nStiff: n, steel: sc.parts, cS: sc.total, stf: st, lump, total: sc.total + st.amt + lump };
   }
   /* gradeCombos(P, S): the grade pairs the grade variable tries (engineer 2026-12-09: "flanges + web", "no mixing"): flanges (both) of
-     grade f and web of grade w (every grade is priced since SBPRICE: c_base m_g), of one family (weathering 50W, HPS50W, HPS70W, or not: 36, 50), F_y(w) <= F_y(f) (a web
+     grade f and web of grade w (every grade is priced since SBPRICE: c_base m_g), of one family (weathering 50W, HPS50W, HPS70W, or not: 36, 50, 70 (G70)), F_y(w) <= F_y(f) (a web
      stronger than its flanges is never cheaper and is not a hybrid of 6.10.1.3). The project's own grades first, so the current design is one of
      the runs. */
   function gradeCombos(P, S) {

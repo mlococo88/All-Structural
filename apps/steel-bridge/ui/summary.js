@@ -405,6 +405,7 @@ table.sum-tbl td.s-off{background:#F1F5F9;color:#475569;font-weight:700;font-siz
       rows.push({ sev: r && r.kind === 'shall-check' ? 'shall' : 'warn', what: q.text, where: 'Bridge (cross-section)', ref: r && O.cite ? O.cite(r) : R.edition, tab: 'loads', gs: [] }); });
     // OWHPS (2026-12-10, engineer: "the approval list doesn't include the high strength steel"): the owner's HPS rule (engine/owners.js hps,
     // RIDOT BDM 6.2.1: HPS 50W / 70W only with the State Bridge Engineer's written approval), a warning on the Materials tab until now, listed here too
+    { const q = window.SBDModel && window.SBDModel.wsMatch ? window.SBDModel.wsMatch(P) : null; if (q) rows.push({ sev: 'warn', what: q.msg, where: 'Bridge (steel grades, coating)', ref: '', tab: 'mat', inTab: true, gs: [] }); }   // WSCHK (2026-12-16)
     { const h = O && O.hps ? O.hps(P) : null; if (h) rows.push({ sev: 'warn', what: `Materials: ${h.rule.text}. This design: ${h.parts.map(([k, g]) => `${g} (${{ top: 'top flange', bot: 'bottom flange', web: 'web' }[k]})`).join(', ')}`, where: 'Bridge (steel grades)', ref: O.cite ? O.cite(h.rule) : '', tab: 'mat', inTab: true, gs: [] }); }
     const by = new Map();
     const byLn = new Map(); list.forEach(G => (G.own || []).forEach(q => { const gl = q.ln != null ? `${G.label} on G${q.ln + 1}` : G.label; if (!byLn.has(gl)) byLn.set(gl, []); byLn.get(gl).push(q); }));

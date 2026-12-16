@@ -38,7 +38,7 @@
     lb: [['cp', 'Connection plates', 'stf'], ['brg', 'Bearing stiffeners', 'stf'], ['xf', 'Cross-frames or diaphragms', 'xf']],
     ea: [['e_stud', 'Shear stud'], ['e_bolt', 'Field splice bolt'], ['e_brg', 'Bearing assembly (pad / sole plate)']]
   };
-  const GR = ['36', '50', '50W', 'HPS50W', 'HPS70W'];
+  const GR = ['36', '50', '50W', 'HPS50W', 'HPS70W', '70'];
   const LBL = { base: 'Base price', trans: 'Flange transition', splice: 'Field splice', m_stf: 'Stiffener multiplier', m_xf: 'Cross-frame multiplier', e_stud: 'Shear stud', e_bolt: 'Field splice bolt', e_brg: 'Bearing assembly (pad / sole plate)' };
   GR.forEach(g => { LBL['m_' + g] = 'Grade ' + g + ' multiplier'; });
   /* the $/lb of an item: c_base × m_comp × m_g */

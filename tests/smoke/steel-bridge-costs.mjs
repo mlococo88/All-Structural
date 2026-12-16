@@ -23,7 +23,7 @@ try {
   assert.equal(await p.evaluate(() => window.SBDSettings.ENTRIES.filter(e => /^autodesign\.(cost|price)\./.test(e.k)).length), 0, 'no Costs card in Settings');
   await p.click('#inTabs [data-itab="cost"]'); await p.waitForTimeout(200);
   const ids = await p.evaluate(() => [...document.querySelectorAll('#inPanes [data-pane="cost"] [data-ad]')].map(e => e.dataset.ad));
-  assert.deepEqual(ids, ['price.base', 'price.m_stf', 'price.m_xf', 'price.m_36', 'price.m_50', 'price.m_50W', 'price.m_HPS50W', 'price.m_HPS70W', 'price.trans', 'price.splice', 'price.e_stud', 'price.e_bolt', 'price.e_brg'], 'the Costs tab inputs');
+  assert.deepEqual(ids, ['price.base', 'price.m_stf', 'price.m_xf', 'price.m_36', 'price.m_50', 'price.m_50W', 'price.m_HPS50W', 'price.m_HPS70W', 'price.m_70', 'price.trans', 'price.splice', 'price.e_stud', 'price.e_bolt', 'price.e_brg'], 'the Costs tab inputs');
   assert.equal(await p.inputValue('#ct_base'), '6'); assert.equal(await p.inputValue('#ct_m_HPS70W'), '1.1'); assert.equal(await p.inputValue('#ct_m_stf'), '2.5');
   assert.equal(await p.evaluate(() => !!document.querySelector('#ct_clearOld')), false, 'no old prices: no Clear button');
   const set = async (k, v) => { await p.fill(`#inPanes [data-pane="cost"] [data-ad="${k}"]`, v); await p.press(`#inPanes [data-pane="cost"] [data-ad="${k}"]`, 'Tab'); await p.waitForTimeout(150); };

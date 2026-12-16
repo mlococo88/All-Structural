@@ -229,7 +229,9 @@
   const KEYS = { current: 'sbd2.project.current', backup: 'sbd2.project.unreadable.', ui: 'sbd2.ui',   // backup + ISO time; ui: the page's tab choices
     libIndex: 'sbd2.lib.index', libItem: 'sbd2.lib.p.', libCur: 'sbd2.lib.current' };   // saved-project list (engine/library.js), added 2026-11-01
   // steel grades: F_y, F_u (ksi), as GirderDetail's GD_GR (ASTM A709)
-  const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 } };
+  /* G70 (2026-12-16, engineer request): '70', a non-weathering 70 ksi grade (F_y 70, F_u 85 ksi, the values of HPS70W). ASTM A709 has no plain
+     Grade 70 plate (HPS 70W is its 70 ksi plate, painted where coated); the app takes it as entered. Integer keys list first: 36, 50, 70, 50W, … */
+  const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 }, '70': { Fy: 70, Fu: 85 } };
 
   /* ---------- web yield strength used in the calculations (HYB-1, engineer decision 2026-12-08) ----------
      AASHTO LRFD 10th Ed. Art. 6.10.1.3 (hybrid sections; paraphrased): where the web is of a higher-strength steel than a flange, the web
@@ -280,6 +282,25 @@
     const m = wsMode(P), st = ((P && P.materials) || {}).steel || {}, weath = ['top', 'bot', 'web'].some(k => WS_GRADES.includes(st[k]));
     if (!(m === 'yes' || (m === 'auto' && weath))) return null;
     return { t: +r.value.top, w: +r.value.web, b: +r.value.bot, s: +r.value.st, mode: m, auto: m === 'auto', weath, rule: r };
+  }
+  /* wsMatch(P): WSCHK (2026-12-16, engineer request): the grades of the steel against the coating setting (materials.wsUncoated), where the owner
+     has the setting (rule ws.sac). Uncoated (On: 'yes', or 'auto' with a weathering girder plate): every plate should be a weathering grade;
+     coated (Off: 'no', or 'auto' without one): none should be. Plates: the girder flanges and web, the transverse and bearing stiffeners, the
+     splice plates (when a grade is chosen), the cross-frames or diaphragms. null when they match (or no setting); else { path, parts: [[name,
+     grade]], on, msg }. A warning only: no result changes. */
+  function wsMatch(P) {
+    const O = typeof window !== 'undefined' ? window.SBDOwners : null, own = ((P && P.ownerRules) || {}).owner || 'AASHTO', r = O && O.rule ? O.rule(own, 'ws.sac') : null;
+    const ma = (P && P.materials) || {}, st = ma.steel || {}, S = (P && P.stiffeners) || {}, X = (P && P.crossframes) || {}, sp = (P && P.splices) || {}, dia = X.dia && X.dia.on === 'yes';
+    const all = [['top flange', st.top, 'materials.steel.top'], ['bottom flange', st.bot, 'materials.steel.bot'], ['web', st.web, 'materials.steel.web'],
+      ['transverse stiffeners', (S.transverse || {}).gS, 'stiffeners.transverse.gS'], ['bearing stiffeners', (S.bearing || {}).gS, 'stiffeners.bearing.gS'],
+      ['splice plates', sp.gP, 'splices.gP'], [dia ? 'diaphragms' : 'cross-frames', dia ? (X.dia || {}).gr : X.gA, dia ? 'crossframes.dia.gr' : 'crossframes.gA']].filter(q => q[1] && GRADES[q[1]]);
+    if (!r) return null;   // no coating setting for this owner: nothing to match
+    const m = wsMode(P), weath = ['top', 'bot', 'web'].some(k => WS_GRADES.includes(st[k])), on = m === 'yes' || (m === 'auto' && weath);
+    const bad = all.filter(q => WS_GRADES.includes(q[1]) !== on); if (!bad.length) return null;
+    const set = m === 'yes' ? 'Yes (uncoated)' : m === 'no' ? 'No (coated)' : `Automatic (${on ? 'on: uncoated' : 'off: coated'})`, list = bad.map(q => `${q[1]} (${q[0]})`).join(', ');
+    return { path: bad[0][2], parts: bad.map(q => [q[0], q[1]]), on, rule: r,
+      msg: on ? `Coating mismatch: Uncoated weathering steel is ${set}, but ${list} ${bad.length > 1 ? 'are' : 'is'} not a weathering grade (36, 50, 70): uncoated, it would corrode. Choose a weathering grade (50W, HPS50W, HPS70W), or set Uncoated weathering steel to No (coated).`
+        : `Coating mismatch: Uncoated weathering steel is ${set}, but ${list} ${bad.length > 1 ? 'are' : 'is'} a weathering grade. If the steel is painted, choose a plain grade (36, 50, 70); if it is left uncoated, set Uncoated weathering steel to Yes (or Automatic). Warning only: the checks use the plates and grades as entered.` };
   }
   /* netPlates(s, W): the design (net) plates of segment or plate set s: t_w − W.w, t_t − W.t, t_b − W.b (widths and D unchanged; the
      other fields kept, with tF = the ordered thicknesses { tw, topT, botT }); W null: s itself. wsSegments(P, segs): every segment net
@@ -691,7 +712,8 @@
     if (c.wcE != null && c.wcE !== '' && !(isNum(c.wcE) && c.wcE > 0)) E('materials.concrete.wcE', 'w_c for E_c must be positive (or blank for w_c).');
     if (p.ownerRules != null) { const o = p.ownerRules || {};
       if (!OWNERS.includes(o.owner)) E('ownerRules.owner', `Owner must be one of ${OWNERS.join(', ')}.`);
-      { const OW = typeof window !== 'undefined' && window.SBDOwners, h = OW && OW.hps ? OW.hps(p) : null; if (h) W(h.path, h.msg); }   // HPSW (2026-12-03): RIDOT BDM 6.2.1, a warning only
+      { const OW = typeof window !== 'undefined' && window.SBDOwners, h = OW && OW.hps ? OW.hps(p) : null; if (h) W(h.path, h.msg); }
+      { const q = wsMatch(p); if (q) W(q.path, q.msg); }   // WSCHK (2026-12-16): the grades against the coating setting, a warning   // HPSW (2026-12-03): RIDOT BDM 6.2.1, a warning only
       const e = o.eta || {}; ['eD', 'eR', 'eI'].forEach(k => { if (e[k] != null && !(isNum(e[k]) && e[k] > 0)) E(`ownerRules.eta.${k}`, `η factor ${k} must be positive.`); }); }
     if (p.xs != null) { const x = p.xs || {}, xp = 'xs';
       if (!(Number.isInteger(x.nb) && x.nb >= 2)) E(`${xp}.nb`, 'Enter at least two girders (a whole number).');
@@ -905,5 +927,5 @@
      (ownerRules.owner) when it is not AASHTO, else '' (as before the owner card moved to the Project tab). Display only; nothing computed or saved. */
   const clientName = P => { const t = String(((P || {}).project || {}).owner == null ? '' : P.project.owner).trim(), o = ((P || {}).ownerRules || {}).owner;
     return t || (o && o !== 'AASHTO' ? o : ''); };
-  window.SBDModel = { deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, FYW_CAP, webFy, webFyOf, fywMat, capMat, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
+  window.SBDModel = { wsMatch, deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, FYW_CAP, webFy, webFyOf, fywMat, capMat, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
 })();

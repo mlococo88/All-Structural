@@ -52,7 +52,7 @@
   'use strict';
   const ES = 29000, ED = 'AASHTO LRFD 10th Ed.';
   const St = () => window.SharedSteps;
-  const GD_GR = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 } };
+  const GD_GR = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 }, '70': { Fy: 70, Fu: 85 } };
   const BOLT = {
     '0.875': { d: 0.875, Ab: 0.6013, dh: 0.9375, Pt: { A325: 39, A490: 49 }, emin: { sh: 1.50, cut: 1.125 } },
     '1': { d: 1.0, Ab: 0.7854, dh: 1.0625, Pt: { A325: 51, A490: 64 }, emin: { sh: 1.75, cut: 1.25 } },
