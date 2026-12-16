@@ -108,10 +108,15 @@
         polys.push(ringLoft([...yt.map(v => [v, yTop]), ...yt.slice().reverse().map(v => [v, yDeckBot])], SM)); }
       else if (dk.ts > MIN) { const pl = [[ext(0, z0 / 12), z0], [ext(kN, z0 / 12), z0], [ext(kN, z1 / 12), z1], [ext(0, z1 / 12), z1]].map(([x, zz]) => [x / 12, -zz / 12]);
         polys.push(R.prism(pl, () => elev - dk.ts / 12, () => elev)); }
+      if (dk.tX > 0 && dk.ts > MIN) { const tf = i => { const g = G.girders.find(q => q.i === i); return g ? g.segs[0].topB / 2 : 0; }, yb = yDeckBot - dk.tX;   // DKOH (2026-12-16): the thickened overhangs, deck edge to the exterior flange tip
+        [[z0, Zt(0) - tf(0)], [Zt(nb - 1) + tf(nb - 1), z1]].forEach(([za, zb]) => { if (!(zb - za > MIN)) return;
+          if (PL) polys.push(ringLoft([[za / 12, yDeckBot], [zb / 12, yDeckBot], [zb / 12, yb], [za / 12, yb]], SM));
+          else { const pl = [[ext(0, za / 12), za], [ext(kN, za / 12), za], [ext(kN, zb / 12), zb], [ext(0, zb / 12), zb]].map(([x, zz]) => [x / 12, -zz / 12]);
+            polys.push(R.prism(pl, () => elev - (dk.ts + dk.tX) / 12, () => elev - dk.ts / 12)); } }); }
       // haunch: by Bridge Geometry its bottom on the level top flange and its top on the deck soffit (it takes the cross slope)
       G.girders.forEach(g => { const z = Zt(g.i), md = p => (p[1] >= yDeckBot - 1e-6 ? SM : GM(g.i)); g.segs.forEach(s => { const b = xbox(Xg(g, s.s0), Xg(g, s.s1), s.D + s.topT, yDeckBot, z - s.topB / 2, z + s.topB / 2, md); if (b) polys.push(b); }); });
       if (polys.length) { M.comp({ id: 'DECK', name: 'Deck slab and haunches', material: 'concrete', stage: 'deck', polys,
-        info: `slab ${n2(dk.ts)} in, haunch ${n2(dk.haunch)} in over the bearings (level top flange; the 3D view's haunch)${PL ? '; the slab and the haunch tops on Bridge Geometry\'s deck surface' : ''}`, params: { 'Slab thickness': `${n2(dk.ts)} in`, Haunch: `${n2(dk.haunch)} in` } }); add('deck'); }
+        info: `slab ${n2(dk.ts)} in${dk.tX > 0 ? `, thickened overhangs ${n2(dk.ts + dk.tX)} in to the exterior flange tips` : ''}, haunch ${n2(dk.haunch)} in over the bearings (level top flange; the 3D view's haunch)${PL ? '; the slab and the haunch tops on Bridge Geometry\'s deck surface' : ''}`, params: { 'Slab thickness': `${n2(dk.ts)} in`, Haunch: `${n2(dk.haunch)} in` } }); add('deck'); }
 
       // appurtenances (the 3D view's: a barrier by its geometry is its outline; others are prisms; rails and fences are schematic)
       let na = 0;
