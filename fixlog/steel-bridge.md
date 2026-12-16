@@ -15359,3 +15359,17 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ## 2026-12-15 — DKTIP — Test only: the tips smoke's count bound 70 → 90 (main CI after #2086)   [no app change]
 - `tests/smoke/steel-bridge-tips.mjs`: `T.length <= 70` → `T.length <= 90`. #2086 (DKMR / DKEE) added six deck tips (73 in all); every tip
   still has its button (the test's real check). No result changes.
+
+## 2026-12-16 — LGSYNC — The Loads & LLDF tab's Girder select follows the girder bar (UI only)
+- Why: the Loads & LLDF tab had two girder selectors that did not agree: the girder bar above the output tabs ("Girder type … on line …",
+  `ui.g` / `ui.ln`) and the tab's own "Girder … Region" (`ui.lg`). The tab could show G1's loads under a bar set to a type on G3.
+- `index.html`: new `lgFree`, `lgKey`, `lgSync()`, `lgPick(k, noDraw)` just above `function drawOut0() {`.
+  - Loads tab draw (`if (ui.otab === 'loads') {`): `lgSync()` first: `ui.lg = lnSel()` (the bar's line), unless the tab is viewing a line
+    with no girder type assigned and the bar has not changed since (`lgFree`); then the note `#ld-lgfree` says so.
+  - `$('out')` change: `o_lg` → `lgPick(k)`: keeps the bar's type when it is on line k, else the first type on k (`M.lineTypes(P)[k][0]`);
+    `ui.ln = k`; out of date and re-run when the type or line changed. A line with no type: viewed on the tab only (`lgFree`).
+  - `$('out')` click: a worked-step link with `data-lg` (`UL.onOutClick`) goes through `lgPick(k, true)` too.
+- Before: `o_lg` → `ui.lg = +e.target.value` (ui/loads.js onOutChange), independent of the bar. After: as above. `ui.lg` is still saved in
+  the page's UI state (key unchanged). No calculation changes; the results shown for a line are the same as before for the same type and line.
+- Test: `tests/smoke/steel-bridge-loads-lgsync.mjs` (new project, two types: every line picked on the tab moves the bar; the bar's line
+  moves the tab).

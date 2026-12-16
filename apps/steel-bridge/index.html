@@ -1082,6 +1082,15 @@
   $('gBar').addEventListener('change', e => { if (e.target.id === 'o_gt') { ui.g = +e.target.value; ui.seg = 0; delete ui.ln; } else if (e.target.id === 'o_ln') ui.ln = +e.target.value; else return;
     saveUi(); stale = true; drawInputs(); autoNow = true; drawOut(); });
   $('gBar').addEventListener('click', e => { if (e.target.closest('[data-gbsum]')) { e.preventDefault(); ui.otab = 'sum'; saveUi(); autoNow = true; drawOut(); } });
+  /* LGSYNC (2026-12-16): the Loads & LLDF tab's Girder select (ui.lg) and the girder bar's line (ui.ln, lnSel) are one choice. The tab shows the
+     bar's line; picking a line on the tab moves the bar to it (keeping the girder type when it is on that line, else the first type there). A line
+     with no type assigned can still be viewed on the tab (lgFree; the bar stays) until the bar's type or line changes. */
+  let lgFree = null;   // the bar's `${ui.g}|${line}` while the tab views an unassigned line
+  const lgKey = () => `${ui.g}|${lnSel()}`;
+  function lgSync() { if (lgFree && lgFree === lgKey() && Number.isInteger(ui.lg) && !(M.lineTypes(P)[ui.lg] || []).length) return; lgFree = null; ui.lg = lnSel(); }
+  function lgPick(k, noDraw) { const T = M.lineTypes(P)[k] || [];
+    if (!T.length) { ui.lg = k; lgFree = lgKey(); } else { const old = lgKey(); lgFree = null; ui.lg = k; if (!T.includes(ui.g)) { ui.g = T[0]; ui.seg = 0; } ui.ln = k; if (lgKey() !== old) { stale = true; drawInputs(); } }
+    if (!noDraw) { saveUi(); autoNow = true; drawOut(); } }
   function drawOut0() {
     drawGBar();
     const E = icErr = IC().collect(P).errors, t = ui.otab || 'sec';
@@ -1141,7 +1150,8 @@
     const g = P.girders[ui.g] || P.girders[0], s = g && g.segments[ui.seg];
     let h = `<div class="alert stale"${stale ? '' : ' hidden'}><span>Results are out of date: inputs changed or nothing calculated yet.</span><button type="button" class="primary" id="bCalc">Calculate</button></div>`;
     if (L.note) h += `<div class="alert">${esc(L.note)}</div>`;
-    if (ui.otab === 'loads') { $('out').innerHTML = h + UL.output(R && !stale && !R.errors ? R.loads : null, ui, R && !stale && R.errors, P); if (UL.after) UL.after($('out'), P, R && !stale && !R.errors ? R.loads : null, ui); return; }
+    if (ui.otab === 'loads') { lgSync(); if (lgFree) h += `<p class="note" id="ld-lgfree">${lnName(ui.lg)} has no girder type assigned, so it is viewed here only; the girder bar above stays on ${esc((P.girders[ui.g] || {}).label || 'the selected type')} on ${lnName(lnSel())}.</p>`;   // LGSYNC
+      $('out').innerHTML = h + UL.output(R && !stale && !R.errors ? R.loads : null, ui, R && !stale && R.errors, P); if (UL.after) UL.after($('out'), P, R && !stale && !R.errors ? R.loads : null, ui); return; }
     h += `<div class="fRow"><label>Location</label><span>${esc(g ? g.label || g.id : '')}, segment ${ui.seg + 1}${s ? ` (x = ${U.fmt(s.x0, 2)} to ${U.fmt(s.x1, 2)} ft)` : ''}${s && rlName(s) ? `: rolled shape <b>${esc(rlName(s))}</b>, as three plates (<a class="wk" href="#st-rolled.D">see work</a>)` : ''}</span></div>
       <div class="fRow"><label for="o_region">Flexure region</label><select id="o_region"><option value="pos"${ui.region === 'pos' ? ' selected' : ''}>Positive (top flange in compression)</option><option value="neg"${ui.region === 'neg' ? ' selected' : ''}>Negative (bottom flange in compression)</option></select></div>`;
     if (R && R.errors) h += `<div class="alert err"><b>Input errors.</b><ul>${R.errors.map(e => `<li>${esc(e.msg)}</li>`).join('')}</ul></div>`;
@@ -1171,8 +1181,8 @@
     const bg = e.target.closest && e.target.closest('[data-beffgo]'); if (bg) { e.preventDefault(); beffGo(bg.dataset.beffgo); return; }   // BEFF: the worked b_eff of a line
     const og = e.target.closest && e.target.closest('[data-otabgo]'); if (og) { e.preventDefault(); gotoOut(og.dataset.otabgo); return; }   // HYB: the Hybrid girder card's links to an output tab
     const gt = e.target.closest && e.target.closest('[data-goto]'); if (gt) { e.preventDefault(); ui.itab = gt.dataset.goto; saveUi(); drawInputs(); return; }   // a link to an input tab
-    if (e.target.id === 'bCalc') { calc(); return; } const id = UL.onOutClick(e, ui); if (id) { saveUi(); drawOut(); const t = ST.reveal($('out'), id.replace(/^st-/, '')) || $(id); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } } });
-  $('out').addEventListener('change', e => { if (e.target.id === 'o_region') { ui.region = e.target.value; saveUi(); calc(); } else if (UL.onOutChange(e, ui)) { saveUi(); drawOut(); } });
+    if (e.target.id === 'bCalc') { calc(); return; } const lg0 = ui.lg, id = UL.onOutClick(e, ui); if (id) { if (ui.lg !== lg0) { const k = ui.lg; ui.lg = lg0; lgPick(k, true); } saveUi(); drawOut(); const t = ST.reveal($('out'), id.replace(/^st-/, '')) || $(id); if (t) { t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; } } });
+  $('out').addEventListener('change', e => { if (e.target.id === 'o_region') { ui.region = e.target.value; saveUi(); calc(); } else if (e.target.id === 'o_lg') lgPick(+e.target.value); else if (UL.onOutChange(e, ui)) { saveUi(); drawOut(); } });   // LGSYNC: the Loads tab's Girder moves the girder bar
   /* OPOP: the arrow beside each output tab name opens that tab in a new results-only window (any number of them; each its own window) */
   if (!POP) document.querySelectorAll('#tabBar [data-otab]').forEach(b => { const nm = b.textContent.trim(), a = document.createElement('button');
     a.type = 'button'; a.className = 'otPop'; a.dataset.otpop = b.dataset.otab; a.textContent = '\u2197'; a.title = `Open ${nm} in a new window (results only; it follows the project open here, and can be moved to another screen)`;
