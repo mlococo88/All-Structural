@@ -106,6 +106,9 @@ try {
   // Loads & LLDF
   // DETC (2026-11-10): the LLDF cross-section is an option C card (ui/gfxdet.js): a segmented control for the case, wheels redrawn, Download DXF = loadsGraphic of the case
   await tab('loads'); await settle(); await p.waitForSelector('#gfx_ld .vk-det svg', { timeout: 180000 });
+  // LGSYNC (#2088, 2026-12-16): the tab opens on the girder bar's line; the checks below are of the exterior line G1 (its lever-rule cases)
+  const lg0 = await p.$eval('#o_lg', e => e.value);
+  if (lg0 !== '0') { await p.selectOption('#o_lg', '0'); await settle(); await p.waitForSelector('#gfx_ld .vk-det svg', { timeout: 180000 }); }
   const ldState = () => p.evaluate(() => { const r = document.querySelector('#gfx_ld .vk-det'); return { cases: [...r.querySelectorAll('[data-vkseg]')].map(b => [b.dataset.vkseg, b.getAttribute('aria-pressed')]), wheels: r.querySelectorAll('svg circle.dt-wh').length,
     texts: r.querySelectorAll('svg text').length, zoom: r.querySelectorAll('.sdx-view').length, il: r.querySelectorAll('svg .dt-il').length }; });
   const l0 = await ldState(); assert.ok(l0.cases.length >= 2 && l0.texts > 15 && l0.zoom === 0 && l0.wheels >= 2 && l0.il > 0, 'LLDF card ' + JSON.stringify(l0)); await shot('tab-loads'); await print('tab-loads');
@@ -119,6 +122,7 @@ try {
     assert.equal(await p.$(sel + ' .sdx-btns'), null, `${name}: no zoom buttons`); assert.ok(await p.$(sel + ' [data-vadxf]'), `${name}: Download DXF`); await p.locator(`${sel} .va-card svg`).first().scrollIntoViewIfNeeded(); await shot(name); await print(name); return n; };
   const svgBox = async sel => { await p.locator(`${sel} .vk-fig svg`).first().scrollIntoViewIfNeeded(); return p.locator(`${sel} .vk-fig svg`).first().boundingBox(); };
   // Analysis (a few seconds)
+  if (lg0 !== '0') { await tab('loads'); await settle(); await p.selectOption('#o_lg', lg0); await settle(); }   // LGSYNC: back to the bar's line
   await tab('an'); await settle(); await chkV('tab-analysis', '#gfx_an', 30);
   const st0 = await p.evaluate(() => document.querySelector('#gfx_an select').value);
   { const bx = await svgBox('#gfx_an'); await p.mouse.move(bx.x + bx.width * 0.5, bx.y + bx.height * 0.45); await p.waitForTimeout(100);

@@ -15402,3 +15402,8 @@ the loads, the deck checks and the rest (drawings, 3D, quantities in a later PR)
 - Deck, left overhang (o_h = 3.250 ft): ΔM_DC = (2/12)(0.150)(3.250² − 0.667²)/2 = 0.1265 kip-ft/ft; DK3 ratio 0.663 → 0.674.
 - DK8 (barrier TL-4: R_w 120, L_c 10, M_c 17, H 34 in), barrier face s = 1.500 ft (in the thickened part): d = 10.5 − 2.5 − 0.628/2 = 7.686 in,
   a = 0.62(60)/(0.85(4)(12)) = 0.912 in, M_n = 0.62(60)(7.686 − 0.456)/12 = 22.413 kip-ft/ft (was 16.213 with t_s); ratio 1.280 → 0.984.
+
+## 2026-12-16 — LGSYNC follow-up — Test only: the graphics smoke reads the LLDF card of G1 (main CI after #2088)   [no app change]
+- `tests/smoke/steel-bridge-graphics.mjs`, Loads & LLDF part: the tab now opens on the girder bar's line (G2 in its project); the checks are of the
+  exterior line G1 (lever-rule cases), so the test selects `#o_lg` = 0 first and goes back to the bar's line after (anchor `// LGSYNC`).
+- `tests/smoke/list-input.mjs` sbridge part: see `fixlog/shared-list-input.md` RLI14.
