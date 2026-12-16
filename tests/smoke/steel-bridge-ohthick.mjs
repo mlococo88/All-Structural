@@ -18,6 +18,9 @@ try {
   await p.click('#tabBar [data-otab="loads"]'); await p.waitForSelector('#out #ld-ohx', { timeout: 180000 });
   assert.match(await p.$eval('#ld-ohx', e => e.textContent), /Thickened overhang t_OH = 10\.50 in/);
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^sbd2/.test(k) && /"deck"/.test(localStorage.getItem(k))) || 'null'))?.deck?.tOH ?? 'n/a'), 10.5);
+  // DKOH phase 2: the 3D view draws the two overhang strips (no console errors) and the Drawings tab builds
+  await p.click('#tabBar [data-otab="3d"]'); await p.waitForTimeout(4000);
+  await p.click('#tabBar [data-otab="dwg"]'); await p.waitForTimeout(4000);
   await p.click('#inTabs [data-itab="xsec"]'); await p.waitForSelector('#' + q('i_deck.tOH'));
   await setNum('i_deck.tOH', '');
   await p.click('#tabBar [data-otab="loads"]'); await p.waitForSelector('#out #o_lg', { timeout: 180000 }); await p.waitForTimeout(1500);
