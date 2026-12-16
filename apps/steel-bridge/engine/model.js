@@ -21,6 +21,7 @@
                   girder grade is a weathering grade (50W, HPS50W, HPS70W). Nothing is rewritten on load.
                   concrete: { fc (ksi), wc (kcf), K1, nRule: 'exact' | 'round' }, rebar: { Fyr (ksi) } },
      deck:      { composite: true | false, ts (structural slab), tdeck (total), haunch (top of steel to bottom of slab),
+                  tOH (optional, in: the thickened overhang's total thickness, deck edge to the exterior girder's top flange tip; absent: none; DKOH 2026-12-16),
                   rebar: { top: { A (in^2 per girder, within b_eff), c (centroid below top of slab) },
                            bot: { A, c (centroid above bottom of slab) } },
                   rebarInPositiveMp: false (App. D6.1: count the deck rebar in the positive plastic moment) },
@@ -642,6 +643,7 @@
     if (typeof d.composite !== 'boolean') E('deck.composite', 'Composite must be true or false.');
     pos(d.ts, 'deck.ts', 'Structural slab thickness'); pos(d.tdeck, 'deck.tdeck', 'Total deck thickness'); nn(d.haunch, 'deck.haunch', 'Haunch');
     if (isNum(d.ts) && isNum(d.tdeck) && d.tdeck < d.ts) E('deck.tdeck', 'The total deck thickness is less than the structural thickness.');
+    if (d.tOH != null && !(typeof d.tOH === 'number' && Number.isNaN(d.tOH)) && !(isNum(d.tOH) && isNum(d.tdeck) && d.tOH >= d.tdeck)) E('deck.tOH', 'The thickened overhang must be at least the total deck thickness (or blank for none).');   // DKOH
     // SBLB (2026-12-01): the longitudinal deck bars (deckRebar). A layer as saved (legacy): the checks of before on its saved area and centroid.
     // A layer by its bars: the cover and the transverse bar it sits on, and its centroid inside the slab. Composite and continuous with no
     // longitudinal bars at all (none entered, none saved): an input error (engineer rule 2026-12-01: the negative-moment region needs them).

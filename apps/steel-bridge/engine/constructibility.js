@@ -300,13 +300,14 @@
     if (!xs || !(xs.ohL >= 0) || !(xs.ohR >= 0)) return { err: 'No cross-section: enter the overhangs on the Cross-section tab.' };
     if (!g || !g.segments || !g.segments.length) return { err: 'No girder plates.' };
     const sd = +xs.ohR > +xs.ohL + 1e-9 ? 'R' : 'L', oh = sd === 'L' ? +xs.ohL : +xs.ohR, bf = Math.min(...g.segments.map(s => +s.topB));
-    const raw = Math.max(oh * 12 - bf / 2, 0), wOH = Math.round(raw * 100) / 100, tOH = +d.tdeck > 0 ? +d.tdeck : +d.ts, wc = +c.wc;
+    const raw = Math.max(oh * 12 - bf / 2, 0), wOH = Math.round(raw * 100) / 100, tOH = +d.tOH > 0 ? +d.tOH : +d.tdeck > 0 ? +d.tdeck : +d.ts, wc = +c.wc;   // DKOH (2026-12-16): the thickened overhang when entered
     const w = St().work('oh.fill'), side = sd === 'L' ? 'left' : 'right';
     w.add({ id: 'wOH', label: `Deck width carried by the brackets (${side} overhang ${n2(oh)} ft, narrowest top flange ${n2(bf)} in)`, sym: 'w_{OH}', eq: '12\\,OH - \\frac{b_{tf}}{2}', sub: `12(${n2(oh)}) - \\frac{${n2(bf)}}{2}`, value: wOH, unit: 'in', d: 2,
       ref: 'C6.10.3.4', note: 'Overhang: exterior girder centerline to the deck edge (Cross-section tab), the larger side. Rounded to 0.01 in.' });
-    w.add({ id: 'tOH', label: 'Overhang deck thickness (total deck thickness)', sym: 't_{OH}', eq: 't_{deck}', sub: '', value: tOH, unit: 'in', d: 2, note: 'Structural slab and integral wearing surface, all placed on the brackets; no overhang thickening in the project data.' });
+    if (+d.tOH > 0) w.add({ id: 'tOH', label: 'Overhang deck thickness (the thickened overhang)', sym: 't_{OH}', eq: '', sub: '', value: tOH, unit: 'in', d: 2, note: 'The thickened overhang entered on the Cross-section tab (deck edge to the exterior girder\'s top flange tip): the whole width carried by the brackets.' });
+    else w.add({ id: 'tOH', label: 'Overhang deck thickness (total deck thickness)', sym: 't_{OH}', eq: 't_{deck}', sub: '', value: tOH, unit: 'in', d: 2, note: 'Structural slab and integral wearing surface, all placed on the brackets; no overhang thickening in the project data.' });
     w.add({ id: 'wc', label: 'Deck concrete unit weight', sym: 'w_{c}', eq: '', sub: '', value: wc, unit: 'kcf', d: 3, ref: 'Table 3.5.1-1' });
-    const why = { wOH: `${side} overhang ${n2(oh)} ft × 12 − ${n2(bf)}/2 in (the narrowest top flange)`, tOH: 'the total deck thickness (slab + integral wearing surface)', wc: 'the deck concrete unit weight' };
+    const why = { wOH: `${side} overhang ${n2(oh)} ft × 12 − ${n2(bf)}/2 in (the narrowest top flange)`, tOH: +d.tOH > 0 ? 'the thickened overhang (Cross-section tab)' : 'the total deck thickness (slab + integral wearing surface)', wc: 'the deck concrete unit weight' };
     return { vals: { wOH, tOH, wc }, sd, oh, bf, why, steps: w.steps };
   }
 

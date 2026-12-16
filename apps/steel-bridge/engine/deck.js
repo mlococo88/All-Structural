@@ -83,7 +83,9 @@
       else if (!(q.x < oh - 1e-9) || q.x < -1e-9) return;
       out[grp].push({ ...q, name: L.desc || L.id, id: L.id, cat: L.cat });
     });
-    return { oh, ...out };
+    const dd = R.dead, bx = dd.tX > 0 ? dd.ohb[sd === 'L' ? 0 : 1] : 0;   // DKOH (2026-12-16): the thickened overhang's extra slab, edge to the flange tip
+    if (bx > 0) out.DC.push({ q: dd.tX / 12 * dd.uc, x0: 0, x1: bx, name: `Thickened overhang, (t_OH − t) = ${St().fmt(dd.tOH, 2)} − ${St().fmt(dd.tOH - dd.tX, 2)} in over b_x = ${St().fmt(bx, 3)} ft`, id: 'ohx', cat: 'DC1' });
+    return { oh, ...out, bx, tX: bx > 0 ? dd.tX : 0 };
   }
 
   /* ---------- DKTS (2026-11-24): shrinkage and temperature reinforcement, AASHTO LRFD 10th Ed. Art. 5.10.6 (engineer request 2026-11-24) ----------
@@ -280,8 +282,9 @@
       if (!(s1 > 0 && s1 < O.oh)) { cases.push({ side: sd, name: q.name, skip: true, why: `the traffic face (${St().fmt(s1, 2)} ft from the deck edge) is not on the overhang` }); return; }
       const at = (k, sx, nm) => { const X = sx - s1, Lx = L0 + 2 * X, Mcoll = E.Mc * L0 / Lx, T = E.Rw / Lx;
         const MDC = O.wSlab * sx * sx / 2 + O.DC.reduce((t, L) => t + mAt(L, sx), 0), MDW = O.DW.reduce((t, L) => t + mAt(L, sx), 0), Mu = Mcoll + MDC + MDW;
-        const rM = Mu / c.Mn, rT = T / AsFy, r = rM + rT;
-        return { key: `ee${sd}${k}`, side: sd, k, name: `${q.name}, ${nm}`, s: sx, X, Lx, Mcoll, T, MDC, MDW, Mu, Mn: c.Mn, As: c.As, fy: c.fy, AsFy, rM, rT, r, ok: r <= 1 }; };
+        const cT = q.bx > 0 && sx < q.bx - 1e-9 && o.capT ? o.capT(q.tX) : null, Mn = cT ? cT.Mn : c.Mn;   // DKOH (2026-12-16): the section in the thickened overhang
+        const rM = Mu / Mn, rT = T / AsFy, r = rM + rT;
+        return { key: `ee${sd}${k}`, side: sd, k, name: `${q.name}, ${nm}`, s: sx, X, Lx, Mcoll, T, MDC, MDW, Mu, Mn, As: c.As, fy: c.fy, AsFy, rM, rT, r, ok: r <= 1, ...(cT ? { cT } : {}) }; };
       cases.push(at(1, s1, 'inside face of the barrier'));
       if (s2 > s1 + 1e-9) cases.push(at(2, s2, `design section ${St().fmt(o.xneg, 2)} in from the exterior girder ℄`)); });
     const live = cases.filter(q => !q.skip), g = live.length ? live.reduce((a, q) => (q.r > a.r ? q : a)) : null;
@@ -294,6 +297,11 @@
         note: `R_w = ${St().fmt(EE.Rw, 2)} kip, L_c = ${St().fmt(EE.Lc, 2)} ft, M_c = ${St().fmt(EE.Mc, 2)} kip-ft/ft at the barrier base, H = ${St().fmt(EE.Hin, 2)} in: the barrier's own values, entered on the Cross-section tab (Deck design) from its standard or analysis (A13.3). The same barrier on both deck edges.` });
       steps.push(...w.steps); }
     EE.cases.forEach(q => { if (q.skip) return; const w = St().work('dk.' + q.key), nm = `EE II ${q.name}`;
+      if (q.cT) { const c = q.cT;   // DKOH (2026-12-16): the section is in the thickened overhang: the top bars' depth and M_n with its thickness
+        w.add({ id: 'dT', label: `${nm}: effective depth of the top bars in the thickened overhang`, sym: 'd', eq: 't_{s,OH} - c_{t} - \\frac{d_{b}}{2}', sub: `${n(c.ts, 2)} - ${n(c.cover, 2)} - \\frac{${n(c.dbar, 3)}}{2}`, value: c.dEff, unit: 'in', d: 3, ref: ED + 'Art. 5.6.3.2',
+          note: `t_s,OH = t_s + (t_OH − t_deck) = ${n(c.ts, 2)} in: the structural thickness of the thickened overhang (Cross-section tab; the step at the exterior girder's top flange tip, so this section, ${St().fmt(q.s, 3)} ft from the deck edge, is in it).` });
+        w.add({ id: 'aT', label: `${nm}: depth of the compression block`, sym: 'a', eq: '\\frac{A_{s} f_{y}}{0.85 f\\prime_{c} (12)}', sub: `\\frac{${n(c.As, 3)}(${n(c.fy, 1)})}{0.85(${n(c.fc, 2)})(12)}`, value: c.a, unit: 'in', d: 3, ref: ED + 'Art. 5.6.3.2' });
+        w.add({ id: 'MnT', label: `${nm}: nominal moment of the top bars in the thickened overhang`, sym: 'M_{n}', eq: '\\frac{A_{s} f_{y} (d - a/2)}{12}', sub: `\\frac{${n(c.As, 3)}(${n(c.fy, 1)})(${n(c.dEff, 3)} - ${n(c.a, 3)}/2)}{12}`, value: c.Mn, unit: 'kip-ft/ft', d: 3, ref: ED + 'Art. 5.6.3.2' }); }
       w.add({ id: 'Lx', label: `${nm}: length the force is spread over`, sym: 'L_{x}', eq: 'L_{c} + 2H + 2X', sub: `${n(EE.L0, 3)} + 2(${n(q.X, 3)})`, value: q.Lx, unit: 'ft', d: 3, ref: R,
         note: q.k === 1 ? 'At the barrier face X = 0 (A13.4.2).' : `X = ${St().fmt(q.X, 3)} ft from the barrier face; spread at 45° (engineer decision 2026-12-15).` });
       w.add({ id: 'Mc', label: `${nm}: collision moment per foot`, sym: 'M_{coll}', eq: 'M_{c}\\frac{L_{c} + 2H}{L_{x}}', sub: `${n(EE.Mc, 2)}\\frac{${n(EE.L0, 3)}}{${n(q.Lx, 3)}}`, value: q.Mcoll, unit: 'kip-ft/ft', d: 3, ref: R });
@@ -302,7 +310,7 @@
         note: `The slab, the barrier and the other deck-edge loads of the Loads module and the wearing surface outboard of the section, ${St().fmt(q.s, 3)} ft from the deck edge. No vehicular live load or pedestrian load with the collision (engineer decision 2026-12-15).` });
       w.add({ id: 'Mu', label: `${nm}: factored moment`, sym: 'M_{u}', eq: 'M_{coll} + M_{DC} + M_{DW}', sub: `${n(q.Mcoll, 3)} + ${n(q.MDC, 3)} + ${n(q.MDW, 3)}`, value: q.Mu, unit: 'kip-ft/ft', d: 3, ref: ED + 'Table 3.4.1-1' });
       w.add({ id: 'r', label: `DK8 ${nm}: flexure with tension`, sym: '\\frac{M_{u}}{M_{n}} + \\frac{T}{A_{s} f_{y}} \\le 1.0', eq: '', sub: `\\frac{${n(q.Mu, 3)}}{${n(q.Mn, 3)}} + \\frac{${n(q.T, 3)}}{${n(q.As, 3)}(${n(q.fy, 1)})}`, value: q.r, unit: '', d: 3, ref: ED + 'Art. A13.4.1, 1.3.2.1', ok: q.ok,
-        note: 'φ = 1.0 (extreme event). M_n and A_s of the top bars as DK3 (rectangular section, the same depth d). Linear interaction of moment and axial tension (engineer decision 2026-12-15).' });
+        note: `φ = 1.0 (extreme event). ${q.cT ? 'M_n of the top bars in the thickened overhang (above), A_s as DK3' : 'M_n and A_s of the top bars as DK3 (rectangular section, the same depth d)'}. Linear interaction of moment and axial tension (engineer decision 2026-12-15).` });
       steps.push(...w.steps); });
   }
   function eeCheck(EE) {
@@ -310,6 +318,8 @@
     return { id: 'DK8', title: 'Deck overhang, top bars (Extreme Event II, barrier collision)', ref: ED + 'Art. A13.4.1, A13.4.2', r: g.r, Mu: null, phiMn: null, ok: EE.cases.every(q => q.skip || q.ok), loc: g.name,
       step: `dk.${g.key}.r`, dem: { sym: 'M_{u}/M_{n} + T/A_{s}f_{y}', v: g.r, unit: '' }, cap: { sym: '\\text{limit}', v: 1, unit: '' } };
   }
+  /* DKOH (2026-12-16; CLAUDE.md §6): the note of the thickened overhang on the Deck tab and in the report, '' without one */
+  const ohNote = R => !(R && R.in && R.in.tOH) ? '' : `Thickened overhang t_OH = ${St().fmt(R.in.tOH, 2)} in from each deck edge to the exterior girder's top flange tip (b_x = ${R.in.ohb.map(v => St().fmt(v, 3)).join(' / ')} ft, left / right): its extra slab, (t_OH − t_deck)/12 w_c over b_x, is a DC load on the overhang (M_DC of DK3, DK6, DK7 and DK8). The design section near the girder is inside the flange tip, so DK3, DK6 and DK7 keep the slab t_s; DK8 at the barrier face takes the top bars in the thicker slab, t_s + (t_OH − t_deck), when the face is on the thickened part.`;
   function calc(P) {
     const D = inputs(P);
     if (!D.on) return { on: false, D };
@@ -342,7 +352,7 @@
     // the overhangs
     const oh = {}; ['L', 'R'].forEach(sd => { const L = sideLoads(R, sd), face = +((R.ll || {})[sd] || {}).r || 0;
       const O = S.overhang({ oh: L.oh, face, wSlab: wDC, DC: L.DC, DW: L.DW, PL: L.PL, eta, mLL });
-      oh[sd] = { side: sd, name: sd === 'L' ? 'Left overhang' : 'Right overhang', O, cap: cap(true, O.Mu_oh), faceBy: ((R.ll || {})[sd] || {}).by || '' }; });
+      oh[sd] = { side: sd, name: sd === 'L' ? 'Left overhang' : 'Right overhang', O, cap: cap(true, O.Mu_oh), faceBy: ((R.ll || {})[sd] || {}).by || '', bx: L.bx, tX: L.tX }; });
     const go = oh.R.O.Mu_oh > oh.L.O.Mu_oh ? 'R' : 'L';
     // distribution reinforcement: the smallest spacing gives the largest percentage. DD (2026-11-24, engineer request "Please fix the deck
     // distribution steel"): S of Art. 9.7.3.2 is the effective span of Art. 9.7.2.3, S_eff = S - b_f/12 + (b_f - t_w)/24, with the segment of
@@ -358,7 +368,7 @@
     const mc = (P.materials || {}).concrete || {}, TS = tsOf(tL, 12 * (+dead.Wd || 0), fy), sets = tsSets(D, LB, TS);
     const CR = crackAll({ bays, oh, D, ts, tL, fc, fy, mLL, wcE: +mc.wcE > 0 ? +mc.wcE : +mc.wc > 0 ? +mc.wc : wc, K1: +mc.K1 > 0 ? +mc.K1 : 1 });
     const MR = minAll({ bays, oh, D, ts, fr: CR.fr, lam: CR.lam, fc });   // DKMR: DK7
-    const EE = eeAll({ D, oh, xneg });   // DKEE: DK8
+    const EE = eeAll({ D, oh, xneg, capT: tX => S.capacity({ barA: +D.barTop, sp: +D.sTop, cover: +D.coverT, ts: ts + tX, fc, fy, Mu: 0 }) });   // DKEE: DK8; DKOH: capT, the top bars in the thickened overhang
     // worked steps
     const steps = [], many = bays.length > 1;
     const xs = auto ? { kind: 'steel', b: bf, note: `The narrowest top flange of the bridge (${bfAt}): the design section nearest the girder centreline, the largest negative moment. Kept within 0 to 24 in (Table A4-1).` } : { kind: 'entered', xent: +D.xneg, note: 'Entered on the Cross-section tab (Deck design).' };
@@ -419,7 +429,7 @@
         if (nbays && o < 21 / 12 - 1e-9) warn.push(`${sd === 'L' ? 'Left' : 'Right'} overhang ${St().fmt(o, 2)} ft is less than the 21.0 in (1.75 ft) of Table A4-1 (${A41}); the interior-bay moments next to that girder may not apply.`); }); }
     const inBay = dead.per.filter(L => /^(sw[LR]|med|fence[LR]|u\d+)$/.test(L.id || '') && L.cat !== 'PL' && (L.x1 != null ? Math.max(L.x0, L.x1) > +b.ohL + 1e-9 && Math.min(L.x0, L.x1) < dead.Wd - +b.ohR - 1e-9 : L.x > +b.ohL + 1e-9 && L.x < dead.Wd - +b.ohR - 1e-9));
     if (inBay.length) warn.push(`Loads between the exterior girders that the interior strip moments do not include (slab and wearing surface only): ${inBay.map(L => L.desc || L.id).join(', ')}. Check their effect on the deck separately.`);
-    const out = { on: true, D, in: { ts, tL, wc, fc, fy, wDC, wDW, dwA, bf, bfAt, xneg, auto, eta, mLL, owner: lf.o || '', Wd: dead.Wd, ohL: +b.ohL, ohR: +b.ohR }, bays, gp, gn, oh, go, dist, long: LB, ts: { ...TS, sets }, crack: CR, mr: MR, ee: EE, checks, warn, steps };
+    const out = { on: true, D, in: { ts, tL, wc, fc, fy, wDC, wDW, dwA, bf, bfAt, xneg, auto, eta, mLL, owner: lf.o || '', Wd: dead.Wd, ohL: +b.ohL, ohR: +b.ohR, ...(dead.ohx ? { tOH: dead.tOH, tX: dead.tX, ohb: dead.ohb.slice() } : {}) }, bays, gp, gn, oh, go, dist, long: LB, ts: { ...TS, sets }, crack: CR, mr: MR, ee: EE, checks, warn, steps };
     META.set(steps, out);
     return out;
   }
@@ -445,5 +455,5 @@
     return T;
   }
   const metaOf = list => META.get(list) || null;
-  window.SBDDeck = { DEF, BARS, LONG, TS_SETS, GAM, expoOf, tsOf, inputs, isOn, barName, longBars, calc, sideLoads, topics, metaOf };
+  window.SBDDeck = { ohNote, DEF, BARS, LONG, TS_SETS, GAM, expoOf, tsOf, inputs, isOn, barName, longBars, calc, sideLoads, topics, metaOf };
 })();

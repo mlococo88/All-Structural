@@ -680,7 +680,8 @@
         + card('Support skews', `${xsp.skews}<p class="note">Left to right: abutment, piers, abutment. The cross-frame orientation: <a href="#" data-itgo="framing">Framing &amp; bracing tab</a>; the flange lateral bending from skew: <a href="#" data-sbset="det">Settings › Detailing standards</a>.</p>`)
         + card('Plan', window.SBDFramingUI.layoutPlan(P)),   // the framing plan of the Framing & bracing tab (ui/framing.js plan), for a look at the skews and spans
       xsec: xsp.girders + lineTypeCard()   // SB-2: the girder type of each line
-        + card('Deck', `${sel('deck.composite', 'Composite', [['true', 'Yes'], ['false', 'No (noncomposite)']])}${num('deck.ts', 'Structural slab t<sub>s</sub>', 'in')}${num('deck.tdeck', 'Total deck thickness', 'in')}${num('deck.haunch', 'Haunch', 'in')}
+        + card('Deck', `${sel('deck.composite', 'Composite', [['true', 'Yes'], ['false', 'No (noncomposite)']])}${num('deck.ts', 'Structural slab t<sub>s</sub>', 'in')}${num('deck.tdeck', 'Total deck thickness', 'in')}${num('deck.haunch', 'Haunch', 'in')}${num('deck.tOH', 'Thickened overhang t<sub>OH</sub> (blank = none)', 'in')}
+          <p class="note">Thickened overhang (optional): the overhang's total thickness, from the deck edge to the exterior girder's top flange tip (a step at the flange tip), both sides. It adds its extra weight to the exterior girders' DC1 and to the deck overhang checks (Deck tab), and fills the Constructibility tab's overhang thickness. It is not in the composite section properties.</p>
           ${window.SBDDeckUI ? window.SBDDeckUI.reinf(P) : ''}
           ${sel('deck.rebarInPositiveMp', 'Deck rebar in positive M<sub>p</sub>', [['false', 'Exclude (conservative)'], ['true', 'Include (App. D6.1)']])}
           <p class="note">Deck rebar in positive M<sub>p</sub>: Include counts the longitudinal deck bars within b<sub>eff</sub> (P<sub>rt</sub> = F<sub>yr</sub>A<sub>rt</sub>, P<sub>rb</sub> = F<sub>yr</sub>A<sub>rb</sub>) in the positive-flexure plastic moment, as App. D6.1 allows; Exclude (the default) leaves them out, which is conservative. Negative flexure always counts them. Worked: <a href="#" data-gotab="flex">Flexure tab</a>, the positive M<sub>p</sub> steps (step "Deck reinforcement in positive flexure" when excluded).</p></p>
@@ -776,6 +777,7 @@
     if (window.SBDSplicesUI.onChange(el, P)) { changed(true); return; }
     if (window.SBDFramingUI.onChange(el, P)) { changed(true); return; }
     if (el.dataset.kind === 'spans') { P.spans.lengths = el.value.split(/[,;\s]+/).filter(Boolean).map(Number); }
+    else if (el.dataset.path === 'deck.tOH' && el.value === '') delete P.deck.tOH;   // DKOH: blank = no thickened overhang (key removed)
     else if (el.dataset.path) { const k = el.dataset.kind, v = el.value;
       set(el.dataset.path, k === 'num' ? (v === '' ? NaN : Number(v)) : k === 'sel' ? (v === 'true' ? true : v === 'false' ? false : v) : v); }
     else return;

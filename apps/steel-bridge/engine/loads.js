@@ -150,6 +150,8 @@
      p: { Nb, OL, ts (deck thickness for the weight, in), fL, fR }; geo: SBDLldf.geometry; a: the dead-load inputs (dl with numbers,
      fws, uwc, uwcA, hh, sip, bf (top flange width, in), edges (edgeLoads), extra, fences, ws, ovl, ovr (overrides), bcls (beam classes)).
      Deck: tributary width (half bays, the overhang on the exterior girder) × t × w_c; haunch h × b_f × w_c; SIP forms on the clear bays.
+     DKOH (2026-12-16): a.tOH, the thickened overhang's total thickness (in, deck.tOH; absent: none): the exterior girder's deck adds
+     b_x (t_OH − t)/12 w_c, b_x = the overhang outside its top flange tip (o − b_f,0/2; the step at the flange tip, engineer 2026-12-16).
      Line loads by method: 'massdot' by beam class ('md353', SBMD 2026-12-05) for the DC2 and pedestrian rows, the pile-cap analogy
      P/N + max(0, P e c_i / Σc²) for its other rows (wearing surface equally); 'aashto' equally; 'ridot' 60/40;
      'two' the two adjacent girders (a load outside an exterior girder levered about the first interior one). */
@@ -192,7 +194,9 @@
       if (xL <= ub[0]) { const S1 = N > 1 ? ub[1] - ub[0] : 0, a = ub[0] - xL; if (S1 > 0 && a > 0) { r[0] = P * (1 + a / S1); r[1] = 0; } else r[0] = P; }
       else if (xL >= ub[N - 1]) { const S1 = N > 1 ? ub[N - 1] - ub[N - 2] : 0, a = xL - ub[N - 1]; if (S1 > 0 && a > 0) { r[N - 1] = P * (1 + a / S1); r[N - 2] = 0; } else r[N - 1] = P; } else { let k = 0; while (k < N - 2 && ub[k + 1] < xL) k++; const t = (xL - ub[k]) / (ub[k + 1] - ub[k]); r[k] = P * (1 - t); r[k + 1] = P * t; } return r; };
     const trib = ub.map((x, i) => (i === N - 1 ? Wd : (ub[i + 1] + x) / 2) - (i === 0 ? 0 : (ub[i - 1] + x) / 2));
-    const deck = trib.map(t => t * p.ts / 12 * uc), bf = (a.bf || 0) / 12, haunch = ub.map(() => (a.hh || 0) / 12 * bf * uc);
+    const bf = (a.bf || 0) / 12, tX = a.tOH > p.ts ? a.tOH - p.ts : 0, ohb = [Math.max(ub[0] - bf / 2, 0), Math.max(Wd - ub[N - 1] - bf / 2, 0)];   // DKOH: the thickened overhang
+    const ohx = ub.map((x, i) => tX > 0 ? ((i === 0 ? ohb[0] : 0) + (i === N - 1 ? ohb[1] : 0)) * tX / 12 * uc : 0);
+    const deck = trib.map((t, i) => t * p.ts / 12 * uc + ohx[i]), haunch = ub.map(() => (a.hh || 0) / 12 * bf * uc);
     const bays = ub.slice(1).map((x, i) => Math.max(x - ub[i] - bf, 0)), sip = ub.map((_, i) => (a.sip || 0) / 1000 * ((i > 0 ? bays[i - 1] / 2 : 0) + (i < N - 1 ? bays[i] / 2 : 0)));
     const dc1 = deck.map((v, i) => v + haunch[i] + sip[i]), dc2 = ub.map(() => 0), dw = ub.map(() => 0), pl = ub.map(() => 0), ut = ub.map(() => 0), uf = ub.map(() => 0);
     const r64 = (L) => { const r = ub.map(() => 0), sd = /L$/.test(L.id || '') ? 0 : /R$/.test(L.id || '') ? N - 1 : null, edge = /^(bar|curb|rail|fence|sw)[LR]$/.test(L.id || '');
@@ -215,7 +219,7 @@
     const per = F.map(L => { const dist = L.dist && L.dist !== 'auto' ? L.dist : (L.forceEqual ? 'equal' : rAuto(L) || (method === 'massdot' ? (L.dist === 'auto' && L.cat === 'DW' ? 'equal' : mAuto(L) || 'pilecap') : 'equal')), r = dist === 'equal' ? equal(L.plf) : dist === 'two' ? two(L.plf, L.x) : dist === 'r64' ? r64(L) : dist === 'md353' ? md353(L) : pile(L.plf, L.x);
       (L.cat === 'DC1' ? dc1 : L.cat === 'DW' ? dw : L.cat === 'PL' ? pl : L.cat === 'UT' ? ut : L.cat === 'UF' ? uf : dc2).forEach((_, i, arr) => arr[i] += r[i]);
       const out = { ...L, dist, ...(L.dist === 'auto' ? { byMethod: true } : {}), e: L.x - xbar, r: r.slice() }; if (r.car) { out.car = r.car; out.rest = r.rest; } return out; });
-    const R = { N, ub, xbar, c, S2, trib, deck, haunch, sip, bf, bays, hhIn: a.hh || 0, uc, sipq: a.sip || 0, dc1, dc2, dw, pl, ...(ut.some(v => v !== 0) || uf.some(v => v !== 0) ? { ut, uf } : {}), cls, method, per, Wd, ...(a.bcls ? { clsAuto } : {}) };
+    const R = { N, ub, xbar, c, S2, trib, deck, haunch, sip, bf, bays, ...(tX > 0 ? { ohx, ohb, tOH: a.tOH, tX } : {}), hhIn: a.hh || 0, uc, sipq: a.sip || 0, dc1, dc2, dw, pl, ...(ut.some(v => v !== 0) || uf.some(v => v !== 0) ? { ut, uf } : {}), cls, method, per, Wd, ...(a.bcls ? { clsAuto } : {}) };
     R.steps = deadSteps(R, p, a);
     return R;
   }
@@ -243,7 +247,10 @@
     for (let i = 0; i < N; i++) {
       const g = `G${i + 1}`, ext = i === 0 || i === N - 1;
       w.add({ id: `${g}.trib`, label: `${g}: tributary deck width`, sym: 'b_{trib}', eq: ext ? (i === 0 ? 'o_{L} + \\frac{S_{1}}{2}' : '\\frac{S_{n}}{2} + o_{R}') : '\\frac{S_{i-1} + S_{i}}{2}', sub: '', value: R.trib[i], unit: 'ft', d: 3 });
-      w.add({ id: `${g}.deck`, label: `${g}: deck slab (DC1)`, sym: 'w_{deck}', eq: 'b_{trib}\\frac{t}{12}w_{c}', sub: `${n3(R.trib[i])}\\frac{${n2(p.ts)}}{12}(${n3(a.uwc)})`, value: R.deck[i], unit: 'klf', d: 4, ref: `${ref3}, Table 3.5.1-1`, note: a.tsac > 0 ? `t = structural ${n2(p.ts - a.tsac)} in + sacrificial ${n2(a.tsac)} in (dead load only).` : '' });
+      if (R.ohx && R.ohx[i] > 0) { const bx = (i === 0 ? R.ohb[0] : 0) + (i === N - 1 ? R.ohb[1] : 0);   // DKOH (2026-12-16): the thickened overhang, worked
+        w.add({ id: `${g}.deck`, label: `${g}: deck slab with the thickened overhang (DC1)`, sym: 'w_{deck}', eq: 'b_{trib}\\frac{t}{12}w_{c} + b_{x}\\frac{t_{OH} - t}{12}w_{c}', sub: `${n3(R.trib[i])}\\frac{${n2(p.ts)}}{12}(${n3(a.uwc)}) + ${n3(bx)}\\frac{${n2(R.tOH)} - ${n2(p.ts)}}{12}(${n3(a.uwc)})`, value: R.deck[i], unit: 'klf', d: 4, ref: `${ref3}, Table 3.5.1-1`,
+          note: `t_OH = the thickened overhang's total thickness (Cross-section tab), from the deck edge to the top flange tip of ${g}: b_x = the overhang o − b_f,0/2 = ${n3(bx)} ft (b_f,0 = ${n2(R.bf * 12)} in, the first region's top flange; the step at the flange tip). The thickening is in the dead load only, not in the composite section properties.${a.tsac > 0 ? ` t = structural ${n2(p.ts - a.tsac)} in + sacrificial ${n2(a.tsac)} in (dead load only).` : ''}` }); }
+      else w.add({ id: `${g}.deck`, label: `${g}: deck slab (DC1)`, sym: 'w_{deck}', eq: 'b_{trib}\\frac{t}{12}w_{c}', sub: `${n3(R.trib[i])}\\frac{${n2(p.ts)}}{12}(${n3(a.uwc)})`, value: R.deck[i], unit: 'klf', d: 4, ref: `${ref3}, Table 3.5.1-1`, note: a.tsac > 0 ? `t = structural ${n2(p.ts - a.tsac)} in + sacrificial ${n2(a.tsac)} in (dead load only).` : '' });
       w.add({ id: `${g}.haunch`, label: `${g}: haunch (DC1), as entered (in the dead load also where the owner takes it as 0 in the section properties)`, sym: 'w_{h}', eq: '\\frac{h}{12}\\frac{b_{f}}{12}w_{c}', sub: `\\frac{${n2(a.hh || 0)}}{12}\\frac{${n2(R.bf * 12)}}{12}(${n3(a.uwc)})`, value: R.haunch[i], unit: 'klf', d: 4, ref: ref3 });
       w.add({ id: `${g}.sip`, label: `${g}: stay-in-place forms on the clear bays (DC1)`, sym: 'w_{SIP}', eq: '\\frac{q_{SIP}}{1000}\\sum\\frac{S - b_{f}}{2}', sub: `\\frac{${n2(a.sip || 0)}}{1000}(${[i > 0 ? `\\frac{${n3(R.bays[i - 1])}}{2}` : '', i < N - 1 ? `\\frac{${n3(R.bays[i])}}{2}` : ''].filter(Boolean).join(' + ')})`, value: R.sip[i], unit: 'klf', d: 4, ref: ref3 });
       R.per.forEach(L => {
@@ -324,7 +331,7 @@
     if (errors.length) return { errors };
     const tsac = b.tsac > 0 ? b.tsac : 0;
     const D = dead({ ...base, ts: base.ts + tsac }, g0, { ...p.dl, swL: nm(p.dl.swL), swThkL: nm(p.dl.swThkL), swR: nm(p.dl.swR), swThkR: nm(p.dl.swThkR), medW: nm(p.dl.medW), medThk: nm(p.dl.medThk), ped: nm(p.dl.ped), fws: xs.fws !== null ? xs.fws : b.fws, uwc: b.wc, hh: b.haunch, sip: b.sip, bf: regions[0].sec.topB, edges: edgeLoads(b, xs.wcA), extra: extra.map(e => ({ desc: e.name, cat: e.cat, x: e.x, plf: e.plf, dist: e.dist })),
-      uwcA: xs.wcA, fenceL: xs.fenceL, fenceXL: xs.fenceXL, fenceR: xs.fenceR, fenceXR: xs.fenceXR, wsThk: xs.wsThk, wsGam: xs.wsGam, ovl: xs.ovl, ovr: lo, bcls: p.beamClass && typeof p.beamClass === 'object' ? p.beamClass : null, tsac });
+      uwcA: xs.wcA, fenceL: xs.fenceL, fenceXL: xs.fenceXL, fenceR: xs.fenceR, fenceXR: xs.fenceXR, wsThk: xs.wsThk, wsGam: xs.wsGam, ovl: xs.ovl, ovr: lo, bcls: p.beamClass && typeof p.beamClass === 'object' ? p.beamClass : null, tsac, ...(b.tOH > 0 ? { tOH: b.tOH } : {}) });   // DKOH: tOH
     /* MDSW (engineer's decision 2026-12-15; CLAUDE.md §4): MassDOT 3.5.3.11 Case I, the exterior sidewalk beams (D.cls 'ext-sw', with the Class
        overrides) take the lever rule / pile cap factors (engine/lldf.js applyCaseI); a pedestrian load on that sidewalk (its PL row) counts as a lane
        for m, unless the sidewalk is mountable (vehicles may be on it: no pedestrian load with them, AASHTO 3.6.1.6; the two cases of cases()). Each live-load case of cases() is a compute() of its own, so each gets its own Case I. Any other owner: nothing changed. */
@@ -482,7 +489,7 @@
     const E = xs.edges, sw = xs.sidewalks || {}, swL = sw.L || {}, swR = sw.R || {}, med = xs.median || {}, ws = xs.ws || {};
     const bays = (xs.bays || []).slice(), S = bays.length ? bays.reduce((a, v) => a + v, 0) / bays.length : 0;
     const b = { ok: true, nb: xs.nb, S, bays, ohL: xs.ohL, ohR: xs.ohR, barrier: E && E.L && E.L.type !== 'curb' ? +E.L.bw || 0 : 0, barW: 0, faceL: null, faceR: null, edge: null,
-      tsDeck: d.ts, haunch: d.haunch, fc: c.fc, wc: c.wc, ...(c.wcE > 0 ? { wcE: c.wcE } : {}), ...(tsac > 1e-9 ? { tsac } : {}), fws: ws.mode === 'thk' ? 0 : +ws.psf || 0, sip: +xs.sip || 0, allow: +xs.allow || 0,
+      tsDeck: d.ts, haunch: d.haunch, fc: c.fc, wc: c.wc, ...(c.wcE > 0 ? { wcE: c.wcE } : {}), ...(tsac > 1e-9 ? { tsac } : {}), ...(+d.tOH > 0 ? { tOH: +d.tOH } : {}), fws: ws.mode === 'thk' ? 0 : +ws.psf || 0, sip: +xs.sip || 0, allow: +xs.allow || 0,
       spans: spans.slice(), cont, skews: (xs.skews || []).slice(), regions, owner: lf.o, lf };
     const p = { gap: xs.lldf && xs.lldf.gap != null ? xs.lldf.gap : 4, kg: (xs.lldf && xs.lldf.kg) || 'max', skewV: (xs.lldf && xs.lldf.skewV) || 'all', skewVx: xs.lldf && xs.lldf.skewVx === 'taper' ? 'taper' : 'whole', extMin: xs.lldf && xs.lldf.extMin ? 'yes' : 'no', radius: 0,
       dl: { method: xs.dlMethod || 'massdot', ped: +sw.ped || 0, swL: +swL.w || 0, swThkL: swL.t != null ? swL.t : 8, swR: +swR.w || 0, swThkR: swR.t != null ? swR.t : 8,
@@ -505,5 +512,7 @@
     const pl = (c2.dead.steps || []).filter(q => (js || []).some(j => new RegExp(`\\.G${j + 1}\\.PL$`).test(q.id))); out.push(...pl.map(pre));
     return out;
   }
-  window.SBDLoads = { STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
+  /* DKOH (2026-12-16; CLAUDE.md §6): the note of the thickened overhang (dead(): D.ohx), '' without one */
+  const ohNote = D => !(D && D.ohx) ? '' : `Thickened overhang t_OH = ${f2(D.tOH)} in (total, Cross-section tab) from each deck edge to the exterior girder's top flange tip (a step at the flange tip): b_x = ${D.ohb.map(v => v.toFixed(3)).join(' / ')} ft (left / right, the overhang less b_f,0/2 of the first region's top flange). Its extra slab, b_x (t_OH − t)/12 w_c, is in the exterior girders' deck dead load (DC1) only; the composite section properties keep the slab t_s.`;
+  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
 })();
