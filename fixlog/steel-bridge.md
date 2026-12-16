@@ -15407,3 +15407,16 @@ the loads, the deck checks and the rest (drawings, 3D, quantities in a later PR)
 - `tests/smoke/steel-bridge-graphics.mjs`, Loads & LLDF part: the tab now opens on the girder bar's line (G2 in its project); the checks are of the
   exterior line G1 (lever-rule cases), so the test selects `#o_lg` = 0 first and goes back to the bar's line after (anchor `// LGSYNC`).
 - `tests/smoke/list-input.mjs` sbridge part: see `fixlog/shared-list-input.md` RLI14.
+
+## 2026-12-16 — DKOH phase 2 — The thickened overhang drawn: typical cross-section, 3D view, Revit export (display / geometry only)
+- `engine/drawings.js` `model()`: `deck.tX = deck.tOH − deck.tdeck` when `P.deck.tOH` > `tdeck` (and `deck.tOH`); else 0 (unchanged).
+  - `section0`: before `D.rect(ly.dk, xL, yT + hh, xR, yDT)`; after, with tX > 0, the closed polyline `[xL, yO], [tL, yO], [tL, yT+hh],
+    [tR, yT+hh], [tR, yO], [xR, yO], [xR, yDT], [xL, yDT]` (yO = yT + hh − tX; tL / tR the exterior girders' first-segment top flange tips).
+    The DECK dimension is taken at the flange tip; a new OVERHANG dimension (a fifth column, `col(4)`) at the deck edge.
+  - `secNotes`: the DECK note adds "THICKENED OVERHANGS … IN. TOTAL, FROM THE DECK EDGE TO THE EXTERIOR GIRDER TOP FLANGE TIP."
+- `ui/view3d.js`: two prisms `tX` thick under the slab, deck edge to the exterior flange tip (the single-girder close-up: its own side only).
+- `engine/revitexport.js` deck piece: the same two strips (flat: prisms from elev − (t_s + tX)/12 to elev − t_s/12; by Bridge Geometry:
+  `ringLoft` on the deck surface); its info names them.
+- No result changes; absent `deck.tOH`: every drawing, the 3D view and the export are as before. Test: `tests/engine/sb-ohthick-geo.test.mjs`
+  (default project, t_OH 10.5 in on an 8.5 in total deck: tX 2.00 in; G1 strip b_x = 3.250 − 8.00/12 = 2.5833 ft).
+- The cost estimate has no deck concrete item (steel and counted items only): nothing to change there.

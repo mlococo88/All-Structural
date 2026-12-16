@@ -133,6 +133,9 @@
       const geo = new T.ExtrudeGeometry(sh, { depth: hgt, bevelEnabled: false }); geo.rotateX(Math.PI / 2); const ms = new T.Mesh(geo, mt); ms.position.y = yb + hgt; grp(g).add(ms); };
     const z0 = -dk.ohL * 12;
     if (!single) prism('deck', z0, (G.ys[nb - 1] + dk.ohR) * 12, yTop - dk.ts, dk.ts, MT.deck);
+    if (dk.tX > 0) { const tf = i => { const g = G.girders.find(q => q.i === i); return g ? g.segs[0].topB / 2 : 0; };   // DKOH (2026-12-16): the thickened overhangs below the slab, deck edge to the exterior flange tip (first segment)
+      if (!single || gl[0].i === 0) prism('deck', z0, Z(0) - tf(0), yTop - dk.ts - dk.tX, dk.tX, MT.deck);
+      if (!single || gl[0].i === nb - 1) prism('deck', Z(nb - 1) + tf(nb - 1), (G.ys[nb - 1] + dk.ohR) * 12, yTop - dk.ts - dk.tX, dk.tX, MT.deck); }
     else { const g = gl[0], i = g.i, wL = i === 0 ? dk.ohL * 12 : (G.ys[i] - G.ys[i - 1]) * 6, wR = i === nb - 1 ? dk.ohR * 12 : (G.ys[i + 1] - G.ys[i]) * 6, x0 = Xg(g, g.segs[0].s0), x1 = Xg(g, g.segs[g.segs.length - 1].s1);
       box('deck', (x0 + x1) / 2, yTop - dk.ts / 2, Z(i) + (wR - wL) / 2, x1 - x0, dk.ts, wL + wR, MT.deck); }
     let nApp = 0;
