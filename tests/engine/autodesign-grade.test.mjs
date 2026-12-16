@@ -46,7 +46,7 @@ test('SBPRICE: the price list (base × grade multiplier × component multiplier)
 test('ADGR: the pairs tried: the project\'s grades first, one family, F_y(web) <= F_y(flanges); every grade priced (SBPRICE)', () => {
   const P = M.defaultProject();
   const C = J(AD.gradeCombos(P, AD.settings(P)).map(c => `${c.top}/${c.web}${c.cur ? '*' : ''}`));
-  assert.deepEqual(C, ['50W/50W*', '36/36', '50/36', '50/50', '50W/HPS50W', 'HPS50W/50W', 'HPS50W/HPS50W', 'HPS70W/50W', 'HPS70W/HPS50W', 'HPS70W/HPS70W']);
+  assert.deepEqual(C, ['50W/50W*', '36/36', '50/36', '50/50', '50W/HPS50W', 'HPS50W/50W', 'HPS50W/HPS50W', 'HPS70W/50W', 'HPS70W/HPS50W', 'HPS70W/HPS70W', '70/36', '70/50', '70/70']);   // G70 (2026-12-16): the plain Grade 70 pairs
 });
 
 test('ADGR: the grade variable: Lock by default, Auto allowed (no price needed since SBPRICE)', () => {
@@ -56,7 +56,7 @@ test('ADGR: the grade variable: Lock by default, Auto allowed (no price needed s
 
 test('ADGR: Auto runs each pair and ranks the candidates together; Apply writes the grades, Undo puts them back', () => {
   const P = M.defaultProject(); P.autodesign = { mode: 'refine', objective: 'cost', topN: 2, vars: { grade: { mode: 'auto' } } };
-  assert.equal(AD.gradeCombos(P, AD.settings(P)).length, 10, 'every pair (SBPRICE)');
+  assert.equal(AD.gradeCombos(P, AD.settings(P)).length, 13, 'every pair (SBPRICE; 13 with Grade 70, G70 2026-12-16)');
   const R = runAD(P, undefined, { combos: [{ top: '50W', bot: '50W', web: '50W', cur: true }, { top: 'HPS70W', bot: 'HPS70W', web: '50W' }] });   // two of the pairs (run time)
   assert.equal(R.grades.length, 2, 'the project\'s 50W and HPS70W flanges'); assert.ok(R.grades[0].cur);
   assert.ok(R.cands.length >= 1, R.note); R.cands.forEach(c => assert.ok(c.grade && c.grade.top && c.grade.web));

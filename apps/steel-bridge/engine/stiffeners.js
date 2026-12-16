@@ -28,7 +28,7 @@
   const ES = 29000, ED = 'AASHTO LRFD 10th Ed.';
   const St = () => window.SharedSteps, SH = () => window.SBDShear;
   const n2 = x => St().n(x, 2), n3 = x => St().n(x, 3), n4 = x => St().n(x, 4);
-  const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 } };   // GirderDetail GD_GR
+  const GRADES = { '36': { Fy: 36, Fu: 58 }, '50': { Fy: 50, Fu: 65 }, '50W': { Fy: 50, Fu: 70 }, 'HPS50W': { Fy: 50, Fu: 70 }, 'HPS70W': { Fy: 70, Fu: 85 }, '70': { Fy: 70, Fu: 85 } };   // GirderDetail GD_GR
   const RANK = { na: 0, pass: 1, adv: 2, warn: 3, fail: 4 };
   const ge = (a, b) => a >= b - 1e-9;
   const worst = a => a.reduce((w, s) => RANK[s] > RANK[w] ? s : w, 'na');

@@ -72,7 +72,8 @@ test('UWS: Report: the assumption note, the net-plate steps and the plates label
   assert.ok(B.sec.ws && B.sec.cards.every(c => c.wsSt && c.wsSt.length === 3));
   assert.match(txt, /Uncoated weathering steel \(RIDOT BDM[^)]*\): the sacrificial thickness/); assert.match(txt, /web 0\.5625 − 0\.0625 = 0\.5000 in/);
   const B0 = W.SBDReportData.compute(mk(null), 0, { src: 'analysis' }), t0 = W.SharedReport.text(W.SharedReport.build(W.SBDReportBuild.model(B0, { detail: 'gov' })));
-  assert.doesNotMatch(t0, /Uncoated weathering steel/);
+  assert.doesNotMatch(t0.split('\n').filter(l => !/Coating mismatch/.test(l)).join('\n'), /Uncoated weathering steel/);   // WSCHK (2026-12-16): RIDOT, 50W, coated: the mismatch warning names the setting
+  assert.match(t0, /Coating mismatch: Uncoated weathering steel is No \(coated\)/);
 });
 
 test('UWS: deflections (dead-load stages, camber, LL deflection) on the net plates; moments, shears and reactions as ordered', () => {
