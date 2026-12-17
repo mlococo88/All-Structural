@@ -80,6 +80,8 @@
       if (df.ext) it('de', 'Exterior web to the barrier face', 'd_e', 'ft', 3, +ld.de || 0, 0, 4.5, 'Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1 (b, c)',
         (+ld.de || 0) < 0 ? { level: 'warn', note: 'Below 0: taken as 0 in the correction factors e (shared/lldf.js, as the LLDF app); the lever rule uses the actual d_e.' } : null);
       it('th', 'Skew of the supports', 'θ', '°', 1, th, 0, 60, TK.skew, { note: 'Above 60° the equations take θ = 60°.' });
+      // CTBC (engineer 2026-12-17): the shear skew correction of types (b) / (c) has its own spacing range, Table 4.6.2.2.3c-1
+      if (th > 0) it('Sv', 'Beam spacing (shear skew correction)', 'S', 'ft', 3, b.S, 6.0, 11.5, 'Table 4.6.2.2.3c-1 (b, c)');
     } else if (fg) {
       const L = window.PSBLldfFG.LIM;
       it('b', 'Beam width', 'b', 'in', 1, fg.b, L.b[0], L.b[1], 'Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1');
