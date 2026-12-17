@@ -2,7 +2,7 @@
 
 `Suspension Bridge Deflection Theory.html`. Entry format: [README.md](README.md).
 
-## 2026-12-17 — PR: claude/suspension-deflection-theory (new tool)
+## 2026-12-17 — PR #2096: https://github.com/mlococo88/All-Structural/pull/2096 (claude/suspension-deflection-theory, new tool)
 
 New tool. One main cable and the stiffening truss it carries (2D), three spans (side spans suspended or not), backstays.
 
