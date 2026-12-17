@@ -10,6 +10,8 @@ Open items, decisions for the engineer and notes from other chats for `Suspensio
 - 2026-12-17: shear and deflection envelopes are linearized (influence lines with H fixed); only the moment placements are re-solved by the full theory.
 - 2026-12-17: wind (lateral system, chords) is not included; the rating uses Strength I only unless the owner asks (engineer, voice call).
 - 2026-12-17: hanger socket bending fatigue (short hangers near midspan) not checked.
+- 2026-12-17 (SFC): check the built-in ASTM A586 table (Grade 1, Class A coating throughout, 1/2 to 2 in, taken from a supplier's listing of the table) against the ASTM A586 edition of the bridge; add A603 rope and sizes above 2 in if wanted.
+- 2026-12-17 (SFC): required factors of safety (defaults 2.5 main cable, 3.0 hangers) are inputs; confirm the owner's criteria.
 
 ## Notes from other chats
 

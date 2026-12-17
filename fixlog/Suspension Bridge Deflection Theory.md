@@ -18,3 +18,15 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** `node tests/engine/run.mjs sus-deflection` (10 passed); every output tab opened headless (HL-93, HS20, side spans not suspended, temperature) with no page errors; screenshots checked.
 - **Saved data:** new keys `susbridge.v1.model`, `susbridge.v1.ui`.
 - **Open items:** see `pending/Suspension Bridge Deflection Theory.md`.
+
+## 2026-12-17 — PR #2097: https://github.com/mlococo88/All-Structural/pull/2097 (claude/suspension-safety-factors, SFC: breaking strength and factors of safety)
+
+- **Where:** engine `susStrength`, table `SUS_A586`, function `susA586` (anchor `/* Breaking strength and factors of safety (SFC, 2026-12-17).`); defaults `cable.str` and `hanger` in `susDefaultModel`; inputs "Main cable breaking strength" and "Hanger breaking strength" (Cable & dead load tab); output: Cable tab (FS column, card "Main cable breaking strength and factor of safety"), Hangers tab (tile, card), Summary, Report §1, §7, §8.
+- **Before:** no strength check (tensions and stresses only). **After:** FS = F / T, unfactored, working-stress basis.
+  - Main cable: F = n_w·(π d_w²/4)·f_u·(1 − loss), or F entered; checked at every point of the tension table with T for DL + max h (and + temperature).
+  - Hanger: F_h = parts × F₁; F₁ from ASTM A586 Grade 1, Class A coating throughout (tons × 2 = kip, 1/2 to 2 in), or entered (e.g. A603 rope); T = DL + LL of the local method.
+  - Required FS: inputs (defaults 2.5 cable, 3.0 hanger: owner's criteria). Strength loss: input (NCHRP Report 534 evaluation).
+- **Governing provision:** working-stress factor of safety on breaking strength (NCHRP Report 534 for existing parallel-wire cables; FHWA primer FHWA-IF-11-045 notes LRFR does not apply to the cables). A586 values from a supplier catalog listing of the A586 table: **check against the ASTM A586 edition of the bridge** (pending log).
+- **Check case** (tests/engine/sus-deflection.test.mjs, "factors of safety (SFC)"): a_w = π(0.196)²/4 = 0.030172 in²; A = 13,250 × 0.030172 = 399.78 in²; F = 399.78 × 220 = 87,951 kip; governing point (left side span at the tower) DL + LL T = 27,627 kip → FS = 3.18 ≥ 2.50 OK. Hanger: 2 in A586 = 245 tons = 490 kip; 4 parts = 1,960 kip; T = 527.3 kip → FS = 3.72 ≥ 3.00 OK. 10 % loss → F = 79,156 kip.
+- **How verified:** engine tests (11 passed); headless page with both strength modes, no page errors; screenshots of the Cable and Hangers tabs checked.
+- **Saved data:** new fields only; older saved projects get the defaults (merge with the default model). Keys unchanged.
