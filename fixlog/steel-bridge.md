@@ -15456,3 +15456,41 @@ section should match, and vice versa".
 ### Tests
 - New `tests/engine/sb-grade70.test.mjs`; `tests/engine/autodesign-grade.test.mjs`: the grade variable tries 13 pairs (was 10): 70/36, 70/50, 70/70 added (Auto design run time with the grade variable on Auto: about 30 % longer); `tests/smoke/steel-bridge-costs.mjs` lists the new Costs input `price.m_70`; `tests/engine/sb-uws.test.mjs` (Report): the
   coated RIDOT 50W report now has the WSCHK warning (it names the setting), so the "no UWS note" check skips that line and checks the warning.
+
+## 2026-12-17 — SHLL-1 — Live-load distribution factors at the piers: positive moment with the span g_M; interior reaction with the pier g_V   [CALC]
+From `pending/steel-bridge.md` (note of 2026-12-17 from the ps-bridge chat, CTBC); engineer 2026-12-17: "only the negative moment and the
+interior reaction take the average span". AASHTO LRFD 10th Ed. (2024) Table C4.6.2.2.1-1: positive moment: L = the span; negative moment
+between the points of contraflexure under a uniform load on all spans: L = ½(L₁ + L₂); shear: the span; interior reaction of a continuous
+span: L = ½(L₁ + L₂). The pier region stays as before (`region[i]`, the contiguous negative permanent-load moment around each support).
+### 1. Positive moment in the pier region (`engine/analysis.js` `llWith`, anchor `const llWith = DFx =>`)
+- Before: `gMat = i => region[i] >= 1 ? DFx.piers[region[i] - 1].gM : DFx.spans[spanOfX(sup, xs[i])].gM`; `ll_.gM = xs.map(gMat)`;
+  `ll_.Mpos = h.Mmax × gM`, `ll_.Mneg = h.Mmin × gM`.
+- After: `gSp = i => DFx.spans[spanOfX(sup, xs[i])].gM`; `ll_.gM = xs.map(gSp)` (positive), `ll_.gMn = xs.map(gMat)` (negative);
+  `ll_.Mpos = h.Mmax × gM`, `ll_.Mneg = h.Mmin × gMn`. The RIDOT two-case envelope already keeps `gMn` (RCURB). The pier step
+  `M.LL.p<k>` already read `gMn || gM`. Rating `engine/rating.js` `vehicleLL`: `g.Mn = src.gMn || src.gM` for `Mneg` (before: `g.M`).
+- Fatigue unchanged (its g's were already the span's).
+### 2. Interior reaction (`engine/analysis.js` `llR_`; new `gVsup(DFx, k, ns)`, exported; `ui/handoffs.js` borrowed lines)
+- Before: `gV = Math.max(...adj.map(i => DFx.spans[i].gV))` (the larger g_V of the adjacent spans, each at its own L).
+- After: `gV = gVsup(DFx, k, ns)`: an end support: its span's g_V; an interior support: `DFx.piers[k − 1].gV` when the factors have one,
+  else the larger span g_V as before. `dfBase`/`dfOf` now give the pier g_V:
+  - from the loads module: the pier region member's `gV` (L = ½(L₁ + L₂), the pier section's K_g, the pier skew), or the entered g_V
+    with the override on;
+  - from manual factors: the entered g_V (the same as the spans);
+  - from explicit `g.df` factors: `piers[k].gV` if given, else null (the old rule);
+  - pulled from LL & DL: the hand-off's pier g_V, else (a pulled span g_V) null (the old rule), else the base's.
+- `llR_[k].gvP` says which was used; the step `an.R.LL.<k>` note says it.
+- For steel I-girders (type a) g_V does not depend on L, so a bridge with no skew is unchanged; with skew the pier's r_V uses
+  L = ½(L₁ + L₂) and the pier section's K_g.
+### Check case (`tests/engine/sb-pier-lldf.test.mjs`): the built-in example, 110 + 140 + 110 ft continuous, type 1 on line G2 (interior)
+- No skew: g_M span 1 0.7080, span 2 0.6639, pier 0.7156 (L = 125 ft). At x = 130 ft (span 2, pier region 1), per lane M⁺ = 776.4 kip-ft:
+  before 0.7156(776.4) = 555.6, after 0.6639(776.4) = 515.4 kip-ft. Largest M⁺ in a pier region (x = 78 ft, span 1): 1244.0 → 1230.8 kip-ft.
+  M⁻ at pier 1: −2320.2 kip-ft both. Reactions 107.84 / 215.26 / 215.26 / 107.84 kip both.
+- 30° skew at every support (t_s = 8 in, g_V unskewed 0.9180), r_V = 1 + 0.20(12 L t_s³/K_g)^0.3 tan θ (Table 4.6.2.2.3c-1):
+  span 2 (L 140 ft, K_g 936,395 in⁴): 0.91859^0.3 = 0.97485, r_V = 1.11257, g_V = 1.0213; pier 1 (L 125 ft, K_g 1,548,178 in⁴):
+  0.49606^0.3 = 0.81033, r_V = 1.09357, g_V = 1.0039. Per lane R = 234.49 kip at support 2: before 1.0213(234.49) = 239.49 kip, after
+  1.0039(234.49) = 235.40 kip. End support: 1.0141(117.48) = 119.13 kip both.
+### Notes (CLAUDE.md §6)
+- Steps `M.LL.s<k>`, `M.LL.p<k>`, `R.LL.<k>`; the Analysis tab's shaded-rows note, the "factors used" text (dfParts) and the reaction
+  text; the Substructure hand-off text (ui/handoffs.js). Engine header comment and ui/shear.js comment updated.
+### Tests updated
+- New `tests/engine/sb-pier-lldf.test.mjs`. Changed pinned values in existing tests: listed in the PR.

@@ -227,3 +227,15 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Change (`TOOLS.sbridge`):** before reading the Loads output tab, both sides select `#o_lg` = 1 (G2), anchor `// LGSYNC (#2088, 2026-12-16)`;
   the inputs readout removes the `.fRow` of `[id="i_deck.tOH"]` and `#xs-tohnote`, anchor `// DKOH (2026-12-16)`.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.
+
+## 2026-12-17 — SHLL-1 (Steel Bridge, LLDF at the piers, §4) — RLI15: sbridge part re-baselined on its own (tests only)
+- **Why:** SHLL-1 (AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1; engineer 2026-12-17) changes Steel Bridge results on purpose: in the pier regions the
+  positive LL+IM moment takes the span's g_M (was the pier's), and the interior LL+IM reaction takes the pier region's g_V at ½(L₁ + L₂)
+  (was the larger of the adjacent spans'). The station table shows g_M max / min (was one g_M column).
+- **Checked first:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` against BASE 6a11c8e3, the readouts of A and B compared line
+  by line and character by character: default project: in the Analysis tab only the pier-region rows' M_LL+IM max and g_M (0.716 → 0.708)
+  and the pier-region note differ (M_LL+IM min and every other column identical); custom project (10° skew): the same, plus the interior
+  LL+IM reactions 218.53 → 217.31 kip (min −17.94 → −17.84). Sections, Loads, inputs, saved project and saved text identical.
+- **Change (`TOOLS.sbridge`, anchor `// re-baselined on its own 2026-12-17 (SHLL-1`):** `base: '8a2ea89bdd'` (was `'6a11c8e3'`), the SHLL-1 code
+  commit; the PR is merged with a merge commit so the commit stays in main's history. No change to the readout.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.

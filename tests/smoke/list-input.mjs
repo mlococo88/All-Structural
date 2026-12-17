@@ -411,7 +411,11 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // removed): the Settings window notes "In Settings › …" (#1733 and its follow-ups), "2587.50 < 3700.80, no" for "… = no" (NGREL #1712),
   // the analysis note naming the Settings group, the deck-edge labels by side, and the factored diagrams drawn where A still showed
   // "Calculating…" (fixlog/shared-list-input.md, RLI3).
-  base: '6a11c8e3',
+  // re-baselined on its own 2026-12-17 (SHLL-1, CLAUDE.md §4, engineer 2026-12-17) to 8a2ea89bdd, the SHLL-1 commit (merged with a merge
+  // commit, so it stays in main's history): against 6a11c8e3 the only differences were SHLL-1's own (fixlog/shared-list-input.md, RLI15):
+  // the Analysis tab's M_LL+IM max and g_M in the pier-region rows, the interior LL+IM reactions of the skewed custom project, the g_M
+  // max / min columns and the pier-region note. Every other result, input and saved field identical.
+  base: '8a2ea89bdd',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,

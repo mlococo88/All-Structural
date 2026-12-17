@@ -20,8 +20,9 @@
      (UT) and future (UF) utilities on I_s (OWN16).
    - LL: HL-93 per lane with IM on truck and tandem (3.6.1.2, 3.6.2.1), 90 % of two trucks + lane for negative moment and
      interior reactions (3.6.1.3.1); fatigue truck with IM_f (3.6.1.4.1). The distribution factor per station: the pier
-     factor g_M in the region of negative permanent-load moment around each interior support, the span factor elsewhere;
-     g_V of the span of the element; reactions the larger g_V of the adjacent spans; fatigue g's of the span. N3 (2026-11-23): with
+     factor g_M for the negative moment in the region of negative permanent-load moment around each interior support, the span
+     factor elsewhere and for the positive moment everywhere (SHLL-1, 2026-12-17); g_V of the span of the element; reactions: an end
+     support the end span's g_V, an interior support the pier region's g_V (L = ½(L₁ + L₂); SHLL-1; before: the larger g_V of the adjacent spans); fatigue g's of the span. N3 (2026-11-23): with
      xs.lldf.skewVx 'taper' the skew correction in g_V and g_fat,V decreases linearly to 1.0 at mid-span (4.6.2.2.3c); absent: as before.
    - pedestrian load (added 2026-10-30, sb-ped-owner PR; 3.6.1.6, GirderDetail plRow / vSec): w_PL of this girder (the loads module's
      share of the sidewalk load) on the + and − parts of each influence line (live-load stiffness): R.pl, apart from R.ll (HL-93);
@@ -305,6 +306,11 @@
     const xL = e, xR = D.Wd - e, sL = lever(xL)[j], sR = lever(xR)[j];
     return { P: Pf, e, Wd: D.Wd, ub, xL, xR, S: [ub[1] - ub[0], ub[N - 1] - ub[N - 2]], sh: [sL, sR], Pj: sL + sR };
   }
+  /* gVsup(DFx, k, ns): SHLL-1 (2026-12-17; AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1, engineer 2026-12-17): the shear factor of the LL+IM reaction at
+     support k. An end support: its span's g_V. An interior support of a continuous unit: the pier region's g_V (L = ½(L₁ + L₂)), when the
+     factors have one; else (entered or explicit factors with no pier g_V) the larger g_V of the two adjacent spans, as before. */
+  function gVsup(DFx, k, ns) { const adj = [k - 1, k].filter(i => i >= 0 && i < ns), p = adj.length === 2 && DFx.piers ? DFx.piers[k - 1] : null;
+    return p && isNum(p.gV) && p.gV > 0 ? p.gV : Math.max(...adj.map(i => DFx.spans[i].gV)); }
   function dfOverride(g, modOk) { if (typeof g.dfOverride === 'boolean') return g.dfOverride; const B = g.dfManual || {}; return !modOk && DF_K.some(k => isNum(B[k])); }
   /* dfOf(project, g, ns, mod): distribution factors per span and pier (precedence in the header).
      { spans: [{ gM, gV, fatM, fatV, gDef }], piers: [{ gM }], src, manual } */
@@ -318,7 +324,8 @@
     const v = (o, k) => o && isNum(o[k]) && o[k] > 0 ? o[k] : null;
     const spans = B.spans.map((s, i) => { const q = U.spans[i] || {}; return { gM: v(q, 'gM') ?? s.gM, gV: v(q, 'gV') ?? s.gV, fatM: v(q, 'fatM') ?? s.fatM, fatV: v(q, 'fatV') ?? s.fatV, gDef: s.gDef,
       rV: v(q, 'gV') == null ? s.rV : null, rVf: v(q, 'fatV') == null ? s.rVf : null, dP: s.dP }; });   // N3: a pulled g_V / g_fat,V: its skew correction is not known (no taper)
-    const piers = B.piers.map((p, k) => ({ gM: v((U.piers || [])[k], 'gM') ?? p.gM }));
+    const pV = U.spans.some(q => v(q, 'gV') != null);   // SHLL-1: a pulled span g_V: the pier g_V from the hand-off, else none (the reaction then takes the larger span g_V, as before)
+    const piers = B.piers.map((p, k) => ({ gM: v((U.piers || [])[k], 'gM') ?? p.gM, gV: v((U.piers || [])[k], 'gV') ?? (pV ? null : p.gV) }));
     const so = U.source || {}, kept = ['gM', 'gV', 'fatM', 'fatV'].filter(k => U.spans.some(q => v(q, k) == null));
     const src = `pulled from ${so.producer || 'LL & DL Distribution'} (${so.producerFile || 'lldf.html'}), produced ${so.producedAt || '?'}${so.project ? `, project "${so.project}"` : ''}; ${so.basisLbl || ''}`
       + `${kept.length ? `; ${kept.join(', ')} not in the hand-off: from ${B.src}` : ''}; deflection factor from ${B.src}`;
@@ -332,7 +339,7 @@
     if (D) {
       const M0 = g.dfManual || {}, gDef = isNum(D.gDef) ? D.gDef : isNum(M0.gDef) && M0.gDef > 0 ? M0.gDef : 1;   // explicit factors: the entered g deflection as before
       const spans = D.spans.slice(0, ns).map(s => ({ gM: s.gM, gV: s.gV, fatM: s.fatM, fatV: s.fatV, gDef: isNum(s.gDef) ? s.gDef : gDef }));
-      const piers = [...Array(Math.max(0, ns - 1))].map((_, k) => { const q = (D.piers || [])[k]; return { gM: q && isNum(q.gM) ? q.gM : spans[k].gM }; });
+      const piers = [...Array(Math.max(0, ns - 1))].map((_, k) => { const q = (D.piers || [])[k]; return { gM: q && isNum(q.gM) ? q.gM : spans[k].gM, gV: q && isNum(q.gV) && q.gV > 0 ? q.gV : null }; });   // SHLL-1: gV null: the larger span g_V (as before)
       return { spans, piers, src: D.source || 'girder factors', manual: false };
     }
     if (mod && mod.R && mod.R.regions) {
@@ -345,12 +352,12 @@
           // N3 (2026-11-23): the shear skew correction r_V contained in the module's g_V (rV) and g_fat,V (rVf), for the taper along the girder
           // (an entered factor: not known, null); N4: the parts of the module's g_Δ (N_L, m, N_b) for the worked step (an entered g_Δ: null)
           rV: e('gV') == null && isNum(m.rVg) ? m.rVg : null, rVf: e('fatV') == null && isNum(m.rV) ? m.rV : null, dP: e('gDef') == null && r.geo ? { NL: r.geo.NL, m: r.mD, Nb: r.members.length } : null }; });
-        const piers = [...Array(Math.max(0, ns - 1))].map((_, k) => { const r = rg('p' + (k + 1)); return { gM: e('gMpier') ?? e('gM') ?? (r ? r.members[j].gM : spans[k].gM) }; });
+        const piers = [...Array(Math.max(0, ns - 1))].map((_, k) => { const r = rg('p' + (k + 1)); return { gM: e('gMpier') ?? e('gM') ?? (r ? r.members[j].gM : spans[k].gM), gV: e('gV') ?? (r ? r.members[j].gV : null) }; });   // SHLL-1 (2026-12-17): the pier region's g_V, L = ½(L₁ + L₂) (Table C4.6.2.2.1-1), for the interior reaction
         return { spans, piers, src: `loads module (LLDF), cross-section girder G${j + 1}${used ? ', with entered overrides' : ''}`, manual: false, override: used };
       }
     }
     const sp = { gM: man('gM'), gV: man('gV'), fatM: man('fatM'), fatV: man('fatV'), gDef: man('gDef') };
-    return { spans: [...Array(ns)].map(() => ({ ...sp })), piers: [...Array(Math.max(0, ns - 1))].map(() => ({ gM: isNum(Mn.gMpier) && Mn.gMpier > 0 ? Mn.gMpier : sp.gM })),
+    return { spans: [...Array(ns)].map(() => ({ ...sp })), piers: [...Array(Math.max(0, ns - 1))].map(() => ({ gM: isNum(Mn.gMpier) && Mn.gMpier > 0 ? Mn.gMpier : sp.gM, gV: sp.gV })),
       src: Object.keys(Mn).some(k => isNum(Mn[k])) ? 'entered (manual)' : 'none entered: 1.0 (per lane)', manual: true };
   }
 
@@ -624,16 +631,19 @@
       skV = taper ? { on: true, spans: DF.spans.map((q, k) => ({ k, rV: isNum(q.rV) ? q.rV : null, rVf: isNum(q.rVf) ? q.rVf : null })) } : null;
       if (skV && skV.spans.some(q => q.rV == null || q.rVf == null)) warnings.push('Shear skew correction along the girder: "tapered" is chosen, but a shear distribution factor of this girder is entered, pulled or from a hand-off, so its skew correction is not known: that factor is used over the whole span (not tapered).');
       // the HL-93 and fatigue truck effects with the distribution factors DFx (RCURB: once per live-load case; one case: as before)
-      const llWith = DFx => { const gMat = i => region[i] >= 1 ? DFx.piers[region[i] - 1].gM : DFx.spans[spanOfX(sup, xs[i])].gM, tp = tpOf(DFx);
-      const ll_ = { perLane: h, gM: xs.map((_, i) => gMat(i)), gVR: xs.map((_, i) => DFx.spans[spR(i)].gV * tp(spR(i), i, 'rV')), gVL: xs.map((_, i) => DFx.spans[spL(i)].gV * tp(spL(i), i, 'rV')) };
-      ll_.Mpos = h.Mmax.map((v, i) => ll_.gM[i] * v); ll_.Mneg = h.Mmin.map((v, i) => ll_.gM[i] * v);
+      // SHLL-1 (2026-12-17, engineer: only the negative moment and the interior reaction take the average span; AASHTO LRFD 10th Ed. Table
+      // C4.6.2.2.1-1): gM, the positive-moment factor: the span's g_M at every station (also inside the pier region); gMn, the negative-moment
+      // factor: the pier's g_M (L = ½(L₁ + L₂)) in the pier region, the span's elsewhere. Before: the pier g_M for both in the pier region.
+      const llWith = DFx => { const gSp = i => DFx.spans[spanOfX(sup, xs[i])].gM, gMat = i => region[i] >= 1 ? DFx.piers[region[i] - 1].gM : gSp(i), tp = tpOf(DFx);
+      const ll_ = { perLane: h, gM: xs.map((_, i) => gSp(i)), gMn: xs.map((_, i) => gMat(i)), gVR: xs.map((_, i) => DFx.spans[spR(i)].gV * tp(spR(i), i, 'rV')), gVL: xs.map((_, i) => DFx.spans[spL(i)].gV * tp(spL(i), i, 'rV')) };
+      ll_.Mpos = h.Mmax.map((v, i) => ll_.gM[i] * v); ll_.Mneg = h.Mmin.map((v, i) => ll_.gMn[i] * v);
       ll_.VRpos = h.VRmax.map((v, i) => ll_.gVR[i] * v); ll_.VRneg = h.VRmin.map((v, i) => ll_.gVR[i] * v);
       ll_.VLpos = h.VLmax.map((v, i) => ll_.gVL[i] * v); ll_.VLneg = h.VLmin.map((v, i) => ll_.gVL[i] * v);
       const fat_ = { perLane: f, gM: xs.map((x) => DFx.spans[spanOfX(sup, x)].fatM), gVR: xs.map((_, i) => DFx.spans[spR(i)].fatV * tp(spR(i), i, 'rVf')), gVL: xs.map((_, i) => DFx.spans[spL(i)].fatV * tp(spL(i), i, 'rVf')) };
       fat_.Mpos = f.Mmax.map((v, i) => fat_.gM[i] * v); fat_.Mneg = f.Mmin.map((v, i) => fat_.gM[i] * v);
       fat_.VRpos = f.VRmax.map((v, i) => fat_.gVR[i] * v); fat_.VRneg = f.VRmin.map((v, i) => fat_.gVR[i] * v);
       fat_.VLpos = f.VLmax.map((v, i) => fat_.gVL[i] * v); fat_.VLneg = f.VLmin.map((v, i) => fat_.gVL[i] * v);
-      const llR_ = h.R.map((r, k) => { const adj = [k - 1, k].filter(i => i >= 0 && i < ns), gV = Math.max(...adj.map(i => DFx.spans[i].gV)); return { k, gV, max: gV * r.max, min: gV * r.min, perLane: r, two: r.two }; });
+      const llR_ = h.R.map((r, k) => { const gV = gVsup(DFx, k, ns), pq = k > 0 && k < ns && DFx.piers && DFx.piers[k - 1], gvP = !!(pq && isNum(pq.gV) && pq.gV > 0); return { k, gV, gvP, max: gV * r.max, min: gV * r.min, perLane: r, two: r.two }; });
       return { ll: ll_, fat: fat_, llR: llR_ }; };
       ({ ll, fat, llR } = llWith(DF));
       // pedestrian load (AASHTO LRFD 3.6.1.6; GirderDetail GM.sa.compute plRow and vSec, GD45/GD49; added 2026-10-30, sb-ped-owner PR): w_PL of
@@ -851,7 +861,7 @@
       if (R.ll) { let ip = a; for (let i = a; i <= b; i++) if (R.ll.Mpos[i] > R.ll.Mpos[ip]) ip = i;
         cs(`M.s${k + 1}`, 'Mpos', ip, `largest positive moment, span ${k + 1}`);   // RCURB
         w.add({ id: `M.LL.s${k + 1}`, label: `Largest LL+IM moment, span ${k + 1}, at x = ${n2(x[ip])} ft`, sym: 'M_{LL+IM}', eq: 'g_{M}\\,M_{HL93}', sub: `${n3(R.ll.gM[ip])}(${n1(R.ll.perLane.Mmax[ip])})`, value: R.ll.Mpos[ip], unit: kft, d: 1,
-          ref: `${ED} Art. 3.6.1.3.1, 3.6.2.1, 4.6.2.2`, note: `Per lane: design truck (rear spacing 14–30 ft) or tandem, with IM ${S.im} %, + lane 0.64 klf without IM.` }); }
+          ref: `${ED} Art. 3.6.1.3.1, 3.6.2.1, 4.6.2.2`, note: `Per lane: design truck (rear spacing 14–30 ft) or tandem, with IM ${S.im} %, + lane 0.64 klf without IM. g_M: the span's factor (L = the span length) at every station of the span, also inside a pier region (Table C4.6.2.2.1-1: positive moment uses the span).` }); }
       if (R.pl) { let ip = a; for (let i = a; i <= b; i++) if (R.pl.Mpos[i] > R.pl.Mpos[ip]) ip = i;
         w.add({ id: `M.PL.s${k + 1}`, label: `Largest pedestrian load moment, span ${k + 1}, at x = ${n2(x[ip])} ft`, sym: 'M_{PL}', eq: 'w_{PL}\\,A^{+}', sub: `${St().n(R.pl.w, 4)}(${n1(R.pl.Mpos[ip] / R.pl.w)})`, value: R.pl.Mpos[ip], unit: kft, d: 1,
           ref: `${ED} Art. 3.6.1.6`, note: 'A⁺: the positive area of the moment influence line (ft²; live-load stiffness). w_PL is this girder\'s share of the sidewalk load (Loads & LLDF): no distribution factor, no IM. Added to LL+IM once in every module (Strength I, Service I and II; not fatigue, deck placement or the LL deflection).' }); }
@@ -860,14 +870,14 @@
       w.add({ id: `M.perm.p${k}`, label: `Permanent-load moments at pier ${k} (x = ${n2(x[i])} ft)`, sym: 'M_{DC1} + M_{DC2} + M_{DW}', eq: '', sub: `${n1(R.st.DC1.M[i])} + ${n1(R.st.DC2.M[i])} + ${n1(R.st.DW.M[i])}`, value: R.st.DC1.M[i] + R.st.DC2.M[i] + R.st.DW.M[i], unit: kft, d: 1, ref: `${ED} Art. 4.6.2` });
       cs(`M.p${k}`, 'Mneg', i, `negative moment at pier ${k}`);   // RCURB
       if (R.ll) w.add({ id: `M.LL.p${k}`, label: `Negative LL+IM moment at pier ${k}`, sym: 'M_{LL+IM}^{-}', eq: 'g_{M}\\,M_{HL93}^{-}', sub: `${n3((R.ll.gMn || R.ll.gM)[i])}(${n1(R.ll.perLane.Mmin[i])})`, value: R.ll.Mneg[i], unit: kft, d: 1,
-        ref: `${ED} Art. 3.6.1.3.1, 4.6.2.2`, note: R.ll.perLane.twoM[i] ? 'Includes 90 % of two design trucks (headway ≥ 50 ft) + 90 % of the lane load (negative-moment influence line).' : '' });
+        ref: `${ED} Art. 3.6.1.3.1, 4.6.2.2`, note: (R.ll.perLane.twoM[i] ? 'Includes 90 % of two design trucks (headway ≥ 50 ft) + 90 % of the lane load (negative-moment influence line). ' : '') + 'g_M: the pier factor, L = ½(L₁ + L₂), used for the negative moment between the points of contraflexure under the permanent loads (Table C4.6.2.2.1-1); the positive moment there keeps the span\'s g_M.' });
       if (R.pl) w.add({ id: `M.PL.p${k}`, label: `Negative pedestrian load moment at pier ${k}`, sym: 'M_{PL}^{-}', eq: 'w_{PL}\\,A^{-}', sub: `${St().n(R.pl.w, 4)}(${n1(R.pl.Mneg[i] / R.pl.w)})`, value: R.pl.Mneg[i], unit: kft, d: 1,
         ref: `${ED} Art. 3.6.1.6`, note: 'A⁻: the negative area of the moment influence line (ft²; live-load stiffness): the sidewalk loaded where it adds to the negative moment.' });
       if (R.pl && R.ll) w.add({ id: `M.LLPL.p${k}`, label: `Negative LL+IM + PL moment at pier ${k} (used by the modules)`, sym: 'M_{LL+IM+PL}^{-}', eq: 'M_{LL+IM}^{-} + M_{PL}^{-}', sub: `${n1(R.ll.Mneg[i])} + (${n1(R.pl.Mneg[i])})`, value: R.ll.Mneg[i] + R.pl.Mneg[i], unit: kft, d: 1,
         ref: `${ED} Art. 3.6.1.6, Table 3.4.1-1`, note: 'The pedestrian load acts with the vehicular live load (3.6.1.6) and takes its load factor; the owner multiplier m is not applied to it (GirderDetail GD45).' }); }
     if (C && R.ll) R.supIdx.forEach((i, k) => { const end = k === R.supIdx.length - 1; cs(`V.${k}`, end ? 'VLneg' : 'VRpos', i, `shear ${end ? 'just left of' : 'just right of'} support ${k + 1}`); });   // RCURB
     if (R.llR) R.llR.forEach(r => w.add({ id: `R.LL.${r.k}`, label: `LL+IM reaction, support ${r.k + 1}`, sym: 'R_{LL+IM}', eq: 'g_{V}\\,R_{HL93}', sub: `${n3(r.gV)}(${n2(r.perLane.max)})`, value: r.max, unit: kip, d: 2,
-      ref: `${ED} Art. 3.6.1.3.1, 4.6.2.2.3a`, note: (r.two ? '90 % of two trucks + lane governs (interior support). ' : '') + 'g_V = the larger of the adjacent spans.' }));
+      ref: `${ED} Art. 3.6.1.3.1, 4.6.2.2.3a`, note: (r.two ? '90 % of two trucks + lane governs (interior support). ' : '') + (r.gvP ? 'Interior support: g_V of the pier region, L = ½(L₁ + L₂) (Table C4.6.2.2.1-1: interior reaction of a continuous span).' : r.k > 0 && r.k < R.sup.length - 1 ? 'Interior support: g_V = the larger of the adjacent spans (the factors have no pier g_V: entered or explicit factors, or a simple-span unit).' : 'End support: g_V of the end span.') }));
     // N3 (2026-11-23): the shear skew correction tapered along the girder (4.6.2.2.3c): the factor at a station, shown at each span's quarter point
     if (R.skV && R.skV.on && R.ll && R.fat) R.skV.spans.forEach(q => { const k = q.k, a = R.sup[k], Ls = R.spans[k], D = R.df.spans[k]; let i = R.supIdx[k]; for (let j = R.supIdx[k]; j <= R.supIdx[k + 1]; j++) if (Math.abs(x[j] - (a + Ls / 4)) < Math.abs(x[i] - (a + Ls / 4))) i = j;
       const xp = x[i] - a, base = `${ED} Art. 4.6.2.2.3c`, why = 'The article applies the correction between the support at the obtuse corner and mid-span and permits decreasing it linearly to 1.0 at mid-span, whatever the end condition; here it is full at both supports of the span (reactions and bearing stiffeners unchanged).';
@@ -1028,5 +1038,5 @@
     return { level: lv, items, th, wg, Is, steps: w.steps };
   }
 
-  window.SBDAnalysis = { mlCache, saCache, skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, pairWhy, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
+  window.SBDAnalysis = { gVsup, mlCache, saCache, skewTaper, plateOfLine, applicability, DEF, STEEL_PLF, grid, settings, lineOf, deflOwner, moduleOf, loadsOf, allowFor, allowOf, dfOf, deadOverride, dfOverride, clOf, fmOf, pairWhy, sbOf, analyzeGirder, pourRegions, ready, llPL, rateView };
 })();
