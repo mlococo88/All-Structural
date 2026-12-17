@@ -237,7 +237,13 @@
       kind === 'Mneg' || kind === 'Vneg' ? Math.min(q.f1, q.f2) / div : Math.max(q.f1, q.f2) / div); };
     one('sw.M', 'Midspan positive moment, the two cases of ' + CITE, 'Mpos', L / 2, 12, 'kip-ft', 1);
     one('sw.V', 'Support shear (x = 0), the two cases', 'Vx', 0, 1, 'kip', 2);
-    (C.pier || []).forEach((p, i) => add({ id: 'sw.pier' + i, label: `Pier negative moment (${p.side}, magnitude), the two cases: case ${p.case} taken`, sym: 'm M_{LL,n} + M_{PL,n}', eq: '\\max(m\\,M_{1},\\ m\\,r_{M}M_{1} + M_{PL})', sub: `\\max(${n(m, 2)}(${n(p.c1, 1)}),\\ ${n(m, 2)}(${n(C.rM, 4)})(${n(p.c1, 1)}) + ${n(p.pl, 1)})`,
+    // LLSH-PIER2 (2026-12-17): case 2's own moment factor at L_pier = ½(L_1 + L_2) (engine/pl.js envChannels: C.pierR2)
+    (C.pierR2 || []).forEach(q => {
+      add({ id: 'sw.pdf.' + q.side[0], label: `Case 2: moment distribution factor at the ${q.side} support with L = L_pier = ${n(q.Lavg, 2)} ft (case 2's lanes, faces and pedestrian lane, as §ld.sw.dfm2, with L_pier)`, sym: 'DF_{M,pier,2}', value: q.dfmP2, unit: 'lanes', d: 4,
+        ref: `${A10}Table C4.6.2.2.1-1; ${CITE}`, note: 'Negative moment near an interior support: L = the average of the two adjacent spans, in each live-load case (as the Steel Bridge app, which computes both cases\' factors at the pier).' });
+      add({ id: 'sw.prM.' + q.side[0], label: `Case 2 / case 1 moment factor ratio in the ${q.side} pier region (M_w < 0)`, sym: 'r_{M,pier}', eq: '\\frac{DF_{M,pier,2}}{DF_{M,pier,1}}', sub: `\\frac{${n(q.dfmP2, 4)}}{${n(q.dfmP1, 4)}}`, value: q.r, unit: '', d: 4, ref: CITE,
+        note: `DF_M,pier,1: §ld.pier.${q.side[0]}.dfm. Elsewhere on the span case 2 takes r_M (§ld.sw.rM).` }, q.dfmP2 / q.dfmP1); });
+    (C.pier || []).forEach((p, i) => add({ id: 'sw.pier' + i, label: `Pier negative moment (${p.side}, magnitude), the two cases: case ${p.case} taken`, sym: 'm M_{LL,n} + M_{PL,n}', eq: p.rPier ? '\\max(m\\,M_{1},\\ m\\,r_{M,pier}M_{1} + M_{PL})' : '\\max(m\\,M_{1},\\ m\\,r_{M}M_{1} + M_{PL})', sub: `\\max(${n(m, 2)}(${n(p.c1, 1)}),\\ ${n(m, 2)}(${n(p.r != null ? p.r : C.rM, 4)})(${n(p.c1, 1)}) + ${n(p.pl, 1)})`,
       value: p.case === 2 ? p.f2 : p.f1, unit: 'kip-ft', d: 1, ref: CITE, note: `The engine's pier M_LL,n is the magnitude of the negative moment (Analysis tab, §an.pier.MLL). The checks take ${n(p.v, 1)} kip-ft (case ${p.case}${p.case === 2 ? ', with its pedestrian part' : ', no pedestrian load'}).` }, Math.max(p.f1, p.f2)));
   }
   W.PSBRidotSW = { CITE, MPF, lanes, geometry, forInputs, apply, revert, naText, lines, rigidPed, pedAdjust, fatOf, cases, run, rateView, steps, anSteps };
