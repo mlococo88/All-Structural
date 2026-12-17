@@ -99,3 +99,16 @@ test('HL-93 envelope runs, the full theory re-check is close to the linearized v
   assert.ok(r.M.max > 0 && r.M.min < 0, 'signs'); rel(r.M.maxX, r.M.max, 0.05, 'full vs linearized within 5 %');
   assert.ok(env.h.max > 0, 'h max');
 });
+
+test('factors of safety (SFC): cable from the wires, hanger from the A586 table', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), cab = E.susCable(m, G, null), hng = E.susHanger(m, G), S = E.susStrength(m, G, cab, hng);
+  // a_w = pi 0.196^2/4 = 0.0301719 in^2; A = 13,250 a_w = 399.78 in^2; F = 399.78 x 220 = 87,951 kip
+  close(S.cable.aw, Math.PI * 0.196 * 0.196 / 4, 1e-12, 'a_w'); close(S.cable.A, 399.778, 0.01, 'A'); close(S.cable.F, 87951.2, 1, 'F');
+  // no live pull passed: governing point = largest dead-load tension (left side span at the tower, 25,879 kip): FS = 87,951/25,879 = 3.40
+  close(S.cable.gov.SFL, S.cable.F / Math.max(...cab.rows.map(r => r.TL)), 1e-9, 'FS at the steepest point');
+  // 10 % loss: F x 0.9
+  m.cable.str.loss = 10; close(E.susStrength(m, G, cab, hng).cable.F, 0.9 * 87951.2, 1, 'loss');
+  // hanger: 2 in A586 = 245 tons = 490 kip, 4 parts = 1,960 kip
+  assert.equal(E.susA586('2').kip, 490); close(S.hanger.F, 1960, 1e-9, 'F_h'); close(S.hanger.SF, 1960 / hng.total, 1e-12, 'FS hanger');
+  m.hanger.mode = 'direct'; m.hanger.MBS = 90; m.hanger.parts = 2; close(E.susStrength(m, G, cab, hng).hanger.F, 180, 1e-12, 'entered MBS');
+});
