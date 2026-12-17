@@ -143,7 +143,9 @@
     // PCINE-SDB-2 (2026-12-10, §4): a PCI Northeast deck beam of a bridge (inputs.pcine, engine/design.js) takes PCI sheet DB 06
     // (engine/pcine.js df) in place of the type (g) equations; R.pcine and its warnings after the engine (PSBPcine.after)
     const PC = W.PSBPcine;
-    W.distFactors = function (i, g, cp) { const df = orig(i, g, cp); return PC && PC.on(i) ? PC.df(i, g, cp, isFG(g) ? compute(i, g, cp, df) : df) : isFG(g) ? compute(i, g, cp, df) : df; };   // df0 = the type (g) factors used before (kept for comparison)
+    W.distFactors = function (i, g, cp) { const df = orig(i, g, cp);
+      if (df && df.bc) return df;   // CTBC (2026-12-17): a box beam set spread took type (b) / (c) (engine/lldf-shared.js spreadBox)
+      return PC && PC.on(i) ? PC.df(i, g, cp, isFG(g) ? compute(i, g, cp, df) : df) : isFG(g) ? compute(i, g, cp, df) : df; };   // df0 = the type (g) factors used before (kept for comparison)
     let R; try { R = inner(inp); } finally { W.distFactors = orig; }
     if (PC && PC.on(inp)) PC.after(inp, R);
     if (R && !R.error && R.df && R.df.fg) { R.df.fg.kind = kindOf(R.g); const t = warnText(R.df.fg); if (t && Array.isArray(R.warns)) R.warns.push(t); }
@@ -155,6 +157,8 @@
     try {
       const D = window.PSBDesign, d = D.sel(P), inp = D.one(Object.assign({}, P, { base: b, types: undefined }));
       const g = girderGross(inp); if (!isFG(g) || (window.PSBPcine && window.PSBPcine.on(inp))) return '';   // PCINE-SDB-2: PCI DB 06, not (f) / (g)
+      const SH = window.PSBLldfShared;
+      if (SH && SH.spreadBox && SH.spreadBox(inp, g)) return `<span id="fgInNote">These inputs on G${d.g}, span ${d.s}: the boxes are set spread (S = ${(+inp.S).toFixed(3)} ft, more than the beam width ${(+g.w).toFixed(1)} in + 6 in), so the spread box equations, type (b) / (c), are used where the cross-section is complete (CTBC); J is not used. Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>.</span>`;
       const cp = compositeProps(inp, g), f = compute(inp, g, cp, distFactors(inp, g, cp)).fg, fx = (v, dd) => (+v).toLocaleString('en-US', { minimumFractionDigits: dd, maximumFractionDigits: dd });
       const src = f.Jsrc === 'user' ? 'user/DOT value' : f.Jsrc === 'library' ? 'library (DOT) value' : 'computed from outline';
       const out = f.out.length ? `<span class="alert" style="display:block"><b>Outside the range of applicability:</b> ${f.out.map(o => o.text).join('; ')}. The equations are used all the same (flagged on the Loads &amp; LLDF tab, in the design warnings and the Report).</span>`
