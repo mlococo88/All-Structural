@@ -15494,3 +15494,8 @@ span: L = ½(L₁ + L₂). The pier region stays as before (`region[i]`, the con
   text; the Substructure hand-off text (ui/handoffs.js). Engine header comment and ui/shear.js comment updated.
 ### Tests updated
 - New `tests/engine/sb-pier-lldf.test.mjs`. Changed pinned values in existing tests: listed in the PR.
+
+## 2026-12-17 — SHLL-1 follow-up — Test only: DXF baseline (dxf-detc) re-recorded (main CI after #2094)   [no app change]
+- `tests/baselines/dxf-detc.json`: `RECORD_DXF=1 node tests/engine/run.mjs dxf-detc` on main after #2094. 2 of 1362 entries change:
+  `built-in|ltb|144` and `built-in|ltb|222`, the Flexure LTB sketches of two pier-region rows, which print the positive LL+IM moment
+  (now with the span's g_M, SHLL-1). Every other drawing identical (entries compared before and after). Header note in the test.
