@@ -30,3 +30,10 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Check case** (tests/engine/sus-deflection.test.mjs, "factors of safety (SFC)"): a_w = π(0.196)²/4 = 0.030172 in²; A = 13,250 × 0.030172 = 399.78 in²; F = 399.78 × 220 = 87,951 kip; governing point (left side span at the tower) DL + LL T = 27,627 kip → FS = 3.18 ≥ 2.50 OK. Hanger: 2 in A586 = 245 tons = 490 kip; 4 parts = 1,960 kip; T = 527.3 kip → FS = 3.72 ≥ 3.00 OK. 10 % loss → F = 79,156 kip.
 - **How verified:** engine tests (11 passed); headless page with both strength modes, no page errors; screenshots of the Cable and Hangers tabs checked.
 - **Saved data:** new fields only; older saved projects get the defaults (merge with the default model). Keys unchanged.
+
+## 2026-12-17 — PR: claude/suspension-primer (PRIM: Primer tab)
+
+- **Where:** new output tab "Primer" (`OT` list, render map key `pri`), function `rPrimer` with helpers `kx` / `kd` (anchor `/* ---------- primer (PRIM, 2026-12-17)`).
+- **What:** a narrative reference written from the engineer's design discussion: parts and load path; cable statics (H, sag ratio, T = H sec φ, tension over the saddle); saddles, towers and unbalanced pull; elastic vs deflection theory, characteristic length, cL charts, the S-shape and the iteration; truss chord / diagonal forces, stringer joints; hangers (local method, socket fatigue); expected agreement with FE; wind (lateral system and chords, Moisseiff–Lienhard, uplift, vortex / flutter, wind tunnels, fairings, ratings); safety factors and NCHRP Report 534; where the cable governs and the saddle (inferred strength, wire bending σ ≈ E r_w / R, lateral pressure, zinc); precedents for modifying towers; references. Rules of thumb are marked as such, with a note to confirm them.
+- **Result change:** none (display only; no computed value or saved data touched). The page uses the project's sag ratio and cL where it quotes them.
+- **How verified:** `node tests/check-syntax.mjs`; headless page, Primer tab opened, no page errors; screenshots checked.
