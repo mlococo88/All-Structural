@@ -19,7 +19,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Saved data:** new keys `susbridge.v1.model`, `susbridge.v1.ui`.
 - **Open items:** see `pending/Suspension Bridge Deflection Theory.md`.
 
-## 2026-12-17 — PR: claude/suspension-safety-factors (SFC: breaking strength and factors of safety)
+## 2026-12-17 — PR #2097: https://github.com/mlococo88/All-Structural/pull/2097 (claude/suspension-safety-factors, SFC: breaking strength and factors of safety)
 
 - **Where:** engine `susStrength`, table `SUS_A586`, function `susA586` (anchor `/* Breaking strength and factors of safety (SFC, 2026-12-17).`); defaults `cable.str` and `hanger` in `susDefaultModel`; inputs "Main cable breaking strength" and "Hanger breaking strength" (Cable & dead load tab); output: Cable tab (FS column, card "Main cable breaking strength and factor of safety"), Hangers tab (tile, card), Summary, Report §1, §7, §8.
 - **Before:** no strength check (tensions and stresses only). **After:** FS = F / T, unfactored, working-stress basis.
