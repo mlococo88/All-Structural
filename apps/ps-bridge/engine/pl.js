@@ -150,9 +150,19 @@
       if (c.useFE) { N = areas(c.fe); const A = (x, k) => at(N, x, k); pp = { Mpos: x => w * A(x, 'Mp') * 12, Mneg: x => w * A(x, 'Mn') * 12, Vpos: x => w * A(x, 'Vp'), Vneg: x => w * A(x, 'Vn') }; }
       else pp = { Mpos: x => w * x * (L - x) / 2 * 12, Mneg: Z, Vpos: x => w * (L - x) * (L - x) / (2 * L), Vneg: x => -w * x * x / (2 * L) };
     } else pp = { Mpos: Z, Mneg: Z, Vpos: Z, Vneg: Z };
+    // LLSH-PIER2 (engineer 2026-12-17: "match the Steel app"): in the pier regions of LLSH-PIER (engine/lldf-pier.js: fe.pierDF, the nodes'
+    // pierSide), case 2 takes its own moment factor at L_pier = ½(L_1 + L_2), DF_M,pier,2 (PSBRidotSW.cases with that L), so the ratio there is
+    // r_M,pier = DF_M,pier,2 / DF_M,pier,1 in place of r_M = DF_M,2 / DF_M,1 (WAS: r_M everywhere). rNeg(x): the ratio of case 2's negative
+    // moment to case 1's at x, from the nodes (linear between them as the engine's fe.at); no pier region: r_M.
+    const PD = c.useFE && c.fe && c.fe.pierDF, rPier = {}, pierR2 = [];
+    if (PD) PD.sides.forEach(q => { try { const K2 = W.PSBRidotSW.cases(Object.assign({}, c, { inp: Object.assign({}, c.inp, { L: q.Lavg }) }), c.inp.swEnv);
+      if (isFinite(K2.dfm2) && q.dfmP > 0) { rPier[q.side] = K2.dfm2 / q.dfmP; pierR2.push({ side: q.side, Lavg: q.Lavg, dfmP1: q.dfmP, dfmP2: K2.dfm2, r: rPier[q.side] }); } } catch (e) { /* r_M */ } });
+    const rNode = nd => (nd.pierSide && rPier[nd.pierSide] != null ? rPier[nd.pierSide] : rM);
+    const N2 = pierR2.length ? c.fe.nodes.map(nd => ({ x: nd.x, a: nd.Mn, b: nd.Mn * rNode(nd) })) : null;
+    const rNeg = x => { if (!N2) return rM; const a = at(N2, x, 'a'); return Math.abs(a) > 1e-12 ? at(N2, x, 'b') / a : rM; };
     const pk = (c1, r, p, sg) => { const f1 = mL * c1, f2 = mL * r * c1 + p; return sg * (f2 - f1) > 1e-12 ? { case: 2, v: r * c1 + p, p, c1, r, f1, f2, pl: p } : { case: 1, v: c1, p: 0, c1, r, f1, f2, pl: p }; };
     const P = {
-      MLLpos: x => pk(ch.MLLpos(x), rM, pp.Mpos(x), 1), MLLneg: x => pk(ch.MLLneg(x), rM, pp.Mneg(x), -1),
+      MLLpos: x => pk(ch.MLLpos(x), rM, pp.Mpos(x), 1), MLLneg: x => pk(ch.MLLneg(x), rNeg(x), pp.Mneg(x), -1),
       VLLpos: x => pk(ch.VLLpos(x), rV, pp.Vpos(x), 1), VLLneg: x => pk(ch.VLLneg(x), rV, pp.Vneg(x), -1) };
     const neg = q => ({ case: q.case, v: -q.v, p: -q.p, c1: -q.c1, r: q.r, f1: -q.f1, f2: -q.f2, pl: -q.pl });
     if (c.useFE) {
@@ -162,10 +172,10 @@
       P.MLLx = x => pk(ch.MLLx(x), rM, pp.Mpos(x), 1);
       P.VLLx = x => pk(ch.VLLx(x), rV, pp.Vpos(Math.min(x, L - x)), 1);
     }
-    const SW = Object.assign(K, { mL, w, pier: [] });
+    const SW = Object.assign(K, { mL, w, pier: [], ...(pierR2.length ? { pierR2 } : {}) });
     // the pier's mll is a magnitude (−DF_M M_n with M_n < 0, + M_PL,n = −w A⁻ > 0): the larger factored value governs
-    const pierPick = (q, b) => { const pl = w > 0 && c.useFE ? -w * q.nd.ll.laneNeg / LANE : 0, z = pk(b, rM, pl, 1);
-      SW.pier.push({ side: q.side, case: z.case, c1: b, pl, p: z.p, v: z.v, f1: z.f1, f2: z.f2 }); return z; };
+    const pierPick = (q, b) => { const pl = w > 0 && c.useFE ? -w * q.nd.ll.laneNeg / LANE : 0, r = rNode(q.nd), z = pk(b, r, pl, 1);
+      SW.pier.push({ side: q.side, case: z.case, c1: b, pl, p: z.p, v: z.v, f1: z.f1, f2: z.f2, r, ...(r !== rM ? { rPier: true } : {}) }); return z; };
     const o = { MLLx: x => P.MLLx(x).v, VLLx: x => P.VLLx(x).v, MLLpos: x => P.MLLpos(x).v, MLLneg: x => P.MLLneg(x).v, VLLpos: x => P.VLLpos(x).v, VLLneg: x => P.VLLneg(x).v,
       pierNeg: () => 0, pierMll: (q, b) => pierPick(q, b).v,
       pierPL: q => { const r = SW.pier.find(z => z.side === q.side); return r ? r.p : 0; },

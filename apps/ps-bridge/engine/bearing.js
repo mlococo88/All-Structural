@@ -46,9 +46,12 @@
       if (!a || !b) return null;
       const noIM = v => ({ hi: Math.max(v.truckMax, v.tanMax) + v.lanePos, lo: Math.min(v.truckMin, v.tanMin) + v.laneNeg });
       const A = noIM(a), B = noIM(b);
-      return { basis: 'cont', ends: [
-        { max: r3(dfv * A.hi), min: r3(dfv * A.lo), maxIM: r3(dfv * a.pos), minIM: r3(dfv * a.neg) },
-        { max: r3(-dfv * B.lo), min: r3(-dfv * B.hi), maxIM: r3(-dfv * b.neg), minIM: r3(-dfv * b.pos) }] };
+      // LLSH-PIER2 (engineer 2026-12-17; AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1: the interior reaction of a continuous span takes L = the
+      // average of the two adjacent spans): at an interior support the shear factor at L_pier (engine/lldf-pier.js R.pierDF, dfvP); WAS: R.dfv
+      const pq = sd => { const q = R.pierDF && R.pierDF.sides.find(z => z.side === sd); return q && isN(q.dfvP) ? q.dfvP : dfv; }, dL = pq('left'), dR = pq('right');
+      return { basis: 'cont', ...(dL !== dfv || dR !== dfv ? { dfvEnd: [dL, dR] } : {}), ends: [
+        { max: r3(dL * A.hi), min: r3(dL * A.lo), maxIM: r3(dL * a.pos), minIM: r3(dL * a.neg) },
+        { max: r3(-dR * B.lo), min: r3(-dR * B.hi), maxIM: r3(-dR * b.neg), minIM: r3(-dR * b.pos) }] };
     }
     if (!isN(+R.VLL)) return null;
     const auto = !!(inp && inp.loads && inp.loads.llAuto), hl = R.hl;
@@ -98,7 +101,7 @@
       `Bearing loads of every girder line (G1 to G${nb}) at every bearing line from the PS Bridge app (apps/ps-bridge): one bearing line per girder end (Abut. 1 = span 1 left end; Pier k "back" = span k right end, Pier k "ahead" = span k+1 left end; Abut. 2 = the last span's right end). The two spans' reactions at a pier are not added together: each girder end has its own bearing.`,
       'Unfactored, kip, + up, per girder (one bearing per girder end: divide by the number of bearings per girder end where there are more). DC1, DC2, DW (and the separate items) are the girder end\'s values of the Analysis tab, "Reactions (unfactored, kip)" (the same values as the superReactions hand-off of that girder type and line).',
       cont ? `Continuity for composite loads on (spans ${spans.map(f2).join(', ')} ft): DC2, DW and the live load are each span's end shears on the continuous unit (as reactions, + up); DC1 is on the simple non-composite span.` : `Simple spans (${spans.map(f2).join(', ')} ft): R = wL/2 for each uniform load at each end; the live load is the support shear of the simple span.`,
-      'Live load LL: HL-93 (design truck or tandem, plus the lane load) per girder, × the girder\'s shear distribution factor DF_v (multiple presence as in the distribution factor): "max" / "min" without the dynamic load allowance, "maxIM" / "minIM" with IM = 33 % on the truck or tandem (3.6.2.1). The two-truck reaction case of 3.6.1.3.1 (90 % of two trucks plus the lane at an interior pier) is not included: the end shear envelope of one truck or tandem plus the lane is sent. The owner\'s design load multiplier (if any) is not included.',
+      'Live load LL: HL-93 (design truck or tandem, plus the lane load) per girder, × the girder\'s shear distribution factor DF_v (multiple presence as in the distribution factor): "max" / "min" without the dynamic load allowance, "maxIM" / "minIM" with IM = 33 % on the truck or tandem (3.6.2.1). The two-truck reaction case of 3.6.1.3.1 (90 % of two trucks plus the lane at an interior pier) is not included: the end shear envelope of one truck or tandem plus the lane is sent. The owner\'s design load multiplier (if any) is not included. With continuity, at an interior support (a pier) DF_v is the shear factor of the girder at L = ½(L_1 + L_2), the average of the two adjacent spans (AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1, interior reaction of a continuous span; Loads & LLDF tab §ld.pier); at the abutments the span\'s DF_v.',
       'Service totals (load factor 1.0, the sums the bearing module uses): Pdl = DC1 + DC2 + DW; Pll = LL max + PL; PllIM = LL maxIM + PL; Pmin = DC1 + DC2 − UT − UF (permanent DC load only for the slip check: no DW, no utilities, no future utility allowance).',
       `Movement: material prestressed concrete; ${cont ? `one continuous unit of ${f2(X[ns])} ft` : 'each span its own unit (an expansion joint at each pier)'}; bearing fixity is not defined in this app (the point of zero movement is not known) and no coefficient of thermal expansion is an input here: neither is sent. End rotations are not computed by this app and are not sent.`];
     if (ext.length) notes.push(`${ext.join(', ')}: imported demands (a custom table, or demands kept from an earlier version): the live load reaction is not sent (LL null); the entered live load's IM and DF are as entered. Enter P_LL in the bearing module.`);
