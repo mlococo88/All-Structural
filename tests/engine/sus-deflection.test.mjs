@@ -1,0 +1,101 @@
+// Suspension Bridge Deflection Theory (new 2026-12-17): hand checks of the engine (closed forms written out below).
+import assert from 'node:assert/strict';
+import { test } from './harness.mjs';
+import { susEngine } from './sus-source.mjs';
+
+const E = susEngine();
+const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b} (±${tol})`);
+const rel = (a, b, r, what) => close(a, b, Math.abs(b) * r, what);
+// one suspended span, no backstays, (nearly) inextensible cable
+const single = fn => { const m = E.susDefaultModel(); m.geom.sideSusp = false; m.geom.Lb1 = 0; m.geom.Lb2 = 0; m.cable.Ac = 1e9; fn && fn(m); return { m, G: E.susGeom(m) }; };
+
+test('dead load: H_w = wL^2/8f, side-span sag f1 = f(L1/L)^2, chord I', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m);
+  // w = 8.0 + 1.6 = 9.6 kip/ft; H_w = 9.6 x 2000^2 / (8 x 200) = 24,000 kip
+  close(G.Hw, 24000, 1e-9, 'H_w');
+  // f1 = 200 (750/2000)^2 = 28.125 ft
+  close(G.sS1.f, 28.125, 1e-12, 'f1');
+  // I = 100 x 100/200 x (12 x 25)^2 = 50 x 90,000 = 4,500,000 in^4; EI = 29,000 x 4.5e6/144 = 906,250,000 kip-ft^2
+  close(G.I, 4.5e6, 1e-6, 'I'); close(G.EI, 906250000, 1e-3, 'EI');
+  // lambda = sqrt(906.25e6 / 24,000) = 194.32 ft
+  close(G.lam, 194.3204, 1e-3, 'lambda');
+});
+
+test('Green\'s function of M\'\' - c^2 M = -delta against a fine finite-difference solve; reciprocity integrals', () => {
+  const c = 0.01, L = 1000, a = 300, N = 4000, h = L / N, n = N - 1, lo = 1 / h / h, di = -2 / h / h - c * c, b = new Array(n).fill(0);
+  b[Math.round(a / h) - 1] = -1 / h;
+  const cp = [], dp = []; for (let i = 0; i < n; i++) { const bb = di - (i ? lo * cp[i - 1] : 0); cp[i] = lo / bb; dp[i] = (b[i] - (i ? lo * dp[i - 1] : 0)) / bb; }
+  const M = []; for (let i = n - 1; i >= 0; i--) M[i] = dp[i] - (i < n - 1 ? cp[i] * M[i + 1] : 0);
+  for (const x of [100, 300, 700]) rel(E.susG(c, L, x, a), M[Math.round(x / h) - 1], 1e-5, 'G at x = ' + x);
+  // closed form at x = a = 300: sinh(7) sinh(3)/(0.01 sinh(10)) = 49.876 kip-ft per kip
+  rel(E.susG(c, L, 300, 300), Math.sinh(7) * Math.sinh(3) / (0.01 * Math.sinh(10)), 1e-12, 'G(a,a) closed form');
+  // int_0^L G(x,a) da = U(x) and int U = susUint (numerical, midpoint rule)
+  let s = 0; for (let i = 0; i < 20000; i++) s += E.susG(c, L, 400, (i + 0.5) * L / 20000) * L / 20000;
+  rel(E.susU(c, L, 400), s, 1e-7, 'U');
+  // no overflow for a stiff, tight cable (cL = 700)
+  assert.ok(isFinite(E.susG(0.7, 1000, 500, 500)) && E.susG(0.7, 1000, 500, 500) > 0, 'G finite at cL = 700');
+});
+
+test('uniform load over the whole span, inextensible cable: the cable takes it all (h = pL^2/8f, M = 0)', () => {
+  const { m, G } = single();
+  const r = E.susSolve(m, G, [{ t: 'w', X1: G.sMain.x0, X2: G.sMain.x0 + G.L, w: 0.64 }]);
+  // h = 0.64 x 2000^2/(8 x 200) = 1,600 kip
+  rel(r.h, 1600, 1e-6, 'h');
+  assert.ok(Math.max(...r.spans[0].M.map(Math.abs)) < 2, 'truss moment ~ 0 (vs M0 = 320,000 kip-ft)');
+});
+
+test('elastic theory, point load at midspan, one span, inextensible cable: h = 25PL/128f', () => {
+  const { m, G } = single();
+  const P = 100, r = E.susElastic(m, G, [{ t: 'P', X: G.sMain.x0 + G.L / 2, P }], { N: 2000 });
+  // h = int M0 y dx / int y^2 dx = (5fPL^2/48)/(8f^2 L/15) = 25 x 100 x 2000/(128 x 200) = 195.3125 kip
+  rel(r.h, 195.3125, 2e-4, 'h');
+  // M at midspan = PL/4 - h f = 50,000 - 195.3125 x 200 = 10,937.5 kip-ft
+  rel(E.susValAt(r, 'main', 1000, 'M'), 10937.5, 2e-3, 'M at midspan');
+});
+
+test('deflection theory tends to the elastic theory as the truss gets very stiff', () => {
+  const m = E.susDefaultModel(); m.truss.mode = 'I'; m.truss.I = 1e13; const G = E.susGeom(m);
+  const L = [{ t: 'P', X: 900, P: 100 }, { t: 'w', X1: 800, X2: 1500, w: 1 }];
+  const d = E.susSolve(m, G, L), e = E.susElastic(m, G, L, { N: 800 });
+  rel(d.h, e.h, 1e-3, 'h'); rel(E.susValAt(d, 'main', 200, 'M'), E.susValAt(e, 'main', 200, 'M'), 1e-4, 'M');
+});
+
+test('deflection theory gives less truss moment than elastic theory (flexible truss)', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), L = [{ t: 'P', X: G.L1 + 500, P: 100 }];
+  const d = E.susSolve(m, G, L), e = E.susElastic(m, G, L);
+  assert.ok(E.susValAt(d, 'main', 500, 'M') < E.susValAt(e, 'main', 500, 'M'), 'deflection theory moment smaller');
+  // equilibrium: M = M0 - h y - H v at every grid point
+  const s = d.spans.find(x => x.key === 'main'); s.x.forEach((x, i) => close(s.M[i], s.M0[i] - d.h * s.y[i] - d.H * s.v[i], 1e-6, 'M at x = ' + x));
+});
+
+test('influence lines = the solution with H held fixed (linearized), loads in the main and a side span', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), ctx = E.susILctx(m, G, G.Hw), P = 1e-3;
+  for (const X of [300, 1200]) {
+    const r = E.susSolve(m, G, [{ t: 'P', X, P }], { Hfix: true });
+    rel(E.susIL(ctx, 'h', 'main', 0, X) * P, r.h, 1e-9, 'h, load at ' + X);
+    rel(E.susIL(ctx, 'M', 'main', 500, X) * P, E.susValAt(r, 'main', 500, 'M'), 1e-9, 'M, load at ' + X);
+    rel(E.susIL(ctx, 'v', 'main', 500, X) * P, E.susValAt(r, 'main', 500, 'v'), 1e-9, 'v, load at ' + X);
+  }
+});
+
+test('temperature: a warmer cable pulls less (h < 0) and equal and opposite for small changes', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m);
+  const p = E.susSolve(m, G, [], { dt: 10 }), n = E.susSolve(m, G, [], { dt: -10 });
+  assert.ok(p.h < 0 && n.h > 0, 'signs'); rel(-p.h, n.h, 0.01, 'symmetry');
+});
+
+test('hanger reaction influence line, continuous beam on rigid supports: 1 at the hanger, area = s', () => {
+  const il = E.susHangerIL(50, 6);
+  close(il.find(p => Math.abs(p.x) < 1e-9).eta, 1, 1e-9, 'ordinate at the hanger');
+  let A = 0; for (let i = 1; i < il.length; i++) A += (il[i].x - il[i - 1].x) * (il[i].eta + il[i - 1].eta) / 2;
+  close(A, 50, 0.05, 'area');
+  // ordinate at 0.5s (midway to the next hanger), infinite continuous beam with equal spans: 0.5 + 2*(0.5^3... ) checked > 0.5
+  const e25 = il.find(p => Math.abs(p.x - 25) < 1e-9).eta; assert.ok(e25 > 0.55 && e25 < 0.65, 'eta(0.5 s) = ' + e25);
+});
+
+test('HL-93 envelope runs, the full theory re-check is close to the linearized value', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), env = E.susEnvelope(m, G, { nPts: 10 });
+  const r = env.rows.find(x => x.sk === 'main' && x.i === 2);
+  assert.ok(r.M.max > 0 && r.M.min < 0, 'signs'); rel(r.M.maxX, r.M.max, 0.05, 'full vs linearized within 5 %');
+  assert.ok(env.h.max > 0, 'h max');
+});
