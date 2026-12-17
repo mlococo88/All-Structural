@@ -31,7 +31,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** engine tests (11 passed); headless page with both strength modes, no page errors; screenshots of the Cable and Hangers tabs checked.
 - **Saved data:** new fields only; older saved projects get the defaults (merge with the default model). Keys unchanged.
 
-## 2026-12-17 — PR: claude/suspension-primer (PRIM: Primer tab)
+## 2026-12-17 — PR #2098: https://github.com/mlococo88/All-Structural/pull/2098 (claude/suspension-primer, PRIM: Primer tab)
 
 - **Where:** new output tab "Primer" (`OT` list, render map key `pri`), function `rPrimer` with helpers `kx` / `kd` (anchor `/* ---------- primer (PRIM, 2026-12-17)`).
 - **What:** a narrative reference written from the engineer's design discussion: parts and load path; cable statics (H, sag ratio, T = H sec φ, tension over the saddle); saddles, towers and unbalanced pull; elastic vs deflection theory, characteristic length, cL charts, the S-shape and the iteration; truss chord / diagonal forces, stringer joints; hangers (local method, socket fatigue); expected agreement with FE; wind (lateral system and chords, Moisseiff–Lienhard, uplift, vortex / flutter, wind tunnels, fairings, ratings); safety factors and NCHRP Report 534; where the cable governs and the saddle (inferred strength, wire bending σ ≈ E r_w / R, lateral pressure, zinc); precedents for modifying towers; references. Rules of thumb are marked as such, with a note to confirm them.
