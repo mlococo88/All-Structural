@@ -426,7 +426,7 @@
      Returns { ll: { Mpos, Mneg, VRpos, VRneg, VLpos, VLneg }, g: { M, VR, VL }, per (the per-lane values used), at (their governing cases),
      withLane (true where the lane-load run is used), applies (any effect kept), over200 [span…] } */
   function vehicleLL(R, run, v, runLane) {
-    const src = v.df === 'one' ? R.fat : R.ll, g = { M: src.gM, VR: src.gVR, VL: src.gVL }, N = R.x.length, sup = R.sup, ns = sup.length - 1;
+    const src = v.df === 'one' ? R.fat : R.ll, g = { M: src.gM, Mn: src.gMn || src.gM, VR: src.gVR, VL: src.gVL }, N = R.x.length, sup = R.sup, ns = sup.length - 1;
     const long = k => k >= 0 && k < ns && sup[k + 1] - sup[k] > 200 + 1e-9, spansAt = x => { const o = []; for (let k = 0; k < ns; k++) if (x >= sup[k] - 1e-6 && x <= sup[k + 1] + 1e-6) o.push(k); return o; };
     const lane = v.cat === 'lane', far = R.x.map(x => spansAt(x).some(long)), big = far.map(b => !lane || b), pier = R.x.map((_, i) => !lane || (!!R.cont && R.region && R.region[i] >= 1));
     // a permit vehicle with the 0.2 klf lane load (runLane; MBE 6A.4.5.4.1): negative moment where continuous, the shear of the pier regions where
@@ -437,7 +437,7 @@
     ['Mmax', 'Mmin', 'VRmax', 'VRmin', 'VLmax', 'VLmin'].forEach(key => { per[key] = []; at[key] = []; wl[key] = [];
       for (let i = 0; i < N; i++) { const L = useL(key, i), q = L ? runLane : run; per[key].push(q.perLane[key][i]); at[key].push(q.at ? q.at[key][i] : null); wl[key].push(L); } });
     const mk = (key, gk, keep) => per[key].map((val, i) => (keep(i) ? g[gk][i] * val : 0));
-    const ll = { Mpos: mk('Mmax', 'M', i => big[i]), Mneg: mk('Mmin', 'M', i => !lane || big[i] || !!R.cont), VRpos: mk('VRmax', 'VR', i => big[i] || pier[i]), VRneg: mk('VRmin', 'VR', i => big[i] || pier[i]),
+    const ll = { Mpos: mk('Mmax', 'M', i => big[i]), Mneg: mk('Mmin', 'Mn', i => !lane || big[i] || !!R.cont), VRpos: mk('VRmax', 'VR', i => big[i] || pier[i]), VRneg: mk('VRmin', 'VR', i => big[i] || pier[i]),
       VLpos: mk('VLmax', 'VL', i => big[i] || pier[i]), VLneg: mk('VLmin', 'VL', i => big[i] || pier[i]) };
     const over200 = []; for (let k = 0; k < ns; k++) if (long(k)) over200.push(k + 1);
     return { ll, g, per, at, withLane: wl, applies: !lane || !!R.cont || over200.length > 0, over200 };
