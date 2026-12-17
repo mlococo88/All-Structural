@@ -14,6 +14,8 @@
 // added and the dimensions flagged, every other entity identical (fixlog/steel-bridge.md LDRA).
 // SBLTB (2026-12-08, F_yr of LTB 0.5F_yc): re-recorded; 256 entries change, all LTB sketches of the built-in project (interior 128, exterior 128:
 // the F_nc–L_b curve and L_r it draws); every other drawing identical.
+// SHLL-1 (2026-12-17, #2094, LLDF at the piers): re-recorded; 2 entries change, the built-in project's LTB sketches at x = 144 and 222 ft
+// (pier-region rows: the positive LL+IM moment they print now takes the span's g_M); every other drawing identical.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
