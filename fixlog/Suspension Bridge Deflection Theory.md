@@ -38,7 +38,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Result change:** none (display only; no computed value or saved data touched). The page uses the project's sag ratio and cL where it quotes them.
 - **How verified:** `node tests/check-syntax.mjs`; headless page, Primer tab opened, no page errors; screenshots checked.
 
-## 2026-12-17 — PR: claude/suspension-reactions (RXN: tower, side bent and anchorage reactions)
+## 2026-12-17 — PR #2099: https://github.com/mlococo88/All-Structural/pull/2099 (claude/suspension-reactions, RXN: tower, side bent and anchorage reactions)
 
 - **Where:** engine `susReactions` (anchor `/* Reactions (RXN, 2026-12-17)`); UI `rxnTable`, `rxnSteps`, card "Reactions at the towers, side bents and anchorages" on the Cable tab (id `cabRxn`), Summary lines, Report §7.
 - **Before:** no reactions. **After** (one cable, unfactored):
