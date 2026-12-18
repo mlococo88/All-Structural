@@ -62,7 +62,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** engine tests (14 passed); headless page with e = 6 ft and both webs, no page errors; screenshots of the Truss members, Hangers and Elevation tabs checked.
 - **Saved data:** new fields only (defaults merged into older saves); keys unchanged.
 
-## 2026-12-17 — PR: claude/suspension-animation (ANIM: truck animation and force contours)
+## 2026-12-17 — PR #2101: https://github.com/mlococo88/All-Structural/pull/2101 (claude/suspension-animation, ANIM: truck animation and force contours)
 
 - **Where:** Elevation & truck tab: Play / Pause button and speed (150 / 400 / 900 ft/s, wraps at the end), "colour by force" checkbox; helpers `ramp`, `tAt`, `MAt`, `cabSlope`, `contourScales`, `colorBar`, `contourLegend`, `ANIM` / `stopAnim` (anchor `/* force contours on the elevation (ANIM, 2026-12-17) */`); `elevSVG` draws the cable, hangers and truss chords in colour when the box is ticked.
 - **What is coloured** (display of existing results, no new calculation): cable T = H·sec φ with H = H_w + h of the position and the dead-load slopes; hanger = w_d·s + (h·k + H·M/EI)·s (the existing smeared pull); chords top = −M/d, bottom = +M/d. Colour scales fixed for the run: dead load to dead load + the largest envelope effects (or the current case if larger).
