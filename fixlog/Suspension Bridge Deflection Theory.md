@@ -49,7 +49,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** engine tests (12 passed); headless page, no page errors; Cable tab screenshot checked.
 - **Saved data:** unchanged.
 
-## 2026-12-17 — PR: claude/suspension-hanger-geometry (HGEO: roadway profile and hanger lengths; TMEM: truss panel geometry and member forces)
+## 2026-12-17 — PR #2100: https://github.com/mlococo88/All-Structural/pull/2100 (claude/suspension-hanger-geometry, HGEO: roadway profile and hanger lengths; TMEM: truss panel geometry and member forces)
 
 - **HGEO — where:** engine `susDeckZ`, `susCableY` (the UI `cableElev` now calls it), `susHangerGeom` (anchor `/* Hanger geometry (HGEO, 2026-12-17)`); inputs Geometry tab "Roadway profile" (`geom.vc`) and "Hangers" (`geom.ec`, `geom.ed`, `geom.sock`, `geom.hmin`); Hangers tab card "Hanger geometry and lengths" (id `hngGeo`), Summary, Report §1 and §8; Elevation drawing puts the truss, hangers, lane and axles on the profile.
   - Roadway: one parabola from the left side-span end to the right one, z = 4eX(L_T − X)/L_T², datum = roadway at the side-span ends (h_T, h_A are now described as heights above that datum; values unchanged, level by default e = 0).
