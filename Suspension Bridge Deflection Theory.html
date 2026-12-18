@@ -161,13 +161,15 @@ function susDefaultModel() {
       hT: 210,                                 // cable at the tower saddles, above the deck (ft)
       hA1: 20, hA2: 20,                        // cable at the side-span ends (side bents), above the deck (ft)
       Lb1: 150, db1: 60, Lb2: 150, db2: 60,    // backstays: horizontal length and drop to the anchorage (ft)
-      s: 50                                    // hanger spacing (ft)
+      s: 50,                                   // hanger spacing (ft)
+      vc: 0,                                   // roadway vertical curve: crest rise at mid-length above the side-span ends (ft; HGEO)
+      ec: 1.5, ed: 0, sock: 0, hmin: 15        // hanger pins below the cable / below the roadway, socket deduction, short-hanger flag (ft; HGEO)
     },
     cable: { Ac: 400, Ec: 28000, wc: 1.6, omega: SUS_OMEGA_DEF,
       str: { mode: 'wires', nW: 13250, dW: 0.196, fu: 220, F: 0, loss: 0, SFmin: 2.5 } },   // breaking strength (SFC, 2026-12-17)
     hanger: { mode: 'A586', dia: '2', parts: 4, MBS: 0, SFmin: 3.0 },
     deck: { wd: 8.0 },                         // suspended dead load carried by this cable, without the cable (kip/ft)
-    truss: { mode: 'chords', At: 100, Ab: 100, d: 25, I: 4.5e6, E: 29000, sideRatio: 1.0, panel: 25 },
+    truss: { mode: 'chords', At: 100, Ab: 100, d: 25, I: 4.5e6, E: 29000, sideRatio: 1.0, panel: 25, type: 'pratt' },
     live: { type: 'HL93', DF: 1.0, IM: 33, lane: 0.64, Pm: 18, Pv: 26, axles: [8, 32, 32], sp: [14, 14], spMax: 30, imAll: false },
     temp: { dt: 0 },
     il: { Hmode: 'full', nPts: 20 },                     // 'dl' = Hw, 'full' = Hw + h (lane on every suspended span)
@@ -621,6 +623,82 @@ function susCable(m, G, env) {
   rows.forEach(r => { r.fD = r.TD / m.cable.Ac; r.fL = r.TL / m.cable.Ac; r.fT = r.TT / m.cable.Ac; });
   return { H0, hmax, ht, rows };
 }
+/* Hanger geometry (HGEO, 2026-12-17). Elevations in ft above the roadway datum = the roadway at the side-span ends (side bents).
+   Roadway: one parabolic vertical curve from the left side-span end to the right one, rise vc at mid-length (crest +, sag -).
+   Cable: the dead-load parabola of each span on its chord. Hangers at spacing s, symmetric about each suspended span's midpoint. */
+function susDeckZ(m, G, X) { const T = G.Xend, e = +m.geom.vc || 0; return X <= 0 || X >= T ? 0 : 4 * e * X * (T - X) / (T * T); }
+function susCableY(m, G, X) {
+  const g = m.geom;
+  if (X < 0) return g.hA1 - g.db1 * (-X) / (g.Lb1 || 1);
+  if (X > G.Xend) return g.hA2 - g.db2 * (X - G.Xend) / (g.Lb2 || 1);
+  if (X <= G.L1) { const sp = G.sS1, y = g.sideSusp ? 4 * sp.f * X * (sp.L - X) / (sp.L * sp.L) : 0; return g.hA1 + G.tanA1 * X - y; }
+  if (X <= G.L1 + G.L) { const x = X - G.L1; return g.hT - 4 * G.f * x * (G.L - x) / (G.L * G.L); }
+  const x = X - G.L1 - G.L, sp = G.sS2, y = g.sideSusp ? 4 * sp.f * x * (sp.L - x) / (sp.L * sp.L) : 0; return g.hT - G.tanA2 * x - y;
+}
+function susHangerGeom(m, G) {
+  const g = m.geom, s = +g.s, out = [];
+  if (!(s > 0)) return { rows: out, min: null };
+  G.spans.forEach(sp => {
+    const k0 = Math.ceil((1e-6 - sp.L / 2) / s), k1 = Math.floor((sp.L / 2 - 1e-6) / s);
+    for (let k = k0; k <= k1; k++) {
+      const x = sp.L / 2 + k * s, X = sp.x0 + x, yc = susCableY(m, G, X), zd = susDeckZ(m, G, X);
+      const gap = yc - zd, pin = (yc - g.ec) - (zd - g.ed), rope = pin - (+g.sock || 0);
+      out.push({ span: sp.name, sk: sp.key, x, X, frac: x / sp.L, yc, zd, gap, pin, rope, short: rope < (+g.hmin || 0) });
+    }
+  });
+  const min = out.reduce((b, r) => (!b || r.rope < b.rope ? r : b), null);
+  return { rows: out, min, nShort: out.filter(r => r.short).length, bad: out.filter(r => !(r.rope > 0)).length };
+}
+
+/* Stiffening truss members (TMEM, 2026-12-17). Each span: n = round(L/p) equal panels of p_n = L/n, depth d, nodes U_i (top) and L_i (bottom).
+   Diagonals: 'pratt' slope down toward midspan (U_i-L_i+1 in the left half, L_i-U_i+1 in the right half), verticals at every node;
+   'warren' alternate direction panel by panel (L_0-U_1 first), with verticals (panel-point load only).
+   Method of sections with the deflection-theory truss moment M and shear V (truss as a deep beam):
+     diagonal down-right (U_i-L_i+1): top chord = -M(x_i+1)/d, bottom chord = +M(x_i)/d, diagonal = +V/sin(theta);
+     diagonal up-right (L_i-U_i+1):   top chord = -M(x_i)/d,   bottom chord = +M(x_i+1)/d, diagonal = -V/sin(theta);
+   V at the panel's mid-length. Pratt vertical at L_j = -(V of the panel whose diagonal ends at L_j), x the sign of that diagonal. */
+function susTrussLayout(m, G) {
+  const t = m.truss, d = t.mode === 'chords' ? +t.d : NaN, p0 = +t.panel;
+  return G.spans.map(sp => {
+    const n = Math.max(2, Math.round(sp.L / p0)), p = sp.L / n, sin = d / Math.sqrt(d * d + p * p), panels = [];
+    for (let i = 0; i < n; i++) {
+      let dir; if (t.type === 'warren') dir = i % 2 === 0 ? 'ur' : 'dr'; else dir = (i + 0.5) * p < sp.L / 2 ? 'dr' : 'ur';
+      panels.push({ i, dir, x0: i * p, x1: (i + 1) * p, xm: (i + 0.5) * p });
+    }
+    return { sk: sp.key, name: sp.name, L: sp.L, n, p, d, sin, len: Math.sqrt(d * d + p * p), panels };
+  });
+}
+function susMembers(m, G, ctx, o) {
+  o = o || {};
+  const lay = susTrussLayout(m, G), out = [];
+  const lin = (a, e) => a >= 0 ? { max: a * e.max, min: a * e.min } : { max: a * e.min, min: a * e.max };
+  lay.forEach(Ly => {
+    if (!(Ly.d > 0)) return;
+    const Mn = [], Vp = [];
+    for (let j = 0; j <= Ly.n; j++) { const x = j * Ly.p; Mn.push(j === 0 || j === Ly.n ? { max: 0, min: 0, x } : Object.assign(susEnvAt(m, G, ctx, 'M', Ly.sk, x, o), { x })); }
+    Ly.panels.forEach(P => Vp.push(Object.assign(susEnvAt(m, G, ctx, 'V', Ly.sk, P.xm, o), { x: P.xm })));
+    const mem = [];
+    Ly.panels.forEach(P => {
+      const i = P.i, dr = P.dir === 'dr';
+      const jt = dr ? i + 1 : i, jb = dr ? i : i + 1;
+      mem.push({ id: 'U' + i + '-U' + (i + 1), type: 'Top chord', i, a: -1 / Ly.d, q: 'M', at: jt, x: jt * Ly.p, ...lin(-1 / Ly.d, Mn[jt]) });
+      mem.push({ id: 'L' + i + '-L' + (i + 1), type: 'Bottom chord', i, a: 1 / Ly.d, q: 'M', at: jb, x: jb * Ly.p, ...lin(1 / Ly.d, Mn[jb]) });
+      const ad = (dr ? 1 : -1) / Ly.sin;
+      mem.push({ id: dr ? 'U' + i + '-L' + (i + 1) : 'L' + i + '-U' + (i + 1), type: 'Diagonal', i, a: ad, q: 'V', at: i, x: P.xm, dir: P.dir, ...lin(ad, Vp[i]) });
+    });
+    for (let j = 1; j < Ly.n; j++) {
+      const left = Ly.panels[j - 1], right = Ly.panels[j];
+      if (m.truss.type === 'warren') { mem.push({ id: 'U' + j + '-L' + j, type: 'Vertical', i: j, local: true, max: 0, min: 0, x: j * Ly.p }); continue; }
+      // Pratt: the diagonal ending at L_j is the left panel's (down-right) or the right panel's (up-right)
+      const src = left.dir === 'dr' && right.dir === 'ur' ? null : left.dir === 'dr' ? { P: left, a: -1 } : { P: right, a: 1 };
+      if (!src) { mem.push({ id: 'U' + j + '-L' + j, type: 'Vertical', i: j, local: true, max: 0, min: 0, x: j * Ly.p }); continue; }
+      mem.push({ id: 'U' + j + '-L' + j, type: 'Vertical', i: j, a: src.a, q: 'V', at: src.P.i, x: j * Ly.p, ...lin(src.a, Vp[src.P.i]) });
+    }
+    out.push({ ...Ly, Mn, Vp, members: mem });
+  });
+  return out;
+}
+
 /* Reactions (RXN, 2026-12-17): cable forces on the tower saddles, side bents and anchorages, and stiffening-truss end reactions.
    Cable: at a support the cable changes slope; the support takes H x (slope in - slope out) vertically. With H equal in every span
    (towers free longitudinally) the net horizontal force on a tower is zero; the anchorage takes H. Slopes are the dead-load cable
@@ -717,12 +795,17 @@ function susStrength(m, G, cab, hng) {
       { t: 'Spans and sag', f: [
         ['geom.L', 'Main span, L', 'ft'], ['geom.L1', 'Left side span, L₁', 'ft'], ['geom.L2', 'Right side span, L₂', 'ft'], ['geom.f', 'Main span sag, f', 'ft'],
         ['geom.sideSusp', 'Side spans', '', 'sel', [[true, 'Suspended (hangers, truss on the cable)'], [false, 'Not suspended (straight backstay cable)']]]] },
-      { t: 'Towers and cable ends (elevations above the deck)', f: [
-        ['geom.hT', 'Cable at the tower saddles, h_T', 'ft'], ['geom.hA1', 'Cable at the left side-span end, h_A1', 'ft'], ['geom.hA2', 'Cable at the right side-span end, h_A2', 'ft']] },
+      { t: 'Towers and cable ends (heights above the roadway at the side-span ends)', f: [
+        ['geom.hT', 'Cable at the tower saddles, h_T', 'ft'], ['geom.hA1', 'Cable at the left side-span end, h_A1', 'ft'], ['geom.hA2', 'Cable at the right side-span end, h_A2', 'ft']],
+        note: 'Heights above the roadway at the side-span ends (the datum for the roadway profile).' },
       { t: 'Backstays (side-span end to anchorage)', f: [
         ['geom.Lb1', 'Left backstay, horizontal length', 'ft'], ['geom.db1', 'Left backstay, drop', 'ft'], ['geom.Lb2', 'Right backstay, horizontal length', 'ft'], ['geom.db2', 'Right backstay, drop', 'ft']],
         note: 'Enter 0 for no backstay (cable anchored at the side-span end). Backstays carry no load; they enter the cable-length term L_s only.' },
-      { t: 'Hangers', f: [['geom.s', 'Hanger spacing, s', 'ft']] }] },
+      { t: 'Roadway profile', f: [['geom.vc', 'Vertical curve: rise at mid-length, e', 'ft']],
+        note: 'One parabolic vertical curve from the left side-span end to the right one, continuous over the three spans; e is the roadway at mid-length above the side-span ends (crest +, sag −; 0 = level). The heights h_T, h_A above are measured from the roadway at the side-span ends. The truss is built to the profile, so the profile changes the hanger lengths, not the deflection-theory forces.' },
+      { t: 'Hangers', f: [['geom.s', 'Hanger spacing, s', 'ft'], ['geom.ec', 'Upper pin below the cable centerline, e_c', 'ft'], ['geom.ed', 'Lower pin below the roadway profile, e_d', 'ft'],
+        ['geom.sock', 'Deduction for sockets / clevises (both ends)', 'ft'], ['geom.hmin', 'Flag hangers shorter than', 'ft']],
+        note: 'Hangers are placed at s, symmetric about each suspended span\'s midpoint. e_c: cable band pin below the cable centerline (cable radius + band); e_d: truss pin below the roadway (negative if above). Rope length = pin-to-pin − deduction.' }] },
     { tab: 'cab', name: 'Cable & dead load', cards: [
       { t: 'Main cable (one cable)', f: [['cable.Ac', 'Cable steel area, A_c', 'in²'], ['cable.Ec', 'Cable modulus, E_c', 'ksi'], ['cable.wc', 'Cable weight (with wrapping, bands)', 'kip/ft']] },
       { t: 'Suspended dead load on this cable', f: [['deck.wd', 'Deck, floor, truss, w_d', 'kip/ft']],
@@ -746,8 +829,9 @@ function susStrength(m, G, cab, hng) {
         ['truss.mode', 'Stiffness from', '', 'sel', [['chords', 'Chord areas and depth'], ['I', 'Moment of inertia entered']]],
         ['truss.At', 'Top chord area, A_t', 'in²', 'num', 'chords'], ['truss.Ab', 'Bottom chord area, A_b', 'in²', 'num', 'chords'],
         ['truss.d', 'Depth between chord centroids, d', 'ft'], ['truss.I', 'Moment of inertia, I', 'in⁴', 'num', 'I'],
-        ['truss.E', 'Modulus, E', 'ksi'], ['truss.sideRatio', 'Side-span truss I ÷ main-span I', ''], ['truss.panel', 'Panel length (diagonal angle)', 'ft']],
-        note: 'Chord areas: I = A_t·A_b/(A_t + A_b)·d², the chords\' own moments of inertia and the web neglected. Each span\'s truss is simply supported (hinged at the towers and the side-span ends).' }] },
+        ['truss.E', 'Modulus, E', 'ksi'], ['truss.sideRatio', 'Side-span truss I ÷ main-span I', ''], ['truss.panel', 'Panel length, p', 'ft'],
+        ['truss.type', 'Web', '', 'sel', [['pratt', 'Pratt: verticals, diagonals sloping down toward midspan'], ['warren', 'Warren with verticals: diagonals alternate']]]],
+        note: 'Panels: each span is divided into round(L/p) equal panels (Truss members tab). Chord areas: I = A_t·A_b/(A_t + A_b)·d², the chords\' own moments of inertia and the web neglected. Each span\'s truss is simply supported (hinged at the towers and the side-span ends).' }] },
     { tab: 'll', name: 'Live load', cards: [
       { t: 'Vehicle', f: [
         ['live.type', 'Live load', '', 'sel', [['HL93', 'HL-93: design truck + lane (AASHTO LRFD 3.6.1.2)'], ['HS20', 'HS20-44 lane loading (uniform + concentrated)'], ['custom', 'Custom truck + uniform lane']]],
@@ -812,14 +896,14 @@ function susStrength(m, G, cab, hng) {
   }
 
   /* ---------- computing ---------- */
-  let G = null, CASE = null, EL = null, ENV = null, HNG = null, CAB = null, STR = null, RXN = null, envTimer = null, envStale = true;
+  let G = null, CASE = null, EL = null, ENV = null, HNG = null, CAB = null, STR = null, RXN = null, HG = null, envTimer = null, envStale = true;
   function recalc(envToo) {
     G = susGeom(M);
     if (!G.ok) { $('errBox').innerHTML = '<div class="alert err"><b>Check the inputs:</b> ' + G.errors.map(esc).join(' ') + '</div>'; $('out').innerHTML = ''; return; }
     $('errBox').innerHTML = '';
     clampView();
     solveCase();
-    HNG = susHanger(M, G);
+    HNG = susHanger(M, G); HG = susHangerGeom(M, G);
     CAB = susCable(M, G, ENV); STR = susStrength(M, G, CAB, HNG); RXN = susReactions(M, G, ENV);
     if (envToo) { envStale = true; scheduleEnv(); }
     render();
@@ -845,7 +929,7 @@ function susStrength(m, G, cab, hng) {
   $('bRerun').addEventListener('click', () => { envStale = true; scheduleEnv(); });
 
   /* ---------- output tabs ---------- */
-  const OT = [['sum', 'Summary'], ['elev', 'Elevation & truck'], ['il', 'Influence lines'], ['env', 'Truss envelope'], ['cab', 'Cable'], ['hng', 'Hangers'], ['calc', 'Calculations'], ['rpt', 'Report'], ['pri', 'Primer']];
+  const OT = [['sum', 'Summary'], ['elev', 'Elevation & truck'], ['il', 'Influence lines'], ['env', 'Truss envelope'], ['cab', 'Cable'], ['hng', 'Hangers'], ['mem', 'Truss members'], ['calc', 'Calculations'], ['rpt', 'Report'], ['pri', 'Primer']];
   $('tabBar').innerHTML = OT.map(t => '<button type="button" role="tab" data-ot="' + t[0] + '" aria-selected="' + (t[0] === UI.outTab) + '">' + esc(t[1]) + '</button>').join('');
   $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-ot]'); if (!b) return; UI.outTab = b.dataset.ot; saveUI(); document.querySelectorAll('#tabBar button').forEach(x => x.setAttribute('aria-selected', x === b)); render(); $('outputPanel').scrollTop = 0; });
   $('out').addEventListener('click', e => {
@@ -861,12 +945,13 @@ function susStrength(m, G, cab, hng) {
   function render() {
     if (!G || !G.ok) return;
     const t = UI.outTab, out = $('out');
-    const f = { sum: rSum, elev: rElev, il: rIL, env: rEnv, cab: rCab, hng: rHng, calc: rCalc, rpt: rRpt, pri: rPrimer }[t] || rSum;
+    const f = { sum: rSum, elev: rElev, il: rIL, env: rEnv, cab: rCab, hng: rHng, mem: rMem, calc: rCalc, rpt: rRpt, pri: rPrimer }[t] || rSum;
     const keepScroll = $('outputPanel').scrollTop;
     out.innerHTML = '<div class="pane printMe">' + f() + '</div>';
     $('outputPanel').scrollTop = keepScroll;
     if (t === 'elev') wireElev();
     if (t === 'il') wireIL();
+    if (t === 'mem') wireMem();
   }
 
   /* ---------- SVG helpers ---------- */
@@ -914,18 +999,12 @@ function susStrength(m, G, cab, hng) {
   const gptsSpans = (res, key, sc) => (res ? res.spans : []).map(s => s.x.map((x, i) => [s.x0 + x, s[key][i] * (sc || 1)]));
 
   /* ---------- elevation ---------- */
-  function cableElev(X) {
-    const g = M.geom;
-    if (X < 0) return g.hA1 - g.db1 * (-X) / (g.Lb1 || 1);
-    if (X > G.Xend) return g.hA2 - g.db2 * (X - G.Xend) / (g.Lb2 || 1);
-    if (X <= G.L1) { const x = X, sp = G.sS1, y = g.sideSusp ? 4 * sp.f * x * (sp.L - x) / (sp.L * sp.L) : 0; return g.hA1 + G.tanA1 * x - y; }
-    if (X <= G.L1 + G.L) { const x = X - G.L1, y = 4 * G.f * x * (G.L - x) / (G.L * G.L); return g.hT - y; }
-    const x = X - G.L1 - G.L, sp = G.sS2, y = g.sideSusp ? 4 * sp.f * x * (sp.L - x) / (sp.L * sp.L) : 0; return g.hT - G.tanA2 * x - y;
-  }
+  function cableElev(X) { return susCableY(M, G, X); }
+  const deckZ = X => susDeckZ(M, G, X);
   function vAt(X) { const s = CASE.spans.find(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9); if (!s) return 0; return susValAt(CASE, s.key, X - s.x0, 'v'); }
   function elevSVG() {
     const g = M.geom, xm = xmap(), ve = +UI.ve || 3, d = M.truss.mode === 'chords' ? +M.truss.d : Math.max(10, G.L / 100);
-    const top = Math.max(g.hT, g.hA1, g.hA2) + 25, bot = -d - 70;
+    const top = Math.max(g.hT, g.hA1, g.hA2, (+g.vc || 0)) + 25, bot = Math.min(0, +g.vc || 0) - d - 70;
     const sy = xm.sx * ve, H = Math.max(160, (top - bot) * sy + 30);
     const Y = e => 12 + (top - e) * sy;
     let vmax = 0; CASE.spans.forEach(s => s.v.forEach(v => { vmax = Math.max(vmax, Math.abs(v)); }));
@@ -943,7 +1022,7 @@ function susStrength(m, G, cab, hng) {
       let p = '';
       spans.forEach(sp => {
         const N = 80, tp = [], bt = [];
-        for (let i = 0; i <= N; i++) { const X = sp.x0 + sp.L * i / N, dv = def ? vAt(X) * ex : 0; tp.push(xm.X(X).toFixed(1) + ',' + Y(-dv).toFixed(1)); bt.push(xm.X(X).toFixed(1) + ',' + Y(-d - dv).toFixed(1)); }
+        for (let i = 0; i <= N; i++) { const X = sp.x0 + sp.L * i / N, dv = (def ? vAt(X) * ex : 0) - deckZ(X); tp.push(xm.X(X).toFixed(1) + ',' + Y(-dv).toFixed(1)); bt.push(xm.X(X).toFixed(1) + ',' + Y(-d - dv).toFixed(1)); }
         p += '<polygon points="' + tp.concat(bt.reverse()).join(' ') + '" fill="' + col + '" fill-opacity="' + op + '" stroke="' + col + '" stroke-width="1"/>';
       });
       if (!g.sideSusp) [[0, G.L1], [G.L1 + G.L, G.Xend]].forEach(r => { p += '<rect x="' + xm.X(r[0]) + '" y="' + Y(0) + '" width="' + (xm.X(r[1]) - xm.X(r[0])) + '" height="' + (Y(-6) - Y(0)) + '" fill="#E2E8F0" stroke="#94A3B8"/>'; });
@@ -953,15 +1032,15 @@ function susStrength(m, G, cab, hng) {
     // hangers (deformed), from each tower outward
     const hang = [];
     G.spans.forEach(sp => { for (let x = sp.L / 2 - Math.floor(sp.L / 2 / g.s) * g.s; x < sp.L - 1e-6; x += g.s) if (x > 1e-6) hang.push(sp.x0 + x); });
-    hang.forEach(X => { const dv = vAt(X) * ex; s += '<line x1="' + xm.X(X) + '" x2="' + xm.X(X) + '" y1="' + Y(cableElev(X) - dv) + '" y2="' + Y(-dv) + '" stroke="#0F766E" stroke-width="0.7" opacity="0.7"/>'; });
+    hang.forEach(X => { const dv = vAt(X) * ex; s += '<line x1="' + xm.X(X) + '" x2="' + xm.X(X) + '" y1="' + Y(cableElev(X) - dv) + '" y2="' + Y(deckZ(X) - dv) + '" stroke="#0F766E" stroke-width="0.7" opacity="0.7"/>'; });
     // cable, undeformed (faint) and deformed
     const cab = def => { const pts = []; const xa = -(+g.Lb1 || 0), xb = G.Xend + (+g.Lb2 || 0); for (let i = 0; i <= 400; i++) { const X = xa + (xb - xa) * i / 400, dv = def ? vAt(X) * ex : 0; pts.push(xm.X(X).toFixed(1) + ',' + Y(cableElev(X) - dv).toFixed(1)); } return pts.join(' '); };
     s += '<polyline points="' + cab(false) + '" fill="none" stroke="#99F6E4" stroke-width="2"/>';
     s += '<polyline points="' + cab(true) + '" fill="none" stroke="#0F766E" stroke-width="2.2"/>';
     // lane load
-    CASE.loads.filter(l => l.t === 'w').forEach(l => { const a = Math.max(0, l.X1), b = Math.min(G.Xend, l.X2); s += '<rect x="' + xm.X(a) + '" y="' + (Y(0) - 14) + '" width="' + Math.max(1, xm.X(b) - xm.X(a)) + '" height="7" fill="#7C3AED" fill-opacity=".28" stroke="#7C3AED" stroke-width=".6"/>'; });
+    CASE.loads.filter(l => l.t === 'w').forEach(l => { const a = Math.max(0, l.X1), b = Math.min(G.Xend, l.X2); s += '<rect x="' + xm.X(a) + '" y="' + (Y(deckZ((a + b) / 2)) - 14) + '" width="' + Math.max(1, xm.X(b) - xm.X(a)) + '" height="7" fill="#7C3AED" fill-opacity=".28" stroke="#7C3AED" stroke-width=".6"/>'; });
     // truck axles
-    CASE.loads.filter(l => l.t === 'P').forEach(l => { if (l.X < 0 || l.X > G.Xend) return; const x = xm.X(l.X), y = Y(-vAt(l.X) * ex); s += '<line x1="' + x + '" x2="' + x + '" y1="' + (y - 30) + '" y2="' + (y - 3) + '" stroke="#DC2626" stroke-width="2"/><polygon points="' + (x - 4) + ',' + (y - 9) + ' ' + (x + 4) + ',' + (y - 9) + ' ' + x + ',' + (y - 2) + '" fill="#DC2626"/>'; });
+    CASE.loads.filter(l => l.t === 'P').forEach(l => { if (l.X < 0 || l.X > G.Xend) return; const x = xm.X(l.X), y = Y(deckZ(l.X) - vAt(l.X) * ex); s += '<line x1="' + x + '" x2="' + x + '" y1="' + (y - 30) + '" y2="' + (y - 3) + '" stroke="#DC2626" stroke-width="2"/><polygon points="' + (x - 4) + ',' + (y - 9) + ' ' + (x + 4) + ',' + (y - 9) + ' ' + x + ',' + (y - 2) + '" fill="#DC2626"/>'; });
     // labels
     s += '<text x="' + xm.X(G.L1 + G.L / 2) + '" y="' + (Y(g.hT - G.f) - 8) + '" font-size="11" text-anchor="middle" fill="#0F766E">f = ' + fx(G.f, 1) + ' ft</text>';
     s += '<text x="' + (W - 8) + '" y="' + (H - 8) + '" font-size="10" text-anchor="end" fill="#64748b">vertical scale × ' + fx(ve, 1) + ' · deflections × ' + fx(ex, 0) + '</text>';
@@ -1102,6 +1181,89 @@ function susStrength(m, G, cab, hng) {
     return h;
   }
 
+  /* ---------- truss members (TMEM) ---------- */
+  let MEM = null, MEMkey = null, memTimer = null;
+  function memNeeded() {
+    if (!ENV || M.truss.mode !== 'chords') return;
+    if (MEM && MEMkey === ENV) return;
+    clearTimeout(memTimer);
+    memTimer = setTimeout(() => {
+      const t0 = performance.now();
+      try {
+        const res = susMembers(M, G, ENV.ctx, { tstep: 4 });
+        const dt = +M.temp.dt || 0;
+        if (dt) { const tp = susSolve(M, G, [], { dt, N: 100 }), tn = susSolve(M, G, [], { dt: -dt, N: 100 });
+          res.forEach(Ly => Ly.members.forEach(mb => { if (mb.local) return; const v1 = mb.a * susValAt(tp, Ly.sk, mb.q === 'M' ? mb.at * Ly.p : mb.x, mb.q === 'M' ? 'M' : 'V'), v2 = mb.a * susValAt(tn, Ly.sk, mb.q === 'M' ? mb.at * Ly.p : mb.x, mb.q === 'M' ? 'M' : 'V');
+            mb.tmax = Math.max(v1, v2, 0); mb.tmin = Math.min(v1, v2, 0); })); }
+        MEM = res; MEMkey = ENV; $('autoMsg').textContent = 'Truss member forces up to date (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s).';
+      } catch (err) { MEM = null; $('autoMsg').textContent = 'Member forces failed: ' + err.message; return; }
+      if (UI.outTab === 'mem') render();
+    }, 30);
+    $('autoMsg').innerHTML = '<span class="spin"></span>Calculating truss member forces…';
+  }
+  const mTot = (mb, k) => k === 'max' ? mb.max + (mb.tmax || 0) : mb.min + (mb.tmin || 0);
+  function rMem() {
+    if (M.truss.mode !== 'chords') return '<div class="alert info">Member forces need the truss depth: set "Stiffness from" to chord areas and depth on the Truss input tab.</div>';
+    if (!ENV || !MEM || MEMkey !== ENV) { memNeeded(); return '<div class="alert info"><span class="spin" style="display:inline-block;width:12px;height:12px;border:2px solid #CBD5E1;border-top-color:#1E3A5F;border-radius:50%;animation:sbspin .8s linear infinite;vertical-align:-2px;margin-right:6px"></span>Calculating truss member forces (influence lines at every panel point)…</div>'; }
+    if (!MEM.find(l => l.sk === UI.memSk)) UI.memSk = 'main';
+    const Ly = MEM.find(l => l.sk === UI.memSk), tmp = !!(+M.temp.dt);
+    let h = '<div class="ctl noPrint"><label>Span <select id="memS">' + MEM.map(l => '<option value="' + l.sk + '"' + (l.sk === Ly.sk ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select></label>' +
+      '<label>Show <select id="memF"><option value="all"' + (UI.memF !== 'half' ? ' selected' : '') + '>whole span</option><option value="half"' + (UI.memF === 'half' ? ' selected' : '') + '>left half (symmetric)</option></select></label></div>';
+    const govOf = type => Ly.members.filter(mb => mb.type === type && !mb.local).reduce((b, mb) => { const v = Math.max(mTot(mb, 'max'), -mTot(mb, 'min')); return !b || v > b.v ? { mb, v } : b; }, null);
+    const gT = govOf('Top chord'), gB = govOf('Bottom chord'), gD = govOf('Diagonal'), gV = govOf('Vertical');
+    h += '<div class="tiles">' + tile('Panels', Ly.n + ' × ' + fx(Ly.p, 2) + ' ft', 'd = ' + fx(Ly.d, 2) + ' ft, sin θ = ' + fx(Ly.sin, 4)) +
+      [[gT, 'Top chord'], [gB, 'Bottom chord'], [gD, 'Diagonal'], [gV, 'Vertical']].filter(z => z[0]).map(z => tile(z[1] + ', max', fx(z[0].v, 0) + ' kip', z[0].mb.id + ' (' + fx(mTot(z[0].mb, 'max'), 0) + ' / ' + fx(mTot(z[0].mb, 'min'), 0) + ')')).join('') + '</div>';
+    // drawing
+    const half = UI.memF === 'half', nShow = half ? Math.ceil(Ly.n / 2) : Ly.n, Wd = W, l = 30, r = 30, Hh = 230;
+    const sx = (Wd - l - r) / (nShow * Ly.p), sy = Math.min(sx, (Hh - 70) / Ly.d), X = x => l + x * sx, yT = 40, yB = 40 + Ly.d * sy;
+    const vmax = Math.max(1, ...Ly.members.map(mb => Math.max(Math.abs(mTot(mb, 'max')), Math.abs(mTot(mb, 'min')))));
+    const col = mb => { if (mb.local) return '#94A3B8'; const tmx = mTot(mb, 'max'), cmx = -mTot(mb, 'min'); const v = Math.max(tmx, cmx) / vmax; return tmx >= cmx ? 'rgba(37,99,235,' + (0.25 + 0.75 * v).toFixed(2) + ')' : 'rgba(220,38,38,' + (0.25 + 0.75 * v).toFixed(2) + ')'; };
+    const wid = mb => mb.local ? 1 : 1 + 4 * Math.max(Math.abs(mTot(mb, 'max')), Math.abs(mTot(mb, 'min'))) / vmax;
+    let svg = '<svg viewBox="0 0 ' + Wd + ' ' + Hh + '">';
+    Ly.members.forEach(mb => {
+      let x1, y1, x2, y2; const i = mb.i;
+      if (mb.type === 'Top chord') { x1 = i * Ly.p; x2 = (i + 1) * Ly.p; y1 = y2 = yT; }
+      else if (mb.type === 'Bottom chord') { x1 = i * Ly.p; x2 = (i + 1) * Ly.p; y1 = y2 = yB; }
+      else if (mb.type === 'Vertical') { x1 = x2 = i * Ly.p; y1 = yT; y2 = yB; }
+      else { x1 = i * Ly.p; x2 = (i + 1) * Ly.p; if (mb.dir === 'dr') { y1 = yT; y2 = yB; } else { y1 = yB; y2 = yT; } }
+      if (half && Math.min(x1, x2) >= nShow * Ly.p - 1e-6) return;
+      svg += '<line x1="' + X(x1).toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + X(x2).toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + col(mb) + '" stroke-width="' + wid(mb).toFixed(1) + '" stroke-linecap="round"><title>' + esc(mb.id + ' ' + mb.type + ': ' + fx(mTot(mb, 'max'), 0) + ' / ' + fx(mTot(mb, 'min'), 0) + ' kip') + '</title></line>';
+    });
+    for (let j = 0; j <= nShow; j++) { if (j % Math.max(1, Math.round(nShow / 20)) === 0 || j === nShow) svg += '<text x="' + X(j * Ly.p) + '" y="' + (yT - 8) + '" font-size="9.5" text-anchor="middle" fill="#64748b">U' + j + '</text><text x="' + X(j * Ly.p) + '" y="' + (yB + 16) + '" font-size="9.5" text-anchor="middle" fill="#64748b">L' + j + '</text>'; }
+    [gT, gB, gD].filter(Boolean).forEach(g => { const mb = g.mb; const xm = mb.type === 'Diagonal' ? (mb.i + 0.5) * Ly.p : (mb.i + 0.5) * Ly.p; if (half && xm > nShow * Ly.p) return; const y = mb.type === 'Top chord' ? yT - 20 : mb.type === 'Bottom chord' ? yB + 30 : (yT + yB) / 2; svg += '<text x="' + X(xm) + '" y="' + y + '" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0F172A">' + esc(mb.id) + ' ' + fx(g.v, 0) + '</text>'; });
+    svg += '<polygon points="' + (X(0) - 6) + ',' + (yB + 26) + ' ' + (X(0) + 6) + ',' + (yB + 26) + ' ' + X(0) + ',' + (yB + 18) + '" fill="#475569"/></svg>';
+    h += sec('Truss elevation, ' + Ly.name.toLowerCase() + ': governing member forces (per truss, unfactored)', '<div class="fig">' + svg + '</div><div class="legend"><span><i style="border-color:#2563EB;border-top-width:4px"></i>governed by tension</span><span><i style="border-color:#DC2626;border-top-width:4px"></i>governed by compression</span><span>line weight ∝ largest force</span><span><i style="border-color:#94A3B8"></i>panel-point load only (local)</span></div><p class="note">Hover a member for its forces. Vertical scale exaggerated where the span is long.</p>');
+    // table
+    const rows = Ly.members.filter(mb => !half || mb.x <= nShow * Ly.p + 1e-6).slice().sort((a, b) => a.i - b.i || ['Top chord', 'Bottom chord', 'Diagonal', 'Vertical'].indexOf(a.type) - ['Top chord', 'Bottom chord', 'Diagonal', 'Vertical'].indexOf(b.type));
+    let t = '<div class="tscroll" style="max-height:460px;overflow-y:auto"><table class="tbl"><tr><th class="lft">Member</th><th class="lft">Type</th><th>Length (ft)</th><th>From</th><th>Max tension (kip)</th><th>Max compression (kip)</th>' + (tmp ? '<th>incl. temp. ±</th>' : '') + '</tr>';
+    const gov = new Set([gT, gB, gD, gV].filter(Boolean).map(g => g.mb));
+    rows.forEach(mb => {
+      const len = mb.type === 'Diagonal' ? Ly.len : mb.type === 'Vertical' ? Ly.d : Ly.p;
+      const from = mb.local ? 'panel-point load (local)' : mb.q === 'M' ? 'M at ' + (mb.type === 'Top chord' ? 'L' : 'U') + mb.at + ' (x = ' + fx(mb.at * Ly.p, 1) + ')' : 'V in panel ' + mb.at + '–' + (mb.at + 1);
+      t += '<tr' + (gov.has(mb) ? ' class="gov"' : '') + '><td class="lft">' + esc(mb.id) + '</td><td class="lft">' + mb.type + '</td><td>' + fx(len, 2) + '</td><td>' + from + '</td><td>' + (mb.local ? '—' : fx(Math.max(mTot(mb, 'max'), 0), 0)) + '</td><td>' + (mb.local ? '—' : fx(Math.max(-mTot(mb, 'min'), 0), 0)) + '</td>' + (tmp ? '<td>' + (mb.local ? '—' : fx(mb.tmax || 0, 0) + ' / ' + fx(mb.tmin || 0, 0)) + '</td>' : '') + '</tr>';
+    });
+    t += '</table></div>';
+    h += sec('Member forces (live load' + (tmp ? ' + temperature' : '') + ', per truss, unfactored)', t + stepsHTML(memSteps(Ly, gT, gD)) + asm([
+      'Panels: ' + Ly.n + ' equal panels of ' + fx(Ly.p, 3) + ' ft (round(L/p) with p = ' + fx(+M.truss.panel, 2) + ' ft). Nodes U (top chord) and L (bottom chord) at every panel point; ' + (M.truss.type === 'warren' ? 'Warren web: diagonals alternate direction, starting L0–U1; verticals carry only the load at their panel point.' : 'Pratt web: diagonals slope down toward midspan (tension under gravity load), verticals at every panel point.'),
+      'Forces by the method of sections, with the truss as a deep beam carrying the deflection-theory moment M and shear V: a chord force is ± M / d at the panel point opposite (where the other two cut members meet); a diagonal is ± V / sin θ with V at the panel\'s mid-length. Tension +.',
+      'Live load: for each member, the influence line of M or V at that point (linearized deflection theory, H = ' + fx(ENV.Href, 0) + ' kip), lane on the like-signed parts and the truck at its worst position, × DF and IM, giving the largest tension and the largest compression separately. Full-theory re-solving is done on the ' + go('env', 'Truss envelope') + ' tab only.',
+      'Dead load is carried by the cable (truss swung free under dead load): no dead-load member forces. Panel-point (floor-beam) loads acting directly on verticals and local bending of chords between panel points are not included; neither are secondary stresses or the lateral (wind) chord forces.' + (tmp ? ' Temperature ±' + fx(+M.temp.dt, 0) + ' °F added with the sign that increases each force.' : '')]));
+    return h;
+  }
+  function memSteps(Ly, gT, gD) {
+    const st = [];
+    if (gT) { const mb = gT.mb, e = Ly.Mn[mb.at]; const comp = -mTot(mb, 'min') >= mTot(mb, 'max');
+      st.push(ST.step({ id: 'mem.c', label: 'Governing top chord ' + mb.id + ': moment centre at L' + mb.at + ' (x = ' + fx(mb.at * Ly.p, 1) + ' ft), ' + (comp ? 'max compression' : 'max tension'), sym: 'F', eq: '-\\frac{M}{d}', sub: '-\\frac{' + tn(comp ? e.max : e.min, 0) + '}{' + tnd(Ly.d, 2) + '}', value: comp ? -e.max / Ly.d : -e.min / Ly.d, unit: 'kip', d: 0 })); }
+    if (gD) { const mb = gD.mb, e = Ly.Vp[mb.at], useMax = mb.a > 0 ? mTot(mb, 'max') >= -mTot(mb, 'min') : -mTot(mb, 'min') >= mTot(mb, 'max');
+      st.push(ST.step({ id: 'mem.dsin', label: 'Diagonal angle', sym: '\\sin\\theta', eq: '\\frac{d}{\\sqrt{d^{2} + p^{2}}}', sub: '\\frac{' + tnd(Ly.d, 2) + '}{\\sqrt{' + tnd(Ly.d, 2) + '^{2} + ' + tnd(Ly.p, 3) + '^{2}}}', value: Ly.sin, unit: '', d: 4 }));
+      st.push(ST.step({ id: 'mem.d', label: 'Governing diagonal ' + mb.id + ': panel shear at x = ' + fx(mb.x, 1) + ' ft', sym: 'F', eq: (mb.a > 0 ? '+' : '-') + '\\frac{V}{\\sin\\theta}', sub: (mb.a > 0 ? '+' : '-') + '\\frac{' + tnd(useMax ? e.max : e.min, 1) + '}{' + tnd(Ly.sin, 4) + '}', value: mb.a * (useMax ? e.max : e.min), unit: 'kip', d: 0 })); }
+    return st;
+  }
+  function wireMem() {
+    const a = $('memS'); if (a) a.addEventListener('change', e => { UI.memSk = e.target.value; saveUI(); render(); });
+    const b = $('memF'); if (b) b.addEventListener('change', e => { UI.memF = e.target.value; saveUI(); render(); });
+  }
+
   /* ---------- cable ---------- */
   function rCab() {
     const C = CAB, hm = C.hmax;
@@ -1139,14 +1301,42 @@ function susStrength(m, G, cab, hng) {
     svg += '<path d="' + il.map((p, i) => (i ? 'L' : 'M') + Xp(p.x).toFixed(1) + ' ' + Y(p.eta).toFixed(1)).join('') + '" fill="none" stroke="#1E3A5F" stroke-width="2"/>';
     if (isT && H_.cfg) H_.cfg.off.forEach((o, i) => { const x = H_.cfg.X - H_.cfg.dir * o; if (x < X0 || x > X1) return; svg += '<line x1="' + Xp(x) + '" x2="' + Xp(x) + '" y1="' + (top + 2) + '" y2="' + Y(0) + '" stroke="#DC2626" stroke-width="2"/><text x="' + Xp(x) + '" y="' + (top) + '" font-size="10" text-anchor="middle" fill="#DC2626">' + fx(susTruck(M).ax[i], 0) + 'k</text>'; });
     svg += '<text x="' + l + '" y="12" font-size="11" font-weight="600" fill="#334155">Reaction influence line of the hanger (truss continuous over rigid hangers at s = ' + fx(s, 1) + ' ft)</text></svg>';
-    let h = '<div class="tiles">' + tile('Dead load', fx(H_.DL, 1) + ' kip', 'w_d · s') + tile('Live load (local)', fx(H_.LL, 1) + ' kip', 'truck ' + fx(H_.LLtr, 1) + ' + lane ' + fx(H_.LLln, 1)) + tile('Total, DL + LL', fx(H_.total, 1) + ' kip', 'per hanger, unfactored') + tile('Factor of safety', '<span style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + '</span>', 'required ' + fx(STR.hanger.SFmin, 2) + ' · F_h = ' + fx(STR.hanger.F, 0) + ' kip') + '</div>';
+    let h = '<div class="tiles">' + tile('Dead load', fx(H_.DL, 1) + ' kip', 'w_d · s') + tile('Live load (local)', fx(H_.LL, 1) + ' kip', 'truck ' + fx(H_.LLtr, 1) + ' + lane ' + fx(H_.LLln, 1)) + tile('Total, DL + LL', fx(H_.total, 1) + ' kip', 'per hanger, unfactored') + (HG.min ? tile('Shortest hanger', fx(HG.min.rope, 2) + ' ft', go('hng', 'at X = ' + fx(HG.min.X, 0) + ' ft', 'hngGeo')) : '') + tile('Factor of safety', '<span style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + '</span>', 'required ' + fx(STR.hanger.SFmin, 2) + ' · F_h = ' + fx(STR.hanger.F, 0) + ' kip') + '</div>';
     h += sec('Hanger force, local method', '<div class="fig">' + svg + '</div>' + stepsHTML(hangerSteps()) + asm([
       'The method of the original designs: the truss is a continuous beam on rigid supports at the hangers (the cable\'s give is ignored), and the hanger takes the reaction. This is conservative for the hanger nearest the load; the real cable gives and the neighbors share more.',
       'Influence line from the three-moment equation over 12 equal spans of s (6 each side); farther spans change the reaction by less than 0.1 %.',
       'Dead load: the deck load w_d over one hanger spacing. The cable\'s own weight does not pass through the hangers.',
       'Not included: socket bending fatigue of short hangers near midspan, wind, and the global pull from the deflection theory (shown, smeared, on the ' + go('elev', 'Elevation & truck tab') + ').']));
     h += sec('Hanger breaking strength and factor of safety', stepsHTML(hangerStrSteps()) + strAsm());
+    h += sec('Hanger geometry and lengths', hangerGeomHTML(false), 'hngGeo');
     return h;
+  }
+  function hangerGeomHTML(forReport) {
+    const R = HG, g = M.geom; if (!R.rows.length) return '<p class="note">No hangers (spacing s = 0).</p>';
+    let h = '';
+    if (!forReport) {
+      const pts = R.rows.map(r => [r.X, r.rope]);
+      const bySpan = G.spans.map(sp => ({ pts: R.rows.filter(r => r.sk === sp.key).map(r => [r.X, r.rope]), color: '#0F766E', w: 2 }));
+      h += '<div class="fig">' + chart({ title: 'Hanger rope length along the bridge', yl: 'ft', series: bySpan.concat([{ pts: [[0, +g.hmin], [G.Xend, +g.hmin]], color: '#DC2626', dash: '5 4', w: 1.2 }]), marks: R.min ? [{ X: R.min.X, y: R.min.rope, t: 'shortest ' + fx(R.min.rope, 2) + ' ft', color: '#DC2626', dy: 14 }] : [] }) + '</div>' +
+        '<div class="legend"><span><i style="border-color:#0F766E"></i>rope length (pin to pin − deduction)</span><span><i class="d" style="border-color:#DC2626"></i>flag: shorter than ' + fx(+g.hmin, 1) + ' ft</span></div>';
+      void pts;
+    }
+    h += (R.bad ? '<div class="alert err">' + R.bad + ' hanger(s) have zero or negative length: the cable is at or below the roadway there. Check h_T, f, the vertical curve and the pin offsets.</div>' : '') +
+      (R.nShort ? '<div class="alert">' + R.nShort + ' hanger(s) shorter than ' + fx(+g.hmin, 1) + ' ft (marked ⚑): short hangers near midspan see the largest change of angle at the sockets as the deck moves (bending fatigue at the socket mouth, see the ' + go('pri', 'Primer') + ' §6).</div>' : '');
+    let t = '<div class="tscroll"' + (forReport ? '' : ' style="max-height:420px;overflow-y:auto"') + '><table class="tbl"><tr><th class="lft">Span</th><th>No.</th><th>X (ft)</th><th>x / L</th><th>Cable el. (ft)</th><th>Roadway el. (ft)</th><th>Cable to roadway (ft)</th><th>Pin to pin (ft)</th><th>Rope length (ft)</th></tr>';
+    let n = 0, last = '';
+    R.rows.forEach(r => { if (r.sk !== last) { n = 0; last = r.sk; } n++; t += '<tr' + (r === R.min ? ' class="gov"' : '') + '><td class="lft">' + esc(r.span) + '</td><td>' + n + '</td><td>' + fx(r.X, 1) + '</td><td>' + fx(r.frac, 3) + '</td><td>' + fx(r.yc, 2) + '</td><td>' + fx(r.zd, 2) + '</td><td>' + fx(r.gap, 2) + '</td><td>' + fx(r.pin, 2) + '</td><td' + (r.short ? ' style="color:var(--fail);font-weight:700"' : '') + '>' + fx(r.rope, 2) + (r.short ? ' ⚑' : '') + '</td></tr>'; });
+    t += '</table></div>';
+    const m = R.min, sp = m && G.spans.find(s => s.key === m.sk);
+    const st = m ? [
+      ST.step({ id: 'hgeo.y', label: 'Shortest hanger (' + m.span.toLowerCase() + ', X = ' + fx(m.X, 1) + ' ft): cable elevation', sym: 'Y_{c}', eq: sp.key === 'main' ? 'h_{T} - \\frac{4 f x (L - x)}{L^{2}}' : '', sub: sp.key === 'main' ? tnd(+g.hT, 2) + ' - \\frac{4(' + tnd(G.f, 2) + ')(' + tnd(m.x, 1) + ')(' + tn(G.L - m.x, 1) + ')}{(' + tn(G.L, 1) + ')^{2}}' : '', value: m.yc, unit: 'ft', d: 3 }),
+      ST.step({ id: 'hgeo.z', label: 'Roadway elevation on the vertical curve', sym: 'z', eq: '\\frac{4 e X (L_{T} - X)}{L_{T}^{2}}', sub: '\\frac{4(' + tnd(+g.vc || 0, 2) + ')(' + tnd(m.X, 1) + ')(' + tn(G.Xend - m.X, 1) + ')}{(' + tn(G.Xend, 1) + ')^{2}}', value: m.zd, unit: 'ft', d: 3 }),
+      ST.step({ id: 'hgeo.L', label: 'Pin-to-pin length', sym: 'L_{pin}', eq: '(Y_{c} - e_{c}) - (z - e_{d})', sub: '(' + tnd(m.yc, 3) + ' - ' + tnd(+g.ec, 2) + ') - (' + tnd(m.zd, 3) + ' - ' + tnd(+g.ed, 2) + ')', value: m.pin, unit: 'ft', d: 3 }),
+      ST.step({ id: 'hgeo.R', label: 'Rope length', sym: 'L_{rope}', eq: 'L_{pin} - \\Delta_{sockets}', sub: tnd(m.pin, 3) + ' - ' + tnd(+g.sock || 0, 2), value: m.rope, unit: 'ft', d: 3 })] : [];
+    return h + t + stepsHTML(st) + asm([
+      'Elevations above the roadway at the side-span ends. Roadway: one parabola over the whole suspended length, rise e = ' + fx(+g.vc || 0, 2) + ' ft at mid-length' + ((+g.vc || 0) ? '' : ' (level)') + '. Cable: the dead-load parabola of each span (no live-load deflection).',
+      'Hangers at s = ' + fx(+g.s, 1) + ' ft, symmetric about each span\'s midpoint. Lengths are geometric (unstressed rope stretch and fabrication camber not included).',
+      'The truss is built to the profile and hangs from hangers cut to these lengths, so under dead load it carries no moment whatever the profile; the deflection-theory forces are those of a level deck.']);
   }
   function hangerSteps() {
     const H_ = HNG, l = M.live, s = H_.s, DF = +l.DF, IM = +l.IM;
@@ -1310,7 +1500,7 @@ function susStrength(m, G, cab, hng) {
       t += '</table>';
       h += sec('Stiffening truss, live-load envelope (per truss, unfactored)', t + '<p class="note">' + go('env', 'Full envelope, chord and diagonal forces →') + '</p>');
       const C = CAB;
-      h += sec('Cable and hangers', '<div class="kv"><div><span>Max live cable pull h</span><b>' + fx(C.hmax, 0) + ' kip</b></div><div><span>Max cable tension, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.TL)), 0) + ' kip</b></div><div><span>Max cable stress, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.fL)), 1) + ' ksi</b></div><div><span>Hanger, DL + LL (local)</span><b>' + fx(HNG.total, 1) + ' kip</b></div><div><span>Tower, cable force on the saddle (DL + LL)</span><b>' + fx(RXN.rows.find(r => r.key === 't1').Vtot, 0) + ' kip</b></div><div><span>Anchorage pull, horizontal (DL + LL)</span><b>' + fx(RXN.rows.find(r => r.key === 'a1').Htot, 0) + ' kip</b></div><div><span>Cable factor of safety (min / required)</span><b style="' + sfCls(STR.cable.gov ? STR.cable.gov.SFL : NaN, STR.cable.SFmin) + '">' + fx(STR.cable.gov ? STR.cable.gov.SFL : NaN, 2) + ' / ' + fx(STR.cable.SFmin, 2) + '</b></div><div><span>Hanger factor of safety (min / required)</span><b style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + ' / ' + fx(STR.hanger.SFmin, 2) + '</b></div></div><p class="note">' + go('cab', 'Cable and reactions →', 'cabRxn') + ' · ' + go('hng', 'Hangers →') + '</p>');
+      h += sec('Cable and hangers', '<div class="kv"><div><span>Max live cable pull h</span><b>' + fx(C.hmax, 0) + ' kip</b></div><div><span>Max cable tension, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.TL)), 0) + ' kip</b></div><div><span>Max cable stress, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.fL)), 1) + ' ksi</b></div><div><span>Hanger, DL + LL (local)</span><b>' + fx(HNG.total, 1) + ' kip</b></div><div><span>Shortest hanger (rope length)</span><b>' + (HG.min ? fx(HG.min.rope, 2) + ' ft' : '—') + '</b></div><div><span>Tower, cable force on the saddle (DL + LL)</span><b>' + fx(RXN.rows.find(r => r.key === 't1').Vtot, 0) + ' kip</b></div><div><span>Anchorage pull, horizontal (DL + LL)</span><b>' + fx(RXN.rows.find(r => r.key === 'a1').Htot, 0) + ' kip</b></div><div><span>Cable factor of safety (min / required)</span><b style="' + sfCls(STR.cable.gov ? STR.cable.gov.SFL : NaN, STR.cable.SFmin) + '">' + fx(STR.cable.gov ? STR.cable.gov.SFL : NaN, 2) + ' / ' + fx(STR.cable.SFmin, 2) + '</b></div><div><span>Hanger factor of safety (min / required)</span><b style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + ' / ' + fx(STR.hanger.SFmin, 2) + '</b></div></div><p class="note">' + go('cab', 'Cable and reactions →', 'cabRxn') + ' · ' + go('hng', 'Hangers →') + '</p>');
     } else h += '<div class="alert info">The envelopes are being calculated…</div>';
     h += sec('What this tool does', '<p class="note">It reproduces the classical hand analysis of a suspension bridge\'s stiffening truss: the dead load hangs on the cable; live load is shared between the truss bending and the tight cable resisting being pulled out of shape. Use the ' + go('elev', 'Elevation & truck') + ' slider to move the load and watch the deck take its S-shape, the truss moment move with the load, and h change. The ' + go('il', 'Influence lines') + ' and ' + go('env', 'Truss envelope') + ' tabs give the design values to compare with the original plans\' tables.</p>' + assumptions());
     void sm;
@@ -1411,7 +1601,7 @@ function susStrength(m, G, cab, hng) {
   function rRpt() {
     const s = geoSteps(), d = new Date().toISOString().slice(0, 10);
     const inp = [['Main span L', fx(G.L, 1) + ' ft'], ['Side spans L₁, L₂', fx(G.L1, 1) + ', ' + fx(G.L2, 1) + ' ft' + (M.geom.sideSusp ? ' (suspended)' : ' (not suspended)')], ['Sag f', fx(G.f, 2) + ' ft'], ['Cable at saddles / side-span ends', fx(+M.geom.hT, 1) + ' / ' + fx(+M.geom.hA1, 1) + ', ' + fx(+M.geom.hA2, 1) + ' ft above deck'],
-      ['Backstays (length, drop)', fx(+M.geom.Lb1, 0) + ', ' + fx(+M.geom.db1, 0) + ' / ' + fx(+M.geom.Lb2, 0) + ', ' + fx(+M.geom.db2, 0) + ' ft'], ['Hanger spacing', fx(+M.geom.s, 1) + ' ft'], ['Cable A_c, E_c, w_c', fx(+M.cable.Ac, 1) + ' in², ' + fx(+M.cable.Ec, 0) + ' ksi, ' + fx(+M.cable.wc, 3) + ' kip/ft'], ['Deck load w_d', fx(+M.deck.wd, 3) + ' kip/ft'],
+      ['Backstays (length, drop)', fx(+M.geom.Lb1, 0) + ', ' + fx(+M.geom.db1, 0) + ' / ' + fx(+M.geom.Lb2, 0) + ', ' + fx(+M.geom.db2, 0) + ' ft'], ['Hanger spacing', fx(+M.geom.s, 1) + ' ft'], ['Roadway vertical curve, rise at mid-length', fx(+M.geom.vc || 0, 2) + ' ft'], ['Hanger pins: below cable / below roadway; socket deduction', fx(+M.geom.ec, 2) + ' / ' + fx(+M.geom.ed, 2) + '; ' + fx(+M.geom.sock || 0, 2) + ' ft'], ['Cable A_c, E_c, w_c', fx(+M.cable.Ac, 1) + ' in², ' + fx(+M.cable.Ec, 0) + ' ksi, ' + fx(+M.cable.wc, 3) + ' kip/ft'], ['Deck load w_d', fx(+M.deck.wd, 3) + ' kip/ft'],
       ['Truss', M.truss.mode === 'chords' ? 'A_t = ' + fx(+M.truss.At, 1) + ', A_b = ' + fx(+M.truss.Ab, 1) + ' in², d = ' + fx(+M.truss.d, 2) + ' ft' : 'I = ' + fx(+M.truss.I, 0) + ' in⁴'], ['Truss E; side-span I ratio', fx(+M.truss.E, 0) + ' ksi; ' + fx(+M.truss.sideRatio, 2)],
       ['Live load', { HL93: 'HL-93', HS20: 'HS20-44 lane', custom: 'Custom truck + lane' }[M.live.type] + ', DF = ' + fx(+M.live.DF, 2) + ', IM = ' + fx(+M.live.IM, 0) + ' %, lane ' + fx(+M.live.lane, 3) + ' kip/ft'], ['Cable strength', (M.cable.str.mode === 'wires' ? fx(+M.cable.str.nW, 0) + ' wires × ' + fx(+M.cable.str.dW, 4) + ' in, f_u = ' + fx(+M.cable.str.fu, 1) + ' ksi' : 'F = ' + fx(+M.cable.str.F, 0) + ' kip') + ', loss ' + fx(+M.cable.str.loss || 0, 1) + ' %, FS required ' + fx(+M.cable.str.SFmin, 2)],
       ['Hanger strength', (M.hanger.mode === 'A586' ? 'ASTM A586 ' + M.hanger.dia + ' in' : fx(+M.hanger.MBS, 0) + ' kip per part') + ' × ' + M.hanger.parts + ' parts, FS required ' + fx(+M.hanger.SFmin, 2)], ['Temperature', '±' + fx(+M.temp.dt, 0) + ' °F, ω = ' + fx(M.cable.omega * 1e6, 2) + '×10⁻⁶/°F']];
@@ -1429,7 +1619,12 @@ function susStrength(m, G, cab, hng) {
         '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + fx(ENV.Href, 0) + ' kip)' + (tm ? ', plus temperature ±' + fx(tm.dt, 0) + ' °F' : '') + '. Shear and deflection: linearized.</p>';
       h += '<h2>§7 Cable tension</h2><table class="tbl"><tr><th class="lft">Location</th><th>sec φ</th><th>T dead</th><th>T DL + LL</th><th>f DL + LL (ksi)</th><th>FS DL + LL</th></tr>' + CAB.rows.map((r, i) => '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.sec, 4) + '</td><td>' + fx(r.TD, 0) + '</td><td>' + fx(r.TL, 0) + '</td><td>' + fx(r.fL, 1) + '</td><td>' + fx(STR.cable.rows[i].SFL, 2) + '</td></tr>').join('') + '</table>' + stepsHTML(cableStrSteps()) + strAsm() + '<h3>Reactions at the towers, side bents and anchorages</h3>' + rxnTable() + stepsHTML(rxnSteps());
     }
-    h += '<h2>§8 Hanger (local method)</h2>' + stepsHTML(hangerSteps()) + stepsHTML(hangerStrSteps());
+    h += '<h2>§8 Hanger (local method)</h2>' + stepsHTML(hangerSteps()) + stepsHTML(hangerStrSteps()) + '<h3>Hanger geometry and lengths</h3>' + hangerGeomHTML(true);
+    if (MEM && MEMkey === ENV) {
+      h += '<h2>§8a Stiffening truss: governing member forces</h2><table class="tbl"><tr><th class="lft">Span</th><th class="lft">Type</th><th>Member</th><th>Max tension (kip)</th><th>Max compression (kip)</th></tr>';
+      MEM.forEach(Ly => ['Top chord', 'Bottom chord', 'Diagonal', 'Vertical'].forEach(ty => { const g = Ly.members.filter(mb => mb.type === ty && !mb.local).reduce((b, mb) => { const v = Math.max(mTot(mb, 'max'), -mTot(mb, 'min')); return !b || v > b.v ? { mb, v } : b; }, null); if (g) h += '<tr><td class="lft">' + esc(Ly.name) + '</td><td class="lft">' + ty + '</td><td>' + esc(g.mb.id) + '</td><td>' + fx(Math.max(mTot(g.mb, 'max'), 0), 0) + '</td><td>' + fx(Math.max(-mTot(g.mb, 'min'), 0), 0) + '</td></tr>'; }));
+      h += '</table><p class="note">' + MEM[0].n + ' panels (' + (M.truss.type === 'warren' ? 'Warren with verticals' : 'Pratt') + '); method of sections with the deflection-theory M and V, live load' + (+M.temp.dt ? ' + temperature' : '') + ', per truss, unfactored (full list on the Truss members tab).</p>';
+    } else h += '<p class="note noPrint">Open the Truss members tab once to add the member-force summary to this report.</p>';
     h += '<h2>§9 Assumptions</h2>' + assumptions() + '<p class="note">Design aid. Independent verification by a licensed engineer is required.</p></div>';
     return h;
   }
