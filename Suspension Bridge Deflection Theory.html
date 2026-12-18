@@ -783,7 +783,7 @@ function susStrength(m, G, cab, hng) {
   }
   function merge(d, s) { if (!s || typeof s !== 'object') return d; Object.keys(d).forEach(k => { if (s[k] === undefined) return; if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) d[k] = merge(d[k], s[k]); else d[k] = s[k]; }); if (s.title != null) d.title = s.title; return d; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { /* ignore */ } }
-  let UI = { inTab: 'geo', outTab: 'elev', il: { sk: 'main', frac: 0.3, q: 'M' }, ve: 3, showEl: true };
+  let UI = { inTab: 'geo', outTab: 'elev', il: { sk: 'main', frac: 0.3, q: 'M' }, ve: 3, showEl: true, contour: false, speed: 400 };
   try { const u = JSON.parse(localStorage.getItem(KEY_UI) || 'null'); if (u) UI = Object.assign(UI, u, { il: Object.assign(UI.il, u.il || {}) }); } catch (e) { /* ignore */ }
   const saveUI = () => { try { localStorage.setItem(KEY_UI, JSON.stringify(UI)); } catch (e) { /* ignore */ } };
   const getP = p => p.split('.').reduce((o, k) => o == null ? o : o[k], M);
@@ -1002,6 +1002,29 @@ function susStrength(m, G, cab, hng) {
   function cableElev(X) { return susCableY(M, G, X); }
   const deckZ = X => susDeckZ(M, G, X);
   function vAt(X) { const s = CASE.spans.find(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9); if (!s) return 0; return susValAt(CASE, s.key, X - s.x0, 'v'); }
+  /* force contours on the elevation (ANIM, 2026-12-17) */
+  const ramp = (stops, t) => { t = Math.max(0, Math.min(1, isFinite(t) ? t : 0)); const n = stops.length - 1, i = Math.min(n - 1, Math.floor(t * n)), u = t * n - i, a = stops[i], b = stops[i + 1]; return 'rgb(' + [0, 1, 2].map(k => Math.round(a[k] + (b[k] - a[k]) * u)).join(',') + ')'; };
+  const SEQ = [[30, 58, 95], [15, 118, 110], [101, 163, 13], [234, 179, 8], [220, 38, 38]], DIV = [[37, 99, 235], [147, 197, 253], [226, 232, 240], [252, 165, 165], [220, 38, 38]];
+  function tAt(X) { const sp = CASE.spans.find(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9); if (!sp) return 0; const x = X - sp.x0; let i = sp.x.findIndex(t => t >= x); if (i <= 0) return sp.t[Math.max(0, i)]; const u = (x - sp.x[i - 1]) / (sp.x[i] - sp.x[i - 1]); return sp.t[i - 1] + u * (sp.t[i] - sp.t[i - 1]); }
+  function MAt(X) { const sp = CASE.spans.find(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9); return sp ? susValAt(CASE, sp.key, X - sp.x0, 'M') : 0; }
+  const cabSlope = X => (cableElev(X + 0.5) - cableElev(X - 0.5));
+  // fixed colour scales for the whole animation: dead load to dead + the largest live effects found (envelope), or the case itself
+  function contourScales() {
+    const sl = [0, 4 * G.f / G.L, Math.abs(G.tanA1) + (M.geom.sideSusp ? 4 * G.sS1.f / G.sS1.L : 0), Math.abs(G.tanA2) + (M.geom.sideSusp ? 4 * G.sS2.f / G.sS2.L : 0), G.tb1, G.tb2];
+    const hmax = Math.max(ENV ? (ENV.h.maxX != null ? ENV.h.maxX : ENV.h.max) : 0, CASE.h, 0), hmin = Math.min(ENV ? (ENV.h.minX != null ? ENV.h.minX : ENV.h.min) : 0, CASE.h, 0);
+    const cab = [(G.Hw + hmin), (G.Hw + hmax) * Math.sqrt(1 + Math.max(...sl) ** 2)];
+    const dl = +M.deck.wd * +M.geom.s; let tl = 0; CASE.spans.forEach(sp => sp.t.forEach(t => { tl = Math.max(tl, Math.abs(t)); }));
+    const hl = Math.max(tl * +M.geom.s, HNG ? HNG.LL : 0);
+    let mm = 0; if (ENV) ENV.rows.forEach(r => { mm = Math.max(mm, Math.abs(r.M.maxX != null ? r.M.maxX : r.M.max), Math.abs(r.M.minX != null ? r.M.minX : r.M.min)); });
+    CASE.spans.forEach(sp => sp.M.forEach(v => { mm = Math.max(mm, Math.abs(v)); }));
+    const d = M.truss.mode === 'chords' ? +M.truss.d : null;
+    return { cab, hang: [dl - hl, dl + hl], chord: d ? mm / d : mm, d };
+  }
+  function colorBar(title, lo, hi, stops, unit, d) {
+    const w = 220; let g = '<svg viewBox="0 0 ' + (w + 120) + ' 34" style="width:' + (w + 120) + 'px;max-width:100%;height:auto;font-family:var(--font-ui)"><defs><linearGradient id="cb' + title.length + '" x1="0" x2="1">' + stops.map((c, i) => '<stop offset="' + (i / (stops.length - 1)) + '" stop-color="rgb(' + c.join(',') + ')"/>').join('') + '</linearGradient></defs>';
+    g += '<text x="0" y="10" font-size="10" fill="#334155" font-weight="600">' + esc(title) + '</text><rect x="0" y="14" width="' + w + '" height="9" fill="url(#cb' + title.length + ')" stroke="#CBD5E1"/><text x="0" y="33" font-size="9.5" fill="#475569">' + fx(lo, d) + '</text><text x="' + w + '" y="33" font-size="9.5" text-anchor="end" fill="#475569">' + fx(hi, d) + ' ' + esc(unit) + '</text></svg>';
+    return g;
+  }
   function elevSVG() {
     const g = M.geom, xm = xmap(), ve = +UI.ve || 3, d = M.truss.mode === 'chords' ? +M.truss.d : Math.max(10, G.L / 100);
     const top = Math.max(g.hT, g.hA1, g.hA2, (+g.vc || 0)) + 25, bot = Math.min(0, +g.vc || 0) - d - 70;
@@ -1028,15 +1051,31 @@ function susStrength(m, G, cab, hng) {
       if (!g.sideSusp) [[0, G.L1], [G.L1 + G.L, G.Xend]].forEach(r => { p += '<rect x="' + xm.X(r[0]) + '" y="' + Y(0) + '" width="' + (xm.X(r[1]) - xm.X(r[0])) + '" height="' + (Y(-6) - Y(0)) + '" fill="#E2E8F0" stroke="#94A3B8"/>'; });
       return p;
     };
-    s += truss(false, '#94A3B8', 0.12) + truss(true, '#1E3A5F', 0.28);
+    s += truss(false, '#94A3B8', 0.12);
+    if (UI.contour && CASE) {
+      const sc = contourScales(), spans = g.sideSusp ? G.spans : [G.sMain];
+      spans.forEach(sp => { const N = 120; for (let i = 0; i < N; i++) { const Xa = sp.x0 + sp.L * i / N, Xb = sp.x0 + sp.L * (i + 1) / N, Xm = (Xa + Xb) / 2, Mm = MAt(Xm);
+        const ya = deckZ(Xa) - vAt(Xa) * ex, yb = deckZ(Xb) - vAt(Xb) * ex, Ft = sc.d ? -Mm / sc.d : -Mm, Fb = -Ft, tt = Ft / sc.chord, tb = Fb / sc.chord;
+        s += '<polygon points="' + xm.X(Xa).toFixed(1) + ',' + Y(ya).toFixed(1) + ' ' + xm.X(Xb).toFixed(1) + ',' + Y(yb).toFixed(1) + ' ' + xm.X(Xb).toFixed(1) + ',' + Y(yb - d).toFixed(1) + ' ' + xm.X(Xa).toFixed(1) + ',' + Y(ya - d).toFixed(1) + '" fill="#F1F5F9"/>';
+        s += '<line x1="' + xm.X(Xa).toFixed(1) + '" y1="' + Y(ya).toFixed(1) + '" x2="' + xm.X(Xb).toFixed(1) + '" y2="' + Y(yb).toFixed(1) + '" stroke="' + ramp(DIV, 0.5 + 0.5 * tt) + '" stroke-width="4"/>';
+        s += '<line x1="' + xm.X(Xa).toFixed(1) + '" y1="' + Y(ya - d).toFixed(1) + '" x2="' + xm.X(Xb).toFixed(1) + '" y2="' + Y(yb - d).toFixed(1) + '" stroke="' + ramp(DIV, 0.5 + 0.5 * tb) + '" stroke-width="4"/>'; } });
+    } else s += truss(true, '#1E3A5F', 0.28);
     // hangers (deformed), from each tower outward
     const hang = [];
     G.spans.forEach(sp => { for (let x = sp.L / 2 - Math.floor(sp.L / 2 / g.s) * g.s; x < sp.L - 1e-6; x += g.s) if (x > 1e-6) hang.push(sp.x0 + x); });
-    hang.forEach(X => { const dv = vAt(X) * ex; s += '<line x1="' + xm.X(X) + '" x2="' + xm.X(X) + '" y1="' + Y(cableElev(X) - dv) + '" y2="' + Y(deckZ(X) - dv) + '" stroke="#0F766E" stroke-width="0.7" opacity="0.7"/>'; });
+    const scH = UI.contour && CASE ? contourScales() : null;
+    hang.forEach(X => { const dv = vAt(X) * ex; const F = scH ? (+M.deck.wd) * (+g.s) + tAt(X) * (+g.s) : 0;
+      s += '<line x1="' + xm.X(X) + '" x2="' + xm.X(X) + '" y1="' + Y(cableElev(X) - dv) + '" y2="' + Y(deckZ(X) - dv) + '" stroke="' + (scH ? ramp(SEQ, (F - scH.hang[0]) / (scH.hang[1] - scH.hang[0])) : '#0F766E') + '" stroke-width="' + (scH ? 2 : 0.7) + '" opacity="' + (scH ? 1 : 0.7) + '"><title>Hanger at X = ' + fx(X, 0) + ' ft' + (scH ? ': ' + fx(F, 0) + ' kip (DL ' + fx((+M.deck.wd) * (+g.s), 0) + ' + live, smeared)' : '') + '</title></line>'; });
     // cable, undeformed (faint) and deformed
     const cab = def => { const pts = []; const xa = -(+g.Lb1 || 0), xb = G.Xend + (+g.Lb2 || 0); for (let i = 0; i <= 400; i++) { const X = xa + (xb - xa) * i / 400, dv = def ? vAt(X) * ex : 0; pts.push(xm.X(X).toFixed(1) + ',' + Y(cableElev(X) - dv).toFixed(1)); } return pts.join(' '); };
     s += '<polyline points="' + cab(false) + '" fill="none" stroke="#99F6E4" stroke-width="2"/>';
-    s += '<polyline points="' + cab(true) + '" fill="none" stroke="#0F766E" stroke-width="2.2"/>';
+    if (UI.contour && CASE) {
+      const sc = contourScales(), xa = -(+g.Lb1 || 0), xb = G.Xend + (+g.Lb2 || 0), N = 300;
+      let prev = null;
+      for (let i = 0; i <= N; i++) { const X = xa + (xb - xa) * i / N, pt = [xm.X(X), Y(cableElev(X) - vAt(X) * ex)];
+        if (prev) { const Xm = X - (xb - xa) / N / 2, T = CASE.H * Math.sqrt(1 + cabSlope(Xm) ** 2); s += '<line x1="' + prev[0].toFixed(1) + '" y1="' + prev[1].toFixed(1) + '" x2="' + pt[0].toFixed(1) + '" y2="' + pt[1].toFixed(1) + '" stroke="' + ramp(SEQ, (T - sc.cab[0]) / (sc.cab[1] - sc.cab[0])) + '" stroke-width="4" stroke-linecap="round"/>'; }
+        prev = pt; }
+    } else s += '<polyline points="' + cab(true) + '" fill="none" stroke="#0F766E" stroke-width="2.2"/>';
     // lane load
     CASE.loads.filter(l => l.t === 'w').forEach(l => { const a = Math.max(0, l.X1), b = Math.min(G.Xend, l.X2); s += '<rect x="' + xm.X(a) + '" y="' + (Y(deckZ((a + b) / 2)) - 14) + '" width="' + Math.max(1, xm.X(b) - xm.X(a)) + '" height="7" fill="#7C3AED" fill-opacity=".28" stroke="#7C3AED" stroke-width=".6"/>'; });
     // truck axles
@@ -1061,7 +1100,9 @@ function susStrength(m, G, cab, hng) {
     const isTruck = M.live.type !== 'HS20';
     let h = '<div class="ctl noPrint"><label style="flex:1 1 100%">' + (isTruck ? 'Truck (front axle)' : 'Concentrated load') + ' at X =&nbsp;<b id="xVal">' + fx(v.X, 0) + ' ft</b></label>' +
       '<input type="range" id="xSl" min="0" max="' + Math.ceil(G.Xend + 60) + '" step="1" value="' + v.X + '" aria-label="Load position">' +
-      (isTruck ? '<label><input type="checkbox" id="dirChk"' + (v.dir < 0 ? ' checked' : '') + '> driving right to left</label>' : '') + '</div>';
+      (isTruck ? '<label><input type="checkbox" id="dirChk"' + (v.dir < 0 ? ' checked' : '') + '> driving right to left</label>' : '') +
+      '<button type="button" id="playBtn" class="primary" style="min-width:76px">' + (ANIM.on ? '❚❚ Pause' : '▶ Play') + '</button><label>speed <select id="spdSel">' + [[150, 'slow'], [400, 'medium'], [900, 'fast']].map(o => '<option value="' + o[0] + '"' + (o[0] === UI.speed ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+      '<label><input type="checkbox" id="ctrChk"' + (UI.contour ? ' checked' : '') + '> colour by force</label></div>';
     h += '<div class="ctl noPrint"><label><input type="checkbox" id="laneChk"' + (v.laneOn ? ' checked' : '') + '> lane load</label><label>on <select id="laneSel">' + lanes.map(l => '<option value="' + l[0] + '"' + (l[0] === v.laneMode ? ' selected' : '') + '>' + l[1] + '</option>').join('') + '</select></label>' +
       '<label>from <input type="number" id="laneA" value="' + v.laneA + '" style="width:80px"> to <input type="number" id="laneB" value="' + v.laneB + '" style="width:80px"> ft</label>' +
       '<label>vertical scale × <input type="number" id="veIn" value="' + UI.ve + '" min="1" max="20" step="0.5" style="width:60px"></label>' +
@@ -1070,9 +1111,15 @@ function susStrength(m, G, cab, hng) {
     h += '<div id="elevBox">' + elevBody() + '</div>';
     return h;
   }
+  function contourLegend() {
+    const sc = contourScales();
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px 24px;margin:4px 0">' + colorBar('Cable tension T = H sec φ', sc.cab[0], sc.cab[1], SEQ, 'kip', 0) + colorBar('Hanger force (DL + live, smeared)', sc.hang[0], sc.hang[1], SEQ, 'kip', 0) +
+      colorBar(sc.d ? 'Truss chord force ∓M/d (tension +)' : 'Truss moment (sagging +)', -sc.chord, sc.chord, DIV, sc.d ? 'kip' : 'kip-ft', 0) + '</div>' +
+      '<p class="note">Colour scales are fixed over the whole run (dead load up to dead load plus the largest live effects in the envelope), so colours compare between truck positions. Cable: T = H·sec φ with H = H_w + h of this position (dead-load slopes). Hangers: w_d·s plus the smeared live pull (h·k + H·M/EI)·s. Chords: top = −M/d, bottom = +M/d (blue tension, red compression). Live load per truss, unfactored. Hover a hanger for its force.</p>';
+  }
   function elevBody() {
     let h = caseTiles();
-    h += sec('Elevation: cable, hangers, truss, deflected shape', '<div class="fig">' + elevSVG() + '</div><div class="legend"><span><i style="border-color:#0F766E"></i>cable (deflected)</span><span><i style="border-color:#99F6E4"></i>cable, dead load only</span><span><i style="border-color:#1E3A5F"></i>stiffening truss (deflected)</span><span><i style="border-color:#DC2626"></i>axle loads</span><span><i style="border-color:#7C3AED"></i>lane load</span></div><p class="note">X is measured from the left side-span end. Loads shown are per truss (× DF, truck × (1 + IM)). Deflections are exaggerated.</p>');
+    h += sec('Elevation: cable, hangers, truss, deflected shape', '<div class="fig">' + elevSVG() + '</div><div class="legend"><span><i style="border-color:#0F766E"></i>cable (deflected)</span><span><i style="border-color:#99F6E4"></i>cable, dead load only</span><span><i style="border-color:#1E3A5F"></i>stiffening truss (deflected)</span><span><i style="border-color:#DC2626"></i>axle loads</span><span><i style="border-color:#7C3AED"></i>lane load</span></div>' + (UI.contour ? contourLegend() : '') + '<p class="note">X is measured from the left side-span end. Loads shown are per truss (× DF, truck × (1 + IM)). Deflections are exaggerated.</p>');
     const Ms = gptsSpans(CASE, 'M'), Vs = gptsSpans(CASE, 'v', 12), Ts = gptsSpans(CASE, 't', M.geom.s);
     let sM = Ms.map(p => ({ pts: p, color: 'var(--c-dt)', w: 2, fill: 'rgba(30,58,95,.08)' }));
     if (EL) sM = sM.concat(gptsSpans(EL, 'M').map(p => ({ pts: p, color: 'var(--c-el)', dash: '5 4', w: 1.4 })));
@@ -1086,6 +1133,8 @@ function susStrength(m, G, cab, hng) {
     h += sec('Hanger live-load pull (smeared, global)', '<div class="fig">' + chart({ title: 'Live-load hanger force per hanger = (h·k + H·M/EI)·s', yl: 'kip', series: Ts.map(p => ({ pts: p, color: '#0F766E', w: 1.6, fill: 'rgba(15,118,110,.08)' })), vlines: [{ X: M.view.X }] }) + '</div><p class="note">The hanger sheet\'s pull from the theory: the uniform h·8f/L² plus H·M/EI where the truss bends. The local hanger check (truss continuous over rigid hangers) is on the ' + go('hng', 'Hangers tab') + '.</p>');
     return h;
   }
+  const ANIM = { on: false, raf: 0, last: 0 };
+  function stopAnim() { ANIM.on = false; cancelAnimationFrame(ANIM.raf); const b = $('playBtn'); if (b) b.textContent = '▶ Play'; save(); }
   function wireElev() {
     const upd = () => { solveCase(); $('elevBox').innerHTML = elevBody(); save(); };
     let raf = 0;
@@ -1098,6 +1147,19 @@ function susStrength(m, G, cab, hng) {
     $('veIn').addEventListener('change', e => { UI.ve = Math.max(1, +e.target.value || 3); saveUI(); upd(); });
     $('exIn').addEventListener('change', e => { M.view.exag = Math.max(0, +e.target.value || 0); upd(); });
     $('elChk').addEventListener('change', e => { UI.showEl = e.target.checked; saveUI(); upd(); });
+    $('ctrChk').addEventListener('change', e => { UI.contour = e.target.checked; saveUI(); upd(); });
+    $('spdSel').addEventListener('change', e => { UI.speed = +e.target.value; saveUI(); });
+    const step = ts => {
+      if (!ANIM.on || UI.outTab !== 'elev' || !$('xSl')) { stopAnim(); return; }
+      const dt = ANIM.last ? Math.min(0.1, (ts - ANIM.last) / 1000) : 0; ANIM.last = ts;
+      const mx = +$('xSl').max; M.view.X += (UI.speed || 400) * dt * (M.view.dir < 0 ? -1 : 1);
+      if (M.view.X > mx) M.view.X = 0; if (M.view.X < 0) M.view.X = mx;
+      $('xSl').value = M.view.X; $('xVal').textContent = fx(M.view.X, 0) + ' ft';
+      solveCase(); $('elevBox').innerHTML = elevBody();
+      ANIM.raf = requestAnimationFrame(step);
+    };
+    $('playBtn').addEventListener('click', () => { if (ANIM.on) { stopAnim(); return; } ANIM.on = true; ANIM.last = 0; $('playBtn').textContent = '❚❚ Pause'; if (!UI.contour) { UI.contour = true; saveUI(); $('ctrChk').checked = true; } ANIM.raf = requestAnimationFrame(step); });
+    if (ANIM.on) { ANIM.last = 0; ANIM.raf = requestAnimationFrame(step); }
   }
 
   /* ---------- influence lines ---------- */
