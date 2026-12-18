@@ -13,5 +13,7 @@ Open items, decisions for the engineer and notes from other chats for `Suspensio
 - 2026-12-17 (SFC): check the built-in ASTM A586 table (Grade 1, Class A coating throughout, 1/2 to 2 in, taken from a supplier's listing of the table) against the ASTM A586 edition of the bridge; add A603 rope and sizes above 2 in if wanted.
 - 2026-12-17 (SFC): required factors of safety (defaults 2.5 main cable, 3.0 hangers) are inputs; confirm the owner's criteria.
 
+- 2026-12-17 (RXN): tower reactions carry no net horizontal force (H equal in every span); with a fixed saddle the unbalanced pull would bend the tower. Tied to the tower-spring item above.
+
 ## Notes from other chats
 

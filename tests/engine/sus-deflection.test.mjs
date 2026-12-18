@@ -112,3 +112,21 @@ test('factors of safety (SFC): cable from the wires, hanger from the A586 table'
   assert.equal(E.susA586('2').kip, 490); close(S.hanger.F, 1960, 1e-9, 'F_h'); close(S.hanger.SF, 1960 / hng.total, 1e-12, 'FS hanger');
   m.hanger.mode = 'direct'; m.hanger.MBS = 90; m.hanger.parts = 2; close(E.susStrength(m, G, cab, hng).hanger.F, 180, 1e-12, 'entered MBS');
 });
+
+test('reactions (RXN): cable forces on towers, side bents and anchorages balance the suspended dead load', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), R = E.susReactions(m, G, null);
+  const t = R.rows.find(r => r.key === 't1'), b = R.rows.find(r => r.key === 'b1'), a = R.rows.find(r => r.key === 'a1');
+  // tower: k = 4(200)/2000 + (190/750 + 4(28.125)/750) = 0.4 + 0.25333 + 0.15 = 0.80333; V = 24,000 x 0.80333 = 19,280 kip
+  close(t.k, 0.4 + 190 / 750 + 0.15, 1e-12, 'k tower'); close(t.VD, 19280, 0.01, 'V tower');
+  // side bent: backstay 60/150 = 0.4 rising, side span leaves at 0.25333 - 0.15 = 0.10333: k = 0.29667, V = 7,120 kip
+  close(b.k, 0.4 - (190 / 750 - 0.15), 1e-12, 'k bent'); close(b.VD, 7120, 0.01, 'V bent');
+  // anchorage: H = 24,000 kip toward the span, uplift 24,000 x 0.4 = 9,600 kip
+  close(a.HD, 24000, 1e-9, 'H anchorage'); close(-a.VD, 9600, 1e-9, 'uplift');
+  // equilibrium: sum of vertical cable forces = w (L + L1 + L2) = 9.6 x 3,500 = 33,600 kip
+  close(R.rows.reduce((s, r) => s + r.VD, 0), 33600, 1e-6, 'sum');
+  // truss dead load at a tower: 2 ends x 8.0 x 50/2 = 400 kip
+  close(t.trussDL, 400, 1e-9, 'truss DL');
+  // side spans not suspended, no backstays: the tower takes H(4f/L + tan a1); anchorage uplift H tan a1; sum = w L
+  m.geom.sideSusp = false; m.geom.Lb1 = 0; m.geom.Lb2 = 0; const G2 = E.susGeom(m), R2 = E.susReactions(m, G2, null);
+  close(R2.rows.reduce((s, r) => s + r.VD, 0), G2.w * G2.L, 1e-6, 'sum, unsuspended sides');
+});
