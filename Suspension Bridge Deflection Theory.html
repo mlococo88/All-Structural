@@ -621,6 +621,44 @@ function susCable(m, G, env) {
   rows.forEach(r => { r.fD = r.TD / m.cable.Ac; r.fL = r.TL / m.cable.Ac; r.fT = r.TT / m.cable.Ac; });
   return { H0, hmax, ht, rows };
 }
+/* Reactions (RXN, 2026-12-17): cable forces on the tower saddles, side bents and anchorages, and stiffening-truss end reactions.
+   Cable: at a support the cable changes slope; the support takes H x (slope in - slope out) vertically. With H equal in every span
+   (towers free longitudinally) the net horizontal force on a tower is zero; the anchorage takes H. Slopes are the dead-load cable
+   slopes (the live-load deflection slope at the supports is neglected). Truss: the live-load envelope shear at the span ends. */
+function susReactions(m, G, env) {
+  const g = m.geom, H0 = G.Hw;
+  const hL = env && env.h ? (env.h.maxX != null ? env.h.maxX : env.h.max) : 0;
+  const hT = env && env.tmp ? Math.max(env.tmp.hp, env.tmp.hn, 0) : 0;
+  const susp = !!g.sideSusp, tm = 4 * G.f / G.L;
+  const side = k => { const sp = k === 1 ? G.sS1 : G.sS2, tA = k === 1 ? G.tanA1 : G.tanA2, kf = susp ? 4 * sp.f / sp.L : 0;
+    const Lb = k === 1 ? +g.Lb1 : +g.Lb2, tb = k === 1 ? G.tb1 : G.tb2;
+    return { tTower: tA + kf, tBent: tA - kf, Lb, tb }; };
+  const env0 = (sk, end) => { if (!env || !env.rows) return null; const r = env.rows.filter(x => x.sk === sk); if (!r.length) return null; const e = end === 'L' ? r[0] : r[r.length - 1]; return end === 'L' ? Math.max(e.V.max, 0) : Math.max(-e.V.min, 0); };
+  const out = [];
+  [1, 2].forEach(k => {
+    const S = side(k), nm = k === 1 ? 'Left' : 'Right';
+    // tower: main-span slope and side-span slope, both down away from the saddle
+    const kt = tm + S.tTower;
+    const tr = (env0('main', k === 1 ? 'L' : 'R') || 0) + (susp ? (env0(k === 1 ? 's1' : 's2', k === 1 ? 'R' : 'L') || 0) : 0);
+    out.push({ key: 't' + k, where: nm + ' tower (saddle)', type: 'tower', slopes: [tm, S.tTower], k: kt,
+      VD: H0 * kt, VL: hL * kt, VT: hT * kt, HD: 0, HL: 0, truss: env ? tr : null });
+    // side bent / splay point: cable passes from the side span (slope tBent, rising toward the tower) to the backstay (rising slope tb from the anchorage)
+    if (S.Lb > 0) {
+      const kb = S.tb - S.tBent;
+      out.push({ key: 'b' + k, where: nm + ' side bent (cable saddle)', type: 'bent', slopes: [S.tb, S.tBent], k: kb,
+        VD: H0 * kb, VL: hL * kb, VT: hT * kb, HD: 0, HL: 0, truss: env && susp ? (env0(k === 1 ? 's1' : 's2', k === 1 ? 'L' : 'R') || 0) : null });
+    }
+    // anchorage: the cable arrives at slope ta (rising away from the anchorage); pull = H toward the span, uplift = H ta
+    const ta = S.Lb > 0 ? S.tb : S.tBent;
+    out.push({ key: 'a' + k, where: nm + ' anchorage', type: 'anch', slopes: [ta], k: -ta,
+      VD: -H0 * ta, VL: -hL * ta, VT: -hT * ta, HD: H0, HL: hL, HT: hT, sec: Math.sqrt(1 + ta * ta), truss: S.Lb > 0 || !susp ? null : (env ? (env0(k === 1 ? 's1' : 's2', k === 1 ? 'L' : 'R') || 0) : null) });
+  });
+  // truss ends bearing at each support; each takes the deck load of half a hanger spacing (the deck between the support and the first hanger)
+  out.forEach(r => { const Lb = r.key[1] === '1' ? +g.Lb1 : +g.Lb2; r.ends = r.type === 'tower' ? (susp ? 2 : 1) : r.type === 'bent' ? (susp ? 1 : 0) : (susp && !(Lb > 0) ? 1 : 0); r.trussDL = r.ends * (+m.deck.wd) * (+g.s) / 2; if (!r.ends) r.truss = null; });
+  out.forEach(r => { r.Vtot = r.VD + r.VL + (r.VT || 0); r.Htot = (r.HD || 0) + (r.HL || 0) + (r.HT || 0); });
+  return { H0, hL, hT, rows: out };
+}
+
 /* Breaking strength and factors of safety (SFC, 2026-12-17).
    Main cable: F = n_w (pi d_w^2/4) f_u (1 - loss), or F entered. Hanger: parts x minimum breaking strength of one rope / strand (ASTM A586
    Grade 1, Class A coating throughout, from the table below, or entered). Factor of safety = breaking strength / unfactored tension. */
@@ -774,7 +812,7 @@ function susStrength(m, G, cab, hng) {
   }
 
   /* ---------- computing ---------- */
-  let G = null, CASE = null, EL = null, ENV = null, HNG = null, CAB = null, STR = null, envTimer = null, envStale = true;
+  let G = null, CASE = null, EL = null, ENV = null, HNG = null, CAB = null, STR = null, RXN = null, envTimer = null, envStale = true;
   function recalc(envToo) {
     G = susGeom(M);
     if (!G.ok) { $('errBox').innerHTML = '<div class="alert err"><b>Check the inputs:</b> ' + G.errors.map(esc).join(' ') + '</div>'; $('out').innerHTML = ''; return; }
@@ -782,7 +820,7 @@ function susStrength(m, G, cab, hng) {
     clampView();
     solveCase();
     HNG = susHanger(M, G);
-    CAB = susCable(M, G, ENV); STR = susStrength(M, G, CAB, HNG);
+    CAB = susCable(M, G, ENV); STR = susStrength(M, G, CAB, HNG); RXN = susReactions(M, G, ENV);
     if (envToo) { envStale = true; scheduleEnv(); }
     render();
   }
@@ -798,7 +836,7 @@ function susStrength(m, G, cab, hng) {
     $('autoMsg').innerHTML = '<span class="spin"></span>Envelopes out of date: calculating…';
     envTimer = setTimeout(() => {
       const t0 = performance.now();
-      try { ENV = susEnvelope(M, G, { nPts: +M.il.nPts || 20 }); envStale = false; CAB = susCable(M, G, ENV); STR = susStrength(M, G, CAB, HNG); }
+      try { ENV = susEnvelope(M, G, { nPts: +M.il.nPts || 20 }); envStale = false; CAB = susCable(M, G, ENV); STR = susStrength(M, G, CAB, HNG); RXN = susReactions(M, G, ENV); }
       catch (err) { ENV = null; $('autoMsg').textContent = 'Envelope failed: ' + err.message; return; }
       $('autoMsg').textContent = 'Envelopes up to date (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s).';
       render();
@@ -1077,6 +1115,7 @@ function susStrength(m, G, cab, hng) {
     h += sec('Cable tension (one cable, unfactored)', t + asm(['T = H·sec φ: the horizontal component H is the same everywhere in the cable; the tension is largest where the cable is steepest (at the towers and in the backstays).',
       'Live: h is the largest live-load cable pull found (' + go('env', 'envelope') + '); the steepest points are checked with it although the steepest point and the largest h may come from different placements (slightly conservative).',
       'Stresses are on the gross steel area A_c. A capacity check (e.g. a factor of safety on the cable\'s estimated strength, NCHRP Report 534) is outside this tool.']));
+    h += sec('Reactions at the towers, side bents and anchorages (one cable, unfactored)', rxnTable() + stepsHTML(rxnSteps()), 'cabRxn');
     h += sec('Main cable breaking strength and factor of safety', stepsHTML(cableStrSteps()) + strAsm(), 'cabStr');
     let c = '<table class="tbl"><tr><th class="lft">Part</th><th>Length (ft)</th><th>∫sec³φ dx (ft)</th><th>∫sec²φ dx (ft)</th></tr>';
     G.cab.forEach(p => { c += '<tr><td class="lft">' + esc(p.name) + (p.key[0] === 's' && !M.geom.sideSusp ? ' (unloaded chord)' : '') + '</td><td>' + fx(p.len, 1) + '</td><td>' + fx(p.Ls, 1) + '</td><td>' + fx(p.Lt, 1) + '</td></tr>'; });
@@ -1199,6 +1238,37 @@ function susStrength(m, G, cab, hng) {
     st.push(ST.step({ id: 'sfh.chk', label: 'Check against the required factor of safety', sym: tnd(H_.SF, 2), eq: (H_.SF >= H_.SFmin ? '\\ge ' : '\\lt ') + tnd(H_.SFmin, 2), value: H_.SF >= H_.SFmin ? 'OK' : 'NG', unit: '', ok: H_.SF >= H_.SFmin }));
     return st;
   }
+  /* reactions (RXN) */
+  function rxnTable(compact) {
+    const R = RXN, tmp = R.hT > 0;
+    let t = '<div class="tscroll"><table class="tbl"><tr><th class="lft" rowspan="2">Support (one cable)</th><th rowspan="2">k = Δ slope</th><th colspan="' + (tmp ? 4 : 3) + '">Cable, vertical (kip, down +)</th><th colspan="2">Cable, horizontal (kip)</th><th colspan="2">Truss end reactions (kip)</th><th rowspan="2">Total vertical, DL + LL (kip)</th></tr>' +
+      '<tr><th>DL</th><th>LL</th>' + (tmp ? '<th>temp.</th>' : '') + '<th>total</th><th>DL</th><th>DL + LL</th><th>DL</th><th>LL</th></tr>';
+    R.rows.forEach(r => {
+      const tot = r.Vtot + r.trussDL + (r.truss || 0);
+      t += '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.k, 4) + '</td><td>' + fx(r.VD, 0) + '</td><td>' + fx(r.VL, 0) + '</td>' + (tmp ? '<td>' + fx(r.VT, 0) + '</td>' : '') + '<td><b>' + fx(r.Vtot, 0) + '</b></td>' +
+        '<td>' + (r.type === 'anch' ? fx(r.HD, 0) : '0') + '</td><td>' + (r.type === 'anch' ? fx(r.Htot, 0) : '0') + '</td>' +
+        '<td>' + (r.ends ? fx(r.trussDL, 0) : '—') + '</td><td>' + (r.ends ? (r.truss == null ? '…' : fx(r.truss, 0)) : '—') + '</td><td><b>' + fx(tot, 0) + '</b></td></tr>';
+    });
+    t += '</table></div>';
+    if (compact) return t;
+    return t + asm([
+      'Cable force on a support = H × (slope of the cable arriving − slope leaving), the slopes measured as the cable rises toward the support: k = Δ slope. Down + is a downward push on a tower or bent; at an anchorage the cable pulls up (negative) and toward the span by H.',
+      'Live load: the largest live-load cable pull h = ' + fx(R.hL, 0) + ' kip (' + go('env', 'envelope') + '), applied with the dead-load cable slopes; the change of slope from the live-load deflection at the supports is neglected (small).' + (tmp ? ' Temperature: h = ' + fx(R.hT, 0) + ' kip (the case that raises the pull).' : ''),
+      'Horizontal: H is the same in every span (towers free longitudinally, the app\'s deflection-theory assumption), so the cable puts no net horizontal force on a tower or a side bent. A fixed saddle on a stiff tower would take part of the unbalanced pull as tower bending; that is not computed here. The anchorages take the full H (plus h).',
+      'Truss end reactions: the stiffening truss of each span is simply supported. Dead load: the deck between the support and the first hanger (half a hanger spacing per truss end, w_d·s/2); the rest of the dead load hangs on the cable. Live load: the envelope shear at the span ends (linearized), per truss end; the tower total adds the ends of the two spans meeting there, whose maxima come from different placements (conservative).',
+      'Check: the dead-load vertical cable forces on all supports add up to w × (sum of the suspended spans) = ' + fx(G.w * G.spans.reduce((a, b) => a + b.L, 0), 0) + ' kip (' + fx(R.rows.reduce((a, b) => a + b.VD, 0), 0) + ' kip here' + (M.geom.sideSusp ? '' : '; side spans not suspended: the side-span cable carries no load') + ').'
+    ]);
+  }
+  function rxnSteps() {
+    const R = RXN, st = [], t = R.rows.find(r => r.key === 't1'), b = R.rows.find(r => r.key === 'b1'), a = R.rows.find(r => r.key === 'a1');
+    st.push(ST.step({ id: 'rx.t.k', label: 'Left tower: change of cable slope over the saddle (main span 4f/L + side span arriving)', sym: 'k_{T}', eq: '\\frac{4 f}{L} + \\left(\\tan\\alpha_{1} + \\frac{4 f_{1}}{L_{1}}\\right)', sub: tnd(t.slopes[0], 4) + ' + ' + tnd(t.slopes[1], 4), value: t.k, unit: '', d: 4 }));
+    st.push(ST.step({ id: 'rx.t.V', label: 'Left tower: cable force on the saddle, dead + live', sym: 'V_{T}', eq: '(H_{w} + h)\\,k_{T}', sub: '(' + tn(R.H0, 0) + ' + ' + tn(R.hL, 0) + ')(' + tnd(t.k, 4) + ')', value: t.VD + t.VL, unit: 'kip', d: 0 }));
+    if (b) st.push(ST.step({ id: 'rx.b.V', label: 'Left side bent: backstay rising at ' + fx(b.slopes[0], 4) + ', side span leaving at ' + fx(b.slopes[1], 4), sym: 'V_{B}', eq: '(H_{w} + h)(\\tan\\beta_{1} - s_{1})', sub: '(' + tn(R.H0, 0) + ' + ' + tn(R.hL, 0) + ')(' + tnd(b.slopes[0], 4) + ' - ' + tnd(b.slopes[1], 4) + ')', value: b.VD + b.VL, unit: 'kip', d: 0 }));
+    st.push(ST.step({ id: 'rx.a.H', label: 'Left anchorage: horizontal pull', sym: 'H_{A}', eq: 'H_{w} + h', sub: tn(R.H0, 0) + ' + ' + tn(R.hL, 0), value: a.HD + a.HL, unit: 'kip', d: 0 }));
+    st.push(ST.step({ id: 'rx.a.V', label: 'Left anchorage: uplift (cable arriving at slope ' + fx(a.slopes[0], 4) + ')', sym: 'V_{A}', eq: '(H_{w} + h)\\tan\\beta_{1}', sub: '(' + tn(R.H0, 0) + ' + ' + tn(R.hL, 0) + ')(' + tnd(a.slopes[0], 4) + ')', value: -(a.VD + a.VL), unit: 'kip (up)', d: 0 }));
+    st.push(ST.step({ id: 'rx.a.T', label: 'Left anchorage: cable pull along the backstay', sym: 'T_{A}', eq: '(H_{w} + h)\\sqrt{1 + \\tan^{2}\\beta_{1}}', sub: '(' + tn(R.H0 + R.hL, 0) + ')(' + tnd(a.sec, 4) + ')', value: (R.H0 + R.hL) * a.sec, unit: 'kip', d: 0 }));
+    return st;
+  }
   const strAsm = () => asm(['Factor of safety = breaking strength / unfactored tension (working-stress basis, as the cables and hangers were designed and as existing cables are evaluated by NCHRP Report 534). LRFR is not used for the wire.',
     'Main cable: checked at every point of the tension table with the largest live-load pull h found (and temperature when given). The required factor and the strength loss are inputs (owner\'s criteria, inspection).',
     'Hanger: the dead + live force of the local method (truss continuous over rigid hangers), shared equally by the parts. Socket efficiency, bending at the socket and fatigue are not included.']);
@@ -1240,7 +1310,7 @@ function susStrength(m, G, cab, hng) {
       t += '</table>';
       h += sec('Stiffening truss, live-load envelope (per truss, unfactored)', t + '<p class="note">' + go('env', 'Full envelope, chord and diagonal forces →') + '</p>');
       const C = CAB;
-      h += sec('Cable and hangers', '<div class="kv"><div><span>Max live cable pull h</span><b>' + fx(C.hmax, 0) + ' kip</b></div><div><span>Max cable tension, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.TL)), 0) + ' kip</b></div><div><span>Max cable stress, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.fL)), 1) + ' ksi</b></div><div><span>Hanger, DL + LL (local)</span><b>' + fx(HNG.total, 1) + ' kip</b></div><div><span>Cable factor of safety (min / required)</span><b style="' + sfCls(STR.cable.gov ? STR.cable.gov.SFL : NaN, STR.cable.SFmin) + '">' + fx(STR.cable.gov ? STR.cable.gov.SFL : NaN, 2) + ' / ' + fx(STR.cable.SFmin, 2) + '</b></div><div><span>Hanger factor of safety (min / required)</span><b style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + ' / ' + fx(STR.hanger.SFmin, 2) + '</b></div></div><p class="note">' + go('cab', 'Cable →') + ' · ' + go('hng', 'Hangers →') + '</p>');
+      h += sec('Cable and hangers', '<div class="kv"><div><span>Max live cable pull h</span><b>' + fx(C.hmax, 0) + ' kip</b></div><div><span>Max cable tension, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.TL)), 0) + ' kip</b></div><div><span>Max cable stress, DL + LL</span><b>' + fx(Math.max(...C.rows.map(r => r.fL)), 1) + ' ksi</b></div><div><span>Hanger, DL + LL (local)</span><b>' + fx(HNG.total, 1) + ' kip</b></div><div><span>Tower, cable force on the saddle (DL + LL)</span><b>' + fx(RXN.rows.find(r => r.key === 't1').Vtot, 0) + ' kip</b></div><div><span>Anchorage pull, horizontal (DL + LL)</span><b>' + fx(RXN.rows.find(r => r.key === 'a1').Htot, 0) + ' kip</b></div><div><span>Cable factor of safety (min / required)</span><b style="' + sfCls(STR.cable.gov ? STR.cable.gov.SFL : NaN, STR.cable.SFmin) + '">' + fx(STR.cable.gov ? STR.cable.gov.SFL : NaN, 2) + ' / ' + fx(STR.cable.SFmin, 2) + '</b></div><div><span>Hanger factor of safety (min / required)</span><b style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + ' / ' + fx(STR.hanger.SFmin, 2) + '</b></div></div><p class="note">' + go('cab', 'Cable and reactions →', 'cabRxn') + ' · ' + go('hng', 'Hangers →') + '</p>');
     } else h += '<div class="alert info">The envelopes are being calculated…</div>';
     h += sec('What this tool does', '<p class="note">It reproduces the classical hand analysis of a suspension bridge\'s stiffening truss: the dead load hangs on the cable; live load is shared between the truss bending and the tight cable resisting being pulled out of shape. Use the ' + go('elev', 'Elevation & truck') + ' slider to move the load and watch the deck take its S-shape, the truss moment move with the load, and h change. The ' + go('il', 'Influence lines') + ' and ' + go('env', 'Truss envelope') + ' tabs give the design values to compare with the original plans\' tables.</p>' + assumptions());
     void sm;
@@ -1357,7 +1427,7 @@ function susStrength(m, G, cab, hng) {
       h += '<h2>§6 Live-load envelope of the truss (see §5 for the method)</h2><table class="tbl"><tr><th class="lft">Span</th><th>Point</th><th>M max</th><th>M min</th><th>V max</th><th>V min</th>' + (dd ? '<th>Chord ±</th>' : '') + '<th>v (in)</th></tr>' +
         ENV.rows.map((r, i) => { const a = pick(r, 'max') + (tm ? Math.max(tm.rows[i].Mp, tm.rows[i].Mn, 0) : 0), b = pick(r, 'min') + (tm ? Math.min(tm.rows[i].Mp, tm.rows[i].Mn, 0) : 0); return '<tr><td class="lft">' + esc(r.span) + '</td><td>' + fx(r.frac, 2) + 'L</td><td>' + fx(a, 0) + '</td><td>' + fx(b, 0) + '</td><td>' + fx(r.V.max, 1) + '</td><td>' + fx(r.V.min, 1) + '</td>' + (dd ? '<td>' + fx(Math.max(a, -b) / dd, 0) + '</td>' : '') + '<td>' + fx(r.v.max * 12, 2) + '</td></tr>'; }).join('') + '</table>' +
         '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + fx(ENV.Href, 0) + ' kip)' + (tm ? ', plus temperature ±' + fx(tm.dt, 0) + ' °F' : '') + '. Shear and deflection: linearized.</p>';
-      h += '<h2>§7 Cable tension</h2><table class="tbl"><tr><th class="lft">Location</th><th>sec φ</th><th>T dead</th><th>T DL + LL</th><th>f DL + LL (ksi)</th><th>FS DL + LL</th></tr>' + CAB.rows.map((r, i) => '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.sec, 4) + '</td><td>' + fx(r.TD, 0) + '</td><td>' + fx(r.TL, 0) + '</td><td>' + fx(r.fL, 1) + '</td><td>' + fx(STR.cable.rows[i].SFL, 2) + '</td></tr>').join('') + '</table>' + stepsHTML(cableStrSteps()) + strAsm();
+      h += '<h2>§7 Cable tension</h2><table class="tbl"><tr><th class="lft">Location</th><th>sec φ</th><th>T dead</th><th>T DL + LL</th><th>f DL + LL (ksi)</th><th>FS DL + LL</th></tr>' + CAB.rows.map((r, i) => '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.sec, 4) + '</td><td>' + fx(r.TD, 0) + '</td><td>' + fx(r.TL, 0) + '</td><td>' + fx(r.fL, 1) + '</td><td>' + fx(STR.cable.rows[i].SFL, 2) + '</td></tr>').join('') + '</table>' + stepsHTML(cableStrSteps()) + strAsm() + '<h3>Reactions at the towers, side bents and anchorages</h3>' + rxnTable() + stepsHTML(rxnSteps());
     }
     h += '<h2>§8 Hanger (local method)</h2>' + stepsHTML(hangerSteps()) + stepsHTML(hangerStrSteps());
     h += '<h2>§9 Assumptions</h2>' + assumptions() + '<p class="note">Design aid. Independent verification by a licensed engineer is required.</p></div>';

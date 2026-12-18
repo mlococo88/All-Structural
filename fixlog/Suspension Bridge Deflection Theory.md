@@ -37,3 +37,14 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **What:** a narrative reference written from the engineer's design discussion: parts and load path; cable statics (H, sag ratio, T = H sec φ, tension over the saddle); saddles, towers and unbalanced pull; elastic vs deflection theory, characteristic length, cL charts, the S-shape and the iteration; truss chord / diagonal forces, stringer joints; hangers (local method, socket fatigue); expected agreement with FE; wind (lateral system and chords, Moisseiff–Lienhard, uplift, vortex / flutter, wind tunnels, fairings, ratings); safety factors and NCHRP Report 534; where the cable governs and the saddle (inferred strength, wire bending σ ≈ E r_w / R, lateral pressure, zinc); precedents for modifying towers; references. Rules of thumb are marked as such, with a note to confirm them.
 - **Result change:** none (display only; no computed value or saved data touched). The page uses the project's sag ratio and cL where it quotes them.
 - **How verified:** `node tests/check-syntax.mjs`; headless page, Primer tab opened, no page errors; screenshots checked.
+
+## 2026-12-17 — PR #2099: https://github.com/mlococo88/All-Structural/pull/2099 (claude/suspension-reactions, RXN: tower, side bent and anchorage reactions)
+
+- **Where:** engine `susReactions` (anchor `/* Reactions (RXN, 2026-12-17)`); UI `rxnTable`, `rxnSteps`, card "Reactions at the towers, side bents and anchorages" on the Cable tab (id `cabRxn`), Summary lines, Report §7.
+- **Before:** no reactions. **After** (one cable, unfactored):
+  - Cable force on a support V = (H_w + h)·k, k = slope of the cable arriving − slope leaving (rising toward the support). Tower: k = 4f/L + (tan α + 4f₁/L₁). Side bent: k = tan β − (tan α − 4f₁/L₁). Anchorage: horizontal pull H_w + h toward the span, uplift (H_w + h)·tan β, pull along the backstay (H_w + h)·sec β. Temperature h added when Δt ≠ 0. Dead-load cable slopes used (live-load slope change at the supports neglected).
+  - No net horizontal on towers or bents (H equal in all spans, the existing assumption).
+  - Truss end reactions: DL = w_d·s/2 per truss end (deck between the support and the first hanger); LL = envelope end shear per truss end, summed at a tower (conservative).
+- **Check case** (tests/engine/sus-deflection.test.mjs, "reactions (RXN)"): tower k = 0.4 + 0.25333 + 0.15 = 0.80333, V_DL = 24,000 × 0.80333 = 19,280 kip; side bent k = 0.4 − 0.10333 = 0.29667, V_DL = 7,120 kip; anchorage H = 24,000 kip, uplift 9,600 kip; ΣV_DL = 33,600 kip = 9.6 × 3,500; truss DL at a tower 2 × 8.0 × 50/2 = 400 kip. With h = 1,621 kip: tower 20,582 kip, anchorage pull 25,621 kip horizontal, 27,595 kip along the backstay.
+- **How verified:** engine tests (12 passed); headless page, no page errors; Cable tab screenshot checked.
+- **Saved data:** unchanged.
