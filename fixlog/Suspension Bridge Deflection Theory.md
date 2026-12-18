@@ -61,3 +61,10 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
   - Check case: 2,000 ft / 25 ft = 80 panels, sin θ = 0.70711; L20–L21 = M_max(500)/25 = 20,339/25 = 814 kip; U20–U21 = −M_max(525)/25; U20–L21 = V_max(512.5)/0.70711.
 - **How verified:** engine tests (14 passed); headless page with e = 6 ft and both webs, no page errors; screenshots of the Truss members, Hangers and Elevation tabs checked.
 - **Saved data:** new fields only (defaults merged into older saves); keys unchanged.
+
+## 2026-12-17 — PR #2101: https://github.com/mlococo88/All-Structural/pull/2101 (claude/suspension-animation, ANIM: truck animation and force contours)
+
+- **Where:** Elevation & truck tab: Play / Pause button and speed (150 / 400 / 900 ft/s, wraps at the end), "colour by force" checkbox; helpers `ramp`, `tAt`, `MAt`, `cabSlope`, `contourScales`, `colorBar`, `contourLegend`, `ANIM` / `stopAnim` (anchor `/* force contours on the elevation (ANIM, 2026-12-17) */`); `elevSVG` draws the cable, hangers and truss chords in colour when the box is ticked.
+- **What is coloured** (display of existing results, no new calculation): cable T = H·sec φ with H = H_w + h of the position and the dead-load slopes; hanger = w_d·s + (h·k + H·M/EI)·s (the existing smeared pull); chords top = −M/d, bottom = +M/d. Colour scales fixed for the run: dead load to dead load + the largest envelope effects (or the current case if larger).
+- **Result change:** none. **Saved data:** UI preferences `contour`, `speed` added to `susbridge.v1.ui`.
+- **How verified:** check-syntax; headless page: Play advanced the truck about 400 ft/s and wrapped, no page errors; frame screenshot checked.
