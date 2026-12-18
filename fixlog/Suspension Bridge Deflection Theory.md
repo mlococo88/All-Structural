@@ -48,3 +48,16 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Check case** (tests/engine/sus-deflection.test.mjs, "reactions (RXN)"): tower k = 0.4 + 0.25333 + 0.15 = 0.80333, V_DL = 24,000 × 0.80333 = 19,280 kip; side bent k = 0.4 − 0.10333 = 0.29667, V_DL = 7,120 kip; anchorage H = 24,000 kip, uplift 9,600 kip; ΣV_DL = 33,600 kip = 9.6 × 3,500; truss DL at a tower 2 × 8.0 × 50/2 = 400 kip. With h = 1,621 kip: tower 20,582 kip, anchorage pull 25,621 kip horizontal, 27,595 kip along the backstay.
 - **How verified:** engine tests (12 passed); headless page, no page errors; Cable tab screenshot checked.
 - **Saved data:** unchanged.
+
+## 2026-12-17 — PR #2100: https://github.com/mlococo88/All-Structural/pull/2100 (claude/suspension-hanger-geometry, HGEO: roadway profile and hanger lengths; TMEM: truss panel geometry and member forces)
+
+- **HGEO — where:** engine `susDeckZ`, `susCableY` (the UI `cableElev` now calls it), `susHangerGeom` (anchor `/* Hanger geometry (HGEO, 2026-12-17)`); inputs Geometry tab "Roadway profile" (`geom.vc`) and "Hangers" (`geom.ec`, `geom.ed`, `geom.sock`, `geom.hmin`); Hangers tab card "Hanger geometry and lengths" (id `hngGeo`), Summary, Report §1 and §8; Elevation drawing puts the truss, hangers, lane and axles on the profile.
+  - Roadway: one parabola from the left side-span end to the right one, z = 4eX(L_T − X)/L_T², datum = roadway at the side-span ends (h_T, h_A are now described as heights above that datum; values unchanged, level by default e = 0).
+  - Hangers at s, symmetric about each suspended span's midpoint. Pin to pin = (Y_cable − e_c) − (z − e_d); rope = pin to pin − socket deduction; flagged when shorter than the input limit.
+  - No change to the deflection-theory forces (truss built to the profile; stated in the tool).
+  - Check case: e = 4 ft, main-span midspan hanger: cable 10 ft, roadway 4 ft, pin to pin 10 − 1.5 − 4 = 4.5 ft; at x = 500: cable 60 ft, roadway 4·4·1250·2250/3500² = 3.6735 ft, pin to pin 54.8265 ft.
+- **TMEM — where:** engine `susTrussLayout`, `susMembers` (anchor `/* Stiffening truss members (TMEM, 2026-12-17)`); input `truss.type` (Pratt / Warren with verticals; panel input renamed "Panel length, p", same key); new output tab "Truss members" (`rMem`, `memSteps`, `wireMem`), Report §8a.
+  - n = round(L/p) panels of L/n. Method of sections with the truss as a deep beam: chord = ∓ M/d at the opposite panel point, diagonal = ± V/sin θ (V at mid-panel), Pratt vertical from the shear of the panel whose diagonal ends at its bottom node; Warren verticals: panel-point load only (not computed). Live-load influence lines (linearized, H = the envelope's H), lane on like-signed parts, truck scanned (1/4-ft refine), × DF and IM; temperature ± added when given.
+  - Check case: 2,000 ft / 25 ft = 80 panels, sin θ = 0.70711; L20–L21 = M_max(500)/25 = 20,339/25 = 814 kip; U20–U21 = −M_max(525)/25; U20–L21 = V_max(512.5)/0.70711.
+- **How verified:** engine tests (14 passed); headless page with e = 6 ft and both webs, no page errors; screenshots of the Truss members, Hangers and Elevation tabs checked.
+- **Saved data:** new fields only (defaults merged into older saves); keys unchanged.

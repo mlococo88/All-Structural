@@ -130,3 +130,31 @@ test('reactions (RXN): cable forces on towers, side bents and anchorages balance
   m.geom.sideSusp = false; m.geom.Lb1 = 0; m.geom.Lb2 = 0; const G2 = E.susGeom(m), R2 = E.susReactions(m, G2, null);
   close(R2.rows.reduce((s, r) => s + r.VD, 0), G2.w * G2.L, 1e-6, 'sum, unsuspended sides');
 });
+
+test('hanger geometry (HGEO): cable minus roadway profile minus pin offsets', () => {
+  const m = E.susDefaultModel(); m.geom.vc = 4; const G = E.susGeom(m), R = E.susHangerGeom(m, G);
+  // main midspan hanger: X = 750 + 1000 = 1750 = mid-length of 3,500 ft: cable 210 - 200 = 10 ft, roadway 4 ft (crest), pins 1.5 / 0: pin = 8.5 - 4 = 4.5 ft
+  const mid = R.rows.find(r => r.sk === 'main' && Math.abs(r.x - 1000) < 1e-9);
+  close(mid.yc, 10, 1e-9, 'cable'); close(mid.zd, 4, 1e-12, 'roadway'); close(mid.pin, 4.5, 1e-9, 'pin to pin');
+  // main hanger at x = 500 (X = 1,250): cable 210 - 4(200)(500)(1500)/2000^2 = 60 ft; roadway 4(4)(1250)(2250)/3500^2 = 3.6735 ft; pin = 58.5 - 3.6735 = 54.8265
+  const q = R.rows.find(r => r.sk === 'main' && Math.abs(r.x - 500) < 1e-9);
+  close(q.pin, 58.5 - 4 * 4 * 1250 * 2250 / (3500 * 3500), 1e-9, 'x = 500');
+  assert.equal(R.rows.filter(r => r.sk === 'main').length, 39, '39 hangers at 50 ft in 2,000 ft');
+  assert.equal(R.min, mid, 'shortest at midspan');
+});
+
+test('truss members (TMEM): method of sections from the envelope M and V', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), ctx = E.susILctx(m, G, G.Hw);
+  m.geom.sideSusp = false; const G1 = E.susGeom(m), c1 = E.susILctx(m, G1, G1.Hw);
+  const R = E.susMembers(m, G1, c1, { tstep: 5 }), Ly = R[0];
+  // 2,000/25 = 80 panels, sin = 25/sqrt(25^2 + 25^2) = 0.70711
+  assert.equal(Ly.n, 80); close(Ly.sin, Math.SQRT1_2, 1e-12, 'sin');
+  // Pratt, left half: panel 20 diagonal U20-L21 down-right; bottom chord L20-L21 = M(x = 500)/d; top chord U20-U21 = -M(x = 525)/d
+  const e500 = E.susEnvAt(m, G1, c1, 'M', 'main', 500, { tstep: 5 }), e525 = E.susEnvAt(m, G1, c1, 'M', 'main', 525, { tstep: 5 });
+  const bot = Ly.members.find(x => x.id === 'L20-L21'), top = Ly.members.find(x => x.id === 'U20-U21'), dg = Ly.members.find(x => x.id === 'U20-L21');
+  close(bot.max, e500.max / 25, 1e-9, 'bottom chord tension'); close(top.min, -e525.max / 25, 1e-9, 'top chord compression');
+  const v = E.susEnvAt(m, G1, c1, 'V', 'main', 512.5, { tstep: 5 }); close(dg.max, v.max / Math.SQRT1_2, 1e-9, 'diagonal tension');
+  // right half mirrored: diagonal L60-U61 (up-right) = -V/sin
+  assert.ok(Ly.members.find(x => x.id === 'L60-U61'), 'right-half diagonal direction');
+  void G; void ctx;
+});

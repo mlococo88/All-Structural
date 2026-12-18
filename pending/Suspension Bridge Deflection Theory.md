@@ -15,5 +15,8 @@ Open items, decisions for the engineer and notes from other chats for `Suspensio
 
 - 2026-12-17 (RXN): tower reactions carry no net horizontal force (H equal in every span); with a fixed saddle the unbalanced pull would bend the tower. Tied to the tower-spring item above.
 
+- 2026-12-17 (TMEM): member forces use linearized influence lines (no full-theory re-solve per member), no dead-load member forces (truss swung free), no floor-beam load on verticals, no local chord bending, no wind chord forces. Warren verticals not computed.
+- 2026-12-17 (HGEO): hanger lengths are geometric (no rope stretch, camber or fabrication allowances); hangers placed symmetric about each span's midpoint.
+
 ## Notes from other chats
 
