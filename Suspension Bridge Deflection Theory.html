@@ -169,8 +169,8 @@ function susDefaultModel() {
       Lb1: 150, db1: 60, Lb2: 150, db2: 60,    // backstays: horizontal length and drop to the anchorage (ft)
       s: 50,                                   // hanger spacing (ft)
       vc: 0,                                   // roadway vertical curve: crest rise at mid-length above the side-span ends (ft; HGEO)
-      prof: 'para',                            // roadway profile (VPRF, 2026-12-19): 'para' = the parabola above (vc); 'gvc' = grades g1 / g2 and a vertical curve
-      g1: 0, g2: 0, Lvc: 0, pviAt: 'mid', xPVI: 0,   // 'gvc': grades (%, + rising left to right), VC length (ft), PVI at the main-span center ('mid') or at X = xPVI ('x', ft from the left side-span end)
+      prof: 'para',                            // roadway profile (VPRF, 2026-12-19): 'para' = the parabola above (vc); 'gvc' = symmetric grades and a vertical curve
+      grade: 0, Lvc: 0,                        // 'gvc': grade g (%, rising from each side-span end toward the main span), VC length (ft), centred at midspan
       ec: 1.5, ed: 0, sock: 0, hmin: 15        // hanger pins below the cable / below the roadway, socket deduction, short-hanger flag (ft; HGEO)
     },
     cable: { Ac: 400, Ec: 28000, wc: 1.6, omega: SUS_OMEGA_DEF,
@@ -638,14 +638,16 @@ function susDeckZ(m, G, X) {
   if (m.geom.prof === 'gvc') return susGradeZ(m, G, Math.min(Math.max(X, 0), G.Xend)).z;
   const T = G.Xend, e = +m.geom.vc || 0; return X <= 0 || X >= T ? 0 : 4 * e * X * (T - X) / (T * T);
 }
-/* Roadway profile by grades and a vertical curve (VPRF, 2026-12-19; engineer 2026-12-19). Datum z = 0 at the left side-span end (X = 0, the
-   datum of h_T and h_A). Tangent g1 (rising left to right +), a symmetric parabolic vertical curve of length L_vc centred on the PVI, tangent g2:
-     z_PVI = g1 X_PVI;  BVC = X_PVI - L_vc/2;  EVC = X_PVI + L_vc/2
+/* Roadway profile by grades and a vertical curve (VPRF, 2026-12-19; engineer 2026-12-19: "Assume symmetry in the app"). Symmetric about the
+   main-span center: grade g rising from each side-span end toward the main span (g1 = +g, g2 = -g), PVI at X_PVI = L1 + L/2, a symmetric
+   parabolic vertical curve of length L_vc centred on it. Datum z = 0 at the side-span ends (X = 0; with L1 = L2 also at X = L_T), the datum
+   of h_T, h_A1 and h_A2:
+     g1 = g, g2 = -g;  z_PVI = g1 X_PVI;  BVC = X_PVI - L_vc/2;  EVC = X_PVI + L_vc/2
      X <= BVC: z = g1 X;   BVC < X < EVC: z = g1 X + (g2 - g1)(X - BVC)^2 / (2 L_vc);   X >= EVC: z = z_PVI + g2 (X - X_PVI)
-   X_PVI = L1 + L/2 (main-span center) unless pviAt = 'x'. Returns { z, region, g1, g2, Lv, xp, zp, bvc, evc } (grades as ratios). */
+   Returns { z, region, g1, g2, Lv, xp, zp, bvc, evc } (grades as ratios). */
 function susGradeZ(m, G, X) {
-  const g = m.geom, g1 = (+g.g1 || 0) / 100, g2 = (+g.g2 || 0) / 100, Lv = Math.max(0, +g.Lvc || 0);
-  const xp = g.pviAt === 'x' ? (+g.xPVI || 0) : G.L1 + G.L / 2, zp = g1 * xp, bvc = xp - Lv / 2, evc = xp + Lv / 2;
+  const g = m.geom, g1 = (+g.grade || 0) / 100, g2 = -g1, Lv = Math.max(0, +g.Lvc || 0);
+  const xp = G.L1 + G.L / 2, zp = g1 * xp, bvc = xp - Lv / 2, evc = xp + Lv / 2;
   let z, region;
   if (X <= bvc) { z = g1 * X; region = 'g1'; }
   else if (X >= evc) { z = zp + g2 * (X - xp); region = 'g2'; }
@@ -849,13 +851,11 @@ function susStrength(m, G, cab, hng) {
       { t: 'Backstays (side-span end to anchorage)', f: [
         ['geom.Lb1', 'Left backstay, horizontal length', 'ft'], ['geom.db1', 'Left backstay, drop', 'ft'], ['geom.Lb2', 'Right backstay, horizontal length', 'ft'], ['geom.db2', 'Right backstay, drop', 'ft']],
         note: 'Enter 0 for no backstay (cable anchored at the side-span end). Backstays carry no load; they enter the cable-length term L_s only.' },
-      { t: 'Roadway profile', f: [['geom.prof', 'Profile', '', 'sel', [['para', 'One parabola over the three spans (rise e)'], ['gvc', 'Grades and vertical curve']]],
+      { t: 'Roadway profile', f: [['geom.prof', 'Profile', '', 'sel', [['para', 'One parabola over the three spans (rise e)'], ['gvc', 'Grades and vertical curve (symmetric)']]],
         ['geom.vc', 'Vertical curve: rise at mid-length, e', 'ft', undefined, { p: 'geom.prof', v: 'para' }],
-        ['geom.g1', 'Back grade, g₁ (+ rising left to right)', '%', undefined, { p: 'geom.prof', v: 'gvc' }], ['geom.g2', 'Ahead grade, g₂', '%', undefined, { p: 'geom.prof', v: 'gvc' }],
-        ['geom.Lvc', 'Vertical curve length, L_vc', 'ft', undefined, { p: 'geom.prof', v: 'gvc' }],
-        ['geom.pviAt', 'PVI station', '', 'sel', [['mid', 'Main-span center (L₁ + L/2)'], ['x', 'At X_PVI (below)']], { p: 'geom.prof', v: 'gvc' }],
-        ['geom.xPVI', 'PVI station X_PVI, from the left side-span end', 'ft']],
-        note: 'Parabola: one parabolic vertical curve from the left side-span end to the right one, continuous over the three spans; e is the roadway at mid-length above the side-span ends (crest +, sag −; 0 = level). Grades and vertical curve: tangent g₁, a symmetric parabolic curve of length L_vc centred on the PVI, tangent g₂, with the roadway at the left side-span end as the datum (0). The heights h_T, h_A above are measured from that datum (the roadway at the side-span ends), not from the roadway at the towers. The truss is built to the profile, so the profile changes the hanger lengths, not the deflection-theory forces.' },
+        ['geom.grade', 'Grade, g (rising from each side-span end toward the main span; − = falling)', '%', undefined, { p: 'geom.prof', v: 'gvc' }],
+        ['geom.Lvc', 'Vertical curve length, L_vc (centred at midspan)', 'ft', undefined, { p: 'geom.prof', v: 'gvc' }]],
+        note: 'Parabola: one parabolic vertical curve from the left side-span end to the right one, continuous over the three spans; e is the roadway at mid-length above the side-span ends (crest +, sag −; 0 = level). Grades and vertical curve: the profile is assumed symmetric about the main-span center (L₁ = L₂ expected): grade +g from the left side-span end, a symmetric parabolic curve of length L_vc centred at midspan (the PVI), grade −g to the right side-span end; the roadway at both side-span ends is the datum (0), so h_A1 and h_A2 are measured from the same level. The heights h_T, h_A above are measured from that datum (the roadway at the side-span ends), not from the roadway at the towers. The truss is built to the profile, so the profile changes the hanger lengths, not the deflection-theory forces.' },
       { t: 'Hangers', f: [['geom.s', 'Hanger spacing, s', 'ft'], ['geom.ec', 'Upper pin below the cable centerline, e_c', 'ft'], ['geom.ed', 'Lower pin below the roadway profile, e_d', 'ft'],
         ['geom.sock', 'Deduction for sockets / clevises (both ends)', 'ft'], ['geom.hmin', 'Flag hangers shorter than', 'ft']],
         note: 'Hangers are placed at s, symmetric about each suspended span\'s midpoint. e_c: cable band pin below the cable centerline (cable radius + band); e_d: truss pin below the roadway (negative if above). Rope length = pin-to-pin − deduction.' }] },
@@ -925,9 +925,8 @@ function susStrength(m, G, cab, hng) {
   }
   function showHide() {
     IN.forEach(t => t.cards.forEach(c => c.f.forEach(fd => {
-      const cond = fd[3] === 'sel' ? (fd[5] && typeof fd[5] === 'object' ? fd[5] : null) : fd[4], row = document.querySelector('[data-row="' + fd[0] + '"]'); if (!row) return;
+      const cond = fd[3] === 'sel' ? null : fd[4], row = document.querySelector('[data-row="' + fd[0] + '"]'); if (!row) return;
       if (fd[0] === 'hanger.dia') { row.hidden = M.hanger.mode !== 'A586'; return; }
-      if (fd[0] === 'geom.xPVI') { row.hidden = !(M.geom.prof === 'gvc' && M.geom.pviAt === 'x'); return; }   // VPRF
       if (!cond) return;
       const on = Array.isArray(cond) ? cond.indexOf(M.live.type) >= 0 : typeof cond === 'object' ? String(getP(cond.p)) === String(cond.v) : M.truss.mode === cond;
       row.hidden = !on;
@@ -1444,16 +1443,16 @@ function susStrength(m, G, cab, hng) {
     const g = M.geom, T = G.Xend;
       if (g.prof !== 'gvc') { const e = +g.vc || 0; return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft)', sym: 'z', eq: '\\frac{4 e X (L_{T} - X)}{L_{T}^{2}}', sub: '\\frac{4(' + tnd(e, 2) + ')(' + tn(X, 1) + ')(' + tn(T - X, 1) + ')}{(' + tn(T, 1) + ')^{2}}', value: susDeckZ(M, G, X), unit: 'ft', d: 3 }); }
       const q = susGradeZ(M, G, X);
-      if (q.region === 'g1') return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft, back tangent)', sym: 'z', eq: 'g_{1} X', sub: '(' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ')', value: q.z, unit: 'ft', d: 3 });
-      if (q.region === 'g2') return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft, ahead tangent)', sym: 'z', eq: 'z_{PVI} + g_{2}(X - X_{PVI})', sub: tnd(q.zp, 3) + ' + (' + tnd(q.g2, 4) + ')(' + tn(X, 1) + ' - ' + tn(q.xp, 1) + ')', value: q.z, unit: 'ft', d: 3 });
-      return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft, on the vertical curve)', sym: 'z', eq: 'g_{1} X + \\frac{(g_{2} - g_{1})(X - X_{BVC})^{2}}{2 L_{vc}}', sub: '(' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ') + \\frac{(' + tnd(q.g2, 4) + ' - ' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ' - ' + tn(q.bvc, 1) + ')^{2}}{2(' + tn(q.Lv, 1) + ')}', value: q.z, unit: 'ft', d: 3 });
+      if (q.region === 'g1') return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft, rising tangent)', sym: 'z', eq: 'g X', sub: '(' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ')', value: q.z, unit: 'ft', d: 3 });
+      if (q.region === 'g2') return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft, falling tangent)', sym: 'z', eq: 'z_{PVI} - g(X - X_{PVI})', sub: tnd(q.zp, 3) + ' - (' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ' - ' + tn(q.xp, 1) + ')', value: q.z, unit: 'ft', d: 3 });
+      return ST.step({ id, label: lab + ' (X = ' + fx(X, 1) + ' ft, on the vertical curve)', sym: 'z', eq: 'g X - \\frac{2 g (X - X_{BVC})^{2}}{2 L_{vc}}', sub: '(' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ') - \\frac{2(' + tnd(q.g1, 4) + ')(' + tn(X, 1) + ' - ' + tn(q.bvc, 1) + ')^{2}}{2(' + tn(q.Lv, 1) + ')}', value: q.z, unit: 'ft', d: 3 });
   }
   function profSteps() {
     const g = M.geom, T = G.Xend, XT1 = G.L1, XT2 = G.L1 + G.L, Xm = G.L1 + G.L / 2, st = [];
     if (g.prof === 'gvc') {
       const q = susGradeZ(M, G, 0);
-      st.push(ST.step({ id: 'prof.xp', label: 'PVI station' + (g.pviAt === 'x' ? ' (input)' : ' (main-span center)'), sym: 'X_{PVI}', eq: g.pviAt === 'x' ? '' : 'L_{1} + L/2', sub: g.pviAt === 'x' ? '' : tn(G.L1, 1) + ' + ' + tn(G.L, 1) + '/2', value: q.xp, unit: 'ft', d: 1 }));
-      st.push(ST.step({ id: 'prof.zp', label: 'PVI elevation (datum: the roadway at the left side-span end)', sym: 'z_{PVI}', eq: 'g_{1} X_{PVI}', sub: '(' + tnd(q.g1, 4) + ')(' + tn(q.xp, 1) + ')', value: q.zp, unit: 'ft', d: 3 }));
+      st.push(ST.step({ id: 'prof.xp', label: 'PVI station: the main-span center (symmetric profile: grade +g, vertical curve centred at midspan, grade −g)', sym: 'X_{PVI}', eq: 'L_{1} + L/2', sub: tn(G.L1, 1) + ' + ' + tn(G.L, 1) + '/2', value: q.xp, unit: 'ft', d: 1 }));
+      st.push(ST.step({ id: 'prof.zp', label: 'PVI elevation (datum: the roadway at the side-span ends)', sym: 'z_{PVI}', eq: 'g X_{PVI}', sub: '(' + tnd(q.g1, 4) + ')(' + tn(q.xp, 1) + ')', value: q.zp, unit: 'ft', d: 3 }));
       st.push(ST.step({ id: 'prof.bvc', label: 'Begin of vertical curve', sym: 'X_{BVC}', eq: 'X_{PVI} - L_{vc}/2', sub: tn(q.xp, 1) + ' - ' + tn(q.Lv, 1) + '/2', value: q.bvc, unit: 'ft', d: 1 }));
       st.push(ST.step({ id: 'prof.evc', label: 'End of vertical curve', sym: 'X_{EVC}', eq: 'X_{PVI} + L_{vc}/2', sub: tn(q.xp, 1) + ' + ' + tn(q.Lv, 1) + '/2', value: q.evc, unit: 'ft', d: 1 }));
     }
@@ -1487,7 +1486,7 @@ function susStrength(m, G, cab, hng) {
       ST.step({ id: 'hgeo.L', label: 'Pin-to-pin length', sym: 'L_{pin}', eq: '(Y_{c} - e_{c}) - (z - e_{d})', sub: '(' + tnd(m.yc, 3) + ' - ' + tnd(+g.ec, 2) + ') - (' + tnd(m.zd, 3) + ' - ' + tnd(+g.ed, 2) + ')', value: m.pin, unit: 'ft', d: 3 }),
       ST.step({ id: 'hgeo.R', label: 'Rope length', sym: 'L_{rope}', eq: 'L_{pin} - \\Delta_{sockets}', sub: tnd(m.pin, 3) + ' - ' + tnd(+g.sock || 0, 2), value: m.rope, unit: 'ft', d: 3 })] : [];
     return h + t + '<h3>Roadway profile</h3>' + stepsHTML(profSteps()) + profCheck() + stepsHTML(st) + asm([   // VPRF: the profile worked (§6)
-      (g.prof === 'gvc' ? 'Elevations above the roadway at the left side-span end (datum). Roadway: tangent g₁ = ' + fx(+g.g1 || 0, 3) + ' %, a symmetric parabolic vertical curve L_vc = ' + fx(+g.Lvc || 0, 1) + ' ft centred on the PVI at X = ' + fx(susGradeZ(M, G, 0).xp, 1) + ' ft, tangent g₂ = ' + fx(+g.g2 || 0, 3) + ' %.'
+      (g.prof === 'gvc' ? 'Elevations above the roadway at the side-span ends (datum; h_A1 and h_A2 are from this same level). Roadway assumed symmetric about the main-span center: grade +' + fx(+g.grade || 0, 3) + ' % from the left side-span end, a symmetric parabolic vertical curve L_vc = ' + fx(+g.Lvc || 0, 1) + ' ft centred at midspan (X = ' + fx(susGradeZ(M, G, 0).xp, 1) + ' ft), grade −' + fx(+g.grade || 0, 3) + ' % to the right side-span end' + (Math.abs(G.L1 - G.L2) > 1e-9 ? ' (L₁ ≠ L₂: the right end is not at the datum, see the step above)' : '') + '.'
         : 'Elevations above the roadway at the side-span ends. Roadway: one parabola over the whole suspended length, rise e = ' + fx(+g.vc || 0, 2) + ' ft at mid-length' + ((+g.vc || 0) ? '' : ' (level)') + '.') + ' Cable: the dead-load parabola of each span (no live-load deflection).',
       'Hangers at s = ' + fx(+g.s, 1) + ' ft, symmetric about each span\'s midpoint. Lengths are geometric (unstressed rope stretch and fabrication camber not included).',
       'The truss is built to the profile and hangs from hangers cut to these lengths, so under dead load it carries no moment whatever the profile; the deflection-theory forces are those of a level deck.']);
@@ -1756,7 +1755,7 @@ function susStrength(m, G, cab, hng) {
   function rRpt() {
     const s = geoSteps(), d = new Date().toISOString().slice(0, 10);
     const inp = [['Main span L', fx(G.L, 1) + ' ft'], ['Side spans L₁, L₂', fx(G.L1, 1) + ', ' + fx(G.L2, 1) + ' ft' + (M.geom.sideSusp ? ' (suspended)' : ' (not suspended)')], ['Sag f', fx(G.f, 2) + ' ft'], ['Cable at saddles / side-span ends', fx(+M.geom.hT, 1) + ' / ' + fx(+M.geom.hA1, 1) + ', ' + fx(+M.geom.hA2, 1) + ' ft above deck'],
-      ['Backstays (length, drop)', fx(+M.geom.Lb1, 0) + ', ' + fx(+M.geom.db1, 0) + ' / ' + fx(+M.geom.Lb2, 0) + ', ' + fx(+M.geom.db2, 0) + ' ft'], ['Hanger spacing', fx(+M.geom.s, 1) + ' ft'], (M.geom.prof === 'gvc' ? ['Roadway profile: grades g₁ / g₂; vertical curve L_vc at X_PVI', fx(+M.geom.g1 || 0, 3) + ' % / ' + fx(+M.geom.g2 || 0, 3) + ' %; ' + fx(+M.geom.Lvc || 0, 1) + ' ft at ' + fx(susGradeZ(M, G, 0).xp, 1) + ' ft'] : ['Roadway vertical curve, rise at mid-length', fx(+M.geom.vc || 0, 2) + ' ft']), ['Hanger pins: below cable / below roadway; socket deduction', fx(+M.geom.ec, 2) + ' / ' + fx(+M.geom.ed, 2) + '; ' + fx(+M.geom.sock || 0, 2) + ' ft'], ['Cable A_c, E_c, w_c', fx(+M.cable.Ac, 1) + ' in², ' + fx(+M.cable.Ec, 0) + ' ksi, ' + fx(+M.cable.wc, 3) + ' kip/ft'], ['Deck load w_d', fx(+M.deck.wd, 3) + ' kip/ft'],
+      ['Backstays (length, drop)', fx(+M.geom.Lb1, 0) + ', ' + fx(+M.geom.db1, 0) + ' / ' + fx(+M.geom.Lb2, 0) + ', ' + fx(+M.geom.db2, 0) + ' ft'], ['Hanger spacing', fx(+M.geom.s, 1) + ' ft'], (M.geom.prof === 'gvc' ? ['Roadway profile (assumed symmetric about midspan): grade ±g; vertical curve L_vc at midspan', '±' + fx(+M.geom.grade || 0, 3) + ' %; ' + fx(+M.geom.Lvc || 0, 1) + ' ft at X = ' + fx(susGradeZ(M, G, 0).xp, 1) + ' ft; datum = roadway at both side-span ends (h_A1, h_A2 from the same level)'] : ['Roadway vertical curve, rise at mid-length', fx(+M.geom.vc || 0, 2) + ' ft']), ['Hanger pins: below cable / below roadway; socket deduction', fx(+M.geom.ec, 2) + ' / ' + fx(+M.geom.ed, 2) + '; ' + fx(+M.geom.sock || 0, 2) + ' ft'], ['Cable A_c, E_c, w_c', fx(+M.cable.Ac, 1) + ' in², ' + fx(+M.cable.Ec, 0) + ' ksi, ' + fx(+M.cable.wc, 3) + ' kip/ft'], ['Deck load w_d', fx(+M.deck.wd, 3) + ' kip/ft'],
       ['Truss', M.truss.mode === 'chords' ? 'A_t = ' + fx(+M.truss.At, 1) + ', A_b = ' + fx(+M.truss.Ab, 1) + ' in², d = ' + fx(+M.truss.d, 2) + ' ft' : 'I = ' + fx(+M.truss.I, 0) + ' in⁴'], ['Truss E; side-span I ratio', fx(+M.truss.E, 0) + ' ksi; ' + fx(+M.truss.sideRatio, 2)],
       ['Live load', { HL93: 'HL-93', HS20: 'HS20-44 lane', custom: 'Custom truck + lane' }[M.live.type] + ', DF = ' + fx(+M.live.DF, 2) + ', IM = ' + fx(+M.live.IM, 0) + ' %, lane ' + fx(+M.live.lane, 3) + ' kip/ft'], ['Cable strength', (M.cable.str.mode === 'wires' ? fx(+M.cable.str.nW, 0) + ' wires × ' + fx(+M.cable.str.dW, 4) + ' in, f_u = ' + fx(+M.cable.str.fu, 1) + ' ksi' : 'F = ' + fx(+M.cable.str.F, 0) + ' kip') + ', loss ' + fx(+M.cable.str.loss || 0, 1) + ' %, FS required ' + fx(+M.cable.str.SFmin, 2)],
       ['Hanger strength', (M.hanger.mode === 'A586' ? 'ASTM A586 ' + M.hanger.dia + ' in' : fx(+M.hanger.MBS, 0) + ' kip per part') + ' × ' + M.hanger.parts + ' parts, FS required ' + fx(+M.hanger.SFmin, 2)], ['Temperature', '±' + fx(+M.temp.dt, 0) + ' °F, ω = ' + fx(M.cable.omega * 1e6, 2) + '×10⁻⁶/°F']];

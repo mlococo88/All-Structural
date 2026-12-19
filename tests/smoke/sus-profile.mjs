@@ -5,7 +5,7 @@
 //      the parabola): model inputs, load case, envelopes and the Hangers tab table identical.
 //   2. B: h_T 250, f 220, e 50 -> the warning in the warnings area and on the Summary (main span, X = 1,750 ft, 20.00 ft below);
 //      h_T 282.1, f 219.5, e 58 -> no warning.
-//   3. B: Profile "Grades and vertical curve" through the inputs (+4 % / -4 %, L_vc 1,500 ft, L 2,150 ft): rows shown / hidden, the
+//   3. B: Profile "Grades and vertical curve" (symmetric) through the inputs (g = 4 %, L_vc 1,500 ft, L 2,150 ft): rows shown / hidden, the
 //      Hangers tab check line (towers 30.00 ft, midspan 58.00 ft) and the worked steps; no warning; no console errors beyond main's.
 //   node tests/smoke/sus-profile.mjs [--a origin/main]
 import fs from 'fs';
@@ -21,7 +21,7 @@ const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { enc
 const ADIR = path.join(os.tmpdir(), 'allstruct-tests', 'tree-' + sha);
 if (!fs.existsSync(path.join(ADIR, '.done'))) { fs.mkdirSync(ADIR, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} | tar -x -C "${ADIR}"`]); fs.writeFileSync(path.join(ADIR, '.done'), sha); }
 const FA = path.join(ADIR, FILE), FB = path.join(REPO, FILE);
-const NEW = ['prof', 'g1', 'g2', 'Lvc', 'pviAt', 'xPVI'];   // the new profile fields (left out of the A / B comparison of the model)
+const NEW = ['prof', 'grade', 'Lvc'];   // the new profile fields (left out of the A / B comparison of the model)
 const ready = p => p.waitForFunction(() => window.__sus && window.__sus.ENV && /^Envelopes up to date/.test(document.getElementById('autoMsg').textContent), null, { timeout: 60000 });
 const tab = async (p, t) => { await p.evaluate(t => document.querySelector(`#tabBar [data-ot="${t}"]`).click(), t); await p.waitForTimeout(400); };
 async function results(p) {
@@ -62,12 +62,13 @@ for (const [name, model] of cases) {
 { const B = await open(FB, variant({ L: 2150, hT: 282.1, f: 219.5 })), p = B.p;
   await p.evaluate(() => document.querySelector('#inTabs [data-it=geo]').click());
   const set = async (id, v) => { await p.evaluate(([id, v]) => { const i = document.getElementById(id); i.value = String(v); i.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]); await p.waitForTimeout(150); };
-  ok(await p.evaluate(() => document.querySelector('[data-row="geom.g1"]').hidden && !document.querySelector('[data-row="geom.vc"]').hidden), 'parabola: e shown, grades hidden');
-  await set('in_geom_prof', 'gvc'); await set('in_geom_g1', 4); await set('in_geom_g2', -4); await set('in_geom_Lvc', 1500);
-  ok(await p.evaluate(() => !document.querySelector('[data-row="geom.g1"]').hidden && document.querySelector('[data-row="geom.vc"]').hidden && document.querySelector('[data-row="geom.xPVI"]').hidden), 'grades and vertical curve: g₁, g₂, L_vc, PVI shown; e and X_PVI hidden');
+  ok(await p.evaluate(() => document.querySelector('[data-row="geom.grade"]').hidden && !document.querySelector('[data-row="geom.vc"]').hidden), 'parabola: e shown, grade hidden');
+  await set('in_geom_prof', 'gvc'); await set('in_geom_grade', 4); await set('in_geom_Lvc', 1500);
+  ok(await p.evaluate(() => !document.querySelector('[data-row="geom.grade"]').hidden && !document.querySelector('[data-row="geom.Lvc"]').hidden && document.querySelector('[data-row="geom.vc"]').hidden && !document.querySelector('[data-row="geom.g2"], [data-row="geom.xPVI"], [data-row="geom.pviAt"]')), 'grades and vertical curve (symmetric): g and L_vc shown, e hidden; no g₂ / PVI-station inputs');
   await ready(p); await tab(p, 'hng');
   const t = await p.evaluate(() => document.getElementById('out').innerText);
   ok(/at the towers 30\.00 ft and 30\.00 ft, at midspan 58\.00 ft/.test(t), 'Hangers tab check line: towers 30.00 ft, midspan 58.00 ft');
+  ok(/assumed symmetric/.test(t) && /h_A1 and h_A2 are from this same level/.test(t), 'the symmetry assumption and the common datum stated in the worked profile');
   ok(['PVI station', 'PVI elevation', 'Begin of vertical curve', 'End of vertical curve', 'Roadway at the left tower', 'Roadway at the main-span center', 'Roadway at the right tower'].every(l => t.includes(l)), 'the profile worked (X_PVI, z_PVI, BVC, EVC, towers, midspan)');
   ok(await p.evaluate(() => !document.querySelector('[data-warn=cable-below]')), 'no warning (cable 4.6 ft above the roadway at midspan)');
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('susbridge.v1.model')).geom.prof === 'gvc'), 'autosave holds the profile');
