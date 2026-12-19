@@ -175,6 +175,30 @@ test('cable below the roadway (VPRF warning): h_T 250, f 220, e 50 -> 20 ft belo
   assert.equal(w({}).length, 0, 'the example bridge: no warning');
 });
 
+test('cable stages (STG): stage 1 = cable only from the cable-length condition with EI = 0; stages 2 / 3 = the existing T dead / T DL + LL', () => {
+  const m = E.susDefaultModel(), G = E.susGeom(m), s1 = E.susStage1(m, G);
+  // k = 8f/L^2 = 4e-4 in every span (same w and H); p = -w_d = -8.0
+  // P = 4e-4 (-8)(750^3 + 2000^3 + 750^3)/12 = -3.2e-3 x 8.84375e9 / 12 = -2,358,333.3
+  close(s1.P, -3.2e-3 * 8.84375e9 / 12, 1e-6, 'P');
+  // Q = (4e-4)^2 x 8.84375e9 / 12 = 117.9167
+  close(s1.Q, 1.6e-7 * 8.84375e9 / 12, 1e-9, 'Q');
+  // a = L_s / (E_c A_c) = L_s / 11,200,000; h: a h^2 + (a H_w + Q) h - P = 0
+  const a = G.Ls / 11.2e6, b = a * 24000 + s1.Q, h = (-b + Math.sqrt(b * b + 4 * a * s1.P)) / (2 * a);
+  close(s1.h, h, 1e-6, 'h1'); assert.ok(Math.abs(s1.H - 4268.07) < 0.05, 'H1 = 4,268 kip: ' + s1.H);
+  // f1 = w_c L^2 / 8 H1 = 1.6 x 2000^2 / (8 x 4268.07) = 187.44 ft; also = f + v_mid with v_mid = (p - h k) L^2 / (8 H1)
+  const f1 = 1.6 * 2000 * 2000 / (8 * s1.H); close(f1, 187.438, 1e-3, 'f1');
+  close(200 + (-8 - s1.h * 4e-4) * 2000 * 2000 / (8 * s1.H), f1, 1e-9, 'f + v_mid');
+  close(s1.r * 200, f1, 1e-9, 'r f');
+  // main hanger at x = 500 (X = 1,250): stage 2 cable 210 - 150 = 60 ft; stage 1: 210 - 150 r = 69.42 ft
+  const HG = E.susHangerGeom(m, G), R = E.susStages(m, G, null, HG), i = HG.rows.findIndex(r => r.sk === 'main' && Math.abs(r.x - 500) < 1e-9);
+  close(R.stages[1].hangers[i].y, 60, 1e-9, 'stage 2 hanger'); close(R.stages[0].hangers[i].y, 210 - 150 * s1.r, 1e-9, 'stage 1 hanger'); close(R.stages[0].hangers[i].y, 69.42, 0.01, 'stage 1 hanger = 69.42');
+  // stage 2 tensions = the Cable tab's T dead; stage 3 = its T DL + LL (same h)
+  const env = { h: { max: 1500 } }, C = E.susCable(m, G, env), R3 = E.susStages(m, G, env, HG);
+  C.rows.forEach((r, j) => { close(R3.stages[1].rows[j].T, r.TD, 1e-9, 'T dead ' + r.where); close(R3.stages[2].rows[j].T, r.TL, 1e-9, 'T DL + LL ' + r.where); });
+  // no cable weight: no stage 1
+  const m0 = E.susDefaultModel(); m0.cable.wc = 0; assert.equal(E.susStage1(m0, E.susGeom(m0)).ok, false);
+});
+
 test('truss members (TMEM): method of sections from the envelope M and V', () => {
   const m = E.susDefaultModel(), G = E.susGeom(m), ctx = E.susILctx(m, G, G.Hw);
   m.geom.sideSusp = false; const G1 = E.susGeom(m), c1 = E.susILctx(m, G1, G1.Hw);
