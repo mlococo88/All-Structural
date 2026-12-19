@@ -121,7 +121,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** tests/engine/sus-deflection.test.mjs (18 passed); tests/smoke/sus-thermal.mjs (main vs branch identical on an old save with Δt = 30 °F and on the example, incl. envelopes, Cable tension, Truss envelope and Truss members; the AASHTO option through the inputs); sus-stages, sus-profile, sus-save.
 - **Saved data:** new fields with defaults only.
 
-## 2026-12-19 — PR (claude/sus-tower-1219, TWR: tower spring, saddles fixed to the tower tops)   [§4: added option; "none" (default) unchanged; engineer "add a tower spring"]
+## 2026-12-19 — PR #2107: https://github.com/mlococo88/All-Structural/pull/2107 (claude/sus-tower-1219, TWR: tower spring, saddles fixed to the tower tops)   [§4: added option; "none" (default) unchanged; engineer "add a tower spring"]
 
 - **Model:** `tower: { kmode: 'none', k: 1000, E: 29000, I: 2000, hb: 300 }` (none = saddles free, as before; 'k' = entered k_T kip/ft per cable; 'cant' = 3EI/h³, E ksi, I ft⁴ per cable, h ft base to saddle).
 - **Engine:** `susGeom` adds `segs` (L_s, L_t of the segments L = s1 + b1, M = main, R = s2 + b2), `kT`, `TW` (existing fields unchanged). New (anchor `/* Tower spring (TWR, 2026-12-19`): `susTowerK`, `susSolve3` (tridiagonal), `susInv3`, `SUS_SEG`, `susSolveT`.
