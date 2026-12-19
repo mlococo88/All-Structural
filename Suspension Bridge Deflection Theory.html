@@ -180,7 +180,7 @@ function susDefaultModel() {
     deck: { wd: 8.0 },                         // suspended dead load carried by this cable, without the cable (kip/ft)
     truss: { mode: 'chords', At: 100, Ab: 100, d: 25, I: 4.5e6, E: 29000, sideRatio: 1.0, panel: 25, type: 'pratt' },
     live: { type: 'HL93', DF: 1.0, IM: 33, lane: 0.64, Pm: 18, Pv: 26, axles: [8, 32, 32], sp: [14, 14], spMax: 30, imAll: false },
-    temp: { dt: 0 },
+    temp: { dt: 0, src: 'entered', climate: 'moderate', Tset: 68, alpha: 6.5e-6, brg: 'one' },   // THM (2026-12-19): src 'entered' (±dt) | 'aashto' (Procedure A, climate, T_set); alpha: truss alpha_s; brg: 'one' fixed / expansion, 'mid' split about the center
     il: { Hmode: 'full', nPts: 20 },                     // 'dl' = Hw, 'full' = Hw + h (lane on every suspended span)
     view: { X: 1750, dir: 1, laneOn: true, laneA: 0, laneB: 0, laneMode: 'main', exag: 0 }
   };
@@ -556,10 +556,10 @@ function susEnvelope(m, G, o) {
   if (exact) ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, eh, k); if (L_.length) { const s = susSolve(m, G, L_, { N: 80 }); if (s.ok) hX[k + 'X'] = s.h; } });
   // temperature alone (+dt and -dt)
   let tmp = null;
-  const dt = +m.temp.dt || 0;
-  if (dt) {
-    const tp = susSolve(m, G, [], { dt, N: 100 }), tn = susSolve(m, G, [], { dt: -dt, N: 100 });
-    tmp = { dt, hp: tp.h, hn: tn.h, rows: rows.map(r => ({ Mp: susValAt(tp, r.sk, r.x, 'M'), Mn: susValAt(tn, r.sk, r.x, 'M'), vp: susValAt(tp, r.sk, r.x, 'v'), vn: susValAt(tn, r.sk, r.x, 'v') })) };
+  const TT = susTemp(m), dt = TT.dp;   // THM: +Δt and −Δt may differ (AASHTO Procedure A); entered: both = temp.dt, as before
+  if (TT.any) {
+    const tp = susSolve(m, G, [], { dt: TT.dp, N: 100 }), tn = susSolve(m, G, [], { dt: -TT.dn, N: 100 });
+    tmp = { dt, dp: TT.dp, dn: TT.dn, hp: tp.h, hn: tn.h, rows: rows.map(r => ({ Mp: susValAt(tp, r.sk, r.x, 'M'), Mn: susValAt(tn, r.sk, r.x, 'M'), vp: susValAt(tp, r.sk, r.x, 'v'), vn: susValAt(tn, r.sk, r.x, 'v') })) };
   }
   return { Href, hRef, ctx, rows, h: hX, eh, tmp };
 }
@@ -865,6 +865,31 @@ function susStages(m, G, env, HG) {
   st.forEach(s => { s.mid = mids.map(mi => ({ ...mi, sag: s.ok ? s.sag(mi) : NaN, y: s.ok ? s.y(mi.X) : NaN })); s.hangers = ((HG && HG.rows) || []).map(r => ({ span: r.span, sk: r.sk, X: r.X, x: r.x, y: s.ok ? s.y(r.X) : NaN })); });
   return { s1, stages: st, S3, v3 };
 }
+/* Temperature (THM, 2026-12-19; engineer "Add all three"). Uniform temperature of the cable and the truss (taken the same).
+   src 'entered': +Δt = −Δt = temp.dt (as before THM). src 'aashto': AASHTO LRFD 10th Ed. Art. 3.12.2.1, Procedure A, Table 3.12.2.1-1,
+   steel: moderate climate 0 to 120 °F, cold −30 to 120 °F; +Δt = T_max − T_set (warming), −Δt = T_set − T_min (cooling, a magnitude).
+   Returns { src, dp, dn, any, Tmin, Tmax, Tset, climate }. */
+const SUS_TEMP_A = { moderate: [0, 120], cold: [-30, 120] };
+function susTemp(m) {
+  const t = m.temp || {};
+  if (t.src === 'aashto') {
+    const climate = t.climate === 'cold' ? 'cold' : 'moderate', r = SUS_TEMP_A[climate], Tset = +t.Tset;
+    const dp = r[1] - Tset, dn = Tset - r[0];
+    return { src: 'aashto', climate, Tmin: r[0], Tmax: r[1], Tset, dp, dn, any: !!(dp || dn) };
+  }
+  const dt = +t.dt || 0; return { src: 'entered', dp: dt, dn: dt, any: !!dt };
+}
+/* Truss end movements: α_s ΔT L per simply supported truss (brg 'one': fixed at one end, all at the other; 'mid': split about the center, half at each end). */
+function susTrussMove(m, G) {
+  const T = susTemp(m), a = +(m.temp && m.temp.alpha) || 6.5e-6, half = m.temp && m.temp.brg === 'mid';
+  const spans = m.geom.sideSusp ? [G.sS1, G.sMain, G.sS2] : [G.sMain];
+  return { T, a, half, rows: spans.map(sp => { const up = a * T.dp * sp.L, dn = a * T.dn * sp.L, k = half ? 0.5 : 1; return { key: sp.key, name: sp.name, L: sp.L, exp: up * k, con: dn * k, range: (up + dn) * k }; }) };
+}
+/* Temperature alone, +Δt and −Δt (no live load): the tool's susSolve with dt. */
+function susTempCases(m, G) {
+  const T = susTemp(m);
+  return { T, p: susSolve(m, G, [], { dt: T.dp, N: 100 }), n: susSolve(m, G, [], { dt: -T.dn, N: 100 }) };
+}
 /* SUS-ENGINE-END */
 
 /* ================= UI ================= */
@@ -919,8 +944,13 @@ function susStages(m, G, env, HG) {
       { t: 'Main cable (one cable)', f: [['cable.Ac', 'Cable steel area, A_c', 'in²'], ['cable.Ec', 'Cable modulus, E_c', 'ksi'], ['cable.wc', 'Cable weight (with wrapping, bands)', 'kip/ft']] },
       { t: 'Suspended dead load on this cable', f: [['deck.wd', 'Deck, floor, truss, w_d', 'kip/ft']],
         note: 'The dead load the hangers bring to this cable: half the suspended structure for a two-cable bridge. Assumed uniform and the same in every suspended span.' },
-      { t: 'Temperature', f: [['temp.dt', 'Cable temperature change, ±Δt', '°F'], ['cable.omega', 'Coefficient of expansion, ω', '/°F', 'num', null, 'exp']],
-        note: 'Δt = 0 leaves temperature out. When given, the envelope adds the worse of +Δt and −Δt to each effect.' },
+      { t: 'Temperature', f: [['temp.src', 'Temperature from', '', 'sel', [['entered', 'Entered ±Δt'], ['aashto', 'AASHTO LRFD 10th Ed. 3.12.2.1, Procedure A']]],
+        ['temp.dt', 'Cable temperature change, ±Δt', '°F', undefined, { p: 'temp.src', v: 'entered' }],
+        ['temp.climate', 'Climate (Table 3.12.2.1-1, steel)', '', 'sel', [['moderate', 'Moderate: 0 to 120 °F'], ['cold', 'Cold: −30 to 120 °F']], { p: 'temp.src', v: 'aashto' }],
+        ['temp.Tset', 'Setting (base construction) temperature, T_set', '°F', undefined, { p: 'temp.src', v: 'aashto' }],
+        ['cable.omega', 'Cable coefficient of expansion, ω', '/°F', 'num', null, 'exp'], ['temp.alpha', 'Truss steel coefficient, α_s (AASHTO 6.4.1)', '/°F', 'num', null, 'exp'],
+        ['temp.brg', 'Truss bearings (end movements)', '', 'sel', [['one', 'Fixed at one end, expansion at the other'], ['mid', 'Movement split about the span center']]]],
+        note: 'Entered: Δt = 0 leaves temperature out; +Δt and −Δt are equal. AASHTO Procedure A: +Δt = T_max − T_set, −Δt = T_set − T_min from the steel column of Table 3.12.2.1-1 (moderate: fewer than 14 freezing days a year, C3.12.2.1); they may differ. The envelope adds the worse of +Δt and −Δt to each effect. The cable and the truss are taken at the same uniform temperature. Effects are unfactored: apply γ_TU in your load combinations.' },
       { t: 'Main cable breaking strength', f: [
         ['cable.str.mode', 'Breaking strength from', '', 'sel', [['wires', 'Wires: number × area × strength'], ['direct', 'Entered (from the plans or an evaluation)']]],
         ['cable.str.nW', 'Number of wires, n_w', '', 'num', { p: 'cable.str.mode', v: 'wires' }], ['cable.str.dW', 'Wire diameter, d_w', 'in', 'num', { p: 'cable.str.mode', v: 'wires' }],
@@ -981,7 +1011,7 @@ function susStages(m, G, env, HG) {
   }
   function showHide() {
     IN.forEach(t => t.cards.forEach(c => c.f.forEach(fd => {
-      const cond = fd[3] === 'sel' ? null : fd[4], row = document.querySelector('[data-row="' + fd[0] + '"]'); if (!row) return;
+      const cond = fd[3] === 'sel' ? (fd[5] && typeof fd[5] === 'object' ? fd[5] : null) : fd[4], row = document.querySelector('[data-row="' + fd[0] + '"]'); if (!row) return;
       if (fd[0] === 'hanger.dia') { row.hidden = M.hanger.mode !== 'A586'; return; }
       if (!cond) return;
       const on = Array.isArray(cond) ? cond.indexOf(M.live.type) >= 0 : typeof cond === 'object' ? String(getP(cond.p)) === String(cond.v) : M.truss.mode === cond;
@@ -1049,7 +1079,7 @@ function susStages(m, G, env, HG) {
   $('bRerun').addEventListener('click', () => { envStale = true; scheduleEnv(); });
 
   /* ---------- output tabs ---------- */
-  const OT = [['sum', 'Summary'], ['elev', 'Elevation & truck'], ['il', 'Influence lines'], ['env', 'Truss envelope'], ['cab', 'Cable'], ['hng', 'Hangers'], ['mem', 'Truss members'], ['calc', 'Calculations'], ['rpt', 'Report'], ['pri', 'Primer']];
+  const OT = [['sum', 'Summary'], ['elev', 'Elevation & truck'], ['il', 'Influence lines'], ['env', 'Truss envelope'], ['cab', 'Cable'], ['thm', 'Temperature'], ['hng', 'Hangers'], ['mem', 'Truss members'], ['calc', 'Calculations'], ['rpt', 'Report'], ['pri', 'Primer']];
   $('tabBar').innerHTML = OT.map(t => '<button type="button" role="tab" data-ot="' + t[0] + '" aria-selected="' + (t[0] === UI.outTab) + '">' + esc(t[1]) + '</button>').join('');
   $('tabBar').addEventListener('click', e => { const b = e.target.closest('[data-ot]'); if (!b) return; UI.outTab = b.dataset.ot; saveUI(); document.querySelectorAll('#tabBar button').forEach(x => x.setAttribute('aria-selected', x === b)); render(); $('outputPanel').scrollTop = 0; });
   $('errBox').addEventListener('click', e => { const a = e.target.closest('[data-goto]'); if (!a) return; e.preventDefault(); UI.outTab = a.dataset.goto; saveUI(); document.querySelectorAll('#tabBar button').forEach(x => x.setAttribute('aria-selected', x.dataset.ot === UI.outTab)); render(); const t = a.dataset.anchor && document.getElementById(a.dataset.anchor); if (t) t.scrollIntoView({ block: 'center' }); });   // VPRF: links in the warnings area
@@ -1066,7 +1096,7 @@ function susStages(m, G, env, HG) {
   function render() {
     if (!G || !G.ok) return;
     const t = UI.outTab, out = $('out');
-    const f = { sum: rSum, elev: rElev, il: rIL, env: rEnv, cab: rCab, hng: rHng, mem: rMem, calc: rCalc, rpt: rRpt, pri: rPrimer }[t] || rSum;
+    const f = { sum: rSum, elev: rElev, il: rIL, env: rEnv, cab: rCab, thm: rThm, hng: rHng, mem: rMem, calc: rCalc, rpt: rRpt, pri: rPrimer }[t] || rSum;
     const keepScroll = $('outputPanel').scrollTop;
     out.innerHTML = '<div class="pane printMe">' + f() + '</div>';
     $('outputPanel').scrollTop = keepScroll;
@@ -1358,7 +1388,7 @@ function susStages(m, G, env, HG) {
       '"lin." = linearized influence lines with H = ' + fx(ENV.Href, 0) + ' kip fixed; "full" = the same load placement solved by the full deflection theory (h found again, H = H_w + h). The full value is the one plotted and used.',
       d ? 'Chord force = max(|M_max|, |M_min|) / d, d = ' + fx(d, 1) + ' ft (truss treated as a deep beam; ' + go('calc', 'worked', 'st-tr.chord') + '). Diagonal = V / sin θ with sin θ = d/√(d² + p²) = ' + fx(st, 3) + ' (one diagonal per panel of p = ' + fx(+M.truss.panel, 1) + ' ft).' : 'Chord and diagonal forces need the truss depth (chord-area mode).',
       'Dead load is carried by the cable alone: the truss has no dead-load moment (it was swung free under the full dead load). Erection stresses are not included.',
-      tm ? 'Temperature: ±' + fx(tm.dt, 0) + ' °F of the cable, added with the sign that increases each effect (h = ' + fx(tm.hp, 0) + ' / ' + fx(tm.hn, 0) + ' kip).' : 'Temperature not included (Δt = 0 on the Cable & dead load input tab).',
+      tm ? 'Temperature: ' + tdTxt() + ' of the cable, added with the sign that increases each effect (h = ' + fx(tm.hp, 0) + ' / ' + fx(tm.hn, 0) + ' kip).' : 'Temperature not included (Δt = 0 on the Cable & dead load input tab).',
       'Shear and deflection envelopes are linearized; shear at a support is taken just inside the span.'
     ]));
     return h;
@@ -1374,8 +1404,8 @@ function susStages(m, G, env, HG) {
       const t0 = performance.now();
       try {
         const res = susMembers(M, G, ENV.ctx, { tstep: 4 });
-        const dt = +M.temp.dt || 0;
-        if (dt) { const tp = susSolve(M, G, [], { dt, N: 100 }), tn = susSolve(M, G, [], { dt: -dt, N: 100 });
+        const TT = susTemp(M);   // THM: +Δt / −Δt
+        if (TT.any) { const tp = susSolve(M, G, [], { dt: TT.dp, N: 100 }), tn = susSolve(M, G, [], { dt: -TT.dn, N: 100 });
           res.forEach(Ly => Ly.members.forEach(mb => { if (mb.local) return; const v1 = mb.a * susValAt(tp, Ly.sk, mb.q === 'M' ? mb.at * Ly.p : mb.x, mb.q === 'M' ? 'M' : 'V'), v2 = mb.a * susValAt(tn, Ly.sk, mb.q === 'M' ? mb.at * Ly.p : mb.x, mb.q === 'M' ? 'M' : 'V');
             mb.tmax = Math.max(v1, v2, 0); mb.tmin = Math.min(v1, v2, 0); })); }
         MEM = res; MEMkey = ENV; $('autoMsg').textContent = 'Truss member forces up to date (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s).';
@@ -1389,7 +1419,7 @@ function susStages(m, G, env, HG) {
     if (M.truss.mode !== 'chords') return '<div class="alert info">Member forces need the truss depth: set "Stiffness from" to chord areas and depth on the Truss input tab.</div>';
     if (!ENV || !MEM || MEMkey !== ENV) { memNeeded(); return '<div class="alert info"><span class="spin" style="display:inline-block;width:12px;height:12px;border:2px solid #CBD5E1;border-top-color:#1E3A5F;border-radius:50%;animation:sbspin .8s linear infinite;vertical-align:-2px;margin-right:6px"></span>Calculating truss member forces (influence lines at every panel point)…</div>'; }
     if (!MEM.find(l => l.sk === UI.memSk)) UI.memSk = 'main';
-    const Ly = MEM.find(l => l.sk === UI.memSk), tmp = !!(+M.temp.dt);
+    const Ly = MEM.find(l => l.sk === UI.memSk), tmp = susTemp(M).any;
     let h = '<div class="ctl noPrint"><label>Span <select id="memS">' + MEM.map(l => '<option value="' + l.sk + '"' + (l.sk === Ly.sk ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select></label>' +
       '<label>Show <select id="memF"><option value="all"' + (UI.memF !== 'half' ? ' selected' : '') + '>whole span</option><option value="half"' + (UI.memF === 'half' ? ' selected' : '') + '>left half (symmetric)</option></select></label></div>';
     const govOf = type => Ly.members.filter(mb => mb.type === type && !mb.local).reduce((b, mb) => { const v = Math.max(mTot(mb, 'max'), -mTot(mb, 'min')); return !b || v > b.v ? { mb, v } : b; }, null);
@@ -1469,7 +1499,7 @@ function susStages(m, G, env, HG) {
     h += sec('Cable length terms (for the cable-length condition)', c + '<p class="note">L_s turns the cable\'s elastic stretch into h·L_s/(E_c·A_c); L_t does the same for temperature, ω·Δt·L_t. ' + go('calc', 'Worked →', 'st-cb.Ls') + '</p>');
     const gtab = [['Main span sag f', fx(G.f, 2) + ' ft'], ['Side-span sag f₁ (= f·(L₁/L)², same w and H)', fx(G.sS1.f, 2) + ' ft'], ['Left side-span chord slope', fx(G.tanA1, 4)], ['Right side-span chord slope', fx(G.tanA2, 4)], ['Cable at midspan above the deck', fx(M.geom.hT - G.f, 1) + ' ft'], ['E_c A_c', fx(G.EA, 0) + ' kip']];
     h += sec('Cable geometry', '<div class="kv">' + gtab.map(r => '<div><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join('') + '</div>' + (M.geom.hT - G.f < (M.truss.mode === 'chords' ? 0 : 0) ? '<div class="alert err">The cable at midspan is below the deck: check h_T and f.</div>' : ''));
-    if (ENV && ENV.tmp) h += sec('Temperature', '<div class="kv"><div><span>h for +' + fx(ENV.tmp.dt, 0) + ' °F</span><b>' + fx(ENV.tmp.hp, 0) + ' kip</b></div><div><span>h for −' + fx(ENV.tmp.dt, 0) + ' °F</span><b>' + fx(ENV.tmp.hn, 0) + ' kip</b></div></div><p class="note">A warmer cable is longer, sags more and pulls less (h < 0); the deck drops at midspan. The sag change is amplified: the cable length grows by ω·Δt·L_t but the sag by much more (flat cable).</p>');
+    if (ENV && ENV.tmp) h += sec('Temperature', '<div class="kv"><div><span>h for +' + fx(ENV.tmp.dp, 0) + ' °F</span><b>' + fx(ENV.tmp.hp, 0) + ' kip</b></div><div><span>h for −' + fx(ENV.tmp.dn, 0) + ' °F</span><b>' + fx(ENV.tmp.hn, 0) + ' kip</b></div></div><p class="note">A warmer cable is longer, sags more and pulls less (h < 0); the deck drops at midspan. The sag change is amplified: the cable length grows by ω·Δt·L_t but the sag by much more (flat cable).</p>');
     return h;
   }
 
@@ -1508,6 +1538,10 @@ function susStages(m, G, env, HG) {
     if (!st[2].ok) h += '<div class="alert info">Stage 3 needs the envelopes (calculating…).</div>';
     else if (!st[2].deflected) h += '<div class="alert">Stage 3: H from the linearized envelope; the deflected shape is not available (no full-theory placement).</div>';
     h += '<div class="tscroll">' + t + '</div><div class="fig">' + stagesSVG(R) + '</div>';
+    if (susTemp(M).any) {   // THM (2026-12-19): stage 2 with temperature alone (DL ± temp; no live load), from the Temperature tab's cases
+      const TR = thm().r, sl = 4 * G.f / G.L, sec_ = Math.sqrt(1 + sl * sl), row2 = (lab, r, dt) => { if (!r.ok) return ''; const v = susValAt(r, 'main', G.L / 2, 'v'); return '<tr><td class="lft">' + lab + '</td><td>' + fx(dt, 0) + '</td><td>' + fx(r.H, 0) + '</td><td>' + fx(r.H * sec_, 0) + '</td><td>' + fx(G.f + v, 2) + '</td><td>' + fx(+M.geom.hT - G.f - v, 2) + '</td><td class="dlt">' + fx(-v, 2) + '</td></tr>'; };
+      h += '<table class="tbl" data-stg="temp"><tr><th class="lft">Stage 2 with temperature (DL ± temp, no live load)</th><th>Δt (°F)</th><th>H (kip)</th><th>T main span at the tower (kip)</th><th>Main sag (ft)</th><th>Cable at midspan (ft)</th><th class="dlt">Δ from stage 2 (ft, + up)</th></tr>' + row2('+Δt (warming)', TR.p, TR.T.dp) + row2('−Δt (cooling)', TR.n, -TR.T.dn) + '</table><p class="note">' + go('thm', 'Temperature tab →') + ' (T at the dead-load slope, as in the Cable tension table).</p>';
+    }
     let ht = '<div class="tscroll"' + (forReport ? '' : ' style="max-height:360px;overflow-y:auto"') + '><table class="tbl" data-stg="hangers"><tr><th class="lft">Span</th><th>No.</th><th>X (ft)</th><th>1. cable only</th><th class="dlt">Δ 1→2</th><th>2. + dead load</th><th class="dlt">Δ 2→3</th><th>3. + live load</th></tr>';
     let n = 0, last = '';
     st[1].hangers.forEach((r, i) => { if (r.sk !== last) { n = 0; last = r.sk; } n++; const a = st[0].hangers[i].y, b = r.y, c = st[2].hangers[i].y; ht += '<tr><td class="lft">' + esc(r.span) + '</td><td>' + n + '</td><td>' + fx(r.X, 1) + '</td><td>' + fx(a, 2) + '</td><td class="dlt">' + d(a, b) + '</td><td>' + fx(b, 2) + '</td><td class="dlt">' + d(b, c) + '</td><td>' + fx(c, 2) + '</td></tr>'; });
@@ -1539,6 +1573,62 @@ function susStages(m, G, env, HG) {
       out.push(ST.step({ id: 'stg.f3', label: 'Stage 3 main-span sag (dead-load sag + live deflection at midspan, full theory)', sym: 'f_{3}', eq: 'f + v_{mid}', sub: tnd(G.f, 3) + ' + ' + tnd(mm.sag - G.f, 3), value: mm.sag, unit: 'ft', d: 3 }));
     }
     return out;
+  }
+
+  /* ---------- temperature (THM, 2026-12-19): the case on its own, the AASHTO range, truss end movements ---------- */
+  function tdTxt() { const T = susTemp(M); return T.dp === T.dn ? '±' + fx(T.dp, 0) + ' °F' : '+' + fx(T.dp, 0) + ' / −' + fx(T.dn, 0) + ' °F'; }
+  let THc = null;
+  function thm() { if (!THc || THc.G !== G) THc = { G, r: susTempCases(M, G), mv: susTrussMove(M, G) }; return THc; }
+  function tempSrcSteps() {
+    const T = susTemp(M), st = [];
+    if (T.src === 'aashto') {
+      st.push(ST.step({ id: 'tm.rng', label: 'Procedure A temperature range, steel, ' + T.climate + ' climate (Table 3.12.2.1-1)', sym: 'T_{min} \\ldots T_{max}', value: fx(T.Tmin, 0) + ' to ' + fx(T.Tmax, 0) + ' °F', unit: '', ref: 'AASHTO LRFD 10th Ed. 3.12.2.1' }));
+      st.push(ST.step({ id: 'tm.dp', label: 'Rise from the setting temperature (warming)', sym: '+\\Delta t', eq: 'T_{max} - T_{set}', sub: tnd(T.Tmax, 0) + ' - ' + tnd(T.Tset, 0), value: T.dp, unit: '°F', d: 0 }));
+      st.push(ST.step({ id: 'tm.dn', label: 'Fall from the setting temperature (cooling)', sym: '-\\Delta t', eq: 'T_{set} - T_{min}', sub: tnd(T.Tset, 0) + ' - (' + tnd(T.Tmin, 0) + ')', value: T.dn, unit: '°F', d: 0 }));
+    } else st.push(ST.step({ id: 'tm.dp', label: 'Entered uniform temperature change (cable and truss), the same both ways', sym: '\\pm\\Delta t', value: T.dp, unit: '°F', d: 0 }));
+    return st;
+  }
+  function tempCaseSteps() {
+    const R = thm().r, out = [], one = (r, sgn, dt, k) => {
+      if (!r.ok) return;
+      out.push(ST.step({ id: 'tm.h' + k, label: (sgn > 0 ? 'Warming' : 'Cooling') + ' alone: cable pull from the cable-length condition with no load (A = 0)', sym: 'h_{' + (sgn > 0 ? '+' : '-') + '}', eq: '\\frac{-\\omega\\,\\Delta t\\,L_{t}}{\\frac{L_{s}}{E_{c}A_{c}} + B}', sub: '\\frac{-(' + ST.n(+M.cable.omega || SUS_OMEGA_DEF, 8) + ')(' + tnd(sgn * dt, 0) + ')(' + tnd(G.Lt, 1) + ')}{\\frac{' + tnd(G.Ls, 1) + '}{' + tn(G.EA, 0) + '} + ' + ST.n(r.B, 9) + '}', value: r.h, unit: 'kip', d: 1, ref: 'Timoshenko 1930; Steinman 1929' }));
+      const sm = r.spans.find(x => x.key === 'main'), i = Math.floor(sm.x.length / 2);
+      out.push(ST.step({ id: 'tm.v' + k, label: (sgn > 0 ? 'Warming' : 'Cooling') + ': cable and truss at midspan move (down +)', sym: 'v_{mid}', value: sm.v[sm.x.findIndex(x => Math.abs(x - sm.L / 2) < 1e-6)] * 12, unit: 'in', d: 2 }));
+      void i;
+    };
+    one(R.p, 1, R.T.dp, 'p'); one(R.n, -1, R.T.dn, 'n');
+    const mv = thm().mv, sm = mv.rows.find(r => r.key === 'main'), k = mv.half ? '/2' : '';
+    out.push(ST.step({ id: 'tm.mvp', label: 'Main-span truss end movement, warming (' + (mv.half ? 'split about the center: each end' : 'at the expansion end') + ')', sym: '\\Delta_{+}', eq: '\\alpha_{s}\\,\\Delta t_{+}\\,L' + k, sub: '(' + ST.n(mv.a, 8) + ')(' + tnd(mv.T.dp, 0) + ')(' + tn(sm.L, 1) + ')' + k, value: sm.exp * 12, unit: 'in', d: 2, ref: 'AASHTO LRFD 10th Ed. 6.4.1 (α_s)', note: '= ' + fx(sm.exp, 4) + ' ft' }));
+    out.push(ST.step({ id: 'tm.mvn', label: 'Main-span truss end movement, cooling', sym: '\\Delta_{-}', eq: '\\alpha_{s}\\,\\Delta t_{-}\\,L' + k, sub: '(' + ST.n(mv.a, 8) + ')(' + tnd(mv.T.dn, 0) + ')(' + tn(sm.L, 1) + ')' + k, value: sm.con * 12, unit: 'in', d: 2, note: '= ' + fx(sm.con, 4) + ' ft' }));
+    return out;
+  }
+  function tempMoveTable() {
+    const mv = thm().mv;
+    return '<table class="tbl" data-thm="move"><tr><th class="lft">Span (simply supported truss)</th><th>L (ft)</th><th>+Δt: expansion (in)</th><th>−Δt: contraction (in)</th><th>Total range (in)</th></tr>' +
+      mv.rows.map(r => '<tr><td class="lft">' + esc(r.name) + '</td><td>' + fx(r.L, 1) + '</td><td>' + fx(r.exp * 12, 2) + '</td><td>' + fx(r.con * 12, 2) + '</td><td>' + fx(r.range * 12, 2) + '</td></tr>').join('') + '</table>' +
+      '<p class="note">Movement = α_s·Δt·L' + (mv.half ? '/2 at each end (movement split about the span center)' : ' at the expansion end (each truss fixed at one end, expansion at the other)') + '; α_s = ' + fx(mv.a * 1e6, 2) + '×10⁻⁶/°F; the truss at the same temperature as the cable (' + tdTxt() + '). Bearings are set at T_set; the movement of the deck joint between two spans is the sum of the two ends that meet there.</p>';
+  }
+  function tempTable() {
+    const R = thm().r, rows = [['+Δt (warming)', R.p, R.T.dp], ['−Δt (cooling)', R.n, -R.T.dn]];
+    const mid = (r, k, X) => { const s = r.spans.find(q => q.key === k); if (!s) return NaN; return susValAt(r, k, X, 'v'); };
+    let t = '<table class="tbl" data-thm="table"><tr><th class="lft">Case (no live load)</th><th>Δt (°F)</th><th>h (kip)</th><th>H = H_w + h (kip)</th><th>Main sag (ft)</th><th>Main midspan, cable and truss (in, + up)</th>' + (M.geom.sideSusp ? '<th>Side sag (ft)</th><th>Side midspan (in, + up)</th>' : '') + '<th>|M| max (kip-ft)</th></tr>';
+    rows.forEach(([lab, r, dt]) => { if (!r.ok) { t += '<tr><td class="lft">' + lab + '</td><td colspan="6">' + esc((r.errors || []).join(' ')) + '</td></tr>'; return; }
+      const vm = mid(r, 'main', G.L / 2), vs = M.geom.sideSusp ? mid(r, 's1', G.L1 / 2) : NaN, mx = Math.max(...r.spans.map(s => Math.max(...s.M.map(Math.abs))));
+      t += '<tr><td class="lft">' + lab + '</td><td>' + fx(dt, 0) + '</td><td>' + fx(r.h, 0) + '</td><td>' + fx(r.H, 0) + '</td><td>' + fx(G.f + vm, 3) + '</td><td>' + fx(-vm * 12, 2) + '</td>' + (M.geom.sideSusp ? '<td>' + fx(G.sS1.f + vs, 3) + '</td><td>' + fx(-vs * 12, 2) + '</td>' : '') + '<td>' + fx(mx, 0) + '</td></tr>'; });
+    return t + '</table>';
+  }
+  function rThm() {
+    const T = susTemp(M);
+    if (!T.any) return '<div class="alert info">Temperature is not included (Δt = 0). Enter ±Δt, or choose AASHTO Procedure A, on the Cable &amp; dead load input tab (Temperature).</div>' + sec('Truss end movements', tempMoveTable());
+    const R = thm().r;
+    let h = '<div class="tiles">' + tile('Temperature change', tdTxt(), T.src === 'aashto' ? 'AASHTO 3.12.2.1, ' + T.climate + ', T_set ' + fx(T.Tset, 0) + ' °F' : 'entered') + (R.p.ok ? tile('h, warming', fx(R.p.h, 0) + ' kip', 'cable longer: sags, pulls less') : '') + (R.n.ok ? tile('h, cooling', fx(R.n.h, 0) + ' kip', 'cable shorter: rises, pulls more') : '') + '</div>';
+    h += sec('Temperature alone, +Δt and −Δt (no live load; per cable / truss, unfactored)', tempTable() + '<p class="note">The cable and the truss deflect together (inextensible hangers). The envelopes add the worse of the two to each live-load effect (' + go('env', 'Truss envelope') + '; "T + temp." on the ' + go('cab', 'Cable tab') + '). ' + go('calc', 'Worked →', 'st-tm.dp') + '</p>');
+    const ser = (q, col, dash, sgn) => (sgn ? R.p : R.n).ok ? (sgn ? R.p : R.n).spans.map(s => ({ pts: s.x.map((x, i) => [s.x0 + x, q === 'v' ? s.v[i] * 12 : s.M[i]]), color: col, w: 1.8, dash })) : [];
+    h += sec('Truss deflected shape (temperature alone)', '<div class="fig">' + chart({ title: 'Vertical deflection v (down +)', yl: 'in', flip: true, series: ser('v', '#DC2626', null, 1).concat(ser('v', '#2563EB', '6 3', 0)) }) + '</div><div class="legend"><span><i style="border-color:#DC2626"></i>+' + fx(T.dp, 0) + ' °F (warming)</span><span><i class="d" style="border-color:#2563EB"></i>−' + fx(T.dn, 0) + ' °F (cooling)</span></div>');
+    h += sec('Truss bending moment (temperature alone)', '<div class="fig">' + chart({ title: 'Truss moment M', yl: 'kip-ft', series: ser('M', '#DC2626', null, 1).concat(ser('M', '#2563EB', '6 3', 0)) }) + '</div>');
+    h += sec('Truss end movements', tempMoveTable());
+    h += sec('Temperature: worked', stepsHTML(tempSrcSteps().concat(tempCaseSteps())) + asm(['Uniform temperature of the cable and the truss, taken equal; no temperature gradient (AASHTO 3.12.3 not applied).', 'Effects are unfactored: apply the uniform-temperature load factor γ_TU (AASHTO LRFD 10th Ed. Table 3.4.1-1) in your combinations.', 'h from the tool\'s cable-length condition with ω·Δt·L_t and no load; the same h the envelopes use.']));
+    return h;
   }
 
   /* ---------- hangers ---------- */
@@ -1749,6 +1839,7 @@ function susStages(m, G, env, HG) {
     h += sec('4. The load case on the Elevation & truck tab', stepsHTML(caseSteps()) + itTable());
     h += sec('5. Hanger, local method', stepsHTML(hangerSteps()));
     h += sec('6. Cable stages (cable only, + dead load, + live load)', stepsHTML(stageSteps()) + '<p class="note">Tables and drawing: ' + go('cab', 'Cable tab, Cable stages', 'cabStg') + '; Report §7a.</p>');   // STG
+    if (susTemp(M).any) h += sec('7. Temperature (alone; end movements)', stepsHTML(tempSrcSteps().concat(tempCaseSteps())) + '<p class="note">Tables and diagrams: ' + go('thm', 'Temperature tab') + '; Report §7b.</p>');   // THM
     h += sec('Assumptions and method', assumptions());
     return h;
   }
@@ -1884,7 +1975,7 @@ function susStages(m, G, env, HG) {
       ['Backstays (length, drop)', fx(+M.geom.Lb1, 0) + ', ' + fx(+M.geom.db1, 0) + ' / ' + fx(+M.geom.Lb2, 0) + ', ' + fx(+M.geom.db2, 0) + ' ft'], ['Hanger spacing', fx(+M.geom.s, 1) + ' ft'], (M.geom.prof === 'gvc' ? ['Roadway profile (assumed symmetric about midspan): grade ±g; vertical curve L_vc at midspan', '±' + fx(+M.geom.grade || 0, 3) + ' %; ' + fx(+M.geom.Lvc || 0, 1) + ' ft at X = ' + fx(susGradeZ(M, G, 0).xp, 1) + ' ft; datum = roadway at both side-span ends (h_A1, h_A2 from the same level)'] : ['Roadway vertical curve, rise at mid-length', fx(+M.geom.vc || 0, 2) + ' ft']), ['Hanger pins: below cable / below roadway; socket deduction', fx(+M.geom.ec, 2) + ' / ' + fx(+M.geom.ed, 2) + '; ' + fx(+M.geom.sock || 0, 2) + ' ft'], ['Cable A_c, E_c, w_c', fx(+M.cable.Ac, 1) + ' in², ' + fx(+M.cable.Ec, 0) + ' ksi, ' + fx(+M.cable.wc, 3) + ' kip/ft'], ['Deck load w_d', fx(+M.deck.wd, 3) + ' kip/ft'],
       ['Truss', M.truss.mode === 'chords' ? 'A_t = ' + fx(+M.truss.At, 1) + ', A_b = ' + fx(+M.truss.Ab, 1) + ' in², d = ' + fx(+M.truss.d, 2) + ' ft' : 'I = ' + fx(+M.truss.I, 0) + ' in⁴'], ['Truss E; side-span I ratio', fx(+M.truss.E, 0) + ' ksi; ' + fx(+M.truss.sideRatio, 2)],
       ['Live load', { HL93: 'HL-93', HS20: 'HS20-44 lane', custom: 'Custom truck + lane' }[M.live.type] + ', DF = ' + fx(+M.live.DF, 2) + ', IM = ' + fx(+M.live.IM, 0) + ' %, lane ' + fx(+M.live.lane, 3) + ' kip/ft'], ['Cable strength', (M.cable.str.mode === 'wires' ? fx(+M.cable.str.nW, 0) + ' wires × ' + fx(+M.cable.str.dW, 4) + ' in, f_u = ' + fx(+M.cable.str.fu, 1) + ' ksi' : 'F = ' + fx(+M.cable.str.F, 0) + ' kip') + ', loss ' + fx(+M.cable.str.loss || 0, 1) + ' %, FS required ' + fx(+M.cable.str.SFmin, 2)],
-      ['Hanger strength', (M.hanger.mode === 'A586' ? 'ASTM A586 ' + M.hanger.dia + ' in' : fx(+M.hanger.MBS, 0) + ' kip per part') + ' × ' + M.hanger.parts + ' parts, FS required ' + fx(+M.hanger.SFmin, 2)], ['Temperature', '±' + fx(+M.temp.dt, 0) + ' °F, ω = ' + fx(M.cable.omega * 1e6, 2) + '×10⁻⁶/°F']];
+      ['Hanger strength', (M.hanger.mode === 'A586' ? 'ASTM A586 ' + M.hanger.dia + ' in' : fx(+M.hanger.MBS, 0) + ' kip per part') + ' × ' + M.hanger.parts + ' parts, FS required ' + fx(+M.hanger.SFmin, 2)], ['Temperature', tdTxt() + (susTemp(M).src === 'aashto' ? ' (AASHTO LRFD 10th Ed. 3.12.2.1, Procedure A, ' + susTemp(M).climate + ', T_set = ' + fx(+M.temp.Tset, 0) + ' °F)' : '') + ', ω = ' + fx(M.cable.omega * 1e6, 2) + '×10⁻⁶/°F']];
     let h = '<div class="noPrint" style="margin:8px 0"><button type="button" class="primary" onclick="window.print()">Print report</button></div><div class="rp">';
     h += '<div class="rpHead"><div><b>' + esc(M.title) + '</b><br>Suspension bridge: cable and stiffening truss, deflection theory</div><div style="text-align:right">' + d + '<br>Units: kip, ft, in, ksi</div></div>';
     h += '<h2>§1 Inputs</h2><table class="tbl">' + inp.map(r => '<tr><td class="lft">' + esc(r[0]) + '</td><td class="lft">' + esc(r[1]) + '</td></tr>').join('') + '</table>';
@@ -1896,15 +1987,16 @@ function susStages(m, G, env, HG) {
       const pick = (r, k) => r.M[k + 'X'] != null ? r.M[k + 'X'] : r.M[k], tm = ENV.tmp, dd = M.truss.mode === 'chords' ? +M.truss.d : null;
       h += '<h2>§6 Live-load envelope of the truss (see §5 for the method)</h2><table class="tbl"><tr><th class="lft">Span</th><th>Point</th><th>M max</th><th>M min</th><th>V max</th><th>V min</th>' + (dd ? '<th>Chord ±</th>' : '') + '<th>v (in)</th></tr>' +
         ENV.rows.map((r, i) => { const a = pick(r, 'max') + (tm ? Math.max(tm.rows[i].Mp, tm.rows[i].Mn, 0) : 0), b = pick(r, 'min') + (tm ? Math.min(tm.rows[i].Mp, tm.rows[i].Mn, 0) : 0); return '<tr><td class="lft">' + esc(r.span) + '</td><td>' + fx(r.frac, 2) + 'L</td><td>' + fx(a, 0) + '</td><td>' + fx(b, 0) + '</td><td>' + fx(r.V.max, 1) + '</td><td>' + fx(r.V.min, 1) + '</td>' + (dd ? '<td>' + fx(Math.max(a, -b) / dd, 0) + '</td>' : '') + '<td>' + fx(r.v.max * 12, 2) + '</td></tr>'; }).join('') + '</table>' +
-        '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + fx(ENV.Href, 0) + ' kip)' + (tm ? ', plus temperature ±' + fx(tm.dt, 0) + ' °F' : '') + '. Shear and deflection: linearized.</p>';
+        '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + fx(ENV.Href, 0) + ' kip)' + (tm ? ', plus temperature ' + tdTxt() : '') + '. Shear and deflection: linearized.</p>';
       h += '<h2>§7 Cable tension</h2><table class="tbl"><tr><th class="lft">Location</th><th>sec φ</th><th>T dead</th><th>T DL + LL</th><th>f DL + LL (ksi)</th><th>FS DL + LL</th></tr>' + CAB.rows.map((r, i) => '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.sec, 4) + '</td><td>' + fx(r.TD, 0) + '</td><td>' + fx(r.TL, 0) + '</td><td>' + fx(r.fL, 1) + '</td><td>' + fx(STR.cable.rows[i].SFL, 2) + '</td></tr>').join('') + '</table>' + stepsHTML(cableStrSteps()) + strAsm() + '<h3>Reactions at the towers, side bents and anchorages</h3>' + rxnTable() + stepsHTML(rxnSteps());
     }
     h += '<h2>§7a Cable stages</h2>' + stagesCard(true) + stepsHTML(stageSteps());   // STG (2026-12-19)
+    h += '<h2>§7b Temperature</h2>' + (susTemp(M).any ? tempTable() + tempMoveTable() + stepsHTML(tempSrcSteps().concat(tempCaseSteps())) : '<p class="note">Temperature not included (Δt = 0).</p>');   // THM (2026-12-19)
     h += '<h2>§8 Hanger (local method)</h2>' + stepsHTML(hangerSteps()) + stepsHTML(hangerStrSteps()) + '<h3>Hanger geometry and lengths</h3>' + hangerGeomHTML(true);
     if (MEM && MEMkey === ENV) {
       h += '<h2>§8a Stiffening truss: governing member forces</h2><table class="tbl"><tr><th class="lft">Span</th><th class="lft">Type</th><th>Member</th><th>Max tension (kip)</th><th>Max compression (kip)</th></tr>';
       MEM.forEach(Ly => ['Top chord', 'Bottom chord', 'Diagonal', 'Vertical'].forEach(ty => { const g = Ly.members.filter(mb => mb.type === ty && !mb.local).reduce((b, mb) => { const v = Math.max(mTot(mb, 'max'), -mTot(mb, 'min')); return !b || v > b.v ? { mb, v } : b; }, null); if (g) h += '<tr><td class="lft">' + esc(Ly.name) + '</td><td class="lft">' + ty + '</td><td>' + esc(g.mb.id) + '</td><td>' + fx(Math.max(mTot(g.mb, 'max'), 0), 0) + '</td><td>' + fx(Math.max(-mTot(g.mb, 'min'), 0), 0) + '</td></tr>'; }));
-      h += '</table><p class="note">' + MEM[0].n + ' panels (' + (M.truss.type === 'warren' ? 'Warren with verticals' : 'Pratt') + '); method of sections with the deflection-theory M and V, live load' + (+M.temp.dt ? ' + temperature' : '') + ', per truss, unfactored (full list on the Truss members tab).</p>';
+      h += '</table><p class="note">' + MEM[0].n + ' panels (' + (M.truss.type === 'warren' ? 'Warren with verticals' : 'Pratt') + '); method of sections with the deflection-theory M and V, live load' + (susTemp(M).any ? ' + temperature' : '') + ', per truss, unfactored (full list on the Truss members tab).</p>';
     } else h += '<p class="note noPrint">Open the Truss members tab once to add the member-force summary to this report.</p>';
     h += '<h2>§9 Assumptions</h2>' + assumptions() + '<p class="note">Design aid. Independent verification by a licensed engineer is required.</p></div>';
     return h;

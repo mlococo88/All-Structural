@@ -106,3 +106,17 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Check case (example):** P = −2,358,333 kip·ft, Q = 117.917 ft, a = 4,203.8/11.2×10⁶ = 3.7534×10⁻⁴, h₁ = −19,732 kip, H₁ = 4,268 kip, r = 0.93719, f₁ = 187.44 ft (rise 12.56 ft to stage 1), side sag 26.36 ft, hanger X = 1,250 ft: 69.42 ft (stage 2: 60.00), T main at tower 4,558 / 25,849 / 27,595 kip.
 - **How verified:** tests/engine/sus-deflection.test.mjs (17 passed); tests/smoke/sus-stages.mjs (main vs branch identical; card, drawing, links, Report); sus-profile.mjs, sus-save.mjs.
 - **Saved data:** none.
+
+## 2026-12-19 — PR #2106: https://github.com/mlococo88/All-Structural/pull/2106 (claude/sus-thermal-1219, THM: temperature case on its own, AASHTO Procedure A range, truss end movements)   [§4: added options; entered Δt (default) unchanged; engineer "Add all three"]
+
+- **Model:** `temp: { dt: 0 }` → `temp: { dt: 0, src: 'entered', climate: 'moderate', Tset: 68, alpha: 6.5e-6, brg: 'one' }` (old saves merge to these: entered ±Δt as before).
+- **Engine (new, before `/* SUS-ENGINE-END */`, anchor `/* Temperature (THM, 2026-12-19`):** `SUS_TEMP_A` (Table 3.12.2.1-1 steel: moderate 0 to 120 °F, cold −30 to 120 °F), `susTemp(m)` → { dp = +Δt, dn = −Δt magnitude } (entered: both = temp.dt; AASHTO: T_max − T_set, T_set − T_min), `susTrussMove` (α_s Δt L, brg 'one' all at the expansion end, 'mid' half at each end), `susTempCases` (susSolve with dt = +dp and −dn, no load).
+- **Before / after (separate +Δt / −Δt):**
+  - `susEnvelope`: `const dt = +m.temp.dt || 0; if (dt) { tp = susSolve(…{ dt }), tn = susSolve(…{ dt: -dt }) … tmp = { dt, hp, hn, rows }` → `const TT = susTemp(m), dt = TT.dp; if (TT.any) { tp = susSolve(…{ dt: TT.dp }), tn = susSolve(…{ dt: -TT.dn }) … tmp = { dt, dp, dn, hp, hn, rows }`.
+  - member forces (`memNeeded`): the same change; `rMem` / Report §8a: `!!(+M.temp.dt)` → `susTemp(M).any`.
+  - texts: `'±' + fx(tm.dt, 0) + ' °F'` → `tdTxt()` (the same text when +Δt = −Δt); Cable tab Temperature card: "−" + `tmp.dn`.
+- **UI:** Cable & dead load › Temperature: `temp.src`, `temp.dt` (entered), `temp.climate`, `temp.Tset` (AASHTO), `cable.omega`, `temp.alpha`, `temp.brg`; a sel row may carry a show condition in fd[5] (`showHide`). New output tab "Temperature" (`rThm`: table for ±Δt: h, H, sags, midspan movement of cable and truss, |M| max; deflection and moment diagrams; end-movement table; worked steps `tm.*`). Cable stages card: "Stage 2 with temperature (DL ± temp)". Calculations 7, Report §7b.
+- **Basis:** AASHTO LRFD 10th Ed. (2024) Art. 3.12.2.1 and Table 3.12.2.1-1 (Procedure A; moderate = fewer than 14 freezing days a year, C3.12.2.1); Art. 6.4.1 (α = 6.5×10⁻⁶ /°F for structural steel). Unfactored; γ_TU per Table 3.4.1-1 in the user's combinations.
+- **Check case:** L = 2,150, L₁ = L₂ = 750 (other inputs the example's), moderate, T_set = 68 °F: +Δt = 52, −Δt = 68 °F; h₊ = −6.5×10⁻⁶ × 52 × L_t(4,201.9)/(L_s/EA + B) = −360.0 kip, h₋ = +482.6 kip; main midspan drops 29.76 in / rises 38.78 in; main-span truss end movement 8.72 in / 11.40 in, range 20.12 in.
+- **How verified:** tests/engine/sus-deflection.test.mjs (18 passed); tests/smoke/sus-thermal.mjs (main vs branch identical on an old save with Δt = 30 °F and on the example, incl. envelopes, Cable tension, Truss envelope and Truss members; the AASHTO option through the inputs); sus-stages, sus-profile, sus-save.
+- **Saved data:** new fields with defaults only.
