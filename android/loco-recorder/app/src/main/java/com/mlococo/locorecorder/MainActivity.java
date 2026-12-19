@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         titleIn.setSingleLine(true);
         card.addView(titleIn, Ui.matchWrap());
 
-        timer = Ui.text(this, "00:00", 46, Ui.INK, true);
+        timer = Ui.text(this, "00:00", 34, Ui.INK, true);
         timer.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         timer.setGravity(Gravity.CENTER);
         card.addView(timer, Ui.matchWrap());
@@ -89,11 +89,10 @@ public class MainActivity extends Activity {
 
         recBtn = new Button(this);
         recBtn.setAllCaps(false);
-        recBtn.setTextColor(Color.WHITE);
-        recBtn.setTextSize(20);
-        recBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 150));
-        rp.topMargin = Ui.dp(this, 16);
+        recBtn.setTextSize(16);
+        recBtn.setStateListAnimator(null);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(Ui.dp(this, 160), Ui.dp(this, 48));
+        rp.topMargin = Ui.dp(this, 14);
         card.addView(recBtn, rp);
         recBtn.setOnClickListener(v -> onRecord());
 
@@ -174,12 +173,13 @@ public class MainActivity extends Activity {
         boolean rec = RecorderService.isRecording();
         boolean paused = RecorderService.isPaused();
         timer.setText(Ui.dur(rec ? RecorderService.elapsedMs() : 0));
-        recBtn.setText(rec ? "Stop" : "Record");
-        recBtn.setBackground(Ui.circle(rec ? Ui.INK : Ui.RED));
+        recBtn.setText(rec ? "■  Stop" : "●  Record");
+        recBtn.setTextColor(rec ? Color.WHITE : Ui.INK);
+        recBtn.setBackground(Ui.pill(this, rec ? 0xFF4B5563 : Color.WHITE, rec ? 0xFF4B5563 : 0xFFD1D5DB));
         pauseBtn.setVisibility(rec ? View.VISIBLE : View.GONE);
         pauseBtn.setText(paused ? "Resume" : "Pause");
         stateLine.setText(rec ? (paused ? "Paused" : "● Recording") : "Ready");
-        stateLine.setTextColor(rec && !paused ? Ui.RED : Ui.MUTED);
+        stateLine.setTextColor(Ui.MUTED);
         titleIn.setEnabled(!rec);
         boolean noKey = Prefs.key(this).isEmpty();
         keyLine.setText(noKey ? "Tap here to add your free Groq API key, so recordings get transcripts and summaries." : "");

@@ -6,3 +6,8 @@
 - **Build:** `.github/workflows/loco-recorder-apk.yml` publishes the APK as release `loco-recorder`; on failure the build log is pushed to branch `loco-recorder-build-log`.
 - **Engineering calculations:** none. No HTML tool, shared file or saved-data key is touched.
 - **Open items:** none.
+
+## 2026-12-19: quieter record button
+
+- **What:** `MainActivity` record button changed from a 150 dp red circle to a 160 x 48 dp white pill with a grey border ("●  Record"); while recording it turns dark grey ("■  Stop"). Timer text 46 → 34 sp; "Recording" status line stays grey instead of red. New helper `Ui.pill()`.
+- **Engineering calculations:** none.

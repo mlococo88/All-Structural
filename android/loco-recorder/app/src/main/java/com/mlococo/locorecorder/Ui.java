@@ -75,6 +75,15 @@ final class Ui {
         return g;
     }
 
+    /** Rounded button background with a thin border. */
+    static GradientDrawable pill(Context c, int fill, int border) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(dp(c, 24));
+        g.setStroke(dp(c, 1), border);
+        return g;
+    }
+
     static LinearLayout.LayoutParams weight() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
         return lp;
