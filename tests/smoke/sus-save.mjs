@@ -47,7 +47,8 @@ const ra = await T.results(A.p), rb = await T.results(B.p);
 same(ra, rb, 'old Export JSON file imported: results identical to main');
 ok(rb.M.title === 'Old file' && rb.M.geom.L === 1800, 'old file: its inputs are on screen');
 const ea = await exportText(A.p), eb = await exportText(B.p);
-ok(ea === eb && JSON.parse(eb).app === 'susbridge', 'Export JSON: the same file text as main ({ app: \'susbridge\', v, model })');
+const strip = t => { const j = JSON.parse(t); ['prof', 'grade', 'Lvc'].forEach(k => delete j.model.geom[k]); return JSON.stringify(j); };   // VPRF (2026-12-19): new profile fields
+ok(strip(ea) === strip(eb) && JSON.parse(eb).app === 'susbridge' && JSON.parse(eb).v === 1, 'Export JSON: the same file as main ({ app: \'susbridge\', v: 1, model }; model plus the new profile fields)');
 const errA = A.errs.slice(); await A.b.close();
 
 // 3. B: Save as, New, reload, open from the dialog
