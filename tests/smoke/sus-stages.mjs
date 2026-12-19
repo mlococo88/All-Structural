@@ -26,7 +26,7 @@ const open = async (file, o) => { const s = await openPage(file, { vw: 1280, vh:
 const tensionTable = p => p.evaluate(() => { const t = [...document.querySelectorAll('#out table.tbl')].find(x => /T dead \(kip\)/.test(x.innerText)); return t ? t.innerText : ''; });
 async function results(p) {
   const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  NEW.forEach(k => delete r.M.geom[k]); await tab(p, 'cab'); r.tension = await tensionTable(p); return r;
+  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); await tab(p, 'cab'); r.tension = await tensionTable(p); return r;   // THM fields
 }
 
 // 1. A vs B

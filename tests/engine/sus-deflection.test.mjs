@@ -199,6 +199,29 @@ test('cable stages (STG): stage 1 = cable only from the cable-length condition w
   const m0 = E.susDefaultModel(); m0.cable.wc = 0; assert.equal(E.susStage1(m0, E.susGeom(m0)).ok, false);
 });
 
+test('temperature (THM): AASHTO 3.12.2.1 Procedure A, h for +/-dt, end movements (L = 2,150, moderate, T_set = 68 F); entered dt unchanged', () => {
+  const m = E.susDefaultModel(); m.geom.L = 2150; Object.assign(m.temp, { src: 'aashto', climate: 'moderate', Tset: 68 });
+  const G = E.susGeom(m), T = E.susTemp(m);
+  // Table 3.12.2.1-1, steel, moderate: 0 to 120 F; +dt = 120 - 68 = 52, -dt = 68 - 0 = 68
+  assert.deepEqual([T.Tmin, T.Tmax, T.dp, T.dn], [0, 120, 52, 68]);
+  const c = E.susTemp(Object.assign(E.susDefaultModel(), { temp: { src: 'aashto', climate: 'cold', Tset: 68 } })); assert.deepEqual([c.Tmin, c.dp, c.dn], [-30, 52, 98]);
+  // h = -omega dt L_t / (L_s/EA + B): warming 6.5e-6 x 52 x L_t = 1.4202 ft; cooling 6.5e-6 x 68 x L_t = 1.8572 ft
+  const R = E.susTempCases(m, G), om = 6.5e-6;
+  close(R.p.h, -om * 52 * G.Lt / (G.Ls / G.EA + R.p.B), 1e-6, 'h+ = closed form'); close(R.n.h, om * 68 * G.Lt / (G.Ls / G.EA + R.n.B), 1e-6, 'h- = closed form');
+  close(R.p.h, -360.0, 0.1, 'h+ = -360 kip'); close(R.n.h, 482.6, 0.1, 'h- = +482.6 kip');
+  const mid = r => { const s = r.spans.find(q => q.key === 'main'); return s.v[s.x.findIndex(x => Math.abs(x - s.L / 2) < 1e-6)] * 12; };
+  close(mid(R.p), 29.76, 0.01, 'warming: midspan drops 29.76 in'); close(mid(R.n), -38.78, 0.01, 'cooling: midspan rises 38.78 in');
+  // main-span truss end movement: 6.5e-6 x 52 x 2,150 x 12 = 8.72 in; 6.5e-6 x 68 x 2,150 x 12 = 11.40 in; range 20.12 in
+  const mv = E.susTrussMove(m, G), mm = mv.rows.find(r => r.key === 'main');
+  close(mm.exp * 12, 8.7204, 1e-9, 'expansion'); close(mm.con * 12, 11.4036, 1e-9, 'contraction'); close(mm.range * 12, 20.124, 1e-9, 'range');
+  m.temp.brg = 'mid'; close(E.susTrussMove(m, G).rows.find(r => r.key === 'main').exp * 12, 4.3602, 1e-9, 'split about the center');
+  // entered (default): +dt = -dt = temp.dt; the envelope's temperature cases are those of before THM (susSolve with +dt and -dt)
+  const d = E.susDefaultModel(); d.temp.dt = 30; const Td = E.susTemp(d); assert.deepEqual([Td.src, Td.dp, Td.dn, Td.any], ['entered', 30, 30, true]);
+  const Gd = E.susGeom(d), Rd = E.susTempCases(d, Gd);
+  close(Rd.p.h, E.susSolve(d, Gd, [], { dt: 30, N: 100 }).h, 0, 'entered +dt'); close(Rd.n.h, E.susSolve(d, Gd, [], { dt: -30, N: 100 }).h, 0, 'entered -dt');
+  assert.equal(E.susTemp(E.susDefaultModel()).any, false, 'default: no temperature');
+});
+
 test('truss members (TMEM): method of sections from the envelope M and V', () => {
   const m = E.susDefaultModel(), G = E.susGeom(m), ctx = E.susILctx(m, G, G.Hw);
   m.geom.sideSusp = false; const G1 = E.susGeom(m), c1 = E.susILctx(m, G1, G1.Hw);
