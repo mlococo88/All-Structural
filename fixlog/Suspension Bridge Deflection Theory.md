@@ -107,7 +107,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** tests/engine/sus-deflection.test.mjs (17 passed); tests/smoke/sus-stages.mjs (main vs branch identical; card, drawing, links, Report); sus-profile.mjs, sus-save.mjs.
 - **Saved data:** none.
 
-## 2026-12-19 — PR (claude/sus-thermal-1219, THM: temperature case on its own, AASHTO Procedure A range, truss end movements)   [§4: added options; entered Δt (default) unchanged; engineer "Add all three"]
+## 2026-12-19 — PR #2106: https://github.com/mlococo88/All-Structural/pull/2106 (claude/sus-thermal-1219, THM: temperature case on its own, AASHTO Procedure A range, truss end movements)   [§4: added options; entered Δt (default) unchanged; engineer "Add all three"]
 
 - **Model:** `temp: { dt: 0 }` → `temp: { dt: 0, src: 'entered', climate: 'moderate', Tset: 68, alpha: 6.5e-6, brg: 'one' }` (old saves merge to these: entered ±Δt as before).
 - **Engine (new, before `/* SUS-ENGINE-END */`, anchor `/* Temperature (THM, 2026-12-19`):** `SUS_TEMP_A` (Table 3.12.2.1-1 steel: moderate 0 to 120 °F, cold −30 to 120 °F), `susTemp(m)` → { dp = +Δt, dn = −Δt magnitude } (entered: both = temp.dt; AASHTO: T_max − T_set, T_set − T_min), `susTrussMove` (α_s Δt L, brg 'one' all at the expansion end, 'mid' half at each end), `susTempCases` (susSolve with dt = +dp and −dn, no load).
