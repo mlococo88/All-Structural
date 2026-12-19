@@ -143,6 +143,37 @@ test('hanger geometry (HGEO): cable minus roadway profile minus pin offsets', ()
   assert.equal(R.min, mid, 'shortest at midspan');
 });
 
+test('roadway profile by grades and a vertical curve (VPRF): +4 % / -4 %, L_vc = 1,500 ft at midspan; parabola default unchanged', () => {
+  const m = E.susDefaultModel(); Object.assign(m.geom, { L: 2150, hT: 282.1, f: 219.5, prof: 'gvc', g1: 4, g2: -4, Lvc: 1500 }); const G = E.susGeom(m);
+  // X_PVI = 750 + 2150/2 = 1,825; z_PVI = 0.04 x 1825 = 73; BVC = 1,075, EVC = 2,575
+  // towers (X = 750, 2,900, on the tangents): 0.04 x 750 = 30; 73 - 0.04 x (2900 - 1825) = 30. Midspan: 73 + (-0.08)(750^2)/(2 x 1500) = 73 - 15 = 58. Right end: 0
+  [[0, 0], [750, 30], [1825, 58], [2900, 30], [3650, 0]].forEach(([X, z]) => close(E.susDeckZ(m, G, X), z, 1e-9, 'z at X = ' + X));
+  // on the curve, X = 1,325: 0.04 x 1325 - 0.08 x 250^2 / 3000 = 53 - 1.6667 = 51.3333
+  close(E.susDeckZ(m, G, 1325), 53 - 0.08 * 250 * 250 / 3000, 1e-9, 'z at X = 1325');
+  const R = E.susHangerGeom(m, G), at = x => R.rows.find(r => r.sk === 'main' && Math.abs(r.x - x) < 1e-9);
+  // midspan hanger: cable 282.1 - 219.5 = 62.6; pin = (62.6 - 1.5) - (58 - 0) = 3.1 ft
+  close(at(1075).pin, 3.1, 1e-9, 'pin, midspan');
+  // x = 575 (X = 1,325): cable 282.1 - 4(219.5)(575)(1575)/2150^2 = 110.0851; pin = 108.5851 - 51.3333 = 57.2518
+  close(at(575).yc, 282.1 - 4 * 219.5 * 575 * 1575 / (2150 * 2150), 1e-9, 'cable x = 575'); close(at(575).pin, 57.2518, 1e-4, 'pin x = 575');
+  // x = 225 (X = 975, back tangent): roadway 39; cable 282.1 - 4(219.5)(225)(1925)/2150^2 = 199.8320; pin 198.3320 - 39 = 159.3320
+  close(at(225).zd, 39, 1e-9, 'z x = 225'); close(at(225).pin, 159.3320, 1e-4, 'pin x = 225');
+  // PVI at an input station: X_PVI = 1,500, L_vc = 0 (a plain grade break): z(1500) = 60, z(2000) = 60 - 0.04 x 500 = 40
+  Object.assign(m.geom, { pviAt: 'x', xPVI: 1500, Lvc: 0 }); close(E.susDeckZ(m, G, 1500), 60, 1e-9, 'grade break'); close(E.susDeckZ(m, G, 2000), 40, 1e-9, 'g2 tangent');
+  // default (parabola, the existing model): unchanged
+  const d = E.susDefaultModel(); d.geom.vc = 4; const Gd = E.susGeom(d);
+  close(E.susDeckZ(d, Gd, 1250), 4 * 4 * 1250 * 2250 / (3500 * 3500), 1e-12, 'parabola'); assert.equal(d.geom.prof, 'para');
+});
+
+test('cable below the roadway (VPRF warning): h_T 250, f 220, e 50 -> 20 ft below at midspan; h_T 282.1, f 219.5, e 58 -> none', () => {
+  const w = (o) => { const m = E.susDefaultModel(); Object.assign(m.geom, o); const G = E.susGeom(m); return E.susCableClear(m, G, E.susHangerGeom(m, G)); };
+  const a = w({ hT: 250, f: 220, vc: 50 });
+  // midspan X = 1,750: cable 250 - 220 = 30, roadway 50 -> 20 ft below
+  assert.equal(a.length, 1); assert.equal(a[0].sk, 'main'); close(a[0].X, 1750, 1e-9, 'station'); close(a[0].gap, -20, 1e-9, 'below');
+  assert.equal(w({ hT: 282.1, f: 219.5, vc: 58 }).length, 0);
+  assert.equal(w({ L: 2150, hT: 282.1, f: 219.5, prof: 'gvc', g1: 4, g2: -4, Lvc: 1500 }).length, 0);
+  assert.equal(w({}).length, 0, 'the example bridge: no warning');
+});
+
 test('truss members (TMEM): method of sections from the envelope M and V', () => {
   const m = E.susDefaultModel(), G = E.susGeom(m), ctx = E.susILctx(m, G, G.Hw);
   m.geom.sideSusp = false; const G1 = E.susGeom(m), c1 = E.susILctx(m, G1, G1.Hw);
