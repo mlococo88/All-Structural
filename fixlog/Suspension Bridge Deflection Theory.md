@@ -68,3 +68,20 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **What is coloured** (display of existing results, no new calculation): cable T = H·sec φ with H = H_w + h of the position and the dead-load slopes; hanger = w_d·s + (h·k + H·M/EI)·s (the existing smeared pull); chords top = −M/d, bottom = +M/d. Colour scales fixed for the run: dead load to dead load + the largest envelope effects (or the current case if larger).
 - **Result change:** none. **Saved data:** UI preferences `contour`, `speed` added to `susbridge.v1.ui`.
 - **How verified:** check-syntax; headless page: Play advanced the truck about 400 ft/s and wrapped, no page errors; frame screenshot checked.
+
+## 2026-12-19 — PR #2103: https://github.com/mlococo88/All-Structural/pull/2103 (claude/sus-save-1219, SSAVE: the standard save)
+
+- **Request:** engineer 2026-12-19, "save like i can with all the other apps". Display / storage only; no result change.
+- **Where:**
+  - `<head>`: `<script src="shared/projects.js">`, `shared/projects-ui.js`, `shared/github-sync.js` after `shared/steps.js`; CSS after `#hdrBtns button:hover` (`#hdrBtns button:disabled`, `body dialog.spLib,#hdrBtns button.spChip[data-sp]{font-family:var(--font-ui);}`).
+  - Header: `<button … id="bNew" …>New (example)</button>` removed (its action is the card's New: `newProject`).
+  - `save()`: after the write, `if (SSV) SSV.soon();` (one undo step per change, 400 ms debounce); `let SSV = null;` after it.
+  - `IN`: new first entry `{ tab: 'proj', name: 'Project', save: true, cards: [{ t: 'Project', f: [['title', 'Title', '', 'txt']] }] }`; the same Title card removed from the end of the `an` (Analysis) tab.
+  - `buildInputs()`: a `save` tab draws `<div class="sec"><div class="secHead">Save and open</div><div class="secBody" id="susSaveHost"></div></div>` first; after `showHide()`: `if (SSV) SSV.pb.mount($('susSaveHost'));`.
+  - Input tab click: body moved to `showInTab(t)` (same behaviour; the chip uses it).
+  - Header buttons: Export body moved to `exportJSON(name)` (same file text `{ app: 'susbridge', v: SUS_VERSION, model: M }`, indent 1; file name = name || title); `bImport` click = `SSV.pb.importJSON()` (asks on unsaved changes) else `fImport.click()`; `fImport` change: after the load `SSV.pb.setCurrent(null)` (an imported file is not the open saved project).
+  - Block anchored `/* SSAVE (2026-12-19, engineer: "save like all the other apps")` before the final `buildInputs(); recalc(true);`: `SharedProjects.history` (get = `M` without `view`; set = merge over the defaults keeping the current `view`, `save(); buildInputs(); recalc(true)`), `mapStore(localStorage, 'susbridge.v1.projects', { time: i => i && i.savedAt || null, sort: 'saved' })`, Undo / Redo buttons before Print report, `projectBar` (snapshot / snapOf = `SharedProjects.canon(…, ['view'])`, save = `{ savedAt: ISO, model: copy of M }`, open = merge over the defaults then `save(); buildInputs(); recalc(true)`, New = `susDefaultModel()`, `fileButtons: [bExport, bImport]`, `headerSave: false`, chip → Project tab, `askUnsaved: 'always'`, `cloud:{tool:'suspension-bridge',label:'Suspension Bridge Deflection Theory',space:1,toFile:i=>({app:'susbridge',v:SUS_VERSION,model:i.model}),fromFile:…}`).
+- **Saved data:** `susbridge.v1.model`, `susbridge.v1.ui` and the Export / Import JSON format unchanged. New key `susbridge.v1.projects` `{ name: { savedAt, model } }`; GitHub files `projects/suspension-bridge/<name>.json` = the Export JSON file.
+- **Check case:** example bridge → Save as "A" → change f 200 → 210 → Undo: results equal the f = 200 ones; Redo: f = 210 again; Saved projects → Open "A": f = 200 results. Main vs branch: model, `CASE` and `ENV` JSON identical on load, after a change, on main's autosave and after an old-file import (tests/smoke/sus-save.mjs).
+- **How verified:** tests/smoke/sus-save.mjs (with project-library.mjs --tool sus), home-projects / home-sync / github-sync-tools for `sus`, check-syntax; screenshots at 1280 and 390 px.
+- **Other copies:** `shared/project-registry.js` entry `suspension-bridge` repeats key / time / sort / tool / label / space / toFile.
