@@ -222,6 +222,31 @@ test('temperature (THM): AASHTO 3.12.2.1 Procedure A, h for +/-dt, end movements
   assert.equal(E.susTemp(E.susDefaultModel()).any, false, 'default: no temperature');
 });
 
+test('tower spring (TWR): per-segment h; k_T -> 0 = saddles free; k_T -> infinity = fixed towers; hand check k_T = 1000 kip/ft, lane on the main span', () => {
+  const lane = [{ t: 'w', X1: 750, X2: 2750, w: 0.64 }];
+  const run = (mode, k, o) => { const m = E.susDefaultModel(); Object.assign(m.tower, { kmode: mode, k }, o || {}); const G = E.susGeom(m); return { m, G, r: E.susSolve(m, G, lane, { N: 200 }) }; };
+  const none = run('none'), free = none.r.h;
+  assert.equal(none.G.kT, 0); assert.equal(none.r.spring, undefined, 'none: the original solver');
+  // independent finite-difference solution (tests/engine check script in the PR body): h_L = h_R = 1,137.56, h_M = 1,395.31 kip, delta1 = 0.2578 ft
+  const k1 = run('k', 1000).r;
+  close(k1.hs.L, 1137.56, 0.02, 'h_L'); close(k1.hs.M, 1395.31, 0.02, 'h_M'); close(k1.hs.R, 1137.56, 0.02, 'h_R');
+  close(k1.delta[0], (k1.hs.M - k1.hs.L) / 1000, 1e-12, 'delta1 = (h_M - h_L)/k_T'); close(k1.delta[0] * 12, 3.093, 0.002, 'delta1 = 3.09 in'); close(k1.delta[1], -k1.delta[0], 1e-9, 'symmetric');
+  // the segment equations hold: D_i h_i - R_i = du_i
+  const S = k1.seg; close(S.D[0] * k1.hs.L - S.R[0], k1.delta[0], 1e-9, 'segment L'); close(S.D[1] * k1.hs.M - S.R[1], k1.delta[1] - k1.delta[0], 1e-9, 'segment M');
+  // k_T -> 0: h equal in every span = the free-saddle h
+  const k0 = run('k', 1e-6).r; close(k0.hs.L, free, 1e-3, 'k->0 L'); close(k0.hs.M, free, 1e-3, 'k->0 M');
+  // k_T -> infinity: a load on the main span alone changes only its own h (side segments ~ 0)
+  const kInf = run('k', 1e12).r; assert.ok(Math.abs(kInf.hs.L) < 1e-3 && Math.abs(kInf.hs.R) < 1e-3, 'fixed towers: side h = 0'); assert.ok(kInf.hs.M > k1.hs.M, 'fixed towers: main h larger');
+  // cantilever: k_T = 3 E I / h^3 = 3 (29,000 x 144)(2,000)/300^3 = 928.0 kip/ft
+  const c = run('cant', 0, { E: 29000, I: 2000, hb: 300 }); close(c.G.kT, 3 * 29000 * 144 * 2000 / 27e6, 1e-9, 'cantilever k'); close(c.G.kT, 928, 1e-9, '928 kip/ft');
+  // elastic theory and temperature with the spring: per segment too
+  const el = E.susElastic(c.m, c.G, lane, {}); assert.ok(el.hs && el.hs.M > el.hs.L);
+  const tp = E.susSolve(c.m, c.G, [], { dt: 50, N: 100 }); assert.ok(tp.spring && tp.hs.M < 0 && Math.abs(tp.hs.L - tp.hs.M) > 1, 'temperature: h differs between segments');
+  // influence line with the spring: h_M + side h for a unit load at midspan; delta IL = (h_M - h_L)/k_T
+  const ctx = E.susILctx(k1 && run('k', 1000).m, run('k', 1000).G, 24000); const X = 1750;
+  close(E.susIL(ctx, 'd1', 'main', 0, X), (E.susIL(ctx, 'h', 'main', 0, X) - E.susIL(ctx, 'hL', 'main', 0, X)) / 1000, 1e-12, 'delta IL');
+});
+
 test('truss members (TMEM): method of sections from the envelope M and V', () => {
   const m = E.susDefaultModel(), G = E.susGeom(m), ctx = E.susILctx(m, G, G.Hw);
   m.geom.sideSusp = false; const G1 = E.susGeom(m), c1 = E.susILctx(m, G1, G1.Hw);

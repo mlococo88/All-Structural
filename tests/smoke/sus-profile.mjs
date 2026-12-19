@@ -27,7 +27,7 @@ const tab = async (p, t) => { await p.evaluate(t => document.querySelector(`#tab
 async function results(p) {
   await ready(p);
   const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]);   // THM fields
+  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower;   // THM / TWR fields
   await tab(p, 'hng'); r.hangers = await p.evaluate(() => { const t = document.querySelector('#out .tscroll table'); return t ? t.innerText : ''; });
   return r;
 }
@@ -35,7 +35,7 @@ const open = async (file, model) => { const s = await openPage(file, { vw: 1280,
 
 // 1. A vs B
 const base = JSON.parse(execFileSync('node', ['-e', `import('${path.join(REPO, 'tests/engine/sus-source.mjs').replace(/\\/g, '/')}').then(m => console.log(JSON.stringify(m.susEngine().susDefaultModel())))`], { encoding: 'utf8' }));
-NEW.forEach(k => delete base.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete base.temp[k]);   // an old-format model (saved before VPRF / THM)
+NEW.forEach(k => delete base.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete base.temp[k]); delete base.tower;   // an old-format model (saved before VPRF / THM)
 const variant = o => { const m = JSON.parse(JSON.stringify(base)); Object.assign(m.geom, o); return m; };
 const cases = [['the example (no autosave)', null], ['old save, crest e = 6 ft', variant({ vc: 6, L: 2150 })], ['old save, sag e = -3 ft, side spans not suspended', variant({ vc: -3, sideSusp: false })], ['old save, e = 58, h_T 282.1, f 219.5', variant({ vc: 58, hT: 282.1, f: 219.5 })]];
 let errA = [];

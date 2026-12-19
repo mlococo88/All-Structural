@@ -26,7 +26,7 @@ const outText = p => p.evaluate(() => document.getElementById('out').innerText);
 async function results(p) {
   await ready(p);
   const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  GNEW.forEach(k => delete r.M.geom[k]); TNEW.forEach(k => delete r.M.temp[k]); if (r.ENV.tmp) { delete r.ENV.tmp.dp; delete r.ENV.tmp.dn; }
+  GNEW.forEach(k => delete r.M.geom[k]); TNEW.forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.ENV.tmp) { delete r.ENV.tmp.dp; delete r.ENV.tmp.dn; }
   await tab(p, 'cab'); r.tension = await p.evaluate(() => { const t = [...document.querySelectorAll('#out table.tbl')].find(x => /T dead \(kip\)/.test(x.innerText)); return t ? t.innerText : ''; });
   await tab(p, 'env'); r.env = await outText(p);
   await tab(p, 'mem'); await p.waitForFunction(() => /Truss member forces up to date/.test(document.getElementById('autoMsg').textContent) && !document.querySelector('#out .spin'), null, { timeout: 120000 }); await p.waitForTimeout(300);
@@ -35,7 +35,7 @@ async function results(p) {
 }
 const open = async (file, model, vw) => { const s = await openPage(file, { vw: vw || 1280, vh: 900, ...(model ? { ls: { [AUTO]: JSON.stringify(model) } } : {}) }); await ready(s.p); await s.p.waitForTimeout(400); return s; };
 const base = JSON.parse(execFileSync('node', ['-e', `import('${path.join(REPO, 'tests/engine/sus-source.mjs').replace(/\\/g, '/')}').then(m => console.log(JSON.stringify(m.susEngine().susDefaultModel())))`], { encoding: 'utf8' }));
-GNEW.forEach(k => delete base.geom[k]); TNEW.forEach(k => delete base.temp[k]);   // the old format
+GNEW.forEach(k => delete base.geom[k]); TNEW.forEach(k => delete base.temp[k]); delete base.tower;   // the old format
 
 // 1. A vs B
 let errA = [];
