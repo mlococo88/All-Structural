@@ -219,6 +219,18 @@ export const TOOLS = {
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(400); },
     names: p => p.evaluate(() => (JSON.parse(localStorage.getItem('psb2.lib.index') || '{"items":[]}').items || []).map(i => i.name)),
   },
+  sus: {
+    // Suspension Bridge Deflection Theory (SSAVE, 2026-12-19): the standard save over susbridge.v1.projects (new: main has no list), autosave
+    // susbridge.v1.model unchanged. Run by tests/smoke/sus-save.mjs (with its own old-file import / reload checks). Results: the model, the
+    // load case and the envelopes once they are up to date (they are recalculated 350 ms after a change).
+    file: 'Suspension Bridge Deflection Theory.html', list: 'susbridge.v1.projects', auto: 'susbridge.v1.model', newList: true,
+    ready: p => p.waitForFunction(() => window.__sus && window.__sus.ENV, null, { timeout: 60000 }),
+    results: async p => { await p.waitForFunction(() => /^Envelopes up to date/.test(document.getElementById('autoMsg').textContent), null, { timeout: 60000 });
+      return p.evaluate(() => { const seen = new WeakSet(); const S = window.__sus; return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }); },
+    change: p => bump(p, '#in_geom_f', 10),
+    view: p => tabView(p, '#tabBar button', 2, '[aria-selected=true]'),
+    save: async (p, name) => { if (await stdSave(p, name)) return; }   // main: no list (the autosave is written by the change)
+  },
   crane: {
     // Crane Pick Analyzer (apps/crane-pick, C1 2026-11-16): used by tests/smoke/home-projects.mjs and home-sync.mjs; its own smoke is
     // tests/smoke/crane-shell.mjs (save / open / undo / GitHub sync). Not run by this file.

@@ -89,7 +89,11 @@
     // Crane Pick Analyzer (apps/crane-pick, C1 2026-11-16): its mapStore over crane.projects.v1 (newest first by savedAt); toFile = its own
     // ui/project.js toFile (engine/model.js toFile without images: { format, version, project }); def: the file with its ctx.cloud
     { tool: 'crane-pick', label: 'Crane Pick Analyzer', name: 'Crane Pick Analyzer', href: 'apps/crane-pick/index.html', def: 'apps/crane-pick/ui/project.js',
-      key: 'crane.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'crane-pick.project', version: 1, project: i }) }
+      key: 'crane.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'crane-pick.project', version: 1, project: i }) },
+    // Suspension Bridge Deflection Theory (SSAVE, 2026-12-19): its mapStore over susbridge.v1.projects ({ name: { savedAt, model } }, newest
+    // first by savedAt); toFile = its ctx.cloud toFile, the Export JSON file { app: 'susbridge', v: SUS_VERSION (1), model }
+    { tool: 'suspension-bridge', label: 'Suspension Bridge Deflection Theory', name: 'Suspension Bridge Deflection Theory', href: 'Suspension%20Bridge%20Deflection%20Theory.html',
+      key: 'susbridge.v1.projects', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ app: 'susbridge', v: 1, model: i.model }) }
   ];
   /* sbd2View(storage): apps/steel-bridge's list (engine/library.js: sbd2.lib.index { schema: 'sbd2.library', items: [{ id, name, saved,
      size }] } + one key sbd2.lib.p.<id> per item, holding the Export JSON text) by name, as the app's own sync (index.html ghStore) sees

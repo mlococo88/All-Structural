@@ -7,9 +7,14 @@
 <!-- Suspension Bridge Deflection Theory (new 2026-12-17). One cable and the stiffening truss it carries, classical deflection theory, three spans.
      Plain HTML/JS, opens from file://. Engine: the inline script between SUS-ENGINE-BEGIN and SUS-ENGINE-END (no DOM; tests/engine/sus-*.test.mjs).
      Layout and tokens: the Steel Bridge Design app (apps/steel-bridge/index.html). Saved data: localStorage keys susbridge.v1.* only. -->
+<!-- SSAVE (2026-12-19, engineer: "save like all the other apps"): the standard save (shared/projects.js, shared/projects-ui.js, shared/github-sync.js),
+     the saved-project list susbridge.v1.projects ({ name: { savedAt, model } }); the autosave keys and the Export / Import JSON format are unchanged. -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script src="shared/steps.js"></script>
+<script src="shared/projects.js"></script>
+<script src="shared/projects-ui.js"></script>
+<script src="shared/github-sync.js"></script>
 <style>
   /* layout: the Steel Bridge Design app's tokens, header, two scrolling panels, tabs and cards */
   :root{
@@ -35,6 +40,8 @@
   #hdrBtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
   #hdrBtns button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:#fff;}
   #hdrBtns button:hover{background:rgba(255,255,255,.18);}
+  /* SSAVE (2026-12-19): the standard save controls (shared/projects-ui.js) in the app's UI font, as the Steel Bridge app */
+  #hdrBtns button:disabled{opacity:.4;cursor:default;} body dialog.spLib,#hdrBtns button.spChip[data-sp]{font-family:var(--font-ui);}
   #main{flex:1 1 auto;display:flex;min-height:0;}
   #inputPanel{flex:0 0 31%;max-width:31%;min-width:300px;border-right:1px solid var(--color-border);overflow-y:auto;background:var(--color-bg);padding:10px 12px 60px;font-family:var(--font-ui);font-size:9.5pt;}
   #outputPanel{flex:1 1 69%;min-width:0;overflow-y:auto;padding:0 16px 80px;background:var(--paper);}
@@ -122,7 +129,6 @@
         <a class="allToolsLink" href="tools.html" title="Open the list of all tools">&larr; All tools</a>
       </div>
       <div id="hdrBtns">
-        <button type="button" id="bNew" title="Start again from the example bridge">New (example)</button>
         <button type="button" id="bExport" title="Save the project as a .json file">Export JSON</button>
         <button type="button" id="bImport" title="Open a project .json file of this app">Import JSON</button>
         <button type="button" id="bPrint" title="Print the Report tab">Print report</button>
@@ -782,7 +788,8 @@ function susStrength(m, G, cab, hng) {
     return susDefaultModel();
   }
   function merge(d, s) { if (!s || typeof s !== 'object') return d; Object.keys(d).forEach(k => { if (s[k] === undefined) return; if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) d[k] = merge(d[k], s[k]); else d[k] = s[k]; }); if (s.title != null) d.title = s.title; return d; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { /* ignore */ } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { /* ignore */ } if (SSV) SSV.soon(); }   // SSAVE: one undo step per change (debounced)
+  let SSV = null;   // SSAVE (2026-12-19): the standard save (below)
   let UI = { inTab: 'geo', outTab: 'elev', il: { sk: 'main', frac: 0.3, q: 'M' }, ve: 3, showEl: true, contour: false, speed: 400 };
   try { const u = JSON.parse(localStorage.getItem(KEY_UI) || 'null'); if (u) UI = Object.assign(UI, u, { il: Object.assign(UI.il, u.il || {}) }); } catch (e) { /* ignore */ }
   const saveUI = () => { try { localStorage.setItem(KEY_UI, JSON.stringify(UI)); } catch (e) { /* ignore */ } };
@@ -791,6 +798,8 @@ function susStrength(m, G, cab, hng) {
 
   /* ---------- inputs ---------- */
   const IN = [
+    { tab: 'proj', name: 'Project', save: true, cards: [   // SSAVE (2026-12-19): "Save and open" (projectBar card) + the Title card (was last on Analysis)
+      { t: 'Project', f: [['title', 'Title', '', 'txt']] }] },
     { tab: 'geo', name: 'Geometry', cards: [
       { t: 'Spans and sag', f: [
         ['geom.L', 'Main span, L', 'ft'], ['geom.L1', 'Left side span, L₁', 'ft'], ['geom.L2', 'Right side span, L₂', 'ft'], ['geom.f', 'Main span sag, f', 'ft'],
@@ -846,8 +855,7 @@ function susStrength(m, G, cab, hng) {
       { t: 'Influence lines and envelopes', f: [
         ['il.Hmode', 'Cable pull for the influence lines', '', 'sel', [['full', 'H_w + h, lane on every suspended span'], ['dl', 'H_w only (dead load)']]],
         ['il.nPts', 'Envelope stations per span', '', 'sel', [[10, 'Tenth points'], [20, 'Twentieth points']]]],
-        note: 'Influence lines are linear in the load only with H held fixed (linearized deflection theory). Every envelope placement is then re-solved by the full (nonlinear) deflection theory; the tables report both.' },
-      { t: 'Project', f: [['title', 'Title', '', 'txt']] }] }
+        note: 'Influence lines are linear in the load only with H held fixed (linearized deflection theory). Every envelope placement is then re-solved by the full (nonlinear) deflection theory; the tables report both.' }] }
   ];
   if (M.il.nPts == null) M.il.nPts = 20;
 
@@ -866,8 +874,10 @@ function susStrength(m, G, cab, hng) {
   function buildInputs() {
     $('inTabs').innerHTML = IN.map(t => '<button type="button" role="tab" data-it="' + t.tab + '" aria-selected="' + (t.tab === UI.inTab) + '">' + esc(t.name) + '</button>').join('');
     $('inPanes').innerHTML = IN.map(t => '<div class="pane" data-ip="' + t.tab + '"' + (t.tab === UI.inTab ? '' : ' hidden') + '>' +
+      (t.save ? '<div class="sec"><div class="secHead">Save and open</div><div class="secBody" id="susSaveHost"></div></div>' : '') +
       t.cards.map(c => '<div class="sec"><div class="secHead">' + esc(c.t) + '</div><div class="secBody">' + c.f.map(fieldHTML).join('') + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '</div></div>').join('') + '</div>').join('');
     showHide();
+    if (SSV) SSV.pb.mount($('susSaveHost'));   // SSAVE: the card is drawn again with the tab
   }
   function showHide() {
     IN.forEach(t => t.cards.forEach(c => c.f.forEach(fd => {
@@ -878,7 +888,8 @@ function susStrength(m, G, cab, hng) {
       row.hidden = !on;
     })));
   }
-  $('inTabs').addEventListener('click', e => { const b = e.target.closest('[data-it]'); if (!b) return; UI.inTab = b.dataset.it; saveUI(); document.querySelectorAll('#inTabs button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('[data-ip]').forEach(p => { p.hidden = p.dataset.ip !== UI.inTab; }); });
+  function showInTab(t) { UI.inTab = t; saveUI(); document.querySelectorAll('#inTabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.it === t)); document.querySelectorAll('[data-ip]').forEach(p => { p.hidden = p.dataset.ip !== UI.inTab; }); }
+  $('inTabs').addEventListener('click', e => { const b = e.target.closest('[data-it]'); if (!b) return; showInTab(b.dataset.it); });
   $('inPanes').addEventListener('change', onInput);
   $('inPanes').addEventListener('input', e => { if (e.target.type === 'number') onInput(e); });
   function onInput(e) {
@@ -1692,12 +1703,46 @@ function susStrength(m, G, cab, hng) {
   }
 
   /* ---------- header buttons ---------- */
-  $('bNew').addEventListener('click', () => { if (!confirm('Replace the open project with the example bridge?')) return; M = susDefaultModel(); save(); buildInputs(); recalc(true); });
-  $('bExport').addEventListener('click', () => { const b = new Blob([JSON.stringify({ app: 'susbridge', v: SUS_VERSION, model: M }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (M.title || 'suspension-bridge').replace(/[^A-Za-z0-9 _.-]+/g, '').slice(0, 60) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
-  $('bImport').addEventListener('click', () => $('fImport').click());
-  $('fImport').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { const j = JSON.parse(t); if (!j || j.app !== 'susbridge') throw new Error('Not a project of this app.'); M = merge(susDefaultModel(), j.model); save(); buildInputs(); recalc(true); }).catch(err => alert('Could not open the file: ' + err.message)); e.target.value = ''; });
+  function exportJSON(name) { const b = new Blob([JSON.stringify({ app: 'susbridge', v: SUS_VERSION, model: M }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (name || M.title || 'suspension-bridge').replace(/[^A-Za-z0-9 _.-]+/g, '').slice(0, 60) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+  $('bExport').addEventListener('click', () => exportJSON());
+  $('bImport').addEventListener('click', () => { if (SSV) SSV.pb.importJSON(); else $('fImport').click(); });   // SSAVE: asks first on unsaved changes
+  $('fImport').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { const j = JSON.parse(t); if (!j || j.app !== 'susbridge') throw new Error('Not a project of this app.'); M = merge(susDefaultModel(), j.model); save(); buildInputs(); recalc(true); if (SSV) SSV.pb.setCurrent(null); }).catch(err => alert('Could not open the file: ' + err.message)); e.target.value = ''; });
   $('bPrint').addEventListener('click', () => { UI.outTab = 'rpt'; document.querySelectorAll('#tabBar button').forEach(x => x.setAttribute('aria-selected', x.dataset.ot === 'rpt')); render(); setTimeout(() => window.print(), 50); });
 
+  /* SSAVE (2026-12-19, engineer: "save like all the other apps"): the standard save (shared/projects-ui.js projectBar), Undo / Redo
+     (shared/projects.js history) and GitHub sync (shared/github-sync.js through ctx.cloud), as Timber Beam Check / Light Pole. Display and
+     storage only. The list: susbridge.v1.projects ({ name: { savedAt, model: M } }, newest first); the autosave susbridge.v1.model and
+     susbridge.v1.ui are unchanged. Save = the item; Open = the Import path (merge over the defaults, autosave, rebuild); New = the example
+     bridge (was the header's New (example)); Export / Import JSON: the same buttons and file ({ app: 'susbridge', v, model }), moved into
+     the "Save and open" card of the new Project tab. M.view (the truck position on the elevation) is view only: left out of
+     "unsaved changes" and of the undo steps (kept as it is on Undo / Redo), saved with the project as Export JSON does.
+     shared/project-registry.js has an entry for this list: keep its key / time / sort / tool / label / space / toFile equal. */
+  (function () {
+    if (!window.SharedProjects || !window.SharedProjectsUI) return;
+    let ST = null; try { ST = window.localStorage; } catch (e) { /* none */ }
+    const LS_PROJ = 'susbridge.v1.projects', cp = o => JSON.parse(JSON.stringify(o));
+    const C = m => SharedProjects.canon(m, ['view']);
+    const h = SharedProjects.history({ get: () => JSON.stringify(Object.assign({}, M, { view: undefined })),
+      set: t => { const d = JSON.parse(t); d.view = M.view; M = merge(susDefaultModel(), d); save(); buildInputs(); recalc(true); } });
+    let tm = null; const soon = () => { clearTimeout(tm); tm = setTimeout(() => h.record(), 400); };
+    const store = SharedProjects.mapStore(ST, LS_PROJ, { time: i => i && i.savedAt || null, sort: 'saved' });
+    const B = (t, ti) => SharedProjectsUI.button(t, ti);
+    const bu = B('Undo', 'Undo the last input change (Ctrl+Z)'), br = B('Redo', 'Redo (Ctrl+Y or Ctrl+Shift+Z)');
+    const ref = $('bPrint'); ref.parentNode.insertBefore(bu, ref); ref.parentNode.insertBefore(br, ref);
+    const pb = SharedProjectsUI.projectBar({ store, storage: ST, label: 'Suspension Bridge Deflection Theory', id: 'susLibDlg', askUnsaved: 'always',
+      snapshot: () => C(M), snapOf: n => { const i = store.get(n); return i && i.model ? C(merge(susDefaultModel(), cp(i.model))) : null; },
+      save: n => store.save(n, { savedAt: new Date().toISOString(), model: cp(M) }),
+      open: n => { const i = store.get(n); if (!i || !i.model) return false; M = merge(susDefaultModel(), cp(i.model)); save(); buildInputs(); recalc(true); return true; },
+      newProject: () => { M = susDefaultModel(); save(); buildInputs(); recalc(true); },
+      displayName: () => M.title || '',
+      exportFile: n => exportJSON(n), importFile: () => $('fImport').click(),
+      fileButtons: [$('bExport'), $('bImport')],
+      header: ref.parentNode, chipBefore: bu, card: true, headerSave: false,
+      chipClick: () => { showInTab('proj'); $('inputPanel').scrollTop = 0; }, chipHint: 'the Project tab (Save and open)',
+      /* GitHub sync of this list, files in the Export JSON format */ cloud:{tool:'suspension-bridge',label:'Suspension Bridge Deflection Theory',space:1,toFile:i=>({app:'susbridge',v:SUS_VERSION,model:i.model}),fromFile:j=>{if(!j||j.app!=='susbridge'||!j.model||typeof j.model!=='object')throw new Error('not a Suspension Bridge Deflection Theory project file');return {savedAt:new Date().toISOString(),model:j.model};}} });
+    SharedProjectsUI.undoRedo(h, { undo: bu, redo: br });
+    h.reset(); SSV = { h, soon, pb, store };
+  })();
   buildInputs();
   recalc(true);
   window.__sus = { get M() { return M; }, get ENV() { return ENV; }, get CASE() { return CASE; }, recalc };
