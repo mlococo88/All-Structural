@@ -105,6 +105,7 @@
   .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--font-ui);font-size:8.5pt;color:#334155;margin:2px 0 6px;}
   .legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px;}
   .legend i.d{border-top-style:dashed;}
+  .tbl .dlt{color:#64748b;font-size:8.5pt;}   /* STG: stage-to-stage changes */
   #autoBar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:6px 0 2px;font-family:var(--font-ui);font-size:9pt;color:#475569;min-height:22px;}
   #autoBar .spin{display:inline-block;width:12px;height:12px;border:2px solid #CBD5E1;border-top-color:var(--color-primary);border-radius:50%;animation:sbspin .8s linear infinite;vertical-align:-2px;margin-right:6px;}
   @keyframes sbspin{to{transform:rotate(360deg);}}
@@ -809,6 +810,61 @@ function susStrength(m, G, cab, hng) {
   const hg = out.hanger; hg.parts = +h.parts || 1; hg.F = hg.one * hg.parts; hg.T = hng ? hng.total : NaN; hg.SF = hg.F / hg.T; hg.SFmin = +h.SFmin;
   return out;
 }
+/* Cable stages (STG, 2026-12-19; engineer: "cable geometry and load at different stages, cable only, cable plus DL, then final"; final = DL + live load).
+   1. Cable only: w_c, no truss hung yet. Derived from stage 2 by the tool's own cable-length condition (cs.cl: h L_s/(E_c A_c) + ω Δt L_t
+      = Σ k_n ∫ v dx) with no truss (EI = 0) and the suspended dead load removed (p = -w_d on every suspended span), same temperature:
+      with EI = 0 the truss equation gives -H v'' = p - h k, so v = (p - h k) x (L - x) / (2H) and Σ k ∫ v dx = (P - h Q)/H with
+      P = Σ k_n p L_n^3/12 and Q = Σ k_n^2 L_n^3/12 (the tool's A and B with EI = 0); with a = L_s/(E_c A_c) and H = H_w + h:
+      a h (H_w + h) + Q h - P = 0, the root with H > 0. The cable stays a parabola: every sag scales by r = (w_c/w)(H_w/H_1).
+      Same assumptions as the rest of the tool: H equal in every span (saddles free, no tower restraint), anchorages and saddle elevations
+      fixed, backstays and unsuspended side spans straight, L_s of the dead-load geometry. No saddle presetting.
+   2. Cable + dead load: the entered geometry (f, H_w), reported as is.
+   3. DL + live load: H = H_w + h_max, h_max = the largest live-load cable pull of the envelope (the one the Cable tab's "T DL + LL" uses),
+      cable deflected by the placement that gives it (susEnvLoads(eh, 'max') solved by the full theory). */
+function susSagBelowChord(m, G, X) {
+  const g = m.geom;
+  if (X < 0 || X > G.Xend) return 0;
+  if (X <= G.L1) { if (!g.sideSusp) return 0; const sp = G.sS1; return 4 * sp.f * X * (sp.L - X) / (sp.L * sp.L); }
+  if (X <= G.L1 + G.L) { const x = X - G.L1; return 4 * G.f * x * (G.L - x) / (G.L * G.L); }
+  if (!g.sideSusp) return 0; const x = X - G.L1 - G.L, sp = G.sS2; return 4 * sp.f * x * (sp.L - x) / (sp.L * sp.L);
+}
+/* T = H sec φ at the points of susCable, every sag scaled by r (r = 1, H = H_w: susCable's T dead; H = H_w + h_max: its T DL + LL) */
+function susCableRowsAt(m, G, H, r) {
+  const pts = [], sm = G.sMain, g = m.geom;
+  pts.push({ where: 'Main span at the tower', slope: 4 * sm.f * r / sm.L });
+  pts.push({ where: 'Main span at midspan', slope: 0 });
+  if (g.sideSusp) { pts.push({ where: 'Left side span at the tower', slope: Math.abs(G.tanA1 + 4 * G.sS1.f * r / G.sS1.L) }); pts.push({ where: 'Left side span at the side bent', slope: Math.abs(G.tanA1 - 4 * G.sS1.f * r / G.sS1.L) }); }
+  else pts.push({ where: 'Left side span (unloaded chord)', slope: Math.abs(G.tanA1) });
+  if (g.Lb1 > 0) pts.push({ where: 'Left backstay', slope: G.tb1 });
+  if (g.sideSusp) { pts.push({ where: 'Right side span at the tower', slope: Math.abs(G.tanA2 + 4 * G.sS2.f * r / G.sS2.L) }); pts.push({ where: 'Right side span at the side bent', slope: Math.abs(G.tanA2 - 4 * G.sS2.f * r / G.sS2.L) }); }
+  else pts.push({ where: 'Right side span (unloaded chord)', slope: Math.abs(G.tanA2) });
+  if (g.Lb2 > 0) pts.push({ where: 'Right backstay', slope: G.tb2 });
+  return pts.map(p => { const sec = Math.sqrt(1 + p.slope * p.slope); return { ...p, sec, T: H * sec }; });
+}
+function susStage1(m, G) {
+  const wc = +m.cable.wc || 0, wd = +m.deck.wd || 0, a = G.Ls / G.EA, p = -wd;
+  let P = 0, Q = 0; const terms = [];
+  G.spans.forEach(sp => { const L3 = sp.L * sp.L * sp.L, t = { key: sp.key, name: sp.name, L: sp.L, k: sp.k, P: sp.k * p * L3 / 12, Q: sp.k * sp.k * L3 / 12 }; P += t.P; Q += t.Q; terms.push(t); });
+  const b = a * G.Hw + Q, disc = b * b + 4 * a * P, h = (-b + Math.sqrt(disc)) / (2 * a), H = G.Hw + h;
+  const ok = wc > 0 && disc >= 0 && isFinite(h) && H > 0;
+  const r = ok ? (wc / G.w) * (G.Hw / H) : NaN;
+  return { ok, wc, wd, p, a, P, Q, b, disc, h, H, r, terms };
+}
+function susStages(m, G, env, HG) {
+  const s1 = susStage1(m, G);
+  const hmax = env && env.h ? (env.h.maxX != null ? env.h.maxX : env.h.max) : null;
+  let S3 = null, L3 = [];
+  if (env && env.eh && env.h && env.h.maxX != null) { L3 = susEnvLoads(m, env.eh, 'max'); if (L3.length) { const r = susSolve(m, G, L3, { N: 80 }); if (r.ok) S3 = r; } }
+  const v3 = X => { if (!S3) return 0; const sp = G.spans.find(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9); return sp ? susValAt(S3, sp.key, Math.min(Math.max(X - sp.x0, 0), sp.L), 'v') : 0; };
+  const mids = [{ key: 'main', name: 'Main span', X: G.L1 + G.L / 2, f: G.f }].concat(m.geom.sideSusp ? [{ key: 's1', name: 'Left side span', X: G.L1 / 2, f: G.sS1.f }, { key: 's2', name: 'Right side span', X: G.L1 + G.L + G.L2 / 2, f: G.sS2.f }] : []);
+  const st = [
+    { key: 'c', name: 'Cable only', ok: s1.ok, w: s1.wc, H: s1.H, r: s1.r, rows: s1.ok ? susCableRowsAt(m, G, s1.H, s1.r) : [], y: X => susCableY(m, G, X) + (1 - s1.r) * susSagBelowChord(m, G, X), sag: mi => mi.f * s1.r },
+    { key: 'd', name: 'Cable + dead load', ok: true, w: G.w, H: G.Hw, r: 1, rows: susCableRowsAt(m, G, G.Hw, 1), y: X => susCableY(m, G, X), sag: mi => mi.f },
+    { key: 'l', name: 'Dead + live load', ok: hmax != null, w: G.w, H: hmax != null ? G.Hw + hmax : NaN, h: hmax, r: 1, rows: hmax != null ? susCableRowsAt(m, G, G.Hw + hmax, 1) : [], y: X => susCableY(m, G, X) - v3(X), sag: mi => mi.f + v3(mi.X), deflected: !!S3, loads: L3 }
+  ];
+  st.forEach(s => { s.mid = mids.map(mi => ({ ...mi, sag: s.ok ? s.sag(mi) : NaN, y: s.ok ? s.y(mi.X) : NaN })); s.hangers = ((HG && HG.rows) || []).map(r => ({ span: r.span, sk: r.sk, X: r.X, x: r.x, y: s.ok ? s.y(r.X) : NaN })); });
+  return { s1, stages: st, S3, v3 };
+}
 /* SUS-ENGINE-END */
 
 /* ================= UI ================= */
@@ -1404,6 +1460,7 @@ function susStrength(m, G, cab, hng) {
     h += sec('Cable tension (one cable, unfactored)', t + asm(['T = H·sec φ: the horizontal component H is the same everywhere in the cable; the tension is largest where the cable is steepest (at the towers and in the backstays).',
       'Live: h is the largest live-load cable pull found (' + go('env', 'envelope') + '); the steepest points are checked with it although the steepest point and the largest h may come from different placements (slightly conservative).',
       'Stresses are on the gross steel area A_c. A capacity check (e.g. a factor of safety on the cable\'s estimated strength, NCHRP Report 534) is outside this tool.']));
+    h += sec('Cable stages: cable only → cable + dead load → dead + live load (one cable, unfactored)', stagesCard(false) + '<p class="note">' + go('calc', 'Worked: stage 1 →', 'st-stg.p') + '</p>', 'cabStg');   // STG (2026-12-19)
     h += sec('Reactions at the towers, side bents and anchorages (one cable, unfactored)', rxnTable() + stepsHTML(rxnSteps()), 'cabRxn');
     h += sec('Main cable breaking strength and factor of safety', stepsHTML(cableStrSteps()) + strAsm(), 'cabStr');
     let c = '<table class="tbl"><tr><th class="lft">Part</th><th>Length (ft)</th><th>∫sec³φ dx (ft)</th><th>∫sec²φ dx (ft)</th></tr>';
@@ -1414,6 +1471,74 @@ function susStrength(m, G, cab, hng) {
     h += sec('Cable geometry', '<div class="kv">' + gtab.map(r => '<div><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join('') + '</div>' + (M.geom.hT - G.f < (M.truss.mode === 'chords' ? 0 : 0) ? '<div class="alert err">The cable at midspan is below the deck: check h_T and f.</div>' : ''));
     if (ENV && ENV.tmp) h += sec('Temperature', '<div class="kv"><div><span>h for +' + fx(ENV.tmp.dt, 0) + ' °F</span><b>' + fx(ENV.tmp.hp, 0) + ' kip</b></div><div><span>h for −' + fx(ENV.tmp.dt, 0) + ' °F</span><b>' + fx(ENV.tmp.hn, 0) + ' kip</b></div></div><p class="note">A warmer cable is longer, sags more and pulls less (h < 0); the deck drops at midspan. The sag change is amplified: the cable length grows by ω·Δt·L_t but the sag by much more (flat cable).</p>');
     return h;
+  }
+
+
+  /* ---------- cable stages (STG, 2026-12-19): cable only, cable + dead load, dead + live load (engine susStages) ---------- */
+  let STGc = null;
+  function stg() { const env = envStale ? null : ENV; if (!STGc || STGc.env !== env || STGc.hg !== HG || STGc.G !== G) STGc = { env, hg: HG, G, r: susStages(M, G, env, HG) }; return STGc.r; }
+  const STGCOL = ['#7C3AED', '#0F766E', '#DC2626'];
+  function stagesSVG(R) {
+    const g = M.geom, xm = xmap(), ve = +UI.ve || 3, zr = susDeckRange(M, G), top = Math.max(g.hT, g.hA1, g.hA2, zr.max) + 25, bot = zr.min - 30;
+    const sy = xm.sx * ve, H = Math.max(140, (top - bot) * sy + 30), Y = e => 12 + (top - e) * sy;
+    const st = R.stages, base = st[1], xa = -(+g.Lb1 || 0), xb = G.Xend + (+g.Lb2 || 0), N = 400, Xs = [];
+    for (let i = 0; i <= N; i++) Xs.push(xa + (xb - xa) * i / N);
+    let dmax = 0; st.forEach(q => { if (q.ok) Xs.forEach(X => { dmax = Math.max(dmax, Math.abs(q.y(X) - base.y(X))); }); });
+    const ex = dmax > 1e-9 ? Math.max(1, 0.12 * (top - bot) / dmax) : 1;
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H.toFixed(0) + '" role="img" aria-label="Cable shapes at the three stages" data-stg="svg">';
+    [G.L1, G.L1 + G.L].forEach(X => { const x = xm.X(X); s += '<rect x="' + (x - 4) + '" y="' + Y(g.hT + 8) + '" width="8" height="' + (Y(bot + 10) - Y(g.hT + 8)) + '" fill="#E2E8F0" stroke="#94A3B8"/>'; });
+    const rd = []; for (let i = 0; i <= 200; i++) { const X = G.Xend * i / 200; rd.push(xm.X(X).toFixed(1) + ',' + Y(susDeckZ(M, G, X)).toFixed(1)); }
+    s += '<polyline points="' + rd.join(' ') + '" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="6 3"/>';
+    st.forEach((q, i) => { if (!q.ok) return; const pts = Xs.map(X => xm.X(X).toFixed(1) + ',' + Y(base.y(X) + (q.y(X) - base.y(X)) * ex).toFixed(1)); s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + STGCOL[i] + '" stroke-width="' + (i === 1 ? 2.2 : 1.6) + '"' + (i === 0 ? ' stroke-dasharray="7 4"' : '') + '/>'; });
+    s += '<text x="' + (W - 16) + '" y="' + (H - 8) + '" font-size="10" text-anchor="end" fill="#64748b">vertical scale × ' + fx(ve, 1) + ' · differences from stage 2 × ' + fx(ex, 1) + '</text></svg>';
+    return s + '<div class="legend">' + st.map((q, i) => '<span><i style="border-color:' + STGCOL[i] + '"' + (i === 0 ? ' class="d"' : '') + '></i>' + (i + 1) + '. ' + esc(q.name) + (q.ok ? '' : ' (not available)') + '</span>').join('') + '<span><i class="d" style="border-color:#475569"></i>roadway</span></div>';
+  }
+  function stagesCard(forReport) {
+    const R = stg(), st = R.stages, d = (a, b) => (isFinite(a) && isFinite(b) ? fx(b - a, 2) : '—');
+    const row = (lab, f, dd, unit) => '<tr><td class="lft">' + lab + '</td>' + st.map((q, i) => (i ? '<td class="dlt">' + (dd ? d(f(st[i - 1]), f(q)) : '') + '</td>' : '') + '<td>' + (q.ok ? fx(f(q), dd) : '—') + '</td>').join('') + '<td class="lft">' + unit + '</td></tr>';
+    let t = '<table class="tbl" data-stg="table"><tr><th class="lft">Stage</th><th>1. ' + esc(st[0].name) + '</th><th class="dlt">Δ 1→2</th><th>2. ' + esc(st[1].name) + '</th><th class="dlt">Δ 2→3</th><th>3. ' + esc(st[2].name) + '</th><th class="lft">unit</th></tr>';
+    t += '<tr><td class="lft">Load</td><td>w_c = ' + fx(st[0].w, 3) + '</td><td class="dlt"></td><td>w_c + w_d = ' + fx(st[1].w, 3) + '</td><td class="dlt"></td><td>' + fx(st[2].w, 3) + ' + live (placement for h max)</td><td class="lft">kip/ft</td></tr>';
+    t += row('Horizontal pull H', q => q.H, 0, 'kip');
+    st[1].rows.forEach((r0, j) => { if (/midspan/.test(r0.where)) return; t += row('T at ' + esc(r0.where.charAt(0).toLowerCase() + r0.where.slice(1)), q => q.rows[j] ? q.rows[j].T : NaN, 0, 'kip'); });
+    st[1].mid.forEach((m0, j) => { t += row(esc(m0.name) + ': sag at midspan', q => q.mid[j].sag, 2, 'ft'); t += row(esc(m0.name) + ': cable at midspan (X = ' + fx(m0.X, 1) + ' ft)', q => q.mid[j].y, 2, 'ft above datum'); });
+    t += '</table>';
+    const ld = st[2].loads || [];
+    let h = '<p class="note">Stage 1: the cable alone (w_c), before the floor and truss are hung. Stage 2: the entered geometry (sag f, H_w = wL²/8f). Stage 3: dead load plus the live load placed for the largest cable pull h' + (st[2].ok ? ' (h = ' + fx(st[2].h, 0) + ' kip, the h of the Cable tension table\'s "T DL + LL")' : '') + (ld.length ? ': ' + ld.map(l => l.t === 'P' ? fx(l.P, 1) + ' kip at X = ' + fx(l.X, 1) : 'lane ' + fx(l.w, 3) + ' kip/ft over ' + fx(l.X1, 0) + '–' + fx(l.X2, 0)).join('; ') + ' ft' : '') + '. Δ: change from the previous stage (+ = up for elevations).</p>';
+    if (!st[0].ok) h += '<div class="alert">Stage 1 is not available: the cable weight w_c must be greater than 0.</div>';
+    if (!st[2].ok) h += '<div class="alert info">Stage 3 needs the envelopes (calculating…).</div>';
+    else if (!st[2].deflected) h += '<div class="alert">Stage 3: H from the linearized envelope; the deflected shape is not available (no full-theory placement).</div>';
+    h += '<div class="tscroll">' + t + '</div><div class="fig">' + stagesSVG(R) + '</div>';
+    let ht = '<div class="tscroll"' + (forReport ? '' : ' style="max-height:360px;overflow-y:auto"') + '><table class="tbl" data-stg="hangers"><tr><th class="lft">Span</th><th>No.</th><th>X (ft)</th><th>1. cable only</th><th class="dlt">Δ 1→2</th><th>2. + dead load</th><th class="dlt">Δ 2→3</th><th>3. + live load</th></tr>';
+    let n = 0, last = '';
+    st[1].hangers.forEach((r, i) => { if (r.sk !== last) { n = 0; last = r.sk; } n++; const a = st[0].hangers[i].y, b = r.y, c = st[2].hangers[i].y; ht += '<tr><td class="lft">' + esc(r.span) + '</td><td>' + n + '</td><td>' + fx(r.X, 1) + '</td><td>' + fx(a, 2) + '</td><td class="dlt">' + d(a, b) + '</td><td>' + fx(b, 2) + '</td><td class="dlt">' + d(b, c) + '</td><td>' + fx(c, 2) + '</td></tr>'; });
+    ht += '</table></div>';
+    h += '<h3>Cable elevation at each hanger (ft above the datum)</h3>' + (st[1].hangers.length ? ht : '<p class="note">No hangers (spacing s = 0).</p>');
+    h += asm(['Stage 1 from stage 2 by the tool\'s cable-length condition (' + go('calc', 'worked', 'st-stg.h1') + '; Timoshenko 1930; Steinman 1929) with no truss (EI = 0) and the suspended dead load w_d removed, same temperature: the cable keeps its unstressed length, its elastic stretch drops with H, and it stays a parabola, so every sag scales by r = (w_c/w)(H_w/H₁).',
+      'Same model as the rest of the tool: H equal in every span (saddles free to move, no tower restraint), saddle and anchorage elevations fixed, backstays and unsuspended side spans straight, L_s of the dead-load geometry. The saddle presetting and cable-band set-out used in real erection are not modeled; the stage-1 shape is the cable under its own weight with the saddles where they end up, not an erection procedure.',
+      'Stage 3 uses the dead-load H_w plus the largest live-load pull h and the deflection of that placement (full deflection theory); tensions at the dead-load slopes, as in the Cable tension table. Temperature not included.']);
+    return h;
+  }
+  function stageSteps() {
+    const R = stg(), s1 = R.s1, out = [], m = G.sMain;
+    out.push(ST.step({ id: 'stg.p', label: 'Stage 1: load removed from the cable (the suspended dead load)', sym: 'p', eq: '-w_{d}', sub: '-' + tnd(s1.wd, 3), value: s1.p, unit: 'kip/ft', d: 3 }));
+    out.push(ST.step({ id: 'stg.P', label: 'Load term with no truss (EI = 0): Σ k_n p L_n³ / 12, k_n = 8f_n/L_n²', sym: 'P', eq: '\\sum k_{n}\\,p\\,L_{n}^{3}/12', sub: s1.terms.map(t => '(' + ST.n(t.k, 6) + ')(' + tnd(s1.p, 3) + ')(' + tn(t.L, 1) + ')^{3}/12').join(' + '), value: s1.P, unit: 'kip \\cdot ft', d: 0 }));
+    out.push(ST.step({ id: 'stg.Q', label: 'Relief term with no truss: Σ k_n² L_n³ / 12', sym: 'Q', eq: '\\sum k_{n}^{2}L_{n}^{3}/12', sub: s1.terms.map(t => '(' + ST.n(t.k, 6) + ')^{2}(' + tn(t.L, 1) + ')^{3}/12').join(' + '), value: s1.Q, unit: 'ft', d: 3 }));
+    out.push(ST.step({ id: 'stg.a', label: 'Elastic stretch per kip of H (all spans and backstays)', sym: 'a', eq: '\\frac{L_{s}}{E_{c}A_{c}}', sub: '\\frac{' + tnd(G.Ls, 1) + '}{' + tn(G.EA, 0) + '}', value: s1.a, unit: 'ft/kip', d: 8 }));
+    out.push(ST.step({ id: 'stg.h1', label: 'Change of cable pull: the cable-length condition (' + 'same as for h, with EI = 0: v = (p − h k)x(L − x)/2H, Σk∫v dx = (P − hQ)/H, Δt = 0): a h (H_w + h) + Q h − P = 0', sym: 'h_{1}', eq: '\\frac{-(aH_{w} + Q) + \\sqrt{(aH_{w} + Q)^{2} + 4aP}}{2a}', sub: '\\frac{-(' + ST.n(s1.a, 8) + '\\times ' + tn(G.Hw, 0) + ' + ' + tnd(s1.Q, 3) + ') + \\sqrt{(' + tnd(s1.b, 3) + ')^{2} + 4(' + ST.n(s1.a, 8) + ')(' + tn(s1.P, 0) + ')}}{2(' + ST.n(s1.a, 8) + ')}', value: s1.h, unit: 'kip', d: 0, ref: 'Timoshenko 1930; Steinman 1929' }));
+    out.push(ST.step({ id: 'stg.H1', label: 'Stage 1 horizontal pull', sym: 'H_{1}', eq: 'H_{w} + h_{1}', sub: tn(G.Hw, 0) + ' + (' + tn(s1.h, 0) + ')', value: s1.H, unit: 'kip', d: 0 }));
+    out.push(ST.step({ id: 'stg.f1', label: 'Stage 1 main-span sag (parabola under w_c)', sym: 'f_{1}', eq: '\\frac{w_{c}L^{2}}{8H_{1}}', sub: '\\frac{' + tnd(s1.wc, 3) + '(' + tn(m.L, 1) + ')^{2}}{8(' + tn(s1.H, 0) + ')}', value: s1.wc * m.L * m.L / (8 * s1.H), unit: 'ft', d: 3, note: 'Check: f + v_mid = ' + fx(G.f, 3) + ' + (' + fx(s1.p, 3) + ' − (' + fx(s1.h, 1) + ')(' + fx(m.k, 6) + '))(' + fx(m.L, 0) + ')²/(8 × ' + fx(s1.H, 1) + ') = ' + fx(G.f + (s1.p - s1.h * m.k) * m.L * m.L / (8 * s1.H), 3) + ' ft (the same).' }));
+    out.push(ST.step({ id: 'stg.r', label: 'Sag ratio stage 1 / stage 2 (every span)', sym: 'r', eq: '\\frac{w_{c}}{w}\\cdot\\frac{H_{w}}{H_{1}}', sub: '\\frac{' + tnd(s1.wc, 3) + '}{' + tnd(G.w, 3) + '}\\cdot\\frac{' + tn(G.Hw, 0) + '}{' + tn(s1.H, 0) + '}', value: s1.r, unit: '', d: 5 }));
+    if (M.geom.sideSusp) out.push(ST.step({ id: 'stg.fs1', label: 'Stage 1 side-span sag', sym: 'f_{s,1}', eq: 'r\\,f_{1,DL}', sub: tnd(s1.r, 5) + '(' + tnd(G.sS1.f, 3) + ')', value: s1.r * G.sS1.f, unit: 'ft', d: 3 }));
+    out.push(ST.step({ id: 'stg.y1', label: 'Stage 1 cable at midspan (rises from stage 2 by f − f₁)', sym: 'Y_{1}', eq: 'h_{T} - f_{1}', sub: tnd(+M.geom.hT, 2) + ' - ' + tnd(s1.r * G.f, 3), value: +M.geom.hT - s1.r * G.f, unit: 'ft', d: 3 }));
+    const sl = 4 * G.f * s1.r / m.L;
+    out.push(ST.step({ id: 'stg.T1', label: 'Stage 1 tension, main span at the tower', sym: 'T_{1}', eq: 'H_{1}\\sqrt{1 + (4f_{1}/L)^{2}}', sub: tn(s1.H, 0) + '\\sqrt{1 + (' + tnd(sl, 5) + ')^{2}}', value: s1.H * Math.sqrt(1 + sl * sl), unit: 'kip', d: 0 }));
+    const s3 = R.stages[2];
+    if (s3.ok) {
+      out.push(ST.step({ id: 'stg.H3', label: 'Stage 3 horizontal pull (dead + the largest live-load pull)', sym: 'H_{3}', eq: 'H_{w} + h_{max}', sub: tn(G.Hw, 0) + ' + ' + tnd(s3.h, 1), value: s3.H, unit: 'kip', d: 0 }));
+      const mm = s3.mid[0];
+      out.push(ST.step({ id: 'stg.f3', label: 'Stage 3 main-span sag (dead-load sag + live deflection at midspan, full theory)', sym: 'f_{3}', eq: 'f + v_{mid}', sub: tnd(G.f, 3) + ' + ' + tnd(mm.sag - G.f, 3), value: mm.sag, unit: 'ft', d: 3 }));
+    }
+    return out;
   }
 
   /* ---------- hangers ---------- */
@@ -1623,6 +1748,7 @@ function susStrength(m, G, cab, hng) {
     h += sec('3. Cable length terms', stepsHTML(s.cb) + '<p class="note">Parts: ' + go('cab', 'Cable tab') + '.</p>');
     h += sec('4. The load case on the Elevation & truck tab', stepsHTML(caseSteps()) + itTable());
     h += sec('5. Hanger, local method', stepsHTML(hangerSteps()));
+    h += sec('6. Cable stages (cable only, + dead load, + live load)', stepsHTML(stageSteps()) + '<p class="note">Tables and drawing: ' + go('cab', 'Cable tab, Cable stages', 'cabStg') + '; Report §7a.</p>');   // STG
     h += sec('Assumptions and method', assumptions());
     return h;
   }
@@ -1773,6 +1899,7 @@ function susStrength(m, G, cab, hng) {
         '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + fx(ENV.Href, 0) + ' kip)' + (tm ? ', plus temperature ±' + fx(tm.dt, 0) + ' °F' : '') + '. Shear and deflection: linearized.</p>';
       h += '<h2>§7 Cable tension</h2><table class="tbl"><tr><th class="lft">Location</th><th>sec φ</th><th>T dead</th><th>T DL + LL</th><th>f DL + LL (ksi)</th><th>FS DL + LL</th></tr>' + CAB.rows.map((r, i) => '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.sec, 4) + '</td><td>' + fx(r.TD, 0) + '</td><td>' + fx(r.TL, 0) + '</td><td>' + fx(r.fL, 1) + '</td><td>' + fx(STR.cable.rows[i].SFL, 2) + '</td></tr>').join('') + '</table>' + stepsHTML(cableStrSteps()) + strAsm() + '<h3>Reactions at the towers, side bents and anchorages</h3>' + rxnTable() + stepsHTML(rxnSteps());
     }
+    h += '<h2>§7a Cable stages</h2>' + stagesCard(true) + stepsHTML(stageSteps());   // STG (2026-12-19)
     h += '<h2>§8 Hanger (local method)</h2>' + stepsHTML(hangerSteps()) + stepsHTML(hangerStrSteps()) + '<h3>Hanger geometry and lengths</h3>' + hangerGeomHTML(true);
     if (MEM && MEMkey === ENV) {
       h += '<h2>§8a Stiffening truss: governing member forces</h2><table class="tbl"><tr><th class="lft">Span</th><th class="lft">Type</th><th>Member</th><th>Max tension (kip)</th><th>Max compression (kip)</th></tr>';
@@ -1826,7 +1953,7 @@ function susStrength(m, G, cab, hng) {
   })();
   buildInputs();
   recalc(true);
-  window.__sus = { get M() { return M; }, get ENV() { return ENV; }, get CASE() { return CASE; }, recalc };
+  window.__sus = { get M() { return M; }, get ENV() { return ENV; }, get CASE() { return CASE; }, get STG() { return G && G.ok ? stg() : null; }, recalc };
 })();
 </script>
 </body>
