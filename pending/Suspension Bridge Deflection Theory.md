@@ -17,6 +17,7 @@ Open items, decisions for the engineer and notes from other chats for `Suspensio
 
 - 2026-12-17 (TMEM): member forces use linearized influence lines (no full-theory re-solve per member), no dead-load member forces (truss swung free), no floor-beam load on verticals, no local chord bending, no wind chord forces. Warren verticals not computed.
 - 2026-12-17 (HGEO): hanger lengths are geometric (no rope stretch, camber or fabrication allowances); hangers placed symmetric about each span's midpoint.
+- 2026-12-19 (STG, #2105): the cable-only stage is the cable under its own weight with the saddles where they end up (H equal in all spans, linearized cable-length condition, within about 0.3 % of an exact length balance on the example). Saddle presetting / tower-top offsets, cable-band set-out and staged deck erection (partial dead load) are not modeled; add them if erection checks are wanted.
 
 ## Notes from other chats
 
