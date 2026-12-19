@@ -17,6 +17,7 @@ Open items, decisions for the engineer and notes from other chats for `Suspensio
 
 - 2026-12-17 (TMEM): member forces use linearized influence lines (no full-theory re-solve per member), no dead-load member forces (truss swung free), no floor-beam load on verticals, no local chord bending, no wind chord forces. Warren verticals not computed.
 - 2026-12-17 (HGEO): hanger lengths are geometric (no rope stretch, camber or fabrication allowances); hangers placed symmetric about each span's midpoint.
+- 2026-12-19 (VPRF, #2104): with "Grades and vertical curve" the datum is the roadway at the LEFT side-span end; h_A2 is measured from that datum too, so an unsymmetric profile puts the right side-span end off 0. Engineer to confirm, or ask for h_A2 from the roadway at the right end. The cable-below-roadway warning uses clearance 0 (truss top chord at the roadway); give a minimum clearance (e.g. cable band and truss depth above the deck) if wanted.
 
 ## Notes from other chats
 
