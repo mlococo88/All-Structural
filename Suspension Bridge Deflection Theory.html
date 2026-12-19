@@ -181,7 +181,8 @@ function susDefaultModel() {
     truss: { mode: 'chords', At: 100, Ab: 100, d: 25, I: 4.5e6, E: 29000, sideRatio: 1.0, panel: 25, type: 'pratt' },
     live: { type: 'HL93', DF: 1.0, IM: 33, lane: 0.64, Pm: 18, Pv: 26, axles: [8, 32, 32], sp: [14, 14], spMax: 30, imAll: false },
     temp: { dt: 0, src: 'entered', climate: 'moderate', Tset: 68, alpha: 6.5e-6, brg: 'one' },   // THM (2026-12-19): src 'entered' (±dt) | 'aashto' (Procedure A, climate, T_set); alpha: truss alpha_s; brg: 'one' fixed / expansion, 'mid' split about the center
-    il: { Hmode: 'full', nPts: 20 },                     // 'dl' = Hw, 'full' = Hw + h (lane on every suspended span)
+    il: { Hmode: 'full', nPts: 20 },
+    tower: { kmode: 'none', k: 1000, E: 29000, I: 2000, hb: 300 },   // TWR (2026-12-19): 'none' = saddles free, H equal (as before); 'k' = entered k_T (kip/ft per cable); 'cant' = 3EI/h^3 (E ksi, I ft^4 per cable, h ft base to saddle)                     // 'dl' = Hw, 'full' = Hw + h (lane on every suspended span)
     view: { X: 1750, dir: 1, laneOn: true, laneA: 0, laneB: 0, laneMode: 'main', exag: 0 }
   };
 }
@@ -237,7 +238,11 @@ function susGeom(m) {
   const Ls = cab.reduce((a, b) => a + b.Ls, 0), Lt = cab.reduce((a, b) => a + b.Lt, 0);
   const EA = c.Ec * c.Ac;                          // kip
   const lam = Math.sqrt(EI / Hw);
-  return { ok: true, errors: [], L, L1, L2, f, n, I, EI, w, Hw, spans, sMain, sS1, sS2, cab, Ls, Lt, EA, lam, tanA1, tanA2, tb1, tb2, Xend: L1 + L + L2 };
+  // TWR (2026-12-19): cable segments between fixed points for the tower spring: L = left side span + backstay, M = main span, R = right side span + backstay
+  const segs = { L: { Ls: 0, Lt: 0 }, M: { Ls: 0, Lt: 0 }, R: { Ls: 0, Lt: 0 } }, segOfCab = { s1: 'L', b1: 'L', main: 'M', s2: 'R', b2: 'R' };
+  cab.forEach(p => { const q = segs[segOfCab[p.key]]; q.Ls += p.Ls; q.Lt += p.Lt; });
+  const TW = susTowerK(m);
+  return { ok: true, errors: [], L, L1, L2, f, n, I, EI, w, Hw, spans, sMain, sS1, sS2, cab, Ls, Lt, EA, lam, tanA1, tanA2, tb1, tb2, Xend: L1 + L + L2, segs, kT: TW.k, TW };
 }
 
 /* ---- closed-form pieces of M'' - c^2 M = -q on a simply supported span (all in exp form, no overflow) ---- */
@@ -315,6 +320,7 @@ function susSplit(G, loads) {
 /* Solve one load case by the deflection theory: H = Hw + h, h from the cable-length condition.
    opts: { dt: temperature change (F), N: grid intervals per span, H fixed (no iteration) } */
 function susSolve(m, G, loads, opts) {
+  if (G.kT > 0) return susSolveT(m, G, loads, opts);   // TWR: tower spring (none: this function, unchanged)
   opts = opts || {};
   const N = opts.N || 200, dt = opts.dt != null ? opts.dt : 0, om = m.cable.omega || SUS_OMEGA_DEF;
   const per = susSplit(G, loads);
@@ -388,12 +394,18 @@ function susElastic(m, G, loads, opts) {
     num += sp.k * integ(xs, v0); den += sp.k * integ(xs, vy);
     return { sp, xs, M0, V0, y, v0, vy };
   });
-  const h = (num - om * dt * G.Lt) / (G.Ls / G.EA + den);
+  let h = (num - om * dt * G.Lt) / (G.Ls / G.EA + den), hOf = () => h, hs = null;
+  if (G.kT > 0) {   // TWR: per segment (the same system as susSolveT, first-order: v = v0 - h vy)
+    const K = ['L', 'M', 'R'], nu = [0, 0, 0], de = [0, 0, 0];
+    pre.forEach(q => { const i = SUS_SEGI[SUS_SEG[q.sp.key]]; nu[i] += q.sp.k * integ(q.xs, q.v0); de[i] += q.sp.k * integ(q.xs, q.vy); });
+    const x = susSolve3(K.map((k, i) => G.segs[k].Ls / G.EA + de[i]), K.map((k, i) => nu[i] - om * dt * G.segs[k].Lt), 1 / G.kT);
+    hs = { L: x[0], M: x[1], R: x[2] }; h = x[1]; hOf = sk => hs[SUS_SEG[sk]];
+  }
   const spans = pre.map(q => {
-    const L = q.sp.L, yp = x => 4 * q.sp.f * (L - 2 * x) / (L * L);
-    return { key: q.sp.key, name: q.sp.name, L, x0: q.sp.x0, x: q.xs, M: q.M0.map((m0, i) => m0 - h * q.y[i]), V: q.V0.map((v0, i) => v0 - h * yp(q.xs[i])), v: q.v0.map((a, i) => a - h * q.vy[i]), M0: q.M0, y: q.y };
+    const L = q.sp.L, yp = x => 4 * q.sp.f * (L - 2 * x) / (L * L), hh = hOf(q.sp.key);
+    return { key: q.sp.key, name: q.sp.name, L, x0: q.sp.x0, x: q.xs, M: q.M0.map((m0, i) => m0 - hh * q.y[i]), V: q.V0.map((v0, i) => v0 - hh * yp(q.xs[i])), v: q.v0.map((a, i) => a - hh * q.vy[i]), M0: q.M0, y: q.y };
   });
-  return { ok: true, h, spans };
+  return hs ? { ok: true, h, hs, spans } : { ok: true, h, spans };
 }
 
 /* Live-load model: per-truss load arrangement for the slider case. */
@@ -433,16 +445,27 @@ function susILctx(m, G, H) {
   let B = 0;
   parts.forEach(p => { const L = p.sp.L, c = p.c; B += p.sp.k * (2 * p.sp.f * L / 3 - p.sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c)) / H; });
   const D = G.Ls / G.EA + B;
-  return { H, parts, D };
+  if (!(G.kT > 0)) return { H, parts, D };
+  // TWR: per-segment D_i and the inverse of the spring system (linearized: H fixed in every span)
+  const Bs = [0, 0, 0]; parts.forEach(p => { const L = p.sp.L, c = p.c; Bs[SUS_SEGI[SUS_SEG[p.sp.key]]] += p.sp.k * (2 * p.sp.f * L / 3 - p.sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c)) / H; });
+  const Ds = ['L', 'M', 'R'].map((k, i) => G.segs[k].Ls / G.EA + Bs[i]);
+  return { H, parts, D, sp: { Ds, Cinv: susInv3(Ds, 1 / G.kT), kT: G.kT } };
 }
-// h for a unit load at global X
-function susILh(ctx, X) {
-  for (const p of ctx.parts) { const a = X - p.sp.x0; if (a >= 0 && a <= p.sp.L) { const L = p.sp.L; return p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / ctx.H / ctx.D; } }
+// h for a unit load at global X (TWR: with the tower spring, h of segment seg = 'L' | 'M' | 'R', default the main span's)
+function susILh(ctx, X, seg) {
+  for (const p of ctx.parts) { const a = X - p.sp.x0; if (a >= 0 && a <= p.sp.L) { const L = p.sp.L;
+    if (ctx.sp) return ctx.sp.Cinv[SUS_SEGI[seg || 'M']][SUS_SEGI[SUS_SEG[p.sp.key]]] * p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / ctx.H;
+    return p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / ctx.H / ctx.D; } }
   return 0;
 }
 // quantity at station (span key sk, local x) for a unit load at global X: q = 'M' | 'V' | 'v' | 'h'
 function susIL(ctx, q, sk, x, X) {
-  const hu = susILh(ctx, X);
+  if (ctx.sp) {   // TWR: h of the segment, the other segments' h, the tower-top movements
+    if (q === 'hL' || q === 'hR') return susILh(ctx, X, q[1]);
+    if (q === 'd1') return (susILh(ctx, X, 'M') - susILh(ctx, X, 'L')) / ctx.sp.kT;
+    if (q === 'd2') return (susILh(ctx, X, 'R') - susILh(ctx, X, 'M')) / ctx.sp.kT;
+  }
+  const hu = ctx.sp ? susILh(ctx, X, q === 'h' ? 'M' : SUS_SEG[sk] || 'M') : susILh(ctx, X);
   if (q === 'h') return hu;
   const P = ctx.parts.find(p => p.sp.key === sk); if (!P) return 0;
   const sp = P.sp, L = sp.L, c = P.c, a = X - sp.x0, on = a >= 0 && a <= L;
@@ -461,7 +484,7 @@ function susEnvAt(m, G, ctx, q, sk, x, o) {
   const xs = [], eta = [];
   const nodes = new Set();
   G.spans.forEach(s => { for (let X = s.x0; X <= s.x0 + s.L + 1e-9; X += Math.min(step, s.L / 200)) nodes.add(+X.toFixed(4)); nodes.add(+(s.x0 + s.L).toFixed(4)); });
-  const st = G.spans.find(s => s.key === sk); if (st && q !== 'h') { nodes.add(+(st.x0 + x).toFixed(4)); nodes.add(+(st.x0 + x - 1e-6).toFixed(6)); }
+  const st = G.spans.find(s => s.key === sk); if (st && !/^(h|hL|hR|d1|d2)$/.test(q)) { nodes.add(+(st.x0 + x).toFixed(4)); nodes.add(+(st.x0 + x - 1e-6).toFixed(6)); }
   [...nodes].sort((a, b) => a - b).forEach(X => { xs.push(X); eta.push(susIL(ctx, q, sk, x, X)); });
   const inSusp = X => G.spans.some(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9);
   // lane: integral of the positive / negative parts (trapezoid, split where the line crosses zero); only inside suspended spans
@@ -554,14 +577,25 @@ function susEnvelope(m, G, o) {
   const eh = susEnvAt(m, G, ctx, 'h', 'main', 0, o);
   let hX = { max: eh.max, min: eh.min };
   if (exact) ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, eh, k); if (L_.length) { const s = susSolve(m, G, L_, { N: 80 }); if (s.ok) hX[k + 'X'] = s.h; } });
+  let tw = null;   // TWR: with the tower spring, the side segments' h and the tower-top movements, each at its own governing placement (full theory re-solve)
+  if (G.kT > 0) {
+    tw = { e: {}, v: {} };
+    [['hL', s => s.hs.L], ['hR', s => s.hs.R], ['d1', s => s.delta[0]], ['d2', s => s.delta[1]]].forEach(([q, get]) => {
+      const e = susEnvAt(m, G, ctx, q, 'main', 0, o), r = { max: e.max, min: e.min };
+      if (exact) ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, e, k); if (L_.length) { const s = susSolve(m, G, L_, { N: 80 }); if (s.ok) { r[k + 'X'] = get(s); r[k + 'S'] = s; } } });
+      tw.e[q] = e; tw.v[q] = r;
+    });
+    const pick = (r, k) => r[k + 'X'] != null ? r[k + 'X'] : r[k];
+    tw.hs = { L: pick(tw.v.hL, 'max'), M: pick(hX, 'max'), R: pick(tw.v.hR, 'max') };
+  }
   // temperature alone (+dt and -dt)
   let tmp = null;
   const TT = susTemp(m), dt = TT.dp;   // THM: +Δt and −Δt may differ (AASHTO Procedure A); entered: both = temp.dt, as before
   if (TT.any) {
     const tp = susSolve(m, G, [], { dt: TT.dp, N: 100 }), tn = susSolve(m, G, [], { dt: -TT.dn, N: 100 });
-    tmp = { dt, dp: TT.dp, dn: TT.dn, hp: tp.h, hn: tn.h, rows: rows.map(r => ({ Mp: susValAt(tp, r.sk, r.x, 'M'), Mn: susValAt(tn, r.sk, r.x, 'M'), vp: susValAt(tp, r.sk, r.x, 'v'), vn: susValAt(tn, r.sk, r.x, 'v') })) };
+    tmp = { dt, dp: TT.dp, dn: TT.dn, hp: tp.h, hn: tn.h, ...(tp.hs ? { hsp: tp.hs, hsn: tn.hs, dlp: tp.delta, dln: tn.delta } : {}),   /* TWR: per segment, spring only */ rows: rows.map(r => ({ Mp: susValAt(tp, r.sk, r.x, 'M'), Mn: susValAt(tn, r.sk, r.x, 'M'), vp: susValAt(tp, r.sk, r.x, 'v'), vn: susValAt(tn, r.sk, r.x, 'v') })) };
   }
-  return { Href, hRef, ctx, rows, h: hX, eh, tmp };
+  return tw ? { Href, hRef, ctx, rows, h: hX, eh, tmp, tw } : { Href, hRef, ctx, rows, h: hX, eh, tmp };
 }
 
 /* Hangers: dead load = deck load x spacing; live load, local: the truss as a continuous beam on rigid supports at the hangers
@@ -628,9 +662,14 @@ function susCable(m, G, env) {
   if (m.geom.sideSusp) { pts.push({ where: 'Right side span at the tower', slope: Math.abs(G.tanA2 + 4 * G.sS2.f / G.sS2.L) }); pts.push({ where: 'Right side span at the side bent', slope: Math.abs(G.tanA2 - 4 * G.sS2.f / G.sS2.L) }); }
   else pts.push({ where: 'Right side span (unloaded chord)', slope: Math.abs(G.tanA2) });
   if (m.geom.Lb2 > 0) pts.push({ where: 'Right backstay', slope: G.tb2 });
-  const rows = pts.map(p => { const sec = Math.sqrt(1 + p.slope * p.slope); return { ...p, sec, TD: H0 * sec, TL: (H0 + hmax) * sec, TT: (H0 + hmax + ht) * sec }; });
+  let rows = pts.map(p => { const sec = Math.sqrt(1 + p.slope * p.slope); return { ...p, sec, TD: H0 * sec, TL: (H0 + hmax) * sec, TT: (H0 + hmax + ht) * sec }; });
+  let hs = null, hts = null;
+  if (G.kT > 0 && env && env.tw) {   // TWR: the point's own segment (main span / left side + backstay / right side + backstay)
+    hs = env.tw.hs; const tm = env.tmp; hts = tm && tm.hsp ? { L: Math.max(tm.hsp.L, tm.hsn.L, 0), M: Math.max(tm.hsp.M, tm.hsn.M, 0), R: Math.max(tm.hsp.R, tm.hsn.R, 0) } : { L: 0, M: 0, R: 0 };
+    rows = rows.map(r => { const sg = /^Main/.test(r.where) ? 'M' : /^Left/.test(r.where) ? 'L' : 'R'; return { ...r, seg: sg, TL: (H0 + hs[sg]) * r.sec, TT: (H0 + hs[sg] + hts[sg]) * r.sec }; });
+  }
   rows.forEach(r => { r.fD = r.TD / m.cable.Ac; r.fL = r.TL / m.cable.Ac; r.fT = r.TT / m.cable.Ac; });
-  return { H0, hmax, ht, rows };
+  return hs ? { H0, hmax, ht, rows, hs, hts } : { H0, hmax, ht, rows };
 }
 /* Hanger geometry (HGEO, 2026-12-17). Elevations in ft above the roadway datum = the roadway at the side-span ends (side bents).
    Roadway: one parabolic vertical curve from the left side-span end to the right one, rise vc at mid-length (crest +, sag -).
@@ -781,8 +820,22 @@ function susReactions(m, G, env) {
   });
   // truss ends bearing at each support; each takes the deck load of half a hanger spacing (the deck between the support and the first hanger)
   out.forEach(r => { const Lb = r.key[1] === '1' ? +g.Lb1 : +g.Lb2; r.ends = r.type === 'tower' ? (susp ? 2 : 1) : r.type === 'bent' ? (susp ? 1 : 0) : (susp && !(Lb > 0) ? 1 : 0); r.trussDL = r.ends * (+m.deck.wd) * (+g.s) / 2; if (!r.ends) r.truss = null; });
+  let tw = null;
+  if (G.kT > 0 && env && env.tw) {   // TWR: each side with its segment's h; tower tops: spring force k_T δ and base moment k_T δ h_b at the governing placements
+    const hs = env.tw.hs, tm = env.tmp, ht = sg => tm && tm.hsp ? Math.max(tm.hsp[sg], tm.hsn[sg], 0) : 0, sgOf = k => (k === '1' ? 'L' : 'R');
+    out.forEach(r => {
+      const sg = sgOf(r.key[1]);
+      if (r.type === 'tower') { r.VL = hs.M * r.slopes[0] + hs[sg] * r.slopes[1]; r.VT = ht('M') * r.slopes[0] + ht(sg) * r.slopes[1]; }
+      else if (r.type === 'bent') { r.VL = hs[sg] * r.k; r.VT = ht(sg) * r.k; }
+      else { r.VL = -hs[sg] * r.slopes[0]; r.VT = -ht(sg) * r.slopes[0]; r.HL = hs[sg]; r.HT = ht(sg); }
+    });
+    const pick = (v, k) => v[k + 'X'] != null ? v[k + 'X'] : v[k], hb = G.TW.hb || null;
+    tw = [1, 2].map(i => { const v = env.tw.v['d' + i], dmax = pick(v, 'max'), dmin = pick(v, 'min'), dT = tm && tm.dlp ? [tm.dlp[i - 1], tm.dln[i - 1]] : [0, 0];
+      const F = d => G.kT * d; return { key: 't' + i, where: (i === 1 ? 'Left' : 'Right') + ' tower top', dmax, dmin, Fmax: F(dmax), Fmin: F(dmin), dTp: dT[0], dTn: dT[1], FTp: F(dT[0]), FTn: F(dT[1]), hb, Mmax: hb ? F(dmax) * hb : null, Mmin: hb ? F(dmin) * hb : null }; });
+    out.forEach(r => { if (r.type === 'tower') { const t = tw[+r.key[1] - 1]; r.Hun = Math.max(Math.abs(t.Fmax), Math.abs(t.Fmin)); } });
+  }
   out.forEach(r => { r.Vtot = r.VD + r.VL + (r.VT || 0); r.Htot = (r.HD || 0) + (r.HL || 0) + (r.HT || 0); });
-  return { H0, hL, hT, rows: out };
+  return tw ? { H0, hL, hT, rows: out, tw, kT: G.kT } : { H0, hL, hT, rows: out };
 }
 
 /* Breaking strength and factors of safety (SFC, 2026-12-17).
@@ -860,7 +913,7 @@ function susStages(m, G, env, HG) {
   const st = [
     { key: 'c', name: 'Cable only', ok: s1.ok, w: s1.wc, H: s1.H, r: s1.r, rows: s1.ok ? susCableRowsAt(m, G, s1.H, s1.r) : [], y: X => susCableY(m, G, X) + (1 - s1.r) * susSagBelowChord(m, G, X), sag: mi => mi.f * s1.r },
     { key: 'd', name: 'Cable + dead load', ok: true, w: G.w, H: G.Hw, r: 1, rows: susCableRowsAt(m, G, G.Hw, 1), y: X => susCableY(m, G, X), sag: mi => mi.f },
-    { key: 'l', name: 'Dead + live load', ok: hmax != null, w: G.w, H: hmax != null ? G.Hw + hmax : NaN, h: hmax, r: 1, rows: hmax != null ? susCableRowsAt(m, G, G.Hw + hmax, 1) : [], y: X => susCableY(m, G, X) - v3(X), sag: mi => mi.f + v3(mi.X), deflected: !!S3, loads: L3 }
+    { key: 'l', name: 'Dead + live load', ok: hmax != null, w: G.w, H: hmax != null ? G.Hw + hmax : NaN, h: hmax, r: 1, rows: hmax != null ? (G.kT > 0 && env.tw ? susCableRowsAt(m, G, G.Hw, 1).map(r => { const sg = /^Main/.test(r.where) ? 'M' : /^Left/.test(r.where) ? 'L' : 'R'; return { ...r, T: (G.Hw + env.tw.hs[sg]) * r.sec }; }) : susCableRowsAt(m, G, G.Hw + hmax, 1)) : [], y: X => susCableY(m, G, X) - v3(X), sag: mi => mi.f + v3(mi.X), deflected: !!S3, loads: L3 }   // TWR: stage 3 tensions with each point's segment h (as susCable)
   ];
   st.forEach(s => { s.mid = mids.map(mi => ({ ...mi, sag: s.ok ? s.sag(mi) : NaN, y: s.ok ? s.y(mi.X) : NaN })); s.hangers = ((HG && HG.rows) || []).map(r => ({ span: r.span, sk: r.sk, X: r.X, x: r.x, y: s.ok ? s.y(r.X) : NaN })); });
   return { s1, stages: st, S3, v3 };
@@ -889,6 +942,70 @@ function susTrussMove(m, G) {
 function susTempCases(m, G) {
   const T = susTemp(m);
   return { T, p: susSolve(m, G, [], { dt: T.dp, N: 100 }), n: susSolve(m, G, [], { dt: -T.dn, N: 100 }) };
+}
+/* Tower spring (TWR, 2026-12-19; engineer "add a tower spring"). The saddle is fixed to the tower top; each tower top is a longitudinal
+   spring k_T (kip/ft, per cable) to the ground; the towers are plumb under dead load (H_w balanced), the spring acts on the changes.
+   Cable-length condition per segment i between fixed points (the tool's condition, with the segment's chord changed by the tower-top
+   movements u; Steinman 1929; Timoshenko 1930; Pugsley, "The Theory of Suspension Bridges", 1957, towers with fixed saddles):
+     h_i L_s,i/(E_c A_c) + ω Δt L_t,i − Σ_(spans of i) k_n ∫ v_n dx = Δu_i,   Δu_L = δ1, Δu_M = δ2 − δ1, Δu_R = −δ2  (δ + toward the right)
+   with Σ k ∫ v dx = A_i − h_i B_i (A_i, B_i as in susSolve, each span with its own H_i = H_w + h_i), and the tower tops in equilibrium:
+     k_T δ1 = h_M − h_L,  k_T δ2 = h_R − h_M.
+   With D_i = L_s,i/(E_c A_c) + B_i, R_i = A_i − ω Δt L_t,i and λ = 1/k_T:
+     [D_L + λ, −λ, 0; −λ, D_M + 2λ, −λ; 0, −λ, D_R + λ] (h_L, h_M, h_R) = (R_L, R_M, R_R).
+   k_T → 0 gives h_L = h_M = h_R (the tool's single condition); k_T → ∞ uncouples the segments (fixed towers). */
+function susTowerK(m) {
+  const t = m.tower || {}, mode = t.kmode === 'k' || t.kmode === 'cant' ? t.kmode : 'none';
+  if (mode === 'none') return { mode, k: 0 };
+  if (mode === 'k') { const k = +t.k; return { mode, k: k > 0 ? k : 0 }; }
+  const E = +t.E, I = +t.I, hb = +t.hb, k = 3 * E * 144 * I / (hb * hb * hb);
+  return { mode, E, I, hb, k: k > 0 && isFinite(k) ? k : 0 };
+}
+function susSolve3(D, R, lam) {   // the symmetric tridiagonal system above (Thomas algorithm)
+  const a = [0, -lam, -lam], b = [D[0] + lam, D[1] + 2 * lam, D[2] + lam], c = [-lam, -lam, 0], d = R.slice();
+  for (let i = 1; i < 3; i++) { const w = a[i] / b[i - 1]; b[i] -= w * c[i - 1]; d[i] -= w * d[i - 1]; }
+  const x = [0, 0, 0]; x[2] = d[2] / b[2]; for (let i = 1; i >= 0; i--) x[i] = (d[i] - c[i] * x[i + 1]) / b[i];
+  return x;
+}
+function susInv3(D, lam) { const cols = [0, 1, 2].map(j => susSolve3(D, [0, 1, 2].map(i => (i === j ? 1 : 0)), lam)); return [0, 1, 2].map(i => cols.map(col => col[i])); }   // inverse: [row][col]
+const SUS_SEG = { s1: 'L', main: 'M', s2: 'R' }, SUS_SEGI = { L: 0, M: 1, R: 2 };
+/* susSolve with the tower spring: the same span solution, h per segment. Returns susSolve's fields (h, H = the main span's) plus hs, Hs, delta, F. */
+function susSolveT(m, G, loads, opts) {
+  opts = opts || {};
+  const N = opts.N || 200, dt = opts.dt != null ? opts.dt : 0, om = m.cable.omega || SUS_OMEGA_DEF, lam = 1 / G.kT;
+  const per = susSplit(G, loads), K = ['L', 'M', 'R'];
+  const temp = K.map(k => om * dt * G.segs[k].Lt), a = K.map(k => G.segs[k].Ls / G.EA);
+  let hs = [0, 0, 0]; const it = []; let A = [0, 0, 0], B = [0, 0, 0], D = a.slice();
+  for (let n = 0; n < 60; n++) {
+    if (hs.some(h => !(G.Hw + h > 0))) return { ok: false, errors: ['The cable goes slack (H <= 0) in a span under this case.'] };
+    A = [0, 0, 0]; B = [0, 0, 0];
+    per.forEach(p => {
+      const sp = p.sp, i = SUS_SEGI[SUS_SEG[sp.key]], H = G.Hw + hs[i], c = Math.sqrt(H / sp.EI), L = sp.L;
+      let iM0 = 0, iMp = 0;
+      p.pts.forEach(q => { iM0 += q.P * q.a * (L - q.a) / 2; iMp += q.P * susU(c, L, q.a); });
+      p.segs.forEach(s => { iM0 += s.w * susIM0seg(L, s.a1, s.a2); iMp += s.w * susUint(c, L, s.a1, s.a2); });
+      const iMh1 = -sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c);
+      A[i] += sp.k * (iM0 - iMp) / H; B[i] += sp.k * (2 * sp.f * L / 3 + iMh1) / H;
+    });
+    D = a.map((x, i) => x + B[i]);
+    const hn = susSolve3(D, A.map((x, i) => x - temp[i]), lam);
+    it.push({ k: n + 1, H: G.Hw + hn[1], h: hn[1], hs: hn.slice() });
+    const done = hn.every((x, i) => Math.abs(x - hs[i]) <= 1e-7 * G.Hw); hs = hn; if (done) break;
+  }
+  const out = per.map(p => {
+    const sp = p.sp, h = hs[SUS_SEGI[SUS_SEG[sp.key]]], H = G.Hw + h, L = sp.L, c = Math.sqrt(H / sp.EI), xs = [], M = [], V = [], v = [], M0 = [], y = [], tq = [];
+    const set = new Set(); for (let i = 0; i <= N; i++) set.add(+(L * i / N).toFixed(6)); p.pts.forEach(q => set.add(+q.a.toFixed(6)));
+    [...set].sort((x1, x2) => x1 - x2).forEach(x => {
+      let mp = 0, m0 = 0, vp = 0, v0 = 0;
+      p.pts.forEach(q => { mp += q.P * susG(c, L, x, q.a); m0 += q.P * susG0(L, x, q.a); vp += q.P * susGx(c, L, x, q.a, true); v0 += q.P * susG0x(L, x, q.a, true); });
+      p.segs.forEach(s => { mp += s.w * susGseg(c, L, x, s.a1, s.a2); m0 += s.w * susM0seg(L, x, s.a1, s.a2); vp += s.w * susGxseg(c, L, x, s.a1, s.a2); v0 += s.w * susV0seg(L, x, s.a1, s.a2); });
+      const mh = -sp.k * susU(c, L, x), vh = -sp.k * susUx(c, L, x), yy = 4 * sp.f * x * (L - x) / (L * L), MM = mp + h * mh, VV = vp + h * vh;
+      xs.push(x); M.push(MM); V.push(VV); M0.push(m0); y.push(yy); v.push((m0 - h * yy - MM) / H); tq.push(h * sp.k + H * MM / sp.EI);
+    });
+    return { key: sp.key, name: sp.name, L, x0: sp.x0, c, lam: 1 / c, h, H, x: xs, M, V, v, M0, y, t: tq };
+  });
+  const delta = [(hs[1] - hs[0]) / G.kT, (hs[2] - hs[1]) / G.kT];
+  return { ok: true, spring: true, h: hs[1], H: G.Hw + hs[1], hs: { L: hs[0], M: hs[1], R: hs[2] }, Hs: { L: G.Hw + hs[0], M: G.Hw + hs[1], R: G.Hw + hs[2] }, delta, F: [G.kT * delta[0], G.kT * delta[1]],
+    A: A[1], B: B[1], D: D[1], seg: { A, B, D, a, temp, R: A.map((x, i) => x - temp[i]), lam }, tempTerm: temp[1], it, spans: out };
 }
 /* SUS-ENGINE-END */
 
@@ -929,6 +1046,11 @@ function susTempCases(m, G) {
       { t: 'Towers and cable ends (heights above the roadway at the side-span ends)', f: [
         ['geom.hT', 'Cable at the tower saddles, h_T', 'ft'], ['geom.hA1', 'Cable at the left side-span end, h_A1', 'ft'], ['geom.hA2', 'Cable at the right side-span end, h_A2', 'ft']],
         note: 'Heights above the roadway at the side-span ends (the datum for the roadway profile).' },
+      { t: 'Towers: longitudinal stiffness (tower spring)', f: [['tower.kmode', 'Tower longitudinal stiffness', '', 'sel', [['none', 'None: saddles free, H equal in every span'], ['k', 'Entered k_T'], ['cant', 'From the tower: cantilever 3EI/h³']]],
+        ['tower.k', 'Tower-top stiffness per cable, k_T', 'kip/ft', undefined, { p: 'tower.kmode', v: 'k' }],
+        ['tower.E', 'Tower modulus, E', 'ksi', undefined, { p: 'tower.kmode', v: 'cant' }], ['tower.I', 'Tower moment of inertia per cable, I', 'ft⁴', undefined, { p: 'tower.kmode', v: 'cant' }],
+        ['tower.hb', 'Tower height, base to saddle, h', 'ft', undefined, { p: 'tower.kmode', v: 'cant' }]],
+        note: 'None (default): the saddles slide or the towers do not resist, so H is the same in every span (the model before the tower spring). With a spring the saddle is fixed to the tower top, which moves longitudinally by δ = (H pulling one way − H pulling the other)/k_T; each cable segment (left side span + backstay, main span, right side span + backstay) then has its own h. Towers plumb under dead load; the spring acts on live load and temperature. Per cable: a two-leg tower carrying two cables gives each cable half of it; I is that of both legs about the bridge\'s transverse axis, halved. k_T may also come from a tower model (force at the saddle / movement).' },
       { t: 'Backstays (side-span end to anchorage)', f: [
         ['geom.Lb1', 'Left backstay, horizontal length', 'ft'], ['geom.db1', 'Left backstay, drop', 'ft'], ['geom.Lb2', 'Right backstay, horizontal length', 'ft'], ['geom.db2', 'Right backstay, drop', 'ft']],
         note: 'Enter 0 for no backstay (cable anchored at the side-span end). Backstays carry no load; they enter the cable-length term L_s only.' },
@@ -1269,7 +1391,7 @@ function susTempCases(m, G) {
       '<p class="note">Colour scales are fixed over the whole run (dead load up to dead load plus the largest live effects in the envelope), so colours compare between truck positions. Cable: T = H·sec φ with H = H_w + h of this position (dead-load slopes). Hangers: w_d·s plus the smeared live pull (h·k + H·M/EI)·s. Chords: top = −M/d, bottom = +M/d (blue tension, red compression). Live load per truss, unfactored. Hover a hanger for its force.</p>';
   }
   function elevBody() {
-    let h = caseTiles();
+    let h = caseTiles() + caseTwr();   // TWR
     h += sec('Elevation: cable, hangers, truss, deflected shape', '<div class="fig">' + elevSVG() + '</div><div class="legend"><span><i style="border-color:#0F766E"></i>cable (deflected)</span><span><i style="border-color:#99F6E4"></i>cable, dead load only</span><span><i style="border-color:#1E3A5F"></i>stiffening truss (deflected)</span><span><i style="border-color:#DC2626"></i>axle loads</span><span><i style="border-color:#7C3AED"></i>lane load</span></div>' + (UI.contour ? contourLegend() : '') + '<p class="note">X is measured from the left side-span end. Loads shown are per truss (× DF, truck × (1 + IM)). Deflections are exaggerated.</p>');
     const Ms = gptsSpans(CASE, 'M'), Vs = gptsSpans(CASE, 'v', 12), Ts = gptsSpans(CASE, 't', M.geom.s);
     let sM = Ms.map(p => ({ pts: p, color: 'var(--c-dt)', w: 2, fill: 'rgba(30,58,95,.08)' }));
@@ -1491,7 +1613,7 @@ function susTempCases(m, G) {
       'Live: h is the largest live-load cable pull found (' + go('env', 'envelope') + '); the steepest points are checked with it although the steepest point and the largest h may come from different placements (slightly conservative).',
       'Stresses are on the gross steel area A_c. A capacity check (e.g. a factor of safety on the cable\'s estimated strength, NCHRP Report 534) is outside this tool.']));
     h += sec('Cable stages: cable only → cable + dead load → dead + live load (one cable, unfactored)', stagesCard(false) + '<p class="note">' + go('calc', 'Worked: stage 1 →', 'st-stg.p') + '</p>', 'cabStg');   // STG (2026-12-19)
-    h += sec('Reactions at the towers, side bents and anchorages (one cable, unfactored)', rxnTable() + stepsHTML(rxnSteps()), 'cabRxn');
+    h += sec('Reactions at the towers, side bents and anchorages (one cable, unfactored)', rxnTable() + twrTable() + stepsHTML(rxnSteps()), 'cabRxn');
     h += sec('Main cable breaking strength and factor of safety', stepsHTML(cableStrSteps()) + strAsm(), 'cabStr');
     let c = '<table class="tbl"><tr><th class="lft">Part</th><th>Length (ft)</th><th>∫sec³φ dx (ft)</th><th>∫sec²φ dx (ft)</th></tr>';
     G.cab.forEach(p => { c += '<tr><td class="lft">' + esc(p.name) + (p.key[0] === 's' && !M.geom.sideSusp ? ' (unloaded chord)' : '') + '</td><td>' + fx(p.len, 1) + '</td><td>' + fx(p.Ls, 1) + '</td><td>' + fx(p.Lt, 1) + '</td></tr>'; });
@@ -1549,6 +1671,7 @@ function susTempCases(m, G) {
     h += '<h3>Cable elevation at each hanger (ft above the datum)</h3>' + (st[1].hangers.length ? ht : '<p class="note">No hangers (spacing s = 0).</p>');
     h += asm(['Stage 1 from stage 2 by the tool\'s cable-length condition (' + go('calc', 'worked', 'st-stg.h1') + '; Timoshenko 1930; Steinman 1929) with no truss (EI = 0) and the suspended dead load w_d removed, same temperature: the cable keeps its unstressed length, its elastic stretch drops with H, and it stays a parabola, so every sag scales by r = (w_c/w)(H_w/H₁).',
       'Same model as the rest of the tool: H equal in every span (saddles free to move, no tower restraint), saddle and anchorage elevations fixed, backstays and unsuspended side spans straight, L_s of the dead-load geometry. The saddle presetting and cable-band set-out used in real erection are not modeled; the stage-1 shape is the cable under its own weight with the saddles where they end up, not an erection procedure.',
+      ...(G.kT > 0 ? ['Tower spring: stage 1 is computed with the saddles free (H equal in every span, as without the spring): during erection the saddles are set back and released, so the towers are not taken to resist the cable-only stage.'] : []),
       'Stage 3 uses the dead-load H_w plus the largest live-load pull h and the deflection of that placement (full deflection theory); tensions at the dead-load slopes, as in the Cable tension table. Temperature not included.']);
     return h;
   }
@@ -1615,6 +1738,7 @@ function susTempCases(m, G) {
     rows.forEach(([lab, r, dt]) => { if (!r.ok) { t += '<tr><td class="lft">' + lab + '</td><td colspan="6">' + esc((r.errors || []).join(' ')) + '</td></tr>'; return; }
       const vm = mid(r, 'main', G.L / 2), vs = M.geom.sideSusp ? mid(r, 's1', G.L1 / 2) : NaN, mx = Math.max(...r.spans.map(s => Math.max(...s.M.map(Math.abs))));
       t += '<tr><td class="lft">' + lab + '</td><td>' + fx(dt, 0) + '</td><td>' + fx(r.h, 0) + '</td><td>' + fx(r.H, 0) + '</td><td>' + fx(G.f + vm, 3) + '</td><td>' + fx(-vm * 12, 2) + '</td>' + (M.geom.sideSusp ? '<td>' + fx(G.sS1.f + vs, 3) + '</td><td>' + fx(-vs * 12, 2) + '</td>' : '') + '<td>' + fx(mx, 0) + '</td></tr>'; });
+    if (R.p.ok && R.p.spring) t += '<tr><td class="lft" colspan="9">Tower spring: h left / main / right = ' + fx(R.p.hs.L, 0) + ' / ' + fx(R.p.hs.M, 0) + ' / ' + fx(R.p.hs.R, 0) + ' kip (+Δt), ' + fx(R.n.hs.L, 0) + ' / ' + fx(R.n.hs.M, 0) + ' / ' + fx(R.n.hs.R, 0) + ' kip (−Δt); tower tops δ₁ = ' + fx(R.p.delta[0] * 12, 2) + ' / ' + fx(R.n.delta[0] * 12, 2) + ' in. The table\'s h and sags are the main span\'s.</td></tr>';   // TWR
     return t + '</table>';
   }
   function rThm() {
@@ -1629,6 +1753,44 @@ function susTempCases(m, G) {
     h += sec('Truss end movements', tempMoveTable());
     h += sec('Temperature: worked', stepsHTML(tempSrcSteps().concat(tempCaseSteps())) + asm(['Uniform temperature of the cable and the truss, taken equal; no temperature gradient (AASHTO 3.12.3 not applied).', 'Effects are unfactored: apply the uniform-temperature load factor γ_TU (AASHTO LRFD 10th Ed. Table 3.4.1-1) in your combinations.', 'h from the tool\'s cable-length condition with ω·Δt·L_t and no load; the same h the envelopes use.']));
     return h;
+  }
+
+  /* ---------- tower spring (TWR, 2026-12-19) ---------- */
+  function twrKSteps() {
+    const T = G.TW, st = [];
+    if (T.mode === 'cant') st.push(ST.step({ id: 'tw.k', label: 'Tower-top stiffness, cantilever fixed at the base (per cable)', sym: 'k_{T}', eq: '\\frac{3EI}{h^{3}}', sub: '\\frac{3(' + tn(T.E, 0) + '\\times 144)(' + tn(T.I, 0) + ')}{(' + tn(T.hb, 1) + ')^{3}}', value: T.k, unit: 'kip/ft', d: 1, note: 'E in ksi × 144 = kip/ft², I in ft⁴, h in ft.' }));
+    else st.push(ST.step({ id: 'tw.k', label: 'Tower-top stiffness (entered, per cable)', sym: 'k_{T}', value: T.k, unit: 'kip/ft', d: 1 }));
+    return st;
+  }
+  function twrRxnSteps() {
+    const R = RXN, t = R.rows.find(r => r.key === 't1'), a = R.rows.find(r => r.key === 'a1'), hs = ENV.tw.hs, st = [];
+    st.push(ST.step({ id: 'rx.t.V', label: 'Left tower: cable force on the saddle, live (each side with its own h)', sym: 'V_{T,LL}', eq: 'h_{M}\frac{4f}{L} + h_{L}(\tan\alpha_{1} + 4f_{1}/L_{1})', sub: tnd(hs.M, 0) + '(' + tnd(t.slopes[0], 4) + ') + ' + tnd(hs.L, 0) + '(' + tnd(t.slopes[1], 4) + ')', value: t.VL, unit: 'kip', d: 0 }));
+    st.push(ST.step({ id: 'rx.a.H', label: 'Left anchorage: horizontal pull', sym: 'H_{A}', eq: 'H_{w} + h_{L}', sub: tn(R.H0, 0) + ' + ' + tn(hs.L, 0), value: a.HD + a.HL, unit: 'kip', d: 0 }));
+    const T1 = R.tw[0];
+    st.push(ST.step({ id: 'rx.tw', label: 'Left tower top: largest movement and unbalanced pull (governing placement)', sym: 'F_{1}', eq: 'k_{T}\,\delta_{1,max}', sub: tnd(G.kT, 1) + '(' + tnd(T1.dmax, 4) + ')', value: T1.Fmax, unit: 'kip', d: 0 }));
+    return st;
+  }
+  function twrCaseSteps(r) {
+    const S = r.seg, K = ['L', 'M', 'R'], nm = { L: 'left side span + backstay', M: 'main span', R: 'right side span + backstay' }, st = twrKSteps();
+    st.push(ST.step({ id: 'tw.eq', label: 'Cable-length condition per segment, the chord changed by the tower-top movements (δ + toward the right); tower tops in equilibrium', sym: '', eq: 'h_{i}\\frac{L_{s,i}}{E_{c}A_{c}} + \\omega\\Delta t L_{t,i} - (A_{i} - h_{i}B_{i}) = \\Delta u_{i},\\ \\Delta u_{L} = \\delta_{1},\\ \\Delta u_{M} = \\delta_{2} - \\delta_{1},\\ \\Delta u_{R} = -\\delta_{2};\\ k_{T}\\delta_{1} = h_{M} - h_{L},\\ k_{T}\\delta_{2} = h_{R} - h_{M}', value: '', unit: '', ref: 'Steinman 1929; Timoshenko 1930; Pugsley 1957' }));
+    K.forEach((k, i) => st.push(ST.step({ id: 'tw.D' + k, label: 'Segment ' + nm[k] + ': D = L_s/(E_c A_c) + B, R = A − ωΔt L_t', sym: 'D_{' + k + '},\\ R_{' + k + '}', eq: '', sub: '\\frac{' + tnd(G.segs[k].Ls, 1) + '}{' + tn(G.EA, 0) + '} + ' + ST.n(S.B[i], 9) + ' = ' + ST.n(S.D[i], 9) + ';\\ ' + ST.n(S.A[i], 5) + ' - ' + ST.n(S.temp[i], 5), value: S.R[i], unit: 'ft', d: 5 })));
+    st.push(ST.step({ id: 'tw.sys', label: 'Solve (λ = 1/k_T = ' + fx(S.lam, 6) + ' ft/kip): [D_L + λ, −λ, 0; −λ, D_M + 2λ, −λ; 0, −λ, D_R + λ](h_L, h_M, h_R) = (R_L, R_M, R_R); iterated with each span\'s H = H_w + h (' + r.it.length + ' iterations)', sym: 'h_{L},\\ h_{M},\\ h_{R}', value: fx(r.hs.L, 1) + ', ' + fx(r.hs.M, 1) + ', ' + fx(r.hs.R, 1), unit: 'kip' }));
+    st.push(ST.step({ id: 'tw.d1', label: 'Left tower top movement (+ toward the main span)', sym: '\\delta_{1}', eq: '\\frac{h_{M} - h_{L}}{k_{T}}', sub: '\\frac{' + tnd(r.hs.M, 1) + ' - ' + tnd(r.hs.L, 1) + '}{' + tnd(G.kT, 1) + '}', value: r.delta[0] * 12, unit: 'in', d: 2 }));
+    st.push(ST.step({ id: 'tw.d2', label: 'Right tower top movement (+ toward the right; − = toward the main span)', sym: '\\delta_{2}', eq: '\\frac{h_{R} - h_{M}}{k_{T}}', sub: '\\frac{' + tnd(r.hs.R, 1) + ' - ' + tnd(r.hs.M, 1) + '}{' + tnd(G.kT, 1) + '}', value: r.delta[1] * 12, unit: 'in', d: 2 }));
+    st.push(ST.step({ id: 'tw.F', label: 'Unbalanced cable pull = horizontal force on the left tower top', sym: 'F_{1}', eq: 'k_{T}\\delta_{1}', sub: tnd(G.kT, 1) + '(' + tnd(r.delta[0], 4) + ')', value: r.F[0], unit: 'kip', d: 1 }));
+    if (G.TW.hb) st.push(ST.step({ id: 'tw.Mb', label: 'Left tower base moment (cantilever)', sym: 'M_{b}', eq: 'F_{1}\\,h', sub: tnd(r.F[0], 1) + '(' + tn(G.TW.hb, 1) + ')', value: r.F[0] * G.TW.hb, unit: 'kip-ft', d: 0 }));
+    return st;
+  }
+  function caseTwr() {
+    if (!CASE || !CASE.spring) return '';
+    return '<div class="kv" data-twr="case"><div><span>h left / main / right span</span><b>' + fx(CASE.hs.L, 0) + ' / ' + fx(CASE.hs.M, 0) + ' / ' + fx(CASE.hs.R, 0) + ' kip</b></div><div><span>Tower tops δ₁ / δ₂ (+ toward the right)</span><b>' + fx(CASE.delta[0] * 12, 2) + ' / ' + fx(CASE.delta[1] * 12, 2) + ' in</b></div><div><span>Tower-top force k_T·δ (left / right)</span><b>' + fx(CASE.F[0], 0) + ' / ' + fx(CASE.F[1], 0) + ' kip</b></div></div><p class="note">Tower spring k_T = ' + fx(G.kT, 1) + ' kip/ft per cable: each segment has its own h (' + go('calc', 'worked', 'st-tw.sys') + ').</p>';
+  }
+  function twrTable() {
+    const R = RXN; if (!R || !R.tw) return '';
+    const T = R.tw, hb = G.TW.hb, tmp = T.some(t => t.dTp || t.dTn);
+    let t = '<table class="tbl" data-twr="towers"><tr><th class="lft">Tower top (one cable)</th><th>δ max (in)</th><th>δ min (in)</th><th>F = k_T δ, max (kip)</th><th>F min (kip)</th>' + (hb ? '<th>Base moment max (kip-ft)</th><th>min (kip-ft)</th>' : '') + (tmp ? '<th>δ +Δt / −Δt (in)</th><th>F +Δt / −Δt (kip)</th>' : '') + '</tr>';
+    T.forEach(r => { t += '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.dmax * 12, 2) + '</td><td>' + fx(r.dmin * 12, 2) + '</td><td>' + fx(r.Fmax, 0) + '</td><td>' + fx(r.Fmin, 0) + '</td>' + (hb ? '<td>' + fx(r.Mmax, 0) + '</td><td>' + fx(r.Mmin, 0) + '</td>' : '') + (tmp ? '<td>' + fx(r.dTp * 12, 2) + ' / ' + fx(r.dTn * 12, 2) + '</td><td>' + fx(r.FTp, 0) + ' / ' + fx(r.FTn, 0) + '</td>' : '') + '</tr>'; });
+    return t + '</table><p class="note">Live load (per cable, DF and IM applied, unfactored) placed for the largest and smallest δ of each tower, re-solved by the full theory; δ + toward the right; F = unbalanced cable pull H_main − H_side at the saddle = k_T δ (k_T = ' + fx(G.kT, 1) + ' kip/ft)' + (hb ? '; base moment = F·h with h = ' + fx(hb, 1) + ' ft (cantilever)' : '') + '. Temperature alone in the last columns. ' + go('calc', 'Worked →', 'st-tw.sys') + '</p>';
   }
 
   /* ---------- hangers ---------- */
@@ -1753,8 +1915,9 @@ function susTempCases(m, G) {
     st.push(ST.step({ id: 'cs.cl', label: 'Cable-length condition (the cable can only stretch elastically and with temperature)', sym: 'h\\frac{L_{s}}{E_{c}A_{c}} + \\omega\\,\\Delta t\\,L_{t}', eq: '\\sum k_{n}\\int_{0}^{L_{n}} v\\,dx', value: '', unit: '', ref: 'Timoshenko 1930; Steinman 1929' }));
     st.push(ST.step({ id: 'cs.A', label: 'Load term, Σ k ∫(M₀ − M_p) dx / H (last iteration)', sym: 'A', value: r.A, unit: 'ft/kip \\cdot kip', d: 5 }));
     st.push(ST.step({ id: 'cs.B', label: 'Relief term of a unit h, Σ k ∫(y + M_{h1}) dx / H', sym: 'B', value: r.B, unit: '1/kip', d: 9 }));
-    st.push(ST.step({ id: 'cs.h', label: 'Live-load cable pull (iterated until H = H_w + h no longer changes; ' + r.it.length + ' iterations)', sym: 'h', eq: '\\frac{A - \\omega\\,\\Delta t\\,L_{t}}{\\frac{L_{s}}{E_{c}A_{c}} + B}', sub: '\\frac{' + tnd(r.A, 5) + ' - ' + tnd(r.tempTerm, 5) + '}{\\frac{' + tnd(G.Ls, 1) + '}{' + tn(G.EA, 0) + '} + ' + ST.n(r.B, 9) + '}', value: r.h, unit: 'kip', d: 1 }));
-    st.push(ST.step({ id: 'cs.H', label: 'Total horizontal cable pull', sym: 'H', eq: 'H_{w} + h', sub: tn(G.Hw, 0) + ' + ' + tnd(r.h, 1), value: r.H, unit: 'kip', d: 0 }));
+    if (r.spring) st.push(...twrCaseSteps(r));   // TWR: per-segment h (the single-h step below is for saddles free)
+    else st.push(ST.step({ id: 'cs.h', label: 'Live-load cable pull (iterated until H = H_w + h no longer changes; ' + r.it.length + ' iterations)', sym: 'h', eq: '\\frac{A - \\omega\\,\\Delta t\\,L_{t}}{\\frac{L_{s}}{E_{c}A_{c}} + B}', sub: '\\frac{' + tnd(r.A, 5) + ' - ' + tnd(r.tempTerm, 5) + '}{\\frac{' + tnd(G.Ls, 1) + '}{' + tn(G.EA, 0) + '} + ' + ST.n(r.B, 9) + '}', value: r.h, unit: 'kip', d: 1 }));
+    st.push(ST.step({ id: 'cs.H', label: 'Total horizontal cable pull' + (r.spring ? ', main span' : ''), sym: 'H', eq: 'H_{w} + h', sub: tn(G.Hw, 0) + ' + ' + tnd(r.h, 1), value: r.H, unit: 'kip', d: 0 }));
     const s = r.spans.find(x => x.key === 'main');
     st.push(ST.step({ id: 'cs.c', label: 'Main span: c = √(H/EI)', sym: 'c', eq: '\\sqrt{\\frac{H}{EI}}', sub: '\\sqrt{\\frac{' + tn(r.H, 0) + '}{' + tn(G.EI, 0) + '}}', value: s.c, unit: '1/ft', d: 6 }));
     // worked moment at the heaviest axle on the main span (or at midspan)
@@ -1804,7 +1967,7 @@ function susTempCases(m, G) {
     R.rows.forEach(r => {
       const tot = r.Vtot + r.trussDL + (r.truss || 0);
       t += '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.k, 4) + '</td><td>' + fx(r.VD, 0) + '</td><td>' + fx(r.VL, 0) + '</td>' + (tmp ? '<td>' + fx(r.VT, 0) + '</td>' : '') + '<td><b>' + fx(r.Vtot, 0) + '</b></td>' +
-        '<td>' + (r.type === 'anch' ? fx(r.HD, 0) : '0') + '</td><td>' + (r.type === 'anch' ? fx(r.Htot, 0) : '0') + '</td>' +
+        '<td>' + (r.type === 'anch' ? fx(r.HD, 0) : '0') + '</td><td>' + (r.type === 'anch' ? fx(r.Htot, 0) : r.Hun != null ? '±' + fx(r.Hun, 0) : '0') + '</td>' +   // TWR: tower top, unbalanced pull k_T δ
         '<td>' + (r.ends ? fx(r.trussDL, 0) : '—') + '</td><td>' + (r.ends ? (r.truss == null ? '…' : fx(r.truss, 0)) : '—') + '</td><td><b>' + fx(tot, 0) + '</b></td></tr>';
     });
     t += '</table></div>';
@@ -1818,6 +1981,7 @@ function susTempCases(m, G) {
     ]);
   }
   function rxnSteps() {
+    if (RXN && RXN.tw) return twrRxnSteps();   // TWR
     const R = RXN, st = [], t = R.rows.find(r => r.key === 't1'), b = R.rows.find(r => r.key === 'b1'), a = R.rows.find(r => r.key === 'a1');
     st.push(ST.step({ id: 'rx.t.k', label: 'Left tower: change of cable slope over the saddle (main span 4f/L + side span arriving)', sym: 'k_{T}', eq: '\\frac{4 f}{L} + \\left(\\tan\\alpha_{1} + \\frac{4 f_{1}}{L_{1}}\\right)', sub: tnd(t.slopes[0], 4) + ' + ' + tnd(t.slopes[1], 4), value: t.k, unit: '', d: 4 }));
     st.push(ST.step({ id: 'rx.t.V', label: 'Left tower: cable force on the saddle, dead + live', sym: 'V_{T}', eq: '(H_{w} + h)\\,k_{T}', sub: '(' + tn(R.H0, 0) + ' + ' + tn(R.hL, 0) + ')(' + tnd(t.k, 4) + ')', value: t.VD + t.VL, unit: 'kip', d: 0 }));
@@ -1838,6 +2002,7 @@ function susTempCases(m, G) {
     h += sec('3. Cable length terms', stepsHTML(s.cb) + '<p class="note">Parts: ' + go('cab', 'Cable tab') + '.</p>');
     h += sec('4. The load case on the Elevation & truck tab', stepsHTML(caseSteps()) + itTable());
     h += sec('5. Hanger, local method', stepsHTML(hangerSteps()));
+    if (G.kT > 0) h += sec('Tower spring', stepsHTML(twrKSteps()) + twrTable() + '<p class="note">The per-segment solution of the load case: section 4.</p>');   // TWR
     h += sec('6. Cable stages (cable only, + dead load, + live load)', stepsHTML(stageSteps()) + '<p class="note">Tables and drawing: ' + go('cab', 'Cable tab, Cable stages', 'cabStg') + '; Report §7a.</p>');   // STG
     if (susTemp(M).any) h += sec('7. Temperature (alone; end movements)', stepsHTML(tempSrcSteps().concat(tempCaseSteps())) + '<p class="note">Tables and diagrams: ' + go('thm', 'Temperature tab') + '; Report §7b.</p>');   // THM
     h += sec('Assumptions and method', assumptions());
@@ -1849,7 +2014,7 @@ function susTempCases(m, G) {
       'Dead load uniform, carried entirely by the cable (parabolic shape); the truss is free of dead-load moment. Side-span sag from the same H: f₁ = f·(L₁/L)².',
       'Hangers inextensible and smeared into a continuous sheet: the cable and truss deflect together (classical deflection theory, Melan; Steinman, "A Practical Treatise on Suspension Bridges", 1929).',
       'Each span\'s truss simply supported (hinged at the towers and side-span ends), constant EI per span.',
-      'Towers offer no longitudinal restraint at the saddles: H is the same in every span and the tower tops move as the side spans require. Tower bending stiffness is neglected.',
+      G && G.kT > 0 ? 'Towers: the saddle is fixed to the tower top, a longitudinal spring k_T = ' + fx(G.kT, 1) + ' kip/ft per cable; plumb under dead load; under live load and temperature each cable segment (side span + backstay, main span) has its own h and the tower top moves δ = (h pulling toward one side − h pulling toward the other)/k_T (TWR).' : 'Towers offer no longitudinal restraint at the saddles: H is the same in every span and the tower tops move as the side spans require. Tower bending stiffness is neglected.',
       'h found from the cable-length condition (elastic stretch over L_s, temperature over L_t, backstays included), iterated with H = H_w + h until it converges.',
       'Influence lines are linearized (H held fixed); each governing placement is re-solved by the full theory.',
       'All effects are per truss / per cable and unfactored, for comparison with design tables of the original plans. Apply load factors and resistances separately.'
@@ -1992,6 +2157,7 @@ function susTempCases(m, G) {
     }
     h += '<h2>§7a Cable stages</h2>' + stagesCard(true) + stepsHTML(stageSteps());   // STG (2026-12-19)
     h += '<h2>§7b Temperature</h2>' + (susTemp(M).any ? tempTable() + tempMoveTable() + stepsHTML(tempSrcSteps().concat(tempCaseSteps())) : '<p class="note">Temperature not included (Δt = 0).</p>');   // THM (2026-12-19)
+    if (G.kT > 0) h += '<h2>§7c Tower spring</h2>' + stepsHTML(twrKSteps()) + twrTable();   // TWR (2026-12-19)
     h += '<h2>§8 Hanger (local method)</h2>' + stepsHTML(hangerSteps()) + stepsHTML(hangerStrSteps()) + '<h3>Hanger geometry and lengths</h3>' + hangerGeomHTML(true);
     if (MEM && MEMkey === ENV) {
       h += '<h2>§8a Stiffening truss: governing member forces</h2><table class="tbl"><tr><th class="lft">Span</th><th class="lft">Type</th><th>Member</th><th>Max tension (kip)</th><th>Max compression (kip)</th></tr>';

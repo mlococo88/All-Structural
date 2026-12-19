@@ -120,3 +120,18 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Check case:** L = 2,150, L₁ = L₂ = 750 (other inputs the example's), moderate, T_set = 68 °F: +Δt = 52, −Δt = 68 °F; h₊ = −6.5×10⁻⁶ × 52 × L_t(4,201.9)/(L_s/EA + B) = −360.0 kip, h₋ = +482.6 kip; main midspan drops 29.76 in / rises 38.78 in; main-span truss end movement 8.72 in / 11.40 in, range 20.12 in.
 - **How verified:** tests/engine/sus-deflection.test.mjs (18 passed); tests/smoke/sus-thermal.mjs (main vs branch identical on an old save with Δt = 30 °F and on the example, incl. envelopes, Cable tension, Truss envelope and Truss members; the AASHTO option through the inputs); sus-stages, sus-profile, sus-save.
 - **Saved data:** new fields with defaults only.
+
+## 2026-12-19 — PR (claude/sus-tower-1219, TWR: tower spring, saddles fixed to the tower tops)   [§4: added option; "none" (default) unchanged; engineer "add a tower spring"]
+
+- **Model:** `tower: { kmode: 'none', k: 1000, E: 29000, I: 2000, hb: 300 }` (none = saddles free, as before; 'k' = entered k_T kip/ft per cable; 'cant' = 3EI/h³, E ksi, I ft⁴ per cable, h ft base to saddle).
+- **Engine:** `susGeom` adds `segs` (L_s, L_t of the segments L = s1 + b1, M = main, R = s2 + b2), `kT`, `TW` (existing fields unchanged). New (anchor `/* Tower spring (TWR, 2026-12-19`): `susTowerK`, `susSolve3` (tridiagonal), `susInv3`, `SUS_SEG`, `susSolveT`.
+  - `susSolve`: first line `if (G.kT > 0) return susSolveT(m, G, loads, opts);` (none: the function below, unchanged).
+  - Per segment i: h_i L_s,i/EA + ωΔt L_t,i − (A_i − h_i B_i) = Δu_i, Δu_L = δ1, Δu_M = δ2 − δ1, Δu_R = −δ2; k_T δ1 = h_M − h_L, k_T δ2 = h_R − h_M → [D_L+λ, −λ, 0; −λ, D_M+2λ, −λ; 0, −λ, D_R+λ] h = R, λ = 1/k_T, D = L_s/EA + B, R = A − ωΔtL_t; A_i, B_i with each span's own H = H_w + h_i; iterated.
+  - `susElastic`: the same system with the first-order terms (spring only). `susILctx`: `sp: { Ds, Cinv, kT }` (spring only); `susILh(ctx, X, seg)`; `susIL` q 'hL', 'hR', 'd1', 'd2' and M/V/v with the span's segment h (spring only). `susEnvAt`: these q's are global (no station node). `susEnvelope`: `tw` (side h and δ envelopes, each placement re-solved); `tmp` adds `hsp`, `hsn`, `dlp`, `dln`.
+  - `susCable`, `susReactions`, `susStages` stage 3: each point with its own segment's h when the spring is on (rows unchanged otherwise); `susReactions.tw` (δ, F = k_T δ, base moment F·h; temperature) and tower `Hun`.
+- **UI:** Geometry card "Towers: longitudinal stiffness (tower spring)"; Elevation: `caseTwr` (h per span, δ, F); Calculations 4: `twrCaseSteps` replace the single-h step (spring only); Cable tab reactions: `twrTable`, ± unbalanced pull in the horizontal column, `twrRxnSteps`; Calculations "Tower spring", Report §7c; assumptions and stage-1 / temperature notes.
+- **Source:** the tool's cable-length condition per segment (Steinman 1929; Timoshenko 1930), towers with fixed saddles as elastic supports (Pugsley 1957).
+- **Stage 1 / temperature:** stage 1 (cable only) keeps the saddles free (erection: saddles set back and released); temperature uses the spring (per-segment ω Δt L_t,i).
+- **Check case:** example bridge, k_T = 1,000 kip/ft, lane 0.64 kip/ft on the main span only: h_L = h_R = 1,137.56, h_M = 1,395.31 kip, δ1 = −δ2 = 0.2578 ft (3.09 in), F = 257.8 kip; independent finite-difference script (PR body) gives the same to 0.01 kip. k_T → 0: 1,369.90 kip in every span (= none); k_T → ∞: side h → 0. Cantilever 3(29,000·144)(2,000)/300³ = 928.0 kip/ft.
+- **How verified:** tests/engine/sus-deflection.test.mjs (19 passed); tests/smoke/sus-tower.mjs; sus-thermal, sus-stages, sus-profile, sus-save (none = main).
+- **Saved data:** new field `tower` with defaults only.
