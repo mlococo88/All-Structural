@@ -1,11 +1,12 @@
-/* LocoCaptions: saves Microsoft Teams live captions (Teams on the web) with speaker names.
+/* LocoMeetings (formerly LocoCaptions): saves Microsoft Teams live captions (Teams on the web) with speaker names.
  * Runs as a bookmarklet; index.html turns this file's text into the bookmark.
  * Reads only the captions shown on your screen; nothing leaves the browser.
  * Teams page structure (Dec 2026): each caption row is .fui-ChatMessageCompact with
  * [data-tid="author"] and [data-tid="closed-caption-text"]; Teams rewrites the newest
  * row as it hears more, and reuses rows as the list scrolls. */
 (function () {
-  if (window.__locoCaptions) { window.__locoCaptions.show(); return; }
+  if (window.__locoMeetings) { window.__locoMeetings.show(); return; }
+  // Storage keys keep the old name so existing captures and Past carry over.
   var KEY = 'locoCaptions.session';
   var HIST = 'locoCaptions.history';   // past meetings, newest first
   var HIST_MAX = 40;
@@ -21,7 +22,7 @@
   try {
     var prev = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (prev && prev.entries && prev.entries.length && Date.now() - prev.saved < 4 * 3600 * 1000 &&
-        confirm('LocoCaptions: carry on with the capture from ' + new Date(prev.started).toLocaleTimeString() +
+        confirm('LocoMeetings: carry on with the capture from ' + new Date(prev.started).toLocaleTimeString() +
                 ' (' + prev.entries.length + ' lines)?\nCancel starts a new one (the old one stays under Past).')) {
       entries = prev.entries; started = prev.started; title = prev.title || title; unsaved = true;
     } else if (prev && prev.entries && prev.entries.length) {
@@ -151,7 +152,7 @@
   var btnCss = 'all:initial;font:600 12px Segoe UI,Arial,sans-serif;color:#fff;background:#3a3f45;border-radius:6px;padding:5px 9px;margin:6px 6px 0 0;cursor:pointer;';
   var box = el('div', 'all:initial;position:fixed;right:16px;bottom:96px;z-index:2147483647;background:#1f2328;color:#fff;' +
                       'font:13px Segoe UI,Arial,sans-serif;border-radius:10px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);min-width:210px;');
-  var head = el('div', 'all:initial;display:block;font:700 13px Segoe UI,Arial,sans-serif;color:#fff;cursor:move;', '● LocoCaptions');
+  var head = el('div', 'all:initial;display:block;font:700 13px Segoe UI,Arial,sans-serif;color:#fff;cursor:move;', '● LocoMeetings');
   var status = el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;margin-top:3px;max-width:240px;');
   var row = el('div', 'all:initial;display:block;');
   var bCopy = el('button', btnCss, 'Copy'), bSave = el('button', btnCss, 'Save .txt'),
@@ -161,7 +162,7 @@
   box.appendChild(head); box.appendChild(status); box.appendChild(row); box.appendChild(past);
   var dot = el('div', 'all:initial;position:fixed;right:16px;bottom:96px;z-index:2147483647;width:18px;height:18px;border-radius:9px;' +
                       'background:#c62828;cursor:pointer;display:none;box-shadow:0 2px 8px rgba(0,0,0,.4);');
-  dot.title = 'LocoCaptions: click to show';
+  dot.title = 'LocoMeetings: click to show';
   document.body.appendChild(box); document.body.appendChild(dot);
 
   function render() {
@@ -170,7 +171,7 @@
     else if (!n && lastNote) status.textContent = lastNote + ' Waiting for the next meeting…';
     else if (Date.now() - lastFound > 8000) status.textContent = n + ' lines. No captions on screen: turn on live captions (More › Language and speech › Show live captions) and keep this tab visible.';
     else status.textContent = 'Capturing… ' + n + ' lines' + (unsaved ? '' : ' (saved)');
-    head.textContent = (stopped ? '■ ' : '● ') + 'LocoCaptions';
+    head.textContent = (stopped ? '■ ' : '● ') + 'LocoMeetings';
     head.style.color = stopped ? '#c9ced4' : '#ff8a80';
   }
   function flash(msg) { status.textContent = msg; setTimeout(render, 2500); }
@@ -211,7 +212,7 @@
     });
     if (h.length) {
       var clr = el('button', btnCss, 'Clear past');
-      clr.onclick = function () { if (confirm('Delete all past meetings from LocoCaptions?')) { try { localStorage.removeItem(HIST); } catch (e) { } past.style.display = 'none'; } };
+      clr.onclick = function () { if (confirm('Delete all past meetings from LocoMeetings?')) { try { localStorage.removeItem(HIST); } catch (e) { } past.style.display = 'none'; } };
       past.appendChild(clr);
     }
     past.style.display = 'block';
@@ -225,7 +226,7 @@
       bStop.textContent = 'Close'; render(); return;
     }
     window.removeEventListener('beforeunload', warn);
-    box.remove(); dot.remove(); window.__locoCaptions = null;
+    box.remove(); dot.remove(); window.__locoMeetings = null;
   };
   function show() { box.style.display = 'block'; dot.style.display = 'none'; }
 
@@ -248,6 +249,6 @@
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   var timer = setInterval(scan, 1500);
-  window.__locoCaptions = { show: show, scan: scan, transcript: transcript, entries: function () { return entries; } };
+  window.__locoMeetings = { show: show, scan: scan, transcript: transcript, entries: function () { return entries; } };
   scan();
 })();

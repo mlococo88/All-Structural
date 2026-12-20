@@ -2,80 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LocoCaptions: save Teams live captions</title>
-<style>
-  body { font: 16px/1.5 "Segoe UI", Arial, sans-serif; color: #1f2328; background: #f4f5f7; margin: 0; }
-  main { max-width: 720px; margin: 0 auto; padding: 28px 20px 48px; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
-  .sub { color: #6b7280; margin: 0 0 22px; }
-  .card { background: #fff; border-radius: 12px; padding: 18px 20px; margin: 14px 0; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
-  h2 { font-size: 17px; margin: 0 0 8px; }
-  ol { margin: 0; padding-left: 22px; }
-  li { margin: 4px 0; }
-  .bm { display: inline-block; background: #1f2328; color: #fff; text-decoration: none; font-weight: 600;
-        padding: 10px 18px; border-radius: 22px; margin: 8px 0; cursor: grab; }
-  .bm.wait { background: #9ca3af; }
-  button { font: 600 14px "Segoe UI", Arial, sans-serif; padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
-  .note { color: #6b7280; font-size: 14px; }
-  kbd { background: #eef0f3; border-radius: 4px; padding: 1px 5px; font-size: 14px; }
-</style>
+<title>LocoMeetings (moved)</title>
+<meta http-equiv="refresh" content="0; url=../loco-meetings/">
 </head>
 <body>
-<main>
-  <h1>LocoCaptions</h1>
-  <p class="sub">Saves Microsoft Teams live captions, with speaker names, while you're in a meeting in Teams on the web. Nothing to install, and nothing leaves your browser.</p>
-
-  <div class="card">
-    <h2>1. Add the bookmark (once)</h2>
-    <ol>
-      <li>Show your favorites/bookmarks bar: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li>
-      <li>Drag this button onto the bar:<br><a id="bm" class="bm wait" href="#">Loading…</a></li>
-    </ol>
-    <p class="note">If dragging doesn't work: <button id="copy" type="button">Copy the bookmark code</button>, then right-click the bar › <b>Add page</b> (Chrome) or <b>Add favorite</b> (Edge), name it <b>LocoCaptions</b>, and paste the code as the URL.</p>
-  </div>
-
-  <div class="card">
-    <h2>2. In a meeting</h2>
-    <ol>
-      <li>Join the meeting in <b>Teams on the web</b> (Edge or Chrome), not the desktop app.</li>
-      <li>Turn on captions: <b>More › Language and speech › Show live captions</b>.</li>
-      <li>Click the <b>LocoCaptions</b> bookmark. A small box shows how many lines it has captured.</li>
-      <li>Keep the Teams tab visible (another window beside it is fine). Teams stops sending captions to a minimized or hidden tab.</li>
-      <li>When you leave the meeting, the <b>.txt downloads by itself</b> to your Downloads folder. <b>Stop</b> does the same. <b>Copy</b> puts it on the clipboard for Claude any time.</li>
-      <li>Leave the box open between meetings in the same tab: it starts a new capture for the next one.</li>
-    </ol>
-    <p class="note"><b>Past</b> in the box lists your last 40 meetings (kept in this browser), each with Save .txt and Copy, so nothing is lost if a download was missed. If the tab reloads or crashes, click the bookmark again: it offers to carry on, or files the old capture under Past.</p>
-  </div>
-
-  <div class="card">
-    <h2>Good to know</h2>
-    <ul>
-      <li>Captions are only as accurate as Teams' speech recognition, but speaker names come straight from Teams.</li>
-      <li>Microsoft changes the Teams page from time to time. If the box says "No captions on screen" while captions are showing, the page has changed and the script needs an update.</li>
-      <li>Let people in the meeting know you're keeping notes from the captions.</li>
-    </ul>
-  </div>
-</main>
-<script>
-(function () {
-  var link = document.getElementById('bm');
-  var code = '';
-  fetch('lococaptions.js', { cache: 'no-store' })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-    .then(function (src) {
-      code = 'javascript:' + encodeURIComponent(src);
-      link.href = code;
-      link.textContent = 'LocoCaptions';
-      link.className = 'bm';
-      link.onclick = function (e) { e.preventDefault(); alert('Drag this button to your bookmarks bar, then click it there during a Teams meeting.'); };
-    })
-    .catch(function () { link.textContent = 'Couldn\'t load the script; open this page from GitHub Pages.'; });
-  document.getElementById('copy').onclick = function () {
-    if (!code) return;
-    navigator.clipboard.writeText(code).then(function () { alert('Copied. Paste it as the bookmark\'s URL.'); });
-  };
-})();
-</script>
+<p>LocoCaptions is now LocoMeetings: <a href="../loco-meetings/">open the new page</a>.</p>
 </body>
 </html>
