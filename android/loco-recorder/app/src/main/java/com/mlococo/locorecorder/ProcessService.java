@@ -13,6 +13,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -24,20 +26,24 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Transcribes each audio part with Groq Whisper, then writes the summary.
- * Runs in the background with a progress notification. When Groq's free
- * limits are reached it waits as long as Groq asks, then carries on.
+ * Turns recordings into transcripts (on the phone with Whisper, or with Groq),
+ * labels speakers and writes the summary (Groq). Runs in the background with a
+ * progress notification. When Groq's free limits are reached it either waits
+ * as long as Groq asks or, in "Groq, phone as backup" mode, switches to the phone.
  */
 public class ProcessService extends Service {
     private static final int NOTE_ID = 2;
     private static final LinkedHashSet<String> queue = new LinkedHashSet<>();
     private static volatile String active;
+    private static volatile boolean wantModel;
     private static Thread worker;
     private PowerManager.WakeLock wl;
 
-    // About 2,200 tokens of transcript per request, to stay inside the free per-minute token limit.
+    // About 2,200 tokens of transcript per request, inside the free per-minute token limit.
     private static final int CHUNK_CHARS = 9000;
     private static final int NOTES_MAX = 12000;
+    // Speaker labeling writes the text back out, so its pieces are smaller.
+    private static final int LABEL_CHARS = 5000;
 
     private static final String NOTES_PROMPT =
             "You are taking notes on one part of a work meeting transcript at an engineering firm "
@@ -56,8 +62,18 @@ public class ProcessService extends Service {
             + "ACTION ITEMS\n- [Owner] Task - due date if stated (use [Unassigned] when no owner is named)\n\n"
             + "OPEN QUESTIONS\n- ... (write '- None' if there are none)\n\n"
             + "Rules: use only information in the input; never invent names, dates or numbers; speech-to-text "
-            + "can mishear technical terms, so keep wording close to what was said; no markdown symbols "
-            + "such as ** or #.";
+            + "can mishear technical terms, so keep wording close to what was said; when the transcript "
+            + "labels speakers (e.g. 'Speaker 2:' or a name), use those labels as owners; no markdown "
+            + "symbols such as ** or #.";
+
+    private static final String LABEL_PROMPT =
+            "You split part of a meeting transcript into speaker turns. The transcript has no speaker "
+            + "information, so infer where the speaker changes from the conversation itself: questions and "
+            + "answers, people addressed by name, replies, hand-offs, changes of topic or viewpoint. "
+            + "Output the same words, in order, as lines in the form 'Speaker N: text', starting a new "
+            + "line at each change of speaker. Reuse the labels of the speakers identified so far when the "
+            + "same person continues or returns. Do not summarize, skip, reword or add anything. "
+            + "Output only the labeled lines.";
 
     interface Call<T> {
         T run() throws Exception;
@@ -71,13 +87,21 @@ public class ProcessService extends Service {
         c.startForegroundService(new Intent(c, ProcessService.class));
     }
 
+    /** Downloads the on-phone speech model now (from Settings). */
+    static void downloadModel(Context c) {
+        wantModel = true;
+        Whisper.downloadStatus = "Starting speech model download…";
+        c.startForegroundService(new Intent(c, ProcessService.class));
+    }
+
     /** Picks up anything left unfinished (e.g. the app was closed while waiting on Groq). */
     static void resumePending(Context c) {
-        if (Prefs.key(c).isEmpty()) return;
+        if (!Prefs.canTranscribe(c)) return;
         for (String id : Store.ids(c)) {
             if (id.equals(RecorderService.currentId())) continue;
             String s = Store.meta(c, id).optString("status");
-            if (s.equals("recorded") || s.equals("transcribing") || s.equals("summarizing") || s.equals("waiting")) {
+            if (s.equals("recorded") || s.equals("transcribing") || s.equals("summarizing")
+                    || s.equals("labeling") || s.equals("waiting")) {
                 try {
                     enqueue(c, id);
                 } catch (RuntimeException ignored) {
@@ -123,17 +147,32 @@ public class ProcessService extends Service {
 
     private void loop() {
         while (true) {
-            String id;
+            String id = null;
+            boolean model = false;
             synchronized (queue) {
-                Iterator<String> it = queue.iterator();
-                if (!it.hasNext()) {
-                    worker = null;
-                    active = null;
-                    break;
+                if (wantModel) {
+                    wantModel = false;
+                    model = true;
+                } else {
+                    Iterator<String> it = queue.iterator();
+                    if (!it.hasNext()) {
+                        worker = null;
+                        active = null;
+                        break;
+                    }
+                    id = it.next();
+                    it.remove();
+                    active = id;
                 }
-                id = it.next();
-                it.remove();
-                active = id;
+            }
+            if (model) {
+                try {
+                    Whisper.ensureModel(this, Prefs.phoneModel(this), this::progress);
+                    Whisper.downloadStatus = "";
+                } catch (Throwable t) {
+                    Whisper.downloadStatus = "Speech model download failed: " + t.getMessage();
+                }
+                continue;
             }
             try {
                 process(id);
@@ -141,6 +180,7 @@ public class ProcessService extends Service {
                 Store.status(this, id, "error", String.valueOf(t.getMessage()));
             }
         }
+        Store.cleanupAudio(this);
         new Handler(Looper.getMainLooper()).post(() -> {
             synchronized (queue) {
                 if (worker != null) return;
@@ -153,47 +193,122 @@ public class ProcessService extends Service {
     }
 
     private void process(String id) throws Exception {
+        JSONObject meta = Store.meta(this, id);
+        String title = meta.optString("title", "Recording");
         String key = Prefs.key(this);
-        String title = Store.meta(this, id).optString("title", "Recording");
-        if (key.isEmpty()) {
-            Store.status(this, id, "error", "Add your Groq API key in Settings, then tap Retry.");
-            return;
-        }
+        String engine = meta.optString("engine", "");
+        if (engine.isEmpty()) engine = Prefs.mode(this);
+        if (key.isEmpty()) engine = Prefs.MODE_PHONE;
+
+        File dir = Store.dir(this, id);
+        File trFile = new File(dir, "transcript.txt");
         List<File> segs = Store.segments(this, id);
-        if (segs.isEmpty()) {
+        if (segs.isEmpty() && !trFile.exists()) {
             Store.status(this, id, "error", "No audio was captured.");
             return;
         }
-        File dir = Store.dir(this, id);
-        for (int k = 0; k < segs.size(); k++) {
-            final File seg = segs.get(k);
-            File tr = new File(dir, seg.getName().replace(".m4a", ".txt"));
-            if (tr.exists()) continue;
-            String msg = segs.size() == 1 ? "Transcribing" : "Transcribing part " + (k + 1) + " of " + segs.size();
-            Store.status(this, id, "transcribing", msg);
-            progress(title + ": " + msg);
-            String text = withRetry(id, () -> Groq.transcribe(key, seg));
-            Store.write(tr, text.trim());
-        }
-        StringBuilder all = new StringBuilder();
-        for (File seg : segs) {
-            String t = Store.read(new File(dir, seg.getName().replace(".m4a", ".txt"))).trim();
-            if (t.isEmpty()) continue;
-            if (all.length() > 0) all.append("\n\n");
-            all.append(t);
-        }
-        String transcript = all.toString();
-        Store.write(new File(dir, "transcript.txt"), transcript);
 
+        if (!segs.isEmpty()) {
+            Whisper.Session phone = null;
+            long groqBlockedUntil = 0;
+            try {
+                for (int k = 0; k < segs.size(); k++) {
+                    final File seg = segs.get(k);
+                    File tr = new File(dir, seg.getName().replace(".m4a", ".txt"));
+                    if (tr.exists()) continue;
+                    final String part = segs.size() == 1 ? "" : " part " + (k + 1) + " of " + segs.size();
+                    String text = null;
+                    boolean tryGroq = !Prefs.MODE_PHONE.equals(engine) && System.currentTimeMillis() >= groqBlockedUntil;
+                    if (tryGroq) {
+                        String msg = "Transcribing" + part + " (Groq)";
+                        Store.status(this, id, "transcribing", msg);
+                        progress(title + ": " + msg);
+                        if (Prefs.MODE_GROQ.equals(engine)) {
+                            text = withRetry(id, () -> Groq.transcribe(key, seg), true);
+                        } else {
+                            try {
+                                text = withRetry(id, () -> Groq.transcribe(key, seg), false);
+                            } catch (Groq.RateLimit r) {
+                                groqBlockedUntil = System.currentTimeMillis() + r.waitMs;
+                            } catch (IOException e) {
+                                groqBlockedUntil = Long.MAX_VALUE;
+                            }
+                        }
+                    }
+                    if (text == null) {
+                        if (phone == null) {
+                            File model = Whisper.ensureModel(this, Prefs.phoneModel(this), s -> {
+                                Store.status(this, id, "transcribing", s);
+                                progress(title + ": " + s);
+                            });
+                            phone = new Whisper.Session(model);
+                        }
+                        final String base = "Transcribing" + part + " on the phone";
+                        Store.status(this, id, "transcribing", base);
+                        progress(title + ": " + base);
+                        text = phone.transcribe(seg, pct -> {
+                            Store.status(this, id, "transcribing", base + " " + pct);
+                            progress(title + ": " + base + " " + pct);
+                        });
+                    }
+                    Store.write(tr, text.trim());
+                }
+            } finally {
+                if (phone != null) phone.close();
+            }
+            StringBuilder all = new StringBuilder();
+            for (File seg : segs) {
+                String t = Store.read(new File(dir, seg.getName().replace(".m4a", ".txt"))).trim();
+                if (t.isEmpty()) continue;
+                if (all.length() > 0) all.append("\n\n");
+                all.append(t);
+            }
+            if (!trFile.exists() || all.length() > 0) Store.write(trFile, all.toString());
+        }
+        String transcript = Store.read(trFile);
+
+        boolean forceSummary = meta.optBoolean("forceSummary");
+        boolean forceSpeakers = meta.optBoolean("forceSpeakers");
+        boolean useGroqText = !key.isEmpty() && (Prefs.summarize(this) || forceSummary) && !transcript.trim().isEmpty();
+        File labeled = new File(dir, "labeled.txt");
+        if (useGroqText && (Prefs.speakers(this) || forceSpeakers) && !labeled.exists()) {
+            String l = labelSpeakers(id, key, title, transcript);
+            if (!l.trim().isEmpty()) Store.write(labeled, l.trim());
+        }
         File sum = new File(dir, "summary.txt");
         if (!sum.exists()) {
-            String s = transcript.trim().isEmpty()
-                    ? "(No speech was detected in this recording.)"
-                    : summarize(id, key, title, transcript);
-            Store.write(sum, s.trim());
+            if (transcript.trim().isEmpty()) {
+                Store.write(sum, "(No speech was detected in this recording.)");
+            } else if (useGroqText) {
+                String forSummary = labeled.exists() ? Store.read(labeled) : transcript;
+                Store.write(sum, summarize(id, key, title, forSummary).trim());
+            }
         }
-        Store.status(this, id, "done", "");
-        Notes.done(this, id, title);
+        Store.set(this, id, "forceSummary", false);
+        Store.set(this, id, "forceSpeakers", false);
+        boolean hasSummary = sum.exists();
+        Store.status(this, id, "done", hasSummary ? "" : "Transcript ready");
+        Notes.done(this, id, title, hasSummary ? "Summary ready" : "Transcript ready");
+    }
+
+    private String labelSpeakers(String id, String key, String title, String transcript) throws Exception {
+        String model = Prefs.model(this);
+        List<String> chunks = split(transcript, LABEL_CHARS);
+        StringBuilder out = new StringBuilder();
+        for (int k = 0; k < chunks.size(); k++) {
+            String msg = "Labeling speakers" + (chunks.size() == 1 ? "" : " " + (k + 1) + " of " + chunks.size());
+            Store.status(this, id, "labeling", msg);
+            progress(title + ": " + msg);
+            String known = String.join(", ", Speakers.labels(out.toString()));
+            String tail = out.length() > 700 ? out.substring(out.length() - 700) : out.toString();
+            final String input = "Speakers identified so far: " + (known.isEmpty() ? "none yet" : known)
+                    + "\n\nEnd of the previous part (already labeled, for context only):\n"
+                    + (tail.isEmpty() ? "(this is the start)" : tail)
+                    + "\n\nLabel this part:\n" + chunks.get(k);
+            String labeledPart = withRetry(id, () -> Groq.chatAny(key, model, LABEL_PROMPT, input, 2600), true);
+            out.append(labeledPart.trim()).append("\n");
+        }
+        return out.toString();
     }
 
     private String summarize(String id, String key, String title, String transcript) throws Exception {
@@ -214,7 +329,7 @@ public class ProcessService extends Service {
         progress(title + ": writing the summary");
         final String input = "Meeting: " + title + "\n\n"
                 + (isNotes ? "Notes on each part of the meeting:\n\n" : "Transcript:\n\n") + material;
-        return withRetry(id, () -> Groq.chatAny(key, model, FINAL_PROMPT, input, 1800));
+        return withRetry(id, () -> Groq.chatAny(key, model, FINAL_PROMPT, input, 1800), true);
     }
 
     private String notes(String id, String key, String model, String title, List<String> chunks, String what) throws Exception {
@@ -225,13 +340,13 @@ public class ProcessService extends Service {
             progress(title + ": " + msg);
             final String input = "Meeting: " + title + "\n" + what + " " + (k + 1) + " of " + chunks.size()
                     + ":\n\n" + chunks.get(k);
-            String n = withRetry(id, () -> Groq.chatAny(key, model, NOTES_PROMPT, input, 1200));
+            String n = withRetry(id, () -> Groq.chatAny(key, model, NOTES_PROMPT, input, 1200), true);
             out.append("Part ").append(k + 1).append(":\n").append(n.trim()).append("\n\n");
         }
         return out.toString().trim();
     }
 
-    /** Splits text at paragraph or sentence breaks into pieces of about max characters. */
+    /** Splits text at line or sentence breaks into pieces of about max characters. */
     static List<String> split(String text, int max) {
         List<String> out = new ArrayList<>();
         int i = 0, n = text.length();
@@ -250,12 +365,14 @@ public class ProcessService extends Service {
         return out;
     }
 
-    private <T> T withRetry(String id, Call<T> call) throws Exception {
+    /** Retries network errors; on Groq's rate limit either waits (waitOnLimit) or rethrows it. */
+    private <T> T withRetry(String id, Call<T> call, boolean waitOnLimit) throws Exception {
         int fails = 0;
         while (true) {
             try {
                 return call.run();
             } catch (Groq.RateLimit r) {
+                if (!waitOnLimit) throw r;
                 long w = Math.max(5000, r.waitMs);
                 String at = new SimpleDateFormat("h:mm a", Locale.US).format(new Date(System.currentTimeMillis() + w));
                 String m = "Groq free limit reached; continuing about " + at;
@@ -290,6 +407,7 @@ public class ProcessService extends Service {
                 .setContentTitle("Transcribing")
                 .setContentText(text)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .setContentIntent(pi)
                 .build();
     }

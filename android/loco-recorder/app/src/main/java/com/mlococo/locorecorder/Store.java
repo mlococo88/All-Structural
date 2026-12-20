@@ -136,6 +136,32 @@ final class Store {
         }
     }
 
+    /** The transcript to show: with speaker labels if there is one. */
+    static String bestTranscript(Context c, String id) {
+        String l = text(c, id, "labeled.txt");
+        return l.isEmpty() ? text(c, id, "transcript.txt") : l;
+    }
+
+    /**
+     * Auto-delete: removes the audio of finished recordings older than the
+     * chosen number of days. Transcripts and summaries are kept.
+     */
+    static void cleanupAudio(Context c) {
+        int days = Prefs.audioDays(c);
+        if (days <= 0) return;
+        long cutoff = System.currentTimeMillis() - days * 24L * 60 * 60 * 1000;
+        for (String id : ids(c)) {
+            JSONObject m = meta(c, id);
+            if (!"done".equals(m.optString("status"))) continue;
+            if (m.optLong("startedAt", Long.MAX_VALUE) > cutoff) continue;
+            if (!new File(new File(root(c), id), "transcript.txt").exists()) continue;
+            List<File> segs = segments(c, id);
+            if (segs.isEmpty()) continue;
+            for (File f : segs) f.delete();
+            set(c, id, "audioDeleted", true);
+        }
+    }
+
     static String when(JSONObject m) {
         long t = m.optLong("startedAt", 0);
         if (t == 0) return "";
@@ -152,7 +178,8 @@ final class Store {
             case "transcribing":
             case "summarizing":
             case "waiting": return msg.isEmpty() ? "Working…" : msg;
-            case "done": return "Summary ready";
+            case "labeling": return msg.isEmpty() ? "Labeling speakers" : msg;
+            case "done": return msg.isEmpty() ? "Summary ready" : msg;
             case "error": return "Problem: " + msg;
             default: return s;
         }

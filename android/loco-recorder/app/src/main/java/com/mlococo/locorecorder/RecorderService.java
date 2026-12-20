@@ -131,6 +131,7 @@ public class RecorderService extends Service {
         }
         runSince = SystemClock.elapsedRealtime();
         h.postDelayed(tick, 5000);
+        RecordTileService.refresh(this);
     }
 
     private void goForeground() {
@@ -253,7 +254,8 @@ public class RecorderService extends Service {
         }
         stopForeground(Service.STOP_FOREGROUND_REMOVE);
         stopSelf();
-        if (process && id != null && !Prefs.key(this).isEmpty()) {
+        RecordTileService.refresh(this);
+        if (process && id != null && Prefs.canTranscribe(this)) {
             try {
                 ProcessService.enqueue(this, id);
             } catch (RuntimeException ignored) {

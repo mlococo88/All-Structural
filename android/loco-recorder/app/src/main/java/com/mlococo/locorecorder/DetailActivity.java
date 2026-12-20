@@ -19,9 +19,18 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** One recording: summary, transcript, share, retry, rename, delete. */
 public class DetailActivity extends Activity {
+    private static final int REQ_EXPORT = 7;
+    private String pendingKind = "";
+    private boolean pendingWithTranscript;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String id;
     private TextView title, when, status, summary, transcript, sumHead, trHead;
@@ -77,16 +86,22 @@ public class DetailActivity extends Activity {
         root.addView(r1, Ui.matchWrap());
 
         LinearLayout r2 = Ui.row(this);
-        Button retry = Ui.button(this, "Retry");
-        retry.setOnClickListener(v -> retry(false));
-        Button redo = Ui.button(this, "Redo summary");
-        redo.setOnClickListener(v -> retry(true));
+        Button export = Ui.button(this, "Export");
+        export.setOnClickListener(v -> exportMenu());
+        Button names = Ui.button(this, "Name speakers");
+        names.setOnClickListener(v -> nameSpeakers());
+        r2.addView(export, Ui.weight());
+        r2.addView(names, Ui.weight());
+        root.addView(r2, Ui.matchWrap());
+
+        LinearLayout r3 = Ui.row(this);
+        Button retry = Ui.button(this, "Retry / redo");
+        retry.setOnClickListener(v -> redoMenu());
         Button del = Ui.button(this, "Delete");
         del.setOnClickListener(v -> confirmDelete());
-        r2.addView(retry, Ui.weight());
-        r2.addView(redo, Ui.weight());
-        r2.addView(del, Ui.weight());
-        root.addView(r2, Ui.matchWrap());
+        r3.addView(retry, Ui.weight());
+        r3.addView(del, Ui.weight());
+        root.addView(r3, Ui.matchWrap());
 
         sumHead = Ui.text(this, "Summary", 18, Ui.INK, true);
         sumHead.setPadding(0, Ui.dp(this, 16), 0, 0);
@@ -102,7 +117,7 @@ public class DetailActivity extends Activity {
         trHead.setPadding(0, Ui.dp(this, 18), 0, 0);
         root.addView(trHead);
         Button copyTr = Ui.button(this, "Copy transcript");
-        copyTr.setOnClickListener(v -> copy("Transcript", Store.text(this, id, "transcript.txt")));
+        copyTr.setOnClickListener(v -> copy("Transcript", Store.bestTranscript(this, id)));
         root.addView(copyTr);
         LinearLayout tc = Ui.card(this);
         transcript = Ui.text(this, "", 14, Ui.INK, false);
@@ -130,22 +145,25 @@ public class DetailActivity extends Activity {
     private void refresh() {
         JSONObject m = Store.meta(this, id);
         String sum = Store.text(this, id, "summary.txt");
-        String tr = Store.text(this, id, "transcript.txt");
+        String tr = Store.bestTranscript(this, id);
         String s = m.toString() + sum.length() + "|" + tr.length();
         if (s.equals(sig)) return;
         sig = s;
         title.setText(m.optString("title", "Recording"));
-        when.setText(Store.when(m) + "  ·  " + Ui.dur(m.optLong("durationMs")) + "  ·  tap title to rename");
+        when.setText(Store.when(m) + "  ·  " + Ui.dur(m.optLong("durationMs"))
+                + (m.optBoolean("audioDeleted") ? "  ·  audio auto-deleted" : "") + "  ·  tap title to rename");
         String st = m.optString("status");
         status.setText(Store.statusLabel(m));
         status.setTextColor(st.equals("error") ? Ui.RED : st.equals("done") ? 0xFF2E7D32 : Ui.MUTED);
-        summary.setText(sum.isEmpty() ? "Not ready yet." : sum);
+        summary.setText(!sum.isEmpty() ? sum : st.equals("done")
+                ? "No summary. Copy the transcript into Claude, or turn on summaries in Settings (needs a Groq key) and tap Retry / redo."
+                : "Not ready yet.");
         transcript.setText(tr.isEmpty() ? "Not ready yet." : tr);
     }
 
     private void share() {
         String sum = Store.text(this, id, "summary.txt");
-        String tr = Store.text(this, id, "transcript.txt");
+        String tr = Store.bestTranscript(this, id);
         String t = Store.meta(this, id).optString("title", "Meeting");
         if (sum.isEmpty() && tr.isEmpty()) {
             toast("Nothing to share yet.");
@@ -176,7 +194,7 @@ public class DetailActivity extends Activity {
         toast(label + " copied.");
     }
 
-    private void retry(boolean redoSummary) {
+    private void redoMenu() {
         if (id.equals(RecorderService.currentId())) {
             toast("Still recording.");
             return;
@@ -185,11 +203,43 @@ public class DetailActivity extends Activity {
             toast("Already working on it.");
             return;
         }
-        if (Prefs.key(this).isEmpty()) {
+        new AlertDialog.Builder(this)
+                .setTitle("Retry / redo")
+                .setItems(new String[]{
+                        "Retry (carry on where it stopped)",
+                        "Redo transcript on the phone",
+                        "Redo transcript with Groq",
+                        "Redo speaker labels",
+                        "Redo summary"}, (d, w) -> doRedo(w))
+                .show();
+    }
+
+    private void doRedo(int which) {
+        File dir = Store.dir(this, id);
+        boolean needsGroq = which == 2 || which == 3 || which == 4;
+        if (needsGroq && Prefs.key(this).isEmpty()) {
             toast("Add your Groq API key in Settings first.");
             return;
         }
-        if (redoSummary) new File(Store.dir(this, id), "summary.txt").delete();
+        if ((which == 1 || which == 2) && Store.segments(this, id).isEmpty()) {
+            toast("The audio was auto-deleted, so the transcript can't be redone.");
+            return;
+        }
+        if (which == 1 || which == 2) {
+            File[] parts = dir.listFiles((d, n) -> n.startsWith("seg_") && n.endsWith(".txt"));
+            if (parts != null) for (File f : parts) f.delete();
+            new File(dir, "transcript.txt").delete();
+            new File(dir, "labeled.txt").delete();
+            new File(dir, "summary.txt").delete();
+            Store.set(this, id, "engine", which == 1 ? Prefs.MODE_PHONE : Prefs.MODE_GROQ);
+        } else if (which == 3) {
+            new File(dir, "labeled.txt").delete();
+            new File(dir, "summary.txt").delete();
+            Store.set(this, id, "forceSpeakers", true);
+        } else if (which == 4) {
+            new File(dir, "summary.txt").delete();
+        }
+        if (which == 3 || which == 4) Store.set(this, id, "forceSummary", true);
         Store.status(this, id, "recorded", "");
         try {
             ProcessService.enqueue(this, id);
@@ -197,6 +247,100 @@ public class DetailActivity extends Activity {
             toast("Couldn't start: " + e.getMessage());
         }
         sig = "";
+    }
+
+    private void nameSpeakers() {
+        String lab = Store.text(this, id, "labeled.txt");
+        List<String> labels = Speakers.labels(lab);
+        if (labels.isEmpty()) {
+            toast("No speaker labels yet. They need a Groq key and \"Label speakers\" on in Settings.");
+            return;
+        }
+        LinearLayout box = Ui.col(this);
+        int p = Ui.dp(this, 22);
+        box.setPadding(p, Ui.dp(this, 8), p, 0);
+        Map<String, EditText> fields = new LinkedHashMap<>();
+        for (String l : labels) {
+            box.addView(Ui.text(this, l, 13, Ui.MUTED, true));
+            EditText e = new EditText(this);
+            e.setSingleLine(true);
+            e.setText(l);
+            box.addView(e, Ui.matchWrap());
+            fields.put(l, e);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new AlertDialog.Builder(this)
+                .setTitle("Name speakers")
+                .setMessage("Labels are estimated from the conversation, so check a few lines first.")
+                .setView(sv)
+                .setPositiveButton("Save", (d, w) -> {
+                    Map<String, String> names = new LinkedHashMap<>();
+                    for (Map.Entry<String, EditText> e : fields.entrySet()) {
+                        names.put(e.getKey(), e.getValue().getText().toString());
+                    }
+                    Speakers.rename(this, id, names);
+                    sig = "";
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void exportMenu() {
+        if (Store.text(this, id, "summary.txt").isEmpty() && Store.bestTranscript(this, id).isEmpty()) {
+            toast("Nothing to export yet.");
+            return;
+        }
+        String[] items = {"PDF: minutes", "PDF: minutes + transcript", "Word: minutes",
+                "Word: minutes + transcript", "Text: minutes + transcript"};
+        new AlertDialog.Builder(this)
+                .setTitle("Export")
+                .setItems(items, (d, w) -> {
+                    pendingKind = w <= 1 ? "pdf" : w <= 3 ? "docx" : "txt";
+                    pendingWithTranscript = w == 1 || w == 3 || w == 4;
+                    String mime = pendingKind.equals("pdf") ? "application/pdf"
+                            : pendingKind.equals("docx")
+                            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            : "text/plain";
+                    String name = Store.meta(this, id).optString("title", "Meeting")
+                            .replaceAll("[^A-Za-z0-9 ._-]", " ").replaceAll(" +", " ").trim();
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType(mime)
+                            .putExtra(Intent.EXTRA_TITLE, (name.isEmpty() ? "Meeting" : name) + "." + pendingKind);
+                    try {
+                        startActivityForResult(i, REQ_EXPORT);
+                    } catch (RuntimeException e) {
+                        toast("No app to save files with.");
+                    }
+                })
+                .show();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_EXPORT || res != RESULT_OK || data == null || data.getData() == null) return;
+        JSONObject m = Store.meta(this, id);
+        String title = m.optString("title", "Meeting");
+        String sub = Store.when(m) + "  ·  " + Ui.dur(m.optLong("durationMs"));
+        String sum = Store.text(this, id, "summary.txt");
+        String tr = Store.bestTranscript(this, id);
+        StringBuilder body = new StringBuilder(sum.isEmpty() ? "" : sum.trim());
+        if (pendingWithTranscript && !tr.isEmpty()) {
+            if (body.length() > 0) body.append("\n\n");
+            body.append("TRANSCRIPT\n").append(tr.trim());
+        }
+        try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
+            if (os == null) throw new IOException("Couldn't open the file");
+            if (pendingKind.equals("pdf")) Pdf.write(os, title, sub, body.toString());
+            else if (pendingKind.equals("docx")) Docx.write(os, title, sub, body.toString());
+            else os.write((title + "\n" + sub + "\n\n" + body).getBytes(StandardCharsets.UTF_8));
+            toast("Exported.");
+        } catch (IOException | RuntimeException e) {
+            toast("Export failed: " + e.getMessage());
+        }
     }
 
     private void rename() {

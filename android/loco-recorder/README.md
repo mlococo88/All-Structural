@@ -21,16 +21,25 @@ with action items. Free, using Groq's free API tier.
 
 - Recording runs in a foreground service with a "Recording" notification (Pause / Stop),
   so it keeps going with the screen off or in another app.
+- Quick start: a **Record meeting** Quick Settings tile (edit your quick settings to add
+  it) and a **Record** shortcut (long-press the app icon) start or stop recording.
 - Audio (AAC, 16 kHz mono, 32 kbps, about 14 MB an hour) is saved in 10-minute parts in
   the app's private storage. Nothing goes to GitHub.
-- When you stop, each part goes to Groq Whisper (`whisper-large-v3-turbo`) for the
-  transcript, then a Groq chat model (default `openai/gpt-oss-120b`, changeable in
-  Settings) writes the summary: summary, key points, decisions, action items, open
-  questions. Long meetings are summarized part by part first.
-- If Groq's free limits are hit, the app waits as long as Groq says and carries on by
-  itself; the status line shows when it will continue.
-- **Share** sends the summary (and transcript, if you want) to any app: Claude, email,
-  Teams, notes.
+- Settings → **Turn audio into text with**:
+  - *Groq, phone as backup* (default): Groq Whisper (`whisper-large-v3-turbo`); when the
+    free limit is hit, the rest is done on the phone.
+  - *Groq only*: waits out Groq's free limit.
+  - *Phone only*: whisper.cpp on the phone. Free, unlimited, offline, private; slower.
+    The model downloads once: Fast = `ggml-base.en-q5_1` (about 60 MB), Accurate =
+    `ggml-small.en-q5_1` (about 190 MB), from huggingface.co/ggerganov/whisper.cpp.
+- With a Groq key: **speaker labels** (Speaker 1, 2… estimated from the conversation, not
+  from voices; rename them with **Name speakers**) and the **summary** (summary, key
+  points, decisions, action items, open questions). Both can be turned off.
+- **Search** box on the main screen looks through titles, summaries and transcripts.
+- **Auto-delete** removes audio after 1 day / 1 week (default) / 30 days / never, once the
+  transcript is done. Transcripts and summaries are kept.
+- **Export** saves the minutes (optionally with the transcript) as PDF, Word or text,
+  anywhere the file picker reaches (phone storage, Google Drive…). **Share** sends text.
 
 ## Limits
 
@@ -42,5 +51,6 @@ with action items. Free, using Groq's free API tier.
 ## Build
 
 GitHub Actions (`.github/workflows/loco-recorder-apk.yml`) builds with Gradle 8.11.1 and
-AGP 8.7.3, plain Java, no libraries. The signing key in `app/` only identifies this
+AGP 8.7.3, plain Java, no Java libraries; whisper.cpp v1.9.6 is checked out at build time
+and compiled with the NDK (arm64 only) through `app/src/main/cpp/CMakeLists.txt`. The signing key in `app/` only identifies this
 personal sideloaded app so updates install over each other.

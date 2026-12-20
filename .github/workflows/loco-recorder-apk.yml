@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Get whisper.cpp v1.9.6 (on-phone transcription engine)
+        run: git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp android/loco-recorder/whisper.cpp
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
