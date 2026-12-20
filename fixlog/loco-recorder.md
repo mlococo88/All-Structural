@@ -34,3 +34,10 @@
 - **Why:** installing the watch app by wireless debugging didn't work for the engineer; watches don't mirror the ongoing recording notification.
 - **What:** `RecorderService.watchNote()` posts a second, non-ongoing notification (id 5, silent channel `watch`) with Pause/Resume, Bookmark and Stop; updated with the main one and cancelled when recording stops. The `wear/` watch app stays in the repo but is optional.
 - **Engineering calculations:** none.
+
+## 2026-12-20: LocoCaptions (Teams live captions bookmarklet)
+
+- **What:** `android/loco-recorder/teams-captions/lococaptions.js`, a bookmarklet for Teams on the web that collects live captions (speaker + text) into a floating panel with Copy / Save .txt / Hide / Stop; autosaves to localStorage key `locoCaptions.session` (teams page origin) so a reload can carry on. `index.html` (GitHub Pages) turns the script into a draggable bookmark.
+- **Teams page structure used (Dec 2026):** rows `.fui-ChatMessageCompact`, speaker `[data-tid="author"]`, text `[data-tid="closed-caption-text"]` (same selectors as two caption-saver extensions updated Nov/Dec 2026). A row still being written is matched by a shared start (≥ 12 characters or 60 % of the shorter text) with the same speaker; reused rows become new lines.
+- **Check:** jsdom mock: a line growing "We need the" → "…by Friday.", a second speaker, rows reused by a new speaker and by an unrelated line from the first speaker, and a punctuation rewrite gave exactly 4 lines in order; Copy put the transcript on the clipboard.
+- **Engineering calculations:** none.
