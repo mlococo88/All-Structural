@@ -54,3 +54,9 @@
 - Folder `teams-captions/` → `loco-meetings/`, script `lococaptions.js` → `locomeetings.js`, panel and page text renamed. `teams-captions/index.html` is now a redirect page to the new folder.
 - localStorage keys stay `locoCaptions.session` / `locoCaptions.history`, so captures and Past made under the old name carry over. Window global is now `__locoMeetings`.
 - **Engineering calculations:** none.
+
+## 2026-12-20: LocoMeetings turns on captions by itself
+
+- **What:** `autoCaptions()` runs when the Leave button is present but no caption panel/rows: opens More (`more-button` / `callingButtons-showMoreBtn`), clicks the 2026 Captions toggle `[id='closed-captions-button'][data-tid^='closed-captions-button-']` unless it reports on (`-on`, aria-checked/pressed), else Language and speech (`LanguageSpeechMenuControl-id`) › `closed-captions-button`; closes the menu. Two tries per meeting, then a message to turn captions on by hand. Selectors match the Teams Caption Saver extension (Nov 2026).
+- **Check:** jsdom mocks: 2026 layout → open menu, click toggle, close; older layout → open, Language and speech, turn on, close; toggle already "on" → never clicked.
+- **Engineering calculations:** none.

@@ -16,6 +16,13 @@
   var map = new WeakMap();        // caption row element -> index in entries
   var started = Date.now();
   var title = (document.title || 'Teams meeting').replace(/\s*\|\s*Microsoft Teams.*$/i, '').replace(/^\(\d+\)\s*/, '').trim() || 'Teams meeting';
+  var CC_PANEL = "[data-tid='closed-caption-renderer-wrapper'],[data-tid='closed-caption-v2-window-wrapper'],[data-tid='closed-captions-renderer']";
+  var MORE = "button[data-tid='more-button'],button[id='callingButtons-showMoreBtn']";
+  var MORE_OPEN = "button[data-tid='more-button'][aria-expanded='true'],button[id='callingButtons-showMoreBtn'][aria-expanded='true']";
+  var CC_TOGGLE = "[id='closed-captions-button'][data-tid^='closed-captions-button-']";
+  var LANG_MENU = "div[id='LanguageSpeechMenuControl-id']";
+  var CC_TURN_ON = "div[id='closed-captions-button']";
+  var ccTries = 0, ccBusy = false, ccNote = '';
   var dirty = false, unsaved = false, stopped = false, lastFound = 0, lastSaved = 0;
   var inMeetingSeen = false, outSince = 0, lastNote = '';
 
@@ -52,6 +59,39 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   }
   function inMeeting(doc) { return !!doc.querySelector(LEAVE); }
+
+  /* Turns on Teams live captions for you: More > Captions (2026 layout), or
+     More > Language and speech > Show live captions (older layout). Never clicks
+     a captions toggle that already reports "on", which would turn them off. */
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function captionsShowing() { return !!document.querySelector(CC_PANEL) || !!document.querySelector('[data-tid="closed-caption-text"]'); }
+  function autoCaptions() {
+    if (ccBusy || stopped || ccTries >= 2 || !inMeeting(document) || captionsShowing()) return;
+    ccBusy = true; ccTries++; ccNote = 'Turning on captions…'; render();
+    var more = document.querySelector(MORE);
+    var openMenu = function () { return more && !document.querySelector(MORE_OPEN) ? (more.click(), wait(700)) : wait(0); };
+    var closeMenu = function () { var m = document.querySelector(MORE_OPEN); if (m) m.click(); };
+    openMenu().then(function () {
+      var t = document.querySelector(CC_TOGGLE);
+      if (t) {
+        var on = t.getAttribute('data-tid') === 'closed-captions-button-on' || t.getAttribute('aria-checked') === 'true' || t.getAttribute('aria-pressed') === 'true';
+        if (!on) t.click();
+        return wait(700);
+      }
+      var lang = document.querySelector(LANG_MENU);
+      if (!lang) return wait(0);
+      lang.click();
+      return wait(700).then(function () { var b = document.querySelector(CC_TURN_ON); if (b) b.click(); return wait(700); });
+    }).then(function () {
+      closeMenu();
+      return wait(2500);
+    }).then(function () {
+      ccBusy = false;
+      ccNote = captionsShowing() ? '' : (ccTries >= 2 ? 'Couldn\'t turn on captions by itself. Turn them on: More › Language and speech › Show live captions.' : '');
+      if (!captionsShowing() && ccTries < 2) setTimeout(autoCaptions, 3000);
+      render();
+    }, function () { ccBusy = false; closeMenu(); });
+  }
 
   function norm(s) { return s.toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim(); }
   /* Same caption, still being written: the two texts start the same way. */
@@ -107,6 +147,7 @@
     if (found) lastFound = now;
     var inCall = found > 0 || docs().some(inMeeting);
     if (inCall) { inMeetingSeen = true; outSince = 0; }
+    if (inCall && !found && !captionsShowing()) autoCaptions();
     else if (inMeetingSeen && entries.length) {
       if (!outSince) outSince = now;
       else if (now - outSince > 4000) finishMeeting('Meeting ended');
@@ -121,7 +162,7 @@
     archive(title, started, entries);
     if (unsaved) download(name, transcript());
     lastNote = why + ': saved ' + name + ' to Downloads (also under Past).';
-    entries = []; map = new WeakMap(); unsaved = false; dirty = false; inMeetingSeen = false; outSince = 0;
+    entries = []; map = new WeakMap(); unsaved = false; dirty = false; inMeetingSeen = false; outSince = 0; ccTries = 0; ccNote = '';
     started = Date.now();
     try { localStorage.removeItem(KEY); } catch (e) { }
     title = (document.title || 'Teams meeting').replace(/\s*\|\s*Microsoft Teams.*$/i, '').replace(/^\(\d+\)\s*/, '').trim() || 'Teams meeting';
@@ -168,6 +209,7 @@
   function render() {
     var n = entries.length;
     if (stopped) status.textContent = 'Stopped. ' + (lastNote || n + ' lines kept.');
+    else if (ccNote && Date.now() - lastFound > 3000) status.textContent = ccNote;
     else if (!n && lastNote) status.textContent = lastNote + ' Waiting for the next meeting…';
     else if (Date.now() - lastFound > 8000) status.textContent = n + ' lines. No captions on screen: turn on live captions (More › Language and speech › Show live captions) and keep this tab visible.';
     else status.textContent = 'Capturing… ' + n + ' lines' + (unsaved ? '' : ' (saved)');
