@@ -46,5 +46,5 @@
 
 - **Meeting end:** when no caption rows and no Leave button (`hangup-*` data-tids / `#hangup-button`) have been on the page for 4 s after a meeting with captions, `finishMeeting()` downloads `<title> <date> <time>.txt`, files it under Past, clears the session and starts fresh for the next meeting. Stop does the same.
 - **Past:** localStorage `locoCaptions.history` (Teams origin), newest first, 40 meetings max (oldest dropped, or fewer if storage is full); Save .txt / Copy / Clear past in the panel. A crashed session that isn't continued goes to Past.
-- **Check:** jsdom mock: two lines, then Leave button and rows removed → one download "Pell weekly 2026-12-21 900AM.txt", Past lists it plus the earlier crashed session, session cleared.
+- **Check:** jsdom mock: two lines, then Leave button and rows removed → one download "Weekly sync 2026-12-21 900AM.txt", Past lists it plus the earlier crashed session, session cleared.
 - **Engineering calculations:** none.
