@@ -22,6 +22,27 @@ final class Notes {
         nm.createNotificationChannel(new NotificationChannel(DONE, "Summaries ready", NotificationManager.IMPORTANCE_DEFAULT));
     }
 
+    /** Fallback when the watch asks to record but the app can't open the microphone by itself. */
+    static void askToStart(Context c) {
+        channels(c);
+        Intent i = new Intent(c, QuickRecordActivity.class).setAction(QuickRecordActivity.ACT_START)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(c, 77, i,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(c, DONE)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle("Start recording?")
+                .setContentText("Tap to start LocoRecorder")
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon) null, "Start", pi).build())
+                .build();
+        try {
+            c.getSystemService(NotificationManager.class).notify(77, n);
+        } catch (SecurityException ignored) {
+        }
+    }
+
     static void done(Context c, String id, String title, String what) {
         channels(c);
         Intent i = new Intent(c, DetailActivity.class).putExtra("id", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

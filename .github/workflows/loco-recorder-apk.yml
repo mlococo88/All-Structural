@@ -38,18 +38,19 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle :app:assembleRelease :wear:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Publish the release
         working-directory: android/loco-recorder
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/LocoRecorder.apk"
+          cp wear/build/outputs/apk/release/wear-release.apk "$RUNNER_TEMP/LocoRecorder-Watch.apk"
           gh release delete loco-recorder --yes --cleanup-tag || true
-          gh release create loco-recorder "$RUNNER_TEMP/LocoRecorder.apk" \
+          gh release create loco-recorder "$RUNNER_TEMP/LocoRecorder.apk" "$RUNNER_TEMP/LocoRecorder-Watch.apk" \
             --target "${{ github.sha }}" \
             --title "LocoRecorder (latest build #${{ github.run_number }})" \
-            --notes "On your Android phone, tap LocoRecorder.apk below to download, then open it to install or update. Built from ${{ github.sha }}."
+            --notes "Phone: tap LocoRecorder.apk below to download, then open it to install or update. Watch (Wear OS): LocoRecorder-Watch.apk, installed with a wireless-debugging installer app (see android/loco-recorder/README.md). Built from ${{ github.sha }}."
       - name: Save the build log to the loco-recorder-build-log branch (on failure)
         if: failure()
         shell: bash

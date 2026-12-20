@@ -346,6 +346,21 @@ public class MainActivity extends Activity {
         model.setSingleLine(true);
         box.addView(model, Ui.matchWrap());
 
+        Button watch = Ui.button(this, "Allow starting from the watch (Display over other apps)");
+        watch.setOnClickListener(v -> {
+            if (Settings.canDrawOverlays(this)) {
+                toast("Already allowed.");
+                return;
+            }
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException e) {
+                toast("Open Settings > Apps > LocoRecorder > Display over other apps.");
+            }
+        });
+        box.addView(watch, Ui.matchWrap());
+
         Button battery = Ui.button(this, "Let it run in the background (battery)");
         battery.setOnClickListener(v -> batteryExempt());
         box.addView(battery, Ui.matchWrap());

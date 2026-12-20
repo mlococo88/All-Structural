@@ -56,3 +56,8 @@ android {
         abortOnError false
     }
 }
+
+dependencies {
+    // Wear OS Data Layer: talks to the LocoRecorder watch app.
+    implementation 'com.google.android.gms:play-services-wearable:18.2.0'
+}

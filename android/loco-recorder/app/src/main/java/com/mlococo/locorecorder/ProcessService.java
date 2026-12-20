@@ -51,7 +51,8 @@ public class ProcessService extends Service {
             + "Write concise plain-text notes: key points discussed, decisions, action items (who, what, "
             + "and when, if stated), numbers, dates and names mentioned, and open questions. "
             + "Use '- ' bullets. No markdown symbols such as ** or #, no tables. "
-            + "Only include what is in the transcript.";
+            + "Only include what is in the transcript. If the text contains [BOOKMARK], the user flagged "
+            + "that moment as important: add a note starting 'BOOKMARK:' saying what was being discussed there.";
 
     private static final String FINAL_PROMPT =
             "You write meeting minutes from the transcript, or from notes on each part, of a work meeting "
@@ -61,6 +62,9 @@ public class ProcessService extends Service {
             + "DECISIONS\n- ... (write '- None recorded' if there are none)\n\n"
             + "ACTION ITEMS\n- [Owner] Task - due date if stated (use [Unassigned] when no owner is named)\n\n"
             + "OPEN QUESTIONS\n- ... (write '- None' if there are none)\n\n"
+            + "If the input contains [BOOKMARK] markers or 'BOOKMARK:' notes, the user flagged those moments "
+            + "as important: add a BOOKMARKED MOMENTS section after KEY POINTS with one '- ' line per "
+            + "bookmark saying what was being discussed right there.\n\n"
             + "Rules: use only information in the input; never invent names, dates or numbers; speech-to-text "
             + "can mishear technical terms, so keep wording close to what was said; when the transcript "
             + "labels speakers (e.g. 'Speaker 2:' or a name), use those labels as owners; no markdown "
@@ -72,7 +76,7 @@ public class ProcessService extends Service {
             + "answers, people addressed by name, replies, hand-offs, changes of topic or viewpoint. "
             + "Output the same words, in order, as lines in the form 'Speaker N: text', starting a new "
             + "line at each change of speaker. Reuse the labels of the speakers identified so far when the "
-            + "same person continues or returns. Do not summarize, skip, reword or add anything. "
+            + "same person continues or returns. Keep any [BOOKMARK] markers exactly where they are. Do not summarize, skip, reword or add anything. "
             + "Output only the labeled lines.";
 
     interface Call<T> {
@@ -257,8 +261,11 @@ public class ProcessService extends Service {
                 if (phone != null) phone.close();
             }
             StringBuilder all = new StringBuilder();
+            org.json.JSONArray marks = meta.optJSONArray("bookmarks");
+            long dur = meta.optLong("durationMs");
             for (File seg : segs) {
                 String t = Store.read(new File(dir, seg.getName().replace(".m4a", ".txt"))).trim();
+                t = markBookmarks(t, seg.getName(), marks, dur);
                 if (t.isEmpty()) continue;
                 if (all.length() > 0) all.append("\n\n");
                 all.append(t);
@@ -344,6 +351,38 @@ public class ProcessService extends Service {
             out.append("Part ").append(k + 1).append(":\n").append(n.trim()).append("\n\n");
         }
         return out.toString().trim();
+    }
+
+    /**
+     * Puts a [BOOKMARK] marker in a part's text where each bookmark was tapped. Parts have no
+     * timestamps, so the spot is estimated by time through the part, moved to the next
+     * sentence end.
+     */
+    static String markBookmarks(String text, String segName, org.json.JSONArray marks, long durMs) {
+        if (marks == null || marks.length() == 0 || text.isEmpty()) return text;
+        int k;
+        try {
+            k = Integer.parseInt(segName.substring(4, 7));
+        } catch (RuntimeException e) {
+            return text;
+        }
+        long start = k * RecorderService.SEG_MS;
+        long len = Math.min(RecorderService.SEG_MS, durMs - start);
+        if (len <= 0) len = RecorderService.SEG_MS;
+        List<Integer> spots = new ArrayList<>();
+        for (int i = 0; i < marks.length(); i++) {
+            long b = marks.optLong(i, -1);
+            if (b < start || b >= start + RecorderService.SEG_MS) continue;
+            double frac = Math.max(0, Math.min(1, (b - start) / (double) len));
+            int pos = (int) (frac * text.length());
+            int dot = text.indexOf(". ", pos);
+            if (dot >= 0 && dot - pos < 250) pos = dot + 1;
+            spots.add(Math.min(pos, text.length()));
+        }
+        java.util.Collections.sort(spots, java.util.Collections.reverseOrder());
+        StringBuilder sb = new StringBuilder(text);
+        for (int p : spots) sb.insert(p, " [BOOKMARK] ");
+        return sb.toString().replace("  ", " ").trim();
     }
 
     /** Splits text at line or sentence breaks into pieces of about max characters. */

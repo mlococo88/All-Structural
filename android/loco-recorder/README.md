@@ -41,6 +41,24 @@ with action items. Free, using Groq's free API tier.
 - **Export** saves the minutes (optionally with the transcript) as PDF, Word or text,
   anywhere the file picker reaches (phone storage, Google Drive…). **Share** sends text.
 
+## Watch app (Wear OS, e.g. Galaxy Watch)
+
+`wear/` is a small watch app: a **LocoRecorder tile** (Record; while recording: Pause /
+Resume, ★ Bookmark, Stop) and a screen with the same buttons. It only controls the phone,
+which does the recording. It talks to the phone over the Wear OS Data Layer, so both apps
+share the applicationId and signing key.
+
+- **Bookmark** (watch, tile, or the phone's recording notification) marks the moment; the
+  summary gets a BOOKMARKED MOMENTS section. The marker's place in the text is estimated
+  from the time through each 10-minute part.
+- **Starting from the watch** needs the phone app's Settings → *Allow starting from the
+  watch* (Android's "Display over other apps"); without it the phone shows a *Start
+  recording?* notification instead. Stop, Pause and Bookmark work either way.
+- **Install** (not on the Play Store): on the watch, Settings → About watch → Software →
+  tap Software version 5 times; then Developer options → ADB debugging and Wireless
+  debugging on. On the phone, use a wireless-debugging installer app (e.g. Wear Installer 2
+  or Bugjaeger) to pair with the watch and send `LocoRecorder-Watch.apk` from the release.
+
 ## Limits
 
 - Phone calls can't be recorded (Android blocks call audio for apps).

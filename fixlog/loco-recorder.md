@@ -21,3 +21,10 @@
 - **Export:** `Pdf.java` (Android PdfDocument, Letter) and `Docx.java` (minimal WordprocessingML zip) through the system file picker. Docx checked by opening the output with python-docx.
 - **Quick start:** `RecordTileService` (Quick Settings tile) and a static shortcut, both through `QuickRecordActivity`.
 - **Engineering calculations:** none.
+
+## 2026-12-19: Wear OS watch app and bookmarks
+
+- **Watch module** `android/loco-recorder/wear` (minSdk 30): `WatchTileService` (protolayout tile), `WatchActivity` (buttons; also runs tile taps passed as a `cmd` extra), `WatchListener` (status from the phone), `Phone` (sends `/loco/cmd` messages). Libraries: play-services-wearable 18.2.0, wear tiles 1.4.1, protolayout 1.2.1, concurrent-futures 1.2.0. `android.useAndroidX` turned on for these.
+- **Phone side:** `WatchSync.push` writes `/loco/status`; `PhoneWearListener` handles `/loco/cmd` (start opens `QuickRecordActivity` with action `QUICK_START` when "Display over other apps" is allowed, else `Notes.askToStart`). New `RecorderService.ACT_BOOKMARK` (meta `bookmarks`, elapsed ms) and a Bookmark notification action.
+- **Bookmarks in text:** `ProcessService.markBookmarks` inserts `[BOOKMARK]` by time fraction through each part, moved to the next sentence end; prompts ask for a BOOKMARKED MOMENTS section. Checked on host: a bookmark at 0:30 of a 15-minute recording lands after the first sentence of part 1; one at 10:50 lands in part 2 at 1/6 of its text.
+- **Engineering calculations:** none.

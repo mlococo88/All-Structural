@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNumber = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+// LocoRecorder for Wear OS (Galaxy Watch etc.): a tile and a screen that control
+// recording on the phone. Same applicationId and signing key as the phone app,
+// which the Wear OS Data Layer requires.
+android {
+    namespace 'com.mlococo.locorecorder.wear'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.mlococo.locorecorder'
+        minSdk 30
+        targetSdk 34
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../app/loco-recorder.keystore')
+            storePassword 'locorecorder'
+            keyAlias 'loco'
+            keyPassword 'locorecorder'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-wearable:18.2.0'
+    implementation 'androidx.wear.tiles:tiles:1.4.1'
+    implementation 'androidx.wear.protolayout:protolayout:1.2.1'
+    implementation 'androidx.concurrent:concurrent-futures:1.2.0'
+}

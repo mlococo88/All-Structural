@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -35,13 +36,15 @@ public class RecorderService extends Service {
     static final String ACT_STOP = "com.mlococo.locorecorder.STOP";
     static final String ACT_PAUSE = "com.mlococo.locorecorder.PAUSE";
     static final String ACT_RESUME = "com.mlococo.locorecorder.RESUME";
+    static final String ACT_BOOKMARK = "com.mlococo.locorecorder.BOOKMARK";
     private static final int NOTE_ID = 1;
-    private static final long SEG_MS = 10 * 60 * 1000L;
+    static final long SEG_MS = 10 * 60 * 1000L;
 
     private static volatile String currentId;
     private static volatile boolean paused;
     private static volatile long doneMs;
     private static volatile long runSince;
+    private static volatile int bookmarks;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private MediaRecorder rec;
@@ -57,6 +60,10 @@ public class RecorderService extends Service {
 
     static boolean isPaused() {
         return paused;
+    }
+
+    static int bookmarkCount() {
+        return bookmarks;
     }
 
     static String currentId() {
@@ -84,6 +91,8 @@ public class RecorderService extends Service {
             pause();
         } else if (ACT_RESUME.equals(a)) {
             resume();
+        } else if (ACT_BOOKMARK.equals(a)) {
+            bookmark();
         } else if (ACT_STOP.equals(a)) {
             finish(true, null);
         }
@@ -114,6 +123,7 @@ public class RecorderService extends Service {
         paused = false;
         doneMs = 0;
         seg = 0;
+        bookmarks = 0;
         try {
             goForeground();
         } catch (RuntimeException e) {
@@ -132,6 +142,7 @@ public class RecorderService extends Service {
         runSince = SystemClock.elapsedRealtime();
         h.postDelayed(tick, 5000);
         RecordTileService.refresh(this);
+        WatchSync.push(this, title);
     }
 
     private void goForeground() {
@@ -216,6 +227,7 @@ public class RecorderService extends Service {
         paused = true;
         Store.status(this, currentId, "paused", "");
         updateNote();
+        WatchSync.push(this, title);
     }
 
     private void resume() {
@@ -231,6 +243,24 @@ public class RecorderService extends Service {
         paused = false;
         Store.status(this, currentId, "recording", "");
         updateNote();
+        WatchSync.push(this, title);
+    }
+
+    /** Marks this moment as important; the summary calls it out. */
+    private void bookmark() {
+        if (currentId == null) return;
+        JSONObject m = Store.meta(this, currentId);
+        JSONArray a = m.optJSONArray("bookmarks");
+        if (a == null) a = new JSONArray();
+        a.put(elapsedMs());
+        try {
+            m.put("bookmarks", a);
+        } catch (JSONException ignored) {
+        }
+        Store.saveMeta(this, currentId, m);
+        bookmarks = a.length();
+        updateNote();
+        WatchSync.push(this, title);
     }
 
     /** Stop recording; keep what was captured and (if there is a key) send it off for transcription. */
@@ -255,6 +285,7 @@ public class RecorderService extends Service {
         stopForeground(Service.STOP_FOREGROUND_REMOVE);
         stopSelf();
         RecordTileService.refresh(this);
+        WatchSync.push(this, "");
         if (process && id != null && Prefs.canTranscribe(this)) {
             try {
                 ProcessService.enqueue(this, id);
@@ -285,16 +316,19 @@ public class RecorderService extends Service {
                 new Intent(this, RecorderService.class).setAction(ACT_STOP), fl);
         PendingIntent piPause = PendingIntent.getService(this, 2,
                 new Intent(this, RecorderService.class).setAction(paused ? ACT_RESUME : ACT_PAUSE), fl);
+        PendingIntent piMark = PendingIntent.getService(this, 3,
+                new Intent(this, RecorderService.class).setAction(ACT_BOOKMARK), fl);
         Notification.Builder b = new Notification.Builder(this, Notes.REC)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(paused ? "Recording paused" : "Recording")
-                .setContentText(title)
+                .setContentText(bookmarks > 0 ? title + "  ·  ★ " + bookmarks : title)
                 .setOngoing(true)
                 .setContentIntent(piOpen)
                 .setShowWhen(!paused)
                 .setUsesChronometer(!paused)
                 .setWhen(System.currentTimeMillis() - elapsedMs())
                 .addAction(new Notification.Action.Builder((Icon) null, paused ? "Resume" : "Pause", piPause).build())
+                .addAction(new Notification.Action.Builder((Icon) null, "Bookmark", piMark).build())
                 .addAction(new Notification.Action.Builder((Icon) null, "Stop", piStop).build());
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();
