@@ -41,3 +41,10 @@
 - **Teams page structure used (Dec 2026):** rows `.fui-ChatMessageCompact`, speaker `[data-tid="author"]`, text `[data-tid="closed-caption-text"]` (same selectors as two caption-saver extensions updated Nov/Dec 2026). A row still being written is matched by a shared start (≥ 12 characters or 60 % of the shorter text) with the same speaker; reused rows become new lines.
 - **Check:** jsdom mock: a line growing "We need the" → "…by Friday.", a second speaker, rows reused by a new speaker and by an unrelated line from the first speaker, and a punctuation rewrite gave exactly 4 lines in order; Copy put the transcript on the clipboard.
 - **Engineering calculations:** none.
+
+## 2026-12-20: LocoCaptions auto-save
+
+- **Meeting end:** when no caption rows and no Leave button (`hangup-*` data-tids / `#hangup-button`) have been on the page for 4 s after a meeting with captions, `finishMeeting()` downloads `<title> <date> <time>.txt`, files it under Past, clears the session and starts fresh for the next meeting. Stop does the same.
+- **Past:** localStorage `locoCaptions.history` (Teams origin), newest first, 40 meetings max (oldest dropped, or fewer if storage is full); Save .txt / Copy / Clear past in the panel. A crashed session that isn't continued goes to Past.
+- **Check:** jsdom mock: two lines, then Leave button and rows removed → one download "Pell weekly 2026-12-21 900AM.txt", Past lists it plus the earlier crashed session, session cleared.
+- **Engineering calculations:** none.
