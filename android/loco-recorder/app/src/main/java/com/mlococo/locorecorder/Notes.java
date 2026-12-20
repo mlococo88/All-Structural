@@ -12,6 +12,7 @@ final class Notes {
     static final String REC = "recording";
     static final String PROC = "processing";
     static final String DONE = "done";
+    static final String WATCH = "watch";
 
     private Notes() {}
 
@@ -20,6 +21,11 @@ final class Notes {
         nm.createNotificationChannel(new NotificationChannel(REC, "Recording", NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(PROC, "Transcribing", NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(DONE, "Summaries ready", NotificationManager.IMPORTANCE_DEFAULT));
+        // Silent copy of the recording controls that watches mirror (they skip ongoing notifications).
+        NotificationChannel w = new NotificationChannel(WATCH, "Watch controls", NotificationManager.IMPORTANCE_DEFAULT);
+        w.setSound(null, null);
+        w.enableVibration(false);
+        nm.createNotificationChannel(w);
     }
 
     /** Fallback when the watch asks to record but the app can't open the microphone by itself. */

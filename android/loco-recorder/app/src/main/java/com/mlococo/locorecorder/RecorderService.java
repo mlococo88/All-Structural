@@ -38,6 +38,7 @@ public class RecorderService extends Service {
     static final String ACT_RESUME = "com.mlococo.locorecorder.RESUME";
     static final String ACT_BOOKMARK = "com.mlococo.locorecorder.BOOKMARK";
     private static final int NOTE_ID = 1;
+    private static final int WATCH_NOTE_ID = 5;
     static final long SEG_MS = 10 * 60 * 1000L;
 
     private static volatile String currentId;
@@ -141,6 +142,7 @@ public class RecorderService extends Service {
         }
         runSince = SystemClock.elapsedRealtime();
         h.postDelayed(tick, 5000);
+        updateNote();
         RecordTileService.refresh(this);
         WatchSync.push(this, title);
     }
@@ -283,6 +285,7 @@ public class RecorderService extends Service {
             }
         }
         stopForeground(Service.STOP_FOREGROUND_REMOVE);
+        getSystemService(NotificationManager.class).cancel(WATCH_NOTE_ID);
         stopSelf();
         RecordTileService.refresh(this);
         WatchSync.push(this, "");
@@ -303,9 +306,33 @@ public class RecorderService extends Service {
 
     private void updateNote() {
         try {
-            getSystemService(NotificationManager.class).notify(NOTE_ID, note());
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            nm.notify(NOTE_ID, note());
+            nm.notify(WATCH_NOTE_ID, watchNote());
         } catch (SecurityException ignored) {
         }
+    }
+
+    /** Not ongoing, so the watch shows it, with Pause / Bookmark / Stop buttons. */
+    private Notification watchNote() {
+        int fl = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+        PendingIntent piStop = PendingIntent.getService(this, 11,
+                new Intent(this, RecorderService.class).setAction(ACT_STOP), fl);
+        PendingIntent piPause = PendingIntent.getService(this, 12,
+                new Intent(this, RecorderService.class).setAction(paused ? ACT_RESUME : ACT_PAUSE), fl);
+        PendingIntent piMark = PendingIntent.getService(this, 13,
+                new Intent(this, RecorderService.class).setAction(ACT_BOOKMARK), fl);
+        return new Notification.Builder(this, Notes.WATCH)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(paused ? "LocoRecorder paused" : "LocoRecorder recording")
+                .setContentText(bookmarks > 0 ? title + "  ·  ★ " + bookmarks : title)
+                .setOnlyAlertOnce(true)
+                .setLocalOnly(false)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .addAction(new Notification.Action.Builder((Icon) null, paused ? "Resume" : "Pause", piPause).build())
+                .addAction(new Notification.Action.Builder((Icon) null, "Bookmark", piMark).build())
+                .addAction(new Notification.Action.Builder((Icon) null, "Stop", piStop).build())
+                .build();
     }
 
     private Notification note() {

@@ -28,3 +28,9 @@
 - **Phone side:** `WatchSync.push` writes `/loco/status`; `PhoneWearListener` handles `/loco/cmd` (start opens `QuickRecordActivity` with action `QUICK_START` when "Display over other apps" is allowed, else `Notes.askToStart`). New `RecorderService.ACT_BOOKMARK` (meta `bookmarks`, elapsed ms) and a Bookmark notification action.
 - **Bookmarks in text:** `ProcessService.markBookmarks` inserts `[BOOKMARK]` by time fraction through each part, moved to the next sentence end; prompts ask for a BOOKMARKED MOMENTS section. Checked on host: a bookmark at 0:30 of a 15-minute recording lands after the first sentence of part 1; one at 10:50 lands in part 2 at 1/6 of its text.
 - **Engineering calculations:** none.
+
+## 2026-12-19: watch controls through a notification
+
+- **Why:** installing the watch app by wireless debugging didn't work for the engineer; watches don't mirror the ongoing recording notification.
+- **What:** `RecorderService.watchNote()` posts a second, non-ongoing notification (id 5, silent channel `watch`) with Pause/Resume, Bookmark and Stop; updated with the main one and cancelled when recording stops. The `wear/` watch app stays in the repo but is optional.
+- **Engineering calculations:** none.
