@@ -15499,3 +15499,23 @@ span: L = ½(L₁ + L₂). The pier region stays as before (`region[i]`, the con
 - `tests/baselines/dxf-detc.json`: `RECORD_DXF=1 node tests/engine/run.mjs dxf-detc` on main after #2094. 2 of 1362 entries change:
   `built-in|ltb|144` and `built-in|ltb|222`, the Flexure LTB sketches of two pier-region rows, which print the positive LL+IM moment
   (now with the span's g_M, SHLL-1). Every other drawing identical (entries compared before and after). Header note in the test.
+
+## 2026-12-21 — EXTOWN — An exterior g_M / g_V raised to the interior factor says so, with the girder's own value (display only)
+- **Asked (engineer):** the two-case table showed g_V = 0.5203 for G1 (the interior girder's factor) while its worked steps gave a smaller
+  value; add a note. Cause: the setting "Exterior not less than interior" (`xs.lldf.extMin`) = Yes. No factor or other computed value changes.
+- `engine/lldf.js`: new `ownHow`, `ownOf`, `ownText` (exported), `ownNote`, before the MDSW block.
+  - `compute()` (anchor `if (q.extMin === 'yes')`): `ownOf(m, iM, iV);` before `if (iM > m.gM) { m.gM = iM; …`: keeps `m.own = { M, V }`,
+    for each raised factor `{ g: own value with the skew correction, how: what governs it }`; absent when nothing is raised.
+  - `applyCaseI()` (MassDOT Case I): `delete m.own;` where the Case I factors replace the old ones, then
+    ``ownOf(m, iM, iV, `MassDOT 3.5.3.11 Case I, ${how}`);`` before its raise.
+  - Both `.policy` steps: `note: ownNote(m)` added (before: no note).
+- `ui/loads.js`: new `ownS(m, k)`; `casesCard` and the factor table: `${ownS(m, 'M')}` / `${ownS(m, 'V')}` after g_M / g_V:
+  "raised to interior; own value 0.xxxx (what governs)". Before: the number only.
+- `report/builders.js`: new `ownNt(rows)`, a note under the factor table and under the two-case table.
+- **Provision:** none requires the raise; the setting is an owner or engineer policy. The own value is AASHTO LRFD 10th Ed. Art. 4.6.2.2.2d,
+  4.6.2.2.3b (lever rule, e-factor, rigid cross-section), as before.
+- **Check case** (built-in example, AASHTO, setting Yes, G1, span 1): own g_V = max(1.20 lever 0.7895, e 0.7750(0.9180) = 0.7114, rigid 0.8105)
+  × r_V 1.0497 = 0.8508 (rigid cross-section); interior 0.9180(1.0497) = 0.9636. Shown before and after: g_V = 0.9636; after, with "raised to
+  interior; own value 0.8508 (rigid cross-section)". g_M = 0.8105 > interior 0.7034: not raised, no note.
+- Tests: `tests/engine/sb-ext-own.test.mjs` (every loads fixture: own value = the factor with the setting off), `tests/smoke/steel-bridge-ext-own.mjs`.
+- Saved data: none.

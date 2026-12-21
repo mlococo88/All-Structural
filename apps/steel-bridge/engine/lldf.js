@@ -125,8 +125,8 @@
         members.push(member(ppOf(j), geo, Kgv, skj, j, mw)); members[j].steps = mw.steps;
         members[j].rV = skj.scfV; members[j].rVg = skj.scfV; }   // N3 (2026-11-23): the shear skew correction r_V contained in fatV (rV) and in gV (rVg), for the taper along the girder (engine/analysis.js)
       if (q.extMin === 'yes') { const ints = members.filter(m => m.type === 'int'); if (ints.length) { const iM = Math.max(...ints.map(m => m.gM)), iV = Math.max(...ints.map(m => m.gV));
-        members.filter(m => m.type === 'ext').forEach(m => { if (iM > m.gM) { m.gM = iM; m.policyM = true; } if (iV > m.gV) { m.gV = iV; m.policyV = true; m.rVg = ints.find(t => t.gV === iV).rV; } if (m.policyM || m.policyV) { m.method += ', raised to interior (policy)';
-          m.steps.push(St().step({ id: `df.${rg.id}.G${m.j + 1}.policy`, label: `${m.label}: exterior factors not less than the interior (owner / engineer policy)`, sym: 'g_{M}, g_{V}', eq: '\\max(g_{ext}, g_{int})', sub: '', value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4 })); } }); } }
+        members.filter(m => m.type === 'ext').forEach(m => { ownOf(m, iM, iV); if (iM > m.gM) { m.gM = iM; m.policyM = true; } if (iV > m.gV) { m.gV = iV; m.policyV = true; m.rVg = ints.find(t => t.gV === iV).rV; } if (m.policyM || m.policyV) { m.method += ', raised to interior (policy)';
+          m.steps.push(St().step({ id: `df.${rg.id}.G${m.j + 1}.policy`, label: `${m.label}: exterior factors not less than the interior (owner / engineer policy)`, sym: 'g_{M}, g_{V}', eq: '\\max(g_{ext}, g_{int})', sub: '', value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4, note: ownNote(m) })); } }); } }
       const lev = members.map((m, j) => leverAll(ppOf(j), geo, j)), mD = MPF(geo.NL), gDef = geo.NL * mD / q.Nb;
       w.add({ id: 'gDef', label: `${rg.label}: deflection distribution factor (all lanes loaded, all girders equal)`, sym: 'g_{\\Delta}', eq: '\\frac{N_{L}m}{N_{b}}', sub: `\\frac{${geo.NL}(${n2(mD)})}{${q.Nb}}`, value: gDef, unit: '', d: 4, ref: `${ED} Art. 2.5.2.6.2` });
       // N3 (2026-11-23, engineer's decision): the extent of the shear skew correction along the girder. 'taper' (q.skewVx): the correction is
@@ -141,6 +141,21 @@
     const geo0 = regions.length ? regions[0].geo : geometry({ ...base, L: 1, skewM: 0, skewV: 0 });
     return { regions, geo: geo0, steps: geometrySteps(base, geo0) };
   }
+
+  /* EXTOWN (engineer 2026-12-21; display only): the setting "Exterior not less than interior" replaces an exterior girder's factor by the interior
+     one, so the table showed the interior value without saying so. ownOf(m, iM, iV, how): called before the raise: m.own = { M, V }, for each
+     factor that will be raised { g: the girder's own factor (with the skew correction), how: what governs it }; how: given for MassDOT Case I.
+     ownText(m, k): the note beside g_M ('M') or g_V ('V'), '' when not raised. ownNote(m): the note of the policy step (tab and report). */
+  function ownHow(m, k) {
+    const a = k === 'M' ? m.r.mom1 : m.r.shr1, b = k === 'M' ? m.r.mom2 : m.r.shr2, e = k === 'M' ? m.mE : m.vE;
+    return a >= b ? 'lever rule, one lane' : m.rig.g > e ? 'rigid cross-section' : !m.alt ? 'e-factor' : k === 'M' && !/S > 16/.test(m.alt.why) ? 'N_b = 3: lesser of e-factor and lever rule' : 'lever rule, two or more lanes';
+  }
+  function ownOf(m, iM, iV, how) {
+    const o = {}; if (iM > m.gM) o.M = { g: m.gM, how: how || ownHow(m, 'M') }; if (iV > m.gV) o.V = { g: m.gV, how: how || ownHow(m, 'V') };
+    if (o.M || o.V) m.own = o;
+  }
+  const ownText = (m, k) => (m.own && m.own[k] ? `raised to interior; own value ${n4(m.own[k].g)} (${m.own[k].how})` : '');
+  const ownNote = m => `${['M', 'V'].filter(k => m.own && m.own[k]).map(k => `g_${k} = ${n4(k === 'M' ? m.gM : m.gV)} is the interior girder's factor: ${m.label}'s own g_${k} = ${n4(m.own[k].g)} (${m.own[k].how}) is smaller and is raised to it.`).join(' ')} From the setting "Exterior not less than interior" = Yes (Loads & LLDF inputs), an owner or engineer policy, not an AASHTO requirement.`;
 
   /* MDSW (engineer's decision 2026-12-15; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case I, exterior sidewalk beam, the same
      method as lldf.html (LLMD I6, its anchor "LLMD (2026-12-01, I6)"): the HL-93 live load to the beam by the lever rule or the pile-cap
@@ -172,7 +187,7 @@
         c.rg.forEach(t => m.steps.push(St().step({ id: `${id}.R${t.n}`, label: `${m.label}: MassDOT Case I, pile cap (rigid cross-section), ${t.n} lane${t.n > 1 ? 's' : ''}${ped}`, sym: 'mR', eq: 'm\\left(\\frac{N_{L}}{N_{b}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)',
           sub: `${n2(t.m)}\\left(\\frac{${t.n}}{${Nb}} + \\frac{${n3(c.rig.Xext)}(${n3(t.sumE)})}{${n2(c.rig.sumX2)}}\\right)`, value: t.g, unit: '', d: 4, ref: `${ref}; ${ED} Eq. C4.6.2.2.2d-1` })));
         const g = c.best.g, how = c.best.N ? `lever rule, ${c.best.N} truck${c.best.N > 1 ? 's' : ''}` : `pile cap, ${c.best.n} lane${c.best.n > 1 ? 's' : ''}`;
-        m.gM = g * rM; m.gV = g * rV; m.rVg = rV; m.policyM = false; m.policyV = false;
+        m.gM = g * rM; m.gV = g * rV; m.rVg = rV; m.policyM = false; m.policyV = false; delete m.own;
         m.method = `MassDOT 3.5.3.11 Case I (${how}${c.ped ? ' + PL' : ''})`; m.mdCaseI = { ...c, before };
         m.steps.push(St().step({ id: `${id}.g`, label: `${m.label}: MassDOT 3.5.3.11 Case I distribution factors (exterior sidewalk beam): the largest m·R, with the skew corrections`, sym: 'g_{M},\\ g_{V}', eq: '\\max(mR)\\,r_{M},\\ \\max(mR)\\,r_{V}',
           sub: `${n4(g)}(${n4(rM)}),\\ ${n4(g)}(${n4(rV)})`, value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4, ref,
@@ -182,9 +197,10 @@
           m.steps[i] = St().step({ id: old.id, label: `${m.label}: ${k === 'M' ? 'moment' : 'shear'} distribution factor used, MassDOT 3.5.3.11 Case I (exterior sidewalk beam)`, sym: `g_{${k}}`, eq: `\\max(mR)\\,r_{${k}}`, sub: `${n4(g)}(${n4(r)})`, value: v, unit: '', d: 4, ref,
             note: `Governs: ${how}${c.ped ? ', the pedestrian load as one more lane for m' : ''} (step ${id}.g, the trials above it). Replaces the AASHTO 4.6.2.2 value ${n4(k === 'M' ? before.gM : before.gV)} (${before.method}).` }); });
         if (extMin === 'yes' && ints.length) { const iM = Math.max(...ints.map(t => t.gM)), iV = Math.max(...ints.map(t => t.gV));
+          ownOf(m, iM, iV, `MassDOT 3.5.3.11 Case I, ${how}`);
           if (iM > m.gM) { m.gM = iM; m.policyM = true; } if (iV > m.gV) { m.gV = iV; m.policyV = true; m.rVg = ints.find(t => t.gV === iV).rV; }
           if (m.policyM || m.policyV) { m.method += ', raised to interior (policy)';
-            m.steps.push(St().step({ id: `${id}.policy`, label: `${m.label}: Case I factors not less than the interior (owner / engineer policy)`, sym: 'g_{M}, g_{V}', eq: '\\max(g_{ext}, g_{int})', sub: '', value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4 })); } }
+            m.steps.push(St().step({ id: `${id}.policy`, label: `${m.label}: Case I factors not less than the interior (owner / engineer policy)`, sym: 'g_{M}, g_{V}', eq: '\\max(g_{ext}, g_{int})', sub: '', value: `${n4(m.gM)}, ${n4(m.gV)}`, unit: '', d: 4, note: ownNote(m) })); } }
         done.push({ region: rg.id, j }); }); });
     return done;
   }
@@ -237,5 +253,5 @@
     return out;
   }
 
-  window.SBDLldf = { MPF, RANGE, SIMPLE, geometry, typeOf, spacingOf, momentSkew, skew, emp, leverC, lever, leverAll, leverMulti, rigid, member, Kg, compute, caseI, applyCaseI, caseII, ranges, regions };   // MDSW: caseI, applyCaseI; MDSW2: caseII
+  window.SBDLldf = { MPF, RANGE, SIMPLE, geometry, typeOf, spacingOf, momentSkew, skew, emp, leverC, lever, leverAll, leverMulti, rigid, member, Kg, compute, caseI, applyCaseI, caseII, ranges, regions, ownText };   // MDSW: caseI, applyCaseI; MDSW2: caseII
 })();
