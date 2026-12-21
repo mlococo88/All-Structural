@@ -15519,3 +15519,10 @@ span: L = ½(L₁ + L₂). The pier region stays as before (`region[i]`, the con
   interior; own value 0.8508 (rigid cross-section)". g_M = 0.8105 > interior 0.7034: not raised, no note.
 - Tests: `tests/engine/sb-ext-own.test.mjs` (every loads fixture: own value = the factor with the setting off), `tests/smoke/steel-bridge-ext-own.mjs`.
 - Saved data: none.
+
+## 2026-12-21 — SHLL-A, SHLL-C — Skew coefficient c_1 with the girder's own S; one design lane takes the one-lane factors only [CALC]
+- The calculation, provisions, before / after and check cases: fixlog/shared-lldf.md, same date and IDs.
+- `engine/lldf.js`: `rMs` (r_M per girder) to the skew steps on unequal bays; `applyCaseI`: r_M = `(m.sk || rg.sk).scfM` (MassDOT 3.5.3.11
+  Case I, the sidewalk beam's own S); `ownHow`: one lane. `engine/sheets.js`, `ui/analysis.js`: the r_M shown is the girder's. `ui/loads.js`:
+  topic "Skew reduction and correction" takes the girder's `c1`, `scfM`; two notes in the Basis list; `report/builders.js`: the same note.
+- Saved data: none.

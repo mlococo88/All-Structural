@@ -239,3 +239,10 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Change (`TOOLS.sbridge`, anchor `// re-baselined on its own 2026-12-17 (SHLL-1`):** `base: '8a2ea89bdd'` (was `'6a11c8e3'`), the SHLL-1 code
   commit; the PR is merged with a merge commit so the commit stays in main's history. No change to the readout.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.
+
+## 2026-12-21 — SHLL-A, SHLL-C (Steel Bridge) — RLI16: sbridge part, the two new basis notes left out (tests only)
+- **Why:** the Loads & LLDF tab's Basis list says two new things (c_1 with each girder's own S; one design lane), absent at BASE 8a2ea89bdd. The
+  results compared do not change: the built-in and custom projects have skews under 30° and three design lanes.
+- **Change (`TOOLS.sbridge`):** before reading the Loads tab, `#ld-c1s` and `#ld-nl1` are removed, anchor `// SHLL-A, SHLL-C (2026-12-21)`.
+  Every number and all other text are compared as before.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.

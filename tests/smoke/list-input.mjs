@@ -478,6 +478,8 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
     for (const t of ['sec', 'loads', 'an']) { await p.click(`#tabBar [data-otab="${t}"]`); await p.waitForTimeout(1500);
       // LGSYNC (#2088, 2026-12-16): B's Loads tab opens on the girder bar's line (the interior type's design line G2), BASE's on G1: both read G2
       if (t === 'loads' && await p.$('#o_lg')) { await p.selectOption('#o_lg', '1'); await p.waitForTimeout(1500); }
+      // SHLL-A, SHLL-C (2026-12-21): the two added basis notes, absent at BASE, left out with the line break before the new list item
+      if (t === 'loads') await p.evaluate(() => { const c = document.querySelector('#ld-c1s'), n = document.querySelector('#ld-nl1'); if (c) c.remove(); if (n) { if (n.previousSibling && n.previousSibling.nodeType === 3) n.previousSibling.remove(); n.remove(); } });
       // INCL (2026-12-01, #1759): the "Includes:" lines (.an-incl) added under each Analysis table and graph and the Shears chart title made to
       // match the Moments one are display text only (fixlog/shared-list-input.md, RLI4): left out of the readout so that A (no such lines) and B compare
       out[t] = await p.evaluate(() => { const k = document.getElementById('out').cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,input,select,textarea,.unit,.an-incl').forEach(x => x.remove());

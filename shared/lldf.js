@@ -186,6 +186,16 @@ function skewFactors(p,geo,Kg){
   }
   return {active:false,scfM:1,scfV:1,c1:0,thU:0,th:0,tan:0,thV:0,thVU:0,tanV:0,kind:"none"};
 }
+/* SHLL-A (engineer 2026-12-18; CLAUDE.md §4): the skew coefficient c_1 of Table 4.6.2.2.2e-1 (types a, e, k) with the girder's OWN spacing S
+   (memberSpacing, the S of its Table 4.6.2.2.2b-1 equations), in every app. Was: S_avg of the bridge for every girder (skewFactors). The same
+   with equal bays; also with p.spacingBasis "avg". r_V (Table 4.6.2.2.3c-1) has no S for these types; types b, c take their own S already.
+   Returns the skew record of girder j: `skew` itself when nothing changes, else a copy with c1, scfM and S. */
+function memberSkew(p,geo,Kg,skew,j){
+  if(!skew||!skew.active||skew.kind!=="beamslab"||!(skew.thU>=30)) return skew;
+  const S=memberSpacing(p,j); if(Math.abs(S-geo.Savg)<1e-9) return skew;
+  const c1=0.25*(p.kgSimple?kgSimpleOf(p).c1:Math.pow(Kg/(12*p.L*Math.pow(p.ts,3)),0.25))*Math.pow(S/p.L,0.5);
+  return {...skew,c1,scfM:1-c1*Math.pow(skew.tan,1.5),S};
+}
 function boxDF(p,geo){
   const b=p.boxB, I=p.boxI, J=p.boxJ, L=p.L, Nb=p.Nb;
   const k=Math.max(1.5,2.5*Math.pow(Nb,-0.2)), IJ=I/J;
@@ -286,8 +296,14 @@ function memberDF(p,geo,Kg,skew,j){
   const u=memberDF0({...p,pedLane:false},geo,Kg,skew,j);
   return {...md,fatM:u.fatM,fatV:u.fatV,...(u.fatOneM!==undefined?{fatOneM:u.fatOneM,fatOneV:u.fatOneV,fatNote:u.fatNote}:{}),pedLane:true,u};
 }
-function memberDF0(p,geo,Kg,skew,j){
+/* NL1 (SHLL-C, engineer 2026-12-18; PS Bridge since 2026-12-01; CLAUDE.md §4): a roadway of one design lane (N_L = 1, Art. 3.6.1.1.1) takes the
+   one-lane factors only: a second lane cannot be loaded, so the two-or-more-lanes equations (and e times them) do not govern (the one-lane
+   columns of Tables 4.6.2.2.2b-1 … 3b-1, 4.6.2.3-1; the exterior beam-slab girder: the larger of the lever rule and the rigid section, one
+   lane each). The record keeps the two-lane values (r.mom2, mE, …), not used, and has nl1: true. */
+function memberDF0(p,geo,Kg,skewB,j){
   const type=memberType(p,j), S=memberSpacing(p,j), label="B"+(j+1);
+  const skew=memberSkew(p,geo,Kg,skewB,j);   // SHLL-A: this girder's own S in c_1
+  const nl1=geo.NL===1, N1=nl1?{nl1:true}:{}, big=(one,two)=>nl1?one:Math.max(one,two);
   const fat=(one)=>typeof one==="number"?one/1.2:null;   // fatigue: strip MPF=1.2 from one-lane value (C3.6.1.1.2)
 
   if(BEAM_SLAB.has(p.type)){
@@ -311,7 +327,7 @@ function memberDF0(p,geo,Kg,skew,j){
         shr1=lv1?lv1.df:shr1; shr2=lv2?lv2.df:shr2;
       }
       mom1*=skew.scfM; mom2*=skew.scfM; shr1*=skew.scfV; shr2*=skew.scfV;
-      return {j,label,type,S,emp,n3info,tooWide,lvUsed,r:{mom1,mom2,shr1,shr2},gM:Math.max(mom1,mom2),gV:Math.max(shr1,shr2),
+      return {j,label,type,S,...N1,sk:skew,emp,n3info,tooWide,lvUsed,r:{mom1,mom2,shr1,shr2},gM:big(mom1,mom2),gV:big(shr1,shr2),
         fatM:fat(mom1),fatV:fat(shr1),method:tooWide?"lever (S>16)":(n3?"Nb=3: eqn/lever":"empirical")};
     }
     const side=(j===0)?"L":"R", de0=(side==="L")?geo.deL:geo.deR, bay=(side==="L")?p.spacings[0]:p.spacings[p.spacings.length-1];
@@ -328,14 +344,14 @@ function memberDF0(p,geo,Kg,skew,j){
     // still applies (and may govern) when the spacing is out of range.
     const rig=rigidMethod(p,geo,side);
     const l1=lever1?lever1.df:0;
-    const momExt1=l1*skew.scfM, momExt2=Math.max(mE,rig.g)*skew.scfM;
-    const shrExt1=l1*skew.scfV, shrExt2=Math.max(vE,rig.g)*skew.scfV;
-    const base=(momExt1>=momExt2?"lever (1 ln)":(rig.g>mE?"rigid":"e-factor"));
+    const momExt1=l1*skew.scfM, momExt2=(nl1?rig.g:Math.max(mE,rig.g))*skew.scfM;
+    const shrExt1=l1*skew.scfV, shrExt2=(nl1?rig.g:Math.max(vE,rig.g))*skew.scfV;
+    const base=(momExt1>=momExt2?"lever (1 ln)":(nl1||rig.g>mE?"rigid":"e-factor"));
     // Fatigue (one truck): the exterior DF may not be less than the rigid-section value
     // (4.6.2.2.2d), so the one-lane basis is the larger of lever rule and rigid method, n_L = 1.
     const rig1=(rig.trials&&rig.trials.length)?rig.trials[0].g:0, fat1=Math.max(l1,rig1);
     const fatOneM=fat1*skew.scfM, fatOneV=fat1*skew.scfV;
-    return {j,label,type,S,de,side,bay,emp,lever1,eM,eV,mE,vE,rig,n3info,tooWide,lvUsed,
+    return {j,label,type,S,...N1,sk:skew,de,side,bay,emp,lever1,eM,eV,mE,vE,rig,n3info,tooWide,lvUsed,
       r:{momExt1,momExt2,shrExt1,shrExt2},gM:Math.max(momExt1,momExt2),gV:Math.max(shrExt1,shrExt2),
       fatM:fat(fatOneM),fatV:fat(fatOneV),fatOneM,fatOneV,
       fatNote:(rig1>l1+1e-9)?`One-lane basis = rigid method with one lane loaded (${f3(rig1)}), which exceeds the one-lane lever rule (${f3(l1)}); the exterior DF may not be less than the rigid-section value (4.6.2.2.2d)`:"",
@@ -346,7 +362,7 @@ function memberDF0(p,geo,Kg,skew,j){
     const bx=boxDF(p,geo), b=p.boxB;
     if(type==="int"){
       const mom1=bx.mom1*skew.scfM, mom2=bx.mom2*skew.scfM, shr1=bx.shr1*skew.scfV, shr2=bx.shr2*skew.scfV;
-      return {j,label,type,S,bx,r:{mom1,mom2,shr1,shr2},gM:Math.max(mom1,mom2),gV:Math.max(shr1,shr2),
+      return {j,label,type,S,...N1,bx,r:{mom1,mom2,shr1,shr2},gM:big(mom1,mom2),gV:big(shr1,shr2),
         fatM:fat(mom1),fatV:fat(shr1),method:"box eqn (f/g)"};
     }
     // d_e above the 2.0 ft range limit is NOT clamped (the clamp lowered e: unconservative); the
@@ -358,9 +374,9 @@ function memberDF0(p,geo,Kg,skew,j){
     const inV=(de+b/12-2.0)/40, eV2=Math.max(1.0, inV>0?1+Math.sqrt(inV):1.0);
     const capV=Math.min(48/b,1.0);
     const vExt1=eV1*bx.shr1*skew.scfV, vExt2=capV*eV2*bx.shr2*skew.scfV;
-    return {j,label,type,S,de,side,bx,eM1,eM2,eV1,eV2,capV,inV,
+    return {j,label,type,S,...N1,de,side,bx,eM1,eM2,eV1,eV2,capV,inV,
       r:{momExt1:mExt1,momExt2:mExt2,shrExt1:vExt1,shrExt2:vExt2},
-      gM:Math.max(mExt1,mExt2),gV:Math.max(vExt1,vExt2),
+      gM:big(mExt1,mExt2),gV:big(vExt1,vExt2),
       fatM:fat(mExt1),fatV:fat(vExt1),method:"e-factor (f/g)"};
   }
 
@@ -373,7 +389,7 @@ function memberDF0(p,geo,Kg,skew,j){
         mom1=shr1=(lv1?lv1.df:0); mom2=shr2=(lv2?lv2.df:0); }
       else { mom1=sp.mom1; mom2=sp.mom2; shr1=sp.shr1; shr2=sp.shr2; }
       mom1*=skew.scfM; mom2*=skew.scfM; shr1*=fV; shr2*=fV;
-      return {j,label,type,S,sp,fV,tooWide,lvUsed,r:{mom1,mom2,shr1,shr2},gM:Math.max(mom1,mom2),gV:Math.max(shr1,shr2),
+      return {j,label,type,S,...N1,sp,fV,tooWide,lvUsed,r:{mom1,mom2,shr1,shr2},gM:big(mom1,mom2),gV:big(shr1,shr2),
         fatM:fat(mom1),fatV:fat(shr1),method:tooWide?"lever (S>18)":"spread box eqn"};
     }
     // lower limit 0 kept (raises e); no upper clamp at 4.5 ft (extrapolated; the clamp lowered e)
@@ -384,8 +400,8 @@ function memberDF0(p,geo,Kg,skew,j){
     if(tooWide){ lv2=leverMulti(p,geo,j); mE=lv2?lv2.df:0; vE=lv2?lv2.df:0; }
     else { mE=eM*sp.mom2; vE=eV*sp.shr2; }
     const momExt1=l1*skew.scfM, momExt2=mE*skew.scfM, shrExt1=l1*fV, shrExt2=vE*fV;
-    return {j,label,type,S,de,side,sp,fV,tooWide,lever1,eM,eV,mE,vE,
-      r:{momExt1,momExt2,shrExt1,shrExt2},gM:Math.max(momExt1,momExt2),gV:Math.max(shrExt1,shrExt2),
+    return {j,label,type,S,...N1,de,side,sp,fV,tooWide,lever1,eM,eV,mE,vE,
+      r:{momExt1,momExt2,shrExt1,shrExt2},gM:big(momExt1,momExt2),gV:big(shrExt1,shrExt2),
       fatM:fat(momExt1),fatV:fat(shrExt1),method:tooWide?"lever (S>18)":"e-factor (b/c)"};
   }
 
@@ -395,7 +411,7 @@ function memberDF0(p,geo,Kg,skew,j){
     const fVint=skew.active?1.0+(0.042+12.0*p.L/(420.0*p.depth))*skew.tanV:1.0; // first interior web
     if(type==="int"){
       const mom1=mc.mom1*skew.scfM, mom2=mc.mom2*skew.scfM, shr1=mc.shr1*fVint, shr2=mc.shr2*fVint;
-      return {j,label,type,S,mc,fV:fVint,r:{mom1,mom2,shr1,shr2},gM:Math.max(mom1,mom2),gV:Math.max(shr1,shr2),
+      return {j,label,type,S,...N1,mc,fV:fVint,r:{mom1,mom2,shr1,shr2},gM:big(mom1,mom2),gV:big(shr1,shr2),
         fatM:fat(mom1),fatV:fat(shr1),method:"multicell eqn"};
     }
     // lower limit −2.0 kept (raises e); no upper clamp at 5.0 ft (extrapolated; the clamp lowered e)
@@ -407,8 +423,8 @@ function memberDF0(p,geo,Kg,skew,j){
     const eV=0.64+de/12.5, vE=eV*mc.shr2;
     const momExt1=gWe*skew.scfM, momExt2=gWe*skew.scfM;
     const shrExt1=l1*fVext, shrExt2=vE*fVext;
-    return {j,label,type,S,de,side,mc,We,gWe,fV:fVext,lever1,eV,vE,
-      r:{momExt1,momExt2,shrExt1,shrExt2},gM:Math.max(momExt1,momExt2),gV:Math.max(shrExt1,shrExt2),
+    return {j,label,type,S,...N1,de,side,mc,We,gWe,fV:fVext,lever1,eV,vE,
+      r:{momExt1,momExt2,shrExt1,shrExt2},gM:big(momExt1,momExt2),gV:big(shrExt1,shrExt2),
       /* LLDF-D (2026-11-01, engineer's decision; was LLRP-O2): the fatigue moment factor removes the 1.2 multiple presence factor from the
          one-lane value W_e/14 x r_M, as every other factor here (AASHTO LRFD 10th Ed. Art. 3.6.1.4.3b). Was: fatM = gWe*skew.scfM. */
       fatM:fat(gWe*skew.scfM),fatV:fat(shrExt1),method:"We/14 + e-factor"};
@@ -423,7 +439,7 @@ function memberDF0(p,geo,Kg,skew,j){
   const L1=Math.min(p.L,60), W1s=Math.min(geo.Wdeck,30), W1m=Math.min(geo.Wdeck,60);
   const Es=10+5*Math.sqrt(L1*W1s), Em=Math.min(84+1.44*Math.sqrt(L1*W1m),12*geo.Wdeck/Math.max(1,geo.NL));
   const dS=12/Es, dM=12/Em;
-  return {j,label,type,S,gM:Math.max(dS,dM),gV:Math.max(dS,dM),fatM:fat(dS),fatV:fat(dS),
+  return {j,label,type,S,...N1,gM:big(dS,dM),gV:big(dS,dM),fatM:fat(dS),fatV:fat(dS),
     method:"strip",r:{dS,dM,Es,Em}};
 }
 
@@ -536,13 +552,20 @@ const STEPS=(function(){
     w.add({ id: 'deR', label: 'Distance d_e, right exterior girder web to the traffic face', sym: 'd_{e,R}', eq: 'o_{R} - r_{R}', sub: `${n2(p.OR)} - ${n2(p.rR)}`, value: geo.deR, unit: 'ft', d: 2, ref: `${ED} Table 4.6.2.2.2d-1` });
     w.add({ id: 'sumX2', label: 'Sum of the squared girder offsets from the girder-group centroid', sym: '\\sum x^{2}', eq: '\\sum (x_{i} - \\bar{x})^{2}', sub: geo.xrel.map(x => `(${n2(x)})^{2}`).join(' + '), value: geo.sumX2, unit: 'ft^{2}', d: 2, ref: `${ED} Eq. C4.6.2.2.2d-1` });
   }
-  function skew(w, p, sk, Kg) {
+  /* skewM(w, p, sk, Kg, S): c_1 and r_M of the beam-slab types with the spacing S (p: { simple, simpleType, L, ts }) */
+  function skewM(w, p, sk, Kg, S) {
     const kt = p.simple ? `${(KG_SIMPLE_BY[p.simpleType] || KG_SIMPLE).c1}` : `\\left(\\frac{${g0(Kg)}}{12(${n2(p.L)})(${n2(p.ts)})^{3}}\\right)^{0.25}`;
+    w.add({ id: 'c1', label: 'Skew coefficient c_1 for moment', sym: 'c_{1}', eq: '0.25\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}', sub: `0.25${kt}\\left(\\frac{${n3(S)}}{${n2(p.L)}}\\right)^{0.5}`, value: sk.c1, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1` });
+    w.add({ id: 'scfM', label: 'Skew reduction factor for moment', sym: 'r_{M}', eq: '1 - c_{1}(\\tan\\theta)^{1.5}', sub: `1 - ${n4(sk.c1)}(\\tan ${n2(sk.thU)}^{\\circ})^{1.5}`, value: sk.scfM, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1`, note: sk.th > 60 ? 'θ > 60°: θ = 60° used.' : '' });
+  }
+  /* skew(...): p.rMs (SHLL-A, optional): r_M of each girder when the bays are unequal: c_1 takes each girder's own S and is worked in its steps */
+  function skew(w, p, sk, Kg) {
     if (sk.noRed) w.add({ id: 'noRed', label: p.pier ? 'An adjacent span\'s support lines differ by more than 10°: no moment skew reduction for this pier region' : 'Support lines of this span differ by more than 10°: no moment skew reduction', sym: '|\\theta_{A} - \\theta_{B}|', eq: '', sub: '', value: sk.dTh, unit: 'deg', d: 2, ref: `${ED} Art. 4.6.2.2.2e`,
       note: `The smaller skew θ = ${n2(sk.thMin)}° is not used for the moment (engineer's decisions 2026-10-29: per span; a pier region if either adjacent span differs).` });
     if (Math.min(sk.thM, 60) >= 30) {
-      w.add({ id: 'c1', label: 'Skew coefficient c_1 for moment', sym: 'c_{1}', eq: '0.25\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}', sub: `0.25${kt}\\left(\\frac{${n3(p.geoSavg)}}{${n2(p.L)}}\\right)^{0.5}`, value: sk.c1, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1` });
-      w.add({ id: 'scfM', label: 'Skew reduction factor for moment', sym: 'r_{M}', eq: '1 - c_{1}(\\tan\\theta)^{1.5}', sub: `1 - ${n4(sk.c1)}(\\tan ${n2(Math.min(sk.thM, 60))}^{\\circ})^{1.5}`, value: sk.scfM, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1`, note: sk.thM > 60 ? 'θ > 60°: θ = 60° used.' : '' });
+      if (p.rMs) w.add({ id: 'scfM', label: `Skew reduction factor for moment, girders ${p.rMs.map((x, i) => `${p.pre || 'G'}${i + 1}`).join(', ')}`, sym: 'r_{M}', eq: '1 - c_{1}(\\tan\\theta)^{1.5},\\quad c_{1} = 0.25\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}', sub: '', value: p.rMs.map(n4).join(', '), unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1`,
+        note: 'Unequal bays: c_1 takes each girder\'s own spacing S (interior: average of its two adjacent bays; exterior: its adjacent bay), as its distribution factor equations. Worked in each girder\'s steps.' });
+      else skewM(w, p, sk, Kg, p.geoSavg);
     } else w.add({ id: 'scfM', label: 'Skew reduction factor for moment', sym: 'r_{M}', eq: '1.0', sub: '', value: sk.scfM, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2e-1`, note: sk.noRed ? 'No reduction (Art. 4.6.2.2.2e).' : `θ = ${n2(sk.thM)}° < 30°: no reduction.` });
     if (Math.min(sk.thV, 60) > 0) {
       const vt = p.simple ? `${(KG_SIMPLE_BY[p.simpleType] || KG_SIMPLE).v}` : `\\left(\\frac{12(${n2(p.L)})(${n2(p.ts)})^{3}}{${g0(Kg)}}\\right)^{0.3}`;
@@ -568,15 +591,18 @@ const STEPS=(function(){
     });
     w.add({ id: 'rig', label: 'Rigid cross-section, governing', sym: 'g_{rigid}', eq: '\\max(g)', sub: rig.trials.map(t => n4(t.g)).join(',\\ '), value: rig.g, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d`, note: `${rig.nLoaded} lane${rig.nLoaded > 1 ? 's' : ''} loaded governs.` });
   }
-  function member(q, geo, Kg, sk, j, w, opt) {
-    const md = memberDF(q, geo, Kg, sk, j), type = md.type, S = md.S, label = ((opt && opt.prefix) || 'G') + (j + 1), e = md.emp, n3b = q.Nb === 3, tooWide = !!md.tooWide;
-    if (w) { w.add({ id: 'S', label: q.spacingBasis === 'avg' ? 'Girder spacing (average of all bays, S_avg)' : (type === 'int' ? 'Girder spacing (average of the two adjacent bays)' : 'Girder spacing (the adjacent bay)'), sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 }); emp(w, e, S, q.L, q.ts, Kg, q.kgSimple ? (q.kgSimpleType || true) : false); }
+  const NL1T = 'One design lane (N_L = 1, Art. 3.6.1.1.1): a second lane cannot be loaded, so only the one-lane factors are used.';   // SHLL-C
+  function member(q, geo, Kg, sk0, j, w, opt) {
+    const md = memberDF(q, geo, Kg, sk0, j), sk = md.sk || sk0,   // SHLL-A: this girder's own r_M
+      N1 = md.nl1 ? { nl1: true } : {}, type = md.type, S = md.S, label = ((opt && opt.prefix) || 'G') + (j + 1), e = md.emp, n3b = q.Nb === 3, tooWide = !!md.tooWide;
+    if (w) { w.add({ id: 'S', label: q.spacingBasis === 'avg' ? 'Girder spacing (average of all bays, S_avg)' : (type === 'int' ? 'Girder spacing (average of the two adjacent bays)' : 'Girder spacing (the adjacent bay)'), sym: 'S', eq: '', sub: '', value: S, unit: 'ft', d: 3 }); emp(w, e, S, q.L, q.ts, Kg, q.kgSimple ? (q.kgSimpleType || true) : false);
+      if (sk.S != null) skewM(w, { simple: !!q.kgSimple, simpleType: q.kgSimpleType, L: q.L, ts: q.ts }, sk, Kg, sk.S); }
     if (type === 'int') {
       const lv = md.lvUsed || md.n3info, alt = lv ? { l1: withC(q, geo, j, lv.lv1), l2: withC(q, geo, j, lv.lv2), why: tooWide ? 'S > 16 ft: lever rule' : 'N_b = 3: moment lesser of equation and lever rule; shear by lever rule' } : null;
       let mom1 = e.mom1, mom2 = e.mom2, shr1 = e.shr1, shr2 = e.shr2;   // the factors before the skew factors (as memberDF forms them)
       if (tooWide) { mom1 = shr1 = alt.l1 ? alt.l1.df : 0; mom2 = shr2 = alt.l2 ? alt.l2.df : 0; }
       else if (n3b) { mom1 = Math.min(mom1, alt.l1 ? alt.l1.df : mom1); mom2 = Math.min(mom2, alt.l2 ? alt.l2.df : mom2); shr1 = alt.l1 ? alt.l1.df : shr1; shr2 = alt.l2 ? alt.l2.df : shr2; }
-      const o = { j, label, type, S, emp: e, alt, r: { ...md.r }, gM: md.gM, gV: md.gV, fatM: md.fatM, fatV: md.fatV, method: tooWide ? 'lever rule (S > 16 ft)' : n3b ? 'N_b = 3 rules' : 'equations',
+      const o = { j, label, type, S, ...N1, sk, emp: e, alt, r: { ...md.r }, gM: md.gM, gV: md.gV, fatM: md.fatM, fatV: md.fatV, method: tooWide ? 'lever rule (S > 16 ft)' : n3b ? 'N_b = 3 rules' : 'equations',
         ...(md.u ? { pedLane: true, fr1: { mom1: md.u.r.mom1, shr1: md.u.r.shr1 } } : {}) };   // PEDM: the fatigue factors without the pedestrian lane
       if (w) memberSteps(w, o, sk, alt, mom1, mom2, shr1, shr2);
       return o;
@@ -585,8 +611,8 @@ const STEPS=(function(){
     const alt = lv ? { l2: withC(q, geo, j, lv.lv2), why: tooWide ? 'S > 16 ft: lever rule' : 'N_b = 3' } : null;
     const r = { mom1: md.r.momExt1, mom2: md.r.momExt2, shr1: md.r.shrExt1, shr2: md.r.shrExt2 }, rig = md.rig;
     const U = md.u || md, l1 = U.lever1 ? U.lever1.df : 0, rig1 = U.rig.trials && U.rig.trials.length ? U.rig.trials[0].g : 0;   // PEDM: fatigue without the pedestrian lane (U = md otherwise)
-    const base = r.mom1 >= r.mom2 ? 'lever rule, one lane' : rig.g > md.mE ? 'rigid cross-section' : 'e-factor';
-    const o = { j, label, type, S, side, de0, de: md.de, emp: e, lever1: withC(q, geo, j, md.lever1), eM: md.eM, eV: md.eV, mE: md.mE, vE: md.vE, rig, alt, r, gM: md.gM, gV: md.gV,
+    const base = r.mom1 >= r.mom2 ? 'lever rule, one lane' : md.nl1 || rig.g > md.mE ? 'rigid cross-section' : 'e-factor';
+    const o = { j, label, type, S, ...N1, sk, side, de0, de: md.de, emp: e, lever1: withC(q, geo, j, md.lever1), eM: md.eM, eV: md.eV, mE: md.mE, vE: md.vE, rig, alt, r, gM: md.gM, gV: md.gV,
       fatM: md.fatM, fatV: md.fatV, rig1, fat1: Math.max(l1, rig1), fatOneM: md.fatOneM, fatOneV: md.fatOneV, method: base, ...(md.u ? { pedLane: true, fl1: l1 } : {}) };
     if (w) extSteps(w, o, sk, q.Nb);
     return o;
@@ -614,14 +640,17 @@ const STEPS=(function(){
     rigid(w, o.rig, Nb);
     const l1 = o.lever1 ? o.lever1.df : 0;
     w.add({ id: 'gM1', label: 'Moment, one lane: lever rule, with the skew reduction', sym: 'g_{M,1}', eq: 'g_{lever,1}r_{M}', sub: `${n4(l1)}(${n4(sk.scfM)})`, value: o.r.mom1, unit: '', d: 4, ref: `${ED} Tables 4.6.2.2.2d-1, 4.6.2.2.2e-1` });
-    w.add({ id: 'gM2', label: 'Moment, two or more lanes: not less than the rigid cross-section, with the skew reduction', sym: 'g_{M,2}', eq: '\\max(g_{M,2}, g_{rigid})r_{M}', sub: `\\max(${n4(o.mE)}, ${n4(o.rig.g)})(${n4(sk.scfM)})`, value: o.r.mom2, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Table 4.6.2.2.2e-1` });
+    if (o.nl1) w.add({ id: 'gM2', label: 'Moment, one lane: the rigid cross-section, with the skew reduction', sym: 'g_{M,rigid}', eq: 'g_{rigid}r_{M}', sub: `${n4(o.rig.g)}(${n4(sk.scfM)})`, value: o.r.mom2, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Table 4.6.2.2.2e-1`, note: NL1T });
+    else w.add({ id: 'gM2', label: 'Moment, two or more lanes: not less than the rigid cross-section, with the skew reduction', sym: 'g_{M,2}', eq: '\\max(g_{M,2}, g_{rigid})r_{M}', sub: `\\max(${n4(o.mE)}, ${n4(o.rig.g)})(${n4(sk.scfM)})`, value: o.r.mom2, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Table 4.6.2.2.2e-1` });
     w.add({ id: 'gV1', label: 'Shear, one lane: lever rule, with the skew correction', sym: 'g_{V,1}', eq: 'g_{lever,1}r_{V}', sub: `${n4(l1)}(${n4(sk.scfV)})`, value: o.r.shr1, unit: '', d: 4, ref: `${ED} Tables 4.6.2.2.3b-1, 4.6.2.2.3c-1` });
-    w.add({ id: 'gV2', label: 'Shear, two or more lanes: not less than the rigid cross-section, with the skew correction', sym: 'g_{V,2}', eq: '\\max(g_{V,2}, g_{rigid})r_{V}', sub: `\\max(${n4(o.vE)}, ${n4(o.rig.g)})(${n4(sk.scfV)})`, value: o.r.shr2, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Table 4.6.2.2.3c-1` });
+    if (o.nl1) w.add({ id: 'gV2', label: 'Shear, one lane: the rigid cross-section, with the skew correction', sym: 'g_{V,rigid}', eq: 'g_{rigid}r_{V}', sub: `${n4(o.rig.g)}(${n4(sk.scfV)})`, value: o.r.shr2, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Table 4.6.2.2.3c-1`, note: NL1T });
+    else w.add({ id: 'gV2', label: 'Shear, two or more lanes: not less than the rigid cross-section, with the skew correction', sym: 'g_{V,2}', eq: '\\max(g_{V,2}, g_{rigid})r_{V}', sub: `\\max(${n4(o.vE)}, ${n4(o.rig.g)})(${n4(sk.scfV)})`, value: o.r.shr2, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Table 4.6.2.2.3c-1` });
     finalSteps(w, o);
   }
   function finalSteps(w, o) {
-    w.add({ id: 'gM', label: `${o.label}: live-load distribution factor for moment (${o.method})`, sym: 'g_{M}', eq: '\\max(g_{M,1}, g_{M,2})', sub: `\\max(${n4(o.r.mom1)}, ${n4(o.r.mom2)})`, value: o.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2` });
-    w.add({ id: 'gV', label: `${o.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: '\\max(g_{V,1}, g_{V,2})', sub: `\\max(${n4(o.r.shr1)}, ${n4(o.r.shr2)})`, value: o.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3` });
+    const one = o.nl1 && o.type === 'int', nn = o.nl1 ? { note: NL1T } : {};   // SHLL-C
+    w.add({ id: 'gM', label: `${o.label}: live-load distribution factor for moment (${o.method})`, sym: 'g_{M}', eq: one ? 'g_{M,1}' : o.nl1 ? '\\max(g_{M,1}, g_{M,rigid})' : '\\max(g_{M,1}, g_{M,2})', sub: one ? n4(o.r.mom1) : `\\max(${n4(o.r.mom1)}, ${n4(o.r.mom2)})`, value: o.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2`, ...nn });
+    w.add({ id: 'gV', label: `${o.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: one ? 'g_{V,1}' : o.nl1 ? '\\max(g_{V,1}, g_{V,rigid})' : '\\max(g_{V,1}, g_{V,2})', sub: one ? n4(o.r.shr1) : `\\max(${n4(o.r.shr1)}, ${n4(o.r.shr2)})`, value: o.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3`, ...nn });
     if (o.type === 'ext') {   // 4.6.2.2.2d: the exterior factor not less than the rigid cross-section value, also for fatigue (one lane)
       const sM = o.fatOneM / (o.fat1 || 1), l1 = o.pedLane ? o.fl1 : o.lever1 ? o.lever1.df : 0;   // PEDM: fatigue without the pedestrian lane (m = 1.2 for one lane)
       w.add({ id: 'fat1', label: `${o.label}: one-lane factor for fatigue: the larger of the lever rule and the rigid cross-section with one lane loaded${o.pedLane ? ' (one fatigue truck, no pedestrian load: m = 1.20 for one lane, not the pedestrian-lane m above)' : ''}`, sym: 'g_{1}', eq: '\\max(g_{lever,1}, g_{rigid,1})', sub: `\\max(${n4(l1)}, ${n4(o.rig1)})`, value: o.fat1, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2d, Eq. C4.6.2.2.2d-1`,
@@ -659,8 +688,8 @@ const STEPS=(function(){
     w.add({ id: 'gM2', label: 'Moment, two or more lanes loaded, with the skew reduction', sym: 'g_{M,2}', eq: m2[0], sub: m2[1], value: M2, unit: '', d: 4, ref: m2[2] || '' });
     w.add({ id: 'gV1', label: 'Shear, one lane loaded, with the skew correction', sym: 'g_{V,1}', eq: v1[0], sub: v1[1], value: V1, unit: '', d: 4, ref: v1[2] || '' });
     w.add({ id: 'gV2', label: 'Shear, two or more lanes loaded, with the skew correction', sym: 'g_{V,2}', eq: v2[0], sub: v2[1], value: V2, unit: '', d: 4, ref: v2[2] || '' });
-    w.add({ id: 'gM', label: `${md.label}: live-load distribution factor for moment (${md.method})`, sym: 'g_{M}', eq: '\\max(g_{M,1}, g_{M,2})', sub: `\\max(${n4(M1)}, ${n4(M2)})`, value: md.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2` });
-    w.add({ id: 'gV', label: `${md.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: '\\max(g_{V,1}, g_{V,2})', sub: `\\max(${n4(V1)}, ${n4(V2)})`, value: md.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3` });
+    w.add({ id: 'gM', label: `${md.label}: live-load distribution factor for moment (${md.method})`, sym: 'g_{M}', eq: md.nl1 ? 'g_{M,1}' : '\\max(g_{M,1}, g_{M,2})', sub: md.nl1 ? n4(M1) : `\\max(${n4(M1)}, ${n4(M2)})`, value: md.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2`, ...(md.nl1 ? { note: NL1T } : {}) });
+    w.add({ id: 'gV', label: `${md.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: md.nl1 ? 'g_{V,1}' : '\\max(g_{V,1}, g_{V,2})', sub: md.nl1 ? n4(V1) : `\\max(${n4(V1)}, ${n4(V2)})`, value: md.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3`, ...(md.nl1 ? { note: NL1T } : {}) });
     const FR = `${ED} Art. 3.6.1.4.3b, C3.6.1.1.2`;
     w.add({ id: 'fatM', label: `${md.label}: fatigue factor for moment (one lane, multiple presence 1.2 removed)`, sym: 'g_{fat,M}', eq: '\\frac{g_{M,1}}{1.2}', sub: `\\frac{${n4(M1)}}{1.2}`, value: md.fatM, unit: '', d: 4, ref: FR });
     w.add({ id: 'fatV', label: `${md.label}: fatigue factor for shear`, sym: 'g_{fat,V}', eq: '\\frac{g_{V,1}}{1.2}', sub: `\\frac{${n4(V1)}}{1.2}`, value: md.fatV, unit: '', d: 4, ref: FR });
@@ -744,7 +773,7 @@ const STEPS=(function(){
       note: `W = ${n2(geo.Wdeck)} ft, the physical edge-to-edge width; N_L = ${geo.NL} from the clear roadway (Art. 3.6.1.1.1).` });
     w.add({ id: 'gM1', label: 'Distribution factor, one lane, per 1-ft strip', sym: 'g_{1}', eq: '\\frac{12}{E}', sub: `\\frac{12}{${n2(r.Es)}}`, value: r.dS, unit: '', d: 4, ref: `${ED} Art. 4.6.2.3` });
     w.add({ id: 'gM2', label: 'Distribution factor, two or more lanes, per 1-ft strip', sym: 'g_{2}', eq: '\\frac{12}{E}', sub: `\\frac{12}{${n2(r.Em)}}`, value: r.dM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.3` });
-    w.add({ id: 'gM', label: `${md.label}: distribution factor per 1-ft strip, moment and shear (${md.method})`, sym: 'g', eq: '\\max(g_{1}, g_{2})', sub: `\\max(${n4(r.dS)}, ${n4(r.dM)})`, value: md.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.3` });
+    w.add({ id: 'gM', label: `${md.label}: distribution factor per 1-ft strip, moment and shear (${md.method})`, sym: 'g', eq: md.nl1 ? 'g_{1}' : '\\max(g_{1}, g_{2})', sub: md.nl1 ? n4(r.dS) : `\\max(${n4(r.dS)}, ${n4(r.dM)})`, value: md.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.3`, ...(md.nl1 ? { note: NL1T } : {}) });
     w.add({ id: 'fatM', label: `${md.label}: fatigue factor (one lane, multiple presence 1.2 removed)`, sym: 'g_{fat}', eq: '\\frac{g_{1}}{1.2}', sub: `\\frac{${n4(r.dS)}}{1.2}`, value: md.fatM, unit: '', d: 4, ref: FR });
     return md;
   }
@@ -778,5 +807,5 @@ const STEPS=(function(){
 
 window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
   memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
-  rigidMethod,memberDF,stripE,sdbDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
+  rigidMethod,memberSkew,memberDF,stripE,sdbDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();

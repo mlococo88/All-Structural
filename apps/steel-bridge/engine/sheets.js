@@ -1254,7 +1254,7 @@
       rows: D.per.length ? D.per.map(q => [str(q.desc).toUpperCase(), str(q.cat), uf(q.plf, 4), uf(q.x, 2), str(LD.DIST[q.dist] || q.dist).toUpperCase()]) : [['NONE', '', '', '', '']] });
     const geo = L.regions[0].geo, rows = [];
     L.regions.forEach(rg => V.lines.forEach(j => { const m = rg.members[j]; if (!m) return; const sp = rg.kind === 'span';
-      rows.push([str(rg.label).toUpperCase(), ln(j), uf(m.gM, 4), sp ? uf(m.gV, 4) : '-', uf(m.fatM, 4), sp ? uf(m.fatV, 4) : '-', uf(rg.sk.scfM, 4), sp ? uf(m.rV, 4) : '-', str(m.method).toUpperCase()]); }));
+      rows.push([str(rg.label).toUpperCase(), ln(j), uf(m.gM, 4), sp ? uf(m.gV, 4) : '-', uf(m.fatM, 4), sp ? uf(m.fatV, 4) : '-', uf((m.sk || rg.sk).scfM, 4), sp ? uf(m.rV, 4) : '-', str(m.method).toUpperCase()]); }));
     out.push({ t: 'table', title: `LIVE LOAD DISTRIBUTION FACTORS (LANES PER GIRDER): N_L = ${geo.NL}, ROADWAY ${uf(geo.roadway, 2)} FT, d_e L / R = ${uf(geo.deL, 2)} / ${uf(geo.deR, 2)} FT, g_DEFL = ${uf(L.regions[0].gDef, 4)}`,
       cols: ['REGION', 'LINE', 'g_M', 'g_V', 'g_fat,M', 'g_fat,V', 'r_M (SKEW)', 'r_V (SKEW)', 'METHOD'], rows });
     const S = V.S, lf = V.lf, cs = L.cases, bad = (L.rng || []).filter(q => !q.ok);

@@ -103,11 +103,15 @@ function runAll(ctx, C) {
 }
 // Read-only outputs added to SharedLLDF after the move (for apps/steel-bridge's worked steps); not part of the page's results, so
 // left out of the hash: rigidMethod's ecc (the lane eccentricities it already computed).
-export const ADDED = ['ecc'];
+// SHLL (2026-12-21): memberDF's sk (the girder's own skew record) and nl1 (one design lane).
+export const ADDED = ['ecc', 'sk', 'nl1'];
 // Calculation changes made on purpose after the move (engineer's decisions); those cases are expected to differ and are reported apart:
 //   LLSW (2026-11-01): the CIP slab strip width (Art. 4.6.2.3) uses W = the physical edge-to-edge width, not the clear roadway width.
 //   LLDF-D (2026-11-01): type (d) exterior web fatigue moment factor W_e/14 x r_M / 1.2 (Art. 3.6.1.4.3b; was without / 1.2).
 export const CHANGED = [/^slab /, /^d sk/];
+//   SHLL-A (engineer 2026-12-18): c_1 of the moment skew reduction with each girder's own S: beam-slab types, theta >= 30 deg, unequal bays.
+//   SHLL-C (engineer 2026-12-18): one design lane (N_L = 1): the one-lane factors only.   (tests/engine/lldf-shll.test.mjs checks both)
+export const shllCase = (p, NL) => (['a', 'e', 'k'].includes(p.type) && Math.abs(+p.skew || 0) >= 30 && Math.max(...p.spacings) - Math.min(...p.spacings) > 1e-9) || NL === 1;
 // Text-only edits made on purpose after the move (engineer's decisions); the old text is mapped to the new in the "before" outputs, so
 // every number and every other string is still compared bit for bit:
 //   LLRIG (2026-11-10): the rigid cross-section step note (memberSteps, Eq. C4.6.2.2.2d-1) states what the tool does, the rigid floor
@@ -125,9 +129,9 @@ export function run(rev = BASE_REV) {
   const C = cases(A.__E.SECTIONS, A.__E.boxJest, A.__E.rectJ);
   const ra = runAll(A, C).map(o => o.steps ? { ...o, steps: retext(o.steps) } : o), rb = runAll(B, C), diffs = [];
   let nOut = 0;
-  const changed = [], keep = o => !CHANGED.some(re => re.test(o.name));
+  const changed = [], shll = new Set(ra.filter((o, i) => o.R && shllCase(C[i].p, o.R.geo.NL)).map(o => o.name)), keep = o => !CHANGED.some(re => re.test(o.name)) && !shll.has(o.name);
   ra.forEach((a, i) => { const b = rb[i]; for (const k of Object.keys(a)) { nOut++; if (hash(a[k]) !== hash(b[k])) (keep(a) ? diffs : changed).push(`${a.name}: ${k}`); } });
-  return { cases: C.length, outputs: nOut, diffs, changed, changedCases: ra.filter(o => !keep(o)).length, hashBefore: hash(ra.filter(keep)), hashAfter: hash(rb.filter(keep)), errors: ra.filter(o => o.err).length,
+  return { cases: C.length, outputs: nOut, diffs, changed, shll: [...shll], changedCases: ra.filter(o => !keep(o)).length, hashBefore: hash(ra.filter(keep)), hashAfter: hash(rb.filter(keep)), errors: ra.filter(o => o.err).length,
     members: ra.reduce((s, o) => s + (o.R ? o.R.members.length : 0), 0), steps: ra.reduce((s, o) => s + (o.steps ? o.steps.reduce((t, x) => t + x.length, 0) : 0), 0) };
 }
 
