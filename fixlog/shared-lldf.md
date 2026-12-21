@@ -250,3 +250,22 @@ Tests: `node tests/engine/run.mjs lldf` (hash harness against lldf.html before t
   - Mixed spacings (two 7 in UHPC joints, 4'-6 1/2"): B2, B3 use max(5.0833, 4.5417) = 5.0833 ft.
 - **Who loads it, tests run (CLAUDE.md §3):** `lldf.html` (offers the type: fixlog/lldf.md PCINE-SDB); `apps/steel-bridge/index.html` (never sets type `sdb`: results unchanged); `apps/ps-bridge/index.html` (does not call the new functions yet: results unchanged). The full engine suite (`node tests/engine/run.mjs`) and the LLDF, steel and PS lldf smokes were run (PR description).
 - **Saved data:** none changed (a new value of the existing `type` input only). **Other copies:** none.
+
+## 2026-12-21 — DEFL — The d_e step shows the −1.0 ft floor only where it applies (display only)
+Engineer, 2026-12-21 (a screenshot of "d_e = max(d_e, −1.0) = max(1.00, −1.0) = 1.00 ft", read as a max with +1.0): "reword it, only show
+the floor when it applies". No value changes: d_e, e_M, e_V and every factor are computed as before.
+- **`extSteps` (beam-slab exterior girder, anchor `// DEFL (2026-12-21`):** before: always `eq: '\max(d_{e}, -1.0)'`, `sub: '\max(<d_e>, -1.0)'`,
+  label "d_e used in the e-factors", note only above 5.5 ft. After: d_e < −1.0 ft: the same max() form, label "… below the range of
+  applicability (−1.0 ≤ d_e ≤ 5.5 ft), limited to −1.0 ft", note "the actual d_e is used in the lever rule and the rigid cross-section; the
+  limit applies to the e-factors only"; otherwise `eq: ''`, `sub: ''` (the step reads "d_e = 1.00 ft"), label "d_e used in the e-factors
+  (the actual value)", note "Within the range of applicability (−1.0 ≤ d_e ≤ 5.5 ft): used as is." (above 5.5 ft: "outside the range …;
+  used as is (not limited)").
+- **`deStep` in `other` (types b/c floor 0 ft, d floor −2.0 ft; f/g no floor):** the max() form only when d_e is below the floor (label "…
+  limited to <floor> ft"); otherwise d_e as is, note "Not below <floor> ft: used as is." Type f/g (o − f) unchanged.
+- Governing provision (unchanged, cited): AASHTO LRFD 10th Ed. Table 4.6.2.2.2d-1 (range of applicability −1.0 ≤ d_e ≤ 5.5 ft), Art. 4.6.2.2.2d.
+- **Check case** (`tests/engine/lldf-de-step.test.mjs`, the Steel Bridge built-in fixture builtin_AASHTO, G1): d_e = 1.75 ft: "d_e = 1.75 ft";
+  overhangs 0.25 ft: d_e < −1.0: "d_e = max(d_e, -1.0) = max(<d_e>, -1.0) = -1.00 ft", e_M = 0.77 − 1/9.1 = 0.6601 (as before).
+- **Who loads it, tests run (CLAUDE.md §3):** `lldf.html` (its Report tab writes these steps), `apps/steel-bridge/index.html` (Loads & LLDF
+  tab), `apps/ps-bridge/index.html` (loads shared/lldf.js; its own exterior d_e step, engine/worked.js DE-1, already shows the limit only
+  when it applies: unchanged). Engine tests of all three: listed in the PR.
+- **Saved data:** none. **Other copies:** none.
