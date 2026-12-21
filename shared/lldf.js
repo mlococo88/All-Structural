@@ -602,7 +602,10 @@ const STEPS=(function(){
   }
   function extSteps(w, o, sk, Nb) {
     lever(w, 'lev1', o.lever1, 'one lane');
-    w.add({ id: 'de', label: 'd_e used in the e-factors', sym: 'd_{e}', eq: '\\max(d_{e}, -1.0)', sub: `\\max(${n2(o.de0)}, -1.0)`, value: o.de, unit: 'ft', d: 2, ref: `${ED} Table 4.6.2.2.2d-1`, note: o.de0 > 5.5 + 1e-9 ? 'd_e > 5.5 ft: outside the range of applicability.' : '' });
+    // DEFL (2026-12-21, engineer: display only): the −1.0 ft floor is shown only where it applies; within the range the step states d_e used as is
+    const deLo = o.de0 < -1.0 - 1e-9;
+    w.add({ id: 'de', label: deLo ? 'd_e used in the e-factors: below the range of applicability (−1.0 ≤ d_e ≤ 5.5 ft), limited to −1.0 ft' : 'd_e used in the e-factors (the actual value)', sym: 'd_{e}', eq: deLo ? '\\max(d_{e}, -1.0)' : '', sub: deLo ? `\\max(${n2(o.de0)}, -1.0)` : '', value: o.de, unit: 'ft', d: 2, ref: `${ED} Table 4.6.2.2.2d-1`,
+      note: deLo ? `The actual d_e = ${n2(o.de0)} ft is used in the lever rule and the rigid cross-section; the limit applies to the e-factors only.` : o.de0 > 5.5 + 1e-9 ? 'd_e > 5.5 ft: outside the range of applicability (−1.0 ≤ d_e ≤ 5.5 ft); used as is (not limited).' : 'Within the range of applicability (−1.0 ≤ d_e ≤ 5.5 ft): used as is.' });
     w.add({ id: 'eM', label: 'Correction factor e for moment', sym: 'e', eq: '0.77 + \\frac{d_{e}}{9.1}', sub: `0.77 + \\frac{${n2(o.de)}}{9.1}`, value: o.eM, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.2d-1` });
     w.add({ id: 'eV', label: 'Correction factor e for shear', sym: 'e', eq: '0.60 + \\frac{d_{e}}{10}', sub: `0.60 + \\frac{${n2(o.de)}}{10}`, value: o.eV, unit: '', d: 4, ref: `${ED} Table 4.6.2.2.3b-1` });
     if (o.alt) lever(w, 'lev2', o.alt.l2, 'two or more lanes, the governing number of trucks');
@@ -665,7 +668,8 @@ const STEPS=(function(){
   function other(q, geo, sk, md, w) {
     const ext = md.type === 'ext', S = md.S, L = q.L, d = q.depth, j = md.j, rM = n4(sk.scfM);
     const T2b = `${ED} Table 4.6.2.2.2b-1`, T3a = `${ED} Table 4.6.2.2.3a-1`, T2d = `${ED} Table 4.6.2.2.2d-1`, T3b = `${ED} Table 4.6.2.2.3b-1`;
-    const deStep = (lo, why) => w.add({ id: 'de', label: 'd_e used in the e-factors', sym: 'd_{e}', eq: lo == null ? 'o - f' : `\\max(d_{e}, ${n2(lo)})`, sub: lo == null ? `${n2(md.side === 'L' ? q.OL : q.OR)} - ${n2(md.side === 'L' ? q.rL : q.rR)}` : `\\max(${n2(md.side === 'L' ? geo.deL : geo.deR)}, ${n2(lo)})`, value: md.de, unit: 'ft', d: 2, ref: T2d, note: why || '' });
+    const deStep = (lo, why) => { const d0 = md.side === 'L' ? geo.deL : geo.deR, lim = lo != null && d0 < lo - 1e-9;   // DEFL (2026-12-21): the floor shown only where it applies
+      return w.add({ id: 'de', label: lim ? `d_e used in the e-factors: below the range of applicability, limited to ${n2(lo)} ft` : 'd_e used in the e-factors (the actual value)', sym: 'd_{e}', eq: lo == null ? 'o - f' : lim ? `\\max(d_{e}, ${n2(lo)})` : '', sub: lo == null ? `${n2(md.side === 'L' ? q.OL : q.OR)} - ${n2(md.side === 'L' ? q.rL : q.rR)}` : lim ? `\\max(${n2(d0)}, ${n2(lo)})` : '', value: md.de, unit: 'ft', d: 2, ref: T2d, note: why || (lo != null && !lim ? `Not below ${n2(lo)} ft: used as is.` : '') }); };
     const lever1 = () => { const L1 = withC(q, geo, j, md.lever1); lever(w, 'lev1', L1, 'one lane'); return md.lever1 ? md.lever1.df : 0; };
     if (q.type === 'f' || q.type === 'g') {
       const bx = md.bx, b = q.boxB;
