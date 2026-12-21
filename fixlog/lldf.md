@@ -2410,3 +2410,8 @@ Engineer (2026-12-05, note from the steel-bridge chat, pending/lldf.md): "revert
 - `lldf.html`: `memberSteps` uses `md.sk` (the girder's r_M; S shown when the bays are unequal); `govStep` says when N_L = 1 governs; the
   MassDOT Case I factors use `(m.sk||R.skew).scfM` (3.5.3.11, r_M only); Report: `rMs` to `SS.skew`, `c1|scfM` in the "Skew factors" topic;
   two notes in `LLASM.ll` (basis list, on screen and in the Report). Saved data: none.
+
+## 2026-12-21 — SHLL-IJ — Box beams with I or J outside Table 4.6.2.2.3a-1: shear not less than the moment factor [CALC]
+- The calculation, provision, before / after and check case: fixlog/shared-lldf.md, same ID.
+- `lldf.html`: `memberSteps`: new `ijStep` before the fatigue step (interior and exterior box beams); the I and J range warnings say what is used;
+  a note in `LLASM.ll` (on screen and in the Report). Saved data: none.
