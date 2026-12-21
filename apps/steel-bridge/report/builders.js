@@ -196,6 +196,12 @@
   }
 
   /* ---------- 3. cross-section, loads, LLDF ---------- */
+  /* ownNt(rows): EXTOWN (2026-12-21; CLAUDE.md §6): the note under a factor table: each exterior g_M / g_V raised to the interior factor, with the
+     girder's own value (engine/lldf.js ownText). rows: [where, member, g_V shown]. null when none is raised (or with the setting off). */
+  function ownNt(rows) {
+    const t = rows.flatMap(([at, m, v]) => (v ? ['M', 'V'] : ['M']).map(k => [k, window.SBDLldf.ownText(m, k)]).filter(q => q[1]).map(([k, x]) => `${at}, ${m.label}: g_${k} ${x}`));
+    return t.length ? note(`Exterior girders not less than the interior (setting "Exterior not less than interior" = Yes; an owner or engineer policy, not an AASHTO requirement). ${t.join('; ')}.`) : null;
+  }
   function loads(B, X) {
     const R = B.loads, P = B.P, LD = window.SBDLoads, AN = window.SBDAnalysis, line = AN ? AN.lineOf(P, B.girder) : 0, all = X.detail === 'all', D = R.dead;
     const gs = all ? [...Array(D.N).keys()] : [Math.min(line, D.N - 1)];
@@ -238,6 +244,7 @@
         ['Deflection factor', f(R.regions[0].gDef, 4), `df.${R.regions[0].id}.gDef`]]),
         tbl(['Region', 'Girder', '$g_{M}$', '$g_{V}$', '$g_{fat,M}$', '$g_{fat,V}$', 'Method'], R.regions.flatMap(q => gs.filter(j => q.members[j]).map(j => { const m = q.members[j];
           return [q.label, `${m.label} (${m.type === 'ext' ? 'ext.' : 'int.'})`, { ...N(m.gM, 4), key: `df.${q.id}.G${j + 1}.gM` }, q.kind === 'span' ? N(m.gV, 4) : '—', N(m.fatM, 4), q.kind === 'span' ? N(m.fatV, 4) : '—', m.method]; }))),
+        ownNt(R.regions.flatMap(q => gs.filter(j => q.members[j]).map(j => [q.label, q.members[j], q.kind === 'span']))),
         note('Span regions: positive moment and shear (L = span); pier regions: negative moment and interior reactions (L = average of the adjacent spans). Support skews enter as their size |θ| (the sign gives only the direction). Moment skew reduction judged per span: none in a span whose two support lines differ by more than 10°, and none in a pier region where either adjacent span\'s two support lines do (4.6.2.2.2e). Fatigue: one lane, multiple presence 1.2 removed (3.6.1.4.3b); the exterior girder\'s factor not less than the rigid cross-section value (4.6.2.2.2d).'),
         R.ranges.filter(q => !q.ok).length ? note(`Outside the range of applicability (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${R.ranges.filter(q => !q.ok).map(q => `${q.region} ${q.name} = ${f(q.value, q.key === 'Kg' ? 0 : 2)}`).join('; ')}.`, true) : null]),
       ...(() => { const F = dfFigs(B); return F.length ? [sub('dfsk', 'Distribution factor sketches (wheel positions of each case)', F)] : []; })(),   // PR3 (2026-11-19)
@@ -247,6 +254,7 @@
         return sub('case', `${C.cite}: two live-load cases (mountable sidewalk)`, [note(`With a sidewalk the more severe of two cases governs (${C.cite}): case 1, the design lanes on the whole roadway between the barriers (the mountable sidewalk part of it; a railing or fence on the sidewalk ignored), no pedestrian load; case 2, the lanes on the curb-to-curb roadway, the pedestrian load on the sidewalks, counted as one loaded lane for the multiple presence factor on the girders that take it (${C.mCite || 'RIDOT BDM 3.4.1.1.2; AASHTO 3.6.1.1.2'}), in the lever rule and the rigid cross-section (AASHTO LRFD 10th Ed. Art. 3.6.1.6: vehicles can mount the sidewalk, so the pedestrian load does not act with them). ${C.c1fence ? 'The rest of this section works the lanes with the fence as a traffic face (the Loads tables); case 1 without it is worked in the steps below (c1.*)' : 'The rest of this section works case 1'}; the Analysis section takes, at every station and for each effect, the case with the larger factored live load.`),
           tbl(['Case', 'Girder', 'Faces L / R (ft)', 'Roadway (ft)', '$N_{L}$', '$g_{M}$', '$g_{V}$', '$g_{fat,M}$', '$g_{\\Delta}$', '$w_{PL}$ (klf)'], [1, 2].flatMap(n => gs.map(j => { const RR = n === 1 ? (C.c1fence ? C.c1 : R) : c2, m = sp(RR, j);   // Q2: case 1's own faces when the fence is ignored
             return [`Case ${n}`, `G${j + 1}`, `${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}`, { ...N(RR.regions[0].geo.roadway, 2), key: `xs.case.w${n}` }, { t: String(RR.regions[0].geo.NL), key: `xs.case.NL${n}` }, { ...N(m.gM, 4), key: n === 1 ? `${C.c1fence ? 'c1.' : ''}df.s0.G${j + 1}.gM` : `c2.df.s0.G${j + 1}.gM` }, N(m.gV, 4), N(m.fatM, 4), N(gD(RR), 4), N(n === 1 ? 0 : c2.dead.pl[j] || 0, 4)]; }))),
+          ownNt([1, 2].flatMap(n => gs.map(j => [`Case ${n}`, sp(n === 1 ? (C.c1fence ? C.c1 : R) : c2, j), true]))),
           steps('', window.SBDLoads.caseSteps(R, gs), { title: `Worked steps of the two cases (lanes; ${C.c1fence ? 'case 1: faces, geometry, factors; ' : ''}case 2: faces, geometry, factors, pedestrian load)` })]); })()] : []),
       sub('w', 'Worked steps', [gsteps('SBDUiLoads:x', '', [...R.steps, ...dead, ...R.steel.steps, ...regSteps])])] };
   }
