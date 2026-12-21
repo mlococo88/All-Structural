@@ -831,6 +831,8 @@ const LLASM={
       it.push(["Shear:","the moment factor (DB 06: \u201cthese LLDFs should be used for both moment and shear design\u201d)."]);
       it.push(["Skew:","no reduction (DB 06 gives none; the optional factor of Eq. 4.6.2.3-3 is not taken: conservative). PCI recommends a skew of not more than 45\u00b0."]);
     }
+    if(beam) it.push(["Skew coefficient c<sub>1</sub> (moment):","S is each girder's own spacing, as in its distribution factor equations (interior: average of its two adjacent bays; exterior: its adjacent bay), not the bridge average (Table 4.6.2.2.2e-1)."]);   // SHLL-A
+    if(t!=="sdb") it.push(["One design lane (N<sub>L</sub> = 1, a roadway under 20 ft; Art. 3.6.1.1.1):","only the one-lane factors are used, since a second lane cannot be loaded"+(beam?"; exterior girders: the larger of the lever rule and the rigid cross-section, one lane each":"")+"."]);   // SHLL-C
     if(beam||t==="bc") it.push(["Lever rule, two or more lanes:","the governing of 2 to N<sub>L</sub> trucks, each with its multiple presence factor (Table 3.6.1.1.2-1), at the truck gaps entered (not less than 4 ft); used where S > "+(t==="bc"?"18":"16")+" ft"+(beam?" and for N<sub>b</sub> = 3":"")+"."]);
     it.push(["Fatigue:","one lane loaded with the multiple presence factor 1.2 removed (÷ 1.2; Art. 3.6.1.4.3b, C3.6.1.1.2)"+(t==="d"?", the exterior webs' W<sub>e</sub>/14 included":"")+"."]);
     return ["Basis of the live-load distribution factors (AASHTO LRFD 10th Ed. Art. 4.6.2.2"+(t==="slab"||t==="sdb"?", 4.6.2.3":"")+(t==="sdb"?"; PCI Northeast PCINER-25-DB sheet DB 06":"")+")",it]; },
@@ -1022,7 +1024,7 @@ function computeBridge(p){
         const rg=SharedLLDF.rigidMethod(p,geo,side).trials.map(t=>({n:t.n,R:t.R,m:mpf(t.n+k),g:mpf(t.n+k)*t.R}));
         const best=lv.concat(rg).reduce((x,y)=>(!x||y.g>x.g)?y:x,null); if(!best) return;
         const before={gM:m.gM,gV:m.gV,method:m.method};
-        m.gM=best.g*R.skew.scfM; m.gV=best.g*R.skew.scfV; m.method="MassDOT 3.5.3.11 Case I ("+(best.N?"lever, "+best.N+" lane"+(best.N>1?"s":""):"rigid, "+best.n+" lane"+(best.n>1?"s":""))+(ped?" + PL":"")+")";
+        m.gM=best.g*(m.sk||R.skew).scfM; m.gV=best.g*R.skew.scfV; m.method="MassDOT 3.5.3.11 Case I ("+(best.N?"lever, "+best.N+" lane"+(best.N>1?"s":""):"rigid, "+best.n+" lane"+(best.n>1?"s":""))+(ped?" + PL":"")+")";
         m.mdCaseI={ped,lv,rg,best,before}; sw.push(j); });
       // Case II: the truck 2 ft from the barrier face, the sidewalk ignored; pile cap, m = 1.20
       const face=sd=>{ const rOn=sd==="L"?a.railL:a.railR, rOff=sd==="L"?a.railOffL:a.railOffR, rF=sd==="L"?a.faceL:a.faceR, cOn=sd==="L"?a.curbL:a.curbR, cW=(sd==="L"?a.curbWL:a.curbWR)/12;
@@ -1070,6 +1072,7 @@ function kgSteps(p,Kg,add){
 }
 function memberSteps(p,geo,Kg,skew,md){
   const S=[], add=(t,tex,ref,note,vars)=>S.push({title:t,tex,ref:ref||"",note:note||"",vars:vars||[]});
+  if(md.sk) skew=md.sk;   // SHLL-A (2026-12-21): r_M with this girder's own S
   const j=md.j, isExt=(md.type==="ext");
   /* LLDF-SAVG: with p.spacingBasis==="avg" every S-based equation uses S_avg (C4.6.2.2.1, engineer's decision 2026-12-03). */
   const avgS=(p.spacingBasis==="avg"), savgStep=(what)=>{ const sp=p.spacings, n=sp.length;
@@ -1080,7 +1083,7 @@ function memberSteps(p,geo,Kg,skew,md){
   const govStep=()=>{
     add(`Governing distribution factors — girder ${md.label}`,
       `\\begin{aligned} g_{M}&=\\boxed{${f3(md.gM)}}\\\\ g_{V}&=\\boxed{${f3(md.gV)}}\\end{aligned}`,
-      "—", `Design values for girder ${md.label} (${isExt?"exterior":"interior"}), governing of all lane cases${skew.active?", with skew corrections applied":""}.`,
+      "—", `Design values for girder ${md.label} (${isExt?"exterior":"interior"}), ${md.nl1?"one design lane (N_L = 1, Art. 3.6.1.1.1): only the one-lane factors are used"+(isExt&&md.rig?" (the lever rule and the rigid cross-section)":"")+"; the two-or-more-lanes values above do not govern":"governing of all lane cases"}${skew.active?", with skew corrections applied":""}.`,
       [V("g_M","design moment DF",f3(md.gM),""),V("g_V","design shear DF",f3(md.gV),"")]);
   };
   const skewSteps=(Stex)=>{
@@ -1097,8 +1100,8 @@ function memberSteps(p,geo,Kg,skew,md){
         skew.thU>=30
           ? `\\begin{aligned} c_1&=0.25\\left(\\frac{K_g}{12Lt_s^3}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}=${f3(skew.c1)}\\\\ f_{\\theta,M}&=1-c_1(\\tan\\theta)^{1.5}=\\boxed{${f3(skew.scfM)}}\\end{aligned}`
           : `\\theta=${f0(skew.th)}^\\circ<30^\\circ\\Rightarrow f_{\\theta,M}=\\boxed{1.000}`,
-        "Table 4.6.2.2.2e-1","Multiplies all moment factors above.",
-        [V("\\theta","skew angle",f0(skew.th),"deg"),V("c_1","skew coefficient (=0 if θ<30°)",skew.thU>=30?f3(skew.c1):"0","")]);
+        "Table 4.6.2.2.2e-1","Multiplies all moment factors above."+(skew.S!=null?" S = this girder's own spacing, as in its equations.":""),
+        [...(skew.S!=null?[V("S","this girder's spacing",f2(md.S),"ft")]:[]),V("\\theta","skew angle",f0(skew.th),"deg"),V("c_1","skew coefficient (=0 if θ<30°)",skew.thU>=30?f3(skew.c1):"0","")]);
       add("Skew correction — shear",
         `f_{\\theta,V}=1+0.20\\left(\\frac{12Lt_s^3}{K_g}\\right)^{0.3}\\tan\\theta=\\boxed{${f3(skew.scfV)}}`,
         "Table 4.6.2.2.3c-1","Multiplies all shear factors above.",[V("\\theta","skew angle for shear",f0(skew.thV),"deg")]);
@@ -1735,7 +1738,7 @@ function renderMdSw(p,R){
   const parts=R.mdsw.ext.map(j=>{ const m=R.members[j], c=m.mdCaseI;
     return `<b>${escHtml(m.label)} — MassDOT 3.5.3.11 Case I</b> (lever rule or pile cap only, with m${c.ped?"; the pedestrian load counts as one loaded lane, 3.5.3.7":""}): `
       +c.lv.map(t=>`lever ${t.N} lane${t.N>1?"s":""}: ${f2(t.m)} × ${f3(t.R)} = ${f3(t.g)}`).concat(c.rg.map(t=>`pile cap ${t.n} lane${t.n>1?"s":""}: ${f2(t.m)} × ${f3(t.R)} = ${f3(t.g)}`)).join("; ")
-      +`. Governing ${f3(c.best.g)} × r<sub>M</sub> ${f3(R.skew.scfM)} = g<sub>M</sub> <b>${f3(m.gM)}</b>, × r<sub>V</sub> ${f3(R.skew.scfV)} = g<sub>V</sub> <b>${f3(m.gV)}</b> (was ${f3(c.before.gM)} / ${f3(c.before.gV)} by ${escHtml(c.before.method)}).`; });
+      +`. Governing ${f3(c.best.g)} × r<sub>M</sub> ${f3((m.sk||R.skew).scfM)} = g<sub>M</sub> <b>${f3(m.gM)}</b>, × r<sub>V</sub> ${f3(R.skew.scfV)} = g<sub>V</sub> <b>${f3(m.gV)}</b> (was ${f3(c.before.gM)} / ${f3(c.before.gV)} by ${escHtml(c.before.method)}).`; });
   if(R.mdsw.caseII.length) parts.push(`<b>Case II</b> (one truck 2 ft from the barrier face as if no sidewalk, no IM, no pedestrian load, pile cap, m = 1.20; Strength II — not in the design factors above and not sent to the design apps; check the sidewalk beams for Strength II with g<sub>II</sub> separately): `
     +R.mdsw.caseII.map(r=>`${escHtml(r.label)}: R = 1/${p.Nb} + (${f2(r.xi)})(${f2(r.e)})/${f2(R.geo.sumX2)} = ${f3(r.R)}, g<sub>II</sub> = 1.20 × ${f3(r.R)} = <b>${f3(r.g)}</b>`).join("; ")+".");
   el.innerHTML=parts.join("<br>");
@@ -4183,7 +4186,7 @@ var LL_TOPICS=[
   {key:"lev",title:"Lever rule",ref:"Art. 4.6.2.2.1, C4.6.2.2.1",ids:/^lev/},
   {key:"ext",title:"Exterior girder: e-factors",ref:"Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1",ids:/^(de|eM\d?|eV\d?|capV|mE|vE|We|gWe)$/},
   {key:"rig",title:"Rigid cross-section",ref:"Eq. C4.6.2.2.2d-1",ids:/^rig/},
-  {key:"skw",title:"Skew factors",ref:"Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1",ids:/^(rM|rV)$/},
+  {key:"skw",title:"Skew factors",ref:"Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1",ids:/^(rM|rV|c1|scfM)$/},
   {key:"sdbX",title:"Fascia beam: strip width carried, X (PCI DB 06)",ref:"PCI Northeast PCINER-25-DB sheet DB 06",ids:/^X$/},   // PCINE-SDB (2026-12-10)
   {key:"fac",title:"Factors by number of lanes loaded",ref:"Art. 4.6.2.2.2, 4.6.2.2.3",ids:/^(g[MV][12]|g[12])$/},
   {key:"gov",title:"Governing distribution factors",ref:"Art. 4.6.2.2",ids:/^(gM|gV)$/},
@@ -4346,7 +4349,8 @@ function model(){
       else wk.add({id:"Kg",label:"Longitudinal stiffness parameter",sym:"K_{g}",eq:"n(I + Ae_{g}^{2})",sub:N(p.n,3)+"("+SharedSteps.g(p.I,0)+" + "+N(p.A,2)+"("+N(p.eg,3)+")^{2})",value:Kg,unit:"in^{4}",d:0,ref:ED+" Eq. 4.6.2.2.1-1",
         note:(kgm==="calc"&&SharedLLDF.KG_SIMPLE_BY[p.type])?"For comparison, the simplified term of Table 4.6.2.2.1-3 (type ("+p.type+")): (K_g/12Lt_s³)^0.1 ≈ "+SharedLLDF.KG_SIMPLE_BY[p.type].m+"; calculated: "+N(Math.pow(Kg/(12*p.L*Math.pow(p.ts,3)),0.1),3)+".":""});
       var ws=SharedSteps.work("");
-      SS.skew(ws,{simple:kgm==="simple",simpleType:p.type,L:p.L,ts:p.ts,geoSavg:geo.Savg,pier:false},skB,Kg);
+      var rMs=R.members.map(function(m){ return (m.sk||R.skew).scfM; });   // SHLL-A: r_M of each girder (its own S)
+      SS.skew(ws,Object.assign({simple:kgm==="simple",simpleType:p.type,L:p.L,ts:p.ts,geoSavg:geo.Savg,pier:false},rMs.some(function(x){ return x!==R.skew.scfM; })?{rMs:rMs,pre:"B"}:{}),skB,Kg);
       subs.push({title:"Longitudinal stiffness parameter K_g",items:[one("kg",wk.steps,"Stiffness parameter",ED+" Eq. 4.6.2.2.1-1")].concat(LLASM.rep(LLASM.n()))});   // LLASM (2026-11-10): the n basis (Girders tab)
       subs.push({title:"Skew factors",items:[one("sk",ws.steps,"Skew reduction and correction",ED+" Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1"),
         {type:"note",text:"These factors multiply every girder's moment and shear factors (§4)."+(p.skewV!=null?" Separate skews: θ for the moment reduction, θ_V for the shear correction.":"")}]});

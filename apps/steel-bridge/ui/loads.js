@@ -275,7 +275,7 @@
     { key: 'rig', title: 'Rigid cross-section (special analysis)', ref: A + 'C4.6.2.2.2d', ids: /^df\.[sp]\d+\.G\d+\.rig/ },
     { key: 'md1', title: 'MassDOT 3.5.3.11 Case I (exterior sidewalk beam)', ref: 'MassDOT Bridge Manual Part I 3.5.3.11, 3.5.3.7', ids: /^df\.[sp]\d+\.G\d+\.md1\./, res: /\.md1\.g$/ },   // MDSW (2026-12-15)
     { key: 'md2', title: 'MassDOT 3.5.3.11 Case II (sidewalk beam, Strength II)', ref: 'MassDOT Bridge Manual Part I 3.5.3.11', ids: /^md2\./, res: /^md2\.G\d+\.g$/ },   // MDSW2 (2026-12-15)
-    { key: 'skew', title: 'Skew reduction and correction', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^df\.[sp]\d+\.(scfM|scfV|rVx)$/ },
+    { key: 'skew', title: 'Skew reduction and correction', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^df\.[sp]\d+\.(G\d+\.)?(c1|scfM|scfV|rVx)$/, res: /^df\.[sp]\d+\.scfV$/ },
     { key: 'gov', title: 'Distribution factors used (moment, shear)', ref: A + '4.6.2.2', ids: /^df\.[sp]\d+\.G\d+\.g[MV]\d*$/, res: /\.gM$/ },
     { key: 'fat', title: 'Fatigue factors (one lane, multiple presence removed)', ref: A + '3.6.1.4, 4.6.2.2.2b', ids: /^df\.[sp]\d+\.G\d+\.fat/ },
     { key: 'def', title: 'Deflection distribution factor', ref: A + '2.5.2.6.2', ids: /^df\.[sp]\d+\.gDef$/ }] };
@@ -332,7 +332,8 @@
       <p class="note">Span regions: positive moment and shear (L = span); pier regions: negative moment and interior reactions (L = average of the adjacent spans). Fatigue: one lane, multiple presence 1.2 removed.</p>
       <p class="note"><b>Basis</b> (AASHTO LRFD 10th Ed.):</p><ul class="note" style="margin:4px 0 0 18px;padding:0">
       <li><b>Support skews</b> enter as their size |θ|; the sign gives only the direction (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1).</li>
-      <li><b>Moment skew reduction</b> r<sub>M</sub>, judged per span: none in a span whose two support lines differ by more than 10°, and none in a pier region where either adjacent span's two support lines do (Art. 4.6.2.2.2e).</li>
+      <li><b>Moment skew reduction</b> r<sub>M</sub>, judged per span: none in a span whose two support lines differ by more than 10°, and none in a pier region where either adjacent span's two support lines do (Art. 4.6.2.2.2e). Its coefficient c<sub>1</sub> takes each girder's own spacing S, as the girder's factor equations (Table 4.6.2.2.2e-1).</li>
+      <li><b>One design lane</b> (N<sub>L</sub> = 1, a roadway under 20 ft, Art. 3.6.1.1.1): only the one-lane factors are used; exterior girders the larger of the lever rule and the rigid cross-section, one lane each.</li>
       <li><b>Exterior girder fatigue factor:</b> not less than the rigid cross-section value (Art. 4.6.2.2.2d, Eq. C4.6.2.2.2d-1), one lane, ÷ 1.2 (Art. 3.6.1.4.3b).</li></ul>
       ${R.ranges.filter(q => !q.ok).length ? `<div class="alert">Outside the range of applicability (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${R.ranges.filter(q => !q.ok).map(q => `${esc(q.region)} ${esc(q.name)} = ${f(q.value, q.key === 'Kg' ? 0 : 2)}`).join('; ')}.</div>` : ''}`);
     h += casesCard(R, lg);   // RCURB (sb-ridot-curb PR)

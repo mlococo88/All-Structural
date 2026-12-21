@@ -2404,3 +2404,9 @@ Engineer (2026-12-05, note from the steel-bridge chat, pending/lldf.md): "revert
 - **Check case:** `node tests/smoke/lldf-popout.mjs`: an arrow after every output tab; the LL worked steps window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-21 — SHLL-A, SHLL-C — Skew coefficient c_1 with the girder's own S; one design lane takes the one-lane factors only [CALC]
+- The calculation, provisions, before / after and check cases: fixlog/shared-lldf.md, same date and IDs.
+- `lldf.html`: `memberSteps` uses `md.sk` (the girder's r_M; S shown when the bays are unequal); `govStep` says when N_L = 1 governs; the
+  MassDOT Case I factors use `(m.sk||R.skew).scfM` (3.5.3.11, r_M only); Report: `rMs` to `SS.skew`, `c1|scfM` in the "Skew factors" topic;
+  two notes in `LLASM.ll` (basis list, on screen and in the Report). Saved data: none.

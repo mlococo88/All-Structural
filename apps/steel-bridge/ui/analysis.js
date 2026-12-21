@@ -287,7 +287,7 @@
       : k === 'fatM' || k === 'fatV' ? ': one lane, multiple presence 1.20 removed (÷ 1.2, 3.6.1.4.3b)'
       : `: lanes per girder${Q.fromMod && m0 && m0.method ? `, ${esc(m0.method)}` : ''}, multiple presence in g (Table 3.6.1.1.2-1)`);
     if (Q.fromMod && r0 && r0.sk && r0.sk.active) {
-      if (k === 'gM' && r0.sk.scfM < 1) out.push(`, skew reduction r<sub>M</sub> = ${n4(r0.sk.scfM)} in it (span 1)`);
+      const rM = ((m0 && m0.sk) || r0.sk).scfM; if (k === 'gM' && rM < 1) out.push(`, skew reduction r<sub>M</sub> = ${n4(rM)} in it (span 1)`);
       if ((k === 'gV' && m0 && m0.rVg > 1) || (k === 'fatV' && m0 && m0.rV > 1)) out.push(`, skew correction r<sub>V</sub> = ${n4(k === 'gV' ? m0.rVg : m0.rV)} in it (span 1)${Q.R.skV ? ', tapered to 1.0 at mid-span' : ''}`);
     } else if (Q.fromMod && k !== 'gDef') out.push(', no skew factor');
     out.push(Q.fromMod ? { t: 'Loads &amp; LLDF', pre: ' (', post: ')', tab: 'loads', title: `Loads & LLDF tab, girder ${Q.G}, step df.s0.${Q.G}.${k}`, rk: k === 'gDef' ? 'df.s0.gDef' : `df.s0.${Q.G}.${k}`, sec: 'loads', rt: '' }

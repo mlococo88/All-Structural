@@ -118,7 +118,8 @@
       w.add({ id: 'Kg0', label: `${rg.label}: longitudinal stiffness parameter at the region's section`, sym: 'K_{g}', eq: 'n(I + Ae_{g}^{2})', sub: `${n3(q.n)}(${g0(s.I)} + ${n2(s.A)}(${n3(eg)})^{2})`, value: k0.Kg, unit: 'in^{4}', d: 0, ref: `${ED} Eq. 4.6.2.2.1-1` });
       if (KgAvg) w.add({ id: 'KgAvg', label: `${rg.label}: length-weighted K_g of the plate pieces`, sym: 'K_{g,avg}', eq: '\\frac{\\sum L_{i}K_{g,i}}{\\sum L_{i}}', sub: `\\frac{${KgAvg.parts.map(x => `${n2(x.L)}(${g0(x.Kg)})`).join(' + ')}}{${n2(KgAvg.Lt)}}`, value: KgAvg.Kg, unit: 'in^{4}', d: 0, ref: `${ED} Art. 4.6.2.2.1` });
       w.add({ id: 'Kg', label: `${rg.label}: K_g used`, sym: 'K_{g}', eq: q.kg === 'avg' && KgAvg ? 'K_{g,avg}' : 'K_{g}', sub: '', value: Kgv, unit: 'in^{4}', d: 0, note: q.kg === 'simple' ? 'Simplified K_g terms of Table 4.6.2.2.1-3 used in the equations.' : '' });
-      skewSteps(w, { ...pp, geoSavg: geo.Savg, pier: rg.kind === 'sup' }, sk, Kgv);
+      const rMs = pp.spacings.map((_, j) => j).concat(q.Nb - 1).map(j => SL().memberSkew(lp(pp), geo, Kgv, sk, j).scfM);   // SHLL-A: r_M per girder (its own S)
+      skewSteps(w, { ...pp, geoSavg: geo.Savg, pier: rg.kind === 'sup', ...(rMs.some(v => v !== sk.scfM) ? { rMs } : {}) }, sk, Kgv);
       const ppOf = j => (q.pedJ && q.pedJ[j] ? { ...pp, pedLane: true } : pp);   // PEDM
       const members = []; for (let j = 0; j < q.Nb; j++) { const mw = St().work(`df.${rg.id}.G${j + 1}`);
         const skj = q.skewV === 'ext' && typeOf(pp, j) === 'int' ? { ...sk, scfV: 1 } : sk;
@@ -148,7 +149,7 @@
      ownText(m, k): the note beside g_M ('M') or g_V ('V'), '' when not raised. ownNote(m): the note of the policy step (tab and report). */
   function ownHow(m, k) {
     const a = k === 'M' ? m.r.mom1 : m.r.shr1, b = k === 'M' ? m.r.mom2 : m.r.shr2, e = k === 'M' ? m.mE : m.vE;
-    return a >= b ? 'lever rule, one lane' : m.rig.g > e ? 'rigid cross-section' : !m.alt ? 'e-factor' : k === 'M' && !/S > 16/.test(m.alt.why) ? 'N_b = 3: lesser of e-factor and lever rule' : 'lever rule, two or more lanes';
+    return a >= b ? 'lever rule, one lane' : m.nl1 || m.rig.g > e ? 'rigid cross-section' : !m.alt ? 'e-factor' : k === 'M' && !/S > 16/.test(m.alt.why) ? 'N_b = 3: lesser of e-factor and lever rule' : 'lever rule, two or more lanes';
   }
   function ownOf(m, iM, iV, how) {
     const o = {}; if (iM > m.gM) o.M = { g: m.gM, how: how || ownHow(m, 'M') }; if (iV > m.gV) o.V = { g: m.gV, how: how || ownHow(m, 'V') };
@@ -181,7 +182,7 @@
       [0, Nb - 1].filter((j, i, a) => a.indexOf(j) === i && cls[j] === 'ext-sw').forEach(j => {
         const m = rg.members[j], c = caseI(rg, j, !!pedSide[j === 0 ? 'L' : 'R']); if (!c.best) return;
         m.steps = m.steps.filter(t => t.id !== `df.${rg.id}.G${j + 1}.policy`);   // the policy step of the replaced factors (applied again below)
-        const before = { gM: m.gM, gV: m.gV, method: m.method }, rM = rg.sk.scfM, rV = rg.sk.scfV, id = `df.${rg.id}.G${j + 1}.md1`, ped = c.ped ? ' and the pedestrian load as one more loaded lane (3.5.3.7)' : '', ref = 'MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case I), 3.5.3.7';
+        const before = { gM: m.gM, gV: m.gV, method: m.method }, rM = (m.sk || rg.sk).scfM, rV = rg.sk.scfV, id = `df.${rg.id}.G${j + 1}.md1`, ped = c.ped ? ' and the pedestrian load as one more loaded lane (3.5.3.7)' : '', ref = 'MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case I), 3.5.3.7';
         c.lv.forEach(t => m.steps.push(St().step({ id: `${id}.L${t.N}`, label: `${m.label}: MassDOT Case I, lever rule, ${t.N} truck${t.N > 1 ? 's' : ''}${ped}`, sym: 'mR', eq: 'm\\,R_{lever}', sub: `${n2(t.m)}(${n4(t.R)})`, value: t.g, unit: '', d: 4, ref,
           note: `R: the lever-rule reaction of the girder (deck hinged over the interior girders), the wheels at least 2 ft from the traffic face. m for ${t.N + (c.ped ? 1 : 0)} loaded lane${t.N + (c.ped ? 1 : 0) > 1 ? 's' : ''} (${ED} Table 3.6.1.1.2-1).` })));
         c.rg.forEach(t => m.steps.push(St().step({ id: `${id}.R${t.n}`, label: `${m.label}: MassDOT Case I, pile cap (rigid cross-section), ${t.n} lane${t.n > 1 ? 's' : ''}${ped}`, sym: 'mR', eq: 'm\\left(\\frac{N_{L}}{N_{b}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)',

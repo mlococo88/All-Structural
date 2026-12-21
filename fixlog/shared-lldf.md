@@ -269,3 +269,31 @@ the floor when it applies". No value changes: d_e, e_M, e_V and every factor are
   tab), `apps/ps-bridge/index.html` (loads shared/lldf.js; its own exterior d_e step, engine/worked.js DE-1, already shows the limit only
   when it applies: unchanged). Engine tests of all three: listed in the PR.
 - **Saved data:** none. **Other copies:** none.
+
+## 2026-12-21 — SHLL-A, SHLL-C — c_1 with each girder's own spacing S; one design lane takes the one-lane factors only [CALC]
+Engineer's decisions 2026-12-18 (a) and (c), pending/steel-bridge.md "SHLL": the same rules in every app. PS Bridge already had both.
+**First of the SHLL PRs;** (d) types f/g and NEXT, (b) the taper option and `applyLine` follow.
+### SHLL-A, moment skew coefficient (AASHTO LRFD 10th Ed. Table 4.6.2.2.2e-1; types a, e, k)
+- Before (`skewFactors`): `c1 = 0.25(K_g/12Lt_s³)^0.25 (S_avg/L)^0.5`, one r_M for every girder.
+- After: new `memberSkew(p, geo, Kg, skew, j)` (exported), used first in `memberDF0`: `c1 = 0.25(K_g/12Lt_s³)^0.25 (S/L)^0.5`,
+  S = `memberSpacing(p, j)` (interior: average of the two adjacent bays; exterior: its bay). `skewFactors` itself (S_avg) is unchanged; the
+  same record is used with equal bays, θ < 30° or `spacingBasis: 'avg'`. `memberDF` returns it as `sk`. r_V has no S for these types.
+- Steps: `skew()` takes `p.rMs` (one step listing every girder's r_M); `member()` adds `c1`, `scfM` with the girder's S.
+### SHLL-C, one design lane (Art. 3.6.1.1.1: roadway under 20 ft; the one-lane columns of Tables 4.6.2.2.2b-1 to 3b-1; Eq. 4.6.2.3-1)
+- Before (`memberDF0`): g = max(one lane, two or more lanes) whatever N_L. After: with `geo.NL === 1`, g = the one-lane value; exterior
+  beam-slab girders max(lever rule, rigid cross-section), one lane each (`r.momExt2`, `r.shrExt2` = g_rigid r). `nl1: true` on the member;
+  the two-lane values stay in the record, not used. Every type except `sdb` (PCI Northeast DB 06: not applied in PS Bridge either).
+- Fatigue factors: one lane already, unchanged by C (by A only through r_M).
+### Check cases (`tests/engine/lldf-shll.test.mjs`)
+- A: steel, L = 120 ft, t_s = 8 in, K_g = 8(60,000 + 60(40)²) = 1,248,000 in⁴, θ = 45°, bays 8, 12, 8, 8 ft (S_avg = 9 ft).
+  (K_g/12Lt_s³)^0.25 = (1,248,000/737,280)^0.25 = 1.1406; tan 45° = 1. Before, all: c_1 = 0.25(1.1406)(9/120)^0.5 = 0.0781, r_M = 0.9219.
+  After: G2 (S = 10): c_1 = 0.25(1.1406)(10/120)^0.5 = 0.0823, r_M = 0.9177: g_M 0.6788 → 0.6757. G5 (S = 8): c_1 = 0.0736, r_M = 0.9264:
+  g_M 0.6776 → 0.6808.
+- C: 4 girders at 5 ft, overhangs 3 ft, faces 1.5 ft: roadway 18 ft, N_L = 1, no skew, same girder. G2: g_V before
+  0.2 + 5/12 − (5/35)² = 0.5963, after 0.36 + 5/25 = 0.5600; g_M before 0.4548 (two lanes), after 0.3291 (one lane). G1: 0.588 (rigid,
+  one lane) before and after.
+- Survey, 1,589 cases (7,411 girders) old engine against new: 818 girders change, all with N_L = 1 or unequal bays at θ ≥ 30°; SHLL-A alone
+  changes g_M by −1.7 % to +1.8 %; SHLL-C never raises a factor.
+### Who loads it (CLAUDE.md §3)
+`lldf.html`, `apps/steel-bridge/`: results change as above. `apps/ps-bridge/`: unchanged (it passes no skew to the engine and applies its own
+one-lane rule, engine/rigid.js, to the same values). Saved data: none. Tests changed: `lldf-hash.mjs` / `lldf.test.mjs` (SHLL cases set apart).

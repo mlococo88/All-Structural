@@ -23,7 +23,7 @@ test('shared/lldf.js = lldf.html\'s engine before the move: every output of ~1,6
   console.log(`       ${r.cases} cases, ${r.members} girders, ${r.steps} worked steps, ${r.outputs} outputs; sha256 ${r.hashAfter.slice(0, 16)}…; ${r.diffs.length} differ`);
   assert.ok(r.cases > 1000 && r.members > 5000);
   assert.deepEqual(r.diffs, []); assert.equal(r.hashAfter, r.hashBefore);
-  assert.ok(r.changed.every(d => /^slab |^d sk/.test(d)) && r.changedCases > 0, 'only the CIP slab (LLSW) and type (d) (LLDF-D) cases change');
+  assert.ok(r.changed.every(d => /^slab |^d sk/.test(d) || r.shll.includes(d.replace(/: \w+$/, ''))) && r.changedCases > 0, 'only the CIP slab (LLSW), type (d) (LLDF-D), unequal bays with θ ≥ 30° (SHLL-A) and N_L = 1 (SHLL-C) cases change');
 });
 
 test('LLSW (2026-11-01): CIP slab strip width with W = edge-to-edge width (Art. 4.6.2.3, Eqs. 4.6.2.3-1 / -2)', () => {
