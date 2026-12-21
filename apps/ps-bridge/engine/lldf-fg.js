@@ -90,22 +90,17 @@
     const type = ts > 0 ? 'f' : 'g', I = ts > 0 ? +cp.Ic : +g.I, jw = jOutline(g, cp, ts);
     const ue = ld.Jfg, user = ue !== '' && ue != null && isFinite(+ue) && +ue > 0, lib = user ? null : libJ(inp.girder);
     const J = user ? +ue : lib ? +lib.J : jw.J, Jsrc = user ? 'user' : lib ? 'library' : 'computed', IJ = I / J;
-    const k = Math.max(2.5 * Math.pow(Nb, -0.2), 1.5);
-    const m1 = k * Math.pow(b / (33.3 * L), 0.5) * Math.pow(IJ, 0.25);
-    const m2 = k * Math.pow(b / 305, 0.6) * Math.pow(b / (12 * L), 0.2) * Math.pow(IJ, 0.06);
-    const b48 = Math.max(b / 48, 1);
-    const v1 = Math.pow(b / (130 * L), 0.15) * Math.pow(IJ, 0.05);
-    const v2 = Math.pow(b / 156, 0.4) * Math.pow(b / (12 * L), 0.1) * Math.pow(IJ, 0.05) * b48;
+    const SL = (typeof window !== 'undefined' ? window : globalThis).SharedLLDF;   // SHLL-D (2026-12-21): the equations from the suite's shared engine
+    const { k, mom1: m1, mom2: m2, shr1: v1, shr2: v2 } = SL.boxDF({ boxB: b, boxI: I, boxJ: J, L, Nb }), b48 = Math.max(b / 48, 1);
     const ext = ld.pos === 'exterior', de = +ld.de || 0;
-    const eM1 = Math.max(1.125 + de / 30, 1), eM2 = Math.max(1.04 + de / 25, 1), eV1 = Math.max(1.25 + de / 20, 1);
-    const qV = (de + b / 12 - 2) / 40, eV2 = Math.max(1 + (qV > 0 ? Math.sqrt(qV) : 0), 1), f48 = Math.min(48 / b, 1);
+    const { eM1, eM2, eV1, eV2, inV: qV, capV: f48 } = SL.boxE(de, b);
     const gM = ext ? Math.max(eM1 * m1, eM2 * m2) : Math.max(m1, m2);
     const gVeq = ext ? Math.max(eV1 * v1, eV2 * v2 * f48) : Math.max(v1, v2);
     const IJout = I < LIM.I[0] || I > LIM.I[1] || J < LIM.J[0] || J > LIM.J[1];
     const gV = IJout ? Math.max(gVeq, gM) : gVeq;
     // skew: the moment reduction with the smaller skew of the span (none when they differ by > 10°), the shear correction with the larger
     const thV = clampTh(ld.skew), lo = ld.skewLo != null && isFinite(+ld.skewLo) ? clampTh(ld.skewLo) : thV, thM = thV - lo > 10 + 1e-9 ? 0 : lo;
-    const rM = Math.min(1.05 - 0.25 * Math.tan(thM * RAD), 1), cV = 1 + 12 * L / (90 * d) * Math.sqrt(Math.tan(thV * RAD));
+    const { scfM: rM, scfV: cV } = SL.boxSkew(L, d, Math.tan(thM * RAD), Math.tan(thV * RAD));
     const f = { type, b, L, Nb, d, ts, I, Isrc: ts > 0 ? 'composite' : 'girder', J, Jsrc, Jlib: lib, jw, IJ, k, m1, m2, v1, v2, b48, ext, de,
       eM1, eM2, eV1, eV2, qV, f48, gM, gVeq, IJout, gV, thV, thLo: lo, thM, skewDiff: thV - lo, rM, cV, rawSkew: Math.abs(+ld.skew || 0), rawSkewLo: ld.skewLo,
       engine: { dfm: df0.dfm, dfv: df0.dfv, m1: df0.m1, m2: df0.m2, v1: df0.v1, v2: df0.v2, Kg: df0.Kg, skM: df0.skM, skV: df0.skV, lever: df0.lever, rigid: df0.rigid } };

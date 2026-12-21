@@ -168,8 +168,7 @@ function skewFactors(p,geo,Kg){
   const thVU=Math.min(thV,60), tanV=Math.tan(thVU*Math.PI/180);
   if(BOX.has(p.type)){
     // Table 4.6.2.2.2e-1 (box): 1.05 − 0.25 tanθ ≤ 1.0 ; Table 4.6.2.2.3c-1 (box): 1 + (12L/90d)√tanθ
-    const scfM=Math.min(1.0,1.05-0.25*tan);
-    const scfV=1.0+(12.0*p.L/(90.0*p.depth))*Math.sqrt(Math.max(0,tanV));
+    const {scfM,scfV}=boxSkew(p.L,p.depth,tan,tanV);
     return {active:true,scfM,scfV,thU,th,tan,thV,thVU,tanV,kind:"box"};
   }
   if(BEAM_SLAB.has(p.type)&&(Kg||(p.kgSimple&&p.kgSimpleType))){
@@ -204,6 +203,56 @@ function boxDF(p,geo){
     mom2:k*Math.pow(b/305,0.6)*Math.pow(b/(12.0*L),0.2)*Math.pow(IJ,0.06),
     shr1:Math.pow(b/(130.0*L),0.15)*Math.pow(IJ,0.05),
     shr2:Math.pow(b/156,0.4)*Math.pow(b/(12.0*L),0.1)*Math.pow(IJ,0.05)*Math.max(b/48,1.0)};
+}
+/* SHLL-D (engineer 2026-12-18): the exterior e-factors and the skew factors of types f, g, one copy for memberDF, skewFactors and PS Bridge
+   (apps/ps-bridge/engine/lldf-fg.js). boxE(de,b): Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1; boxSkew(L,d,tanM,tanV): Tables 4.6.2.2.2e-1, 3c-1. */
+function boxE(de,b){
+  const inV=(de+b/12-2.0)/40;
+  return {eM1:Math.max(1.0,1.125+de/30),eM2:Math.max(1.0,1.04+de/25),eV1:Math.max(1.0,1.25+de/20),
+    inV,eV2:Math.max(1.0, inV>0?1+Math.sqrt(inV):1.0),capV:Math.min(48/b,1.0)};
+}
+function boxSkew(L,d,tanM,tanV){ return {scfM:Math.min(1.0,1.05-0.25*tanM),scfV:1.0+(12.0*L/(90.0*d))*Math.sqrt(Math.max(0,tanV))}; }
+
+/* ---------- NEXT F beams per stem (SHLL-D, 2026-12-21; moved line for line from apps/ps-bridge/engine/lldf-next.js, NX-1) ----------
+   Each stem a type (k) stringer (precast tee with a cast-in-place deck, Table 4.6.2.2.1-1); the beam's factor is the sum of its two stems'
+   (MassDOT LRFD Bridge Manual 3.5.4.3). The equations and provisions: the header of engine/lldf-next.js.
+   nextStems(X, g, c): the stem positions of the beam lines X (ft) at ± c; g: the exterior beam (0-based).
+   nextDF(o): o = { Sb (beam spacing, ft), L (ft), ts (in), Nb, cIn (stem centerline to beam centerline, in), KgB (K_g of the beam, in⁴), th (skew, deg,
+     0 to 60), ext, de (beam centerline to the traffic face, ft), NL (lanes loaded in the rigid section, 1 to 4), X, g (beam lines), one (true = one
+     design lane, NL1: the one-lane factors only) }.
+   Returns { nx: every stem value, gM, gV (the beam's factors before skew), skM, skV, lever1, rigid1 (the exterior beam's one-lane values) }. */
+function nextStems(X,g,c){ const xs=[]; X.forEach(x=>{ xs.push(x-c,x+c); }); return {X,xs,ext:g===0?0:xs.length-1,beam:g}; }
+function nextDF(o){
+  const {Sb,L,ts,Nb,cIn,KgB,th,ext}=o, Nst=2*Nb, S=Sb/2, c=cIn/12, tanT=Math.tan(th*(Math.PI/180)), Kg=KgB/2;
+  const kr=Kg/(12*L*ts*ts*ts), kgt=Math.pow(kr,0.1);
+  const m1=0.06+Math.pow(S/14,0.4)*Math.pow(S/L,0.3)*kgt, m2=0.075+Math.pow(S/9.5,0.6)*Math.pow(S/L,0.2)*kgt;
+  const v1=0.36+S/25, v2=0.2+S/12-Math.pow(S/35,2), gMi=Math.max(m1,m2), gVi=Math.max(v1,v2);
+  const c1=th<30?0:0.25*Math.pow(kr,0.25)*Math.pow(S/L,0.5), skM=1-c1*Math.pow(tanT,1.5), skV=1+0.20*Math.pow(1/kr,0.3)*tanT;
+  const nx={kind:"F",Sb,S,Nb,Nst,L,ts,c,cIn,th,tanT,KgB,Kg,kr,kgt,m1,m2,v1,v2,gMi,gVi,c1,skM,skV,ext,NL:Math.min(Math.max(Math.round(+o.NL||1),1),4)};
+  let gM,gV,lever1=0,rigid1=0;
+  if(ext){
+    const de=o.de, deSt=de-c, Slev=2*c;
+    const terms=[deSt-2,deSt-8].map(x=>({x,on:x>-Slev,ord:(Slev+x)/Slev}));
+    const R0=terms.reduce((a,t)=>a+(t.on?0.5*t.ord:0),0), lever=1.2*R0;
+    const DE_MIN=-1.0, deLim=deSt<DE_MIN, deE=deLim?DE_MIN:deSt;   // d_e below −1.0 ft limited in e only (NX-O1, engineer 2026-11-26)
+    const eM=0.77+deE/9.1, eV=0.6+deE/10, eMg=eM*m2, eVg=eV*v2;
+    const P=nextStems(o.X,o.g,c), xbar=P.xs.reduce((a,v)=>a+v,0)/Nst, Xext=Math.abs(P.xs[P.ext]-xbar);
+    const sumX2=P.xs.reduce((a,v)=>a+(v-xbar)*(v-xbar),0), trials=[];
+    let rigid=0, rigidNL=0;
+    for(let NL=1;NL<=nx.NL;NL++){
+      let sumE=0; for(let j=0;j<NL;j++) sumE+=Xext+deSt-5-12*j;
+      const m=multiplePresence(NL), r=m*(NL/Nst+Xext*sumE/sumX2); trials.push({NL,sumE,m,r});
+      if(NL===1) rigid1=r;
+      if(r>rigid){ rigid=r; rigidNL=NL; }
+    }
+    const gMe=Math.max(eMg,lever,rigid), gVe=Math.max(eVg,lever,rigid);
+    const govM=gMe===eMg?"e":gMe===lever?"lever":"rigid", govV=gVe===eVg?"e":gVe===lever?"lever":"rigid";
+    Object.assign(nx,{de,deSt,deE,deLim,Slev,terms,R0,lever,eM,eV,eMg,eVg,X:P.X,xs:P.xs,extIdx:P.ext,xbar,Xext,sumX2,trials,rigid,rigidNL,rigid1,gMe,gVe,govM,govV});
+    gM=gMe+gMi; gV=gVe+gVi; lever1=lever+m1;
+  } else { gM=2*gMi; gV=2*gVi; }
+  nx.gM=gM; nx.gV=gV;
+  if(o.one){ const e1=ext?Math.max(nx.lever,nx.rigid1):0; nx.one={e1,gM:ext?e1+m1:2*m1,gV:ext?e1+v1:2*v1}; }
+  return {nx,gM,gV,skM,skV,lever1,rigid1};
 }
 function empiricalInterior(Kg,L,ts,S,simple){
   const kterm=simple?(typeof simple==="string"&&KG_SIMPLE_BY[simple]?KG_SIMPLE_BY[simple]:KG_SIMPLE).m:Math.pow(Kg/(12*L*Math.pow(ts,3)),0.1);
@@ -368,11 +417,8 @@ function memberDF0(p,geo,Kg,skewB,j){
     // d_e above the 2.0 ft range limit is NOT clamped (the clamp lowered e: unconservative); the
     // e-equations are extrapolated and bridgeWarnings says so.
     const side=(j===0)?"L":"R", de0=(side==="L")?geo.deL:geo.deR, de=de0;
-    const eM1=Math.max(1.0,1.125+de/30), eM2=Math.max(1.0,1.04+de/25);
+    const {eM1,eM2,eV1,eV2,capV,inV}=boxE(de,b);
     const mExt1=eM1*bx.mom1*skew.scfM, mExt2=eM2*bx.mom2*skew.scfM;
-    const eV1=Math.max(1.0,1.25+de/20);
-    const inV=(de+b/12-2.0)/40, eV2=Math.max(1.0, inV>0?1+Math.sqrt(inV):1.0);
-    const capV=Math.min(48/b,1.0);
     const vExt1=eV1*bx.shr1*skew.scfV, vExt2=capV*eV2*bx.shr2*skew.scfV;
     return {j,label,type,S,...N1,de,side,bx,eM1,eM2,eV1,eV2,capV,inV,
       r:{momExt1:mExt1,momExt2:mExt2,shrExt1:vExt1,shrExt2:vExt2},
@@ -806,6 +852,6 @@ const STEPS=(function(){
 })();
 
 window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
-  memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
+  memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,boxE,boxSkew,nextStems,nextDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
   rigidMethod,memberSkew,memberDF,stripE,sdbDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();
