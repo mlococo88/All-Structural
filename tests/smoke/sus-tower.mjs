@@ -27,7 +27,7 @@ const open = async (file, model, vw) => { const s = await openPage(file, { vw: v
 async function results(p) {
   await ready(p);
   const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  delete r.M.tower; if (r.M.il) delete r.M.il.gov; ['prof', 'grade', 'Lvc'].forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); if (r.ENV.tmp) ['dp', 'dn', 'hsp', 'hsn', 'dlp', 'dln'].forEach(k => delete r.ENV.tmp[k]);
+  delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.M.truss) delete r.M.truss.fb; ['prof', 'grade', 'Lvc'].forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); if (r.ENV.tmp) ['dp', 'dn', 'hsp', 'hsn', 'dlp', 'dln'].forEach(k => delete r.ENV.tmp[k]);
   await tab(p, 'cab'); r.cab = await p.evaluate(() => [...document.querySelectorAll('#out table.tbl')].filter(t => /T dead \(kip\)|Support \(one cable\)/.test(t.innerText)).map(t => t.innerText).join('\n'));
   return r;
 }
