@@ -553,7 +553,7 @@ Pole / sign-post anchorage designed in the Base Plate & Anchor Bolt Designer ins
   results:[ { groupId, label,
     governing:{ dcr, mode:"<check label>", combo },   // the largest ratio of every check (plate, anchors, concrete) over every combination
     tension:{ dcr, mode, combo }, shear:{ dcr, mode, combo }, interaction:{ dcr, form:"parabolic"|"trilinear", combo },
-    ok:true|false, warnings:[ "…" ] } | { groupId, label, error } ],
+    ok:true|false, warnings:[ "…" ] } | { groupId, label, error } ],   // error also (2026-12-22, BPFEA) when the group's plate finite element analysis is on but has no result
   notes:[ "…" ] }
 ```
 

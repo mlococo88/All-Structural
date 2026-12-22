@@ -32,3 +32,10 @@
 - `node tests/engine/run.mjs plate-fea`: 24 pass, 20 s. `node tests/check-syntax.mjs`. A full plate of about 460 elements takes 0.2–0.7 s per load combination in Node.
 ### Open items
 - Column stiffeners, bolt holes, weld flexibility, anchor pretension are not modelled.
+
+## 2026-12-22 — PR: claude/bp-fea-tool-1222 (BPFEA PR 2) — `run` / `runSteps`: all loads with the mesh check and automatic refinement; washer ring at the plate edge   [new functions; loaded by BasePlateAnchorDesigner.html, option off by default]
+- **`runSteps(job)`** (generator, yields before each solution) and **`run(job, on)`**: job = { model, loads, mesh: { hf } | null (automatic), limit 0.05, maxLevel 2 }. Every load on one mesh; the load with the largest anchor tension (none: the largest bearing pressure, else anchor force) again on a mesh 1.5 × coarser and 1.5 × finer; while the change to the finer mesh is above the limit and the mesh is automatic, all loads again on the finer mesh, at most maxLevel times. A load without a result: `ok: false`, no mesh check.
+- **Washer ring:** outside radius cut down to the anchor's distance from the plate edge (before: the part beyond the plate was dropped, which moved the resultant off the anchor). `ri` at most 0.9·ro (before 0.95).
+- **`workerSource()`** also answers `{ id, job }` messages with progress and the result.
+- **Check cases:** in `tests/engine/plate-fea.test.mjs` (26 tests): sizes 0.833 / 0.556 / 1.25 in for the base case, refinement and limit, entered size not refined, ring centroid at the anchor to 1e-6 in with the anchor 0.8 in from the edge, ΣT and ΣM.
+- **Tools that load it:** `BasePlateAnchorDesigner.html`.

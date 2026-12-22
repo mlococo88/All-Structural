@@ -5924,3 +5924,46 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Governing provision:** none (display only).
 - **Check case:** `node tests/smoke/phone-layout.mjs --tool bpad` (ok 390 / 768, 21 views each); `node tests/smoke/bpad-popout.mjs` (ok); `node tests/smoke/list-input.mjs --part bpad` (results, page text and saved data identical, default and custom); `node tests/check-syntax.mjs`.
 - **Other copies:** none.
+
+## 2026-12-22 — PR: claude/bp-fea-tool-1222 (BPFEA PR 2) — plate finite element analysis (3D shell) as an option; with it on, the higher of FEA and rigid-plate anchor forces governs   [CALC; off by default: nothing changes until it is turned on]
+- **Why (engineer, 2026-12-22):** "Can a full 3d fea analysis be added for the backplate analysis?" → "Build, FEA governs"; "Will it auto mesh?" → yes, fully automatic, with an optional size.
+- **Where:** `BasePlateAnchorDesigner.html`, block "BPFEA" after `drawForceMap` (`bpFeaIn`, `bpFeaJob`, `bpFeaState`, `bpFeaAttach`, `bpFeaChecks`, `bpFeaFlag`, `bpFeaRun`, `bpFeaTick`, `bpFeaInputs`, `buildFeaTab`, `bpFeaPlot`, `bpFea3D`); `shared/plate-fea.js` (new `run` / `runSteps`: all loads on one mesh with the mesh check and automatic refinement; the washer ring is cut down to the edge distance; worker message handler). Smoke `tests/smoke/bpad-fea.mjs`. Manual 0.3.1, 4A.2, new 4A.7. HANDOFF.md §4.12 comment.
+- **Input:** Distribution → 7. Anchor Force Distribution: on / off, mesh (Automatic, or an element size kept between max(t/4, L/60) and L/8), column wall thickness for HSS and custom columns (their list has none; 0.233 in, 1/4 in nominal, is assumed and flagged until entered).
+- **Saved data:** one new optional object `S.forceModel.fea = { on, mesh, hf, tw }`, written only when the engineer touches the option; absent = off. Results are never saved. Old saves open unchanged.
+
+### Governing rule (how the checks use it)
+- `computeAll()` ends with `bpFeaAttach(combos)`. With the option on and a result for the current inputs, every combination c gets a twin after the rigid-plate ones: `{ ...c, name: c.name + " (FEA)", ci: its index in CC.combos, baseCi: the index in S.combos, fea: result, na: null, perAnchor with the FEA tensions, Tu_group, Tmax_anchor, nT_dist, eccN… }`. All checks loop over `CC.combos` and keep the largest ratio, so the higher set governs and turning the option on can never lower a ratio (smoke test).
+- Before (inside `computeAll`): the tension-group lines `const tens = perAnchor.filter(p=>p.t>1e-9); … nT_dist=tens.length`. After: the same lines in `bpTensGroup(perAnchor)`, called for both sets. Before (inside `naAnchorForces`): `Ka=Es*Ase/hef`, `Kc=Econc/D`, `D` from the input. After: the same expressions in `bpKaKc(S_)`, used by the rigid solve and the FEA. Both are moves without change (identity runs below).
+- `standoffCompressionCheck`: the elastic bolt group `P/n ± M·c/Σc²` stays for the rigid combinations; a twin uses its own rod forces (`c.fea? c.perAnchor[i].t`).
+- Consumers that index `S.combos` by the governing combination now use `bpGovBase()` (load editor table, input echo, elevations, 3-D view, drawings, Validation, PROFIS export). The report's "identical factored actions" collapse treats a twin as different from its rigid combination.
+- Shear per anchor, shear cases and torsion: unchanged, not from the FEA. DG1 bearing: unchanged (same loads); DG1 plate thickness: also run with the FEA tension.
+- New rows with the option on: **Plate FEA: plastic strain** = peak ε_p / 5 % (over every combination, and the governing one on the finer mesh); **Plate FEA: mesh check** = change of the largest anchor tension to the next finer mesh / 5 %.
+- **Never silent:** not run, stale, cancelled, impossible (circular plate, column beyond the plate, file missing) or failed → no twins, a row "Plate FEA: no result — NOT RUN", a red box on the Summary, FEA tab and Report ("The anchor checks shown use the rigid-plate forces only"), the overall line "NOT a complete pass", the check column "FEA not run", and an `error` instead of ratios to Light Pole and Sign Post. A combination that does not converge gets no twin and fails the strain row. The sensitivity study runs on the rigid forces and says so.
+
+### Model passed to the solver
+Plate B × N × t at its centre, F_yd = 0.9·F_y, E = 29,000 ksi, ν = 0.3; column at (e_x, e_y) with the ENTERED loads at its centroid (not `bpColEccCombo`'s, so the eccentricity counts once); K_a, K_c as above, K_c = 0 and two-way anchors for an open stand-off; washer ring: outside radius min(W/2, F/2 + t_w), inside radius d_h/2; W8 flange and web thicknesses from AISC v16.0 (as `shared/aisc-w.js`). Runs in a Web Worker made from a Blob (works from file://), else step by step in the page; starts 0.7 s after the last input change; Cancel; cached in memory by the inputs that matter.
+
+### Governing provisions
+- ACI 318-19 §17.2.1 and R17.2.1 (p. 234): anchor forces by elastic analysis, the usual distribution assumes a stiff attachment. AISC 360-16 App. 1 §1.3.3a (p. 16.1-191): 0.9·F_y in an inelastic analysis. AISC 360-16 Commentary K (p. 16.1-462): peak strain 0.02/T for T × T × T shell elements in HSS connections; shown for comparison (amber), not a check. All three read in the references folder.
+- 5 % strain limit: EN 1993-1-5 Annex C practice, labelled as not an AISC limit. EN 1993-1-5 and AISC DG1 are not in the references folder: not verified there.
+
+### Check case (22 × 22 in A36 plate, W12X65, 4 anchors 1 in F1554-36 at ±8.5 in, h_ef = 12 in, 40 × 40 pedestal, P = −20 kip, M_x = 1200 kip-in)
+| | option off (= before) | on, t = 1.5 in | on, t = 1.0 in |
+|---|---|---|---|
+| T_max, kip | 27.68 | 31.62 | 42.18 |
+| Steel tension (φN_sa = 0.75 × 0.606 × 58 = 26.36 kip) | 1.050 | 1.199 | 1.600 |
+| Pullout | 0.823 | 0.940 | 1.255 |
+| Concrete breakout, tension | 1.411 | 1.612 | 2.151 |
+| Interaction | 1.411 | 1.612 | 2.151 |
+| Plate bending (DG1) | 0.917 (1.376 at t = 1.0) | 0.917 | 1.376 |
+| Plastic strain / mesh change | – | 0.06 % / 0.02 % | 1.4 % / 2.2 % |
+- **Hand, t = 1.5:** ΣT − C = 2(31.62) − 83.24 = −20.00 kip = P. ΣT·y − C·y_C = 2(31.62)(8.5) − 83.24(−7.959) = 537.5 + 662.5 = 1200.0 kip-in = M_x. Steel ratio 31.62/26.36 = 1.199.
+- **Thick-plate limit** (stiffness × 1000): the tool's own rigid solve within 0.1 % for W, rectangular, round and custom columns, biaxial, uplift, eccentric, grouted and open stand-off (smoke test).
+- **Second OpenSees comparison** (20 × 20 × 1.5, P = −70, V = 15/6, M = 180/300, point anchors at ±8/±7.5): 0.873 / 0 / 3.593 / 0 kip, here 0.876 / 0 / 3.611 / 0; the rigid plate gives far less there, so in nearly fully bearing cases the relative change is large while the forces are small.
+### How verified
+- Option off: `node tests/bpad-circle.mjs`, `bpad-circsq.mjs`, `bpad-profis.mjs` (computed results and report text of the default, the PROFIS cases and the comparison cases in several variants, origin/main against this branch): identical.
+- `tests/smoke/bpad-fea.mjs` (above), `tests/engine/plate-fea.test.mjs` with new cases for `run`; Save PDF with the option on (46 pages, every equation set, chapter "Plate FEA" with tables, equations and contour figures).
+### Open items
+- Circular plates: next PR; until then the option says it cannot analyse them and the design does not read as passing.
+- Column stiffeners: pending log. The combinations double in the Report while "Every combination worked" is chosen.
+- Not touched: in the Save PDF, the Summary's "Worked in" column prints the tab id ("tabPlate") instead of the link text (already so on main; pending log).
