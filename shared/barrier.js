@@ -28,6 +28,9 @@
    the "barrier width at deck" of the apps (their deck edge to the barrier's traffic face at the deck).
    Height h: the largest y (in).
 
+   fenceParts(a) (FENCE-PS, 2026-12-22, display only; moved here from apps/steel-bridge/engine/drawings.js, FENCE 2026-12-14): a railing or
+   fence drawn schematically. Loaded by apps/steel-bridge/index.html and apps/ps-bridge/index.html.
+
    API (window.SharedBarrier):
      GAMMA                      0.150 (kcf), the default unit weight
      SHAPES                     [['rect', 'Rectangle'], ['slope', 'Sloped face, vertical back'], ['poly', 'Custom (polygon)']]
@@ -165,5 +168,17 @@
       <text x="${r(X(0))}" y="${r(Y(0) + 26)}" text-anchor="middle" fill="#64748b">deck edge</text></svg>`;
   }
 
-  window.SharedBarrier = { GAMMA, SHAPES, REF_W, LBL, spec, outline, compute, steps, parsePts, ptsText, svg };
+  /* fenceParts(a): a railing or fence (a.k 'rail' / 'fence', a.h in high, a.sd 'L' / 'R') within u = ±3 in of its line, the sizes not from
+     the design: base plate 6 x 3/4 in, post 2 in, three rails 1 3/8 x 2 in (cut) on the deck side of the post (top less 1 in, mid-height,
+     6 in up), and for a fence the fabric as a diamond mesh (two zigzags out of step) on the rails' face from 7 in up to 2 in under the top.
+     Returns [{ r: [u0, y0, u1, y1] } (rectangles) | { p: [[u, y], …] } (open polylines)], u in inches from the line to the right (the deck side
+     is + for a.sd 'L', − for 'R'), y in inches up from its base. */
+  function fenceParts(a) {
+    const s = a.sd === 'R' ? -1 : 1, H = a.h, uo = s * 1, ur = s * 2.4, out = [{ r: [-3, 0, 3, 0.75] }, { r: [-1, 0.75, 1, H] }];
+    [H - 1, 0.75 + (H - 0.75) * 0.5, 6].forEach(yc => out.push({ r: [Math.min(uo, ur), yc - 1, Math.max(uo, ur), yc + 1] }));
+    if (a.k === 'fence') { const ya = 7, yb = H - 2, n = 2 * Math.max(2, Math.round((yb - ya) / 3)); [0, 1].forEach(ph => out.push({ p: [...Array(n + 1)].map((_, i) => [ur + s * ((i + ph) % 2 ? 0.6 : 0), ya + (yb - ya) * i / n]) })); }
+    return out;
+  }
+
+  window.SharedBarrier = { fenceParts, GAMMA, SHAPES, REF_W, LBL, spec, outline, compute, steps, parsePts, ptsText, svg };
 })();

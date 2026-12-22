@@ -35,11 +35,12 @@ const VARS = {
   filler: 'P => { P.members.forEach(m => { if (m.role === "web") m.fast.tf = 0.375; }); return P; }',
   fillerLoss: 'P => { P.members.forEach(m => { if (m.role === "web") m.fast.tf = 0.375; }); P.plates.loss = { mode: "thk", per: [0, 0.125] }; return P; }',
   fillerArea: 'P => { P.members.forEach(m => { if (m.role === "web") { m.fast.tf = 0.375; m.fast.Af = 9; m.fast.Ap = 6; } }); return P; }',
+  newRiv: 'P => P',
   valid: 'P => GPR.validationModel()'
 };
 
 // a project saved before 2026-11-10 (φ_s = 1.0 stored with it) in the autosave
-const old = await (async () => { const { b, p } = await openPage(FILE); await p.waitForFunction(() => typeof GPR !== 'undefined'); const d = await p.evaluate(() => { const P = GPR.defaults(); P.fac = { phiC: 1.0, phiS: 1.0 }; return JSON.stringify({ data: P, name: '' }); }); await b.close(); return d; })();
+const old = await (async () => { const { b, p } = await openPage(FILE); await p.waitForFunction(() => typeof GPR !== 'undefined'); const d = await p.evaluate(() => { const P = GPR.defaults(); P.fac = { phiC: 1.0, phiS: 1.0 }; delete P.rivL; return JSON.stringify({ data: P, name: '' }); }); await b.close(); return d; })();
 
 const run = async (ls) => {
   const { b, p, errs } = await openPage(FILE, { vw: 1400, ls });
@@ -47,12 +48,13 @@ const run = async (ls) => {
   await p.waitForTimeout(1200);
   const r = await p.evaluate(VARS => {
     const out = {};
-    for (const [k, fs] of Object.entries(VARS)) { const R0 = GPR.compute(GPR.normalize(eval(fs)(GPR.defaults())));
+    for (const [k, fs] of Object.entries(VARS)) { const D0 = GPR.defaults(); D0.rivL = k === 'newRiv' ? 'min' : 'std'; const R0 = GPR.compute(GPR.normalize(eval(fs)(D0)));   // LRIV: the pins below are of the Std. Spec. rivet values; 'newRiv' = a new project (the lower of the two sources)
       const cap = {}; R0.checks.forEach(c => Object.entries(c.cap || {}).forEach(([m, o]) => Object.entries(o).forEach(([d, q]) => { if (q) cap[`${c.id}|${m}|${d}`] = q.C; })));
       const rf = {}; R0.checks.forEach(c => (c.rf || []).forEach((q, j) => { if (q && !q.err) rf[`${c.id}|${j}`] = q.RF; }));
       out[k] = { gov: R0.gov.map(g => ({ id: g.c.id, RF: g.r.RF })), cap, rf, warn: R0.warnings.map(String), p: { phiC: R0.p.phiC, phiBS: R0.p.phiBS }, phiS: R0.P.fac.phiS }; }
     const cur = window.__gprForTest();
-    out.cur = { phiS: cur.P.fac.phiS, inv: cur.R.gov[0].r.RF, invId: cur.R.gov[0].c.id, warnS: cur.R.warnings.some(w => /System factor φ_s = 1\.00/.test(String(w))) };
+    out.cur = { phiS: cur.P.fac.phiS, inv: cur.R.gov[0].r.RF, invId: cur.R.gov[0].c.id, warnS: cur.R.warnings.some(w => /System factor φ_s = 1\.00/.test(String(w))), rivL: cur.P.rivL, warnR: cur.R.warnings.some(w => /^LFR rivet shear, the MBE table gives less/.test(String(w))) };
+    setOTab('checks'); const ch = document.querySelector('#tab-checks').innerText; out.cur.both = (ch.match(/LFR rivet shear by both sources/g) || []).length;
     setOTab('validation'); const t = document.querySelector('#tab-validation').innerText; out.valTab = (t.match(/(\d+) of (\d+) values match/) || []).slice(1).map(Number);
     return out;
   }, VARS);
@@ -86,6 +88,9 @@ ok('(b) A325 1 1/8 in, threads included: L2-U1-FS = 0.80 × 48 × 0.38 × 105 ×
 ok('(b) long riveted joint (L = 51 in): L2-U1-FS = 0.80 × 144 × 33.5 × 0.6013 × 0.75 = 1740.46 kip', () => near(A.r.longRiv.cap['L2-U1-FS|lrfr|+'], 1740.462, 0.01, 'FS'));
 ok('(b) long bolted joint (L = 51 in, A325 7/8 in): L2-U1-FS = 0.80 × 144 × 0.48 × 120 × 0.6013 × 0.80 = 3192.06 kip', () => near(A.r.longBolt.cap['L2-U1-FS|lrfr|+'], 3192.059, 0.01, 'FS'));
 ok('(b) project with a 3rd Ed. rivet value entered: 3rd Ed. form kept (531.09 kip) and warning', () => { near(A.r.riv3.cap['L2-U1-FS|lrfr|+'], 531.086, 0.01, 'FS'); assert.ok(A.r.riv3.warn.some(w => /MBE 3rd Ed\. form/.test(w))); });
+// ---- LRIV (2026-12-22): LFR rivet shear source ----
+ok('LRIV: new project, the lower of the two: L2-U1-FS 48 × 27 × 0.925 × 0.6013 = 720.86 kip (MBE) against 721.58; saved project keeps Std. Spec. with the warning; both shown in the worked step', () => {
+  near(A.r.newRiv.cap['L2-U1-FS|lfr|+'], 720.863, 0.01, 'FS'); assert.equal(A.r.cur.rivL, 'min'); assert.equal(A.r.cur.warnR, false); assert.equal(B.r.cur.rivL, 'std'); assert.equal(B.r.cur.warnR, true); assert.equal(A.r.cur.both, 4); });
 // ---- (e) M6 ----
 ok('(e) LFR L2-U1-FS = 48 × 25.0 × 0.6013 = 721.58 kip (686.95 at 23.8); LFR Inventory RF (721.58 − 1.3 × 174)/(2.17 × 115) = 1.985; governing LFR stays SP3-Y 1.556 (1.164 before GLFR)', () => { near(d.cap['L2-U1-FS|lfr|+'], 721.585, 0.01, 'FS'); near(d.rf['L2-U1-FS|2'], (721.585 - 1.3 * 174) / (2.17 * 115), 5e-4, 'RF'); assert.equal(d.gov[2].id, 'SP3-Y'); near(d.gov[2].RF, 1.5564, 5e-4, 'gov'); });
 ok('(e) filler project LFR Inventory L2-U1-FS = (505.11 − 226.2)/249.55 = 1.118 (1.021 at 23.8)', () => { assert.equal(A.r.filler.gov[2].id, 'L2-U1-FS'); near(A.r.filler.gov[2].RF, 1.1176, 5e-4, 'RF'); });

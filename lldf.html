@@ -487,6 +487,7 @@
           <option value="g">(g) Adjacent precast concrete boxes w/ shear keys, integral (no deck)</option>
           <option value="slab">Cast-in-place concrete slab (equivalent strip)</option>
           <option value="sdb">PCI Northeast solid / box deck beams, closure joints (equivalent strip, PCI sheet DB 06)</option>
+          <option value="next">NEXT F beams with a cast-in-place deck (per stem, each stem type (k))</option>
         </select></div></div>
         <div class="frow typerow tblctl noprint">
           <button type="button" class="lbtn" data-aashto="t1">Table 4.6.2.2.1-1 &mdash; cross-section types &#8599;</button>
@@ -594,6 +595,8 @@
 
         <div id="sectRow" class="fullrow">
           <div class="igroup"><h3>Section Properties — Longitudinal Stiffness (K<sub>g</sub>)</h3></div>
+          <!-- NXLL (2026-12-22): NEXT F stem spacing (one beam's two stems, centre to centre); optional saved input, absent = 60 in -->
+          <div class="frow" id="nextRow" style="display:none"><label>NEXT F: stem spacing of one beam (℄ to ℄) <span class="sym">2c</span> <span style="font-size:10.5px;color:var(--muted)">I, A, y<sub>b</sub> below: the whole beam (both stems)</span></label><div class="fval"><input type="number" id="nextCC" value="60" step="1" min="1"/><span class="u">in</span></div></div>
           <!-- LLKG (2026-12-01, engineer): K_g basis (calculated from the section / simplified, Table 4.6.2.2.1-3 / entered as before), girder
                material (prestressed or concrete / steel), steel section (AISC W shape or plate girder), haunch t_h in e_g. -->
           <div class="given" style="gap:0 40px" id="kgCtl">
@@ -832,12 +835,19 @@ const LLASM={
       it.push(["Strip width:","E<sub>1</sub> = 10 + 5\u221a(L<sub>1</sub>W<sub>1</sub>) one lane, E<sub>2</sub> = min(84 + 1.44\u221a(L<sub>1</sub>W<sub>1</sub>), 12W/N<sub>L</sub>) two or more lanes; W = the physical edge-to-edge width, N<sub>L</sub> from the clear roadway (Eqs. 4.6.2.3-1, -2; Art. 3.6.1.1.1); g = the larger of 12S/E<sub>1</sub> and 12S/E<sub>2</sub> (the multiple presence factor is in the strip widths, C4.6.2.3)."]);
       it.push(["Shear:","the moment factor (DB 06: \u201cthese LLDFs should be used for both moment and shear design\u201d)."]);
       it.push(["Skew:","no reduction (DB 06 gives none; the optional factor of Eq. 4.6.2.3-3 is not taken: conservative). PCI recommends a skew of not more than 45\u00b0."]);
+    } else if(t==="next"){
+      /* NXLL (2026-12-22): NEXT F per stem (shared/lldf.js nextMember / nextDF, as PS Bridge NX-1) */
+      it.push(["Method:","NEXT F beams with a cast-in-place deck: each stem is a precast tee carrying the deck, taken as a type (k) stringer (Table 4.6.2.2.1-1); a beam's factor is the sum of its two stems' factors (MassDOT LRFD Bridge Manual 3.5.4.3, as Prestressed Bridge Design). NEXT D beams (the flange is the deck) are not covered."]);
+      it.push(["Stems:","S = S<sub>b</sub>/2 (S<sub>b</sub> = the girder line's own spacing: interior, the mean of its two bays; exterior, its bay), N<sub>st</sub> = 2N<sub>b</sub>, the stems at each beam line \u00b1 c (c = half the stem spacing entered, default 60 in / 2), K<sub>g</sub> of a stem = half the beam's K<sub>g</sub> = n(I + A e<sub>g</sub><sup>2</sup>) (half of A and I about the same centroid). The simplified K<sub>g</sub> basis is not used."]);
+      it.push(["Exterior stem:","d<sub>e,st</sub> = d<sub>e</sub> \u2212 c; the larger of the lever rule (one lane, m = 1.2, hinge at the beam's interior stem, S<sub>lev</sub> = 2c), e times the two-lane equation (d<sub>e,st</sub> below \u22121.0 ft taken as \u22121.0 ft in e only) and the rigid cross-section on all stems (Eq. C4.6.2.2.2d-1, 1 to N<sub>L</sub> lanes); moment and shear alike. Exterior beam = exterior stem + interior stem; interior beam = 2 \u00d7 interior stem."]);
+      it.push(["Skew:","r<sub>M</sub> (c<sub>1</sub> = 0 below 30\u00b0) and c<sub>V</sub> with the stem's K<sub>g</sub> and S, applied to the beam's factor; \u03b8 not more than 60\u00b0; the moment skew \u03b8 for r<sub>M</sub>, the shear skew \u03b8<sub>V</sub> for c<sub>V</sub> (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1)."]);
+      it.push(["Dead loads:","each stem is a stringer of the dead and pedestrian load distribution, and a beam takes the sum of its two stems (as Prestressed Bridge Design, MassDOT 3.5.4.2); see 3.6."]);
     }
     if(beam) it.push(["Skew coefficient c<sub>1</sub> (moment):","S is each girder's own spacing, as in its distribution factor equations (interior: average of its two adjacent bays; exterior: its adjacent bay), not the bridge average (Table 4.6.2.2.2e-1)."]);   // SHLL-A
-    if(t!=="sdb") it.push(["One design lane (N<sub>L</sub> = 1, a roadway under 20 ft; Art. 3.6.1.1.1):","only the one-lane factors are used, since a second lane cannot be loaded"+(beam?"; exterior girders: the larger of the lever rule and the rigid cross-section, one lane each":"")+"."]);   // SHLL-C
+    if(t!=="sdb") it.push(["One design lane (N<sub>L</sub> = 1, a roadway under 20 ft; Art. 3.6.1.1.1):","only the one-lane factors are used, since a second lane cannot be loaded"+(beam||t==="next"?"; exterior girders: the larger of the lever rule and the rigid cross-section, one lane each":"")+"."]);   // SHLL-C
     if(beam||t==="bc") it.push(["Lever rule, two or more lanes:","the governing of 2 to N<sub>L</sub> trucks, each with its multiple presence factor (Table 3.6.1.1.2-1), at the truck gaps entered (not less than 4 ft); used where S > "+(t==="bc"?"18":"16")+" ft"+(beam?" and for N<sub>b</sub> = 3":"")+"."]);
-    it.push(["Fatigue:","one lane loaded with the multiple presence factor 1.2 removed (÷ 1.2; Art. 3.6.1.4.3b, C3.6.1.1.2)"+(t==="d"?", the exterior webs' W<sub>e</sub>/14 included":"")+"."]);
-    return ["Basis of the live-load distribution factors (AASHTO LRFD 10th Ed. Art. 4.6.2.2"+(t==="slab"||t==="sdb"?", 4.6.2.3":"")+(t==="sdb"?"; PCI Northeast PCINER-25-DB sheet DB 06":"")+")",it]; },
+    it.push(["Fatigue:","one lane loaded with the multiple presence factor 1.2 removed (÷ 1.2; Art. 3.6.1.4.3b, C3.6.1.1.2)"+(t==="next"?"; NEXT F: interior beam 2 g<sub>M1</sub>, exterior beam max(lever, R<sub>1</sub>) + g<sub>M1</sub> of the stems (shear: g<sub>V1</sub>), with the skew factors":"")+(t==="d"?", the exterior webs' W<sub>e</sub>/14 included":"")+"."]);
+    return ["Basis of the live-load distribution factors (AASHTO LRFD 10th Ed. Art. 4.6.2.2"+(t==="slab"||t==="sdb"?", 4.6.2.3":"")+(t==="sdb"?"; PCI Northeast PCINER-25-DB sheet DB 06":"")+(t==="next"?"; MassDOT LRFD Bridge Manual 3.5.4.3, NEXT F per stem":"")+")",it]; },
   /* the Report lines of a [lead, items] note: the lead, then "• lead words text" (as nlItems gives an llNL note) */
   rep:n=>{ const s=x=>String(x).replace(/<sub>(.*?)<\/sub>/g,"_$1").replace(/<sup>(.*?)<\/sup>/g,"^$1").replace(/<[^>]*>/g,"");
     return [{type:"note",text:s(n[0])}].concat(n[1].map(x=>({type:"note",text:"• "+s(Array.isArray(x)?x[0]+" "+x[1]:x)}))); }
@@ -922,6 +932,20 @@ function bridgeWarnings(p,geo,Kg){
     [["left",0],["right",p.Nb-1]].forEach(([nm,j])=>{ const o=nm==="left"?p.OL:p.OR, r=nm==="left"?p.rL:p.rR, S1=nm==="left"?p.spacings[0]:p.spacings[p.spacings.length-1], X=o-r+S1/2;
       if(X<=1e-9) warn(`The ${nm} traffic face is at or beyond the centerline of the first closure joint (X = ${f2(X)} ft): the ${nm} fascia beam's live-load factor is taken as 0 (X = 0, DB 06). Check the deck edge, overhang and railing inputs.`); });
     if(Math.max(p.skew||0,p.skewV||0)>45+1e-9) warn(`Skew θ = ${f0(Math.max(p.skew||0,p.skewV||0))}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB, FAQ: bridge geometry 2). The factors are computed all the same; no skew factor is applied.`);
+  }
+  if(p.type==="next"){   // NXLL (2026-12-22): NEXT F per stem, each stem a type (k) stringer; the ranges of Table 4.6.2.2.2b-1 on the stem values (as PS Bridge, engine/applicability.js NX-1)
+    const c=(p.nextCC>0?p.nextCC:60)/24, Kst=Kg>0?Kg/2:NaN, Ss=[]; for(let j=0;j<p.Nb;j++) Ss.push(SharedLLDF.memberSpacing(p,j)/2);
+    warn("NEXT F beams with a cast-in-place deck: each stem is a type (k) stringer (Tables 4.6.2.2.2b-1 … 4.6.2.2.3b-1 on the stem spacing S = S_b / 2 and half the beam's K_g); a beam's factor is the sum of its two stems' factors (MassDOT LRFD Bridge Manual 3.5.4.3). Exterior stem: the larger of the lever rule, e × the two-lane equation and the rigid cross-section on all stems.","info",
+      ["NEXT F: per stem, type (k)",[["Stems:","S = S_b / 2, N_st = 2 N_b, K_g of a stem = K_g,beam / 2."],["Beam:","the sum of its two stems' factors (MassDOT 3.5.4.3)."],["Exterior stem:","max(lever rule, e g_2, rigid section)."]]]);
+    const rng=(nm,lab,v,lo,hi,u)=>{ if(isFinite(v)&&(v<lo-1e-9||v>hi+1e-9)) warn(`${nm} (${lab} = ${u==="in⁴"?commas(Math.round(v)):f2(v)}${u?" "+u:""}) is outside the range of applicability ${u==="in⁴"?commas(lo):lo}–${hi===Infinity?"∞":(u==="in⁴"?commas(hi):hi)}${u?" "+u:""} (Table 4.6.2.2.2b-1, type k). The equations are extrapolated.`); };
+    const Smin=Math.min(...Ss), Smax=Math.max(...Ss);
+    rng("Stem spacing","S",Smin<RANGES.S.min?Smin:Smax,RANGES.S.min,RANGES.S.max,"ft"); rng("Number of stems","N_st",2*p.Nb,RANGES.Nb.min,Infinity,"");
+    rng("Slab thickness","t_s",p.ts,RANGES.ts.min,RANGES.ts.max,"in"); rng("Span length","L",p.L,RANGES.L.min,RANGES.L.max,"ft"); rng("Stiffness parameter of a stem","K_g",Kst,RANGES.Kg.min,RANGES.Kg.max,"in⁴");
+    [["left",geo.deL],["right",geo.deR]].forEach(([nm,de])=>{ const d=de-c;
+      if(d<-1.0-1e-9) warn(`NEXT F, ${nm} exterior stem: d_e,st = d_e − c = ${f2(de)} − ${f2(c)} = ${f2(d)} ft is below the range −1.0 ≤ d_e ≤ 5.5 ft (Table 4.6.2.2.2d-1): −1.0 ft is used in e_M and e_V (Art. 4.6.2.2.2d); the lever rule and the rigid section use the actual ${f2(d)} ft.`);
+      else if(d>5.5+1e-9) warn(`NEXT F, ${nm} exterior stem: d_e,st = ${f2(d)} ft is above the range −1.0 ≤ d_e ≤ 5.5 ft (Table 4.6.2.2.2d-1): the e-equations are extrapolated.`); });
+    warn("NEXT D beams (the flange is the deck) are not covered: MassDOT LRFD Bridge Manual 3.5.4.3 takes them as type (i) with its own K_g; RIDOT BDM 2.4.6.3 allows them only with the State Bridge Engineer's approval.","info");
+    if(p.owner==="RIDOT"&&Math.max(p.skew||0,p.skewV||0)>15+1e-9) warn(`RIDOT BDM Table 5-1 (Beam Usage Guide): a NEXT Type F beam is recommended for support skews up to 15°; the skew here is ${f1(Math.max(p.skew||0,p.skewV||0))}°.`);
   }
   if(BEAM_SLAB.has(p.type)&&p.Nb===3) warn("N_b = 3: per Tables 4.6.2.2.2b/3a-1 the moment factors are the lesser of the equation or the lever rule, and shear uses the lever rule — applied automatically.","info");
   if(p.spans&&p.spans.length>1) warn(`Continuous structure: L = ${f1(p.L)} ft for the selected design region (${p.Ldesc||""}) per Table C4.6.2.2.1-2.`,"info");
@@ -1047,7 +1071,7 @@ function f0(x){return String(Math.round(x));}
 /* LLKG (2026-12-01): the K_g steps of the LL worked steps (CLAUDE.md §6: symbol → values → result). Calculated: the steel plate girder's
    A, y_b, I (a W shape: AISC values), E_B, E_D, n, e_g, then K_g; entered: K_g from the typed n, I, A, e_g (as before). */
 function kgSteps(p,Kg,add){
-  const mode=(typeof kgMode==="function")?kgMode():"entered", c=(mode==="calc"&&typeof kgCalc==="function")?kgCalc():null;
+  const mode0=(typeof kgMode==="function")?kgMode():"entered", mode=(p.type==="next"&&mode0==="simple")?"entered":mode0, c=(mode==="calc"&&typeof kgCalc==="function")?kgCalc():null;   // NXLL: NEXT F never uses the simplified basis
   if(c&&!c.err){
     if(c.sec&&c.sec.src==="plate"){ const q=c.sec, P=q.parts;
       add("Plate girder — area and centroid",
@@ -1377,6 +1401,56 @@ function memberSteps(p,geo,Kg,skew,md){
     fatStep(); govStep(); return S;
   }
 
+  // ================= NEXT F PER STEM (next; NXLL 2026-12-22, shared/lldf.js nextMember / nextDF, as PS Bridge NX-1) =================
+  if(p.type==="next"){
+    const f4=x=>(+x).toFixed(4);
+    kgSteps(p,Kg,add);   // NXLL: n, e_g and K_g of the whole NEXT beam (the stem takes half, next step)
+    const q=md.nx, qV=md.nxV||md.nx, T="Table ", K="type (k), on the stem", kT=`\\left(\\frac{${tnum(q.Kg)}}{12\\times ${f0(q.L)}\\times ${f2(q.ts)}^3}\\right)`;
+    add("NEXT F: stem spacing and number of stems",
+      `\\begin{aligned} S&=\\frac{S_b}{2}=\\frac{${f3(q.Sb)}}{2}=\\boxed{${f3(q.S)}\\ \\text{ft}}\\\\ N_{st}&=2N_b=2\\times ${q.Nb}=\\boxed{${q.Nst}}\\end{aligned}`,
+      "Table 4.6.2.2.1-1, type (k); MassDOT LRFD Bridge Manual 3.5.4.3","Each stem of a NEXT F beam (a precast tee carrying the cast-in-place deck) is taken as a type (k) stringer; the beam's factor is the sum of its two stems' factors. S_b = this girder line's own spacing ("+(isExt?"its bay":"the mean of its two bays")+").",
+      [V("S_b","girder line spacing",f3(q.Sb),"ft"),V("N_b","NEXT beams",q.Nb,"")]);
+    add("NEXT F: K<sub>g</sub> of one stem",
+      `K_g=\\frac{K_{g,beam}}{2}=\\frac{${tnum(q.KgB)}}{2}=\\boxed{${tnum(q.Kg)}\\ \\text{in}^4}`,
+      "Eq. 4.6.2.2.1-1","One stem with half of the beam's A and I about the same centroid, so the same e_g: half the beam's K_g (K_g,beam = n(I + A e_g²) of the whole beam, step above).",[V("K_{g,beam}","whole NEXT beam",tnum(q.KgB),"in⁴")]);
+    add("Interior stem — moment",
+      `\\begin{aligned} g_{M1}&=0.06+\\left(\\frac{S}{14}\\right)^{0.4}\\left(\\frac{S}{L}\\right)^{0.3}${kT}^{0.1}=${f4(q.m1)}\\\\ g_{M2}&=0.075+\\left(\\frac{S}{9.5}\\right)^{0.6}\\left(\\frac{S}{L}\\right)^{0.2}${kT}^{0.1}=${f4(q.m2)}\\\\ g_{M,int}&=\\max(g_{M1},g_{M2})=\\boxed{${f4(q.gMi)}}\\end{aligned}`,
+      T+"4.6.2.2.2b-1, "+K,"Per stem. The multiple presence factor is in the equations.",[V("S","stem spacing",f3(q.S),"ft"),V("L","span",f2(q.L),"ft"),V("t_s","deck",f2(q.ts),"in")]);
+    add("Interior stem — shear",
+      `\\begin{aligned} g_{V1}&=0.36+\\frac{S}{25}=${f4(q.v1)}\\\\ g_{V2}&=0.2+\\frac{S}{12}-\\left(\\frac{S}{35}\\right)^2=${f4(q.v2)}\\\\ g_{V,int}&=\\max(g_{V1},g_{V2})=\\boxed{${f4(q.gVi)}}\\end{aligned}`,
+      T+"4.6.2.2.3a-1, "+K,"Per stem.",[]);
+    if(isExt){
+      const on=q.terms.filter(t=>t.on);
+      add("Exterior stem — distance to the traffic face",
+        `d_{e,st}=d_e-c=${f3(q.de)}-${f3(q.c)}=\\boxed{${f3(q.deSt)}\\ \\text{ft}}`,"Art. 4.6.2.2.1 (d_e)",`d_e from the beam ℄ (${md.label}); c = ${f1(q.cIn)} in, beam ℄ to the exterior stem ℄ (stems ${f0(2*q.cIn)} in apart).`,[V("d_e","beam ℄ → traffic face",f3(q.de),"ft"),V("c","beam ℄ → stem ℄",f3(q.c),"ft")]);
+      add("Exterior stem — lever rule, one lane",
+        `g_{lever}=1.2\\sum\\frac{0.5(S_{lev}+x_w)}{S_{lev}}=1.2\\left(${on.map(t=>`\\frac{0.5(${f3(q.Slev)}+${f3(t.x)})}{${f3(q.Slev)}}`).join("+")||"0"}\\right)=\\boxed{${f4(q.lever)}}`,
+        "Arts. 4.6.2.2.2d, 4.6.2.2.3b; Table 3.6.1.1.2-1 (m = 1.2)",`Hinge at the beam's interior stem (S_lev = 2c, MassDOT 3.5.4.3 item 2); wheels 2 ft and 8 ft inside the traffic face: x_w = d_e,st − 2 = ${f3(q.terms[0].x)} ft, d_e,st − 8 = ${f3(q.terms[1].x)} ft${q.terms[1].on?"":" (past the hinge: not counted)"}.`,[]);
+      const dS=q.deLim?"d_{e,lim}":"d_{e,st}";
+      add("Exterior stem — correction factor e, two or more lanes",
+        `\\begin{aligned} ${q.deLim?`d_{e,lim}&=\\max(d_{e,st},-1.0)=${f3(q.deE)}\\\\ `:""}e_M&=0.77+\\frac{${dS}}{9.1}=${f4(q.eM)},\\quad e_M g_{M2}=${f4(q.eMg)}\\\\ e_V&=0.6+\\frac{${dS}}{10}=${f4(q.eV)},\\quad e_V g_{V2}=${f4(q.eVg)}\\end{aligned}`,
+        "Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1, "+K,q.deLim?"d_e,st below −1.0 ft is limited to −1.0 ft in e only (Art. 4.6.2.2.2d; as PS Bridge NX-O1); the lever rule and the rigid section use the actual d_e,st.":"",[]);
+      add("Exterior stem — rigid cross-section",
+        `\\begin{aligned} \\bar x&=\\frac{\\sum x_i}{N_{st}}=${f3(q.xbar)},\\ X_{ext}=${f3(q.Xext)},\\ \\sum x^2=${f2(q.sumX2)}\\\\ ${q.trials.map(t=>`R_{${t.NL}}&=${f2(t.m)}\\left(\\frac{${t.NL}}{${q.Nst}}+\\frac{${f3(q.Xext)}\\times ${f3(t.sumE)}}{${f2(q.sumX2)}}\\right)=${f4(t.r)}`).join("\\\\ ")}\\\\ R&=\\boxed{${f4(q.rigid)}}\\end{aligned}`,
+        "Eq. C4.6.2.2.2d-1; Table 3.6.1.1.2-1",`The ${q.Nst} stems at each beam line ± c; e_j = X_ext + d_e,st − 5 − 12 j.`,[]);
+      add("Exterior stem — governing",
+        `\\begin{aligned} g_{M,ext}&=\\max(e_Mg_{M2},\\ g_{lever},\\ R)=\\max(${f4(q.eMg)},\\ ${f4(q.lever)},\\ ${f4(q.rigid)})=\\boxed{${f4(q.gMe)}}\\\\ g_{V,ext}&=\\max(e_Vg_{V2},\\ g_{lever},\\ R)=\\max(${f4(q.eVg)},\\ ${f4(q.lever)},\\ ${f4(q.rigid)})=\\boxed{${f4(q.gVe)}}\\end{aligned}`,"Art. 4.6.2.2.2d","",[]);
+      add(`Exterior NEXT beam ${md.label} — before skew`,
+        `\\begin{aligned} g_M&=g_{M,ext}+g_{M,int}=${f4(q.gMe)}+${f4(q.gMi)}=\\boxed{${f4(q.gM)}}\\\\ g_V&=g_{V,ext}+g_{V,int}=${f4(q.gVe)}+${f4(q.gVi)}=\\boxed{${f4(q.gV)}}\\end{aligned}`,"MassDOT LRFD Bridge Manual 3.5.4.3","The exterior stem and the interior stem of this beam.",[]);
+    } else add(`Interior NEXT beam ${md.label} — before skew`,
+      `\\begin{aligned} g_M&=2g_{M,int}=2\\times ${f4(q.gMi)}=\\boxed{${f4(q.gM)}}\\\\ g_V&=2g_{V,int}=2\\times ${f4(q.gVi)}=\\boxed{${f4(q.gV)}}\\end{aligned}`,"MassDOT LRFD Bridge Manual 3.5.4.3","Its two interior stems.",[]);
+    if(md.nl1) add("One design lane (N<sub>L</sub> = 1)",
+      isExt?`\\begin{aligned} g_M&=\\max(g_{lever},R_1)+g_{M1}=\\max(${f4(q.lever)},${f4(q.rigid1)})+${f4(q.m1)}=\\boxed{${f4(md.rawM)}}\\\\ g_V&=\\max(g_{lever},R_1)+g_{V1}=\\boxed{${f4(md.rawV)}}\\end{aligned}`
+           :`\\begin{aligned} g_M&=2g_{M1}=\\boxed{${f4(md.rawM)}}\\\\ g_V&=2g_{V1}=\\boxed{${f4(md.rawV)}}\\end{aligned}`,
+      "Art. 3.6.1.1.1; Tables 4.6.2.2.2b-1 … 4.6.2.2.3b-1 (one lane)","A roadway of one design lane: each stem's one-lane factors only.",[]);
+    add("Skew — moment reduction and shear correction (stem K<sub>g</sub> and S)",
+      `\\begin{aligned} ${q.th>=30?`c_1&=0.25${kT}^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}=${f4(q.c1)}\\\\ r_M&=1-c_1(\\tan ${f1(q.th)}^\\circ)^{1.5}=\\boxed{${f4(md.sk.scfM)}}`:`\\theta_M&=${f1(q.th)}^\\circ<30^\\circ:\\ r_M=\\boxed{1.0000}`}\\\\ c_V&=1+0.20\\left(\\frac{12Lt_s^3}{K_g}\\right)^{0.3}\\tan ${f1(qV.th)}^\\circ=\\boxed{${f4(md.sk.scfV)}}\\end{aligned}`,
+      "Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1","Applied to the beam's factor (the same on both stems); θ ≤ 60°.",[V("\\theta_M","moment skew",f1(q.th),"deg"),V("\\theta_V","shear skew",f1(qV.th),"deg")]);
+    add(`Design factors — ${md.label}`,
+      `\\begin{aligned} g_M&=r_M\\,g_M=${f4(md.sk.scfM)}\\times ${f4(md.rawM)}=${f4(md.gM)}\\\\ g_V&=c_V\\,g_V=${f4(md.sk.scfV)}\\times ${f4(md.rawV)}=${f4(md.gV)}\\end{aligned}`,"Art. 4.6.2.2","",[]);
+    fatStep(); govStep(); return S;
+  }
+
   // ================= PCI NORTHEAST DECK BEAMS (sdb; PCINE-SDB 2026-12-10, PCINER-25-DB sheet DB 06) =================
   if(p.type==="sdb"){
     const r=md.r, E=md.E, w=isExt?"X":"S", DB="PCI DB 06";
@@ -1566,6 +1640,7 @@ function readInputs(){
     Nb:state.spacings.length+1,spacings:state.spacings.slice(),truckGaps:state.truckGaps,   // truckGaps: read by SharedLLDF.leverConfig
     I:+$("I").value,A:+$("A").value,eg:+$("eg").value,n:+$("n").value,
     boxB:+$("boxB").value,boxI:+$("boxI").value,boxJ:+$("boxJ").value,
+    nextCC:($("nextCC")&&+$("nextCC").value>0)?+$("nextCC").value:60,   // NXLL (2026-12-22): NEXT F stem spacing, in
     owner:($("owner")&&$("owner").value)||"AASHTO",
     spacingFlagPct:spVarLim(),   // LLDF-SAVG flag limit. LLDF-PG (engineer 2026-12-05): no spacingBasis, so each girder keeps its own spacing (SharedLLDF.memberSpacing)
     ...ridotLaneCase(e),
@@ -1625,7 +1700,8 @@ function kgShow(){
   if($("fcHint")) $("fcHint").textContent=steel?"sets E_D, n = E_s/E_D":(mode==="simple"?"not used (simplified K_g)":"concrete girder: sets n");
   const note=$("kgNote");
   if(note){
-    if(!BEAM_SLAB.has(t)) note.textContent="";
+    if(!BEAM_SLAB.has(t)&&t!=="next") note.textContent="";
+    else if(t==="next"&&mode==="simple") note.innerHTML="<b style=\"color:#b3261e\">NEXT F: the simplified K<sub>g</sub> basis is not used</b> (Table 4.6.2.2.1-3 has no NEXT column and each stem takes half the beam's K<sub>g</sub>): I, A, e<sub>g</sub> and n below are used as entered. Choose \u201cCalculated from the section\u201d or enter them.";   // NXLL
     else if(mode==="simple"){ const k=SharedLLDF.KG_SIMPLE_BY[t]||SharedLLDF.KG_SIMPLE;
       note.innerHTML=`Simplified K<sub>g</sub> terms, Table 4.6.2.2.1-3 column (${t}): (K<sub>g</sub>/12Lt<sub>s</sub><sup>3</sup>)<sup>0.1</sup> = ${k.m}, (K<sub>g</sub>/12Lt<sub>s</sub><sup>3</sup>)<sup>0.25</sup> = ${k.c1}, (12Lt<sub>s</sub><sup>3</sup>/K<sub>g</sub>)<sup>0.3</sup> = ${k.v}. AASHTO allows them with the Owner's concurrence (Art. 4.6.2.2.1). I, A, e<sub>g</sub>, n below are used only for the calculated value shown beside it in the worked steps.`; }
     else if(calc){ const c=kgCalc();
@@ -1635,7 +1711,7 @@ function kgShow(){
 }
 /* writes the computed values into the fields ('calc' only); called before every recalculation */
 function kgSync(){
-  if(kgMode()!=="calc"||!BEAM_SLAB.has($("bridgeType").value)) return;
+  if(kgMode()!=="calc"||!(BEAM_SLAB.has($("bridgeType").value)||$("bridgeType").value==="next")) return;   // NXLL: a NEXT F beam too
   const c=kgCalc(); if(c.err) return;
   const set=(id,v,d)=>{ const e=$(id); if(e) e.value=+(+v).toFixed(d); };
   if(c.mat==="steel"){ set("A",c.A,3); set("I",c.I,1); set("depth",c.d,3); if($("beamShape")) $("beamShape").value="steel-i"; }
@@ -2571,6 +2647,7 @@ function serialize(includeResults){
   if($("fcDeck")&&$("fcDeck").value!=="") inputs.fcDeck=+$("fcDeck").value;
   inputs.owner=($("owner")&&$("owner").value)||"AASHTO";
   if($("ctBoxI")&&$("ctBoxI").value.trim()) inputs.ctBoxI=$("ctBoxI").value.trim();
+  if(p.type==="next") inputs.nextCC=p.nextCC;   // NXLL (2026-12-22): new optional field (NEXT F only; absent = 60 in)
   inputs.spacingFlagPct=spVarLim();   // LLDF-SAVG: new optional field; absent in older saves = 25   // LLCT: optional   // LLOW (2026-12-01): new optional field; absent in older saves = AASHTO
   // LLKG (2026-12-01): the K_g basis (new optional block; absent in older saves = 'entered', the tool before)
   inputs.kg={mode:kgMode(),mat:$("kgMat").value,steelSrc:$("kgSteelSrc").value,w:$("kgW").value,th:+$("th").value||0,yb:+$("yb").value||0,
@@ -2625,6 +2702,7 @@ function applyState(obj){
     // LLOW (2026-12-01): the owner; absent (older saves) = AASHTO. Opening a project never applies an owner's defaults.
     if($("owner")){ $("owner").value=["AASHTO","RIDOT","MassDOT","CTDOT"].includes(inp.owner)?inp.owner:"AASHTO"; ownerNote(); }
     if($("ctBoxI")) $("ctBoxI").value=(typeof inp.ctBoxI==="string")?inp.ctBoxI:"";   // LLCT
+    if($("nextCC")) $("nextCC").value=(inp.nextCC!=null&&+inp.nextCC>0)?+inp.nextCC:60;   // NXLL: absent (older saves, other types) = 60 in
     if($("spVarLim")) $("spVarLim").value=(inp.spacingFlagPct!=null&&isFinite(+inp.spacingFlagPct))?+inp.spacingFlagPct:25;   // LLDF-SAVG
     /* LLKG (2026-12-01) migration: a project saved before has no inputs.kg: it opens in the 'entered' basis (its typed I, A, e_g, n, as before;
        results unchanged) with t_h = 0 (no haunch known; it is used only by a later library pick). */
@@ -2757,13 +2835,14 @@ function lldfStdInit(undoBtn){
 }
 /* -------------------- wiring -------------------- */
 function toggleSectional(){ const t=$("bridgeType").value;
-  $("sectRow").style.display=BEAM_SLAB.has(t)?"":"none";
+  $("sectRow").style.display=(BEAM_SLAB.has(t)||t==="next")?"":"none";   // NXLL: a NEXT F beam's K_g
+  if($("nextRow")) $("nextRow").style.display=t==="next"?"":"none";
   $("boxRow").style.display=BOX.has(t)?"":"none";
   try{ kgShow(); }catch(e){} }
 function todayStr(){ try{return new Date().toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});}catch(e){return "";} }
 
 simpleIds.forEach(id=>$(id).addEventListener("input",()=>{if($("liveUpdate").checked) run(); scheduleAutosave();}));
-const SHAPE_DEFAULT={a:"steel-i",k:"aashto-i",e:"next",bc:"box",d:"box",f:"box",g:"box",slab:"steel-i",sdb:"deck-solid"};   // PCINE-SDB: PCI deck beams drawn as solid deck beams
+const SHAPE_DEFAULT={a:"steel-i",k:"aashto-i",e:"next",bc:"box",d:"box",f:"box",g:"box",slab:"steel-i",sdb:"deck-solid",next:"next"};   // NXLL: NEXT F drawn as a NEXT beam   // PCINE-SDB: PCI deck beams drawn as solid deck beams
 $("bridgeType").addEventListener("change",()=>{
   const t=$("bridgeType").value;
   if(SHAPE_DEFAULT[t]) $("beamShape").value=SHAPE_DEFAULT[t];
@@ -2777,6 +2856,7 @@ kgFillW();
 $("owner").addEventListener("change",onOwner); ownerNote();   // LLOW
 $("ctBoxI").addEventListener("input",()=>{ if($("liveUpdate").checked) run(); scheduleAutosave(); });   // LLCT
 $("spVarLim").addEventListener("input",()=>{ if($("liveUpdate").checked) run(); scheduleAutosave(); });   // LLDF-SAVG
+$("nextCC").addEventListener("input",()=>{ if($("liveUpdate").checked) run(); scheduleAutosave(); });   // NXLL
 ["kgMode","kgMat","kgSteelSrc","kgW"].forEach(id=>$(id).addEventListener("change",()=>{
   if(id==="kgMat"&&$("kgMat").value==="steel"&&$("beamShape")) $("beamShape").value="steel-i";
   run(); scheduleAutosave(); }));
@@ -3431,8 +3511,14 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     for(let i=Nb-1;i>=0;i--){ if(cls[i]==="interior"){ cls[i]="first-int"; break; } }
     return {cls,ub,Wd,adjacent:adj};
   }
+  /* NXLL: the NEXT F stem bridge (2 N_b stems at each beam line ± c; deck edges OL − c, OR − c) and a beam's class from its stems */
+  function nxStemP(p){ const c=(p.nextCC>0?p.nextCC:60)/24, N=p.Nb, sp=[];
+    for(let b=0;b<N;b++){ sp.push(2*c); if(b<N-1) sp.push(p.spacings[b]-2*c); }
+    const pS=Object.assign({},p,{Nb:2*N,spacings:sp,OL:p.OL-c,OR:p.OR-c,nxStem:c}); return {pS,geoS:SharedLLDF.geometry(pS),c}; }
+  function nxFoldCls(sc,N){ return Array.from({length:N},(_,b)=>{ const a=sc[2*b], d=sc[2*b+1]; return b===0?a:(b===N-1?d:([a,d].find(k=>k!=="interior")||"interior")); }); }
   function classify(p,geo){
     const A=autoClassify(p,geo), auto=A.cls.slice(), cls=A.cls;
+    if(p.type==="next"&&!p.nxStem){ const X=nxStemP(p), f=nxFoldCls(autoClassify(X.pS,X.geoS).cls,p.Nb); f.forEach((k,i)=>{ auto[i]=k; cls[i]=k; }); }   // NXLL: the auto class from the stems (as the dead loads)
     // drop stale overrides (beam count shrank), then apply the rest
     Object.keys(state.beamClass).forEach(k=>{ if(+k>=p.Nb) delete state.beamClass[k]; });
     for(let i=0;i<p.Nb;i++){ const o=state.beamClass[i]; if(o&&CLS[o]) cls[i]=o; }
@@ -3559,7 +3645,28 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       x:+u.x||0,plf:+u.plf||0,dist:u.dist||"pilecap"}));
     return autoLoads(p,geo).concat(user);
   }
+  /* NXLL (2026-12-22, engineer: dead loads of NEXT F "per stem, as PS Bridge"; PS Bridge NX-O2, engineer 2026-11-26, MassDOT LRFD Bridge Manual
+     3.5.4.2; CLAUDE.md §4): every NEXT stem is a stringer of the dead and pedestrian load distribution. The stems are at each beam line ± c
+     (c = half the stem spacing p.nextCC, default 60 in / 2): stem bays 2c within a beam and S_b − 2c between beams, the deck edges at OL − c
+     and OR − c from the outer stems. distribute() runs on that stem bridge (p.nxStem = c; each beam's class override on both of its stems)
+     by the project's method and rows, and each beam takes the sum of its two stems (fold, as PS Bridge engine/bridge-dl.js fold). The
+     result is per beam; D.stems keeps the stem result (the worked steps show it). A beam's class: the exterior beam its outer stem's, an
+     interior beam the first of its stems' classes other than "interior", else "interior". */
+  function distNext(p,geo){
+    const N=p.Nb, X=nxStemP(p), c=X.c, pS=X.pS, geoS=X.geoS, bc0=state.beamClass, m={};
+    Object.keys(bc0).forEach(k=>{ const b=+k; if(b<N&&bc0[k]){ m[2*b]=bc0[k]; m[2*b+1]=bc0[k]; } });
+    state.beamClass=m; let S; try{ S=distribute(pS,geoS); } finally { state.beamClass=bc0; }
+    const sum=a=>Array.from({length:N},(_,b)=>(+a[2*b]||0)+(+a[2*b+1]||0));
+    const ub=Array.from({length:N},(_,b)=>(S.ub[2*b]+S.ub[2*b+1])/2);
+    const cls=nxFoldCls(S.cls,N);
+    const trib=sum(S.trib), deckDC1=sum(S.deckDC1), dc1=sum(S.rows.map(r=>r.dc1)), dc2=sum(S.rows.map(r=>r.dc2)), dw=sum(S.rows.map(r=>r.dw)), pl=sum(S.rows.map(r=>r.pl));
+    const rows=ub.map((x,i)=>({i,x,cls:cls[i],trib:trib[i],deckDC1:deckDC1[i],dc1:dc1[i],dc2:dc2[i],dw:dw[i],pl:pl[i],dcTot:dc1[i]+dc2[i],total:dc1[i]+dc2[i]+dw[i]+pl[i]}));
+    const perLoad=S.perLoad.map(q=>Object.assign({},q,{r:sum(q.r),rSt:q.r}));
+    return Object.assign({},S,{rows,N,ub,trib,deckDC1,sip:sum(S.sip),haunch:sum(S.haunch),sof:sum(S.sof),cls,perLoad,stems:S,nx:{c,Nst:2*N}});
+  }
   function distribute(p,geo){
+    if(p.type==="next"&&!p.nxStem) return distNext(p,geo);   // NXLL: per stem, folded to the beams
+    const nxc=p.nxStem||0;   // NXLL: the stem pass (c, ft); 0 for every other bridge
     const N=p.Nb, K=classify(p,geo), cls=K.cls, ub=K.ub, Wd=geo.Wdeck;
     const a=readAppurt(), method=(a.method==="aashto")?"aashto":(a.method==="ridot"?"ridot":"massdot");
     const xbar=ub.reduce((s,x)=>s+x,0)/N, c=ub.map(x=>x-xbar), S=c.reduce((s,ci)=>s+ci*ci,0)||1e-9;
@@ -3601,11 +3708,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     const deckDC1=ub.map((x,i)=>trib[i]*tsFt*concUW());
     /* LLOW (2026-12-01): stay-in-place forms, noncomposite DC1, on the clear bays, each half to the beam on either side (RIDOT BDM 3.3.1;
        the steel app's formula q_SIP/1000 × Σ(S − b_f)/2). 0 psf (every project saved before) adds nothing. */
-    const sipQ=+a.sipPsf||0, sipBf=(+a.sipBf||0)/12, bays=ub.slice(1).map((x,i)=>Math.max(x-ub[i]-sipBf,0));
+    const sipQ=+a.sipPsf||0, sipBf=(+a.sipBf||0)/12, bays=ub.slice(1).map((x,i)=>nxc?(i%2===0?0:Math.max(x-ub[i]-(sipBf-2*nxc),0)):Math.max(x-ub[i]-sipBf,0));   // NXLL: stems, the clear bay between beams S_b − b_f (none inside a beam)
     const sip=ub.map((x,i)=>sipQ/1000*((i>0?bays[i-1]/2:0)+(i<N-1?bays[i]/2:0)));
     /* LLMD (2026-12-01, I5): the haunch, noncomposite DC1 (MassDOT 3.5.3.3: deck and haunch on each beam), w_h = t_h/12 × b_f/12 × γ_c with
        t_h the haunch of the K_g inputs and b_f the girder top width; 0 when either is 0 (every project saved before). */
-    const thIn=(typeof $==="function"&&$("th"))?(+$("th").value||0):0, haunch=ub.map(()=>thIn/12*sipBf*concUW());
+    const thIn=(typeof $==="function"&&$("th"))?(+$("th").value||0):0, haunch=ub.map(()=>thIn/12*(nxc?sipBf/2:sipBf)*concUW());   // NXLL: half the beam's b_f per stem
     /* LLCT (2026-12-01): CTDOT BRSDM Release 1 Vol. 2 4.6.2.2.1aCT, butted prestressed boxes with different I (owner CTDOT, types f / g, each
        beam's I entered in #ctBoxI): the dead load applied after the members are interconnected (deck, sidewalks, railings, parapets,
        overlays) and the pedestrian load go to member k in proportion to I_k / ΣI (all loads below, and the deck slab instead of its
@@ -3617,7 +3724,8 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
        L_taper = overhang (deck edge to the exterior beam's centreline) − b_f/2, the extra depth below the slab
        d = max(0, (t_fascia + t_flange)/2 − t_s), w_sof = γ_c × L_taper × d/12, DC1 on that side's exterior beam only (the slab t_s over the
        overhang is already in the deck DC1). Any owner (an input, 0 = none: every project saved before adds nothing). */
-    const sof=ub.map(()=>0), sofSide=[["L",0,ub[0]],["R",N-1,Wd-ub[N-1]]].map(([sd,j,ov])=>{ const tf=+a["sofF"+sd]||0, tb=+a["sofB"+sd]||0;
+    /* NXLL: NEXT stems: the overhang to the beam ℄ (outer stem + c); the soffit goes on the outer stem, folded into the beam */
+    const sof=ub.map(()=>0), sofSide=[["L",0,ub[0]+nxc],["R",N-1,Wd-ub[N-1]+nxc]].map(([sd,j,ov])=>{ const tf=+a["sofF"+sd]||0, tb=+a["sofB"+sd]||0;
       if(!(tf>0&&tb>0)) return null; const L=Math.max(ov-sipBf/2,0), d=Math.max((tf+tb)/2-p.ts,0), w=concUW()*L*d/12;
       return {sd,j,ov,tf,tb,L,d,w}; }).filter(Boolean);
     if(N>=1) sofSide.forEach(o=>{ sof[o.j]+=o.w; });
@@ -3784,6 +3892,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       ["Overhang soffit:","the concrete of a thickened overhang below the deck slab (MassDOT 3.5.3.3): γ<sub>c</sub> × (overhang − b<sub>f</sub>/2) × [(t<sub>fascia</sub> + t<sub>flange</sub>)/2 − t<sub>s</sub>], DC1 on the exterior beam of that side only, when both depths are entered (any owner); the taper is taken to end at the edge of the exterior beam's top flange (b<sub>f</sub> from the stay-in-place row; 0 = to the beam centreline)."],
       ["Not auto-included:","diaphragms — add them as DC1 rows if required."],
       ["Adjacent box/deck:","the further MassDOT §3.8.2 modifications are not applied: these loads are distributed by the methods above, with the beam classes of Fig. 3.8.1-1."],
+      ...(p.type==="next"?[["NEXT F, per stem:",`each stem is a stringer of these rules (2N<sub>b</sub> = ${2*p.Nb} stems at each beam line ± c = ${f2((p.nextCC>0?p.nextCC:60)/24)} ft), and each beam takes the sum of its two stems (as Prestressed Bridge Design, MassDOT LRFD Bridge Manual 3.5.4.2); the pile-cap group, the classes and the tributary widths are those of the stems; stay-in-place forms only on the clear bays between beams (S<sub>b</sub> − b<sub>f</sub>). The table above is per beam.`]]:[]),   // NXLL
       ["Worked steps:","step-by-step arithmetic for every load is in <b>§4D Dead Load Distribution</b> below."]],{x:[7]});
   }
   /* ===== 4D · dead-load distribution — step-by-step calculations ===== */
@@ -3817,11 +3926,13 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   }
   function renderDLCalcs(p,geo){
     buildDLCalcSec(); if(!$("dlSteps")) return;
-    const D=distribute(p,geo), rows=D.rows, N=D.N, mm=(D.method==="massdot");
+    /* NXLL (2026-12-22): NEXT F: the steps are worked on the stems (D.stems, labelled B1a, B1b, …), then folded to the beams */
+    const D0=distribute(p,geo), D=D0.stems||D0, rows=D.rows, N=D.N, mm=(D.method==="massdot");
+    const BL=i=>D0.stems?("B"+(Math.floor(i/2)+1)+"ab"[i%2]):("B"+(i+1));
     const ub=D.ub, cc=D.c, xbar=D.xbar, S=D.S, Wd=geo.Wdeck;
     const st=[], T=t=>`\\text{${t}}`;
     const tbl=(head,body)=>`<div style="overflow-x:auto;margin-top:2px"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
-    const bh=rows.map(r=>`<th>B${r.i+1}</th>`).join("");
+    const bh=rows.map(r=>`<th>${BL(r.i)}</th>`).join("");
     const L1=`<td style="text-align:left;white-space:nowrap">`;
 
     /* --- 4D.1 tributary width --- */
@@ -3840,7 +3951,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     st.push({title:"DC1 — deck slab on the tributary width",ref:"MassDOT §3.5.3.3",
       tex:`w_{DC1,i}=w_{trib,i}\\cdot\\dfrac{t_s}{12}\\cdot\\gamma_c
            \\;\\Rightarrow\\; ${f2(rows[0].trib)}\\times\\dfrac{${f2(p.ts)}}{12}\\times ${f3(concUW())}
-           = ${f3(rows[0].deckDC1)}\\ ${T("klf")}\\ (\\mathrm{B1})`,
+           = ${f3(rows[0].deckDC1)}\\ ${T("klf")}\\ (\\mathrm{${BL(0)}})`,
       vars:[{s:"t_s",d:"deck slab thickness",v:f2(p.ts),u:" in"},
             {s:"\\gamma_c",d:"unit weight of concrete",v:f3(concUW()),u:" kcf"},
             {s:"\\sum w_{DC1}",d:"total deck slab weight per foot of bridge",v:f3(rows.reduce((s,r)=>s+r.deckDC1,0)),u:" klf"}],
@@ -3859,11 +3970,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       vars:[{s:"t_h",d:"haunch (K_g inputs)",v:f2(D.thIn),u:" in"},{s:"b_f",d:"girder top width",v:f2(D.sipBf*12),u:" in"}],
       note:"Noncomposite dead load on each beam (MassDOT 3.5.3.3: the deck and the deck haunch); added to DC1."});
     if(D.sipQ>0) st.push({title:"DC1 — stay-in-place forms on the clear bays",ref:"RIDOT BDM 3.3.1",   // LLOW (2026-12-01)
-      tex:`w_{SIP,i}=\\dfrac{q_{SIP}}{1000}\\sum\\dfrac{S-b_f}{2}\\;\\Rightarrow\\;\\dfrac{${f2(D.sipQ)}}{1000}\\left(\\dfrac{${f3(D.bays[0])}}{2}\\right)=${f3(D.sip[0])}\\ ${T("klf")}\\ (\\mathrm{B1})`,
+      tex:`w_{SIP,i}=\\dfrac{q_{SIP}}{1000}\\sum\\dfrac{S-b_f}{2}\\;\\Rightarrow\\;\\dfrac{${f2(D.sipQ)}}{1000}\\left(\\dfrac{${f3(D.bays[0])}}{2}\\right)=${f3(D.sip[0])}\\ ${T("klf")}\\ (\\mathrm{${BL(0)}})`,
       vars:[{s:"q_{SIP}",d:"stay-in-place forms",v:f2(D.sipQ),u:" psf"},{s:"b_f",d:"girder top width (clear bay = S − b_f)",v:f2(D.sipBf*12),u:" in"}],
       extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,`<tr>${L1}w<sub>SIP,i</sub> (klf)</td>${rows.map((r,i)=>`<td>${f3(D.sip[i])}</td>`).join("")}</tr>`),
       note:"Noncomposite dead load, half of each clear bay to the beam on either side (RIDOT BDM 3.3.1); added to DC1."});
-    D.sofSide.forEach(o=>st.push({title:`DC1 — ${o.sd==="L"?"left":"right"} overhang soffit concrete (exterior beam B${o.j+1})`,ref:"MassDOT §3.5.3.3",   // LLSOF (2026-12-03)
+    D.sofSide.forEach(o=>st.push({title:`DC1 — ${o.sd==="L"?"left":"right"} overhang soffit concrete (exterior beam ${BL(o.j)})`,ref:"MassDOT §3.5.3.3",   // LLSOF (2026-12-03)
       tex:`\\begin{aligned} L_{taper}&=a_{oh}-\\dfrac{b_f}{24}=${f2(o.ov)}-\\dfrac{${f2(D.sipBf*12)}}{24}=${f3(o.L)}\\ ${T("ft")}\\\\ d&=\\dfrac{t_{fascia}+t_{flange}}{2}-t_s=\\dfrac{${f2(o.tf)}+${f2(o.tb)}}{2}-${f2(p.ts)}=${f2(o.d)}\\ ${T("in")}\\\\ w_{sof}&=\\gamma_c\\,L_{taper}\\,\\dfrac{d}{12}=${f3(concUW())}\\times ${f3(o.L)}\\times\\dfrac{${f2(o.d)}}{12}=${f3(o.w)}\\ ${T("klf")}\\end{aligned}`,
       vars:[{s:"a_{oh}",d:"overhang, deck edge to the exterior beam's centreline",v:f2(o.ov),u:" ft"},{s:"b_f",d:"girder top width (stay-in-place row)",v:f2(D.sipBf*12),u:" in"},
             {s:"t_{fascia}",d:"overhang depth at the deck edge",v:f2(o.tf),u:" in"},{s:"t_{flange}",d:"overhang depth at the edge of the top flange",v:f2(o.tb),u:" in"},{s:"t_s",d:"deck slab thickness (already in the deck DC1)",v:f2(p.ts),u:" in"}],
@@ -3903,7 +4014,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
 
     /* --- 4D.5b LLR6 (2026-12-01): every RIDOT 60 / 40 load, each beam's share (CLAUDE.md §6) --- */
     D.perLoad.filter(q=>q.dist==="r64"&&Math.abs(q.P)>0).forEach(q=>{
-      const nc=(q.car||[]).length, nr=(q.rest||[]).length, nm=a=>a.map(i=>"B"+(i+1)).join(", ")||"—";
+      const nc=(q.car||[]).length, nr=(q.rest||[]).length, nm=a=>a.map(i=>BL(i)).join(", ")||"—";
       st.push({title:`RIDOT 60 / 40 — ${q.L.desc}`,ref:"RIDOT BDM 3.3.1",
         tex:nr?`\\begin{aligned} R_{carry}&=\\dfrac{0.6P}{n_{carry}}=\\dfrac{0.6\\times ${f3(q.P)}}{${nc}}=${f3(0.6*q.P/nc)}\\ ${T("klf")}\\\\ R_{rest}&=\\dfrac{0.4P}{n_{rest}}=\\dfrac{0.4\\times ${f3(q.P)}}{${nr}}=${f3(0.4*q.P/nr)}\\ ${T("klf")}\\end{aligned}`
               :`R_{carry}=\\dfrac{P}{n_{carry}}=\\dfrac{${f3(q.P)}}{${nc}}=${f3(q.P/nc)}\\ ${T("klf")}`,
@@ -3914,10 +4025,10 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
 
     /* --- LLTW (2026-12-03): every "two adjacent beams" load outside an exterior beam, the relief ignored (CLAUDE.md §6) --- */
     D.perLoad.filter(q=>q.relief&&Math.abs(q.P)>0).forEach(q=>{ const rl=q.relief;
-      st.push({title:`Two adjacent beams, a load outside B${rl.ext+1} — ${q.L.desc}`,ref:"lever rule; relief ignored",
-        tex:`\\begin{aligned} R_{B${rl.ext+1}}&=P\\left(1+\\dfrac{a}{S}\\right)=${f3(q.P)}\\left(1+\\dfrac{${f2(rl.a)}}{${f2(rl.S)}}\\right)=${f3(q.r[rl.ext])}\\ ${T("klf")}\\\\ R_{B${rl.j+1}}&=\\max\\!\\left(0,\\;-\\dfrac{P\\,a}{S}\\right)=\\max(0,\\;${f3(rl.v)})=0\\end{aligned}`,
-        vars:[{s:"P",d:"line load — "+q.L.desc,v:f3(q.P),u:" klf"},{s:"a",d:`distance of the load outside beam B${rl.ext+1}`,v:f2(rl.a),u:" ft"},{s:"S",d:`spacing B${Math.min(rl.j,rl.ext)+1}–B${Math.max(rl.j,rl.ext)+1}`,v:f2(rl.S),u:" ft"}],
-        note:`Simple-span lever about the first interior beam. The relief on B${rl.j+1} (−P·a/S = ${f3(rl.v)} klf) is ignored, taken as 0 (conservative), as in the Steel Bridge app; the shares add up to P(1 + a/S) = ${f3(q.r[rl.ext])} klf, more than P.`}); });
+      st.push({title:`Two adjacent beams, a load outside ${BL(rl.ext)} — ${q.L.desc}`,ref:"lever rule; relief ignored",
+        tex:`\\begin{aligned} R_{${BL(rl.ext)}}&=P\\left(1+\\dfrac{a}{S}\\right)=${f3(q.P)}\\left(1+\\dfrac{${f2(rl.a)}}{${f2(rl.S)}}\\right)=${f3(q.r[rl.ext])}\\ ${T("klf")}\\\\ R_{${BL(rl.j)}}&=\\max\\!\\left(0,\\;-\\dfrac{P\\,a}{S}\\right)=\\max(0,\\;${f3(rl.v)})=0\\end{aligned}`,
+        vars:[{s:"P",d:"line load — "+q.L.desc,v:f3(q.P),u:" klf"},{s:"a",d:`distance of the load outside beam ${BL(rl.ext)}`,v:f2(rl.a),u:" ft"},{s:"S",d:`spacing ${BL(Math.min(rl.j,rl.ext))}–${BL(Math.max(rl.j,rl.ext))}`,v:f2(rl.S),u:" ft"}],
+        note:`Simple-span lever about the first interior beam. The relief on ${BL(rl.j)} (−P·a/S = ${f3(rl.v)} klf) is ignored, taken as 0 (conservative), as in the Steel Bridge app; the shares add up to P(1 + a/S) = ${f3(q.r[rl.ext])} klf, more than P.`}); });
 
     /* --- 4D.5 worked example on the governing load --- */
     const pilecapLoads=D.perLoad.filter(q=>q.dist==="pilecap"&&Math.abs(q.P)>0);
@@ -3928,14 +4039,14 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       st.push({title:`Worked example — ${wl.L.desc}`,ref:"pile-cap, governing beam",
         tex:`\\begin{aligned}
              e&=x_L-\\bar{x}=${f2(wl.x)}-${f2(xbar)}=${f2(wl.e)}\\ ${T("ft")}\\\\[3pt]
-             R_{B${gi+1}}&=\\dfrac{P}{N_b}+\\dfrac{P\\,e\\,c_{${gi+1}}}{S}
+             R_{${BL(gi)}}&=\\dfrac{P}{N_b}+\\dfrac{P\\,e\\,c_{${gi+1}}}{S}
              =\\dfrac{${f3(wl.P)}}{${N}}+\\dfrac{${f3(wl.P)}\\times ${f2(wl.e)}\\times ${f2(cc[gi])}}{${f2(S)}}
              =${f3(wl.P/N)}+${f3(wl.P*wl.e*cc[gi]/S)}=${f3(raw)}\\ ${T("klf")}
              ${clipped?`\\;\\rightarrow\\;${f3(wl.r[gi])}\\ ${T("(clipped to P/N_b)")}`:""}
              \\end{aligned}`,
         vars:[{s:"P",d:"line load — "+wl.L.desc,v:f3(wl.P),u:" klf"},
               {s:"x_L",d:"load position from the left deck edge",v:f2(wl.x),u:" ft"},
-              {s:"c_{"+(gi+1)+"}",d:`offset of the governing beam (B${gi+1}) from x̄`,v:f2(cc[gi]),u:" ft"},
+              {s:"c_{"+(gi+1)+"}",d:`offset of the governing beam (${BL(gi)}) from x̄`,v:f2(cc[gi]),u:" ft"},
               {s:"R_{max}",d:"largest per-beam share of this load",v:f3(wl.r[gi]),u:" klf"}],
         extra:tbl(`<th style="text-align:left">Beam</th>${bh}<th>Σ</th>`,
           `<tr>${L1}P/N<sub>b</sub> (klf)</td>${rows.map(()=>`<td>${f3(wl.P/N)}</td>`).join("")}<td>${f3(wl.P)}</td></tr>
@@ -3956,18 +4067,28 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
         +`<tr>${L1}<b>Deck slab (DC1, tributary)</b></td><td>DC1</td><td>—</td><td>${f3(rows.reduce((s,r)=>s+r.deckDC1,0))}</td><td style="font-size:11px">Tributary</td>${rows.map(r=>`<td><b>${f3(r.deckDC1)}</b></td>`).join("")}</tr>`),
       note:"Each row is distributed independently by its own rule, then accumulated into the DC1 / DC2 / DW / PL buckets below. Change any rule, magnitude or position in the loads table in §3.6 and this table follows."});
 
+    /* --- NXLL: the stems folded to the NEXT beams (PS Bridge NX-O2) --- */
+    const RB=D0.rows, bhB=RB.map(r=>`<th>B${r.i+1}</th>`).join("");
+    if(D0.stems){ const kk=[["dc1","DC1"],["dc2","DC2"],["dw","DW"],["pl","PL"]];
+      st.push({title:"NEXT F — each beam the sum of its two stems",ref:"MassDOT 3.5.4.2; as Prestressed Bridge Design (NX-O2)",
+        tex:`w_{B_k}=w_{B_k a}+w_{B_k b}\;\Rightarrow\;w_{DC1,B1}=${f3(rows[0].dc1)}+${f3(rows[1].dc1)}=${f3(RB[0].dc1)}\ ${T("klf")}`,
+        vars:[{s:"c",d:"beam ℄ to each stem ℄ (half the stem spacing)",v:f2(D0.nx.c),u:" ft"},{s:"N_{st}",d:"stems, the stringers of the distribution",v:D0.nx.Nst,u:""}],
+        extra:tbl(`<th style="text-align:left">Stem</th>${rows.map((r,i)=>`<th>${BL(i)}</th>`).join("")}`,kk.map(([k,l])=>`<tr>${L1}${l} (klf)</td>${rows.map(r=>`<td>${f3(r[k])}</td>`).join("")}</tr>`).join(""))
+             +tbl(`<th style="text-align:left">Beam</th>${bhB}`,kk.map(([k,l])=>`<tr>${L1}${l} (klf)</td>${RB.map(r=>`<td>${f3(r[k])}</td>`).join("")}</tr>`).join("")),
+        note:"Each NEXT F stem is a stringer of the distribution above (at the beam line ± c; stem a the left stem, b the right), with the deck on its tributary width and the stay-in-place forms on the clear bays between beams (S_b − b_f; none within a beam). Each beam's load is the sum of its two stems' loads (as Prestressed Bridge Design, MassDOT LRFD Bridge Manual 3.5.4.2)."}); }
+
     /* --- 4D.7 per-beam summary --- */
-    const sum=k=>rows.reduce((s,r)=>s+r[k],0);
+    const sum=k=>RB.reduce((s,r)=>s+r[k],0);
     st.push({title:"Per-beam dead & pedestrian load summary",ref:"→ design apps",
       tex:`w_{i}=\\underbrace{w_{DC1,i}}_{\\text{deck slab}}+\\underbrace{w_{DC2,i}}_{\\text{curbs, rails, s/w, median}}
            +\\underbrace{w_{DW,i}}_{\\text{wearing surface}}+\\underbrace{w_{PL,i}}_{\\text{pedestrian}}`,
-      extra:tbl(`<th style="text-align:left">Component</th>${bh}<th>Σ</th>`,
-        `<tr>${L1}DC1 — deck slab (klf)</td>${rows.map(r=>`<td>${f3(r.dc1)}</td>`).join("")}<td>${f3(sum('dc1'))}</td></tr>
-         <tr>${L1}DC2 — superimposed (klf)</td>${rows.map(r=>`<td>${f3(r.dc2)}</td>`).join("")}<td>${f3(sum('dc2'))}</td></tr>
-         <tr>${L1}DW — wearing surface (klf)</td>${rows.map(r=>`<td>${f3(r.dw)}</td>`).join("")}<td>${f3(sum('dw'))}</td></tr>
-         <tr>${L1}PL — pedestrian LL (klf)</td>${rows.map(r=>`<td>${f3(r.pl)}</td>`).join("")}<td>${f3(sum('pl'))}</td></tr>
-         <tr>${L1}<b>Total (klf)</b></td>${rows.map(r=>`<td><b>${f3(r.total)}</b></td>`).join("")}<td><b>${f3(sum('total'))}</b></td></tr>
-         <tr>${L1}Beam self-weight <i>(not included above)</i></td>${rows.map(()=>`<td style="color:var(--muted)">${f3(D.selfWt)}</td>`).join("")}<td style="color:var(--muted)">${f3(D.selfWt*N)}</td></tr>`),
+      extra:tbl(`<th style="text-align:left">Component</th>${bhB}<th>Σ</th>`,
+        `<tr>${L1}DC1 — deck slab (klf)</td>${RB.map(r=>`<td>${f3(r.dc1)}</td>`).join("")}<td>${f3(sum('dc1'))}</td></tr>
+         <tr>${L1}DC2 — superimposed (klf)</td>${RB.map(r=>`<td>${f3(r.dc2)}</td>`).join("")}<td>${f3(sum('dc2'))}</td></tr>
+         <tr>${L1}DW — wearing surface (klf)</td>${RB.map(r=>`<td>${f3(r.dw)}</td>`).join("")}<td>${f3(sum('dw'))}</td></tr>
+         <tr>${L1}PL — pedestrian LL (klf)</td>${RB.map(r=>`<td>${f3(r.pl)}</td>`).join("")}<td>${f3(sum('pl'))}</td></tr>
+         <tr>${L1}<b>Total (klf)</b></td>${RB.map(r=>`<td><b>${f3(r.total)}</b></td>`).join("")}<td><b>${f3(sum('total'))}</b></td></tr>
+         <tr>${L1}Beam self-weight <i>(not included above)</i></td>${RB.map(()=>`<td style="color:var(--muted)">${f3(D.selfWt)}</td>`).join("")}<td style="color:var(--muted)">${f3(D.selfWt*RB.length)}</td></tr>`),
       note:llNL("These are the per-foot loads to apply to each beam line.",[["Girder self-weight:","<b>add it separately</b> — the design app generates it from the section, so it is shown greyed above for reference only."],   // LLNL
         ["Non-composite section:","DC1 is applied to it."],["Composite (long-term) section:","DC2, DW and PL are applied to it."]])});
 
@@ -4192,12 +4313,15 @@ var nlItems=function(h){ var t=function(e){ return plain(e.textContent.replace(/
   var o=[]; Array.prototype.forEach.call(P,function(e){ var x=t(e); if(x) o.push({type:"note",warn:e.matches(".llNLa")||undefined,text:(e.tagName==="LI"?"• ":"")+x}); }); return o; };
 /* topics of one girder's steps (SharedSteps.group), in the order of the check */
 var LL_TOPICS=[
+  {key:"nxi",title:"NEXT F: stems and the interior stem",ref:"Table 4.6.2.2.1-1 type (k); MassDOT 3.5.4.3",ids:/^nx\.(S|Nst|Kg|m1|m2|v1|v2|gMi|gVi)$/},   // NXLL (2026-12-22)
+  {key:"nxe",title:"NEXT F: exterior stem (lever rule, e, rigid section)",ref:"Art. 4.6.2.2.2d",ids:/^nx\.(de|lever|deLim|eM|eMg|eV|eVg|Sx2|R\d+|gMe|gVe)$/},
+  {key:"nxb",title:"NEXT F: the beam, the sum of its stems",ref:"MassDOT 3.5.4.3",ids:/^(dfmRaw|dfvRaw|nl1)$/},
   {key:"sp",title:"Spacing and the interior-girder equations",ref:"Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1",ids:/^(S|kterm|k|IJ|Nc|mom[12]|shr[12])$/},
   {key:"strip",title:"Equivalent strip widths",ref:"Art. 4.6.2.3",ids:/^(Es|Em)$/},
   {key:"lev",title:"Lever rule",ref:"Art. 4.6.2.2.1, C4.6.2.2.1",ids:/^lev/},
   {key:"ext",title:"Exterior girder: e-factors",ref:"Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1",ids:/^(de|eM\d?|eV\d?|capV|mE|vE|We|gWe)$/},
   {key:"rig",title:"Rigid cross-section",ref:"Eq. C4.6.2.2.2d-1",ids:/^rig/},
-  {key:"skw",title:"Skew factors",ref:"Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1",ids:/^(rM|rV|c1|scfM)$/},
+  {key:"skw",title:"Skew factors",ref:"Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1",ids:/^(rM|rV|c1|scfM|skM|skV)$/},
   {key:"sdbX",title:"Fascia beam: strip width carried, X (PCI DB 06)",ref:"PCI Northeast PCINER-25-DB sheet DB 06",ids:/^X$/},   // PCINE-SDB (2026-12-10)
   {key:"fac",title:"Factors by number of lanes loaded",ref:"Art. 4.6.2.2.2, 4.6.2.2.3",ids:/^(g[MV][12]|g[12])$/},
   {key:"gov",title:"Governing distribution factors",ref:"Art. 4.6.2.2",ids:/^(gM|gV)$/},
@@ -4271,6 +4395,47 @@ function model(){
   var beam=BEAM_SLAB.has(p.type), box=BOX.has(p.type), slab=p.type==="slab", useLever=(beam||p.type==="bc"||p.type==="d");
   var strip=slab?" per 1-ft strip":"";
   var skB=Object.assign({},R.skew,{thM:R.skew.th,thV:R.skew.thV,noRed:false,dTh:0,thMin:R.skew.th});
+  /* NXLL (2026-12-22): the NEXT F per-stem steps of one beam (md = nextMember's record; the values as the LL worked steps tab) */
+  function nxRep(md,w){ var q=md.nx, qV=md.nxV||q, ext=md.type==="ext", T=ED+" Table ", K=", type (k), per stem", kT="\\left(\\frac{"+SharedSteps.g(q.Kg,0)+"}{12("+N(q.L,2)+")("+N(q.ts,2)+")^{3}}\\right)";
+    w.add({id:"nx.S",label:"NEXT F: stem spacing (each stem a type (k) stringer; S_b = this line's beam spacing)",sym:"S",eq:"\\frac{S_{b}}{2}",sub:"\\frac{"+N(q.Sb,3)+"}{2}",value:q.S,unit:"ft",d:3,ref:ED+" Table 4.6.2.2.1-1; MassDOT LRFD Bridge Manual 3.5.4.3"});
+    w.add({id:"nx.Nst",label:"Number of stems",sym:"N_{st}",eq:"2N_{b}",sub:"2("+q.Nb+")",value:q.Nst,unit:"",d:0});
+    w.add({id:"nx.Kg",label:"K_g of one stem (half the beam's A and I about the same centroid)",sym:"K_{g}",eq:"\\frac{K_{g,beam}}{2}",sub:"\\frac{"+SharedSteps.g(q.KgB,0)+"}{2}",value:q.Kg,unit:"in^{4}",d:0,ref:ED+" Eq. 4.6.2.2.1-1"});
+    w.add({id:"nx.m1",label:"Interior stem moment, one lane",sym:"g_{M1}",eq:"0.06 + \\left(\\frac{S}{14}\\right)^{0.4}\\left(\\frac{S}{L}\\right)^{0.3}\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.1}",sub:"0.06 + \\left(\\frac{"+N(q.S,3)+"}{14}\\right)^{0.4}\\left(\\frac{"+N(q.S,3)+"}{"+N(q.L,2)+"}\\right)^{0.3}"+kT+"^{0.1}",value:q.m1,unit:"",d:4,ref:T+"4.6.2.2.2b-1"+K});
+    w.add({id:"nx.m2",label:"Interior stem moment, two or more lanes",sym:"g_{M2}",eq:"0.075 + \\left(\\frac{S}{9.5}\\right)^{0.6}\\left(\\frac{S}{L}\\right)^{0.2}\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.1}",sub:"0.075 + \\left(\\frac{"+N(q.S,3)+"}{9.5}\\right)^{0.6}\\left(\\frac{"+N(q.S,3)+"}{"+N(q.L,2)+"}\\right)^{0.2}"+kT+"^{0.1}",value:q.m2,unit:"",d:4,ref:T+"4.6.2.2.2b-1"+K});
+    w.add({id:"nx.v1",label:"Interior stem shear, one lane",sym:"g_{V1}",eq:"0.36 + \\frac{S}{25}",sub:"0.36 + \\frac{"+N(q.S,3)+"}{25}",value:q.v1,unit:"",d:4,ref:T+"4.6.2.2.3a-1"+K});
+    w.add({id:"nx.v2",label:"Interior stem shear, two or more lanes",sym:"g_{V2}",eq:"0.2 + \\frac{S}{12} - \\left(\\frac{S}{35}\\right)^{2}",sub:"0.2 + \\frac{"+N(q.S,3)+"}{12} - \\left(\\frac{"+N(q.S,3)+"}{35}\\right)^{2}",value:q.v2,unit:"",d:4,ref:T+"4.6.2.2.3a-1"+K});
+    w.add({id:"nx.gMi",label:"Interior stem, moment",sym:"g_{M,int}",eq:"\\max(g_{M1}, g_{M2})",sub:"\\max("+N(q.m1,4)+", "+N(q.m2,4)+")",value:q.gMi,unit:"",d:4});
+    w.add({id:"nx.gVi",label:"Interior stem, shear",sym:"g_{V,int}",eq:"\\max(g_{V1}, g_{V2})",sub:"\\max("+N(q.v1,4)+", "+N(q.v2,4)+")",value:q.gVi,unit:"",d:4});
+    if(ext){
+      w.add({id:"nx.de",label:"Exterior stem: stem ℄ to the traffic face (c = "+N(q.cIn,1)+" in, beam ℄ to stem ℄)",sym:"d_{e,st}",eq:"d_{e} - c",sub:N(q.de,3)+" - "+N(q.c,3),value:q.deSt,unit:"ft",d:3,ref:ED+" Art. 4.6.2.2.1"});
+      var on=q.terms.filter(function(t){ return t.on; });
+      w.add({id:"nx.lever",label:"Exterior stem, lever rule, one lane (hinge at the beam's interior stem, S_lev = 2c; wheels 2 ft and 8 ft inside the traffic face)",sym:"g_{lever}",eq:"1.2\\sum\\frac{0.5(S_{lev} + x_{w})}{S_{lev}}",sub:"1.2("+(on.map(function(t){ return "\\frac{0.5("+N(q.Slev,3)+" + "+N(t.x,3)+")}{"+N(q.Slev,3)+"}"; }).join(" + ")||"0")+")",value:q.lever,unit:"",d:4,ref:ED+" Arts. 4.6.2.2.2d, 4.6.2.2.3b; Table 3.6.1.1.2-1"});
+      var dS=q.deLim?"-1.0":N(q.deSt,3);
+      if(q.deLim) w.add({id:"nx.deLim",label:"d_e,st below the range: −1.0 ft used in e only",sym:"d_{e,lim}",eq:"\\max(d_{e,st}, -1.0)",sub:"\\max("+N(q.deSt,3)+", -1.0)",value:q.deE,unit:"ft",d:3,ref:T+"4.6.2.2.2d-1"});
+      w.add({id:"nx.eM",label:"Exterior stem moment correction, two or more lanes",sym:"e_{M}",eq:"0.77 + \\frac{d_{e}}{9.1}",sub:"0.77 + \\frac{"+dS+"}{9.1}",value:q.eM,unit:"",d:4,ref:T+"4.6.2.2.2d-1"+K});
+      w.add({id:"nx.eMg",label:"e_M g_M2",sym:"e_{M}g_{M2}",eq:"",sub:N(q.eM,4)+"("+N(q.m2,4)+")",value:q.eMg,unit:"",d:4});
+      w.add({id:"nx.eV",label:"Exterior stem shear correction, two or more lanes",sym:"e_{V}",eq:"0.6 + \\frac{d_{e}}{10}",sub:"0.6 + \\frac{"+dS+"}{10}",value:q.eV,unit:"",d:4,ref:T+"4.6.2.2.3b-1"+K});
+      w.add({id:"nx.eVg",label:"e_V g_V2",sym:"e_{V}g_{V2}",eq:"",sub:N(q.eV,4)+"("+N(q.v2,4)+")",value:q.eVg,unit:"",d:4});
+      w.add({id:"nx.Sx2",label:"Rigid cross-section: the stems about their centroid (x̄ = "+N(q.xbar,3)+" ft, X_ext = "+N(q.Xext,3)+" ft)",sym:"\\sum x^{2}",eq:"",sub:"",value:q.sumX2,unit:"ft^{2}",d:2,ref:ED+" Eq. C4.6.2.2.2d-1"});
+      q.trials.forEach(function(t){ w.add({id:"nx.R"+t.NL,label:"Rigid cross-section, "+t.NL+" lane"+(t.NL>1?"s":"")+" (e_j = X_ext + d_e,st − 5 − 12j)",sym:"R_{"+t.NL+"}",eq:"m\\left(\\frac{N_{L}}{N_{st}} + \\frac{X_{ext}\\sum e}{\\sum x^{2}}\\right)",sub:N(t.m,2)+"\\left(\\frac{"+t.NL+"}{"+q.Nst+"} + \\frac{"+N(q.Xext,3)+"("+N(t.sumE,3)+")}{"+N(q.sumX2,2)+"}\\right)",value:t.r,unit:"",d:4}); });
+      w.add({id:"nx.gMe",label:"Exterior stem, moment",sym:"g_{M,ext}",eq:"\\max(e_{M}g_{M2}, g_{lever}, R)",sub:"\\max("+N(q.eMg,4)+", "+N(q.lever,4)+", "+N(q.rigid,4)+")",value:q.gMe,unit:"",d:4,ref:ED+" Art. 4.6.2.2.2d"});
+      w.add({id:"nx.gVe",label:"Exterior stem, shear",sym:"g_{V,ext}",eq:"\\max(e_{V}g_{V2}, g_{lever}, R)",sub:"\\max("+N(q.eVg,4)+", "+N(q.lever,4)+", "+N(q.rigid,4)+")",value:q.gVe,unit:"",d:4});
+      w.add({id:"dfmRaw",label:"Exterior beam, moment before skew: the exterior stem + the interior stem",sym:"g_{M}",eq:"g_{M,ext} + g_{M,int}",sub:N(q.gMe,4)+" + "+N(q.gMi,4),value:q.gM,unit:"",d:4,ref:"MassDOT LRFD Bridge Manual 3.5.4.3"});
+      w.add({id:"dfvRaw",label:"Exterior beam, shear before skew",sym:"g_{V}",eq:"g_{V,ext} + g_{V,int}",sub:N(q.gVe,4)+" + "+N(q.gVi,4),value:q.gV,unit:"",d:4});
+    } else {
+      w.add({id:"dfmRaw",label:"Interior beam, moment before skew: two interior stems",sym:"g_{M}",eq:"2g_{M,int}",sub:"2("+N(q.gMi,4)+")",value:q.gM,unit:"",d:4,ref:"MassDOT LRFD Bridge Manual 3.5.4.3"});
+      w.add({id:"dfvRaw",label:"Interior beam, shear before skew",sym:"g_{V}",eq:"2g_{V,int}",sub:"2("+N(q.gVi,4)+")",value:q.gV,unit:"",d:4});
+    }
+    if(md.nl1) w.add({id:"nl1",label:"One design lane (N_L = 1): the stems' one-lane factors only",sym:"g_{M}, g_{V}",eq:ext?"\\max(g_{lever}, R_{1}) + g_{1}":"2g_{1}",sub:"",value:md.rawM,unit:"",d:4,ref:ED+" Art. 3.6.1.1.1",note:"g_V before skew = "+N(md.rawV,4)+"."});
+    if(q.th>=30){ w.add({id:"c1",label:"Skew coefficient (stem K_g and S)",sym:"c_{1}",eq:"0.25\\left(\\frac{K_{g}}{12Lt_{s}^{3}}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}",sub:"0.25"+kT+"^{0.25}\\left(\\frac{"+N(q.S,3)+"}{"+N(q.L,2)+"}\\right)^{0.5}",value:q.c1,unit:"",d:4,ref:T+"4.6.2.2.2e-1"});
+      w.add({id:"skM",label:"Moment skew reduction",sym:"r_{M}",eq:"1 - c_{1}(\\tan\\theta)^{1.5}",sub:"1 - "+N(q.c1,4)+"(\\tan "+N(q.th,1)+"°)^{1.5}",value:md.sk.scfM,unit:"",d:4}); }
+    else w.add({id:"skM",label:"Moment skew reduction (θ = "+N(q.th,1)+"° < 30°: c_1 = 0)",sym:"r_{M}",eq:"",sub:"",value:md.sk.scfM,unit:"",d:4,ref:T+"4.6.2.2.2e-1"});
+    w.add({id:"skV",label:"Shear skew correction (stem K_g)",sym:"c_{V}",eq:"1 + 0.20\\left(\\frac{12Lt_{s}^{3}}{K_{g}}\\right)^{0.3}\\tan\\theta_{V}",sub:"1 + 0.20\\left(\\frac{12("+N(q.L,2)+")("+N(q.ts,2)+")^{3}}{"+SharedSteps.g(q.Kg,0)+"}\\right)^{0.3}\\tan "+N(qV.th,1)+"°",value:md.sk.scfV,unit:"",d:4,ref:T+"4.6.2.2.3c-1"});
+    w.add({id:"gM",label:"Design moment factor",sym:"g_{M}",eq:"r_{M}g_{M}",sub:N(md.sk.scfM,4)+"("+N(md.rawM,4)+")",value:md.gM,unit:"",d:4});
+    w.add({id:"gV",label:"Design shear factor",sym:"g_{V}",eq:"c_{V}g_{V}",sub:N(md.sk.scfV,4)+"("+N(md.rawV,4)+")",value:md.gV,unit:"",d:4});
+    w.add({id:"fatM",label:"Fatigue, moment (one lane, m = 1.2 removed)",sym:"g_{M,fat}",eq:ext?"\\frac{r_{M}(\\max(g_{lever}, R_{1}) + g_{M1})}{1.2}":"\\frac{r_{M}(2g_{M1})}{1.2}",sub:"\\frac{"+N(md.fatOneM,4)+"}{1.2}",value:md.fatM,unit:"",d:4,ref:ED+" Art. 3.6.1.4.3b"});
+    w.add({id:"fatV",label:"Fatigue, shear",sym:"g_{V,fat}",eq:ext?"\\frac{c_{V}(\\max(g_{lever}, R_{1}) + g_{V1})}{1.2}":"\\frac{c_{V}(2g_{V1})}{1.2}",sub:"\\frac{"+N(md.fatOneV,4)+"}{1.2}",value:md.fatV,unit:"",d:4});
+  }
   /* ---------- 1. Design parameters ---------- */
   {
     var kv=[["Cross-section type (Table 4.6.2.2.1-1)",TYPE_NAME()],["Spans",p.spans.map(function(s,i){ return (p.spans.length>1?"L"+(i+1)+" = ":"L = ")+N(s,2)+" ft"; }).join(", ")]];
@@ -4337,6 +4502,10 @@ function model(){
     if(svg){ svg=svg.cloneNode(true); svg.querySelectorAll(".xs-ui").forEach(function(n){ n.remove(); }); }   // LLXI: no handles or trucks in the Report
     if(svg) it.push({type:"figure",svg:svg.outerHTML,caption:"Typical cross-section (as Figure 1 of the [[tab:xsec|sheet]])."});
     subs.push({title:"Cross-section geometry",items:it});
+    if(p.type==="next"){ var wkn=SharedSteps.work("");   // NXLL (2026-12-22): the whole NEXT beam's K_g (each stem takes half, §4)
+      wkn.add({id:"Kg",label:"Longitudinal stiffness parameter of the whole NEXT F beam (both stems; n, I, A, e_g as entered)",sym:"K_{g,beam}",eq:"n(I + Ae_{g}^{2})",sub:N(p.n,3)+"("+SharedSteps.g(p.I,0)+" + "+N(p.A,2)+"("+N(p.eg,3)+")^{2})",value:Kg,unit:"in^{4}",d:0,ref:ED+" Eq. 4.6.2.2.1-1",
+        note:"Each stem: K_g = K_g,beam / 2 (§4, each beam's steps). The simplified K_g basis of Table 4.6.2.2.1-3 is not used for NEXT F; the skew factors are worked per beam with the stem's K_g and S (§4)."});
+      subs.push({title:"Longitudinal stiffness parameter K_g",items:[one("kg",wkn.steps,"Stiffness parameter",ED+" Eq. 4.6.2.2.1-1")].concat(LLASM.rep(LLASM.n()))}); }
     if(beam){ var wk=SharedSteps.work("");
       /* LLKG (2026-12-01): the section, n and e_g of the calculated basis worked before K_g; the simplified terms beside the calculated ones */
       var kgm=(typeof kgMode==="function")?kgMode():"entered", kc=(kgm==="calc")?kgCalc():null;
@@ -4374,7 +4543,7 @@ function model(){
     try{
     R.members.forEach(function(md){
       var w=SharedSteps.work(""), sc="B"+(md.j+1);
-      if(beam) SS.member(p,geo,Kg,skB,md.j,w,{prefix:"B"}); else SS.other(p,geo,R.skew,md,w);
+      if(p.type==="next") nxRep(md,w); else if(beam) SS.member(p,geo,Kg,skB,md.j,w,{prefix:"B"}); else SS.other(p,geo,R.skew,md,w);   // NXLL
       var items=[topics(sc,w.steps,LL_TOPICS)];
       if(beam) items.push({type:"note",text:"Skew factors r_M, r_V: [[sk/scfM]], [[sk/scfV]]. Girder spacing S and K_g: "+((p.kgSimple&&!(Kg>0))?"[[kg/kt]] (simplified)":"[[kg/Kg]]")+"."});   // LLWD: no dead link with the simplified basis
       if(md.n3info&&md.type==="ext"&&md.n3info.lv2){ var n3=md.n3info, n3g=Math.min(n3.eqM,n3.lv2.df);   /* LXM: the N_b = 3 rule as the Calc sheet worked it (memberDF's n3info) */
@@ -4404,33 +4573,35 @@ function model(){
   }
   /* ---------- 5. Dead and pedestrian loads ---------- */
   if(window.MD&&typeof MD.distribute==="function"){
-    var D=MD.distribute(p,geo), rw=D.rows, Nn=D.N, ub=D.ub, a=MD.readAppurt(), gc=a.uwConc>0?a.uwConc:0.150, subs5=[];
+    /* NXLL (2026-12-22): NEXT F: worked on the stems (B1a, B1b, …), then folded to the beams (as the sheet's 4D steps) */
+    var D0=MD.distribute(p,geo), D=D0.stems||D0, BL=function(i){ return D0.stems?"B"+(Math.floor(i/2)+1)+"ab"[i%2]:"B"+(i+1); };
+    var rw=D.rows, Nn=D.N, ub=D.ub, a=MD.readAppurt(), gc=a.uwConc>0?a.uwConc:0.150, subs5=[];
     var w5=SharedSteps.work("");
     rw.forEach(function(r,i){ var x=ub[i];
       var eq=i===0?(Nn>1?"x_{1} + \\frac{x_{2} - x_{1}}{2}":"W"):i===Nn-1?"\\frac{x_{N} - x_{N-1}}{2} + (W - x_{N})":"\\frac{x_{i+1} - x_{i-1}}{2}";
       var sub=i===0?(Nn>1?N(x,2)+" + \\frac{"+N(ub[1],2)+" - "+N(x,2)+"}{2}":N(geo.Wdeck,2)):i===Nn-1?"\\frac{"+N(x,2)+" - "+N(ub[i-1],2)+"}{2} + ("+N(geo.Wdeck,2)+" - "+N(x,2)+")":"\\frac{"+N(ub[i+1],2)+" - "+N(ub[i-1],2)+"}{2}";
-      w5.add({id:"trib.B"+(i+1),label:"Tributary deck width, beam B"+(i+1)+" ("+(D.CLS[r.cls]?D.CLS[r.cls].lbl:r.cls)+"; x = "+N(x,2)+" ft from the left deck edge)",sym:"w_{trib}",eq:eq,sub:sub,value:r.trib,unit:"ft",d:3}); });
-    if(D.haunch.some(function(v){ return v>0; })) rw.forEach(function(r,i){ w5.add({id:"hh.B"+(i+1),label:"Haunch, beam B"+(i+1)+" (DC1)",sym:"w_{h}",eq:"\\frac{t_{h}}{12}\\frac{b_{f}}{12}\\gamma_{c}",sub:"\\frac{"+N(D.thIn,2)+"}{12}\\frac{"+N(D.sipBf*12,2)+"}{12}("+N(gc,3)+")",value:D.haunch[i],unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });   // LLMD
-    if(D.sipQ>0) rw.forEach(function(r,i){ w5.add({id:"sip.B"+(i+1),label:"Stay-in-place forms on the clear bays, beam B"+(i+1)+" (DC1)",sym:"w_{SIP}",eq:"\\frac{q_{SIP}}{1000}\\sum\\frac{S - b_{f}}{2}",
+      w5.add({id:"trib."+BL(i),label:"Tributary deck width, beam "+BL(i)+" ("+(D.CLS[r.cls]?D.CLS[r.cls].lbl:r.cls)+"; x = "+N(x,2)+" ft from the left deck edge)",sym:"w_{trib}",eq:eq,sub:sub,value:r.trib,unit:"ft",d:3}); });
+    if(D.haunch.some(function(v){ return v>0; })) rw.forEach(function(r,i){ w5.add({id:"hh."+BL(i),label:"Haunch, beam "+BL(i)+" (DC1)",sym:"w_{h}",eq:"\\frac{t_{h}}{12}\\frac{b_{f}}{12}\\gamma_{c}",sub:"\\frac{"+N(D.thIn,2)+"}{12}\\frac{"+N(D.sipBf*12,2)+"}{12}("+N(gc,3)+")",value:D.haunch[i],unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });   // LLMD
+    if(D.sipQ>0) rw.forEach(function(r,i){ w5.add({id:"sip."+BL(i),label:"Stay-in-place forms on the clear bays, beam "+BL(i)+" (DC1)",sym:"w_{SIP}",eq:"\\frac{q_{SIP}}{1000}\\sum\\frac{S - b_{f}}{2}",
       sub:"\\frac{"+N(D.sipQ,2)+"}{1000}("+[i>0?"\\frac{"+N(D.bays[i-1],3)+"}{2}":"",i<rw.length-1?"\\frac{"+N(D.bays[i],3)+"}{2}":""].filter(Boolean).join(" + ")+")",value:D.sip[i],unit:"klf",d:4,ref:"RIDOT BDM 3.3.1"}); });   // LLOW
-    D.sofSide.forEach(function(o){ var k="sof.B"+(o.j+1), sd=o.sd==="L"?"left":"right";   // LLSOF (2026-12-03)
-      w5.add({id:k+".L",label:"Overhang soffit, "+sd+" side: taper length, deck edge to the edge of the top flange of B"+(o.j+1),sym:"L_{taper}",eq:"a_{oh} - \\frac{b_{f}}{24}",sub:N(o.ov,3)+" - \\frac{"+N(D.sipBf*12,2)+"}{24}",value:o.L,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"});
+    D.sofSide.forEach(function(o){ var k="sof."+BL(o.j), sd=o.sd==="L"?"left":"right";   // LLSOF (2026-12-03)
+      w5.add({id:k+".L",label:"Overhang soffit, "+sd+" side: taper length, deck edge to the edge of the top flange of "+BL(o.j),sym:"L_{taper}",eq:"a_{oh} - \\frac{b_{f}}{24}",sub:N(o.ov,3)+" - \\frac{"+N(D.sipBf*12,2)+"}{24}",value:o.L,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"});
       w5.add({id:k+".d",label:"Overhang soffit, "+sd+" side: mean depth below the deck slab",sym:"d",eq:"\\frac{t_{fascia} + t_{flange}}{2} - t_{s}",sub:"\\frac{"+N(o.tf,2)+" + "+N(o.tb,2)+"}{2} - "+N(p.ts,2),value:o.d,unit:"in",d:3});
-      w5.add({id:k+".w",label:"Overhang soffit concrete, "+sd+" side, on exterior beam B"+(o.j+1)+" (DC1)",sym:"w_{sof}",eq:"\\gamma_{c} L_{taper} \\frac{d}{12}",sub:"("+N(gc,3)+")("+N(o.L,3)+")\\frac{"+N(o.d,3)+"}{12}",value:o.w,unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
+      w5.add({id:k+".w",label:"Overhang soffit concrete, "+sd+" side, on exterior beam "+BL(o.j)+" (DC1)",sym:"w_{sof}",eq:"\\gamma_{c} L_{taper} \\frac{d}{12}",sub:"("+N(gc,3)+")("+N(o.L,3)+")\\frac{"+N(o.d,3)+"}{12}",value:o.w,unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
     if(D.pcj){ var q=D.pcj, u=q.beam;   // PCINE-SH (2026-12-10): PCI Northeast closure joints (DC1)
-      q.joints.forEach(function(jt,k){ var nm="B"+(k+1)+"–B"+(k+2);
+      q.joints.forEach(function(jt,k){ var nm=BL(k)+"–B"+(k+2);
         w5.add({id:"pcj.J"+(k+1),label:"PCI Northeast closure joint "+nm+": width at the top ("+u.name+", b = "+N(u.w,2)+" in)",sym:"J",eq:"12 S - b",sub:"12("+N(jt.S,3)+") - "+N(u.w,2),value:jt.J,unit:"in",d:2,ref:"PCI Northeast PCINER-25-DB sheet DB 09"});
         w5.add({id:"pcj.A"+(k+1),label:"Closure joint "+nm+": area, the full depth h = "+N(u.h,2)+" in plus the two shear-key recesses",sym:"A_{j}",eq:"J h + 2 t_{k} (h - a_{t} - a_{b} - t_{k})",sub:N(jt.J,2)+"("+N(u.h,2)+") + 2(0.75)("+N(u.h,2)+" - 3.125 - 3.75 - 0.75)",value:jt.A,unit:"in^{2}",d:1,ref:"PCI Northeast PCINER-25-DB sheet DB 09"}); });
       rw.forEach(function(r,i){ var aL=i>0?q.joints[i-1].A:0, aR=i<rw.length-1?q.joints[i].A:0;
-        w5.add({id:"pcj.B"+(i+1),label:"Closure-joint concrete on beam B"+(i+1)+" (DC1; half of each joint beside it)",sym:"w_{cj}",eq:"\\frac{A_{j,left} + A_{j,right}}{2 \\times 144} w_{c}",sub:"\\frac{"+N(aL,1)+" + "+N(aR,1)+"}{288}("+N(q.wc,3)+")",value:q.w[i],unit:"klf",d:4,ref:"PCI Northeast PCINER-25-DB sheet DB 09"}); }); }
-    rw.forEach(function(r,i){ w5.add({id:"dc1.B"+(i+1),label:"DC1, deck slab on the tributary width, beam B"+(i+1),sym:"w_{DC1}",eq:"w_{trib}\\frac{t_{s}}{12}\\gamma_{c}",sub:N(r.trib,3)+"\\left(\\frac{"+N(p.ts,2)+"}{12}\\right)("+N(gc,3)+")",value:r.deckDC1,unit:"klf",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
+        w5.add({id:"pcj."+BL(i),label:"Closure-joint concrete on beam "+BL(i)+" (DC1; half of each joint beside it)",sym:"w_{cj}",eq:"\\frac{A_{j,left} + A_{j,right}}{2 \\times 144} w_{c}",sub:"\\frac{"+N(aL,1)+" + "+N(aR,1)+"}{288}("+N(q.wc,3)+")",value:q.w[i],unit:"klf",d:4,ref:"PCI Northeast PCINER-25-DB sheet DB 09"}); }); }
+    rw.forEach(function(r,i){ w5.add({id:"dc1."+BL(i),label:"DC1, deck slab on the tributary width, beam "+BL(i),sym:"w_{DC1}",eq:"w_{trib}\\frac{t_{s}}{12}\\gamma_{c}",sub:N(r.trib,3)+"\\left(\\frac{"+N(p.ts,2)+"}{12}\\right)("+N(gc,3)+")",value:r.deckDC1,unit:"klf",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
     var w6=SharedSteps.work("");
     w6.add({id:"xbar",label:"Centroid of the beam group (every beam A = 1)",sym:"\\bar{x}",eq:"\\frac{\\sum x_{i}}{N_{b}}",sub:"\\frac{"+N(ub.reduce(function(s,x){ return s+x; },0),2)+"}{"+Nn+"}",value:D.xbar,unit:"ft",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.4"});
     w6.add({id:"S",label:"Second moment of the beam group about its centroid",sym:"S",eq:"\\sum (x_{i} - \\bar{x})^{2}",sub:D.c.map(function(c){ return "("+N(c,2)+")^{2}"; }).join(" + "),value:D.S,unit:"ft^{2}",d:2,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.4"});
     var pl=D.perLoad.filter(function(q){ return q.dist==="pilecap"&&Math.abs(q.P)>0; }).sort(function(x,y){ return Math.abs(y.P)-Math.abs(x.P); })[0];
     if(pl){ var gi=0; pl.r.forEach(function(v,i){ if(v>pl.r[gi]) gi=i; });
       w6.add({id:"ex.e",label:"Worked example, the largest pile-cap load ("+plain(pl.L.desc)+"): eccentricity about the group centroid",sym:"e",eq:"x_{L} - \\bar{x}",sub:N(pl.x,2)+" - "+N(D.xbar,3),value:pl.e,unit:"ft",d:3});
-      w6.add({id:"ex.R",label:"Share of that load on beam B"+(gi+1)+" (pile-cap analogy, no uplift relief: not less than P/N_b)",sym:"R_{B"+(gi+1)+"}",eq:"\\max\\left(\\frac{P}{N_{b}}, \\frac{P}{N_{b}} + \\frac{P e c_{"+(gi+1)+"}}{S}\\right)",sub:"\\max\\left(\\frac{"+N(pl.P,3)+"}{"+Nn+"}, \\frac{"+N(pl.P,3)+"}{"+Nn+"} + \\frac{"+N(pl.P,3)+"("+N(pl.e,3)+")("+N(D.c[gi],3)+")}{"+N(D.S,2)+"}\\right)",value:pl.r[gi],unit:"klf",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.4–.5"}); }
+      w6.add({id:"ex.R",label:"Share of that load on beam "+BL(gi)+" (pile-cap analogy, no uplift relief: not less than P/N_b)",sym:"R_{"+BL(gi)+"}",eq:"\\max\\left(\\frac{P}{N_{b}}, \\frac{P}{N_{b}} + \\frac{P e c_{"+(gi+1)+"}}{S}\\right)",sub:"\\max\\left(\\frac{"+N(pl.P,3)+"}{"+Nn+"}, \\frac{"+N(pl.P,3)+"}{"+Nn+"} + \\frac{"+N(pl.P,3)+"("+N(pl.e,3)+")("+N(D.c[gi],3)+")}{"+N(D.S,2)+"}\\right)",value:pl.r[gi],unit:"klf",d:3,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.4–.5"}); }
     /* LXM: what the Calc sheet's section 4 had besides these steps: the 3.6 card's method text, Figure (bars) and notes, the 4D
        tables of the beam group and of the worked load, the distribution rules, the self-weight row (the 4D card's own numbers) */
     var dlNote=function(t){ var h=null; Array.prototype.forEach.call(document.querySelectorAll("#dlSteps .calcstep"),function(cs){ var tt=cs.querySelector(".cs-title"); if(!h&&tt&&tt.textContent.indexOf(t)>=0) h=cs.querySelector(".cs-note"); }); return nlItems(h); };
@@ -4446,7 +4617,7 @@ function model(){
       {type:"note",text:"• Overhang soffit concrete (MassDOT 3.5.3.3): a thickened overhang tapering from the fascia to the edge of the exterior beam's top flange; only the concrete below the deck slab, γ_c × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], DC1 on that side's exterior beam, when both depths are entered"+(D.sofSide.length?"":" (none entered)")+"."},
       {type:"note",text:"• Distribution method: "+(D.method==="aashto"?"typical AASHTO (all beams equal)":(D.method==="ridot"?"RIDOT Bridge Design Manual 3.3.1, 60 / 40":"MassDOT §3.5.3"))+"."},
       {type:"note",text:"• In the app: [[tab:dl|Dead load tab (3.6 distribution, 4D worked steps)]]."}]});
-    var bh=rw.map(function(r){ return "B"+(r.i+1); }), it6=[one("dlg",w6.steps,"Beam group properties"+(pl?" and a worked load":""),"MassDOT §3.5.3.4")];
+    var bh=rw.map(function(r){ return BL(r.i); }), it6=[one("dlg",w6.steps,"Beam group properties"+(pl?" and a worked load":""),"MassDOT §3.5.3.4")];
     it6.push({type:"table",caption:"Beam group (every beam A = 1)",head:["Beam"].concat(bh),rows:[["x_i from the left deck edge (ft)"].concat(ub.map(function(x){ return cell(x,2); })),
       ["c_i = x_i − x̄ (ft)"].concat(D.c.map(function(c){ return cell(c,2); })),["c_i² (ft²)"].concat(D.c.map(function(c){ return cell(c*c,2); }))]});
     it6.push.apply(it6,dlNote("Beam group properties"));
@@ -4464,7 +4635,7 @@ function model(){
     if(r6.length){ var w64=SharedSteps.work("dl6");
       r6.forEach(function(q,k){ var nc=(q.car||[]).length, nr=(q.rest||[]).length;
         q.r.forEach(function(v,i){ var inC=(q.car||[]).indexOf(i)>=0, inR=(q.rest||[]).indexOf(i)>=0; if(!inC&&!inR) return;
-          w64.add({id:"L"+(k+1)+".B"+(i+1),label:plain(q.L.desc)+" ("+q.L.cat+", P = "+N(q.P,3)+" klf): share of beam B"+(i+1)+(inC?" (carries it)":" (one of the other beams)"),sym:"R",
+          w64.add({id:"L"+(k+1)+"."+BL(i),label:plain(q.L.desc)+" ("+q.L.cat+", P = "+N(q.P,3)+" klf): share of beam "+BL(i)+(inC?" (carries it)":" (one of the other beams)"),sym:"R",
             eq:!nr?"\\frac{P}{n_{carry}}":(inC?"\\frac{0.6P}{n_{carry}}":"\\frac{0.4P}{n_{rest}}"),sub:!nr?"\\frac{"+N(q.P,3)+"}{"+nc+"}":(inC?"\\frac{0.6("+N(q.P,3)+")}{"+nc+"}":"\\frac{0.4("+N(q.P,3)+")}{"+nr+"}"),value:v,unit:"klf",d:4,ref:"RIDOT BDM 3.3.1"}); }); });
       subs5.push({title:"RIDOT 60 / 40 shares",items:[one("dl6",w64.steps,"Each beam's share of each 60 / 40 load","RIDOT Bridge Design Manual (April 2026) 3.3.1"),
         {type:"note",text:"Curbs, railings and sidewalk slabs: 60 % to the beams carrying them (the fascia beam, or every beam under a sidewalk spanning two or more), 40 % evenly to the interior beams that do not; the median and other loads: 60 % to the beams carrying them, 40 % to all others. Wearing surface equally; pedestrian load to the two adjacent beams (BDM 3.4.1.6)."}]}); }
@@ -4472,14 +4643,19 @@ function model(){
     var tw=D.perLoad.filter(function(q){ return q.relief&&Math.abs(q.P)>0; });
     if(tw.length){ var wtw=SharedSteps.work("dltw");
       tw.forEach(function(q,k){ var rl=q.relief;
-        wtw.add({id:"L"+(k+1)+".ext",label:plain(q.L.desc)+" ("+q.L.cat+", P = "+N(q.P,3)+" klf, "+N(rl.a,2)+" ft outside B"+(rl.ext+1)+"): share of exterior beam B"+(rl.ext+1),sym:"R",eq:"P\\left(1 + \\frac{a}{S}\\right)",sub:N(q.P,3)+"\\left(1 + \\frac{"+N(rl.a,2)+"}{"+N(rl.S,2)+"}\\right)",value:q.r[rl.ext],unit:"klf",d:4});
-        wtw.add({id:"L"+(k+1)+".int",label:plain(q.L.desc)+": share of the first interior beam B"+(rl.j+1)+" (the relief −P·a/S = "+N(rl.v,4)+" klf ignored, conservative)",sym:"R",eq:"\\max\\left(0, -\\frac{P a}{S}\\right)",sub:"\\max\\left(0, -\\frac{"+N(q.P,3)+"("+N(rl.a,2)+")}{"+N(rl.S,2)+"}\\right)",value:0,unit:"klf",d:4}); });
+        wtw.add({id:"L"+(k+1)+".ext",label:plain(q.L.desc)+" ("+q.L.cat+", P = "+N(q.P,3)+" klf, "+N(rl.a,2)+" ft outside "+BL(rl.ext)+"): share of exterior beam "+BL(rl.ext),sym:"R",eq:"P\\left(1 + \\frac{a}{S}\\right)",sub:N(q.P,3)+"\\left(1 + \\frac{"+N(rl.a,2)+"}{"+N(rl.S,2)+"}\\right)",value:q.r[rl.ext],unit:"klf",d:4});
+        wtw.add({id:"L"+(k+1)+".int",label:plain(q.L.desc)+": share of the first interior beam "+BL(rl.j)+" (the relief −P·a/S = "+N(rl.v,4)+" klf ignored, conservative)",sym:"R",eq:"\\max\\left(0, -\\frac{P a}{S}\\right)",sub:"\\max\\left(0, -\\frac{"+N(q.P,3)+"("+N(rl.a,2)+")}{"+N(rl.S,2)+"}\\right)",value:0,unit:"klf",d:4}); });
       subs5.push({title:"Two adjacent beams: loads outside an exterior beam",items:[one("dltw",wtw.steps,"Lever rule about the first interior beam, the relief ignored",""),
         {type:"note",text:"A load outside an exterior beam distributed to the two adjacent beams: the exterior beam takes P(1 + a/S); the negative share (relief) −P·a/S on the first interior beam is ignored, taken as 0 (conservative), as in the Steel Bridge app; the shares add up to more than P."}]}); }
     var DN={equal:"Equal",pilecap:"Pile-cap",two:"Two adjacent",r64:"RIDOT 60 / 40",md353:"MassDOT 3.5.3 (class)",ctI:"CTDOT I_k/ΣI"};
-    subs5.push({title:"Every load distributed to the beams",items:[{type:"table",wide:true,head:["Load","Cat.","x_L (ft)","P (klf)","Rule"].concat(rw.map(function(r){ return "B"+(r.i+1); })),
+    subs5.push({title:"Every load distributed to the beams",items:[{type:"table",wide:true,head:["Load","Cat.","x_L (ft)","P (klf)","Rule"].concat(rw.map(function(r){ return BL(r.i); })),
       rows:(D.perLoad.length?D.perLoad.map(function(q){ return [plain(q.L.desc)+(q.L.auto?"":" (user)"),q.L.cat,cell(q.x,2),cell(q.P,3),DN[q.dist]||q.dist].concat(q.r.map(function(v){ return v>0.0005||v<-0.0005?cell(v,3):"—"; })); }):[])
-        .concat([[ "Deck slab (tributary)","DC1","—",cell(rw.reduce(function(s,r){ return s+r.deckDC1; },0),3),"Tributary"].concat(rw.map(function(r,i){ return cell(r.deckDC1,3,"dl/dc1.B"+(i+1)); }))])}]});
+        .concat([[ "Deck slab (tributary)","DC1","—",cell(rw.reduce(function(s,r){ return s+r.deckDC1; },0),3),"Tributary"].concat(rw.map(function(r,i){ return cell(r.deckDC1,3,"dl/dc1."+BL(i)); }))])}]});
+    if(D0.stems){ var kk=[["dc1","DC1"],["dc2","DC2"],["dw","DW"],["pl","PL"]];
+      subs5.push({title:"NEXT F: each beam the sum of its two stems",items:[
+        {type:"table",wide:true,caption:"Loads on the stems (klf)",head:["Component"].concat(rw.map(function(r,i){ return BL(i); })),rows:kk.map(function(x){ return [x[1]+" (klf)"].concat(rw.map(function(r){ return cell(r[x[0]],3); })); })},
+        {type:"note",text:"Each NEXT F stem is a stringer of the distribution above, at the beam line ± c (c = "+N(D0.nx.c,3)+" ft; stem a the left, b the right), the deck on its tributary width and the stay-in-place forms on the clear bays between beams (S_b − b_f; none within a beam). Each beam's load is the sum of its two stems' loads (as Prestressed Bridge Design, MassDOT LRFD Bridge Manual 3.5.4.2); the table below is per beam."}]}); }
+    rw=D0.rows; Nn=D0.N;
     var sum=function(k){ return rw.reduce(function(s,r){ return s+r[k]; },0); };
     subs5.push({title:"Per-beam dead and pedestrian loads",items:[{type:"table",wide:true,head:["Component"].concat(rw.map(function(r){ return "B"+(r.i+1); })).concat(["Σ"]),
       rows:[["Class"].concat(rw.map(function(r){ return D.CLS[r.cls]?D.CLS[r.cls].ab:r.cls; })).concat([""]),
