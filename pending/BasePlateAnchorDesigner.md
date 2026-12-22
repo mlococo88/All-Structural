@@ -18,6 +18,7 @@ Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log fo
 
 - 2026-12-22 **[CALC] Column stiffeners in the plate FEA (BPFEA):** the tool has no stiffener inputs, so the plate finite element analysis (and the DG1 thickness check) model a bare column. Stiffeners would need inputs (position, size), a DG1 basis for the thickness check, and stiffener shells in `shared/plate-fea.js`. Not started; no decision needed until a design has them.
 - 2026-12-22 **Manual wording:** §0.3.4, §2.2.4 and §4C.3.4 still describe the shear option that was replaced (equal / front row, edge breakout always on the front row). The program evaluates Cases 1, 2 and 3 of Fig. R17.7.2.1b, as the Input and Shear Distribution tabs say. Text only.
+- 2026-12-22 **Engineer: one PROFIS CBFEM run of a flush plate (HSPR).** The FEA's Hilti-type anchor spring uses the PROFIS elongation length (4.725 in) plus the stand-off gap. That PROFIS adds the gap is inferred from one grouted run, where the rigid column is 2 % and the largest FEA force 3 % below PROFIS. A flush plate has no gap, so its "Rigid Anchor Plate" column gives the concrete stiffness alone and shows where the last few percent come from. An open stand-off has not been compared with PROFIS either.
 
 ## Known limits (no action planned)
 
