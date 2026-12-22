@@ -10929,6 +10929,7 @@ function buildFeaTab(pg){
     if(!st.J.open) bpFeaPlot(body,r,"p","BEARING PRESSURE (ksi)",2,c0.name);
     bpFeaPlot(body,r,"w","VERTICAL DISPLACEMENT (in), + up",4,c0.name); bpFeaPlot(body,r,"vm","VON MISES STRESS (ksi), the higher of both faces",1,c0.name);
     if(r.epMax>0) bpFeaPlot(body,r,"ep","EQUIVALENT PLASTIC STRAIN (%), the higher of both faces",3,c0.name);
+    body.appendChild(bpNLdiv("div","note","Colors:",(st.J.open? [["Displacement:","red is up, blue is down, on one scale."]] : [["Displacement:","red is up (the plate has lifted off), blue is down (pressed on the concrete), on one scale. Any uplift is at least light red, however small: read its size on the scale."],["Bearing pressure:","blue, darker for more; light red has lifted off and carries no bearing."],["Dashed line:","the edge of contact, on every plot; on the stress plot red dots mark the part that has lifted off."]]).concat([["Stress"+(r.epMax>0? " and strain" : "")+":","amber to brown, darker for more."]])));
     body.appendChild(el("div","note","Element averages of nodal values; the largest values in the table above are at the element points and can be higher."));
   },pg);
 
@@ -10940,21 +10941,35 @@ function buildFeaTab(pg){
       ["Checked against:","closed-form plate, strip and column solutions, a rigid-plate solve and the program OpenSees (tests/engine/plate-fea.test.mjs)."]]));
   },pg);
 }
-/* colour scale (viridis, 0..1) */
-const BPFEA_CM=[[68,1,84],[71,44,122],[59,81,139],[44,113,142],[33,144,141],[39,173,129],[92,200,99],[170,220,50],[253,231,37]];
-function bpFeaCol(f){ f=Math.max(0,Math.min(1,f||0))*8; const i=Math.min(7,Math.floor(f)), t=f-i; return BPFEA_CM[i].map((v,k)=>Math.round(v+(BPFEA_CM[i+1][k]-v)*t)); }
+/* colours (BPFC, 2026-12-22, engineer: red shows uplift), each light → dark: displacement red = up, blue = down, same scale on both sides of
+   zero and a visible step at zero; bearing blue, light red = lifted off; stress and plastic strain amber → brown, so red is uplift only */
+const BPFEA_CM={up:[[253,219,212],[246,160,145],[222,82,70],[178,24,28],[120,8,16]],down:[[214,230,250],[157,200,247],[81,156,237],[27,100,190],[14,61,126]],
+  warm:[[255,250,226],[254,227,150],[253,190,87],[240,138,36],[204,83,10],[146,52,6],[92,26,4]],zero:[242,242,242],off:[251,222,217],line:"#7f0000"};
+function bpFeaMix(c,f){ const m=c.length-1; f=Math.max(0,Math.min(1,f||0))*m; const i=Math.min(m-1,Math.floor(f)), t=f-i; return c[i].map((v,k)=>Math.round(v+(c[i+1][k]-v)*t)); }
+function bpFeaRange(q,v){ let lo=q==="w"? Math.min(0,...v) : 0, hi=Math.max(0,...v); if(!(hi>lo)) hi=lo+1e-9; return [lo,hi]; }
+function bpFeaCol(q,x,lo,hi){ if(q==="w") return x===0? BPFEA_CM.zero : bpFeaMix(x>0? BPFEA_CM.up : BPFEA_CM.down,Math.abs(x)/Math.max(hi,-lo));
+  return q==="p"? (x>0? bpFeaMix(BPFEA_CM.down,x/hi) : BPFEA_CM.off) : bpFeaMix(BPFEA_CM.warm,x/hi); }
+const bpFeaRgb=c=>"rgb("+c.join(",")+")";
+/* edge of contact: where the vertical displacement changes sign, as segments [x1,y1,x2,y2] (none with an open stand-off) */
+function bpFeaContactEdge(F){ const o=[]; F.el.forEach(e=>{ const c=[]; e.forEach((a,i)=>{ const b=e[(i+1)%4], wa=F.w[a], wb=F.w[b]; if((wa<0)!==(wb<0)){ const t=wa/(wa-wb); c.push([F.x[a]+t*(F.x[b]-F.x[a]),F.y[a]+t*(F.y[b]-F.y[a])]); } }); for(let i=0;i+1<c.length;i+=2) o.push([...c[i],...c[i+1]]); }); return o; }
 /* nodal values of a quantity: face "top" | "bot" | "max" */
 function bpFeaVals(F,q,face){ const two=(a,b)=>face==="top"? a : face==="bot"? b : a.map((v,i)=>Math.max(v,b[i])); return q==="w"? F.w : q==="p"? F.p : q==="vm"? two(F.vmTop,F.vmBot) : two(F.epTop,F.epBot).map(v=>100*v); }
 /* 2-D contour (elements filled with the mean of their nodes) */
 function bpFeaPlot(body,r,q,title,dec,name){
-  const F=r.fields, P=S.plate, W=620,H=360,pad=40, sc=Math.min((W-2*pad-90)/P.B,(H-2*pad)/P.N), cx=(W-80)/2, cy=H/2+4, X=x=>cx+x*sc, Y=y=>cy-y*sc, v=bpFeaVals(F,q,"max"), s=svg(W,H);
-  let lo=Math.min(...v), hi=Math.max(...v); if(q!=="w") lo=0; if(!(hi>lo)) hi=lo+1e-9;
-  F.el.forEach(e=>{ const m=(v[e[0]]+v[e[1]]+v[e[2]]+v[e[3]])/4, pg=document.createElementNS(SVGNS,"polygon"), off=q==="p"&&!(m>0), c=off? "#ffffff" : "rgb("+bpFeaCol((m-lo)/(hi-lo)).join(",")+")";
-    pg.setAttribute("points",e.map(n=>X(F.x[n]).toFixed(1)+","+Y(F.y[n]).toFixed(1)).join(" ")); pg.setAttribute("fill",c); pg.setAttribute("stroke",off?"#dddddd":c); pg.setAttribute("stroke-width","0.5"); if(!S.ui.printing) tip(pg,fmt(m,dec+1)); svgHost(s).appendChild(pg); });
+  const F=r.fields, P=S.plate, W=620,H=360,pad=40, sc=Math.min((W-2*pad-90)/P.B,(H-2*pad)/P.N), cx=(W-80)/2, cy=H/2+4, X=x=>cx+x*sc, Y=y=>cy-y*sc, v=bpFeaVals(F,q,"max"), s=svg(W,H), open=CC.fea.J.open, [lo,hi]=bpFeaRange(q,v);
+  F.el.forEach(e=>{ const m=(v[e[0]]+v[e[1]]+v[e[2]]+v[e[3]])/4, pg=document.createElementNS(SVGNS,"polygon"), off=q==="p"&&!(m>0), c=bpFeaRgb(bpFeaCol(q,m,lo,hi));
+    pg.setAttribute("points",e.map(n=>X(F.x[n]).toFixed(1)+","+Y(F.y[n]).toFixed(1)).join(" ")); pg.setAttribute("fill",c); pg.setAttribute("stroke",off?"#f0c4bd":c); pg.setAttribute("stroke-width","0.5"); if(!S.ui.printing) tip(pg,fmt(m,dec+1)); svgHost(s).appendChild(pg); });
+  const dots=!open&&(q==="vm"||q==="ep"); if(dots) F.el.forEach(e=>{ if(!e.every(n=>F.w[n]>0)) return; const d=document.createElementNS(SVGNS,"circle"), mid=a=>e.reduce((t,n)=>t+a[n],0)/4; d.setAttribute("cx",X(mid(F.x)).toFixed(1)); d.setAttribute("cy",Y(mid(F.y)).toFixed(1)); d.setAttribute("r","1.1"); d.setAttribute("fill","#b2181c"); d.setAttribute("data-fea","lifted"); d.style.pointerEvents="none"; svgHost(s).appendChild(d); });
+  if(!open){ const d=bpFeaContactEdge(F).map(g=>"M"+X(g[0]).toFixed(1)+","+Y(g[1]).toFixed(1)+"L"+X(g[2]).toFixed(1)+","+Y(g[3]).toFixed(1)).join(""); if(d) [["#ffffff",3.4,""],[BPFEA_CM.line,1.6,"5 3"]].forEach(([c,w,da])=>{ const l=document.createElementNS(SVGNS,"path"); l.setAttribute("d",d); l.setAttribute("fill","none"); l.setAttribute("stroke",c); l.setAttribute("stroke-width",w); if(da){ l.setAttribute("stroke-dasharray",da); l.setAttribute("data-fea","contact"); } svgHost(s).appendChild(l); }); }
   if(bpCircPlate()) circ(s,X(0),Y(0),P.D/2*sc,"none","#333",1.2); else rect(s,X(-P.B/2),Y(P.N/2),P.B*sc,P.N*sc,"none","#333",1.2); colPlanDraw(s,X,Y,sc,{fill:"none",stroke:"#ffffff",sw:2.4,label:false}); colPlanDraw(s,X,Y,sc,{fill:"none",stroke:"#111111",sw:1,label:false});
   const pts=anchorCoords(), ro=Math.max(5,(+S.anchor.dia||1)*sc/2); pts.forEach((p,i)=>{ circ(s,X(p.x),Y(p.y),ro,"#ffffff","#111",1.2); const t=txt(s,X(p.x),Y(p.y)-ro-3,fF(r.T[i]),null,"middle",9.5,"#111"); t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3"); });
-  const lx=W-78, ly=cy-90, n=18; for(let i=0;i<n;i++) rect(s,lx,ly+(n-1-i)*10,14,10.4,"rgb("+bpFeaCol((i+0.5)/n).join(",")+")","none",0); [0,0.5,1].forEach(f=>txt(s,lx+19,ly+n*10*(1-f)+(f===1?8:f===0?0:4),fmt(lo+(hi-lo)*f,dec),"lblTxt","start",9.5,"#333"));
-  txt(s,W/2,18,title+", combination "+name,"lblTxt","middle",10); txt(s,cx,H-10,"numbers at the anchors: FEA force ("+forceUnit()+", + tension)"+(q==="p"?"; white: lifted off":""),"lblTxt","middle",9,"#555");
+  /* legend: linear; for the displacement the zero is marked and an end label moves away from it when they are close */
+  const lx=W-90, ly=cy-90, LH=180, n=60; for(let i=0;i<n;i++) rect(s,lx,ly+(n-1-i)*LH/n,14,LH/n+0.4,bpFeaRgb(bpFeaCol(q,lo+(hi-lo)*(i+0.5)/n,lo,hi)),"none",0);
+  const yv=x=>ly+LH*(hi-x)/(hi-lo), tk=(y,t)=>txt(s,lx+19,y,t,"lblTxt","start",9.5,"#333");
+  if(q==="w"){ const y0=yv(0); if(lo<0) tk(Math.max(ly+LH,y0+15),fmt(-lo,dec)+" down"); if(hi>0) tk(Math.min(ly+8,y0-7),fmt(hi,dec)+" up"); if(lo<0&&hi>0) rect(s,lx-3,y0-0.5,20,1,"#111","none",0); tk(y0+4,"0"); }
+  else { tk(ly+LH,fmt(0,dec)); tk(ly+LH/2+4,fmt(hi/2,dec)); tk(ly+8,fmt(hi,dec)); }
+  if(q==="p"){ rect(s,lx,ly+LH+14,14,11,bpFeaRgb(BPFEA_CM.off),"#f0c4bd",0.8); tk(ly+LH+23,"lifted off"); }
+  txt(s,W/2,18,title+", combination "+name,"lblTxt","middle",10); txt(s,cx,H-10,"numbers at the anchors: FEA force ("+forceUnit()+", + tension)"+(open? "" : "; dashed line: edge of contact"+(dots? "; red dots: lifted off" : "")),"lblTxt","middle",9,"#555");
   body.appendChild(svgWithControls(s));
 }
 /* 3-D view with the three.js already loaded; drawn on demand, no loop */
@@ -10992,8 +11007,8 @@ function bpFea3D(body,r,c0){
   function shot(){ const {cam,ren,scene}=three, R=1.75*Math.hypot(P.B,P.N)/V.z, t=[0,0.12*colD,0]; cam.position.set(t[0]+R*Math.cos(V.rx)*Math.sin(V.ry),t[1]+R*Math.sin(V.rx),t[2]+R*Math.cos(V.rx)*Math.cos(V.ry)); cam.lookAt(t[0],t[1],t[2]); ren.render(scene,cam); }
   function label(str,col){ const c=document.createElement("canvas"), x=c.getContext("2d"), f="bold 40px sans-serif"; x.font=f; const w=Math.ceil(x.measureText(str).width)+16; c.width=w; c.height=52; x.font=f; x.lineWidth=8; x.strokeStyle="#fff"; x.strokeText(str,8,40); x.fillStyle=col; x.fillText(str,8,40); const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})), k=0.055*L; s.scale.set(k*w/52,k,1); return s; }
   function draw(){
-    if(!three) return; clear(); const g=three.grp=new THREE.Group(), k=auto*V.scale, q=BPFEA.q, top=bpFeaVals(F,q,"top"), bot=bpFeaVals(F,q,"bot"), all=top.concat(bot); let lo=q==="w"?Math.min(...all):0, hi=Math.max(...all); if(!(hi>lo)) hi=lo+1e-9;
-    const at=(n,z)=>W3(F.x[n]+k*F.u[n],F.y[n]+k*F.v[n],k*F.w[n]+z), face=(vals,z,up)=>{ const pos=[],col=[]; F.el.forEach(e=>{ (up? [0,1,2,0,2,3] : [0,2,1,0,3,2]).forEach(i=>{ const n=e[i], cc=bpFeaCol((vals[n]-lo)/(hi-lo)); pos.push(...at(n,z)); if(q==="p"&&!(vals[n]>0)) col.push(0.93,0.93,0.93); else col.push(cc[0]/255,cc[1]/255,cc[2]/255); }); });
+    if(!three) return; clear(); const g=three.grp=new THREE.Group(), k=auto*V.scale, q=BPFEA.q, top=bpFeaVals(F,q,"top"), bot=bpFeaVals(F,q,"bot"), [lo,hi]=bpFeaRange(q,top.concat(bot));
+    const at=(n,z)=>W3(F.x[n]+k*F.u[n],F.y[n]+k*F.v[n],k*F.w[n]+z), face=(vals,z,up)=>{ const pos=[],col=[]; F.el.forEach(e=>{ (up? [0,1,2,0,2,3] : [0,2,1,0,3,2]).forEach(i=>{ const n=e[i], cc=bpFeaCol(q,vals[n],lo,hi); pos.push(...at(n,z)); col.push(cc[0]/255,cc[1]/255,cc[2]/255); }); });
       const b=new THREE.BufferGeometry(); b.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); b.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.add(new THREE.Mesh(b,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}))); };
     face(top,z0,true); face(bot,-z0,false);
     const seg=(p,color,o)=>{ const b=new THREE.BufferGeometry(); b.setAttribute("position",new THREE.Float32BufferAttribute(p,3)); g.add(new THREE.LineSegments(b,new THREE.LineBasicMaterial({color,transparent:o<1,opacity:o}))); };
@@ -11002,14 +11017,17 @@ function bpFea3D(body,r,c0){
     cnt.forEach((n,key)=>{ const [a,b]=key.split("_").map(Number); [z0,-z0].forEach(z=>(n===1?edge:inner).push(...at(a,z),...at(b,z))); if(n===1) side.push(...at(a,-z0),...at(b,-z0),...at(b,z0),...at(a,-z0),...at(b,z0),...at(a,z0)); });
     { const b=new THREE.BufferGeometry(); b.setAttribute("position",new THREE.Float32BufferAttribute(side,3)); g.add(new THREE.Mesh(b,new THREE.MeshBasicMaterial({color:0x9aa0a6,side:THREE.DoubleSide}))); }
     seg(edge,0x222222,1); if(V.mesh) seg(inner,0x000000,0.28);
+    if(!CC.fea.J.open){ const c=[]; bpFeaContactEdge(F).forEach(e=>{ const z=(z0+0.004*L)*(V.face==="top"?1:-1); c.push(...W3(e[0],e[1],z),...W3(e[2],e[3],z)); }); if(c.length) seg(c,0x7f0000,1); }
     if(V.stub){ const p=n=>{ const a=st0.xyz[n], d=st0.d[n]; return W3(a[0]+k*d[0],a[1]+k*d[1],a[2]+k*d[2]); }, tri=[],ln=[]; st0.el.forEach(e=>{ const za=st0.xyz[e[0]][2], zb=st0.xyz[e[2]][2]; if(za>=zTop-1e-6) return; const q4=e.map(p); if(zb>zTop){ const f=(zTop-za)/(zb-za); q4[3]=q4[0].map((v,i)=>v+f*(q4[3][i]-v)); q4[2]=q4[1].map((v,i)=>v+f*(q4[2][i]-v)); } tri.push(...q4[0],...q4[1],...q4[2],...q4[0],...q4[2],...q4[3]); for(let i=0;i<4;i++) ln.push(...q4[i],...q4[(i+1)%4]); });
       const b=new THREE.BufferGeometry(); b.setAttribute("position",new THREE.Float32BufferAttribute(tri,3)); g.add(new THREE.Mesh(b,new THREE.MeshBasicMaterial({color:0xb9c6d6,transparent:true,opacity:0.45,side:THREE.DoubleSide,depthWrite:false}))); if(V.mesh) seg(ln,0x3a6ea5,0.35); }
     /* undeformed plate outline; anchors with their forces */
     const o=bpCircPlate()? Array.from({length:48},(_,i)=>W3(P.D/2*Math.cos(i*Math.PI/24),P.D/2*Math.sin(i*Math.PI/24),0)) : [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>W3(a*P.B/2,b*P.N/2,0)), ol=[]; o.forEach((p,i)=>ol.push(...p,...o[(i+1)%4])); seg(ol,0x999999,0.8);
     const tm=Math.max(1e-9,...r.T.map(Math.abs)), al=[]; anchorCoords().forEach((p,i)=>{ const f=r.T[i]; al.push(...W3(p.x,p.y,z0+0.025*L),...W3(p.x,p.y,-z0-0.28*L)); if(Math.abs(f)>1e-6*tm){ const h=0.24*L*Math.abs(f)/tm, d=f>0?-1:1; g.add(new THREE.ArrowHelper(new THREE.Vector3(0,d,0),new THREE.Vector3(...W3(p.x,p.y,d>0?-z0-h-0.02*L:-z0-0.02*L)),h,f>0?0xb71c1c:0x1e7d32,Math.min(0.05*L,0.5*h),0.03*L)); } const s=label(fF(f),f<-1e-6*tm?"#0b4d1a":"#7f0000"); s.position.set(...W3(p.x,p.y,z0+0.05*L)); g.add(s); }); seg(al,0x555555,1);
     three.scene.add(g); shot();
-    leg.innerHTML=""; const n=el("b",null,(Q.find(x=>x[0]===q)||["",""])[1]+(q==="vm"||q==="ep"? ", "+(V.face==="top"?"top":"bottom")+" face" : "")); leg.appendChild(n); const dd=q==="w"?4:q==="ep"?3:2, bg=el("span"); bg.style.cssText="display:inline-block;width:180px;height:12px;border:1px solid #555;background:linear-gradient(90deg,"+BPFEA_CM.map(x=>"rgb("+x.join(",")+")").join(",")+")";
-    leg.appendChild(el("span",null,fmt(lo,dd))); leg.appendChild(bg); leg.appendChild(el("span",null,fmt(hi,dd))); leg.appendChild(el("span","note","Deformations drawn × "+fmt(k,0)+". Arrows: anchor forces ("+forceUnit()+")."));
+    leg.innerHTML=""; const n=el("b",null,(Q.find(x=>x[0]===q)||["",""])[1]+(q==="vm"||q==="ep"? ", "+(V.face==="top"?"top":"bottom")+" face" : "")); leg.appendChild(n); const dd=q==="w"?4:q==="ep"?3:2, bg=el("span"); bg.style.cssText="display:inline-block;width:180px;height:12px;border:1px solid #555;background:linear-gradient(90deg,"+Array.from({length:61},(_,i)=>bpFeaRgb(bpFeaCol(q,lo+(hi-lo)*Math.max(1e-6,i/60),lo,hi))+" "+(i/0.6).toFixed(1)+"%").join(",")+")";
+    leg.appendChild(el("span",null,fmt(lo,dd))); leg.appendChild(bg); leg.appendChild(el("span",null,fmt(hi,dd)));
+    { const op=CC.fea.J.open, t=(q==="w"? (op? "Red: up; blue: down." : "Red: up, lifted off; blue: down, pressed on the concrete.") : q==="p"? "Light red: lifted off." : "")+(op? "" : " Dark red line: edge of contact."); if(t.trim()) leg.appendChild(el("span","note",t.trim())); }
+    leg.appendChild(el("span","note","Deformations drawn × "+fmt(k,0)+". Arrows: anchor forces ("+forceUnit()+")."));
   }
   setTimeout(()=>{ if(!holder.isConnected) return; try{ build(); draw(); }catch(e){ if(BPFEA.view) try{ BPFEA.view.dispose(); }catch(x){} BPFEA.view=null; three=null; holder.innerHTML=""; holder.appendChild(el("div","warnBox","The 3D view cannot be shown here ("+(e&&e.message||e)+"). The tables and contour plots above are complete without it.")); } },60);
 }
@@ -18337,6 +18355,7 @@ manPart("p4a","4A. Base Plate Mechanics",[
  "<b>Mesh check:</b> the governing combination is solved again on a coarser and a finer mesh; the largest anchor tension must not change by more than 5&nbsp;%. The automatic mesh is refined up to twice to meet it.",
  "<b>No result, no pass:</b> while the analysis is running, cancelled, out of date or cannot be done, the Summary, the Report and the Plate FEA tab say that the anchor checks use the rigid-plate forces only, and the design does not read as passing."
 ]},
+{p:"<b>Colors of the plots:</b> red shows uplift. On the displacement plot red is up and blue is down, on one scale with the zero marked. On the bearing plot blue is pressure and light red has lifted off. On the stress and strain plots (amber to brown) red dots mark the part that has lifted off. The dashed line is the edge of contact. A thin plate also lifts at its free edge beyond the compressed zone, because it bends: read the size on the scale, it is often below 0.001 in."},
 {warn:"<b>Not modelled:</b> concrete cracking and breakout (breakout, pullout and side-face blowout stay on the ACI 318-19 equations), bolt holes, weld size, column stiffeners, anchor pretension, friction and crushing of the concrete under the peak bearing pressure. The peak strain at the column flange tips depends on the element size; the anchor forces much less."}
 ]);
 
