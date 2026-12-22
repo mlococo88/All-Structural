@@ -126,7 +126,7 @@
     <div class="titleRow">
       <div>
         <h1>Suspension Bridge Deflection Theory</h1>
-        <div class="byline">Main cable and stiffening truss, classical deflection theory · live load per AASHTO LRFD 10th Ed. (2024) or HS20-44 lane</div>
+        <div class="byline">Main cable and stiffening truss, classical deflection theory · live load per AASHTO LRFD 10th Ed. (2024) or HS20-44</div>
         <a class="allToolsLink" href="tools.html" title="Open the list of all tools">&larr; All tools</a>
       </div>
       <div id="hdrBtns">
@@ -156,7 +156,7 @@
 /* Suspension bridge, classical deflection theory (2D: one main cable and the stiffening truss it carries).
    Units: ft, kip, kip-ft; E in ksi, areas in in^2, I in in^4 (converted to kip-ft^2 here). No DOM. */
 const SUS_VERSION = 1;
-const SUS_CALC = '2026-12-22 WVT';   // calculation revision: changed by a PR that changes computed results on purpose (the smokes compare results with main only between equal revisions)
+const SUS_CALC = '2026-12-22 HS20T';   // calculation revision: changed by a PR that changes computed results on purpose (the smokes compare results with main only between equal revisions)
 const SUS_OMEGA_DEF = 6.5e-6;
 
 function susDefaultModel() {
@@ -413,6 +413,7 @@ function susElastic(m, G, loads, opts) {
 
 /* Live-load model: per-truss load arrangement for the slider case. */
 function susTruck(m) {
+  if (m.live.type === 'HS20') return { ax: [8, 32, 32], off: [0, 14, 28] };   // HS20T (2026-12-22): the standard HS20-44 truck, rear spacing at its 14 ft minimum (14 to 30 ft; MBE 4th Ed. Fig. 6B.6.2-1)
   const l = m.live, ax = (l.axles || [8, 32, 32]).map(Number), sp = (l.sp || [14, 14]).map(Number);
   const off = [0]; for (let i = 0; i < sp.length; i++) off.push(off[i] + sp[i]);
   return { ax, off };
@@ -424,6 +425,9 @@ function susCaseLoads(m, G) {
   if (l.type === 'HL93' || l.type === 'custom') {
     const T = susTruck(m);
     T.ax.forEach((P, i) => loads.push({ t: 'P', X: v.X - v.dir * T.off[i], P: P * DF * IM }));
+  } else if (l.type === 'HS20' && v.hs === 'truck') {   // HS20T: the truck alone, no lane
+    const T = susTruck(m); T.ax.forEach((P, i) => loads.push({ t: 'P', X: v.X - v.dir * T.off[i], P: P * DF * imLane }));
+    return loads;
   } else if (l.type === 'HS20') {
     loads.push({ t: 'P', X: v.X, P: (+l.Pm) * DF * (l.imAll ? IM : 1) });
   }
@@ -503,10 +507,12 @@ function susEnvAt(m, G, ctx, q, sk, x, o) {
   const merge = S => { const r = []; S.forEach(s => { const lst = r[r.length - 1]; if (lst && Math.abs(lst[1] - s[0]) < 1e-6) lst[1] = s[1]; else r.push([s[0], s[1]]); }); return r; };
   let best = { max: { v: 0, cfg: null }, min: { v: 0, cfg: null } };
   const f = X => (inSusp(X) ? susIL(ctx, q, sk, x, X) : 0);
-  if (l.type === 'HL93' || l.type === 'custom') {
+  const isHS = l.type === 'HS20';   // HS20T: the truck alone is scanned for HS20 too, and the larger of it and the lane loading taken below
+  {
     const T = susTruck(m), spacings = [];
     // variable rear spacing (HL-93: 14 to 30 ft); the scan tries the minimum and the maximum
     const sp2 = [T.off.slice()]; if (l.type === 'HL93' && T.off.length === 3 && (+l.spMax || 0) > l.sp[1]) { const o2 = T.off.slice(); o2[2] = o2[1] + (+l.spMax); sp2.push(o2); }
+    if (isHS) sp2.push([0, 14, 44]);   // rear spacing 14 and 30 ft
     void spacings;
     const dX = o.tstep || Math.max(1, G.L / 1000);
     sp2.forEach(off => {
@@ -523,15 +529,23 @@ function susEnvAt(m, G, ctx, q, sk, x, o) {
     if (st && !/^(h|hL|hR|d1|d2)$/.test(q)) sp2.forEach(off => [1, -1].forEach(dir => off.forEach(o1 => (q === 'V' ? [-1e-6, 1e-6] : [0]).forEach(dx => {
       const X = st.x0 + x + dx + dir * o1; let s = 0; for (let i = 0; i < T.ax.length; i++) { const xi = X - dir * off[i]; if (xi >= X0 && xi <= X1) s += T.ax[i] * f(xi); }
       if (s > best.max.v) best.max = { v: s, cfg: { X, dir, off } }; if (s < best.min.v) best.min = { v: s, cfg: { X, dir, off } }; }))));
+    if (!isHS) {
     const tr = { max: best.max.v * DF * IM, min: best.min.v * DF * IM };
     const ln_ = { max: lp * l.lane * DF, min: ln * l.lane * DF };
-    return { q, sk, x, max: tr.max + ln_.max, min: tr.min + ln_.min, truck: tr, lane: ln_, cfgMax: best.max.cfg, cfgMin: best.min.cfg, segMax: merge(segP), segMin: merge(segN), il: { X: xs, eta } };
+    return { q, sk, x, max: tr.max + ln_.max, min: tr.min + ln_.min, truck: tr, lane: ln_, cfgMax: best.max.cfg, cfgMin: best.min.cfg, segMax: merge(segP), segMin: merge(segN), il: { X: xs, eta } }; }
   }
-  // HS20 lane: uniform + one concentrated load (Pm for moment, deflection and cable pull; Pv for shear) at the ordinate peak
+  // HS20 lane loading: uniform + one concentrated load (Pm for moment, deflection and cable pull; Pv for shear) at the ordinate peak
   const Pc = q === 'V' ? +l.Pv : +l.Pm, im = l.imAll ? IM : 1;
   let emax = 0, emin = 0, Xmax = null, Xmin = null; for (let i = 0; i < xs.length; i++) { if (eta[i] > emax) { emax = eta[i]; Xmax = xs[i]; } if (eta[i] < emin) { emin = eta[i]; Xmin = xs[i]; } }
   const tr = { max: Pc * emax * DF * im, min: Pc * emin * DF * im }, ln_ = { max: lp * l.lane * DF * im, min: ln * l.lane * DF * im };
-  return { q, sk, x, max: tr.max + ln_.max, min: tr.min + ln_.min, truck: tr, lane: ln_, cfgMax: Xmax == null ? null : { X: Xmax, P: Pc }, cfgMin: Xmin == null ? null : { X: Xmin, P: Pc }, segMax: merge(segP), segMin: merge(segN), il: { X: xs, eta } };
+  /* HS20T: the HS20-44 truck or the lane loading, whichever gives the larger effect (MBE 4th Ed. 6B.6.2, 6B.6.2.2, 6B.6.2.3; AASHTO Standard Spec. 3.7); one or the other,
+     never both; the same impact setting for both */
+  const HT = { max: best.max.v * DF * im, min: best.min.v * DF * im }, HL = { max: tr.max + ln_.max, min: tr.min + ln_.min }, tk = { max: HT.max > HL.max, min: HT.min < HL.min };
+  const hs = { max: { truck: HT.max, lane: HL.max, gov: tk.max ? 'truck' : 'lane' }, min: { truck: HT.min, lane: HL.min, gov: tk.min ? 'truck' : 'lane' } };
+  ['max', 'min'].forEach(k => { if (tk[k]) { tr[k] = HT[k]; ln_[k] = 0; } });
+  return { q, sk, x, max: tr.max + ln_.max, min: tr.min + ln_.min, truck: tr, lane: ln_, hs, cfgMax: tk.max ? { ...best.max.cfg, truck: true } : Xmax == null ? null : { X: Xmax, P: Pc }, cfgMin: tk.min ? { ...best.min.cfg, truck: true } : Xmin == null ? null : { X: Xmin, P: Pc },
+    segMax: tk.max ? [] : merge(segP), segMin: tk.min ? [] : merge(segN), il: { X: xs, eta },
+    alt: { cfgMax: !tk.max ? best.max.cfg && { ...best.max.cfg, truck: true } : Xmax == null ? null : { X: Xmax, P: Pc }, cfgMin: !tk.min ? best.min.cfg && { ...best.min.cfg, truck: true } : Xmin == null ? null : { X: Xmin, P: Pc }, segMax: tk.max ? merge(segP) : [], segMin: tk.min ? merge(segN) : [] } };   // the loading not chosen: re-solved too, the larger full value kept
 }
 
 /* Loads (global, per truss, DF and IM applied) that produce an envelope value: for the deflection-theory check of the placement. */
@@ -539,8 +553,8 @@ function susEnvLoads(m, e, which) {
   const l = m.live, DF = +l.DF || 0, IM = 1 + (+l.IM || 0) / 100, cfg = which === 'max' ? e.cfgMax : e.cfgMin, segs = which === 'max' ? e.segMax : e.segMin;
   const loads = [];
   if (cfg) {
-    if (l.type === 'HS20') loads.push({ t: 'P', X: cfg.X, P: cfg.P * DF * (l.imAll ? IM : 1) });
-    else { const T = susTruck(m); T.ax.forEach((P, i) => loads.push({ t: 'P', X: cfg.X - cfg.dir * cfg.off[i], P: P * DF * IM })); }
+    if (l.type === 'HS20' && !cfg.truck) loads.push({ t: 'P', X: cfg.X, P: cfg.P * DF * (l.imAll ? IM : 1) });
+    else { const T = susTruck(m); const iT = l.type === 'HS20' ? (l.imAll ? IM : 1) : IM; T.ax.forEach((P, i) => loads.push({ t: 'P', X: cfg.X - cfg.dir * cfg.off[i], P: P * DF * iT })); }
   }
   const im = l.type === 'HS20' && l.imAll ? IM : 1;
   segs.forEach(s => loads.push({ t: 'w', X1: s[0], X2: s[1], w: l.lane * DF * im }));
@@ -559,9 +573,14 @@ function susValX(m, G, loads, r, sk, x, q) {
   return (m0 - h * 4 * sp.f * x * (L - x) / (L * L) - M) / H;
 }
 /* FVV: an envelope value (susEnvAt result e) with each governing placement re-solved by the full theory: max / min linearized, maxX / minX full, maxG / minG used */
+// HS20T: the full value of the HS20 loading not chosen by the influence line (truck or lane), kept where it is the larger; nothing for the other vehicles
+function susAltFull(m, G, e, k, q, r) {
+  if (!e.alt || r[k + 'X'] == null) return; const L_ = susEnvLoads(m, e.alt, k); if (!L_.length) return; const s = susSolve(m, G, L_, { hOnly: true }); if (!s.ok) return;
+  const z = susValX(m, G, L_, s, e.sk, e.x, q); r[k + 'X'] = k === 'max' ? Math.max(r[k + 'X'], z) : Math.min(r[k + 'X'], z);
+}
 function susFull(m, G, e, o) {
   const r = { max: e.max, min: e.min };
-  if (!o || o.exact !== false) ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, e, k); if (!L_.length) return; const s = susSolve(m, G, L_, { hOnly: true }); if (s.ok) r[k + 'X'] = susValX(m, G, L_, s, e.sk, e.x, e.q); });
+  if (!o || o.exact !== false) ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, e, k); if (!L_.length) return; const s = susSolve(m, G, L_, { hOnly: true }); if (s.ok) r[k + 'X'] = susValX(m, G, L_, s, e.sk, e.x, e.q); susAltFull(m, G, e, k, e.q, r); });
   const full = !!m.il && m.il.gov === 'full';
   r.maxG = r.maxX == null ? r.max : full ? r.maxX : Math.max(r.max, r.maxX);
   r.minG = r.minX == null ? r.min : full ? r.minX : Math.min(r.min, r.minX);
@@ -597,7 +616,7 @@ function susEnvelope(m, G, o) {
       r.M = { max: eM.max, min: eM.min }; r.V = susFull(m, G, eV, { exact }); r.v = susFull(m, G, ev, { exact: exact && i > 0 && i < nPts });   // FVV: V and v re-solved too (v = 0 at the supports)
       r.eM = eM;
       if (exact && i > 0 && i < nPts) {
-        ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, eM, k); if (!L_.length) return; const s = susSolve(m, G, L_, { N: 80 }); if (s.ok) r.M[k + 'X'] = susValAt(s, sp.key, x, 'M'); });
+        ['max', 'min'].forEach(k => { const L_ = susEnvLoads(m, eM, k); if (!L_.length) return; const s = susSolve(m, G, L_, { N: 80 }); if (s.ok) r.M[k + 'X'] = susValAt(s, sp.key, x, 'M'); susAltFull(m, G, eM, k, 'M', r.M); });
       }
       rows.push(r);
     }
@@ -627,7 +646,7 @@ function susEnvelope(m, G, o) {
 }
 
 /* Hangers: dead load = deck load x spacing; live load, local: the truss as a continuous beam on rigid supports at the hangers
-   (interior-support reaction influence line, 2 x nb spans each side), HL-93 truck (or HS20 Pv) + lane on the positive parts. */
+   (interior-support reaction influence line, 2 x nb spans each side), HL-93 truck + lane on the positive parts; HS20: the larger of the truck and of P_v + lane (HS20T). */
 function susHangerIL(s, nb) {
   nb = nb || 6; const ns = 2 * nb;            // spans 0..ns-1, supports 0..ns, middle support nb
   // three-moment equation, equal spans s, EI const, simple ends: M_{i-1} + 4 M_i + M_{i+1} = -6/s^2 * (sum of load terms)
@@ -664,8 +683,7 @@ function susHanger(m, G) {
   const f = x => { if (x <= il[0].x || x >= il[il.length - 1].x) return 0; const i = il.findIndex(p => p.x >= x); const p0 = il[i - 1], p1 = il[i]; return p0.eta + (x - p0.x) / (p1.x - p0.x) * (p1.eta - p0.eta); };
   let lp = 0; for (let i = 1; i < il.length; i++) { const a = il[i - 1], b = il[i]; const ea = Math.max(0, a.eta), eb = Math.max(0, b.eta); lp += (b.x - a.x) * (ea + eb) / 2; }
   let tr = 0, cfg = null;
-  if (l.type === 'HS20') { tr = (+l.Pv) * 1.0; cfg = { P: +l.Pv }; }
-  else {
+  {
     const T = susTruck(m);
     for (let X = il[0].x; X <= il[il.length - 1].x + T.off[T.off.length - 1]; X += 0.25) for (const dir of [1, -1]) {
       let v = 0; for (let i = 0; i < T.ax.length; i++) v += T.ax[i] * f(X - dir * T.off[i]);
@@ -673,8 +691,13 @@ function susHanger(m, G) {
     }
   }
   const imT = l.type === 'HS20' ? (l.imAll ? IM : 1) : IM, imL = l.type === 'HS20' && l.imAll ? IM : 1;
-  const LLtr = tr * DF * imT, LLln = lp * l.lane * DF * imL;
-  return { s, DL, il, lp, trRaw: tr, cfg, LLtr, LLln, LL: LLtr + LLln, total: DL + LLtr + LLln, etaPeak: f(0) };
+  let hs = null, lpU = lp;
+  if (l.type === 'HS20') {   // HS20T: the truck alone, or the lane loading (P_v at the hanger + the lane), whichever is larger
+    hs = { truck: tr, lane: (+l.Pv) + lp * l.lane, cfgT: cfg }; hs.gov = hs.truck > hs.lane ? 'truck' : 'lane';
+    if (hs.gov === 'lane') { tr = (+l.Pv) * 1.0; cfg = { P: +l.Pv }; } else lpU = 0;
+  }
+  const LLtr = tr * DF * imT, LLln = lpU * l.lane * DF * imL;
+  return { s, DL, il, lp, ...(hs ? { hs } : {}), trRaw: tr, cfg, LLtr, LLln, LL: LLtr + LLln, total: DL + LLtr + LLln, etaPeak: f(0) };
 }
 
 /* Cable tensions: T = H sec(phi) at the governing points (tower, both sides; backstay), dead load and dead + live (+ temperature). */
@@ -1140,14 +1163,14 @@ function susSolveT(m, G, loads, opts) {
         note: 'Panels: each span is divided into round(L/p) equal panels (Truss members tab). Chord areas: I = A_t·A_b/(A_t + A_b)·d², the chords\' own moments of inertia and the web neglected. Each span\'s truss is simply supported (hinged at the towers and the side-span ends).' }] },
     { tab: 'll', name: 'Live load', cards: [
       { t: 'Vehicle', f: [
-        ['live.type', 'Live load', '', 'sel', [['HL93', 'HL-93: design truck + lane (AASHTO LRFD 3.6.1.2)'], ['HS20', 'HS20-44 lane loading (uniform + concentrated)'], ['custom', 'Custom truck + uniform lane']]],
+        ['live.type', 'Live load', '', 'sel', [['HL93', 'HL-93: design truck + lane (AASHTO LRFD 3.6.1.2)'], ['HS20', 'HS20-44: truck or lane loading, whichever is larger (Standard Spec. 3.7)'], ['custom', 'Custom truck + uniform lane']]],
         ['live.DF', 'Lanes to this truss / cable, DF', 'lanes'], ['live.IM', 'Dynamic load allowance, IM', '%'], ['live.lane', 'Lane load', 'kip/ft']],
-        note: 'DF is the number of design lanes carried by this cable and truss (by the lever rule, an owner rule, or a multiple-presence reduction). IM applies to the truck (HL-93, custom); for HS20 lane loading see the box below.' },
+        note: 'DF is the number of design lanes carried by this cable and truss (by the lever rule, an owner rule, or a multiple-presence reduction). IM applies to the truck (HL-93, custom); for HS20 see the box below.' },
       { t: 'Truck axles (HL-93, custom)', f: [['live.axles', 'Axle loads, front to rear', 'kip', 'arr', ['HL93', 'custom']], ['live.sp', 'Axle spacings', 'ft', 'arr', ['HL93', 'custom']], ['live.spMax', 'HL-93 rear spacing, maximum', 'ft', 'num', ['HL93']]],
         note: 'HL-93: 8, 32, 32 kip at 14 ft and 14 to 30 ft (the scan tries 14 ft and the maximum).' },
-      { t: 'HS20-44 lane concentrated loads', f: [['live.Pm', 'Concentrated load for moment', 'kip', 'num', ['HS20']], ['live.Pv', 'Concentrated load for shear', 'kip', 'num', ['HS20']],
-        ['live.imAll', 'Impact on the whole lane load', '', 'chk', ['HS20']]],
-        note: 'AASHO/AASHTO Standard Spec. 3.7.6: 0.64 kip/ft with 18 kip (moment) or 26 kip (shear). Impact by the Standard Specifications was I = 50/(L + 125) ≤ 30%; enter it as IM with the box ticked.' }] },
+      { t: 'HS20-44 loading', f: [['live.Pm', 'Lane loading: concentrated load for moment', 'kip', 'num', ['HS20']], ['live.Pv', 'Lane loading: concentrated load for shear', 'kip', 'num', ['HS20']],
+        ['live.imAll', 'Impact on the HS20 load (truck or lane loading)', '', 'chk', ['HS20']]],
+        note: 'Each effect takes the larger of the truck (8, 32, 32 kip at 14 ft and 14 to 30 ft, alone in its lane) and the lane loading (AASHO/AASHTO Standard Spec. 3.7.6: 0.64 kip/ft with 18 kip for moment or 26 kip for shear); MBE 4th Ed. 6B.6.2 to 6B.6.2.3. Over long loaded lengths the lane loading governs; for a hanger or a panel point usually the truck. Impact by the Standard Specifications was I = 50/(L + 125) ≤ 30%; enter it as IM with the box ticked.' }] },
     { tab: 'an', name: 'Analysis', cards: [
       { t: 'Influence lines and envelopes', f: [
         ['il.Hmode', 'Cable pull for the influence lines', '', 'sel', [['full', 'H_w + h, lane on every suspended span'], ['dl', 'H_w only (dead load)']]],
@@ -1424,13 +1447,13 @@ function susSolveT(m, G, loads, opts) {
   }
   function rElev() {
     const v = M.view, lanes = [['main', 'Main span'], ['all', 'Every suspended span'], ['sides', 'Side spans only'], ['custom', 'From – to (below)']];
-    const isTruck = M.live.type !== 'HS20';
-    let h = '<div class="ctl noPrint"><label style="flex:1 1 100%">' + (isTruck ? 'Truck (front axle)' : 'Concentrated load') + ' at X =&nbsp;<b id="xVal">' + fx(v.X, 0) + ' ft</b></label>' +
+    const isHS = M.live.type === 'HS20', isTruck = !isHS || v.hs === 'truck';   // HS20T: the lane loading or the truck alone, one at a time
+    let h = '<div class="ctl noPrint">' + (isHS ? '<label>HS20 load shown <select id="hsSel"><option value="lane"' + (isTruck ? '' : ' selected') + '>lane loading</option><option value="truck"' + (isTruck ? ' selected' : '') + '>truck alone</option></select></label>' : '') + '<label style="flex:1 1 100%">' + (isTruck ? 'Truck (front axle)' : 'Concentrated load') + ' at X =&nbsp;<b id="xVal">' + fx(v.X, 0) + ' ft</b></label>' +
       '<input type="range" id="xSl" min="0" max="' + Math.ceil(G.Xend + 60) + '" step="1" value="' + v.X + '" aria-label="Load position">' +
       (isTruck ? '<label><input type="checkbox" id="dirChk"' + (v.dir < 0 ? ' checked' : '') + '> driving right to left</label>' : '') +
       '<button type="button" id="playBtn" class="primary" style="min-width:76px">' + (ANIM.on ? '❚❚ Pause' : '▶ Play') + '</button><label>speed <select id="spdSel">' + [[150, 'slow'], [400, 'medium'], [900, 'fast']].map(o => '<option value="' + o[0] + '"' + (o[0] === UI.speed ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
       '<label><input type="checkbox" id="ctrChk"' + (UI.contour ? ' checked' : '') + '> colour by force</label></div>';
-    h += '<div class="ctl noPrint"><label><input type="checkbox" id="laneChk"' + (v.laneOn ? ' checked' : '') + '> lane load</label><label>on <select id="laneSel">' + lanes.map(l => '<option value="' + l[0] + '"' + (l[0] === v.laneMode ? ' selected' : '') + '>' + l[1] + '</option>').join('') + '</select></label>' +
+    h += '<div class="ctl noPrint"><label><input type="checkbox" id="laneChk"' + (v.laneOn ? ' checked' : '') + (isHS && isTruck ? ' disabled' : '') + '> lane load</label><label>on <select id="laneSel">' + lanes.map(l => '<option value="' + l[0] + '"' + (l[0] === v.laneMode ? ' selected' : '') + '>' + l[1] + '</option>').join('') + '</select></label>' +
       '<label>from <input type="number" id="laneA" value="' + v.laneA + '" style="width:80px"> to <input type="number" id="laneB" value="' + v.laneB + '" style="width:80px"> ft</label>' +
       '<label>vertical scale × <input type="number" id="veIn" value="' + UI.ve + '" min="1" max="20" step="0.5" style="width:60px"></label>' +
       '<label>deflection × <input type="number" id="exIn" value="' + (v.exag || '') + '" placeholder="auto" style="width:70px"></label>' +
@@ -1467,6 +1490,7 @@ function susSolveT(m, G, loads, opts) {
     let raf = 0;
     $('xSl').addEventListener('input', e => { M.view.X = +e.target.value; $('xVal').textContent = fx(M.view.X, 0) + ' ft'; cancelAnimationFrame(raf); raf = requestAnimationFrame(upd); });
     const dc = $('dirChk'); if (dc) dc.addEventListener('change', e => { M.view.dir = e.target.checked ? -1 : 1; upd(); });
+    const hs = $('hsSel'); if (hs) hs.addEventListener('change', e => { M.view.hs = e.target.value; upd(); render(); });
     $('laneChk').addEventListener('change', e => { M.view.laneOn = e.target.checked; upd(); });
     $('laneSel').addEventListener('change', e => { M.view.laneMode = e.target.value; upd(); });
     $('laneA').addEventListener('change', e => { M.view.laneA = +e.target.value || 0; M.view.laneMode = 'custom'; $('laneSel').value = 'custom'; upd(); });
@@ -1503,7 +1527,7 @@ function susSolveT(m, G, loads, opts) {
     const e = susEnvAt(M, G, ctx, u.q, u.sk, u.q === 'V' && x >= sp.L ? x - 1e-6 : x, {});
     const unit = { M: 'kip-ft', V: 'kip', v: 'ft', h: 'kip' }[u.q], perU = { M: 'kip-ft per kip', V: 'kip per kip', v: 'ft per kip', h: 'kip per kip' }[u.q];
     const pts = e.il.X.map((X, i) => [X, e.il.eta[i]]);
-    const marks = []; if (e.cfgMax) { const T = susTruck(M); if (M.live.type === 'HS20') marks.push({ X: e.cfgMax.X, y: susIL(ctx, u.q, u.sk, x, e.cfgMax.X), t: 'P (max)', color: '#DC2626' }); else T.off.forEach((o, i) => { const X = e.cfgMax.X - e.cfgMax.dir * o.valueOf(); const off = e.cfgMax.off[i]; const XX = e.cfgMax.X - e.cfgMax.dir * off; marks.push({ X: XX, y: susIL(ctx, u.q, u.sk, x, XX), t: i === 0 ? 'truck (max)' : '', color: '#DC2626' }); void X; }); }
+    const marks = []; if (e.cfgMax) { const T = susTruck(M); if (M.live.type === 'HS20' && !e.cfgMax.truck) marks.push({ X: e.cfgMax.X, y: susIL(ctx, u.q, u.sk, x, e.cfgMax.X), t: 'P (max)', color: '#DC2626' }); else T.off.forEach((o, i) => { const X = e.cfgMax.X - e.cfgMax.dir * o.valueOf(); const off = e.cfgMax.off[i]; const XX = e.cfgMax.X - e.cfgMax.dir * off; marks.push({ X: XX, y: susIL(ctx, u.q, u.sk, x, XX), t: i === 0 ? 'truck (max)' : '', color: '#DC2626' }); void X; }); }
     const pos = pts.map(p => [p[0], Math.max(0, p[1])]), neg = pts.map(p => [p[0], Math.min(0, p[1])]);
     h += sec('Influence line: ' + qs.find(q => q[0] === u.q)[1] + (u.q === 'h' ? '' : ' at ' + sp.name.toLowerCase() + ', x = ' + fx(x, 1) + ' ft (' + fx(+u.frac, 2) + 'L)'),
       '<div class="fig">' + chart({ title: 'Influence line (unit load anywhere on the deck)', yl: perU, series: [{ pts: pos, color: 'rgba(37,99,235,.0)', fill: 'rgba(37,99,235,.18)' }, { pts: neg, color: 'rgba(220,38,38,0)', fill: 'rgba(220,38,38,.15)' }, { pts, color: '#1E3A5F', w: 2 }], marks, vlines: u.q === 'h' ? [] : [{ X: sp.x0 + x, color: '#0F172A' }], flip: u.q === 'v' }) + '</div>' +
@@ -1513,11 +1537,13 @@ function susSolveT(m, G, loads, opts) {
     let ex = '';
     ['max', 'min'].forEach(k => { const L_ = susEnvLoads(M, e, k); if (L_.length && (k === 'max' ? e.max : e.min) !== 0) { const r = susSolve(M, G, L_, { hOnly: true }); if (r.ok) ex += '<tr><td class="lft">' + (k === 'max' ? 'Maximum' : 'Minimum') + ', full deflection theory (same placement)</td><td>' + fx((u.q === 'h' ? r.h : susValX(M, G, L_, r, u.sk, e.x, u.q)) * sc, u.q === 'v' ? 2 : u.q === 'V' ? 1 : 0) + '</td><td>' + su + '</td></tr>'; } });
     h += sec('Envelope at this point (per truss, unfactored)', '<table class="tbl"><tr><th class="lft">Effect</th><th>Value</th><th>Unit</th></tr>' +
-      '<tr><td class="lft">Maximum: ' + (M.live.type === 'HS20' ? 'concentrated load' : 'truck × (1 + IM)') + ' × DF</td><td>' + fx(e.truck.max * sc, 2) + '</td><td>' + su + '</td></tr>' +
-      '<tr><td class="lft">Maximum: lane on the positive areas × DF</td><td>' + fx(e.lane.max * sc, 2) + '</td><td>' + su + '</td></tr>' +
+      (e.hs ? '<tr><td class="lft">Maximum: HS20 truck alone × DF' + (e.hs.max.gov === 'truck' ? ' (governs)' : '') + '</td><td>' + fx(e.hs.max.truck * sc, 2) + '</td><td>' + su + '</td></tr>' +
+        '<tr><td class="lft">Maximum: lane loading (concentrated load + lane on the positive areas) × DF' + (e.hs.max.gov === 'lane' ? ' (governs)' : '') + '</td><td>' + fx(e.hs.max.lane * sc, 2) + '</td><td>' + su + '</td></tr>'
+      : '<tr><td class="lft">Maximum: truck × (1 + IM) × DF</td><td>' + fx(e.truck.max * sc, 2) + '</td><td>' + su + '</td></tr>' +
+      '<tr><td class="lft">Maximum: lane on the positive areas × DF</td><td>' + fx(e.lane.max * sc, 2) + '</td><td>' + su + '</td></tr>') +
       '<tr class="gov"><td class="lft"><b>Maximum, linearized</b></td><td><b>' + fx(e.max * sc, 2) + '</b></td><td>' + su + '</td></tr>' +
-      '<tr><td class="lft">Minimum: truck + lane on the negative areas</td><td>' + fx(e.min * sc, 2) + '</td><td>' + su + '</td></tr>' + ex + '</table>' +
-      '<p class="note">Max = DF·[(1 + IM)·Σ P·η + w·∫η⁺ dX]. The lane is placed only where the ordinate has the sign sought (AASHTO LRFD 3.6.1.3.1 for HL-93). The truck is scanned in both directions' + (M.live.type === 'HL93' ? ', with the rear spacing at 14 ft and at the maximum' : '') + (M.live.type === 'HS20' ? '' : ' (best position to 1/4 ft, and each axle exactly at the section)') + '. The full-theory row loads the same placement and solves h again, with H = H_w + h.</p>');
+      '<tr><td class="lft">Minimum: ' + (e.hs ? 'the larger of the truck and the lane loading (' + (e.hs.min.gov === 'truck' ? 'truck' : 'lane loading') + ' governs)' : 'truck + lane on the negative areas') + '</td><td>' + fx(e.min * sc, 2) + '</td><td>' + su + '</td></tr>' + ex + '</table>' +
+      '<p class="note">' + (e.hs ? 'HS20-44: max = DF·max(Σ P·η of the truck alone, P·η_peak + w·∫η⁺ dX), with impact on either when ticked (MBE 4th Ed. 6B.6.2 to 6B.6.2.3; Standard Spec. 3.7).' : 'Max = DF·[(1 + IM)·Σ P·η + w·∫η⁺ dX].') + ' The lane is placed only where the ordinate has the sign sought (AASHTO LRFD 3.6.1.3.1 for HL-93). The truck is scanned in both directions' + (M.live.type === 'HL93' || e.hs ? ', with the rear spacing at 14 ft and at the maximum' : '') + ' (best position to 1/4 ft, and each axle exactly at the section)' + '. The full-theory row loads the same placement and solves h again, with H = H_w + h.</p>');
     return h;
   }
   function wireIL() {
@@ -1862,7 +1888,7 @@ function susSolveT(m, G, loads, opts) {
 
   /* ---------- hangers ---------- */
   function rHng() {
-    const H_ = HNG, s = H_.s, isT = M.live.type !== 'HS20';
+    const H_ = HNG, s = H_.s, isT = M.live.type !== 'HS20' || H_.hs.gov === 'truck';
     const il = H_.il, X0 = il[0].x, X1 = il[il.length - 1].x, Wd = W, l = 50, r = 14, hh = 200, top = 18, bot = 28;
     const sx = (Wd - l - r) / (X1 - X0), Xp = x => l + (x - X0) * sx; let ymin = Math.min(...il.map(p => p.eta)), ymax = Math.max(...il.map(p => p.eta)); ymax *= 1.15; ymin = Math.min(ymin * 1.2, -0.05);
     const Y = v => top + (ymax - v) * (hh - top - bot) / (ymax - ymin);
@@ -1872,7 +1898,7 @@ function susSolveT(m, G, loads, opts) {
     svg += '<path d="' + il.map((p, i) => (i ? 'L' : 'M') + Xp(p.x).toFixed(1) + ' ' + Y(p.eta).toFixed(1)).join('') + '" fill="none" stroke="#1E3A5F" stroke-width="2"/>';
     if (isT && H_.cfg) H_.cfg.off.forEach((o, i) => { const x = H_.cfg.X - H_.cfg.dir * o; if (x < X0 || x > X1) return; svg += '<line x1="' + Xp(x) + '" x2="' + Xp(x) + '" y1="' + (top + 2) + '" y2="' + Y(0) + '" stroke="#DC2626" stroke-width="2"/><text x="' + Xp(x) + '" y="' + (top) + '" font-size="10" text-anchor="middle" fill="#DC2626">' + fx(susTruck(M).ax[i], 0) + 'k</text>'; });
     svg += '<text x="' + l + '" y="12" font-size="11" font-weight="600" fill="#334155">Reaction influence line of the hanger (truss continuous over rigid hangers at s = ' + fx(s, 1) + ' ft)</text></svg>';
-    let h = '<div class="tiles">' + tile('Dead load', fx(H_.DL, 1) + ' kip', 'w_d · s') + tile('Live load (local)', fx(H_.LL, 1) + ' kip', 'truck ' + fx(H_.LLtr, 1) + ' + lane ' + fx(H_.LLln, 1)) + tile('Total, DL + LL', fx(H_.total, 1) + ' kip', 'per hanger, unfactored') + (HG.min ? tile('Shortest hanger', fx(HG.min.rope, 2) + ' ft', go('hng', 'at X = ' + fx(HG.min.X, 0) + ' ft', 'hngGeo')) : '') + tile('Factor of safety', '<span style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + '</span>', 'required ' + fx(STR.hanger.SFmin, 2) + ' · F_h = ' + fx(STR.hanger.F, 0) + ' kip') + '</div>';
+    let h = '<div class="tiles">' + tile('Dead load', fx(H_.DL, 1) + ' kip', 'w_d · s') + tile('Live load (local)', fx(H_.LL, 1) + ' kip', H_.hs ? 'HS20 ' + (H_.hs.gov === 'truck' ? 'truck governs' : 'lane loading governs') : 'truck ' + fx(H_.LLtr, 1) + ' + lane ' + fx(H_.LLln, 1)) + tile('Total, DL + LL', fx(H_.total, 1) + ' kip', 'per hanger, unfactored') + (HG.min ? tile('Shortest hanger', fx(HG.min.rope, 2) + ' ft', go('hng', 'at X = ' + fx(HG.min.X, 0) + ' ft', 'hngGeo')) : '') + tile('Factor of safety', '<span style="' + sfCls(STR.hanger.SF, STR.hanger.SFmin) + '">' + fx(STR.hanger.SF, 2) + '</span>', 'required ' + fx(STR.hanger.SFmin, 2) + ' · F_h = ' + fx(STR.hanger.F, 0) + ' kip') + '</div>';
     h += sec('Hanger force, local method', '<div class="fig">' + svg + '</div>' + stepsHTML(hangerSteps()) + asm([
       'The method of the original designs: the truss is a continuous beam on rigid supports at the hangers (the cable\'s give is ignored), and the hanger takes the reaction. This is conservative for the hanger nearest the load; the real cable gives and the neighbors share more.',
       'Influence line from the three-moment equation over 12 equal spans of s (6 each side); farther spans change the reaction by less than 0.1 %.',
@@ -1939,14 +1965,17 @@ function susSolveT(m, G, loads, opts) {
     const H_ = HNG, l = M.live, s = H_.s, DF = +l.DF, IM = +l.IM;
     const st = [];
     st.push(ST.step({ id: 'hg.DL', label: 'Dead load per hanger', sym: 'T_{DL}', eq: 'w_{d}\\,s', sub: tnd(+M.deck.wd, 3) + '\\times ' + tnd(s, 1), value: H_.DL, unit: 'kip', d: 1 }));
-    if (l.type !== 'HS20') {
-      const T = susTruck(M), cfg = H_.cfg, f = x => { const il = H_.il; if (x <= il[0].x || x >= il[il.length - 1].x) return 0; const i = il.findIndex(p => p.x >= x); const a = il[i - 1], b = il[i]; return a.eta + (x - a.x) / (b.x - a.x) * (b.eta - a.eta); };
+    {
+      const T = susTruck(M), cfg = H_.hs ? H_.hs.cfgT : H_.cfg, f = x => { const il = H_.il; if (x <= il[0].x || x >= il[il.length - 1].x) return 0; const i = il.findIndex(p => p.x >= x); const a = il[i - 1], b = il[i]; return a.eta + (x - a.x) / (b.x - a.x) * (b.eta - a.eta); };
       const parts = T.ax.map((P, i) => [P, f(cfg.X - cfg.dir * T.off[i])]);
-      st.push(ST.step({ id: 'hg.tr', label: 'Truck, governing position (axle loads × reaction ordinates)', sym: '\\sum P\\,\\eta', eq: '', sub: parts.map(p => tnd(p[0], 0) + '(' + tnd(p[1], 3) + ')').join(' + '), value: H_.trRaw, unit: 'kip', d: 2 }));
-    } else st.push(ST.step({ id: 'hg.tr', label: 'Concentrated load for shear at the hanger (ordinate 1.0)', sym: 'P_{v}\\,\\eta', sub: tnd(+l.Pv, 0) + '(1.000)', value: H_.trRaw, unit: 'kip', d: 2 }));
+      st.push(ST.step({ id: 'hg.tr', label: 'Truck, governing position (axle loads × reaction ordinates)', sym: '\\sum P\\,\\eta', eq: '', sub: parts.map(p => tnd(p[0], 0) + '(' + tnd(p[1], 3) + ')').join(' + '), value: H_.hs ? H_.hs.truck : H_.trRaw, unit: 'kip', d: 2 }));
+    }
     st.push(ST.step({ id: 'hg.ln', label: 'Lane on the positive part of the influence line', sym: '\\int \\eta^{+}\\,dx', value: H_.lp, unit: 'ft', d: 2 }));
     const imT = l.type === 'HS20' ? (l.imAll ? IM : 0) : IM, imL = l.type === 'HS20' && l.imAll ? IM : 0;
-    st.push(ST.step({ id: 'hg.LL', label: 'Live load per hanger', sym: 'T_{LL}', eq: 'DF\\left[(1 + IM)\\sum P\\eta + (1 + IM_{lane})\\,w\\int\\eta^{+}dx\\right]', sub: tnd(DF, 2) + '\\left[' + tnd(1 + imT / 100, 2) + '(' + tnd(H_.trRaw, 2) + ') + ' + tnd(1 + imL / 100, 2) + '(' + tnd(+l.lane, 3) + ')(' + tnd(H_.lp, 2) + ')\\right]', value: H_.LL, unit: 'kip', d: 1, ref: 'AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.2.1' }));
+    if (H_.hs) {   // HS20T
+      st.push(ST.step({ id: 'hg.hl', label: 'Lane loading: concentrated load for shear at the hanger (ordinate 1.0) + the lane', sym: 'P_{v} + w\\int\\eta^{+}dx', eq: '', sub: tnd(+l.Pv, 0) + '(1.000) + ' + tnd(+l.lane, 3) + '(' + tnd(H_.lp, 2) + ')', value: H_.hs.lane, unit: 'kip', d: 2 }));
+      st.push(ST.step({ id: 'hg.LL', label: 'Live load per hanger: the larger of the HS20 truck and the lane loading (' + (H_.hs.gov === 'truck' ? 'truck' : 'lane loading') + ' governs)', sym: 'T_{LL}', eq: 'DF\\,(1 + IM)\\max\\left(\\sum P\\eta,\\ P_{v} + w\\int\\eta^{+}dx\\right)', sub: tnd(DF, 2) + '(' + tnd(1 + imT / 100, 2) + ')\\max\\left(' + tnd(H_.hs.truck, 2) + ',\\ ' + tnd(H_.hs.lane, 2) + '\\right)', value: H_.LL, unit: 'kip', d: 1, ref: 'MBE 4th Ed. 6B.6.2 to 6B.6.2.3; AASHTO Standard Spec. 3.7' }));
+    } else st.push(ST.step({ id: 'hg.LL', label: 'Live load per hanger', sym: 'T_{LL}', eq: 'DF\\left[(1 + IM)\\sum P\\eta + (1 + IM_{lane})\\,w\\int\\eta^{+}dx\\right]', sub: tnd(DF, 2) + '\\left[' + tnd(1 + imT / 100, 2) + '(' + tnd(H_.trRaw, 2) + ') + ' + tnd(1 + imL / 100, 2) + '(' + tnd(+l.lane, 3) + ')(' + tnd(H_.lp, 2) + ')\\right]', value: H_.LL, unit: 'kip', d: 1, ref: 'AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.2.1' }));
     st.push(ST.step({ id: 'hg.T', label: 'Total hanger force (unfactored)', sym: 'T', eq: 'T_{DL} + T_{LL}', sub: tnd(H_.DL, 1) + ' + ' + tnd(H_.LL, 1), value: H_.total, unit: 'kip', d: 1 }));
     return st;
   }
@@ -2206,7 +2235,7 @@ function susSolveT(m, G, loads, opts) {
     const inp = [['Main span L', fx(G.L, 1) + ' ft'], ['Side spans L₁, L₂', fx(G.L1, 1) + ', ' + fx(G.L2, 1) + ' ft' + (M.geom.sideSusp ? ' (suspended)' : ' (not suspended)')], ['Sag f', fx(G.f, 2) + ' ft'], ['Cable at saddles / side-span ends', fx(+M.geom.hT, 1) + ' / ' + fx(+M.geom.hA1, 1) + ', ' + fx(+M.geom.hA2, 1) + ' ft above deck'],
       ['Backstays (length, drop)', fx(+M.geom.Lb1, 0) + ', ' + fx(+M.geom.db1, 0) + ' / ' + fx(+M.geom.Lb2, 0) + ', ' + fx(+M.geom.db2, 0) + ' ft'], ['Hanger spacing', fx(+M.geom.s, 1) + ' ft'], (M.geom.prof === 'gvc' ? ['Roadway profile (assumed symmetric about midspan): grade ±g; vertical curve L_vc at midspan', '±' + fx(+M.geom.grade || 0, 3) + ' %; ' + fx(+M.geom.Lvc || 0, 1) + ' ft at X = ' + fx(susGradeZ(M, G, 0).xp, 1) + ' ft; datum = roadway at both side-span ends (h_A1, h_A2 from the same level)'] : ['Roadway vertical curve, rise at mid-length', fx(+M.geom.vc || 0, 2) + ' ft']), ['Hanger pins: below cable / below roadway; socket deduction', fx(+M.geom.ec, 2) + ' / ' + fx(+M.geom.ed, 2) + '; ' + fx(+M.geom.sock || 0, 2) + ' ft'], ['Cable A_c, E_c, w_c', fx(+M.cable.Ac, 1) + ' in², ' + fx(+M.cable.Ec, 0) + ' ksi, ' + fx(+M.cable.wc, 3) + ' kip/ft'], ['Deck load w_d', fx(+M.deck.wd, 3) + ' kip/ft'],
       ['Truss', M.truss.mode === 'chords' ? 'A_t = ' + fx(+M.truss.At, 1) + ', A_b = ' + fx(+M.truss.Ab, 1) + ' in², d = ' + fx(+M.truss.d, 2) + ' ft' : 'I = ' + fx(+M.truss.I, 0) + ' in⁴'], ['Truss E; side-span I ratio', fx(+M.truss.E, 0) + ' ksi; ' + fx(+M.truss.sideRatio, 2)], ['Truss web; panel; floor beams', (M.truss.type === 'warren' ? 'Warren with verticals' : 'Pratt') + '; p = ' + fx(+M.truss.panel, 2) + ' ft; at the ' + (M.truss.fb === 'bot' ? 'bottom' : 'top') + ' chord'],
-      ['Live load', { HL93: 'HL-93', HS20: 'HS20-44 lane', custom: 'Custom truck + lane' }[M.live.type] + ', DF = ' + fx(+M.live.DF, 2) + ', IM = ' + fx(+M.live.IM, 0) + ' %, lane ' + fx(+M.live.lane, 3) + ' kip/ft'], ['Cable strength', (M.cable.str.mode === 'wires' ? fx(+M.cable.str.nW, 0) + ' wires × ' + fx(+M.cable.str.dW, 4) + ' in, f_u = ' + fx(+M.cable.str.fu, 1) + ' ksi' : 'F = ' + fx(+M.cable.str.F, 0) + ' kip') + ', loss ' + fx(+M.cable.str.loss || 0, 1) + ' %, FS required ' + fx(+M.cable.str.SFmin, 2)],
+      ['Live load', { HL93: 'HL-93', HS20: 'HS20-44 (larger of truck and lane loading)', custom: 'Custom truck + lane' }[M.live.type] + ', DF = ' + fx(+M.live.DF, 2) + (M.live.type === 'HS20' && !M.live.imAll ? ', no impact (box not ticked)' : ', IM = ' + fx(+M.live.IM, 0) + ' %') + ', lane ' + fx(+M.live.lane, 3) + ' kip/ft'], ['Cable strength', (M.cable.str.mode === 'wires' ? fx(+M.cable.str.nW, 0) + ' wires × ' + fx(+M.cable.str.dW, 4) + ' in, f_u = ' + fx(+M.cable.str.fu, 1) + ' ksi' : 'F = ' + fx(+M.cable.str.F, 0) + ' kip') + ', loss ' + fx(+M.cable.str.loss || 0, 1) + ' %, FS required ' + fx(+M.cable.str.SFmin, 2)],
       ['Hanger strength', (M.hanger.mode === 'A586' ? 'ASTM A586 ' + M.hanger.dia + ' in' : fx(+M.hanger.MBS, 0) + ' kip per part') + ' × ' + M.hanger.parts + ' parts, FS required ' + fx(+M.hanger.SFmin, 2)], ['Temperature', tdTxt() + (susTemp(M).src === 'aashto' ? ' (AASHTO LRFD 10th Ed. 3.12.2.1, Procedure A, ' + susTemp(M).climate + ', T_set = ' + fx(+M.temp.Tset, 0) + ' °F)' : '') + ', ω = ' + fx(M.cable.omega * 1e6, 2) + '×10⁻⁶/°F']];
     let h = '<div class="noPrint" style="margin:8px 0"><button type="button" class="primary" onclick="window.print()">Print report</button></div><div class="rp">';
     h += '<div class="rpHead"><div><b>' + esc(M.title) + '</b><br>Suspension bridge: cable and stiffening truss, deflection theory</div><div style="text-align:right">' + d + '<br>Units: kip, ft, in, ksi</div></div>';
