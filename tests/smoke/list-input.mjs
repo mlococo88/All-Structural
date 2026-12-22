@@ -351,6 +351,9 @@ const BPAD_WORDING = [   // [text now, text at the baseline]
   // Manual 0.3.1 (rigid plate): the last sentence reworded, the example added
   ['a flexible plate moves the bearing towards the column, which shortens the lever arm, and its tension side pries on the concrete, so the anchors near the column can take more than this model predicts.',
     'a flexible plate redistributes load toward the stiffer anchors, and a very thin plate may deform enough that the outermost anchors never reach the force this model predicts.'],
+  // Manual 0.35 (PFCK): the msa3a row done, a struct2v1 row added
+  ["MSA3A group breakout — DONEValidationThe check case had taken one anchor's row of the PROFIS coordinate table (7/21/6/20, its distance to all four edges) as the edge distances of the group. The group is centred on the 28 × 26 in pedestal with 7/7/6/6: φNcbg, φVcpg and the front-row φVcbg then match PROFIS.CB Plaza Struct 2 (v1) loadsValidationφNcbg is 10% above PROFIS through ψec,N only, and the PROFIS stand-off bending value does not fit the n = 0.5 entered: the loads or settings of that PROFIS run differ from the entries. Needs the source report.",
+    'MSA3A group breakoutValidationφNcbg and φVcpg differ by about 42% on that case, whose pedestal is reconstructed from asymmetric edge distances (7/21/6/20). Needs a case with known pedestal dimensions to resolve — see §0.3.5.'],
   ['Example (22 × 22 in A36 plate, W12X65, four 1 in F1554-36 anchors at ±8.5 in, hef = 12 in, P = −20 kip, Mx = 1200 kip-in): 27.7 kip per tension anchor with a rigid plate, 31.6 kip with a 1½ in plate, about 42 kip with a 1 in plate, which yields. To test the assumption for your own plate, turn on the plate finite element analysis (Input → Distribution → 7. Anchor Force Distribution): the higher anchor forces then govern. See 4A.7.', ''],
 ];
 TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vDepths, text "3, 6.5, 10"), committed when the focus leaves
@@ -378,6 +381,13 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
         k.querySelectorAll('#bpdwFill').forEach(x => cut(x.closest('label') || x));
         k.querySelectorAll('.bpdwIdx tr').forEach(tr => { if (tr.cells[0] && tr.cells[0].querySelector('input[type=checkbox]')) tr.cells[0].remove(); });
         k.querySelectorAll('.bpNLu li').forEach(li => { const h = li.querySelector('b.bpNLk'); if (h && /^(Dimensions|Leaders|Section fills|Selection):$/.test(h.textContent) && li.closest('#page_tabDrawings, .bpNL')) cut(li); });
+        // RLI19 (PFCK, 2026-12-22; the Validation tab does not depend on the project): the corrected parts of the PROFIS check are left out of the
+        // readout: the breakout and pryout rows of msa3a, the shear breakout row of each case, the notes, diagnostics and summary line under each
+        // table, and the lines "Exact matches", "Pedestal check" and "May differ" of the box at the top. tests/smoke/bpad-profis-check.mjs checks them; every other row and text is compared
+        k.querySelectorAll('[data-secid="val_msa3a"], [data-secid="val_struct2v1"], [data-secid="val_struct2v2"]').forEach(sec => { const msa = sec.dataset.secid === 'val_msa3a';
+          sec.querySelectorAll('tr').forEach(tr => { if (/^Shear edge breakout/.test(tr.textContent) || (msa && /^(Concrete breakout|Pryout)/.test(tr.textContent))) tr.remove(); });
+          let e = sec.querySelector('table').nextElementSibling; while (e) { const n = e.nextElementSibling; e.remove(); e = n; } });
+        k.querySelectorAll('#page_tabValidation .bpNLu li').forEach(li => { const h = li.querySelector('b.bpNLk'); if (h && /^(Exact matches|Pedestal check|May differ):$/.test(h.textContent)) cut(li); });
         return k.innerText.replace(/\d+(\.\d+)? ?ms\b/g, 'ms'); })); }
     // RLI17 (BPFEA, 2026-12-22): wording changed on purpose, exact text only: read as at the baseline, every other character is compared
     out.tabs = out.tabs.map(t => BPAD_WORDING.reduce((t, [now, was]) => t.split(now).join(was), t));
