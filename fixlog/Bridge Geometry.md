@@ -2403,3 +2403,8 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Check case:** `node tests/smoke/bgeo-popout.mjs`: an arrow after every output tab; the Top of Deck Output window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/Bridge Geometry.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; BGVER), output pop-out windows (OPOP, #2066).
+- **Sources looked for on 2026-12-08 and not reachable from the session (for a later comparison):** the NCDOT Structure Design Manual figure "Vertical Parabolic Curve – Equal Tangent Example" (connect.ncdot.gov) and the University of Idaho NIATT geometric design examples (www.webpages.uidaho.edu). Also wanted: a state DOT deck-elevation / beam-seat sheet with a skewed bearing line and a cross slope.
