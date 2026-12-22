@@ -12624,3 +12624,6 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 
 ## 2026-12-21 — SHLL-IJ — The PS35-D4 rule (I or J out of range) from the shared engine (no result changes)
 - `engine/lldf-fg.js` compute: `IJout`, `gV` from `SharedLLDF.boxShear` (was written here). Bit-identical on 40,000 random inputs. fixlog/shared-lldf.md SHLL-IJ.
+
+## 2026-12-22 — SHLL-E — The pier region and its L from the shared engine (no result changes)
+- `engine/lldf-pier.js` scale: `SharedLLDF.useL`, `pierRun` (were written here: ½(L_1 + L_2); the nodes from the support while M_w < 0).
