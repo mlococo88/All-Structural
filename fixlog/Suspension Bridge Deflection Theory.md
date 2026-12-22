@@ -159,7 +159,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Saved data (§5):** new field `il.gov` with a default only; keys and file format unchanged.
 - **Other copies:** none.
 
-## 2026-12-22 — PR: claude/sus-accuracy-1222 (ACC) — envelope search keeps the best truck position; lane area next to the section; exact lane integrals   [§4 calculation change: envelopes up to about 1 % larger on the example]
+## 2026-12-22 — PR #2141: https://github.com/mlococo88/All-Structural/pull/2141 (claude/sus-accuracy-1222, ACC) — envelope search keeps the best truck position; lane area next to the section; exact lane integrals   [§4 calculation change: envelopes up to about 1 % larger on the example]
 
 - **Problem (found while building FVV):** three numerical shortcuts in the live-load envelopes.
   1. `susEnvAt`, refinement of the truck position to 0.25 ft: every trial was compared with the scan's value, not with the best trial so far, so the last improved position was kept instead of the best (up to 2 to 4 ft off). Understates M, V, v and h.
