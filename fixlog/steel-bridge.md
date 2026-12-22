@@ -15559,3 +15559,8 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
   graphic's DXF is then byte-identical (only the results changed the analysis diagram).
 - **Survey:** 6 bridges: 2 of 361 stations change in the built-in example, none in the 5 with a constant section; pier moments, M⁺, shears, reactions identical.
 - Saved data: none.
+
+## 2026-12-22 — PR: claude/ps-fence (FENCE-PS) — the fence drawing's parts moved to shared/barrier.js   [display only; the drawings are unchanged]
+- `engine/drawings.js`: the function `fenceParts(a)` (FENCE, 2026-12-14) is now `const fenceParts = a => window.SharedBarrier.fenceParts(a);`, its body moved unchanged to
+  `shared/barrier.js` so that PS Bridge draws the same fence. `appDraw`, `gfxdet`, `gfxa` and the exports are as before.
+- Check: smoke `steel-bridge-dxf-unchanged` and the drawing tests pass without a change to any of them.
