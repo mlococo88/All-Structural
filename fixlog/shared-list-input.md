@@ -252,3 +252,8 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Checked first:** `node tests/smoke/list-input.mjs --part bpad` before this change: both cases failed only in the Manual tab (`.tabs[11]` default, `.tabs[12]` custom), at that sentence. `S`, the stored autosave, every other tab and the saved text identical.
 - **Change (`TOOLS.bpad`):** new list `BPAD_WORDING` of exact texts `[text now, text at the baseline]`, applied to the tab texts at the end of `read`, anchor `// RLI17 (BPFEA, 2026-12-22)`. Every other character is still compared; `BASE` unchanged; nothing re-baselined.
 - **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 2cdb16ac9405 / 2cdb16ac9405, custom a939b4acb7d9 / a939b4acb7d9, saved text equal, 0 console errors; all passed.
+
+## 2026-12-22 — BPDEF (BasePlateAnchorDesigner, default column of a new project) — RLI18: bpad part, the same column set on both sides (tests only)
+- **Why:** BPDEF changes the default column of a new project from W12X65 to W10X33, so the default project's plate bending moves on purpose (0.662 → 0.894; `tests/smoke/bpad-default.mjs`).
+- **Change (`TOOLS.bpad.setup`):** both sides set `S.col` to the W10X33 and call `refreshAll()` before the readout, anchor `// RLI18 (BPDEF, 2026-12-22)`. Everything is still compared; `BASE` unchanged; nothing re-baselined.
+- **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 0855b4e207a0 / 0855b4e207a0, custom caf997f39779 / caf997f39779, saved text equal, 0 console errors; all passed.
