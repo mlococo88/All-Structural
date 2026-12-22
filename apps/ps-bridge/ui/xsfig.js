@@ -21,11 +21,15 @@
 (function () {
   'use strict';
   const BAR_H = 32;   // in, the barrier height drawn (schematic; Decision XS-D1)
-  const RAIL_H = 42, POST = 3;   // in, a railing or fence post drawn (schematic; PR 9, Decision XS9-D4)
+  const RAIL_H = 42, PLATE = 6;   // in, a railing or fence drawn (schematic; PR 9, Decision XS9-D4): its height, its base plate (FENCE-PS: shared/barrier.js fenceParts)
   const TCOL = ['#a9b4c2', '#c9a27e', '#9fb89a', '#c2a3c4', '#d1c38a', '#8fb3c9', '#c79494', '#a6a6a6'];   // the 3D view's type colours
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const f2 = (v, d) => (typeof v === 'number' && isFinite(v)) ? v.toFixed(d == null ? 2 : d) : '—';
   const KIND = { i: 'I-girder', next: 'NEXT', box: 'box beam', deck: 'deck slab' };
+
+  /* railParts(a): the parts of a railing or fence item of model().app in the figure's coordinates (in): rectangles { r: [x0, y0, x1, y1] } and
+     open polylines { p } (the mesh of a sidewalk railing or fence), shared/barrier.js fenceParts (FENCE-PS, 2026-12-22: as the Steel Bridge app) */
+  const railParts = a => window.SharedBarrier.fenceParts({ k: a.kind, sd: a.side, h: a.y1 - a.y0 }).map(q => (q.r ? { r: [a.xl + q.r[0], a.y0 + q.r[1], a.xl + q.r[2], a.y0 + q.r[3]] } : { p: q.p.map(([u, y]) => [a.xl + u, a.y0 + y]) }));
 
   function model(P, s) {
     const out = { errors: [], girders: [], missing: [], haunch: [], app: [], faces: [], s };
@@ -54,14 +58,14 @@
       const at = d => sd === 'L' ? d : Wd - d;   // a distance from this side's deck edge → x
       if (w > 0 && t > 0) out.app.push({ kind: 'sw', side: sd, x0: Math.min(at(0), at(w)), x1: Math.max(at(0), at(w)), y0: yTop, y1: yTop + t, w, t });
       const e = dl ? (dl['bar' + sd] || {}) : {}, onSw = d => w > 0 && t > 0 && d <= w + 1e-9 ? t : 0;   // on the sidewalk slab where it is under
-      if (e.type === 'curb') {   // PR 9: a curb (c_w × c_h) and its railing at its load point (the post drawn schematic: RAIL_H)
+      if (e.type === 'curb') {   // PR 9: a curb (c_w × c_h) and its railing at its load point (drawn schematic: RAIL_H)
         const cw = +e.cw || 0, ch = +e.ch || 0, rp = (+e.rp || 0) * 12, y = yTop + onSw(cw);
         if (cw > 0 && ch > 0) out.app.push({ kind: 'curb', side: sd, x0: Math.min(at(0), at(cw)), x1: Math.max(at(0), at(cw)), y0: y, y1: y + ch, cw, ch });
-        if (+e.rw > 0) { const yr = yTop + Math.max(onSw(rp), rp <= cw + 1e-9 ? onSw(cw) + ch : 0); out.app.push({ kind: 'rail', side: sd, x0: at(rp) - POST / 2, x1: at(rp) + POST / 2, y0: yr, y1: yr + RAIL_H, rp, rw: +e.rw }); }
+        if (+e.rw > 0) { const yr = yTop + Math.max(onSw(rp), rp <= cw + 1e-9 ? onSw(cw) + ch : 0); out.app.push({ kind: 'rail', side: sd, x0: at(rp) - PLATE / 2, x1: at(rp) + PLATE / 2, y0: yr, y1: yr + RAIL_H, xl: at(rp), rp, rw: +e.rw }); }
       } else if (bw > 0) { const yb = yTop + (w > 0 && t > 0 && w >= bw ? t : 0); out.app.push({ kind: 'bar', side: sd, x0: Math.min(at(0), at(bw)), x1: Math.max(at(0), at(bw)), y0: yb, y1: yb + (gb ? gb.h : BAR_H), bw, edge: at(0), inner: at(bw), ...(gb ? { geo: true, poly: gb.pts.map(([u, y]) => [at(u), yb + y]), h: gb.h } : {}) }); }
       const fx = (+sw.fenceX || 0) * 12;   // PR 9: a railing or fence on the sidewalk
       if (w > 0 && fx > 0 && (+sw.fence > 0 || sw.fence == null)) { const et = window.PSB3DUI.edgeTop ? window.PSB3DUI.edgeTop(P, sd, fx) : null, yf = yTop + (et !== null ? et : t);   // FOB: on the barrier or curb top where one is under it (ui/view3d.js edgeTop)
-        out.app.push({ kind: 'fence', side: sd, x0: at(fx) - POST / 2, x1: at(fx) + POST / 2, y0: yf, y1: yf + RAIL_H, fx }); }
+        out.app.push({ kind: 'fence', side: sd, x0: at(fx) - PLATE / 2, x1: at(fx) + PLATE / 2, y0: yf, y1: yf + RAIL_H, xl: at(fx), fx }); }
     });
     const md = dl && dl.med; if (md && +md.w > 0 && +md.t > 0) out.app.push({ kind: 'med', x0: Wd / 2 - md.w * 6, x1: Wd / 2 + md.w * 6, y0: yTop, y1: yTop + +md.t, w: md.w * 12, t: +md.t, joint: !!md.joint });   // PR 9: the raised median
     // traffic faces and d_e of the exterior lines (PS-20 deOf; else the entered d_e of the type on that line)
@@ -139,8 +143,8 @@
     // PR 9: curbs, railings, fences, the median (schematic heights of the posts)
     m.app.filter(a => a.kind === 'curb' || a.kind === 'med').forEach(a => { S.rect(a.x0, a.y0, a.x1, a.y1, 'dt-cc');
       S.region(a.x0, a.y0, a.x1, a.y1, a.kind === 'curb' ? `${a.side === 'L' ? 'Left' : 'Right'} curb ${f2(a.cw, 1)} × ${f2(a.ch, 1)} in` : `Raised median ${ft(a.w)} × ${f2(a.t, 1)} in${a.joint ? ', longitudinal joint' : ''}`); });
-    m.app.filter(a => a.kind === 'rail' || a.kind === 'fence').forEach(a => { S.rect(a.x0, a.y0, a.x1, a.y1, 'xs-post', { fill: '#64748b', stroke: '#334155', sw: 0.6 });
-      S.region(a.x0, a.y0, a.x1, a.y1, a.kind === 'rail' ? `${a.side === 'L' ? 'Left' : 'Right'} railing at ${ft(a.rp)} from the deck edge, ${f2(a.rw, 3)} klf (height drawn ${RAIL_H} in, schematic)` : `${a.side === 'L' ? 'Left' : 'Right'} sidewalk railing or fence at ${ft(a.fx)} from the deck edge (height drawn ${RAIL_H} in, schematic)`); });
+    m.app.filter(a => a.kind === 'rail' || a.kind === 'fence').forEach(a => { railParts(a).forEach(q => q.r ? S.rect(q.r[0], q.r[1], q.r[2], q.r[3], 'xs-post', { fill: '#64748b', stroke: '#334155', sw: 0.4 }) : S.pline(q.p, 'xs-mesh', { stroke: '#334155', sw: 0.6 }));   // FENCE-PS (2026-12-22): was one filled 3 in post
+      S.region(a.x0, a.y0, a.x1, a.y1, a.kind === 'rail' ? `${a.side === 'L' ? 'Left' : 'Right'} railing at ${ft(a.rp)} from the deck edge, ${f2(a.rw, 3)} klf (shape and height schematic, drawn ${RAIL_H} in high)` : `${a.side === 'L' ? 'Left' : 'Right'} sidewalk railing or fence at ${ft(a.fx)} from the deck edge (shape and height schematic, drawn ${RAIL_H} in high)`); });
     // girders: the library outline at the line's offset, voids white
     m.girders.forEach(q => {
       const on = o.shown === q.g;
@@ -202,8 +206,8 @@
     if (!m || m.errors.length) return '';
     const sw = t => `<span style="display:inline-block;width:11px;height:11px;border:1px solid #475569;background:${t.col};vertical-align:-1px;margin:0 3px 0 8px"></span>${esc(t.label)}`;
     return `<p class="vk-cap">Span ${m.s}, looking ahead. Girder types: ${m.types.map(sw).join('')}${m.missing.length ? `; no type on ${m.missing.map(q => 'G' + q.g).join(', ')} (dashed ℄, not checked)` : ''}. `
-      + `Drawn to scale (one scale across and up; dimensions in ft); the girder outlines and voids are the library's; ${m.tsT > m.ts ? `the deck drawn at its total thickness ${f2(m.tsT, 2)} in (the dead-load thickness, e.g. an integral wearing surface; the section properties and capacity use t<sub>s</sub> = ${f2(m.ts, 2)} in); ` : ''}the barrier height (${BAR_H} in) and its profile are schematic${m.app.some(a => a.kind === 'rail' || a.kind === 'fence') ? `, as are the railing and fence posts (${RAIL_H} in)` : ''}. `
+      + `Drawn to scale (one scale across and up; dimensions in ft); the girder outlines and voids are the library's; ${m.tsT > m.ts ? `the deck drawn at its total thickness ${f2(m.tsT, 2)} in (the dead-load thickness, e.g. an integral wearing surface; the section properties and capacity use t<sub>s</sub> = ${f2(m.ts, 2)} in); ` : ''}the barrier height (${BAR_H} in) and its profile are schematic${m.app.some(a => a.kind === 'rail' || a.kind === 'fence') ? `, as are the shape and height of the railings and fences (${RAIL_H} in)` : ''}. `
       + `Traffic faces dashed; d<sub>e</sub> from the exterior girder ℄ to the face (${m.faces.map(f => `G${f.g}: ${esc(f.src)}`).join('; ')}).</p>`;
   }
-  window.PSBXsFig = { model, svg, legend, lldf, BAR_H, TCOL };
+  window.PSBXsFig = { model, railParts, svg, legend, lldf, BAR_H, TCOL };
 })();

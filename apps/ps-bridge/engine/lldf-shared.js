@@ -40,9 +40,9 @@
   const isNum = v => typeof v === 'number' && isFinite(v);
   const NOSKEW = { active: false, scfM: 1, scfV: 1, c1: 0, thU: 0, th: 0, thV: 0, thVU: 0, tan: 0, tanV: 0, kind: 'none' };
   function applies(df, inp, g) {
-    if (!df || !inp || !inp.lever || !W.SharedLLDF || df.isNext || df.fg || df.pci || df.sh || (g && g.isNext) || inp.pcine) return false;
+    if (!df || !inp || !inp.lever || !W.SharedLLDF || df.isNext || df.fg || df.pci || df.sh || (g && g.isNext) || (inp.pcine && !isSpread(inp))) return false;
     const FG = W.PSBLldfFG; if (FG && FG.isFG && FG.isFG(g) && !spreadBox(inp, g)) return false;
-    return +inp.ts > 0 && isNum(+inp.L) && +inp.L > 0;
+    return (+inp.ts > 0 || !!inp.pcine) && isNum(+inp.L) && +inp.L > 0;   // PCINE-BOX: a spread box deck beam (inputs.pcine): its 8½ in flange and the closure concrete are the deck (t_s = 0 is no missing slab)
   }
   /* spreadBox(inp, g): CTBC (engineer, 2026-12-17: "if it's a spread box, we should use spread box, not adjacent box"): a box beam of the
      library (the CTDOT / AASHTO boxes, or a Custom box; not the MassDOT families, which are named spread or adjacent) whose girder line is set
@@ -60,7 +60,7 @@
   const noSlabOn = inp => !!inp && !(+inp.ts > 0) && !!inp.loads && +inp.loads.skew > 0;
   function noSlab(df, inp, g) {
     const FG = W.PSBLldfFG;
-    if (!df || df.isNext || df.fg || df.pci || df.ns || !noSlabOn(inp) || inp.pcine || (g && g.isNext) || (FG && FG.isFG && FG.isFG(g))) return df;
+    if (!df || df.isNext || df.fg || df.pci || df.ns || !noSlabOn(inp) || (inp.pcine && !isSpread(inp)) || (g && g.isNext) || (FG && FG.isFG && FG.isFG(g))) return df;
     const SL = W.SharedLLDF, kv = SL && SL.KG_SIMPLE_BY ? SL.KG_SIMPLE_BY.k.v : 0.85, skM = 1, skV = 1 + 0.20 * kv * Math.tan(df.th * Math.PI / 180);
     return Object.assign({}, df, { skM, skV, dfm: df.dfmRaw * skM, dfv: df.dfvRaw * skV, ns: { kv, rM0: df.skM, cV0: df.skV } });
   }
@@ -128,7 +128,7 @@
     if (Math.abs(SL.memberSpacing(p, j) - (+inp.S)) > 1e-9 || SL.inputErrors(p).length) return df0;
     const geo = SL.geometry(p), sk = SL.skewFactors(p, geo, null), md0 = SL.memberDF(p, geo, null, NOSKEW, j), md = SL.memberDF(p, geo, null, sk, j);
     const skM = sk.scfM, skV = md.fV;
-    const sh = { method: md.method, type: 'bc', ...(isSpread(inp) ? {} : { ctbc: { b: +g.w, S: +inp.S } }), NL: geo.NL, laneW: geo.laneW, roadway: geo.roadway, twoHalf: geo.twoHalf, Wdeck: geo.Wdeck,
+    const sh = { method: md.method, type: 'bc', ...(isSpread(inp) ? {} : { ctbc: { b: +g.w, S: +inp.S } }), ...(inp.pcine ? { pcine: true } : {}), NL: geo.NL, laneW: geo.laneW, roadway: geo.roadway, twoHalf: geo.twoHalf, Wdeck: geo.Wdeck,
       eng: { dfm: df0.dfm, dfv: df0.dfv, rigid: df0.rigid, rigidNL: df0.rigidNL, dfmRaw: df0.dfmRaw, dfvRaw: df0.dfvRaw, skM: df0.skM, skV: df0.skV } };
     const out = Object.assign({}, df0, { sh, skM, skV, th, lever: 0, eM: 0, eV: 0, rigid: 0, rigidNL: 0, rigid1: 0 });
     delete out.lv; delete out.rigidX; delete out.deLim;
@@ -151,10 +151,10 @@
   /* note(df): the text of the Loads & LLDF tab / report (where the factors come from) */
   function note(df) {
     const s = df && df.sh; if (!s) return '';
-    if (s.type === 'bc') return `${s.ctbc ? `Box beam set spread: this girder line's spacing S = ${s.ctbc.S.toFixed(3)} ft is more than the beam width b = ${s.ctbc.b.toFixed(1)} in + 6 in, so the boxes are spread, not adjacent (CTBC, 2026-12-17; butted boxes, S ≤ b + 6 in, take types (f) / (g)). ` : ''}Spread box beam: cross-section type (b) / (c) of Table 4.6.2.2.1-1 (AASHTO LRFD 10th Ed.), from the suite's shared live-load distribution engine (shared/lldf.js, as the LLDF app), on the real girder lines, overhangs and traffic faces: method ${s.method}. ` +
+    if (s.type === 'bc') return `${s.ctbc ? `Box beam set spread: this girder line's spacing S = ${s.ctbc.S.toFixed(3)} ft is more than the beam width b = ${s.ctbc.b.toFixed(1)} in + 6 in, so the boxes are spread, not adjacent (CTBC, 2026-12-17; butted boxes, S ≤ b + 6 in, take types (f) / (g)). ` : ''}Spread box beam: cross-section type (b) / (c) of Table 4.6.2.2.1-1 (AASHTO LRFD 10th Ed.)${s.pcine ? ', the 8½ in flange and the closure concrete between the beams taken as the deck (PCINE-BOX)' : ''}, from the suite's shared live-load distribution engine (shared/lldf.js, as the LLDF app), on the real girder lines, overhangs and traffic faces: method ${s.method}. ` +
       `Interior: Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1 (d = the box depth h; S > 18 ft: the lever rule); exterior: one lane the lever rule (m = 1.2), two or more lanes e g_interior with e_M = 0.97 + d_e/28.5, e_V = 0.80 + d_e/10 (d_e not less than 0; Tables 4.6.2.2.2d-1 / 4.6.2.2.3b-1); no rigid-section check (C4.6.2.2.2d: steel beam-slab bridges). ` +
       `N_L = ${s.NL} design lane${s.NL === 1 ? '' : 's'} from the clear roadway w = ${s.roadway.toFixed(2)} ft (Art. 3.6.1.1.1). Skew: r_M = min(1.0, 1.05 − 0.25 tanθ) (Table 4.6.2.2.2e-1), c_V = 1 + √(L d/12)/(6 S) tanθ with this girder line's own S (Table 4.6.2.2.3c-1). ` +
-      `The moved engine's type (k) factors (not used; before LLSH-BC spread boxes took type (k)): DF_M = ${s.eng.dfm.toFixed(4)}, DF_V = ${s.eng.dfv.toFixed(4)}.`;
+      (s.pcine ? '' : `The moved engine's type (k) factors (not used; before LLSH-BC spread boxes took type (k)): DF_M = ${s.eng.dfm.toFixed(4)}, DF_V = ${s.eng.dfv.toFixed(4)}.`);
     return `Distribution factors of this girder line from the suite's shared live-load distribution engine (shared/lldf.js, as the LLDF app and the Steel Bridge app; AASHTO LRFD 10th Ed. Art. 4.6.2.2), on the real girder lines, overhangs and traffic faces: method ${s.method}. ` +
       `N_L = ${s.NL} design lane${s.NL === 1 ? '' : 's'} from the clear roadway w = ${s.roadway.toFixed(2)} ft (Art. 3.6.1.1.1: INT(w/12)${s.twoHalf ? '; 20 to 24 ft: two lanes, each w/2' : ''}); the lever rule and the rigid section load 1 to N_L lanes. ` +
       'The skew factors r_M and c_V use this girder line\'s own spacing S (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1).';

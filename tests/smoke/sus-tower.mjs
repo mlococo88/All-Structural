@@ -12,6 +12,7 @@ import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { openPage, REPO, diff } from '../lib.mjs';
+import { TOOLS } from './project-library.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const REF = arg('a', 'origin/main'), FILE = 'Suspension Bridge Deflection Theory.html', AUTO = 'susbridge.v1.model';
@@ -25,15 +26,15 @@ const outText = p => p.evaluate(() => document.getElementById('out').innerText);
 const open = async (file, model, vw) => { const s = await openPage(file, { vw: vw || 1280, vh: 900, ...(model ? { ls: { [AUTO]: JSON.stringify(model) } } : {}) }); await ready(s.p); await s.p.waitForTimeout(400); return s; };
 async function results(p) {
   await ready(p);
-  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  delete r.M.tower; ['prof', 'grade', 'Lvc'].forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); if (r.ENV.tmp) ['dp', 'dn', 'hsp', 'hsn', 'dlp', 'dln'].forEach(k => delete r.ENV.tmp[k]);
+  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
+  delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.M.truss) delete r.M.truss.fb; ['prof', 'grade', 'Lvc'].forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); if (r.ENV.tmp) ['dp', 'dn', 'hsp', 'hsn', 'dlp', 'dln'].forEach(k => delete r.ENV.tmp[k]);
   await tab(p, 'cab'); r.cab = await p.evaluate(() => [...document.querySelectorAll('#out table.tbl')].filter(t => /T dead \(kip\)|Support \(one cable\)/.test(t.innerText)).map(t => t.innerText).join('\n'));
   return r;
 }
 
 // 1. none = main
 const A = await open(path.join(ADIR, FILE)), B0 = await open(path.join(REPO, FILE));
-const ra = await results(A.p), rb = await results(B0.p), d = diff(ra, rb);
+const ra = await results(A.p), rb = await results(B0.p), d = diff(...TOOLS.sus.norm(ra, rb));
 ok(!d.length && ra.cab.length > 200, 'tower stiffness "none" (default): model, case, envelopes, Cable tension and reactions identical to main' + (d.length ? ` (${d.length} differences, first ${JSON.stringify(d[0]).slice(0, 300)})` : ''));
 ok(await B0.p.evaluate(() => window.__sus.M.tower.kmode === 'none' && !document.querySelector('[data-twr]')), 'none: no tower-spring output');
 const errA = A.errs.slice(); await A.b.close(); await B0.b.close();

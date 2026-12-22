@@ -47,13 +47,26 @@
       if (!ov.I) ip('g.I', 'Moment of inertia', 'I', 'I', 0, 'in^{4}');
       if (!ov.yb) ip('g.yb', 'Centroid above the soffit', 'y_{b}', 'yb', 3, 'in');
     }
+    // PCINE-BOX (2026-12-22): a box deck beam with the 6½ in top flange of sheet DB 01 (engine/sections.js thin65): from the printed values of DB 04
+    const tn = G.thin, gr0 = G.grind, hT = tn ? { A: gr0 ? gr0.A0 : G.A, I: gr0 ? gr0.I0 : G.I, yb: gr0 ? gr0.yb0 : G.yb } : null;
+    if (tn) {
+      const DT = 'PCI Northeast PCINER-25-DB sheets DB 01, DB 04';   // with the grinding allowance too, the steps below give A_0, y_b0 and I_0 of the ground section
+      add({ id: 'g.tA', label: 'Area with the 6½ in top flange: the void 2 in higher', sym: gr0 ? 'A_{0}' : 'A', eq: 'A_{p} - t\\,w_{v}', sub: `${g(tn.A0, 0)} - ${n(tn.t, 1)}(${n(tn.wv, 2)})`, value: hT.A, unit: 'in^{2}', d: 1, ref: DT,
+        note: 'Girders & strands tab option. A_p, I_p, y_bp: the sheet DB 04 values (an 8½ in top flange); w_v the void width; t = 8½ − 6½ = 2 in. The 3 × 3 in void chamfers move up with the void (9 in² together).' }, tn.A0 - tn.t * tn.wv);
+      add({ id: 'g.tyb', label: 'Centroid above the soffit', sym: gr0 ? 'y_{b0}' : 'y_{b}', eq: '\\frac{A_{p}\\,y_{bp} - t\\,w_{v}\\,y_{1} + 9\\,t}{A}', sub: `\\frac{${g(tn.A0, 0)}(${n(tn.yb0, 3)}) - ${n(tn.t, 1)}(${n(tn.wv, 2)})(${n(tn.y1, 2)}) + ${n(tn.Ac, 0)}(${n(tn.t, 1)})}{${n(hT.A, 1)}}`, value: hT.yb, unit: 'in', d: 3, ref: DT,
+        note: `y_1 = ${n(tn.y1, 2)} in: the centre of the 2 in strip, above the soffit.` }, (tn.A0 * tn.yb0 - tn.t * tn.wv * tn.y1 + tn.Ac * tn.t) / hT.A);
+      add({ id: 'g.tI', label: 'Moment of inertia (about the soffit, then moved to the centroid)', sym: gr0 ? 'I_{0}' : 'I', eq: 'I_{p} + A_{p}y_{bp}^{2} - \\left[\\frac{w_{v}t^{3}}{12} + t\\,w_{v}y_{1}^{2}\\right] + 9\\left[(y_{2} + t)^{2} - y_{2}^{2}\\right] - A\\,y_{b}^{2}',
+        sub: `${g(tn.I0, 0)} + ${g(tn.A0, 0)}(${n(tn.yb0, 3)})^{2} - \\left[\\frac{${n(tn.wv, 2)}(${n(tn.t, 1)})^{3}}{12} + ${n(tn.t, 1)}(${n(tn.wv, 2)})(${n(tn.y1, 2)})^{2}\\right] + ${n(tn.Ac, 0)}\\left[(${n(tn.y2 + tn.t, 2)})^{2} - ${n(tn.y2, 2)}^{2}\\right] - ${n(hT.A, 1)}(${n(hT.yb, 4)})^{2}`, value: hT.I, unit: 'in^{4}', d: 0, ref: DT,
+        note: `y_2 = ${n(tn.y2, 2)} in: the centroid of the two chamfer triangles before the move, above the soffit.` },
+        tn.I0 + tn.A0 * tn.yb0 ** 2 - (tn.wv * tn.t ** 3 / 12 + tn.t * tn.wv * tn.y1 ** 2) + tn.Ac * ((tn.y2 + tn.t) ** 2 - tn.y2 ** 2) - hT.A * hT.yb ** 2);
+    }
     // PCINE-FD (2026-12-10): a PCI Northeast deck beam with the grinding allowance (engine/sections.js grind): ½ in off the top, section properties only
     const gr = G.grind;
     if (gr) {
       const DB1 = 'PCI Northeast PCINER-25-DB sheet DB 01 (general notes: grinding allowance)', yc = gr.h0 - gr.t / 2;
       add({ id: 'g.gh', label: 'Depth for the section properties, the ½ in grinding allowance removed from the top', sym: 'h', eq: 'h_{0} - t', sub: `${n(gr.h0, 2)} - ${n(gr.t, 2)}`, value: G.h, unit: 'in', d: 2, ref: DB1,
         note: 'Girders & strands tab option. DB 01: assume the loss of ½ in of the beam top in the section properties; the full beam thickness for the beam weight (§sec.g.wsw).' }, gr.h0 - gr.t);
-      add({ id: 'g.gA', label: 'Area less the ground strip', sym: 'A', eq: 'A_{0} - t\\,w', sub: `${g(gr.A0, 0)} - ${n(gr.t, 2)}(${n(gr.w, 2)})`, value: G.A, unit: 'in^{2}', d: 1, ref: DB1, note: 'A_0, I_0, y_b0: the sheet DB 03 values; w the beam width.' }, gr.A0 - gr.t * gr.w);
+      add({ id: 'g.gA', label: 'Area less the ground strip', sym: 'A', eq: 'A_{0} - t\\,w', sub: `${g(gr.A0, 0)} - ${n(gr.t, 2)}(${n(gr.w, 2)})`, value: G.A, unit: 'in^{2}', d: 1, ref: DB1, note: tn ? 'A_0, I_0, y_b0: worked above (the 6½ in top flange); w the beam width.' : `A_0, I_0, y_b0: the sheet ${(window.PSBSections && window.PSBSections.MD[inp.girder] || { src: {} }).src.dwg || 'DB 03'} values; w the width of the beam${Array.isArray(G.d) && G.d[0] > 0 ? ' at the top (the sides are recessed ¾ in over the flange)' : ''}.` }, gr.A0 - gr.t * gr.w);
       add({ id: 'g.gyb', label: 'Centroid above the soffit', sym: 'y_{b}', eq: '\\frac{A_{0}\\,y_{b0} - t\\,w\\,(h_{0} - t/2)}{A}', sub: `\\frac{${g(gr.A0, 0)}(${n(gr.yb0, 3)}) - ${n(gr.t, 2)}(${n(gr.w, 2)})(${n(yc, 3)})}{${n(G.A, 1)}}`, value: G.yb, unit: 'in', d: 3, ref: DB1 }, (gr.A0 * gr.yb0 - gr.t * gr.w * yc) / G.A);
       add({ id: 'g.gI', label: 'Moment of inertia less the ground strip (parallel axes)', sym: 'I', eq: 'I_{0} + A_{0}(y_{b0} - y_{b})^{2} - \\left[\\frac{w\\,t^{3}}{12} + t\\,w\\,(h_{0} - t/2 - y_{b})^{2}\\right]',
         sub: `${g(gr.I0, 0)} + ${g(gr.A0, 0)}(${n(gr.yb0, 3)} - ${n(G.yb, 3)})^{2} - \\left[\\frac{${n(gr.w, 2)}(${n(gr.t, 2)})^{3}}{12} + ${n(gr.t, 2)}(${n(gr.w, 2)})(${n(yc, 3)} - ${n(G.yb, 3)})^{2}\\right]`, value: G.I, unit: 'in^{4}', d: 0, ref: DB1 },
@@ -175,7 +188,7 @@
      and ld.bc.* (the rest); then g_M / g_V before skew (ld.dfmRaw / ld.dfvRaw) as for the other types */
   function bcSteps(add, inp, R) {
     const df = R.df.nl1 ? Object.assign({}, R.df, R.df.nl1.pre) : R.df, b = df.bc, MAP = { mom1: 'm1', mom2: 'm2', shr1: 'v1', shr2: 'v2', rM: 'skM', rV: 'skV' };
-    add({ id: 'bc.type', label: 'Cross-section type (Table 4.6.2.2.1-1): (b) / (c), spread box beams with a cast-in-place concrete deck', sym: 'd', eq: 'h', sub: '', value: b.d, unit: 'in', d: 2, ref: A10 + 'Table 4.6.2.2.1-1',
+    add({ id: 'bc.type', label: 'Cross-section type (Table 4.6.2.2.1-1): (b) / (c), spread box beams with ' + (inp.pcine ? 'a concrete deck (the 8½ in flange and the closure concrete)' : 'a cast-in-place concrete deck'), sym: 'd', eq: 'h', sub: '', value: b.d, unit: 'in', d: 2, ref: A10 + 'Table 4.6.2.2.1-1',
       note: `d: the depth of the beam, the box depth h (Section properties tab). L = ${n(b.L, 2)} ft, S = ${n(b.S, 3)} ft (this girder line's own spacing), N_b = ${b.p.Nb}; N_L = ${df.sh.NL} lane${df.sh.NL === 1 ? '' : 's'} from the clear roadway w = ${n(df.sh.roadway, 2)} ft (Art. 3.6.1.1.1).` });
     window.SharedLLDF.steps.other(b.p, b.geo, b.sk, b.md, { add: o => add(Object.assign({}, o, { id: MAP[o.id] || 'bc.' + o.id })) });
     if (df.ext) {

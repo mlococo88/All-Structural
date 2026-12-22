@@ -29,6 +29,8 @@ export function loadShared(...files) {
     if (!ctx.SharedPcine && /apps[\\/]ps-bridge[\\/]engine[\\/](sections|pcine)\.js$/.test(p)) { const q = path.join(SHARED, 'pcine-deckbeams.js'); vm.runInContext(fs.readFileSync(q, 'utf8'), ctx, { filename: q }); }
     // SHLL-D (2026-12-21): (SHLL-E: also lldf-pier.js and apps/steel-bridge/engine/analysis.js) apps/ps-bridge/engine/lldf-fg.js and lldf-next.js call window.SharedLLDF; the page loads shared/lldf.js before them
     if (!ctx.SharedLLDF && /apps[\\/](ps-bridge[\\/]engine[\\/]lldf-(fg|next|pier)|steel-bridge[\\/]engine[\\/]analysis)\.js$/.test(p)) { const q = path.join(SHARED, 'lldf.js'); vm.runInContext(fs.readFileSync(q, 'utf8'), ctx, { filename: q }); }
+    // FENCE-PS (2026-12-22): apps/steel-bridge/engine/drawings.js and apps/ps-bridge/ui/xsfig.js draw a fence with window.SharedBarrier; both pages load shared/barrier.js before them
+    if (!ctx.SharedBarrier && /apps[\\/](steel-bridge[\\/]engine[\\/]drawings|ps-bridge[\\/]ui[\\/]xsfig)\.js$/.test(p)) { const q = path.join(SHARED, 'barrier.js'); vm.runInContext(fs.readFileSync(q, 'utf8'), ctx, { filename: q }); }
     vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: p });
     if (path.basename(p) === 'steps.js') recordSteps(ctx.SharedSteps);
   }
