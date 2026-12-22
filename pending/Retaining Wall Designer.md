@@ -4,8 +4,6 @@ Open items, decisions for the engineer and notes from other chats for `Retaining
 
 ## Open
 
-- 2026-12-22, GRAV, for the engineer: **confirm the basis for plain-concrete strength in AASHTO mode of the gravity wall.** AASHTO LRFD gives none for unreinforced mass concrete, so the tool uses ACI 318-19 Ch. 14 with φ = 0.60 and the AASHTO factored loads, extreme events included. Where: `apps/retaining-wall/gravity.js`, `PHI_PC`; stated in the tool under Assumptions. Fix log GRAV, decision 1.
-
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->

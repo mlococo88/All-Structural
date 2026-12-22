@@ -6961,7 +6961,7 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Before:** no gravity wall (Manual: out of scope). **After:** Wall tab, Wall type: Cantilever (default) or Gravity.
 - **Provisions:** IBC 2018 §1807.2.3 (FS 1.5; 1.1 with 0.7E), §1806.1; AASHTO LRFD 10th Ed. Tables 3.4.1-1 and 3.4.1-2, Art. 3.11.5.3, 3.11.6.4, 10.6.3.4, 11.5.8, 11.6.3.2, 11.6.3.3, 11.6.5.1; ACI 318-19 Ch. 14 (§14.5.1.7, Table 14.5.4.1, Table 14.5.5.1), §22.9.4, φ from Table 21.2.1.
 - **Decisions (each also stated on the Overview tab and in the Report, "Assumptions"):**
-  1. AASHTO LRFD has no strengths for unreinforced mass-concrete walls: ACI 318-19 Ch. 14 strengths with φ = 0.60 are used with the AASHTO factored loads, extreme events included.
+  1. AASHTO LRFD has no strengths for unreinforced mass-concrete walls: ACI 318-19 Ch. 14 strengths with φ = 0.60 are used with the AASHTO factored loads, extreme events included. Accepted by the engineer, 2026-12-22.
   2. Rankine and at-rest act on the vertical plane through the back edge of the base (or of the section). Coulomb acts on the chord from the base back edge to the top back edge at δ plus its slope, only without a heel projection. At-rest is K₀ = 1 − sin φ, not raised for a backfill slope.
   3. Surcharge thrust horizontal; no vertical water pressure on a battered back; no water pressure inside joints; soil in front neglected in the section checks.
   4. ACI / IBC: surcharge on the back and live or snow reactions do not resist overturning or sliding. E = Mononobe-Okabe increment at 0.6H plus the inertia of the wall and the soil on it. The eccentricity limit applies to the static case.
