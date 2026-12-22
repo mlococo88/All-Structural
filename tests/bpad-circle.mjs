@@ -36,7 +36,7 @@ const CASES = [
 /* page-side state builder: base project + case + variant, as plain data (runs in the page) */
 const BUILD = `(function(spec){
   let s;
-  if(spec.vc){ const v=VALIDATION_CASES.find(x=>x.id===spec.vc); s=v.setup(); } else { s=defaultState(); s.col={shapeType:'W',shape:'W12X65',custom:false,d:12.1,b:12.0}; }   /* BPDEF (2026-12-22): the default column changed for new projects; the comparison keeps the old one */
+  if(spec.vc){ const v=VALIDATION_CASES.find(x=>x.id===spec.vc); s=v.setup(); if(spec.vc==='msa3a') Object.assign(s.conc,{plate_off_x:7,plate_off_y:7,ca_override:true,ca_x_pos:7,ca_x_neg:21,ca_y_pos:6,ca_y_neg:20,hefReduce:true}); }   /* PFCK (2026-12-22): the check case's edges were corrected; the comparison keeps the entries it had (a project with edge overrides and a forced h_ef') */ else { s=defaultState(); s.col={shapeType:'W',shape:'W12X65',custom:false,d:12.1,b:12.0}; }   /* BPDEF (2026-12-22): the default column changed for new projects; the comparison keeps the old one */
   const c=spec.case;
   if(c){ const plate=c.sq+6; s.plate.B=plate; s.plate.N=plate; s.plate.t=1.5;
     s.anchor.dia=c.d; s.anchor.grade='f1554_'+c.gr; s.anchor.hef=c.hef; s.anchor.nx=2; s.anchor.ny=2; s.anchor.edx=3; s.anchor.edy=3;

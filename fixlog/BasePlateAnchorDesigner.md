@@ -6001,3 +6001,30 @@ function bpColClash(){
   { const cl=bpColClash(), hw=bpHw();   /* BPDEF */
     if(cl.length) warns.push("Anchor"+(cl.length>1?"s ":" ")+cl.join(", ")+" with "+(cl.length>1?"their ":"its ")+fmt(hw.top.W,2)+" in "+(hw.top.kind==="plate"?"plate washer":"washer")+" overlap"+(cl.length>1?"":"s")+" the column ("+colDims().label+") in plan"+(S.col.custom||S.col.shapeType!=="W"?", or stand"+(cl.length>1?"":"s")+" inside its outline":"")+": it cannot be installed like this. Move the anchors (edge distances), enlarge the plate or change the column. The calculations do not account for it."); }
 ```
+
+## 2026-12-22 — PR: claude/bp-profis-check-1222 (PFCK) — built-in PROFIS check tab: msa3a edges, front-row shear, notes   [check cases and text only; no design calculation changes]
+- **Where:** `VALIDATION_CASES` (msa3a, struct2v1, struct2v2), `runValidationCase()`, `buildValidationTab()`, Manual 0.35 and 5.2 (text).
+- **1. msa3a `setup()`, wrong edges.** The PROFIS coordinate table prints, for each anchor, its distance to all four edges (the importer's format example, `/* --- anchor coordinates table --- */`, is this very row: `1 -7.000 -7.000 7.000 21.000 6.000 20.000`). The case had taken anchor 1's row 7 / 21 / 6 / 20 as the edge distances of the group. 7 + 21 = 28 and 6 + 20 = 26 is the pedestal; with s = 14 in the other anchors are at 21 / 7 and 20 / 6: the group is centred, c_a = 7 / 7 / 6 / 6.
+  - Before: `s.conc.plate_off_x=7; s.conc.plate_off_y=7;` / `s.conc.ca_override=true; s.conc.ca_x_pos=7; s.conc.ca_x_neg=21; s.conc.ca_y_pos=6; s.conc.ca_y_neg=20;` / `s.conc.hefReduce=true;`
+  - After: the three lines removed (offset 0, no override, §17.6.2.1.2 applies by itself: all four edges are within 1.5h_ef = 18 in).
+- **2. Shear edge breakout row.** PROFIS reports the anchor row next to the edge; the tab compared it with the tool's governing Fig. R17.7.2.1b case, usually the rear row (Case 2).
+  - Before: `out["Shear edge breakout φVcbg"] = cap.sbk.phiVcbg*K;`
+  - After: `const condV=…, front=[{Vx:c.raw.Vx,Vy:0},{Vx:0,Vy:c.raw.Vy}]….map(v=>shearCases(v,condV))….r.cases.find(k=>k.row.index===0)…` (the lowest φV_cbg of the front row over the edges the two shear components point to; the larger component first when equal); `out["Shear edge breakout φVcbg (front row)"] = front? front.k.phiVcbg*K : null;`. The target rows have the same new name. `__aux.shear` carries the governing case, and `buildValidationTab()` prints it under the table: the row compared, the tool's own check (case, demand, φV_cbg, ratio), and the ratio with the whole shear on the front row.
+- **3. Notes.** msa3a has none (every row within 0.1 %). struct2v1: φN_cbg is explained by ψ_ec,N instead of the pedestal outline (pryout uses the whole outline and matches); the stand-off bending note no longer says that bearing under the plate explains the gap, since the PROFIS value is above what n = 0.5 can give. struct2v1 / v2: the shear note is gone (the row matches). struct2v2: the anchor-force note also names φN_cbg (with the PROFIS e′_N = 2.657 in and six anchors in tension: 0.70 × 3.61 × 0.653 × 0.97 × 9,238 = 14,786 lb = PROFIS). The box at the top of the tab and Manual 5.2 / 0.35 reworded to match.
+- **4.** `s.shear.dist="frontrow"` removed from the three cases (read nowhere).
+- **Provisions:** ACI 318-19 §17.6.2.1.1, §17.6.2.1.2, §17.6.2.3, §17.6.2.4, §17.7.2.1, Fig. R17.7.2.1b, §17.7.2.1.2, §17.7.3.
+- **Results (lb), before → after, PROFIS 3.1.34:**
+
+| Case, row | Before | After | PROFIS |
+|---|---|---|---|
+| msa3a φN_cbg | 39,545 (+3.8 %) | 38,080 | 38,080 |
+| msa3a φV_cpg | 79,090 (+3.8 %) | 76,161 | 76,161 |
+| msa3a φV_cbg | 18,057 (+127 %, rear row) | 7,962 (front row) | 7,962 |
+| struct2v1, v2 φV_cbg | 10,252 (+52 %, rear row) | 6,745 (front row) | 6,745 |
+| struct2v1 φN_cbg | 13,971 (+10 %) | unchanged | 12,680 |
+| struct2v1 φV_s^M | 967 (−14 %) | unchanged | 1,119 |
+
+- **By hand, msa3a** (f′_c 4,000 psi, cracked, φ 0.70): h_ef′ = max(7/1.5, 14/3) = 4.667 in; A_Nc = 28 × 26 = 728, A_Nco = 9 × 4.667² = 196 in²; ψ_ed,N = 0.7 + 0.3 × 6/7 = 0.957; N_b = 24√4000 × 4.667^1.5 = 15,302 lb; φN_cbg = 0.70 × 728/196 × 0.957 × 15,302 = 38,080 lb; φV_cpg = 2 × 38,080 = 76,161 lb. Front row toward +x: c_a1 = 7, A_Vc = 26 × 10.5 = 273, A_Vco = 4.5 × 49 = 220.5, ψ_ed,V = 0.7 + 0.3 × 6/10.5 = 0.871, V_b = 9√4000 × 7^1.5 = 10,542 lb, φV_cbg = 7,962 lb. Toward +y (c_a1 = 6): 8,502 lb. Rear row: c_a1 = 21 → h_a/1.5 = 20 (§17.7.2.1.2), A_Vc = 26 × 30 = 780, A_Vco = 1,800, ψ_ed,V = 0.76, V_b = 50,912 lb, φV_cbg = 11,737 lb.
+- **By hand, struct2v1:** front row c_a1 = 4.5, A_Vc = 19 × 6.75 = 128.25, A_Vco = 91.125, ψ_ed,V = 0.90, ψ_c,V = 1.4, V_b = 5,434 lb: φV_cbg = 6,745 lb. T = 5/6 ± 30 × 5/100 = 2.333 / 0.833 / −0.667 kip, e′_N = 5 × 2.333/3.167 − 2.5 = 1.184 in, ψ_ec,N = 0.809, A_Nc = 14.5 × 19 = 275.5: φN_cbg = 13,971 lb; 12,680 lb needs ψ_ec,N = 0.734 (e′_N = 1.814 in). Stand-off: M⁰_s = 2,337 lb-in, ℓ_b = 2.75 in (n = 0.5): 0.65 × 2 × 2,337/2.75 = 1,105 lb without any axial force; n = 0: ℓ_b = 2.375 in, × (1 − 2,333/18,788) = 1,120 lb.
+- **Not resolved:** struct2v1 needs its source report (Open item in `pending/BasePlateAnchorDesigner.md`).
+- **How verified:** new `tests/smoke/bpad-profis-check.mjs` (the hand values above worked in the test, every PROFIS target, the text on the tab). Design results unchanged: `tests/bpad-circle.mjs`, `bpad-profis.mjs`, origin/main against this branch, identical (they build msa3a from the tool's own case, so they now put its old entries back to compare the same project).

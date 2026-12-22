@@ -15398,8 +15398,6 @@ function bpPlibInit(){
 const VALIDATION_CASES = [
   {
     id:"msa3a",
-    /* BPL6 (2026-11-07): per-row explanations of the amber / red rows (Validation tab) */
-    rowNotes:{"Shear edge breakout φVcbg":"Inclined shear (V_x = V_y). Since BPH1 (#962) each edge that takes a shear component is checked: the +y edge (c_a1 = 6 in) gives φV_cbg = 9,109 lb (+14 % vs PROFIS 7,962 lb). Since BPM2 (#968) the breakout demand is the governing Fig. R17.7.2.1b case's V: for the y component s = 14 in ≥ c_a1,1 = 6 in, so Case 1 puts half of V_y on the front row (ratio 0.110), and the resultant's Case 2 toward +x (18,057 lb, ratio 0.157) governs; that capacity is the value shown. PROFIS appears to put the full V on the front row (a Case 3-type assumption); the tool follows the figure's Case 1 / Case 2 rule. Probable cause, not confirmed against the PROFIS settings."},
     name:"MSA3A Stair — 1\" F1554-36, 4 anchors, grouted stand-off",
     ref:"HDR / Jordan Phelps, PROFIS 3.1.34",
     setup(){
@@ -15408,14 +15406,14 @@ const VALIDATION_CASES = [
       s.anchor.nx=2; s.anchor.ny=2;
       s.plate.B=18; s.plate.N=18; s.plate.t=1.0; s.plate.grade="a36";
       s.col.custom=false; s.col.shapeType="HSS"; s.col.shape="HSS8X8";
-      /* PROFIS coords give ca = 7/21/6/20 (asymmetric). Reproduce via pedestal size + plate offset. */
+      /* PFCK (2026-12-22): the PROFIS anchor table prints, for each anchor, its distance to all four edges. 7 / 21 (x) and 6 / 20 (y)
+         is the row of anchor 1 at (-7, -7), not the four edge distances of the group: 7 + 21 = 28 and 6 + 20 = 26 is the member, the
+         other anchors (s = 14 in) are at 21 / 7 and 20 / 6, and the group is centred with c_a = 7 / 7 / 6 / 6. Four edges within
+         1.5h_ef = 18 in: ACI 318-19 17.6.2.1.2 applies by itself, h_ef' = max(7/1.5, 14/3) = 4.667 in as PROFIS. */
       s.conc.fc=4; s.conc.Bx=28; s.conc.By=26; s.conc.H=30; s.conc.cracked=true;
       s.anchor.edx=2; s.anchor.edy=2;
-      s.conc.plate_off_x=7; s.conc.plate_off_y=7;
-      s.conc.ca_override=true; s.conc.ca_x_pos=7; s.conc.ca_x_neg=21; s.conc.ca_y_pos=6; s.conc.ca_y_neg=20;
-      s.conc.hefReduce=true;   /* PROFIS applied §17.6.2.1.2 here (corner + close spacing) */
       s.standoff.type="grout"; s.grout.present=true; s.grout.tg=2.0; s.standoff.z=2.0;  /* grouted: gap = t_g = 2.0; z_eff = 2.0 + 1.0/2 = 2.5 per PROFIS */ s.standoff.restraintOverride=0.5; s.standoff.sectionBasis="profis";
-      s.shear.dist="frontrow"; s.ui.units="lb";
+      s.ui.units="lb";
       s.combos=[{name:"C1",P:3.0,Vx:2.0,Vy:2.0,Mx:0,My:0}];
       return s;
     },
@@ -15427,14 +15425,14 @@ const VALIDATION_CASES = [
       "Steel shear φVsa (per anchor)":10966,
       "Stand-off bending φV^M_s":1860,
       "Pryout φVcpg (group)":76161,
-      "Shear edge breakout φVcbg":7962
+      "Shear edge breakout φVcbg (front row)":7962
     }
   },
   {
     id:"struct2v1",
-    rowNotes:{"Shear edge breakout φVcbg":"The tool's governing Fig. R17.7.2.1b case is Case 2 (the full V on the rear row, with its larger c_a1); PROFIS reports the front-row breakout. Both cases are worked on the Shear Distribution tab. Probable cause, not confirmed against the PROFIS settings.",
-      "Concrete breakout φNcbg (group)":"The pedestal outline is reconstructed from the PROFIS edge distances (see the box at the top); A_Nc depends on that outline. Not resolved.",
-      "Stand-off bending φV^M_s":"PROFIS 3.1.34 ran this case with bearing under the open stand-off; this tool follows PROFIS 3.1.36 (BP-C1, note above): the rods carry the compression, so the axial force in the governing rod, and with it the (1 − N/N_Rd) reduction of M_s, differs. Probable cause, not confirmed."},
+    rowNotes:{   /* PFCK (2026-12-22): the outline is not the cause (pryout uses the whole outline and matches) */
+      "Concrete breakout φNcbg (group)":"h_ef′ = 3.333 in, N_b = 9,238 lb and ψ_ed,N = 0.970 agree, and pryout, which uses the full A_Nc, matches: the difference is in ψ_ec,N only. For the loads entered here (P = 5 kip tension, M_y = 30 kip-in, elastic group) four anchors are in tension with e′_N = 1.184 in, so ψ_ec,N = 1/(1 + 1.184/5) = 0.809 and φN_cbg = 13,971 lb, the ACI 318-19 value. The PROFIS 12,680 lb needs ψ_ec,N = 0.734, that is e′_N = 1.814 in: the anchor forces of that run are not those of the loads entered here. Open: the source report is needed.",
+      "Stand-off bending φV^M_s":"With n = 0.5 as entered, ℓ_b = 2.375 + 0.5 × 0.75 = 2.75 in: the most this check can give, with no axial force at all, is 0.65 × 2 × 2,337/2.75 = 1,105 lb; with the 2,333 lb in the outer rods it is 967 lb. The PROFIS 1,119 lb is above that limit, so that run did not use n = 0.5. With n = 0 (ℓ_b = 2.375 in, this tool's own value for a clamped stand-off since BP-C1) the result is 1,120 lb. Open, with the row above: the source report is needed."},
     name:"CB Plaza Struct 2 (v1) — ¾\" F1554-55, 6 anchors",
     note:"PROFIS 3.1.34 run with an open (clamped) stand-off and concrete bearing under the plate, n = 0.5. This tool follows PROFIS 3.1.36 (engineer decision 2026-10-16, BP-C1): an open stand-off has no bearing, the rods carry compression (elastic bolt group) and n = 0 when clamped. Rows that depend on the anchor-force distribution are expected to differ.",
     noteNL:["PROFIS 3.1.34 run with an open (clamped) stand-off and concrete bearing under the plate, n = 0.5.",   /* BPNL: display only; note above unchanged */
@@ -15453,7 +15451,7 @@ const VALIDATION_CASES = [
       /* anchors x=±5, y=±5 → edge dist to plate: x 16/2−5=3, y 14/2−5=2 */
       s.anchor.edx=3; s.anchor.edy=2;
       s.standoff.type="clamp"; s.standoff.z=2.0;   /* clear gap; z_eff = 2.0 + 0.75/2 = 2.375 */ s.standoff.restraintOverride=0.5; s.standoff.sectionBasis="profis";
-      s.shear.dist="frontrow"; s.ui.units="lb";
+      s.ui.units="lb";
       s.combos=[{name:"MaxFz",P:5.0,Vx:-0.331,Vy:0.959,Mx:0,My:30.0}];
       return s;
     },
@@ -15466,13 +15464,12 @@ const VALIDATION_CASES = [
       "Steel shear φVsa (per anchor)":9769,
       "Stand-off bending φV^M_s":1119,
       "Pryout φVcpg (group)":45286,
-      "Shear edge breakout φVcbg":6745
+      "Shear edge breakout φVcbg (front row)":6745
     }
   },
   {
     id:"struct2v2",
-    rowNotes:{"Shear edge breakout φVcbg":"As struct2v1: the tool's governing case is Case 2 (full V on the rear row); PROFIS reports the front row. Probable cause, not confirmed.",
-      "Anchor tension T @ x=+5 (each)":"Anchor forces and the compression resultant: PROFIS 3.1.34 ran with bearing under the open stand-off; this tool follows PROFIS 3.1.36 (BP-C1, note above), an elastic bolt group. The anchor-force, compression and e′_N rows differ for that reason."},
+    rowNotes:{"Anchor tension T @ x=+5 (each)":"Anchor forces and the compression resultant: PROFIS 3.1.34 ran with bearing under the open stand-off; this tool follows PROFIS 3.1.36 (BP-C1, note above), an elastic bolt group. The anchor-force, compression, e′_N and φN_cbg rows differ for that reason (with the PROFIS e′_N = 2.657 in and all six anchors in tension the φN_cbg of this tool's equations is 14,786 lb, the PROFIS value)."},
     name:"CB Plaza Struct 2 (v2) — eb=1.5, 6 anchors in tension",
     note:"PROFIS 3.1.34 run with an open (clamped) stand-off and concrete bearing under the plate, n = 0.5. This tool follows PROFIS 3.1.36 (engineer decision 2026-10-16, BP-C1): an open stand-off has no bearing, the rods carry compression (elastic bolt group) and n = 0 when clamped. Rows that depend on the anchor-force distribution are expected to differ.",
     noteNL:["PROFIS 3.1.34 run with an open (clamped) stand-off and concrete bearing under the plate, n = 0.5.",   /* BPNL: display only; note above unchanged */
@@ -15490,7 +15487,7 @@ const VALIDATION_CASES = [
       s.conc.edgeReinf="stirrups";
       s.anchor.edx=3; s.anchor.edy=2;
       s.standoff.type="clamp"; s.standoff.z=1.5;   /* clear gap e_b=1.5; z_eff = 1.5 + 0.375 = 1.875 */ s.standoff.restraintOverride=0.5; s.standoff.sectionBasis="profis";
-      s.shear.dist="frontrow"; s.ui.units="lb";
+      s.ui.units="lb";
       s.combos=[{name:"MaxFz",P:5.0,Vx:-0.331,Vy:0.959,Mx:0,My:30.0}];
       return s;
     },
@@ -15503,7 +15500,7 @@ const VALIDATION_CASES = [
       "Tension resultant ecc e'N":2.657,
       "Concrete breakout φNcbg (group)":14786,
       "Side-face blowout φNsbg":35325,
-      "Shear edge breakout φVcbg":6745,
+      "Shear edge breakout φVcbg (front row)":6745,
       "Stand-off bending φV^M_s":1206,
       "Pryout φVcpg (group)":45286
     }
@@ -15528,7 +15525,14 @@ function runValidationCase(vc){
     out["Side-face blowout φNsbg"] = (cap.sfb&&!cap.sfb.na)? cap.sfb.phiNsb*K : null;
     out["Steel shear φVsa (per anchor)"] = cap.sv.phiVsa/Math.max(cap.nV||1,1)*K;
     out["Pryout φVcpg (group)"] = cap.pry.phiVcpg*K;
-    out["Shear edge breakout φVcbg"] = cap.sbk.phiVcbg*K;
+    /* PFCK (2026-12-22): PROFIS reports the breakout of the anchor row next to the edge. That row is compared: the lowest φV_cbg of the FRONT
+       row over the edges the two shear components point to (shearCases() of each component; every front-row case is worked by shearBreakout).
+       This tool's own check is unchanged; its governing Fig. R17.7.2.1b case is reported beside the table (__aux.shear). */
+    const condV=conditionA("shear",cc), caseRow=k=>k.row.index===0? "the front row" : "the rear row";
+    const front=[{Vx:c.raw.Vx,Vy:0},{Vx:0,Vy:c.raw.Vy}].sort((a,b)=>Math.hypot(b.Vx,b.Vy)-Math.hypot(a.Vx,a.Vy)).map(v=>shearCases(v,condV)).filter(r=>r.applicable)
+      .map(r=>({edge:r.edgeName,k:r.cases.find(k=>k.row.index===0)})).filter(q=>q.k).reduce((m,q)=>(!m||q.k.phiVcbg<m.k.phiVcbg-1e-9)?q:m,null);
+    out["Shear edge breakout φVcbg (front row)"] = front? front.k.phiVcbg*K : null;
+    const govV=shearCases(c,condV);
     const ln=levelingNutCheck(cc);
     out["Stand-off bending φV^M_s"] = ln? ln.phiVMs*K : null;
     /* ---- anchor force distribution (locks in the neutral-axis calibration) ----
@@ -15545,7 +15549,8 @@ function runValidationCase(vc){
     out["Tension resultant ecc e'N"] = Math.abs(c.eccN);
     /* aux info */
     out.__aux={ hefEff:cap.tb.hef, psiec:cap.tb.psi_ec, eN:cap.tb.eN,
-      alphaGroup:(cap.sfb&&cap.sfb.alphaGroup)||null, AVc:cap.sbk.AVc, govEdge:cap.sbk.govEdge };
+      alphaGroup:(cap.sfb&&cap.sfb.alphaGroup)||null, AVc:cap.sbk.AVc, govEdge:cap.sbk.govEdge,
+      shear:(front&&govV.applicable)? {V:c.Vres*K, fEdge:front.edge, fPhi:front.k.phiVcbg*K, id:govV.used.id, row:caseRow(govV.used), edge:govV.edgeName, phi:cap.sbk.phiVcbg*K, dem:cap.sbkDem*K} : null };
     return out;
   } finally { S=saved; }
 }
@@ -15760,10 +15765,10 @@ function buildValidationTab(pg){
      ["Units:","values in lb (PROFIS report units)."]]));
   pg.appendChild(bpNLdiv("div","warnBox","Important: the pedestal dimensions in these cases are reconstructed from the PROFIS coordinate tables "+   /* BPNL */
     "(the reports give anchor edge distances, not the full pedestal geometry).",
-    [["Exact matches:","checks that depend only on anchor/material properties — steel tension &amp; shear, pullout, Nb, the hef reduction, "+
-      "ψec,N, and the side-face-blowout group factor — are exact matches and validate the engine."],
-     ["May differ:","checks that depend on the full projected-area geometry (φNcbg and φVcpg group breakout) can differ where the "+
-      "reconstructed pedestal clip differs from PROFIS's actual member."],
+    [["Exact matches:","checks that depend only on anchor/material properties and geometry — steel tension &amp; shear, pullout, Nb, the hef reduction, "+
+      "pryout, front-row shear breakout, and the side-face-blowout group factor — are exact matches and validate the engine."],
+     ["Pedestal check:","pryout uses the whole projected area A_Nc and matches in all three cases, so the reconstructed pedestals are right."],   /* PFCK */
+     ["May differ:","checks that depend on the anchor-force distribution (ψec,N and with it φNcbg, stand-off bending, the anchor forces themselves): see the notes under each table."],
      ["Your project:","drive your own project with its true geometry for the definitive check."]]));
 
   VALIDATION_CASES.forEach(vc=>{
@@ -15807,6 +15812,11 @@ function buildValidationTab(pg){
 
       /* aux diagnostics */
       const a=ours.__aux;
+      if(a&&a.shear){ const q=a.shear;   /* PFCK: the governing Fig. R17.7.2.1b case beside the front row that PROFIS reports */
+        body.appendChild(bpNLdiv("div","note","Shear edge breakout, the row compared and this tool's own check:",
+          [["Compared above:","the anchor row next to the edge ("+q.fEdge+"), the row PROFIS reports: φV_cbg = "+fmt(q.fPhi,0)+" lb."],
+           ["This tool's check:","ACI 318-19 Fig. R17.7.2.1b, Case "+q.id+" governs ("+fmt(q.dem,0)+" lb on "+q.row+" toward "+q.edge+"): φV_cbg = "+fmt(q.phi,0)+" lb, V/φV_cbg = "+fmt(q.dem/q.phi,3)+"."],
+           ["Difference in method:","with the whole shear on the front row, V/φV_cbg would be "+fmt(q.V,0)+"/"+fmt(q.fPhi,0)+" = "+fmt(q.V/q.fPhi,3)+". The figure asks for that (Case 3) only where s &lt; c_a1,1; see the Shear Distribution tab."]])); }
       if(a){
         const aux=el("div","note");
         aux.innerHTML="Model diagnostics: h<sub>ef,eff</sub> = "+fmt(a.hefEff,3)+'″ · ψ<sub>ec,N</sub> = '+fmt(a.psiec,3)+
@@ -17945,8 +17955,10 @@ manPart("p0","0. Read This First",[
   "All PROFIS comparisons to date are cracked-concrete cases, so the uncracked modification factors are exercised but not validated against an independent result."],
  ["<b>Asymmetric anchor groups</b>","Scope",
   "The layout model assumes a regular rectangular grid. Irregular or asymmetric bolt patterns are out of scope."],
- ["<b>MSA3A group breakout</b>","Validation",
-  "&phi;N<sub>cbg</sub> and &phi;V<sub>cpg</sub> differ by about 42% on that case, whose pedestal is reconstructed from asymmetric edge distances (7/21/6/20). Needs a case with known pedestal dimensions to resolve &mdash; see §0.3.5."]
+ ["<b>MSA3A group breakout</b> &mdash; <b>DONE</b>","Validation",
+  "The check case had taken one anchor's row of the PROFIS coordinate table (7/21/6/20, its distance to all four edges) as the edge distances of the group. The group is centred on the 28 &times; 26 in pedestal with 7/7/6/6: &phi;N<sub>cbg</sub>, &phi;V<sub>cpg</sub> and the front-row &phi;V<sub>cbg</sub> then match PROFIS."],
+ ["<b>CB Plaza Struct 2 (v1) loads</b>","Validation",
+  "&phi;N<sub>cbg</sub> is 10% above PROFIS through &psi;<sub>ec,N</sub> only, and the PROFIS stand-off bending value does not fit the n = 0.5 entered: the loads or settings of that PROFIS run differ from the entries. Needs the source report."]
 ]}},
 
 {h:"0.4 Codes and references used"},
@@ -18587,7 +18599,7 @@ manPart("p5","5. Verification vs PROFIS",[
  ["5 — Combined interaction","2","exact"]
 ]}},
 {key:"<b>64 of 64 variables agree.</b> The single non-zero residual is the stand-off characteristic moment M⁰<sub>s</sub> (4,416 in-lb here versus 4,418 in PROFIS, a difference of 0.05%), which arises from the section modulus discussed in §5.3 below."},
-{note:"This agreement is on <b>real project geometry</b> where the pedestal dimensions are known. The Validation tab inside the program runs additional PROFIS cases where the pedestal size had to be reconstructed from anchor coordinates and edge distances; those show larger differences on group breakout for exactly that reason, and the tab says so."},
+{note:"This agreement is on <b>real project geometry</b> where the pedestal dimensions are known. The Validation tab inside the program runs this case and two more PROFIS 3.1.34 cases with the pedestal reconstructed from the anchor edge distances. Pryout and front-row shear breakout agree in all three; what differs comes from the anchor forces of the open stand-off cases, and the tab says so row by row. For shear breakout the tab compares the anchor row next to the edge, the row PROFIS reports; the program's own check takes the governing case of ACI 318-19 Fig. R17.7.2.1b (§4 above and the Shear Distribution tab)."},
 
 {h:"5.3 Why bolt properties can differ — and why that is expected"},
 {p:"This section matters because it is the most likely source of a small unexplained difference, and because it is not an error in either program."},

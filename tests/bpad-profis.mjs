@@ -33,7 +33,9 @@ async function results(src) {
       /* BPDEF (2026-12-22): the default column changed for new projects; the comparison keeps the old one on both sides. Its anchors stand on the flange
          tips, so the new overlap warning appears (display only): left out of the comparison, tested in tests/smoke/bpad-default.mjs */
       const dflt = () => { const s = defaultState(); s.col = { shapeType: 'W', shape: 'W12X65', custom: false, d: 12.1, b: 12.0 }; return s; };
-      const cases = [['default', dflt]].concat(VALIDATION_CASES.map(c => [c.id, () => c.setup()]));
+      const cases = [['default', dflt]].concat(VALIDATION_CASES.map(c => [c.id, () => { const s = c.setup();
+        /* PFCK (2026-12-22): msa3a's edges were corrected in the tool; the comparison keeps the entries it had (a project with edge overrides and a forced h_ef') */
+        if (c.id === 'msa3a') Object.assign(s.conc,{plate_off_x:7,plate_off_y:7,ca_override:true,ca_x_pos:7,ca_x_neg:21,ca_y_pos:6,ca_y_neg:20,hefReduce:true}); return s; }]));
       /* BP-T1 (2026-10-21): torqued anchors add the §17.9 spacing / edge-distance rows; pedestal 22 in → edge DCR 1.20 */
       cases.push(['torqued', () => { const s = dflt(); s.anchor.torqued = true; s.conc.Bx = 22; return s; }]);
       const out = {};

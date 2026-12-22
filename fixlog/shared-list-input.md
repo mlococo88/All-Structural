@@ -258,6 +258,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Change (`TOOLS.bpad.setup`):** both sides set `S.col` to the W10X33 and call `refreshAll()` before the readout, anchor `// RLI18 (BPDEF, 2026-12-22)`. Everything is still compared; `BASE` unchanged; nothing re-baselined.
 - **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 0855b4e207a0 / 0855b4e207a0, custom caf997f39779 / caf997f39779, saved text equal, 0 console errors; all passed.
 
+## 2026-12-22 — PFCK (BasePlateAnchorDesigner, PROFIS check tab) — RLI19: bpad part, the corrected parts of the Validation tab left out, the Manual 0.35 row read as at the baseline (tests only)
+- **Why:** PFCK corrects the built-in PROFIS check cases and their notes. That tab does not depend on the project; `tests/smoke/bpad-profis-check.mjs` checks the new values and texts.
+- **Change (`TOOLS.bpad.read`, anchor `// RLI19 (PFCK, 2026-12-22`):** on both sides, the breakout and pryout rows of msa3a, the shear breakout row of each case, the notes, diagnostics and summary line under each table, and the lines "Exact matches", "Pedestal check" and "May differ" of the box at the top are left out. `BPAD_WORDING`: the Manual 0.35 rows, exact text. Every other row and text of the tab, every other tab, `S`, the stored autosave and the saved text are still compared; `BASE` unchanged; nothing re-baselined.
+- **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 349859a7a075 / 349859a7a075, custom 9601c6a6d5b5 / 9601c6a6d5b5, saved text equal, 0 console errors; all passed.
+
 ## 2026-12-22 — SHLL-E, LLTW (Steel Bridge, the pier region, §4) — RLI17: sbridge part re-baselined on its own (tests only)
 - **Why:** SHLL-E and LLTW change Steel Bridge results on purpose at the ends of the pier regions (fixlog/steel-bridge.md).
 - **Checked first:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` against 8a2ea89bdd, the readouts of A and B compared character by character:

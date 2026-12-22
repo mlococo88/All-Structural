@@ -5,10 +5,13 @@ Open items, decisions for the engineer and notes from other chats for `BasePlate
 ## Open
 
 - 2026-12-22 **[CALC] Column stiffeners in the plate FEA (BPFEA):** the tool has no stiffener inputs, so the plate finite element analysis (and the DG1 thickness check) model a bare column. Stiffeners would need inputs (position, size), a DG1 basis for the thickness check, and stiffener shells in `shared/plate-fea.js`. Not started; no decision needed until a design has them.
+- 2026-12-22 **Engineer: the PROFIS report of CB Plaza Struct 2 (v1).** In the built-in check, φN_cbg is 13,971 lb for the loads entered (P = 5 kip, M_y = 30 kip-in) against 12,680 lb, and φV_s^M is 967 lb (at most 1,105 lb with n = 0.5) against 1,119 lb. Both targets need other loads or settings than the ones entered (e′_N = 1.814 in instead of 1.184 in; n = 0). The source report would settle it.
+- 2026-12-22 **Engineer, question: a "PROFIS basis" choice for shear breakout?** PROFIS reports the anchor row next to the edge. This tool follows ACI 318-19 Fig. R17.7.2.1b, so where s ≥ c_a1,1 half of V goes on the front row and all of V on the rear row; the whole V on the front row would be stricter (struct2v1: 0.150 against 0.099; msa3a: 0.355 against 0.241). "Force Case 3" is ignored in that range. Not started: needs a decision.
+- 2026-12-22 **Manual wording:** §0.3.4, §2.2.4 and §4C.3.4 still describe the shear option that was replaced (equal / front row, edge breakout always on the front row). The program evaluates Cases 1, 2 and 3 of Fig. R17.7.2.1b, as the Input and Shear Distribution tabs say. Text only.
 
 ## Known limits (no action planned)
 
-- Base Plate & Anchor built-in PROFIS check tab: msa3a (φN_cbg −42%, φV_cbg +127%) and struct2v1 (φN_cbg +17%, φV_cbg +52%) differ from their PROFIS 3.1.34 targets on main; to be reviewed. The struct2 cases also predate the 3.1.36 open stand-off behaviour (BP-C1).
+- Built-in PROFIS check tab (PFCK, 2026-12-22): msa3a and the front-row shear breakout of all three cases match their PROFIS 3.1.34 targets. What is left: struct2v1 φN_cbg (+10 %, ψ_ec,N only) and φV_s^M (−14 %), see Open; and the struct2v2 anchor-force rows, which predate the 3.1.36 open stand-off behaviour (BP-C1).
 - PROFIS export (Base Plate & Anchor, closed by the engineer 2026-10-16): W shapes other than W10X15, plate/column steel grades and the stand-off nut and washer height are not mapped — the export dialog and the file's report notes list them as "select/check in PROFIS"; W columns need a 90° rotation in PROFIS (noted in the dialog).
 
 ## Notes from other chats
