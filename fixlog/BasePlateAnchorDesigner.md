@@ -6103,6 +6103,19 @@ function bpInputGuard(bad,warns){
 }
 ```
 
+## 2026-12-22 — PR: claude/bp-fea-colors-1222 (BPFC) — Plate FEA plots: red shows uplift; new colours for stress, displacement and bearing   [display only; no computed result changes]
+- **Why (engineer, 2026-12-22):** "the stress contour and displacement colors should be changed, maybe something to indicate uplifting of the plate (red?)". One scale (viridis, dark = low) was used for every quantity, so a displacement of 0 had no colour of its own and uplift at the free edge could not be seen.
+- **Where:** `BasePlateAnchorDesigner.html`, block BPFEA: `BPFEA_CM`, `bpFeaCol`, new `bpFeaMix`, `bpFeaRange`, `bpFeaRgb`, `bpFeaContactEdge`; `bpFeaPlot`; `bpFea3D` (`draw`); the note under the contour plots; Manual 4A.7.
+- **Before:** `bpFeaCol(f)`, f = (v − lo)/(hi − lo), one table of nine viridis colours for all plots; lifted-off elements of the bearing plot white (`"#ffffff"`), grey in the 3D view.
+- **After:** `bpFeaCol(q, x, lo, hi)` by quantity:
+  - displacement `w`: red (light → dark) for x > 0, blue for x < 0, both by |x| / max(|lo|, |hi|), so one scale on both sides; light tint already at the smallest value; the legend marks 0, "up" and "down" (`bpFeaRange` always includes 0);
+  - bearing `p`: blue for p > 0, light red (251, 222, 217) = lifted off, with its own legend box;
+  - stress `vm` and plastic strain `ep`: amber → brown from 0 to the maximum.
+- **Edge of contact:** `bpFeaContactEdge(F)`, the line where w changes sign, linear along each element edge (the bedding is compression-only, so w < 0 is the same as p > 0). Drawn dashed on every flat plot and as a dark red line on the visible face in the 3D view. On the stress and strain plots a red dot marks every element whose four nodes are up. An open stand-off has no bedding: no line, no dots, no "lifted off".
+- **Not changed:** the solver, every force, stress, ratio and table, saved data. The values shown by the pointer on an element are as before.
+- **Check case (by hand, sign of w against p):** 22 × 22 × 1.5 in A36, W12X65, four 1 in anchors at ±8.5 in, h_ef 12 in, P = −20 kip, M_x = 1200 kip-in: legend 0.0519 up, 0.0036 down; the tension side is red, the strip under the compression flange blue, with p = K_c·|w| = (3600/10)·0.0036 = 1.3 ksi, the top of the bearing scale.
+- **How verified:** `tests/smoke/bpad-fea.mjs`, new block "colours": every element of the three plots has the colour of its sign, w < 0 ⇔ p > 0 at every node, line and dots present, none with an open stand-off, each ramp gets steadily darker (black-and-white prints). Screenshots of the flat plots and the 3D view looked at.
+
 ## 2026-12-22 — PR: claude/bp-zero-cap-1222 (BPZC) — a design strength of zero (or less) is an infinite ratio, not 0.00 or a negative "pass"   [§4: DCR of failed states only; every ratio with a positive strength unchanged]
 - **Found by** the BPGI sweep (e_y = −1.5 in lowered Stand-off Bending from 8.73 to 0.00).
 - **New helper** `bpRatio(d,c)`, after `fmtDCR()`: `c>0? d/c : ((d>0||isNaN(d)||isNaN(c))? Infinity : 0)`. For a positive strength it is the plain division, so no such ratio changes.
