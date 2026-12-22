@@ -14,3 +14,11 @@ PCI Northeast solid deck beams (PCINER-25-DB sheet DB 03) and their closure join
 - **Proof of no change in Prestressed Bridge Design:** the same values and expression (the test above compares the table to git); `node tests/engine/run.mjs` (the whole suite: a shared file and the harness changed), `tests/smoke/ps-bridge-pcine.mjs`, `tests/smoke/ps-bridge-skeleton.mjs`.
 - **Tests:** `tests/engine/harness.mjs` `loadShared` loads this file before `apps/ps-bridge/engine/sections.js` or `pcine.js` when it is not loaded yet (as the page does), so the PS tests that load those files directly need no edit.
 - **Tools that load it (CLAUDE.md §3):** `lldf.html`, `apps/ps-bridge/index.html`.
+
+## 2026-12-22 — PCINE-BOX — the box deck beams (DB 04), spread box deck beams (DB 05) and the spread boxes' closure joint   [additions; nothing existing changed]
+- **Request:** engineer, 2026-12-22 (the open part of PCINE-SDB; fixlog/ps-bridge.md PCINE-BOX).
+- **Added:** `BDB`, `SBDB` (28 beams each, the sheets' columns as printed), `FIX`, `BOXG` (outline of sheet DB 01: 5½ in bottom flange, 5¾ in web, 8½ in top flange, 3 × 3 in void chamfers, ¾ in recess), `TOP_BDB_DB01` = 6.5, `boxes()`, `box(name)`, `jointSpread(S, b, bn)`: J = 12 S − (b/2 − ¾) − (b_n/2 − ¾), A = 8.5 J; `JOINT_SPREAD` (13½ in or more; UHPC 7–12 in).
+- **Two differences inside the guide:** the printed A, I, y_b of every BDB are those of an 8½ in top flange, not the 6½ in dimensioned on DB 01 (with 6½ in the printed A is more than 5 % too high); the printed I of BDB40-24 (40,028) and BDB36-30 (68,774) do not fit the outline (−4.7 %, −1.4 %): `boxes()` gives I = 42,016 and 69,773 (the outline's), `Ip` = the printed value.
+- **Governing provision:** PCINER-25-DB sheets DB 01, DB 04, DB 05, DB 09.
+- **Check case:** two SBDB48 at 7 ft: J = 84 − 23 − 23 = 38 in, A = 8.5(38) = 323 in². Every row against the outline by the shoelace formula (`tests/engine/shared-pcine-deckbeams.test.mjs`): largest difference A 0.24 %, I 0.03 %, y_b 0.11 % (BDB); 0.10 / 0.001 / 0.04 % (SBDB).
+- **Tools that load it (CLAUDE.md §3):** `lldf.html` (does not use the additions: no change), `apps/ps-bridge/index.html`.

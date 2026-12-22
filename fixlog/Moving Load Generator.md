@@ -1874,3 +1874,36 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
   - Shear Envelope card caption (anchor `Values just left and right of interior supports are plotted separately.`) gains: " At a support, a span's shear row is the shear just inside that span (just right of its left support, just left of its right support), in short spans too (MLG-1)."
   - The calculation report's "Envelopes and reactions" note (anchor `The absolute maxima per span are on screen only.`) gains the same sentence.
 - **How verified:** `node tests/engine/run.mjs mlg-short-span-shear moving-load.test.mjs mlg-published`; `node tests/check-syntax.mjs`.
+
+## 2026-12-22 — PR: claude/mlg-lane-headway (MLHX) — the lane-type legal model's two trucks exactly 30 ft apart, or 30 ft and more   [§4 calculation change for a newly picked Legal-Lane preset; saved projects unchanged]
+### Why
+- The Legal-Lane preset tried every headway of 30 ft and more. AASHTO MBE 4th Ed. Fig. D6A-5 draws the two trucks 30.0 ft apart, and Steel Bridge has rated them at exactly 30 ft since 2026-12-15 (MBE30, engineer's decision). The two apps now follow the same rule for new work.
+### Governing provision
+- AASHTO MBE 4th Ed. Art. 6A.4.4.2.1a, Fig. D6A-5 (two 75 % Type 3-3 trucks, 30 ft from the last axle of one to the first of the other, with 0.2 klf) for negative moment and interior reactions.
+### Behaviour
+- New input "Headways tried" (`#mHx`, Rules tab, two-vehicle case): "The minimum headway and more" or "Exactly the minimum headway".
+- Picking the Legal-Lane preset sets "Exactly". Every other preset sets "and more", as before (HL-93: 50 ft and more).
+- A project saved without the field opens with "and more" and the results it had, with a note beside the input. The note goes when "Exactly" is chosen.
+- The multi-vehicle print report's Legal-Lane follows the project's rule (`#mHxLane`, hidden: "exactly" in a new project; the choice last made on the preset; "and more" in a project saved without it).
+### Before / after (per lane, IM 33 % on axles, constant EI; pinned)
+| Two-span girder | Pier moment, 30 ft and more (before) | Exactly 30 ft (after) | Interior reaction (both) |
+|---|---|---|---|
+| 100 + 100 ft | −1543.10 kip-ft at H = 36.5 ft | −1535.06 kip-ft (−0.5 %) | 143.27 k |
+| 150 + 150 ft | −2701.70 kip-ft at H = 76.5 ft | −2430.22 kip-ft (−10.0 %) | 177.31 k |
+- Independent check: a brute-force search with the closed-form influence line M_B = −P·a·(L² − a²)/(2L(L + L′)), axles moved by 0.1 ft: −1535.15 and −1543.22 (100 ft), −2430.46 and −2701.87 kip-ft (150 ft); reactions 143.27 and 177.32 k.
+### Where and code
+- Rules panel, after `#mFixed`: the select `#mHx` (`range` | `fix`), the hidden input `#mHxLane` (value `fix`), the note `#mHxNote`.
+- After `const VEH=SharedVehicles.build(), …`: `P['Legal-Lane'].label=P['Legal-Lane'].label.replace('two at 30 ft+ for','two 30 ft apart for');`
+- `applyPreset`: `$('mHx').value=k==='Legal-Lane'?'fix':'range';`
+- `syncVis`: `if($('preset').value==='Legal-Lane')$('mHxLane').value=$('mHx').value;` and `$('mHxNote').classList.toggle('hidden',!($('preset').value==='Legal-Lane'&&$('mHx').value==='range'));`
+- `readModel`: `...($('mHx').value==='fix'?{mHmax:Math.max(0.001,num('mHmin',50))}:{}),` after `mFixed`.
+- `modelFor`: `mHmax:k==='Legal-Lane'&&$('mHxLane').value==='fix'?p.multi.hmin:0,`
+- `mlgApply`, after the field loop: `if(!('mHx' in f)){$('mHx').value='range';$('mHxLane').value='range';}`
+- Text: vehicle line "headway = 30'" or "≥ 30'"; the lane-type and headway notes; Report §1 and §2 notes state the rule used.
+### Saved data
+- Two new fields in `fields` of the autosave, the saved projects and the JSON file: `mHx`, `mHxLane`. No existing key or field changed.
+### Shared files
+- None changed (`m.mHmax` of `shared/moving-load.js` exists since MBE30; `shared/vehicles.js` unchanged).
+### How verified
+- `tests/engine/mlg-lane-headway.test.mjs` (both rules against the brute force), `tests/smoke/mlg-lane-headway.mjs` (preset picked, old project, note, report, saved field), `moving-load`, `sb-mbe30` and `mlg-*` engine tests, `node tests/check-syntax.mjs`.
+- **Other copies:** none.

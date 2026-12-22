@@ -2563,14 +2563,18 @@ function drawHeatmap(){
     // span for each row chosen by comparing its chord-t against the piers' chord-t
     const NLh=Math.max(20, (su.length-1)*divisions);
     const pierTs = su.slice(1,-1).map(u=>ENG.supportChordT(u.sta));
-    for(let i=0;i<=NLh;i++){ const f=i/NLh;
-      const tMid=f*ENG.frameInfo().len;   // BGX3: the polyline length with per-span chords
-      const span=Math.max(1,Math.min(su.length-1, 1+pierTs.filter(pt=>pt<tMid-1e-9).length));
-      const ed=edgesForSpan(span); const samples=[];
+    const len=ENG.frameInfo().len;   // BGX3: the polyline length with per-span chords
+    const addCol=(f,span)=>{ const ed=edgesForSpan(span); const samples=[];
       const evalAt=(off)=>{ const wc=off-bridgeCL(); const ext=ENG.chordExtent(wc); const t=ext.t0+f*(ext.t1-ext.t0); const p=ENG.deckPointCW(t,wc); return {off,z:p.z,x:p.x,y:p.y}; };
       for(let w=0;w<=NW;w++){ samples.push(evalAt(ed.l+(ed.r-ed.l)*w/NW)); }
       insertRidgeNode(samples, evalAt);
-      cols.push({sta:CHm.s1+(CHm.s2-CHm.s1)*f,span,samples}); }
+      cols.push({sta:CHm.s1+(CHm.s2-CHm.s1)*f,span,samples}); };
+    /* BGHM (2026-12-22): a row at each pier for both spans, so the fill and the contours reach the pier line from both sides.
+       Before: the cell between the last row of one span and the first row of the next was not drawn (a blank column after each pier). */
+    for(let i=0,s0=1;i<=NLh;i++){ const f=i/NLh, tMid=f*len;
+      const span=Math.max(1,Math.min(su.length-1, 1+pierTs.filter(pt=>pt<tMid-1e-9).length));
+      for(;s0<span;s0++){ const fp=pierTs[s0-1]/len; addCol(fp,s0); addCol(fp,s0+1); }
+      addCol(f,span); }
   } else {
     for(let i=0;i<su.length-1;i++){ const span=i+1; const s0=su[i].sta,s1=su[i+1].sta; const ed=edgesForSpan(span);
       for(let j=0;j<=divisions;j++){ const sta=s0+(s1-s0)*j/divisions; const samples=[];

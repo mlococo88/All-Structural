@@ -46,7 +46,7 @@
     const bays = (P.xs.bays || []).map(Number), nb = Math.round(+P.xs.nb), out = [];
     B.cells(P).forEach(c => { let inp, g; try { inp = D.cellInputs(P, c.k, c.g); g = window.girderGross(inp); } catch (e) { return; }
       const S = nb < 2 ? null : c.g === 1 ? bays[0] : c.g === nb ? bays[nb - 2] : (bays[c.g - 2] + bays[c.g - 1]) / 2, K = kindOf(inp, S), L = lib(), e = inp.girder === 'Custom' ? (inp.cust || {}) : (L && L[inp.girder]) || {};
-      out.push({ ...c, inp, h: +g.h, bTop: fin(+g.btf) ? +g.btf : null, w: fin(+e.w) ? +e.w : fin(+g.btf) && K.kind === 'ps-box-spread' ? +g.btf : null, kind: K.kind, fam: K.fam,
+      out.push({ ...c, inp, h: +g.h, bTop: fin(+g.btf) ? +g.btf : null, w: fin(+e.w) ? +e.w : fin(+g.btf) && K.kind === 'ps-box-spread' ? Math.max(+g.btf, +g.bbf || 0) : null, kind: K.kind, fam: K.fam,
         ts: +inp.ts || 0, tTot: inp.tsSeparate && +inp.tsDL > 0 ? +inp.tsDL : +inp.ts || 0, th: +inp.th || 0, L: +inp.L || +((P.spans.lengths || [])[c.s - 1]) }); });
     return out;
   }

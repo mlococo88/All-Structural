@@ -41,8 +41,10 @@ function rows(B, ids) {
   B.sheets.filter(s => ids.test(s.id)).forEach(s => { const E = B.D.E.slice(s.i0, s.iC), by = new Map();
     // the tables: their horizontal lines (S-TBL) span the table's width; a text belongs to the table whose x range holds it at that y
     const tb = new Map(); E.filter(e => e.t === 'LINE' && e.l === 'S-TBL' && Math.abs(e.pts[0][1] - e.pts[1][1]) < 1e-9).forEach(e => { const x0 = Math.min(e.pts[0][0], e.pts[1][0]), x1 = Math.max(e.pts[0][0], e.pts[1][0]), key = `${x0.toFixed(4)}|${x1.toFixed(4)}`;
-      const q = tb.get(key) || { x0, x1, y0: Infinity, y1: -Infinity }; q.y0 = Math.min(q.y0, e.pts[0][1]); q.y1 = Math.max(q.y1, e.pts[0][1]); tb.set(key, q); });
-    const T = [...tb.values()], tOf = e => T.findIndex(q => e.pts[0][0] >= q.x0 && e.pts[0][0] <= q.x1 && e.pts[0][1] >= q.y0 && e.pts[0][1] <= q.y1);
+      const q = tb.get(key) || { x0, x1, ys: [] }; q.ys.push(e.pts[0][1]); tb.set(key, q); });
+    // CADPS (2026-12-22): tables of the same width stacked on one sheet (the paper B table sheets) are separate tables: split where the lines are more than 1.5 rows apart
+    const T = [...tb.values()].flatMap(q => { const ys = q.ys.sort((a, b) => a - b), rh = Math.min(...ys.slice(1).map((y, i) => y - ys[i]).filter(d => d > 1e-6)), o = [];
+      ys.forEach((y, i) => { if (!i || y - ys[i - 1] > 1.5 * rh) o.push({ x0: q.x0, x1: q.x1, y0: y, y1: y }); else o[o.length - 1].y1 = y; }); return o; }), tOf = e => T.findIndex(q => e.pts[0][0] >= q.x0 && e.pts[0][0] <= q.x1 && e.pts[0][1] >= q.y0 && e.pts[0][1] <= q.y1);
     E.filter(e => e.t === 'TEXT').forEach(e => { const y = `${tOf(e)}|${e.pts[0][1].toFixed(4)}`; if (!by.has(y)) by.set(y, []); by.get(y).push(e); });
     by.forEach(a => out.push(a.sort((p, q) => p.pts[0][0] - q.pts[0][0]).map(e => e.s))); });
   return out;
@@ -51,7 +53,7 @@ const up = v => X.str(String(v)).toUpperCase();
 
 test('H1 cover: the sheet index lists every sheet of the set with its number and title; the title block says sheet n of N', () => {
   for (const [name, P0] of Object.entries(layouts())) for (const paper of ['D', 'B']) {
-    const P = fill(J(P0)), B = SH.build(P, { paper, date: '2026-11-15' }), R = rows(B, /^cover\d*$/);
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, paper, date: '2026-11-15' }), R = rows(B, /^cover\d*$/);
     assert.ok(B.sheets[0].id === 'cover', name);
     B.sheets.forEach(s => assert.ok(R.some(r => r[0] === String(s.n) && r[1] === up(s.title)), `${name} ${paper}: sheet ${s.n} ${s.title} in the index`));
     const T = texts(B, B.sheets[0]).map(e => e.s);
@@ -63,7 +65,7 @@ test('H1 cover: the sheet index lists every sheet of the set with its number and
 
 test('H1 general notes: the specifications named, the owner manual, and each girder type\'s materials = its inputs', () => {
   for (const [name, P0] of Object.entries(layouts())) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-15' }), s = B.sheets.find(q => q.id === 'notes'), T = texts(B, s).map(e => e.s).join(' ');
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-15' }), s = B.sheets.find(q => q.id === 'notes'), T = texts(B, s).map(e => e.s).join(' ');
     assert.ok(/AASHTO LRFD BRIDGE DESIGN SPECIFICATIONS, 10TH ED\. \(2024\)/.test(T) && /MBE\), 4TH ED\. \(2026\)/.test(T), name + ' editions');
     if (name === 'massdot') assert.ok(T.includes(up(W.PBD.OWN_RULES.owners.MassDOT.manual)), name + ' owner manual');
     else assert.ok(/OWNER RULES: NONE \(AASHTO\)/.test(T), name);
@@ -79,7 +81,7 @@ test('H1 general notes: the specifications named, the owner manual, and each gir
 test('H1 design summary: each row = the largest engine ratio of the group\'s checks over the type\'s lines (found here from the engine), the lowest RF', () => {
   const GR = W.PSBDashUI.GROUPS;
   for (const [name, P0] of Object.entries(layouts())) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-15' }), R = rows(B, /^summ\d*$/).filter(r => r.length === 12 && r[0] !== 'TYPE');
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-15' }), R = rows(B, /^summ\d*$/).filter(r => r.length === 12 && r[0] !== 'TYPE');
     let n = 0;
     BR.types(P).forEach((t, k) => { const L = BR.typeLines(P, k); if (!L.length) return;
       const res = L.map(g => ({ g, R: compute(W.PSBDesign.cellInputs(P, k, g)) }));
@@ -103,7 +105,7 @@ test('H1 design summary: each row = the largest engine ratio of the group\'s che
 
 test('H2 bearing reactions: every girder line at every support = the hand-off srAll values; the pier shares', () => {
   for (const [name, P0] of Object.entries(layouts())) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-15' }), A = BR.results(P, compute), r = W.PSBHandoffs.srAll(P, A.cells), R = rows(B, /^reac\d*$/).filter(q => q.length === 6);
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-15' }), A = BR.results(P, compute), r = W.PSBHandoffs.srAll(P, A.cells), R = rows(B, /^reac\d*$/).filter(q => q.length === 6);
     assert.ok(r.ok, name); const S = r.payload.supports, ns = S.length - 1, sup = k => k === 0 ? 'ABUT. 1' : k === ns ? 'ABUT. 2' : `PIER ${k}`;
     let n = 0;
     S.forEach((s, k) => s.girders.forEach(g => { assert.ok(R.some(q => q[0] === g.label && q[1] === sup(k) && q[2] === f2(s.x) && q[3] === f3(g.DC1) && q[4] === f3(g.DC2) && q[5] === f3(g.DW)), `${name} ${g.label} ${sup(k)}`); n++; }));
@@ -114,7 +116,7 @@ test('H2 bearing reactions: every girder line at every support = the hand-off sr
 
 test('H2 analysis diagrams: each girder type\'s envelopes = R.diagrams at every station; the labels = its Strength I values', () => {
   for (const [name, P0] of Object.entries(layouts())) for (const paper of ['D', 'B']) {
-    const P = fill(J(P0)), B = SH.build(P, { paper, date: '2026-11-15' }), TM = SH.typeModels(P, {}), amp = paper === 'B' ? 0.7 : 1.1;
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, paper, date: '2026-11-15' }), TM = SH.typeModels(P, {}), amp = paper === 'B' ? 0.7 : 1.1;
     TM.types.forEach(t => {
       const s = B.sheets.find(q => q.id === 'diag' + t.k), E = B.D.E.slice(s.i0, s.iC), R = compute(W.PSBDesign.cellInputs(P, t.k, t.lines[0])), Dg = R.diagrams, lab = `${name} ${paper} ${t.label}`;
       assert.ok(!s.over, lab + ' fits');
@@ -138,7 +140,7 @@ test('H2 analysis diagrams of a girder type with MIDAS demands: the file named, 
   const CS = MIDAS_CASES(() => W.PSBModel.newProject(), F);
   let n = 0;
   for (const [name, P0] of Object.entries(CS)) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-15' }), TM = SH.typeModels(P, {});
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-15' }), TM = SH.typeModels(P, {});
     TM.types.forEach(t => { const R = compute(W.PSBDesign.cellInputs(P, t.k, t.lines[0])), s = B.sheets.find(q => q.id === 'diag' + t.k), T = texts(B, s).map(e => e.s).join(' ');
       const d = W.PSBDemands.describe(P, t.T);
       assert.ok(T.includes(up(`DEMANDS: ${d.what}`)), `${name} ${t.label}: ${d.what}`);
@@ -161,13 +163,13 @@ function h3() {
 
 test('H3 camber and haunch: the curves and the tenth-point table = R.haunch; the midspan stages and components = R.cam', () => {
   for (const [name, P0] of Object.entries(h3())) for (const paper of ['D', 'B']) {
-    const P = fill(J(P0)), B = SH.build(P, { paper, date: '2026-11-15' }), TM = SH.typeModels(P, {}), amp = paper === 'B' ? 0.7 : 1.1;
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, paper, date: '2026-11-15' }), TM = SH.typeModels(P, {}), amp = paper === 'B' ? 0.7 : 1.1;
     TM.types.forEach(t => { const s = B.sheets.find(q => q.id === 'camb' + t.k), R = compute(W.PSBDesign.cellInputs(P, t.k, t.lines[0])), Hn = R.haunch, lab = `${name} ${paper} ${t.label}`;
       assert.ok(s && !s.over, lab); const E = B.D.E.slice(s.i0, s.iC), ax = E.find(e => e.t === 'LINE' && e.l === 'S-DIAG-AXIS');
       const ser = [['S-CAMB-ERECT', 'camErect'], ['S-CAMB-DECK', 'camDeck'], ['S-CAMB-SEAT', 'camSeat'], ['S-HAUNCH', 'buildup']], mx = Math.max(...Hn.flatMap(r => ser.map(q => Math.abs(r[q[1]])))), vs = amp * s.k / mx;
       ser.forEach(([l, f]) => { const pl = E.find(e => e.t === 'PL' && e.l === l); assert.equal(pl.pts.length, Hn.length, lab + l);
         pl.pts.forEach((p, i) => { close(p[0] - ax.pts[0][0], Hn[i].x * 12, lab + ' x'); close((p[1] - ax.pts[0][1]) / vs, Hn[i][f], `${lab} ${f} at ${Hn[i].x}`); }); });
-      const R6 = rows(B, new RegExp('^camb' + t.k + '$'));
+      const R6 = rows(B, paper === 'B' ? /^cambt\d*$/ : new RegExp('^camb' + t.k + '$'));
       Hn.forEach(r => assert.ok(R6.some(q => q.join('|') === [r.x.toFixed(1), f3(r.par), f3(r.camErect), f3(r.camDeck), f3(r.camSeat), r.buildup.toFixed(2)].join('|')), `${lab}: haunch row x = ${r.x}`));
       [['RELEASE', R.cam.rel], ['ERECTION', R.cam.erect], ['DECK PLACEMENT', R.cam.afterDeck], ['BEAM SEAT', R.cam.seat], ['FINAL', R.cam.final]].forEach(([a, v]) => assert.ok(R6.some(q => q[0] === a && q[1] === f3(v)), `${lab} ${a}`));
       [['PRESTRESS', R.cam.dPS], ['SELF-WEIGHT', R.cam.dSW], ['DECK + HAUNCH', R.cam.dDK], ['DC2 + DW', R.cam.dSD], ['LL + IM', R.cam.dLL], ['LL LIMIT', R.cam.llLim]].forEach(([a, v]) => assert.ok(R6.some(q => q[0] === a && q[1] === f3(v)), `${lab} ${a}`));
@@ -183,9 +185,9 @@ test('H3 camber and haunch: the curves and the tenth-point table = R.haunch; the
 
 test('H3 end zone: splitting zone, confinement chain and 1.5d, CL bearing, the tables and checks = the engine', () => {
   for (const [name, P0] of Object.entries(h3())) for (const paper of ['D', 'B']) {
-    const P = fill(J(P0)), B = SH.build(P, { paper, date: '2026-11-15' }), TM = SH.typeModels(P, {});
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, paper, date: '2026-11-15' }), TM = SH.typeModels(P, {});
     TM.types.forEach(t => { const s = B.sheets.find(q => q.id === 'endz' + t.k), R = compute(W.PSBDesign.cellInputs(P, t.k, t.lines[0])), cf = R.conf, lab = `${name} ${paper} ${t.label}`, o = t.inp.opt;
-      assert.ok(s && !s.over, lab); const Dm = dims(B, s), T = rows(B, new RegExp('^endz' + t.k + '$'));
+      assert.ok(s && !s.over, lab); const Dm = dims(B, s), T = rows(B, paper === 'B' ? /^endzt\d*$/ : new RegExp('^endz' + t.k + '$'));
       close(Dm.find(e => /^SPLITTING ZONE/.test(e.s)).meas, R.splitZone, lab + ' h/4');
       if (t.oh > 0) close(Dm.find(e => /^E_END/.test(e.s)).meas, t.oh, lab + ' e_end'); else assert.ok(!Dm.some(e => /^E_END/.test(e.s)), lab);
       if (!cf.exempt) { const ch = Dm.filter(e => e.s.indexOf('@') >= 0 || (!/=/.test(e.s) && Math.abs(e.ang) < 1e-9 && !/ZONE|1\.5D|E_END/.test(e.s)));
@@ -200,7 +202,7 @@ test('H3 end zone: splitting zone, confinement chain and 1.5d, CL bearing, the t
 
 test('H3 diaphragms and deck: each diaphragm at its entered a (and L - a, P); the deck section dimensions and ratios = R.deck', () => {
   for (const [name, P0] of Object.entries(h3())) for (const paper of ['D', 'B']) {
-    const P = fill(J(P0)), B = SH.build(P, { paper, date: '2026-11-15' }), TM = SH.typeModels(P, {}), lab = `${name} ${paper}`;
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, paper, date: '2026-11-15' }), TM = SH.typeModels(P, {}), lab = `${name} ${paper}`;
     const any = TM.types.some(t => (t.inp.loads.diaph || []).length) || (P.spans.lengths.length > 1 && P.spans.continuity === 'composite');
     const sd = B.sheets.find(q => q.id === 'diaph');
     if (!any) { assert.ok(!sd && B.miss.some(q => q[0] === 'DIAPHRAGM DETAILS'), lab); }
@@ -213,7 +215,7 @@ test('H3 diaphragms and deck: each diaphragm at its entered a (and L - a, P); th
     assert.ok(sk && !sk.over, lab); const Dk = compute(W.PSBDesign.cellInputs(P, ex.k, ex.lines[0])).deck, Dm = dims(B, sk), at = re => Dm.find(e => re.test(e.s)).meas;
     close(at(/^OVERHANG/), Dk.oh * 12, 'overhang'); close(at(/^S = /), Dk.Ls * 12, 'S'); close(at(/^T = /), Dk.ts, 't'); close(at(/^D TOP/), Dk.neg.dEff, 'd top'); close(at(/^D BOT/), Dk.pos.dEff, 'd bot');
     if (Dk.xneg > 0) close(at(/^NEG\. DESIGN SECTION/), Dk.xneg, 'x neg'); if (Dk.bBar > 0) close(at(/^BARRIER/), Dk.bBar, 'barrier');
-    const R = rows(B, /^deck$/);
+    const R = rows(B, paper === 'B' ? /^deckt\d*$/ : /^deck$/);
     TM.types.forEach(t => { if (!t.R.deck) return; const q = compute(W.PSBDesign.cellInputs(P, t.k, t.lines[0])), ck = n => q.checks.find(c => c.n === n).r;
       assert.ok(R.some(r => r[0] === up(t.label) && r[3] === q.deck.Mu_pos.toFixed(2) && r[4] === q.deck.pos.phiMn.toFixed(2) && r[5] === f3(ck('Deck +M')) && r[8] === f3(ck('Deck −M')) && r[11] === f3(ck('Deck overhang'))), `${lab} deck row ${t.label}`); });
   }
