@@ -12660,3 +12660,23 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - The same beam with 32 strands (22 + 10): a = 5.40 in, above the cell: no change; with 36: φM_n −1.9 %. With an 8 in deck: no change up to 36 strands, −0.9 % with 42.
 - **How verified:** new `tests/engine/psbridge-hollowflex.test.mjs` (the hand check; A_v, S_v, C = T and M_n against a strip integration for rectangular cells and round voids, with and without a topping, both methods, and with the strand not fully developed; every library shape with no void or a block above it identical to the engine without the module; the worked steps). Full psbridge engine suite.
 - **Other copies:** a design made earlier with a box beam or a voided slab and a shallow or no topping should be recomputed. The MIDAS Beam Excel add-in ports parts of this engine (its own repository, not checked here).
+
+## 2026-12-22 — PR: claude/ps-fence (FENCE-PS) — a railing or fence drawn as one, not as a single post   [display only; no result changes]
+### Request
+Engineer, 2026-12-14, in the Steel Bridge chat: "Can we make this fence look more like a fence and not a single line", "add note to the ps bridge app too".
+### Where
+- `shared/barrier.js` `fenceParts` (moved from the Steel Bridge app, fixlog/shared-barrier.md FENCE-PS).
+- `ui/xsfig.js`: `POST = 3` → `PLATE = 6` (in; the item's width is now the base plate's, ±3 in of its line, was ±1.5); each `rail` / `fence` item carries its line `xl`; new
+  `railParts(a)` (exported) puts the parts in the figure's coordinates. `svg` draws the rectangles (class `xs-post`) and the mesh lines (`xs-mesh`); before
+  `S.rect(a.x0, a.y0, a.x1, a.y1, 'xs-post', …)`, one filled post. Tooltip and legend: "shape and height schematic, drawn 42 in high".
+- `ui/sheets.js`: the typical section draws `railParts` (rectangles and open polylines on the same layer; before one 3 in rectangle); a railing or fence is left out of the
+  concrete section fill; the sheet's note reads "RAILING AND FENCE SHAPE AND HEIGHT: SCHEMATIC".
+- `ui/view3d.js` `railSolid`: two rails (at the top and at 0.55 of the height) and posts at about 8 ft (span length / 96 in, rounded), as the Steel Bridge 3D view; before a
+  solid 3 in wall. New material `rail`.
+### Assumption (stated in the figure's caption, the tooltips and the sheet's note)
+The shape and the 42 in height are schematic. The position and the weight are the Cross-section tab's inputs; no load, dimension or check reads the drawn shape.
+### Check
+A fence at 0.50 ft from the right deck edge: its base plate from 3 to 9 in from the edge, the post from 5 to 7 in, three rails and the mesh on the deck side.
+A railing on a curb: the same without the mesh.
+### Tests
+New `tests/engine/psbridge-fence-shape.test.mjs`. Those listed in fixlog/shared-barrier.md FENCE-PS, for both apps.
