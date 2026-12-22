@@ -62,7 +62,10 @@
   const engineSC = inp => (window.PSBStrComp && window.PSBStrComp.on(inp) ? window.PSBStrComp.run(inp, engineLV) : engineLV(inp));
   // LLSH-FAT (2026-12-11, §4): the fatigue factor × r_M (engine/fatskew.js), directly on the engine result; no skew reduction: R itself
   const fatSk = (inp, R) => (window.PSBFatSkew ? window.PSBFatSkew.apply(inp, R) : R);
-  const compute0 = inp => apply(inp, relT(inp, fatSk(inp, engineSC(inp))));
+  // HOLF (2026-12-22, §4): a stress block that reaches into a void (engine/hollowflex.js, which wraps the engine's flexure()): the midspan
+  // section's void values for the worked steps (R.fMid.hol); a section without voids, or a block above them: R itself
+  const holF = (inp, R) => (window.PSBHollowFlex ? window.PSBHollowFlex.after(inp, R) : R);
+  const compute0 = inp => apply(inp, relT(inp, fatSk(inp, holF(inp, engineSC(inp)))));
   // PS-34 (2026-11-14): the pier compression block checked against the family's thickness (engine/pierblock.js; a warning only)
   const compute1 = inp => { const R = compute0(inp); return window.PSBPierBlock ? window.PSBPierBlock.apply(inp, R) : R; };
   // E1-D4 / E1-D5 (engineer decisions 2026-11-21): the engine's load rating with φ_s = 1.0 for shear and the positive-moment dead-load

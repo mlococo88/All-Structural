@@ -44,6 +44,7 @@
     // approximate method's steps below, as before
     const SC = window.PSBStrComp, scOn = !!(SC && R.flexMethod === 'strain' && f.sc);
     if (scOn) SC.steps(add, R, { n, g, fpu });
+    else if (f.hol && window.PSBHollowFlex) window.PSBHollowFlex.steps(add, R, { n, g, fpu, kk, Aps });   // HOLF: the block reaches into a void
     else {
     add({ id: 'dp', label: 'Depth to the strand centroid at midspan', sym: 'd_{p}', eq: 'h_{c} - y_{ps}', sub: `${n(cp.hc, 2)} - ${n(aM.cgs, 3)}`, value: f.dp, unit: 'in', d: 2 }, cp.hc - aM.cgs, 'fMid.dp');
     const b = cp.beff, bw = G.isNext ? G.bw : G.btf, hf = hasTop ? (ts + (G.isNext ? 0 : +inp.th)) : (G.isNext ? G.next.ft : G.d[0]);
