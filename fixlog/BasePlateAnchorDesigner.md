@@ -6161,3 +6161,11 @@ function bpInputGuard(bad,warns){
 - **3D view:** the band colours are converted for three.js r160's sRGB output, so they are the same as in the flat plots.
 - **Note:** the PROFIS scale is not in order of lightness, so in a black-and-white print the plots cannot be read by shade; the tables can.
 - **How verified:** `tests/smoke/bpad-fea.mjs`, block "colours": the bands cover the plate exactly once for every quantity, rectangular and circular plate (area ratio 1.000000); every node lies in the band of its own value; scale and colours of the drawn paths; no edge of contact for an open stand-off. One plate compared by eye with the PROFIS screens of the same load.
+
+## 2026-12-22 — PR: claude/bp-fea-signed-def-1222 (SGND) — Plate FEA, vertical deformation: the direction is back, in the PROFIS colours   [display only; no computed result changes]
+- **Why (engineer, 2026-12-22):** "This shows that one flange is pulling up on the plate and the other is pushing down. But the deformation only show positive." HCOL (same day) drew the size of the movement, as PROFIS does, so up and down had the same colours.
+- **Where:** `BasePlateAnchorDesigner.html`, block BPFEA: new `BPFEA_CMW`, `bpFeaCm`, `bpFeaScale`, `bpFeaSg`; `bpFeaBands` (levels of `w`), `bpFeaBandCol(k, q)`; legends of `bpFeaPlot` and `bpFea3D`; the note under the plots; Manual 4A.7.
+- **Before:** 20 bands of |w| from 0 to the largest movement; the largest values up and down in the caption.
+- **After:** 21 equal bands from −M to +M, M = the largest movement either way: gray for the middle band (|w| ≤ M/21), green-blue to dark blue below it (down), yellow to dark red above it (up). The scale shows the part used, with its ends signed ("+0.0375 up", "−0.0079 down" for the 22 × 22 in example) and the zero marked.
+- **Not changed:** bearing pressure, stress and plastic strain plots (PROFIS bands from 0); all forces, stresses and ratios; saved data.
+- **How verified:** `tests/smoke/bpad-fea.mjs`, block "colours": every node in the band of its signed value, blue bands only below zero and yellow to red only above, the signed ends of the scale, full cover of the plate (rectangular and circular).
