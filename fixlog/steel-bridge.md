@@ -15542,3 +15542,18 @@ Engineer's rule of 2026-12-17 (pending/steel-bridge.md "SHLL"), as PS Bridge has
   x = 142 ft, M⁻ per lane 1,099.3 kip-ft: before 0.7156(1,099.3) = 786.7, after 0.6639(1,099.3) = 729.8 kip-ft (−7.2 %).
 - **Survey:** 6 bridges: with a constant section no station changes (the two regions agree); the built-in example changes at 6 of 361 stations, −7.2 % to −1.1 %.
 - Saved data: none.
+
+## 2026-12-22 — LLTW — The 90 % two-truck negative moment only between the contraflexure points of a uniform load [CALC]
+Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
+- **Provision:** AASHTO LRFD 10th Ed. Art. 3.6.1.3.1: 90 % of two design trucks (at least 50 ft apart) with 90 % of the lane load, for negative moment between
+  the points of contraflexure under a uniform load on all spans, and the reactions at interior piers.
+- **Before** (`engine/analysis.js`, live-load `base`): the shared engine's rule (shared/moving-load.js: the net area of the moment influence line is
+  negative, which is the negative moment of a uniform load on all spans) AND, through `negX`, the region of negative permanent-load moment.
+- **After:** `negX` removed: the shared engine's rule alone, the same stations as `R.dfRegion` (SHLL-E). HL-93 and the rating vehicles with a
+  two-truck case. PS Bridge: the same rule (`Mw < 0`), unchanged. `shared/moving-load.js`: unchanged.
+- `ui/analysis.js`: the station table's note. `report/builders.js`: the reactions note said "the larger g_V of the adjacent spans", which SHLL-1 had
+  replaced by the pier region's g_V: text corrected, no value changes.
+- **Check case** (`tests/engine/sb-pier-lldf.test.mjs`): built-in example, contraflexure at 78.61 ft (uniform load), permanent-load moment negative from 78 ft. At
+  x = 78 ft, M⁻ per lane before 1,511.8 (two trucks), after 1,442.3 kip-ft (one truck + lane); × g_M 0.7080: 1,070.4 → 1,021.2 kip-ft (−4.6 %).
+- **Survey:** 6 bridges: 2 of 361 stations change in the built-in example, none in the 5 with a constant section; pier moments, M⁺, shears, reactions identical.
+- Saved data: none.

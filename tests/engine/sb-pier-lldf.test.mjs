@@ -72,3 +72,11 @@ test('SHLL-E: the shared rules: L per effect, the support factor, the taper', ()
   assert.equal(L.supportG(1, [0.8, 0.9], [0.85]), 0.85); assert.equal(L.supportG(1, [0.8, 0.9], [null]), 0.9); assert.equal(L.supportG(2, [0.8, 0.9], [0.85]), 0.9);
   near(L.skewTaper(1.2, 0, 0, 100), 1, 1e-12, 'support'); near(L.skewTaper(1.2, 25, 0, 100), 1.1 / 1.2, 1e-12, 'quarter'); near(L.skewTaper(1.2, 50, 0, 100), 1 / 1.2, 1e-12, 'mid-span');
 });
+
+test('LLTW: 90 % two-truck case for M⁻ only between the contraflexure points of a uniform load (3.6.1.3.1): built-in example, x = 78 ft −1511.8 → −1442.3 kip-ft per lane', () => {
+  const { R } = run(0), i = R.x.findIndex(v => Math.abs(v - 78) < 1e-6);   // the point is at 78.61 ft; the permanent-load moment is negative from 78 ft
+  R.x.forEach((x, k) => assert.equal(R.ll.perLane.twoM[k], R.dfRegion[k] >= 1, `two-truck case at ${x}`));
+  assert.ok(R.region[i] === 1 && !R.ll.perLane.twoM[i]); near(R.ll.perLane.Mmin[i], -1442.3, 0.05, 'per lane');
+  near(R.ll.Mneg[i], -1021.2, 0.05, 'M⁻ at 78 ft'); near(0.7080 * 1511.8, 1070.4, 0.1, 'before');
+  near(R.ll.perLane.Mmin[R.supIdx[1]] * R.df.piers[0].gM, -2320.2, 0.05, 'M⁻ at pier 1 unchanged');
+});

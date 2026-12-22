@@ -562,7 +562,7 @@
     for (let k = 1; k < ns && cont; k++) { let l = supIdx[k], r = supIdx[k]; while (l > 0 && Mperm[l - 1] < 0) l--; while (r < N - 1 && Mperm[r + 1] < 0) r++; for (let i = l; i <= r; i++) region[i] = k; }
     // SHLL-E (2026-12-21, engineer's rule 2026-12-17; CLAUDE.md §4): the pier region of the negative-moment distribution factor: between the points
     // of contraflexure under a UNIFORM load on all spans (AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1; shared/lldf.js pierRun, as PS Bridge). Was:
-    // region above (permanent-load moments), which stays for the 90 % two-truck case and the lane-type rating rules. Stiffness: the live load's.
+    // region above (permanent-load moments), which stays for the lane-type rating rules. Stiffness: the live load's.
     const dfRegion = new Int16Array(N).fill(-1), cflex = [];
     if (cont && ns > 1) { const Mu = SA(sbN, { w: 1 }).M, PR = window.SharedLLDF.pierRun, x0 = (i, j) => xs[i] + (xs[j] - xs[i]) * Mu[i] / (Mu[i] - Mu[j]);
       for (let k = 1; k < ns; k++) { const c = supIdx[k], L_ = PR(Mu, c - 1, -1), R_ = PR(Mu, c + 1, 1), l = c - L_.length, r = c + R_.length; for (let i = l; i <= r; i++) dfRegion[i] = k;
@@ -607,13 +607,13 @@
     let ll = null, fat = null, lld = null, llR = null, ped = null, skV = null, bEI = null, vehRun = null, cII = null;   // MDSW2: cII
     if (opt.ll !== false) {
       // mesh keys: the stations, plus the midpoint of each station interval that ends at a support, so that the section just right of
-      // the station before a support has its own element (GirderDetail VLLr); negX: the pier regions also take the 90 % two-truck case for
-      // negative moment (GirderDetail LL5: tw2 = the negative permanent-load region united with the negative influence-line region)
+      // the station before a support has its own element (GirderDetail VLLr); LLTW (2026-12-22, engineer; CLAUDE.md §4): the
+      // 90 % two-truck case for negative moment only between the points of contraflexure under a uniform load on all spans (3.6.1.3.1): the shared
+      // engine's own rule (moving-load.js: the influence line's net area is negative). Was: also over the negative permanent-load region (m.negX)
       const preSup = []; for (let i = 0; i < N - 1; i++) if (supIdx.includes(i + 1)) preSup.push((xs[i] + xs[i + 1]) / 2);
-      const negX = []; for (let k = 1; k < ns && cont; k++) { const idx = []; region.forEach((r, i) => { if (r === k) idx.push(i); }); if (idx.length) negX.push([xs[idx[0]], xs[idx[idx.length - 1]]]); }
       const segsN = segsOf(sbN), Vt = VEH().build(), pre = Vt.presets, H = pre['HL93-Truck'], F = Vt.fatigue;
       const base = { spans, E, segs: segsN, stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont, ilStatics: !cont,
-        scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true, negX };
+        scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true };
       const mH = { ...base, axles: H.axles.map(a => [...a]), short: 'HL93-Truck', udl: { ...H.udl }, vK: H.vary.k, vMin: H.vary.min, vMax: H.vary.max, neglect: H.neglect,
         secondary: H.secondary, multi: H.multi.on, mScale: H.multi.scale, mHmin: H.multi.hmin, mFixed: H.multi.fixed, imp: { method: 'const', val: 1 + S.im / 100, S: 6.5, bal: false, onUdl: false } };
       const mF = { ...base, axles: F.axles.map(a => [...a]), short: 'Fatigue', udl: { ...F.udl }, vK: 0, vMin: 0, vMax: 0, neglect: F.neglect, secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0,
