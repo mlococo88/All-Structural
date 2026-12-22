@@ -250,7 +250,7 @@
     for (let i = 0; i < nSp; i++) { const x0 = sup[i], x1 = sup[i + 1], x = xs && isFinite(xs[i]) ? xs[i] : (x0 + x1) / 2;
       out.push({ id: 's' + i, kind: 'span', i, label: `Span ${i + 1}`, L: +(x1 - x0).toFixed(3), x: +x.toFixed(2), sec: secAt(x), segs: segs(x0, x1), skA: sk(i), skB: sk(i + 1) }); }
     if (cont) for (let i = 1; i < nSp; i++) { const x = sup[i];
-      out.push({ id: 'p' + i, kind: 'sup', i, label: `Pier ${i}`, L: +(((sup[i] - sup[i - 1]) + (sup[i + 1] - sup[i])) / 2).toFixed(3), x: +x.toFixed(2), sec: secAt(x - 0.01), segs: segs(x - 0.2 * (sup[i] - sup[i - 1]), x + 0.2 * (sup[i + 1] - sup[i])), skA: sk(i), skB: sk(i) }); }
+      out.push({ id: 'p' + i, kind: 'sup', i, label: `Pier ${i}`, L: +SL().useL(sup.slice(1).map((v, m) => v - sup[m]), 'M-', i).toFixed(3), x: +x.toFixed(2), sec: secAt(x - 0.01), segs: segs(x - 0.2 * (sup[i] - sup[i - 1]), x + 0.2 * (sup[i + 1] - sup[i])), skA: sk(i), skB: sk(i) }); }
     return out;
   }
 
